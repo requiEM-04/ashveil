@@ -49,10 +49,11 @@ async def main():
         # Registrieren
         await pg.click('[data-modus=neu]')
         await pg.fill('#anmelde-form [name=name]', 'Testlicht'); await pg.fill('#anmelde-form [name=passwort]', 'test1234')
-        await pg.click('#avatar-wahl button[data-a="🦉"]')
         await pg.click('#anmelde-knopf')
         await pg.wait_for_selector('#s-menue:not([hidden])', timeout=5000)
         pruefe('Testlicht' in await pg.inner_text('#wer'), 'Nach dem Registrieren im Menü, Name sichtbar')
+        pruefe(nutzer_meta := await pg.evaluate("JSON.stringify(JSON.parse(localStorage.getItem('fake.users'))['testlicht@quizbude.app'].meta)"), 'Registriert mit ' + str(nutzer_meta))
+        pruefe(await pg.evaluate("!document.querySelector('#avatar-wahl, #farb-wahl, .wer .kopf')"), 'Keine Zeichen-Auswahl und kein Icon im Menü')
         nutzer = await pg.evaluate("JSON.parse(localStorage.getItem('fake.users'))")
         pruefe('testlicht@quizbude.app' in nutzer and nutzer['testlicht@quizbude.app']['password'] == 'test1234#qb26', 'Konto wie in der Quizbude (Mail und Passwort-Anhang)')
         pruefe(await pg.evaluate("!!localStorage.getItem('wisp.auth') && !localStorage.getItem('quizbude.auth')"), 'Eigene Sitzung unter wisp.auth')

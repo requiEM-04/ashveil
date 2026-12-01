@@ -136,18 +136,10 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 .umschalter { display: grid; grid-template-columns: 1fr 1fr; background: rgba(0, 0, 0, .22); border-radius: 14px; padding: 4px; }
 .umschalter-knopf { font: 600 14px var(--schrift); color: var(--text-2); background: none; border: 0; border-radius: 11px; padding: 10px; cursor: pointer; transition: background .15s, color .15s; }
 .umschalter-knopf.aktiv { background: rgba(255, 255, 255, .09); color: var(--text); }
-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
-legend { font-size: 13px; font-weight: 600; color: var(--text-2); padding: 0; margin-bottom: 8px; }
-.avatar-wahl, .farb-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
-.avatar-wahl button { width: 42px; height: 42px; font-size: 21px; border-radius: 12px; border: 1px solid var(--linie); background: rgba(255, 255, 255, .04); cursor: pointer; }
-.farb-wahl button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.avatar-wahl button.aktiv { border-color: var(--gold); background: var(--flaeche-aktiv); }
-.farb-wahl button.aktiv { border-color: var(--text); box-shadow: 0 0 0 2px var(--grund) inset; }
 .oder { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 13px; margin: 16px 0 12px; }
 .oder::before, .oder::after { content: ''; flex: 1; height: 1px; background: var(--linie); }
 
 .wer { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--linie); }
-.wer .kopf { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; }
 .wer b { font-size: 17px; display: block; }
 .wer small { color: var(--text-3); }
 .wer .knopf { margin-left: auto; padding: 8px 12px; font-size: 13px; }

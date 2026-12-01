@@ -1,8 +1,8 @@
 // Spiellogik ohne Oberfläche: Zustand + Zeit/Aktion → neuer Zustand.
 // Alles Zufällige läuft über z.zs, damit ein Lauf nach dem Laden genauso weitergeht.
-import { NACHBARN, abstand, zufall } from './hex.js?v=0.1.0';
-import { inselErzeugen, inselRadius, GELAENDE } from './welt.js?v=0.1.0';
-import { effekte } from './meta.js?v=0.1.0';
+import { NACHBARN, abstand, zufall } from './hex.js?v=0.1.1';
+import { inselErzeugen, inselRadius, GELAENDE } from './welt.js?v=0.1.1';
+import { effekte } from './meta.js?v=0.1.1';
 
 export const SCHRITT = 0.25;
 export const VERBRAUCH = 0.05; // Nahrung pro Person und Sekunde

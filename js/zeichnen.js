@@ -1,6 +1,6 @@
 // Zeichnet die Insel schräg von oben auf ein Canvas: Felder mit Höhe, Bäume, Hütten, Leute, Nebel und das Irrlicht.
-import { hash } from './hex.js?v=0.1.0';
-import { info, geschuetzt } from './logik.js?v=0.1.0';
+import { hash } from './hex.js?v=0.1.1';
+import { info, geschuetzt } from './logik.js?v=0.1.1';
 
 const S = 46;            // Radius eines Hex-Felds
 const K = 0.6;           // Stauchung für die Schrägsicht

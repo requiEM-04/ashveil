@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#151A1B">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=0.1.0">
+  <link rel="stylesheet" href="css/stil.css?v=0.1.1">
 </head>
 <body>
   <canvas id="welt" aria-label="Die Insel"></canvas>
@@ -48,11 +48,6 @@
         <form id="anmelde-form" autocomplete="on" novalidate>
           <label>Name <input name="name" autocomplete="username" maxlength="16" required></label>
           <label>Passwort <input name="passwort" type="password" autocomplete="current-password" minlength="4" required></label>
-          <fieldset class="nur-neu" hidden>
-            <legend>Dein Zeichen</legend>
-            <div class="avatar-wahl" id="avatar-wahl"></div>
-            <div class="farb-wahl" id="farb-wahl"></div>
-          </fieldset>
           <p class="fehler" id="anmelde-fehler" role="alert"></p>
           <button class="knopf haupt breit" type="submit" id="anmelde-knopf">Anmelden</button>
         </form>
@@ -170,7 +165,7 @@
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
   </dialog>
 
-  <script src="vendor/supabase.js?v=0.1.0"></script>
-  <script type="module" src="js/app.js?v=0.1.0"></script>
+  <script src="vendor/supabase.js?v=0.1.1"></script>
+  <script type="module" src="js/app.js?v=0.1.1"></script>
 </body>
 </html>

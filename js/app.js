@@ -1,10 +1,10 @@
 // Oberfläche: Anmelden, Menü, Spiel mit HUD, Ahnenhain. Die Regeln stehen in logik.js.
-import { VERSION } from './config.js?v=0.1.0';
-import * as server from './server.js?v=0.1.0';
-import { Zeichner } from './zeichnen.js?v=0.1.0';
-import { neuerLauf, schritt, info, zauberPruefen, anwenden, ZAUBER, leuchtfeuerBedarf, leuchtfeuerBereit, PLAETZE, gelaendeName, geschuetzt, nachbarn } from './logik.js?v=0.1.0';
-import { AHNEN, kostenVon, kaufen, neueMeta, effekte } from './meta.js?v=0.1.0';
-import { laden, Speicher } from './speicher.js?v=0.1.0';
+import { VERSION } from './config.js?v=0.1.1';
+import * as server from './server.js?v=0.1.1';
+import { Zeichner } from './zeichnen.js?v=0.1.1';
+import { neuerLauf, schritt, info, zauberPruefen, anwenden, ZAUBER, leuchtfeuerBedarf, leuchtfeuerBereit, PLAETZE, gelaendeName, geschuetzt, nachbarn } from './logik.js?v=0.1.1';
+import { AHNEN, kostenVon, kaufen, neueMeta, effekte } from './meta.js?v=0.1.1';
+import { laden, Speicher } from './speicher.js?v=0.1.1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,24 +55,12 @@ function demoInsel() {
 }
 
 // ---------- Anmelden ----------
-const AVATARE = ['🦊', '🦉', '🐺', '🦌', '🐻', '🦔', '🐸', '🐝', '🦋', '🐢'];
-const FARBEN = ['#EBC77E', '#9CC2AE', '#D99A96', '#9FB7D6', '#C3A6D8', '#D6A77A'];
-let modus = 'anmelden', wahlAvatar = AVATARE[0], wahlFarbe = FARBEN[0];
+let modus = 'anmelden';
 
 function anmeldenBauen() {
-  $('avatar-wahl').innerHTML = AVATARE.map(a => `<button type="button" data-a="${a}" aria-label="Zeichen ${a}">${a}</button>`).join('');
-  $('farb-wahl').innerHTML = FARBEN.map(f => `<button type="button" data-f="${f}" style="background:${f}" aria-label="Farbe ${f}"></button>`).join('');
-  const markieren = () => {
-    document.querySelectorAll('#avatar-wahl button').forEach(b => b.classList.toggle('aktiv', b.dataset.a === wahlAvatar));
-    document.querySelectorAll('#farb-wahl button').forEach(b => b.classList.toggle('aktiv', b.dataset.f === wahlFarbe));
-  };
-  markieren();
-  $('avatar-wahl').onclick = e => { const b = e.target.closest('button'); if (b) { wahlAvatar = b.dataset.a; markieren(); } };
-  $('farb-wahl').onclick = e => { const b = e.target.closest('button'); if (b) { wahlFarbe = b.dataset.f; markieren(); } };
   document.querySelectorAll('.umschalter-knopf').forEach(b => b.onclick = () => {
     modus = b.dataset.modus;
     document.querySelectorAll('.umschalter-knopf').forEach(x => { x.classList.toggle('aktiv', x === b); x.setAttribute('aria-selected', x === b); });
-    document.querySelector('.nur-neu').hidden = modus !== 'neu';
     $('anmelde-knopf').textContent = modus === 'neu' ? 'Konto anlegen' : 'Anmelden';
     $('konto-hinweis').textContent = modus === 'neu' ? 'Das neue Konto gilt auch für die Quizbude.' : 'Dein Konto aus der Quizbude funktioniert auch hier.';
     document.querySelector('[name=passwort]').autocomplete = modus === 'neu' ? 'new-password' : 'current-password';
@@ -88,7 +76,7 @@ function anmeldenBauen() {
     const knopf = $('anmelde-knopf');
     knopf.disabled = true;
     try {
-      const sp = modus === 'neu' ? await server.registrieren(name, passwort, wahlAvatar, wahlFarbe) : await server.anmelden(name, passwort);
+      const sp = modus === 'neu' ? await server.registrieren(name, passwort) : await server.anmelden(name, passwort);
       try { localStorage.removeItem('wisp.gast'); } catch { /* egal */ }
       f.passwort.value = '';
       await eingeloggt(sp);
@@ -98,7 +86,7 @@ function anmeldenBauen() {
   };
   $('gast-los').onclick = async () => {
     try { localStorage.setItem('wisp.gast', '1'); } catch { /* egal */ }
-    await eingeloggt({ id: 'gast', name: 'Gast', avatar: '🕯️', farbe: '#747D7A', gast: true });
+    await eingeloggt({ id: 'gast', name: 'Gast', gast: true });
   };
 }
 
@@ -121,8 +109,7 @@ async function abmelden() {
 // ---------- Menü ----------
 function menueZeigen() {
   const m = stand.meta, lauf = stand.lauf, offen = lauf && !lauf.ende;
-  $('wer').innerHTML = `<span class="kopf" style="background:${esc(ich.farbe)}22;border:1px solid ${esc(ich.farbe)}55">${esc(ich.avatar)}</span>
-    <div><b>${esc(ich.name)}</b><small>${ich.gast ? 'Spielstand nur in diesem Browser' : 'Spielstand in der Cloud'}</small></div>
+  $('wer').innerHTML = `<div><b>${esc(ich.name)}</b><small>${ich.gast ? 'Spielstand nur in diesem Browser' : 'Spielstand in der Cloud'}</small></div>
     <button class="knopf zweit" id="m-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`;
   $('m-abmelden').onclick = abmelden;
   $('menue-werte').innerHTML = `<div><dt>Insel</dt><dd>${m.stufe}</dd></div><div><dt>Gerettet</dt><dd>${m.siege}</dd></div><div><dt>Erbe</dt><dd class="gold">${zahl(m.erbe)}</dd></div>`;
@@ -537,7 +524,7 @@ async function starten() {
   let gast = false;
   try { gast = localStorage.getItem('wisp.gast') === '1'; } catch { /* egal */ }
   if (sp) await eingeloggt(sp);
-  else if (gast) await eingeloggt({ id: 'gast', name: 'Gast', avatar: '🕯️', farbe: '#747D7A', gast: true });
+  else if (gast) await eingeloggt({ id: 'gast', name: 'Gast', gast: true });
   else zeige('start');
 }
 window.wisp = { get stand() { return stand; }, get zeichner() { return zeichner; }, version: VERSION, effekte };

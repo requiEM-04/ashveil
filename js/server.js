@@ -1,7 +1,7 @@
 // Das einzige Modul, das mit Supabase spricht. Der Rest des Spiels kennt nur diese Funktionen.
 // Konten sind die Quizbude-Konten (gleicher Name, gleiches Passwort). Eigene Sitzung unter „wisp.auth“.
-import { CONFIG } from './config.js?v=0.1.0';
-import { textPruefen } from './filter.js?v=0.1.0';
+import { CONFIG } from './config.js?v=0.1.1';
+import { textPruefen } from './filter.js?v=0.1.1';
 
 export const sb = CONFIG.url && window.supabase
   ? window.supabase.createClient(CONFIG.url, CONFIG.key, {
@@ -45,13 +45,14 @@ export function spielerVon(user) {
   if (!user) return null;
   const m = user.user_metadata || {};
   const name = m.name || (user.email || '').split('@')[0] || 'Unbekannt';
-  return { id: user.id, name, avatar: m.avatar || '🦊', farbe: m.farbe || '#E9C27A' };
+  return { id: user.id, name };
 }
 
-export async function registrieren(name, passwort, avatar, farbe) {
+// Ohne Zeichen und Farbe: die Quizbude setzt für ihr Profil selbst Standardwerte
+export async function registrieren(name, passwort) {
   const { data, error } = await sb.auth.signUp({
     email: mailVon(name), password: pw(passwort),
-    options: { data: { name, avatar, farbe } },
+    options: { data: { name } },
   });
   if (error) throw new Error(uebersetzen(error));
   if (!data.session) throw new Error('Konto angelegt, aber die Anmeldung fehlt noch. Melde dich einmal mit Name und Passwort an.');

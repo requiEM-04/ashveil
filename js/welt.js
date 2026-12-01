@@ -1,5 +1,5 @@
 // Erzeugt eine Insel: Höhen, Gelände, Startdorf in der Mitte, Nebel rundherum.
-import { spirale, abstand, zufallVon, NACHBARN } from './hex.js?v=0.1.0';
+import { spirale, abstand, zufallVon, NACHBARN } from './hex.js?v=0.1.1';
 
 export const GELAENDE = {
   wiese: { name: 'Wiese' },
