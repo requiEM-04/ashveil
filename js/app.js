@@ -1,15 +1,16 @@
 // Oberfläche: Anmelden, Menü, das Inselreich mit Regionskarte und Runden, Chronik. Die Regeln stehen in regeln.js.
-import { VERSION } from './config.js?v=0.4.0';
-import * as server from './server.js?v=0.4.0';
-import { Zeichner } from './zeichnen.js?v=0.4.0';
+import { VERSION } from './config.js?v=0.5.0';
+import * as server from './server.js?v=0.5.0';
+import { Zeichner } from './zeichnen.js?v=0.5.0';
 import {
   neuerLauf, anwenden, rundeBeenden, info, karteVon, reg, BAUTEN, BAU_REIHE, AUFGABEN, RES_NAME, WAREN, SAISON, saison, jahr,
   erkundenPruefen, besiedelnPruefen, verhandelnPruefen, vertreibenPruefen, bauenPruefen, ausbauPruefen, kostenBau, kostenErkunden, kostenBesiedeln,
   ertragVon, arbeiterVerteilen, arbeitsplaetze, betten, maxAktionen, wissenVon, rueckgabe, handelnPruefen, PREISE, HANDEL_MENGE, handelMax, MAX_STUFE, geschuetzt, STEUER,
-} from './regeln.js?v=0.4.0';
-import { GELAENDE, ORTE, regionenAnzahl } from './karte.js?v=0.4.0';
-import { KNOTEN, KNOTEN_MAP, knotenText, knotenIcon, knotenKurz, knotenPreis, knotenKaufbar, knotenKaufen, effektListe, MERKMALE, angeboteErzeugen, wissensFaktor, ERFOLGE, erfolgePruefen, neueMeta, neueStat, SEKTOREN } from './meta.js?v=0.4.0';
-import { laden, Speicher, anheben } from './speicher.js?v=0.4.0';
+  EREIGNISSE, AUFTRAEGE, bezahlbar,
+} from './regeln.js?v=0.5.0';
+import { GELAENDE, ORTE, regionenAnzahl } from './karte.js?v=0.5.0';
+import { KNOTEN, KNOTEN_MAP, knotenText, knotenIcon, knotenKurz, knotenPreis, knotenKaufbar, knotenKaufen, effektListe, MERKMALE, angeboteErzeugen, wissensFaktor, ERFOLGE, erfolgePruefen, neueMeta, neueStat, SEKTOREN } from './meta.js?v=0.5.0';
+import { laden, Speicher, anheben } from './speicher.js?v=0.5.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +58,7 @@ function zeige(name) {
     zeichner.einpassen(istTouch() ? { oben: 140, unten: 250, seite: 10 } : { oben: 130, unten: 170, seite: 60 });
     letzteMeldung = stand.lauf.logN;
     endeGezeigt = false;
-    hover = -1; auswahl = -1; panel = null; pops = [];
+    hover = -1; auswahl = -1; panel = null; pops = []; rueckStapel = [];
     geaendert();
   } else if (demo) {
     zeichner.setzen(demo);
@@ -511,11 +512,22 @@ canvas.addEventListener('wheel', e => { if (schirm !== 'spiel') return; e.preven
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && schirm === 'ahnen') { zurueck(); return; }
+  if (schirm === 'spiel' && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !dialogOffen()) { rueckgaengig(); e.preventDefault(); return; }
   if (schirm !== 'spiel' || e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (dialogOffen()) return;
   if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest('button') && e.key === 'Enter') return; e.preventDefault(); rundeKlick(); return; }
   if (e.key === 'Escape') { zurueck(); e.preventDefault(); return; }
   if (e.key === 'd' || e.key === 'D') { panelUmschalten('dorf'); return; }
+  if (e.key === 'z' || e.key === 'Z') { rueckgaengig(); e.preventDefault(); return; }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const z = stand.lauf, eigen = z.regionen.map((r, i) => i).filter(i => z.regionen[i].besitz === 'eigen');
+    if (!eigen.length) return;
+    const k = eigen.indexOf(auswahl), n = eigen[(k + (e.shiftKey ? eigen.length - 1 : 1)) % eigen.length];
+    auswahl = n; panel = null; zeichner.zeigeRegion(n); geaendert(); return;
+  }
+  const pfeil = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+  if (pfeil) { zeichner.schieben(pfeil[0], pfeil[1]); e.preventDefault(); return; }
   if (e.key === 'm' || e.key === 'M') { panelUmschalten('markt'); return; }
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 9) { const b = document.querySelector(`#region-karte [data-taste="${n}"]:not([disabled])`); if (b) { b.click(); e.preventDefault(); } }
@@ -533,15 +545,30 @@ function panelUmschalten(p) {
 addEventListener('resize', () => { if (schirm !== 'spiel') demoKamera(); });
 
 // ---------- Aktionen aus der Oberfläche ----------
+let rueckStapel = [];
 function tun(a) {
   const z = stand.lauf;
+  const vorher = structuredClone(z);
   const r = anwenden(z, a);
   if (!r.ok) { meldung(r.grund, 'warnung'); return r; }
+  // Erkunden und Ereignisse zeigen Neues oder würfeln: die lassen sich nicht zurücknehmen
+  if (a.art === 'erkunden' || a.art === 'ereignis') rueckStapel = [];
+  else { rueckStapel.push(vorher); if (rueckStapel.length > 30) rueckStapel.shift(); }
   if (a.art === 'erkunden') { const k = karteVon(z); if (!zeichner.selbstBewegt) zeichner.einpassen(zeichner.rand, true, true); pops.push({ i: a.region, res: 'muenzen', v: -r.kosten.muenzen, t0: performance.now() / 1000 }); void k; }
   geaendert();
   speicher.sichern(stand);
   return r;
 }
+
+function rueckgaengig() {
+  if (!rueckStapel.length || !stand?.lauf || stand.lauf.ende) return;
+  stand.lauf = rueckStapel.pop();
+  letzteMeldung = stand.lauf.logN;
+  meldung('Letzte Aktion zurückgenommen.', 'leise');
+  geaendert();
+  speicher.sichern(stand);
+}
+$('k-zurueck').onclick = () => rueckgaengig();
 
 let rundeLaeuft = false;
 async function rundeKlick() {
@@ -554,6 +581,8 @@ async function rundeKlick() {
     if (!ja) return;
   }
   const b = rundeBeenden(z);
+  rueckStapel = [];
+  saisonBanner(z);
   // Ertrag als aufsteigende Zahlen
   const t0 = performance.now() / 1000, sammel = new Map();
   for (const p of b.posten) { const k = p.i + ':' + p.p + ':' + p.res; sammel.set(k, { ...p, v: (sammel.get(k)?.v || 0) + p.v }); }
@@ -565,6 +594,15 @@ async function rundeKlick() {
   rundenToast(b);
   geaendert();
   speicher.sichern(stand);
+}
+let bannerZeit = null;
+function saisonBanner(z) {
+  const el = $('saison-banner'), sz = saison(z), si = (z.runde - 1) % 4;
+  el.innerHTML = `<svg><use href="#i-${SAISON_ICON[si]}"/></svg><b>${esc(sz.name)}</b><span>Runde ${z.runde} · Jahr ${jahr(z)}</span>`;
+  el.dataset.saison = si;
+  el.hidden = false; el.classList.remove('weg'); void el.offsetWidth; el.classList.add('zeigen');
+  clearTimeout(bannerZeit);
+  bannerZeit = setTimeout(() => { el.classList.add('weg'); setTimeout(() => { el.hidden = true; el.classList.remove('zeigen', 'weg'); }, 600); }, 1500);
 }
 function rundenToast(b) {
   const d = b.diff, teile = [];
@@ -646,6 +684,8 @@ function hudAktualisieren(z, jetzt) {
   $('k-runde').classList.toggle('bereit', z.aktionen === 0);
   $('k-runde').querySelector('span').textContent = z.aktionen ? 'Runde beenden' : 'Runde beenden';
   $('k-markt').hidden = !handelMax(z);
+  $('k-zurueck').disabled = !rueckStapel.length;
+  ereignisKarte(z);
   $('k-dorf').classList.toggle('aktiv', panel === 'dorf');
   $('k-markt').classList.toggle('aktiv', panel === 'markt');
   // Ziel
@@ -653,6 +693,7 @@ function hudAktualisieren(z, jetzt) {
   const zielHtml = `<h3>${z.name ? esc(z.name) : 'Insel ' + z.insel}${z.name ? `<small>Insel ${z.insel}</small>` : ''}</h3>
     ${z.merkmale?.length ? `<div class="merkmale">${z.merkmale.map(id => `<span class="merkmal" title="${esc(MERKMALE[id]?.text || '')}">${esc(MERKMALE[id]?.name || id)}</span>`).join('')}</div>` : ''}
     <div class="ziel-zeile"><span>Vereint</span><b>${eigen}/${z.regionen.length} Regionen</b><div class="punkte">${z.regionen.map(r => `<i class="${r.besitz === 'eigen' ? 'an' : r.besitz === 'bekannt' ? 'halb' : ''}"></i>`).join('')}</div></div>
+    ${(z.auftraege || []).length ? `<ul class="auftraege">${z.auftraege.map(a => { const d = AUFTRAEGE.find(x => x.id === a.id); return d ? `<li class="${a.stand}"><svg><use href="#i-${a.stand === 'erfuellt' ? 'haken' : 'wissen'}"/></svg><span>${esc(d.text)}</span><b>+${d.wissen}</b></li>` : ''; }).join('')}</ul>` : ''}
     ${z.gerettet ? `<button class="knopf haupt breit" id="weiter-knopf">Weiterziehen · +${w.summe} Wissen</button>` : `<p class="ziel-text">Tempo-Bonus für Wissen: ×${w.tempo.toLocaleString('de-DE', { maximumFractionDigits: 2 })}. Je schneller die Insel vereint ist, desto mehr.</p>`}`;
   const ziel = $('ziel');
   if (ziel._html !== zielHtml) { ziel.innerHTML = zielHtml; ziel._html = zielHtml; if ($('weiter-knopf')) $('weiter-knopf').onclick = weiterziehenFragen; }
@@ -679,6 +720,21 @@ function meldung(text, art = 'info') {
   ul.append(li);
   while (ul.children.length > 4) ul.firstElementChild.remove();
   setTimeout(() => { li.classList.add('weg'); setTimeout(() => li.remove(), 700); }, art === 'warnung' ? 5000 : 6000);
+}
+
+// Ereignis zu Beginn der Runde: eine Karte oben mit Wahlmöglichkeiten
+function ereignisKarte(z) {
+  const k = $('ereignis');
+  const e = z.ereignis && EREIGNISSE.find(x => x.id === z.ereignis.id);
+  if (!e) { k.hidden = true; k._html = ''; return; }
+  const html = `<span class="schritt">Ereignis</span><h3>${esc(e.titel)}</h3><p>${esc(e.text)}</p>
+    <div class="ereignis-wahl">${e.wahl.map((w, n) => { const ok = !w.kosten || bezahlbar(z, w.kosten); return `<button class="knopf ${n === 0 ? 'haupt' : 'zweit'}" data-w="${n}" ${ok ? '' : 'disabled'}><span>${esc(w.text)}</span>${w.kosten ? `<span class="knopf-kosten">${kostenHtml(w.kosten, z.vorrat)}</span>` : ''}</button>`; }).join('')}</div>
+    <p class="leise-text">Entscheidest du nicht, gilt beim Rundenende die letzte Möglichkeit.</p>`;
+  if (k._html !== html) {
+    k.innerHTML = html; k._html = html;
+    k.querySelectorAll('[data-w]').forEach(b => b.onclick = () => tun({ art: 'ereignis', wahl: +b.dataset.w }));
+  }
+  k.hidden = false;
 }
 
 // Kleiner Hinweis neben dem Zeiger
@@ -728,7 +784,7 @@ function regionKarte(z, I) {
       const p = verhandelnPruefen(z, i);
       akt.push(knopfAktion(taste++, 'Verhandeln', R.lager.wunsch, z, p, 'data-a="verhandeln"'));
     } else if (R.lager?.art === 'raeuber') {
-      teile.push(`<p class="lager-text rot"><svg><use href="#i-fahne"/></svg>Eine <b>Räuberbande</b> plündert alle ${R.lager.naechster ?? 3} Runden eine Region daneben, die kein Wachturm schützt. Ein Wachturm in der Nähe erlaubt es, sie zu vertreiben.</p>`);
+      teile.push(`<p class="lager-text rot"><svg><use href="#i-fahne"/></svg><span>Eine <b>Räuberbande</b> (Stärke ${R.lager.staerke || 1} von 4) plündert in ${R.lager.naechster ?? 3} ${(R.lager.naechster ?? 3) === 1 ? 'Runde' : 'Runden'} eine Region daneben, die kein Wachturm schützt. Jedes Jahr wird sie stärker. Ein Wachturm höchstens zwei Regionen weit erlaubt es, sie zu vertreiben.</span></p>`);
       const p = vertreibenPruefen(z, i);
       akt.push(knopfAktion(taste++, 'Vertreiben', p.kosten, z, p, 'data-a="vertreiben"'));
     } else {

@@ -3,7 +3,7 @@
 import * as R from '../../js/regeln.js';
 import { neueMeta } from '../../js/meta.js';
 
-const N = +(process.argv[2] || 5), INSEL = +(process.argv[3] || 1), MAX = +(process.argv[4] || 150);
+const N = +(process.argv[2] || 5), INSEL = +(process.argv[3] || 1), MAX = +(process.argv[4] || 150), LOG = process.argv[5] === "log";
 const prio = z => {
   const I = R.info(z);
   const nahrungBau = z.regionen.reduce((n, r) => n + (r.besitz === 'eigen' ? r.bauten.filter(b => b && (b.typ === 'acker' || b.typ === 'fischer')).length : 0), 0);
@@ -44,6 +44,7 @@ for (let k = 0; k < N; k++) {
     if (z.aktionen > 0) leer += z.aktionen;
     for (const w of ['stein', 'holz', 'nahrung']) while (z.handelRest > 0 && z.vorrat[w] > R.info(z).grenze[w] * 0.8 && R.anwenden(z, { art: 'handeln', ware: w, richtung: 'verkaufen' }).ok);
     R.rundeBeenden(z);
+    if (LOG && z.runde % 5 === 0) console.log(z.runde, JSON.stringify(z.vorrat), z.leute, R.info(z).betten, z.regionen.filter(r => r.besitz === 'eigen').map(r => r.bauten.map(b => b?.typ || '-').join('/')).join(' | '));
     const eigen = z.regionen.filter(r => r.besitz === 'eigen').length;
     for (const m of [3, 6, 9, 12]) if (eigen >= m && !marken['r' + m]) marken['r' + m] = z.runde;
     if (z.aufgabe >= R.AUFGABEN.length && !marken.anl) marken.anl = z.runde;

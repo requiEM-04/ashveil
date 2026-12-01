@@ -90,8 +90,22 @@ async def main():
         await pg.click('#region-karte [data-typ=holz]'); await pg.wait_for_timeout(250)
         pruefe(await pg.evaluate(f"wisp.stand.lauf.regionen[{wald}].bauten.some(b => b?.typ === 'holz')"), 'Holzfäller im neuen Wald')
         pruefe(await pg.evaluate('wisp.stand.lauf.aktionen') == 0, 'Alle drei Aktionen verbraucht')
+        # Rückgängig nimmt den Holzfäller zurück, dann wieder bauen
+        await pg.keyboard.press('Escape'); await pg.keyboard.press('z'); await pg.wait_for_timeout(250)
+        pruefe(await pg.evaluate(f"!wisp.stand.lauf.regionen[{wald}].bauten.some(b => b?.typ === 'holz') && wisp.stand.lauf.aktionen === 1"), 'Rückgängig (Z) nimmt den Holzfäller zurück')
+        await region_klicken(pg, wald)
+        await pg.click('#region-karte [data-typ=holz]'); await pg.wait_for_timeout(250)
+        pruefe(await pg.is_visible('#auftraege, .auftraege'), 'Inselaufträge in der Zielkarte')
         await pg.screenshot(path=f'{BILDER}/n_runde2.png')
         await runde_beenden(pg)
+        pruefe(await pg.is_visible('#saison-banner'), 'Banner zur neuen Jahreszeit')
+        # Ereignis mit Wahl
+        await pg.evaluate("wisp.stand.lauf.ereignis = { id: 'muenzen', runde: wisp.stand.lauf.runde }")
+        await pg.wait_for_timeout(300)
+        pruefe(await pg.is_visible('#ereignis') and 'Beutel' in await pg.inner_text('#ereignis'), 'Ereigniskarte erscheint')
+        m0 = await pg.evaluate('wisp.stand.lauf.vorrat.muenzen')
+        await pg.click('#ereignis [data-w="0"]'); await pg.wait_for_timeout(250)
+        pruefe(await pg.is_hidden('#ereignis') and await pg.evaluate('wisp.stand.lauf.vorrat.muenzen') > m0, 'Ereignis entschieden: Münzen bekommen')
         # Erkunden
         nebel = await pg.evaluate("import('/js/regeln.js').then(R => { const z = wisp.stand.lauf; return z.regionen.findIndex((r, i) => R.erkundenPruefen(z, i).ok); })")
         await region_klicken(pg, nebel)

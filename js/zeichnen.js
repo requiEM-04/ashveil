@@ -1,8 +1,8 @@
 // Zeichnet das Inselreich: Regionen als Landstücke mit Küste, Gelände, Gebäuden auf Bauplätzen,
 // Siedlerlagern, Nebelwolken über Unbekanntem und kleinen Schildern mit Namen. Leicht schräg von oben.
-import { hash } from './hex.js?v=0.4.0';
-import { karteVon, BAUTEN, arbeiterVerteilen, saison } from './regeln.js?v=0.4.0';
-import { ORTE, punktInPoly } from './karte.js?v=0.4.0';
+import { hash } from './hex.js?v=0.5.0';
+import { karteVon, BAUTEN, arbeiterVerteilen, saison } from './regeln.js?v=0.5.0';
+import { ORTE, punktInPoly } from './karte.js?v=0.5.0';
 
 const K = 0.78;          // Stauchung für die Schrägsicht
 const DICKE = 24;        // Dicke der Insel an der Küste
@@ -120,6 +120,7 @@ export class Zeichner {
   schieben(dx, dy) { this.selbstBewegt = true; this.kameraZiel = null; this.cam.x -= dx / this.cam.zoom; this.cam.y -= dy / this.cam.zoom; }
   welt(sx, sy) { return [(sx - this.b / 2) / this.cam.zoom + this.cam.x, (sy - this.h / 2) / this.cam.zoom + this.cam.y]; }
   schirm(wx, wy) { return [(wx - this.cam.x) * this.cam.zoom + this.b / 2, (wy - this.cam.y) * this.cam.zoom + this.h / 2]; }
+  zeigeRegion(i) { const r = this.karte.regionen[i]; this.kameraZiel = { x: r.x, y: r.y * K, zoom: Math.max(this.cam.zoom, 0.9) }; this.selbstBewegt = true; }
   regionMitte(i) { const r = this.karte.regionen[i]; return [r.x, r.y * K]; }
   platzPos(i, p) { const q = this.karte.regionen[i].plaetze[p]; return [q[0], q[1] * K]; }
   regionUnter(sx, sy) {
@@ -134,7 +135,7 @@ export class Zeichner {
   zeichnen(z, zeit, ui = {}) {
     this.groesse();
     const g = this.ctx;
-    if (z !== this.z || karteVon(z) !== this.karte) this.setzen(z);
+    if (karteVon(z) !== this.karte) this.setzen(z); else this.z = z;
     if (this.kameraZiel) {
       const k = 0.08, Z = this.kameraZiel;
       this.cam.x += (Z.x - this.cam.x) * k; this.cam.y += (Z.y - this.cam.y) * k; this.cam.zoom += (Z.zoom - this.cam.zoom) * k;
@@ -142,6 +143,7 @@ export class Zeichner {
     }
     if (zeit - this.arbZeit > 0.5) { this.arbZeit = zeit; this.arb = arbeiterVerteilen(z); }
     const st = this.stufe(), KR = this.karte.regionen, R = z.regionen;
+    this.si = (z.runde - 1) % 4;
 
     // Meer und Himmel
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -204,9 +206,32 @@ export class Zeichner {
     if (ui.pops) this.popsZeichnen(g, ui.pops, zeit);
 
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (st !== 'niedrig') this.partikel(g, zeit);
     const v = g.createRadialGradient(this.b / 2, this.h / 2, Math.min(this.b, this.h) * 0.35, this.b / 2, this.h / 2, Math.max(this.b, this.h) * 0.78);
     v.addColorStop(0, 'rgba(8,11,13,0)'); v.addColorStop(1, 'rgba(8,11,13,.5)');
     g.fillStyle = v; g.fillRect(0, 0, this.b, this.h);
+  }
+
+  // Schneeflocken im Winter, Laub im Herbst, feine Pollen im Frühling, Glühwürmchen im Sommer
+  partikel(g, zeit) {
+    const si = this.si, n = si === 3 ? 90 : si === 2 ? 34 : 22;
+    for (let k = 0; k < n; k++) {
+      const h1 = hash(k, 11, 3), h2 = hash(k, 12, 3), h3 = hash(k, 13, 3);
+      if (si === 3) {
+        const fall = 18 + h3 * 26, x = ((h1 * this.b + Math.sin(zeit * 0.6 + k) * 18) % this.b + this.b) % this.b, y = ((h2 * this.h + zeit * fall) % (this.h + 20)) - 10;
+        g.fillStyle = `rgba(240,244,246,${0.35 + h3 * 0.45})`; g.beginPath(); g.arc(x, y, 1 + h3 * 1.8, 0, Math.PI * 2); g.fill();
+      } else if (si === 2) {
+        const fall = 22 + h3 * 20, x = ((h1 * this.b + zeit * (14 + h2 * 10) + Math.sin(zeit + k) * 30) % (this.b + 40)) - 20, y = ((h2 * this.h + zeit * fall) % (this.h + 20)) - 10;
+        g.save(); g.translate(x, y); g.rotate(zeit * (1 + h3) + k);
+        g.fillStyle = h3 < 0.5 ? 'rgba(201,130,64,.75)' : 'rgba(214,170,84,.7)'; g.beginPath(); g.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2); g.fill(); g.restore();
+      } else if (si === 1) {
+        const x = h1 * this.b + Math.sin(zeit * 0.5 + k) * 30, y = h2 * this.h + Math.cos(zeit * 0.4 + k * 2) * 20, a = 0.3 + 0.3 * Math.sin(zeit * 2 + k * 3);
+        g.fillStyle = `rgba(246,222,150,${Math.max(0, a)})`; g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill();
+      } else {
+        const x = ((h1 * this.b + zeit * 10 + Math.sin(zeit + k) * 20) % this.b), y = h2 * this.h + Math.sin(zeit * 0.7 + k) * 15;
+        g.fillStyle = 'rgba(232,236,220,.35)'; g.beginPath(); g.arc(x, y, 1.2, 0, Math.PI * 2); g.fill();
+      }
+    }
   }
 
   wellen(g, zeit) {
@@ -221,7 +246,10 @@ export class Zeichner {
 
   flaeche(g, z, i, zeit) {
     const r = this.karte.regionen[i], st = z.regionen[i].besitz;
-    const basis = FARBE.boden[r.typ];
+    let basis = FARBE.boden[r.typ];
+    if (this.si === 0 && r.typ !== 'see') basis = mix(basis, [120, 165, 98], 0.12);
+    if (this.si === 2) basis = r.typ === 'wiese' ? mix(basis, [170, 152, 88], 0.32) : r.typ === 'wald' ? mix(basis, [128, 104, 66], 0.22) : basis;
+    if (this.si === 3) basis = r.typ === 'see' ? mix(basis, [150, 178, 188], 0.45) : mix(basis, [222, 228, 230], 0.58);
     let farbe;
     if (st === 'nebel') farbe = FARBE.schleier;
     else if (st === 'bekannt') farbe = mix(mix(basis, [128, 128, 128], 0.25), NACHT, 0.28);
@@ -467,6 +495,11 @@ export class Zeichner {
     g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px - s, py + 2); g.lineTo(px - s * 0.45, py - s * 0.85); g.lineTo(px + s * 0.05, py - s * 0.8); g.stroke();
   }
 
+  schneeKappe(g, punkte) {
+    if (this.si !== 3) return;
+    g.fillStyle = 'rgba(238,242,244,.92)'; g.beginPath(); punkte.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+  }
+
   baum(g, x, y, s, neig) {
     g.save(); g.translate(x, y); g.scale(s, s); g.transform(1, 0, neig, 1, 0, 0);
     g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(4, 1, 14, 4.5, 0, 0, Math.PI * 2); g.fill();
@@ -475,6 +508,8 @@ export class Zeichner {
     krone(); g.fillStyle = FARBE.nadel; g.fill();
     g.beginPath(); g.moveTo(0, -50); g.lineTo(12, -32); g.lineTo(7, -32); g.lineTo(17, -17); g.lineTo(10, -17); g.lineTo(20, -5); g.lineTo(0, -5); g.closePath();
     g.fillStyle = FARBE.nadelLicht; g.fill();
+    this.schneeKappe(g, [[0, -50], [9, -36], [3, -38], [-3, -36], [-9, -37]]);
+    this.schneeKappe(g, [[-12, -31], [-7, -31], [0, -29], [12, -31], [14, -27], [-14, -27]]);
     g.restore();
   }
 
@@ -482,9 +517,10 @@ export class Zeichner {
     g.save(); g.translate(x, y); g.scale(s, s); g.transform(1, 0, neig, 1, 0, 0);
     g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(4, 1, 14, 4.5, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = FARBE.stamm; g.fillRect(-2.5, -14, 5, 15);
-    g.fillStyle = FARBE.laub;
-    for (const [cx, cy, r] of [[-7, -24, 10], [7, -26, 10], [0, -34, 11], [0, -20, 9]]) { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = FARBE.laubLicht;
+    const herbst = this.si === 2, winter = this.si === 3;
+    g.fillStyle = winter ? '#5E5A52' : herbst ? (x % 2 < 1 ? '#B8733A' : '#C99A48') : FARBE.laub;
+    for (const [cx, cy, r] of [[-7, -24, 10], [7, -26, 10], [0, -34, 11], [0, -20, 9]]) { g.beginPath(); g.arc(cx, cy, winter ? r * 0.7 : r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = winter ? 'rgba(238,242,244,.92)' : herbst ? '#D9AE5E' : FARBE.laubLicht;
     for (const [cx, cy, r] of [[-6, -29, 6], [3, -37, 6]]) { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); }
     g.restore();
   }
@@ -510,6 +546,7 @@ export class Zeichner {
     if (kamin) { g.fillStyle = '#6A6259'; g.fillRect(b * 0.12, -h - b * 0.5, 5, b * 0.32); }
     g.beginPath(); g.moveTo(-b / 2 - 5, -h + 2); g.lineTo(0, -h - b * 0.6); g.lineTo(b / 2 + 5, -h + 2); g.closePath(); g.fillStyle = dach; g.fill();
     g.beginPath(); g.moveTo(0, -h - b * 0.6); g.lineTo(b / 2 + 5, -h + 2); g.lineTo(0, -h + 2); g.closePath(); g.fillStyle = dachS; g.fill();
+    if (this.si === 3) { g.fillStyle = 'rgba(236,240,242,.9)'; g.beginPath(); g.moveTo(-b / 2 - 5, -h + 2); g.lineTo(0, -h - b * 0.6); g.lineTo(b / 2 + 5, -h + 2); g.lineTo(b / 2 - 2, -h - 3); g.lineTo(0, -h - b * 0.45); g.lineTo(-b / 2 + 2, -h - 3); g.closePath(); g.fill(); }
     g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1;
     for (let k = 1; k < 4; k++) { const yy = -h + 2 - b * 0.6 * k / 4; g.beginPath(); g.moveTo(-(b / 2 + 5) * (1 - k / 4), yy); g.lineTo((b / 2 + 5) * (1 - k / 4), yy); g.stroke(); }
     g.fillStyle = '#4A3A2E'; g.fillRect(-4, -11, 8, 11);

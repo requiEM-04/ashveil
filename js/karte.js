@@ -1,6 +1,6 @@
 // Erzeugt eine Insel aus unregelmäßigen Regionen (Voronoi-Zellen mit natürlich gewellten Grenzen).
 // Alles hängt nur vom Seed ab: Gespeichert wird der Seed, die Karte entsteht beim Laden neu.
-import { zufallVon, hash } from './hex.js?v=0.4.0';
+import { zufallVon, hash } from './hex.js?v=0.5.0';
 
 export const GELAENDE = {
   wiese: { name: 'Wiese' },

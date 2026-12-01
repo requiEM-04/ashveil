@@ -2,7 +2,7 @@
 // – Wissen bekommt man, wenn eine Insel ganz erkundet ist, und für Erfolge.
 // – In der Chronik gibt man es auf einer Karte aus Feldern aus: Jedes gekaufte Feld öffnet seine Nachbarn.
 // – Nach jeder Insel wählt man die nächste aus drei Angeboten mit eigenen Merkmalen.
-import { spirale, NACHBARN, zufallVon } from './hex.js?v=0.4.0';
+import { spirale, NACHBARN, zufallVon } from './hex.js?v=0.5.0';
 
 const pct = w => Math.round(w * 100) + ' %';
 

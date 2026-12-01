@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#151A1B">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=0.4.0">
+  <link rel="stylesheet" href="css/stil.css?v=0.5.0">
 </head>
 <body>
   <canvas id="welt" aria-label="Die Insel"></canvas>
@@ -52,6 +52,7 @@
       <symbol id="i-herbst" viewBox="0 0 24 24"><path d="M19.5 4.5C10 4 4.5 9 5 17.5c8 .8 14.4-4.4 14.5-13z"/><path d="M4 20.5l8.5-8.5" stroke="#1A1F20" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></symbol>
       <symbol id="i-winter" viewBox="0 0 24 24"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
       <symbol id="i-aktion" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
+      <symbol id="i-rueck" viewBox="0 0 24 24"><path d="M9 7H4.5V2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 6.8A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2.2" rx="1.1"/><rect x="4" y="11" width="16" height="2.2" rx="1.1"/><rect x="4" y="16" width="16" height="2.2" rx="1.1"/></symbol>
     </defs>
   </svg>
@@ -125,6 +126,8 @@
       </div>
       <button class="rund" id="k-menue" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
     </div>
+    <div class="ereignis karte" id="ereignis" hidden></div>
+    <div class="saison-banner" id="saison-banner" hidden></div>
     <div class="feld-info" id="feld-info" hidden></div>
     <div class="seitenkarte karte" id="region-karte" hidden></div>
     <div class="seitenkarte karte" id="dorf-karte" hidden></div>
@@ -135,6 +138,7 @@
         <div class="runden-leiste karte" id="runden-leiste">
           <div class="runden-info" id="runden-info"></div>
           <div class="runden-knoepfe">
+            <button class="knopf zweit" id="k-zurueck" title="Letzte Aktion dieser Runde zurücknehmen (Z)" disabled><svg><use href="#i-rueck"/></svg><span>Rückgängig</span></button>
             <button class="knopf zweit" id="k-dorf" title="Übersicht (D)"><svg><use href="#i-dorf"/></svg>Dorf</button>
             <button class="knopf zweit" id="k-markt" title="Handeln (M)" hidden><svg><use href="#i-markt"/></svg>Markt</button>
             <button class="knopf haupt" id="k-runde" title="Runde beenden (Leertaste)"><span>Runde beenden</span><kbd>Leertaste</kbd></button>
@@ -199,14 +203,17 @@
         <li><b>Leute</b> brauchen Betten (Hütten) und Nahrung. Jeder zahlt Steuern. Wer keine Arbeit hat, sammelt Brennholz.</li>
         <li><b>Im Nebel</b> warten besondere Orte (dort bringt ein passendes Gebäude doppelt), Siedler, die sich dir für ein Geschenk anschließen, und Räuber, die Nachbarregionen plündern, bis ein Wachturm in der Nähe steht und du sie vertreibst.</li>
         <li><b>Der Markt</b> bringt Münzen und lässt dich kaufen und verkaufen, ohne Aktion.</li>
+        <li><b>Ereignisse:</b> Ab und zu kommt zu Beginn einer Runde etwas dazwischen, ein Händler, ein Sturm, Wanderer. Du entscheidest.</li>
+        <li><b>Aufträge:</b> Jede Insel hat drei Nebenziele. Erfüllt bringen sie am Ende zusätzliches Wissen.</li>
+        <li><b>Rückgängig:</b> Innerhalb einer Runde lässt sich jede Aktion zurücknehmen.</li>
       </ul>
       <p>Ist die Insel vereint, ziehen deine Leute weiter: Es gibt <b>Wissen</b> für die Chronik (je weniger Runden, desto mehr), und du wählst die nächste Insel.</p>
-      <p class="tasten">Tasten: <kbd>Leertaste</kbd> Runde beenden · <kbd>D</kbd> Dorf · <kbd>M</kbd> Markt · <kbd>1</kbd>–<kbd>9</kbd> Aktionen in der Regionskarte · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü · Mausrad zoomt, Ziehen verschiebt.</p>
+      <p class="tasten">Tasten: <kbd>Leertaste</kbd> Runde beenden · <kbd>Z</kbd> Rückgängig (in der Runde) · <kbd>Tab</kbd> nächste eigene Region · Pfeiltasten verschieben die Karte · <kbd>D</kbd> Dorf · <kbd>M</kbd> Markt · <kbd>1</kbd>–<kbd>9</kbd> Aktionen in der Regionskarte · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü · Mausrad zoomt, Ziehen verschiebt.</p>
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
   </dialog>
 
-  <script src="vendor/supabase.js?v=0.4.0"></script>
-  <script type="module" src="js/app.js?v=0.4.0"></script>
+  <script src="vendor/supabase.js?v=0.5.0"></script>
+  <script type="module" src="js/app.js?v=0.5.0"></script>
 </body>
 </html>
