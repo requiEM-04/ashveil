@@ -69,7 +69,10 @@ async def main():
         await feld_klicken(pg, wald)
         pruefe(await pg.evaluate(f'!wisp.stand.lauf.felder[{wald}].nebel'), 'Licht holt ein Feld aus dem Nebel')
         await pg.evaluate('wisp.stand.lauf.vorrat.licht = 20')
+        await pg.wait_for_timeout(200)
+        pruefe(await pg.eval_on_selector('.bau-knopf[data-w=lichten]', 'e => !e.classList.contains("aktiv")'), 'Licht ist nach dem Lichten wieder abgewählt')
         zweites = await pg.evaluate("import('/js/logik.js').then(m => { const z = wisp.stand.lauf; return z.felder.findIndex((f, i) => m.lichtenPruefen(z, i).ok); })")
+        await pg.keyboard.press('1')
         await feld_klicken(pg, zweites)
         await pg.wait_for_timeout(500)
         pruefe('Holz schlagen' in await pg.inner_text('#aufgabe'), 'Zweite Aufgabe nach zwei Feldern')
@@ -83,6 +86,8 @@ async def main():
         pruefe('Holzfäller' in info and 'Holz' in info, 'Bauvorschau: ' + info.replace('\n', ' | '))
         await pg.mouse.click(xy[0] + 3, xy[1] + 3); await pg.wait_for_timeout(300)
         pruefe(await pg.evaluate(f"wisp.stand.lauf.felder[{wald}].bau === 'holz'"), 'Holzfäller steht auf dem Wald')
+        await pg.wait_for_timeout(200)
+        pruefe(await pg.eval_on_selector_all('.bau-knopf.aktiv', 'els => els.length') == 0, 'Nach dem Bauen ist nichts mehr ausgewählt')
         await pg.screenshot(path=f'{BILDER}/w4_holz.png')
         # Restliche Aufgaben im Schnelldurchlauf über die Logik
         await pg.evaluate("""import('/js/logik.js').then(m => {

@@ -1,5 +1,5 @@
 // Erzeugt eine flache Hex-Insel: Gelände, ein paar Funde im Nebel, das Lagerfeuer in der Mitte.
-import { spirale, abstand, zufallVon, NACHBARN } from './hex.js?v=0.2.0';
+import { spirale, abstand, zufallVon, NACHBARN } from './hex.js?v=0.2.1';
 
 export const GELAENDE = {
   wiese: { name: 'Wiese' },

@@ -1,8 +1,8 @@
 // Spiellogik ohne Oberfläche: Zustand + Zeit/Aktion → neuer Zustand.
 // Ruhiges Aufbauspiel: Felder aus dem Nebel holen, Gebäude bauen und ausbauen. Kein Zeitdruck.
-import { NACHBARN, abstand, zufall } from './hex.js?v=0.2.0';
-import { inselErzeugen, inselRadius, GELAENDE } from './welt.js?v=0.2.0';
-import { effekte } from './meta.js?v=0.2.0';
+import { NACHBARN, abstand, zufall } from './hex.js?v=0.2.1';
+import { inselErzeugen, inselRadius, GELAENDE } from './welt.js?v=0.2.1';
+import { effekte } from './meta.js?v=0.2.1';
 
 export const SCHRITT = 0.25;
 export const ESSEN = 0.06;            // Nahrung pro Person und Sekunde

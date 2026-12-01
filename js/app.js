@@ -1,14 +1,14 @@
 // Oberfläche: Anmelden, Menü, Spiel mit HUD, Ahnenhain. Die Regeln stehen in logik.js.
-import { VERSION } from './config.js?v=0.2.0';
-import * as server from './server.js?v=0.2.0';
-import { Zeichner } from './zeichnen.js?v=0.2.0';
+import { VERSION } from './config.js?v=0.2.1';
+import * as server from './server.js?v=0.2.1';
+import { Zeichner } from './zeichnen.js?v=0.2.1';
 import {
   neuerLauf, schritt, info, anwenden, GEBAEUDE, BAU_REIHE, AUFGABEN, RES, RES_NAME, ESSEN, ertragVon, nachbarBonus,
   lichtenPruefen, bauenPruefen, ausbauPruefen, kostenNeu, kostenLichten, arbeitsplaetze, wohnplaetze, gelaendeName,
   neubeginnMoeglich, erbeVon, NEUBEGINN_AB, MAX_STUFE,
-} from './logik.js?v=0.2.0';
-import { AHNEN, kostenVon, kaufen, neueMeta } from './meta.js?v=0.2.0';
-import { laden, Speicher } from './speicher.js?v=0.2.0';
+} from './logik.js?v=0.2.1';
+import { AHNEN, kostenVon, kaufen, neueMeta } from './meta.js?v=0.2.1';
+import { laden, Speicher } from './speicher.js?v=0.2.1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -310,8 +310,8 @@ function tippen(e) {
     if (r.ok) {
       effekteListe.push({ i, t0: performance.now() / 1000 });
       if (modus.art === 'lichten') zeichner.nachfuehren();
-      if (modus.art === 'bauen' && !e.shiftKey) modus = null;
-      if (modus?.art === 'lichten' && z.felder.every((f, j) => !lichtenPruefen(z, j).ok && f)) modus = null;
+      // Nach jeder Aktion ist das Werkzeug wieder abgewählt (mit Umschalt bleibt es aktiv)
+      if (!e.shiftKey) modus = null;
       speicher.sichern(stand);
     } else meldung(r.grund, 'warnung');
     markiert = -1;

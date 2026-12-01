@@ -229,8 +229,9 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 .bau-knopf.aktiv svg { color: var(--gold); }
 .bau-knopf.arm .preis { color: var(--text-3); }
 .bau-knopf.arm svg { opacity: .5; }
-.bau-knopf.zeigen { border-color: rgba(235, 199, 126, .6); animation: zeigen 1.6s ease-in-out infinite; }
-@keyframes zeigen { 50% { box-shadow: 0 0 0 5px rgba(235, 199, 126, .14); background: rgba(235, 199, 126, .08); } }
+/* Hinweis der Aufgabe: nur ein pulsierender Punkt, damit es nicht wie „ausgewählt“ aussieht */
+.bau-knopf.zeigen::after { content: ''; position: absolute; top: 7px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(235, 199, 126, .6); animation: zeigen 1.6s ease-out infinite; }
+@keyframes zeigen { 70% { box-shadow: 0 0 0 7px rgba(235, 199, 126, 0); } 100% { box-shadow: 0 0 0 0 rgba(235, 199, 126, 0); } }
 
 .ziel { justify-self: end; width: 260px; padding: 16px 16px 14px; }
 .ziel h3 { font-size: 21px; }
