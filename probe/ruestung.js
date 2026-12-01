@@ -1,5 +1,6 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
 import * as T from './drei.js';
+import { figurBacken, statischBacken } from './backen.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -239,7 +240,8 @@ const KOERPER = {
 // ---------- Handwaffen (Griffrahmen: Klinge zeigt +Z) ----------
 const WAFFE = {
   gewehr(m) {
-    return gruppe(
+    const mu = new T.Object3D(); mu.name = 'muendung'; mu.position.set(0, 0.025, 0.76);
+    return gruppe(mu,
       teil(box(0.045, 0.1, 0.3), m('holz'), [0, -0.03, -0.15], [0.12, 0, 0]),
       teil(box(0.042, 0.055, 0.34), m('holz'), [0, 0.0, 0.16]),
       teil(zyl(0.012, 0.012, 0.6, 6), m('eisenDunkel'), [0, 0.025, 0.45], [Math.PI / 2, 0, 0]),
@@ -512,6 +514,7 @@ export function figurBauen(bs, rz) {
   };
   if (rz.rechts) halte(rz.rechts, 'R');
   if (rz.links) halte(rz.links, 'L');
+  if (rz.backen !== false) figurBacken(wurzel, skelett);
   const mixer = new T.AnimationMixer(wurzel);
   const clips = basisG.animations.length ? basisG.animations : bs.gltf[rz.basis.startsWith('F_') ? 'F_Witch' : 'King'].animations;
   return { wurzel, mixer, knochen, lichter, clips, bande };
@@ -542,5 +545,5 @@ export function sockel(r, bande, erdeMat) {
     g.add(b);
   }
   g.add(teil(new T.DodecahedronGeometry(0.035, 0), material('rand', 'eisenDunkel'), [r * 0.5, 0.1, -r * 0.45], [0.4, 0.2, 0], [1, 0.6, 1]));
-  return g;
+  return statischBacken(g);
 }

@@ -31,15 +31,19 @@ import { REZEPTE } from './rezepte.js';
 import { feldBauen, weltPos, bankWelt, BODEN_BANK } from './feld.js';
 
 const mobil = Math.min(innerWidth, innerHeight) < 600;
+const q = new URLSearchParams(location.search);
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-const dpr = Math.min(devicePixelRatio || 1, mobil ? 1.5 : 2);
+// Qualitätsstufen: bei zu wenig Bildern pro Sekunde automatisch eine Stufe runter
+const STUFEN = [Math.min(devicePixelRatio || 1, 1.5), 1.0, 0.8, 0.65];
+let stufe = q.has('stufe') ? +q.get('stufe') : 0;
+let dpr = STUFEN[stufe];
 r.setPixelRatio(dpr);
 r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
 r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
 document.body.prepend(r.domElement);
 const s = new T.Scene();
 const feld = feldBauen(r, s);
-if (mobil) feld.sonne.shadow.mapSize.set(2048, 2048);
+if (mobil) feld.sonne.shadow.mapSize.set(1024, 1024);
 const cam = new T.PerspectiveCamera(30, 1, 0.5, 120);
 
 // Kamera: Kugelkoordinaten um einen Zielpunkt
@@ -73,7 +77,6 @@ function setze(name, ort, anim, t, blick, extra = {}) {
   if (blick.c !== undefined) [bx, bz] = weltPos(blick.c, blick.r); else [bx, bz] = [x + (blick.x || 0), z + (blick.z || 0)];
   k.rotation.y = Math.atan2(bx - x, bz - z);
   g.add(k); s.add(g);
-  for (const [w, p] of f.lichter) { const l = new T.PointLight('#ff8a3c', 2.2, 2.6, 1.6); l.position.copy(p); w.add(l); }
   const u = { g, f, aktion, team: rz.bande === 'eisen' ? 'a' : 'b', hp: extra.hp ?? 1, mana: extra.mana ?? 0, stern: extra.stern || 1, bank };
   figuren.push(u);
   return u;
@@ -99,12 +102,13 @@ function glanzTextur() {
   g.fillStyle = v; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 const gt = glanzTextur();
-function glanz(groesse, farbe) {
+function glanz(groesse, farbe, eltern = s) {
   const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: farbe, blending: T.AdditiveBlending, depthWrite: false, transparent: true }));
-  sp.scale.setScalar(groesse); s.add(sp); return sp;
+  sp.scale.setScalar(groesse); eltern.add(sp); return sp;
 }
-let lauf = null;
-sch.f.wurzel.traverse(o => { if (!lauf && o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.height === 0.6) lauf = o; });
+// Glut an Fackel und Rauchfass als Leuchtpunkt statt teurer Lichtquelle
+for (const u of figuren) for (const [w, p] of u.f.lichter) { const sp = glanz(0.55, '#ff8a3c', w); sp.position.copy(p); sp.material.opacity = 0.75; }
+const lauf = sch.f.wurzel.getObjectByName('muendung');
 const blitz = [glanz(0.9, '#ffcf8a'), glanz(0.35, '#ffffff')];
 const blitzLicht = new T.PointLight('#ffc07a', 6, 4, 1.5); s.add(blitzLicht);
 const spur = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 2.2, 4), glut('#ffd9a0', 5)); s.add(spur);
@@ -116,14 +120,14 @@ for (const f of feld.feuer) f.traverse(o => { if (o.isMesh && o.geometry.type ==
 
 // Nachbearbeitung
 const vs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const komp = new T.EffectComposer(r, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }));
+const komp = new T.EffectComposer(r, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: dpr > 1.2 ? 2 : 4 }));
 komp.addPass(new T.RenderPass(s, cam));
 komp.addPass(new T.OutputPass());
 const unschaerfe = (rx, ry) => new T.ShaderPass({
   uniforms: { tDiffuse: { value: null }, aufl: { value: new T.Vector2(1, 1) }, richtung: { value: new T.Vector2(rx, ry) }, fokus: { value: 0.5 }, breite: { value: 0.3 }, staerke: { value: 1.6 } },
   vertexShader: vs,
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 aufl, richtung; uniform float fokus, breite, staerke; varying vec2 vUv;
-  void main(){ float d = abs(vUv.y - fokus); float b = smoothstep(breite, breite + 0.28, d) * staerke; vec4 s = vec4(0.0); float w = 0.0;
+  void main(){ float d = abs(vUv.y - fokus); float b = smoothstep(breite, breite + 0.28, d) * staerke; if (b < 0.05) { gl_FragColor = texture2D(tDiffuse, vUv); return; } vec4 s = vec4(0.0); float w = 0.0;
     for (int i = -6; i <= 6; i++) { float f = float(i); float g = exp(-f * f / 14.0); s += texture2D(tDiffuse, vUv + richtung * f * b / aufl) * g; w += g; }
     gl_FragColor = s / w; }`,
 });
@@ -149,6 +153,7 @@ const ui = document.createElement('canvas'); ui.id = 'ui'; document.body.appendC
 const g2 = ui.getContext('2d');
 function groesse() {
   const w = innerWidth, h = innerHeight;
+  r.setPixelRatio(dpr);
   r.setSize(w, h, false); komp.setSize(w, h); komp.setPixelRatio(dpr);
   for (const p of [tsH, tsV, abschluss]) p.uniforms.aufl.value.set(w * dpr, h * dpr);
   cam.aspect = w / h;
@@ -182,6 +187,25 @@ document.getElementById('b-nah').onclick = () => ansicht('nah');
 let pause = false;
 document.getElementById('b-pause').onclick = e => { pause = !pause; e.target.textContent = pause ? 'Weiter' : 'Pause'; };
 
+// Bildrate messen und Qualität anpassen
+const anzeige = q.has('debug') ? Object.assign(document.createElement('div'), { style: 'position:absolute;left:12px;top:10px;font:12px monospace;color:#cfc6b4;background:rgba(0,0,0,.5);padding:4px 6px' }) : null;
+if (anzeige) document.body.appendChild(anzeige);
+let mBilder = 0, mZeit = 0, mStart = 0, festgelegt = q.has('stufe');
+function messen(dt) {
+  mStart++;
+  if (mStart < 40) return;
+  mBilder++; mZeit += dt;
+  if (mBilder < 60) return;
+  const fps = mBilder / mZeit;
+  if (anzeige) anzeige.textContent = `${fps.toFixed(0)} fps · Stufe ${stufe} · ${r.info.render.calls} Zeichenaufrufe · ${(r.info.render.triangles / 1000).toFixed(0)}k Dreiecke`;
+  if (!festgelegt && fps < 40 && stufe < STUFEN.length - 1) {
+    stufe++; dpr = STUFEN[stufe]; groesse();
+    if (stufe >= 2) { feld.sonne.shadow.mapSize.set(1024, 1024); feld.sonne.shadow.map?.dispose(); feld.sonne.shadow.map = null; }
+    mStart = 0;
+  } else if (fps >= 50) festgelegt = true;
+  mBilder = 0; mZeit = 0;
+}
+
 // Schleife
 const uhr = new T.Timer(); uhr.connect?.(document); let zeit = 0;
 const tmp = new T.Vector3();
@@ -198,7 +222,7 @@ function zeichnen() {
   // Schuss im Takt der Animation
   const a = sch.aktion, phase = a ? a.time / a.getClip().duration : 0;
   const sichtbar = phase > 0.12 && phase < 0.2;
-  const muendung = lauf ? lauf.localToWorld(tmp.set(0, 0.32, 0)).clone() : new T.Vector3();
+  const muendung = lauf ? lauf.getWorldPosition(tmp).clone() : new T.Vector3();
   for (const b of blitz) { b.visible = sichtbar; b.position.copy(muendung); }
   blitzLicht.position.copy(muendung); blitzLicht.intensity = sichtbar ? 6 : 0;
   const [tx, tz] = weltPos(1, 1), ziel = new T.Vector3(tx, 1.1, tz), rich = ziel.clone().sub(muendung).normalize();
@@ -211,12 +235,13 @@ function zeichnen() {
   kugelGlanz.position.copy(kugeln[0].position); kugelLicht.position.copy(kugeln[0].position); kugelGlanz.visible = kugeln[0].visible;
   // Feuer, Nebel, Asche
   for (const [o, ph] of flammen) { const f = 0.85 + Math.sin(zeit * 13 + ph) * 0.12 + Math.sin(zeit * 7.3 + ph * 2) * 0.08; o.scale.set(1, f, 1); }
-  for (const f of feld.feuer) f.userData.licht.intensity = 14 * (0.85 + Math.sin(zeit * 11 + f.position.x) * 0.1 + Math.sin(zeit * 5.7) * 0.05);
+  for (const f of feld.feuer) if (f.userData.licht) f.userData.licht.intensity = 14 * (0.85 + Math.sin(zeit * 11 + f.position.x) * 0.1 + Math.sin(zeit * 5.7) * 0.05);
   for (const n of feld.nebel.children) { n.position.x += n.userData.v * dt; n.material.rotation += n.userData.v * dt * 0.1; }
   const ap = feld.asche.geometry.attributes.position;
   if (!pause) { for (let i = 0; i < ap.count; i++) { let y = ap.getY(i) - dt * 0.18; if (y < 0) y += 7; ap.setY(i, y); ap.setX(i, ap.getX(i) + Math.sin(zeit + i) * dt * 0.05); } ap.needsUpdate = true; }
   abschluss.uniforms.zeit.value = zeit;
   komp.render();
+  messen(dt);
   // Lebensbalken
   const w = innerWidth, h = innerHeight;
   g2.clearRect(0, 0, w, h);
@@ -235,6 +260,7 @@ function zeichnen() {
 document.getElementById('laden').remove();
 document.getElementById('leiste').hidden = false; document.getElementById('hinweis').hidden = false;
 requestAnimationFrame(zeichnen);
+window.probe = { r, s };
 window.fertig = true;
 </script>
 </body>

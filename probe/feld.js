@@ -1,6 +1,7 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben, Stacheldraht, Ruinen und Nebel.
 import * as T from './drei.js';
 import { material, glut } from './ruestung.js';
+import { statischBacken } from './backen.js';
 
 export const SPALTEN = 7, REIHEN = 8, W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -210,15 +211,14 @@ function kreuz(x, z, rnd, helm) {
   return g;
 }
 
-function feuerkorb(x, y, z) {
+function feuerkorb(x, y, z, mitLicht = true) {
   const M = mats();
   const g = new T.Group(); g.position.set(x, y, z);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; g.add(m3(new T.CylinderGeometry(0.02, 0.02, 0.9, 4), M.eisen, Math.cos(a) * 0.14, 0.42, Math.sin(a) * 0.14, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3)); }
   g.add(m3(new T.CylinderGeometry(0.24, 0.14, 0.2, 8, 1, true), new T.MeshStandardMaterial({ color: '#2b2926', roughness: 0.6, metalness: 0.6, side: T.DoubleSide, flatShading: true }), 0, 0.92, 0));
   g.add(m3(new T.SphereGeometry(0.2, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), glut('#ff5a14', 2.2), 0, 0.92, 0, 0, 0, 0, [1, 0.5, 1]));
-  for (let i = 0; i < 4; i++) { const f = m3(new T.ConeGeometry(0.08 + i * 0.015, 0.35 - i * 0.04, 5), glut(i % 2 ? '#ffb15a' : '#ff6a1c', 3.5), Math.cos(i * 2) * 0.06, 1.12, Math.sin(i * 2) * 0.06, 0, i, 0); f.castShadow = false; g.add(f); }
-  const l = new T.PointLight('#ff8a3c', 14, 7, 1.6); l.position.set(0, 1.35, 0); g.add(l);
-  g.userData.licht = l;
+  for (let i = 0; i < 4; i++) { const f = m3(new T.ConeGeometry(0.08 + i * 0.015, 0.35 - i * 0.04, 5), glut(i % 2 ? '#ffb15a' : '#ff6a1c', 3.5), Math.cos(i * 2) * 0.06, 1.12, Math.sin(i * 2) * 0.06, 0, i, 0); f.castShadow = false; f.userData.flamme = true; g.add(f); }
+  if (mitLicht) { const l = new T.PointLight('#ff8a3c', 14, 7, 1.6); l.position.set(0, 1.35, 0); g.add(l); g.userData.licht = l; }
   return g;
 }
 
@@ -317,7 +317,7 @@ export function feldBauen(renderer, szene) {
 
   // Wasser in Senken
   const wasser = new T.Mesh(new T.PlaneGeometry(G, G), new T.MeshStandardMaterial({ color: '#15191b', roughness: 0.06, metalness: 0.35, envMapIntensity: 1.2 }));
-  wasser.rotation.x = -Math.PI / 2; wasser.position.y = -0.5; wasser.receiveShadow = true; gr.add(wasser);
+  wasser.userData.bleibt = true; wasser.rotation.x = -Math.PI / 2; wasser.position.y = -0.5; wasser.receiveShadow = true; gr.add(wasser);
 
   // Hexraster als Kreidelinien
   const { t: rt, sx, sz } = rasterTextur();
@@ -374,7 +374,7 @@ export function feldBauen(renderer, szene) {
   const feuer = [];
   for (const [x, z] of [[-6.4, grabenZ(-1, -6.4)], [1.8, grabenZ(-1, 1.8)], [7.6, grabenZ(-1, 7.6)], [-9.6, 9.6], [9.8, 9.4]]) {
     const y = x > -9 && x < 9 && z < 0 ? -0.62 : hoehe(x, z);
-    const f = feuerkorb(x, y, z); gr.add(f); feuer.push(f);
+    const f = feuerkorb(x, y, z, z < 0); gr.add(f); feuer.push(f);
   }
   gr.add(banner(-3.6, -8.6, M.tuchAsche, rnd), banner(4.4, -8.5, M.tuchAsche, rnd));
   gr.add(banner(-8.9, 9.8, M.tuch, rnd));
@@ -382,11 +382,11 @@ export function feldBauen(renderer, szene) {
   // Bodennebel am Rand
   const nt = nebelTextur();
   const nebel = new T.Group(); gr.add(nebel);
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 34; i++) {
     let x, z;
     do { x = (rnd() - 0.5) * 46; z = (rnd() - 0.5) * 40 - 2; } while (Math.abs(x) < BX + 1.0 && z > -BZ - 3.5);
     const s = new T.Sprite(new T.SpriteMaterial({ map: nt, color: '#6b7174', transparent: true, opacity: 0.2 + rnd() * 0.2, depthWrite: false, fog: true }));
-    s.position.set(x, hoehe(x, z) + 0.3 + rnd() * 0.5, z); s.scale.set(6 + rnd() * 6, 1.8 + rnd() * 1.6, 1);
+    s.position.set(x, hoehe(x, z) + 0.3 + rnd() * 0.5, z); s.scale.set(8 + rnd() * 7, 2.2 + rnd() * 1.8, 1);
     s.userData.v = (rnd() - 0.5) * 0.15;
     nebel.add(s);
   }
@@ -401,12 +401,13 @@ export function feldBauen(renderer, szene) {
   const himmel = new T.HemisphereLight('#a3abb1', '#3a332b', 1.05); szene.add(himmel);
   const sonne = new T.DirectionalLight('#e2e2dc', 3.1);
   sonne.position.set(-9, 16, -7); sonne.target.position.set(0, 0, 0.5);
-  sonne.castShadow = true; sonne.shadow.mapSize.set(4096, 4096);
+  sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048);
   Object.assign(sonne.shadow.camera, { left: -17, right: 17, top: 15, bottom: -15, near: 1, far: 50 });
   sonne.shadow.bias = -0.0004; sonne.shadow.normalBias = 0.02; sonne.shadow.radius = 3;
   szene.add(sonne, sonne.target);
   const gegen = new T.DirectionalLight('#b59a82', 0.35); gegen.position.set(8, 5, 10); szene.add(gegen);
   const kante = new T.DirectionalLight('#9fb4c4', 1.1); kante.position.set(4, 9, -14); szene.add(kante);
 
+  statischBacken(gr, o => o.userData.flamme || o.userData.bleibt);
   return { gruppe: gr, sockelErde, feuer, nebel, asche, sonne };
 }
