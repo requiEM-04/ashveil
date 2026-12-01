@@ -151,8 +151,10 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 
 /* ---------- Spiel ---------- */
 .hud { pointer-events: none; }
-.hud > * > * { pointer-events: auto; }
-.hud-oben { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hud-oben { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; pointer-events: none; }
+.hud-oben > * { pointer-events: auto; }
+.links-oben { display: flex; flex-direction: column; gap: 10px; max-width: min(760px, 100%); pointer-events: none !important; }
+.links-oben > * { pointer-events: auto; }
 .vorrat { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   display: flex; align-items: center; gap: 8px;
@@ -163,7 +165,7 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 .chip svg { width: 20px; height: 20px; flex: none; }
-.chip b { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.chip b { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
 .chip small { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .chip small:empty { display: none; }
 .chip small.plus { color: var(--salbei); }
@@ -172,39 +174,21 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 #v-nahrung svg { color: var(--nahrung); }
 #v-holz svg { color: var(--holz); }
 #v-stein svg { color: var(--stein); }
+#v-licht svg { color: var(--gold); filter: drop-shadow(0 0 5px rgba(235, 199, 126, .55)); }
+.chip.voll { border-color: rgba(235, 199, 126, .4); }
+.chip.voll small { color: var(--gold); }
 .chip.knapp { border-color: rgba(217, 154, 150, .5); }
 .chip.knapp b { color: var(--rose); }
 
-.nebel-anzeige {
-  align-self: center;
-  font-size: 13px; color: var(--text-3);
-  padding: 7px 14px; border-radius: 999px;
-  background: rgba(26, 31, 32, .5);
-  white-space: nowrap;
-  transition: background .3s, color .3s;
-}
-.nebel-anzeige.warnung {
-  color: var(--text); font-size: 15px; font-weight: 600;
-  background: rgba(70, 44, 44, .72);
-  border: 1px solid rgba(217, 154, 150, .45);
-  padding: 9px 18px;
-  animation: atmen 2s ease-in-out infinite;
-}
-@keyframes atmen { 50% { box-shadow: 0 0 0 6px rgba(217, 154, 150, .08); } }
+.aufgabe { padding: 14px 16px; max-width: 360px; border-radius: 20px; }
+.aufgabe .schritt { font-size: 12px; color: var(--gold); font-weight: 600; letter-spacing: .04em; }
+.aufgabe h3 { font-size: 19px; margin: 2px 0 4px; }
+.aufgabe p { margin: 0; color: var(--text-2); font-size: 14px; text-wrap: pretty; }
+.aufgabe .balken { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); margin-top: 10px; overflow: hidden; }
+.aufgabe .balken i { display: block; height: 100%; background: var(--gold); }
 
-.kraft-box { display: flex; align-items: center; gap: 8px; }
-.kraft {
-  display: flex; align-items: center; gap: 10px;
-  padding: 7px 14px 7px 10px;
-  background: var(--flaeche); border: 1px solid var(--linie); border-radius: 999px;
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-}
-.kraft svg { width: 22px; height: 22px; color: var(--gold); filter: drop-shadow(0 0 6px rgba(235, 199, 126, .6)); }
-.kraft-balken { width: 140px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
-.kraft-balken i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--gold-tief), var(--gold-hell)); box-shadow: 0 0 10px rgba(235, 199, 126, .6); transition: width .2s; }
-.kraft b { font-variant-numeric: tabular-nums; min-width: 5.5ch; text-align: right; font-size: 14px; }
 .rund {
-  width: 40px; height: 40px; border-radius: 50%;
+  width: 42px; height: 42px; border-radius: 50%;
   display: grid; place-items: center;
   font: 700 13px var(--schrift); color: var(--text);
   background: var(--flaeche); border: 1px solid var(--linie); cursor: pointer;
@@ -219,49 +203,46 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
   pointer-events: none;
 }
 .hud-unten > * { pointer-events: auto; }
-.links-unten { justify-self: start; display: flex; flex-direction: column; gap: 8px; max-width: 340px; pointer-events: none; }
-.links-unten > * { pointer-events: auto; }
 
-.zauberleiste {
-  display: flex; gap: 6px; padding: 7px;
+.bauleiste {
+  display: flex; gap: 4px; padding: 6px;
   background: var(--flaeche); border: 1px solid var(--linie); border-radius: 24px;
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   box-shadow: var(--schatten);
+  max-width: calc(100vw - 28px); overflow-x: auto; scrollbar-width: none;
 }
-.zauber-knopf {
-  position: relative;
-  width: 84px; padding: 10px 6px 8px;
+.bau-knopf {
+  position: relative; flex: none;
+  width: 92px; padding: 10px 6px 8px;
   display: grid; justify-items: center; gap: 2px;
   font: 600 13px var(--schrift); color: var(--text);
-  background: none; border: 1px solid transparent; border-radius: 17px; cursor: pointer;
-  transition: background .15s, border-color .15s, opacity .15s;
+  background: none; border: 1px solid transparent; border-radius: 18px; cursor: pointer;
+  transition: background .15s, border-color .15s;
 }
-.zauber-knopf svg { width: 26px; height: 26px; color: var(--text-2); transition: color .15s; }
-.zauber-knopf:hover { background: rgba(255, 255, 255, .05); }
-.zauber-knopf .preis { font-size: 12px; color: var(--gold); font-variant-numeric: tabular-nums; }
-.zauber-knopf .taste { position: absolute; top: 6px; left: 8px; font-size: 10px; color: var(--text-3); }
-.zauber-knopf.aktiv { background: var(--flaeche-aktiv); border-color: rgba(235, 199, 126, .55); }
-.zauber-knopf.aktiv svg { color: var(--gold); filter: drop-shadow(0 0 6px rgba(235, 199, 126, .55)); }
-.zauber-knopf.arm .preis { color: var(--text-3); }
-.zauber-knopf.arm svg { opacity: .55; }
-.zauber-knopf.zu svg { opacity: .35; }
-.zauber-knopf.zu .preis { color: var(--text-3); }
+.bau-knopf svg { width: 26px; height: 26px; color: var(--text-2); transition: color .15s; }
+.bau-knopf[data-w="lichten"] svg { color: var(--gold); }
+.bau-knopf:hover { background: rgba(255, 255, 255, .05); }
+.bau-knopf .name { white-space: nowrap; }
+.bau-knopf .preis { font-size: 11px; line-height: 1.25; color: var(--gold); text-align: center; font-variant-numeric: tabular-nums; min-height: 2.5em; }
+.bau-knopf .taste { position: absolute; top: 6px; left: 9px; font-size: 10px; color: var(--text-3); }
+.bau-knopf.aktiv { background: var(--flaeche-aktiv); border-color: rgba(235, 199, 126, .55); }
+.bau-knopf.aktiv svg { color: var(--gold); }
+.bau-knopf.arm .preis { color: var(--text-3); }
+.bau-knopf.arm svg { opacity: .5; }
+.bau-knopf.zeigen { border-color: rgba(235, 199, 126, .6); animation: zeigen 1.6s ease-in-out infinite; }
+@keyframes zeigen { 50% { box-shadow: 0 0 0 5px rgba(235, 199, 126, .14); background: rgba(235, 199, 126, .08); } }
 
 .ziel { justify-self: end; width: 260px; padding: 16px 16px 14px; }
-.ziel h3 { font-size: 21px; display: flex; align-items: center; gap: 8px; }
-.ziel h3 svg { width: 18px; height: 18px; color: var(--gold); }
-.ziel p { margin: 4px 0 12px; font-size: 13px; color: var(--text-3); }
-.ziel-zeile { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 7px; }
-.ziel-zeile svg { width: 18px; height: 18px; }
+.ziel h3 { font-size: 21px; }
+.ziel p { margin: 2px 0 12px; font-size: 13px; color: var(--text-3); }
+.ziel-zeile { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 8px; font-size: 13px; margin-bottom: 8px; }
 .ziel-zeile b { font-variant-numeric: tabular-nums; font-weight: 600; }
-.ziel-zeile .balken { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .07); overflow: hidden; margin-top: -4px; }
-.ziel-zeile .balken i { display: block; height: 100%; background: var(--text-2); border-radius: 2px; }
-.ziel-zeile.voll .balken i { background: var(--salbei); }
-.ziel .knopf { margin-top: 8px; padding: 11px; }
+.ziel-zeile .balken { grid-column: 1 / 3; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.ziel-zeile .balken i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-tief), var(--gold-hell)); border-radius: 3px; }
+.ziel .knopf { margin-top: 6px; padding: 11px; font-size: 14px; }
 .ziel.bereit { border-color: rgba(235, 199, 126, .5); box-shadow: var(--schatten), 0 0 0 4px rgba(235, 199, 126, .08); }
-.ziel-zu { display: none; }
 
-.meldungen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.meldungen { justify-self: start; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 340px; pointer-events: none !important; }
 .meldungen li {
   font-size: 14px; padding: 9px 14px 9px 30px; position: relative;
   background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px;
@@ -270,16 +251,27 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
   transition: opacity .6s, transform .6s;
 }
 .meldungen li::before { content: ''; position: absolute; left: 13px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--text-3); }
-.meldungen li.warnung::before, .meldungen li.schlecht::before { background: var(--rose); }
-.meldungen li.gut::before { background: var(--salbei); }
+.meldungen li.warnung::before { background: var(--rose); }
+.meldungen li.gut::before { background: var(--gold); }
 .meldungen li.weg { opacity: 0; transform: translateY(6px); }
 @keyframes rein { from { opacity: 0; transform: translateY(8px); } }
 
-.tipp { padding: 16px 18px; }
-.tipp h3 { font-size: 19px; margin-bottom: 6px; }
-.tipp p { margin: 0 0 12px; color: var(--text-2); font-size: 14px; text-wrap: pretty; }
-.tipp .knopf { padding: 9px 14px; font-size: 14px; }
-.tipp .schritt { float: right; font-size: 12px; color: var(--text-3); }
+.gebaeude-karte {
+  position: absolute; right: 14px; top: 74px; width: 300px; padding: 18px;
+  pointer-events: auto; border-radius: 22px;
+}
+.gebaeude-karte h3 { font-size: 23px; display: flex; align-items: center; gap: 8px; padding-right: 28px; }
+.gebaeude-karte h3 svg { width: 22px; height: 22px; color: var(--gold); }
+.gebaeude-karte .stufe { margin: 2px 0 8px; font-size: 13px; color: var(--gold); }
+.gebaeude-karte .text { margin: 0 0 12px; color: var(--text-2); font-size: 14px; text-wrap: pretty; }
+.gebaeude-karte .wert { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-top: 1px solid var(--linie); }
+.gebaeude-karte .wert b { font-variant-numeric: tabular-nums; }
+.gebaeude-karte .namen { margin: -2px 0 6px; font-size: 12.5px; color: var(--text-3); }
+.gebaeude-karte .teile { margin: 6px 0 0; font-size: 12.5px; color: var(--salbei); }
+.gebaeude-karte .knopf { margin-top: 14px; padding: 11px 12px; font-size: 14px; }
+.gebaeude-karte .kosten { margin: 6px 0 0; font-size: 12.5px; color: var(--text-3); text-align: center; }
+.schliessen { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .06); color: var(--text-2); font-size: 18px; cursor: pointer; }
+.schliessen:hover { background: rgba(255, 255, 255, .12); color: var(--text); }
 
 .feld-info {
   position: absolute; left: 0; top: 0;
@@ -292,14 +284,6 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 .feld-info .zeile { color: var(--text-2); }
 .feld-info .zauber { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--linie); color: var(--gold); }
 .feld-info .zauber.nein { color: var(--rose); }
-.feld-info .warn { color: var(--rose); }
-
-.pausiert {
-  position: absolute; left: 50%; top: 70px; transform: translateX(-50%);
-  font: 600 14px var(--schrift); color: var(--text); letter-spacing: .06em; text-transform: uppercase;
-  padding: 7px 16px; border-radius: 999px; background: var(--flaeche-hoch); border: 1px solid var(--linie-stark);
-  pointer-events: none !important;
-}
 
 /* ---------- Ahnenhain ---------- */
 .ahnen {
@@ -362,36 +346,32 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
   .titel .unterzeile { font-size: 15px; }
   .werte dd { font-size: 19px; }
 
-  .hud-oben { left: 8px; right: 8px; top: max(8px, env(safe-area-inset-top)); flex-wrap: wrap; gap: 6px; }
-  .vorrat { gap: 5px; flex: 1 1 100%; order: 2; }
+  .hud-oben { left: 8px; right: 8px; top: max(8px, env(safe-area-inset-top)); gap: 6px; }
+  .vorrat { gap: 5px; }
   .chip { padding: 5px 9px 5px 7px; gap: 5px; }
   .chip svg { width: 16px; height: 16px; }
-  .chip b { font-size: 14px; }
+  .chip b { font-size: 13px; }
   .chip small { display: none; }
-  .kraft-box { order: 1; flex: 1; justify-content: space-between; }
-  .kraft { flex: 1; padding: 6px 10px; }
-  .kraft-balken { flex: 1; width: auto; }
-  .rund { width: 36px; height: 36px; }
-  .nebel-anzeige { order: 3; font-size: 12px; padding: 5px 11px; }
-  .nebel-anzeige.warnung { font-size: 13px; padding: 7px 12px; }
+  .rund { width: 36px; height: 36px; flex: none; }
+  .aufgabe { padding: 10px 12px; max-width: none; }
+  .aufgabe h3 { font-size: 16px; }
+  .aufgabe p { font-size: 13px; }
 
   .hud-unten { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-  .links-unten { max-width: none; }
+  .meldungen { max-width: none; }
   .meldungen li:nth-last-child(n + 3) { display: none; }
-  .zauberleiste { order: 3; justify-content: space-between; border-radius: 20px; padding: 5px; }
-  .zauber-knopf { width: auto; flex: 1; padding: 8px 2px 6px; font-size: 11px; }
-  .zauber-knopf svg { width: 22px; height: 22px; }
-  .zauber-knopf .taste { display: none; }
-  .ziel { order: 2; width: auto; justify-self: stretch; padding: 10px 14px; border-radius: 18px; }
-  .ziel h3 { font-size: 17px; }
+  .bauleiste { order: 3; border-radius: 20px; padding: 5px; }
+  .bau-knopf { width: 76px; padding: 7px 2px 5px; font-size: 11px; }
+  .bau-knopf svg { width: 22px; height: 22px; }
+  .bau-knopf .taste { display: none; }
+  .bau-knopf .preis { font-size: 10px; }
+  .ziel { order: 2; width: auto; justify-self: stretch; padding: 10px 14px; border-radius: 18px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+  .ziel h3 { font-size: 16px; }
   .ziel p { display: none; }
-  .ziel .ziel-zeilen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .ziel-zeile { margin: 0; grid-template-columns: 18px 1fr; }
-  .ziel-zeile span { display: none; }
-  .ziel-zeile .balken { grid-column: 1 / 3; margin-top: 0; }
-  .ziel .knopf { margin-top: 8px; }
-  .feld-info { left: 8px !important; right: 8px; top: auto !important; bottom: 210px; max-width: none; }
-  .pausiert { top: 118px; }
+  .ziel-zeile { grid-column: 1; margin: 0; }
+  .ziel .knopf { grid-column: 2; grid-row: 1 / 3; margin: 0; width: auto; padding: 9px 12px; font-size: 13px; }
+  .gebaeude-karte { left: 8px; right: 8px; top: auto; bottom: 200px; width: auto; max-height: 50vh; overflow-y: auto; }
+  .feld-info { left: 8px !important; right: 8px; top: auto !important; bottom: 205px; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

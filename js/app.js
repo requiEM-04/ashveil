@@ -1,23 +1,31 @@
 // Oberfläche: Anmelden, Menü, Spiel mit HUD, Ahnenhain. Die Regeln stehen in logik.js.
-import { VERSION } from './config.js?v=0.1.1';
-import * as server from './server.js?v=0.1.1';
-import { Zeichner } from './zeichnen.js?v=0.1.1';
-import { neuerLauf, schritt, info, zauberPruefen, anwenden, ZAUBER, leuchtfeuerBedarf, leuchtfeuerBereit, PLAETZE, gelaendeName, geschuetzt, nachbarn } from './logik.js?v=0.1.1';
-import { AHNEN, kostenVon, kaufen, neueMeta, effekte } from './meta.js?v=0.1.1';
-import { laden, Speicher } from './speicher.js?v=0.1.1';
+import { VERSION } from './config.js?v=0.2.0';
+import * as server from './server.js?v=0.2.0';
+import { Zeichner } from './zeichnen.js?v=0.2.0';
+import {
+  neuerLauf, schritt, info, anwenden, GEBAEUDE, BAU_REIHE, AUFGABEN, RES, RES_NAME, ESSEN, ertragVon, nachbarBonus,
+  lichtenPruefen, bauenPruefen, ausbauPruefen, kostenNeu, kostenLichten, arbeitsplaetze, wohnplaetze, gelaendeName,
+  neubeginnMoeglich, erbeVon, NEUBEGINN_AB, MAX_STUFE,
+} from './logik.js?v=0.2.0';
+import { AHNEN, kostenVon, kaufen, neueMeta } from './meta.js?v=0.2.0';
+import { laden, Speicher } from './speicher.js?v=0.2.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const zahl = n => Math.floor(n).toLocaleString('de-DE');
-const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const zahl = n => n >= 10000 ? Math.floor(n / 1000).toLocaleString('de-DE') + 'k' : Math.floor(n).toLocaleString('de-DE');
+const rate = n => (n >= 0 ? '+' : '−') + Math.abs(n).toLocaleString('de-DE', { maximumFractionDigits: Math.abs(n) < 10 ? 1 : 0 }) + '/s';
+const prozent = n => Math.round(n * 100) + ' %';
 const istTouch = () => matchMedia('(pointer: coarse)').matches;
+const ICON = { holz: 'holz', acker: 'nahrung', huette: 'haus', stein: 'stein', steg: 'fisch', laterne: 'laterne', lager: 'lager', schrein: 'schrein', feuer: 'feuer' };
+const kostenText = k => Object.entries(k).map(([r, v]) => `${zahl(v)} ${RES_NAME[r]}`).join(' · ');
 
 const zeichner = new Zeichner($('welt'));
 let ich = null, stand = null, speicher = null, demo = null;
-let schirm = null, pause = false, tippPause = false, tempo = 1;
-let zauber = null, hover = -1, markiert = -1, zeiger = null, vorschau = null;
+let schirm = null;
+let modus = null;            // { art: 'lichten' } oder { art: 'bauen', typ }
+let hover = -1, markiert = -1, auswahl = -1, zeiger = null, vorschau = null;
 const effekteListe = [];
-let letzteMeldung = 0, endeGezeigt = false, tippOffen = null;
+let letzteMeldung = 0, endeGezeigt = false;
 
 // ---------- Schirme ----------
 function zeige(name) {
@@ -26,12 +34,11 @@ function zeige(name) {
   document.body.classList.toggle('im-spiel', name === 'spiel');
   if (name === 'spiel') {
     zeichner.setzen(stand.lauf);
-    zeichner.einpassen(istTouch() ? { oben: 120, unten: 200, seite: 10 } : { oben: 80, unten: 150, seite: 40 });
+    zeichner.einpassen(istTouch() ? { oben: 150, unten: 230, seite: 10 } : { oben: 150, unten: 170, seite: 60 });
     letzteMeldung = stand.lauf.logN;
     endeGezeigt = false;
-    zauber = null; hover = -1; markiert = -1;
-    zauberleisteBauen();
-    tippPruefen();
+    modus = null; hover = -1; markiert = -1; auswahl = -1;
+    bauleisteBauen();
   } else if (demo) {
     zeichner.setzen(demo);
     demoKamera();
@@ -44,39 +51,42 @@ function demoKamera() {
   if (!schmal) zeichner.cam.x -= (innerWidth * 0.2) / zeichner.cam.zoom;
 }
 
-// Hintergrundinsel für Start und Menü: schon etwas gewachsen, ohne Nebelwellen
+// Hintergrundinsel für Start und Menü: ein kleines Dorf, das schon läuft
 function demoInsel() {
-  const z = neuerLauf({ ...neueMeta(), upg: { leute: 3 } }, 20261201);
+  const z = neuerLauf({ ...neueMeta(), tutorial: true, upg: { leute: 3 } }, 20261201);
   z.felder.forEach(f => { if (Math.abs(f.q) + Math.abs(f.r) + Math.abs(f.q + f.r) <= 6) f.nebel = false; });
-  z.nebel.naechste = 1e12;
-  z.vorrat.holz = 80; z.vorrat.nahrung = 80; z.vorrat.stein = 20;
-  for (let k = 0; k < 80; k++) schritt(z, 5);
+  Object.assign(z.vorrat, { holz: 5000, stein: 5000, nahrung: 5000, licht: 0 });
+  for (const typ of ['holz', 'acker', 'huette', 'huette', 'stein', 'steg', 'laterne', 'acker', 'huette', 'lager', 'holz', 'laterne']) {
+    const kand = z.felder.map((f, i) => i).filter(i => bauenPruefen(z, typ, i).ok).sort((a, b) => Math.hypot(z.felder[a].q, z.felder[a].r) - Math.hypot(z.felder[b].q, z.felder[b].r));
+    if (kand.length) anwenden(z, { art: 'bauen', typ, feld: kand[0] });
+  }
+  z.felder.forEach(f => { f.baut = -9; });
+  for (let k = 0; k < 40; k++) schritt(z, 5);
   return z;
 }
 
 // ---------- Anmelden ----------
-let modus = 'anmelden';
-
+let anmeldeModus = 'anmelden';
 function anmeldenBauen() {
   document.querySelectorAll('.umschalter-knopf').forEach(b => b.onclick = () => {
-    modus = b.dataset.modus;
+    anmeldeModus = b.dataset.modus;
     document.querySelectorAll('.umschalter-knopf').forEach(x => { x.classList.toggle('aktiv', x === b); x.setAttribute('aria-selected', x === b); });
-    $('anmelde-knopf').textContent = modus === 'neu' ? 'Konto anlegen' : 'Anmelden';
-    $('konto-hinweis').textContent = modus === 'neu' ? 'Das neue Konto gilt auch für die Quizbude.' : 'Dein Konto aus der Quizbude funktioniert auch hier.';
-    document.querySelector('[name=passwort]').autocomplete = modus === 'neu' ? 'new-password' : 'current-password';
+    $('anmelde-knopf').textContent = anmeldeModus === 'neu' ? 'Konto anlegen' : 'Anmelden';
+    $('konto-hinweis').textContent = anmeldeModus === 'neu' ? 'Das neue Konto gilt auch für die Quizbude.' : 'Dein Konto aus der Quizbude funktioniert auch hier.';
+    document.querySelector('[name=passwort]').autocomplete = anmeldeModus === 'neu' ? 'new-password' : 'current-password';
     $('anmelde-fehler').textContent = '';
   });
   $('anmelde-form').onsubmit = async e => {
     e.preventDefault();
     const f = e.target, name = f.name.value.trim(), passwort = f.passwort.value;
-    const fehler = server.nameFehler(name, modus === 'neu') || (passwort.length < 4 ? 'Das Passwort braucht mindestens 4 Zeichen.' : '');
+    const fehler = server.nameFehler(name, anmeldeModus === 'neu') || (passwort.length < 4 ? 'Das Passwort braucht mindestens 4 Zeichen.' : '');
     $('anmelde-fehler').textContent = fehler;
     if (fehler) return;
     if (!server.online()) { $('anmelde-fehler').textContent = 'Der Server ist gerade nicht erreichbar.'; return; }
     const knopf = $('anmelde-knopf');
     knopf.disabled = true;
     try {
-      const sp = modus === 'neu' ? await server.registrieren(name, passwort) : await server.anmelden(name, passwort);
+      const sp = anmeldeModus === 'neu' ? await server.registrieren(name, passwort) : await server.anmelden(name, passwort);
       try { localStorage.removeItem('wisp.gast'); } catch { /* egal */ }
       f.passwort.value = '';
       await eingeloggt(sp);
@@ -112,35 +122,27 @@ function menueZeigen() {
   $('wer').innerHTML = `<div><b>${esc(ich.name)}</b><small>${ich.gast ? 'Spielstand nur in diesem Browser' : 'Spielstand in der Cloud'}</small></div>
     <button class="knopf zweit" id="m-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`;
   $('m-abmelden').onclick = abmelden;
-  $('menue-werte').innerHTML = `<div><dt>Insel</dt><dd>${m.stufe}</dd></div><div><dt>Gerettet</dt><dd>${m.siege}</dd></div><div><dt>Erbe</dt><dd class="gold">${zahl(m.erbe)}</dd></div>`;
-  $('menue-zeile').textContent = offen
-    ? `Insel ${lauf.stufe} wartet auf dich: ${lauf.leute.length} Leute, ${uhr(lauf.t)} gespielt.`
-    : m.inseln ? 'Eine neue Insel liegt im Nebel.' : 'Deine erste Insel liegt im Nebel. Deine Leute warten auf dich.';
+  $('menue-werte').innerHTML = `<div><dt>Insel</dt><dd>${m.insel}</dd></div><div><dt>Neubeginne</dt><dd>${m.inseln}</dd></div><div><dt>Erbe</dt><dd class="gold">${zahl(m.erbe)}</dd></div>`;
+  if (offen) {
+    const I = info(lauf);
+    $('menue-zeile').textContent = `Deine Insel wartet: ${lauf.leute.length} Leute, ${I.gelichtet} von ${I.gesamt} Feldern aus dem Nebel geholt.`;
+  } else $('menue-zeile').textContent = m.inseln ? 'Eine neue Insel liegt im Nebel.' : 'Ein Lagerfeuer im Nebel. Mehr ist noch nicht da.';
   $('m-weiter').hidden = !offen;
-  $('m-neu').classList.toggle('haupt', !offen);
-  $('m-neu').classList.toggle('zweit', !!offen);
+  $('m-neu').hidden = !!offen;
 }
-
-$('m-weiter').onclick = () => spielen(false);
-$('m-neu').onclick = async () => {
-  if (stand.lauf && !stand.lauf.ende && !(await fragen('Die laufende Insel geht dann verloren, ohne Erbe. Trotzdem eine neue beginnen?', 'Neue Insel'))) return;
-  spielen(true);
-};
+$('m-weiter').onclick = () => spielen();
+$('m-neu').onclick = () => spielen();
 $('m-ahnen').onclick = () => ahnenZeigen();
 $('m-anleitung').onclick = () => $('d-anleitung').showModal();
 
-function spielen(neu) {
-  if (neu || !stand.lauf || stand.lauf.ende) stand.lauf = neuerLauf(stand.meta);
-  pause = false; tippPause = false; tippOffen = null;
+function spielen() {
+  if (!stand.lauf || stand.lauf.ende) stand.lauf = neuerLauf(stand.meta);
   speicher.sichern(stand, true);
   zeige('spiel');
 }
 
 // ---------- Ahnenhain ----------
-function ahnenZeigen() {
-  zeige('ahnen');
-  ahnenBauen();
-}
+function ahnenZeigen() { zeige('ahnen'); ahnenBauen(); }
 function ahnenBauen() {
   const m = stand.meta;
   $('erbe-zahl').textContent = zahl(m.erbe);
@@ -161,7 +163,7 @@ $('ahnen-raster').onclick = e => {
   try { stand.meta = kaufen(stand.meta, b.dataset.kauf); speicher.sichern(stand, true); ahnenBauen(); } catch (err) { b.textContent = err.message; }
 };
 $('a-zurueck').onclick = () => { zeige('menue'); menueZeigen(); };
-$('a-insel').onclick = () => spielen(false);
+$('a-insel').onclick = () => spielen();
 
 // ---------- Dialoge ----------
 function fragen(text, ja = 'Ja') {
@@ -184,33 +186,38 @@ $('d-pause').onclick = async e => {
   if (a === 'weiter') d.close();
   if (a === 'anleitung') $('d-anleitung').showModal();
   if (a === 'menue') { d.close(); await speicher.sichern(stand, true); zeige('menue'); menueZeigen(); }
-  if (a === 'aufgeben') {
-    if (await fragen('Insel aufgeben? Du bekommst nur die Hälfte des Erbes.', 'Aufgeben')) { d.close(); anwenden(stand.lauf, { art: 'aufgeben' }); }
-  }
 };
+
+async function neubeginnFragen() {
+  const z = stand.lauf;
+  if (!neubeginnMoeglich(z)) return;
+  const e = erbeVon(z);
+  const text = z.gerettet
+    ? `Die Insel ist gerettet. Weiter zur nächsten, größeren Insel? Du bekommst ${e} Erbe für den Ahnenhain.`
+    : `Neubeginn: Diese Insel fängt von vorn an, Gebäude und Vorräte sind dann weg. Dafür bekommst du ${e} Erbe für dauerhafte Stärken. Je mehr du vorher aus dem Nebel holst, desto mehr Erbe gibt es.`;
+  if (await fragen(text, z.gerettet ? 'Weiterziehen' : 'Neubeginn')) anwenden(z, { art: 'neubeginn' });
+}
 
 function endeZeigen(z) {
   endeGezeigt = true;
-  const m = stand.meta;
+  const m = stand.meta, I = info(z);
   if (!z.ausgewertet) {
     z.ausgewertet = true;
     m.erbe += z.erbe; m.inseln++;
-    if (z.ende === 'sieg') { m.siege++; m.besteStufe = Math.max(m.besteStufe, z.stufe); m.stufe = z.stufe + 1; }
+    if (z.gerettet) { m.gerettet++; m.insel++; }
     speicher.sichern(stand, true);
   }
-  const titel = { sieg: 'Die Insel ist gerettet', verloren: 'Der Nebel hat gewonnen', aufgegeben: 'Du hast die Insel verlassen' }[z.ende];
-  const zeile = { sieg: 'Das Leuchtfeuer brennt, der Nebel weicht zurück.', verloren: 'Niemand ist mehr da. Aber was du gelernt hast, bleibt.', aufgegeben: 'Ein Teil von dem, was du erreicht hast, bleibt.' }[z.ende];
-  $('d-ende').innerHTML = `<div class="ende-kopf"><h2>${titel}</h2><p>${zeile}</p></div>
+  $('d-ende').innerHTML = `<div class="ende-kopf"><h2>${z.gerettet ? 'Die Insel ist gerettet' : 'Neubeginn'}</h2><p>${z.gerettet ? 'Kein Nebel mehr. Weiter draußen wartet eine größere Insel.' : 'Was du gelernt hast, bleibt. Die nächste Insel geht schneller.'}</p></div>
     <dl class="ende-werte">
+      <div><dt>Aus dem Nebel geholt</dt><dd>${I.gelichtet}/${I.gesamt}</dd></div>
       <div><dt>Meiste Leute</dt><dd>${z.stats.spitze}</dd></div>
-      <div><dt>Zeit</dt><dd>${uhr(z.t)}</dd></div>
-      <div><dt>Gelichtete Felder</dt><dd>${z.stats.gelichtet}</dd></div>
-      <div><dt>Vor Nebel gerettet</dt><dd>${z.stats.gerettet}</dd></div>
+      <div><dt>Gebäude</dt><dd>${I.bauten.length - 1}</dd></div>
+      <div><dt>Funde</dt><dd>${z.stats.funde}</dd></div>
     </dl>
     <div class="ende-erbe"><b>+${z.erbe}</b><span>Erbe für den Ahnenhain</span></div>
     <div class="knopf-stapel">
       <button class="knopf haupt breit" data-e="ahnen">Zum Ahnenhain</button>
-      <button class="knopf zweit breit" data-e="neu">${z.ende === 'sieg' ? `Weiter zu Insel ${z.stufe + 1}` : 'Neue Insel'}</button>
+      <button class="knopf zweit breit" data-e="neu">Neue Insel</button>
     </div>`;
   const d = $('d-ende');
   d.onclick = e => {
@@ -218,41 +225,37 @@ function endeZeigen(z) {
     if (!b) return;
     d.close();
     stand.lauf = null;
-    if (b.dataset.e === 'ahnen') ahnenZeigen(); else spielen(true);
+    if (b.dataset.e === 'ahnen') ahnenZeigen(); else spielen();
   };
   d.oncancel = e => e.preventDefault();
-  setTimeout(() => d.showModal(), z.ende === 'sieg' ? 1800 : 900);
+  setTimeout(() => d.showModal(), 600);
 }
 
-// ---------- Zauberleiste ----------
-const ZAUBER_LISTE = ['licht', 'heben', 'senken', 'wald', 'regen'];
-function zauberleisteBauen() {
-  $('zauberleiste').innerHTML = ZAUBER_LISTE.map(id => {
-    const Z = ZAUBER[id];
-    return `<button class="zauber-knopf" data-z="${id}" title="${esc(Z.text)}"><span class="taste">${Z.taste}</span><svg><use href="#i-${id}"/></svg><span>${Z.name}</span><span class="preis"></span></button>`;
+// ---------- Bauleiste ----------
+function werkzeuge(z) { return ['lichten', ...BAU_REIHE.filter(t => z.frei.includes(t))]; }
+function bauleisteBauen() {
+  const z = stand.lauf;
+  $('bauleiste').innerHTML = werkzeuge(z).map((id, k) => {
+    const name = id === 'lichten' ? 'Licht' : GEBAEUDE[id].name, icon = id === 'lichten' ? 'licht' : ICON[id];
+    return `<button class="bau-knopf" data-w="${id}" title="${esc(id === 'lichten' ? 'Hol ein Feld am Rand aus dem Nebel.' : GEBAEUDE[id].text)}"><span class="taste">${k + 1}</span><svg><use href="#i-${icon}"/></svg><span class="name">${name}</span><span class="preis"></span></button>`;
   }).join('');
+  bauleisteFrei = z.frei.length;
 }
-$('zauberleiste').onclick = e => {
-  const b = e.target.closest('[data-z]');
-  if (b) zauberWaehlen(b.dataset.z);
-};
-function zauberWaehlen(id) {
-  const z = stand?.lauf;
-  if (!z || z.ende) return;
-  if (id === 'regen') {
-    const r = anwenden(z, { art: 'zauber', zauber: 'regen' });
-    if (!r.ok) meldung(r.grund, 'warnung');
-    return;
-  }
-  zauber = zauber === id ? null : id;
+let bauleisteFrei = 0;
+$('bauleiste').onclick = e => { const b = e.target.closest('[data-w]'); if (b) werkzeugWaehlen(b.dataset.w); };
+function werkzeugWaehlen(id) {
+  const neu = id === 'lichten' ? { art: 'lichten' } : { art: 'bauen', typ: id };
+  modus = modus && modus.art === neu.art && modus.typ === neu.typ ? null : neu;
+  auswahl = -1; markiert = -1;
 }
 
 // ---------- Eingabe auf der Insel ----------
 const canvas = $('welt');
 const zeigerListe = new Map();
 let zug = null, pinch = null;
-
+canvas.addEventListener('contextmenu', e => { e.preventDefault(); modus = null; markiert = -1; });
 canvas.addEventListener('pointerdown', e => {
+  if (e.button === 2) return;
   canvas.setPointerCapture(e.pointerId);
   zeigerListe.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (zeigerListe.size === 2) {
@@ -274,10 +277,7 @@ canvas.addEventListener('pointermove', e => {
     if (!zug.gezogen && Math.hypot(e.clientX - zug.sx, e.clientY - zug.sy) > 7) zug.gezogen = true;
     if (zug.gezogen) { zeichner.schieben(e.clientX - zug.x, e.clientY - zug.y); zug.x = e.clientX; zug.y = e.clientY; }
   }
-  if (e.pointerType === 'mouse') {
-    zeiger = { x: e.clientX, y: e.clientY };
-    hover = zeichner.feldUnter(e.clientX, e.clientY);
-  }
+  if (e.pointerType === 'mouse') { zeiger = { x: e.clientX, y: e.clientY }; hover = zeichner.feldUnter(e.clientX, e.clientY); }
 });
 canvas.addEventListener('pointerup', e => {
   zeigerListe.delete(e.pointerId);
@@ -300,105 +300,106 @@ function tippen(e) {
   if (!z || z.ende) return;
   const i = zeichner.feldUnter(e.clientX, e.clientY);
   zeiger = { x: e.clientX, y: e.clientY };
-  if (i < 0) { markiert = -1; return; }
   const touch = e.pointerType !== 'mouse';
   if (touch) hover = i;
-  if (zauber) {
-    // Am Handy erst antippen (Vorschau), dann ein zweites Mal zum Wirken
+  if (i < 0) { markiert = -1; auswahl = -1; return; }
+  if (modus) {
+    // Am Handy erst antippen (Vorschau), dann ein zweites Mal zum Ausführen
     if (touch && markiert !== i) { markiert = i; return; }
-    const r = anwenden(z, { art: 'zauber', zauber, feld: i });
-    if (r.ok) effekteListe.push({ i, t0: performance.now() / 1000 });
-    else meldung(r.grund, 'warnung');
-    markiert = touch ? i : -1;
-  } else markiert = markiert === i ? -1 : i;
+    const r = modus.art === 'lichten' ? anwenden(z, { art: 'lichten', feld: i }) : anwenden(z, { art: 'bauen', typ: modus.typ, feld: i });
+    if (r.ok) {
+      effekteListe.push({ i, t0: performance.now() / 1000 });
+      if (modus.art === 'lichten') zeichner.nachfuehren();
+      if (modus.art === 'bauen' && !e.shiftKey) modus = null;
+      if (modus?.art === 'lichten' && z.felder.every((f, j) => !lichtenPruefen(z, j).ok && f)) modus = null;
+      speicher.sichern(stand);
+    } else meldung(r.grund, 'warnung');
+    markiert = -1;
+    return;
+  }
+  // Ohne Werkzeug: Gebäude anklicken zeigt Details
+  auswahl = z.felder[i].bau ? (auswahl === i ? -1 : i) : -1;
+  markiert = -1;
 }
 
 addEventListener('keydown', e => {
   if (schirm !== 'spiel' || e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
-  const z = ZAUBER_LISTE.find(id => ZAUBER[id].taste === e.key);
-  if (z) { zauberWaehlen(z); e.preventDefault(); return; }
-  if (e.key === ' ') { if (!dialogOffen()) pauseUmschalten(); e.preventDefault(); }
-  else if (e.key === 't' || e.key === 'T') tempoUmschalten();
-  else if (e.key === 'Escape') {
+  const z = stand.lauf;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 9) { const w = werkzeuge(z)[n - 1]; if (w) { werkzeugWaehlen(w); e.preventDefault(); } return; }
+  if (e.key === 'Escape') {
     if (dialogOffen()) return;
-    if (zauber || markiert >= 0) { zauber = null; markiert = -1; } else $('d-pause').showModal();
+    if (modus || auswahl >= 0 || markiert >= 0) { modus = null; auswahl = -1; markiert = -1; } else $('d-pause').showModal();
   }
 });
-$('k-pause').onclick = () => pauseUmschalten();
-$('k-tempo').onclick = () => tempoUmschalten();
 $('k-menue').onclick = () => $('d-pause').showModal();
-function pauseUmschalten() { pause = !pause; }
-function tempoUmschalten() { tempo = tempo >= 3 ? 1 : tempo + 1; }
 addEventListener('resize', () => { if (schirm !== 'spiel') demoKamera(); });
 
 // ---------- HUD ----------
-const verlauf = [];
 let hudZeit = 0;
+function raten(z, I) {
+  const r = { holz: 0, stein: 0, nahrung: 0, licht: 0 }, arb = new Map();
+  for (const p of z.leute) if (p.job != null) arb.set(p.job, (arb.get(p.job) || 0) + 1);
+  const hunger = z.vorrat.nahrung <= 0;
+  for (const i of I.bauten) for (const [k, v] of Object.entries(ertragVon(z, i, I, arb.get(i) || 0))) r[k] += v * (hunger && k !== 'nahrung' ? 0.5 : 1);
+  r.nahrung -= z.leute.length * ESSEN;
+  return { r, arb };
+}
+
 function hudAktualisieren(z, jetzt) {
-  if (jetzt - hudZeit < 0.1) return;
+  if (jetzt - hudZeit < 0.12) return;
   hudZeit = jetzt;
-  const I = info(z), pop = z.leute.length;
-  // Verlauf für die Trend-Anzeige (pro Minute)
-  if (!verlauf.length || z.t - verlauf[verlauf.length - 1].t >= 2 || z.t < verlauf[verlauf.length - 1].t) {
-    if (verlauf.length && z.t < verlauf[verlauf.length - 1].t) verlauf.length = 0;
-    verlauf.push({ t: z.t, ...z.vorrat });
-    while (verlauf.length > 20) verlauf.shift();
-  }
-  const trend = art => {
-    const a = verlauf[0], b = verlauf[verlauf.length - 1];
-    if (!a || b.t - a.t < 8) return '';
-    const v = (b[art] - a[art]) / (b.t - a.t) * 60;
-    return Math.abs(v) < 0.5 ? '' : (v > 0 ? '+' : '−') + Math.round(Math.abs(v)) + '/min';
-  };
-  const chip = (id, wert, t, knapp) => {
+  const I = info(z), { r, arb } = raten(z, I);
+  const chip = (id, wert, unter, knapp) => {
     const c = $(id);
     c.querySelector('b').textContent = wert;
     const s = c.querySelector('small');
-    s.textContent = t; s.className = t.startsWith('+') ? 'plus' : t ? 'minus' : '';
+    s.textContent = unter; s.className = unter.startsWith('+') ? 'plus' : unter.startsWith('−') ? 'minus' : '';
     c.classList.toggle('knapp', !!knapp);
   };
-  chip('v-leute', `${pop}/${I.cap}`, '', pop > I.cap);
-  chip('v-nahrung', zahl(z.vorrat.nahrung), trend('nahrung'), z.vorrat.nahrung < 1);
-  chip('v-holz', zahl(z.vorrat.holz), trend('holz'));
-  chip('v-stein', zahl(z.vorrat.stein), trend('stein'));
-  // Kraft
-  $('kraft-fuell').style.width = (z.kraft / z.eff.kraftMax * 100).toFixed(1) + '%';
-  $('kraft-zahl').textContent = `${Math.floor(z.kraft)} / ${z.eff.kraftMax}`;
-  $('k-tempo').textContent = tempo + '×';
-  $('k-pause').innerHTML = `<svg><use href="#i-${pause ? 'spielen' : 'pause'}"/></svg>`;
-  $('pausiert').hidden = !pause || tippPause;
-  // Nebel
-  const na = $('nebel-anzeige'), w = z.nebel.warnung;
-  if (w) { na.className = 'nebel-anzeige warnung'; na.textContent = `Der Nebel zieht auf · ${Math.ceil(Math.max(0, w.bis - z.t))} s · ${w.ziele.length === 1 ? '1 Feld' : w.ziele.length + ' Felder'} bedroht`; }
-  else { na.className = 'nebel-anzeige'; na.textContent = `Nächste Nebelwelle in ${uhr(z.nebel.naechste - z.t)}`; }
-  // Zauber
-  document.querySelectorAll('.zauber-knopf').forEach(b => {
-    const id = b.dataset.z, Z = ZAUBER[id];
-    const gesperrt = id === 'regen' && !z.eff.regen;
-    const k = Math.round(Z.kosten * z.eff.guenstig);
-    b.querySelector('.preis').textContent = gesperrt ? 'gesperrt' : id === 'licht' ? `${Math.round(Z.schutz * z.eff.guenstig)}–${k}` : k;
-    b.classList.toggle('aktiv', zauber === id || (id === 'regen' && z.t < z.regenBis));
-    b.classList.toggle('arm', !gesperrt && z.kraft < (id === 'licht' ? Math.round(Z.schutz * z.eff.guenstig) : k));
-    b.classList.toggle('zu', gesperrt);
+  chip('v-leute', `${z.leute.length}/${I.wohnen}`, '');
+  for (const res of ['holz', 'stein', 'nahrung']) {
+    const voll = z.vorrat[res] >= I.grenze[res] - 0.01;
+    chip('v-' + res, `${zahl(z.vorrat[res])}/${zahl(I.grenze[res])}`, voll ? 'voll' : Math.abs(r[res]) < 0.005 ? '' : rate(r[res]), res === 'nahrung' ? z.vorrat.nahrung < 1 : false);
+    $('v-' + res).classList.toggle('voll', voll);
+  }
+  chip('v-licht', zahl(z.vorrat.licht), Math.abs(r.licht) < 0.005 ? '' : rate(r.licht));
+  // Bauleiste
+  if (bauleisteFrei !== z.frei.length) bauleisteBauen();
+  const aufgabe = AUFGABEN[z.aufgabe];
+  document.querySelectorAll('.bau-knopf').forEach(b => {
+    const id = b.dataset.w, k = id === 'lichten' ? { licht: kostenLichten(z) } : kostenNeu(z, id);
+    b.querySelector('.preis').textContent = kostenText(k);
+    b.classList.toggle('aktiv', modus && (modus.art === 'lichten' ? id === 'lichten' : modus.typ === id));
+    b.classList.toggle('arm', !Object.entries(k).every(([rr, v]) => z.vorrat[rr] >= v));
+    b.classList.toggle('zeigen', !!aufgabe && aufgabe.id === id && !modus);
   });
+  // Aufgabe
+  const ak = $('aufgabe');
+  if (aufgabe) {
+    const f = aufgabe.fortschritt ? aufgabe.fortschritt(z) : null;
+    const html = `<span class="schritt">Aufgabe ${z.aufgabe + 1}/${AUFGABEN.length}</span><h3>${esc(aufgabe.titel)}</h3><p>${esc(aufgabe.text)}</p>${f ? `<div class="balken"><i style="width:${f[0] / f[1] * 100}%"></i></div>` : ''}`;
+    if (ak._html !== html) { ak.innerHTML = html; ak._html = html; }
+    ak.hidden = false;
+  } else ak.hidden = true;
+  if (!stand.meta.tutorial && z.aufgabe >= AUFGABEN.length) { stand.meta.tutorial = true; speicher.sichern(stand); }
   // Ziel
-  const bed = leuchtfeuerBedarf(z), bereit = leuchtfeuerBereit(z);
-  const zeile = (icon, name, ist, soll) => `<div class="ziel-zeile${ist >= soll ? ' voll' : ''}"><svg style="color:var(--${icon === 'leute' ? 'text-2' : icon})"><use href="#i-${icon}"/></svg><span>${name}</span><b>${zahl(Math.min(ist, soll))}/${soll}</b><div class="balken"><i style="width:${Math.min(100, ist / soll * 100).toFixed(0)}%"></i></div></div>`;
-  const zielHtml = `<h3><svg><use href="#i-feuer"/></svg>Leuchtfeuer</h3><p>Entzünde es, dann ist die Insel gerettet.</p>
-    <div class="ziel-zeilen">${zeile('holz', 'Holz', z.vorrat.holz, bed.holz)}${zeile('stein', 'Stein', z.vorrat.stein, bed.stein)}${zeile('leute', 'Leute', pop, bed.leute)}</div>
-    <button class="knopf ${bereit ? 'haupt' : 'zweit'} breit" id="feuer-knopf" ${bereit ? '' : 'disabled'}>Entzünden</button>`;
+  const anteil = I.gelichtet / I.gesamt, moeglich = neubeginnMoeglich(z);
+  const zielHtml = `<h3>Insel ${z.insel}</h3>
+    <p>${z.gerettet ? 'Gerettet! Kein Nebel mehr.' : 'Hol die ganze Insel aus dem Nebel.'}</p>
+    <div class="ziel-zeile"><span>Aus dem Nebel</span><b>${I.gelichtet}/${I.gesamt}</b><div class="balken"><i style="width:${(anteil * 100).toFixed(1)}%"></i></div></div>
+    <button class="knopf ${z.gerettet ? 'haupt' : 'zweit'} breit" id="neubeginn-knopf" ${moeglich ? '' : 'disabled'}>${z.gerettet ? 'Weiterziehen' : 'Neubeginn'}${moeglich ? ` · +${erbeVon(z)} Erbe` : ` ab ${prozent(NEUBEGINN_AB)}`}</button>`;
   const ziel = $('ziel');
-  if (ziel._html !== zielHtml) { ziel.innerHTML = zielHtml; ziel._html = zielHtml; $('feuer-knopf').onclick = () => { const r = anwenden(stand.lauf, { art: 'leuchtfeuer' }); if (!r.ok) meldung(r.grund, 'warnung'); }; }
-  ziel.classList.toggle('bereit', bereit);
-  // Meldungen aus dem Spiel
+  if (ziel._html !== zielHtml) { ziel.innerHTML = zielHtml; ziel._html = zielHtml; $('neubeginn-knopf').onclick = neubeginnFragen; }
+  ziel.classList.toggle('bereit', z.gerettet);
+  // Meldungen
   for (const m of z.log) {
     if (m.n <= letzteMeldung) continue;
     letzteMeldung = m.n;
     if (m.art !== 'leise') meldung(m.text, m.art);
-    if (m.text.startsWith('Für neue Hütten')) tippPruefen('platz');
   }
-  if (w) tippPruefen('nebel');
-  feldInfo(z, I);
+  feldInfo(z, I, arb);
+  gebaeudeKarte(z, I, arb);
 }
 
 function meldung(text, art = 'info') {
@@ -408,81 +409,107 @@ function meldung(text, art = 'info') {
   li.className = art; li.textContent = text;
   ul.append(li);
   while (ul.children.length > 4) ul.firstElementChild.remove();
-  setTimeout(() => { li.classList.add('weg'); setTimeout(() => li.remove(), 700); }, art === 'warnung' || art === 'schlecht' ? 7000 : 5000);
+  setTimeout(() => { li.classList.add('weg'); setTimeout(() => li.remove(), 700); }, art === 'warnung' ? 4000 : 5000);
 }
 
-// Info zum Feld unter dem Zeiger (oder dem angetippten)
-function feldInfo(z, I) {
+function bonusText(z, i, typ) {
+  const f = z.felder[i], g = GEBAEUDE[typ];
+  const alt = f.bau; f.bau = typ;
+  const nb = nachbarBonus(z, i);
+  f.bau = alt;
+  if (!g.nachbar) return '';
+  if (!nb.teile.length) return 'Ohne Nachbar-Bonus';
+  return nb.teile.map(t => `+${Math.round(t.bonus * 100)} % durch ${t.n}× ${GEBAEUDE[t.was]?.name || gelaendeName(t.was)}`).join(', ');
+}
+
+// Info zum Feld unter dem Zeiger, mit Vorschau im Licht- und Baumodus
+function feldInfo(z, I, arb) {
   const box = $('feld-info');
   const i = hover >= 0 ? hover : markiert;
-  vorschau = zauber && i >= 0 ? zauberPruefen(z, zauber, i) : null;
-  if (i < 0 || dialogOffen()) { box.hidden = true; return; }
+  vorschau = null;
+  if (i >= 0 && modus) vorschau = modus.art === 'lichten' ? lichtenPruefen(z, i) : bauenPruefen(z, modus.typ, i);
+  if (i < 0 || dialogOffen() || (!modus && i === auswahl)) { box.hidden = true; return; }
   const f = z.felder[i], zeilen = [];
   let titel;
-  if (f.nebel) { titel = 'Nebel'; zeilen.push('Was darunter liegt, zeigt erst dein Licht.'); }
-  else {
-    titel = gelaendeName(f.typ) + (f.typ === 'wasser' || f.typ === 'moor' ? '' : ` · Höhe ${f.h}`);
-    const hier = z.leute.filter(p => p.job === i).length;
-    if (f.bau === 'herd') zeilen.push('Herd · Mitte des Dorfs, schützt die Felder rundum vor Nebel');
-    if (f.bau === 'huette') {
-      const wohnen = z.leute.filter(p => p.heim === i).length;
-      zeilen.push(`Hütte · ${wohnen} von ${PLAETZE.huette} wohnen hier`);
-      if (f.h >= 2) zeilen.push('Wohnt hoch: Glaube +30 %');
-    }
-    if (f.bau === 'laterne') zeilen.push(`Laterne · schützt ${z.eff.laterne === 1 ? 'die Felder rundum' : `alles bis ${z.eff.laterne} Felder weit`} vor Nebel`);
-    if (f.typ === 'wald') zeilen.push(`${Math.round(f.holz)} Holz`);
-    if (f.typ === 'acker') zeilen.push(nachbarn(z, i).some(n => z.felder[n].typ === 'wasser' && !z.felder[n].nebel) ? 'Bewässert: trägt 50 % mehr' : 'Neben Wasser trüge er mehr');
-    if (f.typ === 'wasser') zeilen.push('Hier wird gefischt');
-    if (f.typ === 'fels') zeilen.push('Hier wird Stein gebrochen');
-    if (f.typ === 'moor') zeilen.push('Hier wächst nichts. Heben macht Wiese daraus.');
-    if (f.typ === 'wiese' && !f.bau) zeilen.push('Freie Wiese: Platz für Hütten und Äcker');
-    if (hier) zeilen.push(`${hier} ${hier === 1 ? 'arbeitet' : 'arbeiten'} hier`);
-    if (!f.bau && !I.reich.has(i)) zeilen.push('Zu weit vom Dorf, hier arbeitet niemand.');
-    if (f.schutz > z.t) zeilen.push(`Geschützt, noch ${Math.ceil(f.schutz - z.t)} s`);
-    else if (z.nebel.warnung?.ziele.includes(i)) zeilen.push(geschuetzt(z, I, i) ? 'Geschützt vor dem Nebel' : '<span class="warn">Der Nebel kommt hierher!</span>');
+  if (f.nebel) {
+    titel = 'Nebel';
+    zeilen.push(f.fund ? 'Hier glitzert etwas.' : 'Was darunter liegt, zeigt erst dein Licht.');
+  } else {
+    titel = f.bau ? `${GEBAEUDE[f.bau].name}${f.bau !== 'feuer' ? ' · Stufe ' + f.stufe : ''}` : gelaendeName(f.typ);
+    if (f.bau && !modus) {
+      const n = arb.get(i) || 0, pl = arbeitsplaetze(f);
+      if (pl) zeilen.push(`${n} von ${pl} arbeiten hier`);
+      zeilen.push('Klicken für Details und Ausbau');
+    } else if (!f.bau) zeilen.push(f.typ === 'wiese' ? 'Platz für Acker, Hütte, Laterne, Lager' : f.typ === 'wald' ? 'Platz für Holzfäller, Laterne, Lager' : f.typ === 'fels' ? 'Platz für Steinbruch, Laterne, Lager' : 'Platz für einen Fischersteg');
   }
-  let zauberZeile = '';
+  let extra = '';
   if (vorschau) {
-    zauberZeile = vorschau.ok
-      ? `<div class="zauber">${esc(ZAUBER[zauber].name)}: ${esc(vorschau.text)} · ${vorschau.kosten} Kraft${istTouch() && markiert === i ? ' · nochmal tippen' : ''}</div>`
-      : `<div class="zauber nein">${esc(vorschau.grund || '')}</div>`;
+    const name = modus.art === 'lichten' ? 'Lichten' : GEBAEUDE[modus.typ].name;
+    if (vorschau.ok) {
+      const bonus = modus.art === 'bauen' ? bonusText(z, i, modus.typ) : '';
+      extra = `<div class="zauber">${esc(name)} · ${esc(kostenText(vorschau.kosten))}${bonus ? `<br>${esc(bonus)}` : ''}${istTouch() && markiert === i ? '<br>Nochmal tippen zum Bestätigen' : ''}</div>`;
+    } else extra = `<div class="zauber nein">${esc(vorschau.grund || '')}</div>`;
   }
-  box.innerHTML = `<div class="titel">${esc(titel)}</div>${zeilen.map(t => `<div class="zeile">${t.startsWith('<span') ? t : esc(t)}</div>`).join('')}${zauberZeile}`;
+  box.innerHTML = `<div class="titel">${esc(titel)}</div>${zeilen.map(t => `<div class="zeile">${esc(t)}</div>`).join('')}${extra}`;
   box.hidden = false;
   if (!istTouch() && zeiger) {
     const b = box.offsetWidth, h = box.offsetHeight;
     let x = zeiger.x + 22, y = zeiger.y + 22;
     if (x + b > innerWidth - 10) x = zeiger.x - b - 16;
-    if (y + h > innerHeight - 120) y = zeiger.y - h - 16;
+    if (y + h > innerHeight - 140) y = zeiger.y - h - 16;
     box.style.left = x + 'px'; box.style.top = y + 'px';
   }
 }
 
-// ---------- Tipps für den Anfang ----------
-const TIPPS = {
-  start: { titel: 'Du bist das Irrlicht', text: 'Deine Leute leben von selbst: Sie holen Holz, Nahrung und Stein, bauen Hütten und bekommen Zuwachs. Du hilfst ihnen von oben.' },
-  kraft: { titel: 'Kraft aus Glauben', text: 'Ihr Glaube füllt deine Kraft oben rechts. Wähle unten einen Zauber (oder Taste 1 bis 4) und klicke auf ein Feld. Über jedem Feld siehst du, was passiert.' },
-  ziel: { titel: 'Euer Ziel', text: 'Sammelt genug Holz, Stein und Leute für das Leuchtfeuer unten rechts. Brennt es, ist die Insel gerettet, und du bekommst Erbe für dauerhafte Stärken.' },
-  nebel: { titel: 'Der Nebel kommt', text: 'Rot umrandete Felder schluckt der Nebel, wenn die Zeit abläuft, samt Hütten. Schütze sie mit Licht. Golden schimmernde Felder sind schon geschützt.' },
-  platz: { titel: 'Platz schaffen', text: 'Hütten brauchen freie Wiese nah am Dorf. Senke Wald oder Fels ab, hebe Moor an, oder lichte den Nebel. Hohe Hütten (Höhe 2+) bringen mehr Glauben.' },
-};
-const REIHE = ['start', 'kraft', 'ziel'];
-function tippPruefen(anlass) {
-  const t = stand.meta.tipps || (stand.meta.tipps = {});
-  if (tippOffen) return;
-  let id = anlass && !t[anlass] ? anlass : null;
-  if (!anlass) id = REIHE.find(k => !t[k]) || null;
-  if (!id) { $('tipp').hidden = true; return; }
-  tippOffen = id;
-  const T = TIPPS[id], nr = REIHE.indexOf(id);
-  $('tipp').innerHTML = `${nr >= 0 ? `<span class="schritt">${nr + 1}/${REIHE.length}</span>` : ''}<h3>${T.titel}</h3><p>${T.text}</p><button class="knopf haupt">Verstanden</button>`;
-  $('tipp').hidden = false;
-  tippPause = true;
-  $('tipp').querySelector('button').onclick = () => {
-    t[id] = true; tippOffen = null; tippPause = false; $('tipp').hidden = true;
-    speicher.sichern(stand);
-    if (REIHE.includes(id)) tippPruefen();
-  };
+// Detailkarte für ein angeklicktes Gebäude
+function gebaeudeKarte(z, I, arb) {
+  const k = $('gebaeude-karte');
+  if (auswahl < 0 || !z.felder[auswahl]?.bau || modus) { k.hidden = true; k._html = ''; return; }
+  const f = z.felder[auswahl], g = GEBAEUDE[f.bau], n = arb.get(auswahl) || 0, pl = arbeitsplaetze(f);
+  const zeilen = [];
+  const e = ertragVon(z, auswahl, I, n);
+  for (const [r, v] of Object.entries(e)) zeilen.push(`<div class="wert"><span>${RES_NAME[r]}</span><b>${rate(v)}</b></div>`);
+  const vollRes = Object.keys(g.prod || {}).filter(r => z.vorrat[r] >= I.grenze[r] - 0.01);
+  if (vollRes.length) zeilen.push(`<p class="namen">Der Speicher für ${vollRes.map(r => RES_NAME[r]).join(' und ')} ist voll, deshalb ruht hier die Arbeit. Ein Lager schafft Platz.</p>`);
+  if (pl) {
+    const namen = z.leute.filter(p => p.job === auswahl).map(p => p.name);
+    zeilen.push(`<div class="wert"><span>Arbeit</span><b>${n}/${pl}</b></div>${namen.length ? `<p class="namen">${esc(namen.join(', '))}</p>` : ''}`);
+  }
+  if (g.wohnen) {
+    const namen = z.leute.filter(p => p.heim === auswahl).map(p => p.name);
+    zeilen.push(`<div class="wert"><span>Wohnen</span><b>${namen.length}/${wohnplaetze(f)}</b></div>${namen.length ? `<p class="namen">${esc(namen.join(', '))}</p>` : ''}`);
+  }
+  if (g.lager) zeilen.push(`<div class="wert"><span>Speicher</span><b>+${zahl(g.lager * f.stufe * z.eff.lager)}</b></div>`);
+  if (g.global) zeilen.push(`<div class="wert"><span>Alle Gebäude</span><b>+${Math.round(g.global * f.stufe * 100)} %</b></div>`);
+  const nb = nachbarBonus(z, auswahl);
+  const teile = [];
+  if (nb.teile.length) teile.push(...nb.teile.map(t => `+${Math.round(t.bonus * 100)} % ${t.n}× ${GEBAEUDE[t.was]?.name || gelaendeName(t.was)}`));
+  if (f.stufe > 1 && g.prod) teile.push(`+${Math.round(0.5 * (f.stufe - 1) * 100)} % Stufe`);
+  if (I.global && g.prod) teile.push(`+${Math.round(I.global * 100)} % Schrein`);
+  const p = ausbauPruefen(z, auswahl);
+  const nach = f.bau === 'feuer' ? 'mehr Licht, Speicher und einen Schlafplatz' : g.arbeit ? `+50 % Ertrag${(f.stufe % 2 === 1) ? ', +1 Arbeitsplatz' : ''}` : g.wohnen ? '+1 Wohnplatz' : g.lager ? `+${zahl(g.lager * z.eff.lager)} Speicher` : '+10 % für alle Gebäude';
+  const html = `<button class="schliessen" aria-label="Schließen">×</button>
+    <h3><svg><use href="#i-${ICON[f.bau]}"/></svg>${esc(g.name)}</h3>
+    <p class="stufe">${f.bau === 'feuer' ? `Stufe ${f.stufe}` : `Stufe ${f.stufe} von ${MAX_STUFE}`} · ${esc(gelaendeName(f.typ))}</p>
+    <p class="text">${esc(g.text)}</p>
+    ${zeilen.join('')}
+    ${teile.length ? `<p class="teile">${esc(teile.join(' · '))}</p>` : ''}
+    ${f.stufe < MAX_STUFE ? `<button class="knopf ${p.ok ? 'haupt' : 'zweit'} breit" id="ausbau-knopf" ${p.ok ? '' : 'disabled'}>Ausbauen: ${esc(nach)}</button><p class="kosten">${p.kosten ? esc(kostenText(p.kosten)) : esc(p.grund || '')}</p>` : '<p class="kosten">Ganz ausgebaut.</p>'}`;
+  if (k._html !== html) {
+    k.innerHTML = html; k._html = html;
+    k.querySelector('.schliessen').onclick = () => { auswahl = -1; };
+    const b = $('ausbau-knopf');
+    if (b) b.onclick = () => { const r = anwenden(z, { art: 'ausbauen', feld: auswahl }); if (r.ok) { effekteListe.push({ i: auswahl, t0: performance.now() / 1000 }); speicher.sichern(stand); } else meldung(r.grund, 'warnung'); };
+  }
+  k.hidden = false;
+}
+
+// Wohin die aktuelle Aufgabe zeigt (kleine Pfeile über der Insel)
+function aufgabeZiele(z) {
+  const a = AUFGABEN[z.aufgabe];
+  if (!a || modus) return [];
+  if (a.id === 'lichten') return z.felder.map((f, i) => i).filter(i => lichtenPruefen(z, i).ok || (z.felder[i].nebel && lichtenPruefen(z, i).grund?.startsWith('Dafür'))).slice(0, 6);
+  return [];
 }
 
 // ---------- Hauptschleife ----------
@@ -494,10 +521,14 @@ function schleife(jetztMs) {
   while (effekteListe.length && jetzt - effekteListe[0].t0 > 1) effekteListe.shift();
   if (schirm === 'spiel' && stand?.lauf) {
     const z = stand.lauf;
-    if (!pause && !tippPause && !z.ende && !dialogOffen()) schritt(z, dt * tempo);
+    if (!z.ende) schritt(z, dt);
     hudAktualisieren(z, jetzt);
     if (z.ende && !endeGezeigt) endeZeigen(z);
-    zeichner.zeichnen(z, jetzt, { hover: hover >= 0 ? hover : markiert, markiert, zauber, vorschau, zeiger, effekte: effekteListe.map(e => ({ i: e.i, t0: e.t0 })) });
+    const gueltig = modus ? (i => (modus.art === 'lichten' ? lichtenPruefen(z, i) : bauenPruefen(z, modus.typ, i)).ok) : null;
+    zeichner.zeichnen(z, jetzt, {
+      hover: hover >= 0 ? hover : markiert, markiert: auswahl, zeiger, vorschau, effekte: effekteListe,
+      modus: modus ? { ...modus, gueltig } : null, ziele: aufgabeZiele(z),
+    });
   } else if (demo) {
     schritt(demo, dt);
     zeichner.zeichnen(demo, jetzt, {});
@@ -508,7 +539,7 @@ function schleife(jetztMs) {
 // Regelmäßig sichern, und beim Verlassen der Seite sofort
 setInterval(() => { if (schirm === 'spiel' && stand && speicher) speicher.sichern(stand); }, 5000);
 const sofort = () => { if (stand && speicher) speicher.sichern(stand, true); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { sofort(); if (schirm === 'spiel') pause = true; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) sofort(); });
 addEventListener('pagehide', sofort);
 
 // ---------- Start ----------
@@ -527,5 +558,5 @@ async function starten() {
   else if (gast) await eingeloggt({ id: 'gast', name: 'Gast', gast: true });
   else zeige('start');
 }
-window.wisp = { get stand() { return stand; }, get zeichner() { return zeichner; }, version: VERSION, effekte };
+window.wisp = { get stand() { return stand; }, get zeichner() { return zeichner; }, version: VERSION };
 starten();

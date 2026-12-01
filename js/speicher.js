@@ -1,12 +1,21 @@
 // Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
-import { standLaden, standSpeichern } from './server.js?v=0.1.1';
-import { neueMeta } from './meta.js?v=0.1.1';
+import { standLaden, standSpeichern } from './server.js?v=0.2.0';
+import { neueMeta } from './meta.js?v=0.2.0';
 
-export const AKTUELL = 1;
+export const AKTUELL = 2;
 
 // Kette kleiner Umwandlungen, die alte Stände auf die aktuelle Version heben.
-// Beispiel für später: 1: s => { s.meta.neuesFeld = 0; s.version = 2; return s; }
-const HEBEN = {};
+const HEBEN = {
+  // 0.1 → 0.2: neues Spielprinzip. Die alte Insel passt nicht mehr, Erbe bleibt, Gekauftes wird gutgeschrieben.
+  1: s => {
+    const alt = s.meta || {};
+    const gekauft = Object.values(alt.upg || {}).reduce((a, b) => a + b, 0);
+    s.meta = { ...neueMeta(), erbe: (alt.erbe || 0) + gekauft * 10 };
+    s.lauf = null;
+    s.version = 2;
+    return s;
+  },
+};
 
 export function anheben(s) {
   if (!s || typeof s !== 'object') return null;

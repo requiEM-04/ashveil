@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#151A1B">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=0.1.1">
+  <link rel="stylesheet" href="css/stil.css?v=0.2.0">
 </head>
 <body>
   <canvas id="welt" aria-label="Die Insel"></canvas>
@@ -25,6 +25,11 @@
       <symbol id="i-senken" viewBox="0 0 24 24"><path d="M3.5 16.5l4-3h9l4 3-4 3h-9z" opacity=".6"/><path d="M12 13l5-5h-3V3.5h-4V8H7z"/></symbol>
       <symbol id="i-wald" viewBox="0 0 24 24"><path d="M12 2.5l4.5 6.5h-2.6l4.4 6h-3l3.7 4.5H5l3.7-4.5h-3l4.4-6H7.5z"/><rect x="11" y="19" width="2" height="3"/></symbol>
       <symbol id="i-regen" viewBox="0 0 24 24"><path d="M7 14.5a4.5 4.5 0 0 1 .6-9 5.5 5.5 0 0 1 10.1 1.9A3.6 3.6 0 0 1 17.5 14.5z"/><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="i-haus" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M6 11v9h12v-9l-6-5z" opacity=".75"/><rect x="10" y="14" width="4" height="6" rx=".8"/></symbol>
+      <symbol id="i-fisch" viewBox="0 0 24 24"><path d="M3 12c3.5-5 10-6 15-2l3-3v10l-3-3c-5 4-11.5 3-15-2z" opacity=".8"/><circle cx="7.5" cy="11" r="1.2" fill="#1A1F20"/></symbol>
+      <symbol id="i-laterne" viewBox="0 0 24 24"><rect x="11" y="9" width="2" height="13" rx="1"/><rect x="7" y="2.5" width="10" height="2" rx="1"/><path d="M8.5 5h7l-1 6h-5z" opacity=".75"/><circle cx="12" cy="8" r="1.8"/></symbol>
+      <symbol id="i-lager" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v11H3z" opacity=".7"/><rect x="8" y="12" width="8" height="8" rx="1"/><path d="M8 12l8 8M16 12l-8 8" stroke="#1A1F20" stroke-width="1.2"/></symbol>
+      <symbol id="i-schrein" viewBox="0 0 24 24"><rect x="5" y="17" width="14" height="4" rx="1" opacity=".75"/><rect x="8" y="11" width="8" height="6" rx="1"/><circle cx="12" cy="6.5" r="3"/></symbol>
       <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.5"/><rect x="13.5" y="5" width="4" height="14" rx="1.5"/></symbol>
       <symbol id="i-spielen" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
       <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2.2" rx="1.1"/><rect x="4" y="11" width="16" height="2.2" rx="1.1"/><rect x="4" y="16" width="16" height="2.2" rx="1.1"/></symbol>
@@ -83,34 +88,25 @@
   <!-- Spiel -->
   <section class="schirm hud" id="s-spiel" hidden>
     <div class="hud-oben">
-      <div class="vorrat" id="vorrat">
-        <div class="chip" id="v-leute" title="Leute / Platz in Hütten"><svg><use href="#i-leute"/></svg><b></b><small></small></div>
-        <div class="chip" id="v-nahrung" title="Nahrung"><svg><use href="#i-nahrung"/></svg><b></b><small></small></div>
-        <div class="chip" id="v-holz" title="Holz"><svg><use href="#i-holz"/></svg><b></b><small></small></div>
-        <div class="chip" id="v-stein" title="Stein"><svg><use href="#i-stein"/></svg><b></b><small></small></div>
-      </div>
-      <div class="nebel-anzeige" id="nebel-anzeige"></div>
-      <div class="kraft-box">
-        <div class="kraft" id="kraft" title="Kraft aus dem Glauben deiner Leute">
-          <svg><use href="#i-kraft"/></svg>
-          <div class="kraft-balken"><i id="kraft-fuell"></i></div>
-          <b id="kraft-zahl"></b>
+      <div class="links-oben">
+        <div class="vorrat" id="vorrat">
+          <div class="chip" id="v-leute" title="Leute / Wohnplätze"><svg><use href="#i-leute"/></svg><b></b><small></small></div>
+          <div class="chip" id="v-holz" title="Holz"><svg><use href="#i-holz"/></svg><b></b><small></small></div>
+          <div class="chip" id="v-stein" title="Stein"><svg><use href="#i-stein"/></svg><b></b><small></small></div>
+          <div class="chip" id="v-nahrung" title="Nahrung"><svg><use href="#i-nahrung"/></svg><b></b><small></small></div>
+          <div class="chip" id="v-licht" title="Licht"><svg><use href="#i-licht"/></svg><b></b><small></small></div>
         </div>
-        <button class="rund" id="k-tempo" title="Tempo (T)">1×</button>
-        <button class="rund" id="k-pause" title="Pause (Leertaste)"><svg><use href="#i-pause"/></svg></button>
-        <button class="rund" id="k-menue" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
+        <div class="aufgabe karte" id="aufgabe" hidden></div>
       </div>
+      <button class="rund" id="k-menue" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
     </div>
     <div class="feld-info" id="feld-info" hidden></div>
+    <div class="gebaeude-karte karte" id="gebaeude-karte" hidden></div>
     <div class="hud-unten">
-      <div class="links-unten">
-        <div class="tipp karte" id="tipp" hidden></div>
-        <ul class="meldungen" id="meldungen" aria-live="polite"></ul>
-      </div>
-      <div class="zauberleiste" id="zauberleiste" role="toolbar" aria-label="Zauber"></div>
+      <ul class="meldungen" id="meldungen" aria-live="polite"></ul>
+      <div class="bauleiste" id="bauleiste" role="toolbar" aria-label="Bauen"></div>
       <div class="ziel karte" id="ziel"></div>
     </div>
-    <div class="pausiert" id="pausiert" hidden>Pause</div>
   </section>
 
   <!-- Ahnenhain -->
@@ -131,12 +127,12 @@
 
   <dialog id="d-ende" class="dialog"></dialog>
   <dialog id="d-pause" class="dialog">
-    <h2>Pause</h2>
+    <h2>Menü</h2>
     <div class="knopf-stapel">
       <button class="knopf haupt breit" data-aktion="weiter">Weiterspielen</button>
       <button class="knopf zweit breit" data-aktion="anleitung">So geht's</button>
       <button class="knopf zweit breit" data-aktion="menue">Zum Menü</button>
-      <button class="knopf leise breit gefahr" data-aktion="aufgeben">Insel aufgeben</button>
+
     </div>
   </dialog>
   <dialog id="d-frage" class="dialog">
@@ -149,23 +145,21 @@
   <dialog id="d-anleitung" class="dialog breit">
     <h2>So geht's</h2>
     <div class="anleitung">
-      <p>Du bist ein <b>Irrlicht</b>. Deine Leute leben von selbst: Sie holen Holz, Nahrung und Stein, bauen Hütten und Äcker, und wenn Platz und Essen da sind, kommen neue Leute dazu.</p>
-      <p>Ihr <b>Glaube</b> gibt dir <b>Kraft</b>. Wer gerade nichts zu tun hat, betet mehr, und wer hoch wohnt (Höhe 2 und mehr), fühlt sich dir näher.</p>
+      <p>Du bist ein <b>Irrlicht</b> über einer Insel im Nebel. Am Anfang gibt es nur ein Lagerfeuer und zwei Leute.</p>
       <ul>
-        <li><b>Licht</b> lichtet Nebel am Rand oder schützt ein Feld 90 Sekunden lang.</li>
-        <li><b>Heben</b> und <b>Senken</b> formen das Land: Aus Wasser wird Moor, aus Moor Wiese, hohe Wiese wird Fels. Senken rodet Wald.</li>
-        <li><b>Wald</b> lässt auf freier Wiese neue Bäume wachsen.</li>
-        <li><b>Regen</b> schaltest du im Ahnenhain frei.</li>
+        <li><b>Licht</b> holt ein Feld am Rand aus dem Nebel. Jedes weitere Feld kostet etwas mehr Licht. Manchmal glitzert im Nebel ein Fund.</li>
+        <li><b>Gebäude</b> baust du auf passendes Gelände: Holzfäller auf Wald, Acker auf Wiese, Steinbruch auf Fels, Fischersteg auf Wasser. Hütten geben Platz für mehr Leute, Laternen bringen Licht, Lager heben die Obergrenze der Vorräte.</li>
+        <li><b>Nachbarn zählen:</b> Ein Holzfäller neben Wald bringt mehr, ein Acker am Wasser auch. Über jedem Feld siehst du vorher, was es bringt.</li>
+        <li><b>Ausbauen:</b> Klicke auf ein Gebäude. Ausgebaut bringt es mehr und hat mehr Platz für Arbeit.</li>
       </ul>
-      <p>Hütten brauchen <b>freie Wiese</b> nah am Dorf. Äcker neben Wasser tragen mehr. Gearbeitet wird nur bis zwei Felder um Hütten und Herd.</p>
-      <p>Der <b>Nebel</b> rückt in Wellen an und schluckt markierte Felder samt Hütten. Schütze sie mit Licht. Haben deine Leute Stein, stellen sie Laternen auf, die das Umland schützen.</p>
-      <p>Habt ihr genug Holz, Stein und Leute, entzünde das <b>Leuchtfeuer</b>. Dann ist die Insel gerettet. Jede Insel bringt <b>Erbe</b>, mit dem du im Ahnenhain dauerhafte Stärken kaufst.</p>
-      <p class="tasten">Tasten: <kbd>1</kbd>–<kbd>5</kbd> Zauber · <kbd>Leertaste</kbd> Pause · <kbd>T</kbd> Tempo · Mausrad zoomt, Ziehen verschiebt.</p>
+      <p>Deine Leute verteilen sich von selbst auf die Arbeit, zuerst aufs Essen. Neue Leute kommen, solange Platz und Nahrung da ist.</p>
+      <p><b>Ziel:</b> die ganze Insel aus dem Nebel holen. Ab 30 % kannst du einen <b>Neubeginn</b> machen: Die Insel fängt neu an, und du bekommst <b>Erbe</b> für dauerhafte Stärken im Ahnenhain.</p>
+      <p class="tasten">Tasten: <kbd>1</kbd>–<kbd>9</kbd> Licht und Gebäude · <kbd>Esc</kbd> abbrechen · Rechtsklick bricht auch ab · Mausrad zoomt, Ziehen verschiebt.</p>
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
   </dialog>
 
-  <script src="vendor/supabase.js?v=0.1.1"></script>
-  <script type="module" src="js/app.js?v=0.1.1"></script>
+  <script src="vendor/supabase.js?v=0.2.0"></script>
+  <script type="module" src="js/app.js?v=0.2.0"></script>
 </body>
 </html>
