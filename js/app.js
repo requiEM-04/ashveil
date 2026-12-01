@@ -1,16 +1,16 @@
 // Oberfläche: Anmelden, Menü, das Inselreich mit Regionskarte und Runden, Chronik. Die Regeln stehen in regeln.js.
-import { VERSION } from './config.js?v=0.5.0';
-import * as server from './server.js?v=0.5.0';
-import { Zeichner } from './zeichnen.js?v=0.5.0';
+import { VERSION } from './config.js?v=0.6.0';
+import * as server from './server.js?v=0.6.0';
+import { Zeichner } from './zeichnen.js?v=0.6.0';
 import {
   neuerLauf, anwenden, rundeBeenden, info, karteVon, reg, BAUTEN, BAU_REIHE, AUFGABEN, RES_NAME, WAREN, SAISON, saison, jahr,
   erkundenPruefen, besiedelnPruefen, verhandelnPruefen, vertreibenPruefen, bauenPruefen, ausbauPruefen, kostenBau, kostenErkunden, kostenBesiedeln,
   ertragVon, arbeiterVerteilen, arbeitsplaetze, betten, maxAktionen, wissenVon, rueckgabe, handelnPruefen, PREISE, HANDEL_MENGE, handelMax, MAX_STUFE, geschuetzt, STEUER,
   EREIGNISSE, AUFTRAEGE, bezahlbar,
-} from './regeln.js?v=0.5.0';
-import { GELAENDE, ORTE, regionenAnzahl } from './karte.js?v=0.5.0';
-import { KNOTEN, KNOTEN_MAP, knotenText, knotenIcon, knotenKurz, knotenPreis, knotenKaufbar, knotenKaufen, effektListe, MERKMALE, angeboteErzeugen, wissensFaktor, ERFOLGE, erfolgePruefen, neueMeta, neueStat, SEKTOREN } from './meta.js?v=0.5.0';
-import { laden, Speicher, anheben } from './speicher.js?v=0.5.0';
+} from './regeln.js?v=0.6.0';
+import { GELAENDE, ORTE, regionenAnzahl } from './karte.js?v=0.6.0';
+import { KNOTEN, KNOTEN_MAP, knotenText, knotenIcon, knotenKurz, knotenPreis, knotenKaufbar, knotenKaufen, effektListe, MERKMALE, angeboteErzeugen, wissensFaktor, ERFOLGE, erfolgePruefen, neueMeta, neueStat, SEKTOREN } from './meta.js?v=0.6.0';
+import { laden, Speicher, anheben } from './speicher.js?v=0.6.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -424,13 +424,12 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
-  ['Ein neues Spiel', 'Will-o\'-the-Wisp ist jetzt ein rundenbasiertes Inselreich. Alle Spielstände beginnen von vorn.'],
-  ['Regionen statt Felder', 'Die Insel besteht aus unregelmäßigen Regionen mit Wiese, Wald, Fels oder See. Jede hat Bauplätze und manchmal einen besonderen Ort.'],
-  ['Runden und Aktionen', 'Jede Runde hast du drei Aktionen: erkunden, besiedeln, bauen, ausbauen, verhandeln, vertreiben. Vor dem Rundenende siehst du genau, was passieren wird.'],
-  ['Jahreszeiten', 'Sommer und Herbst bringen viel Ernte, im Winter wächst kaum etwas und Hütten brauchen Holz.'],
-  ['Siedler und Räuber', 'Im Nebel leben Siedler, die sich dir für ein Geschenk anschließen, und Räuber, die plündern, bis ein Wachturm in der Nähe steht.'],
-  ['Markt', 'Bringt Münzen und lässt dich kaufen und verkaufen, ohne eine Aktion.'],
-  ['Wissen und Chronik', 'Ist die Insel vereint, gibt es Wissen, mehr je schneller du warst. Die Chronik-Karte, Inselwahl und Erfolge bleiben.'],
+  ['Neue Grafik', 'Die Insel ist neu gezeichnet: Klippen in Gesteinsschichten, flaches Wasser und Gischt an der Küste, dichte Wälder, Büsche, Felsbrocken, Seen mit Ufer, Schilf und Seerosen.'],
+  ['Wolken statt Dunst', 'Über unerkundetem Land liegt eine Wolkendecke. Beim Erkunden lösen sich die Wolken auf.'],
+  ['Jahreszeiten auf der Karte', 'Frühlingsblumen, Herbstlaub, Schnee und Eis im Winter.'],
+  ['Ereignisse', 'Ab und zu kommt zu Beginn einer Runde etwas dazwischen, und du entscheidest, wie du damit umgehst.'],
+  ['Inselaufträge', 'Drei Nebenziele je Insel bringen zusätzliches Wissen.'],
+  ['Rückgängig', 'Aktionen lassen sich innerhalb der Runde zurücknehmen (Z). Tab springt durch deine Regionen.'],
 ];
 function neuesZeigen() {
   const d = $('d-neues');

@@ -1,8 +1,8 @@
 // Spielregeln des Inselreichs, ohne Oberfläche. Rundenbasiert: Nichts passiert, bevor die Runde beendet wird.
 // Zustand z enthält nur, was sich ändert; die Karte entsteht aus dem Seed neu (karte.js).
-import { karteErzeugen, ORTE, GELAENDE } from './karte.js?v=0.5.0';
-import { effekte, MERKMALE, wissensFaktor } from './meta.js?v=0.5.0';
-import { zufall } from './hex.js?v=0.5.0';
+import { karteErzeugen, ORTE, GELAENDE } from './karte.js?v=0.6.0';
+import { effekte, MERKMALE, wissensFaktor } from './meta.js?v=0.6.0';
+import { zufall } from './hex.js?v=0.6.0';
 
 export const RES = ['nahrung', 'holz', 'stein', 'muenzen'];
 export const RES_NAME = { nahrung: 'Nahrung', holz: 'Holz', stein: 'Stein', muenzen: 'Münzen' };

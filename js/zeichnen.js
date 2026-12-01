@@ -1,8 +1,8 @@
 // Zeichnet das Inselreich: Regionen als Landstücke mit Küste, Gelände, Gebäuden auf Bauplätzen,
 // Siedlerlagern, Nebelwolken über Unbekanntem und kleinen Schildern mit Namen. Leicht schräg von oben.
-import { hash } from './hex.js?v=0.5.0';
-import { karteVon, BAUTEN, arbeiterVerteilen, saison } from './regeln.js?v=0.5.0';
-import { ORTE, punktInPoly } from './karte.js?v=0.5.0';
+import { hash } from './hex.js?v=0.6.0';
+import { karteVon, BAUTEN, arbeiterVerteilen, saison } from './regeln.js?v=0.6.0';
+import { ORTE, punktInPoly } from './karte.js?v=0.6.0';
 
 const K = 0.78;          // Stauchung für die Schrägsicht
 const DICKE = 24;        // Dicke der Insel an der Küste
@@ -13,7 +13,7 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const NACHT = hex('#1C262D'), WARM = hex('#F3C47A');
 
 export const FARBE = {
-  boden: { wiese: hex('#7E9670'), wald: hex('#56714F'), fels: hex('#857F72'), see: hex('#4E7480') },
+  boden: { wiese: hex('#7F9A6C'), wald: hex('#4F6A49'), fels: hex('#878174'), see: hex('#4D7A84'), ufer: hex('#788A64') },
   schleier: hex('#363F45'),
   nadel: '#344B3D', nadelLicht: '#4C6750', laub: '#55704C', laubLicht: '#6E8A5D', stamm: '#4F3E30',
   holz: '#8A6646', holzHell: '#B48A60', wand: '#D6CAB2', wandS: '#A69C83', dach: '#7E5640', dachS: '#5F402F', fenster: '#F4C978',
@@ -30,21 +30,35 @@ function sprite(groesse, stops) {
   g.fillStyle = v; g.fillRect(0, 0, groesse, groesse);
   return c;
 }
-function wolke(seed) {
-  const B = 220, H = 150, c = document.createElement('canvas');
-  c.width = B; c.height = H;
-  const g = c.getContext('2d');
-  for (let k = 0; k < 9; k++) {
-    const x = B * (0.2 + hash(seed, k, 1) * 0.6), y = H * (0.42 + hash(seed, k, 2) * 0.3), r = 34 + hash(seed, k, 3) * 34;
-    const v = g.createRadialGradient(x, y, 0, x, y, r);
-    v.addColorStop(0, 'rgba(255,255,255,.95)'); v.addColorStop(0.55, 'rgba(255,255,255,.55)'); v.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = v; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+// Ein Wolkenballen im Bilderbuchstil: runde Kuppen, flacher Boden, Licht von oben links
+function wolkenForm(w, seed) {
+  const p = new Path2D(), hell = new Path2D();
+  const n = 5 + Math.floor(hash(seed, 1, 5) * 3);
+  for (let k = 0; k < n; k++) {
+    const t = k / (n - 1), bog = Math.sin(Math.PI * t);
+    const r = w * (0.12 + 0.15 * bog) * (0.86 + hash(seed, k, 6) * 0.28);
+    const cx = (t - 0.5) * w * 0.76 + (hash(seed, k, 7) - 0.5) * w * 0.06, cy = -r * 0.6 - bog * w * 0.05;
+    p.moveTo(cx + r, cy); p.arc(cx, cy, r, 0, Math.PI * 2);
+    const hr = r * 0.66, hx = cx - r * 0.22, hy = cy - r * 0.3;
+    hell.moveTo(hx + hr, hy); hell.arc(hx, hy, hr, 0, Math.PI * 2);
   }
-  g.globalCompositeOperation = 'source-atop';
-  const l = g.createLinearGradient(0, 0, 0, H);
-  l.addColorStop(0, '#BCC5C8'); l.addColorStop(0.5, '#8F9BA0'); l.addColorStop(1, '#58646A');
-  g.fillStyle = l; g.fillRect(0, 0, B, H);
-  return c;
+  p.roundRect(-w * 0.41, -w * 0.13, w * 0.82, w * 0.13, w * 0.065);
+  return { p, hell, w };
+}
+function randAbstand(x, y, pts) {
+  let d = Infinity;
+  for (let k = 0, n = pts.length; k < n; k++) {
+    const a = pts[k], b = pts[(k + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l));
+    d = Math.min(d, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+  }
+  return d;
+}
+function rahmenVon(r) {
+  if (r._rahmen) return r._rahmen;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [x, y] of r.umriss) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  return (r._rahmen = [minX, minY, maxX, maxY]);
 }
 const pfadAus = (punkte, dy = 0) => { const p = new Path2D(); punkte.forEach(([x, y], k) => (k ? p.lineTo(x, y * K + dy) : p.moveTo(x, y * K + dy))); p.closePath(); return p; };
 
@@ -56,7 +70,6 @@ export class Zeichner {
     this.dpr = 1; this.b = 0; this.h = 0;
     this.dunst = sprite(128, [[0, 'rgba(190,200,202,.7)'], [0.5, 'rgba(176,188,190,.32)'], [1, 'rgba(170,182,185,0)']]);
     this.glanz = sprite(128, [[0, 'rgba(255,236,196,.95)'], [0.2, 'rgba(243,196,122,.5)'], [0.55, 'rgba(243,196,122,.12)'], [1, 'rgba(243,196,122,0)']]);
-    this.wolken = [1, 2, 3, 4].map(wolke);
     this.z = null; this.karte = null;
     this.arbZeit = -9;
   }
@@ -79,15 +92,33 @@ export class Zeichner {
   setzen(z) {
     this.z = z;
     const k = this.karte = karteVon(z);
+    // Bodenbilder nur für die zwei zuletzt gezeigten Inseln behalten (Spiel und Menü)
+    this.mitBild = (this.mitBild || []).filter(x => x !== k); this.mitBild.push(k);
+    while (this.mitBild.length > 2) { const alt = this.mitBild.shift(); alt._boden = null; alt._meer = null; }
     this.pfade = k.regionen.map(r => pfadAus(r.umriss));
     this.pfadeUnten = k.regionen.map(r => pfadAus(r.umriss, DICKE));
     this.reihe = k.regionen.map(r => r.id).sort((a, b) => k.regionen[a].y - k.regionen[b].y);
-    // Wolken für Nebelregionen: ein paar Ballen über der Fläche
-    this.wolkenPos = k.regionen.map(r => {
-      const pts = [[r.x, r.y]];
-      for (const [x, y] of r.deko) if (pts.every(p => Math.hypot(p[0] - x, p[1] - y) > 44)) pts.push([x, y]);
-      return pts.slice(0, Math.max(2, Math.round(r.flaeche / 5200)));
+    // Wolkendecke über Nebelregionen: Ballen, die ganz in ihrer Region bleiben, von hinten nach vorn
+    this.wolkenAlle = [];
+    k.regionen.forEach(r => {
+      for (const [x, y, h] of this.streuen(r, 42, 3, 31)) {
+        for (const w of [118, 94, 74, 56, 42]) {
+          const ww = w * (0.9 + h * 0.2), hoch = ww * 0.5 / K;
+          const passt = [[x - ww * 0.41, y], [x + ww * 0.41, y], [x, y - hoch], [x - ww * 0.3, y - hoch * 0.7], [x + ww * 0.3, y - hoch * 0.7]].every(([a, b]) => punktInPoly(a, b, r.poly));
+          if (passt) { this.wolkenAlle.push({ i: r.id, x, y, f: wolkenForm(ww, r.id * 97 + this.wolkenAlle.length), ph: h * 6.28 }); break; }
+        }
+      }
     });
+    this.wolkenAlle.sort((a, b) => a.y - b.y);
+    this.aufloesen = new Map(); this.besitzVorher = null;
+    // Glitzer auf Seen und im Meer rund um die Insel
+    this.glitzerSee = [];
+    k.regionen.forEach(r => { if (r.typ !== 'see') return; for (let n = 0; n < 7; n++) { const x = r.x + (hash(r.id, n, 41) - 0.5) * r.rin * 1.1, y = r.y + (hash(r.id, n, 42) - 0.5) * r.rin * 1.1; if (punktInPoly(x, y, r.poly)) this.glitzerSee.push({ i: r.id, x, y: y * K, l: 5 + hash(r.id, n, 43) * 7, ph: hash(r.id, n, 44) * 6.28 }); } });
+    this.glitzerMeer = [];
+    for (let n = 0; n < 60 && this.glitzerMeer.length < 34; n++) {
+      const a = hash(n, 7, 51) * Math.PI * 2, d = k.R * (1.08 + hash(n, 8, 51) * 0.45), x = Math.cos(a) * d, y = Math.sin(a) * d * 0.92;
+      if (!k.regionen.some(r => punktInPoly(x, y, r.poly) || punktInPoly(x, y - DICKE / K - 10, r.poly))) this.glitzerMeer.push({ x, y: y * K + DICKE, l: 6 + hash(n, 9, 51) * 10, ph: hash(n, 10, 51) * 6.28 });
+    }
     this.selbstBewegt = false;
     this.einpassen();
   }
@@ -111,7 +142,7 @@ export class Zeichner {
     else { Object.assign(this.cam, ziel); this.kameraZiel = null; }
   }
   zoomen(faktor, sx, sy) {
-    this.selbstBewegt = true; this.kameraZiel = null;
+    this.selbstBewegt = true; this.kameraZiel = null; this.zoomZeit = performance.now() / 1000;
     const [wx, wy] = this.welt(sx, sy);
     this.cam.zoom = Math.max(0.3, Math.min(3, this.cam.zoom * faktor));
     const [nx, ny] = this.welt(sx, sy);
@@ -145,46 +176,28 @@ export class Zeichner {
     const st = this.stufe(), KR = this.karte.regionen, R = z.regionen;
     this.si = (z.runde - 1) % 4;
 
-    // Meer und Himmel
+    // Meer
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const meer = g.createLinearGradient(0, 0, 0, this.h);
-    meer.addColorStop(0, '#18222A'); meer.addColorStop(0.6, '#141C22'); meer.addColorStop(1, '#0F1519');
+    const meer = g.createRadialGradient(this.b / 2, this.h * 0.45, 0, this.b / 2, this.h * 0.45, Math.max(this.b, this.h) * 0.75);
+    meer.addColorStop(0, '#1C2A31'); meer.addColorStop(0.55, '#162127'); meer.addColorStop(1, '#10171B');
     g.fillStyle = meer; g.fillRect(0, 0, this.b, this.h);
     const Z = this.cam.zoom;
     g.setTransform(this.dpr * Z, 0, 0, this.dpr * Z, this.dpr * (this.b / 2 - this.cam.x * Z), this.dpr * (this.h / 2 - this.cam.y * Z));
-    this.wellen(g, zeit);
     // Schatten unter der Insel
     const Rk = this.karte.R;
-    const sch = g.createRadialGradient(0, DICKE * 2, 0, 0, DICKE * 2, Rk * 1.25);
-    sch.addColorStop(0, 'rgba(0,0,0,.45)'); sch.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = sch; g.beginPath(); g.ellipse(0, DICKE * 2, Rk * 1.25, Rk * 1.25 * K, 0, 0, Math.PI * 2); g.fill();
-    // Küste: Felsen und Gischt
-    for (const i of this.reihe) {
-      if (!KR[i].kueste) continue;
-      const v = g.createLinearGradient(0, KR[i].y * K, 0, KR[i].y * K + DICKE + 60);
-      v.addColorStop(0, '#3A372E'); v.addColorStop(1, '#24231E');
-      g.fillStyle = v; g.fill(this.pfadeUnten[i]);
-      g.strokeStyle = `rgba(200,215,215,${0.16 + 0.06 * Math.sin(zeit * 1.2 + i)})`; g.lineWidth = 2.2; g.stroke(this.pfadeUnten[i]);
-    }
-    // Flächen
-    for (const i of this.reihe) this.flaeche(g, z, i, zeit);
-    // Grenzen
-    g.lineJoin = 'round';
-    for (const i of this.reihe) { g.strokeStyle = 'rgba(20,26,22,.38)'; g.lineWidth = 1.6; g.stroke(this.pfade[i]); }
-    // Eigenes Land: warmer Rand innen
-    for (const i of this.reihe) {
-      if (R[i].besitz !== 'eigen') continue;
-      g.save(); g.clip(this.pfade[i]);
-      g.strokeStyle = 'rgba(240,205,135,.42)'; g.lineWidth = 7; g.stroke(this.pfade[i]);
-      g.restore();
-    }
-    // Gelände-Deko, Orte, Lager, Gebäude, Leute (von hinten nach vorn)
-    for (const i of this.reihe) {
-      if (R[i].besitz === 'nebel') continue;
-      this.deko(g, z, i, zeit);
-    }
+    const sch = g.createRadialGradient(0, DICKE * 2.4, 0, 0, DICKE * 2.4, Rk * 1.3);
+    sch.addColorStop(0, 'rgba(0,0,0,.42)'); sch.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sch; g.beginPath(); g.ellipse(0, DICKE * 2.4, Rk * 1.3, Rk * 1.3 * K, 0, 0, Math.PI * 2); g.fill();
+    // Küste, Klippen, Gelände, Bäume und Felsen: einmal gezeichnet, solange sich nichts ändert
+    if (this.kameraZiel) this.zoomZeit = zeit;
+    const bo = this.boden(z, zeit);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bo.c, bo.x0, bo.y0, bo.b, bo.h);
+    if (st !== 'niedrig') this.glitzern(g, z, zeit);
+    // Orte, Lager, Gebäude, Leute (von hinten nach vorn)
+    for (const i of this.reihe) if (R[i].besitz !== 'nebel') this.deko(g, z, i, zeit);
     // Nebel
-    for (const i of this.reihe) if (R[i].besitz === 'nebel') this.nebel(g, z, i, zeit, st);
+    this.nebel(g, z, zeit, st);
     // Licht
     if (st !== 'niedrig') this.licht(g, z, zeit);
     // Hervorhebungen
@@ -234,62 +247,278 @@ export class Zeichner {
     }
   }
 
-  wellen(g, zeit) {
-    const Rk = this.karte.R;
-    g.strokeStyle = 'rgba(140,170,180,.07)'; g.lineWidth = 1.5;
-    for (let k = 0; k < 26; k++) {
-      const x = (hash(k, 1, 7) - 0.5) * Rk * 3.2, y = (hash(k, 2, 7) - 0.5) * Rk * 2.6 * K, w = 30 + hash(k, 3, 7) * 50;
-      const s = Math.sin(zeit * 0.6 + k) * 6;
-      g.beginPath(); g.moveTo(x - w, y + s); g.quadraticCurveTo(x, y - 6 + s, x + w, y + s); g.stroke();
+  // ---------- Boden: alles Unbewegliche in einem Bild ----------
+  // Gejittertes Gitter in einer Region (Weltkoordinaten, y ungestaucht), mit Mindestabstand zum Rand
+  streuen(r, abstand, rand, seed) {
+    const key = abstand + ':' + rand + ':' + seed;
+    r._streu = r._streu || {};
+    if (r._streu[key]) return r._streu[key];
+    const [minX, minY, maxX, maxY] = rahmenVon(r);
+    const pts = [], dy = abstand * 0.87;
+    let zeile = 0;
+    for (let gy = minY; gy <= maxY; gy += dy, zeile++) {
+      for (let gx = minX + (zeile % 2) * abstand / 2; gx <= maxX; gx += abstand) {
+        const ix = Math.round(gx * 10), iy = Math.round(gy * 10);
+        const x = gx + (hash(ix, iy, seed) - 0.5) * abstand * 0.8, y = gy + (hash(iy, ix, seed + 1) - 0.5) * dy * 0.8;
+        if (!punktInPoly(x, y, r.umriss)) continue;
+        if (rand > 0 && randAbstand(x, y, r.umriss) < rand) continue;
+        pts.push([x, y, hash(ix, iy, seed + 2)]);
+      }
+    }
+    return (r._streu[key] = pts);
+  }
+  // Platz lassen für Bauplätze, Schild, besonderen Ort und Lager
+  frei(r, x, y) {
+    const sy = y * K;
+    const zone = (cx, cy, b, oben, unten) => Math.abs(x - cx) < b && sy > cy * K - oben && sy < cy * K + unten;
+    for (const q of r.plaetze) if (zone(q[0], q[1], 36, 26, 30)) return false;
+    if (zone(r.x, r.y + r.rin * 0.7, 64, 20, 50)) return false;
+    if (r.ort && zone(r.x + r.rin * 0.05, r.y + r.rin * 0.55, 42, 46, 24)) return false;
+    if (r.lager && zone(r.x, r.y + r.rin * 0.1, 54, 36, 34)) return false;
+    if (zone(r.x + r.rin * 0.35, r.y + r.rin * 0.3, 44, 30, 26)) return false;
+    return true;
+  }
+  bodenRahmen() {
+    const k = this.karte;
+    if (k._rahmen) return k._rahmen;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const r of k.regionen) for (const [x, y] of r.umriss) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y * K); maxY = Math.max(maxY, y * K); }
+    const pad = 130;
+    return (k._rahmen = { x0: minX - pad, y0: minY - pad, b: maxX - minX + 2 * pad, h: maxY - minY + DICKE + 2 * pad });
+  }
+  // Liefert das Bodenbild; neu gezeichnet bei anderem Besitz, anderer Jahreszeit oder (nach dem Zoomen) anderer Schärfe
+  boden(z, zeit) {
+    const k = this.karte, st = this.stufe(), B = this.bodenRahmen();
+    const stufen = st === 'niedrig' ? [1] : st === 'mittel' ? [1, 1.5, 2] : [1, 1.5, 2, 2.5, 3];
+    const wunsch = this.cam.zoom * this.dpr;
+    let s = stufen.find(v => v >= wunsch * 0.9) ?? stufen[stufen.length - 1];
+    s = Math.min(s, Math.sqrt(9e6 / (B.b * B.h)));
+    const sig = z.regionen.map(x => x.besitz[0]).join('') + this.si;
+    const alt = k._boden;
+    if (alt && alt.sig === sig && (alt.s === s || zeit - (this.zoomZeit || 0) < 0.35)) return alt;
+    return (k._boden = this.bodenZeichnen(z, s, sig));
+  }
+  bodenZeichnen(z, s, sig) {
+    const k = this.karte, B = this.bodenRahmen(), KR = k.regionen, R = z.regionen;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(B.b * s); c.height = Math.ceil(B.h * s);
+    const g = c.getContext('2d');
+    g.drawImage(this.meerSchicht(s), 0, 0);
+    g.setTransform(s, 0, 0, s, -B.x0 * s, -B.y0 * s);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    // Klippen in Gesteinsschichten, oben ein heller Saum
+    const schichten = [[DICKE, '#28261F'], [DICKE * 0.72, '#35312A'], [DICKE * 0.45, '#443E34'], [DICKE * 0.2, '#555043'], [3.2, this.si === 3 ? '#D3D9DA' : '#9E937A']];
+    for (const [d, f] of schichten) { g.fillStyle = f; for (const r of KR) g.fill(pfadAus(r.umriss, d)); }
+    // Flächen
+    for (const i of this.reihe) this.flaeche(g, z, i);
+    // Licht von oben links über der ganzen Insel
+    const Rk = k.R, lg = g.createLinearGradient(-Rk, -Rk * K, Rk, Rk * K);
+    lg.addColorStop(0, 'rgba(255,240,210,.08)'); lg.addColorStop(0.5, 'rgba(255,240,210,0)'); lg.addColorStop(1, 'rgba(0,0,0,.1)');
+    g.fillStyle = lg; for (const i of this.reihe) g.fill(this.pfade[i]);
+    // Grenzen und warmer Saum ums eigene Land
+    g.strokeStyle = 'rgba(16,22,18,.45)'; g.lineWidth = 1.3; for (const i of this.reihe) g.stroke(this.pfade[i]);
+    for (const i of this.reihe) {
+      if (R[i].besitz !== 'eigen') continue;
+      g.save(); g.clip(this.pfade[i]);
+      g.strokeStyle = 'rgba(240,205,135,.13)'; g.lineWidth = 18; g.stroke(this.pfade[i]);
+      g.strokeStyle = 'rgba(240,205,135,.5)'; g.lineWidth = 4.5; g.stroke(this.pfade[i]);
+      g.restore();
+    }
+    // Bäume, Büsche und Felsen über alle Regionen hinweg von hinten nach vorn
+    const dinge = [];
+    for (const r of KR) if (R[r.id].besitz !== 'nebel') this.hochDeko(r, dinge);
+    dinge.sort((a, b) => a[1] - b[1]);
+    for (const [art, y, x, gr, h] of dinge) this.dingZeichnen(g, art, x, y, gr, h);
+    // Wolkendecke über dem Unbekannten
+    const offen = R.map((x, i) => x.besitz === 'nebel' && KR[i].nachbarn.some(j => R[j].besitz !== 'nebel'));
+    for (const w of this.wolkenAlle) if (R[w.i].besitz === 'nebel') this.wolke(g, w.f, w.x, w.y * K, offen[w.i] ? 0.94 : 1);
+    return { c, s, sig, x0: B.x0, y0: B.y0, b: B.b, h: B.h };
+  }
+  // Flaches Wasser und Gischt rund um die Insel (hängt nur von der Form ab)
+  meerSchicht(s) {
+    const k = this.karte, B = this.bodenRahmen();
+    if (k._meer?.s === s) return k._meer.c;
+    const W = Math.ceil(B.b * s), H = Math.ceil(B.h * s);
+    const neu = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+    const form = neu(), fg = form.getContext('2d');
+    fg.setTransform(s, 0, 0, s, -B.x0 * s, -B.y0 * s); fg.fillStyle = '#fff';
+    for (let i = 0; i < k.regionen.length; i++) fg.fill(this.pfadeUnten[i]);
+    const hof = (farbe, blur, wdh) => {
+      const c = neu(), g = c.getContext('2d');
+      g.shadowColor = farbe; g.shadowBlur = blur * s;
+      for (let n = 0; n < wdh; n++) g.drawImage(form, 0, 0);
+      g.shadowColor = 'transparent'; g.globalCompositeOperation = 'destination-out'; g.drawImage(form, 0, 0);
+      return c;
+    };
+    const c = neu(), g = c.getContext('2d');
+    if (this.stufe() !== 'niedrig') { g.globalAlpha = 0.6; g.drawImage(hof('#3A5B60', 120, 2), 0, 0); }
+    g.globalAlpha = 0.5; g.drawImage(hof('#5F8A8A', 30, 2), 0, 0);
+    g.globalAlpha = 0.75; g.drawImage(hof('#DCE7E2', 4, 2), 0, 0);
+    k._meer = { s, c };
+    return c;
+  }
+  bodenFarbe(r, typ = r.typ) {
+    let basis = FARBE.boden[typ];
+    const si = this.si;
+    if (si === 0 && typ !== 'see') basis = mix(basis, [124, 170, 100], 0.14);
+    if (si === 2) basis = typ === 'wiese' || typ === 'ufer' ? mix(basis, [172, 150, 86], 0.34) : typ === 'wald' ? mix(basis, [128, 100, 62], 0.24) : basis;
+    if (si === 3) basis = typ === 'see' ? mix(basis, [150, 178, 188], 0.45) : mix(basis, [224, 229, 231], typ === 'wald' ? 0.5 : 0.62);
+    return basis;
+  }
+  flaeche(g, z, i) {
+    const r = this.karte.regionen[i], besitz = z.regionen[i].besitz, pf = this.pfade[i];
+    g.save(); g.clip(pf);
+    if (besitz === 'nebel') {
+      g.fillStyle = '#313C43'; g.fill(pf);
+      const [minX, minY, maxX, maxY] = rahmenVon(r);
+      g.strokeStyle = 'rgba(200,215,222,.04)'; g.lineWidth = 1.2; g.beginPath();
+      for (let x = minX - (maxY - minY); x < maxX; x += 9) { g.moveTo(x, minY * K); g.lineTo(x + (maxY - minY), maxY * K); }
+      g.stroke();
+      g.strokeStyle = 'rgba(8,12,14,.3)'; g.lineWidth = 16; g.stroke(pf);
+      g.restore(); return;
+    }
+    let f = this.bodenFarbe(r, r.typ === 'see' ? 'ufer' : r.typ);
+    if (besitz === 'bekannt') f = mix(mix(f, [128, 128, 124], 0.16), NACHT, 0.2);
+    else f = mix(f, WARM, 0.04);
+    g.fillStyle = css(f); g.fill(pf);
+    // Flecken: der Boden ist nie ganz gleichmäßig
+    for (const [x, y, h] of this.streuen(r, 30, 0, 13)) {
+      const rr = 9 + h * 22;
+      g.fillStyle = h > 0.5 ? css(mix(f, [255, 250, 228], 0.55), 0.07) : css(mix(f, [8, 12, 8], 0.5), 0.09);
+      g.beginPath(); g.ellipse(x, y * K, rr, rr * K, 0, 0, Math.PI * 2); g.fill();
+    }
+    if (r.typ === 'wiese') this.gras(g, r, f, 1);
+    else if (r.typ === 'wald') this.waldboden(g, r, f);
+    else if (r.typ === 'fels') this.steinboden(g, r, f);
+    else if (r.typ === 'see') this.see(g, r, f, besitz);
+    // Schatten an den Rändern: jede Region liegt wie ein eigenes Stück Land da
+    g.strokeStyle = 'rgba(10,14,12,.11)'; g.lineWidth = 22; g.stroke(pf);
+    g.strokeStyle = 'rgba(10,14,12,.12)'; g.lineWidth = 7; g.stroke(pf);
+    g.restore();
+  }
+  gras(g, r, f, dichte) {
+    const si = this.si, dunkel = new Path2D(), hell = new Path2D(), bl = [];
+    for (const [x, y0, h] of this.streuen(r, 12 / dichte, 2, 17)) {
+      if (si === 3 && h < 0.55) continue;
+      const y = y0 * K, gr = 0.8 + h * 0.6, p = h < 0.5 ? dunkel : hell;
+      p.moveTo(x - 2.6 * gr, y - 3 * gr); p.lineTo(x, y); p.lineTo(x + 0.5, y - 4.6 * gr); p.moveTo(x, y); p.lineTo(x + 3 * gr, y - 3.2 * gr);
+      if (si < 2 && h > 0.91) bl.push([x, y, h]);
+    }
+    g.lineWidth = 1.1;
+    g.strokeStyle = si === 3 ? 'rgba(104,110,96,.7)' : css(mix(f, [18, 30, 16], 0.5), 0.6); g.stroke(dunkel);
+    g.strokeStyle = si === 3 ? 'rgba(130,134,118,.55)' : css(mix(f, [236, 240, 200], 0.3), 0.55); g.stroke(hell);
+    const farben = ['#ECE4CC', '#DBA8A2', '#E6CB74', '#C9B8DA'];
+    for (const [x, y, h] of bl) {
+      g.fillStyle = farben[Math.floor(h * 1000) % farben.length];
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + 3 + (k - 1) * 3, y - 3 - (k % 2) * 2, 1.35, 0, Math.PI * 2); g.fill(); }
     }
   }
-
-  flaeche(g, z, i, zeit) {
-    const r = this.karte.regionen[i], st = z.regionen[i].besitz;
-    let basis = FARBE.boden[r.typ];
-    if (this.si === 0 && r.typ !== 'see') basis = mix(basis, [120, 165, 98], 0.12);
-    if (this.si === 2) basis = r.typ === 'wiese' ? mix(basis, [170, 152, 88], 0.32) : r.typ === 'wald' ? mix(basis, [128, 104, 66], 0.22) : basis;
-    if (this.si === 3) basis = r.typ === 'see' ? mix(basis, [150, 178, 188], 0.45) : mix(basis, [222, 228, 230], 0.58);
-    let farbe;
-    if (st === 'nebel') farbe = FARBE.schleier;
-    else if (st === 'bekannt') farbe = mix(mix(basis, [128, 128, 128], 0.25), NACHT, 0.28);
-    else farbe = mix(mix(basis, NACHT, 0.12), WARM, 0.05);
-    const v = (hash(i, 3) - 0.5) * 0.06;
-    g.fillStyle = css(v >= 0 ? mix(farbe, [255, 255, 255], v) : mix(farbe, [0, 0, 0], -v));
-    g.fill(this.pfade[i]);
-    if (st !== 'nebel' && r.typ === 'see') {
-      g.save(); g.clip(this.pfade[i]);
-      g.strokeStyle = 'rgba(210,228,228,.26)'; g.lineWidth = 1.4;
-      for (let k = 0; k < 6; k++) {
-        const ph = (zeit * 0.2 + hash(i, k)) % 1, px = r.x + (hash(i, k + 3) - 0.5) * r.rin * 1.6, py = (r.y + (hash(i, k + 6) - 0.5) * r.rin * 1.6) * K;
-        g.globalAlpha = Math.sin(ph * Math.PI); g.beginPath(); g.ellipse(px, py, 8 + ph * 18, (8 + ph * 18) * K * 0.7, 0, 0, Math.PI * 2); g.stroke();
+  waldboden(g, r, f) {
+    const a = new Path2D(), b = new Path2D();
+    for (const [x, y0, h] of this.streuen(r, 9, 0, 19)) (h < 0.5 ? a : b).rect(x, y0 * K, 1.7, 1.2);
+    g.fillStyle = css(mix(f, [8, 14, 8], 0.45), 0.5); g.fill(a);
+    g.fillStyle = css(mix(f, [210, 214, 170], 0.3), 0.32); g.fill(b);
+  }
+  steinboden(g, r, f) {
+    const hell = css(mix(f, [236, 232, 218], 0.24), 0.42), dunkel = css(mix(f, [18, 16, 12], 0.4), 0.55);
+    for (const [x, y0, h] of this.streuen(r, 24, 4, 23)) {
+      const y = y0 * K;
+      if (h < 0.42) {
+        const w = 7 + h * 16;
+        g.fillStyle = hell; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x - w * 0.4, y - w * 0.34); g.lineTo(x + w * 0.7, y - w * 0.28); g.lineTo(x + w, y + w * 0.1); g.lineTo(x, y + w * 0.3); g.closePath(); g.fill();
+      } else if (h < 0.66) {
+        g.strokeStyle = dunkel; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x - 3, y - 2); g.lineTo(x + 2, y + 1); g.lineTo(x + 9, y - 1.5); g.stroke();
+      } else {
+        g.fillStyle = dunkel; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x + k * 4 - 4, y + (k % 2) * 2, 1.9, 1.15, 0, 0, Math.PI * 2); g.fill(); }
       }
-      g.globalAlpha = 1; g.restore();
     }
-    // Weicher Glanz
-    const gl = g.createLinearGradient(r.x - r.rin, (r.y - r.rin) * K, r.x + r.rin, (r.y + r.rin) * K);
-    gl.addColorStop(0, 'rgba(255,255,240,.05)'); gl.addColorStop(1, 'rgba(0,0,0,.05)');
-    g.fillStyle = gl; g.fill(this.pfade[i]);
+  }
+  see(g, r, f, besitz) {
+    const si = this.si, cx = r.x, cy = r.y;
+    const innen = r.umriss.map(([x, y]) => [cx + (x - cx) * 0.8, cy + (y - cy) * 0.8]);
+    const wp = pfadAus(innen);
+    this.gras(g, r, f, 0.8);
+    let wasser = this.bodenFarbe(r, 'see');
+    if (besitz === 'bekannt') wasser = mix(wasser, NACHT, 0.2);
+    const v = g.createRadialGradient(cx, cy * K, 0, cx, cy * K, r.rin * 1.05);
+    if (si === 3) { v.addColorStop(0, css(mix(wasser, [150, 175, 182], 0.2))); v.addColorStop(1, css(mix(wasser, [225, 233, 235], 0.4))); }
+    else { v.addColorStop(0, css(mix(wasser, NACHT, 0.42))); v.addColorStop(1, css(mix(wasser, [168, 200, 196], 0.16))); }
+    g.fillStyle = v; g.fill(wp);
+    g.save(); g.clip(wp);
+    g.strokeStyle = 'rgba(8,16,18,.18)'; g.lineWidth = 10; g.stroke(wp);
+    if (si === 3) {
+      g.strokeStyle = 'rgba(245,250,250,.45)'; g.lineWidth = 1;
+      for (let k = 0; k < 5; k++) { const a = hash(r.id, k, 81) * 6.28, x = cx + Math.cos(a) * r.rin * 0.3, y = (cy + Math.sin(a) * r.rin * 0.3) * K; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 12, y + 3); g.lineTo(x + 20, y - 2); g.stroke(); }
+    }
+    g.restore();
+    g.strokeStyle = si === 3 ? 'rgba(244,248,248,.65)' : 'rgba(208,224,212,.38)'; g.lineWidth = 1.6; g.stroke(wp);
+    // Seerosen
+    if (si < 2) for (const [x, y0, h] of this.streuen(r, 28, r.rin * 0.4, 29)) {
+      if (h > 0.4) continue;
+      const y = y0 * K;
+      g.fillStyle = '#5B7A54'; g.beginPath(); g.ellipse(x, y, 5, 2.4, 0, 0.35, Math.PI * 2); g.lineTo(x, y); g.fill();
+      if (h < 0.12) { g.fillStyle = '#E6D2D0'; g.beginPath(); g.arc(x + 1, y - 1, 1.6, 0, Math.PI * 2); g.fill(); }
+    }
+    // Schilf am Ufer
+    g.lineWidth = 1.2;
+    g.strokeStyle = si === 3 ? '#8E8B79' : si === 2 ? '#A08E55' : '#6E8053';
+    const n = innen.length, schritt = Math.max(1, Math.floor(n / 18));
+    for (let k = 0; k < n; k += schritt) {
+      if (hash(r.id, k, 33) < 0.5) continue;
+      const [x, y0] = innen[k], y = y0 * K;
+      if (!this.frei(r, x, y0)) continue;
+      g.beginPath();
+      for (let m = 0; m < 4; m++) { g.moveTo(x + m * 2.2 - 3, y + 1); g.lineTo(x + m * 2.2 - 3 + (m - 1.5) * 0.8, y - 7 - (m % 2) * 3.5); }
+      g.stroke();
+    }
+  }
+  hochDeko(r, dinge) {
+    if (r.typ === 'wald') {
+      for (const [x, y, h] of this.streuen(r, 16, 5, 37)) if (this.frei(r, x, y)) dinge.push([h < 0.28 ? 'laub' : 'nadel', y * K, x, 0.5 + h * 0.42, h]);
+    } else if (r.typ === 'wiese') {
+      for (const [x, y, h] of this.streuen(r, 38, 9, 43)) { if (h > 0.3 || !this.frei(r, x, y)) continue; dinge.push(h < 0.06 ? ['laub', y * K, x, 0.6, h] : ['busch', y * K, x, 0.7 + h * 1.1, h]); }
+    } else if (r.typ === 'fels') {
+      for (const [x, y, h] of this.streuen(r, 27, 7, 47)) { if (h > 0.6 || !this.frei(r, x, y)) continue; dinge.push(h < 0.07 ? ['nadel', y * K, x, 0.52, h] : ['fels', y * K, x, 5 + h * 17, h]); }
+    } else if (r.typ === 'see') {
+      for (const [x, y, h] of this.streuen(r, 40, 4, 53)) { if (h > 0.2 || randAbstand(x, y, r.umriss) > r.rin * 0.16 || !this.frei(r, x, y)) continue; dinge.push(['busch', y * K, x, 0.8 + h * 2, h]); }
+    }
+  }
+  dingZeichnen(g, art, x, y, gr, h) {
+    if (art === 'nadel') this.baum(g, x, y, gr, 0);
+    else if (art === 'laub') this.laubbaum(g, x, y, gr, 0);
+    else if (art === 'busch') this.busch(g, x, y, gr, h);
+    else this.felsbrocken(g, x, y, gr, Math.round(h * 1e4));
+  }
+  busch(g, x, y, s, h) {
+    const si = this.si;
+    const [d, l] = si === 3 ? ['#6E6C62', '#E4E9EA'] : si === 2 ? (h < 0.15 ? ['#9E6E3A', '#C2904F'] : ['#857740', '#AA9757']) : si === 0 ? ['#5A7C4A', '#7D9F61'] : ['#526E47', '#708C59'];
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x + 2 * s, y + 0.5, 8 * s, 2.6 * s, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = d;
+    for (const [cx, cy, rr] of [[-4.6, -4, 4.6], [4.2, -4.2, 4.4], [0, -7.2, 5]]) { g.beginPath(); g.arc(x + cx * s, y + cy * s, rr * s, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = l;
+    for (const [cx, cy, rr] of [[-5.4, -6, 2.3], [-1, -9.6, 2.6]]) { g.beginPath(); g.arc(x + cx * s, y + cy * s, rr * s, 0, Math.PI * 2); g.fill(); }
+    if (si === 0 && h > 0.18) { g.fillStyle = '#EADCE0'; for (const [cx, cy] of [[3, -6], [-2, -4], [1, -9]]) { g.beginPath(); g.arc(x + cx * s, y + cy * s, 1.1 * s, 0, Math.PI * 2); g.fill(); } }
+  }
+  // Glitzern auf Seen und im Meer
+  glitzern(g, z, zeit) {
+    g.lineCap = 'round'; g.lineWidth = 1.3;
+    for (const p of this.glitzerSee) {
+      if (z.regionen[p.i].besitz === 'nebel') continue;
+      const a = Math.max(0, Math.sin(zeit * 0.9 + p.ph)) ** 3;
+      if (a < 0.03) continue;
+      g.strokeStyle = `rgba(234,244,242,${a * 0.6})`; g.beginPath(); g.moveTo(p.x - p.l / 2, p.y); g.lineTo(p.x + p.l / 2, p.y); g.stroke();
+    }
+    for (const p of this.glitzerMeer) {
+      const a = Math.max(0, Math.sin(zeit * 0.6 + p.ph)) ** 3;
+      if (a < 0.03) continue;
+      const x = p.x + Math.sin(zeit * 0.2 + p.ph) * 5;
+      g.strokeStyle = `rgba(190,214,214,${a * 0.28})`; g.beginPath(); g.moveTo(x - p.l / 2, p.y); g.lineTo(x + p.l / 2, p.y); g.stroke();
+    }
   }
 
   deko(g, z, i, zeit) {
-    const r = this.karte.regionen[i], R = z.regionen[i], dunkel = R.besitz !== 'eigen';
+    const r = this.karte.regionen[i], R = z.regionen[i];
     g.save();
-    if (dunkel) g.globalAlpha = 0.8;
-    // Gelände
-    for (const [x, y0, h] of r.deko) {
-      const y = y0 * K;
-      if (r.typ === 'wald') { if (h < 0.3) this.laubbaum(g, x, y, 0.62 + h * 0.4, Math.sin(zeit + h * 9) * 0.03); else this.baum(g, x, y, 0.55 + h * 0.35, Math.sin(zeit * 1.1 + h * 9) * 0.03); }
-      else if (r.typ === 'fels') this.felsbrocken(g, x, y, 6 + h * 10);
-      else if (r.typ === 'wiese') {
-        g.strokeStyle = 'rgba(48,66,42,.55)'; g.lineWidth = 1.3;
-        g.beginPath(); g.moveTo(x - 3, y - 4); g.lineTo(x, y); g.lineTo(x + 3, y - 5); g.stroke();
-        if (h > 0.6) { g.fillStyle = h > 0.8 ? '#D8CFB4' : '#C9A7A0'; g.beginPath(); g.arc(x + 4, y - 2, 1.5, 0, Math.PI * 2); g.fill(); }
-      } else if (r.typ === 'see') {
-        if (h < 0.5) { g.fillStyle = '#5E7A5A'; g.beginPath(); g.ellipse(x, y, 5, 2.6, 0, 0, Math.PI * 2); g.fill(); }
-        else { g.strokeStyle = '#6F7F55'; g.lineWidth = 1.3; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + k * 2.5, y); g.lineTo(x + k * 2.5 + Math.sin(zeit + k) * 1.2, y - 9 - (k % 2) * 3); g.stroke(); } }
-      }
-    }
     // Besonderer Ort
     if (R.ort) this.ort(g, r, R.ort, zeit);
     // Lager von Siedlern oder Räubern
@@ -351,16 +580,31 @@ export class Zeichner {
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.drawImage(this.glanz, x - 18, y, 40, 36); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
 
-  nebel(g, z, i, zeit, st) {
-    const pts = this.wolkenPos[i];
-    const neben = this.karte.regionen[i].nachbarn.some(j => z.regionen[j].besitz !== 'nebel');
-    for (let k = 0; k < pts.length; k++) {
-      if (st === 'niedrig' && k > 1) break;
-      const [x, y0] = pts[k], y = y0 * K, ph = hash(i, k) * 6.28, w = 150 + hash(i, k, 5) * 70, h = w * 0.66;
-      g.globalAlpha = neben ? 0.72 : 0.88;
-      g.drawImage(this.wolken[Math.floor(hash(i, k, 9) * 4)], x - w / 2 + Math.sin(zeit * 0.15 + ph) * 8, y - h * 0.62 + Math.cos(zeit * 0.12 + ph) * 4, w, h);
-    }
-    g.globalAlpha = 1;
+  // Wolkendecke über unbekanntem Land; frisch erkundete Regionen lösen ihre Wolken langsam auf
+  nebel(g, z, zeit, st) {
+    const R = z.regionen;
+    const jetzt = R.map(x => x.besitz);
+    if (this.besitzVorher && this.besitzVorher.length === jetzt.length) jetzt.forEach((b, i) => { if (this.besitzVorher[i] === 'nebel' && b !== 'nebel') this.aufloesen.set(i, zeit); });
+    this.besitzVorher = jetzt;
+    // Die Wolkendecke selbst liegt im Bodenbild; hier nur Wolken, die sich gerade auflösen
+    if (!this.aufloesen.size) return;
+    this.wolkenAlle.forEach((w, n) => {
+      const t0 = this.aufloesen.get(w.i);
+      if (t0 == null || R[w.i].besitz === 'nebel') return;
+      const t = Math.max(0, (zeit - t0) / 1.3 - hash(n, 3, 61) * 0.25);
+      if (t >= 1) return;
+      this.wolke(g, w.f, w.x, w.y * K - t * 26, 1 - t, 1 + t * 0.25);
+    });
+    for (const [i, t0] of this.aufloesen) if (zeit - t0 > 2) this.aufloesen.delete(i);
+  }
+  wolke(g, f, x, y, alpha, gross = 1) {
+    g.save(); g.translate(x, y); g.scale(gross, gross);
+    g.globalAlpha = alpha * 0.35; g.fillStyle = '#0B1013'; g.beginPath(); g.ellipse(f.w * 0.05, 5, f.w * 0.46, f.w * 0.085, 0, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = alpha;
+    g.translate(0, 3.5); g.fillStyle = '#58656C'; g.fill(f.p); g.translate(0, -3.5);
+    g.fillStyle = '#8B979D'; g.fill(f.p);
+    g.clip(f.p); g.fillStyle = '#AEB8BC'; g.fill(f.hell);
+    g.restore();
   }
 
   licht(g, z, zeit) {
@@ -441,7 +685,7 @@ export class Zeichner {
     n = Math.min(6, n + (R.bauten.some(b => b?.typ === 'feuer') ? 2 : 0));
     const [mx, my] = this.regionMitte(i);
     for (let k = 0; k < n; k++) {
-      const a = ziele[k % ziele.length], b = ziele.length > 1 ? ziele[(k + 1) % ziele.length] : [mx, my + 14];
+      const a = ziele[k % ziele.length], b = ziele.length > 1 ? ziele[(k + 1) % ziele.length] : this.karte.regionen[i].typ === 'see' ? [a[0] - 22, a[1] - 2] : [mx, my + 14];
       const C = 9 + hash(i, k) * 6, u = (zeit + hash(i, k, 3) * C) % C, w = C / 2 - 1.5;
       let x, y, geht = false, dir = 1;
       if (u < w) { const t = u / w; x = a[0] + (b[0] - a[0]) * t; y = a[1] + 10 + (b[1] - a[1]) * t; geht = true; dir = b[0] >= a[0] ? 1 : -1; }
@@ -486,13 +730,14 @@ export class Zeichner {
     g.restore();
   }
 
-  felsbrocken(g, px, py, s) {
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(px + 2, py + 2, s * 1.05, s * 0.32, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.moveTo(px - s, py + 2); g.lineTo(px - s * 0.45, py - s * 0.85); g.lineTo(px + s * 0.45, py - s * 0.75); g.lineTo(px + s, py + 2); g.closePath();
-    g.fillStyle = '#9A9384'; g.fill();
-    g.beginPath(); g.moveTo(px + s * 0.05, py - s * 0.8); g.lineTo(px + s * 0.45, py - s * 0.75); g.lineTo(px + s, py + 2); g.lineTo(px + s * 0.1, py + 2); g.closePath();
-    g.fillStyle = '#6C675D'; g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px - s, py + 2); g.lineTo(px - s * 0.45, py - s * 0.85); g.lineTo(px + s * 0.05, py - s * 0.8); g.stroke();
+  felsbrocken(g, px, py, s, seed = 0) {
+    const a = 0.72 + hash(seed, 1, 71) * 0.42, sp = (hash(seed, 2, 71) - 0.5) * 0.3;
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(px + s * 0.25, py + 1, s * 1.1, s * 0.3, 0, 0, Math.PI * 2); g.fill();
+    const L = [px - s, py], LO = [px - s * 0.72, py - s * a * 0.62], O = [px + s * (sp - 0.05), py - s * a], RO = [px + s * 0.68, py - s * a * 0.6], Rr = [px + s, py], M = [px + s * (0.12 + sp * 0.5), py - s * a * 0.42], U = [px + s * 0.18, py];
+    const poly = pts => { g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+    g.fillStyle = '#857F72'; poly([L, LO, O, RO, Rr]);
+    g.fillStyle = '#625D54'; poly([M, RO, Rr, U]);
+    g.fillStyle = this.si === 3 ? '#E2E7E8' : '#A39D8E'; poly([LO, O, RO, M]);
   }
 
   schneeKappe(g, punkte) {

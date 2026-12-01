@@ -1,7 +1,7 @@
 // Das einzige Modul, das mit Supabase spricht. Der Rest des Spiels kennt nur diese Funktionen.
 // Konten sind die Quizbude-Konten (gleicher Name, gleiches Passwort). Eigene Sitzung unter „wisp.auth“.
-import { CONFIG } from './config.js?v=0.5.0';
-import { textPruefen } from './filter.js?v=0.5.0';
+import { CONFIG } from './config.js?v=0.6.0';
+import { textPruefen } from './filter.js?v=0.6.0';
 
 export const sb = CONFIG.url && window.supabase
   ? window.supabase.createClient(CONFIG.url, CONFIG.key, {
