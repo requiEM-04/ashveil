@@ -1,8 +1,8 @@
 // Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
-import { standLaden, standSpeichern } from './server.js?v=0.6.0';
-import { neueMeta } from './meta.js?v=0.6.0';
+import { standLaden, standSpeichern } from './server.js?v=1.0.0';
+import { neueMeta } from './lauf.js?v=1.0.0';
 
-export const AKTUELL = 5;
+export const AKTUELL = 6;
 
 // Kette kleiner Umwandlungen, die alte Stände auf die aktuelle Version heben.
 const HEBEN = {
@@ -11,6 +11,8 @@ const HEBEN = {
   2: s => ({ ...s, version: 5, meta: neueMeta(), lauf: null }),
   3: s => ({ ...s, version: 5, meta: neueMeta(), lauf: null }),
   4: s => ({ ...s, version: 5, meta: neueMeta(), lauf: null }),
+  // Ab 1.0 ist Will-o'-the-Wisp ein Autobattler mit Kriegsbanden: alles beginnt von vorn.
+  5: s => ({ ...s, version: 6, meta: neueMeta(), lauf: null }),
 };
 
 export function anheben(s) {

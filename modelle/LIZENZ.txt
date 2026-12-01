@@ -1,0 +1,4 @@
+Die 3D-Modelle in diesem Ordner stammen aus den KayKit-Paketen von Kay Lousberg (www.kaylousberg.com):
+Adventurers Character Pack 1.0, Skeletons Character Pack 1.0 und Medieval Hexagon Pack 1.0.
+Lizenz: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+Für das Spiel zusammengestellt und verkleinert mit werkzeuge/assets.mjs.

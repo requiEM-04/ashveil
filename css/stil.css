@@ -371,8 +371,6 @@ svg.mini { width: 13px; height: 13px; vertical-align: -2px; color: var(--text-2)
 .gk-nachbarn li { padding: 1px 0; }
 .gk-nachbarn li b { color: var(--salbei); font-variant-numeric: tabular-nums; }
 .gk-nachbarn li.leise { color: var(--text-3); }
-.boni { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 0; border-top: 1px solid var(--linie); }
-.boni span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(156, 194, 174, .12); color: var(--salbei); }
 .gk-ausbau { padding: 12px 0 4px; border-top: 1px solid var(--linie); }
 .vorher-nachher { list-style: none; margin: 0 0 10px; padding: 0; }
 .vorher-nachher li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; font-size: 13px; padding: 2px 0; }
@@ -798,3 +796,217 @@ svg.mini { width: 13px; height: 13px; vertical-align: -2px; color: var(--text-2)
   #k-zurueck span, #k-dorf, #k-markt { font-size: 0; gap: 0; }
   #k-zurueck svg, #k-dorf svg, #k-markt svg { width: 20px; height: 20px; }
 }
+
+/* ===================== Autobattler ===================== */
+#s-karte, #s-spiel { pointer-events: none; }
+#s-karte > *, #s-spiel > * { pointer-events: auto; }
+.leiste-oben { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: flex-start; gap: 12px; zoom: var(--ui, 1); pointer-events: none !important; }
+.leiste-oben > * { pointer-events: auto; }
+.leiste-oben .rund { margin-left: auto; }
+.stand-leiste { display: flex; align-items: stretch; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--schatten); max-width: calc(100vw - 90px); overflow-x: auto; scrollbar-width: none; }
+.stand-leiste .chip { min-width: 0; }
+.stand-leiste svg.gold { color: var(--gold); }
+.bande-chip canvas { grid-row: 1 / 3; width: 30px; height: 36px; margin: -4px 0; }
+.bande-chip b { color: var(--bande); }
+.herzen { grid-row: 1; display: flex; gap: 2px; }
+.herzen svg { width: 17px; height: 17px; color: rgba(255, 255, 255, .14); grid-row: auto; }
+.herzen svg.voll { color: #D9655B; }
+.leben-chip small { grid-column: 1; }
+.gegner-info { margin: 0 auto; display: grid; justify-items: center; padding: 8px 18px; border-radius: 16px; background: rgba(60, 28, 26, .55); border: 1px solid rgba(217, 101, 91, .3); backdrop-filter: blur(10px); }
+.gegner-info b { font: 700 17px var(--display); color: #F0B4AE; }
+.gegner-info span { font-size: 12px; color: var(--text-2); }
+.gegner-info:empty { display: none; }
+
+/* Feldzugkarte */
+.feldzug { position: absolute; left: 3vw; top: 96px; width: min(52vw, 760px); display: grid; gap: 12px; zoom: var(--ui, 1); }
+.feldzug-kopf h2 { font: 700 34px var(--display); margin: 0; }
+.feldzug-kopf p { margin: 2px 0 0; color: var(--text-2); }
+.feldzug-karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 24px; padding: 10px; box-shadow: var(--schatten); backdrop-filter: blur(14px); }
+.karte-svg { width: 100%; height: auto; display: block; }
+.karte-svg line { stroke: rgba(226, 232, 229, .12); stroke-width: 2.5; stroke-dasharray: 4 7; stroke-linecap: round; }
+.karte-svg line.aktiv { stroke: rgba(235, 199, 126, .7); stroke-dasharray: none; }
+.karte-svg line.gegangen { stroke: rgba(235, 199, 126, .32); stroke-dasharray: none; }
+.knoten circle { fill: #252B2C; stroke: rgba(226, 232, 229, .2); stroke-width: 1.5; }
+.knoten use { color: #8C9693; }
+.knoten.elite use { color: #D9A39E; } .knoten.boss use { color: #E6B76E; } .knoten.schatz use { color: var(--gold); } .knoten.rast use { color: #E8995A; } .knoten.ereignis use { color: #9CC2AE; }
+.knoten.boss circle { fill: #33282A; stroke: rgba(217, 101, 91, .5); stroke-width: 2; }
+.knoten.fertig { opacity: .35; }
+.knoten.hier circle { stroke: var(--gold); stroke-width: 3; }
+.knoten.offen { cursor: pointer; }
+.knoten.offen circle { stroke: var(--gold); stroke-width: 2.5; fill: #2E3330; animation: knoten-puls 1.6s ease-in-out infinite; }
+.knoten.offen:hover circle, .knoten.offen:focus circle { fill: #3B3A30; }
+.knoten:focus { outline: none; }
+@keyframes knoten-puls { 50% { stroke-opacity: .45; } }
+.feldzug-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text-3); }
+.feldzug-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.feldzug-legende svg { width: 16px; height: 16px; color: var(--text-2); }
+
+/* Boni links, Info rechts */
+.boni { position: absolute; left: 12px; top: 84px; width: 226px; max-height: calc(100vh - 310px); overflow-y: auto; padding: 14px; border-radius: 20px; zoom: var(--ui, 1); scrollbar-width: thin; }
+.boni h4, .info h4 { margin: 0 0 8px; font: 600 12.5px var(--schrift); color: var(--text-3); }
+.bonus { display: grid; grid-template-columns: 30px 1fr; gap: 9px; padding: 7px 0; border-top: 1px solid var(--linie); opacity: .62; }
+.bonus.an { opacity: 1; }
+.bonus-zahl { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font: 700 14px var(--schrift); background: color-mix(in srgb, var(--bande) 20%, transparent); color: var(--bande); }
+.bonus.an .bonus-zahl { background: var(--bande); color: #1A1D1E; }
+.bonus-text { display: grid; gap: 2px; }
+.bonus-text b { font-size: 13.5px; }
+.bonus-text small { display: flex; gap: 4px; font-size: 11px; color: var(--text-3); }
+.bonus-text small i { font-style: normal; padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, .05); }
+.bonus-text small i.an { background: color-mix(in srgb, var(--bande) 35%, transparent); color: var(--text); }
+.bonus-text .bonus-was { display: block; font-size: 11.5px; color: var(--text-2); line-height: 1.35; }
+.info { position: absolute; right: 12px; top: 84px; width: 236px; padding: 14px; border-radius: 20px; zoom: var(--ui, 1); }
+.info-kopf { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; }
+.info-kopf canvas { width: 52px; height: 60px; border-radius: 12px; background: color-mix(in srgb, var(--bande) 14%, rgba(0, 0, 0, .2)); }
+.info-kopf b { font: 700 18px var(--display); display: block; }
+.info-kopf small { color: var(--text-3); font-size: 12px; }
+.sterne { color: #B28B5E; font-size: 13px; letter-spacing: 1px; }
+.sterne.s2 { color: #D8DDE0; } .sterne.s3 { color: #F3D07A; }
+.werte-gitter { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 12px 0 8px; font-size: 13px; }
+.werte-gitter span { color: var(--text-3); }
+.werte-gitter b { font-variant-numeric: tabular-nums; text-align: right; }
+.faehigkeit { font-size: 13px; color: var(--text-2); line-height: 1.45; margin: 6px 0; padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, .04); }
+.faehigkeit > b:first-child { display: block; color: var(--text); font-size: 13.5px; }
+.gabe { font-size: 12.5px; color: var(--gold); margin: 6px 0; }
+.info-relikte { display: grid; gap: 4px; font-size: 12px; color: var(--text-2); margin: 6px 0 10px; }
+.info-relikte span { display: flex; gap: 6px; align-items: center; }
+.info-relikte svg { width: 14px; height: 14px; color: var(--gold); flex: none; }
+.kost-gold { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kost-gold::before { content: ''; display: inline-block; width: .8em; height: .8em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #F7DFA6, #C9A25E); margin-right: .3em; vertical-align: -.05em; }
+
+/* Unten: Relikte, Laden, Kampf */
+.unten { position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; zoom: var(--ui, 1); pointer-events: none !important; }
+.unten > * { pointer-events: auto; }
+.relikte { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.relikte:empty { display: none; }
+.rel-titel { font-size: 12px; color: var(--text-3); margin-right: 4px; }
+.relikt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 9px; border-radius: 12px; border: 1px solid rgba(235, 199, 126, .3); background: var(--flaeche); color: var(--text); font: 600 12.5px var(--schrift); cursor: grab; touch-action: none; }
+.relikt svg, .relikt-geist svg { width: 16px; height: 16px; color: var(--gold); }
+.relikt-geist { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 12px; background: var(--flaeche-hoch); border: 1px solid var(--gold); font: 600 12.5px var(--schrift); color: var(--text); margin: -16px 0 0 -20px; }
+.laden-leiste { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: stretch; padding: 10px; border-radius: 22px; width: min(1080px, 100%); }
+.laden-leiste[hidden], .kampf-leiste[hidden] { display: none; }
+.laden-knoepfe { display: grid; gap: 6px; align-content: center; }
+.laden-knoepfe .knopf { justify-content: flex-start; gap: 8px; padding: 8px 12px; font-size: 13px; }
+.laden-knoepfe .knopf svg { width: 17px; height: 17px; }
+.laden-knoepfe .knopf b { margin-left: auto; padding-left: 8px; }
+.knopf.icon { justify-content: center !important; }
+#k-sperren.an { border-color: var(--gold); color: var(--gold); }
+.laden { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.laden-karte { position: relative; display: grid; grid-template-rows: 70px auto auto; padding: 6px 8px 8px; border-radius: 14px; border: 1px solid var(--linie); background: linear-gradient(180deg, color-mix(in srgb, var(--bande) 16%, transparent), rgba(0, 0, 0, .18)); color: var(--text); text-align: left; cursor: pointer; font: inherit; min-width: 0; transition: transform .12s, border-color .12s; }
+.laden-karte:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--bande) 60%, transparent); }
+.laden-karte.leer { background: none; border: 1px dashed rgba(226, 232, 229, .07); cursor: default; min-height: 110px; }
+.laden-karte.teuer { opacity: .45; }
+.laden-karte.paar { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(235, 199, 126, .35), 0 0 18px rgba(235, 199, 126, .15); }
+.laden-karte canvas { width: 100%; height: 70px; }
+.lk-name { font: 700 14px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-zeile { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.lk-zeile span { overflow: hidden; text-overflow: ellipsis; }
+.lk-paar { position: absolute; top: 6px; left: 8px; font-size: 10.5px; font-weight: 700; color: var(--gold); }
+.laden-karte.stufe-2 { --rand: #8FB0A0; } .laden-karte.stufe-3 { --rand: #7FA2D0; } .laden-karte.stufe-4 { --rand: #B48AD6; } .laden-karte.stufe-5 { --rand: #E6B76E; }
+.laden-karte[class*="stufe-"]:not(.stufe-1)::after { content: ''; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 2px; background: var(--rand); }
+.kampf-knopf { flex-direction: column; gap: 2px !important; padding: 10px 20px !important; font-size: 16px !important; }
+.kampf-knopf svg { width: 22px; height: 22px; }
+.kampf-knopf kbd { font-size: 10px; opacity: .7; }
+.kampf-leiste { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 18px; }
+#kampf-zeit { font-variant-numeric: tabular-nums; color: var(--text-2); min-width: 60px; font-size: 13px; }
+.toasts { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none !important; z-index: 5; }
+.toast { padding: 9px 16px; border-radius: 14px; background: var(--flaeche-hoch); border: 1px solid var(--linie-stark); font-size: 13.5px; box-shadow: var(--schatten); animation: rein .25s ease-out both; transition: opacity .4s, transform .4s; }
+body > .toast { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); z-index: 60; }
+.toast.gut { border-color: rgba(235, 199, 126, .5); color: var(--gold-hell); }
+.toast.weg { opacity: 0; transform: translateY(-6px); }
+body > .toast.weg { transform: translate(-50%, -6px); }
+
+/* Dialoge */
+.banden-wahl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 12px; }
+.banden-karte { position: relative; display: grid; justify-items: center; gap: 2px; padding: 10px 10px 12px; border-radius: 16px; border: 1px solid var(--linie); background: rgba(255, 255, 255, .025); color: var(--text); cursor: pointer; font: inherit; }
+.banden-karte canvas { width: 70px; height: 80px; }
+.banden-karte b { font: 700 18px var(--display); color: var(--bande); }
+.banden-karte small { color: var(--text-3); font-size: 12px; text-align: center; }
+.banden-karte.an { border-color: var(--bande); background: color-mix(in srgb, var(--bande) 12%, transparent); }
+.banden-karte .gewonnen { position: absolute; top: 8px; right: 8px; font-size: 10.5px; color: var(--gold); }
+.banden-info { border-radius: 18px; padding: 14px 16px; background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--bande) 35%, transparent); }
+.banden-info > p { margin: 0 0 10px; color: var(--text-2); }
+.bonus-zeilen { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.bonus-zeilen .pip { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 6px; background: color-mix(in srgb, var(--bande) 30%, transparent); color: var(--text); font-weight: 700; font-size: 11.5px; }
+.banden-info h4 { margin: 14px 0 8px; font: 600 12.5px var(--schrift); color: var(--text-3); }
+.anfuehrer-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.anfuehrer-karte { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--linie); background: rgba(0, 0, 0, .15); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.anfuehrer-karte.an { border-color: var(--bande); box-shadow: inset 0 0 0 1px var(--bande); }
+.anfuehrer-karte canvas { width: 64px; height: 76px; }
+.ak-text { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); line-height: 1.4; }
+.ak-text > b { font: 700 16px var(--display); color: var(--text); }
+.ak-text small { color: var(--text-3); }
+.ak-text .gabe { margin: 0; }
+.haerte-zeile { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+.haerte-zeile small { color: var(--text-3); }
+.segment button:disabled { opacity: .35; cursor: default; }
+.wahl-karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+.wahl-karte { display: grid; justify-items: start; gap: 4px; padding: 14px; border-radius: 16px; border: 1px solid var(--linie); background: rgba(255, 255, 255, .03); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.wahl-karte:hover:not(:disabled) { border-color: var(--gold); }
+.wahl-karte:disabled { opacity: .45; cursor: default; }
+.wahl-karte svg { width: 24px; height: 24px; color: var(--gold); }
+.wahl-karte b { font: 700 17px var(--display); }
+.wahl-karte small { color: var(--text-2); font-size: 13px; }
+#d-ergebnis h2.sieg, #d-ende h2.sieg { color: var(--gold); }
+#d-ergebnis h2.niederlage, #d-ende h2.niederlage { color: #E59A92; }
+.posten { display: grid; gap: 4px; margin: 10px 0 14px; font-size: 14px; }
+.posten > div { display: flex; justify-content: space-between; }
+.posten span { color: var(--text-2); }
+.posten .summe { border-top: 1px solid var(--linie); padding-top: 6px; margin-top: 2px; }
+.mvps { display: grid; gap: 6px; margin: 6px 0 14px; }
+.mvp { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.mvp canvas { width: 40px; height: 48px; }
+.mvp small { color: var(--text-3); }
+.ende-bande { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.ende-bande > div { display: grid; justify-items: center; }
+.ende-bande canvas { width: 46px; height: 54px; }
+.ende-bande small { color: var(--gold); font-size: 11px; }
+.buch-bande { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 8px; font: 700 19px var(--display) !important; color: var(--bande) !important; }
+.buch-bande small { font: 500 12.5px var(--schrift); color: var(--text-3); }
+.buch-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.buch-eintrag { display: grid; justify-items: center; gap: 1px; padding: 8px 6px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--linie); text-align: center; }
+.buch-eintrag canvas { width: 56px; height: 64px; }
+.buch-eintrag b { font-size: 12.5px; }
+.buch-eintrag small { font-size: 11px; color: var(--text-3); }
+.buch-eintrag.unbekannt canvas { filter: brightness(0) opacity(.35); }
+.buch-eintrag.unbekannt b { color: var(--text-3); }
+.erfolge { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
+.erfolg { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .03); opacity: .45; }
+.erfolg.an { opacity: 1; border: 1px solid rgba(235, 199, 126, .35); }
+.erfolg svg { width: 22px; height: 22px; color: var(--gold); flex: none; }
+.erfolg b { display: block; font-size: 14px; }
+.erfolg small { color: var(--text-3); font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .boni { width: 200px; }
+  .info { width: 210px; }
+}
+@media (max-width: 760px) {
+  .stand-leiste .chip { padding: 6px 10px 7px 8px; }
+  .stand-leiste .chip small { display: none; }
+  .bande-chip b { display: none; }
+  .gegner-info { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); padding: 4px 12px; }
+  .boni { display: none; }
+  .info { top: 60px; right: 8px; left: 8px; width: auto; max-height: 116px; overflow: hidden; padding: 8px 10px; z-index: 2; }
+  .info .werte-gitter, .info .info-relikte, .info .gabe { display: none; }
+  .info .faehigkeit { margin: 4px 0 0; padding: 5px 8px; font-size: 12px; }
+  .info-kopf { grid-template-columns: 38px 1fr; }
+  .info-kopf canvas { width: 38px; height: 44px; }
+  .info #k-verkaufen { position: absolute; top: 8px; right: 8px; width: auto; padding: 7px 12px; font-size: 13px; }
+  .info .werte-gitter { grid-template-columns: repeat(3, auto 1fr); }
+  .laden-leiste { grid-template-columns: 1fr auto; padding: 8px; gap: 8px; }
+  .laden-knoepfe { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
+  .laden { grid-column: 1; gap: 5px; }
+  .laden-karte { grid-template-rows: 48px auto; padding: 4px 5px 6px; }
+  .laden-karte canvas { height: 48px; }
+  .lk-name { font-size: 11.5px; }
+  .lk-zeile span { display: none; }
+  .kampf-knopf { padding: 8px 12px !important; }
+  .kampf-knopf kbd { display: none; }
+  .feldzug { left: 10px; right: 10px; width: auto; top: 84px; }
+  .feldzug-kopf h2 { font-size: 26px; }
+  .banden-wahl { grid-template-columns: 1fr 1fr; }
+  .anfuehrer-wahl { grid-template-columns: 1fr; }
+}
+.knopf svg { width: 18px; height: 18px; flex: none; }
+.kampf-leiste .knopf { gap: 8px; }
+.ueber { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }

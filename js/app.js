@@ -1,93 +1,56 @@
-// Oberfläche: Anmelden, Menü, das Inselreich mit Regionskarte und Runden, Chronik. Die Regeln stehen in regeln.js.
-import { VERSION } from './config.js?v=0.6.0';
-import * as server from './server.js?v=0.6.0';
-import { Zeichner } from './zeichnen.js?v=0.6.0';
-import {
-  neuerLauf, anwenden, rundeBeenden, info, karteVon, reg, BAUTEN, BAU_REIHE, AUFGABEN, RES_NAME, WAREN, SAISON, saison, jahr,
-  erkundenPruefen, besiedelnPruefen, verhandelnPruefen, vertreibenPruefen, bauenPruefen, ausbauPruefen, kostenBau, kostenErkunden, kostenBesiedeln,
-  ertragVon, arbeiterVerteilen, arbeitsplaetze, betten, maxAktionen, wissenVon, rueckgabe, handelnPruefen, PREISE, HANDEL_MENGE, handelMax, MAX_STUFE, geschuetzt, STEUER,
-  EREIGNISSE, AUFTRAEGE, bezahlbar,
-} from './regeln.js?v=0.6.0';
-import { GELAENDE, ORTE, regionenAnzahl } from './karte.js?v=0.6.0';
-import { KNOTEN, KNOTEN_MAP, knotenText, knotenIcon, knotenKurz, knotenPreis, knotenKaufbar, knotenKaufen, effektListe, MERKMALE, angeboteErzeugen, wissensFaktor, ERFOLGE, erfolgePruefen, neueMeta, neueStat, SEKTOREN } from './meta.js?v=0.6.0';
-import { laden, Speicher, anheben } from './speicher.js?v=0.6.0';
+// Oberfläche: Anmelden, Menü, Feldzugkarte, Aufstellung mit Laden, Kampf, Kämpferbuch. Regeln in lauf.js und kampf.js.
+import { VERSION } from './config.js?v=1.0.0';
+import * as server from './server.js?v=1.0.0';
+import { Buehne, portraet, FARBEN } from './zeichnen.js?v=1.0.0';
+import { BANDEN, BANDEN_REIHE, KLASSEN, BONI, KAEMPFER, ANFUEHRER, ANFUEHRER_VON, RELIKTE, ERFOLGE, STUFE_XP } from './daten.js?v=1.0.0';
+import { Kampf, boniVon, defVon, werte } from './kampf.js?v=1.0.0';
+import * as L from './lauf.js?v=1.0.0';
+import { laden, Speicher, anheben } from './speicher.js?v=1.0.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const zahl = n => n >= 10000 ? Math.floor(n / 1000).toLocaleString('de-DE') + 'k' : Math.floor(n).toLocaleString('de-DE');
-const komma = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-const vz = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + komma(Math.abs(Math.round(n * 10) / 10));
-const prozent = n => Math.round(n * 100) + ' %';
+const zahl = n => Math.floor(n).toLocaleString('de-DE');
 const istTouch = () => matchMedia('(pointer: coarse)').matches;
-const ICON = { feuer: 'feuer', huette: 'haus', acker: 'nahrung', fischer: 'fisch', holz: 'holz', stein: 'stein', markt: 'markt', lager: 'lager', brunnen: 'brunnen', wachturm: 'wachturm', rathaus: 'rathaus' };
-const RES_ICON = { holz: 'holz', stein: 'stein', nahrung: 'nahrung', muenzen: 'muenze' };
-const GEL_ICON = { wiese: 'wiese', wald: 'wald', fels: 'stein', see: 'wasser' };
-const SAISON_ICON = ['fruehling', 'sommer', 'herbst', 'winter'];
-const resSvg = r => `<svg class="res-${r}"><use href="#i-${RES_ICON[r]}"/></svg>`;
-// Kosten als Symbol mit Zahl: grün, wenn genug da ist, rot, wenn etwas fehlt
-const kostenHtml = (k, vorrat) => Object.entries(k).map(([r, v]) => {
-  const art = !vorrat ? '' : (vorrat[r] || 0) >= v ? ' da' : ' fehlt';
-  return `<span class="kost${art}" title="${zahl(v)} ${RES_NAME[r]}${vorrat && vorrat[r] < v ? ` (es fehlen ${zahl(v - vorrat[r])})` : ''}">${resSvg(r)}${zahl(v)}</span>`;
-}).join('');
-const gewinnHtml = k => Object.entries(k).filter(([, v]) => v > 0).map(([r, v]) => `<span class="kost gewinn">${resSvg(r)}+${zahl(v)}</span>`).join('');
+const sterne = n => '★'.repeat(n);
+const fText = (d, w) => d.f.text.replace('{w}', `<b>${w}</b>`);
+const AKT_NAME = ['', 'Das Nebelufer', 'Die Moorpfade', 'Die Graue Feste'];
+const ART = { kampf: ['Kampf', 'schwert'], elite: ['Elite', 'elite'], boss: ['Boss', 'boss'], schatz: ['Schatz', 'schatz'], rast: ['Rast', 'rast'], ereignis: ['Ereignis', 'ereignis'] };
 
-// ---------- Einstellungen (nur in diesem Browser) ----------
-const STANDARD = { grafik: 'auto', groesse: 'normal', zahlen: true, schilder: true, rundeWarnen: true, abrissFragen: true };
+// ---------- Einstellungen ----------
+const STANDARD = { groesse: 'normal', zahlen: true, tempo: 1, verkaufenFragen: true };
 let einst = { ...STANDARD };
 try { einst = { ...STANDARD, ...JSON.parse(localStorage.getItem('wisp.einstellungen') || '{}') }; } catch { /* Standard */ }
 function einstSpeichern() { try { localStorage.setItem('wisp.einstellungen', JSON.stringify(einst)); } catch { /* egal */ } einstAnwenden(); }
-function einstAnwenden() {
-  zeichner.einst = einst;
-  document.documentElement.style.setProperty('--ui', { klein: 0.9, normal: 1, gross: 1.12 }[einst.groesse] || 1);
-}
+function einstAnwenden() { document.documentElement.style.setProperty('--ui', { klein: 0.9, normal: 1, gross: 1.12 }[einst.groesse] || 1); }
 
-const zeichner = new Zeichner($('welt'));
-let ich = null, stand = null, speicher = null, demo = null;
-let schirm = null;
-let hover = -1, auswahl = -1, zeiger = null, panel = null;   // panel: 'dorf' | 'markt'
-let pops = [], letzteMeldung = 0, endeGezeigt = false, version = 0;
-const geaendert = () => { version++; hudZeit = 0; };
+const buehne = new Buehne($('welt'));
+let ich = null, stand = null, speicher = null, schirm = null;
+let kampf = null, kampfAcc = 0, tempo = 1, kampfEndeZeit = null, demo = null, demoPause = 0;
+let auswahl = null, hoverE = null, zug = null, reliktZug = null;
+const lauf = () => stand?.lauf;
 
 // ---------- Schirme ----------
 function zeige(name) {
   schirm = name;
-  for (const s of ['start', 'menue', 'spiel', 'ahnen']) $('s-' + s).hidden = s !== name;
-  document.body.classList.toggle('im-spiel', name === 'spiel');
-  if (name === 'spiel') {
-    zeichner.setzen(stand.lauf);
-    zeichner.einpassen(istTouch() ? { oben: 140, unten: 250, seite: 10 } : { oben: 130, unten: 170, seite: 60 });
-    letzteMeldung = stand.lauf.logN;
-    endeGezeigt = false;
-    hover = -1; auswahl = -1; panel = null; pops = []; rueckStapel = [];
-    geaendert();
-  } else if (demo) {
-    zeichner.setzen(demo);
-    demoKamera();
-  }
+  for (const s of ['start', 'menue', 'karte', 'spiel']) $('s-' + s).hidden = s !== name;
+  document.body.classList.toggle('im-spiel', name === 'spiel' || name === 'karte');
+  randSetzen();
+  if (name === 'spiel') { auswahl = null; hoverE = null; spielAktualisieren(); }
+  if (name === 'karte') karteZeigen();
 }
-
-function demoKamera() {
-  const schmal = innerWidth < 760;
-  zeichner.einpassen(schmal ? { oben: 20, unten: innerHeight * 0.5, seite: 0 } : { oben: 60, unten: 60, seite: 40 });
-  if (!schmal) zeichner.cam.x -= (innerWidth * 0.22) / zeichner.cam.zoom;
+function randSetzen() {
+  const b = innerWidth, schmal = b < 760;
+  if (schirm === 'spiel') buehne.setzeRand(schmal ? { oben: 96, unten: 200, links: 6, rechts: 6 } : { oben: 70, unten: 205, links: 250, rechts: 250 });
+  else if (schirm === 'karte') buehne.setzeRand({ oben: 80, unten: 40, links: b * 0.55, rechts: 20 });
+  else buehne.setzeRand(schmal ? { oben: 30, unten: innerHeight * 0.5, links: 6, rechts: 6 } : { oben: 40, unten: 40, links: b * 0.42, rechts: 30 });
 }
+addEventListener('resize', () => randSetzen());
 
-// Hintergrundinsel für Start und Menü: ein kleines Reich, das schon lebt
-function demoInsel() {
-  const z = neuerLauf({ ...neueMeta(), tutorial: true }, 20261201);
-  const k = karteVon(z);
-  Object.assign(z.vorrat, { nahrung: 900, holz: 900, stein: 900, muenzen: 900 });
-  z.leute = 30;
-  for (let runde = 0; runde < 6; runde++) {
-    z.aktionen = 20;
-    for (let i = 0; i < z.regionen.length; i++) { anwenden(z, { art: 'erkunden', region: i }); }
-    for (let i = 0; i < z.regionen.length; i++) if (k.tiefe[i] <= 2 && !z.regionen[i].lager) anwenden(z, { art: 'besiedeln', region: i });
-  }
-  z.aktionen = 60;
-  const plan = { wiese: ['acker', 'huette', 'markt', 'brunnen'], wald: ['holz', 'huette', 'holz'], fels: ['stein', 'huette', 'wachturm'], see: ['fischer', 'fischer'] };
-  z.regionen.forEach((r, i) => { if (r.besitz === 'eigen') for (const t of plan[k.regionen[i].typ]) anwenden(z, { art: 'bauen', region: i, typ: t }); });
-  z.aufgabe = AUFGABEN.length;
-  return z;
+// ---------- Hintergrund: ein Kampf zum Zuschauen ----------
+function demoKampf() {
+  const alle = Object.values(KAEMPFER), seed = (Math.random() * 1e9) >>> 0;
+  const team = (reihen, n) => { const out = [], belegt = new Set(); while (out.length < n) { const d = alle[Math.floor(Math.random() * alle.length)], r = reihen[d.klasse === 'waechter' || d.klasse === 'klinge' ? 0 : 1], c = Math.floor(Math.random() * 7); if (belegt.has(c + ',' + r)) continue; belegt.add(c + ',' + r); out.push({ id: d.id, stern: 1 + (Math.random() < 0.3 ? 1 : 0), c, r, items: [] }); } return out; };
+  return new Kampf(team([4, 6], 6), team([3, 1], 6), seed);
 }
 
 // ---------- Anmelden ----------
@@ -115,158 +78,388 @@ function anmeldenBauen() {
       try { localStorage.removeItem('wisp.gast'); } catch { /* egal */ }
       f.passwort.value = '';
       await eingeloggt(sp);
-    } catch (err) {
-      $('anmelde-fehler').textContent = err.message;
-    } finally { knopf.disabled = false; }
+    } catch (err) { $('anmelde-fehler').textContent = err.message; } finally { knopf.disabled = false; }
   };
-  $('gast-los').onclick = async () => {
-    try { localStorage.setItem('wisp.gast', '1'); } catch { /* egal */ }
-    await eingeloggt({ id: 'gast', name: 'Gast', gast: true });
-  };
+  $('gast-los').onclick = async () => { try { localStorage.setItem('wisp.gast', '1'); } catch { /* egal */ } await eingeloggt({ id: 'gast', name: 'Gast', gast: true }); };
 }
-
-async function eingeloggt(sp) {
-  ich = sp;
-  speicher = new Speicher(ich);
-  stand = await laden(ich);
-  zeige('menue');
-  menueZeigen();
-}
-
+async function eingeloggt(sp) { ich = sp; speicher = new Speicher(ich); stand = await laden(ich); zeige('menue'); menueZeigen(); }
 async function abmelden() {
   if (stand && speicher) await speicher.sichern(stand, true);
-  if (ich?.gast) { try { localStorage.removeItem('wisp.gast'); } catch { /* egal */ } }
-  else await server.abmelden();
-  ich = null; stand = null; speicher = null;
-  zeige('start');
+  if (ich?.gast) { try { localStorage.removeItem('wisp.gast'); } catch { /* egal */ } } else await server.abmelden();
+  ich = null; stand = null; speicher = null; zeige('start');
 }
+const sichern = (jetzt = false) => { if (stand && speicher) speicher.sichern(stand, jetzt); };
 
 // ---------- Menü ----------
-const dauerText = sek => sek >= 3600 ? `${Math.floor(sek / 3600)} h ${Math.floor(sek % 3600 / 60)} min` : `${Math.floor(sek / 60)} min`;
 function menueZeigen() {
-  const m = stand.meta, lauf = stand.lauf, offen = lauf && !lauf.ende;
-  $('wer').innerHTML = `<div><b>${esc(ich.name)}</b><small>${ich.gast ? 'Spielstand nur in diesem Browser' : 'Spielstand in der Cloud'}</small></div>
-    <button class="knopf zweit" id="m-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`;
+  const m = stand.meta, z = lauf(), offen = z && !z.ende;
+  $('wer').innerHTML = `<div><b>${esc(ich.name)}</b><small>${ich.gast ? 'Spielstand nur in diesem Browser' : 'Spielstand in der Cloud'}</small></div><button class="knopf zweit" id="m-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`;
   $('m-abmelden').onclick = abmelden;
-  const erfolge = Object.keys(m.erfolge || {}).length;
-  $('menue-werte').innerHTML = `<div><dt>Insel</dt><dd>${m.insel}</dd></div><div><dt>Vereint</dt><dd>${m.gerettet || 0}</dd></div><div><dt>Wissen</dt><dd class="gold">${zahl(m.wissen || 0)}</dd></div><div><dt>Gespielt</dt><dd>${dauerText((m.stat?.zeit) || 0)}</dd></div>`;
-  $('m-wissen').textContent = (m.wissen || 0) ? `${zahl(m.wissen)} Wissen` : '';
-  $('m-erfolge-zahl').textContent = `${erfolge}/${ERFOLGE.length}`;
-  $('m-neues').innerHTML = `Neu in ${esc(VERSION)}`;
-  if (offen) {
-    const eigen = lauf.regionen.filter(r => r.besitz === 'eigen').length;
-    $('menue-zeile').textContent = `Dein Reich${lauf.name ? ' auf ' + lauf.name : ''} wartet: Runde ${lauf.runde}, ${eigen} von ${lauf.regionen.length} Regionen, ${lauf.leute} Leute.`;
-  } else $('menue-zeile').textContent = m.angebote ? 'Deine Leute warten am Ufer auf die nächste Insel.' : 'Eine Insel aus Regionen im Nebel. Runde für Runde erkundest, besiedelst und baust du, bis die ganze Insel vereint ist.';
+  $('menue-werte').innerHTML = `<div><dt>Feldzüge</dt><dd>${m.laeufe}</dd></div><div><dt>Gewonnen</dt><dd class="gold">${m.siege}</dd></div><div><dt>Kämpfe</dt><dd>${m.stat.gewonnen}/${m.stat.kaempfe}</dd></div><div><dt>Härte</dt><dd>${m.haerte}</dd></div>`;
+  $('m-buch-zahl').textContent = `${Object.keys(m.buch).length}/${Object.keys(KAEMPFER).length}`;
+  $('m-erfolge-zahl').textContent = `${m.erfolge.length}/${ERFOLGE.length}`;
+  $('m-neues').textContent = `Neu in ${VERSION}`;
+  $('menue-zeile').textContent = offen ? `${BANDEN[z.bande].name} mit ${ANFUEHRER[z.held].name}: Akt ${z.akt}, ${z.leben} ${z.leben === 1 ? 'Leben' : 'Leben'}, ${z.gold} Gold.` : 'Wirb Kämpfer an, stelle sie auf dem Schlachtfeld auf und schick deine Kriegsbande auf einen Feldzug durch den Nebel.';
   $('m-weiter').hidden = !offen;
   $('m-neu').hidden = !!offen;
-  $('m-neu').textContent = m.angebote ? 'Nächste Insel wählen' : 'Neue Insel';
 }
-$('m-weiter').onclick = () => spielen();
-$('m-neu').onclick = () => spielen();
-$('m-ahnen').onclick = () => ahnenZeigen();
+$('m-weiter').onclick = () => weiterspielen();
+$('m-neu').onclick = () => volkWaehlen();
+$('m-buch').onclick = () => buchZeigen();
 $('m-anleitung').onclick = () => $('d-anleitung').showModal();
 $('m-erfolge').onclick = () => erfolgeZeigen();
 $('m-einstellungen').onclick = () => einstellungenZeigen();
 $('m-neues').onclick = () => neuesZeigen();
-
-function spielen() {
-  if (!stand.lauf || stand.lauf.ende) {
-    if (stand.meta.angebote?.length) { inselnZeigen(); return; }
-    stand.lauf = neuerLauf(stand.meta);
-  }
-  speicher.sichern(stand, true);
-  zeige('spiel');
+function weiterspielen() {
+  const z = lauf();
+  if (!z || z.ende) return;
+  if (z.phase === 'laden') zeige('spiel');
+  else { zeige('karte'); if (z.phase === 'wahl') wahlZeigen(); }
 }
 
-// ---------- Nächste Insel wählen ----------
-function inselnZeigen() {
-  const m = stand.meta, d = $('d-inseln');
-  d.innerHTML = `<h2>Wohin als Nächstes?</h2><p class="dialog-text">Drei Inseln liegen in Reichweite. Jede hat ihre Eigenheiten, manche bringen mehr Wissen.</p>
-    <div class="insel-wahl">${m.angebote.map((a, k) => {
-      const anz = regionenAnzahl(a.nr) + a.merkmale.reduce((n, id) => n + (MERKMALE[id]?.extra || 0), 0);
-      const f = wissensFaktor(a.merkmale);
-      return `<button class="insel-karte" data-k="${k}">
-        <span class="insel-kopf"><svg><use href="#i-segel"/></svg><b>${esc(a.name)}</b><small>Insel ${a.nr}</small></span>
-        <span class="insel-groesse">${anz} Regionen</span>
-        <span class="insel-merkmale">${a.merkmale.map(id => `<span class="merkmal-zeile"><b>${esc(MERKMALE[id].name)}</b>${esc(MERKMALE[id].text)}</span>`).join('')}</span>
-        <span class="insel-wissen ${f > 1 ? 'mehr' : f < 1 ? 'weniger' : ''}"><svg><use href="#i-wissen"/></svg>Wissen ×${f.toLocaleString('de-DE', { maximumFractionDigits: 2 })}</span>
-      </button>`;
-    }).join('')}</div>
-    <div class="knopf-reihe"><button class="knopf zweit" data-schliessen>Später</button></div>`;
-  d.querySelector('[data-schliessen]').onclick = () => d.close();
-  d.onclick = e => {
-    const b = e.target.closest('[data-k]');
-    if (!b) return;
-    const a = m.angebote[+b.dataset.k];
-    m.angebote = null;
-    stand.lauf = neuerLauf(m, a.seed, a);
-    d.close();
-    speicher.sichern(stand, true);
-    zeige('spiel');
+// ---------- Bande und Anführer wählen ----------
+function volkWaehlen() {
+  const m = stand.meta, d = $('d-volk');
+  let bande = m.letzteBande && BANDEN[m.letzteBande] ? m.letzteBande : BANDEN_REIHE[0], held = ANFUEHRER_VON[bande][0], haerte = Math.min(m.haerte, m.letzteHaerte ?? 0);
+  const bauen = () => {
+    const b = BANDEN[bande];
+    d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
+      <h2>Neuer Feldzug</h2><p class="dialog-text">Wähle eine Bande und ihren Anführer. Deine Kämpfer wirbst du unterwegs an, aus allen Banden.</p>
+      <div class="banden-wahl">${BANDEN_REIHE.map(id => `<button class="banden-karte ${id === bande ? 'an' : ''}" data-b="${id}" style="--bande:${BANDEN[id].farbe}"><canvas data-p="${ANFUEHRER_VON[id][0]}"></canvas><b>${esc(BANDEN[id].name)}</b><small>${esc(BANDEN[id].kurz)}</small>${m.gewonnen[id] ? '<span class="gewonnen">gewonnen</span>' : ''}</button>`).join('')}</div>
+      <div class="banden-info" style="--bande:${b.farbe}">
+        <p>${esc(b.text)}</p>
+        <div class="bonus-zeilen">${BONI[bande].text.map((t, i) => `<div><span class="pip">${BONI[bande].stufen[i]}</span>${esc(t)}</div>`).join('')}</div>
+        <h4>Anführer</h4>
+        <div class="anfuehrer-wahl">${ANFUEHRER_VON[bande].map(id => { const a = ANFUEHRER[id], w = werte({ id, stern: 1 }); return `<button class="anfuehrer-karte ${id === held ? 'an' : ''}" data-h="${id}"><canvas data-p="${id}"></canvas><span class="ak-text"><b>${esc(a.name)}</b><small>${esc(a.titel)} · ${esc(KLASSEN[a.klasse].name)}</small><span><b>${esc(a.f.name)}:</b> ${fText(a, w.faehig)}</span><span class="gabe">Gabe: ${esc(a.gabeText)}</span></span></button>`; }).join('')}</div>
+        <div class="haerte-zeile"><span>Härte</span><div class="segment" id="haerte">${[0, 1, 2, 3, 4, 5].map(h => `<button data-v="${h}" class="${h === haerte ? 'an' : ''}" ${h > m.haerte ? 'disabled title="Gewinne einen Feldzug auf der Härte davor"' : ''}>${h}</button>`).join('')}</div><small>${haerte ? `Gegner ${haerte * 12} % stärker` : 'Gewinne einen Feldzug, um die nächste Härte freizuschalten'}</small></div>
+      </div>
+      <div class="knopf-reihe"><button class="knopf zweit" data-schliessen>Zurück</button><button class="knopf haupt" id="feldzug-los">Feldzug beginnen</button></div>`;
+    d.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), 1));
+    d.querySelectorAll('[data-schliessen]').forEach(x => x.onclick = () => d.close());
+    d.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { bande = x.dataset.b; held = ANFUEHRER_VON[bande][0]; bauen(); });
+    d.querySelectorAll('[data-h]').forEach(x => x.onclick = () => { held = x.dataset.h; bauen(); });
+    d.querySelectorAll('#haerte [data-v]').forEach(x => x.onclick = () => { haerte = +x.dataset.v; bauen(); });
+    $('feldzug-los').onclick = () => {
+      m.letzteBande = bande; m.letzteHaerte = haerte;
+      stand.lauf = L.neuerLauf(m, bande, held, haerte);
+      d.close(); sichern(true); zeige('karte');
+    };
   };
+  bauen();
   d.showModal();
 }
 
-// ---------- Chronik: Karte der Stärken ----------
-let knotenWahl = null;
-function ahnenZeigen() { zeige('ahnen'); ahnenBauen(); }
-function ahnenBauen() {
-  const m = stand.meta, hat = new Set(m.knoten || ['0,0']), S = 33;
-  $('erbe-zahl').textContent = zahl(m.wissen || 0);
-  const pos = k => [S * 1.5 * k.q, S * 1.7320508 * (k.r + k.q / 2)];
-  const ecken = (x, y, s) => [0, 1, 2, 3, 4, 5].map(j => `${(x + s * Math.cos(j * Math.PI / 3)).toFixed(1)},${(y + s * Math.sin(j * Math.PI / 3)).toFixed(1)}`).join(' ');
-  const teile = [];
-  // Namen der Bereiche außen
-  SEKTOREN.forEach((sk, j) => {
-    const w = (j + 0.5) * Math.PI / 3, r = S * 8.6;
-    teile.push(`<text class="sektor" x="${(Math.cos(w) * r).toFixed(1)}" y="${(Math.sin(w) * r * 0.98).toFixed(1)}">${esc(sk.name)}</text>`);
-  });
-  for (const k of KNOTEN) {
-    const [x, y] = pos(k), da = hat.has(k.id), kb = !da && knotenKaufbar(m, k), preis = knotenPreis(m, k), leisten = kb && (m.wissen || 0) >= preis;
-    const kl = ['knoten', da ? 'hat' : kb ? 'offen' : 'zu', leisten ? 'leistbar' : '', k.gross ? 'gross' : '', knotenWahl === k.id ? 'gewaehlt' : '', k.d === 0 ? 'mitte' : ''].join(' ');
-    teile.push(`<g class="${kl}" data-k="${k.id}" tabindex="${kb || da ? 0 : -1}" role="button" aria-label="${esc(k.name)}">
-      <polygon points="${ecken(x, y, S * 0.93)}"/>
-      <use href="#i-${k.d === 0 ? 'feuer' : knotenIcon(k)}" x="${x - 9}" y="${y - 15}" width="18" height="18"/>
-      <text x="${x}" y="${y + 15}">${k.d === 0 ? '' : esc(knotenKurz(k))}</text></g>`);
+// ---------- Feldzugkarte ----------
+function standLeiste(z) {
+  const naechste = L.naechsteXp(z), vor = STUFE_XP[z.stufe];
+  const xp = naechste ? (z.xp - vor) / (naechste - vor) : 1;
+  return `<div class="chip bande-chip" style="--bande:${BANDEN[z.bande].farbe}"><canvas data-p="${z.held}"></canvas><b>${esc(ANFUEHRER[z.held].name)}</b><small>${esc(BANDEN[z.bande].name)}${z.haerte ? ` · Härte ${z.haerte}` : ''}</small></div>
+    <div class="chip leben-chip" title="Leben"><span class="herzen">${Array.from({ length: L.maxLeben(z) }, (_, i) => `<svg class="${i < z.leben ? 'voll' : ''}"><use href="#i-herz"/></svg>`).join('')}</span><small>Leben</small></div>
+    <div class="chip" title="Gold"><svg class="gold"><use href="#i-muenze"/></svg><b>${z.gold}</b><small>${L.zinsen(z) ? `+${L.zinsen(z)} Zinsen` : 'Gold'}</small></div>
+    <div class="chip" title="Stufe: wie viele Kämpfer aufs Feld passen"><svg><use href="#i-stufe"/></svg><b>Stufe ${z.stufe}</b><small>${naechste ? `${z.xp}/${naechste} Erfahrung` : 'höchste Stufe'}</small><i class="fuell"><i style="width:${(xp * 100).toFixed(0)}%"></i></i></div>
+    <div class="chip" title="Akt"><svg><use href="#i-boss"/></svg><b>Akt ${z.akt}</b><small>${z.siege} Siege · ${z.niederlagen} verloren</small></div>`;
+}
+function leisteMalen(id, z) { const el = $(id), html = standLeiste(z); if (el._html !== html) { el.innerHTML = html; el._html = html; el.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), 1)); } }
+function karteZeigen() {
+  const z = lauf();
+  if (!z) return;
+  leisteMalen('stand-karte', z);
+  $('akt-titel').textContent = `Akt ${z.akt} · ${AKT_NAME[z.akt]}`;
+  $('akt-text').textContent = z.pos ? 'Wähle den nächsten Schritt.' : 'Wähle, wo der Feldzug beginnt. Am Ende des Akts wartet ein Boss.';
+  const kn = z.karte.knoten, offen = new Set(L.erreichbar(z).map(k => k.id)), B = 720, H = 360;
+  const pos = k => [60 + k.schritt * ((B - 120) / (L.SCHRITTE - 1)), k.art === 'boss' ? H / 2 : 60 + k.bahn * ((H - 120) / 2)];
+  let linien = '';
+  for (const a of kn) for (const b of kn) if (b.schritt === a.schritt + 1 && (b.art === 'boss' || Math.abs(a.bahn - b.bahn) <= 1)) {
+    const [x1, y1] = pos(a), [x2, y2] = pos(b), aktiv = (a.id === z.pos && offen.has(b.id)) || (!z.pos && false);
+    linien += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${aktiv ? 'aktiv' : a.fertig && b.fertig ? 'gegangen' : ''}"/>`;
   }
-  const b = S * 1.5 * 8 + S * 2 + 120, h = S * 1.7320508 * 9 + 70;
-  $('ahnen-raster').innerHTML = `<svg viewBox="${-b / 2} ${-h / 2} ${b} ${h}" class="karte-svg">${teile.join('')}</svg>`;
-  knotenInfo();
-  $('staerken-liste').innerHTML = effektListe(m).map(([a, w]) => `<div class="wert"><span>${esc(a)}</span><b>${esc(w)}</b></div>`).join('') || '<p class="leise-text">Noch keine. Schalte Felder frei, um jede neue Insel leichter zu machen.</p>';
-  $('a-insel').textContent = stand.lauf && !stand.lauf.ende ? 'Weiterspielen' : m.angebote ? 'Nächste Insel wählen' : 'Neue Insel';
+  const knoten = kn.map(k => {
+    const [x, y] = pos(k), [titel, icon] = ART[k.art], klasse = [k.art, k.fertig ? 'fertig' : '', offen.has(k.id) && z.phase === 'karte' ? 'offen' : '', k.id === z.pos ? 'hier' : ''].join(' ');
+    return `<g class="knoten ${klasse}" data-k="${k.id}" transform="translate(${x} ${y})" tabindex="${offen.has(k.id) ? 0 : -1}"><title>${titel}</title><circle r="${k.art === 'boss' ? 30 : 22}"/><use href="#i-${icon}" x="${k.art === 'boss' ? -15 : -11}" y="${k.art === 'boss' ? -15 : -11}" width="${k.art === 'boss' ? 30 : 22}" height="${k.art === 'boss' ? 30 : 22}"/></g>`;
+  }).join('');
+  $('feldzug-karte').innerHTML = `<svg viewBox="0 0 ${B} ${H}" class="karte-svg">${linien}${knoten}</svg>`;
+  $('feldzug-karte').querySelectorAll('.knoten.offen').forEach(g => {
+    const los = () => knotenBetreten(g.dataset.k);
+    g.addEventListener('click', los); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); los(); } });
+  });
+  $('feldzug-legende').innerHTML = Object.entries(ART).map(([, [t, i]]) => `<span><svg><use href="#i-${i}"/></svg>${t}</span>`).join('');
 }
-function knotenInfo() {
-  const m = stand.meta, box = $('knoten-info');
-  const k = knotenWahl && KNOTEN_MAP.get(knotenWahl);
-  if (!k) { box.innerHTML = '<h3>Wähle ein Feld</h3><p class="leise-text">Golden umrandete Felder kannst du freischalten. Weiter außen wirken sie stärker, die Ecken sind besonders.</p>'; return; }
-  const hat = (m.knoten || []).includes(k.id), kb = knotenKaufbar(m, k), preis = knotenPreis(m, k);
-  const sk = SEKTOREN.find(x => x.id === k.sektor);
-  box.innerHTML = `<p class="knoten-bereich">${sk ? esc(sk.name) : 'Mitte'}${k.gross ? ' · besonderes Feld' : ''}</p><h3>${esc(k.name)}</h3>
-    <p class="knoten-wirkung">${k.d === 0 ? 'Hier beginnt alles.' : esc(knotenText(k))}</p>
-    ${hat ? '<p class="knoten-status gruen">Freigeschaltet</p>' : kb ? `<button class="knopf ${(m.wissen || 0) >= preis ? 'haupt' : 'zweit'} breit" id="knoten-kauf" ${(m.wissen || 0) >= preis ? '' : 'disabled'}>Freischalten · ${preis} Wissen</button>${(m.wissen || 0) < preis ? `<p class="kosten">Es fehlen ${preis - (m.wissen || 0)} Wissen.</p>` : ''}` : '<p class="knoten-status">Erst ein Nachbarfeld freischalten.</p>'}`;
-  const b = $('knoten-kauf');
-  if (b) b.onclick = () => {
-    try { stand.meta = knotenKaufen(stand.meta, k.id); speicher.sichern(stand, true); ahnenBauen(); } catch (err) { b.textContent = err.message; }
-  };
+function knotenBetreten(id) {
+  const z = lauf(), r = L.knotenWaehlen(z, id);
+  if (!r.ok) { toast(r.grund || 'Dorthin geht es nicht.'); return; }
+  sichern();
+  if (z.phase === 'laden') zeige('spiel');
+  else wahlZeigen();
 }
-$('ahnen-raster').onclick = e => {
-  const g = e.target.closest('[data-k]');
-  if (!g) return;
-  knotenWahl = g.dataset.k;
-  ahnenBauen();
-};
-$('ahnen-raster').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-k]')) { e.preventDefault(); e.target.closest('[data-k]').dispatchEvent(new MouseEvent('click', { bubbles: true })); } };
-$('a-zurueck').onclick = () => { zeige('menue'); menueZeigen(); };
-$('a-insel').onclick = () => spielen();
+$('k-menue-karte').onclick = () => $('d-pause').showModal();
 
-// ---------- Dialoge ----------
+// Schatz, Rast, Ereignis, Relikt nach Elite und Boss
+function wahlZeigen() {
+  const z = lauf(), w = z?.wahl, d = $('d-wahl');
+  if (!w) return;
+  let html = '';
+  if (w.art === 'relikt') html = `<h2>${w.danach ? 'Der Boss ist gefallen' : w.nachKampf ? 'Beute' : 'Ein Schatz'}</h2><p class="dialog-text">Wähle ein Relikt. Ziehe es später auf einen Kämpfer.</p>
+    <div class="wahl-karten">${w.angebot.map((r, k) => `<button class="wahl-karte" data-k="${k}"><svg><use href="#i-relikt"/></svg><b>${esc(RELIKTE[r].name)}</b><small>${esc(RELIKTE[r].text)}</small></button>`).join('')}</div>`;
+  else if (w.art === 'rast') html = `<h2>Rast am Feuer</h2><p class="dialog-text">Die Bande ruht sich aus. Was soll es sein?</p>
+    <div class="wahl-karten"><button class="wahl-karte" data-k="0" ${z.leben >= L.maxLeben(z) ? 'disabled' : ''}><svg><use href="#i-herz"/></svg><b>Wunden versorgen</b><small>${z.leben >= L.maxLeben(z) ? 'Alle Leben sind voll' : '+1 Leben'}</small></button><button class="wahl-karte" data-k="1"><svg><use href="#i-muenze"/></svg><b>Vorräte verkaufen</b><small>+6 Gold</small></button></div>`;
+  else if (w.art === 'ereignis') { const e = L.EREIGNISSE.find(x => x.id === w.id); html = `<h2>${esc(e.titel)}</h2><p class="dialog-text">${esc(e.text)}</p><div class="wahl-karten">${e.wahl.map((o, k) => `<button class="wahl-karte" data-k="${k}" ${o.kosten && z.gold < o.kosten ? 'disabled' : ''}><svg><use href="#i-ereignis"/></svg><b>${esc(o.text)}</b><small>${o.kosten ? `${o.kosten} Gold` : 'kostenlos'}</small></button>`).join('')}</div>`; }
+  d.innerHTML = html;
+  d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    const r = L.waehlen(z, +b.dataset.k);
+    if (!r.ok) { toast(r.grund || ''); return; }
+    d.close();
+    if (r.text) toast(r.text);
+    if (r.sold) toast(`Sold und Zinsen: +${r.sold} Gold`);
+    if (r.akt) toast(`Akt ${r.akt}: ${AKT_NAME[r.akt]}. ${ANFUEHRER[z.held].name} wird stärker.`);
+    erfolgeMelden(L.erfolgePruefen(stand.meta, z));
+    sichern(true);
+    if (z.phase === 'ende') endeZeigen(); else karteZeigen();
+  });
+  d.oncancel = e => e.preventDefault();
+  d.showModal();
+}
+
+// ---------- Aufstellung: Laden, Bank, Feld ----------
+function spielAktualisieren() {
+  const z = lauf();
+  if (!z) return;
+  leisteMalen('stand-spiel', z);
+  boniMalen(z.feld, 'a');
+  ladenMalen(z);
+  relikteMalen(z);
+  infoMalen();
+  const g = z.gegner;
+  if (g) { const [t] = ART[g.art]; $('gegner-info').innerHTML = `<b>${t}</b><span>${esc(BANDEN[g.bande].name)} · ${g.einheiten.length} Kämpfer${g.staerke > 1.01 ? ` · Stärke ${Math.round(g.staerke * 100)} %` : ''}</span>`; }
+  $('laden-leiste').hidden = !!kampf; $('relikte').hidden = !!kampf; $('kampf-leiste').hidden = !kampf;
+  $('k-kampf').disabled = !!kampf;
+}
+function boniMalen(einheiten, team) {
+  const b = boniVon(einheiten), zeilen = [];
+  for (const k of [...BANDEN_REIHE, ...Object.keys(KLASSEN)]) {
+    const n = b.anzahl[k] || 0;
+    if (!n) continue;
+    const st = b.stufe[k], def = BONI[k], naechste = def.stufen[st];
+    zeilen.push({ k, n, st, html: `<div class="bonus ${st ? 'an' : ''}" style="--bande:${BANDEN[k]?.farbe || '#B9B2A4'}">
+      <span class="bonus-zahl">${n}</span><span class="bonus-text"><b>${esc(BANDEN[k]?.name || KLASSEN[k].name)}</b><small>${def.stufen.map((v, i) => `<i class="${i < st ? 'an' : ''}">${v}</i>`).join('')}</small>
+      <small class="bonus-was">${esc(st ? def.text[st - 1] : `Ab ${naechste}: ${def.text[0]}`)}</small></span></div>` });
+  }
+  zeilen.sort((a, c) => c.st - a.st || c.n - a.n);
+  const html = `<h4>Boni</h4>${zeilen.length ? zeilen.map(x => x.html).join('') : '<p class="leise-text">Stelle Kämpfer aufs Feld. Verschiedene Kämpfer derselben Bande oder Klasse geben Boni.</p>'}`;
+  const el = $('boni'); if (el._html !== html) { el.innerHTML = html; el._html = html; }
+  void team;
+}
+function ladenMalen(z) {
+  const meine = new Map();
+  for (const e of [...z.feld, ...z.bank.filter(Boolean)]) if (e.stern === 1) meine.set(e.id, (meine.get(e.id) || 0) + 1);
+  const html = z.laden.map((id, i) => {
+    if (!id) return `<div class="laden-karte leer"></div>`;
+    const d = KAEMPFER[id], kann = z.gold >= d.kosten, paar = meine.has(id);
+    return `<button class="laden-karte stufe-${d.kosten} ${kann ? '' : 'teuer'} ${paar ? 'paar' : ''}" data-i="${i}" style="--bande:${BANDEN[d.bande].farbe}" title="${esc(d.name)}: ${esc(d.f.name)}">
+      <canvas data-p="${id}"></canvas><span class="lk-name">${esc(d.name)}</span><span class="lk-zeile"><span>${esc(BANDEN[d.bande].name)} · ${esc(KLASSEN[d.klasse].name)}</span><b class="kost-gold">${d.kosten}</b></span>${paar ? '<span class="lk-paar">★ verschmilzt</span>' : ''}</button>`;
+  }).join('');
+  const el = $('laden');
+  if (el._html !== html) {
+    el.innerHTML = html; el._html = html;
+    el.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), 1));
+    el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => kaufen(+b.dataset.i));
+  }
+  $('k-wuerfeln').querySelector('b').textContent = L.KOSTEN_WUERFELN(z);
+  $('k-wuerfeln').disabled = z.gold < L.KOSTEN_WUERFELN(z);
+  $('k-stufe').disabled = z.gold < L.KOSTEN_XP || z.stufe >= L.MAX_STUFE;
+  $('k-sperren').classList.toggle('an', z.gesperrt);
+}
+function relikteMalen(z) {
+  const html = z.items.length ? `<span class="rel-titel">Relikte</span>${z.items.map((r, k) => `<button class="relikt" data-k="${k}" title="${esc(RELIKTE[r].name)}: ${esc(RELIKTE[r].text)}. Auf einen Kämpfer ziehen."><svg><use href="#i-relikt"/></svg>${esc(RELIKTE[r].name)}</button>`).join('')}` : '';
+  const el = $('relikte');
+  if (el._html !== html) { el.innerHTML = html; el._html = html; el.querySelectorAll('[data-k]').forEach(b => b.onpointerdown = e => reliktStart(e, +b.dataset.k)); }
+}
+function infoMalen() {
+  const el = $('info'), e = (auswahl && L.einheitVon(lauf(), auswahl)) || hoverE;
+  if (!e) { el.hidden = true; el._html = ''; return; }
+  const live = e.u, d = live ? live.def : defVon(e.id), stern = live ? live.stern : e.stern, w = werte({ id: d.id, stern, items: live ? live.items : e.items });
+  const eigen = !live && lauf() && L.einheitVon(lauf(), e.uid) === e;
+  const hp = live ? `${Math.max(0, Math.round(live.hp))}/${live.max}` : w.leben;
+  const html = `<div class="info-kopf" style="--bande:${BANDEN[d.bande].farbe}"><canvas data-p="${d.id}" data-s="${stern}"></canvas><div><b>${esc(d.name)}</b><span class="sterne s${stern}">${sterne(stern)}</span><small>${esc(BANDEN[d.bande].name)} · ${esc(KLASSEN[d.klasse].name)}${d.anfuehrer ? ' · Anführer' : ` · ${d.kosten} Gold`}</small></div></div>
+    <div class="werte-gitter"><span>Leben</span><b>${hp}</b><span>Angriff</span><b>${live ? live.angriff : w.angriff}</b><span>Tempo</span><b>${(live ? live.tempo : w.tempo).toFixed(2)}/s</b><span>Reichweite</span><b>${live ? live.reich : w.reichweite}</b><span>Rüstung</span><b>${Math.round(live ? live.ruestung : w.ruestung)}</b><span>Mana</span><b>${live ? Math.round(live.mana) + '/' : ''}${w.mana}</b></div>
+    <p class="faehigkeit"><b>${esc(d.f.name)}</b> ${fText(d, w.faehig)}</p>
+    ${d.anfuehrer ? `<p class="gabe">Gabe: ${esc(d.gabeText)}</p>` : ''}
+    ${(live ? live.items : e.items).length ? `<div class="info-relikte">${(live ? live.items : e.items).map(r => `<span><svg><use href="#i-relikt"/></svg>${esc(RELIKTE[r].name)}: ${esc(RELIKTE[r].text)}</span>`).join('')}</div>` : ''}
+    ${eigen && !e.anfuehrer && !kampf ? `<button class="knopf zweit breit" id="k-verkaufen">Verkaufen <b class="kost-gold">+${L.wert(e)}</b></button>` : ''}`;
+  if (el._html !== html) {
+    el.innerHTML = html; el._html = html;
+    el.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), +c.dataset.s));
+    if ($('k-verkaufen')) $('k-verkaufen').onclick = () => verkaufen(e);
+  }
+  el.hidden = false;
+}
+
+function kaufen(i) {
+  const z = lauf(), r = L.kaufen(z, i);
+  if (!r.ok) { toast(r.grund); return; }
+  for (const v of r.verschmolzen || []) { const e = L.einheitVon(z, v.uid); toast(`${defVon(e.id).name} ist jetzt ${sterne(v.stern)}`, 'gut'); }
+  L.buchEintragen(stand.meta, z);
+  erfolgeMelden(L.erfolgePruefen(stand.meta, z));
+  sichern(); spielAktualisieren();
+}
+async function verkaufen(e) {
+  const z = lauf();
+  if (!e || e.anfuehrer || kampf) return;
+  if (einst.verkaufenFragen && e.stern >= 2 && !await fragen(`${defVon(e.id).name} ${sterne(e.stern)} für ${L.wert(e)} Gold verkaufen?`, 'Verkaufen', true)) return;
+  const r = L.verkaufen(z, e.uid);
+  if (!r.ok) { toast(r.grund); return; }
+  if (auswahl === e.uid) auswahl = null;
+  hoverE = null; sichern(); spielAktualisieren();
+}
+$('k-wuerfeln').onclick = () => { const r = L.wuerfeln(lauf()); if (!r.ok) toast(r.grund); sichern(); spielAktualisieren(); };
+$('k-stufe').onclick = () => { const z = lauf(), s = z.stufe, r = L.xpKaufen(z); if (!r.ok) toast(r.grund); else if (z.stufe > s) toast(`Stufe ${z.stufe}: ${L.plaetze(z)} Plätze auf dem Feld`, 'gut'); sichern(); spielAktualisieren(); };
+$('k-sperren').onclick = () => { const z = lauf(); z.gesperrt = !z.gesperrt; toast(z.gesperrt ? 'Die Angebote bleiben für die nächste Runde.' : 'Die Angebote werden nach dem Kampf neu gewürfelt.'); spielAktualisieren(); };
+$('k-kampf').onclick = () => kampfBeginnen();
+$('k-menue').onclick = () => $('d-pause').showModal();
+
+// ---------- Ziehen und Tippen auf dem Feld ----------
+const canvas = $('welt');
+function einheitUnter(x, y) {
+  const z = lauf();
+  if (!z) return null;
+  const k = buehne.figurUnter(x, y);
+  if (k) {
+    if (k.startsWith('k')) { const u = kampf?.einheiten[+k.slice(1)]; return u && !u.tot ? { u } : null; }
+    if (k.startsWith('e')) return z.feld.find(e => e.uid === +k.slice(1)) || null;
+    if (k.startsWith('b:')) return z.bank[+k.split(':')[1]] || null;
+    if (k.startsWith('g')) return z.gegner?.einheiten[+k.slice(1).split(':')[0]] || null;
+  }
+  const bi = buehne.bankUnter(x, y);
+  if (bi != null && z.bank[bi]) return z.bank[bi];
+  const h = buehne.hexUnter(x, y);
+  if (!h || kampf) return null;
+  return z.feld.find(e => e.c === h.c && e.r === h.r) || z.gegner?.einheiten.find(e => e.c === h.c && e.r === h.r) || null;
+}
+function zielUnter(x, y) {
+  const bi = buehne.bankUnter(x, y);
+  if (bi != null) return { bank: bi };
+  const h = buehne.hexUnter(x, y);
+  return h ? { c: h.c, r: h.r } : null;
+}
+canvas.addEventListener('pointerdown', e => {
+  if (schirm !== 'spiel') return;
+  const z = lauf(), x = e.clientX, y = e.clientY, ziel = einheitUnter(x, y);
+  if (!kampf && ziel && !ziel.u && L.einheitVon(z, ziel.uid) === ziel) { zug = { e: ziel, x0: x, y0: y, x, y, gezogen: false }; canvas.setPointerCapture(e.pointerId); return; }
+  // Tippen: ausgewählten Kämpfer dorthin setzen
+  if (!kampf && auswahl) { const t = zielUnter(x, y); if (t) { setzen(auswahl, t); auswahl = null; spielAktualisieren(); return; } }
+  auswahl = null; hoverE = ziel && !ziel.u ? ziel : ziel; spielAktualisieren();
+});
+canvas.addEventListener('pointermove', e => {
+  if (schirm !== 'spiel') return;
+  if (zug) {
+    zug.x = e.clientX; zug.y = e.clientY;
+    if (!zug.gezogen && Math.hypot(zug.x - zug.x0, zug.y - zug.y0) > 6) zug.gezogen = true;
+    return;
+  }
+  if (e.pointerType === 'mouse') { const n = einheitUnter(e.clientX, e.clientY); if (n !== hoverE && !(n?.u && hoverE?.u === n.u)) { hoverE = n; infoMalen(); } }
+});
+canvas.addEventListener('pointerup', e => {
+  if (!zug) return;
+  const z = lauf(), d = zug; zug = null;
+  if (!d.gezogen) { auswahl = auswahl === d.e.uid ? null : d.e.uid; spielAktualisieren(); return; }
+  const lr = $('laden-leiste').getBoundingClientRect();
+  if (e.clientY > lr.top && e.clientX > lr.left && e.clientX < lr.right) { verkaufen(d.e); return; }
+  const t = zielUnter(e.clientX, e.clientY);
+  if (t) setzen(d.e.uid, t);
+  void z;
+  spielAktualisieren();
+});
+canvas.addEventListener('pointercancel', () => { zug = null; });
+function setzen(uid, ziel) { const r = L.setzen(lauf(), uid, ziel); if (!r.ok && r.grund) toast(r.grund); else sichern(); }
+// Relikte auf Kämpfer ziehen
+function reliktStart(e, k) {
+  e.preventDefault();
+  const geist = document.createElement('div');
+  geist.className = 'relikt-geist'; geist.innerHTML = `<svg><use href="#i-relikt"/></svg>${esc(RELIKTE[lauf().items[k]].name)}`;
+  document.body.appendChild(geist);
+  reliktZug = { k, geist, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  const bewegen = ev => { reliktZug.x = ev.clientX; reliktZug.y = ev.clientY; geist.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px)`; };
+  bewegen(e);
+  const los = ev => {
+    removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los);
+    geist.remove();
+    const ziel = einheitUnter(ev.clientX, ev.clientY), z = lauf();
+    if (ziel && !ziel.u && L.einheitVon(z, ziel.uid) === ziel) { const r = L.reliktAnlegen(z, k, ziel.uid); if (!r.ok) toast(r.grund || ''); else toast(`${RELIKTE[ziel.items[ziel.items.length - 1]].name} angelegt.`, 'gut'); sichern(); }
+    else if (Math.hypot(ev.clientX - reliktZug.x0, ev.clientY - reliktZug.y0) < 6) toast('Ziehe das Relikt auf einen deiner Kämpfer.');
+    reliktZug = null; spielAktualisieren();
+  };
+  addEventListener('pointermove', bewegen); addEventListener('pointerup', los);
+}
+
+// ---------- Kampf ----------
+function kampfBeginnen() {
+  const z = lauf();
+  if (!z?.gegner || kampf || z.phase !== 'laden') return;
+  if (!z.feld.length) { toast('Stelle zuerst Kämpfer aufs Feld.'); return; }
+  auswahl = null; hoverE = null; zug = null;
+  kampf = new Kampf(z.feld, z.gegner.einheiten, z.gegner.seed, { gabeA: ANFUEHRER[z.held]?.gabe, staerkeB: z.gegner.staerke });
+  kampfAcc = 0; kampfEndeZeit = null; tempo = einst.tempo || 1;
+  $('tempo').querySelectorAll('button').forEach(b => b.classList.toggle('an', +b.dataset.t === tempo));
+  spielAktualisieren();
+}
+$('tempo').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tempo = +b.dataset.t; einst.tempo = tempo; einstSpeichern(); $('tempo').querySelectorAll('button').forEach(x => x.classList.toggle('an', x === b)); };
+$('k-ueberspringen').onclick = () => { if (!kampf) return; kampf.bisEnde(); buehne.ereignisse(kampf); };
+function kampfFertig() {
+  const z = lauf(), k = kampf;
+  const b = L.kampfErgebnis(z, k);
+  stand.meta.stat.zeit = (stand.meta.stat.zeit || 0) + Math.round(k.zeit);
+  L.buchEintragen(stand.meta, z);
+  erfolgeMelden(L.erfolgePruefen(stand.meta, z));
+  sichern(true);
+  const d = $('d-ergebnis');
+  const besten = b.schaden.slice(0, 3).map(x => `<div class="mvp"><canvas data-p="${x.id}" data-s="${x.stern}"></canvas><span>${esc(defVon(x.id).name)} <small>${sterne(x.stern)}</small></span><b>${zahl(x.schaden)}</b></div>`).join('');
+  d.innerHTML = `<h2 class="${b.sieg ? 'sieg' : 'niederlage'}">${b.sieg ? (b.art === 'boss' ? 'Boss besiegt' : 'Sieg') : 'Niederlage'}</h2>
+    <p class="dialog-text">${b.sieg ? (k.zeitAus ? 'Die Zeit war um, aber deine Bande stand besser da.' : 'Das Feld gehört dir.') : `${b.leben} ${b.leben > 1 ? 'Leben' : 'Leben'} verloren.${z.leben ? ` Noch ${z.leben}.` : ''}`}</p>
+    <div class="posten">${b.posten.map(([t, n]) => `<div><span>${esc(t)}</span><b class="kost-gold">+${n}</b></div>`).join('')}<div class="summe"><span>Gold jetzt</span><b class="kost-gold">${z.gold}</b></div></div>
+    <h4>Am meisten Schaden</h4><div class="mvps">${besten}</div>
+    <div class="knopf-reihe"><button class="knopf haupt" id="ergebnis-weiter">Weiter</button></div>`;
+  d.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), +c.dataset.s));
+  $('ergebnis-weiter').onclick = () => {
+    d.close(); kampf = null;
+    if (z.phase === 'ende') endeZeigen();
+    else if (z.phase === 'wahl') { zeige('karte'); wahlZeigen(); }
+    else zeige('karte');
+  };
+  d.oncancel = e => e.preventDefault();
+  d.showModal();
+}
+
+// ---------- Ende eines Feldzugs ----------
+function endeZeigen() {
+  const z = lauf(), m = stand.meta, d = $('d-ende');
+  if (!z.abgeschlossen) { L.laufAbschliessen(m, z); z.abgeschlossen = true; erfolgeMelden(L.erfolgePruefen(m, z)); sichern(true); }
+  const sieg = z.ende === 'gewonnen';
+  d.innerHTML = `<h2 class="${sieg ? 'sieg' : 'niederlage'}">${sieg ? 'Feldzug gewonnen' : 'Der Feldzug ist vorbei'}</h2>
+    <p class="dialog-text">${sieg ? `${esc(BANDEN[z.bande].name)} unter ${esc(ANFUEHRER[z.held].name)} hat alle drei Akte geschafft${z.haerte ? ` auf Härte ${z.haerte}` : ''}.${m.haerte > z.haerte ? ` Härte ${m.haerte} ist jetzt frei.` : ''}` : `Deine Bande ist in Akt ${z.akt} gefallen.`}</p>
+    <dl class="werte"><div><dt>Akt</dt><dd>${sieg ? 3 : z.akt}</dd></div><div><dt>Siege</dt><dd>${z.siege}</dd></div><div><dt>Niederlagen</dt><dd>${z.niederlagen}</dd></div><div><dt>Gold verdient</dt><dd>${z.stat.gold}</dd></div></dl>
+    <div class="ende-bande">${z.feld.map(e => `<div><canvas data-p="${e.id}" data-s="${e.stern}"></canvas><small>${sterne(e.stern)}</small></div>`).join('')}</div>
+    <div class="knopf-reihe"><button class="knopf haupt" id="ende-ok">Zum Menü</button></div>`;
+  d.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), +c.dataset.s));
+  $('ende-ok').onclick = () => { d.close(); stand.lauf = null; sichern(true); zeige('menue'); menueZeigen(); };
+  d.oncancel = e => e.preventDefault();
+  d.showModal();
+}
+
+// ---------- Kämpferbuch ----------
+function buchZeigen() {
+  const m = stand.meta, d = $('d-buch'), alle = [...Object.values(KAEMPFER), ...Object.values(ANFUEHRER)];
+  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Kämpferbuch</h2>
+    <p class="dialog-text">${Object.keys(m.buch).length} von ${Object.keys(KAEMPFER).length} Kämpfern angeworben. Anführer stehen von Anfang an drin.</p>
+    ${BANDEN_REIHE.map(b => `<h4 class="buch-bande" style="--bande:${BANDEN[b].farbe}">${esc(BANDEN[b].name)}<small>${esc(BANDEN[b].kurz)}</small></h4><div class="buch-gitter">${alle.filter(x => x.bande === b).map(x => { const s = x.anfuehrer ? 1 : m.buch[x.id] || 0, w = werte({ id: x.id, stern: 1 }); return `<div class="buch-eintrag ${s || x.anfuehrer ? '' : 'unbekannt'}" title="${esc(x.f.name)}: ${esc(x.f.text.replace('{w}', w.faehig))}"><canvas data-p="${x.id}"></canvas><b>${s || x.anfuehrer ? esc(x.name) : '???'}</b><small>${esc(KLASSEN[x.klasse].name)} · ${x.anfuehrer ? 'Anführer' : x.kosten + ' Gold'}</small>${s && !x.anfuehrer ? `<span class="sterne s${s}">${sterne(s)}</span>` : ''}</div>`; }).join('')}</div>`).join('')}`;
+  d.querySelectorAll('canvas[data-p]').forEach(c => portraet(c, defVon(c.dataset.p), 1));
+  d.querySelector('[data-schliessen]').onclick = () => d.close();
+  d.showModal();
+}
+
+// ---------- Dialoge, Erfolge, Einstellungen ----------
 function fragen(text, ja = 'Ja', gefahr = false) {
   return new Promise(res => {
-    const d = $('d-frage');
-    let antwort = false;
-    $('frage-text').textContent = text;
-    $('frage-ja').textContent = ja;
-    $('frage-ja').className = 'knopf ' + (gefahr ? 'gefahr-voll' : 'haupt');
+    const d = $('d-frage'); let antwort = false;
+    $('frage-text').textContent = text; $('frage-ja').textContent = ja; $('frage-ja').className = 'knopf ' + (gefahr ? 'gefahr-voll' : 'haupt');
     d.onclick = e => { const b = e.target.closest('[data-antwort]'); if (b) { antwort = b.dataset.antwort === 'ja'; d.close(); } };
     d.onclose = () => res(antwort);
     d.showModal();
@@ -275,7 +468,6 @@ function fragen(text, ja = 'Ja', gefahr = false) {
 document.querySelectorAll('[data-schliessen]').forEach(b => b.onclick = () => b.closest('dialog').close());
 const offeneDialoge = () => [...document.querySelectorAll('dialog')].filter(d => d.open);
 const dialogOffen = () => offeneDialoge().length > 0;
-
 $('d-pause').onclick = async e => {
   const a = e.target.closest('[data-aktion]')?.dataset.aktion;
   if (!a) return;
@@ -283,115 +475,44 @@ $('d-pause').onclick = async e => {
   if (a === 'weiter') d.close();
   if (a === 'anleitung') $('d-anleitung').showModal();
   if (a === 'einstellungen') einstellungenZeigen();
-  if (a === 'menue') { d.close(); await speicher.sichern(stand, true); zeige('menue'); menueZeigen(); }
+  if (a === 'menue') { d.close(); if (kampf) { kampf = null; } await speicher.sichern(stand, true); zeige('menue'); menueZeigen(); }
 };
-
-async function weiterziehenFragen() {
-  const z = stand.lauf;
-  if (!z.gerettet) return;
-  const w = wissenVon(z);
-  if (await fragen(`Die ganze Insel ist vereint. Deine Leute ziehen weiter zur nächsten Insel, du bekommst ${w.summe} Wissen für die Chronik.`, 'Weiterziehen')) { anwenden(z, { art: 'weiterziehen' }); geaendert(); }
+function toast(text, art = 'info') {
+  if (!text) return;
+  const t = document.createElement('div');
+  t.className = 'toast ' + art; t.textContent = text;
+  const ziel = schirm === 'spiel' ? $('toasts') : document.body;
+  ziel.appendChild(t);
+  setTimeout(() => t.classList.add('weg'), 2600);
+  setTimeout(() => t.remove(), 3100);
 }
-async function aufgebenFragen() {
-  const z = stand.lauf;
-  if (!z || z.ende) return;
-  if (await fragen('Diese Insel aufgeben und neu anfangen? Alles hier ist dann weg, Wissen gibt es dafür keins.', 'Aufgeben', true)) { anwenden(z, { art: 'aufgeben' }); $('d-einstellungen').close(); geaendert(); }
-}
-
-// Zählt die Insel in die Gesamtstatistik
-function statistikAddieren(z) {
-  const st = stand.meta.stat = { ...neueStat(), ...(stand.meta.stat || {}) };
-  for (const k of ['erkundet', 'besiedelt', 'gebaut', 'ausgebaut', 'freunde', 'vertrieben', 'funde']) st[k] += z.stats[k] || 0;
-  st.verdient += Math.round(z.stats.verdient || 0); st.runden += z.runde - 1;
-  st.spitze = Math.max(st.spitze || 0, z.stats.spitze || 0);
-}
-
-function endeZeigen(z) {
-  endeGezeigt = true;
-  const m = stand.meta, weiter = z.ende === 'weiter';
-  const w = weiter ? wissenVon(z) : null;
-  if (!z.ausgewertet) {
-    z.ausgewertet = true;
-    statistikAddieren(z);
-    m.inseln = (m.inseln || 0) + 1;
-    if (weiter) { m.wissen = (m.wissen || 0) + z.wissen; m.gerettet = (m.gerettet || 0) + 1; m.insel++; m.angebote = angeboteErzeugen(m); }
-    erfolgeMelden(erfolgePruefen(m, z));
-    speicher.sichern(stand, true);
-  }
-  $('d-ende').innerHTML = `<div class="ende-kopf"><h2>${weiter ? 'Die Insel ist vereint' : 'Insel aufgegeben'}</h2><p>${weiter ? `In ${z.runde - 1} Runden. Deine Leute packen und ziehen weiter.` : 'Ein neuer Anfang auf einer neuen Insel.'}</p></div>
-    <dl class="ende-werte">
-      <div><dt>Runden</dt><dd>${z.runde - 1}</dd></div>
-      <div><dt>Meiste Leute</dt><dd>${z.stats.spitze}</dd></div>
-      <div><dt>Siedler gewonnen</dt><dd>${z.stats.freunde}</dd></div>
-      <div><dt>Räuber vertrieben</dt><dd>${z.stats.vertrieben}</dd></div>
-    </dl>
-    ${w ? `<div class="wissen-rechnung">${w.teile.map(([n, v, r]) => `<div class="wert"><span>${esc(n)} <small>${esc(r)}</small></span><b>+${v}</b></div>`).join('')}
-      <div class="wert"><span>Tempo <small>je weniger Runden, desto mehr</small></span><b>×${w.tempo.toLocaleString('de-DE', { maximumFractionDigits: 2 })}</b></div>
-      ${w.faktor !== 1 ? `<div class="wert"><span>Merkmale der Insel</span><b>×${w.faktor.toLocaleString('de-DE', { maximumFractionDigits: 2 })}</b></div>` : ''}</div>
-    <div class="ende-erbe"><b>+${z.wissen}</b><span>Wissen für die Chronik</span></div>` : ''}
-    <div class="knopf-stapel">
-      ${w ? '<button class="knopf haupt breit" data-e="ahnen">Zur Chronik</button><button class="knopf zweit breit" data-e="neu">Nächste Insel wählen</button>' : '<button class="knopf haupt breit" data-e="neu">Neue Insel</button>'}
-    </div>`;
-  const d = $('d-ende');
-  d.onclick = e => {
-    const b = e.target.closest('[data-e]');
-    if (!b) return;
-    d.close();
-    stand.lauf = null;
-    if (b.dataset.e === 'ahnen') ahnenZeigen(); else spielen();
-  };
-  d.oncancel = e => e.preventDefault();
-  setTimeout(() => d.showModal(), 500);
-}
-
-// ---------- Erfolge und Statistik ----------
-function erfolgeMelden(neu) {
-  for (const e of neu) meldung(`Erfolg: ${e.name} · +${e.wissen} Wissen`, 'erfolg');
-  if (neu.length) speicher?.sichern(stand);
-}
+function erfolgeMelden(neu) { for (const e of neu || []) toast(`Erfolg: ${e.name}`, 'gut'); }
 function erfolgeZeigen() {
-  const m = stand.meta, st = { ...neueStat(), ...(m.stat || {}) }, z = stand.lauf && !stand.lauf.ende ? stand.lauf : null;
-  const jetzt = k => (z ? Math.round(z.stats[k] || 0) : 0);
-  const werte = [
-    ['Spielzeit', dauerText(st.zeit)], ['Inseln vereint', m.gerettet || 0], ['Runden gespielt', zahl(st.runden + (z ? z.runde - 1 : 0))],
-    ['Regionen erkundet', zahl(st.erkundet + jetzt('erkundet'))], ['Regionen besiedelt', zahl(st.besiedelt + jetzt('besiedelt'))], ['Gebäude gebaut', zahl(st.gebaut + jetzt('gebaut'))],
-    ['Siedler gewonnen', zahl(st.freunde + jetzt('freunde'))], ['Räuber vertrieben', zahl(st.vertrieben + jetzt('vertrieben'))], ['Meiste Leute', Math.max(st.spitze, z?.stats.spitze || 0)],
-  ];
-  const d = $('d-erfolge'), hat = m.erfolge || {};
-  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Erfolge und Statistik</h2>
-    <dl class="statistik">${werte.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(String(b))}</dd></div>`).join('')}</dl>
-    <h3 class="unter-titel">Erfolge <small>${Object.keys(hat).length}/${ERFOLGE.length}</small></h3>
-    <ul class="erfolge">${ERFOLGE.map(e => `<li class="${hat[e.id] ? 'an' : ''}"><svg><use href="#i-${hat[e.id] ? 'pokal' : 'wissen'}"/></svg><div><b>${esc(e.name)}</b><small>${esc(e.text)}</small></div><span>+${e.wissen}</span></li>`).join('')}</ul>`;
+  const m = stand.meta, d = $('d-erfolge'), hat = new Set(m.erfolge);
+  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Erfolge</h2><p class="dialog-text">${hat.size} von ${ERFOLGE.length}</p>
+    <div class="erfolge">${ERFOLGE.map(e => `<div class="erfolg ${hat.has(e.id) ? 'an' : ''}"><svg><use href="#i-pokal"/></svg><div><b>${esc(e.name)}</b><small>${esc(e.text)}</small></div></div>`).join('')}</div>`;
   d.querySelector('[data-schliessen]').onclick = () => d.close();
   d.showModal();
 }
-
-// ---------- Einstellungen ----------
 function einstellungenZeigen() {
   const d = $('d-einstellungen');
   const seg = (id, opts) => `<div class="segment" data-e="${id}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(einst[id]) === String(v) ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const zeile = (t, u, ctl) => `<div class="einst-zeile"><div><b>${t}</b><small>${u}</small></div>${ctl}</div>`;
-  const imSpiel = schirm === 'spiel' && stand?.lauf && !stand.lauf.ende;
+  const imLauf = stand?.lauf && !stand.lauf.ende;
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Einstellungen</h2>
     <div class="einst-gruppe"><h4>Anzeige</h4>
-      ${zeile('Grafik', 'Niedrig spart Akku auf schwachen Geräten', seg('grafik', [['hoch', 'Hoch'], ['mittel', 'Mittel'], ['niedrig', 'Niedrig'], ['auto', 'Auto']]))}
       ${zeile('Oberfläche', 'Größe von Leisten und Karten', seg('groesse', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']]))}
-      ${zeile('Ertragszahlen', 'Zahlen über den Gebäuden am Rundenende', seg('zahlen', [[true, 'An'], [false, 'Aus']]))}
-      ${zeile('Namensschilder', 'Namen der Regionen auf der Karte', seg('schilder', [[true, 'An'], [false, 'Aus']]))}</div>
-    <div class="einst-gruppe"><h4>Steuerung</h4>
-      ${zeile('Warnen bei übrigen Aktionen', 'Nachfragen, wenn du eine Runde mit ungenutzten Aktionen beendest', seg('rundeWarnen', [[true, 'Ja'], [false, 'Nein']]))}
-      ${zeile('Vor dem Abreißen fragen', '', seg('abrissFragen', [[true, 'Ja'], [false, 'Nein']]))}</div>
-    <div class="einst-gruppe"><h4>Spiel</h4><div class="einst-knoepfe">
-      <button class="knopf zweit" id="e-anleitung">So geht's</button><button class="knopf zweit" id="e-neues">Neu in ${esc(VERSION)}</button>
-      ${imSpiel ? '<button class="knopf zweit gefahr" id="e-aufgeben">Insel aufgeben</button>' : ''}</div></div>
+      ${zeile('Schadenszahlen', 'Zahlen über den Kämpfern', seg('zahlen', [[true, 'An'], [false, 'Aus']]))}
+      ${zeile('Kampftempo', 'Wie schnell Kämpfe am Anfang laufen', seg('tempo', [[1, '1×'], [2, '2×'], [4, '4×']]))}</div>
+    <div class="einst-gruppe"><h4>Steuerung</h4>${zeile('Vor dem Verkaufen fragen', 'Bei Kämpfern ab ★2', seg('verkaufenFragen', [[true, 'Ja'], [false, 'Nein']]))}</div>
+    <div class="einst-gruppe"><h4>Spiel</h4><div class="einst-knoepfe"><button class="knopf zweit" id="e-anleitung">So geht's</button><button class="knopf zweit" id="e-neues">Neu in ${esc(VERSION)}</button>${imLauf ? '<button class="knopf zweit gefahr" id="e-aufgeben">Feldzug aufgeben</button>' : ''}</div></div>
     <div class="einst-gruppe"><h4>Konto</h4>
       <div class="einst-zeile"><div><b>${ich ? esc(ich.name) : 'Nicht angemeldet'}</b><small>${ich?.gast ? 'Nur in diesem Browser gespeichert' : ich ? 'Spielstand in der Cloud, auf allen Geräten' : ''}</small></div>
       <div class="einst-knoepfe"><button class="knopf zweit" id="e-sichern">Jetzt speichern</button><button class="knopf zweit" id="e-export">Als Datei sichern</button><button class="knopf zweit" id="e-import">Datei laden</button></div></div>
       <input type="file" id="e-datei" accept="application/json,.json" hidden></div>`;
   d.querySelector('[data-schliessen]').onclick = () => d.close();
   d.querySelectorAll('.segment').forEach(sg => sg.onclick = e => {
-    const b = e.target.closest('[data-v]');
-    if (!b) return;
+    const b = e.target.closest('[data-v]'); if (!b) return;
     const id = sg.dataset.e, v = b.dataset.v;
     einst[id] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
     sg.querySelectorAll('button').forEach(x => x.classList.toggle('an', x === b));
@@ -399,574 +520,108 @@ function einstellungenZeigen() {
   });
   $('e-anleitung').onclick = () => $('d-anleitung').showModal();
   $('e-neues').onclick = () => neuesZeigen();
-  if ($('e-aufgeben')) $('e-aufgeben').onclick = aufgebenFragen;
+  if ($('e-aufgeben')) $('e-aufgeben').onclick = async () => {
+    if (!await fragen('Diesen Feldzug wirklich aufgeben?', 'Aufgeben', true)) return;
+    const z = lauf(); z.ende = 'verloren'; z.phase = 'ende'; kampf = null;
+    d.close(); $('d-pause').close(); endeZeigen();
+  };
   $('e-sichern').onclick = async () => { if (!stand) return; await speicher.sichern(stand, true); $('e-sichern').textContent = 'Gespeichert'; };
   $('e-export').onclick = () => {
     if (!stand) return;
-    const blob = new Blob([JSON.stringify(stand)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `wisp-spielstand-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(stand)], { type: 'application/json' })); a.download = `wisp-spielstand-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   $('e-import').onclick = () => $('e-datei').click();
   $('e-datei').onchange = async e => {
-    const f = e.target.files[0];
-    if (!f || !stand) return;
+    const f = e.target.files[0]; if (!f || !stand) return;
     try {
-      const neu = anheben(JSON.parse(await f.text()));
-      if (!neu?.meta) throw new Error();
+      const neu = anheben(JSON.parse(await f.text())); if (!neu?.meta) throw new Error();
       if (!await fragen('Diesen Spielstand laden? Der jetzige wird dabei ersetzt.', 'Laden')) return;
       stand = neu; await speicher.sichern(stand, true); d.close(); zeige('menue'); menueZeigen();
-    } catch { meldung('Die Datei ist kein Spielstand.', 'warnung'); }
+    } catch { toast('Die Datei ist kein Spielstand.'); }
   };
   d.showModal();
 }
-
-// ---------- Neu in dieser Version ----------
 const NEUES = [
-  ['Neue Grafik', 'Die Insel ist neu gezeichnet: Klippen in Gesteinsschichten, flaches Wasser und Gischt an der Küste, dichte Wälder, Büsche, Felsbrocken, Seen mit Ufer, Schilf und Seerosen.'],
-  ['Wolken statt Dunst', 'Über unerkundetem Land liegt eine Wolkendecke. Beim Erkunden lösen sich die Wolken auf.'],
-  ['Jahreszeiten auf der Karte', 'Frühlingsblumen, Herbstlaub, Schnee und Eis im Winter.'],
-  ['Ereignisse', 'Ab und zu kommt zu Beginn einer Runde etwas dazwischen, und du entscheidest, wie du damit umgehst.'],
-  ['Inselaufträge', 'Drei Nebenziele je Insel bringen zusätzliches Wissen.'],
-  ['Rückgängig', 'Aktionen lassen sich innerhalb der Runde zurücknehmen (Z). Tab springt durch deine Regionen.'],
+  ['Ein neues Spiel', 'Will-o\'-the-Wisp ist jetzt ein Autobattler mit Kriegsbanden. Alle Spielstände beginnen von vorn.'],
+  ['Vier Banden', 'Eisenbund, Aschenschwur, Moorwacht und Salzkrone mit je neun Kämpfern und zwei Anführern. Verschiedene Kämpfer einer Bande oder Klasse geben Boni.'],
+  ['Aufstellen und Verschmelzen', 'Kämpfer im Laden anwerben, auf dem Hex-Raster aufstellen, zwei gleiche werden ein stärkerer (★1 → ★2 → ★3).'],
+  ['Feldzüge', 'Drei Akte mit Wegen: Kämpfe, Elitegegner, Schätze, Rast und Ereignisse, am Ende jedes Akts ein Boss. Danach höhere Härte.'],
+  ['Kämpferbuch und Erfolge', 'Jeder angeworbene Kämpfer landet im Buch.'],
 ];
 function neuesZeigen() {
   const d = $('d-neues');
-  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Neu in ${esc(VERSION)}</h2>
-    <ul class="neues-liste">${NEUES.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ul>
-    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schön</button></div>`;
+  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Neu in ${esc(VERSION)}</h2><ul class="neues-liste">${NEUES.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ul><div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schön</button></div>`;
   d.querySelectorAll('[data-schliessen]').forEach(b => b.onclick = () => d.close());
   d.showModal();
   try { localStorage.setItem('wisp.gesehen', VERSION); } catch { /* egal */ }
 }
 
-// ---------- Zurück: Esc und die Zurück-Taste der Maus ----------
+// ---------- Tasten, Esc und Maus-Zurück ----------
 function zurueck() {
   const offen = offeneDialoge();
-  if (offen.length) { const d = offen[offen.length - 1]; if (d.id !== 'd-ende') d.close(); return; }
-  if (schirm === 'spiel') {
-    if (auswahl >= 0 || panel) { auswahl = -1; panel = null; geaendert(); return; }
-    $('d-pause').showModal();
-    return;
-  }
-  if (schirm === 'ahnen') { zeige('menue'); menueZeigen(); }
+  if (offen.length) { const d = offen[offen.length - 1]; if (!['d-ende', 'd-ergebnis', 'd-wahl'].includes(d.id)) d.close(); return; }
+  if (schirm === 'spiel' && (auswahl || hoverE)) { auswahl = null; hoverE = null; spielAktualisieren(); return; }
+  if (schirm === 'spiel' || schirm === 'karte') $('d-pause').showModal();
 }
 let letztesZurueck = 0;
-function mausZurueck(e) {
-  if (e.button !== 3) return;
-  e.preventDefault();
-  if (e.type !== 'mouseup') return;
-  letztesZurueck = performance.now();
-  zurueck();
-}
-addEventListener('mousedown', mausZurueck);
-addEventListener('mouseup', mausZurueck);
-try {
-  history.pushState({ wisp: 1 }, '');
-  addEventListener('popstate', () => { history.pushState({ wisp: 1 }, ''); if (performance.now() - letztesZurueck > 400) zurueck(); });
-} catch { /* ohne History-API geht es auch */ }
-
-// ---------- Eingabe auf der Karte ----------
-const canvas = $('welt');
-const zeigerListe = new Map();
-let zug = null, pinch = null;
-canvas.addEventListener('contextmenu', e => { e.preventDefault(); auswahl = -1; geaendert(); });
-canvas.addEventListener('pointerdown', e => {
-  if (e.button !== 0) return;
-  canvas.setPointerCapture(e.pointerId);
-  zeigerListe.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (zeigerListe.size === 2) { const [a, b] = [...zeigerListe.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; zug = null; }
-  else zug = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, gezogen: false };
-});
-canvas.addEventListener('pointermove', e => {
-  if (zeigerListe.has(e.pointerId)) zeigerListe.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (schirm !== 'spiel') return;
-  if (pinch && zeigerListe.size === 2) {
-    const [a, b] = [...zeigerListe.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-    zeichner.zoomen(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; return;
-  }
-  if (zug) {
-    if (!zug.gezogen && Math.hypot(e.clientX - zug.sx, e.clientY - zug.sy) > 7) zug.gezogen = true;
-    if (zug.gezogen) { zeichner.schieben(e.clientX - zug.x, e.clientY - zug.y); zug.x = e.clientX; zug.y = e.clientY; }
-  }
-  if (e.pointerType === 'mouse') { zeiger = { x: e.clientX, y: e.clientY }; hover = zeichner.regionUnter(e.clientX, e.clientY); }
-});
-canvas.addEventListener('pointerup', e => {
-  zeigerListe.delete(e.pointerId);
-  if (zeigerListe.size < 2) pinch = null;
-  if (schirm !== 'spiel' || !zug) return;
-  const geklickt = !zug.gezogen;
-  zug = null;
-  if (geklickt) {
-    const i = zeichner.regionUnter(e.clientX, e.clientY);
-    auswahl = i === auswahl ? -1 : i;
-    if (auswahl >= 0) panel = null;
-    geaendert();
-  }
-});
-canvas.addEventListener('pointercancel', e => { zeigerListe.delete(e.pointerId); zug = null; pinch = null; });
-canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hover = -1; zeiger = null; } });
-canvas.addEventListener('wheel', e => { if (schirm !== 'spiel') return; e.preventDefault(); zeichner.zoomen(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-
+function mausZurueck(e) { if (e.button !== 3) return; e.preventDefault(); if (e.type !== 'mouseup') return; letztesZurueck = performance.now(); zurueck(); }
+addEventListener('mousedown', mausZurueck); addEventListener('mouseup', mausZurueck);
+try { history.pushState({ wisp: 1 }, ''); addEventListener('popstate', () => { history.pushState({ wisp: 1 }, ''); if (performance.now() - letztesZurueck > 400) zurueck(); }); } catch { /* egal */ }
+let mausPos = { x: 0, y: 0 };
+addEventListener('pointermove', e => { mausPos = { x: e.clientX, y: e.clientY }; });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && schirm === 'ahnen') { zurueck(); return; }
-  if (schirm === 'spiel' && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !dialogOffen()) { rueckgaengig(); e.preventDefault(); return; }
-  if (schirm !== 'spiel' || e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (dialogOffen()) return;
-  if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest('button') && e.key === 'Enter') return; e.preventDefault(); rundeKlick(); return; }
-  if (e.key === 'Escape') { zurueck(); e.preventDefault(); return; }
-  if (e.key === 'd' || e.key === 'D') { panelUmschalten('dorf'); return; }
-  if (e.key === 'z' || e.key === 'Z') { rueckgaengig(); e.preventDefault(); return; }
-  if (e.key === 'Tab') {
-    e.preventDefault();
-    const z = stand.lauf, eigen = z.regionen.map((r, i) => i).filter(i => z.regionen[i].besitz === 'eigen');
-    if (!eigen.length) return;
-    const k = eigen.indexOf(auswahl), n = eigen[(k + (e.shiftKey ? eigen.length - 1 : 1)) % eigen.length];
-    auswahl = n; panel = null; zeichner.zeigeRegion(n); geaendert(); return;
-  }
-  const pfeil = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
-  if (pfeil) { zeichner.schieben(pfeil[0], pfeil[1]); e.preventDefault(); return; }
-  if (e.key === 'm' || e.key === 'M') { panelUmschalten('markt'); return; }
-  const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= 9) { const b = document.querySelector(`#region-karte [data-taste="${n}"]:not([disabled])`); if (b) { b.click(); e.preventDefault(); } }
+  if (e.key === 'Escape') { e.preventDefault(); zurueck(); return; }
+  if (e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey || dialogOffen()) return;
+  if (schirm !== 'spiel' || kampf) return;
+  const k = e.key.toLowerCase();
+  if (e.key === ' ') { e.preventDefault(); kampfBeginnen(); }
+  else if (k === 'd') $('k-wuerfeln').click();
+  else if (k === 'f') $('k-stufe').click();
+  else if (k === 'e') { const u = einheitUnter(mausPos.x, mausPos.y); if (u && !u.u && L.einheitVon(lauf(), u.uid) === u) verkaufen(u); }
 });
-$('k-menue').onclick = () => $('d-pause').showModal();
-$('k-dorf').onclick = () => panelUmschalten('dorf');
-$('k-markt').onclick = () => panelUmschalten('markt');
-$('k-runde').onclick = () => rundeKlick();
-function panelUmschalten(p) {
-  if (p === 'markt' && !handelMax(stand.lauf)) return;
-  panel = panel === p ? null : p;
-  if (panel) auswahl = -1;
-  geaendert();
-}
-addEventListener('resize', () => { if (schirm !== 'spiel') demoKamera(); });
-
-// ---------- Aktionen aus der Oberfläche ----------
-let rueckStapel = [];
-function tun(a) {
-  const z = stand.lauf;
-  const vorher = structuredClone(z);
-  const r = anwenden(z, a);
-  if (!r.ok) { meldung(r.grund, 'warnung'); return r; }
-  // Erkunden und Ereignisse zeigen Neues oder würfeln: die lassen sich nicht zurücknehmen
-  if (a.art === 'erkunden' || a.art === 'ereignis') rueckStapel = [];
-  else { rueckStapel.push(vorher); if (rueckStapel.length > 30) rueckStapel.shift(); }
-  if (a.art === 'erkunden') { const k = karteVon(z); if (!zeichner.selbstBewegt) zeichner.einpassen(zeichner.rand, true, true); pops.push({ i: a.region, res: 'muenzen', v: -r.kosten.muenzen, t0: performance.now() / 1000 }); void k; }
-  geaendert();
-  speicher.sichern(stand);
-  return r;
-}
-
-function rueckgaengig() {
-  if (!rueckStapel.length || !stand?.lauf || stand.lauf.ende) return;
-  stand.lauf = rueckStapel.pop();
-  letzteMeldung = stand.lauf.logN;
-  meldung('Letzte Aktion zurückgenommen.', 'leise');
-  geaendert();
-  speicher.sichern(stand);
-}
-$('k-zurueck').onclick = () => rueckgaengig();
-
-let rundeLaeuft = false;
-async function rundeKlick() {
-  const z = stand.lauf;
-  if (!z || z.ende || rundeLaeuft) return;
-  if (einst.rundeWarnen && z.aktionen > 0 && z.runde > 1) {
-    rundeLaeuft = true;
-    const ja = await fragen(`Du hast noch ${z.aktionen} ${z.aktionen > 1 ? 'Aktionen' : 'Aktion'} übrig. Trotzdem die Runde beenden?`, 'Runde beenden');
-    rundeLaeuft = false;
-    if (!ja) return;
-  }
-  const b = rundeBeenden(z);
-  rueckStapel = [];
-  saisonBanner(z);
-  // Ertrag als aufsteigende Zahlen
-  const t0 = performance.now() / 1000, sammel = new Map();
-  for (const p of b.posten) { const k = p.i + ':' + p.p + ':' + p.res; sammel.set(k, { ...p, v: (sammel.get(k)?.v || 0) + p.v }); }
-  let n = 0;
-  if (einst.zahlen) for (const p of sammel.values()) pops.push({ ...p, t0: t0 + (n++ % 12) * 0.06 });
-  const k = karteVon(z);
-  if (einst.zahlen && b.steuer) pops.push({ i: k.start, p: 0, res: 'muenzen', v: b.steuer, t0: t0 + 0.3, dx: 18 });
-  for (const ev of b.ereignisse) if (ev.art === 'raub') pops.push({ i: ev.j, res: 'nahrung', v: -ev.raub.nahrung, t0 });
-  rundenToast(b);
-  geaendert();
-  speicher.sichern(stand);
-}
-let bannerZeit = null;
-function saisonBanner(z) {
-  const el = $('saison-banner'), sz = saison(z), si = (z.runde - 1) % 4;
-  el.innerHTML = `<svg><use href="#i-${SAISON_ICON[si]}"/></svg><b>${esc(sz.name)}</b><span>Runde ${z.runde} · Jahr ${jahr(z)}</span>`;
-  el.dataset.saison = si;
-  el.hidden = false; el.classList.remove('weg'); void el.offsetWidth; el.classList.add('zeigen');
-  clearTimeout(bannerZeit);
-  bannerZeit = setTimeout(() => { el.classList.add('weg'); setTimeout(() => { el.hidden = true; el.classList.remove('zeigen', 'weg'); }, 600); }, 1500);
-}
-function rundenToast(b) {
-  const d = b.diff, teile = [];
-  for (const r of ['nahrung', 'holz', 'stein', 'muenzen']) if (Math.round(d[r])) teile.push(`${vz(d[r])} ${RES_NAME[r]}`);
-  if (d.leute) teile.push(`${vz(d.leute)} Leute`);
-  meldung(`${b.saison} vorbei: ${teile.join(', ') || 'keine Änderung'}`, 'runde');
-}
-
-// ---------- HUD ----------
-let hudZeit = 0, vorschauCache = { v: -1, b: null };
-function vorschau(z) {
-  if (vorschauCache.v !== version || vorschauCache.z !== z) vorschauCache = { v: version, z, b: rundeBeenden(z, true) };
-  return vorschauCache.b;
-}
-function hudAktualisieren(z, jetzt) {
-  if (jetzt - hudZeit < 0.15) return;
-  hudZeit = jetzt;
-  const I = info(z), vs = vorschau(z), sz = saison(z), si = (z.runde - 1) % 4;
-  const chip = (id, wert, unter, art) => {
-    const c = $(id);
-    c.querySelector('b') && (c.querySelector('b').textContent = wert);
-    const s = c.querySelector('small');
-    s.textContent = unter; s.className = art || (unter.startsWith('+') ? 'plus' : unter.startsWith('−') ? 'minus' : '');
-  };
-  // Runde und Jahreszeit
-  const rc = $('v-runde');
-  rc.querySelector('use').setAttribute('href', '#i-' + SAISON_ICON[si]);
-  rc.dataset.saison = si;
-  chip('v-runde', `${sz.name}`, `Runde ${z.runde}`, 'neutral');
-  rc.title = `Runde ${z.runde}, Jahr ${jahr(z)}`;
-  // Aktionen als Punkte
-  const max = maxAktionen(z), pips = Array.from({ length: max }, (_, k) => `<i class="${k < z.aktionen ? 'an' : ''}"></i>`).join('');
-  const ac = $('v-aktionen');
-  if (ac._pips !== pips) { ac.querySelector('.pips').innerHTML = pips; ac._pips = pips; }
-  ac.querySelector('small').textContent = z.aktionen ? `${z.aktionen} ${z.aktionen > 1 ? 'Aktionen' : 'Aktion'}` : 'keine mehr';
-  ac.classList.toggle('leer', !z.aktionen);
-  // Leute
-  const { frei } = arbeiterVerteilen(z);
-  chip('v-leute', `${z.leute}/${I.betten}`, frei ? `${frei} frei` : I.plaetze > z.leute ? `${I.plaetze - z.leute} Plätze offen` : 'alle arbeiten', frei ? 'minus' : 'gold');
-  const li = `<h4>Leute</h4>
-    <div class="zeile"><span>Leute / Betten</span><b>${z.leute} / ${I.betten}</b></div>
-    <div class="zeile"><span>Arbeitsplätze</span><b>${Math.min(z.leute, I.plaetze)} / ${I.plaetze} besetzt</b></div>
-    <div class="zeile"><span>Essen pro Runde</span><b>${z.leute} Nahrung</b></div>
-    <div class="zeile"><span>Steuern pro Runde</span><b>${komma(z.leute * STEUER)} Münzen</b></div>
-    <p>${frei ? `${frei} ohne Arbeit sammeln Brennholz.` : ''} ${z.leute >= I.betten ? 'Alle Betten belegt: Baue Hütten, damit mehr Leute kommen.' : 'Neue Leute kommen, wenn nach dem Essen Nahrung übrig bleibt.'}</p>`;
-  const lk = $('leute-info');
-  if (lk._html !== li) { lk.innerHTML = li; lk._html = li; }
-  for (const res of WAREN) {
-    const c = $('v-' + res), voll = z.vorrat[res] >= I.grenze[res] - 0.01, d = vs.diff[res];
-    chip('v-' + res, `${zahl(z.vorrat[res])}/${zahl(I.grenze[res])}`, Math.round(d) ? `${vz(d)} je Runde` : voll ? 'voll' : '', voll && d >= 0 ? 'gold' : '');
-    c.classList.toggle('voll', voll);
-    c.classList.toggle('knapp', res === 'nahrung' && z.vorrat.nahrung + d < 0);
-    c.querySelector('.fuell i').style.width = Math.min(100, z.vorrat[res] / Math.max(1, I.grenze[res]) * 100).toFixed(1) + '%';
-  }
-  chip('v-muenzen', zahl(z.vorrat.muenzen), Math.round(vs.diff.muenzen) ? `${vz(vs.diff.muenzen)} je Runde` : '');
-  // Aufgabe
-  const aufgabe = AUFGABEN[z.aufgabe], ak = $('aufgabe');
-  if (aufgabe) {
-    const html = `<span class="schritt">Aufgabe ${z.aufgabe + 1}/${AUFGABEN.length}</span><h3>${esc(aufgabe.titel)}</h3><p>${esc(aufgabe.text)}</p><div class="belohnung"><span>Belohnung</span>${gewinnHtml(aufgabe.belohnung)}</div>`;
-    if (ak._html !== html) { ak.innerHTML = html; ak._html = html; }
-    ak.hidden = false;
-  } else ak.hidden = true;
-  if (!stand.meta.tutorial && z.aufgabe >= AUFGABEN.length) { stand.meta.tutorial = true; speicher.sichern(stand); }
-  // Rundenleiste mit Vorschau
-  const naechste = SAISON[si === 3 ? 0 : si + 1];
-  const zeilen = [];
-  for (const r of ['nahrung', 'holz', 'stein', 'muenzen']) { const d = vs.diff[r]; if (Math.round(d)) zeilen.push(`<span class="${d < 0 ? 'minus' : 'plus'}">${resSvg(r)}${vz(d)}</span>`); }
-  if (vs.diff.leute) zeilen.push(`<span class="${vs.diff.leute < 0 ? 'minus' : 'plus'}"><svg><use href="#i-leute"/></svg>${vz(vs.diff.leute)}</span>`);
-  const warn = [];
-  for (const [r, v] of Object.entries(vs.verloren)) warn.push(`${v} ${RES_NAME[r]} passen nicht ins Lager`);
-  if (vs.weg) warn.push(`${vs.weg} ${vs.weg > 1 ? 'Leute ziehen' : 'Person zieht'} fort (${vs.kalt ? 'zu kalt' : 'Hunger'})`);
-  for (const ev of vs.ereignisse) if (ev.art === 'raub') warn.push(`Räuber plündern ${reg(z, ev.j).name}`);
-  if (si === 2) warn.push('Danach kommt der Winter: kaum Ernte, Hütten brauchen Holz');
-  const rinfo = `<div class="runden-kopf"><b>${esc(sz.name)}</b><span>${esc(sz.text)}</span><span class="danach">danach ${esc(naechste.name)}</span></div>
-    <div class="runden-vorschau">${zeilen.join('') || '<span class="leise">keine Änderung</span>'}</div>
-    ${warn.length ? `<div class="runden-warnung">${warn.map(esc).join(' · ')}</div>` : ''}`;
-  const ri = $('runden-info');
-  if (ri._html !== rinfo) { ri.innerHTML = rinfo; ri._html = rinfo; }
-  $('k-runde').classList.toggle('bereit', z.aktionen === 0);
-  $('k-runde').querySelector('span').textContent = z.aktionen ? 'Runde beenden' : 'Runde beenden';
-  $('k-markt').hidden = !handelMax(z);
-  $('k-zurueck').disabled = !rueckStapel.length;
-  ereignisKarte(z);
-  $('k-dorf').classList.toggle('aktiv', panel === 'dorf');
-  $('k-markt').classList.toggle('aktiv', panel === 'markt');
-  // Ziel
-  const eigen = z.regionen.filter(r => r.besitz === 'eigen').length, w = wissenVon(z);
-  const zielHtml = `<h3>${z.name ? esc(z.name) : 'Insel ' + z.insel}${z.name ? `<small>Insel ${z.insel}</small>` : ''}</h3>
-    ${z.merkmale?.length ? `<div class="merkmale">${z.merkmale.map(id => `<span class="merkmal" title="${esc(MERKMALE[id]?.text || '')}">${esc(MERKMALE[id]?.name || id)}</span>`).join('')}</div>` : ''}
-    <div class="ziel-zeile"><span>Vereint</span><b>${eigen}/${z.regionen.length} Regionen</b><div class="punkte">${z.regionen.map(r => `<i class="${r.besitz === 'eigen' ? 'an' : r.besitz === 'bekannt' ? 'halb' : ''}"></i>`).join('')}</div></div>
-    ${(z.auftraege || []).length ? `<ul class="auftraege">${z.auftraege.map(a => { const d = AUFTRAEGE.find(x => x.id === a.id); return d ? `<li class="${a.stand}"><svg><use href="#i-${a.stand === 'erfuellt' ? 'haken' : 'wissen'}"/></svg><span>${esc(d.text)}</span><b>+${d.wissen}</b></li>` : ''; }).join('')}</ul>` : ''}
-    ${z.gerettet ? `<button class="knopf haupt breit" id="weiter-knopf">Weiterziehen · +${w.summe} Wissen</button>` : `<p class="ziel-text">Tempo-Bonus für Wissen: ×${w.tempo.toLocaleString('de-DE', { maximumFractionDigits: 2 })}. Je schneller die Insel vereint ist, desto mehr.</p>`}`;
-  const ziel = $('ziel');
-  if (ziel._html !== zielHtml) { ziel.innerHTML = zielHtml; ziel._html = zielHtml; if ($('weiter-knopf')) $('weiter-knopf').onclick = weiterziehenFragen; }
-  ziel.classList.toggle('bereit', z.gerettet);
-  // Meldungen
-  for (const m of z.log) {
-    if (m.n <= letzteMeldung) continue;
-    letzteMeldung = m.n;
-    if (m.art !== 'leise') meldung(m.text, m.art);
-  }
-  regionKarte(z, I);
-  dorfKarte(z, I, vs);
-  marktKarte(z, I);
-  feldInfo(z);
-  const hu = document.querySelector('.hud-unten');
-  if (hu) document.documentElement.style.setProperty('--unten', hu.offsetHeight + 'px');
-}
-
-function meldung(text, art = 'info') {
-  if (!text) return;
-  const ul = $('meldungen');
-  const li = document.createElement('li');
-  li.className = art; li.textContent = text;
-  ul.append(li);
-  while (ul.children.length > 4) ul.firstElementChild.remove();
-  setTimeout(() => { li.classList.add('weg'); setTimeout(() => li.remove(), 700); }, art === 'warnung' ? 5000 : 6000);
-}
-
-// Ereignis zu Beginn der Runde: eine Karte oben mit Wahlmöglichkeiten
-function ereignisKarte(z) {
-  const k = $('ereignis');
-  const e = z.ereignis && EREIGNISSE.find(x => x.id === z.ereignis.id);
-  if (!e) { k.hidden = true; k._html = ''; return; }
-  const html = `<span class="schritt">Ereignis</span><h3>${esc(e.titel)}</h3><p>${esc(e.text)}</p>
-    <div class="ereignis-wahl">${e.wahl.map((w, n) => { const ok = !w.kosten || bezahlbar(z, w.kosten); return `<button class="knopf ${n === 0 ? 'haupt' : 'zweit'}" data-w="${n}" ${ok ? '' : 'disabled'}><span>${esc(w.text)}</span>${w.kosten ? `<span class="knopf-kosten">${kostenHtml(w.kosten, z.vorrat)}</span>` : ''}</button>`; }).join('')}</div>
-    <p class="leise-text">Entscheidest du nicht, gilt beim Rundenende die letzte Möglichkeit.</p>`;
-  if (k._html !== html) {
-    k.innerHTML = html; k._html = html;
-    k.querySelectorAll('[data-w]').forEach(b => b.onclick = () => tun({ art: 'ereignis', wahl: +b.dataset.w }));
-  }
-  k.hidden = false;
-}
-
-// Kleiner Hinweis neben dem Zeiger
-function feldInfo(z) {
-  const box = $('feld-info');
-  if (hover < 0 || hover === auswahl || dialogOffen() || istTouch()) { box.hidden = true; return; }
-  const r = reg(z, hover), R = z.regionen[hover];
-  const titel = R.besitz === 'nebel' ? 'Nebel' : r.name;
-  let zeile = R.besitz === 'nebel' ? (erkundenPruefen(z, hover).ok ? 'Klicken zum Erkunden' : 'Unerkundet') : `${GELAENDE[r.typ].name} · ${r.groesse} Bauplätze`;
-  if (R.besitz === 'bekannt') zeile += R.lager ? (R.lager.art === 'raeuber' ? ' · Räuber' : ` · ${R.lager.leute} Siedler`) : ' · frei';
-  if (R.besitz !== 'nebel' && R.ort) zeile += ` · ${ORTE[R.ort].name}`;
-  const html = `<div class="titel">${esc(titel)}</div><div class="zeile">${esc(zeile)}</div>`;
-  if (box._html !== html) { box.innerHTML = html; box._html = html; }
-  box.hidden = false;
-  if (zeiger) {
-    const b = box.offsetWidth, h = box.offsetHeight;
-    let x = zeiger.x + 20, y = zeiger.y + 20;
-    if (x + b > innerWidth - 10) x = zeiger.x - b - 14;
-    if (y + h > innerHeight - 150) y = zeiger.y - h - 14;
-    box.style.left = x + 'px'; box.style.top = y + 'px';
-  }
-}
-
-// ---------- Regionskarte rechts ----------
-const knopfAktion = (taste, titel, kosten, z, p, extra = '') => `<button class="aktion-knopf ${p.ok ? 'kann' : ''}" data-taste="${taste}" ${extra} ${p.ok ? '' : 'disabled'}>
-  <span class="taste">${taste}</span><span class="at"><b>${esc(titel)}</b>${p.ok || !p.grund ? '' : `<small class="grund">${esc(p.grund)}</small>`}</span>
-  <span class="ak">${kosten ? kostenHtml(kosten, z.vorrat) : ''}<span class="eine-aktion" title="kostet eine Aktion"><svg><use href="#i-aktion"/></svg>1</span></span></button>`;
-function regionKarte(z, I) {
-  const k = $('region-karte');
-  if (auswahl < 0 || panel) { k.hidden = true; k._html = ''; return; }
-  const i = auswahl, r = reg(z, i), R = z.regionen[i];
-  const status = R.besitz === 'eigen' ? 'Dein Land' : R.besitz === 'bekannt' ? 'Erkundet' : 'Im Nebel';
-  const teile = [];
-  let taste = 1;
-  if (R.besitz === 'nebel') {
-    teile.push('<p class="text">Was dort liegt, zeigt sich beim Erkunden: Gelände, besondere Orte, vielleicht Siedler oder Räuber.</p>');
-    const p = erkundenPruefen(z, i);
-    teile.push(`<div class="aktionen">${knopfAktion(taste++, 'Erkunden', p.kosten || kostenErkunden(z), z, p, `data-a="erkunden"`)}</div>`);
-  } else {
-    if (R.ort) teile.push(`<p class="ort-zeile"><svg><use href="#i-wissen"/></svg><b>${esc(ORTE[R.ort].name)}</b> ${esc(ORTE[R.ort].text)}</p>`);
-    if (r.reich) teile.push('<p class="ort-zeile gruen"><svg><use href="#i-fruehling"/></svg><b>Reicher Boden</b> Alles hier bringt 25 % mehr.</p>');
-  }
-  if (R.besitz === 'bekannt') {
-    const akt = [];
-    if (R.lager?.art === 'freunde') {
-      teile.push(`<p class="lager-text"><svg><use href="#i-zelt"/></svg>Hier leben <b>${R.lager.leute} Siedler</b>. Sie schließen sich dir an, wenn du ihnen ${Object.entries(R.lager.wunsch).map(([res, v]) => `${v} ${RES_NAME[res]}`).join(' und ')} bringst, samt ihrem Land und eigenen Betten.</p>`);
-      const p = verhandelnPruefen(z, i);
-      akt.push(knopfAktion(taste++, 'Verhandeln', R.lager.wunsch, z, p, 'data-a="verhandeln"'));
-    } else if (R.lager?.art === 'raeuber') {
-      teile.push(`<p class="lager-text rot"><svg><use href="#i-fahne"/></svg><span>Eine <b>Räuberbande</b> (Stärke ${R.lager.staerke || 1} von 4) plündert in ${R.lager.naechster ?? 3} ${(R.lager.naechster ?? 3) === 1 ? 'Runde' : 'Runden'} eine Region daneben, die kein Wachturm schützt. Jedes Jahr wird sie stärker. Ein Wachturm höchstens zwei Regionen weit erlaubt es, sie zu vertreiben.</span></p>`);
-      const p = vertreibenPruefen(z, i);
-      akt.push(knopfAktion(taste++, 'Vertreiben', p.kosten, z, p, 'data-a="vertreiben"'));
-    } else {
-      teile.push(`<p class="text">${GELAENDE[r.typ].name} mit ${r.groesse} Bauplätzen. Hier geht: ${BAU_REIHE.filter(t => BAUTEN[t].auf.includes(r.typ)).map(t => BAUTEN[t].name).join(', ')}.</p>`);
-      const p = besiedelnPruefen(z, i);
-      akt.push(knopfAktion(taste++, 'Besiedeln', p.kosten || kostenBesiedeln(z), z, p, 'data-a="besiedeln"'));
-    }
-    teile.push(`<div class="aktionen">${akt.join('')}</div>`);
-  }
-  if (R.besitz === 'eigen') {
-    const { soll } = arbeiterVerteilen(z), sz = saison(z);
-    const zeilen = R.bauten.map((b, p) => {
-      if (!b) return '';
-      const g = BAUTEN[b.typ], arb = soll.get(i + ':' + p) || 0, pl = arbeitsplaetze(b);
-      const e = ertragVon(z, i, b, arb);
-      const ertrag = Object.entries(e).map(([res, v]) => `<span class="ertrag">${resSvg(res)}+${komma(v)}</span>`).join('');
-      const mehr = [];
-      if (pl) mehr.push(`${arb}/${pl} arbeiten`);
-      if (g.betten) mehr.push(`${betten(z, i, b)} Betten`);
-      if (g.lager) mehr.push(`+${Math.round(g.lager * b.stufe * z.eff.lager)} Lager`);
-      if (b.typ === 'rathaus') mehr.push(`+${Math.min(3, b.stufe)} Aktion`);
-      if (b.typ === 'brunnen') mehr.push(`Äcker +${prozent(0.3 * b.stufe)}`);
-      if (b.typ === 'wachturm') mehr.push('schützt vor Räubern');
-      if (b.typ === 'markt') mehr.push(`${BAUTEN.markt.handel * b.stufe} Handel je Runde`);
-      const ap = ausbauPruefen(z, i, p);
-      const fest = g.fest;
-      return `<div class="bau-zeile"><span class="bz-bild"><svg><use href="#i-${ICON[b.typ]}"/></svg></span>
-        <span class="bz-text"><b>${esc(g.name)}${fest ? '' : ` <small>Stufe ${b.stufe}</small>`}</b><small>${mehr.join(' · ')}</small></span>
-        <span class="bz-ertrag">${ertrag}${g.art === 'acker' && sz.acker !== 1 ? `<small>${esc(sz.name)} ×${komma(sz.acker)}</small>` : ''}</span>
-        ${fest ? '' : `<span class="bz-knoepfe">
-          <button class="mini-knopf" data-taste="${taste++}" data-a="ausbauen" data-p="${p}" ${ap.ok ? '' : 'disabled'} title="${esc(ap.ok ? 'Ausbauen' : ap.grund || '')}"><svg><use href="#i-ausbauen"/></svg>${ap.kosten ? kostenHtml(ap.kosten, z.vorrat) : ''}</button>
-          <button class="mini-knopf leise" data-a="abreissen" data-p="${p}" title="Abreißen: ${esc(Object.entries(rueckgabe(z, b)).map(([res, v]) => `${v} ${RES_NAME[res]}`).join(', ') || 'nichts')} zurück"><svg><use href="#i-abreissen"/></svg></button></span>`}
-      </div>`;
-    }).join('');
-    const freiePl = R.bauten.filter(b => !b).length;
-    teile.push(`<div class="gk-abschnitt"><h4>Gebäude <b>${R.bauten.length - freiePl}/${R.bauten.length} Plätze</b></h4>${zeilen || '<p class="leise-text">Noch nichts gebaut.</p>'}</div>`);
-    if (R.mitgebracht) teile.push(`<p class="leise-text">Die Siedler von hier haben ${R.mitgebracht} Betten mitgebracht.</p>`);
-    if (freiePl) {
-      const opts = BAU_REIHE.filter(t => BAUTEN[t].auf.includes(r.typ)).map(t => {
-        const g = BAUTEN[t], p = bauenPruefen(z, i, t), kosten = p.kosten || kostenBau(z, t);
-        let was = '';
-        if (g.prod) { const e = ertragVon(z, i, { typ: t, stufe: 1 }, 1); was = Object.entries(e).map(([res, v]) => `${resSvg(res)}+${komma(v)} je Arbeiter`).join(' '); }
-        else if (g.betten) was = `${g.betten} Betten`;
-        else if (g.lager) was = `+${g.lager} Lager`;
-        else if (t === 'brunnen') was = 'Äcker hier +30 %';
-        else if (t === 'wachturm') was = geschuetzt(z, i) ? 'schützt vor Räubern' : 'schützt vor Räubern';
-        else if (t === 'rathaus') was = '+1 Aktion pro Runde';
-        return `<button class="bau-option ${p.ok ? 'kann' : ''}" data-taste="${taste++}" data-a="bauen" data-typ="${t}" ${p.ok ? '' : 'disabled'} title="${esc(p.ok ? g.text : (p.grund || g.text))}">
-          <span class="taste">${taste - 1}</span><span class="bo-bild"><svg><use href="#i-${ICON[t]}"/></svg></span>
-          <span class="bo-text"><b>${esc(g.name)}</b><small>${was}</small></span><span class="bo-kosten">${kostenHtml(kosten, z.vorrat)}</span></button>`;
-      }).join('');
-      teile.push(`<div class="gk-abschnitt"><h4>Bauen <b><svg class="mini"><use href="#i-aktion"/></svg>1 Aktion</b></h4><div class="bau-optionen">${opts}</div></div>`);
-    }
-  }
-  const html = `<button class="schliessen" aria-label="Schließen">×</button>
-    <div class="gk-kopf"><div class="gk-bild gel-${r.typ}"><svg><use href="#i-${R.besitz === 'nebel' ? 'erkunden' : GEL_ICON[r.typ]}"/></svg></div>
-      <div><h3>${esc(R.besitz === 'nebel' ? 'Nebel' : r.name)}</h3><p class="gk-ort">${R.besitz === 'nebel' ? '' : `${GELAENDE[r.typ].name} · ${r.groesse} Bauplätze · `}<span class="status status-${R.besitz}">${status}</span></p></div></div>
-    ${teile.join('')}`;
-  if (k._html !== html) {
-    k.innerHTML = html; k._html = html;
-    k.querySelector('.schliessen').onclick = () => { auswahl = -1; geaendert(); };
-    k.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
-      const a = b.dataset.a;
-      if (a === 'abreissen') {
-        const p = +b.dataset.p, bb = z.regionen[i].bauten[p], zt = Object.entries(rueckgabe(z, bb)).map(([res, v]) => `${v} ${RES_NAME[res]}`).join(', ');
-        if (einst.abrissFragen && !await fragen(`${BAUTEN[bb.typ].name} abreißen? ${zt ? `Du bekommst ${zt} zurück.` : ''} Das kostet keine Aktion.`, 'Abreißen', true)) return;
-        tun({ art: 'abreissen', region: i, platz: p });
-        return;
-      }
-      tun({ art: a, region: i, typ: b.dataset.typ, platz: b.dataset.p != null ? +b.dataset.p : undefined });
-    });
-  }
-  k.hidden = false;
-}
-
-// ---------- Dorf-Übersicht ----------
-function dorfKarte(z, I, vs) {
-  const k = $('dorf-karte');
-  if (panel !== 'dorf') { k.hidden = true; k._html = ''; return; }
-  const si = (z.runde - 1) % 4, eigen = z.regionen.filter(r => r.besitz === 'eigen').length, bekannt = z.regionen.filter(r => r.besitz === 'bekannt').length;
-  const g = vs.gewinn;
-  const zahlen = {};
-  for (const r of z.regionen) if (r.besitz === 'eigen') for (const b of r.bauten) if (b) zahlen[b.typ] = (zahlen[b.typ] || 0) + 1;
-  const html = `<button class="schliessen" aria-label="Schließen">×</button><h3>Dorf</h3>
-    <div class="dorf-block"><h4>Leute</h4>
-      <div class="wert"><span>Leute / Betten</span><b>${z.leute} / ${I.betten}</b></div>
-      <div class="wert"><span>Arbeitsplätze</span><b>${I.plaetze}</b></div>
-      <div class="wert"><span>Ohne Arbeit (sammeln Holz)</span><b>${vs.frei}</b></div></div>
-    <div class="dorf-block"><h4>Nächste Runde</h4>
-      <div class="wert"><span>Ernte und Fang</span><b>${vz(g.nahrung)} Nahrung</b></div>
-      <div class="wert"><span>Essen</span><b>${vz(-z.leute)} Nahrung</b></div>
-      <div class="wert"><span>Holz${vs.heizen ? ' (davon Heizen)' : ''}</span><b>${vz(g.holz)}${vs.heizen ? ` / −${vs.heizen}` : ''}</b></div>
-      <div class="wert"><span>Stein</span><b>${vz(g.stein)}</b></div>
-      <div class="wert"><span>Münzen (davon Steuern)</span><b>${vz(g.muenzen)} / ${vz(vs.steuer)}</b></div>
-      <div class="wert"><span>Leute</span><b>${vz(vs.diff.leute)}</b></div></div>
-    <div class="dorf-block"><h4>Jahreszeiten</h4><div class="saisons">${SAISON.map((s, k2) => `<div class="${k2 === si ? 'jetzt' : ''}"><svg><use href="#i-${SAISON_ICON[k2]}"/></svg><b>${esc(s.name)}</b><small>Äcker ×${komma(s.acker)}</small></div>`).join('')}</div></div>
-    <div class="dorf-block"><h4>Land</h4>
-      <div class="wert"><span>Dein Land</span><b>${eigen} Regionen</b></div>
-      <div class="wert"><span>Erkundet, noch frei</span><b>${bekannt}</b></div>
-      <div class="wert"><span>Im Nebel</span><b>${z.regionen.length - eigen - bekannt}</b></div>
-      <div class="wert"><span>Lager je Ware</span><b>${I.grenze.holz}</b></div></div>
-    ${Object.keys(zahlen).length ? `<div class="dorf-block"><h4>Gebäude</h4><div class="gebaeude-liste">${Object.entries(zahlen).map(([t, n]) => `<span class="gb"><svg><use href="#i-${ICON[t]}"/></svg>${n}</span>`).join('')}</div></div>` : ''}`;
-  if (k._html !== html) { k.innerHTML = html; k._html = html; k.querySelector('.schliessen').onclick = () => { panel = null; geaendert(); }; }
-  k.hidden = false;
-}
-
-// ---------- Markt ----------
-function marktKarte(z, I) {
-  const k = $('markt-karte');
-  if (panel !== 'markt' || !handelMax(z)) { k.hidden = true; k._html = ''; return; }
-  const html = `<button class="schliessen" aria-label="Schließen">×</button><h3>Markt</h3>
-    <p class="text">Kaufen und Verkaufen kostet keine Aktion. Pro Runde sind ${handelMax(z)} Geschäfte möglich, noch <b>${z.handelRest}</b>.</p>
-    <div class="handel">${WAREN.map(w => {
-      const pv = handelnPruefen(z, w, 'verkaufen'), pk = handelnPruefen(z, w, 'kaufen');
-      return `<div class="handel-zeile"><span class="hw">${resSvg(w)}<b>${RES_NAME[w]}</b><small>${zahl(z.vorrat[w])}/${zahl(I.grenze[w])}</small></span>
-        <button class="knopf zweit" data-h="${w}" data-r="verkaufen" ${pv.ok ? '' : 'disabled'} title="${esc(pv.grund || '')}">${HANDEL_MENGE} verkaufen <span class="kost gewinn">${resSvg('muenzen')}+${PREISE[w].verkaufen}</span></button>
-        <button class="knopf zweit" data-h="${w}" data-r="kaufen" ${pk.ok ? '' : 'disabled'} title="${esc(pk.grund || '')}">${HANDEL_MENGE} kaufen <span class="kost">${resSvg('muenzen')}−${PREISE[w].kaufen}</span></button></div>`;
-    }).join('')}</div>`;
-  if (k._html !== html) {
-    k.innerHTML = html; k._html = html;
-    k.querySelector('.schliessen').onclick = () => { panel = null; geaendert(); };
-    k.querySelectorAll('[data-h]').forEach(b => b.onclick = () => tun({ art: 'handeln', ware: b.dataset.h, richtung: b.dataset.r }));
-  }
-  k.hidden = false;
-}
-
-// Wohin die Aufgabe zeigt und was gerade geht
-function aufgabeZiele(z) {
-  const a = AUFGABEN[z.aufgabe];
-  if (!a) return [];
-  const k = karteVon(z);
-  if (['acker', 'huette', 'markt', 'rathaus'].includes(a.id) && auswahl < 0) return [k.start];
-  if (a.id === 'besiedeln' && auswahl < 0) return z.regionen.map((r, i) => i).filter(i => besiedelnPruefen(z, i).ok || (z.regionen[i].besitz === 'bekannt' && reg(z, i).typ === 'wald')).slice(0, 2);
-  if (a.id === 'holz' && auswahl < 0) return z.regionen.map((r, i) => i).filter(i => z.regionen[i].besitz === 'eigen' && reg(z, i).typ === 'wald').slice(0, 1);
-  if (a.id === 'erkunden' && auswahl < 0) return z.regionen.map((r, i) => i).filter(i => erkundenPruefen(z, i).ok).slice(0, 2);
-  return [];
-}
-function moeglich(z) {
-  const m = new Map();
-  if (!z.aktionen) return m;
-  z.regionen.forEach((r, i) => {
-    if (r.besitz === 'nebel' && erkundenPruefen(z, i).ok) m.set(i, 'erkunden');
-    else if (r.besitz === 'bekannt') { if (besiedelnPruefen(z, i).ok) m.set(i, 'besiedeln'); else if (verhandelnPruefen(z, i).ok) m.set(i, 'verhandeln'); else if (vertreibenPruefen(z, i).ok) m.set(i, 'vertreiben'); }
-  });
-  return m;
-}
 
 // ---------- Hauptschleife ----------
-let alt = performance.now(), erfolgZeit = 0, moeglichCache = { v: -1, m: null };
-function schleife(jetztMs) {
-  const dt = Math.min(0.25, (jetztMs - alt) / 1000);
-  alt = jetztMs;
-  const jetzt = jetztMs / 1000;
-  pops = pops.filter(p => jetzt - p.t0 < 2.4);
-  if (schirm === 'spiel' && stand?.lauf) {
-    const z = stand.lauf;
-    if (!z.ende) {
-      const st = stand.meta.stat = stand.meta.stat || neueStat();
-      st.zeit = (st.zeit || 0) + dt;
-      if (jetzt - erfolgZeit > 2) { erfolgZeit = jetzt; erfolgeMelden(erfolgePruefen(stand.meta, z)); }
+let alt = performance.now(), hudZeit = 0;
+function schleife(ms) {
+  const jetzt = ms / 1000, dt = Math.min(0.1, (ms - alt) / 1000);
+  alt = ms;
+  let sicht;
+  if (schirm === 'spiel' && lauf()) {
+    if (kampf) {
+      kampfAcc += dt * tempo;
+      let n = 0;
+      while (kampfAcc >= 0.05 && !kampf.ende && n++ < 20) { kampf.schritt(); kampfAcc -= 0.05; }
+      if (!einst.zahlen) kampf.ereignisse = kampf.ereignisse.filter(x => x.art !== 'treffer' && x.art !== 'heilung');
+      buehne.ereignisse(kampf);
+      if (kampf.ende) { if (kampfEndeZeit == null) kampfEndeZeit = jetzt; else if (jetzt - kampfEndeZeit > 1.1 && !$('d-ergebnis').open) kampfFertig(); }
+      $('kampf-zeit').textContent = `${Math.floor(kampf.zeit)} s${kampf.zeit > 30 ? ' · Erschöpfung: mehr Schaden' : ''}`;
+      if (jetzt - hudZeit > 0.2) { hudZeit = jetzt; boniMalen(kampf.einheiten.filter(u => u.team === 'a'), 'a'); if (hoverE?.u) infoMalen(); }
     }
-    hudAktualisieren(z, jetzt);
-    if (z.ende && !endeGezeigt) endeZeigen(z);
-    if (moeglichCache.v !== version) moeglichCache = { v: version, m: moeglich(z), ziele: aufgabeZiele(z) };
-    zeichner.zeichnen(z, jetzt, { hover, auswahl, moeglich: moeglichCache.m, ziele: moeglichCache.ziele, pops, schilder: einst.schilder });
-  } else if (demo) {
-    zeichner.zeichnen(demo, jetzt, { schilder: false });
+    sicht = { z: lauf(), kampf, tempo, alpha: kampf ? kampfAcc / 0.05 : 0, drag: zug?.gezogen ? { e: zug.e, x: zug.x, y: zug.y } : null, auswahl, hover: zug?.gezogen ? zielUnter(zug.x, zug.y) : auswahl ? zielUnter(mausPos.x, mausPos.y) : null };
+  } else if (schirm === 'karte' && lauf()) {
+    sicht = { z: { ...lauf(), gegner: null }, kampf: null };
+  } else {
+    if (!demo || (demo.ende && (demoPause += dt) > 2.5)) { demo = demoKampf(); demoPause = 0; }
+    let n = 0; kampfAcc += dt;
+    while (kampfAcc >= 0.05 && !demo.ende && n++ < 10) { demo.schritt(); kampfAcc -= 0.05; }
+    demo.ereignisse = demo.ereignisse.filter(x => x.art !== 'treffer' || x.krit);
+    buehne.ereignisse(demo);
+    sicht = { z: null, kampf: demo, tempo: 1, alpha: kampfAcc / 0.05 };
   }
+  buehne.zeichnen(jetzt, sicht);
   requestAnimationFrame(schleife);
 }
-
-setInterval(() => { if (schirm === 'spiel' && stand && speicher) speicher.sichern(stand); }, 10000);
+setInterval(() => { if (stand && speicher && !kampf) speicher.sichern(stand); }, 10000);
 const sofort = () => { if (stand && speicher) speicher.sichern(stand, true); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) sofort(); });
 addEventListener('pagehide', sofort);
 
 // ---------- Start ----------
 async function starten() {
-  einstAnwenden();
-  anmeldenBauen();
-  demo = demoInsel();
-  zeichner.setzen(demo);
-  demoKamera();
+  einstAnwenden(); anmeldenBauen();
+  zeige('start'); $('s-start').hidden = true;
   requestAnimationFrame(schleife);
   if (!server.online()) $('offline-hinweis').hidden = false;
   let sp = null;
@@ -977,5 +632,6 @@ async function starten() {
   else if (gast) await eingeloggt({ id: 'gast', name: 'Gast', gast: true });
   else zeige('start');
 }
-window.wisp = { get stand() { return stand; }, get zeichner() { return zeichner; }, version: VERSION, tun, rundeKlick };
+window.wisp = { get stand() { return stand; }, get kampf() { return kampf; }, buehne, version: VERSION, L, kampfBeginnen, aktualisieren: () => spielAktualisieren() };
+void FARBEN;
 starten();

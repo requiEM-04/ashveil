@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Will-o'-the-Wisp</title>
-  <meta name="description" content="Rundenbasiertes Inselreich: Regionen im Nebel erkunden, besiedeln, bebauen und die Insel vereinen.">
+  <meta name="description" content="Autobattler mit Kriegsbanden: Kämpfer anwerben, auf dem Hex-Raster aufstellen, verschmelzen und Feldzüge gewinnen.">
   <meta name="theme-color" content="#151A1B">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=0.6.0">
+  <link rel="stylesheet" href="css/stil.css?v=1.0.0">
 </head>
 <body>
-  <canvas id="welt" aria-label="Die Insel"></canvas>
+  <canvas id="welt" aria-label="Das Schlachtfeld"></canvas>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
@@ -55,6 +55,19 @@
       <symbol id="i-rueck" viewBox="0 0 24 24"><path d="M9 7H4.5V2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 6.8A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2.2" rx="1.1"/><rect x="4" y="11" width="16" height="2.2" rx="1.1"/><rect x="4" y="16" width="16" height="2.2" rx="1.1"/></symbol>
     </defs>
+      <symbol id="i-herz" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></symbol>
+      <symbol id="i-stufe" viewBox="0 0 24 24"><path d="M6 13.5l6-5.5 6 5.5M6 19l6-5.5 6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-wuerfel" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="1.6"/><circle cx="15" cy="15" r="1.6"/><circle cx="15" cy="9" r="1.6"/><circle cx="9" cy="15" r="1.6"/></symbol>
+      <symbol id="i-schloss" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+      <symbol id="i-schwert" viewBox="0 0 24 24"><path d="M4 4l9.5 9.5M20 4l-9.5 9.5M4 4h3.5v1M4 4v3.5h1M20 4h-3.5v1M20 4v3.5h-1M7 15.5l-3 3M17 15.5l3 3M6 13l5 5M18 13l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-elite" viewBox="0 0 24 24"><path d="M12 3.5c-4.4 0-7.5 3-7.5 7 0 2.3 1 4 2.6 5v3a1 1 0 0 0 1 1h7.8a1 1 0 0 0 1-1v-3c1.6-1 2.6-2.7 2.6-5 0-4-3.1-7-7.5-7z"/><circle cx="9" cy="11" r="1.9" fill="#1A1F20" opacity=".6"/><circle cx="15" cy="11" r="1.9" fill="#1A1F20" opacity=".6"/><path d="M10.5 19.5v-2.6M13.5 19.5v-2.6" stroke="#1A1F20" stroke-opacity=".5" stroke-width="1.3"/></symbol>
+      <symbol id="i-boss" viewBox="0 0 24 24"><path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/><rect x="4" y="19" width="16" height="2" rx="1"/></symbol>
+      <symbol id="i-schatz" viewBox="0 0 24 24"><path d="M3.5 10a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v1h-17z" opacity=".75"/><rect x="3.5" y="11" width="17" height="8.5" rx="1.5"/><rect x="10.5" y="10" width="3" height="4" rx=".8" fill="#1A1F20" opacity=".5"/></symbol>
+      <symbol id="i-rast" viewBox="0 0 24 24"><path d="M12 3c2.5 3 4.5 5 4.5 8a4.5 4.5 0 0 1-9 0c0-1.5.6-2.7 1.6-3.8.3 1.4 1 2.2 2 2.5C10.6 7.6 11 5.3 12 3z"/><path d="M4.5 20.5l15-3.5M4.5 17l15 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-ereignis" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.9V15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="18.6" r="1.4"/></symbol>
+      <symbol id="i-buch" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0z" opacity=".85"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z" opacity=".55"/></symbol>
+      <symbol id="i-tempo" viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/></symbol>
+      <symbol id="i-relikt" viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V7z" opacity=".85"/><path d="M12 7.5l1.4 2.9 3.1.4-2.3 2.1.6 3.1-2.8-1.6-2.8 1.6.6-3.1-2.3-2.1 3.1-.4z" fill="#1A1F20" opacity=".45"/></symbol>
   </svg>
 
   <!-- Anmelden -->
@@ -62,7 +75,7 @@
     <div class="buehne">
       <div class="titel">
         <h1 class="wortmarke"><span class="wm-gross">Will</span><span class="wm-klein">-o'-the-</span><span class="wm-gross">Wisp</span></h1>
-        <p class="unterzeile">Eine Insel aus Regionen im Nebel. Runde für Runde erkundest, besiedelst und baust du, bis die ganze Insel vereint ist.</p>
+        <p class="unterzeile">Wirb Kämpfer an, stelle sie auf dem Schlachtfeld auf und schick deine Kriegsbande auf einen Feldzug durch den Nebel.</p>
       </div>
       <div class="karte anmelde-karte">
         <div class="umschalter" role="tablist">
@@ -96,10 +109,10 @@
         <dl class="werte" id="menue-werte"></dl>
         <div class="knopf-stapel">
           <button class="knopf haupt breit" id="m-weiter">Weiterspielen</button>
-          <button class="knopf haupt breit" id="m-neu">Neue Insel</button>
+          <button class="knopf haupt breit" id="m-neu">Neuer Feldzug</button>
         </div>
         <nav class="menue-nav">
-          <button id="m-ahnen"><svg><use href="#i-chronik"/></svg><span>Chronik</span><small id="m-wissen"></small></button>
+          <button id="m-buch"><svg><use href="#i-buch"/></svg><span>Kämpferbuch</span><small id="m-buch-zahl"></small></button>
           <button id="m-erfolge"><svg><use href="#i-pokal"/></svg><span>Erfolge</span><small id="m-erfolge-zahl"></small></button>
           <button id="m-einstellungen"><svg><use href="#i-zahnrad"/></svg><span>Einstellungen</span></button>
           <button id="m-anleitung"><svg><use href="#i-hilfe"/></svg><span>So geht's</span></button>
@@ -109,69 +122,53 @@
     </div>
   </section>
 
-  <!-- Spiel -->
+  <!-- Feldzug: Karte mit Wegen -->
+  <section class="schirm" id="s-karte" hidden>
+    <header class="leiste-oben">
+      <div class="stand-leiste" id="stand-karte"></div>
+      <button class="rund" id="k-menue-karte" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
+    </header>
+    <div class="feldzug">
+      <div class="feldzug-kopf"><h2 id="akt-titel"></h2><p id="akt-text"></p></div>
+      <div class="feldzug-karte" id="feldzug-karte"></div>
+      <div class="feldzug-legende" id="feldzug-legende"></div>
+    </div>
+  </section>
+
+  <!-- Schlachtfeld: Aufstellung und Kampf -->
   <section class="schirm hud" id="s-spiel" hidden>
-    <div class="hud-oben">
-      <div class="links-oben">
-        <div class="vorrat" id="vorrat">
-          <div class="chip runde-chip" id="v-runde"><svg><use href="#i-fruehling"/></svg><b></b><small></small></div>
-          <div class="chip aktionen-chip" id="v-aktionen" title="Aktionen in dieser Runde"><span class="pips"></span><small></small></div>
-          <div class="chip" id="v-leute" tabindex="0"><svg><use href="#i-leute"/></svg><b></b><small></small><div class="aufklapp karte" id="leute-info"></div></div>
-          <div class="chip lager-chip" id="v-nahrung" title="Nahrung"><svg class="res-nahrung"><use href="#i-nahrung"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
-          <div class="chip lager-chip" id="v-holz" title="Holz"><svg class="res-holz"><use href="#i-holz"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
-          <div class="chip lager-chip" id="v-stein" title="Stein"><svg class="res-stein"><use href="#i-stein"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
-          <div class="chip" id="v-muenzen" title="Münzen"><svg class="res-muenzen"><use href="#i-muenze"/></svg><b></b><small></small></div>
-        </div>
-        <div class="aufgabe karte" id="aufgabe" hidden></div>
-      </div>
+    <header class="leiste-oben">
+      <div class="stand-leiste" id="stand-spiel"></div>
+      <div class="gegner-info" id="gegner-info"></div>
       <button class="rund" id="k-menue" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
-    </div>
-    <div class="ereignis karte" id="ereignis" hidden></div>
-    <div class="saison-banner" id="saison-banner" hidden></div>
-    <div class="feld-info" id="feld-info" hidden></div>
-    <div class="seitenkarte karte" id="region-karte" hidden></div>
-    <div class="seitenkarte karte" id="dorf-karte" hidden></div>
-    <div class="seitenkarte karte" id="markt-karte" hidden></div>
-    <div class="hud-unten">
-      <ul class="meldungen" id="meldungen" aria-live="polite"></ul>
-      <div class="mitte-unten">
-        <div class="runden-leiste karte" id="runden-leiste">
-          <div class="runden-info" id="runden-info"></div>
-          <div class="runden-knoepfe">
-            <button class="knopf zweit" id="k-zurueck" title="Letzte Aktion dieser Runde zurücknehmen (Z)" disabled><svg><use href="#i-rueck"/></svg><span>Rückgängig</span></button>
-            <button class="knopf zweit" id="k-dorf" title="Übersicht (D)"><svg><use href="#i-dorf"/></svg>Dorf</button>
-            <button class="knopf zweit" id="k-markt" title="Handeln (M)" hidden><svg><use href="#i-markt"/></svg>Markt</button>
-            <button class="knopf haupt" id="k-runde" title="Runde beenden (Leertaste)"><span>Runde beenden</span><kbd>Leertaste</kbd></button>
-          </div>
+    </header>
+    <aside class="boni karte" id="boni"></aside>
+    <aside class="info karte" id="info" hidden></aside>
+    <div class="unten">
+      <div class="relikte" id="relikte"></div>
+      <div class="laden-leiste karte" id="laden-leiste">
+        <div class="laden-knoepfe">
+          <button class="knopf zweit" id="k-stufe" title="4 Erfahrung kaufen (F)"><svg><use href="#i-stufe"/></svg><span>Stufe</span><b class="kost-gold">4</b></button>
+          <button class="knopf zweit" id="k-wuerfeln" title="Neue Angebote (D)"><svg><use href="#i-wuerfel"/></svg><span>Neu</span><b class="kost-gold">2</b></button>
+          <button class="knopf zweit icon" id="k-sperren" title="Angebote für die nächste Runde behalten"><svg><use href="#i-schloss"/></svg></button>
         </div>
+        <div class="laden" id="laden"></div>
+        <button class="knopf haupt kampf-knopf" id="k-kampf" title="Kampf beginnen (Leertaste)"><svg><use href="#i-schwert"/></svg><span>Kampf</span><kbd>Leertaste</kbd></button>
       </div>
-      <div class="ziel karte" id="ziel"></div>
+      <div class="kampf-leiste karte" id="kampf-leiste" hidden>
+        <span id="kampf-zeit"></span>
+        <div class="segment" id="tempo"><button data-t="1" class="an">1×</button><button data-t="2">2×</button><button data-t="4">4×</button></div>
+        <button class="knopf zweit" id="k-ueberspringen"><svg><use href="#i-tempo"/></svg>Zum Ende</button>
+      </div>
     </div>
+    <div class="toasts" id="toasts"></div>
   </section>
 
-  <!-- Chronik: Karte der dauerhaften Stärken -->
-  <section class="schirm ahnen" id="s-ahnen" hidden>
-    <div class="ahnen-kopf">
-      <div>
-        <h2>Chronik</h2>
-        <p class="unterzeile">Wissen aus früheren Inseln. Jedes Feld, das du freischaltest, öffnet seine Nachbarn.</p>
-      </div>
-      <div class="erbe-box"><svg><use href="#i-wissen"/></svg><span>Wissen</span><b id="erbe-zahl">0</b></div>
-    </div>
-    <div class="chronik">
-      <div class="chronik-karte" id="ahnen-raster"></div>
-      <aside class="chronik-seite karte">
-        <div id="knoten-info"></div>
-        <div class="staerken"><h4>Deine Stärken</h4><div id="staerken-liste"></div></div>
-      </aside>
-    </div>
-    <div class="ahnen-fuss">
-      <button class="knopf zweit" id="a-zurueck">Zum Menü</button>
-      <button class="knopf haupt" id="a-insel">Zur Insel</button>
-    </div>
-  </section>
-
-  <dialog id="d-ende" class="dialog"></dialog>
+  <dialog id="d-volk" class="dialog sehr-breit"></dialog>
+  <dialog id="d-wahl" class="dialog breit"></dialog>
+  <dialog id="d-ergebnis" class="dialog"></dialog>
+  <dialog id="d-ende" class="dialog breit"></dialog>
+  <dialog id="d-buch" class="dialog sehr-breit"></dialog>
   <dialog id="d-pause" class="dialog">
     <h2>Menü</h2>
     <div class="knopf-stapel">
@@ -181,7 +178,6 @@
       <button class="knopf zweit breit" data-aktion="menue">Zum Menü</button>
     </div>
   </dialog>
-  <dialog id="d-inseln" class="dialog sehr-breit"></dialog>
   <dialog id="d-einstellungen" class="dialog breit"></dialog>
   <dialog id="d-erfolge" class="dialog breit"></dialog>
   <dialog id="d-neues" class="dialog breit"></dialog>
@@ -195,25 +191,22 @@
   <dialog id="d-anleitung" class="dialog breit">
     <h2>So geht's</h2>
     <div class="anleitung">
-      <p>Eine Insel aus Regionen, das meiste liegt noch im Nebel. Du beginnst mit einem Lagerfeuer auf der Lichtung und vier Leuten. <b>Ziel:</b> die ganze Insel vereinen, in möglichst wenigen Runden.</p>
+      <p>Du führst eine Kriegsbande auf einen <b>Feldzug</b> über drei Akte. Jeder Akt ist eine Karte mit Wegen, am Ende wartet ein Boss. Verlierst du alle Leben, ist der Feldzug vorbei.</p>
       <ul>
-        <li><b>Runden:</b> Nichts passiert, bevor du „Runde beenden“ drückst. Jede Runde hast du <b>3 Aktionen</b> (ein Rathaus gibt mehr). Unten siehst du vorher, was die Runde bringt.</li>
-        <li><b>Aktionen:</b> Klicke eine Region an. <b>Erkunden</b> holt sie aus dem Nebel, <b>Besiedeln</b> macht sie zu deinem Land, auf deinem Land kannst du <b>bauen</b> und <b>ausbauen</b>.</li>
-        <li><b>Jahreszeiten:</b> Im Sommer und Herbst bringen Äcker viel, im Winter kaum etwas, und Hütten brauchen Holz zum Heizen. Lege Vorräte an.</li>
-        <li><b>Leute</b> brauchen Betten (Hütten) und Nahrung. Jeder zahlt Steuern. Wer keine Arbeit hat, sammelt Brennholz.</li>
-        <li><b>Im Nebel</b> warten besondere Orte (dort bringt ein passendes Gebäude doppelt), Siedler, die sich dir für ein Geschenk anschließen, und Räuber, die Nachbarregionen plündern, bis ein Wachturm in der Nähe steht und du sie vertreibst.</li>
-        <li><b>Der Markt</b> bringt Münzen und lässt dich kaufen und verkaufen, ohne Aktion.</li>
-        <li><b>Ereignisse:</b> Ab und zu kommt zu Beginn einer Runde etwas dazwischen, ein Händler, ein Sturm, Wanderer. Du entscheidest.</li>
-        <li><b>Aufträge:</b> Jede Insel hat drei Nebenziele. Erfüllt bringen sie am Ende zusätzliches Wissen.</li>
-        <li><b>Rückgängig:</b> Innerhalb einer Runde lässt sich jede Aktion zurücknehmen.</li>
+        <li><b>Laden:</b> Unten liegen fünf Kämpfer zum Anwerben. <b>Neu</b> würfelt neue Angebote, das Schloss behält sie für die nächste Runde.</li>
+        <li><b>Aufstellen:</b> Ziehe Kämpfer von der Bank auf deine Hälfte des Felds (oder tippe erst den Kämpfer, dann das Feld). Wie viele aufs Feld passen, hängt von deiner <b>Stufe</b> ab.</li>
+        <li><b>Verschmelzen:</b> Zwei gleiche Kämpfer werden zu einem stärkeren: ★1 → ★2 → ★3.</li>
+        <li><b>Banden und Klassen:</b> Mehrere verschiedene Kämpfer einer Bande oder Klasse geben Boni (links). Der Anführer zählt mit und wird nach jedem Boss stärker.</li>
+        <li><b>Kampf:</b> Läuft von allein. Kämpfer suchen sich das nächste Ziel, laden mit jedem Angriff Mana und setzen ihre Fähigkeit ein, wenn es voll ist. Wächter gehören nach vorne, Schützen und Mystiker nach hinten.</li>
+        <li><b>Gold:</b> Nach jeder Runde gibt es Sold und Zinsen (1 Gold je 10 gesparte, höchstens 5). Sparen lohnt sich.</li>
+        <li><b>Relikte</b> bekommst du von Elitegegnern, Bossen und Schätzen. Ziehe sie auf einen Kämpfer, höchstens zwei pro Kämpfer.</li>
       </ul>
-      <p>Ist die Insel vereint, ziehen deine Leute weiter: Es gibt <b>Wissen</b> für die Chronik (je weniger Runden, desto mehr), und du wählst die nächste Insel.</p>
-      <p class="tasten">Tasten: <kbd>Leertaste</kbd> Runde beenden · <kbd>Z</kbd> Rückgängig (in der Runde) · <kbd>Tab</kbd> nächste eigene Region · Pfeiltasten verschieben die Karte · <kbd>D</kbd> Dorf · <kbd>M</kbd> Markt · <kbd>1</kbd>–<kbd>9</kbd> Aktionen in der Regionskarte · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü · Mausrad zoomt, Ziehen verschiebt.</p>
+      <p class="tasten">Tasten: <kbd>Leertaste</kbd> Kampf beginnen · <kbd>D</kbd> neu würfeln · <kbd>F</kbd> Stufe kaufen · <kbd>E</kbd> Kämpfer unter der Maus verkaufen · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü.</p>
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
   </dialog>
 
-  <script src="vendor/supabase.js?v=0.6.0"></script>
-  <script type="module" src="js/app.js?v=0.6.0"></script>
+  <script src="vendor/supabase.js?v=1.0.0"></script>
+  <script type="module" src="js/app.js?v=1.0.0"></script>
 </body>
 </html>
