@@ -171,7 +171,7 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 .chip + .chip { border-left: 1px solid var(--linie); }
 .chip svg { grid-row: 1 / 3; width: 22px; height: 22px; flex: none; }
 .chip b { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.chip small { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; line-height: 1.2; min-height: 1.2em; }
+.chip small { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; line-height: 1.2; min-height: 1.2em; white-space: nowrap; }
 .chip small.plus { color: var(--salbei); }
 .chip small.minus { color: var(--rose); }
 .chip small.gold { color: var(--gold); }
@@ -461,7 +461,7 @@ svg.mini { width: 13px; height: 13px; vertical-align: -2px; color: var(--text-2)
 .knoten.mitte polygon { fill: rgba(235, 199, 126, .32); }
 .knoten.gross polygon { stroke-width: 2.4; }
 .knoten.gewaehlt polygon { stroke: #fff; stroke-width: 2.6; stroke-dasharray: none; }
-.knoten:focus-visible { outline: none; }
+.karte-svg g, .karte-svg g:focus, .karte-svg g:focus-visible { outline: none; }
 .knoten:focus-visible polygon { stroke: #fff; stroke-width: 2.6; }
 .chronik-seite { padding: 18px; border-radius: 22px; position: sticky; top: 16px; }
 .chronik-seite h3 { font-size: 24px; }
@@ -635,4 +635,132 @@ svg.mini { width: 13px; height: 13px; vertical-align: -2px; color: var(--text-2)
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Inselreich: Runden, Aktionen, Regionskarte ---------- */
+.runde-chip svg { color: var(--gold); }
+.runde-chip[data-saison="0"] svg { color: #A9C98E; }
+.runde-chip[data-saison="1"] svg { color: #EBC77E; }
+.runde-chip[data-saison="2"] svg { color: #D9935C; }
+.runde-chip[data-saison="3"] svg { color: #B7D0DA; }
+.runde-chip small.neutral { color: var(--text-3); }
+.aktionen-chip { grid-template-columns: auto; justify-items: start; min-width: 104px; }
+.aktionen-chip .pips { display: flex; gap: 5px; padding: 3px 0 2px; }
+.aktionen-chip .pips i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(235, 199, 126, .45); }
+.aktionen-chip .pips i.an { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px rgba(235, 199, 126, .45); }
+.aktionen-chip.leer small { color: var(--rose); }
+.ziel-zeile .punkte i.halb { background: rgba(235, 199, 126, .28); }
+
+.runden-leiste { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 18px; padding: 12px 14px 12px 18px; border-radius: 22px; width: min(760px, calc(100vw - 600px)); min-width: 520px; }
+.runden-kopf { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.runden-kopf b { font: 700 19px var(--display); }
+.runden-kopf span { font-size: 12.5px; color: var(--text-3); }
+.runden-kopf .danach { margin-left: auto; }
+.runden-vorschau { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.runden-vorschau span { display: inline-flex; align-items: center; gap: 4px; }
+.runden-vorschau svg { width: 16px; height: 16px; }
+.runden-vorschau .plus { color: var(--salbei); } .runden-vorschau .minus { color: var(--rose); } .runden-vorschau .leise { color: var(--text-3); font-weight: 500; }
+.runden-warnung { margin-top: 5px; font-size: 12.5px; color: #E6C3BF; }
+.runden-knoepfe { display: flex; gap: 8px; align-items: center; }
+.runden-knoepfe .knopf { display: inline-flex; align-items: center; gap: 7px; padding: 11px 14px; font-size: 14px; }
+.runden-knoepfe .knopf svg { width: 18px; height: 18px; color: var(--gold); }
+.runden-knoepfe .knopf.aktiv { border-color: rgba(235, 199, 126, .5); background: var(--flaeche-aktiv); }
+#k-runde { padding: 13px 18px; font-size: 15px; }
+#k-runde kbd { background: rgba(30, 33, 34, .14); border-color: rgba(30, 33, 34, .25); color: var(--auf-gold); font-size: 11px; }
+#k-runde.bereit { animation: bereit 1.8s ease-in-out infinite; }
+@keyframes bereit { 50% { box-shadow: 0 0 0 6px rgba(235, 199, 126, .18), 0 8px 24px -10px rgba(235, 199, 126, .55); } }
+
+.gk-bild.gel-wiese svg { color: #A9C98E; } .gk-bild.gel-wald svg { color: #8FB287; } .gk-bild.gel-fels svg { color: #C2BCAE; } .gk-bild.gel-see svg { color: #8FB9C4; }
+.status { font-weight: 600; }
+.status-eigen { color: var(--gold); } .status-bekannt { color: var(--text-2); } .status-nebel { color: var(--text-3); }
+.ort-zeile { display: grid; grid-template-columns: 16px 1fr; gap: 2px 8px; margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
+.ort-zeile svg { width: 16px; height: 16px; color: var(--gold); grid-row: 1 / 3; margin-top: 2px; }
+.ort-zeile b { color: var(--gold); }
+.ort-zeile.gruen svg, .ort-zeile.gruen b { color: var(--salbei); }
+.lager-text { display: grid; grid-template-columns: 22px 1fr; gap: 10px; margin: 12px 0; padding: 10px 12px; border-radius: 14px; background: rgba(156, 194, 174, .08); font-size: 13.5px; color: var(--text-2); }
+.lager-text svg { width: 22px; height: 22px; color: var(--salbei); }
+.lager-text.rot { background: rgba(217, 154, 150, .09); }
+.lager-text.rot svg { color: var(--rose); }
+.lager-text b { color: var(--text); }
+.aktionen { display: grid; gap: 6px; margin-top: 12px; }
+.aktion-knopf {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; text-align: left;
+  padding: 11px 12px; border-radius: 14px; border: 1px solid var(--linie-stark); background: rgba(255, 255, 255, .04);
+  color: var(--text); font: 600 14px var(--schrift); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.aktion-knopf.kann { background: rgba(235, 199, 126, .12); border-color: rgba(235, 199, 126, .5); }
+.aktion-knopf.kann:hover { background: rgba(235, 199, 126, .2); }
+.aktion-knopf:disabled { cursor: default; opacity: .8; }
+.aktion-knopf .taste, .bau-option .taste { font-size: 10px; color: var(--text-3); width: 14px; text-align: center; }
+.aktion-knopf .at { display: grid; gap: 2px; }
+.aktion-knopf .grund { font-weight: 500; font-size: 12px; color: var(--rose); }
+.aktion-knopf .ak { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; }
+.eine-aktion { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--gold); font-weight: 700; }
+.eine-aktion svg { width: 10px; height: 10px; }
+.bau-zeile { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linie); }
+.bau-zeile:first-of-type { border-top: 0; }
+.bz-bild { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(235, 199, 126, .1); }
+.bz-bild svg { width: 20px; height: 20px; color: var(--gold); }
+.bz-text { display: grid; gap: 1px; min-width: 0; }
+.bz-text b { font-size: 14px; }
+.bz-text b small { font-weight: 500; color: var(--gold); font-size: 11.5px; margin-left: 4px; }
+.bz-text > small { font-size: 11.5px; color: var(--text-3); }
+.bz-ertrag { display: grid; justify-items: end; gap: 1px; font-size: 13px; font-weight: 700; color: var(--salbei); font-variant-numeric: tabular-nums; }
+.bz-ertrag .ertrag { display: inline-flex; align-items: center; gap: 3px; }
+.bz-ertrag svg { width: 14px; height: 14px; }
+.bz-ertrag small { font-weight: 500; font-size: 10.5px; color: var(--text-3); }
+.bz-knoepfe { display: flex; gap: 4px; grid-column: 2 / 5; justify-self: end; }
+.mini-knopf { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; border: 1px solid var(--linie-stark); background: rgba(255, 255, 255, .04); color: var(--text); font: 600 12px var(--schrift); cursor: pointer; }
+.mini-knopf svg { width: 14px; height: 14px; color: var(--gold); }
+.mini-knopf .kost svg { width: 13px; height: 13px; }
+.mini-knopf:hover:not(:disabled) { background: rgba(255, 255, 255, .09); }
+.mini-knopf:disabled { opacity: .55; cursor: default; }
+.mini-knopf.leise svg { color: #B99894; }
+.bau-optionen { display: grid; gap: 5px; }
+.bau-option {
+  display: grid; grid-template-columns: auto 30px 1fr auto; gap: 8px; align-items: center; text-align: left;
+  padding: 7px 10px; border-radius: 12px; border: 1px solid var(--linie); background: rgba(255, 255, 255, .03);
+  color: var(--text); font: 400 13px var(--schrift); cursor: pointer;
+}
+.bau-option.kann:hover { background: rgba(235, 199, 126, .12); border-color: rgba(235, 199, 126, .45); }
+.bau-option:disabled { cursor: default; opacity: .6; }
+.bo-bild svg { width: 22px; height: 22px; color: var(--gold); }
+.bo-text { display: grid; }
+.bo-text b { font-size: 13.5px; }
+.bo-text small { font-size: 11.5px; color: var(--text-3); display: flex; align-items: center; gap: 3px; }
+.bo-text small svg { width: 12px; height: 12px; }
+.bo-kosten { display: flex; gap: 8px; font-size: 12.5px; }
+.saisons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.saisons div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(255, 255, 255, .03); font-size: 12px; }
+.saisons div.jetzt { background: var(--flaeche-aktiv); outline: 1px solid rgba(235, 199, 126, .45); }
+.saisons svg { width: 18px; height: 18px; color: var(--text-2); }
+.saisons small { color: var(--text-3); font-size: 11px; }
+.handel { display: grid; gap: 8px; }
+.handel-zeile { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
+.hw { display: grid; grid-template-columns: 20px 1fr; column-gap: 6px; }
+.hw svg { width: 20px; height: 20px; grid-row: 1 / 3; }
+.hw small { color: var(--text-3); font-size: 11.5px; }
+.handel-zeile .knopf { padding: 8px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
+
+@media (max-width: 1100px) { .runden-leiste { min-width: 0; width: auto; grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .runden-leiste { padding: 10px 12px; border-radius: 18px; }
+  .runden-kopf .danach, .runden-warnung { display: none; }
+  .runden-knoepfe .knopf { padding: 9px 10px; font-size: 13px; }
+  #k-runde kbd { display: none; }
+  .aktionen-chip { min-width: 0; }
+  .aktionen-chip small, .runde-chip small { display: none; }
+}
+@media (max-width: 760px) {
+  .vorrat { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .vorrat::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 6px 8px 8px; }
+  .runde-chip b { display: none; }
+  .aktionen-chip .pips i { width: 9px; height: 9px; border-width: 1.5px; }
+  .aufgabe p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .aufgabe .belohnung { display: none; }
+  .ziel:not(.bereit) { display: none; }
+  .meldungen li:nth-last-child(n + 2) { display: none; }
+  .seitenkarte { max-height: 46vh; }
+  .runden-vorschau { font-size: 13px; }
 }

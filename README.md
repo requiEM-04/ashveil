@@ -1,16 +1,16 @@
 # Will-o'-the-Wisp
 
-Ein ruhiges Aufbauspiel auf einer Hex-Insel im Nebel. Am Anfang gibt es nur ein Lagerfeuer und zwei Leute. Mit Münzen erkundest du Feld für Feld und baust auf jedes Feld, was dort Sinn hat: Holzfäller auf Wald, Acker und Hütten auf Wiese, Steinbruch auf Fels, Fischersteg auf Wasser, dazu Markt, Lager, Brunnen und Rathaus. Münzen kommen vom Lagerfeuer, als Steuern aus bewohnten Hütten und vom Markt. Die Insel besteht aus benannten Regionen; ganz erkundet bringen sie einen Bonus, und jede hat ein besonderes Feld. Ist die Insel ganz erkundet, ziehen die Leute weiter: Es gibt Wissen für die Chronik (eine Karte dauerhafter Stärken), und die nächste Insel wird aus drei Angeboten mit eigenen Merkmalen gewählt.
+Ein rundenbasiertes Inselreich. Die Insel besteht aus unregelmäßigen Regionen (Wiese, Wald, Fels, See), das meiste liegt im Nebel. Jede Runde gibt es drei Aktionen: erkunden, besiedeln, bauen, ausbauen, mit Siedlern verhandeln oder Räuber vertreiben. Am Rundenende wird geerntet, gegessen und geheizt; die Jahreszeiten verlangen Vorräte für den Winter. Ziel ist es, die Insel in möglichst wenigen Runden zu vereinen. Danach gibt es Wissen für die Chronik (eine Karte dauerhafter Stärken), und die nächste Insel wird aus drei Angeboten mit eigenen Merkmalen gewählt.
 
 Spielen: https://requiem-04.github.io/will-o-the-wisp/
 
 ## Aufbau
 
 - Statische Seite mit Vanilla-ES-Modulen, läuft auf GitHub Pages.
-- `js/logik.js`: die Spielregeln ohne Oberfläche (Zustand + Zeit/Aktion → neuer Zustand, eigener Zufall im Zustand), Gebäude und Aufgaben für den Anfang.
-- `js/welt.js`, `js/hex.js`: Inselerzeugung und Hex-Raster.
+- `js/regeln.js`: die Spielregeln ohne Oberfläche (Aktionen, Rundenende mit Vorschau, Jahreszeiten, Siedler, Räuber, Wissen).
+- `js/karte.js`: Inselerzeugung aus dem Seed (Voronoi-Regionen mit gewellten Grenzen, Gelände, besondere Orte, Lager).
+- `js/hex.js`: Zufall und Hash-Hilfen.
 - `js/meta.js`: Chronik-Karte, Merkmale der Inseln, Erfolge (dauerhafter Fortschritt).
-- `js/ton.js`: kleine Töne mit der Web-Audio-API, ohne Dateien.
 - `js/zeichnen.js`: Canvas-Darstellung.
 - `js/app.js`: Oberfläche, Eingabe, Schleife.
 - `js/server.js`: das einzige Modul, das mit Supabase spricht.
@@ -25,5 +25,5 @@ Migrationen liegen in `werkzeuge/migrationen/` und sind wiederholbar.
 ## Werkzeuge
 
 - `python3 werkzeuge/release.py <version>`: Version setzen und Cache-Anhänge erneuern.
-- `node werkzeuge/test/sim.mjs [anzahl] [anleitungFertig 0/1] [minuten]`: Balance-Test ohne Browser (ein Bot baut eine Insel auf).
+- `node werkzeuge/test/sim.mjs [anzahl] [insel] [maxRunden]`: Balance-Test ohne Browser (ein Bot spielt eine Insel Runde für Runde).
 - `python3 -m http.server 8765` und dann `python3 werkzeuge/test/spieltest.py`: Spieltest im Browser mit nachgebautem Supabase.

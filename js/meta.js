@@ -2,7 +2,7 @@
 // – Wissen bekommt man, wenn eine Insel ganz erkundet ist, und für Erfolge.
 // – In der Chronik gibt man es auf einer Karte aus Feldern aus: Jedes gekaufte Feld öffnet seine Nachbarn.
 // – Nach jeder Insel wählt man die nächste aus drei Angeboten mit eigenen Merkmalen.
-import { spirale, NACHBARN, zufallVon } from './hex.js?v=0.3.0';
+import { spirale, NACHBARN, zufallVon } from './hex.js?v=0.4.0';
 
 const pct = w => Math.round(w * 100) + ' %';
 
@@ -25,12 +25,13 @@ const TYPEN = {
   muenzen: { w: 0.1, icon: 'muenze', namen: ['Gute Preise', 'Ehrliche Händler', 'Volle Kassen', 'Kluge Rechner', 'Weite Märkte'], text: w => `Münzen +${pct(w)}` },
   startM: { w: 10, icon: 'muenze', namen: ['Notgroschen', 'Erspartes', 'Reisekasse', 'Kleiner Schatz'], text: w => `Start mit +${Math.round(w)} Münzen` },
   licht: { w: 0.04, icon: 'erkunden', namen: ['Kundige Späher', 'Weite Blicke', 'Pfadfinder', 'Spurenleser'], text: w => `Erkunden ${pct(w)} günstiger` },
-  funde: { w: 0.2, icon: 'erkunden', namen: ['Glückliche Hand', 'Spürnasen', 'Schatzsucher', 'Scharfe Augen'], text: w => `Funde im Nebel +${pct(w)}` },
+  funde: { w: 0.2, icon: 'erkunden', namen: ['Glückliche Hand', 'Spürnasen', 'Schatzsucher', 'Scharfe Augen'], text: w => `Funde in Ruinen +${pct(w)}` },
   stein: { w: 0.1, icon: 'stein', namen: ['Harte Meißel', 'Steinkunde', 'Tiefe Brüche', 'Starke Rücken'], text: w => `Stein +${pct(w)}` },
   lager: { w: 0.15, icon: 'lager', namen: ['Große Speicher', 'Feste Scheunen', 'Volle Böden', 'Trockene Keller'], text: w => `Speicher +${pct(w)}` },
   prod: { w: 0.05, icon: 'dorf', namen: ['Fleißige Hände', 'Gemeinsinn', 'Dorffest', 'Gute Nachbarn'], text: w => `Alle Gebäude +${pct(w)}` },
-  region: { w: 0.04, icon: 'region', namen: ['Heimatkunde', 'Landkarten', 'Grenzsteine', 'Ortskunde'], text: w => `Regionsbonus +${pct(w)}` },
+  region: { w: 0.04, icon: 'region', namen: ['Heimatkunde', 'Landkarten', 'Grenzsteine', 'Ortskunde'], text: w => `Besiedeln ${pct(w)} günstiger` },
   leute: { w: 1, icon: 'leute', namen: ['Mehr Siedler'], text: w => `Start mit ${Math.round(w)} ${w > 1 ? 'Leuten' : 'Person'} mehr` },
+  aktionen: { w: 1, icon: 'dorf', namen: ['Gemeinschaft'], text: w => `+${Math.round(w)} Aktion pro Runde` },
 };
 // Besondere Felder in den Ecken
 const MEILENSTEINE = {
@@ -39,7 +40,7 @@ const MEILENSTEINE = {
   handel: { name: 'Marktrecht', eff: [['muenzen', 0.4]] },
   spaeher: { name: 'Alte Karten', eff: [['licht', 0.12]] },
   stein: { name: 'Steinmetzzunft', eff: [['stein', 0.4], ['lager', 0.3]] },
-  dorf: { name: 'Gemeinschaft', eff: [['prod', 0.15]] },
+  dorf: { name: 'Gemeinschaft', eff: [['aktionen', 1]] },
 };
 const RING_PREIS = [0, 5, 9, 15, 24];
 const rund = (typ, w) => (TYPEN[typ].w >= 1 ? Math.round(w) : Math.round(w * 100) / 100);
@@ -75,7 +76,7 @@ export const knotenKurz = k => {
   if (!k.eff[0]) return '';
   const [t, w] = k.eff[0];
   if (t === 'start' || t === 'startM') return '+' + Math.round(w);
-  if (t === 'leute') return '+' + Math.round(w);
+  if (t === 'leute' || t === 'aktionen') return '+' + Math.round(w);
   if (t === 'bau' || t === 'licht') return '−' + Math.round(w * 100) + '%';
   return '+' + Math.round(w * 100) + '%';
 };
@@ -101,14 +102,16 @@ export function knotenKaufen(meta, id) {
 
 // ---------- Merkmale der Inseln ----------
 export const MERKMALE = {
-  wald: { name: 'Waldreich', text: 'Mehr Wald, Holz +20 %', mix: { wald: 0.15 }, res: { holz: 0.2 }, wissen: 1 },
-  see: { name: 'Seenland', text: 'Mehr Wasser, Nahrung +20 %', mix: { wasser: 0.12 }, res: { nahrung: 0.2 }, wissen: 1 },
-  fels: { name: 'Felsig', text: 'Mehr Fels, Stein +30 %', mix: { fels: 0.14 }, res: { stein: 0.3 }, wissen: 1.1 },
-  nebel: { name: 'Dichter Nebel', text: 'Erkunden 25 % teurer, doppelt so viele Funde', erkunden: 1.25, funde: 1, wissen: 1.3 },
+  wald: { name: 'Waldreich', text: 'Mehr Wald, Holz +20 %', mix: { wald: 0.18 }, res: { holz: 0.2 }, wissen: 1 },
+  see: { name: 'Seenland', text: 'Mehr Seen, Nahrung +20 %', mix: { see: 0.15 }, res: { nahrung: 0.2 }, wissen: 1 },
+  fels: { name: 'Felsig', text: 'Mehr Fels, Stein +30 %', mix: { fels: 0.15 }, res: { stein: 0.3 }, wissen: 1.1 },
+  nebel: { name: 'Dichter Nebel', text: 'Erkunden 30 % teurer, zwei Ruinen mehr', erkunden: 1.3, ruinen: 2, wissen: 1.25 },
   fruchtbar: { name: 'Fruchtbar', text: 'Nahrung +30 %', res: { nahrung: 0.3 }, wissen: 0.9 },
   handel: { name: 'Handelsweg', text: 'Münzen +25 %', res: { muenzen: 0.25 }, wissen: 0.9 },
-  karg: { name: 'Karg', text: 'Nahrung −20 %, weniger Funde', res: { nahrung: -0.2 }, funde: -0.5, wissen: 1.4 },
-  weit: { name: 'Weit', text: 'Ein Ring größer als üblich', radius: 1, wissen: 1.3 },
+  karg: { name: 'Karg', text: 'Nahrung −20 %', res: { nahrung: -0.2 }, wissen: 1.35 },
+  weit: { name: 'Weit', text: 'Drei Regionen mehr', extra: 3, wissen: 1.25 },
+  raeuber: { name: 'Räuberland', text: 'Zwei Räuberlager mehr', raeuber: 2, wissen: 1.35 },
+  freunde: { name: 'Freundliche Nachbarn', text: 'Zwei Siedlerlager mehr', freunde: 2, wissen: 0.9 },
 };
 const INSEL_NAMEN = ['Nebelgrund', 'Moorholm', 'Kiefernwerder', 'Schilfholm', 'Graustein', 'Weidenwerder', 'Hasenholm', 'Möwenstein', 'Birkenwerder', 'Stillwasser', 'Dornholm', 'Kranichwerder', 'Rabenstein', 'Lerchenholm', 'Fuchswerder', 'Otternholm'];
 
@@ -126,24 +129,27 @@ export function angeboteErzeugen(meta, seed = (Math.random() * 4294967296) >>> 0
 export const wissensFaktor = merkmale => (merkmale || []).reduce((f, m) => f * (MERKMALE[m]?.wissen || 1), 1);
 
 // ---------- Erfolge ----------
+const hatBau = (z, typ) => z.regionen.some(r => r.bauten?.some(b => b?.typ === typ));
+const eigen = z => z.regionen.filter(r => r.besitz === 'eigen').length;
 export const ERFOLGE = [
-  { id: 'huette', name: 'Ein Dach', text: 'Die erste Hütte bauen', wissen: 3, ok: (z) => z.felder.some(f => f.bau === 'huette') },
-  { id: 'leute10', name: 'Kleines Dorf', text: '10 Leute auf einer Insel', wissen: 3, ok: (z) => z.leute.length >= 10 },
-  { id: 'leute25', name: 'Dorf', text: '25 Leute auf einer Insel', wissen: 5, ok: (z) => z.leute.length >= 25 },
-  { id: 'leute50', name: 'Großes Dorf', text: '50 Leute auf einer Insel', wissen: 10, ok: (z) => z.leute.length >= 50 },
-  { id: 'leute100', name: 'Kleinstadt', text: '100 Leute auf einer Insel', wissen: 20, ok: (z) => z.leute.length >= 100 },
-  { id: 'region', name: 'Heimat', text: 'Die erste Region ganz erkunden', wissen: 3, ok: (z) => (z.stats.regionen || 0) >= 1 },
-  { id: 'region3', name: 'Landkarte', text: 'Drei Regionen auf einer Insel erschließen', wissen: 8, ok: (z) => (z.stats.regionen || 0) >= 3 },
-  { id: 'besonders', name: 'Besonderer Boden', text: 'Ein Gebäude auf ein besonderes Feld bauen', wissen: 5, ok: (z) => z.felder.some(f => f.besonders && f.bau) },
-  { id: 'stufe5', name: 'Gut ausgebaut', text: 'Ein Gebäude auf Stufe 5 bringen', wissen: 5, ok: (z) => z.felder.some(f => f.bau && f.bau !== 'feuer' && f.stufe >= 5) },
-  { id: 'stufe10', name: 'Meisterstück', text: 'Ein Gebäude auf Stufe 10 bringen', wissen: 15, ok: (z) => z.felder.some(f => f.bau && f.stufe >= 10) },
-  { id: 'markt', name: 'Händlerdorf', text: '1.000 Münzen auf einer Insel verdienen', wissen: 5, ok: (z) => (z.stats.verdient || 0) >= 1000 },
-  { id: 'markt2', name: 'Reiche Kasse', text: '20.000 Münzen auf einer Insel verdienen', wissen: 15, ok: (z) => (z.stats.verdient || 0) >= 20000 },
-  { id: 'funde', name: 'Schatzsucher', text: '5 Funde auf einer Insel', wissen: 5, ok: (z) => (z.stats.funde || 0) >= 5 },
-  { id: 'rathaus', name: 'Ordnung', text: 'Ein Rathaus bauen', wissen: 5, ok: (z) => z.felder.some(f => f.bau === 'rathaus') },
-  { id: 'insel1', name: 'Erste Insel', text: 'Eine Insel ganz erkunden', wissen: 10, ok: (z, m) => (m.gerettet || 0) >= 1 || z.gerettet },
-  { id: 'insel3', name: 'Seefahrer', text: 'Drei Inseln ganz erkunden', wissen: 25, ok: (z, m) => (m.gerettet || 0) + (z.gerettet && !z.ausgewertet ? 1 : 0) >= 3 },
-  { id: 'insel5', name: 'Entdecker', text: 'Fünf Inseln ganz erkunden', wissen: 50, ok: (z, m) => (m.gerettet || 0) + (z.gerettet && !z.ausgewertet ? 1 : 0) >= 5 },
+  { id: 'huette', name: 'Ein Dach', text: 'Die erste Hütte bauen', wissen: 3, ok: z => hatBau(z, 'huette') },
+  { id: 'land3', name: 'Kleines Reich', text: 'Drei Regionen besitzen', wissen: 3, ok: z => eigen(z) >= 3 },
+  { id: 'land8', name: 'Großes Reich', text: 'Acht Regionen besitzen', wissen: 8, ok: z => eigen(z) >= 8 },
+  { id: 'leute10', name: 'Dorf', text: '10 Leute auf einer Insel', wissen: 3, ok: z => z.leute >= 10 },
+  { id: 'leute25', name: 'Großes Dorf', text: '25 Leute auf einer Insel', wissen: 8, ok: z => z.leute >= 25 },
+  { id: 'leute50', name: 'Kleinstadt', text: '50 Leute auf einer Insel', wissen: 15, ok: z => z.leute >= 50 },
+  { id: 'winter', name: 'Gut durch den Winter', text: 'Das erste Jahr ohne Hunger überstehen', wissen: 5, ok: z => z.runde >= 5 && !z.stats.hunger },
+  { id: 'freunde', name: 'Gute Nachbarn', text: 'Siedler durch Verhandeln gewinnen', wissen: 5, ok: z => z.stats.freunde >= 1 },
+  { id: 'raeuber', name: 'Ruhe im Land', text: 'Räuber vertreiben', wissen: 8, ok: z => z.stats.vertrieben >= 1 },
+  { id: 'ort', name: 'Besonderer Ort', text: 'Ein passendes Gebäude auf einen besonderen Ort bauen', wissen: 5, ok: z => z.regionen.some(r => r.ort && r.ort !== 'ruine' && r.besitz === 'eigen' && r.bauten.some(b => b && ({ quelle: 'acker', eiche: 'holz', ader: 'stein', fischgrund: 'fischer' })[r.ort] === b.typ)) },
+  { id: 'stufe3', name: 'Gut ausgebaut', text: 'Ein Gebäude auf Stufe 3 bringen', wissen: 5, ok: z => z.regionen.some(r => r.bauten.some(b => b && b.stufe >= 3)) },
+  { id: 'stufe5', name: 'Meisterstück', text: 'Ein Gebäude auf Stufe 5 bringen', wissen: 12, ok: z => z.regionen.some(r => r.bauten.some(b => b && b.stufe >= 5)) },
+  { id: 'markt', name: 'Händlerdorf', text: '300 Münzen auf einer Insel verdienen', wissen: 5, ok: z => (z.stats.verdient || 0) >= 300 },
+  { id: 'rathaus', name: 'Ordnung', text: 'Ein Rathaus bauen', wissen: 5, ok: z => hatBau(z, 'rathaus') },
+  { id: 'insel1', name: 'Erste Insel', text: 'Eine Insel vereinen', wissen: 10, ok: (z, m) => (m.gerettet || 0) >= 1 || z.gerettet },
+  { id: 'schnell', name: 'Zügig', text: 'Eine Insel in höchstens 40 Runden vereinen', wissen: 15, ok: z => z.gerettet && z.runde <= 40 },
+  { id: 'insel3', name: 'Seefahrer', text: 'Drei Inseln vereinen', wissen: 25, ok: (z, m) => (m.gerettet || 0) + (z.gerettet && !z.ausgewertet ? 1 : 0) >= 3 },
+  { id: 'insel5', name: 'Entdecker', text: 'Fünf Inseln vereinen', wissen: 50, ok: (z, m) => (m.gerettet || 0) + (z.gerettet && !z.ausgewertet ? 1 : 0) >= 5 },
 ];
 // Prüft Erfolge und schreibt neue gut; gibt die neuen zurück
 export function erfolgePruefen(meta, z) {
@@ -159,11 +165,11 @@ export function erfolgePruefen(meta, z) {
 }
 
 // ---------- Meta ----------
-export const neueStat = () => ({ zeit: 0, erkundet: 0, gebaut: 0, ausgebaut: 0, regionen: 0, verdient: 0, funde: 0, spitze: 0 });
-export const neueMeta = () => ({ v: 3, wissen: 0, insel: 1, inseln: 0, gerettet: 0, knoten: ['0,0'], erfolge: {}, stat: neueStat(), tutorial: false, angebote: null, naechste: null, tipps: {} });
+export const neueStat = () => ({ zeit: 0, runden: 0, erkundet: 0, besiedelt: 0, gebaut: 0, ausgebaut: 0, freunde: 0, vertrieben: 0, verdient: 0, funde: 0, spitze: 0 });
+export const neueMeta = () => ({ v: 5, wissen: 0, insel: 1, inseln: 0, gerettet: 0, knoten: ['0,0'], erfolge: {}, stat: neueStat(), tutorial: false, angebote: null, naechste: null, tipps: {} });
 
 export function effekte(meta, merkmale = []) {
-  const e = { prod: 1, res: { holz: 1, stein: 1, nahrung: 1, muenzen: 1 }, licht: 1, bau: 1, lager: 1, start: 0, startM: 0, leute: 0, funde: 1, region: 0, erkunden: 1 };
+  const e = { prod: 1, res: { holz: 1, stein: 1, nahrung: 1, muenzen: 1 }, licht: 1, bau: 1, lager: 1, start: 0, startM: 0, leute: 0, funde: 1, besiedeln: 0, erkunden: 1, aktionen: 0 };
   let bau = 0, licht = 0;
   for (const id of meta?.knoten || []) {
     const k = KNOTEN_MAP.get(id);
@@ -178,7 +184,8 @@ export function effekte(meta, merkmale = []) {
       else if (t === 'startM') e.startM += w;
       else if (t === 'leute') e.leute += w;
       else if (t === 'funde') e.funde += w;
-      else if (t === 'region') e.region += w;
+      else if (t === 'region') e.besiedeln += w;
+      else if (t === 'aktionen') e.aktionen += w;
     }
   }
   e.bau = Math.max(0.4, 1 - bau);
@@ -188,7 +195,6 @@ export function effekte(meta, merkmale = []) {
     if (!m) continue;
     for (const [r, w] of Object.entries(m.res || {})) e.res[r] += w;
     if (m.erkunden) e.erkunden *= m.erkunden;
-    if (m.funde) e.funde = Math.max(0.2, e.funde + m.funde);
   }
   return e;
 }
@@ -201,8 +207,9 @@ export function effektListe(meta) {
   if (e.bau < 1) out.push(['Bauen', pct(1 - e.bau) + ' günstiger']);
   if (e.licht < 1) out.push(['Erkunden', pct(1 - e.licht) + ' günstiger']);
   if (e.lager > 1) out.push(['Speicher', '+' + pct(e.lager - 1)]);
-  if (e.funde > 1) out.push(['Funde', '+' + pct(e.funde - 1)]);
-  if (e.region > 0) out.push(['Regionsbonus', '+' + pct(e.region)]);
+  if (e.funde > 1) out.push(['Funde in Ruinen', '+' + pct(e.funde - 1)]);
+  if (e.besiedeln > 0) out.push(['Besiedeln', pct(e.besiedeln) + ' günstiger']);
+  if (e.aktionen) out.push(['Aktionen pro Runde', '+' + e.aktionen]);
   if (e.start) out.push(['Start-Holz und -Nahrung', '+' + Math.round(e.start)]);
   if (e.startM) out.push(['Start-Münzen', '+' + Math.round(e.startM)]);
   if (e.leute) out.push(['Start-Leute', '+' + Math.round(e.leute)]);

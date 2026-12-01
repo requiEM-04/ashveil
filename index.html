@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Will-o'-the-Wisp</title>
-  <meta name="description" content="Eine kleine Insel im Nebel: erkunde sie Feld für Feld, baue ein Dorf und sieh zu, wie es lebt.">
+  <meta name="description" content="Rundenbasiertes Inselreich: Regionen im Nebel erkunden, besiedeln, bebauen und die Insel vereinen.">
   <meta name="theme-color" content="#151A1B">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=0.3.0">
+  <link rel="stylesheet" href="css/stil.css?v=0.4.0">
 </head>
 <body>
   <canvas id="welt" aria-label="Die Insel"></canvas>
@@ -44,6 +44,14 @@
       <symbol id="i-hilfe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" opacity=".75"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6" fill="none" stroke="#1A1F20" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#1A1F20"/></symbol>
       <symbol id="i-wissen" viewBox="0 0 24 24"><path d="M12 3l2.3 5.1 5.5.6-4.1 3.7 1.2 5.5L12 15.1l-4.9 2.8 1.2-5.5-4.1-3.7 5.5-.6z"/></symbol>
       <symbol id="i-segel" viewBox="0 0 24 24"><path d="M11 3v13H4z" opacity=".75"/><path d="M13 5c4 2.5 6 6.5 6 11h-6z"/><path d="M3 18h18l-2.5 3h-13z" opacity=".85"/></symbol>
+      <symbol id="i-wachturm" viewBox="0 0 24 24"><path d="M6.5 7.5L12 3l5.5 4.5z"/><rect x="7.5" y="8" width="9" height="4.5" rx=".6" opacity=".85"/><path d="M8.5 13l-1.5 8.5h2.2l2.8-5.2 2.8 5.2h2.2L15.5 13z" opacity=".7"/></symbol>
+      <symbol id="i-zelt" viewBox="0 0 24 24"><path d="M2.5 20L12 4l9.5 16z" opacity=".8"/><path d="M12 4l9.5 16h-7z"/><path d="M10 20l2-4.5 2 4.5z" fill="#1A1F20" opacity=".55"/></symbol>
+      <symbol id="i-fahne" viewBox="0 0 24 24"><rect x="5" y="3" width="2" height="18" rx="1"/><path d="M7 4h11l-2.5 4L18 12H7z" opacity=".85"/></symbol>
+      <symbol id="i-fruehling" viewBox="0 0 24 24"><path d="M12 21v-8" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M12 13c-4.5 0-7-2.5-7-7 4.5 0 7 2.5 7 7zM12 11c0-4 2.2-6.5 6.5-6.5 0 4-2.5 6.5-6.5 6.5z"/></symbol>
+      <symbol id="i-sommer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="i-herbst" viewBox="0 0 24 24"><path d="M19.5 4.5C10 4 4.5 9 5 17.5c8 .8 14.4-4.4 14.5-13z"/><path d="M4 20.5l8.5-8.5" stroke="#1A1F20" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></symbol>
+      <symbol id="i-winter" viewBox="0 0 24 24"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+      <symbol id="i-aktion" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
       <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2.2" rx="1.1"/><rect x="4" y="11" width="16" height="2.2" rx="1.1"/><rect x="4" y="16" width="16" height="2.2" rx="1.1"/></symbol>
     </defs>
   </svg>
@@ -53,7 +61,7 @@
     <div class="buehne">
       <div class="titel">
         <h1 class="wortmarke"><span class="wm-gross">Will</span><span class="wm-klein">-o'-the-</span><span class="wm-gross">Wisp</span></h1>
-        <p class="unterzeile">Eine kleine Insel im Nebel. Erkunde sie Feld für Feld, baue ein Dorf und sieh zu, wie es lebt.</p>
+        <p class="unterzeile">Eine Insel aus Regionen im Nebel. Runde für Runde erkundest, besiedelst und baust du, bis die ganze Insel vereint ist.</p>
       </div>
       <div class="karte anmelde-karte">
         <div class="umschalter" role="tablist">
@@ -105,25 +113,33 @@
     <div class="hud-oben">
       <div class="links-oben">
         <div class="vorrat" id="vorrat">
+          <div class="chip runde-chip" id="v-runde"><svg><use href="#i-fruehling"/></svg><b></b><small></small></div>
+          <div class="chip aktionen-chip" id="v-aktionen" title="Aktionen in dieser Runde"><span class="pips"></span><small></small></div>
           <div class="chip" id="v-leute" tabindex="0"><svg><use href="#i-leute"/></svg><b></b><small></small><div class="aufklapp karte" id="leute-info"></div></div>
+          <div class="chip lager-chip" id="v-nahrung" title="Nahrung"><svg class="res-nahrung"><use href="#i-nahrung"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
           <div class="chip lager-chip" id="v-holz" title="Holz"><svg class="res-holz"><use href="#i-holz"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
           <div class="chip lager-chip" id="v-stein" title="Stein"><svg class="res-stein"><use href="#i-stein"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
-          <div class="chip lager-chip" id="v-nahrung" title="Nahrung"><svg class="res-nahrung"><use href="#i-nahrung"/></svg><b></b><small></small><i class="fuell"><i></i></i></div>
-          <div class="chip" id="v-muenzen" title="Münzen: zum Erkunden"><svg class="res-muenzen"><use href="#i-muenze"/></svg><b></b><small></small></div>
+          <div class="chip" id="v-muenzen" title="Münzen"><svg class="res-muenzen"><use href="#i-muenze"/></svg><b></b><small></small></div>
         </div>
         <div class="aufgabe karte" id="aufgabe" hidden></div>
       </div>
       <button class="rund" id="k-menue" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
     </div>
     <div class="feld-info" id="feld-info" hidden></div>
-    <div class="seitenkarte karte" id="gebaeude-karte" hidden></div>
+    <div class="seitenkarte karte" id="region-karte" hidden></div>
     <div class="seitenkarte karte" id="dorf-karte" hidden></div>
+    <div class="seitenkarte karte" id="markt-karte" hidden></div>
     <div class="hud-unten">
       <ul class="meldungen" id="meldungen" aria-live="polite"></ul>
       <div class="mitte-unten">
-        <div class="baumenue karte" id="baumenue" hidden></div>
-        <div class="werkzeug-hinweis" id="werkzeug-hinweis" hidden></div>
-        <div class="bauleiste" id="bauleiste" role="toolbar" aria-label="Werkzeuge"></div>
+        <div class="runden-leiste karte" id="runden-leiste">
+          <div class="runden-info" id="runden-info"></div>
+          <div class="runden-knoepfe">
+            <button class="knopf zweit" id="k-dorf" title="Übersicht (D)"><svg><use href="#i-dorf"/></svg>Dorf</button>
+            <button class="knopf zweit" id="k-markt" title="Handeln (M)" hidden><svg><use href="#i-markt"/></svg>Markt</button>
+            <button class="knopf haupt" id="k-runde" title="Runde beenden (Leertaste)"><span>Runde beenden</span><kbd>Leertaste</kbd></button>
+          </div>
+        </div>
       </div>
       <div class="ziel karte" id="ziel"></div>
     </div>
@@ -175,23 +191,22 @@
   <dialog id="d-anleitung" class="dialog breit">
     <h2>So geht's</h2>
     <div class="anleitung">
-      <p>Eine Insel im Nebel. Am Anfang gibt es nur ein Lagerfeuer und zwei Leute.</p>
+      <p>Eine Insel aus Regionen, das meiste liegt noch im Nebel. Du beginnst mit einem Lagerfeuer auf der Lichtung und vier Leuten. <b>Ziel:</b> die ganze Insel vereinen, in möglichst wenigen Runden.</p>
       <ul>
-        <li><b>Erkunden</b> holt ein Feld am Rand aus dem Nebel und kostet <b>Münzen</b>. Jedes weitere Feld kostet etwas mehr. Manchmal glitzert im Nebel ein Fund.</li>
-        <li><b>Münzen</b> kommen vom Lagerfeuer, als Steuern aus bewohnten Hütten und vom <b>Markt</b>, der verkauft, was sich in den Lagern stapelt.</li>
-        <li><b>Gebäude</b> stehen auf passendem Gelände: Holzfäller auf Wald, Acker und Hütte auf Wiese, Steinbruch auf Fels, Fischersteg auf Wasser. Beim Bauen steht der Bonus direkt auf jedem Feld.</li>
-        <li><b>Nachbarn zählen:</b> Ein Holzfäller neben Wald bringt mehr, ein Acker am Wasser oder am Brunnen auch.</li>
-        <li><b>Regionen:</b> Die Insel besteht aus Gebieten mit Namen. Ist eine Region ganz erkundet, bringen alle Gebäude darin +25 %. Jede Region hat ein <b>besonderes Feld</b>: Was dort steht, bringt doppelt.</li>
-        <li><b>Ausbauen</b> und <b>Abreißen</b> findest du unten oder auf der Karte eines Gebäudes. Beim Abreißen gibt es einen Teil der Kosten zurück.</li>
+        <li><b>Runden:</b> Nichts passiert, bevor du „Runde beenden“ drückst. Jede Runde hast du <b>3 Aktionen</b> (ein Rathaus gibt mehr). Unten siehst du vorher, was die Runde bringt.</li>
+        <li><b>Aktionen:</b> Klicke eine Region an. <b>Erkunden</b> holt sie aus dem Nebel, <b>Besiedeln</b> macht sie zu deinem Land, auf deinem Land kannst du <b>bauen</b> und <b>ausbauen</b>.</li>
+        <li><b>Jahreszeiten:</b> Im Sommer und Herbst bringen Äcker viel, im Winter kaum etwas, und Hütten brauchen Holz zum Heizen. Lege Vorräte an.</li>
+        <li><b>Leute</b> brauchen Betten (Hütten) und Nahrung. Jeder zahlt Steuern. Wer keine Arbeit hat, sammelt Brennholz.</li>
+        <li><b>Im Nebel</b> warten besondere Orte (dort bringt ein passendes Gebäude doppelt), Siedler, die sich dir für ein Geschenk anschließen, und Räuber, die Nachbarregionen plündern, bis ein Wachturm in der Nähe steht und du sie vertreibst.</li>
+        <li><b>Der Markt</b> bringt Münzen und lässt dich kaufen und verkaufen, ohne Aktion.</li>
       </ul>
-      <p>Deine Leute verteilen sich von selbst auf die Arbeit, zuerst aufs Essen. Wer keine Arbeit hat, sammelt etwas Brennholz. Neue Leute kommen, solange Betten und Nahrung da sind.</p>
-      <p><b>Ziel:</b> die ganze Insel erkunden. Dann ziehen deine Leute weiter: Du bekommst <b>Wissen</b> für die Chronik und wählst die nächste Insel aus drei Angeboten mit eigenen Merkmalen. Erfolge bringen zusätzlich Wissen.</p>
-      <p class="tasten">Tasten: <kbd>1</kbd> Erkunden · <kbd>2</kbd> oder <kbd>B</kbd> Bauen, darin <kbd>1</kbd>–<kbd>9</kbd> · <kbd>3</kbd> Ausbauen · <kbd>4</kbd> Abreißen · <kbd>5</kbd> Dorf · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü · mit <kbd>Umschalt</kbd> bleibt ein Werkzeug aktiv · Mausrad zoomt, Ziehen verschiebt.</p>
+      <p>Ist die Insel vereint, ziehen deine Leute weiter: Es gibt <b>Wissen</b> für die Chronik (je weniger Runden, desto mehr), und du wählst die nächste Insel.</p>
+      <p class="tasten">Tasten: <kbd>Leertaste</kbd> Runde beenden · <kbd>D</kbd> Dorf · <kbd>M</kbd> Markt · <kbd>1</kbd>–<kbd>9</kbd> Aktionen in der Regionskarte · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü · Mausrad zoomt, Ziehen verschiebt.</p>
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
   </dialog>
 
-  <script src="vendor/supabase.js?v=0.3.0"></script>
-  <script type="module" src="js/app.js?v=0.3.0"></script>
+  <script src="vendor/supabase.js?v=0.4.0"></script>
+  <script type="module" src="js/app.js?v=0.4.0"></script>
 </body>
 </html>
