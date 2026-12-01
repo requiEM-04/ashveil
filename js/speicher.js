@@ -1,0 +1,71 @@
+// Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
+import { standLaden, standSpeichern } from './server.js?v=0.1.0';
+import { neueMeta } from './meta.js?v=0.1.0';
+
+export const AKTUELL = 1;
+
+// Kette kleiner Umwandlungen, die alte Stände auf die aktuelle Version heben.
+// Beispiel für später: 1: s => { s.meta.neuesFeld = 0; s.version = 2; return s; }
+const HEBEN = {};
+
+export function anheben(s) {
+  if (!s || typeof s !== 'object') return null;
+  s.version = s.version || 1;
+  while (s.version < AKTUELL) {
+    const f = HEBEN[s.version];
+    if (!f) return null;
+    s = f(s);
+  }
+  s.meta = { ...neueMeta(), ...(s.meta || {}) };
+  return s;
+}
+
+export const leererStand = () => ({ version: AKTUELL, meta: neueMeta(), lauf: null, gespeichert: new Date(0).toISOString() });
+
+const schluessel = id => 'wisp.stand.' + id;
+
+export function lokalLaden(id) {
+  try { return anheben(JSON.parse(localStorage.getItem(schluessel(id)))); } catch { return null; }
+}
+export function lokalSpeichern(id, stand) {
+  try { localStorage.setItem(schluessel(id), JSON.stringify(stand)); } catch { /* voll oder gesperrt */ }
+}
+
+// Lädt den neueren Stand aus Browser und Cloud
+export async function laden(spieler) {
+  const lokal = lokalLaden(spieler.id);
+  if (spieler.gast) return lokal || leererStand();
+  let cloud = null;
+  try { cloud = anheben(await standLaden()); } catch (e) { console.warn('[Wisp] Cloud-Stand nicht geladen', e); }
+  if (cloud && (!lokal || cloud.gespeichert >= lokal.gespeichert)) return cloud;
+  return lokal || leererStand();
+}
+
+// Speichert lokal sofort und in die Cloud höchstens alle 20 s (oder sofort mit jetzt = true)
+export class Speicher {
+  constructor(spieler) {
+    this.spieler = spieler;
+    this.letzteCloud = 0;
+    this.laeuft = false;
+    this.offen = false;
+    this.status = 'ok';
+  }
+  async sichern(stand, jetzt = false) {
+    stand.version = AKTUELL;
+    stand.gespeichert = new Date().toISOString();
+    lokalSpeichern(this.spieler.id, stand);
+    if (this.spieler.gast) return;
+    const t = Date.now();
+    if (!jetzt && t - this.letzteCloud < 20000) { this.offen = true; return; }
+    if (this.laeuft) { this.offen = true; return; }
+    this.laeuft = true; this.offen = false; this.letzteCloud = t;
+    try {
+      await standSpeichern(stand);
+      this.status = 'ok';
+    } catch (e) {
+      this.status = 'fehler';
+      this.offen = true;
+      console.warn('[Wisp] Cloud-Speichern fehlgeschlagen', e);
+    } finally { this.laeuft = false; }
+  }
+}
