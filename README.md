@@ -1,6 +1,6 @@
 # Will-o'-the-Wisp
 
-Ein ruhiges Aufbauspiel auf einer Hex-Insel im Nebel. Du bist ein Irrlicht. Am Anfang gibt es nur ein Lagerfeuer und zwei Leute. Mit Licht holst du Feld für Feld aus dem Nebel und baust auf jedes Feld, was dort Sinn hat: Holzfäller auf Wald, Acker auf Wiese, Steinbruch auf Fels, Fischersteg auf Wasser, dazu Hütten, Laternen, Lager und Schreine. Nachbarn zählen, Gebäude lassen sich ausbauen, und die Leute laufen sichtbar zwischen Zuhause und Arbeit. Ziel ist die ganze Insel. Ab 30 % gibt es einen Neubeginn mit Erbe für dauerhafte Stärken im Ahnenhain.
+Ein ruhiges Aufbauspiel auf einer Hex-Insel im Nebel. Am Anfang gibt es nur ein Lagerfeuer und zwei Leute. Mit Münzen erkundest du Feld für Feld und baust auf jedes Feld, was dort Sinn hat: Holzfäller auf Wald, Acker und Hütten auf Wiese, Steinbruch auf Fels, Fischersteg auf Wasser, dazu Markt, Lager, Brunnen und Rathaus. Münzen kommen vom Lagerfeuer, als Steuern aus bewohnten Hütten und vom Markt. Die Insel besteht aus benannten Regionen; ganz erkundet bringen sie einen Bonus, und jede hat ein besonderes Feld. Ist die Insel ganz erkundet, ziehen die Leute weiter: Es gibt Wissen für die Chronik (eine Karte dauerhafter Stärken), und die nächste Insel wird aus drei Angeboten mit eigenen Merkmalen gewählt.
 
 Spielen: https://requiem-04.github.io/will-o-the-wisp/
 
@@ -9,7 +9,8 @@ Spielen: https://requiem-04.github.io/will-o-the-wisp/
 - Statische Seite mit Vanilla-ES-Modulen, läuft auf GitHub Pages.
 - `js/logik.js`: die Spielregeln ohne Oberfläche (Zustand + Zeit/Aktion → neuer Zustand, eigener Zufall im Zustand), Gebäude und Aufgaben für den Anfang.
 - `js/welt.js`, `js/hex.js`: Inselerzeugung und Hex-Raster.
-- `js/meta.js`: Erbe und Ahnenhain (dauerhafter Fortschritt).
+- `js/meta.js`: Chronik-Karte, Merkmale der Inseln, Erfolge (dauerhafter Fortschritt).
+- `js/ton.js`: kleine Töne mit der Web-Audio-API, ohne Dateien.
 - `js/zeichnen.js`: Canvas-Darstellung.
 - `js/app.js`: Oberfläche, Eingabe, Schleife.
 - `js/server.js`: das einzige Modul, das mit Supabase spricht.
