@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grafikprobe</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #141516; overflow: hidden; font: 14px/1.4 system-ui, sans-serif; color: #d8d0c0; touch-action: none; }
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  #ui { pointer-events: none; }
+  #leiste { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #leiste button { font: inherit; color: #e4dccb; background: rgba(28, 27, 25, 0.82); border: 1px solid #4a463f; padding: 7px 12px; border-radius: 3px; cursor: pointer; }
+  #leiste button:hover, #leiste button:focus-visible { border-color: #a59a85; outline: none; }
+  #hinweis { position: absolute; right: 12px; bottom: 14px; max-width: 45vw; color: #9c958a; font-size: 12px; text-align: right; }
+  #laden { position: absolute; inset: 0; display: grid; place-items: center; color: #9c958a; }
+  @media (max-width: 700px) { #hinweis { display: none; } }
+</style>
+</head>
+<body>
+<div id="laden">Lade Schlachtfeld …</div>
+<div id="leiste" hidden>
+  <button id="b-spiel">Spielansicht</button>
+  <button id="b-nah">Nah</button>
+  <button id="b-pause">Pause</button>
+</div>
+<div id="hinweis" hidden>Ziehen zum Drehen, Mausrad oder zwei Finger zum Zoomen</div>
+<script type="module">
+import * as T from './drei.js';
+import { Bausatz, figurBauen, spiele, sockel, glut } from './ruestung.js';
+import { REZEPTE } from './rezepte.js';
+import { feldBauen, weltPos, bankWelt, BODEN_BANK } from './feld.js';
+
+const mobil = Math.min(innerWidth, innerHeight) < 600;
+const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const dpr = Math.min(devicePixelRatio || 1, mobil ? 1.5 : 2);
+r.setPixelRatio(dpr);
+r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
+document.body.prepend(r.domElement);
+const s = new T.Scene();
+const feld = feldBauen(r, s);
+if (mobil) feld.sonne.shadow.mapSize.set(2048, 2048);
+const cam = new T.PerspectiveCamera(30, 1, 0.5, 120);
+
+// Kamera: Kugelkoordinaten um einen Zielpunkt
+const ANSICHTEN = {
+  spiel: { ziel: new T.Vector3(0, -0.8, 2.2), dist: 21.9, gier: 0, nick: 0.785, fov: 30 },
+  nah: { ziel: new T.Vector3(1.2, 0.9, -1.6), dist: 10.2, gier: -0.47, nick: 0.355, fov: 34 },
+};
+const kam = { ...ANSICHTEN.spiel, ziel: ANSICHTEN.spiel.ziel.clone() };
+let kamZiel = { ...ANSICHTEN.spiel, ziel: ANSICHTEN.spiel.ziel.clone() };
+function kameraSetzen() {
+  const c = Math.cos(kam.nick);
+  cam.position.set(kam.ziel.x + Math.sin(kam.gier) * c * kam.dist, kam.ziel.y + Math.sin(kam.nick) * kam.dist, kam.ziel.z + Math.cos(kam.gier) * c * kam.dist);
+  cam.fov = kam.fov; cam.updateProjectionMatrix();
+  cam.lookAt(kam.ziel);
+}
+
+const bs = new Bausatz();
+await bs.laden(['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'F_Witch', 'F_Medieval'], 'm/');
+const figuren = [];
+function setze(name, ort, anim, t, blick, extra = {}) {
+  const rz = REZEPTE[name];
+  const f = figurBauen(bs, rz);
+  const aktion = spiele(f, anim, t);
+  const g = new T.Group();
+  const bank = ort.bank !== undefined;
+  const [x, z] = bank ? bankWelt(ort.bank) : weltPos(ort.c, ort.r);
+  g.position.set(x, bank ? BODEN_BANK + 0.05 : 0, z);
+  g.add(sockel(0.62, rz.bande, feld.sockelErde));
+  const k = new T.Group(); k.add(f.wurzel); k.position.y = 0.085;
+  let bx, bz;
+  if (blick.c !== undefined) [bx, bz] = weltPos(blick.c, blick.r); else [bx, bz] = [x + (blick.x || 0), z + (blick.z || 0)];
+  k.rotation.y = Math.atan2(bx - x, bz - z);
+  g.add(k); s.add(g);
+  for (const [w, p] of f.lichter) { const l = new T.PointLight('#ff8a3c', 2.2, 2.6, 1.6); l.position.copy(p); w.add(l); }
+  const u = { g, f, aktion, team: rz.bande === 'eisen' ? 'a' : 'b', hp: extra.hp ?? 1, mana: extra.mana ?? 0, stern: extra.stern || 1, bank };
+  figuren.push(u);
+  return u;
+}
+setze('grabenwaechter', { c: 3, r: 4 }, 'Sword_Slash', 0.42, { c: 3, r: 3 }, { hp: 0.82, mana: 0.6, stern: 2 });
+setze('sturm', { c: 2, r: 4 }, 'Sword_Slash', 0.22, { c: 2, r: 3 }, { hp: 0.55, mana: 0.3 });
+setze('offizier', { c: 3, r: 6 }, 'Idle_Sword', 0.8, { c: 3, r: 3 }, { hp: 1, mana: 0.8 });
+const sch = setze('schuetze', { c: 1, r: 6 }, 'Gun_Shoot', 0.12, { c: 1, r: 1 }, { hp: 0.9, mana: 0.4 });
+setze('schuetze', { c: 5, r: 5 }, 'Idle_Gun_Pointing', 0.5, { c: 4, r: 1 }, { hp: 0.7, mana: 0.9 });
+setze('schuetze', { bank: 1 }, 'Idle', 1.2, { z: -1 });
+setze('grabenwaechter', { bank: 3 }, 'Idle_Sword', 0.3, { z: -1 });
+setze('sturm', { bank: 5 }, 'Idle', 2.0, { z: -1, x: 0.3 });
+setze('eiferer', { c: 3, r: 3 }, 'HitRecieve', 0.12, { c: 3, r: 4 }, { hp: 0.35, mana: 0.5 });
+setze('geissler', { c: 2, r: 3 }, 'Sword_Slash', 0.38, { c: 2, r: 4 }, { hp: 0.6, mana: 0.7 });
+setze('geissler', { c: 5, r: 2 }, 'Idle_Sword', 0.25, { c: 5, r: 5 }, { hp: 1, mana: 0.2 });
+setze('brandpriester', { c: 4, r: 1 }, 'Idle', 0.6, { c: 3, r: 4 }, { hp: 0.9, mana: 0.95, stern: 2 });
+setze('hexe', { c: 1, r: 1 }, 'Interact', 0.5, { c: 1, r: 6 }, { hp: 0.75, mana: 0.3 });
+
+// Effekte
+function glanzTextur() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const v = g.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.25, 'rgba(255,220,170,0.6)'); v.addColorStop(1, 'rgba(255,160,80,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
+const gt = glanzTextur();
+function glanz(groesse, farbe) {
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: farbe, blending: T.AdditiveBlending, depthWrite: false, transparent: true }));
+  sp.scale.setScalar(groesse); s.add(sp); return sp;
+}
+let lauf = null;
+sch.f.wurzel.traverse(o => { if (!lauf && o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.height === 0.6) lauf = o; });
+const blitz = [glanz(0.9, '#ffcf8a'), glanz(0.35, '#ffffff')];
+const blitzLicht = new T.PointLight('#ffc07a', 6, 4, 1.5); s.add(blitzLicht);
+const spur = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 2.2, 4), glut('#ffd9a0', 5)); s.add(spur);
+const kugeln = [];
+for (let i = 0; i < 7; i++) { const k = new T.Mesh(new T.SphereGeometry(0.12 - i * 0.013, 8, 6), glut(i ? '#ff6a1a' : '#ffcf7a', 4 - i * 0.45)); s.add(k); kugeln.push(k); }
+const kugelGlanz = glanz(1.4, '#ff8a3c'), kugelLicht = new T.PointLight('#ff7a2a', 9, 5, 1.5); s.add(kugelLicht);
+const flammen = [];
+for (const f of feld.feuer) f.traverse(o => { if (o.isMesh && o.geometry.type === 'ConeGeometry') flammen.push([o, Math.random() * 10]); });
+
+// Nachbearbeitung
+const vs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const komp = new T.EffectComposer(r, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }));
+komp.addPass(new T.RenderPass(s, cam));
+komp.addPass(new T.OutputPass());
+const unschaerfe = (rx, ry) => new T.ShaderPass({
+  uniforms: { tDiffuse: { value: null }, aufl: { value: new T.Vector2(1, 1) }, richtung: { value: new T.Vector2(rx, ry) }, fokus: { value: 0.5 }, breite: { value: 0.3 }, staerke: { value: 1.6 } },
+  vertexShader: vs,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 aufl, richtung; uniform float fokus, breite, staerke; varying vec2 vUv;
+  void main(){ float d = abs(vUv.y - fokus); float b = smoothstep(breite, breite + 0.28, d) * staerke; vec4 s = vec4(0.0); float w = 0.0;
+    for (int i = -6; i <= 6; i++) { float f = float(i); float g = exp(-f * f / 14.0); s += texture2D(tDiffuse, vUv + richtung * f * b / aufl) * g; w += g; }
+    gl_FragColor = s / w; }`,
+});
+const tsH = unschaerfe(1, 0), tsV = unschaerfe(0, 1);
+komp.addPass(tsH); komp.addPass(tsV);
+const abschluss = new T.ShaderPass({
+  uniforms: { tDiffuse: { value: null }, aufl: { value: new T.Vector2(1, 1) }, zeit: { value: 0 } },
+  vertexShader: vs,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 aufl; uniform float zeit; varying vec2 vUv;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(l), c, 0.8);
+    c *= mix(vec3(0.93, 0.98, 1.03), vec3(1.04, 1.0, 0.93), smoothstep(0.05, 0.6, l));
+    c = (c - 0.5) * 1.07 + 0.5 + vec3(0.008, 0.01, 0.012);
+    vec2 v = (vUv - 0.5) * vec2(1.05, 1.2); c *= clamp(1.0 - dot(v, v) * 0.6, 0.0, 1.0);
+    c += (hash(vUv * aufl + fract(zeit)) - 0.5) * 0.03;
+    gl_FragColor = vec4(c, 1.0); }`,
+});
+komp.addPass(abschluss);
+
+const ui = document.createElement('canvas'); ui.id = 'ui'; document.body.appendChild(ui);
+const g2 = ui.getContext('2d');
+function groesse() {
+  const w = innerWidth, h = innerHeight;
+  r.setSize(w, h, false); komp.setSize(w, h); komp.setPixelRatio(dpr);
+  for (const p of [tsH, tsV, abschluss]) p.uniforms.aufl.value.set(w * dpr, h * dpr);
+  cam.aspect = w / h;
+  ui.width = w * dpr; ui.height = h * dpr; g2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Hochkant: weiter weg, damit das Raster ganz zu sehen ist
+  ANSICHTEN.spiel.dist = w / h < 1 ? 21.9 * Math.min(2.1, 1.25 / (w / h)) : 21.9 * Math.max(1, 1.5 / (w / h));
+}
+addEventListener('resize', groesse); groesse();
+kam.dist = kamZiel.dist = ANSICHTEN.spiel.dist;
+
+// Steuerung
+const zeiger = new Map(); let pinch = 0;
+r.domElement.addEventListener('pointerdown', e => { zeiger.set(e.pointerId, [e.clientX, e.clientY]); r.domElement.setPointerCapture(e.pointerId); });
+r.domElement.addEventListener('pointermove', e => {
+  const alt = zeiger.get(e.pointerId); if (!alt) return;
+  const neu = [e.clientX, e.clientY]; zeiger.set(e.pointerId, neu);
+  if (zeiger.size === 2) {
+    const [a, b] = [...zeiger.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) kamZiel.dist = Math.min(40, Math.max(5, kamZiel.dist * pinch / d));
+    pinch = d; return;
+  }
+  kamZiel.gier -= (neu[0] - alt[0]) * 0.005;
+  kamZiel.nick = Math.min(1.35, Math.max(0.2, kamZiel.nick + (neu[1] - alt[1]) * 0.004));
+});
+const los = e => { zeiger.delete(e.pointerId); if (zeiger.size < 2) pinch = 0; };
+r.domElement.addEventListener('pointerup', los); r.domElement.addEventListener('pointercancel', los);
+r.domElement.addEventListener('wheel', e => { e.preventDefault(); kamZiel.dist = Math.min(40, Math.max(5, kamZiel.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+const ansicht = n => { const a = ANSICHTEN[n]; kamZiel = { ...a, ziel: a.ziel.clone() }; };
+document.getElementById('b-spiel').onclick = () => ansicht('spiel');
+document.getElementById('b-nah').onclick = () => ansicht('nah');
+let pause = false;
+document.getElementById('b-pause').onclick = e => { pause = !pause; e.target.textContent = pause ? 'Weiter' : 'Pause'; };
+
+// Schleife
+const uhr = new T.Timer(); uhr.connect?.(document); let zeit = 0;
+const tmp = new T.Vector3();
+function zeichnen() {
+  uhr.update(); const dt = Math.min(0.05, uhr.getDelta());
+  if (!pause) zeit += dt;
+  const k = 1 - Math.exp(-dt * 6);
+  kam.gier += (kamZiel.gier - kam.gier) * k; kam.nick += (kamZiel.nick - kam.nick) * k; kam.dist += (kamZiel.dist - kam.dist) * k; kam.fov += (kamZiel.fov - kam.fov) * k;
+  kam.ziel.lerp(kamZiel.ziel, k);
+  kameraSetzen();
+  s.fog.near = kam.dist + 4; s.fog.far = kam.dist + 36;
+  if (!pause) for (const u of figuren) u.f.mixer.update(dt);
+  s.updateMatrixWorld();
+  // Schuss im Takt der Animation
+  const a = sch.aktion, phase = a ? a.time / a.getClip().duration : 0;
+  const sichtbar = phase > 0.12 && phase < 0.2;
+  const muendung = lauf ? lauf.localToWorld(tmp.set(0, 0.32, 0)).clone() : new T.Vector3();
+  for (const b of blitz) { b.visible = sichtbar; b.position.copy(muendung); }
+  blitzLicht.position.copy(muendung); blitzLicht.intensity = sichtbar ? 6 : 0;
+  const [tx, tz] = weltPos(1, 1), ziel = new T.Vector3(tx, 1.1, tz), rich = ziel.clone().sub(muendung).normalize();
+  const sp = Math.max(0, phase - 0.12) / 0.3; spur.visible = sp > 0 && sp < 1;
+  spur.position.copy(muendung).addScaledVector(rich, 1.1 + sp * ziel.distanceTo(muendung)); spur.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), rich);
+  // Feuerkugel
+  const [x1, z1] = weltPos(1, 1), [x2, z2] = weltPos(2, 4), fa = new T.Vector3(x1, 1.3, z1), fb = new T.Vector3(x2, 1.1, z2);
+  const fp = (zeit * 0.45) % 1;
+  kugeln.forEach((kk, i) => { const t = Math.max(0, fp - i * 0.035); kk.position.copy(fa).lerp(fb, t); kk.position.y += Math.sin(t * Math.PI) * 0.8; kk.visible = fp > 0.05 && fp < 0.97; });
+  kugelGlanz.position.copy(kugeln[0].position); kugelLicht.position.copy(kugeln[0].position); kugelGlanz.visible = kugeln[0].visible;
+  // Feuer, Nebel, Asche
+  for (const [o, ph] of flammen) { const f = 0.85 + Math.sin(zeit * 13 + ph) * 0.12 + Math.sin(zeit * 7.3 + ph * 2) * 0.08; o.scale.set(1, f, 1); }
+  for (const f of feld.feuer) f.userData.licht.intensity = 14 * (0.85 + Math.sin(zeit * 11 + f.position.x) * 0.1 + Math.sin(zeit * 5.7) * 0.05);
+  for (const n of feld.nebel.children) { n.position.x += n.userData.v * dt; n.material.rotation += n.userData.v * dt * 0.1; }
+  const ap = feld.asche.geometry.attributes.position;
+  if (!pause) { for (let i = 0; i < ap.count; i++) { let y = ap.getY(i) - dt * 0.18; if (y < 0) y += 7; ap.setY(i, y); ap.setX(i, ap.getX(i) + Math.sin(zeit + i) * dt * 0.05); } ap.needsUpdate = true; }
+  abschluss.uniforms.zeit.value = zeit;
+  komp.render();
+  // Lebensbalken
+  const w = innerWidth, h = innerHeight;
+  g2.clearRect(0, 0, w, h);
+  for (const u of figuren) {
+    if (u.bank) continue;
+    const p = new T.Vector3(); u.g.getWorldPosition(p); p.y += 2.15; p.project(cam);
+    if (p.z > 1) continue;
+    const x = (p.x * 0.5 + 0.5) * w, y = (-p.y * 0.5 + 0.5) * h, bw = Math.max(30, Math.min(56, 900 / kam.dist));
+    g2.fillStyle = 'rgba(12,12,12,0.78)'; g2.fillRect(x - bw / 2 - 1, y - 1, bw + 2, 8);
+    g2.fillStyle = u.team === 'a' ? '#d9d0bd' : '#a2483b'; g2.fillRect(x - bw / 2, y, bw * u.hp, 4);
+    g2.fillStyle = '#7f95a0'; g2.fillRect(x - bw / 2, y + 5, bw * u.mana, 1.5);
+    if (u.stern > 1) for (let i = 0; i < u.stern; i++) { g2.fillStyle = u.team === 'a' ? '#d9d0bd' : '#c98a5a'; g2.save(); g2.translate(x - (u.stern - 1) * 5 + i * 10, y - 6); g2.rotate(Math.PI / 4); g2.fillRect(-2.5, -2.5, 5, 5); g2.restore(); }
+  }
+  requestAnimationFrame(zeichnen);
+}
+document.getElementById('laden').remove();
+document.getElementById('leiste').hidden = false; document.getElementById('hinweis').hidden = false;
+requestAnimationFrame(zeichnen);
+window.fertig = true;
+</script>
+</body>
+</html>

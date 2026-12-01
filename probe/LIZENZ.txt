@@ -1,0 +1,3 @@
+Figuren-Grundmodelle: Quaternius (quaternius.com), Lizenz CC0 1.0 (gemeinfrei).
+three.js: MIT-Lizenz, siehe Kopfzeile in drei.js.
+Ausrüstung, Gelände und Effekte sind eigener Code.
