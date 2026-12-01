@@ -1,14 +1,14 @@
 // Oberfläche: Anmelden, Menü, Spiel mit HUD, Ahnenhain. Die Regeln stehen in logik.js.
-import { VERSION } from './config.js?v=0.2.1';
-import * as server from './server.js?v=0.2.1';
-import { Zeichner } from './zeichnen.js?v=0.2.1';
+import { VERSION } from './config.js?v=0.2.2';
+import * as server from './server.js?v=0.2.2';
+import { Zeichner } from './zeichnen.js?v=0.2.2';
 import {
   neuerLauf, schritt, info, anwenden, GEBAEUDE, BAU_REIHE, AUFGABEN, RES, RES_NAME, ESSEN, ertragVon, nachbarBonus,
   lichtenPruefen, bauenPruefen, ausbauPruefen, kostenNeu, kostenLichten, arbeitsplaetze, wohnplaetze, gelaendeName,
   neubeginnMoeglich, erbeVon, NEUBEGINN_AB, MAX_STUFE,
-} from './logik.js?v=0.2.1';
-import { AHNEN, kostenVon, kaufen, neueMeta } from './meta.js?v=0.2.1';
-import { laden, Speicher } from './speicher.js?v=0.2.1';
+} from './logik.js?v=0.2.2';
+import { AHNEN, kostenVon, kaufen, neueMeta } from './meta.js?v=0.2.2';
+import { laden, Speicher } from './speicher.js?v=0.2.2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,6 +18,10 @@ const prozent = n => Math.round(n * 100) + ' %';
 const istTouch = () => matchMedia('(pointer: coarse)').matches;
 const ICON = { holz: 'holz', acker: 'nahrung', huette: 'haus', stein: 'stein', steg: 'fisch', laterne: 'laterne', lager: 'lager', schrein: 'schrein', feuer: 'feuer' };
 const kostenText = k => Object.entries(k).map(([r, v]) => `${zahl(v)} ${RES_NAME[r]}`).join(' · ');
+const RES_ICON = { holz: 'holz', stein: 'stein', nahrung: 'nahrung', licht: 'licht' };
+// Kosten als kleine Symbole mit Zahl; fehlt etwas, wird die Zahl rot
+const kostenHtml = (k, vorrat) => Object.entries(k).map(([r, v]) =>
+  `<span class="kost${vorrat && vorrat[r] < v ? ' fehlt' : ''}" title="${zahl(v)} ${RES_NAME[r]}"><svg class="res-${r}"><use href="#i-${RES_ICON[r]}"/></svg>${zahl(v)}</span>`).join('');
 
 const zeichner = new Zeichner($('welt'));
 let ich = null, stand = null, speicher = null, demo = null;
@@ -37,7 +41,7 @@ function zeige(name) {
     zeichner.einpassen(istTouch() ? { oben: 150, unten: 230, seite: 10 } : { oben: 150, unten: 170, seite: 60 });
     letzteMeldung = stand.lauf.logN;
     endeGezeigt = false;
-    modus = null; hover = -1; markiert = -1; auswahl = -1;
+    modus = null; hover = -1; markiert = -1; auswahl = -1; menueOffen = false;
     bauleisteBauen();
   } else if (demo) {
     zeichner.setzen(demo);
@@ -232,17 +236,42 @@ function endeZeigen(z) {
 }
 
 // ---------- Bauleiste ----------
-function werkzeuge(z) { return ['lichten', ...BAU_REIHE.filter(t => z.frei.includes(t))]; }
+function gebaeudeFrei(z) { return BAU_REIHE.filter(t => z.frei.includes(t)); }
+const AUF_TEXT = { wiese: 'Wiese', wald: 'Wald', fels: 'Fels', wasser: 'Wasser' };
+let menueOffen = false;
 function bauleisteBauen() {
   const z = stand.lauf;
-  $('bauleiste').innerHTML = werkzeuge(z).map((id, k) => {
-    const name = id === 'lichten' ? 'Licht' : GEBAEUDE[id].name, icon = id === 'lichten' ? 'licht' : ICON[id];
-    return `<button class="bau-knopf" data-w="${id}" title="${esc(id === 'lichten' ? 'Hol ein Feld am Rand aus dem Nebel.' : GEBAEUDE[id].text)}"><span class="taste">${k + 1}</span><svg><use href="#i-${icon}"/></svg><span class="name">${name}</span><span class="preis"></span></button>`;
-  }).join('');
+  $('bauleiste').innerHTML = `
+    <button class="bau-knopf zauber-licht" data-w="lichten" title="Hol ein Feld am Rand aus dem Nebel (Taste 1)"><svg><use href="#i-licht"/></svg><span class="name">Licht</span><span class="preis"></span></button>
+    <button class="bau-knopf" data-w="menue" title="Gebäude bauen (Taste B)" ${gebaeudeFrei(z).length ? '' : 'hidden'}><svg><use href="#i-bauen"/></svg><span class="name">Bauen</span><span class="preis gewaehlt"></span></button>`;
+  $('baumenue').innerHTML = `<div class="baumenue-kopf"><h3>Bauen</h3><button class="schliessen" data-zu aria-label="Schließen">×</button></div>
+    <div class="baumenue-raster">${gebaeudeFrei(z).map((t, k) => {
+      const g = GEBAEUDE[t];
+      return `<button class="bau-karte" data-typ="${t}"><span class="taste">${k + 1}</span>
+        <span class="bau-bild"><svg><use href="#i-${ICON[t]}"/></svg></span>
+        <span class="bau-text"><b>${esc(g.name)}</b><small>auf ${g.auf.map(a => AUF_TEXT[a]).join(', ')}</small><span class="was">${esc(kurzText(t))}</span></span>
+        <span class="bau-kosten"></span></button>`;
+    }).join('')}</div>`;
   bauleisteFrei = z.frei.length;
 }
+// Was ein Gebäude bringt, in wenigen Worten
+function kurzText(t) {
+  return { holz: 'Holz, mehr mit Wald daneben', acker: 'Nahrung, mehr am Wasser', huette: 'Wohnplätze für 3 Leute', stein: 'Stein, mehr mit Fels daneben', steg: 'Nahrung aus dem Wasser', laterne: 'Licht zum Lichten', lager: 'Größere Vorräte', schrein: 'Alle Gebäude +10 %' }[t];
+}
 let bauleisteFrei = 0;
-$('bauleiste').onclick = e => { const b = e.target.closest('[data-w]'); if (b) werkzeugWaehlen(b.dataset.w); };
+$('bauleiste').onclick = e => {
+  const b = e.target.closest('[data-w]');
+  if (!b) return;
+  if (b.dataset.w === 'menue') { menueOffen = !menueOffen; if (menueOffen) modus = null; }
+  else { menueOffen = false; werkzeugWaehlen('lichten'); }
+  hudZeit = 0;
+};
+$('baumenue').onclick = e => {
+  if (e.target.closest('[data-zu]')) { menueOffen = false; return; }
+  const b = e.target.closest('[data-typ]');
+  if (b) { werkzeugWaehlen(b.dataset.typ); menueOffen = false; }
+  hudZeit = 0;
+};
 function werkzeugWaehlen(id) {
   const neu = id === 'lichten' ? { art: 'lichten' } : { art: 'bauen', typ: id };
   modus = modus && modus.art === neu.art && modus.typ === neu.typ ? null : neu;
@@ -298,6 +327,7 @@ canvas.addEventListener('wheel', e => {
 function tippen(e) {
   const z = stand.lauf;
   if (!z || z.ende) return;
+  if (menueOffen) { menueOffen = false; return; }
   const i = zeichner.feldUnter(e.clientX, e.clientY);
   zeiger = { x: e.clientX, y: e.clientY };
   const touch = e.pointerType !== 'mouse';
@@ -326,10 +356,12 @@ addEventListener('keydown', e => {
   if (schirm !== 'spiel' || e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
   const z = stand.lauf;
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= 9) { const w = werkzeuge(z)[n - 1]; if (w) { werkzeugWaehlen(w); e.preventDefault(); } return; }
+  if (menueOffen && n >= 1 && n <= 9) { const t = gebaeudeFrei(z)[n - 1]; if (t) { werkzeugWaehlen(t); menueOffen = false; e.preventDefault(); } return; }
+  if (n === 1) { menueOffen = false; werkzeugWaehlen('lichten'); e.preventDefault(); return; }
+  if ((e.key === 'b' || e.key === 'B' || n === 2) && gebaeudeFrei(z).length) { menueOffen = !menueOffen; if (menueOffen) modus = null; e.preventDefault(); return; }
   if (e.key === 'Escape') {
     if (dialogOffen()) return;
-    if (modus || auswahl >= 0 || markiert >= 0) { modus = null; auswahl = -1; markiert = -1; } else $('d-pause').showModal();
+    if (menueOffen || modus || auswahl >= 0 || markiert >= 0) { menueOffen = false; modus = null; auswahl = -1; markiert = -1; } else $('d-pause').showModal();
   }
 });
 $('k-menue').onclick = () => $('d-pause').showModal();
@@ -367,13 +399,30 @@ function hudAktualisieren(z, jetzt) {
   // Bauleiste
   if (bauleisteFrei !== z.frei.length) bauleisteBauen();
   const aufgabe = AUFGABEN[z.aufgabe];
-  document.querySelectorAll('.bau-knopf').forEach(b => {
-    const id = b.dataset.w, k = id === 'lichten' ? { licht: kostenLichten(z) } : kostenNeu(z, id);
-    b.querySelector('.preis').textContent = kostenText(k);
-    b.classList.toggle('aktiv', modus && (modus.art === 'lichten' ? id === 'lichten' : modus.typ === id));
+  const lk = { licht: kostenLichten(z) };
+  const lichtKnopf = document.querySelector('.bau-knopf[data-w=lichten]'), bauKnopf = document.querySelector('.bau-knopf[data-w=menue]');
+  const lp = lichtKnopf.querySelector('.preis'), lh = kostenHtml(lk, z.vorrat);
+  if (lp._html !== lh) { lp.innerHTML = lh; lp._html = lh; }
+  lichtKnopf.classList.toggle('aktiv', modus?.art === 'lichten');
+  lichtKnopf.classList.toggle('arm', z.vorrat.licht < lk.licht);
+  lichtKnopf.classList.toggle('zeigen', aufgabe?.id === 'lichten' && !modus);
+  const bauAufgabe = aufgabe && GEBAEUDE[aufgabe.id] ? aufgabe.id : null;
+  bauKnopf.hidden = !gebaeudeFrei(z).length;
+  bauKnopf.classList.toggle('aktiv', menueOffen || modus?.art === 'bauen');
+  bauKnopf.classList.toggle('zeigen', !!bauAufgabe && !menueOffen && modus?.typ !== bauAufgabe);
+  const gw = bauKnopf.querySelector('.gewaehlt'), gwt = modus?.art === 'bauen' ? GEBAEUDE[modus.typ].name : '';
+  if (gw.textContent !== gwt) gw.textContent = gwt;
+  $('baumenue').hidden = !menueOffen;
+  if (menueOffen) document.querySelectorAll('.bau-karte').forEach(b => {
+    const t = b.dataset.typ, k = kostenNeu(z, t), el = b.querySelector('.bau-kosten'), h = kostenHtml(k, z.vorrat);
+    if (el._html !== h) { el.innerHTML = h; el._html = h; }
     b.classList.toggle('arm', !Object.entries(k).every(([rr, v]) => z.vorrat[rr] >= v));
-    b.classList.toggle('zeigen', !!aufgabe && aufgabe.id === id && !modus);
+    b.classList.toggle('zeigen', bauAufgabe === t);
   });
+  // Hinweis, solange ein Werkzeug aktiv ist
+  const hw = $('werkzeug-hinweis'), ht = modus ? (modus.art === 'lichten' ? 'Licht: Klicke auf ein leuchtend umrandetes Nebelfeld' : `${GEBAEUDE[modus.typ].name}: Klicke auf ein leuchtend umrandetes Feld`) + (istTouch() ? '' : ' · Esc bricht ab') : '';
+  if (hw.textContent !== ht) hw.textContent = ht;
+  hw.hidden = !modus;
   // Aufgabe
   const ak = $('aufgabe');
   if (aufgabe) {
@@ -447,8 +496,8 @@ function feldInfo(z, I, arb) {
     const name = modus.art === 'lichten' ? 'Lichten' : GEBAEUDE[modus.typ].name;
     if (vorschau.ok) {
       const bonus = modus.art === 'bauen' ? bonusText(z, i, modus.typ) : '';
-      extra = `<div class="zauber">${esc(name)} · ${esc(kostenText(vorschau.kosten))}${bonus ? `<br>${esc(bonus)}` : ''}${istTouch() && markiert === i ? '<br>Nochmal tippen zum Bestätigen' : ''}</div>`;
-    } else extra = `<div class="zauber nein">${esc(vorschau.grund || '')}</div>`;
+      extra = `<div class="zauber"><span class="zeile-kosten">${esc(name)} ${kostenHtml(vorschau.kosten)}</span>${bonus ? `<br>${esc(bonus)}` : ''}${istTouch() && markiert === i ? '<br>Nochmal tippen zum Bestätigen' : ''}</div>`;
+    } else extra = `<div class="zauber nein">${esc(vorschau.grund || '')}${vorschau.kosten ? `<span class="zeile-kosten">${kostenHtml(vorschau.kosten, z.vorrat)}</span>` : ''}</div>`;
   }
   box.innerHTML = `<div class="titel">${esc(titel)}</div>${zeilen.map(t => `<div class="zeile">${esc(t)}</div>`).join('')}${extra}`;
   box.hidden = false;
@@ -494,7 +543,7 @@ function gebaeudeKarte(z, I, arb) {
     <p class="text">${esc(g.text)}</p>
     ${zeilen.join('')}
     ${teile.length ? `<p class="teile">${esc(teile.join(' · '))}</p>` : ''}
-    ${f.stufe < MAX_STUFE ? `<button class="knopf ${p.ok ? 'haupt' : 'zweit'} breit" id="ausbau-knopf" ${p.ok ? '' : 'disabled'}>Ausbauen: ${esc(nach)}</button><p class="kosten">${p.kosten ? esc(kostenText(p.kosten)) : esc(p.grund || '')}</p>` : '<p class="kosten">Ganz ausgebaut.</p>'}`;
+    ${f.stufe < MAX_STUFE ? `<button class="knopf ${p.ok ? 'haupt' : 'zweit'} breit" id="ausbau-knopf" ${p.ok ? '' : 'disabled'}>Ausbauen: ${esc(nach)}</button><p class="kosten">${p.kosten ? kostenHtml(p.kosten, z.vorrat) : esc(p.grund || '')}</p>` : '<p class="kosten">Ganz ausgebaut.</p>'}`;
   if (k._html !== html) {
     k.innerHTML = html; k._html = html;
     k.querySelector('.schliessen').onclick = () => { auswahl = -1; };

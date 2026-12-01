@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#151A1B">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=0.2.1">
+  <link rel="stylesheet" href="css/stil.css?v=0.2.2">
 </head>
 <body>
   <canvas id="welt" aria-label="Die Insel"></canvas>
@@ -30,6 +30,7 @@
       <symbol id="i-laterne" viewBox="0 0 24 24"><rect x="11" y="9" width="2" height="13" rx="1"/><rect x="7" y="2.5" width="10" height="2" rx="1"/><path d="M8.5 5h7l-1 6h-5z" opacity=".75"/><circle cx="12" cy="8" r="1.8"/></symbol>
       <symbol id="i-lager" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v11H3z" opacity=".7"/><rect x="8" y="12" width="8" height="8" rx="1"/><path d="M8 12l8 8M16 12l-8 8" stroke="#1A1F20" stroke-width="1.2"/></symbol>
       <symbol id="i-schrein" viewBox="0 0 24 24"><rect x="5" y="17" width="14" height="4" rx="1" opacity=".75"/><rect x="8" y="11" width="8" height="6" rx="1"/><circle cx="12" cy="6.5" r="3"/></symbol>
+      <symbol id="i-bauen" viewBox="0 0 24 24"><path d="M13.5 3.5l3 3-2 2 5.5 5.5-2.5 2.5-5.5-5.5-2 2-3-3z" opacity=".8"/><path d="M9 11.5l3.5 3.5-7 7L2 18.5z"/></symbol>
       <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.5"/><rect x="13.5" y="5" width="4" height="14" rx="1.5"/></symbol>
       <symbol id="i-spielen" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
       <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2.2" rx="1.1"/><rect x="4" y="11" width="16" height="2.2" rx="1.1"/><rect x="4" y="16" width="16" height="2.2" rx="1.1"/></symbol>
@@ -104,7 +105,11 @@
     <div class="gebaeude-karte karte" id="gebaeude-karte" hidden></div>
     <div class="hud-unten">
       <ul class="meldungen" id="meldungen" aria-live="polite"></ul>
-      <div class="bauleiste" id="bauleiste" role="toolbar" aria-label="Bauen"></div>
+      <div class="mitte-unten">
+        <div class="baumenue karte" id="baumenue" hidden></div>
+        <div class="werkzeug-hinweis" id="werkzeug-hinweis" hidden></div>
+        <div class="bauleiste" id="bauleiste" role="toolbar" aria-label="Licht und Bauen"></div>
+      </div>
       <div class="ziel karte" id="ziel"></div>
     </div>
   </section>
@@ -154,12 +159,12 @@
       </ul>
       <p>Deine Leute verteilen sich von selbst auf die Arbeit, zuerst aufs Essen. Neue Leute kommen, solange Platz und Nahrung da ist.</p>
       <p><b>Ziel:</b> die ganze Insel aus dem Nebel holen. Ab 30 % kannst du einen <b>Neubeginn</b> machen: Die Insel fängt neu an, und du bekommst <b>Erbe</b> für dauerhafte Stärken im Ahnenhain.</p>
-      <p class="tasten">Tasten: <kbd>1</kbd>–<kbd>9</kbd> Licht und Gebäude · <kbd>Esc</kbd> oder Rechtsklick abbrechen · mit <kbd>Umschalt</kbd> bleibt ein Werkzeug aktiv · Mausrad zoomt, Ziehen verschiebt.</p>
+      <p class="tasten">Tasten: <kbd>1</kbd> Licht · <kbd>B</kbd> Bauen, darin <kbd>1</kbd>–<kbd>8</kbd> · <kbd>Esc</kbd> oder Rechtsklick abbrechen · mit <kbd>Umschalt</kbd> bleibt ein Werkzeug aktiv · Mausrad zoomt, Ziehen verschiebt.</p>
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
   </dialog>
 
-  <script src="vendor/supabase.js?v=0.2.1"></script>
-  <script type="module" src="js/app.js?v=0.2.1"></script>
+  <script src="vendor/supabase.js?v=0.2.2"></script>
+  <script type="module" src="js/app.js?v=0.2.2"></script>
 </body>
 </html>

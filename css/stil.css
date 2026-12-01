@@ -204,34 +204,68 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
 }
 .hud-unten > * { pointer-events: auto; }
 
+.mitte-unten { display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none !important; }
+.mitte-unten > * { pointer-events: auto; }
 .bauleiste {
-  display: flex; gap: 4px; padding: 6px;
+  display: flex; gap: 6px; padding: 6px;
   background: var(--flaeche); border: 1px solid var(--linie); border-radius: 24px;
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   box-shadow: var(--schatten);
-  max-width: calc(100vw - 28px); overflow-x: auto; scrollbar-width: none;
 }
 .bau-knopf {
-  position: relative; flex: none;
-  width: 92px; padding: 10px 6px 8px;
-  display: grid; justify-items: center; gap: 2px;
-  font: 600 13px var(--schrift); color: var(--text);
+  position: relative;
+  min-width: 108px; padding: 10px 14px 9px;
+  display: grid; justify-items: center; gap: 3px;
+  font: 600 14px var(--schrift); color: var(--text);
   background: none; border: 1px solid transparent; border-radius: 18px; cursor: pointer;
   transition: background .15s, border-color .15s;
 }
-.bau-knopf svg { width: 26px; height: 26px; color: var(--text-2); transition: color .15s; }
-.bau-knopf[data-w="lichten"] svg { color: var(--gold); }
+.bau-knopf svg { width: 28px; height: 28px; color: var(--text-2); transition: color .15s; }
+.bau-knopf.zauber-licht svg { color: var(--gold); filter: drop-shadow(0 0 6px rgba(235, 199, 126, .5)); }
 .bau-knopf:hover { background: rgba(255, 255, 255, .05); }
-.bau-knopf .name { white-space: nowrap; }
-.bau-knopf .preis { font-size: 11px; line-height: 1.25; color: var(--gold); text-align: center; font-variant-numeric: tabular-nums; min-height: 2.5em; }
-.bau-knopf .taste { position: absolute; top: 6px; left: 9px; font-size: 10px; color: var(--text-3); }
+.bau-knopf .preis { font-size: 12px; color: var(--text-2); min-height: 1.3em; display: flex; gap: 8px; justify-content: center; }
+.bau-knopf .gewaehlt { color: var(--gold); }
 .bau-knopf.aktiv { background: var(--flaeche-aktiv); border-color: rgba(235, 199, 126, .55); }
 .bau-knopf.aktiv svg { color: var(--gold); }
-.bau-knopf.arm .preis { color: var(--text-3); }
 .bau-knopf.arm svg { opacity: .5; }
 /* Hinweis der Aufgabe: nur ein pulsierender Punkt, damit es nicht wie „ausgewählt“ aussieht */
-.bau-knopf.zeigen::after { content: ''; position: absolute; top: 7px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(235, 199, 126, .6); animation: zeigen 1.6s ease-out infinite; }
+.bau-knopf.zeigen::after, .bau-karte.zeigen::after { content: ''; position: absolute; top: 8px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(235, 199, 126, .6); animation: zeigen 1.6s ease-out infinite; }
 @keyframes zeigen { 70% { box-shadow: 0 0 0 7px rgba(235, 199, 126, 0); } 100% { box-shadow: 0 0 0 0 rgba(235, 199, 126, 0); } }
+
+/* Kosten mit Symbolen */
+.kost { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.kost svg { width: 15px; height: 15px; flex: none; }
+.kost.fehlt { color: var(--rose); }
+.res-holz { color: var(--holz); } .res-stein { color: var(--stein); } .res-nahrung { color: var(--nahrung); } .res-licht { color: var(--gold); }
+.zeile-kosten { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.feld-info .zauber.nein .zeile-kosten { display: flex; margin-top: 4px; }
+
+.werkzeug-hinweis { font-size: 13px; color: var(--text); padding: 7px 14px; border-radius: 999px; background: var(--flaeche-hoch); border: 1px solid rgba(235, 199, 126, .4); }
+
+.baumenue { width: min(640px, calc(100vw - 28px)); padding: 14px; border-radius: 24px; }
+.baumenue-kopf { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 10px; }
+.baumenue-kopf h3 { font-size: 22px; }
+.baumenue-kopf .schliessen { position: static; }
+.baumenue-raster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.bau-karte {
+  position: relative; display: grid; grid-template-columns: 46px 1fr; grid-template-rows: auto auto; gap: 2px 12px; align-items: center;
+  text-align: left; padding: 10px 12px; border-radius: 16px; cursor: pointer;
+  color: var(--text); background: rgba(255, 255, 255, .035); border: 1px solid var(--linie);
+  font: 400 14px var(--schrift); transition: background .15s, border-color .15s;
+}
+.bau-karte:hover { background: rgba(255, 255, 255, .07); border-color: var(--linie-stark); }
+.bau-karte .taste { position: absolute; top: 7px; right: 10px; font-size: 10px; color: var(--text-3); }
+.bau-karte.zeigen .taste { display: none; }
+.bau-bild { grid-row: 1 / 3; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(235, 199, 126, .1); }
+.bau-bild svg { width: 26px; height: 26px; color: var(--gold); }
+.bau-text { display: grid; gap: 1px; }
+.bau-text b { font-weight: 700; font-size: 15px; }
+.bau-text small { font-size: 12px; color: var(--text-3); }
+.bau-text .was { font-size: 12.5px; color: var(--text-2); }
+.bau-kosten { grid-column: 2; display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; margin-top: 3px; }
+.bau-karte.arm { opacity: .75; }
+.bau-karte.arm .bau-bild { background: rgba(255, 255, 255, .05); }
+.bau-karte.arm .bau-bild svg { color: var(--text-3); }
 
 .ziel { justify-self: end; width: 260px; padding: 16px 16px 14px; }
 .ziel h3 { font-size: 21px; }
@@ -361,11 +395,14 @@ input:focus { border-color: var(--gold-tief); background: rgba(255, 255, 255, .0
   .hud-unten { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .meldungen { max-width: none; }
   .meldungen li:nth-last-child(n + 3) { display: none; }
-  .bauleiste { order: 3; border-radius: 20px; padding: 5px; }
-  .bau-knopf { width: 76px; padding: 7px 2px 5px; font-size: 11px; }
-  .bau-knopf svg { width: 22px; height: 22px; }
-  .bau-knopf .taste { display: none; }
-  .bau-knopf .preis { font-size: 10px; }
+  .mitte-unten { order: 3; align-items: stretch; }
+  .bauleiste { border-radius: 20px; padding: 5px; justify-content: center; }
+  .bau-knopf { flex: 1; min-width: 0; padding: 8px 4px 6px; font-size: 13px; }
+  .bau-knopf svg { width: 24px; height: 24px; }
+  .baumenue { width: auto; max-height: 52vh; overflow-y: auto; padding: 10px; }
+  .baumenue-raster { grid-template-columns: 1fr; }
+  .bau-karte .taste { display: none; }
+  .werkzeug-hinweis { text-align: center; }
   .ziel { order: 2; width: auto; justify-self: stretch; padding: 10px 14px; border-radius: 18px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
   .ziel h3 { font-size: 16px; }
   .ziel p { display: none; }

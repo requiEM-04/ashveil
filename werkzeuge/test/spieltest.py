@@ -60,7 +60,7 @@ async def main():
         # Spiel: geführter Beginn
         await pg.click('#m-neu'); await pg.wait_for_selector('#s-spiel:not([hidden])')
         pruefe('Lichte den Nebel' in await pg.inner_text('#aufgabe'), 'Erste Aufgabe: Lichte den Nebel')
-        pruefe(await pg.eval_on_selector_all('.bau-knopf', 'els => els.length') == 1, 'Am Anfang nur das Licht in der Leiste')
+        pruefe(await pg.is_visible('.bau-knopf[data-w=lichten]') and await pg.is_hidden('.bau-knopf[data-w=menue]'), 'Am Anfang nur das Licht, noch kein Bauen')
         t0 = await pg.evaluate('wisp.stand.lauf.t'); await pg.wait_for_timeout(1200); t1 = await pg.evaluate('wisp.stand.lauf.t')
         pruefe(t1 > t0, f'Zeit läuft ({t0:.1f} → {t1:.1f})')
         # Licht auf den Wald im ersten Ring und ein zweites Feld
@@ -76,10 +76,15 @@ async def main():
         await feld_klicken(pg, zweites)
         await pg.wait_for_timeout(500)
         pruefe('Holz schlagen' in await pg.inner_text('#aufgabe'), 'Zweite Aufgabe nach zwei Feldern')
-        pruefe(await pg.is_visible('.bau-knopf[data-w=holz]'), 'Holzfäller freigeschaltet')
+        pruefe(await pg.is_visible('.bau-knopf[data-w=menue]'), 'Bauen-Knopf erscheint')
         await pg.keyboard.press('Escape')
-        # Holzfäller bauen mit Vorschau
-        await pg.click('.bau-knopf[data-w=holz]')
+        # Holzfäller im Baumenü wählen und mit Vorschau bauen
+        await pg.click('.bau-knopf[data-w=menue]')
+        await pg.wait_for_selector('#baumenue:not([hidden])')
+        pruefe(await pg.is_visible('.bau-karte[data-typ=holz]') and await pg.eval_on_selector('.bau-karte[data-typ=holz] .bau-kosten', 'e => !!e.querySelector("svg.res-holz")'), 'Baumenü zeigt Holzfäller mit Holz-Symbol bei den Kosten')
+        await pg.screenshot(path=f'{BILDER}/w3_baumenue.png')
+        await pg.click('.bau-karte[data-typ=holz]'); await pg.wait_for_timeout(200)
+        pruefe(await pg.is_hidden('#baumenue') and await pg.is_visible('#werkzeug-hinweis'), 'Menü schließt, Hinweis zum Platzieren erscheint')
         xy = await pg.evaluate(f"(() => {{ const z = wisp.zeichner; const [x, y] = z.feldMitte({wald}); return z.schirm(x, y); }})()")
         await pg.mouse.move(xy[0] + 3, xy[1] + 3); await pg.wait_for_timeout(250)
         info = await pg.inner_text('#feld-info')
@@ -138,7 +143,9 @@ async def main():
         await pg.screenshot(path=f'{BILDER}/w7_ahnen.png')
         await pg.click('#a-insel'); await pg.wait_for_selector('#s-spiel:not([hidden])')
         pruefe(await pg.evaluate('wisp.stand.lauf.eff.prod') > 1.1, 'Neue Insel mit dauerhaftem Bonus')
-        pruefe(await pg.is_hidden('#aufgabe') and await pg.eval_on_selector_all('.bau-knopf', 'els => els.length') == 9, 'Zweite Insel ohne Anleitung, alles frei')
+        await pg.keyboard.press('b'); await pg.wait_for_timeout(200)
+        pruefe(await pg.is_hidden('#aufgabe') and await pg.eval_on_selector_all('.bau-karte', 'els => els.length') == 8, 'Zweite Insel ohne Anleitung, alle Gebäude frei')
+        await pg.keyboard.press('Escape')
         await pg.wait_for_timeout(21000)
         # Neu laden: Sitzung bleibt, Stand kommt wieder
         await pg.reload(); await pg.wait_for_timeout(1200)
