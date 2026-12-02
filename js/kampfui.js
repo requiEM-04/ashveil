@@ -1,10 +1,10 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.2.1';
-import { kiZug } from './ki.js?v=2.2.1';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.2.1';
-import { bandeErzeugen } from './feldzug.js?v=2.2.1';
-import { portraet } from './zeichnen.js?v=2.2.1';
-import { $, esc, icon, werteHtml, rolleHtml, istTouch, toast, titel } from './oberflaeche.js?v=2.2.1';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.3.0';
+import { kiZug } from './ki.js?v=2.3.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.3.0';
+import { bandeErzeugen } from './feldzug.js?v=2.3.0';
+import { portraet } from './zeichnen.js?v=2.3.0';
+import { $, esc, icon, werteHtml, rolleHtml, istTouch, toast, titel } from './oberflaeche.js?v=2.3.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -186,7 +186,7 @@ function aktionenMalen() {
     bewegen: !z.bewegt, rennen: frei, nah: frei && g.nahZiele(f).length > 0, fern: frei && g.fernZiele(f).length > 0,
     faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: frei, fertig: true,
   };
-  const gasKnoepfe = modus === 'faehigkeit' && (f.def.faehigkeit.wahl || (f.unter === 'gasabteilung' && f.def.faehigkeit.art.startsWith('gas')))
+  const gasKnoepfe = modus === 'faehigkeit' && (f.def.faehigkeit.wahl || (f.unter === 'baphomet' && f.def.faehigkeit.art.startsWith('gas')))
     ? `<span class="segment" style="margin-left:6px">${Object.entries(GAS).map(([k, v]) => `<button data-gas="${k}" class="${gasWahl === k ? 'an' : ''}">${esc(v.name)}</button>`).join('')}</span>` : '';
   box.innerHTML = AKTIONEN.map(([id, name, ic, taste]) => `<button class="aktion${modus === id ? ' an' : ''}${id === 'fertig' ? ' fertig' : ''}" data-aktion="${id}" ${geht[id] ? '' : 'disabled'} title="${esc(name)} (${taste === '␣' ? 'Leertaste' : taste})">${icon(ic)}<span>${esc(name)}</span>${istTouch() || taste === '␣' ? '' : `<kbd>${taste}</kbd>`}</button>`).join('') + gasKnoepfe;
   box.querySelectorAll('[data-aktion]').forEach(b => b.onclick = () => aktion(b.dataset.aktion));

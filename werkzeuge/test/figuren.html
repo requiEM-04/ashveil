@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
 <script type="module">
 // Zeigt alle Charaktere nebeneinander (ohne Ausrüstung, mit ?ausr=empfohlen mit der empfohlenen) (zum Prüfen der Rüstkammer)
-import * as T from '../../vendor/drei.js?v=2.2.1';
-import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.2.1';
-import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.2.1';
+import * as T from '../../vendor/drei.js?v=2.3.0';
+import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.3.0';
+import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.3.0';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -18,7 +18,7 @@ const bs = new Bausatz();
 await bs.laden(['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'], '../../modelle/figuren/');
 const ober = q.get('o') ? q.get('o').split(',') : OBER_REIHE;
 const ids = q.get('id') ? q.get('id').split(',') : Object.values(CHARAKTERE).filter(c => ober.includes(c.ober)).map(c => c.id);
-const unterVon = { trommel: 'grenadiere', lazarus: 'lazarett', hallgrund: 'grube', atem: 'graufeld' };
+const unterVon = { kirche: 'katholisch', kalifat: 'grenzritter', freistaat: 'corpus', haeretiker: 'beelzebub' };
 const proReihe = +(q.get('n') || 8);
 const erde = new T.MeshStandardMaterial({ color: 0x3b352d, roughness: 1 });
 ids.forEach((id, i) => {

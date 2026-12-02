@@ -1,11 +1,11 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.2.1';
-import * as F from './feldzug.js?v=2.2.1';
-import { werteVon, KARTEN } from './regeln.js?v=2.2.1';
-import { textPruefen } from './filter.js?v=2.2.1';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.2.1';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.2.1';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.2.1';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.3.0';
+import * as F from './feldzug.js?v=2.3.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.3.0';
+import { textPruefen } from './filter.js?v=2.3.0';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.3.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.3.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.3.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -24,7 +24,7 @@ function neuZeigen() {
   if (neu.schritt === 0) {
     fl.innerHTML = `<div class="neu-kopf mitte"><h2>Wem folgst du ins Niemandsland?</h2><p>Jede Rubrik hat ihre eigene Geschichte und eine Regel, die für alle ihre Banden gilt.</p></div>
       <div class="banner-raster">${OBER_REIHE.map(o => `<button class="banner-karte" data-o="${o}" style="--farbe:${OBER[o].farbe}">
-        <div class="banner-bild" data-banner="${o}"><span class="banner-jahr">${OBER[o].jahr}</span></div>
+        <div class="banner-bild" data-banner="${o}">${OBER[o].jahr ? `<span class="banner-jahr">${OBER[o].jahr}</span>` : ''}</div>
         <div class="banner-text"><h3>${esc(OBER[o].name)}</h3>
         <p class="erzaehlung">${esc(OBER[o].text)}</p>
         <div class="regel"><b>${esc(OBER[o].regel.name)}</b><p>${esc(OBER[o].regel.text)}</p></div></div></button>`).join('')}</div>`;
@@ -94,7 +94,7 @@ function bannerSetzen(el, pfad, unter, farbe) {
   // Gemalte Banner gibt es nur für die Rubriken; Banden bekommen ihr Gruppenbild
   if (BANNER_DA.some(b => pfad.endsWith('/' + b + '.webp'))) bild.src = pfad + '?v=' + VERSION_BANNER; else malen();
 }
-const BANNER_DA = ['trommel', 'lazarus', 'hallgrund', 'atem'], VERSION_BANNER = 2;
+const BANNER_DA = ['kirche', 'kalifat', 'freistaat', 'haeretiker', 'katholisch', 'orthodox', 'protestanten', 'grenzritter', 'weisheit', 'waqf', 'corpus', 'ballisticum', 'recuperatoren', 'beelzebub', 'lilith', 'baphomet'], VERSION_BANNER = 3;
 const OBER_VON = u => UNTER[u].ober;
 function kaempferKarte(id, unter) {
   const d = CHARAKTERE[id], w = werteVon({ id, ausr: d.start }, unter);
@@ -763,7 +763,7 @@ export function ergebnisZeigen(bericht) {
     ${bericht.nochmal ? '<p class="fehler">Am Endgegner führt kein Weg vorbei. Ihr müsst es noch einmal versuchen.</p>' : ''}
     <div class="bericht">
       <div><h4>Beute</h4><ul><li><span>Sold und Beute</span><span>${taler(bericht.taler)}${bericht.blut ? ' ' + blut(bericht.blut) : ''}</span></li>${bericht.beute.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul></div>
-      ${bericht.verwundungen.length ? `<div><h4>Verwundungswürfe (2W6${zz.ober === 'lazarus' ? ', Feldscher +2' : ''})</h4><ul>${bericht.verwundungen.map(v => `<li><span>${esc(v.name)}: ${v.wuerfel.join(' + ')}${v.bonus ? (v.bonus > 0 ? ' + ' : ' − ') + Math.abs(v.bonus) : ''}</span><span>${folgeText(v)}</span></li>`).join('')}</ul></div>` : ''}
+      ${bericht.verwundungen.length ? `<div><h4>Verwundungswürfe (2W6${zz.ober === 'kalifat' ? ', Heilkunst +2' : ''})</h4><ul>${bericht.verwundungen.map(v => `<li><span>${esc(v.name)}: ${v.wuerfel.join(' + ')}${v.bonus ? (v.bonus > 0 ? ' + ' : ' − ') + Math.abs(v.bonus) : ''}</span><span>${folgeText(v)}</span></li>`).join('')}</ul></div>` : ''}
       ${bericht.auftraege?.length ? `<div><h4>Aufträge erfüllt</h4><ul>${bericht.auftraege.map(a => `<li><span>${esc(a.name)}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul></div>` : ''}
       ${bericht.ruf ? `<div><h4>Ruf</h4><ul><li><span>${esc(titelVon(bericht.ruf.stufe))}, Stufe ${bericht.ruf.stufe}</span><span>+${bericht.rufXp}</span></li>${(bericht.aufstiege || []).map(a => `<li class="ruf-auf"><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul><span class="ruf-balken"><i style="width:${bericht.ruf.stufe >= MAX_STUFE ? 100 : Math.round(bericht.ruf.xp / rufBedarf(bericht.ruf.stufe) * 100)}%"></i></span></div>` : ''}
       ${bericht.xp.length ? `<div><h4>Erfahrung</h4><ul>${bericht.xp.map(x => `<li><span>${esc(x.name)}</span><span>+${x.xp}</span></li>`).join('')}</ul></div>` : ''}

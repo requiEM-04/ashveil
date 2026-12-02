@@ -68,7 +68,7 @@ body.deck .nebel { opacity: 1; background: linear-gradient(90deg, rgba(14, 16, 1
 .papier { background: var(--nebel); display: flex; flex-direction: column; }
 .papier::before {
   content: ''; position: absolute; inset: -40px; z-index: 0; pointer-events: none;
-  background: url('../bilder/karte-niemandsland-klein.webp') center/cover;
+  background: url('../bilder/weltkarte-klein.webp') center/cover;
   filter: grayscale(.75) brightness(.24) blur(14px);
 }
 .papier > * { position: relative; z-index: 1; }
@@ -289,7 +289,7 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 
 /* ---------- Welt ---------- */
 .welt-flaeche { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; padding: 18px; }
-.weltkarte { position: relative; align-self: center; border-radius: var(--r); overflow: hidden; box-shadow: var(--schatten); max-height: 100%; aspect-ratio: 1672 / 941; justify-self: center; width: 100%; }
+.weltkarte { position: relative; align-self: center; border-radius: var(--r); overflow: hidden; box-shadow: var(--schatten); max-height: 100%; aspect-ratio: 16 / 9; justify-self: center; width: 100%; }
 .weltkarte img { width: 100%; height: 100%; display: block; object-fit: cover; filter: sepia(.15) saturate(.85) brightness(.92); }
 .marke {
   position: absolute; transform: translate(-50%, -50%); cursor: pointer;
@@ -522,7 +522,7 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 
 /* ---------- Feldzugkarte ---------- */
 .feldzug-flaeche { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px; }
-.feldzug-karte { position: relative; border-radius: var(--r); overflow: hidden; box-shadow: var(--schatten); background: url('../bilder/karte-niemandsland.webp') center/cover; }
+.feldzug-karte { position: relative; border-radius: var(--r); overflow: hidden; box-shadow: var(--schatten); background: url('../bilder/weltkarte.webp') center/cover; }
 .feldzug-karte::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(20, 18, 14, .28), rgba(20, 18, 14, .72)); pointer-events: none; }
 .feldzug-karte svg.wege { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 .knoten {
@@ -696,3 +696,8 @@ img { -webkit-user-drag: none; }
 /* Keine sichtbaren Scrollleisten (Scrollen geht weiter mit Rad, Wischen und Tasten); nur der Ruf-Pfad behält eine dünne */
 *:not(.ruf-pfad) { scrollbar-width: none; }
 *:not(.ruf-pfad)::-webkit-scrollbar { display: none; }
+
+/* Banden auf der Weltseite mit ihrem Bild */
+.unter-liste .regel.mit-bild { display: grid; grid-template-columns: 72px 1fr; column-gap: 14px; align-content: start; }
+.unter-liste .regel.mit-bild .unter-bild { grid-row: 1 / span 2; width: 72px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; filter: saturate(.85); }
+.unter-liste .regel.mit-bild b, .unter-liste .regel.mit-bild p { grid-column: 2; }

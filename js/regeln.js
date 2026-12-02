@@ -1,8 +1,8 @@
 // Kampfregeln: Hexfeld mit Gelände, abwechselnde Aktivierung, Bewegen + eine Aktion, 2W6-Proben,
 // Schaden, Zustände, Gas und die Regeln der Rubriken. Alles deterministisch über einen Zufallsstand.
 // Die Oberfläche liest this.ereignisse und spielt sie ab.
-import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.2.1';
-import { zufall } from './hex.js?v=2.2.1';
+import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.3.0';
+import { zufall } from './hex.js?v=2.3.0';
 
 export const SPALTEN = 9, REIHEN = 10, ZIEL = 7;
 export const GELAENDE = {
@@ -17,7 +17,7 @@ export const GELAENDE = {
   hoehe: { name: 'Anhöhe', kosten: 1, hoch: true, text: 'Hinauf kostet 1 Bewegung extra. Von oben schießt man mit +1 Würfel, wer von unten schießt, mit −1. Versperrt die Sicht zwischen zwei Feldern darunter.' },
 };
 export const frei = typ => !GELAENDE[typ].blockiert;
-export const GAS = { chlor: { name: 'Chlor', farbe: '#B9B24A' }, senf: { name: 'Senfgas', farbe: '#9A7A3A' }, traenen: { name: 'Tränengas', farbe: '#A9B3A8' } };
+export const GAS = { chlor: { name: 'Schwefel', farbe: '#9AA04A' }, senf: { name: 'Ätzdunst', farbe: '#7A6A3A' }, traenen: { name: 'Blenddunst', farbe: '#A9B3A8' } };
 
 // ---------- Hex-Mathematik (Reihen versetzt, ungerade Reihen nach rechts) ----------
 const N_GERADE = [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]];
@@ -68,7 +68,7 @@ export function werteVon(m, unter) {
   const d = CHARAKTERE[m.id], w = { ...d.werte };
   for (const [s, v] of Object.entries(m.stufen || {})) w[s] = (w[s] || 0) + v;
   for (const [s, v] of Object.entries(m.narben || {})) w[s] = (w[s] || 0) + v;
-  const flags = { gasimmun: d.ober === 'atem', seucheimmun: unter === 'kordon', brandimmun: unter === 'schmelze' };
+  const flags = { gasimmun: d.ober === 'haeretiker' || unter === 'weisheit', seucheimmun: unter === 'beelzebub' || unter === 'weisheit', brandimmun: unter === 'ballisticum' };
   for (const id of Object.values(m.ausr || {})) {
     const i = AUSRUESTUNG[id]; if (!i) continue;
     if (i.platz !== 'nah' && i.platz !== 'fern' && i.platz !== 'hilfs') { w.ruest += i.ruest || 0; w.wille += i.wille || 0; w.bew += i.bew || 0; }
@@ -76,14 +76,12 @@ export function werteVon(m, unter) {
     if (i.gasimmun) flags.gasimmun = true;
     if (i.seucheimmun) flags.seucheimmun = true;
   }
-  if (unter === 'husaren') { w.bew += 1; w.nah += 1; w.leben += 1; }
-  if (unter === 'taube') w.wille += 2;
-  if (unter === 'lazarett') w.leben += 1;
-  if (unter === 'grube' && d.rolle !== 'hauptmann') w.leben += 2;
-  if (unter === 'schmelze') w.bew -= 1;
-  if (unter === 'inkasso') w.leben += 1;
-  if (unter === 'chor') w.leben += 1;
-  if (unter === 'graufeld') w.leben += 1;
+  if (unter === 'katholisch') { w.bew += 1; w.nah += 1; }
+    if (unter === 'grenzritter') { w.bew += 2; w.nah += 1; w.leben += 1; }
+  if (unter === 'weisheit') w.wille += 1;
+  if (unter === 'waqf') w.leben += 3;
+  if (unter === 'corpus' && d.rolle !== 'hauptmann') { w.leben += 2; w.wille -= 1; }
+  if (unter === 'ballisticum') w.bew -= 1;
   w.bew = Math.max(2, w.bew); w.ruest = Math.max(0, w.ruest);
   return { ...w, ...flags };
 }
@@ -308,12 +306,12 @@ export class Gefecht {
     this.log({ art: 'aktiv', n: f.n });
     // Zustände zu Beginn
     const feld = this.feld(f.c, f.r);
-    if (feld.gas) { this.gasWirkt(f, feld.gas); if (f.unter === 'graufeld') this.heilen(f, 3); }
+    if (feld.gas) this.gasWirkt(f, feld.gas);
     if (!f.nieder && f.z.brand > 0) { f.z.brand--; this.schaden(f, 2, { quelle: 'brand', ohneRuestung: true }); }
     if (!f.nieder && f.z.glimmen > 0) { f.z.glimmen = 0; this.schaden(f, 1, { quelle: 'brand', ohneRuestung: true }); }
     if (!f.nieder && f.z.blutung > 0) { f.z.blutung--; this.schaden(f, 1, { quelle: 'blutung', ohneRuestung: true }); }
     if (!f.nieder && f.z.seuche > 0) { f.z.seuche--; this.schaden(f, 1, { quelle: 'seuche', ohneRuestung: true }); }
-    if (!f.nieder && f.ober === 'lazarus' && f.leben * 2 <= f.max) this.heilen(f, 1);
+    if (!f.nieder && f.ober === 'kalifat' && f.leben * 2 <= f.max) this.heilen(f, 2);
     if (f.nieder || this.ende) { this.beenden(f); return true; }
     if (f.z.genietet > 0) { f.z.genietet--; this.zustand.bewegt = true; this.log({ art: 'text', n: f.n, text: 'festgenietet' }); }
     if (f.z.verwirrt > 0) { f.z.verwirrt--; this.zustand.aktion = true; this.log({ art: 'text', n: f.n, text: 'eingeschüchtert' }); }
@@ -397,7 +395,6 @@ export class Gefecht {
   inDeckung(ziel, c1, r1) {
     const feld = this.feld(ziel.c, ziel.r);
     if (GELAENDE[feld.typ].deckung || ziel.z.deckung) return true;
-    if (feld.gas && ziel.unter === 'graufeld') return true;
     for (const [x, y] of linie(c1, r1, ziel.c, ziel.r)) { const f = this.feld(x, y); if (f && abstand(x, y, ziel.c, ziel.r) === 1 && GELAENDE[f.typ].deckung) return true; }
     return false;
   }
@@ -405,7 +402,7 @@ export class Gefecht {
   // ---------- Proben ----------
   probeWerte(f, ziel, art, opt = {}) {
     const von = opt.von || [f.c, f.r];
-    let wuerfel = (opt.wuerfel || 0) + f.buff.alle - (f.z.seuche > 0 ? 1 : 0) - (f.z.traenen ? 1 : 0);
+    let wuerfel = (opt.wuerfel || 0) + f.buff.alle - (f.z.traenen ? 1 : 0);
     const gruende = [];
     if (art === 'nah') {
       const wf = waffeNah(f);
@@ -413,10 +410,10 @@ export class Gefecht {
       const zw = f.ausr.zweit && AUSRUESTUNG[f.ausr.zweit];
       if (zw?.wuerfelNah) { wuerfel++; gruende.push('Zweitwaffe +1'); }
       if (ziel.z.wall) { wuerfel--; gruende.push('Bajonettwall −1'); }
-      if (opt.sturm) { const s = f.unter === 'husaren' ? 2 : 1; wuerfel += s; gruende.push(`Sturmangriff +${s}`); }
-      if (f.unter === 'taube') { wuerfel++; gruende.push('Taub +1'); }
+      if (opt.sturm) { const s = f.unter === 'katholisch' ? 2 : 1; wuerfel += s; gruende.push(`Sturmangriff +${s}`); }
+      if (f.unter === 'orthodox') { wuerfel++; gruende.push('Schweigegelübde +1'); }
       if (f.buff.nah) gruende.push(`Sturmmarsch +${f.buff.nah}`);
-      if (f.unter === 'inkasso' && ziel.leben < ziel.max) { wuerfel++; gruende.push('Eintreiben +1'); }
+      if (f.unter === 'recuperatoren' && ziel.leben < ziel.max) { wuerfel++; gruende.push('Plündern +1'); }
       if (this.istHoch(ziel.c, ziel.r) && !this.istHoch(von[0], von[1])) { wuerfel--; gruende.push('Bergauf −1'); }
       return { wuerfel, bonus: f.w.nah, gruende };
     }
@@ -425,9 +422,9 @@ export class Gefecht {
     if (wf?.wuerfel) gruende.push(`${wf.name} +${wf.wuerfel}`);
     if (f.buff.fern) gruende.push('Feuer frei +1');
     if (this.inDeckung(ziel, von[0], von[1])) { wuerfel--; gruende.push('Deckung −1'); }
-    if (f.unter === 'grenadiere' && this.freunde(f).some(g => abstand(g.c, g.r, von[0], von[1]) === 1 && waffeFern(g))) { wuerfel++; gruende.push('Linienfeuer +1'); }
+    if (f.unter === 'protestanten' && this.freunde(f).some(g => abstand(g.c, g.r, von[0], von[1]) === 1 && waffeFern(g))) { wuerfel++; gruende.push('Gemeinsame Salve +1'); }
     if (f.buff.alle) gruende.push('Segen +1');
-    if (f.unter === 'inkasso' && ziel.leben < ziel.max) { wuerfel++; gruende.push('Eintreiben +1'); }
+    if (f.unter === 'recuperatoren' && ziel.leben < ziel.max) { wuerfel++; gruende.push('Plündern +1'); }
     const obenIch = this.istHoch(von[0], von[1]), obenZiel = this.istHoch(ziel.c, ziel.r);
     if (obenIch && !obenZiel) { wuerfel++; gruende.push('Anhöhe +1'); }
     if (obenZiel && !obenIch) { wuerfel--; gruende.push('Bergauf −1'); }
@@ -443,7 +440,7 @@ export class Gefecht {
     return { w, behalten, summe: a + b, bonus, ziel: ZIEL, erfolg: !patzer && a + b + bonus >= ZIEL, krit, patzer };
   }
   willensprobe(f, mod = 0) {
-    if (f.unter === 'taube') return true;
+    if (f.unter === 'orthodox') return true;
     const laterne = this.freunde(f).some(g => g.ausr.zweit === 'laterne' && abstand(g.c, g.r, f.c, f.r) === 1) ? 1 : 0;
     const w = this.wurf(0, f.w.wille + f.buff.wille + laterne + mod);
     this.log({ art: 'wurf', n: f.n, probe: 'Wille', ...w });
@@ -460,7 +457,7 @@ export class Gefecht {
   }
   vorschau(f, ziel, art, opt = {}) {
     const p = this.probeWerte(f, ziel, art, opt), wf = art === 'nah' ? waffeNah(f) : (opt.waffe || waffeFern(f));
-    const roh = (wf?.schaden || 2) + (opt.schaden || 0) + (f.unter === 'inkasso' && ziel.leben < ziel.max ? 1 : 0), pb = opt.ohneRuestung ? 99 : (wf?.panzerbrechend || 0);
+    const roh = (wf?.schaden || 2) + (opt.schaden || 0) + (f.unter === 'recuperatoren' && ziel.leben < ziel.max ? 1 : 0), pb = opt.ohneRuestung ? 99 : (wf?.panzerbrechend || 0);
     return { chance: chance(p.wuerfel, p.bonus), wuerfel: p.wuerfel, bonus: p.bonus, gruende: p.gruende, schaden: Math.max(1, roh - Math.max(0, ziel.w.ruest + (ziel.z.wall ? 1 : 0) - pb)) };
   }
   angriff(f, ziel, art, opt = {}) {
@@ -468,20 +465,20 @@ export class Gefecht {
     const w = this.wurf(p.wuerfel, p.bonus);
     this.log({ art: 'angriff', n: f.n, an: ziel.n, nah: art === 'nah', waffe: wf?.id, ...w, gruende: p.gruende, chance: chance(p.wuerfel, p.bonus) });
     if (!w.erfolg) return { treffer: false };
-    const roh = (wf?.schaden || 2) + (opt.schaden || 0) + (w.krit ? 2 : 0) + (f.unter === 'inkasso' && ziel.leben < ziel.max ? 1 : 0);
+    const roh = (wf?.schaden || 2) + (opt.schaden || 0) + (w.krit ? 2 : 0) + (f.unter === 'recuperatoren' && ziel.leben < ziel.max ? 1 : 0);
     const pb = opt.ohneRuestung ? 99 : (wf?.panzerbrechend || 0);
     this.schaden(ziel, roh, { quelle: art, von: f, panzerbrechend: pb, krit: w.krit, opt });
     // Wirkungen von Waffe und Rubrik
     {
       if (wf?.blutung && !ziel.nieder) ziel.z.blutung = Math.max(ziel.z.blutung, 2);
-      if (!ziel.nieder && ziel.unter !== 'schmelze') {
+      if (!ziel.nieder && ziel.unter !== 'ballisticum') {
         const brand = wf?.brand ? 2 : (art === 'nah' && f.ausr.zweit === 'fackel') ? 1 : 0;
         if (brand) { ziel.z.brand = Math.max(ziel.z.brand, brand); this.log({ art: 'zustand', n: ziel.n, z: 'brand' }); }
-        else if (art === 'nah' && f.unter === 'schmelze') { ziel.z.glimmen = 1; this.log({ art: 'zustand', n: ziel.n, z: 'brand' }); }
+        else if (art === 'fern' && f.unter === 'ballisticum') { ziel.z.glimmen = 1; this.log({ art: 'zustand', n: ziel.n, z: 'brand' }); }
       }
-      if (f.unter === 'kordon' && !ziel.w.seucheimmun && !ziel.nieder) { ziel.z.seuche = Math.max(ziel.z.seuche, 3); this.log({ art: 'zustand', n: ziel.n, z: 'seuche' }); }
+      if (f.unter === 'beelzebub' && !ziel.w.seucheimmun && !ziel.nieder) { ziel.z.seuche = Math.max(ziel.z.seuche, 2); this.log({ art: 'zustand', n: ziel.n, z: 'seuche' }); }
       if (wf?.gas) this.gasLegen([[ziel.c, ziel.r]], 'chlor', f.team, 1);
-      if (art === 'nah' && f.unter === 'aderlass' && !f.nieder) this.heilen(f, 1);
+      if (art === 'nah' && f.unter === 'lilith' && !f.nieder) this.heilen(f, 2);
     }
     return { treffer: true, krit: w.krit };
   }
@@ -529,16 +526,16 @@ export class Gefecht {
     return v;
   }
   niederstrecken(f, von) {
-    // Der Takt
-    if (f.ober === 'trommel' && f.unter !== 'taube' && !f.taktGenutzt && !f.keinAufstehen && this.freunde(f).some(g => g.def.takt)) {
+    // Standhaft (Kirche)
+    if (f.ober === 'kirche' && f.unter !== 'orthodox' && !f.taktGenutzt && !f.keinAufstehen && this.freunde(f).some(g => g.def.takt)) {
       f.taktGenutzt = true;
-      this.log({ art: 'text', n: f.n, text: 'Der Takt …' });
+      this.log({ art: 'text', n: f.n, text: 'Standhaft …' });
       if (this.willensprobe(f)) { f.leben = 1; this.log({ art: 'takt', n: f.n }); return; }
     }
     f.leben = 0; f.nieder = true;
     if (von) von.stat.nieder++;
     this.niedergegangen = this.niedergegangen || { a: 0, b: 0 }; this.niedergegangen[f.team]++;
-    if (von && von.ober === 'hallgrund') this.beute[von.team].taler += 15;
+    if (von && von.ober === 'freistaat') this.beute[von.team].taler += 15;
     // Getragene Kisten fallen in den Schlamm
     if (f.kristalle) {
       const plaetze = [[f.c, f.r], ...nachbarn(f.c, f.r)].filter(([x, y]) => frei(this.feld(x, y).typ) && !this.feld(x, y).kristall);
@@ -547,7 +544,6 @@ export class Gefecht {
       f.kristalle = 0;
     }
     this.log({ art: 'nieder', n: f.n, von: von?.n });
-    if (f.unter === 'chor') this.gasLegen([[f.c, f.r], ...nachbarn(f.c, f.r)], 'chlor', f.team, 2);
     if (this.aktiv === f && !this.inLaufen) { /* Aktivierung endet über aktivieren/aufrufer */ }
   }
   gasWirkt(f, gas) {
@@ -558,9 +554,8 @@ export class Gefecht {
   }
   gasLegen(felder, art, team, runden = 2) {
     const bande = this.banden[team];
-    if (bande.unter === 'graufeld') runden++;
     const gelegt = [];
-    for (const [c, r] of felder) { const f = this.feld(c, r); if (!f || f.typ === 'wand') continue; f.gas = { art, runden, team, stark: bande.unter === 'gasabteilung' ? this.runde : 0 }; gelegt.push([c, r]); }
+    for (const [c, r] of felder) { const f = this.feld(c, r); if (!f || f.typ === 'wand') continue; f.gas = { art, runden, team, stark: bande.unter === 'baphomet' ? this.runde : 0 }; gelegt.push([c, r]); }
     this.log({ art: 'gas', felder: gelegt, gas: art });
   }
 
@@ -646,7 +641,7 @@ export class Gefecht {
       }
       case 'flaeche_brand': {
         const [c, r] = ziel;
-        for (const [x, y] of rund(c, r)) { const g = this.figurAuf(x, y); if (g) { this.schaden(g, 3, { quelle: 'brand', von: f }); if (!g.nieder && g.unter !== 'schmelze') { g.z.brand = 2; this.log({ art: 'zustand', n: g.n, z: 'brand' }); } } }
+        for (const [x, y] of rund(c, r)) { const g = this.figurAuf(x, y); if (g) { this.schaden(g, 3, { quelle: 'brand', von: f }); if (!g.nieder && g.unter !== 'ballisticum') { g.z.brand = 2; this.log({ art: 'zustand', n: g.n, z: 'brand' }); } } }
         this.log({ art: 'feuer', felder: rund(c, r).filter(([x, y]) => imFeld(x, y)) });
         break;
       }
@@ -654,12 +649,12 @@ export class Gefecht {
       case 'antreiben': ziel.aktiviert = false; this.log({ art: 'text', n: ziel.n, text: 'angetrieben' }); break;
       case 'wirbel': for (const g of this.nahZiele(f)) this.schaden(g, fa.wert || 4, { quelle: 'magie', von: f }); this.log({ art: 'wirbel', n: f.n }); break;
       case 'nieten': { const t = this.angriff(f, ziel, 'fern'); if (t.treffer && !ziel.nieder) { ziel.z.genietet = 1; this.log({ art: 'zustand', n: ziel.n, z: 'genietet' }); } break; }
-      case 'pfaenden': ziel.faehigkeitFrei = false; ziel.hilfsFrei = false; this.beute[f.team].taler += 20; this.log({ art: 'zustand', n: ziel.n, z: 'gepfaendet' }); break;
+      case 'pfaenden': ziel.faehigkeitFrei = false; ziel.hilfsFrei = false; this.beute[f.team].taler += fa.taler ?? 20; this.log({ art: 'zustand', n: ziel.n, z: 'gepfaendet' }); break;
       case 'schuss_nah': this.angriff(f, ziel, 'fern', { wuerfel: 2 }); break;
       case 'stehlen': { const t = this.nahkampf(f, ziel); if (t.treffer && ziel.hilfsFrei) { ziel.hilfsFrei = false; this.beute[f.team].taler += 20; this.log({ art: 'zustand', n: ziel.n, z: 'bestohlen' }); } break; }
       case 'segen': for (const g of [f, ...this.freunde(f)]) if (abstand(g.c, g.r, f.c, f.r) <= 2) { this.heilen(g, fa.wert || 3); g.buff.alle = 1; } break;
-      case 'gas_um': this.gasLegen(nachbarn(f.c, f.r), (fa.wahl || f.unter === 'gasabteilung') && GAS[opt.gas] ? opt.gas : 'chlor', f.team); break;
-      case 'gas_feld': { const [c, r] = ziel; this.gasLegen(rund(c, r).filter(([x, y]) => imFeld(x, y)), (fa.wahl || f.unter === 'gasabteilung') && GAS[opt.gas] ? opt.gas : 'chlor', f.team); break; }
+      case 'gas_um': this.gasLegen(nachbarn(f.c, f.r), (fa.wahl || f.unter === 'baphomet') && GAS[opt.gas] ? opt.gas : 'chlor', f.team); break;
+      case 'gas_feld': { const [c, r] = ziel; this.gasLegen(rund(c, r).filter(([x, y]) => imFeld(x, y)), (fa.wahl || f.unter === 'baphomet') && GAS[opt.gas] ? opt.gas : 'chlor', f.team); break; }
       case 'doppel': { this.nahkampf(f, ziel); const z2 = ziel.nieder ? this.nahZiele(f)[0] : ziel; if (z2 && !f.nieder) this.nahkampf(f, z2); break; }
       case 'hieb_plus': this.nahkampf(f, ziel, { wuerfel: 1, schaden: 1 }); break;
     }

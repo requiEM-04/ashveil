@@ -1,22 +1,22 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.2.1';
-import { figurBacken, statischBacken } from './backen.js?v=2.2.1';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.2.1';
+import * as T from '../vendor/drei.js?v=2.3.0';
+import { figurBacken, statischBacken } from './backen.js?v=2.3.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.3.0';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // ---------- Farben ----------
 export const PALETTEN = {
-  trommel: { fleck: '#5d5634', russ: '#2e2a26', haut: '#767a70', haar: '#3a332c', haarGrau: '#8f8b84', auge: '#151413', eisen: '#7f807c', eisenDunkel: '#45464a', dunkel: '#222223', messing: '#8e7a4e', stoff: '#3d4658', stoff2: '#b6b0a0', leder: '#3e3127', akzent: '#6b2a23', glas: '#1d2222', knochen: '#cfc6b3', holz: '#4a3a2c', leiche: '#8c9496' },
-  lazarus: { fleck: '#5d5634', russ: '#2e2a26', haut: '#9a8a78', haar: '#2e2722', haarGrau: '#8a847c', auge: '#141312', eisen: '#7a7a76', eisenDunkel: '#3e3e3e', dunkel: '#1f1d1c', messing: '#7e6a45', stoff: '#2b2927', stoff2: '#b5ad99', leder: '#4b3a2b', akzent: '#5e1f1a', glas: '#2a2420', knochen: '#d2c9b6', holz: '#46382b', leiche: '#8c9496' },
-  hallgrund: { fleck: '#5d5634', russ: '#2e2a26', haut: '#86735f', haar: '#2b2622', haarGrau: '#878079', auge: '#131212', eisen: '#6f6c67', eisenDunkel: '#3a3835', dunkel: '#1e1d1c', messing: '#9a7d4a', stoff: '#3b3630', stoff2: '#6f665a', leder: '#4a3a2c', akzent: '#7a4a2a', glas: '#1f2526', knochen: '#cdc3ae', holz: '#4c3c2d', leiche: '#8c9496' },
-  atem: { fleck: '#6e6430', russ: '#2e2a26', haut: '#8e8676', haar: '#2a2621', haarGrau: '#878278', auge: '#121211', eisen: '#75776f', eisenDunkel: '#3d3f39', dunkel: '#22231f', messing: '#8a7a48', stoff: '#5a5641', stoff2: '#857c62', leder: '#4a3d2c', akzent: '#a8913a', glas: '#3a3418', knochen: '#cec4ae', holz: '#4a3d2e', leiche: '#8c9496' },
+  kirche: { fleck: '#5d5634', russ: '#2e2a26', haut: '#8a8070', haar: '#3a332c', haarGrau: '#8f8b84', auge: '#151413', eisen: '#80817c', eisenDunkel: '#45464a', dunkel: '#1e1d1f', messing: '#a08a50', stoff: '#2e2c30', stoff2: '#b9b2a2', leder: '#3e3127', akzent: '#7a1f1c', glas: '#1d2222', knochen: '#cfc6b3', holz: '#4a3a2c', leiche: '#8c9496' },
+  kalifat: { fleck: '#6a5a3a', russ: '#2e2a26', haut: '#8a6e56', haar: '#231e1a', haarGrau: '#8a847c', auge: '#141312', eisen: '#86847c', eisenDunkel: '#4a4842', dunkel: '#232120', messing: '#a8894e', stoff: '#5a4c3c', stoff2: '#c2b49a', leder: '#4a3626', akzent: '#7a2a22', glas: '#2a2420', knochen: '#d2c9b6', holz: '#4e3c2a', leiche: '#8c9496' },
+  freistaat: { fleck: '#5d5634', russ: '#2e2a26', haut: '#86765f', haar: '#2b2622', haarGrau: '#878079', auge: '#131212', eisen: '#73716b', eisenDunkel: '#3a3835', dunkel: '#1e1d1c', messing: '#9a7d4a', stoff: '#3a4048', stoff2: '#8a8678', leder: '#4a3a2c', akzent: '#5a6e4a', glas: '#1f2526', knochen: '#cdc3ae', holz: '#4c3c2d', leiche: '#8c9496' },
+  haeretiker: { fleck: '#5a6430', russ: '#2e2a26', haut: '#8a857a', haar: '#2a2621', haarGrau: '#878278', auge: '#121211', eisen: '#6f716a', eisenDunkel: '#3a3c36', dunkel: '#1c1d1a', messing: '#8a7a48', stoff: '#34352e', stoff2: '#6e6a58', leder: '#3d3226', akzent: '#7a7a2a', glas: '#3a3418', knochen: '#cec4ae', holz: '#4a3d2e', leiche: '#8a9290' },
   rand: { dunkel: '#1d1c1b', stoff2: '#5b5544', eisenDunkel: '#3c3b38' },
 };
 const palette = new Map();
 function paletteVon(bande) {
   if (palette.has(bande)) return palette.get(bande);
-  const [ober, unter] = bande.split(':'), p = { ...(PALETTEN[ober] || PALETTEN.trommel) };
+  const [ober, unter] = bande.split(':'), p = { ...(PALETTEN[ober] || PALETTEN.kirche) };
   if (unter && UNTER[unter]?.akzent) p.akzent = UNTER[unter].akzent;
   palette.set(bande, p); return p;
 }
@@ -175,6 +175,42 @@ const KOPF = {
     for (let i = 0; i < 9; i++) {
       const a = i / 9 * Math.PI * 2;
       g.add(teil(kegel(0.02, 0.12 + (i % 2) * 0.06, 4), m('eisen'), [Math.sin(a) * 0.135, 0.31 + (i % 2) * 0.03, -0.03 + Math.cos(a) * 0.135], [Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25]));
+    }
+    return g;
+  },
+  turban(m) { // gewickelter Turban mit Schmuckstein
+    const g = gruppe(teil(kugel(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m('stoff2'), [0, 0.25, -0.03], [0, 0, 0], [1.05, 0.85, 1.12]));
+    for (let i = 0; i < 4; i++) g.add(teil(new T.TorusGeometry(0.15 - i * 0.012, 0.03, 5, 14), m('stoff2'), [0, 0.2 + i * 0.035, -0.03], [Math.PI / 2 + (i % 2 ? 0.12 : -0.12), 0, 0], [1, 1.12, 1]));
+    g.add(teil(kugel(0.022, 6, 4), m('akzent'), [0, 0.26, 0.135]), teil(new T.TorusGeometry(0.026, 0.006, 4, 10), m('messing'), [0, 0.26, 0.13]));
+    return g;
+  },
+  spitzhelm(m) { // Spitzhelm mit Kettenbehang und Nasal
+    return gruppe(
+      teil(kegel(0.158, 0.24, 10), m('eisen'), [0, 0.33, -0.03], [0, 0, 0], [1, 1, 1.12]),
+      teil(zyl(0.16, 0.162, 0.06, 10), m('eisen'), [0, 0.2, -0.03], [0, 0, 0], [1, 1, 1.12]),
+      teil(zyl(0.015, 0.006, 0.08, 5), m('messing'), [0, 0.48, -0.03]),
+      teil(box(0.022, 0.1, 0.014), m('eisen'), [0, 0.15, 0.155]),
+      teil(zyl(0.165, 0.2, 0.17, 12, true, Math.PI * 0.62, Math.PI * 0.76), m('eisenDunkel', 'doppelt'), [0, 0.1, -0.035], [0, 0, 0], [1, 1, 1.1]),
+    );
+  },
+  heiligenschein(m) { // vergoldeter Ring hinter dem Kopf
+    return gruppe(teil(new T.TorusGeometry(0.2, 0.014, 5, 24), m('messing'), [0, 0.24, -0.17]), teil(new T.TorusGeometry(0.16, 0.005, 4, 24), m('messing'), [0, 0.24, -0.17]));
+  },
+  fliegen(m) { // kreisender Fliegenschwarm
+    const g = new T.Group();
+    for (let i = 0; i < 26; i++) {
+      const w = i * 2.39996, h = 0.05 + (i % 7) * 0.06, r = 0.2 + (i % 4) * 0.05;
+      const f = teil(kugel(0.02, 4, 3), m('dunkel'), [Math.cos(w) * r, h, Math.sin(w) * r - 0.03], [0, w, 0], [1.5, 0.8, 1]);
+      f.add(teil(box(0.05, 0.004, 0.02), m('glas'), [0, 0.012, 0]));
+      g.add(f);
+    }
+    return g;
+  },
+  hoernchen(m) { // kurze, nach hinten gebogene Hörner aus der Stirn
+    const g = new T.Group();
+    for (const s of [-1, 1]) {
+      g.add(teil(rohr([[s * 0.055, 0.19, 0.08], [s * 0.1, 0.25, 0.06], [s * 0.145, 0.29, 0.0], [s * 0.16, 0.27, -0.07]], 0.026, 8, 5), m('knochen')));
+      g.add(teil(kegel(0.022, 0.07, 5), m('knochen'), [s * 0.16, 0.25, -0.1], [-2.2, 0, 0]));
     }
     return g;
   },
@@ -642,6 +678,23 @@ const KOERPER = {
     f.an('LowerArmL', gruppe(teil(zyl(0.055, 0.05, 0.08, 7), m('stoff2'), [0, 0, 0], [0, 0, Math.PI / 2]), teil(zyl(0.052, 0.05, 0.05, 7), m('stoff2'), [0.08, 0, 0], [0.3, 0, Math.PI / 2])), V(0.06, 0, 0));
     f.an('UpperArmR', teil(zyl(0.065, 0.062, 0.07, 7), m('stoff2'), [0, 0, 0], [0, 0, Math.PI / 2]), V(-0.12, 0, 0));
   },
+  brustkreuz(m, f) { // Kreuz an einer Kette auf der oberen Brust
+    const c = f.pos('Chest'), y = c.y + 0.1, h = f.treffer(V(c.x, y, c.z + 0.5), V(c.x, y, c.z));
+    if (!h) return;
+    const g = gruppe(teil(box(0.024, 0.1, 0.012), m('messing'), [0, -0.01, 0]), teil(box(0.068, 0.022, 0.012), m('messing'), [0, 0.016, 0]));
+    g.quaternion.setFromUnitVectors(V(0, 0, 1), V(h.n.x, 0, h.n.z).normalize());
+    g.position.copy(h.p).addScaledVector(h.n, 0.045);
+    f.fest('Chest', g);
+  },
+  schaerpe(m, f) { // breite Schärpe um die Hüfte mit herabhängendem Ende
+    const { pts } = ringUm(f, f.pos('Hips'), f.pos('Abdomen'), 0.7, 22, 0.4);
+    if (pts.length < 10) return;
+    const mesh = new T.Mesh(bandGeo([...pts, pts[0]], 0.1, 0.034), m('akzent', 'doppelt'));
+    const g = new T.Group(); g.add(mesh);
+    const seite = pts.reduce((a, q) => (q.p.x > a.p.x ? q : a), pts[0]);
+    for (const [dx, dl] of [[0, 0.26], [0.035, 0.2]]) g.add(teil(box(0.07, dl, 0.012), m('akzent', 'doppelt'), [seite.p.x - 0.02 + dx, seite.p.y - dl / 2 - 0.02, seite.p.z + 0.03], [0, 0.9, 0.06]));
+    f.fest('Hips', g);
+  },
   nummer(m, f) {
     f.an('Chest', gruppe(
       teil(box(0.12, 0.08, 0.012), m('eisen'), [0, 0, 0]),
@@ -744,6 +797,14 @@ const WAFFE = {
     g.add(teil(kugel(0.04, 6, 4), glut('#ff6a1a', 2.5), [0, -0.27, 0.215]));
     const mk = new T.Object3D(); mk.name = 'glut'; mk.userData.farbe = '#ff7a2a'; mk.position.set(0, -0.27, 0.2); g.add(mk);
     return g;
+  },
+  kreuzstab(m) { // Pilgerstab mit Kreuz
+    return gruppe(
+      teil(zyl(0.02, 0.024, 1.7, 6), m('holz'), [0, 0, 0.3], [Math.PI / 2, 0, 0]),
+      teil(box(0.026, 0.026, 0.22), m('messing'), [0, 0, 1.24]),
+      teil(box(0.15, 0.026, 0.026), m('messing'), [0, 0, 1.27]),
+      teil(new T.TorusGeometry(0.03, 0.007, 4, 10), m('messing'), [0, 0, 1.12]),
+    );
   },
   stab(m) {
     return gruppe(
@@ -875,7 +936,7 @@ function slotVon(name) { const t = SLOT.exec(name); if (!t) return null; return 
 
 // rezept: { basis:'King', teile:{Body:'Swat',Legs:'King',...}, ohne:['Hair',...], kopf:['stahlteller','gasmaske'], koerper:[['mantel',{}],...], rechts:'gewehr', links:'rund', bande:'eisen', farben:{Swat:'stoff'} }
 export function figurBauen(bs, rz) {
-  const bande = rz.bande || 'trommel';
+  const bande = rz.bande || 'kirche';
   const m = (rolle, extra) => material(bande, rolle, extra);
   const basisG = bs.gltf[rz.basis];
   const wurzel = T.skelettKlonen(basisG.scene);
@@ -1064,12 +1125,12 @@ export function sockel(r, ringFarbe, erdeMat) {
 }
 
 // ---------- Rezept aus Charakter und Ausrüstung ----------
-const KOPF_BILD = { dreispitz: ['dreispitz'], grenadiermuetze: ['grenadiermuetze'], baerenfell: ['baerenfell'], pferdeschaedel: ['pferdeschaedel'], stahlhelm: ['stahlteller'], gasmaske: ['gasmaske'], schnabelmaske: ['pestmaske', 'krempenhut'], haube: ['haube'], zylinder: ['zylinder'], melone: ['melone'] };
-const HUT = new Set(['dreispitz', 'grenadiermuetze', 'baerenfell', 'pferdeschaedel', 'stahlteller', 'kammhelm', 'topfhelm', 'kessel', 'schaufelhelm', 'kapuze', 'kapuze_leder', 'kapuze_stoff', 'krempenhut', 'haube', 'zylinder', 'melone', 'schweisshelm', 'grubenlampe', 'schirmmuetze', 'dornenkrone']);
+const KOPF_BILD = { dreispitz: ['dreispitz'], grenadiermuetze: ['grenadiermuetze'], baerenfell: ['baerenfell'], pferdeschaedel: ['pferdeschaedel'], stahlhelm: ['stahlteller'], gasmaske: ['gasmaske'], schnabelmaske: ['pestmaske', 'krempenhut'], haube: ['haube'], zylinder: ['zylinder'], melone: ['melone'], topfhelm: ['topfhelm'], turban: ['turban'], spitzhelm: ['spitzhelm'], hoerner: ['hoerner'] };
+const HUT = new Set(['dreispitz', 'grenadiermuetze', 'baerenfell', 'pferdeschaedel', 'stahlteller', 'kammhelm', 'topfhelm', 'kessel', 'schaufelhelm', 'kapuze', 'kapuze_leder', 'kapuze_stoff', 'krempenhut', 'haube', 'zylinder', 'melone', 'schweisshelm', 'grubenlampe', 'schirmmuetze', 'dornenkrone', 'turban', 'spitzhelm']);
 const MASKE = new Set(['gasmaske', 'pestmaske', 'knochenmaske', 'schleier']);
 // Erkennungszeichen jeder Oberrubrik, immer sichtbar
-const ZEICHEN = { trommel: { kopf: ['augenschatten'], koerper: ['kreuzgurt'] }, lazarus: { kopf: [], koerper: ['verband', 'naehteGesicht'] }, hallgrund: { kopf: ['russ'], koerper: ['nummer'] }, atem: { kopf: ['gasmaske'], koerper: [] } };
-const KOERPER_BILD = { leder: [], kuerass: ['brustpanzer'], kesselblech: ['kesselblech'], grabenpanzer: ['brustpanzer', ['schulterplatten', {}]] };
+const ZEICHEN = { kirche: { kopf: [], koerper: ['brustkreuz'] }, kalifat: { kopf: [], koerper: ['schaerpe'] }, freistaat: { kopf: [], koerper: ['nummer'] }, haeretiker: { kopf: ['augenschatten'], koerper: [] } };
+const KOERPER_BILD = { leder: [], kettenhemd: [['mantel', { laenge: 0.42, rolle: 'eisenDunkel' }]], kuerass: ['brustpanzer'], kesselblech: ['kesselblech'], grabenpanzer: ['brustpanzer', ['schulterplatten', {}]] };
 const KANTE_Z = 0.11;
 // Werkzeuge mit Stiel und ihre Ruhehaltung in der rechten Hand (aus der Grundhaltung gemessen: Stiel nach unten, leicht nach vorn)
 const STIEL = new Set(['spitzhacke', 'axt', 'beil', 'keule', 'nagelkeule', 'streitkolben', 'dampfhammer', 'totschlaeger', 'flegel']);
@@ -1110,7 +1171,7 @@ export function rezeptVon(id, ausr = {}, unter) {
   const gewehr = rechts && GRIFF[rechts] === 'pistole';
   let seed = 0; for (const ch of id + unter) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   return {
-    schmutz: { art: { trommel: 'schimmel', lazarus: 'blut', hallgrund: 'russ', atem: 'gas' }[d.ober], seed },
+    schmutz: { art: { kirche: 'russ', kalifat: null, freistaat: 'russ', haeretiker: 'blut' }[d.ober], seed },
     basis: a.basis, teile: a.teile, ohne: a.ohne, farben: a.farben, kopf, koerper, rechts, links, haar: a.haar,
     bande: d.ober + ':' + unter, groesse: a.groesse || 1,
     anim: { idle: gewehr ? 'Idle_Gun' : d.rolle === 'mystiker' ? 'Idle' : 'Idle_Sword', nah: 'Sword_Slash', fern: 'Gun_Shoot', zauber: d.rolle === 'mystiker' || d.rolle === 'hauptmann' ? 'Interact' : 'Sword_Slash' },
@@ -1120,7 +1181,7 @@ export function rezeptVon(id, ausr = {}, unter) {
 
 // ---------- Einzelne Ausrüstungsteile als Modell (für Symbole im Inventar) ----------
 // Liefert null, wenn das Teil nur am Körper gebaut werden kann (Mäntel, Taschen); dann nimmt die Oberfläche ein Zeichen.
-export function teilModell(id, bande = 'hallgrund:grube') {
+export function teilModell(id, bande = 'freistaat:corpus') {
   const i = AUSRUESTUNG[id]; if (!i) return null;
   const m = (rolle, extra) => material(bande, rolle, extra);
   try {
@@ -1137,6 +1198,11 @@ export function teilModell(id, bande = 'hallgrund:grube') {
 
 // Teile, die am Körper anders gebaut werden, als Einzelstück
 const EINZEL = {
+  kettenhemd(m) {
+    const g = gruppe(teil(zyl(0.19, 0.24, 0.6, 12, true), m('eisenDunkel', 'doppelt'), [0, 0, 0]));
+    for (let i = 0; i < 7; i++) g.add(teil(new T.TorusGeometry(0.2 + i * 0.0065, 0.006, 3, 16), m('eisen'), [0, 0.26 - i * 0.085, 0], [Math.PI / 2, 0, 0]));
+    return g;
+  },
   ledermantel(m) {
     const g = gruppe(teil(zyl(0.17, 0.26, 0.62, 10, true, 0.5, Math.PI * 2 - 1.0), m('leder', 'doppelt'), [0, 0, 0]));
     g.add(teil(box(0.06, 0.3, 0.02), m('leder'), [-0.06, 0.16, 0.2], [0.15, 0, 0.25]), teil(box(0.06, 0.3, 0.02), m('leder'), [0.06, 0.16, 0.2], [0.15, 0, -0.25]));

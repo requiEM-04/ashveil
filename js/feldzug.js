@@ -1,8 +1,8 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.2.1';
-import { werteVon } from './regeln.js?v=2.2.1';
-import { zufall } from './hex.js?v=2.2.1';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.2.1';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.3.0';
+import { werteVon } from './regeln.js?v=2.3.0';
+import { zufall } from './hex.js?v=2.3.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.3.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
@@ -264,14 +264,14 @@ export function gefechtAuswerten(z, g) {
   let taler = sieg ? 130 + 25 * z.akt : remis ? 80 : 50;
   if (sieg && art === 'elite') taler += 80;
   if (sieg && art === 'boss') taler += 150;
-  if (sieg && z.unter === 'inkasso') { taler += 60; bericht.beute.push('Eintreiben: +60 Taler'); }
+  if (sieg && z.unter === 'recuperatoren') { taler += 60; bericht.beute.push('Plündern: +60 Taler'); }
   taler += g.beute.a.taler;
   if (g.beute.a.taler) bericht.beute.push(`Unterwegs gesammelt: ${g.beute.a.taler} Taler`);
   let blut = 0;
   if (g.ende.kristalle?.a) { taler += g.ende.kristalle.a * KISTE; bericht.beute.push(`Geborgen: ${g.ende.kristalle.a} Kisten, ${g.ende.kristalle.a * KISTE} Taler`); }
   if (sieg && art === 'elite') blut += 1;
   if (sieg && art === 'boss') blut += 3;
-  if (sieg && z.unter === 'aderlass') { blut += 1; bericht.beute.push('Aderlass: +1 Blutstein'); }
+  if (sieg && z.unter === 'lilith') { blut += 1; bericht.beute.push('Rachedurst: +1 Blutstein'); }
   z.taler += taler; z.blut += blut; bericht.taler = taler; bericht.blut = blut;
   // Erfahrung und Verwundungen
   for (const f of g.figuren.filter(x => x.team === 'a')) {
@@ -280,7 +280,7 @@ export function gefechtAuswerten(z, g) {
     let xp = (f.nieder ? 0 : 1) + f.stat.nieder + (sieg ? 1 : 0) + (f.kristalle ? 1 : 0);
     m.nieder += f.stat.nieder; z.stat.nieder += f.stat.nieder;
     if (f.nieder) {
-      const bonus = (z.ober === 'lazarus' ? 2 : 0) - (f.keinAufstehen ? 2 : 0);
+      const bonus = (z.ober === 'kalifat' ? 2 : 0) - (f.keinAufstehen ? 2 : 0);
       const a = 1 + zw(z, 6), b = 1 + zw(z, 6), s = a + b + bonus;
       let folge;
       if (s <= 3) folge = 'tot';

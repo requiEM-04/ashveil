@@ -1,8 +1,8 @@
 // Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
-import { standLaden, standSpeichern } from './server.js?v=2.2.1';
-import { neueMeta } from './feldzug.js?v=2.2.1';
+import { standLaden, standSpeichern } from './server.js?v=2.3.0';
+import { neueMeta } from './feldzug.js?v=2.3.0';
 
-export const AKTUELL = 7;
+export const AKTUELL = 8;
 
 // Kette kleiner Umwandlungen, die alte Stände auf die aktuelle Version heben.
 const HEBEN = {
@@ -14,6 +14,8 @@ const HEBEN = {
   5: s => ({ ...s, version: 6, meta: neueMeta(), lauf: null }),
   // Ab 2.0 ist es ein rundenbasiertes Bandenspiel mit Feldzug: alles beginnt von vorn.
   6: s => ({ version: 7, meta: neueMeta(), feldzug: null, gespeichert: s.gespeichert }),
+  // 2.3: neue Rubriken (Kirche, Kalifat, Freistaat, Häretiker). Alles beginnt von vorn, auch Ruf und Vorrat.
+  7: s => ({ version: 8, meta: neueMeta(), feldzug: null, gespeichert: s.gespeichert }),
 };
 
 export function anheben(s) {

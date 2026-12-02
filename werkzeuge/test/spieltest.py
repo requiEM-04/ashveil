@@ -65,22 +65,22 @@ async def main():
         # ---------- Die Welt ----------
         await pg.click('#m-welt'); await pg.wait_for_timeout(400)
         pruefe(await pg.locator('.marke').count() >= 8, 'Karte des Niemandslands mit Orten')
-        await pg.click('.marke[data-ort="atem"]')
-        pruefe('Gelbe Atem' in await pg.inner_text('#welt-text') and 'Graufeld' in await pg.inner_text('#welt-text'), 'Ort antippen zeigt die Rubrik mit ihren Banden')
+        await pg.click('.marke[data-ort="haeretiker"]')
+        pruefe('Häretiker' in await pg.inner_text('#welt-text') and 'Beelzebub' in await pg.inner_text('#welt-text'), 'Ort antippen zeigt die Rubrik mit ihren Banden')
         await pg.click('#w-zurueck')
 
         # ---------- Neuer Feldzug ----------
         await pg.click('#m-neu'); await pg.wait_for_selector('#s-neu:not([hidden])')
         pruefe(await pg.locator('.banner-karte[data-o]').count() == 4, 'Vier Rubriken zur Wahl')
-        await pg.click('.banner-karte[data-o="trommel"]')
+        await pg.click('.banner-karte[data-o="kirche"]')
         pruefe(await pg.locator('.banner-karte[data-u]').count() == 3, 'Drei Banden je Rubrik')
-        await pg.click('.banner-karte[data-u="grenadiere"]'); await pg.wait_for_timeout(1500)
+        await pg.click('.banner-karte[data-u="protestanten"]'); await pg.wait_for_timeout(1500)
         pruefe(await pg.locator('#n-auswahl .marke-k').count() == 5, 'Fünf Kämpfer zur Wahl')
-        await pg.click('#n-auswahl [data-id="grenadier"]'); await pg.wait_for_timeout(300)
-        pruefe('Grenadier' in await pg.inner_text('#n-text') and 'Empfohlene Ausrüstung' not in await pg.inner_text('#n-text'), 'Gewählter Kämpfer mit Werten, ohne Ausrüstungsvorschlag')
+        await pg.click('#n-auswahl [data-id="kirchengardist"]'); await pg.wait_for_timeout(300)
+        pruefe('Kirchengardist' in await pg.inner_text('#n-text') and 'Empfohlene Ausrüstung' not in await pg.inner_text('#n-text'), 'Gewählter Kämpfer mit Werten, ohne Ausrüstungsvorschlag')
         await pg.click('#n-los'); await pg.wait_for_selector('#s-lager:not([hidden])')
         z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { u: z.unter, n: z.bande.length, id: z.bande[0].id, ausr: Object.keys(z.bande[0].ausr).length, t: z.taler, b: z.blut }; })()")
-        pruefe(z == {'u': 'grenadiere', 'n': 1, 'id': 'grenadier', 'ausr': 0, 't': 1000, 'b': 0}, f'Feldzug beginnt mit einem Kämpfer ohne Ausrüstung, 1000 Taler, ohne Blutsteine {z}')
+        pruefe(z == {'u': 'protestanten', 'n': 1, 'id': 'kirchengardist', 'ausr': 0, 't': 1000, 'b': 0}, f'Feldzug beginnt mit einem Kämpfer ohne Ausrüstung, 1000 Taler, ohne Blutsteine {z}')
         await pg.evaluate("wisp.ctx.stand.feldzug.blut = 4")  # für den Hauptmann weiter unten
 
         # ---------- Lager: kaufen, anlegen, Inventar, verkaufen, anwerben ----------
@@ -103,18 +103,18 @@ async def main():
         pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.taler") == t0 + 7 and await pg.evaluate("wisp.ctx.stand.feldzug.truhe.length") == 0, 'Verkaufen bringt den halben Preis')
         await pg.click('[data-reiter="anwerben"]'); await pg.wait_for_timeout(800)
         pruefe(await pg.locator('#l-handel .rollen-leiste span').count() == 5, 'Beim Anwerben: Rollen der Bande im Überblick')
-        await pg.click('[data-werben="pionier"]'); await pg.wait_for_selector('#d-werben[open]'); await pg.wait_for_timeout(600)
+        await pg.click('[data-werben="bussgaenger"]'); await pg.wait_for_selector('#d-werben[open]'); await pg.wait_for_timeout(600)
         pruefe(await pg.locator('#d-werben .wb-reihe').count() >= 4 and await pg.locator('#d-werben canvas').count() == 1, 'Anwerben mit Anprobe: Plätze zur Wahl und die Figur im Bild')
         await pg.screenshot(path=f'{BILDER}/wisp_anwerben.png')
         await pg.click('#d-werben .knopf.leise[data-schliessen]'); await pg.wait_for_timeout(300)
-        for id in ['oberst', 'pionier', 'musketier', 'trommler']:
+        for id in ['feldpraelat', 'bussgaenger', 'gemeindeschuetze', 'prediger']:
             await pg.click(f'[data-werben="{id}"]'); await pg.wait_for_selector('#d-werben[open]'); await pg.wait_for_timeout(400)
             # Reicht das Geld nicht für die empfohlene Ausrüstung, alles abwählen
             while await pg.query_selector('#wb-los[disabled]') and await pg.query_selector('#d-werben .wb-teil[data-i=""]:not(.an)'):
                 await pg.click('#d-werben .wb-teil[data-i=""]:not(.an)'); await pg.wait_for_timeout(200)
             await pg.click('#wb-los'); await pg.wait_for_timeout(900)
-        z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { n: z.bande.length, hm: z.bande.filter(m => m.id === 'oberst').length, blut: z.blut, ausr: z.bande.find(m => m.id === 'pionier').ausr.nah }; })()")
-        pruefe(z['n'] == 5 and z['hm'] == 1 and z['blut'] == 2 and z['ausr'] == 'axt', f'Anwerben mit Ausrüstung, Hauptmann kostet Blutsteine {z}')
+        z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { n: z.bande.length, hm: z.bande.filter(m => m.id === 'feldpraelat').length, blut: z.blut, ausr: z.bande.find(m => m.id === 'bussgaenger').ausr.nah }; })()")
+        pruefe(z['n'] == 5 and z['hm'] == 1 and z['blut'] == 2 and z['ausr'] == 'flegel', f'Anwerben mit Ausrüstung, Hauptmann kostet Blutsteine {z}')
         pruefe(await pg.locator('#l-bande .marke-k[data-uid]').count() == 5, 'Bande unten als Leiste')
         await pg.wait_for_timeout(1500)
         await pg.screenshot(path=f'{BILDER}/wisp_lager.png')
@@ -159,14 +159,14 @@ async def main():
         await pg.evaluate("wisp.Kampf.autoSpiel(false)")
         await pg.wait_for_timeout(21000)
         cloud = await pg.evaluate("Object.values(JSON.parse(localStorage.getItem('fake.wisp_spielstand') || '{}'))[0]?.daten?.version")
-        pruefe(cloud == 7, f'Spielstand liegt (nachgebaut) in der Cloud, Version {cloud}')
+        pruefe(cloud == 8, f'Spielstand liegt (nachgebaut) in der Cloud, Version {cloud}')
 
         # ---------- Schmal ----------
         mobil = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
         await mobil.route('**/vendor/supabase.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
         mp = await seite(mobil, 'M')
         await mp.click('#gast-los'); await mp.wait_for_selector('#s-menue:not([hidden])')
-        await mp.click('#m-neu'); await mp.click('.banner-karte[data-o="hallgrund"]'); await mp.click('.banner-karte[data-u="schmelze"]'); await mp.wait_for_timeout(1200)
+        await mp.click('#m-neu'); await mp.click('.banner-karte[data-o="freistaat"]'); await mp.click('.banner-karte[data-u="ballisticum"]'); await mp.wait_for_timeout(1200)
         await mp.click('#n-los'); await mp.wait_for_selector('#s-lager:not([hidden])'); await mp.wait_for_timeout(1500)
         breite = await mp.evaluate("document.querySelector('.lager').scrollWidth <= innerWidth + 2")
         pruefe(breite, 'Lager passt auf das Handy, ohne seitlich zu scrollen')

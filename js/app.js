@@ -1,15 +1,15 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.2.1';
-import * as server from './server.js?v=2.2.1';
-import { Buehne } from './zeichnen.js?v=2.2.1';
-import { UNTER } from './welt.js?v=2.2.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.2.1';
-import { laden, Speicher } from './speicher.js?v=2.2.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.2.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.2.1';
-import * as Lager from './lager.js?v=2.2.1';
-import * as Kampf from './kampfui.js?v=2.2.1';
-import { weltZeigen } from './lore.js?v=2.2.1';
+import { VERSION } from './config.js?v=2.3.0';
+import * as server from './server.js?v=2.3.0';
+import { Buehne } from './zeichnen.js?v=2.3.0';
+import { UNTER } from './welt.js?v=2.3.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.3.0';
+import { laden, Speicher } from './speicher.js?v=2.3.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.3.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.3.0';
+import * as Lager from './lager.js?v=2.3.0';
+import * as Kampf from './kampfui.js?v=2.3.0';
+import { weltZeigen } from './lore.js?v=2.3.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -263,6 +263,7 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Vier neue Rubriken', 'Die Kirche, das Kalifat, der Freistaat der Wissenschaft und die Häretiker und Dämonen ersetzen die bisherigen Rubriken. Jede hat drei Banden, eigene Kämpfer, eigene Ausrüstung und eine neue Geschichte um den Schlund in den Karpaten. Alle Spielstände beginnen von vorn.'],
   ['Anprobe', 'Beim Waffenhändler trägt dein Kämpfer ein Teil schon, sobald du mit der Maus darüberfährst, und oben steht, was es ändert. Beim Anwerben stellst du die Ausrüstung je Platz zusammen, siehst sie an der Figur und bezahlst alles auf einmal.'],
   ['Blutsteine sind selten', 'Ein Feldzug beginnt ohne Blutsteine. Es gibt sie für Ruf-Stufen, erfüllte Aufträge, Elite und Endgegner, und jeder kommt mit seinem eigenen Moment.'],
   ['Ruf als Pfad', 'Die Ruf-Stufen liegen jetzt auf einem Pfad mit Meilensteinen, und oben steht, was als Nächstes kommt.'],

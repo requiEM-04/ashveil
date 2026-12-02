@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.2.1';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.2.1';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.2.1';
-import { fleckPatch } from './backen.js?v=2.2.1';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.2.1';
+import * as T from '../vendor/drei.js?v=2.3.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.3.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.3.0';
+import { fleckPatch } from './backen.js?v=2.3.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.3.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -451,7 +451,7 @@ export class Buehne {
       case 'heilung': if (fig) { fig.leben = Math.min(fig.max, fig.leben + e.wert); this.zahl(pos(fig), '+' + e.wert, '#9ED68A', 1); this.funken(pos(fig).setY(fig.gruppe.position.y + 0.3), '#9ED68A', 8, 1, -1.5); } return 0.35;
       case 'nieder': if (fig) { fig.sterben(); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); } return 0.8;
       case 'aufstehen': if (fig) { fig.aufstehen(); fig.leben = e.wert; this.text(pos(fig), 'steht wieder auf', '#9ED68A'); this.ringEffekt(pos(fig), '#9ED68A', 1.2, 0.7); } return 0.6;
-      case 'takt': if (fig) { fig.leben = 1; this.text(pos(fig), 'Der Takt hält ihn auf den Beinen', '#E8D9BE'); } return 0.7;
+      case 'takt': if (fig) { fig.leben = 1; this.text(pos(fig), 'Der Glaube hält ihn auf den Beinen', '#E8D9BE'); } return 0.7;
       case 'faehigkeit': {
         if (fig) {
           this.text(pos(fig), e.name, '#E8D9BE', true);
