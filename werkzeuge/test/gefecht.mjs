@@ -14,7 +14,7 @@ for (let i = 0; i < N; i++) {
   const h = x => ((Math.imul(x, 2654435761) >>> 0) % 1000) / 1000, ua = unter[Math.floor(h(i * 2 + SEED) * unter.length)], ub = unter[Math.floor(h(i * 2 + 1 + SEED) * unter.length)];
   if (UNTER[ua].ober === UNTER[ub].ober) continue;
   const a = bandeErzeugen(z, ua, BUDGET, { hauptmann: i % 3 === 0 }), b = bandeErzeugen(z, ub, BUDGET, { hauptmann: i % 3 === 0 });
-  const g = new Gefecht({ seed: i * 31 + 7, mission: i % 2 ? 'bergung' : 'vernichtung', bandeA: a, bandeB: b });
+  const g = new Gefecht({ seed: i * 31 + 7, mission: ['front', 'front', 'stellung', 'bergung'][i % 4], bandeA: a, bandeB: b });
   g.autoAufstellen('a'); g.autoAufstellen('b'); g.beginnen();
   let n = 0;
   try {

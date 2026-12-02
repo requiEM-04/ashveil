@@ -1,11 +1,11 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.2.0';
-import * as F from './feldzug.js?v=2.2.0';
-import { werteVon, KARTEN } from './regeln.js?v=2.2.0';
-import { textPruefen } from './filter.js?v=2.2.0';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.2.0';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.2.0';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.2.0';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.2.1';
+import * as F from './feldzug.js?v=2.2.1';
+import { werteVon, KARTEN } from './regeln.js?v=2.2.1';
+import { textPruefen } from './filter.js?v=2.2.1';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.2.1';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.2.1';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.2.1';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -388,7 +388,12 @@ function handelMalen() {
       return `<button class="ware${zz.taler < i.taler ? ' gesperrt' : ''}" data-ware="${i.id}">${fach(i.id)}<b>${esc(i.name)}</b><span class="preis">${taler(i.taler)}</span>
         <p>${esc(platzName(i.platz))}. ${esc(itemText(i.id))}${grund ? ` <span class="grund">${esc(grund)}</span>` : ''}</p></button>`;
     }).join('') || '<p class="leer">Hier gibt es dafür nichts.</p>';
-    box.querySelectorAll('[data-ware]').forEach(b => b.onclick = () => { if (!b.classList.contains('gesperrt')) kaufDialog(b.dataset.ware, b); });
+    box.querySelectorAll('[data-ware]').forEach(b => {
+      b.onclick = () => { anprobeEnde(true); if (!b.classList.contains('gesperrt')) kaufDialog(b.dataset.ware, b); };
+      // Anprobe: mit der Maus über einer Ware trägt der Kämpfer sie schon
+      b.onmouseenter = b.onfocus = () => anprobe(b.dataset.ware);
+      b.onmouseleave = b.onblur = () => anprobeEnde();
+    });
   } else {
     fl.hidden = true;
     const hm = zz.bande.some(x => CHARAKTERE[x.id].rolle === 'hauptmann');
@@ -411,6 +416,38 @@ function handelMalen() {
     box.querySelectorAll('[data-werben]').forEach(b => b.onclick = () => { if (!b.classList.contains('gesperrt')) werbeDialog(b.dataset.werben, b); });
   }
 }
+// ---------- Anprobe ----------
+let anprobeTimer = 0, anprobeId = null;
+function anprobeWerte(m, id) {
+  const i = AUSRUESTUNG[id], ausr = { ...m.ausr, [i.platz]: id };
+  if (!F.passtZusammen(m, i.platz, id)) delete ausr.zweit;
+  return ausr;
+}
+function anprobe(id) {
+  clearTimeout(anprobeTimer);
+  anprobeTimer = setTimeout(() => {
+    const zz = z(), m = jetzigerKaempfer(), i = AUSRUESTUNG[id], tafel = $('l-anprobe');
+    if (!m || !i || AUSRUESTUNG[m.ausr[i.platz]]?.fest || m.ausr[i.platz] === id) return;
+    anprobeId = id;
+    const ausr = anprobeWerte(m, id), vorher = werteVon(m, zz.unter), nachher = werteVon({ ...m, ausr }, zz.unter);
+    const namen = { ruest: 'Rüstung', wille: 'Wille', bew: 'Bewegung', nah: 'Nahkampf', fern: 'Fernkampf' };
+    const diff = Object.keys(namen).filter(k => nachher[k] !== vorher[k]).map(k => { const v = nachher[k] - vorher[k]; return `<span class="${v > 0 ? 'besser' : 'schlechter'}">${v > 0 ? '+' : ''}${v} ${namen[k]}</span>`; });
+    const alt = AUSRUESTUNG[m.ausr[i.platz]];
+    if ((i.platz === 'nah' || i.platz === 'fern')) { const v = (i.schaden || 0) - (alt?.schaden || 0); if (v) diff.push(`<span class="${v > 0 ? 'besser' : 'schlechter'}">${v > 0 ? '+' : ''}${v} Schaden</span>`); }
+    tafel.innerHTML = `<b>Anprobe: ${esc(i.name)}</b>${alt ? `<small>statt ${esc(alt.name)}</small>` : ''}${diff.length ? `<span class="anprobe-diff">${diff.join('')}</span>` : ''}`;
+    tafel.hidden = false;
+    vitrine.zeige(m.id, ausr, zz.unter);
+  }, 160);
+}
+function anprobeEnde(sofort = false) {
+  clearTimeout(anprobeTimer);
+  const zuruecksetzen = () => {
+    if (!anprobeId) return;
+    anprobeId = null; $('l-anprobe').hidden = true;
+    const m = jetzigerKaempfer(); if (m) vitrine.zeige(m.id, m.ausr, z().unter);
+  };
+  if (sofort) zuruecksetzen(); else anprobeTimer = setTimeout(zuruecksetzen, 220);
+}
 // Kaufen: anlegen oder ins Inventar
 function kaufDialog(id, quelle) {
   const zz = z(), m = jetzigerKaempfer(), i = AUSRUESTUNG[id], d = $('d-kauf');
@@ -424,7 +461,7 @@ function kaufDialog(id, quelle) {
     vergleich = `<div class="kauf-vergleich"><span>${esc(m.name)} trägt an dieser Stelle: <b>${alt ? esc(alt.name) : 'nichts'}</b></span>${diff.length ? `<span>Mit dem neuen Teil: ${diff.join(', ')}</span>` : ''}${alt?.fest ? '<span class="schlechter">Dieser Platz ist fest belegt.</span>' : ''}${m && !F.passtZusammen(m, i.platz, id) ? '<span class="schlechter">Mit einer Zweihandwaffe bleibt keine Hand frei.</span>' : ''}</div>`;
   }
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
-    <div class="kauf-kopf">${fach(id)}<div><h2>${esc(i.name)}</h2><span class="hinweis">${esc(platzName(i.platz))}</span><div style="margin-top:4px">${preis(i)}</div></div></div>
+    <div class="kauf-kopf gross">${fach(id)}<div><h2>${esc(i.name)}</h2><span class="hinweis">${esc(platzName(i.platz))}</span><div style="margin-top:4px">${preis(i)}</div></div></div>
     <p style="margin-top:12px">${esc(itemText(id))}</p>${vergleich}
     <div class="wahl-knoepfe">
       ${m ? `<button class="knopf haupt" id="kauf-anlegen" ${passt ? '' : 'disabled'}>Kaufen und ${esc(m.name)} geben</button>` : ''}
@@ -451,32 +488,83 @@ function kaufDialog(id, quelle) {
   };
   dialogAuf(d);
 }
+// Anwerben mit Ausstattung: die neue Figur steht im Bild, Ausrüstung je Platz wählen und anprobieren, alles zusammen bezahlen
+let werbeVitrine = null;
 function werbeDialog(id, quelle) {
-  const zz = z(), d = $('d-kauf'), c = CHARAKTERE[id], k = kostenVon(id, zz.unter);
-  const emp = Object.values(c.empfohlen || {}).filter(i => darfTragen(i, zz.ober, zz.unter)), empPreis = emp.reduce((s2, i) => s2 + AUSRUESTUNG[i].taler, 0);
-  const mitGeht = zz.taler >= k.taler + empPreis && zz.blut >= k.blut;
-  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
-    <div class="kauf-kopf"><canvas id="werbe-bild" width="96" height="96" style="width:96px;height:96px;border-radius:50%;background:rgba(0,0,0,.3)"></canvas><div><h2>${esc(c.name)}</h2>${rolleHtml(c.rolle)}<div style="margin-top:4px">${preis(k)}</div></div></div>
-    <p class="lebenstext" style="margin-top:12px">${esc(c.text)}</p>
-    <div class="kauf-vergleich"><span>Empfohlene Ausrüstung: <b>${emp.map(i => esc(AUSRUESTUNG[i].name)).join(', ') || 'keine'}</b></span><span>Zusammen ${empPreis} Taler.</span></div>
-    <div class="wahl-knoepfe">
-      ${emp.length ? `<button class="knopf haupt" id="werben-mit" ${mitGeht ? '' : 'disabled'}>Anwerben mit Ausrüstung (${k.taler + empPreis} Taler${k.blut ? `, ${k.blut} Blutsteine` : ''})</button>` : ''}
-      <button class="knopf${emp.length ? '' : ' haupt'}" id="werben-ohne">Nur anwerben (${k.taler} Taler${k.blut ? `, ${k.blut} Blutsteine` : ''})</button>
-      <button class="knopf leise" data-schliessen>Abbrechen</button>
-    </div>`;
-  portraet($('werbe-bild'), id, c.start, zz.unter, 'a', true);
-  const werben = async mit => {
-    const r = F.anwerben(zz, id);
-    if (!r.ok) { toast(r.grund, true); return; }
-    const gekauft = [];
-    if (mit) for (const i of emp) if (F.anlegen(zz, r.m.uid, i).ok) gekauft.push(AUSRUESTUNG[i].name);
-    d.close(); sel = r.m.uid; sichern();
-    bandeMalen(r.m.uid); puppeMalen(); infoMalen(); inventarMalen(); handelMalen(); kasseMalen();
-    await fliegen(quelle.querySelector('canvas'), document.querySelector(`#l-bande [data-uid="${r.m.uid}"] canvas`), null);
-    bericht(`${r.m.name} ist dabei`, gekauft.length ? `Ausgerüstet mit ${gekauft.join(', ')}.` : 'Noch ohne Ausrüstung. Im Waffenhändler gibt es alles.');
+  const zz = z(), d = $('d-werben'), c = CHARAKTERE[id], k = kostenVon(id, zz.unter);
+  const fest = Object.fromEntries(Object.entries(c.start || {}).filter(([, it]) => AUSRUESTUNG[it]?.fest));
+  const emp = Object.fromEntries(Object.entries(c.empfohlen || {}).filter(([, it]) => darfTragen(it, zz.ober, zz.unter) && !AUSRUESTUNG[it]?.fest));
+  const angebot = F.ladenListe(zz).concat(F.ladenListe(zz, true));
+  const reihen = ['nah', 'fern', 'zweit', 'ruestung', 'kopf', 'hilfs'];
+  let wahl = { ...emp };
+  const ausrVon = w => ({ ...w, ...fest });
+  const summe = () => Object.values(wahl).reduce((s2, it) => ({ taler: s2.taler + AUSRUESTUNG[it].taler, blut: s2.blut + (AUSRUESTUNG[it].blut || 0) }), { taler: 0, blut: 0 });
+  const zeigen = w => werbeVitrine?.zeige(id, ausrVon(w), zz.unter);
+  const malen = () => {
+    const rollen = d.querySelector('.wb-reihen')?.scrollTop || 0;
+    const s2 = summe(), gesT = k.taler + s2.taler, gesB = (k.blut || 0) + s2.blut, reicht = zz.taler >= gesT && zz.blut >= gesB;
+    const zeile = platz => {
+      if (fest[platz]) return `<div class="wb-reihe"><span class="wb-platz">${esc(platzName(platz))}</span><div class="wb-teile"><span class="wb-teil fest" title="Gehört fest dazu">${fach(fest[platz])}<small>${esc(AUSRUESTUNG[fest[platz]].name)}</small></span></div></div>`;
+      const teile = angebot.filter(i => i.platz === platz);
+      if (!teile.length) return '';
+      return `<div class="wb-reihe"><span class="wb-platz">${esc(platzName(platz))}</span><div class="wb-teile">
+        <button class="wb-teil${!wahl[platz] ? ' an' : ''}" data-p="${platz}" data-i="">${fach(null)}<small>nichts</small></button>
+        ${teile.map(i => `<button class="wb-teil${wahl[platz] === i.id ? ' an' : ''}" data-p="${platz}" data-i="${i.id}" title="${esc(i.name)}: ${esc(itemText(i.id))}">${fach(i.id)}<small>${esc(i.name)}</small><em>${i.blut ? blut(i.blut) : taler(i.taler)}</em></button>`).join('')}
+      </div></div>`;
+    };
+    d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
+      <div class="wb-raster">
+        <div class="wb-bild"><span id="wb-vitrine"></span><span class="hinweis rb-dreh">Zum Drehen ziehen</span></div>
+        <div class="wb-rechts">
+          <div class="wb-kopf"><h2>${esc(c.name)}</h2>${rolleHtml(c.rolle)}
+          <p class="lebenstext">${esc(c.text)}</p></div>
+          <div class="wb-reihen">${reihen.map(zeile).join('')}</div>
+          <div class="wb-fuss">
+          <div class="wb-summe">
+            <div><span>Anwerben</span><b>${preis(k)}</b></div>
+            <div><span>Ausrüstung</span><b>${s2.taler || s2.blut ? preis(s2) : '–'}</b></div>
+            <div class="wb-ges"><span>Zusammen</span><b>${preis({ taler: gesT, blut: gesB })}</b></div>
+            <div><span>Du hast</span><b>${preis({ taler: zz.taler, blut: zz.blut })}</b></div>
+          </div>
+          <div class="wahl-knoepfe">
+            <button class="knopf haupt" id="wb-los" ${reicht ? '' : 'disabled'}>${Object.keys(wahl).length ? 'Anwerben und ausrüsten' : 'Anwerben'}</button>
+            ${Object.keys(emp).length ? `<button class="knopf" id="wb-emp">Empfohlene wählen</button>` : ''}
+            <button class="knopf leise" data-schliessen>Abbrechen</button>
+          </div>
+          ${reicht ? '' : '<p class="fehler">Dafür reicht das Geld nicht. Lass ein Teil weg.</p>'}
+          </div>
+        </div>
+      </div>`;
+    d.querySelector('.wb-reihen').scrollTop = rollen;
+    if (!werbeVitrine) { const cv = document.createElement('canvas'); cv.setAttribute('aria-label', 'Der neue Kämpfer'); werbeVitrine = new Vitrine(cv); werbeVitrine.start(); }
+    $('wb-vitrine').replaceWith(werbeVitrine.c);
+    zeigen(wahl);
+    d.querySelectorAll('.wb-teil[data-p]').forEach(b => {
+      const vorschau = () => { const w = { ...wahl }; if (b.dataset.i) w[b.dataset.p] = b.dataset.i; else delete w[b.dataset.p]; zeigen(w); };
+      b.onmouseenter = b.onfocus = vorschau;
+      b.onmouseleave = b.onblur = () => zeigen(wahl);
+      b.onclick = () => {
+        if (b.dataset.i) wahl[b.dataset.p] = b.dataset.i; else delete wahl[b.dataset.p];
+        // Zweihänder lassen keine zweite Hand frei
+        const zweihand = [wahl.nah, wahl.fern].some(x => AUSRUESTUNG[x]?.zweihand);
+        if (zweihand && b.dataset.p !== 'zweit' && ['schild', 'messer_links'].includes(wahl.zweit)) delete wahl.zweit;
+        if (b.dataset.p === 'zweit' && zweihand && ['schild', 'messer_links'].includes(b.dataset.i)) { delete wahl.nah; if (AUSRUESTUNG[wahl.fern]?.zweihand) delete wahl.fern; }
+        malen();
+      };
+    });
+    if ($('wb-emp')) $('wb-emp').onclick = () => { wahl = { ...emp }; malen(); };
+    $('wb-los').onclick = async () => {
+      const r = F.anwerben(zz, id);
+      if (!r.ok) { toast(r.grund, true); return; }
+      const gekauft = [];
+      for (const it of Object.values(wahl)) if (F.anlegen(zz, r.m.uid, it).ok) gekauft.push(AUSRUESTUNG[it].name);
+      d.close(); sel = r.m.uid; sichern();
+      bandeMalen(r.m.uid); puppeMalen(); infoMalen(); inventarMalen(); handelMalen(); kasseMalen();
+      await fliegen(quelle.querySelector('canvas'), document.querySelector(`#l-bande [data-uid="${r.m.uid}"] canvas`), null);
+      bericht(`${r.m.name} ist dabei`, gekauft.length ? `Ausgerüstet mit ${gekauft.join(', ')}.` : 'Noch ohne Ausrüstung. Beim Waffenhändler gibt es alles.');
+    };
   };
-  if ($('werben-mit')) $('werben-mit').onclick = () => werben(true);
-  $('werben-ohne').onclick = () => werben(false);
+  malen();
   dialogAuf(d);
 }
 const rolleText = r => ({ hauptmann: 'Hauptmann', waechter: 'Wächter', klinge: 'Klinge', schuetze: 'Schütze', mystiker: 'Mystiker' })[r];

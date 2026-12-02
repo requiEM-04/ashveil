@@ -103,9 +103,16 @@ async def main():
         pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.taler") == t0 + 7 and await pg.evaluate("wisp.ctx.stand.feldzug.truhe.length") == 0, 'Verkaufen bringt den halben Preis')
         await pg.click('[data-reiter="anwerben"]'); await pg.wait_for_timeout(800)
         pruefe(await pg.locator('#l-handel .rollen-leiste span').count() == 5, 'Beim Anwerben: Rollen der Bande im Überblick')
+        await pg.click('[data-werben="pionier"]'); await pg.wait_for_selector('#d-werben[open]'); await pg.wait_for_timeout(600)
+        pruefe(await pg.locator('#d-werben .wb-reihe').count() >= 4 and await pg.locator('#d-werben canvas').count() == 1, 'Anwerben mit Anprobe: Plätze zur Wahl und die Figur im Bild')
+        await pg.screenshot(path=f'{BILDER}/wisp_anwerben.png')
+        await pg.click('#d-werben .knopf.leise[data-schliessen]'); await pg.wait_for_timeout(300)
         for id in ['oberst', 'pionier', 'musketier', 'trommler']:
-            await pg.click(f'[data-werben="{id}"]'); await pg.wait_for_selector('#d-kauf[open]')
-            await pg.click('#werben-mit' if await pg.query_selector('#werben-mit:not([disabled])') else '#werben-ohne'); await pg.wait_for_timeout(900)
+            await pg.click(f'[data-werben="{id}"]'); await pg.wait_for_selector('#d-werben[open]'); await pg.wait_for_timeout(400)
+            # Reicht das Geld nicht für die empfohlene Ausrüstung, alles abwählen
+            while await pg.query_selector('#wb-los[disabled]') and await pg.query_selector('#d-werben .wb-teil[data-i=""]:not(.an)'):
+                await pg.click('#d-werben .wb-teil[data-i=""]:not(.an)'); await pg.wait_for_timeout(200)
+            await pg.click('#wb-los'); await pg.wait_for_timeout(900)
         z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { n: z.bande.length, hm: z.bande.filter(m => m.id === 'oberst').length, blut: z.blut, ausr: z.bande.find(m => m.id === 'pionier').ausr.nah }; })()")
         pruefe(z['n'] == 5 and z['hm'] == 1 and z['blut'] == 2 and z['ausr'] == 'axt', f'Anwerben mit Ausrüstung, Hauptmann kostet Blutsteine {z}')
         pruefe(await pg.locator('#l-bande .marke-k[data-uid]').count() == 5, 'Bande unten als Leiste')
