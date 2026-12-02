@@ -1,11 +1,12 @@
 # Spieltest mit nachgebautem Supabase (kein Server nötig, keine echten Konten).
 # Start: im Repo-Ordner "python3 -m http.server 8765" laufen lassen, dann "python3 werkzeuge/test/spieltest.py".
-import asyncio, os
+import asyncio, os, json
 from playwright.async_api import async_playwright
 HIER = os.path.dirname(os.path.abspath(__file__))
 FAKE = open(os.path.join(HIER, 'supabase-fake.js')).read()
-BASIS = 'http://localhost:8765/'
+BASIS = 'http://localhost:8765/?test'
 BILDER = os.environ.get('BILDER', '/tmp')
+ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 fehler = []
 
 def pruefe(bed, text):
@@ -14,27 +15,28 @@ def pruefe(bed, text):
 
 async def seite(ctx, tag):
     pg = await ctx.new_page()
+    pg.set_default_timeout(60000)
     pg.on('pageerror', lambda e: fehler.append(f'{tag} PAGEERROR {e}'))
     pg.on('console', lambda m: m.type == 'error' and fehler.append(f'{tag} {m.text}'))
     await pg.goto(BASIS)
-    await pg.wait_for_timeout(800)
+    await pg.wait_for_timeout(1200)
     return pg
 
-async def ziehen(pg, von, nach):
-    await pg.mouse.move(von[0], von[1]); await pg.mouse.down(); await pg.wait_for_timeout(50)
-    for k in range(1, 7):
-        await pg.mouse.move(von[0] + (nach[0] - von[0]) * k / 6, von[1] + (nach[1] - von[1]) * k / 6); await pg.wait_for_timeout(20)
-    await pg.mouse.up(); await pg.wait_for_timeout(200)
-
-bank = lambda i: f"wisp.buehne.bankPos({i})"
-hexp = lambda c, r: f"wisp.buehne.hexPos({c}, {r})"
+async def warten_bis(pg, js, sek=240):
+    for _ in range(sek * 2):
+        if await pg.evaluate(js): return True
+        await pg.wait_for_timeout(500)
+    return False
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await p.chromium.launch(args=ARGS)
         ctx = await b.new_context(viewport={'width': 1440, 'height': 900})
         await ctx.route('**/vendor/supabase.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
+        await ctx.add_init_script("localStorage.setItem('wisp.einstellungen', JSON.stringify({ tempo: 'test' }))")
         pg = await seite(ctx, 'A')
+
+        # ---------- Anmelden ----------
         pruefe(await pg.is_visible('#s-start'), 'Startschirm mit Anmeldung')
         await pg.fill('#anmelde-form [name=name]', 'ab'); await pg.fill('#anmelde-form [name=passwort]', 'test1234'); await pg.click('#anmelde-knopf')
         pruefe('mindestens 3' in await pg.inner_text('#anmelde-fehler'), 'Zu kurzer Name wird abgelehnt')
@@ -43,132 +45,119 @@ async def main():
         await pg.click('[data-modus=neu]')
         await pg.fill('#anmelde-form [name=name]', 'Testlicht'); await pg.fill('#anmelde-form [name=passwort]', 'test1234')
         await pg.click('#anmelde-knopf')
-        await pg.wait_for_selector('#s-menue:not([hidden])', timeout=5000)
+        await pg.wait_for_selector('#s-menue:not([hidden])', timeout=30000)
         pruefe('Testlicht' in await pg.inner_text('#wer'), 'Nach dem Registrieren im Menü, Name sichtbar')
         nutzer = await pg.evaluate("JSON.parse(localStorage.getItem('fake.users'))")
         pruefe('testlicht@quizbude.app' in nutzer and nutzer['testlicht@quizbude.app']['password'] == 'test1234#qb26', 'Konto wie in der Quizbude (Mail und Passwort-Anhang)')
         pruefe(await pg.evaluate("!!localStorage.getItem('wisp.auth') && !localStorage.getItem('quizbude.auth')"), 'Eigene Sitzung unter wisp.auth')
+        pruefe(await pg.is_hidden('#m-weiter'), 'Ohne Feldzug kein Weiterspielen')
+        await pg.wait_for_timeout(2500)
+        await pg.screenshot(path=f'{BILDER}/wisp_menue.png')
 
-        # Neuer Feldzug: Bande und Anführer
-        await pg.click('#m-neu'); await pg.wait_for_selector('#d-volk[open]')
-        pruefe(await pg.locator('#d-volk .banden-karte').count() == 4, 'Vier Banden zur Wahl')
-        await pg.click('#d-volk [data-b=salz]'); await pg.click('#d-volk [data-h=maren]')
-        pruefe('Maren Hollweg' in await pg.inner_text('#d-volk') and 'Gabe' in await pg.inner_text('#d-volk'), 'Anführer mit Fähigkeit und Gabe')
-        await pg.click('#feldzug-los'); await pg.wait_for_selector('#s-karte:not([hidden])')
-        z = await pg.evaluate("(() => { const z = wisp.stand.lauf; return { b: z.bande, h: z.held, feld: z.feld.length, gold: z.gold, leben: z.leben }; })()")
-        pruefe(z == {'b': 'salz', 'h': 'maren', 'feld': 1, 'gold': 10, 'leben': 4}, f'Feldzug beginnt mit Anführerin auf dem Feld {z}')
-        pruefe(await pg.locator('.knoten.offen').count() >= 2 and 'Akt 1' in await pg.inner_text('#akt-titel'), 'Karte von Akt 1 mit mehreren Startwegen')
-        await pg.screenshot(path=f'{BILDER}/t_karte.png')
-        await pg.locator('.knoten.offen').first.click(); await pg.wait_for_selector('#s-spiel:not([hidden])')
-        pruefe(await pg.evaluate("wisp.stand.lauf.phase === 'laden' && wisp.stand.lauf.gegner.einheiten.length >= 2"), 'Kampfknoten: Gegner steht oben')
-        pruefe(await pg.locator('#laden .laden-karte[data-i]').count() == 5, 'Laden mit fünf Angeboten')
-        # Kaufen und aufstellen
-        await pg.evaluate("wisp.stand.lauf.laden = ['deckmatrose', 'deckmatrose', 'bootsmann', 'pistolier', 'moorbogner']; wisp.stand.lauf.gold = 10; wisp.aktualisieren()")
-        await pg.wait_for_timeout(150)
-        await pg.click('#laden [data-i="2"]'); await pg.wait_for_timeout(150)
-        pruefe(await pg.evaluate("wisp.stand.lauf.bank[0]?.id === 'bootsmann' && wisp.stand.lauf.gold === 9"), 'Kämpfer gekauft, liegt auf der Bank')
-        von = await pg.evaluate(bank(0)); nach = await pg.evaluate(hexp(3, 4))
-        await ziehen(pg, [von[0], von[1] - 10], nach)
-        pruefe(await pg.evaluate("wisp.stand.lauf.feld.some(e => e.id === 'bootsmann' && e.c === 3 && e.r === 4)"), 'Ziehen von der Bank aufs Feld')
-        await pg.click('#laden [data-i="0"]'); await pg.wait_for_timeout(100)
-        pruefe(await pg.evaluate("wisp.stand.lauf.bank[0]?.id === 'deckmatrose'") and 'verschmilzt' in await pg.inner_text('#laden'), 'Zweites Exemplar im Laden zeigt „verschmilzt“')
-        await pg.click('#laden [data-i="1"]'); await pg.wait_for_timeout(150)
-        pruefe(await pg.evaluate("[...wisp.stand.lauf.bank, ...wisp.stand.lauf.feld].some(e => e && e.id === 'deckmatrose' && e.stern === 2)"), 'Zwei gleiche verschmelzen zu ★2')
-        # Tippen: auswählen, dann Feld antippen
-        i = await pg.evaluate("wisp.stand.lauf.bank.findIndex(Boolean)")
-        b0 = await pg.evaluate(bank(i)); await pg.mouse.click(b0[0], b0[1] - 10); await pg.wait_for_timeout(150)
-        ziel = await pg.evaluate(hexp(2, 4)); await pg.mouse.click(ziel[0], ziel[1]); await pg.wait_for_timeout(200)
-        pruefe(await pg.evaluate("wisp.stand.lauf.feld.some(e => e.c === 2 && e.r === 4)"), 'Antippen und Zielfeld antippen setzt den Kämpfer')
-        pruefe('Salzkrone' in await pg.inner_text('#boni'), 'Boni der Bande links')
-        # Platzgrenze der Stufe
-        await pg.evaluate("wisp.stand.lauf.gold = 20; wisp.stand.lauf.laden = ['pistolier', 'moorbogner', 'hammer', 'armbrust', 'kanonier']; wisp.aktualisieren()")
-        await pg.click('#laden [data-i="0"]'); await pg.wait_for_timeout(100)
-        i = await pg.evaluate("wisp.stand.lauf.bank.findIndex(Boolean)")
-        r = await pg.evaluate(f"wisp.L.setzen(wisp.stand.lauf, wisp.stand.lauf.bank[{i}].uid, {{ c: 4, r: 6 }})")
-        pruefe(not r['ok'] and 'Stufe' in r['grund'], 'Mehr als die Stufe erlaubt passt nicht aufs Feld')
-        # Stufe, neu würfeln, sperren
-        await pg.keyboard.press('f'); await pg.wait_for_timeout(150)
-        pruefe(await pg.evaluate("wisp.stand.lauf.stufe === 3"), 'Taste F: Stufe gekauft, mehr Platz')
-        vor = await pg.evaluate("wisp.stand.lauf.laden.join()")
-        await pg.keyboard.press('d'); await pg.wait_for_timeout(150)
-        pruefe(await pg.evaluate("wisp.stand.lauf.laden.join()") != vor, 'Taste D: neue Angebote')
-        # Verkaufen über die Info
-        g0 = await pg.evaluate("wisp.stand.lauf.gold")
-        await pg.mouse.click(b0[0], b0[1] - 10); await pg.wait_for_timeout(200)
-        if await pg.is_visible('#k-verkaufen'):
-            await pg.click('#k-verkaufen'); await pg.wait_for_timeout(200)
-        pruefe(await pg.evaluate("wisp.stand.lauf.gold") > g0, 'Verkaufen gibt Gold zurück')
-        # Relikt anlegen
-        await pg.evaluate("wisp.stand.lauf.items.push('schwert'); wisp.aktualisieren()"); await pg.wait_for_timeout(150)
-        rel = await pg.locator('#relikte .relikt').bounding_box()
-        boot = await pg.evaluate(hexp(3, 4))
-        await ziehen(pg, [rel['x'] + 20, rel['y'] + 12], [boot[0], boot[1] - 20])
-        pruefe(await pg.evaluate("wisp.stand.lauf.feld.find(e => e.id === 'bootsmann').items.includes('schwert') && !wisp.stand.lauf.items.length"), 'Relikt auf einen Kämpfer gezogen')
-        await pg.screenshot(path=f'{BILDER}/t_aufstellung.png')
-        # Kampf
-        await pg.keyboard.press(' '); await pg.wait_for_timeout(1500)
-        pruefe(await pg.evaluate("!!wisp.kampf") and await pg.is_visible('#kampf-leiste') and await pg.is_hidden('#laden-leiste'), 'Leertaste startet den Kampf')
-        await pg.screenshot(path=f'{BILDER}/t_kampf.png')
-        await pg.click('#k-ueberspringen'); await pg.wait_for_selector('#d-ergebnis[open]', timeout=8000)
-        txt = await pg.inner_text('#d-ergebnis')
-        pruefe(('Sieg' in txt or 'Niederlage' in txt) and 'Sold' in txt, 'Ergebnis mit Sold und Schaden: ' + txt.split(chr(10))[0])
-        await pg.click('#ergebnis-weiter'); await pg.wait_for_timeout(300)
-        if await pg.evaluate("document.getElementById('d-wahl').open"): await pg.click('#d-wahl [data-k="0"]')
-        await pg.wait_for_selector('#s-karte:not([hidden])')
-        pruefe(await pg.evaluate("wisp.stand.lauf.kampfNr === 1 && wisp.stand.lauf.gold >= 5"), 'Zurück auf der Karte, Kampf gezählt')
-        # Schatz
-        await pg.evaluate("(() => { const z = wisp.stand.lauf; const o = wisp.L.erreichbar(z); o[0].art = 'schatz'; })()")
-        await pg.evaluate("document.querySelector('#s-karte').hidden = true"); await pg.evaluate("document.querySelector('#k-menue-karte').click()"); await pg.keyboard.press('Escape')
-        await pg.evaluate("document.querySelector('#s-karte').hidden = false")
-        await pg.evaluate("(() => { const id = wisp.L.erreichbar(wisp.stand.lauf)[0].id; wisp.L.knotenWaehlen(wisp.stand.lauf, id); })()")
-        r = await pg.evaluate("wisp.L.waehlen(wisp.stand.lauf, 1)")
-        pruefe(r['ok'] and await pg.evaluate("wisp.stand.lauf.items.length === 1 && wisp.stand.lauf.phase === 'karte'"), 'Schatz: Relikt gewählt, dazu Sold')
-        await pg.wait_for_timeout(11000)
-        pruefe(await pg.evaluate("!!localStorage.getItem('wisp.stand.' + JSON.parse(localStorage.getItem('wisp.auth')).user.id)"), 'Lokal gespeichert')
-        pruefe(await pg.evaluate("(localStorage.getItem('fake.speicherungen') | 0) > 0"), 'In die Cloud gespeichert')
-        # Aufgeben, Ende, Menü
-        await pg.keyboard.press('Escape'); await pg.wait_for_selector('#d-pause[open]')
-        await pg.click('#d-pause [data-aktion=einstellungen]'); await pg.wait_for_selector('#d-einstellungen[open]')
-        await pg.click('#e-aufgeben'); await pg.click('#frage-ja'); await pg.wait_for_selector('#d-ende[open]')
-        pruefe('vorbei' in await pg.inner_text('#d-ende'), 'Aufgeben zeigt das Ende des Feldzugs')
-        await pg.click('#ende-ok'); await pg.wait_for_selector('#s-menue:not([hidden])')
-        pruefe(await pg.evaluate("wisp.stand.meta.laeufe === 1 && !wisp.stand.lauf"), 'Feldzug gezählt, Menü wieder frei')
-        await pg.click('#m-buch'); await pg.wait_for_selector('#d-buch[open]')
-        n = await pg.locator('#d-buch .buch-eintrag:not(.unbekannt)').count()
-        pruefe(n >= 11, f'Kämpferbuch: {n} bekannte Einträge')
-        await pg.keyboard.press('Escape')
-        await pg.reload(); await pg.wait_for_timeout(1500)
-        pruefe(await pg.is_visible('#s-menue'), 'Nach dem Neuladen noch angemeldet')
-        await pg.click('#m-abmelden'); await pg.wait_for_selector('#s-start:not([hidden])')
-        await pg.click('[data-modus=anmelden]')
-        await pg.fill('#anmelde-form [name=name]', 'testlicht'); await pg.fill('#anmelde-form [name=passwort]', 'test1234'); await pg.click('#anmelde-knopf')
-        await pg.wait_for_selector('#s-menue:not([hidden])', timeout=5000)
-        pruefe(await pg.evaluate("wisp.stand.meta.laeufe") == 1, 'Anmelden (kleingeschrieben) lädt den Stand')
-        await pg.click('#m-einstellungen'); await pg.wait_for_selector('#d-einstellungen[open]')
-        await pg.click('#d-einstellungen [data-e=zahlen] [data-v=false]')
-        pruefe(await pg.evaluate("JSON.parse(localStorage.getItem('wisp.einstellungen')).zahlen === false"), 'Einstellung wird gespeichert')
-        await pg.keyboard.press('Escape')
-        await pg.click('#m-erfolge'); await pg.wait_for_selector('#d-erfolge[open]')
-        pruefe(await pg.locator('#d-erfolge .erfolg.an').count() > 0, 'Erfolge freigeschaltet')
-        await pg.keyboard.press('Escape')
-        fremde = await pg.evaluate("Object.keys(localStorage).filter(k => !k.startsWith('wisp.') && !k.startsWith('fake.'))")
-        pruefe(not fremde, 'Nur wisp.*-Schlüssel im Browser ' + str(fremde))
-        await pg.click('#m-abmelden'); await pg.wait_for_selector('#s-start:not([hidden])')
-        await pg.click('#gast-los'); await pg.wait_for_selector('#s-menue:not([hidden])')
-        pruefe('Gast' in await pg.inner_text('#wer'), 'Als Gast im Menü')
-        # Handy
-        hctx = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=2)
-        await hctx.route('**/vendor/supabase.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
-        h = await seite(hctx, 'H')
-        await h.tap('#gast-los'); await h.wait_for_selector('#s-menue:not([hidden])')
-        await h.tap('#m-neu'); await h.wait_for_selector('#d-volk[open]'); await h.tap('#feldzug-los')
-        await h.wait_for_selector('#s-karte:not([hidden])'); await h.screenshot(path=f'{BILDER}/t_handy_karte.png')
-        await h.locator('.knoten.offen').first.tap(); await h.wait_for_selector('#s-spiel:not([hidden])')
-        await h.tap('#laden [data-i="0"]'); await h.wait_for_timeout(200)
-        b1 = await h.evaluate(bank(0)); await h.touchscreen.tap(b1[0], b1[1] - 10); await h.wait_for_timeout(150)
-        t1 = await h.evaluate(hexp(2, 5)); await h.touchscreen.tap(t1[0], t1[1]); await h.wait_for_timeout(200)
-        pruefe(await h.evaluate("wisp.stand.lauf.feld.length === 2"), 'Handy: kaufen und per Antippen aufstellen')
-        await h.screenshot(path=f'{BILDER}/t_handy.png')
+        # ---------- Die Welt ----------
+        await pg.click('#m-welt'); await pg.wait_for_timeout(400)
+        pruefe(await pg.locator('.marke').count() >= 8, 'Karte des Niemandslands mit Orten')
+        await pg.click('.marke[data-ort="atem"]')
+        pruefe('Gelbe Atem' in await pg.inner_text('#welt-text') and 'Graufeld' in await pg.inner_text('#welt-text'), 'Ort antippen zeigt die Rubrik mit ihren Banden')
+        await pg.click('#w-zurueck')
+
+        # ---------- Neuer Feldzug ----------
+        await pg.click('#m-neu'); await pg.wait_for_selector('#s-neu:not([hidden])')
+        pruefe(await pg.locator('.wahl[data-o]').count() == 4, 'Vier Rubriken zur Wahl')
+        await pg.click('.wahl[data-o="trommel"]')
+        pruefe(await pg.locator('.wahl[data-u]').count() == 3, 'Drei Banden je Rubrik')
+        await pg.click('.wahl[data-u="grenadiere"]'); await pg.wait_for_timeout(1500)
+        pruefe(await pg.locator('#n-auswahl .marke-k').count() == 5, 'Fünf Kämpfer zur Wahl')
+        await pg.click('#n-auswahl [data-id="grenadier"]'); await pg.wait_for_timeout(300)
+        pruefe('Grenadier' in await pg.inner_text('#n-text') and 'Empfohlene Ausrüstung' in await pg.inner_text('#n-text'), 'Gewählter Kämpfer mit Werten und Empfehlung')
+        await pg.click('#n-los'); await pg.wait_for_selector('#s-lager:not([hidden])')
+        z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { u: z.unter, n: z.bande.length, id: z.bande[0].id, ausr: Object.keys(z.bande[0].ausr).length, t: z.taler, b: z.blut }; })()")
+        pruefe(z == {'u': 'grenadiere', 'n': 1, 'id': 'grenadier', 'ausr': 0, 't': 1000, 'b': 4}, f'Feldzug beginnt mit einem Kämpfer ohne Ausrüstung, 1000 Taler, 4 Blutsteine {z}')
+
+        # ---------- Lager: kaufen, anlegen, Inventar, verkaufen, anwerben ----------
+        await pg.click('[data-ware="muskete"]'); await pg.wait_for_selector('#d-kauf[open]')
+        await pg.click('#kauf-anlegen'); await pg.wait_for_timeout(1200)
+        z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return [z.bande[0].ausr.fern, z.taler]; })()")
+        pruefe(z == ['muskete', 960], f'Kaufen und anlegen: Muskete getragen, 40 Taler weg {z}')
+        pruefe(await pg.locator('#l-puppe .platz[data-platz="fern"] img').count() == 1, 'Platz Fernkampf zeigt das Symbol')
+        pruefe(await pg.locator('#l-bericht .bericht-zettel').count() >= 1, 'Nach dem Kauf erscheint ein Bericht')
+        await pg.click('[data-ware="ledermantel"]'); await pg.click('#kauf-inventar'); await pg.wait_for_timeout(1000)
+        pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.truhe.join()") == 'ledermantel', 'Kaufen ins Inventar')
+        await pg.click('#l-inventar [data-inv="0"]'); await pg.wait_for_timeout(300)
+        pruefe(await pg.locator('#l-puppe .platz.ziel[data-platz="ruestung"]').count() == 1, 'Gewähltes Teil zeigt seinen Platz an der Figur')
+        await pg.click('#l-puppe .platz[data-platz="ruestung"]'); await pg.wait_for_timeout(1000)
+        pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.bande[0].ausr.ruestung") == 'ledermantel', 'Aus dem Inventar angelegt')
+        await pg.click('#l-puppe .platz[data-platz="ruestung"]'); await pg.wait_for_timeout(1000)
+        pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.truhe.join()") == 'ledermantel', 'Platz antippen legt das Teil ab')
+        t0 = await pg.evaluate("wisp.ctx.stand.feldzug.taler")
+        await pg.click('#l-inventar [data-inv="0"]'); await pg.click('#inv-verkaufen'); await pg.wait_for_timeout(1000)
+        pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.taler") == t0 + 7 and await pg.evaluate("wisp.ctx.stand.feldzug.truhe.length") == 0, 'Verkaufen bringt den halben Preis')
+        await pg.click('[data-reiter="anwerben"]'); await pg.wait_for_timeout(800)
+        for id in ['oberst', 'pionier', 'musketier', 'trommler']:
+            await pg.click(f'[data-werben="{id}"]'); await pg.wait_for_selector('#d-kauf[open]')
+            await pg.click('#werben-mit' if await pg.query_selector('#werben-mit:not([disabled])') else '#werben-ohne'); await pg.wait_for_timeout(900)
+        z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { n: z.bande.length, hm: z.bande.filter(m => m.id === 'oberst').length, blut: z.blut, ausr: z.bande.find(m => m.id === 'pionier').ausr.nah }; })()")
+        pruefe(z['n'] == 5 and z['hm'] == 1 and z['blut'] == 2 and z['ausr'] == 'axt', f'Anwerben mit Ausrüstung, Hauptmann kostet Blutsteine {z}')
+        pruefe(await pg.locator('#l-bande .marke-k[data-uid]').count() == 5, 'Bande unten als Leiste')
+        await pg.wait_for_timeout(1500)
+        await pg.screenshot(path=f'{BILDER}/wisp_lager.png')
+
+        # ---------- Karte und Vorbereitung ----------
+        await pg.click('#l-weiter'); await pg.wait_for_selector('#s-karte:not([hidden])')
+        pruefe(await pg.locator('.knoten.offen').count() >= 2, 'Karte mit mehreren offenen Orten')
+        await pg.click('#k-ziehen'); await pg.wait_for_selector('#d-vorbereiten[open]')
+        pruefe('Schlachtfeld:' in await pg.inner_text('#d-vorbereiten'), 'Vorbereitung nennt das Schlachtfeld')
+        pruefe(await pg.locator('#d-vorbereiten .mitglied.an').count() == 5, 'Alle fünf kommen mit')
+        await pg.click('#v-los'); await pg.wait_for_selector('#s-gefecht:not([hidden])')
+        await pg.wait_for_timeout(2500)
+        pruefe(await pg.is_visible('#g-aufstellung'), 'Aufstellung vor dem Kampf')
+        await pg.click('#g-los')
+        ok = await warten_bis(pg, "wisp.Kampf.eingabeBereit() || !!document.querySelector('#d-ergebnis[open]')", 180)
+        pruefe(ok, 'Kampf läuft, der Spieler kommt dran')
+        if await pg.evaluate("wisp.Kampf.eingabeBereit()"):
+            pos = await pg.evaluate("(() => { const B = wisp.ctx.buehne, g = B.gefecht, f = g.figuren.find(x => x.team === 'a' && !x.nieder && !x.aktiviert); return B.hexPos(f.c, f.r, 0.8); })()")
+            await pg.mouse.click(pos[0], pos[1]); await pg.wait_for_timeout(800)
+            pruefe(await pg.is_visible('#g-aktionen') and await pg.locator('#g-aktionen .aktion').count() == 8, 'Eigene Figur antippen zeigt die Aktionen')
+            pruefe(await pg.is_visible('#g-info'), 'Infotafel der Figur')
+            await pg.screenshot(path=f'{BILDER}/wisp_zug.png')
+            await pg.keyboard.press('Space'); await pg.wait_for_timeout(500)
+        pruefe(await pg.evaluate("!!wisp.ctx.stand.feldzug.gefecht"), 'Das laufende Gefecht steht im Spielstand')
+        groesse = await pg.evaluate("JSON.stringify(wisp.ctx.stand).length")
+        pruefe(groesse < 200000, f'Spielstand klein genug ({groesse} Zeichen)')
+
+        # Neu laden mitten im Gefecht
+        await pg.reload(); await pg.wait_for_selector('#s-menue:not([hidden])', timeout=30000)
+        pruefe('mitten im Gefecht' in await pg.inner_text('#m-weiter'), 'Nach dem Neuladen: Weiterspielen mitten im Gefecht')
+        await pg.click('#m-weiter'); await pg.wait_for_selector('#s-gefecht:not([hidden])')
+        await pg.evaluate("wisp.Kampf.autoSpiel(true)")
+        ok = await warten_bis(pg, "!!document.querySelector('#d-ergebnis[open]')", 300)
+        pruefe(ok, 'Gefecht läuft bis zum Ende')
+        if ok:
+            txt = await pg.inner_text('#d-ergebnis')
+            pruefe(any(w in txt for w in ['Sieg', 'Niederlage', 'Unentschieden']) and 'Beute' in txt, 'Ergebnis mit Beute')
+            await pg.screenshot(path=f'{BILDER}/wisp_ergebnis.png')
+            await pg.click('#d-ergebnis [data-schliessen]'); await pg.wait_for_selector('#s-lager:not([hidden])')
+            z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { phase: z.phase, gefecht: z.gefecht, fertig: z.karte.knoten.filter(k => k.fertig).length }; })()")
+            pruefe(z['gefecht'] is None and z['phase'] in ('lager', 'ende') and z['fertig'] >= 1, f'Zurück im Lager, Ort erledigt {z}')
+        await pg.evaluate("wisp.Kampf.autoSpiel(false)")
+        await pg.wait_for_timeout(21000)
+        cloud = await pg.evaluate("Object.values(JSON.parse(localStorage.getItem('fake.wisp_spielstand') || '{}'))[0]?.daten?.version")
+        pruefe(cloud == 7, f'Spielstand liegt (nachgebaut) in der Cloud, Version {cloud}')
+
+        # ---------- Schmal ----------
+        mobil = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
+        await mobil.route('**/vendor/supabase.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
+        mp = await seite(mobil, 'M')
+        await mp.click('#gast-los'); await mp.wait_for_selector('#s-menue:not([hidden])')
+        await mp.click('#m-neu'); await mp.click('.wahl[data-o="hallgrund"]'); await mp.click('.wahl[data-u="schmelze"]'); await mp.wait_for_timeout(1200)
+        await mp.click('#n-los'); await mp.wait_for_selector('#s-lager:not([hidden])'); await mp.wait_for_timeout(1500)
+        breite = await mp.evaluate("document.querySelector('.lager').scrollWidth <= innerWidth + 2")
+        pruefe(breite, 'Lager passt auf das Handy, ohne seitlich zu scrollen')
+        await mp.screenshot(path=f'{BILDER}/wisp_handy.png')
         await b.close()
-    print('\nKonsolen-/Testfehler:', fehler if fehler else 'keine')
+    print()
+    print('Fehler:' if fehler else 'Alles in Ordnung.')
+    for f in fehler: print(' -', f)
+    raise SystemExit(1 if fehler else 0)
+
 asyncio.run(main())

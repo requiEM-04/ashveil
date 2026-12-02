@@ -4,80 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Will-o'-the-Wisp</title>
-  <meta name="description" content="Autobattler mit Kriegsbanden: Kämpfer anwerben, auf dem Hex-Raster aufstellen, verschmelzen und Feldzüge gewinnen.">
-  <meta name="theme-color" content="#151A1B">
+  <meta name="description" content="Rundenbasierte Gefechte im Niemandsland: Stell deine Bande zusammen, rüste sie aus und führe sie Zug um Zug durch Schlamm, Gas und Stacheldraht.">
+  <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
-  <link rel="preload" href="schrift/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=1.0.0">
+  <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/stil.css?v=2.0.0">
 </head>
 <body>
   <canvas id="welt" aria-label="Das Schlachtfeld"></canvas>
+  <div class="nebel" aria-hidden="true"></div>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
-      <symbol id="i-leute" viewBox="0 0 24 24"><circle cx="8.5" cy="7" r="3"/><path d="M3.5 20v-4.5a5 5 0 0 1 10 0V20z"/><circle cx="16.5" cy="8.5" r="2.5" opacity=".7"/><path d="M14.8 20v-3.6a4.2 4.2 0 0 1 6 -3.8V20z" opacity=".7"/></symbol>
-      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.6"/><path d="M5.5 21v-4a6.5 6.5 0 0 1 13 0v4z"/></symbol>
-      <symbol id="i-nahrung" viewBox="0 0 24 24"><path d="M12 21V8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M12 9c-3.4-.2-5-2.4-5-5 3.2.1 5 2 5 5zM12 9c3.4-.2 5-2.4 5-5-3.2.1-5 2-5 5zM12 14c-3.4-.2-5-2.4-5-5 3.2.1 5 2 5 5zM12 14c3.4-.2 5-2.4 5-5-3.2.1-5 2-5 5zM12 19c-3.4-.2-5-2.4-5-5 3.2.1 5 2 5 5zM12 19c3.4-.2 5-2.4 5-5-3.2.1-5 2-5 5z"/></symbol>
-      <symbol id="i-holz" viewBox="0 0 24 24"><path d="M4 9.5h13.5a4 4 0 0 1 0 8H4a4 4 0 0 1 0-8z" opacity=".75"/><ellipse cx="17.5" cy="13.5" rx="3" ry="4" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="17.5" cy="13.5" rx="1" ry="1.5"/><path d="M8 6.5l2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
-      <symbol id="i-stein" viewBox="0 0 24 24"><path d="M3 18l3.2-8.5L11 6l6.5 2.2L21 18z" opacity=".75"/><path d="M11 6l1.2 6L21 18l-3.5-9.8z"/></symbol>
-      <symbol id="i-muenze" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="5.4" fill="none" stroke="#1A1F20" stroke-opacity=".32" stroke-width="1.7"/><path d="M9.6 9.4a3.4 3.4 0 0 1 3.4-1.8" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.4" stroke-linecap="round"/></symbol>
-      <symbol id="i-erkunden" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8l-2.4 5.6L8 16l2.4-5.6z"/><circle cx="12" cy="12" r="1.2" fill="#1A1F20" opacity=".5"/></symbol>
-      <symbol id="i-bauen" viewBox="0 0 24 24"><path d="M13.5 3.5l3 3-2 2 5.5 5.5-2.5 2.5-5.5-5.5-2 2-3-3z" opacity=".8"/><path d="M9 11.5l3.5 3.5-7 7L2 18.5z"/></symbol>
-      <symbol id="i-ausbauen" viewBox="0 0 24 24"><path d="M6 12.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 18.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/></symbol>
-      <symbol id="i-abreissen" viewBox="0 0 24 24"><path d="M3.5 8L9 2.5l3.2 3.2-1.4 1.4 1.4 1.4-2.6 2.6-1.4-1.4L6.8 11.3z" opacity=".85"/><path d="M11 10l2.2-2.2 7.6 8.1a1.6 1.6 0 0 1-2.2 2.2z"/></symbol>
-      <symbol id="i-dorf" viewBox="0 0 24 24"><rect x="4" y="12.5" width="4" height="7.5" rx="1.2"/><rect x="10" y="8" width="4" height="12" rx="1.2" opacity=".8"/><rect x="16" y="4" width="4" height="16" rx="1.2" opacity=".6"/></symbol>
-      <symbol id="i-wiese" viewBox="0 0 24 24"><path d="M4.5 19c.8-3.6 2-6 4-8M8.5 19c0-3 .6-6.2 2.2-9M13 19c0-4 1.2-7.2 3.2-9.5M17 19c.5-3 1.6-5 3.5-6.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
-      <symbol id="i-wald" viewBox="0 0 24 24"><path d="M12 2.5l4.5 6.5h-2.6l4.4 6h-3l3.7 4.5H5l3.7-4.5h-3l4.4-6H7.5z"/><rect x="11" y="19" width="2" height="3"/></symbol>
-      <symbol id="i-wasser" viewBox="0 0 24 24"><path d="M3 9.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
-      <symbol id="i-haus" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M6 11v9h12v-9l-6-5z" opacity=".75"/><rect x="10" y="14" width="4" height="6" rx=".8"/></symbol>
-      <symbol id="i-fisch" viewBox="0 0 24 24"><path d="M3 12c3.5-5 10-6 15-2l3-3v10l-3-3c-5 4-11.5 3-15-2z" opacity=".8"/><circle cx="7.5" cy="11" r="1.2" fill="#1A1F20"/></symbol>
-      <symbol id="i-markt" viewBox="0 0 24 24"><path d="M3 9.5L5 4h14l2 5.5z" opacity=".9"/><path d="M5 10.5h14V20H5z" opacity=".5"/><rect x="9" y="13.5" width="6" height="6.5" rx="1"/></symbol>
-      <symbol id="i-lager" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v11H3z" opacity=".7"/><rect x="8" y="12" width="8" height="8" rx="1"/><path d="M8 12l8 8M16 12l-8 8" stroke="#1A1F20" stroke-width="1.2"/></symbol>
-      <symbol id="i-brunnen" viewBox="0 0 24 24"><path d="M5.5 9.5L12 4l6.5 5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><rect x="6.6" y="9" width="1.7" height="6.5"/><rect x="15.7" y="9" width="1.7" height="6.5"/><path d="M4.5 15h15v3.6a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z" opacity=".8"/></symbol>
-      <symbol id="i-rathaus" viewBox="0 0 24 24"><path d="M3 20.5V11l6.5-4.5L15 10v10.5z" opacity=".7"/><rect x="14" y="6" width="6.5" height="14.5" rx=".6"/><path d="M14 6l3.25-3.5L20.5 6z"/><rect x="7.2" y="14.5" width="3.2" height="6" fill="#1A1F20" opacity=".45"/></symbol>
-      <symbol id="i-feuer" viewBox="0 0 24 24"><path d="M12 2.5c.6 3.6 5.5 6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.3-4.1 2.4-5.4.2 1.8 1 2.9 2.2 3.2C10.7 8.5 11.3 5.3 12 2.5z"/></symbol>
-      <symbol id="i-region" viewBox="0 0 24 24"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="3"/></symbol>
-      <symbol id="i-haken" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-      <symbol id="i-chronik" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z" opacity=".75"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 20.5z"/><path d="M12 6.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" fill="#1A1F20" opacity=".45"/></symbol>
-      <symbol id="i-pokal" viewBox="0 0 24 24"><path d="M7 3.5h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10M17 5h3v1.5A3.5 3.5 0 0 1 16.5 10" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="11" y="13" width="2" height="4"/><rect x="7.5" y="17" width="9" height="3.5" rx="1" opacity=".75"/></symbol>
-      <symbol id="i-zahnrad" viewBox="0 0 24 24"><path d="M10.3 2.5h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8-2.6-.5v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z" opacity=".8"/><circle cx="12" cy="12" r="3.2" fill="#1A1F20" opacity=".55"/></symbol>
-      <symbol id="i-hilfe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" opacity=".75"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6" fill="none" stroke="#1A1F20" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#1A1F20"/></symbol>
-      <symbol id="i-wissen" viewBox="0 0 24 24"><path d="M12 3l2.3 5.1 5.5.6-4.1 3.7 1.2 5.5L12 15.1l-4.9 2.8 1.2-5.5-4.1-3.7 5.5-.6z"/></symbol>
-      <symbol id="i-segel" viewBox="0 0 24 24"><path d="M11 3v13H4z" opacity=".75"/><path d="M13 5c4 2.5 6 6.5 6 11h-6z"/><path d="M3 18h18l-2.5 3h-13z" opacity=".85"/></symbol>
-      <symbol id="i-wachturm" viewBox="0 0 24 24"><path d="M6.5 7.5L12 3l5.5 4.5z"/><rect x="7.5" y="8" width="9" height="4.5" rx=".6" opacity=".85"/><path d="M8.5 13l-1.5 8.5h2.2l2.8-5.2 2.8 5.2h2.2L15.5 13z" opacity=".7"/></symbol>
-      <symbol id="i-zelt" viewBox="0 0 24 24"><path d="M2.5 20L12 4l9.5 16z" opacity=".8"/><path d="M12 4l9.5 16h-7z"/><path d="M10 20l2-4.5 2 4.5z" fill="#1A1F20" opacity=".55"/></symbol>
-      <symbol id="i-fahne" viewBox="0 0 24 24"><rect x="5" y="3" width="2" height="18" rx="1"/><path d="M7 4h11l-2.5 4L18 12H7z" opacity=".85"/></symbol>
-      <symbol id="i-fruehling" viewBox="0 0 24 24"><path d="M12 21v-8" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M12 13c-4.5 0-7-2.5-7-7 4.5 0 7 2.5 7 7zM12 11c0-4 2.2-6.5 6.5-6.5 0 4-2.5 6.5-6.5 6.5z"/></symbol>
-      <symbol id="i-sommer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
-      <symbol id="i-herbst" viewBox="0 0 24 24"><path d="M19.5 4.5C10 4 4.5 9 5 17.5c8 .8 14.4-4.4 14.5-13z"/><path d="M4 20.5l8.5-8.5" stroke="#1A1F20" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></symbol>
-      <symbol id="i-winter" viewBox="0 0 24 24"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
-      <symbol id="i-aktion" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
-      <symbol id="i-rueck" viewBox="0 0 24 24"><path d="M9 7H4.5V2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 6.8A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-      <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2.2" rx="1.1"/><rect x="4" y="11" width="16" height="2.2" rx="1.1"/><rect x="4" y="16" width="16" height="2.2" rx="1.1"/></symbol>
-    </defs>
-      <symbol id="i-herz" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></symbol>
+      <symbol id="i-irrlicht" viewBox="0 0 24 24"><path d="M12.6 2.2c.4 3.2 4.9 5.6 4.9 10.6a5.6 5.6 0 0 1-11.2.2c0-2.7 1.4-4.3 2.5-5.5.2 1.6.9 2.6 2 2.9-.6-3 .7-6 1.8-8.2z" opacity=".9"/><path d="M11.9 10.4c.9 1.6 2.6 2.7 2.6 4.8a2.5 2.5 0 0 1-5 .1c0-1.3.7-2 1.3-2.6.2.7.5 1.1 1 1.3-.2-1.3-.2-2.4.1-3.6z" fill="#161817" opacity=".55"/></symbol>
+      <symbol id="i-taler" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="6" fill="none" stroke="#161817" stroke-opacity=".45" stroke-width="1.4"/><path d="M9.5 9.5h5l-1.2 2.5 1.2 2.5h-5l1.2-2.5z" fill="#161817" opacity=".45"/></symbol>
+      <symbol id="i-blut" viewBox="0 0 24 24"><path d="M12 2l4.2 6.2-1.4 11.6L12 22l-2.8-2.2-1.4-11.6z"/><path d="M12 2l4.2 6.2L12 11z" fill="#fff" opacity=".22"/><path d="M5.2 9.5l2.3 2.8-.6 6.2-2.2-1.6-.6-5.1zM18.8 9.5l-2.3 2.8.6 6.2 2.2-1.6.6-5.1z" opacity=".7"/></symbol>
+      <symbol id="i-bew" viewBox="0 0 24 24"><path d="M7.5 3.5c2 0 3 2.2 2.6 5.3-.3 2.4-1.5 3.8-3 3.8s-2.4-1.6-2.2-4c.2-2.8 1-5.1 2.6-5.1zM5.4 14.2l4.3.6-.4 2.7a2.2 2.2 0 0 1-4.3-.6zM16.5 7.5c1.6 0 2.4 2.3 2.6 5.1.2 2.4-.7 4-2.2 4s-2.7-1.4-3-3.8c-.4-3.1.6-5.3 2.6-5.3zM14.3 18.8l4.3-.6.4 2.7a2.2 2.2 0 0 1-4.3.6z"/></symbol>
+      <symbol id="i-nah" viewBox="0 0 24 24"><path d="M19.5 2.5l2 2-11.3 11.3-2-2z"/><path d="M5.5 13.2l5.3 5.3-1.4 1.4-1.9-1.9-2.6 2.6a1.2 1.2 0 0 1-1.7-1.7l2.6-2.6-1.9-1.9z" opacity=".75"/></symbol>
+      <symbol id="i-fern" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.8"/></symbol>
+      <symbol id="i-ruest" viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.7-3.3 8.3-8 9.8-4.7-1.5-8-5.1-8-9.8V5.5z"/><path d="M12 2.5v19" stroke="#161817" stroke-opacity=".35" stroke-width="1.4"/></symbol>
+      <symbol id="i-leben" viewBox="0 0 24 24"><path d="M12 21s-8-4.9-8-10.9A4.6 4.6 0 0 1 12 7.2a4.6 4.6 0 0 1 8 2.9C20 16.1 12 21 12 21z"/></symbol>
+      <symbol id="i-wille" viewBox="0 0 24 24"><path d="M1.8 12c2.6-4.4 6-6.6 10.2-6.6s7.6 2.2 10.2 6.6c-2.6 4.4-6 6.6-10.2 6.6S4.4 16.4 1.8 12z" opacity=".75"/><circle cx="12" cy="12" r="3.6" fill="#161817" opacity=".6"/><circle cx="12" cy="12" r="1.6"/></symbol>
+      <symbol id="i-faehigkeit" viewBox="0 0 24 24"><path d="M12 2l2 6.6L21 9l-5.5 4.2L17.5 20 12 16l-5.5 4 2-6.8L3 9l7-.4z"/></symbol>
+      <symbol id="i-hilfs" viewBox="0 0 24 24"><path d="M9 3.5h6v3H9z" opacity=".75"/><path d="M5 7h14a1.5 1.5 0 0 1 1.5 1.5V19A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V8.5A1.5 1.5 0 0 1 5 7z"/><path d="M10.7 10.5h2.6v2.2h2.2v2.6h-2.2v2.2h-2.6v-2.2H8.5v-2.6h2.2z" fill="#161817" opacity=".5"/></symbol>
+      <symbol id="i-deckung" viewBox="0 0 24 24"><rect x="3" y="14" width="8.4" height="5.5" rx="2.4"/><rect x="12.6" y="14" width="8.4" height="5.5" rx="2.4"/><rect x="7.8" y="8.2" width="8.4" height="5.5" rx="2.4" opacity=".75"/></symbol>
+      <symbol id="i-rennen" viewBox="0 0 24 24"><path d="M3.5 5.5L10 12l-6.5 6.5M12 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-fertig" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2" rx="1"/><rect x="4" y="11" width="16" height="2" rx="1"/><rect x="4" y="16" width="16" height="2" rx="1"/></symbol>
+      <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-karte" viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5L15 20.5 9 18l-6 2.5z" opacity=".55"/><path d="M9 3.5V18M15 6v14.5" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="10" r="1.7"/></symbol>
+      <symbol id="i-lager" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z" opacity=".8"/><path d="M12 9.5L8.4 20h7.2z" fill="#161817" opacity=".5"/><path d="M12 3.5V1.5" stroke="currentColor" stroke-width="1.6"/></symbol>
+      <symbol id="i-truhe" viewBox="0 0 24 24"><path d="M3.5 10a4.5 4.5 0 0 1 4.5-4.5h8a4.5 4.5 0 0 1 4.5 4.5v.5h-17z" opacity=".75"/><rect x="3.5" y="11.5" width="17" height="8" rx="1.2"/><rect x="10.6" y="10" width="2.8" height="4" rx=".6" fill="#161817" opacity=".5"/></symbol>
+      <symbol id="i-wuerfel" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.6"/><circle cx="15.5" cy="15.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/></symbol>
+      <symbol id="i-hauptmann" viewBox="0 0 24 24"><path d="M4 9l4 3 4-6 4 6 4-3-2 9H6z"/><rect x="6" y="19" width="12" height="2" rx=".8"/></symbol>
+      <symbol id="i-waechter" viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.7-3.3 8.3-8 9.8-4.7-1.5-8-5.1-8-9.8V5.5z"/></symbol>
+      <symbol id="i-klinge" viewBox="0 0 24 24"><path d="M19.5 2.5l2 2-11.3 11.3-2-2z"/><path d="M5.5 13.2l5.3 5.3-1.4 1.4-1.9-1.9-2.6 2.6a1.2 1.2 0 0 1-1.7-1.7l2.6-2.6-1.9-1.9z" opacity=".75"/></symbol>
+      <symbol id="i-schuetze" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.8"/></symbol>
+      <symbol id="i-mystiker" viewBox="0 0 24 24"><path d="M12 2.5c.5 2.4 3 3.8 3 6.6a3 3 0 0 1-6 0c0-1.7 1-2.7 1.6-3.4.1.9.5 1.4 1 1.6-.2-1.8-.2-3.3.4-4.8z"/><rect x="9.5" y="13" width="5" height="8.5" rx="1" opacity=".8"/></symbol>
+      <symbol id="i-gefecht" viewBox="0 0 24 24"><path d="M4 3.5l9.5 9.5M20 3.5L10.5 13M6.5 14.5l-3 3M17.5 14.5l3 3M5.5 12l6.5 6.5M18.5 12L12 18.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></symbol>
+      <symbol id="i-bergung" viewBox="0 0 24 24"><path d="M12 2l4.2 6.2-1.4 11.6L12 22l-2.8-2.2-1.4-11.6z"/><path d="M5.2 9.5l2.3 2.8-.6 6.2-2.2-1.6-.6-5.1zM18.8 9.5l-2.3 2.8.6 6.2 2.2-1.6.6-5.1z" opacity=".7"/></symbol>
+      <symbol id="i-elite" viewBox="0 0 24 24"><path d="M12 3c-4.4 0-7.5 3-7.5 7 0 2.3 1 4 2.6 5v3.2a1 1 0 0 0 1 1h7.8a1 1 0 0 0 1-1V15c1.6-1 2.6-2.7 2.6-5 0-4-3.1-7-7.5-7z"/><circle cx="9" cy="10.6" r="1.9" fill="#161817" opacity=".6"/><circle cx="15" cy="10.6" r="1.9" fill="#161817" opacity=".6"/><path d="M10.5 19.2v-2.4M13.5 19.2v-2.4" stroke="#161817" stroke-opacity=".5" stroke-width="1.3"/></symbol>
+      <symbol id="i-haendler" viewBox="0 0 24 24"><path d="M3 5.5h12.5v9H3z" opacity=".8"/><path d="M15.5 8.5h3l2.5 3.2v2.8h-5.5z"/><circle cx="6.5" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></symbol>
+      <symbol id="i-lazarett" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+      <symbol id="i-ereignis" viewBox="0 0 24 24"><path d="M8.6 8.6a3.4 3.4 0 1 1 4.8 3.1c-.9.4-1.4 1.1-1.4 2v1.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="19" r="1.5"/></symbol>
+      <symbol id="i-boss" viewBox="0 0 24 24"><path d="M3 4l4.5 4L12 3l4.5 5L21 4l-1.5 12h-15z"/><rect x="4.5" y="17.5" width="15" height="3" rx="1"/></symbol>
+      <symbol id="i-nieder" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
       <symbol id="i-stufe" viewBox="0 0 24 24"><path d="M6 13.5l6-5.5 6 5.5M6 19l6-5.5 6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-      <symbol id="i-wuerfel" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="1.6"/><circle cx="15" cy="15" r="1.6"/><circle cx="15" cy="9" r="1.6"/><circle cx="9" cy="15" r="1.6"/></symbol>
-      <symbol id="i-schloss" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
-      <symbol id="i-schwert" viewBox="0 0 24 24"><path d="M4 4l9.5 9.5M20 4l-9.5 9.5M4 4h3.5v1M4 4v3.5h1M20 4h-3.5v1M20 4v3.5h-1M7 15.5l-3 3M17 15.5l3 3M6 13l5 5M18 13l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-      <symbol id="i-elite" viewBox="0 0 24 24"><path d="M12 3.5c-4.4 0-7.5 3-7.5 7 0 2.3 1 4 2.6 5v3a1 1 0 0 0 1 1h7.8a1 1 0 0 0 1-1v-3c1.6-1 2.6-2.7 2.6-5 0-4-3.1-7-7.5-7z"/><circle cx="9" cy="11" r="1.9" fill="#1A1F20" opacity=".6"/><circle cx="15" cy="11" r="1.9" fill="#1A1F20" opacity=".6"/><path d="M10.5 19.5v-2.6M13.5 19.5v-2.6" stroke="#1A1F20" stroke-opacity=".5" stroke-width="1.3"/></symbol>
-      <symbol id="i-boss" viewBox="0 0 24 24"><path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/><rect x="4" y="19" width="16" height="2" rx="1"/></symbol>
-      <symbol id="i-schatz" viewBox="0 0 24 24"><path d="M3.5 10a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v1h-17z" opacity=".75"/><rect x="3.5" y="11" width="17" height="8.5" rx="1.5"/><rect x="10.5" y="10" width="3" height="4" rx=".8" fill="#1A1F20" opacity=".5"/></symbol>
-      <symbol id="i-rast" viewBox="0 0 24 24"><path d="M12 3c2.5 3 4.5 5 4.5 8a4.5 4.5 0 0 1-9 0c0-1.5.6-2.7 1.6-3.8.3 1.4 1 2.2 2 2.5C10.6 7.6 11 5.3 12 3z"/><path d="M4.5 20.5l15-3.5M4.5 17l15 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-      <symbol id="i-ereignis" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.9V15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="18.6" r="1.4"/></symbol>
-      <symbol id="i-buch" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0z" opacity=".85"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z" opacity=".55"/></symbol>
-      <symbol id="i-tempo" viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/></symbol>
-      <symbol id="i-relikt" viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V7z" opacity=".85"/><path d="M12 7.5l1.4 2.9 3.1.4-2.3 2.1.6 3.1-2.8-1.6-2.8 1.6.6-3.1-2.3-2.1 3.1-.4z" fill="#1A1F20" opacity=".45"/></symbol>
+    </defs>
   </svg>
 
   <!-- Anmelden -->
-  <section class="schirm" id="s-start" hidden>
-    <div class="buehne">
-      <div class="titel">
-        <h1 class="wortmarke"><span class="wm-gross">Will</span><span class="wm-klein">-o'-the-</span><span class="wm-gross">Wisp</span></h1>
-        <p class="unterzeile">Wirb Kämpfer an, stelle sie auf dem Schlachtfeld auf und schick deine Kriegsbande auf einen Feldzug durch den Nebel.</p>
-      </div>
-      <div class="karte anmelde-karte">
+  <section class="schirm deckblatt" id="s-start" hidden>
+    <div class="deck-spalte">
+      <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
+      <p class="leitsatz">Folg nicht den Lichtern im Niemandsland. Oder folg ihnen, aber nimm genug Leute mit.</p>
+      <div class="tafel anmelde-tafel">
         <div class="umschalter" role="tablist">
           <button role="tab" class="umschalter-knopf aktiv" data-modus="anmelden" aria-selected="true">Anmelden</button>
           <button role="tab" class="umschalter-knopf" data-modus="neu" aria-selected="false">Neu hier</button>
@@ -90,123 +71,150 @@
         </form>
         <p class="hinweis" id="konto-hinweis">Dein Konto aus der Quizbude funktioniert auch hier.</p>
         <p class="hinweis" id="offline-hinweis" hidden>Der Server ist gerade nicht erreichbar. Bis dahin geht nur das Spielen als Gast.</p>
-        <div class="oder" aria-hidden="true"><span>oder</span></div>
-        <button class="knopf zweit breit" id="gast-los">Als Gast spielen</button>
+        <button class="knopf leise breit" id="gast-los">Als Gast spielen</button>
         <p class="hinweis">Als Gast bleibt dein Spielstand nur in diesem Browser.</p>
       </div>
     </div>
   </section>
 
   <!-- Menü -->
-  <section class="schirm" id="s-menue" hidden>
-    <div class="buehne">
-      <div class="titel">
-        <h1 class="wortmarke"><span class="wm-gross">Will</span><span class="wm-klein">-o'-the-</span><span class="wm-gross">Wisp</span></h1>
-        <p class="unterzeile" id="menue-zeile"></p>
-      </div>
-      <div class="karte menue-karte">
-        <div class="wer" id="wer"></div>
-        <dl class="werte" id="menue-werte"></dl>
-        <div class="knopf-stapel">
-          <button class="knopf haupt breit" id="m-weiter">Weiterspielen</button>
-          <button class="knopf haupt breit" id="m-neu">Neuer Feldzug</button>
-        </div>
-        <nav class="menue-nav">
-          <button id="m-buch"><svg><use href="#i-buch"/></svg><span>Kämpferbuch</span><small id="m-buch-zahl"></small></button>
-          <button id="m-erfolge"><svg><use href="#i-pokal"/></svg><span>Erfolge</span><small id="m-erfolge-zahl"></small></button>
-          <button id="m-einstellungen"><svg><use href="#i-zahnrad"/></svg><span>Einstellungen</span></button>
-          <button id="m-anleitung"><svg><use href="#i-hilfe"/></svg><span>So geht's</span></button>
-        </nav>
-        <button class="neues-link" id="m-neues"></button>
+  <section class="schirm deckblatt" id="s-menue" hidden>
+    <div class="deck-spalte">
+      <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
+      <p class="leitsatz" id="menue-zeile"></p>
+      <nav class="befehle" aria-label="Hauptmenü">
+        <button class="befehl" id="m-weiter"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Weiterspielen</b><span id="m-weiter-text"></span></button>
+        <button class="befehl" id="m-neu"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Neuer Feldzug</b></button>
+        <button class="befehl" id="m-welt"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Das Niemandsland</b></button>
+        <button class="befehl" id="m-anleitung"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Regeln</b></button>
+        <button class="befehl" id="m-einstellungen2"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Einstellungen</b></button>
+      </nav>
+      <div class="menue-fuss">
+        <span id="wer"></span>
+        <button class="textknopf" id="m-neues"></button>
+        <button class="textknopf" id="m-abmelden">Abmelden</button>
       </div>
     </div>
   </section>
 
-  <!-- Feldzug: Karte mit Wegen -->
-  <section class="schirm" id="s-karte" hidden>
-    <header class="leiste-oben">
-      <div class="stand-leiste" id="stand-karte"></div>
-      <button class="rund" id="k-menue-karte" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
+  <!-- Die Welt: Lore-Karte -->
+  <section class="schirm papier" id="s-welt" hidden>
+    <header class="kopfleiste">
+      <button class="knopf leise mit-icon" id="w-zurueck"><svg><use href="#i-zurueck"/></svg>Zurück</button>
+      <h2>Das Niemandsland</h2>
     </header>
-    <div class="feldzug">
-      <div class="feldzug-kopf"><h2 id="akt-titel"></h2><p id="akt-text"></p></div>
+    <div class="welt-flaeche">
+      <div class="weltkarte" id="weltkarte">
+        <img src="bilder/karte-niemandsland.webp" alt="Karte des Niemandslands: links das Feldlager der Trommel und die ummauerte Abtei von St. Lazarus, in der Mitte der Riss, rechts Gräben mit Gas und die Gruben von Hallgrund." width="1672" height="941">
+        <div id="welt-marken"></div>
+      </div>
+      <aside class="tafel welt-text" id="welt-text" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <!-- Neuer Feldzug: Rubrik und erster Kämpfer -->
+  <section class="schirm papier" id="s-neu" hidden>
+    <header class="kopfleiste">
+      <button class="knopf leise mit-icon" id="n-zurueck"><svg><use href="#i-zurueck"/></svg>Zurück</button>
+      <ol class="schritte" id="n-schritte"><li>Rubrik</li><li>Bande</li><li>Erster Kämpfer</li></ol>
+    </header>
+    <div class="neu-flaeche" id="neu-flaeche"></div>
+  </section>
+
+  <!-- Lager -->
+  <section class="schirm papier" id="s-lager" hidden>
+    <header class="kopfleiste">
+      <button class="knopf leise icon" id="l-menue" title="Menü (Esc)" aria-label="Menü"><svg><use href="#i-menue"/></svg></button>
+      <div class="kopf-titel"><h2 id="l-titel"></h2><span id="l-unter"></span></div>
+      <div class="kasse" id="l-kasse"></div>
+      <button class="knopf haupt mit-icon" id="l-weiter"><svg><use href="#i-karte"/></svg>Weiterziehen</button>
+    </header>
+    <div class="lager">
+      <section class="tafel inventar" aria-label="Inventar">
+        <div class="spalten-kopf"><h3>Inventar</h3><span id="l-inv-zahl"></span></div>
+        <div class="inv-raster" id="l-inventar"></div>
+        <div class="inv-wahl" id="l-inv-wahl" hidden></div>
+        <div class="verkauf-zone" id="l-verkauf">Zum Verkaufen hierher ziehen</div>
+      </section>
+      <section class="tafel figur-tafel" aria-live="polite">
+        <div class="puppe" id="l-puppe">
+          <canvas id="l-vitrine" aria-label="Der gewählte Kämpfer"></canvas>
+          <div class="plaetze-links"></div>
+          <div class="plaetze-rechts"></div>
+        </div>
+        <div class="figur-text" id="l-info"></div>
+      </section>
+      <section class="tafel handel" aria-label="Händler und Anwerben">
+        <div class="reiter" role="tablist" id="l-reiter">
+          <button role="tab" data-reiter="laden" class="aktiv">Waffenhändler</button>
+          <button role="tab" data-reiter="anwerben">Anwerben</button>
+        </div>
+        <div class="filter" id="l-filter"></div>
+        <div class="handel-inhalt" id="l-handel"></div>
+      </section>
+      <nav class="bande-leiste" id="l-bande" aria-label="Deine Bande"></nav>
+    </div>
+    <div class="lager-bericht" id="l-bericht" aria-live="polite"></div>
+  </section>
+
+  <!-- Feldzugkarte -->
+  <section class="schirm papier" id="s-karte" hidden>
+    <header class="kopfleiste">
+      <button class="knopf leise mit-icon" id="k-lager"><svg><use href="#i-lager"/></svg>Lager</button>
+      <div class="kopf-titel"><h2 id="k-titel"></h2><span id="k-unter"></span></div>
+      <div class="kasse" id="k-kasse"></div>
+    </header>
+    <div class="feldzug-flaeche">
       <div class="feldzug-karte" id="feldzug-karte"></div>
-      <div class="feldzug-legende" id="feldzug-legende"></div>
+      <aside class="tafel knoten-info" id="knoten-info"></aside>
     </div>
   </section>
 
-  <!-- Schlachtfeld: Aufstellung und Kampf -->
-  <section class="schirm hud" id="s-spiel" hidden>
-    <header class="leiste-oben">
-      <div class="stand-leiste" id="stand-spiel"></div>
-      <div class="gegner-info" id="gegner-info"></div>
-      <button class="rund" id="k-menue" title="Menü (Esc)"><svg><use href="#i-menue"/></svg></button>
+  <!-- Gefecht -->
+  <section class="schirm hud" id="s-gefecht" hidden>
+    <header class="gefecht-kopf">
+      <button class="knopf leise icon" id="g-menue" title="Menü (Esc)" aria-label="Menü"><svg><use href="#i-menue"/></svg></button>
+      <div class="lage" id="g-lage"></div>
+      <div class="auftrag" id="g-auftrag"></div>
     </header>
-    <aside class="boni karte" id="boni"></aside>
-    <aside class="info karte" id="info" hidden></aside>
-    <div class="unten">
-      <div class="relikte" id="relikte"></div>
-      <div class="laden-leiste karte" id="laden-leiste">
-        <div class="laden-knoepfe">
-          <button class="knopf zweit" id="k-stufe" title="4 Erfahrung kaufen (F)"><svg><use href="#i-stufe"/></svg><span>Stufe</span><b class="kost-gold">4</b></button>
-          <button class="knopf zweit" id="k-wuerfeln" title="Neue Angebote (D)"><svg><use href="#i-wuerfel"/></svg><span>Neu</span><b class="kost-gold">2</b></button>
-          <button class="knopf zweit icon" id="k-sperren" title="Angebote für die nächste Runde behalten"><svg><use href="#i-schloss"/></svg></button>
-        </div>
-        <div class="laden" id="laden"></div>
-        <button class="knopf haupt kampf-knopf" id="k-kampf" title="Kampf beginnen (Leertaste)"><svg><use href="#i-schwert"/></svg><span>Kampf</span><kbd>Leertaste</kbd></button>
-      </div>
-      <div class="kampf-leiste karte" id="kampf-leiste" hidden>
-        <span id="kampf-zeit"></span>
-        <div class="segment" id="tempo"><button data-t="1" class="an">1×</button><button data-t="2">2×</button><button data-t="4">4×</button></div>
-        <button class="knopf zweit" id="k-ueberspringen"><svg><use href="#i-tempo"/></svg>Zum Ende</button>
-      </div>
+    <aside class="tafel figur-info" id="g-info" hidden></aside>
+    <div class="gefecht-fuss">
+      <div class="aufstellung tafel" id="g-aufstellung" hidden></div>
+      <div class="aktionen" id="g-aktionen" hidden></div>
+      <p class="zugtext" id="g-zugtext"></p>
     </div>
+    <div class="zielhilfe" id="g-ziel" hidden></div>
+    <div class="wurf-anzeige" id="g-wurf" hidden></div>
+    <div class="banner" id="g-banner" hidden></div>
     <div class="toasts" id="toasts"></div>
   </section>
 
-  <dialog id="d-volk" class="dialog sehr-breit"></dialog>
-  <dialog id="d-wahl" class="dialog breit"></dialog>
-  <dialog id="d-ergebnis" class="dialog"></dialog>
-  <dialog id="d-ende" class="dialog breit"></dialog>
-  <dialog id="d-buch" class="dialog sehr-breit"></dialog>
   <dialog id="d-pause" class="dialog">
     <h2>Menü</h2>
     <div class="knopf-stapel">
       <button class="knopf haupt breit" data-aktion="weiter">Weiterspielen</button>
-      <button class="knopf zweit breit" data-aktion="einstellungen">Einstellungen</button>
-      <button class="knopf zweit breit" data-aktion="anleitung">So geht's</button>
-      <button class="knopf zweit breit" data-aktion="menue">Zum Menü</button>
+      <button class="knopf leise breit" data-aktion="anleitung">So wird gespielt</button>
+      <button class="knopf leise breit" data-aktion="einstellungen">Einstellungen</button>
+      <button class="knopf leise breit" data-aktion="menue">Zum Hauptmenü</button>
     </div>
   </dialog>
-  <dialog id="d-einstellungen" class="dialog breit"></dialog>
-  <dialog id="d-erfolge" class="dialog breit"></dialog>
+  <dialog id="d-einstellungen" class="dialog"></dialog>
   <dialog id="d-neues" class="dialog breit"></dialog>
+  <dialog id="d-anleitung" class="dialog breit"></dialog>
   <dialog id="d-frage" class="dialog">
     <p id="frage-text"></p>
     <div class="knopf-reihe">
-      <button class="knopf zweit" data-antwort="nein">Abbrechen</button>
+      <button class="knopf leise" data-antwort="nein">Abbrechen</button>
       <button class="knopf haupt" data-antwort="ja" id="frage-ja">Ja</button>
     </div>
   </dialog>
-  <dialog id="d-anleitung" class="dialog breit">
-    <h2>So geht's</h2>
-    <div class="anleitung">
-      <p>Du führst eine Kriegsbande auf einen <b>Feldzug</b> über drei Akte. Jeder Akt ist eine Karte mit Wegen, am Ende wartet ein Boss. Verlierst du alle Leben, ist der Feldzug vorbei.</p>
-      <ul>
-        <li><b>Laden:</b> Unten liegen fünf Kämpfer zum Anwerben. <b>Neu</b> würfelt neue Angebote, das Schloss behält sie für die nächste Runde.</li>
-        <li><b>Aufstellen:</b> Ziehe Kämpfer von der Bank auf deine Hälfte des Felds (oder tippe erst den Kämpfer, dann das Feld). Wie viele aufs Feld passen, hängt von deiner <b>Stufe</b> ab.</li>
-        <li><b>Verschmelzen:</b> Zwei gleiche Kämpfer werden zu einem stärkeren: ★1 → ★2 → ★3.</li>
-        <li><b>Banden und Klassen:</b> Mehrere verschiedene Kämpfer einer Bande oder Klasse geben Boni (links). Der Anführer zählt mit und wird nach jedem Boss stärker.</li>
-        <li><b>Kampf:</b> Läuft von allein. Kämpfer suchen sich das nächste Ziel, laden mit jedem Angriff Mana und setzen ihre Fähigkeit ein, wenn es voll ist. Wächter gehören nach vorne, Schützen und Mystiker nach hinten.</li>
-        <li><b>Gold:</b> Nach jeder Runde gibt es Sold und Zinsen (1 Gold je 10 gesparte, höchstens 5). Sparen lohnt sich.</li>
-        <li><b>Relikte</b> bekommst du von Elitegegnern, Bossen und Schätzen. Ziehe sie auf einen Kämpfer, höchstens zwei pro Kämpfer.</li>
-      </ul>
-      <p class="tasten">Tasten: <kbd>Leertaste</kbd> Kampf beginnen · <kbd>D</kbd> neu würfeln · <kbd>F</kbd> Stufe kaufen · <kbd>E</kbd> Kämpfer unter der Maus verkaufen · <kbd>Esc</kbd> oder Maus-Zurück schließt, sonst öffnet <kbd>Esc</kbd> das Menü.</p>
-    </div>
-    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>
-  </dialog>
+  <dialog id="d-knoten" class="dialog breit"></dialog>
+  <dialog id="d-kauf" class="dialog kauf"></dialog>
+  <dialog id="d-vorbereiten" class="dialog breit"></dialog>
+  <dialog id="d-ergebnis" class="dialog breit"></dialog>
+  <dialog id="d-aufstieg" class="dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=1.0.0"></script>
-  <script type="module" src="js/app.js?v=1.0.0"></script>
+  <script src="vendor/supabase.js?v=2.0.0"></script>
+  <script type="module" src="js/app.js?v=2.0.0"></script>
 </body>
 </html>

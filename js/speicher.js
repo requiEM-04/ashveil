@@ -1,8 +1,8 @@
 // Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
-import { standLaden, standSpeichern } from './server.js?v=1.0.0';
-import { neueMeta } from './lauf.js?v=1.0.0';
+import { standLaden, standSpeichern } from './server.js?v=2.0.0';
+import { neueMeta } from './feldzug.js?v=2.0.0';
 
-export const AKTUELL = 6;
+export const AKTUELL = 7;
 
 // Kette kleiner Umwandlungen, die alte Stände auf die aktuelle Version heben.
 const HEBEN = {
@@ -11,8 +11,9 @@ const HEBEN = {
   2: s => ({ ...s, version: 5, meta: neueMeta(), lauf: null }),
   3: s => ({ ...s, version: 5, meta: neueMeta(), lauf: null }),
   4: s => ({ ...s, version: 5, meta: neueMeta(), lauf: null }),
-  // Ab 1.0 ist Will-o'-the-Wisp ein Autobattler mit Kriegsbanden: alles beginnt von vorn.
   5: s => ({ ...s, version: 6, meta: neueMeta(), lauf: null }),
+  // Ab 2.0 ist es ein rundenbasiertes Bandenspiel mit Feldzug: alles beginnt von vorn.
+  6: s => ({ version: 7, meta: neueMeta(), feldzug: null, gespeichert: s.gespeichert }),
 };
 
 export function anheben(s) {
@@ -27,7 +28,7 @@ export function anheben(s) {
   return s;
 }
 
-export const leererStand = () => ({ version: AKTUELL, meta: neueMeta(), lauf: null, gespeichert: new Date(0).toISOString() });
+export const leererStand = () => ({ version: AKTUELL, meta: neueMeta(), feldzug: null, gespeichert: new Date(0).toISOString() });
 
 const schluessel = id => 'wisp.stand.' + id;
 

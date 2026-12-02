@@ -1,6 +1,6 @@
 // Backen: viele Einzelteile zu wenigen Meshes zusammenfassen (Farbe pro Ecke), damit die Grafikkarte
 // pro Figur nur noch 2–3 Zeichenaufrufe braucht.
-import * as T from './drei.js';
+import * as T from '../vendor/drei.js?v=2.0.0';
 
 let MATS = null;
 export function backMaterialien() {
@@ -32,7 +32,11 @@ function anhaengen(s, geo, matrix, farbe, skin) {
     s.pos.push(v.x, v.y, v.z);
     s.farbe.push(farbe.r, farbe.g, farbe.b);
     if (skin) {
-      if (si) {
+      if (skin.weich) {
+        const gw = skin.weich(v.x, v.y, v.z).filter(([b, w]) => w > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4);
+        const summe = gw.reduce((x, [, w]) => x + w, 0) || 1;
+        for (let k = 0; k < 4; k++) { s.idx.push(gw[k] ? (skin.nr.get(gw[k][0]) ?? 0) : 0); s.gew.push(gw[k] ? gw[k][1] / summe : 0); }
+      } else if (si) {
         for (let k = 0; k < 4; k++) {
           const comp = ['getX', 'getY', 'getZ', 'getW'][k];
           s.idx.push(skin.abb[si[comp](i)] ?? 0); s.gew.push(sw[comp](i));
@@ -49,13 +53,83 @@ function geometrie(s, mitSkin) {
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(s.idx, 4));
     g.setAttribute('skinWeight', new T.Float32BufferAttribute(s.gew, 4));
   }
+  if (s.ruhe) {
+    g.setAttribute('aRuhe', new T.Float32BufferAttribute(s.ruhe, 4));
+    g.setAttribute('aFleck', new T.Float32BufferAttribute(s.fleck, 4));
+    g.setAttribute('aFleck2', new T.Float32BufferAttribute(s.fleck2, 2));
+  }
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
 }
 
+// Schmutz pro Bildpunkt: die Figur bekommt ihre Ruhepose als Attribut mit, der Shader rechnet daraus
+// Laufspuren, Spritzer, Schlamm und Abnutzung. So hängen die Flecken nicht an der (groben) Eckenzahl.
+const SCHMUTZ = {
+  gas: { farbe: new T.Color('#7d6c27'), schwelle: 0.22, staerke: 0.68, freq: 4.2, unten: 0.22 },
+  blut: { farbe: new T.Color('#470f0c'), schwelle: 0.24, staerke: 0.86, freq: 4.8, vorne: true },
+  russ: { farbe: new T.Color('#1b1917'), schwelle: 0.1, staerke: 0.7, freq: 3.6 },
+  schimmel: { farbe: new T.Color('#5f6a52'), schwelle: 0.2, staerke: 0.62, freq: 5 },
+};
+function fleckAttribute(s, art, seed, staerke = 1) {
+  const sm = SCHMUTZ[art], o = (seed % 997) * 1.37;
+  s.ruhe = []; s.fleck = []; s.fleck2 = [];
+  for (let i = 0; i < s.pos.length; i += 3) {
+    const x = s.pos[i], y = s.pos[i + 1], z = s.pos[i + 2];
+    const f = sm ? sm.freq : 4;
+    s.ruhe.push(x * f + o, y * f + 3.1, z * f - o, y);
+    let bias = 0;
+    if (sm && sm.vorne) bias += Math.max(0, z) * 0.9 - 0.1 + (y > 0.55 && y < 1.35 ? 0.1 : -0.18);
+    if (sm && sm.unten) bias += (0.9 - y) * sm.unten;
+    s.fleck.push(sm ? sm.farbe.r : 0, sm ? sm.farbe.g : 0, sm ? sm.farbe.b : 0, sm ? sm.staerke * staerke : 0);
+    s.fleck2.push(sm ? sm.schwelle : 9, bias);
+  }
+}
+const FLECK_KOPF = `
+attribute vec4 aRuhe; attribute vec4 aFleck; attribute vec2 aFleck2;
+varying vec4 vRuhe; varying vec4 vFleck; varying vec2 vFleck2;`;
+const FLECK_FRAG_KOPF = `
+varying vec4 vRuhe; varying vec4 vFleck; varying vec2 vFleck2;
+float fH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float fN(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(fH(i), fH(i + vec3(1, 0, 0)), f.x), mix(fH(i + vec3(0, 1, 0)), fH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(fH(i + vec3(0, 0, 1)), fH(i + vec3(1, 0, 1)), f.x), mix(fH(i + vec3(0, 1, 1)), fH(i + vec3(1, 1, 1)), f.x), f.y), f.z) * 2.0 - 1.0;
+}`;
+const FLECK_FRAG = `
+  {
+    vec3 q = vRuhe.xyz;
+    // Laufspuren (senkrecht gestreckt) + Spritzer
+    float n = fN(vec3(q.x * 1.7, q.y * 0.32, q.z * 1.7)) * 0.62 + fN(q * 3.8 + 1.7) * 0.3 + fN(q * 9.0 - 4.0) * 0.12 + vFleck2.y;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vFleck.rgb, clamp((n - vFleck2.x) * 3.5, 0.0, 1.0) * vFleck.a);
+    // Schlamm von unten, ausgefranst
+    float h = vRuhe.w + fN(q * 1.6 + 5.0) * 0.12;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.042, 0.031, 0.019), clamp((0.5 - h) * 2.6, 0.0, 0.8));
+    // Abnutzung
+    diffuseColor.rgb *= 1.0 + fN(q * 2.6 + 9.0) * 0.1;
+  }`;
+export function fleckPatch(mat) {
+  mat.userData.flecken = true;
+  mat.customProgramCacheKey = () => 'wisp-flecken';
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + FLECK_KOPF)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRuhe = aRuhe; vFleck = aFleck; vFleck2 = aFleck2;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + FLECK_FRAG_KOPF)
+      .replace('#include <color_fragment>', '#include <color_fragment>' + FLECK_FRAG);
+  };
+  return mat;
+}
+let FIG = null;
+function figurMaterialien() {
+  if (!FIG) {
+    const M = backMaterialien();
+    FIG = { matt: fleckPatch(M.matt.clone()), metall: fleckPatch(M.metall.clone()), glut: M.glut };
+  }
+  return FIG;
+}
+
 // Figur in Ruhepose (Wurzel ohne Transformation!) backen.
-export function figurBacken(wurzel, skelett) {
+export function figurBacken(wurzel, skelett, schmutz = null) {
   wurzel.updateMatrixWorld(true);
   const knochen = skelett.bones, inv = skelett.boneInverses;
   const nr = new Map(knochen.map((b, i) => [b, i]));
@@ -66,7 +140,9 @@ export function figurBacken(wurzel, skelett) {
     weg.push(o);
     if (!sichtbar(o, wurzel) || !o.material) return;
     const a = art(o.material), f = farbeVon(o.material);
-    if (o.isSkinnedMesh) {
+    if (o.userData.weich) {
+      anhaengen(S[a], o.geometry, o.matrixWorld, f, { weich: o.userData.weich, nr });
+    } else if (o.isSkinnedMesh) {
       const abb = o.skeleton.bones.map(b => nr.get(b) ?? 0);
       anhaengen(S[a], o.geometry, o.bindMatrix, f, { abb });
     } else {
@@ -75,8 +151,10 @@ export function figurBacken(wurzel, skelett) {
     }
   });
   for (const o of weg) o.removeFromParent();
+  const sd = schmutz ? schmutz.seed : 1;
+  fleckAttribute(S.matt, schmutz && schmutz.art, sd); fleckAttribute(S.metall, schmutz && schmutz.art, sd + 7, 0.4);
   const sk = new T.Skeleton(knochen, inv);
-  const M = backMaterialien();
+  const M = figurMaterialien();
   const ergebnis = [];
   for (const a of ['matt', 'metall', 'glut']) {
     if (!S[a].pos.length) continue;

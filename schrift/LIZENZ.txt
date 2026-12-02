@@ -1,0 +1,3 @@
+IM Fell English: Igino Marini (www.iginomarini.com), SIL Open Font License 1.1.
+Figtree: Erik Kennedy, SIL Open Font License 1.1.
+Beide aus den Fontsource-Paketen, nur die lateinischen Zeichen.
