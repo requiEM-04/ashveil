@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.1.1';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.1.1';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.1.1';
-import { fleckPatch } from './backen.js?v=2.1.1';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.1.1';
+import * as T from '../vendor/drei.js?v=2.2.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.2.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.2.0';
+import { fleckPatch } from './backen.js?v=2.2.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.2.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -53,6 +53,9 @@ class Figur {
     // Die Schusswaffe, an der die Mündung hängt: wird beim Schießen aufs Ziel gerichtet
     let w = this.muendung; while (w && !w.userData.schusswaffe) w = w.parent;
     this.waffe = w || null; this.waffeQ0 = w ? w.quaternion.clone() : null;
+    // Stielwerkzeug mit Ruhehaltung
+    this.stiel = null; this.obj.traverse(o => { if (o.userData.ruhe && !this.stiel) this.stiel = o; });
+    if (this.stiel) this.stielQ = { ruhe: new T.Quaternion().fromArray(this.stiel.userData.ruhe), kampf: new T.Quaternion().fromArray(this.stiel.userData.kampf) };
     this.obj.scale.setScalar(this.rz.groesse); this.obj.position.y = 0.085;
     this.gruppe = new T.Group();
     this.sockel = sockel(0.6, TEAM[team], erde);
@@ -169,6 +172,7 @@ class Figur {
       }
     }
     this.waffeRichten(dt);
+    if (this.stiel) { const ziel = this.einmalAkt && !this.zielen ? this.stielQ.kampf : this.stielQ.ruhe; this.stiel.quaternion.slerp(ziel, Math.min(1, dt * 14)); }
     if (this.einmalBis > 0) { this.einmalBis -= dt; if (this.einmalBis <= 0.12 && this.einmalAkt) { this.einmalAkt.fadeOut(0.15); this.einmalAkt = null; this.basisZurueck(); } }
     if (this.blitz > 0) { this.blitz -= dt; const v = Math.max(0, this.blitz) * 3; for (const m of this.mats) m.emissive.setRGB(v, v * 0.85, v * 0.75); }
   }

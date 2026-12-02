@@ -1,11 +1,11 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.1.1';
-import * as F from './feldzug.js?v=2.1.1';
-import { werteVon, KARTEN } from './regeln.js?v=2.1.1';
-import { textPruefen } from './filter.js?v=2.1.1';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.1.1';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.1.1';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.1.1';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.2.0';
+import * as F from './feldzug.js?v=2.2.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.2.0';
+import { textPruefen } from './filter.js?v=2.2.0';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.2.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.2.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.2.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -46,7 +46,7 @@ function neuZeigen() {
   } else {
     const liste = listeVon(neu.unter);
     neu.kaempfer = neu.kaempfer && liste.includes(neu.kaempfer) ? neu.kaempfer : liste[1];
-    fl.innerHTML = `<div class="neu-kopf"><h2>Dein erster Kämpfer</h2><p>Einen bekommst du umsonst. Dazu hast du ${START.taler} Taler und ${START.blut} Blutsteine für weitere Leute und Ausrüstung. Ausrüstung bringt niemand mit, die kaufst du im Lager.</p></div>
+    fl.innerHTML = `<div class="neu-kopf"><h2>Dein erster Kämpfer</h2><p>Einen bekommst du umsonst. Dazu hast du ${START.taler} Taler für weitere Leute und Ausrüstung. Die Ausrüstung kaufst du gleich danach im Lager, beim Waffenhändler.</p></div>
       <div class="rekrut-buehne"><div class="rb-bild"><span id="n-vitrine-platz"></span><span class="hinweis rb-dreh">Zum Drehen ziehen</span></div><div class="rb-text" id="n-text"></div></div>
       <div class="rb-auswahl" id="n-auswahl">${liste.map(id => { const d = CHARAKTERE[id]; return `<button class="marke-k" data-id="${id}"><canvas data-id="${id}" width="48" height="48"></canvas><b>${esc(d.name)}</b><span>${esc(rolleText(d.rolle))}</span></button>`; }).join('')}</div>
       <div class="knopf-reihe"><button class="knopf haupt" id="n-los"></button></div>`;
@@ -64,7 +64,6 @@ function neuZeigen() {
         <p class="lebenstext">${esc(d.text)}</p>
         ${werteHtml(w)}
         <div class="faehigkeit"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)} <span class="hinweis">Einmal pro Kampf.</span></div>
-        ${emp.length ? `<div><h4 class="gruppe-titel" style="padding:0 0 6px">Empfohlene Ausrüstung</h4><div class="emp-liste">${emp.map(i => `<span title="${esc(itemText(i))}">${fach(i)}<small>${esc(AUSRUESTUNG[i].name)}<br>${AUSRUESTUNG[i].taler} Taler</small></span>`).join('')}</div></div>` : ''}
         ${d.rolle === 'hauptmann' ? '<p class="hinweis">Ein Hauptmann kostet sonst Blutsteine. Als erster Kämpfer ist er umsonst.</p>' : ''}`;
       $('n-los').textContent = `Mit ${d.name} losziehen`;
     };
@@ -393,13 +392,19 @@ function handelMalen() {
   } else {
     fl.hidden = true;
     const hm = zz.bande.some(x => CHARAKTERE[x.id].rolle === 'hauptmann');
-    box.innerHTML = `<p class="handel-hinweis">Neue Leute kommen ohne Ausrüstung. Du kannst die empfohlene gleich mitkaufen.</p>` + listeVon(zz.unter).map(id => {
+    // Wer ist schon da? Je Rolle die Zahl in der Bande
+    const anzahl = r => zz.bande.filter(x => CHARAKTERE[x.id].rolle === r).length;
+    const leiste = `<div class="rollen-leiste">${ROLLEN_REIHE.map(r => `<span class="${anzahl(r) ? 'da' : 'fehlt'}" title="${esc(rolleText(r))}">${icon(r)}<b>${anzahl(r) || '–'}</b><small>${esc(rolleText(r))}</small></span>`).join('')}</div>
+      <p class="handel-hinweis">Deine Bande: ${zz.bande.length} von ${MAX_BANDE}. Neue Leute kommen ohne Ausrüstung, die empfohlene kannst du gleich mitkaufen.</p>`;
+    box.innerHTML = leiste + listeVon(zz.unter).map(id => {
       const d = CHARAKTERE[id], k = kostenVon(id, zz.unter);
       let grund = '';
       if (zz.bande.length >= MAX_BANDE) grund = 'Bande voll';
       else if (d.rolle === 'hauptmann' && hm) grund = 'Schon ein Hauptmann da';
-      else if (zz.taler < k.taler || zz.blut < k.blut) grund = 'Zu wenig Geld';
-      return `<button class="ware rekrut${grund ? ' gesperrt' : ''}" data-werben="${id}"><canvas data-id="${id}" width="64" height="64"></canvas><b>${esc(d.name)}</b><span class="preis">${preis(k)}</span>
+      else if (zz.blut < k.blut) grund = `Braucht ${k.blut} Blutsteine`;
+      else if (zz.taler < k.taler) grund = 'Zu wenig Taler';
+      const schon = anzahl(d.rolle), marke = schon ? `<span class="rolle-marke">schon ${schon}× in der Bande</span>` : `<span class="rolle-marke neu">fehlt noch</span>`;
+      return `<button class="ware rekrut${grund ? ' gesperrt' : ''}" data-werben="${id}"><canvas data-id="${id}" width="64" height="64"></canvas><b>${esc(d.name)} ${marke}</b><span class="preis">${preis(k)}</span>
         <p>${esc(rolleText(d.rolle))}. ${esc(titel(d.faehigkeit.name))} ${esc(d.faehigkeit.text)}${grund ? ` <span class="grund">${esc(grund)}</span>` : ''}</p></button>`;
     }).join('');
     box.querySelectorAll('canvas').forEach(c => portraet(c, c.dataset.id, CHARAKTERE[c.dataset.id].start, zz.unter, 'a', true));
@@ -631,7 +636,31 @@ export function vorbereiten() {
 }
 
 // ---------- Nach dem Gefecht ----------
+// Wenn es Blutsteine gab: erst eine eigene kleine Szene, dann das Ergebnis
+function blutQuellen(b) {
+  const q = [];
+  if (b.blut) q.push([b.art === 'boss' ? 'Beute vom Endgegner' : b.art === 'elite' ? 'Beute von der Elite' : 'Beute', b.blut]);
+  for (const a of b.auftraege || []) q.push([`Auftrag erfüllt: ${a.name}`, a.blut]);
+  for (const a of b.aufstiege || []) q.push([`Ruf-Stufe ${a.stufe}${a.titel ? `: ${a.titel}` : ''}`, a.blut]);
+  return q;
+}
+export function blutSzene(quellen, weiter) {
+  const d = $('d-blut'), n = quellen.reduce((s, [, x]) => s + x, 0);
+  d.innerHTML = `<div class="blut-szene">
+      <div class="bs-buehne"><span class="bs-strahlen"></span><span class="bs-schein"></span>
+        ${Array.from({ length: 10 }, (_, i) => `<span class="bs-funke" style="--w:${i * 36}deg;--d:${(i % 3) * 0.25}s"></span>`).join('')}
+        <svg class="bs-stein" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-blut"/></svg></div>
+      <h2>${n === 1 ? 'Ein Blutstein' : `${n} Blutsteine`}</h2>
+      <p class="erzaehlung">Er ist warm, als hätte ihn eben noch jemand getragen.</p>
+      <ul class="bs-quellen">${quellen.map(([t, x]) => `<li><span>${esc(t)}</span><span>${blut(x)}</span></li>`).join('')}</ul>
+      <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Nehmen</button></div>
+    </div>`;
+  d.onclose = () => { d.onclose = null; weiter?.(); };
+  dialogAuf(d);
+}
 export function ergebnisZeigen(bericht) {
+  const quellen = blutQuellen(bericht);
+  if (quellen.length && !bericht.blutGezeigt) { bericht.blutGezeigt = true; blutSzene(quellen, () => ergebnisZeigen(bericht)); return; }
   const zz = z(), d = $('d-ergebnis');
   const folgeText = v => {
     if (v.folge === 'tot') return '<span class="folge-tot">gefallen</span>';

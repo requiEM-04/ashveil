@@ -342,7 +342,7 @@ export const ausruestungsWert = wertVon;
 export const PLATZ_NAME = { nah: 'Nahkampf', fern: 'Fernkampf', ruestung: 'Rüstung', kopf: 'Kopf', zweit: 'Zweite Hand', hilfs: 'Hilfsmittel' };
 
 // Startkapital und Bandengröße
-export const START = { taler: 1000, blut: 4 };
+export const START = { taler: 1000, blut: 0 }; // Blutsteine gibt es erst über Ruf, Aufträge und starke Gegner
 export const MAX_BANDE = 8, MAX_IM_KAMPF = 6, MIN_IM_KAMPF = 3;
 export const ERFAHRUNG = [2, 5, 9, 14, 20];   // Gesamt-Erfahrung für Stufe 2, 3, ...
 

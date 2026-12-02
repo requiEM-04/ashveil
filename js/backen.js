@@ -1,6 +1,6 @@
 // Backen: viele Einzelteile zu wenigen Meshes zusammenfassen (Farbe pro Ecke), damit die Grafikkarte
 // pro Figur nur noch 2–3 Zeichenaufrufe braucht.
-import * as T from '../vendor/drei.js?v=2.1.1';
+import * as T from '../vendor/drei.js?v=2.2.0';
 
 let MATS = null;
 export function backMaterialien() {
@@ -135,8 +135,9 @@ export function figurBacken(wurzel, skelett, schmutz = null) {
   const nr = new Map(knochen.map((b, i) => [b, i]));
   const S = { matt: sammler(), metall: sammler(), glut: sammler() };
   const weg = [];
+  const ungebacken = o => { for (let p = o; p && p !== wurzel; p = p.parent) if (p.userData.ungebacken) return true; return false; };
   wurzel.traverse(o => {
-    if (!o.isMesh) return;
+    if (!o.isMesh || ungebacken(o)) return;
     weg.push(o);
     if (!sichtbar(o, wurzel) || !o.material) return;
     const a = art(o.material), f = farbeVon(o.material);

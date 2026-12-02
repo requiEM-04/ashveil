@@ -138,6 +138,54 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 #s-menue .befehl .zeiger { left: 4px; top: 50%; width: 18px; height: 22px; margin-top: -11px; }
 #s-menue .befehl:hover b, #s-menue .befehl:focus-visible b { letter-spacing: .04em; }
 #s-menue .ruf-plakette { margin: 34px 0 0; width: 260px; }
+.rollen-leiste { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 2px 0 10px; }
+.rollen-leiste span { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--kante); border-radius: var(--r-klein); color: var(--moder); text-align: center; }
+.rollen-leiste span svg { width: 18px; height: 18px; }
+.rollen-leiste span b { font-family: var(--display); font-weight: 400; font-size: 1.3em; line-height: 1; }
+.rollen-leiste span small { font-size: .72em; }
+.rollen-leiste span.da { color: var(--asche); border-color: var(--kante-stark); background: rgba(205, 214, 156, .05); }
+.rollen-leiste span.da svg { color: var(--irrlicht); }
+.rolle-marke { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; font-size: .68em; font-weight: 600; vertical-align: 2px; color: var(--lehm); background: rgba(222, 215, 196, .07); }
+.rolle-marke.neu { color: var(--auf-licht); background: var(--irrlicht-tief); }
+/* Ruf als Pfad */
+dialog.ruf-dialog { width: min(860px, 94vw); }
+.ruf-ziele { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 16px 0 6px; }
+.ruf-ziel { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--kante); border-radius: var(--r-klein); }
+.ruf-ziel small { color: var(--moder); font-size: .78em; }
+.ruf-ziel b { font-family: var(--display); font-weight: 400; font-size: 1.25em; color: var(--asche); }
+.ruf-ziel.gross { border-color: rgba(154, 63, 51, .5); background: radial-gradient(circle at 90% 10%, rgba(178, 68, 58, .18), transparent 60%); }
+.ruf-pfad { overflow-x: auto; padding: 10px 0 6px; scrollbar-width: thin; }
+.ruf-spur { position: relative; width: 1900px; height: 128px; margin: 0 34px; }
+.rp-linie { position: absolute; left: 0; right: 0; top: 30px; height: 3px; background: rgba(222, 215, 196, .12); border-radius: 2px; }
+.rp-linie i { display: block; height: 100%; background: linear-gradient(90deg, var(--irrlicht-tief), var(--irrlicht)); border-radius: 2px; box-shadow: 0 0 12px rgba(205, 214, 156, .45); }
+.rp-stufe { position: absolute; top: 0; width: 80px; margin-left: -40px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.rp-punkt { width: 26px; height: 26px; margin-top: 18px; display: grid; place-items: center; border-radius: 50%; font-size: .78em; color: var(--moder); background: var(--schiefer); border: 1px solid var(--kante-stark); }
+.rp-stufe.gross .rp-punkt { width: 44px; height: 44px; margin-top: 9px; font-family: var(--display); font-size: 1.1em; color: var(--knochen); background: radial-gradient(circle at 35% 30%, #6a241d, #3a110e 70%); border-color: rgba(178, 68, 58, .7); }
+.rp-stufe.erreicht .rp-punkt { color: var(--auf-licht); background: var(--irrlicht); border-color: var(--irrlicht); }
+.rp-stufe.gross.erreicht .rp-punkt { background: radial-gradient(circle at 35% 30%, #c0504a, #6e231d 75%); color: var(--asche); box-shadow: 0 0 16px rgba(178, 68, 58, .55); }
+.rp-stufe.naechste .rp-punkt { border-color: var(--irrlicht); animation: rp-puls 1.8s ease-in-out infinite; }
+@keyframes rp-puls { 50% { box-shadow: 0 0 0 6px rgba(205, 214, 156, .12); } }
+.rp-lohn { font-size: .85em; }
+.rp-stufe:not(.erreicht) .rp-lohn { opacity: .55; }
+.rp-titel { font-family: var(--display); font-size: .95em; color: var(--lehm); line-height: 1.1; }
+.rp-stufe.gross.erreicht .rp-titel { color: var(--asche); }
+/* Blutstein-Szene */
+dialog.blut-dialog { width: min(440px, 92vw); text-align: center; overflow: hidden; background: radial-gradient(circle at 50% 28%, rgba(110, 35, 29, .55), transparent 62%), var(--schiefer); border-color: rgba(178, 68, 58, .5); }
+.blut-szene h2 { font-size: 2em; color: var(--asche); margin-top: 6px; animation: bs-text .6s .55s both; }
+.blut-szene .erzaehlung { color: var(--lehm); animation: bs-text .6s .75s both; }
+.bs-buehne { position: relative; width: 180px; height: 180px; margin: 6px auto 0; display: grid; place-items: center; }
+.bs-stein { position: relative; width: 96px; height: 96px; color: #c0473c; filter: drop-shadow(0 0 18px rgba(220, 70, 55, .8)); animation: bs-auf .9s cubic-bezier(.2, 1.4, .4, 1) both, bs-puls 2.6s 1s ease-in-out infinite; }
+.bs-schein { position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle, rgba(220, 80, 60, .45), transparent 70%); animation: bs-auf 1.1s .1s both; }
+.bs-strahlen { position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(220, 90, 70, .16) 0 6deg, transparent 6deg 24deg); mask: radial-gradient(circle, #000 25%, transparent 70%); animation: bs-dreh 14s linear infinite, bs-text .8s .3s both; }
+.bs-funke { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #f0a090; box-shadow: 0 0 6px #e0604f; transform: rotate(var(--w)) translateY(-20px); opacity: 0; animation: bs-funke 1.8s calc(.5s + var(--d)) ease-out infinite; }
+@keyframes bs-auf { from { transform: scale(.15) translateY(40px); opacity: 0; } 70% { opacity: 1; } }
+@keyframes bs-puls { 50% { filter: drop-shadow(0 0 30px rgba(230, 80, 60, 1)); transform: scale(1.04); } }
+@keyframes bs-dreh { to { transform: rotate(360deg); } }
+@keyframes bs-text { from { opacity: 0; transform: translateY(8px); } }
+@keyframes bs-funke { 0% { opacity: 0; transform: rotate(var(--w)) translateY(-20px); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--w)) translateY(-86px); } }
+.bs-quellen { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; text-align: left; animation: bs-text .6s .9s both; }
+.bs-quellen li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: rgba(0, 0, 0, .22); border-radius: var(--r-klein); }
+@media (prefers-reduced-motion: reduce) { .bs-stein, .bs-schein, .bs-strahlen, .bs-funke, .blut-szene h2, .blut-szene .erzaehlung, .bs-quellen { animation: none; } .bs-funke { display: none; } }
 .einst-titel { margin-top: 18px; font-size: 1.1em; color: var(--lehm); }
 .wortmarke { display: grid; font-size: clamp(64px, 9vw, 112px); line-height: .82; color: var(--asche); letter-spacing: -.01em; }
 .wm-klein { font-style: italic; font-size: .4em; color: var(--lehm); padding-left: .08em; }
@@ -610,3 +658,6 @@ img { -webkit-user-drag: none; }
 .chronik li { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: baseline; }
 .chronik b { font-family: var(--display); font-weight: 400; font-size: 1.15em; color: var(--irrlicht); }
 .chronik span { color: var(--lehm); font-size: .92em; }
+/* Keine sichtbaren Scrollleisten (Scrollen geht weiter mit Rad, Wischen und Tasten); nur der Ruf-Pfad behält eine dünne */
+*:not(.ruf-pfad) { scrollbar-width: none; }
+*:not(.ruf-pfad)::-webkit-scrollbar { display: none; }

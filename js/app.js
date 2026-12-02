@@ -1,15 +1,15 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.1.1';
-import * as server from './server.js?v=2.1.1';
-import { Buehne } from './zeichnen.js?v=2.1.1';
-import { UNTER } from './welt.js?v=2.1.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.1.1';
-import { laden, Speicher } from './speicher.js?v=2.1.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.1.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.1.1';
-import * as Lager from './lager.js?v=2.1.1';
-import * as Kampf from './kampfui.js?v=2.1.1';
-import { weltZeigen } from './lore.js?v=2.1.1';
+import { VERSION } from './config.js?v=2.2.0';
+import * as server from './server.js?v=2.2.0';
+import { Buehne } from './zeichnen.js?v=2.2.0';
+import { UNTER } from './welt.js?v=2.2.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.2.0';
+import { laden, Speicher } from './speicher.js?v=2.2.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.2.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.2.0';
+import * as Lager from './lager.js?v=2.2.0';
+import * as Kampf from './kampfui.js?v=2.2.0';
+import { weltZeigen } from './lore.js?v=2.2.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -75,6 +75,7 @@ function gefechtEnde(g) {
 const SCHIRME = ['start', 'menue', 'welt', 'neu', 'lager', 'karte', 'gefecht'];
 function zeige(name) {
   schirm = name;
+  if (name !== 'start' && name !== 'menue') falleSetzen();
   for (const s of SCHIRME) $('s-' + s).hidden = s !== name;
   const deck = name === 'start' || name === 'menue', dreiD = deck || name === 'gefecht';
   document.body.classList.toggle('deck', deck);
@@ -164,23 +165,30 @@ function rufPlakette() {
 }
 function rufZeigen() {
   const r = rufVon(stand.meta), d = $('d-ruf'), z = stand.feldzug, bedarf = rufBedarf(r.stufe);
+  const anteil = r.stufe >= MAX_STUFE ? 1 : r.xp / bedarf, fortschritt = (r.stufe - 1 + anteil) / (MAX_STUFE - 1);
   const stufen = [];
-  for (let s = 2; s <= MAX_STUFE; s++) {
-    const b = belohnung(s), cls = [meilenstein(s) ? 'gross' : '', r.stufe >= s ? 'erreicht' : '', r.stufe + 1 === s ? 'jetzt' : ''].join(' ');
-    stufen.push(`<li class="${cls}"><b>Stufe ${s}</b>${b.titel ? `<span>Titel: ${esc(b.titel)}</span>` : ''}<span>${blut(b.blut)}</span></li>`);
+  for (let s = 1; s <= MAX_STUFE; s++) {
+    const b = belohnung(s), gross = meilenstein(s), cls = ['rp-stufe', gross ? 'gross' : '', r.stufe >= s ? 'erreicht' : '', r.stufe + 1 === s ? 'naechste' : '', r.stufe === s ? 'jetzt' : ''].join(' ');
+    stufen.push(`<div class="${cls}" style="left:${(s - 1) / (MAX_STUFE - 1) * 100}%"><span class="rp-punkt">${s}</span>${s > 1 ? `<span class="rp-lohn">${blut(b.blut)}</span>` : ''}${b.titel ? `<span class="rp-titel">${esc(b.titel)}</span>` : ''}</div>`);
   }
+  // nächster Meilenstein
+  let ms = r.stufe + 1; while (ms <= MAX_STUFE && !meilenstein(ms)) ms++;
+  const naechste = r.stufe < MAX_STUFE ? belohnung(r.stufe + 1) : null, msB = ms <= MAX_STUFE ? belohnung(ms) : null;
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
     <div class="ruf-kopf"><span class="ruf-siegel">${r.stufe}</span><div><h2>${esc(titelVon(r.stufe))}</h2>
-      <p class="hinweis">${r.stufe >= MAX_STUFE ? 'Höchste Stufe erreicht.' : `Ruf ${r.xp} von ${bedarf} bis Stufe ${r.stufe + 1}`}</p></div>
-      <span class="ruf-balken" style="grid-column:1/-1"><i style="width:${r.stufe >= MAX_STUFE ? 100 : Math.round(r.xp / bedarf * 100)}%"></i></span></div>
-    <p style="margin-top:14px">Ruf sammelst du in jedem Gefecht: für Siege, für Punkte, für jeden niedergestreckten Gegner und für erfüllte Aufträge. Am Ende eines Feldzugs gibt es noch einmal Ruf. Jede neue Stufe bringt Blutsteine, jede fünfte einen Titel und mehr Blutsteine.</p>
-    ${stand.meta.vorrat ? `<p class="hinweis">Im Vorrat: ${blut(stand.meta.vorrat)}. Die bekommst du beim nächsten Feldzug.</p>` : ''}
-    ${z?.auftraege ? `<h3 style="margin-top:18px">Aufträge im ${z.akt}. Akt</h3>${auftraegeHtml(z)}` : ''}
-    <h3 style="margin-top:18px">Meilensteine</h3>
-    <ol class="meilensteine">${stufen.join('')}</ol>
+      <p class="hinweis">Ruf-Stufe ${r.stufe}${r.stufe < MAX_STUFE ? ` · noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}` : ', die höchste'}</p></div></div>
+    <div class="ruf-ziele">
+      ${naechste ? `<div class="ruf-ziel"><small>Nächste Stufe</small><b>Stufe ${r.stufe + 1}</b><span>${blut(naechste.blut)}${naechste.titel ? ` und der Titel ${esc(naechste.titel)}` : ''}</span><span class="ruf-balken"><i style="width:${Math.round(anteil * 100)}%"></i></span></div>` : ''}
+      ${msB && ms !== r.stufe + 1 ? `<div class="ruf-ziel gross"><small>Nächster Meilenstein</small><b>Stufe ${ms}: ${esc(msB.titel || '')}</b><span>${blut(msB.blut)}</span></div>` : ''}
+      ${stand.meta.vorrat ? `<div class="ruf-ziel"><small>Im Vorrat</small><b>${blut(stand.meta.vorrat)}</b><span>kommen mit dem nächsten Feldzug</span></div>` : ''}
+    </div>
+    <div class="ruf-pfad"><div class="ruf-spur"><span class="rp-linie"><i style="width:${fortschritt * 100}%"></i></span>${stufen.join('')}</div></div>
+    <p class="hinweis" style="margin-top:6px">Ruf gibt es in jedem Gefecht: für Siege, Punkte und Gebiet, für jeden niedergestreckten Gegner und für erfüllte Aufträge. Jede Stufe bringt einen Blutstein, jede fünfte drei und einen Titel.</p>
+    ${z?.auftraege ? `<h3 style="margin-top:16px">Aufträge im ${z.akt}. Akt</h3>${auftraegeHtml(z)}` : ''}
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schließen</button></div>`;
   dialogAuf(d);
-  d.querySelector('.jetzt')?.scrollIntoView({ block: 'nearest' });
+  const pfad = d.querySelector('.ruf-pfad'), jetzt = d.querySelector('.rp-stufe.jetzt');
+  if (pfad && jetzt) pfad.scrollLeft = jetzt.offsetLeft - pfad.clientWidth / 2 + 40;
 }
 async function abmelden() {
   if (speicher && stand) await speicher.sichern(stand, true);
@@ -203,11 +211,26 @@ function pauseZeigen() {
   dialogAuf(d);
 }
 $('g-menue').onclick = () => pauseZeigen();
+// Esc: im Feldzug und im Kampf das Pausenmenü, sonst die Einstellungen (offene Fenster schließt Esc von selbst)
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-  if (['lager', 'karte', 'gefecht'].includes(schirm)) { e.preventDefault(); pauseZeigen(); }
-  else if (schirm === 'welt' || schirm === 'neu') zeige('menue');
+  if (schirm === 'start') return;
+  e.preventDefault();
+  if (['lager', 'karte', 'gefecht'].includes(schirm)) pauseZeigen(); else einstellungenZeigen();
 });
+// Zurück-Taste des Browsers und der Maus: erst Fenster schließen, dann einen Schritt im Spiel zurück
+function zurueck() {
+  const offen = [...document.querySelectorAll('dialog[open]')].pop();
+  if (offen) { const ev = new Event('cancel', { cancelable: true }); offen.dispatchEvent(ev); if (!ev.defaultPrevented) offen.close(); return true; }
+  if (schirm === 'gefecht') { pauseZeigen(); return true; }
+  if (schirm === 'neu') { $('n-zurueck').click(); return true; }
+  if (schirm === 'welt' || schirm === 'lager') { zeige('menue'); return true; }
+  if (schirm === 'karte') { Lager.lagerZeigen(); return true; }
+  return false; // im Hauptmenü darf man die Seite verlassen
+}
+history.replaceState({ wisp: 'basis' }, '');
+function falleSetzen() { if (history.state?.wisp !== 'falle') history.pushState({ wisp: 'falle' }, ''); }
+addEventListener('popstate', () => { if (zurueck()) falleSetzen(); });
 
 // ---------- Einstellungen ----------
 function einstellungenZeigen() {
@@ -240,6 +263,11 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Blutsteine sind selten', 'Ein Feldzug beginnt ohne Blutsteine. Es gibt sie für Ruf-Stufen, erfüllte Aufträge, Elite und Endgegner, und jeder kommt mit seinem eigenen Moment.'],
+  ['Ruf als Pfad', 'Die Ruf-Stufen liegen jetzt auf einem Pfad mit Meilensteinen, und oben steht, was als Nächstes kommt.'],
+  ['Anwerben mit Überblick', 'Beim Anwerben siehst du, welche Rollen deine Bande schon hat und welche noch fehlen. Der erste Kämpfer kommt ohne Ausrüstungsvorschlag, die kaufst du im Lager.'],
+  ['Figuren', 'Gasmasken sitzen jetzt am Gesicht, mit Augengläsern, Filter und Riemen. Mäntel und Umhänge liegen am Körper an, Klemmbretter und Bücher stecken unter dem Arm, Spitzhacken und Äxte hängen in Ruhe nach unten, und Ruß sitzt auf der Haut.'],
+  ['Zurück und Esc', 'Die Zurück-Taste des Browsers und der Maus geht jetzt einen Schritt im Spiel zurück oder schließt das offene Fenster. Esc öffnet die Einstellungen, im Feldzug und im Kampf das Pausenmenü.'],
   ['Ruhigeres Hauptmenü', 'Die Menüpunkte sind kleiner und mittig, die Ruf-Stufe steht darunter. Konto, Abmelden und diese Liste findest du jetzt in den Einstellungen.'],
   ['Figuren nachgebessert', 'Kreuzriemen liegen eng am Körper, Narben und Nähte sitzen auf der Haut statt in der Luft, und die Kittel fallen sauber vor die Beine.'],
   ['Frontlinie', 'Normale Gefechte drehen sich jetzt um die Front: drei Abschnitte, und wer am Rundenende an der Front stärker ist, schiebt sie vor. Das Gebiet ist eingefärbt, die Grenze sieht man auf dem Feld. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt.'],

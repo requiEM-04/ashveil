@@ -53,6 +53,12 @@ async def main():
         pruefe('testlicht@quizbude.app' in nutzer and nutzer['testlicht@quizbude.app']['password'] == 'test1234#qb26', 'Konto wie in der Quizbude (Mail und Passwort-Anhang)')
         pruefe(await pg.evaluate("!!localStorage.getItem('wisp.auth') && !localStorage.getItem('quizbude.auth')"), 'Eigene Sitzung unter wisp.auth')
         pruefe(await pg.is_hidden('#m-weiter'), 'Ohne Feldzug kein Weiterspielen')
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        pruefe(await pg.is_visible('#d-einstellungen[open]'), 'Esc im Menü öffnet die Einstellungen')
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.click('#m-welt'); await pg.wait_for_selector('#s-welt:not([hidden])')
+        await pg.go_back(); await pg.wait_for_timeout(500)
+        pruefe(await pg.is_visible('#s-menue'), 'Zurück-Taste des Browsers führt aus dem Niemandsland ins Menü')
         await pg.wait_for_timeout(2500)
         await pg.screenshot(path=f'{BILDER}/wisp_menue.png')
 
@@ -71,10 +77,11 @@ async def main():
         await pg.click('.banner-karte[data-u="grenadiere"]'); await pg.wait_for_timeout(1500)
         pruefe(await pg.locator('#n-auswahl .marke-k').count() == 5, 'Fünf Kämpfer zur Wahl')
         await pg.click('#n-auswahl [data-id="grenadier"]'); await pg.wait_for_timeout(300)
-        pruefe('Grenadier' in await pg.inner_text('#n-text') and 'Empfohlene Ausrüstung' in await pg.inner_text('#n-text'), 'Gewählter Kämpfer mit Werten und Empfehlung')
+        pruefe('Grenadier' in await pg.inner_text('#n-text') and 'Empfohlene Ausrüstung' not in await pg.inner_text('#n-text'), 'Gewählter Kämpfer mit Werten, ohne Ausrüstungsvorschlag')
         await pg.click('#n-los'); await pg.wait_for_selector('#s-lager:not([hidden])')
         z = await pg.evaluate("(() => { const z = wisp.ctx.stand.feldzug; return { u: z.unter, n: z.bande.length, id: z.bande[0].id, ausr: Object.keys(z.bande[0].ausr).length, t: z.taler, b: z.blut }; })()")
-        pruefe(z == {'u': 'grenadiere', 'n': 1, 'id': 'grenadier', 'ausr': 0, 't': 1000, 'b': 4}, f'Feldzug beginnt mit einem Kämpfer ohne Ausrüstung, 1000 Taler, 4 Blutsteine {z}')
+        pruefe(z == {'u': 'grenadiere', 'n': 1, 'id': 'grenadier', 'ausr': 0, 't': 1000, 'b': 0}, f'Feldzug beginnt mit einem Kämpfer ohne Ausrüstung, 1000 Taler, ohne Blutsteine {z}')
+        await pg.evaluate("wisp.ctx.stand.feldzug.blut = 4")  # für den Hauptmann weiter unten
 
         # ---------- Lager: kaufen, anlegen, Inventar, verkaufen, anwerben ----------
         await pg.click('[data-ware="muskete"]'); await pg.wait_for_selector('#d-kauf[open]')
@@ -95,6 +102,7 @@ async def main():
         await pg.click('#l-inventar [data-inv="0"]'); await pg.click('#inv-verkaufen'); await pg.wait_for_timeout(1000)
         pruefe(await pg.evaluate("wisp.ctx.stand.feldzug.taler") == t0 + 7 and await pg.evaluate("wisp.ctx.stand.feldzug.truhe.length") == 0, 'Verkaufen bringt den halben Preis')
         await pg.click('[data-reiter="anwerben"]'); await pg.wait_for_timeout(800)
+        pruefe(await pg.locator('#l-handel .rollen-leiste span').count() == 5, 'Beim Anwerben: Rollen der Bande im Überblick')
         for id in ['oberst', 'pionier', 'musketier', 'trommler']:
             await pg.click(f'[data-werben="{id}"]'); await pg.wait_for_selector('#d-kauf[open]')
             await pg.click('#werben-mit' if await pg.query_selector('#werben-mit:not([disabled])') else '#werben-ohne'); await pg.wait_for_timeout(900)
@@ -132,7 +140,7 @@ async def main():
         pruefe('mitten im Gefecht' in await pg.inner_text('#m-weiter'), 'Nach dem Neuladen: Weiterspielen mitten im Gefecht')
         await pg.click('#m-weiter'); await pg.wait_for_selector('#s-gefecht:not([hidden])')
         await pg.evaluate("wisp.Kampf.autoSpiel(true)")
-        ok = await warten_bis(pg, "!!document.querySelector('#d-ergebnis[open]')", 300)
+        ok = await warten_bis(pg, "(() => { const b = document.querySelector('#d-blut[open] [data-schliessen]'); if (b) b.click(); return !!document.querySelector('#d-ergebnis[open]'); })()", 300)
         pruefe(ok, 'Gefecht läuft bis zum Ende')
         if ok:
             txt = await pg.inner_text('#d-ergebnis')

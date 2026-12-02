@@ -1,7 +1,7 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.1.1';
-import { figurBacken, statischBacken } from './backen.js?v=2.1.1';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.1.1';
+import * as T from '../vendor/drei.js?v=2.2.0';
+import { figurBacken, statischBacken } from './backen.js?v=2.2.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.2.0';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -109,19 +109,50 @@ const KOPF = {
       teil(kugel(0.12, 8, 6), m('dunkel'), [0, 0.13, -0.02], [0, 0, 0], [0.9, 1.15, 0.9]),
     );
   },
-  gasmaske(m) {
-    const g = gruppe(
-      teil(kugel(0.118, 10, 8), m('leder'), [0, 0.11, 0.075], [0, 0, 0], [1, 1.12, 0.72]),
-      teil(zyl(0.04, 0.034, 0.09, 8), m('eisenDunkel'), [0, 0.045, 0.17], [1.15, 0, 0]),
-      teil(zyl(0.048, 0.048, 0.075, 10), m('eisenDunkel'), [0, 0.0, 0.212], [1.15, 0, 0]),
-      teil(zyl(0.05, 0.05, 0.012, 10), m('leder'), [0, -0.03, 0.232], [1.15, 0, 0]),
-    );
-    for (const s of [-1, 1]) {
-      g.add(teil(new T.TorusGeometry(0.032, 0.009, 5, 10), m('messing'), [s * 0.048, 0.15, 0.148], [0, s * 0.25, 0]));
-      g.add(teil(new T.CircleGeometry(0.03, 10), m('glas'), [s * 0.048, 0.15, 0.149], [0, s * 0.25, 0]));
+  gasmaske: Object.assign((m, f) => {
+    // Ohne Körper (Bild im Laden): einfache Form
+    if (!f) {
+      const g = gruppe(teil(kugel(0.11, 10, 8), m('leder'), [0, 0.11, 0.06], [0, 0, 0], [1, 1.1, 0.7]), teil(zyl(0.045, 0.045, 0.08, 10), m('eisenDunkel'), [0, 0.03, 0.17], [1.2, 0, 0]));
+      for (const s of [-1, 1]) g.add(teil(new T.TorusGeometry(0.03, 0.009, 5, 10), m('messing'), [s * 0.045, 0.15, 0.13], [0, s * 0.3, 0]));
+      return g;
     }
-    return g;
-  },
+    const k = f.pos('Head'), mitte = V(k.x, 0, k.z + 0.01);
+    const strahl = (w, y, r0 = 0.45) => { const d = V(Math.sin(w), 0, Math.cos(w)), c = V(mitte.x, y, mitte.z); return f.treffer(c.clone().addScaledVector(d, r0), c); };
+    // Gesichtsteil aus gummiertem Stoff: von Kinn bis Stirn, um die Wangen herum
+    const sp = 11, zl = 8, zeilen = [];
+    for (let r = 0; r <= zl; r++) {
+      const y = k.y + 0.005 + 0.215 * r / zl, breit = 1.25 - Math.abs(r / zl - 0.55) * 0.5, zeile = [];
+      for (let i = 0; i < sp; i++) {
+        const w = -breit + 2 * breit * i / (sp - 1), h = strahl(w, y);
+        const c = V(mitte.x, y, mitte.z), rad = h ? Math.hypot(h.p.x - c.x, h.p.z - c.z) + 0.014 : 0.1;
+        zeile.push({ w, y, rad });
+      }
+      for (let t = 0; t < 2; t++) for (let i = 1; i < sp - 1; i++) zeile[i].rad = Math.max(zeile[i].rad, (zeile[i - 1].rad + zeile[i + 1].rad) / 2);
+      zeilen.push(zeile.map(q => V(mitte.x + Math.sin(q.w) * q.rad, q.y, mitte.z + Math.cos(q.w) * q.rad)));
+    }
+    const g = new T.Group();
+    g.add(new T.Mesh(netzAus(zeilen), m('leder', 'doppelt')));
+    // Augengläser mit Messingrand
+    const auf = (w, y, abst) => { const h = strahl(w, y); if (!h) return null; const c = V(mitte.x, y, mitte.z), rad = Math.hypot(h.p.x - c.x, h.p.z - c.z) + abst, d = V(Math.sin(w), 0, Math.cos(w)); return { p: c.addScaledVector(d, rad), n: d }; };
+    for (const s of [-1, 1]) {
+      const q = auf(s * 0.38, k.y + 0.15, 0.02); if (!q) continue;
+      const rand = teil(new T.TorusGeometry(0.031, 0.009, 6, 14), m('messing')), glas = teil(new T.CircleGeometry(0.029, 14), m('glas'));
+      for (const o of [rand, glas]) { o.quaternion.setFromUnitVectors(V(0, 0, 1), q.n); o.position.copy(q.p); g.add(o); }
+      glas.position.addScaledVector(q.n, 0.002);
+    }
+    // Filterbüchse vor dem Mund, leicht nach unten geneigt, mit Rillen
+    const mund = auf(0, k.y + 0.055, 0.02);
+    if (mund) {
+      const ach = mund.n.clone().add(V(0, -0.45, 0)).normalize(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), ach);
+      const teile = [[zyl(0.03, 0.036, 0.04, 10), 'leder', 0.02], [zyl(0.044, 0.044, 0.075, 12), 'eisenDunkel', 0.075], [zyl(0.047, 0.047, 0.01, 12), 'messing', 0.05], [zyl(0.047, 0.047, 0.01, 12), 'messing', 0.1], [zyl(0.02, 0.02, 0.01, 8), 'dunkel', 0.115]];
+      for (const [geo, rolle, ab] of teile) { const o = teil(geo, m(rolle)); o.quaternion.copy(q); o.position.copy(mund.p).addScaledVector(ach, ab); g.add(o); }
+    }
+    // Riemen um den Hinterkopf
+    const riemen = [];
+    for (let i = 0; i <= 12; i++) { const w = 1.15 + (Math.PI * 2 - 2.3) * i / 12, h = strahl(w, k.y + 0.17, 0.5); if (h) riemen.push(h); }
+    if (riemen.length > 4) g.add(new T.Mesh(bandGeo(riemen, 0.028, 0.008), m('dunkel', 'doppelt')));
+    f.fest('Head', g);
+  }, { mitKoerper: true }),
   pestmaske(m) {
     const g = gruppe(
       teil(kugel(0.118, 10, 8), m('leder'), [0, 0.12, 0.07], [0, 0, 0], [1, 1.1, 0.75]),
@@ -238,11 +269,20 @@ const KOPF = {
     for (const s of [-1, 1]) g.add(teil(kugel(0.03, 6, 4), m('dunkel'), [s * 0.045, 0.15, 0.098], [0, 0, 0], [1.25, 0.8, 0.35]));
     return g;
   },
-  russ(m) {
+  russ: Object.assign((m, f) => { // Rußflecken flach auf der Haut
     const g = new T.Group();
-    for (const [x, y, z, s] of [[0.055, 0.06, 0.098, 1], [-0.045, 0.045, 0.1, 0.8]]) g.add(teil(kugel(0.028, 6, 4), m('russ'), [x, y, z], [0, 0, 0.4], [s * 1.2, s * 0.8, 0.28]));
-    return g;
-  },
+    const flecken = [[0.055, 0.07, 0.026, 0.55], [0.068, 0.085, 0.016, 0.7], [-0.05, 0.055, 0.02, 0.7], [0.025, 0.215, 0.02, 0.45], [0.0, 0.205, 0.014, 0.6]];
+    if (!f) { for (const [x, y, r] of flecken) g.add(teil(new T.CircleGeometry(r, 9), m('russ'), [x, y, 0.105])); return g; }
+    const k = f.pos('Head');
+    for (const [x, y, r, sy] of flecken) {
+      const h = f.treffer(V(k.x + x, k.y + y, k.z + 0.6), V(k.x + x, k.y + y, k.z), q => q === 'haut');
+      if (!h) continue;
+      const fl = new T.Mesh(new T.CircleGeometry(r, 9), RUSS_MAT);
+      fl.scale.set(1.25, sy, 1); fl.quaternion.setFromUnitVectors(V(0, 0, 1), h.n); fl.position.copy(h.p).addScaledVector(h.n, 0.004);
+      g.add(fl);
+    }
+    f.fest('Head', g);
+  }, { mitKoerper: true }),
 };
 
 // ---------- Anpassen an die Körperform ----------
@@ -305,6 +345,32 @@ function ringUm(f, a, b, t, n = 16, r0 = 0.3) {
   }
   return { pts, ax };
 }
+// Stoffbahn um eine senkrechte Achse: je Zeile und Winkel ein Strahl von außen auf den Körper.
+// Nach unten fällt der Stoff glatt: was einmal weit draußen ist, geht nicht mehr nach innen. Gibt Zeilen von Punkten zurück.
+function stoffUm(f, { mitte, winkel, yOben, yUnten, zeilen, abstand = 0.03, ausstellen = 0.012, rMin = 0.08, glatt = 2 }) {
+  const out = [];
+  let vorher = null;
+  for (let r = 0; r <= zeilen; r++) {
+    const y = yOben + (yUnten - yOben) * r / zeilen, zeile = [];
+    winkel.forEach((w, i) => {
+      const d = V(Math.sin(w), 0, Math.cos(w)), c = V(mitte.x, y, mitte.z);
+      const h = f.treffer(c.clone().addScaledVector(d, 0.7), c, null, HAAR);
+      let rad = h ? Math.hypot(h.p.x - c.x, h.p.z - c.z) + abstand : rMin;
+      if (vorher) rad = Math.max(rad, vorher[i] + ausstellen * (r > 1 ? 1 : 0.3));
+      zeile.push(rad);
+    });
+    // Falten glätten: Nachbarn angleichen, nur nach außen
+    for (let k = 0; k < glatt; k++) for (let i = 1; i < zeile.length - 1; i++) zeile[i] = Math.max(zeile[i], (zeile[i - 1] + zeile[i + 1]) / 2);
+    vorher = zeile;
+    out.push(zeile.map((rad, i) => V(mitte.x + Math.sin(winkel[i]) * rad, y, mitte.z + Math.cos(winkel[i]) * rad)));
+  }
+  return out;
+}
+function netzAus(zeilen) {
+  const pos = [], idx = [], sp = zeilen[0].length;
+  zeilen.forEach((z, r) => { for (const p of z) pos.push(p.x, p.y, p.z); if (r) for (let c = 0; c < sp - 1; c++) { const a = (r - 1) * sp + c, b = a + 1, d = r * sp + c, e = d + 1; idx.push(a, d, b, b, d, e); } });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 // Naht: Linie mit Querstichen über Oberflächenpunkte
 function nahtGruppe(m, pts, stiche, laengs = null) {
   const g = new T.Group(), d = m('dunkel');
@@ -333,16 +399,18 @@ function schoss(m, seite, laenge = 0.62, rolle = 'stoff') {
 }
 
 const KOERPER = {
-  mantel(m, f, opt = {}) { // weicher Mantelrock: folgt Hüfte und Oberschenkeln
+  mantel(m, f, opt = {}) { // Mantelrock: liegt an der Hüfte an, fällt glatt, vorn offen; folgt Hüfte und Oberschenkeln
     const hu = f.pos('Hips'), ol = f.pos('UpperLegL'), or = f.pos('UpperLegR');
-    const oben = Math.max(ol.y, or.y) + 0.08, laenge = (opt.laenge || 0.62) * 1.05, unten = oben - laenge;
-    const geo = new T.CylinderGeometry(0.175, 0.27, laenge, 18, 7, true, 0.4, Math.PI * 2 - 0.8);
-    geo.translate(hu.x, (oben + unten) / 2, hu.z - 0.01);
+    const oben = Math.max(ol.y, or.y) + 0.1, laenge = (opt.laenge || 0.62) * 1.02, unten = oben - laenge;
+    const offen = 0.42, n = 22, winkel = Array.from({ length: n + 1 }, (_, i) => offen + (Math.PI * 2 - offen * 2) * i / n);
+    const zeilen = stoffUm(f, { mitte: hu, winkel, yOben: oben, yUnten: unten, zeilen: 8, abstand: 0.022, ausstellen: 0.011 });
     const L = f.knochen.UpperLegL, R = f.knochen.UpperLegR, H = f.knochen.Hips;
-    f.weich(new T.Mesh(geo, m(opt.rolle || 'stoff', 'doppelt')), (x, y, z) => {
-      const t = Math.min(1, Math.max(0, (oben - y) / laenge)), bein = Math.min(0.92, Math.max(0, (t - 0.05) / 0.5));
+    f.weich(new T.Mesh(netzAus(zeilen), m(opt.rolle || 'stoff', 'doppelt')), (x, y, z) => {
+      const t = Math.min(1, Math.max(0, (oben - y) / laenge)), bein = Math.min(0.9, Math.max(0, (t - 0.08) / 0.5));
       const seite = Math.min(1, Math.max(0, 0.5 + (x - hu.x) / 0.14));
-      return [[H, 1 - bein], [L, bein * seite], [R, bein * (1 - seite)]];
+      // hinten hängt der Stoff mehr an der Hüfte, vorn mehr an den Beinen
+      const hinten = z < hu.z ? 0.55 : 1;
+      return [[H, 1 - bein * hinten], [L, bein * hinten * seite], [R, bein * hinten * (1 - seite)]];
     });
   },
   wappenrock(m, f, opt = {}) {
@@ -370,14 +438,16 @@ const KOERPER = {
       f.an('UpperArm' + s, g, V(x * 0.06, 0.06, -0.005), [0, 0, x * -0.45]);
     }
   },
-  umhang(m, f, opt = {}) { // weicher Umhang: oben an der Brust, unten folgt er der Hüfte
-    const br = f.pos('Chest'), hu = f.pos('Hips');
-    const oben = br.y + 0.14, unten = Math.max(0.42, hu.y - 0.45), laenge = oben - unten;
-    const geo = new T.CylinderGeometry(0.2, 0.34, laenge, 14, 6, true, Math.PI - 1.2, 2.4);
-    geo.translate(br.x, (oben + unten) / 2, br.z - 0.04);
-    const C = f.knochen.Chest, H = f.knochen.Hips;
-    f.weich(new T.Mesh(geo, m(opt.rolle || 'akzent', 'doppelt')), (x, y) => { const t = Math.min(1, Math.max(0, (oben - y) / laenge)); return [[C, 1 - t * 0.75], [H, t * 0.75]]; });
-    f.an('Chest', teil(zyl(0.21, 0.21, 0.05, 12, true, Math.PI - 1.4, 2.8), m('leder', 'doppelt'), [0, 0, 0]), V(0, 0.16, -0.06));
+  umhang(m, f, opt = {}) { // Umhang: liegt auf Schultern und Rücken, fällt ab der Hüfte frei
+    const br = f.pos('Chest'), hu = f.pos('Hips'), ne = f.pos('Neck');
+    const oben = ne.y - 0.02, unten = Math.max(0.42, hu.y - 0.45);
+    const n = 16, winkel = Array.from({ length: n + 1 }, (_, i) => Math.PI / 2 + 0.15 + (Math.PI - 0.3) * i / n);
+    const zeilen = stoffUm(f, { mitte: V(br.x, 0, br.z), winkel, yOben: oben, yUnten: unten, zeilen: 9, abstand: 0.025, ausstellen: 0.008 });
+    const C = f.knochen.Chest, H = f.knochen.Hips, laenge = oben - unten;
+    f.weich(new T.Mesh(netzAus(zeilen), m(opt.rolle || 'akzent', 'doppelt')), (x, y) => { const t = Math.min(1, Math.max(0, (oben - y) / laenge)); return [[C, 1 - t * 0.75], [H, t * 0.75]]; });
+    // Spange vorn am Hals
+    const h = f.treffer(V(ne.x, oben - 0.03, ne.z + 0.6), V(ne.x, oben - 0.03, ne.z));
+    if (h) { const sp = teil(zyl(0.022, 0.022, 0.012, 8), m('messing')); sp.quaternion.setFromUnitVectors(V(0, 1, 0), h.n); sp.position.copy(h.p).addScaledVector(h.n, 0.012); f.fest('Chest', sp); }
   },
   tornister(m, f) {
     f.an('Chest', gruppe(
@@ -774,7 +844,7 @@ const SCHILD = {
   buch(m) {
     return gruppe(
       teil(box(0.18, 0.06, 0.24), m('leder'), [0, 0, 0]),
-      teil(box(0.16, 0.065, 0.22), m('knochen'), [0.012, 0, 0]),
+      teil(box(0.16, 0.05, 0.22), m('knochen'), [0.014, 0, 0]),
       teil(box(0.03, 0.07, 0.1), m('messing'), [0, 0, 0]),
     );
   },
@@ -887,6 +957,7 @@ export function figurBauen(bs, rz) {
     },
   };
   for (const k of rz.kopf || []) {
+    if (!Array.isArray(k) && KOPF[k]?.mitKoerper) { KOPF[k](m, f); continue; }
     const t = Array.isArray(k) ? KOPF[k[0]](m, ...k.slice(1)) : KOPF[k](m);
     f.an('Head', t, V(0, 0, 0));
   }
@@ -929,6 +1000,23 @@ export function figurBauen(bs, rz) {
       g.add(w); wurzel.add(g); g.updateMatrixWorld(true); knochen['LowerArm' + s].attach(g);
     } else {
       w = (WAFFE[name] || SCHILD[name])(m);
+      // Bretter und Bücher an der oberen Kante greifen, der Rest hängt nach unten
+      // Bretter und Bücher in der linken Hand: unter den Arm geklemmt, flach an der Seite
+      if (['klemmbrett', 'buch'].includes(name) && s === 'L') {
+        const ch = f.pos('Chest'), y = ch.y - 0.13, h = f.treffer(V(ch.x + 1, y, ch.z + 0.03), V(ch.x, y, ch.z + 0.03), null, HAAR);
+        if (h) {
+          const g = new T.Group(); g.add(w);
+          g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0, -0.34, 0.94), V(1, 0, 0), V(0, 0.94, 0.34)));
+          g.position.copy(h.p).add(V(0.022, -0.02, 0.02));
+          f.fest('Chest', g);
+          return;
+        }
+      }
+      if (['klemmbrett', 'buch'].includes(name)) w.position.z += KANTE_Z;
+      w.name = 'gehalten_' + name;
+      w.userData.ungebacken = true;
+      // Stielwerkzeug in der Rechten: in Ruhe hängt es nach unten, beim Zuschlagen wird es geführt wie eine Klinge
+      if (s === 'R' && STIEL.has(name)) { w.userData.kampf = w.quaternion.toArray(); w.userData.ruhe = [...RUHE_R]; w.quaternion.fromArray(RUHE_R); }
       // Schusswaffen ohne eigene Mündung bekommen eine am vorderen Ende
       if (GRIFF[name]) w.userData.schusswaffe = true;
       if (GRIFF[name] && !w.getObjectByName('muendung')) {
@@ -982,6 +1070,12 @@ const MASKE = new Set(['gasmaske', 'pestmaske', 'knochenmaske', 'schleier']);
 // Erkennungszeichen jeder Oberrubrik, immer sichtbar
 const ZEICHEN = { trommel: { kopf: ['augenschatten'], koerper: ['kreuzgurt'] }, lazarus: { kopf: [], koerper: ['verband', 'naehteGesicht'] }, hallgrund: { kopf: ['russ'], koerper: ['nummer'] }, atem: { kopf: ['gasmaske'], koerper: [] } };
 const KOERPER_BILD = { leder: [], kuerass: ['brustpanzer'], kesselblech: ['kesselblech'], grabenpanzer: ['brustpanzer', ['schulterplatten', {}]] };
+const KANTE_Z = 0.11;
+// Werkzeuge mit Stiel und ihre Ruhehaltung in der rechten Hand (aus der Grundhaltung gemessen: Stiel nach unten, leicht nach vorn)
+const STIEL = new Set(['spitzhacke', 'axt', 'beil', 'keule', 'nagelkeule', 'streitkolben', 'dampfhammer', 'totschlaeger', 'flegel']);
+const RUHE_R = [0.4131, -0.5677, -0.4494, 0.5522];
+// Figuren werden gebacken (Vertexfarben, deckend): Ruß deshalb als dunkles Graubraun statt Schwarz
+const RUSS_MAT = new T.MeshStandardMaterial({ color: '#4b4038', roughness: 1, side: T.DoubleSide });
 const LINKS_BILD = { schild: 'rund', buch: 'buch', laterne: 'laterne', klemmbrett: 'klemmbrett', fackel: 'fackel', dolch: 'dolch' };
 export function rezeptVon(id, ausr = {}, unter) {
   const d = CHARAKTERE[id], a = d.aussehen;

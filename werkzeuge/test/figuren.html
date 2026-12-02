@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
 <script type="module">
 // Zeigt alle Charaktere nebeneinander (ohne Ausrüstung, mit ?ausr=empfohlen mit der empfohlenen) (zum Prüfen der Rüstkammer)
-import * as T from '../../vendor/drei.js?v=2.1.1';
-import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.1.1';
-import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.1.1';
+import * as T from '../../vendor/drei.js?v=2.2.0';
+import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.2.0';
+import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.2.0';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -17,7 +17,7 @@ const boden = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial
 const bs = new Bausatz();
 await bs.laden(['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'], '../../modelle/figuren/');
 const ober = q.get('o') ? q.get('o').split(',') : OBER_REIHE;
-const ids = Object.values(CHARAKTERE).filter(c => ober.includes(c.ober)).map(c => c.id);
+const ids = q.get('id') ? q.get('id').split(',') : Object.values(CHARAKTERE).filter(c => ober.includes(c.ober)).map(c => c.id);
 const unterVon = { trommel: 'grenadiere', lazarus: 'lazarett', hallgrund: 'grube', atem: 'graufeld' };
 const proReihe = +(q.get('n') || 8);
 const erde = new T.MeshStandardMaterial({ color: 0x3b352d, roughness: 1 });
@@ -37,6 +37,7 @@ ids.forEach((id, i) => {
 const reihen = Math.ceil(ids.length / proReihe);
 const cam = new T.PerspectiveCamera(26, W / H, 0.1, 100);
 cam.position.set(0, 3.2 + reihen * 1.2, 9 + reihen * 2.6); cam.lookAt(0, 0.6, (reihen - 1) * 0.95);
+if (q.get('nah')) { const n = Math.min(ids.length, proReihe); cam.position.set(0, 1.5, 2.4 + n * 1.25); cam.lookAt(0, 0.95, 0); }
 r.render(s, cam);
 window.spiele = spiele; window.fertig = true;
 </script></body></html>
