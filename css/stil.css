@@ -179,6 +179,7 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 .marke.aktiv { outline: 2px solid #20190f; }
 .welt-text { padding: 22px; overflow-y: auto; display: grid; gap: 14px; align-content: start; }
 .welt-text h3 { font-size: 1.7em; }
+.welt-banner { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 30%; border-radius: 4px; filter: saturate(.85); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .welt-text .jahr { color: var(--lehm); font-family: var(--display); font-style: italic; }
 .welt-text p { color: var(--asche); }
 .erzaehlung { font-family: var(--display); font-size: 1.12em; line-height: 1.45; }
@@ -213,6 +214,31 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 .kaempfer-wahl { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .kaempfer-wahl .wahl { grid-template-rows: auto auto auto 1fr; }
 .portraet { width: 100%; aspect-ratio: 4 / 5; display: block; background: radial-gradient(ellipse at 50% 85%, rgba(205, 214, 156, .08), transparent 60%), rgba(0, 0, 0, .25); border-radius: var(--r-klein); }
+
+/* Rubrik- und Bandenwahl: Banner mit Bild */
+.neu-kopf.mitte { margin: 0 auto 26px; text-align: center; justify-items: center; }
+.banner-raster { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; max-width: 1500px; margin: 0 auto; }
+.banner-raster.drei { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1200px; }
+.banner-karte {
+  --rubrik: var(--farbe);
+  display: flex; flex-direction: column; text-align: left; padding: 0; cursor: pointer; overflow: hidden;
+  background: var(--torf); border: 1px solid var(--kante); border-radius: var(--r); box-shadow: var(--schatten);
+  transition: transform .25s, border-color .2s, box-shadow .25s;
+}
+.banner-karte:hover, .banner-karte:focus-visible { transform: translateY(-4px); border-color: var(--farbe); box-shadow: 0 0 0 1px var(--farbe), 0 26px 50px -20px rgba(0, 0, 0, .9); outline: none; }
+.banner-bild {
+  position: relative; aspect-ratio: 4 / 5; background: #17191a center 30% / cover no-repeat; border-bottom: 3px solid var(--farbe);
+  opacity: .25; transition: opacity .5s, filter .3s; filter: saturate(.9) brightness(.92);
+}
+.banner-bild.da { opacity: 1; }
+.banner-karte:hover .banner-bild { filter: saturate(1.05) brightness(1.06); }
+.banner-bild::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(23, 25, 26, 0) 55%, rgba(29, 32, 30, .95) 100%); }
+.banner-jahr { position: absolute; left: 16px; bottom: 10px; z-index: 1; font-family: var(--display); font-style: italic; font-size: 1.5em; color: var(--asche); text-shadow: 0 2px 8px #000; }
+.banner-text { padding: 14px 18px 18px; display: grid; gap: 10px; align-content: start; }
+.banner-text h3 { font-size: 1.6em; }
+.banner-text .erzaehlung { font-size: 1em; line-height: 1.4; color: var(--lehm); }
+@media (max-width: 1100px) { .banner-raster, .banner-raster.drei { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .banner-raster, .banner-raster.drei { grid-template-columns: 1fr; } .banner-bild { aspect-ratio: 16 / 10; } }
 
 /* Erster Kämpfer: große Figur, daneben die Geschichte */
 .rekrut-buehne { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.1fr); gap: 24px; min-height: min(62vh, 620px); }
@@ -535,3 +561,12 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 }
 .gegner-zeile span { display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px; background: rgba(0, 0, 0, .22); border-radius: 3px; }
 .gegner-zeile svg { width: 15px; height: 15px; color: #e3a196; }
+
+/* Nichts markieren, keine Bilder ziehen; nur Eingabefelder bleiben auswählbar */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; }
+.chronik { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.chronik li { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: baseline; }
+.chronik b { font-family: var(--display); font-weight: 400; font-size: 1.15em; color: var(--irrlicht); }
+.chronik span { color: var(--lehm); font-size: .92em; }

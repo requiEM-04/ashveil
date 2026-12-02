@@ -1,7 +1,7 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.0.1';
-import { figurBacken, statischBacken } from './backen.js?v=2.0.1';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.0.1';
+import * as T from '../vendor/drei.js?v=2.0.2';
+import { figurBacken, statischBacken } from './backen.js?v=2.0.2';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.0.2';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -783,6 +783,12 @@ export function figurBauen(bs, rz) {
       g.add(w); wurzel.add(g); g.updateMatrixWorld(true); knochen['LowerArm' + s].attach(g);
     } else {
       w = (WAFFE[name] || SCHILD[name])(m);
+      // Schusswaffen ohne eigene Mündung bekommen eine am vorderen Ende
+      if (GRIFF[name]) w.userData.schusswaffe = true;
+      if (GRIFF[name] && !w.getObjectByName('muendung')) {
+        const box = new T.Box3().setFromObject(w), mu = new T.Object3D(); mu.name = 'muendung';
+        mu.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2 + 0.01, box.max.z); w.add(mu);
+      }
       if (GRIFF[name] === 'pistole') griff = pistolenGriff(s);
       else griff = s === 'R' ? griffR : spiegel(griffR, 'Middle1L');
       griff.add(w);

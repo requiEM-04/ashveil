@@ -1,6 +1,6 @@
 // Gegner-KI: Sucht für jede noch freie Figur den besten Zug (Ziel-Feld + Aktion) und spielt die stärkste Figur zuerst.
-import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance } from './regeln.js?v=2.0.1';
-import { AUSRUESTUNG } from './welt.js?v=2.0.1';
+import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance } from './regeln.js?v=2.0.2';
+import { AUSRUESTUNG } from './welt.js?v=2.0.2';
 
 const k = (c, r) => c + ',' + r;
 const WERT = { hauptmann: 3, mystiker: 2, schuetze: 1.5, klinge: 1.2, waechter: 1 };
@@ -38,6 +38,17 @@ function lageWert(g, f, c, r) {
   if (f.leben < f.max * 0.4) w -= bedroht * 0.6;
   if (feld.gas && !f.w.gasimmun) w -= 3;
   if (feld.typ === 'draht') w -= 1;
+  // Stellungen: hingehen, nehmen, halten; nicht alle auf denselben Haufen
+  if (g.stellungen?.length) {
+    let naechste = 99;
+    for (const s of g.stellungen) {
+      const d = abstand(s.c, s.r, c, r), n = g.stellungHalter(s), eigene = n[f.team] - (abstand(s.c, s.r, f.c, f.r) <= 1 ? 1 : 0), fremde = n[f.team === 'a' ? 'b' : 'a'];
+      const offen = s.team !== f.team || eigene <= fremde;
+      if (d <= 1) w += offen ? 2.6 + (s.team && s.team !== f.team ? 0.8 : 0) : Math.max(0.3, 1.2 - eigene * 0.5);
+      if (offen) naechste = Math.min(naechste, d);
+    }
+    if (naechste < 99) w -= naechste * (istNahkaempfer(f) ? 0.3 : 0.18) * (g.runde >= g.rundenMax - 1 ? 1.8 : 1);
+  }
   // Bergung: Blutsteine holen, mit Beute zurückhalten
   if (g.mission === 'bergung') {
     if (feld.kristall) w += 5;

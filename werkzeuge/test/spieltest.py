@@ -63,10 +63,10 @@ async def main():
 
         # ---------- Neuer Feldzug ----------
         await pg.click('#m-neu'); await pg.wait_for_selector('#s-neu:not([hidden])')
-        pruefe(await pg.locator('.wahl[data-o]').count() == 4, 'Vier Rubriken zur Wahl')
-        await pg.click('.wahl[data-o="trommel"]')
-        pruefe(await pg.locator('.wahl[data-u]').count() == 3, 'Drei Banden je Rubrik')
-        await pg.click('.wahl[data-u="grenadiere"]'); await pg.wait_for_timeout(1500)
+        pruefe(await pg.locator('.banner-karte[data-o]').count() == 4, 'Vier Rubriken zur Wahl')
+        await pg.click('.banner-karte[data-o="trommel"]')
+        pruefe(await pg.locator('.banner-karte[data-u]').count() == 3, 'Drei Banden je Rubrik')
+        await pg.click('.banner-karte[data-u="grenadiere"]'); await pg.wait_for_timeout(1500)
         pruefe(await pg.locator('#n-auswahl .marke-k').count() == 5, 'Fünf Kämpfer zur Wahl')
         await pg.click('#n-auswahl [data-id="grenadier"]'); await pg.wait_for_timeout(300)
         pruefe('Grenadier' in await pg.inner_text('#n-text') and 'Empfohlene Ausrüstung' in await pg.inner_text('#n-text'), 'Gewählter Kämpfer mit Werten und Empfehlung')
@@ -149,7 +149,7 @@ async def main():
         await mobil.route('**/vendor/supabase.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
         mp = await seite(mobil, 'M')
         await mp.click('#gast-los'); await mp.wait_for_selector('#s-menue:not([hidden])')
-        await mp.click('#m-neu'); await mp.click('.wahl[data-o="hallgrund"]'); await mp.click('.wahl[data-u="schmelze"]'); await mp.wait_for_timeout(1200)
+        await mp.click('#m-neu'); await mp.click('.banner-karte[data-o="hallgrund"]'); await mp.click('.banner-karte[data-u="schmelze"]'); await mp.wait_for_timeout(1200)
         await mp.click('#n-los'); await mp.wait_for_selector('#s-lager:not([hidden])'); await mp.wait_for_timeout(1500)
         breite = await mp.evaluate("document.querySelector('.lager').scrollWidth <= innerWidth + 2")
         pruefe(breite, 'Lager passt auf das Handy, ohne seitlich zu scrollen')

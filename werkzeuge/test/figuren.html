@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
 <script type="module">
 // Zeigt alle Charaktere nebeneinander (ohne Ausrüstung, mit ?ausr=empfohlen mit der empfohlenen) (zum Prüfen der Rüstkammer)
-import * as T from '../../vendor/drei.js?v=2.0.1';
-import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.0.1';
-import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.0.1';
+import * as T from '../../vendor/drei.js?v=2.0.2';
+import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.0.2';
+import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.0.2';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -30,10 +30,13 @@ ids.forEach((id, i) => {
   g.position.set((i % proReihe - (proReihe - 1) / 2) * 1.3, 0, Math.floor(i / proReihe) * 1.9);
   g.rotation.y = +(q.get('dreh') || 0);
   s.add(g);
+  (window.figs ||= []).push({ id, f, g });
+  // Mit ?muendung=1 eine rote Kugel an jede Mündung hängen
+  if (q.get('muendung')) f.wurzel.traverse(o => { if (o.name === 'muendung') o.add(new T.Mesh(new T.SphereGeometry(0.06 / rz.groesse), new T.MeshBasicMaterial({ color: '#ff0000' }))); });
 });
 const reihen = Math.ceil(ids.length / proReihe);
 const cam = new T.PerspectiveCamera(26, W / H, 0.1, 100);
 cam.position.set(0, 3.2 + reihen * 1.2, 9 + reihen * 2.6); cam.lookAt(0, 0.6, (reihen - 1) * 0.95);
 r.render(s, cam);
-window.fertig = true;
+window.spiele = spiele; window.fertig = true;
 </script></body></html>

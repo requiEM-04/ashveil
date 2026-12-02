@@ -1,10 +1,10 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.0.1';
-import * as F from './feldzug.js?v=2.0.1';
-import { werteVon, KARTEN } from './regeln.js?v=2.0.1';
-import { textPruefen } from './filter.js?v=2.0.1';
-import { portraet, Vitrine, teilBild } from './zeichnen.js?v=2.0.1';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.1';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.0.2';
+import * as F from './feldzug.js?v=2.0.2';
+import { werteVon, KARTEN } from './regeln.js?v=2.0.2';
+import { textPruefen } from './filter.js?v=2.0.2';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.0.2';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.2';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -21,23 +21,27 @@ function neuZeigen() {
   const fl = $('neu-flaeche');
   fl.scrollTop = 0;
   if (neu.schritt === 0) {
-    fl.innerHTML = `<div class="neu-kopf"><h2>Wem folgst du ins Niemandsland?</h2><p>Jede Rubrik hat ihre eigene Geschichte und eine Regel, die für alle ihre Banden gilt.</p></div>
-      <div class="wahl-raster">${OBER_REIHE.map(o => `<button class="wahl" data-o="${o}" style="--farbe:${OBER[o].farbe}">
-        <h3>${esc(OBER[o].name)}</h3><span class="jahr">seit ${OBER[o].jahr}</span>
+    fl.innerHTML = `<div class="neu-kopf mitte"><h2>Wem folgst du ins Niemandsland?</h2><p>Jede Rubrik hat ihre eigene Geschichte und eine Regel, die für alle ihre Banden gilt.</p></div>
+      <div class="banner-raster">${OBER_REIHE.map(o => `<button class="banner-karte" data-o="${o}" style="--farbe:${OBER[o].farbe}">
+        <div class="banner-bild" data-banner="${o}"><span class="banner-jahr">${OBER[o].jahr}</span></div>
+        <div class="banner-text"><h3>${esc(OBER[o].name)}</h3>
         <p class="erzaehlung">${esc(OBER[o].text)}</p>
-        <div class="regel"><b>${esc(OBER[o].regel.name)}</b><p>${esc(OBER[o].regel.text)}</p></div></button>`).join('')}</div>`;
-    fl.querySelectorAll('.wahl').forEach(b => b.onclick = () => { neu.ober = b.dataset.o; neu.schritt = 1; neuZeigen(); });
+        <div class="regel"><b>${esc(OBER[o].regel.name)}</b><p>${esc(OBER[o].regel.text)}</p></div></div></button>`).join('')}</div>`;
+    fl.querySelectorAll('.banner-karte').forEach(b => b.onclick = () => { neu.ober = b.dataset.o; neu.schritt = 1; neuZeigen(); });
+    for (const o of OBER_REIHE) bannerSetzen(fl.querySelector(`[data-banner="${o}"]`), `bilder/banner/${o}.webp`, UNTER_VON[o][0], OBER[o].farbe);
   } else if (neu.schritt === 1) {
     const o = OBER[neu.ober];
-    fl.innerHTML = `<div class="neu-kopf"><h2>${esc(o.name)}: welche Bande?</h2><p>Die Bande bestimmt, welche Kämpfer du anwerben kannst und welche Sonderregel sie haben.</p></div>
-      <div class="wahl-raster">${UNTER_VON[neu.ober].map(u => {
+    fl.innerHTML = `<div class="neu-kopf mitte"><h2>${esc(o.name)}</h2><p>Welcher Bande schließt du dich an? Sie bestimmt, wen du anwerben kannst und welche Sonderregel gilt.</p></div>
+      <div class="banner-raster drei">${UNTER_VON[neu.ober].map(u => {
         const x = UNTER[u], tausch = Object.entries(x.tausch || {}).map(([, id]) => CHARAKTERE[id].name);
-        return `<button class="wahl" data-u="${u}" style="--farbe:${x.akzent}">
-          <h3>${esc(x.name)}</h3><p class="erzaehlung">${esc(x.text)}</p>
+        return `<button class="banner-karte" data-u="${u}" style="--farbe:${x.akzent}">
+          <div class="banner-bild" data-banner="${u}"></div>
+          <div class="banner-text"><h3>${esc(x.name)}</h3><p class="erzaehlung">${esc(x.text)}</p>
           <div class="regel" style="--rubrik:${o.farbe}"><b>${esc(x.regel.name)}</b><p>${esc(x.regel.text)}</p></div>
-          ${tausch.length ? `<p>Eigene Kämpfer: ${tausch.map(esc).join(', ')}</p>` : ''}</button>`;
+          ${tausch.length ? `<p class="hinweis">Eigene Kämpfer: ${tausch.map(esc).join(', ')}</p>` : ''}</div></button>`;
       }).join('')}</div>`;
-    fl.querySelectorAll('.wahl').forEach(b => b.onclick = () => { neu.unter = b.dataset.u; neu.schritt = 2; neuZeigen(); });
+    fl.querySelectorAll('.banner-karte').forEach(b => b.onclick = () => { neu.unter = b.dataset.u; neu.schritt = 2; neuZeigen(); });
+    for (const u of UNTER_VON[neu.ober]) bannerSetzen(fl.querySelector(`[data-banner="${u}"]`), `bilder/banner/${u}.webp`, u, UNTER[u].akzent);
   } else {
     const liste = listeVon(neu.unter);
     neu.kaempfer = neu.kaempfer && liste.includes(neu.kaempfer) ? neu.kaempfer : liste[1];
@@ -74,6 +78,20 @@ function neuZeigen() {
   }
 }
 let neuVitrine = null;
+// Banner: echte Illustration, wenn vorhanden, sonst eine gerenderte Gruppe der Bande
+function bannerSetzen(el, pfad, unter, farbe) {
+  if (!el) return;
+  const bild = new Image();
+  bild.onload = () => { el.style.backgroundImage = `url("${pfad}")`; el.classList.add('da'); };
+  const malen = () => {
+    const ids = [...listeVon(unter)].sort((a, b) => ['hauptmann', 'waechter', 'schuetze', 'klinge', 'mystiker'].indexOf(CHARAKTERE[a].rolle) - ['hauptmann', 'waechter', 'schuetze', 'klinge', 'mystiker'].indexOf(CHARAKTERE[b].rolle));
+    bandenBild(ids, unter, farbe, id => CHARAKTERE[id].empfohlen || {}).then(url => { if (el.isConnected) { el.style.backgroundImage = `url("${url}")`; el.classList.add('da'); } });
+  };
+  bild.onerror = malen;
+  // Gemalte Banner gibt es nur für die Rubriken; Banden bekommen ihr Gruppenbild
+  if (BANNER_DA.some(b => pfad.endsWith('/' + b + '.webp'))) bild.src = pfad + '?v=' + VERSION_BANNER; else malen();
+}
+const BANNER_DA = ['trommel', 'lazarus', 'hallgrund', 'atem'], VERSION_BANNER = 2;
 const OBER_VON = u => UNTER[u].ober;
 function kaempferKarte(id, unter) {
   const d = CHARAKTERE[id], w = werteVon({ id, ausr: d.start }, unter);
@@ -575,7 +593,7 @@ export function vorbereiten() {
   dabei = new Set(faehig.slice(0, MAX_IM_KAMPF).map(m => m.uid));
   const mission = kn.art === 'bergung'
     ? 'Bergung: Im Schlamm liegen Blutsteine. Wer darüberläuft, hebt sie auf. Wer am Ende die meisten trägt, gewinnt, auch wenn noch Gegner stehen.'
-    : 'Streck alle Gegner nieder. Nach 8 Runden gewinnt, wer noch besser dasteht.';
+    : 'Stellungen halten: Auf dem Feld stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem Feldzeichen hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat. Wer den Gegner vorher ganz auslöscht, gewinnt sofort.';
   const malen = () => {
     d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
       <h2>${esc(F.KNOTEN[kn.art].name)}: ${esc(geg.name)}</h2>

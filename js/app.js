@@ -1,14 +1,17 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.0.1';
-import * as server from './server.js?v=2.0.1';
-import { Buehne } from './zeichnen.js?v=2.0.1';
-import { UNTER } from './welt.js?v=2.0.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.0.1';
-import { laden, Speicher } from './speicher.js?v=2.0.1';
-import { $, esc, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.1';
-import * as Lager from './lager.js?v=2.0.1';
-import * as Kampf from './kampfui.js?v=2.0.1';
-import { weltZeigen } from './lore.js?v=2.0.1';
+import { VERSION } from './config.js?v=2.0.2';
+import * as server from './server.js?v=2.0.2';
+import { Buehne } from './zeichnen.js?v=2.0.2';
+import { UNTER } from './welt.js?v=2.0.2';
+import { gefechtAuswerten } from './feldzug.js?v=2.0.2';
+import { laden, Speicher } from './speicher.js?v=2.0.2';
+import { $, esc, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.2';
+import * as Lager from './lager.js?v=2.0.2';
+import * as Kampf from './kampfui.js?v=2.0.2';
+import { weltZeigen } from './lore.js?v=2.0.2';
+
+// Kein Kontextmenü im Spiel (außer in Eingabefeldern)
+addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 
 // ---------- Einstellungen ----------
 const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true };
@@ -208,6 +211,10 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Feldzeichen statt Gemetzel', 'In normalen Gefechten stehen drei Feldzeichen. Wer am Rundenende mehr Leute daran hat, nimmt sie. Jedes gehaltene Feldzeichen bringt einen Punkt, nach 6 Runden gewinnt, wer mehr hat. Wer den Gegner vorher ganz auslöscht, gewinnt sofort.'],
+  ['Schießen und Springen', 'Schützen legen jetzt an und feuern aus der Laufmündung, mit Pulverdampf und Einschlag. Über Grabenwände und Sandsäcke wird gesprungen statt hindurchgelaufen.'],
+  ['Banner und Geschichten', 'Jede Rubrik hat ein Banner, und ihre Geschichten erzählen jetzt von echten Ereignissen: Leuthen, die Pestmauer, die Beresina, der Bergarbeiterstreik von 1889 und Ypern. Im Niemandsland gibt es eine Chronik.'],
+  ['Ruhige Oberfläche', 'Texte lassen sich nicht mehr markieren, und das Rechtsklick-Menü bleibt im Spiel aus.'],
   ['Ein neues Spiel', 'Will-o\'-the-Wisp ist jetzt ein rundenbasiertes Bandenspiel im Niemandsland zwischen 1700 und 1930. Alte Spielstände beginnen von vorn.'],
   ['Vier Rubriken, zwölf Banden', 'Das Regiment der Stillen Trommel, die Feldscher von St. Lazarus, Hallgrund & Söhne und der Gelbe Atem, jede mit drei Banden, eigener Geschichte und eigenen Regeln.'],
   ['Zug um Zug', 'Beide Seiten aktivieren abwechselnd je eine Figur: laufen und eine Aktion. Geworfen wird mit 2W6, die Trefferchance steht vor jedem Angriff da.'],

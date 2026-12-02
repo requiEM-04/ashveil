@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.0.1';
-import { glut } from './ruestung.js?v=2.0.1';
-import { statischBacken } from './backen.js?v=2.0.1';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.0.1';
+import * as T from '../vendor/drei.js?v=2.0.2';
+import { glut } from './ruestung.js?v=2.0.2';
+import { statischBacken } from './backen.js?v=2.0.2';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.0.2';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -488,6 +488,33 @@ function kristall(x, y, z, rnd) {
   return g;
 }
 
+// Feldzeichen: Stange mit zerfetztem Tuch, Steinhaufen am Fuß, Hexring am Boden. Farbe zeigt, wem es gehört.
+function feldzeichen(x, y, z, rnd) {
+  const M = mats(), g = new T.Group();
+  const px = x + 0.42, pz = z - 0.3;
+  g.add(m3(new T.CylinderGeometry(0.035, 0.045, 2.1, 6), M.holz, px, y + 1.05, pz, (rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.06));
+  g.add(m3(new T.CylinderGeometry(0.022, 0.022, 0.75, 5), M.holz, px + 0.36, y + 1.98, pz, 0, 0, Math.PI / 2));
+  g.add(m3(new T.ConeGeometry(0.05, 0.16, 5), M.steinDunkel, px, y + 2.17, pz));
+  // Tuch: hängt an der Querstange, unten in Fetzen
+  const tg = new T.PlaneGeometry(0.66, 0.95, 6, 6), tp = tg.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    const u = tp.getX(i), v = tp.getY(i);
+    let yy = v; if (v < -0.3) yy -= (Math.sin(u * 23 + rnd() * 2) * 0.5 + 0.5) * 0.18;
+    tp.setXYZ(i, u + 0.33, yy - 0.48, Math.sin(u * 7) * 0.035);
+  }
+  tg.computeVertexNormals();
+  const tuchMat = new T.MeshStandardMaterial({ color: '#7d776b', roughness: 0.95, side: T.DoubleSide, emissive: '#000000' });
+  const tuch = new T.Mesh(tg, tuchMat); tuch.position.set(px + 0.02, y + 1.97, pz); tuch.castShadow = true; g.add(tuch);
+  const steine = [];
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + rnd(); steine.push(MT(px + Math.cos(a) * 0.14, y + 0.06 + (i > 4 ? 0.1 : 0), pz + Math.sin(a) * 0.14, rnd() * 3, rnd() * 3, rnd() * 3, 0.7 + rnd() * 0.5, 0.6, 0.7 + rnd() * 0.5)); }
+  g.add(instanzen(new T.DodecahedronGeometry(0.11, 0), M.stein, steine));
+  const ringMat = new T.MeshBasicMaterial({ color: '#cfc6b2', transparent: true, opacity: 0.22, depthWrite: false });
+  const ring = new T.Mesh(new T.RingGeometry(R * 0.8, R * 0.9, 6, 1, Math.PI / 6), ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.035, z); g.add(ring);
+  g.userData = { tuch, tuchMat, ringMat, ph: rnd() * 6 };
+  return g;
+}
+
 // ---------- Aufbau ----------
 export function feldBauen(renderer, szene) {
   const rnd = zufall(4242);
@@ -629,13 +656,20 @@ export function feldBauen(renderer, szene) {
   const kristalle = new Map(), gasObj = new Map();
   const gasTex = nt;
   let aktuelleFelder = null;
+  const fahnen = new Map();
+  // Besitz eines Feldzeichens anzeigen (farbe null = niemand)
+  function feldzeichenFarbe(c, r, farbe) {
+    const fz = fahnen.get(c + ',' + r); if (!fz) return;
+    fz.userData.tuchMat.color.set(farbe || '#7d776b'); fz.userData.ringMat.color.set(farbe || '#cfc6b2');
+    fz.userData.ringMat.opacity = farbe ? 0.5 : 0.22; fz.userData.blitz = 1;
+  }
   function gelaende(felder) {
     aktuelleFelder = felder;
     HEXE = hexInfo(felder);
     gelaendeNetz();
     wasserAnpassen();
     for (const o of [...hexGruppe.children]) { hexGruppe.remove(o); o.traverse(m => { if (m.geometry && !m.isInstancedMesh) m.geometry.dispose?.(); }); }
-    kristalle.clear(); for (const o of gasObj.values()) o.removeFromParent(); gasObj.clear();
+    kristalle.clear(); fahnen.clear(); for (const o of gasObj.values()) o.removeFromParent(); gasObj.clear();
     const r2 = zufall(felder.length * 977 + felder[0].length);
     const statisch = new T.Group();
     for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) {
@@ -652,6 +686,7 @@ export function feldBauen(renderer, szene) {
       else if (f.typ === 'grube') grubenRand(statisch, felder, c, r, r2);
       else if (f.typ === 'hoehe') huegelDeko(statisch, felder, c, r, r2);
       if (f.kristall) { const k = kristall(x, y, z, r2); hexGruppe.add(k); kristalle.set(c + ',' + r, k); }
+      if (f.stellung) { const fz = feldzeichen(x, y, z, r2); hexGruppe.add(fz); fahnen.set(c + ',' + r, fz); }
     }
     for (const b of brueckenGruppen(felder)) statisch.add(bruecke(b, felder, r2));
     hexGruppe.add(statisch);
@@ -719,6 +754,10 @@ export function feldBauen(renderer, szene) {
       if (g.userData.weg && g.children[0].material.opacity < 0.02) { g.removeFromParent(); gasObj.delete(k); }
     }
     for (const k of kristalle.values()) k.rotation.y += dt * 0.3;
+    for (const fz of fahnen.values()) {
+      const u = fz.userData; u.tuch.rotation.y = Math.sin(zeit * 1.1 + u.ph) * 0.22 + 0.1; u.tuch.rotation.x = Math.sin(zeit * 1.7 + u.ph) * 0.05;
+      if (u.blitz > 0) { u.blitz = Math.max(0, u.blitz - dt * 1.5); u.tuchMat.emissive.copy(u.tuchMat.color).multiplyScalar(u.blitz * 0.6); }
+    }
   }
   // ---------- Irrlichter (nur in der Titelszene) ----------
   const irrlichter = new T.Group(); irrlichter.visible = false; gr.add(irrlichter);
@@ -748,6 +787,6 @@ export function feldBauen(renderer, szene) {
     }
   };
   const irrlichterZeigen = an => { irrlichter.visible = an; };
-  return { gruppe: gr, sockelErde, feuer, sonne, gelaende, boden, kristallWeg, kristallHin, mauer, wolken, get update() { return update; }, raster, irrlichterZeigen };
+  return { gruppe: gr, sockelErde, feuer, sonne, gelaende, boden, kristallWeg, kristallHin, feldzeichenFarbe, mauer, wolken, get update() { return update; }, raster, irrlichterZeigen };
 }
 export { BX, BZ };

@@ -1,27 +1,27 @@
 // Die Welt: Oberrubriken, Unterrubriken, Charaktere und Ausrüstung. Nur Daten, keine Regeln.
 // Werte: bew (Felder), nah und fern (Bonus auf 2W6), ruest (zieht Schaden ab), leben, wille (Bonus auf Willensproben).
 
-export const WELT_TEXT = 'Im großen Frost von 1709 riss zwischen den Ländern ein Stück Erde auf, das auf keiner Karte steht. Nachts tanzen dort Irrlichter über dem Schlamm, und wer ihnen folgt, kommt selten wieder heraus, manchmal in einem anderen Jahrhundert. Deshalb stehen im Niemandsland Perückenregimenter gegen Gasmasken und Dampfhämmer gegen Bajonette. Und alle bringen sich gegenseitig um, wegen der Blutsteine: rote Kristalle, die im Schlamm wachsen, wo viele gestorben sind.';
+export const WELT_TEXT = 'Im Großen Frost von 1709, dem kältesten Winter seit Menschengedenken, froren in Europa die Flüsse zu, die Vögel fielen tot vom Himmel und der Wein gefror in den Fässern. In einer dieser Nächte riss zwischen den Ländern die Erde auf. Was dabei entstand, steht auf keiner Karte. Die Bauern nennen es das Niemandsland, die Priester nennen es gar nicht. Nachts tanzen dort Irrlichter über dem Schlamm, und wer ihnen folgt, kommt selten zurück, und wenn doch, dann in einem anderen Jahrhundert. Deshalb stehen dort Perückenregimenter gegen Gasmasken und Dampfhämmer gegen Bajonette. Sie alle kämpfen um die Blutsteine, rote Kristalle, die nur dort wachsen, wo viele gestorben sind. Im Niemandsland sterben viele.';
 
 export const OBER = {
   trommel: {
     name: 'Regiment der Stillen Trommel', jahr: 1757, farbe: '#7E8DA6',
-    text: 'Seit 1757 marschieren sie durch das Niemandsland: Regimenter, die in den Nebel gezogen und nie angekommen sind. Ihre Röcke sind verblichen, die Perücken grau vor Schimmel, und der Drill hält sie zusammen, wenn ihre Körper es längst nicht mehr tun. Totes Fleisch spürt wenig, deshalb tragen sie alle 1 Rüstung mehr.',
+    text: 'Am 5. Dezember 1757 schlug Friedrich von Preußen die Österreicher bei Leuthen. In der Nacht danach stand seine Armee im Schnee und sang „Nun danket alle Gott“. Ein Regiment sang weiter, als die anderen längst schwiegen, und marschierte singend in den Nebel, der vom Niemandsland herüberzog. Seitdem marschiert es. In der Armee des Königs hieß es, ein Soldat müsse seinen Offizier mehr fürchten als den Feind. Die Stille Trommel fürchtet nicht einmal mehr den Tod, den hat sie hinter sich. Ihre Röcke sind verblichen, die Perücken grau vor Schimmel, und totes Fleisch spürt wenig, deshalb tragen sie alle 1 Rüstung mehr.',
     regel: { name: 'Der Takt', text: 'Solange ein Trommler steht, darf jede Figur, die auf 0 Leben fällt, eine Willensprobe ablegen. Gelingt sie, bleibt sie mit 1 Leben stehen (einmal pro Kampf).' },
   },
   lazarus: {
     name: 'Die Feldscher von St. Lazarus', jahr: 1812, farbe: '#A8574A',
-    text: 'Ein Orden von Wundärzten, der im Niemandsland gelernt hat, dass man Tote nicht begraben muss, solange man sie noch gebrauchen kann. Sie sägen, nähen und flicken und nehmen als Bezahlung, was gerade übrig ist. Jede ihrer Banden folgt einer anderen Lehre davon, was ein Körper aushält.',
+    text: 'Der Orden des heiligen Lazarus pflegte schon zur Zeit der Kreuzzüge die Aussätzigen von Jerusalem, und seine Ritter waren selbst krank. Als sie 1244 bei La Forbie in die Schlacht ritten, kam keiner zurück. Daraus hat der Orden gelernt, dass man Kranke nicht schonen darf, solange man sie noch gebrauchen kann. 1812 zog er mit der Großen Armee nach Russland. Nach Borodino sollen seine Feldscher in einer Nacht zweihundert Gliedmaßen abgenommen haben, und an der Beresina, wo die Menschen auf den Brücken übereinander starben, ließen sie keinen Patienten zurück. Sie nahmen alle mit, in Teilen. In Frankreich sind sie nie angekommen. Sie halten es für ihre Pflicht, das Wunder ihres Namenspatrons nachzumachen, und im Niemandsland gelingt es ihnen fast.',
     regel: { name: 'Feldscherkunst', text: 'Wer höchstens noch halbes Leben hat, flickt sich zu Beginn seiner Aktivierung 1 Leben zusammen. Nach dem Kampf würfeln ihre Verwundeten mit +2.' },
   },
   hallgrund: {
     name: 'Hallgrund & Söhne', jahr: 1889, farbe: '#B08A4E',
-    text: 'Ein Bergbaukonzern, der Schächte ins Niemandsland treibt, weil die Kohle dort nie ausgeht und die Arbeiter nie kündigen. Hallgrund schickt Schuldner, Eintreiber und Schmelzer in den Schlamm, und jeder von ihnen hat einen Vertrag unterschrieben, der über den Tod hinaus gilt.',
+    text: 'Im Mai 1889 legten im Ruhrgebiet neunzigtausend Bergleute die Arbeit nieder, weil die Schichten länger und die Löhne kürzer wurden. In den Gruben von Hallgrund & Söhne fuhr am nächsten Morgen trotzdem jeder ein. Hallgrund zahlte nicht in Geld, sondern in Marken für den eigenen Laden, und wer dort anschreiben ließ, schuldete der Firma bald mehr, als er je verdienen konnte. Als die Schächte das Niemandsland anstachen, fanden die Söhne dort Kohle, die nie ausgeht, und Arbeiter, die nie kündigen. Sie beten zur heiligen Barbara wie alle Bergleute und grüßen mit „Glück auf“. Nur ausfahren tut keiner mehr.',
     regel: { name: 'Akkordlohn', text: 'Jeder Gegner, den sie niederstrecken, bringt 15 Taler.' },
   },
   atem: {
     name: 'Der Gelbe Atem', jahr: 1917, farbe: '#B5A24A',
-    text: 'Was in den Gasnächten am Graufeld geboren wurde, hat sich ausgebreitet. Manche beten das Gas an, manche sind darin gestorben und singen trotzdem weiter, und manche haben es erfunden und messen nur noch. Gemeinsam sind ihnen der gelbe Nebel und die Masken, die sie nie mehr abnehmen.',
+    text: 'Am 22. April 1915 zog bei Ypern zum ersten Mal eine Gaswolke über die Gräben, und in den Jahren danach lernten beide Seiten, besser zu töten. In der Nacht zum 13. Juli 1917 kam das Gelbkreuz: ein Gas, das nach Senf riecht, durch Stoff und Haut geht und erst Stunden später zu brennen beginnt. Am selben Tag erschien drei Hirtenkindern in Portugal zum dritten Mal die Muttergottes. Im Graufeld bei Ypern sagen sie, sie sei an beiden Orten gewesen. Was in den Gasnächten geboren wurde, hat sich ausgebreitet: Manche beten das Gas an, manche sind darin gestorben und singen trotzdem weiter, und manche haben es erfunden und messen nur noch. Gemeinsam sind ihnen der gelbe Nebel und die Masken, die sie nie mehr abnehmen.',
     regel: { name: 'Kinder des Atems', text: 'Immun gegen Gas.' },
   },
 };
@@ -31,72 +31,72 @@ export const UNTER = {
   // Regiment der Stillen Trommel
   grenadiere: {
     ober: 'trommel', name: 'Das Dritte Grenadierregiment', akzent: '#6B2A23',
-    text: 'Das Dritte Grenadierregiment marschierte im Herbst 1757 in den Nebel und kam nie an. Seitdem schlägt ihr Trommler denselben Takt. Solange er schlägt, fällt keiner von ihnen um, auch die nicht, deren Herz längst stillsteht. Sie wissen nicht, dass sie tot sind, und keiner traut sich, es ihnen zu sagen.',
+    text: 'Die Grenadiere stürmten bei Leuthen den ummauerten Kirchhof, Mauer um Mauer, bis die Hälfte von ihnen im Schnee lag. Ihr Trommler hat in jener Nacht den Takt nicht abgebrochen, und solange er schlägt, bleibt keiner von ihnen liegen, auch die nicht, deren Herz längst stillsteht. Sie wissen nicht, dass sie tot sind. Ihr Feldprediger hätte es ihnen sagen können, aber der ist als Erster weitergezogen.',
     regel: { name: 'Linienfeuer', text: 'Wer schießt und direkt neben sich einen Verbündeten mit Schusswaffe hat, bekommt +1 Würfel.' },
   },
   husaren: {
     ober: 'trommel', name: 'Die Abgesessenen Husaren', akzent: '#4F5B3C',
-    text: 'Im ersten Winter haben sie ihre Pferde gegessen. Die Sättel tragen sie noch, auf dem Kopf die Pferdeschädel, und wenn sie angreifen, wiehern sie. Niemand lacht darüber. Wer gelacht hat, liegt im Schlamm.',
+    text: 'Die Totenkopfhusaren des Königs trugen den Schädel schon an der Mütze, als sie noch lebten. Im ersten Winter im Niemandsland haben sie ihre Pferde gegessen, eines nach dem anderen, und sich die Schädel über die Köpfe gezogen, damit die Tiere bei ihnen bleiben. Die Sättel tragen sie noch. Wenn sie angreifen, wiehern sie. Niemand lacht darüber. Wer gelacht hat, liegt im Schlamm.',
     regel: { name: 'Ohne Pferd', text: 'Alle +1 Bewegung, +1 Nahkampf und +1 Leben, Sturmangriffe mit +2 statt +1 Würfel. Als Fernkampfwaffen nur Pistole und Revolver.' },
     tausch: { schuetze: 'pistolenhusar', waechter: 'satteltraeger' },
   },
   taube: {
     ober: 'trommel', name: 'Die Taubgewordenen', akzent: '#5A5148',
-    text: 'Ein paar Grenadiere haben sich die Ohren abgeschnitten, damit sie den Takt nicht mehr hören. Seitdem verfaulen sie, langsam und bei vollem Bewusstsein. Aber sie sind frei, und sie haben nicht vor, das noch einmal herzugeben.',
+    text: 'Wer in der Armee des Königs desertierte, lief Spießruten: immer wieder durch eine Gasse aus zweihundert Mann, die mit Ruten zuschlugen. Die Taubgewordenen sind die, die nach dem Lauf wieder aufgestanden sind. Sie haben sich die Ohren abgeschnitten, damit sie den Takt der Trommel nie wieder hören. Seitdem verfaulen sie, langsam und bei vollem Bewusstsein. Aber sie gehorchen niemandem mehr, und das geben sie nicht wieder her.',
     regel: { name: 'Taub', text: 'Kein Takt. Dafür +2 Wille, Willensproben gelingen immer, und im Nahkampf würfeln sie mit +1 Würfel.' },
     tausch: { mystiker: 'feldwebel' },
   },
   // Die Feldscher von St. Lazarus
   lazarett: {
     ober: 'lazarus', name: 'Das Lazarett', akzent: '#5E1F1A',
-    text: 'Als im Lazarett von St. Lazarus die Betten ausgingen, fingen die Feldscher an, die Verwundeten mit den Resten der Toten zu flicken. Es hat funktioniert, und seitdem hören sie nicht mehr auf. Ihre Soldaten tragen fremde Arme, fremde Augen und Nähte quer übers Gesicht.',
+    text: 'Als im Lazarett von St. Lazarus die Betten ausgingen, fingen die Feldscher an, die Verwundeten mit den Resten der Toten zu flicken. „Lazarus, komm heraus“, sagen sie, bevor sie den letzten Faden ziehen. Es hat funktioniert, und seitdem hören sie nicht mehr auf. Ihre Soldaten tragen fremde Arme, fremde Augen und Nähte quer übers Gesicht, und manche wissen nicht mehr, welcher Teil von ihnen zuerst da war.',
     regel: { name: 'Flickwerk', text: 'Alle +1 Leben.' },
   },
   aderlass: {
     ober: 'lazarus', name: 'Die Aderlass-Brüder', akzent: '#7A1C22',
-    text: 'Für die Aderlass-Brüder ist das Niemandsland ein kranker Körper, und die Kur heißt Aderlass. Viel Aderlass. Sie sammeln das Blut in Glasflaschen, beschriften jede einzelne und trinken die besten Jahrgänge selbst.',
+    text: 'Ihr Lehrmeister war ein Militärarzt der Großen Armee, der glaubte, jede Krankheit sei eine Entzündung, und jede Entzündung müsse man aussaugen. Zu seinen besten Zeiten ließ Frankreich jedes Jahr Millionen Blutegel einführen. Die Aderlass-Brüder halten das Niemandsland für einen kranken Körper und sich selbst für seine Egel. Sie sammeln das Blut in Glasflaschen, beschriften jede einzelne und trinken die besten Jahrgänge selbst.',
     regel: { name: 'Aderlass', text: 'Jeder Nahkampftreffer heilt den Angreifer um 1. Nach jedem Sieg 1 Blutstein extra.' },
     tausch: { mystiker: 'schroepferin' },
   },
   kordon: {
     ober: 'lazarus', name: 'Der Kordon von 1721', akzent: '#3F4A3A',
-    text: 'Im Pestjahr 1721 haben sie die Kranken einer ganzen Stadt eingemauert. Dann ist die Mauer mit ihnen ins Niemandsland weitergezogen, und sie mauern bis heute. Wer hinter der Mauer landet, ist krank. Das steht fest, bevor jemand nachsieht.',
+    text: '1720 brachte ein Handelsschiff die Pest nach Marseille. Der Bischof weihte die Stadt dem Herzen Jesu, die Menschen starben trotzdem zu Zehntausenden, und 1721 begann man in der Provence eine Mauer aus Trockenstein quer durchs Land zu ziehen, bewacht von Soldaten, die auf jeden schossen, der sie überstieg. Die Pestmauer steht noch heute. Ein Stück von ihr ist mit den Maurern ins Niemandsland gewandert, und sie mauern weiter. Wer hinter der Mauer landet, ist krank. Das steht fest, bevor jemand nachsieht.',
     regel: { name: 'Seuche', text: 'Ihre Treffer verbreiten die Seuche: 1 Schaden und −1 Würfel bei den nächsten 3 Aktivierungen. Selbst immun dagegen.' },
     tausch: { schuetze: 'kordonbrenner', waechter: 'maurer' },
   },
   // Hallgrund & Söhne
   grube: {
     ober: 'hallgrund', name: 'Die Grube', akzent: '#7A4A2A',
-    text: 'Hallgrund & Söhne fördern Kohle aus dem Niemandsland, weil sie dort nie ausgeht und weil die Arbeiter nie kündigen. Wer bei Hallgrund unterschreibt, unterschreibt mit Blut. Die Schuldner tragen Kesselbleche auf der Brust und Nummern statt Namen. Die Vorarbeiter tragen Zylinder, Peitschen und sehr gute Laune.',
+    text: 'Wer bei Hallgrund unterschreibt, unterschreibt mit Blut, und der Vertrag gilt über den Tod hinaus, so steht es im Kleingedruckten. Die Schuldner tragen Kesselbleche auf der Brust und Nummern statt Namen, damit man sie nach einem Schlagwetter leichter zählen kann. Die Vorarbeiter tragen Zylinder, Peitschen und sehr gute Laune. Am Barbaratag gibt es Schnaps, und jeder darf sich wünschen, was er will, außer frei.',
     regel: { name: 'Billig und zäh', text: 'Anwerben kostet 20 % weniger. Alle außer dem Hauptmann +2 Leben.' },
   },
   inkasso: {
     ober: 'hallgrund', name: 'Das Inkasso', akzent: '#3A3F4A',
-    text: 'Stirbt ein Schuldner, erbt die Familie die Schuld. Stirbt die Familie, kommt das Inkasso ins Niemandsland und holt sich das Geld eben von den Toten zurück. Sie tragen Melonen, Schrotflinten und Quittungsblöcke, und sie haben noch nie etwas vergessen.',
+    text: '1868 schaffte der Norddeutsche Bund die Schuldhaft ab. Seitdem darf niemand mehr für seine Schulden eingesperrt werden. Hallgrund hat das nie als Verbot verstanden, nur als Aufforderung, sich etwas anderes einfallen zu lassen. Stirbt ein Schuldner, erbt die Familie die Schuld. Stirbt die Familie, kommt das Inkasso ins Niemandsland und holt sich das Geld eben von den Toten. Sie tragen Melonen, Schrotflinten und Quittungsblöcke, und sie haben noch nie etwas vergessen.',
     regel: { name: 'Eintreiben', text: 'Alle +1 Leben. Gegen angeschlagene Figuren (nicht mehr voll bei Leben) +1 Würfel und +1 Schaden. Nach jedem Sieg 60 Taler extra.' },
     tausch: { schuetze: 'inkassomann', klinge: 'pfaender' },
   },
   schmelze: {
     ober: 'hallgrund', name: 'Schmelze 7', akzent: '#9A4A1E',
-    text: 'In Schmelze 7 gab es einen Unfall, über den keiner spricht. Die Arbeiter kamen trotzdem zur nächsten Schicht, und sie glühen bis heute. Wo sie stehen, dampft der Schlamm. Wo sie lange stehen, wird er zu Glas.',
+    text: 'In der Pfingstnacht 1889 brach in Schmelze 7 der Abstich durch, und das flüssige Eisen lief in die Halle, in der die Nachtschicht schlief. Der Werkspfarrer nannte es am Morgen ein Pfingstwunder, denn die Arbeiter kamen trotzdem zur Frühschicht, mit Feuer auf den Köpfen wie die Apostel. Sie glühen bis heute. Wo sie stehen, dampft der Schlamm. Wo sie lange stehen, wird er zu Glas.',
     regel: { name: 'Glühend', text: 'Nahkampftreffer setzen kurz in Brand. Alle −1 Bewegung. Selbst immun gegen Brand.' },
     tausch: { schuetze: 'giesser' },
   },
   // Der Gelbe Atem
   graufeld: {
     ober: 'atem', name: 'Die Gemeinde vom Graufeld', akzent: '#A8913A',
-    text: 'In der dritten Gasnacht am Graufeld erstickte die halbe Kompanie. Die andere Hälfte hörte im gelben Nebel eine Stimme, die sie seitdem Mutter nennt. Sie tragen das Gas in Kesseln auf dem Rücken und atmen es, um ihr näher zu sein. Dabei singen sie. Ihre Lungen sind längst gelb.',
+    text: 'In der dritten Gasnacht am Graufeld erstickte die halbe Kompanie. Die andere Hälfte hörte im gelben Nebel eine Frauenstimme, die sie seitdem Mutter nennt. Ihr Feldgeistlicher hat ihnen erzählt, dass am selben Tag in Portugal die Muttergottes erschienen ist, und seitdem weiß die Gemeinde, wo sie wohnt. Sie tragen das Gas in Kesseln auf dem Rücken und atmen es, um ihr näher zu sein. Dabei singen sie. Ihre Lungen sind längst gelb.',
     regel: { name: 'Dichter Nebel', text: 'Alle +1 Leben. Ihre Gaswolken halten 1 Runde länger. Eigene Figuren im Gas haben Deckung und heilen zu Beginn ihrer Aktivierung 3 Leben.' },
   },
   chor: {
     ober: 'atem', name: 'Der Chor der Erstickten', akzent: '#5C6A7A',
-    text: 'Die, die im Gas gestorben sind, singen einfach weiter. Ihre Lippen sind blau, ihre Augen milchig, und sie atmen nicht mehr, was ihnen das Singen merkwürdig leicht macht. Wenn einer von ihnen fällt, entweicht aus ihm, was er die ganze Zeit in sich getragen hat.',
+    text: 'Im November 1914 sollen bei Langemarck junge Freiwillige singend gegen die feindlichen Linien gelaufen sein, und die Zeitungen machten daraus ein Heldenlied. Der Chor der Erstickten hat dieses Lied nie aufgehört zu singen. Ihre Lippen sind blau, ihre Augen milchig, und sie atmen nicht mehr, was ihnen das Singen merkwürdig leicht macht. Wenn einer von ihnen fällt, entweicht aus ihm, was er die ganze Zeit in sich getragen hat.',
     regel: { name: 'Erstickte', text: 'Alle +1 Leben. Wer niedergestreckt wird, hinterlässt eine Gaswolke.' },
     tausch: { klinge: 'erstickter' },
   },
   gasabteilung: {
     ober: 'atem', name: 'Die Gasabteilung', akzent: '#6E7A5A',
-    text: 'Die Offiziere, die das Gas erfunden haben. Geglaubt haben sie nie, sie haben gemessen. Wer im Nebel eine Mutter sieht, ist für sie Versuchsperson Nummer 214, und Nummer 215 steht schon bereit.',
+    text: 'Für den Gaskrieg stellte das Heer eigene Pionierregimenter auf, geführt von Chemikern, die den Wind messen und die Toten zählen sollten. Die Gasabteilung sind die, die nach dem Krieg einfach weitergemessen haben. Geglaubt haben sie nie, sie haben protokolliert. Wer im Nebel eine Mutter sieht, ist für sie Versuchsperson Nummer 214, und Nummer 215 steht schon bereit.',
     regel: { name: 'Drei Gase', text: 'Gas-Fähigkeiten wählen die Sorte: Chlor (in der Runde, in der es ausgebracht wird, 3 statt 2 Schaden), Senf (Blutung) oder Tränengas (−2 Bewegung, −1 Würfel).' },
     tausch: { mystiker: 'gasoffizier' },
   },

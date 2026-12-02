@@ -1,6 +1,7 @@
 // Das Niemandsland: Karte mit anklickbaren Orten, dazu die Geschichten der Rubriken.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.0.1';
-import { $, esc } from './oberflaeche.js?v=2.0.1';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.0.2';
+import { $, esc } from './oberflaeche.js?v=2.0.2';
+import { VERSION } from './config.js?v=2.0.2';
 
 // Lage der Orte auf der Karte in Prozent
 const ORTE = [
@@ -14,12 +15,24 @@ const ORTE = [
   { id: 'riss', x: 54, y: 82, name: 'Der Riss', klein: 'Dritter Akt' },
   { id: 'blutsteine', x: 31, y: 41, name: 'Blutsteine', klein: 'worum alle kämpfen' },
 ];
+// Zeitleiste für den Text zum Niemandsland
+const CHRONIK = [
+  ['1709', 'Der Große Frost. In einer Januarnacht reißt zwischen den Ländern die Erde auf.'],
+  ['1721', 'Die Pestmauer wird gebaut. Ein Stück von ihr verschwindet samt Maurern im Nebel.'],
+  ['1757', 'Leuthen. Ein Regiment singt sich in den Nebel. Die Stille Trommel marschiert.'],
+  ['1812', 'Die Große Armee zieht nach Russland. An der Beresina verliert sich das Lazarett von St. Lazarus.'],
+  ['1868', 'Die Schuldhaft wird abgeschafft. Hallgrund & Söhne finden einen anderen Weg.'],
+  ['1889', 'Neunzigtausend Bergleute streiken. Die Schächte von Hallgrund stechen das Niemandsland an.'],
+  ['1915', 'Bei Ypern zieht die erste Gaswolke über die Gräben.'],
+  ['1917', 'Gelbkreuz. Am selben Tag erscheint in Portugal die Muttergottes. Im Graufeld hört eine Kompanie ihre Stimme.'],
+  ['heute', 'Die Irrlichter tanzen noch. Jemand muss ihnen folgen.'],
+];
 const TEXTE = {
   niemandsland: { titel: 'Das Niemandsland', text: WELT_TEXT },
-  marsch: { titel: 'Die Marschstraße', jahr: 'Erster Akt', text: 'Ein Weg aus Knüppeldamm und Kreuzen, auf dem seit zweihundert Jahren Truppen in den Nebel ziehen. Wer ihm folgt, kommt an Gräbern vorbei, die niemand ausgehoben hat, und an Lagern, deren Feuer noch brennen, obwohl seit Jahren keiner mehr Holz nachlegt.' },
-  mauer: { titel: 'Die Mauer', jahr: 'Zweiter Akt', text: 'Eine Mauer, die mitten durchs Niemandsland läuft und an keinem Tag gleich lang ist. Auf ihr kleben rote Streifen, von denen keiner sagen will, ob es Farbe ist. Wer über sie hinüber will, muss an denen vorbei, die sie bewachen, und an denen, die dahinter eingemauert sind.' },
-  riss: { titel: 'Der Riss', jahr: 'Dritter Akt', text: 'Hier ist die Erde 1709 aufgegangen, und sie hat sich nie wieder geschlossen. Aus der Spalte steigt Nebel, und in diesem Nebel tanzen die Irrlichter am hellsten. Unten soll ein Blutstein liegen, so groß wie eine Kirche. Gesehen hat ihn keiner, der davon erzählen konnte.' },
-  blutsteine: { titel: 'Blutsteine', text: 'Rote Kristalle, die dort aus dem Schlamm wachsen, wo viele gestorben sind. Sie sind warm, wenn man sie anfasst, und sie flüstern, wenn man sie lange genug trägt. Jede Bande will sie haben: Mit Blutsteinen bezahlt man Hauptleute, seltene Waffen und die Händler, die niemand gern sieht.' },
+  marsch: { titel: 'Die Marschstraße', jahr: 'Erster Akt', text: 'Ein Knüppeldamm aus Baumstämmen, gesäumt von Holzkreuzen, auf dem seit zweihundert Jahren Truppen in den Nebel ziehen. Im Großen Nordischen Krieg erfroren in einem einzigen Winter ganze Regimenter auf solchen Straßen, und die Toten blieben am Wegrand stehen, weil der Boden zu hart war, um sie zu begraben. Hier stehen sie immer noch. Wer vorbeimarschiert, sollte nicht zurückgrüßen.' },
+  mauer: { titel: 'Die Mauer', jahr: 'Zweiter Akt', text: '1721 zog man quer durch die Provence eine Mauer aus Trockenstein, zwei Meter hoch und viele Kilometer lang, um die Pest aus Marseille aufzuhalten. Wer sie überstieg, wurde erschossen. Die Pest kam trotzdem darüber. Ein Stück dieser Mauer steht jetzt im Niemandsland, ist an keinem Tag gleich lang und trägt rote Kreuze, von denen keiner sagen will, ob es Farbe ist. Wer hinüber will, muss an denen vorbei, die sie bewachen, und an denen, die man dahinter eingemauert hat.' },
+  riss: { titel: 'Der Riss', jahr: 'Dritter Akt', text: 'Hier ist die Erde in einer Januarnacht 1709 aufgegangen, als der Frost selbst die Ostsee zufrieren ließ, und sie hat sich nie wieder geschlossen. Aus der Spalte steigt Nebel, und darin tanzen die Irrlichter am hellsten. Die alten Leute sagten, Irrlichter seien die Seelen derer, die ungetauft oder unbegraben gestorben sind. Wer das Niemandsland kennt, weiß, wie viele das sein müssen. Unten soll ein Blutstein liegen, so groß wie eine Kirche. Gesehen hat ihn keiner, der noch davon erzählen konnte.' },
+  blutsteine: { titel: 'Blutsteine', text: 'Rote Kristalle, die dort aus dem Schlamm wachsen, wo viele gestorben sind. Auf den Feldern von Leuthen, an der Beresina und vor Ypern stehen sie so dicht wie Korn. Sie sind warm, wenn man sie anfasst, und sie flüstern, wenn man sie lange genug trägt. Jede Bande will sie haben: Mit Blutsteinen bezahlt man Hauptleute, seltene Waffen und die Händler, die niemand gern sieht. Was die Steine flüstern, erzählt keiner. Aber jeder, der sie trägt, geht danach ein Stück weiter in den Nebel.' },
 };
 
 let gewaehlt = 'niemandsland';
@@ -38,7 +51,8 @@ function textZeigen() {
   if (OBER[gewaehlt]) {
     const o = OBER[gewaehlt];
     box.style.setProperty('--rubrik', o.farbe);
-    box.innerHTML = `<h3>${esc(o.name)}</h3><span class="jahr">seit ${o.jahr}</span>
+    box.innerHTML = `<img class="welt-banner" src="bilder/banner/${gewaehlt}.webp?v=${VERSION}" alt="" onerror="this.remove()">
+      <h3>${esc(o.name)}</h3><span class="jahr">seit ${o.jahr}</span>
       <p class="erzaehlung">${esc(o.text)}</p>
       <div class="regel"><b>${esc(o.regel.name)}</b><p>${esc(o.regel.text)}</p></div>
       <h4>Ihre Banden</h4>
@@ -47,6 +61,7 @@ function textZeigen() {
     const t = TEXTE[gewaehlt];
     box.style.removeProperty('--rubrik');
     box.innerHTML = `<h3>${esc(t.titel)}</h3>${t.jahr ? `<span class="jahr">${esc(t.jahr)}</span>` : ''}<p class="erzaehlung">${esc(t.text)}</p>
+      ${gewaehlt === 'niemandsland' ? `<h4>Chronik</h4><ol class="chronik">${CHRONIK.map(([j, t]) => `<li><b>${esc(j)}</b><span>${esc(t)}</span></li>`).join('')}</ol>` : ''}
       <p class="hinweis">Tipp auf einen Ort der Karte, um mehr zu lesen.</p>`;
   }
   box.scrollTop = 0;

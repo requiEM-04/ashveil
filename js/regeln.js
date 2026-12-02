@@ -1,8 +1,8 @@
 // Kampfregeln: Hexfeld mit Gelände, abwechselnde Aktivierung, Bewegen + eine Aktion, 2W6-Proben,
 // Schaden, Zustände, Gas und die Regeln der Rubriken. Alles deterministisch über einen Zufallsstand.
 // Die Oberfläche liest this.ereignisse und spielt sie ab.
-import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.0.1';
-import { zufall } from './hex.js?v=2.0.1';
+import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.0.2';
+import { zufall } from './hex.js?v=2.0.2';
 
 export const SPALTEN = 9, REIHEN = 10, ZIEL = 7;
 export const GELAENDE = {
@@ -170,6 +170,14 @@ export function gelaendeErzeugen(seed, mission, karte = null) {
       let n = 0, sicher = 0;
       while (n < 4 && sicher++ < 300) { const c = int(SPALTEN), r = 3 + int(4); if (frei(f[r][c].typ) && f[r][c].typ !== 'bruecke' && !f[r][c].kristall) { f[r][c].kristall = true; n++; } }
     }
+    if (mission === 'stellung') {
+      // Drei Stellungen auf der Mittellinie: links, Mitte, rechts
+      const gut = (c, r) => imFeld(c, r) && frei(f[r][c].typ) && f[r][c].typ !== 'bruecke' && !f[r][c].stellung;
+      for (const spalten of [[1, 2, 0, 3], [4, 3, 5], [7, 6, 8, 5]]) {
+        let ok2 = false;
+        for (const dr of [0, 1, -1, 2]) for (const c of spalten) { const r = (dr === 0 ? 4 + int(2) : 4 + dr); if (!ok2 && gut(c, r)) { f[r][c].stellung = true; ok2 = true; } }
+      }
+    }
     f.karte = art;
     return f;
   }
@@ -179,9 +187,13 @@ export function gelaendeErzeugen(seed, mission, karte = null) {
 // ---------- Das Gefecht ----------
 // bande: { unter, mitglieder: [{ uid, id, ausr, stufen, narben, name }] }
 export class Gefecht {
-  constructor({ seed, mission = 'vernichtung', bandeA, bandeB, felder, karte = null, rundenMax = 8 }) {
-    this.zs = seed >>> 0; this.mission = mission; this.rundenMax = rundenMax;
+  constructor({ seed, mission = 'stellung', bandeA, bandeB, felder, karte = null, rundenMax = null }) {
+    this.zs = seed >>> 0; this.mission = mission; this.rundenMax = rundenMax || (mission === 'stellung' ? 6 : 8);
     this.felder = felder || gelaendeErzeugen(seed ^ 0x5bd1e995, mission, karte);
+    // Stellungen: wer sie am Rundenende hält, bekommt einen Punkt. Besitz bleibt, bis der Gegner sie mit mehr Leuten nimmt.
+    this.stellungen = [];
+    for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) if (this.felder[r][c].stellung) this.stellungen.push({ c, r, team: null });
+    this.punkte = { a: 0, b: 0 };
     this.karte = this.felder.karte || karte || 'graben';
     this.banden = { a: bandeA, b: bandeB };
     this.figuren = [];
@@ -258,6 +270,11 @@ export class Gefecht {
     }
     this.log({ art: 'rundenende', runde: this.runde });
     if (this.pruefeEnde()) return;
+    if (this.stellungen?.length) {
+      this.stellungenPruefen();
+      for (const s of this.stellungen) if (s.team) this.punkte[s.team]++;
+      this.log({ art: 'punkte', a: this.punkte.a, b: this.punkte.b });
+    }
     if (this.runde >= this.rundenMax) { this.endePunkte(); return; }
     this.neueRunde();
   }
@@ -673,9 +690,22 @@ export class Gefecht {
     return true;
   }
 
+  // Wer steht an den Stellungen? Gezählt wird auf dem Feld und direkt daneben.
+  stellungHalter(s) {
+    const n = { a: 0, b: 0 };
+    for (const f of this.figuren) if (!f.nieder && f.c >= 0 && abstand(f.c, f.r, s.c, s.r) <= 1) n[f.team]++;
+    return n;
+  }
+  stellungenPruefen() {
+    for (const s of this.stellungen || []) {
+      const n = this.stellungHalter(s), neu = n.a > n.b ? 'a' : n.b > n.a ? 'b' : s.team;
+      if (neu !== s.team) { s.team = neu; this.log({ art: 'stellung', c: s.c, r: s.r, team: neu }); }
+    }
+  }
   // ---------- Ende ----------
   pruefeEnde() {
     if (this.ende) return true;
+    if (this.phase === 'kampf') this.stellungenPruefen();
     const a = this.stehend('a').length, b = this.stehend('b').length;
     if (a && b) return false;
     this.ende = { sieger: a ? 'a' : b ? 'b' : 'unentschieden', grund: 'vernichtet' };
@@ -693,6 +723,13 @@ export class Gefecht {
   endePunkte() {
     const wert = t => this.stehend(t).reduce((s, f) => s + 1 + (f.rolle === 'hauptmann' ? 1 : 0) + f.leben / f.max, 0);
     let a = wert('a'), b = wert('b');
+    if (this.stellungen?.length) {
+      // Punkte entscheiden; nur bei Gleichstand zählt, wer besser dasteht
+      this.ende = { sieger: this.punkte.a !== this.punkte.b ? (this.punkte.a > this.punkte.b ? 'a' : 'b') : Math.abs(a - b) < 0.01 ? 'unentschieden' : a > b ? 'a' : 'b', grund: 'stellungen', punkte: { ...this.punkte } };
+      this.aktiv = null; this.zustand = null;
+      this.log({ art: 'ende', ...this.ende });
+      return;
+    }
     if (this.mission === 'bergung') {
       const ka = this.figuren.filter(f => f.team === 'a' && !f.nieder).reduce((s, f) => s + f.kristalle, 0), kb = this.figuren.filter(f => f.team === 'b' && !f.nieder).reduce((s, f) => s + f.kristalle, 0);
       a += ka * 3; b += kb * 3;

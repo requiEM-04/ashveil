@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.0.1';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.0.1';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.0.1';
-import { fleckPatch } from './backen.js?v=2.0.1';
-import { SPALTEN, REIHEN } from './regeln.js?v=2.0.1';
+import * as T from '../vendor/drei.js?v=2.0.2';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.0.2';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.0.2';
+import { fleckPatch } from './backen.js?v=2.0.2';
+import { SPALTEN, REIHEN } from './regeln.js?v=2.0.2';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -50,6 +50,9 @@ class Figur {
     const gluehen = []; this.obj.traverse(o => { if (o.name === 'glut' || o.name === 'muendung') gluehen.push(o); });
     for (const o of gluehen) if (o.name === 'glut') o.add(glanzSprite(o.userData.farbe || '#ff8a3c', 0.5, 0.75));
     this.muendung = gluehen.find(o => o.name === 'muendung') || null;
+    // Die Schusswaffe, an der die Mündung hängt: wird beim Schießen aufs Ziel gerichtet
+    let w = this.muendung; while (w && !w.userData.schusswaffe) w = w.parent;
+    this.waffe = w || null; this.waffeQ0 = w ? w.quaternion.clone() : null;
     this.obj.scale.setScalar(this.rz.groesse); this.obj.position.y = 0.085;
     this.gruppe = new T.Group();
     this.sockel = sockel(0.6, TEAM[team], erde);
@@ -78,13 +81,45 @@ class Figur {
     if (this.nieder) return 0;
     const a = this.aktion(name); if (!a) return 0;
     if (this.einmalAkt && this.einmalAkt !== a) this.einmalAkt.fadeOut(0.08);
+    this.basisWeg(a);
     a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = false; a.timeScale = tempo; a.setEffectiveWeight(1).fadeIn(0.08).play();
     this.einmalAkt = a; this.einmalBis = a.getClip().duration / tempo;
     return this.einmalBis;
   }
+  basisWeg(a) { if (this.basis && this.basis !== a) { this.basis.stopFading(); this.basis.fadeOut(0.1); } }
+  basisZurueck() { const b = this.basis; if (!b || this.nieder) return; b.enabled = true; b.setEffectiveWeight(1); b.fadeIn(0.18); }
+  // Schuss: Waffe hochreißen, kurz anlegen, dann erst feuern (die Mündung steht dann vorne, nicht unten)
+  schiessen(feuer, zielPunkt) {
+    const a = this.nieder ? null : this.aktion(this.rz.anim.fern);
+    if (!a) { feuer(); return; }
+    if (this.waffe && zielPunkt) this.anlegen = { ziel: zielPunkt, w: 0, nach: -1 };
+    if (this.einmalAkt && this.einmalAkt !== a) this.einmalAkt.fadeOut(0.08);
+    this.basisWeg(a);
+    a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = false; a.timeScale = 1.4; a.setEffectiveWeight(1).fadeIn(0.06).play();
+    this.einmalAkt = a; this.einmalBis = 9; this.zielen = { a, halt: 0.17, feuer };
+  }
+  // Die Waffe aus der Animation heraus auf das Ziel drehen; danach mit kleinem Rückstoß zurück in die Haltung
+  waffeRichten(dt) {
+    const A = this.anlegen, w = this.waffe;
+    if (!A || !w) return;
+    if (A.nach < 0) A.w = this.zielen?.gehalten ? 1 : Math.min(1, (this.zielen?.a.time || 0) / 0.2);
+    else {
+      A.nach += dt;
+      A.w = A.nach < 0.2 ? 1 : 1 - (A.nach - 0.2) / 0.3;
+      if (A.w <= 0 || this.nieder) { w.quaternion.copy(this.waffeQ0); this.anlegen = null; return; }
+    }
+    const pq = w.parent.getWorldQuaternion(new T.Quaternion());
+    const p = w.getWorldPosition(new T.Vector3());
+    const d = A.ziel.clone().sub(p).normalize();
+    if (A.nach >= 0 && A.nach < 0.2) { d.y += Math.sin(A.nach / 0.2 * Math.PI) * 0.16; d.normalize(); }
+    const x = new T.Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x);
+    const soll = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, d));
+    const ist = pq.clone().multiply(this.waffeQ0);
+    w.quaternion.copy(pq.invert().multiply(ist.slerp(soll, A.w)));
+  }
   sterben() {
     if (this.nieder) return;
-    this.mixer.stopAllAction(); this.basis = null; this.basisName = null; this.einmalAkt = null;
+    this.mixer.stopAllAction(); this.basis = null; this.basisName = null; this.einmalAkt = null; if (this.zielen) { const f = this.zielen.feuer; this.zielen = null; f(); }
     const a = this.aktion('Death'); if (a) { a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); }
     this.nieder = true;
   }
@@ -93,22 +128,48 @@ class Figur {
     this.nieder = false; this.mixer.stopAllAction(); this.basis = null; this.basisName = null;
     this.spiele(this.rz.anim.idle);
   }
-  laufe(punkte, proFeld = 0.3) { this.weg = { punkte, t: 0, proFeld }; this.spiele('Run'); }
+  // Laufen von Feldmitte zu Feldmitte; über Hindernisse an der Feldkante (Grabenwand, Sandsäcke) wird gesprungen.
+  // sprung: Menge der Abschnitte (Index des Startpunkts), auf denen gesprungen wird. Gibt die Dauer zurück.
+  laufe(punkte, proFeld = 0.3, sprung = new Set()) {
+    const teile = [];
+    for (let i = 0; i < punkte.length - 1; i++) {
+      const a = punkte[i], b = punkte[i + 1];
+      if (!sprung.has(i)) { teile.push({ a, b, dauer: proFeld }); continue; }
+      const e1 = a.clone().lerp(b, 0.3).setY(a.y), e2 = a.clone().lerp(b, 0.7).setY(b.y);
+      teile.push({ a, b: e1, dauer: proFeld * 0.3 }, { a: e1, b: e2, dauer: proFeld * 0.4 + 0.16, sprung: true }, { a: e2, b, dauer: proFeld * 0.3 });
+    }
+    this.weg = { teile, i: 0, t: 0 }; this.spiele('Run');
+    return teile.reduce((s, t) => s + t.dauer, 0);
+  }
   update(dt) {
     if (this.weg) {
-      const w = this.weg; w.t += dt / w.proFeld;
-      const i = Math.min(w.punkte.length - 2, Math.floor(w.t)), f = Math.min(1, w.t - i);
-      if (w.t >= w.punkte.length - 1) { this.gruppe.position.copy(w.punkte[w.punkte.length - 1]); this.weg = null; this.spiele(this.rz.anim.idle); }
+      const w = this.weg; w.t += dt;
+      while (w.i < w.teile.length && w.t >= w.teile[w.i].dauer) { w.t -= w.teile[w.i].dauer; w.i++; }
+      if (w.i >= w.teile.length) { this.gruppe.position.copy(w.teile[w.teile.length - 1].b); this.weg = null; this.spiele(this.rz.anim.idle); }
       else {
-        const a = w.punkte[i], b = w.punkte[i + 1];
-        this.gruppe.position.lerpVectors(a, b, f);
-        this.blick = Math.atan2(b.x - a.x, b.z - a.z);
+        const s = w.teile[w.i], f = w.t / s.dauer;
+        this.gruppe.position.lerpVectors(s.a, s.b, f);
+        if (s.sprung) {
+          // Bogen über die Kante, sicher über die höhere Seite hinweg
+          this.gruppe.position.y += Math.sin(f * Math.PI) * (0.42 + Math.max(s.a.y, s.b.y) - this.gruppe.position.y);
+        }
+        this.blick = Math.atan2(s.b.x - s.a.x, s.b.z - s.a.z);
       }
     }
     const d = Math.atan2(Math.sin(this.blick - this.obj.rotation.y), Math.cos(this.blick - this.obj.rotation.y));
     this.obj.rotation.y += d * Math.min(1, dt * 9);
     this.mixer.update(dt);
-    if (this.einmalBis > 0) { this.einmalBis -= dt; if (this.einmalBis <= 0.12 && this.einmalAkt) { this.einmalAkt.fadeOut(0.15); this.einmalAkt = null; } }
+    if (this.zielen) {
+      const z = this.zielen;
+      if (!z.gehalten && z.a.time >= 0.2) { z.a.timeScale = 0; z.gehalten = true; }
+      if (z.gehalten && (z.halt -= dt) <= 0) {
+        this.zielen = null; z.a.timeScale = 1.5; this.einmalBis = (z.a.getClip().duration - z.a.time) / 1.5;
+        if (this.anlegen) this.anlegen.nach = 0;
+        this.obj.updateMatrixWorld(true); z.feuer();
+      }
+    }
+    this.waffeRichten(dt);
+    if (this.einmalBis > 0) { this.einmalBis -= dt; if (this.einmalBis <= 0.12 && this.einmalAkt) { this.einmalAkt.fadeOut(0.15); this.einmalAkt = null; this.basisZurueck(); } }
     if (this.blitz > 0) { this.blitz -= dt; const v = Math.max(0, this.blitz) * 3; for (const m of this.mats) m.emissive.setRGB(v, v * 0.85, v * 0.75); }
   }
   entsorgen() { this.mixer.stopAllAction(); this.gruppe.removeFromParent(); for (const m of this.alleMats) m.dispose(); this.ring.geometry.dispose(); this.ring.material.dispose(); }
@@ -263,6 +324,18 @@ export class Buehne {
   bildschirm(x, y, z) { const p = new T.Vector3(x, y, z).project(this.kamera); return [(p.x + 1) / 2 * this.b, (1 - p.y) / 2 * this.h, p.z]; }
   hexPos(c, r, y = 0) { const [x, z] = weltPos(c, r); return this.bildschirm(x, this.feld.boden(c, r) + y, z); }
   welt(c, r) { const [x, z] = weltPos(c, r); return new T.Vector3(x, this.feld.boden(c, r), z); }
+  // Liegt zwischen zwei Nachbarfeldern etwas, über das man springen muss? (Grabenwand, Sandsackring)
+  hindernis([ac, ar], [bc, br]) {
+    const g = this.gefecht, fa = g?.feld(ac, ar), fb = g?.feld(bc, br);
+    if (!fa || !fb) return false;
+    const [ax, az] = weltPos(ac, ar), [bx, bz] = weltPos(bc, br);
+    const i = ((Math.round((Math.atan2(bz - az, bx - ax) - Math.PI / 3) / (Math.PI / 3)) % 6) + 6) % 6, j = (i + 3) % 6;
+    const sack = [0, 1, 3, 4];
+    if ((fa.typ === 'graben') !== (fb.typ === 'graben')) return true;
+    if (fa.typ === 'deckung' && sack.includes(i)) return true;
+    if (fb.typ === 'deckung' && sack.includes(j)) return true;
+    return false;
+  }
   hexUnter(sx, sy) {
     this.ray.setFromCamera(new T.Vector2(sx / this.b * 2 - 1, -(sy / this.h) * 2 + 1), this.kamera);
     // Zweimal schneiden: erst auf Höhe 0, dann auf der Höhe des getroffenen Felds (Anhöhen, Brücken)
@@ -300,6 +373,7 @@ export class Buehne {
     // Modelle noch nicht da: Gelände schon zeigen, Figuren kommen nach dem Laden
     if (!bereit) { this.feld.gelaende(g.felder); geladen.then(() => { if (this.gefecht === g) this.zeigeGefecht(g); }); return; }
     this.feld.gelaende(g.felder);
+    for (const st of g.stellungen || []) if (st.team) this.feld.feldzeichenFarbe(st.c, st.r, TEAM[st.team]);
     this.feld.wolken(g.felder);
     for (const f of g.figuren) {
       if (f.c < 0) continue;
@@ -342,16 +416,17 @@ export class Buehne {
       case 'fertig': if (fig) fig.ring.visible = false; return 0.05;
       case 'laufen': {
         if (!fig || !e.weg || e.weg.length < 2) return 0;
-        const punkte = e.weg.map(([c, r]) => this.welt(c, r));
-        fig.laufe(punkte, e.gestossen ? 0.18 : 0.28); fig.c = e.weg[e.weg.length - 1][0]; fig.r = e.weg[e.weg.length - 1][1];
-        return (punkte.length - 1) * (e.gestossen ? 0.18 : 0.28) + 0.05;
+        const punkte = e.weg.map(([c, r]) => this.welt(c, r)), sprung = new Set();
+        for (let i = 0; i < e.weg.length - 1; i++) if (this.hindernis(e.weg[i], e.weg[i + 1])) sprung.add(i);
+        const dauer = fig.laufe(punkte, e.gestossen ? 0.18 : 0.28, sprung); fig.c = e.weg[e.weg.length - 1][0]; fig.r = e.weg[e.weg.length - 1][1];
+        return dauer + 0.05;
       }
       case 'angriff': {
         const ziel = F(e.an); if (!fig || !ziel) return 0.3;
         fig.blick = Math.atan2(ziel.gruppe.position.x - fig.gruppe.position.x, ziel.gruppe.position.z - fig.gruppe.position.z);
         if (!ziel.nieder) ziel.blick = Math.atan2(fig.gruppe.position.x - ziel.gruppe.position.x, fig.gruppe.position.z - ziel.gruppe.position.z);
-        fig.einmal(e.nah ? fig.rz.anim.nah : fig.rz.anim.fern, e.nah ? 1.4 : 1.6);
-        if (!e.nah) this.schuss(fig, ziel, e.erfolg, e.waffe);
+        if (e.nah) fig.einmal(fig.rz.anim.nah, 1.4);
+        else fig.schiessen(() => this.schuss(fig, ziel, e.erfolg, e.waffe), ziel.gruppe.position.clone().setY(ziel.gruppe.position.y + 1.0 * (ziel.rz.groesse || 1)));
         return 0.95;
       }
       case 'schaden': {
@@ -383,6 +458,12 @@ export class Buehne {
       case 'feuer': for (const [c, r] of e.felder) { const p = this.welt(c, r).setY(this.feld.boden(c, r) + 0.3); this.funken(p, '#FF8A3C', 8, 1.6, -1); } this.blitzLicht(this.welt(...e.felder[0]), '#FF8A3C', 8, 0.4); return 0.6;
       case 'gas': case 'rauch': case 'rundenende': if (g) this.feld.wolken(g.felder); return e.art === 'rundenende' ? 0.2 : 0.4;
       case 'mauer': this.feld.mauer(e.c, e.r); this.funken(this.welt(e.c, e.r).setY(0.5), '#A39E92', 12, 1.5); return 0.5;
+      case 'stellung': {
+        this.feld.feldzeichenFarbe(e.c, e.r, e.team ? TEAM[e.team] : null);
+        this.text(this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.3), e.team === 'a' ? 'Feldzeichen genommen' : 'Gegner nimmt das Feldzeichen', e.team === 'a' ? '#E8DFC8' : '#E06A5A');
+        return 0.45;
+      }
+      case 'punkte': return 0.9;
       case 'kristall': this.feld.kristallWeg(e.c, e.r); if (fig) this.text(pos(fig), 'Blutstein geborgen', '#E06A5A'); return 0.5;
       case 'kristallFall': for (const [c, r] of e.felder) this.feld.kristallHin(c, r); return 0.2;
       case 'zustand': if (fig) { const t = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', traenen: 'Tränengas', verwirrt: 'eingeschüchtert', genietet: 'festgenietet', gepfaendet: 'gepfändet', bestohlen: 'bestohlen' }[e.z] || e.z; this.text(pos(fig), t, '#D8B48A'); } return 0.25;
@@ -393,11 +474,25 @@ export class Buehne {
     }
   }
   schuss(von, an, treffer, waffe) {
-    const start = von.muendung ? von.muendung.getWorldPosition(new T.Vector3()) : von.gruppe.position.clone().setY(von.gruppe.position.y + 1.3);
-    const ziel = an.gruppe.position.clone().setY(an.gruppe.position.y + (treffer ? 1.1 : 1.6)).add(new T.Vector3(treffer ? 0 : (Math.random() - 0.5) * 1.4, 0, treffer ? 0 : (Math.random() - 0.5) * 1.4));
+    // Wird aufgerufen, wenn die Figur angelegt hat: die Mündung steht jetzt vorne
+    const ziel = an.gruppe.position.clone().setY(an.gruppe.position.y + (treffer ? 1.05 : 0.15)).add(new T.Vector3(treffer ? 0 : (Math.random() - 0.5) * 1.6, 0, treffer ? 0 : (Math.random() - 0.5) * 1.6));
     const art = { gaswerfer: 'gas', flammenwerfer: 'feuer', giesskelle: 'feuer' }[waffe] || 'kugel';
-    const verzug = 0.28;
-    this.effekte.push({ art: 'schuss', t: -verzug, dauer: 0.22, start, ziel, typ: art, o: new T.Group() });
+    const pulver = ['muskete', 'pistole', 'revolver', 'nagelbuechse', 'schrotflinte'].includes(waffe);
+    this.effekte.push({ art: 'schuss', t: 0, dauer: art === 'kugel' ? 0.11 : 0.3, von, an, ziel, treffer, typ: art, pulver, o: new T.Group() });
+  }
+  muendungVon(fig) {
+    if (fig.muendung) return fig.muendung.getWorldPosition(new T.Vector3());
+    return fig.gruppe.position.clone().setY(fig.gruppe.position.y + 1.25 * (fig.rz.groesse || 1));
+  }
+  // Rauchwölkchen mit normaler Mischung (nicht leuchtend)
+  rauch(pos, farbe, n, groesse, dauer, steigen = 0.5) {
+    if (!this.rauchTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.6, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); this.rauchTex = new T.CanvasTexture(c); }
+    for (let i = 0; i < n; i++) {
+      const s = new T.Sprite(new T.SpriteMaterial({ map: this.rauchTex, color: farbe, transparent: true, opacity: 0.55, depthWrite: false }));
+      s.position.copy(pos).add(new T.Vector3((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.25));
+      s.scale.setScalar(groesse * (0.6 + Math.random() * 0.5)); this.szene.add(s);
+      this.effekte.push({ art: 'rauch', o: s, t: 0, dauer: dauer * (0.8 + Math.random() * 0.5), v: new T.Vector3((Math.random() - 0.5) * 0.35, steigen * (0.6 + Math.random() * 0.6), (Math.random() - 0.5) * 0.35), gr: s.scale.x });
+    }
   }
   blitzLicht(p, farbe, staerke, dauer) {
     // Zwei feste Lichter, die reihum benutzt werden: die Zahl der Lichter bleibt gleich, kein Neubau der Shader
@@ -430,15 +525,40 @@ export class Buehne {
         if (e.t < 0) return true;
         if (!e.gestartet) {
           e.gestartet = true;
-          if (e.typ === 'kugel') { this.partikel(e.start, '#FFD9A0', new T.Vector3(), 0.12, 0.7); this.blitzLicht(e.start, '#FFC07A', 5, 0.12); }
-          e.o = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.9, 4), new T.MeshBasicMaterial({ color: e.typ === 'gas' ? '#D8D070' : e.typ === 'feuer' ? '#FF8A3C' : '#FFE2B0', transparent: true }));
+          e.start = this.muendungVon(e.von);
+          const richt = e.ziel.clone().sub(e.start).normalize();
+          if (e.typ === 'kugel') {
+            // Mündungsfeuer, Licht, Pulverdampf
+            this.partikel(e.start.clone().addScaledVector(richt, 0.1), '#FFE3A8', new T.Vector3(), 0.07, 0.28);
+            this.partikel(e.start.clone().addScaledVector(richt, 0.22), '#FF9C4A', richt.clone().multiplyScalar(1.5), 0.1, 0.2);
+            this.blitzLicht(e.start, '#FFC07A', 6, 0.12);
+            this.rauch(e.start.clone().addScaledVector(richt, 0.3), e.pulver ? '#c9c4b8' : '#8d8a84', e.pulver ? 7 : 3, e.pulver ? 0.55 : 0.3, e.pulver ? 1.8 : 0.9, 0.35);
+            e.o = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.7, 4), new T.MeshBasicMaterial({ color: '#FFE9C0', transparent: true, opacity: 0.9 }));
+          } else {
+            e.o = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.5, 5), new T.MeshBasicMaterial({ color: e.typ === 'gas' ? '#D8D070' : '#FF8A3C', transparent: true, opacity: 0.8 }));
+            this.blitzLicht(e.start, e.typ === 'gas' ? '#C9C060' : '#FF8A3C', 4, 0.3);
+          }
           this.szene.add(e.o);
         }
         const p = Math.min(1, e.t / e.dauer), d = e.ziel.clone().sub(e.start);
         e.o.position.copy(e.start).addScaledVector(d, p);
         e.o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize());
-        if (e.typ !== 'kugel' && Math.random() < 0.7) this.partikel(e.o.position, e.typ === 'gas' ? '#C9C060' : '#FF8A3C', new T.Vector3(0, 0.3, 0), 0.4, 0.45);
-        if (p >= 1) { e.o.removeFromParent(); e.o.geometry.dispose(); e.o.material.dispose(); return false; }
+        if (e.typ !== 'kugel' && Math.random() < 0.8) this.partikel(e.o.position, e.typ === 'gas' ? '#C9C060' : '#FF8A3C', new T.Vector3(0, 0.3, 0), 0.4, 0.45);
+        if (p >= 1) {
+          // Einschlag: Treffer spritzt, Fehlschuss wirft Dreck auf
+          if (e.typ === 'kugel') {
+            if (e.treffer) { this.funken(e.ziel, '#E8D9BE', 5, 1.4); this.rauch(e.ziel, '#5a1a14', 3, 0.28, 0.6, 0.1); }
+            else { this.rauch(e.ziel, '#5b4d3c', 5, 0.35, 0.9, 0.8); this.funken(e.ziel, '#8a7a62', 4, 1.2, 6); }
+          }
+          e.o.removeFromParent(); e.o.geometry.dispose(); e.o.material.dispose(); return false;
+        }
+        return true;
+      }
+      if (e.art === 'rauch') {
+        const p = e.t / e.dauer;
+        if (p >= 1) { e.o.removeFromParent(); e.o.material.dispose(); return false; }
+        e.o.position.addScaledVector(e.v, dt); e.v.multiplyScalar(1 - dt * 0.8);
+        e.o.scale.setScalar(e.gr * (1 + p * 1.6)); e.o.material.opacity = 0.55 * (1 - p) * Math.min(1, p * 8 + 0.3);
         return true;
       }
       const p = e.t / e.dauer;
@@ -699,4 +819,45 @@ export function teilBild(id) {
   aussen.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   teilCache.set(id, url);
   return url;
+}
+
+// ---------- Bandenbild: eine Gruppe im Nebel als Banner (bis echte Illustrationen da sind) ----------
+const bannerCache = new Map();
+let br = null;
+const PLAETZE_BANNER = [[0, 0.55, 0.05], [-0.95, -0.15, 0.35], [0.95, -0.1, -0.3], [-1.85, -0.95, 0.55], [1.8, -0.9, -0.5]];
+export function bandenBild(ids, unter, akzent = '#cdd69c', ausrVon = () => ({})) {
+  const key = ids.join(',') + '|' + unter;
+  if (bannerCache.has(key)) return Promise.resolve(bannerCache.get(key));
+  return geladen.then(() => {
+    if (bannerCache.has(key)) return bannerCache.get(key);
+    if (!br) {
+      const c = document.createElement('canvas'); c.width = 480; c.height = 600;
+      const r = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+      r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
+      r.shadowMap.enabled = true;
+      const szene = new T.Scene(); szene.background = new T.Color('#17191a'); szene.fog = new T.Fog('#17191a', 6.5, 14);
+      szene.environment = new T.PMREMGenerator(r).fromScene(new T.RoomEnvironment(), 0.04).texture; szene.environmentIntensity = 0.25;
+      szene.add(new T.HemisphereLight('#8f979c', '#2a241d', 0.9));
+      const key2 = new T.DirectionalLight('#efe4d0', 2.4); key2.position.set(-3, 5, 5); key2.castShadow = true; key2.shadow.mapSize.set(1024, 1024);
+      Object.assign(key2.shadow.camera, { left: -4, right: 4, top: 4, bottom: -2, near: 0.5, far: 20 }); szene.add(key2);
+      const rand = new T.DirectionalLight('#ffffff', 3.2); rand.position.set(1.5, 3, -6); szene.add(rand);
+      const boden = new T.Mesh(new T.CircleGeometry(12, 48), new T.MeshStandardMaterial({ color: '#3a332a', roughness: 1 })); boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; szene.add(boden);
+      const kam = new T.PerspectiveCamera(30, 480 / 600, 0.1, 40); kam.position.set(0, 1.25, 6.6); kam.lookAt(0, 1.15, -0.3);
+      br = { c, r, szene, kam, rand, erde: new T.MeshStandardMaterial({ color: '#4a4236', roughness: 1 }) };
+    }
+    br.rand.color.set(akzent);
+    const figuren = ids.slice(0, 5).map((id, i) => {
+      const f = new Figur({ id, ausr: ausrVon(id), unter, team: 'a' }, br.erde);
+      const [x, z, dreh] = PLAETZE_BANNER[i];
+      f.sockel.visible = false; f.obj.position.y = 0; f.gruppe.position.set(x, 0, z); f.blick = dreh; f.obj.rotation.y = dreh;
+      f.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      br.szene.add(f.gruppe); f.mixer.update(0.3 + i * 0.37);
+      return f;
+    });
+    br.r.render(br.szene, br.kam);
+    const url = br.c.toDataURL('image/jpeg', 0.86);
+    for (const f of figuren) f.entsorgen();
+    bannerCache.set(key, url);
+    return url;
+  });
 }
