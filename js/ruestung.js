@@ -1,7 +1,7 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.1.0';
-import { figurBacken, statischBacken } from './backen.js?v=2.1.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.1.0';
+import * as T from '../vendor/drei.js?v=2.1.1';
+import { figurBacken, statischBacken } from './backen.js?v=2.1.1';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.1.1';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -238,20 +238,90 @@ const KOPF = {
     for (const s of [-1, 1]) g.add(teil(kugel(0.03, 6, 4), m('dunkel'), [s * 0.045, 0.15, 0.098], [0, 0, 0], [1.25, 0.8, 0.35]));
     return g;
   },
-  naehteGesicht(m) {
-    const g = new T.Group(), d = m('dunkel');
-    g.add(teil(box(0.008, 0.15, 0.008), d, [-0.055, 0.12, 0.112], [0.25, 0, 0.5]));
-    for (let i = 0; i < 5; i++) g.add(teil(box(0.03, 0.006, 0.008), d, [-0.083 + i * 0.014, 0.17 - i * 0.025, 0.112 + i * 0.002], [0.25, 0, 0.5]));
-    g.add(teil(box(0.12, 0.007, 0.008), d, [0.02, 0.26, 0.098], [-0.35, 0, 0.12]));
-    for (let i = 0; i < 4; i++) g.add(teil(box(0.006, 0.026, 0.008), d, [-0.025 + i * 0.03, 0.258 + i * 0.004, 0.1], [-0.35, 0, 0.12]));
-    return g;
-  },
   russ(m) {
     const g = new T.Group();
     for (const [x, y, z, s] of [[0.055, 0.06, 0.098, 1], [-0.045, 0.045, 0.1, 0.8]]) g.add(teil(kugel(0.028, 6, 4), m('russ'), [x, y, z], [0, 0, 0.4], [s * 1.2, s * 0.8, 0.28]));
     return g;
   },
 };
+
+// ---------- Anpassen an die Körperform ----------
+// Der Grundkörper in der Ruhepose als einfache Netze: in der Ruhepose liegt jeder Punkt dort, wo die Geometrie ihn hat.
+const HUELL_MAT = new T.MeshBasicMaterial({ side: T.DoubleSide });
+function huelleBauen(wurzel) {
+  const huelle = [];
+  wurzel.traverse(o => {
+    if (!o.isSkinnedMesh || !o.visible) return;
+    const p = new T.Mesh(o.geometry, HUELL_MAT); p.matrixAutoUpdate = false; p.matrixWorld.copy(o.matrixWorld); p.userData.rolle = o.userData.rolle;
+    huelle.push(p);
+  });
+  const strahl = new T.Raycaster();
+  // nur(rolle): der erste Treffer muss diese Rolle haben; durch(rolle): solche Treffer überspringen (z. B. Haare)
+  return (von, nach, nur, durch) => {
+    const d = nach.clone().sub(von), l = d.length(); if (!l) return null;
+    strahl.set(von, d.divideScalar(l)); strahl.far = l;
+    const h = strahl.intersectObjects(huelle, false).find(x => !durch || !durch(x.object.userData.rolle));
+    if (!h || (nur && !nur(h.object.userData.rolle))) return null;
+    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    if (n.dot(strahl.ray.direction) > 0) n.negate();
+    return { p: h.point.clone(), n };
+  };
+}
+// Ein Band, das über Punkte auf der Körperoberfläche läuft (beidseitig sichtbar)
+function bandGeo(punkte, breite, abstand = 0.007) {
+  const pos = [], idx = [];
+  punkte.forEach((q, i) => {
+    const a = punkte[Math.max(0, i - 1)].p, b = punkte[Math.min(punkte.length - 1, i + 1)].p;
+    const t = b.clone().sub(a).normalize();
+    const s = new T.Vector3().crossVectors(t, q.n).normalize().multiplyScalar(breite / 2);
+    const mitte = q.p.clone().addScaledVector(q.n, abstand);
+    pos.push(...mitte.clone().add(s).toArray(), ...mitte.clone().sub(s).toArray());
+    if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+// Punkte einer Linie (in x/y) von vorn oder hinten auf den Körper werfen
+const HAAR = r => r === 'haar';
+function aufKoerper(f, a, b, n, z0, vorn = true, nur, durch) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+    const h = f.treffer(V(x, y, z0 + (vorn ? 1 : -1)), V(x, y, z0), nur, durch);
+    if (h) out.push(h);
+  }
+  return out;
+}
+// Ring um eine Körperachse (Arm, Hals): Punkte von außen auf die Oberfläche
+function ringUm(f, a, b, t, n = 16, r0 = 0.3) {
+  const c = a.clone().lerp(b, t), ax = b.clone().sub(a).normalize();
+  const u = Math.abs(ax.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0);
+  const e1 = new T.Vector3().crossVectors(ax, u).normalize(), e2 = new T.Vector3().crossVectors(ax, e1);
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const w = i / n * Math.PI * 2, d = e1.clone().multiplyScalar(Math.cos(w)).addScaledVector(e2, Math.sin(w));
+    const h = f.treffer(c.clone().addScaledVector(d, r0), c);
+    if (h) pts.push(h);
+  }
+  return { pts, ax };
+}
+// Naht: Linie mit Querstichen über Oberflächenpunkte
+function nahtGruppe(m, pts, stiche, laengs = null) {
+  const g = new T.Group(), d = m('dunkel');
+  if (pts.length < 2) return g;
+  g.add(new T.Mesh(bandGeo(pts, 0.009, 0.004), m('dunkel', 'doppelt')));
+  for (let i = 0; i < stiche; i++) {
+    const q = pts[Math.round((i + 0.5) / stiche * (pts.length - 1))];
+    const j = pts.indexOf(q), a = pts[Math.max(0, j - 1)].p, b = pts[Math.min(pts.length - 1, j + 1)].p;
+    const tang = laengs || b.clone().sub(a).normalize();
+    const quer = laengs ? laengs : new T.Vector3().crossVectors(tang, q.n).normalize();
+    const st = new T.Mesh(box(0.007, 0.032, 0.007), d);
+    st.quaternion.setFromUnitVectors(V(0, 1, 0), quer);
+    st.position.copy(q.p).addScaledVector(q.n, 0.005);
+    g.add(st);
+  }
+  return g;
+}
 
 // ---------- Körperteile (Modellraum, relativ zum Knochen) ----------
 // Mantelschöße: offene Kegelschale um den Oberschenkel, Spalt zur Innenseite.
@@ -346,32 +416,103 @@ const KOERPER = {
   kragen(m, f) {
     f.an('Chest', teil(zyl(0.13, 0.19, 0.1, 9, true), m('eisen', 'doppelt'), [0, 0, 0]), V(0, 0.15, 0.01));
   },
-  kreuzgurt(m, f) {
-    f.an('Chest', gruppe(
-      teil(box(0.05, 0.55, 0.012), m('stoff2'), [0, -0.05, 0.17], [0, 0, 0.62]),
-      teil(box(0.05, 0.55, 0.012), m('stoff2'), [0, -0.05, 0.17], [0, 0, -0.62]),
-      teil(box(0.05, 0.55, 0.012), m('stoff2'), [0, -0.05, -0.17], [0, 0, 0.62]),
-      teil(box(0.05, 0.55, 0.012), m('stoff2'), [0, -0.05, -0.17], [0, 0, -0.62]),
-      teil(box(0.06, 0.06, 0.02), m('messing'), [0, -0.05, 0.178]),
-    ), V(0, 0, 0.0));
+  kreuzgurt(m, f) { // zwei Riemen von der Schulter zur Hüfte, vorn und hinten eng am Körper, über die Schulter verbunden
+    const ne = f.pos('Neck'), ch = f.pos('Chest'), hu = f.pos('Hips');
+    const C = f.knochen.Chest, H = f.knochen.Hips, oben = ch.y + 0.18;
+    const gewicht = (x, y) => { const t = Math.min(1, Math.max(0, (oben - y) / (oben - hu.y))); return [[C, 1 - t * 0.8], [H, t * 0.8]]; };
+    const kreuze = [];
+    for (const seite of [1, -1]) {
+      const arm = f.pos(seite > 0 ? 'UpperArmL' : 'UpperArmR');
+      const xo = ne.x + (arm.x - ne.x) * 0.55, yo = arm.y + 0.03, xu = hu.x - seite * 0.14, yu = hu.y + 0.03;
+      const vorn = aufKoerper(f, [xu, yu], [xo, yo], 12, ch.z, true, null, HAAR), hinten = aufKoerper(f, [xo, yo], [xu, yu], 12, ch.z, false, null, HAAR);
+      if (vorn.length < 4 || hinten.length < 4) continue;
+      // Riemen spannen: Mulden (offenes Revers, Hemd dahinter) werden überbrückt statt durchtaucht
+      for (const [pfadS, dir] of [[vorn, 1], [hinten, -1]]) for (let k = 0; k < 8; k++) for (let i = 1; i < pfadS.length - 1; i++) {
+        const mz = (pfadS[i - 1].p.z + pfadS[i + 1].p.z) / 2;
+        if (dir * (mz - pfadS[i].p.z) > 0) pfadS[i].p.z = mz;
+      }
+      // über die Schulter: von oben auf den Körper
+      const za = vorn[vorn.length - 1].p.z, zb = hinten[0].p.z, schulter = [];
+      // nur Kleidung auf der Schulter zählt: Haut und Haare (Kopf, Hals, Perücke) werden übersprungen, und nichts über Schulterhöhe
+      for (let i = 1; i < 5; i++) { const z = za + (zb - za) * i / 5, h = f.treffer(V(xo, yo + 0.2, z), V(xo, yo - 0.25, z), null, r => r === 'haar' || r === 'haut'); if (h && h.p.y < yo + 0.1) schulter.push(h); }
+      const pfad = [...vorn, ...schulter, ...hinten];
+      const band = new T.Mesh(bandGeo(pfad, 0.05, seite > 0 ? 0.011 : 0.016), m('stoff2', 'doppelt'));
+      f.weich(band, gewicht);
+      kreuze.push([xo, yo, xu, yu]);
+    }
+    // Messingplatte, wo sich die Riemen vorn kreuzen
+    if (kreuze.length === 2) {
+      const [[a1, b1, c1, d1], [a2, b2, c2, d2]] = kreuze;
+      const den = (a1 - c1) * (b2 - d2) - (b1 - d1) * (a2 - c2);
+      if (Math.abs(den) > 1e-6) {
+        const t = ((a1 - a2) * (b2 - d2) - (b1 - b2) * (a2 - c2)) / den, x = a1 + (c1 - a1) * t, y = b1 + (d1 - b1) * t;
+        const h = f.treffer(V(x, y, ch.z + 1), V(x, y, ch.z));
+        if (h) {
+          const p = teil(box(0.065, 0.065, 0.016), m('messing'));
+          p.quaternion.setFromUnitVectors(V(0, 0, 1), h.n); p.position.copy(h.p).addScaledVector(h.n, 0.018);
+          f.fest('Chest', p);
+        }
+      }
+    }
   },
-  schuerze(m, f) { // Latz liegt am Körper an (folgt Brust), Schurz weich bis über die Knie
-    const br = f.pos('Chest'), hu = f.pos('Hips');
-    const lo = hu.y + 0.1, ob = br.y + 0.16;
-    const latz = new T.CylinderGeometry(0.158, 0.165, ob - lo, 10, 3, true, -0.62, 1.24);
-    latz.translate(br.x, (ob + lo) / 2, br.z - 0.035);
-    const C = f.knochen.Chest, H = f.knochen.Hips;
-    f.weich(new T.Mesh(latz, m('leder', 'doppelt')), (x, y) => { const t = Math.min(1, Math.max(0, (ob - y) / (ob - lo))); return [[C, 1 - t * 0.7], [H, t * 0.7]]; });
-    const oben = hu.y + 0.12, laenge = 0.55;
-    const geo = new T.PlaneGeometry(0.3, laenge, 3, 6); geo.translate(hu.x, oben - laenge / 2, hu.z + 0.15);
-    const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.max(0, (oben - p.getY(i))) * 0.12);
-    const L = f.knochen.UpperLegL, R = f.knochen.UpperLegR;
-    f.weich(new T.Mesh(geo, m('leder', 'doppelt')), (x, y) => { const t = Math.min(1, Math.max(0, (oben - y) / laenge)), bein = Math.min(0.8, t * 0.9), seite = Math.min(1, Math.max(0, 0.5 + (x - hu.x) / 0.2)); return [[H, 1 - bein], [L, bein * seite], [R, bein * (1 - seite)]]; });
+  schuerze(m, f) { // Kittel: Latz liegt eng auf der Brust, Schurz fällt von der Hüfte glatt bis übers Knie
+    const br = f.pos('Chest'), hu = f.pos('Hips'), z0 = br.z;
+    const C = f.knochen.Chest, H = f.knochen.Hips, L = f.knochen.UpperLegL, R = f.knochen.UpperLegR;
+    const spalten = 7, xs = Array.from({ length: spalten }, (_, i) => -1 + 2 * i / (spalten - 1));
+    const netz = (zeilen, bauen) => {
+      const pos = [], idx = [];
+      zeilen.forEach((z, r) => { for (const p of z) pos.push(p.x, p.y, p.z); if (r) for (let c = 0; c < spalten - 1; c++) { const a = (r - 1) * spalten + c, b = a + 1, d = r * spalten + c, e = d + 1; idx.push(a, d, b, b, d, e); } });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    };
+    // Latz: jede Ecke einzeln auf die Brust geworfen
+    const lo = hu.y + 0.1, ob = br.y + 0.17, latzZeilen = [];
+    for (let r = 0; r <= 5; r++) {
+      const y = lo + (ob - lo) * r / 5, breite = 0.15 - r * 0.012, zeile = [];
+      for (const u of xs) {
+        const x = br.x + u * breite, h = f.treffer(V(x, y, z0 + 1), V(x, y, z0 - 0.05));
+        const z = h ? h.p.z + 0.014 : (zeile.length ? zeile[zeile.length - 1].z : z0 + 0.16);
+        zeile.push(V(x, y, z));
+      }
+      latzZeilen.push(zeile);
+    }
+    f.weich(new T.Mesh(netz(latzZeilen), m('leder', 'doppelt')), (x, y) => { const t = Math.min(1, Math.max(0, (ob - y) / (ob - lo))); return [[C, 1 - t * 0.7], [H, t * 0.7]]; });
+    // Schurz: oben am Bauch anliegend, darunter glatt vor den Beinen; was einmal vorsteht, geht nicht mehr zurück
+    const oben = lo, laenge = 0.62, zeilen = 8, schurz = [];
+    let vorher = -Infinity;
+    for (let r = 0; r <= zeilen; r++) {
+      const y = oben - laenge * r / zeilen, breite = 0.17 + r * 0.006, treffer = xs.map(u => { const x = hu.x + u * breite; return f.treffer(V(x, y, z0 + 1), V(x, y, z0 - 0.1)); });
+      const vorn = Math.max(...treffer.map(h => h ? h.p.z : -Infinity));
+      const zeileZ = Math.max(vorn + 0.02, vorher === -Infinity ? -Infinity : vorher - 0.004);
+      if (zeileZ > -Infinity) vorher = zeileZ;
+      const nah = Math.max(0, 1 - r / 2); // die obersten Zeilen schmiegen sich an
+      schurz.push(xs.map((u, c) => {
+        const x = hu.x + u * breite, h = treffer[c];
+        const flach = vorher - u * u * 0.035 + r * 0.004;
+        const z = h && nah > 0 ? Math.max(h.p.z + 0.014, flach * (1 - nah) + (h.p.z + 0.014) * nah) : flach;
+        return V(x, y, z);
+      }));
+    }
+    f.weich(new T.Mesh(netz(schurz), m('leder', 'doppelt')), (x, y) => {
+      const t = Math.min(1, Math.max(0, (oben - y) / laenge)), bein = Math.min(0.8, t * 0.9), seite = Math.min(1, Math.max(0, 0.5 + (x - hu.x) / 0.2));
+      return [[H, 1 - bein], [L, bein * seite], [R, bein * (1 - seite)]];
+    });
   },
-  naehte(m, f) { // Nahtringe um Oberarme und Hals (Flickwerk)
-    const ring = (r) => { const g = new T.Group(); g.add(teil(new T.TorusGeometry(r, 0.008, 4, 14), m('dunkel'), [0, 0, 0], [Math.PI / 2, 0, 0])); for (let i = 0; i < 10; i++) { const w = i / 10 * Math.PI * 2; g.add(teil(box(0.01, 0.03, 0.01), m('dunkel'), [Math.cos(w) * r, 0, Math.sin(w) * r])); } return g; };
-    for (const k of ['UpperArmL', 'UpperArmR']) f.an(k, ring(0.062), V(0, 0.12, 0));
-    f.an('Chest', ring(0.075), V(0, 0.26, 0.01));
+  naehte(m, f) { // Nahtringe um Oberarme und Hals (Flickwerk), eng um den Körper
+    for (const s of ['L', 'R']) {
+      const { pts, ax } = ringUm(f, f.pos('UpperArm' + s), f.pos('LowerArm' + s), 0.4, 16, 0.25);
+      if (pts.length < 8) continue;
+      const g = nahtGruppe(m, [...pts, pts[0]], 9, ax);
+      f.fest('UpperArm' + s, g);
+    }
+    const { pts, ax } = ringUm(f, f.pos('Neck'), f.pos('Head'), 0.2, 18, 0.28);
+    if (pts.length >= 8) f.fest('Neck', nahtGruppe(m, [...pts, pts[0]], 10, ax));
+  },
+  naehteGesicht(m, f) { // Narben im Gesicht, nur auf Haut (nicht auf Haaren oder Kapuze)
+    const k = f.pos('Head'), haut = r => r === 'haut';
+    for (const [a, b, stiche] of [[[-0.03, 0.2], [-0.08, 0.07], 5], [[-0.05, 0.235], [0.075, 0.25], 4]]) {
+      const pts = aufKoerper(f, [k.x + a[0], k.y + a[1]], [k.x + b[0], k.y + b[1]], 10, k.z, true, haut);
+      if (pts.length >= 4) f.fest('Head', nahtGruppe(m, pts, stiche));
+    }
   },
   egelglaeser(m, f) {
     const g = new T.Group();
@@ -706,7 +847,7 @@ export function figurBauen(bs, rz) {
     if (ohne.has(n)) { o.visible = false; return; }
     let rolle = (rz.farben && rz.farben[n]) || ROLLEN[n] || 'stoff';
     if (rolle === 'haar' && rz.haar === 'grau') rolle = 'haarGrau';
-    o.material = m(rolle);
+    o.material = m(rolle); o.userData.rolle = rolle;
     o.castShadow = true; o.receiveShadow = true;
     o.frustumCulled = false;
     if (o.isSkinnedMesh && !skelett) skelett = o.skeleton;
@@ -715,8 +856,13 @@ export function figurBauen(bs, rz) {
   skelett.pose();
   wurzel.updateMatrixWorld(true);
   const lichter = [];
+  const treffer = huelleBauen(wurzel);
   const f = {
     knochen,
+    // Strahl von "von" nach "nach" gegen den Grundkörper: { p, n } (Punkt und Normale nach außen) oder null
+    treffer,
+    // Ein Objekt mit Koordinaten im Modellraum fest an einen Knochen hängen, ohne es zu verschieben
+    fest(knochenName, obj) { wurzel.add(obj); obj.updateMatrixWorld(true); knochen[knochenName].attach(obj); return obj; },
     pos(name) { const p = new T.Vector3(); knochen[name].getWorldPosition(p); return p; },
     weich(mesh, gewichte) { mesh.userData.weich = gewichte; mesh.castShadow = true; wurzel.add(mesh); return mesh; },
     an(knochenName, obj, offset = V(0, 0, 0), rot = [0, 0, 0]) {
@@ -834,7 +980,7 @@ const KOPF_BILD = { dreispitz: ['dreispitz'], grenadiermuetze: ['grenadiermuetze
 const HUT = new Set(['dreispitz', 'grenadiermuetze', 'baerenfell', 'pferdeschaedel', 'stahlteller', 'kammhelm', 'topfhelm', 'kessel', 'schaufelhelm', 'kapuze', 'kapuze_leder', 'kapuze_stoff', 'krempenhut', 'haube', 'zylinder', 'melone', 'schweisshelm', 'grubenlampe', 'schirmmuetze', 'dornenkrone']);
 const MASKE = new Set(['gasmaske', 'pestmaske', 'knochenmaske', 'schleier']);
 // Erkennungszeichen jeder Oberrubrik, immer sichtbar
-const ZEICHEN = { trommel: { kopf: ['augenschatten'], koerper: ['kreuzgurt'] }, lazarus: { kopf: ['naehteGesicht'], koerper: ['verband'] }, hallgrund: { kopf: ['russ'], koerper: ['nummer'] }, atem: { kopf: ['gasmaske'], koerper: [] } };
+const ZEICHEN = { trommel: { kopf: ['augenschatten'], koerper: ['kreuzgurt'] }, lazarus: { kopf: [], koerper: ['verband', 'naehteGesicht'] }, hallgrund: { kopf: ['russ'], koerper: ['nummer'] }, atem: { kopf: ['gasmaske'], koerper: [] } };
 const KOERPER_BILD = { leder: [], kuerass: ['brustpanzer'], kesselblech: ['kesselblech'], grabenpanzer: ['brustpanzer', ['schulterplatten', {}]] };
 const LINKS_BILD = { schild: 'rund', buch: 'buch', laterne: 'laterne', klemmbrett: 'klemmbrett', fackel: 'fackel', dolch: 'dolch' };
 export function rezeptVon(id, ausr = {}, unter) {

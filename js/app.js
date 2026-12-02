@@ -1,15 +1,15 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.1.0';
-import * as server from './server.js?v=2.1.0';
-import { Buehne } from './zeichnen.js?v=2.1.0';
-import { UNTER } from './welt.js?v=2.1.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.1.0';
-import { laden, Speicher } from './speicher.js?v=2.1.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.1.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.1.0';
-import * as Lager from './lager.js?v=2.1.0';
-import * as Kampf from './kampfui.js?v=2.1.0';
-import { weltZeigen } from './lore.js?v=2.1.0';
+import { VERSION } from './config.js?v=2.1.1';
+import * as server from './server.js?v=2.1.1';
+import { Buehne } from './zeichnen.js?v=2.1.1';
+import { UNTER } from './welt.js?v=2.1.1';
+import { gefechtAuswerten } from './feldzug.js?v=2.1.1';
+import { laden, Speicher } from './speicher.js?v=2.1.1';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.1.1';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.1.1';
+import * as Lager from './lager.js?v=2.1.1';
+import * as Kampf from './kampfui.js?v=2.1.1';
+import { weltZeigen } from './lore.js?v=2.1.1';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -138,11 +138,6 @@ function menueMalen() {
   const z = stand?.feldzug, m = stand?.meta;
   $('m-weiter').hidden = !z;
   if (z) $('m-weiter-text').textContent = `${UNTER[z.unter].name}, Akt ${z.akt}${z.phase === 'gefecht' ? ', mitten im Gefecht' : ''}. ${z.bande.length} in der Bande.`;
-  $('menue-zeile').textContent = !m || !m.feldzuege ? 'Folg nicht den Lichtern im Niemandsland. Oder folg ihnen, aber nimm genug Leute mit.'
-    : `${m.feldzuege} ${m.feldzuege === 1 ? 'Feldzug' : 'Feldzüge'} geführt, ${m.siege} davon bis zum Ende. ${m.gewonnen} von ${m.gefechte} Gefechten gewonnen.`;
-  $('wer').textContent = ich ? (ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`) : '';
-  $('m-abmelden').textContent = ich?.gast ? 'Anmelden' : 'Abmelden';
-  $('m-neues').textContent = `Neu in ${VERSION}`;
   rufPlakette();
   setTimeout(() => (z ? $('m-weiter') : $('m-neu')).focus({ preventScroll: true }), 50);
 }
@@ -162,7 +157,6 @@ addEventListener('keydown', e => {
   e.preventDefault();
   liste[(i + (e.key === 'ArrowDown' ? 1 : -1) + liste.length) % liste.length].focus();
 });
-$('m-neues').onclick = () => neuesZeigen();
 $('m-ruf').onclick = () => rufZeigen();
 function rufPlakette() {
   const r = rufVon(stand.meta), anteil = r.stufe >= MAX_STUFE ? 100 : Math.round(r.xp / rufBedarf(r.stufe) * 100);
@@ -188,12 +182,12 @@ function rufZeigen() {
   dialogAuf(d);
   d.querySelector('.jetzt')?.scrollIntoView({ block: 'nearest' });
 }
-$('m-abmelden').onclick = async () => {
+async function abmelden() {
   if (speicher && stand) await speicher.sichern(stand, true);
   if (!ich?.gast) await server.abmelden();
   ich = null; stand = null; speicher = null;
   zeige('start');
-};
+}
 $('w-zurueck').onclick = () => zeige('menue');
 
 // ---------- Pause ----------
@@ -224,7 +218,13 @@ function einstellungenZeigen() {
     <div class="einst-zeile"><span>Tempo im Kampf</span>${seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])}</div>
     <div class="einst-zeile"><span>Würfel anzeigen</span>${seg('wuerfel', [['true', 'An'], ['false', 'Aus']])}</div>
     ${stand?.feldzug ? '<div class="einst-zeile"><span>Feldzug</span><button class="knopf klein gefahr" id="e-aufgeben">Aufgeben</button></div>' : ''}
+    ${ich ? `<h3 class="einst-titel">Konto</h3>
+    <div class="einst-zeile"><span>${esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`)}</span><button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button></div>
+    ${stand?.meta?.feldzuege ? `<div class="einst-zeile"><span>Bisher</span><span class="hinweis">${stand.meta.feldzuege} ${stand.meta.feldzuege === 1 ? 'Feldzug' : 'Feldzüge'}, ${stand.meta.siege} bis zum Ende. ${stand.meta.gewonnen} von ${stand.meta.gefechte} Gefechten gewonnen.</span></div>` : ''}` : ''}
+    <div class="einst-zeile"><span>Version ${esc(VERSION)}</span><button class="knopf klein" id="e-neues">Was ist neu?</button></div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
+  if ($('e-abmelden')) $('e-abmelden').onclick = () => { d.close(); abmelden(); };
+  $('e-neues').onclick = () => { d.close(); neuesZeigen(); };
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k, w = b.dataset.w;
     einst[k] = w === 'true' ? true : w === 'false' ? false : w;
@@ -240,6 +240,8 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Ruhigeres Hauptmenü', 'Die Menüpunkte sind kleiner und mittig, die Ruf-Stufe steht darunter. Konto, Abmelden und diese Liste findest du jetzt in den Einstellungen.'],
+  ['Figuren nachgebessert', 'Kreuzriemen liegen eng am Körper, Narben und Nähte sitzen auf der Haut statt in der Luft, und die Kittel fallen sauber vor die Beine.'],
   ['Frontlinie', 'Normale Gefechte drehen sich jetzt um die Front: drei Abschnitte, und wer am Rundenende an der Front stärker ist, schiebt sie vor. Das Gebiet ist eingefärbt, die Grenze sieht man auf dem Feld. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt.'],
   ['Ruf und Meilensteine', 'Im Hauptmenü steht jetzt deine Ruf-Stufe. Ruf gibt es für jedes Gefecht, jede Stufe bringt Blutsteine, jede fünfte einen Titel.'],
   ['Aufträge', 'Jeder Akt bringt drei Aufträge, etwa einen Durchbruch oder ein Gefecht ohne Verluste. Erfüllte Aufträge bringen Blutsteine und Ruf.'],

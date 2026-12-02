@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.1.0">
+  <link rel="stylesheet" href="css/stil.css?v=2.1.1">
 </head>
 <body>
   <canvas id="welt" aria-label="Das Schlachtfeld"></canvas>
@@ -58,7 +58,6 @@
   <section class="schirm deckblatt" id="s-start" hidden>
     <div class="deck-spalte">
       <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
-      <p class="leitsatz">Folg nicht den Lichtern im Niemandsland. Oder folg ihnen, aber nimm genug Leute mit.</p>
       <div class="tafel anmelde-tafel">
         <div class="umschalter" role="tablist">
           <button role="tab" class="umschalter-knopf aktiv" data-modus="anmelden" aria-selected="true">Anmelden</button>
@@ -82,8 +81,7 @@
   <section class="schirm deckblatt" id="s-menue" hidden>
     <div class="deck-spalte">
       <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
-      <p class="leitsatz" id="menue-zeile"></p>
-      <button class="ruf-plakette" id="m-ruf" aria-label="Ruf und Meilensteine"></button>
+      <span class="menue-zier" aria-hidden="true"><svg><use href="#i-irrlicht"/></svg></span>
       <nav class="befehle" aria-label="Hauptmenü">
         <button class="befehl" id="m-weiter"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Weiterspielen</b><span id="m-weiter-text"></span></button>
         <button class="befehl" id="m-neu"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Neuer Feldzug</b></button>
@@ -91,11 +89,7 @@
         <button class="befehl" id="m-anleitung"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Regeln</b></button>
         <button class="befehl" id="m-einstellungen2"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Einstellungen</b></button>
       </nav>
-      <div class="menue-fuss">
-        <span id="wer"></span>
-        <button class="textknopf" id="m-neues"></button>
-        <button class="textknopf" id="m-abmelden">Abmelden</button>
-      </div>
+      <button class="ruf-plakette" id="m-ruf" aria-label="Ruf und Meilensteine"></button>
     </div>
   </section>
 
@@ -217,7 +211,7 @@
   <dialog id="d-aufstieg" class="dialog"></dialog>
   <dialog id="d-ruf" class="dialog breit"></dialog>
 
-  <script src="vendor/supabase.js?v=2.1.0"></script>
-  <script type="module" src="js/app.js?v=2.1.0"></script>
+  <script src="vendor/supabase.js?v=2.1.1"></script>
+  <script type="module" src="js/app.js?v=2.1.1"></script>
 </body>
 </html>

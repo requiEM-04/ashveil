@@ -123,7 +123,22 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 
 /* ---------- Deckblatt: Anmelden und Menü ---------- */
 .deckblatt { display: flex; align-items: center; padding: 6vh 6vw; overflow-y: auto; }
-.deck-spalte { width: min(440px, 100%); display: grid; gap: 22px; }
+.deck-spalte { width: min(400px, 100%); display: grid; gap: 22px; }
+#s-menue .deck-spalte { justify-items: center; text-align: center; gap: 0; }
+#s-menue .wortmarke { justify-items: center; font-size: clamp(56px, 7.4vw, 96px); }
+#s-menue .wm-klein { padding-left: 0; }
+.menue-zier { display: flex; align-items: center; gap: 12px; width: 220px; margin: 30px 0 24px; color: var(--irrlicht); }
+.menue-zier::before, .menue-zier::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(205, 214, 156, .4)); }
+.menue-zier::after { background: linear-gradient(90deg, rgba(205, 214, 156, .4), transparent); }
+.menue-zier svg { width: 14px; height: 16px; filter: drop-shadow(0 0 8px rgba(205, 214, 156, .6)); animation: flackern 5s infinite; }
+#s-menue .befehle { margin-left: 0; gap: 4px; justify-items: center; }
+#s-menue .befehl { padding: 6px 34px; text-align: center; justify-items: center; }
+#s-menue .befehl b { font-size: clamp(22px, 2.1vw, 28px); letter-spacing: .02em; }
+#s-menue .befehl span { font-size: .82em; max-width: 30ch; }
+#s-menue .befehl .zeiger { left: 4px; top: 50%; width: 18px; height: 22px; margin-top: -11px; }
+#s-menue .befehl:hover b, #s-menue .befehl:focus-visible b { letter-spacing: .04em; }
+#s-menue .ruf-plakette { margin: 34px 0 0; width: 260px; }
+.einst-titel { margin-top: 18px; font-size: 1.1em; color: var(--lehm); }
 .wortmarke { display: grid; font-size: clamp(64px, 9vw, 112px); line-height: .82; color: var(--asche); letter-spacing: -.01em; }
 .wm-klein { font-style: italic; font-size: .4em; color: var(--lehm); padding-left: .08em; }
 .wm-gross { display: inline-flex; align-items: flex-start; gap: .06em; }
