@@ -1,6 +1,6 @@
 // Gegner-KI: Sucht für jede noch freie Figur den besten Zug (Ziel-Feld + Aktion) und spielt die stärkste Figur zuerst.
-import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance } from './regeln.js?v=2.0.0';
-import { AUSRUESTUNG } from './welt.js?v=2.0.0';
+import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance } from './regeln.js?v=2.0.1';
+import { AUSRUESTUNG } from './welt.js?v=2.0.1';
 
 const k = (c, r) => c + ',' + r;
 const WERT = { hauptmann: 3, mystiker: 2, schuetze: 1.5, klinge: 1.2, waechter: 1 };

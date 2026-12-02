@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.0.0';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.0.0';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.0.0';
-import { fleckPatch } from './backen.js?v=2.0.0';
-import { SPALTEN, REIHEN } from './regeln.js?v=2.0.0';
+import * as T from '../vendor/drei.js?v=2.0.1';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.0.1';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.0.1';
+import { fleckPatch } from './backen.js?v=2.0.1';
+import { SPALTEN, REIHEN } from './regeln.js?v=2.0.1';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -148,19 +148,20 @@ export class Buehne {
     this.ueber.className = 'ueber'; this.ueber.setAttribute('aria-hidden', 'true');
     canvas.after(this.ueber);
     this.g = this.ueber.getContext('2d');
-    this.dpr = 1; this.b = 0; this.h = 0; this.s = 30; this.stufe = 0; this.festgelegt = false;
+    this.dpr = 1; this.b = 0; this.h = 0; this.s = 30; this.stufe = 1; this.festgelegt = false; this.hochVersucht = false;
     this.rand = { oben: 60, unten: 120, links: 20, rechts: 20 };
     this.figuren = new Map(); this.effekte = []; this.zahlen = []; this.texte = [];
     this.ray = new T.Raycaster(); this.ebene = new T.Plane(new T.Vector3(0, 1, 0), 0);
     this.markGruppe = new T.Group(); this.szene.add(this.markGruppe); this.markPool = [];
     this.gefecht = null; this.letzteZeit = 0; this.messung = { n: 0, t: 0, start: 0 };
     this.nachbearbeitung();
+    this.blitzLicht(new T.Vector3(0, -50, 0), '#000000', 0, 0.01); this.blitzLicht(new T.Vector3(0, -50, 0), '#000000', 0, 0.01);
   }
 
   // ---------- Nachbearbeitung: leichte Unschärfe oben/unten, Farbe, Vignette, Korn ----------
   nachbearbeitung() {
     const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-    this.komp = new T.EffectComposer(this.r, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }));
+    this.komp = new T.EffectComposer(this.r, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 2 }));
     this.komp.addPass(new T.RenderPass(this.szene, this.kamera));
     this.komp.addPass(new T.OutputPass());
     const unschaerfe = (rx, ry) => new T.ShaderPass({
@@ -168,7 +169,7 @@ export class Buehne {
       vertexShader: vs,
       fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 aufl, richtung; uniform float fokus, breite, staerke; varying vec2 vUv;
       void main(){ float d = abs(vUv.y - fokus); float b = smoothstep(breite, breite + 0.28, d) * staerke; if (b < 0.05) { gl_FragColor = texture2D(tDiffuse, vUv); return; } vec4 s = vec4(0.0); float w = 0.0;
-        for (int i = -6; i <= 6; i++) { float f = float(i); float g = exp(-f * f / 14.0); s += texture2D(tDiffuse, vUv + richtung * f * b / aufl) * g; w += g; }
+        for (int i = -4; i <= 4; i++) { float f = float(i) * 1.5; float g = exp(-f * f / 14.0); s += texture2D(tDiffuse, vUv + richtung * f * b / aufl) * g; w += g; }
         gl_FragColor = s / w; }`,
     });
     this.tsH = unschaerfe(1, 0); this.tsV = unschaerfe(0, 1);
@@ -399,8 +400,11 @@ export class Buehne {
     this.effekte.push({ art: 'schuss', t: -verzug, dauer: 0.22, start, ziel, typ: art, o: new T.Group() });
   }
   blitzLicht(p, farbe, staerke, dauer) {
-    const l = new T.PointLight(farbe, staerke, 6, 1.6); l.position.copy(p).setY(p.y + 0.6); this.szene.add(l);
-    this.effekte.push({ art: 'licht', o: l, t: 0, dauer, staerke });
+    // Zwei feste Lichter, die reihum benutzt werden: die Zahl der Lichter bleibt gleich, kein Neubau der Shader
+    if (!this.blitze) { this.blitze = [0, 1].map(() => { const l = new T.PointLight('#ffffff', 0, 6, 1.6); this.szene.add(l); return l; }); this.blitzNr = 0; }
+    const l = this.blitze[this.blitzNr++ % 2];
+    l.color.set(farbe); l.intensity = staerke; l.position.copy(p).setY(p.y + 0.6);
+    this.effekte.push({ art: 'licht', o: l, t: 0, dauer, staerke, fest: true });
   }
 
   // ---------- Effekte ----------
@@ -438,7 +442,7 @@ export class Buehne {
         return true;
       }
       const p = e.t / e.dauer;
-      if (p >= 1) { e.o.removeFromParent(); if (e.o.material) e.o.material.dispose(); if (e.art === 'r') e.o.geometry.dispose(); return false; }
+      if (p >= 1) { if (e.fest) { e.o.intensity = 0; return false; } e.o.removeFromParent(); if (e.o.material) e.o.material.dispose(); if (e.art === 'r') e.o.geometry.dispose(); return false; }
       if (e.art === 'p') { e.o.position.addScaledVector(e.v, dt); e.v.y -= e.schwer * dt; e.o.material.opacity = 1 - p; e.o.scale.setScalar(e.gr * (1 - p * 0.4)); }
       else if (e.art === 'r') { e.o.scale.setScalar(0.3 + e.gross * p); e.o.material.opacity = 0.8 * (1 - p); }
       else if (e.art === 'licht') e.o.intensity = e.staerke * (1 - p);
@@ -483,14 +487,19 @@ export class Buehne {
     if (this.kinoModus) this.zahlen = []; else this.zahlenZeichnen();
   }
   messen(dt) {
+    // Bildrate messen und die Qualität anpassen: zuerst Pixeldichte, dann Schattenauflösung
     const m = this.messung;
-    if (++m.start < 60 || this.festgelegt) return;
+    if (++m.start < 20 || this.festgelegt) return;
     m.n++; m.t += dt;
-    if (m.n < 90) return;
+    if (m.n < 45) return;
     const fps = m.n / m.t;
-    if (fps < 38 && this.stufe < 3) { this.stufe++; this.groesse(true); m.start = 0; if (this.stufe >= 2) { this.feld.sonne.shadow.mapSize.set(1024, 1024); this.feld.sonne.shadow.map?.dispose(); this.feld.sonne.shadow.map = null; } }
-    else if (fps >= 50) this.festgelegt = true;
-    m.n = 0; m.t = 0;
+    m.n = 0; m.t = 0; m.start = 0;
+    if (fps < 40 && this.stufe < 3) {
+      if (this.hochVersucht && this.stufe === 0) { this.stufe = 1; this.festgelegt = true; this.groesse(true); return; }
+      this.stufe++; this.groesse(true);
+      if (this.stufe >= 2) { this.feld.sonne.shadow.mapSize.set(1024, 1024); this.feld.sonne.shadow.map?.dispose(); this.feld.sonne.shadow.map = null; }
+    } else if (fps >= 57 && this.stufe === 1 && !this.hochVersucht && (devicePixelRatio || 1) > 1) { this.hochVersucht = true; this.stufe = 0; this.groesse(true); }
+    else if (fps >= 45) this.festgelegt = true;
   }
   ladeText() {
     const g = this.g; g.fillStyle = 'rgba(231,226,214,.6)'; g.font = '600 14px Figtree, system-ui, sans-serif'; g.textAlign = 'center';
@@ -629,7 +638,7 @@ export class Vitrine {
   bild(dt) {
     const b = this.c.clientWidth, h = this.c.clientHeight;
     if (!b || !h || !this.c.offsetParent) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
     if (this.c.width !== Math.round(b * dpr) || this.c.height !== Math.round(h * dpr)) { this.r.setPixelRatio(dpr); this.r.setSize(b, h, false); }
     this.zeit += dt;
     const f = this.fig;

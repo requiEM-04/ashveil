@@ -1,10 +1,10 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.0.0';
-import * as F from './feldzug.js?v=2.0.0';
-import { werteVon, KARTEN } from './regeln.js?v=2.0.0';
-import { textPruefen } from './filter.js?v=2.0.0';
-import { portraet, Vitrine, teilBild } from './zeichnen.js?v=2.0.0';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.0';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.0.1';
+import * as F from './feldzug.js?v=2.0.1';
+import { werteVon, KARTEN } from './regeln.js?v=2.0.1';
+import { textPruefen } from './filter.js?v=2.0.1';
+import { portraet, Vitrine, teilBild } from './zeichnen.js?v=2.0.1';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.1';
 
 let ctx = null;
 export function init(c) { ctx = c; }

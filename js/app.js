@@ -1,14 +1,14 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.0.0';
-import * as server from './server.js?v=2.0.0';
-import { Buehne } from './zeichnen.js?v=2.0.0';
-import { UNTER } from './welt.js?v=2.0.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.0.0';
-import { laden, Speicher } from './speicher.js?v=2.0.0';
-import { $, esc, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.0';
-import * as Lager from './lager.js?v=2.0.0';
-import * as Kampf from './kampfui.js?v=2.0.0';
-import { weltZeigen } from './lore.js?v=2.0.0';
+import { VERSION } from './config.js?v=2.0.1';
+import * as server from './server.js?v=2.0.1';
+import { Buehne } from './zeichnen.js?v=2.0.1';
+import { UNTER } from './welt.js?v=2.0.1';
+import { gefechtAuswerten } from './feldzug.js?v=2.0.1';
+import { laden, Speicher } from './speicher.js?v=2.0.1';
+import { $, esc, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.1';
+import * as Lager from './lager.js?v=2.0.1';
+import * as Kampf from './kampfui.js?v=2.0.1';
+import { weltZeigen } from './lore.js?v=2.0.1';
 
 // ---------- Einstellungen ----------
 const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true };

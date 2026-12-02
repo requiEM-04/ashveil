@@ -1,6 +1,6 @@
 // Das Niemandsland: Karte mit anklickbaren Orten, dazu die Geschichten der Rubriken.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.0.0';
-import { $, esc } from './oberflaeche.js?v=2.0.0';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.0.1';
+import { $, esc } from './oberflaeche.js?v=2.0.1';
 
 // Lage der Orte auf der Karte in Prozent
 const ORTE = [

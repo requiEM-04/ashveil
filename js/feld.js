@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.0.0';
-import { glut } from './ruestung.js?v=2.0.0';
-import { statischBacken } from './backen.js?v=2.0.0';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.0.0';
+import * as T from '../vendor/drei.js?v=2.0.1';
+import { glut } from './ruestung.js?v=2.0.1';
+import { statischBacken } from './backen.js?v=2.0.1';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.0.1';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -100,7 +100,7 @@ function segAbstand(px, pz, [ax, az], [bx, bz], mitT = false) {
   const d = Math.hypot(px - ax - dx * t, pz - az - dz * t);
   return mitT ? [d, t] : d;
 }
-export const GRABEN_TIEFE = -0.5, KRATER_TIEFE = -0.3, GRUBE_TIEFE = -1.7, HUEGEL_HOEHE = 0.9, BRUECKE_HOEHE = 0.1;
+export const WASSER = -0.66, GRABEN_TIEFE = -0.5, KRATER_TIEFE = -0.3, GRUBE_TIEFE = -1.7, HUEGEL_HOEHE = 0.9, BRUECKE_HOEHE = 0.1;
 // Wie stark ein Punkt in einer Grube liegt (0 = gar nicht, 1 = am Grund)
 export function grubeAnteil(x, z) {
   let g = 0;
@@ -509,7 +509,7 @@ export function feldBauen(renderer, szene) {
     if (gelaendeMesh) { gelaendeMesh.geometry.dispose(); gr.remove(gelaendeMesh); }
     const geo = new T.PlaneGeometry(G, G, N, N); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position, farben = new Float32Array(p.count * 3);
-    const schlamm = new T.Color('#4a4235'), nass = new T.Color('#2d2923'), trocken = new T.Color('#625849'), moos = new T.Color('#45483a'), brett = new T.Color('#595144'), grubenGrund = new T.Color('#3a2a24'), felsHell = new T.Color('#5c574e'), felsDunkel = new T.Color('#3b3732'), anhoehe = new T.Color('#6a604d');
+    const schlamm = new T.Color('#4a4235'), nass = new T.Color('#2d2923'), trocken = new T.Color('#625849'), moos = new T.Color('#45483a'), brett = new T.Color('#595144'), grubenGrund = new T.Color('#5a4336'), felsHell = new T.Color('#6e685d'), felsDunkel = new T.Color('#4a453e'), anhoehe = new T.Color('#6a604d');
     const c = new T.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), h = hoehe(x, z);
@@ -544,12 +544,13 @@ export function feldBauen(renderer, szene) {
   gelaendeNetz();
 
   // Wasser in Senken; über einer Grube taucht es unter den Grund ab, damit man hineinsieht
-  const wasserGeo = new T.PlaneGeometry(G, G, 115, 115); wasserGeo.rotateX(-Math.PI / 2);
+  const wasserGeo = new T.PlaneGeometry(G, G, N, N); wasserGeo.rotateX(-Math.PI / 2);
   const wasser = new T.Mesh(wasserGeo, new T.MeshStandardMaterial({ color: '#15191b', roughness: 0.06, metalness: 0.35, envMapIntensity: 1.2 }));
-  wasser.position.y = -0.5; wasser.receiveShadow = true; gr.add(wasser);
+  wasser.position.y = WASSER; wasser.receiveShadow = true; gr.add(wasser);
   function wasserAnpassen() {
     const p = wasserGeo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, HEXE.grube.length && grubeAnteil(p.getX(i), p.getZ(i)) > 0.02 ? -3 : 0);
+    // In der Grube liegt das Wasser knapp unter dem Boden (unsichtbar), sonst auf fester Höhe
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, HEXE.grube.length && grubeAnteil(x, z) > 0.01 ? Math.min(0, hoehe(x, z) - 0.12 - WASSER) : 0); }
     p.needsUpdate = true; wasserGeo.computeVertexNormals();
   }
 
@@ -653,17 +654,6 @@ export function feldBauen(renderer, szene) {
       if (f.kristall) { const k = kristall(x, y, z, r2); hexGruppe.add(k); kristalle.set(c + ',' + r, k); }
     }
     for (const b of brueckenGruppen(felder)) statisch.add(bruecke(b, felder, r2));
-    // Rötliches Glimmen der Blutsteine am Grund, damit die Grube nicht schwarz bleibt
-    const gruben = HEXE.grube;
-    if (gruben.length) {
-      const teile = gruben.length > 8 ? [gruben.filter(([x]) => x < 0), gruben.filter(([x]) => x >= 0)] : [gruben];
-      for (const t of teile) {
-        if (!t.length) continue;
-        const mx = t.reduce((a, [x]) => a + x, 0) / t.length, mz = t.reduce((a, [, z]) => a + z, 0) / t.length;
-        const l = new T.PointLight('#c8684a', 14, 7.5, 1.6); l.position.set(mx, GRUBE_TIEFE + 0.9, mz); hexGruppe.add(l);
-        const f = new T.PointLight('#9aa0a8', 5, 6, 1.4); f.position.set(mx - 1.5, GRUBE_TIEFE + 1.6, mz + 1); hexGruppe.add(f);
-      }
-    }
     hexGruppe.add(statisch);
     // Lose Kulisse: über der Grube ausblenden
     const links = felder.some(z => z[0].typ === 'grube' || z[0].typ === 'bruecke'), rechts = felder.some(z => z[SPALTEN - 1].typ === 'grube' || z[SPALTEN - 1].typ === 'bruecke');
@@ -744,7 +734,6 @@ export function feldBauen(renderer, szene) {
       sp.userData = { x: (zr() - 0.5) * 2 * (BX + 4), z: (zr() - 0.5) * 2 * (BZ + 3), ph: zr() * 10, sp: 0.15 + zr() * 0.25, r: 0.8 + zr() * 1.6 };
       sp.scale.setScalar(0.42 + zr() * 0.3);
       irrlichter.add(sp);
-      if (i < 3) { const l = new T.PointLight('#c9d89a', 4, 5.5, 2); sp.add(l); }
     }
   }
   const updateAlt = update;

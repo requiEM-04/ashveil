@@ -1,5 +1,5 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.0.0';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.0.1';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
