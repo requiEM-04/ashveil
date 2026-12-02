@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.0.2';
-import { glut } from './ruestung.js?v=2.0.2';
-import { statischBacken } from './backen.js?v=2.0.2';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.0.2';
+import * as T from '../vendor/drei.js?v=2.1.0';
+import { glut } from './ruestung.js?v=2.1.0';
+import { statischBacken } from './backen.js?v=2.1.0';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.1.0';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -481,10 +481,15 @@ function bruecke(felder, alle, rnd) {
 }
 
 let kristallGeo = null, kristallMat = null;
+// Nachschubkiste für die Bergung: Holzkiste mit Eisenbändern, halb im Schlamm, eine zweite kleine daneben
 function kristall(x, y, z, rnd) {
-  if (!kristallGeo) { kristallGeo = new T.OctahedronGeometry(0.1, 0); kristallGeo.scale(0.7, 2.2, 0.7); kristallMat = new T.MeshStandardMaterial({ color: '#5a1010', emissive: '#9a1a14', emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.1, flatShading: true }); }
-  const g = new T.Group(); g.position.set(x, y, z);
-  for (let i = 0; i < 5; i++) { const m = new T.Mesh(kristallGeo, kristallMat); const a = i * 1.3 + rnd(); m.position.set(Math.cos(a) * 0.12 * (i ? 1 : 0), 0.12 + (i ? 0 : 0.06), Math.sin(a) * 0.12 * (i ? 1 : 0)); m.rotation.set((rnd() - 0.5) * 0.8, rnd() * 3, (rnd() - 0.5) * 0.8); m.scale.setScalar(i ? 0.7 + rnd() * 0.4 : 1.3); m.castShadow = true; g.add(m); }
+  const M = mats();
+  if (!kristallGeo) { kristallGeo = new T.BoxGeometry(0.5, 0.34, 0.36); kristallMat = new T.MeshStandardMaterial({ color: '#2b2a27', roughness: 0.6, metalness: 0.5 }); }
+  const g = new T.Group(); g.position.set(x + 0.25, y - 0.04, z + 0.18); g.rotation.y = rnd() * Math.PI;
+  const kiste = new T.Mesh(kristallGeo, M.holz); kiste.position.y = 0.17; kiste.rotation.z = (rnd() - 0.5) * 0.12; kiste.castShadow = true; g.add(kiste);
+  for (const bx of [-0.17, 0.17]) { const b = new T.Mesh(new T.BoxGeometry(0.04, 0.36, 0.38), kristallMat); b.position.set(bx, 0, 0); kiste.add(b); }
+  const deckel = new T.Mesh(new T.BoxGeometry(0.52, 0.04, 0.38), M.holzHell); deckel.position.y = 0.19; kiste.add(deckel);
+  const klein = new T.Mesh(new T.BoxGeometry(0.28, 0.2, 0.22), M.holz); klein.position.set(-0.36, 0.1, 0.12); klein.rotation.y = 0.5 + rnd(); klein.castShadow = true; g.add(klein);
   return g;
 }
 
@@ -657,6 +662,48 @@ export function feldBauen(renderer, szene) {
   const gasTex = nt;
   let aktuelleFelder = null;
   const fahnen = new Map();
+  // ---------- Frontlinie: Gebiet leicht eingefärbt, an der Grenze ein Band in beiden Farben ----------
+  const frontGruppe = new T.Group(); gr.add(frontGruppe);
+  const hexEcken = (c, r) => { const [x, z] = weltPos(c, r); return Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3; return [x + Math.cos(a) * R, z - Math.sin(a) * R]; }); };
+  function frontZeigen(besitz, farben) {
+    for (const o of [...frontGruppe.children]) { frontGruppe.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    if (!besitz || !aktuelleFelder) return;
+    // Getönte Felder
+    const flaeche = new T.ShapeGeometry((() => { const s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, x = Math.cos(a) * R * 0.98, y = Math.sin(a) * R * 0.98; i ? s.lineTo(x, y) : s.moveTo(x, y); } s.closePath(); return s; })());
+    flaeche.rotateX(-Math.PI / 2);
+    for (const team of ['a', 'b']) {
+      const felder = [];
+      for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) if (besitz(c, r) === team && aktuelleFelder[r][c].typ !== 'grube') felder.push([c, r]);
+      const m = new T.InstancedMesh(flaeche.clone(), new T.MeshBasicMaterial({ color: farben[team], transparent: true, opacity: team === 'a' ? 0.04 : 0.1, depthWrite: false }), felder.length);
+      felder.forEach(([c, r], i) => { const [x, z] = weltPos(c, r); m.setMatrixAt(i, new T.Matrix4().makeTranslation(x, boden(c, r) + 0.03, z)); });
+      m.renderOrder = 2; frontGruppe.add(m);
+    }
+    flaeche.dispose();
+    // Grenzband: für jede Kante zwischen zwei Feldern verschiedener Seiten zwei Streifen, je einer auf jeder Seite
+    const pos = [], col = [], tmp = new T.Color();
+    const streifen = (p1, p2, innen, y, breite, farbe, alpha) => {
+      const [ix, iz] = innen, q1 = [p1[0] + ix * breite, p1[1] + iz * breite], q2 = [p2[0] + ix * breite, p2[1] + iz * breite];
+      for (const p of [p1, p2, q2, p1, q2, q1]) { pos.push(p[0], y, p[1]); tmp.set(farbe); col.push(tmp.r, tmp.g, tmp.b, alpha); }
+    };
+    for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) {
+      const t = besitz(c, r);
+      for (const [nc, nr] of nachbarn(c, r)) {
+        const u = besitz(nc, nr); if (!t || !u || t === u) continue;
+        const [x, z] = weltPos(c, r), [nx, nz] = weltPos(nc, nr);
+        const ecken = hexEcken(c, r).sort((p, q) => Math.hypot(p[0] - nx, p[1] - nz) - Math.hypot(q[0] - nx, q[1] - nz)).slice(0, 2);
+        const l = Math.hypot(x - nx, z - nz), innen = [(x - nx) / l, (z - nz) / l];
+        const y = Math.max(boden(c, r), boden(nc, nr)) + 0.06;
+        streifen(ecken[0], ecken[1], innen, y, 0.09, farben[t], 0.95);
+        streifen([ecken[0][0] + innen[0] * 0.09, ecken[0][1] + innen[1] * 0.09], [ecken[1][0] + innen[0] * 0.09, ecken[1][1] + innen[1] * 0.09], innen, y, 0.22, farben[t], 0.22);
+      }
+    }
+    if (pos.length) {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4));
+      const band = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide }));
+      band.renderOrder = 3; frontGruppe.add(band);
+    }
+  }
   // Besitz eines Feldzeichens anzeigen (farbe null = niemand)
   function feldzeichenFarbe(c, r, farbe) {
     const fz = fahnen.get(c + ',' + r); if (!fz) return;
@@ -753,7 +800,6 @@ export function feldBauen(renderer, szene) {
       }
       if (g.userData.weg && g.children[0].material.opacity < 0.02) { g.removeFromParent(); gasObj.delete(k); }
     }
-    for (const k of kristalle.values()) k.rotation.y += dt * 0.3;
     for (const fz of fahnen.values()) {
       const u = fz.userData; u.tuch.rotation.y = Math.sin(zeit * 1.1 + u.ph) * 0.22 + 0.1; u.tuch.rotation.x = Math.sin(zeit * 1.7 + u.ph) * 0.05;
       if (u.blitz > 0) { u.blitz = Math.max(0, u.blitz - dt * 1.5); u.tuchMat.emissive.copy(u.tuchMat.color).multiplyScalar(u.blitz * 0.6); }
@@ -787,6 +833,6 @@ export function feldBauen(renderer, szene) {
     }
   };
   const irrlichterZeigen = an => { irrlichter.visible = an; };
-  return { gruppe: gr, sockelErde, feuer, sonne, gelaende, boden, kristallWeg, kristallHin, feldzeichenFarbe, mauer, wolken, get update() { return update; }, raster, irrlichterZeigen };
+  return { gruppe: gr, sockelErde, feuer, sonne, gelaende, boden, kristallWeg, kristallHin, feldzeichenFarbe, frontZeigen, mauer, wolken, get update() { return update; }, raster, irrlichterZeigen };
 }
 export { BX, BZ };

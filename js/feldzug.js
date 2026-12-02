@@ -1,17 +1,20 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.0.2';
-import { werteVon } from './regeln.js?v=2.0.2';
-import { zufall } from './hex.js?v=2.0.2';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.1.0';
+import { werteVon } from './regeln.js?v=2.1.0';
+import { zufall } from './hex.js?v=2.1.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.1.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
 export const AKTE = 3, SCHRITTE = 6;
+export const KISTE = 30; // Taler je geborgener Nachschubkiste
 export const AKT_NAME = ['', 'Die Marschstraße', 'Die Mauer', 'Der Riss'];
 // Welche Schlachtfelder in welchem Akt vorkommen
 export const KARTEN_AKT = { 1: ['graben', 'grube', 'anhoehe'], 2: ['mauer', 'ruinen', 'anhoehe', 'graben'], 3: ['riss', 'grube', 'ruinen'] };
 export const KNOTEN = {
-  gefecht: { name: 'Gefecht', text: 'Eine feindliche Bande versperrt den Weg.' },
-  bergung: { name: 'Bergung', text: 'Blutsteine im Schlamm. Wer am Ende die meisten trägt, gewinnt.' },
+  gefecht: { name: 'Gefecht', text: 'Eine feindliche Bande hält die Front. Schieb sie zurück oder brich durch.' },
+  feldzeichen: { name: 'Feldzeichen', text: 'Drei Feldzeichen stehen im Schlamm. Wer sie am Rundenende hält, sammelt Punkte.' },
+  bergung: { name: 'Bergung', text: 'Nachschubkisten im Schlamm. Wer am Ende die meisten trägt, gewinnt, und jede Kiste bringt Taler.' },
   elite: { name: 'Elite', text: 'Eine starke Bande mit Hauptmann. Mehr Beute.' },
   haendler: { name: 'Händler', text: 'Ein Wagen mit seltener Ware, die man nur mit Blutsteinen bezahlt.' },
   lazarett: { name: 'Feldlazarett', text: 'Verwundungen heilen und eine Narbe entfernen.' },
@@ -42,6 +45,7 @@ export function neuerFeldzug(unter, gratis, seed = (Math.random() * 4294967296) 
     akt: 1, pos: null, karte: null, phase: 'lager', ende: null, aufstiege: [], meldungen: [], gefecht: null, knoten: null, stat: { siege: 0, niederlagen: 0, gefallen: 0, nieder: 0 } };
   z.bande.push(mitgliedNeu(z, gratis));
   z.karte = karteErzeugen(z);
+  z.auftraege = auftraegeNeu(z); z.serie = 0;
   return z;
 }
 
@@ -166,8 +170,8 @@ export function karteErzeugen(z) {
   for (let s = 0; s < SCHRITTE - 1; s++) {
     const bahnen = s === 0 ? [0, 1, 2] : [0, 1, 2].filter(() => zufall(z) < 0.85);
     if (bahnen.length < 2) bahnen.splice(0, bahnen.length, 0, 2);
-    const arten = bahnen.map(() => s === 0 ? ziehen(z, ['gefecht', 'gefecht', 'bergung']) : ziehen(z, ['gefecht', 'gefecht', 'bergung', 'bergung', 'elite', 'haendler', 'lazarett', 'ereignis', 'ereignis']));
-    if (!arten.some(a => a === 'gefecht' || a === 'bergung')) arten[zw(z, arten.length)] = 'gefecht';
+    const arten = bahnen.map(() => s === 0 ? ziehen(z, ['gefecht', 'gefecht', 'feldzeichen', 'bergung']) : ziehen(z, ['gefecht', 'gefecht', 'feldzeichen', 'bergung', 'elite', 'haendler', 'lazarett', 'ereignis', 'ereignis']));
+    if (!arten.some(a => ['gefecht', 'feldzeichen', 'bergung'].includes(a))) arten[zw(z, arten.length)] = 'gefecht';
     bahnen.forEach((b, i) => knoten.push({ id: `${s}-${b}`, schritt: s, bahn: b, art: arten[i], fertig: false }));
   }
   knoten.push({ id: `${SCHRITTE - 1}-1`, schritt: SCHRITTE - 1, bahn: 1, art: 'boss', fertig: false });
@@ -186,7 +190,7 @@ export function knotenWaehlen(z, id) {
   const kn = z.karte.knoten.find(x => x.id === id);
   if (!kn || !erreichbar(z).includes(kn)) return null;
   z.pos = id;
-  if (['gefecht', 'bergung', 'elite', 'boss'].includes(kn.art)) {
+  if (['gefecht', 'feldzeichen', 'bergung', 'elite', 'boss'].includes(kn.art)) {
     const karte = kn.art === 'boss' ? ['', 'anhoehe', 'mauer', 'riss'][z.akt] : ziehen(z, KARTEN_AKT[z.akt] || KARTEN_AKT[1]);
     z.knoten = { art: kn.art, gegner: gegnerErzeugen(z, kn.art), seed: (zufall(z) * 4294967296) >>> 0, karte };
     z.phase = 'vorbereiten';
@@ -201,7 +205,7 @@ export function knotenFertig(z) {
   z.knoten = null;
   if (kn?.art === 'boss') {
     if (z.akt >= AKTE) { z.ende = { sieg: true }; z.phase = 'ende'; return; }
-    z.akt++; z.pos = null; z.karte = karteErzeugen(z);
+    z.akt++; z.pos = null; z.karte = karteErzeugen(z); z.auftraege = auftraegeNeu(z);
     z.meldungen.push({ titel: `Akt ${z.akt}: ${AKT_NAME[z.akt]}`, text: 'Die Gegner werden stärker. Im Lager gibt es Zeit zum Durchatmen.' });
   }
   z.phase = 'lager';
@@ -264,7 +268,7 @@ export function gefechtAuswerten(z, g) {
   taler += g.beute.a.taler;
   if (g.beute.a.taler) bericht.beute.push(`Unterwegs gesammelt: ${g.beute.a.taler} Taler`);
   let blut = 0;
-  if (g.ende.kristalle) { blut += g.ende.kristalle.a; if (g.ende.kristalle.a) bericht.beute.push(`Geborgen: ${g.ende.kristalle.a} Blutsteine`); }
+  if (g.ende.kristalle?.a) { taler += g.ende.kristalle.a * KISTE; bericht.beute.push(`Geborgen: ${g.ende.kristalle.a} Kisten, ${g.ende.kristalle.a * KISTE} Taler`); }
   if (sieg && art === 'elite') blut += 1;
   if (sieg && art === 'boss') blut += 3;
   if (sieg && z.unter === 'aderlass') { blut += 1; bericht.beute.push('Aderlass: +1 Blutstein'); }
@@ -300,6 +304,11 @@ export function gefechtAuswerten(z, g) {
   const dabei = new Set(g.figuren.filter(x => x.team === 'a').map(f => f.uid));
   for (const m of z.bande) if (!dabei.has(m.uid) && m.verwundet) m.verwundet = 0;
   if (sieg) z.stat.siege++; else z.stat.niederlagen++;
+  // Aufträge und Ruf (bevor ein neuer Akt neue Aufträge bringt)
+  z.serie = sieg ? (z.serie || 0) + 1 : 0;
+  if (!z.auftraege) z.auftraege = auftraegeNeu(z);
+  bericht.auftraege = auftraegePruefen(z, g);
+  bericht.rufXp = rufFuerGefecht(g, art) + bericht.auftraege.reduce((s, a) => s + a.ruf, 0);
   // Gegen den Endgegner muss man gewinnen
   if (art === 'boss' && !sieg) { z.knoten = { ...z.knoten, gegner: z.knoten.gegner, seed: (zufall(z) * 4294967296) >>> 0 }; z.phase = 'lager'; bericht.nochmal = true; }
   else knotenFertig(z);
@@ -348,8 +357,11 @@ export function haendlerKaufen(z, item) {
   return { ok: true };
 }
 
+export { auftraegeNeu };
 export function feldzugAbschliessen(meta, z) {
   meta.feldzuege++;
   if (z.ende?.sieg) { meta.siege++; meta.rubriken[z.unter] = true; }
+  const xp = z.ende?.sieg ? RUF_FELDZUG.sieg : RUF_FELDZUG.ende;
+  return { xp, aufstiege: rufGeben(meta, null, xp) };
 }
 export { OBER, UNTER };

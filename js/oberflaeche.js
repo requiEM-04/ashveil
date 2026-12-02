@@ -1,5 +1,6 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.0.2';
+import { AUFTRAEGE } from './ruf.js?v=2.1.0';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.1.0';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,3 +72,11 @@ export function toast(text, schlecht = false) {
 
 // Fähigkeitsname mit Doppelpunkt, außer er endet schon mit einem Satzzeichen
 export const titel = name => /[!?.:]$/.test(name) ? name : name + ':';
+
+// Aufträge des laufenden Akts als Liste
+export function auftraegeHtml(z) {
+  return `<ul class="auftraege">${(z.auftraege || []).map(a => {
+    const d = AUFTRAEGE[a.id]; if (!d) return '';
+    return `<li class="${a.fertig ? 'fertig' : ''}"><div><b>${esc(d.name)}</b><span>${esc(d.text)}</span></div><span class="auftrag-lohn">${blut(d.blut)}</span></li>`;
+  }).join('')}</ul>`;
+}

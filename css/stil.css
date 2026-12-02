@@ -152,6 +152,31 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 .befehl:hover b, .befehl:focus-visible b { text-shadow: 0 0 26px rgba(205, 214, 156, .35); letter-spacing: .01em; }
 .befehl:hover .zeiger, .befehl:focus-visible .zeiger { opacity: 1; transform: none; animation: flackern 2.4s infinite; }
 #m-weiter b { color: var(--irrlicht); }
+.ruf-plakette { display: grid; grid-template-columns: 46px 1fr; gap: 2px 12px; align-items: center; width: min(320px, 100%); padding: 6px 10px 6px 4px; margin: -4px 0 6px -4px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.ruf-plakette:hover, .ruf-plakette:focus-visible { background: rgba(232,220,192,.05); }
+.ruf-siegel { grid-row: span 2; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; font-family: var(--display); font-size: 1.35em; line-height: 1; color: var(--knochen); background: radial-gradient(circle at 35% 30%, #7a2a22, #4a1612 70%); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35), 0 0 0 1px rgba(154,63,51,.6); }
+.ruf-plakette b { font-family: var(--display); font-weight: 400; font-size: 1.25em; color: var(--asche); align-self: end; }
+.ruf-plakette b small { color: var(--lehm); font-size: .7em; margin-left: 8px; font-family: var(--schrift); }
+.ruf-balken { display: block; align-self: start; height: 4px; background: rgba(232,220,192,.12); border-radius: 2px; overflow: hidden; }
+.ruf-balken i { display: block; height: 100%; background: var(--irrlicht); border-radius: 2px; transition: width .8s ease; }
+.ruf-kopf { display: grid; grid-template-columns: 64px 1fr; gap: 6px 16px; align-items: center; }
+.ruf-kopf .ruf-siegel { width: 64px; height: 64px; font-size: 1.8em; }
+.ruf-kopf .ruf-balken { height: 6px; }
+.meilensteine { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.meilensteine li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid rgba(232,220,192,.1); border-radius: 4px; color: var(--moder); font-size: .9em; }
+.meilensteine li b { font-family: var(--display); font-weight: 400; font-size: 1.15em; color: var(--lehm); }
+.meilensteine li.gross { border-color: rgba(154,63,51,.55); background: rgba(154,63,51,.08); }
+.meilensteine li.erreicht { color: var(--asche); }
+.meilensteine li.erreicht b { color: var(--irrlicht); }
+.meilensteine li.jetzt { outline: 1px solid var(--irrlicht); }
+.auftraege { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.auftraege li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: start; font-size: .92em; color: var(--asche); }
+.auftraege li::before { content: ''; width: 12px; height: 12px; margin-top: 4px; border: 1px solid var(--lehm); border-radius: 2px; }
+.auftraege li.fertig::before { background: var(--irrlicht); border-color: var(--irrlicht); }
+.auftraege li.fertig { color: var(--moder); }
+.auftraege li.fertig b { text-decoration: line-through; text-decoration-color: rgba(232,220,192,.4); }
+.auftraege li span { display: block; color: var(--moder); font-size: .92em; }
+.auftrag-lohn { white-space: nowrap; }
 .menue-fuss { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; color: var(--moder); font-size: .92em; }
 #wer { color: var(--lehm); }
 

@@ -1,14 +1,15 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.0.2';
-import * as server from './server.js?v=2.0.2';
-import { Buehne } from './zeichnen.js?v=2.0.2';
-import { UNTER } from './welt.js?v=2.0.2';
-import { gefechtAuswerten } from './feldzug.js?v=2.0.2';
-import { laden, Speicher } from './speicher.js?v=2.0.2';
-import { $, esc, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.2';
-import * as Lager from './lager.js?v=2.0.2';
-import * as Kampf from './kampfui.js?v=2.0.2';
-import { weltZeigen } from './lore.js?v=2.0.2';
+import { VERSION } from './config.js?v=2.1.0';
+import * as server from './server.js?v=2.1.0';
+import { Buehne } from './zeichnen.js?v=2.1.0';
+import { UNTER } from './welt.js?v=2.1.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.1.0';
+import { laden, Speicher } from './speicher.js?v=2.1.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.1.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.1.0';
+import * as Lager from './lager.js?v=2.1.0';
+import * as Kampf from './kampfui.js?v=2.1.0';
+import { weltZeigen } from './lore.js?v=2.1.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -59,6 +60,8 @@ if (new URLSearchParams(location.search).has('test')) window.wisp = { ctx, Kampf
 function gefechtEnde(g) {
   const z = stand.feldzug;
   const bericht = gefechtAuswerten(z, g);
+  bericht.aufstiege = rufGeben(stand.meta, z, bericht.rufXp || 0);
+  bericht.ruf = { ...rufVon(stand.meta) };
   z.gefecht = null;
   stand.meta.gefechte++;
   if (bericht.sieg) stand.meta.gewonnen++;
@@ -140,6 +143,7 @@ function menueMalen() {
   $('wer').textContent = ich ? (ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`) : '';
   $('m-abmelden').textContent = ich?.gast ? 'Anmelden' : 'Abmelden';
   $('m-neues').textContent = `Neu in ${VERSION}`;
+  rufPlakette();
   setTimeout(() => (z ? $('m-weiter') : $('m-neu')).focus({ preventScroll: true }), 50);
 }
 $('m-weiter').onclick = () => Lager.lagerZeigen();
@@ -159,6 +163,31 @@ addEventListener('keydown', e => {
   liste[(i + (e.key === 'ArrowDown' ? 1 : -1) + liste.length) % liste.length].focus();
 });
 $('m-neues').onclick = () => neuesZeigen();
+$('m-ruf').onclick = () => rufZeigen();
+function rufPlakette() {
+  const r = rufVon(stand.meta), anteil = r.stufe >= MAX_STUFE ? 100 : Math.round(r.xp / rufBedarf(r.stufe) * 100);
+  $('m-ruf').innerHTML = `<span class="ruf-siegel">${r.stufe}</span><b>${esc(titelVon(r.stufe))}<small>Ruf-Stufe ${r.stufe}</small></b><span class="ruf-balken"><i style="width:${anteil}%"></i></span>`;
+}
+function rufZeigen() {
+  const r = rufVon(stand.meta), d = $('d-ruf'), z = stand.feldzug, bedarf = rufBedarf(r.stufe);
+  const stufen = [];
+  for (let s = 2; s <= MAX_STUFE; s++) {
+    const b = belohnung(s), cls = [meilenstein(s) ? 'gross' : '', r.stufe >= s ? 'erreicht' : '', r.stufe + 1 === s ? 'jetzt' : ''].join(' ');
+    stufen.push(`<li class="${cls}"><b>Stufe ${s}</b>${b.titel ? `<span>Titel: ${esc(b.titel)}</span>` : ''}<span>${blut(b.blut)}</span></li>`);
+  }
+  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
+    <div class="ruf-kopf"><span class="ruf-siegel">${r.stufe}</span><div><h2>${esc(titelVon(r.stufe))}</h2>
+      <p class="hinweis">${r.stufe >= MAX_STUFE ? 'Höchste Stufe erreicht.' : `Ruf ${r.xp} von ${bedarf} bis Stufe ${r.stufe + 1}`}</p></div>
+      <span class="ruf-balken" style="grid-column:1/-1"><i style="width:${r.stufe >= MAX_STUFE ? 100 : Math.round(r.xp / bedarf * 100)}%"></i></span></div>
+    <p style="margin-top:14px">Ruf sammelst du in jedem Gefecht: für Siege, für Punkte, für jeden niedergestreckten Gegner und für erfüllte Aufträge. Am Ende eines Feldzugs gibt es noch einmal Ruf. Jede neue Stufe bringt Blutsteine, jede fünfte einen Titel und mehr Blutsteine.</p>
+    ${stand.meta.vorrat ? `<p class="hinweis">Im Vorrat: ${blut(stand.meta.vorrat)}. Die bekommst du beim nächsten Feldzug.</p>` : ''}
+    ${z?.auftraege ? `<h3 style="margin-top:18px">Aufträge im ${z.akt}. Akt</h3>${auftraegeHtml(z)}` : ''}
+    <h3 style="margin-top:18px">Meilensteine</h3>
+    <ol class="meilensteine">${stufen.join('')}</ol>
+    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schließen</button></div>`;
+  dialogAuf(d);
+  d.querySelector('.jetzt')?.scrollIntoView({ block: 'nearest' });
+}
 $('m-abmelden').onclick = async () => {
   if (speicher && stand) await speicher.sichern(stand, true);
   if (!ich?.gast) await server.abmelden();
@@ -211,7 +240,10 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
-  ['Feldzeichen statt Gemetzel', 'In normalen Gefechten stehen drei Feldzeichen. Wer am Rundenende mehr Leute daran hat, nimmt sie. Jedes gehaltene Feldzeichen bringt einen Punkt, nach 6 Runden gewinnt, wer mehr hat. Wer den Gegner vorher ganz auslöscht, gewinnt sofort.'],
+  ['Frontlinie', 'Normale Gefechte drehen sich jetzt um die Front: drei Abschnitte, und wer am Rundenende an der Front stärker ist, schiebt sie vor. Das Gebiet ist eingefärbt, die Grenze sieht man auf dem Feld. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt.'],
+  ['Ruf und Meilensteine', 'Im Hauptmenü steht jetzt deine Ruf-Stufe. Ruf gibt es für jedes Gefecht, jede Stufe bringt Blutsteine, jede fünfte einen Titel.'],
+  ['Aufträge', 'Jeder Akt bringt drei Aufträge, etwa einen Durchbruch oder ein Gefecht ohne Verluste. Erfüllte Aufträge bringen Blutsteine und Ruf.'],
+  ['Kisten statt Blutsteine', 'Bei der Bergung liegen jetzt Nachschubkisten im Schlamm, die Taler bringen. Feldzeichen gibt es als eigene Orte auf der Karte.'],
   ['Schießen und Springen', 'Schützen legen jetzt an und feuern aus der Laufmündung, mit Pulverdampf und Einschlag. Über Grabenwände und Sandsäcke wird gesprungen statt hindurchgelaufen.'],
   ['Banner und Geschichten', 'Jede Rubrik hat ein Banner, und ihre Geschichten erzählen jetzt von echten Ereignissen: Leuthen, die Pestmauer, die Beresina, der Bergarbeiterstreik von 1889 und Ypern. Im Niemandsland gibt es eine Chronik.'],
   ['Ruhige Oberfläche', 'Texte lassen sich nicht mehr markieren, und das Rechtsklick-Menü bleibt im Spiel aus.'],
@@ -239,7 +271,9 @@ function anleitungZeigen() {
         <li>Dann sind beide <b>abwechselnd</b> dran. Wer dran ist, wählt eine Figur, die in dieser Runde noch nicht dran war.</li>
         <li>Eine Figur darf <b>laufen</b> und eine <b>Aktion</b> machen: angreifen, schießen, ihre Fähigkeit nutzen (einmal pro Kampf), ein Hilfsmittel einsetzen, in Deckung gehen oder <b>rennen</b>, also noch einmal laufen.</li>
         <li>Wer sich aus dem Nahkampf löst, kassiert einen Hieb. Wer mindestens zwei Felder läuft und dann zuschlägt, macht einen <b>Sturmangriff</b> mit einem Würfel mehr.</li>
-        <li>Nach 8 Runden ist Schluss. Steht dann noch jemand auf beiden Seiten, gewinnt, wer besser dasteht.</li>
+        <li><b>Frontlinie</b> (normale Gefechte): Das Feld hat drei Abschnitte mit je einer Front. Wer am Rundenende in einem Abschnitt mehr Leute an der Front hat (auf der vordersten eigenen Reihe oder weiter vorn), schiebt sie eine Reihe vor. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt sofort. Sonst gewinnt nach 6 Runden, wer mehr Gebiet hält.</li>
+        <li><b>Feldzeichen:</b> In Feldzeichen-Gefechten stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat.</li>
+        <li>Wer alle Gegner niederstreckt, gewinnt immer sofort.</li>
       </ul>
       <h3>Würfel</h3>
       <ul>
@@ -250,13 +284,14 @@ function anleitungZeigen() {
       <h3>Gelände</h3>
       <ul>
         <li><b>Gräben und Krater</b> geben Deckung. <b>Sandsäcke</b> auch, kosten aber 2 Bewegung. <b>Stacheldraht</b> kostet 2 Bewegung und 1 Leben. Mauern versperren Weg und Sicht.</li>
-        <li><b>Gas</b> macht jede Runde Schaden, Rauch versperrt die Sicht. Bei der <b>Bergung</b> liegen Blutsteine im Schlamm. Wer darüberläuft, hebt sie auf.</li>
+        <li><b>Gas</b> macht jede Runde Schaden, Rauch versperrt die Sicht. Bei der <b>Bergung</b> liegen Nachschubkisten im Schlamm. Wer darüberläuft, hebt sie auf, und jede geborgene Kiste bringt Taler. Nach 8 Runden gewinnt, wer mehr trägt.</li>
       </ul>
       <h3>Nach dem Kampf</h3>
       <ul>
         <li>Wer niedergestreckt wurde, würfelt 2W6: bei 3 oder weniger ist er tot, bei 4 bis 8 verwundet (bis 5 mit Narbe), ab 9 wieder auf den Beinen.</li>
         <li>Verwundete kämpfen erst wieder, wenn sie geheilt sind oder ein Gefecht ausgesetzt haben.</li>
         <li>Erfahrung bringt Stufen, jede Stufe einen Aufstieg zur Wahl.</li>
+        <li><b>Blutsteine</b> gibt es für deine Ruf-Stufen, für erfüllte Aufträge, für Elite und Endgegner und bei manchen Ereignissen.</li>
       </ul>
       <p class="hinweis">Tasten im Kampf: <kbd>B</kbd> laufen, <kbd>R</kbd> rennen, <kbd>N</kbd> Nahkampf, <kbd>S</kbd> schießen, <kbd>F</kbd> Fähigkeit, <kbd>H</kbd> Hilfsmittel, <kbd>D</kbd> Deckung, <kbd>Leertaste</kbd> Zug beenden, <kbd>Esc</kbd> Menü.</p>
     </div>

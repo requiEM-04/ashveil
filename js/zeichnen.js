@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.0.2';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.0.2';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.0.2';
-import { fleckPatch } from './backen.js?v=2.0.2';
-import { SPALTEN, REIHEN } from './regeln.js?v=2.0.2';
+import * as T from '../vendor/drei.js?v=2.1.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.1.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.1.0';
+import { fleckPatch } from './backen.js?v=2.1.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.1.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -324,6 +324,11 @@ export class Buehne {
   bildschirm(x, y, z) { const p = new T.Vector3(x, y, z).project(this.kamera); return [(p.x + 1) / 2 * this.b, (1 - p.y) / 2 * this.h, p.z]; }
   hexPos(c, r, y = 0) { const [x, z] = weltPos(c, r); return this.bildschirm(x, this.feld.boden(c, r) + y, z); }
   welt(c, r) { const [x, z] = weltPos(c, r); return new T.Vector3(x, this.feld.boden(c, r), z); }
+  frontMalen() {
+    const g = this.gefecht;
+    if (!g?.front) { this.feld.frontZeigen(null); return; }
+    this.feld.frontZeigen((c, r) => r >= g.front[abschnitt(c)] ? 'a' : 'b', { a: TEAM.a, b: TEAM.b });
+  }
   // Liegt zwischen zwei Nachbarfeldern etwas, über das man springen muss? (Grabenwand, Sandsackring)
   hindernis([ac, ar], [bc, br]) {
     const g = this.gefecht, fa = g?.feld(ac, ar), fb = g?.feld(bc, br);
@@ -369,11 +374,12 @@ export class Buehne {
     for (const f of this.figuren.values()) f.entsorgen();
     this.figuren.clear(); this.effekte.forEach(e => { e.o.removeFromParent(); }); this.effekte = []; this.zahlen = []; this.texte = [];
     this.gefecht = g;
-    if (!g) return;
+    if (!g) { this.feld.frontZeigen(null); return; }
     // Modelle noch nicht da: Gelände schon zeigen, Figuren kommen nach dem Laden
     if (!bereit) { this.feld.gelaende(g.felder); geladen.then(() => { if (this.gefecht === g) this.zeigeGefecht(g); }); return; }
     this.feld.gelaende(g.felder);
     for (const st of g.stellungen || []) if (st.team) this.feld.feldzeichenFarbe(st.c, st.r, TEAM[st.team]);
+    this.frontMalen();
     this.feld.wolken(g.felder);
     for (const f of g.figuren) {
       if (f.c < 0) continue;
@@ -464,7 +470,14 @@ export class Buehne {
         return 0.45;
       }
       case 'punkte': return 0.9;
-      case 'kristall': this.feld.kristallWeg(e.c, e.r); if (fig) this.text(pos(fig), 'Blutstein geborgen', '#E06A5A'); return 0.5;
+      case 'front': {
+        this.frontMalen();
+        const c = e.abschnitt * 3 + 1, r = Math.max(0, Math.min(REIHEN - 1, e.team === 'a' ? e.reihe : e.reihe - 1));
+        this.text(this.welt(c, r).setY(this.feld.boden(c, r) + 0.4), e.team === 'a' ? 'Die Front rückt vor' : 'Die Front weicht', e.team === 'a' ? '#E8DFC8' : '#E06A5A');
+        return 0.6;
+      }
+      case 'gebiet': return 0.9;
+      case 'kristall': this.feld.kristallWeg(e.c, e.r); if (fig) this.text(pos(fig), 'Kiste geborgen', '#D8C9A4'); return 0.5;
       case 'kristallFall': for (const [c, r] of e.felder) this.feld.kristallHin(c, r); return 0.2;
       case 'zustand': if (fig) { const t = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', traenen: 'Tränengas', verwirrt: 'eingeschüchtert', genietet: 'festgenietet', gepfaendet: 'gepfändet', bestohlen: 'bestohlen' }[e.z] || e.z; this.text(pos(fig), t, '#D8B48A'); } return 0.25;
       case 'text': if (fig) this.text(pos(fig), e.text, '#E8D9BE'); return 0.4;

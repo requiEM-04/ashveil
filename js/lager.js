@@ -1,10 +1,11 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.0.2';
-import * as F from './feldzug.js?v=2.0.2';
-import { werteVon, KARTEN } from './regeln.js?v=2.0.2';
-import { textPruefen } from './filter.js?v=2.0.2';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.0.2';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf } from './oberflaeche.js?v=2.0.2';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.1.0';
+import * as F from './feldzug.js?v=2.1.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.1.0';
+import { textPruefen } from './filter.js?v=2.1.0';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.1.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.1.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.1.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -72,6 +73,9 @@ function neuZeigen() {
     $('n-los').onclick = () => {
       const zz = F.neuerFeldzug(neu.unter, neu.kaempfer);
       ctx.stand.feldzug = zz; ctx.stand.meta.letzteUnter = neu.unter;
+      // Blutsteine aus Ruf-Stufen, die nach dem letzten Feldzug kamen
+      const vorrat = ctx.stand.meta.vorrat || 0;
+      if (vorrat) { zz.blut += vorrat; ctx.stand.meta.vorrat = 0; zz.meldungen.push({ titel: 'Aus dem Vorrat', text: `${vorrat} Blutsteine aus deinem Ruf liegen schon im Lager.` }); }
       sichern(true);
       lagerZeigen();
     };
@@ -520,12 +524,14 @@ function karteMalen() {
     b.ondblclick = () => { if (offen.has(b.dataset.id)) ziehen(b.dataset.id); };
   });
   const kn = k.find(x => x.id === kartenWahl), info = $('knoten-info');
-  if (!kn) { info.innerHTML = '<p class="leer">Tipp auf einen Ort der Karte.</p>'; return; }
+  if (!zz.auftraege) zz.auftraege = F.auftraegeNeu(zz);
+  const auftraege = `<h3 style="margin-top:22px">Aufträge im ${zz.akt}. Akt</h3><p class="hinweis" style="margin-bottom:8px">Erfüllte Aufträge bringen Blutsteine und Ruf. Mit dem nächsten Akt kommen neue.</p>${auftraegeHtml(zz)}`;
+  if (!kn) { info.innerHTML = '<p class="leer">Tipp auf einen Ort der Karte.</p>' + auftraege; return; }
   const geht = offen.has(kn.id);
   info.innerHTML = `<h3>${esc(F.KNOTEN[kn.art].name)}</h3><p>${esc(F.KNOTEN[kn.art].text)}</p>
     ${kn.fertig ? '<p class="hinweis">Hier wart ihr schon.</p>' : geht ? '' : '<p class="hinweis">Von hier aus nicht erreichbar.</p>'}
     ${geht ? `<button class="knopf haupt breit" id="k-ziehen">${kn.id === zz.pos ? 'Dorthin zurück' : 'Dorthin ziehen'}</button>` : ''}
-    ${['gefecht', 'bergung', 'elite', 'boss'].includes(kn.art) && geht ? `<p class="hinweis">Vor dem Kampf wählst du, wer mitkommt. Verwundete bleiben im Lager.</p>` : ''}`;
+    ${['gefecht', 'feldzeichen', 'bergung', 'elite', 'boss'].includes(kn.art) && geht ? `<p class="hinweis">Vor dem Kampf wählst du, wer mitkommt. Verwundete bleiben im Lager.</p>` : ''}${auftraege}`;
   if ($('k-ziehen')) $('k-ziehen').onclick = () => ziehen(kn.id);
 }
 function ziehen(id) {
@@ -534,7 +540,7 @@ function ziehen(id) {
   if (zz.pos === id && zz.knoten) {
     // Schon dort (z. B. Endgegner verloren oder Vorbereitung abgebrochen): denselben Gegner behalten
     kn = zz.karte.knoten.find(x => x.id === id);
-    if (['gefecht', 'bergung', 'elite', 'boss'].includes(zz.knoten.art)) zz.phase = 'vorbereiten';
+    if (['gefecht', 'feldzeichen', 'bergung', 'elite', 'boss'].includes(zz.knoten.art)) zz.phase = 'vorbereiten';
   } else kn = F.knotenWaehlen(zz, id);
   if (!kn) return;
   sichern(true);
@@ -591,9 +597,13 @@ export function vorbereiten() {
   const zz = z(), d = $('d-vorbereiten'), kn = zz.knoten, geg = kn.gegner;
   const faehig = zz.bande.filter(m => !m.verwundet);
   dabei = new Set(faehig.slice(0, MAX_IM_KAMPF).map(m => m.uid));
-  const mission = kn.art === 'bergung'
-    ? 'Bergung: Im Schlamm liegen Blutsteine. Wer darüberläuft, hebt sie auf. Wer am Ende die meisten trägt, gewinnt, auch wenn noch Gegner stehen.'
-    : 'Stellungen halten: Auf dem Feld stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem Feldzeichen hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat. Wer den Gegner vorher ganz auslöscht, gewinnt sofort.';
+  const mission = kn.art === 'feldzeichen'
+    ? 'Feldzeichen: Auf dem Feld stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat. Wer den Gegner vorher ganz auslöscht, gewinnt sofort.'
+    : kn.art !== 'bergung'
+    ? 'Frontlinie: Das Feld hat drei Abschnitte, links, Mitte und rechts, und in jedem verläuft eine Front. Wer am Ende einer Runde in einem Abschnitt mehr Leute an der Front hat, schiebt sie eine Reihe vor. Wer in einem Abschnitt bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt sofort. Sonst gewinnt nach 6 Runden, wer mehr Gebiet hält. Wer den Gegner ganz auslöscht, gewinnt ebenfalls sofort.'
+    : kn.art === 'bergung'
+    ? `Bergung: Im Schlamm liegen Nachschubkisten. Wer darüberläuft, hebt sie auf. Wer am Ende die meisten trägt, gewinnt, auch wenn noch Gegner stehen. Jede geborgene Kiste bringt ${F.KISTE} Taler.`
+    : '';
   const malen = () => {
     d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
       <h2>${esc(F.KNOTEN[kn.art].name)}: ${esc(geg.name)}</h2>
@@ -637,6 +647,8 @@ export function ergebnisZeigen(bericht) {
     <div class="bericht">
       <div><h4>Beute</h4><ul><li><span>Sold und Beute</span><span>${taler(bericht.taler)}${bericht.blut ? ' ' + blut(bericht.blut) : ''}</span></li>${bericht.beute.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul></div>
       ${bericht.verwundungen.length ? `<div><h4>Verwundungswürfe (2W6${zz.ober === 'lazarus' ? ', Feldscher +2' : ''})</h4><ul>${bericht.verwundungen.map(v => `<li><span>${esc(v.name)}: ${v.wuerfel.join(' + ')}${v.bonus ? (v.bonus > 0 ? ' + ' : ' − ') + Math.abs(v.bonus) : ''}</span><span>${folgeText(v)}</span></li>`).join('')}</ul></div>` : ''}
+      ${bericht.auftraege?.length ? `<div><h4>Aufträge erfüllt</h4><ul>${bericht.auftraege.map(a => `<li><span>${esc(a.name)}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul></div>` : ''}
+      ${bericht.ruf ? `<div><h4>Ruf</h4><ul><li><span>${esc(titelVon(bericht.ruf.stufe))}, Stufe ${bericht.ruf.stufe}</span><span>+${bericht.rufXp}</span></li>${(bericht.aufstiege || []).map(a => `<li class="ruf-auf"><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul><span class="ruf-balken"><i style="width:${bericht.ruf.stufe >= MAX_STUFE ? 100 : Math.round(bericht.ruf.xp / rufBedarf(bericht.ruf.stufe) * 100)}%"></i></span></div>` : ''}
       ${bericht.xp.length ? `<div><h4>Erfahrung</h4><ul>${bericht.xp.map(x => `<li><span>${esc(x.name)}</span><span>+${x.xp}</span></li>`).join('')}</ul></div>` : ''}
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Ins Lager</button></div>`;
@@ -647,12 +659,14 @@ export function ergebnisZeigen(bericht) {
 // ---------- Ende des Feldzugs ----------
 function endeZeigen() {
   const zz = z(), d = $('d-ergebnis'), s = zz.stat;
-  F.feldzugAbschliessen(ctx.stand.meta, zz);
+  const ruf = F.feldzugAbschliessen(ctx.stand.meta, zz);
   d.innerHTML = `<h2 class="ergebnis-titel ${zz.ende.sieg ? 'sieg' : 'niederlage'}">${zz.ende.sieg ? 'Der Riss ist durchquert' : 'Der Feldzug ist vorbei'}</h2>
     <p class="erzaehlung">${zz.ende.sieg ? `${esc(UNTER[zz.unter].name)} hat das Niemandsland durchquert. Was auf der anderen Seite liegt, erzählen sie keinem.` : 'Von der Bande ist niemand mehr übrig, der noch kämpfen könnte. Die Irrlichter tanzen weiter.'}</p>
     <div class="bericht"><ul>
       <li><span>Siege</span><span>${s.siege}</span></li><li><span>Niederlagen</span><span>${s.niederlagen}</span></li>
       <li><span>Gegner niedergestreckt</span><span>${s.nieder}</span></li><li><span>Eigene Gefallene</span><span>${s.gefallen}</span></li>
+      <li><span>Ruf für den Feldzug</span><span>+${ruf.xp}</span></li>
+      ${ruf.aufstiege.map(a => `<li><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)} in den Vorrat</span></li>`).join('')}
     </ul></div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Zum Hauptmenü</button></div>`;
   ctx.stand.feldzug = null;

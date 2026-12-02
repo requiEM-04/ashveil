@@ -1,10 +1,10 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.0.2';
-import { kiZug } from './ki.js?v=2.0.2';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.0.2';
-import { bandeErzeugen } from './feldzug.js?v=2.0.2';
-import { portraet } from './zeichnen.js?v=2.0.2';
-import { $, esc, icon, werteHtml, rolleHtml, istTouch, toast, titel } from './oberflaeche.js?v=2.0.2';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.1.0';
+import { kiZug } from './ki.js?v=2.1.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.1.0';
+import { bandeErzeugen } from './feldzug.js?v=2.1.0';
+import { portraet } from './zeichnen.js?v=2.1.0';
+import { $, esc, icon, werteHtml, rolleHtml, istTouch, toast, titel } from './oberflaeche.js?v=2.1.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -35,7 +35,7 @@ export function starten(gefecht, { onEnde: fertig, istDemo = false } = {}) {
 export function neuesGefecht(z, uids) {
   const kn = z.knoten;
   const bandeA = { unter: z.unter, name: UNTER[z.unter].name, mitglieder: z.bande.filter(m => uids.includes(m.uid)).map(m => ({ uid: m.uid, id: m.id, name: m.name, ausr: { ...m.ausr }, stufen: { ...m.stufen }, narben: { ...m.narben } })) };
-  const neu = new Gefecht({ seed: kn.seed, mission: kn.art === 'bergung' ? 'bergung' : 'stellung', bandeA, bandeB: kn.gegner, karte: kn.karte });
+  const neu = new Gefecht({ seed: kn.seed, mission: kn.art === 'bergung' ? 'bergung' : kn.art === 'feldzeichen' ? 'stellung' : 'front', bandeA, bandeB: kn.gegner, karte: kn.karte });
   neu.autoAufstellen('a'); neu.autoAufstellen('b');
   return neu;
 }
@@ -47,7 +47,7 @@ export function demoStarten() {
   const seed = (Math.random() * 4294967296) >>> 0, zz = { zs: seed };
   const o1 = OBER_REIHE[Math.floor(Math.random() * 4)], o2 = OBER_REIHE.filter(o => o !== o1)[Math.floor(Math.random() * 3)];
   const u1 = UNTER_VON[o1][Math.floor(Math.random() * 3)], u2 = UNTER_VON[o2][Math.floor(Math.random() * 3)];
-  const d = new Gefecht({ seed, karte: ['graben', 'grube', 'riss', 'anhoehe'][Math.floor(Math.random() * 4)], mission: Math.random() < 0.3 ? 'bergung' : 'stellung', bandeA: bandeErzeugen(zz, u1, 760, { hauptmann: true }), bandeB: bandeErzeugen(zz, u2, 760, { hauptmann: true }) });
+  const d = new Gefecht({ seed, karte: ['graben', 'grube', 'riss', 'anhoehe'][Math.floor(Math.random() * 4)], mission: ['front', 'front', 'stellung', 'bergung'][Math.floor(Math.random() * 4)], bandeA: bandeErzeugen(zz, u1, 760, { hauptmann: true }), bandeB: bandeErzeugen(zz, u2, 760, { hauptmann: true }) });
   d.autoAufstellen('a'); d.autoAufstellen('b'); d.beginnen();
   starten(d, { istDemo: true, onEnde: () => setTimeout(() => { if (demo) demoStarten(); }, 2500) });
 }
@@ -137,7 +137,11 @@ function hudMalen() {
     lage.innerHTML = `<b>${dran ? 'Du bist dran' : 'Der Gegner zieht'}</b><span>Runde ${g.runde} von ${g.rundenMax}</span>`;
   }
   const geg = g.banden.b, a = g.stehend('a').length, b = g.stehend('b').length;
-  let auftrag = g.mission === 'bergung' ? 'Bergung: Blutsteine einsammeln' : g.stellungen?.length ? 'Feldzeichen halten' : 'Alle Gegner niederstrecken';
+  let auftrag = g.mission === 'bergung' ? 'Bergung: Kisten einsammeln' : g.stellungen?.length ? 'Feldzeichen halten' : g.front ? 'Front vorschieben' : 'Alle Gegner niederstrecken';
+  if (g.front) {
+    const gb = g.gebiet(), lage = L => L < 5 ? `+${5 - L}` : L > 5 ? `−${L - 5}` : '±0';
+    auftrag += `. Gebiet: ihr ${gb.a} Reihen, der Gegner ${gb.b}. Links ${lage(g.front[0])}, Mitte ${lage(g.front[1])}, rechts ${lage(g.front[2])}.`;
+  }
   if (g.stellungen?.length) {
     const n = t => g.stellungen.filter(s => s.team === t).length;
     auftrag += `. Punkte: ihr ${g.punkte.a}, der Gegner ${g.punkte.b}. Ihr haltet ${n('a')} von ${g.stellungen.length} Feldzeichen, der Gegner ${n('b')}.`;
@@ -243,6 +247,8 @@ function ereignisAnzeigen(e, dauer) {
     banner(`Runde ${e.runde}`, `${du ? 'Du beginnst' : 'Der Gegner beginnt'} (Initiative ${e.wurf.a} gegen ${e.wurf.b})`);
     hudMalen();
   } else if (e.art === 'zug' || e.art === 'fertig' || e.art === 'nieder' || e.art === 'kristall' || e.art === 'aufstehen' || e.art === 'stellung') hudMalen();
+  else if (e.art === 'gebiet') { banner('Die Front', `Ihr haltet ${e.a} Reihen, der Gegner ${e.b}`); hudMalen(); }
+  else if (e.art === 'front') hudMalen();
   else if (e.art === 'punkte') { banner('Feldzeichen gezählt', `Ihr ${e.a}, der Gegner ${e.b}`); hudMalen(); }
   else if ((e.art === 'angriff' || e.art === 'wurf') && ctx.einst.wuerfel !== false) wurfZeigen(e, Math.max(0.9, dauer + 0.3));
   else if (e.art === 'aktiv' || e.art === 'schaden' || e.art === 'heilung') infoMalen();
@@ -267,7 +273,7 @@ function banner(titel, text = '') {
 }
 function endeBanner() {
   const s = g.ende.sieger;
-  banner(s === SPIELER ? 'Sieg' : s === 'unentschieden' ? 'Unentschieden' : 'Niederlage', g.ende.grund === 'zeit' ? 'Die Zeit ist um.' : g.ende.grund === 'stellungen' ? `Feldzeichen-Punkte ${g.ende.punkte.a} zu ${g.ende.punkte.b}` : g.ende.grund === 'vernichtet' ? (s === SPIELER ? 'Der Gegner ist ausgelöscht.' : s === 'b' ? 'Deine Bande ist ausgelöscht.' : '') : '');
+  banner(s === SPIELER ? 'Sieg' : s === 'unentschieden' ? 'Unentschieden' : 'Niederlage', g.ende.grund === 'zeit' ? 'Die Zeit ist um.' : g.ende.grund === 'stellungen' ? `Feldzeichen-Punkte ${g.ende.punkte.a} zu ${g.ende.punkte.b}` : g.ende.grund === 'durchbruch' ? (s === SPIELER ? 'Durchbruch! Eure Leute stehen in der feindlichen Aufstellung.' : 'Der Gegner ist durchgebrochen.') : g.ende.grund === 'front' ? `Gebiet ${g.ende.gebiet.a} zu ${g.ende.gebiet.b} Reihen` : g.ende.grund === 'vernichtet' ? (s === SPIELER ? 'Der Gegner ist ausgelöscht.' : s === 'b' ? 'Deine Bande ist ausgelöscht.' : '') : '');
   hudMalen();
 }
 

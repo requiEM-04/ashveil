@@ -1,6 +1,6 @@
 // Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
-import { standLaden, standSpeichern } from './server.js?v=2.0.2';
-import { neueMeta } from './feldzug.js?v=2.0.2';
+import { standLaden, standSpeichern } from './server.js?v=2.1.0';
+import { neueMeta } from './feldzug.js?v=2.1.0';
 
 export const AKTUELL = 7;
 

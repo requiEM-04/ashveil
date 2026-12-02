@@ -1,8 +1,8 @@
 // Kampfregeln: Hexfeld mit Gelände, abwechselnde Aktivierung, Bewegen + eine Aktion, 2W6-Proben,
 // Schaden, Zustände, Gas und die Regeln der Rubriken. Alles deterministisch über einen Zufallsstand.
 // Die Oberfläche liest this.ereignisse und spielt sie ab.
-import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.0.2';
-import { zufall } from './hex.js?v=2.0.2';
+import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.1.0';
+import { zufall } from './hex.js?v=2.1.0';
 
 export const SPALTEN = 9, REIHEN = 10, ZIEL = 7;
 export const GELAENDE = {
@@ -26,6 +26,9 @@ export const imFeld = (c, r) => c >= 0 && c < SPALTEN && r >= 0 && r < REIHEN;
 export function nachbarn(c, r) { return (r & 1 ? N_UNGERADE : N_GERADE).map(([dc, dr]) => [c + dc, r + dr]).filter(([x, y]) => imFeld(x, y)); }
 function wuerfelKoord(c, r) { const q = c - (r - (r & 1)) / 2; return [q, r, -q - r]; }
 function versatzVon(x, z) { return [x + (z - (z & 1)) / 2, z]; }
+// Frontlinie: drei Abschnitte zu je drei Spalten. Die Front startet in der Mitte; wer bis an die gegnerische Aufstellung kommt, bricht durch.
+export const abschnitt = c => Math.min(2, Math.floor(c / 3));
+export const FRONT_START = 5, FRONT_MIN = 1, FRONT_MAX = 9;
 export function abstand(a, b, c, d) { const [x1, z1, y1] = wuerfelKoord(a, b), [x2, z2, y2] = wuerfelKoord(c, d); return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2), Math.abs(z1 - z2)); }
 function runden(x, y, z) {
   let rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
@@ -187,13 +190,16 @@ export function gelaendeErzeugen(seed, mission, karte = null) {
 // ---------- Das Gefecht ----------
 // bande: { unter, mitglieder: [{ uid, id, ausr, stufen, narben, name }] }
 export class Gefecht {
-  constructor({ seed, mission = 'stellung', bandeA, bandeB, felder, karte = null, rundenMax = null }) {
-    this.zs = seed >>> 0; this.mission = mission; this.rundenMax = rundenMax || (mission === 'stellung' ? 6 : 8);
+  constructor({ seed, mission = 'front', bandeA, bandeB, felder, karte = null, rundenMax = null }) {
+    this.zs = seed >>> 0; this.mission = mission; this.rundenMax = rundenMax || (mission === 'bergung' ? 8 : 6);
+    // Frontlinie: je Abschnitt (links, Mitte, rechts) die Reihe, ab der Team a das Land hält. Darüber gehört es b.
+    if (mission === 'front') this.front = [FRONT_START, FRONT_START, FRONT_START];
     this.felder = felder || gelaendeErzeugen(seed ^ 0x5bd1e995, mission, karte);
     // Stellungen: wer sie am Rundenende hält, bekommt einen Punkt. Besitz bleibt, bis der Gegner sie mit mehr Leuten nimmt.
     this.stellungen = [];
     for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) if (this.felder[r][c].stellung) this.stellungen.push({ c, r, team: null });
     this.punkte = { a: 0, b: 0 };
+    this.alleZeichen = { a: false, b: false }; this.niedergegangen = { a: 0, b: 0 };
     this.karte = this.felder.karte || karte || 'graben';
     this.banden = { a: bandeA, b: bandeB };
     this.figuren = [];
@@ -270,9 +276,12 @@ export class Gefecht {
     }
     this.log({ art: 'rundenende', runde: this.runde });
     if (this.pruefeEnde()) return;
+    if (this.front) { if (this.frontRunde()) return; }
     if (this.stellungen?.length) {
       this.stellungenPruefen();
       for (const s of this.stellungen) if (s.team) this.punkte[s.team]++;
+      this.alleZeichen = this.alleZeichen || { a: false, b: false };
+      for (const t of ['a', 'b']) if (this.stellungen.every(s => s.team === t)) this.alleZeichen[t] = true;
       this.log({ art: 'punkte', a: this.punkte.a, b: this.punkte.b });
     }
     if (this.runde >= this.rundenMax) { this.endePunkte(); return; }
@@ -528,8 +537,9 @@ export class Gefecht {
     }
     f.leben = 0; f.nieder = true;
     if (von) von.stat.nieder++;
+    this.niedergegangen = this.niedergegangen || { a: 0, b: 0 }; this.niedergegangen[f.team]++;
     if (von && von.ober === 'hallgrund') this.beute[von.team].taler += 15;
-    // Getragene Blutsteine fallen in den Schlamm
+    // Getragene Kisten fallen in den Schlamm
     if (f.kristalle) {
       const plaetze = [[f.c, f.r], ...nachbarn(f.c, f.r)].filter(([x, y]) => frei(this.feld(x, y).typ) && !this.feld(x, y).kristall);
       for (let i = 0; i < f.kristalle && i < plaetze.length; i++) this.feld(...plaetze[i]).kristall = true;
@@ -690,6 +700,46 @@ export class Gefecht {
     return true;
   }
 
+  // ---------- Frontlinie ----------
+  // Wer steht im Abschnitt an der Front? a zählt ab der eigenen vordersten Reihe nach vorn, b ebenso in die andere Richtung.
+  frontZaehlen(s) {
+    const L = this.front[s], n = { a: 0, b: 0 };
+    for (const f of this.figuren) {
+      if (f.nieder || f.c < 0 || abschnitt(f.c) !== s) continue;
+      if (f.team === 'a' && f.r <= L) n.a++;
+      if (f.team === 'b' && f.r >= L - 1) n.b++;
+    }
+    return n;
+  }
+  gebiet() {
+    const g = { a: 0, b: 0 };
+    for (const L of this.front) { g.a += REIHEN - L; g.b += L; }
+    return g;
+  }
+  // Am Rundenende: in jedem Abschnitt schiebt die stärkere Seite die Front eine Reihe vor. Gibt true zurück, wenn das Gefecht endet.
+  frontRunde() {
+    for (let s = 0; s < 3; s++) {
+      const n = this.frontZaehlen(s);
+      const dir = n.a > n.b ? -1 : n.b > n.a ? 1 : 0;
+      if (!dir) continue;
+      this.front[s] = Math.max(FRONT_MIN, Math.min(FRONT_MAX, this.front[s] + dir));
+      this.log({ art: 'front', abschnitt: s, reihe: this.front[s], team: dir < 0 ? 'a' : 'b' });
+    }
+    const gb = this.gebiet();
+    this.log({ art: 'gebiet', a: gb.a, b: gb.b, front: [...this.front] });
+    this.breiteFront = this.breiteFront || { a: false, b: false };
+    if (this.front.every(L => L < FRONT_START)) this.breiteFront.a = true;
+    if (this.front.every(L => L > FRONT_START)) this.breiteFront.b = true;
+    const durchA = this.front.some(L => L <= FRONT_MIN), durchB = this.front.some(L => L >= FRONT_MAX);
+    if (durchA || durchB) {
+      const sieger = durchA && !durchB ? 'a' : durchB && !durchA ? 'b' : gb.a > gb.b ? 'a' : gb.b > gb.a ? 'b' : 'unentschieden';
+      this.ende = { sieger, grund: 'durchbruch', gebiet: gb };
+      this.aktiv = null; this.zustand = null;
+      this.log({ art: 'ende', ...this.ende });
+      return true;
+    }
+    return false;
+  }
   // Wer steht an den Stellungen? Gezählt wird auf dem Feld und direkt daneben.
   stellungHalter(s) {
     const n = { a: 0, b: 0 };
@@ -723,6 +773,14 @@ export class Gefecht {
   endePunkte() {
     const wert = t => this.stehend(t).reduce((s, f) => s + 1 + (f.rolle === 'hauptmann' ? 1 : 0) + f.leben / f.max, 0);
     let a = wert('a'), b = wert('b');
+    if (this.front) {
+      // Mehr Gebiet entscheidet; nur bei Gleichstand zählt, wer besser dasteht
+      const gb = this.gebiet();
+      this.ende = { sieger: gb.a !== gb.b ? (gb.a > gb.b ? 'a' : 'b') : Math.abs(a - b) < 0.01 ? 'unentschieden' : a > b ? 'a' : 'b', grund: 'front', gebiet: gb };
+      this.aktiv = null; this.zustand = null;
+      this.log({ art: 'ende', ...this.ende });
+      return;
+    }
     if (this.stellungen?.length) {
       // Punkte entscheiden; nur bei Gleichstand zählt, wer besser dasteht
       this.ende = { sieger: this.punkte.a !== this.punkte.b ? (this.punkte.a > this.punkte.b ? 'a' : 'b') : Math.abs(a - b) < 0.01 ? 'unentschieden' : a > b ? 'a' : 'b', grund: 'stellungen', punkte: { ...this.punkte } };

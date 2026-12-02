@@ -1,6 +1,6 @@
 // Gegner-KI: Sucht für jede noch freie Figur den besten Zug (Ziel-Feld + Aktion) und spielt die stärkste Figur zuerst.
-import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance } from './regeln.js?v=2.0.2';
-import { AUSRUESTUNG } from './welt.js?v=2.0.2';
+import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.1.0';
+import { AUSRUESTUNG } from './welt.js?v=2.1.0';
 
 const k = (c, r) => c + ',' + r;
 const WERT = { hauptmann: 3, mystiker: 2, schuetze: 1.5, klinge: 1.2, waechter: 1 };
@@ -38,6 +38,20 @@ function lageWert(g, f, c, r) {
   if (f.leben < f.max * 0.4) w -= bedroht * 0.6;
   if (feld.gas && !f.w.gasimmun) w -= 3;
   if (feld.typ === 'draht') w -= 1;
+  // Frontlinie: an die Front, und zwar dorthin, wo sie gerade kippt
+  if (g.front) {
+    const s = abschnitt(c), L = g.front[s], a = f.team === 'a';
+    const vorn = a ? r <= L : r >= L - 1;
+    const n = g.frontZaehlen(s), zaehltSchon = abschnitt(f.c) === s && (a ? f.r <= L : f.r >= L - 1) ? 1 : 0;
+    const eigene = n[f.team] - zaehltSchon, fremde = n[a ? 'b' : 'a'];
+    const spaet = g.runde >= g.rundenMax - 1 ? 1.6 : 1;
+    if (vorn) w += (eigene <= fremde ? 2.6 : eigene <= fremde + 1 ? 1.2 : 0.4) * spaet;
+    // Abstand zur eigenen Frontreihe (wie weit hinten man steht)
+    const hinten = a ? Math.max(0, r - L) : Math.max(0, L - 1 - r);
+    w -= hinten * (istNahkaempfer(f) ? 0.32 : 0.16) * spaet;
+    // Durchbruch winkt: kurz davor lohnt sich jeder Mann
+    if (vorn && (a ? L <= 2 : L >= 8)) w += 1.2;
+  }
   // Stellungen: hingehen, nehmen, halten; nicht alle auf denselben Haufen
   if (g.stellungen?.length) {
     let naechste = 99;
@@ -49,7 +63,7 @@ function lageWert(g, f, c, r) {
     }
     if (naechste < 99) w -= naechste * (istNahkaempfer(f) ? 0.3 : 0.18) * (g.runde >= g.rundenMax - 1 ? 1.8 : 1);
   }
-  // Bergung: Blutsteine holen, mit Beute zurückhalten
+  // Bergung: Kisten holen, mit Beute zurückhalten
   if (g.mission === 'bergung') {
     if (feld.kristall) w += 5;
     let naechster = 99;
