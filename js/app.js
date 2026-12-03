@@ -268,6 +268,10 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Gefecht übersichtlicher', 'Figuren lassen sich am ganzen Körper anwählen, die gewählte trägt einen hellen Ring und einen Pfeil. Die Karte lässt sich drehen, schieben und zoomen. Ein Klick auf ein Feld erklärt Gelände, Deckung und Gas, jeder Knopf sagt, was er tut, und links stehen alle Züge der Figur mit Würfeln und Schaden.'],
+  ['Rennen neu', 'Rennen reicht doppelt so weit wie Laufen, ist aber der ganze Zug. Wer aus dem Nahkampf wegrennt, kassiert keinen Hieb.'],
+  ['Hinweise im ersten Gefecht', 'Im ersten Gefecht erklären kurze Hinweise Aufstellung, Auftrag, Gelände und Angriff. In den Einstellungen lassen sie sich ab- und wieder anschalten.'],
+  ['Ausgeglichener', 'Das Kalifat heilt mit Heilkunst 3 statt 2 Leben, die Grenzritter lösen sich ohne Hieb aus dem Nahkampf, die Häuser der Weisheit haben 1 Leben mehr, und das Collegium Ballisticum ist nicht mehr langsamer. Die Fäulnis der Legion des Beelzebub wirkt eine Aktivierung statt zwei, der Schwefelwerfer der Legion des Baphomet legt normalen Dunst, und der Zirkelmagister reicht 4 statt 5 Felder.'],
   ['Vier neue Rubriken', 'Die Kirche, das Kalifat, der Freistaat der Wissenschaft und die Häretiker und Dämonen ersetzen die bisherigen Rubriken. Jede hat drei Banden, eigene Kämpfer, eigene Ausrüstung und eine neue Geschichte um den Schlund in den Karpaten. Alle Spielstände beginnen von vorn.'],
   ['Anprobe', 'Beim Waffenhändler trägt dein Kämpfer ein Teil schon, sobald du mit der Maus darüberfährst, und oben steht, was es ändert. Beim Anwerben stellst du die Ausrüstung je Platz zusammen, siehst sie an der Figur und bezahlst alles auf einmal.'],
   ['Blutsteine sind selten', 'Ein Feldzug beginnt ohne Blutsteine. Es gibt sie für Ruf-Stufen, erfüllte Aufträge, Elite und Endgegner, und jeder kommt mit seinem eigenen Moment.'],

@@ -396,7 +396,12 @@ export class Buehne {
   steuerung(an) { this.steuerAn = an; this.zeiger?.clear(); this.geste = null; this.gezogen = false; }
   klickGesperrt() { const g = this.gezogen; this.gezogen = false; return g; }
   ziehtGerade() { return !!this.geste?.aktiv; }
-  ansichtZuruecksetzen(sofort = false) { this.ansichtSoll = ANSICHT0(); if (sofort) { this.ansicht = ANSICHT0(); this.layout(); } }
+  // Zurück zur Grundansicht, dabei auf dem kürzesten Weg zurückdrehen statt alle Umdrehungen zurückzuspulen
+  ansichtZuruecksetzen(sofort = false) {
+    if (sofort) { this.ansichtSoll = ANSICHT0(); this.ansicht = ANSICHT0(); this.layout(); return; }
+    const u = Math.PI * 2, voll = Math.round(this.ansicht.dreh / u) * u;
+    this.ansichtSoll = { ...ANSICHT0(), dreh: voll };
+  }
   ansichtDrehen(w) { this.ansichtSoll.dreh += w; }
   ansichtNeigen(w) { this.ansichtSoll.neig += w; this.ansichtBegrenzen(this.ansichtSoll); }
   ansichtZoom(f) { const [x, y] = this.fokusPunkt || [this.b / 2, this.h / 2]; this.zoomUm(x, y, f); }

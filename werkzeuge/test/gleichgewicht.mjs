@@ -1,6 +1,7 @@
 // Gleichgewicht prüfen: Jede Unterrubrik kämpft gegen jede einer anderen Oberrubrik, beide Seiten getauscht,
 // über alle Aufträge. Läuft parallel auf mehreren Kernen und zeigt Siegquote mit Unsicherheit, je Auftrag und je Gegner.
-// Aufruf: node werkzeuge/test/gleichgewicht.mjs [je Paarung, Standard 8] [Budget, Standard 900] [--json datei] [--seed n]
+// Aufruf: node werkzeuge/test/gleichgewicht.mjs [je Paarung, Standard 8] [Budget, Standard 900] [--json datei] [--seed n] [--fokus a,b]
+// --fokus: nur Gefechte, an denen eine dieser Unterrubriken beteiligt ist (schneller beim Nachjustieren)
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
@@ -10,11 +11,11 @@ const AUFTRAEGE = ['front', 'stellung', 'bergung', 'front'];
 if (isMainThread) {
   const arg = process.argv.slice(2), opt = (n, d) => { const i = arg.indexOf(n); return i >= 0 ? arg[i + 1] : d; };
   const frei = arg.filter((a, i) => !a.startsWith('--') && !(i > 0 && arg[i - 1].startsWith('--')));
-  const JE = +(frei[0] || 8), BUDGET = +(frei[1] || 900), SEED = +opt('--seed', 1), JSON_AUS = opt('--json', null);
+  const JE = +(frei[0] || 8), BUDGET = +(frei[1] || 900), SEED = +opt('--seed', 1), JSON_AUS = opt('--json', null), FOKUS = opt('--fokus', '').split(',').filter(Boolean);
   const { UNTER, OBER_REIHE } = await import('../../js/welt.js');
   const unter = Object.keys(UNTER);
   const spiele = [];
-  for (const a of unter) for (const b of unter) if (UNTER[a].ober !== UNTER[b].ober) for (let i = 0; i < JE; i++) spiele.push({ a, b, i, mission: AUFTRAEGE[i % AUFTRAEGE.length], seed: SEED * 100003 + spiele.length * 7919 + 13 });
+  for (const a of unter) for (const b of unter) if (UNTER[a].ober !== UNTER[b].ober && (!FOKUS.length || FOKUS.includes(a) || FOKUS.includes(b))) for (let i = 0; i < JE; i++) spiele.push({ a, b, i, mission: AUFTRAEGE[i % AUFTRAEGE.length], seed: SEED * 100003 + spiele.length * 7919 + 13 });
   const n = Math.max(1, Math.min(availableParallelism() - 1, 8)), teile = Array.from({ length: n }, (_, k) => spiele.filter((_, j) => j % n === k));
   const start = Date.now();
   const ergebnisse = (await Promise.all(teile.map(t => new Promise((ok, nein) => {
@@ -37,7 +38,7 @@ if (isMainThread) {
   console.log(`Je Gefecht Ø ${(akt / N).toFixed(0)} Aktivierungen, ${(rennen / N).toFixed(1)} mal gerannt, ${(hiebe / N).toFixed(1)} Hiebe beim Loslösen`);
   console.log('\nUnterrubrik     Sieg   ±95%   ' + OBER_REIHE.map(o => ('gg ' + o).padEnd(13)).join('') + AUFTRAEGE.slice(0, 3).map(m => m.padEnd(10)).join(''));
   const zeilen = [];
-  for (const o of OBER_REIHE) for (const u of unter.filter(x => UNTER[x].ober === o)) {
+  for (const o of OBER_REIHE) for (const u of unter.filter(x => UNTER[x].ober === o && (!FOKUS.length || FOKUS.includes(x)))) {
     const x = st[u], q = x.s / x.n, ci = 1.96 * Math.sqrt(q * (1 - q) / x.n);
     const go = OBER_REIHE.map(ob => { const y = gegenOber[u + '>' + ob]; return (y ? pz(y.s / y.n) : '  - ').padEnd(13); }).join('');
     const mi = AUFTRAEGE.slice(0, 3).map(m => { const y = mission[u + '>' + m]; return (y ? pz(y.s / y.n) : '  - ').padEnd(10); }).join('');

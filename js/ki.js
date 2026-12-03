@@ -81,7 +81,7 @@ function wegeVon(g, f, darfLaufen) {
 }
 // Strafe fürs Loslösen aus dem Nahkampf
 function loslösStrafe(g, f, weg) {
-  if (weg.length < 2) return 0;
+  if (weg.length < 2 || f.unter === 'grenzritter') return 0;
   const neben = g.feinde(f).filter(e => abstand(e.c, e.r, f.c, f.r) === 1);
   return neben.filter(e => abstand(e.c, e.r, weg[weg.length - 1][0], weg[weg.length - 1][1]) > 1).length * 1.8;
 }

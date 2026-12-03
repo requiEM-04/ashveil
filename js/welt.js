@@ -12,7 +12,7 @@ export const OBER = {
   kalifat: {
     name: 'Das Kalifat', jahr: null, farbe: '#B08A4E',
     text: 'Das Kalifat ist kein einheitlicher Gegner der Kirche, sondern eine eigene Macht im selben Krieg. Seine Gelehrten, Richter und Feldherren streiten darüber, ob die übernatürlichen Feinde als Prüfung, Verführung oder sichtbare Gefahr zu verstehen sind. Manche schließen Bündnisse mit christlichen Mächten, andere verteidigen ihre Grenzen allein.',
-    regel: { name: 'Heilkunst', text: 'Wer höchstens noch halbes Leben hat, heilt zu Beginn seiner Aktivierung 2 Leben. Nach dem Kampf würfeln ihre Verwundeten mit +2.' },
+    regel: { name: 'Heilkunst', text: 'Wer höchstens noch halbes Leben hat, heilt zu Beginn seiner Aktivierung 3 Leben. Nach dem Kampf würfeln ihre Verwundeten mit +2.' },
   },
   freistaat: {
     name: 'Der Freistaat der Wissenschaft', jahr: null, farbe: '#7E8DA6',
@@ -51,13 +51,13 @@ export const UNTER = {
   grenzritter: {
     ober: 'kalifat', name: 'Die Grenzritter', akzent: '#7A2A22',
     text: 'Bewegliche Reiter und Grenztruppen, die Pässe, Karawanenwege und heilige Stätten sichern. Sie schlagen schnell zu und ziehen sich zurück, bevor eine größere Streitmacht sie einkreisen kann.',
-    regel: { name: 'Zuschlagen und verschwinden', text: 'Alle +2 Bewegung, +1 Nahkampf und +1 Leben.' },
+    regel: { name: 'Zuschlagen und verschwinden', text: 'Alle +2 Bewegung, +1 Nahkampf und +1 Leben. Lösen sich ohne Hieb aus dem Nahkampf, auch beim Laufen.' },
     tausch: { schuetze: 'reiterschuetze' },
   },
   weisheit: {
     ober: 'kalifat', name: 'Die Häuser der Weisheit', akzent: '#2F5A5A',
     text: 'Gelehrte, Heiler und Übersetzer, die Berichte über Dämonen, Besessenheit und verdorbenes Blut sammeln. Sie unterstützen Armeen mit Wissen, Medizin und Schutzzeichen, geraten aber mit denen in Konflikt, die jedes Studium des Verbotenen untersagen wollen.',
-    regel: { name: 'Schutzzeichen', text: 'Alle +1 Wille. Immun gegen Höllendunst und Fäulnis.' },
+    regel: { name: 'Schutzzeichen', text: 'Alle +1 Wille und +1 Leben. Immun gegen Höllendunst und Fäulnis.' },
     tausch: { mystiker: 'uebersetzer' },
   },
   waqf: {
@@ -76,7 +76,7 @@ export const UNTER = {
   ballisticum: {
     ober: 'freistaat', name: 'Collegium Ballisticum', akzent: '#8A4A22',
     text: 'Artilleristen, Waffenschmiede und Erfinder, die neue Geschütze, Sprengstoffe und Belagerungsmaschinen entwickeln. Sie sehen jede dämonische Kreatur als Problem, das sich beobachten und mit der richtigen Waffe lösen lässt.',
-    regel: { name: 'Brandgeschosse', text: 'Fernkampftreffer setzen kurz in Brand. Alle −1 Bewegung. Selbst immun gegen Brand.' },
+    regel: { name: 'Brandgeschosse', text: 'Fernkampftreffer setzen kurz in Brand. Selbst immun gegen Brand.' },
     tausch: { schuetze: 'kanonier' },
   },
   recuperatoren: {
@@ -89,7 +89,7 @@ export const UNTER = {
   beelzebub: {
     ober: 'haeretiker', name: 'Legion des Beelzebub', akzent: '#7A7A2A',
     text: 'Die Fliegenkrone. Sie verdirbt Nahrung, Wasser und Gemeinschaften, bis Menschen ihre Nachbarn als Ursache des Elends verfolgen.',
-    regel: { name: 'Fäulnis', text: 'Ihre Treffer verbreiten Fäulnis: 1 Schaden bei den nächsten 2 Aktivierungen. Selbst immun dagegen.' },
+    regel: { name: 'Fäulnis', text: 'Ihre Treffer verbreiten Fäulnis: 1 Schaden bei der nächsten Aktivierung. Selbst immun dagegen.' },
     tausch: { schuetze: 'brunnenvergifter' },
   },
   lilith: {
@@ -263,7 +263,7 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'F_Witch', teile: { Head: 'F_Medieval' }, farben: { Purple: 'akzent', Brown2: 'leder', DarkBrown: 'stoff', Brown: 'stoff2' }, ohne: ['White'], kopf: ['schleier'], koerper: [['umhang', { rolle: 'akzent' }]] },
     'Verspricht jedem Ausgestoßenen, dass er nie wieder um etwas bitten muss. Hält das Versprechen.', { nur: 'lilith' }),
   c('zirkelmagister', 'Zirkelmagister', 'haeretiker', 'mystiker', W(4, 1, 2, 0, 10, 4), 105, { fern: 'pistole', zweit: 'klemmbrett' },
-    { name: 'Versuchsreihe', art: 'gas_feld', ziel: 'feld', rw: 5, wahl: true, text: 'Höllendunst nach Wahl auf ein Feld in 5 Feldern und alle daneben.' },
+    { name: 'Versuchsreihe', art: 'gas_feld', ziel: 'feld', rw: 4, wahl: true, text: 'Höllendunst nach Wahl auf ein Feld in 4 Feldern und alle daneben.' },
     { basis: 'Suit', teile: { Head: 'Worker', Legs: 'King', Feet: 'King' }, farben: { Suit: 'stoff', Tie: 'dunkel', White: 'stoff2' }, ohne: ['Worker_Yellow'], kopf: ['augenschatten'], koerper: [['mantel', { laenge: 0.75, rolle: 'akzent' }]] },
     'War einmal Professor im Freistaat. Hat dort gelernt, dass man alles messen kann, und im Zirkel, was es kostet.', { nur: 'baphomet' }),
 ]);

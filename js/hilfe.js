@@ -65,7 +65,7 @@ export function aktionInfo(g, f, id) {
   const vz = v => (v >= 0 ? '+' : '−') + Math.abs(v);
   const fa = f.def.faehigkeit, hilfs = AUSRUESTUNG[f.ausr.hilfs];
   switch (id) {
-    case 'bewegen': return { text: `Bis zu ${bew} Felder weit. Danach bleibt die Aktion frei.`, grund: z.bewegt ? (z.gerannt ? 'Die Figur ist schon gerannt.' : 'Die Figur ist schon gelaufen.') : '' };
+    case 'bewegen': return { text: `Bis zu ${bew} Felder weit. Danach bleibt die Aktion frei.${f.unter === 'grenzritter' ? ' Grenzritter lösen sich ohne Hieb aus dem Nahkampf.' : ''}`, grund: z.bewegt ? (z.gerannt ? 'Die Figur ist schon gerannt.' : 'Die Figur ist schon gelaufen.') : '' };
     case 'rennen': return { text: `Bis zu ${g.rennWeite(f)} Felder weit, und aus dem Nahkampf ohne Hieb. Geht nur als erster Zug und beendet ihn.`, grund: z.bewegt || z.aktion ? 'Nur als erster und einziger Zug der Figur.' : '' };
     case 'nah': return { text: `Angriff auf einen Gegner direkt neben dir: 2W6 ${vz(f.w.nah)}, nötig 7. ${nah.name}, ${nah.schaden ?? 2} Schaden. Nach mindestens 2 Feldern Laufen: Sturmangriff mit einem Bonuswürfel.`, grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.nahZiele(f).length ? 'Kein Gegner direkt neben dir.' : '' };
     case 'fern': return { text: fern ? `Schuss auf einen Gegner in Sicht und bis ${fern.rw} Felder weit: 2W6 ${vz(f.w.fern)}, nötig 7. ${fern.name}, ${fern.schaden ?? 2} Schaden. Deckung gibt einen Strafwürfel.` : 'Diese Figur hat keine Schusswaffe.', grund: !fern ? 'Keine Schusswaffe.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.fernZiele(f).length ? 'Kein Gegner in Sicht und Reichweite.' : '' };
