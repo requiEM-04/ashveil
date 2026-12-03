@@ -1,11 +1,11 @@
 // Der Lagerplatz: die eigene Bande rund ums Feuer, daneben der Wagen des Händlers.
 // Jeder Kämpfer steht auf seinem Platz, freie Plätze zeigen ein Plus zum Anwerben. Fährt der Zeiger über den Wagen
 // oder einen Kämpfer, bekommt er einen Umriss im Irrlicht-Grün; ein Klick öffnet den Händler oder die Ausrüstung.
-import * as T from '../vendor/drei.js?v=2.6.0';
-import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.6.0';
-import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.6.0';
-import { glut } from './ruestung.js?v=2.6.0';
-import { statischBacken } from './backen.js?v=2.6.0';
+import * as T from '../vendor/drei.js?v=2.6.1';
+import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.6.1';
+import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.6.1';
+import { glut } from './ruestung.js?v=2.6.1';
+import { statischBacken } from './backen.js?v=2.6.1';
 
 // Plätze im Halbkreis hinter dem Feuer: die ersten in der Mitte, dann nach außen. 7 und 8 nur für ältere Spielstände.
 const WINKEL = [-15, 15, -43, 43, -70, 70, -97, 97];
@@ -629,7 +629,7 @@ export class Lagerplatz {
       } else {
         // Schilder wachsen und schrumpfen mit der Figur, damit sie sich bei kleinem Bild nicht überdecken
         const p = proj(fuss.clone().add(V(0, -0.05, 0.35))), o = proj(fuss.clone().add(V(0, 1.85, 0.35)));
-        const s = Math.min(1.05, Math.max(0.7, (p.y - o.y) / 290));
+        const s = Math.min(1.05, Math.max(0.7, (p.y - o.y) / 235));
         el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, 0) scale(${s.toFixed(3)})`;
       }
     }

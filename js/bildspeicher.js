@@ -1,6 +1,6 @@
 // Gerenderte Bilder (Porträts, Ausrüstung) bleiben im Browser gespeichert, auch nach dem Neuladen.
 // Je Spielversion ein eigener Satz: nach einem Update wird neu gerendert, alte Einträge fliegen raus.
-import { VERSION } from './config.js?v=2.6.0';
+import { VERSION } from './config.js?v=2.6.1';
 
 let db = null;
 function oeffnen() {
