@@ -1,6 +1,6 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.4.1';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.1';
+import { AUFTRAEGE } from './ruf.js?v=2.4.2';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.2';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,10 +43,21 @@ export function itemText(id) {
 export const platzName = p => PLATZ_NAME[p] || p;
 
 // ---------- Dialoge ----------
+// Fenster, die ein Klick daneben schließt: nur solche ohne wichtige Entscheidung (Einstellungen, Patchnotes, Regeln, Ruf, Kauf, Pause)
+const DANEBEN_ZU = new Set(['d-einstellungen', 'd-neues', 'd-anleitung', 'd-ruf', 'd-kauf', 'd-pause']);
 // Fenster öffnen ohne vorausgewählten Knopf: der Fokus liegt auf dem Fenster selbst
 function oeffnen(d) {
   d.showModal();
   d.tabIndex = -1; d.focus({ preventScroll: true });
+  if (DANEBEN_ZU.has(d.id) && !d.dataset.danebenZu) {
+    d.dataset.danebenZu = '1';
+    // Ein Klick auf den abgedunkelten Rand landet beim Fenster selbst, aber außerhalb seines Rahmens
+    d.addEventListener('pointerdown', e => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+  }
 }
 export function dialogAuf(d) {
   if (!d.open) oeffnen(d);

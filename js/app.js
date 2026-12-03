@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.1';
-import * as server from './server.js?v=2.4.1';
-import { Buehne } from './zeichnen.js?v=2.4.1';
-import { UNTER } from './welt.js?v=2.4.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.1';
-import { laden, Speicher } from './speicher.js?v=2.4.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.1';
-import * as Lager from './lager.js?v=2.4.1';
-import * as Kampf from './kampfui.js?v=2.4.1';
-import { weltZeigen } from './lore.js?v=2.4.1';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.1';
+import { VERSION } from './config.js?v=2.4.2';
+import * as server from './server.js?v=2.4.2';
+import { Buehne } from './zeichnen.js?v=2.4.2';
+import { UNTER } from './welt.js?v=2.4.2';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.2';
+import { laden, Speicher } from './speicher.js?v=2.4.2';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.2';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.2';
+import * as Lager from './lager.js?v=2.4.2';
+import * as Kampf from './kampfui.js?v=2.4.2';
+import { weltZeigen } from './lore.js?v=2.4.2';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.2';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -188,6 +188,8 @@ document.querySelectorAll('#s-menue .befehl').forEach(b => {
   b.addEventListener('mouseenter', () => waehle(b));
   b.addEventListener('focus', () => waehle(b));
 });
+// Nichts lässt sich per Doppelklick oder Ziehen markieren, außer in Eingabefeldern
+addEventListener('selectstart', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 // Die Tab-Taste springt nicht durch Knöpfe und Felder. Nur in Formularen mit Eingabefeldern,
 // etwa beim Anmelden, darf sie von Feld zu Feld gehen.
 addEventListener('keydown', e => {
@@ -196,14 +198,20 @@ addEventListener('keydown', e => {
   if (form && form.querySelector('input, textarea, select')) return;
   e.preventDefault();
 }, true);
-// Pfeiltasten wählen, W/N/K/R springen direkt zu den Punkten
-const KUERZEL = { w: 'm-weiter', n: 'm-neu', k: 'm-welt', r: 'm-anleitung' };
+// Pfeiltasten oder W/S wählen, Enter oder Leertaste öffnen, N/K/R springen direkt zu den Punkten
+const KUERZEL = { n: 'm-neu', k: 'm-welt', r: 'm-anleitung' };
 addEventListener('keydown', e => {
   if (schirm !== 'menue' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    const liste = befehle(), i = liste.indexOf(document.activeElement);
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'w' || k === 's') {
+    const liste = befehle(), i = liste.indexOf(document.activeElement), runter = k === 'ArrowDown' || k === 's';
     e.preventDefault();
-    waehle(liste[(i + (e.key === 'ArrowDown' ? 1 : -1) + liste.length) % liste.length]);
+    waehle(liste[(i + (runter ? 1 : -1) + liste.length) % liste.length]);
+    return;
+  }
+  if (k === 'Enter' || k === ' ') {
+    const b = document.activeElement?.closest?.('#s-menue .befehl') || befehle().find(x => x.classList.contains('an'));
+    if (b) { e.preventDefault(); b.click(); }
     return;
   }
   let b = $(KUERZEL[e.key.toLowerCase()]);
@@ -255,11 +263,16 @@ function rufZeigen() {
   const pfad = d.querySelector('.ruf-pfad'), jetzt = d.querySelector('.rp-stufe.jetzt');
   if (pfad && jetzt) pfad.scrollLeft = jetzt.offsetLeft - pfad.clientWidth / 2 + 40;
 }
+// Abmelden: sofort zur Anmeldeseite (Reiter „Anmelden“, Passwort leer), Speichern und Abmelden laufen danach
 async function abmelden() {
-  if (speicher && stand) await speicher.sichern(stand, true);
-  if (!ich?.gast) await server.abmelden();
+  const sp = speicher, st = stand, gast = ich?.gast;
   ich = null; stand = null; speicher = null;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  document.querySelector('.umschalter-knopf[data-modus="anmelden"]')?.click();
+  const f = $('anmelde-form'); if (f) { f.passwort.value = ''; $('anmelde-fehler').textContent = ''; }
   zeige('start');
+  try { if (sp && st) await Promise.race([sp.sichern(st, true), new Promise(r => setTimeout(r, 5000))]); } catch { /* lokal ist gesichert */ }
+  if (!gast) await server.abmelden();
 }
 $('w-zurueck').onclick = () => zeige('menue');
 
@@ -332,39 +345,60 @@ function einstellungenZeigen() {
 }
 
 // ---------- Neu in dieser Version ----------
-const NEUES = [
-  ['Klarere Weltkarte', 'Auf der Karte des Niemandslands sind die vier Mächte die größten Schilder, die Orte sind Punkte mit kleinem Schild daneben, und nichts liegt mehr übereinander, auch auf dem Handy nicht.'],
-  ['Ruhigere Fenster', 'Fenster öffnen sich ohne vorausgewählten Knopf, und die Tab-Taste springt nicht mehr durch die Knöpfe. Meldungen erscheinen auch über offenen Fenstern, und „Von vorn“ bei den Hinweisen zeigt, dass es geklappt hat.'],
-  ['Ein ruhiges Hauptmenü', 'Hinter dem Menü liegt jetzt die Karte des Niemandslands, und das Licht des Schlunds leuchtet durch den Nebel. Weiterspielen zeigt das Banner deiner Bande, Akt und Lage. Mit W, N, K und R springst du direkt zu den Menüpunkten.'],
-  ['Eckige Oberfläche', 'Tafeln, Knöpfe und Felder haben keine runden Ecken mehr. Statt harter Rahmen tragen sie feine Lichtkanten.'],
-  ['Gefecht übersichtlicher', 'Figuren lassen sich am ganzen Körper anwählen, die gewählte trägt einen hellen Ring und einen Pfeil. Die Karte lässt sich drehen, schieben und zoomen. Ein Klick auf ein Feld erklärt Gelände, Deckung und Gas, jeder Knopf sagt, was er tut, und links stehen alle Züge der Figur mit Würfeln und Schaden.'],
-  ['Rennen neu', 'Rennen reicht doppelt so weit wie Laufen, ist aber der ganze Zug. Wer aus dem Nahkampf wegrennt, kassiert keinen Hieb.'],
-  ['Hinweise im ersten Gefecht', 'Im ersten Gefecht erklären kurze Hinweise Aufstellung, Auftrag, Gelände und Angriff. In den Einstellungen lassen sie sich ab- und wieder anschalten.'],
-  ['Ausgeglichener', 'Das Kalifat heilt mit Heilkunst 3 statt 2 Leben, die Grenzritter lösen sich ohne Hieb aus dem Nahkampf, die Häuser der Weisheit haben 1 Leben mehr, und das Collegium Ballisticum ist nicht mehr langsamer. Die Fäulnis der Legion des Beelzebub wirkt eine Aktivierung statt zwei, der Schwefelwerfer der Legion des Baphomet legt normalen Dunst, und der Zirkelmagister reicht 4 statt 5 Felder.'],
-  ['Vier neue Rubriken', 'Die Kirche, das Kalifat, der Freistaat der Wissenschaft und die Häretiker und Dämonen ersetzen die bisherigen Rubriken. Jede hat drei Banden, eigene Kämpfer, eigene Ausrüstung und eine neue Geschichte um den Schlund in den Karpaten. Alle Spielstände beginnen von vorn.'],
-  ['Anprobe', 'Beim Waffenhändler trägt dein Kämpfer ein Teil schon, sobald du mit der Maus darüberfährst, und oben steht, was es ändert. Beim Anwerben stellst du die Ausrüstung je Platz zusammen, siehst sie an der Figur und bezahlst alles auf einmal.'],
-  ['Blutsteine sind selten', 'Ein Feldzug beginnt ohne Blutsteine. Es gibt sie für Ruf-Stufen, erfüllte Aufträge, Elite und Endgegner, und jeder kommt mit seinem eigenen Moment.'],
-  ['Ruf als Pfad', 'Die Ruf-Stufen liegen jetzt auf einem Pfad mit Meilensteinen, und oben steht, was als Nächstes kommt.'],
-  ['Anwerben mit Überblick', 'Beim Anwerben siehst du, welche Rollen deine Bande schon hat und welche noch fehlen. Der erste Kämpfer kommt ohne Ausrüstungsvorschlag, die kaufst du im Lager.'],
-  ['Figuren', 'Gasmasken sitzen jetzt am Gesicht, mit Augengläsern, Filter und Riemen. Mäntel und Umhänge liegen am Körper an, Klemmbretter und Bücher stecken unter dem Arm, Spitzhacken und Äxte hängen in Ruhe nach unten, und Ruß sitzt auf der Haut.'],
-  ['Zurück und Esc', 'Die Zurück-Taste des Browsers und der Maus geht jetzt einen Schritt im Spiel zurück oder schließt das offene Fenster. Esc öffnet die Einstellungen, im Feldzug und im Kampf das Pausenmenü.'],
-  ['Figuren nachgebessert', 'Kreuzriemen liegen eng am Körper, Narben und Nähte sitzen auf der Haut statt in der Luft, und die Kittel fallen sauber vor die Beine.'],
-  ['Frontlinie', 'Normale Gefechte drehen sich jetzt um die Front: drei Abschnitte, und wer am Rundenende an der Front stärker ist, schiebt sie vor. Das Gebiet ist eingefärbt, die Grenze sieht man auf dem Feld. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt.'],
-  ['Ruf und Meilensteine', 'Im Hauptmenü steht jetzt deine Ruf-Stufe. Ruf gibt es für jedes Gefecht, jede Stufe bringt Blutsteine, jede fünfte einen Titel.'],
-  ['Aufträge', 'Jeder Akt bringt drei Aufträge, etwa einen Durchbruch oder ein Gefecht ohne Verluste. Erfüllte Aufträge bringen Blutsteine und Ruf.'],
-  ['Kisten statt Blutsteine', 'Bei der Bergung liegen jetzt Nachschubkisten im Schlamm, die Taler bringen. Feldzeichen gibt es als eigene Orte auf der Karte.'],
-  ['Schießen und Springen', 'Schützen legen jetzt an und feuern aus der Laufmündung, mit Pulverdampf und Einschlag. Über Grabenwände und Sandsäcke wird gesprungen statt hindurchgelaufen.'],
-  ['Banner und Geschichten', 'Jede Rubrik hat ein Banner, und ihre Geschichten erzählen jetzt von echten Ereignissen: Leuthen, die Pestmauer, die Beresina, der Bergarbeiterstreik von 1889 und Ypern. Im Niemandsland gibt es eine Chronik.'],
-  ['Ruhige Oberfläche', 'Texte lassen sich nicht mehr markieren, und das Rechtsklick-Menü bleibt im Spiel aus.'],
-  ['Ein neues Spiel', 'Will-o\'-the-Wisp ist jetzt ein rundenbasiertes Bandenspiel im Niemandsland zwischen 1700 und 1930. Alte Spielstände beginnen von vorn.'],
-  ['Vier Rubriken, zwölf Banden', 'Das Regiment der Stillen Trommel, die Feldscher von St. Lazarus, Hallgrund & Söhne und der Gelbe Atem, jede mit drei Banden, eigener Geschichte und eigenen Regeln.'],
-  ['Zug um Zug', 'Beide Seiten aktivieren abwechselnd je eine Figur: laufen und eine Aktion. Geworfen wird mit 2W6, die Trefferchance steht vor jedem Angriff da.'],
-  ['Feldzug mit Lager', 'Drei Akte über die Karte des Niemandslands, dazwischen Lager, Händler, Lazarett und Ereignisse. Gefallene bleiben gefallen, Verwundete tragen Narben.'],
-  ['Ausrüstung', 'Waffen, Rüstungen, Helme und Hilfsmittel kaufst du im Lager, und man sieht sie an den Figuren.'],
+// Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
+const PATCHNOTES = [
+  { version: '2.4.2', datum: '03.12.2026', punkte: [
+    ['Patchnotes', 'Version und Patchnotes stehen jetzt unten links, unter deiner Ruf-Stufe. Jede Version hat ihren eigenen Abschnitt.'],
+    ['Abmelden', 'Nach dem Abmelden landest du sofort wieder auf der Anmeldeseite, mit leerem Passwortfeld.'],
+    ['Menü mit W und S', 'Im Hauptmenü wählst du mit W und S oder den Pfeiltasten und öffnest mit Enter oder der Leertaste. Die Tastenhilfe unten rechts ist weg.'],
+    ['Fenster schließen per Klick daneben', 'Einstellungen, Patchnotes, Regeln, Ruf, Kauf und Pause schließen sich, wenn du daneben klickst. Fenster mit wichtigen Entscheidungen bleiben offen.'],
+    ['Nichts mehr markierbar', 'Ein Doppelklick markiert keine Texte oder Knöpfe mehr, auch nicht in Fenstern.'],
+    ['Luftigere Weltkarte', 'Die Orte um den Schlund liegen weiter auseinander, und ihre Schilder zeigen nach außen.'],
+  ] },
+  { version: '2.4.1', datum: '03.12.2026', punkte: [
+    ['Klarere Weltkarte', 'Auf der Karte des Niemandslands sind die vier Mächte die größten Schilder, die Orte sind Punkte mit kleinem Schild daneben, und nichts liegt mehr übereinander, auch auf dem Handy nicht.'],
+    ['Ruhigere Fenster', 'Fenster öffnen sich ohne vorausgewählten Knopf, und die Tab-Taste springt nicht mehr durch die Knöpfe. Meldungen erscheinen auch über offenen Fenstern, und „Von vorn“ bei den Hinweisen zeigt, dass es geklappt hat.'],
+  ] },
+  { version: '2.4.0', datum: '03.12.2026', punkte: [
+    ['Ein ruhiges Hauptmenü', 'Hinter dem Menü liegt jetzt die Karte des Niemandslands, und das Licht des Schlunds leuchtet durch den Nebel. Weiterspielen zeigt das Banner deiner Bande, Akt und Lage. Mit W, N, K und R springst du direkt zu den Menüpunkten.'],
+    ['Eckige Oberfläche', 'Tafeln, Knöpfe und Felder haben keine runden Ecken mehr. Statt harter Rahmen tragen sie feine Lichtkanten.'],
+    ['Gefecht übersichtlicher', 'Figuren lassen sich am ganzen Körper anwählen, die gewählte trägt einen hellen Ring und einen Pfeil. Die Karte lässt sich drehen, schieben und zoomen. Ein Klick auf ein Feld erklärt Gelände, Deckung und Gas, jeder Knopf sagt, was er tut, und links stehen alle Züge der Figur mit Würfeln und Schaden.'],
+    ['Rennen neu', 'Rennen reicht doppelt so weit wie Laufen, ist aber der ganze Zug. Wer aus dem Nahkampf wegrennt, kassiert keinen Hieb.'],
+    ['Hinweise im ersten Gefecht', 'Im ersten Gefecht erklären kurze Hinweise Aufstellung, Auftrag, Gelände und Angriff. In den Einstellungen lassen sie sich ab- und wieder anschalten.'],
+    ['Ausgeglichener', 'Das Kalifat heilt mit Heilkunst 3 statt 2 Leben, die Grenzritter lösen sich ohne Hieb aus dem Nahkampf, die Häuser der Weisheit haben 1 Leben mehr, und das Collegium Ballisticum ist nicht mehr langsamer. Die Fäulnis der Legion des Beelzebub wirkt eine Aktivierung statt zwei, der Schwefelwerfer der Legion des Baphomet legt normalen Dunst, und der Zirkelmagister reicht 4 statt 5 Felder.'],
+    ['Frontlinie auf dem Gelände', 'Rand und Farbe der Gebiete liegen auf dem Boden, auf Hügeln und an Gräben steht nichts mehr ab.'],
+  ] },
+  { version: '2.3.0', datum: '02.12.2026', punkte: [
+    ['Vier neue Rubriken', 'Die Kirche, das Kalifat, der Freistaat der Wissenschaft und die Häretiker und Dämonen ersetzen die bisherigen Rubriken. Jede hat drei Banden, eigene Kämpfer, eigene Ausrüstung und eine neue Geschichte um den Schlund in den Karpaten. Alle Spielstände beginnen von vorn.'],
+    ['Anprobe', 'Beim Waffenhändler trägt dein Kämpfer ein Teil schon, sobald du mit der Maus darüberfährst, und oben steht, was es ändert. Beim Anwerben stellst du die Ausrüstung je Platz zusammen, siehst sie an der Figur und bezahlst alles auf einmal.'],
+    ['Blutsteine sind selten', 'Ein Feldzug beginnt ohne Blutsteine. Es gibt sie für Ruf-Stufen, erfüllte Aufträge, Elite und Endgegner, und jeder kommt mit seinem eigenen Moment.'],
+    ['Ruf als Pfad', 'Die Ruf-Stufen liegen jetzt auf einem Pfad mit Meilensteinen, und oben steht, was als Nächstes kommt.'],
+    ['Anwerben mit Überblick', 'Beim Anwerben siehst du, welche Rollen deine Bande schon hat und welche noch fehlen. Der erste Kämpfer kommt ohne Ausrüstungsvorschlag, die kaufst du im Lager.'],
+    ['Figuren', 'Gasmasken sitzen jetzt am Gesicht, mit Augengläsern, Filter und Riemen. Mäntel und Umhänge liegen am Körper an, Klemmbretter und Bücher stecken unter dem Arm, Spitzhacken und Äxte hängen in Ruhe nach unten, und Ruß sitzt auf der Haut.'],
+  ] },
+  { version: '2.0 bis 2.2', datum: '', punkte: [
+    ['Zurück und Esc', 'Die Zurück-Taste des Browsers und der Maus geht jetzt einen Schritt im Spiel zurück oder schließt das offene Fenster. Esc öffnet die Einstellungen, im Feldzug und im Kampf das Pausenmenü.'],
+    ['Figuren nachgebessert', 'Kreuzriemen liegen eng am Körper, Narben und Nähte sitzen auf der Haut statt in der Luft, und die Kittel fallen sauber vor die Beine.'],
+    ['Frontlinie', 'Normale Gefechte drehen sich jetzt um die Front: drei Abschnitte, und wer am Rundenende an der Front stärker ist, schiebt sie vor. Das Gebiet ist eingefärbt, die Grenze sieht man auf dem Feld. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt.'],
+    ['Ruf und Meilensteine', 'Im Hauptmenü steht jetzt deine Ruf-Stufe. Ruf gibt es für jedes Gefecht, jede Stufe bringt Blutsteine, jede fünfte einen Titel.'],
+    ['Aufträge', 'Jeder Akt bringt drei Aufträge, etwa einen Durchbruch oder ein Gefecht ohne Verluste. Erfüllte Aufträge bringen Blutsteine und Ruf.'],
+    ['Kisten statt Blutsteine', 'Bei der Bergung liegen jetzt Nachschubkisten im Schlamm, die Taler bringen. Feldzeichen gibt es als eigene Orte auf der Karte.'],
+    ['Schießen und Springen', 'Schützen legen jetzt an und feuern aus der Laufmündung, mit Pulverdampf und Einschlag. Über Grabenwände und Sandsäcke wird gesprungen statt hindurchgelaufen.'],
+    ['Banner und Geschichten', 'Jede Rubrik hat ein Banner, und ihre Geschichten erzählen jetzt von echten Ereignissen: Leuthen, die Pestmauer, die Beresina, der Bergarbeiterstreik von 1889 und Ypern. Im Niemandsland gibt es eine Chronik.'],
+    ['Ruhige Oberfläche', 'Texte lassen sich nicht mehr markieren, und das Rechtsklick-Menü bleibt im Spiel aus.'],
+    ['Ein neues Spiel', 'Will-o\'-the-Wisp ist jetzt ein rundenbasiertes Bandenspiel im Niemandsland zwischen 1700 und 1930. Alte Spielstände beginnen von vorn.'],
+    ['Vier Rubriken, zwölf Banden', 'Das Regiment der Stillen Trommel, die Feldscher von St. Lazarus, Hallgrund & Söhne und der Gelbe Atem, jede mit drei Banden, eigener Geschichte und eigenen Regeln.'],
+    ['Zug um Zug', 'Beide Seiten aktivieren abwechselnd je eine Figur: laufen und eine Aktion. Geworfen wird mit 2W6, die Trefferchance steht vor jedem Angriff da.'],
+    ['Feldzug mit Lager', 'Drei Akte über die Karte des Niemandslands, dazwischen Lager, Händler, Lazarett und Ereignisse. Gefallene bleiben gefallen, Verwundete tragen Narben.'],
+    ['Ausrüstung', 'Waffen, Rüstungen, Helme und Hilfsmittel kaufst du im Lager, und man sieht sie an den Figuren.'],
+  ] },
 ];
 function neuesZeigen() {
   const d = $('d-neues');
-  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Neu in ${esc(VERSION)}</h2><ul class="neues-liste">${NEUES.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ul><div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schön</button></div>`;
+  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Patchnotes</h2>
+    ${PATCHNOTES.map((p, i) => `<details class="patch-version"${i === 0 ? ' open' : ''}><summary><b>${esc(p.version)}</b>${p.datum ? `<span>${esc(p.datum)}</span>` : ''}${p.version === VERSION ? '<em>Aktuell</em>' : ''}</summary>
+      <ul class="neues-liste">${p.punkte.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ul></details>`).join('')}
+    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schön</button></div>`;
   dialogAuf(d);
 }
 
