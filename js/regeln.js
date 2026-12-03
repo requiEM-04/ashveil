@@ -1,8 +1,8 @@
 // Kampfregeln: Hexfeld mit Gelände, abwechselnde Aktivierung, Bewegen + eine Aktion, 2W6-Proben,
 // Schaden, Zustände, Gas und die Regeln der Rubriken. Alles deterministisch über einen Zufallsstand.
 // Die Oberfläche liest this.ereignisse und spielt sie ab.
-import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.7.1';
-import { zufall } from './hex.js?v=2.7.1';
+import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.7.2';
+import { zufall } from './hex.js?v=2.7.2';
 
 export const SPALTEN = 9, REIHEN = 10, ZIEL = 7;
 export const GELAENDE = {
@@ -226,7 +226,15 @@ export class Gefecht {
   stehend(team) { return this.figuren.filter(f => f.team === team && !f.nieder && f.c >= 0); }
   feinde(f) { return this.figuren.filter(g => g.team !== f.team && !g.nieder && g.c >= 0); }
   freunde(f) { return this.figuren.filter(g => g.team === f.team && !g.nieder && g.c >= 0 && g !== f); }
-  log(e) { this.ereignisse.push(e); }
+  log(e) {
+    this.ereignisse.push(e);
+    // Würfe der eigenen Bande fürs Profil zählen (Augen, Doppel-Sechs, Doppel-Eins, geschafft)
+    if (Array.isArray(e.w) && this.figuren[e.n]?.team === 'a') {
+      const s = this.wstat || (this.wstat = { augen: [0, 0, 0, 0, 0, 0], wuerfe: 0, krit: 0, patzer: 0, geschafft: 0 });
+      for (const v of e.w) s.augen[v - 1]++;
+      s.wuerfe++; if (e.krit) s.krit++; if (e.patzer) s.patzer++; if (e.erfolg) s.geschafft++;
+    }
+  }
 
   // ---------- Aufstellung ----------
   aufstellZone(team) { return team === 'a' ? [REIHEN - 2, REIHEN - 1] : [0, 1]; }

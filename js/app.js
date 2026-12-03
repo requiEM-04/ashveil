@@ -1,18 +1,19 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.7.1';
-import * as server from './server.js?v=2.7.1';
-import { Buehne, teileGespeichert } from './zeichnen.js?v=2.7.1';
-import { UNTER } from './welt.js?v=2.7.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.7.1';
-import { laden, Speicher } from './speicher.js?v=2.7.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.7.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.1';
-import * as Lager from './lager.js?v=2.7.1';
-import * as Kampf from './kampfui.js?v=2.7.1';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.1';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.1';
-import { spaeter } from './hintergrund.js?v=2.7.1';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.1';
+import { VERSION } from './config.js?v=2.7.2';
+import * as server from './server.js?v=2.7.2';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.2';
+import { UNTER } from './welt.js?v=2.7.2';
+import { gefechtAuswerten } from './feldzug.js?v=2.7.2';
+import { laden, Speicher } from './speicher.js?v=2.7.2';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.7.2';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.2';
+import * as Lager from './lager.js?v=2.7.2';
+import * as Kampf from './kampfui.js?v=2.7.2';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.2';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.2';
+import { spaeter } from './hintergrund.js?v=2.7.2';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.2';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.2';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -78,6 +79,7 @@ function gefechtEnde(g) {
   z.gefecht = null;
   stand.meta.gefechte++;
   if (bericht.sieg) stand.meta.gewonnen++;
+  try { statGefecht(stand.meta, z, g, bericht); } catch (e) { console.warn('[Wisp] Statistik', e); }
   ctx.speichern(true);
   Kampf.beenden();
   Lager.lagerZeigen();
@@ -284,7 +286,7 @@ addEventListener('keydown', e => {
   e.preventDefault();
 }, true);
 // Pfeiltasten oder W/S wählen, Enter oder Leertaste öffnen, N/K/R springen direkt zu den Punkten
-const KUERZEL = { n: 'm-neu', k: 'm-welt', r: 'm-anleitung' };
+const KUERZEL = { n: 'm-neu', k: 'm-welt', r: 'm-anleitung', p: 'm-ruf' };
 addEventListener('keydown', e => {
   if (schirm !== 'menue' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -303,15 +305,21 @@ addEventListener('keydown', e => {
   if (b?.hidden && b.id === 'm-neu') b = $('m-erster');
   if (b && !b.hidden) { e.preventDefault(); waehle(b); b.click(); }
 });
-$('m-ruf').onclick = () => rufZeigen();
+$('m-ruf').onclick = () => profilZeigen();
 function rufPlakette() {
   const r = rufVon(stand.meta), bedarf = rufBedarf(r.stufe), oben = r.stufe >= MAX_STUFE;
-  const anteil = oben ? 100 : Math.round(r.xp / bedarf * 100), ziffer = roemisch(r.stufe);
+  const anteil = oben ? 100 : Math.round(r.xp / bedarf * 100);
   const naechst = titelAb(r.stufe);
-  $('m-ruf').innerHTML = `<span class="ruf-siegel" style="font-size:${[0, 1.45, 1.3, 1.1, .95, .8, .7][ziffer.length] || .7}em">${ziffer}</span>`
+  $('m-ruf').innerHTML = rufSiegelHtml(r.stufe)
+    + `<span class="ruf-wer">${esc(ich?.gast ? 'Gast' : ich?.name || '')}<span>Profil ansehen</span></span>`
     + `<b>${esc(titelVon(r.stufe))}<small>Ruf-Stufe ${r.stufe}</small></b>`
     + `<span class="ruf-balken"><i style="width:${anteil}%"></i></span>`
     + `<span class="ruf-rest"><span>${oben ? 'Die höchste Stufe' : `noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}`}</span>${naechst ? `<span>${esc(titelVon(naechst))} ab Stufe ${naechst}</span>` : ''}</span>`;
+}
+// Das Siegel der Ruf-Stufe (Plakette im Menü, Profil)
+function rufSiegelHtml(stufe) {
+  const z = roemisch(stufe);
+  return `<span class="ruf-siegel" style="font-size:${[0, 1.45, 1.3, 1.1, .95, .8, .7][z.length] || .7}em">${z}</span>`;
 }
 // Ab welcher Stufe der nächste Titel kommt (oder null)
 function titelAb(stufe) {
@@ -321,7 +329,7 @@ function titelAb(stufe) {
 // Version und "Neu in dieser Version" auf dem Deckblatt
 document.querySelectorAll('[data-version]').forEach(x => x.textContent = 'Version ' + VERSION);
 document.querySelectorAll('[data-neues]').forEach(k => k.onclick = () => neuesZeigen());
-function rufZeigen() {
+function rufZeigen(zurueck = null) {
   const r = rufVon(stand.meta), d = $('d-ruf'), z = stand.feldzug, bedarf = rufBedarf(r.stufe);
   const anteil = r.stufe >= MAX_STUFE ? 1 : r.xp / bedarf, fortschritt = (r.stufe - 1 + anteil) / (MAX_STUFE - 1);
   const stufen = [];
@@ -344,6 +352,7 @@ function rufZeigen() {
     <p class="hinweis" style="margin-top:6px">Ruf gibt es in jedem Gefecht: für Siege, Punkte und Gebiet, für jeden niedergestreckten Gegner und für erfüllte Aufträge. Jede Stufe bringt einen Blutstein, jede fünfte drei und einen Titel.</p>
     ${z?.auftraege ? `<h3 style="margin-top:16px">Aufträge im ${z.akt}. Akt</h3>${auftraegeHtml(z)}` : ''}
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schließen</button></div>`;
+  d.onclose = () => { if (zurueck) zurueck(); };
   dialogAuf(d);
   const pfad = d.querySelector('.ruf-pfad'), jetzt = d.querySelector('.rp-stufe.jetzt');
   if (pfad && jetzt) pfad.scrollLeft = jetzt.offsetLeft - pfad.clientWidth / 2 + 40;
@@ -420,11 +429,12 @@ function einstellungenZeigen() {
       zeile('Hinweise von vorn', hinweiseFrisch ? 'Erledigt: Sie kommen beim nächsten Gefecht wieder.' : 'Alle Tipps beim nächsten Gefecht noch einmal zeigen', `<button class="knopf klein" id="e-hinweise" ${hinweiseFrisch ? 'disabled' : ''}>${hinweiseFrisch ? 'Zurückgesetzt' : 'Von vorn'}</button>`))}
     ${ich ? gruppe('Konto',
       zeile(esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`), ich.gast ? 'Mit einem Konto bleibt dein Spielstand auch auf anderen Geräten.' : '', `<button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`) +
-      (m?.feldzuege ? zeile('Bisher', `${m.feldzuege} ${m.feldzuege === 1 ? 'Feldzug' : 'Feldzüge'}, ${m.siege} bis zum Ende. ${m.gewonnen} von ${m.gefechte} Gefechten gewonnen.`, '') : '')) : ''}
+      (m ? zeile('Dein Profil', m.gefechte ? `${m.gewonnen} von ${m.gefechte} Gefechten gewonnen. Ruf, Würfel und alle Zahlen` : 'Ruf, Würfel und deine Zahlen aus allen Feldzügen', '<button class="knopf klein" id="e-profil">Ansehen</button>') : '')) : ''}
     ${gruppe('Spiel', zeile(`Version ${esc(VERSION)}`, 'Alle Änderungen der letzten Versionen', '<button class="knopf klein" id="e-neues">Was ist neu?</button>'))}
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
   if ($('e-abmelden')) $('e-abmelden').onclick = () => { d.close(); abmelden(); };
   $('e-neues').onclick = () => { d.close(); neuesZeigen(); };
+  if ($('e-profil')) $('e-profil').onclick = () => { d.close(); profilZeigen(einstellungenZeigen); };
   $('e-wuerfel').onclick = () => { d.close(); wuerfelWahlZeigen(einstellungenZeigen); };
   $('e-hinweise').onclick = () => { hinweiseZuruecksetzen(); einst.hinweise = true; einstSpeichern(); hinweiseFrisch = true; einstellungenZeigen(); };
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
@@ -433,6 +443,11 @@ function einstellungenZeigen() {
     einstSpeichern(); einstellungenZeigen();
   });
   dialogAuf(d);
+}
+// Drei Würfel, die zwei höchsten zählen: so ist auch das Ausdunkeln zu sehen
+function probewurf(brett, id) {
+  const w = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)), i = [0, 1, 2].sort((a, b) => w[a] - w[b]);
+  brett?.werfen({ werte: w, behalten: [i[1], i[2]], design: id, krit: w[i[1]] === 6 && w[i[2]] === 6, patzer: w[i[1]] === 1 && w[i[2]] === 1 });
 }
 // Würfel wählen: oben ein Probewurf mit dem gewählten Design, darunter alle acht zur Wahl
 let wahlBrett = null;
@@ -448,11 +463,7 @@ function wuerfelWahlZeigen(zurueck = null) {
       <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
     try { wahlBrett = new Wuerfelbrett(d.querySelector('canvas'), d.querySelector('.wurf-zahlen')); } catch { d.querySelector('.wd-buehne .wurf-brett').hidden = true; }
   }
-  // Drei Würfel, die zwei höchsten zählen: so ist auch das Ausdunkeln zu sehen
-  const werfen = () => {
-    const w = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)), i = [0, 1, 2].sort((a, b) => w[a] - w[b]);
-    wahlBrett?.werfen({ werte: w, behalten: [i[1], i[2]], design: akt().id, krit: w[i[1]] === 6 && w[i[2]] === 6, patzer: w[i[1]] === 1 && w[i[2]] === 1 });
-  };
+  const werfen = () => probewurf(wahlBrett, akt().id);
   const malen = () => {
     const x = akt();
     $('wd-name').textContent = x.name; $('wd-beschr').textContent = x.text; d.querySelector('.wd-info').style.setProperty('--akzent', x.akzent);
@@ -471,6 +482,46 @@ function wuerfelWahlZeigen(zurueck = null) {
     }, 60);
   });
 }
+// ---------- Profil ----------
+// Wer man ist (Name, Ruf), die eigenen Würfel mit ihrer Bilanz, dann alle Zahlen aus den Feldzügen
+let profilBrett = null;
+function profilZeigen(zurueck = null) {
+  if (!stand) return;
+  const d = $('d-profil'), meta = stand.meta, s = statVon(meta), r = rufVon(meta), bedarf = rufBedarf(r.stufe), oben = r.stufe >= MAX_STUFE;
+  const anteil = oben ? 100 : Math.round(r.xp / bedarf * 100), x = wuerfelDesign(einst.wuerfelDesign);
+  if (profilBrett) { profilBrett.ruhen(); profilBrett.weg?.(); profilBrett = null; }
+  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
+    <header class="pf-kopf">
+      <button class="pf-siegel" id="pf-ruf" title="Ruf und Belohnungen">${rufSiegelHtml(r.stufe)}</button>
+      <div class="pf-wer"><small>${ich?.gast ? 'Als Gast unterwegs' : 'Dein Profil'}</small><h2>${esc(ich?.gast ? 'Gast' : ich?.name || 'Du')}</h2>
+        <span class="pf-titel">${esc(titelVon(r.stufe))} · Ruf-Stufe ${r.stufe}</span>
+        <span class="ruf-balken"><i style="width:${anteil}%"></i></span>
+        <span class="pf-rest">${oben ? 'Die höchste Stufe' : `noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}`}<button class="textknopf" id="pf-ruf2">Ruf und Belohnungen</button></span></div>
+    </header>
+    <div class="pf-raster">
+      <div class="pf-spalte"><section class="pf-block pf-wuerfel" style="--akzent:${x.akzent}">
+        <h3>Deine Würfel<span>${esc(x.name)}</span></h3>
+        <div class="wurf-brett"><canvas></canvas><div class="wurf-zahlen"></div></div>
+        <div class="pf-wknoepfe"><button class="knopf klein" id="pf-werfen">Werfen</button><button class="knopf klein leise" id="pf-wechseln">Würfel wechseln</button></div>
+        ${wuerfelWerteHtml(s)}
+      </section>
+      <section class="pf-block"><h3>Letzte Gefechte<span>neueste rechts</span></h3>${verlaufHtml(s)}</section></div>
+      <section class="pf-block pf-bilanz"><h3>Bilanz</h3>${bilanzHtml(meta, s)}${heldenHtml(s)}</section>
+    </div>
+    <section class="pf-block pf-bandenliste"><h3>Banden<span>${Object.keys(meta.rubriken || {}).length} mit Feldzug-Sieg</span></h3>${bandenHtml(meta, s)}</section>
+    <p class="hinweis pf-seit">${seitHtml(s)}</p>
+    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schließen</button></div>`;
+  try { profilBrett = new Wuerfelbrett(d.querySelector('canvas'), d.querySelector('.wurf-zahlen')); } catch { d.querySelector('.pf-wuerfel .wurf-brett').hidden = true; $('pf-werfen').hidden = true; }
+  const weiter = f => () => { d.onclose = null; d.close(); f(); };
+  $('pf-werfen').onclick = () => probewurf(profilBrett, x.id);
+  $('pf-wechseln').onclick = weiter(() => wuerfelWahlZeigen(() => profilZeigen(zurueck)));
+  $('pf-ruf').onclick = $('pf-ruf2').onclick = weiter(() => rufZeigen(() => profilZeigen(zurueck)));
+  d.onclose = () => { profilBrett?.ruhen(); if (zurueck) zurueck(); };
+  dialogAuf(d);
+  const held = d.querySelector('canvas[data-held]');
+  if (held && s.held) portraet(held, s.held.id, s.held.ausr, s.held.unter, 'a', true);
+  requestAnimationFrame(() => probewurf(profilBrett, x.id));
+}
 // Feldzug aufgeben: nur aus dem Pausenmenü, mit Rückfrage
 async function aufgeben() {
   if (!stand?.feldzug) return;
@@ -481,6 +532,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.7.2', datum: '03.12.2026', punkte: [
+    ['Dein Profil', 'Ein Klick auf deinen Ruf unten im Menü (oder die Taste P) öffnet dein Profil: Ruf-Stufe, deine Würfel mit Probewurf, wie oft welche Augenzahl fiel, Schnitt, Doppel-Sechs und Doppel-Eins.'],
+    ['Zahlen aus allen Feldzügen', 'Gefechte und Siegquote, längste Siegesserie, niedergestreckte Gegner, Schaden, Gefallene, Beute, Aufträge und Endgegner. Dazu deine beste Klinge mit Porträt und die letzten 16 Gefechte auf einen Blick.'],
+    ['Alle zwölf Banden', 'Im Profil siehst du, welche Banden du schon geführt hast und mit welchen du einen Feldzug gewonnen hast. Auch über Einstellungen und Konto zu erreichen.'],
+  ] },
   { version: '2.7.1', datum: '03.12.2026', punkte: [
     ['Neue Figuren: alle Items', 'Auch Schrotflinte, Donnerbüchse, Nietbüchse, Gaswerfer, Flammenwerfer, Dampfhammer, Gießkelle, Weihrauchfass, Flammenschwert, Fackel, Trommelstock, die beiden Schilde, Buch, Laterne und Klemmbrett kommen jetzt aus Blender, mit leuchtender Glut und Glas.'],
     ['Linke Hand', 'Die neuen Figuren greifen mit der linken Hand richtig zu: Die Laterne hängt aus der Faust, Buch und Klemmbrett werden am Rand gehalten.'],

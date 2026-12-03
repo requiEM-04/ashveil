@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.7.1">
+  <link rel="stylesheet" href="css/stil.css?v=2.7.2">
 </head>
 <body>
   <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
@@ -156,7 +156,7 @@
       </nav>
 
       <footer class="deck-fuss">
-        <button class="ruf-plakette" id="m-ruf" aria-label="Ruf und Meilensteine"></button>
+        <button class="ruf-plakette" id="m-ruf" aria-label="Dein Profil: Ruf, Würfel und Zahlen" aria-keyshortcuts="P"></button>
         <p class="deck-patch"><span class="deck-version" data-version></span><button class="textknopf" id="m-neues" data-neues>Patchnotes</button></p>
       </footer>
 
@@ -303,6 +303,7 @@
   </dialog>
   <dialog id="d-einstellungen" class="dialog"></dialog>
   <dialog id="d-wuerfel" class="dialog breit wuerfel-dialog"></dialog>
+  <dialog id="d-profil" class="dialog breit profil-dialog"></dialog>
   <dialog id="d-neues" class="dialog breit"></dialog>
   <dialog id="d-anleitung" class="dialog breit"></dialog>
   <dialog id="d-frage" class="dialog">
@@ -321,7 +322,7 @@
   <dialog id="d-blut" class="dialog blut-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.7.1"></script>
-  <script type="module" src="js/app.js?v=2.7.1"></script>
+  <script src="vendor/supabase.js?v=2.7.2"></script>
+  <script type="module" src="js/app.js?v=2.7.2"></script>
 </body>
 </html>
