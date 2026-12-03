@@ -72,7 +72,8 @@ body.deck .nebel { opacity: 1; background: linear-gradient(90deg, rgba(14, 16, 1
 /* Papierschirme: die Karte des Niemandslands liegt dunkel und unscharf dahinter */
 .papier { background: var(--nebel); display: flex; flex-direction: column; }
 .papier::before {
-  content: ''; position: absolute; inset: -40px; z-index: 0; pointer-events: none;
+  /* fest am Fenster: der unscharfe Rand ragt über den Schirm hinaus, ohne dass die Seite dadurch scrollt */
+  content: ''; position: fixed; inset: -40px; z-index: 0; pointer-events: none;
   background: url('../bilder/weltkarte-klein.webp') center/cover;
   filter: grayscale(.75) brightness(.24) blur(14px);
 }
@@ -1317,6 +1318,18 @@ body:not(.deck) .kartentisch { display: none; }
   .vorrede p:not(.vorrede-auge) { font-size: 15.5px; color: rgba(206, 199, 184, .8); }
   #s-start .deck-leiste { align-self: end; }
 }
+/* Reicht der Platz nicht, rechnet app.js vorher nach: erst wird das Menü enger, dann notfalls etwas kleiner */
+#s-menue.dicht .deck-spalte { padding-top: clamp(24px, 4.4vh, 48px); padding-bottom: clamp(14px, 2.4vh, 26px); }
+#s-menue.dicht .deck-auge { margin-bottom: 14px; }
+#s-menue.dicht .leitsatz { margin-top: 12px; }
+#s-menue.dicht .befehle { margin-top: clamp(14px, 2.6vh, 28px); }
+#s-menue.dicht .deck-fuss { margin-top: 10px; padding-top: 10px; }
+#s-menue.dichter .weiter-karte { min-height: 100px; padding-top: 12px; padding-bottom: 12px; }
+#s-menue.dichter .weiter-karte .wk-akte { margin-top: 6px; }
+#s-menue.dichter .befehl-liste { margin-top: 6px; }
+#s-menue.dichter .befehl-liste .befehl { padding-top: 7px; padding-bottom: 8px; gap: 1px; }
+#s-menue.dichter .befehl-liste .befehl-icon { top: 12px; }
+#s-menue.dichter .befehl-liste .zeiger { top: 7px; }
 /* kleine Handys (360x640): Unterzeilen und Oberzeile fallen weg, damit alles ohne Scrollen passt */
 @media (max-width: 760px) and (max-height: 720px) {
   .deck-auge { display: none; }
