@@ -1,6 +1,6 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.4.4';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.4';
+import { AUFTRAEGE } from './ruf.js?v=2.4.5';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.5';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +41,41 @@ export function itemText(id) {
   return [t.join(', '), x].filter(Boolean).join('. ');
 }
 export const platzName = p => PLATZ_NAME[p] || p;
+
+// Eigenschaften eines Teils als kleine Marken: gut (grün), Nachteil (rot), neutral. Jede Marke erklärt sich beim Drüberfahren.
+const MARKE = (art, ic, text, erkl) => `<span class="eig ${art}" title="${esc(erkl)}">${ic ? icon(ic) : ''}${esc(text)}</span>`;
+export function itemMarken(id) {
+  const i = AUSRUESTUNG[id]; if (!i) return '';
+  const m = [];
+  if (i.fest) m.push(MARKE('', '', 'Gehört fest dazu', 'Dieses Teil bringt die Figur mit. Es lässt sich nicht ablegen oder verkaufen.'));
+  if (i.platz === 'nah' || i.platz === 'fern') m.push(MARKE('gut', i.platz, `${i.schaden ?? 2} Schaden`, 'So viel Leben verliert das Ziel bei einem Treffer, abzüglich seiner Rüstung.'));
+  if (i.platz === 'fern') m.push(MARKE('', 'pfeil', `Reichweite ${i.rw}`, `Schießt bis zu ${i.rw} Felder weit.`));
+  if (i.platz === 'hilfs') {
+    if (i.art === 'granate') m.push(MARKE('gut', 'nah', `${i.schaden} Schaden`, 'Trifft das Zielfeld und alle Felder direkt daneben.'), MARKE('', 'pfeil', `Wurf ${i.rw} Felder`, `Kann bis zu ${i.rw} Felder weit geworfen werden.`));
+    if (i.art === 'verband') m.push(MARKE('gut', 'leben', `Heilt ${i.wert}`, `Heilt ${i.wert} Leben bei sich selbst oder einer Figur direkt daneben.`));
+    if (i.art === 'schnaps') m.push(MARKE('gut', 'wuerfel', '+1 Würfel', 'Bis Rundenende +1 Würfel bei allen Proben.'), MARKE('gut', 'wille', '+2 Wille', 'Bis Rundenende +2 Wille.'));
+    if (i.art === 'rauch') m.push(MARKE('gut', 'deckung', 'Rauch 2 Runden', 'Rauch auf ein Feld in 3 Feldern und daneben. Niemand kann durch ihn hindurchschießen.'));
+    m.push(MARKE('', '', 'einmal pro Kampf', 'Benutzen kostet die Aktion. Danach ist es für diesen Kampf verbraucht.'));
+  }
+  if (i.wuerfel) m.push(MARKE('gut', 'wuerfel', `+${i.wuerfel} Würfel`, 'Würfelt einen Würfel mehr und behält die besten zwei. Trifft also öfter.'));
+  if (i.wuerfelNah) m.push(MARKE('gut', 'wuerfel', '+1 Würfel im Nahkampf', 'Im Nahkampf einen Würfel mehr, die besten zwei zählen.'));
+  if (i.panzerbrechend) m.push(MARKE('gut', 'ruest', 'durchschlägt 1 Rüstung', 'Die Rüstung des Ziels zählt einen Punkt weniger.'));
+  if (i.blutung) m.push(MARKE('gut', 'leben', 'Blutung', 'Getroffene bluten und verlieren bei ihren nächsten Aktivierungen weiter Leben.'));
+  if (i.brand) m.push(MARKE('gut', 'faehigkeit', 'Brand', i.platz === 'zweit' ? 'Deine Nahkampftreffer setzen das Ziel in Brand.' : 'Treffer setzen das Ziel in Brand: Schaden über die nächsten Runden.'));
+  if (i.gas) m.push(MARKE('gut', 'faehigkeit', 'Höllendunst', 'Treffer hinterlassen giftigen Dunst auf dem Feld, der jeden darin verletzt.'));
+  if (i.bajonett) m.push(MARKE('', 'nah', `Bajonett ${i.bajonett} Schaden`, `Im Nahkampf macht die Waffe ${i.bajonett} Schaden.`));
+  if (i.platz !== 'nah' && i.platz !== 'fern' && i.platz !== 'hilfs') {
+    if (i.ruest) m.push(MARKE('gut', 'ruest', `+${i.ruest} Rüstung`, 'Jeder Treffer gegen die Figur macht so viel weniger Schaden.'));
+    if (i.wille) m.push(MARKE('gut', 'wille', `+${i.wille} Wille`, 'Hilft bei Willensproben, etwa gegen Furcht und Flüche.'));
+    if (i.bew < 0) m.push(MARKE('schlecht', 'bew', `${i.bew} Bewegung`, 'Die Figur läuft pro Zug so viele Felder weniger.'));
+  }
+  if (i.gasimmun) m.push(MARKE('gut', 'deckung', 'Schutz vor Dunst', 'Gas und Höllendunst schaden der Figur nicht.'));
+  if (i.seucheimmun) m.push(MARKE('gut', 'deckung', 'Schutz vor Fäulnis', 'Fäulnis schadet der Figur nicht.'));
+  if (i.laterne) m.push(MARKE('gut', 'wille', 'Nachbarn +1 Wille', 'Verbündete direkt daneben bekommen +1 Wille.'));
+  if (i.zweihand) m.push(MARKE('schlecht', '', 'Zweihändig', 'Braucht beide Hände: kein Schild und kein zweites Messer dazu.'));
+  if (id === 'schild') m.push(MARKE('schlecht', '', 'nicht mit Zweihändern', 'Geht nicht zusammen mit einer zweihändigen Waffe.'));
+  return `<span class="eigenschaften">${m.join('')}</span>`;
+}
 
 // ---------- Dialoge ----------
 // Fenster, die ein Klick daneben schließt: nur solche ohne wichtige Entscheidung (Einstellungen, Patchnotes, Regeln, Ruf, Kauf, Pause)

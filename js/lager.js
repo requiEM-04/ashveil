@@ -1,11 +1,11 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.4.4';
-import * as F from './feldzug.js?v=2.4.4';
-import { werteVon, KARTEN } from './regeln.js?v=2.4.4';
-import { textPruefen } from './filter.js?v=2.4.4';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.4.4';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.4.4';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.4.4';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.4.5';
+import * as F from './feldzug.js?v=2.4.5';
+import { werteVon, KARTEN } from './regeln.js?v=2.4.5';
+import { textPruefen } from './filter.js?v=2.4.5';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.4.5';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.4.5';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.4.5';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -125,7 +125,11 @@ export function lagerZeigen() {
   if (zz.phase === 'ende') { endeZeigen(); return; }
   if (zz.phase === 'gefecht' && zz.gefecht) { ctx.gefechtFortsetzen(); return; }
   if (!zz.bande.some(m => m.uid === sel)) sel = zz.bande[0]?.uid ?? null;
-  if (!vitrine) { vitrine = new Vitrine($('l-vitrine')); vitrine.start(); }
+  if (!vitrine) {
+    // Die Figur steht in der Mitte der Puppe, ihr Schatten darf unter den Text laufen
+    vitrine = new Vitrine($('l-vitrine'), () => { const c = $('l-vitrine').getBoundingClientRect(), p = $('l-puppe').getBoundingClientRect(); return { x: p.left - c.left, b: p.width }; });
+    vitrine.start();
+  }
   kasseAlt = null; invWahl = null;
   lagerMalen();
   for (const m of zz.meldungen.splice(0)) bericht(m.titel, m.text);
@@ -215,14 +219,16 @@ function puppeMalen() {
   const platz = p => {
     const it = m.ausr[p], i = it && AUSRUESTUNG[it];
     const ziel = wahlPlatz === p && F.passtZusammen(m, p, wahlItem) && !AUSRUESTUNG[it]?.fest;
-    return `<button class="platz${ziel ? ' ziel' : ''}" data-platz="${p}" title="${esc(i ? `${i.name}: ${itemText(it)}${i.fest ? '' : ' (antippen zum Ablegen)'}` : platzName(p))}" ${i && !i.fest ? 'draggable="true"' : ''}>${fach(it, '', p)}<small>${esc(i ? i.name : platzName(p))}</small></button>`;
+    return `<button class="platz${ziel ? ' ziel' : ''}${it ? '' : ' frei'}" data-platz="${p}" title="${esc(i ? `${i.name}: ${itemText(it)}${i.fest ? '' : ' (antippen zum Ablegen)'}` : `${platzName(p)}: noch leer. Antippen zeigt beim Händler, was hier passt.`)}" ${i && !i.fest ? 'draggable="true"' : ''}>${fach(it, '', p)}<small>${esc(i ? i.name : platzName(p))}</small></button>`;
   };
   links.innerHTML = LINKS.map(platz).join(''); rechts.innerHTML = RECHTS.map(platz).join('');
   document.querySelectorAll('#l-puppe .platz').forEach(b => {
     const p = b.dataset.platz;
     b.onclick = () => {
       if (invWahl != null && AUSRUESTUNG[zz.truhe[invWahl]]?.platz === p) { anlegenAusInventar(invWahl, b); return; }
-      if (m.ausr[p] && !AUSRUESTUNG[m.ausr[p]]?.fest) ablegenMitFlug(p, b);
+      if (m.ausr[p] && !AUSRUESTUNG[m.ausr[p]]?.fest) { ablegenMitFlug(p, b); return; }
+      // Leerer Platz: der Händler zeigt gleich, was hier hineinpasst
+      if (!m.ausr[p]) { reiter = 'laden'; filter = p; handelMalen(); $('l-handel').scrollTop = 0; $('l-handel').classList.remove('aufleuchten'); void $('l-handel').offsetWidth; $('l-handel').classList.add('aufleuchten'); }
     };
     b.ondragstart = e => { e.dataTransfer.setData('text/wisp', 'platz:' + p); e.dataTransfer.effectAllowed = 'move'; };
     b.ondragover = e => { const art = ziehArt; if (art && art.startsWith('inv:') && AUSRUESTUNG[zz.truhe[+art.slice(4)]]?.platz === p) { e.preventDefault(); b.classList.add('ueber'); } };
@@ -240,8 +246,6 @@ function infoMalen() {
   const d = CHARAKTERE[m.id], w = werteVon(m, zz.unter), basis = werteVon({ id: m.id, ausr: {} }, zz.unter);
   const naechste = ERFAHRUNG[m.stufe - 1], vorige = ERFAHRUNG[m.stufe - 2] || 0, auf = zz.aufstiege.find(a => a.uid === m.uid);
   const narben = Object.entries(m.narben).filter(([, v]) => v).map(([k, v]) => `${v} ${({ nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Bewegung', leben: 'Leben', wille: 'Wille' })[k] || k}`);
-  const fehlt = Object.entries(d.empfohlen || {}).filter(([p, i]) => m.ausr[p] !== i && darfTragen(i, zz.ober, zz.unter));
-  const fehltPreis = fehlt.reduce((s2, [, i]) => s2 + (AUSRUESTUNG[i].taler || 0), 0);
   const spitz = m.name !== d.name;
   box.innerHTML = `<div><div class="name-zeile"><h3 id="l-name">${esc(m.name)}</h3><button class="textknopf" id="l-umbenennen" title="Spitznamen geben">${spitz ? 'Ändern' : 'Spitzname'}</button></div>${rolleHtml(d.rolle)}${spitz ? ` <span class="hinweis">eigentlich ${esc(d.name)}</span>` : ''}</div>
     ${werteHtml(w, basis)}
@@ -253,7 +257,6 @@ function infoMalen() {
     <div class="faehigkeit"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)} <span class="hinweis">Einmal pro Kampf.</span></div>
     <p class="lebenstext">${esc(d.text)}</p>
     <div class="knopf-zeile">
-      ${fehlt.length ? `<button class="knopf" id="l-empfohlen" title="${esc(fehlt.map(([, i]) => AUSRUESTUNG[i].name).join(', '))}">Empfohlene Ausrüstung kaufen (${fehltPreis} Taler)</button>` : ''}
       ${m.verwundet ? `<button class="knopf" id="l-heilen">Heilen (${F.HEILEN_KOSTEN} Taler)</button>` : ''}
       ${zz.bande.length > 1 ? '<button class="knopf leise gefahr" id="l-entlassen">Entlassen</button>' : ''}
     </div>`;
@@ -278,18 +281,6 @@ function infoMalen() {
     };
   };
   box.querySelectorAll('[data-auf]').forEach(b => b.onclick = () => { F.aufsteigen(zz, m.uid, b.dataset.auf); sichern(); bericht('Aufstieg', `${m.name}: ${F.AUFSTIEG[b.dataset.auf].name}`); lagerMalen(); });
-  if ($('l-empfohlen')) $('l-empfohlen').onclick = async () => {
-    const gekauft = [];
-    let fehler = '';
-    for (const [, i] of fehlt) { const r = F.anlegen(zz, m.uid, i); if (r.ok) gekauft.push(i); else fehler = fehler || r.grund; }
-    if (gekauft.length) {
-      sichern();
-      const quelle = $('l-empfohlen');
-      lagerMalen();
-      await Promise.all(gekauft.map((i, n) => new Promise(res => setTimeout(() => fliegen(quelle, document.querySelector(`#l-puppe .platz[data-platz="${AUSRUESTUNG[i].platz}"]`), teilBild(i)).then(res), n * 120))));
-      bericht(`${m.name} ist ausgerüstet`, gekauft.map(i => AUSRUESTUNG[i].name).join(', ') + (fehler ? `. Nicht gekauft: ${fehler}` : ''));
-    } else if (fehler) toast(fehler, true);
-  };
   if ($('l-heilen')) $('l-heilen').onclick = () => { const r = F.heilen(zz, m.uid); if (!r.ok) { toast(r.grund, true); return; } sichern(); bericht('Geheilt', `${m.name} ist wieder einsatzbereit.`); lagerMalen(); };
   if ($('l-entlassen')) $('l-entlassen').onclick = async () => {
     if (!await frage(`${m.name} entlassen? Die Ausrüstung kommt ins Inventar, Geld gibt es keins zurück.`, 'Entlassen', true)) return;
@@ -298,14 +289,25 @@ function infoMalen() {
 }
 
 // Inventar: gleiche Teile zusammengefasst
+const INV_SPALTEN = 4, INV_LUECKE = 6;
+function invPlaetze(box, belegt) {
+  const b = box.clientWidth - 4, h = box.clientHeight - 4;
+  if (b <= 0 || h <= 0) return Math.max(12, Math.ceil(belegt / INV_SPALTEN) * INV_SPALTEN);
+  const zelle = (b - INV_LUECKE * (INV_SPALTEN - 1)) / INV_SPALTEN;
+  const reihen = Math.max(3, Math.floor((h + INV_LUECKE) / (zelle + INV_LUECKE)));
+  return Math.max(reihen * INV_SPALTEN, Math.ceil(belegt / INV_SPALTEN) * INV_SPALTEN);
+}
+// Ändert sich die Höhe der Spalte (Fenstergröße, Auswahl darunter), kommen passend Fächer dazu oder weg
+let invHoehe = 0;
+new ResizeObserver(() => { const box = $('l-inventar'); if (box.offsetParent === null || !ctx?.stand?.feldzug || box.clientHeight === invHoehe) return; invHoehe = box.clientHeight; inventarMalen(); }).observe($('l-inventar'));
 function inventarMalen(neuIdx = null) {
   const zz = z(), box = $('l-inventar'), gruppen = new Map();
   zz.truhe.forEach((it, i) => { if (!gruppen.has(it)) gruppen.set(it, []); gruppen.get(it).push(i); });
   $('l-inv-zahl').textContent = zz.truhe.length ? `${zz.truhe.length} ${zz.truhe.length === 1 ? 'Teil' : 'Teile'}` : '';
   const neuId = neuIdx != null ? zz.truhe[neuIdx] : null;
   let html = [...gruppen].map(([it, idx]) => `<button class="fach-knopf" data-inv="${idx[0]}" draggable="true" title="${esc(AUSRUESTUNG[it].name + ': ' + itemText(it))}" style="background:none;border:0;padding:0;cursor:pointer">${fach(it, (invWahl != null && zz.truhe[invWahl] === it ? 'an ' : '') + (it === neuId ? 'neu' : ''))}${idx.length > 1 ? '' : ''}</button>`).join('');
-  // Zähler in die Fächer setzen
-  const fuellen = Math.max(0, 12 - gruppen.size);
+  // Leere Fächer füllen die ganze Spalte: vorher ausrechnen, wie viele Reihen hineinpassen
+  const fuellen = Math.max(0, invPlaetze(box, gruppen.size) - gruppen.size);
   html += '<span class="fach leer"></span>'.repeat(fuellen);
   box.innerHTML = html;
   [...gruppen].forEach(([it, idx], n) => { if (idx.length > 1) { const f = box.children[n].querySelector('.fach'); f.insertAdjacentHTML('beforeend', `<span class="anzahl">${idx.length}×</span>`); } });
@@ -319,7 +321,7 @@ function inventarMalen(neuIdx = null) {
   else {
     const x = AUSRUESTUNG[it], passt = m && darfTragen(it, zz.ober, zz.unter) && F.passtZusammen(m, x.platz, it) && !AUSRUESTUNG[m.ausr[x.platz]]?.fest;
     wahl.hidden = false;
-    wahl.innerHTML = `<b>${esc(x.name)}</b><p>${esc(platzName(x.platz))}. ${esc(itemText(it))}</p>
+    wahl.innerHTML = `<b>${esc(x.name)}</b><small class="hinweis">${esc(platzName(x.platz))}</small>${itemMarken(it)}
       <div class="knopf-zeile">${m ? `<button class="knopf klein haupt" id="inv-anlegen" ${passt ? '' : 'disabled'}>${passt ? `${esc(m.name)} geben` : 'Passt nicht'}</button>` : ''}<button class="knopf klein leise" id="inv-verkaufen">Verkaufen +${F.verkaufsWert(it).taler}</button></div>`;
     if ($('inv-anlegen')) $('inv-anlegen').onclick = () => anlegenAusInventar(invWahl, document.querySelector(`#l-puppe .platz[data-platz="${x.platz}"]`));
     $('inv-verkaufen').onclick = () => verkaufenMitFlug(invWahl);
@@ -372,21 +374,42 @@ async function verkaufenMitFlug(index) {
 
 // Händler und Anwerben
 $('l-reiter').querySelectorAll('button').forEach(b => b.onclick = () => { reiter = b.dataset.reiter; handelMalen(); });
-const FILTER = [['alle', 'Alles'], ['nah', 'Nahkampf'], ['fern', 'Fernkampf'], ['ruestung', 'Rüstung'], ['kopf', 'Kopf'], ['zweit', 'Zweite Hand'], ['hilfs', 'Hilfsmittel']];
+const FILTER = [['alle', 'Alles', 'alles'], ['nah', 'Nahkampf', 'nah'], ['fern', 'Fernkampf', 'fern'], ['ruestung', 'Rüstung', 'ruest'], ['kopf', 'Kopf', 'hauptmann'], ['zweit', 'Zweite Hand', 'waechter'], ['hilfs', 'Hilfsmittel', 'hilfs']];
+const GRUPPE_TEXT = { nah: 'Für den Hieb, wenn der Gegner direkt daneben steht.', fern: 'Zum Schießen auf Abstand. Braucht freie Sicht.', ruestung: 'Fängt Schaden ab. Schwere Rüstung macht langsamer.', kopf: 'Helme schützen, Hüte stärken den Willen.', zweit: 'Für die freie Hand, wenn die Waffe nicht zweihändig ist.', hilfs: 'Einmal pro Kampf, kostet die Aktion.' };
+// Was ändert sich für den gewählten Kämpfer, wenn er dieses Teil trägt?
+function wareVergleich(m, i) {
+  if (!m) return '';
+  const alt = m.ausr[i.platz] && AUSRUESTUNG[m.ausr[i.platz]];
+  if (m.ausr[i.platz] === i.id) return `<small class="ware-stand traegt">trägt er schon</small>`;
+  if (alt?.fest) return `<small class="ware-stand">Platz fest belegt</small>`;
+  if (!alt) return `<small class="ware-stand frei">Platz frei</small>`;
+  const d = [];
+  if (i.platz === 'nah' || i.platz === 'fern') { const v = (i.schaden ?? 2) - (alt.schaden ?? 2); if (v) d.push(`${v > 0 ? '+' : ''}${v} Schaden`); }
+  for (const [k, n] of [['ruest', 'Rüstung'], ['wille', 'Wille'], ['bew', 'Bewegung']]) { const v = (i[k] || 0) - (alt[k] || 0); if (v && i.platz !== 'nah' && i.platz !== 'fern') d.push(`${v > 0 ? '+' : ''}${v} ${n}`); }
+  const besser = d.length && d.every(x => x.startsWith('+')), schlechter = d.length && d.every(x => x.startsWith('-'));
+  return `<small class="ware-stand${besser ? ' besser' : schlechter ? ' schlechter' : ''}">statt ${esc(alt.name)}${d.length ? ': ' + d.join(', ') : ''}</small>`;
+}
+function wareHtml(i, zz, m) {
+  const arm = zz.taler < i.taler;
+  return `<button class="ware${arm ? ' gesperrt' : ''}" data-ware="${i.id}" title="${esc(i.name)}: ${esc(itemText(i.id))}">${fach(i.id)}
+    <span class="ware-kopf"><b>${esc(i.name)}</b>${wareVergleich(m, i)}</span><span class="preis">${taler(i.taler)}</span>
+    ${itemMarken(i.id)}${arm ? '<span class="grund">Zu wenig Taler</span>' : ''}</button>`;
+}
 function handelMalen() {
   const zz = z(), m = jetzigerKaempfer(), box = $('l-handel'), fl = $('l-filter');
   $('l-reiter').querySelectorAll('button').forEach(b => b.classList.toggle('aktiv', b.dataset.reiter === reiter));
   if (reiter === 'laden') {
     fl.hidden = false;
-    fl.innerHTML = FILTER.map(([k, t]) => `<button data-f="${k}" class="${filter === k ? 'an' : ''}">${t}</button>`).join('');
-    fl.querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; handelMalen(); });
-    const liste = F.ladenListe(zz).filter(i => filter === 'alle' || i.platz === filter);
-    box.innerHTML = liste.map(i => {
-      let grund = '';
-      if (zz.taler < i.taler) grund = 'Zu wenig Taler';
-      else if (m && m.ausr[i.platz] === i.id) grund = `${m.name} trägt das schon`;
-      return `<button class="ware${zz.taler < i.taler ? ' gesperrt' : ''}" data-ware="${i.id}">${fach(i.id)}<b>${esc(i.name)}</b><span class="preis">${taler(i.taler)}</span>
-        <p>${esc(platzName(i.platz))}. ${esc(itemText(i.id))}${grund ? ` <span class="grund">${esc(grund)}</span>` : ''}</p></button>`;
+    const alle = F.ladenListe(zz), anz = k => k === 'alle' ? alle.length : alle.filter(i => i.platz === k).length;
+    fl.innerHTML = FILTER.filter(([k]) => anz(k)).map(([k, t, ic]) => `<button data-f="${k}" class="${filter === k ? 'an' : ''}" title="${esc(t)}: ${anz(k)} Teile">${icon(ic)}<small>${esc(t)}</small></button>`).join('');
+    fl.querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; handelMalen(); box.scrollTop = 0; });
+    // Nach Platz gruppiert, in jeder Gruppe vom günstigsten zum teuersten
+    const plaetze = filter === 'alle' ? ['nah', 'fern', 'ruestung', 'kopf', 'zweit', 'hilfs'] : [filter];
+    box.innerHTML = plaetze.map(p => {
+      const teile = alle.filter(i => i.platz === p).sort((a, b) => a.taler - b.taler || a.name.localeCompare(b.name));
+      if (!teile.length) return '';
+      const [, t, ic] = FILTER.find(([k]) => k === p);
+      return `<div class="ware-gruppe"><h4>${icon(ic)}${esc(t)}<span>${esc(GRUPPE_TEXT[p])}</span></h4>${teile.map(i => wareHtml(i, zz, m)).join('')}</div>`;
     }).join('') || '<p class="leer">Hier gibt es dafür nichts.</p>';
     box.querySelectorAll('[data-ware]').forEach(b => {
       b.onclick = () => { anprobeEnde(true); if (!b.classList.contains('gesperrt')) kaufDialog(b.dataset.ware, b); };
@@ -400,7 +423,7 @@ function handelMalen() {
     // Wer ist schon da? Je Rolle die Zahl in der Bande
     const anzahl = r => zz.bande.filter(x => CHARAKTERE[x.id].rolle === r).length;
     const leiste = `<div class="rollen-leiste">${ROLLEN_REIHE.map(r => `<span class="${anzahl(r) ? 'da' : 'fehlt'}" title="${esc(rolleText(r))}">${icon(r)}<b>${anzahl(r) || '–'}</b><small>${esc(rolleText(r))}</small></span>`).join('')}</div>
-      <p class="handel-hinweis">Deine Bande: ${zz.bande.length} von ${MAX_BANDE}. Neue Leute kommen ohne Ausrüstung, die empfohlene kannst du gleich mitkaufen.</p>`;
+      <p class="handel-hinweis">Deine Bande: ${zz.bande.length} von ${MAX_BANDE}. Wer neu dazukommt, bringt keine Ausrüstung mit. Im Fenster danach kannst du ihn gleich ausstatten.</p>`;
     box.innerHTML = leiste + listeVon(zz.unter).map(id => {
       const d = CHARAKTERE[id], k = kostenVon(id, zz.unter);
       let grund = '';
@@ -409,8 +432,11 @@ function handelMalen() {
       else if (zz.blut < k.blut) grund = `Braucht ${k.blut} Blutsteine`;
       else if (zz.taler < k.taler) grund = 'Zu wenig Taler';
       const schon = anzahl(d.rolle), marke = schon ? `<span class="rolle-marke">schon ${schon}× in der Bande</span>` : `<span class="rolle-marke neu">fehlt noch</span>`;
-      return `<button class="ware rekrut${grund ? ' gesperrt' : ''}" data-werben="${id}"><canvas data-id="${id}" width="64" height="64"></canvas><b>${esc(d.name)} ${marke}</b><span class="preis">${preis(k)}</span>
-        <p>${esc(rolleText(d.rolle))}. ${esc(titel(d.faehigkeit.name))} ${esc(d.faehigkeit.text)}${grund ? ` <span class="grund">${esc(grund)}</span>` : ''}</p></button>`;
+      return `<button class="ware rekrut${grund ? ' gesperrt' : ''}" data-werben="${id}" style="--farbe:${OBER[d.ober].farbe}"><canvas data-id="${id}" width="96" height="96"></canvas>
+        <span class="ware-kopf"><b>${esc(d.name)}</b><span class="rekrut-rolle">${icon(d.rolle)}${esc(rolleText(d.rolle))}${marke}</span></span><span class="preis">${preis(k)}</span>
+        <span class="rekrut-werte">${werteHtml(werteVon({ id, ausr: d.start }, zz.unter))}</span>
+        <span class="rekrut-faehig" title="${esc(d.faehigkeit.text)}"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)}</span>
+        ${grund ? `<span class="grund">${esc(grund)}</span>` : ''}</button>`;
     }).join('');
     box.querySelectorAll('canvas').forEach(c => portraet(c, c.dataset.id, CHARAKTERE[c.dataset.id].start, zz.unter, 'a', true));
     box.querySelectorAll('[data-werben]').forEach(b => b.onclick = () => { if (!b.classList.contains('gesperrt')) werbeDialog(b.dataset.werben, b); });
@@ -462,7 +488,7 @@ function kaufDialog(id, quelle) {
   }
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
     <div class="kauf-kopf gross">${fach(id)}<div><h2>${esc(i.name)}</h2><span class="hinweis">${esc(platzName(i.platz))}</span><div style="margin-top:4px">${preis(i)}</div></div></div>
-    <p style="margin-top:12px">${esc(itemText(id))}</p>${vergleich}
+    <div style="margin-top:12px">${itemMarken(id)}</div>${vergleich}
     <div class="wahl-knoepfe">
       ${m ? `<button class="knopf haupt" id="kauf-anlegen" ${passt ? '' : 'disabled'}>Kaufen und ${esc(m.name)} geben</button>` : ''}
       <button class="knopf" id="kauf-inventar">Kaufen, ins Inventar</button>
@@ -488,6 +514,23 @@ function kaufDialog(id, quelle) {
   };
   dialogAuf(d);
 }
+// Auftritt: wer neu angeworben ist, tritt kurz groß aus dem Nebel, mit Name, Rolle und Fähigkeit
+function auftritt(m, unter) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const d = CHARAKTERE[m.id], el = document.createElement('div');
+  el.className = 'auftritt'; el.style.setProperty('--farbe', OBER[d.ober].farbe);
+  el.innerHTML = `<div class="auftritt-buehne"><span class="auftritt-licht"></span><canvas width="320" height="400"></canvas></div>
+    <div class="auftritt-text"><span class="auftritt-auge">Neu in der Bande</span><h2>${esc(m.name)}</h2><span class="auftritt-linie"></span>${rolleHtml(d.rolle)}
+    <p><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)}</p><span class="hinweis">Klicken zum Weitermachen</span></div>`;
+  document.body.append(el);
+  portraet(el.querySelector('canvas'), m.id, m.ausr, unter, 'a', false);
+  return new Promise(res => {
+    let zu = false;
+    const weg = () => { if (zu) return; zu = true; el.classList.add('geht'); setTimeout(() => { el.remove(); res(); }, 420); };
+    el.addEventListener('pointerdown', weg); setTimeout(weg, 3600);
+    addEventListener('keydown', weg, { once: true });
+  });
+}
 // Anwerben mit Ausstattung: die neue Figur steht im Bild, Ausrüstung je Platz wählen und anprobieren, alles zusammen bezahlen
 let werbeVitrine = null;
 function werbeDialog(id, quelle) {
@@ -496,7 +539,7 @@ function werbeDialog(id, quelle) {
   const emp = Object.fromEntries(Object.entries(c.empfohlen || {}).filter(([, it]) => darfTragen(it, zz.ober, zz.unter) && !AUSRUESTUNG[it]?.fest));
   const angebot = F.ladenListe(zz).concat(F.ladenListe(zz, true));
   const reihen = ['nah', 'fern', 'zweit', 'ruestung', 'kopf', 'hilfs'];
-  let wahl = { ...emp };
+  let wahl = {};
   const ausrVon = w => ({ ...w, ...fest });
   const summe = () => Object.values(wahl).reduce((s2, it) => ({ taler: s2.taler + AUSRUESTUNG[it].taler, blut: s2.blut + (AUSRUESTUNG[it].blut || 0) }), { taler: 0, blut: 0 });
   const zeigen = w => werbeVitrine?.zeige(id, ausrVon(w), zz.unter);
@@ -517,7 +560,10 @@ function werbeDialog(id, quelle) {
         <div class="wb-bild"><span id="wb-vitrine"></span><span class="hinweis rb-dreh">Zum Drehen ziehen</span></div>
         <div class="wb-rechts">
           <div class="wb-kopf"><h2>${esc(c.name)}</h2>${rolleHtml(c.rolle)}
-          <p class="lebenstext">${esc(c.text)}</p></div>
+          ${werteHtml(werteVon({ id, ausr: ausrVon(wahl) }, zz.unter), werteVon({ id, ausr: fest }, zz.unter))}
+          <div class="faehigkeit"><b>${esc(titel(c.faehigkeit.name))}</b> ${esc(c.faehigkeit.text)} <span class="hinweis">Einmal pro Kampf.</span></div>
+          <p class="lebenstext">${esc(c.text)}</p>
+          <p class="hinweis wb-anleitung">Wähle unten Ausrüstung, oder wirb ihn ohne an und rüste später beim Händler aus. Fahr über ein Teil, dann trägt er es zur Probe.</p></div>
           <div class="wb-reihen">${reihen.map(zeile).join('')}</div>
           <div class="wb-fuss">
           <div class="wb-summe">
@@ -528,7 +574,6 @@ function werbeDialog(id, quelle) {
           </div>
           <div class="wahl-knoepfe">
             <button class="knopf haupt" id="wb-los" ${reicht ? '' : 'disabled'}>${Object.keys(wahl).length ? 'Anwerben und ausrüsten' : 'Anwerben'}</button>
-            ${Object.keys(emp).length ? `<button class="knopf" id="wb-emp">Empfohlene wählen</button>` : ''}
             <button class="knopf leise" data-schliessen>Abbrechen</button>
           </div>
           ${reicht ? '' : '<p class="fehler">Dafür reicht das Geld nicht. Lass ein Teil weg.</p>'}
@@ -552,7 +597,6 @@ function werbeDialog(id, quelle) {
         malen();
       };
     });
-    if ($('wb-emp')) $('wb-emp').onclick = () => { wahl = { ...emp }; malen(); };
     $('wb-los').onclick = async () => {
       const r = F.anwerben(zz, id);
       if (!r.ok) { toast(r.grund, true); return; }
@@ -560,7 +604,7 @@ function werbeDialog(id, quelle) {
       for (const it of Object.values(wahl)) if (F.anlegen(zz, r.m.uid, it).ok) gekauft.push(AUSRUESTUNG[it].name);
       d.close(); sel = r.m.uid; sichern();
       bandeMalen(r.m.uid); puppeMalen(); infoMalen(); inventarMalen(); handelMalen(); kasseMalen();
-      await fliegen(quelle.querySelector('canvas'), document.querySelector(`#l-bande [data-uid="${r.m.uid}"] canvas`), null);
+      await auftritt(r.m, zz.unter);
       bericht(`${r.m.name} ist dabei`, gekauft.length ? `Ausgerüstet mit ${gekauft.join(', ')}.` : 'Noch ohne Ausrüstung. Beim Waffenhändler gibt es alles.');
     };
   };

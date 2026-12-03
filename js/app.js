@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.4';
-import * as server from './server.js?v=2.4.4';
-import { Buehne } from './zeichnen.js?v=2.4.4';
-import { UNTER } from './welt.js?v=2.4.4';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.4';
-import { laden, Speicher } from './speicher.js?v=2.4.4';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.4';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.4';
-import * as Lager from './lager.js?v=2.4.4';
-import * as Kampf from './kampfui.js?v=2.4.4';
-import { weltZeigen } from './lore.js?v=2.4.4';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.4';
+import { VERSION } from './config.js?v=2.4.5';
+import * as server from './server.js?v=2.4.5';
+import { Buehne } from './zeichnen.js?v=2.4.5';
+import { UNTER } from './welt.js?v=2.4.5';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.5';
+import { laden, Speicher } from './speicher.js?v=2.4.5';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.5';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.5';
+import * as Lager from './lager.js?v=2.4.5';
+import * as Kampf from './kampfui.js?v=2.4.5';
+import { weltZeigen } from './lore.js?v=2.4.5';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.5';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -367,6 +367,16 @@ function einstellungenZeigen() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.4.5', datum: '03.12.2026', punkte: [
+    ['Händler auf einen Blick', 'Die Waren sind nach Platz gruppiert, jede Gruppe sagt in einem Satz, wofür sie gut ist, und innerhalb geht es vom günstigsten zum teuersten. Eigenschaften stehen als Marken da: grün ist ein Vorteil, rot ein Nachteil. Fahr über eine Marke, dann erklärt sie sich.'],
+    ['Passt das zu meinem Kämpfer?', 'Unter jedem Namen steht, ob der Platz frei ist oder was sich gegenüber dem jetzigen Teil ändert. Ein Klick auf einen leeren Platz an der Figur zeigt beim Händler gleich die passenden Teile.'],
+    ['Kategorien mit Symbolen', 'Die Kategorien im Laden haben jetzt Symbole und stehen in zwei ruhigen Reihen.'],
+    ['Inventar füllt die Spalte', 'Das Inventar hat so viele Fächer, wie in die Spalte passen, statt nach drei Reihen aufzuhören.'],
+    ['Keine Empfehlung mehr', '„Empfohlene Ausrüstung kaufen“ ist weg. Du stellst selbst zusammen, was deine Leute tragen.'],
+    ['Anwerben mit Auftritt', 'Die Rekruten zeigen Bild, Rolle, Werte und Fähigkeit wie ein Steckbrief. Wer neu dazukommt, tritt kurz groß aus dem Nebel.'],
+    ['Schatten ohne Kante', 'Der Schatten der Figur im Lager läuft jetzt hinter dem Text weiter, statt abgeschnitten zu werden. Die Tafel hat leicht verzierte Ecken.'],
+    ['Figuren im Gefecht erkennen', 'Fährst du ohne gewählte Aktion über eine Figur, zeigt eine Karte Kopfbild, Name, Rolle, Seite und Leben. Bei deinen eigenen steht, ob du mit ihnen ziehen kannst.'],
+  ] },
   { version: '2.4.4', datum: '03.12.2026', punkte: [
     ['Kein Scrollen mehr', 'Menü und Lager passen jetzt ins Fenster, auch mit laufendem Feldzug und ohne Vollbild. Reicht der Platz nicht, rückt das Menü enger zusammen. Nur auf kleinen Handys darf es noch scrollen.'],
   ] },

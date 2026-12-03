@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.4.4">
+  <link rel="stylesheet" href="css/stil.css?v=2.4.5">
 </head>
 <body>
   <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
@@ -204,8 +204,8 @@
         <div class="verkauf-zone" id="l-verkauf">Zum Verkaufen hierher ziehen</div>
       </section>
       <section class="tafel figur-tafel" aria-live="polite">
+        <canvas id="l-vitrine" aria-label="Der gewählte Kämpfer"></canvas>
         <div class="puppe" id="l-puppe">
-          <canvas id="l-vitrine" aria-label="Der gewählte Kämpfer"></canvas>
           <div class="plaetze-links"></div>
           <div class="plaetze-rechts"></div>
           <div class="anprobe" id="l-anprobe" hidden></div>
@@ -297,7 +297,7 @@
   <dialog id="d-blut" class="dialog blut-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.4.4"></script>
-  <script type="module" src="js/app.js?v=2.4.4"></script>
+  <script src="vendor/supabase.js?v=2.4.5"></script>
+  <script type="module" src="js/app.js?v=2.4.5"></script>
 </body>
 </html>

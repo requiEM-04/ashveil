@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.4.4';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.4.4';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.4.4';
-import { fleckPatch } from './backen.js?v=2.4.4';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.4.4';
+import * as T from '../vendor/drei.js?v=2.4.5';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.4.5';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.4.5';
+import { fleckPatch } from './backen.js?v=2.4.5';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.4.5';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -220,8 +220,9 @@ const MARK_ART = {
 };
 
 export class Buehne {
-  constructor(canvas) {
-    this.c = canvas;
+  // fokus (optional): liefert den Bereich im Canvas, in dessen Mitte die Figur stehen soll ({ x, b } in CSS-Pixeln)
+  constructor(canvas, fokus = null) {
+    this.c = canvas; this.fokus = fokus;
     this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
     this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.2; this.r.outputColorSpace = T.SRGBColorSpace;
@@ -914,8 +915,9 @@ export function portraet(canvas, id, ausr = {}, unter, team = 'a', nah = false) 
 
 // ---------- Vitrine: eine einzelne Figur groß, beleuchtet, langsam drehend, mit der Maus drehbar ----------
 export class Vitrine {
-  constructor(canvas) {
-    this.c = canvas;
+  // fokus (optional): liefert den Bereich im Canvas, in dessen Mitte die Figur stehen soll ({ x, b } in CSS-Pixeln)
+  constructor(canvas, fokus = null) {
+    this.c = canvas; this.fokus = fokus;
     this.r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.r.outputColorSpace = T.SRGBColorSpace; this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.4; this.r.setClearColor(0x000000, 0);
     this.r.shadowMap.enabled = true;
@@ -986,10 +988,14 @@ export class Vitrine {
       this.auftritt = Math.min(1, (this.auftritt || 0) + dt * 2.5);
       f.gruppe.position.y = (1 - this.auftritt) * -0.25;
       // Figur samt Sockel genau in die Mitte und ganz ins Bild: Höhe von −0,12 bis Kopf, Breite des Sockels
-      const g = f.rz.groesse || 1, tan = Math.tan(T.MathUtils.degToRad(this.kam.fov / 2)), asp = b / h;
+      const fk = this.fokus?.(), fb = fk && fk.b > 40 ? Math.min(b, fk.b) : b, fx = fk && fk.b > 40 ? fk.x : 0;
+      const g = f.rz.groesse || 1, tan = Math.tan(T.MathUtils.degToRad(this.kam.fov / 2)), asp = fb / h;
       const oben = 2.0 * g, unten = -0.16, mitte = (oben + unten) / 2, halb = (oben - unten) / 2 + 0.08;
       const abst = Math.max(halb / tan, 0.72 / (tan * asp));
-      this.kam.aspect = asp; this.kam.position.set(0, mitte + abst * 0.12, abst); this.kam.lookAt(0, mitte, 0); this.kam.updateProjectionMatrix();
+      this.kam.aspect = asp; this.kam.position.set(0, mitte + abst * 0.12, abst); this.kam.lookAt(0, mitte, 0);
+      // Die Figur steht in der Mitte des Fokusbereichs, das Bild reicht aber über das ganze Canvas
+      if (fb !== b || fx) this.kam.setViewOffset(fb, h, -fx, 0, b, h); else this.kam.clearViewOffset();
+      this.kam.updateProjectionMatrix();
     }
     this.r.render(this.szene, this.kam);
   }
