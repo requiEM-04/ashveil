@@ -1,11 +1,11 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.5.5';
-import { kiZug } from './ki.js?v=2.5.5';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.5.5';
-import { bandeErzeugen } from './feldzug.js?v=2.5.5';
-import { portraet } from './zeichnen.js?v=2.5.5';
-import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.5.5';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.5.5';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.5.6';
+import { kiZug } from './ki.js?v=2.5.6';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.5.6';
+import { bandeErzeugen } from './feldzug.js?v=2.5.6';
+import { portraet } from './zeichnen.js?v=2.5.6';
+import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.5.6';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.5.6';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -110,6 +110,9 @@ function sichtVon() {
   if (g.phase === 'aufstellen') {
     const [r0, r1] = g.aufstellZone(SPIELER);
     for (let r = r0; r <= r1; r++) for (let c = 0; c < 9; c++) if (g.feld(c, r).typ !== 'wand') mark.push(['aufstellen', c, r]);
+  } else if (!f && g.phase === 'kampf' && g.amZug === SPIELER && !g.ende && !laeuftNoch()) {
+    // Wer noch dran sein kann, bekommt einen pulsierenden Ring
+    for (const x of g.figuren) if (x.team === SPIELER && g.kannAktivieren(x)) mark.push(['bereit', x.c, x.r]);
   } else if (f && !laeuftNoch()) {
     if (modus === 'bewegen' || modus === 'rennen') {
       const wege = modus === 'rennen' ? g.wege(f, g.rennWeite(f)) : g.wege(f);
@@ -118,6 +121,8 @@ function sichtVon() {
     }
     if (g.aktionFrei(f) && (modus === 'bewegen' || modus === 'aktion' || modus === 'nah')) for (const z of g.nahZiele(f)) mark.push(['nah', z.c, z.r]);
     if (g.aktionFrei(f) && (modus === 'bewegen' || modus === 'aktion' || modus === 'fern')) for (const z of g.fernZiele(f)) if (abstand(z.c, z.r, f.c, f.r) > 1 || modus === 'fern') mark.push(['fern', z.c, z.r]);
+    // Schießen gewählt: wie weit die Waffe reicht, und wer zwar nah genug, aber verdeckt ist
+    if (modus === 'fern' && g.aktionFrei(f)) mark.push(...reichweite(f));
     if (modus === 'faehigkeit' || modus === 'hilfs') {
       const zl = modus === 'faehigkeit' ? g.faehigkeitZiele(f) : g.hilfsZiele(f);
       if (zl.typ === 'figur') for (const z of zl.liste) mark.push([z.team === f.team ? 'freund' : 'nah', z.c, z.r]);
@@ -132,7 +137,32 @@ function sichtVon() {
   if (feldWahl) mark.push(['info', feldWahl.c, feldWahl.r]);
   if (hoverHex && !laeuftNoch()) mark.push(['hover', hoverHex.c, hoverHex.r]);
   const fertig = new Set(g.figuren.filter(x => x.aktiviert).map(x => x.n));
-  return { markierungen: mark, aktiv: g.aktiv ? g.aktiv.n : auswahl ?? undefined, fertig, leisten: true };
+  return { markierungen: mark, linien: angriffsLinien(f), aktiv: g.aktiv ? g.aktiv.n : auswahl ?? undefined, fertig, leisten: true };
+}
+// Felder in Reichweite der Fernwaffe (mit Sicht) und Gegner, die nah genug, aber verdeckt sind
+let reichweiteSchl = '', reichweiteListe = [];
+function reichweite(f) {
+  const w = waffeFern(f), schl = [f.n, f.c, f.r, w?.id, g.ereignisse.length].join('|');
+  if (schl === reichweiteSchl) return reichweiteListe;
+  reichweiteSchl = schl; reichweiteListe = [];
+  if (!w) return reichweiteListe;
+  const ziele = new Set(g.fernZiele(f));
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
+    const d = abstand(c, r, f.c, f.r);
+    if (d < 1 || d > w.rw || g.feld(c, r).typ === 'wand') continue;
+    const da = g.figurAuf(c, r);
+    if (da && da.team !== f.team && !da.nieder) { if (!ziele.has(da)) reichweiteListe.push(['gesperrt', c, r]); continue; }
+    if (!da && g.sicht(f.c, f.r, c, r)) reichweiteListe.push(['reichweite', c, r]);
+  }
+  return reichweiteListe;
+}
+// Linien vom Angreifer zu den Zielen: kräftig zum Gegner unter dem Zeiger, schwach zu allen anderen, wenn Nahkampf oder Schießen gewählt ist
+function angriffsLinien(f) {
+  if (!f || f.team !== SPIELER || laeuftNoch() || !g.aktionFrei(f)) return [];
+  const liste = [], hz = hoverFig != null ? g.figuren[hoverFig] : null, hart = hz ? angriffsArt(f, hz) : null;
+  if (modus === 'nah' || modus === 'fern') for (const z of modus === 'nah' ? g.nahZiele(f) : g.fernZiele(f)) if (z !== hz) liste.push({ von: f.n, an: z.n, art: modus });
+  if (hart) liste.push({ von: f.n, an: hz.n, art: hart, stark: true });
+  return liste;
 }
 function flaecheVon(f, h) {
   const art = modus === 'faehigkeit' ? f.def.faehigkeit.art : AUSRUESTUNG[f.ausr.hilfs]?.art;
@@ -172,21 +202,40 @@ function hudMalen() {
   const f = g.aktiv;
   if (f && f.team === SPIELER && g.phase === 'kampf' && g.aktionFrei(f) && (g.nahZiele(f).length || g.fernZiele(f).length)) hinweiseStarten('ziel');
 }
-function zugtextSetzen() {
-  const t = $('g-zugtext');
-  if (!g || g.phase !== 'kampf' || g.ende) { t.textContent = ''; return; }
-  if (g.amZug !== SPIELER) { t.textContent = ''; return; }
+// Unten über den Aktionen: was gerade zu tun ist. Bei der aktiven Figur zeigen zwei Marken, ob Laufen und Aktion schon erledigt sind.
+function naechsterSchritt() {
+  if (!g || g.phase !== 'kampf' || g.ende) return null;
+  const taste = t => istTouch() ? '' : ` (${t})`;
+  if (g.amZug !== SPIELER) return { text: g.aktiv ? `Der Gegner zieht mit ${g.aktiv.name}.` : 'Der Gegner ist dran.' };
   const f = g.aktiv;
-  if (!f) { t.textContent = 'Tippe eine deiner Figuren an, die in dieser Runde noch nicht dran war.'; return; }
-  t.textContent = {
-    bewegen: 'Tippe ein helles Feld zum Laufen oder einen markierten Gegner zum Angreifen.',
-    aktion: 'Laufen ist erledigt. Greif an, nutze eine Fähigkeit oder beende den Zug.',
-    rennen: `Rennen: Tippe ein Feld, bis ${g.rennWeite(f)} weit. Danach ist der Zug der Figur vorbei.`,
-    nah: 'Tippe einen rot markierten Gegner direkt neben dir.',
-    fern: 'Tippe einen orange markierten Gegner in Reichweite.',
-    faehigkeit: `${titel(f.def.faehigkeit.name)} ${f.def.faehigkeit.text}${g.faehigkeitZiele(f).typ === 'keins' ? ' Nochmal F drücken oder den Knopf, um sie einzusetzen.' : ''}`,
-    hilfs: `${AUSRUESTUNG[f.ausr.hilfs]?.name}: ${AUSRUESTUNG[f.ausr.hilfs]?.text || ''}${g.hilfsZiele(f).typ === 'keins' ? ' Nochmal H drücken oder den Knopf, um es einzusetzen.' : ''}`,
-  }[modus] || '';
+  if (!f) {
+    const bereit = g.figuren.filter(x => x.team === SPIELER && g.kannAktivieren(x)).length, alle = g.stehend(SPIELER).length;
+    return { text: `Wähle eine Figur mit pulsierendem Ring. ${bereit === alle ? `Alle ${alle} sind in dieser Runde noch dran.` : `Noch ${bereit} von ${alle} sind in dieser Runde dran.`}` };
+  }
+  const z = g.zustand, frei = g.aktionFrei(f), ziele = frei && (g.nahZiele(f).length + g.fernZiele(f).length) > 0;
+  const mehr = frei && (g.kannFaehigkeit(f) || g.kannHilfs(f));
+  const schritte = [['Laufen', z.bewegt], ['Aktion', !frei]];
+  const fest = {
+    rennen: `Rennen: Wähle ein Feld, bis ${g.rennWeite(f)} weit. Danach ist der Zug der Figur vorbei.`,
+    nah: 'Nahkampf: Wähle einen rot markierten Gegner direkt neben dir.',
+    fern: 'Schießen: Wähle einen orange markierten Gegner. Hell ist, wohin die Waffe reicht, grau umrandet ist, wer verdeckt steht.',
+    faehigkeit: `${titel(f.def.faehigkeit.name)} ${f.def.faehigkeit.text}${g.faehigkeitZiele(f).typ === 'keins' ? ` Nochmal F drücken oder den Knopf, um sie einzusetzen.` : ''}`,
+    hilfs: `${AUSRUESTUNG[f.ausr.hilfs]?.name}: ${AUSRUESTUNG[f.ausr.hilfs]?.text || ''}${g.hilfsZiele(f).typ === 'keins' ? ` Nochmal H drücken oder den Knopf, um es einzusetzen.` : ''}`,
+  }[modus];
+  if (fest) return { text: fest, schritte };
+  if (!z.bewegt && frei) return ziele
+    ? { text: 'Lauf auf ein helles Feld oder greif gleich an: rot markiert ist Nahkampf, orange markiert ein Schuss.', schritte }
+    : { text: `Lauf auf ein helles Feld. Noch ist kein Gegner in Reichweite, also rück näher ran${mehr ? ' oder nutze eine Fähigkeit' : ''}.`, schritte };
+  if (!z.bewegt) return { text: `Aktion erledigt. Du kannst noch laufen oder den Zug beenden${taste('Leertaste')}.`, schritte, rat: 'fertig' };
+  if (ziele) return { text: `Gelaufen. Greif jetzt einen markierten Gegner an${mehr ? ', nutze eine Fähigkeit' : ''} oder beende den Zug.`, schritte };
+  if (mehr) return { text: `Gelaufen, aber kein Gegner in Reichweite. Nutze eine Fähigkeit, geh in Deckung${taste('D')} oder beende den Zug.`, schritte };
+  return { text: `Gelaufen, aber kein Gegner in Reichweite. Geh in Deckung${taste('D')} oder beende den Zug${taste('Leertaste')}.`, schritte, rat: 'deckung' };
+}
+function zugtextSetzen() {
+  const t = $('g-zugtext'), n = naechsterSchritt();
+  if (!n) { t.innerHTML = ''; return; }
+  t.innerHTML = (n.schritte ? `<span class="zug-schritte">${n.schritte.map(([name, ok]) => `<span class="zug-schritt ${ok ? 'erledigt' : 'offen'}">${ok ? '✓ ' : ''}${esc(name)}</span>`).join('')}</span>` : '')
+    + `<span class="zug-was">${esc(n.text)}</span>`;
 }
 
 const AKTIONEN = [
@@ -198,7 +247,7 @@ function aktionenMalen() {
   const zeigen = g.phase === 'kampf' && !g.ende && f && f.team === SPIELER;
   box.hidden = !zeigen;
   if (!zeigen) return;
-  const z = g.zustand, frei = g.aktionFrei(f);
+  const z = g.zustand, frei = g.aktionFrei(f), rat = naechsterSchritt()?.rat;
   const geht = {
     bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: frei && g.nahZiele(f).length > 0, fern: frei && g.fernZiele(f).length > 0,
     faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: frei, fertig: true,
@@ -207,7 +256,7 @@ function aktionenMalen() {
     ? `<span class="segment" style="margin-left:6px">${Object.entries(GAS).map(([k, v]) => `<button data-gas="${k}" class="${gasWahl === k ? 'an' : ''}">${esc(v.name)}</button>`).join('')}</span>` : '';
   box.innerHTML = AKTIONEN.map(([id, name, ic, taste]) => {
     const info = aktionInfo(g, f, id), tipp = `<span class="aktion-tipp" role="tooltip"><b>${esc(name)}</b>${istTouch() ? '' : ` <kbd>${taste === '␣' ? 'Leertaste' : taste}</kbd>`}<span>${esc(info.text)}</span>${!geht[id] && info.grund ? `<em>${esc(info.grund)}</em>` : ''}</span>`;
-    return `<button class="aktion${modus === id ? ' an' : ''}${id === 'fertig' ? ' fertig' : ''}" data-aktion="${id}" ${geht[id] ? '' : 'disabled'} aria-label="${esc(name)}">${icon(ic)}<span>${esc(name)}</span>${istTouch() || taste === '␣' ? '' : `<kbd>${taste}</kbd>`}${tipp}</button>`;
+    return `<button class="aktion${modus === id ? ' an' : ''}${id === 'fertig' ? ' fertig' : ''}${rat === id && geht[id] ? ' empfohlen' : ''}" data-aktion="${id}" ${geht[id] ? '' : 'disabled'} aria-label="${esc(name)}">${icon(ic)}<span>${esc(name)}</span>${istTouch() || taste === '␣' ? '' : `<kbd>${taste}</kbd>`}${tipp}</button>`;
   }).join('') + gasKnoepfe;
   box.querySelectorAll('[data-aktion]').forEach(b => b.onclick = () => aktion(b.dataset.aktion));
   box.querySelectorAll('[data-gas]').forEach(b => b.onclick = () => { gasWahl = b.dataset.gas; aktionenMalen(); });

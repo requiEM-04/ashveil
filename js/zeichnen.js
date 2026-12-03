@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.5.5';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.5';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.5';
-import { fleckPatch } from './backen.js?v=2.5.5';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.5';
+import * as T from '../vendor/drei.js?v=2.5.6';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.6';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.6';
+import { fleckPatch } from './backen.js?v=2.5.6';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.6';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -265,6 +265,9 @@ const MARK_ART = {
   info: { geo: HEX_RAND, farbe: '#A9C7DA', alpha: 0.95 },
   hinweis: { geo: HEX_RAND, farbe: '#E8C46A', alpha: 0.95, puls: true },
   hinweisFlaeche: { geo: HEX_FLAECHE, farbe: '#E8C46A', alpha: 0.16, puls: true },
+  bereit: { geo: HEX_RAND, farbe: '#BFD88A', alpha: 0.9, puls: true },
+  reichweite: { geo: HEX_FLAECHE, farbe: '#E39A45', alpha: 0.06 },
+  gesperrt: { geo: HEX_RAND, farbe: '#8C8A84', alpha: 0.7 },
 };
 
 export class Buehne {
@@ -913,6 +916,7 @@ export class Buehne {
     if (sicht.ohne3d) { this.r.clear(); } else this.komp.render();
     this.messen(dt);
     if (!bereit) { this.ladeText(); return; }
+    if (sicht.linien?.length && !this.kinoModus) this.linienZeichnen(sicht.linien, zeit);
     if (sicht.leisten !== false && !this.kinoModus) for (const [n, f] of this.figuren) if (!f.nieder) this.leiste(n, f, sicht, zeit);
     if (this.kinoModus) this.zahlen = []; else this.zahlenZeichnen();
   }
@@ -934,6 +938,39 @@ export class Buehne {
   ladeText() {
     const g = this.g; g.fillStyle = 'rgba(231,226,214,.6)'; g.font = '600 14px Figtree, system-ui, sans-serif'; g.textAlign = 'center';
     g.fillText('Das Schlachtfeld wird geladen …', this.rand.links + (this.b - this.rand.links - this.rand.rechts) / 2, this.h / 2);
+  }
+  // Angriffslinien: Nahkampf rot und durchgezogen, Schuss orange gestrichelt (die Striche laufen zum Ziel), am Ziel eine Spitze
+  // bzw. ein Fadenkreuz. Schwach zu allen möglichen Zielen, kräftig zum Gegner unter dem Zeiger.
+  linienZeichnen(liste, zeit) {
+    const g = this.g;
+    g.save();
+    for (const l of liste) {
+      const a = this.figuren.get(l.von), b = this.figuren.get(l.an); if (!a || !b) continue;
+      const pa = a.gruppe.position, pb = b.gruppe.position;
+      const [x1, y1] = this.bildschirm(pa.x, pa.y + 1.1 * a.rz.groesse, pa.z), [x2, y2] = this.bildschirm(pb.x, pb.y + 1.0 * b.rz.groesse, pb.z);
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 24) continue;
+      const ux = dx / len, uy = dy / len, fern = l.art === 'fern', farbe = fern ? '#E39A45' : '#D0533F';
+      const ax = x1 + ux * 12, ay = y1 + uy * 12, bx = x2 - ux * (fern ? 15 : 13), by = y2 - uy * (fern ? 15 : 13);
+      const linie = () => { g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); };
+      g.globalAlpha = l.stark ? 1 : 0.5;
+      g.setLineDash(fern ? [11, 7] : []); g.lineDashOffset = fern ? -zeit * 34 : 0; g.lineCap = 'butt';
+      g.lineWidth = l.stark ? 5.5 : 3.5; g.strokeStyle = 'rgba(10,10,10,.72)'; linie();
+      g.lineWidth = l.stark ? 2.6 : 1.6; g.strokeStyle = farbe; linie();
+      g.setLineDash([]);
+      if (fern) {
+        // Fadenkreuz um das Ziel
+        const r = l.stark ? 13 : 10;
+        g.lineWidth = l.stark ? 4.5 : 3; g.strokeStyle = 'rgba(10,10,10,.72)'; g.beginPath(); g.arc(x2, y2, r, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = l.stark ? 2 : 1.4; g.strokeStyle = farbe; g.beginPath(); g.arc(x2, y2, r, 0, Math.PI * 2); g.stroke();
+        if (l.stark) for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(x2 + sx * (r - 5), y2 + sy * (r - 5)); g.lineTo(x2 + sx * (r + 5), y2 + sy * (r + 5)); g.stroke(); }
+      } else {
+        // Spitze am Ziel
+        const s = l.stark ? 12 : 9, nx = -uy, ny = ux;
+        g.beginPath(); g.moveTo(bx + ux * s * 0.6, by + uy * s * 0.6); g.lineTo(bx - ux * s * 0.5 + nx * s * 0.6, by - uy * s * 0.5 + ny * s * 0.6); g.lineTo(bx - ux * s * 0.5 - nx * s * 0.6, by - uy * s * 0.5 - ny * s * 0.6); g.closePath();
+        g.lineWidth = 3; g.strokeStyle = 'rgba(10,10,10,.75)'; g.lineJoin = 'miter'; g.stroke(); g.fillStyle = farbe; g.fill();
+      }
+    }
+    g.restore();
   }
   leiste(n, f, sicht, zeit = 0) {
     const g = this.g, p = f.gruppe.position, [x, y] = this.bildschirm(p.x, p.y + 2.05 * f.rz.groesse, p.z);

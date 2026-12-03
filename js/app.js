@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.5';
-import * as server from './server.js?v=2.5.5';
-import { Buehne } from './zeichnen.js?v=2.5.5';
-import { UNTER } from './welt.js?v=2.5.5';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.5';
-import { laden, Speicher } from './speicher.js?v=2.5.5';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.5';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.5';
-import * as Lager from './lager.js?v=2.5.5';
-import * as Kampf from './kampfui.js?v=2.5.5';
-import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.5';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.5';
+import { VERSION } from './config.js?v=2.5.6';
+import * as server from './server.js?v=2.5.6';
+import { Buehne } from './zeichnen.js?v=2.5.6';
+import { UNTER } from './welt.js?v=2.5.6';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.6';
+import { laden, Speicher } from './speicher.js?v=2.5.6';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.6';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.6';
+import * as Lager from './lager.js?v=2.5.6';
+import * as Kampf from './kampfui.js?v=2.5.6';
+import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.6';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.6';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -377,6 +377,13 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.6', datum: '03.12.2026', punkte: [
+    ['Was jetzt?', 'Über den Aktionen steht jetzt immer, was als Nächstes zu tun ist, passend zur Lage: ob noch ein Gegner in Reichweite ist, ob gelaufen oder angegriffen wurde und was noch geht. Zwei Marken zeigen, ob Laufen und Aktion der Figur schon erledigt sind.'],
+    ['Wer ist noch dran?', 'Bist du am Zug und hast noch keine Figur gewählt, pulsiert unter jeder Figur, die in dieser Runde noch handeln kann, ein grüner Ring.'],
+    ['Angriffe sichtbar', 'Fährst du über einen Gegner, den du angreifen kannst, zeigt eine Linie den Angriff: rot mit Spitze für den Nahkampf, orange gestrichelt mit Fadenkreuz für den Schuss. Mit „Nahkampf“ oder „Schießen“ gewählt, siehst du die Linien zu allen möglichen Zielen.'],
+    ['Reichweite beim Schießen', 'Mit „Schießen“ gewählt, sind die Felder in Reichweite hell. Gegner, die nah genug, aber verdeckt sind, haben einen grauen Rand.'],
+    ['Der passende Knopf', 'Geht für die Figur nichts mehr außer Deckung oder Zug beenden, leuchtet der passende Knopf.'],
+  ] },
   { version: '2.5.5', datum: '03.12.2026', punkte: [
     ['Die Chronik bis 1927', 'Die Zeitleiste unter der Karte reicht jetzt von der ersten bis zur elften Wacht, 79 Einträge in fester Reihenfolge. Die sechste Wacht folgt noch.'],
     ['Grenzen der Mächte', 'Die Karte färbt die Gebiete von Kirche, Kaliphat, Freistaat und Häretikern für das Jahr des gewählten Eintrags. Schraffiert ist, was nur ungefähr feststeht. Der Knopf „Grenzen“ blendet die Färbung aus.'],

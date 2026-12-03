@@ -791,7 +791,16 @@ body.zieht .fach:hover { border-color: var(--kante); }
 .ausr-liste b { color: var(--asche); font-weight: 600; }
 .gefecht-fuss { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 6px; padding: 10px 10px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
 .gefecht-fuss > * { pointer-events: auto; }
-.zugtext { color: var(--asche); text-shadow: 0 1px 6px #000, 0 0 14px #000; font-size: .95em; pointer-events: none !important; text-align: center; min-height: 1.4em; }
+/* Was jetzt zu tun ist: eine Leiste über dem Fuß, bei der aktiven Figur mit zwei Marken für Laufen und Aktion */
+.zugtext { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; max-width: min(820px, 94vw); color: var(--asche); font-size: .97em; line-height: 1.35;
+  background: rgba(16, 18, 17, .84); border: 1px solid var(--kante); padding: 6px 14px 7px; box-shadow: var(--schatten); pointer-events: none !important; text-align: center; }
+.zugtext:empty { display: none; }
+.zug-schritte { display: inline-flex; gap: 5px; }
+.zug-schritt { font-size: .74em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px 3px; border: 1px solid rgba(205, 214, 156, .45); color: var(--irrlicht); white-space: nowrap; }
+.zug-schritt.erledigt { color: var(--moder); border-color: var(--kante); }
+.aktion.empfohlen { border-color: rgba(205, 214, 156, .55); animation: empfohlen 1.8s ease-in-out infinite; }
+@keyframes empfohlen { 0%, 100% { box-shadow: 0 0 0 0 rgba(205, 214, 156, 0); } 50% { box-shadow: 0 0 18px -2px rgba(205, 214, 156, .5); } }
+@media (prefers-reduced-motion: reduce) { .aktion.empfohlen { animation: none; } }
 .aktionen { display: flex; gap: 4px; padding: 5px; background: rgba(18, 20, 19, .86); border: 1px solid var(--kante); border-image: var(--rahmen); border-radius: var(--r); box-shadow: var(--licht), var(--schatten); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); flex-wrap: wrap; justify-content: center; }
 .aktion { display: grid; justify-items: center; gap: 2px; min-width: 74px; padding: 7px 8px 6px; background: transparent; border: 1px solid transparent; border-radius: var(--r-klein); cursor: pointer; color: var(--asche); font-size: .8em; font-weight: 600; position: relative; }
 .aktion svg { width: 22px; height: 22px; }
