@@ -1,8 +1,8 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.4.0';
-import { werteVon } from './regeln.js?v=2.4.0';
-import { zufall } from './hex.js?v=2.4.0';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.4.0';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.4.1';
+import { werteVon } from './regeln.js?v=2.4.1';
+import { zufall } from './hex.js?v=2.4.1';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.4.1';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
