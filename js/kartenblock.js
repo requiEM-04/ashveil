@@ -4,10 +4,13 @@
 // und legt ein pulsierendes Glühen auf den Schlund und ziehenden Nebel über die Kluftmark.
 //
 // Verwendung:
-//   const karte = await kartenblock(canvas, { basis: 'modelle/weltkarte', ebene: divFuerBeschriftungen });
+//   import { kartenblock } from './kartenblock.js';
+//   const karte = await kartenblock(canvas, { basis: 'karte', ebene: divFuerBeschriftungen });
 //   karte.fliegeZu('graufurt'); karte.gesamt(); karte.ebene('Ebene_Siechenmauer', false);
 //   karte.markiere(['schlund', 'kluftmark']); karte.beiKlick = id => { ... };
-import * as T from '../vendor/drei.js?v=2.5.4';
+//   karte.setzeJahr(1472);   // Grenzen der Mächte und Marken für dieses Jahr (Standard 1927)
+//   karte.grenzen(false);    // Grenzfärbung aus- und einblenden
+import * as T from '../vendor/drei.js?v=2.5.5';
 
 const START = { x: 0, y: -2, z: 5, abstand: 178, gier: 0, neigung: 0.66 };
 
@@ -33,7 +36,7 @@ function wolkenBild(saat = 1) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 
-export async function kartenblock(canvas, { basis = '.', ebene = null, start = START } = {}) {
+export async function kartenblock(canvas, { basis = '.', ebene = null, start = START, jahr: startJahr = 1927 } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -41,9 +44,10 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
   scene.background = new T.Color('#161817');
   const kamera = new T.PerspectiveCamera(30, 1, 2, 1000);
 
-  const [gltf, markenDaten] = await Promise.all([
+  const [gltf, markenDaten, grenzDaten] = await Promise.all([
     new T.GLTFLoader().loadAsync(`${basis}/weltkarte_block.glb`),
     fetch(`${basis}/marken.json`).then(r => r.json()),
+    grenzenLaden(basis),
   ]);
   scene.add(gltf.scene);
   const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -59,6 +63,20 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
 
   const marken = markenDaten.marken;
   const nach = Object.fromEntries(marken.map(m => [m.id, m]));
+  let jahr = startJahr;
+  const zuSehen = m => jahr == null || ((m.von == null || jahr >= m.von) && (m.bis == null || jahr < m.bis));
+
+  // Grenzen der Mächte: eine durchsichtige Schicht auf der Oberseite, je Jahr neu gemalt
+  let grenzSchicht = null, malen = null;
+  if (grenzDaten) {
+    let oben = null;
+    gltf.scene.traverse(o => { if (o.isMesh && o.name.startsWith('Karte_Oben')) oben = oben || o; });
+    if (oben) {
+      ({ schicht: grenzSchicht, malen } = grenzenBauen(grenzDaten, renderer));
+      grenzSchicht.geometry = oben.geometry;
+      oben.add(grenzSchicht);
+    }
+  }
 
   // Schlund: pulsierendes Glühen und Irrlichter
   const s = nach.schlund;
@@ -196,6 +214,8 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
       n.position.x = u.x + Math.sin(zeit * 0.05 + u.ph) * 0.8; n.position.z = u.z + Math.cos(zeit * 0.04 + u.ph) * 0.5;
       n.material.opacity = 0.32 + 0.14 * Math.sin(zeit * 0.2 + u.ph);
     }
+    const nebelAn = zuSehen(k);
+    for (const n of nebel) n.visible = nebelAn;
     renderer.render(scene, kamera);
     beschriften();
     requestAnimationFrame(bild);
@@ -216,6 +236,10 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
     }).sort((a, b) => (b.aktiv ? 1 : 0) - (a.aktiv ? 1 : 0) || rang(a) - rang(b));
     for (const sc of liste) {
       const art = sc.m.art;
+      if (!zuSehen(sc.m)) {
+        if (sc.punkt) sc.punkt.style.display = 'none';
+        sc.d.style.display = 'none'; continue;
+      }
       const punktAn = sc.imBild && (sc.aktiv || (fern ? art !== 'macht' && !sc.m.vorschlag : art !== 'macht'));
       if (sc.punkt) {
         sc.punkt.style.display = punktAn ? '' : 'none';
@@ -238,14 +262,99 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
     }
   }
 
+  function setzeJahr(j) {
+    jahr = j == null ? null : Math.floor(j);
+    if (malen) { grenzSchicht.visible = grenzenAn && jahr != null; if (jahr != null) malen(jahr); }
+  }
+  let grenzenAn = true;
+  function grenzen(an) { grenzenAn = an; if (grenzSchicht) grenzSchicht.visible = an && jahr != null; }
+  setzeJahr(jahr);
+
   const api = {
     fliegeZu, zeige, gesamt, markiere, setzeRand, ebene: ebeneZeigen, marken, kamera, renderer, scene, beiKlick: null,
+    setzeJahr, grenzen, get jahr() { return jahr; }, maechte: grenzDaten ? grenzDaten.maechte : null,
     bildJetzt() { letzt = performance.now() - 16; },
+    sofort() { ist.ziel.copy(soll.ziel); ist.abstand = soll.abstand; ist.gier = soll.gier; ist.neigung = soll.neigung; },
     // Solange die Karte nicht zu sehen ist, wird nichts gezeichnet
     pause() { pausiert = true; },
     weiter() { if (!pausiert) return; pausiert = false; letzt = performance.now(); requestAnimationFrame(bild); },
-    sofort() { ist.ziel.copy(soll.ziel); ist.abstand = soll.abstand; ist.gier = soll.gier; ist.neigung = soll.neigung; },
-    zerstoeren() { lauf = false; renderer.dispose(); for (const sc of schilder) { sc.d.remove(); if (sc.punkt) sc.punkt.remove(); } },
+    zerstoeren() { lauf = false; if (grenzSchicht) { grenzSchicht.material.map.dispose(); grenzSchicht.material.dispose(); } renderer.dispose(); for (const sc of schilder) { sc.d.remove(); if (sc.punkt) sc.punkt.remove(); } },
   };
   return api;
+}
+
+// ---------------------------------------------------------------- Grenzen der Mächte
+// grenzen.json: Gebiete mit Zeitabschnitten [von, bis, Macht], Zellen = Liste der Gebiete je Zelle.
+// grenzen_zellen.bin: Zellnummer je Rasterpunkt (Zeile 0 = Norden), lauflängenkodiert als Uint16-Paare [Zelle, Anzahl].
+// Fehlen die Dateien, bleibt die Karte ohne Grenzfärbung.
+async function grenzenLaden(basis) {
+  try {
+    const [daten, puffer] = await Promise.all([
+      fetch(`${basis}/grenzen.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+      fetch(`${basis}/grenzen_zellen.bin`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+    ]);
+    const lauf = new Uint16Array(puffer), ids = new Uint16Array(daten.breite * daten.hoehe);
+    for (let i = 0, p = 0; i < lauf.length; i += 2) { ids.fill(lauf[i], p, p + lauf[i + 1]); p += lauf[i + 1]; }
+    daten.ids = ids;
+    return daten;
+  } catch (e) {
+    console.warn('Grenzen nicht geladen:', e);
+    return null;
+  }
+}
+
+function grenzenBauen(daten, renderer) {
+  const { breite: W, hoehe: H, ids, zellen, gebiete } = daten;
+  const codes = { K: 1, I: 2, F: 3, H: 4 };
+  const farbe = [null];
+  for (const k of ['K', 'I', 'F', 'H']) {
+    const f = daten.maechte[k].farbe;
+    farbe.push([1, 3, 5].map(i => parseInt(f.slice(i, i + 2), 16)));
+  }
+  const leinwand = document.createElement('canvas'); leinwand.width = W; leinwand.height = H;
+  const g = leinwand.getContext('2d');
+  const bild = g.createImageData(W, H), px = bild.data;
+  const textur = new T.CanvasTexture(leinwand);
+  textur.colorSpace = T.SRGBColorSpace; textur.flipY = false;
+  textur.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const schicht = new T.Mesh(undefined, new T.MeshBasicMaterial({
+    map: textur, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+  }));
+  schicht.name = 'Grenzen'; schicht.renderOrder = 1;
+  const mz = new Uint8Array(zellen.length), sz = new Uint8Array(zellen.length), mp = new Uint8Array(W * H);
+  function aktiv(ge, j) {
+    for (const [von, bis, m] of ge.zeiten) if ((von == null || j >= von) && (bis == null || j < bis)) return m ? codes[m] : 0;
+    return -1;
+  }
+  let zuletzt = null;
+  function malen(j) {
+    if (j === zuletzt) return; zuletzt = j;
+    for (let z = 1; z < zellen.length; z++) {
+      let m = 0, s = 0;
+      for (const gi of zellen[z]) { const a = aktiv(gebiete[gi], j); if (a >= 0) { m = a; s = gebiete[gi].vorschlag ? 1 : 0; } }
+      mz[z] = m; sz[z] = s;
+    }
+    for (let i = 0; i < ids.length; i++) mp[i] = mz[ids[i]];
+    for (let y = 0, i = 0; y < H; y++) {
+      for (let x = 0; x < W; x++, i++) {
+        const o = i * 4, z = ids[i];
+        if (!z) { px[o + 3] = 0; continue; }
+        const m = mp[i];
+        // Grenzlinie: ein Nachbar auf Land gehört zu einer anderen Macht
+        const rand = (x + 1 < W && ids[i + 1] && mp[i + 1] !== m) || (x > 0 && ids[i - 1] && mp[i - 1] !== m)
+          || (y + 1 < H && ids[i + W] && mp[i + W] !== m) || (y > 0 && ids[i - W] && mp[i - W] !== m);
+        if (rand) {
+          const f = farbe[m] || [40, 38, 34];
+          px[o] = f[0] * 0.45; px[o + 1] = f[1] * 0.45; px[o + 2] = f[2] * 0.45; px[o + 3] = 200;
+        } else if (m) {
+          const f = farbe[m];
+          px[o] = f[0]; px[o + 1] = f[1]; px[o + 2] = f[2];
+          px[o + 3] = sz[z] && (x + y) % 10 < 4 ? 190 : 107;   // schraffiert: Ausdehnung vorläufig
+        } else px[o + 3] = 0;
+      }
+    }
+    g.putImageData(bild, 0, 0);
+    textur.needsUpdate = true;
+  }
+  return { schicht, malen };
 }
