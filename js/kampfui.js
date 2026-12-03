@@ -1,11 +1,11 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.4.4';
-import { kiZug } from './ki.js?v=2.4.4';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.4.4';
-import { bandeErzeugen } from './feldzug.js?v=2.4.4';
-import { portraet } from './zeichnen.js?v=2.4.4';
-import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.4.4';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.4.4';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.4.5';
+import { kiZug } from './ki.js?v=2.4.5';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.4.5';
+import { bandeErzeugen } from './feldzug.js?v=2.4.5';
+import { portraet } from './zeichnen.js?v=2.4.5';
+import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.4.5';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.4.5';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -464,10 +464,29 @@ function zielhilfe(x, y, touchZiel = null) {
   const z = n != null ? g.figuren[n] : null, art = f && f.team === SPIELER && z && !laeuftNoch() ? angriffsArt(f, z) : null;
   if (art) {
     const v = g.vorschau(f, z, art, { sturm: art === 'nah' && g.sturmBonus() });
-    box.classList.remove('feld');
+    box.classList.remove('feld', 'figur-karte'); box.dataset.karte = '';
     box.innerHTML = `${art === 'nah' ? 'Nahkampf' : 'Schuss'} auf ${esc(z.name)}<br><b>${Math.round(v.chance * 100)} %</b> Trefferchance, ${v.schaden} Schaden
       ${v.gruende.length ? `<span class="gr">${v.gruende.map(esc).join(', ')}</span>` : ''}${touchZiel != null ? '<span class="gr">Nochmal tippen zum Angreifen</span>' : ''}`;
+  } else if (z && z.c >= 0) {
+    // Über einer Figur ohne Angriff: kleine Karte mit Kopfbild, Name, Rolle und Zustand
+    const eigen = z.team === SPIELER, frei = eigen && !f && g.amZug === SPIELER && g.phase === 'kampf' && g.kannAktivieren(z);
+    const lage = z.nieder ? 'niedergestreckt' : z.aktiviert && g.phase === 'kampf' ? 'war diese Runde schon dran' : '';
+    const schl = [z.n, z.leben, z.nieder, z.aktiviert, frei, JSON.stringify(z.z)].join('|');
+    if (box.dataset.karte !== schl) {
+      box.dataset.karte = schl;
+      box.classList.remove('feld'); box.classList.add('figur-karte');
+      box.classList.toggle('feind', !eigen);
+      const zs = zustaende(z).map(x => x.t);
+      box.innerHTML = `<canvas width="60" height="60"></canvas><div class="fk-text">
+        <span class="fk-seite">${eigen ? 'Deine Bande' : esc(UNTER[z.unter]?.name || 'Gegner')}</span>
+        <b>${esc(z.name)}</b>${rolleHtml(z.rolle)}
+        <span class="fk-leben"><i style="width:${Math.max(0, Math.min(100, z.leben / z.max * 100))}%"></i></span>
+        <span class="gr">${z.leben} von ${z.max} Leben${lage ? ` · ${esc(lage)}` : ''}${zs.length ? ` · ${esc(zs.join(', '))}` : ''}</span>
+        ${frei ? '<span class="gr weg">Klicken, um mit ihm zu ziehen</span>' : ''}</div>`;
+      portraet(box.querySelector('canvas'), z.id, z.ausr, z.unter, z.team, true);
+    }
   } else {
+    box.classList.remove('figur-karte', 'feind'); box.dataset.karte = '';
     const offen = feldWahl && hoverHex && feldWahl.c === hoverHex.c && feldWahl.r === hoverHex.r;
     const kurz = touchZiel == null && n == null && hoverHex && !offen ? feldKurz(g, hoverHex.c, hoverHex.r) : null;
     let weg = '';

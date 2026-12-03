@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
 <script type="module">
 // Zeigt alle Charaktere nebeneinander (ohne Ausrüstung, mit ?ausr=empfohlen mit der empfohlenen) (zum Prüfen der Rüstkammer)
-import * as T from '../../vendor/drei.js?v=2.4.4';
-import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.4.4';
-import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.4.4';
+import * as T from '../../vendor/drei.js?v=2.4.5';
+import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.4.5';
+import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.4.5';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
