@@ -2,7 +2,7 @@
 // Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.7.7';
+import * as T from '../vendor/drei.js?v=2.7.8';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
@@ -133,9 +133,33 @@ export function kleidungFuer(rz, art) {
   liste.push(STIEFEL.has(fuesse) && !liste.includes('rock_lang') ? 'stiefel' : 'schuhe');
   return liste.filter(x => KLEIDUNG[art].includes(x));
 }
+// Überkleidung aus Blender: ersetzt auf den neuen Körpern die gebauten Mäntel, Umhänge und Kapuzen aus der Rüstkammer.
+// Der Mantel bis Länge 0,62 als kurzer Mantel, sonst bis über den Knöchel; das Kettenhemd (Mantel aus Eisen) bleibt gebaut.
+// tausch: andere Rolle für den Stoff (Bandenfarbe, Leder), kachel: Oberfläche für die Stoffrollen.
+export const UEBER = ['mantel', 'mantel_kurz', 'umhang', 'kapuze'];
+export function ueberFuer(rz, vorlagen = {}) {
+  const teile = [], ersetzt = { koerper: new Set(), kopf: new Set() }, da = new Set();
+  const nimm = (teil, eintrag, wo, extra = {}) => {
+    if (!vorlagen?.[teil]) return;
+    ersetzt[wo].add(eintrag);
+    if (!da.has(teil)) { da.add(teil); teile.push({ teil, ...extra }); }
+  };
+  for (const k of rz.koerper || []) {
+    const [n, opt = {}] = Array.isArray(k) ? k : [k, {}];
+    if (n === 'mantel' && !/^eisen/.test(opt.rolle || '')) nimm((opt.laenge || 0.62) <= 0.62 ? 'mantel_kurz' : 'mantel', k, 'koerper', { tausch: { stoff: opt.rolle || 'stoff' }, kachel: 'fischgrat' });
+    if (n === 'umhang') nimm('umhang', k, 'koerper', { tausch: { stoff: opt.rolle || 'akzent' } });
+  }
+  for (const k of rz.kopf || []) {
+    const n = Array.isArray(k) ? k[0] : k;
+    if (n === 'kapuze' || n === 'kapuze_stoff') nimm('kapuze', k, 'kopf', { kachel: 'sackleinen' });
+    if (n === 'kapuze_leder') nimm('kapuze', k, 'kopf', { tausch: { stoff: 'leder' } });
+  }
+  return { teile, ersetzt };
+}
+
 // Kleidung an einen geklonten neuen Körper hängen (vor skalieren()): Knochen nach Namen umbinden, Bindematrix aus der Datei,
 // verdeckte Körperbereiche ausblenden. Die Körperbereiche bleiben ungebacken wie Kopf und Hände (gleiche Schattierung).
-// vorlagen: { teil: { netz, verdeckt } }
+// vorlagen: { teil: { netz, verdeckt } }, teile: Namen oder { teil, tausch, kachel } (siehe ueberFuer)
 export function kleidungAnziehen(innen, vorlagen, teile) {
   const knochen = {}, bereiche = {};
   let ziel = null;
@@ -146,7 +170,8 @@ export function kleidungAnziehen(innen, vorlagen, teile) {
   });
   if (!ziel) return [];
   const an = [];
-  for (const teil of teile) {
+  for (const eintrag of teile) {
+    const { teil, tausch = null, kachel = null } = typeof eintrag === 'string' ? { teil: eintrag } : eintrag;
     const v = vorlagen?.[teil];
     if (!v) continue;
     const kopie = v.netz.clone();
@@ -154,6 +179,8 @@ export function kleidungAnziehen(innen, vorlagen, teile) {
       if (!o.isSkinnedMesh) return;
       o.bind(new T.Skeleton(o.skeleton.bones.map(b => knochen[b.name] || b), o.skeleton.boneInverses), o.bindMatrix.clone());
       o.userData.kleidung = teil;
+      if (tausch) o.userData.rollenTausch = tausch;
+      if (kachel) o.userData.kleidKachel = kachel;
     });
     ziel.add(kopie);
     for (const b of v.verdeckt) if (bereiche[b]) bereiche[b].visible = false;
