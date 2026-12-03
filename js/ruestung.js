@@ -1,9 +1,9 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.6.0';
-import { figurBacken, statischBacken } from './backen.js?v=2.6.0';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.6.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.6.0';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.6.0';
+import * as T from '../vendor/drei.js?v=2.6.1';
+import { figurBacken, statischBacken } from './backen.js?v=2.6.1';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.6.1';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.6.1';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.6.1';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -951,7 +951,7 @@ const SCHILD = {
 
 // ---------- Bausatz laden ----------
 export class Bausatz {
-  constructor() { this.gltf = {}; this.loader = new T.GLTFLoader(); this.neu = {}; }
+  constructor() { this.gltf = {}; this.loader = new T.GLTFLoader(); this.neu = {}; this.waffen = {}; }
   async laden(namen, pfad, mitNeuen = koerperNeu()) {
     await Promise.all(namen.map(n => new Promise((ok, f) => this.loader.load(pfad + n + '.glb', g => { this.gltf[n] = g; ok(); }, undefined, f))));
     if (mitNeuen) await this.neueLaden(new URL('../koerper/', new URL(pfad, location.href)).href);
@@ -967,6 +967,8 @@ export class Bausatz {
     if (this.neu.frau) for (const c of this.neu.frau.gltf.animations) if (c.name.endsWith('_F')) c.name = c.name.slice(0, -2);
     // Ohne eigene Clips (Frau noch nicht gebacken) nimmt die Frau die des Mannes: gleiche Knochennamen
     if (this.neu.frau && !this.neu.frau.gltf.animations.length && this.neu.mann) this.neu.frau.clipsVon = 'mann';
+    // Waffen aus Blender für die neuen Körper (texturiert, im Maß der Blender-Figur). Fehlt eine, bleibt die gebaute.
+    if (Object.keys(this.neu).length) await Promise.all(WAFFEN_GLB.map(n => new Promise(ok => this.loader.load(new URL('../waffen/' + n + '.glb', pfad).href, g => { this.waffen[n] = g.scene; ok(); }, undefined, () => ok()))));
   }
   // Neuer Körper für ein Rezept oder null (dann der alte)
   neuFuer(rz) {
@@ -1130,6 +1132,15 @@ export function figurBauen(bs, rz) {
     knochen['Middle1' + s].attach(g);
     return g;
   };
+  // Waffe aus Blender: eigenes Material mit Texturen bleibt, nur die Quasten (akzent) tragen die Bandenfarbe.
+  // Sie ist im Maß der Blender-Figur gebaut, der Halterahmen hebt die Körperskalierung aber auf: also wieder hinein.
+  const glbWaffe = vorlage => {
+    const w = vorlage.clone(true), r = wurzel.getObjectByName('Griff_R');
+    w.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material?.name === 'akzent') o.material = m('akzent'); } });
+    if (r) w.scale.multiplyScalar(r.getWorldScale(new T.Vector3()).x);
+    w.userData.blender = true;
+    return w;
+  };
   const halte = (name, s) => {
     let w, griff;
     if (SCHILD[name] && !['buch', 'laterne', 'klemmbrett'].includes(name)) {
@@ -1140,7 +1151,7 @@ export function figurBauen(bs, rz) {
       const g = new T.Group(); g.position.copy(a.lerp(b, 0.5)).add(V(0, 0.07, 0)); g.rotation.set(0, Math.PI / 2, 0);
       g.add(w); wurzel.add(g); g.updateMatrixWorld(true); knochen['LowerArm' + s].attach(g);
     } else {
-      w = (WAFFE[name] || SCHILD[name])(m);
+      w = (nk && bs.waffen[name] && glbWaffe(bs.waffen[name])) || (WAFFE[name] || SCHILD[name])(m);
       // Bretter und Bücher an der oberen Kante greifen, der Rest hängt nach unten
       // Bretter und Bücher in der linken Hand: unter den Arm geklemmt, flach an der Seite
       if (['klemmbrett', 'buch'].includes(name) && s === 'L') {
@@ -1335,7 +1346,9 @@ function kopfPassung(teil, proben, sOben, unten, senken) {
   return hi;
 }
 // Griffart der Nahkampfwaffen für die neuen Körper: Hand und Clip passen sich der Griffstärke an (sonst mittel)
-const GRIFFART = { dolch: 'Duenn', beil: 'Duenn', streitkolben: 'Duenn', axt: 'Dick', spitzhacke: 'Dick' };
+const GRIFFART = { dolch: 'Duenn', beil: 'Duenn', axt: 'Dick', spitzhacke: 'Dick' };
+// Waffen, die es als Datei aus Blender gibt (modelle/waffen/<name>.glb), nur für die neuen Körper
+const WAFFEN_GLB = ['axt', 'beil', 'dolch', 'flegel', 'gewehr', 'hellebarde', 'keule', 'knochensaege', 'kreuzstab', 'muskete', 'nagelkeule', 'pistole', 'saebel', 'schwert', 'speer', 'spitzhacke', 'stab', 'streitkolben', 'totschlaeger', 'zweihaender'];
 const STIEL = new Set(['spitzhacke', 'axt', 'beil', 'keule', 'nagelkeule', 'streitkolben', 'dampfhammer', 'totschlaeger', 'flegel']);
 const RUHE_R = [0.4131, -0.5677, -0.4494, 0.5522];
 // Figuren werden gebacken (Vertexfarben, deckend): Ruß deshalb als dunkles Graubraun statt Schwarz

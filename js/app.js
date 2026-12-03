@@ -1,17 +1,17 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.6.0';
-import * as server from './server.js?v=2.6.0';
-import { Buehne, teileGespeichert } from './zeichnen.js?v=2.6.0';
-import { UNTER } from './welt.js?v=2.6.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.6.0';
-import { laden, Speicher } from './speicher.js?v=2.6.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.6.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.6.0';
-import * as Lager from './lager.js?v=2.6.0';
-import * as Kampf from './kampfui.js?v=2.6.0';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.6.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.6.0';
-import { spaeter } from './hintergrund.js?v=2.6.0';
+import { VERSION } from './config.js?v=2.6.1';
+import * as server from './server.js?v=2.6.1';
+import { Buehne, teileGespeichert } from './zeichnen.js?v=2.6.1';
+import { UNTER } from './welt.js?v=2.6.1';
+import { gefechtAuswerten } from './feldzug.js?v=2.6.1';
+import { laden, Speicher } from './speicher.js?v=2.6.1';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.6.1';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.6.1';
+import * as Lager from './lager.js?v=2.6.1';
+import * as Kampf from './kampfui.js?v=2.6.1';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.6.1';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.6.1';
+import { spaeter } from './hintergrund.js?v=2.6.1';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -441,6 +441,10 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.6.1', datum: '03.12.2026', punkte: [
+    ['Neue Figuren: Waffen', 'Die neuen Figuren (noch als Vorschau) tragen jetzt 20 Waffen, die in Blender nach historischen Vorbildern gebaut sind, mit echten Oberflächen: Holzmaserung, Leder mit Nähten, angelaufenes Eisen und Messing mit Patina.'],
+    ['Lagerplatz', 'Die Namensschilder am Feuer sind wieder gut lesbar.'],
+  ] },
   { version: '2.6.0', datum: '03.12.2026', punkte: [
     ['Lagerplatz', 'Das Lager ist jetzt ein Platz am Feuer: Deine Kämpfer stehen dort mit genau der Ausrüstung, die sie tragen. Freie Plätze zeigen ein Plus, ein Klick darauf führt zum Anwerben.'],
     ['Händlerwagen', 'Neben dem Feuer steht der Wagen des Händlers. Fährst du mit der Maus darüber, leuchtet sein Umriss grün, ein Klick öffnet den Laden. Ein Klick auf einen Kämpfer zeigt gleich seine Ausrüstung. Esc oder „Lagerplatz“ führt zurück ans Feuer.'],
