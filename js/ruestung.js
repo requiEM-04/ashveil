@@ -1,10 +1,10 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.7.7';
-import { figurBacken, statischBacken } from './backen.js?v=2.7.7';
-import { STOFFE } from './kacheln.js?v=2.7.7';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.7';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.7';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen } from './koerper.js?v=2.7.7';
+import * as T from '../vendor/drei.js?v=2.7.8';
+import { figurBacken, statischBacken } from './backen.js?v=2.7.8';
+import { STOFFE } from './kacheln.js?v=2.7.8';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.8';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.8';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen, UEBER, ueberFuer } from './koerper.js?v=2.7.8';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -974,7 +974,7 @@ export class Bausatz {
     // Waffen aus Blender für die neuen Körper (texturiert, im Maß der Blender-Figur). Fehlt eine, bleibt die gebaute.
     if (Object.keys(this.neu).length) await Promise.all(WAFFEN_GLB.map(n => new Promise(ok => this.loader.load(new URL('../waffen/' + n + '.glb', pfad).href, g => { this.waffen[n] = g.scene; ok(); }, undefined, () => ok()))));
     // Kleidung aus Blender je Geschlecht. Fehlt ein Teil, trägt die Figur es eben nicht.
-    await Promise.all(Object.keys(this.neu).flatMap(art => KLEIDUNG[art].map(teil => new Promise(ok => this.loader.load(new URL('../kleidung/' + kleidungDatei(art, teil), pfad).href, g => {
+    await Promise.all(Object.keys(this.neu).flatMap(art => [...KLEIDUNG[art], ...UEBER].map(teil => new Promise(ok => this.loader.load(new URL('../kleidung/' + kleidungDatei(art, teil), pfad).href, g => {
       let netz = null; g.scene.traverse(o => { if (!netz && o.userData.verdeckt) netz = o; });
       if (!netz) g.scene.traverse(o => { if (!netz && o.isSkinnedMesh) netz = o; });
       if (netz) (this.kleidung[art] ||= {})[teil] = { netz, verdeckt: netz.userData.verdeckt || [] };
@@ -1007,7 +1007,7 @@ export function figurBauen(bs, rz) {
   };
   const basisG = bs.gltf[rz.basis];
   const nk = bs.neuFuer(rz), nkArt = rz.basis.startsWith('F_') ? 'frau' : 'mann';
-  let wurzel;
+  let wurzel, ueber = null;
   if (nk) {
     // Neuer Körper: in eine Hülle gesetzt und auf die bisherige Figurengröße gebracht
     wurzel = new T.Group(); wurzel.name = 'neuerKoerper';
@@ -1018,7 +1018,9 @@ export function figurBauen(bs, rz) {
     for (const c of innen.children) if (!c.isBone && !c.isMesh) { c.position.x = 0; c.position.z = 0; }
     wurzel.add(innen);
     // Kleidung aus Blender vor dem Skalieren anziehen, damit sie mitwächst
-    kleidungAnziehen(innen, bs.kleidung[nkArt], rz.kleidung || kleidungFuer(rz, nkArt));
+    // Mantel, Umhang und Kapuze aus Blender statt der gebauten Teile, wo es sie gibt
+    ueber = ueberFuer(rz, bs.kleidung[nkArt]);
+    kleidungAnziehen(innen, bs.kleidung[nkArt], [...(rz.kleidung || kleidungFuer(rz, nkArt)), ...ueber.teile]);
     skalieren(innen, nk.skala);
   } else wurzel = T.skelettKlonen(basisG.scene);
   const knochen = {};
@@ -1059,13 +1061,14 @@ export function figurBauen(bs, rz) {
     if (!nk && ohne.has(n)) { o.visible = false; return; }
     let rolle = (rz.farben && rz.farben[n]) || (nk ? rolleNeu(n, ART_ROLLEN) : ROLLEN[n]) || 'stoff';
     if (rolle === 'haar' && rz.haar === 'grau') rolle = 'haarGrau';
+    if (o.userData.rollenTausch?.[rolle]) rolle = o.userData.rollenTausch[rolle];
     o.material = m(rolle); o.userData.rolle = rolle;
     // Hosen der Männer aus Cord (Röcke der Frauen bleiben Wolle)
     if (!nk && !rz.basis.startsWith('F_') && STOFFE.has(rolle) && !rz.kacheln?.[rolle]) {
       let slot = null; for (let p = o; p && !slot; p = p.parent) slot = slotVon(p.name);
       if (slot === 'Legs') o.userData.kachel = 'cord';
     }
-    const kk = o.userData.kleidung && KLEIDUNG_KACHEL[nkArt][o.userData.kleidung];
+    const kk = o.userData.kleidKachel || (o.userData.kleidung && KLEIDUNG_KACHEL[nkArt][o.userData.kleidung]);
     if (kk && STOFFE.has(rolle) && !rz.kacheln?.[rolle]) o.userData.kachel = kk;
     o.castShadow = true; o.receiveShadow = true;
     o.frustumCulled = false;
@@ -1122,6 +1125,7 @@ export function figurBauen(bs, rz) {
   // Beim neuen Körper sitzt dieser Punkt auf dem Knoten Hutsitz, verkleinert auf die gemessene Kopfbreite.
   const hutsitz = nk && wurzel.getObjectByName('Hutsitz');
   for (const k of rz.kopf || []) {
+    if (ueber?.ersetzt.kopf.has(k)) continue;
     const mk = mitKachel(Array.isArray(k) ? k[0] : k);
     if (!Array.isArray(k) && KOPF[k]?.mitKoerper) { KOPF[k](mk, f); continue; }
     const t = Array.isArray(k) ? KOPF[k[0]](mk, ...k.slice(1)) : KOPF[k](mk);
@@ -1130,6 +1134,7 @@ export function figurBauen(bs, rz) {
     else f.an('Head', t, V(0, 0, 0));
   }
   for (const k of rz.koerper || []) {
+    if (ueber?.ersetzt.koerper.has(k)) continue;
     const [n, opt] = Array.isArray(k) ? k : [k, {}];
     KOERPER[n](mitKachel(n), f, opt);
   }
