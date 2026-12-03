@@ -134,7 +134,7 @@ export const CHARAKTERE = Object.fromEntries([
     'Bewacht Altäre, Reliquien und den Feldprälaten, in dieser Reihenfolge.'),
   c('bussgaenger', 'Bußgänger', 'kirche', 'klinge', W(4, 3, 0, 1, 11, 2), 85, { nah: 'flegel' },
     { name: 'Bußhieb', art: 'durchschlag', ziel: 'gegner', rw: 1, text: 'Ein Nahkampfangriff, der Rüstung ignoriert.' },
-    { basis: 'Farmer', teile: { Head: 'Adventurer', Legs: 'Swat', Feet: 'King' }, farben: { LightBlue: 'stoff2', Beige: 'stoff2', Brown: 'leder', Swat: 'stoff2', Swat_Black: 'leder' }, kopf: ['kapuze_stoff', 'dornenkrone'], koerper: ['guertel', 'verband'] },
+    { basis: 'Farmer', teile: { Head: 'Adventurer', Legs: 'Swat', Feet: 'King' }, farben: { LightBlue: 'stoff2', Beige: 'stoff2', Brown: 'leder', Swat: 'stoff2', Swat_Black: 'leder' }, kopf: ['kapuze_stoff', 'dornenkrone'], koerper: ['guertel', 'verband'], kacheln: { stoff2: 'sackleinen' } },
     'Trägt seine Sünden als Narben und seinen Flegel als Gebet. Bittet um Vergebung, bevor er zuschlägt.'),
   c('gemeindeschuetze', 'Musketier der Gemeinde', 'kirche', 'schuetze', W(4, 1, 2, 1, 9, 2), 80, { fern: 'muskete' },
     { name: 'Gezielter Schuss', art: 'schuss_gezielt', ziel: 'gegner', text: 'Ein Schuss mit +1 Würfel und +2 Schaden.' },
