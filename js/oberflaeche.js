@@ -1,6 +1,6 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.3.0';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.3.0';
+import { AUFTRAEGE } from './ruf.js?v=2.4.5';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.5';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,9 +42,60 @@ export function itemText(id) {
 }
 export const platzName = p => PLATZ_NAME[p] || p;
 
+// Eigenschaften eines Teils als kleine Marken: gut (grün), Nachteil (rot), neutral. Jede Marke erklärt sich beim Drüberfahren.
+const MARKE = (art, ic, text, erkl) => `<span class="eig ${art}" title="${esc(erkl)}">${ic ? icon(ic) : ''}${esc(text)}</span>`;
+export function itemMarken(id) {
+  const i = AUSRUESTUNG[id]; if (!i) return '';
+  const m = [];
+  if (i.fest) m.push(MARKE('', '', 'Gehört fest dazu', 'Dieses Teil bringt die Figur mit. Es lässt sich nicht ablegen oder verkaufen.'));
+  if (i.platz === 'nah' || i.platz === 'fern') m.push(MARKE('gut', i.platz, `${i.schaden ?? 2} Schaden`, 'So viel Leben verliert das Ziel bei einem Treffer, abzüglich seiner Rüstung.'));
+  if (i.platz === 'fern') m.push(MARKE('', 'pfeil', `Reichweite ${i.rw}`, `Schießt bis zu ${i.rw} Felder weit.`));
+  if (i.platz === 'hilfs') {
+    if (i.art === 'granate') m.push(MARKE('gut', 'nah', `${i.schaden} Schaden`, 'Trifft das Zielfeld und alle Felder direkt daneben.'), MARKE('', 'pfeil', `Wurf ${i.rw} Felder`, `Kann bis zu ${i.rw} Felder weit geworfen werden.`));
+    if (i.art === 'verband') m.push(MARKE('gut', 'leben', `Heilt ${i.wert}`, `Heilt ${i.wert} Leben bei sich selbst oder einer Figur direkt daneben.`));
+    if (i.art === 'schnaps') m.push(MARKE('gut', 'wuerfel', '+1 Würfel', 'Bis Rundenende +1 Würfel bei allen Proben.'), MARKE('gut', 'wille', '+2 Wille', 'Bis Rundenende +2 Wille.'));
+    if (i.art === 'rauch') m.push(MARKE('gut', 'deckung', 'Rauch 2 Runden', 'Rauch auf ein Feld in 3 Feldern und daneben. Niemand kann durch ihn hindurchschießen.'));
+    m.push(MARKE('', '', 'einmal pro Kampf', 'Benutzen kostet die Aktion. Danach ist es für diesen Kampf verbraucht.'));
+  }
+  if (i.wuerfel) m.push(MARKE('gut', 'wuerfel', `+${i.wuerfel} Würfel`, 'Würfelt einen Würfel mehr und behält die besten zwei. Trifft also öfter.'));
+  if (i.wuerfelNah) m.push(MARKE('gut', 'wuerfel', '+1 Würfel im Nahkampf', 'Im Nahkampf einen Würfel mehr, die besten zwei zählen.'));
+  if (i.panzerbrechend) m.push(MARKE('gut', 'ruest', 'durchschlägt 1 Rüstung', 'Die Rüstung des Ziels zählt einen Punkt weniger.'));
+  if (i.blutung) m.push(MARKE('gut', 'leben', 'Blutung', 'Getroffene bluten und verlieren bei ihren nächsten Aktivierungen weiter Leben.'));
+  if (i.brand) m.push(MARKE('gut', 'faehigkeit', 'Brand', i.platz === 'zweit' ? 'Deine Nahkampftreffer setzen das Ziel in Brand.' : 'Treffer setzen das Ziel in Brand: Schaden über die nächsten Runden.'));
+  if (i.gas) m.push(MARKE('gut', 'faehigkeit', 'Höllendunst', 'Treffer hinterlassen giftigen Dunst auf dem Feld, der jeden darin verletzt.'));
+  if (i.bajonett) m.push(MARKE('', 'nah', `Bajonett ${i.bajonett} Schaden`, `Im Nahkampf macht die Waffe ${i.bajonett} Schaden.`));
+  if (i.platz !== 'nah' && i.platz !== 'fern' && i.platz !== 'hilfs') {
+    if (i.ruest) m.push(MARKE('gut', 'ruest', `+${i.ruest} Rüstung`, 'Jeder Treffer gegen die Figur macht so viel weniger Schaden.'));
+    if (i.wille) m.push(MARKE('gut', 'wille', `+${i.wille} Wille`, 'Hilft bei Willensproben, etwa gegen Furcht und Flüche.'));
+    if (i.bew < 0) m.push(MARKE('schlecht', 'bew', `${i.bew} Bewegung`, 'Die Figur läuft pro Zug so viele Felder weniger.'));
+  }
+  if (i.gasimmun) m.push(MARKE('gut', 'deckung', 'Schutz vor Dunst', 'Gas und Höllendunst schaden der Figur nicht.'));
+  if (i.seucheimmun) m.push(MARKE('gut', 'deckung', 'Schutz vor Fäulnis', 'Fäulnis schadet der Figur nicht.'));
+  if (i.laterne) m.push(MARKE('gut', 'wille', 'Nachbarn +1 Wille', 'Verbündete direkt daneben bekommen +1 Wille.'));
+  if (i.zweihand) m.push(MARKE('schlecht', '', 'Zweihändig', 'Braucht beide Hände: kein Schild und kein zweites Messer dazu.'));
+  if (id === 'schild') m.push(MARKE('schlecht', '', 'nicht mit Zweihändern', 'Geht nicht zusammen mit einer zweihändigen Waffe.'));
+  return `<span class="eigenschaften">${m.join('')}</span>`;
+}
+
 // ---------- Dialoge ----------
+// Fenster, die ein Klick daneben schließt: nur solche ohne wichtige Entscheidung (Einstellungen, Patchnotes, Regeln, Ruf, Kauf, Pause)
+const DANEBEN_ZU = new Set(['d-einstellungen', 'd-neues', 'd-anleitung', 'd-ruf', 'd-kauf', 'd-pause']);
+// Fenster öffnen ohne vorausgewählten Knopf: der Fokus liegt auf dem Fenster selbst
+function oeffnen(d) {
+  d.showModal();
+  d.tabIndex = -1; d.focus({ preventScroll: true });
+  if (DANEBEN_ZU.has(d.id) && !d.dataset.danebenZu) {
+    d.dataset.danebenZu = '1';
+    // Ein Klick auf den abgedunkelten Rand landet beim Fenster selbst, aber außerhalb seines Rahmens
+    d.addEventListener('pointerdown', e => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+  }
+}
 export function dialogAuf(d) {
-  if (!d.open) d.showModal();
+  if (!d.open) oeffnen(d);
   d.querySelectorAll('[data-schliessen]').forEach(b => b.onclick = () => d.close());
 }
 export function frage(text, ja = 'Ja', gefahr = false) {
@@ -52,7 +103,7 @@ export function frage(text, ja = 'Ja', gefahr = false) {
   $('frage-text').textContent = text;
   const jaKnopf = $('frage-ja');
   jaKnopf.textContent = ja; jaKnopf.className = 'knopf ' + (gefahr ? 'gefahr' : 'haupt');
-  d.showModal();
+  oeffnen(d);
   return new Promise(res => {
     const fertig = w => { d.close(); res(w); };
     d.querySelector('[data-antwort="ja"]').onclick = () => fertig(true);
@@ -65,6 +116,17 @@ export function toast(text, schlecht = false) {
   const el = document.createElement('div');
   el.className = 'toast' + (schlecht ? ' schlecht' : '');
   el.textContent = text;
+  // Ist ein Fenster offen, läge die Meldung sonst darunter: dann kommt sie in eine eigene Ebene darüber
+  const offen = document.querySelector('dialog[open]');
+  if (offen && HTMLElement.prototype.showPopover) {
+    let p = document.getElementById('toast-oben');
+    if (!p) { p = document.createElement('div'); p.id = 'toast-oben'; p.className = 'toast-oben'; p.popover = 'manual'; document.body.append(p); }
+    p.append(el);
+    if (p.matches(':popover-open')) p.hidePopover();
+    p.showPopover();
+    setTimeout(() => { el.remove(); if (!p.children.length && p.matches(':popover-open')) p.hidePopover(); }, 3300);
+    return;
+  }
   (box && box.offsetParent ? box : document.body).appendChild(el);
   if (!box || !box.offsetParent) Object.assign(el.style, { position: 'fixed', top: '72px', right: '14px', zIndex: 50 });
   setTimeout(() => el.remove(), 3300);

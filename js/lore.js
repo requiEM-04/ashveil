@@ -1,19 +1,19 @@
 // Das Niemandsland: Karte mit anklickbaren Orten, dazu die Geschichten der Rubriken.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.3.0';
-import { $, esc } from './oberflaeche.js?v=2.3.0';
-import { VERSION } from './config.js?v=2.3.0';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.4.5';
+import { $, esc } from './oberflaeche.js?v=2.4.5';
+import { VERSION } from './config.js?v=2.4.5';
 
-// Lage der Orte auf der Karte in Prozent
+// Lage der Orte auf der Karte in Prozent. art: macht (die vier Mächte), gebiet (Niemandsland), ort (Punkt mit Schild)
 const ORTE = [
-  { id: 'niemandsland', x: 60, y: 20, name: 'Das Niemandsland', klein: 'seit 1054' },
-  { id: 'kirche', x: 28, y: 45, ober: true },
-  { id: 'kalifat', x: 66, y: 55, ober: true },
-  { id: 'freistaat', x: 46, y: 61, ober: true },
-  { id: 'haeretiker', x: 39, y: 20, ober: true },
-  { id: 'marsch', x: 19, y: 31, name: 'Die Marschstraße', klein: 'Erster Akt' },
-  { id: 'mauer', x: 40, y: 47, name: 'Die Mauer', klein: 'Zweiter Akt' },
-  { id: 'riss', x: 40, y: 33, name: 'Der Schlund', klein: 'Dritter Akt' },
-  { id: 'blutsteine', x: 56, y: 38, name: 'Blutsteine', klein: 'worum alle kämpfen' },
+  { id: 'kirche', x: 29, y: 45, art: 'macht' },
+  { id: 'kalifat', x: 65, y: 55, art: 'macht' },
+  { id: 'freistaat', x: 45, y: 62, art: 'macht' },
+  { id: 'haeretiker', x: 55, y: 10, art: 'macht' },
+  { id: 'niemandsland', x: 55, y: 24, art: 'gebiet', name: 'Das Niemandsland', klein: 'seit 1054' },
+  { id: 'riss', x: 41, y: 28, art: 'ort', seite: 'links', name: 'Der Schlund', klein: 'Dritter Akt' },
+  { id: 'marsch', x: 45, y: 18, art: 'ort', seite: 'links', name: 'Die Marschstraße', klein: 'Erster Akt' },
+  { id: 'mauer', x: 47, y: 35, art: 'ort', seite: 'rechts', name: 'Die Mauer', klein: 'Zweiter Akt' },
+  { id: 'blutsteine', x: 34.5, y: 37, art: 'ort', seite: 'links', name: 'Blutsteine', klein: 'worum alle kämpfen' },
 ];
 // Zeitleiste für den Text zum Niemandsland
 const CHRONIK = [
@@ -32,15 +32,60 @@ const TEXTE = {
   blutsteine: { titel: 'Blutsteine', text: 'Rote Kristalle, die dort aus dem Schlamm wachsen, wo das Dämonenblut aus dem Schlund in die Erde gesickert ist und wo viele gestorben sind. Sie sind warm, wenn man sie anfasst, und sie flüstern, wenn man sie lange genug trägt. Wer sie trägt, wird stärker und übersteht Wunden, die ihn hätten töten müssen, doch das Blut bindet ihn an die Hölle. Jede Bande will sie haben: Mit Blutsteinen bezahlt man Hauptleute, seltene Waffen und die Händler, die sich ins Niemandsland trauen.' },
 };
 
-let gewaehlt = 'niemandsland';
+let gewaehlt = 'niemandsland', beobachter = null;
 export function weltZeigen() {
   const marken = $('welt-marken');
   marken.innerHTML = ORTE.map(o => {
-    const name = o.ober ? OBER[o.id].name : o.name, klein = o.ober ? (OBER[o.id].jahr ? 'seit ' + OBER[o.id].jahr : '') : o.klein;
-    return `<button class="marke" data-ort="${o.id}" style="left:${o.x}%;top:${o.y}%">${esc(name)}<small>${esc(klein)}</small></button>`;
+    const macht = o.art === 'macht', name = macht ? OBER[o.id].name : o.name, klein = macht ? (OBER[o.id].jahr ? 'seit ' + OBER[o.id].jahr : '') : o.klein;
+    const farbe = macht ? ` style="--macht:${OBER[o.id].farbe}"` : '';
+    return `<button class="marke ${o.art}" data-ort="${o.id}" data-x="${o.x}" data-y="${o.y}"${o.seite ? ` data-seite="${o.seite}"` : ''}${farbe}>${o.art === 'ort' ? '<i class="punkt"></i>' : ''}<span class="schild">${esc(name)}<small>${esc(klein)}</small></span></button>`;
   }).join('');
   marken.querySelectorAll('.marke').forEach(b => b.onclick = () => { gewaehlt = b.dataset.ort; textZeigen(); });
   textZeigen();
+  // Schilder so legen, dass sie sich nicht überdecken, auch wenn die Karte klein ist
+  beobachter?.disconnect();
+  beobachter = new ResizeObserver(() => schilderLegen());
+  beobachter.observe($('weltkarte'));
+  schilderLegen();
+}
+// Mächte und das Gebiet stehen mittig auf ihrem Ort, die kleinen Orte bekommen einen Punkt und
+// ihr Schild dort daneben, wo noch Platz ist (rechts, links, oben, unten, schräg).
+function schilderLegen() {
+  const karte = $('weltkarte'), W = karte.clientWidth, H = karte.clientHeight;
+  if (!W || !H) return;
+  const belegt = [], luft = Math.max(3, W * 0.006);
+  const ueber = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + luft) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + luft);
+  const raus = r => Math.max(0, -r.x) + Math.max(0, r.x + r.w - W) + Math.max(0, -r.y) + Math.max(0, r.y + r.h - H);
+  const reihe = ['macht', 'gebiet', 'ort'];
+  const marken = [...document.querySelectorAll('#welt-marken .marke')].sort((a, b) => reihe.indexOf([...a.classList].find(k => reihe.includes(k))) - reihe.indexOf([...b.classList].find(k => reihe.includes(k))));
+  // Erst alle Punkte als belegt eintragen, damit kein Schild einen fremden Punkt verdeckt
+  for (const m of marken) if (m.classList.contains('ort')) { const x = W * m.dataset.x / 100, y = H * m.dataset.y / 100, p = Math.max(8, W * 0.012); belegt.push({ x: x - p / 2, y: y - p / 2, w: p, h: p, punkt: m }); }
+  const orte = marken.filter(m => m.classList.contains('ort')), mitteOrte = { x: W * orte.reduce((t, m) => t + +m.dataset.x, 0) / orte.length / 100, y: H * orte.reduce((t, m) => t + +m.dataset.y, 0) / orte.length / 100 };
+  const winkel = d => Math.atan2(Math.sin(d), Math.cos(d));
+  for (const m of marken) {
+    const s = m.querySelector('.schild'), x = W * m.dataset.x / 100, y = H * m.dataset.y / 100, w = s.offsetWidth, h = s.offsetHeight;
+    const ort = m.classList.contains('ort'), a = Math.max(8, W * 0.014);
+    // Orte: das Schild zuerst auf die Seite, die von der Mitte der Orte weg zeigt, damit die Gruppe luftig wirkt
+    const weg = Math.atan2(y - mitteOrte.y, x - mitteOrte.x);
+    const seiten = [[a, -h / 2], [-w - a, -h / 2], [-w / 2, -h - a], [-w / 2, a], [a * 0.7, -h - a * 0.4], [-w - a * 0.7, -h - a * 0.4], [a * 0.7, a * 0.4], [-w - a * 0.7, a * 0.4]]
+      .sort(([ax, ay], [bx, by]) => Math.abs(winkel(Math.atan2(ay + h / 2, ax + w / 2) - weg)) - Math.abs(winkel(Math.atan2(by + h / 2, bx + w / 2) - weg)));
+    // Eine gewünschte Seite (aus ORTE) kommt zuerst dran
+    const wunsch = { rechts: 0, links: 1, oben: 2, unten: 3 }[m.dataset.seite];
+    if (wunsch !== undefined) { const basis = [[a, -h / 2], [-w - a, -h / 2], [-w / 2, -h - a], [-w / 2, a]][wunsch]; seiten.sort((p, q) => (q[0] === basis[0] && q[1] === basis[1]) - (p[0] === basis[0] && p[1] === basis[1])); }
+    const versuche = ort
+      ? [1, 1.8].flatMap(f => seiten.map(([dx, dy]) => [dx + (dx + w / 2) / (Math.abs(dx + w / 2) || 1) * a * (f - 1), dy + (dy + h / 2) / (Math.abs(dy + h / 2) || 1) * a * (f - 1)]))
+      : [[0, 0], [0, -0.7], [0, 0.7], [0.3, 0], [-0.3, 0], [0.3, -0.7], [-0.3, 0.7], [0, -1.3], [0, 1.3]].map(([fx, fy]) => [-w / 2 + w * fx, -h / 2 + h * fy]);
+    let best = null;
+    for (const [dx, dy] of versuche) {
+      const r = { x: x + dx, y: y + dy, w, h };
+      const kosten = belegt.filter(b => b.punkt !== m).reduce((k, b) => k + ueber(r, b), 0) + raus(r) * h * 4;
+      if (!best || kosten < best.kosten) best = { r, dx, dy, kosten };
+      if (kosten === 0) break;
+    }
+    belegt.push(best.r);
+    m.style.left = x + 'px'; m.style.top = y + 'px';
+    s.style.transform = `translate(${best.dx.toFixed(1)}px, ${best.dy.toFixed(1)}px)`;
+  }
 }
 function textZeigen() {
   document.querySelectorAll('.marke').forEach(b => b.classList.toggle('aktiv', b.dataset.ort === gewaehlt));

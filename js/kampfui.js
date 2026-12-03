@@ -1,10 +1,11 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.3.0';
-import { kiZug } from './ki.js?v=2.3.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.3.0';
-import { bandeErzeugen } from './feldzug.js?v=2.3.0';
-import { portraet } from './zeichnen.js?v=2.3.0';
-import { $, esc, icon, werteHtml, rolleHtml, istTouch, toast, titel } from './oberflaeche.js?v=2.3.0';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.4.5';
+import { kiZug } from './ki.js?v=2.4.5';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.4.5';
+import { bandeErzeugen } from './feldzug.js?v=2.4.5';
+import { portraet } from './zeichnen.js?v=2.4.5';
+import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.4.5';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.4.5';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -12,6 +13,7 @@ export function init(c) { ctx = c; bedienungBauen(); }
 // Zustand der Anzeige
 let g = null, demo = false, onEnde = null, idx = 0, warteBis = 0, kiBis = 0, endeBis = 0, endeGemeldet = false;
 let modus = null, auswahl = null, hoverHex = null, hoverFig = null, bestaetigen = null, gasWahl = 'chlor', zuletztGesichert = -1;
+let feldWahl = null, hinweise = [], hinweisGesamt = 0, faehigkeitOffen = false;
 const SPIELER = 'a';
 let automatisch = false; // nur für Tests: die eigene Seite spielt die KI
 export function autoSpiel(an) { automatisch = an; }
@@ -23,14 +25,17 @@ export const istDemo = () => demo;
 export const ruhig = () => !g || (!laeuftNoch() && (!g.aktiv || g.aktiv.team === SPIELER && g.zustand && !g.zustand.bewegt && !g.zustand.aktion));
 export const eingabeBereit = () => !!g && !demo && g.phase === 'kampf' && !g.ende && g.amZug === SPIELER && !g.aktiv && !laeuftNoch();
 export const debug = () => ({ idx, n: g?.ereignisse.length, warteBis, kiBis, jetzt: performance.now() / 1000, amZug: g?.amZug, aktiv: g?.aktiv?.n, phase: g?.phase, ende: g?.ende, automatisch, demo });
-export function beenden() { g = null; demo = false; ctx.buehne.zeigeGefecht(null); }
+export function beenden() { g = null; demo = false; feldWahl = null; hinweise = []; verlauf = []; ctx.buehne.steuerung(false); ctx.buehne.zeigeGefecht(null); feldTafel(); hinweisMalen(); verlaufMalen(); }
 
 // ---------- Start ----------
 export function starten(gefecht, { onEnde: fertig, istDemo = false } = {}) {
   g = gefecht; demo = istDemo; onEnde = fertig; idx = 0; warteBis = 0; kiBis = 0; endeBis = 0; endeGemeldet = false;
   modus = null; auswahl = null; hoverHex = null; hoverFig = null; bestaetigen = null; zuletztGesichert = -1;
+  feldWahl = null; hinweise = []; hinweisGesamt = 0; verlauf = []; verlaufMalen();
   ctx.buehne.zeigeGefecht(g);
-  if (!demo) { hudMalen(); if (g.phase === 'aufstellen') aufstellungZeigen(); }
+  ctx.buehne.steuerung(!demo); ctx.buehne.ansichtZuruecksetzen(true);
+  feldTafel(); hinweisMalen();
+  if (!demo) { hudMalen(); if (g.phase === 'aufstellen') { aufstellungZeigen(); hinweiseStarten('aufstellung'); } }
 }
 export function neuesGefecht(z, uids) {
   const kn = z.knoten;
@@ -60,7 +65,7 @@ export function tick(zeit) {
   while (idx < g.ereignisse.length && zeit >= warteBis) {
     const e = g.ereignisse[idx++];
     const dauer = B.abspielen(e) * tempo();
-    if (!demo) ereignisAnzeigen(e, dauer);
+    if (!demo) { ereignisAnzeigen(e, dauer); verlaufAus(e); }
     warteBis = zeit + dauer;
   }
   const ruhig = idx >= g.ereignisse.length && zeit >= warteBis;
@@ -78,6 +83,13 @@ export function tick(zeit) {
     }
   }
   B.zeichnen(zeit, sichtVon());
+  if (!demo) { feldTafelSetzen(); ansichtKnoepfe(); ansichtVerfolgen(); }
+}
+// Bewegt sich die Ansicht, passt der Hinweis am Mauszeiger nicht mehr zum Feld darunter
+let ansichtStand = '';
+function ansichtVerfolgen() {
+  const A = ctx.buehne.ansicht, k = [A.dreh, A.neig, A.zoom, A.x, A.z].map(v => v.toFixed(3)).join();
+  if (k !== ansichtStand) { if (ansichtStand) { $('g-ziel').hidden = true; hoverHex = null; hoverFig = null; } ansichtStand = k; }
 }
 
 // Spieler ist dran und nichts läuft mehr: nächsten Schritt vorbereiten, ggf. speichern
@@ -100,7 +112,7 @@ function sichtVon() {
     for (let r = r0; r <= r1; r++) for (let c = 0; c < 9; c++) if (g.feld(c, r).typ !== 'wand') mark.push(['aufstellen', c, r]);
   } else if (f && !laeuftNoch()) {
     if (modus === 'bewegen' || modus === 'rennen') {
-      const wege = g.wege(f);
+      const wege = modus === 'rennen' ? g.wege(f, g.rennWeite(f)) : g.wege(f);
       for (const [k] of wege) { const [c, r] = k.split(',').map(Number); if (c !== f.c || r !== f.r) mark.push([modus === 'rennen' ? 'rennen' : 'erreichbar', c, r]); }
       if (hoverHex) { const w = wege.get(hoverHex.c + ',' + hoverHex.r); if (w) for (const [c, r] of w.weg.slice(1)) mark.push(['pfad', c, r]); }
     }
@@ -109,12 +121,15 @@ function sichtVon() {
     if (modus === 'faehigkeit' || modus === 'hilfs') {
       const zl = modus === 'faehigkeit' ? g.faehigkeitZiele(f) : g.hilfsZiele(f);
       if (zl.typ === 'figur') for (const z of zl.liste) mark.push([z.team === f.team ? 'freund' : 'nah', z.c, z.r]);
+      if (zl.typ === 'keins' && modus === 'faehigkeit') mark.push(...wirkungsVorschau(g, f));
       if (zl.typ === 'feld') {
         for (const [c, r] of zl.liste) mark.push(['feld', c, r]);
         if (hoverHex && zl.liste.some(([c, r]) => c === hoverHex.c && r === hoverHex.r)) for (const [c, r] of flaecheVon(f, hoverHex)) mark.push(['flaeche', c, r]);
       }
     }
   }
+  if (hinweise[0]?.felder) for (const [c, r] of hinweise[0].felder) mark.push(['hinweisFlaeche', c, r], ['hinweis', c, r]);
+  if (feldWahl) mark.push(['info', feldWahl.c, feldWahl.r]);
   if (hoverHex && !laeuftNoch()) mark.push(['hover', hoverHex.c, hoverHex.r]);
   const fertig = new Set(g.figuren.filter(x => x.aktiviert).map(x => x.n));
   return { markierungen: mark, aktiv: g.aktiv ? g.aktiv.n : auswahl ?? undefined, fertig, leisten: true };
@@ -154,6 +169,8 @@ function hudMalen() {
   aktionenMalen();
   infoMalen();
   zugtextSetzen();
+  const f = g.aktiv;
+  if (f && f.team === SPIELER && g.phase === 'kampf' && g.aktionFrei(f) && (g.nahZiele(f).length || g.fernZiele(f).length)) hinweiseStarten('ziel');
 }
 function zugtextSetzen() {
   const t = $('g-zugtext');
@@ -164,11 +181,11 @@ function zugtextSetzen() {
   t.textContent = {
     bewegen: 'Tippe ein helles Feld zum Laufen oder einen markierten Gegner zum Angreifen.',
     aktion: 'Laufen ist erledigt. Greif an, nutze eine Fähigkeit oder beende den Zug.',
-    rennen: 'Rennen: Tippe ein Feld. Das kostet die Aktion.',
+    rennen: `Rennen: Tippe ein Feld, bis ${g.rennWeite(f)} weit. Danach ist der Zug der Figur vorbei.`,
     nah: 'Tippe einen rot markierten Gegner direkt neben dir.',
     fern: 'Tippe einen orange markierten Gegner in Reichweite.',
-    faehigkeit: `${titel(f.def.faehigkeit.name)} ${f.def.faehigkeit.text}`,
-    hilfs: `${AUSRUESTUNG[f.ausr.hilfs]?.name}: ${AUSRUESTUNG[f.ausr.hilfs]?.text || ''}`,
+    faehigkeit: `${titel(f.def.faehigkeit.name)} ${f.def.faehigkeit.text}${g.faehigkeitZiele(f).typ === 'keins' ? ' Nochmal F drücken oder den Knopf, um sie einzusetzen.' : ''}`,
+    hilfs: `${AUSRUESTUNG[f.ausr.hilfs]?.name}: ${AUSRUESTUNG[f.ausr.hilfs]?.text || ''}${g.hilfsZiele(f).typ === 'keins' ? ' Nochmal H drücken oder den Knopf, um es einzusetzen.' : ''}`,
   }[modus] || '';
 }
 
@@ -183,12 +200,15 @@ function aktionenMalen() {
   if (!zeigen) return;
   const z = g.zustand, frei = g.aktionFrei(f);
   const geht = {
-    bewegen: !z.bewegt, rennen: frei, nah: frei && g.nahZiele(f).length > 0, fern: frei && g.fernZiele(f).length > 0,
+    bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: frei && g.nahZiele(f).length > 0, fern: frei && g.fernZiele(f).length > 0,
     faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: frei, fertig: true,
   };
   const gasKnoepfe = modus === 'faehigkeit' && (f.def.faehigkeit.wahl || (f.unter === 'baphomet' && f.def.faehigkeit.art.startsWith('gas')))
     ? `<span class="segment" style="margin-left:6px">${Object.entries(GAS).map(([k, v]) => `<button data-gas="${k}" class="${gasWahl === k ? 'an' : ''}">${esc(v.name)}</button>`).join('')}</span>` : '';
-  box.innerHTML = AKTIONEN.map(([id, name, ic, taste]) => `<button class="aktion${modus === id ? ' an' : ''}${id === 'fertig' ? ' fertig' : ''}" data-aktion="${id}" ${geht[id] ? '' : 'disabled'} title="${esc(name)} (${taste === '␣' ? 'Leertaste' : taste})">${icon(ic)}<span>${esc(name)}</span>${istTouch() || taste === '␣' ? '' : `<kbd>${taste}</kbd>`}</button>`).join('') + gasKnoepfe;
+  box.innerHTML = AKTIONEN.map(([id, name, ic, taste]) => {
+    const info = aktionInfo(g, f, id), tipp = `<span class="aktion-tipp" role="tooltip"><b>${esc(name)}</b>${istTouch() ? '' : ` <kbd>${taste === '␣' ? 'Leertaste' : taste}</kbd>`}<span>${esc(info.text)}</span>${!geht[id] && info.grund ? `<em>${esc(info.grund)}</em>` : ''}</span>`;
+    return `<button class="aktion${modus === id ? ' an' : ''}${id === 'fertig' ? ' fertig' : ''}" data-aktion="${id}" ${geht[id] ? '' : 'disabled'} aria-label="${esc(name)}">${icon(ic)}<span>${esc(name)}</span>${istTouch() || taste === '␣' ? '' : `<kbd>${taste}</kbd>`}${tipp}</button>`;
+  }).join('') + gasKnoepfe;
   box.querySelectorAll('[data-aktion]').forEach(b => b.onclick = () => aktion(b.dataset.aktion));
   box.querySelectorAll('[data-gas]').forEach(b => b.onclick = () => { gasWahl = b.dataset.gas; aktionenMalen(); });
 }
@@ -198,34 +218,148 @@ function aktion(id) {
   bestaetigen = null;
   if (id === 'fertig') { g.beenden(f); modus = null; auswahl = null; hudMalen(); return; }
   if (id === 'deckung') { if (g.inDeckungGehen(f)) { modus = null; hudMalen(); } return; }
-  if (id === 'faehigkeit' && g.faehigkeitZiele(f).typ === 'keins') { if (g.kannFaehigkeit(f)) { g.faehigkeit(f, null, { gas: gasWahl }); modus = null; hudMalen(); } return; }
-  if (id === 'hilfs' && g.hilfsZiele(f).typ === 'keins') { if (g.kannHilfs(f)) { g.hilfsmittel(f, null); modus = null; hudMalen(); } return; }
+  // Ohne Ziel: Der erste Druck zeigt, was passiert, der zweite setzt es ein
+  if (id === 'faehigkeit' && g.faehigkeitZiele(f).typ === 'keins' && modus === 'faehigkeit') { if (g.kannFaehigkeit(f)) { g.faehigkeit(f, null, { gas: gasWahl }); modus = null; hudMalen(); } return; }
+  if (id === 'hilfs' && g.hilfsZiele(f).typ === 'keins' && modus === 'hilfs') { if (g.kannHilfs(f)) { g.hilfsmittel(f, null); modus = null; hudMalen(); } return; }
   modus = modus === id ? (g.zustand.bewegt ? 'aktion' : 'bewegen') : id;
   hudMalen();
 }
 
-// Infotafel einer Figur
+// Infotafel einer Figur: Werte als Symbole, darunter ihre Züge mit den wichtigsten Zahlen, dann die Ausrüstung.
+// Längere Texte (Fähigkeit, Hilfsmittel) sind auf zwei Zeilen gekürzt und klappen per Klick auf. Details im Tooltip.
+const WERTE = [['bew', 'bew', 'Bewegung: so viele Felder beim Laufen'], ['nah', 'nah', 'Nahkampf: Bonus auf 2W6'], ['fern', 'fern', 'Fernkampf: Bonus auf 2W6'], ['ruest', 'ruest', 'Rüstung: zieht so viel Schaden ab'], ['wille', 'wille', 'Wille: Bonus auf Willensproben']];
+const offenSet = new Set();
 function infoMalen() {
   const box = $('g-info'), n = g.aktiv ? g.aktiv.n : auswahl, f = n != null ? g.figuren[n] : null;
   if (!f || g.phase === 'aufstellen' && f.team !== SPIELER) { box.hidden = true; return; }
   box.hidden = false;
-  box.classList.toggle('feind', f.team !== SPIELER);
-  const zst = [];
-  const Z = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', genietet: 'festgenietet', verwirrt: 'eingeschüchtert', traenen: 'Tränengas' };
-  for (const [k, t] of Object.entries(Z)) if (f.z[k]) zst.push(`<span>${t}</span>`);
-  if (f.z.deckung) zst.push('<span class="gut">in Deckung</span>');
-  if (f.z.wall) zst.push('<span class="gut">Bajonettwall</span>');
-  if (f.buff.alle || f.buff.nah || f.buff.fern || f.buff.bew) zst.push('<span class="gut">gestärkt</span>');
-  if (f.aktiviert) zst.push('<span class="gut">war schon dran</span>');
-  if (f.nieder) zst.push('<span>niedergestreckt</span>');
-  const nah = waffeNah(f), fern = waffeFern(f), fa = f.def.faehigkeit, hilfs = AUSRUESTUNG[f.ausr.hilfs];
-  box.innerHTML = `<div class="fi-kopf"><canvas id="g-portraet" width="64" height="76"></canvas><div><b>${esc(f.name)}</b>${rolleHtml(f.rolle)}
-      <div class="lebensbalken"><i style="width:${Math.max(0, f.leben / f.max * 100)}%"></i></div><small class="hinweis">${Math.max(0, f.leben)} von ${f.max} Leben</small></div></div>
-    ${werteHtml(f.w, null, null)}
-    ${zst.length ? `<div class="zustaende">${zst.join('')}</div>` : ''}
-    <div class="ausr-liste"><span>Nahkampf: <b>${esc(nah.name)}</b>, ${nah.schaden} Schaden</span>${fern ? `<span>Fernkampf: <b>${esc(fern.name)}</b>, ${fern.schaden} Schaden, Reichweite ${fern.rw}</span>` : ''}${hilfs ? `<span>Hilfsmittel: <b>${esc(hilfs.name)}</b>${f.hilfsFrei ? '' : ' (verbraucht)'}</span>` : ''}</div>
-    <div class="faehigkeit"><b>${esc(titel(fa.name))}${f.faehigkeitFrei ? '' : ' (verbraucht)'}</b> ${esc(fa.text)}</div>`;
+  const meins = f.team === SPIELER, dran = g.aktiv === f && meins && g.phase === 'kampf' && !g.ende;
+  box.classList.toggle('feind', !meins);
+  box.classList.toggle('dran', dran);
+  const vz = v => (v >= 0 ? '+' : '−') + Math.abs(v), wv = (k, v) => (k === 'nah' || k === 'fern' || k === 'wille') && v > 0 ? '+' + v : String(v);
+  const werte = WERTE.map(([k, ic, lang]) => `<span class="fi-wert" title="${esc(lang)}">${icon(ic)}<b>${wv(k, f.w[k])}</b></span>`).join('');
+  const zst = zustaende(f).map(z => `<span class="${z.gut ? 'gut' : ''}" title="${esc(z.tipp)}">${esc(z.t)}</span>`).join('');
+  // Züge der Figur
+  const nah = waffeNah(f), fern = waffeFern(f), fa = f.def.faehigkeit, hilfs = AUSRUESTUNG[f.ausr.hilfs], z = dran ? g.zustand : null;
+  const geht = dran ? { bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: g.aktionFrei(f) && g.nahZiele(f).length > 0, fern: g.aktionFrei(f) && g.fernZiele(f).length > 0, faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: g.aktionFrei(f) } : null;
+  const zug = (id, ic, name, werte, text = '', zusatz = '') => {
+    const info = aktionInfo(g, f, id), kann = !geht || geht[id], offen = offenSet.has(id);
+    return `<li class="fi-zug${kann ? '' : ' weg'}${dran && kann ? ' wählbar' : ''}${modus === id && dran ? ' an' : ''}" ${dran && kann ? `data-aktion="${id}"` : ''} title="${esc(info.text + (!kann && info.grund ? ' ' + info.grund : ''))}">
+      ${icon(ic)}<span class="fi-name">${esc(name)}${zusatz}</span><span class="fi-zahl">${werte}</span>
+      ${text ? `<p class="fi-text${offen ? ' offen' : ''}" data-offen="${id}">${esc(text)}</p>` : ''}</li>`;
+  };
+  const zuege = [
+    zug('bewegen', 'bew', 'Laufen', `${g.bewegung(f)} Felder`),
+    zug('rennen', 'rennen', 'Rennen', `${g.rennWeite(f)} Felder`, '', ' <small>ganzer Zug</small>'),
+    zug('nah', 'nah', nah.name, `2W6${vz(f.w.nah)} · ${nah.schaden ?? 2} Schaden`),
+    fern ? zug('fern', 'fern', fern.name, `2W6${vz(f.w.fern)} · ${fern.schaden ?? 2} Schaden · ${fern.rw} weit`) : '',
+    zug('faehigkeit', 'faehigkeit', fa.name, f.faehigkeitFrei ? 'bereit' : 'verbraucht', fa.text),
+    hilfs ? zug('hilfs', 'hilfs', hilfs.name, f.hilfsFrei ? 'bereit' : 'verbraucht', itemText(f.ausr.hilfs)) : '',
+    zug('deckung', 'deckung', 'Deckung', 'Schützen −1 Würfel'),
+  ].join('');
+  // Restliche Ausrüstung als kleine Kacheln
+  const teile = ['ruestung', 'kopf', 'zweit'].map(platz => { const id = f.ausr[platz], i = id && AUSRUESTUNG[id]; return i ? `<span class="fi-teil" title="${esc(itemText(id) || i.name)}">${esc(i.name)}${i.ruest ? ` <b>+${i.ruest}</b>` : ''}</span>` : ''; }).join('');
+  box.innerHTML = `<div class="fi-kopf"><canvas id="g-portraet" width="64" height="76"></canvas><div><b>${esc(f.name)}</b><span class="fi-unter">${rolleHtml(f.rolle)}${!meins ? '<span class="fi-seite">Gegner</span>' : dran ? '<span class="fi-seite dran">am Zug</span>' : ''}</span>
+      <div class="lebensbalken"><i style="width:${Math.max(0, f.leben / f.max * 100)}%"></i></div><small class="fi-leben">${icon('leben')}${Math.max(0, f.leben)} / ${f.max} Leben</small></div></div>
+    <div class="fi-werte">${werte}</div>
+    ${zst ? `<div class="zustaende">${zst}</div>` : ''}
+    <ul class="fi-zuege">${zuege}</ul>
+    ${teile ? `<div class="fi-ausr">${teile}</div>` : ''}`;
+  box.querySelectorAll('[data-offen]').forEach(p => p.onclick = e => { e.stopPropagation(); const id = p.dataset.offen; offenSet.has(id) ? offenSet.delete(id) : offenSet.add(id); p.classList.toggle('offen'); });
+  box.querySelectorAll('li[data-aktion]').forEach(li => li.onclick = () => aktion(li.dataset.aktion));
   portraet($('g-portraet'), f.id, f.ausr, f.unter, f.team);
+}
+
+// ---------- Verlauf: was zuletzt passiert ist, in kurzen Zeilen ----------
+let verlauf = [];
+const QUELLE = { nah: 'Nahkampf', fern: 'Schuss', draht: 'Stacheldraht', gas: 'Gas', brand: 'Feuer', blutung: 'Blutung', seuche: 'Seuche', explosion: 'Explosion' };
+const ZUSTAND_TEXT = { brand: 'brennt', blutung: 'blutet', seuche: 'hat die Seuche', genietet: 'ist festgenietet', verwirrt: 'ist eingeschüchtert', traenen: 'ist geblendet', bestohlen: 'wurde bestohlen', gepfaendet: 'wurde gepfändet' };
+function verlaufAus(e) {
+  const F = n => g.figuren[n], name = n => F(n)?.name || '', seite = n => F(n)?.team === SPIELER ? 'du' : 'feind';
+  let t = null, art = '';
+  switch (e.art) {
+    case 'runde': t = `Runde ${e.runde}`; art = 'runde'; break;
+    case 'angriff': t = `${name(e.n)} ${e.nah ? 'greift' : 'schießt auf'} ${name(e.an)}${e.nah ? ' an' : ''}: ${e.patzer ? 'Patzer' : e.krit ? 'kritischer Treffer' : e.erfolg ? 'Treffer' : 'daneben'}`; art = seite(e.n); break;
+    case 'schaden': t = `${name(e.n)} −${e.wert} Leben${QUELLE[e.quelle] && e.quelle !== 'nah' && e.quelle !== 'fern' ? ` (${QUELLE[e.quelle]})` : ''}`; art = 'schlecht'; break;
+    case 'heilung': t = `${name(e.n)} +${e.wert} Leben`; art = 'gut'; break;
+    case 'nieder': t = `${name(e.n)} ist niedergestreckt`; art = 'schlecht'; break;
+    case 'aufstehen': t = `${name(e.n)} steht wieder auf`; art = 'gut'; break;
+    case 'faehigkeit': {
+      t = `${name(e.n)}: ${e.name}${e.an != null ? ` auf ${name(e.an)}` : ''}`; art = seite(e.n);
+      // Was die Fähigkeit tut, kurz einblenden, damit klar ist, was gerade passiert ist
+      const fa = F(e.n)?.def.faehigkeit;
+      if (fa) toast(`${F(e.n).team === SPIELER ? '' : 'Gegner: '}${fa.name}. ${fa.text}`);
+      break;
+    }
+    case 'hilfs': t = `${name(e.n)} nutzt ${e.name}${e.an != null ? ` bei ${name(e.an)}` : ''}`; art = seite(e.n); break;
+    case 'zustand': if (ZUSTAND_TEXT[e.z]) { t = `${name(e.n)} ${ZUSTAND_TEXT[e.z]}`; art = 'schlecht'; } break;
+    case 'text': t = `${name(e.n)}: ${e.text}`; break;
+    case 'kristall': t = `${name(e.n)} hebt eine Kiste auf`; art = seite(e.n); break;
+    case 'stellung': t = e.team === SPIELER ? 'Ein Feldzeichen gehört jetzt dir' : e.team ? 'Ein Feldzeichen gehört jetzt dem Gegner' : null; art = e.team === SPIELER ? 'du' : 'feind'; break;
+    case 'gas': t = `${GAS[e.gas]?.name || 'Gas'} breitet sich aus`; break;
+  }
+  if (!t) return;
+  verlauf.push({ t, art }); if (verlauf.length > 7) verlauf.shift();
+  verlaufMalen();
+}
+function verlaufMalen() {
+  const box = $('g-verlauf');
+  if (!g || demo || !verlauf.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<b>Verlauf</b><ol>${verlauf.map((v, i) => `<li class="${v.art}${i < verlauf.length - 4 ? ' alt' : ''}">${esc(v.t)}</li>`).join('')}</ol>`;
+}
+
+// ---------- Feld erklären: Karte neben dem angeklickten Feld ----------
+function feldTafel() {
+  const box = $('g-feld');
+  const info = feldWahl && g && !demo ? feldInfo(g, feldWahl.c, feldWahl.r) : null;
+  if (!info) { feldWahl = null; box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<button class="schliessen" aria-label="Schließen">×</button><b>${esc(info.titel)}</b><ul>${info.punkte.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+  box.querySelector('.schliessen').onclick = () => { feldWahl = null; feldTafel(); };
+  feldTafelSetzen();
+}
+function feldTafelSetzen() {
+  const box = $('g-feld');
+  if (!feldWahl || box.hidden) return;
+  const [x, y] = ctx.buehne.hexPos(feldWahl.c, feldWahl.r, 0.3), b = box.offsetWidth, h = box.offsetHeight, rechts = x + ctx.buehne.s * 1.1;
+  const links = rechts + b > innerWidth - 8 ? x - ctx.buehne.s * 1.1 - b : rechts;
+  box.style.left = Math.max(8, Math.min(innerWidth - b - 8, links)) + 'px';
+  box.style.top = Math.max(70, Math.min(innerHeight - h - 8, y - h / 2)) + 'px';
+}
+
+// ---------- Ansicht: kleine Knöpfe rechts ----------
+let ansichtAlt = null;
+function ansichtKnoepfe() {
+  const geaendert = ctx.buehne.ansichtGeaendert();
+  if (geaendert === ansichtAlt) return;
+  ansichtAlt = geaendert;
+  $('g-ansicht').querySelector('[data-ansicht="alles"]').classList.toggle('an', geaendert);
+}
+
+// ---------- Hinweise beim ersten Mal ----------
+function hinweiseStarten(anlass) {
+  if (!g || demo || ctx.einst.hinweise === false) return;
+  const neu = hinweiseFuer(g, anlass, { touch: istTouch() }).filter(h => !hinweise.some(x => x.id === h.id));
+  if (!neu.length) return;
+  if (!hinweise.length) hinweisGesamt = 0;
+  hinweise.push(...neu); hinweisGesamt += neu.length;
+  hinweisMalen();
+}
+function hinweisMalen() {
+  const box = $('g-hinweis'), h = hinweise[0];
+  if (!h || !g || demo) { box.hidden = true; return; }
+  box.hidden = false;
+  const nr = hinweisGesamt - hinweise.length + 1;
+  box.innerHTML = `<div class="hw-kopf">${icon('info')}<b>${esc(h.titel)}</b>${hinweisGesamt > 1 ? `<span class="hw-zahl">${nr} von ${hinweisGesamt}</span>` : ''}</div>
+    <p>${esc(h.text)}</p>${h.felder ? '<p class="hw-markiert">Auf dem Feld gelb markiert.</p>' : ''}
+    <div class="knopf-zeile"><button class="knopf leise klein" id="hw-aus">Keine Hinweise mehr</button><button class="knopf haupt klein" id="hw-weiter">${hinweise.length > 1 ? 'Weiter' : 'Verstanden'}</button></div>`;
+  $('hw-weiter').onclick = () => { hinweisGesehen(h.id); hinweise.shift(); hinweisMalen(); };
+  $('hw-aus').onclick = () => {
+    for (const x of hinweise) hinweisGesehen(x.id);
+    hinweise = []; hinweisMalen(); ctx.einstSetzen?.('hinweise', false);
+    toast('Hinweise sind aus. In den Einstellungen kannst du sie wieder einschalten.');
+  };
 }
 
 // ---------- Aufstellung ----------
@@ -279,31 +413,91 @@ function endeBanner() {
 
 // ---------- Eingabe ----------
 function bedienungBauen() {
-  const c = $('welt');
+  const c = $('welt'), B = () => ctx.buehne;
   c.addEventListener('pointermove', e => {
     if (!g || demo || e.pointerType === 'touch') return;
-    const h = ctx.buehne.hexUnter(e.clientX, e.clientY), n = ctx.buehne.figurUnter(e.clientX, e.clientY);
-    hoverHex = h; hoverFig = n;
+    if (B().ziehtGerade()) { hoverHex = null; hoverFig = null; $('g-ziel').hidden = true; return; }
+    const u = unterZeiger(e.clientX, e.clientY);
+    hoverHex = u.h; hoverFig = u.n;
     zielhilfe(e.clientX, e.clientY);
   });
   c.addEventListener('pointerleave', () => { hoverHex = null; hoverFig = null; $('g-ziel').hidden = true; });
-  c.addEventListener('click', e => { if (g && !demo) klick(e.clientX, e.clientY, e.pointerType === 'touch' || istTouch()); });
+  c.addEventListener('click', e => {
+    if (B().klickGesperrt()) return;
+    if (!g || demo) return;
+    const touch = e.pointerType === 'touch' || istTouch();
+    klick(e.clientX, e.clientY, touch);
+    if (!touch && g) zielhilfe(e.clientX, e.clientY);
+  });
+  // Ansicht: Q/E drehen, +/− zoomen, Pfeile schieben, 0 zeigt alles
+  const ANSICHT = {
+    q: () => B().ansichtDrehen(Math.PI / 4), e: () => B().ansichtDrehen(-Math.PI / 4),
+    '+': () => B().ansichtZoom(1.35), '=': () => B().ansichtZoom(1.35), '-': () => B().ansichtZoom(1 / 1.35),
+    '0': () => B().ansichtZuruecksetzen(), Home: () => B().ansichtZuruecksetzen(),
+    ArrowLeft: () => B().ansichtSchieben(-1.8, 0), ArrowRight: () => B().ansichtSchieben(1.8, 0), ArrowUp: () => B().ansichtSchieben(0, 1.8), ArrowDown: () => B().ansichtSchieben(0, -1.8),
+  };
   addEventListener('keydown', e => {
     if (!g || demo || ctx.schirm() !== 'gefecht' || document.querySelector('dialog[open]')) return;
+    if (e.target.closest?.('input, textarea')) return;
+    const a = ANSICHT[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (a && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); a(); return; }
     const t = { b: 'bewegen', r: 'rennen', n: 'nah', s: 'fern', f: 'faehigkeit', h: 'hilfs', d: 'deckung', ' ': 'fertig' }[e.key.toLowerCase()];
     if (t) { e.preventDefault(); if (g.phase === 'aufstellen' && e.key === ' ') $('g-los')?.click(); else aktion(t); }
   });
+  $('g-ansicht').addEventListener('click', e => {
+    const k = e.target.closest('[data-ansicht]')?.dataset.ansicht; if (!k) return;
+    ({ links: () => B().ansichtDrehen(Math.PI / 4), rechts: () => B().ansichtDrehen(-Math.PI / 4), rein: () => B().ansichtZoom(1.35), raus: () => B().ansichtZoom(1 / 1.35), alles: () => B().ansichtZuruecksetzen() })[k]?.();
+  });
 }
-// Kurzer Hinweis am Mauszeiger: Trefferchance und Schaden
+// Was liegt unter dem Zeiger? Trifft der Zeiger eine Figur oder ein Feld, auf dem eine steht, gilt das Feld dieser Figur.
+function unterZeiger(x, y) {
+  const B = ctx.buehne;
+  let n = B.figurUnter(x, y), h = B.hexUnter(x, y);
+  if (n == null && h) { const da = g.figurAuf(h.c, h.r); if (da) n = da.n; }
+  if (n != null) { const f = g.figuren[n]; if (f && f.c >= 0) h = { c: f.c, r: f.r }; }
+  return { n, h };
+}
+// Kurzer Hinweis am Mauszeiger: Trefferchance und Schaden, sonst was auf dem Feld ist
 function zielhilfe(x, y, touchZiel = null) {
   const box = $('g-ziel'), f = g?.aktiv;
   const n = touchZiel ?? hoverFig;
-  if (!f || f.team !== SPIELER || n == null || laeuftNoch()) { box.hidden = true; return; }
-  const z = g.figuren[n], art = angriffsArt(f, z);
-  if (!art) { box.hidden = true; return; }
-  const v = g.vorschau(f, z, art, { sturm: art === 'nah' && g.sturmBonus() });
-  box.innerHTML = `${art === 'nah' ? 'Nahkampf' : 'Schuss'} auf ${esc(z.name)}<br><b>${Math.round(v.chance * 100)} %</b> Trefferchance, ${v.schaden} Schaden
-    ${v.gruende.length ? `<span class="gr">${v.gruende.map(esc).join(', ')}</span>` : ''}${touchZiel != null ? '<span class="gr">Nochmal tippen zum Angreifen</span>' : ''}`;
+  const z = n != null ? g.figuren[n] : null, art = f && f.team === SPIELER && z && !laeuftNoch() ? angriffsArt(f, z) : null;
+  if (art) {
+    const v = g.vorschau(f, z, art, { sturm: art === 'nah' && g.sturmBonus() });
+    box.classList.remove('feld', 'figur-karte'); box.dataset.karte = '';
+    box.innerHTML = `${art === 'nah' ? 'Nahkampf' : 'Schuss'} auf ${esc(z.name)}<br><b>${Math.round(v.chance * 100)} %</b> Trefferchance, ${v.schaden} Schaden
+      ${v.gruende.length ? `<span class="gr">${v.gruende.map(esc).join(', ')}</span>` : ''}${touchZiel != null ? '<span class="gr">Nochmal tippen zum Angreifen</span>' : ''}`;
+  } else if (z && z.c >= 0) {
+    // Über einer Figur ohne Angriff: kleine Karte mit Kopfbild, Name, Rolle und Zustand
+    const eigen = z.team === SPIELER, frei = eigen && !f && g.amZug === SPIELER && g.phase === 'kampf' && g.kannAktivieren(z);
+    const lage = z.nieder ? 'niedergestreckt' : z.aktiviert && g.phase === 'kampf' ? 'war diese Runde schon dran' : '';
+    const schl = [z.n, z.leben, z.nieder, z.aktiviert, frei, JSON.stringify(z.z)].join('|');
+    if (box.dataset.karte !== schl) {
+      box.dataset.karte = schl;
+      box.classList.remove('feld'); box.classList.add('figur-karte');
+      box.classList.toggle('feind', !eigen);
+      const zs = zustaende(z).map(x => x.t);
+      box.innerHTML = `<canvas width="60" height="60"></canvas><div class="fk-text">
+        <span class="fk-seite">${eigen ? 'Deine Bande' : esc(UNTER[z.unter]?.name || 'Gegner')}</span>
+        <b>${esc(z.name)}</b>${rolleHtml(z.rolle)}
+        <span class="fk-leben"><i style="width:${Math.max(0, Math.min(100, z.leben / z.max * 100))}%"></i></span>
+        <span class="gr">${z.leben} von ${z.max} Leben${lage ? ` · ${esc(lage)}` : ''}${zs.length ? ` · ${esc(zs.join(', '))}` : ''}</span>
+        ${frei ? '<span class="gr weg">Klicken, um mit ihm zu ziehen</span>' : ''}</div>`;
+      portraet(box.querySelector('canvas'), z.id, z.ausr, z.unter, z.team, true);
+    }
+  } else {
+    box.classList.remove('figur-karte', 'feind'); box.dataset.karte = '';
+    const offen = feldWahl && hoverHex && feldWahl.c === hoverHex.c && feldWahl.r === hoverHex.r;
+    const kurz = touchZiel == null && n == null && hoverHex && !offen ? feldKurz(g, hoverHex.c, hoverHex.r) : null;
+    let weg = '';
+    if (touchZiel == null && n == null && hoverHex && f && f.team === SPIELER && (modus === 'bewegen' || modus === 'rennen') && !laeuftNoch()) {
+      const w = (modus === 'rennen' ? g.wege(f, g.rennWeite(f)) : g.wege(f)).get(hoverHex.c + ',' + hoverHex.r);
+      if (w && w.kosten > 0) weg = `${w.kosten} von ${modus === 'rennen' ? g.rennWeite(f) : g.bewegung(f)} Bewegung`;
+    }
+    if (!kurz && !weg) { box.hidden = true; return; }
+    box.classList.add('feld');
+    box.innerHTML = `${kurz ? `<b>${esc(kurz.titel)}</b>${kurz.was ? `<span class="gr">${esc(kurz.was)}</span>` : ''}` : ''}${weg ? `<span class="gr weg">${esc(weg)}</span>` : ''}`;
+  }
   box.hidden = false;
   const b = box.offsetWidth, h = box.offsetHeight;
   box.style.left = Math.min(innerWidth - b - 8, x + 16) + 'px';
@@ -318,23 +512,28 @@ function angriffsArt(f, z) {
   return null;
 }
 function klick(x, y, touch) {
-  if (laeuftNoch() && g.phase !== 'aufstellen') return;
-  const B = ctx.buehne, h = B.hexUnter(x, y), n = B.figurUnter(x, y), fig = n != null ? g.figuren[n] : null;
+  const B = ctx.buehne, { n, h } = unterZeiger(x, y), fig = n != null ? g.figuren[n] : null;
+  // Passiert sonst nichts, erklärt ein Klick das Feld. Nochmal aufs selbe Feld schließt die Erklärung.
+  const vorher = feldWahl; feldWahl = null;
+  const fertig = () => feldTafel();
+  const erklaeren = () => { if (!fig && h && !(vorher && vorher.c === h.c && vorher.r === h.r) && feldInfo(g, h.c, h.r)) feldWahl = h; feldTafel(); };
+  const zeigen = x => { auswahl = x.n; infoMalen(); fertig(); };
+  if (laeuftNoch() && g.phase !== 'aufstellen') return erklaeren();
   // Aufstellung
   if (g.phase === 'aufstellen') {
-    if (fig && fig.team === SPIELER) { setzWahl = fig.n; auswahl = fig.n; infoMalen(); return; }
-    if (h && setzWahl != null) { if (g.setzen(g.figuren[setzWahl], h.c, h.r)) { B.angleichen(); ctx.gefechtGesichert(); } return; }
-    if (fig) { auswahl = fig.n; infoMalen(); }
-    return;
+    if (fig && fig.team === SPIELER) { setzWahl = fig.n; return zeigen(fig); }
+    if (h && setzWahl != null && g.setzen(g.figuren[setzWahl], h.c, h.r)) { B.angleichen(); ctx.gefechtGesichert(); return fertig(); }
+    if (fig) return zeigen(fig);
+    return erklaeren();
   }
-  if (g.ende || g.phase !== 'kampf') return;
+  if (g.ende || g.phase !== 'kampf') return erklaeren();
   const f = g.aktiv;
-  if (g.amZug !== SPIELER || (f && f.team !== SPIELER)) { if (fig) { auswahl = fig.n; infoMalen(); } return; }
+  if (g.amZug !== SPIELER || (f && f.team !== SPIELER)) return fig ? zeigen(fig) : erklaeren();
   // Noch keine Figur aktiv: eigene wählen
   if (!f) {
-    if (fig && fig.team === SPIELER && g.kannAktivieren(fig)) { auswahl = fig.n; g.aktivieren(fig); modus = null; hudMalen(); }
-    else if (fig) { auswahl = fig.n; infoMalen(); if (fig.team === SPIELER && fig.aktiviert) toast(`${fig.name} war in dieser Runde schon dran.`); }
-    return;
+    if (fig && fig.team === SPIELER && g.kannAktivieren(fig)) { auswahl = fig.n; g.aktivieren(fig); modus = null; hudMalen(); hinweiseStarten('zug'); return fertig(); }
+    if (fig) { zeigen(fig); if (fig.team === SPIELER && fig.aktiviert) toast(`${fig.name} war in dieser Runde schon dran.`); return; }
+    return erklaeren();
   }
   // Ziel für Fähigkeit oder Hilfsmittel
   if (modus === 'faehigkeit' || modus === 'hilfs') {
@@ -342,28 +541,27 @@ function klick(x, y, touch) {
     let ziel = null;
     if (zl.typ === 'figur' && fig && zl.liste.includes(fig)) ziel = fig;
     if (zl.typ === 'feld' && h && zl.liste.some(([c, r]) => c === h.c && r === h.r)) ziel = [h.c, h.r];
-    if (!ziel) { if (fig) { auswahl = fig.n; infoMalen(); } return; }
+    if (!ziel) return fig ? zeigen(fig) : erklaeren();
     const ok = modus === 'faehigkeit' ? g.faehigkeit(f, ziel, { gas: gasWahl }) : g.hilfsmittel(f, ziel);
     if (ok) { modus = null; hudMalen(); }
-    return;
+    return fertig();
   }
   // Angriff auf einen Gegner
   if (fig && fig.team !== SPIELER) {
     const art = angriffsArt(f, fig);
-    if (!art) { auswahl = fig.n; infoMalen(); return; }
-    if (touch && bestaetigen !== fig.n) { bestaetigen = fig.n; const [sx, sy] = B.hexPos(fig.c, fig.r, 1.6); zielhilfe(sx, sy, fig.n); return; }
+    if (!art) return zeigen(fig);
+    if (touch && bestaetigen !== fig.n) { bestaetigen = fig.n; const [sx, sy] = B.hexPos(fig.c, fig.r, 1.6); zielhilfe(sx, sy, fig.n); return fertig(); }
     bestaetigen = null; $('g-ziel').hidden = true;
     if (art === 'nah') g.angreifenNah(f, fig); else g.angreifenFern(f, fig);
     modus = null; hudMalen();
-    return;
+    return fertig();
   }
   // Laufen oder Rennen
-  if (h && (modus === 'bewegen' || modus === 'rennen')) {
-    if (h.c === f.c && h.r === f.r) return;
-    if (g.bewegen(f, h.c, h.r, modus === 'rennen')) { modus = null; hoverHex = null; hudMalen(); }
-    return;
+  if (h && !fig && (modus === 'bewegen' || modus === 'rennen')) {
+    if (g.bewegen(f, h.c, h.r, modus === 'rennen')) { modus = null; hoverHex = null; hudMalen(); return fertig(); }
   }
-  if (fig) { auswahl = fig.n; infoMalen(); }
+  if (fig) return zeigen(fig);
+  erklaeren();
 }
 
 // Wird von außen bei Größenänderung aufgerufen

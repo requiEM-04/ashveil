@@ -8,9 +8,23 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.3.0">
+  <link rel="stylesheet" href="css/stil.css?v=2.4.5">
 </head>
 <body>
+  <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
+  <div class="kartentisch" aria-hidden="true">
+    <div class="kt-drift">
+      <div class="kt-karte"></div>
+      <div class="kt-schaerfe"></div>
+      <div class="kt-licht"></div>
+      <div class="kt-bann"></div>
+      <div class="kt-funken"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="kt-marke"><b>Der Schlund</b><small>Karpaten</small></div>
+    </div>
+    <div class="kt-nebel"></div>
+    <div class="kt-schatten"></div>
+    <div class="kt-korn"></div>
+  </div>
   <canvas id="welt" aria-label="Das Schlachtfeld"></canvas>
   <div class="nebel" aria-hidden="true"></div>
 
@@ -31,6 +45,12 @@
       <symbol id="i-rennen" viewBox="0 0 24 24"><path d="M3.5 5.5L10 12l-6.5 6.5M12 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-fertig" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-menue" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="2" rx="1"/><rect x="4" y="11" width="16" height="2" rx="1"/><rect x="4" y="16" width="16" height="2" rx="1"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10.5v6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.3" r="1.4"/></symbol>
+      <symbol id="i-dreh-links" viewBox="0 0 24 24"><path d="M5.2 13.5A7 7 0 1 0 7.4 6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.6 2.8v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-dreh-rechts" viewBox="0 0 24 24"><path d="M18.8 13.5A7 7 0 1 1 16.6 6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M16.4 2.8v4.4h4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+      <symbol id="i-alles" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
       <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-karte" viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5L15 20.5 9 18l-6 2.5z" opacity=".55"/><path d="M9 3.5V18M15 6v14.5" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="10" r="1.7"/></symbol>
       <symbol id="i-lager" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z" opacity=".8"/><path d="M12 9.5L8.4 20h7.2z" fill="#161817" opacity=".5"/><path d="M12 3.5V1.5" stroke="currentColor" stroke-width="1.6"/></symbol>
@@ -51,14 +71,21 @@
       <symbol id="i-boss" viewBox="0 0 24 24"><path d="M3 4l4.5 4L12 3l4.5 5L21 4l-1.5 12h-15z"/><rect x="4.5" y="17.5" width="15" height="3" rx="1"/></symbol>
       <symbol id="i-nieder" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
       <symbol id="i-stufe" viewBox="0 0 24 24"><path d="M6 13.5l6-5.5 6 5.5M6 19l6-5.5 6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-pfeil" viewBox="0 0 24 24"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+      <symbol id="i-regler" viewBox="0 0 24 24"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><rect x="6.5" y="4" width="3.2" height="5"/><rect x="14" y="9.5" width="3.2" height="5"/><rect x="9.5" y="15" width="3.2" height="5"/></symbol>
     </defs>
   </svg>
 
   <!-- Anmelden -->
   <section class="schirm deckblatt" id="s-start" hidden>
     <div class="deck-spalte">
-      <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
-      <div class="tafel anmelde-tafel">
+      <header class="deck-kopf">
+        <p class="deck-auge">Gefechte im Niemandsland <span>1700–1930</span></p>
+        <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
+        <p class="leitsatz">Folge dem Licht. Es führt selten heim.</p>
+      </header>
+
+      <div class="anmelde-tafel">
         <div class="umschalter" role="tablist">
           <button role="tab" class="umschalter-knopf aktiv" data-modus="anmelden" aria-selected="true">Anmelden</button>
           <button role="tab" class="umschalter-knopf" data-modus="neu" aria-selected="false">Neu hier</button>
@@ -71,27 +98,71 @@
         </form>
         <p class="hinweis" id="konto-hinweis">Dein Konto aus der Quizbude funktioniert auch hier.</p>
         <p class="hinweis" id="offline-hinweis" hidden>Der Server ist gerade nicht erreichbar. Bis dahin geht nur das Spielen als Gast.</p>
+        <div class="oder" id="anmelde-oder" aria-hidden="true">oder</div>
         <button class="knopf leise breit" id="gast-los">Als Gast spielen</button>
         <p class="hinweis">Als Gast bleibt dein Spielstand nur in diesem Browser.</p>
       </div>
+
+      <aside class="vorrede" aria-label="Vorrede">
+        <p class="vorrede-auge">Das Niemandsland, seit 1054</p>
+        <p>Um das Jahr 1054 brach in den Karpaten der Boden auf. Rund um den Schlund liegt seither ein Landstrich, in dem die Zeit nicht mehr gerade läuft.</p>
+        <p>Wer den Irrlichtern folgt, kommt in einem anderen Jahrhundert heraus.</p>
+      </aside>
+
+      <p class="deck-leiste deck-patch-start">
+        <span class="deck-version" data-version></span>
+        <button class="textknopf" data-neues>Patchnotes</button>
+      </p>
     </div>
   </section>
+
 
   <!-- Menü -->
   <section class="schirm deckblatt" id="s-menue" hidden>
     <div class="deck-spalte">
-      <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
-      <span class="menue-zier" aria-hidden="true"><svg><use href="#i-irrlicht"/></svg></span>
+      <header class="deck-kopf">
+        <p class="deck-auge">Gefechte im Niemandsland <span>1700–1930</span></p>
+        <h1 class="wortmarke" aria-label="Will-o'-the-Wisp"><span class="wm-klein">Will-o'-the-</span><span class="wm-gross">Wisp<svg class="wm-licht"><use href="#i-irrlicht"/></svg></span></h1>
+        <p class="leitsatz">Folge dem Licht. Es führt selten heim.</p>
+      </header>
+
       <nav class="befehle" aria-label="Hauptmenü">
-        <button class="befehl" id="m-weiter"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Weiterspielen</b><span id="m-weiter-text"></span></button>
-        <button class="befehl" id="m-neu"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Neuer Feldzug</b></button>
-        <button class="befehl" id="m-welt"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Das Niemandsland</b></button>
-        <button class="befehl" id="m-anleitung"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Regeln</b></button>
-        <button class="befehl" id="m-einstellungen2"><svg class="zeiger"><use href="#i-irrlicht"/></svg><b>Einstellungen</b></button>
+        <button class="befehl weiter-karte" id="m-weiter">
+          <span class="wk-text">
+            <small class="wk-auge" id="m-weiter-auge">Laufender Feldzug</small>
+            <b>Weiterspielen</b>
+            <span id="m-weiter-text"></span>
+            <span class="wk-akte" id="m-weiter-akte" aria-hidden="true"></span>
+          </span>
+          <svg class="wk-pfeil" aria-hidden="true"><use href="#i-pfeil"/></svg>
+        </button>
+        <button class="befehl weiter-karte erster" id="m-erster" aria-keyshortcuts="N" hidden>
+          <span class="wk-effekt" aria-hidden="true"><i class="wk-glut"></i><i class="wk-schleier"></i><span class="wk-funken"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+          <span class="wk-text">
+            <small class="wk-auge">Noch kein Feldzug</small>
+            <b>Feldzug beginnen</b>
+            <span class="wk-zeile">Rubrik wählen, Bande gründen und dem Licht in den Schlund folgen.</span>
+          </span>
+          <svg class="wk-pfeil" aria-hidden="true"><use href="#i-pfeil"/></svg>
+          <kbd class="kuerzel" aria-hidden="true">N</kbd>
+        </button>
+
+        <div class="befehl-liste">
+          <button class="befehl" id="m-neu" aria-keyshortcuts="N"><svg class="befehl-icon" aria-hidden="true"><use href="#i-feldzeichen"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Neuer Feldzug</b><span>Rubrik wählen, Bande gründen</span><kbd class="kuerzel" aria-hidden="true">N</kbd></button>
+          <button class="befehl" id="m-welt" aria-keyshortcuts="K"><svg class="befehl-icon" aria-hidden="true"><use href="#i-karte"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Das Niemandsland</b><span>Weltkarte und Geschichte</span><kbd class="kuerzel" aria-hidden="true">K</kbd></button>
+          <button class="befehl" id="m-anleitung" aria-keyshortcuts="R"><svg class="befehl-icon" aria-hidden="true"><use href="#i-wuerfel"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Regeln</b><span>So wird gespielt</span><kbd class="kuerzel" aria-hidden="true">R</kbd></button>
+          <button class="befehl" id="m-einstellungen2" aria-keyshortcuts="Escape"><svg class="befehl-icon" aria-hidden="true"><use href="#i-regler"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Einstellungen</b><span>Konto, Darstellung, Neuigkeiten</span><kbd class="kuerzel" aria-hidden="true">Esc</kbd></button>
+        </div>
       </nav>
-      <button class="ruf-plakette" id="m-ruf" aria-label="Ruf und Meilensteine"></button>
+
+      <footer class="deck-fuss">
+        <button class="ruf-plakette" id="m-ruf" aria-label="Ruf und Meilensteine"></button>
+        <p class="deck-patch"><span class="deck-version" data-version></span><button class="textknopf" id="m-neues" data-neues>Patchnotes</button></p>
+      </footer>
+
     </div>
   </section>
+
 
   <!-- Die Welt: Lore-Karte -->
   <section class="schirm papier" id="s-welt" hidden>
@@ -133,8 +204,8 @@
         <div class="verkauf-zone" id="l-verkauf">Zum Verkaufen hierher ziehen</div>
       </section>
       <section class="tafel figur-tafel" aria-live="polite">
+        <canvas id="l-vitrine" aria-label="Der gewählte Kämpfer"></canvas>
         <div class="puppe" id="l-puppe">
-          <canvas id="l-vitrine" aria-label="Der gewählte Kämpfer"></canvas>
           <div class="plaetze-links"></div>
           <div class="plaetze-rechts"></div>
           <div class="anprobe" id="l-anprobe" hidden></div>
@@ -172,9 +243,21 @@
     <header class="gefecht-kopf">
       <button class="knopf leise icon" id="g-menue" title="Menü (Esc)" aria-label="Menü"><svg><use href="#i-menue"/></svg></button>
       <div class="lage" id="g-lage"></div>
-      <div class="auftrag" id="g-auftrag"></div>
+      <div class="kopf-rechts">
+        <div class="auftrag" id="g-auftrag"></div>
+        <aside class="verlauf" id="g-verlauf" hidden aria-live="polite"></aside>
+      </div>
     </header>
     <aside class="tafel figur-info" id="g-info" hidden></aside>
+    <div class="ansicht-knoepfe" id="g-ansicht" role="group" aria-label="Ansicht">
+      <button class="knopf leise icon" data-ansicht="links" title="Nach links drehen (Q, rechte Maustaste ziehen)" aria-label="Nach links drehen"><svg><use href="#i-dreh-links"/></svg></button>
+      <button class="knopf leise icon" data-ansicht="rechts" title="Nach rechts drehen (E)" aria-label="Nach rechts drehen"><svg><use href="#i-dreh-rechts"/></svg></button>
+      <button class="knopf leise icon" data-ansicht="rein" title="Näher heran (+, Mausrad)" aria-label="Näher heran"><svg><use href="#i-plus"/></svg></button>
+      <button class="knopf leise icon" data-ansicht="raus" title="Weiter weg (−, Mausrad)" aria-label="Weiter weg"><svg><use href="#i-minus"/></svg></button>
+      <button class="knopf leise icon" data-ansicht="alles" title="Ganzes Feld zeigen (0)" aria-label="Ganzes Feld zeigen"><svg><use href="#i-alles"/></svg></button>
+    </div>
+    <div class="tafel hinweis-karte" id="g-hinweis" hidden role="status"></div>
+    <div class="feld-karte" id="g-feld" hidden></div>
     <div class="gefecht-fuss">
       <div class="aufstellung tafel" id="g-aufstellung" hidden></div>
       <div class="aktionen" id="g-aktionen" hidden></div>
@@ -214,7 +297,7 @@
   <dialog id="d-blut" class="dialog blut-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.3.0"></script>
-  <script type="module" src="js/app.js?v=2.3.0"></script>
+  <script src="vendor/supabase.js?v=2.4.5"></script>
+  <script type="module" src="js/app.js?v=2.4.5"></script>
 </body>
 </html>
