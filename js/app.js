@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.6';
-import * as server from './server.js?v=2.4.6';
-import { Buehne } from './zeichnen.js?v=2.4.6';
-import { UNTER } from './welt.js?v=2.4.6';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.6';
-import { laden, Speicher } from './speicher.js?v=2.4.6';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.6';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.6';
-import * as Lager from './lager.js?v=2.4.6';
-import * as Kampf from './kampfui.js?v=2.4.6';
-import { weltZeigen } from './lore.js?v=2.4.6';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.6';
+import { VERSION } from './config.js?v=2.4.7';
+import * as server from './server.js?v=2.4.7';
+import { Buehne } from './zeichnen.js?v=2.4.7';
+import { UNTER } from './welt.js?v=2.4.7';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.7';
+import { laden, Speicher } from './speicher.js?v=2.4.7';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.7';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.7';
+import * as Lager from './lager.js?v=2.4.7';
+import * as Kampf from './kampfui.js?v=2.4.7';
+import { weltZeigen } from './lore.js?v=2.4.7';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.7';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -367,6 +367,9 @@ function einstellungenZeigen() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.4.7', datum: '03.12.2026', punkte: [
+    ['Richtige Zeit im Menü', 'Unter dem Titel steht jetzt „seit 1054“, das Jahr, in dem der Schlund aufbrach und das Niemandsland entstand.'],
+  ] },
   { version: '2.4.6', datum: '03.12.2026', punkte: [
     ['Neue Körper vorbereitet', 'Im Hintergrund liegt jetzt alles bereit, um später neue, feinere Grundkörper mit eigenen Bewegungen einzusetzen. Sichtbar ändert sich noch nichts: Die bisherigen Figuren bleiben, bis die neuen fertig sind.'],
     ['Sauber umfallen', 'Neue Körper fallen später so, dass sie nicht in Mauern, Sandsäcken oder anderen Figuren liegen.'],
