@@ -4,10 +4,10 @@
 // Neue Körper: ?koerper=neu zeigt sie statt der alten, ?vergleich=1 je Charakter alt (links) und neu (rechts).
 // ?achsen=1 zeigt die Halterahmen (rot x, grün y, blau z = Klinge/Lauf), ?info=0 blendet die Übersicht aus.
 // ?anim= nimmt alte Namen (Idle_Gun) wie neue (Gewehr_Bereit).
-import * as T from '../../vendor/drei.js?v=2.5.8';
-import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.5.8';
-import { koerperNeu, zuordnungsTabelle, RAHMEN } from '../../js/koerper.js?v=2.5.8';
-import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.5.8';
+import * as T from '../../vendor/drei.js?v=2.5.9';
+import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.5.9';
+import { koerperNeu, zuordnungsTabelle, RAHMEN } from '../../js/koerper.js?v=2.5.9';
+import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.5.9';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -48,6 +48,8 @@ const reihen = Math.ceil(plaetze.length / proReihe);
 const cam = new T.PerspectiveCamera(26, W / H, 0.1, 100);
 cam.position.set(0, 3.2 + reihen * 1.2, 9 + reihen * 2.6); cam.lookAt(0, 0.6, (reihen - 1) * 0.95);
 if (q.get('nah')) { const n = Math.min(plaetze.length, proReihe); cam.position.set(0, 1.5, 2.4 + n * 1.25); cam.lookAt(0, 0.95, 0); }
+// ?kamera=x,y,z,zielX,zielY,zielZ[,fov] für Nahaufnahmen (etwa Köpfe oder Hände)
+if (q.get('kamera')) { const k = q.get('kamera').split(',').map(Number); cam.position.set(k[0], k[1], k[2]); if (k[6]) { cam.fov = k[6]; cam.updateProjectionMatrix(); } cam.lookAt(k[3], k[4], k[5]); }
 r.render(s, cam);
 // Übersicht über die neuen Körper: Maßstab, Clip-Zuordnung und was noch fehlt
 const neue = Object.entries(bs.neu);

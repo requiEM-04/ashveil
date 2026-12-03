@@ -2,12 +2,14 @@
 // Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.5.8';
+import * as T from '../vendor/drei.js?v=2.5.9';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
 export const BEZUG = { mann: 'King', frau: 'F_Witch' };
-export const RAHMEN = ['Griff_R', 'Griff_Gewehr', 'Ruecken'];
+// Griff_R_Duenn und Griff_R_Dick: wie Griff_R, für dünne und dicke Griffe (Finger liegen in den Clips <Clip>_Duenn/_Dick an)
+// Griff_Pistole: einhändige Pistole in der Rechten (Zeigefinger am Abzug), passend zu den Clips Pistole_*
+export const RAHMEN = ['Griff_R', 'Griff_R_Duenn', 'Griff_R_Dick', 'Griff_Pistole', 'Griff_Gewehr', 'Ruecken'];
 
 export function koerperNeu() {
   let wert = null;
@@ -59,22 +61,28 @@ const ZUORDNUNG = {
 // Abweichungen je nach Waffe in der rechten Hand
 const MIT_KLINGE = { Run: ['Run_Schwert', 'Run'], Walk: ['Walk_Schwert', 'Walk'] };
 const OHNE_KLINGE = { Sword_Slash: ['Faustschlag', 'Sword_Slash'] };
+// Pistole in der Rechten: eigene einhändige Haltung statt der Gewehrclips
+const MIT_PISTOLE = { Idle_Gun: ['Pistole_Bereit', 'Gewehr_Bereit', 'Idle'], Idle_Gun_Pointing: ['Pistole_Zielen', 'Gewehr_Zielen', 'Gewehr_Bereit'], Gun_Shoot: ['Pistole_Schuss', 'Gewehr_Schuss'] };
 
-export function zuordnung(nahkampfwaffe) {
-  return { ...ZUORDNUNG, ...(nahkampfwaffe ? MIT_KLINGE : OHNE_KLINGE) };
+// griff 'Duenn' oder 'Dick': jeder Kandidat zuerst mit dieser Endung, falls Blender eine eigene Fingerhaltung dafür hat.
+// griff 'Pistole': die Pistolenclips statt der Gewehrclips.
+export function zuordnung(nahkampfwaffe, griff = null) {
+  const z = { ...ZUORDNUNG, ...(nahkampfwaffe ? MIT_KLINGE : OHNE_KLINGE), ...(griff === 'Pistole' ? MIT_PISTOLE : {}) };
+  if (griff === 'Duenn' || griff === 'Dick') for (const k in z) z[k] = z[k].flatMap(n => [n + '_' + griff, n]);
+  return z;
 }
 
 // Liefert die Clipliste für eine Figur: alle eigenen Clips unter ihrem Namen, dazu die alten Namen als Kopien.
 const zwischenspeicher = new WeakMap();
-export function clipsFuer(eigene, nahkampfwaffe) {
+export function clipsFuer(eigene, nahkampfwaffe, griff = null) {
   let je = zwischenspeicher.get(eigene);
   if (!je) zwischenspeicher.set(eigene, je = {});
-  const k = nahkampfwaffe ? 'klinge' : 'ohne';
+  const k = (nahkampfwaffe ? 'klinge' : 'ohne') + (griff || '');
   if (je[k]) return je[k];
   const nach = new Map(eigene.map(c => [c.name, c]));
   const liste = [];
   const fehlt = [];
-  for (const [alt, kandidaten] of Object.entries(zuordnung(nahkampfwaffe))) {
+  for (const [alt, kandidaten] of Object.entries(zuordnung(nahkampfwaffe, griff))) {
     const ziel = kandidaten.map(n => nach.get(n)).find(Boolean);
     if (!ziel) { fehlt.push(alt); continue; }
     const c = ziel.clone(); c.name = alt; c.userData = { quelle: ziel.name };
