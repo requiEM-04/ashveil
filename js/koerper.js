@@ -2,7 +2,7 @@
 // Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.7.5';
+import * as T from '../vendor/drei.js?v=2.7.6';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
@@ -103,9 +103,63 @@ export function zuordnungsTabelle(eigene, nahkampfwaffe) {
   return Object.entries(zuordnung(nahkampfwaffe)).map(([alt, kandidaten]) => ({ alt, neu: kandidaten.find(n => namen.has(n)) || null, gesucht: kandidaten }));
 }
 
-// Materialrolle eines Teils des neuen Körpers (bis echte Kleidung aus Blender kommt: Haut und Augen)
-export function rolleNeu(materialName) {
+// Materialrolle eines Teils des neuen Körpers: die Kleidung heißt schon nach Rollen (stoff, leder …), der Körper ist Haut und Augen
+export function rolleNeu(materialName, rollen = null) {
+  if (rollen && rollen.has(materialName)) return materialName;
   return /eye|aug|iris|pupil|cornea/i.test(materialName || '') ? 'auge' : 'haut';
+}
+
+// ---------- Kleidung aus Blender ----------
+// Eine Datei je Teil und Geschlecht (modelle/kleidung/mann/hemd_m.glb …), ein SkinnedMesh auf demselben Skelett wie der Körper,
+// Materialien nach Rollen, Extra verdeckt: welche Körperbereiche (Netze Koerper_<Bereich>) darunter unsichtbar werden.
+export const KLEIDUNG = { mann: ['hemd', 'hose', 'stiefel', 'schuhe', 'weste', 'rock'], frau: ['hemd', 'hose', 'stiefel', 'schuhe', 'weste', 'rock_lang'] };
+export const kleidungDatei = (art, teil) => `${art}/${teil}_${art === 'frau' ? 'f' : 'm'}.glb`;
+// Besondere Stoffe der Kleidung (nur auf Stoffrollen): Männerhosen aus Cord, der Gehrock aus Fischgrat
+export const KLEIDUNG_KACHEL = { mann: { hose: 'cord', rock: 'fischgrat' }, frau: {} };
+// Was eine Figur trägt, nach den Teilen der alten Figur: Oberkörper, Beine und Füße.
+// Innen nach außen: Hemd, Weste, Rock. Unter einem Mantel aus der Rüstkammer kein Gehrock, sondern die Weste.
+const OBEN = { Suit: ['hemd', 'rock'], King: ['hemd', 'rock'], Worker: ['hemd', 'weste'], Farmer: ['hemd', 'weste'], Adventurer: ['hemd', 'weste'], Swat: ['hemd'], Hoodie: ['hemd'],
+  F_Witch: ['hemd', 'weste'], F_Medieval: ['hemd', 'weste'], F_Soldier: ['hemd'] };
+const STIEFEL = new Set(['King', 'Swat', 'Adventurer', 'F_Soldier']);
+const MAENTEL = new Set(['mantel', 'ledermantel']);
+export function kleidungFuer(rz, art) {
+  const t = rz.teile || {}, oben = t.Body || rz.basis, beine = t.Legs || rz.basis, fuesse = t.Feet || rz.basis;
+  const liste = [...(OBEN[oben] || ['hemd'])];
+  const mantel = (rz.koerper || []).some(k => MAENTEL.has(Array.isArray(k) ? k[0] : k));
+  if (mantel && liste.includes('rock')) liste.splice(liste.indexOf('rock'), 1, 'weste');
+  if (art === 'frau' && ['F_Witch', 'F_Medieval'].includes(beine)) liste.push('rock_lang');
+  else liste.push('hose');
+  // Unter dem langen Rock keine Stiefel nötig
+  liste.push(STIEFEL.has(fuesse) && !liste.includes('rock_lang') ? 'stiefel' : 'schuhe');
+  return liste.filter(x => KLEIDUNG[art].includes(x));
+}
+// Kleidung an einen geklonten neuen Körper hängen (vor skalieren()): Knochen nach Namen umbinden, Bindematrix aus der Datei,
+// verdeckte Körperbereiche ausblenden. Die Körperbereiche bleiben ungebacken wie Kopf und Hände (gleiche Schattierung).
+// vorlagen: { teil: { netz, verdeckt } }
+export function kleidungAnziehen(innen, vorlagen, teile) {
+  const knochen = {}, bereiche = {};
+  let ziel = null;
+  innen.traverse(o => {
+    if (o.isBone) knochen[o.name] = o;
+    if (o.isMesh && o.name.startsWith('Koerper_')) { bereiche[o.name.slice(8)] = o; o.userData.ungebacken = true; }
+    if (!ziel && o.isSkinnedMesh) ziel = o.parent;
+  });
+  if (!ziel) return [];
+  const an = [];
+  for (const teil of teile) {
+    const v = vorlagen?.[teil];
+    if (!v) continue;
+    const kopie = v.netz.clone();
+    kopie.traverse(o => {
+      if (!o.isSkinnedMesh) return;
+      o.bind(new T.Skeleton(o.skeleton.bones.map(b => knochen[b.name] || b), o.skeleton.boneInverses), o.bindMatrix.clone());
+      o.userData.kleidung = teil;
+    });
+    ziel.add(kopie);
+    for (const b of v.verdeckt) if (bereiche[b]) bereiche[b].visible = false;
+    an.push(teil);
+  }
+  return an;
 }
 
 // Ruhepose wie Skeleton.pose(), aber Wurzelknochen rechnen die Hülle darüber (Skalierung, Armature-Objekt) mit ein.

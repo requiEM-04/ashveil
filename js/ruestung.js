@@ -1,10 +1,10 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.7.5';
-import { figurBacken, statischBacken } from './backen.js?v=2.7.5';
-import { STOFFE } from './kacheln.js?v=2.7.5';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.5';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.5';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.7.5';
+import * as T from '../vendor/drei.js?v=2.7.6';
+import { figurBacken, statischBacken } from './backen.js?v=2.7.6';
+import { STOFFE } from './kacheln.js?v=2.7.6';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.6';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.6';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen } from './koerper.js?v=2.7.6';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -24,6 +24,7 @@ function paletteVon(bande) {
   palette.set(bande, p); return p;
 }
 const ART = { fleck: [0.95, 0], russ: [1, 0], haarGrau: [0.9, 0], leiche: [0.8, 0], haut: [0.72, 0], haar: [0.9, 0], auge: [0.35, 0], eisen: [0.4, 0.82], eisenDunkel: [0.5, 0.75], dunkel: [0.85, 0.05], messing: [0.36, 0.88], stoff: [0.96, 0], stoff2: [0.96, 0], leder: [0.66, 0], akzent: [0.92, 0], glas: [0.12, 0.5], knochen: [0.78, 0], holz: [0.88, 0], ring: [0.8, 0] };
+const ART_ROLLEN = new Set(Object.keys(ART));
 
 const ROLLEN = {
   Skin: 'haut', Skin_Darker: 'haut', Hair: 'haar', Hair_Brown: 'haar', Hair_Black: 'haar', Hair_Blond: 'haar', Hair_White: 'haar', Eyebrows: 'haar', Moustache: 'haar', Eye: 'auge',
@@ -954,7 +955,7 @@ const SCHILD = {
 
 // ---------- Bausatz laden ----------
 export class Bausatz {
-  constructor() { this.gltf = {}; this.loader = new T.GLTFLoader(); this.neu = {}; this.waffen = {}; }
+  constructor() { this.gltf = {}; this.loader = new T.GLTFLoader(); this.neu = {}; this.waffen = {}; this.kleidung = {}; }
   async laden(namen, pfad, mitNeuen = koerperNeu()) {
     await Promise.all(namen.map(n => new Promise((ok, f) => this.loader.load(pfad + n + '.glb', g => { this.gltf[n] = g; ok(); }, undefined, f))));
     if (mitNeuen) await this.neueLaden(new URL('../koerper/', new URL(pfad, location.href)).href);
@@ -972,6 +973,13 @@ export class Bausatz {
     if (this.neu.frau && !this.neu.frau.gltf.animations.length && this.neu.mann) this.neu.frau.clipsVon = 'mann';
     // Waffen aus Blender für die neuen Körper (texturiert, im Maß der Blender-Figur). Fehlt eine, bleibt die gebaute.
     if (Object.keys(this.neu).length) await Promise.all(WAFFEN_GLB.map(n => new Promise(ok => this.loader.load(new URL('../waffen/' + n + '.glb', pfad).href, g => { this.waffen[n] = g.scene; ok(); }, undefined, () => ok()))));
+    // Kleidung aus Blender je Geschlecht. Fehlt ein Teil, trägt die Figur es eben nicht.
+    await Promise.all(Object.keys(this.neu).flatMap(art => KLEIDUNG[art].map(teil => new Promise(ok => this.loader.load(new URL('../kleidung/' + kleidungDatei(art, teil), pfad).href, g => {
+      let netz = null; g.scene.traverse(o => { if (!netz && o.userData.verdeckt) netz = o; });
+      if (!netz) g.scene.traverse(o => { if (!netz && o.isSkinnedMesh) netz = o; });
+      if (netz) (this.kleidung[art] ||= {})[teil] = { netz, verdeckt: netz.userData.verdeckt || [] };
+      ok();
+    }, undefined, () => ok())))));
   }
   // Neuer Körper für ein Rezept oder null (dann der alte)
   neuFuer(rz) {
@@ -998,7 +1006,7 @@ export function figurBauen(bs, rz) {
     return kachel ? (rolle, extra) => material(bande, rolle, extra, rz.kacheln?.[rolle] || (kachelPasst(kachel, rolle) ? kachel : undefined)) : m;
   };
   const basisG = bs.gltf[rz.basis];
-  const nk = bs.neuFuer(rz);
+  const nk = bs.neuFuer(rz), nkArt = rz.basis.startsWith('F_') ? 'frau' : 'mann';
   let wurzel;
   if (nk) {
     // Neuer Körper: in eine Hülle gesetzt und auf die bisherige Figurengröße gebracht
@@ -1009,6 +1017,8 @@ export function figurBauen(bs, rz) {
     // Der Wurzelknoten der Frau steht in Blender seitlich versetzt (neben dem Mann): die Figur gehört auf ihren Platz
     for (const c of innen.children) if (!c.isBone && !c.isMesh) { c.position.x = 0; c.position.z = 0; }
     wurzel.add(innen);
+    // Kleidung aus Blender vor dem Skalieren anziehen, damit sie mitwächst
+    kleidungAnziehen(innen, bs.kleidung[nkArt], rz.kleidung || kleidungFuer(rz, nkArt));
     skalieren(innen, nk.skala);
   } else wurzel = T.skelettKlonen(basisG.scene);
   const knochen = {};
@@ -1047,7 +1057,7 @@ export function figurBauen(bs, rz) {
     if (!o.isMesh) return;
     const n = o.material.name;
     if (!nk && ohne.has(n)) { o.visible = false; return; }
-    let rolle = (rz.farben && rz.farben[n]) || (nk ? rolleNeu(n) : ROLLEN[n]) || 'stoff';
+    let rolle = (rz.farben && rz.farben[n]) || (nk ? rolleNeu(n, ART_ROLLEN) : ROLLEN[n]) || 'stoff';
     if (rolle === 'haar' && rz.haar === 'grau') rolle = 'haarGrau';
     o.material = m(rolle); o.userData.rolle = rolle;
     // Hosen der Männer aus Cord (Röcke der Frauen bleiben Wolle)
@@ -1055,6 +1065,8 @@ export function figurBauen(bs, rz) {
       let slot = null; for (let p = o; p && !slot; p = p.parent) slot = slotVon(p.name);
       if (slot === 'Legs') o.userData.kachel = 'cord';
     }
+    const kk = o.userData.kleidung && KLEIDUNG_KACHEL[nkArt][o.userData.kleidung];
+    if (kk && STOFFE.has(rolle) && !rz.kacheln?.[rolle]) o.userData.kachel = kk;
     o.castShadow = true; o.receiveShadow = true;
     o.frustumCulled = false;
     if (o.isSkinnedMesh && !skelett) skelett = o.skeleton;
@@ -1428,7 +1440,7 @@ export function rezeptVon(id, ausr = {}, unter) {
   let seed = 0; for (const ch of id + unter) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   return {
     schmutz: { art: { kirche: 'russ', kalifat: null, freistaat: 'russ', haeretiker: 'blut' }[d.ober], seed },
-    basis: a.basis, teile: a.teile, ohne: a.ohne, farben: a.farben, kopf, koerper, rechts, links, haar: a.haar, kacheln: a.kacheln,
+    basis: a.basis, teile: a.teile, ohne: a.ohne, farben: a.farben, kopf, koerper, rechts, links, haar: a.haar, kacheln: a.kacheln, kleidung: a.kleidung,
     bande: d.ober + ':' + unter, groesse: a.groesse || 1,
     anim: { idle: gewehr ? 'Idle_Gun' : d.rolle === 'mystiker' ? 'Idle' : 'Idle_Sword', nah: 'Sword_Slash', fern: 'Gun_Shoot', zauber: d.rolle === 'mystiker' || d.rolle === 'hauptmann' ? 'Interact' : 'Sword_Slash' },
   };
