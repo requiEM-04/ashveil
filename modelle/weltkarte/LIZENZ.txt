@@ -1,0 +1,4 @@
+Weltkarte als Block (weltkarte_block.glb), eigens für das Spiel in Blender gebaut.
+Höhendaten: GMTED2010 (USGS), ETOPO1 (NOAA/NCEI), über Mapzen Terrain Tiles.
+Flüsse und Seen: Natural Earth (gemeinfrei).
+Licht und Schatten sind in die Texturen eingerechnet, die Materialien sind unbeleuchtet.

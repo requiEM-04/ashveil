@@ -1,0 +1,77 @@
+{
+ "quelle": "Chronik, Stand 03.12.2026. Weitere Kapitel folgen.",
+ "welt": [
+  {
+   "titel": "Die Spaltung und der erste Riss",
+   "text": [
+    "Um die Jahrtausendwende gerät die Kirche in einen Streit, der später als Ost-West-Schisma in die Geschichte eingeht. In dieser Welt ist der Konflikt mehr als ein Streit um Lehren und Macht: Er schwächt das Vertrauen zwischen den Gemeinden und lässt viele Gläubige glauben, Gott habe seine Kirche verlassen.",
+    "Ein Bischof im Grenzland zwischen den Einflussgebieten von Rom und Konstantinopel nutzt diese Angst. Satan verspricht ihm, er könne die zerstrittenen Christen wieder vereinen — wenn er nur aufhöre, auf den schweigenden Gott zu warten. Der Bischof beginnt, in seiner Gemeinde verbotene Idole zu verehren. Dämonen geben sich als Schutzheilige, vergessene Engel oder Stimmen der Wahrheit aus. Ihre Anhänger halten die Rituale für einen Weg, die Kirche zu retten.",
+    "Doch die Riten brauchen immer größere Opfer. Erst werden Tiere und Gefangene geopfert, dann Menschen aus der eigenen Gemeinde. Beim letzten Ritual stirbt eine ganze Stadt. Die Toten werden zu Gefäßen, durch die Dämonen aus der Hölle in die Welt treten. Das Tor öffnet sich — aber nicht weit genug, um die Hölle siegen zu lassen.",
+    "Gott sendet den Erzengel Michael. Er führt himmlische Heerscharen gegen die Dämonen und zerschlägt ihren ersten Brückenkopf. Michael gewinnt die Schlacht, doch das Massaker und die Beschwörung hinterlassen eine Wunde in der Welt. An diesem Ort ist der Tod nicht mehr endgültig, und Dämonenblut kann Menschen verändern.",
+    "Michael schließt den Riss nicht vollständig. Die Menschen müssen den Ort bewachen, und die Überlebenden müssen mit dem leben, was sie getan oder zugelassen haben."
+   ]
+  },
+  {
+   "titel": "Der lange Krieg",
+   "text": [
+    "Die Schlacht Michaels wird später von allen Seiten unterschiedlich erzählt. Die Kirche nennt sie ein Wunder und eine Warnung. Gelehrte des Freistaats halten sie für den ersten nachweisbaren Bruch der Naturgesetze. Im Kaliphat gilt sie manchen als Zeichen, dass die Welt von unsichtbaren Mächten geprüft wird. Die Dämonen erzählen ihren Anhängern, Michael habe nicht gesiegt, sondern nur den Krieg in die Länge gezogen.",
+    "Über die Jahrhunderte lernen die Höllenlegionen, dass sie keine Armeen brauchen, die Schlachten gewinnen. Sie brauchen Menschen, die ihnen den Weg bereiten: Verräter, Fanatiker, verzweifelte Überlebende und Herrscher, die glauben, ein kleiner Pakt rette viele. Manche trinken Dämonenblut, um Wunden zu überstehen oder stärker zu werden. Es heilt — aber es bindet den Trinkenden an die Hölle und macht ihn zum möglichen Gefäß für einen Dämon.",
+    "So entstehen die drei großen Legionen:",
+    "- **Legion des Beelzebub – die Legion der Fliegenkrone:** Beelzebub verspricht Ordnung und Überfluss, lässt aber Seuchen, Fäulnis und Hunger folgen. Seine Legion wächst dort, wo Menschen andere für den eigenen Wohlstand opfern. Die Fliege ist ihr Zeichen: Sie erscheint, wo der Tod bereits begonnen hat.",
+    "- **Legion der Lilith – die Legion der Ersten Nacht:** Lilith lockt die Verstoßenen, Erniedrigten und Rachsüchtigen mit Freiheit von jeder Herrschaft. Ihre Anhänger brechen Ketten, doch ihre Rache richtet sich bald gegen Unschuldige und Schuldige gleichermaßen.",
+    "- **Legion des Baphomet – die Legion des Schwarzen Zirkels:** Baphomet bietet geheimes Wissen, Macht und die Aufhebung aller Grenzen. Seine Legion verehrt Rituale, Konstrukte und verdrehte Erkenntnis. Sie glaubt, Himmel und Hölle seien Kräfte, die man beherrschen könne — bis sie selbst zum Werkzeug werden.",
+    "Die Fliegenkrone ist eine passende Bezeichnung für Beelzebubs Legion: Sie klingt wie ein überlieferter Beiname und zugleich wie ein Erkennungszeichen, das sich auf Bannern, Masken oder verfaulten Siegeln zeigen kann."
+   ]
+  },
+  {
+   "titel": "Himmel und Hölle",
+   "text": [
+    "Der Himmel führt keinen Eroberungskrieg. Er schenkt Menschen Warnungen, Mut, Heilung und gelegentlich sichtbare Wunder. Michael und seine Heerscharen können eine Linie halten oder eine Dämonenarmee zerschlagen, doch sie können keinen Menschen zwingen, umzukehren. Ein Wunder kann eine Stadt retten; es kann nicht ungeschehen machen, was ihre Bewohner einander angetan haben.",
+    "Die Hölle kennt dieses Ungleichgewicht. Sie kann den Himmel nicht besiegen und weiß es. Deshalb versucht sie, Menschen in Schuld und Verzweiflung zu treiben: einen Gefangenen opfern, um hundert Soldaten zu retten; Dämonenblut trinken, um die Familie zu schützen; ein ganzes Dorf bestrafen, um einen Verräter zu finden. Jeder Pakt verspricht eine letzte Ausnahme. Jeder macht die nächste Grausamkeit leichter.",
+    "So bleibt der Krieg offen, obwohl sein Ausgang auf einer höheren Ebene feststeht. Der Himmel kann den Sieg der Hölle verhindern. Ob die Menschen gerettet werden wollen, müssen sie selbst entscheiden."
+   ]
+  }
+ ],
+ "maechte_einleitung": [
+  "Die Fraktionen sind keine geschlossenen Nationen. Jede ist ein Bündnis mit inneren Streitigkeiten und unterschiedlichen Antworten auf dieselbe Frage: **Wie überlebt die Menschheit, wenn Himmel und Hölle wirklich in den Krieg eingreifen?**"
+ ],
+ "maechte": {
+  "macht_kirche": {
+   "titel": "Die Kirche",
+   "text": [
+    "Die Kirche hält die Gemeinden zusammen und bewahrt Wissen über die erste Beschwörung. Ihre Heere kämpfen im Namen des Himmels, aber ihre Anführer müssen entscheiden, wann Gnade Leben rettet und wann sie weiteres Unheil ermöglicht.",
+    "- **Katholische Kirche:** organisiert, hierarchisch und geprägt von Orden, Reliquien und zentralen Kreuzzügen. Sie sucht Einheit unter Rom, auch wenn ihre Befehlshaber nicht immer einer Meinung sind.",
+    "- **Orthodoxe Kirche:** getragen von Patriarchaten, Klöstern und lokalen Gemeinden. Sie schützt alte Liturgien und heilige Orte; ihre Kräfte handeln oft eigenständig und kennen das Land besser als die großen Heere.",
+    "- **Protestanten:** In dieser alternativen Geschichte entstehen reformatorische Bewegungen früher und unter dem Druck des langen Krieges. Sie betonen Schrift, Gewissen und die Verantwortung jedes Einzelnen. Ihre Verbände sind oft weniger zentralisiert und misstrauen religiöser Macht, auch wenn sie selbst für den Glauben kämpfen."
+   ]
+  },
+  "macht_kaliphat": {
+   "titel": "Das Kaliphat",
+   "text": [
+    "Das Kaliphat ist kein einheitlicher Gegner der Kirche, sondern eine eigene Macht im selben Krieg. Seine Gelehrten, Richter und Feldherren streiten darüber, ob die übernatürlichen Feinde als Prüfung, Verführung oder sichtbare Gefahr zu verstehen sind. Manche schließen Bündnisse mit christlichen Mächten, andere verteidigen ihre Grenzen allein.",
+    "Drei mögliche Untergruppen:",
+    "- **Die Grenzritter:** bewegliche Reiter und Grenztruppen, die Pässe, Karawanenwege und heilige Stätten sichern. Sie schlagen schnell zu und ziehen sich zurück, bevor eine größere Streitmacht sie einkreisen kann.",
+    "- **Die Häuser der Weisheit:** Gelehrte, Heiler und Übersetzer, die Berichte über Dämonen, Besessenheit und verdorbenes Blut sammeln. Sie unterstützen Armeen mit Wissen, Medizin und Schutzzeichen, geraten aber mit denen in Konflikt, die jedes Studium des Verbotenen untersagen wollen.",
+    "- **Die Wächter der Waqf-Stiftungen:** Hüter von Hospitälern, Brunnen, Schulen und Zufluchtsorten. Ihre Kämpfer verteidigen die Menschen und Versorgungslinien, auf denen ganze Feldzüge beruhen. Sie kämpfen aus Pflicht gegenüber den Lebenden, selbst wenn Herrscher oder Heerführer sie im Stich lassen."
+   ]
+  },
+  "macht_freistaat": {
+   "titel": "Der Freistaat der Wissenschaft",
+   "text": [
+    "Der Freistaat entsteht aus Städten, Werkstätten und Gelehrtenhäusern, die sich weigern, ihre Sicherheit ausschließlich religiösen Autoritäten anzuvertrauen. Er beobachtet, misst und baut. Seine Methoden retten Leben und fordern zugleich Opfer: Wer Menschen zu Material erklärt, kann bald nicht mehr unterscheiden, ob er sie schützt oder verbraucht.",
+    "- **Corpus Humanae:** Ärzte und Experimentatoren, die Menschen durch Eingriffe, Arzneien und fremdes Blut stärker machen wollen. Ihre Erfolge sind real, aber nie ohne Preis.",
+    "- **Collegium Ballisticum** („Geschosskollegium“): Artilleristen, Waffenschmiede und Erfinder, die neue Geschütze, Sprengstoffe und Belagerungsmaschinen entwickeln. Sie sehen jede dämonische Kreatur als Problem, das sich beobachten und mit der richtigen Waffe lösen lässt.",
+    "- **Cohors Recuperatorum** („Schar der Wiederbeschaffer“): eine improvisierte Miliz aus Plünderern, Deserteuren und Überläufern aller Fraktionen. Sie nehmen Waffen, Kleidung und Taktiken von jedem, der sie zurücklässt — und kämpfen mit dem, was sie finden."
+   ]
+  },
+  "macht_haeretiker": {
+   "titel": "Die Häretiker und Dämonen",
+   "text": [
+    "Diese Fraktion umfasst Dämonen, Besessene, Bluttrinker, Kultisten und wiedererweckte Tote. Nicht alle gehorchen derselben Macht, und manche menschlichen Anführer glauben noch immer, sie könnten die Hölle für eigene Zwecke benutzen. Sie irren sich: Die Dämonen müssen nicht gewinnen, solange ihre Anhänger aus freien Stücken immer weitergehen.",
+    "- **Legion des Beelzebub – die Fliegenkrone:** verdirbt Nahrung, Wasser und Gemeinschaften, bis Menschen ihre Nachbarn als Ursache des Elends verfolgen.",
+    "- **Legion der Lilith – die Erste Nacht:** sammelt Ausgestoßene und Rachsüchtige und verspricht ihnen Selbstbestimmung, bis Freiheit zur Grausamkeit wird.",
+    "- **Legion des Baphomet – der Schwarze Zirkel:** verspricht Erkenntnis und technische Macht und macht seine Diener zu Versuchsanordnungen für Kräfte, die sie nicht verstehen."
+   ]
+  }
+ }
+}

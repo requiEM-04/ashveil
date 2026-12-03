@@ -303,46 +303,66 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 .mit-icon svg { width: 18px; height: 18px; }
 
 /* ---------- Welt ---------- */
-.welt-flaeche { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; padding: 18px; }
-.weltkarte { position: relative; align-self: center; border-radius: var(--r); overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45), var(--schatten); max-height: 100%; aspect-ratio: 16 / 9; justify-self: center; width: 100%; }
-.weltkarte img { width: 100%; height: 100%; display: block; object-fit: cover; filter: sepia(.15) saturate(.85) brightness(.92); }
-/* Kartenrand dunkelt weich nach, statt hart abzuschneiden */
-.weltkarte::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(222, 215, 196, .07), inset 0 0 60px 4px rgba(12, 11, 9, .55); }
-/* Marken: der Ort ist ein Punkt (left/top), das Schild wird per JS daneben gelegt, damit nichts überlappt */
-.weltkarte { container-type: inline-size; }
-.marke { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; font: inherit; color: inherit; }
-.marke:focus-visible { outline: none; }
-.marke .schild {
-  position: absolute; left: 0; top: 0; display: block; white-space: nowrap; text-align: center;
-  font-family: var(--display); line-height: 1.05; color: #20190f; transition: background .15s, box-shadow .15s, color .15s;
-}
-.marke small { display: block; font-family: var(--schrift); font-size: .62em; color: #5c4a32; letter-spacing: .02em; }
-/* Die vier Mächte: das größte Schild, mit ihrer Farbe als Leiste */
-.marke.macht .schild {
-  font-size: clamp(11px, 1.9cqw, 19px); padding: .28em .6em .32em .75em;
-  background: rgba(232, 220, 192, .9); border: 1px solid rgba(60, 44, 24, .45); border-left: 4px solid var(--macht, #5c4a32);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 235, .45), 0 3px 10px rgba(30, 20, 10, .45);
-}
-/* Das Niemandsland ist ein Gebiet: gesperrte Großbuchstaben direkt auf der Karte, wie auf alten Karten */
-.marke.gebiet .schild {
-  font-size: clamp(10px, 1.55cqw, 16px); letter-spacing: .2em; text-transform: uppercase; font-style: italic; color: rgba(236, 230, 212, .88);
-  text-shadow: 0 0 6px rgba(10, 10, 8, .95), 0 0 14px rgba(10, 10, 8, .8); padding: .2em .3em;
-}
-.marke.gebiet small { color: rgba(222, 215, 196, .7); text-transform: none; letter-spacing: .04em; font-style: normal; }
-/* Kleine Orte: Punkt auf der Stelle, kleines Schild daneben */
-.marke.ort .schild {
-  font-size: clamp(9px, 1.3cqw, 14px); padding: .22em .5em .26em; text-align: left;
-  background: rgba(232, 220, 192, .8); border: 1px solid rgba(60, 44, 24, .4); box-shadow: 0 2px 6px rgba(30, 20, 10, .4);
-}
-.marke .punkt {
-  position: absolute; left: 0; top: 0; width: clamp(7px, 1cqw, 11px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
-  background: #2a1f12; box-shadow: 0 0 0 2px rgba(232, 220, 192, .85), 0 1px 4px rgba(0, 0, 0, .6);
-}
-.marke:hover .schild, .marke.aktiv .schild { background: #f6eed8; box-shadow: inset 0 0 0 1px #20190f, 0 3px 12px rgba(30, 20, 10, .5); }
-.marke.gebiet:hover .schild, .marke.gebiet.aktiv .schild { background: none; box-shadow: none; color: #fbf6e8; text-shadow: 0 0 6px rgba(10, 10, 8, .95), 0 0 18px rgba(205, 214, 156, .55); }
-.marke.aktiv .punkt { background: var(--irrlicht); box-shadow: 0 0 0 2px #20190f, 0 0 10px rgba(205, 214, 156, .7); }
-/* Kleine Karte (Handy): Unterzeilen der Orte weg, damit die Schilder nebeneinander Platz haben */
-@container (max-width: 560px) { .marke.ort small, .marke.gebiet small, .marke.macht small { display: none; } .marke.ort .schild { font-size: 9px; padding: 2px 4px; } .marke.macht .schild { font-size: 10px; } .marke.gebiet .schild { font-size: 8.5px; letter-spacing: .14em; } }
+/* Die Karte ist ein Block, wie aus dem Boden geschnitten. Rechts die Tafel, unten die Zeitleiste. */
+.welt-knoepfe { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ebene-knopf[aria-pressed="true"] { border-color: rgba(205, 214, 156, .45); color: var(--irrlicht); }
+.ebene-knopf[aria-pressed="false"] { color: var(--moder); text-decoration: line-through; text-decoration-color: rgba(222, 215, 196, .3); }
+.welt-flaeche { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 390px; }
+.weltblock { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--nebel); }
+#w-karte { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#w-karte:active { cursor: grabbing; }
+#w-schilder { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.welt-laden { position: absolute; inset: 0; display: grid; place-items: center; color: var(--lehm); font-family: var(--display); font-size: 1.2em; font-style: italic; background: var(--nebel); z-index: 2; }
+.welt-bedienung, .welt-nachweis { position: absolute; left: 0; color: var(--lehm); font-size: .72em; pointer-events: none; background: rgba(16, 18, 17, .72); padding: 3px 10px; }
+.welt-bedienung { bottom: 21px; }
+.welt-nachweis { bottom: 0; color: var(--moder); }
+/* Beschriftungen: Punkt auf dem Ort, Name daneben (vom Modul so gelegt, dass sich nichts überdeckt) */
+#w-schilder .marke { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; white-space: nowrap; font: 500 12.5px/1.2 var(--schrift);
+  color: var(--asche); background: rgba(20, 22, 20, .82); border: 1px solid var(--kante-stark); padding: 3px 7px 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); transition: border-color .15s, color .15s, background .15s; }
+#w-schilder .marke:hover, #w-schilder .marke.aktiv { border-color: var(--irrlicht); color: #fbf8ec; background: rgba(38, 42, 32, .94); }
+#w-schilder .marke.marke-vorschlag { border-style: dashed; }
+#w-schilder .marke.marke-schlund { color: var(--irrlicht); border-color: rgba(205, 214, 156, .45); }
+#w-schilder .marke.marke-region { font: italic 14px var(--display); letter-spacing: .08em; background: none; border-color: transparent; box-shadow: none; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+#w-schilder .marke.marke-macht { font: 17px var(--display); letter-spacing: .05em; font-variant: small-caps; color: var(--messing); background: none; border-color: transparent; box-shadow: none; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+#w-schilder .marke.marke-macht:hover, #w-schilder .marke.marke-macht.aktiv, #w-schilder .marke.marke-region:hover, #w-schilder .marke.marke-region.aktiv { background: none; color: #f4e7c4; text-shadow: 0 1px 3px #000, 0 0 14px rgba(205, 214, 156, .5); }
+#w-schilder .punkt { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+#w-schilder .punkt::before { content: ''; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px; transform: rotate(45deg) scale(.72); background: var(--asche); border: 1px solid #141412; box-shadow: 0 0 4px rgba(0, 0, 0, .8); }
+#w-schilder .punkt.marke-stadt::before { background: var(--messing); }
+#w-schilder .punkt.marke-schlacht::before, #w-schilder .punkt.marke-gefecht::before { background: var(--feind); }
+#w-schilder .punkt.marke-schlund::before { background: var(--irrlicht); box-shadow: 0 0 8px rgba(205, 214, 156, .8); }
+#w-schilder .punkt.marke-vorschlag::before { background: rgba(20, 20, 18, .6); border: 1.5px solid var(--asche); }
+#w-schilder .punkt.marke-vorschlag.marke-schlacht::before, #w-schilder .punkt.marke-vorschlag.marke-gefecht::before { border-color: #d98a74; }
+#w-schilder .punkt:hover::before, #w-schilder .punkt.aktiv::before { outline: 1px solid var(--irrlicht); outline-offset: 2px; }
+/* Tafel */
+.welt-flaeche .welt-text { border-width: 0 0 0 1px; }
+.welt-kopf { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--kante); }
+.welt-ueber { color: var(--moder); font-size: .74em; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.welt-text h4 { font-family: var(--display); font-weight: 400; font-size: 1.15em; color: var(--irrlicht); margin-top: 6px; }
+.welt-text h4 .jahr { font-size: .85em; margin-right: 6px; }
+.welt-text ul { margin: 0; padding-left: 1.2em; color: var(--asche); display: grid; gap: 4px; }
+.welt-hinweis { color: var(--lehm) !important; font-size: .88em; border-left: 2px solid var(--irrlicht-tief); padding: 3px 10px; }
+.welt-liste { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.welt-liste > span { color: var(--moder); font-size: .86em; }
+.welt-verweis { color: var(--irrlicht); cursor: pointer; text-decoration: underline; text-decoration-color: rgba(205, 214, 156, .35); text-underline-offset: 3px; }
+.welt-verweis:hover { text-decoration-color: var(--irrlicht); }
+.welt-quelle { color: var(--moder) !important; font-size: .78em; }
+/* Zeitleiste in fester Abfolge */
+.zeitleiste { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; border-top: 1px solid var(--kante); background: rgba(16, 18, 17, .94); }
+.zeitleiste .schritt { background: none; border: 0; color: var(--lehm); cursor: pointer; display: grid; place-items: center; }
+.zeitleiste .schritt svg { width: 18px; height: 18px; }
+.zeitleiste .schritt.vor svg { transform: scaleX(-1); }
+.zeitleiste .schritt:hover { color: var(--irrlicht); }
+.strahl { display: flex; overflow-x: auto; scrollbar-width: thin; }
+.kapitel { flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--kante); }
+.kapitel-name { font-size: .68em; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--moder); padding: 8px 12px 0; }
+.kapitel .reihe { display: flex; }
+.eintrag { flex: none; width: 152px; text-align: left; background: none; border: 0; color: var(--asche); cursor: pointer; padding: 9px 12px 12px; font: 13px/1.3 var(--schrift); position: relative; }
+.eintrag .jahr { display: block; color: var(--irrlicht-tief); font-size: .88em; margin-bottom: 2px; font-weight: 600; }
+.eintrag::before { content: ''; position: absolute; left: 12px; right: 0; top: 0; height: 2px; background: rgba(222, 215, 196, .1); }
+.eintrag:hover::before { background: rgba(205, 214, 156, .45); }
+.eintrag.aktiv::before { background: var(--irrlicht); box-shadow: 0 0 10px rgba(205, 214, 156, .5); }
+.eintrag.aktiv { color: #fbf8ec; }
+.eintrag.aktiv .jahr { color: var(--irrlicht); }
 .welt-text { padding: 22px; overflow-y: auto; display: grid; gap: 14px; align-content: start; }
 .welt-text h3 { font-size: 1.7em; }
 .welt-banner { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 30%; border-radius: 0; filter: saturate(.85); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
@@ -874,7 +894,9 @@ body.zieht .fach:hover { border-color: var(--kante); }
 @media (max-width: 900px) {
   .welt-flaeche, .feldzug-flaeche { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
   .welt-flaeche { display: block; overflow-y: auto; }
-  .welt-text { margin-top: 14px; }
+  .weltblock { height: 58vh; }
+  .welt-bedienung { display: none; }
+  .eintrag { width: 132px; }
   .feldzug-karte { min-height: 56vh; }
 }
 @media (max-width: 760px) {

@@ -1,110 +1,157 @@
-// Das Niemandsland: Karte mit anklickbaren Orten, dazu die Geschichten der Rubriken.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.2';
-import { $, esc } from './oberflaeche.js?v=2.5.2';
-import { VERSION } from './config.js?v=2.5.2';
+// Das Niemandsland: die Weltkarte als Block mit anklickbaren Orten, darunter die Zeitleiste der Chronik
+// in fester Abfolge, rechts die Tafel mit dem Text. Karte und Texte werden erst beim ersten Öffnen geladen.
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.3';
+import { $, esc } from './oberflaeche.js?v=2.5.3';
+import { VERSION } from './config.js?v=2.5.3';
 
-// Lage der Orte auf der Karte in Prozent. art: macht (die vier Mächte), gebiet (Niemandsland), ort (Punkt mit Schild)
-const ORTE = [
-  { id: 'kirche', x: 29, y: 45, art: 'macht' },
-  { id: 'kalifat', x: 65, y: 55, art: 'macht' },
-  { id: 'freistaat', x: 45, y: 62, art: 'macht' },
-  { id: 'haeretiker', x: 55, y: 10, art: 'macht' },
-  { id: 'niemandsland', x: 55, y: 24, art: 'gebiet', name: 'Das Niemandsland', klein: 'seit 1054' },
-  { id: 'riss', x: 41, y: 28, art: 'ort', seite: 'links', name: 'Der Schlund', klein: 'Dritter Akt' },
-  { id: 'marsch', x: 45, y: 18, art: 'ort', seite: 'links', name: 'Die Marschstraße', klein: 'Erster Akt' },
-  { id: 'mauer', x: 47, y: 35, art: 'ort', seite: 'rechts', name: 'Die Mauer', klein: 'Zweiter Akt' },
-  { id: 'blutsteine', x: 34.5, y: 37, art: 'ort', seite: 'links', name: 'Blutsteine', klein: 'worum alle kämpfen' },
-];
-// Zeitleiste für den Text zum Niemandsland
-const CHRONIK = [
-  ['um 1044', 'Bischof Aurelian träumt von einer Kirche ohne Dach. Gestalten aus Licht, die sich Engel nennen, erscheinen ihm.'],
-  ['danach', 'Die Bewahrten wachsen. Aus Tieropfern werden Opfer von Gefangenen, aus Wundern Prüfungen.'],
-  ['1054', 'Die Christenheit bricht auseinander. Aurelian wird exkommuniziert, im letzten Ritual öffnet sich der Schlund.'],
-  ['1054', 'Der Erzengel Michael zerschlägt die Idole und versiegelt den Schlund. Die Wunde bleibt.'],
-  ['seither', 'Dämonenblut sickert in die Erde und wächst als Blutsteine nach. Um den Schlund entsteht das Niemandsland.'],
-  ['heute', 'Kirche, Kalifat, Freistaat und Häretiker kämpfen um die Blutsteine. Die Irrlichter tanzen noch.'],
-];
+const BASIS = 'modelle/weltkarte';
+// Was im Feldzug vorkommt: die drei Akte und die Blutsteine
 const TEXTE = {
-  niemandsland: { titel: 'Das Niemandsland', text: WELT_TEXT },
   marsch: { titel: 'Die Marschstraße', jahr: 'Erster Akt', text: 'Ein Knüppeldamm aus Baumstämmen, gesäumt von Holzkreuzen, auf dem seit zweihundert Jahren Truppen in den Nebel ziehen. Im Großen Nordischen Krieg erfroren in einem einzigen Winter ganze Regimenter auf solchen Straßen, und die Toten blieben am Wegrand stehen, weil der Boden zu hart war, um sie zu begraben. Hier stehen sie immer noch. Wer vorbeimarschiert, sollte nicht zurückgrüßen.' },
   mauer: { titel: 'Die Mauer', jahr: 'Zweiter Akt', text: '1721 zog man quer durch die Provence eine Mauer aus Trockenstein, zwei Meter hoch und viele Kilometer lang, um die Pest aus Marseille aufzuhalten. Wer sie überstieg, wurde erschossen. Die Pest kam trotzdem darüber. Ein Stück dieser Mauer steht jetzt im Niemandsland, ist an keinem Tag gleich lang und trägt rote Kreuze, von denen keiner sagen will, ob es Farbe ist. Wer hinüber will, muss an denen vorbei, die sie bewachen, und an denen, die man dahinter eingemauert hat.' },
   riss: { titel: 'Der Schlund', jahr: 'Dritter Akt', text: 'Tief unter einem Heiligtum in den Karpaten liegt eine Karsthöhle, die auf keiner Karte steht. Hier haben Aurelians Anhänger ihre Idole aufgestellt, hier brach 1054 der Boden auf. Michael hat den Schlund versiegelt, aber nicht ausgelöscht: Die Höhle bleibt eine Wunde zwischen der Welt und der Verdammnis. Aus der Spalte steigt Nebel, und darin tanzen die Irrlichter am hellsten. Wer das Niemandsland durchquert hat, endet hier.' },
   blutsteine: { titel: 'Blutsteine', text: 'Rote Kristalle, die dort aus dem Schlamm wachsen, wo das Dämonenblut aus dem Schlund in die Erde gesickert ist und wo viele gestorben sind. Sie sind warm, wenn man sie anfasst, und sie flüstern, wenn man sie lange genug trägt. Wer sie trägt, wird stärker und übersteht Wunden, die ihn hätten töten müssen, doch das Blut bindet ihn an die Hölle. Jede Bande will sie haben: Mit Blutsteinen bezahlt man Hauptleute, seltene Waffen und die Händler, die sich ins Niemandsland trauen.' },
 };
 
-let gewaehlt = 'niemandsland', beobachter = null;
-export function weltZeigen() {
-  const marken = $('welt-marken');
-  marken.innerHTML = ORTE.map(o => {
-    const macht = o.art === 'macht', name = macht ? OBER[o.id].name : o.name, klein = macht ? (OBER[o.id].jahr ? 'seit ' + OBER[o.id].jahr : '') : o.klein;
-    const farbe = macht ? ` style="--macht:${OBER[o.id].farbe}"` : '';
-    return `<button class="marke ${o.art}" data-ort="${o.id}" data-x="${o.x}" data-y="${o.y}"${o.seite ? ` data-seite="${o.seite}"` : ''}${farbe}>${o.art === 'ort' ? '<i class="punkt"></i>' : ''}<span class="schild">${esc(name)}<small>${esc(klein)}</small></span></button>`;
-  }).join('');
-  marken.querySelectorAll('.marke').forEach(b => b.onclick = () => { gewaehlt = b.dataset.ort; textZeigen(); });
-  textZeigen();
-  // Schilder so legen, dass sie sich nicht überdecken, auch wenn die Karte klein ist
-  beobachter?.disconnect();
-  beobachter = new ResizeObserver(() => schilderLegen());
-  beobachter.observe($('weltkarte'));
-  schilderLegen();
-}
-// Mächte und das Gebiet stehen mittig auf ihrem Ort, die kleinen Orte bekommen einen Punkt und
-// ihr Schild dort daneben, wo noch Platz ist (rechts, links, oben, unten, schräg).
-function schilderLegen() {
-  const karte = $('weltkarte'), W = karte.clientWidth, H = karte.clientHeight;
-  if (!W || !H) return;
-  const belegt = [], luft = Math.max(3, W * 0.006);
-  const ueber = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + luft) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + luft);
-  const raus = r => Math.max(0, -r.x) + Math.max(0, r.x + r.w - W) + Math.max(0, -r.y) + Math.max(0, r.y + r.h - H);
-  const reihe = ['macht', 'gebiet', 'ort'];
-  const marken = [...document.querySelectorAll('#welt-marken .marke')].sort((a, b) => reihe.indexOf([...a.classList].find(k => reihe.includes(k))) - reihe.indexOf([...b.classList].find(k => reihe.includes(k))));
-  // Erst alle Punkte als belegt eintragen, damit kein Schild einen fremden Punkt verdeckt
-  for (const m of marken) if (m.classList.contains('ort')) { const x = W * m.dataset.x / 100, y = H * m.dataset.y / 100, p = Math.max(8, W * 0.012); belegt.push({ x: x - p / 2, y: y - p / 2, w: p, h: p, punkt: m }); }
-  const orte = marken.filter(m => m.classList.contains('ort')), mitteOrte = { x: W * orte.reduce((t, m) => t + +m.dataset.x, 0) / orte.length / 100, y: H * orte.reduce((t, m) => t + +m.dataset.y, 0) / orte.length / 100 };
-  const winkel = d => Math.atan2(Math.sin(d), Math.cos(d));
-  for (const m of marken) {
-    const s = m.querySelector('.schild'), x = W * m.dataset.x / 100, y = H * m.dataset.y / 100, w = s.offsetWidth, h = s.offsetHeight;
-    const ort = m.classList.contains('ort'), a = Math.max(8, W * 0.014);
-    // Orte: das Schild zuerst auf die Seite, die von der Mitte der Orte weg zeigt, damit die Gruppe luftig wirkt
-    const weg = Math.atan2(y - mitteOrte.y, x - mitteOrte.x);
-    const seiten = [[a, -h / 2], [-w - a, -h / 2], [-w / 2, -h - a], [-w / 2, a], [a * 0.7, -h - a * 0.4], [-w - a * 0.7, -h - a * 0.4], [a * 0.7, a * 0.4], [-w - a * 0.7, a * 0.4]]
-      .sort(([ax, ay], [bx, by]) => Math.abs(winkel(Math.atan2(ay + h / 2, ax + w / 2) - weg)) - Math.abs(winkel(Math.atan2(by + h / 2, bx + w / 2) - weg)));
-    // Eine gewünschte Seite (aus ORTE) kommt zuerst dran
-    const wunsch = { rechts: 0, links: 1, oben: 2, unten: 3 }[m.dataset.seite];
-    if (wunsch !== undefined) { const basis = [[a, -h / 2], [-w - a, -h / 2], [-w / 2, -h - a], [-w / 2, a]][wunsch]; seiten.sort((p, q) => (q[0] === basis[0] && q[1] === basis[1]) - (p[0] === basis[0] && p[1] === basis[1])); }
-    const versuche = ort
-      ? [1, 1.8].flatMap(f => seiten.map(([dx, dy]) => [dx + (dx + w / 2) / (Math.abs(dx + w / 2) || 1) * a * (f - 1), dy + (dy + h / 2) / (Math.abs(dy + h / 2) || 1) * a * (f - 1)]))
-      : [[0, 0], [0, -0.7], [0, 0.7], [0.3, 0], [-0.3, 0], [0.3, -0.7], [-0.3, 0.7], [0, -1.3], [0, 1.3]].map(([fx, fy]) => [-w / 2 + w * fx, -h / 2 + h * fy]);
-    let best = null;
-    for (const [dx, dy] of versuche) {
-      const r = { x: x + dx, y: y + dy, w, h };
-      const kosten = belegt.filter(b => b.punkt !== m).reduce((k, b) => k + ueber(r, b), 0) + raus(r) * h * 4;
-      if (!best || kosten < best.kosten) best = { r, dx, dy, kosten };
-      if (kosten === 0) break;
+
+const MACHT_ID = { macht_kirche: 'kirche', macht_kaliphat: 'kalifat', macht_freistaat: 'freistaat', macht_haeretiker: 'haeretiker' };
+const AKT_ORT = { marsch: 'marschstrasse', mauer: 'siechenmauer', riss: 'schlund' };
+const ARTEN = { stadt: 'Stadt', schlacht: 'Schlacht', gefecht: 'Gefecht', burg: 'Burg', turm: 'Turm', ort: 'Ort', wald: 'Wald', region: 'Gebiet', schlund: 'Schlund', ebene: 'Im Feldzug' };
+const VORLAEUFIG = '<p class="welt-hinweis">Lage vorläufig: Der Ort ist bekannt, wo genau er liegt, steht noch nicht fest.</p>';
+
+let karte = null, laden = null, daten = null, nach = {}, eintraege = [], aktuell = null;
+
+// Beim Öffnen: Karte einmal laden, danach nur weiterzeichnen
+export async function weltZeigen() {
+  if (karte) { karte.weiter(); return; }
+  if (laden) return laden;
+  $('w-laden').hidden = false; $('w-laden').textContent = 'Die Karte wird geladen …';
+  laden = (async () => {
+    try {
+      const [zeit, texte, { kartenblock }] = await Promise.all([
+        fetch(`${BASIS}/zeitleiste.json?v=${VERSION}`).then(r => r.json()),
+        fetch(`${BASIS}/lore_texte.json?v=${VERSION}`).then(r => r.json()),
+        import('./kartenblock.js?v=2.5.3'),
+      ]);
+      daten = { zeit, texte };
+      karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder') });
+      nach = Object.fromEntries(karte.marken.map(m => [m.id, m]));
+      eintraege = [...zeit.eintraege].sort((a, b) => a.sortierung - b.sortierung);
+      aufbauen();
+      $('w-laden').hidden = true;
+      if ($('s-welt').hidden) karte.pause();
+    } catch (e) {
+      console.error(e); laden = null;
+      $('w-laden').textContent = 'Die Karte konnte nicht geladen werden. Versuch es gleich noch einmal.';
     }
-    belegt.push(best.r);
-    m.style.left = x + 'px'; m.style.top = y + 'px';
-    s.style.transform = `translate(${best.dx.toFixed(1)}px, ${best.dy.toFixed(1)}px)`;
-  }
+  })();
+  return laden;
 }
-function textZeigen() {
-  document.querySelectorAll('.marke').forEach(b => b.classList.toggle('aktiv', b.dataset.ort === gewaehlt));
-  const box = $('welt-text');
-  if (OBER[gewaehlt]) {
-    const o = OBER[gewaehlt];
-    box.style.setProperty('--rubrik', o.farbe);
-    box.innerHTML = `<img class="welt-banner" src="bilder/banner/${gewaehlt}.webp?v=${VERSION}" alt="" onerror="this.remove()">
-      <h3>${esc(o.name)}</h3>${o.jahr ? `<span class="jahr">seit ${o.jahr}</span>` : ''}
-      <p class="erzaehlung">${esc(o.text)}</p>
-      <div class="regel"><b>${esc(o.regel.name)}</b><p>${esc(o.regel.text)}</p></div>
-      <h4>Ihre Banden</h4>
-      <div class="unter-liste">${UNTER_VON[gewaehlt].map(u => `<div class="regel mit-bild" style="--akzent:${UNTER[u].akzent}"><img class="unter-bild" src="bilder/banner/${u}.webp?v=${VERSION}" alt="" onerror="this.remove()"><b>${esc(UNTER[u].name)}</b><p>${esc(UNTER[u].text)}</p></div>`).join('')}</div>`;
-  } else {
-    const t = TEXTE[gewaehlt];
-    box.style.removeProperty('--rubrik');
-    box.innerHTML = `<h3>${esc(t.titel)}</h3>${t.jahr ? `<span class="jahr">${esc(t.jahr)}</span>` : ''}<p class="erzaehlung">${esc(t.text)}</p>
-      ${gewaehlt === 'niemandsland' ? `<h4>Chronik</h4><ol class="chronik">${CHRONIK.map(([j, t]) => `<li><b>${esc(j)}</b><span>${esc(t)}</span></li>`).join('')}</ol>` : ''}
-      <p class="hinweis">Tipp auf einen Ort der Karte, um mehr zu lesen.</p>`;
+export function weltVerlassen() { karte?.pause(); }
+// Im Hintergrund vorladen, damit die Karte beim Öffnen gleich da ist (nicht bei gespartem Datenvolumen)
+let vorgeladen = false;
+export function weltVorladen() {
+  if (vorgeladen || karte || navigator.connection?.saveData) return;
+  vorgeladen = true;
+  fetch(`${BASIS}/weltkarte_block.glb`, { priority: 'low' }).catch(() => { vorgeladen = false; });
+}
+
+const fett = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+function absaetze(liste) {
+  let html = '', inListe = false;
+  for (const z of liste) {
+    const punkt = z.startsWith('- ');
+    if (punkt && !inListe) { html += '<ul>'; inListe = true; }
+    if (!punkt && inListe) { html += '</ul>'; inListe = false; }
+    html += punkt ? `<li>${fett(z.slice(2))}</li>` : `<p>${fett(z)}</p>`;
   }
+  return html + (inListe ? '</ul>' : '');
+}
+const verweis = (id, name) => `<a class="welt-verweis" data-ort="${id}">${esc(name || nach[id]?.name || id)}</a>`;
+function tafel(ueber, titel, html, farbe = null) {
+  const box = $('welt-text');
+  if (farbe) box.style.setProperty('--rubrik', farbe); else box.style.removeProperty('--rubrik');
+  box.innerHTML = `<header class="welt-kopf"><span class="welt-ueber">${esc(ueber)}</span><h3>${esc(titel)}</h3></header>${html}`;
   box.scrollTop = 0;
+}
+
+function zeigeWelt() {
+  aktivEintrag(null); karte.markiere([]);
+  const t = daten.texte;
+  tafel('Chronik', 'Weltgeschichte',
+    t.welt.map(w => `<h4>${esc(w.titel)}</h4>${absaetze(w.text)}`).join('') +
+    `<h4>Die vier Mächte</h4>${absaetze(t.maechte_einleitung)}<p class="welt-liste">${Object.keys(MACHT_ID).map(id => verweis(id)).join('')}</p>` +
+    `<h4>Im Feldzug</h4><p class="erzaehlung">${esc(WELT_TEXT)}</p><p class="welt-liste">${Object.keys(AKT_ORT).map(k => `<a class="welt-verweis" data-akt="${k}">${esc(TEXTE[k].jahr)}: ${esc(TEXTE[k].titel)}</a>`).join('')}<a class="welt-verweis" data-akt="blutsteine">Blutsteine</a></p>` +
+    `<p class="welt-quelle">${esc(t.quelle)}</p>`);
+}
+function zeigeMacht(id) {
+  const o = OBER[MACHT_ID[id]], t = daten.texte.maechte[id];
+  tafel('Macht', t?.titel || o.name,
+    `<img class="welt-banner" src="bilder/banner/${MACHT_ID[id]}.webp?v=${VERSION}" alt="" onerror="this.remove()">` +
+    (t ? absaetze(t.text) : `<p class="erzaehlung">${esc(o.text)}</p>`) +
+    `<h4>Im Spiel</h4><div class="regel"><b>${esc(o.regel.name)}</b><p>${esc(o.regel.text)}</p></div>
+    <div class="unter-liste">${UNTER_VON[MACHT_ID[id]].map(u => `<div class="regel mit-bild" style="--akzent:${UNTER[u].akzent}"><img class="unter-bild" src="bilder/banner/${u}.webp?v=${VERSION}" alt="" onerror="this.remove()"><b>${esc(UNTER[u].name)}</b><p>${esc(UNTER[u].text)}</p></div>`).join('')}</div>`, o.farbe);
+}
+function zeigeAkt(k) {
+  const t = TEXTE[k], ort = AKT_ORT[k];
+  aktivEintrag(null);
+  if (ort) { karte.markiere([ort]); karte.fliegeZu(ort, ort === 'schlund' ? 40 : 46); }
+  tafel(t.jahr ? `Im Feldzug · ${t.jahr}` : 'Im Feldzug', t.titel, `<p class="erzaehlung">${esc(t.text)}</p>`);
+}
+function zeigeOrt(id) {
+  const m = nach[id]; if (!m) return;
+  aktivEintrag(null); karte.markiere([id]);
+  if (MACHT_ID[id]) { zeigeMacht(id); return; }
+  if (m.art === 'ebene') { const k = Object.keys(AKT_ORT).find(x => AKT_ORT[x] === id); if (k) zeigeAkt(k); return; }
+  const dazu = eintraege.filter(e => e.orte.includes(id)), art = ARTEN[m.art] || m.art;
+  const akt = id === 'schlund' ? `<h4>Im Feldzug · ${esc(TEXTE.riss.jahr)}</h4><p class="erzaehlung">${esc(TEXTE.riss.text)}</p>` : '';
+  tafel(m.jahr ? `${art} · ${m.jahr}` : art, m.name,
+    (m.vorschlag ? VORLAEUFIG : '') +
+    (dazu.length ? dazu.map(e => `<h4><span class="jahr">${esc(e.jahr)}</span> ${esc(e.titel)}</h4>${absaetze(e.text)}`).join('') : '<p class="welt-hinweis">Zu diesem Ort gibt es noch keine eigene Geschichte. Sie kommt mit den nächsten Kapiteln.</p>') + akt);
+}
+function zeigeEintrag(i) {
+  const e = eintraege[i]; if (!e) return;
+  aktivEintrag(i);
+  karte.markiere(e.orte); karte.zeige(e.orte);
+  tafel(`${e.kapitel} · ${e.jahr}`, e.titel,
+    (e.orte.some(o => nach[o]?.vorschlag) ? VORLAEUFIG : '') + absaetze(e.text) +
+    `<p class="welt-liste"><span>Orte</span>${e.orte.filter(o => nach[o]).map(o => verweis(o)).join('')}</p>`);
+}
+function aktivEintrag(i) {
+  aktuell = i;
+  const strahl = $('w-strahl');
+  strahl.querySelectorAll('.eintrag').forEach(b => b.classList.toggle('aktiv', Number(b.dataset.i) === i));
+  if (i !== null) strahl.querySelector(`.eintrag[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+
+function aufbauen() {
+  // Zeitleiste in fester Abfolge, nach Kapiteln
+  const strahl = $('w-strahl');
+  let kap = null, reihe = null, html = '';
+  eintraege.forEach((e, i) => {
+    if (e.kapitel !== kap) { if (kap !== null) html += '</div></div>'; kap = e.kapitel; html += `<div class="kapitel"><div class="kapitel-name">${esc(kap)}</div><div class="reihe">`; }
+    html += `<button class="eintrag" data-i="${i}"><span class="jahr">${esc(e.jahr)}</span>${esc(e.titel)}</button>`;
+  });
+  strahl.innerHTML = html + (kap !== null ? '</div></div>' : '');
+  strahl.querySelectorAll('.eintrag').forEach(b => b.onclick = () => zeigeEintrag(+b.dataset.i));
+  $('w-frueher').onclick = () => zeigeEintrag(aktuell === null ? 0 : Math.max(0, aktuell - 1));
+  $('w-spaeter').onclick = () => zeigeEintrag(aktuell === null ? 0 : Math.min(eintraege.length - 1, aktuell + 1));
+  karte.beiKlick = id => zeigeOrt(id);
+  $('welt-text').onclick = ev => {
+    const a = ev.target.closest('.welt-verweis'); if (!a) return;
+    if (a.dataset.akt) { if (AKT_ORT[a.dataset.akt]) zeigeAkt(a.dataset.akt); else tafel('Im Feldzug', TEXTE[a.dataset.akt].titel, `<p class="erzaehlung">${esc(TEXTE[a.dataset.akt].text)}</p>`); return; }
+    karte.fliegeZu(a.dataset.ort); zeigeOrt(a.dataset.ort);
+  };
+  $('w-gesamt').onclick = () => { karte.gesamt(); };
+  $('w-geschichte').onclick = () => { karte.gesamt(); zeigeWelt(); };
+  document.querySelectorAll('#s-welt [data-ebene]').forEach(b => b.onclick = () => {
+    const an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', an); karte.ebene(b.dataset.ebene, an);
+  });
+  // Pfeiltasten blättern durch die Zeitleiste
+  addEventListener('keydown', e => {
+    if ($('s-welt').hidden || document.querySelector('dialog[open]')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); $('w-spaeter').click(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); $('w-frueher').click(); }
+  });
+  zeigeWelt();
 }
