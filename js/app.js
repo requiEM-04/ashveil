@@ -1,23 +1,24 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.6.1';
-import * as server from './server.js?v=2.6.1';
-import { Buehne, teileGespeichert } from './zeichnen.js?v=2.6.1';
-import { UNTER } from './welt.js?v=2.6.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.6.1';
-import { laden, Speicher } from './speicher.js?v=2.6.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.6.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.6.1';
-import * as Lager from './lager.js?v=2.6.1';
-import * as Kampf from './kampfui.js?v=2.6.1';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.6.1';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.6.1';
-import { spaeter } from './hintergrund.js?v=2.6.1';
+import { VERSION } from './config.js?v=2.7.0';
+import * as server from './server.js?v=2.7.0';
+import { Buehne, teileGespeichert } from './zeichnen.js?v=2.7.0';
+import { UNTER } from './welt.js?v=2.7.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.7.0';
+import { laden, Speicher } from './speicher.js?v=2.7.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.7.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.0';
+import * as Lager from './lager.js?v=2.7.0';
+import * as Kampf from './kampfui.js?v=2.7.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.0';
+import { spaeter } from './hintergrund.js?v=2.7.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 
 // ---------- Einstellungen ----------
-const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true, hinweise: true };
+const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true, wuerfelDesign: STANDARD_DESIGN, hinweise: true };
 let einst = { ...STANDARD };
 try { einst = { ...STANDARD, ...JSON.parse(localStorage.getItem('wisp.einstellungen') || '{}') }; } catch { /* Standard */ }
 function einstSpeichern() { try { localStorage.setItem('wisp.einstellungen', JSON.stringify(einst)); } catch { /* egal */ } einstAnwenden(); }
@@ -414,6 +415,7 @@ function einstellungenZeigen() {
     ${gruppe('Gefecht',
       zeile('Tempo', 'Wie schnell Figuren laufen und Würfe ablaufen', seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])) +
       zeile('Würfel zeigen', 'Jeden Wurf mit seinen Würfeln einblenden', seg('wuerfel', [['true', 'An'], ['false', 'Aus']])) +
+      zeile('Deine Würfel', `${esc(wuerfelDesign(einst.wuerfelDesign).name)}. Acht Designs, alle frei wählbar.`, '<button class="knopf klein" id="e-wuerfel">Auswählen</button>') +
       zeile('Hinweise', 'Kurze Tipps, was gerade zu tun ist', seg('hinweise', [['true', 'An'], ['false', 'Aus']])) +
       zeile('Hinweise von vorn', hinweiseFrisch ? 'Erledigt: Sie kommen beim nächsten Gefecht wieder.' : 'Alle Tipps beim nächsten Gefecht noch einmal zeigen', `<button class="knopf klein" id="e-hinweise" ${hinweiseFrisch ? 'disabled' : ''}>${hinweiseFrisch ? 'Zurückgesetzt' : 'Von vorn'}</button>`))}
     ${ich ? gruppe('Konto',
@@ -423,6 +425,7 @@ function einstellungenZeigen() {
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
   if ($('e-abmelden')) $('e-abmelden').onclick = () => { d.close(); abmelden(); };
   $('e-neues').onclick = () => { d.close(); neuesZeigen(); };
+  $('e-wuerfel').onclick = () => { d.close(); wuerfelWahlZeigen(einstellungenZeigen); };
   $('e-hinweise').onclick = () => { hinweiseZuruecksetzen(); einst.hinweise = true; einstSpeichern(); hinweiseFrisch = true; einstellungenZeigen(); };
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k, w = b.dataset.w;
@@ -430,6 +433,43 @@ function einstellungenZeigen() {
     einstSpeichern(); einstellungenZeigen();
   });
   dialogAuf(d);
+}
+// Würfel wählen: oben ein Probewurf mit dem gewählten Design, darunter alle acht zur Wahl
+let wahlBrett = null;
+function wuerfelWahlZeigen(zurueck = null) {
+  const d = $('d-wuerfel'), akt = () => wuerfelDesign(einst.wuerfelDesign);
+  if (!d.dataset.gebaut) {
+    d.dataset.gebaut = '1';
+    d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Deine Würfel</h2>
+      <p class="wd-text">Alle Würfel stehen dir frei. Dein Satz rollt bei jedem Wurf im Gefecht.</p>
+      <div class="wd-buehne"><div class="wurf-brett"><canvas></canvas><div class="wurf-zahlen"></div></div>
+        <div class="wd-info"><b id="wd-name"></b><span id="wd-beschr"></span><button class="knopf klein" id="wd-werfen">Noch einmal werfen</button></div></div>
+      <div class="wd-raster">${DESIGNS.map(x => `<button class="wd-karte" data-id="${x.id}"><span class="wd-bild"></span><b>${esc(x.name)}</b></button>`).join('')}</div>
+      <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
+    try { wahlBrett = new Wuerfelbrett(d.querySelector('canvas'), d.querySelector('.wurf-zahlen')); } catch { d.querySelector('.wd-buehne .wurf-brett').hidden = true; }
+  }
+  // Drei Würfel, die zwei höchsten zählen: so ist auch das Ausdunkeln zu sehen
+  const werfen = () => {
+    const w = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)), i = [0, 1, 2].sort((a, b) => w[a] - w[b]);
+    wahlBrett?.werfen({ werte: w, behalten: [i[1], i[2]], design: akt().id, krit: w[i[1]] === 6 && w[i[2]] === 6, patzer: w[i[1]] === 1 && w[i[2]] === 1 });
+  };
+  const malen = () => {
+    const x = akt();
+    $('wd-name').textContent = x.name; $('wd-beschr').textContent = x.text; d.querySelector('.wd-info').style.setProperty('--akzent', x.akzent);
+    d.querySelectorAll('.wd-karte').forEach(k => k.classList.toggle('an', k.dataset.id === x.id));
+  };
+  d.querySelectorAll('.wd-karte').forEach(k => k.onclick = () => { einst.wuerfelDesign = k.dataset.id; einstSpeichern(); malen(); werfen(); });
+  $('wd-werfen').onclick = werfen;
+  d.onclose = () => { wahlBrett?.ruhen(); if (zurueck) zurueck(); };
+  malen(); dialogAuf(d);
+  requestAnimationFrame(() => {
+    werfen();
+    // Vorschaubilder erst nach dem Öffnen erzeugen, das Fenster ist sofort da
+    setTimeout(() => {
+      const bilder = vorschauBilder();
+      d.querySelectorAll('.wd-karte').forEach(k => { const b = k.querySelector('.wd-bild'); if (bilder[k.dataset.id] && !b.firstChild) b.innerHTML = `<img src="${bilder[k.dataset.id]}" alt="">`; });
+    }, 60);
+  });
 }
 // Feldzug aufgeben: nur aus dem Pausenmenü, mit Rückfrage
 async function aufgeben() {
@@ -441,6 +481,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.7.0', datum: '03.12.2026', punkte: [
+    ['Würfel in 3D', 'Jeder Wurf rollt jetzt mit echten Würfeln über ein kleines Brett: Sie fliegen herein, springen auf, kippen aus und bleiben liegen. Würfel, die nicht zählen, zittern kurz, werden dunkel und sinken weg, die zählenden heben sich und leuchten auf. Erst dann erscheinen Summe und Ergebnis.'],
+    ['Acht Würfel zur Wahl', 'Irrlicht, Blutstein, Kristall, Bernstein, Knochen, Schmiedeeisen, Glut und Eis: Glas mit leuchtenden Augen, facettierter Bernstein, glühende Risse, Funkenflug, Reif und Irrlichter. Alle stehen frei, zu finden in den Einstellungen unter „Deine Würfel“, mit Probewurf.'],
+    ['Neue Figuren im Lager', 'Die neuen Figuren (noch als Vorschau) haben eigene Haltungen am Feuer: Sie wärmen sich die Hände, sitzen auf dem Stamm, halten Wache oder lehnen sich zurück. Verwundete sitzen zusammengesunken auf einem Stamm, Gewehre stehen aufrecht in der Hand.'],
+  ] },
   { version: '2.6.1', datum: '03.12.2026', punkte: [
     ['Neue Figuren: Waffen', 'Die neuen Figuren (noch als Vorschau) tragen jetzt 20 Waffen, die in Blender nach historischen Vorbildern gebaut sind, mit echten Oberflächen: Holzmaserung, Leder mit Nähten, angelaufenes Eisen und Messing mit Patina.'],
     ['Lagerplatz', 'Die Namensschilder am Feuer sind wieder gut lesbar.'],

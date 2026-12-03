@@ -867,6 +867,45 @@ body.zieht .fach:hover { border-color: var(--kante); }
 .feind .fk-leben i { background: var(--feind); }
 .wurf-anzeige { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; padding: 12px 18px; background: rgba(18, 20, 19, .92); border: 1px solid var(--kante); border-image: var(--rahmen); border-radius: var(--r); box-shadow: var(--licht), var(--schatten); pointer-events: none; min-width: 220px; }
 .wurf-anzeige .titel { color: var(--lehm); font-size: .86em; }
+.wurf-anzeige:has(.wurf-brett) { width: min(430px, calc(100vw - 24px)); min-width: 0; padding: 9px 12px 11px; gap: 2px; }
+.wurf-brett { position: relative; width: 100%; aspect-ratio: 43 / 17; }
+.wurf-brett canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wurf-zahlen { position: absolute; inset: 0; pointer-events: none; }
+.wurf-zahl { position: absolute; transform: translate(-50%, -50%); font: 700 16px/1 var(--schrift); color: var(--akzent, var(--irrlicht)); opacity: 0; text-shadow: 0 1px 4px rgba(0, 0, 0, .9); }
+.wurf-zahl.weg { color: var(--moder); }
+.wurf-zahl.zaehlt.an { animation: zahl-zaehlt .42s var(--v) both cubic-bezier(.2, 1.7, .4, 1); }
+.wurf-zahl.weg.an { animation: zahl-weg .5s var(--v) both; }
+.wurf-zahl.weg::after { content: ''; position: absolute; left: -4px; right: -4px; top: 52%; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; }
+.wurf-zahl.weg.an::after { animation: streichen .28s calc(var(--v) + .12s) both; }
+@keyframes zahl-zaehlt { from { opacity: 0; transform: translate(-50%, -10%) scale(.4); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes zahl-weg { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } 35% { opacity: .95; } 100% { opacity: .6; transform: translate(-50%, -50%) scale(.88); } }
+@keyframes streichen { to { transform: scaleX(1); } }
+.wurf-text { display: grid; justify-items: center; gap: 1px; }
+.wurf-text .summe, .wurf-text .ergebnis { opacity: 0; }
+.wurf-text.summe-an .summe { animation: wurf-auf .3s .08s both; }
+.wurf-text .summe b { color: var(--asche); }
+.wurf-text .summe small { font-size: 1em; font-weight: 400; color: var(--lehm); }
+.wurf-text.ergebnis-an .ergebnis { animation: stempel .45s both cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes wurf-auf { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes stempel { 0% { opacity: 0; transform: scale(1.7); letter-spacing: .18em; } 55% { opacity: 1; } 100% { opacity: 1; transform: scale(1); letter-spacing: .01em; } }
+.wurf-anzeige.krit .ergebnis { color: #ffd36e; text-shadow: 0 0 16px rgba(255, 200, 90, .5); }
+.wurf-anzeige.patzer .ergebnis { color: #ff6a5a; text-shadow: 0 0 14px rgba(255, 80, 60, .4); }
+.wurf-anzeige.geht { animation: wurf-geht .26s both; }
+@keyframes wurf-geht { to { opacity: 0; transform: translateX(-50%) translateY(-8px); } }
+/* Würfel wählen */
+.wuerfel-dialog .wd-text { color: var(--lehm); margin-bottom: 12px; }
+.wd-buehne { display: grid; grid-template-columns: 1fr 210px; gap: 14px; align-items: center; padding: 6px 14px 6px 6px; background: rgba(12, 13, 12, .6); border: 1px solid var(--kante); box-shadow: var(--mulde); }
+.wd-info { display: grid; gap: 6px; align-content: center; }
+.wd-info b { font-family: var(--display); font-size: 1.6em; font-weight: 400; color: var(--akzent, var(--irrlicht)); line-height: 1.1; }
+.wd-info span { color: var(--lehm); font-size: .9em; line-height: 1.4; }
+.wd-info .knopf { justify-self: start; margin-top: 6px; }
+.wd-raster { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.wd-karte { display: grid; justify-items: center; gap: 2px; padding: 6px 6px 9px; background: var(--schiefer); border: 1px solid var(--kante); color: var(--asche); cursor: pointer; font: inherit; transition: border-color .15s, background .15s, box-shadow .15s; }
+.wd-karte:hover { border-color: var(--kante-stark); background: var(--schiefer-hoch); }
+.wd-karte.an { border-color: var(--irrlicht); box-shadow: inset 0 0 0 1px var(--irrlicht), 0 0 20px -8px var(--irrlicht); }
+.wd-bild, .wd-bild img { width: 88px; height: 88px; display: block; }
+.wd-karte b { font-weight: 600; font-size: .9em; }
+@media (max-width: 640px) { .wd-buehne { grid-template-columns: 1fr; padding: 6px; } .wd-raster { grid-template-columns: repeat(2, 1fr); } }
 .wuerfel-reihe { display: flex; gap: 8px; }
 .w6 { width: 38px; height: 38px; border-radius: 0; background: #e8e2d2; color: #1b1a17; display: grid; place-items: center; font: 700 20px var(--schrift); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -3px 0 rgba(0, 0, 0, .2), inset 0 0 6px rgba(80, 70, 50, .25), 0 2px 5px rgba(0, 0, 0, .45); animation: rollen .35s ease-out; }
 .w6.weg { opacity: .3; background: #8f8a7d; }

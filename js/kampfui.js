@@ -1,11 +1,12 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.6.1';
-import { kiZug } from './ki.js?v=2.6.1';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.6.1';
-import { bandeErzeugen } from './feldzug.js?v=2.6.1';
-import { portraet } from './zeichnen.js?v=2.6.1';
-import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.6.1';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.6.1';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.7.0';
+import { kiZug } from './ki.js?v=2.7.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.7.0';
+import { bandeErzeugen } from './feldzug.js?v=2.7.0';
+import { portraet } from './zeichnen.js?v=2.7.0';
+import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.7.0';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.7.0';
+import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.7.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -25,7 +26,7 @@ export const istDemo = () => demo;
 export const ruhig = () => !g || (!laeuftNoch() && (!g.aktiv || g.aktiv.team === SPIELER && g.zustand && !g.zustand.bewegt && !g.zustand.aktion));
 export const eingabeBereit = () => !!g && !demo && g.phase === 'kampf' && !g.ende && g.amZug === SPIELER && !g.aktiv && !laeuftNoch();
 export const debug = () => ({ idx, n: g?.ereignisse.length, warteBis, kiBis, jetzt: performance.now() / 1000, amZug: g?.amZug, aktiv: g?.aktiv?.n, phase: g?.phase, ende: g?.ende, automatisch, demo });
-export function beenden() { g = null; demo = false; feldWahl = null; hinweise = []; verlauf = []; ctx.buehne.steuerung(false); ctx.buehne.zeigeGefecht(null); feldTafel(); hinweisMalen(); verlaufMalen(); }
+export function beenden() { wurfWeg(); g = null; demo = false; feldWahl = null; hinweise = []; verlauf = []; ctx.buehne.steuerung(false); ctx.buehne.zeigeGefecht(null); feldTafel(); hinweisMalen(); verlaufMalen(); }
 
 // ---------- Start ----------
 export function starten(gefecht, { onEnde: fertig, istDemo = false } = {}) {
@@ -34,6 +35,8 @@ export function starten(gefecht, { onEnde: fertig, istDemo = false } = {}) {
   feldWahl = null; hinweise = []; hinweisGesamt = 0; verlauf = []; verlaufMalen();
   ctx.buehne.zeigeGefecht(g);
   ctx.buehne.steuerung(!demo); ctx.buehne.ansichtZuruecksetzen(true);
+  // Würfelbrett erst nach dem Aufbau vorbereiten (eigene Grafik, Shader übersetzen), damit der Start nicht länger hängt
+  wurfWeg(); if (!demo && ctx.einst.wuerfel !== false) setTimeout(() => { if (g && !demo) brettHolen()?.vorbereiten(ctx.einst.wuerfelDesign || STANDARD_DESIGN); }, 1500);
   feldTafel(); hinweisMalen();
   if (!demo) { hudMalen(); if (g.phase === 'aufstellen') { aufstellungZeigen(); hinweiseStarten('aufstellung'); } }
 }
@@ -61,12 +64,15 @@ export function demoStarten() {
 export function tick(zeit) {
   if (!g) return;
   const B = ctx.buehne;
+  if (wurfBis && zeit >= wurfBis) wurfAblauf(zeit);
   // Ereignisse nacheinander abspielen
   while (idx < g.ereignisse.length && zeit >= warteBis) {
     const e = g.ereignisse[idx++];
     const dauer = B.abspielen(e) * tempo();
-    if (!demo) { ereignisAnzeigen(e, dauer); verlaufAus(e); }
-    warteBis = zeit + dauer;
+    let warte = dauer;
+    // Ein Wurf hält das Gefecht an, bis die Würfel liegen und das Ergebnis steht
+    if (!demo) { warte = Math.max(dauer, ereignisAnzeigen(e, dauer) || 0); verlaufAus(e); }
+    warteBis = zeit + warte;
   }
   const ruhig = idx >= g.ereignisse.length && zeit >= warteBis;
   if (ruhig) {
@@ -423,7 +429,7 @@ function aufstellungZeigen() {
 }
 
 // ---------- Ereignisse für die Oberfläche ----------
-let wurfTimer = 0;
+let wurfBis = 0;
 function ereignisAnzeigen(e, dauer) {
   if (e.art === 'runde') {
     const du = e.beginnt === SPIELER;
@@ -433,20 +439,47 @@ function ereignisAnzeigen(e, dauer) {
   else if (e.art === 'gebiet') { banner('Die Front', `Ihr haltet ${e.a} Reihen, der Gegner ${e.b}`); hudMalen(); }
   else if (e.art === 'front') hudMalen();
   else if (e.art === 'punkte') { banner('Feldzeichen gezählt', `Ihr ${e.a}, der Gegner ${e.b}`); hudMalen(); }
-  else if ((e.art === 'angriff' || e.art === 'wurf') && ctx.einst.wuerfel !== false) wurfZeigen(e, Math.max(0.9, dauer + 0.3));
+  else if ((e.art === 'angriff' || e.art === 'wurf') && ctx.einst.wuerfel !== false) return wurfZeigen(e);
   else if (e.art === 'aktiv' || e.art === 'schaden' || e.art === 'heilung') infoMalen();
 }
-function wurfZeigen(e, dauer) {
+// Würfel in 3D auf einem kleinen Brett (wuerfel.js). Ohne WebGL bleibt es bei den flachen Würfeln.
+let brett = null, brettFehlt = false;
+function brettHolen() {
+  if (brett || brettFehlt) return brett;
+  const box = $('g-wurf');
+  box.innerHTML = '<span class="titel"></span><div class="wurf-brett"><canvas></canvas><div class="wurf-zahlen"></div></div><div class="wurf-text"></div>';
+  try { brett = new Wuerfelbrett(box.querySelector('canvas'), box.querySelector('.wurf-zahlen')); } catch { brettFehlt = true; box.innerHTML = ''; }
+  return brett;
+}
+function wurfWeg() { wurfBis = 0; const box = $('g-wurf'); box.hidden = true; box.classList.remove('geht'); brett?.ruhen(); }
+// Ausblenden nach Spielzeit (tick), nicht nach Uhr: so bleibt der Wurf stehen, solange das Spiel steht
+function wurfAblauf(zeit) {
+  const box = $('g-wurf');
+  if (box.classList.contains('geht')) wurfWeg(); else { box.classList.add('geht'); wurfBis = zeit + 0.26; }
+}
+// Gibt zurück, wie lange das Gefecht auf den Wurf wartet (Sekunden)
+function wurfZeigen(e) {
   const box = $('g-wurf'), wer = g.figuren[e.n], an = e.an != null ? g.figuren[e.an] : null;
   const titel = e.art === 'angriff' ? `${wer.name} ${e.nah ? 'greift' : 'schießt auf'} ${an ? an.name : ''}${e.nah ? ' an' : ''}` : `${wer.name}: ${e.probe}probe`;
   const ergebnis = e.patzer ? 'Patzer' : e.krit ? 'Kritischer Treffer' : e.erfolg ? (e.art === 'angriff' ? 'Treffer' : 'Geschafft') : (e.art === 'angriff' ? 'Daneben' : 'Misslungen');
-  box.className = 'wurf-anzeige ' + (e.erfolg ? 'gut' : 'schlecht');
-  box.innerHTML = `<span class="titel">${esc(titel)}</span>
-    <div class="wuerfel-reihe">${e.w.map((v, i) => `<span class="w6${e.behalten.includes(i) ? '' : ' weg'}">${v}</span>`).join('')}</div>
-    <span class="summe">${e.summe} ${e.bonus >= 0 ? '+' : '−'} ${Math.abs(e.bonus)} = ${e.summe + e.bonus}, nötig ${e.ziel}</span>
-    <span class="ergebnis">${ergebnis}</span>`;
+  const t = tempo(), f = Math.max(0.45, t);
+  box.className = 'wurf-anzeige ' + (e.erfolg ? 'gut' : 'schlecht') + (e.krit ? ' krit' : '') + (e.patzer ? ' patzer' : '');
   box.hidden = false;
-  clearTimeout(wurfTimer); wurfTimer = setTimeout(() => { box.hidden = true; }, dauer * 1000);
+  const summe = `<span class="summe">${e.summe} ${e.bonus >= 0 ? '+' : '−'} ${Math.abs(e.bonus)} = <b>${e.summe + e.bonus}</b><small>, nötig ${e.ziel}</small></span><span class="ergebnis">${ergebnis}</span>`;
+  const b = brettHolen();
+  let zeit = { markiert: 0.2 * f, fertig: 0.35 * f };
+  if (b) {
+    box.querySelector('.titel').textContent = titel;
+    const tx = box.querySelector('.wurf-text');
+    tx.innerHTML = summe; tx.className = 'wurf-text';
+    zeit = b.werfen({ werte: e.w, behalten: e.behalten, design: ctx.einst.wuerfelDesign || STANDARD_DESIGN, f, krit: e.krit, patzer: e.patzer,
+      bei: art => tx.classList.add(art === 'markiert' ? 'summe-an' : 'ergebnis-an') });
+  } else {
+    box.innerHTML = `<span class="titel">${esc(titel)}</span>
+      <div class="wuerfel-reihe">${e.w.map((v, i) => `<span class="w6${e.behalten.includes(i) ? '' : ' weg'}">${v}</span>`).join('')}</div><div class="wurf-text summe-an ergebnis-an">${summe}</div>`;
+  }
+  wurfBis = performance.now() / 1000 + zeit.fertig + 1.2 * f;
+  return t < 0.3 ? 0 : zeit.fertig + 0.05 * f;
 }
 function banner(titel, text = '') {
   const b = $('g-banner');

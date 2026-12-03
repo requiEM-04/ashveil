@@ -1,13 +1,13 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.6.1';
-import * as F from './feldzug.js?v=2.6.1';
-import { werteVon, KARTEN } from './regeln.js?v=2.6.1';
-import { textPruefen } from './filter.js?v=2.6.1';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.6.1';
-import { spaeter } from './hintergrund.js?v=2.6.1';
-import { Lagerplatz } from './lagerplatz.js?v=2.6.1';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.6.1';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.6.1';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.7.0';
+import * as F from './feldzug.js?v=2.7.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.7.0';
+import { textPruefen } from './filter.js?v=2.7.0';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.7.0';
+import { spaeter } from './hintergrund.js?v=2.7.0';
+import { Lagerplatz } from './lagerplatz.js?v=2.7.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.7.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.7.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -177,7 +177,7 @@ function platzMalen() {
   platz.setzen({
     liste: zz.bande.map(m => {
       const d = CHARAKTERE[m.id], auf = zz.aufstiege.some(a => a.uid === m.uid);
-      return { uid: m.uid, id: m.id, ausr: m.ausr, schild: `<b>${esc(m.name)}</b><span>${esc(rolleText(d.rolle))}, Stufe ${m.stufe}</span>${m.verwundet ? '<span class="marker wund">verwundet</span>' : auf ? '<span class="marker stufe">Aufstieg</span>' : ''}` };
+      return { uid: m.uid, id: m.id, ausr: m.ausr, wund: !!m.verwundet, schild: `<b>${esc(m.name)}</b><span>${esc(rolleText(d.rolle))}, Stufe ${m.stufe}</span>${m.verwundet ? '<span class="marker wund">verwundet</span>' : auf ? '<span class="marker stufe">Aufstieg</span>' : ''}` };
     }),
     unter: zz.unter, farbe: UNTER[zz.unter].akzent || OBER[zz.ober].farbe,
     frei: Math.max(0, MAX_BANDE - zz.bande.length),

@@ -1,11 +1,11 @@
 // Der Lagerplatz: die eigene Bande rund ums Feuer, daneben der Wagen des Händlers.
 // Jeder Kämpfer steht auf seinem Platz, freie Plätze zeigen ein Plus zum Anwerben. Fährt der Zeiger über den Wagen
 // oder einen Kämpfer, bekommt er einen Umriss im Irrlicht-Grün; ein Klick öffnet den Händler oder die Ausrüstung.
-import * as T from '../vendor/drei.js?v=2.6.1';
-import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.6.1';
-import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.6.1';
-import { glut } from './ruestung.js?v=2.6.1';
-import { statischBacken } from './backen.js?v=2.6.1';
+import * as T from '../vendor/drei.js?v=2.7.0';
+import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.7.0';
+import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.7.0';
+import { glut } from './ruestung.js?v=2.7.0';
+import { statischBacken } from './backen.js?v=2.7.0';
 
 // Plätze im Halbkreis hinter dem Feuer: die ersten in der Mitte, dann nach außen. 7 und 8 nur für ältere Spielstände.
 const WINKEL = [-15, 15, -43, 43, -70, 70, -97, 97];
@@ -19,7 +19,8 @@ const BLICK_ZIEL = new T.Vector3(0.2, 0, 2.2);
 // Haltungen am Feuer, sobald es dafür eigene Animationen gibt (sonst die gewohnte Grundhaltung). Sitzen nur auf den
 // Plätzen mit Baumstamm; die Figur rückt dann auf den Stamm.
 const HALTUNG = ['Lager_Waermen', 'Lager_Stehen', 'Lager_Sitzen', 'Lager_Sitzen', 'Lager_Lehnen', 'Lager_Wache', 'Lager_Stehen', 'Lager_Stehen'];
-const STAMM = { 2: 0.62, 3: 0.62 }; // Platz → Abstand des Stamms hinter dem Platz
+const SITZPLAETZE = new Set([2, 3]);  // hier sitzt man auf einem Stamm (sonst nur Verwundete)
+const SITZ = 0.45;                    // Sitzhöhe der Lager-Clips im Maß der Blender-Figur
 const WAGEN_POS = new T.Vector3(4.35, 0, -3.0), WAGEN_DREH = -0.32, WAGEN_GROESSE = 1.15;
 const GRUEN = new T.Vector3(0xcd / 255, 0xd6 / 255, 0x9c / 255);
 
@@ -398,7 +399,7 @@ export class Lagerplatz {
     // Etwas Licht von vorn, damit Gesichter und Ausrüstung lesbar bleiben
     const vorn = new T.DirectionalLight('#d9ccb6', 0.75); vorn.position.set(3, 6, 9); s.add(vorn);
     this.kam = new T.PerspectiveCamera(34, 1, 0.1, 80);
-    this.figuren = new Map(); this.plaetze = []; this.zeit = 0; this.laeuft = false; this.ruht = false;
+    this.figuren = new Map(); this.zeit = 0; this.laeuft = false; this.ruht = false;
     this.zeiger = null; this.ueber = null; this.umrissStaerke = 0; this.parallax = { x: 0, y: 0, sx: 0, sy: 0 };
     this.erdeMat = new T.MeshStandardMaterial({ color: '#4a4236', roughness: 1 });
     this.bauen();
@@ -417,13 +418,6 @@ export class Lagerplatz {
     deko.add(kiste(-5.6, -0.6, -0.4, 0.95), fass(-5.2, 0.2, 0.9), sack(-4.9, 0.6, 0.4), sack(-5.5, 0.4, 1.4, 0.9));
     deko.add(sack(5.6, -0.9, 0.2, 0.9), sack(5.2, -0.6, 1.2, 0.8));
     deko.add(waffenGestell(-3.4, -4.6, 0.55), ruestungsStaender(5.5, 0.45, -0.5));
-    for (const [i, abst] of Object.entries(STAMM)) {
-      const p = platzPos(+i), aussen = p.clone().setY(0).normalize(), m = p.clone().addScaledVector(aussen, abst);
-      const quer = Math.atan2(aussen.x, aussen.z) + Math.PI / 2;
-      const st2 = stab(m.clone().add(V(Math.sin(quer) * 0.75, 0.2, Math.cos(quer) * 0.75)), m.clone().add(V(-Math.sin(quer) * 0.75, 0.2, -Math.cos(quer) * 0.75)), 0.2, material().holz, 9);
-      deko.add(st2);
-      this.plaetze[i] = { stamm: m };
-    }
     // Brennholz neben dem Feuer
     for (let k = 0; k < 6; k++) deko.add(stab(V(-3.15 + (k % 3) * 0.16, 0.08 + Math.floor(k / 3) * 0.14, 0.25), V(-2.95 + (k % 3) * 0.16, 0.08 + Math.floor(k / 3) * 0.14, 0.95), 0.07, k % 2 ? material().holz : material().holzHell, 7));
     statischBacken(deko);
@@ -526,29 +520,46 @@ export class Lagerplatz {
       const da = new Set();
       liste.forEach((m, i) => {
         if (i >= WINKEL.length) return;
-        const schluessel = m.id + '|' + unter + '|' + JSON.stringify(m.ausr || {});
+        const schluessel = m.id + '|' + unter + '|' + JSON.stringify(m.ausr || {}) + (m.wund ? '|wund' : '');
         let e = this.figuren.get(m.uid);
-        if (e && (e.schluessel !== schluessel || e.platz !== i)) { if (this.ueber?.uid === m.uid) this.hover(null); e.f.entsorgen(); this.figuren.delete(m.uid); e = null; }
+        if (e && (e.schluessel !== schluessel || e.platz !== i)) { if (this.ueber?.uid === m.uid) this.hover(null); this.figurWeg(e); this.figuren.delete(m.uid); e = null; }
         if (!e) {
           const f = new Figur({ id: m.id, ausr: m.ausr, unter, team: 'a' }, this.erdeMat);
           f.sockel.visible = false; f.ring.visible = false; f.obj.position.y = 0;
           f.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
           const p = platzPos(i);
-          // Eigene Haltung fürs Lager, falls vorhanden; Sitzen nur auf einem Stamm
-          const halt = HALTUNG[i], sitzt = halt === 'Lager_Sitzen' && this.plaetze[i]?.stamm && f.aktion(halt);
-          if (sitzt) p.copy(this.plaetze[i].stamm);
+          // Eigene Haltung fürs Lager, falls vorhanden. Sitzen nur auf einem der Stämme; Verwundete sitzen
+          // zusammengesunken auf einem eigenen Stamm, wo immer ihr Platz ist.
+          const wund = m.wund && f.aktion('Lager_Verwundet'), halt = wund ? 'Lager_Verwundet' : HALTUNG[i];
+          const sitzt = !!(wund || (halt === 'Lager_Sitzen' && SITZPLAETZE.has(i) && f.aktion(halt)));
           if (halt && (sitzt || !halt.includes('Sitzen')) && f.aktion(halt)) f.spiele(halt);
           else if (f.aktion('Lager_Stehen')) f.spiele('Lager_Stehen');
           f.gruppe.position.copy(p);
           f.blick = Math.atan2(BLICK_ZIEL.x - p.x, BLICK_ZIEL.z - p.z); f.obj.rotation.y = f.blick;
+          // Die Lager-Clips halten jede Waffe aufrecht an Griff_R, auch Gewehre und Pistolen
+          if (f.neu && f.basisName?.startsWith('Lager_')) {
+            const r = f.obj.getObjectByName('Griff_R'), um = [];
+            f.obj.traverse(o => { if (o.name.startsWith('gehalten_') && ['Griff_Gewehr', 'Griff_Pistole'].includes(o.parent?.name)) um.push(o); });
+            if (r) for (const o of um) r.add(o);
+          }
+          // Wer sitzt, bekommt einen Stamm genau unter sich, quer zur Blickrichtung und so hoch, wie die Figur groß ist
+          let stamm = null;
+          if (sitzt) {
+            f.gruppe.updateMatrixWorld(true);
+            const innen = f.obj.getObjectByName('neuerKoerper')?.children[0], ws = innen ? innen.getWorldScale(new T.Vector3()).y : 1;
+            const quer = V(Math.cos(f.blick), 0, -Math.sin(f.blick)), r = 0.17, mitte = p.clone().setY(SITZ * ws - r);
+            stamm = stab(mitte.clone().addScaledVector(quer, 0.72), mitte.clone().addScaledVector(quer, -0.72), r, material().holz, 9);
+            stamm.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+            this.szene.add(stamm);
+          }
           f.mixer.update(Math.random() * 3);
           this.szene.add(f.gruppe);
-          e = { f, schluessel, platz: i, auftritt: 0 };
+          e = { f, schluessel, platz: i, auftritt: 0, stamm };
           this.figuren.set(m.uid, e);
         }
         da.add(m.uid);
       });
-      for (const [uid, e] of this.figuren) if (!da.has(uid)) { if (this.ueber?.uid === uid) this.hover(null); e.f.entsorgen(); this.figuren.delete(uid); }
+      for (const [uid, e] of this.figuren) if (!da.has(uid)) { if (this.ueber?.uid === uid) this.hover(null); this.figurWeg(e); this.figuren.delete(uid); }
       this.hover(null);
     };
     // Schilder und Plus-Felder (HTML über dem Bild)
@@ -564,6 +575,7 @@ export class Lagerplatz {
     });
     if (istBereit()) bauen(); else geladen.then(bauen);
   }
+  figurWeg(e) { e.f.entsorgen(); if (e.stamm) { e.stamm.removeFromParent(); e.stamm.traverse(o => o.geometry?.dispose()); } }
   // Schon vor dem ersten Zeigen alles bauen und die Shader übersetzen lassen
   vorwaermen() { geladen.then(() => this.r.compileAsync?.(this.szene, this.kam).catch(() => {})); }
   start() { if (this.laeuft) return; this.laeuft = true; let alt = performance.now(); const tick = t => { if (!this.laeuft) return; this.bild(Math.min(0.1, (t - alt) / 1000)); alt = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
