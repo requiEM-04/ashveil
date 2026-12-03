@@ -7,7 +7,7 @@
 //   const karte = await kartenblock(canvas, { basis: 'modelle/weltkarte', ebene: divFuerBeschriftungen });
 //   karte.fliegeZu('graufurt'); karte.gesamt(); karte.ebene('Ebene_Siechenmauer', false);
 //   karte.markiere(['schlund', 'kluftmark']); karte.beiKlick = id => { ... };
-import * as T from '../vendor/drei.js?v=2.5.3';
+import * as T from '../vendor/drei.js?v=2.5.4';
 
 const START = { x: 0, y: -2, z: 5, abstand: 178, gier: 0, neigung: 0.66 };
 

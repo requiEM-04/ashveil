@@ -1,8 +1,8 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.5.3';
-import { figurBacken, statischBacken } from './backen.js?v=2.5.3';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.3';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.3';
+import * as T from '../vendor/drei.js?v=2.5.4';
+import { figurBacken, statischBacken } from './backen.js?v=2.5.4';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.4';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.4';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -587,9 +587,13 @@ const KOERPER = {
     const oben = lo, laenge = 0.62, zeilen = 8, schurz = [];
     let vorher = -Infinity;
     for (let r = 0; r <= zeilen; r++) {
-      const y = oben - laenge * r / zeilen, breite = 0.17 + r * 0.006, treffer = xs.map(u => { const x = hu.x + u * breite; return f.treffer(V(x, y, z0 + 1), V(x, y, z0 - 0.1)); });
+      const y = oben - laenge * r / zeilen, breite = 0.17 + r * 0.006, strahl = tief => xs.map(u => { const x = hu.x + u * breite; return f.treffer(V(x, y, z0 + 1), V(x, y, z0 - tief)); });
+      let treffer = strahl(0.1);
+      // Liegt der Bauch weiter hinten als die Brust (neue Körper), reicht der kurze Strahl nicht: dann tiefer suchen
+      if (vorher === -Infinity && treffer.every(h => !h)) treffer = strahl(0.4);
       const vorn = Math.max(...treffer.map(h => h ? h.p.z : -Infinity));
-      const zeileZ = Math.max(vorn + 0.02, vorher === -Infinity ? -Infinity : vorher - 0.004);
+      let zeileZ = Math.max(vorn + 0.02, vorher === -Infinity ? -Infinity : vorher - 0.004);
+      if (zeileZ === -Infinity) zeileZ = Math.max(...latzZeilen[0].map(p => p.z));
       if (zeileZ > -Infinity) vorher = zeileZ;
       const nah = Math.max(0, 1 - r / 2); // die obersten Zeilen schmiegen sich an
       schurz.push(xs.map((u, c) => {

@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.3';
-import * as server from './server.js?v=2.5.3';
-import { Buehne } from './zeichnen.js?v=2.5.3';
-import { UNTER } from './welt.js?v=2.5.3';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.3';
-import { laden, Speicher } from './speicher.js?v=2.5.3';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.3';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.3';
-import * as Lager from './lager.js?v=2.5.3';
-import * as Kampf from './kampfui.js?v=2.5.3';
-import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.3';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.3';
+import { VERSION } from './config.js?v=2.5.4';
+import * as server from './server.js?v=2.5.4';
+import { Buehne } from './zeichnen.js?v=2.5.4';
+import { UNTER } from './welt.js?v=2.5.4';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.4';
+import { laden, Speicher } from './speicher.js?v=2.5.4';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.4';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.4';
+import * as Lager from './lager.js?v=2.5.4';
+import * as Kampf from './kampfui.js?v=2.5.4';
+import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.4';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.4';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -377,6 +377,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.4', datum: '03.12.2026', punkte: [
+    ['Neue Körper, weiter im Probelauf', 'Die neuen Grundkörper mit feineren Händen liegen jetzt im Spiel, sind aber noch nicht eingeschaltet. Sichtbar ändert sich nichts, die bisherigen Figuren bleiben, bis die neuen fertig angezogen sind.'],
+    ['Echte Bewegungen', 'Für die neuen Körper: ein ausgeholter Schwerthieb, ein Faustschlag mit geschlossenen Fäusten, Anlegen mit dem Kolben an der Schulter vor jedem Schuss und eine Geste mit einer Hand für Zauber und Hilfsmittel.'],
+    ['Fallen, wo Platz ist', 'Neue Körper stürzen nach hinten oder nach vorn auf die Knie, je nachdem, wo hinter oder vor ihnen Platz ist. Wer ein Gewehr trägt, fällt mit dem Gewehr.'],
+  ] },
   { version: '2.5.3', datum: '03.12.2026', punkte: [
     ['Die Welt als Block', 'Im Niemandsland liegt jetzt eine echte 3D-Karte von Iberien bis Indien, wie ein Stück Erde aus dem Boden geschnitten. Ziehen dreht sie, das Mausrad zoomt, ein Klick auf einen Ort fliegt leicht heran.'],
     ['Die Chronik', 'Unter der Karte läuft die Zeitleiste vom ersten Riss bis zur dritten Wacht in fester Reihenfolge. Jeder Eintrag zeigt seine Orte auf der Karte und erzählt rechts, was dort geschah. Mit den Pfeiltasten blätterst du weiter.'],
