@@ -1,20 +1,21 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.7.6';
-import * as server from './server.js?v=2.7.6';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.6';
-import { UNTER } from './welt.js?v=2.7.6';
-import { gefechtAuswerten } from './feldzug.js?v=2.7.6';
-import { laden, Speicher } from './speicher.js?v=2.7.6';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.7.6';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.6';
-import * as Lager from './lager.js?v=2.7.6';
-import * as Kampf from './kampfui.js?v=2.7.6';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.6';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.6';
-import { spaeter } from './hintergrund.js?v=2.7.6';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.6';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.7.6';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.6';
+import { VERSION } from './config.js?v=2.7.7';
+import * as server from './server.js?v=2.7.7';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.7';
+import { UNTER } from './welt.js?v=2.7.7';
+import { gefechtAuswerten } from './feldzug.js?v=2.7.7';
+import { laden, Speicher } from './speicher.js?v=2.7.7';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.7.7';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.7';
+import * as Lager from './lager.js?v=2.7.7';
+import * as Kampf from './kampfui.js?v=2.7.7';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.7';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.7';
+import { spaeter } from './hintergrund.js?v=2.7.7';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.7';
+import { regelnZeigen } from './regelbuch.js?v=2.7.7';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.7.7';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.7';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -539,6 +540,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.7.7', datum: '03.12.2026', punkte: [
+    ['Regeln neu', 'Die Regeln haben jetzt links Reiter für jedes Thema: Runde und Zug, Würfelproben, Nahkampf, Fernkampf, Schaden, Gelände, Siegen, Nach dem Kampf, Lager, Banden und Steuerung.'],
+    ['Beispielkämpfe', 'Bei den meisten Themen läuft ein kleiner Kampf auf dem Hexfeld ab, langsam und Schritt für Schritt, mit echten Würfeln und der ganzen Rechnung daneben. Anhalten, zurückspringen oder schneller laufen lassen geht jederzeit.'],
+    ['Zum Ausprobieren', 'Bei den Würfelproben stellst du Wert und Bonus- oder Strafwürfel ein und siehst sofort die Chance. Beim Wurf nach dem Kampf kannst du selbst würfeln, was aus einem Verwundeten wird.'],
+  ] },
   { version: '2.7.6', datum: '03.12.2026', punkte: [
     ['Kleidung für die neuen Körper', 'Die neuen Figuren (noch im Testbetrieb) tragen jetzt echte Kleidung: Leinenhemd oder Bluse, Wollhose, Stiefel oder Halbschuhe, Weste oder Mieder, Gehrock mit farbigem Kragen und Aufschlägen, für die Frauen auch einen langen Rock. Alles in den Farben der Bande und mit Stoff, Leder und Messingknöpfen.'],
   ] },
@@ -718,49 +724,10 @@ function neuesZeigen() {
 }
 
 // ---------- Anleitung ----------
+// Regeln: Reiter mit Abschnitten und Beispielkämpfen (regelbuch.js). Der zuletzt offene Reiter bleibt, solange die Seite offen ist.
+let regelReiter = null;
 function anleitungZeigen() {
-  const d = $('d-anleitung');
-  d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>So wird gespielt</h2>
-    <div class="anleitung">
-      <p>Du führst eine Bande durch drei Akte des Niemandslands. Zwischen den Kämpfen liegt dein <b>Lager</b>: Dort wirbst du Leute an, kaufst Ausrüstung, heilst Verwundete und wählst Aufstiege.</p>
-      <h3>Ein Gefecht</h3>
-      <ul>
-        <li>Zu Beginn jeder Runde würfeln beide Seiten die <b>Initiative</b> (2W6, mit Hauptmann +1). Wer höher liegt, fängt an.</li>
-        <li>Dann sind beide <b>abwechselnd</b> dran. Wer dran ist, wählt eine Figur, die in dieser Runde noch nicht dran war.</li>
-        <li>Eine Figur darf <b>laufen</b> und dann eine <b>Aktion</b> machen: angreifen, schießen, ihre Fähigkeit nutzen (einmal pro Kampf), ein Hilfsmittel einsetzen oder in Deckung gehen.</li>
-        <li>Oder sie <b>rennt</b>: doppelt so weit wie beim Laufen, und wer aus dem Nahkampf wegrennt, kassiert keinen Hieb. Rennen ist dann der ganze Zug, vorher und nachher geht nichts.</li>
-        <li>Wer sich laufend aus dem Nahkampf löst, kassiert einen Hieb. Wer mindestens zwei Felder läuft und dann zuschlägt, macht einen <b>Sturmangriff</b> mit einem Würfel mehr.</li>
-        <li><b>Frontlinie</b> (normale Gefechte): Das Feld hat drei Abschnitte mit je einer Front. Wer am Rundenende in einem Abschnitt mehr Leute an der Front hat (auf der vordersten eigenen Reihe oder weiter vorn), schiebt sie eine Reihe vor. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt sofort. Sonst gewinnt nach 6 Runden, wer mehr Gebiet hält.</li>
-        <li><b>Feldzeichen:</b> In Feldzeichen-Gefechten stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat.</li>
-        <li>Wer alle Gegner niederstreckt, gewinnt immer sofort.</li>
-      </ul>
-      <h3>Würfel</h3>
-      <ul>
-        <li>Jede Probe: <b>2W6 + Wert</b>, nötig sind <b>7</b>. Bonuswürfel heißen: einen Würfel mehr werfen und die zwei höchsten behalten. Bei Strafwürfeln zählen die zwei niedrigsten.</li>
-        <li>Zwei Sechsen sind ein kritischer Treffer (+2 Schaden), zwei Einsen ein Patzer.</li>
-        <li>Schaden minus Rüstung, mindestens 1. Deckung (Sandsäcke, Gräben, Krater) gibt dem Schützen einen Strafwürfel.</li>
-      </ul>
-      <h3>Gelände</h3>
-      <ul>
-        <li><b>Gräben und Krater</b> geben Deckung. <b>Sandsäcke</b> auch, kosten aber 2 Bewegung. <b>Stacheldraht</b> kostet 2 Bewegung und 1 Leben. Mauern versperren Weg und Sicht.</li>
-        <li><b>Gas</b> macht jede Runde Schaden, Rauch versperrt die Sicht. Bei der <b>Bergung</b> liegen Nachschubkisten im Schlamm. Wer darüberläuft, hebt sie auf, und jede geborgene Kiste bringt Taler. Nach 8 Runden gewinnt, wer mehr trägt.</li>
-      </ul>
-      <h3>Nach dem Kampf</h3>
-      <ul>
-        <li>Wer niedergestreckt wurde, würfelt 2W6: bei 3 oder weniger ist er tot, bei 4 bis 8 verwundet (bis 5 mit Narbe), ab 9 wieder auf den Beinen.</li>
-        <li>Verwundete kämpfen erst wieder, wenn sie geheilt sind oder ein Gefecht ausgesetzt haben.</li>
-        <li>Erfahrung bringt Stufen, jede Stufe einen Aufstieg zur Wahl.</li>
-        <li><b>Blutsteine</b> gibt es für deine Ruf-Stufen, für erfüllte Aufträge, für Elite und Endgegner und bei manchen Ereignissen.</li>
-      </ul>
-      <h3>Karte und Infos</h3>
-      <ul>
-        <li>Linke Maustaste ziehen verschiebt die Karte, rechte Maustaste ziehen dreht und neigt sie, das Mausrad zoomt. Mit zwei Fingern drehst und zoomst du. Der Knopf rechts unten zeigt wieder das ganze Feld.</li>
-        <li>Ein Klick auf ein Feld mit Gelände, Gas oder einem Feldzeichen erklärt, was es bewirkt. Links stehen die Werte und Züge der gewählten Figur, mit der Maus darüber siehst du Einzelheiten.</li>
-      </ul>
-      <p class="hinweis">Tasten im Kampf: <kbd>B</kbd> laufen, <kbd>R</kbd> rennen, <kbd>N</kbd> Nahkampf, <kbd>S</kbd> schießen, <kbd>F</kbd> Fähigkeit, <kbd>H</kbd> Hilfsmittel, <kbd>D</kbd> Deckung, <kbd>Leertaste</kbd> Zug beenden, <kbd>Q</kbd>/<kbd>E</kbd> drehen, <kbd>+</kbd>/<kbd>−</kbd> zoomen, Pfeiltasten schieben, <kbd>0</kbd> ganzes Feld, <kbd>Esc</kbd> Menü.</p>
-    </div>
-    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>`;
-  dialogAuf(d);
+  regelnZeigen($('d-anleitung'), { design: () => einst.wuerfelDesign || STANDARD_DESIGN, start: regelReiter, merken: id => { regelReiter = id; } });
 }
 
 // ---------- Neue Version: Stand sichern und neu laden ----------
