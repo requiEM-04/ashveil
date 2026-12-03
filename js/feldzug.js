@@ -1,13 +1,14 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.4.7';
-import { werteVon } from './regeln.js?v=2.4.7';
-import { zufall } from './hex.js?v=2.4.7';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.4.7';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.0';
+import { werteVon } from './regeln.js?v=2.5.0';
+import { zufall } from './hex.js?v=2.5.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.5.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
 export const AKTE = 3, SCHRITTE = 6;
-export const KISTE = 30; // Taler je geborgener Nachschubkiste
+export const MIN_GEGNER = 2;   // so viele Gegner stehen mindestens auf dem Feld
+export const KISTE = 15; // Taler je geborgener Nachschubkiste
 export const AKT_NAME = ['', 'Die Marschstraße', 'Die Mauer', 'Der Riss'];
 // Welche Schlachtfelder in welchem Akt vorkommen
 export const KARTEN_AKT = { 1: ['graben', 'grube', 'anhoehe'], 2: ['mauer', 'ruinen', 'anhoehe', 'graben'], 3: ['riss', 'grube', 'ruinen'] };
@@ -76,7 +77,7 @@ export function ladenListe(z, selten = false) {
 export function passtZusammen(m, platz, item) {
   const i = AUSRUESTUNG[item], neu = { ...m.ausr, [platz]: item };
   const zweihand = [neu.nah, neu.fern].some(x => AUSRUESTUNG[x]?.zweihand);
-  if (neu.zweit && AUSRUESTUNG[neu.zweit]?.platz === 'zweit' && ['schild', 'messer_links'].includes(neu.zweit) && zweihand && i) return false;
+  if (neu.zweit && AUSRUESTUNG[neu.zweit]?.platz === 'zweit' && AUSRUESTUNG[neu.zweit]?.hand && zweihand && i) return false;
   return true;
 }
 // Ein Teil anlegen: aus der Truhe (index) oder neu kaufen (item-id)
@@ -96,7 +97,7 @@ export function anlegen(z, uid, item, ausTruhe = -1) {
   if (alt) z.truhe.push(alt);
   m.ausr[i.platz] = item;
   // Zweihandwaffe neu dazu: Schild oder zweites Messer wandert in die Truhe
-  if ((i.platz === 'nah' || i.platz === 'fern') && i.zweihand && ['schild', 'messer_links'].includes(m.ausr.zweit)) { z.truhe.push(m.ausr.zweit); delete m.ausr.zweit; }
+  if ((i.platz === 'nah' || i.platz === 'fern') && i.zweihand && AUSRUESTUNG[m.ausr.zweit]?.hand) { z.truhe.push(m.ausr.zweit); delete m.ausr.zweit; }
   return { ok: true };
 }
 // Spitzname: leer heißt zurück zum eigentlichen Namen
@@ -132,7 +133,7 @@ export function verkaufen(z, index) {
   z.taler += verkaufsWert(it).taler; z.truhe.splice(index, 1);
   return true;
 }
-export const HEILEN_KOSTEN = 30;
+export const HEILEN_KOSTEN = 20;
 export function heilen(z, uid) {
   const m = z.bande.find(x => x.uid === uid);
   if (!m || !m.verwundet) return { ok: false, grund: '' };
@@ -189,6 +190,8 @@ export function erreichbar(z) {
 export function knotenWaehlen(z, id) {
   const kn = z.karte.knoten.find(x => x.id === id);
   if (!kn || !erreichbar(z).includes(kn)) return null;
+  // Noch einmal gegen denselben Endgegner: er bleibt, wie er nach dem letzten Kampf war
+  if (z.pos === id && kn.art === 'boss' && z.knoten?.art === 'boss' && z.knoten.gegner) { z.phase = 'vorbereiten'; return kn; }
   z.pos = id;
   if (['gefecht', 'feldzeichen', 'bergung', 'elite', 'boss'].includes(kn.art)) {
     const karte = kn.art === 'boss' ? ['', 'anhoehe', 'mauer', 'riss'][z.akt] : ziehen(z, KARTEN_AKT[z.akt] || KARTEN_AKT[1]);
@@ -214,14 +217,21 @@ export function knotenFertig(z) {
 // ---------- Gegner ----------
 export function gegnerBudget(z, art) {
   const kn = z.karte.knoten.find(x => x.id === z.pos), schritt = (z.akt - 1) * SCHRITTE + (kn?.schritt || 0);
-  let b = 560 + schritt * 62;
-  if (art === 'elite') b *= 1.22;
-  if (art === 'boss') b *= 1.35;
+  // Die Gegner wachsen mit der eigenen Bande: am Anfang zwei, drei Leute, im letzten Akt volle Trupps
+  // Akt 1 wächst langsam (die eigene Bande ist noch klein), danach schneller, weil die eigenen Leute Erfahrung sammeln
+  const s = schritt % SCHRITTE;
+  let b = z.akt <= 1 ? 210 + s * 70 : z.akt === 2 ? 570 + s * 75 : 1220 + s * 140;
+  // Hat die eigene Bande gerade schwere Verluste, kommen auch schwächere Gegner (bis auf 70 %), damit man wieder herauskommt
+  const staerke = bandenWert(z) + z.taler * 0.5 + z.bande.reduce((t, m) => t + (m.stufe - 1) * 25, 0);
+  b = Math.max(b * 0.7, Math.min(b, staerke));
+  if (art === 'elite') b *= 1.1;
+  if (art === 'boss') b *= [0, 0.85, 0.95, 1.1][Math.min(3, z.akt)];
   return Math.round(b);
 }
 export function gegnerErzeugen(z, art) {
   const ober = ziehen(z, OBER_REIHE.filter(o => o !== z.ober)), unter = ziehen(z, UNTER_VON[ober]);
-  return bandeErzeugen(z, unter, gegnerBudget(z, art), { hauptmann: art === 'elite' || art === 'boss' || zufall(z) < 0.25, selten: art === 'boss' });
+  const kn = z.karte.knoten.find(x => x.id === z.pos), schritt = (z.akt - 1) * SCHRITTE + (kn?.schritt || 0);
+  return bandeErzeugen(z, unter, gegnerBudget(z, art), { hauptmann: art === 'elite' || art === 'boss' || (schritt >= 3 && zufall(z) < 0.25), selten: art === 'boss' && z.akt >= 2 });
 }
 // Eine Bande für einen Wert zusammenstellen (auch für Tests)
 export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = false } = {}) {
@@ -236,7 +246,7 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
   for (const rolle of reihe) {
     if (mitglieder.length >= MAX_IM_KAMPF) break;
     const id = liste[ROLLEN_REIHE.indexOf(rolle)], k = preis(id);
-    if (k <= rest || mitglieder.length < 3) neu(id);
+    if (k <= rest || mitglieder.length < MIN_GEGNER) neu(id);
   }
   // Übriges Geld in Ausrüstung
   const upgrades = ['stahlhelm', 'ledermantel', 'kuerass', 'granate', 'verband', 'schnaps', 'revolver'];
@@ -251,7 +261,7 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
   }
   if (selten && mitglieder[0]) { const s = ziehen(z, ['reliquienklinge', 'grabenpanzer']), i = AUSRUESTUNG[s]; mitglieder[0].ausr[i.platz] = s; }
   // Erfahrung je nach Budget
-  const extra = Math.max(0, Math.floor((budget - 700) / 260));
+  const extra = Math.max(0, Math.floor((budget - 620) / 220));
   for (let i = 0; i < extra; i++) { const m = ziehen(z, mitglieder), a = ziehen(z, ['nah', 'fern', 'leben', 'wille']); m.stufen[a] = (m.stufen[a] || 0) + (a === 'leben' ? 3 : 1); }
   return { unter, mitglieder, name: UNTER[unter].name };
 }
@@ -261,10 +271,11 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
 export function gefechtAuswerten(z, g) {
   const art = z.knoten?.art || 'gefecht', sieg = g.ende.sieger === 'a', remis = g.ende.sieger === 'unentschieden';
   const bericht = { sieg, remis, art, taler: 0, blut: 0, verwundungen: [], xp: [], beute: [] };
-  let taler = sieg ? 130 + 25 * z.akt : remis ? 80 : 50;
-  if (sieg && art === 'elite') taler += 80;
-  if (sieg && art === 'boss') taler += 150;
-  if (sieg && z.unter === 'recuperatoren') { taler += 60; bericht.beute.push('Plündern: +60 Taler'); }
+  // Klein anfangen, mit jedem Gefecht wachsen: ein Sieg reicht etwa für einen neuen Mann oder zwei gute Teile
+  let taler = sieg ? 70 + 15 * z.akt : remis ? 45 : 30;
+  if (sieg && art === 'elite') taler += 45;
+  if (sieg && art === 'boss') taler += 90;
+  if (sieg && z.unter === 'recuperatoren') { taler += 30; bericht.beute.push('Plündern: +30 Taler'); }
   taler += g.beute.a.taler;
   if (g.beute.a.taler) bericht.beute.push(`Unterwegs gesammelt: ${g.beute.a.taler} Taler`);
   let blut = 0;
@@ -310,7 +321,12 @@ export function gefechtAuswerten(z, g) {
   bericht.auftraege = auftraegePruefen(z, g);
   bericht.rufXp = rufFuerGefecht(g, art) + bericht.auftraege.reduce((s, a) => s + a.ruf, 0);
   // Gegen den Endgegner muss man gewinnen
-  if (art === 'boss' && !sieg) { z.knoten = { ...z.knoten, gegner: z.knoten.gegner, seed: (zufall(z) * 4294967296) >>> 0 }; z.phase = 'lager'; bericht.nochmal = true; }
+  if (art === 'boss' && !sieg) {
+    // Auch der Endgegner hat Verluste: beim nächsten Versuch fehlt ihm einer seiner Leute (bis auf zwei)
+    const ms = z.knoten.gegner.mitglieder;
+    if (ms.length > MIN_GEGNER) bericht.gegnerVerlust = ms.splice(ms.length - 1, 1)[0].name;
+    z.knoten = { ...z.knoten, seed: (zufall(z) * 4294967296) >>> 0 }; z.phase = 'lager'; bericht.nochmal = true;
+  }
   else knotenFertig(z);
   if (!z.bande.length && z.taler < Math.min(...anwerbenListe(z).map(id => kostenVon(id, z.unter).taler).filter(t => t > 0))) { z.ende = { sieg: false }; z.phase = 'ende'; }
   return bericht;
@@ -319,13 +335,13 @@ export function gefechtAuswerten(z, g) {
 // ---------- Ereignisse ----------
 export const EREIGNISSE = [
   { id: 'deserteur', titel: 'Der Deserteur', text: 'Ein Mann in einer Uniform, die es seit hundert Jahren nicht mehr gibt, sitzt im Graben und weint. Er bittet darum, mitkommen zu dürfen. Er hat eine Pistole und sehr viel Angst.',
-    wahl: [{ text: 'Mitnehmen: eine Pistole für die Truhe', folge: { item: 'pistole' } }, { text: 'Ihm die Stiefel abnehmen: +40 Taler', folge: { taler: 40 } }] },
+    wahl: [{ text: 'Mitnehmen: eine Pistole für die Truhe', folge: { item: 'pistole' } }, { text: 'Ihm die Stiefel abnehmen: +25 Taler', folge: { taler: 25 } }] },
   { id: 'brunnen', titel: 'Der rote Brunnen', text: 'Ein Brunnen, randvoll mit Blutsteinen. Am Rand liegen drei Leichen, alle mit dem Gesicht nach unten.',
     wahl: [{ text: 'Hineingreifen: 2 Blutsteine, aber jemand wird verwundet', folge: { blut: 2, verwunden: 1 } }, { text: 'Weitergehen', folge: {} }] },
   { id: 'zahnhaendler', titel: 'Der Zahnhändler', text: 'Ein Händler kauft alles, was man aus einem Mund ziehen kann. Er zahlt gut. Er fragt nicht, wessen Mund es war.',
-    wahl: [{ text: 'Einen Blutstein für 120 Taler verkaufen', folge: { blut: -1, taler: 120 } }, { text: 'Ablehnen', folge: {} }] },
+    wahl: [{ text: 'Einen Blutstein für 70 Taler verkaufen', folge: { blut: -1, taler: 70 } }, { text: 'Ablehnen', folge: {} }] },
   { id: 'feldmesse', titel: 'Die Feldmesse', text: 'Zwischen den Kratern hält ein Priester ohne Gemeinde eine Messe. Er segnet jeden, der vorbeikommt, ob er will oder nicht.',
-    wahl: [{ text: 'Segnen lassen: alle Verwundungen heilen', folge: { heilen: true } }, { text: 'Seine Kollekte nehmen: +60 Taler', folge: { taler: 60 } }] },
+    wahl: [{ text: 'Segnen lassen: alle Verwundungen heilen', folge: { heilen: true } }, { text: 'Seine Kollekte nehmen: +35 Taler', folge: { taler: 35 } }] },
   { id: 'singende_grube', titel: 'Die singende Grube', text: 'Aus einem Bombentrichter kommt Gesang. Unten liegt ein Blutstein, so groß wie ein Kopf. Wer ihn holt, hört den Gesang nie wieder ganz los.',
     wahl: [{ text: 'Holen: +3 Blutsteine, eine Figur verliert dauerhaft 1 Wille', folge: { blut: 3, narbe: 'wille' } }, { text: 'Zuschütten und weiter', folge: {} }] },
 ];

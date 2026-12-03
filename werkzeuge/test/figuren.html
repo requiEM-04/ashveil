@@ -4,10 +4,10 @@
 // Neue Körper: ?koerper=neu zeigt sie statt der alten, ?vergleich=1 je Charakter alt (links) und neu (rechts).
 // ?achsen=1 zeigt die Halterahmen (rot x, grün y, blau z = Klinge/Lauf), ?info=0 blendet die Übersicht aus.
 // ?anim= nimmt alte Namen (Idle_Gun) wie neue (Gewehr_Bereit).
-import * as T from '../../vendor/drei.js?v=2.4.7';
-import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.4.7';
-import { koerperNeu, zuordnungsTabelle, RAHMEN } from '../../js/koerper.js?v=2.4.7';
-import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.4.7';
+import * as T from '../../vendor/drei.js?v=2.5.0';
+import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.5.0';
+import { koerperNeu, zuordnungsTabelle, RAHMEN } from '../../js/koerper.js?v=2.5.0';
+import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.5.0';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

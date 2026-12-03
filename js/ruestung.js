@@ -1,8 +1,8 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.4.7';
-import { figurBacken, statischBacken } from './backen.js?v=2.4.7';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.4.7';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.4.7';
+import * as T from '../vendor/drei.js?v=2.5.0';
+import { figurBacken, statischBacken } from './backen.js?v=2.5.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.0';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.0';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -1244,6 +1244,8 @@ export function teilModell(id, bande = 'freistaat:corpus') {
     }
     if (i.platz === 'zweit') { const b = LINKS_BILD[i.bild] || i.bild; if (EINZEL[i.id]) return EINZEL[i.id](m); return SCHILD[b] ? SCHILD[b](m) : WAFFE[b] ? WAFFE[b](m) : null; }
     if (EINZEL[i.id]) return EINZEL[i.id](m);
+    const ersatz = { leder: 'ledermantel' }[i.bild] || i.bild;
+    if (EINZEL[ersatz]) return EINZEL[ersatz](m);
   } catch (e) { console.warn('[Wisp] Teil nicht baubar', id, e); }
   return null;
 }
