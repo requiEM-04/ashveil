@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.2';
-import * as server from './server.js?v=2.5.2';
-import { Buehne } from './zeichnen.js?v=2.5.2';
-import { UNTER } from './welt.js?v=2.5.2';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.2';
-import { laden, Speicher } from './speicher.js?v=2.5.2';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.2';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.2';
-import * as Lager from './lager.js?v=2.5.2';
-import * as Kampf from './kampfui.js?v=2.5.2';
-import { weltZeigen } from './lore.js?v=2.5.2';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.2';
+import { VERSION } from './config.js?v=2.5.3';
+import * as server from './server.js?v=2.5.3';
+import { Buehne } from './zeichnen.js?v=2.5.3';
+import { UNTER } from './welt.js?v=2.5.3';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.3';
+import { laden, Speicher } from './speicher.js?v=2.5.3';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.3';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.3';
+import * as Lager from './lager.js?v=2.5.3';
+import * as Kampf from './kampfui.js?v=2.5.3';
+import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.3';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.3';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -87,6 +87,9 @@ function zeige(name) {
   document.querySelector('.ueber').style.visibility = dreiD ? '' : 'hidden';
   if (deck) document.documentElement.style.removeProperty('--rubrik');
   if (name === 'menue') menueMalen(); else if (name === 'start') einpassen();
+  if (name !== 'welt') weltVerlassen();
+  // Die Weltkarte ist groß: im Menü nach kurzer Ruhe schon im Hintergrund laden
+  if (name === 'menue') setTimeout(() => { if (schirm === 'menue') weltVorladen(); }, 2500);
   buehne.kino(false);
   if (!dreiD && Kampf.aktiv()) Kampf.beenden();
   randSetzen();
@@ -374,6 +377,13 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.3', datum: '03.12.2026', punkte: [
+    ['Die Welt als Block', 'Im Niemandsland liegt jetzt eine echte 3D-Karte von Iberien bis Indien, wie ein Stück Erde aus dem Boden geschnitten. Ziehen dreht sie, das Mausrad zoomt, ein Klick auf einen Ort fliegt leicht heran.'],
+    ['Die Chronik', 'Unter der Karte läuft die Zeitleiste vom ersten Riss bis zur dritten Wacht in fester Reihenfolge. Jeder Eintrag zeigt seine Orte auf der Karte und erzählt rechts, was dort geschah. Mit den Pfeiltasten blätterst du weiter.'],
+    ['Mächte und Feldzug', 'Ein Klick auf eine der vier Mächte zeigt ihre Geschichte, ihre Regel im Spiel und ihre Banden. Siechenmauer und Marschstraße lassen sich ein- und ausblenden.'],
+    ['Vorläufige Orte', 'Orte, deren genaue Lage noch nicht feststeht, haben einen gestrichelten Rahmen und einen Hinweis in der Tafel.'],
+    ['Schnell da', 'Die Karte lädt im Hintergrund, während du im Menü bist, und zeichnet nur, solange du sie ansiehst.'],
+  ] },
   { version: '2.5.2', datum: '03.12.2026', punkte: [
     ['Ziehen, das einrastet', 'Ziehst du ein Teil aus dem Inventar, hängt es groß am Mauszeiger. Der passende Platz an der Figur leuchtet auf, und sobald du über die Figur oder den Platz fährst, rastet das Teil dort ein. Loslassen legt es an.'],
     ['Kein Flackern mehr', 'Der Platz hinter dem gezogenen Teil springt nicht mehr über den ganzen Bildschirm. Wer daneben loslässt, sieht das Teil zurück an seinen Platz fliegen.'],

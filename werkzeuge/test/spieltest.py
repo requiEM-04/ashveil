@@ -63,9 +63,11 @@ async def main():
         await pg.screenshot(path=f'{BILDER}/wisp_menue.png')
 
         # ---------- Die Welt ----------
-        await pg.click('#m-welt'); await pg.wait_for_timeout(400)
-        pruefe(await pg.locator('.marke').count() >= 8, 'Karte des Niemandslands mit Orten')
-        await pg.click('.marke[data-ort="haeretiker"]')
+        await pg.click('#m-welt')
+        await pg.wait_for_function("document.querySelector('#w-laden').hidden && document.querySelector('#w-strahl .eintrag')", timeout=90000)
+        pruefe(await pg.locator('#w-schilder .marke').count() >= 15, 'Weltkarte als Block mit Orten')
+        pruefe(await pg.locator('#w-strahl .eintrag').count() >= 10, 'Zeitleiste der Chronik unter der Karte')
+        await pg.evaluate("document.querySelector('#w-schilder .marke[data-id=macht_haeretiker]').click()"); await pg.wait_for_timeout(300)
         pruefe('Häretiker' in await pg.inner_text('#welt-text') and 'Beelzebub' in await pg.inner_text('#welt-text'), 'Ort antippen zeigt die Rubrik mit ihren Banden')
         await pg.click('#w-zurueck')
 
