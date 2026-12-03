@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.1';
-import * as server from './server.js?v=2.5.1';
-import { Buehne } from './zeichnen.js?v=2.5.1';
-import { UNTER } from './welt.js?v=2.5.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.1';
-import { laden, Speicher } from './speicher.js?v=2.5.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.1';
-import * as Lager from './lager.js?v=2.5.1';
-import * as Kampf from './kampfui.js?v=2.5.1';
-import { weltZeigen } from './lore.js?v=2.5.1';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.1';
+import { VERSION } from './config.js?v=2.5.2';
+import * as server from './server.js?v=2.5.2';
+import { Buehne } from './zeichnen.js?v=2.5.2';
+import { UNTER } from './welt.js?v=2.5.2';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.2';
+import { laden, Speicher } from './speicher.js?v=2.5.2';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.2';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.2';
+import * as Lager from './lager.js?v=2.5.2';
+import * as Kampf from './kampfui.js?v=2.5.2';
+import { weltZeigen } from './lore.js?v=2.5.2';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.2';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -374,6 +374,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.2', datum: '03.12.2026', punkte: [
+    ['Ziehen, das einrastet', 'Ziehst du ein Teil aus dem Inventar, hängt es groß am Mauszeiger. Der passende Platz an der Figur leuchtet auf, und sobald du über die Figur oder den Platz fährst, rastet das Teil dort ein. Loslassen legt es an.'],
+    ['Kein Flackern mehr', 'Der Platz hinter dem gezogenen Teil springt nicht mehr über den ganzen Bildschirm. Wer daneben loslässt, sieht das Teil zurück an seinen Platz fliegen.'],
+    ['Zurück ins Inventar und verkaufen', 'Getragene Teile ziehst du genauso zurück ins Inventar, und auf „Zum Verkaufen hierher ziehen“ werden Teile aus dem Inventar verkauft. Ein einfacher Klick wählt weiter aus.'],
+  ] },
   { version: '2.5.1', datum: '03.12.2026', punkte: [
     ['Aufgeräumte Einstellungen', 'Die Einstellungen sind in Darstellung, Gefecht, Konto und Spiel gegliedert. Unter jedem Punkt steht kurz, was er bewirkt.'],
     ['Aufgeben im Pausenmenü', '„Feldzug aufgeben“ steht jetzt im Pausenmenü (Esc) ganz unten und fragt vorher nach. In den Einstellungen gibt es den Knopf nicht mehr.'],
