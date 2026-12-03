@@ -1,11 +1,11 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.1';
-import * as F from './feldzug.js?v=2.5.1';
-import { werteVon, KARTEN } from './regeln.js?v=2.5.1';
-import { textPruefen } from './filter.js?v=2.5.1';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.5.1';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.1';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.1';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.2';
+import * as F from './feldzug.js?v=2.5.2';
+import { werteVon, KARTEN } from './regeln.js?v=2.5.2';
+import { textPruefen } from './filter.js?v=2.5.2';
+import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.5.2';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.2';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.2';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -219,7 +219,7 @@ function puppeMalen() {
   const platz = p => {
     const it = m.ausr[p], i = it && AUSRUESTUNG[it];
     const ziel = wahlPlatz === p && F.passtZusammen(m, p, wahlItem) && !AUSRUESTUNG[it]?.fest;
-    return `<button class="platz${ziel ? ' ziel' : ''}${it ? '' : ' frei'}" data-platz="${p}" title="${esc(i ? `${i.name}: ${itemText(it)}${i.fest ? '' : ' (antippen zum Ablegen)'}` : `${platzName(p)}: noch leer. Antippen zeigt beim Händler, was hier passt.`)}" ${i && !i.fest ? 'draggable="true"' : ''}>${fach(it, '', p)}<small>${esc(i ? i.name : platzName(p))}</small></button>`;
+    return `<button class="platz${ziel ? ' ziel' : ''}${it ? '' : ' frei'}" data-platz="${p}" title="${esc(i ? `${i.name}: ${itemText(it)}${i.fest ? '' : ' (antippen zum Ablegen)'}` : `${platzName(p)}: noch leer. Antippen zeigt beim Händler, was hier passt.`)}">${fach(it, '', p)}<small>${esc(i ? i.name : platzName(p))}</small></button>`;
   };
   links.innerHTML = LINKS.map(platz).join(''); rechts.innerHTML = RECHTS.map(platz).join('');
   document.querySelectorAll('#l-puppe .platz').forEach(b => {
@@ -230,15 +230,89 @@ function puppeMalen() {
       // Leerer Platz: der Händler zeigt gleich, was hier hineinpasst
       if (!m.ausr[p]) { reiter = 'laden'; filter = p; handelMalen(); $('l-handel').scrollTop = 0; $('l-handel').classList.remove('aufleuchten'); void $('l-handel').offsetWidth; $('l-handel').classList.add('aufleuchten'); }
     };
-    b.ondragstart = e => { e.dataTransfer.setData('text/wisp', 'platz:' + p); e.dataTransfer.effectAllowed = 'move'; };
-    b.ondragover = e => { const art = ziehArt; if (art && art.startsWith('inv:') && AUSRUESTUNG[zz.truhe[+art.slice(4)]]?.platz === p) { e.preventDefault(); b.classList.add('ueber'); } };
-    b.ondragleave = () => b.classList.remove('ueber');
-    b.ondrop = e => { e.preventDefault(); b.classList.remove('ueber'); const d = e.dataTransfer.getData('text/wisp'); if (d.startsWith('inv:')) anlegenAusInventar(+d.slice(4), b); };
+    if (m.ausr[p] && !AUSRUESTUNG[m.ausr[p]]?.fest) b.onpointerdown = e => ziehenStart(e, 'platz', p, b);
   });
 }
-let ziehArt = null;
-addEventListener('dragstart', e => { ziehArt = e.target?.closest?.('[data-inv]') ? 'inv:' + e.target.closest('[data-inv]').dataset.inv : e.target?.closest?.('.platz') ? 'platz:' + e.target.closest('.platz').dataset.platz : null; });
-addEventListener('dragend', () => { ziehArt = null; });
+
+// ---------- Ziehen mit der Maus ----------
+// Das Teil hängt als Bild am Zeiger. Passende Ziele leuchten auf, über einem Platz rastet das Bild ein,
+// beim Loslassen wird angelegt, abgelegt oder verkauft. Daneben losgelassen fliegt es zurück.
+let zug = null, klickSperre = false;
+function ziehenStart(e, art, wert, quelle) {
+  if (e.button !== 0 || e.pointerType === 'touch') return;
+  const zz = z(), it = art === 'inv' ? zz.truhe[wert] : jetzigerKaempfer()?.ausr[wert];
+  if (it) zug = { art, wert, it, quelle, x0: e.clientX, y0: e.clientY, aktiv: false, ziel: null };
+}
+function zugBeginnen() {
+  const zz = z(), m = jetzigerKaempfer(), x = AUSRUESTUNG[zug.it];
+  const f = zug.quelle.querySelector('.fach'), r = f.getBoundingClientRect();
+  zug.groesse = Math.max(56, Math.min(84, r.width));
+  zug.bild = f.cloneNode(true); zug.bild.classList.remove('an', 'neu'); zug.bild.querySelector('.anzahl')?.remove();
+  zug.bild.classList.add('zieh-bild'); Object.assign(zug.bild.style, { width: zug.groesse + 'px', height: zug.groesse + 'px' });
+  document.body.appendChild(zug.bild);
+  zug.quelle.classList.add('wird-gezogen'); document.body.classList.add('zieht');
+  // Mögliche Ziele zeigen
+  zug.ziele = [];
+  if (zug.art === 'inv') {
+    const platz = document.querySelector(`#l-puppe .platz[data-platz="${x.platz}"]`);
+    zug.passt = !!m && darfTragen(zug.it, zz.ober, zz.unter) && F.passtZusammen(m, x.platz, zug.it) && !AUSRUESTUNG[m.ausr[x.platz]]?.fest;
+    if (platz) { zug.platzEl = platz; platz.classList.add(zug.passt ? 'ziel-moeglich' : 'ziel-nein'); zug.ziele.push(platz); }
+    $('l-verkauf').classList.add('ziel-moeglich'); zug.ziele.push($('l-verkauf'));
+  } else {
+    $('l-inventar').closest('.inventar').classList.add('ziel-moeglich'); zug.ziele.push($('l-inventar').closest('.inventar'));
+  }
+  zug.aktiv = true;
+}
+function zugZiel(x, y) {
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  if (zug.art === 'inv') {
+    if (el.closest('#l-verkauf')) return $('l-verkauf');
+    // Auf den passenden Platz oder irgendwo auf die Figur: das Teil kommt an seinen Platz
+    if (zug.platzEl && (el.closest('.platz') === zug.platzEl || (el.closest('.figur-tafel') && !el.closest('.platz')))) return zug.platzEl;
+    return null;
+  }
+  return el.closest('.inventar');
+}
+function zugBewegen(x, y) {
+  const ziel = zugZiel(x, y);
+  if (ziel !== zug.ziel) { zug.ziel?.classList.remove('zieh-ueber'); ziel?.classList.add('zieh-ueber'); zug.ziel = ziel; }
+  const g = zug.groesse;
+  // Über einem Platz rastet das Bild in dessen Fach ein, sonst hängt es mittig am Zeiger
+  const fachZiel = ziel?.classList.contains('platz') ? ziel.querySelector('.fach').getBoundingClientRect() : null;
+  zug.bild.classList.toggle('rastet', !!fachZiel);
+  const px = fachZiel ? fachZiel.left + fachZiel.width / 2 : x, py = fachZiel ? fachZiel.top + fachZiel.height / 2 : y;
+  zug.bild.style.transform = `translate(${px - g / 2}px, ${py - g / 2}px)${fachZiel ? ` scale(${(fachZiel.width / g).toFixed(3)})` : ' scale(1.08) rotate(-4deg)'}`;
+}
+function zugAufraeumen(z0) {
+  for (const el of z0.ziele || []) el.classList.remove('ziel-moeglich', 'ziel-nein', 'zieh-ueber');
+  z0.quelle.classList.remove('wird-gezogen'); document.body.classList.remove('zieht');
+}
+async function zugEnde(z0) {
+  const von = z0.bild.getBoundingClientRect();
+  zugAufraeumen(z0);
+  klickSperre = true; setTimeout(() => { klickSperre = false; }, 0);
+  if (!z0.ziel) {
+    // Daneben: zurück an den Ausgangsplatz
+    const r = z0.quelle.querySelector('.fach')?.getBoundingClientRect() || von, g = z0.groesse;
+    z0.bild.classList.add('zurueck'); z0.bild.style.transform = `translate(${r.left + r.width / 2 - g / 2}px, ${r.top + r.height / 2 - g / 2}px) scale(${(r.width / g).toFixed(3)})`;
+    setTimeout(() => z0.bild.remove(), 200);
+    return;
+  }
+  z0.bild.remove();
+  if (z0.art === 'inv' && z0.ziel.id === 'l-verkauf') verkaufenMitFlug(z0.wert, von);
+  else if (z0.art === 'inv') anlegenAusInventar(z0.wert, z0.ziel, von);
+  else ablegenMitFlug(z0.wert, z0.quelle, von);
+}
+addEventListener('pointermove', e => {
+  if (!zug) return;
+  if (!zug.aktiv) { if (Math.hypot(e.clientX - zug.x0, e.clientY - zug.y0) < 6) return; zugBeginnen(); }
+  zugBewegen(e.clientX, e.clientY);
+});
+addEventListener('pointerup', () => { if (!zug) return; const z0 = zug; zug = null; if (z0.aktiv) zugEnde(z0); });
+addEventListener('pointercancel', () => { if (!zug) return; const z0 = zug; zug = null; if (z0.aktiv) { zugAufraeumen(z0); z0.bild.remove(); } });
+addEventListener('click', e => { if (klickSperre) { klickSperre = false; e.stopPropagation(); e.preventDefault(); } }, true);
+// Bilder im Lager nicht vom Browser ziehen lassen (das ergab nur ein kleines Geisterbild)
+$('s-lager').addEventListener('dragstart', e => e.preventDefault());
 
 function infoMalen() {
   const zz = z(), m = jetzigerKaempfer(), box = $('l-info');
@@ -305,7 +379,7 @@ function inventarMalen(neuIdx = null) {
   zz.truhe.forEach((it, i) => { if (!gruppen.has(it)) gruppen.set(it, []); gruppen.get(it).push(i); });
   $('l-inv-zahl').textContent = zz.truhe.length ? `${zz.truhe.length} ${zz.truhe.length === 1 ? 'Teil' : 'Teile'}` : '';
   const neuId = neuIdx != null ? zz.truhe[neuIdx] : null;
-  let html = [...gruppen].map(([it, idx]) => `<button class="fach-knopf" data-inv="${idx[0]}" draggable="true" title="${esc(AUSRUESTUNG[it].name + ': ' + itemText(it))}" style="background:none;border:0;padding:0;cursor:pointer">${fach(it, (invWahl != null && zz.truhe[invWahl] === it ? 'an ' : '') + (it === neuId ? 'neu' : ''))}${idx.length > 1 ? '' : ''}</button>`).join('');
+  let html = [...gruppen].map(([it, idx]) => `<button class="fach-knopf" data-inv="${idx[0]}" title="${esc(AUSRUESTUNG[it].name + ': ' + itemText(it))}" style="background:none;border:0;padding:0;cursor:pointer">${fach(it, (invWahl != null && zz.truhe[invWahl] === it ? 'an ' : '') + (it === neuId ? 'neu' : ''))}${idx.length > 1 ? '' : ''}</button>`).join('');
   // Leere Fächer füllen die ganze Spalte: vorher ausrechnen, wie viele Reihen hineinpassen
   const fuellen = Math.max(0, invPlaetze(box, gruppen.size) - gruppen.size);
   html += '<span class="fach leer"></span>'.repeat(fuellen);
@@ -313,7 +387,7 @@ function inventarMalen(neuIdx = null) {
   [...gruppen].forEach(([it, idx], n) => { if (idx.length > 1) { const f = box.children[n].querySelector('.fach'); f.insertAdjacentHTML('beforeend', `<span class="anzahl">${idx.length}×</span>`); } });
   box.querySelectorAll('[data-inv]').forEach(b => {
     b.onclick = () => { const i = +b.dataset.inv; invWahl = invWahl != null && zz.truhe[invWahl] === zz.truhe[i] ? null : i; inventarMalen(); puppeMalen(); };
-    b.ondragstart = e => { e.dataTransfer.setData('text/wisp', 'inv:' + b.dataset.inv); e.dataTransfer.effectAllowed = 'move'; };
+    b.onpointerdown = e => ziehenStart(e, 'inv', +b.dataset.inv, b);
   });
   // Auswahl unter dem Raster
   const wahl = $('l-inv-wahl'), it = invWahl != null ? zz.truhe[invWahl] : null, m = jetzigerKaempfer();
@@ -326,14 +400,8 @@ function inventarMalen(neuIdx = null) {
     if ($('inv-anlegen')) $('inv-anlegen').onclick = () => anlegenAusInventar(invWahl, document.querySelector(`#l-puppe .platz[data-platz="${x.platz}"]`));
     $('inv-verkaufen').onclick = () => verkaufenMitFlug(invWahl);
   }
-  const zone = $('l-verkauf');
-  zone.ondragover = e => { if (ziehArt && ziehArt.startsWith('inv:')) { e.preventDefault(); zone.classList.add('ueber'); } };
-  zone.ondragleave = () => zone.classList.remove('ueber');
-  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('ueber'); const d = e.dataTransfer.getData('text/wisp'); if (d.startsWith('inv:')) verkaufenMitFlug(+d.slice(4)); };
-  box.ondragover = e => { if (ziehArt && ziehArt.startsWith('platz:')) e.preventDefault(); };
-  box.ondrop = e => { e.preventDefault(); const d = e.dataTransfer.getData('text/wisp'); if (d.startsWith('platz:')) ablegenMitFlug(d.slice(6), document.querySelector(`#l-puppe .platz[data-platz="${d.slice(6)}"]`)); };
 }
-async function anlegenAusInventar(index, zielEl) {
+async function anlegenAusInventar(index, zielEl, vonRect = null) {
   const zz = z(), m = jetzigerKaempfer(), it = zz.truhe[index];
   if (!m || !it) return;
   const quelle = document.querySelector(`#l-inventar [data-inv="${index}"]`) || $('l-inventar');
@@ -341,17 +409,17 @@ async function anlegenAusInventar(index, zielEl) {
   const r = F.anlegen(zz, m.uid, it, index);
   if (!r.ok) { toast(r.grund, true); return; }
   invWahl = null; sichern();
-  const von = quelle.getBoundingClientRect();
+  const von = vonRect || quelle.getBoundingClientRect();
   const geist = document.createElement('div'); Object.assign(geist.style, { position: 'fixed', left: von.left + 'px', top: von.top + 'px', width: von.width + 'px', height: von.height + 'px' }); document.body.appendChild(geist);
   lagerMalen();
   await fliegen(geist, document.querySelector(`#l-puppe .platz[data-platz="${AUSRUESTUNG[it].platz}"] .fach`) || zielEl, teilBild(it));
   geist.remove();
   bericht(`${AUSRUESTUNG[it].name} angelegt`, `${m.name} trägt es jetzt.${alt ? ` ${AUSRUESTUNG[alt].name} liegt im Inventar.` : ''}`);
 }
-async function ablegenMitFlug(platz, vonEl) {
+async function ablegenMitFlug(platz, vonEl, vonRect = null) {
   const zz = z(), m = jetzigerKaempfer(), it = m?.ausr[platz];
   if (!it) return;
-  const von = (vonEl?.querySelector('.fach') || vonEl).getBoundingClientRect();
+  const von = vonRect || (vonEl?.querySelector('.fach') || vonEl).getBoundingClientRect();
   if (!F.ablegen(zz, m.uid, platz)) return;
   sichern();
   const geist = document.createElement('div'); Object.assign(geist.style, { position: 'fixed', left: von.left + 'px', top: von.top + 'px', width: von.width + 'px', height: von.height + 'px' }); document.body.appendChild(geist);
@@ -360,10 +428,10 @@ async function ablegenMitFlug(platz, vonEl) {
   geist.remove();
   bericht(`${AUSRUESTUNG[it].name} abgelegt`, 'Es liegt jetzt im Inventar.');
 }
-async function verkaufenMitFlug(index) {
+async function verkaufenMitFlug(index, vonRect = null) {
   const zz = z(), it = zz.truhe[index]; if (!it) return;
   const wert = F.verkaufsWert(it).taler, quelle = document.querySelector(`#l-inventar [data-inv="${index}"]`);
-  const von = quelle ? quelle.getBoundingClientRect() : null;
+  const von = vonRect || (quelle ? quelle.getBoundingClientRect() : null);
   F.verkaufen(zz, index); invWahl = null; sichern();
   const geist = document.createElement('div'); if (von) { Object.assign(geist.style, { position: 'fixed', left: von.left + 'px', top: von.top + 'px', width: von.width + 'px', height: von.height + 'px' }); document.body.appendChild(geist); }
   lagerMalen();

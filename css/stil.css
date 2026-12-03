@@ -467,7 +467,22 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 .inv-wahl b { font-weight: 600; }
 .inv-wahl p { color: var(--lehm); font-size: .86em; }
 .verkauf-zone { border: 1px dashed var(--kante); border-radius: var(--r-klein); background: rgba(0, 0, 0, .12); padding: 10px; text-align: center; color: var(--moder); font-size: .86em; transition: background .15s, color .15s, border-color .15s; }
-.verkauf-zone.ueber { background: rgba(191, 161, 104, .14); color: var(--messing); border-color: var(--messing); }
+.verkauf-zone.ziel-moeglich { border-color: rgba(191, 161, 104, .45); color: var(--lehm); }
+.verkauf-zone.zieh-ueber { background: rgba(191, 161, 104, .14); color: var(--messing); border-color: var(--messing); }
+/* Ziehen mit der Maus */
+.zieh-bild { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; margin: 0; cursor: grabbing;
+  border-color: rgba(205, 214, 156, .55); box-shadow: 0 14px 30px -6px rgba(0, 0, 0, .75), 0 0 22px -6px rgba(205, 214, 156, .35); will-change: transform; transition: none; }
+.zieh-bild.rastet { transition: transform .12s ease-out; }
+.zieh-bild.zurueck { transition: transform .2s ease-in, opacity .2s ease-in; opacity: 0; }
+body.zieht, body.zieht * { cursor: grabbing !important; }
+.wird-gezogen .fach { opacity: .28; border-style: dashed; }
+.platz.ziel-moeglich .fach { border-color: rgba(205, 214, 156, .55); box-shadow: inset 0 0 14px rgba(205, 214, 156, .12), 0 0 16px rgba(205, 214, 156, .2); }
+.platz.ziel-moeglich.zieh-ueber .fach { border-color: var(--irrlicht); background: rgba(205, 214, 156, .14); box-shadow: inset 0 0 18px rgba(205, 214, 156, .2), 0 0 24px rgba(205, 214, 156, .4); }
+.platz.ziel-nein .fach { border-color: rgba(176, 87, 74, .55); }
+.platz.ziel-nein.zieh-ueber .fach { border-color: var(--feind); background: rgba(176, 87, 74, .12); }
+.inventar.ziel-moeglich .inv-raster { outline: 1px dashed rgba(205, 214, 156, .3); outline-offset: 2px; }
+.inventar.zieh-ueber .inv-raster { outline: 1px solid rgba(205, 214, 156, .6); background: rgba(205, 214, 156, .04); }
+body.zieht .fach:hover { border-color: var(--kante); }
 /* Figur mit Ausrüstungsplätzen */
 .figur-tafel { position: relative; display: grid; grid-template-columns: minmax(360px, 1.35fr) minmax(0, 1fr); gap: 14px; padding: 14px; min-height: 0; overflow: hidden; }
 /* Die Vitrine liegt unter der ganzen Tafel: der Schatten der Figur läuft hinter dem Text weiter, statt an einer Kante abzubrechen */
@@ -484,7 +499,6 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 .platz small { color: var(--moder); font-size: .72em; text-align: center; line-height: 1.15; }
 .platz .fach.leer svg { width: 34%; height: 34%; color: rgba(222, 215, 196, .18); }
 .platz.ziel .fach { border-color: rgba(205, 214, 156, .7); box-shadow: 0 0 18px rgba(205, 214, 156, .3); animation: atmen 1.2s infinite; }
-.platz.ueber .fach { background: rgba(205, 214, 156, .16); }
 .platz.frei:hover .fach { border-color: rgba(205, 214, 156, .4); box-shadow: inset 0 0 14px rgba(205, 214, 156, .1); }
 .platz.frei:hover .fach.leer svg { color: rgba(205, 214, 156, .6); }
 .platz.frei:hover small { color: var(--lehm); }
