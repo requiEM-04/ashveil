@@ -1,7 +1,7 @@
 // Ruf und Aufträge: Hier gibt es die Blutsteine.
 // Ruf ist der Fortschritt im Profil über alle Feldzüge hinweg: jede Stufe bringt Blutsteine, jede fünfte ist ein Meilenstein mit Titel.
 // Aufträge gelten für einen Akt im Feldzug; wer sie erfüllt, bekommt Blutsteine und Ruf.
-import { zufall } from './hex.js?v=2.4.1';
+import { zufall } from './hex.js?v=2.4.2';
 
 // ---------- Ruf ----------
 export const TITEL = {

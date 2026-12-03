@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.4.1">
+  <link rel="stylesheet" href="css/stil.css?v=2.4.2">
 </head>
 <body>
   <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
@@ -109,9 +109,9 @@
         <p>Wer den Irrlichtern folgt, kommt in einem anderen Jahrhundert heraus.</p>
       </aside>
 
-      <p class="deck-leiste">
+      <p class="deck-leiste deck-patch-start">
         <span class="deck-version" data-version></span>
-        <button class="textknopf" data-neues>Neu in dieser Version</button>
+        <button class="textknopf" data-neues>Patchnotes</button>
       </p>
     </div>
   </section>
@@ -127,7 +127,7 @@
       </header>
 
       <nav class="befehle" aria-label="Hauptmenü">
-        <button class="befehl weiter-karte" id="m-weiter" aria-keyshortcuts="W">
+        <button class="befehl weiter-karte" id="m-weiter">
           <span class="wk-text">
             <small class="wk-auge" id="m-weiter-auge">Laufender Feldzug</small>
             <b>Weiterspielen</b>
@@ -135,7 +135,6 @@
             <span class="wk-akte" id="m-weiter-akte" aria-hidden="true"></span>
           </span>
           <svg class="wk-pfeil" aria-hidden="true"><use href="#i-pfeil"/></svg>
-          <kbd class="kuerzel" aria-hidden="true">W</kbd>
         </button>
         <button class="befehl weiter-karte erster" id="m-erster" aria-keyshortcuts="N" hidden>
           <span class="wk-text">
@@ -157,13 +156,9 @@
 
       <footer class="deck-fuss">
         <button class="ruf-plakette" id="m-ruf" aria-label="Ruf und Meilensteine"></button>
+        <p class="deck-patch"><span class="deck-version" data-version></span><button class="textknopf" id="m-neues" data-neues>Patchnotes</button></p>
       </footer>
 
-      <p class="deck-leiste">
-        <span class="tastenhilfe"><b>↑ ↓</b> wählen <b>Enter</b> öffnen <b>Esc</b> Einstellungen</span>
-        <span class="deck-version" data-version></span>
-        <button class="textknopf" id="m-neues" data-neues>Neu in dieser Version</button>
-      </p>
     </div>
   </section>
 
@@ -301,7 +296,7 @@
   <dialog id="d-blut" class="dialog blut-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.4.1"></script>
-  <script type="module" src="js/app.js?v=2.4.1"></script>
+  <script src="vendor/supabase.js?v=2.4.2"></script>
+  <script type="module" src="js/app.js?v=2.4.2"></script>
 </body>
 </html>
