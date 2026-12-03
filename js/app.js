@@ -79,29 +79,29 @@ function zeige(name) {
   schirm = name;
   if (name !== 'start' && name !== 'menue') falleSetzen();
   for (const s of SCHIRME) $('s-' + s).hidden = s !== name;
-  const deck = name === 'start' || name === 'menue', dreiD = deck || name === 'gefecht';
+  // Anmelden und Menü liegen auf dem Kartentisch (CSS), das 3D-Feld läuft nur im Gefecht
+  const deck = name === 'start' || name === 'menue', dreiD = name === 'gefecht';
   document.body.classList.toggle('deck', deck);
   document.body.classList.toggle('gefecht', name === 'gefecht');
   $('welt').style.visibility = dreiD ? '' : 'hidden';
   document.querySelector('.ueber').style.visibility = dreiD ? '' : 'hidden';
   if (deck) document.documentElement.style.removeProperty('--rubrik');
   if (name === 'menue') menueMalen();
-  buehne.kino(deck, innerWidth < 760 ? 0 : 0.42);
-  if (deck && (!Kampf.aktiv() || !Kampf.istDemo())) Kampf.demoStarten();
+  buehne.kino(false);
   if (!dreiD && Kampf.aktiv()) Kampf.beenden();
   randSetzen();
 }
 function randSetzen() {
   const b = innerWidth, h = innerHeight, schmal = b < 760;
   if (schirm === 'gefecht') buehne.setzeRand(schmal ? { oben: 70, unten: 150, links: 6, rechts: 6 } : b >= 1100 ? { oben: 74, unten: 118, links: 330, rechts: 24 } : { oben: 74, unten: 130, links: 20, rechts: 20 });
-  else { buehne.setzeRand(schmal ? { oben: h * 0.5, unten: 10, links: 6, rechts: 6 } : { oben: 30, unten: 30, links: b * 0.44, rechts: 20 }); buehne.kino(schirm === 'start' || schirm === 'menue', schmal ? 0 : 0.42); }
+  else buehne.setzeRand(schmal ? { oben: h * 0.5, unten: 10, links: 6, rechts: 6 } : { oben: 30, unten: 30, links: b * 0.44, rechts: 20 });
   Kampf.hud();
 }
 addEventListener('resize', randSetzen);
 
 // ---------- Hauptschleife ----------
 function schleife(ms) {
-  if (schirm === 'start' || schirm === 'menue' || schirm === 'gefecht') Kampf.tick(ms / 1000);
+  if (schirm === 'gefecht') Kampf.tick(ms / 1000);
   requestAnimationFrame(schleife);
 }
 requestAnimationFrame(schleife);
@@ -137,12 +137,34 @@ async function eingeloggt(sp) {
 }
 
 // ---------- Menü ----------
+const LAGE = { lager: 'im Lager', vorbereiten: 'vor dem Gefecht', gefecht: 'mitten im Gefecht', haendler: 'beim Händler', lazarett: 'im Lazarett', ereignis: 'unterwegs', ende: 'am Ende' };
+function roemisch(n) {
+  let s = '';
+  for (const [w, z] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= w) { s += z; n -= w; }
+  return s;
+}
+// "heute gespielt", "gestern gespielt", "vor 3 Tagen gespielt"; ohne Zeitstempel nichts
+function vorWann(iso) {
+  const t = Date.parse(iso || '');
+  if (!t || t < 1e12) return '';
+  const tage = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  return tage <= 0 ? 'heute gespielt' : tage === 1 ? 'gestern gespielt' : tage < 30 ? `vor ${tage} Tagen gespielt` : '';
+}
 function menueMalen() {
-  const z = stand?.feldzug, m = stand?.meta;
+  const z = stand?.feldzug;
   $('m-weiter').hidden = !z;
-  if (z) $('m-weiter-text').textContent = `${UNTER[z.unter].name}, Akt ${z.akt}${z.phase === 'gefecht' ? ', mitten im Gefecht' : ''}. ${z.bande.length} in der Bande.`;
+  $('m-erster').hidden = !!z;   // ohne Spielstand: die Karte "Feldzug beginnen" statt Weiterspielen
+  $('m-neu').hidden = !z;       // ... und "Neuer Feldzug" fällt aus der Liste, weil die Karte dasselbe tut
+  if (z) {
+    const u = UNTER[z.unter], lage = LAGE[z.phase] || 'unterwegs', zuletzt = vorWann(stand.gespeichert), n = z.bande?.length || 0;
+    $('m-weiter').style.setProperty('--banner', `url("${new URL(`bilder/banner/${z.unter}.webp`, document.baseURI).href}")`);  // absolut, sonst löst die Variable relativ zu css/ auf
+    $('m-weiter-auge').innerHTML = 'Laufender Feldzug' + (zuletzt ? `<span class="wk-zuletzt"> · ${zuletzt}</span>` : '');
+    $('m-weiter-text').innerHTML = `<em>${esc(u.name)}</em><span>Akt ${roemisch(z.akt)} · ${lage} · ${n} in der Bande</span>`;
+    $('m-weiter-akte').innerHTML = [1, 2, 3].map(a => `<i class="${a < z.akt ? 'da' : a === z.akt ? 'jetzt' : ''}"></i>`).join('');
+    $('m-weiter').setAttribute('aria-label', `Weiterspielen: ${u.name}, Akt ${z.akt}, ${lage}, ${n} in der Bande`);
+  }
   rufPlakette();
-  setTimeout(() => (z ? $('m-weiter') : $('m-neu')).focus({ preventScroll: true }), 50);
+  setTimeout(() => waehle(z ? $('m-weiter') : $('m-erster')), 50);
 }
 $('m-weiter').onclick = () => Lager.lagerZeigen();
 $('m-neu').onclick = async () => {
@@ -150,21 +172,54 @@ $('m-neu').onclick = async () => {
   stand.feldzug = null; ctx.speichern(true);
   Lager.neuStarten();
 };
+$('m-erster').onclick = () => $('m-neu').click();
 $('m-welt').onclick = () => { zeige('welt'); weltZeigen(); };
 $('m-anleitung').onclick = () => anleitungZeigen();
 $('m-einstellungen2').onclick = () => einstellungenZeigen();
-// Menü mit Pfeiltasten
+// Ein einziger Auswahlzustand: .an folgt Maus und Tastatur, und die Maus setzt auch den Fokus,
+// damit Enter immer den Punkt öffnet, der leuchtet.
+const befehle = () => [...document.querySelectorAll('#s-menue .befehl')].filter(b => !b.hidden);
+function waehle(b) {
+  if (!b || schirm !== 'menue') return;
+  for (const x of document.querySelectorAll('#s-menue .befehl')) x.classList.toggle('an', x === b);
+  if (document.activeElement !== b) b.focus({ preventScroll: true });
+}
+document.querySelectorAll('#s-menue .befehl').forEach(b => {
+  b.addEventListener('mouseenter', () => waehle(b));
+  b.addEventListener('focus', () => waehle(b));
+});
+// Pfeiltasten wählen, W/N/K/R springen direkt zu den Punkten
+const KUERZEL = { w: 'm-weiter', n: 'm-neu', k: 'm-welt', r: 'm-anleitung' };
 addEventListener('keydown', e => {
-  if (schirm !== 'menue' || document.querySelector('dialog[open]') || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
-  const liste = [...document.querySelectorAll('.befehl')].filter(b => !b.hidden), i = liste.indexOf(document.activeElement);
-  e.preventDefault();
-  liste[(i + (e.key === 'ArrowDown' ? 1 : -1) + liste.length) % liste.length].focus();
+  if (schirm !== 'menue' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const liste = befehle(), i = liste.indexOf(document.activeElement);
+    e.preventDefault();
+    waehle(liste[(i + (e.key === 'ArrowDown' ? 1 : -1) + liste.length) % liste.length]);
+    return;
+  }
+  let b = $(KUERZEL[e.key.toLowerCase()]);
+  if (b?.hidden && b.id === 'm-neu') b = $('m-erster');
+  if (b && !b.hidden) { e.preventDefault(); waehle(b); b.click(); }
 });
 $('m-ruf').onclick = () => rufZeigen();
 function rufPlakette() {
-  const r = rufVon(stand.meta), anteil = r.stufe >= MAX_STUFE ? 100 : Math.round(r.xp / rufBedarf(r.stufe) * 100);
-  $('m-ruf').innerHTML = `<span class="ruf-siegel">${r.stufe}</span><b>${esc(titelVon(r.stufe))}<small>Ruf-Stufe ${r.stufe}</small></b><span class="ruf-balken"><i style="width:${anteil}%"></i></span>`;
+  const r = rufVon(stand.meta), bedarf = rufBedarf(r.stufe), oben = r.stufe >= MAX_STUFE;
+  const anteil = oben ? 100 : Math.round(r.xp / bedarf * 100), ziffer = roemisch(r.stufe);
+  const naechst = titelAb(r.stufe);
+  $('m-ruf').innerHTML = `<span class="ruf-siegel" style="font-size:${[0, 1.45, 1.3, 1.1, .95, .8, .7][ziffer.length] || .7}em">${ziffer}</span>`
+    + `<b>${esc(titelVon(r.stufe))}<small>Ruf-Stufe ${r.stufe}</small></b>`
+    + `<span class="ruf-balken"><i style="width:${anteil}%"></i></span>`
+    + `<span class="ruf-rest"><span>${oben ? 'Die höchste Stufe' : `noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}`}</span>${naechst ? `<span>${esc(titelVon(naechst))} ab Stufe ${naechst}</span>` : ''}</span>`;
 }
+// Ab welcher Stufe der nächste Titel kommt (oder null)
+function titelAb(stufe) {
+  for (let s = stufe + 1; s <= MAX_STUFE; s++) if (titelVon(s) !== titelVon(stufe)) return s;
+  return null;
+}
+// Version und "Neu in dieser Version" auf dem Deckblatt
+document.querySelectorAll('[data-version]').forEach(x => x.textContent = 'Version ' + VERSION);
+document.querySelectorAll('[data-neues]').forEach(k => k.onclick = () => neuesZeigen());
 function rufZeigen() {
   const r = rufVon(stand.meta), d = $('d-ruf'), z = stand.feldzug, bedarf = rufBedarf(r.stufe);
   const anteil = r.stufe >= MAX_STUFE ? 1 : r.xp / bedarf, fortschritt = (r.stufe - 1 + anteil) / (MAX_STUFE - 1);
@@ -268,6 +323,8 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Ein ruhiges Hauptmenü', 'Hinter dem Menü liegt jetzt die Karte des Niemandslands, und das Licht des Schlunds leuchtet durch den Nebel. Weiterspielen zeigt das Banner deiner Bande, Akt und Lage. Mit W, N, K und R springst du direkt zu den Menüpunkten.'],
+  ['Eckige Oberfläche', 'Tafeln, Knöpfe und Felder haben keine runden Ecken mehr. Statt harter Rahmen tragen sie feine Lichtkanten.'],
   ['Gefecht übersichtlicher', 'Figuren lassen sich am ganzen Körper anwählen, die gewählte trägt einen hellen Ring und einen Pfeil. Die Karte lässt sich drehen, schieben und zoomen. Ein Klick auf ein Feld erklärt Gelände, Deckung und Gas, jeder Knopf sagt, was er tut, und links stehen alle Züge der Figur mit Würfeln und Schaden.'],
   ['Rennen neu', 'Rennen reicht doppelt so weit wie Laufen, ist aber der ganze Zug. Wer aus dem Nahkampf wegrennt, kassiert keinen Hieb.'],
   ['Hinweise im ersten Gefecht', 'Im ersten Gefecht erklären kurze Hinweise Aufstellung, Auftrag, Gelände und Angriff. In den Einstellungen lassen sie sich ab- und wieder anschalten.'],
@@ -279,7 +336,6 @@ const NEUES = [
   ['Anwerben mit Überblick', 'Beim Anwerben siehst du, welche Rollen deine Bande schon hat und welche noch fehlen. Der erste Kämpfer kommt ohne Ausrüstungsvorschlag, die kaufst du im Lager.'],
   ['Figuren', 'Gasmasken sitzen jetzt am Gesicht, mit Augengläsern, Filter und Riemen. Mäntel und Umhänge liegen am Körper an, Klemmbretter und Bücher stecken unter dem Arm, Spitzhacken und Äxte hängen in Ruhe nach unten, und Ruß sitzt auf der Haut.'],
   ['Zurück und Esc', 'Die Zurück-Taste des Browsers und der Maus geht jetzt einen Schritt im Spiel zurück oder schließt das offene Fenster. Esc öffnet die Einstellungen, im Feldzug und im Kampf das Pausenmenü.'],
-  ['Ruhigeres Hauptmenü', 'Die Menüpunkte sind kleiner und mittig, die Ruf-Stufe steht darunter. Konto, Abmelden und diese Liste findest du jetzt in den Einstellungen.'],
   ['Figuren nachgebessert', 'Kreuzriemen liegen eng am Körper, Narben und Nähte sitzen auf der Haut statt in der Luft, und die Kittel fallen sauber vor die Beine.'],
   ['Frontlinie', 'Normale Gefechte drehen sich jetzt um die Front: drei Abschnitte, und wer am Rundenende an der Front stärker ist, schiebt sie vor. Das Gebiet ist eingefärbt, die Grenze sieht man auf dem Feld. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt.'],
   ['Ruf und Meilensteine', 'Im Hauptmenü steht jetzt deine Ruf-Stufe. Ruf gibt es für jedes Gefecht, jede Stufe bringt Blutsteine, jede fünfte einen Titel.'],
@@ -369,7 +425,7 @@ setInterval(async () => {
 
 // ---------- Start ----------
 (async () => {
-  if (!server.online()) { $('offline-hinweis').hidden = false; $('konto-hinweis').hidden = true; $('anmelde-form').hidden = true; document.querySelector('.umschalter').hidden = true; }
+  if (!server.online()) { $('offline-hinweis').hidden = false; $('konto-hinweis').hidden = true; $('anmelde-form').hidden = true; $('anmelde-oder').hidden = true; document.querySelector('.umschalter').hidden = true; }
   let sp = null;
   try { sp = await server.sitzungHolen(); } catch { /* offline */ }
   if (sp) await eingeloggt(sp);
