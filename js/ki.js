@@ -81,7 +81,7 @@ function wegeVon(g, f, darfLaufen) {
 }
 // Strafe fürs Loslösen aus dem Nahkampf
 function loslösStrafe(g, f, weg) {
-  if (weg.length < 2) return 0;
+  if (weg.length < 2 || f.unter === 'grenzritter') return 0;
   const neben = g.feinde(f).filter(e => abstand(e.c, e.r, f.c, f.r) === 1);
   return neben.filter(e => abstand(e.c, e.r, weg[weg.length - 1][0], weg[weg.length - 1][1]) > 1).length * 1.8;
 }
@@ -160,15 +160,14 @@ export function planen(g, f, { darfLaufen = true, darfAktion = true } = {}) {
     for (const p of hilfsPlaene(g, f, von)) plaene.push({ wert: basis + p.wert, feld: von, aktion: p });
     if (GELAENDE[g.feld(c, r).typ].deckung && !istNahkaempfer(f)) plaene.push({ wert: basis + 0.4, feld: von, aktion: { art: 'deckung' } });
   }
-  // Rennen: zweite Bewegung, wenn sonst nichts zu tun ist
+  // Rennen: doppelte Strecke, ersetzt aber den ganzen Zug. Lohnt sich, um weit nach vorn zu kommen oder ohne Hieb aus dem Nahkampf.
   if (darfAktion && darfLaufen) {
     let best = null;
-    // Nur die vielversprechendsten Felder als Zwischenhalt prüfen
-    const kandidaten = [...wege].map(([key, w]) => { const [c, r] = key.split(',').map(Number); return [key, w, lageWert(g, f, c, r)]; }).sort((a, b) => b[2] - a[2]).slice(0, 4);
-    for (const [key, w] of kandidaten) {
-      const [c, r] = key.split(',').map(Number);
-      const zweit = g.wege(f, g.bewegung(f), [c, r]);
-      for (const [k2] of zweit) { const [x, y] = k2.split(',').map(Number); const v = lageWert(g, f, x, y) - loslösStrafe(g, f, w.weg) - 0.3; if (!best || v > best.wert) best = { wert: v, feld: [c, r], aktion: { art: 'rennen', ziel: [x, y] } }; }
+    for (const [key, w] of g.wege(f, g.rennWeite(f))) {
+      const [x, y] = key.split(',').map(Number);
+      if (w.weg.length < 2) continue;
+      const v = lageWert(g, f, x, y) - w.kosten * 0.02 - 0.3;
+      if (!best || v > best.wert) best = { wert: v, feld: [f.c, f.r], aktion: { art: 'rennen', ziel: [x, y] } };
     }
     if (best) plaene.push(best);
   }
