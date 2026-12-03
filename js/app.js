@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.4';
-import * as server from './server.js?v=2.5.4';
-import { Buehne } from './zeichnen.js?v=2.5.4';
-import { UNTER } from './welt.js?v=2.5.4';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.4';
-import { laden, Speicher } from './speicher.js?v=2.5.4';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.4';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.4';
-import * as Lager from './lager.js?v=2.5.4';
-import * as Kampf from './kampfui.js?v=2.5.4';
-import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.4';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.4';
+import { VERSION } from './config.js?v=2.5.5';
+import * as server from './server.js?v=2.5.5';
+import { Buehne } from './zeichnen.js?v=2.5.5';
+import { UNTER } from './welt.js?v=2.5.5';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.5';
+import { laden, Speicher } from './speicher.js?v=2.5.5';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.5';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.5';
+import * as Lager from './lager.js?v=2.5.5';
+import * as Kampf from './kampfui.js?v=2.5.5';
+import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.5';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.5';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -377,6 +377,12 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.5', datum: '03.12.2026', punkte: [
+    ['Die Chronik bis 1927', 'Die Zeitleiste unter der Karte reicht jetzt von der ersten bis zur elften Wacht, 79 Einträge in fester Reihenfolge. Die sechste Wacht folgt noch.'],
+    ['Grenzen der Mächte', 'Die Karte färbt die Gebiete von Kirche, Kaliphat, Freistaat und Häretikern für das Jahr des gewählten Eintrags. Schraffiert ist, was nur ungefähr feststeht. Der Knopf „Grenzen“ blendet die Färbung aus.'],
+    ['Orte kommen und gehen', 'Städte, Sitze und Enklaven erscheinen erst in dem Jahr, in dem es sie gibt. Der Sitz des Kaliphats wandert von Bagdad über Kairo nach Istanbul.'],
+    ['Lage noch offen', 'Orte aus der Chronik, deren Lage noch nicht feststeht, stehen unter dem Text, aber noch nicht auf der Karte.'],
+  ] },
   { version: '2.5.4', datum: '03.12.2026', punkte: [
     ['Neue Körper, weiter im Probelauf', 'Die neuen Grundkörper mit feineren Händen liegen jetzt im Spiel, sind aber noch nicht eingeschaltet. Sichtbar ändert sich nichts, die bisherigen Figuren bleiben, bis die neuen fertig angezogen sind.'],
     ['Echte Bewegungen', 'Für die neuen Körper: ein ausgeholter Schwerthieb, ein Faustschlag mit geschlossenen Fäusten, Anlegen mit dem Kolben an der Schulter vor jedem Schuss und eine Geste mit einer Hand für Zauber und Hilfsmittel.'],

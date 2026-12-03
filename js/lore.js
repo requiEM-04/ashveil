@@ -1,8 +1,8 @@
 // Das Niemandsland: die Weltkarte als Block mit anklickbaren Orten, darunter die Zeitleiste der Chronik
 // in fester Abfolge, rechts die Tafel mit dem Text. Karte und Texte werden erst beim ersten Öffnen geladen.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.4';
-import { $, esc } from './oberflaeche.js?v=2.5.4';
-import { VERSION } from './config.js?v=2.5.4';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.5';
+import { $, esc } from './oberflaeche.js?v=2.5.5';
+import { VERSION } from './config.js?v=2.5.5';
 
 const BASIS = 'modelle/weltkarte';
 // Was im Feldzug vorkommt: die drei Akte und die Blutsteine
@@ -16,7 +16,10 @@ const TEXTE = {
 
 const MACHT_ID = { macht_kirche: 'kirche', macht_kaliphat: 'kalifat', macht_freistaat: 'freistaat', macht_haeretiker: 'haeretiker' };
 const AKT_ORT = { marsch: 'marschstrasse', mauer: 'siechenmauer', riss: 'schlund' };
-const ARTEN = { stadt: 'Stadt', schlacht: 'Schlacht', gefecht: 'Gefecht', burg: 'Burg', turm: 'Turm', ort: 'Ort', wald: 'Wald', region: 'Gebiet', schlund: 'Schlund', ebene: 'Im Feldzug' };
+const ARTEN = { stadt: 'Stadt', schlacht: 'Schlacht', gefecht: 'Gefecht', burg: 'Burg', turm: 'Turm', ort: 'Ort', wald: 'Wald', region: 'Gebiet', schlund: 'Schlund', ebene: 'Im Feldzug', enklave: 'Enklave', pass: 'Pass', macht: 'Sitz einer Macht' };
+// Die Gegenwart der Chronik: so steht die Welt, wenn kein Eintrag gewählt ist
+const HEUTE = 1927;
+const KURZ = { K: 'Kirche', I: 'Kaliphat', F: 'Freistaat', H: 'Häretiker' };
 const VORLAEUFIG = '<p class="welt-hinweis">Lage vorläufig: Der Ort ist bekannt, wo genau er liegt, steht noch nicht fest.</p>';
 
 let karte = null, laden = null, daten = null, nach = {}, eintraege = [], aktuell = null;
@@ -31,10 +34,10 @@ export async function weltZeigen() {
       const [zeit, texte, { kartenblock }] = await Promise.all([
         fetch(`${BASIS}/zeitleiste.json?v=${VERSION}`).then(r => r.json()),
         fetch(`${BASIS}/lore_texte.json?v=${VERSION}`).then(r => r.json()),
-        import('./kartenblock.js?v=2.5.4'),
+        import('./kartenblock.js?v=2.5.5'),
       ]);
       daten = { zeit, texte };
-      karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder') });
+      karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder'), jahr: HEUTE });
       nach = Object.fromEntries(karte.marken.map(m => [m.id, m]));
       eintraege = [...zeit.eintraege].sort((a, b) => a.sortierung - b.sortierung);
       aufbauen();
@@ -54,6 +57,23 @@ export function weltVorladen() {
   if (vorgeladen || karte || navigator.connection?.saveData) return;
   vorgeladen = true;
   fetch(`${BASIS}/weltkarte_block.glb`, { priority: 'low' }).catch(() => { vorgeladen = false; });
+}
+
+// Jahr der Karte: Grenzen und Orte dieses Jahres, die Legende zieht mit
+function jahrSetzen(j) {
+  karte.setzeJahr(j);
+  const L = $('w-legende');
+  if (!karte.maechte) { L.hidden = true; return; }
+  L.hidden = false;
+  $('w-legende-jahr').textContent = `Grenzen um ${karte.jahr}`;
+  $('w-legende-zeilen').innerHTML = Object.entries(karte.maechte).map(([k, m]) => `<span class="f"><i style="background:${m.farbe}"></i><span class="lang">${esc(m.name)}</span><span class="kurz">${esc(KURZ[k] || m.name)}</span></span>`).join('')
+    + '<span class="f"><i class="schraff"></i>Ausdehnung vorläufig</span>';
+}
+const zuSehen = m => !m || ((m.von == null || karte.jahr >= m.von) && (m.bis == null || karte.jahr < m.bis));
+// Eine Macht hat je nach Jahr verschiedene Sitze (Bagdad, Kairo, Istanbul): die Marke, die gerade zu sehen ist
+function sichtbar(id) {
+  if (zuSehen(nach[id])) return id;
+  return karte.marken.find(m => m.text_id === id && zuSehen(m))?.id || id;
 }
 
 const fett = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -76,7 +96,7 @@ function tafel(ueber, titel, html, farbe = null) {
 }
 
 function zeigeWelt() {
-  aktivEintrag(null); karte.markiere([]);
+  aktivEintrag(null); karte.markiere([]); jahrSetzen(HEUTE);
   const t = daten.texte;
   tafel('Chronik', 'Weltgeschichte',
     t.welt.map(w => `<h4>${esc(w.titel)}</h4>${absaetze(w.text)}`).join('') +
@@ -101,21 +121,23 @@ function zeigeAkt(k) {
 function zeigeOrt(id) {
   const m = nach[id]; if (!m) return;
   aktivEintrag(null); karte.markiere([id]);
-  if (MACHT_ID[id]) { zeigeMacht(id); return; }
+  if (MACHT_ID[m.text_id || id]) { zeigeMacht(m.text_id || id); return; }
   if (m.art === 'ebene') { const k = Object.keys(AKT_ORT).find(x => AKT_ORT[x] === id); if (k) zeigeAkt(k); return; }
   const dazu = eintraege.filter(e => e.orte.includes(id)), art = ARTEN[m.art] || m.art;
   const akt = id === 'schlund' ? `<h4>Im Feldzug · ${esc(TEXTE.riss.jahr)}</h4><p class="erzaehlung">${esc(TEXTE.riss.text)}</p>` : '';
-  tafel(m.jahr ? `${art} · ${m.jahr}` : art, m.name,
+  const zeit = m.jahr || (m.von && m.bis ? `${m.von}–${m.bis}` : m.von ? `ab ${m.von}` : '');
+  tafel(zeit ? `${art} · ${zeit}` : art, m.name,
     (m.vorschlag ? VORLAEUFIG : '') +
     (dazu.length ? dazu.map(e => `<h4><span class="jahr">${esc(e.jahr)}</span> ${esc(e.titel)}</h4>${absaetze(e.text)}`).join('') : '<p class="welt-hinweis">Zu diesem Ort gibt es noch keine eigene Geschichte. Sie kommt mit den nächsten Kapiteln.</p>') + akt);
 }
 function zeigeEintrag(i) {
   const e = eintraege[i]; if (!e) return;
-  aktivEintrag(i);
+  aktivEintrag(i); jahrSetzen(Math.floor(e.sortierung));
   karte.markiere(e.orte); karte.zeige(e.orte);
+  const offen = e.orte_offen?.length ? `<p class="welt-liste welt-offen"><span>Lage noch offen</span>${e.orte_offen.map(o => `<span class="ort-offen">${esc(o)}</span>`).join('')}</p>` : '';
   tafel(`${e.kapitel} · ${e.jahr}`, e.titel,
     (e.orte.some(o => nach[o]?.vorschlag) ? VORLAEUFIG : '') + absaetze(e.text) +
-    `<p class="welt-liste"><span>Orte</span>${e.orte.filter(o => nach[o]).map(o => verweis(o)).join('')}</p>`);
+    `<p class="welt-liste"><span>Orte</span>${e.orte.filter(o => nach[o]).map(o => verweis(o)).join('')}</p>` + offen);
 }
 function aktivEintrag(i) {
   aktuell = i;
@@ -140,10 +162,16 @@ function aufbauen() {
   $('welt-text').onclick = ev => {
     const a = ev.target.closest('.welt-verweis'); if (!a) return;
     if (a.dataset.akt) { if (AKT_ORT[a.dataset.akt]) zeigeAkt(a.dataset.akt); else tafel('Im Feldzug', TEXTE[a.dataset.akt].titel, `<p class="erzaehlung">${esc(TEXTE[a.dataset.akt].text)}</p>`); return; }
-    karte.fliegeZu(a.dataset.ort); zeigeOrt(a.dataset.ort);
+    const id = sichtbar(a.dataset.ort);
+    karte.fliegeZu(id); zeigeOrt(id);
   };
   $('w-gesamt').onclick = () => { karte.gesamt(); };
   $('w-geschichte').onclick = () => { karte.gesamt(); zeigeWelt(); };
+  $('w-grenzen').hidden = !karte.maechte;
+  $('w-grenzen').onclick = () => {
+    const b = $('w-grenzen'), an = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', an); karte.grenzen(an); $('w-legende').classList.toggle('aus', !an);
+  };
   document.querySelectorAll('#s-welt [data-ebene]').forEach(b => b.onclick = () => {
     const an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', an); karte.ebene(b.dataset.ebene, an);
   });
