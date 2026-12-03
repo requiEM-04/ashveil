@@ -1,17 +1,17 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.8';
-import * as server from './server.js?v=2.5.8';
-import { Buehne, teileGespeichert } from './zeichnen.js?v=2.5.8';
-import { UNTER } from './welt.js?v=2.5.8';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.8';
-import { laden, Speicher } from './speicher.js?v=2.5.8';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.8';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.8';
-import * as Lager from './lager.js?v=2.5.8';
-import * as Kampf from './kampfui.js?v=2.5.8';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.5.8';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.8';
-import { spaeter } from './hintergrund.js?v=2.5.8';
+import { VERSION } from './config.js?v=2.5.9';
+import * as server from './server.js?v=2.5.9';
+import { Buehne, teileGespeichert } from './zeichnen.js?v=2.5.9';
+import { UNTER } from './welt.js?v=2.5.9';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.9';
+import { laden, Speicher } from './speicher.js?v=2.5.9';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.9';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.9';
+import * as Lager from './lager.js?v=2.5.9';
+import * as Kampf from './kampfui.js?v=2.5.9';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.5.9';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.9';
+import { spaeter } from './hintergrund.js?v=2.5.9';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -439,6 +439,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.9', datum: '03.12.2026', punkte: [
+    ['Neue Figuren: Hüte sitzen', 'Bei den neuen, lebensechten Figuren (noch als Vorschau) wird jeder Hut, Helm, jede Kapuze und Maske am Kopf vermessen und passend verkleinert: Hüte sitzen an der Stirn statt obenauf, Topfhelme und Masken umschließen Nase und Kinn, dunkle Augenhöhlen liegen auf den Augen.'],
+    ['Neue Figuren: Griffe', 'Die Hand greift dünne Griffe (Dolch, Beil, Streitkolben) und dicke (Axt, Spitzhacke) jeweils mit eigener Fingerhaltung, Stielwaffen bleiben auch in Ruhe in der Faust. Pistolen werden einhändig in Duellhaltung gehalten, gezielt und abgefeuert.'],
+    ['Neue Figuren: Frau am Platz', 'Die neue Frauenfigur stand bisher einen Schritt neben ihrem Platz. Jetzt steht sie, wo sie hingehört.'],
+  ] },
   { version: '2.5.8', datum: '03.12.2026', punkte: [
     ['Neu laden, gleiche Stelle', 'Lädst du die Seite neu, bist du wieder dort, wo du warst: im Lager mit demselben Kämpfer und Reiter, auf der Weltkarte beim selben Eintrag, beim neuen Feldzug im selben Schritt, in der Vorbereitung mit derselben Auswahl und im Gefecht mit derselben Ansicht. Ein neuer Tab beginnt weiter im Menü.'],
     ['Als Gast weiter', 'Wer als Gast spielt, muss nach dem Neuladen nicht mehr erst „Als Gast“ wählen.'],

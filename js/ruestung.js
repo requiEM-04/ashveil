@@ -1,9 +1,9 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.5.8';
-import { figurBacken, statischBacken } from './backen.js?v=2.5.8';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.5.8';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.8';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.8';
+import * as T from '../vendor/drei.js?v=2.5.9';
+import { figurBacken, statischBacken } from './backen.js?v=2.5.9';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.5.9';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.9';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.9';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -108,7 +108,8 @@ const KOPF = {
     return gruppe(
       teil(drehk([[0.0, 0.37], [0.1, 0.35], [0.17, 0.27], [0.19, 0.14], [0.18, 0.02], [0.2, -0.08], [0.26, -0.14]], 12, 0.75, Math.PI * 2 - 1.5), m(rolle, 'doppelt'), [0, 0, -0.03]),
       teil(kegel(0.07, 0.16, 6), m(rolle), [0, 0.36, -0.12], [-0.9, 0, 0]),
-      teil(kugel(0.12, 8, 6), m('dunkel'), [0, 0.13, -0.02], [0, 0, 0], [0.9, 1.15, 0.9]),
+      // Schatten im Gesicht: nur beim alten Kopf, beim neuen bliebe er als Band über den Augen stehen
+      Object.assign(teil(kugel(0.12, 8, 6), m('dunkel'), [0, 0.13, -0.02], [0, 0, 0], [0.9, 1.15, 0.9]), { userData: { nurAlt: true } }),
     );
   },
   gasmaske: Object.assign((m, f) => {
@@ -991,6 +992,8 @@ export function figurBauen(bs, rz) {
     const innen = T.skelettKlonen(nk.gltf.scene);
     // Mitexportierte Waffen in den Halterahmen fallen weg, die Rüstkammer hängt ihre eigenen an
     for (const n of RAHMEN) { const r = innen.getObjectByName(n); if (r) for (const c of [...r.children]) c.removeFromParent(); }
+    // Der Wurzelknoten der Frau steht in Blender seitlich versetzt (neben dem Mann): die Figur gehört auf ihren Platz
+    for (const c of innen.children) if (!c.isBone && !c.isMesh) { c.position.x = 0; c.position.z = 0; }
     wurzel.add(innen);
     skalieren(innen, nk.skala);
   } else wurzel = T.skelettKlonen(basisG.scene);
@@ -1084,10 +1087,15 @@ export function figurBauen(bs, rz) {
       return g;
     },
   };
+  // Kopfteile sind für den alten, größeren Kopf gebaut: ihr Hutband liegt bei KOPF_BAND über dem Kopfknochen.
+  // Beim neuen Körper sitzt dieser Punkt auf dem Knoten Hutsitz, verkleinert auf die gemessene Kopfbreite.
+  const hutsitz = nk && wurzel.getObjectByName('Hutsitz');
   for (const k of rz.kopf || []) {
     if (!Array.isArray(k) && KOPF[k]?.mitKoerper) { KOPF[k](m, f); continue; }
     const t = Array.isArray(k) ? KOPF[k[0]](m, ...k.slice(1)) : KOPF[k](m);
-    f.an('Head', t, V(0, 0, 0));
+    if (hutsitz && k === 'augenschatten') augenschattenNeu(m, wurzel, knochen.Head, treffer);
+    else if (hutsitz) aufHutsitz(t, Array.isArray(k) ? k.join(':') : k, nk, hutsitz, wurzel, knochen.Head, treffer);
+    else f.an('Head', t, V(0, 0, 0));
   }
   for (const k of rz.koerper || []) {
     const [n, opt] = Array.isArray(k) ? k : [k, {}];
@@ -1110,7 +1118,8 @@ export function figurBauen(bs, rz) {
     return g;
   };
   // Pistolengriff: in der T-Pose zeigt der Lauf entlang -x, oben ist +z
-  const pistolenGriff = (s) => {
+  const pistolenGriff = (s, name) => {
+    if (s === 'R' && name === 'pistole' && f.rahmen('Griff_Pistole')) return f.rahmen('Griff_Pistole');
     if (s === 'R' && f.rahmen('Griff_Gewehr')) return f.rahmen('Griff_Gewehr');
     const g = new T.Group();
     const w = new T.Vector3(); knochen['Middle1' + s].getWorldPosition(w);
@@ -1148,15 +1157,17 @@ export function figurBauen(bs, rz) {
       w.name = 'gehalten_' + name;
       w.userData.ungebacken = true;
       // Stielwerkzeug in der Rechten: in Ruhe hängt es nach unten, beim Zuschlagen wird es geführt wie eine Klinge
-      if (s === 'R' && STIEL.has(name)) { w.userData.kampf = w.quaternion.toArray(); w.userData.ruhe = [...RUHE_R]; w.quaternion.fromArray(RUHE_R); }
+      // Beim neuen Körper bleibt es in der Faust: dessen Clips führen die Hand so, dass der Griff durch die Finger läuft
+      if (s === 'R' && STIEL.has(name) && !nk) { w.userData.kampf = w.quaternion.toArray(); w.userData.ruhe = [...RUHE_R]; w.quaternion.fromArray(RUHE_R); }
       // Schusswaffen ohne eigene Mündung bekommen eine am vorderen Ende
       if (GRIFF[name]) w.userData.schusswaffe = true;
       if (GRIFF[name] && !w.getObjectByName('muendung')) {
         const box = new T.Box3().setFromObject(w), mu = new T.Object3D(); mu.name = 'muendung';
         mu.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2 + 0.01, box.max.z); w.add(mu);
       }
-      if (GRIFF[name] === 'pistole') griff = pistolenGriff(s);
-      else griff = s === 'R' ? griffR : spiegel(griffR, 'Middle1L');
+      if (GRIFF[name] === 'pistole') griff = pistolenGriff(s, name);
+      else if (s === 'R') griff = (GRIFFART[name] && f.rahmen('Griff_R_' + GRIFFART[name])) || griffR;
+      else griff = spiegel(griffR, 'Middle1L');
       griff.add(w);
     }
   };
@@ -1167,7 +1178,9 @@ export function figurBauen(bs, rz) {
   let clips;
   if (nk) {
     const eigene = nk.clipsVon ? bs.neu[nk.clipsVon].gltf.animations : nk.gltf.animations;
-    clips = clipsFuer(eigene, !!(rz.rechts && WAFFE[rz.rechts] && !GRIFF[rz.rechts]));
+    const klinge = !!(rz.rechts && WAFFE[rz.rechts] && !GRIFF[rz.rechts]);
+    const pistole = rz.rechts === 'pistole' && !!wurzel.getObjectByName('Griff_Pistole');
+    clips = clipsFuer(eigene, klinge, klinge ? GRIFFART[rz.rechts] || null : pistole ? 'Pistole' : null);
   } else clips = basisG.animations.length ? basisG.animations : bs.gltf[rz.basis.startsWith('F_') ? 'F_Witch' : 'King'].animations;
   return { wurzel, mixer, knochen, lichter, clips, bande, neu: !!nk };
 }
@@ -1208,6 +1221,121 @@ const ZEICHEN = { kirche: { kopf: [], koerper: ['brustkreuz'] }, kalifat: { kopf
 const KOERPER_BILD = { leder: [], kettenhemd: [['mantel', { laenge: 0.42, rolle: 'eisenDunkel' }]], kuerass: ['brustpanzer'], kesselblech: ['kesselblech'], grabenpanzer: ['brustpanzer', ['schulterplatten', {}]] };
 const KANTE_Z = 0.11;
 // Werkzeuge mit Stiel und ihre Ruhehaltung in der rechten Hand (aus der Grundhaltung gemessen: Stiel nach unten, leicht nach vorn)
+// Hutband der alten Kopfteile relativ zum Kopfknochen und Höhe des alten Scheitels darüber
+const KOPF_BAND = V(0, 0.18, -0.03), KOPF_SCHEITEL = 0.07;
+// Kopfteile, die im Kopf stecken oder frei um ihn schweben: keine Passung, nur verkleinert
+const KOPF_FREI = new Set(['hoernchen', 'hoerner', 'heiligenschein', 'fliegen', 'zopf', 'augenschatten']);
+const KOPF_FREI_S = 0.62;
+// Hüte und Helme, die auf dem alten Kopf hoch saßen: auf dem neuen sitzt der Rand tiefer, an der Stirn (Maß im alten Kopfraum)
+const KOPF_SENKEN = { zylinder: 0.06, melone: 0.06, krempenhut: 0.05, dreispitz: 0.03, kammhelm: 0.03, stahlteller: 0.035, kessel: 0.02, schirmmuetze: 0.03, turban: 0.035, grubenlampe: 0.035, grenadiermuetze: 0.02 };
+const KOPF_LUFT = 0.008; // Abstand zwischen Kopf und Innenseite eines Kopfteils
+// Kapuzen und Schleier fallen weiter: nicht enger als dieser Faktor
+const KOPF_WEIT = { kapuze: 0.68, kapuze_stoff: 0.68, kapuze_leder: 0.68, schleier: 0.68 };
+const kopfMasse = new WeakMap();
+// Ein altes Kopfteil auf den neuen Kopf bringen. Es wird stückweise verzogen: über dem Hutband auf die Höhe des neuen
+// Scheitels, darunter auf den Abstand Hutband–Kopfknochen. Waagrecht wird es so weit verkleinert, wie es geht, ohne
+// dass der neue Kopf irgendwo durch das Teil stößt (Strahlen von der Kopfachse zu Punkten auf dem Kopf).
+// So sitzen Hüte eng, und Topfhelme, Kapuzen und Masken umschließen trotzdem Nase und Kinn.
+function aufHutsitz(teil, name, nk, hutsitz, wurzel, kopf, treffer) {
+  const p = new T.Vector3(), q = new T.Quaternion(), w = new T.Vector3();
+  hutsitz.matrixWorld.decompose(p, q, w);
+  const oben = V(0, 1, 0).applyQuaternion(q);
+  const unten = p.clone().sub(kopf.getWorldPosition(new T.Vector3())).dot(oben) / KOPF_BAND.y;
+  const sOben = (hutsitz.userData.scheitel_ueber_hutsitz || 0.045) * w.x / KOPF_SCHEITEL;
+  const art = name.split(':')[0], senken = KOPF_SENKEN[art] || 0;
+  let je = kopfMasse.get(nk); if (!je) kopfMasse.set(nk, je = { proben: kopfProben(p, q, treffer), s: new Map() });
+  let s = je.s.get(name);
+  for (const o of teilListe(teil)) if (o.userData.nurAlt) o.removeFromParent();
+  if (s === undefined) { s = KOPF_FREI.has(art) ? KOPF_FREI_S : Math.max(KOPF_WEIT[art] || 0, kopfPassung(teil, je.proben, sOben, unten, senken)); je.s.set(name, s); }
+  const verziehen = v => { v.sub(KOPF_BAND); v.y -= senken; v.x *= s; v.z *= s; v.y *= v.y > 0 ? sOben : unten; return v; };
+  const h = new T.Group(); h.add(teil); h.updateMatrixWorld(true);
+  const alle = []; teil.traverse(o => alle.push(o));
+  const v = new T.Vector3(), n = new T.Vector3();
+  for (const o of alle) {
+    if (o.isMesh) {
+      const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+      const pos = g.attributes.position, nor = g.attributes.normal;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        if (nor) { const sy = v.y - senken > KOPF_BAND.y ? sOben : unten; n.fromBufferAttribute(nor, i); n.set(n.x / s, n.y / sy, n.z / s).normalize(); nor.setXYZ(i, n.x, n.y, n.z); }
+        verziehen(v); pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      g.computeBoundingSphere(); g.computeBoundingBox();
+      o.geometry = g;
+    } else if (o !== teil) o.userData.ziel = verziehen(o.getWorldPosition(new T.Vector3()));
+  }
+  // Alles flach unter das Teil: Netze ohne eigene Lage (die steckt jetzt in der Geometrie), Marker auf ihren neuen Punkt
+  for (const o of alle) {
+    if (o === teil) continue;
+    if (o.isMesh) { teil.add(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); }
+    else if (o.userData.ziel) { teil.add(o); o.position.copy(o.userData.ziel); o.quaternion.identity(); o.scale.setScalar(1); delete o.userData.ziel; }
+  }
+  teil.removeFromParent();
+  teil.position.copy(p); teil.quaternion.copy(q); teil.scale.setScalar(1);
+  wurzel.add(teil); teil.updateMatrixWorld(true);
+  kopf.attach(teil);
+}
+// Dunkle Augenhöhlen beim neuen Körper: je ein flacher dunkler Fleck vor den Augen, so groß wie das Auge und etwas mehr
+function augenschattenNeu(m, wurzel, kopf, treffer) {
+  const augen = []; wurzel.traverse(o => { if (o.isMesh && o.userData.rolle === 'auge') augen.push(o); });
+  for (const a of augen) {
+    if (!a.geometry.boundingBox) a.geometry.computeBoundingBox();
+    const b = a.geometry.boundingBox.clone().applyMatrix4(a.matrixWorld), c = b.getCenter(new T.Vector3()), r = (b.max.x - b.min.x) / 2;
+    const h = treffer(c.clone().add(V(0, 0, 0.3)), c), p = h ? h.p : c.clone().add(V(0, 0, r));
+    const fleck = teil(kugel(1, 8, 6), m('dunkel'), [p.x, p.y + r * 0.1, p.z - r * 0.25], [0, 0, 0], [r * 1.8, r * 1.25, r * 0.5]);
+    wurzel.add(fleck); fleck.updateMatrixWorld(true); kopf.attach(fleck);
+  }
+}
+const teilListe = t => { const l = []; t.traverse(o => l.push(o)); return l; };
+// Punkte auf dem neuen Kopf (im Rahmen des Hutsitzes), vom Kinn bis über den Scheitel, ringsum
+function kopfProben(p, q, treffer) {
+  const qi = q.clone().invert(), proben = [];
+  for (let hy = -0.13; hy <= 0.06; hy += 0.01) for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2, d = V(Math.sin(a), 0, Math.cos(a)).applyQuaternion(q);
+    const c = p.clone().add(V(0, hy, 0).applyQuaternion(q));
+    const t = treffer(c.clone().addScaledVector(d, 0.35), c);
+    if (t) proben.push(t.p.sub(p).applyQuaternion(qi));
+  }
+  return proben;
+}
+// Kleinste waagrechte Verkleinerung, bei der kein Kopfpunkt durch das Teil stößt
+function kopfPassung(teil, proben, sOben, unten, senken) {
+  teil.updateMatrixWorld(true);
+  const tri = [], v = new T.Vector3();
+  teil.traverse(o => {
+    if (!o.isMesh) return;
+    const pa = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pa.count;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld); tri.push(v.x, v.y, v.z); }
+  });
+  // Nur Seitenwände zählen: flache Flächen (Krempen, Deckel, Böden voller Zylinder) liegen quer zu den waagrechten Strahlen,
+  // und ein voller Mützenkörper würde sonst den Kopf schon von innen „treffen"
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), wand = [];
+  for (let i = 0; i < tri.length; i += 9) {
+    a.fromArray(tri, i); b.fromArray(tri, i + 3); c.fromArray(tri, i + 6);
+    const nrm = c.sub(b).cross(a.sub(b)); const l = nrm.length();
+    if (l > 1e-12 && Math.abs(nrm.y / l) < 0.6) for (let k = 0; k < 9; k++) wand.push(tri[i + k]);
+  }
+  tri.length = 0; tri.push(...wand);
+  if (!tri.length) return KOPF_FREI_S;
+  const baum = baumBauen(new Float32Array(tri));
+  const stoesst = s => {
+    let n = 0;
+    for (const pr of proben) {
+      const y = KOPF_BAND.y + senken + (pr.y > 0 ? pr.y / sOben : pr.y / unten);
+      const dx = pr.x / s, dz = pr.z / s, l = Math.hypot(dx, dz); if (!l) continue;
+      const t = baumStrahl(baum, KOPF_BAND.x, y, KOPF_BAND.z, dx / l, 0, dz / l, l + KOPF_LUFT / s);
+      if (t && ++n > proben.length * 0.01) return true;
+    }
+    return false;
+  };
+  let lo = 0.5, hi = 0.95;
+  if (!stoesst(lo)) return lo;
+  if (stoesst(hi)) return hi;
+  for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (stoesst(m)) lo = m; else hi = m; }
+  return hi;
+}
+// Griffart der Nahkampfwaffen für die neuen Körper: Hand und Clip passen sich der Griffstärke an (sonst mittel)
+const GRIFFART = { dolch: 'Duenn', beil: 'Duenn', streitkolben: 'Duenn', axt: 'Dick', spitzhacke: 'Dick' };
 const STIEL = new Set(['spitzhacke', 'axt', 'beil', 'keule', 'nagelkeule', 'streitkolben', 'dampfhammer', 'totschlaeger', 'flegel']);
 const RUHE_R = [0.4131, -0.5677, -0.4494, 0.5522];
 // Figuren werden gebacken (Vertexfarben, deckend): Ruß deshalb als dunkles Graubraun statt Schwarz
