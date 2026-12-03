@@ -1244,6 +1244,8 @@ export function teilModell(id, bande = 'freistaat:corpus') {
     }
     if (i.platz === 'zweit') { const b = LINKS_BILD[i.bild] || i.bild; if (EINZEL[i.id]) return EINZEL[i.id](m); return SCHILD[b] ? SCHILD[b](m) : WAFFE[b] ? WAFFE[b](m) : null; }
     if (EINZEL[i.id]) return EINZEL[i.id](m);
+    const ersatz = { leder: 'ledermantel' }[i.bild] || i.bild;
+    if (EINZEL[ersatz]) return EINZEL[ersatz](m);
   } catch (e) { console.warn('[Wisp] Teil nicht baubar', id, e); }
   return null;
 }

@@ -71,7 +71,8 @@ export function werteVon(m, unter) {
   const flags = { gasimmun: d.ober === 'haeretiker' || unter === 'weisheit', seucheimmun: unter === 'beelzebub' || unter === 'weisheit', brandimmun: unter === 'ballisticum' };
   for (const id of Object.values(m.ausr || {})) {
     const i = AUSRUESTUNG[id]; if (!i) continue;
-    if (i.platz !== 'nah' && i.platz !== 'fern' && i.platz !== 'hilfs') { w.ruest += i.ruest || 0; w.wille += i.wille || 0; w.bew += i.bew || 0; }
+    if (i.platz !== 'nah' && i.platz !== 'fern' && i.platz !== 'hilfs') { w.ruest += i.ruest || 0; w.wille += i.wille || 0; }
+    w.bew += i.bew || 0;   // schwere Waffen und Rüstungen bremsen
     if (i.platz === 'ruestung') { /* oben schon gezählt */ }
     if (i.gasimmun) flags.gasimmun = true;
     if (i.seucheimmun) flags.seucheimmun = true;
@@ -541,7 +542,7 @@ export class Gefecht {
     f.leben = 0; f.nieder = true;
     if (von) von.stat.nieder++;
     this.niedergegangen = this.niedergegangen || { a: 0, b: 0 }; this.niedergegangen[f.team]++;
-    if (von && von.ober === 'freistaat') this.beute[von.team].taler += 15;
+    if (von && von.ober === 'freistaat') this.beute[von.team].taler += 10;
     // Getragene Kisten fallen in den Schlamm
     if (f.kristalle) {
       const plaetze = [[f.c, f.r], ...nachbarn(f.c, f.r)].filter(([x, y]) => frei(this.feld(x, y).typ) && !this.feld(x, y).kristall);
@@ -656,9 +657,9 @@ export class Gefecht {
       case 'antreiben': ziel.aktiviert = false; this.log({ art: 'text', n: ziel.n, text: 'angetrieben' }); break;
       case 'wirbel': for (const g of this.nahZiele(f)) this.schaden(g, fa.wert || 4, { quelle: 'magie', von: f }); this.log({ art: 'wirbel', n: f.n }); break;
       case 'nieten': { const t = this.angriff(f, ziel, 'fern'); if (t.treffer && !ziel.nieder) { ziel.z.genietet = 1; this.log({ art: 'zustand', n: ziel.n, z: 'genietet' }); } break; }
-      case 'pfaenden': ziel.faehigkeitFrei = false; ziel.hilfsFrei = false; this.beute[f.team].taler += fa.taler ?? 20; this.log({ art: 'zustand', n: ziel.n, z: 'gepfaendet' }); break;
+      case 'pfaenden': ziel.faehigkeitFrei = false; ziel.hilfsFrei = false; this.beute[f.team].taler += fa.taler ?? 10; this.log({ art: 'zustand', n: ziel.n, z: 'gepfaendet' }); break;
       case 'schuss_nah': this.angriff(f, ziel, 'fern', { wuerfel: 2 }); break;
-      case 'stehlen': { const t = this.nahkampf(f, ziel); if (t.treffer && ziel.hilfsFrei) { ziel.hilfsFrei = false; this.beute[f.team].taler += 20; this.log({ art: 'zustand', n: ziel.n, z: 'bestohlen' }); } break; }
+      case 'stehlen': { const t = this.nahkampf(f, ziel); if (t.treffer && ziel.hilfsFrei) { ziel.hilfsFrei = false; this.beute[f.team].taler += 10; this.log({ art: 'zustand', n: ziel.n, z: 'bestohlen' }); } break; }
       case 'segen': for (const g of [f, ...this.freunde(f)]) if (abstand(g.c, g.r, f.c, f.r) <= 2) { this.heilen(g, fa.wert || 3); g.buff.alle = 1; } break;
       case 'gas_um': this.gasLegen(nachbarn(f.c, f.r), (fa.wahl || f.unter === 'baphomet') && GAS[opt.gas] ? opt.gas : 'chlor', f.team, 2, { faehigkeit: true }); break;
       case 'gas_feld': { const [c, r] = ziel; this.gasLegen(rund(c, r).filter(([x, y]) => imFeld(x, y)), (fa.wahl || f.unter === 'baphomet') && GAS[opt.gas] ? opt.gas : 'chlor', f.team, 2, { faehigkeit: true }); break; }

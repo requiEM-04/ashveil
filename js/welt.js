@@ -17,7 +17,7 @@ export const OBER = {
   freistaat: {
     name: 'Der Freistaat der Wissenschaft', jahr: null, farbe: '#7E8DA6',
     text: 'Der Freistaat entsteht aus Städten, Werkstätten und Gelehrtenhäusern, die sich weigern, ihre Sicherheit ausschließlich religiösen Autoritäten anzuvertrauen. Er beobachtet, misst und baut. Seine Methoden retten Leben und fordern zugleich Opfer: Wer Menschen zu Material erklärt, kann bald nicht mehr unterscheiden, ob er sie schützt oder verbraucht.',
-    regel: { name: 'Material', text: 'Jeder Gegner, den sie niederstrecken, bringt 15 Taler.' },
+    regel: { name: 'Material', text: 'Jeder Gegner, den sie niederstrecken, bringt 10 Taler.' },
   },
   haeretiker: {
     name: 'Die Häretiker und Dämonen', jahr: 1054, farbe: '#7A9A5A',
@@ -82,7 +82,7 @@ export const UNTER = {
   recuperatoren: {
     ober: 'freistaat', name: 'Cohors Recuperatorum', akzent: '#5A5148',
     text: 'Eine improvisierte Miliz aus Plünderern, Deserteuren und Überläufern aller Fraktionen. Sie nehmen Waffen, Kleidung und Taktiken von jedem, der sie zurücklässt, und kämpfen mit dem, was sie finden.',
-    regel: { name: 'Was andere zurücklassen', text: 'Dürfen Ausrüstung aller Fraktionen tragen. Gegen angeschlagene Figuren +1 Würfel und +1 Schaden. Nach jedem Sieg 60 Taler extra.' },
+    regel: { name: 'Was andere zurücklassen', text: 'Dürfen Ausrüstung aller Fraktionen tragen. Gegen angeschlagene Figuren +1 Würfel und +1 Schaden. Nach jedem Sieg 30 Taler extra.' },
     tausch: { klinge: 'pluenderer', schuetze: 'deserteur' },
   },
   // Die Häretiker und Dämonen
@@ -225,7 +225,7 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'Farmer', teile: { Head: 'Worker', Legs: 'King', Feet: 'King' }, farben: { LightBlue: 'stoff', Beige: 'stoff2', Brown: 'leder' }, ohne: ['Worker_Yellow'], kopf: ['schirmmuetze'], koerper: ['schuerze', 'tornister'] },
     'Hat keine Augenbrauen mehr und das beste Gehör im Collegium, jedenfalls auf dem linken Ohr.', { nur: 'ballisticum' }),
   c('pluenderer', 'Plünderer', 'freistaat', 'klinge', W(4, 3, 0, 0, 11, 2), 85, { nah: 'totschlaeger', zweit: 'messer_links' },
-    { name: 'Abgreifen', art: 'stehlen', ziel: 'gegner', rw: 1, text: 'Ein Nahkampfangriff. Bei Treffer nimmt er dem Ziel sein Hilfsmittel ab. Bringt nach dem Kampf 20 Taler.' },
+    { name: 'Abgreifen', art: 'stehlen', ziel: 'gegner', rw: 1, text: 'Ein Nahkampfangriff. Bei Treffer nimmt er dem Ziel sein Hilfsmittel ab. Bringt nach dem Kampf 10 Taler.' },
     { basis: 'Worker', teile: { Head: 'Worker', Body: 'Suit' }, farben: { Suit: 'stoff', Tie: 'dunkel', White: 'stoff2', Worker_Vest: 'leder', LightBrown: 'stoff' }, ohne: ['Worker_Yellow'], kopf: ['kapuze_leder'], koerper: ['guertel', 'tasche'] },
     'Trägt die Stiefel eines Kreuzritters, den Gürtel eines Mamluken und das Lächeln eines Mannes, der beide überlebt hat.', { nur: 'recuperatoren' }),
   c('deserteur', 'Deserteur', 'freistaat', 'schuetze', W(4, 1, 2, 0, 10, 3), 85, { fern: 'schrotflinte' },
@@ -305,6 +305,12 @@ export const AUSRUESTUNG = Object.fromEntries([
   a('sponton', 'Sponton', 'nah', 35, { schaden: 5, zweihand: true }, { bild: 'hellebarde', text: 'Zweihändig', nur: ['kirche'] }),
   a('rauchfass', 'Rauchfass', 'nah', 40, { schaden: 3, gas: true }, { bild: 'weihrauch', text: 'Treffer hinterlassen Höllendunst', nur: ['haeretiker'] }),
   a('zweihaender', 'Zweihänder', 'nah', 55, { schaden: 6, zweihand: true }, { bild: 'zweihaender', text: 'Zweihändig' }),
+  // Mehr Auswahl, mit echten Vor- und Nachteilen
+  a('knueppel', 'Knüppel', 'nah', 5, { schaden: 4, wuerfel: -1 }, { bild: 'keule', text: 'Schwer und plump: −1 Würfel' }),
+  a('kampfstab', 'Kampfstab', 'nah', 10, { schaden: 3, wuerfel: 1, zweihand: true }, { bild: 'stab', text: 'Zweihändig, +1 Würfel' }),
+  a('krummschwert', 'Krummschwert', 'nah', 35, { schaden: 5 }, { bild: 'saebel', nur: ['kalifat'] }),
+  a('degen', 'Degen', 'nah', 45, { schaden: 4, wuerfel: 1, panzerbrechend: 1 }, { bild: 'schwert', text: '+1 Würfel, ignoriert 1 Rüstung', nur: ['kirche', 'freistaat'] }),
+  a('kriegshammer', 'Kriegshammer', 'nah', 40, { schaden: 5, zweihand: true, panzerbrechend: 2, wuerfel: -1 }, { bild: 'streitkolben', text: 'Zweihändig, ignoriert 2 Rüstung, −1 Würfel', nur: ['kirche', 'kalifat'] }),
   a('reliquienklinge', 'Reliquienklinge', 'nah', 0, { schaden: 6, brand: true }, { bild: 'flammenschwert', blut: 2, text: 'Treffer setzen in Brand' }),
   // Fernkampf
   a('pistole', 'Pistole', 'fern', 30, { schaden: 4, rw: 4 }, { bild: 'pistole' }),
@@ -319,12 +325,20 @@ export const AUSRUESTUNG = Object.fromEntries([
   a('gaswerfer', 'Schwefelwerfer', 'fern', 55, { schaden: 3, rw: 3, zweihand: true, gas: true }, { bild: 'gaswerfer', text: 'Zweihändig, hinterlässt Höllendunst', nur: ['haeretiker'] }),
   a('flammenwerfer', 'Flammenwerfer', 'fern', 70, { schaden: 4, rw: 3, zweihand: true, brand: true }, { bild: 'flammenwerfer', text: 'Zweihändig, setzt in Brand', nur: ['freistaat', 'haeretiker'] }),
   a('giesskelle', 'Gießkelle', 'fern', 40, { schaden: 4, rw: 3, zweihand: true, brand: true }, { bild: 'giesskelle', text: 'Zweihändig, setzt in Brand', nur: ['freistaat'] }),
+  a('wurfspiess', 'Wurfspieß', 'fern', 10, { schaden: 3, rw: 4 }, { bild: 'speer' }),
+  a('taschenpistole', 'Taschenpistole', 'fern', 15, { schaden: 3, rw: 3 }, { bild: 'pistole' }),
+  a('steinschloss', 'Steinschlossflinte', 'fern', 20, { schaden: 4, rw: 6, zweihand: true, wuerfel: -1 }, { bild: 'muskete', text: 'Zweihändig, alt und unzuverlässig: −1 Würfel' }),
+  a('vogelflinte', 'Vogelflinte', 'fern', 25, { schaden: 3, rw: 8, zweihand: true }, { bild: 'gewehr', text: 'Zweihändig, weit, aber schwach' }),
+  a('elefantenbuechse', 'Elefantenbüchse', 'fern', 85, { schaden: 7, rw: 8, zweihand: true, wuerfel: -1, bew: -1 }, { bild: 'donnerbuechse', text: 'Zweihändig, schwer: −1 Würfel, −1 Bewegung', nur: ['freistaat', 'kalifat'] }),
   a('scharfschuetzengewehr', 'Scharfschützengewehr', 'fern', 0, { schaden: 6, rw: 14, wuerfel: 1, zweihand: true }, { bild: 'gewehr', blut: 2, text: 'Zweihändig, +1 Würfel' }),
   // Rüstung
   a('ledermantel', 'Ledermantel', 'ruestung', 15, { ruest: 1 }, { bild: 'leder' }),
   a('kettenhemd', 'Kettenhemd', 'ruestung', 35, { ruest: 2 }, { bild: 'kettenhemd', nur: ['kalifat', 'kirche'] }),
   a('kuerass', 'Kürass', 'ruestung', 45, { ruest: 2 }, { bild: 'kuerass' }),
   a('kesselblech', 'Kesselblech', 'ruestung', 35, { ruest: 2, bew: -1 }, { bild: 'kesselblech', text: '−1 Bewegung' }),
+  a('wams', 'Wattierter Wams', 'ruestung', 5, { ruest: 1, bew: -1 }, { bild: 'leder', text: '−1 Bewegung' }),
+  a('bussgewand', 'Bußgewand', 'ruestung', 10, { wille: 2 }, { bild: 'leder', text: 'Keine Rüstung, aber +2 Wille', nur: ['kirche'] }),
+  a('plattenharnisch', 'Plattenharnisch', 'ruestung', 80, { ruest: 3, bew: -1 }, { bild: 'grabenpanzer', text: '−1 Bewegung', nur: ['kirche', 'kalifat'] }),
   a('grabenpanzer', 'Grabenpanzer', 'ruestung', 0, { ruest: 3, bew: -1 }, { bild: 'grabenpanzer', blut: 2, text: '−1 Bewegung' }),
   // Kopf
   a('dreispitz', 'Dreispitz', 'kopf', 10, { wille: 1 }, { bild: 'dreispitz', nur: ['kirche'] }),
@@ -335,6 +349,7 @@ export const AUSRUESTUNG = Object.fromEntries([
   a('turban', 'Turban', 'kopf', 10, { wille: 1 }, { bild: 'turban', nur: ['kalifat'] }),
   a('spitzhelm', 'Spitzhelm', 'kopf', 20, { ruest: 1 }, { bild: 'spitzhelm', text: '+1 Rüstung', nur: ['kalifat'] }),
   a('stahlhelm', 'Stahlhelm', 'kopf', 20, { ruest: 1 }, { bild: 'stahlhelm', text: '+1 Rüstung' }),
+  a('visierhelm', 'Visierhelm', 'kopf', 35, { ruest: 2, wille: -1 }, { bild: 'topfhelm', text: '+2 Rüstung, aber −1 Wille', nicht: ['haeretiker'] }),
   a('gasmaske', 'Gasmaske', 'kopf', 20, { gasimmun: true }, { bild: 'gasmaske', text: 'Immun gegen Gas und Höllendunst', nicht: ['haeretiker'] }),
   a('schnabelmaske', 'Schnabelmaske', 'kopf', 25, { gasimmun: true, seucheimmun: true }, { bild: 'schnabelmaske', text: 'Immun gegen Dunst und Fäulnis', nur: ['freistaat'] }),
   a('zylinder', 'Zylinder', 'kopf', 15, { wille: 1 }, { bild: 'zylinder', nur: ['freistaat'] }),
@@ -342,10 +357,11 @@ export const AUSRUESTUNG = Object.fromEntries([
   a('pferdeschaedel', 'Pferdeschädel', 'kopf', 20, { wille: 2 }, { bild: 'pferdeschaedel', nur: ['haeretiker'] }),
   a('hoerner', 'Hörnerkrone', 'kopf', 20, { wille: 2 }, { bild: 'hoerner', nur: ['haeretiker'] }),
   // Zweite Hand
-  a('schild', 'Schild', 'zweit', 25, { ruest: 1 }, { bild: 'schild', text: '+1 Rüstung, nicht mit Zweihandwaffen' }),
+  a('schild', 'Schild', 'zweit', 25, { ruest: 1, hand: true }, { bild: 'schild', text: '+1 Rüstung, nicht mit Zweihandwaffen' }),
+  a('pavese', 'Pavese', 'zweit', 45, { ruest: 2, bew: -1, hand: true }, { bild: 'schild', text: '+2 Rüstung, −1 Bewegung, nicht mit Zweihandwaffen', nur: ['kirche', 'kalifat'] }),
   a('laterne', 'Laterne', 'zweit', 10, { laterne: true }, { bild: 'laterne', text: 'Verbündete daneben +1 Wille' }),
   a('fackel', 'Fackel', 'zweit', 10, { brand: true }, { bild: 'fackel', text: 'Nahkampftreffer setzen in Brand' }),
-  a('messer_links', 'Zweites Messer', 'zweit', 10, { wuerfelNah: 1 }, { bild: 'dolch', text: '+1 Würfel im Nahkampf' }),
+  a('messer_links', 'Zweites Messer', 'zweit', 10, { wuerfelNah: 1, hand: true }, { bild: 'dolch', text: '+1 Würfel im Nahkampf' }),
   a('gebetbuch', 'Gebetbuch', 'zweit', 0, {}, { bild: 'buch', fest: true }),
   a('kodex', 'Kodex der Namen', 'zweit', 0, {}, { bild: 'buch', fest: true }),
   a('klemmbrett', 'Klemmbrett', 'zweit', 0, {}, { bild: 'klemmbrett', fest: true }),
@@ -353,6 +369,7 @@ export const AUSRUESTUNG = Object.fromEntries([
   a('granate', 'Granate', 'hilfs', 25, { art: 'granate', rw: 4, schaden: 4 }, { bild: 'granaten', text: 'Wurf auf 4 Felder: 4 Schaden am Ziel und daneben' }),
   a('verband', 'Verband', 'hilfs', 10, { art: 'verband', wert: 4 }, { bild: 'tasche', text: 'Heilt 4 Leben bei sich oder daneben' }),
   a('schnaps', 'Schnaps', 'hilfs', 5, { art: 'schnaps' }, { bild: 'flasche', text: 'Bis Rundenende +1 Würfel und +2 Wille' }),
+  a('salbe', 'Wundsalbe', 'hilfs', 30, { art: 'verband', wert: 8 }, { bild: 'tasche', text: 'Heilt 8 Leben bei sich oder daneben' }),
   a('rauchtopf', 'Rauchtopf', 'hilfs', 15, { art: 'rauch', rw: 3 }, { bild: 'tasche', text: 'Rauch auf ein Feld in 3 Feldern und daneben, versperrt 2 Runden die Sicht' }),
 ]);
 export const PLAETZE = ['nah', 'fern', 'ruestung', 'kopf', 'zweit', 'hilfs'];
@@ -369,7 +386,7 @@ export const ausruestungsWert = wertVon;
 export const PLATZ_NAME = { nah: 'Nahkampf', fern: 'Fernkampf', ruestung: 'Rüstung', kopf: 'Kopf', zweit: 'Zweite Hand', hilfs: 'Hilfsmittel' };
 
 // Startkapital und Bandengröße
-export const START = { taler: 1000, blut: 0 }; // Blutsteine gibt es erst über Ruf, Aufträge und starke Gegner
+export const START = { taler: 150, blut: 0 }; // Blutsteine gibt es erst über Ruf, Aufträge und starke Gegner
 export const MAX_BANDE = 8, MAX_IM_KAMPF = 6, MIN_IM_KAMPF = 3;
 export const ERFAHRUNG = [2, 5, 9, 14, 20];   // Gesamt-Erfahrung für Stufe 2, 3, ...
 

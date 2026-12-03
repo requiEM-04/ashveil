@@ -592,8 +592,8 @@ function werbeDialog(id, quelle) {
         if (b.dataset.i) wahl[b.dataset.p] = b.dataset.i; else delete wahl[b.dataset.p];
         // Zweihänder lassen keine zweite Hand frei
         const zweihand = [wahl.nah, wahl.fern].some(x => AUSRUESTUNG[x]?.zweihand);
-        if (zweihand && b.dataset.p !== 'zweit' && ['schild', 'messer_links'].includes(wahl.zweit)) delete wahl.zweit;
-        if (b.dataset.p === 'zweit' && zweihand && ['schild', 'messer_links'].includes(b.dataset.i)) { delete wahl.nah; if (AUSRUESTUNG[wahl.fern]?.zweihand) delete wahl.fern; }
+        if (zweihand && b.dataset.p !== 'zweit' && AUSRUESTUNG[wahl.zweit]?.hand) delete wahl.zweit;
+        if (b.dataset.p === 'zweit' && zweihand && AUSRUESTUNG[b.dataset.i]?.hand) { delete wahl.nah; if (AUSRUESTUNG[wahl.fern]?.zweihand) delete wahl.fern; }
         malen();
       };
     });
@@ -804,7 +804,7 @@ export function ergebnisZeigen(bericht) {
   const titel = bericht.sieg ? 'Sieg' : bericht.remis ? 'Unentschieden' : 'Niederlage';
   d.innerHTML = `<h2 class="ergebnis-titel ${bericht.sieg ? 'sieg' : bericht.remis ? '' : 'niederlage'}">${titel}</h2>
     <p class="erzaehlung">${bericht.sieg ? 'Der Schlamm gehört euch, bis zur nächsten Nacht.' : bericht.remis ? 'Beide Seiten ziehen sich zurück und zählen ihre Toten.' : 'Ihr schleppt die Verwundeten zurück in den Nebel.'}</p>
-    ${bericht.nochmal ? '<p class="fehler">Am Endgegner führt kein Weg vorbei. Ihr müsst es noch einmal versuchen.</p>' : ''}
+    ${bericht.nochmal ? `<p class="fehler">Am Endgegner führt kein Weg vorbei. Ihr müsst es noch einmal versuchen.${bericht.gegnerVerlust ? ` Auch er hat Verluste: ${esc(bericht.gegnerVerlust)} ist beim nächsten Mal nicht mehr dabei.` : ''}</p>` : ''}
     <div class="bericht">
       <div><h4>Beute</h4><ul><li><span>Sold und Beute</span><span>${taler(bericht.taler)}${bericht.blut ? ' ' + blut(bericht.blut) : ''}</span></li>${bericht.beute.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul></div>
       ${bericht.verwundungen.length ? `<div><h4>Verwundungswürfe (2W6${zz.ober === 'kalifat' ? ', Heilkunst +2' : ''})</h4><ul>${bericht.verwundungen.map(v => `<li><span>${esc(v.name)}: ${v.wuerfel.join(' + ')}${v.bonus ? (v.bonus > 0 ? ' + ' : ' − ') + Math.abs(v.bonus) : ''}</span><span>${folgeText(v)}</span></li>`).join('')}</ul></div>` : ''}
