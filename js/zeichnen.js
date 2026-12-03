@@ -1,14 +1,14 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.7.0';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.7.0';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.7.0';
-import { fleckPatch } from './backen.js?v=2.7.0';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.7.0';
-import { koerperNeu } from './koerper.js?v=2.7.0';
-import { spaeter } from './hintergrund.js?v=2.7.0';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.7.0';
+import * as T from '../vendor/drei.js?v=2.7.1';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.7.1';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.7.1';
+import { fleckPatch } from './backen.js?v=2.7.1';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.7.1';
+import { koerperNeu } from './koerper.js?v=2.7.1';
+import { spaeter } from './hintergrund.js?v=2.7.1';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.7.1';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -38,7 +38,7 @@ function vorlage(id, ausr = {}, unter) {
   const key = id + '|' + unter + '|' + JSON.stringify(ausr);
   if (!vorlagen.has(key)) {
     const rz = rezeptVon(id, ausr, unter), f = figurBauen(bausatz, rz);
-    vorlagen.set(key, { wurzel: f.wurzel, clips: f.clips, rz, neu: f.neu });
+    vorlagen.set(key, { wurzel: f.wurzel, clips: f.clips, rz, neu: f.neu, handL: f.handL });
   }
   return vorlagen.get(key);
 }
@@ -66,6 +66,8 @@ export class Figur {
     const v = vorlage(id, ausr, unter);
     this.id = id; this.rz = v.rz; this.clips = v.clips; this.team = team; this.v = v; this.neu = !!v.neu;
     this.obj = T.skelettKlonen(v.wurzel);
+    // Linke Faust (neue Körper, wenn die linke Hand etwas hält): Knochen dieser Figur und ihre feste Drehung
+    this.handL = v.handL ? v.handL.map(([n, q]) => [this.obj.getObjectByName(n), q]).filter(([k]) => k) : null;
     this.mats = []; this.alleMats = [];
     this.obj.traverse(o => { if (o.isSkinnedMesh) { const alt = o.material; o.material = alt.clone(); if (alt.userData.flecken) fleckPatch(o.material); this.alleMats.push(o.material); if (o.material.emissive) { o.material.emissive = new T.Color(0); this.mats.push(o.material); } } });
     const gluehen = []; this.obj.traverse(o => { if (o.name === 'glut' || o.name === 'muendung') gluehen.push(o); });
@@ -224,6 +226,7 @@ export class Figur {
     const d = Math.atan2(Math.sin(this.blick - this.obj.rotation.y), Math.cos(this.blick - this.obj.rotation.y));
     this.obj.rotation.y += d * Math.min(1, dt * 9);
     this.mixer.update(dt);
+    if (this.handL) for (const [k, q] of this.handL) k.quaternion.copy(q);
     if (this.zielen?.neu) {
       const z = this.zielen;
       if ((z.halt -= dt) <= 0) {

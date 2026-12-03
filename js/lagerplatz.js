@@ -1,11 +1,11 @@
 // Der Lagerplatz: die eigene Bande rund ums Feuer, daneben der Wagen des Händlers.
 // Jeder Kämpfer steht auf seinem Platz, freie Plätze zeigen ein Plus zum Anwerben. Fährt der Zeiger über den Wagen
 // oder einen Kämpfer, bekommt er einen Umriss im Irrlicht-Grün; ein Klick öffnet den Händler oder die Ausrüstung.
-import * as T from '../vendor/drei.js?v=2.7.0';
-import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.7.0';
-import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.7.0';
-import { glut } from './ruestung.js?v=2.7.0';
-import { statischBacken } from './backen.js?v=2.7.0';
+import * as T from '../vendor/drei.js?v=2.7.1';
+import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.7.1';
+import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.7.1';
+import { glut } from './ruestung.js?v=2.7.1';
+import { statischBacken } from './backen.js?v=2.7.1';
 
 // Plätze im Halbkreis hinter dem Feuer: die ersten in der Mitte, dann nach außen. 7 und 8 nur für ältere Spielstände.
 const WINKEL = [-15, 15, -43, 43, -70, 70, -97, 97];
@@ -539,8 +539,13 @@ export class Lagerplatz {
           // Die Lager-Clips halten jede Waffe aufrecht an Griff_R, auch Gewehre und Pistolen
           if (f.neu && f.basisName?.startsWith('Lager_')) {
             const r = f.obj.getObjectByName('Griff_R'), um = [];
-            f.obj.traverse(o => { if (o.name.startsWith('gehalten_') && ['Griff_Gewehr', 'Griff_Pistole'].includes(o.parent?.name)) um.push(o); });
-            if (r) for (const o of um) r.add(o);
+            f.obj.traverse(o => { if (o.name.startsWith('gehalten_') && ['Griff_Gewehr_spiel', 'Griff_Pistole_spiel'].includes(o.parent?.name)) um.push(o); });
+            if (r && um.length) {
+              // Spielrahmen an Griff_R wie in figurBauen (gedreht auf die Spielachsen, Körperskalierung aufgehoben)
+              let ziel = r.getObjectByName('Griff_R_spiel');
+              if (!ziel) { ziel = new T.Group(); ziel.name = 'Griff_R_spiel'; ziel.rotation.x = -Math.PI / 2; ziel.scale.copy(um[0].parent.scale); r.add(ziel); }
+              for (const o of um) ziel.add(o);
+            }
           }
           // Wer sitzt, bekommt einen Stamm genau unter sich, quer zur Blickrichtung und so hoch, wie die Figur groß ist
           let stamm = null;
