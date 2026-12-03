@@ -387,7 +387,8 @@ export const PLATZ_NAME = { nah: 'Nahkampf', fern: 'Fernkampf', ruestung: 'Rüst
 
 // Startkapital und Bandengröße
 export const START = { taler: 150, blut: 0 }; // Blutsteine gibt es erst über Ruf, Aufträge und starke Gegner
-export const MAX_BANDE = 8, MAX_IM_KAMPF = 6, MIN_IM_KAMPF = 3;
+// Sechs Plätze am Lagerfeuer. Ältere Spielstände mit mehr Leuten behalten sie, es kommt nur niemand mehr dazu.
+export const MAX_BANDE = 6, MAX_IM_KAMPF = 6, MIN_IM_KAMPF = 3;
 export const ERFAHRUNG = [2, 5, 9, 14, 20];   // Gesamt-Erfahrung für Stufe 2, 3, ...
 
 // Kosten eines Charakters in einer Unterrubrik

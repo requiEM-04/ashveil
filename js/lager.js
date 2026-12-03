@@ -1,12 +1,13 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.9';
-import * as F from './feldzug.js?v=2.5.9';
-import { werteVon, KARTEN } from './regeln.js?v=2.5.9';
-import { textPruefen } from './filter.js?v=2.5.9';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.5.9';
-import { spaeter } from './hintergrund.js?v=2.5.9';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.9';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.9';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.6.0';
+import * as F from './feldzug.js?v=2.6.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.6.0';
+import { textPruefen } from './filter.js?v=2.6.0';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.6.0';
+import { spaeter } from './hintergrund.js?v=2.6.0';
+import { Lagerplatz } from './lagerplatz.js?v=2.6.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.6.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.6.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -119,6 +120,8 @@ function kaempferKarte(id, unter) {
 
 // ---------- Lager ----------
 let sel = null, reiter = 'laden', filter = 'alle', invWahl = null, vitrine = null, kasseAlt = null, werteAlt = new Map();
+// modus 'platz': die Bande am Feuer mit dem Händlerwagen; 'wagen': Händler, Anwerben und Ausrüstung darüber
+let modus = 'platz', platz = null;
 const LINKS = ['nah', 'zweit', 'hilfs'], RECHTS = ['kopf', 'ruestung', 'fern'];
 const PLATZ_ZEICHEN = { nah: 'nah', fern: 'fern', ruestung: 'ruest', kopf: 'hauptmann', zweit: 'waechter', hilfs: 'hilfs' };
 // Ein Fach mit dem gerenderten Teil (oder einem leeren Platzhalter)
@@ -131,7 +134,7 @@ const jetzigerKaempfer = () => z()?.bande.find(x => x.uid === sel) || null;
 
 // Wo man im Lager gerade ist (für das Neuladen der Seite) und dorthin zurück
 export function lagerOrt() {
-  return { sel, reiter, filter, vorbereiten: !!$('d-vorbereiten')?.open, dabei: dabei ? [...dabei] : null, scroll: $('l-handel')?.scrollTop || 0 };
+  return { sel, reiter, filter, modus, vorbereiten: !!$('d-vorbereiten')?.open, dabei: dabei ? [...dabei] : null, scroll: $('l-handel')?.scrollTop || 0 };
 }
 export function lagerHerstellen(o = {}) {
   const zz = z(); if (!zz) { ctx.zeige('menue'); return; }
@@ -140,6 +143,7 @@ export function lagerHerstellen(o = {}) {
   if (typeof o.filter === 'string' && (o.filter === 'alle' || PLAETZE.includes(o.filter))) filter = o.filter;
   lagerZeigen();
   if (ctx.schirm() !== 'lager') return;
+  if (o.modus === 'wagen') wagenAuf();
   if (o.scroll) requestAnimationFrame(() => { $('l-handel').scrollTop = o.scroll; });
   if (o.vorbereiten && zz.phase === 'vorbereiten' && !document.querySelector('dialog[open]')) vorbereiten(o.dabei);
 }
@@ -152,10 +156,54 @@ export function lagerZeigen() {
   if (!zz.bande.some(m => m.uid === sel)) sel = zz.bande[0]?.uid ?? null;
   vitrineAnlegen();
   kasseAlt = null; invWahl = null;
+  modusSetzen('platz');
   lagerMalen();
   for (const m of zz.meldungen.splice(0)) bericht(m.titel, m.text);
   if (['haendler', 'lazarett', 'ereignis'].includes(zz.phase)) knotenDialog();
 }
+// ---------- Lagerplatz und Wagen ----------
+function platzAnlegen() {
+  if (platz) return;
+  platz = new Lagerplatz($('l-platz-bild'), $('l-platz-ui'), {
+    wagen: () => { reiter = 'laden'; wagenAuf(); },
+    plus: () => { reiter = 'anwerben'; wagenAuf(); },
+    figur: uid => { sel = uid; invWahl = null; wagenAuf(); },
+  });
+  platz.start();
+}
+function platzMalen() {
+  const zz = z(); if (!zz) return;
+  platzAnlegen();
+  platz.setzen({
+    liste: zz.bande.map(m => {
+      const d = CHARAKTERE[m.id], auf = zz.aufstiege.some(a => a.uid === m.uid);
+      return { uid: m.uid, id: m.id, ausr: m.ausr, schild: `<b>${esc(m.name)}</b><span>${esc(rolleText(d.rolle))}, Stufe ${m.stufe}</span>${m.verwundet ? '<span class="marker wund">verwundet</span>' : auf ? '<span class="marker stufe">Aufstieg</span>' : ''}` };
+    }),
+    unter: zz.unter, farbe: UNTER[zz.unter].akzent || OBER[zz.ober].farbe,
+    frei: Math.max(0, MAX_BANDE - zz.bande.length),
+    plusHtml: () => `${icon('plus')}<small>Anwerben</small>`,
+    wagenHtml: '<b>Laden öffnen</b><span>Waffen, Rüstung und Kram</span>',
+  });
+  $('l-platz-hinweis').textContent = zz.bande.length < MAX_BANDE
+    ? 'Der Wagen ist der Händler. Ein Klick auf einen Kämpfer zeigt seine Ausrüstung, ein Plus wirbt jemanden an.'
+    : 'Der Wagen ist der Händler. Ein Klick auf einen Kämpfer zeigt seine Ausrüstung.';
+}
+function modusSetzen(m) {
+  modus = m;
+  $('s-lager').classList.toggle('am-wagen', m === 'wagen');
+  if (m === 'platz') { platzMalen(); platz.ruhen(false); } else platz?.ruhen(true);
+}
+// Händler, Anwerben oder Ausrüstung über dem Lagerplatz öffnen
+function wagenAuf() {
+  if (!z()) return;
+  modusSetzen('wagen');
+  invWahl = null;
+  lagerMalen();
+  $('l-handel').scrollTop = 0;
+}
+export const amWagen = () => modus === 'wagen' && ctx.schirm() === 'lager';
+export function zumPlatz() { anprobeEnde(true); modusSetzen('platz'); }
+$('l-zum-platz').onclick = () => zumPlatz();
 function vitrineAnlegen() {
   if (vitrine) return;
   // Die Figur steht in der Mitte der Puppe, ihr Schatten darf unter den Text laufen
@@ -168,6 +216,7 @@ export function vorladen() {
   if (!zz?.bande?.length) { teileVorbereiten(Object.keys(AUSRUESTUNG)); return; }
   const m0 = jetzigerKaempfer() || zz.bande[0];
   spaeter('lager-vitrine', () => { vitrineAnlegen(); vitrine.vorwaermen(m0.id, m0.ausr, zz.unter); });
+  spaeter('lagerplatz', () => { platzMalen(); platz.vorwaermen(); });
   vorlagenVorbereiten(zz.bande.map(m => ({ id: m.id, ausr: m.ausr, unter: zz.unter })));
   portraetsVorbereiten([
     ...zz.bande.map(m => [m.id, m.ausr, zz.unter, 'a', true]),
