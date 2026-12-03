@@ -1,11 +1,11 @@
 // Der Lagerplatz: die eigene Bande rund ums Feuer, daneben der Wagen des Händlers.
 // Jeder Kämpfer steht auf seinem Platz, freie Plätze zeigen ein Plus zum Anwerben. Fährt der Zeiger über den Wagen
 // oder einen Kämpfer, bekommt er einen Umriss im Irrlicht-Grün; ein Klick öffnet den Händler oder die Ausrüstung.
-import * as T from '../vendor/drei.js?v=2.7.3';
-import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.7.3';
-import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.7.3';
-import { glut } from './ruestung.js?v=2.7.3';
-import { statischBacken } from './backen.js?v=2.7.3';
+import * as T from '../vendor/drei.js?v=2.7.4';
+import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.7.4';
+import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.7.4';
+import { glut } from './ruestung.js?v=2.7.4';
+import { statischBacken } from './backen.js?v=2.7.4';
 
 // Plätze im Halbkreis hinter dem Feuer: die ersten in der Mitte, dann nach außen. 7 und 8 nur für ältere Spielstände.
 const WINKEL = [-15, 15, -43, 43, -70, 70, -97, 97];
@@ -122,12 +122,13 @@ function feuerBauen() {
   // Scheite, zum Zelt gestellt, und zwei quer
   for (let i = 0; i < 5; i++) { const w = i / 5 * Math.PI * 2 + 0.3; fest.add(stab(V(Math.cos(w) * 0.42, 0.04, Math.sin(w) * 0.42), V(Math.cos(w) * 0.05, 0.5, Math.sin(w) * 0.05), 0.055, i % 2 ? W.verkohlt : W.holzDunkel)); }
   fest.add(stab(V(-0.5, 0.06, 0.1), V(0.45, 0.08, -0.15), 0.06, W.verkohlt), stab(V(-0.2, 0.07, 0.45), V(0.15, 0.07, -0.48), 0.05, W.holzDunkel));
-  // Kessel neben dem Feuer
+  // Kessel neben dem Feuer (bleibt, auch wenn die Feuerstelle aus Blender kommt)
+  const kesselG = new T.Group(); g.add(kesselG);
   const kessel = new T.LatheGeometry([V(0, -0.2, 0), V(0.14, -0.19, 0), V(0.2, -0.1, 0), V(0.2, 0.02, 0), V(0.17, 0.06, 0), V(0.18, 0.08, 0)].map(v => new T.Vector2(v.x, v.y)), 12);
-  fest.add(teil(kessel, W.eisen, [0.82, 0.2, 0.38]));
-  fest.add(teil(new T.TorusGeometry(0.17, 0.008, 4, 16, Math.PI), W.eisen, [0.82, 0.28, 0.38], [0, 0.4, 0]));
+  kesselG.add(teil(kessel, W.eisen, [0.82, 0.2, 0.38]));
+  kesselG.add(teil(new T.TorusGeometry(0.17, 0.008, 4, 16, Math.PI), W.eisen, [0.82, 0.28, 0.38], [0, 0.4, 0]));
   // Glut und Flammen
-  g.add(teil(new T.SphereGeometry(0.4, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), glut('#ff4a10', 1.6), [0, 0, 0], [0, 0, 0], [1, 0.22, 1]));
+  const glutAlt = teil(new T.SphereGeometry(0.4, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), glut('#ff4a10', 1.6), [0, 0, 0], [0, 0, 0], [1, 0.22, 1]); g.add(glutAlt);
   const flammen = [];
   for (let i = 0; i < 7; i++) {
     const w = i * 2.4, r = i ? 0.13 : 0;
@@ -148,13 +149,22 @@ function feuerBauen() {
     const s = new T.Sprite(new T.SpriteMaterial({ map: schein.material.map, color: '#77736d', transparent: true, opacity: 0, depthWrite: false }));
     s.userData.t = i / 7 * 4.5; rauch.push(s); g.add(s);
   }
-  statischBacken(fest);
+  statischBacken(fest); statischBacken(kesselG);
+  // Die Feuerstelle aus Blender ersetzt Steinring, Scheite, Glut und Flammenkegel; Licht, Funken und Rauch bleiben
+  g.userData.ersetzen = (stelle) => {
+    fest.visible = false; glutAlt.visible = false; for (const f of flammen) f.visible = false;
+    g.add(stelle);
+    const zungen = stelle.getObjectByName('flammen');
+    if (zungen) { zungen.userData.basis = zungen.scale.clone(); g.userData.zungen = zungen; }
+  };
   let zeit = 0;
   g.userData.update = dt => {
     zeit += dt;
     const flacker = 0.82 + 0.1 * Math.sin(zeit * 13.1) + 0.06 * Math.sin(zeit * 7.3 + 1) + 0.05 * rauschen.noise(zeit * 4, 0, 0);
     licht.intensity = 20 * flacker; schein.material.opacity = 0.22 + flacker * 0.1;
-    for (const f of flammen) { const p = f.userData.phase; f.scale.set(1 + Math.sin(zeit * 11 + p) * 0.12, 0.85 + Math.sin(zeit * 8.3 + p * 2) * 0.22 + rauschen.noise(zeit * 3, p, 0) * 0.3, 1 + Math.cos(zeit * 9 + p) * 0.12); f.rotation.y += dt * (0.8 + (p % 1)); }
+    const zg = g.userData.zungen;
+    if (zg) zg.scale.set(zg.userData.basis.x * (1 + Math.sin(zeit * 9.7) * 0.05), zg.userData.basis.y * (0.9 + 0.12 * Math.sin(zeit * 8.3) + 0.1 * rauschen.noise(zeit * 3, 0.5, 0)), zg.userData.basis.z * (1 + Math.cos(zeit * 8.9) * 0.05));
+    for (const f of flammen) { if (!f.visible) continue; const p = f.userData.phase; f.scale.set(1 + Math.sin(zeit * 11 + p) * 0.12, 0.85 + Math.sin(zeit * 8.3 + p * 2) * 0.22 + rauschen.noise(zeit * 3, p, 0) * 0.3, 1 + Math.cos(zeit * 9 + p) * 0.12); f.rotation.y += dt * (0.8 + (p % 1)); }
     for (let i = 0; i < N; i++) {
       const k = funken[i]; k.t += dt;
       if (k.t > 2.2) { k.t = 0; k.v = 0.6 + Math.random() * 0.9; k.w = Math.random() * 6.3; k.r = Math.random() * 0.22; }
@@ -369,6 +379,7 @@ function wagenBauen(rnd) {
   // Schrift aufs Schild und eine Laterne an der Ecke (nicht gebacken)
   const schild = new T.Mesh(new T.PlaneGeometry(1.76, 0.38), new T.MeshStandardMaterial({ map: schildTextur('Händler'), roughness: 0.85 }));
   schild.position.set(0, y1 + 0.5 + Math.sin(0.12) * 0.022, 0.52 + Math.cos(0.12) * 0.022); schild.rotation.x = -0.12; schild.receiveShadow = true; g.add(schild);
+  g.userData.schild = schild;
   const laterne = new T.Group(); laterne.position.set(xl + 0.16, 1.66, zt + 0.12); g.add(laterne);
   laterne.add(stab(V(-0.17, 0.32, -0.1), V(0, 0.32, 0), 0.012, W.eisen), stab(V(0, 0.32, 0), V(0, 0.2, 0), 0.004, W.eisen, 3));
   laterne.add(teil(new T.BoxGeometry(0.12, 0.18, 0.12), glut('#ffb35a', 2.2), [0, 0.08, 0]), teil(new T.ConeGeometry(0.1, 0.08, 4), W.eisen, [0, 0.21, 0], [0, Math.PI / 4, 0]), teil(new T.BoxGeometry(0.13, 0.02, 0.13), W.eisen, [0, -0.02, 0]));
@@ -379,6 +390,51 @@ function wagenBauen(rnd) {
   g.userData.treffer = treffer;
   g.userData.licht = licht;
   return g;
+}
+
+// ---------- Requisiten aus Blender ----------
+// Feuerstelle, Sitzstamm, Kiste, Fass, Laternenpfahl, Zelt und Händlerwagen, texturiert. Sie stehen mit +Y oben und
+// dem Ursprung am Boden, im Maß der Blender-Figur; im Spiel wie die neuen Körper verkleinert (Mann 2,06 → 1,73).
+// Bis sie geladen sind (oder falls eine fehlt), bleiben die gebauten Teile stehen.
+const FIGURMASS = 0.841;
+const REQUISITEN = ['feuerstelle', 'sitzstamm', 'kiste', 'fass', 'laternenpfahl', 'zelt', 'haendlerwagen'];
+let requisitenVersprechen = null;
+function requisiten() {
+  if (!requisitenVersprechen) {
+    const lader = new T.GLTFLoader(), basis = new URL('../modelle/lager/', import.meta.url).href;
+    requisitenVersprechen = Promise.all(REQUISITEN.map(n => lader.loadAsync(basis + n + '.glb').then(g => [n, aufbereiten(g.scene)], e => { console.warn('Requisit fehlt:', n, e?.message || e); return [n, null]; })))
+      .then(Object.fromEntries);
+  }
+  return requisitenVersprechen;
+}
+// Glut und Kerzen leuchten, Glas ist durchsichtig, alles andere wirft und fängt Schatten
+function aufbereiten(szene) {
+  szene.traverse(o => {
+    if (!o.isMesh) return;
+    const n = o.material?.name;
+    if (n === 'glut' || n === 'glutHell') { o.material = glut(n === 'glut' ? '#ff6a1e' : '#ffc070', n === 'glut' ? 2.2 : 2.6); o.castShadow = o.receiveShadow = false; }
+    else if (n === 'glas') { o.material = o.material.clone(); Object.assign(o.material, { transparent: true, opacity: 0.4, depthWrite: false }); o.castShadow = false; }
+    else {
+      o.castShadow = o.receiveShadow = true;
+      // In der Nacht am Feuer wirken helle Steine und Segeltuch sonst fast weiß
+      const dunkler = { tex_feuerstelle: 0.32, tex_zelt: 0.68, tex_laternenpfahl: 0.9 }[n];
+      if (dunkler && !o.material.userData.gedunkelt) { o.material.color.multiplyScalar(dunkler); o.material.userData.gedunkelt = true; }
+    }
+  });
+  return szene;
+}
+// Ein Requisit hinstellen: Position am Boden, Drehung um die Hochachse, Größe relativ zur Figur
+function stellen(vorlage, x, z, ry = 0, s = 1, y = null) {
+  const g = vorlage.clone(); g.position.set(x, y ?? bodenHoehe(x, z), z); g.rotation.y = ry; g.scale.setScalar(FIGURMASS * s);
+  g.userData.geteilt = true;  // Geometrie und Texturen gehören der Vorlage
+  return g;
+}
+// Lampenlicht an einem leeren Knoten „licht“ aus Blender
+function lampe(obj, staerke = 5, weite = 4) {
+  const k = obj.getObjectByName('licht'); if (!k) return null;
+  const l = new T.PointLight(k.userData.farbe || '#ffb35a', staerke, weite, 1.6); k.add(l);
+  const s = glanzSprite('#ffb35a', 0.8, 0.5); k.add(s);
+  return l;
 }
 
 // ---------- Die Szene ----------
@@ -412,10 +468,12 @@ export class Lagerplatz {
     this.feuer = feuerBauen(); s.add(this.feuer);
     this.wagen = wagenBauen(rnd); this.wagen.position.copy(WAGEN_POS); this.wagen.rotation.y = WAGEN_DREH; this.wagen.scale.setScalar(WAGEN_GROESSE); s.add(this.wagen);
     // Was zum Lager gehört: Zelte, Kisten, Fässer, Stämme zum Sitzen, Waffen, ein Ständer mit Rüstung beim Wagen
-    const deko = new T.Group();
-    deko.add(zelt(-4.6, -2.6, 0.75), zelt(-2.6, -5.3, 0.25, 1.1), zelt(1.4, -6.2, -0.15, 0.95, material().planeDunkel));
-    deko.add(kiste(1.9, -4.5, 0.3), kiste(2.05, -4.4, 0.9, 0.8, 0.48), kiste(6.4, -1.2, -0.5, 0.9), fass(6.8, -2.0, 0.9), fass(7.1, -1.2, 0.85, true), fass(2.7, -5.0, 1));
-    deko.add(kiste(-5.6, -0.6, -0.4, 0.95), fass(-5.2, 0.2, 0.9), sack(-4.9, 0.6, 0.4), sack(-5.5, 0.4, 1.4, 0.9));
+    const deko = new T.Group(), kram = this.kram = new T.Group();
+    kram.add(zelt(-4.6, -2.6, 0.75), zelt(-2.6, -5.3, 0.25, 1.1), zelt(1.4, -6.2, -0.15, 0.95, material().planeDunkel));
+    kram.add(kiste(1.9, -4.5, 0.3), kiste(2.05, -4.4, 0.9, 0.8, 0.48), kiste(6.4, -1.2, -0.5, 0.9), fass(6.8, -2.0, 0.9), fass(7.1, -1.2, 0.85, true), fass(2.7, -5.0, 1));
+    kram.add(kiste(-5.6, -0.6, -0.4, 0.95), fass(-5.2, 0.2, 0.9));
+    statischBacken(kram); s.add(kram);
+    deko.add(sack(-4.9, 0.6, 0.4), sack(-5.5, 0.4, 1.4, 0.9));
     deko.add(sack(5.6, -0.9, 0.2, 0.9), sack(5.2, -0.6, 1.2, 0.8));
     deko.add(waffenGestell(-3.4, -4.6, 0.55), ruestungsStaender(5.5, 0.45, -0.5));
     // Brennholz neben dem Feuer
@@ -429,6 +487,64 @@ export class Lagerplatz {
     // Ruinen einer verlassenen Stadt und tote Bäume im Nebel
     for (const [x, z, ry] of [[-8.5, -10, 0.35], [5.5, -12.5, -0.3], [12, -6, -1.1], [-13, -4, 1.2]]) { const r = ruine(x, z, ry, rnd); r.position.y = bodenHoehe(x, z) - 0.15; s.add(r); }
     for (const [x, z, h] of [[-7.2, -5.5, 4.2], [9.5, -3.2, 3.6], [-2.5, -11.5, 4.8], [8.3, 3.5, 3.0], [-10.5, 1.5, 3.4], [15, -11, 4.5]]) { const t = toterBaum(x, z, h, rnd); t.position.y = bodenHoehe(x, z); s.add(t); }
+    // Die Requisiten aus Blender ersetzen die gebauten, sobald sie geladen sind
+    requisiten().then(r => { if (!this.weg) this.requisitenEinsetzen(r); });
+  }
+  requisitenEinsetzen(r) {
+    const s = this.szene;
+    this.req = r;
+    if (r.feuerstelle) this.feuer.userData.ersetzen(stellen(r.feuerstelle, 0, 0, 0.4, 1, 0));
+    // Zelte, Kisten und Fässer: dieselben Stellen wie die gebauten
+    if (r.zelt && r.kiste && r.fass) {
+      this.kram.removeFromParent(); this.kram.traverse(o => o.geometry?.dispose());
+      const k = this.kram = new T.Group();
+      k.add(stellen(r.zelt, -4.9, -2.8, 0.75, 0.95), stellen(r.zelt, -2.7, -5.7, 0.25, 1), stellen(r.zelt, 1.3, -6.7, -0.15, 0.95));
+      const kiste = stellen(r.kiste, 1.9, -4.5, 0.3, 0.9); k.add(kiste);
+      const kh = new T.Box3().setFromObject(kiste).max.y;
+      k.add(stellen(r.kiste, 2.0, -4.45, 0.85, 0.72, kh - 0.01), stellen(r.kiste, 6.4, -1.2, -0.5, 0.85), stellen(r.kiste, -5.6, -0.6, -0.4, 0.9));
+      k.add(stellen(r.fass, 6.8, -2.0, 0, 0.92), stellen(r.fass, 2.75, -5.05, 0.6, 0.95), stellen(r.fass, -5.2, 0.2, 1.2, 0.9));
+      // ein Fass liegt
+      const liegt = stellen(r.fass, 7.2, -1.15, 0.2, 0.88, 0); liegt.rotation.set(0, 0.2, Math.PI / 2, 'YXZ'); liegt.position.y = 0.63 / 2 * FIGURMASS * 0.88; liegt.position.x += 0.95 / 2 * FIGURMASS * 0.88; k.add(liegt);
+      s.add(k);
+    }
+    // Laternenpfahl vor dem Wagen, er leuchtet auf den Laden
+    if (r.laternenpfahl) {
+      const lp = stellen(r.laternenpfahl, 3.75, -0.85, -1.9, 1); s.add(lp);
+      this.laternenLicht = lampe(lp, 5, 4.5);
+    }
+    // Der Händlerwagen: Licht an die Laterne aus Blender, Trefferfläche und Schild an die neue Form
+    if (r.haendlerwagen) {
+      const w = this.wagen, alt = w.userData;
+      for (const c of [...w.children]) if (c !== alt.treffer) c.visible = false;
+      const neu = stellen(r.haendlerwagen, 0, 0, 0, 1 / WAGEN_GROESSE, 0); neu.position.y = 0; w.add(neu);
+      neu.updateMatrixWorld(true);
+      const l = neu.getObjectByName('licht');
+      if (l) { const licht = alt.licht; licht.removeFromParent(); licht.position.set(0, 0, 0); licht.distance = 6; l.add(licht); l.add(glanzSprite('#ffb35a', 0.9, 0.55)); }
+      // Trefferfläche: der Kasten ohne Deichsel, im Maß der Gruppe
+      const box = new T.Box3().setFromObject(neu), inv = w.matrixWorld.clone().invert();
+      box.applyMatrix4(inv);
+      const t = alt.treffer, gr = box.getSize(new T.Vector3()), mi = box.getCenter(new T.Vector3());
+      t.geometry.dispose(); t.geometry = new T.BoxGeometry(gr.x * 0.72, gr.y, gr.z * 0.8); t.position.set(mi.x - gr.x * 0.12, mi.y, mi.z);
+      alt.dachHoehe = box.max.y;
+    }
+    // Sitzende, die schon da sind, bekommen den Stamm aus Blender
+    if (r.sitzstamm) for (const e of this.figuren.values()) if (e.stamm && !e.stamm.userData.geteilt) {
+      const neu = this.stammBauen(e.f, e.f.gruppe.position);
+      e.stamm.removeFromParent(); e.stamm.traverse(o => o.geometry?.dispose()); e.stamm = neu; s.add(neu);
+    }
+  }
+  // Ein Stamm genau unter einer sitzenden Figur, quer zur Blickrichtung und so hoch, wie die Figur groß ist
+  stammBauen(f, p) {
+    f.gruppe.updateMatrixWorld(true);
+    const innen = f.obj.getObjectByName('neuerKoerper')?.children[0], ws = innen ? innen.getWorldScale(new T.Vector3()).y : 1;
+    let stamm;
+    if (this.req?.sitzstamm) { stamm = stellen(this.req.sitzstamm, p.x, p.z, f.blick, ws / FIGURMASS, 0); }
+    else {
+      const quer = V(Math.cos(f.blick), 0, -Math.sin(f.blick)), r = 0.17, mitte = p.clone().setY(SITZ * ws - r);
+      stamm = stab(mitte.clone().addScaledVector(quer, 0.72), mitte.clone().addScaledVector(quer, -0.72), r, material().holz, 9);
+      stamm.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    }
+    return stamm;
   }
   // ---------- Umriss: Maske des gewählten Dings, dann ein grüner Rand darum ----------
   umrissAnlegen() {
@@ -547,16 +663,9 @@ export class Lagerplatz {
               for (const o of um) ziel.add(o);
             }
           }
-          // Wer sitzt, bekommt einen Stamm genau unter sich, quer zur Blickrichtung und so hoch, wie die Figur groß ist
+          // Wer sitzt, bekommt einen Stamm genau unter sich
           let stamm = null;
-          if (sitzt) {
-            f.gruppe.updateMatrixWorld(true);
-            const innen = f.obj.getObjectByName('neuerKoerper')?.children[0], ws = innen ? innen.getWorldScale(new T.Vector3()).y : 1;
-            const quer = V(Math.cos(f.blick), 0, -Math.sin(f.blick)), r = 0.17, mitte = p.clone().setY(SITZ * ws - r);
-            stamm = stab(mitte.clone().addScaledVector(quer, 0.72), mitte.clone().addScaledVector(quer, -0.72), r, material().holz, 9);
-            stamm.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-            this.szene.add(stamm);
-          }
+          if (sitzt) { stamm = this.stammBauen(f, p); this.szene.add(stamm); }
           f.mixer.update(Math.random() * 3);
           this.szene.add(f.gruppe);
           e = { f, schluessel, platz: i, auftritt: 0, stamm };
@@ -580,7 +689,7 @@ export class Lagerplatz {
     });
     if (istBereit()) bauen(); else geladen.then(bauen);
   }
-  figurWeg(e) { e.f.entsorgen(); if (e.stamm) { e.stamm.removeFromParent(); e.stamm.traverse(o => o.geometry?.dispose()); } }
+  figurWeg(e) { e.f.entsorgen(); if (e.stamm) { e.stamm.removeFromParent(); if (!e.stamm.userData.geteilt) e.stamm.traverse(o => o.geometry?.dispose()); } }
   // Schon vor dem ersten Zeigen alles bauen und die Shader übersetzen lassen
   vorwaermen() { geladen.then(() => this.r.compileAsync?.(this.szene, this.kam).catch(() => {})); }
   start() { if (this.laeuft) return; this.laeuft = true; let alt = performance.now(); const tick = t => { if (!this.laeuft) return; this.bild(Math.min(0.1, (t - alt) / 1000)); alt = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
@@ -609,6 +718,7 @@ export class Lagerplatz {
     this.korb.traverse(o => { if (o.userData.flamme) { o.scale.y = 0.85 + Math.sin(this.zeit * 9 + o.rotation.y * 3) * 0.2; } });
     this.korb.userData.licht.intensity = 6 * (0.88 + Math.sin(this.zeit * 11.7) * 0.08);
     this.wagen.userData.licht.intensity = 7 * (0.94 + Math.sin(this.zeit * 5.3) * 0.04);
+    if (this.laternenLicht) this.laternenLicht.intensity = 5 * (0.93 + Math.sin(this.zeit * 6.1 + 1) * 0.05);
     for (const e of this.figuren.values()) {
       e.f.update(dt);
       e.auftritt = Math.min(1, e.auftritt + dt * 2.2);
@@ -631,7 +741,7 @@ export class Lagerplatz {
     const proj = v => { const p = v.clone().project(this.kam); return { x: (p.x + 1) / 2 * b, y: (1 - p.y) / 2 * h }; };
     for (const el of this.ui.children) {
       if (el.classList.contains('lp-wagen-schild')) {
-        const p = proj(this.wagen.localToWorld(V(0, 3.0, 0.5)));
+        const p = proj(this.wagen.localToWorld(V(0, (this.wagen.userData.dachHoehe ?? 2.6) + 0.4, 0.5)));
         p.y = Math.max(p.y, (this.kopf ||= document.querySelector('#s-lager .kopfleiste')?.offsetHeight || 70) + el.offsetHeight + 10);
         el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
         continue;

@@ -1,20 +1,20 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.7.3';
-import * as server from './server.js?v=2.7.3';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.3';
-import { UNTER } from './welt.js?v=2.7.3';
-import { gefechtAuswerten } from './feldzug.js?v=2.7.3';
-import { laden, Speicher } from './speicher.js?v=2.7.3';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.7.3';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.3';
-import * as Lager from './lager.js?v=2.7.3';
-import * as Kampf from './kampfui.js?v=2.7.3';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.3';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.3';
-import { spaeter } from './hintergrund.js?v=2.7.3';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.3';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.7.3';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.3';
+import { VERSION } from './config.js?v=2.7.4';
+import * as server from './server.js?v=2.7.4';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.4';
+import { UNTER } from './welt.js?v=2.7.4';
+import { gefechtAuswerten } from './feldzug.js?v=2.7.4';
+import { laden, Speicher } from './speicher.js?v=2.7.4';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.7.4';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.4';
+import * as Lager from './lager.js?v=2.7.4';
+import * as Kampf from './kampfui.js?v=2.7.4';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.4';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.4';
+import { spaeter } from './hintergrund.js?v=2.7.4';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.4';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.7.4';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.4';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -539,6 +539,10 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.7.4', datum: '03.12.2026', punkte: [
+    ['Neues Lager', 'Feuerstelle, Sitzstämme, Kisten, Fässer, Zelte und der Wagen des Händlers sind neu gebaut, mit echter Holzmaserung, Rinde, Segeltuch und abblätternder Farbe. Die Flammen flackern, das Glas der Laternen ist durchsichtig.'],
+    ['Laternenpfahl', 'Vor dem Händlerwagen steht jetzt ein Laternenpfahl und leuchtet auf den Laden.'],
+  ] },
   { version: '2.7.3', datum: '03.12.2026', punkte: [
     ['Neue Ruf-Abzeichen', 'Statt des roten Siegels trägt jeder Rang jetzt ein eigenes Abzeichen: Rekrut in Eisen, Landsknecht in Bronze, Feldwebel in Messing, Fähnrich in Silber, Hauptmann in Gold, Oberst in Blutgold und der Irrlichtjäger mit leuchtendem Irrlicht. Die Kerben zeigen, wie weit du im Rang bist.'],
     ['Ruf-Fenster aufgeräumt', 'Oben dein Abzeichen und der Fortschritt, darunter alle sieben Ränge auf einen Blick, dann der nächste Rang und die Leiter aller Stufen mit den Abzeichen an jedem Meilenstein.'],

@@ -1,14 +1,14 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.7.3';
-import * as F from './feldzug.js?v=2.7.3';
-import { werteVon, KARTEN } from './regeln.js?v=2.7.3';
-import { textPruefen } from './filter.js?v=2.7.3';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.7.3';
-import { spaeter } from './hintergrund.js?v=2.7.3';
-import { Lagerplatz } from './lagerplatz.js?v=2.7.3';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.7.3';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.7.3';
-import { rufZeichen } from './rufzeichen.js?v=2.7.3';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.7.4';
+import * as F from './feldzug.js?v=2.7.4';
+import { werteVon, KARTEN } from './regeln.js?v=2.7.4';
+import { textPruefen } from './filter.js?v=2.7.4';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.7.4';
+import { spaeter } from './hintergrund.js?v=2.7.4';
+import { Lagerplatz } from './lagerplatz.js?v=2.7.4';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.7.4';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.7.4';
+import { rufZeichen } from './rufzeichen.js?v=2.7.4';
 
 let ctx = null;
 export function init(c) { ctx = c; }
