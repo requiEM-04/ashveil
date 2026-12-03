@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.4.3';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.4.3';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.4.3';
-import { fleckPatch } from './backen.js?v=2.4.3';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.4.3';
+import * as T from '../vendor/drei.js?v=2.4.4';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.4.4';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.4.4';
+import { fleckPatch } from './backen.js?v=2.4.4';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.4.4';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();

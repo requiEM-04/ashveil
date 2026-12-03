@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.3';
-import * as server from './server.js?v=2.4.3';
-import { Buehne } from './zeichnen.js?v=2.4.3';
-import { UNTER } from './welt.js?v=2.4.3';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.3';
-import { laden, Speicher } from './speicher.js?v=2.4.3';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.3';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.3';
-import * as Lager from './lager.js?v=2.4.3';
-import * as Kampf from './kampfui.js?v=2.4.3';
-import { weltZeigen } from './lore.js?v=2.4.3';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.3';
+import { VERSION } from './config.js?v=2.4.4';
+import * as server from './server.js?v=2.4.4';
+import { Buehne } from './zeichnen.js?v=2.4.4';
+import { UNTER } from './welt.js?v=2.4.4';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.4';
+import { laden, Speicher } from './speicher.js?v=2.4.4';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.4';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.4';
+import * as Lager from './lager.js?v=2.4.4';
+import * as Kampf from './kampfui.js?v=2.4.4';
+import { weltZeigen } from './lore.js?v=2.4.4';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.4';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -86,7 +86,7 @@ function zeige(name) {
   $('welt').style.visibility = dreiD ? '' : 'hidden';
   document.querySelector('.ueber').style.visibility = dreiD ? '' : 'hidden';
   if (deck) document.documentElement.style.removeProperty('--rubrik');
-  if (name === 'menue') menueMalen();
+  if (name === 'menue') menueMalen(); else if (name === 'start') einpassen();
   buehne.kino(false);
   if (!dreiD && Kampf.aktiv()) Kampf.beenden();
   randSetzen();
@@ -164,8 +164,28 @@ function menueMalen() {
     $('m-weiter').setAttribute('aria-label', `Weiterspielen: ${u.name}, Akt ${z.akt}, ${lage}, ${n} in der Bande`);
   }
   rufPlakette();
+  einpassen();
   setTimeout(() => waehle(z ? $('m-weiter') : $('m-erster')), 50);
 }
+// Menü und Anmeldung sollen auf normalen Bildschirmen nie scrollen: vorher nachrechnen, ob alles passt.
+// Erst wird es enger, dann notfalls etwas kleiner. Auf Handys darf es scrollen.
+function einpassen() {
+  for (const s of [$('s-menue'), $('s-start')]) {
+    if (s.hidden) continue;
+    const sp = s.querySelector('.deck-spalte');
+    s.classList.remove('dicht', 'dichter'); sp.style.zoom = ''; sp.style.minHeight = '';
+    if (innerWidth <= 760 || s.scrollHeight <= s.clientHeight + 1) continue;
+    s.classList.add('dicht');
+    if (s.scrollHeight <= s.clientHeight + 1) continue;
+    s.classList.add('dichter');
+    if (s.scrollHeight <= s.clientHeight + 1) continue;
+    const f = Math.max(0.7, s.clientHeight / s.scrollHeight);
+    sp.style.zoom = f.toFixed(3); sp.style.minHeight = (100 / f).toFixed(2) + '%';
+    if (s.scrollHeight > s.clientHeight + 1) sp.style.minHeight = '';
+  }
+}
+addEventListener('resize', einpassen);
+document.fonts?.ready.then(einpassen);
 $('m-weiter').onclick = () => Lager.lagerZeigen();
 $('m-neu').onclick = async () => {
   if (stand.feldzug && !await frage('Dein laufender Feldzug geht dabei verloren. Trotzdem neu anfangen?', 'Neu anfangen', true)) return;
@@ -347,6 +367,9 @@ function einstellungenZeigen() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.4.4', datum: '03.12.2026', punkte: [
+    ['Kein Scrollen mehr', 'Menü und Lager passen jetzt ins Fenster, auch mit laufendem Feldzug und ohne Vollbild. Reicht der Platz nicht, rückt das Menü enger zusammen. Nur auf kleinen Handys darf es noch scrollen.'],
+  ] },
   { version: '2.4.3', datum: '03.12.2026', punkte: [
     ['Der Schlund lebt', 'Auf „Feldzug beginnen“ atmet jetzt das Licht im Schlund, ein Schleier steigt auf, und Funken schweben nach oben, wie im Hintergrund.'],
     ['Figur drehen', 'Ziehst du eine Figur im Lager, dreht sie sich genau mit der Maus mit und bleibt danach so stehen, statt zurückzuschwenken.'],
