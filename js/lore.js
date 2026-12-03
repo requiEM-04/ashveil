@@ -1,8 +1,8 @@
 // Das Niemandsland: die Weltkarte als Block mit anklickbaren Orten, darunter die Zeitleiste der Chronik
 // in fester Abfolge, rechts die Tafel mit dem Text. Karte und Texte werden erst beim ersten Öffnen geladen.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.7';
-import { $, esc } from './oberflaeche.js?v=2.5.7';
-import { VERSION } from './config.js?v=2.5.7';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.8';
+import { $, esc } from './oberflaeche.js?v=2.5.8';
+import { VERSION } from './config.js?v=2.5.8';
 
 const BASIS = 'modelle/weltkarte';
 // Was im Feldzug vorkommt: die drei Akte und die Blutsteine
@@ -23,18 +23,21 @@ const KURZ = { K: 'Kirche', I: 'Kaliphat', F: 'Freistaat', H: 'Häretiker' };
 const VORLAEUFIG = '<p class="welt-hinweis">Lage vorläufig: Der Ort ist bekannt, wo genau er liegt, steht noch nicht fest.</p>';
 
 let karte = null, laden = null, daten = null, nach = {}, eintraege = [], aktuell = null;
+// Was gerade auf der Tafel steht, für das Neuladen der Seite: { art: 'welt'|'macht'|'akt'|'ort'|'eintrag', id }
+let ansicht = { art: 'welt' };
+export const weltOrt = () => ({ ...ansicht, grenzen: $('w-grenzen')?.getAttribute('aria-pressed') !== 'false' });
 
-// Beim Öffnen: Karte einmal laden, danach nur weiterzeichnen
-export async function weltZeigen() {
-  if (karte) { karte.weiter(); return; }
-  if (laden) return laden;
+// Beim Öffnen: Karte einmal laden, danach nur weiterzeichnen. ort (optional): dorthin, wo man vor dem Neuladen war
+export async function weltZeigen(ort = null) {
+  if (karte) { karte.weiter(); if (ort) ortHerstellen(ort); return; }
+  if (laden) return laden.then(() => { if (ort && karte) ortHerstellen(ort); });
   $('w-laden').hidden = false; $('w-laden').textContent = 'Die Karte wird geladen …';
   laden = (async () => {
     try {
       const [zeit, texte, { kartenblock }] = await Promise.all([
         fetch(`${BASIS}/zeitleiste.json?v=${VERSION}`).then(r => r.json()),
         fetch(`${BASIS}/lore_texte.json?v=${VERSION}`).then(r => r.json()),
-        import('./kartenblock.js?v=2.5.7'),
+        import('./kartenblock.js?v=2.5.8'),
       ]);
       daten = { zeit, texte };
       karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder'), jahr: HEUTE });
@@ -42,6 +45,7 @@ export async function weltZeigen() {
       eintraege = [...zeit.eintraege].sort((a, b) => a.sortierung - b.sortierung);
       aufbauen();
       $('w-laden').hidden = true;
+      if (ort) ortHerstellen(ort);
       if ($('s-welt').hidden) karte.pause();
     } catch (e) {
       console.error(e); laden = null;
@@ -51,6 +55,13 @@ export async function weltZeigen() {
   return laden;
 }
 export function weltVerlassen() { karte?.pause(); }
+function ortHerstellen(o) {
+  if (o.grenzen === false && $('w-grenzen')?.getAttribute('aria-pressed') !== 'false') $('w-grenzen').click();
+  if (o.art === 'eintrag' && eintraege[o.id]) zeigeEintrag(o.id);
+  else if (o.art === 'ort' && nach[o.id]) { karte.fliegeZu(o.id); zeigeOrt(o.id); }
+  else if (o.art === 'macht' && MACHT_ID[o.id]) zeigeMacht(o.id);
+  else if (o.art === 'akt' && TEXTE[o.id]) zeigeAkt(o.id);
+}
 // Im Hintergrund vorladen, damit die Karte beim Öffnen gleich da ist (nicht bei gespartem Datenvolumen)
 let vorgeladen = false;
 export function weltVorladen() {
@@ -96,6 +107,7 @@ function tafel(ueber, titel, html, farbe = null) {
 }
 
 function zeigeWelt() {
+  ansicht = { art: 'welt' };
   aktivEintrag(null); karte.markiere([]); jahrSetzen(HEUTE);
   const t = daten.texte;
   tafel('Chronik', 'Weltgeschichte',
@@ -105,6 +117,7 @@ function zeigeWelt() {
     `<p class="welt-quelle">${esc(t.quelle)}</p>`);
 }
 function zeigeMacht(id) {
+  ansicht = { art: 'macht', id };
   const o = OBER[MACHT_ID[id]], t = daten.texte.maechte[id];
   tafel('Macht', t?.titel || o.name,
     `<img class="welt-banner" src="bilder/banner/${MACHT_ID[id]}.webp?v=${VERSION}" alt="" onerror="this.remove()">` +
@@ -113,6 +126,7 @@ function zeigeMacht(id) {
     <div class="unter-liste">${UNTER_VON[MACHT_ID[id]].map(u => `<div class="regel mit-bild" style="--akzent:${UNTER[u].akzent}"><img class="unter-bild" src="bilder/banner/${u}.webp?v=${VERSION}" alt="" onerror="this.remove()"><b>${esc(UNTER[u].name)}</b><p>${esc(UNTER[u].text)}</p></div>`).join('')}</div>`, o.farbe);
 }
 function zeigeAkt(k) {
+  ansicht = { art: 'akt', id: k };
   const t = TEXTE[k], ort = AKT_ORT[k];
   aktivEintrag(null);
   if (ort) { karte.markiere([ort]); karte.fliegeZu(ort, ort === 'schlund' ? 40 : 46); }
@@ -120,9 +134,10 @@ function zeigeAkt(k) {
 }
 function zeigeOrt(id) {
   const m = nach[id]; if (!m) return;
+  ansicht = { art: 'ort', id };
   aktivEintrag(null); karte.markiere([id]);
-  if (MACHT_ID[m.text_id || id]) { zeigeMacht(m.text_id || id); return; }
-  if (m.art === 'ebene') { const k = Object.keys(AKT_ORT).find(x => AKT_ORT[x] === id); if (k) zeigeAkt(k); return; }
+  if (MACHT_ID[m.text_id || id]) { zeigeMacht(m.text_id || id); ansicht = { art: 'ort', id }; return; }
+  if (m.art === 'ebene') { const k = Object.keys(AKT_ORT).find(x => AKT_ORT[x] === id); if (k) zeigeAkt(k); ansicht = { art: 'ort', id }; return; }
   const dazu = eintraege.filter(e => e.orte.includes(id)), art = ARTEN[m.art] || m.art;
   const akt = id === 'schlund' ? `<h4>Im Feldzug · ${esc(TEXTE.riss.jahr)}</h4><p class="erzaehlung">${esc(TEXTE.riss.text)}</p>` : '';
   const zeit = m.jahr || (m.von && m.bis ? `${m.von}–${m.bis}` : m.von ? `ab ${m.von}` : '');
@@ -132,6 +147,7 @@ function zeigeOrt(id) {
 }
 function zeigeEintrag(i) {
   const e = eintraege[i]; if (!e) return;
+  ansicht = { art: 'eintrag', id: i };
   aktivEintrag(i); jahrSetzen(Math.floor(e.sortierung));
   karte.markiere(e.orte); karte.zeige(e.orte);
   const offen = e.orte_offen?.length ? `<p class="welt-liste welt-offen"><span>Lage noch offen</span>${e.orte_offen.map(o => `<span class="ort-offen">${esc(o)}</span>`).join('')}</p>` : '';
@@ -161,7 +177,7 @@ function aufbauen() {
   karte.beiKlick = id => zeigeOrt(id);
   $('welt-text').onclick = ev => {
     const a = ev.target.closest('.welt-verweis'); if (!a) return;
-    if (a.dataset.akt) { if (AKT_ORT[a.dataset.akt]) zeigeAkt(a.dataset.akt); else tafel('Im Feldzug', TEXTE[a.dataset.akt].titel, `<p class="erzaehlung">${esc(TEXTE[a.dataset.akt].text)}</p>`); return; }
+    if (a.dataset.akt) { if (AKT_ORT[a.dataset.akt]) zeigeAkt(a.dataset.akt); else ansicht = { art: 'akt', id: a.dataset.akt }, tafel('Im Feldzug', TEXTE[a.dataset.akt].titel, `<p class="erzaehlung">${esc(TEXTE[a.dataset.akt].text)}</p>`); return; }
     const id = sichtbar(a.dataset.ort);
     karte.fliegeZu(id); zeigeOrt(id);
   };

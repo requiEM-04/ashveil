@@ -1,12 +1,12 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.7';
-import * as F from './feldzug.js?v=2.5.7';
-import { werteVon, KARTEN } from './regeln.js?v=2.5.7';
-import { textPruefen } from './filter.js?v=2.5.7';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.5.7';
-import { spaeter } from './hintergrund.js?v=2.5.7';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.7';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.7';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.8';
+import * as F from './feldzug.js?v=2.5.8';
+import { werteVon, KARTEN } from './regeln.js?v=2.5.8';
+import { textPruefen } from './filter.js?v=2.5.8';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.5.8';
+import { spaeter } from './hintergrund.js?v=2.5.8';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.8';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.8';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -15,7 +15,17 @@ const sichern = (jetzt = false) => ctx.speichern(jetzt);
 
 // ---------- Neuer Feldzug ----------
 let neu = { schritt: 0, ober: null, unter: null, kaempfer: null };
-export function neuStarten() { neu = { schritt: 0, ober: null, unter: null, kaempfer: null }; ctx.zeige('neu'); neuZeigen(); }
+// o (optional): Stand nach dem Neuladen der Seite, { schritt, ober, unter, kaempfer }
+export function neuStarten(o = null) {
+  neu = { schritt: 0, ober: null, unter: null, kaempfer: null };
+  if (o && OBER[o.ober]) {
+    neu.ober = o.ober; neu.schritt = 1;
+    if (UNTER[o.unter] && UNTER_VON[o.ober].includes(o.unter) && o.schritt >= 2) { neu.unter = o.unter; neu.schritt = 2; neu.kaempfer = o.kaempfer || null; }
+    if (o.schritt === 0) neu.schritt = 0;
+  }
+  ctx.zeige('neu'); neuZeigen();
+}
+export const neuOrt = () => ({ ...neu });
 $('n-zurueck').onclick = () => { if (neu.schritt > 0) { neu.schritt--; neuZeigen(); } else ctx.zeige('menue'); };
 
 function neuZeigen() {
@@ -119,6 +129,20 @@ function fach(id, klasse = '', platz = null) {
 }
 const jetzigerKaempfer = () => z()?.bande.find(x => x.uid === sel) || null;
 
+// Wo man im Lager gerade ist (für das Neuladen der Seite) und dorthin zurück
+export function lagerOrt() {
+  return { sel, reiter, filter, vorbereiten: !!$('d-vorbereiten')?.open, dabei: dabei ? [...dabei] : null, scroll: $('l-handel')?.scrollTop || 0 };
+}
+export function lagerHerstellen(o = {}) {
+  const zz = z(); if (!zz) { ctx.zeige('menue'); return; }
+  if (zz.bande.some(m => m.uid === o.sel)) sel = o.sel;
+  if (o.reiter === 'laden' || o.reiter === 'anwerben') reiter = o.reiter;
+  if (typeof o.filter === 'string' && (o.filter === 'alle' || PLAETZE.includes(o.filter))) filter = o.filter;
+  lagerZeigen();
+  if (ctx.schirm() !== 'lager') return;
+  if (o.scroll) requestAnimationFrame(() => { $('l-handel').scrollTop = o.scroll; });
+  if (o.vorbereiten && zz.phase === 'vorbereiten' && !document.querySelector('dialog[open]')) vorbereiten(o.dabei);
+}
 export function lagerZeigen() {
   const zz = z();
   if (!zz) { ctx.zeige('menue'); return; }
@@ -816,10 +840,11 @@ function knotenDialog() {
 
 // ---------- Vor dem Gefecht ----------
 let dabei = new Set();
-export function vorbereiten() {
+export function vorbereiten(auswahl = null) {
   const zz = z(), d = $('d-vorbereiten'), kn = zz.knoten, geg = kn.gegner;
   const faehig = zz.bande.filter(m => !m.verwundet);
-  dabei = new Set(faehig.slice(0, MAX_IM_KAMPF).map(m => m.uid));
+  const vorher = Array.isArray(auswahl) ? auswahl.filter(uid => faehig.some(m => m.uid === uid)).slice(0, MAX_IM_KAMPF) : null;
+  dabei = new Set(vorher?.length ? vorher : faehig.slice(0, MAX_IM_KAMPF).map(m => m.uid));
   const mission = kn.art === 'feldzeichen'
     ? 'Feldzeichen: Auf dem Feld stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat. Wer den Gegner vorher ganz auslöscht, gewinnt sofort.'
     : kn.art !== 'bergung'

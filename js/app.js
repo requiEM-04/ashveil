@@ -1,17 +1,17 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.7';
-import * as server from './server.js?v=2.5.7';
-import { Buehne } from './zeichnen.js?v=2.5.7';
-import { UNTER } from './welt.js?v=2.5.7';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.7';
-import { laden, Speicher } from './speicher.js?v=2.5.7';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.7';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.7';
-import * as Lager from './lager.js?v=2.5.7';
-import * as Kampf from './kampfui.js?v=2.5.7';
-import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.7';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.7';
-import { spaeter } from './hintergrund.js?v=2.5.7';
+import { VERSION } from './config.js?v=2.5.8';
+import * as server from './server.js?v=2.5.8';
+import { Buehne, teileGespeichert } from './zeichnen.js?v=2.5.8';
+import { UNTER } from './welt.js?v=2.5.8';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.8';
+import { laden, Speicher } from './speicher.js?v=2.5.8';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.8';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.8';
+import * as Lager from './lager.js?v=2.5.8';
+import * as Kampf from './kampfui.js?v=2.5.8';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.5.8';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.8';
+import { spaeter } from './hintergrund.js?v=2.5.8';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -143,12 +143,62 @@ $('anmelde-form').onsubmit = async e => {
   finally { k.disabled = false; }
 };
 $('gast-los').onclick = () => eingeloggt({ id: 'gast', name: 'Gast', gast: true });
-async function eingeloggt(sp) {
+async function eingeloggt(sp, ort = null) {
   ich = sp;
   stand = await laden(ich);
   speicher = new Speicher(ich);
+  // Gespeicherte Bilder der Ausrüstung kurz abwarten, dann muss das Lager nichts nachrendern
+  if (ort) await Promise.race([teileGespeichert, new Promise(r => setTimeout(r, 600))]);
+  if (ort && ortHerstellen(ort)) return;
   zeige('menue');
 }
+
+// ---------- Neu laden: dorthin zurück, wo man war ----------
+// Gemerkt wird je Tab (sessionStorage): Neu laden landet an derselben Stelle, ein neuer Tab im Menü.
+// Beim Verlassen der Seite wird der Spielstand sofort gesichert (im Browser, die Cloud folgt).
+const ORT = 'wisp.ort';
+function ortMerken() {
+  if (!ich || !schirm || schirm === 'start') return;
+  const ort = { schirm, gast: !!ich.gast, id: ich.id, zeit: Date.now() };
+  try {
+    if (schirm === 'lager') ort.lager = Lager.lagerOrt();
+    else if (schirm === 'neu') ort.neu = Lager.neuOrt();
+    else if (schirm === 'welt') ort.welt = weltOrt();
+    else if (schirm === 'gefecht') ort.ansicht = { ...buehne.ansichtSoll };
+    sessionStorage.setItem(ORT, JSON.stringify(ort));
+  } catch { /* gesperrt: dann eben ins Menü */ }
+}
+function ortLesen() {
+  try { const o = JSON.parse(sessionStorage.getItem(ORT)); return o && Date.now() - o.zeit < 12 * 3600e3 ? o : null; } catch { return null; }
+}
+function ortVergessen() { try { sessionStorage.removeItem(ORT); } catch { /* egal */ } }
+// Liefert false, wenn es den Ort nicht mehr gibt (dann ins Menü)
+function ortHerstellen(o) {
+  if (o.id !== ich.id) return false;
+  const z = stand.feldzug;
+  switch (o.schirm) {
+    case 'lager': case 'gefecht':
+      if (!z) return false;
+      Lager.lagerHerstellen(o.lager || {});
+      if (schirm === 'gefecht' && o.ansicht) buehne.ansichtSetzen(o.ansicht);
+      return true;
+    case 'karte':
+      if (!z || z.phase !== 'lager') { if (z) { Lager.lagerZeigen(); return true; } return false; }
+      Lager.karteZeigen(); return true;
+    case 'welt': zeige('welt'); weltZeigen(o.welt); return true;
+    case 'neu': Lager.neuStarten(o.neu); return true;
+    default: return false;
+  }
+}
+// cloud: auch gleich in die Cloud (beim Verlassen der Seite); beim bloßen Tab-Wechsel nur im Browser, die Cloud wie üblich
+function seiteVerlassen(cloud) {
+  if (!ich || !stand) return;
+  if (schirm === 'gefecht') ctx.gefechtGesichert();
+  if (speicher) speicher.sichern(stand, cloud);
+  ortMerken();
+}
+addEventListener('pagehide', () => seiteVerlassen(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) seiteVerlassen(false); });
 
 // ---------- Menü ----------
 const LAGE = { lager: 'im Lager', vorbereiten: 'vor dem Gefecht', gefecht: 'mitten im Gefecht', haendler: 'beim Händler', lazarett: 'im Lazarett', ereignis: 'unterwegs', ende: 'am Ende' };
@@ -301,6 +351,7 @@ function rufZeigen() {
 async function abmelden() {
   const sp = speicher, st = stand, gast = ich?.gast;
   ich = null; stand = null; speicher = null;
+  ortVergessen();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   document.querySelector('.umschalter-knopf[data-modus="anmelden"]')?.click();
   const f = $('anmelde-form'); if (f) { f.passwort.value = ''; $('anmelde-fehler').textContent = ''; }
@@ -388,6 +439,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.8', datum: '03.12.2026', punkte: [
+    ['Neu laden, gleiche Stelle', 'Lädst du die Seite neu, bist du wieder dort, wo du warst: im Lager mit demselben Kämpfer und Reiter, auf der Weltkarte beim selben Eintrag, beim neuen Feldzug im selben Schritt, in der Vorbereitung mit derselben Auswahl und im Gefecht mit derselben Ansicht. Ein neuer Tab beginnt weiter im Menü.'],
+    ['Als Gast weiter', 'Wer als Gast spielt, muss nach dem Neuladen nicht mehr erst „Als Gast“ wählen.'],
+    ['Alles gesichert', 'Beim Verlassen oder Neuladen der Seite wird der Spielstand sofort gesichert, auch mitten im Gefecht.'],
+  ] },
   { version: '2.5.7', datum: '03.12.2026', punkte: [
     ['Weniger Ruckeln', 'Was als Nächstes gebraucht wird, lädt jetzt im Hintergrund, solange gerade nichts passiert: im Menü schon das Lager mit Bande, Porträts und den Bildern der Ausrüstung, in der Vorbereitung schon das Schlachtfeld und die Figuren. Lager und Gefecht gehen dadurch ohne Hänger auf.'],
     ['Anprobe ohne Sprung', 'Fährst du im Laden über ein Teil, wechselt nur das Teil: Die Figur bleibt in ihrer Haltung und an ihrer Stelle, statt neu aufzutauchen. Das Anpassen der Ausrüstung an den Körper ist dafür um ein Vielfaches schneller geworden.'],
@@ -588,6 +644,9 @@ setInterval(async () => {
   if (!server.online()) { $('offline-hinweis').hidden = false; $('konto-hinweis').hidden = true; $('anmelde-form').hidden = true; $('anmelde-oder').hidden = true; document.querySelector('.umschalter').hidden = true; }
   let sp = null;
   try { sp = await server.sitzungHolen(); } catch { /* offline */ }
-  if (sp) await eingeloggt(sp);
+  const ort = ortLesen();
+  // Als Gast unterwegs gewesen: gleich weiter als Gast
+  if (!sp && ort?.gast) sp = { id: 'gast', name: 'Gast', gast: true };
+  if (sp) await eingeloggt(sp, ort && !!ort.gast === !!sp.gast ? ort : null);
   else zeige('start');
 })();
