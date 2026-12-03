@@ -2,6 +2,7 @@
 import * as T from '../vendor/drei.js?v=2.3.0';
 import { figurBacken, statischBacken } from './backen.js?v=2.3.0';
 import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.3.0';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.3.0';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -671,6 +672,8 @@ const KOERPER = {
   },
   gewehrRuecken(m, f, opt = {}) {
     const w = (WAFFE[opt.waffe] || WAFFE.gewehr)(m);
+    // Neuer Körper: Halterahmen aus Blender (Lauf entlang +Z, Oberseite +Y)
+    const r = f.rahmen('Ruecken'); if (r) { r.add(w); return; }
     const h = new T.Group(); h.add(w); w.rotation.set(0, Math.PI / 2, 0.9); w.position.set(0, 0, 0);
     f.an('Chest', h, V(-0.02, -0.05, -0.2));
   },
@@ -924,9 +927,25 @@ const SCHILD = {
 
 // ---------- Bausatz laden ----------
 export class Bausatz {
-  constructor() { this.gltf = {}; this.loader = new T.GLTFLoader(); }
-  async laden(namen, pfad) {
+  constructor() { this.gltf = {}; this.loader = new T.GLTFLoader(); this.neu = {}; }
+  async laden(namen, pfad, mitNeuen = koerperNeu()) {
     await Promise.all(namen.map(n => new Promise((ok, f) => this.loader.load(pfad + n + '.glb', g => { this.gltf[n] = g; ok(); }, undefined, f))));
+    if (mitNeuen) await this.neueLaden(new URL('../koerper/', new URL(pfad, location.href)).href);
+  }
+  // Neue Grundkörper laden; fehlt eine Datei, bleibt es für dieses Geschlecht bei den alten Figuren
+  async neueLaden(pfad) {
+    await Promise.all(Object.entries(KOERPER_DATEIEN).map(([art, datei]) => new Promise(ok => this.loader.load(pfad + datei, g => {
+      const alt = this.gltf[BEZUG[art]] ? kopfHoehe(this.gltf[BEZUG[art]].scene) : null, neu = kopfHoehe(g.scene);
+      this.neu[art] = { gltf: g, skala: alt && neu ? alt / neu : 1 };
+      ok();
+    }, undefined, e => { console.warn('Neuer Körper fehlt:', datei, e?.message || e); ok(); }))));
+    // Ohne eigene Clips (Frau noch nicht gebacken) nimmt die Frau die des Mannes: gleiche Knochennamen
+    if (this.neu.frau && !this.neu.frau.gltf.animations.length && this.neu.mann) this.neu.frau.clipsVon = 'mann';
+  }
+  // Neuer Körper für ein Rezept oder null (dann der alte)
+  neuFuer(rz) {
+    if (rz.koerperArt === 'alt') return null;
+    return this.neu[rz.basis.startsWith('F_') ? 'frau' : 'mann'] || null;
   }
   clips(n) { return this.gltf[n].animations; }
 }
@@ -939,21 +958,31 @@ export function figurBauen(bs, rz) {
   const bande = rz.bande || 'kirche';
   const m = (rolle, extra) => material(bande, rolle, extra);
   const basisG = bs.gltf[rz.basis];
-  const wurzel = T.skelettKlonen(basisG.scene);
+  const nk = bs.neuFuer(rz);
+  let wurzel;
+  if (nk) {
+    // Neuer Körper: in eine Hülle gesetzt und auf die bisherige Figurengröße gebracht
+    wurzel = new T.Group(); wurzel.name = 'neuerKoerper';
+    const innen = T.skelettKlonen(nk.gltf.scene);
+    // Mitexportierte Waffen in den Halterahmen fallen weg, die Rüstkammer hängt ihre eigenen an
+    for (const n of RAHMEN) { const r = innen.getObjectByName(n); if (r) for (const c of [...r.children]) c.removeFromParent(); }
+    wurzel.add(innen);
+    skalieren(innen, nk.skala);
+  } else wurzel = T.skelettKlonen(basisG.scene);
   const knochen = {};
   wurzel.traverse(o => { if (o.isBone) knochen[o.name] = o; });
   const armatur = wurzel.getObjectByName('CharacterArmature') || wurzel;
   // vorhandene Teile einsammeln
   const teile = {};
-  for (const k of [...armatur.children]) {
+  for (const k of nk ? [] : [...armatur.children]) {
     const s = slotVon(k.name);
     if (s) teile[s] = k;
     else if (!k.isBone) k.removeFromParent(); // Pistole, Rucksack
   }
   const lose = [];
   wurzel.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) lose.push(o); }); // Schwert an der Hand
-  for (const o of lose) o.removeFromParent();
-  for (const [slot, quelle] of Object.entries(rz.teile || {})) {
+  if (!nk) for (const o of lose) o.removeFromParent();
+  for (const [slot, quelle] of Object.entries(nk ? {} : rz.teile || {})) {
     if (teile[slot]) teile[slot].removeFromParent();
     if (!quelle) continue;
     const q = T.skelettKlonen(bs.gltf[quelle].scene);
@@ -975,8 +1004,8 @@ export function figurBauen(bs, rz) {
   wurzel.traverse(o => {
     if (!o.isMesh) return;
     const n = o.material.name;
-    if (ohne.has(n)) { o.visible = false; return; }
-    let rolle = (rz.farben && rz.farben[n]) || ROLLEN[n] || 'stoff';
+    if (!nk && ohne.has(n)) { o.visible = false; return; }
+    let rolle = (rz.farben && rz.farben[n]) || (nk ? rolleNeu(n) : ROLLEN[n]) || 'stoff';
     if (rolle === 'haar' && rz.haar === 'grau') rolle = 'haarGrau';
     o.material = m(rolle); o.userData.rolle = rolle;
     o.castShadow = true; o.receiveShadow = true;
@@ -984,7 +1013,7 @@ export function figurBauen(bs, rz) {
     if (o.isSkinnedMesh && !skelett) skelett = o.skeleton;
   });
   // Ruhepose für das Anbringen
-  skelett.pose();
+  if (nk) posieren(skelett); else skelett.pose();
   wurzel.updateMatrixWorld(true);
   const lichter = [];
   const treffer = huelleBauen(wurzel);
@@ -1016,6 +1045,19 @@ export function figurBauen(bs, rz) {
       wurzel.add(h); h.updateMatrixWorld(true);
       knochen['UpperLeg' + s].attach(h);
     },
+    // Halterahmen aus Blender (nur neue Körper), umgerechnet auf die Spielkonvention: Klinge/Lauf +Z, Oberseite +Y.
+    // Blender exportiert mit +Y oben, dabei wird lokal +Z zu +Y und +Y zu -Z; eine Drehung um -90° um X hebt das auf.
+    rahmen(name) {
+      if (!nk) return null;
+      const r = wurzel.getObjectByName(name); if (!r) return null;
+      let g = r.getObjectByName(name + '_spiel');
+      if (!g) {
+        // Waffen sind in Spielmaßen gebaut: die Skalierung des Körpers darf sie nicht mitverkleinern
+        g = new T.Group(); g.name = name + '_spiel'; g.rotation.x = -Math.PI / 2; r.add(g);
+        const ws = r.getWorldScale(new T.Vector3()); g.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); g.updateMatrixWorld(true);
+      }
+      return g;
+    },
   };
   for (const k of rz.kopf || []) {
     if (!Array.isArray(k) && KOPF[k]?.mitKoerper) { KOPF[k](m, f); continue; }
@@ -1026,10 +1068,13 @@ export function figurBauen(bs, rz) {
     const [n, opt] = Array.isArray(k) ? k : [k, {}];
     KOERPER[n](m, f, opt);
   }
-  const griffR = new T.Group();
-  griffR.position.set(0, 0.091, -0.025); griffR.quaternion.set(0.497, -0.503, -0.503, 0.496);
-  knochen.Middle1R.add(griffR);
-  griffR.updateMatrixWorld(true);
+  let griffR = f.rahmen('Griff_R');
+  if (!griffR) {
+    griffR = new T.Group();
+    griffR.position.set(0, 0.091, -0.025); griffR.quaternion.set(0.497, -0.503, -0.503, 0.496);
+    knochen.Middle1R.add(griffR);
+    griffR.updateMatrixWorld(true);
+  }
   const spiegel = (quelle, knochenName) => {
     const S = new T.Matrix4().makeScale(-1, 1, 1);
     const mw = S.clone().multiply(quelle.matrixWorld).multiply(S);
@@ -1041,6 +1086,7 @@ export function figurBauen(bs, rz) {
   };
   // Pistolengriff: in der T-Pose zeigt der Lauf entlang -x, oben ist +z
   const pistolenGriff = (s) => {
+    if (s === 'R' && f.rahmen('Griff_Gewehr')) return f.rahmen('Griff_Gewehr');
     const g = new T.Group();
     const w = new T.Vector3(); knochen['Middle1' + s].getWorldPosition(w);
     const sx = s === 'R' ? 1 : -1;
@@ -1093,8 +1139,12 @@ export function figurBauen(bs, rz) {
   if (rz.links) halte(rz.links, 'L');
   if (rz.backen !== false) figurBacken(wurzel, skelett, rz.schmutz);
   const mixer = new T.AnimationMixer(wurzel);
-  const clips = basisG.animations.length ? basisG.animations : bs.gltf[rz.basis.startsWith('F_') ? 'F_Witch' : 'King'].animations;
-  return { wurzel, mixer, knochen, lichter, clips, bande };
+  let clips;
+  if (nk) {
+    const eigene = nk.clipsVon ? bs.neu[nk.clipsVon].gltf.animations : nk.gltf.animations;
+    clips = clipsFuer(eigene, !!(rz.rechts && WAFFE[rz.rechts] && !GRIFF[rz.rechts]));
+  } else clips = basisG.animations.length ? basisG.animations : bs.gltf[rz.basis.startsWith('F_') ? 'F_Witch' : 'King'].animations;
+  return { wurzel, mixer, knochen, lichter, clips, bande, neu: !!nk };
 }
 export function spiele(fig, name, zeit = 0, tempo = 1) {
   const c = fig.clips.find(c => c.name === name);

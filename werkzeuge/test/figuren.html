@@ -1,8 +1,12 @@
-<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}#info{position:fixed;left:8px;top:8px;font:12px/1.35 monospace;color:#e8e0cc;background:rgba(0,0,0,.6);padding:6px 9px;white-space:pre;pointer-events:none}</style></head><body>
 <script type="module">
 // Zeigt alle Charaktere nebeneinander (ohne Ausrüstung, mit ?ausr=empfohlen mit der empfohlenen) (zum Prüfen der Rüstkammer)
+// Neue Körper: ?koerper=neu zeigt sie statt der alten, ?vergleich=1 je Charakter alt (links) und neu (rechts).
+// ?achsen=1 zeigt die Halterahmen (rot x, grün y, blau z = Klinge/Lauf), ?info=0 blendet die Übersicht aus.
+// ?anim= nimmt alte Namen (Idle_Gun) wie neue (Gewehr_Bereit).
 import * as T from '../../vendor/drei.js?v=2.3.0';
 import { Bausatz, figurBauen, rezeptVon, spiele, sockel } from '../../js/ruestung.js?v=2.3.0';
+import { koerperNeu, zuordnungsTabelle, RAHMEN } from '../../js/koerper.js?v=2.3.0';
 import { CHARAKTERE, OBER_REIHE } from '../../js/welt.js?v=2.3.0';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1800), H = +(q.get('h') || 1000);
@@ -15,29 +19,47 @@ s.add(new T.HemisphereLight(0xaab2b8, 0x302a24, 1.1));
 const d = new T.DirectionalLight(0xfff4e6, 2.4); d.position.set(-4, 9, 8); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10 }); s.add(d);
 const boden = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: 0x45413a, roughness: 1 })); boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; s.add(boden);
 const bs = new Bausatz();
-await bs.laden(['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'], '../../modelle/figuren/');
+const vergleich = !!q.get('vergleich');
+await bs.laden(['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'], '../../modelle/figuren/', koerperNeu() || vergleich);
 const ober = q.get('o') ? q.get('o').split(',') : OBER_REIHE;
 const ids = q.get('id') ? q.get('id').split(',') : Object.values(CHARAKTERE).filter(c => ober.includes(c.ober)).map(c => c.id);
 const unterVon = { kirche: 'katholisch', kalifat: 'grenzritter', freistaat: 'corpus', haeretiker: 'beelzebub' };
 const proReihe = +(q.get('n') || 8);
 const erde = new T.MeshStandardMaterial({ color: 0x3b352d, roughness: 1 });
-ids.forEach((id, i) => {
+const plaetze = vergleich ? ids.flatMap(id => [[id, 'alt'], [id, 'neu']]) : ids.map(id => [id, null]);
+const fehlend = new Set();
+plaetze.forEach(([id, art], i) => {
   const c = CHARAKTERE[id], rz = rezeptVon(id, q.get('ausr') === 'empfohlen' ? c.empfohlen : c.start, c.nur || unterVon[c.ober]);
+  if (art) rz.koerperArt = art;
   const f = figurBauen(bs, rz);
+  if (f.neu && f.clips.fehlt) f.clips.fehlt.forEach(n => fehlend.add(n));
+  if (q.get('achsen')) for (const n of RAHMEN) { const r = f.wurzel.getObjectByName(n + '_spiel'); if (r) r.add(new T.AxesHelper(0.25)); }
   spiele(f, q.get('anim') || rz.anim.idle, +(q.get('t') || 0.5));
   const g = new T.Group(); g.add(f.wurzel); f.wurzel.scale.setScalar(rz.groesse); f.wurzel.position.y = 0.085;
   g.add(sockel(0.5, '#cfc6b2', erde));
   g.position.set((i % proReihe - (proReihe - 1) / 2) * 1.3, 0, Math.floor(i / proReihe) * 1.9);
   g.rotation.y = +(q.get('dreh') || 0);
   s.add(g);
-  (window.figs ||= []).push({ id, f, g });
+  (window.figs ||= []).push({ id, art: f.neu ? 'neu' : 'alt', f, g });
   // Mit ?muendung=1 eine rote Kugel an jede Mündung hängen
   if (q.get('muendung')) f.wurzel.traverse(o => { if (o.name === 'muendung') o.add(new T.Mesh(new T.SphereGeometry(0.06 / rz.groesse), new T.MeshBasicMaterial({ color: '#ff0000' }))); });
 });
-const reihen = Math.ceil(ids.length / proReihe);
+const reihen = Math.ceil(plaetze.length / proReihe);
 const cam = new T.PerspectiveCamera(26, W / H, 0.1, 100);
 cam.position.set(0, 3.2 + reihen * 1.2, 9 + reihen * 2.6); cam.lookAt(0, 0.6, (reihen - 1) * 0.95);
-if (q.get('nah')) { const n = Math.min(ids.length, proReihe); cam.position.set(0, 1.5, 2.4 + n * 1.25); cam.lookAt(0, 0.95, 0); }
+if (q.get('nah')) { const n = Math.min(plaetze.length, proReihe); cam.position.set(0, 1.5, 2.4 + n * 1.25); cam.lookAt(0, 0.95, 0); }
 r.render(s, cam);
+// Übersicht über die neuen Körper: Maßstab, Clip-Zuordnung und was noch fehlt
+const neue = Object.entries(bs.neu);
+if (neue.length && q.get('info') !== '0') {
+  const zeilen = neue.map(([art, k]) => `${art}: Maßstab ${k.skala.toFixed(3)}, ${k.gltf.animations.length} Clips${k.clipsVon ? ' (nimmt die des ' + k.clipsVon + 'es)' : ''}`);
+  const eigene = bs.neu.mann?.gltf.animations || [];
+  for (const [klinge, titel] of [[true, 'mit Nahkampfwaffe'], [false, 'ohne Nahkampfwaffe']]) {
+    zeilen.push('', 'Zuordnung ' + titel + ':');
+    for (const z of zuordnungsTabelle(eigene, klinge)) zeilen.push(`  ${z.alt.padEnd(18)} → ${z.neu || 'FEHLT (' + z.gesucht.join(' / ') + ')'}`);
+  }
+  const d = document.createElement('div'); d.id = 'info'; d.textContent = zeilen.join('\n'); document.body.appendChild(d);
+}
+window.koerper = { neu: Object.fromEntries(neue.map(([a, k]) => [a, { skala: k.skala, clips: k.gltf.animations.map(c => c.name) }])), fehlend: [...fehlend] };
 window.spiele = spiele; window.fertig = true;
 </script></body></html>
