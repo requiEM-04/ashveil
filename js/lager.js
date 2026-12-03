@@ -1,13 +1,14 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.7.2';
-import * as F from './feldzug.js?v=2.7.2';
-import { werteVon, KARTEN } from './regeln.js?v=2.7.2';
-import { textPruefen } from './filter.js?v=2.7.2';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.7.2';
-import { spaeter } from './hintergrund.js?v=2.7.2';
-import { Lagerplatz } from './lagerplatz.js?v=2.7.2';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.7.2';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.7.2';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.7.3';
+import * as F from './feldzug.js?v=2.7.3';
+import { werteVon, KARTEN } from './regeln.js?v=2.7.3';
+import { textPruefen } from './filter.js?v=2.7.3';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.7.3';
+import { spaeter } from './hintergrund.js?v=2.7.3';
+import { Lagerplatz } from './lagerplatz.js?v=2.7.3';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.7.3';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.7.3';
+import { rufZeichen } from './rufzeichen.js?v=2.7.3';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -951,9 +952,32 @@ export function blutSzene(quellen, weiter) {
   d.onclose = () => { d.onclose = null; weiter?.(); };
   dialogAuf(d);
 }
+// Ein neuer Rang: das Abzeichen tritt groß auf
+const RANG_TEXT = {
+  Landsknecht: 'In den Schenken am Rand des Niemandslands kennt man jetzt deinen Namen.',
+  Feldwebel: 'Wer unter dir dient, lernt, wann man stehen bleibt und wann man rennt.',
+  Fähnrich: 'Dein Feldzeichen weht vorn. Die anderen richten sich danach.',
+  Hauptmann: 'Banden fragen nach dir, bevor sie in den Nebel gehen.',
+  Oberst: 'Über dich wird gesprochen, auch dort, wo du nie warst.',
+  Irrlichtjäger: 'Du bist dem Licht gefolgt und zurückgekommen. Das schafft kaum einer.',
+};
+export function rangSzene(a, weiter) {
+  const d = $('d-rang');
+  d.innerHTML = `<div class="rang-szene">
+      <div class="rs-buehne"><span class="rs-strahlen"></span><span class="rs-schein"></span>${rufZeichen(a.stufe)}<span class="rs-glanz"></span></div>
+      <small>Neuer Rang</small><h2>${esc(a.titel)}</h2>
+      <p class="erzaehlung">${esc(RANG_TEXT[a.titel] || '')}</p>
+      <p class="hinweis">Ruf-Stufe ${a.stufe}. Dein Abzeichen siehst du im Menü und im Profil.</p>
+      <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Weiter</button></div>
+    </div>`;
+  d.onclose = () => { d.onclose = null; weiter?.(); };
+  dialogAuf(d);
+}
 export function ergebnisZeigen(bericht) {
   const quellen = blutQuellen(bericht);
   if (quellen.length && !bericht.blutGezeigt) { bericht.blutGezeigt = true; blutSzene(quellen, () => ergebnisZeigen(bericht)); return; }
+  const rang = (bericht.aufstiege || []).filter(a => a.titel).pop();
+  if (rang && !bericht.rangGezeigt) { bericht.rangGezeigt = true; rangSzene(rang, () => ergebnisZeigen(bericht)); return; }
   const zz = z(), d = $('d-ergebnis');
   const folgeText = v => {
     if (v.folge === 'tot') return '<span class="folge-tot">gefallen</span>';
@@ -970,7 +994,7 @@ export function ergebnisZeigen(bericht) {
       <div><h4>Beute</h4><ul><li><span>Sold und Beute</span><span>${taler(bericht.taler)}${bericht.blut ? ' ' + blut(bericht.blut) : ''}</span></li>${bericht.beute.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul></div>
       ${bericht.verwundungen.length ? `<div><h4>Verwundungswürfe (2W6${zz.ober === 'kalifat' ? ', Heilkunst +2' : ''})</h4><ul>${bericht.verwundungen.map(v => `<li><span>${esc(v.name)}: ${v.wuerfel.join(' + ')}${v.bonus ? (v.bonus > 0 ? ' + ' : ' − ') + Math.abs(v.bonus) : ''}</span><span>${folgeText(v)}</span></li>`).join('')}</ul></div>` : ''}
       ${bericht.auftraege?.length ? `<div><h4>Aufträge erfüllt</h4><ul>${bericht.auftraege.map(a => `<li><span>${esc(a.name)}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul></div>` : ''}
-      ${bericht.ruf ? `<div><h4>Ruf</h4><ul><li><span>${esc(titelVon(bericht.ruf.stufe))}, Stufe ${bericht.ruf.stufe}</span><span>+${bericht.rufXp}</span></li>${(bericht.aufstiege || []).map(a => `<li class="ruf-auf"><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul><span class="ruf-balken"><i style="width:${bericht.ruf.stufe >= MAX_STUFE ? 100 : Math.round(bericht.ruf.xp / rufBedarf(bericht.ruf.stufe) * 100)}%"></i></span></div>` : ''}
+      ${bericht.ruf ? `<div><h4>Ruf</h4><ul><li><span class="mit-zeichen">${rufZeichen(bericht.ruf.stufe, { mitZahl: false })}${esc(titelVon(bericht.ruf.stufe))}, Stufe ${bericht.ruf.stufe}</span><span>+${bericht.rufXp}</span></li>${(bericht.aufstiege || []).map(a => `<li class="ruf-auf"><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul><span class="ruf-balken"><i style="width:${bericht.ruf.stufe >= MAX_STUFE ? 100 : Math.round(bericht.ruf.xp / rufBedarf(bericht.ruf.stufe) * 100)}%"></i></span></div>` : ''}
       ${bericht.xp.length ? `<div><h4>Erfahrung</h4><ul>${bericht.xp.map(x => `<li><span>${esc(x.name)}</span><span>+${x.xp}</span></li>`).join('')}</ul></div>` : ''}
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Ins Lager</button></div>`;
@@ -988,7 +1012,7 @@ function endeZeigen() {
       <li><span>Siege</span><span>${s.siege}</span></li><li><span>Niederlagen</span><span>${s.niederlagen}</span></li>
       <li><span>Gegner niedergestreckt</span><span>${s.nieder}</span></li><li><span>Eigene Gefallene</span><span>${s.gefallen}</span></li>
       <li><span>Ruf für den Feldzug</span><span>+${ruf.xp}</span></li>
-      ${ruf.aufstiege.map(a => `<li><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)} in den Vorrat</span></li>`).join('')}
+      ${ruf.aufstiege.map(a => `<li><span class="mit-zeichen">${a.titel ? rufZeichen(a.stufe, { mitZahl: false }) : ''}Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)} in den Vorrat</span></li>`).join('')}
     </ul></div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Zum Hauptmenü</button></div>`;
   ctx.stand.feldzug = null;

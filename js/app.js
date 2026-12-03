@@ -1,19 +1,20 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.7.2';
-import * as server from './server.js?v=2.7.2';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.2';
-import { UNTER } from './welt.js?v=2.7.2';
-import { gefechtAuswerten } from './feldzug.js?v=2.7.2';
-import { laden, Speicher } from './speicher.js?v=2.7.2';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.7.2';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.2';
-import * as Lager from './lager.js?v=2.7.2';
-import * as Kampf from './kampfui.js?v=2.7.2';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.2';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.2';
-import { spaeter } from './hintergrund.js?v=2.7.2';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.2';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.2';
+import { VERSION } from './config.js?v=2.7.3';
+import * as server from './server.js?v=2.7.3';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.3';
+import { UNTER } from './welt.js?v=2.7.3';
+import { gefechtAuswerten } from './feldzug.js?v=2.7.3';
+import { laden, Speicher } from './speicher.js?v=2.7.3';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.7.3';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.3';
+import * as Lager from './lager.js?v=2.7.3';
+import * as Kampf from './kampfui.js?v=2.7.3';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.3';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.3';
+import { spaeter } from './hintergrund.js?v=2.7.3';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.3';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.7.3';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.3';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -316,11 +317,8 @@ function rufPlakette() {
     + `<span class="ruf-balken"><i style="width:${anteil}%"></i></span>`
     + `<span class="ruf-rest"><span>${oben ? 'Die höchste Stufe' : `noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}`}</span>${naechst ? `<span>${esc(titelVon(naechst))} ab Stufe ${naechst}</span>` : ''}</span>`;
 }
-// Das Siegel der Ruf-Stufe (Plakette im Menü, Profil)
-function rufSiegelHtml(stufe) {
-  const z = roemisch(stufe);
-  return `<span class="ruf-siegel" style="font-size:${[0, 1.45, 1.3, 1.1, .95, .8, .7][z.length] || .7}em">${z}</span>`;
-}
+// Das Abzeichen der Ruf-Stufe (Plakette im Menü, Profil)
+const rufSiegelHtml = stufe => `<span class="ruf-siegel">${rufZeichen(stufe)}</span>`;
 // Ab welcher Stufe der nächste Titel kommt (oder null)
 function titelAb(stufe) {
   for (let s = stufe + 1; s <= MAX_STUFE; s++) if (titelVon(s) !== titelVon(stufe)) return s;
@@ -330,26 +328,35 @@ function titelAb(stufe) {
 document.querySelectorAll('[data-version]').forEach(x => x.textContent = 'Version ' + VERSION);
 document.querySelectorAll('[data-neues]').forEach(k => k.onclick = () => neuesZeigen());
 function rufZeigen(zurueck = null) {
-  const r = rufVon(stand.meta), d = $('d-ruf'), z = stand.feldzug, bedarf = rufBedarf(r.stufe);
-  const anteil = r.stufe >= MAX_STUFE ? 1 : r.xp / bedarf, fortschritt = (r.stufe - 1 + anteil) / (MAX_STUFE - 1);
+  const r = rufVon(stand.meta), d = $('d-ruf'), z = stand.feldzug, bedarf = rufBedarf(r.stufe), oben = r.stufe >= MAX_STUFE;
+  const anteil = oben ? 1 : r.xp / bedarf, fortschritt = (r.stufe - 1 + anteil) / (MAX_STUFE - 1);
   const stufen = [];
   for (let s = 1; s <= MAX_STUFE; s++) {
     const b = belohnung(s), gross = meilenstein(s), cls = ['rp-stufe', gross ? 'gross' : '', r.stufe >= s ? 'erreicht' : '', r.stufe + 1 === s ? 'naechste' : '', r.stufe === s ? 'jetzt' : ''].join(' ');
-    stufen.push(`<div class="${cls}" style="left:${(s - 1) / (MAX_STUFE - 1) * 100}%"><span class="rp-punkt">${s}</span>${s > 1 ? `<span class="rp-lohn">${blut(b.blut)}</span>` : ''}${b.titel ? `<span class="rp-titel">${esc(b.titel)}</span>` : ''}</div>`);
+    stufen.push(`<div class="${cls}" style="left:${(s - 1) / (MAX_STUFE - 1) * 100}%"><span class="rp-punkt">${gross ? rufZeichen(s, { mitZahl: false }) : s}</span>${gross ? `<span class="rp-zahl">${s}</span>` : ''}${s > 1 ? `<span class="rp-lohn">${blut(b.blut)}</span>` : ''}${b.titel ? `<span class="rp-titel">${esc(b.titel)}</span>` : ''}</div>`);
   }
+  // Die sieben Ränge: geschafft, jetzt, noch vor dir
+  const raenge = RAENGE.map(x => {
+    const zustand = r.stufe > x.bis ? 'erreicht' : r.stufe >= x.ab ? 'jetzt' : 'kommt';
+    return `<div class="rr-rang ${zustand}">${rufZeichen(x.ab, { mitZahl: false })}<b>${esc(x.titel)}</b><small>${x.ab === x.bis ? `Stufe ${x.ab}` : `Stufe ${x.ab} bis ${x.bis}`}</small></div>`;
+  }).join('');
   // nächster Meilenstein
   let ms = r.stufe + 1; while (ms <= MAX_STUFE && !meilenstein(ms)) ms++;
-  const naechste = r.stufe < MAX_STUFE ? belohnung(r.stufe + 1) : null, msB = ms <= MAX_STUFE ? belohnung(ms) : null;
+  const naechste = !oben ? belohnung(r.stufe + 1) : null, msB = ms <= MAX_STUFE ? belohnung(ms) : null;
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
-    <div class="ruf-kopf"><span class="ruf-siegel">${r.stufe}</span><div><h2>${esc(titelVon(r.stufe))}</h2>
-      <p class="hinweis">Ruf-Stufe ${r.stufe}${r.stufe < MAX_STUFE ? ` · noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}` : ', die höchste'}</p></div></div>
+    <div class="ruf-kopf"><span class="ruf-siegel">${rufZeichen(r.stufe)}</span><div class="ruf-kopf-text"><small>Dein Ruf</small><h2>${esc(titelVon(r.stufe))}</h2>
+      <p>Ruf-Stufe ${r.stufe}${!oben ? ` · noch ${bedarf - r.xp} Ruf bis Stufe ${r.stufe + 1}` : ', die höchste'}</p>
+      <span class="ruf-balken"><i style="width:${Math.round(anteil * 100)}%"></i></span>
+      <p class="hinweis">Insgesamt ${zahl(r.gesamt || 0)} Ruf gesammelt</p></div></div>
+    <div class="ruf-raenge">${raenge}</div>
     <div class="ruf-ziele">
-      ${naechste ? `<div class="ruf-ziel"><small>Nächste Stufe</small><b>Stufe ${r.stufe + 1}</b><span>${blut(naechste.blut)}${naechste.titel ? ` und der Titel ${esc(naechste.titel)}` : ''}</span><span class="ruf-balken"><i style="width:${Math.round(anteil * 100)}%"></i></span></div>` : ''}
-      ${msB && ms !== r.stufe + 1 ? `<div class="ruf-ziel gross"><small>Nächster Meilenstein</small><b>Stufe ${ms}: ${esc(msB.titel || '')}</b><span>${blut(msB.blut)}</span></div>` : ''}
+      ${naechste ? `<div class="ruf-ziel"><small>Nächste Stufe</small><b>Stufe ${r.stufe + 1}</b><span>${blut(naechste.blut)}${naechste.titel ? ` und der Rang ${esc(naechste.titel)}` : ''}</span></div>` : ''}
+      ${msB && ms !== r.stufe + 1 ? `<div class="ruf-ziel gross">${rufZeichen(ms, { mitZahl: false })}<div><small>Nächster Rang</small><b>${esc(msB.titel || '')}</b><span>ab Stufe ${ms}, dazu ${blut(msB.blut)}</span></div></div>` : ''}
       ${stand.meta.vorrat ? `<div class="ruf-ziel"><small>Im Vorrat</small><b>${blut(stand.meta.vorrat)}</b><span>kommen mit dem nächsten Feldzug</span></div>` : ''}
     </div>
+    <h3 class="ruf-h">Alle Stufen</h3>
     <div class="ruf-pfad"><div class="ruf-spur"><span class="rp-linie"><i style="width:${fortschritt * 100}%"></i></span>${stufen.join('')}</div></div>
-    <p class="hinweis" style="margin-top:6px">Ruf gibt es in jedem Gefecht: für Siege, Punkte und Gebiet, für jeden niedergestreckten Gegner und für erfüllte Aufträge. Jede Stufe bringt einen Blutstein, jede fünfte drei und einen Titel.</p>
+    <p class="hinweis" style="margin-top:6px">Ruf gibt es in jedem Gefecht: für Siege, Punkte und Gebiet, für jeden niedergestreckten Gegner und für erfüllte Aufträge. Jede Stufe bringt einen Blutstein, jede fünfte drei und einen neuen Rang mit eigenem Abzeichen.</p>
     ${z?.auftraege ? `<h3 style="margin-top:16px">Aufträge im ${z.akt}. Akt</h3>${auftraegeHtml(z)}` : ''}
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Schließen</button></div>`;
   d.onclose = () => { if (zurueck) zurueck(); };
@@ -532,6 +539,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.7.3', datum: '03.12.2026', punkte: [
+    ['Neue Ruf-Abzeichen', 'Statt des roten Siegels trägt jeder Rang jetzt ein eigenes Abzeichen: Rekrut in Eisen, Landsknecht in Bronze, Feldwebel in Messing, Fähnrich in Silber, Hauptmann in Gold, Oberst in Blutgold und der Irrlichtjäger mit leuchtendem Irrlicht. Die Kerben zeigen, wie weit du im Rang bist.'],
+    ['Ruf-Fenster aufgeräumt', 'Oben dein Abzeichen und der Fortschritt, darunter alle sieben Ränge auf einen Blick, dann der nächste Rang und die Leiter aller Stufen mit den Abzeichen an jedem Meilenstein.'],
+    ['Aufstieg mit Auftritt', 'Wer einen neuen Rang erreicht, sieht sein neues Abzeichen nach dem Gefecht groß und mit Glanz.'],
+  ] },
   { version: '2.7.2', datum: '03.12.2026', punkte: [
     ['Dein Profil', 'Ein Klick auf deinen Ruf unten im Menü (oder die Taste P) öffnet dein Profil: Ruf-Stufe, deine Würfel mit Probewurf, wie oft welche Augenzahl fiel, Schnitt, Doppel-Sechs und Doppel-Eins.'],
     ['Zahlen aus allen Feldzügen', 'Gefechte und Siegquote, längste Siegesserie, niedergestreckte Gegner, Schaden, Gefallene, Beute, Aufträge und Endgegner. Dazu deine beste Klinge mit Porträt und die letzten 16 Gefechte auf einen Blick.'],

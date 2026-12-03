@@ -158,25 +158,47 @@ label { display: block; color: var(--lehm); font-size: .9em; }
 /* Ruf als Pfad */
 dialog.ruf-dialog { width: min(860px, 94vw); }
 .ruf-ziele { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 16px 0 6px; }
-.ruf-ziel { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--kante); border-radius: var(--r-klein); box-shadow: var(--licht); }
+.ruf-ziel { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 1px solid var(--kante); border-radius: var(--r-klein); box-shadow: var(--licht); }
 .ruf-ziel small { color: var(--moder); font-size: .78em; }
 .ruf-ziel b { font-family: var(--display); font-weight: 400; font-size: 1.25em; color: var(--asche); }
-.ruf-ziel.gross { border-color: rgba(154, 63, 51, .32); box-shadow: var(--licht), inset 0 0 30px rgba(110, 35, 29, .16); background: radial-gradient(circle at 90% 10%, rgba(178, 68, 58, .18), transparent 60%); }
+.ruf-ziel.gross { grid-template-columns: 40px 1fr; gap: 12px; align-items: center; border-color: rgba(191, 161, 104, .3); background: radial-gradient(circle at 90% 10%, rgba(191, 161, 104, .12), transparent 60%); }
+.ruf-ziel.gross > svg { width: 40px; height: 45px; }
+.ruf-ziel.gross > div { display: grid; gap: 3px; }
 .ruf-pfad { overflow-x: auto; padding: 10px 0 6px; scrollbar-width: thin; }
-.ruf-spur { position: relative; width: 1900px; height: 128px; margin: 0 34px; }
+.ruf-spur { position: relative; width: 1900px; height: 136px; margin: 0 48px; }
 .rp-linie { position: absolute; left: 0; right: 0; top: 30px; height: 3px; background: rgba(222, 215, 196, .12); border-radius: 0; }
 .rp-linie i { display: block; height: 100%; background: linear-gradient(90deg, var(--irrlicht-tief), var(--irrlicht)); border-radius: 0; box-shadow: 0 0 12px rgba(205, 214, 156, .45); }
-.rp-stufe { position: absolute; top: 0; width: 80px; margin-left: -40px; display: grid; justify-items: center; gap: 6px; text-align: center; }
-.rp-punkt { width: 26px; height: 26px; margin-top: 18px; display: grid; place-items: center; border-radius: 50%; font-size: .78em; color: var(--moder); background: var(--schiefer); border: 1px solid var(--kante-stark); }
-.rp-stufe.gross .rp-punkt { width: 44px; height: 44px; margin-top: 9px; font-family: var(--display); font-size: 1.1em; color: var(--knochen); background: radial-gradient(circle at 35% 30%, #6a241d, #3a110e 70%); border-color: rgba(178, 68, 58, .7); }
+.rp-stufe { position: absolute; top: 0; width: 80px; margin-left: -40px; display: grid; justify-items: center; gap: 5px; text-align: center; }
+.rp-punkt { width: 22px; height: 22px; margin-top: 20px; display: grid; place-items: center; font-size: .74em; font-variant-numeric: tabular-nums; color: var(--moder); background: var(--schiefer); border: 1px solid var(--kante-stark); }
+.rp-stufe.gross .rp-punkt { width: 44px; height: 50px; margin-top: 6px; background: none; border: 0; filter: grayscale(1) brightness(.55); opacity: .8; }
+.rp-stufe.gross .rp-punkt svg { width: 100%; height: 100%; }
+.rp-zahl { margin-top: -3px; font-size: .74em; color: var(--moder); }
 .rp-stufe.erreicht .rp-punkt { color: var(--auf-licht); background: var(--irrlicht); border-color: var(--irrlicht); }
-.rp-stufe.gross.erreicht .rp-punkt { background: radial-gradient(circle at 35% 30%, #c0504a, #6e231d 75%); color: var(--asche); box-shadow: 0 0 16px rgba(178, 68, 58, .55); }
+.rp-stufe.gross.erreicht .rp-punkt { background: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .6)); opacity: 1; }
+.rp-stufe.gross.erreicht .rp-zahl { color: var(--asche); }
 .rp-stufe.naechste .rp-punkt { border-color: var(--irrlicht); animation: rp-puls 1.8s ease-in-out infinite; }
+.rp-stufe.gross.naechste .rp-punkt { animation: none; filter: grayscale(.4) brightness(.8); opacity: 1; }
 @keyframes rp-puls { 50% { box-shadow: 0 0 0 6px rgba(205, 214, 156, .12); } }
 .rp-lohn { font-size: .85em; }
 .rp-stufe:not(.erreicht) .rp-lohn { opacity: .55; }
 .rp-titel { font-family: var(--display); font-size: .95em; color: var(--lehm); line-height: 1.1; }
 .rp-stufe.gross.erreicht .rp-titel { color: var(--asche); }
+/* Neuer Rang */
+dialog.rang-dialog { width: min(440px, 92vw); text-align: center; overflow: hidden; background: radial-gradient(circle at 50% 30%, rgba(191, 161, 104, .2), transparent 60%), var(--schiefer); border-image: linear-gradient(180deg, rgba(191, 161, 104, .5), rgba(191, 161, 104, .14)) 1; }
+.rang-szene small { display: block; margin-top: 8px; font: 600 10.5px/1 var(--schrift); letter-spacing: .24em; text-transform: uppercase; color: var(--messing); animation: bs-text .5s .7s both; }
+.rang-szene h2 { font-size: 2.3em; color: var(--asche); margin: 6px 0 8px; animation: bs-text .6s .8s both; }
+.rang-szene .erzaehlung { animation: bs-text .6s 1s both; }
+.rang-szene .hinweis { margin-top: 8px; animation: bs-text .6s 1.15s both; }
+.rs-buehne { position: relative; width: 150px; height: 168px; margin: 6px auto 0; display: grid; place-items: center; }
+.rs-buehne .ruf-zeichen { position: relative; width: 120px; height: 135px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .7)); animation: rs-auf .9s cubic-bezier(.2, 1.4, .4, 1) .15s both; }
+.rs-strahlen { position: absolute; inset: -60px; background: repeating-conic-gradient(from 0deg, rgba(232, 210, 150, .13) 0 6deg, transparent 6deg 18deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%); animation: rs-drehen 24s linear infinite, bs-text 1s .3s both; }
+.rs-schein { position: absolute; inset: 0; background: radial-gradient(circle, rgba(232, 210, 150, .35), transparent 62%); animation: bs-text .8s .25s both; }
+.rs-glanz { position: absolute; left: 15px; top: 16px; width: 120px; height: 135px; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgba(255, 250, 230, .5) 50%, transparent 60%) no-repeat; background-size: 250% 100%; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'%3E%3Cpath d='M5 4 H59 V36 C59 52 47 62 32 69 C17 62 5 52 5 36 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'%3E%3Cpath d='M5 4 H59 V36 C59 52 47 62 32 69 C17 62 5 52 5 36 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mix-blend-mode: overlay; animation: rs-glanz 1.4s 1s ease-in-out both; }
+@keyframes rs-auf { from { opacity: 0; transform: scale(.55) rotateY(80deg); } }
+@keyframes rs-drehen { to { transform: rotate(360deg); } }
+@keyframes rs-glanz { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.mit-zeichen { display: inline-flex; align-items: center; gap: 8px; }
+.mit-zeichen svg { width: 20px; height: 23px; flex: none; }
 /* Blutstein-Szene */
 dialog.blut-dialog { width: min(440px, 92vw); text-align: center; overflow: hidden; background: radial-gradient(circle at 50% 28%, rgba(110, 35, 29, .55), transparent 62%), var(--schiefer); border-color: rgba(178, 68, 58, .5); border-image: linear-gradient(180deg, rgba(178, 68, 58, .55), rgba(178, 68, 58, .18)) 1; }
 .blut-szene h2 { font-size: 2em; color: var(--asche); margin-top: 6px; animation: bs-text .6s .55s both; }
@@ -267,13 +289,35 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 #m-weiter b { color: var(--irrlicht); }
 .ruf-plakette { display: grid; grid-template-columns: 46px 1fr; gap: 2px 12px; align-items: center; width: min(320px, 100%); padding: 6px 10px 6px 4px; margin: -4px 0 6px -4px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: 0; }
 .ruf-plakette:hover, .ruf-plakette:focus-visible { background: rgba(232,220,192,.05); }
-.ruf-siegel { grid-row: span 2; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; font-family: var(--display); font-size: 1.35em; line-height: 1; color: var(--knochen); background: radial-gradient(circle at 35% 30%, #7a2a22, #4a1612 70%); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35), 0 0 0 1px rgba(154,63,51,.6); }
+.ruf-siegel { grid-row: span 2; display: block; width: 46px; height: 52px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55)); }
+.ruf-zeichen { display: block; width: 100%; height: 100%; overflow: visible; }
+.ruf-zeichen.rang-6 { filter: drop-shadow(0 0 10px rgba(205, 214, 156, .45)); }
+.ruf-zeichen.rang-6 .rz-flamme { animation: rz-flackern 2.6s ease-in-out infinite; transform-origin: 32px 30px; }
+@keyframes rz-flackern { 50% { transform: scale(1.06, 1.1); opacity: .88; } }
 .ruf-plakette b { font-family: var(--display); font-weight: 400; font-size: 1.25em; color: var(--asche); align-self: end; }
 .ruf-plakette b small { color: var(--lehm); font-size: .7em; margin-left: 8px; font-family: var(--schrift); }
 .ruf-balken { display: block; align-self: start; height: 4px; background: rgba(232,220,192,.12); border-radius: 0; overflow: hidden; }
 .ruf-balken i { display: block; height: 100%; background: var(--irrlicht); border-radius: 0; transition: width .8s ease; }
-.ruf-kopf { display: grid; grid-template-columns: 64px 1fr; gap: 6px 16px; align-items: center; }
-.ruf-kopf .ruf-siegel { width: 64px; height: 64px; font-size: 1.8em; }
+.ruf-kopf { display: grid; grid-template-columns: 84px 1fr; gap: 6px 20px; align-items: center; padding-right: 30px; }
+.ruf-kopf .ruf-siegel { width: 84px; height: 94px; }
+.ruf-kopf-text { display: grid; gap: 3px; }
+.ruf-kopf-text small { font: 600 10.5px/1 var(--schrift); letter-spacing: .2em; text-transform: uppercase; color: var(--lehm); }
+.ruf-kopf-text h2 { margin: 0; font-size: 2.2em; line-height: 1.05; }
+.ruf-kopf-text p { color: var(--lehm); font-size: .92em; }
+.ruf-kopf-text .ruf-balken { margin: 6px 0 2px; max-width: 460px; }
+.ruf-kopf-text .ruf-balken i { box-shadow: 0 0 10px rgba(205, 214, 156, .5); }
+.ruf-raenge { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 20px 0 4px; }
+.rr-rang { position: relative; display: grid; justify-items: center; gap: 3px; padding: 10px 4px 9px; text-align: center; border: 1px solid var(--kante); background: #1a1c1a; }
+.rr-rang svg { width: 46px; height: 52px; margin-bottom: 3px; }
+.rr-rang b { font-family: var(--display); font-weight: 400; font-size: 1.05em; color: var(--asche); line-height: 1.1; }
+.rr-rang small { font-size: .72em; color: var(--moder); }
+.rr-rang.kommt svg { filter: grayscale(1) brightness(.55); opacity: .7; }
+.rr-rang.kommt b { color: var(--moder); }
+.rr-rang.jetzt { border-color: var(--irrlicht-tief); background: linear-gradient(180deg, rgba(205, 214, 156, .09), #1a1c1a 70%); box-shadow: 0 0 22px -10px var(--irrlicht); }
+.rr-rang.jetzt::after { content: 'Jetzt'; position: absolute; top: -1px; right: -1px; padding: 3px 6px; font: 700 9px/1 var(--schrift); letter-spacing: .14em; text-transform: uppercase; color: var(--auf-licht); background: var(--irrlicht); }
+.rr-rang.erreicht::after { content: ''; position: absolute; top: 6px; right: 6px; width: 8px; height: 5px; border: solid var(--irrlicht); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.ruf-h { margin: 18px 0 0; font-size: 1.15em; }
+@media (max-width: 760px) { .ruf-raenge { grid-template-columns: repeat(4, minmax(0, 1fr)); } .rr-rang { padding: 10px 2px 9px; } .rr-rang b { font-size: .8em; hyphens: auto; -webkit-hyphens: auto; } .rr-rang small { font-size: .66em; } .ruf-kopf { grid-template-columns: 64px 1fr; gap: 6px 14px; } .ruf-kopf .ruf-siegel { width: 64px; height: 72px; } .ruf-kopf-text h2 { font-size: 1.7em; } }
 .ruf-kopf .ruf-balken { height: 6px; }
 .meilensteine { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .meilensteine li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--kante); border-radius: 0; color: var(--moder); font-size: .9em; }
@@ -913,8 +957,7 @@ body.zieht .fach:hover { border-color: var(--kante); }
 .pf-kopf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--trenn-linie, var(--kante)); }
 .pf-siegel { background: none; border: 0; padding: 4px; cursor: pointer; transition: transform .2s, filter .2s; }
 .pf-siegel:hover, .pf-siegel:focus-visible { transform: scale(1.04); filter: brightness(1.12); }
-.pf-siegel .ruf-siegel { width: 76px; height: 76px; font-size: 2.1em !important;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(154, 63, 51, .55), 0 0 0 5px rgba(13, 15, 14, .95), 0 0 0 6px rgba(191, 161, 104, .22), 0 8px 22px rgba(0, 0, 0, .6); }
+.pf-siegel .ruf-siegel { width: 78px; height: 88px; }
 .pf-wer { display: grid; gap: 3px; min-width: 0; }
 .pf-wer small { font: 600 10.5px/1 var(--schrift); letter-spacing: .2em; text-transform: uppercase; color: var(--lehm); }
 .pf-wer h2 { margin: 0; font-size: 2.3em; line-height: 1.05; overflow-wrap: anywhere; }
@@ -1005,7 +1048,7 @@ body.zieht .fach:hover { border-color: var(--kante); }
 @media (max-width: 560px) {
   .dialog.profil-dialog { padding: 20px 14px 16px; }
   .pf-kopf { gap: 12px; padding-right: 28px; }
-  .pf-siegel .ruf-siegel { width: 58px; height: 58px; font-size: 1.6em !important; }
+  .pf-siegel .ruf-siegel { width: 60px; height: 68px; }
   .pf-wer h2 { font-size: 1.8em; }
   .pf-kacheln { grid-template-columns: repeat(2, 1fr); }
   .pf-werte { grid-template-columns: repeat(2, 1fr); }
@@ -1467,11 +1510,8 @@ body:not(.deck) .kartentisch { display: none; }
   background: none; transition: background .25s;
 }
 #s-menue .ruf-plakette:hover, #s-menue .ruf-plakette:focus-visible { background: radial-gradient(ellipse 70% 100% at 0 50%, rgba(205, 214, 156, .07), transparent 80%); }
-#s-menue .ruf-plakette .ruf-siegel {
-  grid-row: span 3; width: 50px; height: 50px; margin: 2px; font-size: 1.45em;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(154, 63, 51, .55), 0 0 0 4px rgba(13, 15, 14, .95), 0 0 0 5px rgba(191, 161, 104, .2), 0 6px 18px rgba(0, 0, 0, .6);
-}
-#s-menue .ruf-plakette .ruf-siegel { grid-row: span 4; }
+#s-menue .ruf-plakette .ruf-siegel { grid-row: span 4; width: 50px; height: 56px; transition: transform .25s; }
+#s-menue .ruf-plakette:hover .ruf-siegel, #s-menue .ruf-plakette:focus-visible .ruf-siegel { transform: translateY(-2px); }
 .ruf-wer { display: flex; align-items: baseline; gap: 10px; font: 600 10.5px/1.2 var(--schrift); letter-spacing: .2em; text-transform: uppercase; color: var(--lehm); }
 .ruf-wer span { font-weight: 500; letter-spacing: .06em; text-transform: none; font-size: 12px; color: var(--moder); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; }
 .ruf-plakette:hover .ruf-wer span, .ruf-plakette:focus-visible .ruf-wer span { opacity: 1; transform: none; }
