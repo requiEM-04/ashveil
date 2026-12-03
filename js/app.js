@@ -1,16 +1,17 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.6';
-import * as server from './server.js?v=2.5.6';
-import { Buehne } from './zeichnen.js?v=2.5.6';
-import { UNTER } from './welt.js?v=2.5.6';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.6';
-import { laden, Speicher } from './speicher.js?v=2.5.6';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.6';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.6';
-import * as Lager from './lager.js?v=2.5.6';
-import * as Kampf from './kampfui.js?v=2.5.6';
-import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.6';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.6';
+import { VERSION } from './config.js?v=2.5.7';
+import * as server from './server.js?v=2.5.7';
+import { Buehne } from './zeichnen.js?v=2.5.7';
+import { UNTER } from './welt.js?v=2.5.7';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.7';
+import { laden, Speicher } from './speicher.js?v=2.5.7';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.7';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.7';
+import * as Lager from './lager.js?v=2.5.7';
+import * as Kampf from './kampfui.js?v=2.5.7';
+import { weltZeigen, weltVerlassen, weltVorladen } from './lore.js?v=2.5.7';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.7';
+import { spaeter } from './hintergrund.js?v=2.5.7';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -50,6 +51,15 @@ const ctx = {
     zeige('gefecht');
     Kampf.starten(g, { onEnde: gefechtEnde });
   },
+  // Während man in der Vorbereitung wählt: Gelände und Figuren des Gefechts schon im Hintergrund bauen
+  gefechtVorwaermen(uids) {
+    const z = stand?.feldzug; if (!z?.knoten?.gegner || !uids.length) return;
+    spaeter('gefecht|' + z.knoten.seed + '|' + uids.join(','), () => {
+      if (stand?.feldzug !== z || z.phase !== 'vorbereiten') return;
+      const g = Kampf.neuesGefecht(z, uids);
+      buehne.vorwaermen(g.figuren.filter(f => f.c >= 0).map(f => ({ id: f.id, ausr: f.ausr, unter: f.unter, team: f.team })), g.felder);
+    }, true);
+  },
   gefechtGesichert() {
     const z = stand?.feldzug; if (!z || z.phase !== 'gefecht') return;
     z.gefecht = Kampf.sichern(); ctx.speichern();
@@ -88,8 +98,9 @@ function zeige(name) {
   if (deck) document.documentElement.style.removeProperty('--rubrik');
   if (name === 'menue') menueMalen(); else if (name === 'start') einpassen();
   if (name !== 'welt') weltVerlassen();
-  // Die Weltkarte ist groß: im Menü nach kurzer Ruhe schon im Hintergrund laden
-  if (name === 'menue') setTimeout(() => { if (schirm === 'menue') weltVorladen(); }, 2500);
+  // Im Menü schon vorbereiten, was als Nächstes kommt: das Lager des laufenden Feldzugs, die Bilder der Ausrüstung,
+  // und nach kurzer Ruhe die große Weltkarte
+  if (name === 'menue') { Lager.vorladen(); setTimeout(() => { if (schirm === 'menue') weltVorladen(); }, 2500); }
   buehne.kino(false);
   if (!dreiD && Kampf.aktiv()) Kampf.beenden();
   randSetzen();
@@ -377,6 +388,12 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.7', datum: '03.12.2026', punkte: [
+    ['Weniger Ruckeln', 'Was als Nächstes gebraucht wird, lädt jetzt im Hintergrund, solange gerade nichts passiert: im Menü schon das Lager mit Bande, Porträts und den Bildern der Ausrüstung, in der Vorbereitung schon das Schlachtfeld und die Figuren. Lager und Gefecht gehen dadurch ohne Hänger auf.'],
+    ['Anprobe ohne Sprung', 'Fährst du im Laden über ein Teil, wechselt nur das Teil: Die Figur bleibt in ihrer Haltung und an ihrer Stelle, statt neu aufzutauchen. Das Anpassen der Ausrüstung an den Körper ist dafür um ein Vielfaches schneller geworden.'],
+    ['Bilder bleiben gespeichert', 'Porträts und Ausrüstungsbilder werden nur einmal gemalt und bleiben im Browser, auch nach dem Neuladen. Fehlt eines noch, blendet es kurz danach weich ein, statt alles anzuhalten.'],
+    ['Mündungsfeuer leuchtet wieder', 'Schüsse, Explosionen und Brände werfen wieder ihr kurzes Licht aufs Feld. Beim Aufbau des Schlachtfelds ging es bisher verloren.'],
+  ] },
   { version: '2.5.6', datum: '03.12.2026', punkte: [
     ['Was jetzt?', 'Über den Aktionen steht jetzt immer, was als Nächstes zu tun ist, passend zur Lage: ob noch ein Gegner in Reichweite ist, ob gelaufen oder angegriffen wurde und was noch geht. Zwei Marken zeigen, ob Laufen und Aktion der Figur schon erledigt sind.'],
     ['Wer ist noch dran?', 'Bist du am Zug und hast noch keine Figur gewählt, pulsiert unter jeder Figur, die in dieser Runde noch handeln kann, ein grüner Ring.'],

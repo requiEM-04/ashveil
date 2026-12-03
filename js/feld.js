@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.5.6';
-import { glut } from './ruestung.js?v=2.5.6';
-import { statischBacken } from './backen.js?v=2.5.6';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.5.6';
+import * as T from '../vendor/drei.js?v=2.5.7';
+import { glut } from './ruestung.js?v=2.5.7';
+import { statischBacken } from './backen.js?v=2.5.7';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.5.7';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -729,10 +729,18 @@ export function feldBauen(renderer, szene) {
   // Besitz eines Feldzeichens anzeigen (farbe null = niemand)
   function feldzeichenFarbe(c, r, farbe) {
     const fz = fahnen.get(c + ',' + r); if (!fz) return;
+    veraendert();
     fz.userData.tuchMat.color.set(farbe || '#7d776b'); fz.userData.ringMat.color.set(farbe || '#cfc6b2');
     fz.userData.ringMat.opacity = farbe ? 0.5 : 0.22; fz.userData.blitz = 1;
   }
+  // Dasselbe Gelände, frisch aufgebaut (im Hintergrund vorbereitet) und seitdem unverändert: nichts neu bauen
+  let gebaut = null;
+  const signatur = felder => felder.map(z => z.map(f => f.typ + (f.kristall ? 'k' : '') + (f.stellung ? 's' : '')).join(',')).join(';');
+  const veraendert = () => { if (gebaut) gebaut.frisch = false; };
   function gelaende(felder) {
+    const sig = signatur(felder);
+    if (gebaut?.frisch && gebaut.sig === sig) { aktuelleFelder = felder; HEXE = hexInfo(felder); return; }
+    gebaut = { sig, frisch: true };
     aktuelleFelder = felder;
     HEXE = hexInfo(felder);
     gelaendeNetz();
@@ -781,9 +789,9 @@ export function feldBauen(renderer, szene) {
     if (aktuelleFelder && aktuelleFelder[r]?.[c]?.typ === 'bruecke') return BRUECKE_HOEHE;
     return hoehe(x, z);
   }
-  function kristallWeg(c, r) { const k = kristalle.get(c + ',' + r); if (k) { k.removeFromParent(); kristalle.delete(c + ',' + r); } }
-  function kristallHin(c, r) { if (kristalle.has(c + ',' + r)) return; const [x, z] = weltPos(c, r), k = kristall(x, boden(c, r), z, Math.random); hexGruppe.add(k); kristalle.set(c + ',' + r, k); }
-  function mauer(c, r) { const [x, z] = weltPos(c, r); hexGruppe.add(ruinenStueck(x, boden(c, r), z, Math.random)); }
+  function kristallWeg(c, r) { veraendert(); const k = kristalle.get(c + ',' + r); if (k) { k.removeFromParent(); kristalle.delete(c + ',' + r); } }
+  function kristallHin(c, r) { if (kristalle.has(c + ',' + r)) return; veraendert(); const [x, z] = weltPos(c, r), k = kristall(x, boden(c, r), z, Math.random); hexGruppe.add(k); kristalle.set(c + ',' + r, k); }
+  function mauer(c, r) { veraendert(); const [x, z] = weltPos(c, r); hexGruppe.add(ruinenStueck(x, boden(c, r), z, Math.random)); }
   // Gas und Rauch: Wolken pro Feld, wird mit dem Zustand der Felder abgeglichen
   function wolken(zustand) {
     const soll = new Map();
@@ -792,6 +800,7 @@ export function feldBauen(renderer, szene) {
       if (f.gas) soll.set(c + ',' + r + ':' + f.gas.art, GAS[f.gas.art]?.farbe || '#B9B24A');
       if (f.rauch > 0) soll.set(c + ',' + r + ':rauch', '#8a8f91');
     }
+    if (soll.size || gasObj.size) veraendert();
     for (const [k, o] of gasObj) if (!soll.has(k)) { o.userData.weg = true; }
     for (const [k, farbe] of soll) {
       if (gasObj.has(k) && !gasObj.get(k).userData.weg) continue;

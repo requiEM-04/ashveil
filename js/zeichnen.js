@@ -1,11 +1,14 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.5.6';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.6';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.6';
-import { fleckPatch } from './backen.js?v=2.5.6';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.6';
+import * as T from '../vendor/drei.js?v=2.5.7';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.7';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.7';
+import { fleckPatch } from './backen.js?v=2.5.7';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.7';
+import { koerperNeu } from './koerper.js?v=2.5.7';
+import { spaeter } from './hintergrund.js?v=2.5.7';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.5.7';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -39,6 +42,11 @@ function vorlage(id, ausr = {}, unter) {
   }
   return vorlagen.get(key);
 }
+// Im Hintergrund schon bauen, was gleich gebraucht wird (z. B. die Bande im Lager): Liste von { id, ausr, unter }
+export function vorlagenVorbereiten(liste) {
+  for (const { id, ausr = {}, unter } of liste) spaeter('vorlage|' + id + '|' + unter + '|' + JSON.stringify(ausr), () => geladen.then(() => { vorlage(id, ausr, unter); }));
+}
+const figurSchluessel = e => e.id + '|' + e.unter + '|' + JSON.stringify(e.ausr || {}) + '|' + e.team;
 function glanzTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -56,7 +64,7 @@ function glanzSprite(farbe, gross = 0.5, staerke = 0.8) {
 class Figur {
   constructor({ id, ausr, unter, team }, erde) {
     const v = vorlage(id, ausr, unter);
-    this.rz = v.rz; this.clips = v.clips; this.team = team; this.v = v; this.neu = !!v.neu;
+    this.id = id; this.rz = v.rz; this.clips = v.clips; this.team = team; this.v = v; this.neu = !!v.neu;
     this.obj = T.skelettKlonen(v.wurzel);
     this.mats = []; this.alleMats = [];
     this.obj.traverse(o => { if (o.isSkinnedMesh) { const alt = o.material; o.material = alt.clone(); if (alt.userData.flecken) fleckPatch(o.material); this.alleMats.push(o.material); if (o.material.emissive) { o.material.emissive = new T.Color(0); this.mats.push(o.material); } } });
@@ -602,7 +610,7 @@ export class Buehne {
   // ---------- Gefecht anzeigen ----------
   zeigeGefecht(g) {
     for (const f of this.figuren.values()) f.entsorgen();
-    this.figuren.clear(); this.effekte.forEach(e => { e.o.removeFromParent(); }); this.effekte = []; this.zahlen = []; this.texte = [];
+    this.figuren.clear(); this.effekte.forEach(e => { if (e.fest) e.o.intensity = 0; else e.o.removeFromParent(); }); this.effekte = []; this.zahlen = []; this.texte = [];
     this.gefecht = g;
     if (!g) { this.feld.frontZeigen(null); return; }
     // Modelle noch nicht da: Gelände schon zeigen, Figuren kommen nach dem Laden
@@ -613,12 +621,40 @@ export class Buehne {
     this.feld.wolken(g.felder);
     for (const f of g.figuren) {
       if (f.c < 0) continue;
-      const fig = new Figur({ id: f.id, ausr: f.ausr, unter: f.unter, team: f.team }, this.feld.sockelErde);
+      const e = { id: f.id, ausr: f.ausr, unter: f.unter, team: f.team };
+      const fig = this.vorrat?.get(figurSchluessel(e))?.pop() || new Figur(e, this.feld.sockelErde);
       fig.gruppe.position.copy(this.welt(f.c, f.r));
       fig.leben = f.leben; fig.max = f.max; fig.c = f.c; fig.r = f.r;
       this.szene.add(fig.gruppe); this.figuren.set(f.n, fig);
       if (f.nieder) { this.niederlegen(fig, true); fig.mixer.update(5); }
     }
+    // Was im Vorrat übrig ist, später wegräumen (erst wenn das Gefecht einmal gezeichnet ist, dann bleiben die Shader)
+    if (this.vorrat?.size) { const rest = [...this.vorrat.values()].flat(); this.vorrat.clear(); setTimeout(() => { for (const f of rest) f.entsorgen(); }, 8000); }
+  }
+  // ---------- Vorrat: das nächste Gefecht im Hintergrund vorbereiten ----------
+  // Figuren bauen und ihre Shader übersetzen, das Gelände schon aufbauen. eintraege: { id, ausr, unter, team }
+  vorwaermen(eintraege, felder = null) {
+    if (!this.vorrat) { this.vorrat = new Map(); this.vorratRunde = 0; }
+    const runde = ++this.vorratRunde, soll = new Map();
+    for (const e of eintraege) { const k = figurSchluessel(e); soll.set(k, (soll.get(k) || 0) + 1); }
+    if (felder) spaeter('gelaende|' + runde, () => { if (!this.gefecht && runde === this.vorratRunde) this.feld.gelaende(felder); }, true);
+    eintraege.forEach((e, i) => spaeter('vorrat|' + runde + '|' + i, () => geladen.then(() => {
+      if (this.gefecht || runde !== this.vorratRunde) return;
+      const k = figurSchluessel(e), da = this.vorrat.get(k) || [];
+      if (da.length >= soll.get(k)) return;
+      const fig = new Figur(e, this.feld.sockelErde);
+      da.push(fig); this.vorrat.set(k, da);
+      this.uebersetzen(fig.gruppe);
+    }), true));
+    spaeter('szene|' + runde, () => { if (!this.gefecht) this.uebersetzen(this.szene); }, true);
+  }
+  // Shader übersetzen lassen, ohne zu warten (der Browser macht das nebenher). Gezeichnet wird ins Bild der
+  // Nachbearbeitung, also auch so übersetzen, sonst passen die Shader nicht (Farbraum, Tonwerte).
+  uebersetzen(obj) {
+    if (!this.r.compileAsync) return;
+    const vorher = this.r.getRenderTarget();
+    this.r.setRenderTarget(this.komp.readBuffer);
+    try { this.r.compileAsync(obj, this.kamera, this.szene).catch(() => {}); } finally { this.r.setRenderTarget(vorher); }
   }
   // Tod ohne Durchdringen: neue Körper wählen den Sturz (nach hinten oder nach vorn) und drehen sich wenn nötig in die
   // nächste Richtung, in der der liegende Körper weder Mauern, Sandsäcke, ansteigenden Boden noch andere Figuren schneidet.
@@ -1009,12 +1045,16 @@ export class Buehne {
 }
 
 // ---------- Porträts für Karten und Dialoge ----------
+// Gerendert wird höchstens ein Porträt je Bild (kein Stocken beim Öffnen einer Liste), fertige Porträts bleiben
+// im Browser gespeichert und sind nach dem Neuladen sofort da. Bis ein Porträt fertig ist, bleibt das Feld leer
+// und blendet dann weich ein.
 let pr = null;
-const portraetCache = new Map(), warteschlange = [];
-// Porträts: groß gerendert und zwischengespeichert. nah = Brustbild statt ganzer Figur.
-function portraetBild(id, ausr, unter, team = 'a', nah = false) {
-  const key = id + '|' + unter + '|' + JSON.stringify(ausr) + team + (nah ? '|nah' : '');
-  if (portraetCache.has(key)) return portraetCache.get(key);
+const portraetCache = new Map(), portraetHolen = new Map(), KOERPER_ART = koerperNeu() ? 'neu' : 'alt';
+const portraetSchluessel = (id, ausr, unter, team, nah) => id + '|' + unter + '|' + JSON.stringify(ausr) + team + (nah ? '|nah' : '');
+// Ein Bild nach dem anderen, jeweils im nächsten Bild des Browsers
+let takt = Promise.resolve();
+const imTakt = f => (takt = takt.then(() => new Promise(ok => requestAnimationFrame(() => { try { ok(f()); } catch (e) { console.warn('[Wisp] Porträt', e); ok(null); } }))));
+function portraetRendern(id, ausr, unter, team = 'a', nah = false) {
   if (!pr) {
     const c = document.createElement('canvas'); c.width = 400; c.height = 500;
     const r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -1038,20 +1078,54 @@ function portraetBild(id, ausr, unter, team = 'a', nah = false) {
   pr.r.render(pr.szene, pr.kam);
   const bild = document.createElement('canvas'); bild.width = 400; bild.height = 500; bild.getContext('2d').drawImage(pr.c, 0, 0);
   f.entsorgen();
-  portraetCache.set(key, bild);
   return bild;
 }
-function portraetMalen(canvas, id, ausr, unter, team, nah) {
-  const bild = portraetBild(id, ausr, unter, team, nah), dpr = Math.min(2, window.devicePixelRatio || 1), b = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+// Porträt besorgen: aus dem Speicher, sonst rendern (im Takt) und speichern. Liefert ein Bild (Canvas oder ImageBitmap).
+function portraetBesorgen(key, args) {
+  if (portraetCache.has(key)) return Promise.resolve(portraetCache.get(key));
+  if (portraetHolen.has(key)) return portraetHolen.get(key);
+  const dauerhaft = 'portraet|' + KOERPER_ART + '|' + key;
+  const p = (async () => {
+    const blob = await bildHolen(dauerhaft);
+    if (blob && typeof createImageBitmap === 'function') {
+      try { const bm = await createImageBitmap(blob); portraetCache.set(key, bm); return bm; } catch { /* neu rendern */ }
+    }
+    await geladen;
+    const bild = portraetCache.get(key) || await imTakt(() => portraetCache.get(key) || portraetRendern(...args));
+    if (!bild) return null;
+    if (!portraetCache.has(key)) {
+      portraetCache.set(key, bild);
+      bild.toBlob?.(b => { if (b) bildAblegen(dauerhaft, b); }, 'image/webp', 0.92);
+    }
+    return bild;
+  })().finally(() => portraetHolen.delete(key));
+  portraetHolen.set(key, p);
+  return p;
+}
+function portraetMalen(canvas, bild, nah) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), b = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
   canvas.width = Math.round(b * dpr); canvas.height = Math.round(h * dpr);
   const g = canvas.getContext('2d'), sk = nah ? Math.max(canvas.width / bild.width, canvas.height / bild.height) : Math.min(canvas.width / bild.width, canvas.height / bild.height);
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.drawImage(bild, (canvas.width - bild.width * sk) / 2, nah ? (canvas.height - bild.height * sk) / 2 : canvas.height - bild.height * sk, bild.width * sk, bild.height * sk);
 }
 export function portraet(canvas, id, ausr = {}, unter, team = 'a', nah = false) {
-  if (!id) return;
-  if (bereit) { portraetMalen(canvas, id, ausr, unter, team, nah); return; }
-  warteschlange.push([canvas, id, ausr, unter, team, nah]);
+  if (!id || !canvas) return;
+  const key = portraetSchluessel(id, ausr, unter, team, nah);
+  canvas.dataset.portraet = key;
+  if (portraetCache.has(key)) { canvas.style.opacity = ''; portraetMalen(canvas, portraetCache.get(key), nah); return; }
+  canvas.style.transition = 'opacity .28s ease'; canvas.style.opacity = '0';
+  portraetBesorgen(key, [id, ausr, unter, team, nah]).then(bild => {
+    if (!bild || !canvas.isConnected || canvas.dataset.portraet !== key) return;
+    portraetMalen(canvas, bild, nah); canvas.style.opacity = '1';
+  });
+}
+// Im Hintergrund vorbereiten: Liste von [id, ausr, unter, team, nah]
+export function portraetsVorbereiten(liste) {
+  for (const [id, ausr = {}, unter, team = 'a', nah = false] of liste) {
+    const key = portraetSchluessel(id, ausr, unter, team, nah);
+    if (!portraetCache.has(key)) spaeter('portraet|' + key, () => portraetBesorgen(key, [id, ausr, unter, team, nah]));
+  }
 }
 
 // ---------- Vitrine: eine einzelne Figur groß, beleuchtet, langsam drehend, mit der Maus drehbar ----------
@@ -1104,15 +1178,26 @@ export class Vitrine {
     this.schluessel = schluessel;
     const bauen = () => {
       if (this.schluessel !== schluessel) return;
-      if (this.fig) { this.fig.entsorgen(); this.fig = null; }
+      // Derselbe Kämpfer mit anderer Ausrüstung (Anprobe): gleiche Haltung und Stelle, nur das Teil wechselt
+      const alt = this.fig, gleich = alt && alt.id === id && alt.team === team;
+      const zeit = gleich && alt.basis ? alt.basis.time : null;
+      if (alt) { alt.entsorgen(); this.fig = null; }
       const f = new Figur({ id, ausr, unter, team }, this.erde);
       f.sockel.visible = false; f.obj.position.y = 0;
       f.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.szene.add(f.gruppe); this.fig = f;
-      f.mixer.update(Math.random() * 2);
-      this.auftritt = 0;
+      if (zeit != null && f.basis) {
+        // Einblenden der Grundhaltung überspringen und genau dort weitermachen, wo die alte Figur war
+        const d = f.basis.getClip().duration || 1; f.basis.time = (((zeit - 0.25) % d) + d) % d; f.mixer.update(0.25);
+      } else f.mixer.update(Math.random() * 2);
+      if (gleich) { f.blick = alt.blick; f.obj.rotation.y = alt.blick; } else this.auftritt = 0;
     };
     if (bereit) bauen(); else geladen.then(bauen);
+  }
+  // Schon vor dem ersten Zeigen bauen und die Shader übersetzen lassen
+  vorwaermen(id, ausr, unter, team = 'a') {
+    this.zeige(id, ausr, unter, team);
+    geladen.then(() => { if (this.fig) this.r.compileAsync?.(this.szene, this.kam).catch(() => {}); });
   }
   start() { if (this.laeuft) return; this.laeuft = true; let alt = performance.now(); const tick = t => { if (!this.laeuft) return; this.bild((t - alt) / 1000); alt = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
   stopp() { this.laeuft = false; }
@@ -1141,15 +1226,18 @@ export class Vitrine {
     this.r.render(this.szene, this.kam);
   }
 }
-geladen.then(() => { for (const [c, ...rest] of warteschlange.splice(0)) if (c.isConnected) portraetMalen(c, ...rest); });
 
 // ---------- Symbole für Ausrüstung: das Teil selbst, schräg gerendert ----------
+// Einmal gerendert bleiben die Bilder im Browser gespeichert; was noch fehlt, wird im Hintergrund nachgerendert.
 const teilCache = new Map();
 let tr = null;
-export function teilBild(id) {
-  if (teilCache.has(id)) return teilCache.get(id);
+const teileGespeichert = alleHolen('teil|').then(m => { for (const [k, blob] of m) { const id = k.slice(5); if (!teilCache.has(id)) teilCache.set(id, URL.createObjectURL(blob)); } });
+// Bilder älterer Versionen nach dem Start einmal wegräumen
+spaeter('bilder-aufraeumen', () => aufraeumen());
+// Rendert das Teil in die Leinwand des Werkzeugs; false, wenn es kein Modell hat
+function teilRendern(id) {
   const modell = teilModell(id);
-  if (!modell) { teilCache.set(id, null); return null; }
+  if (!modell) return false;
   if (!tr) {
     const c = document.createElement('canvas'); c.width = c.height = 160;
     const r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -1178,11 +1266,34 @@ export function teilBild(id) {
   const abst = kugel.radius / Math.sin(T.MathUtils.degToRad(15)) * 1.02;
   tr.kam.position.set(0, 0, abst); tr.kam.lookAt(0, 0, 0); tr.kam.near = abst / 20; tr.kam.far = abst * 4; tr.kam.updateProjectionMatrix();
   tr.r.render(tr.szene, tr.kam);
-  const url = tr.c.toDataURL('image/png');
   tr.szene.remove(aussen);
   aussen.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  return true;
+}
+// Sofort gebraucht (z. B. beim Aufbau einer Liste): notfalls gleich rendern
+export function teilBild(id) {
+  if (teilCache.has(id)) return teilCache.get(id);
+  if (!teilRendern(id)) { teilCache.set(id, null); return null; }
+  const url = tr.c.toDataURL('image/png');
   teilCache.set(id, url);
+  tr.c.toBlob(b => { if (b) bildAblegen('teil|' + id, b); }, 'image/webp', 0.95);
   return url;
+}
+// Im Hintergrund vorbereiten (nach dem Laden der gespeicherten Bilder)
+export function teileVorbereiten(ids) {
+  teileGespeichert.then(() => {
+    for (const id of ids) {
+      if (teilCache.has(id)) continue;
+      spaeter('teil|' + id, () => new Promise(ok => {
+        if (teilCache.has(id)) { ok(); return; }
+        if (!teilRendern(id)) { teilCache.set(id, null); ok(); return; }
+        tr.c.toBlob(b => {
+          if (b && !teilCache.has(id)) { teilCache.set(id, URL.createObjectURL(b)); bildAblegen('teil|' + id, b); }
+          ok();
+        }, 'image/webp', 0.95);
+      }));
+    }
+  });
 }
 
 // ---------- Bandenbild: eine Gruppe im Nebel als Banner (bis echte Illustrationen da sind) ----------

@@ -1,8 +1,9 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.5.6';
-import { figurBacken, statischBacken } from './backen.js?v=2.5.6';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.6';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.6';
+import * as T from '../vendor/drei.js?v=2.5.7';
+import { figurBacken, statischBacken } from './backen.js?v=2.5.7';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.5.7';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.7';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.7';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -324,24 +325,42 @@ const KOPF = {
 
 // ---------- Anpassen an die Körperform ----------
 // Der Grundkörper in der Ruhepose als einfache Netze: in der Ruhepose liegt jeder Punkt dort, wo die Geometrie ihn hat.
-const HUELL_MAT = new T.MeshBasicMaterial({ side: T.DoubleSide });
+// Für jedes Körperteil gibt es einmal einen Trefferbaum (je Geometrie und Lage), danach kosten Strahltests fast nichts.
+const baeume = new WeakMap();
+function baumFuer(o) {
+  const g = o.geometry, lage = o.matrixWorld.elements.map(x => x.toFixed(6)).join(',');
+  let jeLage = baeume.get(g);
+  if (!jeLage) baeume.set(g, jeLage = new Map());
+  if (!jeLage.has(lage)) {
+    const p = g.attributes.position, ix = g.index, n = (ix ? ix.count : p.count) / 3, pos = new Float32Array(n * 9), v = new T.Vector3();
+    for (let i = 0; i < n * 3; i++) { v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
+    jeLage.set(lage, baumBauen(pos));
+  }
+  return jeLage.get(lage);
+}
 function huelleBauen(wurzel) {
   const huelle = [];
   wurzel.traverse(o => {
     if (!o.isSkinnedMesh || !o.visible) return;
-    const p = new T.Mesh(o.geometry, HUELL_MAT); p.matrixAutoUpdate = false; p.matrixWorld.copy(o.matrixWorld); p.userData.rolle = o.userData.rolle;
-    huelle.push(p);
+    huelle.push({ baum: baumFuer(o), rolle: o.userData.rolle, m: o.matrixWorld.clone() });
   });
-  const strahl = new T.Raycaster();
   // nur(rolle): der erste Treffer muss diese Rolle haben; durch(rolle): solche Treffer überspringen (z. B. Haare)
   return (von, nach, nur, durch) => {
     const d = nach.clone().sub(von), l = d.length(); if (!l) return null;
-    strahl.set(von, d.divideScalar(l)); strahl.far = l;
-    const h = strahl.intersectObjects(huelle, false).find(x => !durch || !durch(x.object.userData.rolle));
-    if (!h || (nur && !nur(h.object.userData.rolle))) return null;
-    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
-    if (n.dot(strahl.ray.direction) > 0) n.negate();
-    return { p: h.point.clone(), n };
+    d.divideScalar(l);
+    let best = null, weit = l;
+    for (const h of huelle) {
+      if (durch && durch(h.rolle)) continue;
+      const t = baumStrahl(h.baum, von.x, von.y, von.z, d.x, d.y, d.z, weit);
+      if (t) { best = { h, ...t }; weit = t.t; }
+    }
+    if (!best || (nur && !nur(best.h.rolle))) return null;
+    // Flächennormale nach außen (dem Strahl entgegen)
+    const q = best.h.baum.pos, i = best.tri * 9;
+    const a = new T.Vector3(q[i], q[i + 1], q[i + 2]), b = new T.Vector3(q[i + 3], q[i + 4], q[i + 5]), c = new T.Vector3(q[i + 6], q[i + 7], q[i + 8]);
+    const n = c.sub(b).cross(a.sub(b)).normalize();
+    if (n.dot(d) > 0) n.negate();
+    return { p: von.clone().addScaledVector(d, best.t), n };
   };
 }
 // Ein Band, das über Punkte auf der Körperoberfläche läuft (beidseitig sichtbar)

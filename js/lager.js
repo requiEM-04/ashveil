@@ -1,11 +1,12 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.6';
-import * as F from './feldzug.js?v=2.5.6';
-import { werteVon, KARTEN } from './regeln.js?v=2.5.6';
-import { textPruefen } from './filter.js?v=2.5.6';
-import { portraet, Vitrine, teilBild, bandenBild } from './zeichnen.js?v=2.5.6';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.6';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.6';
+import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.5.7';
+import * as F from './feldzug.js?v=2.5.7';
+import { werteVon, KARTEN } from './regeln.js?v=2.5.7';
+import { textPruefen } from './filter.js?v=2.5.7';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.5.7';
+import { spaeter } from './hintergrund.js?v=2.5.7';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.5.7';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.5.7';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -125,15 +126,32 @@ export function lagerZeigen() {
   if (zz.phase === 'ende') { endeZeigen(); return; }
   if (zz.phase === 'gefecht' && zz.gefecht) { ctx.gefechtFortsetzen(); return; }
   if (!zz.bande.some(m => m.uid === sel)) sel = zz.bande[0]?.uid ?? null;
-  if (!vitrine) {
-    // Die Figur steht in der Mitte der Puppe, ihr Schatten darf unter den Text laufen
-    vitrine = new Vitrine($('l-vitrine'), () => { const c = $('l-vitrine').getBoundingClientRect(), p = $('l-puppe').getBoundingClientRect(); return { x: p.left - c.left, b: p.width }; });
-    vitrine.start();
-  }
+  vitrineAnlegen();
   kasseAlt = null; invWahl = null;
   lagerMalen();
   for (const m of zz.meldungen.splice(0)) bericht(m.titel, m.text);
   if (['haendler', 'lazarett', 'ereignis'].includes(zz.phase)) knotenDialog();
+}
+function vitrineAnlegen() {
+  if (vitrine) return;
+  // Die Figur steht in der Mitte der Puppe, ihr Schatten darf unter den Text laufen
+  vitrine = new Vitrine($('l-vitrine'), () => { const c = $('l-vitrine').getBoundingClientRect(), p = $('l-puppe').getBoundingClientRect(); return { x: p.left - c.left, b: p.width }; });
+  vitrine.start();
+}
+// Im Hintergrund vorbereiten, was das Lager gleich braucht: Figuren, Porträts, Bilder der Ausrüstung, die Vitrine
+export function vorladen() {
+  const zz = z();
+  if (!zz?.bande?.length) { teileVorbereiten(Object.keys(AUSRUESTUNG)); return; }
+  const m0 = jetzigerKaempfer() || zz.bande[0];
+  spaeter('lager-vitrine', () => { vitrineAnlegen(); vitrine.vorwaermen(m0.id, m0.ausr, zz.unter); });
+  vorlagenVorbereiten(zz.bande.map(m => ({ id: m.id, ausr: m.ausr, unter: zz.unter })));
+  portraetsVorbereiten([
+    ...zz.bande.map(m => [m.id, m.ausr, zz.unter, 'a', true]),
+    ...F.anwerbenListe(zz).map(id => [id, CHARAKTERE[id].start, zz.unter, 'a', true]),
+    ...zz.bande.map(m => [m.id, m.ausr, zz.unter, 'a', false]),
+  ]);
+  // Was man gerade trägt und in der Truhe hat zuerst, dann der ganze Laden
+  teileVorbereiten([...new Set([...zz.bande.flatMap(m => Object.values(m.ausr || {})), ...zz.truhe, ...Object.keys(AUSRUESTUNG)])].filter(Boolean));
 }
 function lagerMalen() {
   const zz = z(), u = UNTER[zz.unter];
@@ -831,6 +849,7 @@ export function vorbereiten() {
     });
     $('v-los').onclick = () => { d.close(); ctx.gefechtBeginnen([...dabei]); };
     dialogAuf(d);
+    ctx.gefechtVorwaermen([...dabei]);
   };
   malen();
 }
