@@ -1,8 +1,8 @@
 // Das Niemandsland: die Weltkarte als Block mit anklickbaren Orten, darunter die Zeitleiste der Chronik
 // in fester Abfolge, rechts die Tafel mit dem Text. Karte und Texte werden erst beim ersten Öffnen geladen.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.6';
-import { $, esc } from './oberflaeche.js?v=2.5.6';
-import { VERSION } from './config.js?v=2.5.6';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.5.7';
+import { $, esc } from './oberflaeche.js?v=2.5.7';
+import { VERSION } from './config.js?v=2.5.7';
 
 const BASIS = 'modelle/weltkarte';
 // Was im Feldzug vorkommt: die drei Akte und die Blutsteine
@@ -34,7 +34,7 @@ export async function weltZeigen() {
       const [zeit, texte, { kartenblock }] = await Promise.all([
         fetch(`${BASIS}/zeitleiste.json?v=${VERSION}`).then(r => r.json()),
         fetch(`${BASIS}/lore_texte.json?v=${VERSION}`).then(r => r.json()),
-        import('./kartenblock.js?v=2.5.6'),
+        import('./kartenblock.js?v=2.5.7'),
       ]);
       daten = { zeit, texte };
       karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder'), jahr: HEUTE });
