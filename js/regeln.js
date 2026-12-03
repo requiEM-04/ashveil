@@ -351,18 +351,24 @@ export class Gefecht {
     return best;
   }
   kannBewegen(f) { return this.aktiv === f && !this.zustand.bewegt; }
+  // Rennen: doppelt so weit wie Laufen, aber nur als einziger Zug der Aktivierung (vorher und nachher nichts).
+  // Dafür löst man sich ohne Hieb aus dem Nahkampf, in dem man gerade steht.
+  rennWeite(f) { return this.bewegung(f) * 2; }
+  kannRennen(f) { return this.aktiv === f && !this.zustand.bewegt && !this.zustand.aktion; }
   bewegen(f, c, r, rennen = false) {
     if (this.aktiv !== f) return false;
-    if (rennen ? this.zustand.aktion : this.zustand.bewegt) return false;
-    const ziel = this.wege(f).get(k(c, r));
+    if (rennen ? !this.kannRennen(f) : this.zustand.bewegt) return false;
+    const ziel = this.wege(f, rennen ? this.rennWeite(f) : this.bewegung(f)).get(k(c, r));
     if (!ziel || ziel.weg.length < 2) return false;
-    if (rennen) this.zustand.aktion = true; else this.zustand.bewegt = true;
-    this.laufen(f, ziel.weg);
+    this.zustand.bewegt = true;
+    if (rennen) { this.zustand.aktion = true; this.zustand.gerannt = true; this.gerannt = (this.gerannt || 0) + 1; }
+    this.laufen(f, ziel.weg, { rueckzug: rennen });
     this.aktivPruefen();
     return true;
   }
-  laufen(f, weg) {
-    const losgeloest = new Set();
+  laufen(f, weg, { rueckzug = false } = {}) {
+    // Beim Rennen schlagen die Gegner, neben denen man losläuft, nicht zu
+    const losgeloest = new Set(rueckzug ? this.feinde(f).filter(g => !g.nieder && abstand(g.c, g.r, f.c, f.r) === 1) : []);
     let gelaufen = [[f.c, f.r]];
     for (let i = 1; i < weg.length && !f.nieder; i++) {
       const [c, r] = weg[i];

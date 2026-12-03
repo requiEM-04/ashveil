@@ -15,6 +15,19 @@ export const istBereit = () => bereit;
 
 const TEAM = { a: '#D6CDB8', b: '#9A3F33' };
 const LEISTE = { a: '#D9D0BD', b: '#B0473A' };
+// Farbe der Wahl-Markierung: eigene Leute hell, Gegner rot
+const WAHL = { a: '#EEF2D0', b: '#E0705A' };
+
+// Trefferkörper fürs Anwählen: unsichtbare Zylinder um Körper und Sockel. Ein Klick trifft so die Figur, die man sieht,
+// und bei Überdeckung die vordere.
+const TREFFER_KOERPER = new T.CylinderGeometry(0.36, 0.4, 1.9, 10, 1); TREFFER_KOERPER.translate(0, 0.95, 0);
+const TREFFER_SOCKEL = new T.CylinderGeometry(0.62, 0.62, 0.22, 16, 1); TREFFER_SOCKEL.translate(0, 0.06, 0);
+const TREFFER_MAT = new T.MeshBasicMaterial();
+const WAHL_RING = new T.TorusGeometry(0.7, 0.05, 6, 48);
+
+// Ansicht im Gefecht: Drehung um die Hochachse, Neigung, Zoom (1 = ganzes Feld) und Verschiebung auf dem Boden
+const NEIG0 = Math.atan2(0.92, 1), NEIG_MIN = 0.45, NEIG_MAX = 1.25, ZOOM_MAX = 3.4;
+const ANSICHT0 = () => ({ dreh: 0, neig: NEIG0, zoom: 1, x: 0, z: 0 });
 
 // ---------- Vorlagen: jede Kombination aus Charakter und Ausrüstung wird einmal gebaut und gebacken ----------
 const vorlagen = new Map();
@@ -60,8 +73,11 @@ class Figur {
     this.gruppe = new T.Group();
     this.sockel = sockel(0.6, TEAM[team], erde);
     this.gruppe.add(this.sockel, this.obj);
-    this.ring = new T.Mesh(new T.TorusGeometry(0.66, 0.025, 6, 40), new T.MeshBasicMaterial({ color: '#F2E6C8', transparent: true, opacity: 0.9, depthWrite: false }));
-    this.ring.rotation.x = Math.PI / 2; this.ring.position.y = 0.05; this.ring.visible = false; this.gruppe.add(this.ring);
+    this.ring = new T.Mesh(WAHL_RING, new T.MeshBasicMaterial({ color: WAHL[team] || WAHL.a, transparent: true, opacity: 0.95, depthWrite: false }));
+    this.ring.rotation.x = Math.PI / 2; this.ring.position.y = 0.07; this.ring.renderOrder = 3; this.ring.visible = false; this.gruppe.add(this.ring);
+    this.treffer = new T.Group(); this.treffer.visible = false;
+    this.trefferKoerper = new T.Mesh(TREFFER_KOERPER, TREFFER_MAT); this.trefferKoerper.scale.y = this.rz.groesse;
+    this.treffer.add(this.trefferKoerper, new T.Mesh(TREFFER_SOCKEL, TREFFER_MAT)); this.gruppe.add(this.treffer);
     this.mixer = new T.AnimationMixer(this.obj);
     this.aktionen = {}; this.basis = null; this.basisName = null; this.einmalBis = 0; this.nieder = false;
     this.blick = team === 'a' ? Math.PI : 0; this.obj.rotation.y = this.blick;
@@ -124,11 +140,11 @@ class Figur {
     if (this.nieder) return;
     this.mixer.stopAllAction(); this.basis = null; this.basisName = null; this.einmalAkt = null; if (this.zielen) { const f = this.zielen.feuer; this.zielen = null; f(); }
     const a = this.aktion('Death'); if (a) { a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); }
-    this.nieder = true;
+    this.nieder = true; this.trefferKoerper.scale.y = 0.2;
   }
   aufstehen() {
     if (!this.nieder) return;
-    this.nieder = false; this.mixer.stopAllAction(); this.basis = null; this.basisName = null;
+    this.nieder = false; this.mixer.stopAllAction(); this.basis = null; this.basisName = null; this.trefferKoerper.scale.y = this.rz.groesse;
     this.spiele(this.rz.anim.idle);
   }
   // Laufen von Feldmitte zu Feldmitte; über Hindernisse an der Feldkante (Grabenwand, Sandsäcke) wird gesprungen.
@@ -176,7 +192,7 @@ class Figur {
     if (this.einmalBis > 0) { this.einmalBis -= dt; if (this.einmalBis <= 0.12 && this.einmalAkt) { this.einmalAkt.fadeOut(0.15); this.einmalAkt = null; this.basisZurueck(); } }
     if (this.blitz > 0) { this.blitz -= dt; const v = Math.max(0, this.blitz) * 3; for (const m of this.mats) m.emissive.setRGB(v, v * 0.85, v * 0.75); }
   }
-  entsorgen() { this.mixer.stopAllAction(); this.gruppe.removeFromParent(); for (const m of this.alleMats) m.dispose(); this.ring.geometry.dispose(); this.ring.material.dispose(); }
+  entsorgen() { this.mixer.stopAllAction(); this.gruppe.removeFromParent(); for (const m of this.alleMats) m.dispose(); this.ring.material.dispose(); }
 }
 
 // ---------- Hex-Markierungen ----------
@@ -198,6 +214,9 @@ const MARK_ART = {
   feld: { geo: HEX_FLAECHE, farbe: '#E3B35A', alpha: 0.09 },
   flaeche: { geo: HEX_FLAECHE, farbe: '#E3833A', alpha: 0.24 },
   hover: { geo: HEX_RAND, farbe: '#F2E6C8', alpha: 0.9 },
+  info: { geo: HEX_RAND, farbe: '#A9C7DA', alpha: 0.95 },
+  hinweis: { geo: HEX_RAND, farbe: '#E8C46A', alpha: 0.95, puls: true },
+  hinweisFlaeche: { geo: HEX_FLAECHE, farbe: '#E8C46A', alpha: 0.16, puls: true },
 };
 
 export class Buehne {
@@ -219,6 +238,12 @@ export class Buehne {
     this.ray = new T.Raycaster(); this.ebene = new T.Plane(new T.Vector3(0, 1, 0), 0);
     this.markGruppe = new T.Group(); this.szene.add(this.markGruppe); this.markPool = [];
     this.gefecht = null; this.letzteZeit = 0; this.messung = { n: 0, t: 0, start: 0 };
+    // Wahl-Feld unter der gewählten Figur: Fläche und Rand, folgt der Figur auch beim Laufen
+    this.wahlFlaeche = new T.Mesh(HEX_FLAECHE, new T.MeshBasicMaterial({ color: WAHL.a, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    this.wahlRand = new T.Mesh(HEX_RAND, new T.MeshBasicMaterial({ color: WAHL.a, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    for (const m of [this.wahlFlaeche, this.wahlRand]) { m.renderOrder = 2; m.visible = false; this.szene.add(m); }
+    this.ansicht = ANSICHT0(); this.ansichtSoll = ANSICHT0(); this.steuerAn = false; this.gezogen = false; this.geste = null;
+    this.steuerungBauen(canvas);
     this.nachbearbeitung();
     this.blitzLicht(new T.Vector3(0, -50, 0), '#000000', 0, 0.01); this.blitzLicht(new T.Vector3(0, -50, 0), '#000000', 0, 0.01);
   }
@@ -302,28 +327,167 @@ export class Buehne {
     this.tsH.uniforms.fokus.value = this.tsV.uniforms.fokus.value = 0.42;
     this.tsH.uniforms.breite.value = this.tsV.uniforms.breite.value = 0.12;
   }
+  // Kamera fürs Gefecht. Zoom 1 zeigt das ganze Feld im freien Bereich zwischen den Tafeln; gedreht, geneigt,
+  // gezoomt und verschoben wird um einen Punkt am Boden, der in der Mitte des freien Bereichs liegt.
   layout() {
     if (!this.b || this.kinoModus) return;
-    this.kamera.fov = 30;
-    const Q = this.rand, frei = { x: Q.links, y: Q.oben, b: Math.max(50, this.b - Q.links - Q.rechts), h: Math.max(50, this.h - Q.oben - Q.unten) };
-    const ziel = new T.Vector3(0, 0, 0.4), richtung = new T.Vector3(0, 0.92, 1).normalize();
-    const ecken = [];
-    for (const x of [-BX + 0.3, BX - 0.3]) for (const z of [-BZ + 0.3, BZ - 0.1]) for (const y of [0, 1.7]) ecken.push(new T.Vector3(x, y, z));
-    this.kamera.aspect = this.b / this.h; this.kamera.clearViewOffset();
-    const stellen = d => { this.kamera.position.copy(ziel).addScaledVector(richtung, d); this.kamera.lookAt(ziel); this.kamera.updateProjectionMatrix(); this.kamera.updateMatrixWorld(); };
-    const rahmen = () => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const e of ecken) { const p = e.clone().project(this.kamera), sx = (p.x + 1) / 2 * this.b, sy = (1 - p.y) / 2 * this.h; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); } return { x0, x1, y0, y1 }; };
-    let lo = 8, hi = 200;
-    for (let k = 0; k < 28; k++) { const d = (lo + hi) / 2; stellen(d); const q = rahmen(); if (q.x1 - q.x0 <= frei.b && q.y1 - q.y0 <= frei.h) hi = d; else lo = d; }
-    stellen(hi);
-    this.szene.fog.near = hi + 4; this.szene.fog.far = hi + 38;
-    const q = rahmen();
-    this.kamera.setViewOffset(this.b, this.h, (q.x0 + q.x1) / 2 - (frei.x + frei.b / 2), (q.y0 + q.y1) / 2 - (frei.y + frei.h / 2), this.b, this.h);
-    this.kamera.updateProjectionMatrix();
-    const fokus = 1 - (frei.y + frei.h / 2) / this.h;
+    const k = this.kamera, A = this.ansicht, Q = this.rand;
+    k.fov = 30; k.aspect = this.b / this.h; k.clearViewOffset();
+    const frei = { x: Q.links, y: Q.oben, b: Math.max(50, this.b - Q.links - Q.rechts), h: Math.max(50, this.h - Q.oben - Q.unten) };
+    const schluessel = [this.b, this.h, Q.oben, Q.unten, Q.links, Q.rechts].join(',');
+    if (this.passSchluessel !== schluessel) { this.passSchluessel = schluessel; this.pass = new Map(); this.mitte = this.mitteFinden(frei); }
+    const pk = A.dreh.toFixed(3) + '|' + A.neig.toFixed(3);
+    let d0 = this.pass.get(pk);
+    if (d0 == null) { d0 = this.abstandFinden(frei, A.dreh, A.neig, this.mitte); if (this.pass.size > 300) this.pass.clear(); this.pass.set(pk, d0); }
+    const ziel = new T.Vector3(this.mitte.x + A.x, 0, this.mitte.z + A.z), d = d0 / A.zoom;
+    this.kameraStellen(ziel, A.dreh, A.neig, d);
+    this.fokusPunkt = [frei.x + frei.b / 2, frei.y + frei.h / 2];
+    k.setViewOffset(this.b, this.h, this.b / 2 - this.fokusPunkt[0], this.h / 2 - this.fokusPunkt[1], this.b, this.h);
+    k.updateProjectionMatrix(); k.updateMatrixWorld();
+    this.szene.fog.near = d + 4; this.szene.fog.far = d + 38;
+    const fokus = 1 - this.fokusPunkt[1] / this.h;
     this.tsH.uniforms.fokus.value = this.tsV.uniforms.fokus.value = fokus;
     this.tsH.uniforms.breite.value = this.tsV.uniforms.breite.value = Math.max(0.22, frei.h / this.h * 0.48);
-    const [ax] = this.hexPos(0, 5), [bx] = this.hexPos(1, 5);
-    this.s = Math.abs(bx - ax) / Math.sqrt(3);
+    this.tsH.uniforms.staerke.value = this.tsV.uniforms.staerke.value = 1.5 / A.zoom;
+    // Größe eines Felds auf dem Bildschirm (Radius in Pixeln) an der Bildmitte, für Leisten und Abstände
+    const [ax, ay] = this.bildschirm(ziel.x, 0, ziel.z), [bx, by] = this.bildschirm(ziel.x + Math.cos(A.dreh) * R, 0, ziel.z - Math.sin(A.dreh) * R);
+    this.s = Math.hypot(bx - ax, by - ay);
+  }
+  kameraStellen(ziel, dreh, neig, d) {
+    const k = this.kamera;
+    k.position.set(ziel.x + Math.sin(dreh) * Math.cos(neig) * d, ziel.y + Math.sin(neig) * d, ziel.z + Math.cos(dreh) * Math.cos(neig) * d);
+    k.lookAt(ziel); k.updateProjectionMatrix(); k.updateMatrixWorld();
+  }
+  // Ausdehnung des Felds (mit Figurenhöhe) auf dem Bildschirm, ohne Bildverschiebung
+  feldRahmen() {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const p = new T.Vector3();
+    for (const x of [-BX + 0.3, BX - 0.3]) for (const z of [-BZ + 0.3, BZ - 0.1]) for (const y of [0, 1.7]) {
+      p.set(x, y, z).project(this.kamera);
+      const sx = (p.x + 1) / 2 * this.b, sy = (1 - p.y) / 2 * this.h;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    return { x0, x1, y0, y1 };
+  }
+  // Kleinster Abstand, bei dem das ganze Feld in den freien Bereich passt
+  abstandFinden(frei, dreh, neig, mitte) {
+    let lo = 4, hi = 200;
+    for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2; this.kameraStellen(mitte, dreh, neig, d); const q = this.feldRahmen(); if (q.x1 - q.x0 <= frei.b && q.y1 - q.y0 <= frei.h) hi = d; else lo = d; }
+    return hi;
+  }
+  // Bodenpunkt, um den gedreht wird: so gewählt, dass das Feld in der Grundansicht mittig im freien Bereich sitzt
+  mitteFinden(frei) {
+    let m = new T.Vector3(0, 0, 0.4);
+    for (let i = 0; i < 3; i++) {
+      this.kameraStellen(m, 0, NEIG0, this.abstandFinden(frei, 0, NEIG0, m));
+      const q = this.feldRahmen(), p = this.bodenUnter((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2);
+      if (p) m = p;
+    }
+    return m;
+  }
+  bodenUnter(sx, sy, y = 0) {
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(sx / this.b * 2 - 1, -(sy / this.h) * 2 + 1), this.kamera);
+    const p = new T.Vector3(); return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), p) ? p : null;
+  }
+
+  // ---------- Ansicht steuern: Maus, Finger und Tasten ----------
+  // Links ziehen schiebt, rechts (oder mittlere Taste, Umschalt + links) ziehen dreht und neigt, Mausrad zoomt zum Mauszeiger.
+  // Zwei Finger: zusammenziehen zoomt, drehen dreht, gemeinsam ziehen schiebt.
+  steuerung(an) { this.steuerAn = an; this.zeiger?.clear(); this.geste = null; this.gezogen = false; }
+  klickGesperrt() { const g = this.gezogen; this.gezogen = false; return g; }
+  ziehtGerade() { return !!this.geste?.aktiv; }
+  ansichtZuruecksetzen(sofort = false) { this.ansichtSoll = ANSICHT0(); if (sofort) { this.ansicht = ANSICHT0(); this.layout(); } }
+  ansichtDrehen(w) { this.ansichtSoll.dreh += w; }
+  ansichtNeigen(w) { this.ansichtSoll.neig += w; this.ansichtBegrenzen(this.ansichtSoll); }
+  ansichtZoom(f) { const [x, y] = this.fokusPunkt || [this.b / 2, this.h / 2]; this.zoomUm(x, y, f); }
+  // Verschieben in Blickrichtung: rechts/vor in Welt-Einheiten
+  ansichtSchieben(rechts, vor) {
+    const S = this.ansichtSoll, d = S.dreh;
+    S.x += Math.cos(d) * rechts - Math.sin(d) * vor; S.z += -Math.sin(d) * rechts - Math.cos(d) * vor;
+    this.ansichtBegrenzen(S);
+  }
+  ansichtGeaendert() { const A = this.ansichtSoll; return Math.abs(A.dreh) > 0.01 || Math.abs(A.neig - NEIG0) > 0.01 || A.zoom > 1.01 || Math.abs(A.x) > 0.05 || Math.abs(A.z) > 0.05; }
+  ansichtBegrenzen(S) {
+    S.zoom = Math.min(ZOOM_MAX, Math.max(1, S.zoom));
+    S.neig = Math.min(NEIG_MAX, Math.max(NEIG_MIN, S.neig));
+    const m = this.mitte || { x: 0, z: 0 };
+    S.x = Math.min(BX - m.x, Math.max(-BX - m.x, S.x)); S.z = Math.min(BZ - m.z, Math.max(-BZ - m.z, S.z));
+  }
+  zoomUm(sx, sy, f, sofort = false) {
+    const S = this.ansichtSoll, alt = S.zoom, neu = Math.min(ZOOM_MAX, Math.max(1, alt * f));
+    if (Math.abs(neu - alt) < 1e-5) return;
+    const G = this.bodenUnter(sx, sy), m = this.mitte || { x: 0, z: 0 };
+    if (G) { const t = 1 - alt / neu; S.x += (G.x - m.x - S.x) * t; S.z += (G.z - m.z - S.z) * t; }
+    S.zoom = neu;
+    // Ganz herausgezoomt: wieder das ganze Feld zeigen
+    if (!sofort && neu <= 1.0001) { S.x = 0; S.z = 0; }
+    this.ansichtBegrenzen(S);
+    if (sofort) this.ansichtSofort();
+  }
+  ansichtSofort() { Object.assign(this.ansicht, this.ansichtSoll); this.layout(); }
+  // Weicher Übergang zur Soll-Ansicht (Tasten, Knöpfe, Mausrad)
+  ansichtBewegen(dt) {
+    const A = this.ansicht, S = this.ansichtSoll, a = 1 - Math.exp(-dt * 11);
+    let an = false;
+    for (const k of ['dreh', 'neig', 'zoom', 'x', 'z']) {
+      const d = S[k] - A[k];
+      if (!d) continue;
+      A[k] = Math.abs(d) < 1e-4 ? S[k] : A[k] + d * a; an = true;
+    }
+    return an;
+  }
+  steuerungBauen(c) {
+    const Z = this.zeiger = new Map();
+    const mitte = p => ({ x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length });
+    const abst = p => p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
+    const winkel = p => p.length > 1 ? Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x) : 0;
+    const neu = () => {
+      const p = [...Z.values()];
+      if (!p.length) { this.geste = null; return; }
+      const m = mitte(p);
+      this.geste = { aktiv: this.geste?.aktiv || false, n: p.length, x0: m.x, y0: m.y, lx: m.x, ly: m.y, abst: abst(p), winkel: winkel(p), boden: null,
+        art: p.length > 1 ? 'zwei' : (p[0].knopf === 1 || p[0].knopf === 2 || p[0].shift) ? 'drehen' : 'schieben' };
+    };
+    c.addEventListener('pointerdown', e => {
+      if (!this.steuerAn || this.kinoModus) return;
+      if (!Z.size) this.gezogen = false;
+      Z.set(e.pointerId, { x: e.clientX, y: e.clientY, knopf: e.button, shift: e.shiftKey, touch: e.pointerType === 'touch' });
+      try { c.setPointerCapture(e.pointerId); } catch { /* egal */ }
+      neu();
+    });
+    c.addEventListener('pointermove', e => {
+      const p = Z.get(e.pointerId), G = this.geste;
+      if (!p || !G || !this.steuerAn) return;
+      p.x = e.clientX; p.y = e.clientY;
+      const pts = [...Z.values()], m = mitte(pts), S = this.ansichtSoll;
+      if (!G.aktiv) {
+        if (G.n < 2 && Math.hypot(m.x - G.x0, m.y - G.y0) < (p.touch ? 10 : 5)) return;
+        G.aktiv = true; this.gezogen = true;
+      }
+      if (G.art === 'schieben') {
+        if (!G.boden) G.boden = this.bodenUnter(G.lx, G.ly);
+        const jetzt = this.bodenUnter(m.x, m.y);
+        if (G.boden && jetzt) { S.x += G.boden.x - jetzt.x; S.z += G.boden.z - jetzt.z; }
+      } else if (G.art === 'drehen') {
+        S.dreh -= (m.x - G.lx) * 0.006; S.neig += (m.y - G.ly) * 0.004;
+      } else {
+        const a = this.bodenUnter(G.lx, G.ly), b = this.bodenUnter(m.x, m.y);
+        if (a && b) { S.x += a.x - b.x; S.z += a.z - b.z; }
+        const ab = abst(pts), w = winkel(pts);
+        if (G.abst > 0 && ab > 0) this.zoomUm(m.x, m.y, ab / G.abst, true);
+        S.dreh -= Math.atan2(Math.sin(w - G.winkel), Math.cos(w - G.winkel));
+        G.abst = ab; G.winkel = w;
+      }
+      G.lx = m.x; G.ly = m.y;
+      this.ansichtBegrenzen(S); this.ansichtSofort();
+    });
+    const los = e => { if (!Z.has(e.pointerId)) return; Z.delete(e.pointerId); neu(); };
+    c.addEventListener('pointerup', los); c.addEventListener('pointercancel', los);
+    c.addEventListener('wheel', e => {
+      if (!this.steuerAn || this.kinoModus) return;
+      e.preventDefault();
+      this.zoomUm(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)));
+    }, { passive: false });
   }
   bildschirm(x, y, z) { const p = new T.Vector3(x, y, z).project(this.kamera); return [(p.x + 1) / 2 * this.b, (1 - p.y) / 2 * this.h, p.z]; }
   hexPos(c, r, y = 0) { const [x, z] = weltPos(c, r); return this.bildschirm(x, this.feld.boden(c, r) + y, z); }
@@ -361,15 +525,20 @@ export class Buehne {
     this.ebene.constant = 0;
     return bd < R * 1.02 ? best : null;
   }
+  // Figur unter dem Zeiger: Strahl gegen die Trefferkörper, die vorderste stehende Figur gewinnt
   figurUnter(sx, sy) {
-    let best = null, bd = Infinity;
-    for (const [n, f] of this.figuren) {
-      const p = f.gruppe.position, [x, yf] = this.bildschirm(p.x, p.y, p.z), [, yk] = this.bildschirm(p.x, p.y + (f.nieder ? 0.4 : 1.9) * f.rz.groesse, p.z);
-      if (sx < x - this.s * 0.55 || sx > x + this.s * 0.55 || sy < yk - 4 || sy > yf + this.s * 0.35) continue;
-      const d = Math.abs(sx - x) + Math.abs(sy - (yf + yk) / 2) * 0.4 + (f.nieder ? 30 : 0);
-      if (d < bd) { bd = d; best = n; }
+    if (!this.figuren.size) return null;
+    this.ray.setFromCamera(new T.Vector2(sx / this.b * 2 - 1, -(sy / this.h) * 2 + 1), this.kamera);
+    const zuN = new Map(), ziele = [];
+    for (const [n, f] of this.figuren) { zuN.set(f.treffer, n); ziele.push(f.treffer); }
+    const treffer = this.ray.intersectObjects(ziele, true);
+    let liegend = null;
+    for (const t of treffer) {
+      const n = zuN.get(t.object.parent); if (n == null) continue;
+      if (!this.figuren.get(n).nieder) return n;
+      if (liegend == null) liegend = n;
     }
-    return best;
+    return liegend;
   }
   figurBildschirm(n, hoeheY = 2.1) { const f = this.figuren.get(n); if (!f) return null; const p = f.gruppe.position; return this.bildschirm(p.x, p.y + hoeheY * f.rz.groesse, p.z); }
 
@@ -591,13 +760,26 @@ export class Buehne {
   text(pos, text, farbe, gross = false) { this.zahlen.push({ pos: pos.clone().setY(pos.y + 2.65), dx: 0, text, farbe, gross: gross ? 1 : 0.8, name: true, t0: performance.now() / 1000, dauer: 1.5 }); }
 
   // ---------- Markierungen ----------
-  markierungen(liste) {
+  // Gewählte Figur: kräftiger Ring, helles Feld darunter (pulsiert leicht), über dem Kopf ein Pfeil (in leiste)
+  wahlZeigen(n, zeit) {
+    const fig = n != null ? this.figuren.get(n) : null, puls = 0.5 + 0.5 * Math.sin(zeit * 4.2);
+    for (const [m, f] of this.figuren) f.ring.visible = m === n && !f.nieder;
+    const an = !!fig && !fig.nieder && !this.kinoModus;
+    this.wahlFlaeche.visible = this.wahlRand.visible = an;
+    if (!an) return;
+    const farbe = WAHL[fig.team] || WAHL.a, p = fig.gruppe.position;
+    fig.ring.material.opacity = 0.7 + 0.3 * puls;
+    this.wahlFlaeche.material.color.set(farbe); this.wahlRand.material.color.set(farbe);
+    this.wahlFlaeche.material.opacity = 0.14 + 0.12 * puls;
+    for (const m of [this.wahlFlaeche, this.wahlRand]) m.position.set(p.x, p.y + 0.05, p.z);
+  }
+  markierungen(liste, zeit = 0) {
     let i = 0;
     for (const [art, c, r] of liste) {
       const a = MARK_ART[art]; if (!a) continue;
       let m = this.markPool[i];
       if (!m) { m = new T.Mesh(HEX_FLAECHE, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.renderOrder = 2; this.markGruppe.add(m); this.markPool.push(m); }
-      m.geometry = a.geo; m.material.color.set(a.farbe); m.material.opacity = a.alpha;
+      m.geometry = a.geo; m.material.color.set(a.farbe); m.material.opacity = a.alpha * (a.puls ? 0.55 + 0.45 * Math.sin(zeit * 3.6) : 1);
       const [x, z] = weltPos(c, r); m.position.set(x, this.feld.boden(c, r) + 0.045, z); m.visible = true;
       i++;
     }
@@ -612,15 +794,16 @@ export class Buehne {
     g.setTransform(du, 0, 0, du, 0, 0); g.clearRect(0, 0, this.b, this.h);
     if (this.kinoModus) this.kinoKamera(zeit);
     this.feld.update(dt, zeit);
-    for (const f of this.figuren.values()) { f.update(dt); if (sicht.aktiv === undefined) continue; }
-    for (const [n, f] of this.figuren) f.ring.visible = sicht.aktiv === n;
-    this.markierungen(sicht.markierungen || []);
+    if (!this.kinoModus && this.ansichtBewegen(dt)) this.layout();
+    for (const f of this.figuren.values()) f.update(dt);
+    this.wahlZeigen(sicht.aktiv, zeit);
+    this.markierungen(sicht.markierungen || [], zeit);
     this.effekteBewegen(dt);
     this.abschluss.uniforms.zeit.value = zeit;
     if (sicht.ohne3d) { this.r.clear(); } else this.komp.render();
     this.messen(dt);
     if (!bereit) { this.ladeText(); return; }
-    if (sicht.leisten !== false && !this.kinoModus) for (const [n, f] of this.figuren) if (!f.nieder) this.leiste(n, f, sicht);
+    if (sicht.leisten !== false && !this.kinoModus) for (const [n, f] of this.figuren) if (!f.nieder) this.leiste(n, f, sicht, zeit);
     if (this.kinoModus) this.zahlen = []; else this.zahlenZeichnen();
   }
   messen(dt) {
@@ -642,11 +825,18 @@ export class Buehne {
     const g = this.g; g.fillStyle = 'rgba(231,226,214,.6)'; g.font = '600 14px Figtree, system-ui, sans-serif'; g.textAlign = 'center';
     g.fillText('Das Schlachtfeld wird geladen …', this.rand.links + (this.b - this.rand.links - this.rand.rechts) / 2, this.h / 2);
   }
-  leiste(n, f, sicht) {
+  leiste(n, f, sicht, zeit = 0) {
     const g = this.g, p = f.gruppe.position, [x, y] = this.bildschirm(p.x, p.y + 2.05 * f.rz.groesse, p.z);
     const bw = Math.max(26, Math.min(46, this.s * 0.95));
-    const fertig = sicht.fertig?.has?.(n);
-    g.globalAlpha = fertig ? 0.55 : 1;
+    const fertig = sicht.fertig?.has?.(n), gewaehlt = sicht.aktiv === n;
+    g.globalAlpha = fertig && !gewaehlt ? 0.55 : 1;
+    if (gewaehlt) {
+      // Pfeil über dem Kopf der gewählten Figur, wippt leicht
+      const farbe = WAHL[f.team] || WAHL.a, oy = y - 22 - 3 * Math.sin(zeit * 4.2);
+      g.beginPath(); g.moveTo(x - 9, oy - 9); g.lineTo(x + 9, oy - 9); g.lineTo(x, oy + 2); g.closePath();
+      g.lineWidth = 3; g.strokeStyle = 'rgba(10,10,10,.85)'; g.lineJoin = 'miter'; g.stroke(); g.fillStyle = farbe; g.fill();
+      g.fillStyle = farbe; g.fillRect(x - bw / 2 - 2, y - 2, bw + 4, 8);
+    }
     g.fillStyle = 'rgba(12,12,12,.8)'; g.fillRect(x - bw / 2 - 1, y - 1, bw + 2, 6);
     g.fillStyle = LEISTE[f.team]; g.fillRect(x - bw / 2, y, bw * Math.max(0, f.leben / f.max), 4);
     g.font = '700 10px Figtree, system-ui, sans-serif'; g.textAlign = 'center';

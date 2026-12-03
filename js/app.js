@@ -10,12 +10,13 @@ import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUF
 import * as Lager from './lager.js?v=2.3.0';
 import * as Kampf from './kampfui.js?v=2.3.0';
 import { weltZeigen } from './lore.js?v=2.3.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.3.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 
 // ---------- Einstellungen ----------
-const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true };
+const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true, hinweise: true };
 let einst = { ...STANDARD };
 try { einst = { ...STANDARD, ...JSON.parse(localStorage.getItem('wisp.einstellungen') || '{}') }; } catch { /* Standard */ }
 function einstSpeichern() { try { localStorage.setItem('wisp.einstellungen', JSON.stringify(einst)); } catch { /* egal */ } einstAnwenden(); }
@@ -29,6 +30,7 @@ const ctx = {
   buehne,
   get stand() { return stand; },
   get einst() { return einst; },
+  einstSetzen(k, w) { einst[k] = w; einstSpeichern(); },
   schirm: () => schirm,
   speichern: (jetzt = false) => { if (speicher && stand) speicher.sichern(stand, jetzt); },
   zeige: name => zeige(name),
@@ -240,6 +242,8 @@ function einstellungenZeigen() {
     <div class="einst-zeile"><span>Schriftgröße</span>${seg('groesse', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']])}</div>
     <div class="einst-zeile"><span>Tempo im Kampf</span>${seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])}</div>
     <div class="einst-zeile"><span>Würfel anzeigen</span>${seg('wuerfel', [['true', 'An'], ['false', 'Aus']])}</div>
+    <div class="einst-zeile"><span>Hinweise im Gefecht</span>${seg('hinweise', [['true', 'An'], ['false', 'Aus']])}</div>
+    <div class="einst-zeile"><span class="hinweis">Alle Hinweise beim nächsten Gefecht noch einmal zeigen</span><button class="knopf klein" id="e-hinweise">Von vorn</button></div>
     ${stand?.feldzug ? '<div class="einst-zeile"><span>Feldzug</span><button class="knopf klein gefahr" id="e-aufgeben">Aufgeben</button></div>' : ''}
     ${ich ? `<h3 class="einst-titel">Konto</h3>
     <div class="einst-zeile"><span>${esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`)}</span><button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button></div>
@@ -248,6 +252,7 @@ function einstellungenZeigen() {
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
   if ($('e-abmelden')) $('e-abmelden').onclick = () => { d.close(); abmelden(); };
   $('e-neues').onclick = () => { d.close(); neuesZeigen(); };
+  $('e-hinweise').onclick = () => { hinweiseZuruecksetzen(); einst.hinweise = true; einstSpeichern(); toast('Die Hinweise kommen beim nächsten Gefecht wieder.'); einstellungenZeigen(); };
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k, w = b.dataset.w;
     einst[k] = w === 'true' ? true : w === 'false' ? false : w;
@@ -301,8 +306,9 @@ function anleitungZeigen() {
       <ul>
         <li>Zu Beginn jeder Runde würfeln beide Seiten die <b>Initiative</b> (2W6, mit Hauptmann +1). Wer höher liegt, fängt an.</li>
         <li>Dann sind beide <b>abwechselnd</b> dran. Wer dran ist, wählt eine Figur, die in dieser Runde noch nicht dran war.</li>
-        <li>Eine Figur darf <b>laufen</b> und eine <b>Aktion</b> machen: angreifen, schießen, ihre Fähigkeit nutzen (einmal pro Kampf), ein Hilfsmittel einsetzen, in Deckung gehen oder <b>rennen</b>, also noch einmal laufen.</li>
-        <li>Wer sich aus dem Nahkampf löst, kassiert einen Hieb. Wer mindestens zwei Felder läuft und dann zuschlägt, macht einen <b>Sturmangriff</b> mit einem Würfel mehr.</li>
+        <li>Eine Figur darf <b>laufen</b> und dann eine <b>Aktion</b> machen: angreifen, schießen, ihre Fähigkeit nutzen (einmal pro Kampf), ein Hilfsmittel einsetzen oder in Deckung gehen.</li>
+        <li>Oder sie <b>rennt</b>: doppelt so weit wie beim Laufen, und wer aus dem Nahkampf wegrennt, kassiert keinen Hieb. Rennen ist dann der ganze Zug, vorher und nachher geht nichts.</li>
+        <li>Wer sich laufend aus dem Nahkampf löst, kassiert einen Hieb. Wer mindestens zwei Felder läuft und dann zuschlägt, macht einen <b>Sturmangriff</b> mit einem Würfel mehr.</li>
         <li><b>Frontlinie</b> (normale Gefechte): Das Feld hat drei Abschnitte mit je einer Front. Wer am Rundenende in einem Abschnitt mehr Leute an der Front hat (auf der vordersten eigenen Reihe oder weiter vorn), schiebt sie eine Reihe vor. Wer bis in die gegnerische Aufstellung kommt, bricht durch und gewinnt sofort. Sonst gewinnt nach 6 Runden, wer mehr Gebiet hält.</li>
         <li><b>Feldzeichen:</b> In Feldzeichen-Gefechten stehen drei Feldzeichen. Wer am Ende einer Runde mehr Leute an einem hat (darauf oder direkt daneben), nimmt es, und es bleibt seins, bis der Gegner es zurückholt. Jedes gehaltene Feldzeichen bringt am Rundenende einen Punkt. Nach 6 Runden gewinnt, wer mehr Punkte hat.</li>
         <li>Wer alle Gegner niederstreckt, gewinnt immer sofort.</li>
@@ -325,7 +331,12 @@ function anleitungZeigen() {
         <li>Erfahrung bringt Stufen, jede Stufe einen Aufstieg zur Wahl.</li>
         <li><b>Blutsteine</b> gibt es für deine Ruf-Stufen, für erfüllte Aufträge, für Elite und Endgegner und bei manchen Ereignissen.</li>
       </ul>
-      <p class="hinweis">Tasten im Kampf: <kbd>B</kbd> laufen, <kbd>R</kbd> rennen, <kbd>N</kbd> Nahkampf, <kbd>S</kbd> schießen, <kbd>F</kbd> Fähigkeit, <kbd>H</kbd> Hilfsmittel, <kbd>D</kbd> Deckung, <kbd>Leertaste</kbd> Zug beenden, <kbd>Esc</kbd> Menü.</p>
+      <h3>Karte und Infos</h3>
+      <ul>
+        <li>Linke Maustaste ziehen verschiebt die Karte, rechte Maustaste ziehen dreht und neigt sie, das Mausrad zoomt. Mit zwei Fingern drehst und zoomst du. Der Knopf rechts unten zeigt wieder das ganze Feld.</li>
+        <li>Ein Klick auf ein Feld mit Gelände, Gas oder einem Feldzeichen erklärt, was es bewirkt. Links stehen die Werte und Züge der gewählten Figur, mit der Maus darüber siehst du Einzelheiten.</li>
+      </ul>
+      <p class="hinweis">Tasten im Kampf: <kbd>B</kbd> laufen, <kbd>R</kbd> rennen, <kbd>N</kbd> Nahkampf, <kbd>S</kbd> schießen, <kbd>F</kbd> Fähigkeit, <kbd>H</kbd> Hilfsmittel, <kbd>D</kbd> Deckung, <kbd>Leertaste</kbd> Zug beenden, <kbd>Q</kbd>/<kbd>E</kbd> drehen, <kbd>+</kbd>/<kbd>−</kbd> zoomen, Pfeiltasten schieben, <kbd>0</kbd> ganzes Feld, <kbd>Esc</kbd> Menü.</p>
     </div>
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Verstanden</button></div>`;
   dialogAuf(d);
