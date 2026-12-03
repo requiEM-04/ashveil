@@ -2,7 +2,7 @@
 // Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.5.3';
+import * as T from '../vendor/drei.js?v=2.5.4';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
@@ -47,7 +47,7 @@ const ZUORDNUNG = {
   Idle_Sword: ['Idle_Sword', 'Idle'],
   Idle_Gun_Pointing: ['Gewehr_Zielen', 'Gewehr_Bereit'],
   Gun_Shoot: ['Gewehr_Schuss'],
-  Sword_Slash: ['Sword_Slash'],
+  Sword_Slash: ['Schwerthieb', 'Sword_Slash'],
   Interact: ['Benutzen', 'Idle'],
   Punch_Right: ['Benutzen', 'Faustschlag'],
   Death: ['Tod', 'HitRecieve_2'],
@@ -94,7 +94,7 @@ export function zuordnungsTabelle(eigene, nahkampfwaffe) {
 
 // Materialrolle eines Teils des neuen Körpers (bis echte Kleidung aus Blender kommt: Haut und Augen)
 export function rolleNeu(materialName) {
-  return /eye|auge|iris|pupil|cornea/i.test(materialName || '') ? 'auge' : 'haut';
+  return /eye|aug|iris|pupil|cornea/i.test(materialName || '') ? 'auge' : 'haut';
 }
 
 // Ruhepose wie Skeleton.pose(), aber Wurzelknochen rechnen die Hülle darüber (Skalierung, Armature-Objekt) mit ein.

@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.5.3';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.3';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.3';
-import { fleckPatch } from './backen.js?v=2.5.3';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.3';
+import * as T from '../vendor/drei.js?v=2.5.4';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.4';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.4';
+import { fleckPatch } from './backen.js?v=2.5.4';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.4';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -109,6 +109,7 @@ class Figur {
   basisZurueck() { const b = this.basis; if (!b || this.nieder) return; b.enabled = true; b.setEffectiveWeight(1); b.fadeIn(0.18); }
   // Schuss: Waffe hochreißen, kurz anlegen, dann erst feuern (die Mündung steht dann vorne, nicht unten)
   schiessen(feuer, zielPunkt) {
+    if (this.neu && !this.nieder && this.aktion('Gewehr_Zielen') && this.aktion('Gewehr_Schuss')) return this.schiessenNeu(feuer);
     const a = this.nieder ? null : this.aktion(this.rz.anim.fern);
     if (!a) { feuer(); return; }
     if (this.waffe && zielPunkt) this.anlegen = { ziel: zielPunkt, w: 0, nach: -1 };
@@ -116,6 +117,15 @@ class Figur {
     this.basisWeg(a);
     a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = false; a.timeScale = 1.4; a.setEffectiveWeight(1).fadeIn(0.06).play();
     this.einmalAkt = a; this.einmalBis = 9; this.zielen = { a, halt: 0.17, feuer };
+  }
+  // Neue Körper: Kolben an die Schulter (Gewehr_Zielen), kurz halten, dann der Schuss mit Rückstoß (Gewehr_Schuss).
+  // Die Waffe sitzt dabei fest in beiden Händen, sie wird nicht getrennt vom Körper aufs Ziel gedreht.
+  schiessenNeu(feuer) {
+    const a = this.aktion('Gewehr_Zielen');
+    if (this.einmalAkt && this.einmalAkt !== a) this.einmalAkt.fadeOut(0.08);
+    this.basisWeg(a);
+    a.reset().setLoop(T.LoopRepeat); a.timeScale = 1; a.setEffectiveWeight(1).fadeIn(0.18).play();
+    this.einmalAkt = a; this.einmalBis = 9; this.zielen = { a, halt: 0.38, feuer, neu: true };
   }
   // Die Waffe aus der Animation heraus auf das Ziel drehen; danach mit kleinem Rückstoß zurück in die Haltung
   waffeRichten(dt) {
@@ -136,29 +146,38 @@ class Figur {
     const ist = pq.clone().multiply(this.waffeQ0);
     w.quaternion.copy(pq.invert().multiply(ist.slerp(soll, A.w)));
   }
-  sterben() {
+  sterben(clip = 'Death') {
     if (this.nieder) return;
     this.mixer.stopAllAction(); this.basis = null; this.basisName = null; this.einmalAkt = null; if (this.zielen) { const f = this.zielen.feuer; this.zielen = null; f(); }
-    const a = this.aktion('Death'); if (a) { a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); }
+    const a = this.aktion(clip) || this.aktion('Death'); if (a) { a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); }
     this.nieder = true; this.trefferKoerper.scale.y = 0.2;
   }
-  // Wo der Körper am Ende des Todes liegt: Punkte (Hüfte, Brust, Kopf, Hände) relativ zum Standpunkt, in Weltmaßen und
-  // in der Blickrichtung 0. Einmal je Vorlage aus dem letzten Bild des Clips gemessen, ohne die sichtbare Pose zu ändern.
-  liegePunkte() {
-    if (this.v.liege) return this.v.liege;
-    const c = this.clips.find(x => x.name === 'Death'); if (!c) return (this.v.liege = []);
+  // Mögliche Tode, in dieser Reihenfolge versucht. Neue Körper: nach hinten (mit Gewehr eigener Sturz) oder nach vorn
+  // auf die Knie; die Tode tragen den Körper 0,6 bis 1 m weit, deshalb wählt die Bühne den, für den Platz ist.
+  todesClips() {
+    if (!this.neu) return ['Death'];
+    const liste = this.rz.anim.idle === 'Idle_Gun' ? ['Tod_Gewehr', 'Tod', 'Tod_vorn'] : ['Tod', 'Tod_vorn'];
+    if (Math.random() < 0.35) liste.push(liste.shift());
+    return liste.filter(n => this.clips.some(c => c.name === n));
+  }
+  // Wo der Körper am Ende eines Todes liegt: Punkte (Hüfte, Brust, Kopf, Hände) relativ zum Standpunkt, in Weltmaßen und
+  // in der Blickrichtung 0. Einmal je Vorlage und Clip aus dem letzten Bild gemessen, ohne die sichtbare Pose zu ändern.
+  liegePunkte(clip = 'Death') {
+    const L = this.v.liege ||= {};
+    if (L[clip]) return L[clip];
+    const c = this.clips.find(x => x.name === clip); if (!c) return (L[clip] = []);
     const knochen = []; this.obj.traverse(o => { if (o.isBone) knochen.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
     const rot = this.obj.rotation.y; this.obj.rotation.y = 0;
     const m = new T.AnimationMixer(this.obj), a = m.clipAction(c);
     a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); m.update(c.duration);
     this.obj.updateMatrixWorld(true);
     const s = this.obj.scale.x, basis = this.obj.getWorldPosition(new T.Vector3());
-    this.v.liege = ['Hips', 'Chest', 'Head', 'WristL', 'WristR'].map(n => this.obj.getObjectByName(n)).filter(Boolean)
+    L[clip] = ['Hips', 'Chest', 'Head', 'WristL', 'WristR'].map(n => this.obj.getObjectByName(n)).filter(Boolean)
       .map(b => b.getWorldPosition(new T.Vector3()).sub(basis)).map(p => ({ x: p.x, z: p.z }));
     m.stopAllAction(); m.uncacheRoot(this.obj);
     for (const [b, p, q, sc] of knochen) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(sc); }
     this.obj.rotation.y = rot; this.obj.updateMatrixWorld(true);
-    return this.v.liege;
+    return L[clip];
   }
   aufstehen() {
     if (!this.nieder) return;
@@ -197,7 +216,17 @@ class Figur {
     const d = Math.atan2(Math.sin(this.blick - this.obj.rotation.y), Math.cos(this.blick - this.obj.rotation.y));
     this.obj.rotation.y += d * Math.min(1, dt * 9);
     this.mixer.update(dt);
-    if (this.zielen) {
+    if (this.zielen?.neu) {
+      const z = this.zielen;
+      if ((z.halt -= dt) <= 0) {
+        this.zielen = null;
+        const s = this.aktion('Gewehr_Schuss');
+        z.a.fadeOut(0.06);
+        s.reset().setLoop(T.LoopOnce, 1); s.clampWhenFinished = true; s.timeScale = 1; s.setEffectiveWeight(1).fadeIn(0.04).play();
+        this.einmalAkt = s; this.einmalBis = s.getClip().duration + 0.3;
+        this.obj.updateMatrixWorld(true); z.feuer();
+      }
+    } else if (this.zielen) {
       const z = this.zielen;
       if (!z.gehalten && z.a.time >= 0.2) { z.a.timeScale = 0; z.gehalten = true; }
       if (z.gehalten && (z.halt -= dt) <= 0) {
@@ -588,18 +617,22 @@ export class Buehne {
       if (f.nieder) { this.niederlegen(fig, true); fig.mixer.update(5); }
     }
   }
-  // Tod ohne Durchdringen: neue Körper drehen sich vor dem Fallen in die nächste Richtung, in der der liegende Körper
-  // weder Mauern, Sandsäcke, ansteigenden Boden noch andere Figuren schneidet (zuerst die eigene Blickrichtung).
+  // Tod ohne Durchdringen: neue Körper wählen den Sturz (nach hinten oder nach vorn) und drehen sich wenn nötig in die
+  // nächste Richtung, in der der liegende Körper weder Mauern, Sandsäcke, ansteigenden Boden noch andere Figuren schneidet.
+  // Zuerst die eigene Blickrichtung mit jedem Sturz, dann schrittweise weiter gedreht.
   niederlegen(fig, sofort = false) {
     if (fig.nieder) return;
+    let clip = 'Death';
     if (fig.neu) {
-      fig.blick = this.fallRichtung(fig);
+      const f = this.fallRichtung(fig);
+      fig.blick = f.blick; clip = f.clip;
       if (sofort) fig.obj.rotation.y = fig.blick;
     }
-    fig.sterben();
+    fig.sterben(clip);
   }
   fallRichtung(fig) {
-    const pkt = fig.liegePunkte(); if (!pkt.length) return fig.blick;
+    const arten = fig.todesClips().map(clip => ({ clip, pkt: fig.liegePunkte(clip) })).filter(a => a.pkt.length);
+    if (!arten.length) return { blick: fig.blick, clip: 'Death' };
     const o = fig.gruppe.position;
     const hindernisse = [];
     const sichtbar = x => { for (let p = x; p; p = p.parent) if (!p.visible) return false; return true; };
@@ -611,9 +644,8 @@ export class Buehne {
     const strahl = new T.Raycaster(), hoch = 0.25, rand = 0.3;
     const abstand = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0; return Math.hypot(px - ax - t * dx, pz - az - t * dz); };
     const andere = [...this.figuren.values()].filter(f => f !== fig && f.gruppe.parent);
-    let best = null;
-    for (let k = 0; k <= 12; k++) {
-      const w = fig.blick + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6, cos = Math.cos(w), sin = Math.sin(w);
+    const istFrei = (pkt, w) => {
+      const cos = Math.cos(w), sin = Math.sin(w);
       let frei = true;
       for (const p of pkt) {
         const x = p.x * cos + p.z * sin, z = -p.x * sin + p.z * cos, l = Math.hypot(x, z);
@@ -627,13 +659,19 @@ export class Buehne {
         }
         if (!frei) break;
       }
-      if (frei) { best = w; break; }
+      return frei;
+    };
+    let best = null;
+    for (let k = 0; k <= 12 && !best; k++) {
+      const w = fig.blick + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6;
+      const a = arten.find(a => istFrei(a.pkt, w));
+      if (a) best = { blick: w, ...a };
     }
-    if (best === null) best = fig.blick;
+    if (!best) best = { blick: fig.blick, ...arten[0] };
     // Für spätere Tote: wo der Kopf dieses Körpers liegt
-    const kopf = pkt[2] || pkt[pkt.length - 1], c = Math.cos(best), s = Math.sin(best);
+    const pkt = best.pkt, kopf = pkt[2] || pkt[pkt.length - 1], c = Math.cos(best.blick), s = Math.sin(best.blick);
     fig.liegt = { x: o.x + kopf.x * c + kopf.z * s, z: o.z - kopf.x * s + kopf.z * c };
-    return best;
+    return { blick: best.blick, clip: best.clip };
   }
   // Sichtbaren Stand an den echten Stand angleichen (nach Aufstellung oder wenn alles abgespielt ist)
   angleichen() {
