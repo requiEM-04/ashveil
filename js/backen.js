@@ -1,6 +1,6 @@
 // Backen: viele Einzelteile zu wenigen Meshes zusammenfassen (Farbe pro Ecke), damit die Grafikkarte
 // pro Figur nur noch 2–3 Zeichenaufrufe braucht.
-import * as T from '../vendor/drei.js?v=2.6.1';
+import * as T from '../vendor/drei.js?v=2.7.0';
 
 let MATS = null;
 export function backMaterialien() {
