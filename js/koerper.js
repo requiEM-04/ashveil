@@ -2,7 +2,7 @@
 // Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.5.9';
+import * as T from '../vendor/drei.js?v=2.6.0';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
@@ -66,23 +66,25 @@ const MIT_PISTOLE = { Idle_Gun: ['Pistole_Bereit', 'Gewehr_Bereit', 'Idle'], Idl
 
 // griff 'Duenn' oder 'Dick': jeder Kandidat zuerst mit dieser Endung, falls Blender eine eigene Fingerhaltung dafür hat.
 // griff 'Pistole': die Pistolenclips statt der Gewehrclips.
-export function zuordnung(nahkampfwaffe, griff = null) {
+// stiel: Stielwaffe (Axt, Keule …), in Ruhe hängend, sobald Blender einen Clip Idle_Stiel liefert.
+export function zuordnung(nahkampfwaffe, griff = null, stiel = false) {
   const z = { ...ZUORDNUNG, ...(nahkampfwaffe ? MIT_KLINGE : OHNE_KLINGE), ...(griff === 'Pistole' ? MIT_PISTOLE : {}) };
+  if (stiel) z.Idle_Sword = ['Idle_Stiel', ...z.Idle_Sword];
   if (griff === 'Duenn' || griff === 'Dick') for (const k in z) z[k] = z[k].flatMap(n => [n + '_' + griff, n]);
   return z;
 }
 
 // Liefert die Clipliste für eine Figur: alle eigenen Clips unter ihrem Namen, dazu die alten Namen als Kopien.
 const zwischenspeicher = new WeakMap();
-export function clipsFuer(eigene, nahkampfwaffe, griff = null) {
+export function clipsFuer(eigene, nahkampfwaffe, griff = null, stiel = false) {
   let je = zwischenspeicher.get(eigene);
   if (!je) zwischenspeicher.set(eigene, je = {});
-  const k = (nahkampfwaffe ? 'klinge' : 'ohne') + (griff || '');
+  const k = (nahkampfwaffe ? 'klinge' : 'ohne') + (griff || '') + (stiel ? 'stiel' : '');
   if (je[k]) return je[k];
   const nach = new Map(eigene.map(c => [c.name, c]));
   const liste = [];
   const fehlt = [];
-  for (const [alt, kandidaten] of Object.entries(zuordnung(nahkampfwaffe, griff))) {
+  for (const [alt, kandidaten] of Object.entries(zuordnung(nahkampfwaffe, griff, stiel))) {
     const ziel = kandidaten.map(n => nach.get(n)).find(Boolean);
     if (!ziel) { fehlt.push(alt); continue; }
     const c = ziel.clone(); c.name = alt; c.userData = { quelle: ziel.name };

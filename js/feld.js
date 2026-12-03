@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.5.9';
-import { glut } from './ruestung.js?v=2.5.9';
-import { statischBacken } from './backen.js?v=2.5.9';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.5.9';
+import * as T from '../vendor/drei.js?v=2.6.0';
+import { glut } from './ruestung.js?v=2.6.0';
+import { statischBacken } from './backen.js?v=2.6.0';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.6.0';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -11,7 +11,7 @@ const BX = ((SPALTEN - 0.5) / 2 + 0.5) * W + 0.25, BZ = ((REIHEN - 1) / 2) * H +
 const GRABEN_EIGEN = BZ + 1.9, GRABEN_FEIND = -BZ - 2.1;
 
 // ---------- Zufall und Rauschen ----------
-function zufall(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function zufall(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const rauschen = new T.ImprovedNoise();
 function fbm(x, z, o = 4) { let a = 0, f = 1, s = 0.5; for (let i = 0; i < o; i++) { a += rauschen.noise(x * f, z * f, 1.7 + i * 3.1) * s; f *= 2.03; s *= 0.5; } return a; }
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -171,7 +171,7 @@ function instanzen(geo, mat, matrizen) {
 const MT = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz));
 
 const MAT = {};
-function mats() {
+export function mats() {
   if (MAT.holz) return MAT;
   const st = (c, r = 0.9, m = 0, extra = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true, ...extra });
   Object.assign(MAT, {
@@ -215,7 +215,7 @@ function stacheldraht(gr, a, b, rnd) {
   gr.add(t);
 }
 
-function toterBaum(x, z, h, rnd) {
+export function toterBaum(x, z, h, rnd) {
   const geos = [];
   const ast = (start, richt, laenge, dicke, tiefe) => {
     const ende = start.clone().addScaledVector(richt, laenge);
@@ -237,7 +237,7 @@ function toterBaum(x, z, h, rnd) {
   return o;
 }
 
-function ruine(x, z, ry, rnd) {
+export function ruine(x, z, ry, rnd) {
   const g = new T.Group(); g.position.set(x, hoehe(x, z) - 0.1, z); g.rotation.y = ry;
   const M = mats();
   const stein = new T.BoxGeometry(0.42, 0.24, 0.36);
@@ -270,7 +270,7 @@ function kreuz(x, z, rnd, helm) {
   return g;
 }
 
-function feuerkorb(x, y, z, mitLicht = true) {
+export function feuerkorb(x, y, z, mitLicht = true) {
   const M = mats();
   const g = new T.Group(); g.position.set(x, y, z);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; g.add(m3(new T.CylinderGeometry(0.02, 0.02, 0.9, 4), M.eisen, Math.cos(a) * 0.14, 0.42, Math.sin(a) * 0.14, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3)); }
@@ -281,7 +281,7 @@ function feuerkorb(x, y, z, mitLicht = true) {
   return g;
 }
 
-function banner(x, z, mat, rnd) {
+export function banner(x, z, mat, rnd) {
   const M = mats();
   const g = new T.Group(); g.position.set(x, hoehe(x, z), z); g.rotation.z = (rnd() - 0.5) * 0.15;
   g.add(m3(new T.CylinderGeometry(0.035, 0.045, 3.4, 6), M.holz, 0, 1.6, 0));

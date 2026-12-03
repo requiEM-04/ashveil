@@ -1,14 +1,14 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.5.9';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.9';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.9';
-import { fleckPatch } from './backen.js?v=2.5.9';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.9';
-import { koerperNeu } from './koerper.js?v=2.5.9';
-import { spaeter } from './hintergrund.js?v=2.5.9';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.5.9';
+import * as T from '../vendor/drei.js?v=2.6.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.6.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.6.0';
+import { fleckPatch } from './backen.js?v=2.6.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.6.0';
+import { koerperNeu } from './koerper.js?v=2.6.0';
+import { spaeter } from './hintergrund.js?v=2.6.0';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.6.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -55,13 +55,13 @@ function glanzTextur() {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 const GLANZ = glanzTextur();
-function glanzSprite(farbe, gross = 0.5, staerke = 0.8) {
+export function glanzSprite(farbe, gross = 0.5, staerke = 0.8) {
   const s = new T.Sprite(new T.SpriteMaterial({ map: GLANZ, color: farbe, transparent: true, opacity: staerke, depthWrite: false, blending: T.AdditiveBlending }));
   s.scale.setScalar(gross); return s;
 }
 
 // ---------- Eine Miniatur ----------
-class Figur {
+export class Figur {
   constructor({ id, ausr, unter, team }, erde) {
     const v = vorlage(id, ausr, unter);
     this.id = id; this.rz = v.rz; this.clips = v.clips; this.team = team; this.v = v; this.neu = !!v.neu;

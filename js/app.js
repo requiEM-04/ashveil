@@ -1,17 +1,17 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.9';
-import * as server from './server.js?v=2.5.9';
-import { Buehne, teileGespeichert } from './zeichnen.js?v=2.5.9';
-import { UNTER } from './welt.js?v=2.5.9';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.9';
-import { laden, Speicher } from './speicher.js?v=2.5.9';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.9';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.9';
-import * as Lager from './lager.js?v=2.5.9';
-import * as Kampf from './kampfui.js?v=2.5.9';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.5.9';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.9';
-import { spaeter } from './hintergrund.js?v=2.5.9';
+import { VERSION } from './config.js?v=2.6.0';
+import * as server from './server.js?v=2.6.0';
+import { Buehne, teileGespeichert } from './zeichnen.js?v=2.6.0';
+import { UNTER } from './welt.js?v=2.6.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.6.0';
+import { laden, Speicher } from './speicher.js?v=2.6.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.6.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.6.0';
+import * as Lager from './lager.js?v=2.6.0';
+import * as Kampf from './kampfui.js?v=2.6.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.6.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.6.0';
+import { spaeter } from './hintergrund.js?v=2.6.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -381,7 +381,8 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (schirm === 'start') return;
   e.preventDefault();
-  if (['lager', 'karte', 'gefecht'].includes(schirm)) pauseZeigen(); else einstellungenZeigen();
+  if (schirm === 'lager' && Lager.amWagen()) Lager.zumPlatz();
+  else if (['lager', 'karte', 'gefecht'].includes(schirm)) pauseZeigen(); else einstellungenZeigen();
 });
 // Zurück-Taste des Browsers und der Maus: erst Fenster schließen, dann einen Schritt im Spiel zurück
 function zurueck() {
@@ -389,6 +390,7 @@ function zurueck() {
   if (offen) { const ev = new Event('cancel', { cancelable: true }); offen.dispatchEvent(ev); if (!ev.defaultPrevented) offen.close(); return true; }
   if (schirm === 'gefecht') { pauseZeigen(); return true; }
   if (schirm === 'neu') { $('n-zurueck').click(); return true; }
+  if (schirm === 'lager' && Lager.amWagen()) { Lager.zumPlatz(); return true; }
   if (schirm === 'welt' || schirm === 'lager') { zeige('menue'); return true; }
   if (schirm === 'karte') { Lager.lagerZeigen(); return true; }
   return false; // im Hauptmenü darf man die Seite verlassen
@@ -439,6 +441,12 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.6.0', datum: '03.12.2026', punkte: [
+    ['Lagerplatz', 'Das Lager ist jetzt ein Platz am Feuer: Deine Kämpfer stehen dort mit genau der Ausrüstung, die sie tragen. Freie Plätze zeigen ein Plus, ein Klick darauf führt zum Anwerben.'],
+    ['Händlerwagen', 'Neben dem Feuer steht der Wagen des Händlers. Fährst du mit der Maus darüber, leuchtet sein Umriss grün, ein Klick öffnet den Laden. Ein Klick auf einen Kämpfer zeigt gleich seine Ausrüstung. Esc oder „Lagerplatz“ führt zurück ans Feuer.'],
+    ['Sechs Plätze', 'Eine Bande hat jetzt sechs Plätze am Feuer, so viele, wie in ein Gefecht ziehen. Wer schon mehr Leute hat, behält sie.'],
+    ['Neue Figuren: Stielwaffen', 'Bei den neuen Figuren (noch als Vorschau) hängen Axt, Beil, Keule und Streitkolben in Ruhe locker in der Hand, statt wie ein Schwert gehalten zu werden.'],
+  ] },
   { version: '2.5.9', datum: '03.12.2026', punkte: [
     ['Neue Figuren: Hüte sitzen', 'Bei den neuen, lebensechten Figuren (noch als Vorschau) wird jeder Hut, Helm, jede Kapuze und Maske am Kopf vermessen und passend verkleinert: Hüte sitzen an der Stirn statt obenauf, Topfhelme und Masken umschließen Nase und Kinn, dunkle Augenhöhlen liegen auf den Augen.'],
     ['Neue Figuren: Griffe', 'Die Hand greift dünne Griffe (Dolch, Beil, Streitkolben) und dicke (Axt, Spitzhacke) jeweils mit eigener Fingerhaltung, Stielwaffen bleiben auch in Ruhe in der Faust. Pistolen werden einhändig in Duellhaltung gehalten, gezielt und abgefeuert.'],

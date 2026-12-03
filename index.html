@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.5.9">
+  <link rel="stylesheet" href="css/stil.css?v=2.6.0">
 </head>
 <body>
   <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
@@ -208,10 +208,16 @@
   <section class="schirm papier" id="s-lager" hidden>
     <header class="kopfleiste">
       <button class="knopf leise icon" id="l-menue" title="Menü (Esc)" aria-label="Menü"><svg><use href="#i-menue"/></svg></button>
+      <button class="knopf leise mit-icon" id="l-zum-platz" title="Zurück ans Feuer (Esc)"><svg><use href="#i-zurueck"/></svg>Lagerplatz</button>
       <div class="kopf-titel"><h2 id="l-titel"></h2><span id="l-unter"></span></div>
       <div class="kasse" id="l-kasse"></div>
       <button class="knopf haupt mit-icon" id="l-weiter"><svg><use href="#i-karte"/></svg>Weiterziehen</button>
     </header>
+    <div class="lagerplatz" id="l-platz">
+      <canvas id="l-platz-bild" aria-label="Der Lagerplatz deiner Bande"></canvas>
+      <div class="lp-ui" id="l-platz-ui"></div>
+      <p class="lp-hinweis" id="l-platz-hinweis"></p>
+    </div>
     <div class="lager">
       <section class="tafel inventar" aria-label="Inventar">
         <div class="spalten-kopf"><h3>Inventar</h3><span id="l-inv-zahl"></span></div>
@@ -314,7 +320,7 @@
   <dialog id="d-blut" class="dialog blut-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.5.9"></script>
-  <script type="module" src="js/app.js?v=2.5.9"></script>
+  <script src="vendor/supabase.js?v=2.6.0"></script>
+  <script type="module" src="js/app.js?v=2.6.0"></script>
 </body>
 </html>

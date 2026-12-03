@@ -51,13 +51,19 @@ pruef(await p.evaluate(() => document.querySelector('#n-auswahl .marke-k.an')?.d
 await p.click('#n-los'); await p.waitForTimeout(1500);
 await p.evaluate(async V => { const F = await import('/js/feldzug.js?v=' + V); const z = wisp.ctx.stand.feldzug; z.taler = 9999; z.blut = 99; let n = 0; for (const id of F.anwerbenListe(z)) { if (n >= 2) break; if (F.anwerben(z, id).ok) n++; } document.querySelectorAll('dialog[open]').forEach(d => d.close()); wisp.ctx.speichern(true); wisp.Lager.lagerZeigen(); return z.bande.length; }, V).then(n => console.log('  Bande:', n));
 await p.waitForTimeout(800);
-await p.locator('#l-bande .marke-k[data-uid]').nth(2).click(); await p.waitForTimeout(400);
+// Auf dem Lagerplatz den dritten Kämpfer anklicken: seine Ausrüstung öffnet sich über dem Lager
+pruef(await p.evaluate(() => !document.querySelector('#s-lager').classList.contains('am-wagen')), 'Lager beginnt am Lagerplatz');
+await p.locator('.lp-schild').nth(2).click(); await p.waitForTimeout(600);
 await p.click('[data-reiter="anwerben"]'); await p.waitForTimeout(400);
 const selVorher = await p.evaluate(() => document.querySelector('#l-bande .marke-k.an')?.dataset.uid);
 await neuLaden(3000);
 pruef(await sichtbar() === 's-lager', 'Lager bleibt Lager');
 pruef(await p.evaluate(() => document.querySelector('#l-bande .marke-k.an')?.dataset.uid) === selVorher, `Gewählter Kämpfer bleibt (uid ${selVorher})`);
 pruef(await p.evaluate(() => document.querySelector('#l-reiter .aktiv')?.dataset.reiter) === 'anwerben', 'Reiter Anwerben bleibt');
+pruef(await p.evaluate(() => document.querySelector('#s-lager').classList.contains('am-wagen')), 'Händler und Ausrüstung bleiben offen');
+// Esc führt zurück ans Feuer, nicht ins Pausenmenü
+await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+pruef(await p.evaluate(() => !document.querySelector('#s-lager').classList.contains('am-wagen') && !document.querySelector('dialog[open]')), 'Esc führt zurück zum Lagerplatz');
 if (BILDER) await p.screenshot({ path: join(BILDER, 'lager.png') });
 // 4. Weltkarte mit Eintrag
 await p.evaluate(() => wisp.ctx.zeige('menue')); await p.waitForTimeout(300);

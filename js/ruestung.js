@@ -1,9 +1,9 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.5.9';
-import { figurBacken, statischBacken } from './backen.js?v=2.5.9';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.5.9';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.5.9';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.5.9';
+import * as T from '../vendor/drei.js?v=2.6.0';
+import { figurBacken, statischBacken } from './backen.js?v=2.6.0';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.6.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.6.0';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.6.0';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -1180,7 +1180,7 @@ export function figurBauen(bs, rz) {
     const eigene = nk.clipsVon ? bs.neu[nk.clipsVon].gltf.animations : nk.gltf.animations;
     const klinge = !!(rz.rechts && WAFFE[rz.rechts] && !GRIFF[rz.rechts]);
     const pistole = rz.rechts === 'pistole' && !!wurzel.getObjectByName('Griff_Pistole');
-    clips = clipsFuer(eigene, klinge, klinge ? GRIFFART[rz.rechts] || null : pistole ? 'Pistole' : null);
+    clips = clipsFuer(eigene, klinge, klinge ? GRIFFART[rz.rechts] || null : pistole ? 'Pistole' : null, klinge && STIEL.has(rz.rechts));
   } else clips = basisG.animations.length ? basisG.animations : bs.gltf[rz.basis.startsWith('F_') ? 'F_Witch' : 'King'].animations;
   return { wurzel, mixer, knochen, lichter, clips, bande, neu: !!nk };
 }
