@@ -1,6 +1,6 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.4.2';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.2';
+import { AUFTRAEGE } from './ruf.js?v=2.4.3';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.3';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
