@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.7';
-import * as server from './server.js?v=2.4.7';
-import { Buehne } from './zeichnen.js?v=2.4.7';
-import { UNTER } from './welt.js?v=2.4.7';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.7';
-import { laden, Speicher } from './speicher.js?v=2.4.7';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.7';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.7';
-import * as Lager from './lager.js?v=2.4.7';
-import * as Kampf from './kampfui.js?v=2.4.7';
-import { weltZeigen } from './lore.js?v=2.4.7';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.7';
+import { VERSION } from './config.js?v=2.5.0';
+import * as server from './server.js?v=2.5.0';
+import { Buehne } from './zeichnen.js?v=2.5.0';
+import { UNTER } from './welt.js?v=2.5.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.0';
+import { laden, Speicher } from './speicher.js?v=2.5.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.0';
+import * as Lager from './lager.js?v=2.5.0';
+import * as Kampf from './kampfui.js?v=2.5.0';
+import { weltZeigen } from './lore.js?v=2.5.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -367,6 +367,14 @@ function einstellungenZeigen() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.0', datum: '03.12.2026', punkte: [
+    ['Klein anfangen', 'Ein neuer Feldzug beginnt mit 150 Talern. Jeder Taler zählt, und die ersten Gegner sind nur zwei, drei Leute statt gleich eines vollen Trupps.'],
+    ['Gegner wachsen mit', 'Die gegnerischen Banden werden über die drei Akte mit deiner eigenen größer und besser ausgerüstet. Hat deine Bande gerade schwere Verluste, kommen auch schwächere Gegner, damit du wieder herauskommst.'],
+    ['Auch der Endgegner blutet', 'Verlierst du gegen einen Endgegner, verliert auch er einen Mann. Beim nächsten Versuch stellt er sich mit derselben, kleineren Bande.'],
+    ['16 neue Teile', 'Vom Knüppel für 5 Taler bis zur Elefantenbüchse für 85: neue Waffen, Rüstungen, ein Visierhelm, eine Pavese und Wundsalbe. Jedes Teil hat eigene Vor- und Nachteile, manche gibt es nur bei bestimmten Mächten.'],
+    ['Preise passen zum Startgeld', 'Sold, Beute und Heilen sind an das kleinere Startgeld angepasst. Der Freistaat bekommt 10 Taler je niedergestreckten Gegner, die Recuperatoren 30 Taler je Sieg, Abgreifen bringt 10.'],
+    ['Laufende Feldzüge', 'Ein Feldzug, der schon läuft, behält sein Geld und seine Bande. Die neuen Preise und Gegner gelten ab jetzt auch dort.'],
+  ] },
   { version: '2.4.7', datum: '03.12.2026', punkte: [
     ['Richtige Zeit im Menü', 'Unter dem Titel steht jetzt „seit 1054“, das Jahr, in dem der Schlund aufbrach und das Niemandsland entstand.'],
   ] },
