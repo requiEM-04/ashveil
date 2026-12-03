@@ -220,10 +220,10 @@ export function gegnerBudget(z, art) {
   // Die Gegner wachsen mit der eigenen Bande: am Anfang zwei, drei Leute, im letzten Akt volle Trupps
   // Akt 1 wächst langsam (die eigene Bande ist noch klein), danach schneller, weil die eigenen Leute Erfahrung sammeln
   const s = schritt % SCHRITTE;
-  let b = z.akt <= 1 ? 210 + s * 70 : z.akt === 2 ? 600 + s * 80 : 1300 + s * 150;
+  let b = z.akt <= 1 ? 210 + s * 70 : z.akt === 2 ? 570 + s * 75 : 1220 + s * 140;
   // Hat die eigene Bande gerade schwere Verluste, kommen auch schwächere Gegner (bis auf 70 %), damit man wieder herauskommt
   const staerke = bandenWert(z) + z.taler * 0.5 + z.bande.reduce((t, m) => t + (m.stufe - 1) * 25, 0);
-  b = Math.max(b * 0.7, Math.min(b, staerke * 1.05));
+  b = Math.max(b * 0.7, Math.min(b, staerke));
   if (art === 'elite') b *= 1.1;
   if (art === 'boss') b *= [0, 0.85, 0.95, 1.1][Math.min(3, z.akt)];
   return Math.round(b);
