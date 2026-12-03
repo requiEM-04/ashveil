@@ -22,7 +22,7 @@ function vorlage(id, ausr = {}, unter) {
   const key = id + '|' + unter + '|' + JSON.stringify(ausr);
   if (!vorlagen.has(key)) {
     const rz = rezeptVon(id, ausr, unter), f = figurBauen(bausatz, rz);
-    vorlagen.set(key, { wurzel: f.wurzel, clips: f.clips, rz });
+    vorlagen.set(key, { wurzel: f.wurzel, clips: f.clips, rz, neu: f.neu });
   }
   return vorlagen.get(key);
 }
@@ -43,7 +43,7 @@ function glanzSprite(farbe, gross = 0.5, staerke = 0.8) {
 class Figur {
   constructor({ id, ausr, unter, team }, erde) {
     const v = vorlage(id, ausr, unter);
-    this.rz = v.rz; this.clips = v.clips; this.team = team;
+    this.rz = v.rz; this.clips = v.clips; this.team = team; this.v = v; this.neu = !!v.neu;
     this.obj = T.skelettKlonen(v.wurzel);
     this.mats = []; this.alleMats = [];
     this.obj.traverse(o => { if (o.isSkinnedMesh) { const alt = o.material; o.material = alt.clone(); if (alt.userData.flecken) fleckPatch(o.material); this.alleMats.push(o.material); if (o.material.emissive) { o.material.emissive = new T.Color(0); this.mats.push(o.material); } } });
@@ -126,8 +126,27 @@ class Figur {
     const a = this.aktion('Death'); if (a) { a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); }
     this.nieder = true;
   }
+  // Wo der Körper am Ende des Todes liegt: Punkte (Hüfte, Brust, Kopf, Hände) relativ zum Standpunkt, in Weltmaßen und
+  // in der Blickrichtung 0. Einmal je Vorlage aus dem letzten Bild des Clips gemessen, ohne die sichtbare Pose zu ändern.
+  liegePunkte() {
+    if (this.v.liege) return this.v.liege;
+    const c = this.clips.find(x => x.name === 'Death'); if (!c) return (this.v.liege = []);
+    const knochen = []; this.obj.traverse(o => { if (o.isBone) knochen.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
+    const rot = this.obj.rotation.y; this.obj.rotation.y = 0;
+    const m = new T.AnimationMixer(this.obj), a = m.clipAction(c);
+    a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.play(); m.update(c.duration);
+    this.obj.updateMatrixWorld(true);
+    const s = this.obj.scale.x, basis = this.obj.getWorldPosition(new T.Vector3());
+    this.v.liege = ['Hips', 'Chest', 'Head', 'WristL', 'WristR'].map(n => this.obj.getObjectByName(n)).filter(Boolean)
+      .map(b => b.getWorldPosition(new T.Vector3()).sub(basis)).map(p => ({ x: p.x, z: p.z }));
+    m.stopAllAction(); m.uncacheRoot(this.obj);
+    for (const [b, p, q, sc] of knochen) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(sc); }
+    this.obj.rotation.y = rot; this.obj.updateMatrixWorld(true);
+    return this.v.liege;
+  }
   aufstehen() {
     if (!this.nieder) return;
+    this.liegt = null;
     this.nieder = false; this.mixer.stopAllAction(); this.basis = null; this.basisName = null;
     this.spiele(this.rz.anim.idle);
   }
@@ -390,9 +409,56 @@ export class Buehne {
       const fig = new Figur({ id: f.id, ausr: f.ausr, unter: f.unter, team: f.team }, this.feld.sockelErde);
       fig.gruppe.position.copy(this.welt(f.c, f.r));
       fig.leben = f.leben; fig.max = f.max; fig.c = f.c; fig.r = f.r;
-      if (f.nieder) { fig.sterben(); fig.mixer.update(5); }
       this.szene.add(fig.gruppe); this.figuren.set(f.n, fig);
+      if (f.nieder) { this.niederlegen(fig, true); fig.mixer.update(5); }
     }
+  }
+  // Tod ohne Durchdringen: neue Körper drehen sich vor dem Fallen in die nächste Richtung, in der der liegende Körper
+  // weder Mauern, Sandsäcke, ansteigenden Boden noch andere Figuren schneidet (zuerst die eigene Blickrichtung).
+  niederlegen(fig, sofort = false) {
+    if (fig.nieder) return;
+    if (fig.neu) {
+      fig.blick = this.fallRichtung(fig);
+      if (sofort) fig.obj.rotation.y = fig.blick;
+    }
+    fig.sterben();
+  }
+  fallRichtung(fig) {
+    const pkt = fig.liegePunkte(); if (!pkt.length) return fig.blick;
+    const o = fig.gruppe.position;
+    const hindernisse = [];
+    const sichtbar = x => { for (let p = x; p; p = p.parent) if (!p.visible) return false; return true; };
+    this.feld.gruppe.traverse(m => {
+      if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
+      if (m.material.transparent || m.material.depthWrite === false || !sichtbar(m)) return;
+      hindernisse.push(m);
+    });
+    const strahl = new T.Raycaster(), hoch = 0.25, rand = 0.3;
+    const abstand = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0; return Math.hypot(px - ax - t * dx, pz - az - t * dz); };
+    const andere = [...this.figuren.values()].filter(f => f !== fig && f.gruppe.parent);
+    let best = null;
+    for (let k = 0; k <= 12; k++) {
+      const w = fig.blick + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6, cos = Math.cos(w), sin = Math.sin(w);
+      let frei = true;
+      for (const p of pkt) {
+        const x = p.x * cos + p.z * sin, z = -p.x * sin + p.z * cos, l = Math.hypot(x, z);
+        if (l < 0.05) continue;
+        strahl.set(new T.Vector3(o.x, o.y + hoch, o.z), new T.Vector3(x / l, 0, z / l)); strahl.far = l + 0.1;
+        if (strahl.intersectObjects(hindernisse, false).length) { frei = false; break; }
+        for (const a of andere) {
+          const ap = a.gruppe.position;
+          if (!a.nieder && abstand(ap.x, ap.z, o.x, o.z, o.x + x, o.z + z) < rand) { frei = false; break; }
+          if (a.nieder && a.liegt && (abstand(a.liegt.x, a.liegt.z, o.x, o.z, o.x + x, o.z + z) < rand || abstand(o.x + x, o.z + z, ap.x, ap.z, a.liegt.x, a.liegt.z) < rand)) { frei = false; break; }
+        }
+        if (!frei) break;
+      }
+      if (frei) { best = w; break; }
+    }
+    if (best === null) best = fig.blick;
+    // Für spätere Tote: wo der Kopf dieses Körpers liegt
+    const kopf = pkt[2] || pkt[pkt.length - 1], c = Math.cos(best), s = Math.sin(best);
+    fig.liegt = { x: o.x + kopf.x * c + kopf.z * s, z: o.z - kopf.x * s + kopf.z * c };
+    return best;
   }
   // Sichtbaren Stand an den echten Stand angleichen (nach Aufstellung oder wenn alles abgespielt ist)
   angleichen() {
@@ -403,7 +469,7 @@ export class Buehne {
       if (!fig) { fig = new Figur({ id: f.id, ausr: f.ausr, unter: f.unter, team: f.team }, this.feld.sockelErde); this.szene.add(fig.gruppe); this.figuren.set(f.n, fig); }
       if (!fig.weg) fig.gruppe.position.copy(this.welt(f.c, f.r));
       fig.c = f.c; fig.r = f.r; fig.leben = f.leben; fig.max = f.max;
-      if (f.nieder && !fig.nieder) { fig.sterben(); fig.mixer.update(5); }
+      if (f.nieder && !fig.nieder) { this.niederlegen(fig, true); fig.mixer.update(5); }
       if (!f.nieder && fig.nieder) fig.aufstehen();
     }
     this.feld.wolken(g.felder);
@@ -449,7 +515,7 @@ export class Buehne {
         return 0.35;
       }
       case 'heilung': if (fig) { fig.leben = Math.min(fig.max, fig.leben + e.wert); this.zahl(pos(fig), '+' + e.wert, '#9ED68A', 1); this.funken(pos(fig).setY(fig.gruppe.position.y + 0.3), '#9ED68A', 8, 1, -1.5); } return 0.35;
-      case 'nieder': if (fig) { fig.sterben(); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); } return 0.8;
+      case 'nieder': if (fig) { this.niederlegen(fig); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); } return 0.8;
       case 'aufstehen': if (fig) { fig.aufstehen(); fig.leben = e.wert; this.text(pos(fig), 'steht wieder auf', '#9ED68A'); this.ringEffekt(pos(fig), '#9ED68A', 1.2, 0.7); } return 0.6;
       case 'takt': if (fig) { fig.leben = 1; this.text(pos(fig), 'Der Glaube hält ihn auf den Beinen', '#E8D9BE'); } return 0.7;
       case 'faehigkeit': {

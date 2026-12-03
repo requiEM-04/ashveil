@@ -51,7 +51,6 @@ const ZUORDNUNG = {
   Interact: ['Benutzen', 'Idle'],
   Punch_Right: ['Benutzen', 'Faustschlag'],
   Death: ['Tod', 'HitRecieve_2'],
-  Roll: ['Ausweichrolle'],
   Run: ['Run'],
   Walk: ['Walk'],
   HitRecieve: ['HitRecieve'],

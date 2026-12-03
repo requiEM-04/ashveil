@@ -939,6 +939,8 @@ export class Bausatz {
       this.neu[art] = { gltf: g, skala: alt && neu ? alt / neu : 1 };
       ok();
     }, undefined, e => { console.warn('Neuer Körper fehlt:', datei, e?.message || e); ok(); }))));
+    // In Blender tragen die Clips der Frau die Endung _F (Faustschlag_F): im Spiel gelten die Namen ohne Endung
+    if (this.neu.frau) for (const c of this.neu.frau.gltf.animations) if (c.name.endsWith('_F')) c.name = c.name.slice(0, -2);
     // Ohne eigene Clips (Frau noch nicht gebacken) nimmt die Frau die des Mannes: gleiche Knochennamen
     if (this.neu.frau && !this.neu.frau.gltf.animations.length && this.neu.mann) this.neu.frau.clipsVon = 'mann';
   }
