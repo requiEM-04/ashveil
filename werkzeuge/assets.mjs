@@ -6,7 +6,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, quantize } from '@gltf-transform/functions';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const [QUELLE, ZIEL] = process.argv.slice(2);
-const BEWEGUNGEN = new Set(['Idle', 'Idle_Sword', 'Idle_Gun', 'Idle_Gun_Pointing', 'Gun_Shoot', 'Sword_Slash', 'HitRecieve', 'HitRecieve_2', 'Run', 'Walk', 'Interact', 'Death', 'Punch_Right', 'Wave', 'Roll']);
+const BEWEGUNGEN = new Set(['Idle', 'Idle_Sword', 'Idle_Gun', 'Idle_Gun_Pointing', 'Gun_Shoot', 'Sword_Slash', 'HitRecieve', 'HitRecieve_2', 'Run', 'Walk', 'Interact', 'Death', 'Punch_Right', 'Roll']);
 const DATEIEN = [['Male', 'King', 'King'], ['Male', 'Swat', 'Swat'], ['Male', 'Suit', 'Suit'], ['Male', 'Adventurer', 'Adventurer'], ['Male', 'Farmer', 'Farmer'], ['Male', 'Worker', 'Worker'], ['Male', 'Casual_Hoodie', 'Hoodie'],
   ['Female', 'Witch', 'F_Witch'], ['Female', 'Medieval', 'F_Medieval'], ['Female', 'Soldier', 'F_Soldier']];
 for (const [ordner, datei, name] of DATEIEN) {
