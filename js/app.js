@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.5';
-import * as server from './server.js?v=2.4.5';
-import { Buehne } from './zeichnen.js?v=2.4.5';
-import { UNTER } from './welt.js?v=2.4.5';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.5';
-import { laden, Speicher } from './speicher.js?v=2.4.5';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.5';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.5';
-import * as Lager from './lager.js?v=2.4.5';
-import * as Kampf from './kampfui.js?v=2.4.5';
-import { weltZeigen } from './lore.js?v=2.4.5';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.5';
+import { VERSION } from './config.js?v=2.4.6';
+import * as server from './server.js?v=2.4.6';
+import { Buehne } from './zeichnen.js?v=2.4.6';
+import { UNTER } from './welt.js?v=2.4.6';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.6';
+import { laden, Speicher } from './speicher.js?v=2.4.6';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.6';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.6';
+import * as Lager from './lager.js?v=2.4.6';
+import * as Kampf from './kampfui.js?v=2.4.6';
+import { weltZeigen } from './lore.js?v=2.4.6';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.6';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -367,6 +367,11 @@ function einstellungenZeigen() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.4.6', datum: '03.12.2026', punkte: [
+    ['Neue Körper vorbereitet', 'Im Hintergrund liegt jetzt alles bereit, um später neue, feinere Grundkörper mit eigenen Bewegungen einzusetzen. Sichtbar ändert sich noch nichts: Die bisherigen Figuren bleiben, bis die neuen fertig sind.'],
+    ['Sauber umfallen', 'Neue Körper fallen später so, dass sie nicht in Mauern, Sandsäcken oder anderen Figuren liegen.'],
+    ['Kleinere Figurendateien', 'Eine ungenutzte Bewegung ist aus den Figurendateien raus, das Laden geht ein Stück schneller.'],
+  ] },
   { version: '2.4.5', datum: '03.12.2026', punkte: [
     ['Händler auf einen Blick', 'Die Waren sind nach Platz gruppiert, jede Gruppe sagt in einem Satz, wofür sie gut ist, und innerhalb geht es vom günstigsten zum teuersten. Eigenschaften stehen als Marken da: grün ist ein Vorteil, rot ein Nachteil. Fahr über eine Marke, dann erklärt sie sich.'],
     ['Passt das zu meinem Kämpfer?', 'Unter jedem Namen steht, ob der Platz frei ist oder was sich gegenüber dem jetzigen Teil ändert. Ein Klick auf einen leeren Platz an der Figur zeigt beim Händler gleich die passenden Teile.'],
