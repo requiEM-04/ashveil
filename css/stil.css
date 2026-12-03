@@ -534,8 +534,17 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 .knoten.fertig { opacity: .5; background: #1a1916; }
 .knoten.hier { border-color: var(--asche); background: #3a382f; }
 .knoten.offen { border-color: var(--irrlicht); color: var(--irrlicht); box-shadow: 0 0 0 4px rgba(205, 214, 156, .14), 0 0 24px rgba(205, 214, 156, .4); }
-.knoten.offen:hover, .knoten.an { transform: translate(-50%, -50%) scale(1.12); }
+.knoten.offen:hover { transform: translate(-50%, -50%) scale(1.12); }
 .knoten.zu { cursor: default; opacity: .78; }
+/* Gewählter Ort: hell gefüllt, pulsierender Ring und Name darunter, damit klar ist, worauf sich die Tafel rechts bezieht */
+.knoten.an { z-index: 3; opacity: 1; transform: translate(-50%, -50%) scale(1.2); background: var(--irrlicht); color: var(--auf-licht); border-color: #eef2d0; box-shadow: 0 0 0 5px rgba(205, 214, 156, .28), 0 0 34px rgba(205, 214, 156, .75); }
+.knoten.an.zu { background: var(--asche); border-color: var(--asche); box-shadow: 0 0 0 5px rgba(221, 215, 201, .2), 0 6px 18px rgba(0, 0, 0, .7); }
+.knoten.an[data-art="elite"], .knoten.an[data-art="boss"] { color: var(--blut-tief); }
+.knoten.an::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; border: 2px solid var(--irrlicht); pointer-events: none; animation: wahl-puls 1.8s ease-out infinite; }
+.knoten.an.zu::after { border-color: var(--asche); }
+.knoten.an::before { content: attr(title); position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none; font: 400 15px/1 var(--display); color: var(--asche); background: rgba(16, 17, 15, .88); border-top: 1px solid var(--irrlicht); padding: 5px 9px 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, .6); }
+@keyframes wahl-puls { from { transform: scale(.86); opacity: .95; } to { transform: scale(1.32); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .knoten.an::after { animation: none; opacity: .7; } }
 .knoten.boss { width: 64px; height: 64px; }
 .knoten.boss svg { width: 30px; height: 30px; }
 .knoten[data-art="elite"], .knoten[data-art="boss"] { color: #e3a196; }
