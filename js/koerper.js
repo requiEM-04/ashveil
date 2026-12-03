@@ -2,14 +2,15 @@
 // Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.7.0';
+import * as T from '../vendor/drei.js?v=2.7.1';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
 export const BEZUG = { mann: 'King', frau: 'F_Witch' };
 // Griff_R_Duenn und Griff_R_Dick: wie Griff_R, für dünne und dicke Griffe (Finger liegen in den Clips <Clip>_Duenn/_Dick an)
 // Griff_Pistole: einhändige Pistole in der Rechten (Zeigefinger am Abzug), passend zu den Clips Pistole_*
-export const RAHMEN = ['Griff_R', 'Griff_R_Duenn', 'Griff_R_Dick', 'Griff_Pistole', 'Griff_Gewehr', 'Ruecken'];
+// Griff_L: Spiegelbild von Griff_R an Wrist.L für die linke Hand (Laterne, Buch, Klemmbrett, Trommelstock); die Faust dazu im Clip Hand_L_Griff
+export const RAHMEN = ['Griff_R', 'Griff_R_Duenn', 'Griff_R_Dick', 'Griff_Pistole', 'Griff_Gewehr', 'Griff_L', 'Ruecken'];
 
 export function koerperNeu() {
   let wert = null;

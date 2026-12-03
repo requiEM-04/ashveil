@@ -1,9 +1,9 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.7.0';
-import { figurBacken, statischBacken } from './backen.js?v=2.7.0';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.0';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.7.0';
+import * as T from '../vendor/drei.js?v=2.7.1';
+import { figurBacken, statischBacken } from './backen.js?v=2.7.1';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.1';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.1';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.7.1';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -1136,20 +1136,31 @@ export function figurBauen(bs, rz) {
   // Sie ist im Maß der Blender-Figur gebaut, der Halterahmen hebt die Körperskalierung aber auf: also wieder hinein.
   const glbWaffe = vorlage => {
     const w = vorlage.clone(true), r = wurzel.getObjectByName('Griff_R');
-    w.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material?.name === 'akzent') o.material = m('akzent'); } });
+    w.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      const n = o.material?.name;
+      if (n === 'akzent') o.material = m('akzent');
+      // Flammen und Glut leuchten wie bei den gebauten Waffen, Glas scheint durch
+      else if (n === 'glut' || n === 'glutHell') { o.material = glut(n === 'glut' ? '#ff7a2a' : '#ffd08a'); o.castShadow = false; }
+      else if (n === 'glas') { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.45; o.material.depthWrite = false; o.castShadow = false; }
+    });
     if (r) w.scale.multiplyScalar(r.getWorldScale(new T.Vector3()).x);
     w.userData.blender = true;
     return w;
   };
+  let faustL = false;   // hält die linke Hand etwas (Schild, Laterne, Trommelstock)? Dann schließt sie sich zur Faust
   const halte = (name, s) => {
     let w, griff;
     if (SCHILD[name] && !['buch', 'laterne', 'klemmbrett'].includes(name)) {
       // Schild am Unterarm, Vorderseite zeigt in der T-Pose nach oben
       const a = new T.Vector3(), b = new T.Vector3();
       knochen['LowerArm' + s].getWorldPosition(a); knochen['Wrist' + s].getWorldPosition(b);
-      w = SCHILD[name](m);
+      w = (nk && bs.waffen[name] && glbWaffe(bs.waffen[name])) || SCHILD[name](m);
+      if (w.userData.blender) w.userData.ungebacken = true;   // eigene Texturen und Bandenfarbe bleiben
       const g = new T.Group(); g.position.copy(a.lerp(b, 0.5)).add(V(0, 0.07, 0)); g.rotation.set(0, Math.PI / 2, 0);
       g.add(w); wurzel.add(g); g.updateMatrixWorld(true); knochen['LowerArm' + s].attach(g);
+      if (s === 'L') faustL = true;
     } else {
       w = (nk && bs.waffen[name] && glbWaffe(bs.waffen[name])) || (WAFFE[name] || SCHILD[name])(m);
       // Bretter und Bücher an der oberen Kante greifen, der Rest hängt nach unten
@@ -1178,7 +1189,7 @@ export function figurBauen(bs, rz) {
       }
       if (GRIFF[name] === 'pistole') griff = pistolenGriff(s, name);
       else if (s === 'R') griff = (GRIFFART[name] && f.rahmen('Griff_R_' + GRIFFART[name])) || griffR;
-      else griff = spiegel(griffR, 'Middle1L');
+      else { griff = f.rahmen('Griff_L') || spiegel(griffR, 'Middle1L'); faustL = true; }
       griff.add(w);
     }
   };
@@ -1193,13 +1204,20 @@ export function figurBauen(bs, rz) {
     const pistole = rz.rechts === 'pistole' && !!wurzel.getObjectByName('Griff_Pistole');
     clips = clipsFuer(eigene, klinge, klinge ? GRIFFART[rz.rechts] || null : pistole ? 'Pistole' : null, klinge && STIEL.has(rz.rechts));
   } else clips = basisG.animations.length ? basisG.animations : bs.gltf[rz.basis.startsWith('F_') ? 'F_Witch' : 'King'].animations;
-  return { wurzel, mixer, knochen, lichter, clips, bande, neu: !!nk };
+  // Linke Faust aus dem 1-Bild-Clip Hand_L_Griff: nur die 19 linken Fingerknochen, nach mixer.update() gesetzt (Figur.update)
+  let handL = null;
+  if (nk && faustL) {
+    const c = (nk.clipsVon ? bs.neu[nk.clipsVon].gltf.animations : nk.gltf.animations).find(c => c.name === 'Hand_L_Griff');
+    if (c) handL = c.tracks.filter(t => FINGER_L.test(t.name)).map(t => [t.name.slice(0, t.name.lastIndexOf('.')), new T.Quaternion().fromArray(t.values, 0)]);
+  }
+  return { wurzel, mixer, knochen, lichter, clips, bande, neu: !!nk, handL };
 }
 export function spiele(fig, name, zeit = 0, tempo = 1) {
   const c = fig.clips.find(c => c.name === name);
   if (!c) { console.log('fehlt', name); return null; }
   const a = fig.mixer.clipAction(c); a.reset(); a.timeScale = tempo; a.play();
   fig.mixer.update(zeit);
+  for (const [n, q] of fig.handL || []) fig.wurzel.getObjectByName(n)?.quaternion.copy(q);
   return a;
 }
 
@@ -1346,9 +1364,13 @@ function kopfPassung(teil, proben, sOben, unten, senken) {
   return hi;
 }
 // Griffart der Nahkampfwaffen für die neuen Körper: Hand und Clip passen sich der Griffstärke an (sonst mittel)
-const GRIFFART = { dolch: 'Duenn', beil: 'Duenn', axt: 'Dick', spitzhacke: 'Dick' };
+const FINGER_L = /^(Thumb[1-3]|Index[1-4]|Middle[1-4]|Ring[1-4]|Pinky[1-4])L\.quaternion$/;
+const GRIFFART = { dolch: 'Duenn', beil: 'Duenn', trommelstock: 'Duenn', axt: 'Dick', spitzhacke: 'Dick' };
 // Waffen, die es als Datei aus Blender gibt (modelle/waffen/<name>.glb), nur für die neuen Körper
-const WAFFEN_GLB = ['axt', 'beil', 'dolch', 'flegel', 'gewehr', 'hellebarde', 'keule', 'knochensaege', 'kreuzstab', 'muskete', 'nagelkeule', 'pistole', 'saebel', 'schwert', 'speer', 'spitzhacke', 'stab', 'streitkolben', 'totschlaeger', 'zweihaender'];
+const WAFFEN_GLB = ['axt', 'beil', 'dolch', 'flegel', 'gewehr', 'hellebarde', 'keule', 'knochensaege', 'kreuzstab', 'muskete', 'nagelkeule', 'pistole', 'saebel', 'schwert', 'speer', 'spitzhacke', 'stab', 'streitkolben', 'totschlaeger', 'zweihaender',
+  // Teil 3: Schusswaffen, Werkzeuge, Flammen, Schilde und was die linke Hand trägt
+  'schrotflinte', 'donnerbuechse', 'nietbuechse', 'gaswerfer', 'flammenwerfer', 'dampfhammer', 'giesskelle', 'weihrauch', 'flammenschwert', 'fackel', 'trommelstock',
+  'rund', 'turm', 'buch', 'laterne', 'klemmbrett'];
 const STIEL = new Set(['spitzhacke', 'axt', 'beil', 'keule', 'nagelkeule', 'streitkolben', 'dampfhammer', 'totschlaeger', 'flegel']);
 const RUHE_R = [0.4131, -0.5677, -0.4494, 0.5522];
 // Figuren werden gebacken (Vertexfarben, deckend): Ruß deshalb als dunkles Graubraun statt Schwarz
