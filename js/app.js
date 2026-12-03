@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.0';
-import * as server from './server.js?v=2.4.0';
-import { Buehne } from './zeichnen.js?v=2.4.0';
-import { UNTER } from './welt.js?v=2.4.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.0';
-import { laden, Speicher } from './speicher.js?v=2.4.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.0';
-import * as Lager from './lager.js?v=2.4.0';
-import * as Kampf from './kampfui.js?v=2.4.0';
-import { weltZeigen } from './lore.js?v=2.4.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.0';
+import { VERSION } from './config.js?v=2.4.1';
+import * as server from './server.js?v=2.4.1';
+import { Buehne } from './zeichnen.js?v=2.4.1';
+import { UNTER } from './welt.js?v=2.4.1';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.1';
+import { laden, Speicher } from './speicher.js?v=2.4.1';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.1';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.1';
+import * as Lager from './lager.js?v=2.4.1';
+import * as Kampf from './kampfui.js?v=2.4.1';
+import { weltZeigen } from './lore.js?v=2.4.1';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.1';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -188,6 +188,14 @@ document.querySelectorAll('#s-menue .befehl').forEach(b => {
   b.addEventListener('mouseenter', () => waehle(b));
   b.addEventListener('focus', () => waehle(b));
 });
+// Die Tab-Taste springt nicht durch Knöpfe und Felder. Nur in Formularen mit Eingabefeldern,
+// etwa beim Anmelden, darf sie von Feld zu Feld gehen.
+addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const form = e.target.closest?.('form');
+  if (form && form.querySelector('input, textarea, select')) return;
+  e.preventDefault();
+}, true);
 // Pfeiltasten wählen, W/N/K/R springen direkt zu den Punkten
 const KUERZEL = { w: 'm-weiter', n: 'm-neu', k: 'm-welt', r: 'm-anleitung' };
 addEventListener('keydown', e => {
@@ -290,15 +298,17 @@ function falleSetzen() { if (history.state?.wisp !== 'falle') history.pushState(
 addEventListener('popstate', () => { if (zurueck()) falleSetzen(); });
 
 // ---------- Einstellungen ----------
+let hinweiseFrisch = false; // nach „Von vorn“ zeigt das Fenster, dass es geklappt hat
 function einstellungenZeigen() {
   const d = $('d-einstellungen');
+  d.onclose = () => { hinweiseFrisch = false; };
   const seg = (key, werte) => `<span class="segment">${werte.map(([w, t]) => `<button data-k="${key}" data-w="${w}" class="${String(einst[key]) === String(w) ? 'an' : ''}">${t}</button>`).join('')}</span>`;
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Einstellungen</h2>
     <div class="einst-zeile"><span>Schriftgröße</span>${seg('groesse', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']])}</div>
     <div class="einst-zeile"><span>Tempo im Kampf</span>${seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])}</div>
     <div class="einst-zeile"><span>Würfel anzeigen</span>${seg('wuerfel', [['true', 'An'], ['false', 'Aus']])}</div>
     <div class="einst-zeile"><span>Hinweise im Gefecht</span>${seg('hinweise', [['true', 'An'], ['false', 'Aus']])}</div>
-    <div class="einst-zeile"><span class="hinweis">Alle Hinweise beim nächsten Gefecht noch einmal zeigen</span><button class="knopf klein" id="e-hinweise">Von vorn</button></div>
+    <div class="einst-zeile"><span class="hinweis">${hinweiseFrisch ? 'Erledigt: Die Hinweise kommen beim nächsten Gefecht wieder.' : 'Alle Hinweise beim nächsten Gefecht noch einmal zeigen'}</span><button class="knopf klein" id="e-hinweise" ${hinweiseFrisch ? 'disabled' : ''}>${hinweiseFrisch ? 'Zurückgesetzt' : 'Von vorn'}</button></div>
     ${stand?.feldzug ? '<div class="einst-zeile"><span>Feldzug</span><button class="knopf klein gefahr" id="e-aufgeben">Aufgeben</button></div>' : ''}
     ${ich ? `<h3 class="einst-titel">Konto</h3>
     <div class="einst-zeile"><span>${esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`)}</span><button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button></div>
@@ -307,7 +317,7 @@ function einstellungenZeigen() {
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
   if ($('e-abmelden')) $('e-abmelden').onclick = () => { d.close(); abmelden(); };
   $('e-neues').onclick = () => { d.close(); neuesZeigen(); };
-  $('e-hinweise').onclick = () => { hinweiseZuruecksetzen(); einst.hinweise = true; einstSpeichern(); toast('Die Hinweise kommen beim nächsten Gefecht wieder.'); einstellungenZeigen(); };
+  $('e-hinweise').onclick = () => { hinweiseZuruecksetzen(); einst.hinweise = true; einstSpeichern(); hinweiseFrisch = true; einstellungenZeigen(); };
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k, w = b.dataset.w;
     einst[k] = w === 'true' ? true : w === 'false' ? false : w;
@@ -323,6 +333,8 @@ function einstellungenZeigen() {
 
 // ---------- Neu in dieser Version ----------
 const NEUES = [
+  ['Klarere Weltkarte', 'Auf der Karte des Niemandslands sind die vier Mächte die größten Schilder, die Orte sind Punkte mit kleinem Schild daneben, und nichts liegt mehr übereinander, auch auf dem Handy nicht.'],
+  ['Ruhigere Fenster', 'Fenster öffnen sich ohne vorausgewählten Knopf, und die Tab-Taste springt nicht mehr durch die Knöpfe. Meldungen erscheinen auch über offenen Fenstern, und „Von vorn“ bei den Hinweisen zeigt, dass es geklappt hat.'],
   ['Ein ruhiges Hauptmenü', 'Hinter dem Menü liegt jetzt die Karte des Niemandslands, und das Licht des Schlunds leuchtet durch den Nebel. Weiterspielen zeigt das Banner deiner Bande, Akt und Lage. Mit W, N, K und R springst du direkt zu den Menüpunkten.'],
   ['Eckige Oberfläche', 'Tafeln, Knöpfe und Felder haben keine runden Ecken mehr. Statt harter Rahmen tragen sie feine Lichtkanten.'],
   ['Gefecht übersichtlicher', 'Figuren lassen sich am ganzen Körper anwählen, die gewählte trägt einen hellen Ring und einen Pfeil. Die Karte lässt sich drehen, schieben und zoomen. Ein Klick auf ein Feld erklärt Gelände, Deckung und Gas, jeder Knopf sagt, was er tut, und links stehen alle Züge der Figur mit Würfeln und Schaden.'],

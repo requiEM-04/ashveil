@@ -1,6 +1,6 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.4.0';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.0';
+import { AUFTRAEGE } from './ruf.js?v=2.4.1';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.4.1';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,8 +43,13 @@ export function itemText(id) {
 export const platzName = p => PLATZ_NAME[p] || p;
 
 // ---------- Dialoge ----------
+// Fenster öffnen ohne vorausgewählten Knopf: der Fokus liegt auf dem Fenster selbst
+function oeffnen(d) {
+  d.showModal();
+  d.tabIndex = -1; d.focus({ preventScroll: true });
+}
 export function dialogAuf(d) {
-  if (!d.open) d.showModal();
+  if (!d.open) oeffnen(d);
   d.querySelectorAll('[data-schliessen]').forEach(b => b.onclick = () => d.close());
 }
 export function frage(text, ja = 'Ja', gefahr = false) {
@@ -52,7 +57,7 @@ export function frage(text, ja = 'Ja', gefahr = false) {
   $('frage-text').textContent = text;
   const jaKnopf = $('frage-ja');
   jaKnopf.textContent = ja; jaKnopf.className = 'knopf ' + (gefahr ? 'gefahr' : 'haupt');
-  d.showModal();
+  oeffnen(d);
   return new Promise(res => {
     const fertig = w => { d.close(); res(w); };
     d.querySelector('[data-antwort="ja"]').onclick = () => fertig(true);
@@ -65,6 +70,17 @@ export function toast(text, schlecht = false) {
   const el = document.createElement('div');
   el.className = 'toast' + (schlecht ? ' schlecht' : '');
   el.textContent = text;
+  // Ist ein Fenster offen, läge die Meldung sonst darunter: dann kommt sie in eine eigene Ebene darüber
+  const offen = document.querySelector('dialog[open]');
+  if (offen && HTMLElement.prototype.showPopover) {
+    let p = document.getElementById('toast-oben');
+    if (!p) { p = document.createElement('div'); p.id = 'toast-oben'; p.className = 'toast-oben'; p.popover = 'manual'; document.body.append(p); }
+    p.append(el);
+    if (p.matches(':popover-open')) p.hidePopover();
+    p.showPopover();
+    setTimeout(() => { el.remove(); if (!p.children.length && p.matches(':popover-open')) p.hidePopover(); }, 3300);
+    return;
+  }
   (box && box.offsetParent ? box : document.body).appendChild(el);
   if (!box || !box.offsetParent) Object.assign(el.style, { position: 'fixed', top: '72px', right: '14px', zIndex: 50 });
   setTimeout(() => el.remove(), 3300);
