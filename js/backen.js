@@ -1,6 +1,7 @@
 // Backen: viele Einzelteile zu wenigen Meshes zusammenfassen (Farbe pro Ecke), damit die Grafikkarte
 // pro Figur nur noch 2–3 Zeichenaufrufe braucht.
-import * as T from '../vendor/drei.js?v=2.7.4';
+import * as T from '../vendor/drei.js?v=2.7.5';
+import { KACHEL, KACHEL_TEIL, kachelEbene, kachelnLaden, KACHEL_VERT_KOPF, KACHEL_VERT, KACHEL_FRAG_KOPF, KACHEL_FARBE, KACHEL_RAUH } from './kacheln.js?v=2.7.5';
 
 let MATS = null;
 export function backMaterialien() {
@@ -58,6 +59,7 @@ function geometrie(s, mitSkin) {
     g.setAttribute('aFleck', new T.Float32BufferAttribute(s.fleck, 4));
     g.setAttribute('aFleck2', new T.Float32BufferAttribute(s.fleck2, 2));
   }
+  if (s.kachel) g.setAttribute('aKachel', new T.Float32BufferAttribute(s.kachel, 4));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
@@ -87,7 +89,7 @@ function fleckAttribute(s, art, seed, staerke = 1) {
 }
 const FLECK_KOPF = `
 attribute vec4 aRuhe; attribute vec4 aFleck; attribute vec2 aFleck2;
-varying vec4 vRuhe; varying vec4 vFleck; varying vec2 vFleck2;`;
+varying vec4 vRuhe; varying vec4 vFleck; varying vec2 vFleck2;` + KACHEL_VERT_KOPF;
 const FLECK_FRAG_KOPF = `
 varying vec4 vRuhe; varying vec4 vFleck; varying vec2 vFleck2;
 float fH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -95,7 +97,7 @@ float fN(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(fH(i), fH(i + vec3(1, 0, 0)), f.x), mix(fH(i + vec3(0, 1, 0)), fH(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(fH(i + vec3(0, 0, 1)), fH(i + vec3(1, 0, 1)), f.x), mix(fH(i + vec3(0, 1, 1)), fH(i + vec3(1, 1, 1)), f.x), f.y), f.z) * 2.0 - 1.0;
-}`;
+}` + KACHEL_FRAG_KOPF;
 const FLECK_FRAG = `
   {
     vec3 q = vRuhe.xyz;
@@ -110,14 +112,23 @@ const FLECK_FRAG = `
   }`;
 export function fleckPatch(mat) {
   mat.userData.flecken = true;
-  mat.customProgramCacheKey = () => 'wisp-flecken';
+  mat.customProgramCacheKey = () => 'wisp-flecken-kacheln';
+  kachelnLaden();
   mat.onBeforeCompile = sh => {
+    sh.uniforms.uKacheln = KACHEL.tex; sh.uniforms.uKachelStaerke = KACHEL.staerke;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + FLECK_KOPF)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRuhe = aRuhe; vFleck = aFleck; vFleck2 = aFleck2;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRuhe = aRuhe; vFleck = aFleck; vFleck2 = aFleck2;' + KACHEL_VERT);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + FLECK_FRAG_KOPF)
-      .replace('#include <color_fragment>', '#include <color_fragment>' + FLECK_FRAG);
+      .replace('#include <color_fragment>', '#include <color_fragment>' + KACHEL_FARBE + FLECK_FRAG)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + KACHEL_RAUH);
   };
   return mat;
+}
+// Kacheln: Ruhelage in Kachelmaß plus Ebene je Ecke
+let figurNr = 0;
+function kachelAttribute(s, mass, versatz) {
+  s.kachel = [];
+  for (let i = 0, e = 0; i < s.pos.length; i += 3, e++) s.kachel.push(s.pos[i] * mass + versatz[0], s.pos[i + 1] * mass + versatz[1], s.pos[i + 2] * mass + versatz[2], s.ebene[e] ?? -1);
 }
 let FIG = null;
 function figurMaterialien() {
@@ -134,6 +145,8 @@ export function figurBacken(wurzel, skelett, schmutz = null) {
   const knochen = skelett.bones, inv = skelett.boneInverses;
   const nr = new Map(knochen.map((b, i) => [b, i]));
   const S = { matt: sammler(), metall: sammler(), glut: sammler() };
+  for (const a in S) S[a].ebene = [];
+  let hautOben = -Infinity;
   const weg = [];
   // Netze mit Morph-Zielen (Fingerpolster der neuen Körper) bleiben eigenständig: beim Zusammenfassen gingen die Ziele
   // und die Gewichtskanäle der Clips verloren, die Fäuste blieben dann offen
@@ -142,7 +155,7 @@ export function figurBacken(wurzel, skelett, schmutz = null) {
     if (!o.isMesh || ungebacken(o)) return;
     weg.push(o);
     if (!sichtbar(o, wurzel) || !o.material) return;
-    const a = art(o.material), f = farbeVon(o.material);
+    const a = art(o.material), f = farbeVon(o.material), vorher = S[a].pos.length;
     if (o.userData.weich) {
       anhaengen(S[a], o.geometry, o.matrixWorld, f, { weich: o.userData.weich, nr });
     } else if (o.isSkinnedMesh) {
@@ -152,10 +165,22 @@ export function figurBacken(wurzel, skelett, schmutz = null) {
       let b = o.parent; while (b && !b.isBone) b = b.parent;
       anhaengen(S[a], o.geometry, o.matrixWorld, f, { knochen: b ? nr.get(b) ?? 0 : 0 });
     }
+    // Kachel des Teils: eigene (Mantel, Kapuze …) oder nach der Rolle
+    const rolle = o.userData.rolle || o.material.userData.rolle, ebene = kachelEbene(o.userData.kachel || o.material.userData.kachel, rolle);
+    const neu = (S[a].pos.length - vorher) / 3;
+    for (let i = 0; i < neu; i++) S[a].ebene.push(ebene);
+    if (rolle === 'haut') for (let i = vorher + 1; i < S[a].pos.length; i += 3) hautOben = Math.max(hautOben, S[a].pos[i]);
   });
   for (const o of weg) o.removeFromParent();
   const sd = schmutz ? schmutz.seed : 1;
   fleckAttribute(S.matt, schmutz && schmutz.art, sd); fleckAttribute(S.metall, schmutz && schmutz.art, sd + 7, 0.4);
+  // Kachelmaß aus der Figurhöhe (Fußsohle bis Scheitel der Haut, Hüte zählen nicht), Versatz je Figur
+  let unten = Infinity, oben = -Infinity;
+  for (const a of ['matt', 'metall']) for (let i = 1; i < S[a].pos.length; i += 3) { unten = Math.min(unten, S[a].pos[i]); oben = Math.max(oben, S[a].pos[i]); }
+  const hoehe = (hautOben > unten ? hautOben : oben) - unten;
+  const mass = hoehe > 0.01 ? 1 / (hoehe * KACHEL_TEIL) : 1, n = ++figurNr;
+  const versatz = [(n * 0.6180339) % 1, (n * 0.7548777) % 1, (n * 0.5698403) % 1];
+  kachelAttribute(S.matt, mass, versatz); kachelAttribute(S.metall, mass, versatz);
   const sk = new T.Skeleton(knochen, inv);
   const M = figurMaterialien();
   const ergebnis = [];

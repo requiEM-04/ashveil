@@ -1,9 +1,10 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.7.4';
-import { figurBacken, statischBacken } from './backen.js?v=2.7.4';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.4';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.4';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.7.4';
+import * as T from '../vendor/drei.js?v=2.7.5';
+import { figurBacken, statischBacken } from './backen.js?v=2.7.5';
+import { STOFFE } from './kacheln.js?v=2.7.5';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.7.5';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.7.5';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren } from './koerper.js?v=2.7.5';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -33,12 +34,14 @@ const ROLLEN = {
 };
 
 const matCache = new Map();
-export function material(bande, rolle, extra) {
-  const k = bande + ':' + rolle + (extra ? ':' + extra : '');
+// kachel: eigene Oberfläche statt der nach der Rolle (js/kacheln.js), etwa Fischgrat für Mäntel
+export function material(bande, rolle, extra, kachel) {
+  const k = bande + ':' + rolle + (extra ? ':' + extra : '') + (kachel ? '#' + kachel : '');
   if (matCache.has(k)) return matCache.get(k);
   const p = paletteVon(bande);
   const [r, m] = ART[rolle] || [0.9, 0];
   const mat = new T.MeshStandardMaterial({ color: p[rolle] || '#777', roughness: r, metalness: m, flatShading: true });
+  mat.userData.rolle = rolle; if (kachel) mat.userData.kachel = kachel;
   if (extra === 'doppelt') mat.side = T.DoubleSide;
   matCache.set(k, mat);
   return mat;
@@ -978,13 +981,22 @@ export class Bausatz {
   clips(n) { return this.gltf[n].animations; }
 }
 
+// Besondere Oberflächen für einzelne Teile: gilt nur für Stoff (beim Fell für das Haar)
+const KACHEL_TEILE = { mantel: 'fischgrat', kapuze: 'sackleinen', kapuze_stoff: 'sackleinen', baerenfell: 'fell' };
+const kachelPasst = (kachel, rolle) => kachel === 'fell' ? rolle === 'haar' || rolle === 'haarGrau' : STOFFE.has(rolle);
+
 const SLOT = /_(Body|Legs|Pants|Feet|Head)$/;
 function slotVon(name) { const t = SLOT.exec(name); if (!t) return null; return t[1] === 'Pants' ? 'Legs' : t[1]; }
 
 // rezept: { basis:'King', teile:{Body:'Swat',Legs:'King',...}, ohne:['Hair',...], kopf:['stahlteller','gasmaske'], koerper:[['mantel',{}],...], rechts:'gewehr', links:'rund', bande:'eisen', farben:{Swat:'stoff'} }
 export function figurBauen(bs, rz) {
   const bande = rz.bande || 'kirche';
-  const m = (rolle, extra) => material(bande, rolle, extra);
+  // rz.kacheln: Oberfläche je Rolle für die ganze Figur (Bußgänger in Sackleinen)
+  const m = (rolle, extra) => material(bande, rolle, extra, rz.kacheln?.[rolle]);
+  const mitKachel = name => {
+    const kachel = KACHEL_TEILE[name];
+    return kachel ? (rolle, extra) => material(bande, rolle, extra, rz.kacheln?.[rolle] || (kachelPasst(kachel, rolle) ? kachel : undefined)) : m;
+  };
   const basisG = bs.gltf[rz.basis];
   const nk = bs.neuFuer(rz);
   let wurzel;
@@ -1038,6 +1050,11 @@ export function figurBauen(bs, rz) {
     let rolle = (rz.farben && rz.farben[n]) || (nk ? rolleNeu(n) : ROLLEN[n]) || 'stoff';
     if (rolle === 'haar' && rz.haar === 'grau') rolle = 'haarGrau';
     o.material = m(rolle); o.userData.rolle = rolle;
+    // Hosen der Männer aus Cord (Röcke der Frauen bleiben Wolle)
+    if (!nk && !rz.basis.startsWith('F_') && STOFFE.has(rolle) && !rz.kacheln?.[rolle]) {
+      let slot = null; for (let p = o; p && !slot; p = p.parent) slot = slotVon(p.name);
+      if (slot === 'Legs') o.userData.kachel = 'cord';
+    }
     o.castShadow = true; o.receiveShadow = true;
     o.frustumCulled = false;
     if (o.isSkinnedMesh && !skelett) skelett = o.skeleton;
@@ -1093,15 +1110,16 @@ export function figurBauen(bs, rz) {
   // Beim neuen Körper sitzt dieser Punkt auf dem Knoten Hutsitz, verkleinert auf die gemessene Kopfbreite.
   const hutsitz = nk && wurzel.getObjectByName('Hutsitz');
   for (const k of rz.kopf || []) {
-    if (!Array.isArray(k) && KOPF[k]?.mitKoerper) { KOPF[k](m, f); continue; }
-    const t = Array.isArray(k) ? KOPF[k[0]](m, ...k.slice(1)) : KOPF[k](m);
+    const mk = mitKachel(Array.isArray(k) ? k[0] : k);
+    if (!Array.isArray(k) && KOPF[k]?.mitKoerper) { KOPF[k](mk, f); continue; }
+    const t = Array.isArray(k) ? KOPF[k[0]](mk, ...k.slice(1)) : KOPF[k](mk);
     if (hutsitz && k === 'augenschatten') augenschattenNeu(m, wurzel, knochen.Head, treffer);
     else if (hutsitz) aufHutsitz(t, Array.isArray(k) ? k.join(':') : k, nk, hutsitz, wurzel, knochen.Head, treffer);
     else f.an('Head', t, V(0, 0, 0));
   }
   for (const k of rz.koerper || []) {
     const [n, opt] = Array.isArray(k) ? k : [k, {}];
-    KOERPER[n](m, f, opt);
+    KOERPER[n](mitKachel(n), f, opt);
   }
   let griffR = f.rahmen('Griff_R');
   if (!griffR) {
@@ -1410,7 +1428,7 @@ export function rezeptVon(id, ausr = {}, unter) {
   let seed = 0; for (const ch of id + unter) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   return {
     schmutz: { art: { kirche: 'russ', kalifat: null, freistaat: 'russ', haeretiker: 'blut' }[d.ober], seed },
-    basis: a.basis, teile: a.teile, ohne: a.ohne, farben: a.farben, kopf, koerper, rechts, links, haar: a.haar,
+    basis: a.basis, teile: a.teile, ohne: a.ohne, farben: a.farben, kopf, koerper, rechts, links, haar: a.haar, kacheln: a.kacheln,
     bande: d.ober + ':' + unter, groesse: a.groesse || 1,
     anim: { idle: gewehr ? 'Idle_Gun' : d.rolle === 'mystiker' ? 'Idle' : 'Idle_Sword', nah: 'Sword_Slash', fern: 'Gun_Shoot', zauber: d.rolle === 'mystiker' || d.rolle === 'hauptmann' ? 'Interact' : 'Sword_Slash' },
   };
