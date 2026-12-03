@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.4.2';
-import * as server from './server.js?v=2.4.2';
-import { Buehne } from './zeichnen.js?v=2.4.2';
-import { UNTER } from './welt.js?v=2.4.2';
-import { gefechtAuswerten } from './feldzug.js?v=2.4.2';
-import { laden, Speicher } from './speicher.js?v=2.4.2';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.2';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.2';
-import * as Lager from './lager.js?v=2.4.2';
-import * as Kampf from './kampfui.js?v=2.4.2';
-import { weltZeigen } from './lore.js?v=2.4.2';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.2';
+import { VERSION } from './config.js?v=2.4.3';
+import * as server from './server.js?v=2.4.3';
+import { Buehne } from './zeichnen.js?v=2.4.3';
+import { UNTER } from './welt.js?v=2.4.3';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.3';
+import { laden, Speicher } from './speicher.js?v=2.4.3';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.3';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.3';
+import * as Lager from './lager.js?v=2.4.3';
+import * as Kampf from './kampfui.js?v=2.4.3';
+import { weltZeigen } from './lore.js?v=2.4.3';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.3';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -347,6 +347,10 @@ function einstellungenZeigen() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.4.3', datum: '03.12.2026', punkte: [
+    ['Der Schlund lebt', 'Auf „Feldzug beginnen“ atmet jetzt das Licht im Schlund, ein Schleier steigt auf, und Funken schweben nach oben, wie im Hintergrund.'],
+    ['Figur drehen', 'Ziehst du eine Figur im Lager, dreht sie sich genau mit der Maus mit und bleibt danach so stehen, statt zurückzuschwenken.'],
+  ] },
   { version: '2.4.2', datum: '03.12.2026', punkte: [
     ['Patchnotes', 'Version und Patchnotes stehen jetzt unten links, unter deiner Ruf-Stufe. Jede Version hat ihren eigenen Abschnitt.'],
     ['Abmelden', 'Nach dem Abmelden landest du sofort wieder auf der Anmeldeseite, mit leerem Passwortfeld.'],

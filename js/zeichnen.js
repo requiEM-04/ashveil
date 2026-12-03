@@ -1,11 +1,11 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.4.2';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.4.2';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.4.2';
-import { fleckPatch } from './backen.js?v=2.4.2';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.4.2';
+import * as T from '../vendor/drei.js?v=2.4.3';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.4.3';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.4.3';
+import { fleckPatch } from './backen.js?v=2.4.3';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.4.3';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -945,8 +945,14 @@ export class Vitrine {
     this.kam = new T.PerspectiveCamera(26, 1, 0.1, 50);
     this.erde = new T.MeshStandardMaterial({ color: '#4a4236', roughness: 1 });
     this.fig = null; this.dreh = 0; this.ziehen = null; this.laeuft = false; this.zeit = 0;
-    canvas.addEventListener('pointerdown', e => { this.ziehen = { x: e.clientX, d: this.dreh }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => { if (this.ziehen) this.dreh = this.ziehen.d + (e.clientX - this.ziehen.x) * 0.012; });
+    // Ziehen dreht die Figur genau mit der Maus (nach rechts ziehen dreht nach rechts), und sie bleibt dann so stehen.
+    // Bis zum ersten Ziehen wiegt sie sich nur leicht hin und her.
+    this.gezogen = false;
+    canvas.addEventListener('pointerdown', e => {
+      if (!this.gezogen && this.fig) this.dreh = this.fig.blick;
+      this.gezogen = true; this.ziehen = { x: e.clientX, d: this.dreh }; canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => { if (this.ziehen) this.dreh = this.ziehen.d + (e.clientX - this.ziehen.x) * (Math.PI * 2 / Math.max(240, canvas.clientWidth * 1.4)); });
     canvas.addEventListener('pointerup', () => { this.ziehen = null; });
   }
   zeige(id, ausr, unter, team = 'a') {
@@ -975,8 +981,7 @@ export class Vitrine {
     this.zeit += dt;
     const f = this.fig;
     if (f) {
-      if (!this.ziehen) this.dreh += dt * 0.12;
-      f.blick = 0.35 + Math.sin(this.dreh) * 0.7; f.obj.rotation.y = f.blick;
+      f.blick = this.gezogen ? this.dreh : 0.35 + Math.sin(this.zeit * 0.35) * 0.3; f.obj.rotation.y = f.blick;
       f.mixer.update(dt);
       this.auftritt = Math.min(1, (this.auftritt || 0) + dt * 2.5);
       f.gruppe.position.y = (1 - this.auftritt) * -0.25;
