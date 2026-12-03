@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.5.0';
-import * as server from './server.js?v=2.5.0';
-import { Buehne } from './zeichnen.js?v=2.5.0';
-import { UNTER } from './welt.js?v=2.5.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.5.0';
-import { laden, Speicher } from './speicher.js?v=2.5.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.0';
-import * as Lager from './lager.js?v=2.5.0';
-import * as Kampf from './kampfui.js?v=2.5.0';
-import { weltZeigen } from './lore.js?v=2.5.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.0';
+import { VERSION } from './config.js?v=2.5.1';
+import * as server from './server.js?v=2.5.1';
+import { Buehne } from './zeichnen.js?v=2.5.1';
+import { UNTER } from './welt.js?v=2.5.1';
+import { gefechtAuswerten } from './feldzug.js?v=2.5.1';
+import { laden, Speicher } from './speicher.js?v=2.5.1';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.5.1';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.5.1';
+import * as Lager from './lager.js?v=2.5.1';
+import * as Kampf from './kampfui.js?v=2.5.1';
+import { weltZeigen } from './lore.js?v=2.5.1';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.5.1';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -305,7 +305,9 @@ function pauseZeigen() {
     if (a === 'anleitung') anleitungZeigen();
     if (a === 'einstellungen') einstellungenZeigen();
     if (a === 'menue') { ctx.gefechtGesichert(); ctx.speichern(true); zeige('menue'); }
+    if (a === 'aufgeben') aufgeben();
   });
+  d.querySelector('[data-aktion="aufgeben"]').hidden = !stand?.feldzug;
   dialogAuf(d);
 }
 $('g-menue').onclick = () => pauseZeigen();
@@ -336,17 +338,21 @@ function einstellungenZeigen() {
   const d = $('d-einstellungen');
   d.onclose = () => { hinweiseFrisch = false; };
   const seg = (key, werte) => `<span class="segment">${werte.map(([w, t]) => `<button data-k="${key}" data-w="${w}" class="${String(einst[key]) === String(w) ? 'an' : ''}">${t}</button>`).join('')}</span>`;
+  const zeile = (titel, info, rechts) => `<div class="einst-zeile"><span class="einst-name">${titel}${info ? `<small>${info}</small>` : ''}</span>${rechts}</div>`;
+  const gruppe = (titel, inhalt) => `<section class="einst-gruppe"><h3>${titel}</h3>${inhalt}</section>`;
+  const m = stand?.meta;
   d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button><h2>Einstellungen</h2>
-    <div class="einst-zeile"><span>Schriftgröße</span>${seg('groesse', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']])}</div>
-    <div class="einst-zeile"><span>Tempo im Kampf</span>${seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])}</div>
-    <div class="einst-zeile"><span>Würfel anzeigen</span>${seg('wuerfel', [['true', 'An'], ['false', 'Aus']])}</div>
-    <div class="einst-zeile"><span>Hinweise im Gefecht</span>${seg('hinweise', [['true', 'An'], ['false', 'Aus']])}</div>
-    <div class="einst-zeile"><span class="hinweis">${hinweiseFrisch ? 'Erledigt: Die Hinweise kommen beim nächsten Gefecht wieder.' : 'Alle Hinweise beim nächsten Gefecht noch einmal zeigen'}</span><button class="knopf klein" id="e-hinweise" ${hinweiseFrisch ? 'disabled' : ''}>${hinweiseFrisch ? 'Zurückgesetzt' : 'Von vorn'}</button></div>
-    ${stand?.feldzug ? '<div class="einst-zeile"><span>Feldzug</span><button class="knopf klein gefahr" id="e-aufgeben">Aufgeben</button></div>' : ''}
-    ${ich ? `<h3 class="einst-titel">Konto</h3>
-    <div class="einst-zeile"><span>${esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`)}</span><button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button></div>
-    ${stand?.meta?.feldzuege ? `<div class="einst-zeile"><span>Bisher</span><span class="hinweis">${stand.meta.feldzuege} ${stand.meta.feldzuege === 1 ? 'Feldzug' : 'Feldzüge'}, ${stand.meta.siege} bis zum Ende. ${stand.meta.gewonnen} von ${stand.meta.gefechte} Gefechten gewonnen.</span></div>` : ''}` : ''}
-    <div class="einst-zeile"><span>Version ${esc(VERSION)}</span><button class="knopf klein" id="e-neues">Was ist neu?</button></div>
+    ${gruppe('Darstellung',
+      zeile('Schriftgröße', 'Für alle Texte im Spiel', seg('groesse', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']])))}
+    ${gruppe('Gefecht',
+      zeile('Tempo', 'Wie schnell Figuren laufen und Würfe ablaufen', seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])) +
+      zeile('Würfel zeigen', 'Jeden Wurf mit seinen Würfeln einblenden', seg('wuerfel', [['true', 'An'], ['false', 'Aus']])) +
+      zeile('Hinweise', 'Kurze Tipps, was gerade zu tun ist', seg('hinweise', [['true', 'An'], ['false', 'Aus']])) +
+      zeile('Hinweise von vorn', hinweiseFrisch ? 'Erledigt: Sie kommen beim nächsten Gefecht wieder.' : 'Alle Tipps beim nächsten Gefecht noch einmal zeigen', `<button class="knopf klein" id="e-hinweise" ${hinweiseFrisch ? 'disabled' : ''}>${hinweiseFrisch ? 'Zurückgesetzt' : 'Von vorn'}</button>`))}
+    ${ich ? gruppe('Konto',
+      zeile(esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`), ich.gast ? 'Mit einem Konto bleibt dein Spielstand auch auf anderen Geräten.' : '', `<button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`) +
+      (m?.feldzuege ? zeile('Bisher', `${m.feldzuege} ${m.feldzuege === 1 ? 'Feldzug' : 'Feldzüge'}, ${m.siege} bis zum Ende. ${m.gewonnen} von ${m.gefechte} Gefechten gewonnen.`, '') : '')) : ''}
+    ${gruppe('Spiel', zeile(`Version ${esc(VERSION)}`, 'Alle Änderungen der letzten Versionen', '<button class="knopf klein" id="e-neues">Was ist neu?</button>'))}
     <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Fertig</button></div>`;
   if ($('e-abmelden')) $('e-abmelden').onclick = () => { d.close(); abmelden(); };
   $('e-neues').onclick = () => { d.close(); neuesZeigen(); };
@@ -356,17 +362,22 @@ function einstellungenZeigen() {
     einst[k] = w === 'true' ? true : w === 'false' ? false : w;
     einstSpeichern(); einstellungenZeigen();
   });
-  if ($('e-aufgeben')) $('e-aufgeben').onclick = async () => {
-    d.close();
-    if (!await frage('Den Feldzug wirklich aufgeben? Die Bande ist dann weg.', 'Aufgeben', true)) return;
-    stand.meta.feldzuege++; stand.feldzug = null; ctx.speichern(true); zeige('menue');
-  };
   dialogAuf(d);
+}
+// Feldzug aufgeben: nur aus dem Pausenmenü, mit Rückfrage
+async function aufgeben() {
+  if (!stand?.feldzug) return;
+  if (!await frage('Den Feldzug wirklich aufgeben? Die Bande und alles, was sie trägt, ist dann weg.', 'Aufgeben', true)) { pauseZeigen(); return; }
+  stand.meta.feldzuege++; stand.feldzug = null; ctx.speichern(true); zeige('menue');
 }
 
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.5.1', datum: '03.12.2026', punkte: [
+    ['Aufgeräumte Einstellungen', 'Die Einstellungen sind in Darstellung, Gefecht, Konto und Spiel gegliedert. Unter jedem Punkt steht kurz, was er bewirkt.'],
+    ['Aufgeben im Pausenmenü', '„Feldzug aufgeben“ steht jetzt im Pausenmenü (Esc) ganz unten und fragt vorher nach. In den Einstellungen gibt es den Knopf nicht mehr.'],
+  ] },
   { version: '2.5.0', datum: '03.12.2026', punkte: [
     ['Klein anfangen', 'Ein neuer Feldzug beginnt mit 150 Talern. Jeder Taler zählt, und die ersten Gegner sind nur zwei, drei Leute statt gleich eines vollen Trupps.'],
     ['Gegner wachsen mit', 'Die gegnerischen Banden werden über die drei Akte mit deiner eigenen größer und besser ausgerüstet. Hat deine Bande gerade schwere Verluste, kommen auch schwächere Gegner, damit du wieder herauskommst.'],

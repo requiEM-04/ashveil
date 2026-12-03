@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.5.0">
+  <link rel="stylesheet" href="css/stil.css?v=2.5.1">
 </head>
 <body>
   <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
@@ -151,7 +151,7 @@
           <button class="befehl" id="m-neu" aria-keyshortcuts="N"><svg class="befehl-icon" aria-hidden="true"><use href="#i-feldzeichen"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Neuer Feldzug</b><span>Rubrik wählen, Bande gründen</span><kbd class="kuerzel" aria-hidden="true">N</kbd></button>
           <button class="befehl" id="m-welt" aria-keyshortcuts="K"><svg class="befehl-icon" aria-hidden="true"><use href="#i-karte"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Das Niemandsland</b><span>Weltkarte und Geschichte</span><kbd class="kuerzel" aria-hidden="true">K</kbd></button>
           <button class="befehl" id="m-anleitung" aria-keyshortcuts="R"><svg class="befehl-icon" aria-hidden="true"><use href="#i-wuerfel"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Regeln</b><span>So wird gespielt</span><kbd class="kuerzel" aria-hidden="true">R</kbd></button>
-          <button class="befehl" id="m-einstellungen2" aria-keyshortcuts="Escape"><svg class="befehl-icon" aria-hidden="true"><use href="#i-regler"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Einstellungen</b><span>Konto, Darstellung, Neuigkeiten</span><kbd class="kuerzel" aria-hidden="true">Esc</kbd></button>
+          <button class="befehl" id="m-einstellungen2" aria-keyshortcuts="Escape"><svg class="befehl-icon" aria-hidden="true"><use href="#i-regler"/></svg><svg class="zeiger" aria-hidden="true"><use href="#i-irrlicht"/></svg><b>Einstellungen</b><span>Darstellung, Gefecht, Konto</span><kbd class="kuerzel" aria-hidden="true">Esc</kbd></button>
         </div>
       </nav>
 
@@ -273,10 +273,11 @@
     <h2>Menü</h2>
     <div class="knopf-stapel">
       <button class="knopf haupt breit" data-aktion="weiter">Weiterspielen</button>
-      <button class="knopf leise breit" data-aktion="anleitung">So wird gespielt</button>
       <button class="knopf leise breit" data-aktion="einstellungen">Einstellungen</button>
+      <button class="knopf leise breit" data-aktion="anleitung">So wird gespielt</button>
       <button class="knopf leise breit" data-aktion="menue">Zum Hauptmenü</button>
     </div>
+    <div class="pause-fuss"><button class="knopf klein gefahr" data-aktion="aufgeben">Feldzug aufgeben</button></div>
   </dialog>
   <dialog id="d-einstellungen" class="dialog"></dialog>
   <dialog id="d-neues" class="dialog breit"></dialog>
@@ -297,7 +298,7 @@
   <dialog id="d-blut" class="dialog blut-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.5.0"></script>
-  <script type="module" src="js/app.js?v=2.5.0"></script>
+  <script src="vendor/supabase.js?v=2.5.1"></script>
+  <script type="module" src="js/app.js?v=2.5.1"></script>
 </body>
 </html>
