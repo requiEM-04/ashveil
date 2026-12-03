@@ -1,16 +1,16 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.3.0';
-import * as server from './server.js?v=2.3.0';
-import { Buehne } from './zeichnen.js?v=2.3.0';
-import { UNTER } from './welt.js?v=2.3.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.3.0';
-import { laden, Speicher } from './speicher.js?v=2.3.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.3.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.3.0';
-import * as Lager from './lager.js?v=2.3.0';
-import * as Kampf from './kampfui.js?v=2.3.0';
-import { weltZeigen } from './lore.js?v=2.3.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.3.0';
+import { VERSION } from './config.js?v=2.4.0';
+import * as server from './server.js?v=2.4.0';
+import { Buehne } from './zeichnen.js?v=2.4.0';
+import { UNTER } from './welt.js?v=2.4.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.4.0';
+import { laden, Speicher } from './speicher.js?v=2.4.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml } from './oberflaeche.js?v=2.4.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.4.0';
+import * as Lager from './lager.js?v=2.4.0';
+import * as Kampf from './kampfui.js?v=2.4.0';
+import { weltZeigen } from './lore.js?v=2.4.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.4.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });

@@ -13,6 +13,8 @@ const HIER = dirname(fileURLToPath(import.meta.url)), WURZEL = join(HIER, '..', 
 const arg = process.argv.slice(2), opt = (n, d) => { const i = arg.indexOf(n); return i >= 0 ? arg[i + 1] : d; };
 const BILDER = opt('--bilder', null), BREITE = +opt('--breite', 1440), HOEHE = +opt('--hoehe', 900);
 if (BILDER) mkdirSync(BILDER, { recursive: true });
+// Gleiche Modul-Version wie die Seite, sonst lädt der Browser die Module doppelt
+const V = readFileSync(join(WURZEL, 'js', 'config.js'), 'utf8').match(/VERSION = '([^']+)'/)[1];
 const TYPEN = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.glb': 'model/gltf-binary', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 
 let fehler = 0;
@@ -44,15 +46,15 @@ try {
   await p.waitForSelector('#gast-los', { state: 'visible' });
   await p.click('#gast-los');
   await p.waitForFunction(() => window.wisp && document.body.classList.contains('deck'));
-  await p.evaluate(async () => {
-    const R = await import('/js/regeln.js?v=2.3.0'), F = await import('/js/feldzug.js?v=2.3.0'), Z = await import('/js/zeichnen.js?v=2.3.0');
+  await p.evaluate(async V => {
+    const R = await import('/js/regeln.js?v=' + V), F = await import('/js/feldzug.js?v=' + V), Z = await import('/js/zeichnen.js?v=' + V);
     await Z.geladen;
     const z = { zs: 5 };
     const g = new R.Gefecht({ seed: 11, mission: 'stellung', karte: 'graben', bandeA: F.bandeErzeugen(z, 'katholisch', 900, { hauptmann: true }), bandeB: F.bandeErzeugen(z, 'corpus', 900, { hauptmann: true }) });
     g.autoAufstellen('a'); g.autoAufstellen('b');
     wisp.ctx.zeige('gefecht'); wisp.Kampf.starten(g, { onEnde: () => {} });
     window.G = g; window.B = wisp.ctx.buehne;
-  });
+  }, V);
   await warte(2500);
   await bild('01_aufstellung');
 

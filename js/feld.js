@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.3.0';
-import { glut } from './ruestung.js?v=2.3.0';
-import { statischBacken } from './backen.js?v=2.3.0';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.3.0';
+import * as T from '../vendor/drei.js?v=2.4.0';
+import { glut } from './ruestung.js?v=2.4.0';
+import { statischBacken } from './backen.js?v=2.4.0';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.4.0';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -665,25 +665,48 @@ export function feldBauen(renderer, szene) {
   // ---------- Frontlinie: Gebiet leicht eingefärbt, an der Grenze ein Band in beiden Farben ----------
   const frontGruppe = new T.Group(); gr.add(frontGruppe);
   const hexEcken = (c, r) => { const [x, z] = weltPos(c, r); return Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3; return [x + Math.cos(a) * R, z - Math.sin(a) * R]; }); };
+  // Höhe des Bodens an einem Punkt innerhalb von Feld (c, r): Brücken sind flach, sonst das Gelände selbst
+  const bodenAn = (x, z, c, r) => aktuelleFelder?.[r]?.[c]?.typ === 'bruecke' ? BRUECKE_HOEHE : hoehe(x, z);
   function frontZeigen(besitz, farben) {
     for (const o of [...frontGruppe.children]) { frontGruppe.remove(o); o.geometry.dispose(); o.material.dispose(); }
     if (!besitz || !aktuelleFelder) return;
-    // Getönte Felder
-    const flaeche = new T.ShapeGeometry((() => { const s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, x = Math.cos(a) * R * 0.98, y = Math.sin(a) * R * 0.98; i ? s.lineTo(x, y) : s.moveTo(x, y); } s.closePath(); return s; })());
-    flaeche.rotateX(-Math.PI / 2);
+    // Getönte Felder: jedes Feld als feines Netz, das auf dem Gelände liegt (an Hügeln und Gräben steht nichts ab)
+    const RINGE = 4, TEILE = 4, rand = R * 0.98;
     for (const team of ['a', 'b']) {
-      const felder = [];
-      for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) if (besitz(c, r) === team && aktuelleFelder[r][c].typ !== 'grube') felder.push([c, r]);
-      const m = new T.InstancedMesh(flaeche.clone(), new T.MeshBasicMaterial({ color: farben[team], transparent: true, opacity: team === 'a' ? 0.04 : 0.1, depthWrite: false }), felder.length);
-      felder.forEach(([c, r], i) => { const [x, z] = weltPos(c, r); m.setMatrixAt(i, new T.Matrix4().makeTranslation(x, boden(c, r) + 0.03, z)); });
+      const pos = [];
+      for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) {
+        if (besitz(c, r) !== team || aktuelleFelder[r][c].typ === 'grube') continue;
+        const [x0, z0] = weltPos(c, r);
+        // Punkt im Feld: Ring k (0 = Mitte), Stelle j auf dem Umfang (6 Seiten zu je TEILE Stücken)
+        const punkt = (k, j) => {
+          const seite = Math.floor(j / TEILE) % 6, t = (j % TEILE) / TEILE, f = k / RINGE * rand;
+          const a1 = Math.PI / 6 + seite * Math.PI / 3, a2 = a1 + Math.PI / 3;
+          const x = x0 + (Math.cos(a1) * (1 - t) + Math.cos(a2) * t) * f, z = z0 - (Math.sin(a1) * (1 - t) + Math.sin(a2) * t) * f;
+          return [x, bodenAn(x, z, c, r) + 0.04, z];
+        };
+        for (let k = 0; k < RINGE; k++) for (let j = 0; j < 6 * TEILE; j++) {
+          const p00 = punkt(k, j), p01 = punkt(k, j + 1), p10 = punkt(k + 1, j), p11 = punkt(k + 1, j + 1);
+          pos.push(...p00, ...p10, ...p11);
+          if (k > 0) pos.push(...p00, ...p11, ...p01);
+        }
+      }
+      if (!pos.length) continue;
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: farben[team], transparent: true, opacity: team === 'a' ? 0.04 : 0.1, depthWrite: false, side: T.DoubleSide }));
       m.renderOrder = 2; frontGruppe.add(m);
     }
-    flaeche.dispose();
-    // Grenzband: für jede Kante zwischen zwei Feldern verschiedener Seiten zwei Streifen, je einer auf jeder Seite
-    const pos = [], col = [], tmp = new T.Color();
-    const streifen = (p1, p2, innen, y, breite, farbe, alpha) => {
-      const [ix, iz] = innen, q1 = [p1[0] + ix * breite, p1[1] + iz * breite], q2 = [p2[0] + ix * breite, p2[1] + iz * breite];
-      for (const p of [p1, p2, q2, p1, q2, q1]) { pos.push(p[0], y, p[1]); tmp.set(farbe); col.push(tmp.r, tmp.g, tmp.b, alpha); }
+    // Grenzband: für jede Kante zwischen zwei Feldern verschiedener Seiten zwei Streifen, je einer auf jeder Seite.
+    // Die Streifen sind der Länge nach unterteilt und folgen dem Gelände, statt flach in der Luft zu hängen.
+    const pos = [], col = [], tmp = new T.Color(), STUECKE = 8;
+    const streifen = (p1, p2, innen, c, r, breite, farbe, alpha) => {
+      const [ix, iz] = innen;
+      const P = (t, w) => { const x = p1[0] + (p2[0] - p1[0]) * t + ix * w, z = p1[1] + (p2[1] - p1[1]) * t + iz * w; return [x, bodenAn(x, z, c, r) + 0.06, z]; };
+      tmp.set(farbe);
+      for (let i = 0; i < STUECKE; i++) {
+        const t1 = i / STUECKE, t2 = (i + 1) / STUECKE;
+        const a = P(t1, 0), b = P(t2, 0), d = P(t2, breite), e = P(t1, breite);
+        for (const p of [a, b, d, a, d, e]) { pos.push(...p); col.push(tmp.r, tmp.g, tmp.b, alpha); }
+      }
     };
     for (let r = 0; r < REIHEN; r++) for (let c = 0; c < SPALTEN; c++) {
       const t = besitz(c, r);
@@ -692,9 +715,8 @@ export function feldBauen(renderer, szene) {
         const [x, z] = weltPos(c, r), [nx, nz] = weltPos(nc, nr);
         const ecken = hexEcken(c, r).sort((p, q) => Math.hypot(p[0] - nx, p[1] - nz) - Math.hypot(q[0] - nx, q[1] - nz)).slice(0, 2);
         const l = Math.hypot(x - nx, z - nz), innen = [(x - nx) / l, (z - nz) / l];
-        const y = Math.max(boden(c, r), boden(nc, nr)) + 0.06;
-        streifen(ecken[0], ecken[1], innen, y, 0.09, farben[t], 0.95);
-        streifen([ecken[0][0] + innen[0] * 0.09, ecken[0][1] + innen[1] * 0.09], [ecken[1][0] + innen[0] * 0.09, ecken[1][1] + innen[1] * 0.09], innen, y, 0.22, farben[t], 0.22);
+        streifen(ecken[0], ecken[1], innen, c, r, 0.09, farben[t], 0.95);
+        streifen([ecken[0][0] + innen[0] * 0.09, ecken[0][1] + innen[1] * 0.09], [ecken[1][0] + innen[0] * 0.09, ecken[1][1] + innen[1] * 0.09], innen, c, r, 0.22, farben[t], 0.22);
       }
     }
     if (pos.length) {
