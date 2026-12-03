@@ -1,14 +1,14 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.5.7';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.7';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.7';
-import { fleckPatch } from './backen.js?v=2.5.7';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.7';
-import { koerperNeu } from './koerper.js?v=2.5.7';
-import { spaeter } from './hintergrund.js?v=2.5.7';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.5.7';
+import * as T from '../vendor/drei.js?v=2.5.8';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.5.8';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.5.8';
+import { fleckPatch } from './backen.js?v=2.5.8';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.5.8';
+import { koerperNeu } from './koerper.js?v=2.5.8';
+import { spaeter } from './hintergrund.js?v=2.5.8';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.5.8';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -461,6 +461,12 @@ export class Buehne {
     if (sofort) { this.ansichtSoll = ANSICHT0(); this.ansicht = ANSICHT0(); this.layout(); return; }
     const u = Math.PI * 2, voll = Math.round(this.ansicht.dreh / u) * u;
     this.ansichtSoll = { ...ANSICHT0(), dreh: voll };
+  }
+  // Ansicht wie vor dem Neuladen der Seite, sofort
+  ansichtSetzen(a) {
+    const n = ANSICHT0();
+    for (const k of Object.keys(n)) if (Number.isFinite(a?.[k])) n[k] = a[k];
+    this.ansichtBegrenzen(n); this.ansichtSoll = n; this.ansicht = { ...n }; this.layout();
   }
   ansichtDrehen(w) { this.ansichtSoll.dreh += w; }
   ansichtNeigen(w) { this.ansichtSoll.neig += w; this.ansichtBegrenzen(this.ansichtSoll); }
@@ -1231,7 +1237,7 @@ export class Vitrine {
 // Einmal gerendert bleiben die Bilder im Browser gespeichert; was noch fehlt, wird im Hintergrund nachgerendert.
 const teilCache = new Map();
 let tr = null;
-const teileGespeichert = alleHolen('teil|').then(m => { for (const [k, blob] of m) { const id = k.slice(5); if (!teilCache.has(id)) teilCache.set(id, URL.createObjectURL(blob)); } });
+export const teileGespeichert = alleHolen('teil|').then(m => { for (const [k, blob] of m) { const id = k.slice(5); if (!teilCache.has(id)) teilCache.set(id, URL.createObjectURL(blob)); } });
 // Bilder älterer Versionen nach dem Start einmal wegräumen
 spaeter('bilder-aufraeumen', () => aufraeumen());
 // Rendert das Teil in die Leinwand des Werkzeugs; false, wenn es kein Modell hat
