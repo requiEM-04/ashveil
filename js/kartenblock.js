@@ -10,7 +10,7 @@
 //   karte.markiere(['schlund', 'kluftmark']); karte.beiKlick = id => { ... };
 //   karte.setzeJahr(1472);   // Grenzen der Mächte und Marken für dieses Jahr (Standard 1927)
 //   karte.grenzen(false);    // Grenzfärbung aus- und einblenden
-import * as T from '../vendor/drei.js?v=2.7.3';
+import * as T from '../vendor/drei.js?v=2.7.4';
 
 const START = { x: 0, y: -2, z: 5, abstand: 178, gier: 0, neigung: 0.66 };
 
