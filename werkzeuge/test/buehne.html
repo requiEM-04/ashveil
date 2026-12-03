@@ -2,10 +2,10 @@
 <canvas id="welt"></canvas>
 <script type="module">
 // Lässt zwei KI-Banden auf der Bühne gegeneinander kämpfen (zum Prüfen von Gelände, Figuren und Effekten)
-import { Buehne, geladen } from '../../js/zeichnen.js?v=2.7.1';
-import { Gefecht } from '../../js/regeln.js?v=2.7.1';
-import { kiZug } from '../../js/ki.js?v=2.7.1';
-import { bandeErzeugen } from '../../js/feldzug.js?v=2.7.1';
+import { Buehne, geladen } from '../../js/zeichnen.js?v=2.7.2';
+import { Gefecht } from '../../js/regeln.js?v=2.7.2';
+import { kiZug } from '../../js/ki.js?v=2.7.2';
+import { bandeErzeugen } from '../../js/feldzug.js?v=2.7.2';
 const q = new URLSearchParams(location.search);
 const b = new Buehne(document.getElementById('welt'));
 b.setzeRand({ oben: 20, unten: 20, links: 20, rechts: 20 });

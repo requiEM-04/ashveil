@@ -906,6 +906,115 @@ body.zieht .fach:hover { border-color: var(--kante); }
 .wd-bild, .wd-bild img { width: 88px; height: 88px; display: block; }
 .wd-karte b { font-weight: 600; font-size: .9em; }
 @media (max-width: 640px) { .wd-buehne { grid-template-columns: 1fr; padding: 6px; } .wd-raster { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Profil ---------- */
+.dialog.profil-dialog { width: min(980px, calc(100vw - 24px)); padding: 26px 28px 22px; }
+.pf-kopf { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; padding: 0 40px 18px 0; margin-bottom: 18px; position: relative; }
+.pf-kopf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--trenn-linie, var(--kante)); }
+.pf-siegel { background: none; border: 0; padding: 4px; cursor: pointer; transition: transform .2s, filter .2s; }
+.pf-siegel:hover, .pf-siegel:focus-visible { transform: scale(1.04); filter: brightness(1.12); }
+.pf-siegel .ruf-siegel { width: 76px; height: 76px; font-size: 2.1em !important;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(154, 63, 51, .55), 0 0 0 5px rgba(13, 15, 14, .95), 0 0 0 6px rgba(191, 161, 104, .22), 0 8px 22px rgba(0, 0, 0, .6); }
+.pf-wer { display: grid; gap: 3px; min-width: 0; }
+.pf-wer small { font: 600 10.5px/1 var(--schrift); letter-spacing: .2em; text-transform: uppercase; color: var(--lehm); }
+.pf-wer h2 { margin: 0; font-size: 2.3em; line-height: 1.05; overflow-wrap: anywhere; }
+.pf-titel { color: var(--irrlicht); font-family: var(--display); font-size: 1.15em; }
+.pf-wer .ruf-balken { height: 3px; margin: 6px 0 2px; max-width: 420px; }
+.pf-wer .ruf-balken i { box-shadow: 0 0 10px rgba(205, 214, 156, .5); }
+.pf-rest { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; font-size: .86em; color: var(--lehm); }
+.pf-rest .textknopf { font-size: inherit; padding: 0; }
+
+.pf-raster { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+.pf-block { position: relative; padding: 14px 16px 16px; background: rgba(12, 13, 12, .45); border: 1px solid var(--kante); box-shadow: var(--mulde); }
+.pf-block h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; font-size: 1.25em; }
+.pf-block h3 span { font: 600 10.5px/1 var(--schrift); letter-spacing: .18em; text-transform: uppercase; color: var(--lehm); }
+.pf-wuerfel h3 span { color: var(--akzent, var(--irrlicht)); }
+.pf-wuerfel .wurf-brett { margin: 0 -8px; }
+.pf-wknoepfe { display: flex; gap: 8px; margin: 6px 0 14px; }
+
+.pf-saeulen { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; height: 118px; align-items: end; padding: 0 2px; }
+.pf-saeule { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; height: 100%; gap: 4px; color: var(--lehm); }
+.pf-saeule i { align-self: end; width: 100%; height: var(--h); min-height: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--akzent, var(--irrlicht)) 70%, transparent), color-mix(in srgb, var(--akzent, var(--irrlicht)) 18%, transparent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15); transform-origin: bottom; animation: pf-wachsen .9s cubic-bezier(.2, .8, .2, 1) both; }
+.pf-saeule:nth-child(2) i { animation-delay: .05s; } .pf-saeule:nth-child(3) i { animation-delay: .1s; } .pf-saeule:nth-child(4) i { animation-delay: .15s; }
+.pf-saeule:nth-child(5) i { animation-delay: .2s; } .pf-saeule:nth-child(6) i { animation-delay: .25s; }
+.pf-saeule.liebling i { background: linear-gradient(180deg, var(--akzent, var(--irrlicht)), color-mix(in srgb, var(--akzent, var(--irrlicht)) 30%, transparent)); box-shadow: 0 0 16px -4px var(--akzent, var(--irrlicht)); }
+.pf-saeule.liebling { color: var(--asche); }
+.pf-saeulen { position: relative; }
+.pf-leer { position: absolute; left: 0; right: 0; top: 18px; padding: 0 12px; text-align: center; font-size: .86em; color: var(--moder); }
+.pf-anzahl { font-size: .78em; font-variant-numeric: tabular-nums; min-height: 1.1em; }
+.pf-auge { width: 20px; height: 20px; fill: currentColor; }
+@keyframes pf-wachsen { from { transform: scaleY(0); } }
+.pf-werte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: 14px 0 0; background: var(--kante); border: 1px solid var(--kante); }
+.pf-werte div { padding: 8px 9px; background: #1a1c1a; min-width: 0; }
+.pf-werte dt { font-size: .72em; color: var(--moder); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-werte dd { margin: 2px 0 0; font-family: var(--display); font-size: 1.35em; color: var(--asche); font-variant-numeric: tabular-nums; }
+.pf-werte dd small { font-family: var(--schrift); font-size: .56em; margin-left: 5px; white-space: nowrap; }
+.pf-werte dd { white-space: nowrap; }
+.pf-werte .gut { color: var(--irrlicht); } .pf-werte .schlecht { color: #e3a196; }
+
+.pf-kacheln { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--kante); border: 1px solid var(--kante); }
+.pf-kachel { display: grid; align-content: start; gap: 1px; padding: 10px 12px 11px; background: #1a1c1a; min-width: 0; }
+.pf-kachel b { font-family: var(--display); font-weight: 400; font-size: 1.7em; line-height: 1.05; color: var(--asche); font-variant-numeric: tabular-nums; }
+.pf-kachel b small { font-size: .55em; color: var(--moder); margin-left: 2px; }
+.pf-kachel span { font-size: .84em; color: var(--lehm); }
+.pf-kachel small { font-size: .74em; color: var(--moder); }
+.pf-kachel.gross b { font-size: 2.1em; color: var(--irrlicht); }
+.pf-kachel.blutig b { color: #e3a196; }
+.pf-kachel.taler b { color: var(--messing); }
+.pf-kachel.blutstein b { color: #d06a5c; }
+
+.pf-spalte { display: grid; gap: 16px; align-content: start; }
+.pf-verlauf { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.pf-verlauf i { display: grid; place-items: center; aspect-ratio: 1; font: 600 .8em/1 var(--schrift); font-style: normal; font-variant-numeric: tabular-nums; animation: pf-auf .4s calc(var(--i) * 35ms) both; }
+.pf-verlauf i.s { background: color-mix(in srgb, var(--irrlicht) 22%, #1a1c1a); color: var(--irrlicht); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--irrlicht) 55%, transparent); }
+.pf-verlauf i.n { background: color-mix(in srgb, var(--blut) 22%, #1a1c1a); color: #e3a196; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blut) 55%, transparent); }
+.pf-verlauf i.r { background: #232622; color: var(--lehm); box-shadow: inset 0 0 0 1px var(--kante-stark); }
+.pf-verlauf i.b { outline: 1px solid var(--messing); outline-offset: 2px; }
+.pf-verlauf-text { margin-top: 8px; font-size: .84em; color: var(--lehm); }
+@keyframes pf-auf { from { opacity: 0; transform: translateY(4px); } }
+.pf-held { display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; margin-top: 14px; padding: 10px 12px; background: linear-gradient(90deg, rgba(205, 214, 156, .06), transparent 70%); border-left: 2px solid var(--irrlicht-tief); }
+.pf-held canvas { width: 84px; height: 105px; display: block; }
+.pf-held > div, .pf-oft { display: grid; gap: 2px; }
+.pf-held small, .pf-oft small { font: 600 10px/1 var(--schrift); letter-spacing: .18em; text-transform: uppercase; color: var(--lehm); }
+.pf-held b, .pf-oft b { font-family: var(--display); font-weight: 400; font-size: 1.45em; color: var(--asche); line-height: 1.1; }
+.pf-held span, .pf-oft span { font-size: .86em; color: var(--lehm); }
+.pf-held-zahl { display: flex; align-items: center; gap: 6px; color: var(--irrlicht) !important; margin-top: 2px; }
+.pf-held-zahl svg { width: 14px; height: 14px; }
+.pf-oft { margin-top: 10px; padding: 8px 12px; border-left: 2px solid var(--kante-stark); }
+
+.pf-bandenliste { margin-top: 16px; }
+.pf-bandenliste > h3 span { color: var(--lehm); }
+.pf-banden { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.pf-bande { position: relative; display: grid; align-content: start; gap: 1px; padding: 0 0 8px; background: #1a1c1a; border: 1px solid var(--kante); border-top: 2px solid var(--farbe); min-width: 0; transition: border-color .2s, transform .2s; }
+.pf-bande:hover { transform: translateY(-2px); border-color: var(--kante-stark); border-top-color: var(--farbe); }
+.pf-banner { display: block; aspect-ratio: 16 / 10; margin-bottom: 6px; background: center 30% / cover no-repeat; box-shadow: inset 0 -30px 30px -18px #1a1c1a; }
+.pf-bande b { padding: 0 8px; font-weight: 600; font-size: .82em; color: var(--asche); line-height: 1.25; }
+.pf-bande span { padding: 0 8px; font-size: .74em; color: var(--lehm); }
+.pf-bande.nie { opacity: .55; }
+.pf-bande.nie .pf-banner { filter: grayscale(1) brightness(.55); }
+.pf-bande.nie b { color: var(--lehm); }
+.pf-bande.sieg { border-color: color-mix(in srgb, var(--akzent) 75%, var(--kante-stark)); border-top-color: var(--farbe); box-shadow: 0 0 22px -10px var(--akzent); }
+.pf-bande em { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 4px; padding: 3px 7px 3px 5px; font: 700 10px/1 var(--schrift); letter-spacing: .12em; text-transform: uppercase; font-style: normal; color: var(--auf-licht); background: var(--irrlicht); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+.pf-bande em svg { width: 12px; height: 12px; display: block; }
+.pf-seit { margin-top: 12px; }
+
+@media (max-width: 860px) {
+  .pf-raster { grid-template-columns: 1fr; }
+  .pf-banden { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 560px) {
+  .dialog.profil-dialog { padding: 20px 14px 16px; }
+  .pf-kopf { gap: 12px; padding-right: 28px; }
+  .pf-siegel .ruf-siegel { width: 58px; height: 58px; font-size: 1.6em !important; }
+  .pf-wer h2 { font-size: 1.8em; }
+  .pf-kacheln { grid-template-columns: repeat(2, 1fr); }
+  .pf-werte { grid-template-columns: repeat(2, 1fr); }
+  .pf-banden { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pf-bande b { font-size: .74em; padding: 0 6px; }
+  .pf-bande span { font-size: .68em; padding: 0 6px; }
+  .pf-bande em { padding: 3px; } .pf-bande em { font-size: 0; gap: 0; }
+  .pf-block { padding: 12px 10px 12px; }
+}
 .wuerfel-reihe { display: flex; gap: 8px; }
 .w6 { width: 38px; height: 38px; border-radius: 0; background: #e8e2d2; color: #1b1a17; display: grid; place-items: center; font: 700 20px var(--schrift); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -3px 0 rgba(0, 0, 0, .2), inset 0 0 6px rgba(80, 70, 50, .25), 0 2px 5px rgba(0, 0, 0, .45); animation: rollen .35s ease-out; }
 .w6.weg { opacity: .3; background: #8f8a7d; }
@@ -1362,6 +1471,11 @@ body:not(.deck) .kartentisch { display: none; }
   grid-row: span 3; width: 50px; height: 50px; margin: 2px; font-size: 1.45em;
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(154, 63, 51, .55), 0 0 0 4px rgba(13, 15, 14, .95), 0 0 0 5px rgba(191, 161, 104, .2), 0 6px 18px rgba(0, 0, 0, .6);
 }
+#s-menue .ruf-plakette .ruf-siegel { grid-row: span 4; }
+.ruf-wer { display: flex; align-items: baseline; gap: 10px; font: 600 10.5px/1.2 var(--schrift); letter-spacing: .2em; text-transform: uppercase; color: var(--lehm); }
+.ruf-wer span { font-weight: 500; letter-spacing: .06em; text-transform: none; font-size: 12px; color: var(--moder); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; }
+.ruf-plakette:hover .ruf-wer span, .ruf-plakette:focus-visible .ruf-wer span { opacity: 1; transform: none; }
+@media (hover: none) { .ruf-wer span { opacity: 1; transform: none; } }
 #s-menue .ruf-plakette b { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 22px; line-height: 1.1; }
 #s-menue .ruf-plakette b small { margin: 0; font: 600 10.5px/1 var(--schrift); letter-spacing: .2em; text-transform: uppercase; color: var(--lehm); }
 #s-menue .ruf-balken { height: 3px; margin: 5px 0 3px; background: rgba(232, 220, 192, .1); overflow: visible; }
