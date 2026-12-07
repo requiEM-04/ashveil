@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.8.0';
-import * as server from './server.js?v=2.8.0';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.8.0';
-import { UNTER } from './welt.js?v=2.8.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.8.0';
-import { laden, Speicher } from './speicher.js?v=2.8.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.8.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.8.0';
-import * as Lager from './lager.js?v=2.8.0';
-import * as Kampf from './kampfui.js?v=2.8.0';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.8.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.8.0';
-import { spaeter } from './hintergrund.js?v=2.8.0';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.8.0';
-import { regelnZeigen } from './regelbuch.js?v=2.8.0';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.8.0';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.8.0';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.8.0';
+import { VERSION } from './config.js?v=2.9.0';
+import * as server from './server.js?v=2.9.0';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.9.0';
+import { UNTER } from './welt.js?v=2.9.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.9.0';
+import { laden, Speicher } from './speicher.js?v=2.9.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.9.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.9.0';
+import * as Lager from './lager.js?v=2.9.0';
+import * as Kampf from './kampfui.js?v=2.9.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.9.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.9.0';
+import { spaeter } from './hintergrund.js?v=2.9.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.9.0';
+import { regelnZeigen } from './regelbuch.js?v=2.9.0';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.9.0';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.9.0';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.9.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,12 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.9.0', datum: '07.12.2026', punkte: [
+    ['Zauber in Schichten', 'Fähigkeiten sehen jetzt nach echter Magie aus: Unter dem Wirkenden dreht sich ein Runenkreis, die Hand lädt sich auf, dann folgt der Zauber selbst. Der Schwefelstrahl brennt sich als Strahl ins Feld und reißt dort eine Feuersäule auf, Reizgas fliegt als Geschoss und platzt zur Giftfontäne, der Schwarze Atem legt eine Geisteraura mit Schädel um den Wirkenden, die Brandgranate wird zur Feuersäule mit Druckwelle.'],
+    ['Blut, Segen und Donner', 'Blutschuld trifft als Blutgeschoss, Blut spritzt aus dem Opfer und fließt als Strom zum geheilten Verbündeten. Segen steigt als Lichtsäule auf und lässt Verbündete in der Nähe leuchten, die Donnerpredigt rollt als Schockwelle übers Feld, die Mauer aus Glauben legt eine goldene Aura um den Wirkenden, Heilungen steigen als Licht auf.'],
+    ['Zauber-Töne', 'Aufladen, Strahl, Feuersäule, Geschoss, Einschlag, Gift, Aura, Segen und Donner haben eigene Töne, alle im Spiel erzeugt. Sie hören auf den Klang-Regler in den Einstellungen.'],
+    ['Wundsalbe mit Bild', 'Die Wundsalbe hatte beim Händler kein eigenes Bild und zeigte stattdessen ein großes weißes Truhen-Zeichen. Sie ist jetzt eine offene Blechdose, und Ersatz-Zeichen bleiben künftig klein.'],
+  ] },
   { version: '2.8.0', datum: '07.12.2026', punkte: [
     ['Treffer mit Wucht', 'Im Nahkampf holt die Figur aus, hält kurz in der Ausholbewegung und schlägt genau in dem Moment zu, in dem der Würfel steht. Die Klinge zieht eine helle Spur, das Ziel blitzt auf, Funken und Blut fliegen in Schlagrichtung, und der Getroffene wird ein Stück zurückgestoßen.'],
     ['Wackeln und Einschlag-Bild', 'Harte Treffer lassen das Bild kurz stocken und wackeln, kritische Treffer zeigen einen Augenblick lang ein Schwarz-Weiß-Bild. Wer das nicht mag: Einstellungen › Gefecht › Wucht bei Treffern.'],
