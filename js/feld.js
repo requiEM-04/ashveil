@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.10.0';
-import { glut } from './ruestung.js?v=2.10.0';
-import { statischBacken } from './backen.js?v=2.10.0';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.10.0';
+import * as T from '../vendor/drei.js?v=2.11.0';
+import { glut } from './ruestung.js?v=2.11.0';
+import { statischBacken } from './backen.js?v=2.11.0';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.11.0';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }
@@ -791,7 +791,18 @@ export function feldBauen(renderer, szene) {
   }
   function kristallWeg(c, r) { veraendert(); const k = kristalle.get(c + ',' + r); if (k) { k.removeFromParent(); kristalle.delete(c + ',' + r); } }
   function kristallHin(c, r) { if (kristalle.has(c + ',' + r)) return; veraendert(); const [x, z] = weltPos(c, r), k = kristall(x, boden(c, r), z, Math.random); hexGruppe.add(k); kristalle.set(c + ',' + r, k); }
-  function mauer(c, r) { veraendert(); const [x, z] = weltPos(c, r); hexGruppe.add(ruinenStueck(x, boden(c, r), z, Math.random)); }
+  const mauerTeile = new Map();
+  function mauer(c, r) { veraendert(); const [x, z] = weltPos(c, r), m = ruinenStueck(x, boden(c, r), z, Math.random); hexGruppe.add(m); mauerTeile.set(c + ',' + r, m); }
+  // Eine Barriere vergeht: die Mauer verschwindet wieder
+  // Lebendes Banner des Anführers: ein Feldzeichen in der Farbe der Bande, solange es steht
+  const bannerTeile = new Map();
+  function lebendesBanner(c, r, farbe) {
+    const [x, z] = weltPos(c, r), b = feldzeichen(x - 0.42, boden(c, r), z + 0.3, Math.random);
+    b.userData.tuchMat.color.set(farbe || '#E3B95A'); b.userData.tuchMat.emissive.set('#3a2a08'); b.userData.ringMat.color.set('#E3B95A'); b.userData.ringMat.opacity = 0.55;
+    hexGruppe.add(b); bannerTeile.set(c + ',' + r, b);
+  }
+  function lebendesBannerWeg(c, r) { const b = bannerTeile.get(c + ',' + r); if (!b) return; b.removeFromParent(); bannerTeile.delete(c + ',' + r); }
+  function mauerWeg(c, r) { const m = mauerTeile.get(c + ',' + r); if (!m) return; veraendert(); m.removeFromParent(); mauerTeile.delete(c + ',' + r); }
   // Gas und Rauch: Wolken pro Feld, wird mit dem Zustand der Felder abgeglichen
   function wolken(zustand) {
     const soll = new Map();
@@ -864,6 +875,6 @@ export function feldBauen(renderer, szene) {
     }
   };
   const irrlichterZeigen = an => { irrlichter.visible = an; };
-  return { gruppe: gr, sockelErde, feuer, sonne, gelaende, boden, kristallWeg, kristallHin, feldzeichenFarbe, frontZeigen, mauer, wolken, get update() { return update; }, raster, irrlichterZeigen };
+  return { gruppe: gr, sockelErde, feuer, sonne, gelaende, boden, kristallWeg, kristallHin, feldzeichenFarbe, frontZeigen, mauer, mauerWeg, banner: lebendesBanner, bannerWeg: lebendesBannerWeg, wolken, get update() { return update; }, raster, irrlichterZeigen };
 }
 export { BX, BZ };

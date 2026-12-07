@@ -119,7 +119,7 @@ try {
   await p.waitForFunction(() => wisp.Kampf.eingabeBereit(), null, { timeout: 120000 });
   const pos = await p.evaluate(() => {
     const frei = G.figuren.filter(x => x.team === 'a' && !x.nieder && !x.aktiviert);
-    const f = frei.find(x => x.def.faehigkeit.ziel === 'selbst') || frei[0];
+    const f = frei.find(x => x.faeh.some(fa => fa.ziel === 'selbst')) || frei[0];
     window.F = f; const q = B.figuren.get(f.n).gruppe.position;
     return B.bildschirm(q.x, q.y + 1.0, q.z).slice(0, 2);
   });
@@ -133,13 +133,23 @@ try {
   await bild('04_gewaehlt');
 
   // Fähigkeit ohne Ziel: erster Druck zeigt Vorschau, zweiter setzt ein
-  if (await p.evaluate(() => F.def.faehigkeit.ziel === 'selbst' && G.kannFaehigkeit(F))) {
+  const idx = await p.evaluate(() => { const l = G.faehListe(F), i = l.findIndex(fa => fa.ziel === 'selbst' && G.faehigkeitZiele(F, undefined, fa).typ === 'keins' && G.kannFaehigkeit(F, fa)); window.FA = l[i]; window.KRAFT = F.kraft; return i; });
+  if (idx >= 0) {
     await p.keyboard.press('f'); await warte(300);
-    const zt = await p.evaluate(() => ({ text: document.querySelector('#g-zugtext').textContent, frei: F.faehigkeitFrei }));
-    pruefe(zt.frei && /Nochmal/.test(zt.text), 'Erster Druck auf F zeigt nur die Vorschau');
-    await p.keyboard.press('f'); await warte(1500);
-    const nach = await p.evaluate(() => ({ frei: F.faehigkeitFrei, verlauf: document.querySelector('#g-verlauf')?.innerText || '' }));
-    pruefe(!nach.frei, 'Zweiter Druck setzt die Fähigkeit ein');
+    await bild('04b_faehigkeiten');
+    const chips = await p.evaluate(() => document.querySelectorAll('#g-aktionen [data-fa]').length);
+    pruefe(chips === (await p.evaluate(() => G.faehListe(F).length)), `F zeigt die Fähigkeiten als Knöpfe (${chips})`);
+    const benutzt = () => p.evaluate(() => G.aktiv !== F || G.zustand.aktion);
+    // Erster Druck wählt, zweiter setzt ein (ist die Fähigkeit schon gewählt, setzt schon der erste ein)
+    if (await p.evaluate(() => document.querySelector('#g-aktionen [data-fa].an')?.dataset.fa !== FA.id)) {
+      await p.keyboard.press(String(idx + 1)); await warte(300);
+      const zt = await p.evaluate(() => ({ text: document.querySelector('#g-zugtext').textContent }));
+      pruefe(!(await benutzt()) && /Nochmal/.test(zt.text), 'Erste Wahl zeigt nur die Vorschau');
+    }
+    await p.keyboard.press(String(idx + 1)); await warte(1500);
+    const nach = await p.evaluate(() => ({ kraft: F.kraft, verlauf: document.querySelector('#g-verlauf')?.innerText || '' }));
+    pruefe(await benutzt(), 'Zweiter Druck setzt die Fähigkeit ein');
+    pruefe(nach.kraft === (await p.evaluate(() => KRAFT - (FA.grund ? 0 : FA.kraft || 0))), `Die Fähigkeit kostet Kraft (${nach.kraft})`);
     pruefe(nach.verlauf.length > 0, 'Verlauf zeigt, was passiert ist');
     await bild('05_faehigkeit');
   }

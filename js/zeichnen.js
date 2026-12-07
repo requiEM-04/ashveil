@@ -1,17 +1,17 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.10.0';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.10.0';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.10.0';
-import { fleckPatch } from './backen.js?v=2.10.0';
-import { kachelnLaden } from './kacheln.js?v=2.10.0';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.10.0';
-import { koerperNeu } from './koerper.js?v=2.10.0';
-import { spaeter } from './hintergrund.js?v=2.10.0';
-import * as klang from './klang.js?v=2.10.0';
-import { Zauber } from './zauber.js?v=2.10.0';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.10.0';
+import * as T from '../vendor/drei.js?v=2.11.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.11.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.11.0';
+import { fleckPatch } from './backen.js?v=2.11.0';
+import { kachelnLaden } from './kacheln.js?v=2.11.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.11.0';
+import { koerperNeu } from './koerper.js?v=2.11.0';
+import { spaeter } from './hintergrund.js?v=2.11.0';
+import * as klang from './klang.js?v=2.11.0';
+import { Zauber } from './zauber.js?v=2.11.0';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.11.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -869,12 +869,12 @@ export class Buehne {
           this.text(pos(fig), e.name, '#E8D9BE', true);
           if (e.an != null && F(e.an)) { const z = F(e.an); fig.blick = Math.atan2(z.gruppe.position.x - fig.gruppe.position.x, z.gruppe.position.z - fig.gruppe.position.z); }
           else if (e.feld) this.blickeZu(e.n, e.feld[0], e.feld[1]);
-          const nahart = ['durchschlag', 'amputation', 'blutung_hieb', 'stoss', 'stehlen', 'doppel', 'hieb_plus', 'schuss_gezielt', 'nieten', 'flaeche_fern', 'schuss_nah', 'attacke'];
-          const fa = g?.figuren[e.n]?.def.faehigkeit;
+          const nahart = ['durchschlag', 'amputation', 'blutung_hieb', 'stoss', 'stehlen', 'doppel', 'hieb_plus', 'schuss_gezielt', 'nieten', 'flaeche_fern', 'schuss_nah', 'attacke', 'feuer_frei', 'schattenschritt', 'wirbelhieb', 'vorruecken', 'antreiben', 'naehen'];
+          const gf = g?.figuren[e.n], fa = (gf && g.faehVon?.(gf, e.fid)) || (e.fart ? { art: e.fart, name: e.name } : gf?.def.faehigkeit);
           if (!fa || !nahart.includes(fa.art)) {
             fig.einmal(fig.rz.anim.zauber, 1.2);
             // Eigene Schichten-Effekte (Strahl, Säule, Fontäne, Aura ...) geben ihre Dauer zurück, sonst der schlichte Ring
-            const d = this.zauber.wirken({ fa, fig, ziel: e.an != null ? F(e.an) : null, feld: e.feld, unter: g?.figuren[e.n]?.unter, ton: this.wucht });
+            const d = this.zauber.wirken({ fa, fig, ziel: e.an != null ? F(e.an) : null, feld: e.feld, unter: gf?.unter, ober: gf?.ober, ton: this.wucht });
             if (d) return d;
             this.ringEffekt(pos(fig), '#D8C69A', 2.2, 0.7);
           }
@@ -886,6 +886,12 @@ export class Buehne {
       case 'feuer': for (const [c, r] of e.felder) { const p = this.welt(c, r).setY(this.feld.boden(c, r) + 0.3); this.funken(p, '#FF8A3C', 8, 1.6, -1); } this.blitzLicht(this.welt(...e.felder[0]), '#FF8A3C', 8, 0.4); if (this.wucht) klang.zischen(true); return 0.6;
       case 'gas': case 'rauch': case 'rundenende': if (g) this.feld.wolken(g.felder); return e.art === 'rundenende' ? 0.2 : 0.4;
       case 'mauer': this.feld.mauer(e.c, e.r); this.funken(this.welt(e.c, e.r).setY(0.5), '#A39E92', 12, 1.5); return 0.5;
+      case 'mauerWeg': this.feld.mauerWeg?.(e.c, e.r); this.funken(this.welt(e.c, e.r).setY(0.5), '#A39E92', 10, 1.2); return 0.3;
+      case 'banner': { const p = this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.3); this.ringEffekt(p, '#E3B95A', 4.2, 1); this.text(p, 'Lebendes Banner', '#F2DFA8'); this.feld.banner?.(e.c, e.r, TEAM[e.team]); return 0.6; }
+      case 'bannerWeg': this.feld.bannerWeg?.(e.c, e.r); return 0.2;
+      case 'strahl': return 0.1;
+      case 'wut': if (fig) this.text(pos(fig), `Wut ${e.wert}`, '#E06A5A'); return 0.2;
+      case 'verderbnis': if (fig) this.text(pos(fig), `Verderbnis ${e.wert}`, '#5FC8A0'); return 0.3;
       case 'stellung': {
         this.feld.feldzeichenFarbe(e.c, e.r, e.team ? TEAM[e.team] : null);
         this.text(this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.3), e.team === 'a' ? 'Feldzeichen genommen' : 'Gegner nimmt das Feldzeichen', e.team === 'a' ? '#E8DFC8' : '#E06A5A');
@@ -901,7 +907,7 @@ export class Buehne {
       case 'gebiet': return 0.9;
       case 'kristall': this.feld.kristallWeg(e.c, e.r); if (fig) this.text(pos(fig), 'Kiste geborgen', '#D8C9A4'); return 0.5;
       case 'kristallFall': for (const [c, r] of e.felder) this.feld.kristallHin(c, r); return 0.2;
-      case 'zustand': if (fig) { const t = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', traenen: 'Tränengas', verwirrt: 'eingeschüchtert', genietet: 'festgenietet', gepfaendet: 'gepfändet', bestohlen: 'bestohlen' }[e.z] || e.z; this.text(pos(fig), t, '#D8B48A'); } return 0.25;
+      case 'zustand': if (fig) { const t = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', traenen: 'Tränengas', verwirrt: 'eingeschüchtert', genietet: 'festgenietet', gepfaendet: 'gebannt', bestohlen: 'bestohlen', markiert: 'markiert', verborgen: 'verborgen', fluch: 'verflucht', gefordert: 'herausgefordert', schutz: 'Schutzwort', unbeugsam: 'unbeugsam', pakt: 'Pakt' }[e.z] || e.z; this.text(pos(fig), t, '#D8B48A'); } return 0.25;
       case 'text': if (fig) this.text(pos(fig), e.text, '#E8D9BE'); return 0.4;
       case 'wurf': return 0.7;
       case 'wirbel': if (fig) { fig.einmal('Sword_Slash', 1.6); this.ringEffekt(pos(fig), '#D8C69A', 2.6, 0.6); } return 0.5;

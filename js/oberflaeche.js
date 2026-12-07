@@ -1,6 +1,7 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.10.0';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.10.0';
+import { AUFTRAEGE } from './ruf.js?v=2.11.0';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.11.0';
+import { klassenName, klassenIcon } from './klassen.js?v=2.11.0';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,6 +30,8 @@ export function werteHtml(w, basis = null, leben = null) {
   }).join('')}</dl>`;
 }
 export const rolleHtml = rolle => `<span class="rolle">${icon(rolle)}${esc(ROLLEN[rolle]?.name || rolle)}</span>`;
+// Klasse als Marke (beim Hexer der Kirche und des Kalifats: Reliquienträger)
+export const klasseHtml = (klasse, ober) => `<span class="rolle klasse">${icon(klassenIcon(klasse, ober))}${esc(klassenName(klasse, ober))}</span>`;
 
 // Kurzbeschreibung eines Ausrüstungsteils
 export function itemText(id) {

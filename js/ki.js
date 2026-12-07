@@ -1,11 +1,11 @@
 // Gegner-KI: Sucht für jede noch freie Figur den besten Zug (Ziel-Feld + Aktion) und spielt die stärkste Figur zuerst.
-import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.10.0';
-import { AUSRUESTUNG } from './welt.js?v=2.10.0';
+import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.11.0';
+import { AUSRUESTUNG } from './welt.js?v=2.11.0';
 
 const k = (c, r) => c + ',' + r;
-const WERT = { hauptmann: 3, mystiker: 2, schuetze: 1.5, klinge: 1.2, waechter: 1 };
+const WERT = { anfuehrer: 3, heiler: 2, magier: 2, hexer: 2, schuetze: 1.5, schurke: 1.3, berserker: 1.2, krieger: 1 };
 
-function zielWert(ziel) { return WERT[ziel.rolle] || 1; }
+function zielWert(ziel) { return WERT[ziel.klasse] || 1; }
 // Erwarteter Nutzen eines Angriffs
 function angriffsWert(g, f, ziel, art, von, opt = {}) {
   const v = g.vorschau(f, ziel, art, { ...opt, von });
@@ -13,7 +13,7 @@ function angriffsWert(g, f, ziel, art, von, opt = {}) {
   if (v.schaden >= ziel.leben) w += v.chance * (6 + 2 * zielWert(ziel));
   return w;
 }
-function istNahkaempfer(f) { return !waffeFern(f) || f.rolle === 'waechter' || f.rolle === 'klinge'; }
+function istNahkaempfer(f) { return !waffeFern(f) || ['krieger', 'berserker', 'schurke'].includes(f.klasse) || (f.klasse === 'hexer' && f.reliquie); }
 
 // Wie gut ist es, am Ende auf Feld (c, r) zu stehen?
 function lageWert(g, f, c, r) {
@@ -34,7 +34,7 @@ function lageWert(g, f, c, r) {
   if (GELAENDE[feld.typ].deckung) w += 0.3;
   // Bedrohung durch Gegner, die hinkommen
   const bedroht = feinde.filter(e => abstand(e.c, e.r, c, r) <= e.w.bew + 1 && istNahkaempfer(e)).length;
-  if (f.rolle === 'mystiker' || f.rolle === 'schuetze') w -= bedroht * 0.4;
+  if (!istNahkaempfer(f)) w -= bedroht * 0.4;
   if (f.leben < f.max * 0.4) w -= bedroht * 0.6;
   if (feld.gas && !f.w.gasimmun) w -= 3;
   if (feld.typ === 'draht') w -= 1;
@@ -86,48 +86,104 @@ function loslösStrafe(g, f, weg) {
   return neben.filter(e => abstand(e.c, e.r, weg[weg.length - 1][0], weg[weg.length - 1][1]) > 1).length * 1.8;
 }
 
-function faehigkeitPlaene(g, f, von, felderMitWert) {
-  const fa = f.def.faehigkeit, zl = g.faehigkeitZiele(f, von), out = [];
-  const freunde = g.freunde(f), feinde = g.feinde(f);
+// Was eine Fähigkeit kostet, in Zugwert umgerechnet (Kraft reicht für das ganze Gefecht, Leben und Verderbnis tun weh)
+function kostenWert(g, f, fa) {
+  const k = g.kosten(f, fa) || {};
+  // Leben als Preis wiegt schwerer, je weniger danach übrig bleibt
+  const leben = k.leben ? k.leben * (0.5 + 4 / Math.max(1, f.leben - k.leben)) : 0;
+  return (k.kraft || 0) * 0.6 + leben + (k.verderbnis || 0) * (1 + (f.verderbnis || 0) * 0.6);
+}
+// Wut für Raserei aufheben, solange sie noch nicht reicht
+export function wutSparen(f) {
+  const preis = Math.min(...(f.faeh || []).filter(x => x.wut).map(x => x.wut));
+  return Number.isFinite(preis) && (f.wut || 0) < preis;
+}
+
+function faehigkeitPlaene(g, f, von) {
+  const out = [];
+  for (const fa of g.faehListe(f)) {
+    if (!g.nutzbar(f, fa)) continue;
+    const preis = kostenWert(g, f, fa);
+    for (const p of einPlan(g, f, von, fa)) if (p.wert - preis > 0.3) out.push({ ...p, wert: p.wert - preis, art: 'faehigkeit', fid: fa.id });
+  }
+  return out;
+}
+
+function einPlan(g, f, von, fa) {
+  const zl = g.faehigkeitZiele(f, von, fa), out = [];
+  const freunde = g.freunde(f), feinde = g.feinde(f), wut = !wutSparen(f);
   const inRadius = (liste, c, r, rad) => liste.filter(x => abstand(x.c, x.r, c, r) <= rad);
+  const trefferWert = (t, s) => (t.team === f.team ? -1.4 : 1) * (s + (s >= t.leben ? 4 + zielWert(t) : 0));
   const flaecheWert = (c, r, schaden, gas) => {
     let w = 0;
     for (const [x, y] of [[c, r], ...nachbarn(c, r)]) {
       const t = g.figurAuf(x, y); if (!t) continue;
-      const betroffen = gas ? !t.w.gasimmun : true;
-      if (!betroffen) continue;
-      w += (t.team === f.team ? -1.4 : 1) * (schaden + (schaden >= t.leben ? 4 : 0));
+      if (gas && t.w.gasimmun) continue;
+      w += trefferWert(t, schaden);
     }
     return w;
   };
+  const nah = opt => { for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von, { wut, ...opt }) + (opt?.plus || 0) }); };
+  const fern = opt => { for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von, opt) + (opt?.plus || 0) }); };
   switch (fa.art) {
-    case 'befehl_fern': { const n = [f, ...freunde].filter(x => abstand(x.c, x.r, von[0], von[1]) <= 3 && waffeFern(x)).length; if (n >= 2) out.push({ wert: n * 1.3 }); break; }
+    case 'befehl_fern': { const n = [f, ...freunde].filter(x => abstand(x.c, x.r, von[0], von[1]) <= 3 && waffeFern(x) && !x.aktiviert).length; if (n >= 2) out.push({ wert: n * 1.3 }); break; }
     case 'befehl_marsch': if (g.runde <= 2) out.push({ wert: 2.5 + freunde.length * 0.4 }); break;
+    case 'choral': { const heil = [f, ...freunde].reduce((s, x) => s + Math.min(2, x.max - x.leben), 0); out.push({ wert: (g.runde <= 3 ? 2 + freunde.length * 0.4 : 0.5) + heil * 0.5 }); break; }
+    case 'sammeln': {
+      const ziele = inRadius([f, ...freunde], von[0], von[1], 2);
+      const w = ziele.reduce((s, x) => s + Math.min(2, x.max - x.leben) * 0.6 + (x.z.verwirrt || x.z.genietet ? 1.5 : 0), 0);
+      if (ziele.length >= 2) out.push({ wert: w });
+      break;
+    }
+    case 'vorruecken':
+      for (const t of zl.liste) {
+        const jetzt = lageWert(g, t, t.c, t.r);
+        let best = null;
+        for (const [c, r] of g.zweitZiele(f, fa, t)) { const w = lageWert(g, t, c, r) - jetzt - loslösStrafe(g, t, [[t.c, t.r], [c, r]]); if (!best || w > best.wert) best = { wert: w, feld: [c, r] }; }
+        if (best && best.wert > 1) out.push({ ziel: t, feld: best.feld, wert: best.wert * (t.aktiviert ? 1 : 0.6) });
+      }
+      break;
+    case 'banner': for (const [c, r] of zl.liste) { const n = inRadius([f, ...freunde], c, r, 2).length; if (n >= 3 && feinde.some(e => abstand(e.c, e.r, c, r) <= 4)) out.push({ ziel: [c, r], wert: n * 1.3 }); } break;
     case 'wall': if (feinde.some(e => abstand(e.c, e.r, von[0], von[1]) <= 2)) out.push({ wert: 2.2 }); break;
+    case 'herausfordern': for (const t of zl.liste) out.push({ wert: 0.8 + (istNahkaempfer(t) ? 0.3 : 1.6) * 0.6, ziel: t }); break;
+    case 'unbeugsam': if (f.leben <= f.max * 0.45 && feinde.some(e => abstand(e.c, e.r, von[0], von[1]) <= 3)) out.push({ wert: 4.5 }); break;
     case 'selbstheilung': if (f.max - f.leben >= 5) out.push({ wert: 4 }); break;
     case 'wirbel': { const n = inRadius(feinde, von[0], von[1], 1).length; if (n) out.push({ wert: n * 3 }); break; }
+    case 'wirbelhieb': { const z = g.nahZiele(f, von); if (z.length >= 2) out.push({ wert: z.reduce((s, t) => s + angriffsWert(g, f, t, 'nah', von, { wut: false }), 0) }); break; }
     case 'segen': { const ziele = [f, ...freunde].filter(x => abstand(x.c, x.r, von[0], von[1]) <= 2); const fehlt = ziele.reduce((s, x) => s + Math.min(3, x.max - x.leben), 0); if (ziele.length >= 2 || fehlt >= 4) out.push({ wert: fehlt * 0.6 + ziele.length * 0.8 }); break; }
     case 'bruellen': { const n = inRadius(feinde, von[0], von[1], 2).length; if (n >= 1) out.push({ wert: n * 1.6 }); break; }
-    case 'gas_um': { const w = flaecheWert(von[0], von[1], 3, true) - (g.feinde(f).some(e => e.c === von[0] && e.r === von[1]) ? 3 : 0); if (w > 2) out.push({ wert: w }); break; }
+    case 'reliquie': { const z = inRadius(feinde, von[0], von[1], 3); if (z.length >= 1) out.push({ wert: z.reduce((s, t) => s + (t.ober === 'haeretiker' ? 2 : 1.4), 0) }); break; }
+    case 'prozession': { const n = inRadius(freunde, von[0], von[1], 2).filter(x => !x.aktiviert).length; if (n >= 2) out.push({ wert: n * 1.1 }); break; }
+    case 'letzte_weihe': { const w = inRadius(feinde, von[0], von[1], 3).filter(t => t.ober === 'haeretiker').reduce((s, t) => s + trefferWert(t, 4), 0); if (w > 3) out.push({ wert: w }); break; }
+    case 'gas_um': { const w = flaecheWert(von[0], von[1], 3, true) - (feinde.some(e => e.c === von[0] && e.r === von[1]) ? 3 : 0); if (w > 2) out.push({ wert: w }); break; }
+    case 'geisseln': if ((f.wut || 0) <= 1 && f.leben > 5 && feinde.some(e => abstand(e.c, e.r, von[0], von[1]) <= 1)) out.push({ wert: 0.9 }); break;
+    case 'verbergen': if (!g.nahZiele(f, von).length && feinde.some(e => abstand(e.c, e.r, von[0], von[1]) <= (waffeFern(e)?.rw || 1))) out.push({ wert: 1.6 }); break;
     case 'naehen': for (const t of zl.liste) out.push({ ziel: t, wert: t.nieder ? 9 : Math.min(5, t.max - t.leben) * 0.8 }); break;
+    case 'erste_hilfe': for (const t of zl.liste) { const w = Math.min(2, t.max - t.leben) * 0.8 + (g.hatZustand(t) ? 1.4 : 0); if (w > 1.2) out.push({ ziel: t, wert: w }); } break;
+    case 'schutzwort': for (const t of zl.liste) if (feinde.some(e => abstand(e.c, e.r, t.c, t.r) <= 2)) out.push({ ziel: t, wert: 1.2 + zielWert(t) * 0.4 + (t.leben <= t.max / 2 ? 1 : 0) }); break;
     case 'antreiben': for (const t of zl.liste) out.push({ ziel: t, wert: 3.5 + zielWert(t) }); break;
-    case 'pfaenden': for (const t of zl.liste) if (t.faehigkeitFrei) out.push({ ziel: t, wert: 1.5 + zielWert(t) }); break;
+    case 'pfaenden': case 'fluch': for (const t of zl.liste) if (!t.gebannt && !t.z.fluch && !t.z.schutz) out.push({ ziel: t, wert: 1.2 + zielWert(t) * 0.8 }); break;
     case 'saugen': for (const t of zl.liste) out.push({ ziel: t, wert: 4 + (t.leben <= (fa.wert || 4) ? 6 : 0) }); break;
+    case 'entfesselt': for (const t of zl.liste) { let w = trefferWert(t, fa.wert || 5); for (const x of g.figuren) if (x !== f && x !== t && !x.nieder && x.c >= 0 && abstand(x.c, x.r, t.c, t.r) === 1) w += trefferWert(x, 2); out.push({ ziel: t, wert: w }); } break;
+    case 'grundformel': for (const t of zl.liste) { const p = chance(f.buff.alle - (f.z.fluch ? 1 : 0), f.w.wille - 2); out.push({ ziel: t, wert: p * trefferWert(t, fa.wert || 2) }); } break;
+    case 'strahl': for (const [c, r] of zl.liste) { let w = 0; for (const [x, y] of g.strahlFelder(von, [c, r])) { const t = g.figurAuf(x, y); if (t && t !== f) w += trefferWert(t, fa.wert || 3); } if (w > 3) out.push({ ziel: [c, r], wert: w }); } break;
     case 'flaeche_brand': for (const [c, r] of zl.liste) { const w = flaecheWert(c, r, 3, false); if (w > 2) out.push({ ziel: [c, r], wert: w + 1 }); } break;
     case 'gas_feld': for (const [c, r] of zl.liste) { const w = flaecheWert(c, r, 3, true); if (w > 2) out.push({ ziel: [c, r], wert: w }); } break;
-    case 'mauer': break;
-    case 'attacke': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', [t.c, t.r], { wuerfel: 1 }) + 0.5 }); break;
-    case 'durchschlag': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von, { ohneRuestung: true, schaden: fa.bonus || 0 }) + 0.3 }); break;
-    case 'amputation': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von, { schaden: 2 }) + 0.3 }); break;
-    case 'hieb_plus': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von, { wuerfel: 1, schaden: 1 }) + 0.2 }); break;
-    case 'doppel': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von) * 1.8 }); break;
-    case 'blutung_hieb': case 'stoss': case 'stehlen': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von) + 1.2 }); break;
-    case 'schuss_gezielt': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von, { wuerfel: 1, schaden: 2 }) + 0.3 }); break;
-    case 'schuss_nah': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von, { wuerfel: 2 }) + 0.3 }); break;
-    case 'nieten': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von) + 0.8 }); break;
+    case 'attacke': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', [t.c, t.r], { wuerfel: 1, wut }) + 0.5 }); break;
+    case 'schattenschritt': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', [t.c, t.r], { hinterhalt: true }) + 0.6 }); break;
+    case 'durchschlag': nah({ ohneRuestung: true, schaden: fa.bonus || 0, plus: 0.3 }); break;
+    case 'amputation': nah({ schaden: 2, plus: 0.3 }); break;
+    case 'hieb_plus': nah({ wuerfel: 1, schaden: 1, plus: 0.2 }); break;
+    case 'doppel': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von, { wut: false }) * 1.8 }); break;
+    case 'stoss': nah({ schaden: fa.bonus || 0, plus: 1.2 }); break;
+    case 'blutung_hieb': case 'stehlen': nah({ plus: 1.2 }); break;
+    case 'schuss_gezielt': fern({ wuerfel: 1, schaden: fa.schaden ?? 1, plus: 0.3 }); break;
+    case 'schuss_nah': fern({ wuerfel: 2, plus: 0.3 }); break;
+    case 'nieten': fern({ plus: 0.8 }); break;
+    case 'feuer_frei': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von, { wuerfel: -1 }) * 1.9 }); break;
     case 'flaeche_fern': for (const t of zl.liste) { let w = 0; for (const e of [t, ...feinde.filter(e => e !== t && abstand(e.c, e.r, t.c, t.r) === 1)]) w += angriffsWert(g, f, e, 'fern', von, { wuerfel: -1 }); out.push({ ziel: t, wert: w }); } break;
   }
-  return out.map(p => ({ ...p, art: 'faehigkeit' }));
+  return out;
 }
 
 function hilfsPlaene(g, f, von) {
@@ -154,9 +210,9 @@ export function planen(g, f, { darfLaufen = true, darfAktion = true } = {}) {
     plaene.push({ wert: basis, feld: von, aktion: null });
     if (!darfAktion) continue;
     const gelaufen = w.weg.length - 1;
-    for (const t of g.nahZiele(f, von)) plaene.push({ wert: basis + angriffsWert(g, f, t, 'nah', von, { sturm: gelaufen >= 2 }), feld: von, aktion: { art: 'nah', ziel: t } });
+    for (const t of g.nahZiele(f, von)) plaene.push({ wert: basis + angriffsWert(g, f, t, 'nah', von, { sturm: gelaufen >= 2, wut: !wutSparen(f) }), feld: von, aktion: { art: 'nah', ziel: t } });
     for (const t of g.fernZiele(f, von)) plaene.push({ wert: basis + angriffsWert(g, f, t, 'fern', von), feld: von, aktion: { art: 'fern', ziel: t } });
-    if (f.faehigkeitFrei) for (const p of faehigkeitPlaene(g, f, von)) plaene.push({ wert: basis + p.wert, feld: von, aktion: p });
+    for (const p of faehigkeitPlaene(g, f, von)) plaene.push({ wert: basis + p.wert, feld: von, aktion: p });
     for (const p of hilfsPlaene(g, f, von)) plaene.push({ wert: basis + p.wert, feld: von, aktion: p });
     if (GELAENDE[g.feld(c, r).typ].deckung && !istNahkaempfer(f)) plaene.push({ wert: basis + 0.4, feld: von, aktion: { art: 'deckung' } });
   }
@@ -194,9 +250,9 @@ export function kiZug(g, team) {
   if (g.aktiv === f && plan.aktion && !g.ende) {
     const a = plan.aktion, z = a.ziel;
     const lebt = t => t && (Array.isArray(t) || !t.nieder);
-    if (a.art === 'nah' && lebt(z)) g.angreifenNah(f, z);
+    if (a.art === 'nah' && lebt(z)) { g.zustand.wutSparen = wutSparen(f); g.angreifenNah(f, z); }
     else if (a.art === 'fern' && lebt(z)) g.angreifenFern(f, z);
-    else if (a.art === 'faehigkeit') g.faehigkeit(f, z, { gas: 'chlor' });
+    else if (a.art === 'faehigkeit') { g.zustand.wutSparen = wutSparen(f); g.faehigkeit(f, z, { fa: a.fid, feld: a.feld, gas: 'chlor' }); }
     else if (a.art === 'hilfs') g.hilfsmittel(f, z);
     else if (a.art === 'deckung') g.inDeckungGehen(f);
     else if (a.art === 'rennen' && z) g.bewegen(f, z[0], z[1], true);

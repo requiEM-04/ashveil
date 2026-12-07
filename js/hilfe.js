@@ -1,7 +1,7 @@
 // Erklärungen im Gefecht: was ein Feld bewirkt, was ein Zug kann, und die Hinweise, die beim ersten Mal erscheinen.
 // Alles kurz: ein Titel und wenige knappe Punkte statt Fließtext.
-import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.10.0';
-import { AUSRUESTUNG } from './welt.js?v=2.10.0';
+import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.11.0';
+import { AUSRUESTUNG } from './welt.js?v=2.11.0';
 
 // ---------- Felder ----------
 const GELAENDE_PUNKTE = {
@@ -60,16 +60,27 @@ export function feldKurz(g, c, r) {
 
 // ---------- Züge ----------
 // Text für einen Aktionsknopf: was er macht und, wenn er gerade nicht geht, warum
-export function aktionInfo(g, f, id) {
+// Was eine Fähigkeit kostet, kurz: „1 Kraft“, „3 Wut“, „frei“
+export function kostenText(fa) { return !fa ? '' : fa.wut ? `${fa.wut} Wut` : fa.grund || !fa.kraft ? 'ohne Kraft' : `${fa.kraft} Kraft`; }
+// Warum eine Fähigkeit gerade nicht geht (leer, wenn sie geht)
+export function faehGrund(g, f, fa) {
+  if (!fa) return 'Keine Fähigkeit.';
+  if (f.gebannt && !fa.grund && fa.id !== 'sig') return 'Gebannt: nur noch die eigene Fähigkeit.';
+  if (!g.kosten(f, fa)) return fa.wut ? `Braucht ${fa.wut} Wut, hat ${f.wut || 0}.` : `Braucht ${fa.kraft} Kraft, hat noch ${f.kraft}.`;
+  if (g.aktiv === f && !g.aktionFrei(f)) return 'Die Aktion ist schon verbraucht.';
+  if (g.aktiv === f && !g.kannFaehigkeit(f, fa)) return 'Gerade kein passendes Ziel.';
+  return '';
+}
+export function aktionInfo(g, f, id, faWahl = null) {
   const z = g.zustand || {}, bew = g.bewegung(f), nah = waffeNah(f), fern = waffeFern(f);
   const vz = v => (v >= 0 ? '+' : '−') + Math.abs(v);
-  const fa = f.def.faehigkeit, hilfs = AUSRUESTUNG[f.ausr.hilfs];
+  const fa = faWahl || g.faehListe(f).find(x => g.kannFaehigkeit(f, x)) || f.faeh?.[0], hilfs = AUSRUESTUNG[f.ausr.hilfs];
   switch (id) {
     case 'bewegen': return { text: `Bis zu ${bew} Felder weit. Danach bleibt die Aktion frei.${f.unter === 'grenzritter' ? ' Grenzritter lösen sich ohne Hieb aus dem Nahkampf.' : ''}`, grund: z.bewegt ? (z.gerannt ? 'Die Figur ist schon gerannt.' : 'Die Figur ist schon gelaufen.') : '' };
     case 'rennen': return { text: `Bis zu ${g.rennWeite(f)} Felder weit, und aus dem Nahkampf ohne Hieb. Geht nur als erster Zug und beendet ihn.`, grund: z.bewegt || z.aktion ? 'Nur als erster und einziger Zug der Figur.' : '' };
     case 'nah': return { text: `Angriff auf einen Gegner direkt neben dir: 2W6 ${vz(f.w.nah)}, nötig 7. ${nah.name}, ${nah.schaden ?? 2} Schaden. Nach mindestens 2 Feldern Laufen: Sturmangriff mit einem Bonuswürfel.`, grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.nahZiele(f).length ? 'Kein Gegner direkt neben dir.' : '' };
     case 'fern': return { text: fern ? `Schuss auf einen Gegner in Sicht und bis ${fern.rw} Felder weit: 2W6 ${vz(f.w.fern)}, nötig 7. ${fern.name}, ${fern.schaden ?? 2} Schaden. Deckung gibt einen Strafwürfel.` : 'Diese Figur hat keine Schusswaffe.', grund: !fern ? 'Keine Schusswaffe.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.fernZiele(f).length ? 'Kein Gegner in Sicht und Reichweite.' : '' };
-    case 'faehigkeit': return { text: `${fa.name}: ${fa.text} Einmal pro Kampf.`, grund: !f.faehigkeitFrei ? 'Schon eingesetzt.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.kannFaehigkeit(f) ? 'Gerade kein passendes Ziel.' : '' };
+    case 'faehigkeit': return { text: fa ? `${fa.name} (${kostenText(fa)}): ${fa.text} Kraft: noch ${f.kraft} von ${f.kraftMax} für dieses Gefecht.` : '', grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.kannFaehigkeit(f) ? (fa ? faehGrund(g, f, fa) || 'Gerade keine Fähigkeit möglich.' : 'Keine Fähigkeit.') : '' };
     case 'hilfs': return { text: hilfs ? `${hilfs.name}: ${hilfs.text || ''} Einmal pro Kampf.` : 'Diese Figur trägt kein Hilfsmittel.', grund: !hilfs ? 'Kein Hilfsmittel dabei.' : !f.hilfsFrei ? 'Schon verbraucht.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.kannHilfs(f) ? 'Gerade kein passendes Ziel.' : '' };
     case 'deckung': return { text: 'Ducken: Bis die Figur wieder dran ist, würfelt jeder, der auf sie schießt, mit einem Strafwürfel. Kostet die Aktion.', grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : '' };
     case 'fertig': return { text: 'Die Figur ist für diese Runde fertig, der Gegner ist dran.', grund: '' };
@@ -87,7 +98,15 @@ export function zustaende(f) {
   for (const [k, [t, tipp]] of Object.entries(Z)) if (f.z[k]) z.push({ t, tipp });
   if (f.z.glimmen) z.push({ t: 'glimmt', tipp: 'Zu Beginn der Aktivierung 1 Schaden' });
   if (f.z.deckung) z.push({ t: 'in Deckung', tipp: 'Wer auf sie schießt, würfelt mit einem Strafwürfel', gut: true });
-  if (f.z.wall) z.push({ t: 'Bajonettwall', tipp: 'Nahkampf gegen sie mit einem Strafwürfel, +1 Rüstung', gut: true });
+  if (f.z.wall) z.push({ t: 'Schildwall', tipp: 'Nahkampf gegen sie mit einem Strafwürfel, +1 Rüstung', gut: true });
+  if (f.z.schutz) z.push({ t: 'Schutzwort', tipp: '+1 Rüstung und gegen Kontrolle gefeit, bis der Heiler wieder dran ist', gut: true });
+  if (f.z.unbeugsam) z.push({ t: 'unbeugsam', tipp: 'Fällt bis zur nächsten Aktivierung nicht unter 1 Leben', gut: true });
+  if (f.z.verborgen) z.push({ t: 'verborgen', tipp: 'Nur aus höchstens 2 Feldern angreifbar. Der nächste Angriff ist ein Hinterhalt.', gut: true });
+  if (f.z.pakt) z.push({ t: 'Pakt', tipp: 'Fähigkeiten kosten bis Rundenende keine Kraft, jede gibt 1 Verderbnis', gut: true });
+  if (f.z.markiert) z.push({ t: 'markiert', tipp: 'Die Gegner schießen bis Rundenende mit +1 Würfel auf sie' });
+  if (f.z.fluch) z.push({ t: 'verflucht', tipp: `Würfelt noch ${f.z.fluch} Aktivierungen mit −1 auf alles` });
+  if (f.z.gefordert) z.push({ t: 'herausgefordert', tipp: 'Muss bei der nächsten Aktivierung den Herausforderer angreifen oder auf ihn zugehen' });
+  if (f.gebannt) z.push({ t: 'gebannt', tipp: 'Kann in diesem Gefecht nur noch die eigene Fähigkeit nutzen' });
   if (f.buff.alle || f.buff.nah || f.buff.fern || f.buff.bew) z.push({ t: 'gestärkt', tipp: 'Bonus bis Rundenende', gut: true });
   if (f.kristalle) z.push({ t: `${f.kristalle} ${f.kristalle === 1 ? 'Kiste' : 'Kisten'}`, tipp: 'Lässt sie fallen, wenn sie niedergestreckt wird', gut: true });
   if (f.aktiviert) z.push({ t: 'war schon dran', tipp: 'Kommt erst nächste Runde wieder', gut: true });
@@ -139,15 +158,21 @@ export function hinweiseFuer(g, anlass, { touch = false } = {}) {
 export const nahbei = (a, b) => abstand(a.c, a.r, b.c, b.r) <= 1;
 
 // Wen trifft eine Fähigkeit ohne Ziel? Für die Vorschau, bevor man sie einsetzt: Liste von [Markierung, c, r]
-export function wirkungsVorschau(g, f) {
-  const fa = f.def.faehigkeit, mark = [], freunde = [f, ...g.freunde(f)], feinde = g.feinde(f).filter(x => !x.nieder);
+export function wirkungsVorschau(g, f, fa = f.faeh?.[0]) {
+  const mark = [], freunde = [f, ...g.freunde(f)], feinde = g.feinde(f).filter(x => !x.nieder);
+  if (!fa) return mark;
   const im = (x, rad) => abstand(x.c, x.r, f.c, f.r) <= rad;
   switch (fa.art) {
     case 'befehl_fern': for (const x of freunde) if (im(x, 3)) mark.push(['freund', x.c, x.r]); break;
     case 'befehl_marsch': for (const x of freunde) mark.push(['freund', x.c, x.r]); break;
     case 'segen': for (const x of freunde) if (im(x, 2)) mark.push(['freund', x.c, x.r]); break;
-    case 'wall': case 'selbstheilung': mark.push(['freund', f.c, f.r]); break;
-    case 'wirbel': for (const x of feinde) if (im(x, 1)) mark.push(['nah', x.c, x.r]); break;
+    case 'wall': case 'selbstheilung': case 'unbeugsam': case 'verbergen': case 'pakt': case 'geisseln': mark.push(['freund', f.c, f.r]); break;
+    case 'sammeln': for (const x of freunde) if (im(x, 2)) mark.push(['freund', x.c, x.r]); break;
+    case 'choral': for (const x of freunde) mark.push(['freund', x.c, x.r]); break;
+    case 'prozession': for (const x of freunde) if (x !== f && im(x, 2)) mark.push(['freund', x.c, x.r]); break;
+    case 'reliquie': for (const x of feinde) if (im(x, 3)) mark.push(['nah', x.c, x.r]); break;
+    case 'letzte_weihe': for (const x of feinde) if (im(x, 3) && x.ober === 'haeretiker') mark.push(['nah', x.c, x.r]); break;
+    case 'wirbel': case 'wirbelhieb': for (const x of feinde) if (im(x, 1)) mark.push(['nah', x.c, x.r]); break;
     case 'bruellen': for (const x of feinde) if (im(x, 2)) mark.push(['nah', x.c, x.r]); break;
     case 'gas_um': for (let r = 0; r < g.felder.length; r++) for (let c = 0; c < g.felder[r].length; c++) if (abstand(c, r, f.c, f.r) === 1 && g.felder[r][c].typ !== 'wand') mark.push(['flaeche', c, r]); break;
   }

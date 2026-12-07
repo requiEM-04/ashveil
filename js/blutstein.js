@@ -1,6 +1,6 @@
 // Blutstein als echtes 3D-Stück: facettierte Kristalle mit innerem Glühen, Herzschlag-Puls, langsam drehend.
 // Ein eigener kleiner Renderer, der nur lebt, solange der Moment zu sehen ist (weg() gibt alles frei).
-import * as T from '../vendor/drei.js?v=2.10.0';
+import * as T from '../vendor/drei.js?v=2.11.0';
 
 // Sechskantiger Kristall mit Spitze, als Drehkörper
 function kristall(r0, hoch, spitze) {

@@ -1,11 +1,12 @@
 // Regelbuch: Reiter links, rechts die Regeln in Abschnitten, dazu Beispielkämpfe auf dem Hexfeld,
 // die langsam ablaufen und zeigen, wie eine Regel wirkt. Die Kämpfe rechnet die echte Regelmaschine (regelbuch-szenen.js).
-import { GELAENDE, ZIEL, chance } from './regeln.js?v=2.10.0';
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON } from './welt.js?v=2.10.0';
-import { SZENEN, szeneSeed, szeneSpielen, szeneBauen } from './regelbuch-szenen.js?v=2.10.0';
-import { portraet } from './zeichnen.js?v=2.10.0';
-import { Wuerfelbrett } from './wuerfel.js?v=2.10.0';
-import { dialogAuf, esc, icon } from './oberflaeche.js?v=2.10.0';
+import { GELAENDE, ZIEL, chance } from './regeln.js?v=2.11.0';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON } from './welt.js?v=2.11.0';
+import { SZENEN, szeneSeed, szeneSpielen, szeneBauen } from './regelbuch-szenen.js?v=2.11.0';
+import { portraet } from './zeichnen.js?v=2.11.0';
+import { Wuerfelbrett } from './wuerfel.js?v=2.11.0';
+import { dialogAuf, esc, icon } from './oberflaeche.js?v=2.11.0';
+import { KLASSEN, KLASSEN_REIHE, RELIQUIE, QUELLE } from './klassen.js?v=2.11.0';
 
 const warte = ms => new Promise(ok => setTimeout(ok, ms));
 const kurz = name => String(name).split(' ')[0];
@@ -243,10 +244,10 @@ class Szene {
       case 'runde': {
         this.figurenEl.querySelectorAll('.rb-fig').forEach(x => x.classList.remove('war'));
         if (schnell) break;
-        const haupt = t => this.fig.some(x => x.team === t && !x.nieder && CHARAKTERE[x.id].rolle === 'hauptmann');
+        const haupt = t => this.fig.some(x => x.team === t && !x.nieder && CHARAKTERE[x.id].klasse === 'anfuehrer');
         this.banner(`Runde ${e.runde}`, 1800 * f);
         this.rechnung(`<div class="rb-zeile"><span>Initiative</span><b class="team-a">Du ${e.wurf.a}</b><b class="team-b">Gegner ${e.wurf.b}</b></div>
-          <p class="rb-klein">2W6${haupt('a') ? ', deine Seite +1 für den Hauptmann' : ''}${haupt('b') ? ', der Gegner +1 für den Hauptmann' : ''}. ${e.beginnt === 'a' ? 'Du fängst an.' : 'Der Gegner fängt an.'}</p>`);
+          <p class="rb-klein">2W6${haupt('a') ? ', deine Seite +1 für den Anführer' : ''}${haupt('b') ? ', der Gegner +1 für den Anführer' : ''}. ${e.beginnt === 'a' ? 'Du fängst an.' : 'Der Gegner fängt an.'}</p>`);
         this.amZug(e.beginnt);
         await w(2200); break;
       }
@@ -424,9 +425,9 @@ export const REITER = [
       </div>` + T('So liest du das Regelbuch', P('Links wählst du ein Thema. Bei den meisten läuft rechts ein kleiner Beispielkampf ab, Schritt für Schritt und mit echten Würfeln. Du kannst ihn anhalten, zurückspringen oder schneller laufen lassen.'), P('Hell umrandete Figuren gehören zu dir, rot umrandete zum Gegner.')) },
   { id: 'runde', titel: 'Runde und Zug', unter: 'Initiative, Laufen, Rennen', icon: 'bew', szenen: ['zug'],
     lead: 'Ein Gefecht dauert 6 Runden (bei der Bergung 8). In jeder Runde kommt jede Figur genau einmal dran.',
-    html: () => T('Initiative', P('Zu Beginn jeder Runde würfeln beide Seiten 2W6. Wer einen Hauptmann auf dem Feld hat, rechnet 1 dazu. Die höhere Seite fängt an, bei Gleichstand wird neu gewürfelt.'))
+    html: () => T('Initiative', P('Zu Beginn jeder Runde würfeln beide Seiten 2W6. Wer einen Anführer auf dem Feld hat, rechnet 1 dazu. Die höhere Seite fängt an, bei Gleichstand wird neu gewürfelt.'))
       + T('Abwechselnd', P('Wer dran ist, wählt eine eigene Figur, die in dieser Runde noch nicht dran war. Danach ist die andere Seite dran. Hat eine Seite keine Figuren mehr übrig, macht die andere ihre restlichen Züge nacheinander.'))
-      + T('Ein Zug', L('<b>Laufen</b> so weit, wie die Bewegung reicht, und danach <b>eine Aktion</b>: Nahkampf, Schießen, Fähigkeit (einmal pro Kampf), Hilfsmittel oder in Deckung gehen.', '<b>Rennen</b>: doppelt so weit wie Laufen, aber dann ist der Zug vorbei. Wer aus dem Nahkampf wegrennt, kassiert keinen Hieb.', 'Man muss nicht alles nutzen: Ein Zug kann auch nur aus Laufen oder nur aus einer Aktion bestehen.')) },
+      + T('Ein Zug', L('<b>Laufen</b> so weit, wie die Bewegung reicht, und danach <b>eine Aktion</b>: Nahkampf, Schießen, eine Fähigkeit (kostet Kraft), Hilfsmittel oder in Deckung gehen.', '<b>Rennen</b>: doppelt so weit wie Laufen, aber dann ist der Zug vorbei. Wer aus dem Nahkampf wegrennt, kassiert keinen Hieb.', 'Man muss nicht alles nutzen: Ein Zug kann auch nur aus Laufen oder nur aus einer Aktion bestehen.')) },
   { id: 'wuerfel', titel: 'Würfelproben', unter: '2W6, nötig 7', icon: 'wuerfel', widget: probeWidget,
     lead: 'Jede Probe ist gleich: zwei Würfel plus der passende Wert der Figur. Ab 7 ist sie geschafft.',
     html: () => T('Die Probe', P('Für einen Angriff zählt der Wert für Nahkampf oder Fernkampf, für eine Willensprobe der Wille. Würfel plus Wert, nötig sind <b>7</b>.'))
@@ -448,6 +449,13 @@ export const REITER = [
     html: () => T('Schaden', L('Schaden der Waffe minus Rüstung, aber immer <b>mindestens 1</b>.', 'Manche Waffen ignorieren 1 Rüstung, etwa Streitkolben, Spitzhacke und Nietbüchse.', 'Ein kritischer Treffer macht 2 Schaden mehr.'))
       + T('Niedergehen', P('Fällt eine Figur auf 0 Leben, ist sie niedergestreckt und für dieses Gefecht raus. Was danach passiert, entscheidet der Wurf nach dem Kampf.'))
       + T('Zustände', L('<b>Brand</b>: 2 Schaden zu Beginn der nächsten Züge, Rüstung hilft nicht.', '<b>Blutung</b>: 1 Schaden pro Zug für eine Weile.', '<b>Fäulnis</b>: 1 Schaden beim nächsten Zug.', '<b>Schwefel</b> (Gas): 2 Schaden für jeden, der darin steht oder durchläuft. <b>Ätzdunst</b> lässt bluten, <b>Blenddunst</b> kostet 2 Bewegung und gibt einen Strafwürfel.', '<b>Rauch</b> versperrt die Sicht.')) },
+  { id: 'klassen', titel: 'Klassen und Kraft', unter: 'Was jede Figur kann', icon: 'faehigkeit',
+    lead: 'Jede Figur gehört zu einer von acht Klassen. Die Klasse sagt, was sie kann, die Seite sagt, woher ihre Kraft kommt.',
+    html: () => T('Kraft', L('Jede Figur hat Kraft für das ganze Gefecht, im nächsten Gefecht ist sie wieder voll.', 'Fähigkeiten kosten 1 bis 3 Kraft und verbrauchen die Aktion. Grundtechniken kosten nichts.', 'Jede Figur hat ihre <b>eigene Fähigkeit</b> und eine weitere ihrer Klasse, auf Stufe 3 und 5 kommt je eine dazu.', 'Zu schwere Rüstung für die Klasse kostet 1 Kraft.'))
+      + T('Woher die Kraft kommt', `<ul class="rb-unter">${OBER_REIHE.map(o => `<li><b>${icon(QUELLE[o].icon)} ${esc(OBER[o].name)}: ${esc(QUELLE[o].kraft)}</b><span>${esc(QUELLE[o].name)}. ${esc(QUELLE[o].regel)}</span></li>`).join('')}</ul>`)
+      + T('Die acht Klassen', `<ul class="rb-unter">${KLASSEN_REIHE.map(k => KLASSEN[k]).map(kd => `<li><b>${icon(kd.icon)} ${esc(kd.name)}</b><span>${esc(kd.aufgabe)} <i>${esc(kd.kern.name)}:</i> ${esc(kd.kern.text)}</span></li>`).join('')}<li><b>${icon(RELIQUIE.icon)} ${esc(RELIQUIE.name)}</b><span>So heißt der Hexer bei Kirche und Kalifat. ${esc(RELIQUIE.aufgabe)} <i>${esc(RELIQUIE.kern.name)}:</i> ${esc(RELIQUIE.kern.text)}</span></li></ul>`)
+      + T('Kontrolle', P('Einschüchtern, Herausfordern, Fluch und Bann erlauben dem Ziel eine Willensprobe mit −1, ab Stufe 5 mit −2. Wer unter einem Schutzwort steht, ist dagegen gefeit.'))
+      + T('In der Bande', P('Höchstens zwei Figuren derselben Klasse und nur ein Anführer.')) },
   { id: 'gelaende', titel: 'Gelände', unter: 'Was jedes Feld bewirkt', icon: 'deckung', szenen: ['gelaende'],
     lead: 'Jedes Schlachtfeld hat seine Form: Gräben, Anhöhen, Mauern, Gruben. Ein Klick auf ein Feld im Gefecht erklärt es.',
     html: () => GELAENDE_TABELLE() },
@@ -458,12 +466,12 @@ export const REITER = [
       + T('Bergung', P('Nachschubkisten liegen im Schlamm. Wer über eine läuft, hebt sie auf. Wer niedergeht, lässt seine Kisten fallen. Nach 8 Runden gewinnt, wer mehr trägt, und jede geborgene Kiste bringt Taler.')) },
   { id: 'danach', titel: 'Nach dem Kampf', unter: 'Verwundung, Erfahrung', icon: 'lazarett', widget: verwundungWidget,
     lead: 'Nach jedem Gefecht wird abgerechnet: Beute, Erfahrung und was aus den Niedergestreckten wird.',
-    html: () => T('Erfahrung', L('Jede Figur, die bis zum Ende steht, bekommt 1 Erfahrung, dazu 1 für jeden Gegner, den sie niedergestreckt hat, 1 für einen Sieg und 1, wenn sie Kisten trägt.', 'Ab 2, 5, 9, 14 und 20 Erfahrung steigt sie eine Stufe auf. Jede Stufe bringt einen Aufstieg zur Wahl: +1 Nahkampf, +1 Fernkampf, +3 Leben, +1 Wille, +1 Bewegung oder +1 Rüstung.'))
+    html: () => T('Erfahrung', L('Jede Figur, die bis zum Ende steht, bekommt 1 Erfahrung, dazu 1 für jeden Gegner, den sie niedergestreckt hat, 1 für einen Sieg und 1, wenn sie Kisten trägt.', 'Ab 2, 5, 9, 14 und 20 Erfahrung steigt sie eine Stufe auf. Jede Stufe bringt einen Aufstieg zur Wahl: +1 Nahkampf, +1 Fernkampf, +3 Leben, +1 Wille, +1 Bewegung oder +1 Rüstung. Dazu 1 Leben mehr, auf Stufe 3 und 5 mehr Kraft und eine weitere Fähigkeit.'))
       + T('Verwundete', P('Verwundete kämpfen erst wieder, wenn sie für 20 Taler geheilt sind oder ein Gefecht ausgesetzt haben. Im Feldlazarett heilt alles, und eine Narbe verschwindet.')) },
   { id: 'lager', titel: 'Lager und Feldzug', unter: 'Taler, Anwerben, Ruf', icon: 'lager',
     lead: 'Zwischen den Gefechten liegt dein Lager. Am Feuer sitzt deine Bande, am Wagen wartet der Händler.',
     html: () => T('Im Lager', L('<b>Anwerben</b>: bis zu 6 Leute in der Bande, mindestens 3 und höchstens 6 ziehen ins Gefecht.', '<b>Ausrüsten</b>: Waffen, Rüstung, Kopfschutz, Zweitwaffe und Hilfsmittel kaufst du mit Talern beim Händler.', '<b>Heilen</b> kostet 20 Taler je Verwundetem.', '<b>Aufstiege</b> wählst du, sobald jemand eine Stufe erreicht.'))
-      + T('Auf der Karte', L(`${icon('gefecht')} Gefecht, Feldzeichen und Bergung: die drei Arten von Kämpfen.`, `${icon('elite')} Elite: eine starke Bande mit Hauptmann und mehr Beute.`, `${icon('haendler')} Händler: seltene Ware für Blutsteine.`, `${icon('lazarett')} Feldlazarett: Verwundungen heilen.`, `${icon('ereignis')} Ereignis: etwas im Nebel, oft mit einer Wahl.`, `${icon('boss')} Endgegner am Ende jedes Akts.`))
+      + T('Auf der Karte', L(`${icon('gefecht')} Gefecht, Feldzeichen und Bergung: die drei Arten von Kämpfen.`, `${icon('elite')} Elite: eine starke Bande mit Anführer und mehr Beute.`, `${icon('haendler')} Händler: seltene Ware für Blutsteine.`, `${icon('lazarett')} Feldlazarett: Verwundungen heilen.`, `${icon('ereignis')} Ereignis: etwas im Nebel, oft mit einer Wahl.`, `${icon('boss')} Endgegner am Ende jedes Akts.`))
       + T('Ruf und Blutsteine', P('Jedes Gefecht und jeder Feldzug bringt Ruf, auch ein verlorener. Ruf-Stufen bringen Ränge, Abzeichen und Blutsteine. Blutsteine gibt es außerdem für erfüllte Aufträge, für Elite und Endgegner und bei manchen Ereignissen.')) },
   { id: 'banden', titel: 'Banden', unter: 'Was jede Seite besonders macht', icon: 'hauptmann',
     lead: 'Jede Bande gehört zu einer der vier Seiten und hat dazu eine eigene Ausrichtung. Beides bringt eigene Regeln.',
@@ -472,7 +480,7 @@ export const REITER = [
   { id: 'steuerung', titel: 'Steuerung', unter: 'Maus und Tasten', icon: 'regler',
     lead: 'Alles geht mit der Maus, vieles schneller mit Tasten.',
     html: () => T('Maus', L('Linke Maustaste ziehen verschiebt die Karte, rechte dreht und neigt sie, das Mausrad zoomt. Mit zwei Fingern drehst und zoomst du.', 'Ein Klick auf ein Feld erklärt Gelände, Gas oder Feldzeichen. Links stehen die Werte und Züge der gewählten Figur.'))
-      + T('Tasten im Gefecht', `<dl class="rb-tasten">${[['B', 'Laufen'], ['R', 'Rennen'], ['N', 'Nahkampf'], ['S', 'Schießen'], ['F', 'Fähigkeit'], ['H', 'Hilfsmittel'], ['D', 'In Deckung gehen'], ['Leertaste', 'Zug beenden'], ['Q / E', 'Karte drehen'], ['+ / −', 'Zoomen'], ['Pfeiltasten', 'Karte schieben'], ['0', 'Ganzes Feld'], ['Esc', 'Menü']].map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl>`)
+      + T('Tasten im Gefecht', `<dl class="rb-tasten">${[['B', 'Laufen'], ['R', 'Rennen'], ['N', 'Nahkampf'], ['S', 'Schießen'], ['F', 'Fähigkeit'], ['1 bis 9', 'Fähigkeit wählen'], ['H', 'Hilfsmittel'], ['D', 'In Deckung gehen'], ['Leertaste', 'Zug beenden'], ['Q / E', 'Karte drehen'], ['+ / −', 'Zoomen'], ['Pfeiltasten', 'Karte schieben'], ['0', 'Ganzes Feld'], ['Esc', 'Menü']].map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl>`)
       + T('Im Menü', `<dl class="rb-tasten">${[['N', 'Neuer Feldzug'], ['K', 'Weltkarte'], ['R', 'Regeln'], ['P', 'Profil']].map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl>`) },
 ];
 const SZENEN_NAME = Object.fromEntries(Object.entries(SZENEN).map(([k, v]) => [k, v.titel]));

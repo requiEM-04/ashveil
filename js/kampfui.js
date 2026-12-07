@@ -1,12 +1,13 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.10.0';
-import { kiZug } from './ki.js?v=2.10.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.10.0';
-import { bandeErzeugen } from './feldzug.js?v=2.10.0';
-import { portraet } from './zeichnen.js?v=2.10.0';
-import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.10.0';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.10.0';
-import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.10.0';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.11.0';
+import { kiZug } from './ki.js?v=2.11.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.11.0';
+import { bandeErzeugen } from './feldzug.js?v=2.11.0';
+import { portraet } from './zeichnen.js?v=2.11.0';
+import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.11.0';
+import { QUELLE as KRAFT_QUELLE } from './klassen.js?v=2.11.0';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.11.0';
+import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.11.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -15,6 +16,15 @@ export function init(c) { ctx = c; bedienungBauen(); }
 let g = null, demo = false, onEnde = null, idx = 0, warteBis = 0, kiBis = 0, endeBis = 0, endeGemeldet = false;
 let modus = null, auswahl = null, hoverHex = null, hoverFig = null, bestaetigen = null, gasWahl = 'chlor', zuletztGesichert = -1;
 let feldWahl = null, hinweise = [], hinweisGesamt = 0, faehigkeitOffen = false;
+// Gewählte Fähigkeit (id) und beim Vorrücken der schon gewählte Verbündete
+let faWahl = null, faFigur = null;
+// Die Fähigkeit, um die es gerade geht: die gewählte, wenn sie geht, sonst die erste, die geht
+function aktFa(f) {
+  const liste = g.faehListe(f), w = faWahl && liste.find(x => x.id === faWahl);
+  if (w && g.kannFaehigkeit(f, w)) return w;
+  return liste.find(x => g.kannFaehigkeit(f, x)) || w || liste[0] || null;
+}
+const faZiele = f => g.faehigkeitZiele(f, undefined, aktFa(f));
 const SPIELER = 'a';
 let automatisch = false; // nur für Tests: die eigene Seite spielt die KI
 export function autoSpiel(an) { automatisch = an; }
@@ -42,7 +52,7 @@ export function starten(gefecht, { onEnde: fertig, istDemo = false } = {}) {
 }
 export function neuesGefecht(z, uids) {
   const kn = z.knoten;
-  const bandeA = { unter: z.unter, name: UNTER[z.unter].name, mitglieder: z.bande.filter(m => uids.includes(m.uid)).map(m => ({ uid: m.uid, id: m.id, name: m.name, ausr: { ...m.ausr }, stufen: { ...m.stufen }, narben: { ...m.narben } })) };
+  const bandeA = { unter: z.unter, name: UNTER[z.unter].name, mitglieder: z.bande.filter(m => uids.includes(m.uid)).map(m => ({ uid: m.uid, id: m.id, name: m.name, ausr: { ...m.ausr }, stufen: { ...m.stufen }, narben: { ...m.narben }, stufe: m.stufe || 1, talente: [...(m.talente || [])] })) };
   const neu = new Gefecht({ seed: kn.seed, mission: kn.art === 'bergung' ? 'bergung' : kn.art === 'feldzeichen' ? 'stellung' : 'front', bandeA, bandeB: kn.gegner, karte: kn.karte });
   neu.autoAufstellen('a'); neu.autoAufstellen('b');
   return neu;
@@ -131,10 +141,17 @@ function sichtVon() {
     if (g.aktionFrei(f) && (modus === 'bewegen' || modus === 'aktion' || modus === 'fern')) for (const z of g.fernZiele(f)) if (abstand(z.c, z.r, f.c, f.r) > 1 || modus === 'fern') mark.push(['fern', z.c, z.r]);
     // Schießen gewählt: wie weit die Waffe reicht, und wer zwar nah genug, aber verdeckt ist
     if (modus === 'fern' && g.aktionFrei(f)) mark.push(...reichweite(f));
-    if (modus === 'faehigkeit' || modus === 'hilfs') {
-      const zl = modus === 'faehigkeit' ? g.faehigkeitZiele(f) : g.hilfsZiele(f);
+    const fa = modus === 'faehigkeit' ? aktFa(f) : null;
+    if (fa?.zweit === 'feld' && faFigur != null) {
+      // Vorrücken, zweiter Schritt: wohin der Verbündete läuft
+      const t = g.figuren[faFigur], wege = g.wege(t, 2);
+      mark.push(['freund', t.c, t.r]);
+      for (const [c, r] of g.zweitZiele(f, fa, t)) mark.push(['erreichbar', c, r]);
+      if (hoverHex) { const w = wege.get(hoverHex.c + ',' + hoverHex.r); if (w) for (const [c, r] of w.weg.slice(1)) mark.push(['pfad', c, r]); }
+    } else if (modus === 'faehigkeit' || modus === 'hilfs') {
+      const zl = modus === 'faehigkeit' ? faZiele(f) : g.hilfsZiele(f);
       if (zl.typ === 'figur') for (const z of zl.liste) mark.push([z.team === f.team ? 'freund' : 'nah', z.c, z.r]);
-      if (zl.typ === 'keins' && modus === 'faehigkeit') mark.push(...wirkungsVorschau(g, f));
+      if (zl.typ === 'keins' && modus === 'faehigkeit') mark.push(...wirkungsVorschau(g, f, fa));
       if (zl.typ === 'feld') {
         for (const [c, r] of zl.liste) mark.push(['feld', c, r]);
         if (hoverHex && zl.liste.some(([c, r]) => c === hoverHex.c && r === hoverHex.r)) for (const [c, r] of flaecheVon(f, hoverHex)) mark.push(['flaeche', c, r]);
@@ -173,8 +190,11 @@ function angriffsLinien(f) {
   return liste;
 }
 function flaecheVon(f, h) {
-  const art = modus === 'faehigkeit' ? f.def.faehigkeit.art : AUSRUESTUNG[f.ausr.hilfs]?.art;
+  const art = modus === 'faehigkeit' ? aktFa(f)?.art : AUSRUESTUNG[f.ausr.hilfs]?.art;
   if (art === 'mauer') return [[h.c, h.r]];
+  if (art === 'strahl') return g.strahlFelder([f.c, f.r], [h.c, h.r]);
+  if (art === 'barriere') return g.barriereFelder([f.c, f.r], [h.c, h.r]);
+  if (art === 'banner') { const out = []; for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) if (abstand(c, r, h.c, h.r) <= 2) out.push([c, r]); return out; }
   return [[h.c, h.r], ...nachbarn(h.c, h.r)];
 }
 const laeuftNoch = () => !g || idx < g.ereignisse.length || performance.now() / 1000 < warteBis;
@@ -227,7 +247,11 @@ function naechsterSchritt() {
     rennen: `Rennen: Wähle ein Feld, bis ${g.rennWeite(f)} weit. Danach ist der Zug der Figur vorbei.`,
     nah: 'Nahkampf: Wähle einen rot markierten Gegner direkt neben dir.',
     fern: 'Schießen: Wähle einen orange markierten Gegner. Hell ist, wohin die Waffe reicht, grau umrandet ist, wer verdeckt steht.',
-    faehigkeit: `${titel(f.def.faehigkeit.name)} ${f.def.faehigkeit.text}${g.faehigkeitZiele(f).typ === 'keins' ? ` Nochmal F drücken oder den Knopf, um sie einzusetzen.` : ''}`,
+    faehigkeit: (() => {
+      const fa = aktFa(f); if (!fa) return 'Keine Fähigkeit.';
+      if (fa.zweit === 'feld') return faFigur == null ? `${titel(fa.name)} Wähle einen grün markierten Verbündeten.` : `${titel(fa.name)} Wähle, wohin ${g.figuren[faFigur].name} läuft.`;
+      return `${titel(fa.name)} (${kostenText(fa)}) ${fa.text}${faZiele(f).typ === 'keins' ? ` Nochmal F drücken oder den Knopf, um sie einzusetzen.` : ''}`;
+    })(),
     hilfs: `${AUSRUESTUNG[f.ausr.hilfs]?.name}: ${AUSRUESTUNG[f.ausr.hilfs]?.text || ''}${g.hilfsZiele(f).typ === 'keins' ? ` Nochmal H drücken oder den Knopf, um es einzusetzen.` : ''}`,
   }[modus];
   if (fest) return { text: fest, schritte };
@@ -260,14 +284,21 @@ function aktionenMalen() {
     bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: frei && g.nahZiele(f).length > 0, fern: frei && g.fernZiele(f).length > 0,
     faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: frei, fertig: true,
   };
-  const gasKnoepfe = modus === 'faehigkeit' && (f.def.faehigkeit.wahl || (f.unter === 'baphomet' && f.def.faehigkeit.art.startsWith('gas')))
+  const fa = modus === 'faehigkeit' ? aktFa(f) : null;
+  // Fähigkeit gewählt: darunter jede Fähigkeit als Knopf mit ihrem Preis (Ziffern 1 bis 9)
+  const faKnoepfe = fa ? `<span class="segment fa-wahl">${g.faehListe(f).map((x, i) => {
+    const ok = g.kannFaehigkeit(f, x), grund = ok ? '' : faehGrund(g, f, x);
+    return `<button data-fa="${x.id}" class="${x.id === fa.id ? 'an' : ''}" ${ok ? '' : 'disabled'} title="${esc(`${x.name} (${kostenText(x)}): ${x.text}${grund ? ' ' + grund : ''}`)}">${istTouch() ? '' : `<kbd>${i + 1}</kbd>`}${esc(x.name)}<small>${esc(kostenText(x))}</small></button>`;
+  }).join('')}</span>` : '';
+  const gasKnoepfe = fa && (fa.wahl || (f.unter === 'baphomet' && fa.art.startsWith('gas')))
     ? `<span class="segment" style="margin-left:6px">${Object.entries(GAS).map(([k, v]) => `<button data-gas="${k}" class="${gasWahl === k ? 'an' : ''}">${esc(v.name)}</button>`).join('')}</span>` : '';
   box.innerHTML = AKTIONEN.map(([id, name, ic, taste]) => {
     const info = aktionInfo(g, f, id), tipp = `<span class="aktion-tipp" role="tooltip"><b>${esc(name)}</b>${istTouch() ? '' : ` <kbd>${taste === '␣' ? 'Leertaste' : taste}</kbd>`}<span>${esc(info.text)}</span>${!geht[id] && info.grund ? `<em>${esc(info.grund)}</em>` : ''}</span>`;
     return `<button class="aktion${modus === id ? ' an' : ''}${id === 'fertig' ? ' fertig' : ''}${rat === id && geht[id] ? ' empfohlen' : ''}" data-aktion="${id}" ${geht[id] ? '' : 'disabled'} aria-label="${esc(name)}">${icon(ic)}<span>${esc(name)}</span>${istTouch() || taste === '␣' ? '' : `<kbd>${taste}</kbd>`}${tipp}</button>`;
-  }).join('') + gasKnoepfe;
+  }).join('') + faKnoepfe + gasKnoepfe;
   box.querySelectorAll('[data-aktion]').forEach(b => b.onclick = () => aktion(b.dataset.aktion));
   box.querySelectorAll('[data-gas]').forEach(b => b.onclick = () => { gasWahl = b.dataset.gas; aktionenMalen(); });
+  box.querySelectorAll('[data-fa]').forEach(b => b.onclick = () => aktion('faeh:' + b.dataset.fa));
 }
 function aktion(id) {
   const f = g?.aktiv;
@@ -275,8 +306,19 @@ function aktion(id) {
   bestaetigen = null;
   if (id === 'fertig') { g.beenden(f); modus = null; auswahl = null; hudMalen(); return; }
   if (id === 'deckung') { if (g.inDeckungGehen(f)) { modus = null; hudMalen(); } return; }
+  // Eine bestimmte Fähigkeit (aus der Leiste oder der Infotafel): wählen, beim zweiten Druck ohne Ziel einsetzen
+  if (id.startsWith('faeh:')) {
+    const neu = id.slice(5), x = g.faehListe(f).find(y => y.id === neu);
+    if (!x || !g.kannFaehigkeit(f, x)) return;
+    const nochmal = modus === 'faehigkeit' && aktFa(f)?.id === neu;
+    faWahl = neu; faFigur = null;
+    if (nochmal && g.faehigkeitZiele(f, undefined, x).typ === 'keins') { g.faehigkeit(f, null, { fa: neu, gas: gasWahl }); modus = null; }
+    else modus = 'faehigkeit';
+    hudMalen(); return;
+  }
+  faFigur = null;
   // Ohne Ziel: Der erste Druck zeigt, was passiert, der zweite setzt es ein
-  if (id === 'faehigkeit' && g.faehigkeitZiele(f).typ === 'keins' && modus === 'faehigkeit') { if (g.kannFaehigkeit(f)) { g.faehigkeit(f, null, { gas: gasWahl }); modus = null; hudMalen(); } return; }
+  if (id === 'faehigkeit' && modus === 'faehigkeit' && faZiele(f).typ === 'keins') { const fa = aktFa(f); if (g.kannFaehigkeit(f, fa)) { g.faehigkeit(f, null, { fa: fa.id, gas: gasWahl }); modus = null; hudMalen(); } return; }
   if (id === 'hilfs' && g.hilfsZiele(f).typ === 'keins' && modus === 'hilfs') { if (g.kannHilfs(f)) { g.hilfsmittel(f, null); modus = null; hudMalen(); } return; }
   modus = modus === id ? (g.zustand.bewegt ? 'aktion' : 'bewegen') : id;
   hudMalen();
@@ -297,10 +339,11 @@ function infoMalen() {
   const werte = WERTE.map(([k, ic, lang]) => `<span class="fi-wert" title="${esc(lang)}">${icon(ic)}<b>${wv(k, f.w[k])}</b></span>`).join('');
   const zst = zustaende(f).map(z => `<span class="${z.gut ? 'gut' : ''}" title="${esc(z.tipp)}">${esc(z.t)}</span>`).join('');
   // Züge der Figur
-  const nah = waffeNah(f), fern = waffeFern(f), fa = f.def.faehigkeit, hilfs = AUSRUESTUNG[f.ausr.hilfs], z = dran ? g.zustand : null;
+  const nah = waffeNah(f), fern = waffeFern(f), hilfs = AUSRUESTUNG[f.ausr.hilfs], z = dran ? g.zustand : null;
   const geht = dran ? { bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: g.aktionFrei(f) && g.nahZiele(f).length > 0, fern: g.aktionFrei(f) && g.fernZiele(f).length > 0, faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: g.aktionFrei(f) } : null;
-  const zug = (id, ic, name, werte, text = '', zusatz = '') => {
-    const info = aktionInfo(g, f, id), kann = !geht || geht[id], offen = offenSet.has(id);
+  const zug = (id, ic, name, werte, text = '', zusatz = '', fa = null) => {
+    const info = fa ? { text: `${fa.name} (${kostenText(fa)}): ${fa.text}`, grund: faehGrund(g, f, fa) } : aktionInfo(g, f, id);
+    const kann = !geht || (fa ? !info.grund : geht[id]), offen = offenSet.has(id);
     return `<li class="fi-zug${kann ? '' : ' weg'}${dran && kann ? ' wählbar' : ''}${modus === id && dran ? ' an' : ''}" ${dran && kann ? `data-aktion="${id}"` : ''} title="${esc(info.text + (!kann && info.grund ? ' ' + info.grund : ''))}">
       ${icon(ic)}<span class="fi-name">${esc(name)}${zusatz}</span><span class="fi-zahl">${werte}</span>
       ${text ? `<p class="fi-text${offen ? ' offen' : ''}" data-offen="${id}">${esc(text)}</p>` : ''}</li>`;
@@ -310,14 +353,14 @@ function infoMalen() {
     zug('rennen', 'rennen', 'Rennen', `${g.rennWeite(f)} Felder`, '', ' <small>ganzer Zug</small>'),
     zug('nah', 'nah', nah.name, `2W6${vz(f.w.nah)} · ${nah.schaden ?? 2} Schaden`),
     fern ? zug('fern', 'fern', fern.name, `2W6${vz(f.w.fern)} · ${fern.schaden ?? 2} Schaden · ${fern.rw} weit`) : '',
-    zug('faehigkeit', 'faehigkeit', fa.name, f.faehigkeitFrei ? 'bereit' : 'verbraucht', fa.text),
+    ...g.faehListe(f).map(x => zug('faeh:' + x.id, x.signatur ? 'stufe' : 'faehigkeit', x.name, kostenText(x), x.text, x.signatur ? ' <small>eigene</small>' : x.grund ? ' <small>Grundtechnik</small>' : '', x)),
     hilfs ? zug('hilfs', 'hilfs', hilfs.name, f.hilfsFrei ? 'bereit' : 'verbraucht', itemText(f.ausr.hilfs)) : '',
     zug('deckung', 'deckung', 'Deckung', 'Schützen −1 Würfel'),
   ].join('');
   // Restliche Ausrüstung als kleine Kacheln
   const teile = ['ruestung', 'kopf', 'zweit'].map(platz => { const id = f.ausr[platz], i = id && AUSRUESTUNG[id]; return i ? `<span class="fi-teil" title="${esc(itemText(id) || i.name)}">${esc(i.name)}${i.ruest ? ` <b>+${i.ruest}</b>` : ''}</span>` : ''; }).join('');
-  box.innerHTML = `<div class="fi-kopf"><canvas id="g-portraet" width="64" height="76"></canvas><div><b>${esc(f.name)}</b><span class="fi-unter">${rolleHtml(f.rolle)}${!meins ? '<span class="fi-seite">Gegner</span>' : dran ? '<span class="fi-seite dran">am Zug</span>' : ''}</span>
-      <div class="lebensbalken"><i style="width:${Math.max(0, f.leben / f.max * 100)}%"></i></div><small class="fi-leben">${icon('leben')}${Math.max(0, f.leben)} / ${f.max} Leben</small></div></div>
+  box.innerHTML = `<div class="fi-kopf"><canvas id="g-portraet" width="64" height="76"></canvas><div><b>${esc(f.name)}</b><span class="fi-unter">${klasseHtml(f.klasse, f.ober)}${!meins ? '<span class="fi-seite">Gegner</span>' : dran ? '<span class="fi-seite dran">am Zug</span>' : ''}</span>
+      <div class="lebensbalken"><i style="width:${Math.max(0, f.leben / f.max * 100)}%"></i></div><small class="fi-leben">${icon('leben')}${Math.max(0, f.leben)} / ${f.max} Leben</small>${kraftHtml(f)}</div></div>
     <div class="fi-werte">${werte}</div>
     ${zst ? `<div class="zustaende">${zst}</div>` : ''}
     <ul class="fi-zuege">${zuege}</ul>
@@ -327,10 +370,19 @@ function infoMalen() {
   portraet($('g-portraet'), f.id, f.ausr, f.unter, f.team);
 }
 
+// Kraft (je Rubrik eigenes Zeichen), Wut beim Berserker, Verderbnis beim Hexer
+function kraftHtml(f) {
+  const q = KRAFT_QUELLE[f.ober], punkte = (n, max, cls) => Array.from({ length: max }, (_, i) => `<i class="${i < n ? cls : ''}"></i>`).join('');
+  let h = `<span class="fi-kraft" title="${esc(`${q?.kraft || 'Kraft'}: ${q?.name || ''}. Fähigkeiten kosten Kraft, sie reicht für das ganze Gefecht.${q?.regel ? ' ' + q.regel : ''}`)}">${icon(q?.icon || 'faehigkeit')}<span><b>${f.kraft}</b>/${f.kraftMax} Kraft</span><span class="punkte">${punkte(f.kraft, f.kraftMax, 'voll')}</span></span>`;
+  if (f.klasse === 'berserker') h += `<span class="fi-kraft wut" title="Wut: jeder Treffer gegen ihn und jeder Niedergestreckte gibt 1. Beim Nahkampf je Wut +1 Schaden."><span>Wut <b>${f.wut || 0}</b>/${f.wutMax}</span><span class="punkte">${punkte(f.wut || 0, f.wutMax, 'wut')}</span></span>`;
+  if (f.klasse === 'hexer' && !f.reliquie) h += `<span class="fi-kraft verderbnis" title="Verderbnis: ab 3 droht er zum Gefäß zu werden.">Verderbnis <b>${f.verderbnis || 0}</b></span>`;
+  return `<div class="fi-kraefte">${h}</div>`;
+}
+
 // ---------- Verlauf: was zuletzt passiert ist, in kurzen Zeilen ----------
 let verlauf = [];
 const QUELLE = { nah: 'Nahkampf', fern: 'Schuss', draht: 'Stacheldraht', gas: 'Gas', brand: 'Feuer', blutung: 'Blutung', seuche: 'Seuche', explosion: 'Explosion' };
-const ZUSTAND_TEXT = { brand: 'brennt', blutung: 'blutet', seuche: 'hat die Seuche', genietet: 'ist festgenietet', verwirrt: 'ist eingeschüchtert', traenen: 'ist geblendet', bestohlen: 'wurde bestohlen', gepfaendet: 'wurde gepfändet' };
+const ZUSTAND_TEXT = { brand: 'brennt', blutung: 'blutet', seuche: 'hat die Seuche', genietet: 'ist festgenietet', verwirrt: 'ist eingeschüchtert', traenen: 'ist geblendet', bestohlen: 'wurde bestohlen', gepfaendet: 'ist gebannt', markiert: 'ist markiert', verborgen: 'ist verborgen', fluch: 'ist verflucht', gefordert: 'ist herausgefordert', schutz: 'steht unter einem Schutzwort', unbeugsam: 'ist unbeugsam', pakt: 'schließt einen Pakt' };
 function verlaufAus(e) {
   const F = n => g.figuren[n], name = n => F(n)?.name || '', seite = n => F(n)?.team === SPIELER ? 'du' : 'feind';
   let t = null, art = '';
@@ -344,7 +396,7 @@ function verlaufAus(e) {
     case 'faehigkeit': {
       t = `${name(e.n)}: ${e.name}${e.an != null ? ` auf ${name(e.an)}` : ''}`; art = seite(e.n);
       // Was die Fähigkeit tut, kurz einblenden, damit klar ist, was gerade passiert ist
-      const fa = F(e.n)?.def.faehigkeit;
+      const fa = F(e.n) && g.faehVon(F(e.n), e.fid);
       if (fa) toast(`${F(e.n).team === SPIELER ? '' : 'Gegner: '}${fa.name}. ${fa.text}`);
       break;
     }
@@ -525,6 +577,7 @@ function bedienungBauen() {
     if (e.target.closest?.('input, textarea')) return;
     const a = ANSICHT[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (a && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); a(); return; }
+    if (modus === 'faehigkeit' && /^[1-9]$/.test(e.key) && g.aktiv) { const x = g.faehListe(g.aktiv)[+e.key - 1]; if (x) { e.preventDefault(); aktion('faeh:' + x.id); } return; }
     const t = { b: 'bewegen', r: 'rennen', n: 'nah', s: 'fern', f: 'faehigkeit', h: 'hilfs', d: 'deckung', ' ': 'fertig' }[e.key.toLowerCase()];
     if (t) { e.preventDefault(); if (g.phase === 'aufstellen' && e.key === ' ') $('g-los')?.click(); else aktion(t); }
   });
@@ -563,7 +616,7 @@ function zielhilfe(x, y, touchZiel = null) {
       const zs = zustaende(z).map(x => x.t);
       box.innerHTML = `<canvas width="60" height="60"></canvas><div class="fk-text">
         <span class="fk-seite">${eigen ? 'Deine Bande' : esc(UNTER[z.unter]?.name || 'Gegner')}</span>
-        <b>${esc(z.name)}</b>${rolleHtml(z.rolle)}
+        <b>${esc(z.name)}</b>${klasseHtml(z.klasse, z.ober)}
         <span class="fk-leben"><i style="width:${Math.max(0, Math.min(100, z.leben / z.max * 100))}%"></i></span>
         <span class="gr">${z.leben} von ${z.max} Leben${lage ? ` · ${esc(lage)}` : ''}${zs.length ? ` · ${esc(zs.join(', '))}` : ''}</span>
         ${frei ? '<span class="gr weg">Klicken, um mit ihm zu ziehen</span>' : ''}</div>`;
@@ -621,12 +674,20 @@ function klick(x, y, touch) {
   }
   // Ziel für Fähigkeit oder Hilfsmittel
   if (modus === 'faehigkeit' || modus === 'hilfs') {
-    const zl = modus === 'faehigkeit' ? g.faehigkeitZiele(f) : g.hilfsZiele(f);
+    const fa = modus === 'faehigkeit' ? aktFa(f) : null;
+    // Vorrücken: erst den Verbündeten, dann das Feld
+    if (fa?.zweit === 'feld' && faFigur != null) {
+      const t = g.figuren[faFigur];
+      if (h && g.zweitZiele(f, fa, t).some(([c, r]) => c === h.c && r === h.r)) { if (g.faehigkeit(f, t, { fa: fa.id, feld: [h.c, h.r] })) { modus = null; faFigur = null; hudMalen(); } return fertig(); }
+      if (fig === t) { faFigur = null; hudMalen(); return fertig(); }
+    }
+    const zl = modus === 'faehigkeit' ? faZiele(f) : g.hilfsZiele(f);
     let ziel = null;
     if (zl.typ === 'figur' && fig && zl.liste.includes(fig)) ziel = fig;
     if (zl.typ === 'feld' && h && zl.liste.some(([c, r]) => c === h.c && r === h.r)) ziel = [h.c, h.r];
     if (!ziel) return fig ? zeigen(fig) : erklaeren();
-    const ok = modus === 'faehigkeit' ? g.faehigkeit(f, ziel, { gas: gasWahl }) : g.hilfsmittel(f, ziel);
+    if (fa?.zweit === 'feld') { faFigur = ziel.n; hudMalen(); return fertig(); }
+    const ok = modus === 'faehigkeit' ? g.faehigkeit(f, ziel, { fa: fa.id, gas: gasWahl }) : g.hilfsmittel(f, ziel);
     if (ok) { modus = null; hudMalen(); }
     return fertig();
   }
