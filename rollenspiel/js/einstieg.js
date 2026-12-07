@@ -10,7 +10,7 @@ const spiel = () => import('./start.js?v=n0.2');
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
   '../../vendor/gpu/drei-gpu.js?v=r187', '../../vendor/gpu/rapier.js?v=0.21.0',
-  '../../modelle/schmal/koerper/mann.glb', '../../modelle/schmal/kleidung/mann/hemd_m.glb', '../../modelle/schmal/kleidung/mann/hose_m.glb', '../../modelle/schmal/kleidung/mann/stiefel_m.glb',
+  '../../modelle/schmal/koerper/mann.glb', '../../modelle/schmal/kleidung/mann/wams2_m.glb', '../../modelle/schmal/kleidung/mann/hose2_m.glb', '../../modelle/schmal/kleidung/mann/stiefel2_m.glb', '../../modelle/schmal/kleidung/mann/guertel2_m.glb',
   '../../modelle/clips/angriffe_clips.glb', '../../modelle/clips/zauber_clips.glb', '../../modelle/clips/fernkampf_clips.glb', '../../modelle/clips/nahkampf_clips.glb', '../../modelle/clips/bewegung_clips.glb',
   '../../modelle/waffen/schwert.glb', '../../modelle/waffen/dampfhammer.glb', '../../modelle/waffen/pistole.glb', '../../modelle/waffen/muskete.glb', '../../modelle/waffen/zauberbuch.glb',
 ];

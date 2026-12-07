@@ -8,15 +8,15 @@ import { W } from './werte.js?v=n0.2';
 import { FussIK } from './fuss_ik.js?v=n0.2';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
-// Kleidung: Standard ist der erste Satz. Der zweite Satz aus Blender (Farb- und Normalkarten) zur Probe mit ?kleidung=v2
-// (Wams) oder ?kleidung=v2hemd (Hemd); als Oberteil immer nur eins von beiden.
+// Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
+// oder ?kleidung=v1 (erster Satz ohne Karten). Als Oberteil immer nur Wams oder Hemd, nie beides.
 const KLEIDUNG_SAETZE = {
   v1: ['hemd', 'hose', 'stiefel'],
   v2: ['wams2', 'hose2', 'stiefel2', 'guertel2'],
   v2hemd: ['hemd2', 'hose2', 'stiefel2', 'guertel2'],
 };
 const KLEIDUNG_WAHL = new URLSearchParams(location.search).get('kleidung');
-const KLEIDUNG = KLEIDUNG_SAETZE[KLEIDUNG_WAHL] || KLEIDUNG_SAETZE.v1;
+const KLEIDUNG = KLEIDUNG_SAETZE[KLEIDUNG_WAHL] || KLEIDUNG_SAETZE.v2;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/bewegung_clips.glb'];
