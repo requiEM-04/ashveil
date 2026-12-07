@@ -124,19 +124,9 @@ export function explosion() {
   ton({ f0: 72, f1: 24, dauer: 0.9, a: 1, an: 0.003 });
   rausch({ filter: 'bandpass', f0: 2400, f1: 900, q: 0.8, dauer: 0.25, a: 0.4, an: 0.001 });
 }
-// Würfel schlägt auf dem Brett auf (staerke 1, 0.5, 0.22 für die drei Aufschläge)
-export function wuerfel(staerke = 1) {
-  if (!bereit()) return;
-  const h = zuf(0.85, 1.2);
-  rausch({ f0: 3200 * h, q: 2.5, dauer: 0.035, a: 0.32 * staerke, an: 0.001 });
-  ton({ typ: 'triangle', f0: 760 * h, f1: 600 * h, dauer: 0.05, a: 0.16 * staerke, an: 0.001 });
-}
-// Der Wurf steht: hell beim Kritischen, dumpf beim Patzer
-export function wurfErgebnis({ krit = false, patzer = false } = {}) {
-  if (!bereit()) return;
-  if (krit) { ton({ f0: 880, dauer: 0.6, a: 0.16, an: 0.01 }); ton({ f0: 1320, dauer: 0.5, a: 0.11, an: 0.01, nach: 0.07 }); ton({ f0: 1760, dauer: 0.45, a: 0.07, an: 0.01, nach: 0.14 }); }
-  else if (patzer) { ton({ typ: 'triangle', f0: 150, f1: 85, dauer: 0.42, a: 0.32 }); }
-}
+// Würfel-Töne sind aus (07.12.: klangen schlecht). Die Aufrufe bleiben, bis es bessere gibt.
+export function wuerfel() {}
+export function wurfErgebnis() {}
 // ---------- Zauber ----------
 // Ladung in der Hand: zwei leicht verstimmte Töne steigen, dazu ein anschwellendes Rauschen
 export function laden() {

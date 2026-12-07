@@ -1,9 +1,9 @@
 // Kampfregeln: Hexfeld mit Gelände, abwechselnde Aktivierung, Bewegen + eine Aktion, 2W6-Proben,
 // Schaden, Zustände, Gas und die Regeln der Rubriken. Alles deterministisch über einen Zufallsstand.
 // Die Oberfläche liest this.ereignisse und spielt sie ab.
-import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.13.0';
-import { zufall } from './hex.js?v=2.13.0';
-import { faehigkeitenVon, grundtechnikVon, kraftVon, zuSchwer, reliquie, lebenAusStufe, SIGNATUR_EXTRA, hatTalent } from './klassen.js?v=2.13.0';
+import { CHARAKTERE, UNTER, AUSRUESTUNG } from './welt.js?v=2.13.1';
+import { zufall } from './hex.js?v=2.13.1';
+import { faehigkeitenVon, grundtechnikVon, kraftVon, zuSchwer, reliquie, lebenAusStufe, SIGNATUR_EXTRA, hatTalent } from './klassen.js?v=2.13.1';
 
 export const SPALTEN = 9, REIHEN = 10, ZIEL = 7;
 export const GELAENDE = {
