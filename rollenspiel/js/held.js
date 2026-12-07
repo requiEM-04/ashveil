@@ -8,7 +8,16 @@ import { W } from './werte.js?v=n0.2';
 import { FussIK } from './fuss_ik.js?v=n0.2';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
-const KLEIDUNG = ['hemd', 'hose', 'stiefel'];
+// Kleidung: Standard ist der erste Satz. Der zweite Satz aus Blender (Farb- und Normalkarten) zur Probe mit ?kleidung=v2
+// (Wams) oder ?kleidung=v2hemd (Hemd); als Oberteil immer nur eins von beiden.
+const KLEIDUNG_SAETZE = {
+  v1: ['hemd', 'hose', 'stiefel'],
+  v2: ['wams2', 'hose2', 'stiefel2', 'guertel2'],
+  v2hemd: ['hemd2', 'hose2', 'stiefel2', 'guertel2'],
+};
+const KLEIDUNG_WAHL = new URLSearchParams(location.search).get('kleidung');
+const KLEIDUNG = KLEIDUNG_SAETZE[KLEIDUNG_WAHL] || KLEIDUNG_SAETZE.v1;
+const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/bewegung_clips.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
@@ -51,9 +60,13 @@ export class Held {
         o.bind(new T.Skeleton(o.skeleton.bones.map(b => knochen[b.name] || b), o.skeleton.boneInverses), o.bindMatrix.clone());
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
+          // Umfärben nach Rolle setzt nur die Farbe; Farb- und Normalkarten bleiben, Kacheln wiederholen sich
           const rolle = Object.keys(ROLLEN).find(r => (m.name || '').toLowerCase().includes(r));
           if (rolle) m.color?.set(ROLLEN[rolle]);
+          for (const k of KARTEN) if (m[k]) { m[k].wrapS = m[k].wrapT = T.RepeatWrapping; m[k].needsUpdate = true; }
+          m.flatShading = false;
           m.roughness = Math.max(m.roughness ?? 0.8, 0.7);
+          m.needsUpdate = true;
         }
       });
       ziel.add(netz);
