@@ -1,0 +1,48 @@
+// Tastatur und Maus. Tasten nach Lage (e.code), damit WASD auf jeder Tastaturbelegung gleich liegt.
+// Die Maus ist im Spiel gefangen (Pointer Lock): sie dreht die Kamera, in der Mitte steht das Fadenkreuz.
+export class Eingabe {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.unten = new Set();
+    this.gedrueckt = new Set();   // in diesem Bild neu gedrückt
+    this.dx = 0; this.dy = 0; this.rad = 0;
+    this.gefangen = false;
+    this.beiFang = null;
+
+    addEventListener('keydown', e => {
+      if (!this.gefangen) return;
+      if (['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
+      if (!this.unten.has(e.code)) this.gedrueckt.add(e.code);
+      this.unten.add(e.code);
+    });
+    addEventListener('keyup', e => this.unten.delete(e.code));
+    addEventListener('blur', () => this.unten.clear());
+    addEventListener('mousemove', e => {
+      if (!this.gefangen) return;
+      this.dx += e.movementX || 0; this.dy += e.movementY || 0;
+    });
+    addEventListener('wheel', e => { if (this.gefangen) this.rad += Math.sign(e.deltaY); }, { passive: true });
+    document.addEventListener('pointerlockchange', () => {
+      this.gefangen = document.pointerLockElement === this.canvas;
+      if (!this.gefangen) this.unten.clear();
+      document.body.classList.toggle('gefangen', this.gefangen);
+      this.beiFang?.(this.gefangen);
+    });
+    document.addEventListener('pointerlockerror', () => this.beiFang?.(false, true));
+  }
+
+  async fangen() {
+    // Für automatische Prüfungen: ?ohnefang tut so, als wäre die Maus gefangen
+    if (new URLSearchParams(location.search).has('ohnefang')) {
+      this.gefangen = true; document.body.classList.add('gefangen'); this.beiFang?.(true); return;
+    }
+    try { await this.canvas.requestPointerLock({ unadjustedMovement: true }); }
+    catch (e) { try { await this.canvas.requestPointerLock(); } catch (e2) { /* Browser lehnt ab */ } }
+  }
+
+  taste(code) { return this.unten.has(code); }
+  neu(code) { return this.gedrueckt.has(code); }
+
+  // Am Ende jedes Bildes: Mausweg und neue Tasten zurücksetzen
+  ende() { this.dx = 0; this.dy = 0; this.rad = 0; this.gedrueckt.clear(); }
+}

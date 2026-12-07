@@ -1,0 +1,140 @@
+// Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
+// Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
+import * as T from 'drei';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.1';
+import { physikStart, Kapsel } from './physik.js?v=n0.1';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.1';
+import { Eingabe } from './eingabe.js?v=n0.1';
+import { Verfolger } from './kamera.js?v=n0.1';
+import { Held } from './held.js?v=n0.1';
+import { Steuerung } from './steuerung.js?v=n0.1';
+import { Pruefstand } from './pruefstand.js?v=n0.1';
+
+const $ = s => document.querySelector(s);
+const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
+
+// Geht mit WebGPU etwas schief (Treiber, Gerät verloren), einmal mit WebGL 2 neu laden statt eine Fehlertafel zu zeigen
+function fehler(e) {
+  console.error(e);
+  const p = new URLSearchParams(location.search);
+  if (!p.has('webgl') && !p.has('ohnerueckfall')) {
+    p.set('webgl', '');
+    location.replace(location.pathname + '?' + p.toString().replace('webgl=', 'webgl') + location.hash);
+    return;
+  }
+  $('#laden').hidden = true; $('#pause').hidden = true;
+  $('#fehler').hidden = false;
+  $('#fehlerText').textContent = (e && (e.stack || e.message)) || String(e);
+}
+addEventListener('error', ev => fehler(ev.error || ev.message));
+addEventListener('unhandledrejection', ev => fehler(ev.reason));
+
+async function start() {
+  const canvas = $('#welt');
+  const { stufe, eigen } = gewaehlteStufe();
+  fortschritt(0.05, 'Grafik …');
+  const grafik = new Grafik();
+  await grafik.start(canvas, stufe);
+  fortschritt(0.2, 'Physik …');
+  const welt = await physikStart();
+  fortschritt(0.35, 'Gelände …');
+  try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
+  gelaendeBauen(grafik.szene, welt);
+
+  fortschritt(0.45, 'Figur …');
+  const loader = new T.GLTFLoader();
+  const held = await new Held().laden(loader, 'mann');
+  grafik.szene.add(held.huelle);
+
+  const kapsel = new Kapsel(welt, START);
+  const steuerung = new Steuerung(kapsel);
+  steuerung.zurueck(START, START_BLICK + Math.PI);
+  const eingabe = new Eingabe(canvas);
+  const kam = new Verfolger(grafik.kamera, welt, kapsel.collider);
+  kam.gier = START_BLICK;
+  const pruef = new Pruefstand($('#messwerte'));
+
+  // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
+  fortschritt(0.8, 'Shader …');
+  welt.step();
+  steuerung.nachher();
+  held.huelle.position.copy(steuerung.fuss);
+  held.huelle.rotation.y = steuerung.blick;
+  held.bild(0.016, { tempo: 0, amBoden: true, dreh: 0, steigt: false });
+  kam.folgen(0.016, steuerung.fuss, true);
+  grafik.sonneFolgen(steuerung.fuss);
+  if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
+  grafik.bild();
+  fortschritt(1, 'Fertig');
+
+  // ---------- Pause-Tafel ----------
+  const pause = $('#pause');
+  $('#laden').hidden = true;
+  pause.hidden = false;
+  $('#technik').textContent = `Technik: ${grafik.backend} · three.js r${T.REVISION} · Rapier`;
+  const stufenKnoepfe = [...document.querySelectorAll('#stufen button')];
+  const stufeZeigen = () => stufenKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.stufe === grafik.stufe));
+  stufeZeigen();
+  let eigeneStufe = eigen;
+  stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
+  $('#los').onclick = () => eingabe.fangen();
+  canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
+  eingabe.beiFang = (an, abgelehnt) => {
+    pause.hidden = an;
+    if (abgelehnt) $('#los').textContent = 'Maus nicht gefangen, bitte noch einmal klicken';
+  };
+
+  // ---------- Schleife ----------
+  let vorher = performance.now();
+  let messStart = 0, messBilder = 0, messDauer = 0;
+  grafik.r.setAnimationLoop(() => {
+    const jetzt = performance.now();
+    const dtEcht = Math.max(0.0001, (jetzt - vorher) / 1000);
+    vorher = jetzt;
+    const dt = Math.min(dtEcht, 0.05);
+
+    if (eingabe.gefangen) {
+      kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
+      if (eingabe.neu('KeyR')) { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+      if (eingabe.neu('F3')) pruef.umschalten();
+    }
+    const tempo = steuerung.bild(dt, eingabe.gefangen ? eingabe : LEER, kam);
+    welt.timestep = dt;
+    welt.step();
+    steuerung.nachher();
+    if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
+
+    held.huelle.position.copy(steuerung.fuss);
+    held.huelle.rotation.y = steuerung.blick;
+    held.bild(dt, { tempo, amBoden: steuerung.amBoden, dreh: steuerung.dreh, steigt: steuerung.vy > 0 });
+    kam.folgen(dt, steuerung.fuss);
+    grafik.sonneFolgen(steuerung.fuss);
+    grafik.bild();
+
+    pruef.bild(dtEcht, {
+      technik: grafik.backend, stufe: grafik.stufe,
+      aufrufe: grafik.r.info.render.drawCalls ?? grafik.r.info.render.calls ?? 0,
+      dreiecke: grafik.r.info.render.triangles ?? 0,
+      tempo, amBoden: steuerung.amBoden, sprung: steuerung.letzterSprung, hoehe: steuerung.fuss.y,
+    });
+    eingabe.ende();
+
+    // Grafikstufe automatisch: in den ersten Sekunden messen, bei zu wenig Bildern auf "leicht"
+    if (!eigeneStufe && eingabe.gefangen) {
+      if (!messStart) messStart = jetzt;
+      else if (jetzt - messStart > 1500) {
+        messBilder++; messDauer += dtEcht;
+        if (messDauer > 3) {
+          const fps = messBilder / messDauer;
+          if (fps < 42 && grafik.stufe !== 'leicht') { grafik.stufeSetzen('leicht'); stufeZeigen(); }
+          eigeneStufe = true;
+        }
+      }
+    }
+  });
+}
+
+const LEER = { taste: () => false, neu: () => false };
+
+start().catch(fehler);
+export { STUFEN };
