@@ -137,5 +137,68 @@ export function wurfErgebnis({ krit = false, patzer = false } = {}) {
   if (krit) { ton({ f0: 880, dauer: 0.6, a: 0.16, an: 0.01 }); ton({ f0: 1320, dauer: 0.5, a: 0.11, an: 0.01, nach: 0.07 }); ton({ f0: 1760, dauer: 0.45, a: 0.07, an: 0.01, nach: 0.14 }); }
   else if (patzer) { ton({ typ: 'triangle', f0: 150, f1: 85, dauer: 0.42, a: 0.32 }); }
 }
+// ---------- Zauber ----------
+// Ladung in der Hand: zwei leicht verstimmte Töne steigen, dazu ein anschwellendes Rauschen
+export function laden() {
+  if (!bereit()) return;
+  ton({ f0: 220, f1: 660, dauer: 0.5, a: 0.12, an: 0.35 }); ton({ f0: 226, f1: 676, dauer: 0.5, a: 0.1, an: 0.35 });
+  rausch({ f0: 600, f1: 3200, q: 3, dauer: 0.48, a: 0.16, an: 0.4 });
+}
+// Strahl: Zischen mit Knistern, darunter ein brummender Kern
+export function strahl() {
+  if (!bereit()) return;
+  ton({ f0: 1400, f1: 240, dauer: 0.16, a: 0.3, an: 0.002 });
+  ton({ typ: 'sawtooth', f0: 92, f1: 70, dauer: 0.6, a: 0.12, an: 0.02 });
+  rausch({ f0: 3200, f1: 1800, q: 1.4, dauer: 0.6, a: 0.3, an: 0.01 });
+  for (let i = 0; i < 6; i++) rausch({ filter: 'highpass', f0: 2500, dauer: 0.02, a: 0.25, an: 0.001, nach: zuf(0.05, 0.5) });
+}
+// Feuersäule: tiefes Fauchen, das anschwillt, mit Prasseln
+export function feuersaeule() {
+  if (!bereit()) return;
+  rausch({ filter: 'lowpass', f0: 300, f1: 1100, dauer: 1.0, a: 0.7, an: 0.12 });
+  ton({ f0: 62, f1: 45, dauer: 0.9, a: 0.5, an: 0.05 });
+  for (let i = 0; i < 9; i++) rausch({ filter: 'highpass', f0: 1800, dauer: 0.025, a: 0.2, an: 0.001, nach: zuf(0.05, 0.9) });
+}
+// Zauber-Geschoss fliegt los
+export function geschoss() {
+  if (!bereit()) return;
+  ton({ f0: 980, f1: 320, dauer: 0.28, a: 0.18, an: 0.004 });
+  rausch({ f0: 900, f1: 2600, q: 2.5, dauer: 0.32, a: 0.22, an: 0.05 });
+}
+// Zauber schlägt ein
+export function einschlagZauber() {
+  if (!bereit()) return;
+  ton({ f0: 240, f1: 60, dauer: 0.3, a: 0.7 });
+  rausch({ filter: 'lowpass', f0: 2400, f1: 200, dauer: 0.4, a: 0.55, an: 0.002 });
+}
+// Gift: Platschen und aufsteigende Blasen
+export function gift() {
+  if (!bereit()) return;
+  rausch({ f0: 700, f1: 300, q: 1.2, dauer: 0.3, a: 0.5, an: 0.004 });
+  for (let i = 0; i < 9; i++) { const f = zuf(280, 720); ton({ f0: f, f1: f * 1.9, dauer: 0.06, a: 0.12, an: 0.004, nach: zuf(0.1, 0.9) }); }
+}
+// Dunkle Aura: tiefes Schweben zweier Töne, ein Flüstern darüber
+export function aura() {
+  if (!bereit()) return;
+  ton({ f0: 55, dauer: 1.4, a: 0.4, an: 0.25 }); ton({ f0: 58.5, dauer: 1.4, a: 0.35, an: 0.25 });
+  rausch({ f0: 700, f1: 1400, q: 6, dauer: 1.2, a: 0.22, an: 0.3 });
+  ton({ typ: 'triangle', f0: 1046, dauer: 0.9, a: 0.05, an: 0.02, nach: 0.5 });
+}
+// Segen: ein heller Glockenakkord (dunkel = verstimmt und tiefer)
+export function segen(dunkel = false) {
+  if (!bereit()) return;
+  const t = dunkel ? [392, 466, 554] : [523, 659, 784];
+  t.forEach((f, i) => { ton({ f0: f, dauer: 1.4, a: 0.12, an: 0.01, nach: i * 0.05 }); ton({ f0: f * 2.01, dauer: 0.8, a: 0.04, an: 0.01, nach: i * 0.05 }); });
+  rausch({ f0: 5000, q: 2, dauer: 0.9, a: 0.06, an: 0.2 });
+}
+// Donnerpredigt: Knall und rollender Donner
+export function donner() {
+  if (!bereit()) return;
+  rausch({ filter: 'highpass', f0: 1500, dauer: 0.06, a: 0.8, an: 0.001 });
+  rausch({ filter: 'lowpass', f0: 900, f1: 90, dauer: 1.5, a: 0.9, an: 0.01 });
+  ton({ f0: 55, f1: 28, dauer: 1.1, a: 0.8, an: 0.005 });
+  rausch({ filter: 'lowpass', f0: 400, f1: 120, dauer: 0.9, a: 0.4, an: 0.2, nach: 0.35 });
+}
+
 // Probe beim Verstellen der Lautstärke
 export function probe() { hieb({ waffe: 'saebel' }); }

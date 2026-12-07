@@ -1,9 +1,9 @@
 // Schlachtfeld: Schlammgelände mit Hexraster, Gräben hinter beiden Seiten, Gelände pro Feld (Graben, Krater,
 // Sandsäcke, Stacheldraht, Mauern), Blutsteine, Gas und Rauch, dazu Nebel, Asche und Feuerkörbe.
-import * as T from '../vendor/drei.js?v=2.8.0';
-import { glut } from './ruestung.js?v=2.8.0';
-import { statischBacken } from './backen.js?v=2.8.0';
-import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.8.0';
+import * as T from '../vendor/drei.js?v=2.9.0';
+import { glut } from './ruestung.js?v=2.9.0';
+import { statischBacken } from './backen.js?v=2.9.0';
+import { SPALTEN, REIHEN, nachbarn, GAS } from './regeln.js?v=2.9.0';
 
 export const W = 2, H = Math.sqrt(3), R = W / Math.sqrt(3);
 export function weltPos(c, r) { return [(c + (r & 1 ? 0.5 : 0) - (SPALTEN - 0.5) / 2) * W, (r - (REIHEN - 1) / 2) * H]; }

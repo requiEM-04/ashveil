@@ -1,10 +1,10 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.8.0';
-import { figurBacken, statischBacken } from './backen.js?v=2.8.0';
-import { STOFFE } from './kacheln.js?v=2.8.0';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.8.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.8.0';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen, UEBER, ueberFuer } from './koerper.js?v=2.8.0';
+import * as T from '../vendor/drei.js?v=2.9.0';
+import { figurBacken, statischBacken } from './backen.js?v=2.9.0';
+import { STOFFE } from './kacheln.js?v=2.9.0';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.9.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.9.0';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen, UEBER, ueberFuer } from './koerper.js?v=2.9.0';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -1511,5 +1511,7 @@ const EINZEL = {
   granate(m) { return gruppe(teil(zyl(0.05, 0.05, 0.1, 10), m('eisenDunkel'), [0, 0.12, 0]), teil(zyl(0.014, 0.014, 0.26, 6), m('holz'), [0, -0.06, 0]), teil(zyl(0.018, 0.018, 0.02, 6), m('messing'), [0, -0.19, 0])); },
   verband(m) { return gruppe(teil(zyl(0.06, 0.06, 0.08, 12), m('knochen'), [0, 0, 0], [Math.PI / 2, 0, 0]), teil(box(0.07, 0.004, 0.18), m('knochen'), [0.05, -0.05, 0.08], [0, 0.4, 0]), teil(kugel(0.03, 6, 4), m('akzent'), [0.0, 0.03, 0.035], [0, 0, 0], [1, 0.5, 0.3])); },
   schnaps(m) { return gruppe(teil(zyl(0.05, 0.05, 0.16, 10), m('glas'), [0, 0, 0]), teil(zyl(0.018, 0.04, 0.06, 8), m('glas'), [0, 0.11, 0]), teil(zyl(0.02, 0.02, 0.03, 6), m('holz'), [0, 0.155, 0]), teil(box(0.07, 0.06, 0.003), m('knochen'), [0, -0.01, 0.051])); },
+  // Wundsalbe: offene Blechdose mit heller Salbe, der Deckel lehnt daneben
+  salbe(m) { return gruppe(teil(zyl(0.075, 0.075, 0.05, 16), m('eisenDunkel'), [0, 0, 0]), teil(zyl(0.077, 0.077, 0.024, 16), m('stoff'), [0, -0.004, 0]), teil(zyl(0.069, 0.069, 0.006, 16), m('knochen'), [0, 0.024, 0]), teil(zyl(0.08, 0.08, 0.016, 16), m('messing'), [0.075, 0.035, -0.07], [1.05, 0, 0.25])); },
   rauchtopf(m) { return gruppe(teil(zyl(0.07, 0.08, 0.14, 10), m('eisenDunkel'), [0, 0, 0]), teil(zyl(0.02, 0.02, 0.05, 6), m('messing'), [0, 0.09, 0]), teil(new T.TorusGeometry(0.05, 0.008, 4, 10, Math.PI), m('eisen'), [0, 0.08, 0], [0, 0, 0])); },
 };

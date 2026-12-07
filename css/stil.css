@@ -564,6 +564,7 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
   box-shadow: var(--mulde);
   display: grid; place-items: center; transition: border-color .15s, transform .15s, box-shadow .15s;
 }
+.fach > svg { width: 42%; height: 42%; color: rgba(222, 215, 196, .3); }
 .fach img { width: 88%; height: 88%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .6)); }
 .fach:hover { border-color: var(--kante-stark); }
 /* Leeres Fach: eine Mulde statt einer gestrichelten Linie */

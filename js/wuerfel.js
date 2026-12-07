@@ -1,8 +1,8 @@
 // Würfel in 3D: acht Designs und ein kleines Brett, auf dem die Würfel eines Wurfs hereinrollen, aufschlagen und liegen bleiben.
 // Würfel, die nicht zählen, zittern kurz, werden dunkel und sinken weg; die zählenden heben sich und leuchten auf.
 // Alle Designs stehen frei zur Wahl (Einstellungen › Würfel).
-import * as T from '../vendor/drei.js?v=2.8.0';
-import * as klang from './klang.js?v=2.8.0';
+import * as T from '../vendor/drei.js?v=2.9.0';
+import * as klang from './klang.js?v=2.9.0';
 
 // ---------- Designs ----------
 // form: r = Rundung, k = Stufen der Kante (1 = facettiert, low poly). koerper/augen: Material. kern: leuchtender Kern im Glas.

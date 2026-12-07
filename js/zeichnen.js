@@ -1,16 +1,17 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.8.0';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.8.0';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.8.0';
-import { fleckPatch } from './backen.js?v=2.8.0';
-import { kachelnLaden } from './kacheln.js?v=2.8.0';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.8.0';
-import { koerperNeu } from './koerper.js?v=2.8.0';
-import { spaeter } from './hintergrund.js?v=2.8.0';
-import * as klang from './klang.js?v=2.8.0';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.8.0';
+import * as T from '../vendor/drei.js?v=2.9.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.9.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.9.0';
+import { fleckPatch } from './backen.js?v=2.9.0';
+import { kachelnLaden } from './kacheln.js?v=2.9.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.9.0';
+import { koerperNeu } from './koerper.js?v=2.9.0';
+import { spaeter } from './hintergrund.js?v=2.9.0';
+import * as klang from './klang.js?v=2.9.0';
+import { Zauber } from './zauber.js?v=2.9.0';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.9.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -365,6 +366,8 @@ export class Buehne {
     // Treffer-Wucht: wucht nur im echten Gefecht (das Gefecht hinter dem Menü bleibt still und ruhig), wackelnAn aus den
     // Einstellungen. termine: kleine Zeitpläne in echter Zeit (Hieb passend zum Wurf), stopp: Anhalten beim Treffer.
     this.wucht = false; this.wackelnAn = true; this.termine = []; this.stopp = 0; this.wackel = null; this.schlagBild = 0;
+    // Zauber- und Fähigkeits-Effekte in Schichten (js/zauber.js)
+    this.zauber = new Zauber(this);
     this.ray = new T.Raycaster(); this.ebene = new T.Plane(new T.Vector3(0, 1, 0), 0);
     this.markGruppe = new T.Group(); this.szene.add(this.markGruppe); this.markPool = [];
     this.gefecht = null; this.letzteZeit = 0; this.messung = { n: 0, t: 0, start: 0 };
@@ -689,7 +692,7 @@ export class Buehne {
   zeigeGefecht(g) {
     for (const f of this.figuren.values()) f.entsorgen();
     this.figuren.clear(); this.effekte.forEach(e => { if (e.fest) e.o.intensity = 0; else e.o.removeFromParent(); }); this.effekte = []; this.zahlen = []; this.texte = [];
-    this.termine = []; this.stopp = 0; this.wackel = null; this.schlagBild = 0; this.angriffJetzt = null; this.letzterSchlag = null; this.schweifWeg();
+    this.termine = []; this.stopp = 0; this.wackel = null; this.schlagBild = 0; this.angriffJetzt = null; this.letzterSchlag = null; this.schweifWeg(); this.zauber.leeren();
     this.gefecht = g;
     if (!g) { this.feld.frontZeigen(null); return; }
     // Modelle noch nicht da: Gelände schon zeigen, Figuren kommen nach dem Laden
@@ -857,7 +860,7 @@ export class Buehne {
         if (e.quelle === 'brand') this.funken(pos(fig).setY(fig.gruppe.position.y + 0.6), '#FF8A3C', 8, 1.2, -1);
         return 0.35;
       }
-      case 'heilung': if (fig) { fig.leben = Math.min(fig.max, fig.leben + e.wert); this.zahl(pos(fig), '+' + e.wert, '#9ED68A', 1); this.funken(pos(fig).setY(fig.gruppe.position.y + 0.3), '#9ED68A', 8, 1, -1.5); } return 0.35;
+      case 'heilung': if (fig) { fig.leben = Math.min(fig.max, fig.leben + e.wert); this.zahl(pos(fig), '+' + e.wert, '#9ED68A', 1); if (!this.zauber.heilung(fig, this.wucht)) this.funken(pos(fig).setY(fig.gruppe.position.y + 0.3), '#9ED68A', 8, 1, -1.5); } return 0.35;
       case 'nieder': if (fig) { this.niederlegen(fig); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); if (this.wucht) this.termin(0.55, () => { klang.sturz(); this.treffWucht({ wackeln: 3 }); }); } return 0.8;
       case 'aufstehen': if (fig) { fig.aufstehen(); fig.leben = e.wert; this.text(pos(fig), 'steht wieder auf', '#9ED68A'); this.ringEffekt(pos(fig), '#9ED68A', 1.2, 0.7); } return 0.6;
       case 'takt': if (fig) { fig.leben = 1; this.text(pos(fig), 'Der Glaube hält ihn auf den Beinen', '#E8D9BE'); } return 0.7;
@@ -868,7 +871,13 @@ export class Buehne {
           else if (e.feld) this.blickeZu(e.n, e.feld[0], e.feld[1]);
           const nahart = ['durchschlag', 'amputation', 'blutung_hieb', 'stoss', 'stehlen', 'doppel', 'hieb_plus', 'schuss_gezielt', 'nieten', 'flaeche_fern', 'schuss_nah', 'attacke'];
           const fa = g?.figuren[e.n]?.def.faehigkeit;
-          if (!fa || !nahart.includes(fa.art)) { fig.einmal(fig.rz.anim.zauber, 1.2); this.ringEffekt(pos(fig), '#D8C69A', 2.2, 0.7); }
+          if (!fa || !nahart.includes(fa.art)) {
+            fig.einmal(fig.rz.anim.zauber, 1.2);
+            // Eigene Schichten-Effekte (Strahl, Säule, Fontäne, Aura ...) geben ihre Dauer zurück, sonst der schlichte Ring
+            const d = this.zauber.wirken({ fa, fig, ziel: e.an != null ? F(e.an) : null, feld: e.feld, unter: g?.figuren[e.n]?.unter, ton: this.wucht });
+            if (d) return d;
+            this.ringEffekt(pos(fig), '#D8C69A', 2.2, 0.7);
+          }
         }
         return 0.7;
       }
@@ -1168,6 +1177,7 @@ export class Buehne {
     this.wahlZeigen(sicht.aktiv, zeit);
     this.markierungen(sicht.markierungen || [], zeit);
     this.effekteBewegen(fdt);
+    this.zauber.bewegen(fdt);
     this.wackelnSetzen(dt);
     this.abschluss.uniforms.schlag.value = this.schlagBild > 0 ? 1 : 0; if (this.schlagBild > 0) this.schlagBild -= dt;
     this.abschluss.uniforms.zeit.value = zeit;
