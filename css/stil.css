@@ -2146,3 +2146,44 @@ p.kk-wege small { color: #E3B95A; }
 .klasse-wahl b { display: inline-flex; align-items: center; gap: 4px; }
 .klasse-wahl b svg { width: 13px; height: 13px; color: #E3B95A; flex: none; }
 .kk-aufgabe { margin: 2px 0 6px; color: var(--asche); font-size: .95em; }
+
+/* ---------- Das Niemandsland auf dem Handy ---------- */
+/* Hochkant: Kopf in zwei Zeilen, Karte oben, Text darunter (scrollt für sich), schmale Zeitleiste unten */
+@media (max-width: 900px) {
+  #s-welt .welt-flaeche { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); overflow: hidden; }
+  #s-welt .weltblock { height: auto; }
+  #s-welt .welt-flaeche .welt-text { border-width: 1px 0 0; padding: 14px 16px 18px; gap: 10px; }
+  #s-welt .welt-text h3 { font-size: 1.4em; }
+  .zeitleiste { grid-template-columns: 34px minmax(0, 1fr) 34px; }
+  .kapitel-name { font-size: .6em; padding: 6px 10px 0; }
+  .eintrag { width: 128px; padding: 6px 10px 8px; font-size: 12px; }
+  .eintrag .titel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .zeitleiste { padding-bottom: env(safe-area-inset-bottom); }
+  #w-schilder .marke { font-size: 11.5px; padding: 2px 6px 3px; }
+  #w-schilder .marke.marke-macht { font-size: 13.5px; }
+  #w-schilder .marke.marke-region { font-size: 12px; }
+  .welt-nachweis { font-size: .6em; max-width: calc(100% - 128px); padding: 2px 8px; }
+  .weltblock .ansicht-knoepfe { right: 8px; bottom: 8px; }
+}
+@media (max-width: 760px) {
+  #s-welt .kopfleiste { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 8px 10px; }
+  #s-welt .kopfleiste h2 { font-size: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #s-welt .welt-knoepfe { grid-column: 1 / -1; margin: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+  #s-welt .welt-knoepfe .knopf { flex: none; padding: 5px 10px; }
+}
+/* Quer mit wenig Höhe: Kopf in einer Zeile, Karte links, Text rechts, Zeitleiste einzeilig */
+@media (orientation: landscape) and (max-height: 520px) {
+  #s-welt .kopfleiste { display: flex; flex-wrap: nowrap; gap: 10px; padding: 5px 10px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  #s-welt .kopfleiste > .knopf { padding: 5px 10px; }
+  #s-welt .kopfleiste h2 { font-size: 1.1em; white-space: nowrap; flex: none; }
+  #s-welt .welt-knoepfe { grid-column: auto; margin-left: auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+  #s-welt .welt-knoepfe .knopf { flex: none; padding: 4px 9px; }
+  #s-welt .welt-flaeche { grid-template-columns: minmax(0, 1fr) min(300px, 40vw); grid-template-rows: minmax(0, 1fr); }
+  #s-welt .welt-flaeche .welt-text { border-width: 0 0 0 1px; padding: 10px 14px 14px; padding-right: max(14px, env(safe-area-inset-right)); }
+  #s-welt .weltblock { margin-left: env(safe-area-inset-left); }
+  .kapitel-name { padding: 4px 10px 0; }
+  .eintrag { width: 176px; padding: 4px 10px 6px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eintrag .jahr { display: inline; margin: 0 5px 0 0; }
+  .eintrag .titel { display: inline; }
+  .zeitleiste { padding-bottom: env(safe-area-inset-bottom); }
+}

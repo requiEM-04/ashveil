@@ -1,8 +1,8 @@
 // Das Niemandsland: die Weltkarte als Block mit anklickbaren Orten, darunter die Zeitleiste der Chronik
 // in fester Abfolge, rechts die Tafel mit dem Text. Karte und Texte werden erst beim ersten Öffnen geladen.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.13.1';
-import { $, esc } from './oberflaeche.js?v=2.13.1';
-import { VERSION } from './config.js?v=2.13.1';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.13.2';
+import { $, esc } from './oberflaeche.js?v=2.13.2';
+import { VERSION } from './config.js?v=2.13.2';
 
 const BASIS = 'modelle/weltkarte';
 // Was im Feldzug vorkommt: die drei Akte und die Blutsteine
@@ -39,7 +39,7 @@ export async function weltZeigen(ort = null) {
       const [zeit, texte, { kartenblock }] = await Promise.all([
         fetch(`${BASIS}/zeitleiste.json?v=${VERSION}`).then(r => r.json()),
         fetch(`${BASIS}/lore_texte.json?v=${VERSION}`).then(r => r.json()),
-        import('./kartenblock.js?v=2.13.1'),
+        import('./kartenblock.js?v=2.13.2'),
       ]);
       daten = { zeit, texte };
       karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder'), jahr: HEUTE, grenzen: false });
@@ -170,7 +170,7 @@ function aufbauen() {
   let kap = null, reihe = null, html = '';
   eintraege.forEach((e, i) => {
     if (e.kapitel !== kap) { if (kap !== null) html += '</div></div>'; kap = e.kapitel; html += `<div class="kapitel"><div class="kapitel-name">${esc(kap)}</div><div class="reihe">`; }
-    html += `<button class="eintrag" data-i="${i}"><span class="jahr">${esc(e.jahr)}</span>${esc(e.titel)}</button>`;
+    html += `<button class="eintrag" data-i="${i}"><span class="jahr">${esc(e.jahr)}</span><span class="titel">${esc(e.titel)}</span></button>`;
   });
   strahl.innerHTML = html + (kap !== null ? '</div></div>' : '');
   strahl.querySelectorAll('.eintrag').forEach(b => b.onclick = () => zeigeEintrag(+b.dataset.i));

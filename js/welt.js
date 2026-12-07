@@ -1,5 +1,5 @@
 // Die Welt: Oberrubriken, Unterrubriken, Charaktere und Ausrüstung. Nur Daten, keine Regeln.
-import { ZUORDNUNG, KLASSEN_REIHE } from './klassen.js?v=2.13.1';
+import { ZUORDNUNG, KLASSEN_REIHE } from './klassen.js?v=2.13.2';
 // Werte: bew (Felder), nah und fern (Bonus auf 2W6), ruest (zieht Schaden ab), leben, wille (Bonus auf Willensproben).
 
 export const WELT_TEXT = 'Um das Jahr 1054 ließ sich Bischof Aurelian in den Karpaten von Gestalten aus Licht verführen, die sich Engel nannten. Es waren Dämonen. In der Nacht seines letzten Rituals brach unter einem Heiligtum der Boden auf, und aus dem Schlund stieg schwarzer Atem. Der Erzengel Michael schlug die Dämonen zurück und versiegelte die Öffnung, doch die Wunde blieb. Dämonenblut sickerte in die Erde und wächst dort bis heute als rote Kristalle nach: die Blutsteine. Rund um den Schlund liegt seither das Niemandsland, ein Landstrich, in dem die Zeit nicht mehr gerade läuft. Wer den Irrlichtern folgt, kommt in einem anderen Jahrhundert heraus, und so stehen dort Ordensritter neben Gasmasken und Musketen neben Dampfhämmern. Kirche, Kalifat, der Freistaat der Wissenschaft und die Häretiker kämpfen um die Blutsteine. Wer sie trägt, wird stärker und übersteht Wunden, die ihn hätten töten müssen. Doch das Blut bindet an die Hölle.';

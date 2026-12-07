@@ -42,7 +42,7 @@ const ansicht = () => p.evaluate(() => ({ ...B.ansicht }));
 try {
   // Als Gast starten und ein Gefecht in der Aufstellung öffnen
   await p.addInitScript(() => { localStorage.setItem('wisp.einstellungen', JSON.stringify({ tempo: 'schnell' })); });
-  await p.goto('http://wisp.test/index.html?test');
+  await p.goto('http://wisp.test/klassik.html?test');
   await p.waitForSelector('#gast-los', { state: 'visible' });
   await p.click('#gast-los');
   await p.waitForFunction(() => window.wisp && document.body.classList.contains('deck'));

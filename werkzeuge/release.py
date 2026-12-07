@@ -11,10 +11,11 @@ for f in (root / 'js').glob('*.js'):
     s2 = re.sub(r"(from '(?:\./|\.\./vendor/)[\w-]+\.js)(\?v=[^']*)?'", rf"\1?v={v}'", s)
     s2 = re.sub(r"(import\('\./[\w-]+\.js)(\?v=[^']*)?'\)", rf"\1?v={v}')", s2)
     if s2 != s: f.write_text(s2)
-idx = root / 'index.html'
-s = idx.read_text()
-s = re.sub(r'((?:href|src)="(?:css|js|vendor)/[\w-]+\.(?:css|js))(\?v=[^"]*)?"', rf'\1?v={v}"', s)
-idx.write_text(s)
+# Altes Spiel (klassik.html) und Lore-Karte (karte.html); index.html leitet nur ins neue Spiel weiter
+for idx in (root / 'klassik.html', root / 'karte.html'):
+    s = idx.read_text()
+    s = re.sub(r'((?:href|src)="(?:css|js|vendor)/[\w-]+\.(?:css|js))(\?v=[^"]*)?"', rf'\1?v={v}"', s)
+    idx.write_text(s)
 # Prüfseiten im Testordner auf dieselbe Version heben
 for f in (root / 'werkzeuge/test').glob('*.html'):
     t = f.read_text()

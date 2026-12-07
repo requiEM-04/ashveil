@@ -4,13 +4,13 @@
 // und legt ein pulsierendes Glühen auf den Schlund und ziehenden Nebel über die Kluftmark.
 //
 // Verwendung:
-//   import { kartenblock } from './kartenblock.js';
+//   import { kartenblock } from './kartenblock.js?v=2.13.2';
 //   const karte = await kartenblock(canvas, { basis: 'karte', ebene: divFuerBeschriftungen });
 //   karte.fliegeZu('graufurt'); karte.gesamt(); karte.ebene('Ebene_Siechenmauer', false);
 //   karte.markiere(['schlund', 'kluftmark']); karte.beiKlick = id => { ... };
 //   karte.setzeJahr(1472);   // Grenzen der Mächte und Marken für dieses Jahr (Standard 1927)
 //   karte.grenzen(true);     // Grenzfärbung ein- und ausblenden (Start: Option grenzen, Standard aus)
-import * as T from '../vendor/drei.js?v=2.13.1';
+import * as T from '../vendor/drei.js?v=2.13.2';
 
 const START = { x: 0, y: -2, z: 5, abstand: 178, gier: 0, neigung: 0.66 };
 
@@ -126,7 +126,7 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
   // Kamera: Ziel, Abstand, Gier, Neigung; weich zum Soll
   const ist = { ziel: new T.Vector3(start.x, start.y, start.z), abstand: start.abstand, gier: start.gier, neigung: start.neigung };
   const soll = { ziel: ist.ziel.clone(), abstand: ist.abstand, gier: ist.gier, neigung: ist.neigung };
-  const GRENZE = { abstand: [26, 600], gier: [-0.6, 0.6], neigung: [0.42, 1.3] };
+  const GRENZE = { abstand: [26, 600], gier: [-0.9, 0.9], neigung: [0.42, 1.3] };
   let amStart = true;   // bis zur ersten Bewegung passt sich die Gesamtansicht der Fenstergröße an
   function startAbstand() {
     const fw = breite - Math.min(rand.rechts, breite * 0.6), fh = hoehe - Math.min(rand.unten, hoehe * 0.6);
@@ -158,10 +158,37 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
   // Neu ausrichten: Mitte, Drehung, Neigung und Abstand wie beim Öffnen; danach passt sich die Ansicht wieder der Fenstergröße an
   function gesamt() { amStart = true; soll.ziel.set(start.x, start.y, start.z); soll.abstand = startAbstand(); soll.gier = start.gier; soll.neigung = start.neigung; }
 
-  // Ziehen dreht leicht, Rad zoomt, Ziehen mit Umschalt oder zwei Fingern verschiebt
+  // Maus: Ziehen dreht leicht, Rad zoomt, Ziehen mit Umschalt oder rechter Taste verschiebt.
+  // Finger: einer dreht, zwei zoomen (Abstand) und drehen (Winkel), verschoben wird mit Fingern nicht.
   let zug = null;
-  canvas.addEventListener('pointerdown', e => { amStart = false; zug = { x: e.clientX, y: e.clientY, schieben: e.shiftKey || e.button === 2 }; canvas.setPointerCapture(e.pointerId); });
+  const finger = new Map();
+  let zwei = null;   // Start der Zwei-Finger-Geste
+  function zweiStart() {
+    const [a, b] = [...finger.values()];
+    zwei = { d: Math.hypot(b.x - a.x, b.y - a.y) || 1, w: Math.atan2(b.y - a.y, b.x - a.x), abstand: soll.abstand, gier: soll.gier };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    amStart = false; canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (finger.size === 2) zweiStart();
+      zug = finger.size === 1 ? { x: e.clientX, y: e.clientY, schieben: false } : null;
+      return;
+    }
+    zug = { x: e.clientX, y: e.clientY, schieben: e.shiftKey || e.button === 2 };
+  });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' && finger.has(e.pointerId)) {
+      finger.get(e.pointerId).x = e.clientX; finger.get(e.pointerId).y = e.clientY;
+      if (finger.size >= 2 && zwei) {
+        const [a, b] = [...finger.values()];
+        const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, w = Math.atan2(b.y - a.y, b.x - a.x);
+        let dw = w - zwei.w; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+        soll.abstand = klemm(zwei.abstand * zwei.d / d, GRENZE.abstand);
+        soll.gier = klemm(zwei.gier - dw, GRENZE.gier);
+        return;
+      }
+    }
     if (!zug) return;
     const dx = e.clientX - zug.x, dy = e.clientY - zug.y; zug.x = e.clientX; zug.y = e.clientY;
     if (zug.schieben) {
@@ -169,11 +196,19 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
       soll.ziel.x = klemm(soll.ziel.x - (dx * Math.cos(soll.gier) + dy * Math.sin(soll.gier)) * f, [-50, 50]);
       soll.ziel.z = klemm(soll.ziel.z - (dy * Math.cos(soll.gier) - dx * Math.sin(soll.gier)) * f, [-44, 44]);
     } else {
-      soll.gier = klemm(soll.gier - dx * 0.003, GRENZE.gier);
-      soll.neigung = klemm(soll.neigung + dy * 0.003, GRENZE.neigung);
+      const k = e.pointerType === 'touch' ? 0.005 : 0.003;
+      soll.gier = klemm(soll.gier - dx * k, GRENZE.gier);
+      soll.neigung = klemm(soll.neigung + dy * k, GRENZE.neigung);
     }
   });
-  canvas.addEventListener('pointerup', () => { zug = null; });
+  const los = e => {
+    if (e.pointerType !== 'touch') { zug = null; return; }
+    finger.delete(e.pointerId);
+    if (finger.size >= 2) zweiStart();
+    else { zwei = null; const f = [...finger.values()][0]; zug = f ? { x: f.x, y: f.y, schieben: false } : null; }
+  };
+  canvas.addEventListener('pointerup', los);
+  canvas.addEventListener('pointercancel', los);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', e => { e.preventDefault(); amStart = false; soll.abstand = klemm(soll.abstand * Math.exp(e.deltaY * 0.001), GRENZE.abstand); }, { passive: false });
 
@@ -195,6 +230,7 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
     if (!w || !h) { requestAnimationFrame(bild); return; }
     if (w !== breite || h !== hoehe) {
       breite = w; hoehe = h; renderer.setSize(w, h, false);
+      for (const sc of schilder) sc.w = 0;   // Schriftgröße hängt an der Fensterbreite: neu messen
       const r = Math.min(rand.rechts, w * 0.6), u = Math.min(rand.unten, h * 0.6);
       kamera.aspect = (w + r) / (h + u);
       if (r || u) kamera.setViewOffset(w + r, h + u, r, u, w, h); else kamera.clearViewOffset();
@@ -229,6 +265,7 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
   function beschriften() {
     fern = ist.abstand > 95; const mittel = ist.abstand > 55;
     const gesetzt = [];
+    const rechtsFrei = breite - Math.min(rand.rechts, breite * 0.6), untenFrei = hoehe - Math.min(rand.unten, hoehe * 0.6);
     const liste = schilder.map(sc => {
       v.copy(sc.p).project(kamera);
       sc.sx = (v.x + 1) / 2 * breite; sc.sy = (1 - v.y) / 2 * hoehe;
@@ -251,11 +288,13 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
         if (!sc.w) { sc.d.style.display = ''; sc.w = sc.d.offsetWidth; sc.h = sc.d.offsetHeight; }
         // Lagen der Reihe nach probieren: über dem Punkt, darunter, rechts, links (Mächte und Gebiete: mittig, darüber, darunter)
         const { sx, sy, w, h } = { sx: sc.sx, sy: sc.sy, w: sc.w, h: sc.h };
-        const lagen = art === 'macht' || art === 'region'
-          ? [[sx - w / 2, sy - h / 2], [sx - w / 2, sy - h * 1.6], [sx - w / 2, sy + h * 0.6]]
-          : [[sx - w / 2, sy - 9 - h], [sx - w / 2, sy + 9], [sx + 10, sy - h / 2], [sx - 10 - w, sy - h / 2]];
+        // Schilder bleiben ganz im freien Bild (auf dem Handy ragten lange Namen sonst über den Rand)
+        const einpassen = ([x, y]) => [Math.max(4, Math.min(x, rechtsFrei - w - 4)), Math.max(4, Math.min(y, untenFrei - h - 4))];
+        const lagen = (art === 'macht' || art === 'region'
+          ? [[sx - w / 2, sy - h / 2], [sx - w / 2, sy - h * 1.6], [sx - w / 2, sy + h * 0.6], [sx - w / 2, sy - h * 2.7], [sx - w / 2, sy + h * 1.7], [sx + 8, sy - h / 2], [sx - w - 8, sy - h / 2], [sx + 8, sy + h * 0.6], [sx - w - 8, sy + h * 0.6]]
+          : [[sx - w / 2, sy - 9 - h], [sx - w / 2, sy + 9], [sx + 10, sy - h / 2], [sx - 10 - w, sy - h / 2]]).map(einpassen);
         const frei = ([x, y]) => gesetzt.every(g => x + w + 4 < g.x || g.x + g.w + 4 < x || y + h + 2 < g.y || g.y + g.h + 2 < y);
-        const lage = lagen.find(frei) || (sc.aktiv || (fern && art === 'macht') ? lagen[0] : null);
+        const lage = lagen.find(frei) || (sc.aktiv ? lagen[0] : null);
         if (lage) { gesetzt.push({ x: lage[0], y: lage[1], w, h }); sc.d.style.transform = `translate(${lage[0].toFixed(1)}px, ${lage[1].toFixed(1)}px)`; }
         else nameAn = false;
       }
