@@ -99,7 +99,7 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 export const HG_FS = /* glsl */`
 varying vec2 vUv;
 uniform sampler2D tHG, tTiefe;
-uniform vec2 uRes, uK;          // uK: Abbildung Bildschirm → Bild (Abdeckung)
+uniform vec2 uRes, uK, uMitte;  // uK: Abbildung Bildschirm → Bild (Abdeckung), uMitte: Bildmitte des Ausschnitts
 uniform vec2 uPar;              // Parallaxe (Maus + Atmen)
 uniform float uZoom; uniform vec2 uZoomZiel;
 uniform float uT, uT12, uPuls, uGlut, uHell, uRuhig, uNebel, uSturz;
@@ -110,7 +110,7 @@ uniform vec4 uSchatten;         // Mitte (Bildschirm-UV), Radien
 uniform float uDbg;
 const float PK = 0.016;         // Parallaxe-Stärke
 vec2 bildUV(vec2 uv) {
-  vec2 b = 0.5 + (uv - 0.5) * uK;
+  vec2 b = uMitte + (uv - 0.5) * uK;
   b = uZoomZiel + (b - uZoomZiel) / uZoom;
   return b;
 }
@@ -210,10 +210,10 @@ void main() {
   }
   c *= 1.0 + 0.16 * clamp(kf / max(kw, 1.0), -1.0, 1.0) * (1.0 - uRuhig);
   if (uDbg > 1.5 && uDbg < 2.5) { gl_FragColor = vec4(c + flammen, 1.0); return; }
-  // Runen und Kluft: Herzschlag in Karmesin
+  // Kluft und Glut: Herzschlag in Karmesin
   float rot = smoothstep(0.10, 0.28, c.r - max(c.g, c.b));
-  float runen = rot * smoothstep(0.30, 0.6, c.r) * (1.0 - smoothstep(0.03, 0.25, kw));
-  c += c * runen * (0.55 * uPuls + 0.15 * uGlut);
+  float glutRot = rot * smoothstep(0.30, 0.6, c.r) * (1.0 - smoothstep(0.03, 0.25, kw));
+  c += c * glutRot * (0.55 * uPuls + 0.15 * uGlut);
   c += vec3(0.30, 0.03, 0.04) * rot * smoothstep(0.62, 0.86, b.x) * 0.25 * (0.4 * uPuls + uGlut);
 
   // Nebel in zwei Lagen, vom örtlichen Licht gefärbt, in der Tiefe dichter

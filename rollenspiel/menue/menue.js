@@ -78,7 +78,7 @@ const KERZEN = D.KERZEN.slice(0, 20);
 while (KERZEN.length < 20) KERZEN.push([0, 0, 0]);
 const hg = vollbild(G.HG_FS, {
   tHG: { value: null }, tTiefe: { value: null },
-  uRes: { value: new THREE.Vector2(1, 1) }, uK: { value: new THREE.Vector2(1, 1) },
+  uRes: { value: new THREE.Vector2(1, 1) }, uK: { value: new THREE.Vector2(1, 1) }, uMitte: { value: new THREE.Vector2(0.5, 0.5) },
   uPar: { value: new THREE.Vector2() }, uZoom: { value: 1 }, uZoomZiel: { value: new THREE.Vector2(0.64, 0.42) },
   uT: { value: 0 }, uT12: { value: 0 }, uPuls: { value: 0 }, uGlut: { value: 0.3 }, uHell: { value: 1 }, uRuhig: { value: 0 }, uNebel: { value: 1 }, uSturz: { value: 0 },
   uKerzen: { value: KERZEN.map(k => new THREE.Vector3(k[0], 1 - k[1], k[2])) },
@@ -261,7 +261,7 @@ function pass(v, ziel) { renderer.setRenderTarget(ziel); renderer.render(v.sz, o
 // ---------- Größe und Lage ----------
 let breite = 0, hoehe = 0, pr = 1;
 let aufloesung = 1;   // sinkt von selbst, wenn der Rechner nicht hinterherkommt
-const L = { skala: 1, fx: 0.215, halbH: 1, halbW: 1 };
+const L = { skala: 1, fx: 0.215, fy: 0.865, halbH: 1, halbW: 1, modus: 'breit' };
 function groesse() {
   const w = AUFNAHME ? +(P.get('w') || 1280) : innerWidth;
   const h = AUFNAHME ? +(P.get('h') || 720) : innerHeight;
@@ -273,21 +273,36 @@ function groesse() {
   kamera.aspect = w / h; kamera.updateProjectionMatrix();
   zieleBauen(breite, hoehe);
   const asp = w / h, ai = D.HG_GROESSE[0] / D.HG_GROESSE[1];
+  // Lage: breit (Rechner), hoch (Handy hochkant: Zeichen mittig oben, Menü darunter), flach (Handy quer: wenig Höhe)
+  L.modus = asp < 0.85 ? 'hoch' : h < 560 ? 'flach' : 'breit';
+  document.body.dataset.menueLage = L.modus;
   const ueber = 0.955; // etwas Rand für die Parallaxe
-  hg.U.uK.value.set(asp > ai ? ueber : ueber * asp / ai, asp > ai ? ueber * ai / asp : ueber);
+  const kx = asp > ai ? ueber : ueber * asp / ai, ky = asp > ai ? ueber * ai / asp : ueber;
+  hg.U.uK.value.set(kx, ky);
+  // Hochkant: Ausschnitt nach links zu den Irrlichtern, damit Altar und Kerzen nicht unter dem Menü liegen
+  const mx0 = L.modus === 'hoch' ? 0.40 : 0.5;
+  hg.U.uMitte.value.set(clamp(mx0, kx / 2, 1 - kx / 2), 0.5);
+  hg.U.uZoomZiel.value.set(L.modus === 'hoch' ? hg.U.uMitte.value.x : 0.64, 0.42);
   hg.U.uRes.value.set(breite, hoehe);
   nebel.U.uRes.value.set(breite, hoehe);
   post.ende.U.uRes.value.set(breite, hoehe);
-  // Zeichen links oben, Menü darunter
+  // Zeichen links oben (hochkant mittig oben), Menü darunter. Das Zeichen ist 2,1 Einheiten breit und 1,47 hoch.
   L.halbH = 10 * Math.tan(THREE.MathUtils.degToRad(15));
   L.halbW = L.halbH * asp;
-  let sk = 0.27 * 2 * L.halbH;
-  sk = Math.min(sk, 0.40 * 2 * L.halbW / 2.1);
+  let sk;
+  if (L.modus === 'hoch') {
+    sk = Math.min(0.80 * 2 * L.halbW / 2.1, 0.27 * 2 * L.halbH / 1.47);
+    L.fx = 0.5; L.fy = 0.94;
+  } else if (L.modus === 'flach') {
+    sk = Math.min(0.20 * 2 * L.halbH, 0.36 * 2 * L.halbW / 2.1);
+    L.fx = Math.max(0.2, (2.1 * sk / 2) / (2 * L.halbW) + 0.05); L.fy = 0.93;
+  } else {
+    sk = Math.min(0.27 * 2 * L.halbH, 0.40 * 2 * L.halbW / 2.1);
+    L.fx = Math.max(0.215, (2.1 * sk / 2) / (2 * L.halbW) + 0.04); L.fy = 0.865;
+  }
   L.skala = sk;
-  L.fx = Math.max(0.215, (2.1 * sk / 2) / (2 * L.halbW) + 0.04);
-  const fy = 0.865; // Spitze
   logo.scale.setScalar(sk);
-  logo.position.set((L.fx - 0.5) * 2 * L.halbW, (fy - 0.5) * 2 * L.halbH - sk, 0);
+  logo.position.set((L.fx - 0.5) * 2 * L.halbW, (L.fy - 0.5) * 2 * L.halbH - sk, 0);
   menueLage(w, h);
 }
 const tmp = new THREE.Vector3();
@@ -301,12 +316,20 @@ function menueLage(w, h) {
   const [mx] = bildschirm(0, 0);
   const [, unten] = bildschirm(0, -0.47);
   const nav = document.querySelector('.menue');
+  const abstand = L.modus === 'breit' ? h * 0.055 : h * 0.035;
   nav.style.left = mx + 'px';
-  nav.style.top = (unten + h * 0.055) + 'px';
+  nav.style.top = (unten + abstand) + 'px';
   // Einstellungen und Hinweis stehen an derselben Stelle wie das Menü
-  for (const el of document.querySelectorAll('#hauptmenue .einstellungen, #hauptmenue .bald')) { el.style.left = mx + 'px'; el.style.top = (unten + h * 0.055) + 'px'; }
+  for (const el of document.querySelectorAll('#hauptmenue .einstellungen, #hauptmenue .bald')) { el.style.left = mx + 'px'; el.style.top = (unten + abstand) + 'px'; }
   const bald = document.querySelector('#hauptmenue .bald');
-  if (bald) bald.style.top = (unten + h * 0.055 + nav.offsetHeight + 10) + 'px';
+  if (bald) bald.style.top = (unten + abstand + nav.offsetHeight + 10) + 'px';
+  // Zeichen als Bild (Ersatz): gleiche Lage und Größe wie das 3D-Zeichen
+  const bildLogo = document.querySelector('#hauptmenue .logo-bild');
+  if (bildLogo && document.body.classList.contains('logo-als-bild')) {
+    const [lx0] = bildschirm(-1.05, 0), [lx1] = bildschirm(1.05, 0), [, oben] = bildschirm(0, 1.0);
+    const bw = lx1 - lx0;
+    Object.assign(bildLogo.style, { left: mx + 'px', top: (oben - bw * 0.06) + 'px', width: bw * 1.08 + 'px' });
+  }
   const [, schY] = bildschirm(0, -0.26);
   nebel.U.uY.value = 1 - schY / h;
   const [lx, ly] = bildschirm(0, 0.5);
@@ -488,7 +511,7 @@ function bild(t, dtEcht) {
   const bx = h.shake && !S.ruhig ? (hash(Math.floor(t * 12) * 1.7) - 0.5) * 2 * h.shake : 0;
   const by = h.shake && !S.ruhig ? (hash(Math.floor(t * 12) * 3.1 + 2) - 0.5) * 2 * h.shake : 0;
   logo.rotation.set(-S.neigung.y * 0.045, S.neigung.x * 0.05, 0);
-  const basisX = (L.fx - 0.5) * 2 * L.halbW, basisY = (0.865 - 0.5) * 2 * L.halbH - L.skala;
+  const basisX = (L.fx - 0.5) * 2 * L.halbW, basisY = (L.fy - 0.5) * 2 * L.halbH - L.skala;
   logo.position.set(basisX + bx * L.skala, basisY + by * L.skala, 0);
   logo.updateMatrixWorld(true);
   // Lichter zum Zeichen ausrichten (stehen fest, das Zeichen neigt sich darunter)
@@ -601,10 +624,12 @@ function oberflaeche() {
 }
 
 async function start() {
+  if (P.has('standbild')) throw new Error('Test: Standbild');   // Prüfen der Ersatzlage
   const [hgImg, tfImg] = await Promise.all([bildLaden(D.HG), bildLaden(D.TIEFE)]);
   hg.U.tHG.value = textur(hgImg, true);
   const tt = textur(tfImg, false); hg.U.tTiefe.value = tt;
-  await logoLaden();
+  // Klappt das 3D-Zeichen nicht (z. B. auf manchen Handys), steht es als Bild an seinem Platz und die Szene läuft weiter
+  try { if (P.has('ohnelogo')) throw new Error('Test: ohne 3D-Zeichen'); await logoLaden(); } catch (e) { grundZeigen('Zeichen', e); document.body.classList.add('logo-als-bild'); }
   umgebungBauen();
   groesse();
   addEventListener('resize', () => { if (!AUFNAHME && !S.aus) groesse(); });
@@ -648,10 +673,15 @@ async function start() {
   window.__bereit = true;
 }
 // Start von außen: los() wird gerufen, wenn der Aufbruch schwarz ist. Ohne WebGL steht das Menü als Standbild da.
+function grundZeigen(was, e) {
+  console.error(e);
+  const g = document.querySelector('#hauptmenue .fuss .grund');
+  if (g) g.textContent = ' · ' + was + ': ' + String(e && (e.message || e.name) || e).slice(0, 90);
+}
 export function menueStarten({ los }) {
   S.los = los;
   return start().catch(e => {
-    console.error(e);
+    grundZeigen('Standbild', e);
     document.body.classList.add('ohne-webgl', 'menue-da');
     document.querySelector('.menue .punkt[data-spiel]').addEventListener('click', () => { const l = S.los; S.los = null; l?.(); });
   });

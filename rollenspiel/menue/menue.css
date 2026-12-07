@@ -9,7 +9,7 @@
 }
 #hauptmenue { position: fixed; inset: 0; z-index: 20; background: #000; font-family: var(--serif); color: var(--text); -webkit-font-smoothing: antialiased; }
 #hauptmenue[hidden] { display: none; }
-#buehne { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#buehne { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
 
 /* Menü: Look der Lore-Landkarte (eckig, weiche Kanten, Kapitälchen, Grün aktiv, Raute als Marke) */
 #hauptmenue .menue { position: fixed; left: 21.5vw; top: 62vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: stretch; gap: .5rem; z-index: 2; min-width: 15.5rem; }
@@ -63,9 +63,24 @@ body.aufbruch #hauptmenue .menue .punkt { opacity: 0 !important; transition: opa
 body.menue-da #hauptmenue .fuss { opacity: .85; }
 
 
-/* Ohne WebGL: Standbild der Szene */
+/* Ohne WebGL: Standbild der Szene, das Zeichen als Bild */
 body.ohne-webgl #hauptmenue { background: #000 url(schlund.jpg) center/cover no-repeat; }
 body.ohne-webgl #buehne { display: none; }
+#hauptmenue .logo-bild { display: none; position: fixed; transform: translateX(-50%); pointer-events: none; user-select: none; z-index: 1;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .7)); }
+body.ohne-webgl #hauptmenue .logo-bild, body.logo-als-bild #hauptmenue .logo-bild { display: block; }
+/* Standbild: Lage nur über CSS (Breite des Bildes 4:3) */
+body.ohne-webgl #hauptmenue { --lb: min(30vw, 50vh); --lt: 7vh; }
+body.ohne-webgl #hauptmenue .logo-bild { left: 21.5vw; top: var(--lt); width: var(--lb); }
+body.ohne-webgl #hauptmenue .menue { left: 21.5vw; top: calc(var(--lt) + var(--lb) * .75 + 2vh); }
+@media (max-aspect-ratio: 17/20) {
+  body.ohne-webgl #hauptmenue { background-position: 36% center; --lb: min(84vw, 38vh); --lt: 4vh; }
+  body.ohne-webgl #hauptmenue .logo-bild, body.ohne-webgl #hauptmenue .menue { left: 50%; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  body.ohne-webgl #hauptmenue { --lb: min(32vw, 44vh); --lt: 4vh; }
+  body.ohne-webgl #hauptmenue .logo-bild, body.ohne-webgl #hauptmenue .menue { left: max(20vw, calc(var(--lb) / 2 + 5vw)); }
+}
 
 /* Noch nicht da: kurzer Hinweis unter dem Menü */
 #hauptmenue .bald { position: fixed; transform: translateX(-50%); font: 400 13px/1.3 var(--sans); letter-spacing: .04em; color: rgba(232, 220, 200, .7);
@@ -87,4 +102,18 @@ body.ohne-webgl #buehne { display: none; }
   background: transparent; border: 1px solid transparent; padding: .55rem 1.6rem; cursor: pointer; }
 #hauptmenue .einstellungen .zurueck:hover, #hauptmenue .einstellungen .zurueck:focus-visible { color: var(--gruen); border-color: rgba(139, 150, 112, .55); outline: none; }
 body.einstellungen-offen #hauptmenue .menue { visibility: hidden; }
-@media (max-width: 640px) { #hauptmenue .menue, #hauptmenue .einstellungen { left: 50% !important; } }
+/* Handy: hochkant größere Schrift, quer (wenig Höhe) dichteres Menü */
+@media (max-aspect-ratio: 17/20) {
+  #hauptmenue .menue .punkt { font-size: 17px; padding: .7rem 1.6rem; }
+  #hauptmenue .menue { min-width: 0; width: min(19rem, 86vw); }
+  #hauptmenue .einstellungen { min-width: 0; width: min(21rem, 92vw); padding: 1rem 1rem .9rem; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #hauptmenue .menue { gap: 0; min-width: 13rem; }
+  #hauptmenue .menue .punkt { font-size: 15px; padding: .5rem 1.6rem; }
+  #hauptmenue .menue .trenner { margin: .1rem 2.2rem; }
+  #hauptmenue .fuss { left: auto; right: 18px; }
+  #hauptmenue .einstellungen { padding: .7rem 1.1rem .6rem; }
+  #hauptmenue .einstellungen .zeile { margin: .35rem 0; }
+  #hauptmenue .einstellungen h2 { margin-bottom: .4rem; }
+}
