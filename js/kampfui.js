@@ -1,12 +1,12 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.7.9';
-import { kiZug } from './ki.js?v=2.7.9';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.7.9';
-import { bandeErzeugen } from './feldzug.js?v=2.7.9';
-import { portraet } from './zeichnen.js?v=2.7.9';
-import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.7.9';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.7.9';
-import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.7.9';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.8.0';
+import { kiZug } from './ki.js?v=2.8.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.8.0';
+import { bandeErzeugen } from './feldzug.js?v=2.8.0';
+import { portraet } from './zeichnen.js?v=2.8.0';
+import { $, esc, icon, rolleHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.8.0';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau } from './hilfe.js?v=2.8.0';
+import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.8.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -26,14 +26,14 @@ export const istDemo = () => demo;
 export const ruhig = () => !g || (!laeuftNoch() && (!g.aktiv || g.aktiv.team === SPIELER && g.zustand && !g.zustand.bewegt && !g.zustand.aktion));
 export const eingabeBereit = () => !!g && !demo && g.phase === 'kampf' && !g.ende && g.amZug === SPIELER && !g.aktiv && !laeuftNoch();
 export const debug = () => ({ idx, n: g?.ereignisse.length, warteBis, kiBis, jetzt: performance.now() / 1000, amZug: g?.amZug, aktiv: g?.aktiv?.n, phase: g?.phase, ende: g?.ende, automatisch, demo });
-export function beenden() { wurfWeg(); g = null; demo = false; feldWahl = null; hinweise = []; verlauf = []; ctx.buehne.steuerung(false); ctx.buehne.zeigeGefecht(null); feldTafel(); hinweisMalen(); verlaufMalen(); }
+export function beenden() { wurfWeg(); g = null; demo = false; feldWahl = null; hinweise = []; verlauf = []; ctx.buehne.wucht = false; ctx.buehne.steuerung(false); ctx.buehne.zeigeGefecht(null); feldTafel(); hinweisMalen(); verlaufMalen(); }
 
 // ---------- Start ----------
 export function starten(gefecht, { onEnde: fertig, istDemo = false } = {}) {
   g = gefecht; demo = istDemo; onEnde = fertig; idx = 0; warteBis = 0; kiBis = 0; endeBis = 0; endeGemeldet = false;
   modus = null; auswahl = null; hoverHex = null; hoverFig = null; bestaetigen = null; zuletztGesichert = -1;
   feldWahl = null; hinweise = []; hinweisGesamt = 0; verlauf = []; verlaufMalen();
-  ctx.buehne.zeigeGefecht(g);
+  ctx.buehne.zeigeGefecht(g); ctx.buehne.wucht = !demo;
   ctx.buehne.steuerung(!demo); ctx.buehne.ansichtZuruecksetzen(true);
   // Würfelbrett erst nach dem Aufbau vorbereiten (eigene Grafik, Shader übersetzen), damit der Start nicht länger hängt
   wurfWeg(); if (!demo && ctx.einst.wuerfel !== false) setTimeout(() => { if (g && !demo) brettHolen()?.vorbereiten(ctx.einst.wuerfelDesign || STANDARD_DESIGN); }, 1500);
@@ -72,6 +72,8 @@ export function tick(zeit) {
     let warte = dauer;
     // Ein Wurf hält das Gefecht an, bis die Würfel liegen und das Ergebnis steht
     if (!demo) { warte = Math.max(dauer, ereignisAnzeigen(e, dauer) || 0); verlaufAus(e); }
+    // Hieb und Schuss so takten, dass sie treffen, wenn der Schaden erscheint (nach dem Wurf)
+    if (e.art === 'angriff') B.angriffTakt(warte);
     warteBis = zeit + warte;
   }
   const ruhig = idx >= g.ereignisse.length && zeit >= warteBis;

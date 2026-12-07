@@ -1,34 +1,38 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.7.9';
-import * as server from './server.js?v=2.7.9';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.7.9';
-import { UNTER } from './welt.js?v=2.7.9';
-import { gefechtAuswerten } from './feldzug.js?v=2.7.9';
-import { laden, Speicher } from './speicher.js?v=2.7.9';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.7.9';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.7.9';
-import * as Lager from './lager.js?v=2.7.9';
-import * as Kampf from './kampfui.js?v=2.7.9';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.7.9';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.7.9';
-import { spaeter } from './hintergrund.js?v=2.7.9';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.7.9';
-import { regelnZeigen } from './regelbuch.js?v=2.7.9';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.7.9';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.7.9';
+import { VERSION } from './config.js?v=2.8.0';
+import * as server from './server.js?v=2.8.0';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.8.0';
+import { UNTER } from './welt.js?v=2.8.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.8.0';
+import { laden, Speicher } from './speicher.js?v=2.8.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.8.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.8.0';
+import * as Lager from './lager.js?v=2.8.0';
+import * as Kampf from './kampfui.js?v=2.8.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.8.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.8.0';
+import { spaeter } from './hintergrund.js?v=2.8.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.8.0';
+import { regelnZeigen } from './regelbuch.js?v=2.8.0';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.8.0';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.8.0';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.8.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 
 // ---------- Einstellungen ----------
-const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true, wuerfelDesign: STANDARD_DESIGN, hinweise: true };
+const STANDARD = { groesse: 'normal', tempo: 'normal', wuerfel: true, wuerfelDesign: STANDARD_DESIGN, hinweise: true, toene: true, lautstaerke: 0.5, wackeln: true };
 let einst = { ...STANDARD };
 try { einst = { ...STANDARD, ...JSON.parse(localStorage.getItem('wisp.einstellungen') || '{}') }; } catch { /* Standard */ }
-function einstSpeichern() { try { localStorage.setItem('wisp.einstellungen', JSON.stringify(einst)); } catch { /* egal */ } einstAnwenden(); }
+function einstSpeichern() { try { localStorage.setItem('wisp.einstellungen', JSON.stringify(einst)); } catch { /* egal */ } einstAnwenden(); wirkungAnwenden(); }
 function einstAnwenden() { document.documentElement.style.setProperty('--ui', { klein: 0.92, normal: 1, gross: 1.1 }[einst.groesse] || 1); }
 einstAnwenden();
 
 const buehne = new Buehne($('welt'));
+// Effekt-Töne und Treffer-Wucht aus den Einstellungen
+function wirkungAnwenden() { klangEinstellen({ toene: einst.toene, lautstaerke: einst.lautstaerke }); buehne.wackelnAn = einst.wackeln !== false; }
+wirkungAnwenden();
 let ich = null, stand = null, speicher = null, schirm = null;
 
 const ctx = {
@@ -432,9 +436,13 @@ function einstellungenZeigen() {
     ${gruppe('Gefecht',
       zeile('Tempo', 'Wie schnell Figuren laufen und Würfe ablaufen', seg('tempo', [['normal', 'Normal'], ['schnell', 'Schnell']])) +
       zeile('Würfel zeigen', 'Jeden Wurf mit seinen Würfeln einblenden', seg('wuerfel', [['true', 'An'], ['false', 'Aus']])) +
+      zeile('Wucht bei Treffern', 'Kurzes Wackeln und ein Schwarz-Weiß-Bild bei harten Treffern', seg('wackeln', [['true', 'An'], ['false', 'Aus']])) +
       zeile('Deine Würfel', `${esc(wuerfelDesign(einst.wuerfelDesign).name)}. Acht Designs, alle frei wählbar.`, '<button class="knopf klein" id="e-wuerfel">Auswählen</button>') +
       zeile('Hinweise', 'Kurze Tipps, was gerade zu tun ist', seg('hinweise', [['true', 'An'], ['false', 'Aus']])) +
       zeile('Hinweise von vorn', hinweiseFrisch ? 'Erledigt: Sie kommen beim nächsten Gefecht wieder.' : 'Alle Tipps beim nächsten Gefecht noch einmal zeigen', `<button class="knopf klein" id="e-hinweise" ${hinweiseFrisch ? 'disabled' : ''}>${hinweiseFrisch ? 'Zurückgesetzt' : 'Von vorn'}</button>`))}
+    ${gruppe('Klang',
+      zeile('Effekt-Töne', 'Hiebe, Schüsse, Würfel. Musik gibt es keine.', seg('toene', [['true', 'An'], ['false', 'Aus']])) +
+      zeile('Lautstärke', '', `<span class="einst-regler${einst.toene === false ? ' aus' : ''}"><input type="range" id="e-laut" min="0" max="100" step="5" value="${Math.round((einst.lautstaerke ?? 0.5) * 100)}" aria-label="Lautstärke"><output id="e-laut-wert">${Math.round((einst.lautstaerke ?? 0.5) * 100)} %</output></span>`))}
     ${ich ? gruppe('Konto',
       zeile(esc(ich.gast ? 'Als Gast unterwegs' : `Angemeldet als ${ich.name}`), ich.gast ? 'Mit einem Konto bleibt dein Spielstand auch auf anderen Geräten.' : '', `<button class="knopf klein" id="e-abmelden">${ich.gast ? 'Anmelden' : 'Abmelden'}</button>`) +
       (m ? zeile('Dein Profil', m.gefechte ? `${m.gewonnen} von ${m.gefechte} Gefechten gewonnen. Ruf, Würfel und alle Zahlen` : 'Ruf, Würfel und deine Zahlen aus allen Feldzügen', '<button class="knopf klein" id="e-profil">Ansehen</button>') : '')) : ''}
@@ -445,10 +453,14 @@ function einstellungenZeigen() {
   if ($('e-profil')) $('e-profil').onclick = () => { d.close(); profilZeigen(einstellungenZeigen); };
   $('e-wuerfel').onclick = () => { d.close(); wuerfelWahlZeigen(einstellungenZeigen); };
   $('e-hinweise').onclick = () => { hinweiseZuruecksetzen(); einst.hinweise = true; einstSpeichern(); hinweiseFrisch = true; einstellungenZeigen(); };
+  const laut = $('e-laut');
+  laut.oninput = () => { einst.lautstaerke = laut.value / 100; $('e-laut-wert').textContent = laut.value + ' %'; wirkungAnwenden(); };
+  laut.onchange = () => { einstSpeichern(); klangProbe(); };
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k, w = b.dataset.w;
     einst[k] = w === 'true' ? true : w === 'false' ? false : w;
     einstSpeichern(); einstellungenZeigen();
+    if (k === 'toene' && einst.toene) klangProbe();
   });
   dialogAuf(d);
 }
@@ -540,6 +552,13 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.8.0', datum: '07.12.2026', punkte: [
+    ['Treffer mit Wucht', 'Im Nahkampf holt die Figur aus, hält kurz in der Ausholbewegung und schlägt genau in dem Moment zu, in dem der Würfel steht. Die Klinge zieht eine helle Spur, das Ziel blitzt auf, Funken und Blut fliegen in Schlagrichtung, und der Getroffene wird ein Stück zurückgestoßen.'],
+    ['Wackeln und Einschlag-Bild', 'Harte Treffer lassen das Bild kurz stocken und wackeln, kritische Treffer zeigen einen Augenblick lang ein Schwarz-Weiß-Bild. Wer das nicht mag: Einstellungen › Gefecht › Wucht bei Treffern.'],
+    ['Effekt-Töne', 'Hiebe, Schüsse, Einschläge, Stürze, Explosionen und Würfel sind jetzt zu hören, alles im Spiel selbst erzeugt. Lautstärke und Aus-Schalter unter Einstellungen › Klang. Musik gibt es keine, und das Gefecht im Menü bleibt still.'],
+    ['Feuer und Dunst im Bogen', 'Gaswerfer, Flammenwerfer und Gießkelle schießen ihre Ladung jetzt in einem Bogen, mit Funken und Rauch beim Aufschlag.'],
+    ['Daneben', 'Geht ein Hieb daneben, tritt das Ziel sichtbar zur Seite, und man hört den Luftzug.'],
+  ] },
   { version: '2.7.9', datum: '07.12.2026', punkte: [
     ['Weltkarte aufgeräumt', 'Der Bedienhinweis unter der Karte ist weg. Unten rechts auf der Karte sitzt jetzt der Knopf „Ausrichten“ (oder Taste 0), der Drehung, Neigung und Zoom wieder auf den Anfang stellt.'],
     ['Grenzen erst aus', 'Die Grenzen der Mächte sind beim Öffnen ausgeblendet und kommen erst mit dem Knopf „Grenzen“, dann auch mit ihrer Legende.'],
