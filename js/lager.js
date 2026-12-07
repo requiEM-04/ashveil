@@ -1,15 +1,17 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, ROLLEN, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.10.0';
-import * as F from './feldzug.js?v=2.10.0';
-import { werteVon, KARTEN } from './regeln.js?v=2.10.0';
-import { textPruefen } from './filter.js?v=2.10.0';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.10.0';
-import { spaeter } from './hintergrund.js?v=2.10.0';
-import { Lagerplatz } from './lagerplatz.js?v=2.10.0';
-import { Blutstein } from './blutstein.js?v=2.10.0';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.10.0';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.10.0';
-import { rufZeichen } from './rufzeichen.js?v=2.10.0';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.11.0';
+import * as F from './feldzug.js?v=2.11.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.11.0';
+import { textPruefen } from './filter.js?v=2.11.0';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.11.0';
+import { spaeter } from './hintergrund.js?v=2.11.0';
+import { Lagerplatz } from './lagerplatz.js?v=2.11.0';
+import { Blutstein } from './blutstein.js?v=2.11.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, klasseHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.11.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.11.0';
+import { rufZeichen } from './rufzeichen.js?v=2.11.0';
+import { QUELLE, KLASSEN_REIHE, klassenDaten, klassenName, klassenIcon, faehigkeitenVon, grundtechnikVon, kraftVon, zuSchwer, ruestErlaubt } from './klassen.js?v=2.11.0';
+import { kostenText } from './hilfe.js?v=2.11.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -62,7 +64,7 @@ function neuZeigen() {
     neu.kaempfer = neu.kaempfer && liste.includes(neu.kaempfer) ? neu.kaempfer : liste[1];
     fl.innerHTML = `<div class="neu-kopf"><h2>Dein erster Kämpfer</h2><p>Einen bekommst du umsonst. Dazu hast du ${START.taler} Taler für weitere Leute und Ausrüstung. Die Ausrüstung kaufst du gleich danach im Lager, beim Waffenhändler.</p></div>
       <div class="rekrut-buehne"><div class="rb-bild"><span id="n-vitrine-platz"></span><span class="hinweis rb-dreh">Zum Drehen ziehen</span></div><div class="rb-text" id="n-text"></div></div>
-      <div class="rb-auswahl" id="n-auswahl">${liste.map(id => { const d = CHARAKTERE[id]; return `<button class="marke-k" data-id="${id}"><canvas data-id="${id}" width="48" height="48"></canvas><b>${esc(d.name)}</b><span>${esc(rolleText(d.rolle))}</span></button>`; }).join('')}</div>
+      <div class="rb-auswahl" id="n-auswahl">${liste.map(id => { const d = CHARAKTERE[id]; return `<button class="marke-k" data-id="${id}"><canvas data-id="${id}" width="48" height="48"></canvas><b>${esc(d.name)}</b><span>${esc(klassenName(d.klasse, d.ober))}</span></button>`; }).join('')}</div>
       <div class="knopf-reihe"><button class="knopf haupt" id="n-los"></button></div>`;
     // Eine Leinwand für alle Besuche dieses Schritts (WebGL-Kontexte sind knapp)
     if (!neuVitrine) { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Der gewählte Kämpfer'); neuVitrine = new Vitrine(c); neuVitrine.start(); }
@@ -73,12 +75,12 @@ function neuZeigen() {
       const d = CHARAKTERE[id], w = werteVon({ id, ausr: d.start }, neu.unter);
       fl.querySelectorAll('#n-auswahl .marke-k').forEach(b => b.classList.toggle('an', b.dataset.id === id));
       neuVitrine.zeige(id, d.start, neu.unter);
-      const emp = Object.values(d.empfohlen || {}).filter(i => darfTragen(i, OBER_VON(neu.unter), neu.unter));
-      $('n-text').innerHTML = `<h3>${esc(d.name)}</h3>${rolleHtml(d.rolle)}
+      const emp = Object.values(d.empfohlen || {}).filter(i => darfTragen(i, OBER_VON(neu.unter), neu.unter, d.klasse));
+      $('n-text').innerHTML = `<h3>${esc(d.name)}</h3>${klasseHtml(d.klasse, d.ober)}
         <p class="lebenstext">${esc(d.text)}</p>
         ${werteHtml(w)}
-        <div class="faehigkeit"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)} <span class="hinweis">Einmal pro Kampf.</span></div>
-        ${d.rolle === 'hauptmann' ? '<p class="hinweis">Ein Hauptmann kostet sonst Blutsteine. Als erster Kämpfer ist er umsonst.</p>' : ''}`;
+        ${klassenHtml(d, 1, d.start)}
+        ${d.klasse === 'anfuehrer' ? '<p class="hinweis">Ein Anführer kostet sonst Blutsteine. Als erster Kämpfer ist er umsonst.</p>' : ''}`;
       $('n-los').textContent = `Mit ${d.name} losziehen`;
     };
     fl.querySelectorAll('#n-auswahl .marke-k').forEach(b => b.onclick = () => waehlen(b.dataset.id));
@@ -101,7 +103,7 @@ function bannerSetzen(el, pfad, unter, farbe) {
   const bild = new Image();
   bild.onload = () => { el.style.backgroundImage = `url("${pfad}")`; el.classList.add('da'); };
   const malen = () => {
-    const ids = [...listeVon(unter)].sort((a, b) => ['hauptmann', 'waechter', 'schuetze', 'klinge', 'mystiker'].indexOf(CHARAKTERE[a].rolle) - ['hauptmann', 'waechter', 'schuetze', 'klinge', 'mystiker'].indexOf(CHARAKTERE[b].rolle));
+    const ids = [...listeVon(unter)];
     bandenBild(ids, unter, farbe, id => CHARAKTERE[id].empfohlen || {}).then(url => { if (el.isConnected) { el.style.backgroundImage = `url("${url}")`; el.classList.add('da'); } });
   };
   bild.onerror = malen;
@@ -114,9 +116,9 @@ function kaempferKarte(id, unter) {
   const d = CHARAKTERE[id], w = werteVon({ id, ausr: d.start }, unter);
   return `<button class="wahl" data-id="${id}" style="--farbe:${OBER[d.ober].farbe}">
     <canvas class="portraet" data-id="${id}" width="200" height="250"></canvas>
-    <div><h3>${esc(d.name)}</h3>${rolleHtml(d.rolle)}</div>
+    <div><h3>${esc(d.name)}</h3>${klasseHtml(d.klasse, d.ober)}</div>
     ${werteHtml(w)}
-    <div class="faehigkeit"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)}</div>
+    ${klassenHtml(d, 1, d.start, true)}
     <p>${esc(d.text)}</p></button>`;
 }
 
@@ -179,7 +181,7 @@ function platzMalen() {
   platz.setzen({
     liste: zz.bande.map(m => {
       const d = CHARAKTERE[m.id], auf = zz.aufstiege.some(a => a.uid === m.uid);
-      return { uid: m.uid, id: m.id, ausr: m.ausr, wund: !!m.verwundet, schild: `<b>${esc(m.name)}</b><span>${esc(rolleText(d.rolle))}, Stufe ${m.stufe}</span>${m.verwundet ? '<span class="marker wund">verwundet</span>' : auf ? '<span class="marker stufe">Aufstieg</span>' : ''}` };
+      return { uid: m.uid, id: m.id, ausr: m.ausr, wund: !!m.verwundet, schild: `<b>${esc(m.name)}</b><span>${esc(klassenName(d.klasse, d.ober))}, Stufe ${m.stufe}</span>${m.verwundet ? '<span class="marker wund">verwundet</span>' : auf ? '<span class="marker stufe">Aufstieg</span>' : ''}` };
     }),
     unter: zz.unter, farbe: UNTER[zz.unter].akzent || OBER[zz.ober].farbe,
     frei: Math.max(0, MAX_BANDE - zz.bande.length),
@@ -294,7 +296,7 @@ function bandeMalen(neuUid = null) {
   box.innerHTML = zz.bande.map(m => {
     const d = CHARAKTERE[m.id], w = werteVon(m, zz.unter), auf = zz.aufstiege.some(a => a.uid === m.uid);
     return `<button class="marke-k${m.uid === sel ? ' an' : ''}${m.uid === neuUid ? ' neu' : ''}" data-uid="${m.uid}" title="${esc(m.name)}">
-      <canvas data-uid="${m.uid}" width="48" height="48"></canvas><b>${esc(m.name)}</b><span>${esc(rolleText(d.rolle))}, Stufe ${m.stufe}, ${w.leben} Leben</span>
+      <canvas data-uid="${m.uid}" width="48" height="48"></canvas><b>${esc(m.name)}</b><span>${esc(klassenName(d.klasse, d.ober))}, Stufe ${m.stufe}, ${w.leben} Leben</span>
       ${m.verwundet ? '<span class="marker wund">verwundet</span>' : auf ? '<span class="marker stufe">Aufstieg</span>' : ''}</button>`;
   }).join('') + (zz.bande.length < MAX_BANDE ? `<button class="marke-k plus" id="l-plus"><span class="rund">+</span><b>Anwerben</b><span>${zz.bande.length} von ${MAX_BANDE}</span></button>` : '');
   box.querySelectorAll('.marke-k[data-uid]').forEach(b => b.onclick = () => { sel = +b.dataset.uid; invWahl = null; bandeMalen(); puppeMalen(); infoMalen(); inventarMalen(); handelMalen(); });
@@ -348,7 +350,7 @@ function zugBeginnen() {
   zug.ziele = [];
   if (zug.art === 'inv') {
     const platz = document.querySelector(`#l-puppe .platz[data-platz="${x.platz}"]`);
-    zug.passt = !!m && darfTragen(zug.it, zz.ober, zz.unter) && F.passtZusammen(m, x.platz, zug.it) && !AUSRUESTUNG[m.ausr[x.platz]]?.fest;
+    zug.passt = !!m && darfTragen(zug.it, zz.ober, zz.unter, CHARAKTERE[m.id].klasse) && F.passtZusammen(m, x.platz, zug.it) && !AUSRUESTUNG[m.ausr[x.platz]]?.fest;
     if (platz) { zug.platzEl = platz; platz.classList.add(zug.passt ? 'ziel-moeglich' : 'ziel-nein'); zug.ziele.push(platz); }
     $('l-verkauf').classList.add('ziel-moeglich'); zug.ziele.push($('l-verkauf'));
   } else {
@@ -414,14 +416,14 @@ function infoMalen() {
   const naechste = ERFAHRUNG[m.stufe - 1], vorige = ERFAHRUNG[m.stufe - 2] || 0, auf = zz.aufstiege.find(a => a.uid === m.uid);
   const narben = Object.entries(m.narben).filter(([, v]) => v).map(([k, v]) => `${v} ${({ nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Bewegung', leben: 'Leben', wille: 'Wille' })[k] || k}`);
   const spitz = m.name !== d.name;
-  box.innerHTML = `<div><div class="name-zeile"><h3 id="l-name">${esc(m.name)}</h3><button class="textknopf" id="l-umbenennen" title="Spitznamen geben">${spitz ? 'Ändern' : 'Spitzname'}</button></div>${rolleHtml(d.rolle)}${spitz ? ` <span class="hinweis">eigentlich ${esc(d.name)}</span>` : ''}</div>
+  box.innerHTML = `<div><div class="name-zeile"><h3 id="l-name">${esc(m.name)}</h3><button class="textknopf" id="l-umbenennen" title="Spitznamen geben">${spitz ? 'Ändern' : 'Spitzname'}</button></div>${klasseHtml(d.klasse, d.ober)}${spitz ? ` <span class="hinweis">eigentlich ${esc(d.name)}</span>` : ''}</div>
     ${werteHtml(w, basis)}
     <div><div class="erfahrung"><i style="width:${naechste ? Math.min(100, (m.xp - vorige) / (naechste - vorige) * 100) : 100}%"></i></div>
       <p class="hinweis" style="margin-top:4px">Stufe ${m.stufe}, ${m.xp} Erfahrung${naechste ? `, nächste Stufe bei ${naechste}` : ''}. ${m.kaempfe} Kämpfe, ${m.nieder} niedergestreckt.</p></div>
     ${m.verwundet ? '<p class="narben">Verwundet. Kämpft erst wieder, wenn er geheilt ist oder ein Gefecht aussetzt.</p>' : ''}
     ${narben.length ? `<p class="narben">Narben: ${narben.join(', ')}</p>` : ''}
     ${auf ? `<div class="regel"><b>Aufstieg: wähle eine Verbesserung</b><div class="knopf-zeile" style="margin-top:8px">${auf.optionen.map(o => `<button class="knopf klein" data-auf="${o}">${esc(F.AUFSTIEG[o].name)}</button>`).join('')}</div></div>` : ''}
-    <div class="faehigkeit"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)} <span class="hinweis">Einmal pro Kampf.</span></div>
+    ${klassenHtml(d, m.stufe, m.ausr)}
     <p class="lebenstext">${esc(d.text)}</p>
     <div class="knopf-zeile">
       ${m.verwundet ? `<button class="knopf" id="l-heilen">Heilen (${F.HEILEN_KOSTEN} Taler)</button>` : ''}
@@ -486,7 +488,7 @@ function inventarMalen(neuIdx = null) {
   const wahl = $('l-inv-wahl'), it = invWahl != null ? zz.truhe[invWahl] : null, m = jetzigerKaempfer();
   if (!it) { wahl.hidden = true; }
   else {
-    const x = AUSRUESTUNG[it], passt = m && darfTragen(it, zz.ober, zz.unter) && F.passtZusammen(m, x.platz, it) && !AUSRUESTUNG[m.ausr[x.platz]]?.fest;
+    const x = AUSRUESTUNG[it], passt = m && darfTragen(it, zz.ober, zz.unter, CHARAKTERE[m.id].klasse) && F.passtZusammen(m, x.platz, it) && !AUSRUESTUNG[m.ausr[x.platz]]?.fest;
     wahl.hidden = false;
     wahl.innerHTML = `<b>${esc(x.name)}</b><small class="hinweis">${esc(platzName(x.platz))}</small>${itemMarken(it)}
       <div class="knopf-zeile">${m ? `<button class="knopf klein haupt" id="inv-anlegen" ${passt ? '' : 'disabled'}>${passt ? `${esc(m.name)} geben` : 'Passt nicht'}</button>` : ''}<button class="knopf klein leise" id="inv-verkaufen">Verkaufen +${F.verkaufsWert(it).taler}</button></div>`;
@@ -580,23 +582,23 @@ function handelMalen() {
     });
   } else {
     fl.hidden = true;
-    const hm = zz.bande.some(x => CHARAKTERE[x.id].rolle === 'hauptmann');
-    // Wer ist schon da? Je Rolle die Zahl in der Bande
-    const anzahl = r => zz.bande.filter(x => CHARAKTERE[x.id].rolle === r).length;
-    const leiste = `<div class="rollen-leiste">${ROLLEN_REIHE.map(r => `<span class="${anzahl(r) ? 'da' : 'fehlt'}" title="${esc(rolleText(r))}">${icon(r)}<b>${anzahl(r) || '–'}</b><small>${esc(rolleText(r))}</small></span>`).join('')}</div>
-      <p class="handel-hinweis">Deine Bande: ${zz.bande.length} von ${MAX_BANDE}. Wer neu dazukommt, bringt keine Ausrüstung mit. Im Fenster danach kannst du ihn gleich ausstatten.</p>`;
+    // Wer ist schon da? Je Klasse die Zahl in der Bande (höchstens 2 derselben, 1 Anführer)
+    const anzahl = kl => zz.bande.filter(x => CHARAKTERE[x.id].klasse === kl).length;
+    const da = KLASSEN_REIHE.filter(kl => listeVon(zz.unter).some(id => CHARAKTERE[id].klasse === kl));
+    const leiste = `<div class="rollen-leiste">${da.map(kl => `<span class="${anzahl(kl) ? 'da' : 'fehlt'}" title="${esc(klassenName(kl, zz.ober))}: ${esc(klassenDaten(kl, zz.ober).aufgabe)}">${icon(klassenIcon(kl, zz.ober))}<b>${anzahl(kl) || '–'}</b><small>${esc(klassenName(kl, zz.ober))}</small></span>`).join('')}</div>
+      <p class="handel-hinweis">Deine Bande: ${zz.bande.length} von ${MAX_BANDE}, höchstens ${F.KLASSE_MAX} derselben Klasse und ein Anführer. Wer neu dazukommt, bringt keine Ausrüstung mit. Im Fenster danach kannst du ihn gleich ausstatten.</p>`;
     box.innerHTML = leiste + listeVon(zz.unter).map(id => {
       const d = CHARAKTERE[id], k = kostenVon(id, zz.unter);
       let grund = '';
       if (zz.bande.length >= MAX_BANDE) grund = 'Bande voll';
-      else if (d.rolle === 'hauptmann' && hm) grund = 'Schon ein Hauptmann da';
+      else if (F.werbeGrenze(zz, id)) grund = d.klasse === 'anfuehrer' ? 'Schon ein Anführer da' : `Schon ${F.KLASSE_MAX} ${klassenName(d.klasse, d.ober)}`;
       else if (zz.blut < k.blut) grund = `Braucht ${k.blut} Blutsteine`;
       else if (zz.taler < k.taler) grund = 'Zu wenig Taler';
-      const schon = anzahl(d.rolle), marke = schon ? `<span class="rolle-marke">schon ${schon}× in der Bande</span>` : `<span class="rolle-marke neu">fehlt noch</span>`;
+      const schon = anzahl(d.klasse), marke = schon ? `<span class="rolle-marke">schon ${schon}× in der Bande</span>` : `<span class="rolle-marke neu">fehlt noch</span>`;
       return `<button class="ware rekrut${grund ? ' gesperrt' : ''}" data-werben="${id}" style="--farbe:${OBER[d.ober].farbe}"><canvas data-id="${id}" width="96" height="96"></canvas>
-        <span class="ware-kopf"><b>${esc(d.name)}</b><span class="rekrut-rolle">${icon(d.rolle)}${esc(rolleText(d.rolle))}${marke}</span></span><span class="preis">${preis(k)}</span>
+        <span class="ware-kopf"><b>${esc(d.name)}</b><span class="rekrut-rolle">${icon(klassenIcon(d.klasse, d.ober))}${esc(klassenName(d.klasse, d.ober))}${marke}</span></span><span class="preis">${preis(k)}</span>
         <span class="rekrut-werte">${werteHtml(werteVon({ id, ausr: d.start }, zz.unter))}</span>
-        <span class="rekrut-faehig" title="${esc(d.faehigkeit.text)}"><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)}</span>
+        <span class="rekrut-faehig" title="${esc(klassenDaten(d.klasse, d.ober).kern.text)}">${icon(QUELLE[d.ober].icon)}<b>${kraftVon(d, 1, {})} Kraft</b> · ${faehigkeitenVon(d).filter(x => x.stufe <= 1).map(x => esc(x.name)).join(', ')}</span>
         ${grund ? `<span class="grund">${esc(grund)}</span>` : ''}</button>`;
     }).join('');
     box.querySelectorAll('canvas').forEach(c => portraet(c, c.dataset.id, CHARAKTERE[c.dataset.id].start, zz.unter, 'a', true));
@@ -681,7 +683,7 @@ function auftritt(m, unter) {
   const d = CHARAKTERE[m.id], el = document.createElement('div');
   el.className = 'auftritt'; el.style.setProperty('--farbe', OBER[d.ober].farbe);
   el.innerHTML = `<div class="auftritt-buehne"><span class="auftritt-licht"></span><canvas width="320" height="400"></canvas></div>
-    <div class="auftritt-text"><span class="auftritt-auge">Neu in der Bande</span><h2>${esc(m.name)}</h2><span class="auftritt-linie"></span>${rolleHtml(d.rolle)}
+    <div class="auftritt-text"><span class="auftritt-auge">Neu in der Bande</span><h2>${esc(m.name)}</h2><span class="auftritt-linie"></span>${klasseHtml(d.klasse, d.ober)}
     <p><b>${esc(titel(d.faehigkeit.name))}</b> ${esc(d.faehigkeit.text)}</p><span class="hinweis">Klicken zum Weitermachen</span></div>`;
   document.body.append(el);
   portraet(el.querySelector('canvas'), m.id, m.ausr, unter, 'a', false);
@@ -697,7 +699,7 @@ let werbeVitrine = null;
 function werbeDialog(id, quelle) {
   const zz = z(), d = $('d-werben'), c = CHARAKTERE[id], k = kostenVon(id, zz.unter);
   const fest = Object.fromEntries(Object.entries(c.start || {}).filter(([, it]) => AUSRUESTUNG[it]?.fest));
-  const emp = Object.fromEntries(Object.entries(c.empfohlen || {}).filter(([, it]) => darfTragen(it, zz.ober, zz.unter) && !AUSRUESTUNG[it]?.fest));
+  const emp = Object.fromEntries(Object.entries(c.empfohlen || {}).filter(([, it]) => darfTragen(it, zz.ober, zz.unter, c.klasse) && !AUSRUESTUNG[it]?.fest));
   const angebot = F.ladenListe(zz).concat(F.ladenListe(zz, true));
   const reihen = ['nah', 'fern', 'zweit', 'ruestung', 'kopf', 'hilfs'];
   let wahl = {};
@@ -720,9 +722,9 @@ function werbeDialog(id, quelle) {
       <div class="wb-raster">
         <div class="wb-bild"><span id="wb-vitrine"></span><span class="hinweis rb-dreh">Zum Drehen ziehen</span></div>
         <div class="wb-rechts">
-          <div class="wb-kopf"><h2>${esc(c.name)}</h2>${rolleHtml(c.rolle)}
+          <div class="wb-kopf"><h2>${esc(c.name)}</h2>${klasseHtml(c.klasse, c.ober)}
           ${werteHtml(werteVon({ id, ausr: ausrVon(wahl) }, zz.unter), werteVon({ id, ausr: fest }, zz.unter))}
-          <div class="faehigkeit"><b>${esc(titel(c.faehigkeit.name))}</b> ${esc(c.faehigkeit.text)} <span class="hinweis">Einmal pro Kampf.</span></div>
+          ${klassenHtml(c, 1, ausrVon(wahl))}
           <p class="lebenstext">${esc(c.text)}</p>
           <p class="hinweis wb-anleitung">Wähle unten Ausrüstung, oder wirb ihn ohne an und rüste später beim Händler aus. Fahr über ein Teil, dann trägt er es zur Probe.</p></div>
           <div class="wb-reihen">${reihen.map(zeile).join('')}</div>
@@ -772,7 +774,16 @@ function werbeDialog(id, quelle) {
   malen();
   dialogAuf(d);
 }
-const rolleText = r => ({ hauptmann: 'Hauptmann', waechter: 'Wächter', klinge: 'Klinge', schuetze: 'Schütze', mystiker: 'Mystiker' })[r];
+// Klasse, Kraft, Kernmechanik und Fähigkeiten eines Kämpfers. stufe zeigt, was schon offen ist, ausr prüft die Rüstung.
+function klassenHtml(d, stufe = 1, ausr = {}, kurz = false) {
+  const kd = klassenDaten(d.klasse, d.ober), q = QUELLE[d.ober], kraft = kraftVon(d, stufe, ausr || {}), schwer = zuSchwer(d, ausr || {});
+  const liste = [...grundtechnikVon(d), ...faehigkeitenVon(d)];
+  const zeile = x => `<li class="${x.stufe > stufe ? 'zu' : ''}${x.signatur ? ' sig' : ''}"><b>${esc(x.name)}</b><small>${esc(kostenText(x))}${x.signatur ? ' · eigene' : x.grund ? ' · Grundtechnik' : ''}${x.stufe > stufe ? ` · ab Stufe ${x.stufe}` : ''}</small>${kurz ? '' : `<span>${esc(x.text)}</span>`}</li>`;
+  return `<div class="klassen-karte">
+    <div class="kk-kopf"><span class="kk-kraft" title="${esc(`${q.kraft}: ${q.name}. ${q.regel}`)}">${icon(q.icon)}<b>${kraft}</b> Kraft je Gefecht</span><span class="kk-ruest${schwer ? ' warn' : ''}" title="Schwerere Rüstung kostet 1 Kraft">${esc(ruestErlaubt(d.klasse, d.ober))}${schwer ? ', Rüstung zu schwer: −1 Kraft' : ''}</span></div>
+    <p class="kk-kern"><b>${esc(kd.kern.name)}.</b> ${esc(kd.kern.text)}</p>
+    <ul class="kk-faeh">${liste.map(zeile).join('')}</ul></div>`;
+}
 
 $('l-weiter').onclick = () => {
   const zz = z();
@@ -907,13 +918,13 @@ export function vorbereiten(auswahl = null) {
     d.innerHTML = `<button class="schliessen" data-schliessen aria-label="Schließen">×</button>
       <h2>${esc(F.KNOTEN[kn.art].name)}: ${esc(geg.name)}</h2>
       <p class="hinweis">${esc(OBER[UNTER[geg.unter].ober].name)}. ${esc(UNTER[geg.unter].regel.name)}: ${esc(UNTER[geg.unter].regel.text)}</p>
-      <p class="gegner-zeile" style="margin-top:8px">${geg.mitglieder.map(m => `<span>${icon(CHARAKTERE[m.id].rolle)} ${esc(m.name)}</span>`).join('')}</p>
+      <p class="gegner-zeile" style="margin-top:8px">${geg.mitglieder.map(m => { const d3 = CHARAKTERE[m.id]; return `<span title="${esc(klassenName(d3.klasse, d3.ober))}${m.stufe > 1 ? `, Stufe ${m.stufe}` : ''}">${icon(klassenIcon(d3.klasse, d3.ober))} ${esc(m.name)}</span>`; }).join('')}</p>
       <p style="margin-top:12px">${esc(mission)}</p>
       ${kn.karte && KARTEN[kn.karte] ? `<p class="hinweis" style="margin-top:6px">Schlachtfeld: ${esc(KARTEN[kn.karte].name)}. ${esc(KARTEN[kn.karte].text)}</p>` : ''}
       <h3 style="margin-top:18px">Wer kommt mit? <small class="hinweis">${dabei.size} von höchstens ${MAX_IM_KAMPF}</small></h3>
       <div class="teilnehmer">${zz.bande.map(m => {
         const d2 = CHARAKTERE[m.id], an = dabei.has(m.uid);
-        return `<button class="mitglied${an ? ' an' : ' weg'}" data-uid="${m.uid}" ${m.verwundet ? 'disabled title="verwundet"' : ''}><canvas data-uid="${m.uid}" width="44" height="52"></canvas><span><b>${esc(m.name)}</b><span class="zeile">${m.verwundet ? 'verwundet' : esc(rolleText(d2.rolle))}</span></span></button>`;
+        return `<button class="mitglied${an ? ' an' : ' weg'}" data-uid="${m.uid}" ${m.verwundet ? 'disabled title="verwundet"' : ''}><canvas data-uid="${m.uid}" width="44" height="52"></canvas><span><b>${esc(m.name)}</b><span class="zeile">${m.verwundet ? 'verwundet' : esc(klassenName(d2.klasse, d2.ober))}</span></span></button>`;
       }).join('')}</div>
       ${dabei.size < MIN_IM_KAMPF ? `<p class="fehler">Mit weniger als ${MIN_IM_KAMPF} Leuten wird es eng. Im Lager kannst du noch anwerben.</p>` : ''}
       <div class="knopf-reihe"><button class="knopf leise" data-schliessen>Zurück ins Lager</button><button class="knopf haupt" id="v-los" ${dabei.size ? '' : 'disabled'}>In den Kampf</button></div>`;
@@ -1015,7 +1026,7 @@ function wurfHtml(f, k) {
 }
 function figurKarte(f, k, unter) {
   const art = f.wurf?.folge.split(':')[0], tot = art === 'tot', auf = f.stufe > f.stufeVor;
-  const rolle = ROLLEN[CHARAKTERE[f.id]?.rolle]?.name || '';
+  const rolle = CHARAKTERE[f.id] ? klassenName(CHARAKTERE[f.id].klasse, CHARAKTERE[f.id].ober) : '';
   let xp = '';
   if (!tot) {
     const spanne = f.bis != null ? f.bis - f.von : 1, alt = f.bis != null ? Math.max(0, f.xpVor - f.von) / spanne : 1, neu = f.bis != null ? Math.min(1, (f.xpNach - f.von) / spanne) : 1;

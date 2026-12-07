@@ -1,4 +1,5 @@
 // Die Welt: Oberrubriken, Unterrubriken, Charaktere und Ausrüstung. Nur Daten, keine Regeln.
+import { ZUORDNUNG, KLASSEN_REIHE } from './klassen.js?v=2.11.0';
 // Werte: bew (Felder), nah und fern (Bonus auf 2W6), ruest (zieht Schaden ab), leben, wille (Bonus auf Willensproben).
 
 export const WELT_TEXT = 'Um das Jahr 1054 ließ sich Bischof Aurelian in den Karpaten von Gestalten aus Licht verführen, die sich Engel nannten. Es waren Dämonen. In der Nacht seines letzten Rituals brach unter einem Heiligtum der Boden auf, und aus dem Schlund stieg schwarzer Atem. Der Erzengel Michael schlug die Dämonen zurück und versiegelte die Öffnung, doch die Wunde blieb. Dämonenblut sickerte in die Erde und wächst dort bis heute als rote Kristalle nach: die Blutsteine. Rund um den Schlund liegt seither das Niemandsland, ein Landstrich, in dem die Zeit nicht mehr gerade läuft. Wer den Irrlichtern folgt, kommt in einem anderen Jahrhundert heraus, und so stehen dort Ordensritter neben Gasmasken und Musketen neben Dampfhämmern. Kirche, Kalifat, der Freistaat der Wissenschaft und die Häretiker kämpfen um die Blutsteine. Wer sie trägt, wird stärker und übersteht Wunden, die ihn hätten töten müssen. Doch das Blut bindet an die Hölle.';
@@ -7,7 +8,7 @@ export const OBER = {
   kirche: {
     name: 'Die Kirche', jahr: 1054, farbe: '#A8574A',
     text: 'Die Kirche hält die Gemeinden zusammen und bewahrt das Wissen über die erste Beschwörung. Ihre Heere kämpfen im Namen des Himmels, aber ihre Anführer müssen entscheiden, wann Gnade Leben rettet und wann sie weiteres Unheil ermöglicht.',
-    regel: { name: 'Standhaft', text: 'Solange ein Geistlicher steht, darf jede Figur, die auf 0 Leben fällt, eine Willensprobe ablegen. Gelingt sie, bleibt sie mit 1 Leben stehen (einmal pro Kampf).' },
+    regel: { name: 'Standhaft', text: 'Solange ein Heiler, Magier oder Reliquienträger der Kirche steht, darf jede Figur, die auf 0 Leben fällt, eine Willensprobe ablegen. Gelingt sie, bleibt sie mit 1 Leben stehen (einmal pro Kampf).' },
   },
   kalifat: {
     name: 'Das Kalifat', jahr: null, farbe: '#B08A4E',
@@ -32,20 +33,20 @@ export const UNTER = {
   katholisch: {
     ober: 'kirche', name: 'Katholische Kirche', akzent: '#7A1F1C',
     text: 'Organisiert, hierarchisch und geprägt von Orden, Reliquien und zentralen Kreuzzügen. Sie sucht Einheit unter Rom, auch wenn ihre Befehlshaber nicht immer einer Meinung sind.',
-    regel: { name: 'Kreuzzug', text: 'Alle +1 Bewegung und +1 Nahkampf, Sturmangriffe mit +2 statt +1 Würfel. Als Fernkampfwaffen nur Pistole und Revolver.' },
-    tausch: { schuetze: 'kreuzritter', waechter: 'reliquientraeger' },
+    regel: { name: 'Kreuzzug', text: 'Alle +1 Bewegung und +1 Nahkampf, Sturmangriffe mit +2 statt +1 Würfel. Als Fernkampfwaffen nur Pistole und Revolver, außer für Schützen.' },
+    tausch: { krieger: 'kreuzritter' },
   },
   orthodox: {
     ober: 'kirche', name: 'Orthodoxe Kirche', akzent: '#6B5A2A',
     text: 'Getragen von Patriarchaten, Klöstern und lokalen Gemeinden. Sie schützt alte Liturgien und heilige Orte; ihre Kräfte handeln oft eigenständig und kennen das Land besser als die großen Heere.',
     regel: { name: 'Schweigegelübde', text: 'Kein Standhaft. Dafür gelingen Willensproben immer, und im Nahkampf würfeln sie mit +1 Würfel.' },
-    tausch: { mystiker: 'starez' },
+    tausch: { heiler: 'starez' },
   },
   protestanten: {
     ober: 'kirche', name: 'Protestanten', akzent: '#3A3F46',
     text: 'In dieser Geschichte entstehen reformatorische Bewegungen früher und unter dem Druck des langen Krieges. Sie betonen Schrift, Gewissen und die Verantwortung jedes Einzelnen. Ihre Verbände sind oft weniger zentralisiert und misstrauen religiöser Macht, auch wenn sie selbst für den Glauben kämpfen.',
     regel: { name: 'Gemeinsame Salve', text: 'Wer schießt und direkt neben sich einen Verbündeten mit Schusswaffe hat, bekommt +1 Würfel.' },
-    tausch: { mystiker: 'prediger' },
+    tausch: { magier: 'prediger' },
   },
   // Das Kalifat
   grenzritter: {
@@ -58,20 +59,20 @@ export const UNTER = {
     ober: 'kalifat', name: 'Die Häuser der Weisheit', akzent: '#2F5A5A',
     text: 'Gelehrte, Heiler und Übersetzer, die Berichte über Dämonen, Besessenheit und verdorbenes Blut sammeln. Sie unterstützen Armeen mit Wissen, Medizin und Schutzzeichen, geraten aber mit denen in Konflikt, die jedes Studium des Verbotenen untersagen wollen.',
     regel: { name: 'Schutzzeichen', text: 'Alle +1 Wille und +1 Leben. Immun gegen Höllendunst und Fäulnis.' },
-    tausch: { mystiker: 'uebersetzer' },
+    tausch: { magier: 'uebersetzer' },
   },
   waqf: {
     ober: 'kalifat', name: 'Die Wächter der Waqf-Stiftungen', akzent: '#3D5A3A',
     text: 'Hüter von Hospitälern, Brunnen, Schulen und Zufluchtsorten. Ihre Kämpfer verteidigen die Menschen und Versorgungslinien, auf denen ganze Feldzüge beruhen. Sie kämpfen aus Pflicht gegenüber den Lebenden, selbst wenn Herrscher oder Heerführer sie im Stich lassen.',
     regel: { name: 'Pflicht', text: 'Alle +3 Leben.' },
-    tausch: { waechter: 'brunnenwaechter' },
+    tausch: { krieger: 'brunnenwaechter' },
   },
   // Der Freistaat der Wissenschaft
   corpus: {
     ober: 'freistaat', name: 'Corpus Humanae', akzent: '#5A6E4A',
     text: 'Ärzte und Experimentatoren, die Menschen durch Eingriffe, Arzneien und fremdes Blut stärker machen wollen. Ihre Erfolge sind real, aber nie ohne Preis.',
     regel: { name: 'Verstärkte Körper', text: 'Alle außer dem Hauptmann +2 Leben, aber −1 Wille.' },
-    tausch: { waechter: 'versuchsperson' },
+    tausch: { berserker: 'versuchsperson' },
   },
   ballisticum: {
     ober: 'freistaat', name: 'Collegium Ballisticum', akzent: '#8A4A22',
@@ -83,26 +84,26 @@ export const UNTER = {
     ober: 'freistaat', name: 'Cohors Recuperatorum', akzent: '#5A5148',
     text: 'Eine improvisierte Miliz aus Plünderern, Deserteuren und Überläufern aller Fraktionen. Sie nehmen Waffen, Kleidung und Taktiken von jedem, der sie zurücklässt, und kämpfen mit dem, was sie finden.',
     regel: { name: 'Was andere zurücklassen', text: 'Dürfen Ausrüstung aller Fraktionen tragen. Gegen angeschlagene Figuren +1 Würfel und +1 Schaden. Nach jedem Sieg 30 Taler extra.' },
-    tausch: { klinge: 'pluenderer', schuetze: 'deserteur' },
+    tausch: { schurke: 'pluenderer', schuetze: 'deserteur' },
   },
   // Die Häretiker und Dämonen
   beelzebub: {
     ober: 'haeretiker', name: 'Legion des Beelzebub', akzent: '#7A7A2A',
     text: 'Die Fliegenkrone. Sie verdirbt Nahrung, Wasser und Gemeinschaften, bis Menschen ihre Nachbarn als Ursache des Elends verfolgen.',
     regel: { name: 'Fäulnis', text: 'Ihre Treffer verbreiten Fäulnis: 1 Schaden bei der nächsten Aktivierung. Selbst immun dagegen.' },
-    tausch: { schuetze: 'brunnenvergifter' },
+    tausch: { schurke: 'brunnenvergifter' },
   },
   lilith: {
     ober: 'haeretiker', name: 'Legion der Lilith', akzent: '#3A2A46',
     text: 'Die Erste Nacht. Sie sammelt Ausgestoßene und Rachsüchtige und verspricht ihnen Selbstbestimmung, bis Freiheit zur Grausamkeit wird.',
     regel: { name: 'Rachedurst', text: 'Jeder Nahkampftreffer heilt den Angreifer um 2. Nach jedem Sieg 1 Blutstein extra.' },
-    tausch: { mystiker: 'nachtmahr' },
+    tausch: { hexer: 'nachtmahr' },
   },
   baphomet: {
     ober: 'haeretiker', name: 'Legion des Baphomet', akzent: '#2A3A5A',
     text: 'Der Schwarze Zirkel. Er verspricht Erkenntnis und technische Macht und macht seine Diener zu Versuchsanordnungen für Kräfte, die sie nicht verstehen.',
     regel: { name: 'Versuchsanordnung', text: 'Ihre Dunst-Fähigkeiten wählen die Sorte: Schwefel (in der Runde des Ausbringens 3 statt 2 Schaden), Ätzdunst (Blutung) oder Blenddunst (−2 Bewegung, −1 Würfel).' },
-    tausch: { mystiker: 'zirkelmagister' },
+    tausch: { magier: 'zirkelmagister' },
   },
 };
 export const UNTER_VON = { kirche: ['katholisch', 'orthodox', 'protestanten'], kalifat: ['grenzritter', 'weisheit', 'waqf'], freistaat: ['corpus', 'ballisticum', 'recuperatoren'], haeretiker: ['beelzebub', 'lilith', 'baphomet'] };
@@ -116,7 +117,7 @@ export const ROLLEN = {
 };
 export const ROLLEN_REIHE = ['hauptmann', 'waechter', 'klinge', 'schuetze', 'mystiker'];
 
-// Fähigkeiten: einmal pro Kampf, kostet die Aktion. art bestimmt das Verhalten in regeln.js.
+// Eigene Fähigkeit jeder Figur (Signatur): kostet Kraft und die Aktion. art bestimmt das Verhalten in regeln.js, die Klasse steht in klassen.js.
 // ziel: 'selbst' | 'verbuendet' | 'gegner' | 'feld' | 'nieder' (niedergestreckter Verbündeter); rw: Reichweite in Feldern
 const c = (id, name, ober, rolle, werte, kosten, start, faehigkeit, aussehen, text, extra = {}) =>
   [id, { id, name, ober, rolle, werte, kosten, blut: rolle === 'hauptmann' ? 2 : 0, start, faehigkeit, aussehen, text, ...extra }];
@@ -137,13 +138,13 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'Farmer', teile: { Head: 'Adventurer', Legs: 'Swat', Feet: 'King' }, farben: { LightBlue: 'stoff2', Beige: 'stoff2', Brown: 'leder', Swat: 'stoff2', Swat_Black: 'leder' }, kopf: ['kapuze_stoff', 'dornenkrone'], koerper: ['guertel', 'verband'], kacheln: { stoff2: 'sackleinen' } },
     'Trägt seine Sünden als Narben und seinen Flegel als Gebet. Bittet um Vergebung, bevor er zuschlägt.'),
   c('gemeindeschuetze', 'Musketier der Gemeinde', 'kirche', 'schuetze', W(4, 1, 2, 1, 9, 2), 80, { fern: 'muskete' },
-    { name: 'Gezielter Schuss', art: 'schuss_gezielt', ziel: 'gegner', text: 'Ein Schuss mit +1 Würfel und +2 Schaden.' },
+    { name: 'Gezielter Schuss', art: 'schuss_gezielt', ziel: 'gegner', schaden: 2, text: 'Ein Schuss mit +1 Würfel und +2 Schaden.' },
     { basis: 'Suit', teile: { Legs: 'Swat', Feet: 'Worker' }, farben: { Suit: 'stoff', Tie: 'stoff2', White: 'stoff2', Swat: 'stoff2', Swat_Black: 'leder' }, koerper: [['mantel', { laenge: 0.55 }], 'kreuzgurt', 'tornister'], haar: 'grau' },
     'Hat das Vaterunser und das Laden der Muskete am selben Tag gelernt. Beides dauert bei ihm gleich lang.'),
   c('kaplan', 'Feldkaplan', 'kirche', 'mystiker', W(4, 0, 1, 1, 9, 4), 100, { nah: 'messer', zweit: 'gebetbuch' },
     { name: 'Choral', art: 'befehl_marsch', ziel: 'selbst', text: 'Alle Verbündeten bekommen bis Rundenende +1 Bewegung und +1 Würfel im Nahkampf.' },
     { basis: 'Suit', teile: { Head: 'Hoodie', Legs: 'Suit', Feet: 'Worker' }, farben: { Suit: 'stoff', Tie: 'stoff2', White: 'stoff2' }, koerper: [['mantel', { laenge: 0.9 }], 'kragen', 'brustkreuz'] },
-    'Singt, während die anderen sterben, und solange er singt, sterben weniger.', { takt: true }),
+    'Singt, während die anderen sterben, und solange er singt, sterben weniger.'),
   c('kreuzritter', 'Kreuzritter', 'kirche', 'schuetze', W(5, 2, 2, 1, 10, 2), 85, { nah: 'saebel', fern: 'pistole' },
     { name: 'Sturm des Ordens', art: 'attacke', ziel: 'gegner', rw: 4, text: 'Stürmt bis zu 4 Felder auf einen Gegner zu und greift ihn mit +1 Würfel im Nahkampf an.' },
     { basis: 'King', ohne: ['Gold'], teile: { Legs: 'Swat' }, farben: { Blue: 'stoff2', Beige: 'stoff2', Swat: 'stoff', Swat_Black: 'leder' }, kopf: ['topfhelm'], koerper: ['wappenrock', 'brustkreuz', 'kreuzgurt'] },
@@ -151,7 +152,7 @@ export const CHARAKTERE = Object.fromEntries([
   c('reliquientraeger', 'Reliquienträger', 'kirche', 'waechter', W(4, 2, 0, 2, 13, 3), 95, { nah: 'streitkolben', zweit: 'schild' },
     { name: 'Reliquienstoß', art: 'stoss', ziel: 'gegner', rw: 1, text: 'Ein Nahkampfangriff. Bei Treffer wird das Ziel zurückgestoßen und kann sich bei seiner nächsten Aktivierung nicht bewegen.' },
     { basis: 'King', ohne: ['Gold'], farben: { Blue: 'stoff', Beige: 'stoff2' }, kopf: ['kammhelm'], koerper: ['rueckenbanner', ['mantel', { laenge: 0.5 }], 'brustkreuz'], haar: 'grau' },
-    'Trägt den Knochen eines Heiligen auf dem Rücken. Wer ihn angreift, greift den Heiligen an.', { nur: 'katholisch' }),
+    'Trägt den Knochen eines Heiligen auf dem Rücken. Wer ihn angreift, greift den Heiligen an.'),
   c('starez', 'Starez Ilarion', 'kirche', 'mystiker', W(4, 2, 1, 1, 11, 5), 100, { nah: 'pilgerstab' },
     { name: 'Segen des Starez', art: 'segen', ziel: 'selbst', wert: 3, text: 'Alle Verbündeten in 2 Feldern heilen 3 Leben und würfeln bis Rundenende mit +1 Würfel.' },
     { basis: 'Suit', teile: { Head: 'King', Legs: 'Suit' }, ohne: ['Gold'], farben: { Suit: 'stoff', Tie: 'stoff', White: 'stoff', Beige: 'stoff2' }, kopf: ['kapuze'], koerper: [['mantel', { laenge: 0.95 }], 'brustkreuz'] },
@@ -159,7 +160,7 @@ export const CHARAKTERE = Object.fromEntries([
   c('prediger', 'Wanderprediger', 'kirche', 'mystiker', W(4, 0, 1, 0, 10, 4), 100, { fern: 'pistole', zweit: 'gebetbuch' },
     { name: 'Donnerpredigt', art: 'bruellen', ziel: 'selbst', text: 'Gegner in 2 Feldern legen eine Willensprobe ab. Wer sie nicht schafft, verliert seine nächste Aktion.' },
     { basis: 'Suit', teile: { Legs: 'Suit', Feet: 'Suit' }, farben: { Suit: 'stoff', Tie: 'stoff2', White: 'stoff2' }, kopf: ['krempenhut'], koerper: [['mantel', { laenge: 0.8 }], 'kragen'] },
-    'Braucht keinen Bischof, um zu wissen, was in der Schrift steht. Liest sie dem Feind trotzdem laut vor.', { takt: true, nur: 'protestanten' }),
+    'Braucht keinen Bischof, um zu wissen, was in der Schrift steht. Liest sie dem Feind trotzdem laut vor.', { nur: 'protestanten' }),
 
   // ---------- Das Kalifat ----------
   c('emir', 'Emir Yusuf', 'kalifat', 'hauptmann', W(4, 2, 2, 0, 13, 4), 120, { nah: 'saebel', fern: 'pistole' },
@@ -187,7 +188,7 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'Adventurer', teile: { Legs: 'King', Feet: 'King' }, farben: { Green: 'stoff', LightGreen: 'akzent', Brown: 'leder' }, kopf: ['spitzhelm'], koerper: ['kreuzgurt', ['umhang', { rolle: 'akzent' }]] },
     'Sein Pferd steht hinter dem nächsten Hügel. Er auch, bis du hinsiehst.', { nur: 'grenzritter' }),
   c('uebersetzer', 'Der Übersetzer', 'kalifat', 'mystiker', W(4, 0, 1, 0, 9, 4), 100, { fern: 'pistole', zweit: 'kodex' },
-    { name: 'Bannzeichen', art: 'pfaenden', ziel: 'gegner', rw: 5, taler: 0, text: 'Ein Gegner in 5 Feldern verliert seine Fähigkeit und sein Hilfsmittel für diesen Kampf.' },
+    { name: 'Bannzeichen', art: 'pfaenden', ziel: 'gegner', rw: 5, taler: 0, text: 'Ein Gegner in 5 Feldern legt eine Willensprobe ab. Schafft er sie nicht, kann er in diesem Kampf nur noch seine eigene Fähigkeit nutzen und verliert sein Hilfsmittel.' },
     { basis: 'Suit', teile: { Head: 'King', Legs: 'King', Feet: 'King' }, ohne: ['Gold'], farben: { Suit: 'stoff', Tie: 'akzent', White: 'stoff2', Beige: 'stoff2' }, kopf: ['turban'], koerper: [['mantel', { laenge: 0.9, rolle: 'akzent' }], 'aermelschoner'] },
     'Hat die Namen von dreihundert Dämonen in vier Sprachen aufgeschrieben. Spricht keinen davon laut aus.', { nur: 'weisheit' }),
   c('brunnenwaechter', 'Brunnenwächter', 'kalifat', 'waechter', W(3, 2, 0, 1, 14, 3), 95, { nah: 'speer', zweit: 'schild' },
@@ -243,7 +244,7 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'King', teile: { Head: 'Worker' }, farben: { Blue: 'stoff', Beige: 'stoff2', Skin: 'leiche' }, ohne: ['Worker_Yellow', 'Gold'], kopf: ['hoernchen', 'augenschatten'], koerper: ['naehte', ['mantel', { laenge: 0.5 }]], groesse: 1.15 },
     'Der Dämon trägt ihn wie eine Rüstung. Manchmal weint er beim Zuschlagen.'),
   c('besessener', 'Besessener', 'haeretiker', 'klinge', W(4, 3, 0, 0, 11, 3), 85, { nah: 'fleischerbeil' },
-    { name: 'Raserei', art: 'doppel', ziel: 'gegner', rw: 1, text: 'Zwei Nahkampfangriffe hintereinander.' },
+    { name: 'Raserei', art: 'doppel', ziel: 'gegner', rw: 1, text: 'Zwei Nahkampfangriffe hintereinander. Er geht mit 2 Wut ins Gefecht und sammelt bis zu 4.' },
     { basis: 'Swat', teile: { Head: 'Worker', Body: 'Adventurer' }, farben: { Green: 'stoff', LightGreen: 'stoff2', Swat: 'stoff', Swat_Black: 'leder', Skin: 'leiche' }, ohne: ['Worker_Yellow'], kopf: ['augenschatten'], koerper: [['mantel', { laenge: 0.5 }], 'guertel'] },
     'Hat vom Blut aus dem Schlund getrunken, um stärker zu werden. Ist es geworden.'),
   c('kultist', 'Kultist', 'haeretiker', 'schuetze', W(4, 1, 2, 0, 10, 2), 85, { fern: 'gaswerfer' },
@@ -268,18 +269,21 @@ export const CHARAKTERE = Object.fromEntries([
     'War einmal Professor im Freistaat. Hat dort gelernt, dass man alles messen kann, und im Zirkel, was es kostet.', { nur: 'baphomet' }),
 ]);
 
-// Grundcharaktere je Oberrubrik und Rolle
+// Jede Figur bekommt ihre Klasse (klassen.js). rolle bleibt nur für Bild und Haltung.
+for (const d of Object.values(CHARAKTERE)) d.klasse = ZUORDNUNG[d.id]?.[0] || d.klasse;
+// Grundfiguren je Oberrubrik und Klasse. Lücken füllen später neue Varianten.
 export const GRUND = {
-  kirche: { hauptmann: 'feldpraelat', waechter: 'kirchengardist', klinge: 'bussgaenger', schuetze: 'gemeindeschuetze', mystiker: 'kaplan' },
-  kalifat: { hauptmann: 'emir', waechter: 'mamluk', klinge: 'saebelfechter', schuetze: 'luntenschuetze', mystiker: 'heilkundige' },
-  freistaat: { hauptmann: 'rektor', waechter: 'dampfpanzer', klinge: 'mineur', schuetze: 'buechsenmacher', mystiker: 'feldchemikerin' },
-  haeretiker: { hauptmann: 'prior', waechter: 'hoellengefaess', klinge: 'besessener', schuetze: 'kultist', mystiker: 'seherin' },
+  kirche: { anfuehrer: 'feldpraelat', krieger: 'kirchengardist', berserker: 'bussgaenger', schuetze: 'gemeindeschuetze', heiler: 'kaplan', hexer: 'reliquientraeger' },
+  kalifat: { anfuehrer: 'emir', krieger: 'mamluk', schurke: 'saebelfechter', schuetze: 'luntenschuetze', heiler: 'heilkundige' },
+  freistaat: { anfuehrer: 'rektor', krieger: 'dampfpanzer', berserker: 'mineur', schuetze: 'buechsenmacher', magier: 'feldchemikerin' },
+  haeretiker: { anfuehrer: 'prior', krieger: 'hoellengefaess', berserker: 'besessener', schuetze: 'kultist', magier: 'seherin' },
 };
-// Die 5 Charaktere, die eine Unterrubrik anwerben kann
+// Die Figuren, die eine Unterrubrik anwerben kann: je Klasse die Grundfigur oder die Sonderfigur der Bande
 export function listeVon(unter) {
   const u = UNTER[unter], g = GRUND[u.ober];
-  return ROLLEN_REIHE.map(r => (u.tausch && u.tausch[r]) || g[r]);
+  return KLASSEN_REIHE.map(k => (u.tausch && u.tausch[k]) || g[k]).filter(Boolean);
 }
+export const klasseVon = id => CHARAKTERE[id]?.klasse;
 
 // ---------- Ausrüstung ----------
 // platz: nah, fern, ruestung, kopf, zweit, hilfs. taler/blut: Preis. nur: auf Oberrubriken beschränkt.
@@ -396,7 +400,7 @@ export function kostenVon(id, unter) {
   const d = CHARAKTERE[id];
   return { taler: d.kosten, blut: d.blut };
 }
-export function darfTragen(item, ober, unter) {
+export function darfTragen(item, ober, unter, klasse = null) {
   const i = AUSRUESTUNG[item];
   if (!i) return false;
   // Die Recuperatoren tragen, was andere zurücklassen
@@ -404,6 +408,6 @@ export function darfTragen(item, ober, unter) {
     if (i.nur && !i.nur.includes(ober)) return false;
     if (i.nicht && i.nicht.includes(ober)) return false;
   }
-  if (unter === 'katholisch' && i.platz === 'fern' && !['pistole', 'revolver'].includes(item)) return false;
+  if (unter === 'katholisch' && i.platz === 'fern' && !['pistole', 'revolver'].includes(item) && (!klasse || klasse !== 'schuetze')) return false;
   return true;
 }

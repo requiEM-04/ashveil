@@ -2,7 +2,7 @@
 // Nahtlose Graustufen, 128 heißt neutral: Farbe = Bandenfarbe × 2 × Wert, Rauheit genauso. Die Bandenfarbe bleibt.
 // Alle Kacheln liegen untereinander in einer Datei (je erst Farbe, dann Rauheit, 256 × 256), gepackt mit
 // werkzeuge/kacheln_packen.py. Im Spiel werden sie zu einer Textur mit einer Ebene je Kachel.
-import * as T from '../vendor/drei.js?v=2.10.0';
+import * as T from '../vendor/drei.js?v=2.11.0';
 
 export const KACHELN = ['wolle', 'leinen', 'leder', 'eisen', 'messing', 'holz', 'knochen', 'haut', 'haar', 'fischgrat', 'sackleinen', 'cord', 'fell'];
 const NR = new Map(KACHELN.map((k, i) => [k, i]));

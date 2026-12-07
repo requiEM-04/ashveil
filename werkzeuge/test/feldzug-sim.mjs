@@ -42,17 +42,18 @@ if (isMainThread) {
   const F = await import('../../js/feldzug.js');
   const { Gefecht } = await import('../../js/regeln.js');
   const { kiZug } = await import('../../js/ki.js');
+  const { zuSchwer } = await import('../../js/klassen.js');
   const { AUSRUESTUNG, CHARAKTERE, listeVon, kostenVon, darfTragen, MAX_IM_KAMPF } = W;
   const out = [];
   // Wie groß soll die Bande sein? Am Anfang klein, später voll
   const wunsch = () => MAX_IM_KAMPF;
-  const hauptwaffe = m => CHARAKTERE[m.id].rolle === 'schuetze' ? 'fern' : 'nah';
+  const hauptwaffe = m => CHARAKTERE[m.id].klasse === 'schuetze' ? 'fern' : 'nah';
   const teile = (z, platz) => F.ladenListe(z).filter(i => i.platz === platz).sort((a, b) => a.taler - b.taler);
   // Ein brauchbares Teil für den Platz: das empfohlene, wenn es reicht, sonst das beste, das man sich leisten kann
   function teilFuer(z, m, platz, max) {
     const emp = CHARAKTERE[m.id].empfohlen[platz];
-    if (emp && darfTragen(emp, z.ober, z.unter) && AUSRUESTUNG[emp].taler <= max && F.passtZusammen(m, platz, emp)) return emp;
-    const l = teile(z, platz).filter(i => i.taler <= max && F.passtZusammen(m, platz, i.id) && !(i.bew < 0));
+    if (emp && darfTragen(emp, z.ober, z.unter, CHARAKTERE[m.id].klasse) && AUSRUESTUNG[emp].taler <= max && F.passtZusammen(m, platz, emp)) return emp;
+    const l = teile(z, platz).filter(i => i.taler <= max && F.passtZusammen(m, platz, i.id) && !(i.bew < 0) && !(platz === 'ruestung' && zuSchwer(CHARAKTERE[m.id], { ruestung: i.id })));
     if (!l.length) return null;
     const wert = i => (i.schaden || 0) * 2 + (i.wuerfel || 0) * 2 + (i.ruest || 0) * 3 + (i.wille || 0) + (i.panzerbrechend || 0) + (i.art ? 3 : 0) - (i.zweihand && m.ausr.zweit ? 4 : 0);
     return l.sort((a, b) => wert(b) - wert(a) || a.taler - b.taler)[0].id;
@@ -60,13 +61,13 @@ if (isMainThread) {
   function einkaufen(z) {
     for (const a of [...z.aufstiege]) F.aufsteigen(z, a.uid, a.optionen[0]);
     for (const m of z.bande) if (m.verwundet && z.taler >= F.HEILEN_KOSTEN) F.heilen(z, m.uid);
-    // Leute: fehlende Rollen zuerst, Geld für eine Waffe übrig lassen
-    const reihe = ['waechter', 'schuetze', 'klinge', 'mystiker', 'schuetze', 'klinge', 'waechter'];
+    // Leute: fehlende Klassen zuerst, Geld für eine Waffe übrig lassen
+    const reihe = ['krieger', 'schuetze', 'berserker', 'schurke', 'heiler', 'magier', 'hexer', 'schuetze', 'berserker', 'schurke', 'krieger'];
     for (let n = 0; n < 4 && z.bande.length < wunsch(z); n++) {
-      const da = r => z.bande.filter(m => CHARAKTERE[m.id].rolle === r).length;
-      const liste = listeVon(z.unter).filter(id => CHARAKTERE[id].rolle !== 'hauptmann');
-      const rolle = reihe.find((r, i) => da(r) < reihe.slice(0, i + 1).filter(x => x === r).length) || 'klinge';
-      const id = liste.find(x => CHARAKTERE[x].rolle === rolle && kostenVon(x, z.unter).taler + 10 <= z.taler) || liste.filter(x => kostenVon(x, z.unter).taler + 10 <= z.taler).sort((a, b) => kostenVon(a, z.unter).taler - kostenVon(b, z.unter).taler)[0];
+      const da = kl => z.bande.filter(m => CHARAKTERE[m.id].klasse === kl).length;
+      const liste = listeVon(z.unter).filter(id => CHARAKTERE[id].klasse !== 'anfuehrer' && !F.werbeGrenze(z, id));
+      const kl = reihe.find((r, i) => da(r) < reihe.slice(0, i + 1).filter(x => x === r).length && liste.some(x => CHARAKTERE[x].klasse === r));
+      const id = liste.find(x => CHARAKTERE[x].klasse === kl && kostenVon(x, z.unter).taler + 10 <= z.taler) || liste.filter(x => kostenVon(x, z.unter).taler + 10 <= z.taler).sort((a, b) => kostenVon(a, z.unter).taler - kostenVon(b, z.unter).taler)[0];
       if (!id) break;
       F.anwerben(z, id);
     }
@@ -74,11 +75,11 @@ if (isMainThread) {
     for (const platz of ['haupt', 'fern', 'ruestung', 'kopf', 'hilfs', 'zweit']) for (const m of z.bande) {
       const p = platz === 'haupt' ? hauptwaffe(m) : platz;
       if (m.ausr[p]) continue;
-      if (p === 'fern' && hauptwaffe(m) !== 'fern' && CHARAKTERE[m.id].rolle !== 'hauptmann') continue;
+      if (p === 'fern' && hauptwaffe(m) !== 'fern' && CHARAKTERE[m.id].klasse !== 'anfuehrer') continue;
       const it = teilFuer(z, m, p, z.taler); if (it) F.anlegen(z, m.uid, it);
     }
     // Übriges Geld: Hauptwaffe auf die empfohlene heben
-    for (const m of z.bande) { const p = hauptwaffe(m), emp = CHARAKTERE[m.id].empfohlen[p]; if (emp && m.ausr[p] !== emp && darfTragen(emp, z.ober, z.unter) && AUSRUESTUNG[emp].taler <= z.taler) F.anlegen(z, m.uid, emp); }
+    for (const m of z.bande) { const p = hauptwaffe(m), emp = CHARAKTERE[m.id].empfohlen[p]; if (emp && m.ausr[p] !== emp && darfTragen(emp, z.ober, z.unter, CHARAKTERE[m.id].klasse) && AUSRUESTUNG[emp].taler <= z.taler) F.anlegen(z, m.uid, emp); }
     while (z.truhe.length) F.verkaufen(z, 0);
   }
   for (const l of workerData.laeufe) {
@@ -96,7 +97,7 @@ if (isMainThread) {
           const uids = F.kaempfer(z).slice(0, MAX_IM_KAMPF).map(m => m.uid);
           if (!uids.length) { z.ende = { sieg: false }; break; }
           const kn = z.knoten, schritt = (z.akt - 1) * F.SCHRITTE + (z.karte.knoten.find(x => x.id === z.pos)?.schritt || 0);
-          const bandeA = { unter: z.unter, name: '', mitglieder: z.bande.filter(m => uids.includes(m.uid)).map(m => ({ uid: m.uid, id: m.id, name: m.name, ausr: { ...m.ausr }, stufen: { ...m.stufen }, narben: { ...m.narben } })) };
+          const bandeA = { unter: z.unter, name: '', mitglieder: z.bande.filter(m => uids.includes(m.uid)).map(m => ({ uid: m.uid, id: m.id, name: m.name, ausr: { ...m.ausr }, stufen: { ...m.stufen }, narben: { ...m.narben }, stufe: m.stufe || 1, talente: [...(m.talente || [])] })) };
           const g = new Gefecht({ seed: kn.seed, mission: kn.art === 'bergung' ? 'bergung' : kn.art === 'feldzeichen' ? 'stellung' : 'front', bandeA, bandeB: kn.gegner, karte: kn.karte });
           g.autoAufstellen('a'); g.autoAufstellen('b'); g.beginnen();
           let n = 0; while (!g.ende && n++ < 500) { if (!kiZug(g, g.amZug)) g.weiter(); }

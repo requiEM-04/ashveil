@@ -1,7 +1,7 @@
 // Ruf und Aufträge: Hier gibt es die Blutsteine.
 // Ruf ist der Fortschritt im Profil über alle Feldzüge hinweg: jede Stufe bringt Blutsteine, jede fünfte ist ein Meilenstein mit Titel.
 // Aufträge gelten für einen Akt im Feldzug; wer sie erfüllt, bekommt Blutsteine und Ruf.
-import { zufall } from './hex.js?v=2.10.0';
+import { zufall } from './hex.js?v=2.11.0';
 
 // ---------- Ruf ----------
 export const TITEL = {
@@ -58,7 +58,7 @@ export const AUFTRAEGE = {
   breite_front: { name: 'Breite Front', text: 'Steh am Ende einer Runde in allen drei Abschnitten vor der Mitte.', blut: 2, ruf: 30, pruef: g => !!g.breiteFront?.a },
   alle_zeichen: { name: 'Alle drei Feldzeichen', text: 'Halte am Ende einer Runde alle drei Feldzeichen.', blut: 2, ruf: 30, pruef: g => !!g.alleZeichen?.a, nurModus: 'feldzeichen' },
   keiner_liegt: { name: 'Keiner bleibt liegen', text: 'Gewinne ein Gefecht, in dem keiner deiner Leute niedergeht.', blut: 2, ruf: 30, pruef: (g, sieg) => sieg && !(g.niedergegangen?.a) },
-  kopfgeld: { name: 'Kopfgeld', text: 'Strecke einen feindlichen Hauptmann nieder.', blut: 1, ruf: 20, pruef: g => g.figuren.some(f => f.team === 'b' && f.rolle === 'hauptmann' && f.nieder) },
+  kopfgeld: { name: 'Kopfgeld', text: 'Strecke einen feindlichen Anführer nieder.', blut: 1, ruf: 20, pruef: g => g.figuren.some(f => f.team === 'b' && f.klasse === 'anfuehrer' && f.nieder) },
   verbrannte_erde: { name: 'Verbrannte Erde', text: 'Gewinne ein Gefecht, indem du alle Gegner niederstreckst.', blut: 1, ruf: 20, pruef: (g, sieg) => sieg && g.ende.grund === 'vernichtet' },
   kurzer_prozess: { name: 'Kurzer Prozess', text: 'Gewinne ein Gefecht, bevor die fünfte Runde beginnt.', blut: 2, ruf: 30, pruef: (g, sieg) => sieg && g.runde <= 4 },
   nachschub: { name: 'Nachschub', text: 'Berge in einem Gefecht mindestens drei Kisten.', blut: 1, ruf: 20, pruef: g => (g.ende.kristalle?.a || 0) >= 3, nurModus: 'bergung' },

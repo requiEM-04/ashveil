@@ -1,8 +1,9 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.10.0';
-import { werteVon } from './regeln.js?v=2.10.0';
-import { zufall } from './hex.js?v=2.10.0';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.10.0';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.11.0';
+import { werteVon } from './regeln.js?v=2.11.0';
+import { zufall } from './hex.js?v=2.11.0';
+import { zuSchwer } from './klassen.js?v=2.11.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.11.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
@@ -16,7 +17,7 @@ export const KNOTEN = {
   gefecht: { name: 'Gefecht', text: 'Eine feindliche Bande hält die Front. Schieb sie zurück oder brich durch.' },
   feldzeichen: { name: 'Feldzeichen', text: 'Drei Feldzeichen stehen im Schlamm. Wer sie am Rundenende hält, sammelt Punkte.' },
   bergung: { name: 'Bergung', text: 'Nachschubkisten im Schlamm. Wer am Ende die meisten trägt, gewinnt, und jede Kiste bringt Taler.' },
-  elite: { name: 'Elite', text: 'Eine starke Bande mit Hauptmann. Mehr Beute.' },
+  elite: { name: 'Elite', text: 'Eine starke Bande mit Anführer. Mehr Beute.' },
   haendler: { name: 'Händler', text: 'Ein Wagen mit seltener Ware, die man nur mit Blutsteinen bezahlt.' },
   lazarett: { name: 'Feldlazarett', text: 'Verwundungen heilen und eine Narbe entfernen.' },
   ereignis: { name: 'Ereignis', text: 'Im Nebel wartet etwas.' },
@@ -52,11 +53,20 @@ export function neuerFeldzug(unter, gratis, seed = (Math.random() * 4294967296) 
 
 // ---------- Lager ----------
 export function anwerbenListe(z) { return listeVon(z.unter); }
+// Höchstens 2 derselben Klasse, nur 1 Anführer
+export const KLASSE_MAX = 2;
+export function werbeGrenze(z, id) {
+  const kl = CHARAKTERE[id].klasse, schon = z.bande.filter(m => CHARAKTERE[m.id].klasse === kl).length;
+  if (kl === 'anfuehrer' && schon) return 'Eine Bande hat nur einen Anführer.';
+  if (schon >= KLASSE_MAX) return `Höchstens ${KLASSE_MAX} derselben Klasse.`;
+  return null;
+}
 export function anwerben(z, id) {
   if (!anwerbenListe(z).includes(id)) return { ok: false, grund: 'Gibt es in deiner Rubrik nicht.' };
   if (z.bande.length >= MAX_BANDE) return { ok: false, grund: `Mehr als ${MAX_BANDE} passen nicht in deine Bande.` };
   const k = kostenVon(id, z.unter);
-  if (CHARAKTERE[id].rolle === 'hauptmann' && z.bande.some(m => CHARAKTERE[m.id].rolle === 'hauptmann')) return { ok: false, grund: 'Eine Bande hat nur einen Hauptmann.' };
+  const grenze = werbeGrenze(z, id);
+  if (grenze) return { ok: false, grund: grenze };
   if (z.taler < k.taler) return { ok: false, grund: 'Zu wenig Taler.' };
   if (z.blut < k.blut) return { ok: false, grund: 'Zu wenig Blutsteine.' };
   z.taler -= k.taler; z.blut -= k.blut;
@@ -72,7 +82,7 @@ export function entlassen(z, uid) {
   return true;
 }
 export function ladenListe(z, selten = false) {
-  return Object.values(AUSRUESTUNG).filter(i => !i.fest && darfTragen(i.id, z.ober, z.unter) && (selten ? i.blut > 0 : i.blut === 0));
+  return Object.values(AUSRUESTUNG).filter(i => !i.fest && darfTragen(i.id, z.ober, z.unter, 'schuetze') && (selten ? i.blut > 0 : i.blut === 0));
 }
 export function passtZusammen(m, platz, item) {
   const i = AUSRUESTUNG[item], neu = { ...m.ausr, [platz]: item };
@@ -84,7 +94,7 @@ export function passtZusammen(m, platz, item) {
 export function anlegen(z, uid, item, ausTruhe = -1) {
   const m = z.bande.find(x => x.uid === uid), i = AUSRUESTUNG[item];
   if (!m || !i) return { ok: false, grund: '' };
-  if (!darfTragen(item, z.ober, z.unter)) return { ok: false, grund: 'Das passt nicht zu deiner Rubrik.' };
+  if (!darfTragen(item, z.ober, z.unter, CHARAKTERE[m.id].klasse)) return { ok: false, grund: z.unter === 'katholisch' && i.platz === 'fern' ? 'Kreuzzug: Langwaffen tragen nur Schützen.' : 'Das passt nicht zu deiner Rubrik.' };
   const alt = m.ausr[i.platz];
   if (alt && AUSRUESTUNG[alt]?.fest) return { ok: false, grund: `${AUSRUESTUNG[alt].name} gibt ${CHARAKTERE[m.id].name} nicht her.` };
   if (!passtZusammen(m, i.platz, item)) return { ok: false, grund: 'Mit einer Zweihandwaffe bleibt keine Hand für Schild oder zweites Messer.' };
@@ -115,7 +125,7 @@ export function umbenennen(z, uid, name) {
 export function kaufen(z, item) {
   const i = AUSRUESTUNG[item];
   if (!i || i.fest) return { ok: false, grund: '' };
-  if (!darfTragen(item, z.ober, z.unter)) return { ok: false, grund: 'Das passt nicht zu deiner Rubrik.' };
+  if (!darfTragen(item, z.ober, z.unter, 'schuetze')) return { ok: false, grund: 'Das passt nicht zu deiner Rubrik.' };
   if (z.taler < i.taler) return { ok: false, grund: 'Zu wenig Taler.' };
   if (z.blut < i.blut) return { ok: false, grund: 'Zu wenig Blutsteine.' };
   z.taler -= i.taler; z.blut -= i.blut; z.truhe.push(item);
@@ -239,20 +249,33 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
   let rest = budget, uid = 1;
   // Gegner kaufen die empfohlene Ausrüstung gleich mit
   const preis = id => kostenVon(id, unter).taler + ausruestungsWert(CHARAKTERE[id].empfohlen);
-  const neu = id => { const d = CHARAKTERE[id]; mitglieder.push({ uid: uid++, id, name: d.name, ausr: { ...d.empfohlen }, stufen: {}, narben: {} }); rest -= preis(id); };
-  if (hauptmann) neu(liste[0]);
-  // Erst eine sinnvolle Mischung, dann auffüllen
-  const reihe = ['waechter', 'schuetze', 'klinge', 'mystiker', 'schuetze', 'klinge', 'waechter'];
-  for (const rolle of reihe) {
+  // Erfahrung je nach Budget: höhere Stufe heißt mehr Kraft, mehr Leben und später weitere Fähigkeiten
+  const extra = Math.max(0, Math.floor((budget - 620) / 220)), stufe = Math.min(5, 1 + extra);
+  const neu = id => { const d = CHARAKTERE[id]; mitglieder.push({ uid: uid++, id, name: d.name, ausr: { ...d.empfohlen }, stufen: {}, narben: {}, stufe }); rest -= preis(id); };
+  const vonKlasse = kl => liste.find(id => CHARAKTERE[id].klasse === kl);
+  if (hauptmann && vonKlasse('anfuehrer')) neu(vonKlasse('anfuehrer'));
+  // Eine sinnvolle Mischung aus vier Aufgaben: Front, Fernkampf, Durchbruch, Unterstützung. Die Sonderfigur der Bande
+  // hat in ihrer Aufgabe Vorrang (ein Schurke mit Büchse zählt als Fernkampf). Dann Fernkampf, Durchbruch und Front noch einmal.
+  const kl = id => CHARAKTERE[id].klasse, sonder = Object.values(UNTER[unter].tausch || {});
+  const schiesst = id => kl(id) === 'schuetze' || (kl(id) === 'schurke' && !!CHARAKTERE[id].empfohlen?.fern && !CHARAKTERE[id].empfohlen?.nah);
+  const front = vonKlasse('krieger');
+  const fern = sonder.find(schiesst) || vonKlasse('schuetze');
+  const nah = sonder.find(id => ['berserker', 'schurke'].includes(kl(id)) && !schiesst(id)) || vonKlasse('berserker') || vonKlasse('schurke');
+  const hilfe = sonder.find(id => ['heiler', 'magier', 'hexer'].includes(kl(id))) || vonKlasse('heiler') || vonKlasse('magier') || vonKlasse('hexer');
+  const reihe = [front, fern, nah, hilfe, fern, nah, front].filter(Boolean);
+  const n = k => mitglieder.filter(m => kl(m.id) === k).length;
+  for (const id of reihe) {
     if (mitglieder.length >= MAX_IM_KAMPF) break;
-    const id = liste[ROLLEN_REIHE.indexOf(rolle)], k = preis(id);
-    if (k <= rest || mitglieder.length < MIN_GEGNER) neu(id);
+    if (n(kl(id)) >= KLASSE_MAX) continue;
+    if (preis(id) <= rest || mitglieder.length < MIN_GEGNER) neu(id);
   }
   // Übriges Geld in Ausrüstung
   const upgrades = ['stahlhelm', 'ledermantel', 'kuerass', 'granate', 'verband', 'schnaps', 'revolver'];
   for (let runde = 0; runde < 3 && rest > 15; runde++) for (const m of mitglieder) {
     const it = ziehen(z, upgrades), i = AUSRUESTUNG[it];
-    if (!darfTragen(it, ober, unter) || i.taler > rest) continue;
+    if (!darfTragen(it, ober, unter, CHARAKTERE[m.id].klasse) || i.taler > rest) continue;
+    // Keine Rüstung, die für die Klasse zu schwer ist (kostet sonst Kraft)
+    if (i.platz === 'ruestung' && zuSchwer(CHARAKTERE[m.id], { ruestung: it })) continue;
     if (m.ausr[i.platz] && (AUSRUESTUNG[m.ausr[i.platz]]?.ruest || 0) >= (i.ruest || 0) && i.platz !== 'hilfs') continue;
     if (i.platz === 'hilfs' && m.ausr.hilfs) continue;
     if (i.platz === 'fern' && m.ausr.fern) continue;
@@ -260,8 +283,6 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
     m.ausr[i.platz] = it; rest -= i.taler;
   }
   if (selten && mitglieder[0]) { const s = ziehen(z, ['reliquienklinge', 'grabenpanzer']), i = AUSRUESTUNG[s]; mitglieder[0].ausr[i.platz] = s; }
-  // Erfahrung je nach Budget
-  const extra = Math.max(0, Math.floor((budget - 620) / 220));
   for (let i = 0; i < extra; i++) { const m = ziehen(z, mitglieder), a = ziehen(z, ['nah', 'fern', 'leben', 'wille']); m.stufen[a] = (m.stufen[a] || 0) + (a === 'leben' ? 3 : 1); }
   return { unter, mitglieder, name: UNTER[unter].name };
 }

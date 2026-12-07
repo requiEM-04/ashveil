@@ -2085,3 +2085,38 @@ body:not(.deck) .kartentisch { display: none; }
   .bs-titel { font-size: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .bt-dialog .bt-karte, .bt-dialog .bt-w, .bt-dialog .bt-skala b, .bt-dialog .bt-stempel, .bt-dialog .bt-stapel span, .bt-dialog .bt-band, .bs-strahlen, .bs-staub, .bs-titel, .bs-moment *, .bs-buehne::before { animation: none !important; } .bt-balken .neu { transition: none; } }
+
+/* ---------- Klassen (2.11.0): Kraft, Wut, Verderbnis und die Fähigkeiten-Leiste ---------- */
+.fi-kraefte { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.fi-kraft { display: inline-flex; align-items: center; gap: 4px; color: var(--lehm); font-size: .82em; }
+.fi-kraft svg { width: 13px; height: 13px; color: #E3B95A; }
+.fi-kraft b, .fi-kopf .fi-kraft b { display: inline; font-family: inherit; font-size: inherit; line-height: inherit; color: var(--asche); font-weight: 600; }
+.fi-kraft .punkte { display: inline-flex; gap: 2px; margin-left: 3px; }
+.fi-kraft .punkte i { width: 6px; height: 6px; background: rgba(222, 215, 196, .14); box-shadow: inset 0 0 0 1px rgba(222, 215, 196, .12); }
+.fi-kraft .punkte i.voll { background: #E3B95A; box-shadow: 0 0 4px rgba(227, 185, 90, .5); }
+.fi-kraft .punkte i.wut { background: #9e1c26; box-shadow: 0 0 4px rgba(158, 28, 38, .7); }
+.fi-kraft.wut b { color: #E06A5A; }
+.fi-kraft.verderbnis b { color: #5FC8A0; }
+.rolle.klasse svg { color: #E3B95A; }
+.fa-wahl { margin-left: 6px; flex-wrap: wrap; max-width: 100%; }
+.fa-wahl button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; }
+.fa-wahl button small { color: #E3B95A; font-size: .78em; opacity: .9; }
+.fa-wahl button:disabled { opacity: .38; cursor: not-allowed; }
+.fa-wahl button kbd { font-size: .7em; opacity: .6; }
+.fa-wahl button.an small { color: #F2DFA8; }
+.klassen-karte { margin: 8px 0; padding: 9px 11px; background: rgba(0, 0, 0, .18); box-shadow: inset 0 0 0 1px rgba(222, 215, 196, .07), inset 2px 0 0 #9e1c26; }
+.kk-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: .84em; color: var(--lehm); }
+.kk-kraft { display: inline-flex; align-items: center; gap: 5px; }
+.kk-kraft svg { width: 14px; height: 14px; color: #E3B95A; }
+.kk-kraft b { color: #F2DFA8; font-size: 1.15em; }
+.kk-ruest.warn { color: #d2434b; }
+.kk-kern { margin: 6px 0 4px; font-size: .86em; color: var(--lehm); line-height: 1.4; }
+.kk-kern b { color: var(--asche); }
+.kk-faeh { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.kk-faeh li { font-size: .84em; line-height: 1.35; padding: 4px 0 0; border-top: 1px solid rgba(222, 215, 196, .06); }
+.kk-faeh li b { color: var(--asche); margin-right: 6px; }
+.kk-faeh li small { color: #E3B95A; font-size: .82em; }
+.kk-faeh li span { display: block; color: var(--lehm); opacity: .9; }
+.kk-faeh li.sig b { color: #F2DFA8; }
+.kk-faeh li.zu { opacity: .45; }
+.rekrut-faehig svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; color: #E3B95A; }

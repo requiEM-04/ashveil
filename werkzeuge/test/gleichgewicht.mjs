@@ -61,7 +61,7 @@ if (isMainThread) {
       while (!g.ende && n++ < 500) { if (!kiZug(g, g.amZug)) g.weiter(); }
       if (!g.ende) { out.push({ ...s, fehler: 'hängt' }); continue; }
       let rennen = 0, hiebe = 0;
-      for (let i = 0; i < g.ereignisse.length; i++) { const e = g.ereignisse[i]; if (e.art === 'text' && e.text === 'Hieb beim Loslösen') hiebe++; }
+      for (let i = 0; i < g.ereignisse.length; i++) { const e = g.ereignisse[i]; if (e.art === 'text' && e.text?.endsWith('Hieb beim Loslösen')) hiebe++; }
       rennen = g.gerannt || 0;
       out.push({ a: s.a, b: s.b, mission: s.mission, sieger: g.ende.sieger, grund: g.ende.grund, runden: g.runde, aktivierungen: n, rennen, hiebe });
     } catch (e) { out.push({ ...s, fehler: e.stack.split('\n').slice(0, 3).join(' | ') }); }

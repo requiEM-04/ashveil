@@ -3,8 +3,8 @@
 // Säule aus Feuer, Schwefel oder Licht, Giftfontäne mit Säurefleck, Aura mit Geisterschädel und kreisenden Seelenlichtern,
 // Schockwelle. Runen, Schädel, Flammen und Flecken werden hier selbst gezeichnet, nichts kommt von außen.
 // Teilchen laufen in zwei Punktwolken (leuchtend und Rauch): zwei Zeichenaufrufe, egal wie viele Funken fliegen.
-import * as T from '../vendor/drei.js?v=2.10.0';
-import * as klang from './klang.js?v=2.10.0';
+import * as T from '../vendor/drei.js?v=2.11.0';
+import * as klang from './klang.js?v=2.11.0';
 
 // Farben je Art (Nachtgotik: Teal und Schwarzgrün, Altgold, Glutorange; Schwefel gelbgrün, Gift grün, Blut dunkelrot)
 export const FARBEN = {
@@ -16,6 +16,8 @@ export const FARBEN = {
   blut: { kern: '#FFB0A0', rand: '#A8141E', band: '#E03A3A', funken: '#FFC8B8', rune: '#B0262E', rauch: '#22080a', licht: '#E04040' },
   dampf: { kern: '#F4F1EA', rand: '#A8B4B0', band: '#D8E0DC', funken: '#FFFFFF', rune: '#C8D2CE', rauch: '#cfd4d0', licht: '#E8F0EC' },
 };
+// Farbe eines Zaubers nach der Quelle der Kraft: Häretiker dunkel, Freistaat Gift, sonst Licht
+const farbeVon = (fa, ober) => ober === 'haeretiker' ? FARBEN.dunkel : ober === 'freistaat' ? FARBEN.gift : FARBEN.licht;
 const C = h => new T.Color(h);
 const zuf = (a, b) => a + Math.random() * (b - a);
 
@@ -442,7 +444,7 @@ export class Zauber {
 
   // ---------- Abläufe je Fähigkeit ----------
   // Gibt zurück, wie lange das Gefecht warten soll (Sekunden), oder 0, wenn die Fähigkeit hier nichts Eigenes zeigt.
-  wirken({ fa, fig, ziel, feld, unter, ton }) {
+  wirken({ fa, fig, ziel, feld, unter, ober, ton }) {
     if (!fa || !fig) return 0;
     const B = this.B, hand = () => this.hand(fig), fuss = this.fuss(fig);
     const feldOrt = feld ? B.welt(feld[0], feld[1]) : null;
@@ -533,6 +535,66 @@ export class Zauber {
         for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, s = zuf(2, 4); this.qualm.aus(fuss.clone().setY(fuss.y + zuf(0.6, 1.4)), new T.Vector3(Math.cos(a) * s, zuf(0.5, 1.5), Math.sin(a) * s), C('#e8ece8'), zuf(0.5, 0.8), zuf(0.8, 1.3), { zieh: 2, wachs: 2, a: 0.6 }); }
         laut(() => klang.zischen(false));
         return 0;
+      }
+      // ---------- Klassen-Fähigkeiten (2.11.0), aus denselben Bausteinen ----------
+      case 'grundformel': case 'fluch': case 'pfaenden': case 'herausfordern': {
+        if (!ziel) return 0;
+        const P = farbeVon(fa, ober), klein = fa.art === 'grundformel';
+        this.ladung(fig, P, 0.3);
+        if (fa.art === 'herausfordern') { this.welle(fuss, { ...P, rauch: '#5a5246' }, { gross: 1.4, ringe: 1, staub: false }); this.kreis(this.fuss(ziel), P.rune, 1.6, 1, { nach: 0.25, dreh: 1.2 }); laut(() => klang.donner()); return 0.7; }
+        this.geschoss(hand(), this.brust(ziel), P, 0.4, { start: 0.28, bogen: klein ? 0.3 : 0.6, groesse: klein ? 0.7 : 0.9 });
+        if (!klein) this.kreis(this.fuss(ziel), P.rune, 1.8, 1.2, { nach: 0.62, dreh: -1.1 });
+        laut(() => klang.laden()); B.termin?.(0.28, () => laut(() => klang.geschoss())); B.termin?.(0.68, () => laut(() => klang.einschlagZauber()));
+        return 0.85;
+      }
+      case 'strahl': {
+        if (!feldOrt) return 0;
+        const P = farbeVon(fa, ober);
+        this.kreis(fuss, P.rune, 2.2, 1.2, { dreh: 1.1 }); this.ladung(fig, P, 0.4);
+        this.strahl(hand(), feldOrt.clone().setY(feldOrt.y + 0.9), P, 0.6, { start: 0.38, boden: feldOrt.y });
+        laut(() => klang.laden()); B.termin?.(0.38, () => laut(() => klang.strahl()));
+        return 1.0;
+      }
+      case 'entfesselt': {
+        if (!ziel) return 0;
+        const P = FARBEN.blut, z = this.fuss(ziel);
+        this.aura(fig, P, 1.0, { lichter: 4 }); this.ladung(fig, P, 0.45);
+        this.strahl(hand(), this.brust(ziel), P, 0.45, { start: 0.45, boden: z.y });
+        this.saeule(z, P, 0.8, { start: 0.6, hoch: 3, breit: 0.6 });
+        this.welle(z, P, { start: 0.6, gross: 2.2, ringe: 2 });
+        laut(() => klang.aura()); B.termin?.(0.45, () => laut(() => klang.strahl())); B.termin?.(0.6, () => { laut(() => klang.explosion()); B.treffWucht?.({ wackeln: 9 }); });
+        return 1.2;
+      }
+      case 'barriere': case 'banner': {
+        if (!feldOrt) return 0;
+        const P = fa.art === 'banner' ? FARBEN.licht : farbeVon(fa, ober);
+        this.ladung(fig, P, 0.3);
+        this.kreis(feldOrt, P.rune, fa.art === 'banner' ? 4.6 : 2.4, 1.4, { nach: 0.25, dreh: 0.6 });
+        this.welle(feldOrt, { ...P, rauch: '#6a6458' }, { start: 0.3, gross: fa.art === 'banner' ? 2.6 : 1.4, ringe: 1 });
+        laut(() => fa.art === 'banner' ? klang.segen(false) : klang.donner());
+        return 0.8;
+      }
+      case 'reliquie': case 'letzte_weihe': case 'prozession': case 'choral': case 'sammeln': case 'befehl_marsch': case 'befehl_fern': {
+        const P = FARBEN.licht, gross = { reliquie: 3.2, letzte_weihe: 3.4, prozession: 2.2, choral: 4.4, sammeln: 2.2, befehl_marsch: 4, befehl_fern: 3 }[fa.art];
+        if (fa.art === 'reliquie' || fa.art === 'letzte_weihe') this.saeule(fuss, P, 0.9, { hoch: 3.6, breit: 0.4 });
+        this.kreis(fuss, P.rune, gross * 2, 1.4, { dreh: 0.4, staerke: 0.7 });
+        this.welle(fuss, { ...P, rauch: '#7a7262' }, { start: 0.15, gross, ringe: fa.art === 'letzte_weihe' ? 3 : 1, staub: fa.art === 'reliquie' || fa.art === 'letzte_weihe' });
+        if (fa.art === 'choral' || fa.art === 'sammeln') for (const [, g] of B.figuren) if (!g.nieder && g.team === fig.team) this.heilLicht(g, P, { start: 0.3, staerke: 0.7 });
+        laut(() => fa.art === 'letzte_weihe' || fa.art === 'reliquie' ? klang.donner() : klang.segen(false));
+        return 0.95;
+      }
+      case 'unbeugsam': case 'schutzwort': case 'erste_hilfe': {
+        const P = FARBEN.licht, wer = ziel || fig;
+        if (fa.art === 'unbeugsam') this.aura(fig, P, 1.1, { schaedel: false, lichter: 6 });
+        else { this.kreis(this.fuss(wer), P.rune, 1.8, 1, { dreh: 1 }); this.heilLicht(wer, P, { staerke: 1.2 }); }
+        laut(() => klang.segen(false));
+        return 0.75;
+      }
+      case 'pakt': case 'verbergen': case 'geisseln': {
+        const P = fa.art === 'geisseln' ? FARBEN.blut : FARBEN.dunkel;
+        this.aura(fig, P, fa.art === 'pakt' ? 1.4 : 0.9, { schaedel: fa.art === 'pakt', lichter: fa.art === 'verbergen' ? 3 : 6 });
+        laut(() => klang.aura());
+        return fa.art === 'pakt' ? 1.0 : 0.6;
       }
     }
     return 0;

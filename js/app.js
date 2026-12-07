@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.10.0';
-import * as server from './server.js?v=2.10.0';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.10.0';
-import { UNTER } from './welt.js?v=2.10.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.10.0';
-import { laden, Speicher } from './speicher.js?v=2.10.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.10.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.10.0';
-import * as Lager from './lager.js?v=2.10.0';
-import * as Kampf from './kampfui.js?v=2.10.0';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.10.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.10.0';
-import { spaeter } from './hintergrund.js?v=2.10.0';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.10.0';
-import { regelnZeigen } from './regelbuch.js?v=2.10.0';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.10.0';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.10.0';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.10.0';
+import { VERSION } from './config.js?v=2.11.0';
+import * as server from './server.js?v=2.11.0';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.11.0';
+import { UNTER } from './welt.js?v=2.11.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.11.0';
+import { laden, Speicher } from './speicher.js?v=2.11.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.11.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.11.0';
+import * as Lager from './lager.js?v=2.11.0';
+import * as Kampf from './kampfui.js?v=2.11.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.11.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.11.0';
+import { spaeter } from './hintergrund.js?v=2.11.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.11.0';
+import { regelnZeigen } from './regelbuch.js?v=2.11.0';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.11.0';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.11.0';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.11.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,16 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.11.0', datum: '07.12.2026', punkte: [
+    ['Acht Klassen statt fünf Rollen', 'Jede Figur ist jetzt Anführer, Krieger, Berserker, Schurke, Schütze, Heiler, Magier oder Hexer. Bei Kirche und Kalifat heißt der Hexer Reliquienträger. Die Klasse steht überall, im Lager, beim Anwerben und im Gefecht.'],
+    ['Kraft statt einmal pro Kampf', 'Fähigkeiten kosten jetzt Kraft, und die reicht für das ganze Gefecht. Jede Figur hat ihre eigene Fähigkeit und eine weitere ihrer Klasse, auf Stufe 3 und 5 kommt je eine dazu. Die Kraft kommt aus der Seite: Kerze, Siegel, Phiole oder Blutstropfen, jede mit einer kleinen eigenen Regel.'],
+    ['Was jede Klasse ausmacht', 'Krieger halten fest, wer sich losreißt. Berserker sammeln Wut und schlagen damit härter zu. Schurken greifen aus dem Hinterhalt an. Schützen zielen besser, wenn sie stehen bleiben, und markieren Ziele. Heiler lösen beim Heilen auch Brand oder Blutung. Anführer stärken den Willen ihrer Leute. Hexer zahlen notfalls mit Blut, doch zu viel Verderbnis macht sie zum Gefäß.'],
+    ['Neue Fähigkeiten', 'Unter anderem Vorrücken, Lebendes Banner, Herausfordern, Unbeugsam, Ansturm, Wirbelhieb, Verbergen, Schattenschritt, Feuer frei, Schutzwort, Choral, Strahl, Barriere, Fluch, Entfesselter Schlag und Pakt. Jede hat ihr eigenes Bild im Gefecht.'],
+    ['Fähigkeiten wählen', 'Nach F (oder dem Knopf) stehen alle Fähigkeiten mit ihrem Preis unten in einer Leiste, mit den Tasten 1 bis 9 geht es schneller. Links in der Tafel siehst du Kraft, Wut und Verderbnis der Figur.'],
+    ['Bande mit Klassen', 'Höchstens zwei derselben Klasse und ein Anführer je Bande. Die Leiste beim Anwerben zeigt, welche Klassen dir noch fehlen. Im Kreuzzug dürfen Schützen jetzt Langwaffen tragen. Standhaft der Kirche hängt jetzt an einem Heiler, Magier oder Reliquienträger.'],
+    ['Gegner mit Klassen', 'Die Gegner nutzen alle Fähigkeiten und ihre Kraft, und spätere Banden kommen mit höherer Stufe. Sie stellen sich wieder ausgewogen auf (Front, Fernkampf, Durchbruch, Hilfe) und tragen keine Rüstung, die ihre Kraft kostet. Ihre Züge sind schneller berechnet als vorher.'],
+    ['Ausgeglichen nachgerechnet', 'Über tausende Probegefechte liegen alle zwölf Banden jetzt zwischen 40 und 60 % Siegen. Dafür: Der Gezielte Schuss der Klasse macht +1 Schaden (der Musketier der Gemeinde bleibt bei +2), Kultist und Höllengefäß zahlen für ihre Fähigkeit 1 Kraft, der Besessene geht mit 2 Wut ins Gefecht, und der Hinterhalt durch einen Verbündeten neben dem Ziel gilt nur im Nahkampf (verborgen auch beim Schuss).'],
+  ] },
   { version: '2.10.0', datum: '07.12.2026', punkte: [
     ['Bericht als Tafel der Bande', 'Nach dem Gefecht bekommt jede Figur ihre eigene Karte: Bild, Erfahrung mit Balken bis zur nächsten Stufe, und wer am Boden lag, zeigt seine zwei Würfel, die Summe auf der Skala und einen Stempel wie Verwundet oder Narbe.'],
     ['Woher jede Zahl kommt', 'Ruf steht als farbiger Balken da, aufgeteilt nach Sieg, niedergestreckten Gegnern, Punkten und Aufträgen. Taler sind als Posten aufgelistet, Erfahrung nach ihren Gründen, und die Würfelregel für Verwundungen steht gleich darunter.'],
