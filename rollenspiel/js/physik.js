@@ -46,6 +46,7 @@ export class Kapsel {
     this.cc = cc;
     this.amBoden = false;
     this.fang = true;
+    this.waende = [];
   }
 
   // Fängt die Figur am Boden (Treppen abwärts, Hügelkuppen). Beim Springen aus.
@@ -57,16 +58,24 @@ export class Kapsel {
 
   // Wunschbewegung (Meter für diesen Schritt) gegen das Gelände prüfen und ausführen. Gibt die echte Bewegung zurück.
   // ohne: Collider, der nicht zählt (die Plattform, die die Figur gerade trägt); minY: Füße nicht tiefer als hier.
-  bewegen(d, ohne = null, minY = null) {
+  bewegen(d, ohne = null, minY = null, dt = 1 / 120) {
     this.cc.computeColliderMovement(this.collider, d, undefined, undefined, ohne ? (c => c.handle !== ohne.handle) : undefined);
     const m = this.cc.computedMovement();
     const p = this.koerper.translation();
     let mm = { x: m.x, y: m.y, z: m.z };
     // Stufen: aufgehalten, obwohl am Boden? Dann hoch, vor und wieder hinunter tasten (Treppen, Kanten bis 42 cm)
-    if (this.fang && d.y <= 0.001) { const st = this.stufe(p, d, mm, ohne); if (st) mm = st; }
+    let gestiegen = false;
+    if (this.fang && d.y <= 0.001) { const st = this.stufe(p, d, mm, ohne); if (st) { mm = st; gestiegen = true; } }
+    // Nach einer Stufe kurz auf der neuen Höhe halten, bis die Kapsel ganz über der Stufe steht (sonst rutscht sie an der Kante zurück)
+    if (gestiegen) this.halt = { y: p.y - this.mitte + mm.y, t: 0.14 };
+    if (this.halt) {
+      this.halt.t -= dt;
+      if (!this.fang || this.halt.t <= 0) this.halt = null;
+      else if (!gestiegen) { minY = minY == null ? this.halt.y : Math.max(minY, this.halt.y); gestiegen = true; }
+    }
     if (minY != null && p.y - this.mitte + mm.y < minY) mm.y = minY - (p.y - this.mitte);
     this.koerper.setNextKinematicTranslation({ x: p.x + mm.x, y: p.y + mm.y, z: p.z + mm.z });
-    this.amBoden = this.cc.computedGrounded();
+    this.amBoden = this.cc.computedGrounded() || gestiegen;
     // Wände, an die die Figur stößt (waagrechte Normalen, zeigen von der Wand zur Figur)
     this.waende = [];
     for (let i = 0; i < this.cc.numComputedCollisions(); i++) {
@@ -105,6 +114,38 @@ export class Kapsel {
     if (steigen < 0.02 || steigen > H) return null;
     if (Math.abs(runter.n.y) < 0.6) return null;                // Landefläche zu steil
     return { x: rx * dh, y: steigen + 0.005, z: rz * dh };      // nur so weit vor, wie gewollt
+  }
+
+  // Kante zum Hochziehen: Wand vor der Figur, oben frei, Oberkante 0,45 bis 2,1 m über den Füßen? Gibt den Versatz zurück.
+  kante(rx, rz) {
+    this.form ||= new R.Capsule(this.halb, this.radius);
+    const p = this.koerper.translation();
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const filt = c => c.handle !== this.collider.handle;
+    const tasten = (a, r, max) => {
+      const h = this.welt.castShape(a, rot, r, this.form, 0.002, max, false, undefined, undefined, this.collider, undefined, filt);
+      return h ? { t: h.time_of_impact ?? h.timeOfImpact, n: h.normal1 } : null;
+    };
+    const vor = this.radius + 0.35;
+    const wand = tasten(p, { x: rx, y: 0, z: rz }, vor);
+    if (!wand) return null;                                     // keine Wand vor der Figur
+    const hoch = tasten(p, { x: 0, y: 1, z: 0 }, 2.2);
+    const auf = hoch ? hoch.t - 0.02 : 2.2;
+    const a1 = { x: p.x, y: p.y + auf, z: p.z };
+    const weiter = tasten(a1, { x: rx, y: 0, z: rz }, vor);
+    if (weiter && weiter.t < vor * 0.9) return null;           // oben auch zu
+    const a2 = { x: a1.x + rx * vor, y: a1.y, z: a1.z + rz * vor };
+    const runter = tasten(a2, { x: 0, y: -1, z: 0 }, auf + 0.2);
+    if (!runter) return null;
+    const steigen = auf - runter.t;
+    if (steigen < 0.45 || steigen > 2.1 || Math.abs(runter.n.y) < 0.7) return null;
+    return { x: rx * vor, y: steigen + 0.03, z: rz * vor };
+  }
+
+  // Direkt verschieben, ohne Prüfung (für das Hochziehen, der Weg ist vorher abgetastet)
+  schieben(d) {
+    const p = this.koerper.translation();
+    this.koerper.setNextKinematicTranslation({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });
   }
 
   setzen(p) {

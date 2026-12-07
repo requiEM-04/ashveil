@@ -26,6 +26,7 @@ export class Steuerung {
     this.traeger = null;            // Plattform, auf der die Figur steht
     this.rennt = false;
     this.tempoEcht = 0;
+    this.klettern = null;           // Hochziehen an einer Kante: { t, dauer, ziel, weg }
     // Eingriffe von außen (Kampf): Tempo-Faktor, feste Blickrichtung
     this.mod = { tempo: 1, blick: null };
     this.fuss = new T.Vector3();
@@ -47,6 +48,23 @@ export class Steuerung {
     this.rennt = SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight'));
     if (this.rennt) tempo = W.rennen;
     tempo *= this.mod.tempo;
+
+    // Hochziehen läuft: festen Weg abfahren (erst hoch, dann über die Kante), dann normal weiter
+    if (this.klettern) return this.kletterSchritt(dt);
+    // Kante greifen: in der Luft gegen eine Wand gedrückt, die oben eine begehbare Kante hat
+    if (!this.amBoden && wunsch.lengthSq() > 0.25 && this.vy < 5 && this.kapsel.waende.length) {
+      const wl = Math.hypot(wunsch.x, wunsch.z), wx = wunsch.x / wl, wz = wunsch.z / wl;
+      if (this.kapsel.waende.some(n => n.x * wx + n.z * wz < -0.5)) {
+        const k = this.kapsel.kante(wx, wz);
+        if (k) {
+          this.klettern = { t: 0, dauer: 0.32 + k.y * 0.12, ziel: k, weg: { x: 0, y: 0, z: 0 } };
+          this.blick = Math.atan2(wx, wz);
+          this.v.set(0, 0, 0); this.vy = 0; this.steigt = false;
+          this.ereignis = 'kante';
+          return this.kletterSchritt(dt);
+        }
+      }
+    }
 
     // Beschleunigen und Bremsen (in der Luft nur ein Teil davon)
     const ziel = wunsch.multiplyScalar(tempo);
@@ -115,7 +133,7 @@ export class Steuerung {
       if (this.vy <= 0) { soll.y = traeger.delta.y - 0.002; minY = traeger.p.y + traeger.halb.y; }
     } else if (schieber) { soll.x += schieber.delta.x; soll.z += schieber.delta.z; }
     const warBoden = this.amBoden;
-    const m = this.kapsel.bewegen(soll, traeger || schieber, minY);
+    const m = this.kapsel.bewegen(soll, traeger || schieber, minY, dt);
     this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
     if (this.amBoden) { this.kapsel.bodenfang(true); if (traeger) this.vy = 0; }
@@ -154,6 +172,23 @@ export class Steuerung {
     return v2;
   }
 
+  kletterSchritt(dt) {
+    const k = this.klettern;
+    k.t = Math.min(k.dauer, k.t + dt);
+    const u = k.t / k.dauer;
+    // erst 70 % der Zeit hoch (weich), dann über die Kante nach vorn
+    const hoch = u < 0.7 ? 1 - (1 - u / 0.7) ** 2 : 1;
+    const vor = u < 0.55 ? 0 : Math.min(1, (u - 0.55) / 0.45);
+    const soll = { x: k.ziel.x * vor, y: k.ziel.y * hoch, z: k.ziel.z * vor };
+    this.kapsel.schieben({ x: soll.x - k.weg.x, y: soll.y - k.weg.y, z: soll.z - k.weg.z });
+    k.weg = soll;
+    this.dreh = 0;
+    this.tempoEcht = 0;
+    this.amBoden = false;
+    if (k.t >= k.dauer) { this.klettern = null; this.amBoden = true; this.kapsel.bodenfang(true); this.luftSprung = true; this.ereignis = 'landung'; this.fallTempo = 0; }
+    return 0;
+  }
+
   // Nach dem Physikschritt: Fußpunkt lesen, Sprunghöhe messen
   nachher() {
     this.kapsel.fuss(this.fuss);
@@ -161,6 +196,7 @@ export class Steuerung {
   }
 
   zurueck(p, blick) {
+    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true;
     this.kapsel.setzen(p);
     this.v.set(0, 0, 0); this.vy = 0;
     this.blick = blick; this.fuss.copy(p);

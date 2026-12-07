@@ -3,6 +3,7 @@
 // (sah aus, als knicke die Figur weg), nur ein leichtes Vorlehnen beim Rennen und ein kurzes Abfangen bei Landung und Doppelsprung.
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.2';
+import { FussIK } from './fuss_ik.js?v=n0.2';
 
 const MODELLE = new URL('../../modelle/schmal/', import.meta.url).href;
 const KLEIDUNG = ['hemd', 'hose', 'stiefel'];
@@ -84,6 +85,7 @@ export class Held {
     this.gewichte = { stand: 1, gehen: 0, laufen: 0 };
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
+    this.ik = new FussIK(innen);
     return this;
   }
 
@@ -91,7 +93,8 @@ export class Held {
   breiteSetzen(b) { this.innen.scale.set(this.skala * b, this.skala, this.skala * b); }
 
   // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
-  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0 }) {
+  // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false }) {
     if (ereignis === 'doppel') this.ruck = 0.22;
     if (ereignis === 'landung') this.ruck = Math.min(0.16, Math.max(0, (fall - 5) * 0.012));
     const { stand, gehen, laufen, luft } = this.a;
@@ -120,9 +123,10 @@ export class Held {
     laufen?.setEffectiveWeight(this.gewichte.laufen * boden);
     luft?.setEffectiveWeight(this.luftAnteil);
     this.mixer.update(dt);
+    if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert);
 
     // Leicht vorlehnen beim Rennen, in der Luft beim Steigen etwas zurück; Ruck klingt schnell ab. Keine Seitenneigung.
-    const zielNeig = amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
+    const zielNeig = klettert ? 0.3 : amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
     this.neigung += (zielNeig - this.neigung) * Math.min(1, dt * 6);
     this.ruck = Math.max(0, this.ruck - dt * 0.9);
     this.neiger.rotation.z = 0;

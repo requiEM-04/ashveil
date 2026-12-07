@@ -12,6 +12,7 @@ import { Pruefstand } from './pruefstand.js?v=n0.2';
 import { Regler } from './regler.js?v=n0.2';
 import { W } from './werte.js?v=n0.2';
 import { Staub } from './staub.js?v=n0.2';
+import { Parkour } from './parkour.js?v=n0.2';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -42,7 +43,7 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  const { plattformen } = gelaendeBauen(grafik.szene, welt);
+  const { plattformen, parkour } = gelaendeBauen(grafik.szene, welt);
 
   fortschritt(0.45, 'Figur …');
   const loader = new T.GLTFLoader();
@@ -58,6 +59,7 @@ async function start() {
   kam.gier = START_BLICK;
   const pruef = new Pruefstand($('#messwerte'));
   const staub = new Staub(grafik.szene);
+  const lauf = new Parkour(parkour, $('#parkour'));
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
   if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen };
 
@@ -112,7 +114,12 @@ async function start() {
 
     if (eingabe.gefangen) {
       kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
-      if (eingabe.neu('KeyR')) { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+      // R: zum letzten Kontrollpunkt des Parkours, sonst zum Start
+      if (eingabe.neu('KeyR')) {
+        const kp = lauf.zurueckPunkt();
+        if (kp) { steuerung.zurueck(kp.p, kp.blick); kam.gier = kp.blick - Math.PI; kam.nick = -0.18; }
+        else { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+      }
       if (eingabe.neu('F3')) pruef.umschalten();
     }
     for (const pl of plattformen) { pl.bild(dt); pl.netz.position.set(pl.p.x, pl.p.y, pl.p.z); }
@@ -122,9 +129,14 @@ async function start() {
     steuerung.nachher();
     if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
 
+    // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
+    const dy = steuerung.fuss.y - held.huelle.position.y;
     held.huelle.position.copy(steuerung.fuss);
+    if (steuerung.amBoden && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
     held.huelle.rotation.y = steuerung.blick;
-    held.bild(dt, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo });
+    held.bild(dt, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo,
+      grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
+    lauf.bild(dt, steuerung.fuss);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
     staub.bild(dt);
