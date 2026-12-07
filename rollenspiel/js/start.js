@@ -156,7 +156,7 @@ async function start() {
     held.huelle.position.copy(steuerung.fuss);
     if (steuerung.amBoden && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
     held.huelle.rotation.y = steuerung.blick;
-    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo,
+    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
       grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
     lauf.bild(dt, steuerung.fuss);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });

@@ -1,7 +1,8 @@
 // Der Held: schmaler Körper aus Blender mit Kleidung. Die Animation läuft in zwei Hälften:
 // unten (Hüfte, Beine) meist der Gang, oben (Rumpf, Arme, Kopf, Finger) eine Haltung (Waffe bereit, Zielen, Buch)
 // oder eine einzelne Bewegung (Hieb, Schuss, Zauber). So läuft der Held beim Zielen weiter und schlägt im Stand mit dem ganzen Körper.
-// Sprung bis zu den Sprung-Clips: eingefrorene Laufhaltung. Keine Seitenneigung in Kurven.
+// Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
+// Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.2';
 import { FussIK } from './fuss_ik.js?v=n0.2';
@@ -9,12 +10,15 @@ import { FussIK } from './fuss_ik.js?v=n0.2';
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KLEIDUNG = ['hemd', 'hose', 'stiefel'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/bewegung_clips.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
 const OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Knick_|Griff|Kopf|Hutsitz|Ruecken)/;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
+// Tempo, zu dem die Clips bei Tempo 1 passen (m/s): Laufen, Sprint, Rückwärts
+const CLIP_TEMPO = { laufen: 4.0, rennen: 5.7, rueck: 0.73 };
+const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
 
 export class Held {
   async laden(loader, art = 'mann') {
@@ -82,7 +86,11 @@ export class Held {
     this.phase = 0;
     this.standZeit = 0;
     this.luftAnteil = 0;
-    this.gewichte = { stand: 1, gehen: 0, laufen: 0 };
+    this.gewichte = { stand: 1, gehen: 0, laufen: 0, rennen: 0, rueck: 0 };
+    this.phaseR = 0;                   // eigener Takt fürs Rückwärtsgehen
+    this.luftZeit = 0;
+    this.sprung = null;                // Absprung-Clip, danach Fallschleife
+    this.landung = null;               // Landung als eigene Schicht über dem Gang
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
     this.ik = new FussIK(innen);
@@ -131,13 +139,48 @@ export class Held {
     const n = this.gangNamen;
     const paar = (name, kanal = '') => ({ o: this.aktion(name, 'oben', kanal), u: this.aktion(name, 'unten', kanal) });
     this.gang = { stand: paar(this.hat(n.stand) ? n.stand : 'Idle'), gehen: paar(this.hat(n.gehen) ? n.gehen : 'Walk'), laufen: paar(this.hat(n.laufen) ? n.laufen : 'Run') };
-    // Luft: eine Laufhaltung mit gestreckten Beinen (bis Blender die Sprung-Clips liefert)
-    this.gang.luft = paar('Run', 'l');
+    // Sprint und Rückwärts gibt es nur ohne Waffe; mit Schwert oder Hammer bleibt oben der Lauf mit Waffe
+    this.gang.rennen = this.hat('Sprint') ? paar('Sprint') : { o: null, u: null };
+    this.gang.rueck = this.hat('Walk_Back') ? paar('Walk_Back') : { o: null, u: null };
+    this.sprintOben = (this.gangNamen.laufen || 'Run') === 'Run';
+    // Luft: Fallschleife aus Blender (sonst eine Laufhaltung mit gestreckten Beinen)
+    this.gang.luft = paar(this.hat('Jump_Loop') ? 'Jump_Loop' : 'Run', 'l');
+    this.luftFest = !this.hat('Jump_Loop');
     if (alt) for (const k of Object.keys(alt)) for (const h of ['o', 'u']) {
       const a = alt[k][h];
       if (a && !Object.values(this.gang).some(p => p[h] === a)) a.setEffectiveWeight(0);
     }
   }
+
+  // Wo im Clip (0..1) der linke Fuß am weitesten vorn ist. Damit laufen Gehen, Laufen und Sprint im selben Schritt,
+  // auch wenn die Clips mit verschiedenen Füßen beginnen. Einmal je Clip gemessen.
+  fussPhase(name) {
+    this._fp ||= new Map();
+    if (this._fp.has(name)) return this._fp.get(name);
+    let beste = 0;
+    const clip = this.clips.get(name), L = this.innen.getObjectByName('FootL'), R = this.innen.getObjectByName('FootR');
+    if (clip && L && R) {
+      const m = new T.AnimationMixer(this.innen), a = m.clipAction(clip);
+      a.play();
+      const pl = new T.Vector3(), pr = new T.Vector3(), inv = new T.Matrix4();
+      let max = -Infinity;
+      for (let i = 0; i < 48; i++) {
+        a.time = clip.duration * i / 48; m.update(0); this.innen.updateMatrixWorld(true);
+        inv.copy(this.innen.matrixWorld).invert();
+        pl.setFromMatrixPosition(L.matrixWorld).applyMatrix4(inv); pr.setFromMatrixPosition(R.matrixWorld).applyMatrix4(inv);
+        if (pl.z - pr.z > max) { max = pl.z - pr.z; beste = i / 48; }
+      }
+      a.stop(); m.uncacheRoot(this.innen);
+    }
+    this._fp.set(name, beste);
+    return beste;
+  }
+  schrittZeit(paar, phase) {
+    const a = paar.o || paar.u; if (!a) return 0;
+    const c = a.getClip(), name = this.clipName(c);
+    return ((phase + this.fussPhase(name)) % 1) * c.duration;
+  }
+  clipName(c) { return c.name.replace(/_(oben|unten)[a-z]*$/, ''); }
 
   // Halter an einem Rahmen: 'R' (Griff_R), 'L' (Griff_L), sonst Rahmenname (Griff_Pistole, Griff_Gewehr).
   // Die Rahmen kommen aus Blender (+Y oben): -90° um X ergibt die Spielkonvention (Klinge/Lauf +Z, Oberseite +Y).
@@ -214,28 +257,82 @@ export class Held {
 
   // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
   // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
-  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false }) {
+  // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0 }) {
+    const g = this.gang;
     if (ereignis === 'doppel') this.ruck = 0.22;
-    if (ereignis === 'landung') this.ruck = Math.min(0.16, Math.max(0, (fall - 5) * 0.012));
-    // Gang-Mischung nach Tempo: Stand, Gehen, Laufen
+    if (ereignis === 'landung') this.ruck = Math.min(0.08, Math.max(0, (fall - 5) * 0.006));
+    // Absprung: kurzer Clip ab kurz vor dem Abheben (die Physik springt sofort), dann die Fallschleife
+    if (ereignis === 'sprung' || ereignis === 'doppel') {
+      const ausLauf = tempo > 1.5 || ereignis === 'doppel';
+      const name = ausLauf ? 'Jump_Start_Lauf' : 'Jump_Start_Stand';
+      if (this.hat(name)) {
+        if (this.sprung && this.sprung.name !== name) { this.sprung.o.setEffectiveWeight(0); this.sprung.u?.setEffectiveWeight(0); }
+        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von: (ausLauf ? 2 : 4) / 30, ende: this.dauer(name),
+          tempo: ereignis === 'doppel' ? 1.3 : 1, t: 0, w: 1 };
+        this.luftZeit = 0;
+      }
+    }
+    // Landung: weich oder hart nach Aufpralltempo, als Schicht über dem Gang (beim Laufen nur oben und schwächer)
+    if (ereignis === 'landung' && fall > 2.5) {
+      const name = fall > HART && this.hat('Jump_Land_Hart') ? 'Jump_Land_Hart' : 'Jump_Land';
+      if (this.hat(name)) {
+        if (this.landung && this.landung.name !== name) { this.landung.o.setEffectiveWeight(0); this.landung.u?.setEffectiveWeight(0); }
+        this.landung = { name, o: this.aktion(name, 'oben', 'a'), u: this.aktion(name, 'unten', 'a'), t: 0, ende: this.dauer(name), w: 1, voll: true };
+      }
+    }
+
+    // Gang-Mischung nach Tempo: Stand, Gehen, Laufen, Sprint; rückwärts statt vorwärts
     const zielStand = 1 - Math.min(1, tempo / 0.9);
     const t = klemm((tempo - W.gehen) / Math.max(0.1, W.laufen - W.gehen), 0, 1);
-    const ziele = { stand: zielStand, gehen: (1 - zielStand) * (1 - t), laufen: (1 - zielStand) * t };
+    const s = g.rennen.u ? klemm((tempo - W.laufen) / Math.max(0.1, W.rennen - W.laufen), 0, 1) : 0;
+    const r = g.rueck.u ? klemm(rueck, 0, 1) : 0;
+    const vor = (1 - zielStand) * (1 - r);
+    const ziele = { stand: zielStand, gehen: vor * (1 - t), laufen: vor * t * (1 - s), rennen: vor * t * s, rueck: (1 - zielStand) * r };
     const f = Math.min(1, dt * 10);
     for (const k of Object.keys(ziele)) this.gewichte[k] += (ziele[k] - this.gewichte[k]) * f;
-    this.luftAnteil += ((amBoden ? 0 : 1) - this.luftAnteil) * Math.min(1, dt * (amBoden ? 14 : 9));
+    this.luftAnteil += ((amBoden ? 0 : 1) - this.luftAnteil) * Math.min(1, dt * (amBoden ? 14 : this.sprung ? 30 : 9));
 
-    // Schritte von Gehen und Laufen im Gleichtakt (gemeinsame Phase)
-    const g = this.gang;
+    // Schritte von Gehen, Laufen und Sprint im Gleichtakt (gemeinsame Phase, 0 = linker Fuß vorn)
     const dG = g.gehen.o?.getClip().duration || 1, dL = g.laufen.o?.getClip().duration || 1;
-    const freqG = Math.max(0.55, tempo / 1.45) / dG, freqL = Math.max(0.7, tempo / 4.0) / dL;
-    this.phase = (this.phase + dt * (freqG + (freqL - freqG) * t) * (amBoden ? 1 : 0.25)) % 1;
+    const dS = g.rennen.u?.getClip().duration || 1, dR = g.rueck.u?.getClip().duration || 1;
+    const freqG = Math.max(0.55, tempo / 1.45) / dG, freqL = Math.max(0.7, tempo / CLIP_TEMPO.laufen) / dL;
+    const freqS = Math.max(0.7, tempo / CLIP_TEMPO.rennen) / dS;
+    let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
+    this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;
+    this.phaseR = (this.phaseR + dt * Math.max(0.5, tempo / CLIP_TEMPO.rueck) / dR * (amBoden ? 1 : 0.25)) % 1;
     this.standZeit = (this.standZeit + dt) % (g.stand.o?.getClip().duration || 1);
+    const dLuft = g.luft.o?.getClip().duration || 1;
+    this.luftZeit += dt;
+    const zG = this.schrittZeit(g.gehen, this.phase), zL = this.schrittZeit(g.laufen, this.phase);
+    const zS = this.schrittZeit(g.rennen, this.phase), zR = this.schrittZeit(g.rueck, this.phaseR);
     for (const h of ['o', 'u']) {
-      if (g.gehen[h]) g.gehen[h].time = this.phase * dG;
-      if (g.laufen[h]) g.laufen[h].time = this.phase * dL;
-      if (g.luft[h]) g.luft[h].time = (g.luft.o?.getClip().duration || 1) * 0.3;
+      if (g.gehen[h]) g.gehen[h].time = zG;
+      if (g.laufen[h]) g.laufen[h].time = zL;
+      if (g.rennen[h]) g.rennen[h].time = zS;
+      if (g.rueck[h]) g.rueck[h].time = zR;
+      if (g.luft[h]) g.luft[h].time = this.luftFest ? dLuft * 0.3 : this.luftZeit % dLuft;
       if (g.stand[h]) g.stand[h].time = this.standZeit;
+    }
+    // Absprung fortschreiben und in die Fallschleife ausblenden
+    const sp = this.sprung;
+    let sw = 0;
+    if (sp) {
+      sp.t += dt;
+      const ct = sp.von + sp.t * sp.tempo;
+      sp.o.time = Math.min(ct, sp.ende); if (sp.u) sp.u.time = sp.o.time;
+      if (ct >= sp.ende) sp.w -= dt / 0.2;
+      sw = klemm(sp.w, 0, 1);
+      if (sp.w <= 0 || (amBoden && sp.t > 0.1)) { sp.o.setEffectiveWeight(0); sp.u?.setEffectiveWeight(0); this.sprung = null; sw = 0; }
+    }
+    // Landung fortschreiben: ausblenden über die letzten 0,12 s
+    const la = this.landung;
+    if (la) {
+      la.t += dt;
+      la.o.time = Math.min(la.t, la.ende); if (la.u) la.u.time = la.o.time;
+      const bewegtL = klemm(tempo / 1.2, 0, 1);
+      la.w = klemm((la.ende - la.t) / 0.12, 0, 1) * (1 - 0.5 * bewegtL);
+      if (!amBoden || la.t >= la.ende) { la.o.setEffectiveWeight(0); la.u?.setEffectiveWeight(0); this.landung = null; }
     }
 
     // Einzelne Bewegung fortschreiben
@@ -271,6 +368,7 @@ export class Held {
     schichten.push(...this.einAus);
     if (this.haltung) schichten.push(this.haltung);
     schichten.push(...this.haltAus);
+    if (this.landung) schichten.push(this.landung);
     let restO = 1, restU = 1;
     for (const s of schichten) {
       const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t);
@@ -279,11 +377,17 @@ export class Held {
       s.u?.setEffectiveWeight(wu * restU); restU *= 1 - wu;
     }
     const boden = 1 - this.luftAnteil;
+    const gw = this.gewichte;
     for (const [h, rest] of [['o', restO], ['u', restU]]) {
-      g.stand[h]?.setEffectiveWeight(this.gewichte.stand * boden * rest);
-      g.gehen[h]?.setEffectiveWeight(this.gewichte.gehen * boden * rest);
-      g.laufen[h]?.setEffectiveWeight(this.gewichte.laufen * boden * rest);
-      g.luft[h]?.setEffectiveWeight(this.luftAnteil * rest);
+      // Oben mit Nahkampfwaffe: statt Sprint der Lauf mit Waffe; ohne Rückwärts-Clip oben der Gang
+      const rennenHier = h === 'u' || this.sprintOben ? gw.rennen : 0;
+      g.stand[h]?.setEffectiveWeight(gw.stand * boden * rest);
+      g.gehen[h]?.setEffectiveWeight(gw.gehen * boden * rest);
+      g.laufen[h]?.setEffectiveWeight((gw.laufen + gw.rennen - rennenHier) * boden * rest);
+      g.rennen[h]?.setEffectiveWeight(rennenHier * boden * rest);
+      g.rueck[h]?.setEffectiveWeight(gw.rueck * boden * rest);
+      g.luft[h]?.setEffectiveWeight(this.luftAnteil * rest * (1 - sw));
+      if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     this.mixer.update(dt);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);

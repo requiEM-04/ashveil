@@ -4,6 +4,7 @@ export const STANDARD = {
   gehen: 1.7,            // m/s mit C
   laufen: 4.4,           // m/s normal
   rennen: 7.0,           // m/s mit Umschalt
+  rueckwaerts: 1.2,      // m/s rückwärts beim Zielen (Walk_Back passt zu 0,73 m/s)
   beschleunigung: 22,    // m/s² am Boden (etwas Masse beim Anlaufen)
   bremsen: 26,           // m/s² am Boden ohne Eingabe
   luftkontrolle: 0.5,    // Anteil der Beschleunigung in der Luft
