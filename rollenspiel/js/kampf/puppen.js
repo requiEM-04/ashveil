@@ -1,0 +1,124 @@
+// Übungspuppen: Holzpfahl auf einem Kreuzfuß, Rumpf aus Sackleinen mit Seilbändern, Querholz als Arme, Kopf als Sack
+// mit roter Zielmarke. Sie stehen fest, wippen bei Treffern nach und leuchten kurz auf. Kopftreffer zählen als Krit.
+import * as T from 'drei';
+import { R } from '../physik.js?v=n0.2';
+
+function leinenTextur() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#a08d66'; g.fillRect(0, 0, 128, 128);
+  // Webmuster
+  for (let i = 0; i < 128; i += 2) {
+    g.fillStyle = `rgba(60,45,25,${0.08 + Math.random() * 0.08})`; g.fillRect(i, 0, 1, 128);
+    g.fillStyle = `rgba(255,240,200,${0.04 + Math.random() * 0.05})`; g.fillRect(0, i, 128, 1);
+  }
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(50,35,20,${Math.random() * 0.12})`; g.fillRect(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 14, 2 + Math.random() * 5); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+}
+function kopfTextur(leinen) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.drawImage(leinen.image, 0, 0, 256, 128);
+  // Zielmarke vorn (Mitte der Textur liegt bei der Kugel vorn, wenn u = 0,25 nach vorn zeigt)
+  g.strokeStyle = '#9e1c26'; g.lineWidth = 7; g.lineCap = 'round';
+  const x = 64, y = 62;
+  g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9); g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9); g.stroke();
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
+
+export class Puppen {
+  constructor(szene, welt) {
+    this.szene = szene; this.welt = welt;
+    this.liste = [];
+    this.handles = new Map();   // Collider-Handle → { puppe, teil: 'rumpf' | 'kopf' }
+    const leinen = leinenTextur();
+    this.mat = {
+      holz: new T.MeshStandardMaterial({ color: '#6a5034', roughness: 0.85 }),
+      holzDunkel: new T.MeshStandardMaterial({ color: '#4a3826', roughness: 0.9 }),
+      seil: new T.MeshStandardMaterial({ color: '#6e5c40', roughness: 1 }),
+      leinen, kopfTex: kopfTextur(leinen),
+    };
+  }
+
+  // Puppe an x, z; blick: wohin sie schaut (Winkel um die Hochachse)
+  setzen(x, z, blick = 0, y = 0) {
+    const m = this.mat;
+    const wurzel = new T.Group(); wurzel.position.set(x, y, z); wurzel.rotation.y = blick;
+    // Fuß: zwei gekreuzte Balken
+    for (const r of [0, Math.PI / 2]) {
+      const b = new T.Mesh(new T.BoxGeometry(0.9, 0.1, 0.12), m.holzDunkel); b.position.y = 0.05; b.rotation.y = r; b.castShadow = b.receiveShadow = true; wurzel.add(b);
+    }
+    // Alles ab dem Pfahl wippt um den Fußpunkt
+    const wipp = new T.Group(); wurzel.add(wipp);
+    const pfahl = new T.Mesh(new T.CylinderGeometry(0.055, 0.065, 1.75, 10), m.holz); pfahl.position.y = 0.875; wipp.add(pfahl);
+    const leinenMat = new T.MeshStandardMaterial({ map: m.leinen, roughness: 1, emissive: '#000000' });
+    const kopfMat = new T.MeshStandardMaterial({ map: m.kopfTex, roughness: 1, emissive: '#000000' });
+    // Rumpf: gebauchter Sack
+    const profil = [];
+    for (let i = 0; i <= 10; i++) { const u = i / 10; profil.push(new T.Vector2(0.17 + Math.sin(u * Math.PI) * 0.1 - u * 0.02, u * 0.74)); }
+    const rumpf = new T.Mesh(new T.LatheGeometry(profil, 20), leinenMat); rumpf.position.y = 0.9; wipp.add(rumpf);
+    for (const h of [0.08, 0.37, 0.66]) {
+      const r = 0.17 + Math.sin((h / 0.74) * Math.PI) * 0.1 - (h / 0.74) * 0.02;
+      const band = new T.Mesh(new T.TorusGeometry(r + 0.005, 0.012, 6, 24), m.seil); band.rotation.x = Math.PI / 2; band.position.y = 0.9 + h; wipp.add(band);
+    }
+    // Arme: Querholz mit umwickelten Enden
+    const arm = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 1.1, 8), m.holz); arm.rotation.z = Math.PI / 2; arm.position.y = 1.5; wipp.add(arm);
+    for (const s of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.16, 10), leinenMat); w.rotation.z = Math.PI / 2; w.position.set(s * 0.47, 1.5, 0); wipp.add(w); }
+    // Kopf
+    const kopf = new T.Mesh(new T.SphereGeometry(0.15, 20, 14), kopfMat); kopf.position.y = 1.83; kopf.scale.set(1, 1.1, 1); wipp.add(kopf);
+    const hals = new T.Mesh(new T.TorusGeometry(0.07, 0.014, 6, 16), m.seil); hals.rotation.x = Math.PI / 2; hals.position.y = 1.68; wipp.add(hals);
+    wipp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    this.szene.add(wurzel);
+
+    // Physik: Rumpf als Kapsel, Kopf als Kugel, Pfahl als dünner Zylinder (alles fest)
+    const welt = this.welt;
+    const c = desc => welt.createCollider(desc);
+    const rumpfC = c(R.ColliderDesc.capsule(0.2, 0.26).setTranslation(x, y + 1.27, z));
+    const kopfC = c(R.ColliderDesc.ball(0.17).setTranslation(x, y + 1.83, z));
+    const pfahlC = c(R.ColliderDesc.cylinder(0.45, 0.07).setTranslation(x, y + 0.45, z));
+    const puppe = { wurzel, wipp, mats: [leinenMat, kopfMat], p: new T.Vector3(x, y, z), kipp: new T.Vector2(), kippV: new T.Vector2(), leuchten: 0, summe: 0, letzte: [] };
+    this.handles.set(rumpfC.handle, { puppe, teil: 'rumpf' });
+    this.handles.set(kopfC.handle, { puppe, teil: 'kopf' });
+    this.handles.set(pfahlC.handle, { puppe, teil: 'rumpf' });
+    puppe.rumpf = new T.Vector3(x, y + 1.27, z); puppe.kopf = new T.Vector3(x, y + 1.83, z);
+    this.liste.push(puppe);
+    return puppe;
+  }
+
+  // Treffer: Stoß in Richtung (waagrecht), Stärke 0..1
+  stoss(puppe, richtung, staerke = 0.5) {
+    puppe.kippV.x += richtung.x * staerke * 6;
+    puppe.kippV.y += richtung.z * staerke * 6;
+    puppe.leuchten = Math.max(puppe.leuchten, 0.6 + staerke * 0.4);
+  }
+
+  // Nächste Puppe in einem Bogen vor einem Punkt (für Nahkampf): Abstand bis reichweite, Winkel bis halb
+  imBogen(p, blick, reichweite, halb = 1.0) {
+    const fx = Math.sin(blick), fz = Math.cos(blick);
+    const treffer = [];
+    for (const pu of this.liste) {
+      const dx = pu.p.x - p.x, dz = pu.p.z - p.z, d = Math.hypot(dx, dz);
+      if (d > reichweite + 0.3 || Math.abs(pu.p.y - p.y) > 1.5) continue;
+      const w = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / Math.max(0.01, d))));
+      if (w <= halb || d < 0.6) treffer.push({ puppe: pu, d });
+    }
+    return treffer.sort((a, b) => a.d - b.d);
+  }
+
+  bild(dt) {
+    for (const p of this.liste) {
+      // Feder mit Dämpfung: wippt nach und kommt zur Ruhe
+      p.kippV.addScaledVector(p.kipp, -dt * 90);
+      p.kippV.multiplyScalar(Math.max(0, 1 - dt * 5));
+      p.kipp.addScaledVector(p.kippV, dt);
+      p.kipp.clampLength(0, 0.35);
+      // Kippachse senkrecht zur Stoßrichtung, in Weltlage (die Wurzel ist gedreht)
+      const r = p.wurzel.rotation.y, kx = p.kipp.x * Math.cos(r) - p.kipp.y * Math.sin(r), kz = p.kipp.x * Math.sin(r) + p.kipp.y * Math.cos(r);
+      p.wipp.rotation.set(kz, 0, -kx);
+      p.leuchten = Math.max(0, p.leuchten - dt * 4);
+      const l = p.leuchten * p.leuchten;
+      for (const m of p.mats) m.emissive.setRGB(l * 0.55, l * 0.42, l * 0.28);
+    }
+  }
+}

@@ -13,6 +13,11 @@ import { Regler } from './regler.js?v=n0.2';
 import { W } from './werte.js?v=n0.2';
 import { Staub } from './staub.js?v=n0.2';
 import { Parkour } from './parkour.js?v=n0.2';
+import { Effekte } from './kampf/effekte.js?v=n0.2';
+import { Puppen } from './kampf/puppen.js?v=n0.2';
+import { Zahlen } from './kampf/zahlen.js?v=n0.2';
+import { Waffen } from './kampf/waffen.js?v=n0.2';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.2';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -43,7 +48,9 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  const { plattformen, parkour } = gelaendeBauen(grafik.szene, welt);
+  const { plattformen, parkour, puppen: puppenPlaetze } = gelaendeBauen(grafik.szene, welt);
+  const puppen = new Puppen(grafik.szene, welt);
+  for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
 
   fortschritt(0.45, 'Figur …');
   const loader = new T.GLTFLoader();
@@ -60,8 +67,14 @@ async function start() {
   const pruef = new Pruefstand($('#messwerte'));
   const staub = new Staub(grafik.szene);
   const lauf = new Parkour(parkour, $('#parkour'));
+  fortschritt(0.6, 'Waffen …');
+  const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
+  const zahlen = new Zahlen(grafik.kamera);
+  const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, puppen, zahlen });
+  await waffen.laden_(loader);
+  const anzeige = new Kampfanzeige();
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
-  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen };
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, zahlen, eingabe };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -110,7 +123,11 @@ async function start() {
     const jetzt = performance.now();
     const dtEcht = Math.max(0.0001, (jetzt - vorher) / 1000);
     vorher = jetzt;
-    const dt = Math.min(dtEcht, 0.05);
+    // Automatische Prüfungen (nur mit ?ohnefang): Spielzeit mitzählen; mit festDt läuft je Aufruf genau ein Bild (für Filme)
+    const tg = window.__tg;
+    if (tg && tg.festDt) { if (!(tg.schritte > 0)) return; tg.schritte--; }
+    const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.05);
+    if (tg) tg.zeit = (tg.zeit || 0) + dt;
 
     if (eingabe.gefangen) {
       kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
@@ -123,6 +140,9 @@ async function start() {
       if (eingabe.neu('F3')) pruef.umschalten();
     }
     for (const pl of plattformen) { pl.bild(dt); pl.netz.position.set(pl.p.x, pl.p.y, pl.p.z); }
+    // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für dieses Bild
+    waffen.bild(dt, eingabe.gefangen ? eingabe : LEER);
+    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;   // Treffer-Stopp: Figur und Puppen halten kurz an
     const tempo = steuerung.bild(dt, eingabe.gefangen ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
     welt.step();
@@ -134,15 +154,19 @@ async function start() {
     held.huelle.position.copy(steuerung.fuss);
     if (steuerung.amBoden && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
     held.huelle.rotation.y = steuerung.blick;
-    held.bild(dt, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo,
+    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo,
       grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
     lauf.bild(dt, steuerung.fuss);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
     staub.bild(dt);
+    puppen.bild(dtTreffer);
+    effekte.bild(dt);
     kam.folgen(dt, steuerung.fuss);
     grafik.sonneFolgen(steuerung.fuss);
     grafik.bild();
+    zahlen.bild(dt, innerWidth, innerHeight);
+    anzeige.bild(waffen.stand(), kam.zielIst > 0.5);
 
     pruef.bild(dtEcht, {
       technik: grafik.backend, stufe: grafik.stufe,
@@ -167,7 +191,7 @@ async function start() {
   });
 }
 
-const LEER = { taste: () => false, neu: () => false };
+const LEER = { taste: () => false, neu: () => false, los: () => false };
 
 start().catch(fehler);
 export { STUFEN };

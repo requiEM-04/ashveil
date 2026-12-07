@@ -232,6 +232,22 @@ export function gelaendeBauen(szene, welt) {
     gruppe.add(m);
   }
 
+  // ---------- Übungsplatz: Plätze der Puppen (aufgestellt in start.js) und Schilder ----------
+  // x, z, Blickrichtung (π: Vorderseite zum Start), Schilder liegen am Boden und sind vom Start aus lesbar
+  const puppen = [];
+  for (const x of [12, 15, 18]) puppen.push([x, 30, Math.PI]);
+  schild('Nahkampf', 15, 32.4, Math.PI, true, 0.01);
+  // Fernkampf: Schusslinie, Puppen in 10, 25 und 40 m
+  const linie = new T.Mesh(new T.PlaneGeometry(8, 0.12), new T.MeshBasicMaterial({ color: '#9e1c26' }));
+  linie.rotation.x = -Math.PI / 2; linie.position.set(4, 0.012, 26); gruppe.add(linie);
+  schild('Schusslinie', 4, 25.2, Math.PI, true, 0.01);
+  [[2.5, 36, '10 m'], [5.5, 51, '25 m'], [3.5, 66, '40 m']].forEach(([x, zz, t]) => { puppen.push([x, zz, Math.PI]); schild(t, x, zz - 1.6, Math.PI, true, 0.01); });
+  // Gruppe für Flächenschaden (Wuchtschlag, Feuerball)
+  for (const [x, zz] of [[24, 34], [25.5, 35.1], [23, 35.7], [24.8, 36.8]]) puppen.push([x, zz, Math.PI]);
+  schild('Gruppe · Fläche', 24, 38.8, Math.PI, true, 0.01);
+  // Hinter Deckung: Sichtlinie prüfen
+  puppen.push([-12, -22.4, 0], [-19, -20, 0]);
+
   gruppe.updateMatrixWorld(true);
-  return { gruppe, plattformen, parkour };
+  return { gruppe, plattformen, parkour, puppen };
 }
