@@ -1,4 +1,4 @@
-# Will-o'-the-Wisp
+# Ashveil
 
 Rundenbasierte Gefechte im Niemandsland zwischen 1700 und 1930. Du wählst eine von vier Rubriken (das Regiment der Stillen Trommel, die Feldscher von St. Lazarus, Hallgrund & Söhne, der Gelbe Atem) und eine ihrer drei Banden, wirbst Kämpfer an, rüstest sie aus und führst sie in einem Feldzug über drei Akte. Im Gefecht sind beide Seiten abwechselnd mit je einer Figur dran: laufen und eine Aktion, geworfen wird mit 2W6.
 

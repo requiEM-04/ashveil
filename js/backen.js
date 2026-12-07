@@ -1,7 +1,7 @@
 // Backen: viele Einzelteile zu wenigen Meshes zusammenfassen (Farbe pro Ecke), damit die Grafikkarte
 // pro Figur nur noch 2–3 Zeichenaufrufe braucht.
-import * as T from '../vendor/drei.js?v=2.11.0';
-import { KACHEL, KACHEL_TEIL, kachelEbene, kachelnLaden, KACHEL_VERT_KOPF, KACHEL_VERT, KACHEL_FRAG_KOPF, KACHEL_FARBE, KACHEL_RAUH } from './kacheln.js?v=2.11.0';
+import * as T from '../vendor/drei.js?v=2.11.1';
+import { KACHEL, KACHEL_TEIL, kachelEbene, kachelnLaden, KACHEL_VERT_KOPF, KACHEL_VERT, KACHEL_FRAG_KOPF, KACHEL_FARBE, KACHEL_RAUH } from './kacheln.js?v=2.11.1';
 
 let MATS = null;
 export function backMaterialien() {
