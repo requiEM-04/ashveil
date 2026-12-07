@@ -1,6 +1,6 @@
 // Ruf-Zeichen: ein Abzeichen je Titel (alle fünf Stufen ein neues), Metall und Bild steigen mit dem Rang.
 // Schild mit geraden Kanten, darin das Rangbild, unten die Stufe. Reines SVG, überall gleich (Menü, Profil, Ruf-Pfad).
-import { titelVon, TITEL, MAX_STUFE } from './ruf.js?v=2.12.0';
+import { titelVon, TITEL, MAX_STUFE } from './ruf.js?v=2.13.0';
 
 // Rang 0 bis 6: Rekrut, Landsknecht, Feldwebel, Fähnrich, Hauptmann, Oberst, Irrlichtjäger
 export const rangVon = stufe => Math.min(6, Math.floor(stufe / 5));

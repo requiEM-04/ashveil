@@ -1,13 +1,13 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.12.0';
-import { kiZug } from './ki.js?v=2.12.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.12.0';
-import { bandeErzeugen } from './feldzug.js?v=2.12.0';
-import { portraet } from './zeichnen.js?v=2.12.0';
-import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.12.0';
-import { QUELLE as KRAFT_QUELLE, talentInfo } from './klassen.js?v=2.12.0';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.12.0';
-import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.12.0';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.13.0';
+import { kiZug } from './ki.js?v=2.13.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.13.0';
+import { bandeErzeugen } from './feldzug.js?v=2.13.0';
+import { portraet } from './zeichnen.js?v=2.13.0';
+import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.13.0';
+import { QUELLE as KRAFT_QUELLE, talentInfo } from './klassen.js?v=2.13.0';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.13.0';
+import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.13.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -382,14 +382,14 @@ function kraftHtml(f) {
   const q = KRAFT_QUELLE[f.ober], punkte = (n, max, cls) => Array.from({ length: max }, (_, i) => `<i class="${i < n ? cls : ''}"></i>`).join('');
   let h = `<span class="fi-kraft" title="${esc(`${q?.kraft || 'Kraft'}: ${q?.name || ''}. Fähigkeiten kosten Kraft, sie reicht für das ganze Gefecht.${q?.regel ? ' ' + q.regel : ''}`)}">${icon(q?.icon || 'faehigkeit')}<span><b>${f.kraft}</b>/${f.kraftMax} Kraft</span><span class="punkte">${punkte(f.kraft, f.kraftMax, 'voll')}</span></span>`;
   if (f.klasse === 'berserker') h += `<span class="fi-kraft wut" title="Wut: jeder Treffer gegen ihn und jeder Niedergestreckte gibt 1. Beim Nahkampf je Wut +1 Schaden."><span>Wut <b>${f.wut || 0}</b>/${f.wutMax}</span><span class="punkte">${punkte(f.wut || 0, f.wutMax, 'wut')}</span></span>`;
-  if (f.klasse === 'hexer' && !f.reliquie) h += `<span class="fi-kraft verderbnis" title="Verderbnis: ab 3 droht er zum Gefäß zu werden.">Verderbnis <b>${f.verderbnis || 0}</b></span>`;
+  if (f.klasse === 'hexer' && !f.reliquie) { const v = f.def?.verfall ? 'Verfall' : 'Verderbnis'; h += `<span class="fi-kraft verderbnis" title="${v}: ab 3 droht er zum Gefäß zu werden.">${v} <b>${f.verderbnis || 0}</b></span>`; }
   return `<div class="fi-kraefte">${h}</div>`;
 }
 
 // ---------- Verlauf: was zuletzt passiert ist, in kurzen Zeilen ----------
 let verlauf = [];
 const QUELLE = { nah: 'Nahkampf', fern: 'Schuss', draht: 'Stacheldraht', gas: 'Gas', brand: 'Feuer', blutung: 'Blutung', seuche: 'Seuche', explosion: 'Explosion' };
-const ZUSTAND_TEXT = { brand: 'brennt', blutung: 'blutet', seuche: 'hat die Seuche', genietet: 'ist festgenietet', verwirrt: 'ist eingeschüchtert', traenen: 'ist geblendet', bestohlen: 'wurde bestohlen', gepfaendet: 'ist gebannt', markiert: 'ist markiert', verborgen: 'ist verborgen', fluch: 'ist verflucht', gefordert: 'ist herausgefordert', schutz: 'steht unter einem Schutzwort', unbeugsam: 'ist unbeugsam', pakt: 'schließt einen Pakt' };
+const ZUSTAND_TEXT = { brand: 'brennt', blutung: 'blutet', seuche: 'hat die Seuche', genietet: 'ist festgenietet', verwirrt: 'ist eingeschüchtert', traenen: 'ist geblendet', bestohlen: 'wurde bestohlen', gepfaendet: 'ist gebannt', markiert: 'ist markiert', verborgen: 'ist verborgen', fluch: 'ist verflucht', gefordert: 'ist herausgefordert', schutz: 'steht unter einem Schutzwort', unbeugsam: 'ist unbeugsam', pakt: 'schließt einen Pakt', erkannt: 'ist aufgedeckt', konserve: 'bekommt eine Blutkonserve', uebermensch: 'wird übermenschlich' };
 function verlaufAus(e) {
   const F = n => g.figuren[n], name = n => F(n)?.name || '', seite = n => F(n)?.team === SPIELER ? 'du' : 'feind';
   let t = null, art = '';
@@ -399,7 +399,7 @@ function verlaufAus(e) {
     case 'schaden': t = `${name(e.n)} −${e.wert} Leben${QUELLE[e.quelle] && e.quelle !== 'nah' && e.quelle !== 'fern' ? ` (${QUELLE[e.quelle]})` : ''}`; art = 'schlecht'; break;
     case 'heilung': t = `${name(e.n)} +${e.wert} Leben`; art = 'gut'; break;
     case 'nieder': t = `${name(e.n)} ist niedergestreckt`; art = 'schlecht'; break;
-    case 'aufstehen': t = `${name(e.n)} steht wieder auf`; art = 'gut'; break;
+    case 'aufstehen': t = e.marionette ? `${name(e.n)} steht als Marionette auf` : `${name(e.n)} steht wieder auf`; art = e.marionette ? seite(e.n) : 'gut'; break;
     case 'faehigkeit': {
       t = `${name(e.n)}: ${e.name}${e.an != null ? ` auf ${name(e.an)}` : ''}`; art = seite(e.n);
       // Was die Fähigkeit tut, kurz einblenden, damit klar ist, was gerade passiert ist
@@ -691,6 +691,7 @@ function klick(x, y, touch) {
     const zl = modus === 'faehigkeit' ? faZiele(f) : g.hilfsZiele(f);
     let ziel = null;
     if (zl.typ === 'figur' && fig && zl.liste.includes(fig)) ziel = fig;
+    if (zl.typ === 'figur' && !ziel && h) { const leib = g.figurAuf(h.c, h.r, true); if (leib && zl.liste.includes(leib)) ziel = leib; }
     if (zl.typ === 'feld' && h && zl.liste.some(([c, r]) => c === h.c && r === h.r)) ziel = [h.c, h.r];
     if (!ziel) return fig ? zeigen(fig) : erklaeren();
     if (fa?.zweit === 'feld') { faFigur = ziel.n; hudMalen(); return fertig(); }

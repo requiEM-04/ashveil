@@ -1,9 +1,9 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.12.0';
-import { werteVon } from './regeln.js?v=2.12.0';
-import { zufall } from './hex.js?v=2.12.0';
-import { zuSchwer, wegeVon, talentId, naechstesTalent, talentInfo } from './klassen.js?v=2.12.0';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.12.0';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.13.0';
+import { werteVon } from './regeln.js?v=2.13.0';
+import { zufall } from './hex.js?v=2.13.0';
+import { zuSchwer, wegeVon, talentId, naechstesTalent, talentInfo } from './klassen.js?v=2.13.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.13.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
@@ -295,8 +295,10 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
   const schiesst = id => kl(id) === 'schuetze' || (kl(id) === 'schurke' && !!CHARAKTERE[id].empfohlen?.fern && !CHARAKTERE[id].empfohlen?.nah);
   const front = vonKlasse('krieger');
   const fern = sonder.find(schiesst) || vonKlasse('schuetze');
-  const nah = sonder.find(id => ['berserker', 'schurke'].includes(kl(id)) && !schiesst(id)) || vonKlasse('berserker') || vonKlasse('schurke');
-  const hilfe = sonder.find(id => ['heiler', 'magier', 'hexer'].includes(kl(id))) || vonKlasse('heiler') || vonKlasse('magier') || vonKlasse('hexer');
+  // Seit alle acht Klassen besetzt sind, wechseln Durchbruch und Unterstützung zwischen den passenden Klassen
+  const auswahl = liste => liste.length ? ziehen(z, liste) : null;
+  const nah = sonder.find(id => ['berserker', 'schurke'].includes(kl(id)) && !schiesst(id)) || auswahl(['berserker', 'schurke'].map(vonKlasse).filter(id => id && !schiesst(id)));
+  const hilfe = sonder.find(id => ['heiler', 'magier', 'hexer'].includes(kl(id))) || auswahl(['heiler', 'magier', 'hexer'].map(vonKlasse).filter(Boolean));
   const reihe = [front, fern, nah, hilfe, fern, nah, front].filter(Boolean);
   const n = k => mitglieder.filter(m => kl(m.id) === k).length;
   for (const id of reihe) {
