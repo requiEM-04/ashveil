@@ -1,15 +1,16 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.7.9';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.7.9';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.7.9';
-import { fleckPatch } from './backen.js?v=2.7.9';
-import { kachelnLaden } from './kacheln.js?v=2.7.9';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.7.9';
-import { koerperNeu } from './koerper.js?v=2.7.9';
-import { spaeter } from './hintergrund.js?v=2.7.9';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.7.9';
+import * as T from '../vendor/drei.js?v=2.8.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.8.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.8.0';
+import { fleckPatch } from './backen.js?v=2.8.0';
+import { kachelnLaden } from './kacheln.js?v=2.8.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.8.0';
+import { koerperNeu } from './koerper.js?v=2.8.0';
+import { spaeter } from './hintergrund.js?v=2.8.0';
+import * as klang from './klang.js?v=2.8.0';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.8.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -93,7 +94,7 @@ export class Figur {
     this.mixer = new T.AnimationMixer(this.obj);
     this.aktionen = {}; this.basis = null; this.basisName = null; this.einmalBis = 0; this.nieder = false;
     this.blick = team === 'a' ? Math.PI : 0; this.obj.rotation.y = this.blick;
-    this.weg = null; this.blitz = 0; this.leben = 1; this.max = 1;
+    this.weg = null; this.blitz = 0; this.blitzVon = 0.2; this.blitzStark = 0.6; this.leben = 1; this.max = 1;
     this.spiele(this.rz.anim.idle);
   }
   aktion(name) {
@@ -117,6 +118,45 @@ export class Figur {
     this.einmalAkt = a; this.einmalBis = a.getClip().duration / tempo;
     return this.einmalBis;
   }
+  // Nahkampf-Hieb: der Clip läuft bis zum Ausholen, hält dort (halt Sekunden, setzt die Bühne passend zum Wurf) und
+  // schlägt dann zu. los() kommt, wenn der Schlag losgeht. Gibt die Zeiten in echten Sekunden zurück.
+  hieb(name, tempo = 1.4, los = null) {
+    if (!this.einmal(name, tempo)) return null;
+    const z = this.schlagZeiten(name);
+    this.hiebAkt = { a: this.einmalAkt, aus: z.aus, treffer: z.treffer, tempo, halt: 0, gehalten: false, los };
+    return { aus: z.aus / tempo, treffer: z.treffer / tempo };
+  }
+  // Nahkampf-Clip vermessen (einmal je Vorlage und Clip): wann die rechte Hand am weitesten ausgeholt hat (langsamster
+  // Punkt vor dem Schlag) und wann sie am schnellsten ist (der Treffer), in Clip-Sekunden.
+  schlagZeiten(clip) {
+    const S = this.v.schlag ||= {};
+    if (S[clip]) return S[clip];
+    const c = this.clips.find(x => x.name === clip), hand = this.obj.getObjectByName('WristR');
+    const D = c?.duration || 1;
+    if (!c || !hand) return (S[clip] = { aus: D * 0.3, treffer: D * 0.45 });
+    const knochen = []; this.obj.traverse(o => { if (o.isBone) knochen.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
+    const m = new T.AnimationMixer(this.obj), a = m.clipAction(c); a.play();
+    const N = 48, pkt = [];
+    for (let i = 0; i <= N; i++) { m.setTime(D * i / N * 0.999); this.obj.updateMatrixWorld(true); pkt.push(hand.getWorldPosition(new T.Vector3())); }
+    m.stopAllAction(); m.uncacheRoot(this.obj);
+    for (const [b, p, q, sc] of knochen) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(sc); }
+    this.obj.updateMatrixWorld(true);
+    const v = pkt.slice(1).map((p, i) => p.distanceTo(pkt[i]));
+    let ti = Math.round(N * 0.15);
+    for (let i = ti; i < Math.round(N * 0.85); i++) if (v[i] > v[ti]) ti = i;
+    let ai = Math.max(1, Math.round(N * 0.05));
+    for (let i = ai; i < ti - 1; i++) if (v[i] < v[ai]) ai = i;
+    const treffer = D * (ti + 1) / N, aus = ai < ti - 1 ? D * ai / N : treffer * 0.6;
+    return (S[clip] = { aus, treffer });
+  }
+  // Kurzer Versatz des Körpers (Rückstoß beim Treffer, Ausfallschritt beim Hieb, Ausweichen): in hin Sekunden weg,
+  // federnd zurück in zurueck; quetsch staucht ihn dabei kurz (Treffer)
+  versatz(x, z, weite, hin = 0.05, zurueck = 0.35, quetsch = 0) {
+    if (this.nieder && !quetsch) return;
+    const l = Math.hypot(x, z) || 1;
+    this.vs = { x: x / l, z: z / l, weite, hin, zurueck, quetsch, t: 0 };
+  }
+  blitzen(dauer = 0.2, staerke = 0.6) { this.blitz = this.blitzVon = dauer; this.blitzStark = staerke; }
   basisWeg(a) { if (this.basis && this.basis !== a) { this.basis.stopFading(); this.basis.fadeOut(0.1); } }
   basisZurueck() { const b = this.basis; if (!b || this.nieder) return; b.enabled = true; b.setEffectiveWeight(1); b.fadeIn(0.18); }
   // Schuss: Waffe hochreißen, kurz anlegen, dann erst feuern (die Mündung steht dann vorne, nicht unten)
@@ -248,13 +288,35 @@ export class Figur {
         this.obj.updateMatrixWorld(true); z.feuer();
       }
     }
+    if (this.hiebAkt) {
+      const h = this.hiebAkt;
+      if (this.nieder || h.a !== this.einmalAkt) this.hiebAkt = null;
+      else {
+        if (!h.gehalten && !h.losGemeldet && h.halt > 0 && h.a.time >= h.aus) { h.a.timeScale = 0; h.gehalten = true; }
+        if (h.gehalten) { this.einmalBis += dt; if ((h.halt -= dt) <= 0) { h.a.timeScale = h.tempo; h.gehalten = false; } }
+        if (!h.gehalten && !h.losGemeldet && h.a.time >= h.aus) { h.losGemeldet = true; h.los?.(); }
+        if (h.a.time >= h.treffer) this.hiebAkt = null;
+      }
+    }
+    if (this.vs) {
+      const s = this.vs, G = this.rz.groesse; s.t += dt;
+      const u = s.t < s.hin ? s.t / s.hin : Math.min(1, (s.t - s.hin) / s.zurueck);
+      const k = s.t < s.hin ? 1 - (1 - u) * (1 - u) : 1 - u * u * (3 - 2 * u), q = s.quetsch * k;
+      this.obj.position.x = s.x * s.weite * k; this.obj.position.z = s.z * s.weite * k;
+      this.obj.scale.set(G * (1 + q * 0.5), G * (1 - q), G * (1 + q * 0.5));
+      if (s.t >= s.hin + s.zurueck) { this.vs = null; this.obj.position.x = this.obj.position.z = 0; this.obj.scale.setScalar(G); }
+    }
     this.waffeRichten(dt);
     if (this.stiel) { const ziel = this.einmalAkt && !this.zielen ? this.stielQ.kampf : this.stielQ.ruhe; this.stiel.quaternion.slerp(ziel, Math.min(1, dt * 14)); }
     if (this.einmalBis > 0) { this.einmalBis -= dt; if (this.einmalBis <= 0.12 && this.einmalAkt) { this.einmalAkt.fadeOut(0.15); this.einmalAkt = null; this.basisZurueck(); } }
-    if (this.blitz > 0) { this.blitz -= dt; const v = Math.max(0, this.blitz) * 3; for (const m of this.mats) m.emissive.setRGB(v, v * 0.85, v * 0.75); }
+    // Aufleuchten beim Treffer: die ersten Bilder fast weiß, dann schnell weg
+    if (this.blitz > 0) { this.blitz -= dt; const u = Math.min(1, Math.max(0, this.blitz) / this.blitzVon * 1.35), v = u * u * this.blitzStark * 2.4; for (const m of this.mats) m.emissive.setRGB(v, v * 0.88, v * 0.8); }
   }
   entsorgen() { this.mixer.stopAllAction(); this.gruppe.removeFromParent(); for (const m of this.alleMats) m.dispose(); this.ring.material.dispose(); }
 }
+
+const schussArt = waffe => ({ gaswerfer: 'gas', flammenwerfer: 'feuer', giesskelle: 'feuer' }[waffe] || 'kugel');
+const FLUG = { kugel: 0.11, gas: 0.34, feuer: 0.34 };
 
 // ---------- Hex-Markierungen ----------
 function hexForm(rad) {
@@ -300,6 +362,9 @@ export class Buehne {
     this.dpr = 1; this.b = 0; this.h = 0; this.s = 30; this.stufe = 1; this.festgelegt = false; this.hochVersucht = false;
     this.rand = { oben: 60, unten: 120, links: 20, rechts: 20 };
     this.figuren = new Map(); this.effekte = []; this.zahlen = []; this.texte = [];
+    // Treffer-Wucht: wucht nur im echten Gefecht (das Gefecht hinter dem Menü bleibt still und ruhig), wackelnAn aus den
+    // Einstellungen. termine: kleine Zeitpläne in echter Zeit (Hieb passend zum Wurf), stopp: Anhalten beim Treffer.
+    this.wucht = false; this.wackelnAn = true; this.termine = []; this.stopp = 0; this.wackel = null; this.schlagBild = 0;
     this.ray = new T.Raycaster(); this.ebene = new T.Plane(new T.Vector3(0, 1, 0), 0);
     this.markGruppe = new T.Group(); this.szene.add(this.markGruppe); this.markPool = [];
     this.gefecht = null; this.letzteZeit = 0; this.messung = { n: 0, t: 0, start: 0 };
@@ -330,9 +395,9 @@ export class Buehne {
     this.tsH = unschaerfe(1, 0); this.tsV = unschaerfe(0, 1);
     this.komp.addPass(this.tsH); this.komp.addPass(this.tsV);
     this.abschluss = new T.ShaderPass({
-      uniforms: { tDiffuse: { value: null }, aufl: { value: new T.Vector2(1, 1) }, zeit: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, aufl: { value: new T.Vector2(1, 1) }, zeit: { value: 0 }, schlag: { value: 0 } },
       vertexShader: vs,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 aufl; uniform float zeit; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 aufl; uniform float zeit, schlag; varying vec2 vUv;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
         float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -341,6 +406,8 @@ export class Buehne {
         c = (c - 0.5) * 1.07 + 0.5 + vec3(0.008, 0.01, 0.012);
         vec2 v = (vUv - 0.5) * vec2(1.05, 1.2); c *= clamp(1.0 - dot(v, v) * 0.6, 0.0, 1.0);
         c += (hash(vUv * aufl + fract(zeit)) - 0.5) * 0.028;
+        // Einschlag-Bild (kritischer Treffer, Tod): ein, zwei Bilder hart schwarz-weiß und umgekehrt
+        if (schlag > 0.0) { float s = smoothstep(0.16, 0.26, dot(c, vec3(0.299, 0.587, 0.114))); c = mix(c, mix(vec3(0.93, 0.89, 0.8), vec3(0.05, 0.04, 0.035), s), schlag); }
         gl_FragColor = vec4(c, 1.0); }`,
     });
     this.komp.addPass(this.abschluss);
@@ -622,6 +689,7 @@ export class Buehne {
   zeigeGefecht(g) {
     for (const f of this.figuren.values()) f.entsorgen();
     this.figuren.clear(); this.effekte.forEach(e => { if (e.fest) e.o.intensity = 0; else e.o.removeFromParent(); }); this.effekte = []; this.zahlen = []; this.texte = [];
+    this.termine = []; this.stopp = 0; this.wackel = null; this.schlagBild = 0; this.angriffJetzt = null; this.letzterSchlag = null; this.schweifWeg();
     this.gefecht = g;
     if (!g) { this.feld.frontZeigen(null); return; }
     // Modelle noch nicht da: Gelände schon zeigen, Figuren kommen nach dem Laden
@@ -764,21 +832,33 @@ export class Buehne {
         const ziel = F(e.an); if (!fig || !ziel) return 0.3;
         fig.blick = Math.atan2(ziel.gruppe.position.x - fig.gruppe.position.x, ziel.gruppe.position.z - fig.gruppe.position.z);
         if (!ziel.nieder) ziel.blick = Math.atan2(fig.gruppe.position.x - ziel.gruppe.position.x, fig.gruppe.position.z - ziel.gruppe.position.z);
-        if (e.nah) fig.einmal(fig.rz.anim.nah, 1.4);
-        else fig.schiessen(() => this.schuss(fig, ziel, e.erfolg, e.waffe), ziel.gruppe.position.clone().setY(ziel.gruppe.position.y + 1.0 * (ziel.rz.groesse || 1)));
+        const A = { fig, ziel, e };
+        this.letzterSchlag = { von: fig, an: e.an, nah: e.nah, waffe: e.waffe };
+        if (e.nah) {
+          // Der Hieb startet über einen Termin: angriffTakt verschiebt ihn so, dass er trifft, wenn der Schaden erscheint
+          A.start = this.termin(0, () => {
+            const p = fig.gruppe.position, q = ziel.gruppe.position, dx = q.x - p.x, dz = q.z - p.z;
+            const z = fig.hieb(fig.rz.anim.nah, 1.4, () => { fig.versatz(dx, dz, 0.2, 0.12, 0.45); this.schweif(fig, z); });
+            if (fig.hiebAkt) fig.hiebAkt.halt = A.halt || 0;
+          });
+        } else fig.schiessen(() => this.schuss(fig, ziel, e.erfolg, e.waffe), ziel.gruppe.position.clone().setY(ziel.gruppe.position.y + 1.0 * (ziel.rz.groesse || 1)));
+        this.angriffJetzt = A;
         return 0.95;
       }
       case 'schaden': {
         if (!fig) return 0.2;
-        fig.leben = Math.max(0, fig.leben - e.wert); fig.blitz = 0.2;
+        fig.leben = Math.max(0, fig.leben - e.wert);
         const farbe = { brand: '#F5A04A', blutung: '#C0504A', gas: '#C9C060', seuche: '#9DB06A', draht: '#C8C2B6', magie: '#C9B8E8' }[e.quelle] || (e.krit ? '#FFD36E' : '#F1EBDD');
         this.zahl(pos(fig), '−' + e.wert, farbe, e.krit ? 1.35 : 1);
-        if (e.quelle === 'nah' || e.quelle === 'fern' || e.quelle === 'granate') { this.funken(pos(fig).setY(fig.gruppe.position.y + 1.1), e.krit ? '#FFD36E' : '#E8D9BE', e.krit ? 12 : 6, 2); if (fig.leben > 0) fig.einmal('HitRecieve', 1.5); }
+        const S = this.letzterSchlag;
+        if ((e.quelle === 'nah' || e.quelle === 'fern') && S && S.an === e.n && S.von !== fig) { this.letzterSchlag = null; this.treffer(fig, S, e); }
+        else if (e.quelle === 'nah' || e.quelle === 'fern' || e.quelle === 'granate') { fig.blitzen(0.2, 0.5); this.funken(pos(fig).setY(fig.gruppe.position.y + 1.1), e.krit ? '#FFD36E' : '#E8D9BE', e.krit ? 12 : 6, 2); if (fig.leben > 0) fig.einmal('HitRecieve', 1.5); }
+        else fig.blitzen(0.2, 0.3);
         if (e.quelle === 'brand') this.funken(pos(fig).setY(fig.gruppe.position.y + 0.6), '#FF8A3C', 8, 1.2, -1);
         return 0.35;
       }
       case 'heilung': if (fig) { fig.leben = Math.min(fig.max, fig.leben + e.wert); this.zahl(pos(fig), '+' + e.wert, '#9ED68A', 1); this.funken(pos(fig).setY(fig.gruppe.position.y + 0.3), '#9ED68A', 8, 1, -1.5); } return 0.35;
-      case 'nieder': if (fig) { this.niederlegen(fig); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); } return 0.8;
+      case 'nieder': if (fig) { this.niederlegen(fig); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); if (this.wucht) this.termin(0.55, () => { klang.sturz(); this.treffWucht({ wackeln: 3 }); }); } return 0.8;
       case 'aufstehen': if (fig) { fig.aufstehen(); fig.leben = e.wert; this.text(pos(fig), 'steht wieder auf', '#9ED68A'); this.ringEffekt(pos(fig), '#9ED68A', 1.2, 0.7); } return 0.6;
       case 'takt': if (fig) { fig.leben = 1; this.text(pos(fig), 'Der Glaube hält ihn auf den Beinen', '#E8D9BE'); } return 0.7;
       case 'faehigkeit': {
@@ -793,8 +873,8 @@ export class Buehne {
         return 0.7;
       }
       case 'hilfs': if (fig) { this.text(pos(fig), e.name, '#E8D9BE', true); fig.einmal(e.feld ? 'Punch_Right' : 'Interact', 1.3); if (e.feld) this.blickeZu(e.n, e.feld[0], e.feld[1]); } return 0.6;
-      case 'explosion': { const p = this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.4); this.funken(p, '#FFB15A', 22, 3.2); this.funken(p, '#6E6A62', 14, 1.6, 1); this.ringEffekt(p, '#FF9A4A', 2.6, 0.6); this.blitzLicht(p, '#FFB066', 12, 0.25); return 0.5; }
-      case 'feuer': for (const [c, r] of e.felder) { const p = this.welt(c, r).setY(this.feld.boden(c, r) + 0.3); this.funken(p, '#FF8A3C', 8, 1.6, -1); } this.blitzLicht(this.welt(...e.felder[0]), '#FF8A3C', 8, 0.4); return 0.6;
+      case 'explosion': { const p = this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.4); this.funken(p, '#FFB15A', 22, 3.2); this.funken(p, '#6E6A62', 14, 1.6, 1); this.ringEffekt(p, '#FF9A4A', 2.6, 0.6); this.blitzLicht(p, '#FFB066', 12, 0.25); if (this.wucht) { klang.explosion(); this.treffWucht({ stopp: 0.05, wackeln: 12 }); } return 0.5; }
+      case 'feuer': for (const [c, r] of e.felder) { const p = this.welt(c, r).setY(this.feld.boden(c, r) + 0.3); this.funken(p, '#FF8A3C', 8, 1.6, -1); } this.blitzLicht(this.welt(...e.felder[0]), '#FF8A3C', 8, 0.4); if (this.wucht) klang.zischen(true); return 0.6;
       case 'gas': case 'rauch': case 'rundenende': if (g) this.feld.wolken(g.felder); return e.art === 'rundenende' ? 0.2 : 0.4;
       case 'mauer': this.feld.mauer(e.c, e.r); this.funken(this.welt(e.c, e.r).setY(0.5), '#A39E92', 12, 1.5); return 0.5;
       case 'stellung': {
@@ -819,12 +899,126 @@ export class Buehne {
       default: return 0;
     }
   }
+  // ---------- Treffer-Wucht ----------
+  termin(nach, fn) { const t = { nach, fn }; this.termine.push(t); return t; }
+  // Nach einem Angriff sagt das Gefecht, wie lange es bis zum nächsten Ereignis wartet (Wurf auf dem Brett).
+  // Der Hieb soll genau dann treffen und die Kugel genau dann einschlagen, wenn der Schaden erscheint.
+  angriffTakt(warte) {
+    const A = this.angriffJetzt; this.angriffJetzt = null;
+    if (!A) return;
+    const { fig, ziel, e } = A;
+    if (A.start) {
+      // Erst ruhig stehen, dann ausholen, höchstens eine halbe Sekunde halten, zuschlagen
+      const frei = Math.max(0, warte - fig.schlagZeiten(fig.rz.anim.nah).treffer / 1.4);
+      A.halt = Math.min(0.5, frei); A.start.nach = frei - A.halt;
+      if (!e.erfolg) this.termin(warte, () => this.ausweichen(fig, ziel));
+    } else if (fig.zielen) {
+      // Anlegen und zielen, solange die Würfel rollen; der Schuss bricht so, dass die Kugel mit dem Ergebnis ankommt
+      const z = fig.zielen, flug = FLUG[schussArt(e.waffe)];
+      z.halt = Math.max(z.halt, warte - flug - (z.neu ? 0 : 0.15));
+    }
+  }
+  // Hieb ins Leere: das Ziel weicht zur Seite aus, ein Luftzug
+  ausweichen(fig, ziel) {
+    if (ziel.nieder) return;
+    const p = fig.gruppe.position, q = ziel.gruppe.position, dx = q.x - p.x, dz = q.z - p.z, seite = Math.random() < 0.5 ? 1 : -1;
+    ziel.versatz(-dz * seite + dx * 0.4, dx * seite + dz * 0.4, 0.28, 0.1, 0.42);
+    if (this.wucht) klang.daneben();
+  }
+  // Treffer durch Hieb oder Kugel: Aufleuchten, Funken in Schlagrichtung, Rückstoß mit Stauchen, kurz anhalten, wackeln, Ton
+  treffer(fig, S, e) {
+    const p = fig.gruppe.position, von = S.von.gruppe.position, G = fig.rz.groesse || 1;
+    const dx = p.x - von.x, dz = p.z - von.z, l = Math.hypot(dx, dz) || 1, richt = new T.Vector3(dx / l, 0, dz / l);
+    const ort = new T.Vector3(p.x - richt.x * 0.2, p.y + 1.05 * G, p.z - richt.z * 0.2);
+    const toedlich = fig.leben <= 0, hart = e.krit || toedlich;
+    fig.blitzen(e.krit ? 0.2 : 0.16, e.krit ? 0.75 : 0.6);
+    this.funkenRichtung(ort, richt, e.krit ? '#FFD36E' : '#F4E9D0', e.krit ? 26 : 14, S.nah ? 3.6 : 2.8);
+    this.partikel(ort, e.krit ? '#FFE6A8' : '#FFF6E6', new T.Vector3(), 0.1, e.krit ? 1.1 : 0.7);
+    this.tropfen(ort, richt, e.krit ? 7 : 4);
+    if (!toedlich) fig.einmal('HitRecieve', 1.5);
+    fig.versatz(richt.x, richt.z, e.krit ? 0.28 : 0.16, 0.05, 0.38, e.krit ? 0.12 : 0.07);
+    if (!this.wucht) return;
+    this.treffWucht({ stopp: S.nah ? (hart ? 0.12 : 0.075) : (hart ? 0.08 : 0.045), wackeln: S.nah ? (hart ? 10 : 5) : (hart ? 7 : 3), schlag: hart });
+    if (S.nah) klang.hieb({ waffe: S.waffe, krit: e.krit }); else klang.einschlag({ krit: e.krit });
+  }
+  // stopp: Sekunden, die Figuren und Effekte fast stillstehen. wackeln: Ausschlag in Pixeln (bei 900 px Höhe).
+  // schlag: ein Einschlag-Bild. Wackeln und Einschlag-Bild lassen sich in den Einstellungen abschalten.
+  treffWucht({ stopp = 0, wackeln = 0, schlag = false }) {
+    this.stopp = Math.max(this.stopp, stopp);
+    if (!this.wackelnAn || this.kinoModus) return;
+    if (wackeln) this.wackel = { t: 0, dauer: 0.14 + wackeln * 0.02, px: wackeln * Math.min(this.b, this.h) / 900, ph: Math.random() * 9 };
+    if (schlag) this.schlagBild = 0.075;
+  }
+  wackelnSetzen(dt) {
+    const w = this.wackel;
+    if (!w || !this.fokusPunkt) return;
+    w.t += dt;
+    const k = this.kamera;
+    if (w.t >= w.dauer || this.kinoModus) { this.wackel = null; this.layout(); return; }
+    const a = w.px * (1 - w.t / w.dauer) ** 2;
+    k.setViewOffset(this.b, this.h, this.b / 2 - this.fokusPunkt[0] + Math.sin(w.t * 95 + w.ph) * a, this.h / 2 - this.fokusPunkt[1] + Math.cos(w.t * 77 + w.ph * 1.7) * a * 0.8, this.b, this.h);
+    k.updateProjectionMatrix();
+  }
+  // Funken, die in Schlagrichtung wegspritzen (leicht aufgefächert, etwas nach oben)
+  funkenRichtung(pos, richt, farbe, n, kraft) {
+    for (let k = 0; k < n; k++) {
+      const s = kraft * (0.45 + Math.random() * 0.75), quer = (Math.random() - 0.5) * 1.4;
+      const v = new T.Vector3((richt.x - richt.z * quer) * s, (0.2 + Math.random() * 0.9) * kraft * 0.55, (richt.z + richt.x * quer) * s);
+      this.partikel(pos, farbe, v, 0.22 + Math.random() * 0.28, 0.09 + Math.random() * 0.1, 7);
+    }
+  }
+  // Dunkle Tropfen, die in Schlagrichtung fallen (normal gemischt, nicht leuchtend)
+  tropfen(pos, richt, n) {
+    for (let k = 0; k < n; k++) {
+      const s = 1 + Math.random() * 1.5, quer = (Math.random() - 0.5) * 1.2;
+      const m = new T.Sprite(new T.SpriteMaterial({ map: GLANZ, color: '#4e120d', transparent: true, opacity: 0.95, depthWrite: false }));
+      m.scale.setScalar(0.07 + Math.random() * 0.06); m.position.copy(pos); this.szene.add(m);
+      this.effekte.push({ art: 'p', o: m, v: new T.Vector3((richt.x - richt.z * quer) * s, 0.5 + Math.random() * 1.3, (richt.z + richt.x * quer) * s), t: 0, dauer: 0.45 + Math.random() * 0.3, gr: m.scale.x, schwer: 9 });
+    }
+  }
+  // Schweif hinter dem Hieb: ein leuchtendes Band über den letzten Bildern, von der Faust nach außen
+  schweif(fig, z) {
+    const hand = fig.obj.getObjectByName('WristR'), arm = fig.obj.getObjectByName('LowerArmR');
+    if (!z || !hand || !arm) return;
+    const N = 12;
+    if (!this.schweifNetz) {
+      const geo = new T.BufferGeometry(), idx = [];
+      geo.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 2 * 3), 3));
+      geo.setAttribute('color', new T.BufferAttribute(new Float32Array(N * 2 * 3), 3));
+      for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      geo.setIndex(idx);
+      this.schweifNetz = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+      this.schweifNetz.frustumCulled = false; this.schweifNetz.renderOrder = 4;
+    }
+    this.szene.add(this.schweifNetz);
+    const lang = (this.gefecht?.figuren[[...this.figuren].find(([, f]) => f === fig)?.[0]]?.ausr?.nah ? 0.62 : 0.22) * (fig.rz.groesse || 1);
+    this.schweifAkt = { fig, hand, arm, lang, N, punkte: [], bis: (z.treffer - z.aus) + 0.1 };
+  }
+  schweifBewegen(dt) {
+    const S = this.schweifAkt; if (!S) return;
+    S.bis -= dt;
+    if (S.bis > 0 && !S.fig.nieder) {
+      const h = S.hand.getWorldPosition(new T.Vector3()), a = S.arm.getWorldPosition(new T.Vector3());
+      S.punkte.push([h, h.clone().addScaledVector(h.clone().sub(a).normalize(), S.lang)]);
+      if (S.punkte.length > S.N) S.punkte.shift();
+    } else if (S.punkte.length) { S.punkte.shift(); S.punkte.shift(); }
+    if (!S.punkte.length && S.bis <= 0) { this.schweifWeg(); return; }
+    const pos = this.schweifNetz.geometry.attributes.position, col = this.schweifNetz.geometry.attributes.color, n = S.punkte.length;
+    for (let i = 0; i < S.N; i++) {
+      const [h, t] = S.punkte[Math.max(0, Math.min(n - 1, i - (S.N - n)))] || [new T.Vector3(), new T.Vector3()];
+      const w = i < S.N - n ? 0 : ((i - (S.N - n) + 1) / n) ** 1.6 * 0.75;
+      pos.setXYZ(i * 2, h.x, h.y, h.z); pos.setXYZ(i * 2 + 1, t.x, t.y, t.z);
+      col.setXYZ(i * 2, w * 0.35, w * 0.33, w * 0.3); col.setXYZ(i * 2 + 1, w, w * 0.95, w * 0.85);
+    }
+    pos.needsUpdate = true; col.needsUpdate = true;
+  }
+  schweifWeg() { this.schweifAkt = null; this.schweifNetz?.removeFromParent(); }
   schuss(von, an, treffer, waffe) {
     // Wird aufgerufen, wenn die Figur angelegt hat: die Mündung steht jetzt vorne
     const ziel = an.gruppe.position.clone().setY(an.gruppe.position.y + (treffer ? 1.05 : 0.15)).add(new T.Vector3(treffer ? 0 : (Math.random() - 0.5) * 1.6, 0, treffer ? 0 : (Math.random() - 0.5) * 1.6));
-    const art = { gaswerfer: 'gas', flammenwerfer: 'feuer', giesskelle: 'feuer' }[waffe] || 'kugel';
+    const art = schussArt(waffe);
     const pulver = ['muskete', 'pistole', 'revolver', 'nagelbuechse', 'schrotflinte'].includes(waffe);
-    this.effekte.push({ art: 'schuss', t: 0, dauer: art === 'kugel' ? 0.11 : 0.3, von, an, ziel, treffer, typ: art, pulver, o: new T.Group() });
+    this.effekte.push({ art: 'schuss', t: 0, dauer: FLUG[art], von, an, ziel, treffer, typ: art, pulver, waffe, o: new T.Group() });
   }
   muendungVon(fig) {
     if (fig.muendung) return fig.muendung.getWorldPosition(new T.Vector3());
@@ -881,22 +1075,33 @@ export class Buehne {
             this.rauch(e.start.clone().addScaledVector(richt, 0.3), e.pulver ? '#c9c4b8' : '#8d8a84', e.pulver ? 7 : 3, e.pulver ? 0.55 : 0.3, e.pulver ? 1.8 : 0.9, 0.35);
             e.o = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.7, 4), new T.MeshBasicMaterial({ color: '#FFE9C0', transparent: true, opacity: 0.9 }));
           } else {
-            e.o = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.5, 5), new T.MeshBasicMaterial({ color: e.typ === 'gas' ? '#D8D070' : '#FF8A3C', transparent: true, opacity: 0.8 }));
+            // Gas- und Feuerballen: fliegen im Bogen und strecken sich in Flugrichtung
+            e.o = glanzSprite(e.typ === 'gas' ? '#D8D070' : '#FF9A4A', 0.5, 1);
+            e.bogen = e.ziel.distanceTo(e.start) * 0.1;
             this.blitzLicht(e.start, e.typ === 'gas' ? '#C9C060' : '#FF8A3C', 4, 0.3);
           }
           this.szene.add(e.o);
+          if (this.wucht) klang.schuss({ waffe: e.waffe, pulver: e.pulver, typ: e.typ });
         }
         const p = Math.min(1, e.t / e.dauer), d = e.ziel.clone().sub(e.start);
         e.o.position.copy(e.start).addScaledVector(d, p);
-        e.o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize());
+        if (e.typ === 'kugel') e.o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize());
+        else {
+          e.o.position.y += Math.sin(p * Math.PI) * e.bogen;
+          const vor = e.start.clone().addScaledVector(d, Math.min(1, p + 0.05)); vor.y += Math.sin(Math.min(1, p + 0.05) * Math.PI) * e.bogen;
+          const [ax, ay] = this.bildschirm(e.o.position.x, e.o.position.y, e.o.position.z), [bx, by] = this.bildschirm(vor.x, vor.y, vor.z);
+          e.o.material.rotation = -Math.atan2(by - ay, bx - ax);
+          const streck = 1 + Math.sin(p * Math.PI) * 1.3;
+          e.o.scale.set(0.5 * streck, 0.5 / Math.sqrt(streck), 1);
+        }
         if (e.typ !== 'kugel' && Math.random() < 0.8) this.partikel(e.o.position, e.typ === 'gas' ? '#C9C060' : '#FF8A3C', new T.Vector3(0, 0.3, 0), 0.4, 0.45);
         if (p >= 1) {
           // Einschlag: Treffer spritzt, Fehlschuss wirft Dreck auf
           if (e.typ === 'kugel') {
             if (e.treffer) { this.funken(e.ziel, '#E8D9BE', 5, 1.4); this.rauch(e.ziel, '#5a1a14', 3, 0.28, 0.6, 0.1); }
-            else { this.rauch(e.ziel, '#5b4d3c', 5, 0.35, 0.9, 0.8); this.funken(e.ziel, '#8a7a62', 4, 1.2, 6); }
-          }
-          e.o.removeFromParent(); e.o.geometry.dispose(); e.o.material.dispose(); return false;
+            else { this.rauch(e.ziel, '#5b4d3c', 5, 0.35, 0.9, 0.8); this.funken(e.ziel, '#8a7a62', 4, 1.2, 6); if (this.wucht) klang.boden(); }
+          } else { this.funken(e.ziel, e.typ === 'gas' ? '#D8D070' : '#FF9A4A', 10, 1.8, 2); this.rauch(e.ziel, e.typ === 'gas' ? '#9c9a5a' : '#6e5a48', 4, 0.4, 0.9, 0.6); }
+          e.o.removeFromParent(); e.o.geometry?.dispose(); e.o.material.dispose(); return false;
         }
         return true;
       }
@@ -955,10 +1160,16 @@ export class Buehne {
     if (this.kinoModus) this.kinoKamera(zeit);
     this.feld.update(dt, zeit);
     if (!this.kinoModus && this.ansichtBewegen(dt)) this.layout();
-    for (const f of this.figuren.values()) f.update(dt);
+    // Termine laufen in echter Zeit (passend zum Gefecht), Figuren und Effekte stehen beim Treffer kurz fast still
+    if (this.termine.length) { const jetzt = this.termine; this.termine = []; for (const t of jetzt) { if ((t.nach -= dt) <= 0) t.fn(); else this.termine.push(t); } }
+    let fdt = dt; if (this.stopp > 0) { this.stopp -= dt; fdt = dt * 0.04; }
+    for (const f of this.figuren.values()) f.update(fdt);
+    this.schweifBewegen(fdt);
     this.wahlZeigen(sicht.aktiv, zeit);
     this.markierungen(sicht.markierungen || [], zeit);
-    this.effekteBewegen(dt);
+    this.effekteBewegen(fdt);
+    this.wackelnSetzen(dt);
+    this.abschluss.uniforms.schlag.value = this.schlagBild > 0 ? 1 : 0; if (this.schlagBild > 0) this.schlagBild -= dt;
     this.abschluss.uniforms.zeit.value = zeit;
     if (sicht.ohne3d) { this.r.clear(); } else this.komp.render();
     this.messen(dt);

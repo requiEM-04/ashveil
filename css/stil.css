@@ -1941,3 +1941,11 @@ body:not(.deck) .kartentisch { display: none; }
   .rb-leiste .rb-neu span { display: none; }
   .rb-tempo { margin-left: 0; }
 }
+
+/* Lautstärke-Regler in den Einstellungen (2.8.0) */
+.einst-regler { display: inline-flex; align-items: center; gap: 10px; }
+.einst-regler.aus { opacity: .45; }
+.einst-regler input[type=range] { -webkit-appearance: none; appearance: none; width: 150px; height: 6px; margin: 0; background: rgba(0, 0, 0, .3); border: 1px solid var(--kante); border-radius: 0; cursor: pointer; }
+.einst-regler input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 18px; background: var(--asche); border: 1px solid var(--kante); border-radius: 0; }
+.einst-regler input[type=range]::-moz-range-thumb { width: 12px; height: 18px; background: var(--asche); border: 1px solid var(--kante); border-radius: 0; }
+.einst-regler output { min-width: 3.2em; text-align: right; color: var(--lehm); font-variant-numeric: tabular-nums; }

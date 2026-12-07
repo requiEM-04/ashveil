@@ -1,7 +1,8 @@
 // Würfel in 3D: acht Designs und ein kleines Brett, auf dem die Würfel eines Wurfs hereinrollen, aufschlagen und liegen bleiben.
 // Würfel, die nicht zählen, zittern kurz, werden dunkel und sinken weg; die zählenden heben sich und leuchten auf.
 // Alle Designs stehen frei zur Wahl (Einstellungen › Würfel).
-import * as T from '../vendor/drei.js?v=2.7.9';
+import * as T from '../vendor/drei.js?v=2.8.0';
+import * as klang from './klang.js?v=2.8.0';
 
 // ---------- Designs ----------
 // form: r = Rundung, k = Stufen der Kante (1 = facettiert, low poly). koerper/augen: Material. kern: leuchtender Kern im Glas.
@@ -411,7 +412,7 @@ export class Wuerfelbrett {
     if (w) {
       const t = (jetzt - w.t0) / 1000 / w.f;
       for (const x of w.liste) this.wuerfelZeit(x, t, dt, w);
-      if (!w.m1 && t >= w.tM) { w.m1 = true; this.zahlen?.querySelectorAll('.wurf-zahl').forEach(z => z.classList.add('an')); w.bei?.('markiert'); }
+      if (!w.m1 && t >= w.tM) { w.m1 = true; this.zahlen?.querySelectorAll('.wurf-zahl').forEach(z => z.classList.add('an')); w.bei?.('markiert'); klang.wurfErgebnis({ krit: w.krit, patzer: w.patzer }); }
       if (!w.m2 && t >= w.tE) { w.m2 = true; w.bei?.('fertig'); }
     }
     for (const r of this.ringe) {
@@ -491,6 +492,7 @@ export class Wuerfelbrett {
   }
   aufprall(w, x, z, staerke) {
     const p = this.p, ort = V(x, 0.05, z);
+    klang.wuerfel(staerke);
     if (p.aufprall) for (let i = 0; i < Math.round(p.aufprall.n * staerke); i++) this.teilchen(p.aufprall, ort, 'aufprall', 0.5 + staerke * 0.5);
     if (p.funken) for (let i = 0; i < Math.round(p.funken.n * staerke); i++) this.teilchen(p.funken, ort, 'aufprall');
     if (p.blitz) this.blitz = Math.max(this.blitz, staerke * 0.8);
