@@ -1,7 +1,7 @@
 // Erklärungen im Gefecht: was ein Feld bewirkt, was ein Zug kann, und die Hinweise, die beim ersten Mal erscheinen.
 // Alles kurz: ein Titel und wenige knappe Punkte statt Fließtext.
-import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.13.2';
-import { AUSRUESTUNG } from './welt.js?v=2.13.2';
+import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.13.3';
+import { AUSRUESTUNG } from './welt.js?v=2.13.3';
 
 // ---------- Felder ----------
 const GELAENDE_PUNKTE = {

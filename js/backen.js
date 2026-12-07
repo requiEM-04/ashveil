@@ -1,7 +1,7 @@
 // Backen: viele Einzelteile zu wenigen Meshes zusammenfassen (Farbe pro Ecke), damit die Grafikkarte
 // pro Figur nur noch 2–3 Zeichenaufrufe braucht.
-import * as T from '../vendor/drei.js?v=2.13.2';
-import { KACHEL, KACHEL_TEIL, kachelEbene, kachelnLaden, KACHEL_VERT_KOPF, KACHEL_VERT, KACHEL_FRAG_KOPF, KACHEL_FARBE, KACHEL_RAUH } from './kacheln.js?v=2.13.2';
+import * as T from '../vendor/drei.js?v=2.13.3';
+import { KACHEL, KACHEL_TEIL, kachelEbene, kachelnLaden, KACHEL_VERT_KOPF, KACHEL_VERT, KACHEL_FRAG_KOPF, KACHEL_FARBE, KACHEL_RAUH } from './kacheln.js?v=2.13.3';
 
 let MATS = null;
 export function backMaterialien() {
@@ -23,14 +23,17 @@ function farbeVon(mat) {
 }
 function sichtbar(o, bis) { for (let p = o; p && p !== bis; p = p.parent) if (!p.visible) return false; return true; }
 
-function sammler() { return { pos: [], farbe: [], idx: [], gew: [] }; }
+function sammler() { return { pos: [], nor: [], farbe: [], idx: [], gew: [] }; }
 function anhaengen(s, geo, matrix, farbe, skin) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   const p = g.attributes.position, v = new T.Vector3();
   const si = skin && skin.abb && g.attributes.skinIndex, sw = skin && skin.abb && g.attributes.skinWeight;
+  // Normalen mitnehmen: so bleiben weiche Körper und Kleidung aus Blender weich schattiert, kantige Teile kantig
+  const nq = g.attributes.normal, nm = new T.Matrix3().getNormalMatrix(matrix), nv = new T.Vector3(), start = s.pos.length;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(matrix);
     s.pos.push(v.x, v.y, v.z);
+    if (nq) { nv.fromBufferAttribute(nq, i).applyMatrix3(nm).normalize(); s.nor.push(nv.x, nv.y, nv.z); }
     s.farbe.push(farbe.r, farbe.g, farbe.b);
     if (skin) {
       if (skin.weich) {
@@ -43,6 +46,14 @@ function anhaengen(s, geo, matrix, farbe, skin) {
           s.idx.push(skin.abb[si[comp](i)] ?? 0); s.gew.push(sw[comp](i));
         }
       } else { s.idx.push(skin.knochen, 0, 0, 0); s.gew.push(1, 0, 0, 0); }
+    }
+  }
+  if (!nq) {
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+    for (let k = start; k + 8 < s.pos.length; k += 9) {
+      a.fromArray(s.pos, k); b.fromArray(s.pos, k + 3); c.fromArray(s.pos, k + 6);
+      c.sub(b); b.sub(a); c.cross(b).normalize().negate();
+      for (let j = 0; j < 3; j++) s.nor.push(c.x, c.y, c.z);
     }
   }
 }
@@ -60,7 +71,8 @@ function geometrie(s, mitSkin) {
     g.setAttribute('aFleck2', new T.Float32BufferAttribute(s.fleck2, 2));
   }
   if (s.kachel) g.setAttribute('aKachel', new T.Float32BufferAttribute(s.kachel, 4));
-  g.computeVertexNormals();
+  if (s.nor.length === s.pos.length) g.setAttribute('normal', new T.Float32BufferAttribute(s.nor, 3));
+  else g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
 }
@@ -134,7 +146,9 @@ let FIG = null;
 function figurMaterialien() {
   if (!FIG) {
     const M = backMaterialien();
-    FIG = { matt: fleckPatch(M.matt.clone()), metall: fleckPatch(M.metall.clone()), glut: M.glut };
+    // Figuren weich schattiert (mit den Normalen der Teile), Gelände und Requisiten bleiben kantig
+    const weich = x => { const m = x.clone(); m.flatShading = false; return m; };
+    FIG = { matt: fleckPatch(weich(M.matt)), metall: fleckPatch(weich(M.metall)), glut: M.glut };
   }
   return FIG;
 }
