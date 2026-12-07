@@ -4,6 +4,7 @@
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.2';
 
+const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
 const v2Max = v => Math.hypot(v.x, v.z) + 0.01;
 
@@ -48,6 +49,14 @@ export class Steuerung {
     this.rennt = SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight'));
     if (this.rennt) tempo = W.rennen;
     tempo *= this.mod.tempo;
+    // Bei fester Blickrichtung (Zielen) rückwärts langsamer: Rückwärtsgehen hat kurze Schritte
+    this.rueck = 0;
+    if (this.mod.blick != null && wunsch.lengthSq() > 0.01) {
+      const wl = Math.hypot(wunsch.x, wunsch.z);
+      const vorn = (wunsch.x * Math.sin(this.blick) + wunsch.z * Math.cos(this.blick)) / wl;
+      this.rueck = klemm01((-vorn - 0.25) / 0.6);
+      tempo = Math.min(tempo, tempo + (W.rueckwaerts - tempo) * this.rueck);
+    }
 
     // Hochziehen läuft: festen Weg abfahren (erst hoch, dann über die Kante), dann normal weiter
     if (this.klettern) return this.kletterSchritt(dt);
