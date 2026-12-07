@@ -66,3 +66,22 @@ body.gefangen #fadenkreuz { display: block; }
 
 #fehler { border-color: rgba(196, 48, 59, .5); }
 #fehlerText { font: 13px/1.5 ui-monospace, Consolas, monospace; color: var(--asche); white-space: pre-wrap; word-break: break-word; }
+
+/* Regler-Tafel (Tab) rechts: eine Zeile je Wert, passt ohne Scrollen auf den Schirm */
+#regler { position: fixed; right: 12px; top: 12px; width: min(430px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; scrollbar-width: none;
+  background: var(--torf); border: 1px solid var(--kante); box-shadow: var(--schatten); padding: 12px 14px 12px; font-size: 12.5px; color: var(--lehm); }
+#regler::-webkit-scrollbar { display: none; }
+#regler[hidden] { display: none; }
+.rg-kopf { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.rg-kopf b { font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--asche); }
+.rg-kopf span { font-size: 11px; color: var(--moder); }
+#regler h3 { font: 600 11px var(--schrift); letter-spacing: .08em; text-transform: uppercase; color: var(--messing); margin: 10px 0 3px; }
+.rg-zeile { display: grid; grid-template-columns: 1fr 64px 120px; align-items: center; gap: 8px; height: 24px; cursor: pointer; }
+.rg-zeile output { text-align: right; color: var(--asche); font-variant-numeric: tabular-nums; }
+.rg-zeile.geaendert span { color: var(--asche); }
+.rg-zeile.geaendert span::before { content: ''; display: inline-block; width: 5px; height: 5px; background: var(--karmesin-hell); margin: 0 6px 1px 0; }
+.rg-zeile input[type=checkbox] { grid-column: 3; justify-self: start; accent-color: var(--karmesin); }
+.rg-zeile input[type=range] { width: 120px; accent-color: var(--karmesin); }
+.rg-fuss { display: flex; gap: 8px; margin-top: 12px; }
+.rg-fuss button { flex: 1; font: 600 12px var(--schrift); color: var(--asche); background: rgba(222, 215, 196, .06); border: 1px solid var(--kante-stark); padding: 7px; cursor: pointer; }
+.rg-fuss button:hover { box-shadow: 0 0 14px -4px rgba(196, 48, 59, .55); }

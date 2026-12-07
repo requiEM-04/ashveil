@@ -9,6 +9,8 @@ import { Verfolger } from './kamera.js?v=n0.1';
 import { Held } from './held.js?v=n0.1';
 import { Steuerung } from './steuerung.js?v=n0.1';
 import { Pruefstand } from './pruefstand.js?v=n0.1';
+import { Regler } from './regler.js?v=n0.1';
+import { W } from './werte.js?v=n0.1';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -39,13 +41,14 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  gelaendeBauen(grafik.szene, welt);
+  const { plattformen } = gelaendeBauen(grafik.szene, welt);
 
   fortschritt(0.45, 'Figur …');
   const loader = new T.GLTFLoader();
   const held = await new Held().laden(loader, 'mann');
   grafik.szene.add(held.huelle);
 
+  welt.step();
   const kapsel = new Kapsel(welt, START);
   const steuerung = new Steuerung(kapsel);
   steuerung.zurueck(START, START_BLICK + Math.PI);
@@ -79,10 +82,20 @@ async function start() {
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
   $('#los').onclick = () => eingabe.fangen();
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
+  $('#pause').addEventListener('click', e => { if (e.target === $('#pause')) eingabe.fangen(); });
+  // Regler-Tafel: Tab öffnet sie (Maus wird frei), Tab oder Klick ins Bild spielt weiter
+  const regler = new Regler(k => { if (k === 'breite' || k === 'alles') held.breiteSetzen(W.breite); });
   eingabe.beiFang = (an, abgelehnt) => {
-    pause.hidden = an;
+    if (an) regler.umschalten(false);
+    pause.hidden = an || regler.offen;
     if (abgelehnt) $('#los').textContent = 'Maus nicht gefangen, bitte noch einmal klicken';
   };
+  addEventListener('keydown', e => {
+    if (e.code !== 'Tab') return;
+    e.preventDefault();
+    if (eingabe.gefangen) { regler.umschalten(true); document.exitPointerLock?.(); if (new URLSearchParams(location.search).has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); } }
+    else if (regler.offen) eingabe.fangen();
+  });
 
   // ---------- Schleife ----------
   let vorher = performance.now();
@@ -98,7 +111,8 @@ async function start() {
       if (eingabe.neu('KeyR')) { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
       if (eingabe.neu('F3')) pruef.umschalten();
     }
-    const tempo = steuerung.bild(dt, eingabe.gefangen ? eingabe : LEER, kam);
+    for (const pl of plattformen) { pl.bild(dt); pl.netz.position.set(pl.p.x, pl.p.y, pl.p.z); }
+    const tempo = steuerung.bild(dt, eingabe.gefangen ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
     welt.step();
     steuerung.nachher();

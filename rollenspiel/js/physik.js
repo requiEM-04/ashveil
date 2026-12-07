@@ -62,6 +62,12 @@ export class Kapsel {
     const p = this.koerper.translation();
     this.koerper.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
     this.amBoden = this.cc.computedGrounded();
+    // Worauf steht die Figur? (für fahrende Plattformen)
+    this.untergrund = null;
+    for (let i = 0; i < this.cc.numComputedCollisions(); i++) {
+      const c = this.cc.computedCollision(i);
+      if (c && c.collider && c.normal1.y > 0.6) this.untergrund = c.collider.handle;
+    }
     return m;
   }
 
@@ -74,6 +80,28 @@ export class Kapsel {
   fuss(ziel) {
     const p = this.koerper.translation();
     return ziel.set(p.x, p.y - this.mitte, p.z);
+  }
+}
+
+// Fahrende Plattform: kinematischer Quader, pendelt zwischen a und b (Dauer einer Strecke in s, kurze Pause an den Enden)
+export class Plattform {
+  constructor(welt, a, b, halb, dauer = 4) {
+    this.a = a; this.b = b; this.dauer = dauer; this.t = 0;
+    this.koerper = welt.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(a.x, a.y, a.z));
+    this.collider = welt.createCollider(R.ColliderDesc.cuboid(halb.x, halb.y, halb.z).setFriction(1), this.koerper);
+    this.p = { x: a.x, y: a.y, z: a.z };
+    this.delta = { x: 0, y: 0, z: 0 };
+  }
+  bild(dt) {
+    this.t += dt;
+    const zyklus = this.dauer * 2 + 2, u = this.t % zyklus;
+    let s;
+    if (u < 1) s = 0; else if (u < 1 + this.dauer) s = (u - 1) / this.dauer; else if (u < 2 + this.dauer) s = 1; else s = 1 - (u - 2 - this.dauer) / this.dauer;
+    s = s * s * (3 - 2 * s);
+    const n = { x: this.a.x + (this.b.x - this.a.x) * s, y: this.a.y + (this.b.y - this.a.y) * s, z: this.a.z + (this.b.z - this.a.z) * s };
+    this.delta = { x: n.x - this.p.x, y: n.y - this.p.y, z: n.z - this.p.z };
+    this.p = n;
+    this.koerper.setNextKinematicTranslation(n);
   }
 }
 

@@ -1,9 +1,9 @@
 // Bewegung des Helden: Laufen relativ zur Kamera, Springen mit Kojotenzeit und Sprungpuffer,
-// kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen. Rennen und Gehen kommen in der nächsten Fassung.
+// kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (C), fahrende Plattformen.
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.1';
 
-export const SCHALTER = { rennen: false, gehen: false };
+export const SCHALTER = { rennen: true, gehen: true };
 
 export class Steuerung {
   constructor(kapsel) {
@@ -22,7 +22,7 @@ export class Steuerung {
     this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3();
   }
 
-  bild(dt, e, kam) {
+  bild(dt, e, kam, plattformen = []) {
     // Wunschrichtung relativ zur Kamera
     const vor = (e.taste('KeyW') ? 1 : 0) - (e.taste('KeyS') ? 1 : 0);
     const seit = (e.taste('KeyD') ? 1 : 0) - (e.taste('KeyA') ? 1 : 0);
@@ -64,13 +64,17 @@ export class Steuerung {
 
     // Bewegen
     const soll = { x: this.v.x * dt, y: this.vy * dt, z: this.v.z * dt };
+    // Auf einer fahrenden Plattform fährt die Figur mit
+    const pl = this.kapsel.untergrund != null && plattformen.find(p => p.collider.handle === this.kapsel.untergrund);
+    if (pl && this.amBoden) { soll.x += pl.delta.x; soll.y += pl.delta.y; soll.z += pl.delta.z; }
     const warBoden = this.amBoden;
     const m = this.kapsel.bewegen(soll);
     this.amBoden = this.kapsel.amBoden && this.vy <= 0;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
     if (this.amBoden) this.kapsel.bodenfang(true);
     // An Wänden verlorene Geschwindigkeit nicht aufstauen
-    if (dt > 0) { this.v.x = m.x / dt * 0.6 + this.v.x * 0.4; this.v.z = m.z / dt * 0.6 + this.v.z * 0.4; }
+    const mx = pl && this.amBoden ? m.x - pl.delta.x : m.x, mz = pl && this.amBoden ? m.z - pl.delta.z : m.z;
+    if (dt > 0) { this.v.x = mx / dt * 0.6 + this.v.x * 0.4; this.v.z = mz / dt * 0.6 + this.v.z * 0.4; }
     if (!warBoden && this.amBoden) this.letzterSprung = this.sprungHoechst - this.sprungStart;
 
     // Blickrichtung der Figur: zur Laufrichtung drehen

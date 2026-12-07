@@ -3,7 +3,7 @@
 // Balken, Säulen und Turm. Jede Fläche bekommt ihren festen Körper in der Physik.
 import * as T from 'drei';
 import { schachMaterial } from './grafik.js?v=n0.1';
-import { festerQuader, festeSaeule, festesNetz } from './physik.js?v=n0.1';
+import { festerQuader, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.1';
 
 export const START = new T.Vector3(0, 0, 6);
 export const START_BLICK = 0; // Kamera schaut nach -Z, zum Parkour
@@ -130,6 +130,33 @@ export function gelaendeBauen(szene, welt) {
   const fahne = netz(new T.PlaneGeometry(1.1, 0.7), new T.MeshStandardMaterial({ color: '#9e1c26', side: T.DoubleSide }));
   fahne.position.set(20.35, 7.0, z - 3.8);
 
+  // ---------- Fahrende Plattform zwischen zwei Blöcken und ein Aufzug ----------
+  const plattformen = [];
+  const fahrMat = schachMaterial('#e9dcc8', '#b39a78', 1);
+  quader(40, 2, 3, 2, 3);
+  quader(40, -16, 3, 2, 3);
+  schild('fahrende Plattform', 42.2, 3.6, 0);
+  plattform({ x: 40, y: 1.8, z: -2.2 }, { x: 40, y: 1.8, z: -11.8 }, { x: 1.4, y: 0.2, z: 1.4 }, 4.5);
+  quader(46, -16, 3, 6, 3);
+  plattform({ x: 46, y: 0.2, z: -12.6 }, { x: 46, y: 5.8, z: -12.6 }, { x: 1.3, y: 0.2, z: 1.3 }, 3.5);
+  schild('Aufzug 6 m', 48.2, -11, 0);
+  function plattform(a, e, halb, dauer) {
+    const pl = new Plattform(welt, a, e, halb, dauer);
+    pl.netz = netz(new T.BoxGeometry(halb.x * 2, halb.y * 2, halb.z * 2), fahrMat);
+    pl.netz.position.set(a.x, a.y, a.z);
+    plattformen.push(pl);
+  }
+
+  // ---------- Mauer mit Tor und niedrige Deckung (zum Prüfen von Schüssen und Sichtlinien) ----------
+  const mauer = schachMaterial('#d9d6d0', '#8f8c86', 1);
+  quader(-26.6, -14, 10.8, 4, 0.8, { mat: mauer });
+  quader(-11.4, -14, 15.2, 4, 0.8, { mat: mauer });
+  quader(-19, -14, 4.4, 0.8, 0.8, { y0: 3.2, mat: mauer });
+  schild('Tor', -19, -12.8, 0);
+  quader(-12, -21, 4, 1, 0.5, { mat: mauer });
+  quader(-5, -23, 4, 1.4, 0.5, { mat: mauer });
+  schild('Deckung 1 m', -12, -19.8, 0);
+
   // ---------- Schilder ----------
   function schild(text, x, zz, drehY, liegend = false, hoch = 0) {
     const c = document.createElement('canvas');
@@ -157,5 +184,5 @@ export function gelaendeBauen(szene, welt) {
   }
 
   gruppe.updateMatrixWorld(true);
-  return gruppe;
+  return { gruppe, plattformen };
 }
