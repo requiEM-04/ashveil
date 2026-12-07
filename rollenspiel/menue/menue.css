@@ -72,14 +72,18 @@ body.ohne-webgl #hauptmenue .logo-bild, body.logo-als-bild #hauptmenue .logo-bil
 /* Standbild: Lage nur über CSS (Breite des Bildes 4:3) */
 body.ohne-webgl #hauptmenue { --lb: min(30vw, 50vh); --lt: 7vh; }
 body.ohne-webgl #hauptmenue .logo-bild { left: 21.5vw; top: var(--lt); width: var(--lb); }
-body.ohne-webgl #hauptmenue .menue { left: 21.5vw; top: calc(var(--lt) + var(--lb) * .75 + 2vh); }
+/* Menü, Einstellungen und Hinweis stehen an derselben Stelle unter dem Zeichen (sonst setzt das die Szene) */
+body.ohne-webgl #hauptmenue .menue, body.ohne-webgl #hauptmenue .einstellungen, body.ohne-webgl #hauptmenue .bald { left: 21.5vw; top: calc(var(--lt) + var(--lb) * .75 + 2vh); }
+body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh + 17rem); }
 @media (max-aspect-ratio: 17/20) {
   body.ohne-webgl #hauptmenue { background-position: 36% center; --lb: min(84vw, 38vh); --lt: 4vh; }
-  body.ohne-webgl #hauptmenue .logo-bild, body.ohne-webgl #hauptmenue .menue { left: 50%; }
+  body.ohne-webgl #hauptmenue .logo-bild, body.ohne-webgl #hauptmenue .menue, body.ohne-webgl #hauptmenue .einstellungen, body.ohne-webgl #hauptmenue .bald { left: 50%; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   body.ohne-webgl #hauptmenue { --lb: min(32vw, 44vh); --lt: 4vh; }
-  body.ohne-webgl #hauptmenue .logo-bild, body.ohne-webgl #hauptmenue .menue { left: max(20vw, calc(var(--lb) / 2 + 5vw)); }
+  body.ohne-webgl #hauptmenue .logo-bild, body.ohne-webgl #hauptmenue .menue, body.ohne-webgl #hauptmenue .einstellungen, body.ohne-webgl #hauptmenue .bald { left: max(20vw, calc(var(--lb) / 2 + 5vw)); }
+  body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh + 13rem); }
+  body.ohne-webgl #hauptmenue .einstellungen { left: max(20vw, calc(var(--lb) / 2 + 5vw), 10.5rem); }
 }
 
 /* Noch nicht da: kurzer Hinweis unter dem Menü */
