@@ -1,17 +1,17 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.11.1';
-import * as F from './feldzug.js?v=2.11.1';
-import { werteVon, KARTEN } from './regeln.js?v=2.11.1';
-import { textPruefen } from './filter.js?v=2.11.1';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.11.1';
-import { spaeter } from './hintergrund.js?v=2.11.1';
-import { Lagerplatz } from './lagerplatz.js?v=2.11.1';
-import { Blutstein } from './blutstein.js?v=2.11.1';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, klasseHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.11.1';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.11.1';
-import { rufZeichen } from './rufzeichen.js?v=2.11.1';
-import { QUELLE, KLASSEN_REIHE, klassenDaten, klassenName, klassenIcon, faehigkeitenVon, grundtechnikVon, kraftVon, zuSchwer, ruestErlaubt } from './klassen.js?v=2.11.1';
-import { kostenText } from './hilfe.js?v=2.11.1';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.12.0';
+import * as F from './feldzug.js?v=2.12.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.12.0';
+import { textPruefen } from './filter.js?v=2.12.0';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.12.0';
+import { spaeter } from './hintergrund.js?v=2.12.0';
+import { Lagerplatz } from './lagerplatz.js?v=2.12.0';
+import { Blutstein } from './blutstein.js?v=2.12.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, klasseHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.12.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.12.0';
+import { rufZeichen } from './rufzeichen.js?v=2.12.0';
+import { QUELLE, KLASSEN_REIHE, klassenDaten, klassenName, klassenIcon, faehigkeitenVon, grundtechnikVon, kraftVon, zuSchwer, ruestErlaubt, wegeVon, talentId } from './klassen.js?v=2.12.0';
+import { kostenText } from './hilfe.js?v=2.12.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -60,11 +60,13 @@ function neuZeigen() {
     fl.querySelectorAll('.banner-karte').forEach(b => b.onclick = () => { neu.unter = b.dataset.u; neu.schritt = 2; neuZeigen(); });
     for (const u of UNTER_VON[neu.ober]) bannerSetzen(fl.querySelector(`[data-banner="${u}"]`), `bilder/banner/${u}.webp`, u, UNTER[u].akzent);
   } else {
-    const liste = listeVon(neu.unter);
-    neu.kaempfer = neu.kaempfer && liste.includes(neu.kaempfer) ? neu.kaempfer : liste[1];
-    fl.innerHTML = `<div class="neu-kopf"><h2>Dein erster Kämpfer</h2><p>Einen bekommst du umsonst. Dazu hast du ${START.taler} Taler für weitere Leute und Ausrüstung. Die Ausrüstung kaufst du gleich danach im Lager, beim Waffenhändler.</p></div>
+    // Wie eine Charaktererschaffung: zuerst die Klasse, die Bande sagt, wer sie bei ihr ist
+    const reihe = id => KLASSEN_REIHE.indexOf(CHARAKTERE[id].klasse);
+    const liste = [...listeVon(neu.unter)].sort((a, b) => reihe(a) - reihe(b));
+    neu.kaempfer = neu.kaempfer && liste.includes(neu.kaempfer) ? neu.kaempfer : (liste.find(id => CHARAKTERE[id].klasse === 'krieger') || liste[0]);
+    fl.innerHTML = `<div class="neu-kopf"><h2>Wähle deine Klasse</h2><p>Deine erste Figur bekommst du umsonst. Jede Klasse kämpft anders, und jede Bande hat dafür ihre eigenen Leute. Dazu hast du ${START.taler} Taler für weitere Leute und Ausrüstung, die du gleich danach im Lager kaufst.</p></div>
       <div class="rekrut-buehne"><div class="rb-bild"><span id="n-vitrine-platz"></span><span class="hinweis rb-dreh">Zum Drehen ziehen</span></div><div class="rb-text" id="n-text"></div></div>
-      <div class="rb-auswahl" id="n-auswahl">${liste.map(id => { const d = CHARAKTERE[id]; return `<button class="marke-k" data-id="${id}"><canvas data-id="${id}" width="48" height="48"></canvas><b>${esc(d.name)}</b><span>${esc(klassenName(d.klasse, d.ober))}</span></button>`; }).join('')}</div>
+      <div class="rb-auswahl" id="n-auswahl">${liste.map(id => { const d = CHARAKTERE[id]; return `<button class="marke-k klasse-wahl" data-id="${id}"><canvas data-id="${id}" width="48" height="48"></canvas><b>${icon(klassenIcon(d.klasse, d.ober))}${esc(klassenName(d.klasse, d.ober))}</b><span>${esc(d.name)}</span></button>`; }).join('')}</div>
       <div class="knopf-reihe"><button class="knopf haupt" id="n-los"></button></div>`;
     // Eine Leinwand für alle Besuche dieses Schritts (WebGL-Kontexte sind knapp)
     if (!neuVitrine) { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Der gewählte Kämpfer'); neuVitrine = new Vitrine(c); neuVitrine.start(); }
@@ -76,7 +78,8 @@ function neuZeigen() {
       fl.querySelectorAll('#n-auswahl .marke-k').forEach(b => b.classList.toggle('an', b.dataset.id === id));
       neuVitrine.zeige(id, d.start, neu.unter);
       const emp = Object.values(d.empfohlen || {}).filter(i => darfTragen(i, OBER_VON(neu.unter), neu.unter, d.klasse));
-      $('n-text').innerHTML = `<h3>${esc(d.name)}</h3>${klasseHtml(d.klasse, d.ober)}
+      $('n-text').innerHTML = `<h3>${esc(klassenName(d.klasse, d.ober))}</h3><p class="kk-aufgabe">${esc(klassenDaten(d.klasse, d.ober).aufgabe)}</p>
+        <p class="hinweis">In deiner Bande: <b>${esc(d.name)}</b></p>
         <p class="lebenstext">${esc(d.text)}</p>
         ${werteHtml(w)}
         ${klassenHtml(d, 1, d.start)}
@@ -422,8 +425,8 @@ function infoMalen() {
       <p class="hinweis" style="margin-top:4px">Stufe ${m.stufe}, ${m.xp} Erfahrung${naechste ? `, nächste Stufe bei ${naechste}` : ''}. ${m.kaempfe} Kämpfe, ${m.nieder} niedergestreckt.</p></div>
     ${m.verwundet ? '<p class="narben">Verwundet. Kämpft erst wieder, wenn er geheilt ist oder ein Gefecht aussetzt.</p>' : ''}
     ${narben.length ? `<p class="narben">Narben: ${narben.join(', ')}</p>` : ''}
-    ${auf ? `<div class="regel"><b>Aufstieg: wähle eine Verbesserung</b><div class="knopf-zeile" style="margin-top:8px">${auf.optionen.map(o => `<button class="knopf klein" data-auf="${o}">${esc(F.AUFSTIEG[o].name)}</button>`).join('')}</div></div>` : ''}
-    ${klassenHtml(d, m.stufe, m.ausr)}
+    ${auf ? aufstiegHtml(zz, m, auf) : ''}
+    ${klassenHtml(d, m.stufe, m.ausr, false, m.talente || [], m.weg)}
     <p class="lebenstext">${esc(d.text)}</p>
     <div class="knopf-zeile">
       ${m.verwundet ? `<button class="knopf" id="l-heilen">Heilen (${F.HEILEN_KOSTEN} Taler)</button>` : ''}
@@ -449,7 +452,11 @@ function infoMalen() {
       bandeMalen(); infoMalen();
     };
   };
-  box.querySelectorAll('[data-auf]').forEach(b => b.onclick = () => { F.aufsteigen(zz, m.uid, b.dataset.auf); sichern(); bericht('Aufstieg', `${m.name}: ${F.AUFSTIEG[b.dataset.auf].name}`); lagerMalen(); });
+  box.querySelectorAll('[data-auf]').forEach(b => b.onclick = () => {
+    const name = F.aufstiegName(zz, m, auf, b.dataset.auf), weg = auf?.art === 'weg';
+    if (!F.aufsteigen(zz, m.uid, b.dataset.auf)) return;
+    sichern(); bericht(weg ? 'Weg gewählt' : 'Aufstieg', weg ? `${m.name} geht den Weg ${name}.` : `${m.name}: ${name}`); lagerMalen();
+  });
   if ($('l-heilen')) $('l-heilen').onclick = () => { const r = F.heilen(zz, m.uid); if (!r.ok) { toast(r.grund, true); return; } sichern(); bericht('Geheilt', `${m.name} ist wieder einsatzbereit.`); lagerMalen(); };
   if ($('l-entlassen')) $('l-entlassen').onclick = async () => {
     if (!await frage(`${m.name} entlassen? Die Ausrüstung kommt ins Inventar, Geld gibt es keins zurück.`, 'Entlassen', true)) return;
@@ -774,15 +781,30 @@ function werbeDialog(id, quelle) {
   malen();
   dialogAuf(d);
 }
+// Aufstieg wählen: auf Stufe 2 einen Weg, auf 4 und 6 das nächste Talent oder +1 auf einen Wert
+function aufstiegHtml(zz, m, auf) {
+  const d = CHARAKTERE[m.id];
+  if (auf.art === 'weg') {
+    const karte = w => `<button class="weg-karte" data-auf="${w.id}"><b>${esc(w.name)}</b><ol>${w.talente.map((t, i) => `<li class="${i === 0 ? 'jetzt' : ''}"><small>${i === 0 ? 'sofort' : `Stufe ${i === 1 ? 4 : 6}`}</small>${esc(t)}</li>`).join('')}</ol></button>`;
+    return `<div class="regel aufstieg-wahl"><b>Stufe 2: wähle einen Weg</b><p>Der Weg bringt sofort sein erstes Talent. Auf Stufe 4 und 6 kannst du die nächsten nehmen oder einen Wert verbessern. Die Wahl gilt für immer.</p><div class="weg-wahl">${wegeVon(d).map(karte).join('')}</div></div>`;
+  }
+  const titelText = auf.art === 'talent' ? `Stufe ${auf.stufe}: nächstes Talent oder +1 auf einen Wert` : 'Aufstieg: wähle eine Verbesserung';
+  return `<div class="regel aufstieg-wahl"><b>${titelText}</b><div class="knopf-zeile" style="margin-top:8px">${auf.optionen.map(o => `<button class="knopf klein${o === 'talent' ? ' haupt talent-knopf' : ''}" data-auf="${o}">${esc(F.aufstiegName(zz, m, auf, o))}</button>`).join('')}</div></div>`;
+}
 // Klasse, Kraft, Kernmechanik und Fähigkeiten eines Kämpfers. stufe zeigt, was schon offen ist, ausr prüft die Rüstung.
-function klassenHtml(d, stufe = 1, ausr = {}, kurz = false) {
-  const kd = klassenDaten(d.klasse, d.ober), q = QUELLE[d.ober], kraft = kraftVon(d, stufe, ausr || {}), schwer = zuSchwer(d, ausr || {});
-  const liste = [...grundtechnikVon(d), ...faehigkeitenVon(d)];
+// talente und weg: was die Figur schon gelernt hat (ohne Weg zeigt die Karte beide zur Auswahl ab Stufe 2).
+function klassenHtml(d, stufe = 1, ausr = {}, kurz = false, talente = [], weg = null) {
+  const kd = klassenDaten(d.klasse, d.ober), q = QUELLE[d.ober], kraft = kraftVon(d, stufe, ausr || {}, talente), schwer = zuSchwer(d, ausr || {});
+  const liste = [...grundtechnikVon(d, talente), ...faehigkeitenVon(d, talente)];
+  const wege = wegeVon(d).filter(w => !weg || w.id === weg);
+  const wegHtml = !wege.length ? '' : kurz
+    ? `<p class="kk-wege"><small>Wege ab Stufe 2:</small> ${wege.map(w => esc(w.name)).join(' oder ')}</p>`
+    : `<div class="kk-wege">${wege.map(w => `<div class="kk-weg${weg ? ' gewaehlt' : ''}"><b>${weg ? 'Weg: ' : ''}${esc(w.name)}</b><ol>${w.talente.map((t, i) => { const hat = talente.includes(talentId(w.id, i)); return `<li class="${hat ? 'hat' : 'zu'}"><small>${hat ? 'gelernt' : i === 0 ? 'Stufe 2' : `Stufe ${i === 1 ? 4 : 6}`}</small>${esc(t)}</li>`; }).join('')}</ol></div>`).join(weg ? '' : '<span class="kk-oder">oder</span>')}</div>`;
   const zeile = x => `<li class="${x.stufe > stufe ? 'zu' : ''}${x.signatur ? ' sig' : ''}"><b>${esc(x.name)}</b><small>${esc(kostenText(x))}${x.signatur ? ' · eigene' : x.grund ? ' · Grundtechnik' : ''}${x.stufe > stufe ? ` · ab Stufe ${x.stufe}` : ''}</small>${kurz ? '' : `<span>${esc(x.text)}</span>`}</li>`;
   return `<div class="klassen-karte">
     <div class="kk-kopf"><span class="kk-kraft" title="${esc(`${q.kraft}: ${q.name}. ${q.regel}`)}">${icon(q.icon)}<b>${kraft}</b> Kraft je Gefecht</span><span class="kk-ruest${schwer ? ' warn' : ''}" title="Schwerere Rüstung kostet 1 Kraft">${esc(ruestErlaubt(d.klasse, d.ober))}${schwer ? ', Rüstung zu schwer: −1 Kraft' : ''}</span></div>
     <p class="kk-kern"><b>${esc(kd.kern.name)}.</b> ${esc(kd.kern.text)}</p>
-    <ul class="kk-faeh">${liste.map(zeile).join('')}</ul></div>`;
+    <ul class="kk-faeh">${liste.map(zeile).join('')}</ul>${wegHtml}</div>`;
 }
 
 $('l-weiter').onclick = () => {

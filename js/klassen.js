@@ -30,7 +30,7 @@ export const KLASSEN = {
     meister: fa('banner', 'Lebendes Banner', 3, 'banner', 'feld', 'Ein Banner auf ein Feld in 2 Feldern. Verbündete bis 2 Felder darum würfeln mit +1 Würfel und fallen einmal nicht unter 1 Leben. Hält 2 Runden.', { rw: 2 }),
     wege: [
       { id: 'feldherr', name: 'Feldherr', talente: ['Befehle reichen 4 Felder.', '„Noch einmal!“ kostet 1 Kraft.', 'Das Lebende Banner hält 3 Runden.'] },
-      { id: 'vorkaempfer', name: 'Vorkämpfer', talente: ['+1 Nahkampf. Verbündete in seiner Nähe würfeln im Nahkampf mit +1 Würfel.', 'Streckt er einen Gegner nieder, heilen Verbündete in 3 Feldern 2 Leben.', 'Einmal pro Gefecht: Fähigkeit und Angriff in derselben Aktivierung.'] },
+      { id: 'vorkaempfer', name: 'Vorkämpfer', talente: ['+1 Nahkampf. Verbündete in 2 Feldern um ihn würfeln im Nahkampf mit +1 Würfel.', 'Streckt er einen Gegner nieder, heilen Verbündete in 3 Feldern 2 Leben.', 'Einmal pro Gefecht darf er nach einer Fähigkeit noch angreifen.'] },
     ],
   },
   krieger: {
@@ -45,7 +45,7 @@ export const KLASSEN = {
     meister: fa('unbeugsam', 'Unbeugsam', 2, 'unbeugsam', 'selbst', 'Heilt 3 Leben und fällt bis zu seiner nächsten Aktivierung nicht unter 1 Leben.'),
     wege: [
       { id: 'bollwerk', name: 'Bollwerk', talente: ['Schildwall gilt auch gegen Fernkampf.', 'Neue Fähigkeit Barrikade (1 Kraft): ein freies Feld daneben wird zur Mauer.', 'Einmal pro Gefecht fällt er nicht unter 1 Leben.'] },
-      { id: 'sturmbrecher', name: 'Sturmbrecher', talente: ['Der Hieb aus der Stellung macht +1 Schaden.', 'Vor dem Stoß darf er bis zu 3 Felder anstürmen.', 'Der Stoß trifft auch den Gegner hinter dem Ziel.'] },
+      { id: 'sturmbrecher', name: 'Sturmbrecher', talente: ['Der Hieb aus der Stellung macht +1 Schaden.', 'Vor dem Stoß darf er bis zu 3 Felder anstürmen, wenn er noch nicht gelaufen ist.', 'Trifft der Stoß, bekommt ihn auch ein Gegner direkt dahinter ab.'] },
     ],
   },
   berserker: {
@@ -59,8 +59,8 @@ export const KLASSEN = {
     ],
     meister: fa('wirbelhieb', 'Wirbelhieb', 2, 'wirbelhieb', 'selbst', 'Ein Nahkampfangriff gegen jeden Gegner direkt daneben.'),
     wege: [
-      { id: 'blutrausch', name: 'Blutrausch', talente: ['Wut bis 4.', 'Streckt er jemanden nieder, heilt er 2 Leben.', 'Raserei kostet nur 2 Wut.'] },
-      { id: 'eisenhaut', name: 'Eisenhaut', talente: ['Ab 2 Wut +1 Rüstung.', 'Immun gegen Einschüchterung und Herausfordern.', 'Mit voller Wut fällt er bis Rundenende nicht unter 1 Leben.'] },
+      { id: 'blutrausch', name: 'Blutrausch', talente: ['Er sammelt 1 Wut mehr (meist bis 4).', 'Streckt er jemanden nieder, heilt er 2 Leben.', 'Raserei kostet nur 2 Wut.'] },
+      { id: 'eisenhaut', name: 'Eisenhaut', talente: ['Ab 2 Wut +1 Rüstung.', 'Immun gegen Einschüchterung und Herausfordern.', 'Solange er volle Wut hat, fällt er nicht unter 1 Leben.'] },
     ],
   },
   schurke: {
@@ -74,8 +74,8 @@ export const KLASSEN = {
     ],
     meister: fa('schattenschritt', 'Schattenschritt', 2, 'schattenschritt', 'gegner', 'Versetzt sich bis zu 3 Felder weit neben einen Gegner, ohne Hieb beim Loslösen, und greift ihn als Hinterhalt an.', { rw: 4 }),
     wege: [
-      { id: 'klingenlaeufer', name: 'Klingenläufer', talente: ['Nach einem Hinterhalt darf er noch 2 Felder laufen.', 'Mit einer zweiten Klinge +1 Schaden.', 'Hinterhalt +3 Schaden.'] },
-      { id: 'giftmischer', name: 'Giftmischer', talente: ['Blutung und Fäulnis von ihm halten 1 Aktivierung länger.', 'Abgreifen nimmt auch 1 Kraft.', 'Einmal pro Gefecht: Verbergen ohne Kraft und ohne Aktion.'] },
+      { id: 'klingenlaeufer', name: 'Klingenläufer', talente: ['Nach einem Hinterhalt darf er noch 2 Felder laufen.', 'Mit einem zweiten Messer +1 Schaden im Nahkampf.', 'Hinterhalt +3 Schaden.'] },
+      { id: 'giftmischer', name: 'Giftmischer', talente: ['Blutung und Fäulnis von ihm halten 1 Aktivierung länger.', 'Abgreifen nimmt auch 1 Kraft.', 'Einmal pro Gefecht: Verbergen ohne Kraft, die Aktion bleibt frei.'] },
     ],
   },
   schuetze: {
@@ -105,8 +105,8 @@ export const KLASSEN = {
     ],
     meister: fa('choral', 'Choral', 3, 'choral', 'selbst', 'Alle Verbündeten bekommen bis Rundenende +1 Bewegung und +1 Würfel im Nahkampf und heilen 2 Leben.'),
     wege: [
-      { id: 'feldlazarett', name: 'Feldlazarett', talente: ['Jede Heilung von ihm +1.', 'Wundnaht kostet 1 Kraft.', 'Einmal pro Gefecht richtet er auch jemanden auf, der eigentlich liegen bleiben müsste.'] },
-      { id: 'hueter', name: 'Hüter', talente: ['Schutzwort wirkt auf 2 Verbündete.', 'Häretiker in 2 Feldern um ihn würfeln mit −1.', 'Choral kostet 2 Kraft.'] },
+      { id: 'feldlazarett', name: 'Feldlazarett', talente: ['Jede Heilung von ihm +1.', 'Wundnaht kostet 1 Kraft.', 'Einmal pro Gefecht näht er auch jemanden wieder zusammen, der eigentlich liegen bleiben müsste.'] },
+      { id: 'hueter', name: 'Hüter', talente: ['Schutzwort wirkt auch auf einen zweiten Verbündeten in Reichweite.', 'Häretiker in 2 Feldern um ihn greifen mit −1 Würfel an.', 'Choral kostet 2 Kraft.'] },
     ],
   },
   magier: {
@@ -127,7 +127,7 @@ export const KLASSEN = {
     ],
     meister: fa('barriere', 'Barriere', 2, 'barriere', 'feld', 'Ein freies Feld in 3 Feldern und bis zu zwei dahinter in derselben Richtung werden für 2 Runden zur Wand.', { rw: 3 }),
     wege: [
-      { id: 'formelmeister', name: 'Formelmeister', talente: ['+1 Kraft.', 'Die Grundformel macht 3 Schaden.', 'Flächenformeln treffen 2 Felder weit.'] },
+      { id: 'formelmeister', name: 'Formelmeister', talente: ['+1 Kraft.', 'Die Grundformel macht 3 Schaden.', 'Flächenformeln treffen alles bis 2 Felder um das Zielfeld.'] },
       { id: 'bannkundiger', name: 'Bannkundiger', talente: ['Willensproben gegen seine Kontrolle zusätzlich −1.', 'Bann kostet 1 Kraft.', 'Barriere mit 4 Feldern.'] },
     ],
   },
@@ -142,8 +142,8 @@ export const KLASSEN = {
     ],
     meister: fa('pakt', 'Pakt', 1, 'pakt', 'selbst', 'Bis Rundenende kosten seine Fähigkeiten keine Kraft, jede gibt aber 1 Verderbnis.'),
     wege: [
-      { id: 'blutweg', name: 'Blutweg', talente: ['3 Leben für 2 Kraft.', 'Blutschuld heilt auch ihn selbst.', 'Verderbnis-Grenze 4.'] },
-      { id: 'zuegel', name: 'Zügel', talente: ['Willensprobe gegen das Gefäß +2.', 'Fluch trifft 2 Ziele.', 'Einmal pro Gefecht die stärkste Fähigkeit ohne Kosten.'] },
+      { id: 'blutweg', name: 'Blutweg', talente: ['Fehlende Kraft kostet ihn nur 3 Leben je 2 Kraft.', 'Blutschuld heilt auch ihn selbst.', 'Verderbnis-Grenze 4.'] },
+      { id: 'zuegel', name: 'Zügel', talente: ['Willensprobe gegen das Gefäß +2.', 'Der Fluch trifft auch einen zweiten Gegner in Reichweite.', 'Einmal pro Gefecht kostet seine teuerste Fähigkeit nichts.'] },
     ],
   },
 };
@@ -159,8 +159,8 @@ export const RELIQUIE = {
   ],
   meister: fa('letzte_weihe', 'Letzte Weihe', 3, 'letzte_weihe', 'selbst', 'Alle Häretiker in 3 Feldern nehmen 4 Schaden ohne Rüstung. Die Gegenreaktion kommt schon bei 1 bis 3.', { wert: 4 }),
   wege: [
-    { id: 'prozession', name: 'Prozession', talente: ['Darf einmal pro Gefecht 2 Kraft mit 3 Leben bezahlen.', 'Die Prozession wirkt auch auf ihn selbst.', 'Gegenreaktion nur noch bei 1.'] },
-    { id: 'schrein', name: 'Schrein', talente: ['Reliquie erheben reicht 4 Felder.', 'Reliquienstoß trifft auch einen zweiten Gegner daneben.', 'Einmal pro Gefecht die stärkste Fähigkeit ohne Kosten.'] },
+    { id: 'prozession', name: 'Prozession', talente: ['Darf einmal pro Gefecht 2 Kraft mit 3 Leben bezahlen.', 'Die Prozession wirkt auch auf ihn selbst.', 'Gegenreaktion nur noch bei 1 (Letzte Weihe 1 bis 2).'] },
+    { id: 'schrein', name: 'Schrein', talente: ['Reliquie erheben reicht 4 Felder.', 'Der Reliquienstoß trifft auch einen zweiten Gegner direkt neben ihm.', 'Einmal pro Gefecht kostet seine teuerste Fähigkeit nichts.'] },
   ],
 };
 export const KLASSEN_REIHE = ['anfuehrer', 'krieger', 'berserker', 'schurke', 'schuetze', 'heiler', 'magier', 'hexer'];
@@ -201,25 +201,59 @@ function fuer(f, ober) {
 
 // Alle Fähigkeiten einer Figur in der Reihenfolge, in der sie dazukommen: Signatur und eine weitere auf Stufe 1,
 // die dritte auf Stufe 3, die vierte (meist die Meisterfähigkeit) auf Stufe 5.
-export function faehigkeitenVon(d) {
+export function faehigkeitenVon(d, talente = []) {
   const kd = klassenDaten(d.klasse, d.ober), z = ZUORDNUNG[d.id] || [d.klasse, d.ersetzt, d.faehigkeit.kraft ?? 1];
   const [, ersetzt, kraft] = z, extra = SIGNATUR_EXTRA[d.id] || {};
   const sig = { ...d.faehigkeit, id: 'sig', kraft, signatur: true, ...(extra.wut ? { kraft: 0, wut: extra.wut } : {}), ...(extra.wutDazu ? { wutDazu: extra.wutDazu } : {}) };
   const alle = [...kd.faeh, { ...kd.meister, meister: true }].map(x => fuer(x, d.ober)).filter(x => x.id !== ersetzt);
-  const reihe = [sig, ...alle];
-  return reihe.map((x, i) => ({ ...x, stufe: i <= 1 ? 1 : i === 2 ? 3 : 5 }));
+  const reihe = [sig, ...alle].map((x, i) => talentAnpassen({ ...x, stufe: i <= 1 ? 1 : i === 2 ? 3 : 5 }, talente));
+  // Bollwerk: Barrikade als zusätzliche Fähigkeit
+  if (talente.includes('bollwerk2')) reihe.push(fa('barrikade', 'Barrikade', 1, 'mauer', 'feld', 'Ein freies Feld daneben wird zur Mauer. Sie versperrt Weg und Sicht.', { rw: 1, stufe: 1, talent: 'bollwerk2' }));
+  return reihe;
 }
-export function grundtechnikVon(d) {
+export function grundtechnikVon(d, talente = []) {
   const kd = klassenDaten(d.klasse, d.ober), out = [];
-  if (kd.grund) out.push({ ...kd.grund, grund: true, stufe: 1 });
+  if (kd.grund) out.push(talentAnpassen({ ...kd.grund, grund: true, stufe: 1 }, talente));
   // Bußgänger: darf sich selbst geißeln und wird wütend
   if (d.id === 'bussgaenger') out.push(fa('geisseln', 'Geißeln', 0, 'geisseln', 'selbst', 'Fügt sich selbst 1 Schaden zu und bekommt 2 Wut.', { grund: true, stufe: 1 }));
   return out;
 }
-// Kraft nach Klasse und Stufe; zu schwere Rüstung kostet 1
-export function kraftVon(d, stufe = 1, ausr = {}) {
+// Kraft nach Klasse und Stufe; zu schwere Rüstung kostet 1, der Formelmeister hat 1 mehr
+export function kraftVon(d, stufe = 1, ausr = {}, talente = []) {
   const kd = klassenDaten(d.klasse, d.ober), k = kd.kraft[stufe >= 5 ? 2 : stufe >= 3 ? 1 : 0];
-  return Math.max(0, k - (zuSchwer(d, ausr) ? 1 : 0));
+  return Math.max(0, k - (zuSchwer(d, ausr) ? 1 : 0) + (talente.includes('formelmeister1') ? 1 : 0));
+}
+
+// ---------- Wege und Talente ----------
+// Auf Stufe 2 wählt jede Figur einen der beiden Wege ihrer Klasse und bekommt dessen erstes Talent.
+// Auf Stufe 4 und 6 gibt es das nächste Talent des Weges oder +1 auf einen Wert. Talent-ids: Weg-id plus 1 bis 3.
+export const wegeVon = d => klassenDaten(d.klasse, d.ober)?.wege || [];
+export const talentId = (weg, i) => `${weg}${i + 1}`;
+export const hatTalent = (f, id) => !!f?.talente?.includes(id);
+export function talentInfo(d, id) {
+  for (const w of wegeVon(d)) for (let i = 0; i < w.talente.length; i++) if (talentId(w.id, i) === id) return { weg: w, nr: i + 1, text: w.talente[i] };
+  return null;
+}
+// Das nächste noch fehlende Talent eines Weges (null, wenn alle drei da sind)
+export function naechstesTalent(weg, talente = []) {
+  for (let i = 0; i < 3; i++) if (!talente.includes(talentId(weg, i))) return talentId(weg, i);
+  return null;
+}
+// Talente, die Preis, Reichweite oder Wert einer Fähigkeit ändern (gilt auch für Signaturen derselben Art)
+function talentAnpassen(x, t) {
+  if (!t.length) return x;
+  const y = { ...x }, has = id => t.includes(id), billiger = n => { if ((y.kraft || 0) > n) { y.kraft = n; y.talent = true; } };
+  if (has('feldherr1') && (y.art === 'antreiben' || y.art === 'vorruecken')) y.rw = (y.rw || 3) + 1;
+  if (has('feldherr2') && y.art === 'antreiben') billiger(1);
+  if (has('sturmbrecher2') && y.art === 'stoss') y.anlauf = 3;
+  if (has('blutrausch3') && y.art === 'doppel' && y.wut > 1) y.wut -= 1;
+  if (has('jaeger3') && y.art === 'feuer_frei') billiger(1);
+  if (has('feldlazarett2') && y.art === 'naehen') billiger(1);
+  if (has('hueter3') && y.art === 'choral') billiger(2);
+  if (has('formelmeister2') && y.art === 'grundformel') y.wert = Math.max(3, y.wert || 2);
+  if (has('bannkundiger2') && y.art === 'pfaenden') billiger(1);
+  if (has('schrein1') && y.art === 'reliquie') y.rw = 4;
+  return y;
 }
 export function zuSchwer(d, ausr = {}) {
   const r = RUEST_KLASSE[ausr.ruestung] || 0;

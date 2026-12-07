@@ -59,7 +59,8 @@ if (isMainThread) {
     return l.sort((a, b) => wert(b) - wert(a) || a.taler - b.taler)[0].id;
   }
   function einkaufen(z) {
-    for (const a of [...z.aufstiege]) F.aufsteigen(z, a.uid, a.optionen[0]);
+    // Weg je nach Figur abwechselnd, danach immer das nächste Talent
+    for (let n = 0; n < 12 && z.aufstiege.length; n++) { const a = z.aufstiege[0]; if (!F.aufsteigen(z, a.uid, a.art === 'weg' ? a.optionen[a.uid % a.optionen.length] : a.optionen[0])) z.aufstiege.shift(); }
     for (const m of z.bande) if (m.verwundet && z.taler >= F.HEILEN_KOSTEN) F.heilen(z, m.uid);
     // Leute: fehlende Klassen zuerst, Geld für eine Waffe übrig lassen
     const reihe = ['krieger', 'schuetze', 'berserker', 'schurke', 'heiler', 'magier', 'hexer', 'schuetze', 'berserker', 'schurke', 'krieger'];
