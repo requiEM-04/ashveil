@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.2';
-import * as D from './daten.js?v=n0.2';
+import * as G from './glsl.js?v=n0.3';
+import * as D from './daten.js?v=n0.3';
 
 THREE.ColorManagement.enabled = false;
 
@@ -58,8 +58,23 @@ function vollbild(frag, uniforms, opt = {}) {
 }
 
 // ---------- Texturen ----------
-function bildLaden(src) {
-  return new Promise((ok, fehl) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fehl; i.src = src; });
+// Bilder laden; bricht das erste Laden ab (kam auf dem iPhone vor), die Datei noch einmal holen und als data:-Bild öffnen.
+// Fehler tragen den Dateinamen, damit der Grund unten im Menü lesbar ist.
+const datei = src => src.startsWith('data:') ? 'Bild im Zeichen' : decodeURIComponent(src.split('?')[0].split('/').pop());
+function bildEinmal(src) {
+  return new Promise((ok, fehl) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fehl(new Error(datei(src) + ' lädt nicht')); i.src = src; });
+}
+async function bildLaden(src) {
+  try { return await bildEinmal(src); }
+  catch (e1) {
+    let r;
+    try { r = await fetch(src, { cache: 'reload' }); } catch (e) { throw new Error(datei(src) + ' nicht erreichbar'); }
+    if (!r.ok) throw new Error(datei(src) + ': HTTP ' + r.status);
+    const blob = await r.blob();
+    const url = await new Promise((ok, fehl) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => fehl(new Error(datei(src) + ' nicht lesbar')); f.readAsDataURL(blob); });
+    try { return await bildEinmal(url); }
+    catch (e2) { throw new Error(datei(src) + ' lässt sich nicht öffnen (' + (blob.type || '?') + ', ' + Math.round(blob.size / 1024) + ' KB)'); }
+  }
 }
 function textur(img, mip = true) {
   const t = new THREE.Texture(img);
@@ -320,7 +335,8 @@ function menueLage(w, h) {
   nav.style.left = mx + 'px';
   nav.style.top = (unten + abstand) + 'px';
   // Einstellungen und Hinweis stehen an derselben Stelle wie das Menü
-  for (const el of document.querySelectorAll('#hauptmenue .einstellungen, #hauptmenue .bald')) { el.style.left = mx + 'px'; el.style.top = (unten + abstand) + 'px'; }
+  // Die Tafel ist breiter als das Menü: nie über den linken Rand hinaus
+  for (const el of document.querySelectorAll('#hauptmenue .einstellungen, #hauptmenue .bald')) { el.style.left = 'max(' + mx + 'px, 10.5rem)'; el.style.top = (unten + abstand) + 'px'; }
   const bald = document.querySelector('#hauptmenue .bald');
   if (bald) bald.style.top = (unten + abstand + nav.offsetHeight + 10) + 'px';
   // Zeichen als Bild (Ersatz): gleiche Lage und Größe wie das 3D-Zeichen
@@ -625,9 +641,13 @@ function oberflaeche() {
 
 async function start() {
   if (P.has('standbild')) throw new Error('Test: Standbild');   // Prüfen der Ersatzlage
-  const [hgImg, tfImg] = await Promise.all([bildLaden(D.HG), bildLaden(D.TIEFE)]);
+  // Ohne Tiefenbild läuft die Szene flach weiter (mittlere Tiefe), statt ganz aufs Standbild zu fallen
+  const [hgImg, tfImg] = await Promise.all([bildLaden(D.HG), bildLaden(D.TIEFE).catch(e => { grundZeigen('Tiefe', e); return null; })]);
   hg.U.tHG.value = textur(hgImg, true);
-  const tt = textur(tfImg, false); hg.U.tTiefe.value = tt;
+  let tt;
+  if (tfImg) tt = textur(tfImg, false);
+  else { tt = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); tt.needsUpdate = true; }
+  hg.U.tTiefe.value = tt;
   // Klappt das 3D-Zeichen nicht (z. B. auf manchen Handys), steht es als Bild an seinem Platz und die Szene läuft weiter
   try { if (P.has('ohnelogo')) throw new Error('Test: ohne 3D-Zeichen'); await logoLaden(); } catch (e) { grundZeigen('Zeichen', e); document.body.classList.add('logo-als-bild'); }
   umgebungBauen();
@@ -676,7 +696,9 @@ async function start() {
 function grundZeigen(was, e) {
   console.error(e);
   const g = document.querySelector('#hauptmenue .fuss .grund');
-  if (g) g.textContent = ' · ' + was + ': ' + String(e && (e.message || e.name) || e).slice(0, 90);
+  // Ereignisse (z. B. ein abgebrochenes Bild) mit Art und Datei statt „[object Event]“
+  const text = e instanceof Event ? e.type + (e.target && e.target.src ? ' ' + datei(e.target.src) : '') : (e && (e.message || e.name)) || e;
+  if (g) g.textContent = ' · ' + was + ': ' + String(text).slice(0, 90);
 }
 export function menueStarten({ los }) {
   S.los = los;
