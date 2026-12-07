@@ -91,6 +91,9 @@ export class Held {
     this.luftZeit = 0;
     this.sprung = null;                // Absprung-Clip, danach Fallschleife
     this.landung = null;               // Landung als eigene Schicht über dem Gang
+    // Drehen im Stand: Turn_L90/R90 laufen nach dem gedrehten Winkel (nicht nach der Zeit), die Hülle dreht gegen,
+    // so zeigt der Körper immer in Blickrichtung und die Füße treten mit, statt auf der Stelle zu kreiseln.
+    this.drehStand = { winkel: 0, w: 0, ruhe: 0, letzter: null, wirk: 0, seite: null };
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
     this.ik = new FussIK(innen);
@@ -255,6 +258,64 @@ export class Held {
   // Weltlage eines Knochens oder Objekts
   punkt(name, ziel = new T.Vector3()) { const o = this.innen.getObjectByName(name); return o ? o.getWorldPosition(ziel) : null; }
 
+  // Gierwinkel des Body-Knochens über die Zeit eines Dreh-Clips, umgekehrt nachschlagbar: Winkel (Betrag) -> Clipzeit
+  drehTabelle(name) {
+    this._dt ||= new Map();
+    if (this._dt.has(name)) return this._dt.get(name);
+    const clip = this.clips.get(name), spur = clip?.tracks.find(t => t.name === 'Body.quaternion');
+    let tab = null;
+    if (spur) {
+      const ip = spur.createInterpolant(), n = 48, zeit = [], gier = [];
+      for (let i = 0; i <= n; i++) {
+        const t = clip.duration * i / n, q = ip.evaluate(t);
+        zeit.push(t); gier.push(Math.abs(2 * Math.atan2(q[1], q[3])));
+      }
+      for (let i = 1; i <= n; i++) gier[i] = Math.max(gier[i], gier[i - 1]);   // gleichmäßig steigend
+      tab = { zeit, gier, voll: gier[n] };
+    }
+    this._dt.set(name, tab);
+    return tab;
+  }
+  drehZeit(tab, winkel) {
+    const { zeit, gier } = tab, w = Math.min(Math.abs(winkel), tab.voll);
+    for (let i = 1; i < gier.length; i++) if (gier[i] >= w) {
+      const f = gier[i] > gier[i - 1] ? (w - gier[i - 1]) / (gier[i] - gier[i - 1]) : 1;
+      return zeit[i - 1] + (zeit[i] - zeit[i - 1]) * f;
+    }
+    return zeit[zeit.length - 1];
+  }
+  // Liefert die Gier für die Hülle. blick: Blickrichtung der Steuerung; steht: am Boden und kaum Tempo.
+  // Kleine Drehungen nimmt die Hüfte, ab etwa 15° treten die Füße. Steht der Blick still, treten die Füße
+  // ihren Schritt zu Ende (die Hülle dreht gegen, der Körper bleibt in Blickrichtung) oder gleiten zurück.
+  blickFuer(dt, blick, steht) {
+    const d = this.drehStand;
+    if (!this.hat('Turn_L90') || !this.hat('Turn_R90')) return blick;
+    let delta = d.letzter == null ? 0 : blick - d.letzter;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    d.letzter = blick;
+    const VIERTEL = Math.PI / 2;
+    if (steht) {
+      // Höchstens doppelt so schnell wie im Clip treten; was darüber hinausgeht, dreht die Hülle auf der Stelle
+      const max = 2 * VIERTEL / 0.53 * dt;
+      d.winkel += Math.max(-max, Math.min(max, delta));
+      d.ruhe = Math.abs(delta) > 0.0015 ? 0 : d.ruhe + dt;
+      // Einblenden über die ersten gut 10° (die Haltung im Stand steht etwas anders als der Dreh-Clip),
+      // ausblenden langsam, damit die Füße nicht sichtbar rutschen
+      if (d.ruhe > 0.12) {
+        if (Math.abs(d.winkel) >= 0.25) d.winkel += Math.sign(d.winkel) * Math.min(VIERTEL / 0.53 * dt, VIERTEL - Math.abs(d.winkel) + 1e-4);
+        else d.w = Math.max(0, d.w - dt / 0.35);
+      } else d.w = Math.max(d.w, Math.min(1, Math.abs(d.winkel) / 0.2, d.w + dt / 0.15));
+      // Volle Vierteldrehung: der Clip beginnt von vorn, die Füße stehen jetzt in Blickrichtung
+      if (d.winkel >= VIERTEL) d.winkel -= VIERTEL;
+      if (d.winkel <= -VIERTEL) d.winkel += VIERTEL;
+    } else {
+      d.ruhe = 0;
+      d.w = Math.max(0, d.w - dt / 0.12);
+    }
+    if (d.w <= 0) d.winkel = 0;
+    return blick - d.wirk * d.winkel;
+  }
+
   // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
   // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
   // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
@@ -369,19 +430,38 @@ export class Held {
     if (this.haltung) schichten.push(this.haltung);
     schichten.push(...this.haltAus);
     if (this.landung) schichten.push(this.landung);
+    // Beim Drehen im Stand treten die Beine, auch wenn eine Haltung (z. B. Zielen) sonst unten mitläuft
+    const drehU = klemm(this.drehStand.w, 0, 1);
     let restO = 1, restU = 1;
     for (const s of schichten) {
       const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t);
       s.o.setEffectiveWeight(w * restO); restO *= 1 - w;
-      const wu = s.voll ? w * (1 - bewegt) : 0;
+      const halt = s === this.haltung || this.haltAus.includes(s);
+      const wu = s.voll ? w * (1 - bewegt) * (halt ? 1 - drehU : 1) : 0;
       s.u?.setEffectiveWeight(wu * restU); restU *= 1 - wu;
     }
     const boden = 1 - this.luftAnteil;
     const gw = this.gewichte;
+    // Drehen im Stand: Clip nach Seite wählen, Zeit aus dem gedrehten Winkel
+    const ds = this.drehStand, dw = klemm(ds.w, 0, 1);
+    const seite = ds.winkel >= 0 ? 'Turn_L90' : 'Turn_R90';
+    let dreh = null;
+    if (dw > 0 && this.hat(seite)) {
+      dreh = { o: this.aktion(seite, 'oben', 'd'), u: this.aktion(seite, 'unten', 'd') };
+      if (ds.seite && ds.seite !== seite) { const alt = { o: this.aktion(ds.seite, 'oben', 'd'), u: this.aktion(ds.seite, 'unten', 'd') }; alt.o.setEffectiveWeight(0); alt.u.setEffectiveWeight(0); }
+      ds.seite = seite;
+      const tab = this.drehTabelle(seite);
+      const zeit = tab ? this.drehZeit(tab, ds.winkel) : 0;
+      dreh.o.time = zeit; dreh.u.time = zeit;
+    } else if (ds.seite) {
+      const alt = { o: this.aktion(ds.seite, 'oben', 'd'), u: this.aktion(ds.seite, 'unten', 'd') }; alt.o.setEffectiveWeight(0); alt.u.setEffectiveWeight(0);
+      ds.seite = null; ds.wirk = 0;
+    }
     for (const [h, rest] of [['o', restO], ['u', restU]]) {
       // Oben mit Nahkampfwaffe: statt Sprint der Lauf mit Waffe; ohne Rückwärts-Clip oben der Gang
       const rennenHier = h === 'u' || this.sprintOben ? gw.rennen : 0;
-      g.stand[h]?.setEffectiveWeight(gw.stand * boden * rest);
+      g.stand[h]?.setEffectiveWeight(gw.stand * boden * rest * (1 - dw));
+      if (dreh) { dreh[h]?.setEffectiveWeight(gw.stand * boden * rest * dw); if (h === 'u') this.drehStand.wirk = gw.stand * boden * rest * dw; }
       g.gehen[h]?.setEffectiveWeight(gw.gehen * boden * rest);
       g.laufen[h]?.setEffectiveWeight((gw.laufen + gw.rennen - rennenHier) * boden * rest);
       g.rennen[h]?.setEffectiveWeight(rennenHier * boden * rest);

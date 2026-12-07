@@ -155,7 +155,8 @@ async function start() {
     const dy = steuerung.fuss.y - held.huelle.position.y;
     held.huelle.position.copy(steuerung.fuss);
     if (steuerung.amBoden && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
-    held.huelle.rotation.y = steuerung.blick;
+    const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
+    held.huelle.rotation.y = held.blickFuer(dtTreffer, steuerung.blick, steht);
     held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
       grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
     lauf.bild(dt, steuerung.fuss);
