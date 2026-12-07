@@ -4,13 +4,13 @@
 // und legt ein pulsierendes Glühen auf den Schlund und ziehenden Nebel über die Kluftmark.
 //
 // Verwendung:
-//   import { kartenblock } from './kartenblock.js?v=2.13.2';
+//   import { kartenblock } from './kartenblock.js?v=2.13.3';
 //   const karte = await kartenblock(canvas, { basis: 'karte', ebene: divFuerBeschriftungen });
 //   karte.fliegeZu('graufurt'); karte.gesamt(); karte.ebene('Ebene_Siechenmauer', false);
 //   karte.markiere(['schlund', 'kluftmark']); karte.beiKlick = id => { ... };
 //   karte.setzeJahr(1472);   // Grenzen der Mächte und Marken für dieses Jahr (Standard 1927)
 //   karte.grenzen(true);     // Grenzfärbung ein- und ausblenden (Start: Option grenzen, Standard aus)
-import * as T from '../vendor/drei.js?v=2.13.2';
+import * as T from '../vendor/drei.js?v=2.13.3';
 
 const START = { x: 0, y: -2, z: 5, abstand: 178, gier: 0, neigung: 0.66 };
 

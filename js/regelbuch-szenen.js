@@ -1,7 +1,7 @@
 // Beispielkämpfe für das Regelbuch: kleine Lagen auf dem echten Hexfeld, gespielt mit der echten Regelmaschine.
 // Jede Szene sucht sich einen Zufallsstand, bei dem die Würfel so fallen, wie die Erklärung es braucht (wunsch),
 // und liefert die Ereignisse je Schritt. Die Oberfläche (regelbuch.js) spielt sie langsam ab.
-import { Gefecht, SPALTEN, REIHEN, abstand } from './regeln.js?v=2.13.2';
+import { Gefecht, SPALTEN, REIHEN, abstand } from './regeln.js?v=2.13.3';
 
 // Figuren: { t: 'a'|'b', id, c, r, ausr? }. Gelände: [[c, r, typ], ...]. Feldzeichen: [[c, r], ...].
 // sicht: sichtbarer Ausschnitt [c0, c1, r0, r1]. schritte: { text, tun(g, F), schnell?, zeigen? }.

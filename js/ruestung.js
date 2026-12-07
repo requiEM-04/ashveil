@@ -1,10 +1,10 @@
 // Rüstkammer: setzt Figuren aus Körperteilen zusammen und hängt Ausrüstung an die Knochen.
-import * as T from '../vendor/drei.js?v=2.13.2';
-import { figurBacken, statischBacken } from './backen.js?v=2.13.2';
-import { STOFFE } from './kacheln.js?v=2.13.2';
-import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.13.2';
-import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.13.2';
-import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen, UEBER, ueberFuer } from './koerper.js?v=2.13.2';
+import * as T from '../vendor/drei.js?v=2.13.3';
+import { figurBacken, statischBacken } from './backen.js?v=2.13.3';
+import { STOFFE } from './kacheln.js?v=2.13.3';
+import { baumBauen, baumStrahl } from './trefferbaum.js?v=2.13.3';
+import { CHARAKTERE, AUSRUESTUNG, UNTER } from './welt.js?v=2.13.3';
+import { koerperNeu, KOERPER_DATEIEN, BEZUG, RAHMEN, kopfHoehe, skalieren, clipsFuer, rolleNeu, posieren, KLEIDUNG, kleidungDatei, KLEIDUNG_KACHEL, kleidungFuer, kleidungAnziehen, UEBER, ueberFuer } from './koerper.js?v=2.13.3';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -542,7 +542,9 @@ const KOERPER = {
       teil(box(0.05, 0.22, 0.012), m('knochen'), [0, 0.92, 0.03]),
       teil(box(0.15, 0.045, 0.012), m('knochen'), [0, 0.97, 0.03]),
       teil(kegel(0.03, 0.1, 4), m('messing'), [0, 1.33, 0]),
-    ), V(0, 0, -0.2));
+    // Über der linken Schulter und leicht nach außen geneigt: mittig hinter dem Kopf sah die Stange von vorn aus,
+    // als wüchse sie aus dem Kopf
+    ), V(0.17, 0, -0.22), [0, 0, -0.06]);
   },
   kragen(m, f) {
     f.an('Chest', teil(zyl(0.13, 0.19, 0.1, 9, true), m('eisen', 'doppelt'), [0, 0, 0]), V(0, 0.15, 0.01));

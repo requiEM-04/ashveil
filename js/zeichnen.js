@@ -1,17 +1,17 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.13.2';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.13.2';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.13.2';
-import { fleckPatch } from './backen.js?v=2.13.2';
-import { kachelnLaden } from './kacheln.js?v=2.13.2';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.13.2';
-import { koerperNeu } from './koerper.js?v=2.13.2';
-import { spaeter } from './hintergrund.js?v=2.13.2';
-import * as klang from './klang.js?v=2.13.2';
-import { Zauber } from './zauber.js?v=2.13.2';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.13.2';
+import * as T from '../vendor/drei.js?v=2.13.3';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.13.3';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.13.3';
+import { fleckPatch } from './backen.js?v=2.13.3';
+import { kachelnLaden } from './kacheln.js?v=2.13.3';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.13.3';
+import { koerperNeu } from './koerper.js?v=2.13.3';
+import { spaeter } from './hintergrund.js?v=2.13.3';
+import * as klang from './klang.js?v=2.13.3';
+import { Zauber } from './zauber.js?v=2.13.3';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.13.3';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
