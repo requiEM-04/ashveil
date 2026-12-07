@@ -554,6 +554,7 @@ async function aufgeben() {
 const PATCHNOTES = [
   { version: '2.13.1', datum: '07.12.2026', punkte: [
     ['Neue Körper für alle', 'Alle Figuren stehen jetzt auf den neuen Körpern aus Blender, mit eigener Kleidung, Waffen und Griffen. Die alten Platzhalter-Figuren sind raus, im Gefecht, im Lager, beim Anwerben und auf den Bildern.'],
+    ['Würfel ohne Ton', 'Die Würfel klappern nicht mehr. Die übrigen Effekt-Töne bleiben.'],
   ] },
   { version: '2.13.0', datum: '07.12.2026', punkte: [
     ['Elf neue Figuren', 'Jede Seite hat jetzt alle acht Klassen. Kirche: Ordenskundschafter (Fährte deckt Verborgene auf) und Exorzist (Austreibung). Kalifat: Grenzreiter (Schneller Überfall, danach löst er sich ohne Hieb), Gelehrter der Weisheit (Zeichenkreis schwächt Gegner) und Schreinhüter (Reliquie aufstellen stärkt Verbündete). Freistaat: Aufklärer (Aufnahme markiert ein Ziel), Feldarzt (Blutkonserve heilt 6) und Der Veränderte (Übermenschlich, ohne Aktion). Häretiker: Nachtgänger der Kluftmark (beginnt verborgen), Heilerin der Bewahrten (Falsche Heilung) und Bluttrinker (Marionette: ein gefallener Leib steht für zwei Runden auf seiner Seite auf). Die Namen sind vorläufig.'],
