@@ -9,10 +9,11 @@ export class Eingabe {
     this.gefangen = false;
     this.beiFang = null;
 
+    // Gehaltene Tasten immer merken (auch Umschalt, das schon vor dem Fangen gedrückt war), neu gedrückt nur im Spiel
     addEventListener('keydown', e => {
-      if (!this.gefangen) return;
-      if (['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
-      if (!this.unten.has(e.code)) this.gedrueckt.add(e.code);
+      if (this.gefangen && ['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
+      if (e.repeat && this.unten.has(e.code)) return;
+      if (this.gefangen && !this.unten.has(e.code)) this.gedrueckt.add(e.code);
       this.unten.add(e.code);
     });
     addEventListener('keyup', e => this.unten.delete(e.code));
@@ -25,6 +26,7 @@ export class Eingabe {
     document.addEventListener('pointerlockchange', () => {
       this.gefangen = document.pointerLockElement === this.canvas;
       if (!this.gefangen) this.unten.clear();
+      else this.unten.delete('Escape');
       document.body.classList.toggle('gefangen', this.gefangen);
       this.beiFang?.(this.gefangen);
     });

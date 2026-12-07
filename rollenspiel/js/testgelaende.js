@@ -2,8 +2,8 @@
 // Rampen, eine Wand für die Kamera, eine Laufbahn mit Metermarken und ein kleiner Parkour mit Treppe, Lücken,
 // Balken, Säulen und Turm. Jede Fläche bekommt ihren festen Körper in der Physik.
 import * as T from 'drei';
-import { schachMaterial } from './grafik.js?v=n0.1';
-import { festerQuader, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.1';
+import { schachMaterial } from './grafik.js?v=n0.2';
+import { festerQuader, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.2';
 
 export const START = new T.Vector3(0, 0, 6);
 export const START_BLICK = 0; // Kamera schaut nach -Z, zum Parkour
@@ -60,11 +60,16 @@ export function gelaendeBauen(szene, welt) {
     festesNetz(welt, geo);
   }
 
-  // ---------- Kisten nahe am Start: wie hoch komme ich? ----------
+  // ---------- Kisten nahe am Start: wie hoch komme ich? (bis 1,5 m mit einem Sprung, darüber mit Doppelsprung) ----------
   [[0.5, '0,5 m'], [1.0, '1 m'], [1.5, '1,5 m'], [2.0, '2 m']].forEach(([h, t], i) => {
     const x = -7 - i * 3.2;
     quader(x, 6, 2, h, 2);
     schild(t, x, 7.6, 0);
+  });
+  [[2.5, '2,5 m'], [3.0, '3 m']].forEach(([h, t], i) => {
+    const x = -7 - i * 3.2;
+    quader(x, 10.5, 2, h, 2);
+    schild(t + ' (Doppelsprung)', x, 12.1, 0);
   });
 
   // ---------- Rampen: 20°, 35° (noch begehbar), 50° (zu steil) ----------

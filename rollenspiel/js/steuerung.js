@@ -1,9 +1,11 @@
-// Bewegung des Helden: Laufen relativ zur Kamera, Springen mit Kojotenzeit und Sprungpuffer,
+// Bewegung des Helden: Laufen relativ zur Kamera, Springen mit Kojotenzeit und Sprungpuffer, Doppelsprung in der Luft,
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (C), fahrende Plattformen.
+// Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.1';
+import { W } from './werte.js?v=n0.2';
 
 export const SCHALTER = { rennen: true, gehen: true };
+const v2Max = v => Math.hypot(v.x, v.z) + 0.01;
 
 export class Steuerung {
   constructor(kapsel) {
@@ -14,30 +16,44 @@ export class Steuerung {
     this.puffer = 0;
     this.steigt = false;
     this.blick = 0;                 // Blickrichtung der Figur (Winkel um die Hochachse)
-    this.dreh = 0;                  // Drehgeschwindigkeit (für das Neigen)
+    this.dreh = 0;                  // Drehgeschwindigkeit
     this.gehModus = false;
     this.sprungStart = 0; this.sprungHoechst = 0; this.letzterSprung = 0;
     this.amBoden = false;
+    this.luftSprung = true;         // Doppelsprung noch frei
+    this.ereignis = null;           // 'sprung' | 'doppel' | 'landung' (für Figur und Effekte, je Bild)
+    this.fallTempo = 0;             // Fallgeschwindigkeit bei der letzten Landung
+    this.traeger = null;            // Plattform, auf der die Figur steht
+    this.rennt = false;
+    this.tempoEcht = 0;
+    // Eingriffe von außen (Kampf): Tempo-Faktor, feste Blickrichtung
+    this.mod = { tempo: 1, blick: null };
     this.fuss = new T.Vector3();
-    this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3();
+    this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3();
   }
 
   bild(dt, e, kam, plattformen = []) {
+    this.ereignis = null;
     // Wunschrichtung relativ zur Kamera
     const vor = (e.taste('KeyW') ? 1 : 0) - (e.taste('KeyS') ? 1 : 0);
     const seit = (e.taste('KeyD') ? 1 : 0) - (e.taste('KeyA') ? 1 : 0);
     const f = kam.vorne(this._f), r = this._r.set(-f.z, 0, f.x);
     const wunsch = this._w.set(0, 0, 0).addScaledVector(f, vor).addScaledVector(r, seit);
     if (wunsch.lengthSq() > 1) wunsch.normalize();
+    const richtung = this._d.copy(wunsch);
     if (SCHALTER.gehen && e.neu('KeyC')) this.gehModus = !this.gehModus;
     let tempo = W.laufen;
     if (SCHALTER.gehen && this.gehModus) tempo = W.gehen;
-    if (SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight'))) tempo = W.rennen;
+    this.rennt = SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight'));
+    if (this.rennt) tempo = W.rennen;
+    tempo *= this.mod.tempo;
 
     // Beschleunigen und Bremsen (in der Luft nur ein Teil davon)
     const ziel = wunsch.multiplyScalar(tempo);
     const hat = ziel.lengthSq() > 0.0001;
     let a = hat ? W.beschleunigung : W.bremsen;
+    // Umkehren: erst abbremsen (Masse), dann anlaufen
+    if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.bremsen);
     if (!this.amBoden) a *= W.luftkontrolle;
     const dv = ziel.sub(this.v);
     const schritt = a * dt;
@@ -47,44 +63,91 @@ export class Steuerung {
     if (e.neu('Space')) this.puffer = W.puffer;
     else this.puffer = Math.max(0, this.puffer - dt);
     this.kojote = this.amBoden ? W.kojote : Math.max(0, this.kojote - dt);
+    if (this.amBoden) this.luftSprung = true;
     if (this.puffer > 0 && this.kojote > 0) {
       this.vy = Math.sqrt(2 * W.schwerkraft * W.sprunghoehe);
+      if (this.traeger && this.traeger.delta.y > 0 && dt > 0) this.vy += this.traeger.delta.y / dt;   // Aufzug gibt Schwung mit
       this.puffer = 0; this.kojote = 0;
       this.steigt = true;
       this.kapsel.bodenfang(false);
       this.sprungStart = this.fuss.y; this.sprungHoechst = this.fuss.y;
+      this.ereignis = 'sprung';
+    } else if (e.neu('Space') && !this.amBoden && this.luftSprung && W.doppelsprung > 0) {
+      // Doppelsprung: neuer Schwung nach oben, die Richtung folgt der Eingabe
+      this.vy = Math.sqrt(2 * W.schwerkraft * W.doppelsprung);
+      this.luftSprung = false; this.puffer = 0;
+      this.steigt = true;
+      this.kapsel.bodenfang(false);
+      if (hat) {
+        const v0 = Math.max(Math.hypot(this.v.x, this.v.z), tempo * 0.85);
+        const d = richtung.setY(0).normalize();
+        this.v.set(d.x * v0, 0, d.z * v0);
+      }
+      this.ereignis = 'doppel';
     }
     // Früh losgelassen: Steigen abbremsen (kleiner Sprung)
     if (this.steigt && this.vy > 0 && !e.taste('Space')) { this.vy *= W.kurzsprung; this.steigt = false; }
     if (this.vy <= 0) this.steigt = false;
 
     const g = this.vy > 0 ? W.schwerkraft : W.schwerkraft * W.fallfaktor;
-    if (this.amBoden && this.vy <= 0) this.vy = -2;           // am Boden andrücken
+    if (this.amBoden && this.vy <= 0) this.vy = -1;           // am Boden leicht andrücken, das Fangen hält die Füße am Boden
     else this.vy = Math.max(-W.maxfall, this.vy - g * dt);
+
+    // Fahrende Plattformen: Lage vor diesem Schritt mit den Füßen vergleichen (nicht über Kontakte, die flackern)
+    const fu = this.fuss, rad = this.kapsel.radius;
+    let traeger = null, schieber = null;
+    for (const pl of plattformen) {
+      const h = pl.halb;
+      const ax = pl.p.x - pl.delta.x, ay = pl.p.y - pl.delta.y, az = pl.p.z - pl.delta.z;
+      const drauf = Math.abs(fu.x - ax) < h.x + rad * 0.6 && Math.abs(fu.z - az) < h.z + rad * 0.6;
+      const oben = ay + h.y;
+      if (drauf && this.vy <= 0.5 && fu.y > oben - 0.25 && fu.y < oben + 0.3) { traeger = pl; continue; }
+      // Seitlich angeschoben: die Plattform fährt in die Figur hinein
+      const neu = Math.abs(fu.x - pl.p.x) < h.x + rad + 0.02 && Math.abs(fu.z - pl.p.z) < h.z + rad + 0.02;
+      if (neu && fu.y < pl.p.y + h.y - 0.05 && fu.y + 1.8 > pl.p.y - h.y) schieber = pl;
+    }
 
     // Bewegen
     const soll = { x: this.v.x * dt, y: this.vy * dt, z: this.v.z * dt };
-    // Auf einer fahrenden Plattform fährt die Figur mit
-    const pl = this.kapsel.untergrund != null && plattformen.find(p => p.collider.handle === this.kapsel.untergrund);
-    if (pl && this.amBoden) { soll.x += pl.delta.x; soll.y += pl.delta.y; soll.z += pl.delta.z; }
+    let minY = null;
+    if (traeger) {
+      soll.x += traeger.delta.x; soll.z += traeger.delta.z;
+      if (this.vy <= 0) { soll.y = traeger.delta.y - 0.002; minY = traeger.p.y + traeger.halb.y; }
+    } else if (schieber) { soll.x += schieber.delta.x; soll.z += schieber.delta.z; }
     const warBoden = this.amBoden;
-    const m = this.kapsel.bewegen(soll);
-    this.amBoden = this.kapsel.amBoden && this.vy <= 0;
+    const m = this.kapsel.bewegen(soll, traeger || schieber, minY);
+    this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
-    if (this.amBoden) this.kapsel.bodenfang(true);
-    // An Wänden verlorene Geschwindigkeit nicht aufstauen
-    const mx = pl && this.amBoden ? m.x - pl.delta.x : m.x, mz = pl && this.amBoden ? m.z - pl.delta.z : m.z;
-    if (dt > 0) { this.v.x = mx / dt * 0.6 + this.v.x * 0.4; this.v.z = mz / dt * 0.6 + this.v.z * 0.4; }
-    if (!warBoden && this.amBoden) this.letzterSprung = this.sprungHoechst - this.sprungStart;
+    if (this.amBoden) { this.kapsel.bodenfang(true); if (traeger) this.vy = 0; }
+    // An Wänden: nur wenn eine Wand die Bewegung wirklich aufgehalten hat, den Anteil in die Wand hinein wegnehmen.
+    for (const n of this.kapsel.waende) {
+      const will = soll.x * n.x + soll.z * n.z, kam2 = m.x * n.x + m.z * n.z;
+      if (will > -1e-5 || kam2 < will * 0.5) continue;
+      const d = this.v.x * n.x + this.v.z * n.z;
+      if (d < 0) { this.v.x -= d * n.x; this.v.z -= d * n.z; }
+    }
+    this.traeger = traeger;
+    // Echtes Tempo über Grund (ohne Mitfahren) für die Gang-Animation: an einer Wand läuft die Figur nicht auf der Stelle
+    if (dt > 0) {
+      const ex = m.x - (traeger ? traeger.delta.x : 0), ez = m.z - (traeger ? traeger.delta.z : 0);
+      const echt = Math.min(Math.hypot(ex, ez) / dt, v2Max(this.v));
+      this.tempoEcht += (echt - this.tempoEcht) * Math.min(1, dt * 14);
+    }
+    if (!warBoden && this.amBoden) { this.letzterSprung = this.sprungHoechst - this.sprungStart; this.ereignis = 'landung'; this.fallTempo = -(this.vyVorher || 0); }
+    this.vyVorher = this.vy;
 
-    // Blickrichtung der Figur: zur Laufrichtung drehen
+    // Blickrichtung der Figur: weich zur Laufrichtung drehen (oder zur festen Richtung, z. B. beim Zielen)
     const v2 = Math.hypot(this.v.x, this.v.z);
     const alt = this.blick;
-    if (v2 > 0.25 && hat) {
-      const zielBlick = Math.atan2(this.v.x, this.v.z);
+    let zielBlick = null;
+    if (this.mod.blick != null) zielBlick = this.mod.blick;
+    else if (v2 > 0.3 && hat) zielBlick = Math.atan2(this.v.x, this.v.z);
+    if (zielBlick != null) {
       let d = zielBlick - this.blick;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.blick += d * Math.min(1, dt * W.drehen);
+      // weich, aber mit Höchstgeschwindigkeit, damit schnelle Kehren nicht zucken
+      const max = 14 * dt;
+      this.blick += Math.max(-max, Math.min(max, d * Math.min(1, dt * W.drehen)));
     }
     let dd = this.blick - alt; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
     this.dreh = dt > 0 ? dd / dt : 0;

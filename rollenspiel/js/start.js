@@ -1,16 +1,17 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.1';
-import { physikStart, Kapsel } from './physik.js?v=n0.1';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.1';
-import { Eingabe } from './eingabe.js?v=n0.1';
-import { Verfolger } from './kamera.js?v=n0.1';
-import { Held } from './held.js?v=n0.1';
-import { Steuerung } from './steuerung.js?v=n0.1';
-import { Pruefstand } from './pruefstand.js?v=n0.1';
-import { Regler } from './regler.js?v=n0.1';
-import { W } from './werte.js?v=n0.1';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.2';
+import { physikStart, Kapsel } from './physik.js?v=n0.2';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.2';
+import { Eingabe } from './eingabe.js?v=n0.2';
+import { Verfolger } from './kamera.js?v=n0.2';
+import { Held } from './held.js?v=n0.2';
+import { Steuerung } from './steuerung.js?v=n0.2';
+import { Pruefstand } from './pruefstand.js?v=n0.2';
+import { Regler } from './regler.js?v=n0.2';
+import { W } from './werte.js?v=n0.2';
+import { Staub } from './staub.js?v=n0.2';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -56,6 +57,9 @@ async function start() {
   const kam = new Verfolger(grafik.kamera, welt, kapsel.collider);
   kam.gier = START_BLICK;
   const pruef = new Pruefstand($('#messwerte'));
+  const staub = new Staub(grafik.szene);
+  // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -63,7 +67,7 @@ async function start() {
   steuerung.nachher();
   held.huelle.position.copy(steuerung.fuss);
   held.huelle.rotation.y = steuerung.blick;
-  held.bild(0.016, { tempo: 0, amBoden: true, dreh: 0, steigt: false });
+  held.bild(0.016, { tempo: 0, amBoden: true, steigt: false });
   kam.folgen(0.016, steuerung.fuss, true);
   grafik.sonneFolgen(steuerung.fuss);
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
@@ -120,7 +124,10 @@ async function start() {
 
     held.huelle.position.copy(steuerung.fuss);
     held.huelle.rotation.y = steuerung.blick;
-    held.bild(dt, { tempo, amBoden: steuerung.amBoden, dreh: steuerung.dreh, steigt: steuerung.vy > 0 });
+    held.bild(dt, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo });
+    if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
+    if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
+    staub.bild(dt);
     kam.folgen(dt, steuerung.fuss);
     grafik.sonneFolgen(steuerung.fuss);
     grafik.bild();

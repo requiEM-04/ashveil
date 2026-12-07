@@ -1,9 +1,10 @@
-// Der Held: neuer Körper aus Blender mit Kleidung, Clips Idle, Walk, Run. Bis die Sprung-Clips aus Blender da sind,
-// ist der Sprung eine eingefrorene Laufhaltung, in die weich übergeblendet wird.
+// Der Held: schmaler Körper aus Blender mit Kleidung, Clips Idle, Walk, Run. Bis die Sprung-Clips aus Blender da sind,
+// ist der Sprung eine eingefrorene Laufhaltung, in die weich übergeblendet wird. Keine Seitenneigung in Kurven
+// (sah aus, als knicke die Figur weg), nur ein leichtes Vorlehnen beim Rennen und ein kurzes Abfangen bei Landung und Doppelsprung.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.1';
+import { W } from './werte.js?v=n0.2';
 
-const MODELLE = new URL('../../modelle/', import.meta.url).href;
+const MODELLE = new URL('../../modelle/schmal/', import.meta.url).href;
 const KLEIDUNG = ['hemd', 'hose', 'stiefel'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
@@ -82,13 +83,17 @@ export class Held {
     this.luftAnteil = 0;
     this.gewichte = { stand: 1, gehen: 0, laufen: 0 };
     this.neigung = 0;
+    this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
     return this;
   }
 
-  breiteSetzen(b) { this.innen.scale.set(this.skala * b, this.skala, this.skala * (0.5 + b * 0.5)); }
+  // Breite gleich in x und z: eine ungleiche Skalierung würde die Glieder beim Drehen verzerren
+  breiteSetzen(b) { this.innen.scale.set(this.skala * b, this.skala, this.skala * b); }
 
-  // tempo: waagrechtes Tempo (m/s), amBoden, dreh: Drehgeschwindigkeit (rad/s)
-  bild(dt, { tempo, amBoden, dreh, steigt }) {
+  // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0 }) {
+    if (ereignis === 'doppel') this.ruck = 0.22;
+    if (ereignis === 'landung') this.ruck = Math.min(0.16, Math.max(0, (fall - 5) * 0.012));
     const { stand, gehen, laufen, luft } = this.a;
     // Gang-Mischung nach Tempo: Stand → Gehen → Laufen
     const zielStand = 1 - Math.min(1, tempo / 0.9);
@@ -116,10 +121,11 @@ export class Held {
     luft?.setEffectiveWeight(this.luftAnteil);
     this.mixer.update(dt);
 
-    // In Kurven leicht nach innen neigen, beim Steigen etwas zurück
-    const zielNeig = Math.max(-0.16, Math.min(0.16, -dreh * tempo * 0.012));
-    this.neigung += (zielNeig - this.neigung) * Math.min(1, dt * 8);
-    this.neiger.rotation.z = this.neigung;
-    this.neiger.rotation.x = amBoden ? 0 : (steigt ? -0.06 : 0.04);
+    // Leicht vorlehnen beim Rennen, in der Luft beim Steigen etwas zurück; Ruck klingt schnell ab. Keine Seitenneigung.
+    const zielNeig = amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
+    this.neigung += (zielNeig - this.neigung) * Math.min(1, dt * 6);
+    this.ruck = Math.max(0, this.ruck - dt * 0.9);
+    this.neiger.rotation.z = 0;
+    this.neiger.rotation.x = this.neigung + this.ruck;
   }
 }
