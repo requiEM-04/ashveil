@@ -357,9 +357,10 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 #w-karte:active { cursor: grabbing; }
 #w-schilder { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .welt-laden { position: absolute; inset: 0; display: grid; place-items: center; color: var(--lehm); font-family: var(--display); font-size: 1.2em; font-style: italic; background: var(--nebel); z-index: 2; }
-.welt-bedienung, .welt-nachweis { position: absolute; left: 0; color: var(--lehm); font-size: .72em; pointer-events: none; background: rgba(16, 18, 17, .72); padding: 3px 10px; }
-.welt-bedienung { bottom: 21px; }
-.welt-nachweis { bottom: 0; color: var(--moder); }
+.welt-nachweis { position: absolute; left: 0; bottom: 0; max-width: calc(100% - 140px); color: var(--moder); font-size: .72em; pointer-events: none; background: rgba(16, 18, 17, .72); padding: 3px 10px; }
+/* Knopf zum Neu-Ausrichten: unten rechts auf der Karte, wie die Ansicht-Knöpfe im Gefecht */
+.weltblock .ansicht-knoepfe { right: 10px; bottom: 10px; top: auto; z-index: 1; }
+.weltblock .ansicht-knoepfe .knopf { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px 6px 8px; font-size: .86em; }
 /* Legende der Grenzen: oben links, das Jahr folgt der Zeitleiste */
 .welt-legende { position: absolute; left: 12px; top: 12px; z-index: 1; pointer-events: none; background: rgba(16, 18, 17, .82); border: 1px solid var(--kante); padding: 7px 11px 8px; font-size: .78em; line-height: 1.35; max-width: calc(100% - 24px); }
 .welt-legende .kopf { color: var(--messing); font-family: var(--display); font-size: 1.12em; margin-bottom: 3px; }
@@ -367,7 +368,6 @@ dialog.werbe-dialog { width: min(1100px, 96vw); max-height: min(860px, 94vh); pa
 .welt-legende .f { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .welt-legende i { display: inline-block; width: 14px; height: 10px; border: 1px solid rgba(0, 0, 0, .6); }
 .welt-legende i.schraff { background: repeating-linear-gradient(45deg, rgba(236, 226, 200, .75) 0 2px, transparent 2px 5px); }
-.welt-legende.aus .zeilen { display: none; }
 .welt-legende .kurz { display: none; }
 .welt-offen .ort-offen { color: var(--lehm); font-size: .92em; border-bottom: 1px dashed var(--kante-stark); }
 /* Beschriftungen: Punkt auf dem Ort, Name daneben (vom Modul so gelegt, dass sich nichts überdeckt) */
@@ -1135,7 +1135,6 @@ body.zieht .fach:hover { border-color: var(--kante); }
   .welt-flaeche, .feldzug-flaeche { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
   .welt-flaeche { display: block; overflow-y: auto; }
   .weltblock { height: 58vh; }
-  .welt-bedienung { display: none; }
   .welt-legende { left: 8px; right: 8px; top: 8px; padding: 4px 8px; }
   .welt-legende .kopf { display: inline; margin-right: 8px; font-size: 1em; }
   .welt-legende .zeilen { display: inline-flex; max-width: none; gap: 2px 10px; }

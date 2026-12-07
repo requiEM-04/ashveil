@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.7.8">
+  <link rel="stylesheet" href="css/stil.css?v=2.7.9">
 </head>
 <body>
   <!-- Hintergrund von Anmelden und Menü: die Karte des Niemandslands. Außerhalb von body.deck ausgeblendet. -->
@@ -170,20 +170,21 @@
       <button class="knopf leise mit-icon" id="w-zurueck"><svg><use href="#i-zurueck"/></svg>Zurück</button>
       <h2>Das Niemandsland</h2>
       <div class="welt-knoepfe">
-        <button class="knopf klein leise" id="w-gesamt">Ganze Karte</button>
         <button class="knopf klein leise" id="w-geschichte">Weltgeschichte</button>
-        <button class="knopf klein leise ebene-knopf" id="w-grenzen" aria-pressed="true" title="Die Grenzen der Mächte ein- oder ausblenden">Grenzen</button>
+        <button class="knopf klein leise ebene-knopf" id="w-grenzen" aria-pressed="false" title="Die Grenzen der Mächte ein- oder ausblenden">Grenzen</button>
         <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Siechenmauer" aria-pressed="true" title="Die Mauer auf dem Kamm der Karpaten ein- oder ausblenden">Siechenmauer</button>
         <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Marschstrasse" aria-pressed="true" title="Die Marschstraße aus den Sümpfen ein- oder ausblenden">Marschstraße</button>
       </div>
     </header>
     <div class="welt-flaeche">
       <div class="weltblock">
-        <canvas id="w-karte" aria-label="Weltkarte: Ziehen dreht, Mausrad zoomt, Klick auf einen Ort zeigt seine Geschichte"></canvas>
+        <canvas id="w-karte" aria-label="Weltkarte: Klick auf einen Ort zeigt seine Geschichte"></canvas>
         <div id="w-schilder"></div>
+        <div class="ansicht-knoepfe" role="group" aria-label="Ansicht">
+          <button class="knopf leise" id="w-ausrichten" title="Karte neu ausrichten (0)"><svg><use href="#i-alles"/></svg>Ausrichten</button>
+        </div>
         <div class="welt-legende" id="w-legende" hidden><div class="kopf" id="w-legende-jahr"></div><div class="zeilen" id="w-legende-zeilen"></div></div>
         <p class="welt-laden" id="w-laden" hidden></p>
-        <p class="welt-bedienung">Ziehen dreht · Mausrad zoomt · Umschalt oder rechte Taste verschiebt</p>
         <p class="welt-nachweis">Höhendaten: GMTED2010 (USGS), ETOPO1 (NOAA/NCEI), über Mapzen Terrain Tiles</p>
       </div>
       <aside class="tafel welt-text" id="welt-text" aria-live="polite"></aside>
@@ -323,7 +324,7 @@
   <dialog id="d-rang" class="dialog rang-dialog"></dialog>
   <dialog id="d-werben" class="dialog werbe-dialog"></dialog>
 
-  <script src="vendor/supabase.js?v=2.7.8"></script>
-  <script type="module" src="js/app.js?v=2.7.8"></script>
+  <script src="vendor/supabase.js?v=2.7.9"></script>
+  <script type="module" src="js/app.js?v=2.7.9"></script>
 </body>
 </html>

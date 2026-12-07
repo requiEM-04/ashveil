@@ -77,7 +77,7 @@ pruef(await p.evaluate(() => document.querySelector('#welt-text h2, #welt-text h
 // 5. Gefecht mit gedrehter und gezoomter Ansicht
 await p.evaluate(async V => {
   const F = await import('/js/feldzug.js?v=' + V); const z = wisp.ctx.stand.feldzug;
-  for (const k of z.karte.knoten) { if (k.art !== 'gefecht') continue; F.knotenWaehlen(z, k.id); if (z.phase === 'vorbereiten') break; }
+  for (const k of z.karte.knoten) { if (!['gefecht', 'feldzeichen', 'bergung'].includes(k.art)) continue; F.knotenWaehlen(z, k.id); if (z.phase === 'vorbereiten') break; }
   wisp.ctx.zeige('menue'); wisp.Lager.lagerZeigen(); wisp.Lager.vorbereiten();
 }, V);
 await p.waitForTimeout(800);

@@ -1,8 +1,8 @@
 // Das Niemandsland: die Weltkarte als Block mit anklickbaren Orten, darunter die Zeitleiste der Chronik
 // in fester Abfolge, rechts die Tafel mit dem Text. Karte und Texte werden erst beim ersten Öffnen geladen.
-import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.7.8';
-import { $, esc } from './oberflaeche.js?v=2.7.8';
-import { VERSION } from './config.js?v=2.7.8';
+import { WELT_TEXT, OBER, UNTER, UNTER_VON } from './welt.js?v=2.7.9';
+import { $, esc } from './oberflaeche.js?v=2.7.9';
+import { VERSION } from './config.js?v=2.7.9';
 
 const BASIS = 'modelle/weltkarte';
 // Was im Feldzug vorkommt: die drei Akte und die Blutsteine
@@ -25,7 +25,9 @@ const VORLAEUFIG = '<p class="welt-hinweis">Lage vorläufig: Der Ort ist bekannt
 let karte = null, laden = null, daten = null, nach = {}, eintraege = [], aktuell = null;
 // Was gerade auf der Tafel steht, für das Neuladen der Seite: { art: 'welt'|'macht'|'akt'|'ort'|'eintrag', id }
 let ansicht = { art: 'welt' };
-export const weltOrt = () => ({ ...ansicht, grenzen: $('w-grenzen')?.getAttribute('aria-pressed') !== 'false' });
+// Grenzen sind beim Öffnen aus; nur wer sie einschaltet, bekommt sie nach dem Neuladen wieder
+const grenzenAn = () => $('w-grenzen')?.getAttribute('aria-pressed') === 'true';
+export const weltOrt = () => ({ ...ansicht, grenzenAn: grenzenAn() });
 
 // Beim Öffnen: Karte einmal laden, danach nur weiterzeichnen. ort (optional): dorthin, wo man vor dem Neuladen war
 export async function weltZeigen(ort = null) {
@@ -37,10 +39,10 @@ export async function weltZeigen(ort = null) {
       const [zeit, texte, { kartenblock }] = await Promise.all([
         fetch(`${BASIS}/zeitleiste.json?v=${VERSION}`).then(r => r.json()),
         fetch(`${BASIS}/lore_texte.json?v=${VERSION}`).then(r => r.json()),
-        import('./kartenblock.js?v=2.7.8'),
+        import('./kartenblock.js?v=2.7.9'),
       ]);
       daten = { zeit, texte };
-      karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder'), jahr: HEUTE });
+      karte = await kartenblock($('w-karte'), { basis: BASIS, ebene: $('w-schilder'), jahr: HEUTE, grenzen: false });
       nach = Object.fromEntries(karte.marken.map(m => [m.id, m]));
       eintraege = [...zeit.eintraege].sort((a, b) => a.sortierung - b.sortierung);
       aufbauen();
@@ -56,7 +58,7 @@ export async function weltZeigen(ort = null) {
 }
 export function weltVerlassen() { karte?.pause(); }
 function ortHerstellen(o) {
-  if (o.grenzen === false && $('w-grenzen')?.getAttribute('aria-pressed') !== 'false') $('w-grenzen').click();
+  if (o.grenzenAn === true && !grenzenAn()) $('w-grenzen').click();
   if (o.art === 'eintrag' && eintraege[o.id]) zeigeEintrag(o.id);
   else if (o.art === 'ort' && nach[o.id]) { karte.fliegeZu(o.id); zeigeOrt(o.id); }
   else if (o.art === 'macht' && MACHT_ID[o.id]) zeigeMacht(o.id);
@@ -75,7 +77,7 @@ function jahrSetzen(j) {
   karte.setzeJahr(j);
   const L = $('w-legende');
   if (!karte.maechte) { L.hidden = true; return; }
-  L.hidden = false;
+  L.hidden = !grenzenAn();
   $('w-legende-jahr').textContent = `Grenzen um ${karte.jahr}`;
   $('w-legende-zeilen').innerHTML = Object.entries(karte.maechte).map(([k, m]) => `<span class="f"><i style="background:${m.farbe}"></i><span class="lang">${esc(m.name)}</span><span class="kurz">${esc(KURZ[k] || m.name)}</span></span>`).join('')
     + '<span class="f"><i class="schraff"></i>Ausdehnung vorläufig</span>';
@@ -181,12 +183,12 @@ function aufbauen() {
     const id = sichtbar(a.dataset.ort);
     karte.fliegeZu(id); zeigeOrt(id);
   };
-  $('w-gesamt').onclick = () => { karte.gesamt(); };
+  $('w-ausrichten').onclick = () => { karte.gesamt(); };
   $('w-geschichte').onclick = () => { karte.gesamt(); zeigeWelt(); };
   $('w-grenzen').hidden = !karte.maechte;
   $('w-grenzen').onclick = () => {
     const b = $('w-grenzen'), an = b.getAttribute('aria-pressed') !== 'true';
-    b.setAttribute('aria-pressed', an); karte.grenzen(an); $('w-legende').classList.toggle('aus', !an);
+    b.setAttribute('aria-pressed', an); karte.grenzen(an); $('w-legende').hidden = !an;
   };
   document.querySelectorAll('#s-welt [data-ebene]').forEach(b => b.onclick = () => {
     const an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', an); karte.ebene(b.dataset.ebene, an);
@@ -196,6 +198,7 @@ function aufbauen() {
     if ($('s-welt').hidden || document.querySelector('dialog[open]')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); $('w-spaeter').click(); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); $('w-frueher').click(); }
+    if (e.key === '0') { e.preventDefault(); $('w-ausrichten').click(); }
   });
   zeigeWelt();
 }
