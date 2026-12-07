@@ -1,11 +1,11 @@
 // Der Lagerplatz: die eigene Bande rund ums Feuer, daneben der Wagen des Händlers.
 // Jeder Kämpfer steht auf seinem Platz, freie Plätze zeigen ein Plus zum Anwerben. Fährt der Zeiger über den Wagen
 // oder einen Kämpfer, bekommt er einen Umriss im Irrlicht-Grün; ein Klick öffnet den Händler oder die Ausrüstung.
-import * as T from '../vendor/drei.js?v=2.9.0';
-import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.9.0';
-import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.9.0';
-import { glut } from './ruestung.js?v=2.9.0';
-import { statischBacken } from './backen.js?v=2.9.0';
+import * as T from '../vendor/drei.js?v=2.10.0';
+import { Figur, glanzSprite, geladen, istBereit } from './zeichnen.js?v=2.10.0';
+import { zufall, mats, toterBaum, ruine, banner, feuerkorb } from './feld.js?v=2.10.0';
+import { glut } from './ruestung.js?v=2.10.0';
+import { statischBacken } from './backen.js?v=2.10.0';
 
 // Plätze im Halbkreis hinter dem Feuer: die ersten in der Mitte, dann nach außen. 7 und 8 nur für ältere Spielstände.
 const WINKEL = [-15, 15, -43, 43, -70, 70, -97, 97];

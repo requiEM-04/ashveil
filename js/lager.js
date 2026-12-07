@@ -1,14 +1,15 @@
 // Feldzug-Oberfläche: neuer Feldzug, Lager, Karte, Händler, Lazarett, Ereignisse, Vorbereitung und Ergebnis.
-import { ROLLEN_REIHE, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.9.0';
-import * as F from './feldzug.js?v=2.9.0';
-import { werteVon, KARTEN } from './regeln.js?v=2.9.0';
-import { textPruefen } from './filter.js?v=2.9.0';
-import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.9.0';
-import { spaeter } from './hintergrund.js?v=2.9.0';
-import { Lagerplatz } from './lagerplatz.js?v=2.9.0';
-import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.9.0';
-import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.9.0';
-import { rufZeichen } from './rufzeichen.js?v=2.9.0';
+import { ROLLEN_REIHE, ROLLEN, CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON, AUSRUESTUNG, PLAETZE, MAX_BANDE, MAX_IM_KAMPF, MIN_IM_KAMPF, ERFAHRUNG, START, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.10.0';
+import * as F from './feldzug.js?v=2.10.0';
+import { werteVon, KARTEN } from './regeln.js?v=2.10.0';
+import { textPruefen } from './filter.js?v=2.10.0';
+import { portraet, Vitrine, teilBild, bandenBild, portraetsVorbereiten, vorlagenVorbereiten, teileVorbereiten } from './zeichnen.js?v=2.10.0';
+import { spaeter } from './hintergrund.js?v=2.10.0';
+import { Lagerplatz } from './lagerplatz.js?v=2.10.0';
+import { Blutstein } from './blutstein.js?v=2.10.0';
+import { $, esc, icon, titel, zahl, taler, blut, preis, kasse, werteHtml, rolleHtml, itemText, itemMarken, platzName, frage, toast, dialogAuf, auftraegeHtml } from './oberflaeche.js?v=2.10.0';
+import { titelVon, rufBedarf, MAX_STUFE } from './ruf.js?v=2.10.0';
+import { rufZeichen } from './rufzeichen.js?v=2.10.0';
 
 let ctx = null;
 export function init(c) { ctx = c; }
@@ -258,7 +259,7 @@ function zaehlen(el, von, bis) {
   const t0 = performance.now(), dauer = 650;
   el.classList.add(bis < von ? 'zaehlt' : 'steigt');
   const schritt = t => {
-    const p = Math.min(1, (t - t0) / dauer), e = 1 - (1 - p) ** 3;
+    const p = Math.max(0, Math.min(1, (t - t0) / dauer)), e = 1 - (1 - p) ** 3;
     el.textContent = zahl(Math.round(von + (bis - von) * e));
     if (p < 1) requestAnimationFrame(schritt); else el.classList.remove('zaehlt', 'steigt');
   };
@@ -938,19 +939,44 @@ function blutQuellen(b) {
   for (const a of b.aufstiege || []) q.push([`Ruf-Stufe ${a.stufe}${a.titel ? `: ${a.titel}` : ''}`, a.blut]);
   return q;
 }
+const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Ein Blutstein ist ein Moment: kein Kasten, der Stein schwebt groß über dem Lager und fliegt beim Nehmen in den Vorrat
 export function blutSzene(quellen, weiter) {
-  const d = $('d-blut'), n = quellen.reduce((s, [, x]) => s + x, 0);
-  d.innerHTML = `<div class="blut-szene">
-      <div class="bs-buehne"><span class="bs-strahlen"></span><span class="bs-schein"></span>
-        ${Array.from({ length: 10 }, (_, i) => `<span class="bs-funke" style="--w:${i * 36}deg;--d:${(i % 3) * 0.25}s"></span>`).join('')}
-        <svg class="bs-stein" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-blut"/></svg></div>
-      <h2>${n === 1 ? 'Ein Blutstein' : `${n} Blutsteine`}</h2>
-      <p class="erzaehlung">Er ist warm, als hätte ihn eben noch jemand getragen.</p>
-      <ul class="bs-quellen">${quellen.map(([t, x]) => `<li><span>${esc(t)}</span><span>${blut(x)}</span></li>`).join('')}</ul>
-      <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Nehmen</button></div>
+  const d = $('d-blut'), n = quellen.reduce((s, [, x]) => s + x, 0), zz = z();
+  const vorher = Math.max(0, (zz?.blut ?? n) - n);
+  d.className = 'dialog bs-frei';
+  d.innerHTML = `<div class="bs-moment">
+      <div class="bs-buehne"><span class="bs-strahlen"></span><span class="bs-staub"></span><canvas class="bs-stein"></canvas></div>
+      <h2 class="bs-titel">${n === 1 ? 'Ein Blutstein' : `${n} Blutsteine`}</h2>
+      <div class="zier rot"><i></i><b></b><i></i></div>
+      <p class="erzaehlung">${n === 1 ? 'Er ist warm, als hätte ihn eben noch jemand getragen.' : 'Sie sind warm, als hätte sie eben noch jemand getragen.'}</p>
+      <ul class="bs-quellen">${quellen.map(([t, x]) => `<li><span>${esc(t)}</span><b>${icon('blut')} ${x}</b></li>`).join('')}</ul>
+      <div class="bs-vorrat">Vorrat <b>${vorher}</b><span>→</span><b class="neu">${vorher + n}</b></div>
+      <p class="bs-wofuer">${icon('info')}Blutsteine sind selten. Damit bezahlst du die besondere Ware am Händlerwagen.</p>
+      <div class="bs-fuss"><button class="knopf bt-knopf rot" id="bs-nehmen">Nehmen</button></div>
     </div>`;
-  d.onclose = () => { d.onclose = null; weiter?.(); };
+  let stein = null;
+  const canvas = d.querySelector('.bs-stein');
+  d.onclose = () => { d.onclose = null; stein?.weg(); stein = null; weiter?.(); };
+  $('bs-nehmen').onclick = async () => {
+    // Der Stein fliegt in den Vorrat oben rechts, dann schließt sich der Moment
+    const ziel = $('k-blut')?.closest('.icon-text') || $('k-blut');
+    if (ziel && !ruhig()) {
+      const a = canvas.getBoundingClientRect(), b = ziel.getBoundingClientRect();
+      const bild = document.createElement('img'); bild.className = 'bs-flug'; bild.src = stein ? stein.bildUrl() : canvas.toDataURL();
+      Object.assign(bild.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+      d.appendChild(bild); d.classList.add('geht');
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      await bild.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * 0.4}px, ${dy * 0.25 - 60}px) scale(.55)`, opacity: 1, offset: 0.4 }, { transform: `translate(${dx}px, ${dy}px) scale(.08)`, opacity: 0.6 }], { duration: 750, easing: 'cubic-bezier(.5,0,.3,1)' }).finished;
+      bild.remove(); ziel.classList.remove('puls'); void ziel.offsetWidth; ziel.classList.add('puls');
+    }
+    d.close();
+  };
   dialogAuf(d);
+  requestAnimationFrame(() => {
+    try { stein = new Blutstein(canvas, { menge: Math.min(3, n) }).laufen(); }
+    catch (e) { console.warn('[Wisp] Blutstein ohne 3D', e); d.classList.add('ohne-3d'); }
+  });
 }
 // Ein neuer Rang: das Abzeichen tritt groß auf
 const RANG_TEXT = {
@@ -973,38 +999,99 @@ export function rangSzene(a, weiter) {
   d.onclose = () => { d.onclose = null; weiter?.(); };
   dialogAuf(d);
 }
+// Der Bericht nach dem Gefecht als Tafel der Bande: jede Figur als Karte mit Bild, Erfahrung, Verwundungswurf.
+// Jede Zahl zeigt, woher sie kommt.
+const FOLGE = { tot: ['gefallen', 2, 3], narbe: ['Narbe', 4, 5], verwundet: ['verwundet', 6, 8], heil: ['steht wieder auf', 9, 12] };
+const NARBE_TEXT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Bewegung', leben: 'Leben', wille: 'Wille' };
+const AUGEN = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+const wuerfelHtml = (n, i) => `<span class="bt-w" style="--i:${i}">${AUGEN[n].map(k => `<i style="grid-area:${1 + Math.floor(k / 3)}/${1 + k % 3}"></i>`).join('')}</span>`;
+function wurfHtml(f, k) {
+  if (!f.wurf) return '<div class="bt-wurf ruhig">Unverletzt bis zum Schluss</div>';
+  const w = f.wurf, s = w.wuerfel[0] + w.wuerfel[1] + w.bonus, art = w.folge.split(':')[0];
+  const bonus = w.bonus ? `<span class="bt-bonus">${w.bonus > 0 ? '+' : '−'} ${Math.abs(w.bonus)}</span>` : '';
+  const skala = `<span class="bt-skala" title="2W6: 2–3 gefallen, 4–5 Narbe, 6–8 verwundet, 9 und mehr steht wieder auf">${Object.entries(FOLGE).map(([a, [, v, b]]) => `<span class="sk-${a}" style="flex:${b - v + 1}"></span>`).join('')}<b style="left:${(Math.max(2, Math.min(12, s)) - 1.5) / 11 * 100}%"></b></span>`;
+  const was = w.folge.split(':')[1];
+  return `<div class="bt-wurf" style="--k:${k}"><span class="bt-wuerfel">${wuerfelHtml(w.wuerfel[0], 0)}${wuerfelHtml(w.wuerfel[1], 1)}</span>${bonus}<span class="bt-summe">= ${s}</span>${skala}<span class="bt-folge f-${art}">${FOLGE[art][0]}${was ? ` (${NARBE_TEXT[was]})` : ''}</span></div>`;
+}
+function figurKarte(f, k, unter) {
+  const art = f.wurf?.folge.split(':')[0], tot = art === 'tot', auf = f.stufe > f.stufeVor;
+  const rolle = ROLLEN[CHARAKTERE[f.id]?.rolle]?.name || '';
+  let xp = '';
+  if (!tot) {
+    const spanne = f.bis != null ? f.bis - f.von : 1, alt = f.bis != null ? Math.max(0, f.xpVor - f.von) / spanne : 1, neu = f.bis != null ? Math.min(1, (f.xpNach - f.von) / spanne) : 1;
+    // Beim Aufstieg füllt sich der Balken ganz (die Stufe ist geschafft), sonst zeigt er alt und neu
+    const bisText = f.bis == null ? 'höchste Stufe' : `${f.xpNach - f.von} von ${spanne} bis Stufe ${f.stufe + 1}`;
+    xp = `<div class="bt-xp"><span class="bt-plus">+${f.xp}</span><span class="bt-balken"><i class="alt" style="width:${auf ? 0 : alt * 100}%"></i><i class="neu" style="left:${auf ? 0 : alt * 100}%;--w:${(auf ? 1 : neu - alt) * 100}%"></i></span>
+      <small>${auf ? `<b>Stufe ${f.stufe} erreicht</b> · ` : ''}${bisText}</small></div>
+      <div class="bt-chips">${f.xpTeile.map(([t, x]) => `<span class="bt-chip">${esc(t)} <b>+${x}</b></span>`).join('') || '<span class="bt-chip leer">keine Erfahrung</span>'}</div>`;
+  }
+  return `<div class="bt-karte${auf ? ' auf' : ''}${art ? ' wund f-' + art : ''}" style="--k:${k}">
+      <canvas class="bt-bild" data-k="${k}"></canvas>${auf ? `<span class="bt-band">Stufe ${f.stufe}</span>` : ''}${art && art !== 'heil' ? `<span class="bt-stempel f-${art}">${FOLGE[art][0]}</span>` : ''}
+      <div class="bt-inhalt"><b class="bt-name">${esc(f.name)}</b><small>${esc(rolle)} · Stufe ${f.stufe || f.stufeVor}</small>${xp}${wurfHtml(f, k)}</div>
+    </div>`;
+}
+// Zahlen hochzählen
+function hochzaehlen(root) {
+  root.querySelectorAll('[data-zahl]').forEach(el => {
+    const ziel = +el.dataset.zahl, vor = el.dataset.vor || '', t0 = performance.now(), dauer = 900;
+    if (ruhig()) { el.textContent = vor + zahl(ziel); return; }
+    const schritt = t => { const u = Math.max(0, Math.min(1, (t - t0) / dauer)), e = 1 - (1 - u) ** 3; el.textContent = vor + zahl(Math.round(ziel * e)); if (u < 1) requestAnimationFrame(schritt); };
+    requestAnimationFrame(schritt);
+  });
+}
 export function ergebnisZeigen(bericht) {
   const quellen = blutQuellen(bericht);
   if (quellen.length && !bericht.blutGezeigt) { bericht.blutGezeigt = true; blutSzene(quellen, () => ergebnisZeigen(bericht)); return; }
   const rang = (bericht.aufstiege || []).filter(a => a.titel).pop();
   if (rang && !bericht.rangGezeigt) { bericht.rangGezeigt = true; rangSzene(rang, () => ergebnisZeigen(bericht)); return; }
   const zz = z(), d = $('d-ergebnis');
-  const folgeText = v => {
-    if (v.folge === 'tot') return '<span class="folge-tot">gefallen</span>';
-    if (v.folge === 'heil') return '<span class="folge-gut">steht wieder auf</span>';
-    if (v.folge === 'verwundet') return 'verwundet';
-    const was = v.folge.split(':')[1];
-    return `verwundet, Narbe (${({ nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Bewegung', leben: 'Leben', wille: 'Wille' })[was]})`;
-  };
   const titel = bericht.sieg ? 'Sieg' : bericht.remis ? 'Unentschieden' : 'Niederlage';
-  d.innerHTML = `<h2 class="ergebnis-titel ${bericht.sieg ? 'sieg' : bericht.remis ? '' : 'niederlage'}">${titel}</h2>
-    <p class="erzaehlung">${bericht.sieg ? 'Der Schlamm gehört euch, bis zur nächsten Nacht.' : bericht.remis ? 'Beide Seiten ziehen sich zurück und zählen ihre Toten.' : 'Ihr schleppt die Verwundeten zurück in den Nebel.'}</p>
-    ${bericht.nochmal ? `<p class="fehler">Am Endgegner führt kein Weg vorbei. Ihr müsst es noch einmal versuchen.${bericht.gegnerVerlust ? ` Auch er hat Verluste: ${esc(bericht.gegnerVerlust)} ist beim nächsten Mal nicht mehr dabei.` : ''}</p>` : ''}
-    <div class="bericht">
-      <div><h4>Beute</h4><ul><li><span>Sold und Beute</span><span>${taler(bericht.taler)}${bericht.blut ? ' ' + blut(bericht.blut) : ''}</span></li>${bericht.beute.map(b => `<li><span>${esc(b)}</span></li>`).join('')}</ul></div>
-      ${bericht.verwundungen.length ? `<div><h4>Verwundungswürfe (2W6${zz.ober === 'kalifat' ? ', Heilkunst +2' : ''})</h4><ul>${bericht.verwundungen.map(v => `<li><span>${esc(v.name)}: ${v.wuerfel.join(' + ')}${v.bonus ? (v.bonus > 0 ? ' + ' : ' − ') + Math.abs(v.bonus) : ''}</span><span>${folgeText(v)}</span></li>`).join('')}</ul></div>` : ''}
-      ${bericht.auftraege?.length ? `<div><h4>Aufträge erfüllt</h4><ul>${bericht.auftraege.map(a => `<li><span>${esc(a.name)}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul></div>` : ''}
-      ${bericht.ruf ? `<div><h4>Ruf</h4><ul><li><span class="mit-zeichen">${rufZeichen(bericht.ruf.stufe, { mitZahl: false })}${esc(titelVon(bericht.ruf.stufe))}, Stufe ${bericht.ruf.stufe}</span><span>+${bericht.rufXp}</span></li>${(bericht.aufstiege || []).map(a => `<li class="ruf-auf"><span>Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}</span><span>${blut(a.blut)}</span></li>`).join('')}</ul><span class="ruf-balken"><i style="width:${bericht.ruf.stufe >= MAX_STUFE ? 100 : Math.round(bericht.ruf.xp / rufBedarf(bericht.ruf.stufe) * 100)}%"></i></span></div>` : ''}
-      ${bericht.xp.length ? `<div><h4>Erfahrung</h4><ul>${bericht.xp.map(x => `<li><span>${esc(x.name)}</span><span>+${x.xp}</span></li>`).join('')}</ul></div>` : ''}
-    </div>
-    <div class="knopf-reihe"><button class="knopf haupt" data-schliessen>Ins Lager</button></div>`;
+  const satz = bericht.sieg ? 'Der Schlamm gehört euch, bis zur nächsten Nacht.' : bericht.remis ? 'Beide Seiten ziehen sich zurück und zählen ihre Toten.' : 'Ihr schleppt die Verwundeten zurück in den Nebel.';
+  // Ältere Berichte (ohne Aufschlüsselung) aus den alten Feldern zusammensetzen
+  const figuren = bericht.figuren?.length ? bericht.figuren : (bericht.xp || []).map(x => { const m = zz?.bande.find(b => b.uid === x.uid); const v = bericht.verwundungen.find(w => w.uid === x.uid); return { id: m?.id, name: x.name, ausr: m?.ausr || {}, xp: x.xp, xpTeile: [], xpVor: (m?.xp || 0) - x.xp, xpNach: m?.xp || 0, stufeVor: m?.stufe || 1, stufe: m?.stufe || 1, von: 0, bis: null, wurf: v ? { wuerfel: v.wuerfel, bonus: v.bonus, folge: v.folge } : null }; });
+  const ruf = bericht.ruf, rufTeile = bericht.rufTeile || (bericht.rufXp ? [['Ruf aus dem Gefecht', bericht.rufXp, 'sieg']] : []);
+  const blutGesamt = (bericht.blut || 0) + (bericht.auftraege || []).reduce((s, a) => s + a.blut, 0) + (bericht.aufstiege || []).reduce((s, a) => s + (a.blut || 0), 0);
+  const viele = figuren.length > 3;
+  d.className = `dialog bt-dialog${viele ? ' viele' : ''}`;
+  d.innerHTML = `<div class="bt">
+    <header class="bt-kopf"><div>
+        <div class="bt-kicker">Akt ${zz?.akt ?? ''} · nach dem Gefecht</div>
+        <h2 class="bt-titel ${bericht.sieg ? 'sieg' : bericht.remis ? 'remis' : 'niederlage'}">${titel}</h2>
+        <div class="zier${bericht.sieg ? '' : ' rot'}"><i></i><b></b><i></i></div>
+        <p class="erzaehlung">${satz}</p></div>
+      <div class="bt-lohn">
+        <span class="bt-gchip taler" title="${esc((bericht.talerTeile || []).map(([t, x]) => `${t}: ${x}`).join(', '))}">${icon('taler')}<b data-zahl="${bericht.taler}">0</b>Taler</span>
+        ${blutGesamt ? `<span class="bt-gchip blut">${icon('blut')}<b data-zahl="${blutGesamt}">0</b>${blutGesamt === 1 ? 'Blutstein' : 'Blutsteine'}</span>` : ''}
+        ${ruf ? `<span class="bt-gchip ruf">${rufZeichen(ruf.stufe, { mitZahl: false })}<b data-zahl="${bericht.rufXp || 0}" data-vor="+">+0</b>Ruf</span>` : ''}
+      </div></header>
+    ${bericht.nochmal ? `<p class="bt-nochmal">Am Endgegner führt kein Weg vorbei. Ihr müsst es noch einmal versuchen.${bericht.gegnerVerlust ? ` Auch er hat Verluste: ${esc(bericht.gegnerVerlust)} ist beim nächsten Mal nicht mehr dabei.` : ''}</p>` : ''}
+    <div class="bt-karten" style="--n:${Math.max(3, figuren.length)}">${figuren.map((f, k) => figurKarte(f, k, zz?.unter)).join('')}</div>
+    <p class="bt-regel">${icon('info')}Wer am Boden lag, würfelt 2W6${zz?.ober === 'kalifat' ? ' (Heilkunst +2)' : ''}: 2–3 gefallen, 4–5 Narbe, 6–8 verwundet, ab 9 steht er wieder auf. Verwundete erholen sich, wenn sie ein Gefecht aussetzen.</p>
+    <div class="bt-unten">
+      <div class="bt-ruf">${ruf ? `<h4>Ruf · ${esc(titelVon(ruf.stufe))}, Stufe ${ruf.stufe}<span>${ruf.stufe >= MAX_STUFE ? 'höchste Stufe' : `noch ${zahl(rufBedarf(ruf.stufe) - ruf.xp)} bis Stufe ${ruf.stufe + 1}`}</span></h4>
+        <div class="bt-stapel">${rufTeile.map(([t, x, a], i) => `<span class="st-${a}" style="flex:${x};--i:${i}" title="${esc(t)}"><b>+${x}</b></span>`).join('')}</div>
+        <ul class="bt-legende">${rufTeile.map(([t, x, a]) => `<li><i class="st-${a}"></i>${esc(t)}<b>+${x}</b></li>`).join('')}${(bericht.aufstiege || []).map(a => `<li class="auf"><i></i>Ruf-Stufe ${a.stufe} erreicht${a.titel ? `: ${esc(a.titel)}` : ''}<b>${icon('blut')} ${a.blut}</b></li>`).join('')}</ul>` : ''}</div>
+      <div class="bt-seite">
+        <h4>Taler</h4><ul class="bt-posten">${(bericht.talerTeile || [['Sold und Beute', bericht.taler]]).map(([t, x]) => `<li><span>${esc(t)}</span><i></i><b>${x}</b></li>`).join('')}</ul>
+        ${(bericht.auftraege || []).map(a => `<div class="bt-auftrag"><small>Auftrag erfüllt</small><b>${esc(a.name)}</b><span>+${a.ruf} Ruf · ${icon('blut')} ${a.blut}</span></div>`).join('')}
+      </div>
+      <div class="bt-fuss"><button class="knopf bt-knopf" data-schliessen>Ins Lager <span>→</span></button></div>
+    </div></div>`;
   d.onclose = () => { d.onclose = null; lagerZeigen(); };
   dialogAuf(d);
+  // Bilder der Figuren und die Bewegung erst, wenn der Dialog steht
+  requestAnimationFrame(() => {
+    d.querySelectorAll('canvas.bt-bild').forEach(c => { const f = figuren[+c.dataset.k]; if (!f?.id) return; const r = c.getBoundingClientRect(); c.width = Math.round(r.width * 2); c.height = Math.round(r.height * 2); portraet(c, f.id, f.ausr || {}, zz?.unter, 'a', true); });
+    hochzaehlen(d);
+    d.classList.add('los');
+    d.scrollTop = 0; // der Knopf unten bekommt den Fokus, der Bericht soll trotzdem oben beginnen
+  });
 }
 
 // ---------- Ende des Feldzugs ----------
 function endeZeigen() {
   const zz = z(), d = $('d-ergebnis'), s = zz.stat;
+  d.className = 'dialog breit';
   const ruf = F.feldzugAbschliessen(ctx.stand.meta, zz);
   d.innerHTML = `<h2 class="ergebnis-titel ${zz.ende.sieg ? 'sieg' : 'niederlage'}">${zz.ende.sieg ? 'Der Riss ist durchquert' : 'Der Feldzug ist vorbei'}</h2>
     <p class="erzaehlung">${zz.ende.sieg ? `${esc(UNTER[zz.unter].name)} hat das Niemandsland durchquert. Was auf der anderen Seite liegt, erzählen sie keinem.` : 'Von der Bande ist niemand mehr übrig, der noch kämpfen könnte. Die Irrlichter tanzen weiter.'}</p>
