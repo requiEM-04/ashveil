@@ -1,8 +1,8 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.9.0';
-import { werteVon } from './regeln.js?v=2.9.0';
-import { zufall } from './hex.js?v=2.9.0';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.9.0';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, ROLLEN_REIHE, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.10.0';
+import { werteVon } from './regeln.js?v=2.10.0';
+import { zufall } from './hex.js?v=2.10.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.10.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
@@ -270,16 +270,18 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
 // teilnehmer: uids der eigenen Figuren im Gefecht. g: das fertige Gefecht.
 export function gefechtAuswerten(z, g) {
   const art = z.knoten?.art || 'gefecht', sieg = g.ende.sieger === 'a', remis = g.ende.sieger === 'unentschieden';
-  const bericht = { sieg, remis, art, taler: 0, blut: 0, verwundungen: [], xp: [], beute: [] };
+  const bericht = { sieg, remis, art, taler: 0, blut: 0, verwundungen: [], xp: [], beute: [], talerTeile: [], figuren: [] };
   // Klein anfangen, mit jedem Gefecht wachsen: ein Sieg reicht etwa für einen neuen Mann oder zwei gute Teile
   let taler = sieg ? 70 + 15 * z.akt : remis ? 45 : 30;
-  if (sieg && art === 'elite') taler += 45;
-  if (sieg && art === 'boss') taler += 90;
-  if (sieg && z.unter === 'recuperatoren') { taler += 30; bericht.beute.push('Plündern: +30 Taler'); }
+  const tt = bericht.talerTeile;
+  if (sieg) tt.push(['Sieg', 70], [`Zulage für Akt ${z.akt}`, 15 * z.akt]); else tt.push([remis ? 'Unentschieden' : 'Sold trotz Niederlage', remis ? 45 : 30]);
+  if (sieg && art === 'elite') { taler += 45; tt.push(['Elite besiegt', 45]); }
+  if (sieg && art === 'boss') { taler += 90; tt.push(['Endgegner besiegt', 90]); }
+  if (sieg && z.unter === 'recuperatoren') { taler += 30; bericht.beute.push('Plündern: +30 Taler'); tt.push(['Plündern', 30]); }
   taler += g.beute.a.taler;
-  if (g.beute.a.taler) bericht.beute.push(`Unterwegs gesammelt: ${g.beute.a.taler} Taler`);
+  if (g.beute.a.taler) { bericht.beute.push(`Unterwegs gesammelt: ${g.beute.a.taler} Taler`); tt.push(['Unterwegs gesammelt', g.beute.a.taler]); }
   let blut = 0;
-  if (g.ende.kristalle?.a) { taler += g.ende.kristalle.a * KISTE; bericht.beute.push(`Geborgen: ${g.ende.kristalle.a} Kisten, ${g.ende.kristalle.a * KISTE} Taler`); }
+  if (g.ende.kristalle?.a) { taler += g.ende.kristalle.a * KISTE; bericht.beute.push(`Geborgen: ${g.ende.kristalle.a} Kisten, ${g.ende.kristalle.a * KISTE} Taler`); tt.push([`${g.ende.kristalle.a} ${g.ende.kristalle.a === 1 ? 'Kiste' : 'Kisten'} geborgen`, g.ende.kristalle.a * KISTE]); }
   if (sieg && art === 'elite') blut += 1;
   if (sieg && art === 'boss') blut += 3;
   if (sieg && z.unter === 'lilith') { blut += 1; bericht.beute.push('Rachedurst: +1 Blutstein'); }
@@ -289,6 +291,14 @@ export function gefechtAuswerten(z, g) {
     const m = z.bande.find(x => x.uid === f.uid); if (!m) continue;
     m.kaempfe++;
     let xp = (f.nieder ? 0 : 1) + f.stat.nieder + (sieg ? 1 : 0) + (f.kristalle ? 1 : 0);
+    // Für den Bericht: woher die Erfahrung kommt, und wo die Figur auf dem Weg zur nächsten Stufe steht
+    const xpTeile = [];
+    if (!f.nieder) xpTeile.push(['Bis zum Ende gestanden', 1]);
+    if (f.stat.nieder) xpTeile.push([`${f.stat.nieder} niedergestreckt`, f.stat.nieder]);
+    if (sieg) xpTeile.push(['Sieg', 1]);
+    if (f.kristalle) xpTeile.push(['Kiste geborgen', 1]);
+    const fig = { uid: m.uid, id: m.id, name: m.name, ausr: { ...m.ausr }, xp, xpTeile, xpVor: m.xp, stufeVor: m.stufe, wurf: null };
+    bericht.figuren.push(fig);
     m.nieder += f.stat.nieder; z.stat.nieder += f.stat.nieder;
     if (f.nieder) {
       const bonus = (z.ober === 'kalifat' ? 2 : 0) - (f.keinAufstehen ? 2 : 0);
@@ -302,6 +312,7 @@ export function gefechtAuswerten(z, g) {
       } else if (s <= 8) { m.verwundet = 1; folge = 'verwundet'; }
       else folge = 'heil';
       bericht.verwundungen.push({ uid: m.uid, name: m.name, wuerfel: [a, b], bonus, folge });
+      fig.wurf = { wuerfel: [a, b], bonus, folge };
       if (folge === 'tot') {
         for (const it of Object.values(m.ausr)) if (!AUSRUESTUNG[it]?.fest) z.truhe.push(it);
         z.bande = z.bande.filter(x => x !== m); z.stat.gefallen++;
@@ -310,6 +321,7 @@ export function gefechtAuswerten(z, g) {
     }
     m.xp += xp; bericht.xp.push({ uid: m.uid, name: m.name, xp });
     aufstiegPruefen(z, m);
+    Object.assign(fig, { xpNach: m.xp, stufe: m.stufe, von: m.stufe > 1 ? ERFAHRUNG[m.stufe - 2] : 0, bis: ERFAHRUNG[m.stufe - 1] ?? null });
   }
   // Wer diesmal nicht dabei war, erholt sich
   const dabei = new Set(g.figuren.filter(x => x.team === 'a').map(f => f.uid));
@@ -319,6 +331,7 @@ export function gefechtAuswerten(z, g) {
   z.serie = sieg ? (z.serie || 0) + 1 : 0;
   if (!z.auftraege) z.auftraege = auftraegeNeu(z);
   bericht.auftraege = auftraegePruefen(z, g);
+  bericht.rufTeile = [...rufTeile(g, art), ...bericht.auftraege.map(a => [`Auftrag: ${a.name}`, a.ruf, 'auftrag'])];
   bericht.rufXp = rufFuerGefecht(g, art) + bericht.auftraege.reduce((s, a) => s + a.ruf, 0);
   // Gegen den Endgegner muss man gewinnen
   if (art === 'boss' && !sieg) {

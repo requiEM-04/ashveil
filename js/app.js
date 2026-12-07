@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.9.0';
-import * as server from './server.js?v=2.9.0';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.9.0';
-import { UNTER } from './welt.js?v=2.9.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.9.0';
-import { laden, Speicher } from './speicher.js?v=2.9.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.9.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.9.0';
-import * as Lager from './lager.js?v=2.9.0';
-import * as Kampf from './kampfui.js?v=2.9.0';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.9.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.9.0';
-import { spaeter } from './hintergrund.js?v=2.9.0';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.9.0';
-import { regelnZeigen } from './regelbuch.js?v=2.9.0';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.9.0';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.9.0';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.9.0';
+import { VERSION } from './config.js?v=2.10.0';
+import * as server from './server.js?v=2.10.0';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.10.0';
+import { UNTER } from './welt.js?v=2.10.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.10.0';
+import { laden, Speicher } from './speicher.js?v=2.10.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.10.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.10.0';
+import * as Lager from './lager.js?v=2.10.0';
+import * as Kampf from './kampfui.js?v=2.10.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.10.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.10.0';
+import { spaeter } from './hintergrund.js?v=2.10.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.10.0';
+import { regelnZeigen } from './regelbuch.js?v=2.10.0';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.10.0';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.10.0';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.10.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,11 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.10.0', datum: '07.12.2026', punkte: [
+    ['Bericht als Tafel der Bande', 'Nach dem Gefecht bekommt jede Figur ihre eigene Karte: Bild, Erfahrung mit Balken bis zur nächsten Stufe, und wer am Boden lag, zeigt seine zwei Würfel, die Summe auf der Skala und einen Stempel wie Verwundet oder Narbe.'],
+    ['Woher jede Zahl kommt', 'Ruf steht als farbiger Balken da, aufgeteilt nach Sieg, niedergestreckten Gegnern, Punkten und Aufträgen. Taler sind als Posten aufgelistet, Erfahrung nach ihren Gründen, und die Würfelregel für Verwundungen steht gleich darunter.'],
+    ['Blutstein als eigener Moment', 'Ein neuer Blutstein erscheint groß und frei als glühender Kristall, mit Herkunft und Vorrat. Beim Nehmen fliegt er oben in deinen Vorrat.'],
+  ] },
   { version: '2.9.0', datum: '07.12.2026', punkte: [
     ['Zauber in Schichten', 'Fähigkeiten sehen jetzt nach echter Magie aus: Unter dem Wirkenden dreht sich ein Runenkreis, die Hand lädt sich auf, dann folgt der Zauber selbst. Der Schwefelstrahl brennt sich als Strahl ins Feld und reißt dort eine Feuersäule auf, Reizgas fliegt als Geschoss und platzt zur Giftfontäne, der Schwarze Atem legt eine Geisteraura mit Schädel um den Wirkenden, die Brandgranate wird zur Feuersäule mit Druckwelle.'],
     ['Blut, Segen und Donner', 'Blutschuld trifft als Blutgeschoss, Blut spritzt aus dem Opfer und fließt als Strom zum geheilten Verbündeten. Segen steigt als Lichtsäule auf und lässt Verbündete in der Nähe leuchten, die Donnerpredigt rollt als Schockwelle übers Feld, die Mauer aus Glauben legt eine goldene Aura um den Wirkenden, Heilungen steigen als Licht auf.'],

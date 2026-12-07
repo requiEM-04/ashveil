@@ -1,7 +1,7 @@
 // Ruf und Aufträge: Hier gibt es die Blutsteine.
 // Ruf ist der Fortschritt im Profil über alle Feldzüge hinweg: jede Stufe bringt Blutsteine, jede fünfte ist ein Meilenstein mit Titel.
 // Aufträge gelten für einen Akt im Feldzug; wer sie erfüllt, bekommt Blutsteine und Ruf.
-import { zufall } from './hex.js?v=2.9.0';
+import { zufall } from './hex.js?v=2.10.0';
 
 // ---------- Ruf ----------
 export const TITEL = {
@@ -37,15 +37,18 @@ export function rufGeben(meta, z, xp) {
   return aufstiege;
 }
 // Ruf für ein Gefecht
-export function rufFuerGefecht(g, art) {
+// Ruf für ein Gefecht, aufgeschlüsselt: [Text, Ruf, Art]
+export function rufTeile(g, art) {
   const sieg = g.ende.sieger === 'a', remis = g.ende.sieger === 'unentschieden';
-  let xp = sieg ? 40 : remis ? 22 : 14;
-  xp += (g.punkte?.a || 0) * 2;
-  xp += g.figuren.filter(f => f.team === 'b' && f.nieder).length * 3;
-  if (sieg && art === 'elite') xp += 20;
-  if (sieg && art === 'boss') xp += 40;
-  return xp;
+  const t = [[sieg ? 'Sieg' : remis ? 'Unentschieden' : 'Niederlage', sieg ? 40 : remis ? 22 : 14, 'sieg']];
+  const p = g.punkte?.a || 0, n = g.figuren.filter(f => f.team === 'b' && f.nieder).length;
+  if (n) t.push([`${n} ${n === 1 ? 'Gegner' : 'Gegner'} niedergestreckt`, n * 3, 'nieder']);
+  if (p) t.push([`${p} ${p === 1 ? 'Punkt' : 'Punkte'} auf dem Feld`, p * 2, 'punkte']);
+  if (sieg && art === 'elite') t.push(['Elite besiegt', 20, 'elite']);
+  if (sieg && art === 'boss') t.push(['Endgegner besiegt', 40, 'elite']);
+  return t;
 }
+export function rufFuerGefecht(g, art) { return rufTeile(g, art).reduce((s, x) => s + x[1], 0); }
 export const RUF_FELDZUG = { sieg: 150, ende: 40 };
 
 // ---------- Aufträge ----------
