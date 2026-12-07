@@ -1,0 +1,67 @@
+// Einstieg: erst das Hauptmenü, „Feldzug beginnen“ startet das Testgelände.
+// Mit ?ohnefang (automatische Prüfungen) oder ?direkt geht es gleich ins Spiel.
+const P = new URLSearchParams(location.search);
+const $ = s => document.querySelector(s);
+const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik';
+const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
+const spiel = () => import('./start.js?v=n0.2');
+
+// Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
+const VORAUS = [
+  '../../vendor/gpu/drei-gpu.js?v=r187', '../../vendor/gpu/rapier.js?v=0.21.0',
+  '../../modelle/schmal/koerper/mann.glb', '../../modelle/schmal/kleidung/mann/hemd_m.glb', '../../modelle/schmal/kleidung/mann/hose_m.glb', '../../modelle/schmal/kleidung/mann/stiefel_m.glb',
+  '../../modelle/clips/angriffe_clips.glb', '../../modelle/clips/zauber_clips.glb', '../../modelle/clips/fernkampf_clips.glb', '../../modelle/clips/nahkampf_clips.glb',
+  '../../modelle/waffen/schwert.glb', '../../modelle/waffen/dampfhammer.glb', '../../modelle/waffen/pistole.glb', '../../modelle/waffen/muskete.glb', '../../modelle/waffen/zauberbuch.glb',
+];
+function vorausLaden() {
+  for (const u of VORAUS) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = new URL(u, import.meta.url).href; document.head.appendChild(l); }
+}
+
+if (P.has('ohnefang') || P.has('direkt')) spiel();
+else menue();
+
+async function menue() {
+  const laden = $('#laden'), hm = $('#hauptmenue');
+  laden.hidden = true;
+  hm.hidden = false;
+  const zumSpiel = () => { hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
+  let M;
+  try { M = await import('../menue/menue.js?v=n0.2'); }
+  catch (e) { console.error(e); zumSpiel(); return; }
+
+  // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
+  const ruhigGemerkt = lies(RUHIG);
+  if (ruhigGemerkt) M.ruhigSetzen(ruhigGemerkt === 'an');
+
+  // Noch nicht da: kurz zucken und einen Hinweis zeigen
+  const bald = $('#hauptmenue .bald');
+  let baldUhr = 0;
+  for (const p of document.querySelectorAll('#hauptmenue .punkt[data-bald]')) p.addEventListener('click', () => {
+    p.classList.remove('zuckt'); void p.offsetWidth; p.classList.add('zuckt');
+    bald.textContent = p.textContent.trim() + ' kommt später';
+    bald.classList.add('an'); clearTimeout(baldUhr); baldUhr = setTimeout(() => bald.classList.remove('an'), 1800);
+  });
+
+  // Einstellungen: Grafikstufe (gilt im Spiel) und Bewegung (Ruhig)
+  const tafel = $('#hauptmenue .einstellungen');
+  const zeigen = () => {
+    const g = lies(GRAFIK) || 'mittel', r = M.ruhigIst() ? 'an' : 'aus';
+    for (const b of tafel.querySelectorAll('[data-wahl="grafik"] button')) b.classList.toggle('an', b.dataset.wert === g);
+    for (const b of tafel.querySelectorAll('[data-wahl="ruhig"] button')) b.classList.toggle('an', b.dataset.wert === r);
+  };
+  const offen = an => { tafel.hidden = !an; document.body.classList.toggle('einstellungen-offen', an); if (an) { zeigen(); tafel.querySelector('button.an, button')?.focus(); } };
+  $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => offen(true));
+  tafel.querySelector('.zurueck').addEventListener('click', () => offen(false));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !tafel.hidden) offen(false); });
+  tafel.addEventListener('click', e => {
+    const b = e.target.closest('.wahl button'); if (!b) return;
+    const art = b.parentElement.dataset.wahl;
+    if (art === 'grafik') schreib(GRAFIK, b.dataset.wert);
+    else { schreib(RUHIG, b.dataset.wert); M.ruhigSetzen(b.dataset.wert === 'an'); }
+    zeigen();
+  });
+
+  await M.menueStarten({ los: () => { M.menueBeenden(); zumSpiel(); } });
+  setTimeout(vorausLaden, 4000);
+}

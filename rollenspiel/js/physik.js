@@ -46,6 +46,7 @@ export class Kapsel {
     this.cc = cc;
     this.amBoden = false;
     this.fang = true;
+    this.waende = [];
   }
 
   // Fängt die Figur am Boden (Treppen abwärts, Hügelkuppen). Beim Springen aus.
@@ -56,19 +57,95 @@ export class Kapsel {
   }
 
   // Wunschbewegung (Meter für diesen Schritt) gegen das Gelände prüfen und ausführen. Gibt die echte Bewegung zurück.
-  bewegen(d) {
-    this.cc.computeColliderMovement(this.collider, d);
+  // ohne: Collider, der nicht zählt (die Plattform, die die Figur gerade trägt); minY: Füße nicht tiefer als hier.
+  bewegen(d, ohne = null, minY = null, dt = 1 / 120) {
+    this.cc.computeColliderMovement(this.collider, d, undefined, undefined, ohne ? (c => c.handle !== ohne.handle) : undefined);
     const m = this.cc.computedMovement();
     const p = this.koerper.translation();
-    this.koerper.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
-    this.amBoden = this.cc.computedGrounded();
-    // Worauf steht die Figur? (für fahrende Plattformen)
-    this.untergrund = null;
+    let mm = { x: m.x, y: m.y, z: m.z };
+    // Stufen: aufgehalten, obwohl am Boden? Dann hoch, vor und wieder hinunter tasten (Treppen, Kanten bis 42 cm)
+    let gestiegen = false;
+    if (this.fang && d.y <= 0.001) { const st = this.stufe(p, d, mm, ohne); if (st) { mm = st; gestiegen = true; } }
+    // Nach einer Stufe kurz auf der neuen Höhe halten, bis die Kapsel ganz über der Stufe steht (sonst rutscht sie an der Kante zurück)
+    if (gestiegen) this.halt = { y: p.y - this.mitte + mm.y, t: 0.14 };
+    if (this.halt) {
+      this.halt.t -= dt;
+      if (!this.fang || this.halt.t <= 0) this.halt = null;
+      else if (!gestiegen) { minY = minY == null ? this.halt.y : Math.max(minY, this.halt.y); gestiegen = true; }
+    }
+    if (minY != null && p.y - this.mitte + mm.y < minY) mm.y = minY - (p.y - this.mitte);
+    this.koerper.setNextKinematicTranslation({ x: p.x + mm.x, y: p.y + mm.y, z: p.z + mm.z });
+    this.amBoden = this.cc.computedGrounded() || gestiegen;
+    // Wände, an die die Figur stößt (waagrechte Normalen, zeigen von der Wand zur Figur)
+    this.waende = [];
     for (let i = 0; i < this.cc.numComputedCollisions(); i++) {
       const c = this.cc.computedCollision(i);
-      if (c && c.collider && c.normal1.y > 0.6) this.untergrund = c.collider.handle;
+      if (!c) continue;
+      const n = c.normal1;
+      if (Math.abs(n.y) < 0.7) { const l = Math.hypot(n.x, n.z); if (l > 0.01) this.waende.push({ x: n.x / l, z: n.z / l }); }
     }
-    return m;
+    return mm;
+  }
+
+  // Eigenes Stufensteigen über Formabtastung (das eingebaute Autostep greift bei hoher Bildrate nicht zuverlässig)
+  stufe(p, d, m, ohne) {
+    const dh = Math.hypot(d.x, d.z), mh = Math.hypot(m.x, m.z);
+    if (dh < 1e-4 || mh > dh * 0.8) return null;
+    const rx = d.x / dh, rz = d.z / dh;
+    const H = 0.42, vor = Math.max(dh, this.radius * 0.8);   // weit genug tasten, dass die Füße auf der Stufe landen
+    this.form ||= new R.Capsule(this.halb, this.radius);
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const ohneH = ohne ? ohne.handle : -1;
+    const filt = c => c.handle !== this.collider.handle && c.handle !== ohneH;
+    const tasten = (a, r, max) => {
+      const h = this.welt.castShape(a, rot, r, this.form, 0.002, max, false, undefined, undefined, this.collider, undefined, filt);
+      return h ? { t: h.time_of_impact ?? h.timeOfImpact, n: h.normal1 } : null;
+    };
+    const hoch = tasten(p, { x: 0, y: 1, z: 0 }, H);
+    const auf = hoch ? hoch.t - 0.01 : H;
+    if (auf < 0.12) return null;
+    const a1 = { x: p.x, y: p.y + auf, z: p.z };
+    const weiter = tasten(a1, { x: rx, y: 0, z: rz }, vor);
+    if (weiter && weiter.t < vor * 0.9) return null;           // auch oben versperrt: eine Wand
+    const a2 = { x: a1.x + rx * vor, y: a1.y, z: a1.z + rz * vor };
+    const runter = tasten(a2, { x: 0, y: -1, z: 0 }, auf + 0.05);
+    if (!runter) return null;
+    const steigen = auf - runter.t;
+    if (steigen < 0.02 || steigen > H) return null;
+    if (Math.abs(runter.n.y) < 0.6) return null;                // Landefläche zu steil
+    return { x: rx * dh, y: steigen + 0.005, z: rz * dh };      // nur so weit vor, wie gewollt
+  }
+
+  // Kante zum Hochziehen: Wand vor der Figur, oben frei, Oberkante 0,45 bis 2,1 m über den Füßen? Gibt den Versatz zurück.
+  kante(rx, rz) {
+    this.form ||= new R.Capsule(this.halb, this.radius);
+    const p = this.koerper.translation();
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const filt = c => c.handle !== this.collider.handle;
+    const tasten = (a, r, max) => {
+      const h = this.welt.castShape(a, rot, r, this.form, 0.002, max, false, undefined, undefined, this.collider, undefined, filt);
+      return h ? { t: h.time_of_impact ?? h.timeOfImpact, n: h.normal1 } : null;
+    };
+    const vor = this.radius + 0.35;
+    const wand = tasten(p, { x: rx, y: 0, z: rz }, vor);
+    if (!wand) return null;                                     // keine Wand vor der Figur
+    const hoch = tasten(p, { x: 0, y: 1, z: 0 }, 2.2);
+    const auf = hoch ? hoch.t - 0.02 : 2.2;
+    const a1 = { x: p.x, y: p.y + auf, z: p.z };
+    const weiter = tasten(a1, { x: rx, y: 0, z: rz }, vor);
+    if (weiter && weiter.t < vor * 0.9) return null;           // oben auch zu
+    const a2 = { x: a1.x + rx * vor, y: a1.y, z: a1.z + rz * vor };
+    const runter = tasten(a2, { x: 0, y: -1, z: 0 }, auf + 0.2);
+    if (!runter) return null;
+    const steigen = auf - runter.t;
+    if (steigen < 0.45 || steigen > 2.1 || Math.abs(runter.n.y) < 0.7) return null;
+    return { x: rx * vor, y: steigen + 0.03, z: rz * vor };
+  }
+
+  // Direkt verschieben, ohne Prüfung (für das Hochziehen, der Weg ist vorher abgetastet)
+  schieben(d) {
+    const p = this.koerper.translation();
+    this.koerper.setNextKinematicTranslation({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });
   }
 
   setzen(p) {
@@ -86,7 +163,7 @@ export class Kapsel {
 // Fahrende Plattform: kinematischer Quader, pendelt zwischen a und b (Dauer einer Strecke in s, kurze Pause an den Enden)
 export class Plattform {
   constructor(welt, a, b, halb, dauer = 4) {
-    this.a = a; this.b = b; this.dauer = dauer; this.t = 0;
+    this.a = a; this.b = b; this.dauer = dauer; this.t = 0; this.halb = halb;
     this.koerper = welt.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(a.x, a.y, a.z));
     this.collider = welt.createCollider(R.ColliderDesc.cuboid(halb.x, halb.y, halb.z).setFriction(1), this.koerper);
     this.p = { x: a.x, y: a.y, z: a.z };

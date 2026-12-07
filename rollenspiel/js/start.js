@@ -1,16 +1,23 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.1';
-import { physikStart, Kapsel } from './physik.js?v=n0.1';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.1';
-import { Eingabe } from './eingabe.js?v=n0.1';
-import { Verfolger } from './kamera.js?v=n0.1';
-import { Held } from './held.js?v=n0.1';
-import { Steuerung } from './steuerung.js?v=n0.1';
-import { Pruefstand } from './pruefstand.js?v=n0.1';
-import { Regler } from './regler.js?v=n0.1';
-import { W } from './werte.js?v=n0.1';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.2';
+import { physikStart, Kapsel } from './physik.js?v=n0.2';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.2';
+import { Eingabe } from './eingabe.js?v=n0.2';
+import { Verfolger } from './kamera.js?v=n0.2';
+import { Held } from './held.js?v=n0.2';
+import { Steuerung } from './steuerung.js?v=n0.2';
+import { Pruefstand } from './pruefstand.js?v=n0.2';
+import { Regler } from './regler.js?v=n0.2';
+import { W } from './werte.js?v=n0.2';
+import { Staub } from './staub.js?v=n0.2';
+import { Parkour } from './parkour.js?v=n0.2';
+import { Effekte } from './kampf/effekte.js?v=n0.2';
+import { Puppen } from './kampf/puppen.js?v=n0.2';
+import { Zahlen } from './kampf/zahlen.js?v=n0.2';
+import { Waffen } from './kampf/waffen.js?v=n0.2';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.2';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -41,7 +48,9 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  const { plattformen } = gelaendeBauen(grafik.szene, welt);
+  const { plattformen, parkour, puppen: puppenPlaetze } = gelaendeBauen(grafik.szene, welt);
+  const puppen = new Puppen(grafik.szene, welt);
+  for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
 
   fortschritt(0.45, 'Figur …');
   const loader = new T.GLTFLoader();
@@ -56,6 +65,16 @@ async function start() {
   const kam = new Verfolger(grafik.kamera, welt, kapsel.collider);
   kam.gier = START_BLICK;
   const pruef = new Pruefstand($('#messwerte'));
+  const staub = new Staub(grafik.szene);
+  const lauf = new Parkour(parkour, $('#parkour'));
+  fortschritt(0.6, 'Waffen …');
+  const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
+  const zahlen = new Zahlen(grafik.kamera);
+  const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, puppen, zahlen });
+  await waffen.laden_(loader);
+  const anzeige = new Kampfanzeige();
+  // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, zahlen, eingabe };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -63,7 +82,7 @@ async function start() {
   steuerung.nachher();
   held.huelle.position.copy(steuerung.fuss);
   held.huelle.rotation.y = steuerung.blick;
-  held.bild(0.016, { tempo: 0, amBoden: true, dreh: 0, steigt: false });
+  held.bild(0.016, { tempo: 0, amBoden: true, steigt: false });
   kam.folgen(0.016, steuerung.fuss, true);
   grafik.sonneFolgen(steuerung.fuss);
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
@@ -81,6 +100,8 @@ async function start() {
   let eigeneStufe = eigen;
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
   $('#los').onclick = () => eingabe.fangen();
+  // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben)
+  $('#zumMenue').onclick = () => { const q = new URLSearchParams(location.search); q.delete('direkt'); q.delete('ohnefang'); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
   $('#pause').addEventListener('click', e => { if (e.target === $('#pause')) eingabe.fangen(); });
   // Regler-Tafel: Tab öffnet sie (Maus wird frei), Tab oder Klick ins Bild spielt weiter
@@ -104,26 +125,50 @@ async function start() {
     const jetzt = performance.now();
     const dtEcht = Math.max(0.0001, (jetzt - vorher) / 1000);
     vorher = jetzt;
-    const dt = Math.min(dtEcht, 0.05);
+    // Automatische Prüfungen (nur mit ?ohnefang): Spielzeit mitzählen; mit festDt läuft je Aufruf genau ein Bild (für Filme)
+    const tg = window.__tg;
+    if (tg && tg.festDt) { if (!(tg.schritte > 0)) return; tg.schritte--; }
+    const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.05);
+    if (tg) tg.zeit = (tg.zeit || 0) + dt;
 
     if (eingabe.gefangen) {
       kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
-      if (eingabe.neu('KeyR')) { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+      // R: zum letzten Kontrollpunkt des Parkours, sonst zum Start
+      if (eingabe.neu('KeyR')) {
+        const kp = lauf.zurueckPunkt();
+        if (kp) { steuerung.zurueck(kp.p, kp.blick); kam.gier = kp.blick - Math.PI; kam.nick = -0.18; }
+        else { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+      }
       if (eingabe.neu('F3')) pruef.umschalten();
     }
     for (const pl of plattformen) { pl.bild(dt); pl.netz.position.set(pl.p.x, pl.p.y, pl.p.z); }
+    // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für dieses Bild
+    waffen.bild(dt, eingabe.gefangen ? eingabe : LEER);
+    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;   // Treffer-Stopp: Figur und Puppen halten kurz an
     const tempo = steuerung.bild(dt, eingabe.gefangen ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
     welt.step();
     steuerung.nachher();
     if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
 
+    // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
+    const dy = steuerung.fuss.y - held.huelle.position.y;
     held.huelle.position.copy(steuerung.fuss);
+    if (steuerung.amBoden && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
     held.huelle.rotation.y = steuerung.blick;
-    held.bild(dt, { tempo, amBoden: steuerung.amBoden, dreh: steuerung.dreh, steigt: steuerung.vy > 0 });
+    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo,
+      grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
+    lauf.bild(dt, steuerung.fuss);
+    if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
+    if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
+    staub.bild(dt);
+    puppen.bild(dtTreffer);
+    effekte.bild(dt);
     kam.folgen(dt, steuerung.fuss);
     grafik.sonneFolgen(steuerung.fuss);
     grafik.bild();
+    zahlen.bild(dt, innerWidth, innerHeight);
+    anzeige.bild(waffen.stand(), kam.zielIst > 0.5);
 
     pruef.bild(dtEcht, {
       technik: grafik.backend, stufe: grafik.stufe,
@@ -148,7 +193,7 @@ async function start() {
   });
 }
 
-const LEER = { taste: () => false, neu: () => false };
+const LEER = { taste: () => false, neu: () => false, los: () => false };
 
 start().catch(fehler);
 export { STUFEN };

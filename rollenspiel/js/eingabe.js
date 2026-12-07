@@ -5,17 +5,28 @@ export class Eingabe {
     this.canvas = canvas;
     this.unten = new Set();
     this.gedrueckt = new Set();   // in diesem Bild neu gedrückt
+    this.losgelassen = new Set(); // in diesem Bild losgelassen
     this.dx = 0; this.dy = 0; this.rad = 0;
     this.gefangen = false;
     this.beiFang = null;
 
+    // Gehaltene Tasten immer merken (auch Umschalt, das schon vor dem Fangen gedrückt war), neu gedrückt nur im Spiel
     addEventListener('keydown', e => {
-      if (!this.gefangen) return;
-      if (['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
-      if (!this.unten.has(e.code)) this.gedrueckt.add(e.code);
+      if (this.gefangen && ['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
+      if (e.repeat && this.unten.has(e.code)) return;
+      if (this.gefangen && !this.unten.has(e.code)) this.gedrueckt.add(e.code);
       this.unten.add(e.code);
     });
-    addEventListener('keyup', e => this.unten.delete(e.code));
+    addEventListener('keyup', e => { if (this.unten.delete(e.code)) this.losgelassen.add(e.code); });
+    // Maustasten heißen Maus0 (links) und Maus2 (rechts); im Spiel kein Kontextmenü
+    addEventListener('mousedown', e => {
+      if (!this.gefangen) return;
+      const c = 'Maus' + e.button;
+      if (!this.unten.has(c)) this.gedrueckt.add(c);
+      this.unten.add(c);
+    });
+    addEventListener('mouseup', e => { const c = 'Maus' + e.button; if (this.unten.delete(c)) this.losgelassen.add(c); });
+    addEventListener('contextmenu', e => { if (this.gefangen) e.preventDefault(); });
     addEventListener('blur', () => this.unten.clear());
     addEventListener('mousemove', e => {
       if (!this.gefangen) return;
@@ -25,6 +36,7 @@ export class Eingabe {
     document.addEventListener('pointerlockchange', () => {
       this.gefangen = document.pointerLockElement === this.canvas;
       if (!this.gefangen) this.unten.clear();
+      else this.unten.delete('Escape');
       document.body.classList.toggle('gefangen', this.gefangen);
       this.beiFang?.(this.gefangen);
     });
@@ -42,7 +54,8 @@ export class Eingabe {
 
   taste(code) { return this.unten.has(code); }
   neu(code) { return this.gedrueckt.has(code); }
+  los(code) { return this.losgelassen.has(code); }
 
   // Am Ende jedes Bildes: Mausweg und neue Tasten zurücksetzen
-  ende() { this.dx = 0; this.dy = 0; this.rad = 0; this.gedrueckt.clear(); }
+  ende() { this.dx = 0; this.dy = 0; this.rad = 0; this.gedrueckt.clear(); this.losgelassen.clear(); }
 }

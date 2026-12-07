@@ -4,16 +4,17 @@ export const STANDARD = {
   gehen: 1.7,            // m/s mit C
   laufen: 4.4,           // m/s normal
   rennen: 7.0,           // m/s mit Umschalt
-  beschleunigung: 28,    // m/s² am Boden
-  bremsen: 34,           // m/s² am Boden ohne Eingabe
-  luftkontrolle: 0.35,   // Anteil der Beschleunigung in der Luft
-  drehen: 13,            // wie schnell sich die Figur zur Laufrichtung dreht
-  sprunghoehe: 1.2,      // m bei gehaltener Leertaste
-  kurzsprung: 0.45,      // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
-  schwerkraft: 26,       // m/s² beim Steigen
-  fallfaktor: 1.55,      // so viel stärker zieht es beim Fallen
+  beschleunigung: 22,    // m/s² am Boden (etwas Masse beim Anlaufen)
+  bremsen: 26,           // m/s² am Boden ohne Eingabe
+  luftkontrolle: 0.5,    // Anteil der Beschleunigung in der Luft
+  drehen: 10,            // wie schnell sich die Figur zur Laufrichtung dreht
+  sprunghoehe: 1.8,      // m bei gehaltener Leertaste
+  doppelsprung: 1.5,     // m, zweiter Sprung in der Luft (0 = aus)
+  kurzsprung: 0.6,       // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
+  schwerkraft: 17,       // m/s² beim Steigen
+  fallfaktor: 1.3,       // so viel stärker zieht es beim Fallen
   maxfall: 34,           // m/s
-  kojote: 0.12,          // s: Springen geht kurz nach dem Verlassen einer Kante noch
+  kojote: 0.14,          // s: Springen geht kurz nach dem Verlassen einer Kante noch
   puffer: 0.14,          // s: zu früh gedrückt zählt noch
   kamAbstand: 3.6,
   kamHoehe: 1.55,
@@ -21,16 +22,23 @@ export const STANDARD = {
   sichtfeld: 64,
   maus: 1.0,
   mausYUmkehren: false,
-  breite: 0.88,          // Figurenbreite (bis die schlankere Statur aus Blender kommt)
+  breite: 1.0,           // Figurenbreite (die schlanke Statur aus Blender ist jetzt da)
 };
 
 const SCHLUESSEL = 'ashveil.werte';
+// Stand der Standardwerte: ändern sie sich (neuer Sprung), gelten gespeicherte Bewegungswerte nicht mehr, Kamera und Maus bleiben
+const STAND = 2;
+const BLEIBEN = ['kamAbstand', 'kamHoehe', 'kamSchulter', 'sichtfeld', 'maus', 'mausYUmkehren'];
 export const W = { ...STANDARD };
-try { Object.assign(W, JSON.parse(localStorage.getItem(SCHLUESSEL) || '{}')); } catch (e) { /* ohne Speicher */ }
+try {
+  const alt = JSON.parse(localStorage.getItem(SCHLUESSEL) || '{}');
+  if (alt._stand === STAND) Object.assign(W, alt);
+  else for (const k of BLEIBEN) if (k in alt) W[k] = alt[k];
+} catch (e) { /* ohne Speicher */ }
 for (const k of Object.keys(W)) if (!(k in STANDARD)) delete W[k];
 
 export function speichern() {
-  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(W)); } catch (e) { /* ohne Speicher */ }
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...W, _stand: STAND })); } catch (e) { /* ohne Speicher */ }
 }
 export function zuruecksetzen() {
   Object.assign(W, STANDARD);
