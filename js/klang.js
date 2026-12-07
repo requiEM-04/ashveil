@@ -200,5 +200,24 @@ export function donner() {
   rausch({ filter: 'lowpass', f0: 400, f1: 120, dauer: 0.9, a: 0.4, an: 0.2, nach: 0.35 });
 }
 
+// Stufenaufstieg: ein Wusch (Luft zieht hoch), darauf ein Glockenschlag mit Obertönen und leisem Nachhall.
+// klein = kürzer und leiser (Wahl im Lager, Ruf-Stufe)
+export function aufstieg({ klein = false } = {}) {
+  if (!bereit()) return;
+  const k = klein ? 0.6 : 1;
+  rausch({ f0: 280, f1: 2600, q: 1.6, dauer: 0.42, a: 0.28 * k, an: 0.32 });
+  rausch({ filter: 'highpass', f0: 3000, f1: 6000, dauer: 0.3, a: 0.07 * k, an: 0.25 });
+  // Glocke: Grundton, kleine Terz darüber als Schwebung, dazu die typischen unharmonischen Teiltöne
+  const g = klein ? 784 : 659, t0 = 0.38, lang = klein ? 1.6 : 2.8;
+  for (const [f, a, d] of [[1, 0.2, 1], [2, 0.09, 0.7], [2.4, 0.06, 0.55], [3, 0.05, 0.45], [4.2, 0.03, 0.3], [0.5, 0.1, 1.1]]) ton({ f0: g * f, dauer: lang * d, a: a * k, an: 0.003, nach: t0 });
+  ton({ f0: g * 1.002, dauer: lang * 0.9, a: 0.1 * k, an: 0.003, nach: t0 });
+  rausch({ filter: 'highpass', f0: 7000, dauer: 0.08, a: 0.12 * k, an: 0.001, nach: t0 });
+}
+// Erfahrung füllt sich: leises, steigendes Rieseln
+export function fuellen(dauer = 0.9) {
+  if (!bereit()) return;
+  rausch({ f0: 900, f1: 2400, q: 4, dauer, a: 0.05, an: dauer * 0.6 });
+}
+
 // Probe beim Verstellen der Lautstärke
 export function probe() { hieb({ waffe: 'saebel' }); }

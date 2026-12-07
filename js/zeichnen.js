@@ -1486,6 +1486,7 @@ export class Vitrine {
       if (fb !== b || fx) this.kam.setViewOffset(fb, h, -fx, 0, b, h); else this.kam.clearViewOffset();
       this.kam.updateProjectionMatrix();
     }
+    this.vorRender?.(dt);
     this.r.render(this.szene, this.kam);
   }
 }
