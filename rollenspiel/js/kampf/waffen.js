@@ -12,11 +12,13 @@ const HALTEN = 0.22;   // so lange gedrückt = schwerer Angriff oder Aufladen
 const STOPP = 0.08;    // Tempo während des Treffer-Stopps
 
 export const WAFFEN = [
+  // Nahkampf-Clips aus Blender (Schwert_Hieb, Hammer_Schlag): beide beginnen und enden in der Garde, die als Haltung oben liegt.
+  // lauf: Anteil der Haltung beim Laufen (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen)
   { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', farbe: '#ffe2b0', klinge: [0.35, 0.88],
-    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' },
-    hinweis: 'Linke Maus: Hieb, mehrmals: Folge · halten: Doppelschnitt' },
+    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Hieb', zeit: 0, lauf: 0 },
+    hinweis: 'Linke Maus: Hieb, mehrmals: Folge · halten: aufladen, starker Hieb' },
   { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', farbe: '#ffb070', klinge: [0.55, 0.8],
-    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' },
+    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Schlag', zeit: 0, lauf: 1 },
     hinweis: 'Linke Maus: Schlag · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
   // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag
   { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 34, rueck: 0.035,
@@ -35,12 +37,20 @@ export const WAFFEN = [
 ];
 
 // Nahkampf: Clip, Abschnitt, Tempo, Kontakte (Clip-Sekunden), Reichweite, halber Bogen (rad)
+// Kontakte an der Klingenspitze gemessen: Schwert_Hieb vorn mittig in Bild 12, Hammer_Schlag in Bild 23
 export const ANGRIFFE = {
   schwert: [
-    { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 1.15, kontakte: [{ t: 0.32, schaden: 16 }], reichweite: 2.1, bogen: 1.0 },
-    { clip: 'Schwerthieb', von: 0.35, bis: 1.5, tempo: 1.3, kontakte: [{ t: 0.82, schaden: 19, wucht: 0.6 }], reichweite: 2.2, bogen: 1.0 },
+    { clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 1.25, kontakte: [{ t: 0.4, schaden: 17 }], reichweite: 2.1, bogen: 1.0 },
+    { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 1.15, kontakte: [{ t: 0.32, schaden: 15 }], reichweite: 2.1, bogen: 1.0 },
   ],
-  schwert_schwer: { clip: 'Angriff_Schurke', von: 0, bis: 1.6, tempo: 1.1, kontakte: [{ t: 0.367, schaden: 22 }, { t: 0.633, schaden: 27, wucht: 0.9 }], reichweite: 2.3, bogen: 0.9 },
+};
+// Aufladen: Ausholen bis halt und dort halten; loslassen spielt bis zum Ende weiter. Leicht = nicht aufgeladen (Hammer).
+const LADEN = {
+  schwert: { clip: 'Schwert_Hieb', halt: 8 / 30, kontakt: 0.4, bis: 1.2, spitze: 0.82, glut: '#ffd08a',
+    schaden: l => Math.round(22 + 34 * l), wucht: l => 0.6 + 0.4 * l, flaeche: () => 0, tempo: 1.15, reichweite: 2.2, bogen: 1.0 },
+  hammer: { clip: 'Hammer_Schlag', halt: 18 / 30, kontakt: 23 / 30, bis: 56 / 30, spitze: 0.7, glut: '#ff8a3c',
+    schaden: l => l > 0 ? Math.round(32 + 46 * l) : 26, wucht: l => 0.6 + l * 0.6, flaeche: l => l >= 0.4 ? 1.6 + l * 1.6 : 0,
+    tempo: 1.15, tempoLeicht: 1.4, reichweite: 2.4, bogen: 1.15 },
 };
 
 export class Waffen {
@@ -170,7 +180,7 @@ export class Waffen {
     if (an) {
       this.blickNachKamera();
       this.steuerung.mod.tempo = an.lauf ?? 0.3;
-      if (an.laden) return this.hammerLaden(dt, w, an, links);
+      if (an.laden) return this.aufladen(dt, w, an, links);
       an.t += dt;
       const ct = h.clipZeit(an.clip);
       if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.45;
@@ -190,16 +200,12 @@ export class Waffen {
     }
     if (w.name === 'hammer') {
       // Hammer: Ausholen beginnt sofort beim Drücken; kurz = Schlag, gehalten = aufladen
-      if (gedrueckt) {
-        h.spiele('Angriff_Krieger', { von: 0, bis: 0.467, tempo: 1.1, halten: true, ein: 0.08 });
-        this.ladung = 0;
-        this.angriff = { laden: true, clip: 'Angriff_Krieger', t: 0, glut: null, kontakte: [], lauf: 0.35 };
-      }
+      if (gedrueckt) this.ausholen(LADEN.hammer, 0);
       return;
     }
-    // Schwert: kurz geklickt = Hieb (abwechselnd zwei Hiebe), gehalten = Doppelschnitt
+    // Schwert: kurz geklickt = Hieb (abwechselnd zwei Hiebe), gehalten = aufladen
     if (this.druck != null && links && this.druck >= HALTEN) {
-      this.nahStart(ANGRIFFE.schwert_schwer, 0.25);
+      this.ausholen(LADEN.schwert, HALTEN);
       this.druck = null;
       return;
     }
@@ -221,28 +227,35 @@ export class Waffen {
     setTimeout(() => klang.daneben(), Math.max(0, (def.kontakte[0].t - def.von) / def.tempo * 1000 - 120));
   }
 
-  hammerLaden(dt, w, an, links) {
-    const h = this.held;
+  // Ausholen bis zum Haltebild; vorher: wie lange schon gedrückt (zählt zum Aufladen)
+  ausholen(def, vorher) {
+    this.held.spiele(def.clip, { von: 0, bis: def.halt, tempo: 1.1, halten: true, ein: 0.08 });
+    this.ladung = 0;
+    this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.35 };
+  }
+
+  aufladen(dt, w, an, links) {
+    const h = this.held, def = an.def;
     an.t += dt;
-    const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, 0.7));
+    const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
-      if (!an.glut) { an.glut = this.effekte.glut('#ff8a3c'); klang.laden(); }
+      if (!an.glut) { an.glut = this.effekte.glut(def.glut); klang.laden(); }
       this.ladung = Math.min(1, this.ladung + dt / 1.1);
-      if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.12 + this.ladung * 0.5 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
-      if (kopf && Math.random() < dt * 25 * this.ladung) this.effekte.funken(kopf, '#ffb15a', 1, 1.6, 0.35);
+      if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.1 + this.ladung * 0.45 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
+      if (kopf && Math.random() < dt * 25 * this.ladung) this.effekte.funken(kopf, def.glut, 1, 1.6, 0.35);
       if (this.ladung >= 1 && !an.voll) { an.voll = true; if (kopf) this.effekte.blitz(kopf, '#ffc890', 1.4, 0.2); this.effekte.wucht({ wackeln: 3 }); }
     }
     if (links) return;
-    // Loslassen: Schlag (kurz) oder Wuchtschlag (aufgeladen)
+    // Loslassen: Schlag (kurz) oder aufgeladener Schlag; noch nicht ganz ausgeholt? weiter läuft ab der jetzigen Stelle
     const l = an.t > HALTEN ? this.ladung : 0;
     an.laden = false;
     if (an.glut) { this.effekte.weg(an.glut); an.glut = null; }
-    const tempo = l > 0 ? 1.15 : 1.35;
-    // Noch nicht ganz ausgeholt? weiter läuft ab der jetzigen Stelle bis zum Ende
-    const rest = h.weiter({ bis: 1.6, tempo });
-    an.kontakte = [{ t: 0.767, schaden: l > 0 ? Math.round(32 + 46 * l) : 26, wucht: 0.6 + l * 0.6, krit: l >= 1, flaeche: l >= 0.4 ? 1.6 + l * 1.6 : 0 }];
-    an.reichweite = 2.4; an.bogen = 1.15; an.ende = rest + 0.05; an.t = 0; an.lauf = 0.3;
-    setTimeout(() => klang.daneben(), Math.max(0, (0.767 - (h.clipZeit('Angriff_Krieger') ?? 0.467)) / tempo * 1000 - 110));
+    const tempo = l > 0 ? def.tempo : (def.tempoLeicht || def.tempo);
+    const jetzt = h.clipZeit(def.clip) ?? def.halt;
+    const rest = h.weiter({ bis: def.bis, tempo });
+    an.kontakte = [{ t: def.kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l) }];
+    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = 0.3;
+    setTimeout(() => klang.daneben(), Math.max(0, (def.kontakt - jetzt) / tempo * 1000 - 110));
     this.ladung = 0;
   }
 

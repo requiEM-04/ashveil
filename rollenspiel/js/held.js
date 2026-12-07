@@ -9,7 +9,7 @@ import { FussIK } from './fuss_ik.js?v=n0.2';
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KLEIDUNG = ['hemd', 'hose', 'stiefel'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
@@ -99,22 +99,24 @@ export class Held {
   // ---------- Clips und Aktionen ----------
   hat(name) { return this.clips.has(name); }
   dauer(name) { return this.clips.get(name)?.duration || 0; }
-  teilClip(name, teil) {
-    const key = name + ':' + teil;
+  // kanal: eigene Aktion für denselben Clip (Haltung 'h', Luft 'l'), sonst teilen sich Haltung und Bewegung
+  // bzw. Laufen und Luft eine Aktion und überschreiben sich Zeit und Gewicht
+  teilClip(name, teil, kanal = '') {
+    const key = name + ':' + teil + ':' + kanal;
     if (!this.teilCache.has(key)) {
       const c = this.clips.get(name);
       if (!c) return null;
       const oben = teil === 'oben';
       const spuren = c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben);
-      this.teilCache.set(key, new T.AnimationClip(c.name + '_' + teil, c.duration, spuren));
+      this.teilCache.set(key, new T.AnimationClip(c.name + '_' + teil + kanal, c.duration, spuren));
     }
     return this.teilCache.get(key);
   }
-  aktion(name, teil) {
-    const key = name + ':' + teil;
+  aktion(name, teil, kanal = '') {
+    const key = name + ':' + teil + ':' + kanal;
     let a = this.aktionen.get(key);
     if (!a) {
-      const c = this.teilClip(name, teil);
+      const c = this.teilClip(name, teil, kanal);
       if (!c) return null;
       a = this.mixer.clipAction(c);
       a.setLoop(T.LoopRepeat, Infinity); a.timeScale = 0; a.setEffectiveWeight(0); a.play();
@@ -127,10 +129,10 @@ export class Held {
     const alt = this.gang;
     this.gangNamen = { ...(this.gangNamen || {}), ...g };
     const n = this.gangNamen;
-    const paar = name => ({ o: this.aktion(name, 'oben'), u: this.aktion(name, 'unten') });
+    const paar = (name, kanal = '') => ({ o: this.aktion(name, 'oben', kanal), u: this.aktion(name, 'unten', kanal) });
     this.gang = { stand: paar(this.hat(n.stand) ? n.stand : 'Idle'), gehen: paar(this.hat(n.gehen) ? n.gehen : 'Walk'), laufen: paar(this.hat(n.laufen) ? n.laufen : 'Run') };
     // Luft: eine Laufhaltung mit gestreckten Beinen (bis Blender die Sprung-Clips liefert)
-    this.gang.luft = paar('Run');
+    this.gang.luft = paar('Run', 'l');
     if (alt) for (const k of Object.keys(alt)) for (const h of ['o', 'u']) {
       const a = alt[k][h];
       if (a && !Object.values(this.gang).some(p => p[h] === a)) a.setEffectiveWeight(0);
@@ -171,16 +173,17 @@ export class Held {
   waffeZeigen(namen) { for (const [n, w] of Object.entries(this.waffen)) { w.halter.visible = namen.includes(n); for (const h of Object.values(w.neben)) if (h) h.visible = w.halter.visible; } }
 
   // Haltung der oberen Hälfte: schleife = Clip läuft weiter, sonst festes Bild bei zeit; voll = im Stand auch die Beine; null löst sie
-  halte(name, { zeit = 0, schleife = false, tempo = 1, ein = 0.15, voll = false } = {}) {
-    if (this.haltung && this.haltung.name === name) { Object.assign(this.haltung, { zeit, schleife, tempo, voll }); return; }
+  // lauf: Anteil der Haltung beim Laufen (0 = beim Laufen übernimmt der Gang den Oberkörper, 1 = Haltung bleibt)
+  halte(name, { zeit = 0, schleife = false, tempo = 1, ein = 0.15, voll = false, lauf = 1 } = {}) {
+    if (this.haltung && this.haltung.name === name) { Object.assign(this.haltung, { zeit, schleife, tempo, voll, lauf }); return; }
     if (this.haltung) this.haltAus.push(this.haltung);
     this.haltung = null;
     if (!name) return;
-    const o = this.aktion(name, 'oben'), u = this.aktion(name, 'unten');
+    const o = this.aktion(name, 'oben', 'h'), u = this.aktion(name, 'unten', 'h');
     if (!o) return;
     const alt = this.haltAus.find(h => h.name === name);
     this.haltAus = this.haltAus.filter(h => h !== alt);
-    this.haltung = { name, o, u, w: alt ? alt.w : 0, schleife, zeit, tempo, voll, t: alt ? alt.t : 0, ein };
+    this.haltung = { name, o, u, w: alt ? alt.w : 0, schleife, zeit, tempo, voll, lauf, t: alt ? alt.t : 0, ein };
   }
 
   // Einzelne Bewegung: von/bis in Sekunden des Clips, tempo; voll = im Stand auch die Beine, halten = am Ende stehen bleiben
@@ -270,7 +273,7 @@ export class Held {
     schichten.push(...this.haltAus);
     let restO = 1, restU = 1;
     for (const s of schichten) {
-      const w = klemm(s.w, 0, 1);
+      const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t);
       s.o.setEffectiveWeight(w * restO); restO *= 1 - w;
       const wu = s.voll ? w * (1 - bewegt) : 0;
       s.u?.setEffectiveWeight(wu * restU); restU *= 1 - wu;
