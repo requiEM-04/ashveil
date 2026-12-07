@@ -9,8 +9,8 @@
 //   karte.fliegeZu('graufurt'); karte.gesamt(); karte.ebene('Ebene_Siechenmauer', false);
 //   karte.markiere(['schlund', 'kluftmark']); karte.beiKlick = id => { ... };
 //   karte.setzeJahr(1472);   // Grenzen der Mächte und Marken für dieses Jahr (Standard 1927)
-//   karte.grenzen(false);    // Grenzfärbung aus- und einblenden
-import * as T from '../vendor/drei.js?v=2.7.8';
+//   karte.grenzen(true);     // Grenzfärbung ein- und ausblenden (Start: Option grenzen, Standard aus)
+import * as T from '../vendor/drei.js?v=2.7.9';
 
 const START = { x: 0, y: -2, z: 5, abstand: 178, gier: 0, neigung: 0.66 };
 
@@ -36,7 +36,7 @@ function wolkenBild(saat = 1) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 
-export async function kartenblock(canvas, { basis = '.', ebene = null, start = START, jahr: startJahr = 1927 } = {}) {
+export async function kartenblock(canvas, { basis = '.', ebene = null, start = START, jahr: startJahr = 1927, grenzen: grenzenStart = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -155,7 +155,8 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
     amStart = false; soll.ziel.set((x0 + x1) / 2, 0.2, (z0 + z1) / 2);
     soll.abstand = klemm(Math.max(x1 - x0, (z1 - z0) * 1.6) * 2.6 + 30, GRENZE.abstand); soll.neigung = 0.9;
   }
-  function gesamt() { soll.ziel.set(start.x, start.y, start.z); soll.abstand = startAbstand(); soll.gier = start.gier; soll.neigung = start.neigung; }
+  // Neu ausrichten: Mitte, Drehung, Neigung und Abstand wie beim Öffnen; danach passt sich die Ansicht wieder der Fenstergröße an
+  function gesamt() { amStart = true; soll.ziel.set(start.x, start.y, start.z); soll.abstand = startAbstand(); soll.gier = start.gier; soll.neigung = start.neigung; }
 
   // Ziehen dreht leicht, Rad zoomt, Ziehen mit Umschalt oder zwei Fingern verschiebt
   let zug = null;
@@ -264,10 +265,16 @@ export async function kartenblock(canvas, { basis = '.', ebene = null, start = S
 
   function setzeJahr(j) {
     jahr = j == null ? null : Math.floor(j);
-    if (malen) { grenzSchicht.visible = grenzenAn && jahr != null; if (jahr != null) malen(jahr); }
+    if (malen) { grenzSchicht.visible = grenzenAn && jahr != null; if (grenzenAn && jahr != null) malen(jahr); }
   }
-  let grenzenAn = true;
-  function grenzen(an) { grenzenAn = an; if (grenzSchicht) grenzSchicht.visible = an && jahr != null; }
+  // Gemalt wird erst, wenn die Grenzen zu sehen sind
+  let grenzenAn = grenzenStart;
+  function grenzen(an) {
+    grenzenAn = an;
+    if (!grenzSchicht) return;
+    grenzSchicht.visible = an && jahr != null;
+    if (an && jahr != null) malen(jahr);
+  }
   setzeJahr(jahr);
 
   const api = {
