@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.12.0';
-import * as server from './server.js?v=2.12.0';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.12.0';
-import { UNTER } from './welt.js?v=2.12.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.12.0';
-import { laden, Speicher } from './speicher.js?v=2.12.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.12.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.12.0';
-import * as Lager from './lager.js?v=2.12.0';
-import * as Kampf from './kampfui.js?v=2.12.0';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.12.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.12.0';
-import { spaeter } from './hintergrund.js?v=2.12.0';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.12.0';
-import { regelnZeigen } from './regelbuch.js?v=2.12.0';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.12.0';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.12.0';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.12.0';
+import { VERSION } from './config.js?v=2.13.0';
+import * as server from './server.js?v=2.13.0';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.13.0';
+import { UNTER } from './welt.js?v=2.13.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.13.0';
+import { laden, Speicher } from './speicher.js?v=2.13.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.13.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.13.0';
+import * as Lager from './lager.js?v=2.13.0';
+import * as Kampf from './kampfui.js?v=2.13.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.13.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.13.0';
+import { spaeter } from './hintergrund.js?v=2.13.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.13.0';
+import { regelnZeigen } from './regelbuch.js?v=2.13.0';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.13.0';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.13.0';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.13.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,13 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.13.0', datum: '07.12.2026', punkte: [
+    ['Elf neue Figuren', 'Jede Seite hat jetzt alle acht Klassen. Kirche: Ordenskundschafter (Fährte deckt Verborgene auf) und Exorzist (Austreibung). Kalifat: Grenzreiter (Schneller Überfall, danach löst er sich ohne Hieb), Gelehrter der Weisheit (Zeichenkreis schwächt Gegner) und Schreinhüter (Reliquie aufstellen stärkt Verbündete). Freistaat: Aufklärer (Aufnahme markiert ein Ziel), Feldarzt (Blutkonserve heilt 6) und Der Veränderte (Übermenschlich, ohne Aktion). Häretiker: Nachtgänger der Kluftmark (beginnt verborgen), Heilerin der Bewahrten (Falsche Heilung) und Bluttrinker (Marionette: ein gefallener Leib steht für zwei Runden auf seiner Seite auf). Die Namen sind vorläufig.'],
+    ['Häretiker mit Heilerin', 'Die Häretiker haben zum ersten Mal einen Heiler. Ihre Wunden schließen sich schwarz.'],
+    ['Zonen im Gefecht', 'Zeichenkreis und Reliquie stehen zwei Runden auf dem Feld und sind dort zu sehen. Wer in der eigenen Zone steht, hat mehr Willen.'],
+    ['Gegner mit neuen Figuren', 'Gegnerbanden ziehen ihre Durchbruch- und Hilfsfiguren jetzt aus allen passenden Klassen und bringen so auch die neuen Figuren mit.'],
+    ['Ausgeglichen nachgerechnet', 'Alle zwölf Banden liegen weiter zwischen knapp 40 und gut 60 % Siegen. Der Nachtmahr bekommt dafür 1 Leben mehr.'],
+  ] },
   { version: '2.12.0', datum: '07.12.2026', punkte: [
     ['Wege und Talente', 'Jede Klasse hat zwei Wege mit je drei Talenten, zusammen 54. Der Feldherr befiehlt weiter, der Vorkämpfer reißt seine Leute mit, das Bollwerk baut Barrikaden, der Scharfschütze trifft weiter und kritischer, der Blutweg zahlt billiger mit Leben. Gelernte Talente stehen auf der Klassenkarte und im Gefecht bei der Figur.'],
     ['Neuer Aufstieg', 'Auf Stufe 2 wählst du einen Weg und bekommst sofort sein erstes Talent. Stufe 3 und 5 bringen wie bisher eine neue Fähigkeit und Kraft. Auf Stufe 4 und 6 nimmst du das nächste Talent oder +1 auf einen Wert.'],

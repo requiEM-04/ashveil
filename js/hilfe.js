@@ -1,7 +1,7 @@
 // Erklärungen im Gefecht: was ein Feld bewirkt, was ein Zug kann, und die Hinweise, die beim ersten Mal erscheinen.
 // Alles kurz: ein Titel und wenige knappe Punkte statt Fließtext.
-import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.12.0';
-import { AUSRUESTUNG } from './welt.js?v=2.12.0';
+import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.13.0';
+import { AUSRUESTUNG } from './welt.js?v=2.13.0';
 
 // ---------- Felder ----------
 const GELAENDE_PUNKTE = {
@@ -65,6 +65,7 @@ export function kostenText(fa) { return !fa ? '' : fa.wut ? `${fa.wut} Wut` : fa
 // Warum eine Fähigkeit gerade nicht geht (leer, wenn sie geht)
 export function faehGrund(g, f, fa) {
   if (!fa) return 'Keine Fähigkeit.';
+  if (f.marionette) return 'Eine Marionette kämpft nur im Nahkampf.';
   if (f.gebannt && !fa.grund && fa.id !== 'sig') return 'Gebannt: nur noch die eigene Fähigkeit.';
   if (!g.kosten(f, fa)) return fa.wut ? `Braucht ${fa.wut} Wut, hat ${f.wut || 0}.` : `Braucht ${fa.kraft} Kraft, hat noch ${f.kraft}.`;
   if (g.aktiv === f && !g.aktionFrei(f)) return 'Die Aktion ist schon verbraucht.';
@@ -104,9 +105,13 @@ export function zustaende(f) {
   if (f.z.verborgen) z.push({ t: 'verborgen', tipp: 'Nur aus höchstens 2 Feldern angreifbar. Der nächste Angriff ist ein Hinterhalt.', gut: true });
   if (f.z.pakt) z.push({ t: 'Pakt', tipp: 'Fähigkeiten kosten bis Rundenende keine Kraft, jede gibt 1 Verderbnis', gut: true });
   if (f.z.markiert) z.push({ t: 'markiert', tipp: 'Die Gegner schießen bis Rundenende mit +1 Würfel auf sie' });
+  if (f.z.erkannt) z.push({ t: 'aufgedeckt', tipp: 'Die Gegner greifen sie bis Rundenende mit +1 Würfel an' });
+  if (f.konserve) z.push({ t: 'Blutkonserve', tipp: `Bis Gefechtsende −${f.konserve} Wille` });
+  if (f.marionette) z.push({ t: 'Marionette', tipp: 'Ein bewegter Leib: nur Nahkampf, fällt nach 2 Runden wieder' });
   if (f.z.fluch) z.push({ t: 'verflucht', tipp: `Würfelt noch ${f.z.fluch} Aktivierungen mit −1 auf alles` });
   if (f.z.gefordert) z.push({ t: 'herausgefordert', tipp: 'Muss bei der nächsten Aktivierung den Herausforderer angreifen oder auf ihn zugehen' });
   if (f.gebannt) z.push({ t: 'gebannt', tipp: 'Kann in diesem Gefecht nur noch die eigene Fähigkeit nutzen' });
+  if (f.buff.schaden) z.push({ t: 'übermenschlich', tipp: `Bis Rundenende +${f.buff.schaden} Schaden im Nahkampf`, gut: true });
   if (f.buff.alle || f.buff.nah || f.buff.fern || f.buff.bew) z.push({ t: 'gestärkt', tipp: 'Bonus bis Rundenende', gut: true });
   if (f.kristalle) z.push({ t: `${f.kristalle} ${f.kristalle === 1 ? 'Kiste' : 'Kisten'}`, tipp: 'Lässt sie fallen, wenn sie niedergestreckt wird', gut: true });
   if (f.aktiviert) z.push({ t: 'war schon dran', tipp: 'Kommt erst nächste Runde wieder', gut: true });
@@ -174,6 +179,9 @@ export function wirkungsVorschau(g, f, fa = f.faeh?.[0]) {
     case 'letzte_weihe': for (const x of feinde) if (im(x, 3) && x.ober === 'haeretiker') mark.push(['nah', x.c, x.r]); break;
     case 'wirbel': case 'wirbelhieb': for (const x of feinde) if (im(x, 1)) mark.push(['nah', x.c, x.r]); break;
     case 'bruellen': for (const x of feinde) if (im(x, 2)) mark.push(['nah', x.c, x.r]); break;
+    case 'faehrte': for (const x of feinde) if (im(x, fa.rw || 5)) mark.push(['nah', x.c, x.r]); break;
+    case 'austreibung': for (const x of feinde) if (im(x, fa.rw || 3)) mark.push(['nah', x.c, x.r]); break;
+    case 'uebermensch': mark.push(['freund', f.c, f.r]); break;
     case 'gas_um': for (let r = 0; r < g.felder.length; r++) for (let c = 0; c < g.felder[r].length; c++) if (abstand(c, r, f.c, f.r) === 1 && g.felder[r][c].typ !== 'wand') mark.push(['flaeche', c, r]); break;
   }
   return mark;

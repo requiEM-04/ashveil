@@ -166,7 +166,7 @@ export const RELIQUIE = {
 export const KLASSEN_REIHE = ['anfuehrer', 'krieger', 'berserker', 'schurke', 'schuetze', 'heiler', 'magier', 'hexer'];
 
 // Welche Klasse jede Figur hat. Die heutige Fähigkeit wird zur Signatur und ersetzt eine Klassen-Fähigkeit (ersetzt),
-// kraft ist ihr Preis. Neue Figuren aus Phase 2 tragen das direkt in welt.js.
+// kraft ist ihr Preis.
 export const ZUORDNUNG = {
   feldpraelat: ['anfuehrer', 'feuerleitung', 1], emir: ['anfuehrer', 'noch_einmal', 2], rektor: ['anfuehrer', 'feuerleitung', 1], prior: ['anfuehrer', 'sammeln', 1],
   kirchengardist: ['krieger', 'schildwall', 1], mamluk: ['krieger', 'unbeugsam', 2], dampfpanzer: ['krieger', 'stoss', 2], hoellengefaess: ['krieger', 'herausfordern', 1],
@@ -178,6 +178,12 @@ export const ZUORDNUNG = {
   kaplan: ['heiler', 'choral', 3], heilkundige: ['heiler', 'wundnaht', 2], starez: ['heiler', 'segen', 1],
   feldchemikerin: ['magier', 'flaechenformel', 2], seherin: ['magier', 'flaechenformel', 2], prediger: ['magier', 'bann', 2], uebersetzer: ['magier', 'bann', 2], zirkelmagister: ['magier', 'flaechenformel', 2],
   nachtmahr: ['hexer', 'blutschuld', 2], reliquientraeger: ['hexer', 'reliquienstoss', 1],
+  // Neue Varianten aus Phase 2
+  grenzreiter: ['berserker', 'ansturm', 1],
+  ordenskundschafter: ['schurke', 'abgreifen', 1], aufklaerer: ['schurke', 'abgreifen', 1], nachtgaenger: ['schurke', 'verbergen', 1],
+  feldarzt: ['heiler', 'segen', 1], heilerin: ['heiler', 'schutzwort', 1],
+  exorzist: ['magier', 'bann', 2], gelehrter: ['magier', 'flaechenformel', 2],
+  schreinhueter: ['hexer', 'prozession', 2], veraenderter: ['hexer', 'blutschuld', 2], bluttrinker: ['hexer', 'entfesselt', 2],
 };
 // Besonderes einzelner Figuren zu ihrer Signatur
 export const SIGNATUR_EXTRA = {

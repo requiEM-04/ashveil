@@ -1,5 +1,5 @@
 // Die Welt: Oberrubriken, Unterrubriken, Charaktere und Ausrüstung. Nur Daten, keine Regeln.
-import { ZUORDNUNG, KLASSEN_REIHE } from './klassen.js?v=2.12.0';
+import { ZUORDNUNG, KLASSEN_REIHE } from './klassen.js?v=2.13.0';
 // Werte: bew (Felder), nah und fern (Bonus auf 2W6), ruest (zieht Schaden ab), leben, wille (Bonus auf Willensproben).
 
 export const WELT_TEXT = 'Um das Jahr 1054 ließ sich Bischof Aurelian in den Karpaten von Gestalten aus Licht verführen, die sich Engel nannten. Es waren Dämonen. In der Nacht seines letzten Rituals brach unter einem Heiligtum der Boden auf, und aus dem Schlund stieg schwarzer Atem. Der Erzengel Michael schlug die Dämonen zurück und versiegelte die Öffnung, doch die Wunde blieb. Dämonenblut sickerte in die Erde und wächst dort bis heute als rote Kristalle nach: die Blutsteine. Rund um den Schlund liegt seither das Niemandsland, ein Landstrich, in dem die Zeit nicht mehr gerade läuft. Wer den Irrlichtern folgt, kommt in einem anderen Jahrhundert heraus, und so stehen dort Ordensritter neben Gasmasken und Musketen neben Dampfhämmern. Kirche, Kalifat, der Freistaat der Wissenschaft und die Häretiker kämpfen um die Blutsteine. Wer sie trägt, wird stärker und übersteht Wunden, die ihn hätten töten müssen. Doch das Blut bindet an die Hölle.';
@@ -162,6 +162,16 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'Suit', teile: { Legs: 'Suit', Feet: 'Suit' }, farben: { Suit: 'stoff', Tie: 'stoff2', White: 'stoff2' }, kopf: ['krempenhut'], koerper: [['mantel', { laenge: 0.8 }], 'kragen'] },
     'Braucht keinen Bischof, um zu wissen, was in der Schrift steht. Liest sie dem Feind trotzdem laut vor.', { nur: 'protestanten' }),
 
+  // Neue Varianten (Phase 2, Namen sind Vorschläge)
+  c('ordenskundschafter', 'Ordenskundschafter', 'kirche', 'klinge', W(5, 3, 1, 1, 10, 3), 90, { nah: 'saebel', fern: 'pistole' },
+    { name: 'Fährte', art: 'faehrte', ziel: 'selbst', rw: 5, text: 'Deckt die Gegner in 5 Feldern auf: Verbergen und Deckung enden, und alle Verbündeten greifen sie bis Rundenende mit +1 Würfel an.' },
+    { basis: 'Adventurer', teile: { Legs: 'Swat', Feet: 'King' }, farben: { Green: 'stoff', LightGreen: 'stoff2', Brown: 'leder', Swat: 'stoff2', Swat_Black: 'leder' }, kopf: ['kapuze_stoff'], koerper: [['mantel', { laenge: 0.6 }], 'brustkreuz', 'kreuzgurt'] },
+    'Sucht Spuren und verborgene Zugänge. Durch solche Vorratsgänge fiel einst ein ganzer Wehrhof.'),
+  c('exorzist', 'Exorzist', 'kirche', 'mystiker', W(4, 0, 1, 0, 9, 5), 100, { nah: 'messer', zweit: 'gebetbuch' },
+    { name: 'Austreibung', art: 'austreibung', ziel: 'selbst', rw: 3, text: 'Gegner in 3 Feldern legen eine Willensprobe ab. Wer sie nicht schafft, verliert seine nächste Aktion, Häretiker nehmen dazu 3 Schaden ohne Rüstung.' },
+    { basis: 'Suit', teile: { Head: 'Hoodie', Legs: 'Suit', Feet: 'Suit' }, farben: { Suit: 'stoff', Tie: 'stoff2', White: 'stoff2' }, kopf: ['kapuze'], koerper: [['mantel', { laenge: 0.95 }], 'kragen', 'brustkreuz', ['umhang', { rolle: 'akzent' }]] },
+    'Treibt aus, was in die Besessenen gefahren ist, und weiß, dass nicht jeder Dämon zurückweicht.'),
+
   // ---------- Das Kalifat ----------
   c('emir', 'Emir Yusuf', 'kalifat', 'hauptmann', W(4, 2, 2, 0, 13, 4), 120, { nah: 'saebel', fern: 'pistole' },
     { name: 'Befehl des Emirs', art: 'antreiben', ziel: 'verbuendet', rw: 3, text: 'Ein Verbündeter in 3 Feldern, der in dieser Runde schon dran war, darf noch einmal.' },
@@ -195,6 +205,20 @@ export const CHARAKTERE = Object.fromEntries([
     { name: 'Barrikade', art: 'mauer', ziel: 'feld', rw: 1, text: 'Ein freies Feld daneben wird zur Mauer. Sie versperrt Weg und Sicht.' },
     { basis: 'King', teile: { Head: 'Worker', Body: 'Farmer' }, farben: { LightBlue: 'stoff', Beige: 'stoff2', Brown: 'leder' }, ohne: ['Worker_Yellow', 'Gold'], kopf: ['turban'], koerper: ['schaerpe', 'schuerze'] },
     'Wer an seinem Brunnen trinken will, bekommt Wasser. Wer ihn vergiften will, bekommt den Speer.', { nur: 'waqf' }),
+
+  // Neue Varianten (Phase 2, Namen sind Vorschläge)
+  c('grenzreiter', 'Grenzreiter', 'kalifat', 'klinge', W(4, 3, 0, 0, 9, 2), 85, { nah: 'saebel' },
+    { name: 'Schneller Überfall', art: 'attacke', ziel: 'gegner', rw: 5, loesen: 2, text: 'Stürmt bis zu 5 Felder auf einen Gegner zu und greift ihn mit +1 Würfel an. Danach darf er noch 2 Felder laufen und löst sich dabei ohne Hieb.' },
+    { basis: 'Adventurer', teile: { Legs: 'King', Feet: 'King' }, farben: { Green: 'stoff2', LightGreen: 'akzent', Brown: 'leder' }, kopf: ['spitzhelm'], koerper: ['schaerpe', 'kreuzgurt', ['umhang', { rolle: 'stoff' }]] },
+    'Sichert mit den Grenztruppen Pässe und Karawanenwege. Schlägt schnell zu und ist fort, bevor sich eine größere Streitmacht um ihn schließt.'),
+  c('gelehrter', 'Gelehrter der Weisheit', 'kalifat', 'mystiker', W(4, 0, 1, 0, 9, 4), 100, { nah: 'messer', zweit: 'kodex' },
+    { name: 'Zeichenkreis', art: 'zeichenkreis', ziel: 'feld', rw: 4, text: 'Ein Zeichenkreis auf ein Feld in 4 Feldern und alle daneben, für 2 Runden: Gegner darin würfeln mit −1 Würfel, Verbündete darin haben +1 Wille.' },
+    { basis: 'Suit', teile: { Head: 'King', Legs: 'King', Feet: 'King' }, ohne: ['Gold'], farben: { Suit: 'stoff2', Tie: 'akzent', White: 'stoff', Beige: 'stoff2' }, kopf: ['turban'], koerper: [['mantel', { laenge: 0.95 }], 'schaerpe'] },
+    'Sammelt Berichte über Dämonen, Besessenheit und verdorbenes Blut und stützt die Heere mit Schutzzeichen.'),
+  c('schreinhueter', 'Schreinhüter', 'kalifat', 'waechter', W(4, 2, 0, 1, 12, 3), 95, { nah: 'speer' },
+    { name: 'Reliquie aufstellen', art: 'feldzeichen', ziel: 'feld', rw: 1, text: 'Stellt die Reliquie auf sein Feld oder eins daneben, für 2 Runden: Verbündete bis 2 Felder darum bekommen +1 Wille und +1 Würfel, Häretiker darin würfeln mit −1 Würfel.' },
+    { basis: 'King', ohne: ['Gold'], teile: { Head: 'Adventurer' }, farben: { Blue: 'stoff', Beige: 'stoff2' }, kopf: ['turban'], koerper: ['schulterplatten', 'schaerpe', 'tasche', ['mantel', { laenge: 0.6 }]] },
+    'Hütet eine Reliquie wie die aus dem Hospiz von Safra, mit der die Waqf-Wächter den Grenzrittern zu Hilfe kamen.'),
 
   // ---------- Der Freistaat der Wissenschaft ----------
   c('rektor', 'Rektor Hieronymus Vogt', 'freistaat', 'hauptmann', W(4, 2, 2, 0, 13, 4), 120, { nah: 'saebel', fern: 'revolver' },
@@ -234,6 +258,20 @@ export const CHARAKTERE = Object.fromEntries([
     { basis: 'Swat', teile: { Head: 'Adventurer', Body: 'Suit' }, farben: { Suit: 'stoff', Tie: 'dunkel', White: 'stoff2', Swat: 'stoff', Swat_Black: 'leder' }, kopf: ['stahlteller'], koerper: [['mantel', { laenge: 0.68 }], 'tornister'] },
     'Ist schon aus drei Armeen davongelaufen. Die Flinte hat er jedes Mal mitgenommen.', { nur: 'recuperatoren' }),
 
+  // Neue Varianten (Phase 2, Namen sind Vorschläge)
+  c('aufklaerer', 'Aufklärer', 'freistaat', 'schuetze', W(5, 2, 2, 0, 10, 2), 90, { nah: 'messer', fern: 'gewehr' },
+    { name: 'Aufnahme', art: 'aufnahme', ziel: 'gegner', rw: 6, text: 'Nimmt einen Gegner in 6 Feldern auf, den er sieht: Verbergen und Deckung enden, und alle Verbündeten greifen ihn bis Rundenende mit +1 Würfel an.' },
+    { basis: 'Worker', teile: { Head: 'Hoodie', Legs: 'King', Feet: 'King' }, farben: { Worker_Vest: 'leder', Worker_Yellow: 'stoff2', LightBrown: 'stoff' }, ohne: ['Worker_Yellow'], kopf: ['schirmmuetze'], koerper: ['tasche', 'kreuzgurt', ['mantel', { laenge: 0.6 }]] },
+    'Fotografiert Befestigungen, damit die anderen wissen, worauf sie zielen.'),
+  c('feldarzt', 'Feldarzt', 'freistaat', 'mystiker', W(4, 1, 1, 1, 10, 3), 100, { nah: 'knochensaege' },
+    { name: 'Blutkonserve', art: 'blutkonserve', ziel: 'verbuendet', rw: 1, wert: 6, text: 'Ein Verbündeter daneben heilt 6 Leben, hat aber bis Gefechtsende −1 Wille.' },
+    { basis: 'Suit', teile: { Legs: 'Suit', Feet: 'Worker' }, farben: { Suit: 'stoff', Tie: 'dunkel', White: 'stoff2' }, kopf: ['melone'], koerper: ['schuerze', 'aermelschoner', 'tasche'] },
+    'Kommt aus den Feldlazaretten mit Röntgenapparaten und Blutkonserven. Die Zahl der Verwundeten bewältigt er trotzdem nie.'),
+  c('veraenderter', 'Der Veränderte', 'freistaat', 'klinge', W(4, 3, 0, 0, 12, 2), 95, { nah: 'fleischerbeil' },
+    { name: 'Übermenschlich', art: 'uebermensch', ziel: 'selbst', text: 'Kostet keine Aktion: bis Rundenende +2 Bewegung und +2 Schaden im Nahkampf.' },
+    { basis: 'King', teile: { Head: 'Worker', Body: 'Farmer' }, farben: { LightBlue: 'stoff2', Beige: 'stoff2', Brown: 'leder', Skin: 'leiche' }, ohne: ['Worker_Yellow', 'Gold'], koerper: ['naehte', 'verband', 'nummer'], groesse: 1.1 },
+    'Hat die Versuche des Corpus Humanae überlebt und verliert nach und nach sein Gedächtnis. Statt Verderbnis sammelt er Verfall, und als Gefäß erkennt er Freund und Feind nicht.', { verfall: true }),
+
   // ---------- Die Häretiker und Dämonen ----------
   c('prior', 'Prior der Bewahrten', 'haeretiker', 'hauptmann', W(4, 2, 2, 0, 13, 5), 120, { nah: 'rauchfass', fern: 'pistole' },
     { name: 'Falscher Segen', art: 'segen', ziel: 'selbst', wert: 3, text: 'Alle Verbündeten in 2 Feldern heilen 3 Leben und würfeln bis Rundenende mit +1 Würfel.' },
@@ -259,7 +297,7 @@ export const CHARAKTERE = Object.fromEntries([
     { name: 'Fliegenschwarm', art: 'flaeche_fern', ziel: 'gegner', text: 'Ein Schuss mit −1 Würfel auf das Ziel und alle Gegner direkt daneben.' },
     { basis: 'Swat', teile: { Head: 'Worker' }, farben: { Swat: 'stoff', Swat_Black: 'leder' }, ohne: ['Worker_Yellow'], kopf: ['kapuze_leder', 'fliegen'], koerper: [['mantel', { laenge: 0.7 }], 'tasche'] },
     'Kommt nachts ins Dorf und geht vor Sonnenaufgang. Am Morgen beschuldigen sich die Nachbarn gegenseitig.', { nur: 'beelzebub' }),
-  c('nachtmahr', 'Nachtmahr', 'haeretiker', 'mystiker', W(4, 0, 1, 0, 9, 3), 105, { nah: 'messer', zweit: 'laterne' },
+  c('nachtmahr', 'Nachtmahr', 'haeretiker', 'mystiker', W(4, 0, 1, 0, 10, 3), 105, { nah: 'messer', zweit: 'laterne' },
     { name: 'Blutschuld', art: 'saugen', ziel: 'gegner', rw: 4, wert: 3, text: 'Ein Gegner in 4 Feldern verliert 3 Leben, der schwächste Verbündete in 4 Feldern bekommt sie.' },
     { basis: 'F_Witch', teile: { Head: 'F_Medieval' }, farben: { Purple: 'akzent', Brown2: 'leder', DarkBrown: 'stoff', Brown: 'stoff2' }, ohne: ['White'], kopf: ['schleier'], koerper: [['umhang', { rolle: 'akzent' }]] },
     'Verspricht jedem Ausgestoßenen, dass er nie wieder um etwas bitten muss. Hält das Versprechen.', { nur: 'lilith' }),
@@ -267,16 +305,29 @@ export const CHARAKTERE = Object.fromEntries([
     { name: 'Versuchsreihe', art: 'gas_feld', ziel: 'feld', rw: 4, wahl: true, text: 'Höllendunst nach Wahl auf ein Feld in 4 Feldern und alle daneben.' },
     { basis: 'Suit', teile: { Head: 'Worker', Legs: 'King', Feet: 'King' }, farben: { Suit: 'stoff', Tie: 'dunkel', White: 'stoff2' }, ohne: ['Worker_Yellow'], kopf: ['augenschatten'], koerper: [['mantel', { laenge: 0.75, rolle: 'akzent' }]] },
     'War einmal Professor im Freistaat. Hat dort gelernt, dass man alles messen kann, und im Zirkel, was es kostet.', { nur: 'baphomet' }),
+  // Neue Varianten (Phase 2, Namen sind Vorschläge)
+  c('nachtgaenger', 'Nachtgänger der Kluftmark', 'haeretiker', 'klinge', W(4, 3, 0, 0, 11, 3), 85, { nah: 'nagelkeule', zweit: 'messer_links' },
+    { name: 'Aus dem Dunkel', art: 'verbergen', ziel: 'selbst', text: 'Er beginnt jedes Gefecht verborgen. Als Fähigkeit verbirgt er sich wieder: bis zu seiner nächsten Aktivierung nur aus höchstens 2 Feldern angreifbar, sein nächster Angriff gilt als Hinterhalt.' },
+    { basis: 'Swat', teile: { Head: 'Worker', Body: 'Adventurer' }, farben: { Green: 'dunkel', LightGreen: 'stoff', Swat: 'stoff', Swat_Black: 'leder', Skin: 'leiche' }, ohne: ['Worker_Yellow'], kopf: ['kapuze_leder', 'augenschatten'], koerper: [['mantel', { laenge: 0.7 }], 'guertel'] },
+    'In den Dörfern spricht man nur von den Leuten, die nachts kommen. Er ist einer von ihnen.', { startVerborgen: true }),
+  c('heilerin', 'Heilerin der Bewahrten', 'haeretiker', 'mystiker', W(4, 0, 1, 0, 9, 4), 105, { nah: 'messer', zweit: 'laterne' },
+    { name: 'Falsche Heilung', art: 'falsche_heilung', ziel: 'verbuendet', rw: 3, wert: 5, text: 'Sie selbst oder ein Verbündeter in 3 Feldern heilt 5 Leben. Die Wunde schließt sich schwarz.' },
+    { basis: 'F_Medieval', farben: { DarkBrown: 'stoff', LightBrown: 'stoff2', Black: 'dunkel', Brown: 'stoff2' }, ohne: ['White', 'Metal', 'Metal_Dark'], kopf: ['schleier', 'heiligenschein'], koerper: ['schuerze', ['umhang', { rolle: 'akzent' }]] },
+    'Heilt im Namen der Bewahrten, wie einst die Heilerin unter Aurelians ersten Vertrauten. Ihre Wunden schließen sich schwarz.'),
+  c('bluttrinker', 'Bluttrinker', 'haeretiker', 'mystiker', W(4, 2, 1, 0, 12, 3), 105, { nah: 'nagelkeule' },
+    { name: 'Marionette', art: 'marionette', ziel: 'leib', rw: 1, text: 'Eine niedergestreckte Figur daneben, egal welcher Seite, steht als bewegter Leib für seine Seite auf: 3 Leben, nur Nahkampf, 2 Runden. Danach fällt sie wieder.' },
+    { basis: 'Swat', teile: { Head: 'Worker', Body: 'Suit' }, farben: { Suit: 'dunkel', Tie: 'akzent', White: 'stoff2', Swat: 'stoff', Swat_Black: 'leder', Skin: 'leiche' }, ohne: ['Worker_Yellow'], kopf: ['kapuze', 'augenschatten'], koerper: [['mantel', { laenge: 0.85, rolle: 'akzent' }], 'egelglaeser'] },
+    'Aus der Kluftmark, wo man leere Leiber bewegt wie Marionetten. Was er niederstreckt, steht für ihn wieder auf.'),
 ]);
 
 // Jede Figur bekommt ihre Klasse (klassen.js). rolle bleibt nur für Bild und Haltung.
 for (const d of Object.values(CHARAKTERE)) d.klasse = ZUORDNUNG[d.id]?.[0] || d.klasse;
-// Grundfiguren je Oberrubrik und Klasse. Lücken füllen später neue Varianten.
+// Grundfiguren je Oberrubrik und Klasse (seit 2.13.0 alle acht Klassen besetzt).
 export const GRUND = {
-  kirche: { anfuehrer: 'feldpraelat', krieger: 'kirchengardist', berserker: 'bussgaenger', schuetze: 'gemeindeschuetze', heiler: 'kaplan', hexer: 'reliquientraeger' },
-  kalifat: { anfuehrer: 'emir', krieger: 'mamluk', schurke: 'saebelfechter', schuetze: 'luntenschuetze', heiler: 'heilkundige' },
-  freistaat: { anfuehrer: 'rektor', krieger: 'dampfpanzer', berserker: 'mineur', schuetze: 'buechsenmacher', magier: 'feldchemikerin' },
-  haeretiker: { anfuehrer: 'prior', krieger: 'hoellengefaess', berserker: 'besessener', schuetze: 'kultist', magier: 'seherin' },
+  kirche: { anfuehrer: 'feldpraelat', krieger: 'kirchengardist', berserker: 'bussgaenger', schurke: 'ordenskundschafter', schuetze: 'gemeindeschuetze', heiler: 'kaplan', magier: 'exorzist', hexer: 'reliquientraeger' },
+  kalifat: { anfuehrer: 'emir', krieger: 'mamluk', berserker: 'grenzreiter', schurke: 'saebelfechter', schuetze: 'luntenschuetze', heiler: 'heilkundige', magier: 'gelehrter', hexer: 'schreinhueter' },
+  freistaat: { anfuehrer: 'rektor', krieger: 'dampfpanzer', berserker: 'mineur', schurke: 'aufklaerer', schuetze: 'buechsenmacher', heiler: 'feldarzt', magier: 'feldchemikerin', hexer: 'veraenderter' },
+  haeretiker: { anfuehrer: 'prior', krieger: 'hoellengefaess', berserker: 'besessener', schurke: 'nachtgaenger', schuetze: 'kultist', heiler: 'heilerin', magier: 'seherin', hexer: 'bluttrinker' },
 };
 // Die Figuren, die eine Unterrubrik anwerben kann: je Klasse die Grundfigur oder die Sonderfigur der Bande
 export function listeVon(unter) {

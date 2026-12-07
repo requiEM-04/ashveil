@@ -1,17 +1,17 @@
 // Die Bühne: Schlachtfeld in 3D, Miniaturen mit sichtbarer Ausrüstung, Markierungen, Effekte und Nachbearbeitung.
 // Leben, Zahlen und Texte liegen auf einer 2D-Ebene darüber. Die Oberfläche spielt die Ereignisse des Gefechts
 // nacheinander ab (abspielen), die Bühne hält dafür ihren eigenen sichtbaren Stand jeder Figur.
-import * as T from '../vendor/drei.js?v=2.12.0';
-import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.12.0';
-import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.12.0';
-import { fleckPatch } from './backen.js?v=2.12.0';
-import { kachelnLaden } from './kacheln.js?v=2.12.0';
-import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.12.0';
-import { koerperNeu } from './koerper.js?v=2.12.0';
-import { spaeter } from './hintergrund.js?v=2.12.0';
-import * as klang from './klang.js?v=2.12.0';
-import { Zauber } from './zauber.js?v=2.12.0';
-import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.12.0';
+import * as T from '../vendor/drei.js?v=2.13.0';
+import { Bausatz, figurBauen, rezeptVon, sockel, teilModell } from './ruestung.js?v=2.13.0';
+import { feldBauen, weltPos, hoehe, BX, BZ, R } from './feld.js?v=2.13.0';
+import { fleckPatch } from './backen.js?v=2.13.0';
+import { kachelnLaden } from './kacheln.js?v=2.13.0';
+import { SPALTEN, REIHEN, abschnitt } from './regeln.js?v=2.13.0';
+import { koerperNeu } from './koerper.js?v=2.13.0';
+import { spaeter } from './hintergrund.js?v=2.13.0';
+import * as klang from './klang.js?v=2.13.0';
+import { Zauber } from './zauber.js?v=2.13.0';
+import { bildHolen, bildAblegen, alleHolen, aufraeumen } from './bildspeicher.js?v=2.13.0';
 
 const MODELLE = ['King', 'Swat', 'Worker', 'Suit', 'Adventurer', 'Farmer', 'Hoodie', 'F_Witch', 'F_Medieval', 'F_Soldier'];
 const bausatz = new Bausatz();
@@ -85,7 +85,7 @@ export class Figur {
     if (this.stiel) this.stielQ = { ruhe: new T.Quaternion().fromArray(this.stiel.userData.ruhe), kampf: new T.Quaternion().fromArray(this.stiel.userData.kampf) };
     this.obj.scale.setScalar(this.rz.groesse); this.obj.position.y = 0.085;
     this.gruppe = new T.Group();
-    this.sockel = sockel(0.6, TEAM[team], erde);
+    this.erde = erde; this.sockel = sockel(0.6, TEAM[team], erde);
     this.gruppe.add(this.sockel, this.obj);
     this.ring = new T.Mesh(WAHL_RING, new T.MeshBasicMaterial({ color: WAHL[team] || WAHL.a, transparent: true, opacity: 0.95, depthWrite: false }));
     this.ring.rotation.x = Math.PI / 2; this.ring.position.y = 0.07; this.ring.renderOrder = 3; this.ring.visible = false; this.gruppe.add(this.ring);
@@ -231,6 +231,13 @@ export class Figur {
     for (const [b, p, q, sc] of knochen) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(sc); }
     this.obj.rotation.y = rot; this.obj.updateMatrixWorld(true);
     return L[clip];
+  }
+  // Marionette: der Leib kämpft für die andere Seite, Sockel und Ring wechseln die Farbe
+  seiteWechseln(team) {
+    if (this.team === team) return;
+    this.team = team;
+    this.gruppe.remove(this.sockel); this.sockel = sockel(0.6, TEAM[team], this.erde); this.gruppe.add(this.sockel);
+    this.ring.material.color.set(WAHL[team] || WAHL.a);
   }
   aufstehen() {
     if (!this.nieder) return;
@@ -805,6 +812,7 @@ export class Buehne {
       fig.c = f.c; fig.r = f.r; fig.leben = f.leben; fig.max = f.max;
       if (f.nieder && !fig.nieder) { this.niederlegen(fig, true); fig.mixer.update(5); }
       if (!f.nieder && fig.nieder) fig.aufstehen();
+      if (fig.team !== f.team) fig.seiteWechseln(f.team);
     }
     this.feld.wolken(g.felder);
   }
@@ -862,7 +870,24 @@ export class Buehne {
       }
       case 'heilung': if (fig) { fig.leben = Math.min(fig.max, fig.leben + e.wert); this.zahl(pos(fig), '+' + e.wert, '#9ED68A', 1); if (!this.zauber.heilung(fig, this.wucht)) this.funken(pos(fig).setY(fig.gruppe.position.y + 0.3), '#9ED68A', 8, 1, -1.5); } return 0.35;
       case 'nieder': if (fig) { this.niederlegen(fig); fig.ring.visible = false; fig.leben = 0; this.text(pos(fig), 'niedergestreckt', '#D0B9A2'); if (this.wucht) this.termin(0.55, () => { klang.sturz(); this.treffWucht({ wackeln: 3 }); }); } return 0.8;
-      case 'aufstehen': if (fig) { fig.aufstehen(); fig.leben = e.wert; this.text(pos(fig), 'steht wieder auf', '#9ED68A'); this.ringEffekt(pos(fig), '#9ED68A', 1.2, 0.7); } return 0.6;
+      case 'aufstehen':
+        if (fig) {
+          if (e.team) fig.seiteWechseln(e.team);
+          fig.aufstehen(); fig.leben = e.wert;
+          const farbe = e.marionette ? '#B0473A' : '#9ED68A';
+          this.text(pos(fig), e.marionette ? 'Marionette' : 'steht wieder auf', farbe); this.ringEffekt(pos(fig), farbe, 1.2, 0.7);
+        }
+        return 0.6;
+      case 'seite': if (fig) fig.seiteWechseln(e.team); return 0;
+      // Zeichenkreis und aufgestellte Reliquie: ein Feldzeichen zeigt, wo sie wirken
+      case 'zone': {
+        const p = this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.3), kreis = e.typ === 'zeichenkreis';
+        this.ringEffekt(p, kreis ? '#E07A2A' : '#E3B95A', kreis ? 2.4 : 4.2, 1);
+        this.text(p, kreis ? 'Zeichenkreis' : 'Reliquie', kreis ? '#F2C08A' : '#F2DFA8');
+        this.feld.banner?.(e.c, e.r, kreis ? '#E07A2A' : TEAM[e.team]);
+        return 0.6;
+      }
+      case 'zoneWeg': this.feld.bannerWeg?.(e.c, e.r); return 0.2;
       case 'takt': if (fig) { fig.leben = 1; this.text(pos(fig), 'Der Glaube hält ihn auf den Beinen', '#E8D9BE'); } return 0.7;
       case 'faehigkeit': {
         if (fig) {
@@ -891,7 +916,7 @@ export class Buehne {
       case 'bannerWeg': this.feld.bannerWeg?.(e.c, e.r); return 0.2;
       case 'strahl': return 0.1;
       case 'wut': if (fig) this.text(pos(fig), `Wut ${e.wert}`, '#E06A5A'); return 0.2;
-      case 'verderbnis': if (fig) this.text(pos(fig), `Verderbnis ${e.wert}`, '#5FC8A0'); return 0.3;
+      case 'verderbnis': if (fig) this.text(pos(fig), `${g?.figuren[e.n]?.def?.verfall ? 'Verfall' : 'Verderbnis'} ${e.wert}`, '#5FC8A0'); return 0.3;
       case 'stellung': {
         this.feld.feldzeichenFarbe(e.c, e.r, e.team ? TEAM[e.team] : null);
         this.text(this.welt(e.c, e.r).setY(this.feld.boden(e.c, e.r) + 0.3), e.team === 'a' ? 'Feldzeichen genommen' : 'Gegner nimmt das Feldzeichen', e.team === 'a' ? '#E8DFC8' : '#E06A5A');
@@ -907,7 +932,7 @@ export class Buehne {
       case 'gebiet': return 0.9;
       case 'kristall': this.feld.kristallWeg(e.c, e.r); if (fig) this.text(pos(fig), 'Kiste geborgen', '#D8C9A4'); return 0.5;
       case 'kristallFall': for (const [c, r] of e.felder) this.feld.kristallHin(c, r); return 0.2;
-      case 'zustand': if (fig) { const t = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', traenen: 'Tränengas', verwirrt: 'eingeschüchtert', genietet: 'festgenietet', gepfaendet: 'gebannt', bestohlen: 'bestohlen', markiert: 'markiert', verborgen: 'verborgen', fluch: 'verflucht', gefordert: 'herausgefordert', schutz: 'Schutzwort', unbeugsam: 'unbeugsam', pakt: 'Pakt' }[e.z] || e.z; this.text(pos(fig), t, '#D8B48A'); } return 0.25;
+      case 'zustand': if (fig) { const t = { brand: 'brennt', blutung: 'blutet', seuche: 'Seuche', traenen: 'Tränengas', verwirrt: 'eingeschüchtert', genietet: 'festgenietet', gepfaendet: 'gebannt', bestohlen: 'bestohlen', markiert: 'markiert', verborgen: 'verborgen', fluch: 'verflucht', gefordert: 'herausgefordert', schutz: 'Schutzwort', unbeugsam: 'unbeugsam', pakt: 'Pakt', erkannt: 'aufgedeckt', konserve: 'Blutkonserve', uebermensch: 'übermenschlich' }[e.z] || e.z; this.text(pos(fig), t, '#D8B48A'); } return 0.25;
       case 'text': if (fig) this.text(pos(fig), e.text, '#E8D9BE'); return 0.4;
       case 'wurf': return 0.7;
       case 'wirbel': if (fig) { fig.einmal('Sword_Slash', 1.6); this.ringEffekt(pos(fig), '#D8C69A', 2.6, 0.6); } return 0.5;

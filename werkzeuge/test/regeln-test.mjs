@@ -1,6 +1,6 @@
 // Kleine Regelprüfungen ohne Browser: Laufen, Rennen, Loslösen. Aufruf: node werkzeuge/test/regeln-test.mjs
-import { Gefecht, SPALTEN, REIHEN, abstand, gefechtSichern, gefechtLaden } from '../../js/regeln.js';
-import { CHARAKTERE } from '../../js/welt.js';
+import { Gefecht, SPALTEN, REIHEN, abstand, nachbarn, gefechtSichern, gefechtLaden } from '../../js/regeln.js';
+import { CHARAKTERE, UNTER, listeVon } from '../../js/welt.js';
 import { bandeErzeugen } from '../../js/feldzug.js';
 import { KLASSEN, RELIQUIE, talentId } from '../../js/klassen.js';
 
@@ -324,6 +324,114 @@ function mit(idA, idB, { stufeA = 1, unterA = 'katholisch', unterB = 'corpus', a
   // Hüter: Häretiker neben ihm würfeln schlechter
   const { g, a, b } = mit('heilkundige', 'besessener', { unterA: 'weisheit', unterB: 'lilith', talenteA: ['hueter2'] });
   pruefe(g.probeWerte(b, a, 'nah').gruende.includes('Hüter −1'), 'Hüter: Häretiker in 2 Feldern −1 Würfel');
+}
+// ---------- Phase 2: die elf neuen Varianten ----------
+const NEU = { ordenskundschafter: 'schurke', exorzist: 'magier', grenzreiter: 'berserker', gelehrter: 'magier', schreinhueter: 'hexer', aufklaerer: 'schurke', feldarzt: 'heiler', veraenderter: 'hexer', nachtgaenger: 'schurke', heilerin: 'heiler', bluttrinker: 'hexer' };
+pruefe(Object.entries(NEU).every(([id, kl]) => CHARAKTERE[id]?.klasse === kl), 'Elf neue Varianten mit ihrer Klasse');
+pruefe(Object.keys(UNTER).every(u => listeVon(u).length === 8), 'Jede Bande kann alle acht Klassen anwerben');
+pruefe(Object.keys(NEU).every(id => { const { a } = mit(id, 'kreuzritter', { unterA: Object.keys(UNTER).find(u => UNTER[u].ober === CHARAKTERE[id].ober), unterB: 'katholisch' }); return a.faeh.length === 2 && a.faeh[0].signatur; }), 'Neue Varianten: Signatur und zweite Fähigkeit auf Stufe 1');
+const dazu = (g, team, id, c, r) => { const x = g.figurNeu(team, { uid: 10 + g.figuren.length, id, name: id, ausr: { ...CHARAKTERE[id].empfohlen }, stufen: {}, narben: {}, stufe: 1 }); x.c = c; x.r = r; return x; };
+{
+  // Grenzreiter: Überfall über 5 Felder, danach ohne Hieb weg
+  const { g, a, b } = mit('grenzreiter', 'kreuzritter', { unterA: 'waqf', unterB: 'katholisch' });
+  a.c = 4; a.r = 9; b.c = 4; b.r = 4;
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, b, { fa: 'sig' }) && abstand(a.c, a.r, b.c, b.r) === 1, 'Grenzreiter: Schneller Überfall über 5 Felder');
+  pruefe(g.zustand.ohneHieb && g.zustand.nachlauf === 2 && !g.zustand.bewegt, 'Grenzreiter: danach 2 Felder ohne Hieb');
+  const weg = [...g.wege(a)].map(([key]) => key.split(',').map(Number)).find(([x, y]) => abstand(x, y, b.c, b.r) > 1);
+  const n0 = g.ereignisse.filter(e => e.art === 'angriff' && e.n === b.n).length;
+  pruefe(weg && g.bewegen(a, weg[0], weg[1]) && g.ereignisse.filter(e => e.art === 'angriff' && e.n === b.n).length === n0, 'Grenzreiter: löst sich ohne Hieb');
+}
+{
+  // Nachtgänger beginnt verborgen
+  const { g, a } = mit('nachtgaenger', 'kreuzritter', { unterA: 'lilith', unterB: 'katholisch' });
+  g.phase = 'aufstellen'; g.runde = 0; g.beginnen();
+  pruefe(a.z.verborgen === 1, 'Nachtgänger: beginnt das Gefecht verborgen');
+}
+{
+  // Ordenskundschafter: Fährte deckt auf, alle greifen besser an
+  const { g, a, b } = mit('ordenskundschafter', 'nachtgaenger', { unterA: 'katholisch', unterB: 'lilith' });
+  b.c = 4; b.r = 2; b.z.verborgen = 1; b.z.deckung = true;
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, null, { fa: 'sig' }) && !b.z.verborgen && !b.z.deckung && b.z.erkannt === g.runde, 'Ordenskundschafter: Fährte deckt auf');
+  pruefe(g.probeWerte(a, b, 'fern').gruende.includes('Aufgedeckt +1'), 'Fährte: +1 Würfel gegen Aufgedeckte');
+}
+{
+  // Aufklärer: Aufnahme markiert einen Gegner für alle
+  const { g, a, b } = mit('aufklaerer', 'besessener', { unterA: 'ballisticum', unterB: 'lilith' });
+  b.c = 4; b.r = 1;
+  const x = dazu(g, 'a', 'mineur', 3, 6);
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, b, { fa: 'sig' }) && g.probeWerte(x, b, 'nah').gruende.includes('Aufgedeckt +1'), 'Aufklärer: Aufnahme gibt allen +1 Würfel');
+}
+{
+  // Feldarzt: Blutkonserve heilt 6, kostet 1 Wille
+  const { g, a } = mit('feldarzt', 'besessener', { unterA: 'corpus', unterB: 'lilith' });
+  const [nc, nr] = nachbarn(a.c, a.r).find(([x, y]) => !g.figurAuf(x, y));
+  const x = dazu(g, 'a', 'dampfpanzer', nc, nr); x.leben = 3;
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, x, { fa: 'sig' }) && x.leben === 9 && x.konserve === 1, `Feldarzt: Blutkonserve heilt 6 (${x.leben}), −1 Wille`);
+}
+{
+  // Heilerin der Bewahrten: heilt 4 auf 3 Felder
+  const { g, a } = mit('heilerin', 'kreuzritter', { unterA: 'beelzebub', unterB: 'katholisch' });
+  const x = dazu(g, 'a', 'hoellengefaess', 1, 6); x.leben = 5;
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, x, { fa: 'sig' }) && x.leben === 10, `Heilerin: Falsche Heilung 5 auf 3 Felder (${x.leben})`);
+}
+{
+  // Exorzist: Häretiker verlieren Aktion und Leben, andere nur die Aktion
+  const { g, a, b } = mit('exorzist', 'besessener', { unterA: 'katholisch', unterB: 'lilith' });
+  b.w.wille = -20; const l0 = b.leben;
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, null, { fa: 'sig' }) && b.z.verwirrt === 1 && b.leben === l0 - 3, 'Exorzist: Austreibung trifft Häretiker');
+  const m2 = mit('exorzist', 'mamluk', { unterA: 'katholisch', unterB: 'waqf' });
+  m2.b.w.wille = -20; const l1 = m2.b.leben;
+  m2.g.aktivieren(m2.a); m2.g.faehigkeit(m2.a, null, { fa: 'sig' });
+  pruefe(m2.b.z.verwirrt === 1 && m2.b.leben === l1, 'Exorzist: andere verlieren nur die Aktion');
+}
+{
+  // Gelehrter: Zeichenkreis drückt Gegner darin, stärkt Verbündete
+  const { g, a, b } = mit('gelehrter', 'besessener', { unterA: 'weisheit', unterB: 'lilith' });
+  b.c = 4; b.r = 3;
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, [4, 3], { fa: 'sig' }) && g.zonen.length === 1 && g.zonen[0].bis === g.runde + 1, 'Gelehrter: Zeichenkreis für 2 Runden');
+  pruefe(g.probeWerte(b, a, 'fern').gruende.includes('Zeichenkreis −1'), 'Zeichenkreis: Gegner darin −1 Würfel');
+}
+{
+  // Schreinhüter: aufgestellte Reliquie
+  const { g, a, b } = mit('schreinhueter', 'besessener', { unterA: 'waqf', unterB: 'lilith' });
+  g.aktivieren(a);
+  pruefe(g.faehigkeit(a, [a.c, a.r], { fa: 'sig' }) && g.probeWerte(a, b, 'nah').gruende.includes('Reliquie +1') && g.probeWerte(b, a, 'nah').gruende.includes('Reliquie −1'), 'Schreinhüter: Reliquie +1 für Verbündete, −1 für Häretiker');
+  pruefe(g.zonenWille(a) === 1, 'Schreinhüter: +1 Wille in der Nähe der Reliquie');
+}
+{
+  // Der Veränderte: Übermenschlich kostet keine Aktion
+  const { g, a, b } = mit('veraenderter', 'kreuzritter', { unterA: 'corpus', unterB: 'katholisch' });
+  const v0 = g.vorschau(a, b, 'nah').schaden;
+  g.aktivieren(a);
+  const bew0 = g.bewegung(a);
+  pruefe(g.faehigkeit(a, null, { fa: 'sig' }) && g.aktionFrei(a) && g.bewegung(a) === bew0 + 2, 'Veränderter: Übermenschlich ohne Aktion, +2 Bewegung');
+  pruefe(g.vorschau(a, b, 'nah').schaden === v0 + 2 && !g.kannFaehigkeit(a, a.faeh[0]), 'Veränderter: +2 Schaden, nur einmal je Runde');
+  pruefe(a.def.verfall, 'Veränderter: Verfall statt Verderbnis');
+}
+{
+  // Bluttrinker: Marionette
+  const { g, a, b } = mit('bluttrinker', 'kreuzritter', { unterA: 'beelzebub', unterB: 'katholisch' });
+  dazu(g, 'b', 'kirchengardist', 0, 0);
+  g.niederstrecken(b, null);
+  g.aktivieren(a);
+  pruefe(g.faehigkeitZiele(a, [a.c, a.r], a.faeh[0]).liste.includes(b), 'Bluttrinker: niedergestreckter Gegner daneben ist Ziel');
+  g.faehigkeit(a, b, { fa: 'sig' });
+  pruefe(b.team === 'a' && !b.nieder && b.leben === 3 && b.marionette?.team === 'b' && b.marionette.bis === g.runde + 2, 'Marionette: steht für seine Seite auf, 3 Leben, 2 Runden');
+  pruefe(!g.fernZiele(b).length && !g.nutzbar(b, b.faeh[0]), 'Marionette: nur Nahkampf');
+  g.schaden(b, 20, { ohneRuestung: true });
+  pruefe(b.nieder && b.team === 'b' && !b.marionette && !g.faehigkeitZiele(a, [a.c, a.r], a.faeh[0]).liste.includes(b), 'Marionette: fällt, gehört wieder ihrer Seite, nur einmal');
+  const m2 = mit('bluttrinker', 'kreuzritter', { unterA: 'beelzebub', unterB: 'katholisch' });
+  dazu(m2.g, 'b', 'kirchengardist', 0, 0);
+  m2.g.niederstrecken(m2.b, null); m2.g.aktivieren(m2.a); m2.g.faehigkeit(m2.a, m2.b, { fa: 'sig' });
+  m2.g.marionettenLoesen();
+  pruefe(m2.b.nieder && m2.b.team === 'b', 'Marionette: am Gefechtsende zurück');
 }
 console.log(fehler ? `\n${fehler} Prüfungen fehlgeschlagen` : '\nAlle Prüfungen bestanden');
 process.exit(fehler ? 1 : 0);

@@ -1,6 +1,6 @@
 // Gegner-KI: Sucht für jede noch freie Figur den besten Zug (Ziel-Feld + Aktion) und spielt die stärkste Figur zuerst.
-import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.12.0';
-import { AUSRUESTUNG } from './welt.js?v=2.12.0';
+import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.13.0';
+import { AUSRUESTUNG } from './welt.js?v=2.13.0';
 
 const k = (c, r) => c + ',' + r;
 const WERT = { anfuehrer: 3, heiler: 2, magier: 2, hexer: 2, schuetze: 1.5, schurke: 1.3, berserker: 1.2, krieger: 1 };
@@ -13,7 +13,7 @@ function angriffsWert(g, f, ziel, art, von, opt = {}) {
   if (v.schaden >= ziel.leben) w += v.chance * (6 + 2 * zielWert(ziel));
   return w;
 }
-function istNahkaempfer(f) { return !waffeFern(f) || ['krieger', 'berserker', 'schurke'].includes(f.klasse) || (f.klasse === 'hexer' && f.reliquie); }
+function istNahkaempfer(f) { return !waffeFern(f) || !!f.marionette || ['krieger', 'berserker'].includes(f.klasse) || (f.klasse === 'schurke' && f.w.nah > f.w.fern) || (f.klasse === 'hexer' && f.reliquie); }
 
 // Wie gut ist es, am Ende auf Feld (c, r) zu stehen?
 function lageWert(g, f, c, r) {
@@ -181,6 +181,37 @@ function einPlan(g, f, von, fa) {
     case 'schuss_nah': fern({ wuerfel: 2, plus: 0.3 }); break;
     case 'nieten': fern({ plus: 0.8 }); break;
     case 'feuer_frei': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von, { wuerfel: -1 }) * 1.9 }); break;
+    // --- Neue Varianten ---
+    case 'faehrte': {
+      const offen = freunde.filter(x => !x.aktiviert).length, ziele = inRadius(feinde, von[0], von[1], fa.rw || 5);
+      if (offen && ziele.length) out.push({ wert: Math.min(3, ziele.length) * 0.5 + Math.min(3, offen) * 0.5 + ziele.filter(t => t.z.verborgen).length * 1.5 + ziele.filter(t => t.z.deckung).length * 0.5 });
+      break;
+    }
+    case 'aufnahme': for (const t of zl.liste) {
+      const offen = freunde.filter(x => !x.aktiviert && abstand(x.c, x.r, t.c, t.r) <= Math.max(2, g.reichweite(x) || x.w.bew + 1)).length;
+      if (offen) out.push({ ziel: t, wert: 0.6 + Math.min(3, offen) * 0.7 * (0.7 + 0.3 * zielWert(t)) + (t.z.deckung ? 0.5 : 0) });
+    } break;
+    case 'austreibung': { const z = inRadius(feinde, von[0], von[1], fa.rw || 3); if (z.length) out.push({ wert: z.reduce((s, t) => s + (t.ober === 'haeretiker' ? 1.4 + trefferWert(t, 3) * 0.5 : 1.3), 0) }); break; }
+    case 'zeichenkreis': for (const [c, r] of zl.liste) {
+      const n = inRadius(feinde, c, r, 1).length, m = inRadius([f, ...freunde], c, r, 1).length;
+      if (n >= 2) out.push({ ziel: [c, r], wert: n * 1.6 + m * 0.3 });
+    } break;
+    case 'feldzeichen': for (const [c, r] of zl.liste) {
+      const n = inRadius([f, ...freunde], c, r, 2).length, h = inRadius(feinde, c, r, 2).filter(t => t.ober === 'haeretiker').length;
+      if (n >= 2 && feinde.some(e => abstand(e.c, e.r, c, r) <= 5)) out.push({ ziel: [c, r], wert: n * 0.9 + h * 0.7 });
+    } break;
+    case 'blutkonserve': for (const t of zl.liste) { const fehlt = Math.min(6, t.max - t.leben); if (fehlt >= 3) out.push({ ziel: t, wert: fehlt * 0.8 - 0.4 + (g.hatZustand(t) ? 1 : 0) }); } break;
+    case 'falsche_heilung': for (const t of zl.liste) { const fehlt = Math.min(4, t.max - t.leben); if (fehlt >= 2) out.push({ ziel: t, wert: fehlt * 0.8 + (g.hatZustand(t) ? 1 : 0) }); } break;
+    // Übermenschlich lohnt sich vor dem Laufen: dann reicht er weiter und schlägt härter zu
+    case 'uebermensch': {
+      if (von[0] !== f.c || von[1] !== f.r || (g.aktiv === f && g.zustand?.bewegt)) break;
+      const weit = f.w.bew + f.buff.bew + 2;
+      let best = 0;
+      for (const e of feinde) if (abstand(e.c, e.r, von[0], von[1]) <= weit + 1) best = Math.max(best, angriffsWert(g, f, e, 'nah', [e.c, e.r], { schaden: 2, wut }));
+      if (best) out.push({ wert: best + 0.4 });
+      break;
+    }
+    case 'marionette': for (const t of zl.liste) out.push({ ziel: t, wert: 3.2 + (t.team !== f.team ? 1 : 0) + (inRadius(feinde, t.c, t.r, 2).length ? 0.8 : 0) }); break;
     case 'flaeche_fern': for (const t of zl.liste) { let w = 0; for (const e of [t, ...feinde.filter(e => e !== t && abstand(e.c, e.r, t.c, t.r) === 1)]) w += angriffsWert(g, f, e, 'fern', von, { wuerfel: -1 }); out.push({ ziel: t, wert: w }); } break;
   }
   return out;
