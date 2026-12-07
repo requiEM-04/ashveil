@@ -1,13 +1,13 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.13.0';
-import { kiZug } from './ki.js?v=2.13.0';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.13.0';
-import { bandeErzeugen } from './feldzug.js?v=2.13.0';
-import { portraet } from './zeichnen.js?v=2.13.0';
-import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.13.0';
-import { QUELLE as KRAFT_QUELLE, talentInfo } from './klassen.js?v=2.13.0';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.13.0';
-import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.13.0';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.13.1';
+import { kiZug } from './ki.js?v=2.13.1';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.13.1';
+import { bandeErzeugen } from './feldzug.js?v=2.13.1';
+import { portraet } from './zeichnen.js?v=2.13.1';
+import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.13.1';
+import { QUELLE as KRAFT_QUELLE, talentInfo } from './klassen.js?v=2.13.1';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.13.1';
+import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.13.1';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }

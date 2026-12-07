@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.13.0';
-import * as server from './server.js?v=2.13.0';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.13.0';
-import { UNTER } from './welt.js?v=2.13.0';
-import { gefechtAuswerten } from './feldzug.js?v=2.13.0';
-import { laden, Speicher } from './speicher.js?v=2.13.0';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.13.0';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.13.0';
-import * as Lager from './lager.js?v=2.13.0';
-import * as Kampf from './kampfui.js?v=2.13.0';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.13.0';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.13.0';
-import { spaeter } from './hintergrund.js?v=2.13.0';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.13.0';
-import { regelnZeigen } from './regelbuch.js?v=2.13.0';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.13.0';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.13.0';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.13.0';
+import { VERSION } from './config.js?v=2.13.1';
+import * as server from './server.js?v=2.13.1';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.13.1';
+import { UNTER } from './welt.js?v=2.13.1';
+import { gefechtAuswerten } from './feldzug.js?v=2.13.1';
+import { laden, Speicher } from './speicher.js?v=2.13.1';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.13.1';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.13.1';
+import * as Lager from './lager.js?v=2.13.1';
+import * as Kampf from './kampfui.js?v=2.13.1';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.13.1';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.13.1';
+import { spaeter } from './hintergrund.js?v=2.13.1';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.13.1';
+import { regelnZeigen } from './regelbuch.js?v=2.13.1';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.13.1';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.13.1';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.13.1';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,9 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.13.1', datum: '07.12.2026', punkte: [
+    ['Neue Körper für alle', 'Alle Figuren stehen jetzt auf den neuen Körpern aus Blender, mit eigener Kleidung, Waffen und Griffen. Die alten Platzhalter-Figuren sind raus, im Gefecht, im Lager, beim Anwerben und auf den Bildern.'],
+  ] },
   { version: '2.13.0', datum: '07.12.2026', punkte: [
     ['Elf neue Figuren', 'Jede Seite hat jetzt alle acht Klassen. Kirche: Ordenskundschafter (Fährte deckt Verborgene auf) und Exorzist (Austreibung). Kalifat: Grenzreiter (Schneller Überfall, danach löst er sich ohne Hieb), Gelehrter der Weisheit (Zeichenkreis schwächt Gegner) und Schreinhüter (Reliquie aufstellen stärkt Verbündete). Freistaat: Aufklärer (Aufnahme markiert ein Ziel), Feldarzt (Blutkonserve heilt 6) und Der Veränderte (Übermenschlich, ohne Aktion). Häretiker: Nachtgänger der Kluftmark (beginnt verborgen), Heilerin der Bewahrten (Falsche Heilung) und Bluttrinker (Marionette: ein gefallener Leib steht für zwei Runden auf seiner Seite auf). Die Namen sind vorläufig.'],
     ['Häretiker mit Heilerin', 'Die Häretiker haben zum ersten Mal einen Heiler. Ihre Wunden schließen sich schwarz.'],

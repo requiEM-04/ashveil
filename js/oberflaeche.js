@@ -1,7 +1,7 @@
 // Kleine Helfer für die Oberfläche: Elemente, Symbole, Dialoge, Meldungen, Werte-Tabellen.
-import { AUFTRAEGE } from './ruf.js?v=2.13.0';
-import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.13.0';
-import { klassenName, klassenIcon } from './klassen.js?v=2.13.0';
+import { AUFTRAEGE } from './ruf.js?v=2.13.1';
+import { AUSRUESTUNG, PLATZ_NAME, ROLLEN } from './welt.js?v=2.13.1';
+import { klassenName, klassenIcon } from './klassen.js?v=2.13.1';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

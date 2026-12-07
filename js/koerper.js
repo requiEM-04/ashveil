@@ -1,8 +1,8 @@
-// Neue Grundkörper (Mann und Frau aus Blender) hinter einem Schalter. Die bisherigen Figuren bleiben Standard.
-// Einschalten: ?koerper=neu in der Adresse oder localStorage 'wisp.koerper' = 'neu'. ?koerper=alt erzwingt die alten.
+// Neue Grundkörper (Mann und Frau aus Blender), seit 2.13.1 Standard für alle Figuren.
+// Nur zum Vergleich beim Entwickeln: ?koerper=alt in der Adresse zeigt die alten Platzhalter.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.13.0';
+import * as T from '../vendor/drei.js?v=2.13.1';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten
@@ -15,8 +15,7 @@ export const RAHMEN = ['Griff_R', 'Griff_R_Duenn', 'Griff_R_Dick', 'Griff_Pistol
 export function koerperNeu() {
   let wert = null;
   try { wert = new URLSearchParams(location.search).get('koerper'); } catch (e) { /* kein Browser */ }
-  if (wert) return wert === 'neu';
-  try { return localStorage.getItem('wisp.koerper') === 'neu'; } catch (e) { return false; }
+  return wert !== 'alt';
 }
 
 // Höhe des Kopfknochens in der Ruhepose (Modellraum der Szene)
