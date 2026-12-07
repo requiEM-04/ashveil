@@ -1,7 +1,7 @@
 // Erklärungen im Gefecht: was ein Feld bewirkt, was ein Zug kann, und die Hinweise, die beim ersten Mal erscheinen.
 // Alles kurz: ein Titel und wenige knappe Punkte statt Fließtext.
-import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.11.1';
-import { AUSRUESTUNG } from './welt.js?v=2.11.1';
+import { GELAENDE, GAS, waffeNah, waffeFern, abstand } from './regeln.js?v=2.12.0';
+import { AUSRUESTUNG } from './welt.js?v=2.12.0';
 
 // ---------- Felder ----------
 const GELAENDE_PUNKTE = {
@@ -79,7 +79,7 @@ export function aktionInfo(g, f, id, faWahl = null) {
     case 'bewegen': return { text: `Bis zu ${bew} Felder weit. Danach bleibt die Aktion frei.${f.unter === 'grenzritter' ? ' Grenzritter lösen sich ohne Hieb aus dem Nahkampf.' : ''}`, grund: z.bewegt ? (z.gerannt ? 'Die Figur ist schon gerannt.' : 'Die Figur ist schon gelaufen.') : '' };
     case 'rennen': return { text: `Bis zu ${g.rennWeite(f)} Felder weit, und aus dem Nahkampf ohne Hieb. Geht nur als erster Zug und beendet ihn.`, grund: z.bewegt || z.aktion ? 'Nur als erster und einziger Zug der Figur.' : '' };
     case 'nah': return { text: `Angriff auf einen Gegner direkt neben dir: 2W6 ${vz(f.w.nah)}, nötig 7. ${nah.name}, ${nah.schaden ?? 2} Schaden. Nach mindestens 2 Feldern Laufen: Sturmangriff mit einem Bonuswürfel.`, grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.nahZiele(f).length ? 'Kein Gegner direkt neben dir.' : '' };
-    case 'fern': return { text: fern ? `Schuss auf einen Gegner in Sicht und bis ${fern.rw} Felder weit: 2W6 ${vz(f.w.fern)}, nötig 7. ${fern.name}, ${fern.schaden ?? 2} Schaden. Deckung gibt einen Strafwürfel.` : 'Diese Figur hat keine Schusswaffe.', grund: !fern ? 'Keine Schusswaffe.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.fernZiele(f).length ? 'Kein Gegner in Sicht und Reichweite.' : '' };
+    case 'fern': return { text: fern ? `Schuss auf einen Gegner in Sicht und bis ${g.reichweite(f, fern)} Felder weit: 2W6 ${vz(f.w.fern)}, nötig 7. ${fern.name}, ${fern.schaden ?? 2} Schaden. Deckung gibt einen Strafwürfel.` : 'Diese Figur hat keine Schusswaffe.', grund: !fern ? 'Keine Schusswaffe.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.fernZiele(f).length ? 'Kein Gegner in Sicht und Reichweite.' : '' };
     case 'faehigkeit': return { text: fa ? `${fa.name} (${kostenText(fa)}): ${fa.text} Kraft: noch ${f.kraft} von ${f.kraftMax} für dieses Gefecht.` : '', grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.kannFaehigkeit(f) ? (fa ? faehGrund(g, f, fa) || 'Gerade keine Fähigkeit möglich.' : 'Keine Fähigkeit.') : '' };
     case 'hilfs': return { text: hilfs ? `${hilfs.name}: ${hilfs.text || ''} Einmal pro Kampf.` : 'Diese Figur trägt kein Hilfsmittel.', grund: !hilfs ? 'Kein Hilfsmittel dabei.' : !f.hilfsFrei ? 'Schon verbraucht.' : !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : !g.kannHilfs(f) ? 'Gerade kein passendes Ziel.' : '' };
     case 'deckung': return { text: 'Ducken: Bis die Figur wieder dran ist, würfelt jeder, der auf sie schießt, mit einem Strafwürfel. Kostet die Aktion.', grund: !g.aktionFrei(f) ? 'Die Aktion ist schon verbraucht.' : '' };

@@ -1,8 +1,8 @@
 // Spielstand: sofort im Browser, gesammelt in die Cloud. Alle Schlüssel beginnen mit „wisp.“.
-import { standLaden, standSpeichern } from './server.js?v=2.11.1';
-import { neueMeta } from './feldzug.js?v=2.11.1';
+import { standLaden, standSpeichern } from './server.js?v=2.12.0';
+import { neueMeta, wegeNachholen } from './feldzug.js?v=2.12.0';
 
-export const AKTUELL = 8;
+export const AKTUELL = 9;
 
 // Kette kleiner Umwandlungen, die alte Stände auf die aktuelle Version heben.
 const HEBEN = {
@@ -16,6 +16,8 @@ const HEBEN = {
   6: s => ({ version: 7, meta: neueMeta(), feldzug: null, gespeichert: s.gespeichert }),
   // 2.3: neue Rubriken (Kirche, Kalifat, Freistaat, Häretiker). Alles beginnt von vorn, auch Ruf und Vorrat.
   7: s => ({ version: 8, meta: neueMeta(), feldzug: null, gespeichert: s.gespeichert }),
+  // 2.12: Wege und Talente. Wer schon aufgestiegen ist, darf seinen Weg nachträglich wählen, alte Werte-Aufstiege bleiben gültig.
+  8: s => { if (s.feldzug) wegeNachholen(s.feldzug); return { ...s, version: 9 }; },
 };
 
 export function anheben(s) {

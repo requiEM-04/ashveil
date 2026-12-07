@@ -1,9 +1,9 @@
 // Feldzug: deine Bande, Taler und Blutsteine, die Karte durchs Niemandsland, Lager, Beute, Verwundung und Erfahrung.
-import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.11.1';
-import { werteVon } from './regeln.js?v=2.11.1';
-import { zufall } from './hex.js?v=2.11.1';
-import { zuSchwer } from './klassen.js?v=2.11.1';
-import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.11.1';
+import { CHARAKTERE, UNTER, OBER, OBER_REIHE, UNTER_VON, AUSRUESTUNG, START, MAX_BANDE, MAX_IM_KAMPF, ERFAHRUNG, listeVon, kostenVon, darfTragen, ausruestungsWert } from './welt.js?v=2.12.0';
+import { werteVon } from './regeln.js?v=2.12.0';
+import { zufall } from './hex.js?v=2.12.0';
+import { zuSchwer, wegeVon, talentId, naechstesTalent, talentInfo } from './klassen.js?v=2.12.0';
+import { auftraegeZiehen as auftraegeNeu, auftraegePruefen, rufFuerGefecht, rufTeile, rufGeben, RUF_FELDZUG } from './ruf.js?v=2.12.0';
 
 const zw = (z, n) => Math.floor(zufall(z) * n);
 const ziehen = (z, liste) => liste[zw(z, liste.length)];
@@ -31,7 +31,7 @@ export function neueMeta() {
 // ---------- Bande ----------
 export function mitgliedNeu(z, id) {
   const d = CHARAKTERE[id];
-  return { uid: z.uidN++, id, name: d.name, ausr: { ...d.start }, stufen: {}, narben: {}, xp: 0, stufe: 1, verwundet: 0, nieder: 0, kaempfe: 0 };
+  return { uid: z.uidN++, id, name: d.name, ausr: { ...d.start }, stufen: {}, narben: {}, xp: 0, stufe: 1, verwundet: 0, nieder: 0, kaempfe: 0, weg: null, talente: [] };
 }
 export const werte = (z, m) => werteVon(m, z.unter);
 export function bandenWert(z) {
@@ -157,22 +157,57 @@ export const AUFSTIEG = {
   nah: { name: '+1 Nahkampf', werte: { nah: 1 } }, fern: { name: '+1 Fernkampf', werte: { fern: 1 } }, leben: { name: '+3 Leben', werte: { leben: 3 } },
   wille: { name: '+1 Wille', werte: { wille: 1 } }, bew: { name: '+1 Bewegung', werte: { bew: 1 } }, ruest: { name: '+1 Rüstung', werte: { ruest: 1 } },
 };
+// Zufällige Werte-Verbesserungen (Bewegung und Rüstung je nur einmal)
+function werteOptionen(z, m, n) {
+  const alle = Object.keys(AUFSTIEG).filter(a => !(a === 'bew' && (m.stufen.bew || 0) >= 1) && !(a === 'ruest' && (m.stufen.ruest || 0) >= 1));
+  const opt = [];
+  while (opt.length < n && opt.length < alle.length) { const a = ziehen(z, alle); if (!opt.includes(a)) opt.push(a); }
+  return opt;
+}
+// Stufe 2: einen Weg wählen (erstes Talent). Stufe 3 und 5 bringen von selbst eine Fähigkeit und Kraft.
+// Stufe 4 und 6: das nächste Talent des Weges oder +1 auf einen Wert.
 function aufstiegPruefen(z, m) {
   while (m.stufe - 1 < ERFAHRUNG.length && m.xp >= ERFAHRUNG[m.stufe - 1]) {
     m.stufe++;
-    const alle = Object.keys(AUFSTIEG).filter(a => !(a === 'bew' && (m.stufen.bew || 0) >= 1) && !(a === 'ruest' && (m.stufen.ruest || 0) >= 1));
-    const opt = [];
-    while (opt.length < 3 && opt.length < alle.length) { const a = ziehen(z, alle); if (!opt.includes(a)) opt.push(a); }
-    z.aufstiege.push({ uid: m.uid, optionen: opt });
+    const wege = wegeVon(CHARAKTERE[m.id]).map(w => w.id);
+    if (m.stufe === 2 && wege.length && !m.weg) z.aufstiege.push({ uid: m.uid, art: 'weg', stufe: 2, optionen: wege });
+    else if (m.stufe === 4 || m.stufe === 6) z.aufstiege.push({ uid: m.uid, art: 'talent', stufe: m.stufe, optionen: ['talent', ...werteOptionen(z, m, 2)] });
   }
 }
+// Name einer Aufstiegs-Wahl für Knöpfe und Berichte
+export function aufstiegName(z, m, a, wahl) {
+  if (a?.art === 'weg') return wegeVon(CHARAKTERE[m.id]).find(w => w.id === wahl)?.name || wahl;
+  if (wahl === 'talent') { const t = m.weg && naechstesTalent(m.weg, m.talente || []); return t ? `Talent: ${talentInfo(CHARAKTERE[m.id], t)?.text || t}` : 'Talent'; }
+  return AUFSTIEG[wahl]?.name || wahl;
+}
 export function aufsteigen(z, uid, wahl) {
-  const i = z.aufstiege.findIndex(a => a.uid === uid && a.optionen.includes(wahl));
-  if (i < 0) return false;
-  const m = z.bande.find(x => x.uid === uid);
-  if (m) for (const [s, v] of Object.entries(AUFSTIEG[wahl].werte)) m.stufen[s] = (m.stufen[s] || 0) + v;
+  // Immer der älteste offene Aufstieg einer Figur zuerst (der Weg kommt vor dem Talent)
+  const i = z.aufstiege.findIndex(a => a.uid === uid);
+  if (i < 0 || !z.aufstiege[i].optionen.includes(wahl)) return false;
+  const a = z.aufstiege[i], m = z.bande.find(x => x.uid === uid);
+  if (!m) { z.aufstiege.splice(i, 1); return false; }
+  m.talente = m.talente || [];
+  if (a.art === 'weg') {
+    m.weg = wahl;
+    const t = naechstesTalent(wahl, m.talente); if (t) m.talente.push(t);
+  } else if (wahl === 'talent') {
+    const t = m.weg && naechstesTalent(m.weg, m.talente);
+    if (!t) return false;
+    m.talente.push(t);
+  } else for (const [s, v] of Object.entries(AUFSTIEG[wahl].werte)) m.stufen[s] = (m.stufen[s] || 0) + v;
   z.aufstiege.splice(i, 1);
   return true;
+}
+// Alte Spielstände: wer schon Stufe 2 oder mehr hat, aber noch keinen Weg, darf ihn jetzt wählen
+export function wegeNachholen(z) {
+  let n = 0;
+  for (const m of z.bande || []) {
+    m.talente = m.talente || []; if (m.weg === undefined) m.weg = null;
+    if ((m.stufe || 1) >= 2 && !m.weg && !z.aufstiege.some(a => a.uid === m.uid && a.art === 'weg') && wegeVon(CHARAKTERE[m.id]).length) {
+      z.aufstiege.unshift({ uid: m.uid, art: 'weg', stufe: 2, optionen: wegeVon(CHARAKTERE[m.id]).map(w => w.id) }); n++;
+    }
+  }
+  return n;
 }
 
 // ---------- Karte ----------
@@ -284,6 +319,11 @@ export function bandeErzeugen(z, unter, budget, { hauptmann = false, selten = fa
   }
   if (selten && mitglieder[0]) { const s = ziehen(z, ['reliquienklinge', 'grabenpanzer']), i = AUSRUESTUNG[s]; mitglieder[0].ausr[i.platz] = s; }
   for (let i = 0; i < extra; i++) { const m = ziehen(z, mitglieder), a = ziehen(z, ['nah', 'fern', 'leben', 'wille']); m.stufen[a] = (m.stufen[a] || 0) + (a === 'leben' ? 3 : 1); }
+  // Erfahrene Gegner gehen einen Weg: Stufe 2 das erste Talent, Stufe 4 das zweite
+  if (stufe >= 2) for (const m of mitglieder) {
+    const wege = wegeVon(CHARAKTERE[m.id]); if (!wege.length) continue;
+    m.weg = ziehen(z, wege).id; m.talente = [talentId(m.weg, 0), ...(stufe >= 4 ? [talentId(m.weg, 1)] : [])];
+  }
   return { unter, mitglieder, name: UNTER[unter].name };
 }
 

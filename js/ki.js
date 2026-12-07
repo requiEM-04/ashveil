@@ -1,6 +1,6 @@
 // Gegner-KI: Sucht für jede noch freie Figur den besten Zug (Ziel-Feld + Aktion) und spielt die stärkste Figur zuerst.
-import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.11.1';
-import { AUSRUESTUNG } from './welt.js?v=2.11.1';
+import { abstand, nachbarn, waffeFern, waffeNah, GELAENDE, chance, abschnitt } from './regeln.js?v=2.12.0';
+import { AUSRUESTUNG } from './welt.js?v=2.12.0';
 
 const k = (c, r) => c + ',' + r;
 const WERT = { anfuehrer: 3, heiler: 2, magier: 2, hexer: 2, schuetze: 1.5, schurke: 1.3, berserker: 1.2, krieger: 1 };
@@ -24,7 +24,7 @@ function lageWert(g, f, c, r) {
   const dmin = Math.min(...feinde.map(e => abstand(e.c, e.r, c, r)));
   if (istNahkaempfer(f)) w -= dmin * 0.55;
   else {
-    const rw = waffeFern(f)?.rw || 4;
+    const rw = g.reichweite(f) || 4;
     w -= Math.max(0, dmin - rw) * 0.5;
     if (dmin <= 1) w -= 1.6;
     if (dmin >= 3) w += 0.4;
@@ -116,7 +116,7 @@ function einPlan(g, f, von, fa) {
   const trefferWert = (t, s) => (t.team === f.team ? -1.4 : 1) * (s + (s >= t.leben ? 4 + zielWert(t) : 0));
   const flaecheWert = (c, r, schaden, gas) => {
     let w = 0;
-    for (const [x, y] of [[c, r], ...nachbarn(c, r)]) {
+    for (const [x, y] of g.flaecheFelder(f, c, r)) {
       const t = g.figurAuf(x, y); if (!t) continue;
       if (gas && t.w.gasimmun) continue;
       w += trefferWert(t, schaden);
@@ -155,7 +155,7 @@ function einPlan(g, f, von, fa) {
     case 'reliquie': { const z = inRadius(feinde, von[0], von[1], 3); if (z.length >= 1) out.push({ wert: z.reduce((s, t) => s + (t.ober === 'haeretiker' ? 2 : 1.4), 0) }); break; }
     case 'prozession': { const n = inRadius(freunde, von[0], von[1], 2).filter(x => !x.aktiviert).length; if (n >= 2) out.push({ wert: n * 1.1 }); break; }
     case 'letzte_weihe': { const w = inRadius(feinde, von[0], von[1], 3).filter(t => t.ober === 'haeretiker').reduce((s, t) => s + trefferWert(t, 4), 0); if (w > 3) out.push({ wert: w }); break; }
-    case 'gas_um': { const w = flaecheWert(von[0], von[1], 3, true) - (feinde.some(e => e.c === von[0] && e.r === von[1]) ? 3 : 0); if (w > 2) out.push({ wert: w }); break; }
+    case 'gas_um': { let w = 0; for (const [x, y] of [von, ...nachbarn(von[0], von[1])]) { const t = g.figurAuf(x, y); if (t && !t.w.gasimmun) w += trefferWert(t, 3); } w -= feinde.some(e => e.c === von[0] && e.r === von[1]) ? 3 : 0; if (w > 2) out.push({ wert: w }); break; }
     case 'geisseln': if ((f.wut || 0) <= 1 && f.leben > 5 && feinde.some(e => abstand(e.c, e.r, von[0], von[1]) <= 1)) out.push({ wert: 0.9 }); break;
     case 'verbergen': if (!g.nahZiele(f, von).length && feinde.some(e => abstand(e.c, e.r, von[0], von[1]) <= (waffeFern(e)?.rw || 1))) out.push({ wert: 1.6 }); break;
     case 'naehen': for (const t of zl.liste) out.push({ ziel: t, wert: t.nieder ? 9 : Math.min(5, t.max - t.leben) * 0.8 }); break;
@@ -177,7 +177,7 @@ function einPlan(g, f, von, fa) {
     case 'doppel': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'nah', von, { wut: false }) * 1.8 }); break;
     case 'stoss': nah({ schaden: fa.bonus || 0, plus: 1.2 }); break;
     case 'blutung_hieb': case 'stehlen': nah({ plus: 1.2 }); break;
-    case 'schuss_gezielt': fern({ wuerfel: 1, schaden: fa.schaden ?? 1, plus: 0.3 }); break;
+    case 'schuss_gezielt': fern({ ...g.gezieltOpt(f, fa), plus: 0.3 }); break;
     case 'schuss_nah': fern({ wuerfel: 2, plus: 0.3 }); break;
     case 'nieten': fern({ plus: 0.8 }); break;
     case 'feuer_frei': for (const t of zl.liste) out.push({ ziel: t, wert: angriffsWert(g, f, t, 'fern', von, { wuerfel: -1 }) * 1.9 }); break;
@@ -203,7 +203,7 @@ function hilfsPlaene(g, f, von) {
 
 // Alle Pläne einer Figur: { wert, ziel: [c, r], aktion: {...} }
 export function planen(g, f, { darfLaufen = true, darfAktion = true } = {}) {
-  const wege = wegeVon(g, f, darfLaufen), plaene = [];
+  const wege = wegeVon(g, f, darfLaufen), plaene = [], nurAngriff = g.aktiv === f && g.zustand?.nurAngriff;
   for (const [key, w] of wege) {
     const [c, r] = key.split(',').map(Number), von = [c, r];
     const basis = lageWert(g, f, c, r) - loslösStrafe(g, f, w.weg) - w.kosten * 0.02;
@@ -212,12 +212,13 @@ export function planen(g, f, { darfLaufen = true, darfAktion = true } = {}) {
     const gelaufen = w.weg.length - 1;
     for (const t of g.nahZiele(f, von)) plaene.push({ wert: basis + angriffsWert(g, f, t, 'nah', von, { sturm: gelaufen >= 2, wut: !wutSparen(f) }), feld: von, aktion: { art: 'nah', ziel: t } });
     for (const t of g.fernZiele(f, von)) plaene.push({ wert: basis + angriffsWert(g, f, t, 'fern', von), feld: von, aktion: { art: 'fern', ziel: t } });
+    if (nurAngriff) continue;
     for (const p of faehigkeitPlaene(g, f, von)) plaene.push({ wert: basis + p.wert, feld: von, aktion: p });
     for (const p of hilfsPlaene(g, f, von)) plaene.push({ wert: basis + p.wert, feld: von, aktion: p });
     if (GELAENDE[g.feld(c, r).typ].deckung && !istNahkaempfer(f)) plaene.push({ wert: basis + 0.4, feld: von, aktion: { art: 'deckung' } });
   }
   // Rennen: doppelte Strecke, ersetzt aber den ganzen Zug. Lohnt sich, um weit nach vorn zu kommen oder ohne Hieb aus dem Nahkampf.
-  if (darfAktion && darfLaufen) {
+  if (darfAktion && darfLaufen && !nurAngriff) {
     let best = null;
     for (const [key, w] of g.wege(f, g.rennWeite(f))) {
       const [x, y] = key.split(',').map(Number);
@@ -245,17 +246,24 @@ export function kiZug(g, team) {
   const f = wahl.f;
   g.aktivieren(f);
   if (g.aktiv !== f) return true;
-  const plan = planen(g, f, { darfLaufen: !g.zustand.bewegt, darfAktion: !g.zustand.aktion });
-  if (plan.feld && (plan.feld[0] !== f.c || plan.feld[1] !== f.r)) g.bewegen(f, plan.feld[0], plan.feld[1]);
-  if (g.aktiv === f && plan.aktion && !g.ende) {
-    const a = plan.aktion, z = a.ziel;
-    const lebt = t => t && (Array.isArray(t) || !t.nieder);
-    if (a.art === 'nah' && lebt(z)) { g.zustand.wutSparen = wutSparen(f); g.angreifenNah(f, z); }
-    else if (a.art === 'fern' && lebt(z)) g.angreifenFern(f, z);
-    else if (a.art === 'faehigkeit') { g.zustand.wutSparen = wutSparen(f); g.faehigkeit(f, z, { fa: a.fid, feld: a.feld, gas: 'chlor' }); }
-    else if (a.art === 'hilfs') g.hilfsmittel(f, z);
-    else if (a.art === 'deckung') g.inDeckungGehen(f);
-    else if (a.art === 'rennen' && z) g.bewegen(f, z[0], z[1], true);
+  // Talente können Aktion oder Laufen noch einmal freigeben (Vorkämpfer, Giftmischer, Klingenläufer): dann ein zweiter Schritt
+  for (let schritt = 0; schritt < 3 && g.aktiv === f && !g.ende; schritt++) {
+    g.zustand.nochmal = false;
+    if (g.zustand.bewegt && g.zustand.aktion) break;
+    const plan = planen(g, f, { darfLaufen: !g.zustand.bewegt, darfAktion: !g.zustand.aktion });
+    if (!plan) break;
+    if (plan.feld && (plan.feld[0] !== f.c || plan.feld[1] !== f.r)) g.bewegen(f, plan.feld[0], plan.feld[1]);
+    if (g.aktiv === f && plan.aktion && !g.ende) {
+      const a = plan.aktion, z = a.ziel;
+      const lebt = t => t && (Array.isArray(t) || !t.nieder);
+      if (a.art === 'nah' && lebt(z)) { g.zustand.wutSparen = wutSparen(f); g.angreifenNah(f, z); }
+      else if (a.art === 'fern' && lebt(z)) g.angreifenFern(f, z);
+      else if (a.art === 'faehigkeit') { g.zustand.wutSparen = wutSparen(f); g.faehigkeit(f, z, { fa: a.fid, feld: a.feld, gas: 'chlor' }); }
+      else if (a.art === 'hilfs') g.hilfsmittel(f, z);
+      else if (a.art === 'deckung') g.inDeckungGehen(f);
+      else if (a.art === 'rennen' && z) g.bewegen(f, z[0], z[1], true);
+    }
+    if (g.aktiv !== f || !g.zustand?.nochmal) break;
   }
   if (g.aktiv === f) g.beenden(f);
   return true;

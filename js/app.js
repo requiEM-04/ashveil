@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.11.1';
-import * as server from './server.js?v=2.11.1';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.11.1';
-import { UNTER } from './welt.js?v=2.11.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.11.1';
-import { laden, Speicher } from './speicher.js?v=2.11.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.11.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.11.1';
-import * as Lager from './lager.js?v=2.11.1';
-import * as Kampf from './kampfui.js?v=2.11.1';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.11.1';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.11.1';
-import { spaeter } from './hintergrund.js?v=2.11.1';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.11.1';
-import { regelnZeigen } from './regelbuch.js?v=2.11.1';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.11.1';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.11.1';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.11.1';
+import { VERSION } from './config.js?v=2.12.0';
+import * as server from './server.js?v=2.12.0';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.12.0';
+import { UNTER } from './welt.js?v=2.12.0';
+import { gefechtAuswerten } from './feldzug.js?v=2.12.0';
+import { laden, Speicher } from './speicher.js?v=2.12.0';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.12.0';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.12.0';
+import * as Lager from './lager.js?v=2.12.0';
+import * as Kampf from './kampfui.js?v=2.12.0';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.12.0';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.12.0';
+import { spaeter } from './hintergrund.js?v=2.12.0';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.12.0';
+import { regelnZeigen } from './regelbuch.js?v=2.12.0';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.12.0';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.12.0';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.12.0';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,13 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.12.0', datum: '07.12.2026', punkte: [
+    ['Wege und Talente', 'Jede Klasse hat zwei Wege mit je drei Talenten, zusammen 54. Der Feldherr befiehlt weiter, der Vorkämpfer reißt seine Leute mit, das Bollwerk baut Barrikaden, der Scharfschütze trifft weiter und kritischer, der Blutweg zahlt billiger mit Leben. Gelernte Talente stehen auf der Klassenkarte und im Gefecht bei der Figur.'],
+    ['Neuer Aufstieg', 'Auf Stufe 2 wählst du einen Weg und bekommst sofort sein erstes Talent. Stufe 3 und 5 bringen wie bisher eine neue Fähigkeit und Kraft. Auf Stufe 4 und 6 nimmst du das nächste Talent oder +1 auf einen Wert.'],
+    ['Erste Figur nach Klasse', 'Ein neuer Feldzug beginnt wie eine Charaktererschaffung: Rubrik, Bande, dann die Klasse. Das Spiel zeigt, wer sie in deiner Bande ist, was sie kann und welche Wege ihr offenstehen.'],
+    ['Gegner mit Talenten', 'Erfahrene Gegnerbanden gehen ebenfalls einen Weg und nutzen ihre Talente.'],
+    ['Alte Spielstände', 'Wer in einem laufenden Feldzug schon Stufe 2 oder mehr hat, darf seinen Weg jetzt nachträglich im Lager wählen. Offene Aufstiege von früher bleiben gültig.'],
+  ] },
   { version: '2.11.1', datum: '07.12.2026', punkte: [
     ['Das Spiel heißt jetzt Ashveil', 'Der Arbeitstitel hat ausgedient. Titel, Schriftzug im Menü und Seitentitel tragen den neuen Namen. Ein eigenes Logo folgt.'],
   ] },

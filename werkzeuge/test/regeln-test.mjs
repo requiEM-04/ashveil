@@ -2,6 +2,7 @@
 import { Gefecht, SPALTEN, REIHEN, abstand, gefechtSichern, gefechtLaden } from '../../js/regeln.js';
 import { CHARAKTERE } from '../../js/welt.js';
 import { bandeErzeugen } from '../../js/feldzug.js';
+import { KLASSEN, RELIQUIE, talentId } from '../../js/klassen.js';
 
 let fehler = 0;
 const pruefe = (bed, text) => { console.log((bed ? 'OK   ' : 'FEHL ') + text); if (!bed) fehler++; };
@@ -100,10 +101,10 @@ function aufbau(unterA = 'katholisch', unterB = 'corpus') {
 }
 // ---------- Klassen ----------
 // Eine Figur mit bestimmter id gezielt hinstellen (ersetzt die erste Figur einer Seite)
-function mit(idA, idB, { stufeA = 1, unterA = 'katholisch', unterB = 'corpus', ausrA = null } = {}) {
+function mit(idA, idB, { stufeA = 1, unterA = 'katholisch', unterB = 'corpus', ausrA = null, talenteA = [], talenteB = [] } = {}) {
   const felder = Array.from({ length: REIHEN }, () => Array.from({ length: SPALTEN }, () => ({ typ: 'frei', gas: null, rauch: 0, kristall: false })));
-  const m = (id, uid, stufe = 1, ausr = null) => ({ uid, id, name: id, ausr: ausr || { ...CHARAKTERE[id].empfohlen }, stufen: {}, narben: {}, stufe });
-  const g = new Gefecht({ seed: 11, mission: 'front', felder, bandeA: { unter: unterA, mitglieder: [m(idA, 1, stufeA, ausrA)] }, bandeB: { unter: unterB, mitglieder: [m(idB, 2)] } });
+  const m = (id, uid, stufe = 1, ausr = null, talente = []) => ({ uid, id, name: id, ausr: ausr || { ...CHARAKTERE[id].empfohlen }, stufen: {}, narben: {}, stufe, talente });
+  const g = new Gefecht({ seed: 11, mission: 'front', felder, bandeA: { unter: unterA, mitglieder: [m(idA, 1, stufeA, ausrA, talenteA)] }, bandeB: { unter: unterB, mitglieder: [m(idB, 2, 1, null, talenteB)] } });
   const [a, b] = g.figuren;
   a.c = 4; a.r = 6; b.c = 4; b.r = 5;
   g.phase = 'kampf'; g.runde = 1; g.amZug = 'a';
@@ -225,6 +226,104 @@ function mit(idA, idB, { stufeA = 1, unterA = 'katholisch', unterB = 'corpus', a
   for (const f of roh.figuren) { delete f.faeh; delete f.grund; delete f.kraft; delete f.kraftMax; f.faehigkeitFrei = false; }
   const neu = gefechtLaden(roh);
   pruefe(neu.figuren[0].faeh.length === 2 && neu.figuren[0].kraft === neu.figuren[0].kraftMax - 1, 'Alter Spielstand: Klasse nachgeholt, benutzte Fähigkeit kostet Kraft');
+}
+
+// ---------- Wege und Talente ----------
+{
+  const alle = [...Object.values(KLASSEN), RELIQUIE].flatMap(k => k.wege.flatMap(w => w.talente.map((t, i) => ({ id: talentId(w.id, i), t }))));
+  pruefe(alle.length === 54 && new Set(alle.map(x => x.id)).size === 54 && alle.every(x => x.t.length > 5), `54 Talente mit eigener id und Text (${alle.length})`);
+}
+{
+  const ohne = mit('feldpraelat', 'besessener').a, mitT = mit('feldpraelat', 'besessener', { talenteA: ['feldherr1', 'feldherr2'] }).a;
+  const n0 = ohne.faeh.find(x => x.art === 'antreiben'), n1 = mitT.faeh.find(x => x.art === 'antreiben');
+  pruefe(n0.kraft === 2 && n1.kraft === 1 && n1.rw === 4, `Feldherr: „Noch einmal!“ 1 Kraft und 4 Felder (${n0.kraft} → ${n1.kraft}, rw ${n1.rw})`);
+}
+{
+  const { g, a, b } = mit('feldpraelat', 'besessener', { talenteA: ['vorkaempfer1', 'vorkaempfer3'] });
+  const ohne = mit('feldpraelat', 'besessener').a;
+  pruefe(a.w.nah === ohne.w.nah + 1, `Vorkämpfer: +1 Nahkampf (${ohne.w.nah} → ${a.w.nah})`);
+  const freund = g.figurNeu('a', { uid: 9, id: 'kirchengardist', ausr: {}, stufen: {}, narben: {} }); freund.c = 5; freund.r = 5;
+  pruefe(g.probeWerte(freund, b, 'nah').gruende.includes('Vorkämpfer +1'), 'Vorkämpfer: Verbündete daneben +1 Würfel im Nahkampf');
+  g.aktivieren(a);
+  const sammeln = a.faeh.find(x => x.art === 'antreiben' || x.art === 'befehl_fern' || x.art === 'sammeln') || a.faeh[0];
+  g.faehigkeit(a, null, { fa: 'sig' });
+  pruefe(g.aktionFrei(a) && !g.kannFaehigkeit(a) && g.angreifenNah(a, b) && a.vorkGenutzt, 'Vorkämpfer: nach der Fähigkeit noch ein Angriff, aber keine zweite Fähigkeit');
+}
+{
+  const { g, a, b } = mit('kirchengardist', 'besessener', { talenteA: ['bollwerk2', 'bollwerk3', 'sturmbrecher2'] });
+  pruefe(a.faeh.some(x => x.id === 'barrikade' && x.kraft === 1), 'Bollwerk: Barrikade als Fähigkeit');
+  g.schaden(a, 99, { quelle: 'nah', von: b, ohneRuestung: true });
+  pruefe(!a.nieder && a.leben === 1 && a.bollwerkGenutzt, 'Bollwerk: fällt einmal nicht unter 1 Leben');
+  g.schaden(a, 99, { quelle: 'nah', von: b, ohneRuestung: true });
+  pruefe(a.nieder, 'Bollwerk: nur einmal pro Gefecht');
+}
+{
+  const { g, a, b } = mit('kirchengardist', 'besessener', { talenteA: ['sturmbrecher2'] });
+  b.c = 4; b.r = 3; g.aktivieren(a);
+  const stoss = a.faeh.find(x => x.art === 'stoss');
+  pruefe(stoss.anlauf === 3 && g.faehigkeitZiele(a, [a.c, a.r], stoss).liste.includes(b), 'Sturmbrecher: Stoß mit Anlauf auf einen Gegner 3 Felder weit');
+  g.faehigkeit(a, b, { fa: stoss.id });
+  pruefe(abstand(a.c, a.r, b.c, b.r) <= 2 && g.zustand?.bewegt !== false, `Sturmbrecher: ist hingestürmt (Abstand ${abstand(a.c, a.r, b.c, b.r)})`);
+}
+{
+  const { g, a, b } = mit('kreuzritter', 'bussgaenger', { talenteB: ['blutrausch1', 'eisenhaut1', 'eisenhaut2'] });
+  pruefe(b.wutMax === 4, `Blutrausch: 1 Wut mehr (${b.wutMax})`);
+  const r0 = g.ruestungVon(b); b.wut = 2;
+  pruefe(g.ruestungVon(b) === r0 + 1, `Eisenhaut: ab 2 Wut +1 Rüstung (${r0} → ${g.ruestungVon(b)})`);
+  pruefe(!g.kontrolle(a, b, -9, 'gefordert') && !g.kontrolle(a, b, -9, 'verwirrt'), 'Eisenhaut: gegen Herausfordern und Einschüchtern gefeit');
+}
+{
+  const { g, a, b } = mit('saebelfechter', 'besessener', { unterA: 'weisheit', talenteA: ['klingenlaeufer1', 'klingenlaeufer2', 'klingenlaeufer3'] });
+  const ohne = mit('saebelfechter', 'besessener', { unterA: 'weisheit' });
+  a.z.verborgen = 1; ohne.a.z.verborgen = 1;
+  const v1 = g.vorschau(a, b, 'nah'), v0 = ohne.g.vorschau(ohne.a, ohne.b, 'nah');
+  pruefe(v1.schaden === v0.schaden + 2, `Klingenläufer: Hinterhalt +3 und zweites Messer +1 (${v0.schaden} → ${v1.schaden})`);
+  g.aktivieren(a); g.bewegen(a, 5, 6);
+  pruefe(g.angreifenNah(a, b), 'Klingenläufer greift nach dem Laufen aus dem Verborgenen an');
+  pruefe(g.aktiv === a && g.kannBewegen(a) && g.bewegung(a) === 2, `Klingenläufer: nach dem Hinterhalt noch 2 Felder (${g.bewegung(a)})`);
+}
+{
+  const { g, a } = mit('saebelfechter', 'besessener', { unterA: 'weisheit', talenteA: ['giftmischer3'] });
+  g.aktivieren(a);
+  const k0 = a.kraft, verb = a.faeh.find(x => x.art === 'verbergen');
+  g.faehigkeit(a, null, { fa: verb.id });
+  pruefe(a.kraft === k0 && g.aktionFrei(a) && a.z.verborgen, 'Giftmischer: Verbergen ohne Kraft, die Aktion bleibt frei');
+  pruefe(g.kosten(a, verb).kraft === 1, 'Giftmischer: nur einmal pro Gefecht');
+}
+{
+  const { g, a, b } = mit('gemeindeschuetze', 'besessener', { unterA: 'protestanten', talenteA: ['scharfschuetze1', 'scharfschuetze2', 'scharfschuetze3'] });
+  const ohne = mit('gemeindeschuetze', 'besessener', { unterA: 'protestanten' });
+  pruefe(g.reichweite(a) === ohne.g.reichweite(ohne.a) + 2, `Scharfschütze: Reichweite +2 (${ohne.g.reichweite(ohne.a)} → ${g.reichweite(a)})`);
+  pruefe(g.gezieltOpt(a, a.faeh[0]).ohneDeckung, 'Scharfschütze: gezielter Schuss ohne Deckung');
+  const q = [6, 5, 6, 5]; g.w6 = () => q.shift() ?? 3;
+  pruefe(g.wurf(0, 0, 11).krit && !g.wurf(0, 0).krit, 'Scharfschütze: kritisch schon bei 11');
+}
+{
+  const { g, a, b } = mit('heilkundige', 'besessener', { unterA: 'weisheit', talenteA: ['feldlazarett1'] });
+  a.leben = 2; const l0 = a.leben;
+  g.heilen(a, 2, a);
+  pruefe(a.leben === l0 + 3, `Feldlazarett: Heilung +1 (${l0} → ${a.leben})`);
+}
+{
+  const ohne = mit('feldchemikerin', 'besessener', { unterA: 'corpus' }), mitT = mit('feldchemikerin', 'besessener', { unterA: 'corpus', talenteA: ['formelmeister1', 'formelmeister3'] });
+  pruefe(mitT.a.kraftMax === ohne.a.kraftMax + 1, `Formelmeister: +1 Kraft (${ohne.a.kraftMax} → ${mitT.a.kraftMax})`);
+  pruefe(mitT.g.flaecheFelder(mitT.a, 4, 4).length === 19 && ohne.g.flaecheFelder(ohne.a, 4, 4).length === 7, 'Formelmeister: Fläche 2 Felder um das Ziel');
+}
+{
+  const { g, a } = mit('nachtmahr', 'kreuzritter', { unterA: 'lilith', unterB: 'katholisch', talenteA: ['blutweg1'] });
+  a.kraft = 0;
+  const k = g.kosten(a, a.faeh.find(x => x.kraft === 2));
+  pruefe(k.leben === 3 && k.verderbnis === 2, `Blutweg: 3 Leben für 2 fehlende Kraft (${k.leben})`);
+}
+{
+  const { g, a } = mit('nachtmahr', 'kreuzritter', { unterA: 'lilith', unterB: 'katholisch', talenteA: ['zuegel3'] });
+  const teuer = a.faeh.reduce((x, y) => (y.kraft > x.kraft ? y : x)), billig = a.faeh.find(x => x.kraft < teuer.kraft);
+  pruefe(g.kosten(a, teuer).gratis && !g.kosten(a, billig).gratis, 'Zügel: die teuerste Fähigkeit einmal ohne Kosten');
+}
+{
+  // Hüter: Häretiker neben ihm würfeln schlechter
+  const { g, a, b } = mit('heilkundige', 'besessener', { unterA: 'weisheit', unterB: 'lilith', talenteA: ['hueter2'] });
+  pruefe(g.probeWerte(b, a, 'nah').gruende.includes('Hüter −1'), 'Hüter: Häretiker in 2 Feldern −1 Würfel');
 }
 console.log(fehler ? `\n${fehler} Prüfungen fehlgeschlagen` : '\nAlle Prüfungen bestanden');
 process.exit(fehler ? 1 : 0);

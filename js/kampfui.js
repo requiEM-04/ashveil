@@ -1,13 +1,13 @@
 // Gefecht auf dem Bildschirm: Aufstellung, Figur wählen, ziehen und handeln, KI-Züge, Würfel und Ereignisse abspielen.
-import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.11.1';
-import { kiZug } from './ki.js?v=2.11.1';
-import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.11.1';
-import { bandeErzeugen } from './feldzug.js?v=2.11.1';
-import { portraet } from './zeichnen.js?v=2.11.1';
-import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.11.1';
-import { QUELLE as KRAFT_QUELLE } from './klassen.js?v=2.11.1';
-import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.11.1';
-import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.11.1';
+import { Gefecht, gefechtSichern, gefechtLaden, GAS, GELAENDE, waffeNah, waffeFern, nachbarn, abstand } from './regeln.js?v=2.12.0';
+import { kiZug } from './ki.js?v=2.12.0';
+import { CHARAKTERE, AUSRUESTUNG, UNTER, OBER, OBER_REIHE, UNTER_VON } from './welt.js?v=2.12.0';
+import { bandeErzeugen } from './feldzug.js?v=2.12.0';
+import { portraet } from './zeichnen.js?v=2.12.0';
+import { $, esc, icon, klasseHtml, istTouch, toast, titel, itemText } from './oberflaeche.js?v=2.12.0';
+import { QUELLE as KRAFT_QUELLE, talentInfo } from './klassen.js?v=2.12.0';
+import { feldInfo, feldKurz, aktionInfo, zustaende, hinweiseFuer, hinweisGesehen, wirkungsVorschau, kostenText, faehGrund } from './hilfe.js?v=2.12.0';
+import { Wuerfelbrett, STANDARD_DESIGN } from './wuerfel.js?v=2.12.0';
 
 let ctx = null;
 export function init(c) { ctx = c; bedienungBauen(); }
@@ -174,7 +174,7 @@ function reichweite(f) {
   const ziele = new Set(g.fernZiele(f));
   for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
     const d = abstand(c, r, f.c, f.r);
-    if (d < 1 || d > w.rw || g.feld(c, r).typ === 'wand') continue;
+    if (d < 1 || d > g.reichweite(f, w) || g.feld(c, r).typ === 'wand') continue;
     const da = g.figurAuf(c, r);
     if (da && da.team !== f.team && !da.nieder) { if (!ziele.has(da)) reichweiteListe.push(['gesperrt', c, r]); continue; }
     if (!da && g.sicht(f.c, f.r, c, r)) reichweiteListe.push(['reichweite', c, r]);
@@ -340,7 +340,7 @@ function infoMalen() {
   const zst = zustaende(f).map(z => `<span class="${z.gut ? 'gut' : ''}" title="${esc(z.tipp)}">${esc(z.t)}</span>`).join('');
   // Züge der Figur
   const nah = waffeNah(f), fern = waffeFern(f), hilfs = AUSRUESTUNG[f.ausr.hilfs], z = dran ? g.zustand : null;
-  const geht = dran ? { bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: g.aktionFrei(f) && g.nahZiele(f).length > 0, fern: g.aktionFrei(f) && g.fernZiele(f).length > 0, faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: g.aktionFrei(f) } : null;
+  const geht = dran ? { bewegen: !z.bewegt, rennen: g.kannRennen(f), nah: g.aktionFrei(f) && g.nahZiele(f).length > 0, fern: g.aktionFrei(f) && g.fernZiele(f).length > 0, faehigkeit: g.kannFaehigkeit(f), hilfs: g.kannHilfs(f), deckung: g.aktionFrei(f) && !z.nurAngriff } : null;
   const zug = (id, ic, name, werte, text = '', zusatz = '', fa = null) => {
     const info = fa ? { text: `${fa.name} (${kostenText(fa)}): ${fa.text}`, grund: faehGrund(g, f, fa) } : aktionInfo(g, f, id);
     const kann = !geht || (fa ? !info.grund : geht[id]), offen = offenSet.has(id);
@@ -352,7 +352,7 @@ function infoMalen() {
     zug('bewegen', 'bew', 'Laufen', `${g.bewegung(f)} Felder`),
     zug('rennen', 'rennen', 'Rennen', `${g.rennWeite(f)} Felder`, '', ' <small>ganzer Zug</small>'),
     zug('nah', 'nah', nah.name, `2W6${vz(f.w.nah)} · ${nah.schaden ?? 2} Schaden`),
-    fern ? zug('fern', 'fern', fern.name, `2W6${vz(f.w.fern)} · ${fern.schaden ?? 2} Schaden · ${fern.rw} weit`) : '',
+    fern ? zug('fern', 'fern', fern.name, `2W6${vz(f.w.fern)} · ${fern.schaden ?? 2} Schaden · ${g.reichweite(f, fern)} weit`) : '',
     ...g.faehListe(f).map(x => zug('faeh:' + x.id, x.signatur ? 'stufe' : 'faehigkeit', x.name, kostenText(x), x.text, x.signatur ? ' <small>eigene</small>' : x.grund ? ' <small>Grundtechnik</small>' : '', x)),
     hilfs ? zug('hilfs', 'hilfs', hilfs.name, f.hilfsFrei ? 'bereit' : 'verbraucht', itemText(f.ausr.hilfs)) : '',
     zug('deckung', 'deckung', 'Deckung', 'Schützen −1 Würfel'),
@@ -364,13 +364,20 @@ function infoMalen() {
     <div class="fi-werte">${werte}</div>
     ${zst ? `<div class="zustaende">${zst}</div>` : ''}
     <ul class="fi-zuege">${zuege}</ul>
-    ${teile ? `<div class="fi-ausr">${teile}</div>` : ''}`;
+    ${teile ? `<div class="fi-ausr">${teile}</div>` : ''}
+    ${talenteHtml(f)}`;
   box.querySelectorAll('[data-offen]').forEach(p => p.onclick = e => { e.stopPropagation(); const id = p.dataset.offen; offenSet.has(id) ? offenSet.delete(id) : offenSet.add(id); p.classList.toggle('offen'); });
   box.querySelectorAll('li[data-aktion]').forEach(li => li.onclick = () => aktion(li.dataset.aktion));
   portraet($('g-portraet'), f.id, f.ausr, f.unter, f.team);
 }
 
 // Kraft (je Rubrik eigenes Zeichen), Wut beim Berserker, Verderbnis beim Hexer
+// Gelernte Talente als kleine Zeile (der Text steht im Tooltip)
+function talenteHtml(f) {
+  const t = (f.talente || []).map(id => talentInfo(f.def, id)).filter(Boolean);
+  if (!t.length) return '';
+  return `<div class="fi-talente"><small>Weg ${esc(t[0].weg.name)}</small>${t.map(x => `<span class="fi-teil" title="${esc(x.text)}">Talent ${x.nr}</span>`).join('')}<p>${t.map(x => esc(x.text)).join(' ')}</p></div>`;
+}
 function kraftHtml(f) {
   const q = KRAFT_QUELLE[f.ober], punkte = (n, max, cls) => Array.from({ length: max }, (_, i) => `<i class="${i < n ? cls : ''}"></i>`).join('');
   let h = `<span class="fi-kraft" title="${esc(`${q?.kraft || 'Kraft'}: ${q?.name || ''}. Fähigkeiten kosten Kraft, sie reicht für das ganze Gefecht.${q?.regel ? ' ' + q.regel : ''}`)}">${icon(q?.icon || 'faehigkeit')}<span><b>${f.kraft}</b>/${f.kraftMax} Kraft</span><span class="punkte">${punkte(f.kraft, f.kraftMax, 'voll')}</span></span>`;

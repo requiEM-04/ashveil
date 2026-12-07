@@ -1,6 +1,6 @@
 // Profil: Zahlen über alle Feldzüge. Gezählt wird nach jedem Gefecht (meta.stat), gezeigt im Profilfenster.
-import { CHARAKTERE, UNTER, UNTER_VON, OBER, OBER_REIHE } from './welt.js?v=2.11.1';
-import { esc, zahl, icon } from './oberflaeche.js?v=2.11.1';
+import { CHARAKTERE, UNTER, UNTER_VON, OBER, OBER_REIHE } from './welt.js?v=2.12.0';
+import { esc, zahl, icon } from './oberflaeche.js?v=2.12.0';
 
 const heute = () => new Date().toISOString().slice(0, 10);
 export function statVon(meta) {
