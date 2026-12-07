@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.3';
-import * as D from './daten.js?v=n0.3';
+import * as G from './glsl.js?v=n0.4';
+import * as D from './daten.js?v=n0.4';
 
 THREE.ColorManagement.enabled = false;
 
@@ -652,7 +652,7 @@ async function start() {
   try { if (P.has('ohnelogo')) throw new Error('Test: ohne 3D-Zeichen'); await logoLaden(); } catch (e) { grundZeigen('Zeichen', e); document.body.classList.add('logo-als-bild'); }
   umgebungBauen();
   groesse();
-  addEventListener('resize', () => { if (!AUFNAHME && !S.aus) groesse(); });
+  addEventListener('resize', () => { if (!AUFNAHME && !S.aus) { groesse(); kanten.naechste = 0; } });
   oberflaeche();
   if (AUFNAHME) {
     window.__menue = {
@@ -675,6 +675,7 @@ async function start() {
     if (S.aus) return;
     if (!document.hidden) {
       bild(t, dt);   // Vorschau bewusst stumm (Colini 07.12.: beim Anklicken gar nichts)
+      kantenLesen(t);
       // Dynamische Auflösung: unter ~42 B/s Auflösung schrittweise senken (bis 55 %)
       if (roh < 0.25) {
         if (mess.ruhe > 0) mess.ruhe -= roh;
@@ -692,6 +693,51 @@ async function start() {
   requestAnimationFrame(schritt);
   window.__bereit = true;
 }
+// Randfarben: mittlere Farbe der obersten und untersten Bildzeile. Safari (iOS 26) füllt Statusleiste und den Bereich hinter
+// der unteren Leiste mit der Farbe fester Elemente am Rand; die zwei Streifen und der Menügrund tragen darum diese Farben.
+const kanten = { oben: document.querySelector('#hauptmenue .kante.oben'), unten: document.querySelector('#hauptmenue .kante.unten'), naechste: 1.2 };
+const themaMeta = document.querySelector('meta[name="theme-color"]');
+function mittelFarbe(px, n) {
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < n; i++) { r += px[i * 4]; g += px[i * 4 + 1]; b += px[i * 4 + 2]; }
+  return 'rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ')';
+}
+function kantenSetzen(oben, unten) {
+  if (kanten.oben) kanten.oben.style.background = oben;
+  if (kanten.unten) kanten.unten.style.background = unten;
+  const hm = document.getElementById('hauptmenue'); if (hm) hm.style.backgroundColor = unten;
+  if (themaMeta) themaMeta.content = oben;
+}
+const kantenPuffer = { px: null };
+function kantenLesen(t) {
+  if (t < kanten.naechste || !breite || !hoehe) return;
+  kanten.naechste = t + 2.5;
+  const gl = renderer.getContext();
+  if (!kantenPuffer.px || kantenPuffer.px.length < breite * 4) kantenPuffer.px = new Uint8Array(breite * 4);
+  const px = kantenPuffer.px;
+  try {
+    renderer.setRenderTarget(null);
+    gl.readPixels(0, hoehe - 1, breite, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const oben = mittelFarbe(px, breite);
+    gl.readPixels(0, 0, breite, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const unten = mittelFarbe(px, breite);
+    kantenSetzen(oben, unten);
+  } catch (e) { kanten.naechste = Infinity; }
+}
+// Standbild: Randfarben aus dem Hintergrundbild, so zugeschnitten wie im CSS (cover, hochkant 36 % von links)
+function kantenAusStandbild() {
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const W = 64, H = Math.max(8, Math.round(64 * innerHeight / Math.max(1, innerWidth)));
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const k = c.getContext('2d', { willReadFrequently: true });
+      const s = Math.max(W / img.width, H / img.height), dw = img.width * s, dh = img.height * s;
+      const fx = innerWidth / innerHeight < 0.85 ? 0.36 : 0.5;
+      k.drawImage(img, (W - dw) * fx, (H - dh) * 0.5, dw, dh);
+      kantenSetzen(mittelFarbe(k.getImageData(0, 0, W, 1).data, W), mittelFarbe(k.getImageData(0, H - 1, W, 1).data, W));
+    } catch (e) { /* ohne Randfarben */ }
+  };
+  img.src = D.HG;
+}
 // Start von außen: los() wird gerufen, wenn der Aufbruch schwarz ist. Ohne WebGL steht das Menü als Standbild da.
 function grundZeigen(was, e) {
   console.error(e);
@@ -705,12 +751,15 @@ export function menueStarten({ los }) {
   return start().catch(e => {
     grundZeigen('Standbild', e);
     document.body.classList.add('ohne-webgl', 'menue-da');
+    kantenAusStandbild();
+    addEventListener('resize', kantenAusStandbild);
     document.querySelector('.menue .punkt[data-spiel]').addEventListener('click', () => { const l = S.los; S.los = null; l?.(); });
   });
 }
 // Menü abbauen, damit das Spiel die Grafikkarte allein hat
 export function menueBeenden() {
   S.aus = true;
+  if (themaMeta) themaMeta.content = '#161817';
   try { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* schon weg */ }
 }
 export function ruhigSetzen(an) { S.ruhig = !!an; }
