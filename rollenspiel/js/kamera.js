@@ -1,0 +1,57 @@
+// Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
+// Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
+import * as T from 'drei';
+import { W } from './werte.js?v=n0.1';
+import { freieStrecke } from './physik.js?v=n0.1';
+
+export class Verfolger {
+  constructor(kamera, welt, ohne) {
+    this.k = kamera;
+    this.welt = welt;
+    this.ohne = ohne;            // Collider des Helden (zählt nicht als Hindernis)
+    this.gier = 0;               // Drehung um die Hochachse
+    this.nick = -0.18;           // leicht von oben
+    this.zoom = 1;
+    this.abstand = W.kamAbstand;
+    this.dreh = new T.Vector3();
+    this.k.rotation.order = 'YXZ';
+    this._p = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3(); this._ziel = new T.Vector3();
+  }
+
+  maus(dx, dy, rad) {
+    const f = 0.0021 * W.maus;
+    this.gier -= dx * f;
+    this.nick -= dy * f * (W.mausYUmkehren ? -1 : 1);
+    this.nick = Math.max(-1.25, Math.min(0.85, this.nick));
+    if (rad) this.zoom = Math.max(0.5, Math.min(2.4, this.zoom * (rad > 0 ? 1.12 : 1 / 1.12)));
+  }
+
+  // Blickrichtung (normiert) und Rechts-Vektor auf dem Boden
+  vorne(z) { return z.set(-Math.sin(this.gier), 0, -Math.cos(this.gier)); }
+
+  folgen(dt, fuss, sofort = false) {
+    if (Math.abs(this.k.fov - W.sichtfeld) > 0.01) { this.k.fov = W.sichtfeld; this.k.updateProjectionMatrix(); }
+    // Drehpunkt über dem Kopf: in der Höhe weich (Stufen und Sprünge wackeln nicht), seitlich fest
+    const ziel = this._ziel.set(fuss.x, fuss.y + W.kamHoehe, fuss.z);
+    if (sofort || !this.dreh.lengthSq()) this.dreh.copy(ziel);
+    this.dreh.x = ziel.x; this.dreh.z = ziel.z;
+    this.dreh.y += (ziel.y - this.dreh.y) * Math.min(1, dt * 10);
+
+    const cn = Math.cos(this.nick);
+    const d = this._d.set(-Math.sin(this.gier) * cn, Math.sin(this.nick), -Math.cos(this.gier) * cn);
+    const rechts = this._r.set(Math.cos(this.gier), 0, -Math.sin(this.gier));
+    // Schulterpunkt: vom Drehpunkt zur Seite (auch gegen Wände geprüft)
+    const schulter = W.kamSchulter * Math.min(1, this.zoom);
+    const frei1 = freieStrecke(this.welt, this.dreh, rechts, schulter + 0.2, this.ohne);
+    const s = this._p.copy(this.dreh).addScaledVector(rechts, Math.max(0, Math.min(schulter, frei1 - 0.2)));
+    // Abstand nach hinten, gegen Wände
+    const soll = W.kamAbstand * this.zoom;
+    const rueck = d.clone().negate();
+    const frei = freieStrecke(this.welt, s, rueck, soll + 0.3, this.ohne) - 0.25;
+    const erlaubt = Math.max(0.35, Math.min(soll, frei));
+    if (sofort || erlaubt < this.abstand) this.abstand = erlaubt;
+    else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
+    this.k.position.copy(s).addScaledVector(rueck, this.abstand);
+    this.k.rotation.set(this.nick, this.gier, 0);
+  }
+}

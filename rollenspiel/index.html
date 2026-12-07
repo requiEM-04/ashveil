@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ashveil · Testgelände</title>
+  <meta name="theme-color" content="#161817">
+  <link rel="icon" href="../bilder/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="stil.css?v=n0.2">
+  <script type="importmap">
+    { "imports": {
+      "drei": "../vendor/gpu/drei-gpu.js?v=r187",
+      "rapier": "../vendor/gpu/rapier.js?v=0.21.0"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="welt" aria-label="Testgelände"></canvas>
+  <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="messwerte" aria-live="off"></div>
+  <div id="tasten">WASD laufen · Umschalt rennen · Leertaste springen · C gehen · Tab Regler · R zum Start · Esc Maus frei · F3 Messwerte</div>
+
+  <div id="laden" class="tafel">
+    <h1>Ashveil</h1>
+    <p class="unter">Testgelände</p>
+    <div class="balken"><i id="ladeBalken"></i></div>
+    <p id="ladeText">Starte …</p>
+  </div>
+
+  <div id="pause" class="tafel" hidden>
+    <h1>Testgelände</h1>
+    <p class="unter">Zum Ausprobieren von Laufen, Rennen, Springen und Kamera</p>
+    <button id="los" class="knopf haupt">Klicken zum Spielen</button>
+    <dl class="liste">
+      <dt>WASD</dt><dd>laufen</dd>
+      <dt>Umschalt</dt><dd>rennen (halten)</dd>
+      <dt>C</dt><dd>gehen ein und aus</dd>
+      <dt>Leertaste</dt><dd>springen (kurz tippen: kleiner Sprung)</dd>
+      <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
+      <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
+      <dt>R</dt><dd>zurück zum Start</dd>
+      <dt>Esc</dt><dd>Maus wieder frei</dd>
+      <dt>F3</dt><dd>Messwerte ein und aus</dd>
+    </dl>
+    <div class="zeile">
+      <span>Grafik</span>
+      <div class="wahl" id="stufen">
+        <button data-stufe="leicht">Leicht</button><button data-stufe="mittel">Mittel</button><button data-stufe="hoch">Hoch</button>
+      </div>
+    </div>
+    <p class="klein" id="technik"></p>
+  </div>
+
+  <div id="fehler" class="tafel" hidden>
+    <h1>Das hat nicht geklappt</h1>
+    <p id="fehlerText"></p>
+    <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
+  </div>
+
+  <script type="module" src="js/start.js?v=n0.1"></script>
+</body>
+</html>

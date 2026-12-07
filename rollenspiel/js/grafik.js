@@ -1,0 +1,87 @@
+// Renderer mit WebGPU, Rückfall auf WebGL 2 (automatisch durch three.js). ?webgl in der Adresse erzwingt WebGL 2.
+// Grafikstufen: leicht, mittel, hoch. Ohne eigene Wahl startet "mittel" und geht bei zu wenig Bildern auf "leicht".
+import * as T from 'drei';
+
+export const STUFEN = {
+  leicht: { pixel: 0.85, schatten: 1024, kanten: false },
+  mittel: { pixel: 1.25, schatten: 2048, kanten: true },
+  hoch: { pixel: 2, schatten: 4096, kanten: true },
+};
+const SCHLUESSEL = 'ashveil.grafik';
+
+export function gewaehlteStufe() {
+  try { const s = localStorage.getItem(SCHLUESSEL); if (STUFEN[s]) return { stufe: s, eigen: true }; } catch (e) { /* ohne Speicher */ }
+  return { stufe: 'mittel', eigen: false };
+}
+export function stufeMerken(s) { try { localStorage.setItem(SCHLUESSEL, s); } catch (e) { /* ohne Speicher */ } }
+
+export class Grafik {
+  async start(canvas, stufe) {
+    this.canvas = canvas;
+    this.stufe = stufe;
+    const webgl = new URLSearchParams(location.search).has('webgl');
+    this.r = new T.WebGPURenderer({ canvas, antialias: STUFEN[stufe].kanten, forceWebGL: webgl, powerPreference: 'high-performance' });
+    await this.r.init();
+    this.backend = this.r.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    this.r.toneMapping = T.ACESFilmicToneMapping;
+    this.r.toneMappingExposure = 1.0;
+    this.r.shadowMap.enabled = true;
+    this.r.shadowMap.type = T.PCFShadowMap;
+
+    this.szene = new T.Scene();
+    this.szene.background = new T.Color('#cdd6de');
+    this.szene.fog = new T.Fog('#cdd6de', 90, 320);
+    this.kamera = new T.PerspectiveCamera(64, 1, 0.05, 600);
+
+    // Helles Arbeitslicht: Himmel von oben, Sonne schräg für klare Schatten
+    this.szene.add(new T.HemisphereLight('#eef3f8', '#8d8c86', 1.35));
+    this.sonne = new T.DirectionalLight('#fff4e4', 2.6);
+    this.sonne.castShadow = true;
+    const sk = this.sonne.shadow.camera;
+    sk.left = -32; sk.right = 32; sk.top = 32; sk.bottom = -32; sk.near = 1; sk.far = 160;
+    this.sonne.shadow.bias = -0.0004;
+    this.sonne.shadow.normalBias = 0.03;
+    this.szene.add(this.sonne, this.sonne.target);
+    this.sonnenRichtung = new T.Vector3(0.55, 1, 0.35).normalize();
+
+    this.stufeSetzen(stufe);
+    addEventListener('resize', () => this.groesse());
+    this.groesse();
+  }
+
+  stufeSetzen(stufe) {
+    this.stufe = stufe;
+    const s = STUFEN[stufe];
+    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.pixel));
+    this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
+    if (this.sonne.shadow.map) { this.sonne.shadow.map.dispose(); this.sonne.shadow.map = null; }
+    this.groesse();
+  }
+
+  groesse() {
+    const b = innerWidth, h = innerHeight;
+    this.r.setSize(b, h, false);
+    this.kamera.aspect = b / Math.max(1, h);
+    this.kamera.updateProjectionMatrix();
+  }
+
+  // Sonne und Schattenbereich wandern mit dem Helden mit (auf ganze Schattenpixel gerastert gegen Flimmern)
+  sonneFolgen(p) {
+    const raster = 64 / STUFEN[this.stufe].schatten;
+    const x = Math.round(p.x / raster) * raster, z = Math.round(p.z / raster) * raster;
+    this.sonne.target.position.set(x, 0, z);
+    this.sonne.position.set(x, 0, z).addScaledVector(this.sonnenRichtung, 80);
+  }
+
+  bild() { this.r.render(this.szene, this.kamera); }
+}
+
+// Schachbrett in Weltkoordinaten auf jeder Fläche (wie eine Entwickler-Testkarte), Kantenlänge in Metern
+export function schachMaterial(hell = '#ececec', dunkel = '#b4b4b4', groesse = 1) {
+  const { positionWorld, normalWorld, floor, fract, step, mix, color } = T.TSL;
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0 });
+  const p = positionWorld.sub(normalWorld.mul(0.004)).div(groesse);
+  const summe = floor(p.x).add(floor(p.y)).add(floor(p.z));
+  m.colorNode = mix(color(dunkel), color(hell), step(0.25, fract(summe.mul(0.5))));
+  return m;
+}
