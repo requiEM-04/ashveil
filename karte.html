@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Das Niemandsland · Ashveil</title>
+  <meta name="description" content="Das Niemandsland: die Weltkarte von Ashveil mit der Chronik.">
+  <meta name="theme-color" content="#161817">
+  <link rel="icon" href="rollenspiel/menue/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/stil.css?v=2.13.2">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-alles" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Die Welt: Weltkarte als Block, Zeitleiste der Chronik, Tafel mit dem Text -->
+  <section class="schirm papier" id="s-welt">
+    <header class="kopfleiste">
+      <button class="knopf leise mit-icon" id="w-zurueck"><svg><use href="#i-zurueck"/></svg>Zurück</button>
+      <h2>Das Niemandsland</h2>
+      <div class="welt-knoepfe">
+        <button class="knopf klein leise" id="w-geschichte">Weltgeschichte</button>
+        <button class="knopf klein leise ebene-knopf" id="w-grenzen" aria-pressed="false" title="Die Grenzen der Mächte ein- oder ausblenden">Grenzen</button>
+        <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Siechenmauer" aria-pressed="true" title="Die Mauer auf dem Kamm der Karpaten ein- oder ausblenden">Siechenmauer</button>
+        <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Marschstrasse" aria-pressed="true" title="Die Marschstraße aus den Sümpfen ein- oder ausblenden">Marschstraße</button>
+      </div>
+    </header>
+    <div class="welt-flaeche">
+      <div class="weltblock">
+        <canvas id="w-karte" aria-label="Weltkarte: Klick auf einen Ort zeigt seine Geschichte"></canvas>
+        <div id="w-schilder"></div>
+        <div class="ansicht-knoepfe" role="group" aria-label="Ansicht">
+          <button class="knopf leise" id="w-ausrichten" title="Karte neu ausrichten (0)"><svg><use href="#i-alles"/></svg>Ausrichten</button>
+        </div>
+        <div class="welt-legende" id="w-legende" hidden><div class="kopf" id="w-legende-jahr"></div><div class="zeilen" id="w-legende-zeilen"></div></div>
+        <p class="welt-laden" id="w-laden" hidden></p>
+        <p class="welt-nachweis">Höhendaten: GMTED2010 (USGS), ETOPO1 (NOAA/NCEI), über Mapzen Terrain Tiles</p>
+      </div>
+      <aside class="tafel welt-text" id="welt-text" aria-live="polite"></aside>
+    </div>
+    <nav class="zeitleiste" aria-label="Zeitleiste der Chronik">
+      <button class="schritt" id="w-frueher" aria-label="Früher" title="Früher (Pfeil links)"><svg><use href="#i-zurueck"/></svg></button>
+      <div class="strahl" id="w-strahl"></div>
+      <button class="schritt vor" id="w-spaeter" aria-label="Später" title="Später (Pfeil rechts)"><svg><use href="#i-zurueck"/></svg></button>
+    </nav>
+  </section>
+
+  <script type="module" src="js/karte-seite.js?v=2.13.2"></script>
+</body>
+</html>

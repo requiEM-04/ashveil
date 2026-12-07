@@ -3,8 +3,8 @@
 // Säule aus Feuer, Schwefel oder Licht, Giftfontäne mit Säurefleck, Aura mit Geisterschädel und kreisenden Seelenlichtern,
 // Schockwelle. Runen, Schädel, Flammen und Flecken werden hier selbst gezeichnet, nichts kommt von außen.
 // Teilchen laufen in zwei Punktwolken (leuchtend und Rauch): zwei Zeichenaufrufe, egal wie viele Funken fliegen.
-import * as T from '../vendor/drei.js?v=2.13.1';
-import * as klang from './klang.js?v=2.13.1';
+import * as T from '../vendor/drei.js?v=2.13.2';
+import * as klang from './klang.js?v=2.13.2';
 
 // Farben je Art (Nachtgotik: Teal und Schwarzgrün, Altgold, Glutorange; Schwefel gelbgrün, Gift grün, Blut dunkelrot)
 export const FARBEN = {

@@ -2,7 +2,7 @@
 // Nur zum Vergleich beim Entwickeln: ?koerper=alt in der Adresse zeigt die alten Platzhalter.
 // Die Körper liegen unter modelle/koerper/mann.glb und frau.glb, je mit eigenem Skelett, eigenen Clips und den Halterahmen
 // Griff_R (Nahkampfwaffe, unter Wrist.R), Griff_Gewehr (unter Wrist.R) und Ruecken (unter Chest).
-import * as T from '../vendor/drei.js?v=2.13.1';
+import * as T from '../vendor/drei.js?v=2.13.2';
 
 export const KOERPER_DATEIEN = { mann: 'mann.glb', frau: 'frau.glb' };
 // Bezugsmodelle für die Größe: der neue Körper wird so skaliert, dass sein Kopfknochen so hoch sitzt wie beim alten

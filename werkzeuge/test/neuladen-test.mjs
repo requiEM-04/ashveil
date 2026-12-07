@@ -31,7 +31,7 @@ p.on('pageerror', e => fehler.push(e.message));
 p.on('console', m => { if (m.type() === 'error' && !/Failed to load|ERR_/.test(m.text())) fehler.push(m.text().slice(0, 200)); });
 const sichtbar = () => p.evaluate(() => [...document.querySelectorAll('.schirm')].filter(s => !s.hidden).map(s => s.id).join(','));
 async function neuLaden(warten = 2500) { await p.reload(); await p.waitForFunction(() => window.wisp && [...document.querySelectorAll('.schirm')].some(s => !s.hidden), null, { timeout: 30000 }); await p.waitForTimeout(warten); }
-await p.goto('http://wisp.test/index.html?test');
+await p.goto('http://wisp.test/klassik.html?test');
 await p.waitForSelector('#gast-los', { state: 'visible' });
 await p.click('#gast-los');
 await p.waitForFunction(() => window.wisp && !document.querySelector('#s-menue').hidden);

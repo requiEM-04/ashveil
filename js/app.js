@@ -1,22 +1,22 @@
 // Einstieg: Anmelden, Menü, Schirme wechseln, Spielstand, Einstellungen. Feldzug in lager.js, Gefecht in kampfui.js.
-import { VERSION } from './config.js?v=2.13.1';
-import * as server from './server.js?v=2.13.1';
-import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.13.1';
-import { UNTER } from './welt.js?v=2.13.1';
-import { gefechtAuswerten } from './feldzug.js?v=2.13.1';
-import { laden, Speicher } from './speicher.js?v=2.13.1';
-import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.13.1';
-import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.13.1';
-import * as Lager from './lager.js?v=2.13.1';
-import * as Kampf from './kampfui.js?v=2.13.1';
-import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.13.1';
-import { hinweiseZuruecksetzen } from './hilfe.js?v=2.13.1';
-import { spaeter } from './hintergrund.js?v=2.13.1';
-import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.13.1';
-import { regelnZeigen } from './regelbuch.js?v=2.13.1';
-import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.13.1';
-import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.13.1';
-import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.13.1';
+import { VERSION } from './config.js?v=2.13.2';
+import * as server from './server.js?v=2.13.2';
+import { Buehne, teileGespeichert, portraet } from './zeichnen.js?v=2.13.2';
+import { UNTER } from './welt.js?v=2.13.2';
+import { gefechtAuswerten } from './feldzug.js?v=2.13.2';
+import { laden, Speicher } from './speicher.js?v=2.13.2';
+import { $, esc, frage, toast, dialogAuf, blut, auftraegeHtml, zahl } from './oberflaeche.js?v=2.13.2';
+import { rufGeben, rufVon, rufBedarf, titelVon, belohnung, meilenstein, MAX_STUFE } from './ruf.js?v=2.13.2';
+import * as Lager from './lager.js?v=2.13.2';
+import * as Kampf from './kampfui.js?v=2.13.2';
+import { weltZeigen, weltVerlassen, weltVorladen, weltOrt } from './lore.js?v=2.13.2';
+import { hinweiseZuruecksetzen } from './hilfe.js?v=2.13.2';
+import { spaeter } from './hintergrund.js?v=2.13.2';
+import { DESIGNS, STANDARD_DESIGN, design as wuerfelDesign, Wuerfelbrett, vorschauBilder } from './wuerfel.js?v=2.13.2';
+import { regelnZeigen } from './regelbuch.js?v=2.13.2';
+import { klangEinstellen, probe as klangProbe } from './klang.js?v=2.13.2';
+import { rufZeichen, RAENGE } from './rufzeichen.js?v=2.13.2';
+import { statVon, statGefecht, wuerfelWerteHtml, bilanzHtml, heldenHtml, bandenHtml, verlaufHtml, seitHtml } from './profil.js?v=2.13.2';
 
 // Kein Kontextmenü im Spiel (außer in Eingabefeldern)
 addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
@@ -552,6 +552,10 @@ async function aufgeben() {
 // ---------- Neu in dieser Version ----------
 // Patchnotes: neueste Version zuerst. Ohne Datum: ältere Stände.
 const PATCHNOTES = [
+  { version: '2.13.2', datum: '07.12.2026', punkte: [
+    ['Die Karte auf dem Handy', 'Im Niemandsland passt die Karte jetzt hochkant und quer aufs Handy: hochkant die Karte oben und der Text darunter, quer der Text daneben, die Zeitleiste schmal am Rand. Ein Finger dreht die Karte, zwei Finger zoomen. Die Namen bleiben im Bild und liegen nicht mehr übereinander.'],
+    ['Neue Startseite', 'Die Startseite zeigt jetzt das neue Spiel. Dieses Spiel liegt weiter unter klassik.html, die Karte des Niemandslands auch einzeln unter karte.html.'],
+  ] },
   { version: '2.13.1', datum: '07.12.2026', punkte: [
     ['Neue Körper für alle', 'Alle Figuren stehen jetzt auf den neuen Körpern aus Blender, mit eigener Kleidung, Waffen und Griffen. Die alten Platzhalter-Figuren sind raus, im Gefecht, im Lager, beim Anwerben und auf den Bildern.'],
     ['Würfel ohne Ton', 'Die Würfel klappern nicht mehr. Die übrigen Effekt-Töne bleiben.'],
