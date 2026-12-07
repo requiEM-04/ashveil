@@ -121,3 +121,9 @@ body.gefangen #waffenhinweis { display: block; }
 #ladung.voll i { background: #ff3b2f; box-shadow: 0 0 10px rgba(255, 70, 40, .8); }
 body.zielt #fadenkreuz i { opacity: .55; }
 @media (max-width: 640px) { #waffenleiste .feld { min-width: 0; } #waffenleiste .feld span { display: none; } #waffenhinweis { white-space: normal; width: calc(100% - 32px); text-align: center; } }
+#zumMenue { margin-top: 8px; }
+/* Solange geladen wird, keine Anzeigen; vom Hauptmenü aus aus dem Schwarz einblenden */
+body:has(#laden:not([hidden])) :is(#tasten, #messwerte, #fadenkreuz, #parkour) { visibility: hidden; }
+body.vom-menue { background: #000; }
+body.vom-menue #laden { animation: einblenden .7s ease both; }
+@keyframes einblenden { from { opacity: 0; } }

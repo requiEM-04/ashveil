@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="../bilder/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="stil.css?v=n0.2">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.2">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -15,6 +16,25 @@
   </script>
 </head>
 <body>
+  <!-- Hauptmenü: liegt über allem, bis „Feldzug beginnen“ das Spiel startet -->
+  <div id="hauptmenue" hidden>
+    <canvas id="buehne" aria-hidden="true"></canvas>
+    <nav class="menue" aria-label="Hauptmenü">
+      <button class="punkt" data-spiel><span class="raute l"></span>Feldzug beginnen<span class="raute r"></span></button>
+      <div class="trenner"></div>
+      <button class="punkt" data-bald><span class="raute l"></span>Das Niemandsland<span class="raute r"></span></button>
+      <button class="punkt" data-bald><span class="raute l"></span>Regelbuch<span class="raute r"></span></button>
+      <button class="punkt" data-einstellungen><span class="raute l"></span>Einstellungen<span class="raute r"></span></button>
+    </nav>
+    <div class="bald" aria-live="polite"></div>
+    <div class="einstellungen" hidden>
+      <h2>Einstellungen</h2>
+      <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
+      <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
+      <button class="zurueck">Zurück</button>
+    </div>
+    <div class="fuss">Ashveil · Testgelände N0</div>
+  </div>
   <canvas id="welt" aria-label="Testgelände"></canvas>
   <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="messwerte" aria-live="off"></div>
@@ -32,6 +52,7 @@
     <h1>Testgelände</h1>
     <p class="unter">Laufen, Springen, Parkour und Übungsplatz mit Waffen und Zaubern</p>
     <button id="los" class="knopf haupt">Klicken zum Spielen</button>
+    <button id="zumMenue" class="knopf">Hauptmenü</button>
     <dl class="liste">
       <dt>WASD</dt><dd>laufen</dd>
       <dt>Umschalt</dt><dd>rennen (halten)</dd>
@@ -61,6 +82,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/start.js?v=n0.2"></script>
+  <script type="module" src="js/einstieg.js?v=n0.2"></script>
 </body>
 </html>
