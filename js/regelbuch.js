@@ -1,12 +1,12 @@
 // Regelbuch: Reiter links, rechts die Regeln in Abschnitten, dazu Beispielkämpfe auf dem Hexfeld,
 // die langsam ablaufen und zeigen, wie eine Regel wirkt. Die Kämpfe rechnet die echte Regelmaschine (regelbuch-szenen.js).
-import { GELAENDE, ZIEL, chance } from './regeln.js?v=2.11.0';
-import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON } from './welt.js?v=2.11.0';
-import { SZENEN, szeneSeed, szeneSpielen, szeneBauen } from './regelbuch-szenen.js?v=2.11.0';
-import { portraet } from './zeichnen.js?v=2.11.0';
-import { Wuerfelbrett } from './wuerfel.js?v=2.11.0';
-import { dialogAuf, esc, icon } from './oberflaeche.js?v=2.11.0';
-import { KLASSEN, KLASSEN_REIHE, RELIQUIE, QUELLE } from './klassen.js?v=2.11.0';
+import { GELAENDE, ZIEL, chance } from './regeln.js?v=2.11.1';
+import { CHARAKTERE, OBER, OBER_REIHE, UNTER, UNTER_VON } from './welt.js?v=2.11.1';
+import { SZENEN, szeneSeed, szeneSpielen, szeneBauen } from './regelbuch-szenen.js?v=2.11.1';
+import { portraet } from './zeichnen.js?v=2.11.1';
+import { Wuerfelbrett } from './wuerfel.js?v=2.11.1';
+import { dialogAuf, esc, icon } from './oberflaeche.js?v=2.11.1';
+import { KLASSEN, KLASSEN_REIHE, RELIQUIE, QUELLE } from './klassen.js?v=2.11.1';
 
 const warte = ms => new Promise(ok => setTimeout(ok, ms));
 const kurz = name => String(name).split(' ')[0];
