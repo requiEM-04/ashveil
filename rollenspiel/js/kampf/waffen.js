@@ -14,6 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const HALTEN = 0.22;   // so lange gedrückt = schwerer Angriff oder Aufladen
+const LADEN_NAH = 1.8, LADEN_ZAUBER = 2.0;   // Sekunden bis voll aufgeladen (Schwert/Hammer, Feuerball/Kugelblitz)
 const STOPP = 0.08;    // Tempo während des Treffer-Stopps
 
 export const WAFFEN = [
@@ -27,16 +28,16 @@ export const WAFFEN = [
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
     hinweis: 'Linke Maus: Schlag, weiter klicken: drei Schläge · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
   // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag
-  { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 24, rueck: 0.035,
+  { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 15, rueck: 0.035,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Pistole_Bereit', schleife: true },
-    ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.6,
+    ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.25,
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
-  { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 38, rueck: 0.06, flug: 170,
+  { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 72, kopf: 2.7, rueck: 0.06, flug: 170,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Gewehr_Bereit', schleife: true },
-    ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.6,
+    ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.0,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
-    hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
+    hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er lange nach · Kopftreffer tötet fast alles' },
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true, nurStand: true }, ziel: 'Zauber_Bereit', buchArm: true,
@@ -45,7 +46,7 @@ export const WAFFEN = [
 ];
 // Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
 // (so viel Schaden für eine volle Ladung)
-const ULTI_SCHADEN = 650;
+const ULTI_SCHADEN = 1000;
 // Ulti Schwarzes Feuer: F löst sofort am Fadenkreuz aus (Boden dort, höchstens reich m vom Helden, Gegner rasten ein), wirkt im Umkreis r.
 // Ablauf (s ab F): Einfrieren ab frost, Kerben an jedem Gegner im Kreis ab kerbe (je kerbeAb später), Entladung bei los.
 // Der Zauber_Ulti-Clip (Riss Bild 14, Ruck Bild 88) läuft mit tempo so, dass der Ruck genau auf die Entladung fällt.
@@ -59,17 +60,17 @@ export const ULTI = { reich: 32, r: 10, nah: 2, frost: 0.32, kerbe: 1.0, kerbeAb
 const H = (clip, ende, tempo, t, schaden, mehr = {}) => ({ clip, ende, tempo, kontakte: [{ t: t / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
 export const ANGRIFFE = {
   schwert: [
-    [H('Schwert_Hieb1_1', 'Schwert_Hieb1_Ende_1', 1.2, 16, 13), H('Schwert_Hieb1_2', 'Schwert_Hieb1_Ende_2', 1.15, 13, 14, { reichweite: 2.3 })],
-    [H('Schwert_Hieb2_1', 'Schwert_Hieb2_Ende_1', 1.2, 11, 15, { bogen: 1.1 }), H('Schwert_Hieb2_2', 'Schwert_Hieb2_Ende_2', 1.15, 6, 15, { bogen: 1.1, reichweite: 2.3 }),
-      H('Schwert_Hieb2_3', 'Schwert_Hieb2_Ende_3', 1.15, 8, 14, { bogen: 1.0 })],
-    [H('Schwert_Hieb3_1', null, 1.15, 13, 21, { wucht: 0.9, reichweite: 2.4, bogen: 1.5 }), H('Schwert_Hieb3_2', null, 1.1, 11, 22, { wucht: 0.95, reichweite: 2.4, bogen: 1.4 }),
-      H('Schwert_Hieb3_3', null, 1.1, 8, 21, { wucht: 0.9, reichweite: 2.7, bogen: 1.2 })],
+    [H('Schwert_Hieb1_1', 'Schwert_Hieb1_Ende_1', 1.2, 16, 10), H('Schwert_Hieb1_2', 'Schwert_Hieb1_Ende_2', 1.15, 13, 10, { reichweite: 2.3 })],
+    [H('Schwert_Hieb2_1', 'Schwert_Hieb2_Ende_1', 1.2, 11, 11, { bogen: 1.1 }), H('Schwert_Hieb2_2', 'Schwert_Hieb2_Ende_2', 1.15, 6, 11, { bogen: 1.1, reichweite: 2.3 }),
+      H('Schwert_Hieb2_3', 'Schwert_Hieb2_Ende_3', 1.15, 8, 11, { bogen: 1.0 })],
+    [H('Schwert_Hieb3_1', null, 1.15, 13, 16, { wucht: 0.9, reichweite: 2.4, bogen: 1.5 }), H('Schwert_Hieb3_2', null, 1.1, 11, 16, { wucht: 0.95, reichweite: 2.4, bogen: 1.4 }),
+      H('Schwert_Hieb3_3', null, 1.1, 8, 16, { wucht: 0.9, reichweite: 2.7, bogen: 1.2 })],
   ],
   hammer: [
-    [H('Hammer_Hieb1_1', 'Hammer_Hieb1_Ende_1', 1.05, 11, 18, { wucht: 0.7, reichweite: 2.4, bogen: 1.1 }), H('Hammer_Hieb1_2', 'Hammer_Hieb1_Ende_2', 1.05, 14, 19, { wucht: 0.75, reichweite: 2.4, bogen: 1.0 }),
-      H('Hammer_Hieb1_3', 'Hammer_Hieb1_Ende_3', 1.1, 20, 21, { wucht: 0.85, reichweite: 2.5, bogen: 0.9 })],
-    [H('Hammer_Hieb2_1', 'Hammer_Hieb2_Ende_1', 1.0, 8, 22, { wucht: 0.85, reichweite: 2.4, bogen: 0.9 })],
-    [H('Hammer_Hieb3_1', null, 1.05, 25, 30, { wucht: 1.0, reichweite: 2.6, bogen: 1.6 })],
+    [H('Hammer_Hieb1_1', 'Hammer_Hieb1_Ende_1', 1.05, 11, 13, { wucht: 0.7, reichweite: 2.4, bogen: 1.1 }), H('Hammer_Hieb1_2', 'Hammer_Hieb1_Ende_2', 1.05, 14, 14, { wucht: 0.75, reichweite: 2.4, bogen: 1.0 }),
+      H('Hammer_Hieb1_3', 'Hammer_Hieb1_Ende_3', 1.1, 20, 15, { wucht: 0.85, reichweite: 2.5, bogen: 0.9 })],
+    [H('Hammer_Hieb2_1', 'Hammer_Hieb2_Ende_1', 1.0, 8, 16, { wucht: 0.85, reichweite: 2.4, bogen: 0.9 })],
+    [H('Hammer_Hieb3_1', null, 1.05, 25, 22, { wucht: 1.0, reichweite: 2.6, bogen: 1.6 })],
   ],
 };
 // Gehalten: ausholen (Schwert zurück, Hammer hoch), aufladen; die Waffe wächst und glüht im Element.
@@ -77,10 +78,10 @@ export const ANGRIFFE = {
 // Schwert: Sprung nach vorn mit Schlag von oben (Schwert_Sprung ab Bild 3, Treffer Bild 35), Hammer: Hieb3 weiter.
 const LADEN = {
   schwert: { clip: 'Schwert_Hieb1_2', halt: 8 / 30, spitze: 0.88, schlag: { clip: 'Schwert_Sprung', von: 3 / 30, kontakt: 35 / 30, bis: 54 / 30 },
-    schaden: l => Math.round(24 + 34 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 1.4 + l * 1.4, gross: l => 1 + 0.75 * l,
+    schaden: l => Math.round(16 + 20 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 1.4 + l * 1.4, gross: l => 1 + 0.75 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
-    schaden: l => Math.round(24 + 34 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
+    schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
 };
 
@@ -195,6 +196,13 @@ export class Waffen {
     a.addScaledVector(r, vor);
     const h = this.strahl(a, r, max);
     return { punkt: a.addScaledVector(r, h ? h.t : max), richtung: r, info: h?.info || null, traf: !!h };
+  }
+  // Fadenkreuz-Punkt mindestens min m vor dem Abschuss (entlang der Kamera). Steht ein Ziel dicht neben dem Helden, läge der
+  // Punkt sonst neben oder hinter der Mündung: die Richtung kippt, die Brust dreht hin und her und der Schuss geht seitwärts.
+  vorAb(ziel, von, min = 4) {
+    const d = ziel.punkt.clone().sub(von).dot(ziel.richtung);
+    if (d < min) ziel.punkt.addScaledVector(ziel.richtung, min - d);
+    return ziel;
   }
   // Rapier-Strahl, ohne den Helden. Gibt { t, info } (info: Puppe und Teil) oder null. nurWelt: Puppen zählen nicht.
   strahl(a, r, max, nurWelt = false) {
@@ -393,7 +401,7 @@ export class Waffen {
     const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
       if (!an.glut) { an.glut = this.effekte.glut(this.E.kante); klang.laden(); }
-      this.ladung = Math.min(1, this.ladung + dt / 1.1);
+      this.ladung = Math.min(1, this.ladung + dt / LADEN_NAH);
       if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.1 + this.ladung * 0.45 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
       if (kopf && Math.random() < dt * 25 * this.ladung) this.zauberbild.funkenRegen(kopf, 1, { v0: 0.6, v1: 1.6, l1: 0.5, schwer: -0.1 });
       if (this.ladung >= 1 && !an.voll) { an.voll = true; if (kopf) this.zauberbild.treffer(kopf, V(0, 1, 0), 0.5); this.effekte.wucht({ wackeln: 3 }); }
@@ -509,6 +517,13 @@ export class Waffen {
         if (an.t >= an.ende) { this.angriff = an = null; h.umhaengen(w.name); }
       }
     }
+    // Nachladen fortsetzen, wenn eine Fähigkeit oder ein Waffenwechsel es unterbrochen hat (Ladezeit lief weiter)
+    if (!an && this.laden[w.name] > 0.2 && h.hat(w.nachladen)) {
+      const rest = this.laden[w.name], ganz = h.dauer(w.nachladen) / w.ladeTempo;
+      const dauer = h.spiele(w.nachladen, { von: Math.max(0, ganz - rest) * w.ladeTempo, voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
+      an = this.angriff = { art: 'laden', t: 0, ende: dauer };
+      if (rest > 0.45) toene.spiele('spannen_hahn', { nach: rest - 0.45 });
+    }
     const bereit = !an && !this.laden[w.name];
     // Klick merken: auch ein Klick kurz vor Ende des Nachladens löst den Schuss aus (sonst musste man zweimal drücken)
     if (gedrueckt) this.schussPuffer = 0.5;
@@ -525,7 +540,7 @@ export class Waffen {
     // Haltung oben: im Anschlag zielen, sonst bereit; das Nachladen liegt als Bewegung darüber
     h.halte(zielt || (laedt && rechts) ? w.ziel : w.haltung.name, zielt || (laedt && rechts) ? { schleife: true, voll: true, ein: 0.17 } : w.haltung);
     if (zielt) {
-      const ziel = this.zielpunkt();
+      const ziel = mu ? this.vorAb(this.zielpunkt(), mu.getWorldPosition(V())) : this.zielpunkt();
       h.zielKorrektur = {
         an: true,
         richtung: mu ? ziel.punkt.clone().sub(mu.getWorldPosition(V())) : ziel.richtung,
@@ -546,7 +561,7 @@ export class Waffen {
     this.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     this.ladeGesamt[w.name] = this.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const m = mu ? mu.getWorldPosition(V()) : this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4);
-    const ziel = this.zielpunkt();
+    const ziel = this.vorAb(this.zielpunkt(), m);
     const r = ziel.punkt.clone().sub(m); const l = r.length(); r.normalize();
     const hit = this.strahl(m, r, l + 0.5);
     const end = m.clone().addScaledVector(r, hit ? hit.t : l);
@@ -572,7 +587,7 @@ export class Waffen {
       if (hit?.info) {
         const t = hit.info.puppe, krit = hit.info.teil === 'kopf';
         if (flug && t.tot) return;
-        this.treffer(t, krit ? w.schaden * 2 : w.schaden, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: gross ? 0.9 : 0.6, art: 'schuss' });
+        this.treffer(t, krit ? Math.round(w.schaden * (w.kopf ?? 2)) : w.schaden, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: gross ? 0.9 : 0.6, art: 'schuss' });
         const holz = !!t.wipp && toene.hat('einschlag_holz');   // Übungspuppe: Holz
         if (holz) toene.spiele('einschlag_holz', { p: end, nach: flug ? 0 : 0.03 + weg * 0.003 });
         else if (flug) klang.einschlag({ krit }); else setTimeout(() => klang.einschlag({ krit }), 30 + weg * 3);
@@ -629,8 +644,8 @@ export class Waffen {
       this.kam.ziel = rechts ? 1 : z.art === 'kette' || z.art === 'gabel' ? 0.8 : 0.6;
       if (z.kp && !z.fertig) z.kp.copy(vorHand());   // Kugelblitz bleibt bis zum Wurf vor der Hand
       if (z.art === 'lang' && z.phase === 'laden') {
-        // Feuerball laden: die Kugel vor der Hand wächst von selbst mit (zauberbild.handFeuer, 1,2 s)
-        this.ladung = Math.min(1, this.ladung + dt / 1.2);
+        // Feuerball laden: die Kugel vor der Hand wächst von selbst mit (zauberbild.handFeuer, LADEN_ZAUBER)
+        this.ladung = Math.min(1, this.ladung + dt / LADEN_ZAUBER);
         if (this.ladung >= 1 && !z.voll) { z.voll = true; this.effekte.wucht({ wackeln: 3 }); }
         if (!links) {
           z.phase = 'wurf'; z.t = 0;
@@ -643,7 +658,7 @@ export class Waffen {
       if (!z.fertig && z.t >= z.frei) {
         z.fertig = true;
         if (z.hand) { z.hand.weg = true; z.hand = null; }
-        const p = z.art === 'kurz' || z.art === 'lang' ? vorHand() : hand(), ziel = this.zielpunkt();
+        const p = z.art === 'kurz' || z.art === 'lang' ? vorHand() : hand(), ziel = this.vorAb(this.zielpunkt(), p, 2.5);
         const r = ziel.punkt.clone().sub(p).normalize();
         const lock = this.zielFuer(ziel);
         if (z.art === 'kurz' && B) this.blitzFunke(p, ziel);
@@ -676,8 +691,8 @@ export class Waffen {
       if (B) {
         // Kugelblitz: wächst vor der Hand, fliegt nach dem Wurf weiter (folgt z.kp, dann der Flugbahn)
         const kp = vorHand().clone();
-        this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kp, kugel: zb.kugelblitz(kp, { folgen: () => kp, wachsen: 1.2 }) };
-      } else this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: zb.handFeuer(vorHand(), { folgen: vorHand, radius: 0.45, wachsen: 1.2, saugen: true }) };
+        this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kp, kugel: zb.kugelblitz(kp, { folgen: () => kp, wachsen: LADEN_ZAUBER }) };
+      } else this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: zb.handFeuer(vorHand(), { folgen: vorHand, radius: 0.45, wachsen: LADEN_ZAUBER, saugen: true }) };
       this.druck = null;
     } else if (losgelassen && this.druck < HALTEN) {
       // Feuerkugel ab Bild 5 (Ausholen schon drin), Freigabe bei Bild 14 (Funke: gleicher Clip, etwas schneller)

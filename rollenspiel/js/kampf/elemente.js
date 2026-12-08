@@ -31,13 +31,13 @@ export const ELEMENTE = {
     ton: { hoehe: 0.8, ersatz: {} },                                // Tonhöhe; ersatz: { feuer: 'frost' } tauscht Töne je Element
     art: 'feuer',                                                   // Effekt-Art für gemeinsame Teile (Ulti-Auftakt, Kranz im Einfrieren)
     // Mechanik: Zustand am Gegner und je Taste eine Form mit Zahlen. Spiel liest die Zahlen von hier (waffen.js).
-    // Schaden 08.12. gesenkt (ein Feuerball tötete sofort; Kämpfer 70 Leben, Hauptmann 190)
-    zustand: { art: 'brand', tick: 0.5, schaden: 3, dauer: [2.4, 3.6] },
+    // Schaden 08.12. zweimal gesenkt (Kämpfer 70 Leben, Hauptmann 190: nichts tötet in zwei Treffern), Abklingzeiten etwa doppelt
+    zustand: { art: 'brand', tick: 0.5, schaden: 2, dauer: [2.4, 3.6] },
     zauber: {
-      kurz: { form: 'geschoss', tempo: 36, schaden: 12, flaeche: { r: 1.2, schaden: 6 }, abkling: 0.32 },
-      lang: { form: 'feuerball', tempo: 26, schaden: [16, 40], flaeche: { r: [2, 4], schaden: [10, 30] }, brand: [2.4, 3.6] },
-      q: { form: 'kette', schaden: 22, faktor: 0.8, ziele: 4, sprung: 5.5, weite: 32, abkling: 6 },
-      e: { form: 'ring', r: 4.5, schaden: 26, abfall: 0.4, abkling: 9 },
+      kurz: { form: 'geschoss', tempo: 36, schaden: 8, flaeche: { r: 1.2, schaden: 4 }, abkling: 0.5 },
+      lang: { form: 'feuerball', tempo: 26, schaden: [8, 22], flaeche: { r: [2, 4], schaden: [5, 14] }, brand: [2.4, 3.6] },
+      q: { form: 'kette', schaden: 12, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 32, abkling: 14 },
+      e: { form: 'ring', r: 4.5, schaden: 15, abfall: 0.4, abkling: 16 },
       f: { form: 'schlund', weite: 32, r: 7, zug: 2.2, tick: 12, ausbruch: 75 },
     },
   },
@@ -70,13 +70,13 @@ export const ELEMENTE = {
     ton: { hoehe: 1.0, ersatz: { feuer: 'knistern' } },
     art: 'blitz',
     // Schaden 08.12. gesenkt wie beim Feuer (etwa 0,6×)
-    zustand: { art: 'ladung', max: 3, halten: 4, ueberladung: { schaden: 15, betaeubung: 1.2, boss: 0.5, sprung: 4, schutz: 3 } },
+    zustand: { art: 'ladung', max: 3, halten: 4, ueberladung: { schaden: 10, betaeubung: 1.2, boss: 0.5, sprung: 4, schutz: 3 } },
     zauber: {
-      kurz: { form: 'sofort', schaden: 10, weite: 26, abkling: 0.32, sprung: { n: 1, weite: 3, faktor: 0.5 } },
-      lang: { form: 'kugelblitz', tempo: 9, weite: 24, zapp: { r: 2.2, alle: 0.25, schaden: 4 }, ende: { r: [1.5, 3], schaden: [12, 36] } },
-      q: { form: 'gabel', schaden: 18, faktor: 0.75, stufen: 3, gabel: 2, sprung: 6, weite: 32, abkling: 7 },
-      e: { form: 'sprung', weite: 16, schaden: 12, ende: { r: 2.5, schaden: 16, betaeubung: 0.6 }, abkling: 8 },
-      r: { form: 'dauerstrahl', dauer: 2, dps: 18, sprung: { n: 2, weite: 5 } },
+      kurz: { form: 'sofort', schaden: 7, weite: 26, abkling: 0.5, sprung: { n: 1, weite: 3, faktor: 0.5 } },
+      lang: { form: 'kugelblitz', tempo: 9, weite: 24, zapp: { r: 2.2, alle: 0.25, schaden: 3 }, ende: { r: [1.5, 3], schaden: [7, 20] } },
+      q: { form: 'gabel', schaden: 10, faktor: 0.65, stufen: 3, gabel: 2, sprung: 6, weite: 32, abkling: 15 },
+      e: { form: 'sprung', weite: 16, schaden: 8, ende: { r: 2.5, schaden: 10, betaeubung: 0.6 }, abkling: 15 },
+      r: { form: 'dauerstrahl', dauer: 2, dps: 12, sprung: { n: 2, weite: 5 } },
       // Rückschlag (Effekte-Paket 08.12., ersetzt Gewitter): 50 beim Ruck + 2 × 10 Nachschlag, alle betäubt
       f: { form: 'rueckschlag', weite: 32, r: 7, schaden: 50, nach: [0.18, 0.4], nachSchaden: 10, betaeubung: 2 },
     },
