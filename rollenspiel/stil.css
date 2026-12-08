@@ -381,3 +381,9 @@ body.heldenwahl #pause { visibility: hidden; }
 #pause > .knopf { isolation: isolate; }
 #pause > .knopf::before { z-index: -1; }
 #faehig .kreis.gross .titel { left: auto; right: 0; transform: none; }
+
+/* Messlauf-Bericht (Pause: Leistung messen) */
+#messbericht { width: min(1040px, calc(100vw - 32px)); z-index: 6; }
+#messText { margin: 0; padding: 10px 12px; max-height: 56vh; overflow: auto; white-space: pre; user-select: text;
+  font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--asche); background: rgba(0, 0, 0, .38); border: 1px solid var(--kante); }
+#messbericht .reihe-knoepfe { display: flex; gap: 8px; margin-top: 12px; }
