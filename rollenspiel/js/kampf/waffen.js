@@ -19,9 +19,9 @@ export const WAFFEN = [
   // Nahkampf v2 aus Motion Capture (Blender): Garde als Schleife, Hieb1 → Hieb2 → Hieb3 schließen nahtlos aneinander an,
   // ohne weiteren Klick führt das passende _Ende zurück in die Garde. lauf: Anteil der Haltung beim Laufen
   // (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen; linke Hand am Stiel ist eingebacken)
-  { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.35, 0.88],
+  { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.28, 0.88],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
-    hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: Sprunghieb' },
+    hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: aufladen, loslassen: Schlag von oben' },
   { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
     hinweis: 'Linke Maus: Schlag, weiter klicken: drei Schläge · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
@@ -53,24 +53,33 @@ export const ULTI = { reich: 32, r: 10, nah: 2, frost: 0.32, kerbe: 1.0, kerbeAb
 // Schaden 08.12. gesenkt (war zu hoch). Nahkampf: Hiebfolge je Waffe. clip, ende (zurück in die Garde, wenn kein weiterer Klick kommt), Tempo,
 // Kontakte (Clip-Sekunden aus den Treffer-Bildern von Blender), Reichweite, halber Bogen (rad).
 // Der Schritt nach vorn kommt aus dem Clip selbst (extras.wurzel), so rutscht die Figur nicht.
+// Je Schritt mehrere Varianten (nahkampf_varianten.glb, _1 = bisheriger Clip); das Spiel wählt zufällig, nie zweimal dieselbe hintereinander.
+// Nach Variante v folgt immer deren eigenes Ende (Hieb<n>_Ende_<v>).
+const H = (clip, ende, tempo, t, schaden, mehr = {}) => ({ clip, ende, tempo, kontakte: [{ t: t / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
 export const ANGRIFFE = {
   schwert: [
-    { clip: 'Schwert_Hieb1', ende: 'Schwert_Hieb1_Ende', tempo: 1.2, kontakte: [{ t: 16 / 30, schaden: 13 }], reichweite: 2.2, bogen: 1.0 },
-    { clip: 'Schwert_Hieb2', ende: 'Schwert_Hieb2_Ende', tempo: 1.2, kontakte: [{ t: 11 / 30, schaden: 15 }], reichweite: 2.2, bogen: 1.1 },
-    { clip: 'Schwert_Hieb3', tempo: 1.15, kontakte: [{ t: 13 / 30, schaden: 21, wucht: 0.9 }], reichweite: 2.4, bogen: 1.5 },
+    [H('Schwert_Hieb1_1', 'Schwert_Hieb1_Ende_1', 1.2, 16, 13), H('Schwert_Hieb1_2', 'Schwert_Hieb1_Ende_2', 1.15, 13, 14, { reichweite: 2.3 })],
+    [H('Schwert_Hieb2_1', 'Schwert_Hieb2_Ende_1', 1.2, 11, 15, { bogen: 1.1 }), H('Schwert_Hieb2_2', 'Schwert_Hieb2_Ende_2', 1.15, 6, 15, { bogen: 1.1, reichweite: 2.3 }),
+      H('Schwert_Hieb2_3', 'Schwert_Hieb2_Ende_3', 1.15, 8, 14, { bogen: 1.0 })],
+    [H('Schwert_Hieb3_1', null, 1.15, 13, 21, { wucht: 0.9, reichweite: 2.4, bogen: 1.5 }), H('Schwert_Hieb3_2', null, 1.1, 11, 22, { wucht: 0.95, reichweite: 2.4, bogen: 1.4 }),
+      H('Schwert_Hieb3_3', null, 1.1, 8, 21, { wucht: 0.9, reichweite: 2.7, bogen: 1.2 })],
   ],
   hammer: [
-    { clip: 'Hammer_Hieb1', ende: 'Hammer_Hieb1_Ende', tempo: 1.05, kontakte: [{ t: 11 / 30, schaden: 18, wucht: 0.7 }], reichweite: 2.4, bogen: 1.1 },
-    { clip: 'Hammer_Hieb2', ende: 'Hammer_Hieb2_Ende', tempo: 1.0, kontakte: [{ t: 8 / 30, schaden: 22, wucht: 0.85 }], reichweite: 2.4, bogen: 0.9 },
-    { clip: 'Hammer_Hieb3', tempo: 1.05, kontakte: [{ t: 25 / 30, schaden: 30, wucht: 1.0 }], reichweite: 2.6, bogen: 1.6 },
+    [H('Hammer_Hieb1_1', 'Hammer_Hieb1_Ende_1', 1.05, 11, 18, { wucht: 0.7, reichweite: 2.4, bogen: 1.1 }), H('Hammer_Hieb1_2', 'Hammer_Hieb1_Ende_2', 1.05, 14, 19, { wucht: 0.75, reichweite: 2.4, bogen: 1.0 }),
+      H('Hammer_Hieb1_3', 'Hammer_Hieb1_Ende_3', 1.1, 20, 21, { wucht: 0.85, reichweite: 2.5, bogen: 0.9 })],
+    [H('Hammer_Hieb2_1', 'Hammer_Hieb2_Ende_1', 1.0, 8, 22, { wucht: 0.85, reichweite: 2.4, bogen: 0.9 })],
+    [H('Hammer_Hieb3_1', null, 1.05, 25, 30, { wucht: 1.0, reichweite: 2.6, bogen: 1.6 })],
   ],
 };
-// Gehalten: Schwert springt mit schwerem Hieb (Schwert_Sprung, Treffer Bild 33, 3,2 m nach vorn);
-// Hammer holt aus (Hieb3 bis halt), lädt und schlägt beim Loslassen mit Druckwelle.
-const SPRUNG = { clip: 'Schwert_Sprung', tempo: 1.1, kontakte: [{ t: 35 / 30, schaden: 34, wucht: 1.0, krit: false, flaeche: 1.4 }], reichweite: 2.6, bogen: 1.3 };
+// Gehalten: ausholen (Schwert zurück, Hammer hoch), aufladen; die Waffe wächst und glüht im Element.
+// Loslassen: Schlag von oben mit Aufschlag am Boden (Fläche, Schaden und Größe nach Ladung).
+// Schwert: Sprung nach vorn mit Schlag von oben (Schwert_Sprung ab Bild 3, Treffer Bild 35), Hammer: Hieb3 weiter.
 const LADEN = {
+  schwert: { clip: 'Schwert_Hieb1_2', halt: 8 / 30, spitze: 0.88, schlag: { clip: 'Schwert_Sprung', von: 3 / 30, kontakt: 35 / 30 },
+    schaden: l => Math.round(24 + 34 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 1.4 + l * 1.4, gross: l => 1 + 0.75 * l,
+    tempo: 1.1, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
-    schaden: l => Math.round(24 + 34 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0,
+    schaden: l => Math.round(24 + 34 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
 };
 
@@ -162,6 +171,8 @@ export class Waffen {
     if (!WAFFEN[i] || (!sofort && (sperre || i === this.wahl || !this.erlaubt.includes(i)))) return;
     if (this.angriff?.art === 'laden') { this.held.einmalStop(); this.held.umhaengen(this.waffe.name); this.angriff = null; }
     this.wahl = i;
+    for (const ws of Object.values(this.held.waffen || {})) ws.obj?.scale.setScalar(1);
+    this.gross = null;
     const w = this.waffe;
     this.held.waffeZeigen([w.name]);
     this.held.gangSetzen(w.gang);
@@ -247,6 +258,7 @@ export class Waffen {
 
     this.ultiBild(dt);
     this.fremdBild(dt);
+    this.groesseBild(dt);
     // Kamerafahrt der Ulti nach dem Wirken: Laufen oder Angreifen holt die Kamera zurück
     if (this.kam.kino?.frei && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Maus0', 'Maus2'].some(k => e.taste(k))) this.kam.kinoEnde();
     this.geschosseBild(this.gefroren ? 0 : dt);
@@ -286,7 +298,7 @@ export class Waffen {
       if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.7;
       this.wurzelSchub(an, ct, dt);
       // Schweif rund um die Kontakte, mit Nachschwung (die Klinge läuft nach dem Treffer weiter, der Schweif soll nicht abreißen)
-      this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.22 && ct < k.t + 0.3);
+      this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.3 && ct < k.t + 0.42);
       for (const k of an.kontakte) {
         if (k.erledigt || ct == null || ct < k.t) continue;
         k.erledigt = true;
@@ -294,6 +306,7 @@ export class Waffen {
       }
       if (an.t >= an.ende - 0.02) {
         this.angriff = null; this.schweif.an = false;
+        if (an.gross) this.groesse(w, 1, 0.3);
         const liste = ANGRIFFE[w.name] || [];
         if (an.folge != null && this.puffer > 0 && an.folge + 1 < liste.length) { this.puffer = 0; this.hieb(w, an.folge + 1); return; }
         if (an.zurueck) h.spiele(an.zurueck, { tempo: 1.15, ein: 0.05, aus: 0.25 });
@@ -301,9 +314,8 @@ export class Waffen {
       }
       return;
     }
-    if (this.druck != null && links && this.druck >= HALTEN) {
-      if (w.name === 'hammer') this.ausholen(LADEN.hammer, HALTEN);
-      else this.nahStart(SPRUNG, { lauf: 0, ein: 0.1 });
+    if (this.druck != null && links && this.druck >= HALTEN && LADEN[w.name]) {
+      this.ausholen(LADEN[w.name], HALTEN);
       this.druck = null;
       return;
     }
@@ -311,8 +323,33 @@ export class Waffen {
   }
 
   hieb(w, i) {
-    const def = ANGRIFFE[w.name]?.[i]; if (!def) return;
-    this.nahStart(def, { lauf: 0.55, folge: i, ein: i ? 0.04 : 0.1 });
+    const def = this.variante(w, i); if (!def) return;
+    this.nahStart(def, { lauf: 0.55, folge: i, ein: i ? 0.06 : 0.1 });
+  }
+  // Zufällige Variante für Schritt i, nicht dieselbe wie beim letzten Mal (nur Clips, die der Held hat)
+  variante(w, i) {
+    const alle = (ANGRIFFE[w.name]?.[i] || []).filter(d => this.held.hat(d.clip));
+    if (!alle.length) return null;
+    this.zuletzt ??= {};
+    const wahl = alle.length > 1 ? alle.filter(d => d.clip !== this.zuletzt[w.name + i]) : alle;
+    const d = wahl[Math.floor(Math.random() * wahl.length)];
+    this.zuletzt[w.name + i] = d.clip;
+    return d;
+  }
+
+  // Größe der Waffe (aufgeladener Schlag): weich zum Ziel in dauer s
+  groesse(w, ziel, dauer = 0) {
+    const obj = this.held.waffen[w.name]?.obj; if (!obj) return;
+    if (dauer <= 0) { obj.scale.setScalar(ziel); this.gross = null; return; }
+    this.gross = { obj, von: obj.scale.x, ziel, t: 0, dauer };
+  }
+  groesseBild(dt) {
+    // Aufladen abgebrochen (Fähigkeit, Waffenwechsel): Waffe wieder normal groß
+    if (!this.gross && !this.angriff?.gross) { const obj = this.held.waffen[this.waffe.name]?.obj; if (obj && obj.scale.x !== 1) this.groesse(this.waffe, 1, 0.2); }
+    const g = this.gross; if (!g) return;
+    g.t += dt; const u = Math.min(1, g.t / g.dauer), e = u * u * (3 - 2 * u);
+    g.obj.scale.setScalar(g.von + (g.ziel - g.von) * e);
+    if (u >= 1) this.gross = null;
   }
 
   nahStart(def, { lauf = 0.3, folge = null, ein = 0.1 } = {}) {
@@ -339,8 +376,8 @@ export class Waffen {
   // Ausholen bis zum Haltebild; vorher: wie lange schon gedrückt (zählt zum Aufladen)
   ausholen(def, vorher) {
     this.held.spiele(def.clip, { von: 0, bis: def.halt, tempo: 1.1, halten: true, ein: 0.08 });
-    this.ladung = 0;
-    this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.55, wz: null };
+    this.ladung = 0; this.gross = null;
+    this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.55, wz: null, gross: true };
   }
 
   aufladen(dt, w, an, links) {
@@ -353,18 +390,25 @@ export class Waffen {
       if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.1 + this.ladung * 0.45 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
       if (kopf && Math.random() < dt * 25 * this.ladung) this.zauberbild.funkenRegen(kopf, 1, { v0: 0.6, v1: 1.6, l1: 0.5, schwer: -0.1 });
       if (this.ladung >= 1 && !an.voll) { an.voll = true; if (kopf) this.zauberbild.treffer(kopf, V(0, 1, 0), 0.5); this.effekte.wucht({ wackeln: 3 }); }
+      // Die Waffe wächst mit der Ladung (Größe aus dem Blatt), leicht pulsierend wenn voll
+      const obj = h.waffen[w.name]?.obj;
+      if (obj && def.gross) obj.scale.setScalar(def.gross(this.ladung) * (an.voll ? 1 + Math.sin(an.t * 18) * 0.015 : 1));
     }
     if (links) return;
     // Loslassen: aufgeladener Schlag; noch nicht ganz ausgeholt? weiter läuft ab der jetzigen Stelle
     const l = an.t > HALTEN ? this.ladung : 0;
     an.laden = false;
     if (an.glut) { this.effekte.weg(an.glut); an.glut = null; }
-    const tempo = def.tempo;
-    const jetzt = h.clipZeit(def.clip) ?? def.halt;
-    const rest = h.weiter({ bis: def.bis, tempo });
-    an.kontakte = [{ t: def.kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l) }];
-    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = 0.3;
-    setTimeout(() => klang.daneben(), Math.max(0, (def.kontakt - jetzt) / tempo * 1000 - 110));
+    const tempo = def.tempo, S = def.schlag;
+    const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
+    const kontakt = S ? S.kontakt : def.kontakt;
+    // Schwert: aus dem Ausholen in den Sprung mit Schlag von oben; Hammer: Hieb3 läuft ab der jetzigen Stelle weiter
+    const rest = S ? h.spiele(S.clip, { von: S.von, tempo, ein: 0.12, aus: 0.2 }) : h.weiter({ bis: def.bis, tempo });
+    if (S) { an.clip = S.clip; an.wz = null; }
+    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l) }];
+    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = S ? 0 : 0.3;
+    an.folge = null;
+    setTimeout(() => klang.daneben(), Math.max(0, (kontakt - jetzt) / tempo * 1000 - 110));
     this.ladung = 0;
   }
 

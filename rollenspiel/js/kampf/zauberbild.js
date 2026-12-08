@@ -95,7 +95,7 @@ export class Zauberbild {
     pool('brand', 'flamme', 6, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 26 });
     pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
-    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.4, farbe: STIL.E.schweif });
+    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.6, farbe: STIL.E.schweif });
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
     this.lichter = Array.from({ length: Q.lichter }, () => { const l = new T.PointLight(STIL.licht, 0, 12, 1.6); l.userData.halter = null; szene.add(l); return l; });
     this.lichtNr = 0;

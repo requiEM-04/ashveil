@@ -497,7 +497,7 @@ export class Schweif {
       if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
     const g = this.mesh.geometry;
-    puffer(g, 'position', pos, 3, 600); puffer(g, 'alter', alt, 1, 200); puffer(g, 'uv', uvs, 2, 400); puffer(g, 'index', idx, 1, 600);
+    puffer(g, 'position', pos, 3, 1800); puffer(g, 'alter', alt, 1, 600); puffer(g, 'uv', uvs, 2, 1200); puffer(g, 'index', idx, 1, 1800);
     g.setDrawRange(0, idx.length);
     this.mesh.visible = true;
   }
