@@ -27,18 +27,27 @@ export function festesNetz(welt, geo) {
   return welt.createCollider(R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)));
 }
 
+// Kollisionsgruppen (oben Mitglied, unten Filter): Gegner halten Figuren auf und werden getroffen,
+// aber Kamera- und Fußstrahlen gehen durch sie hindurch (sonst springt die Kamera, wenn einer dazwischen läuft)
+export const GRUPPE_GEGNER = (0x0002 << 16) | 0xffff;
+export const OHNE_GEGNER = (0xffff << 16) | (0xffff & ~0x0002);
+
 // Die Kapsel des Helden. Füße auf der Höhe von p.y; die Physik bewegt nur, gerechnet wird in steuerung.js.
+const STEIG_MAX = 46 * Math.PI / 180;   // steilster begehbarer Hang
+
 export class Kapsel {
-  constructor(welt, p, { radius = 0.28, hoehe = 1.8 } = {}) {
+  constructor(welt, p, { radius = 0.28, hoehe = 1.8, gruppen = null } = {}) {
     this.welt = welt;
     this.radius = radius;
     this.halb = hoehe / 2 - radius;
     this.mitte = hoehe / 2;
     this.koerper = welt.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + this.mitte, p.z));
-    this.collider = welt.createCollider(R.ColliderDesc.capsule(this.halb, radius), this.koerper);
+    const form = R.ColliderDesc.capsule(this.halb, radius);
+    if (gruppen != null) form.setCollisionGroups(gruppen);
+    this.collider = welt.createCollider(form, this.koerper);
     const cc = welt.createCharacterController(0.02);
     cc.setUp({ x: 0, y: 1, z: 0 });
-    cc.setMaxSlopeClimbAngle(46 * Math.PI / 180);
+    cc.setMaxSlopeClimbAngle(STEIG_MAX);
     cc.setMinSlopeSlideAngle(50 * Math.PI / 180);
     cc.enableAutostep(0.38, 0.2, true);
     cc.enableSnapToGround(0.32);
@@ -59,10 +68,23 @@ export class Kapsel {
   // Wunschbewegung (Meter für diesen Schritt) gegen das Gelände prüfen und ausführen. Gibt die echte Bewegung zurück.
   // ohne: Collider, der nicht zählt (die Plattform, die die Figur gerade trägt); minY: Füße nicht tiefer als hier.
   bewegen(d, ohne = null, minY = null, dt = 1 / 120) {
-    this.cc.computeColliderMovement(this.collider, d, undefined, undefined, ohne ? (c => c.handle !== ohne.handle) : undefined);
+    const filter = ohne ? (c => c.handle !== ohne.handle) : undefined;
+    this.cc.computeColliderMovement(this.collider, d, undefined, undefined, filter);
     const m = this.cc.computedMovement();
     const p = this.koerper.translation();
     let mm = { x: m.x, y: m.y, z: m.z };
+    // Auf ebenem Boden hält der Controller manchmal für ein Bild ganz an (gekippte Bodennormale, keine Wand).
+    // Dann waagrecht ohne Abwärtsanteil noch einmal rechnen; das Fangen zieht die Füße danach wieder an den Boden.
+    const dh0 = Math.hypot(d.x, d.z);
+    if (dh0 > 1e-3 && Math.hypot(mm.x, mm.z) < dh0 * 0.5) {
+      let nurBoden = true;
+      for (let i = 0; i < this.cc.numComputedCollisions(); i++) { const c = this.cc.computedCollision(i); if (c && Math.abs(c.normal1.y) < 0.7) { nurBoden = false; break; } }
+      if (nurBoden) {
+        this.cc.computeColliderMovement(this.collider, { x: d.x, y: Math.max(0, d.y), z: d.z }, undefined, undefined, filter);
+        const m2 = this.cc.computedMovement();
+        if (Math.hypot(m2.x, m2.z) > Math.hypot(mm.x, mm.z)) mm = { x: m2.x, y: m2.y, z: m2.z };
+      }
+    }
     // Stufen: aufgehalten, obwohl am Boden? Dann hoch, vor und wieder hinunter tasten (Treppen, Kanten bis 42 cm)
     let gestiegen = false;
     if (this.fang && d.y <= 0.001) { const st = this.stufe(p, d, mm, ohne); if (st) { mm = st; gestiegen = true; } }
@@ -112,7 +134,8 @@ export class Kapsel {
     if (!runter) return null;
     const steigen = auf - runter.t;
     if (steigen < 0.02 || steigen > H) return null;
-    if (Math.abs(runter.n.y) < 0.6) return null;                // Landefläche zu steil
+    // Landefläche zu steil: Stufen nur auf (fast) ebenen Flächen, sonst stiege die Figur steile Hänge in Stufen hinauf
+    if (Math.abs(runter.n.y) < Math.cos(STEIG_MAX)) return null;
     return { x: rx * dh, y: steigen + 0.005, z: rz * dh };      // nur so weit vor, wie gewollt
   }
 
@@ -185,6 +208,6 @@ export class Plattform {
 // Strahl von a in Richtung r (normiert) bis zur Länge max; gibt die freie Länge zurück. Die Kapsel des Helden zählt nicht.
 export function freieStrecke(welt, a, r, max, ohne) {
   const strahl = new R.Ray({ x: a.x, y: a.y, z: a.z }, { x: r.x, y: r.y, z: r.z });
-  const treffer = welt.castRay(strahl, max, true, undefined, undefined, ohne);
+  const treffer = welt.castRay(strahl, max, true, undefined, OHNE_GEGNER, ohne);
   return treffer ? treffer.timeOfImpact : max;
 }

@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.4';
-import { FussIK } from './fuss_ik.js?v=n0.4';
+import { W } from './werte.js?v=n0.6';
+import { FussIK } from './fuss_ik.js?v=n0.6';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -38,8 +38,8 @@ export class Held {
     ]);
     const extra = await Promise.all(CLIP_DATEIEN.map(p => loader.loadAsync(MODELLE + p).catch(() => null)));
     const innen = koerper.scene;
-    this.clips = new Map(koerper.animations.map(c => [c.name, c]));
-    for (const g of extra) if (g) for (const c of g.animations) this.clips.set(c.name, c);
+    const clips = new Map(koerper.animations.map(c => [c.name, c]));
+    for (const g of extra) if (g) for (const c of g.animations) clips.set(c.name, c);
 
     // Kleidung auf das Skelett des Körpers umbinden, verdeckte Körperbereiche ausblenden
     const knochen = {}, bereiche = {};
@@ -72,13 +72,41 @@ export class Held {
       ziel.add(netz);
       for (const b of netz.userData.verdeckt || []) if (bereiche[b]) bereiche[b].visible = false;
     }
+    return this.aufbauen(innen, clips);
+  }
+
+  // Zweite Figur aus derselben Vorlage (Gegner): Skelett und Kleidung geklont, Clips geteilt, Kleidung nach eigenen Rollenfarben.
+  // Vor dem Anhängen der Waffen aufrufen, sonst wandern die Waffen mit in den Klon.
+  klon(rollen = {}) {
+    const innen = T.SkeletonUtils.clone(this.innen);
+    innen.position.set(0, 0, 0); innen.rotation.set(0, 0, 0); innen.scale.set(1, 1, 1);
+    innen.traverse(o => {
+      if (!o.isMesh) return;
+      const neu = m => {
+        const k = m.clone();
+        const rolle = Object.keys(rollen).find(r => (k.name || '').toLowerCase().includes(r));
+        if (rolle) k.color?.set(rollen[rolle]);
+        return k;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(neu) : neu(o.material);
+    });
+    const k = new Held().aufbauen(innen, this.clips, this.skala);
+    k._fp = this._fp; k._dt = this._dt;    // gemessene Fußphasen und Drehtabellen gelten auch hier
+    return k;
+  }
+
+  aufbauen(innen, clips, skala = null) {
+    this.clips = clips;
     innen.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
 
     // Größe: Kopfknochen auf 1,62 m (Figur etwa 1,78 m), Breite nach W.breite
-    innen.updateMatrixWorld(true);
-    const kopf = innen.getObjectByName('Head');
-    const hy = kopf ? kopf.getWorldPosition(new T.Vector3()).y : 1.62;
-    this.skala = 1.62 / Math.max(0.1, hy);
+    if (skala == null) {
+      innen.updateMatrixWorld(true);
+      const kopf = innen.getObjectByName('Head');
+      const hy = kopf ? kopf.getWorldPosition(new T.Vector3()).y : 1.62;
+      skala = 1.62 / Math.max(0.1, hy);
+    }
+    this.skala = skala;
     this.huelle = new T.Group();       // Position und Blickrichtung
     this.neiger = new T.Group();       // Vorlehnen
     this.huelle.add(this.neiger);
@@ -363,7 +391,8 @@ export class Held {
     const r = g.rueck.u ? klemm(rueck, 0, 1) : 0;
     const vor = (1 - zielStand) * (1 - r);
     const ziele = { stand: zielStand, gehen: vor * (1 - t), laufen: vor * t * (1 - s), rennen: vor * t * s, rueck: (1 - zielStand) * r };
-    const f = Math.min(1, dt * 10);
+    // Die Beine folgen dem Tempo rasch: beim Anhalten steht die Figur, sobald der Körper steht (kein Weiterlaufen auf der Stelle)
+    const f = Math.min(1, dt * 15);
     for (const k of Object.keys(ziele)) this.gewichte[k] += (ziele[k] - this.gewichte[k]) * f;
     this.luftAnteil += ((amBoden ? 0 : 1) - this.luftAnteil) * Math.min(1, dt * (amBoden ? 14 : this.sprung ? 30 : 9));
 

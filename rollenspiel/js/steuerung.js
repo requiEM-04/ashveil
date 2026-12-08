@@ -2,7 +2,7 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (C), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.4';
+import { W } from './werte.js?v=n0.6';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -29,7 +29,7 @@ export class Steuerung {
     this.tempoEcht = 0;
     this.klettern = null;           // Hochziehen an einer Kante: { t, dauer, ziel, weg }
     // Eingriffe von außen (Kampf): Tempo-Faktor, feste Blickrichtung
-    this.mod = { tempo: 1, blick: null };
+    this.mod = { tempo: 1, blick: null, schub: 0 };   // schub: Schritt nach vorn beim Angriff (m/s in Blickrichtung)
     this.fuss = new T.Vector3();
     this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3();
   }
@@ -77,8 +77,11 @@ export class Steuerung {
 
     // Beschleunigen und Bremsen (in der Luft nur ein Teil davon)
     const ziel = wunsch.multiplyScalar(tempo);
+    // Ausfallschritt beim Hieb: zusätzlicher Zug nach vorn, kräftig beschleunigt
+    if (this.mod.schub && this.amBoden) { ziel.x += Math.sin(this.blick) * this.mod.schub; ziel.z += Math.cos(this.blick) * this.mod.schub; }
     const hat = ziel.lengthSq() > 0.0001;
     let a = hat ? W.beschleunigung : W.bremsen;
+    if (this.mod.schub) a = Math.max(a, 60);
     // Umkehren: erst abbremsen (Masse), dann anlaufen
     if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.bremsen);
     if (!this.amBoden) a *= W.luftkontrolle;
@@ -142,7 +145,8 @@ export class Steuerung {
       if (this.vy <= 0) { soll.y = traeger.delta.y - 0.002; minY = traeger.p.y + traeger.halb.y; }
     } else if (schieber) { soll.x += schieber.delta.x; soll.z += schieber.delta.z; }
     const warBoden = this.amBoden;
-    const m = this.kapsel.bewegen(soll, traeger || schieber, minY, dt);
+    // Die tragende Plattform zählt beim Abgleich nicht (ihr Collider steht noch an der alten Stelle); minY hält die Füße oben
+    const m = this.kapsel.bewegen(soll, traeger ? traeger.collider : null, minY, dt);
     this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
     if (this.amBoden) { this.kapsel.bodenfang(true); if (traeger) this.vy = 0; }
@@ -158,7 +162,7 @@ export class Steuerung {
     if (dt > 0) {
       const ex = m.x - (traeger ? traeger.delta.x : 0), ez = m.z - (traeger ? traeger.delta.z : 0);
       const echt = Math.min(Math.hypot(ex, ez) / dt, v2Max(this.v));
-      this.tempoEcht += (echt - this.tempoEcht) * Math.min(1, dt * 14);
+      this.tempoEcht += (echt - this.tempoEcht) * Math.min(1, dt * 24);
     }
     if (!warBoden && this.amBoden) { this.letzterSprung = this.sprungHoechst - this.sprungStart; this.ereignis = 'landung'; this.fallTempo = -(this.vyVorher || 0); }
     this.vyVorher = this.vy;
@@ -172,8 +176,8 @@ export class Steuerung {
     if (zielBlick != null) {
       let d = zielBlick - this.blick;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      // weich, aber mit Höchstgeschwindigkeit, damit schnelle Kehren nicht zucken
-      const max = 14 * dt;
+      // weich, aber mit Höchstgeschwindigkeit, damit schnelle Kehren nicht zucken; aus dem Stand und langsam dreht sie schneller
+      const max = (v2 < 2.5 ? 20 : 14) * dt;
       this.blick += Math.max(-max, Math.min(max, d * Math.min(1, dt * W.drehen)));
     }
     let dd = this.blick - alt; dd = Math.atan2(Math.sin(dd), Math.cos(dd));

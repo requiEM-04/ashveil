@@ -8,7 +8,7 @@ export const STANDARD = {
   beschleunigung: 22,    // m/s² am Boden (etwas Masse beim Anlaufen)
   bremsen: 26,           // m/s² am Boden ohne Eingabe
   luftkontrolle: 0.5,    // Anteil der Beschleunigung in der Luft
-  drehen: 10,            // wie schnell sich die Figur zur Laufrichtung dreht
+  drehen: 12,            // wie schnell sich die Figur zur Laufrichtung dreht
   sprunghoehe: 1.8,      // m bei gehaltener Leertaste
   doppelsprung: 1.5,     // m, zweiter Sprung in der Luft (0 = aus)
   kurzsprung: 0.6,       // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
@@ -28,7 +28,7 @@ export const STANDARD = {
 
 const SCHLUESSEL = 'ashveil.werte';
 // Stand der Standardwerte: ändern sie sich (neuer Sprung), gelten gespeicherte Bewegungswerte nicht mehr, Kamera und Maus bleiben
-const STAND = 2;
+const STAND = 3;
 const BLEIBEN = ['kamAbstand', 'kamHoehe', 'kamSchulter', 'sichtfeld', 'maus', 'mausYUmkehren'];
 export const W = { ...STANDARD };
 try {
