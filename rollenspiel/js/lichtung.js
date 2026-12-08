@@ -4,7 +4,7 @@
 // Bäume und Felsen sind vorerst eigene einfache Formen; die Bäume aus Blender ersetzen sie (gleiche Plätze, gleiche Kollision).
 // Zufällige Wiederkehr-Punkte: spawns (Lichtungen ohne Baum in der Nähe, Blick zur Mitte).
 import * as T from 'drei';
-import { festesNetz, festeSaeule, R } from './physik.js?v=n0.16b';
+import { festesNetz, festeSaeule, R } from './physik.js?v=n0.16c';
 
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Übungsplatz und Kampfplatz';
