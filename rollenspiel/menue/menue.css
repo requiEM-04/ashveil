@@ -9,6 +9,12 @@
 }
 #hauptmenue { position: fixed; inset: 0; z-index: 20; background: #000; font-family: var(--serif); color: var(--text); -webkit-font-smoothing: antialiased; }
 #hauptmenue[hidden] { display: none; }
+/* Ränder fürs Handy: die Streifen tragen die Randfarben der Szene (setzt menue.js), Safari zieht sie in Status- und Werkzeugleiste.
+   Kein Gummiband-Ziehen der Seite. */
+#hauptmenue .kante { position: fixed; left: 0; right: 0; height: 1px; z-index: 3; pointer-events: none; background: transparent; }
+#hauptmenue .kante.oben { top: 0; }
+#hauptmenue .kante.unten { bottom: 0; }
+html:has(#hauptmenue:not([hidden])), html:has(#hauptmenue:not([hidden])) body { overscroll-behavior: none; touch-action: none; }
 #buehne { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
 
 /* Menü: Look der Lore-Landkarte (eckig, weiche Kanten, Kapitälchen, Grün aktiv, Raute als Marke) */
