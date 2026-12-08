@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.4';
-import * as D from './daten.js?v=n0.4';
+import * as G from './glsl.js?v=n0.5';
+import * as D from './daten.js?v=n0.5';
 
 THREE.ColorManagement.enabled = false;
 
@@ -697,14 +697,20 @@ async function start() {
 // der unteren Leiste mit der Farbe fester Elemente am Rand; die zwei Streifen und der Menügrund tragen darum diese Farben.
 const kanten = { oben: document.querySelector('#hauptmenue .kante.oben'), unten: document.querySelector('#hauptmenue .kante.unten'), naechste: 1.2 };
 const themaMeta = document.querySelector('meta[name="theme-color"]');
-function mittelFarbe(px, n) {
+function mittelFarbe(px, n, von = 0) {
   let r = 0, g = 0, b = 0;
-  for (let i = 0; i < n; i++) { r += px[i * 4]; g += px[i * 4 + 1]; b += px[i * 4 + 2]; }
+  for (let i = von; i < von + n; i++) { r += px[i * 4]; g += px[i * 4 + 1]; b += px[i * 4 + 2]; }
   return 'rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ')';
 }
-function kantenSetzen(oben, unten) {
-  if (kanten.oben) kanten.oben.style.background = oben;
-  if (kanten.unten) kanten.unten.style.background = unten;
+// Streifen als Verlauf aus 24 Abschnitten der Bildzeile: so liegt er genau auf dem Bild darunter und zeichnet keinen Strich
+function verlauf(px, n) {
+  const k = 24, teil = Math.max(1, Math.floor(n / k)), stopps = [];
+  for (let i = 0; i < k; i++) stopps.push(mittelFarbe(px, Math.min(teil, n - i * teil), Math.min(i * teil, n - 1)) + ' ' + ((i + 0.5) / k * 100).toFixed(2) + '%');
+  return 'linear-gradient(90deg, ' + stopps.join(', ') + ')';
+}
+function kantenSetzen(oben, unten, obenVerlauf = oben, untenVerlauf = unten) {
+  if (kanten.oben) kanten.oben.style.background = obenVerlauf;
+  if (kanten.unten) kanten.unten.style.background = untenVerlauf;
   const hm = document.getElementById('hauptmenue'); if (hm) hm.style.backgroundColor = unten;
   if (themaMeta) themaMeta.content = oben;
 }
@@ -717,9 +723,9 @@ function kantenLesen(t) {
   const px = kantenPuffer.px;
   try {
     renderer.setRenderTarget(null);
-    gl.readPixels(0, hoehe - 1, breite, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const oben = mittelFarbe(px, breite);
-    gl.readPixels(0, 0, breite, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const unten = mittelFarbe(px, breite);
-    kantenSetzen(oben, unten);
+    gl.readPixels(0, hoehe - 1, breite, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const oben = mittelFarbe(px, breite), ov = verlauf(px, breite);
+    gl.readPixels(0, 0, breite, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const unten = mittelFarbe(px, breite), uv = verlauf(px, breite);
+    kantenSetzen(oben, unten, ov, uv);
   } catch (e) { kanten.naechste = Infinity; }
 }
 // Standbild: Randfarben aus dem Hintergrundbild, so zugeschnitten wie im CSS (cover, hochkant 36 % von links)
@@ -733,7 +739,8 @@ function kantenAusStandbild() {
       const s = Math.max(W / img.width, H / img.height), dw = img.width * s, dh = img.height * s;
       const fx = innerWidth / innerHeight < 0.85 ? 0.36 : 0.5;
       k.drawImage(img, (W - dw) * fx, (H - dh) * 0.5, dw, dh);
-      kantenSetzen(mittelFarbe(k.getImageData(0, 0, W, 1).data, W), mittelFarbe(k.getImageData(0, H - 1, W, 1).data, W));
+      const o = k.getImageData(0, 0, W, 1).data, u = k.getImageData(0, H - 1, W, 1).data;
+      kantenSetzen(mittelFarbe(o, W), mittelFarbe(u, W), verlauf(o, W), verlauf(u, W));
     } catch (e) { /* ohne Randfarben */ }
   };
   img.src = D.HG;
