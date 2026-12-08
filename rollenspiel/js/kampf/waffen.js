@@ -204,21 +204,24 @@ export class Waffen {
   }
 
   // ---------- Treffer ----------
-  treffer(puppe, schaden, { krit = false, punkt = null, richtung = V(0, 0, 1), wucht = 0.5, art = 'hieb' } = {}) {
+  // bild: 'kit' = Treffer der Klassen-Kits (kitTreffer: Feuer ohne Ball und ohne Aufleuchten); reaktion: leicht, schwer, um, keine
+  treffer(puppe, schaden, { krit = false, punkt = null, richtung = V(0, 0, 1), wucht = 0.5, art = 'hieb', bild = null, reaktion = null } = {}) {
     const p = punkt || puppe.rumpf.clone();
     const mk = this.fk.mal(puppe, art);   // Buffs, Marken, Zonen, nächster Treffer
     if (mk.m !== 1) schaden = Math.round(schaden * mk.m);
     krit = krit || mk.krit;
     this.zahlen.zeige(p, schaden, { krit });
-    this.puppen.stoss(puppe, richtung, wucht);
-    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art });
+    const blitz = this.E.art === 'blitz', leuchten = bild === 'kit' ? (blitz ? 0.35 : 0) : 1;
+    this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
+    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten });
     this.beiSchaden?.(puppe, schaden, folge);
     if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN);
     this.fk.nachTreffer(puppe, schaden);
     // Stoff statt Plättchen: Puppe = Leinenstaub + Strohfasern, Gegner = Staub aus der Kleidung
     if (art === 'hieb' || art === 'schuss') this.zauberbild.trefferStoff(p, richtung, (art === 'schuss' ? 0.4 : 0.6) + wucht * 0.6, { puppe: !puppe.art });
+    if (bild === 'kit') { const st = 0.6 + wucht * 0.5 + (krit ? 0.3 : 0); this.zauberbild.kitTreffer({ folgen: () => puppe.rumpf.clone() }, richtung, st, { schwer: reaktion !== 'leicht' }); }
     // Schwarzes Feuer: Tintenstoß aus Ruß und karmesin Funken in Schlagrichtung (Nahkampf und Schüsse; Zauber haben ihr eigenes Bild)
-    if (art === 'hieb' || art === 'schuss') this.zauberbild.treffer(p, richtung, (art === 'schuss' ? 0.5 : 0.6) + wucht * 0.6 + (krit ? 0.3 : 0));
+    else if (art === 'hieb' || art === 'schuss') this.zauberbild.treffer(p, richtung, (art === 'schuss' ? 0.5 : 0.6) + wucht * 0.6 + (krit ? 0.3 : 0));
     this.zaehler = (this.zaehler || 0) + 1;
   }
 

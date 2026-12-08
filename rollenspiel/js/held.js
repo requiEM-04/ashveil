@@ -21,7 +21,7 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v2 (Bereit gesenkt beidhändig, Zielen, Schuss) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v2.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v2.glb', 'clips/treffer_varianten.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen

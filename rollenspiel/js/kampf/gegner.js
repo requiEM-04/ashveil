@@ -151,26 +151,58 @@ export class Gegner {
   // ---------- Treffer am Gegner (von den Waffen über Ziele) ----------
   zug(g, v) { if (!g.tot && g.aktiv) g.zug = (g.zug || V()).add(v); }
   stoss(g, r, wucht) { if (!g.tot) g.stoss.addScaledVector(V(r.x, 0, r.z), wucht * (g.w.standhaft ? 1.6 : 3.4)); }
-  schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5 } = {}) {
+  // Woher der Schlag kommt (richtung = vom Angreifer zum Ziel), in vier Sektoren zu je 90° um den Blick des Gegners
+  seite(g, r) {
+    const fx = Math.sin(g.blick), fz = Math.cos(g.blick), sx = -r.x, sz = -r.z, l = Math.hypot(sx, sz) || 1;
+    const vorn = (fx * sx + fz * sz) / l, rechts = (-fz * sx + fx * sz) / l;   // Figur schaut nach +z, ihre rechte Seite ist −x
+    return vorn > 0.707 ? 'Vorn' : vorn < -0.707 ? 'Hinten' : rechts > 0 ? 'Rechts' : 'Links';
+  }
+  // Clip je Richtung (treffer_varianten.glb), sonst der alte ohne Richtung. Die Wurzel-Spur schiebt die Figur mit.
+  reaktionClip(g, art, seite, o) {
+    const name = g.held.hat(art + '_' + seite) ? art + '_' + seite : art;
+    const dauer = g.held.spiele(name, o) || 0;
+    g.wurzel = g.held.clips.get(name)?.userData?.wurzel ? { clip: name, alt: null } : null;
+    return name === art ? 0 : dauer;
+  }
+  // reaktion (Klassen-Kits): leicht = zuckt und hält Stand, schwer = taumelt, um = wirft um, keine; sonst nach Wucht
+  schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1 } = {}) {
     if (g.tot) return null;
     const echt = Math.min(n, Math.max(0, g.leben));   // Erfahrung nur für Schaden, den das Leben wirklich trägt
     g.leben -= n;
     g.zeigen = Math.max(g.zeigen, 3.5);
-    g.leuchten = 1;
+    g.leuchten = Math.max(g.leuchten, leuchten);
     if (this.phase === 'ruhe') this.phase = 'kampf';
     if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
-    const schwer = wucht >= 0.85 || n >= 30;
-    if (g.zustand === 'betaeubt') { /* betäubt: zuckt weiter, kein Taumeln */ }
-    else if (schwer && !(g.w.standhaft && n < 45)) {
+    const fest = g.w.standhaft && n < 45, seite = this.seite(g, richtung);
+    const schwer = reaktion ? reaktion === 'schwer' || reaktion === 'um' : wucht >= 0.85 || n >= 30;
+    if (g.zustand === 'betaeubt' || reaktion === 'keine') { /* betäubt: zuckt weiter, kein Taumeln */ }
+    else if (reaktion === 'um' && !fest && g.held.hat('Treffer_Umgeworfen')) {
       this.abbrechen(g);
-      g.held.spiele('Treffer_Schwer', { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
-      g.zustand = 'taumeln'; g.t = 0.8;
+      g.held.spiele('Treffer_Umgeworfen', { voll: true, ein: 0.04, aus: 0.3, tempo: 1.15 }); g.wurzel = null;
+      g.zustand = 'taumeln'; g.t = 1.5;
+    } else if (schwer && !fest) {
+      this.abbrechen(g);
+      const d = this.reaktionClip(g, 'Treffer_Schwer', seite, { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
+      g.zustand = 'taumeln'; g.t = d ? Math.min(1.1, Math.max(0.8, d * 0.8)) : 0.8;   // mit Richtung: Taumelschritte ausspielen
     } else if (!g.w.standhaft && !(g.zustand === 'angriff' && g.angriff.t > g.angriff.kontakt - 0.22)) {
       this.abbrechen(g);
-      g.held.spiele('Treffer_Leicht', { voll: true, ein: 0.04, aus: 0.18, tempo: 1.2 });
+      this.reaktionClip(g, 'Treffer_Leicht', seite, { voll: true, ein: 0.04, aus: 0.18, tempo: 1.2 });
       g.zustand = 'taumeln'; g.t = 0.38;
     }
     return { xp: echt };
+  }
+  // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
+  langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
+  // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
+  wurzelSchritt(g) {
+    const W = g.wurzel; if (!W) return null;
+    const ct = g.held.clipZeit(W.clip), w = g.held.clips.get(W.clip)?.userData?.wurzel;
+    if (ct == null || !w?.length) { g.wurzel = null; return null; }
+    const f = Math.max(0, Math.min(w.length - 1, ct * 30)), i = Math.floor(f), j = Math.min(w.length - 1, i + 1), u = f - i;
+    const x = w[i][0] + (w[j][0] - w[i][0]) * u, z = w[i][2] + (w[j][2] - w[i][2]) * u;
+    const alt = W.alt || [x, z]; W.alt = [x, z];
+    const dx = x - alt[0], dz = z - alt[1], c = Math.cos(g.blick), s = Math.sin(g.blick);
+    return { x: dx * c + dz * s, z: -dx * s + dz * c };
   }
   // Betäubung (Dunkle Blitze): steht und zuckt, greift nicht an; der Hauptmann nur halb so lang (Element-Blatt boss)
   betaeuben(g, s, boss = 0.5) {
@@ -188,10 +220,12 @@ export class Gegner {
     g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0;
     g.kapsel.collider.setEnabled(false);
     // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
+    // Tod je Richtung (treffer_varianten.glb): von vorn auf den Rücken, von hinten aufs Gesicht, von rechts nach links
+    const seite = this.seite(g, r), TOD = { Vorn: 'Tod_Rueckwaerts', Hinten: 'Tod_Vorwaerts', Rechts: 'Tod_Links', Links: 'Tod_Rechts' };
     const vorn = Math.sin(g.blick) * r.x + Math.cos(g.blick) * r.z > 0.2;
-    g.held.spiele(vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod', { voll: true, halten: true, ein: 0.06 });
-    this.effekte.blitz(g.rumpf, '#c4303b', 1.6, 0.25);
-    this.effekte.funken(g.rumpf, '#ff6a4a', 16, 5, 0.5);
+    const clip = g.held.hat(TOD[seite]) ? TOD[seite] : vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod';
+    g.held.spiele(clip, { voll: true, halten: true, ein: 0.06 });
+    g.wurzel = g.held.clips.get(clip)?.userData?.wurzel ? { clip, alt: null } : null;
     g.zeigen = 0.6;
   }
 
@@ -228,6 +262,7 @@ export class Gegner {
   }
 
   denken(g, dt, H, heldTot, lebend) {
+    if (g.langsam > 0) { g.langsam -= dt; dt *= g.langsamF ?? 0.5; }   // Fluch: alles am Gegner halb so schnell
     const dx = H.x - g.p.x, dz = H.z - g.p.z, d = Math.hypot(dx, dz);
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
@@ -316,7 +351,8 @@ export class Gegner {
     // Schwerkraft, Rückstoß, Bewegung
     g.vy = g.kapsel.amBoden ? -1 : Math.max(-30, g.vy - 22 * dt);
     g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
-    const zx = g.zug ? g.zug.x : 0, zz = g.zug ? g.zug.z : 0; g.zug = null;
+    const ws = this.wurzelSchritt(g);
+    const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0), zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0); g.zug = null;
     g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
   }
 
@@ -337,6 +373,7 @@ export class Gegner {
   totBild(g, dt) {
     g.t += dt;
     g.v.set(0, 0, 0);
+    const w = this.wurzelSchritt(g); if (w) { g.p.x += w.x; g.p.z += w.z; g.held.huelle.position.x += w.x; g.held.huelle.position.z += w.z; }
     if (g.t > 3.2) g.held.huelle.position.y -= dt * 0.7;      // versinken
     if (g.t > 5) this.schlafen(g);
   }
@@ -367,7 +404,7 @@ export class Gegner {
         else g.held.huelle.position.copy(g.p);
       }
       g.held.huelle.rotation.y = g.blick;
-      g.held.bild(dt, { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
+      g.held.bild(g.langsam > 0 ? dt * (g.langsamF ?? 0.5) : dt, { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
       // Schweif an der Klinge
       if (g.schweif.an) {
         const ws = g.held.waffen.schwert;

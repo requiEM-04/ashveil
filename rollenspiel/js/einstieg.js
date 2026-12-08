@@ -16,7 +16,7 @@ const spiel = () => import('./start.js?v=n0.17');
 const VORAUS = [
   '../../vendor/gpu/drei-gpu.js?v=r187', '../../vendor/gpu/rapier.js?v=0.21.0',
   '../../modelle/schmal/koerper/mann.glb', '../../modelle/schmal/kleidung/mann/wams2_m.glb', '../../modelle/schmal/kleidung/mann/hose2_m.glb', '../../modelle/schmal/kleidung/mann/stiefel2_m.glb', '../../modelle/schmal/kleidung/mann/guertel2_m.glb',
-  '../../modelle/clips/angriffe_clips.glb', '../../modelle/clips/zauber_clips_v2.glb', '../../modelle/clips/fernkampf_clips.glb', '../../modelle/clips/nahkampf_clips.glb', '../../modelle/clips/nahkampf_clips_v2.glb', '../../modelle/clips/nahkampf_varianten.glb', '../../modelle/clips/bewegung_clips_v2.glb', '../../modelle/clips/bewegung_varianten.glb', '../../modelle/clips/buch_schicht.glb', '../../modelle/clips/pistole_clips_v2.glb',
+  '../../modelle/clips/angriffe_clips.glb', '../../modelle/clips/zauber_clips_v2.glb', '../../modelle/clips/fernkampf_clips.glb', '../../modelle/clips/nahkampf_clips.glb', '../../modelle/clips/nahkampf_clips_v2.glb', '../../modelle/clips/nahkampf_varianten.glb', '../../modelle/clips/bewegung_clips_v2.glb', '../../modelle/clips/bewegung_varianten.glb', '../../modelle/clips/buch_schicht.glb', '../../modelle/clips/pistole_clips_v2.glb', '../../modelle/clips/treffer_varianten.glb',
   '../../modelle/waffen/schwert.glb', '../../modelle/waffen/dampfhammer.glb', '../../modelle/waffen/pistole.glb', '../../modelle/waffen/muskete.glb', '../../modelle/waffen/zauberbuch_v2.glb',
   '../../modelle/wald/baum_eiche.glb', '../../modelle/wald/baum_buche.glb', '../../modelle/wald/baum_tanne.glb', '../../modelle/wald/baum_tot.glb', '../../modelle/wald/wald_felsen.glb', '../../modelle/wald/wald_totholz.glb', '../../modelle/wald/wald_boden.glb',
 ];

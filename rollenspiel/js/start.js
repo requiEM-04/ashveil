@@ -112,6 +112,8 @@ async function start() {
   grafik.szene.add(grafik.kamera);
   zauberbild.puls = randPuls(grafik.kamera);
   const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen, zauberbild });
+  // Warnflächen und Bodenformen der Kits folgen dem Gelände (Strahl von oben auf die Welt)
+  zauberbild.bodenHoehe = (x, z, y) => waffen.boden(new T.Vector3(x, y + 3, z), 7)?.y;
   // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element); ohne gespeicherten Helden öffnet sich die Wahl
   const held0 = heldLesen();
   let klasse = held0?.klasse || 'krieger';

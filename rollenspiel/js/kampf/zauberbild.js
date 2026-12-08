@@ -14,6 +14,7 @@ import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN
 import { Blitzfiguren } from './blitzfiguren.js?v=n0.17';
 import { RUECKSCHLAG } from './rueckschlag.js?v=n0.17';
 import { NAHKAMPF } from './nahkampf.js?v=n0.17';
+import { FORMEN } from './formen.js?v=n0.17';
 import { ELEMENTE } from './elemente.js?v=n0.17';
 import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.17';
 
@@ -91,7 +92,7 @@ export class Zauberbild {
     pool('expl', 'explosion', 8, { radius: 1, schritte: 44, palette: 'element', rauchFarbe: E_RAUCH });
     pool('gross', 'explosion', 1, { radius: 1, schritte: 48, palette: 'element', rauchFarbe: E_RAUCH_TIEF });
     pool('saeule', 'flamme', 1, { radius: 0.9, hoehe: 4, tempo: 1.5, palette: 'element', rauchFarbe: E_RAUCH_TIEF, schritte: 48 });
-    pool('flamme', 'flamme', 16, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
+    pool('flamme', 'flamme', 20, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
     pool('brand', 'flamme', 6, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 26 });
     pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
@@ -107,6 +108,7 @@ export class Zauberbild {
     this.truemmer.setzen({ p: tief, leben: 0.01 });
     this._rueckPools(szene);   // Blitz-Ulti Rückschlag: Leitpfade in Held-Zeit
     this._nahPools(szene);     // Nahkampf: Steinsplitter, Risse, Krumen, Fasern
+    this._formPools(szene);    // Klassen-Kits: Vorwarnung (Kontur und Füllung)
     for (const B of [this.blitze, this.blitzeW, this.blitzeK]) B.setzen(tief, v3(0, -479, 0), { leben: 0.01 });
     this.figuren.setzen({ p: tief, dauer: 0.01 });
     this.schweifR.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; this.schweifR.probe(0, tief, tief, false);
@@ -132,6 +134,7 @@ export class Zauberbild {
     this.schweifR.leeren();
     for (const B of [this.blitzeW, this.blitzeK, this.blitzeL]) B.leeren();
     this.figuren.leeren();
+    for (const W of this.warnPool) W.gr.visible = false;
     this.bild(0.02);
   }
 
@@ -796,4 +799,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN);

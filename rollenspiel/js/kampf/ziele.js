@@ -33,7 +33,9 @@ export class Ziele {
     }
     return treffer.sort((a, b) => a.d - b.d);
   }
-  stoss(z, richtung, wucht) { z.gruppe.stoss(z, richtung, wucht); }
+  stoss(z, richtung, wucht, leuchten = 1) { z.gruppe.stoss(z, richtung, wucht, leuchten); }
+  // Verlangsamen (Fluch): nur Gegner, die sich bewegen; faktor auf Lauf und Bewegung
+  langsam(z, dauer, faktor = 0.5) { z.gruppe.langsam?.(z, dauer, faktor); }
   // Zug (Sog): Verschiebung in m für dieses Bild, nur bei beweglichen Zielen
   zug(z, v) { z.gruppe.zug?.(z, v); }
   schaden(z, n, info) { return z.gruppe.schaden?.(z, n, info) ?? null; }

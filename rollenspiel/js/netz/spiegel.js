@@ -9,7 +9,9 @@ const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
 const EFFEKTE = ['blitz', 'funken', 'ring', 'hiebBogen', 'strahl', 'kegel', 'flamme', 'rauch', 'splitter'];
 const GEZEICHNET = ['flamme', 'scheibe', 'rauch', 'ring', 'blitz', 'schlund'];
 const ZAUBERBILD = ['handFeuer', 'geschoss', 'einschlag', 'kette', 'glutring', 'ulti', 'treffer', 'bodenStoss',
-  'blitz', 'figur', 'funke', 'blitzTreffer', 'ueberladung', 'betaeubt', 'ladung', 'kugelblitz', 'kugelEnde', 'gabelAst', 'sprungLaden', 'sprung', 'sprungEntladung', 'blitzEinschlag', 'bodenSchlag', 'luftSchlag', 'trefferStoff'];
+  'blitz', 'figur', 'funke', 'blitzTreffer', 'ueberladung', 'betaeubt', 'ladung', 'kugelblitz', 'kugelEnde', 'gabelAst', 'sprungLaden', 'sprung', 'sprungEntladung', 'blitzEinschlag', 'bodenSchlag', 'luftSchlag', 'trefferStoff',
+  'warnung', 'kitTreffer', 'elementPrall', 'elementGeschoss', 'elementWelle', 'elementStrahl', 'elementZone', 'elementAura', 'elementSchild', 'elementSammeln',
+  'kitMuendung', 'durchschuss', 'heilFunken', 'lebenFluss', 'befehl', 'einstroemen', 'geist', 'fluchMal', 'huelle', 'wutAusbruch'];
 
 // Werte für die Leitung: Vektoren als {v:[x,y,z]}, folgen-Funktionen als {f:id}, Funktionen sonst weg
 function packen(x, folge) {
