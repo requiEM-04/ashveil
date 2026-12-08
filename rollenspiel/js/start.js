@@ -317,6 +317,7 @@ async function start() {
         else wiederkehrPunkt();
       }
       if (eingabe.neu('F3')) pruef.umschalten();
+      if (eingabe.neu('F4')) waffen.zonenZeigen = !waffen.zonenZeigen;   // Prüfhilfe: Trefferzonen der Hiebe
     }
     for (const pl of plattformen) { pl.pAlt = pl.p; pl.bild(dt); }   // bild() legt eine neue Lage an, die alte bleibt für die Grafik
     // Gefallen: keine Eingabe, nach 3,5 s am Rand des Kampfplatzes weiter

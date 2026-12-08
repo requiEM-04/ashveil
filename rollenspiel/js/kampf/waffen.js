@@ -419,6 +419,20 @@ export class Waffen {
     this.ladung = 0;
   }
 
+  // Prüfhilfe (F4): Trefferzone des Hiebs am Kontakt als Linien am Boden, 0,5 s. Bogen: Reichweite und halber Winkel
+  // wie imBogen (+0,3 m Spiel), Wuchtschlag: Kreis vor der Figur
+  zoneZeigen(fuss, blick, reichweite, halb, flaeche) {
+    const y = fuss.y + 0.06, linie = (a, b) => this.effekte.strahl(a, b, '#58e0ff', 0.05, 0.5, false);
+    if (flaeche) {
+      const m = V(fuss.x + Math.sin(blick) * 1.3, y, fuss.z + Math.cos(blick) * 1.3), r = flaeche + 0.5;
+      for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, b = (i + 1) / 24 * Math.PI * 2; linie(V(m.x + Math.sin(a) * r, y, m.z + Math.cos(a) * r), V(m.x + Math.sin(b) * r, y, m.z + Math.cos(b) * r)); }
+      return;
+    }
+    const r = reichweite + 0.3, c = V(fuss.x, y, fuss.z), pkt = w => V(fuss.x + Math.sin(blick + w) * r, y, fuss.z + Math.cos(blick + w) * r);
+    linie(c, pkt(-halb)); linie(c, pkt(halb));
+    for (let i = 0; i < 10; i++) linie(pkt(-halb + 2 * halb * i / 10), pkt(-halb + 2 * halb * (i + 1) / 10));
+  }
+
   // Effekt-Töne aus Dateien (Sound-Paket), sonst der alte Synth-Ton aus klang.js
   tonWusch(w) {
     const schwer = w.name === 'hammer';
@@ -451,6 +465,7 @@ export class Waffen {
     } else {
       getroffen = this.puppen.imBogen(s.fuss, s.blick, an.reichweite, an.bogen).slice(0, 1).map(z => z.puppe);
     }
+    if (this.zonenZeigen) this.zoneZeigen(s.fuss, s.blick, flaeche ? null : an.reichweite, flaeche ? an.bogen : an.bogen, flaeche);
     // nicht durch Wände: Sichtlinie von der Brust zum Rumpf des Ziels (nur Welt)
     const brust = V(s.fuss.x, s.fuss.y + 1.3, s.fuss.z);
     getroffen = getroffen.filter(p => { const d = p.rumpf.clone().sub(brust), l = d.length(); return l < 0.3 || !this.strahl(brust, d.divideScalar(l), Math.max(0, l - 0.25), true); });
