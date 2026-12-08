@@ -1,7 +1,7 @@
 // Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (gewürfelt, bleibt).
 // Eigenes Menü im Stil des Hauptmenüs. Gespeichert in localStorage ashveil.held = { klasse, waffe, element }.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.28';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.28';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.29';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.29';
 
 const SCHLUESSEL = 'ashveil.held';
 const WAFFEN_TEXT = {

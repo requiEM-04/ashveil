@@ -3,12 +3,39 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.28';
+import { BLUT } from './formen.js?v=n0.29';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const GOLD = '#e2b85a';
+
+// Linke Maus je Klasse (Klassen-Kits: Links tippen, Links halten). Heiler und Hexer tragen das Buch wie der Magier, greifen aber
+// eigen an; der Magier behält Feuerkugel und Feuerball aus dem Element-Blatt. Namen und Zahlen sind Vorschläge.
+// Nahkampf je Klasse: Schurke vier schnelle Hiebe, Berserker (Hammer) Hieb 1 und 2 im Wechsel; Halten: Ausfall bzw. Wuchtschlag.
+// Anführer: nach dem dritten Hieb ein Befehl (Puls durch den Körper, 2 s × 1,1 Schaden).
+export const HALTEN_KLASSE = {
+  ausfall: { titel: 'Ausfall', weite: 3.9, dauer: 0.16, schaden: 14, wucht: 1.0 },
+  wucht: { titel: 'Wuchtschlag', weite: 6.5, schaden: 18 },
+  befehl: { dauer: 2, mal: 1.1 },
+};
+export const LINKS = {
+  heiler: {
+    tippen: { titel: 'Lichtsplitter', schaden: 9, heil: 3, abkling: 0.42 },
+    halten: { titel: 'Heilstrahl', dauer: 2, takt: 0.35, schaden: 4, heil: 2.5, weite: 18 },
+    hinweis: 'Linke Maus: Lichtsplitter, heilt dich ein wenig · halten: Heilstrahl, jeder Treffer heilt',
+  },
+  hexer: {
+    tippen: { titel: 'Blutnadeln', n: 4, schaden: 3, heil: 0.8, abkling: 0.5 },
+    halten: { titel: 'Fluchkugel', laden: 1.2, takt: 0.3, kosten: 2, r: 2.4, schaden: [8, 22], fluch: 3 },
+    hinweis: 'Linke Maus: vier Blutnadeln, holen Blut zurück · halten: Fluchkugel, Laden kostet Blut, verflucht im Kreis',
+  },
+};
+const HINWEIS_NAH = {
+  schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: Ausfall, Stich 4 m nach vorn' },
+  berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Wuchtschlag, Linie 6,5 m nach vorn' },
+  anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Schlag von oben' },
+};
 
 export const KLASSEN = {
   krieger: { titel: 'Krieger', farbe: '#c4303b', rolle: 'Hält stand, stößt vor', waffen: ['schwert', 'hammer'], kit: ['sturmschritt', 'schildwall', 'herausfordern'], ulti: 'unbeugsam',
@@ -105,6 +132,7 @@ export class Faehigkeiten {
     let m = 1, krit = false;
     if (this.buff.segen > 0) m *= 1.25;
     if (this.buff.raserei > 0) m *= 1.15;
+    if (this.buff.befehl > 0) m *= HALTEN_KLASSE.befehl.mal;
     if (this.imBanner()) m *= 1.4;
     if (this.buff.schatten > 0 && art !== 'dot') { m *= 1.5; krit = true; }
     const mk = this.marken.get(ziel), jetzt = this.w.weltZeit;
@@ -172,6 +200,7 @@ export class Faehigkeiten {
   // ---------- Je Schritt ----------
   // gibt true zurück, solange eine Fähigkeit oder die Ulti die Waffe sperrt
   bild(dt, e) {
+    this.e = e;
     const w = this.w, dW = w.gefroren ? 0 : dt;
     for (const k of ['q', 'e', 'r']) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (this.sichtbarAb > 0 && (this.sichtbarAb -= dt) <= 0 && !this.verborgen) w.held.huelle.visible = true;
@@ -624,6 +653,134 @@ export class Faehigkeiten {
     if (this.buff.schatten > 0) this.zb.elementAura(this.brustF(), 0.2, 0.6, { n: 1 });
   }
   buffEnde(b) { if (b === 'verborgen') this.verbergenEnde(); if (b === 'schutzwort') this.huelle = 0; }
+
+  // ---------- Linke Maus je Klasse ----------
+  linksArt() { const k = this.w.klasse; return this.w.waffe?.name === 'buch' && LINKS[k] ? k : null; }
+  linksHinweis(x) { const k = this.w.klasse; return x.name === 'buch' && LINKS[k] ? LINKS[k].hinweis : HINWEIS_NAH[k]?.[x.name] || null; }
+  // Hiebfolge je Klasse (sonst die der Waffe aus waffen.js)
+  hiebe(w, alle) {
+    const k = this.w.klasse;
+    this._hiebe ??= {};
+    const schluessel = k + w.name;
+    if (this._hiebe[schluessel] !== undefined) return this._hiebe[schluessel];
+    const A = alle[w.name] || [];
+    const umbau = (schritte, tempo, schaden) => schritte.map(sch => sch.map(d => ({ ...d, tempo: d.tempo * tempo, kontakte: d.kontakte.map(kt => ({ ...kt, schaden: Math.round(kt.schaden * schaden) })) })));
+    let liste = null;
+    if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.35, 0.7);
+    if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
+    return (this._hiebe[schluessel] = liste);
+  }
+  haltenArt(w) { const k = this.w.klasse; return k === 'schurke' && w.name === 'schwert' ? 'ausfall' : k === 'berserker' && w.name === 'hammer' ? 'wucht' : null; }
+  halten(w) {
+    const art = this.haltenArt(w), n = { id: art, t: 0, dauer: 0.3 };
+    this.nun = n;
+    if (art === 'ausfall') return this.dashTreffer(n, HALTEN_KLASSE.ausfall);
+    // Wuchtschlag: Hammer von oben, eine Linie aus dem Element bricht 6,5 m nach vorn (taumeln, nicht umwerfen)
+    const d = HALTEN_KLASSE.wucht, ww = this.w, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
+    n.blick = blick; n.tempo = 0.2;
+    const c = this.clip('boden', { tempo: 1.2 });
+    const treff = (c.name === 'Hammer_Hieb3' ? 25 / 30 : 35 / 30) / 1.2;
+    n.dauer = treff + 0.3;
+    const L = Math.max(1, Math.min(d.weite, ww.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.4)));
+    this.warte(n, Math.max(0, treff - 0.2), () => this.zb.warnung('kegel', { m: p.clone().addScaledVector(dir, 0.6), richtung: blick, halb: 0.16, r: L, vor: 0.2, wirkt: 0.6 }));
+    ww.spaeter(treff, () => {
+      const m = this.aufBoden(p.clone().addScaledVector(dir, 0.6));
+      this.zb.bodenSchlag(m, { st: 1.1, r: 1.4 });
+      this.zb.ton('druck', {}, m); ww.effekte.wucht?.({ wackeln: 6 });
+      this.zb.elementWelle(m, blick, 0.16, L, 1.1, { tempo: 15 });
+      this.welleTreffer(m, blick, 0.16, L, 15, (t, r) => this.hieb(t, d.schaden, { wucht: 1.1, richtung: r, reaktion: 'schwer' }), { schmal: 0.8 });
+    });
+  }
+  // Nach jedem Kontakt eines Hiebs: der Anführer gibt nach dem dritten einen Befehl
+  nachKontakt(w, an) {
+    if (this.w.klasse !== 'anfuehrer' || an.folge !== 2) return;
+    this.zb.befehl(this.heldF(), 0.8);
+    this.buff.befehl = HALTEN_KLASSE.befehl.dauer;
+  }
+  linksAbkling() { return LINKS[this.linksArt()]?.tippen.abkling ?? 0.4; }
+  linksTippen() {
+    const art = this.linksArt(), L = LINKS[art].tippen, w = this.w;
+    const n = { id: 'links', t: 0, dauer: art === 'hexer' ? 0.42 : 0.32, blick: this.blick(), tempo: 0.75 };
+    this.nun = n;
+    this.clip('zauber', { tempo: 1.35 });
+    const fk = this.fadenkreuz(30), t = fk.ziel && this.sicht(this.hand(), fk.ziel) ? fk.ziel : null, b = t ? t.rumpf.clone() : fk.punkt.clone();
+    let i = 0;
+    const anzahl = art === 'hexer' ? L.n : 1;
+    n.schritt = n2 => {
+      n2.blick = this.blick();
+      while (i < anzahl && n2.t >= 0.08 + i * 0.07) {
+        i++;
+        const ziel = t && !t.tot ? t.rumpf.clone().add(V((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.3, 0)) : b.clone();
+        const flug = art === 'hexer' ? this.zb.elementGeschoss(this.hand(), ziel, 44, 0.45, { nadel: true }) : this.zb.elementGeschoss(this.hand(), ziel, 34, 0.7);
+        if (!t) continue;
+        w.spaeter(flug, () => {
+          if (t.tot) return;
+          this.hieb(t, L.schaden, { art: 'zauber', wucht: art === 'hexer' ? 0.2 : 0.3, reaktion: 'leicht', stopp: art !== 'hexer' });
+          this.heilen(L.heil, false);
+          this.zb.lebenFluss(t.rumpf.clone(), this.brustF(), art === 'hexer' ? BLUT : undefined, art === 'hexer' ? 2 : 5);
+        });
+      }
+    };
+  }
+  linksHalten() {
+    const art = this.linksArt(), L = LINKS[art].halten, w = this.w, h = w.held;
+    const n = { id: 'linksHalten', t: 0, dauer: 9, blick: this.blick(), tempo: 0.35 };
+    this.nun = n;
+    if (h.hat('Zauber_Feuerball_Start')) { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.08, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
+    const haelt = () => !!this.e?.taste('Maus0');
+    const ende = () => { if (!n.aus) { n.aus = true; n.dauer = n.t + 0.25; h.halte(w.waffe.haltung.name, w.waffe.haltung); } };
+    if (art === 'heiler') {
+      // Heilstrahl: folgt dem Fadenkreuz, trifft alle auf der Linie im Takt, jeder Treffer heilt (Altgold fließt zurück)
+      const endP = V(), getroffen = new Map(), strahlB = { folgen: () => endP.clone() };
+      const zielEnde = () => { const a = this.hand(), fk = this.fadenkreuz(L.weite), r = fk.punkt.clone().sub(a).normalize(), wand = w.strahl(a, r, L.weite, true); return a.clone().addScaledVector(r, wand ? wand.t : L.weite); };
+      endP.copy(zielEnde());
+      this.zb.elementStrahl(this.handF(), strahlB, L.dauer, 0.75, { held: true });
+      n.schritt = n2 => {
+        n2.blick = this.blick();
+        if (n2.aus) return;
+        if (!haelt() || n2.t >= L.dauer) { strahlB.weg = true; return ende(); }
+        endP.copy(zielEnde());
+        const a = this.hand(), r = endP.clone().sub(a), lang = r.length(); r.normalize();
+        for (const t of w.puppen.liste) {
+          if (t.tot) continue;
+          const q = t.rumpf.clone().sub(a), s2 = q.dot(r);
+          if (s2 > 0 && s2 < lang + 0.4 && q.clone().addScaledVector(r, -s2).length() < 0.6 + (t.radius ?? 0.3) * 0.5 && (w.weltZeit - (getroffen.get(t) ?? -9)) > L.takt) {
+            getroffen.set(t, w.weltZeit);
+            this.hieb(t, L.schaden, { art: 'zauber', wucht: 0.2, richtung: V(r.x, 0, r.z).normalize(), reaktion: 'leicht', stopp: false });
+            this.heilen(L.heil, false);
+            this.zb.lebenFluss(t.rumpf.clone(), this.brustF(), undefined, 3);
+          }
+        }
+      };
+    } else {
+      // Fluchkugel: wächst vor der Hand, das Laden kostet Blut; loslassen (oder voll + 0,4 s) wirft sie, am Ziel Prall,
+      // Kreis mit Vorwarnung, Schaden nach Ladung, alle darin verflucht und halb so schnell
+      const kugel = { weg: false, folgen: () => this.hand().addScaledVector(this.vorne(), 0.35) };
+      this.zb.elementSammeln(kugel, L.laden + 0.5, 1.0, { farbe: BLUT });
+      let kost = L.takt;
+      n.schritt = n2 => {
+        n2.blick = this.blick();
+        if (n2.los) return;
+        const l = Math.min(1, n2.t / L.laden);
+        while (kost <= Math.min(n2.t, L.laden)) { this.kosten(L.kosten); kost += L.takt; }
+        if (haelt() && n2.t < L.laden + 0.4) return;
+        n2.los = true; kugel.weg = true; ende();
+        this.clip('zauber', { tempo: 1.3 });
+        const a = this.hand(), fk = this.fadenkreuz(30), b = fk.ziel && this.sicht(a, fk.ziel) ? fk.ziel.rumpf.clone() : fk.punkt.clone();
+        const flug = this.zb.elementGeschoss(a, b, 26, 0.8 + 0.6 * l);
+        const m = this.aufBoden(b);
+        this.zb.warnung('kreis', { m, r: L.r, vor: Math.min(0.2, flug), wirkt: 0.5 });
+        w.spaeter(flug, () => {
+          this.zb.elementPrall(b, b.clone().sub(a).normalize(), 1 + l);
+          for (const t of this.ziele(m, L.r)) {
+            this.hieb(t, Math.round(L.schaden[0] + (L.schaden[1] - L.schaden[0]) * l), { art: 'zauber', wucht: 0.5 + 0.4 * l, richtung: V(t.p.x - m.x, 0, t.p.z - m.z).normalize() });
+            this.marke(t, 'fluch', L.fluch); w.puppen.langsam?.(t, L.fluch, 0.5);
+            this.zb.fluchMal(this.zielF(t), L.fluch);
+          }
+        });
+      };
+    }
+  }
 
   // ---------- Ulti der Klassen ----------
   ultiTitel() { const W = ULTI_WIRKUNG[this.K?.ulti], F = ULTI_FORM[this.w.waffe.name]; return W ? W.titel + ' · ' + (F?.titel || '') : ''; }

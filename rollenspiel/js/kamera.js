@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.28';
-import { freieStrecke } from './physik.js?v=n0.28';
-import { RUHE } from './ruhe.js?v=n0.28';
+import { W } from './werte.js?v=n0.29';
+import { freieStrecke } from './physik.js?v=n0.29';
+import { RUHE } from './ruhe.js?v=n0.29';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {

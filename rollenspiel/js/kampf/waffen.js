@@ -2,12 +2,12 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.28';
-import * as klang from '../../../js/klang.js?v=n0.28';
-import { Zeitvertrag } from './zeit.js?v=n0.28';
-import * as toene from './toene_datei.js?v=n0.28';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.28';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.28';
+import { R } from '../physik.js?v=n0.29';
+import * as klang from '../../../js/klang.js?v=n0.29';
+import { Zeitvertrag } from './zeit.js?v=n0.29';
+import * as toene from './toene_datei.js?v=n0.29';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.29';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.29';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -345,17 +345,20 @@ export class Waffen {
         k.erledigt = true;
         if (spitze) for (const d of [V(0.12, 0, 0), V(0, 0.12, 0), V(0, 0, 0.12)]) this.effekte.strahl(spitze.clone().sub(d), spitze.clone().add(d), '#ff3b2f', 0.035, 0.9, false);
         this.nahTreffer(w, an, k);
+        this.fk.nachKontakt?.(w, an);
       }
       if (an.t >= an.ende - 0.02) {
         this.angriff = null; this.schweif.an = false;
         if (an.gross) this.groesse(w, 1, 0.3);
-        const liste = ANGRIFFE[w.name] || [];
+        const liste = this.hiebListe(w);
         if (an.folge != null && this.puffer > 0 && an.folge + 1 < liste.length) { this.puffer = 0; this.hieb(w, an.folge + 1); return; }
         if (an.zurueck) h.spiele(an.zurueck, { tempo: 1.15, ein: 0.05, aus: 0.25 });
         this.puffer = 0;
       }
       return;
     }
+    // Klassen mit eigenem Halten (Schurke: Ausfall, Berserker mit Hammer: Wuchtschlag)
+    if (this.druck != null && links && this.druck >= HALTEN && this.fk.haltenArt?.(w)) { this.druck = null; this.fk.halten(w); return; }
     if (this.druck != null && links && this.druck >= HALTEN && LADEN[w.name]) {
       this.ausholen(LADEN[w.name], HALTEN);
       this.druck = null;
@@ -364,13 +367,15 @@ export class Waffen {
     if (losgelassen && this.druck != null && this.druck < HALTEN) this.hieb(w, 0);
   }
 
+  // Hiebfolge: je Klasse (klassen.js hiebe) oder die der Waffe
+  hiebListe(w) { return this.fk.hiebe?.(w, ANGRIFFE) || ANGRIFFE[w.name] || []; }
   hieb(w, i) {
     const def = this.variante(w, i); if (!def) return;
     this.nahStart(def, { lauf: 0.55, folge: i, ein: i ? 0.06 : 0.1 });
   }
   // Zufällige Variante für Schritt i, nicht dieselbe wie beim letzten Mal (nur Clips, die der Held hat)
   variante(w, i) {
-    const alle = (ANGRIFFE[w.name]?.[i] || []).filter(d => this.held.hat(d.clip));
+    const alle = (this.hiebListe(w)[i] || []).filter(d => this.held.hat(d.clip));
     if (!alle.length) return null;
     this.zuletzt ??= {};
     const wahl = alle.length > 1 ? alle.filter(d => d.clip !== this.zuletzt[w.name + i]) : alle;
@@ -718,6 +723,12 @@ export class Waffen {
       h.halte(w.ziel, { schleife: true, voll: true, ein: 0.1 });
     } else h.halte(w.haltung.name, w.haltung);
     if (this.druck == null || this.abklingen > 0) return;
+    // Heiler und Hexer: eigene linke Maus (klassen.js LINKS), der Magier behält Feuerkugel und Feuerball
+    if (this.fk.linksArt?.()) {
+      if (links && this.druck >= HALTEN) { this.druck = null; this.fk.linksHalten(); }
+      else if (losgelassen && this.druck < HALTEN) { this.fk.linksTippen(); this.abklingen = this.fk.linksAbkling(); }
+      return;
+    }
     if (links && this.druck >= HALTEN) {
       h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.06, aus: 0.15 });
       h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 });
@@ -1272,7 +1283,7 @@ export class Waffen {
     const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, Z = this.E.zauber;
     return {
       klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung, platz: false,
-      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: (B && x.hinweisBlitz) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       // Namen der Fähigkeiten sind Vorschläge
       // Magier: Q, E und F aus dem Element, R von der Klasse; alle anderen ganz aus klassen.js
       faehig: this.fk.magier ? [
