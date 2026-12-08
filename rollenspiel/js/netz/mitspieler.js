@@ -3,8 +3,8 @@
 // Lage kommt 20-mal pro Sekunde über das Netz und wird 0,1 s versetzt weich gezeigt. Clips und Effekte kommen als Ereignisse.
 // Treffer auf ihn rechnet hier niemand aus: Der Schaden geht an seinen Browser, dort zieht er ihn selbst ab.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.21';
-import { AKTIV } from '../kampf/elemente.js?v=n0.21';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.22';
+import { AKTIV } from '../kampf/elemente.js?v=n0.22';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));

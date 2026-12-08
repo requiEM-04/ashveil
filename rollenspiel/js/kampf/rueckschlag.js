@@ -8,7 +8,7 @@
 //   elementSetzen: blitzeL in die Liste der Blitz-Pools aufnehmen (kern/huelle/mitte), bereit(): this.blitzeL.leeren().
 // Nur Helfer mit _ : sie werden aus ulti() aufgerufen, ulti() wird als Ganzes gespiegelt.
 import * as T from 'drei';
-import { Blitze, zuf, zw } from './teilchen.js?v=n0.21';
+import { Blitze, zuf, zw } from './teilchen.js?v=n0.22';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + zw(-0.22, 0.22));
@@ -58,7 +58,8 @@ export const RUECKSCHLAG = {
   _rueckschlag(f, k, st = 1) {
     const oben = v3(f.x + zw(-1.2, 1.2), f.y + 24, f.z + zw(-1.2, 1.2));
     this.blitzeW.setzen(f.clone().setY(f.y + 0.05), oben, { breite: 3.4 * st, leben: 0.34 + 0.12 * st, neu: st >= 1 ? [0, 0.05, 0.11] : [0], wild: 0.1 });
-    this.blitzLicht(f.clone().setY(f.y + 3.5), this.element.lichtHell, 320 * st, 3, 18);
+    // Review 3.3: Licht klein, damit der Boden nicht violett flutet; die Kontur des Ziels leuchtet über den Treffer (gegner.leuchten)
+    this.blitzLicht(f.clone().setY(f.y + 2.0), this.element.lichtHell, 40 * st, 3, 6);
     if (st >= 1 && k) for (let i = 0; i < 4; i++) this._bogen(koerperPunkt(k), koerperPunkt(k), { leben: 0.3, breite: 0.4, neu: [0, 0.1] });
     this._funkenB(f.clone().setY(f.y + 0.15), Math.round(40 * st), { unten: 0.1, v1: 10 });
   },
@@ -73,9 +74,9 @@ export const RUECKSCHLAG = {
       this._figur(P.ziel, 1.4, { glut: 1.6, glutDauer: 1.4 });
     }
     this._figur(fuss, 2.4, { glut: 1.8, glutDauer: 1.8 });
-    nach.forEach((t, i) => this.bei(t, () => { const st = i ? 0.4 : 0.6; for (const P of L) this._rueckschlag(P.ziel, null, st); this.nachbild?.blitz(0.5 * st); this.ton('blitz', { saat: 6, gain: 0.5 * st }, fuss); }));
-    this.nachbild?.blitz(1);
-    this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, Math.exp(-e.t * 8)); if (e.t > 0.6) return false; });
+    nach.forEach((t, i) => this.bei(t, () => { const st = i ? 0.4 : 0.6; for (const P of L) this._rueckschlag(P.ziel, null, st); this.nachbild?.blitz(0.12 * st); this.ton('blitz', { saat: 6, gain: 0.5 * st }, fuss); }));
+    this.nachbild?.blitz(0.15);
+    this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.35 * Math.exp(-e.t * 8)); if (e.t > 0.6) return false; });
     this.ton('blitz', { saat: 7 }, fuss); this.ton('druck', {}, fuss);
     this.bei(0.35, () => { this.ton('aufriss', {}, fuss); this.ton('rumpeln', { dauer: 3.2, gain: 1 }, fuss); this.wackeln(8, fuss); });
   },

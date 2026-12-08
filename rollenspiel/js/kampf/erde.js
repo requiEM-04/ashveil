@@ -3,14 +3,16 @@
 // Stein mit flachen Bruchflächen und anhaftender nasser Erde, keine grauen Wolken: Staub ist erdbraun und schwer.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.21';
-import { zuf, zw } from './teilchen.js?v=n0.21';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.22';
+import { zuf, zw } from './teilchen.js?v=n0.22';
 const { mergeVertices } = T;   // drei-gpu.js exportiert mergeVertices
-const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry } = T.TSL;
+const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry, normalView, positionViewDirection, dot } = T.TSL;
 
 export const ERDE = {
   stein: uniform(new T.Color('#3a332b')), steinDunkel: uniform(new T.Color('#16120e')), erde: uniform(new T.Color('#2a1d12')),
   krume: uniform(new T.Color('#5a4632')), spalt: uniform(new T.Color('#050302')), nass: uniform(0.55),
+  // Review 3.3 (nachts lesbar): Bruchkanten fangen kaltes Mondlicht; kaltSt = Stärke bei voller Nacht, folgt UMGEBUNG (Tag 0)
+  kalt: uniform(new T.Color('#a8c4e0')), kaltSt: uniform(0.22),
 };
 export function erdeFarben(o = {}) { for (const k of ['stein', 'steinDunkel', 'erde', 'krume', 'spalt']) if (o[k]) ERDE[k].value.set(o[k]); if (o.nass !== undefined) ERDE.nass.value = o.nass; }
 
@@ -137,6 +139,9 @@ function felsMaterial(o = {}) {
   m.colorNode = farbe.mul(float(1).sub(ritze));
   m.roughnessNode = mix(0.92, mix(0.92, 0.38, ERDE.nass), erdeMaske.mul(0.8).add(ritze.mul(0.4)));
   m.envMapIntensity = 0.6;
+  const rand = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 2.5);
+  const nacht = clamp(float(1).sub(UMGEBUNG).div(0.7), 0, 1);
+  m.emissiveNode = vec3(ERDE.kalt).mul(rand.mul(0.8).add(smoothstep(0.55, 0.95, b).mul(0.12))).mul(ERDE.kaltSt.mul(nacht)).mul(float(1).sub(erdeMaske.mul(0.7)));
   return m;
 }
 
