@@ -9,13 +9,13 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.15b';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, zuf, zw } from './teilchen.js?v=n0.15b';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.15b';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.15b';
-import { NAHKAMPF } from './nahkampf.js?v=n0.15b';
-import { ELEMENTE } from './elemente.js?v=n0.15b';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.15b';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.16b';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, zuf, zw } from './teilchen.js?v=n0.16b';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.16b';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.16b';
+import { NAHKAMPF } from './nahkampf.js?v=n0.16b';
+import { ELEMENTE } from './elemente.js?v=n0.16b';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.16b';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
