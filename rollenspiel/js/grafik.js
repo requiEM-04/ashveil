@@ -33,8 +33,9 @@ export class Grafik {
     this.szene.fog = new T.Fog('#cdd6de', 90, 320);
     this.kamera = new T.PerspectiveCamera(64, 1, 0.05, 600);
 
-    // Helles Arbeitslicht: Himmel von oben, Sonne schräg für klare Schatten
-    this.szene.add(new T.HemisphereLight('#eef3f8', '#8d8c86', 1.35));
+    // Helles Arbeitslicht: Himmel von oben, Sonne schräg für klare Schatten (Tageszeit ändert Farben und Richtung)
+    this.himmel = new T.HemisphereLight('#eef3f8', '#8d8c86', 1.35);
+    this.szene.add(this.himmel);
     this.sonne = new T.DirectionalLight('#fff4e4', 2.6);
     this.sonne.castShadow = true;
     const sk = this.sonne.shadow.camera;

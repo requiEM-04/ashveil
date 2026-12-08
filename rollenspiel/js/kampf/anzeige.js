@@ -87,8 +87,15 @@ export class Kampfanzeige {
       this.wahl = stand.wahl; this.klasse = stand.klasse;
       this.felder.forEach((f, i) => { f.hidden = i >= stand.waffen.length; });
       stand.waffen.forEach((w, i) => { this.felder[i].querySelector('span').textContent = w.titel; this.felder[i].classList.toggle('an', i === stand.wahl); });
-      this.hinweis.textContent = stand.waffen[stand.wahl]?.hinweis || '';
+      this.platz = null;
+    }
+    // Schlund setzen: Hinweis tauscht, der Ulti-Kreis zeigt, dass er wartet
+    if (!!stand.platz !== this.platz) {
+      this.platz = !!stand.platz;
+      this.hinweis.textContent = this.platz ? 'Schlund setzen: linke Maus oder F · rechte Maus: abbrechen' : stand.waffen[stand.wahl]?.hinweis || '';
+      this.hinweis.classList.toggle('setzen', this.platz);
       this.hinweis.classList.remove('neu'); void this.hinweis.offsetWidth; this.hinweis.classList.add('neu');
+      this.kreise.f.classList.toggle('setzt', this.platz);
     }
     // Fähigkeiten: Abklingzeit als dunkler Kreisausschnitt mit Sekunden, die Ulti füllt ihren Rand
     this.faehig.classList.toggle('an', !!stand.faehig);

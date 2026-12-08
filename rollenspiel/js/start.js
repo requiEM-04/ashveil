@@ -1,27 +1,28 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.7';
-import { physikStart, Kapsel } from './physik.js?v=n0.7';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.7';
-import { Eingabe } from './eingabe.js?v=n0.7';
-import { Verfolger } from './kamera.js?v=n0.7';
-import { Held } from './held.js?v=n0.7';
-import { Steuerung } from './steuerung.js?v=n0.7';
-import { Pruefstand } from './pruefstand.js?v=n0.7';
-import { Regler } from './regler.js?v=n0.7';
-import { W } from './werte.js?v=n0.7';
-import { Staub } from './staub.js?v=n0.7';
-import { Parkour } from './parkour.js?v=n0.7';
-import { Effekte } from './kampf/effekte.js?v=n0.7';
-import { Puppen } from './kampf/puppen.js?v=n0.7';
-import { Zahlen } from './kampf/zahlen.js?v=n0.7';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.7';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.7';
-import { Gegner } from './kampf/gegner.js?v=n0.7';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.7';
-import { Ziele } from './kampf/ziele.js?v=n0.7';
-import { Zustand } from './kampf/zustand.js?v=n0.7';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.8';
+import { physikStart, Kapsel } from './physik.js?v=n0.8';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.8';
+import { Eingabe } from './eingabe.js?v=n0.8';
+import { Verfolger } from './kamera.js?v=n0.8';
+import { Held } from './held.js?v=n0.8';
+import { Steuerung } from './steuerung.js?v=n0.8';
+import { Pruefstand } from './pruefstand.js?v=n0.8';
+import { Regler } from './regler.js?v=n0.8';
+import { W } from './werte.js?v=n0.8';
+import { Staub } from './staub.js?v=n0.8';
+import { Parkour } from './parkour.js?v=n0.8';
+import { Effekte } from './kampf/effekte.js?v=n0.8';
+import { Puppen } from './kampf/puppen.js?v=n0.8';
+import { Zahlen } from './kampf/zahlen.js?v=n0.8';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.8';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.8';
+import { Gegner } from './kampf/gegner.js?v=n0.8';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.8';
+import { Tageszeit } from './tageszeit.js?v=n0.8';
+import { Ziele } from './kampf/ziele.js?v=n0.8';
+import { Zustand } from './kampf/zustand.js?v=n0.8';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -73,6 +74,8 @@ async function start() {
   const lauf = new Parkour(parkour, $('#parkour'));
   fortschritt(0.6, 'Waffen …');
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
+  // Tag und Nacht (Pause: Tag, Nacht, Wechsel an/aus). Nachts leuchten die Effekte additiv.
+  const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
   const zahlen = new Zahlen(grafik.kamera);
   // Gegner zuerst: sie klonen den Helden, bevor er seine Waffen in die Hand bekommt
   fortschritt(0.65, 'Gegner …');
@@ -108,7 +111,7 @@ async function start() {
   };
   let fallZeit = 0;
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
-  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zahlen, eingabe, gegner, zustand, kampfplatz };
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -133,6 +136,20 @@ async function start() {
   stufeZeigen();
   let eigeneStufe = eigen;
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
+  // Tageszeit: Tag oder Nacht (dreht im Zeitraffer dorthin), Wechsel an oder aus
+  const zeitKnoepfe = [...document.querySelectorAll('#tageszeit button')], laufKnoepfe = [...document.querySelectorAll('#zeitlauf button')];
+  let zeitAlt = '';
+  const zeitZeigen = () => {
+    const ziel = tageszeit.ziel != null ? (tageszeit.ziel === 0 ? 'nacht' : 'tag') : tageszeit.stand;
+    const k = ziel + tageszeit.lauf + tageszeit.uhrzeit.slice(0, 2);
+    if (k === zeitAlt) return; zeitAlt = k;
+    zeitKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.zeit === ziel));
+    laufKnoepfe.forEach(b => b.classList.toggle('an', (b.dataset.lauf === 'an') === tageszeit.lauf));
+    $('#uhrzeit').textContent = tageszeit.uhrzeit.slice(0, 2) + ' Uhr';
+  };
+  zeitKnoepfe.forEach(b => b.onclick = () => { tageszeit.waehlen(b.dataset.zeit); zeitZeigen(); });
+  laufKnoepfe.forEach(b => b.onclick = () => { tageszeit.laufSetzen(b.dataset.lauf === 'an'); zeitZeigen(); });
+  zeitZeigen();
   $('#los').onclick = () => eingabe.fangen();
   // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
   const zumKampf = () => { steuerung.zurueck(kampfplatz.eingang, 0); kam.gier = -Math.PI; kam.nick = -0.18; };
@@ -232,6 +249,8 @@ async function start() {
     gegner.nachher(dtTreffer, innerWidth, innerHeight);
     effekte.bild(dt);
     gezeichnet.bild(dt);
+    tageszeit.bild(dt, eingabe.gefangen);
+    if (!pause.hidden) zeitZeigen();
     kam.folgen(dt, steuerung.fuss);
     grafik.sonneFolgen(steuerung.fuss);
     grafik.bild();

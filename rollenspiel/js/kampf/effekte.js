@@ -35,11 +35,19 @@ export class Effekte {
     this.hell = hell;
     this.art = hell ? DECKEND : ADD;
     this.liste = [];
+    this.bleibend = [];      // Materialien, die lange leben (Schweif): wechseln mit Tag und Nacht mit
     this.glanz = leuchtTextur(1, 0.55);
     this.kern = leuchtTextur(1, 0.3);
     this.streifen = streifenTextur();
     this.wackeln = 0;
     this.stopp = 0;
+  }
+
+  // Tag (heller Grund): deckend mischen. Nacht: additiv leuchten. Neue Effekte nehmen die Art beim Entstehen.
+  hellSetzen(hell) {
+    if (hell === this.hell) return;
+    this.hell = hell; this.art = hell ? DECKEND : ADD;
+    for (const b of this.bleibend) { b.mat.blending = this.art.blending; b.mat.color.set(this.f(b.farbe)); b.mat.needsUpdate = true; }
   }
 
   // Farbe für den Untergrund: auf hellem Grund satter und etwas dunkler, Weiß bleibt Weiß
@@ -166,9 +174,9 @@ export class Effekte {
   }
 
   // Bodenformen: Kreis, Kegel, Rechteck (für Ankündigungen und Zauber-Vorschau). Bleiben, bis man sie entfernt.
-  bodenKreis(farbe, radius, gefuellt = 0.18) {
+  bodenKreis(farbe, radius, gefuellt = 0.18, breite = 0.08) {
     const g = new T.Group();
-    const rand = new T.Mesh(new T.RingGeometry(radius - 0.08, radius, 64), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, ...this.art }));
+    const rand = new T.Mesh(new T.RingGeometry(radius - breite, radius, Math.max(64, Math.round(radius * 6))), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, ...this.art }));
     const flaeche = new T.Mesh(new T.CircleGeometry(radius, 64), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
     rand.rotation.x = flaeche.rotation.x = -Math.PI / 2;
     g.add(flaeche, rand); g.userData.flaeche = flaeche; g.userData.rand = rand;
@@ -245,14 +253,15 @@ export class Effekte {
     const col = new Float32Array(n * 2 * 4);
     geo.setAttribute('color', new T.BufferAttribute(col, 4));
     const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, color: this.f(farbe), ...this.art });
-    const effekte = this;
+    const effekte = this, merk = { mat, farbe };
+    this.bleibend.push(merk);
     const m = new T.Mesh(geo, mat);
     m.frustumCulled = false;
     this.szene.add(m);
     const punkte = [];
     const sw = {
       m, an: false,
-      farbe(c) { mat.color.set(effekte.f(c)); },
+      farbe(c) { merk.farbe = c; mat.color.set(effekte.f(c)); },
       // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten
       lage(w, s) { if (!this.an) return; punkte.unshift([w.clone(), s.clone(), 1]); if (punkte.length > n) punkte.pop(); },
       bild(dt) {
