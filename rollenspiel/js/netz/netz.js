@@ -26,6 +26,7 @@ export class Netz {
   constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler, tageszeit = null }) {
     Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
     this.zeitUhr = 0;
+    this.netzUhr = 0; this.verzug = []; this.verzugEnde = 0;   // Prüfhilfe ?netzlag: Nachrichten in der Warteschlange
     this.beiTreffer = null;
     this.takt = 0; this.profilUhr = 0;
     this.zugOffen = V();     // Sog vom Schlund des anderen (Meter seit dem letzten Bild)
@@ -40,11 +41,14 @@ export class Netz {
     this.raum = new Raum(konto, {
       beiMitspieler: (p, neu) => this.mitspielerWechsel(p, neu),
       // Prüfhilfe (Review 6): ?netzlag=ms (Laufzeit hin und zurück) verzögert ankommende Nachrichten um die halbe Laufzeit
-      // (Lage-Nachrichten mit ±20 % Schwankung, alle anderen in Reihenfolge), ?netzverlust=0..1 lässt Lage-Nachrichten fallen
+      // (Lage-Nachrichten mit ±20 % Schwankung, alle anderen in Reihenfolge), ?netzverlust=0..1 lässt Lage-Nachrichten fallen.
+      // Gezählt in Spielzeit (bild), bei flüssigem Bild gleich echter Zeit; so gilt sie auch in Prüfläufen mit fester Schrittweite.
       beiDaten: m => {
         if (!NETZ_LAG && !NETZ_VERLUST) return this.daten(m);
         if (m.a === 's' && NETZ_VERLUST && Math.random() < NETZ_VERLUST) return;
-        setTimeout(() => this.daten(m), NETZ_LAG / 2 * (m.a === 's' ? 0.8 + Math.random() * 0.4 : 1));
+        const t = this.netzUhr + NETZ_LAG / 2000 * (m.a === 's' ? 0.8 + Math.random() * 0.4 : 1);
+        this.verzug.push({ t: m.a === 's' ? t : Math.max(t, this.verzugEnde), m });
+        if (m.a !== 's') this.verzugEnde = t;
       },
       beiStatus: s => { if (s === 'verbunden') { this.abtaster.allesNeu(); this.zeitSenden(); } this.gastPruefen(); this.tafel?.neu(); },
     });
@@ -134,6 +138,13 @@ export class Netz {
 
   // ---------- Je Bild ----------
   bild(dt) {
+    // Prüfhilfe ?netzlag: fällige Nachrichten in Ankunftsreihenfolge abgeben
+    this.netzUhr += dt;
+    if (this.verzug.length && this.verzug.some(x => x.t <= this.netzUhr)) {
+      const jetzt = this.verzug.filter(x => x.t <= this.netzUhr).sort((a, b) => a.t - b.t);
+      this.verzug = this.verzug.filter(x => x.t > this.netzUhr);
+      for (const x of jetzt) this.daten(x.m);
+    }
     // Klasse gewechselt: Profil (und Bild) erneuern
     this.profilUhr += dt;
     if (this.profilUhr > 1) {
