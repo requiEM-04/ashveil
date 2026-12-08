@@ -31,6 +31,7 @@ import { Netz, Mitspieler } from './netz/netz.js?v=n0.18';
 import { Ziele } from './kampf/ziele.js?v=n0.18';
 import { Zustand } from './kampf/zustand.js?v=n0.18';
 import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.18';
+import { Messlauf } from './messlauf.js?v=n0.18';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -273,6 +274,29 @@ async function start() {
   });
   elementZeigen();
   elementZeigenSpaeter = elementZeigen;
+  // Messlauf (Pause: „Leistung messen“, oder ?messen[=leerlauf,gegner,feuer,ulti] mit &messdauer=s): vier Szenarien, Bericht zum Kopieren
+  const messQ = new URLSearchParams(location.search);
+  const messlauf = new Messlauf({
+    steuerung, kam, waffen, gegner, kampfplatz, zustand, eingabe, grafik,
+    version: new URL(import.meta.url).searchParams.get('v') || '',
+    meldung: (text, unter) => anzeige.meldung({ text, unter }),
+    fertig: bericht => {
+      $('#messText').textContent = bericht; $('#messbericht').hidden = false; $('#messen').textContent = 'Leistung messen (etwa 6 Min.)';
+      if (eingabe.gefangen) { document.exitPointerLock?.(); if (messQ.has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); pause.hidden = false; } }
+      if (window.__tg) window.__tg.messbericht = bericht;
+    },
+  }, { dauer: +messQ.get('messdauer') || 90, anlauf: messQ.has('messdauer') ? 2 : 5, nur: (messQ.get('messen') || '').split(',').filter(Boolean) });
+  $('#messen').onclick = () => {
+    if (messlauf.aktiv) { messlauf.abbrechen(); return; }
+    $('#messen').textContent = 'Messlauf abbrechen'; messlauf.starten(); eingabe.fangen();
+  };
+  $('#messKopieren').onclick = async () => {
+    try { await navigator.clipboard.writeText($('#messText').textContent); $('#messKopieren').textContent = 'Kopiert'; }
+    catch (e) { getSelection().selectAllChildren($('#messText')); $('#messKopieren').textContent = 'Markiert: Strg+C'; }
+    setTimeout(() => { $('#messKopieren').textContent = 'Kopieren'; }, 2000);
+  };
+  $('#messZu').onclick = () => { $('#messbericht').hidden = true; };
+  let messAuto = messQ.has('messen');
   // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben)
   $('#zumMenue').onclick = () => { const q = new URLSearchParams(location.search); q.delete('direkt'); q.delete('ohnefang'); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
@@ -280,6 +304,8 @@ async function start() {
   // Regler-Tafel: Tab öffnet sie (Maus wird frei), Tab oder Klick ins Bild spielt weiter
   const regler = new Regler(k => { if (k === 'breite' || k === 'alles') held.breiteSetzen(W.breite); });
   eingabe.beiFang = (an, abgelehnt) => {
+    if (an && messAuto) { messAuto = false; $('#messen').textContent = 'Messlauf abbrechen'; messlauf.starten(); }
+    if (!an) messlauf.pausiert();
     if (an) regler.umschalten(false);
     pause.hidden = an || regler.offen;
     if (abgelehnt) $('#los').textContent = 'Maus nicht gefangen, bitte noch einmal klicken';
@@ -370,7 +396,9 @@ async function start() {
     const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.1);
     if (tg) tg.zeit = (tg.zeit || 0) + dt;
 
-    if (eingabe.gefangen) kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
+    // Messlauf: steuert Held und Kamera selbst, die Maus ruht
+    if (messlauf.aktiv) { if (eingabe.gefangen) messlauf.steuern(dt); }
+    else if (eingabe.gefangen) kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
     // Feste Schritte nachholen; neue Tasten gelten nur im ersten Schritt (und bleiben stehen, wenn dieses Bild keinen hat)
     rest += dt;
     let ereignis = null;
@@ -444,6 +472,7 @@ async function start() {
       dreiecke: grafik.r.info.render.triangles ?? 0,
       tempo, amBoden: steuerung.amBoden, sprung: steuerung.letzterSprung, hoehe: steuerung.fuss.y,
     });
+    messlauf.bild(dtEcht, performance.now() - jetzt, eingabe.gefangen);
     eingabe.bildEnde();
 
     // Grafikstufe automatisch: in den ersten Sekunden messen, bei zu wenig Bildern auf "leicht"

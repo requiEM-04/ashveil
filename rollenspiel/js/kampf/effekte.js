@@ -26,6 +26,12 @@ function streifenTextur() {
 }
 
 const ADD = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false };
+// Gemeinsame Formen (nie freigegeben): Ebene 1 × 1 (Strahl, Splitter, skaliert), Ring (Druckwelle), Bogen (Hieb, Halbmesser 1)
+const EBENE = new T.PlaneGeometry(1, 1);
+const RING = new T.RingGeometry(0.8, 1, 48);
+const BOGEN = new T.RingGeometry(0.72, 1, 40, 1, -Math.PI * 0.55, Math.PI * 1.1);
+for (const g of [EBENE, RING, BOGEN]) g.userData.fest = true;
+const POOL_MAX = 600;   // je Art höchstens so viele ruhende Objekte
 // Auf hellem Grund (graues Testgelände) verschwindet additives Licht: dort normal mischen und Farben satter machen
 const DECKEND = { transparent: true, depthWrite: false, blending: T.NormalBlending, toneMapped: false };
 
@@ -41,7 +47,33 @@ export class Effekte {
     this.streifen = streifenTextur();
     this.wackeln = 0;
     this.stopp = 0;
+    // Pools (Review Punkt 2): Funke, Blitz, Ring, Strahl, Rauch und Splitter samt eigenem Material werden nach dem Effekt
+    // zurückgelegt und wiederverwendet. Kein neues Material und kein Freigeben je Schuss oder Hieb (sonst baut WebGPU
+    // Pipelines neu und der Speicher sägt).
+    this.pools = new Map();
   }
+
+  _hole(art, bauen) {
+    const p = this.pools.get(art), o = (p && p.pop()) || bauen();
+    o.userData.pool = art; o.visible = true;
+    return o;
+  }
+  // Objekt (oder die gepoolten Kinder einer Gruppe) zurücklegen; was nicht aus einem Pool kommt, wird freigegeben
+  _weg(obj) {
+    obj.removeFromParent();
+    const legen = o => {
+      const art = o.userData.pool; if (!art) return false;
+      o.removeFromParent(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.material.opacity = 1;
+      let p = this.pools.get(art); if (!p) this.pools.set(art, p = []);
+      if (p.length < POOL_MAX) p.push(o); else o.material.dispose();
+      return true;
+    };
+    if (legen(obj)) return;
+    for (const c of [...obj.children]) if (!legen(c)) c.traverse(o => { if (o.geometry && !o.geometry.userData.fest) o.geometry.dispose(); o.material?.dispose?.(); });
+    if (!obj.children.length && obj.geometry && !obj.userData.pool) { if (!obj.geometry.userData.fest) obj.geometry.dispose(); obj.material?.dispose?.(); }
+  }
+  // Ruhende Objekte je Art (für den Messlauf und Prüfungen)
+  poolStand() { let n = 0; for (const p of this.pools.values()) n += p.length; return { arten: this.pools.size, ruhend: n, laufend: this.liste.length }; }
 
   // Tag (heller Grund): deckend mischen. Nacht: additiv leuchten. Neue Effekte nehmen die Art beim Entstehen.
   hellSetzen(hell) {
@@ -80,9 +112,18 @@ export class Effekte {
   }
 
   sprite(farbe, groesse, map = this.glanz) {
-    const s = new T.Sprite(new T.SpriteMaterial({ map, color: this.f(farbe), ...this.art }));
+    const art = 'sp' + (map === this.kern ? 'k' : map === this.glanz ? 'g' : map.uuid) + (this.hell ? 'h' : 'a'), a = this.art;
+    const s = this._hole(art, () => new T.Sprite(new T.SpriteMaterial({ map, ...a })));
+    s.material.color.set(this.f(farbe)); s.material.opacity = 1;
     s.scale.setScalar(groesse);
     return s;
+  }
+  // Fläche aus gemeinsamer Form mit eigenem (gepooltem) Material
+  _flaeche(art, geo, mat) {
+    const voll = art + (this.hell ? 'h' : 'a');
+    const m = this._hole(voll, () => new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, ...mat })));
+    m.material.opacity = 1;
+    return m;
   }
 
   // Lichtblitz an einem Punkt
@@ -106,7 +147,7 @@ export class Effekte {
 
   // Ring am Boden, der sich ausbreitet (Druckwelle)
   ring(p, farbe = '#ff8a3c', radius = 3, dauer = 0.45) {
-    const m = new T.Mesh(new T.RingGeometry(0.8, 1, 48), new T.MeshBasicMaterial({ color: this.f(farbe), side: T.DoubleSide, ...this.art }));
+    const m = this._flaeche('ring', RING, this.art); m.material.color.set(this.f(farbe));
     m.rotation.x = -Math.PI / 2; m.position.copy(p).y += 0.06;
     this._neu(m, dauer, (e, u) => { const r = 0.3 + radius * (1 - (1 - u) ** 3); m.scale.setScalar(r); m.material.opacity = (1 - u) ** 1.3; });
   }
@@ -114,8 +155,8 @@ export class Effekte {
   // Hiebbogen: ein leuchtender Halbkreis vor der Figur, entlang der Schlagebene
   hiebBogen(mitte, blick, farbe = '#ffd08a', radius = 1.6, schwer = false) {
     const g = new T.Group();
-    const bogen = new T.Mesh(new T.RingGeometry(radius * 0.72, radius, 40, 1, -Math.PI * 0.55, Math.PI * 1.1),
-      new T.MeshBasicMaterial({ color: this.f(farbe), side: T.DoubleSide, map: this.streifen, ...this.art }));
+    const bogen = this._flaeche('bogen', BOGEN, { map: this.streifen, ...this.art }); bogen.material.color.set(this.f(farbe));
+    bogen.scale.setScalar(radius);
     bogen.rotation.set(-Math.PI / 2 + (schwer ? 1.1 : 0.35), 0, 0);
     g.add(bogen);
     g.position.copy(mitte); g.rotation.y = blick;
@@ -130,7 +171,7 @@ export class Effekte {
     this.szene.add(g);
     return g;
   }
-  weg(obj) { this.szene.remove(obj); obj.traverse(o => { o.material?.dispose?.(); }); }
+  weg(obj) { this._weg(obj); }
 
   // Spur hinter einer Kugel
   spur(p, farbe, groesse = 0.5) {
@@ -152,11 +193,14 @@ export class Effekte {
     for (let i = 0; i < pkt.length - 1; i++) {
       const p0 = pkt[i], p1 = pkt[i + 1], l = p0.distanceTo(p1);
       for (const [br, f] of [[breite, farbe], [breite * 0.35, '#ffffff']]) {
-        const m = new T.Mesh(new T.PlaneGeometry(l, br), new T.MeshBasicMaterial({ color: this.f(f), map: this.glanz, side: T.DoubleSide, ...this.art }));
-        m.position.copy(p0).lerp(p1, 0.5);
-        m.lookAt(p1); m.rotateY(Math.PI / 2);
-        g.add(m);
-        const m2 = m.clone(); m2.rotateX(Math.PI / 2); g.add(m2);
+        // zwei gekreuzte Flächen, jede mit eigenem Pool-Material (beide blenden gleich aus)
+        for (let k = 0; k < 2; k++) {
+          const m = this._flaeche('strahl', EBENE, { map: this.glanz, ...this.art }); m.material.color.set(this.f(f));
+          m.scale.set(l, br, 1);
+          m.position.copy(p0).lerp(p1, 0.5);
+          m.lookAt(p1); m.rotateY(Math.PI / 2); if (k) m.rotateX(Math.PI / 2);
+          g.add(m);
+        }
       }
     }
     this._neu(g, dauer, (e, u) => g.children.forEach(m => { m.material.opacity = (1 - u) ** 1.2; }));
@@ -216,12 +260,13 @@ export class Effekte {
     this.szene.add(g);
     return g;
   }
-  entfernen(obj) { if (!obj) return; this.szene.remove(obj); obj.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
+  entfernen(obj) { if (!obj) return; this._weg(obj); }
 
   // Rauch (nicht leuchtend): graue Wolken steigen auf und vergehen (Pulver, Explosion)
   rauch(p, { n = 6, farbe = '#8d8a84', groesse = 0.7, dauer = 1.4, richtung = null, tempo = 0.6 } = {}) {
     for (let i = 0; i < n; i++) {
-      const s = new T.Sprite(new T.SpriteMaterial({ map: this.glanz, color: farbe, transparent: true, depthWrite: false, opacity: 0.5 }));
+      const s = this._hole('rauch', () => new T.Sprite(new T.SpriteMaterial({ map: this.glanz, transparent: true, depthWrite: false })));
+      s.material.color.set(farbe); s.material.opacity = 0.5;
       s.position.copy(p).add(new T.Vector3((Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2));
       const v = new T.Vector3((Math.random() - 0.5) * tempo, 0.25 + Math.random() * 0.35, (Math.random() - 0.5) * tempo);
       if (richtung) v.addScaledVector(richtung, tempo * (1.5 + Math.random()));
@@ -238,7 +283,9 @@ export class Effekte {
   // Splitter (nicht leuchtend): Stroh, Sägemehl, Steinstaub fliegen weg und fallen
   splitter(p, { n = 14, farbe = '#c9b27a', tempo = 4, richtung = null, dauer = 0.8, groesse = 0.07 } = {}) {
     for (let i = 0; i < n; i++) {
-      const m = new T.Mesh(new T.PlaneGeometry(groesse * (0.6 + Math.random()), groesse * 0.35), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, transparent: true }));
+      const m = this._hole('splitter', () => new T.Mesh(EBENE, new T.MeshBasicMaterial({ side: T.DoubleSide, transparent: true })));
+      m.material.color.set(farbe); m.material.opacity = 1;
+      m.scale.set(groesse * (0.6 + Math.random()), groesse * 0.35, 1);
       m.position.copy(p);
       m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
       const v = new T.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(tempo * (0.4 + Math.random() * 0.8));
@@ -321,10 +368,10 @@ export class Effekte {
       e.t += dt;
       const u = Math.min(1, e.t / e.dauer);
       e.schritt?.(e, u, dt);
-      if (u >= 1) { this.szene.remove(e.obj); e.weg = true; }
+      if (u >= 1) e.weg = true;
     }
     if (this.liste.some(e => e.weg)) {
-      for (const e of this.liste) if (e.weg) e.obj.traverse(o => { o.geometry?.dispose?.(); if (o.material && !o.isSprite) o.material.dispose?.(); if (o.isSprite) o.material.dispose(); });
+      for (const e of this.liste) if (e.weg) this._weg(e.obj);
       this.liste = this.liste.filter(e => !e.weg);
     }
     this.wackeln = Math.max(0, this.wackeln - dt * 30);

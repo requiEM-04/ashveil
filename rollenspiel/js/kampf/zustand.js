@@ -15,7 +15,7 @@ export class Zustand {
   // gibt den genommenen Schaden zurück (0 im Schutz)
   schaden(n) {
     if (this.tot || n <= 0) return 0;
-    if (this.schutz > 0) return 0;
+    if (this.schutz > 0 || this.unverwundbar) return 0;   // unverwundbar: Messlauf
     this.leben = Math.max(0, this.leben - n);
     this.ruhe = 0;
     this.ereignisse.push('treffer');
