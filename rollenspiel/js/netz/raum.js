@@ -1,16 +1,19 @@
-// Ein Raum für zwei: Code wie „GLUT-4821“, Link …/rollenspiel/?raum=GLUT-4821.
+// Ein Raum für zwei: vierstelliger Code wie „4821“, Link …/?raum=4821 (führt direkt in den Raum).
+// Wer den Raum erstellt hat (früheste Eintrittszeit), bestimmt die Tageszeit für beide.
 // Wer im Raum ist, sieht man über die Anwesenheit im Kanal „ashveil-raum-CODE“. Die ersten beiden (nach Eintrittszeit) spielen,
 // ein Dritter bekommt „Raum voll“. Über denselben Kanal laufen der Verbindungsaufbau und, falls nötig, der Umweg.
-import { kanalOeffnen } from './kanal.js?v=n0.15b';
-import { Verbindung } from './verbindung.js?v=n0.15b';
+import { kanalOeffnen } from './kanal.js?v=n0.16';
+import { Verbindung } from './verbindung.js?v=n0.16';
 
-const WOERTER = ['GLUT', 'ASCHE', 'NEBEL', 'KRYPTA', 'FURT', 'SCHWUR', 'RUINE', 'FACKEL', 'KLINGE', 'MOOR', 'WACHT', 'SIEGEL'];
-
-export function raumCode() {
-  const w = WOERTER[Math.floor(Math.random() * WOERTER.length)];
-  return w + '-' + String(Math.floor(1000 + Math.random() * 9000));
+// belegt: Codes, in denen gerade jemand ist (aus dem Treffpunkt), werden nicht vergeben
+export function raumCode(belegt = new Set()) {
+  let c;
+  for (let i = 0; i < 40; i++) { c = String(Math.floor(1000 + Math.random() * 9000)); if (!belegt.has(c)) break; }
+  return c;
 }
-export const codeOk = c => /^[A-ZÄÖÜ]{3,8}-\d{4}$/.test(c || '');
+export const codeOk = c => /^\d{4}$/.test(c || '');
+// Eingabe säubern: nur Ziffern („48 21“, „#4821“ → „4821“)
+export const codeAus = t => String(t || '').replace(/\D/g, '').slice(0, 4);
 
 export function einladeLink(code) {
   const P = new URLSearchParams(location.search);
@@ -25,6 +28,8 @@ export class Raum {
     this.letzterUmweg = 0;
   }
   get link() { return this.code ? einladeLink(this.code) : ''; }
+  // Ersteller: wer zuerst im Raum war; allein ist man es selbst
+  get binErsteller() { return !this.anderer || this.ersterId === this.konto.id; }
   get weg() { return this.verbindung?.weg || null; }
 
   statusSetzen(s, info = '') { this.status = s; this.info = info; this.beiStatus?.(s, info); }
@@ -51,6 +56,7 @@ export class Raum {
     this.liste = liste;
     const l = [...liste].sort((a, b) => (a.seit || 0) - (b.seit || 0) || (a.id < b.id ? -1 : 1));
     const platz = l.findIndex(p => p.id === this.konto.id);
+    this.ersterId = l[0]?.id || null;
     if (platz >= 2) { this.verlassen().then(() => this.statusSetzen('voll')); return; }
     const anderer = l.slice(0, 2).find(p => p.id !== this.konto.id) || null;
     if (anderer && this.anderer?.id === anderer.id) { this.anderer = anderer; this.beiMitspieler?.(anderer, false); return; }
@@ -121,7 +127,7 @@ export class Raum {
     if (this.verbindung) { this.verbindung.schliessen(); this.verbindung = null; }
     if (this.kanal) { this.kanal.verlassen(); this.kanal = null; }
     const hatte = !!this.anderer;
-    this.anderer = null; this.code = null;
+    this.anderer = null; this.code = null; this.ersterId = null;
     if (hatte) this.beiMitspieler?.(null);
     this.statusSetzen('aus');
   }

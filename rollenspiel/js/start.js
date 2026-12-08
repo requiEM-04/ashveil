@@ -1,32 +1,33 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.15b';
-import { physikStart, Kapsel } from './physik.js?v=n0.15b';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.15b';
-import { Eingabe } from './eingabe.js?v=n0.15b';
-import { Verfolger } from './kamera.js?v=n0.15b';
-import { Held } from './held.js?v=n0.15b';
-import { Steuerung } from './steuerung.js?v=n0.15b';
-import { Pruefstand } from './pruefstand.js?v=n0.15b';
-import { Regler } from './regler.js?v=n0.15b';
-import { W } from './werte.js?v=n0.15b';
-import { Staub } from './staub.js?v=n0.15b';
-import { Parkour } from './parkour.js?v=n0.15b';
-import { Effekte } from './kampf/effekte.js?v=n0.15b';
-import { Puppen } from './kampf/puppen.js?v=n0.15b';
-import { Zahlen } from './kampf/zahlen.js?v=n0.15b';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.15b';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.15b';
-import { Gegner } from './kampf/gegner.js?v=n0.15b';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.15b';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.15b';
-import { Nachbild } from './kampf/nachbild.js?v=n0.15b';
-import { randPuls } from './kampf/teilchen.js?v=n0.15b';
-import { Tageszeit } from './tageszeit.js?v=n0.15b';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.15b';
-import { Ziele } from './kampf/ziele.js?v=n0.15b';
-import { Zustand } from './kampf/zustand.js?v=n0.15b';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.16';
+import { physikStart, Kapsel } from './physik.js?v=n0.16';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.16';
+import { Eingabe } from './eingabe.js?v=n0.16';
+import { Verfolger } from './kamera.js?v=n0.16';
+import { Held } from './held.js?v=n0.16';
+import { Steuerung } from './steuerung.js?v=n0.16';
+import { Pruefstand } from './pruefstand.js?v=n0.16';
+import { Regler } from './regler.js?v=n0.16';
+import { W } from './werte.js?v=n0.16';
+import { Staub } from './staub.js?v=n0.16';
+import { Parkour } from './parkour.js?v=n0.16';
+import { Effekte } from './kampf/effekte.js?v=n0.16';
+import { Puppen } from './kampf/puppen.js?v=n0.16';
+import { Zahlen } from './kampf/zahlen.js?v=n0.16';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.16';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.16';
+import { Gegner } from './kampf/gegner.js?v=n0.16';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.16';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.16';
+import { Nachbild } from './kampf/nachbild.js?v=n0.16';
+import { randPuls } from './kampf/teilchen.js?v=n0.16';
+import { Tageszeit } from './tageszeit.js?v=n0.16';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.16';
+import { Ziele } from './kampf/ziele.js?v=n0.16';
+import { Zustand } from './kampf/zustand.js?v=n0.16';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.16';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -100,12 +101,13 @@ async function start() {
   grafik.szene.add(grafik.kamera);
   zauberbild.puls = randPuls(grafik.kamera);
   const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen, zauberbild });
-  // Klasse aus dem letzten Besuch (Pause-Tafel)
-  let klasse = 'alle';
-  try { const k = localStorage.getItem('ashveil.klasse'); if (KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
-  waffen.klasseSetzen(klasse);
-  // Element (zum Testen in der Pause umschaltbar, später bei der Heldenerschaffung gewürfelt)
-  let element = 'schwarzfeuer';
+  // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element); ohne gespeicherten Helden öffnet sich die Wahl
+  const held0 = heldLesen();
+  let klasse = held0?.klasse || 'krieger';
+  try { const k = localStorage.getItem('ashveil.klasse'); if (!held0 && KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
+  waffen.klasseSetzen(klasse, held0?.waffe || null);
+  // Element: bei der Heldenerschaffung gewürfelt, zum Testen in der Pause umschaltbar
+  let element = held0?.element || 'schwarzfeuer';
   try { element = localStorage.getItem('ashveil.element') || element; } catch (e) { /* ohne Speicher */ }
   waffen.elementSetzen(element);
   await waffen.laden_(loader);
@@ -117,21 +119,23 @@ async function start() {
   };
   const anzeige = new Kampfanzeige();
   const zustand = new Zustand();
+  waffen.zustand = zustand;
   // Erfahrung: Schaden an Gegnern zählt voll (Sieg gibt mehr), an Puppen ein Viertel
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
   gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
+    schaden = waffen.fk.abfangen(schaden);   // Schildwall, Unbeugsam, Schutzwort
     zustand.schaden(schaden);
     const brust = steuerung.fuss.clone(); brust.y += 1.35;
     zahlen.zeige(brust, schaden, { eigen: true });
     anzeige.schmerz(0.55 + wucht * 0.4);
     effekte.wucht({ wackeln: schwer ? 14 : 8 });
-    effekte.funken(brust.addScaledVector(richtung, -0.2), '#ff6a4a', 10, 4, 0.4);
+    zauberbild.trefferStoff(brust.addScaledVector(richtung, -0.2), richtung, 0.5, { puppe: false });
     steuerung.v.addScaledVector(richtung, wucht * 3.2);
     if (!zustand.tot && !waffen.beschaeftigt) held.spiele(schwer ? 'Treffer_Schwer' : 'Treffer_Leicht', { voll: false, ein: 0.04, aus: 0.2, tempo: 1.3 });
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
-  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler });
+  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
   netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
@@ -166,39 +170,57 @@ async function start() {
   // Tageszeit: Tag oder Nacht (dreht im Zeitraffer dorthin), Wechsel an oder aus
   const zeitKnoepfe = [...document.querySelectorAll('#tageszeit button')], laufKnoepfe = [...document.querySelectorAll('#zeitlauf button')];
   let zeitAlt = '';
+  // Zu zweit bestimmt der Ersteller des Raums die Zeit: beim Gast sind die Knöpfe gesperrt
   const zeitZeigen = () => {
-    const ziel = tageszeit.ziel != null ? (tageszeit.ziel === 0 ? 'nacht' : 'tag') : tageszeit.stand;
-    const k = ziel + tageszeit.lauf + tageszeit.uhrzeit.slice(0, 2);
+    const z = tageszeit.ziel, ziel = z != null ? (z >= 6 && z < 18 ? 'tag' : 'nacht') : tageszeit.stand;
+    const gast = netz.gast;
+    const k = ziel + tageszeit.lauf + tageszeit.uhrzeit.slice(0, 2) + gast;
     if (k === zeitAlt) return; zeitAlt = k;
     zeitKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.zeit === ziel));
     laufKnoepfe.forEach(b => b.classList.toggle('an', (b.dataset.lauf === 'an') === tageszeit.lauf));
+    for (const b of [...zeitKnoepfe, ...laufKnoepfe]) b.disabled = gast;
     $('#uhrzeit').textContent = tageszeit.uhrzeit.slice(0, 2) + ' Uhr';
+    const hin = $('#zeitGast');
+    hin.hidden = !gast;
+    if (gast) hin.textContent = 'Bestimmt ' + (netz.raum.anderer?.name || 'der Ersteller') + ' (hat den Raum erstellt)';
   };
-  zeitKnoepfe.forEach(b => b.onclick = () => { tageszeit.waehlen(b.dataset.zeit); zeitZeigen(); });
-  laufKnoepfe.forEach(b => b.onclick = () => { tageszeit.laufSetzen(b.dataset.lauf === 'an'); zeitZeigen(); });
+  zeitKnoepfe.forEach(b => b.onclick = () => { if (netz.gast) return; tageszeit.waehlen(b.dataset.zeit); netz.zeitSenden(); zeitZeigen(); });
+  laufKnoepfe.forEach(b => b.onclick = () => { if (netz.gast) return; tageszeit.laufSetzen(b.dataset.lauf === 'an'); netz.zeitSenden(); zeitZeigen(); });
+  netz.beiZeit = zeitZeigen;
   zeitZeigen();
   $('#los').onclick = () => eingabe.fangen();
   // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
   const zumKampf = () => { steuerung.zurueck(kampfplatz.eingang, 0); kam.gier = -Math.PI; kam.nick = -0.18; };
   $('#zumKampf').onclick = () => { zumKampf(); eingabe.fangen(); };
-  // Klasse wechseln (Pause): Waffenleiste und Fähigkeiten folgen sofort
-  const klassenKnoepfe = [...document.querySelectorAll('#klassen button[data-klasse]')];
-  const klasseZeigen = () => klassenKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.klasse === waffen.klasse));
-  klassenKnoepfe.forEach(b => b.onclick = () => {
-    waffen.klasseSetzen(b.dataset.klasse);
-    try { localStorage.setItem('ashveil.klasse', b.dataset.klasse); } catch (e) { /* ohne Speicher */ }
-    klasseZeigen();
+  // Held (Pause): Klasse, Waffe, Element; „Neuen Helden erschaffen“ öffnet die Heldenwahl
+  const heldZeigen = () => {
+    const K = KLASSEN[waffen.klasse], h = heldLesen();
+    $('#heldKasten .wer').textContent = K ? K.titel : '';
+    $('#heldKasten .was').textContent = [waffen.waffe?.titel, waffen.E?.name].filter(Boolean).join(' · ');
+    $('#heldKasten').style.setProperty('--k', K?.farbe || '#a49d8e');
+    $('#heldKasten svg').innerHTML = K?.zeichen || '';
+  };
+  const wahl = new Heldenwahl(h => {
+    waffen.klasseSetzen(h.klasse, h.waffe);
+    waffen.elementSetzen(h.element);
+    try { localStorage.setItem('ashveil.klasse', h.klasse); } catch (e) { /* ohne Speicher */ }
+    heldZeigen(); elementZeigenSpaeter();
+    eingabe.fangen();
   });
-  klasseZeigen();
+  let elementZeigenSpaeter = () => {};
+  $('#heldNeu').onclick = () => wahl.oeffnen({ abbrechbar: true });
+  heldZeigen();
+  if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) wahl.oeffnen({ abbrechbar: false });
   // Element wechseln (Pause): Zauber, Effekte und Farben folgen sofort
   const elementKnoepfe = [...document.querySelectorAll('#elemente button[data-element]')];
   const elementZeigen = () => elementKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.element === waffen.element));
   elementKnoepfe.forEach(b => b.onclick = () => {
     waffen.elementSetzen(b.dataset.element);
     try { localStorage.setItem('ashveil.element', b.dataset.element); } catch (e) { /* ohne Speicher */ }
-    elementZeigen();
+    elementZeigen(); heldZeigen();
   });
   elementZeigen();
+  elementZeigenSpaeter = elementZeigen;
   // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben)
   $('#zumMenue').onclick = () => { const q = new URLSearchParams(location.search); q.delete('direkt'); q.delete('ohnefang'); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
@@ -230,10 +252,14 @@ async function start() {
   let kinoKlasse = false;   // body.kino während der Kamerafahrt (Fadenkreuz aus)
   for (const pl of plattformen) pl.pAlt = pl.p;
 
+  let zuruckWarte = 0;
   const schritt = dt => {
     if (eingabe.gefangen) {
-      // R: zum letzten Kontrollpunkt des Parkours, sonst zum Start
-      if (eingabe.neu('KeyR')) {
+      // T: zum letzten Kontrollpunkt des Parkours, sonst zum Start; danach 10 s Pause (R ist jetzt eine Fähigkeit)
+      zuruckWarte = Math.max(0, zuruckWarte - dt);
+      if (eingabe.neu('KeyT') && zuruckWarte > 0) anzeige.meldung({ text: 'Noch nicht', unter: 'Zurücksetzen wieder in ' + Math.ceil(zuruckWarte) + ' s' });
+      else if (eingabe.neu('KeyT')) {
+        zuruckWarte = 10;
         const kp = lauf.zurueckPunkt();
         if (kp) { steuerung.zurueck(kp.p, kp.blick); kam.gier = kp.blick - Math.PI; kam.nick = -0.18; }
         else { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
@@ -251,7 +277,7 @@ async function start() {
     waffen.bild(dt, spielt ? eingabe : LEER);
     // Treffer-Stopp: Figur und Gegner halten kurz an. Ulti friert die Welt ein: Gegner stehen ganz still
     const dtTreffer = waffen.gefroren ? 0 : waffen.stopp > 0 ? dt * 0.08 : dt;
-    gegner.bewegen(dtTreffer, { fuss: steuerung.fuss, heldTot: zustand.tot });
+    gegner.bewegen(dtTreffer, { fuss: steuerung.fuss, heldTot: zustand.tot || waffen.fk.verborgen });
     tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
     welt.step();

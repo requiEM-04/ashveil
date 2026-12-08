@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.15b';
-import { STEIG_MAX } from './physik.js?v=n0.15b';
+import { W } from './werte.js?v=n0.16';
+import { STEIG_MAX } from './physik.js?v=n0.16';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -122,6 +122,13 @@ export class Steuerung {
       this.v.set(S.x * v, 0, S.z * v);
       if (u >= 1 || !this.amBoden || this.rutscht) { this.slide = null; this.slidePause = 0.35; }
     }
+    // Dash (Fähigkeiten): fährt weite m in dauer s, bremst zum Ende hin; sprung = kleiner Hüpfer dabei (Schlag von oben)
+    if (this.dash) {
+      const D = this.dash; D.t += dt;
+      const u = Math.min(1, D.t / D.dauer), v = D.v * (1.35 - 0.7 * u);
+      this.v.x = D.x * v; this.v.z = D.z * v;
+      if (u >= 1) { this.dash = null; this.v.x *= 0.35; this.v.z *= 0.35; }
+    }
     this.rutschBild = this.rutschBild || !!this.slide;
     const senkeZiel = this.slide ? 0.3 : this.rutscht && this.rutschBild ? Math.min(0.35, this.kapsel.radius / ug.n.y - this.kapsel.radius) : 0;
     this.senke += (senkeZiel - this.senke) * Math.min(1, dt * 12);
@@ -145,7 +152,7 @@ export class Steuerung {
     }
     const dv = ziel.sub(this.v);
     const schritt = a * dt;
-    if (!this.rutscht && !this.slide) { if (dv.length() <= schritt) this.v.add(dv); else this.v.addScaledVector(dv.normalize(), schritt); }
+    if (!this.rutscht && !this.slide && !this.dash) { if (dv.length() <= schritt) this.v.add(dv); else this.v.addScaledVector(dv.normalize(), schritt); }
 
     // Springen
     if (e.neu('Space')) this.puffer = W.puffer;
@@ -233,6 +240,7 @@ export class Steuerung {
     if (this.mod.blick != null) zielBlick = this.mod.blick;
     else if (bergab) zielBlick = Math.atan2(bergab.x, bergab.z);   // beim Rutschen mit dem Gesicht bergab
     else if (this.slide) zielBlick = Math.atan2(this.slide.x, this.slide.z);
+    else if (this.dash) zielBlick = Math.atan2(this.dash.x, this.dash.z);
     else if (v2 > 0.3 && hat) zielBlick = Math.atan2(this.v.x, this.v.z);
     if (zielBlick != null) {
       let d = zielBlick - this.blick;
@@ -275,8 +283,15 @@ export class Steuerung {
     if (!this.amBoden) this.sprungHoechst = Math.max(this.sprungHoechst, this.fuss.y);
   }
 
+  dashStart(richtung, weite, dauer, sprung = false) {
+    const l = Math.hypot(richtung.x, richtung.z) || 1;
+    this.dash = { t: 0, dauer: Math.max(0.05, dauer), x: richtung.x / l, z: richtung.z / l, v: weite / Math.max(0.05, dauer) };
+    this.slide = null;
+    if (sprung && this.amBoden) { this.vy = Math.max(this.vy || 0, 4.6); this.kojote = 0; this.kapsel.bodenfang(false); this.sprungStart = this.sprungHoechst = this.fuss.y; this.ereignis = 'sprung'; }
+  }
+
   zurueck(p, blick) {
-    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0; this.slide = null;
+    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0; this.slide = null; this.dash = null;
     this.kapsel.setzen(p);
     this.v.set(0, 0, 0); this.vy = 0;
     this.blick = blick; this.fuss.copy(p);

@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.15b">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.15b">
+  <link rel="stylesheet" href="stil.css?v=n0.16">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.16">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -29,6 +29,7 @@
     <div class="bald" aria-live="polite"></div>
     <div class="einstellungen" hidden>
       <h2>Einstellungen</h2>
+      <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name (für das Spiel zu zweit)"></div>
       <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
       <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
       <div class="zeile"><span>Tageszeit</span><div class="wahl" data-wahl="zeit"><button data-wert="tag">Tag</button><button data-wert="nacht">Nacht</button></div></div>
@@ -44,7 +45,7 @@
   <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="messwerte" aria-live="off"></div>
   <div id="parkour" hidden></div>
-  <div id="tasten">WASD laufen · Umschalt rennen · Leertaste springen, in der Luft noch einmal · C gehen · 1, 2, … Waffe · Linke Maus angreifen · Rechte Maus zielen · Q E F Zauber · Tab Regler · R zum Kontrollpunkt · Esc Maus frei · F3 Messwerte</div>
+  <div id="tasten">WASD laufen · Umschalt rennen · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte</div>
 
   <div id="laden" class="tafel">
     <h1>Ashveil</h1>
@@ -59,15 +60,9 @@
     <button id="los" class="knopf haupt">Klicken zum Spielen</button>
     <button id="zumKampf" class="knopf">Zum Testkampf</button>
     <button id="zumMenue" class="knopf">Hauptmenü</button>
-    <div id="klassen">
-      <span class="titel">Klasse</span>
-      <div class="reihe">
-        <button data-klasse="krieger" style="--k:#c4303b"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/></svg><b>Krieger</b><small>Schwert, Hammer</small></button>
-        <button data-klasse="schuetze" style="--k:#bfa168"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="2.4"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6"/></svg><b>Schütze</b><small>Pistole, Muskete</small></button>
-        <button data-klasse="magier" style="--k:#2fb39a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9c-3-2.2-7-2.6-11-1.6v16c4-1 8-.6 11 1.6 3-2.2 7-2.6 11-1.6v-16c-4-1-8-.6-11 1.6zM16 9v16"/><path d="M21 4.5l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z"/></svg><b>Magier</b><small>Buch, Q E F</small></button>
-        <button data-klasse="alle" style="--k:#a49d8e"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 6h8v8H6zM18 6h8v8h-8zM6 18h8v8H6zM18 18h8v8h-8z"/></svg><b>Alle</b><small>zum Testen</small></button>
-      </div>
-      <p class="spaeter">Anführer, Berserker, Schurke, Heiler, Hexer kommen später.</p>
+    <div id="heldKasten">
+      <span class="titel">Held</span>
+      <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span><button id="heldNeu" class="knopf">Neuen Helden erschaffen</button></div>
     </div>
     <div id="elemente">
       <span class="titel">Element</span>
@@ -75,7 +70,7 @@
         <button data-element="schwarzfeuer" style="--k:#c21a2a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/><path d="M16 29c-2.4 0-4-1.6-4-3.8 0-2.6 2.4-3.8 2.6-6.4 2.6 1.6 5.4 3.6 5.4 6.4 0 2.2-1.6 3.8-4 3.8z"/></svg><b>Schwarzes Feuer</b><small>Brand, Fläche</small></button>
         <button data-element="dunkelblitz" style="--k:#7a2cff"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3L8 18h7l-3 11 12-16h-7z"/></svg><b>Dunkle Blitze</b><small>Ladung, Betäubung</small></button>
       </div>
-      <p class="spaeter">Zum Testen. Später wird das Element bei der Heldenerschaffung gewürfelt.</p>
+      <p class="spaeter">Zum Testen. Das Element wird bei der Heldenerschaffung gewürfelt.</p>
     </div>
     <div class="zeile zeit">
       <span>Tageszeit <small id="uhrzeit"></small></span>
@@ -89,6 +84,7 @@
         <button data-lauf="an">Läuft</button><button data-lauf="aus">Bleibt</button>
       </div>
     </div>
+    <p class="spaeter" id="zeitGast" hidden></p>
     <dl class="liste">
       <dt>WASD</dt><dd>laufen</dd>
       <dt>Umschalt</dt><dd>rennen (halten)</dd>
@@ -96,13 +92,13 @@
       <dt>X</dt><dd>gehen ein und aus</dd>
       <dt>Leertaste</dt><dd>springen (kurz tippen: kleiner Sprung), in der Luft noch einmal: Doppelsprung</dd>
       <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
-      <dt>1, 2, …</dt><dd>Waffen der Klasse (Alle: Schwert, Hammer, Pistole, Muskete, Zauberbuch)</dd>
-      <dt>Q, E, F</dt><dd>Zauberbuch: Irrlicht-Kette, Glutring, Schlund (F zeigt die Fläche, linke Maus oder F setzt sie, rechte Maus bricht ab; lädt sich durch Schaden auf)</dd>
+      <dt>Q, E, R</dt><dd>Fähigkeiten der Klasse (Kreise rechts unten zeigen die Abklingzeit)</dd>
+      <dt>F</dt><dd>Ulti am Fadenkreuz, lädt sich durch Schaden auf: die Welt hält kurz inne, dann entlädt sie sich</dd>
       <dt>Linke Maus</dt><dd>angreifen, halten: schwerer Angriff oder aufladen</dd>
       <dt>Rechte Maus</dt><dd>zielen</dd>
       <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
       <dt>Testkampf</dt><dd>Kampfplatz betreten (roter Kreis): Gegner kommen in Wellen, ihr Hieb blitzt vorher rot auf</dd>
-      <dt>R</dt><dd>zum letzten Kontrollpunkt, sonst zum Start</dd>
+      <dt>T</dt><dd>zum letzten Kontrollpunkt, sonst zum Start (danach 10 s warten)</dd>
       <dt>Esc</dt><dd>Maus wieder frei</dd>
       <dt>F3</dt><dd>Messwerte ein und aus</dd>
     </dl>
@@ -121,6 +117,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.15b"></script>
+  <script type="module" src="js/einstieg.js?v=n0.16"></script>
 </body>
 </html>

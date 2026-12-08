@@ -1,18 +1,17 @@
 // Tafel „Gemeinsam spielen“: Profil, Raum mit Einladelink, Freunde (online, einladen, hinzufügen), Meldungen und die kleine Anzeige im Spiel.
 // Baut sich selbst in die Seite ein (Knopf in der Pause-Tafel, eigenes CSS). Keine Klick-Töne.
-import { SILHOUETTE } from './profilbild.js?v=n0.15b';
-import { codeOk } from './raum.js?v=n0.15b';
-import { nameOk } from './konto.js?v=n0.15b';
+import { SILHOUETTE } from './profilbild.js?v=n0.16';
+import { codeOk, codeAus } from './raum.js?v=n0.16';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KLASSEN = { krieger: 'Krieger', schuetze: 'Schütze', magier: 'Magier', alle: 'Alle Waffen' };
+const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', heiler: 'Heiler', magier: 'Magier', hexer: 'Hexer', anfuehrer: 'Anführer', alle: 'Alle Waffen' };
 
 export class Tafel {
   constructor(netz) {
     this.netz = netz;
     this.einladungen = [];
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.15b', import.meta.url).href;
+    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.16', import.meta.url).href;
     document.head.appendChild(css);
 
     // Knopf in der Pause-Tafel
@@ -32,10 +31,10 @@ export class Tafel {
     t.addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.matches('input[data-feld="code"]')) this.klick({ target: t.querySelector('[data-tun="beitreten"]') });
       if (e.key === 'Enter' && e.target.matches('input[data-feld="freund"]')) this.klick({ target: t.querySelector('[data-tun="anfragen"]') });
-      if (e.key === 'Enter' && e.target.matches('input[data-feld="name"]')) e.target.blur();
       e.stopPropagation();
     });
-    t.addEventListener('change', e => { if (e.target.matches('input[data-feld="name"]')) this.nameAendern(e.target); });
+    // Raum-Code: nur Ziffern, höchstens vier
+    t.addEventListener('input', e => { if (e.target.matches('input[data-feld="code"]')) { const c = codeAus(e.target.value); if (c !== e.target.value) e.target.value = c; e.target.classList.remove('falsch'); } });
 
     // Meldungen oben und Anzeige im Spiel
     this.meldungen = document.createElement('div'); this.meldungen.id = 'netzMeldungen'; document.body.appendChild(this.meldungen);
@@ -94,8 +93,7 @@ export class Tafel {
         <img class="bild" src="${esc(bild)}" alt="Dein Held">
         <div class="angaben">
           <span class="titel">Dein Profil</span>
-          ${k.konto ? `<b class="name">${esc(k.anzeigeName)}</b><small>Konto des alten Spiels</small>`
-            : `<input data-feld="name" maxlength="16" value="${esc(k.name)}" placeholder="Dein Name" aria-label="Dein Name"><small>${k.name ? 'Gast-Name, änderbar' : 'Bitte einen Namen eingeben'}</small>`}
+          <b class="name">${esc(k.anzeigeName)}</b><small>${k.name ? 'Name im Hauptmenü änderbar (Einstellungen)' : 'Namen im Hauptmenü wählen (Einstellungen)'}</small>
           <span class="code">Dein Code <b>${esc(k.code)}</b> <button class="klein-knopf" data-tun="codeKopieren">Kopieren</button></span>
           <small>${esc(KLASSEN[n.waffen.klasse] || '')}${k.bild ? '' : ' · Bild entsteht beim ersten Öffnen'}</small>
         </div>
@@ -103,15 +101,16 @@ export class Tafel {
       <section class="raum">
         <span class="titel">Raum</span>
         ${r.code ? `
-          <div class="raumcode"><b>${esc(r.code)}</b><button class="klein-knopf" data-tun="verlassen">Verlassen</button></div>
+          <div class="raumcode"><b>${esc(r.code)}</b><button class="klein-knopf" data-tun="raumKopieren">Code kopieren</button><button class="klein-knopf" data-tun="verlassen">Verlassen</button></div>
           <div class="link"><input readonly value="${esc(r.link)}" aria-label="Einladelink"><button class="klein-knopf haupt" data-tun="linkKopieren">Link kopieren</button></div>
           <p class="stand ${anderer ? 'da' : ''}">${statusText}</p>
+          ${anderer ? `<p class="stand">${r.binErsteller ? 'Du hast den Raum erstellt und bestimmst die Tageszeit.' : esc(anderer.name) + ' hat den Raum erstellt und bestimmt die Tageszeit.'}</p>` : ''}
           ${anderer ? `<div class="gegenueber"><img src="${esc(anderer.bild || SILHOUETTE)}" alt=""><span class="wer"><b>${esc(anderer.name)}</b><small>${esc(KLASSEN[anderer.klasse] || '')} · Code ${esc(anderer.code || '')}</small></span>
             ${k.istFreund(anderer.id) ? '<small class="ok">Freund</small>' : `<button class="klein-knopf" data-tun="befreunden" data-id="${esc(anderer.id)}">Als Freund hinzufügen</button>`}</div>
             <button class="knopf haupt" data-tun="spielen">Zum Kampf</button>` : ''}`
         : `${r.status === 'voll' ? `<p class="stand">${statusText}</p>` : ''}
           <button class="knopf haupt" data-tun="erstellen">Raum erstellen</button>
-          <div class="link"><input data-feld="code" maxlength="13" placeholder="Raum-Code, z. B. GLUT-4821" aria-label="Raum-Code"><button class="klein-knopf" data-tun="beitreten">Beitreten</button></div>`}
+          <div class="link"><input data-feld="code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Raum-Code, z. B. 4821" aria-label="Raum-Code (vier Ziffern)"><button class="klein-knopf" data-tun="beitreten">Beitreten</button></div>`}
       </section>
       <section class="freunde">
         <span class="titel">Freunde</span>
@@ -121,7 +120,7 @@ export class Tafel {
       <p class="klein netz-fuss">${l.nurLokal ? 'Treffpunkt nur in diesem Browser' + (l.fehler ? ' (Supabase: ' + esc(l.fehler) + ')' : '') + '. Andere Rechner sind so nicht erreichbar.' : 'Treffpunkt verbunden · Spieldaten gehen direkt zwischen euren Browsern.'}</p>`;
     for (const [f, v] of Object.entries(merk)) {
       const i = this.el.querySelector(`input[data-feld="${f}"]`);
-      if (i && (f !== 'name' || fokus?.[0] === 'name')) i.value = v;
+      if (i) i.value = v;
     }
     if (fokus) { const i = this.el.querySelector(`input[data-feld="${fokus[0]}"]`); if (i) { i.focus(); try { i.setSelectionRange(fokus[1], fokus[2]); } catch (e) { /* egal */ } } }
     this.anzeige(true);
@@ -138,7 +137,7 @@ export class Tafel {
     const a = r.anderer;
     const weg = r.weg === 'direkt' ? 'direkt' : r.weg === 'umweg' ? 'Umweg' : 'verbindet';
     const ms = r.verbindung?.rtt ? Math.round(r.verbindung.rtt) + ' ms' : '';
-    this.status.innerHTML = `<b>${esc(r.code)}</b>${a ? ` · ${esc(a.name)} · ${weg}${ms ? ' · ' + ms : ''}` : ' · wartet auf Mitspieler'}`;
+    this.status.innerHTML = `<b>Raum ${esc(r.code)}</b>${a ? ` · ${esc(a.name)} · ${weg}${ms ? ' · ' + ms : ''}` : ' · wartet auf Mitspieler'}`;
     this.status.classList.toggle('da', !!a && (r.weg === 'direkt' || r.weg === 'umweg'));
   }
 
@@ -170,11 +169,6 @@ export class Tafel {
     this.oeffnen();
   }
 
-  nameAendern(feld) {
-    if (this.netz.konto.nameSetzen(feld.value)) { this.netz.lobby.profilNeu(); this.netz.raum.profilNeu(); this.neu(); }
-    else feld.classList.add('falsch');
-  }
-
   async kopieren(text, was) {
     try { await navigator.clipboard.writeText(text); this.meldung(was + ' kopiert.'); }
     catch (e) { this.meldung(was + ': ' + esc(text), '', 8000); }
@@ -188,13 +182,14 @@ export class Tafel {
     else if (tun === 'erstellen') { await n.erstellen(); }
     else if (tun === 'beitreten') {
       const f = this.el.querySelector('input[data-feld="code"]');
-      const c = (f?.value || '').trim().toUpperCase().replace(/\s+/g, '');
-      if (codeOk(c)) await n.betreten(c); else { f?.classList.add('falsch'); this.meldung('Der Code sieht so aus: GLUT-4821'); }
+      const c = codeAus(f?.value);
+      if (codeOk(c)) await n.betreten(c); else { f?.classList.add('falsch'); this.meldung('Der Raum-Code hat vier Ziffern, z. B. 4821.'); }
     }
     else if (tun === 'dazu') await n.betreten(b.dataset.raum);
     else if (tun === 'verlassen') await n.verlassen();
     else if (tun === 'linkKopieren') this.kopieren(n.raum.link, 'Link');
     else if (tun === 'codeKopieren') this.kopieren(n.konto.code, 'Code');
+    else if (tun === 'raumKopieren') this.kopieren(n.raum.code, 'Raum-Code');
     else if (tun === 'einladen') { if (!n.raum.code) await n.erstellen(); n.einladen(b.dataset.id); }
     else if (tun === 'entfernen') { n.konto.freundEntfernen(b.dataset.id); this.neu(); }
     else if (tun === 'anfragen') {

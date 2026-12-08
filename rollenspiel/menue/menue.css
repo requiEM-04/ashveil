@@ -110,6 +110,12 @@ body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh 
   background: rgba(18, 19, 19, .6); border: 1px solid var(--rand); padding: .45rem .7rem; cursor: pointer; }
 #hauptmenue .einstellungen .wahl button:hover, #hauptmenue .einstellungen .wahl button:focus-visible { color: var(--gruen); border-color: var(--rand-hell); outline: none; }
 #hauptmenue .einstellungen .wahl button.an { color: var(--gruen); border-color: var(--gruen-tief); background: rgba(142, 155, 108, .16); }
+#hauptmenue .einstellungen .name { width: 11.5rem; box-sizing: border-box; font: 400 15px/1 var(--serif); letter-spacing: .04em; color: var(--knochen);
+  background: rgba(18, 19, 19, .6); border: 1px solid var(--rand); padding: .45rem .6rem; outline: none; }
+#hauptmenue .einstellungen .name::placeholder { color: rgba(232, 220, 200, .35); font-variant: small-caps; }
+#hauptmenue .einstellungen .name:focus { border-color: var(--rand-hell); }
+#hauptmenue .einstellungen .name.falsch { border-color: #9e1c26; }
+#hauptmenue .einstellungen .name.gemerkt { border-color: var(--gruen-tief); }
 #hauptmenue .einstellungen .zurueck { display: block; margin: .9rem auto 0; font: 400 15px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: rgba(232, 220, 200, .8);
   background: transparent; border: 1px solid transparent; padding: .55rem 1.6rem; cursor: pointer; }
 #hauptmenue .einstellungen .zurueck:hover, #hauptmenue .einstellungen .zurueck:focus-visible { color: var(--gruen); border-color: rgba(139, 150, 112, .55); outline: none; }

@@ -1,6 +1,6 @@
 // Treffpunkt aller, die das Spiel gerade offen haben: wer ist online (für die Freundesliste), Einladungen, Freundschaftsanfragen.
 // Kanal „ashveil-lobby“. Jeder zeigt dort sein Profil (Name, Code, Klasse, Bild) und den Raum, in dem er gerade ist.
-import { kanalOeffnen } from './kanal.js?v=n0.15b';
+import { kanalOeffnen } from './kanal.js?v=n0.16';
 
 export class Lobby {
   constructor(konto, { beiEinladung, beiAnfrage, beiAenderung, beiMeldung }) {

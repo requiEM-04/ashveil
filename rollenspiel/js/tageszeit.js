@@ -35,6 +35,7 @@ export class Tageszeit {
     this.lauf = d.lauf;
     this.uhr = d.stand === 'nacht' ? 0 : 12;
     this.ziel = null;                 // Zeitraffer bis zu dieser Stunde
+    this.fremd = false;               // zu zweit als Gast: der Ersteller des Raums bestimmt die Zeit (nichts speichern)
     this.hell = null;
     this.c = { horizont: new T.Color(), zenit: new T.Color(), oben: new T.Color(), unten: new T.Color(), licht: new T.Color() };
     // Himmel: Verlauf vom Horizont (gleich dem Nebel, damit die Ferne nahtlos verschwimmt) zum Zenit
@@ -53,7 +54,18 @@ export class Tageszeit {
     this.merken(stand);
   }
   laufSetzen(an) { this.lauf = an; this.merken(this.ziel != null ? (this.ziel === 0 ? 'nacht' : 'tag') : this.stand); }
-  merken(stand) { tageszeitMerken({ stand, lauf: this.lauf }); }
+  merken(stand) { if (!this.fremd) tageszeitMerken({ stand, lauf: this.lauf }); }
+
+  // Zeit des Raum-Erstellers übernehmen: { u: Uhr, z: Ziel seines Zeitraffers oder null, l: läuft }.
+  // Liegt er bis 12 h voraus, dreht der Zeitraffer vorwärts dorthin; kleine Abweichungen direkt.
+  uebernehmen({ u, z = null, l = true }) {
+    if (!Number.isFinite(u)) return;
+    this.lauf = !!l;
+    if (z != null && Number.isFinite(z)) { this.ziel = z; return; }
+    const vor = ((u - this.uhr) % 24 + 24) % 24;
+    if (vor > 0.6 && vor <= 12) this.ziel = u;
+    else { this.uhr = u; this.ziel = null; }
+  }
 
   // dt: Spielzeit; laeuft: nur im Spiel zählt die Uhr von selbst weiter
   bild(dt, laeuft = true) {
