@@ -9,18 +9,18 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.22';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.22';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.22';
-import { Faeden } from './faden.js?v=n0.22';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.22';
-import { VERKOHLEN } from './verkohlen.js?v=n0.22';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.22';
-import { NAHKAMPF } from './nahkampf.js?v=n0.22';
-import { FORMEN } from './formen.js?v=n0.22';
-import { ELEMENTE } from './elemente.js?v=n0.22';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.22';
-import * as toeneDatei from './toene_datei.js?v=n0.22';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.23';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.23';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.23';
+import { Faeden } from './faden.js?v=n0.23';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.23';
+import { VERKOHLEN } from './verkohlen.js?v=n0.23';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.23';
+import { NAHKAMPF } from './nahkampf.js?v=n0.23';
+import { FORMEN } from './formen.js?v=n0.23';
+import { ELEMENTE } from './elemente.js?v=n0.23';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.23';
+import * as toeneDatei from './toene_datei.js?v=n0.23';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -60,6 +60,9 @@ addEventListener('keydown', entsperren, { capture: true, passive: true });
 export class Zauberbild {
   constructor(szene, { kamera, effekte = null, stufe = 'mittel' } = {}) {
     const leicht = stufe === 'leicht';
+    // Effekt-Budget (Review 3.3) zum Vergleichen abschaltbar: ?ohnesparen = alter Stand ohne Spar-Volumen
+    const sparen = !new URLSearchParams(location.search).has('ohnesparen');
+    // klein: kleine Volumen (Kugel, Marke, Flamme, Brand) brauchen auf „leicht“ nur 10 Strahlschritte (Vergleich mit gleicher Saat: kaum Unterschied)
     // Leistung je Grafikstufe: Strahlschritte im Volumen-Feuer, wie viele Volumen gleichzeitig, wie viele Effekt-Lichter
     // weit: Feuer-Volumen weiter weg als das bleiben unsichtbar; brand: Flammen-Volumen an brennenden Gegnern (sonst nur Glut und Rauch)
     const Q = { leicht: { schritte: 0.5, anzahl: 0.35, lichter: 2, weit: 45, brand: false }, mittel: { schritte: 0.7, anzahl: 0.6, lichter: 3, weit: 60, brand: true }, hoch: { schritte: 1, anzahl: 1, lichter: 5, weit: 100, brand: true } }[stufe] || { schritte: 0.7, anzahl: 0.6, lichter: 3, weit: 50, brand: true };
@@ -92,16 +95,24 @@ export class Zauberbild {
     const S = n => Math.max(16, Math.round(n * Q.schritte));
     this.POOL = {};
     const pool = (name, art, n, o) => {
-      this.POOL[name] = Array.from({ length: Math.max(1, Math.round(n * Q.anzahl)) }, () => { const k = feuerKoerper(art, { ...o, schritte: S(o.schritte ?? 40) }); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; });
+      this.POOL[name] = Array.from({ length: Math.max(1, Math.round(n * Q.anzahl)) }, () => { const k = feuerKoerper(art, { ...o, schritte: sparen && leicht && o.klein ? 10 : S(o.schritte ?? 40) }); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; });
     };
-    pool('kugel', 'ball', 5, { radius: 0.2, schweif: 1, tempo: 1.6, palette: 'element', rauchFarbe: E_RAUCH });
-    pool('marke', 'ball', 8, { radius: 0.12, schweif: 0, tempo: 2.2, palette: 'elementMarke', rauch: 0 });
+    pool('kugel', 'ball', 5, { klein: true, radius: 0.2, schweif: 1, tempo: 1.6, palette: 'element', rauchFarbe: E_RAUCH });
+    pool('marke', 'ball', 8, { klein: true, radius: 0.12, schweif: 0, tempo: 2.2, palette: 'elementMarke', rauch: 0 });
     pool('expl', 'explosion', 8, { radius: 1, schritte: 44, palette: 'element', rauchFarbe: E_RAUCH });
     pool('gross', 'explosion', 1, { radius: 1, schritte: 48, palette: 'element', rauchFarbe: E_RAUCH_TIEF });
     pool('saeule', 'flamme', 1, { radius: 0.9, hoehe: 4, tempo: 1.5, palette: 'element', rauchFarbe: E_RAUCH_TIEF, schritte: 48 });
-    pool('flamme', 'flamme', 20, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
-    pool('brand', 'flamme', 6, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 26 });
+    pool('flamme', 'flamme', 20, { klein: true, radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
+    pool('brand', 'flamme', 6, { klein: true, radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 26 });
     pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
+    // Spar-Volumen (Review 3.3: nie unsichtbar, wenn es Schaden macht): gleiche Form, 8–10 Strahlschritte, feste kleine Anzahl.
+    // nimm() greift darauf zurück, wenn der volle Pool belegt ist, statt einem laufenden Effekt das Volumen zu stehlen.
+    const spar = (name, art, n, o) => { if (!sparen) return; this.POOL[name] = Array.from({ length: n }, () => { const k = feuerKoerper(art, o); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; }); };
+    spar('kugelS', 'ball', 4, { radius: 0.2, schweif: 1, tempo: 1.6, palette: 'element', rauchFarbe: E_RAUCH, schritte: 8 });
+    spar('markeS', 'ball', 4, { radius: 0.12, schweif: 0, tempo: 2.2, palette: 'elementMarke', rauch: 0, schritte: 8 });
+    spar('explS', 'explosion', 4, { radius: 1, palette: 'element', rauchFarbe: E_RAUCH, schritte: 10 });
+    spar('flammeS', 'flamme', 6, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
+    spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
     this.schweifR = new Schweif(szene, 'rauch', { leben: 0.6, farbe: STIL.E.schweif });
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
@@ -152,7 +163,8 @@ export class Zauberbild {
 
   // ---------- Werkzeuge ----------
   nimm(name) {
-    const k = this.POOL[name].find(x => x.frei) || this.POOL[name].reduce((a, b) => (a.seit < b.seit ? a : b));
+    const L = this.POOL[name], S = this.POOL[name + 'S'];
+    const k = L.find(x => x.frei) || S?.find(x => x.frei) || L.reduce((a, b) => (a.seit < b.seit ? a : b));
     k.frei = false; k.seit = this.uhr; k.gruppe.visible = true;
     k.U.deck.value = 1; k.U.kraft.value = 1; k.U.alter.value = 0; k.U.saat.value = zuf() * 7; k.U.rauch.value = 1;
     k.gruppe.rotation.set(0, 0, 0); k.gruppe.scale.setScalar(1);
@@ -254,7 +266,8 @@ export class Zauberbild {
   // Brennen am Gegner: eine Flamme hängt an der Brust, Rauchfäden steigen, Glut springt ab
   brennen({ folgen = null } = {}, dauer = 3.5) {
     if (!folgen) return;
-    const f = this.Q.brand ? this.nimm('brand') : null, q = v3();
+    // auf „leicht“ eine Spar-Flamme statt gar keiner (brennende Gegner sollen erkennbar brennen)
+    const f = this.Q.brand ? this.nimm('brand') : (this.POOL.brandS?.find(x => x.frei) ? this.nimm('brandS') : null), q = v3();
     this.lauf((e, dt) => {
       q.copy(folgen());
       const st = glatt(e.t / 0.25) * (1 - glatt((e.t - dauer + 0.8) / 0.8));
