@@ -43,7 +43,8 @@ export const WAFFEN = [
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true, nurStand: true }, ziel: 'Zauber_Bereit', buchArm: true,
     hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)',
-    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen · Q Gabelblitz · E Blitzsprung · F Ulti (Rückschlag, am Fadenkreuz)' },
+    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen · Q Gabelblitz · E Blitzsprung · F Ulti (Rückschlag, am Fadenkreuz)',
+    hinweisGift: 'Linke Maus: Giftspritzer · halten: Gasbombe · rechte Maus: zielen · Q Seuche · E Faulnebel · F Ulti (Pestwolke, am Fadenkreuz)' },
 ];
 // Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
 // (so viel Schaden für eine volle Ladung)
@@ -120,6 +121,7 @@ export class Waffen {
     this.fremdSteht = false; this.fremdFrost = 0;
     this.spaet = [];          // verzögerte Schritte in Welt-Zeit
     this.kugeln = [];         // fliegende Kugelblitze
+    this.wolken = [];         // Gaswolken (Pesthauch): wer darin steht, bekommt Stapel
     this._brust = V();
     this.fk = new Faehigkeiten(this);   // Q, E, R und Ulti der Klasse (klassen.js)
   }
@@ -135,9 +137,12 @@ export class Waffen {
     }
     this.zauberbild.elementSetzen(this.element);
     if (this.schweif) this.schweif.farbe(this.waffe.schweif ? this.E.schweif : '#ffffff');
-    for (const t of this.puppen.liste) { t.ladung = 0; t.ueberladen = false; this.ladungBild(t); }
+    for (const t of this.puppen.liste) { t.ladung = 0; t.ueberladen = false; this.ladungBild(t); this.giftWeg(t); }
+    for (const w of this.wolken) w.W.weg = true;
+    this.wolken = [];
   }
   get blitzArt() { return this.E.art === 'blitz'; }
+  get giftArt() { return this.E.art === 'gift'; }
   brust() { return this._brust.copy(this.steuerung.fuss).setY(this.steuerung.fuss.y + 1.15); }
 
   async laden_(loader) {
@@ -235,7 +240,8 @@ export class Waffen {
 
   // ---------- Treffer ----------
   // bild: 'kit' = Treffer der Klassen-Kits (kitTreffer: Feuer ohne Ball und ohne Aufleuchten); reaktion: leicht, schwer, um, keine
-  treffer(puppe, schaden, { krit = false, punkt = null, richtung = V(0, 0, 1), wucht = 0.5, art = 'hieb', bild = null, reaktion = null } = {}) {
+  // stapel (Pesthauch): Gift-Stapel dieses Treffers; ohne Angabe gibt jeder Zauber- und Kit-Treffer einen, Gift-Schaden selbst keinen
+  treffer(puppe, schaden, { krit = false, punkt = null, richtung = V(0, 0, 1), wucht = 0.5, art = 'hieb', bild = null, reaktion = null, stapel = null } = {}) {
     const p = punkt || puppe.rumpf.clone();
     // Brand-Spuren am Körper (E1): Zauber zünden an, Brand am Boden hält es am Glühen (Kruste nur im Feuer, sonst leicht dunkler)
     if (art === 'zauber' || art === 'brand') puppe.verkohlen?.brennen(art === 'brand' ? 1.2 : 2.5);
@@ -243,12 +249,16 @@ export class Waffen {
     if (mk.m !== 1) schaden = Math.round(schaden * mk.m);
     krit = krit || mk.krit;
     this.zahlen.zeige(p, schaden, { krit });
-    const blitz = this.E.art === 'blitz', leuchten = bild === 'kit' ? (blitz ? 0.35 : 0) : 1;
+    const blitz = this.E.art === 'blitz', leuchten = art === 'gift' ? 0.2 : bild === 'kit' ? (blitz ? 0.35 : 0) : 1;
     this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
     const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten });
     this.beiSchaden?.(puppe, schaden, folge);
     if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN);
     this.fk.nachTreffer(puppe, schaden);
+    if (this.giftArt && art !== 'gift') {
+      const n = stapel ?? (art === 'zauber' || bild === 'kit' ? 1 : 0);
+      if (puppe.tot) this.giftTod(puppe, n); else if (n > 0) this.stapelGeben(puppe, n);
+    }
     // Stoff statt Plättchen: Puppe = Leinenstaub + Strohfasern, Gegner = Staub aus der Kleidung
     if (art === 'hieb' || art === 'schuss') this.zauberbild.trefferStoff(p, richtung, (art === 'schuss' ? 0.4 : 0.6) + wucht * 0.6, { puppe: !puppe.art });
     if (bild === 'kit') { const st = 0.6 + wucht * 0.5 + (krit ? 0.3 : 0); this.zauberbild.kitTreffer({ folgen: () => puppe.rumpf.clone() }, richtung, st, { schwer: reaktion !== 'leicht' }); }
@@ -275,6 +285,7 @@ export class Waffen {
     if (this.spaet.length) { const jetzt = this.spaet.filter(x => x.t <= this.weltZeit); if (jetzt.length) { this.spaet = this.spaet.filter(x => x.t > this.weltZeit); for (const x of jetzt) x.fn(); } }
     this.kugelnBild(dW);
     this.blitzZustand(dW);
+    this.giftZustand(dW);
     if (this.wartet) { this.wartet.t -= dt; if (this.wartet.t <= 0) this.wartet = null; }
 
     const w = this.waffe;
@@ -655,11 +666,11 @@ export class Waffen {
     const vorHand = () => { const v = 0.3 + 0.35 * this.ladung; return hand().add(V(Math.sin(this.steuerung.blick) * v, 0.12 + 0.2 * this.ladung, Math.cos(this.steuerung.blick) * v)); };
     const zb = this.zauberbild;
     const z = this.zauberNun;
-    const B = this.blitzArt, ZE = this.E.zauber;
+    const B = this.blitzArt, G = this.giftArt, ZE = this.E.zauber;
     // Fähigkeiten (nur ohne laufenden Zauber); welche Form, sagt das Element
     if (!z && e && this.fk.magier) {
-      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : 'kette'); this.zuFrueh('q'); }
-      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart(B ? 'sprung' : 'glut'); this.zuFrueh('e'); }
+      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : G ? 'seuche' : 'kette'); this.zuFrueh('q'); }
+      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart(B ? 'sprung' : G ? 'faul' : 'glut'); this.zuFrueh('e'); }
       // F: bricht sofort dort los, wo das Fadenkreuz hinzeigt (kein Zielkreis)
       if (e.neu('KeyF')) { if (this.ulti >= 1) { if (this.ultiFrei()) return this.ultiStart(); } else this.zuFrueh('f'); }
     }
@@ -680,7 +691,7 @@ export class Waffen {
       if (z.art === 'sprung') return this.sprungBild(z);
       this.blickNachKamera(true);
       this.steuerung.mod.tempo = z.art === 'lang' ? 0.7 : 0.85;
-      this.kam.ziel = rechts ? 1 : z.art === 'kette' || z.art === 'gabel' ? 0.8 : 0.6;
+      this.kam.ziel = rechts ? 1 : z.art === 'kette' || z.art === 'gabel' || z.art === 'seuche' ? 0.8 : 0.6;
       if (z.kp && !z.fertig) z.kp.copy(vorHand());   // Kugelblitz bleibt bis zum Wurf vor der Hand
       if (z.art === 'lang' && z.phase === 'laden') {
         // Feuerball laden: die Kugel vor der Hand wächst von selbst mit (zauberbild.handFeuer, LADEN_ZAUBER)
@@ -701,16 +712,22 @@ export class Waffen {
         const r = ziel.punkt.clone().sub(p).normalize();
         const lock = this.zielFuer(ziel);
         if (z.art === 'kurz' && B) this.blitzFunke(p, ziel);
-        else if (z.art === 'kurz') { const K = ZE.kurz; this.feuerkugel(p, r, { tempo: K.tempo, groesse: 0.42, kugel: 0.24, radius: K.flaeche.r, schaden: K.schaden, splash: K.flaeche.schaden, treff: 0.24, lock, ziel: ziel.punkt, schwere: 7 }); }
+        // Feuer: Kugel mit Fläche; Pesthauch: Giftspritzer ohne Fläche, +Stapel, fliegt höchstens weite m
+        else if (z.art === 'kurz') { const K = ZE.kurz; this.feuerkugel(p, r, { tempo: K.tempo, groesse: 0.42, kugel: G ? 0.16 : 0.24, radius: K.flaeche?.r ?? 1, schaden: K.schaden, splash: K.flaeche?.schaden ?? 0, treff: 0.24, lock, ziel: ziel.punkt, schwere: 7, stapel: K.stapel, weite: K.weite }); }
         else if (z.art === 'lang' && B) this.kugelblitzLos(z, p, ziel);
         else if (z.art === 'gabel') this.gabelblitz(p, ziel, lock);
         else if (z.art === 'lang') {
           if (z.kugel) { z.kugel.weg = true; z.kugel = null; }
           const l = z.ladung, L = ZE.lang, zw = ([a, b]) => a + (b - a) * l;
-          this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.7, kugel: 0.12 + 0.33 * l, radius: zw(L.flaeche.r), schaden: Math.round(zw(L.schaden)), splash: Math.round(zw(L.flaeche.schaden)),
+          // Pesthauch: Gasbombe, platzt zu einer Wolke (Größe und Dauer nach Ladung), die mit dem Wind treibt
+          if (G) this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.5, kugel: 0.12 + 0.25 * l, radius: zw(L.wolke.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
+            treff: 0.3 + l * 0.3, lock, ziel: ziel.punkt, schwere: 9, stapel: L.stapel, weite: L.weite, wolke: { r: zw(L.wolke.r), dauer: zw(L.wolke.dauer), wind: L.wolke.wind, stapelJeS: L.wolke.stapelJeS } });
+          else this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.7, kugel: 0.12 + 0.33 * l, radius: zw(L.flaeche.r), schaden: Math.round(zw(L.schaden)), splash: Math.round(zw(L.flaeche.schaden)),
             krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: zw(L.brand), ziel: ziel.punkt, schwere: 9 });
         } else if (z.art === 'kette') this.irrlichtKette(p, ziel, lock);
+        else if (z.art === 'seuche') this.seuche(p, ziel, lock);
         else if (z.art === 'glut') this.glutring();
+        else if (z.art === 'faul') this.faulnebel();
       }
       if (z.t >= z.dauer) { this.zauberNun = null; this.ladung = 0; }
       return;
@@ -751,14 +768,14 @@ export class Waffen {
   zauberStart(art) {
     const h = this.held, zb = this.zauberbild, ZE = this.E.zauber;
     const hand = () => (h.punkt('Middle1R') || this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4)).add(V(Math.sin(this.steuerung.blick) * 0.2, 0.08, Math.cos(this.steuerung.blick) * 0.2));
-    if (art === 'kette' || art === 'gabel') {
+    if (art === 'kette' || art === 'gabel' || art === 'seuche') {
       // schneller Wurf aus dem Feuerkugel-Clip (Freigabe Bild 14)
       const dauer = h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.03, aus: 0.15, tempo: 1.4 });
       this.zauberNun = { art, t: 0, frei: 9 / 30 / 1.4, dauer: dauer * 0.7 };
       zb.handFeuer(hand(), { folgen: hand, art: 'irr', radius: 0.11, wachsen: 0.1, dauer: 0.25 });
       this.cd.q = ZE.q.abkling;
-    } else if (art === 'glut') {
-      // Glutring: Buch hoch, Hand in den Boden (Bild 23), dann läuft der Ring los
+    } else if (art === 'glut' || art === 'faul') {
+      // Glutring (Faulnebel ebenso): Buch hoch, Hand in den Boden (Bild 23), dann läuft der Ring los
       const dauer = h.spiele('Zauber_Glutring', { voll: true, ein: 0.05, aus: 0.25, tempo: 1.25 });
       this.zauberNun = { art, t: 0, frei: 23 / 30 / 1.25, dauer: dauer * 0.62 };
       this.cd.e = ZE.e.abkling;
@@ -791,7 +808,7 @@ export class Waffen {
   }
 
   feuerkugel(p, r, o) {
-    const g = { ...o, p: p.clone(), pAlt: p.clone(), pz: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
+    const g = { ...o, p: p.clone(), pAlt: p.clone(), pz: p.clone(), start: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
     // Bogen: Abwurf etwas höher, so dass die Kugel trotz Schwere genau am Fadenkreuz ankommt (bis 45 m; weiter fällt sie ab)
     if (o.schwere && o.ziel) {
       const d = o.ziel.clone().sub(p), l = d.length(), t = Math.min(l, 45) / o.tempo;
@@ -832,6 +849,8 @@ export class Waffen {
         this.explosion(end, g, hit.info, r);
         g.weg = true;
       } else g.p.addScaledVector(r, schritt);
+      // höchstens weite m (Pesthauch): Spritzer fällt, Gasbombe platzt in der Luft (die Wolke sinkt auf den Boden darunter)
+      if (!g.weg && g.weite && g.p.distanceTo(g.start) > g.weite) { this.explosion(g.p.clone(), g, null, r); g.weg = true; }
       if (g.t > 4) g.weg = true;
       // Spur (Funken, Rauch) zeichnet zauberbild.geschoss
       if (g.weg) g.kern.weg = true;
@@ -854,15 +873,17 @@ export class Waffen {
     if (g.krit) this.beiEinschlag?.(1);
     // Brand am Boden (Feuerball): Flammen, die eine Weile Schaden machen
     if (g.brand && b) this.braende.push({ p: b, r: rad * 0.65, t: 0, dauer: g.brand, tick: 0.25 });
+    // Gasbombe (Pesthauch): Wolke am Boden, treibt in Wurfrichtung mit dem Wind
+    if (g.wolke) this.wolkeNeu(this.zauberbild.giftWolke(b || this.boden(p, 30) || p.clone(), { r: g.wolke.r, dauer: g.wolke.dauer, wind: g.wolke.wind, richtung: Math.atan2(r.x, r.z) }), g.wolke.stapelJeS);
     // Direkter Treffer
     const direkt = info?.puppe;
     if (direkt) {
       const krit = !!g.krit || info.teil === 'kopf';
-      this.treffer(direkt, Math.round(info.teil === 'kopf' ? g.schaden * 1.5 : g.schaden), { krit, punkt: p, richtung: r.clone().setY(0).normalize(), wucht: gross ? 1 : 0.6, art: 'zauber' });
+      this.treffer(direkt, Math.round(info.teil === 'kopf' ? g.schaden * 1.5 : g.schaden), { krit, punkt: p, richtung: r.clone().setY(0).normalize(), wucht: gross ? 1 : 0.6, art: 'zauber', stapel: g.stapel });
       this.stopp = gross ? 0.1 : 0.04;
     }
     // Druckwelle: alle anderen in Reichweite mit freier Sicht, am Rand noch gut die Hälfte
-    for (const pu of this.puppen.liste) {
+    if (g.splash > 0) for (const pu of this.puppen.liste) {
       if (pu === direkt) continue;
       const d = Math.min(pu.rumpf.distanceTo(p), pu.p.distanceTo(p));
       if (d > rad + 0.4) continue;
@@ -1094,6 +1115,107 @@ export class Waffen {
     this.effekte.wucht({ wackeln: 5 });
   }
 
+  // ---------- Pesthauch (Element-Blatt pesthauch) ----------
+  // Zustand Gift: jeder Treffer legt Stapel an (bis stapelMax), je Stapel proStapel Schaden je Sekunde (Tick alle tick s).
+  // Ohne neuen Stapel bleibt alles dauer s, danach fällt je Sekunde einer weg. Ab schwaechung.ab Stapeln macht ein Gegner
+  // weniger Schaden (gegner.js), stirbt er mit mindestens platzen.ab Stapeln, platzt er zu einer kleinen Wolke. Alles in Welt-Zeit.
+  stapelGeben(t, n = 1) {
+    const Z = this.E.zustand;
+    if (Z.art !== 'gift' || !t || t.tot || n <= 0) return;
+    const g = t.gift ||= { n: 0, seit: 0, tick: 0, h: null };
+    g.n = Math.min(Z.stapelMax, Math.ceil(g.n) + n); g.seit = this.weltZeit; t.geplatzt = false;
+    // Bild neu (Dunst, Striche über dem Kopf): die Haltezeit läuft im Bild wie in der Mechanik von vorn
+    if (g.h) g.h.weg = true;
+    g.h = this.zauberbild.vergiftet({ folgen: () => t.rumpf }, Math.ceil(g.n), Z.dauer);
+    t.schwaechung = Math.ceil(g.n) >= Z.schwaechung.ab ? Z.schwaechung.schaden : 0;
+  }
+  giftWeg(t) {
+    if (t.gift?.h) t.gift.h.weg = true;
+    t.gift = null; t.schwaechung = 0;
+  }
+  // Tod mit Gift (n = Stapel des tödlichen Treffers): ab platzen.ab Stapeln platzt er, die Wolke treibt vom Helden weg
+  giftTod(t, n = 0) {
+    const Z = this.E.zustand, k = Math.min(Z.stapelMax, Math.ceil(t.gift?.n || 0) + n);
+    this.giftWeg(t);
+    if (t.geplatzt || k < Z.platzen.ab) return;
+    t.geplatzt = true;
+    const P = Z.platzen, f = this.steuerung.fuss;
+    this.wolkeNeu(this.zauberbild.platzen(t.p.clone(), { r: P.r, dauer: P.dauer, wind: 0.2, richtung: Math.atan2(t.p.x - f.x, t.p.z - f.z) }), P.stapelJeS);
+  }
+  // Gaswolke W (zauberbild: giftWolke, faulnebel, platzen, Pestwolke): je Sekunde jeS Stapel für jeden darin.
+  // start: Anteil des ersten Stapels beim Betreten (0,5 = nach einer halben Sekunde); blind: Gegner darin verlieren den Helden
+  wolkeNeu(W, jeS = 1, { start = 0.5, blind = 0 } = {}) {
+    if (W) this.wolken.push({ W, jeS, start, blind, acc: new Map() });
+  }
+  wolkenBild(dW) {
+    for (const w of this.wolken) {
+      const W = w.W;
+      if (W.weg || W.u >= 1) { w.fertig = true; continue; }
+      for (const t of this.puppen.liste) {
+        if (t.tot || Math.hypot(t.p.x - W.m.x, t.p.z - W.m.z) > W.r + 0.3 || Math.abs(t.p.y - W.m.y) > 2) continue;
+        const a = (w.acc.get(t) ?? w.start) + dW * w.jeS;
+        if (a >= 1) { this.stapelGeben(t, 1); w.acc.set(t, a - 1); } else w.acc.set(t, a);
+        if (w.blind && t.w) t.blind = Math.max(t.blind || 0, w.blind);
+      }
+    }
+    this.wolken = this.wolken.filter(w => !w.fertig);
+  }
+  // je Bild (Welt-Zeit): Wolken, Gift-Schaden im Takt, Stapel verfallen, Schwächung
+  giftZustand(dW) {
+    if (dW <= 0) return;
+    const Z = this.E.zustand, gift = Z.art === 'gift';
+    if (gift) this.wolkenBild(dW);
+    for (const t of this.puppen.liste) {
+      const g = t.gift; if (!g) continue;
+      if (t.tot || !gift || g.n <= 0) { this.giftWeg(t); continue; }
+      g.tick += dW;
+      if (g.tick >= Z.tick) {
+        g.tick -= Z.tick;
+        const n = Math.ceil(g.n), s = Math.round(n * Z.proStapel * Z.tick);
+        // faulen: dunkelt nach (verkohlen ohne Kruste, Stärke aus dem Blatt)
+        t.verkohlen?.brennen(0.3 * n * Z.tick);
+        if (s > 0) this.treffer(t, s, { punkt: t.rumpf.clone(), wucht: 0, art: 'gift', reaktion: 'keine' });
+        if (t.tot) { this.giftTod(t); continue; }
+      }
+      if (this.weltZeit - g.seit > Z.dauer) g.n = Math.max(0, g.n - dW);
+      t.schwaechung = Math.ceil(g.n) >= Z.schwaechung.ab ? Z.schwaechung.schaden : 0;
+    }
+  }
+  // Q: Seuche. Klumpen aufs Ziel unter dem Fadenkreuz (Schaden, +stapel), dann springen seine Stapel als Schwaden auf bis zu
+  // ziele − 1 Nachbarn in sprung m (Anteil weitergabe, mindestens 1). Wirkung, wenn das Bild ankommt (zeiten aus gift.js).
+  seuche(p, ziel, lock) {
+    const Q = this.E.zauber.q;
+    const erst = lock || this.zielFuer(ziel, 0.3, Q.weite);
+    if (!erst || erst.rumpf.distanceTo(p) > Q.weite + 2) {
+      const r = ziel.punkt.clone().sub(p); const l = Math.min(Q.weite, r.length()); r.normalize();
+      const hit = this.strahl(p, r, l, true);
+      this.zauberbild.seuche([p.clone(), p.clone().addScaledVector(r, hit ? hit.t : l)]);
+      return;
+    }
+    const kette = [erst];
+    while (kette.length < Q.ziele) { const n = this.naechste(kette.at(-1).rumpf, Q.sprung, kette)[0]; if (!n) break; kette.push(n); }
+    const h = this.zauberbild.seuche([p.clone(), ...kette.map(t => t.rumpf.clone())], { ziele: kette.map(t => ({ folgen: () => t.rumpf })) });
+    kette.forEach((t, i) => this.spaeter(h.zeiten?.[i] ?? 0.1 + i * 0.35, () => {
+      if (t.tot) return;
+      if (!i) { this.treffer(t, Q.schaden, { punkt: t.rumpf.clone(), richtung: V(t.p.x - p.x, 0, t.p.z - p.z).normalize(), wucht: 0.5, art: 'zauber', stapel: Q.stapel }); return; }
+      const vor = Math.ceil(kette[i - 1].gift?.n || Q.stapel);
+      this.stapelGeben(t, Math.max(1, Math.round(vor * Q.weitergabe)));
+    }));
+    this.effekte.wucht({ wackeln: 4 });
+  }
+  // E: Faulnebel. Gas bricht um den Helden aus (+stapel), der Nebel liegt dauer s, darin stapelJeS je Sekunde;
+  // Gegner darin verlieren den Helden blind s aus den Augen (gegner.js)
+  faulnebel() {
+    const Z = this.E.zauber.e, f = this.steuerung.fuss.clone();
+    const W = this.zauberbild.faulnebel(f, { r: Z.r, dauer: Z.dauer });
+    for (const t of this.puppen.liste) {
+      if (t.tot || Math.hypot(t.p.x - f.x, t.p.z - f.z) > Z.r + 0.3 || Math.abs(t.p.y - f.y) > 2) continue;
+      this.stapelGeben(t, Z.stapel);
+      if (t.w) t.blind = Math.max(t.blind || 0, Z.blind);
+    }
+    this.wolkeNeu(W, Z.stapelJeS, { start: 0, blind: Z.blind });
+  }
+
   // Freier Weg für eine Kugel (nur Welt, keine Ziele): Strecke bis zum ersten Hindernis
   weltWeg(a, r, max, radius = 0.3) {
     this._kugeln ||= new Map();
@@ -1177,14 +1299,17 @@ export class Waffen {
     const kerbeAb = Math.min(U.kerbeAb, (U.los - 0.3 - U.kerbe) / Math.max(1, ziele.length - 1));
     const dauer = h.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: U.tempo });
     this.zauberNun = { art: 'ulti', t: 0, dauer: Math.max(U.los + 0.4, dauer - 0.3), clip: 'Zauber_Ulti', blick, wz: null };
-    const blitz = this.blitzArt, F = this.E.zauber.f;
-    this.zauberbild.ulti(mitte, { held: { folgen: () => s.fuss }, ziele: ziele.map(t => ({ folgen: () => t.rumpf, y: t.p.y })), r: R,
+    const blitz = this.blitzArt, gift = this.giftArt, F = this.E.zauber.f;
+    // Pesthauch: Gas wird im Einfrieren in die Hand gesogen, die Wolke liegt danach an griff.wolke
+    const hand = gift ? { folgen: () => h.punkt('Middle1R') || s.fuss.clone().setY(s.fuss.y + 1.4) } : null;
+    const griff = this.zauberbild.ulti(mitte, { held: { folgen: () => s.fuss }, hand, ziele: ziele.map(t => ({ folgen: () => t.rumpf, y: t.p.y })), r: R,
       frost: U.frost, kerbe: U.kerbe, kerbeAb, los: U.los, welle: U.welle, gewitter: blitz ? 1.2 : 0, nach: blitz ? F.nach : undefined });
     // Feuer: Treffer, sobald die Welle ankommt (wie die Explosion der Kerbe im Bild).
     // Blitz (Gewitter): Kerben laden jeden auf 2, nach dem Ruck schlägt es dauer s lang alle alle s ein, dann Schluss-Entladung.
-    const treffer = blitz ? [] : ziele.map((t, i) => ({ t: U.los + ab(t) / U.welle + i * 0.05, puppe: t, d: ab(t) }));
+    // Pesthauch: Ausbruch 0,22 s nach dem Ruck, das Gas rollt mit 8 m/s nach außen
+    const treffer = blitz ? [] : ziele.map((t, i) => ({ t: gift ? U.los + 0.22 + ab(t) / 8 : U.los + ab(t) / U.welle + i * 0.05, puppe: t, d: ab(t) }));
     const marken = blitz ? ziele.map((t, i) => ({ t: U.kerbe + i * kerbeAb, puppe: t })) : [];
-    this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, ziele, kino: false, los: false, rs: blitz ? { los: false, i: 0 } : null };
+    this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, ziele, kino: false, los: false, rs: blitz ? { los: false, i: 0 } : null, griff, gift, wolke: false };
     this.ulti = 0;
     const fz = this.zeit.anmelden(U.frost, U.los);
     this.beiUlti?.({ frost: U.frost, los: U.los, id: fz.id, von: fz.von });   // Mitspieler frieren mit ein
@@ -1230,10 +1355,13 @@ export class Waffen {
       z.erledigt = true;
       const t = z.puppe; if (t.tot) continue;
       const r = V(t.p.x - u.mitte.x, 0, t.p.z - u.mitte.z); if (r.lengthSq() < 1e-4) r.set(0, 0, 1); r.normalize();
+      if (u.gift) { const F = this.E.zauber.f; this.treffer(t, F.schaden, { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 0.7, art: 'zauber', stapel: F.stapel }); continue; }
       this.treffer(t, Math.round((this.E.zauber.f.ausbruch ?? 75) * (1 - 0.5 * z.d / RA)), { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
     }
+    // Pestwolke: wer in der Wolke steht, bekommt weiter Stapel (die Wolke treibt vom Helden weg)
+    if (u.gift && !u.wolke && u.griff?.wolke) { u.wolke = true; this.wolkeNeu(u.griff.wolke, this.E.zauber.f.stapelJeS, { start: 0 }); }
     const ende = u.rs ? U.los + this.E.zauber.f.nach.at(-1) + 0.8 : U.los + 1.2;
-    if (u.t > ende && u.treffer.every(z => z.erledigt)) { this.ultiNun = null; this.gefroren = this.fremdSteht; this.frost = this.fremdFrost; }
+    if (u.t > ende && u.treffer.every(z => z.erledigt) && (!u.gift || u.wolke || u.t > ende + 2)) { this.ultiNun = null; this.gefroren = this.fremdSteht; this.frost = this.fremdFrost; }
   }
 
   // Gewitter: ein Einschlag aus der Zelle über dem Zielpunkt; meist in den Gegner mit der meisten Ladung, jeder vierte ins Leere
@@ -1280,17 +1408,17 @@ export class Waffen {
 
   // Für die Anzeige: Waffen der Klasse (Nachladen 0..1 übrig), Ladung, Fähigkeiten des Magiers
   stand() {
-    const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, Z = this.E.zauber;
+    const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, G = this.giftArt, Z = this.E.zauber;
     return {
       klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung, platz: false,
-      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || (G && x.hinweisGift) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       // Namen der Fähigkeiten sind Vorschläge
       // Magier: Q, E und F aus dem Element, R von der Klasse; alle anderen ganz aus klassen.js
       faehig: this.fk.magier ? [
-        { k: 'q', taste: 'Q', titel: B ? 'Gabelblitz' : 'Irrlicht-Kette', rest: this.cd.q, max: Z.q.abkling, zeichen: B ? 'gabel' : 'kette' },
-        { k: 'e', taste: 'E', titel: B ? 'Blitzsprung' : 'Glutring', rest: this.cd.e, max: Z.e.abkling, zeichen: B ? 'sprung' : 'glut' },
+        { k: 'q', taste: 'Q', titel: B ? 'Gabelblitz' : G ? 'Seuche' : 'Irrlicht-Kette', rest: this.cd.q, max: Z.q.abkling, zeichen: B ? 'gabel' : G ? 'seuche' : 'kette' },
+        { k: 'e', taste: 'E', titel: B ? 'Blitzsprung' : G ? 'Faulnebel' : 'Glutring', rest: this.cd.e, max: Z.e.abkling, zeichen: B ? 'sprung' : G ? 'faulnebel' : 'glut' },
         ...(this.fk.stand() || []).filter(f => f.k === 'r'),
-        { k: 'f', taste: 'F', titel: B ? 'Rückschlag' : 'Schwarzes Feuer', ladung: this.ulti, zeichen: B ? 'gewitter' : 'schlund', ulti: true, farbe: this.E.kante },
+        { k: 'f', taste: 'F', titel: B ? 'Rückschlag' : G ? 'Pestwolke' : 'Schwarzes Feuer', ladung: this.ulti, zeichen: B ? 'gewitter' : G ? 'pest' : 'schlund', ulti: true, farbe: this.E.kante },
       ] : this.fk.stand(),
       wartet: this.wartet?.k || null,
       wartetGrund: this.wartet?.grund || null,

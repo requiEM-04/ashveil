@@ -88,7 +88,6 @@ export const ELEMENTE = {
   // Farben aus der Element-Ansicht (Effekte-Paket „Pesthauch“); Zahlen auf das Spiel gesenkt wie bei Feuer und Blitz.
   pesthauch: {
     name: 'Pesthauch',
-    spielbar: false,   // Bild fertig, Mechanik in waffen.js folgt: bis dahin nicht würfeln (heldenwahl.js), Flag dann löschen
     palette: ['#000000', '#0c1203', '#4a6a0c', '#c8e34a'],
     paletteKoerper: ['#000000', '#101804', '#5a7e10', '#d4ee5a'],
     paletteMarke: ['#0c1203', '#5a8a10', '#b4dc3a', '#f2ffc0'],

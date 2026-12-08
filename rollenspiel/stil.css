@@ -201,7 +201,7 @@ body.vom-menue #laden { animation: einblenden .7s ease both; }
 :is(#klassen, #elemente) button:hover { border-color: color-mix(in srgb, var(--k) 55%, transparent); }
 :is(#klassen, #elemente) button.an { color: var(--asche); border-color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); box-shadow: inset 0 -3px 0 var(--k); }
 :is(#klassen, #elemente) button.an svg { opacity: 1; }
-#elemente .reihe { grid-template-columns: repeat(2, 1fr); }
+#elemente .reihe { grid-template-columns: repeat(3, 1fr); }
 #klassen .spaeter, #elemente .spaeter { margin: 8px 0 0; font-size: 11.5px; color: var(--moder); }
 
 /* ---------- Fähigkeiten (Magier): zwei kleine Kreise, ein großer für die Ulti ---------- */

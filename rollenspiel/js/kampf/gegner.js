@@ -135,7 +135,7 @@ export class Gegner {
   wecken(g, p, blick) {
     g.verkohlen?.zuruecksetzen();
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
-    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0;
+    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0;
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
@@ -258,7 +258,7 @@ export class Gegner {
     const halten = lebend.filter(g => g.token).length;
     const maxTok = this.welle >= 2 ? 2 : 1;
     if (!heldTot && halten < maxTok) {
-      const kand = lebend.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0)
+      const kand = lebend.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
         .map(g => ({ g, d: Math.hypot(fuss.x - g.p.x, fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
       if (kand.length) kand[0].g.token = true;
     }
@@ -273,6 +273,8 @@ export class Gegner {
 
   denken(g, dt, H, heldTot, lebend) {
     if (g.langsam > 0) dt *= g.langsamF ?? 0.5;   // Fluch: alles am Gegner halb so schnell (läuft in nachher ab)
+    // Faulnebel (Pesthauch): blind s lang hat er den Helden verloren, irrt im Kreis und greift nicht an
+    const blind = g.blind > 0; if (blind) { g.blind = Math.max(0, g.blind - dt); g.token = false; }
     const dx = H.x - g.p.x, dz = H.z - g.p.z, d = Math.hypot(dx, dz);
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
@@ -312,7 +314,8 @@ export class Gegner {
         a.erledigt = true;
         const vorn = Math.abs(wd(zuHeld, g.blick)) < 0.95;
         if (!heldTot && vorn && d < w.reichweite + 0.25 && Math.abs(H.y - g.p.y) < 1.0) {
-          this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2)),
+          // Gift ab 3 Stapeln (Pesthauch): geschwächt, macht weniger Schaden (g.schwaechung aus waffen.js)
+          this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2) * (1 - (g.schwaechung || 0))),
             richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g });
         }
       }
@@ -322,7 +325,7 @@ export class Gegner {
       if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = 1.1 + Math.random() * 1.6; }
     } else {
       // jagen: mit Angriffsrecht auf den Helden zu, sonst auf einem Kreis um ihn herum lauern
-      if (heldTot) {
+      if (heldTot || blind) {
         g.token = false;
         g.winkel += dt * 0.15 * g.kreis;
         ziel = V(H.x + Math.sin(g.winkel) * 6, H.y, H.z + Math.cos(g.winkel) * 6);
