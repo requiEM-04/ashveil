@@ -99,7 +99,7 @@ export class Abtaster {
     if (g !== m.gang) { m.gang = g; ev.push({ a: 'gang', g: h.gangNamen }); }
     const ha = h.haltung;
     const hk = ha ? [ha.name, ha.schleife, +(+ha.tempo).toFixed(2), ha.voll, +(+ha.lauf).toFixed(2), +(+ha.zeit).toFixed(2)].join('|') : '-';
-    if (hk !== m.halt) { m.halt = hk; ev.push(ha ? { a: 'halt', n: ha.name, o: { zeit: ha.zeit, schleife: ha.schleife, tempo: ha.tempo, ein: ha.ein, voll: ha.voll, lauf: ha.lauf } } : { a: 'halt', n: null }); }
+    if (hk !== m.halt) { m.halt = hk; ev.push(ha ? { a: 'halt', n: ha.name, o: { zeit: ha.zeit, schleife: ha.schleife, tempo: ha.tempo, ein: ha.ein, voll: ha.voll, lauf: ha.lauf, nurStand: ha.nurStand, buch: h.buchArm } } : { a: 'halt', n: null }); }
     const e = h.einmal;
     if (e !== m.e) {
       m.e = e; m.eVon = e?.von;

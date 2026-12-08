@@ -38,7 +38,7 @@ export const WAFFEN = [
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
-    gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true }, ziel: 'Zauber_Bereit',
+    gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true, nurStand: true }, ziel: 'Zauber_Bereit', buchArm: true,
     hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)',
     hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen · Q Gabelblitz · E Blitzsprung · F Ulti (Rückschlag, am Fadenkreuz)' },
 ];
@@ -75,7 +75,7 @@ export const ANGRIFFE = {
 // Loslassen: Schlag von oben mit Aufschlag am Boden (Fläche, Schaden und Größe nach Ladung).
 // Schwert: Sprung nach vorn mit Schlag von oben (Schwert_Sprung ab Bild 3, Treffer Bild 35), Hammer: Hieb3 weiter.
 const LADEN = {
-  schwert: { clip: 'Schwert_Hieb1_2', halt: 8 / 30, spitze: 0.88, schlag: { clip: 'Schwert_Sprung', von: 3 / 30, kontakt: 35 / 30 },
+  schwert: { clip: 'Schwert_Hieb1_2', halt: 8 / 30, spitze: 0.88, schlag: { clip: 'Schwert_Sprung', von: 3 / 30, kontakt: 35 / 30, bis: 54 / 30 },
     schaden: l => Math.round(24 + 34 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 1.4 + l * 1.4, gross: l => 1 + 0.75 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
@@ -177,6 +177,7 @@ export class Waffen {
     this.held.waffeZeigen([w.name]);
     this.held.gangSetzen(w.gang);
     this.held.halte(w.haltung?.name || null, w.haltung || {});
+    this.held.buchArm = !!w.buchArm;
     this.held.zielKorrektur = null;
     this.schweif.farbe(w.schweif ? this.E.schweif : '#ffffff');
     this.druck = null; this.ladung = 0; this.schussWunsch = false; this.puffer = 0; this.folge = 0;
@@ -403,7 +404,7 @@ export class Waffen {
     const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
     const kontakt = S ? S.kontakt : def.kontakt;
     // Schwert: aus dem Ausholen in den Sprung mit Schlag von oben; Hammer: Hieb3 läuft ab der jetzigen Stelle weiter
-    const rest = S ? h.spiele(S.clip, { von: S.von, tempo, ein: 0.12, aus: 0.2 }) : h.weiter({ bis: def.bis, tempo });
+    const rest = S ? h.spiele(S.clip, { von: S.von, bis: S.bis, tempo, ein: 0.12, aus: 0.25 }) : h.weiter({ bis: def.bis, tempo });
     if (S) { an.clip = S.clip; an.wz = null; }
     an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l) }];
     an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = S ? 0 : 0.3;

@@ -6,7 +6,7 @@ import * as T from 'drei';
 import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.16b';
 import { zuf, zw } from './teilchen.js?v=n0.16b';
 const { mergeVertices } = T;   // drei-gpu.js exportiert mergeVertices
-const { Fn, uniform, float, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry } = T.TSL;
+const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry } = T.TSL;
 
 export const ERDE = {
   stein: uniform(new T.Color('#3a332b')), steinDunkel: uniform(new T.Color('#16120e')), erde: uniform(new T.Color('#2a1d12')),
@@ -27,24 +27,30 @@ function rissAtlas() {
   for (let v = 0; v < 4; v++) {
     const ox = (v % 2) * N, oy = Math.floor(v / 2) * N, M = N / 2;
     const striche = [];
-    // Riss als Zufallsweg: läuft nach außen, knickt, verzweigt, wird dünner
-    const weg = (x, y, w, breite, laenge, tiefe) => {
-      let b = breite;
-      for (let i = 0; i < laenge; i++) {
-        const schritt = N * (0.012 + 0.018 * z());
-        w += (z() - 0.5) * 0.7; const nx = x + Math.cos(w) * schritt, ny = y + Math.sin(w) * schritt;
-        striche.push([x, y, nx, ny, b]);
-        x = nx; y = ny; b = Math.max(0.6, b * (0.93 + 0.04 * z()));
-        if (Math.hypot(x - M, y - M) > N * 0.47) break;
-        if (tiefe < 2 && z() < (tiefe ? 0.05 : 0.08)) weg(x, y, w + (z() < 0.5 ? -1 : 1) * (0.5 + 0.5 * z()), b * 0.65, Math.floor(laenge * 0.4 * z()) + 3, tiefe + 1);
+    // Bruch statt Wurzeln: wenige breite, gezackte Hauptrisse (gerade Stücke, harte Knicke, kaum Verzweigung),
+    // dazu Querrisse zwischen Nachbarn, die den Boden in Schollen zerlegen. Keine Haarlinien.
+    const n = 5 + Math.floor(z() * 3), haupt = [];
+    for (let k = 0; k < n; k++) {
+      let w = (k / n) * 6.283 + (z() - 0.5) * 0.7, x = M + Math.cos(w) * N * 0.015, y = M + Math.sin(w) * N * 0.015;
+      const b0 = 7 + 5 * z(), teile = 4 + Math.floor(z() * 4), pfad = [[x, y]];
+      for (let i = 0; i < teile; i++) {
+        const schritt = N * (0.045 + 0.05 * z()); w += (z() - 0.5) * 0.75;
+        const nx = x + Math.cos(w) * schritt, ny = y + Math.sin(w) * schritt, b = Math.max(1.8, b0 * (1 - i / (teile + 1)));
+        striche.push([x, y, nx, ny, b]); x = nx; y = ny; pfad.push([x, y]);
+        if (Math.hypot(x - M, y - M) > N * 0.46) break;
+        if (i > 0 && z() < 0.18) { let bw = w + (z() < 0.5 ? -1 : 1) * (0.6 + 0.4 * z()), bx = x, by = y; for (let j = 0; j < 2 + Math.floor(z() * 2); j++) { const st = N * (0.03 + 0.03 * z()); bw += (z() - 0.5) * 0.6; const ex = bx + Math.cos(bw) * st, ey = by + Math.sin(bw) * st; striche.push([bx, by, ex, ey, Math.max(1.6, b * 0.55 * (1 - j * 0.25))]); bx = ex; by = ey; } }
       }
-    };
-    const n = 6 + Math.floor(z() * 4);
-    for (let k = 0; k < n; k++) { const w = (k / n) * 6.283 + (z() - 0.5) * 0.6; weg(M + Math.cos(w) * N * 0.02, M + Math.sin(w) * N * 0.02, w, 6 + 3 * z(), 26, 0); }
-    // Querrisse um die Mitte (zersplitterte Platte)
-    for (let k = 0; k < 7; k++) { const w = z() * 6.283, r = N * (0.07 + 0.12 * z()); weg(M + Math.cos(w) * r, M + Math.sin(w) * r, w + Math.PI / 2 * (z() < 0.5 ? 1 : -1), 2.2, 4 + Math.floor(z() * 4), 2); }
+      haupt.push(pfad);
+    }
+    // Querrisse: verbinden Nachbar-Risse in 1–2 Ringen (Schollen)
+    for (const ring of [1, 2]) for (let k = 0; k < n; k++) {
+      if (z() < 0.3) continue;
+      const A = haupt[k], B = haupt[(k + 1) % n], ia = Math.min(A.length - 1, ring + Math.floor(z() * 2)), ib = Math.min(B.length - 1, ring + Math.floor(z() * 2));
+      let [x, y] = A[ia]; const [ex, ey] = B[ib], teile = 2 + Math.floor(z() * 2);
+      for (let i = 1; i <= teile; i++) { const u = i / teile, j = i < teile ? (z() - 0.5) * N * 0.05 : 0; const nx = x + (ex - x) / (teile - i + 1) + j, ny = y + (ey - y) / (teile - i + 1) + j; striche.push([x, y, nx, ny, 2.6 + 1.6 * z() - ring * 0.5]); x = nx; y = ny; }
+    }
     for (const [x0, y0, x1, y1, b] of striche) for (const [L, f, wb] of [[lagen[0], 1, 1], [lagen[1], 0.55, 4.5]]) {
-      L.g.strokeStyle = `rgba(255,255,255,${f})`; L.g.lineWidth = b * wb; L.g.lineCap = 'round';
+      L.g.strokeStyle = `rgba(255,255,255,${f})`; L.g.lineWidth = b * wb; L.g.lineCap = 'round'; L.g.lineJoin = 'miter';
       L.g.beginPath(); L.g.moveTo(ox + x0, oy + y0); L.g.lineTo(ox + x1, oy + y1); L.g.stroke();
     }
     // Krumen: aufgeworfene Erde, dichter nahe der Mitte und an den Rissen
@@ -70,7 +76,7 @@ function wert(x, y, z) {
 }
 function felsForm(art, saat = 1) {
   let g;
-  if (art === 'spitze') g = new T.ConeGeometry(1, 1, 7, 6, false).translate(0, 0.5, 0);
+  if (art === 'spitze') g = new T.ConeGeometry(1, 1, 6, 6, false).translate(0, 0.5, 0);
   else if (art === 'platte') g = new T.BoxGeometry(1, 1, 1, 5, 7, 2).translate(0, 0.5, 0);
   else g = new T.IcosahedronGeometry(1, art === 'splitter' ? 1 : 3);
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
@@ -80,24 +86,26 @@ function felsForm(art, saat = 1) {
   const zz = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
   // Schnittebenen: Normalen und Abstand je Form
   const ebenen = [];
-  const nE = art === 'splitter' ? 7 : art === 'brocken' ? 9 : art === 'spitze' ? 6 : 5;
+  const nE = art === 'splitter' ? 7 : art === 'brocken' ? 9 : art === 'spitze' ? 8 : 7;
   for (let i = 0; i < nE; i++) {
     let n;
     if (art === 'spitze') { const w = zz() * 6.28; n = new T.Vector3(Math.cos(w), 0.25 + zz() * 0.3, Math.sin(w)).normalize(); }
-    else if (art === 'platte') { const w = zz() * 6.28; n = new T.Vector3(Math.cos(w) * 0.6, 0.8, Math.sin(w) * 0.6).normalize(); }
+    else if (art === 'platte') { const w = zz() * 6.28, st = 0.25 + zz() * 0.9; n = new T.Vector3(Math.cos(w) * st, 1, Math.sin(w) * st * 0.5).normalize(); }
     else n = new T.Vector3(zz() * 2 - 1, zz() * 2 - 1, zz() * 2 - 1).normalize();
-    ebenen.push({ n, d: art === 'spitze' ? 0.42 + zz() * 0.2 : art === 'platte' ? 0.75 + zz() * 0.2 : 0.62 + zz() * 0.25 });
+    ebenen.push({ n, d: art === 'spitze' ? 0.36 + zz() * 0.2 : art === 'platte' ? 0.55 + zz() * 0.35 : 0.62 + zz() * 0.25 });
   }
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i);
     if (art === 'spitze') {
       // Kegel: Rand rau, leicht gebogen, Spitze schief
       const h = v.y, r = Math.hypot(v.x, v.z);
-      const k = 1 + 0.32 * wert(v.x * 1.6 + saat, v.y * 2.4, v.z * 1.6) + 0.14 * wert(v.x * 5, v.y * 6, v.z * 5 + saat);
+      const k = 1 + 0.42 * wert(v.x * 1.6 + saat, v.y * 2.4, v.z * 1.6) + 0.18 * wert(v.x * 5, v.y * 6, v.z * 5 + saat);
       v.x *= k; v.z *= k * 0.8; v.x += 0.16 * h * h + 0.05 * wert(h * 3, saat, 0); v.z += 0.08 * wert(saat, h * 2.5, 1);
+      // abgebrochen: oben eine schräge Bruchfläche statt Nadelspitze
+      const kappe = 0.8 + 0.1 * wert(v.x * 3 + saat, 0.5, v.z * 3) + 0.12 * v.x; if (v.y > kappe) { const f = (1 - kappe) / Math.max(0.05, 1 - kappe * 0.9); v.y = kappe; v.x *= 1 + f * 0.5; v.z *= 1 + f * 0.5; }
       for (const e of ebenen) { const c = (v.x * e.n.x + (v.y - 0.3) * e.n.y * 0.4 + v.z * e.n.z) - e.d * (1 - h * 0.9) * (r > 0.01 ? 1 : 0); if (c > 0 && h < 0.97) { v.x -= e.n.x * c; v.z -= e.n.z * c; } }
     } else if (art === 'platte') {
-      const k = 0.06 * wert(v.x * 3 + saat, v.y * 3, v.z * 3) + 0.025 * wert(v.x * 9, v.y * 9 + saat, v.z * 9);
+      const k = 0.11 * wert(v.x * 2.2 + saat, v.y * 2.2, v.z * 2.2) + 0.04 * wert(v.x * 8, v.y * 8 + saat, v.z * 8);
       v.x += k; v.z += k * 0.6; v.y += k * 0.5;
       for (const e of ebenen) { const c = v.x * e.n.x + (v.y - 0.5) * e.n.y + v.z * e.n.z - e.d * 0.5 - 0.1; if (c > 0) v.addScaledVector(e.n, -c); }
     } else {
@@ -226,7 +234,10 @@ export class Risse {
         const rt = texture(RT, uv().mul(0.5).add(U.atlas));
         const reich = float(1).sub(smoothstep(U.offen.sub(0.12), U.offen, r.add(n1.sub(0.5).mul(0.12))));
         const spalt = smoothstep(0.25, 0.85, rt.r).mul(reich);
-        const wulst = rt.g.mul(reich).mul(float(1).sub(spalt)).mul(0.9);
+        // Kante: eine Seite des Spalts fängt Licht (Bruchkante steht leicht hoch), die andere liegt im Schatten
+        const rtv = texture(RT, uv().add(vec2(0.0035, 0.0035)).mul(0.5).add(U.atlas)).r;
+        const kanteHell = clamp(rtv.sub(rt.r).mul(3.0), 0, 1).mul(reich), kanteDunkel = clamp(rt.r.sub(rtv).mul(2.0), 0, 1).mul(reich);
+        const wulst = rt.g.mul(reich).mul(float(1).sub(spalt)).mul(0.3);
         // aufgewühlte Erde darunter
         const flaeche = float(1).sub(smoothstep(0.3, 0.98, r.add(n1.sub(0.5).mul(0.5)).add(n2.sub(0.5).mul(0.2)))).mul(U.flaeche).mul(smoothstep(0.0, 0.25, U.offen));
         const krumen = rt.b.mul(smoothstep(0.0, 0.3, U.offen)).mul(smoothstep(0.98, 0.6, r));
@@ -238,10 +249,11 @@ export class Risse {
         const erde = mix(ERDE.erde.mul(0.8), ERDE.krume, krumen.mul(0.7)).mul(licht);
         const tiefe = mix(ERDE.spalt, ERDE.spalt.mul(0.2), smoothstep(gr, 0.0, rg));
         let farbe = mix(erde, ERDE.krume.mul(licht).mul(1.15), wulst.mul(0.8));
-        farbe = mix(farbe, ERDE.spalt, spalt);
+        farbe = mix(farbe, ERDE.krume.mul(licht).mul(1.3), kanteHell.mul(0.5));
+        farbe = mix(farbe, ERDE.spalt, max(spalt, kanteDunkel.mul(0.6)));
         farbe = mix(farbe, ERDE.krume.mul(licht), lochRand.mul(0.7));
         farbe = mix(farbe, tiefe, loch);
-        const a = clamp(max(max(flaeche.mul(0.55).add(krumen.mul(0.55)), max(spalt, wulst.mul(0.6))), max(loch, lochRand.mul(0.85))), 0, 1).mul(U.deck);
+        const a = clamp(max(max(flaeche.mul(0.55).add(krumen.mul(0.55)), max(max(spalt, kanteHell.mul(0.45)), wulst.mul(0.5))), max(loch, lochRand.mul(0.85))), 0, 1).mul(U.deck);
         return vec4(farbe.mul(a), a);
       })();
       const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), m);

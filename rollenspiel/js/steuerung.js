@@ -130,7 +130,8 @@ export class Steuerung {
       if (u >= 1) { this.dash = null; this.v.x *= 0.35; this.v.z *= 0.35; }
     }
     this.rutschBild = this.rutschBild || !!this.slide;
-    const senkeZiel = this.slide ? 0.3 : this.rutscht && this.rutschBild ? Math.min(0.35, this.kapsel.radius / ug.n.y - this.kapsel.radius) : 0;
+    // Slide auf ebenem Boden: der Slide-Clip liegt schon am Boden (Hüfte auf Bodenhöhe), nichts absenken
+    const senkeZiel = this.slide ? 0 : this.rutscht && this.rutschBild ? Math.min(0.35, this.kapsel.radius / ug.n.y - this.kapsel.radius) : 0;
     this.senke += (senkeZiel - this.senke) * Math.min(1, dt * 12);
 
     // Beschleunigen und Bremsen (in der Luft nur ein Teil davon)

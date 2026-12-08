@@ -65,6 +65,7 @@ async function start() {
   // Karte: die Lichtung im Wald; das graue Testgelände mit Parkour unter ?karte=test
   const KARTE = new URLSearchParams(location.search).get('karte') === 'test' ? testKarte : lichtung;
   const { START, START_BLICK } = KARTE;
+  if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = KARTE.UNTER; }
   const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [] } = KARTE.gelaendeBauen(grafik.szene, welt);
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
@@ -89,6 +90,7 @@ async function start() {
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
   // Tag und Nacht (Pause: Tag, Nacht, Wechsel an/aus). Nachts leuchten die Effekte additiv.
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
+  tageszeit.nachtHell = KARTE.NACHT_HELL || 1; tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
   // Gegner zuerst: sie klonen den Helden, bevor er seine Waffen in die Hand bekommt
   fortschritt(0.65, 'Gegner …');
@@ -386,6 +388,7 @@ async function start() {
     // Rauch im Feuer: am Tag vom Himmel beleuchtet, nachts fast nur von der Glut; der Schlund dämpft das Licht, Blitze hellen auf
     const tagAnteil = Math.max(0, Math.min(1, (tageszeit.hoehe + 0.1) / 0.3));
     UMGEBUNG.value = 0.3 + 0.7 * tagAnteil;
+    gegner.dunkel = 1 - tagAnteil;     // Gegner-Umriss in Elementfarbe nachts und in der Dämmerung
     // Funken: am Tag deckend in eigener Farbe, nachts leuchtend; beim Einfrieren deckend (sie hängen sichtbar in der Luft)
     FUNKEN_DECK.value = Math.max(tagAnteil, waffen.frost);
     nachbild.frost = waffen.frost;

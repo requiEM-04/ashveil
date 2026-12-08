@@ -7,6 +7,8 @@ import * as T from 'drei';
 import { festesNetz, festeSaeule, R } from './physik.js?v=n0.16b';
 
 export const START = new T.Vector3(0, 0, 6);
+export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Übungsplatz und Kampfplatz';
+export const NACHT_HELL = 3.4;              // Waldboden ist dunkel: nachts mehr Mondlicht, sonst sieht man nichts
 export const START_BLICK = 0;              // Kamera schaut nach -Z
 
 const MITTE = { x: 6, z: 28 };              // Mitte der begehbaren Fläche

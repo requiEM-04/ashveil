@@ -86,7 +86,7 @@ export class Mitspieler {
   clip(m) {
     const h = this.held;
     if (m.a === 'gang') h.gangSetzen(m.g);
-    else if (m.a === 'halt') h.halte(m.n, m.o || {});
+    else if (m.a === 'halt') { h.halte(m.n, m.o || {}); h.buchArm = !!m.o?.buch; }
     else if (m.a === 'spiel') { h.spiele(m.n, m.o); if (h.einmal && m.t) h.einmal.t = m.t; }
     else if (m.a === 'weiter') { if (h.einmal?.name === m.n) Object.assign(h.einmal, { von: m.von, t: 0, ende: m.o.bis ?? h.dauer(m.n), tempo: m.o.tempo, halten: m.o.halten, fertig: false }); }
     else if (m.a === 'stop') h.einmalStop();
