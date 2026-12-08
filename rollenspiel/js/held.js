@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.16c';
-import { FussIK } from './fuss_ik.js?v=n0.16c';
+import { W } from './werte.js?v=n0.17';
+import { FussIK } from './fuss_ik.js?v=n0.17';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -21,7 +21,7 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v2 (Bereit gesenkt beidhändig, Zielen, Schuss) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v2.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v2.glb', 'clips/treffer_varianten.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
@@ -442,7 +442,10 @@ export class Held {
     const freqG = Math.max(0.55, tempo / clipTempo(g.gehen, CLIP_TEMPO.gehen)) / dG, freqL = Math.max(0.7, tempo / clipTempo(g.laufen, CLIP_TEMPO.laufen)) / dL;
     const freqS = Math.max(0.7, tempo / CLIP_TEMPO.rennen) / dS;
     let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
+    const phaseAlt = this.phase;
     this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;
+    // Fußaufsatz für den Schritt-Ton: die Phase läuft über 0 (links) oder 0,5 (rechts), nur am Boden und in Bewegung
+    this.tritt = amBoden && tempo > 0.6 && (phaseAlt < 0.5) !== (this.phase < 0.5);
     this.phaseR = (this.phaseR + dt * Math.max(0.5, tempo / CLIP_TEMPO.rueck) / dR * (amBoden ? 1 : 0.25)) % 1;
     this.standZeit = (this.standZeit + dt) % (g.stand.o?.getClip().duration || 1);
     const dLuft = g.luft.o?.getClip().duration || 1;

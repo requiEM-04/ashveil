@@ -1,8 +1,8 @@
 // Übungspuppen: Holzpfahl auf einem Kreuzfuß, Rumpf aus Sackleinen mit Seilbändern, Querholz als Arme, Kopf als Sack
 // mit roter Zielmarke. Sie stehen fest, wippen bei Treffern nach und leuchten kurz auf. Kopftreffer zählen als Krit.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.16c';
-import { AKTIV } from './elemente.js?v=n0.16c';
+import { R } from '../physik.js?v=n0.17';
+import { AKTIV } from './elemente.js?v=n0.17';
 
 function leinenTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -88,10 +88,10 @@ export class Puppen {
   }
 
   // Treffer: Stoß in Richtung (waagrecht), Stärke 0..1
-  stoss(puppe, richtung, staerke = 0.5) {
+  stoss(puppe, richtung, staerke = 0.5, leuchten = 1) {
     puppe.kippV.x += richtung.x * staerke * 6;
     puppe.kippV.y += richtung.z * staerke * 6;
-    puppe.leuchten = Math.max(puppe.leuchten, 0.6 + staerke * 0.4);
+    puppe.leuchten = Math.max(puppe.leuchten, (0.6 + staerke * 0.4) * leuchten);
   }
 
   // Nächste Puppe in einem Bogen vor einem Punkt (für Nahkampf): Abstand bis reichweite, Winkel bis halb

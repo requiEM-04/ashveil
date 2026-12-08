@@ -12,7 +12,7 @@ export class Eingabe {
 
     // Gehaltene Tasten immer merken (auch Umschalt, das schon vor dem Fangen gedrückt war), neu gedrückt nur im Spiel
     addEventListener('keydown', e => {
-      if (this.gefangen && ['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
+      if (this.gefangen && ['Space', 'Tab', 'F3', 'F4'].includes(e.code)) e.preventDefault();
       if (e.repeat && this.unten.has(e.code)) return;
       if (this.gefangen && !this.unten.has(e.code)) this.gedrueckt.add(e.code);
       this.unten.add(e.code);

@@ -1,0 +1,101 @@
+// Wald aus dem Blender-Bausatz (v1): Eiche, Buche, Tanne, Totbaum mit zwei Detailstufen, Felsen, Totholz, Bodendecker.
+// Die Karte legt nur Plätze fest (gleich für beide Spieler zu zweit); hier wird geladen und je Sorte, Stufe und Netz
+// ein InstancedMesh gebaut (ein Zeichenaufruf je Netz, egal wie viele Bäume). Detailstufe je Baum nach Abstand zur Kamera,
+// alle 0,25 s neu verteilt. Die Kollision setzt die Karte (lichtung.js), damit sie auch ohne geladenen Bausatz stimmt.
+import * as T from 'drei';
+
+const WALD = new URL('../../modelle/wald/', import.meta.url).href;
+const SORTEN = ['eiche', 'buche', 'tanne', 'tot'];
+
+// alle Netze eines Knotens in seinem eigenen Raum (Knoten selbst ohne Lage)
+function netze(knoten) {
+  const out = [];
+  knoten.updateMatrixWorld(true);
+  const inv = knoten.matrixWorld.clone().invert();
+  knoten.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); out.push({ name: o.name, geo: g, mat: o.material }); } });
+  return out;
+}
+// Laub- und Grasskarten: beide Seiten mit der Normale aus der Datei beleuchten (Laub: von der Kronenmitte nach außen,
+// Gras: nach oben). Sonst wird jede Rückseite schwarz. Schwelle niedriger bei dünnen Nadeln und Halmen, sonst fressen
+// die kleinen Mipmap-Stufen sie in der Ferne weg.
+const KARTEN = new Map();
+function karte(alt, schwelle) {
+  if (KARTEN.has(alt)) return KARTEN.get(alt);
+  const m = new T.MeshStandardNodeMaterial({ map: alt.map, alphaTest: schwelle, side: T.DoubleSide, roughness: alt.roughness ?? 0.85, metalness: 0 });
+  m.normalNode = T.TSL.normalViewGeometry;
+  m.name = alt.name;
+  KARTEN.set(alt, m);
+  return m;
+}
+const SCHWELLE = { tanne_laub: 0.18, bodendecker: 0.28 };
+const material = mat => mat.alphaTest > 0 ? karte(mat, SCHWELLE[mat.name] ?? 0.4) : mat;
+function instanzen(geo, mat, n, { schatten = true, empfang = true } = {}) {
+  const m = new T.InstancedMesh(geo, mat, Math.max(1, n));
+  m.count = 0; m.castShadow = schatten; m.receiveShadow = empfang;
+  m.frustumCulled = false;   // Bäume stehen über die ganze Karte verteilt; die Hülle je Netz wäre ohnehin fast alles
+  return m;
+}
+const m4 = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), achse = new T.Vector3(0, 1, 0);
+const matrix = (x, y, z, dreh, gr, gy = gr) => m4.compose(p.set(x, y, z), q.setFromAxisAngle(achse, dreh), s.set(gr, gy, gr));
+
+export class Wald {
+  // plaetze: { baeume: [{x, y, z, sorte, dreh, gr}], felsen: [{x, y, z, r, dreh, art}], holz: [{x, y, z, dreh, gr, art}], boden: [{x, y, z, dreh, gr, art}] }
+  constructor(gruppe, welt, plaetze, { stufe = 'mittel' } = {}) {
+    Object.assign(this, { gruppe, welt, plaetze });
+    this.nah = stufe === 'leicht' ? 26 : stufe === 'hoch' ? 70 : 40;   // bis hier volle Detailstufe
+    this.mal = 0; this.letzt = new T.Vector3(1e9, 0, 0);
+    this.sorten = {};
+  }
+
+  async laden(loader) {
+    const lade = n => loader.loadAsync(WALD + n + '.glb');
+    const [baeume, felsen, holz, boden] = await Promise.all([Promise.all(SORTEN.map(n => lade('baum_' + n))), lade('wald_felsen'), lade('wald_totholz'), lade('wald_boden')]);
+    const P = this.plaetze;
+    // ---------- Bäume ----------
+    SORTEN.forEach((sorte, i) => {
+      const liste = P.baeume.filter(b => b.sorte === sorte);
+      const stufen = [0, 1].map(k => {
+        const knoten = baeume[i].scene.getObjectByName(`${sorte}_LOD${k}`);
+        // Schatten wirft nur die volle Stufe (der Schattenbereich reicht ohnehin nur gut 30 m um den Helden)
+        return knoten ? netze(knoten).map(n => { const m = instanzen(n.geo, material(n.mat), liste.length, { schatten: k === 0 }); this.gruppe.add(m); return m; }) : [];
+      });
+      this.sorten[sorte] = { liste, stufen };
+    });
+    // ---------- Felsen, Totholz, Bodendecker: je Art ein InstancedMesh ----------
+    const teile = (gltf, liste, o) => {
+      const arten = {};
+      for (const t of liste) (arten[t.art] ||= []).push(t);
+      for (const [art, l] of Object.entries(arten)) {
+        const knoten = gltf.scene.getObjectByName(art); if (!knoten) continue;
+        for (const n of netze(knoten)) {
+          const m = instanzen(n.geo, material(n.mat), l.length, o);
+          l.forEach((t, k) => { matrix(t.x, t.y, t.z, t.dreh, t.gr, t.gy ?? t.gr); m.setMatrixAt(k, m4); });
+          m.count = l.length; m.instanceMatrix.needsUpdate = true;
+          this.gruppe.add(m);
+        }
+      }
+    };
+    teile(felsen, P.felsen);
+    teile(holz, P.holz, { schatten: false });
+    teile(boden, P.boden, { schatten: false });
+    this.bild(new T.Vector3(0, 0, 0), true);
+    return this;
+  }
+
+  // Detailstufe je Baum nach Abstand zur Kamera
+  bild(kp, sofort = false) {
+    if (!sofort && (this.mal += 1) % 15 && this.letzt.distanceToSquared(kp) < 25) return;
+    this.letzt.copy(kp);
+    const N2 = this.nah * this.nah;
+    for (const { liste, stufen } of Object.values(this.sorten)) {
+      const n = [0, 0];
+      for (const b of liste) {
+        const k = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < N2 ? 0 : 1;
+        matrix(b.x, b.y, b.z, b.dreh, b.gr);
+        for (const m of stufen[k]) m.setMatrixAt(n[k], m4);
+        n[k]++;
+      }
+      stufen.forEach((ms, k) => { for (const m of ms) { m.count = n[k]; m.instanceMatrix.needsUpdate = true; } });
+    }
+  }
+}
