@@ -1,0 +1,343 @@
+// Testkampf: Schwertkämpfer mit dem Körper des Helden in dunkler Kleidung. Wer den Kampfplatz betritt, startet eine Welle.
+// Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
+// einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
+// und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
+import * as T from 'drei';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.6';
+import * as klang from '../../../js/klang.js?v=2.13.1';
+
+const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
+const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+// Kleidung: Schwarzgrün und dunkles Leder, der Hauptmann schwarz mit Karmesin
+const FARBEN = {
+  krieger: { stoff: '#1f2a28', leder: '#241a13', akzent: '#16403a', metall: '#56534d', holz: '#3a2b1f', fell: '#38322c', seil: '#4c4434' },
+  hauptmann: { stoff: '#161719', leder: '#1c1410', akzent: '#9e1c26', metall: '#8a7a55', holz: '#3a2b1f', fell: '#2e2a26', seil: '#4c4434' },
+};
+// Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
+const ARTEN = {
+  krieger: { titel: 'Kämpfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4 }, { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 0.8, kontakt: 0.32 }] },
+  hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true }, { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
+};
+const WELLEN = n => {
+  const k = Math.min(5, 2 + n);
+  const liste = Array(k).fill('krieger');
+  if (n >= 2) liste[0] = 'hauptmann';
+  return liste;
+};
+const KLINGE = [0.35, 0.88];
+
+export class Gegner {
+  constructor({ szene, welt, kamera, vorlage, effekte, platz }) {
+    Object.assign(this, { szene, welt, kamera, vorlage, effekte, platz });
+    this.liste = [];
+    this.handles = new Map();
+    this.phase = 'ruhe';      // ruhe | start | kampf | pause
+    this.phaseT = 0;
+    this.welle = 0;
+    this.meldung = null;      // { text, unter } für die Anzeige, je Bild abgeholt
+    this.beiTreffer = null;   // ({ schaden, richtung, wucht, schwer }) → Held getroffen
+    this.leisten = document.createElement('div');
+    this.leisten.id = 'gegnerleisten';
+    document.body.appendChild(this.leisten);
+    this._v = V();
+  }
+
+  // Figuren vorab bauen (vier Kämpfer, ein Hauptmann), versteckt; Schwert aus derselben Datei wie beim Helden
+  async laden(loader) {
+    let schwert = null;
+    try { schwert = (await loader.loadAsync(MODELLE + 'schwert.glb')).scene; } catch (e) { console.warn('Gegner-Schwert fehlt', e); }
+    for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann']) this.liste.push(this.bauen(art, schwert));
+  }
+
+  bauen(art, schwert) {
+    const w = ARTEN[art];
+    const held = this.vorlage.klon(FARBEN[art]);
+    held.gangSetzen({ stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' });
+    held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
+    held.huelle.scale.setScalar(w.groesse);
+    if (schwert) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
+    held.huelle.visible = false;
+    this.szene.add(held.huelle);
+    const mats = [];
+    held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive) mats.push(m); });
+    const kapsel = new Kapsel(this.welt, V(0, -50, 0), { radius: 0.3 * w.groesse, hoehe: 1.8 * w.groesse, gruppen: GRUPPE_GEGNER });
+    kapsel.collider.setEnabled(false);
+    const leiste = document.createElement('div');
+    leiste.className = 'gleiste' + (art === 'hauptmann' ? ' gross' : '');
+    leiste.innerHTML = `<span>${w.titel}</span><b><i class="nach"></i><i class="wert"></i></b>`;
+    this.leisten.appendChild(leiste);
+    const g = {
+      gruppe: this, art, w, held, kapsel, mats, leiste,
+      p: V(), rumpf: V(), kopf: V(), kopfAb: 1.48 * w.groesse, radius: 0.3 * w.groesse,
+      aktiv: false, tot: true, leben: 0, anzeige: 0, nach: 0, zeigen: 0,
+      blick: 0, v: V(), vy: 0, stoss: V(), tempo: 0, zustand: 'aus', t: 0, angriff: null, pause: 0, token: false,
+      winkel: 0, kreis: 1, folge: 0, leuchten: 0,
+      schweif: this.effekte.schweif('#ff5a4a', 12),
+    };
+    this.handles.set(kapsel.collider.handle, { puppe: g, teil: 'rumpf' });
+    return g;
+  }
+
+  // ---------- Wellen ----------
+  aufstellen(n, fuss) {
+    const arten = WELLEN(n);
+    const m = this.platz.mitte, r = this.platz.radius;
+    const von = Math.atan2(fuss.x - m.x, fuss.z - m.z) + Math.PI;     // gegenüber vom Helden
+    const frei = { krieger: this.liste.filter(g => g.art === 'krieger'), hauptmann: this.liste.filter(g => g.art === 'hauptmann') };
+    arten.forEach((art, i) => {
+      const g = frei[art].shift(); if (!g) return;
+      const a = von + (i - (arten.length - 1) / 2) * 0.42;
+      const p = V(m.x + Math.sin(a) * r * 0.85, m.y, m.z + Math.cos(a) * r * 0.85);
+      this.wecken(g, p, Math.atan2(fuss.x - p.x, fuss.z - p.z));
+      g.winkel = a; g.kreis = i % 2 ? 1 : -1;
+      g.pause = 0.6 + i * 0.5;
+    });
+  }
+  wecken(g, p, blick) {
+    g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
+    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false;
+    g.kapsel.collider.setEnabled(true);
+    g.kapsel.setzen(p); g.kapsel.bodenfang(true);
+    g.p.copy(p);
+    g.held.einmalStop();
+    g.held.huelle.visible = true;
+    g.held.huelle.position.copy(p); g.held.huelle.rotation.y = blick;
+    // Auftauchen: kurzer dunkler Rauch und ein Glimmen am Boden
+    this.effekte.rauch(p.clone().setY(p.y + 0.4), { n: 8, farbe: '#2b2a28', groesse: 0.9, dauer: 1.2, tempo: 1.4 });
+    this.effekte.ring(p.clone().setY(p.y + 0.03), '#9e1c26', 1.4, 0.5);
+  }
+  schlafen(g) {
+    g.aktiv = false; g.tot = true; g.zustand = 'aus'; g.token = false;
+    g.kapsel.collider.setEnabled(false);
+    g.kapsel.setzen(V(0, -50, 0));
+    g.held.huelle.visible = false;
+    g.held.huelle.position.y = -50;
+    g.schweif.an = false;
+    g.leiste.classList.remove('an');
+  }
+  allesZurueck() { for (const g of this.liste) this.schlafen(g); this.phase = 'ruhe'; this.welle = 0; }
+
+  // ---------- Treffer am Gegner (von den Waffen über Ziele) ----------
+  zug(g, v) { if (!g.tot && g.aktiv) g.zug = (g.zug || V()).add(v); }
+  stoss(g, r, wucht) { if (!g.tot) g.stoss.addScaledVector(V(r.x, 0, r.z), wucht * (g.w.standhaft ? 1.6 : 3.4)); }
+  schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5 } = {}) {
+    if (g.tot) return null;
+    const echt = Math.min(n, Math.max(0, g.leben));   // Erfahrung nur für Schaden, den das Leben wirklich trägt
+    g.leben -= n;
+    g.zeigen = Math.max(g.zeigen, 3.5);
+    g.leuchten = 1;
+    if (this.phase === 'ruhe') this.phase = 'kampf';
+    if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
+    const schwer = wucht >= 0.85 || n >= 30;
+    if (schwer && !(g.w.standhaft && n < 45)) {
+      this.abbrechen(g);
+      g.held.spiele('Treffer_Schwer', { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
+      g.zustand = 'taumeln'; g.t = 0.8;
+    } else if (!g.w.standhaft && !(g.zustand === 'angriff' && g.angriff.t > g.angriff.kontakt - 0.22)) {
+      this.abbrechen(g);
+      g.held.spiele('Treffer_Leicht', { voll: true, ein: 0.04, aus: 0.18, tempo: 1.2 });
+      g.zustand = 'taumeln'; g.t = 0.38;
+    }
+    return { xp: echt };
+  }
+  abbrechen(g) {
+    if (g.zustand === 'angriff') { g.held.einmalStop(); g.angriff = null; g.schweif.an = false; }
+    if (g.token) { g.token = false; g.pause = 0.8 + Math.random(); }
+  }
+  sterben(g, r) {
+    this.abbrechen(g);
+    g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0;
+    g.kapsel.collider.setEnabled(false);
+    // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
+    const vorn = Math.sin(g.blick) * r.x + Math.cos(g.blick) * r.z > 0.2;
+    g.held.spiele(vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod', { voll: true, halten: true, ein: 0.06 });
+    this.effekte.blitz(g.rumpf, '#c4303b', 1.6, 0.25);
+    this.effekte.funken(g.rumpf, '#ff6a4a', 16, 5, 0.5);
+    g.zeigen = 0.6;
+  }
+
+  // ---------- Bild für Bild: vor dem Physikschritt bewegen ----------
+  // ctx: { fuss, heldTot }
+  bewegen(dt, { fuss, heldTot }) {
+    const m = this.platz.mitte;
+    const dh = Math.hypot(fuss.x - m.x, fuss.z - m.z);
+    const drin = dh < this.platz.radius && Math.abs(fuss.y - m.y) < 3;
+    this.phaseT += dt;
+    const lebend = this.liste.filter(g => g.aktiv && !g.tot);
+    if (this.phase === 'ruhe' && drin && !heldTot) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle).length + ' Gegner' }; }
+    else if (this.phase === 'start' && this.phaseT > 1.4) { this.aufstellen(this.welle, fuss); this.phase = 'kampf'; this.phaseT = 0; }
+    else if (this.phase === 'kampf' && !lebend.length && this.phaseT > 1) { this.phase = 'pause'; this.phaseT = 0; this.meldung = { text: 'Welle ' + this.welle + ' geschafft', unter: 'Die nächste kommt gleich' }; }
+    else if (this.phase === 'pause' && this.phaseT > 5 && drin && !heldTot) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle).length + ' Gegner' + (this.welle === 2 ? ', mit Hauptmann' : '') }; }
+    // Weit weg gelaufen: Kampf vorbei, alles zurück
+    if (this.phase !== 'ruhe' && dh > this.platz.radius + 18) { this.allesZurueck(); this.meldung = { text: 'Kampf abgebrochen', unter: '' }; }
+
+    // Angriffsrecht: höchstens zwei zugleich, wer am nächsten ist und schon gewartet hat
+    const halten = lebend.filter(g => g.token).length;
+    const maxTok = this.welle >= 2 ? 2 : 1;
+    if (!heldTot && halten < maxTok) {
+      const kand = lebend.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0)
+        .map(g => ({ g, d: Math.hypot(fuss.x - g.p.x, fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
+      if (kand.length) kand[0].g.token = true;
+    }
+
+    for (const g of this.liste) {
+      if (!g.aktiv) continue;
+      g.pause = Math.max(0, g.pause - dt);
+      if (g.tot) { this.totBild(g, dt); continue; }
+      this.denken(g, dt, fuss, heldTot, lebend);
+    }
+  }
+
+  denken(g, dt, H, heldTot, lebend) {
+    const dx = H.x - g.p.x, dz = H.z - g.p.z, d = Math.hypot(dx, dz);
+    const zuHeld = Math.atan2(dx, dz);
+    const w = g.w;
+    let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = 7;
+    if (g.zustand === 'taumeln') {
+      g.t -= dt;
+      if (g.t <= 0) g.zustand = 'jagen';
+      dreh = 2;
+    } else if (g.zustand === 'angriff') {
+      const a = g.angriff;
+      a.t += dt;
+      // bis kurz vor dem Kontakt zum Helden drehen, danach steht der Hieb fest
+      dreh = a.t < a.kontakt - 0.15 ? 5 : 0;
+      // Ausfallschritt, wenn der Held zurückweicht
+      if (a.t > a.kontakt - 0.32 && a.t < a.kontakt - 0.04 && d > w.reichweite - 0.5) { ziel = H; tempo = 3.2; }
+      if (!a.warn && a.t >= a.kontakt - 0.34) {
+        a.warn = true;
+        const spitze = this.spitze(g);
+        if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', 0.75 * w.groesse, 0.22); this.effekte.funken(spitze, '#ff6a4a', 5, 2, 0.3); }
+      }
+      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; klang.daneben(); }
+      g.schweif.an = a.t > a.kontakt - 0.2 && a.t < a.kontakt + 0.08;
+      if (!a.erledigt && a.t >= a.kontakt) {
+        a.erledigt = true;
+        const vorn = Math.abs(wd(zuHeld, g.blick)) < 0.95;
+        if (!heldTot && vorn && d < w.reichweite + 0.25 && Math.abs(H.y - g.p.y) < 1.0) {
+          this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2)),
+            richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g });
+          klang.hieb({ waffe: 'schwert', krit: !!a.def.schwer });
+        }
+      }
+      if (a.t >= a.ende) { g.angriff = null; g.schweif.an = false; g.zustand = 'erholen'; g.t = 0.45 + Math.random() * 0.4; }
+    } else if (g.zustand === 'erholen') {
+      g.t -= dt;
+      if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = 1.1 + Math.random() * 1.6; }
+    } else {
+      // jagen: mit Angriffsrecht auf den Helden zu, sonst auf einem Kreis um ihn herum lauern
+      if (heldTot) {
+        g.token = false;
+        g.winkel += dt * 0.15 * g.kreis;
+        ziel = V(H.x + Math.sin(g.winkel) * 6, H.y, H.z + Math.cos(g.winkel) * 6);
+      } else if (g.token) {
+        if (d <= w.reichweite - 0.15 && Math.abs(wd(zuHeld, g.blick)) < 0.45) this.angreifen(g);
+        else ziel = H;
+      } else {
+        g.winkel += dt * 0.22 * g.kreis;
+        // Lauerkreis: nicht zu nah, ohne Recht weicht er zurück
+        const r = 3.6 + (g.art === 'hauptmann' ? 0.6 : 0);
+        const wk = Math.atan2(g.p.x - H.x, g.p.z - H.z);
+        const nah = wd(g.winkel, wk);
+        g.winkel = wk + klemm(nah, -0.5, 0.5);     // Kreiswinkel bleibt in der Nähe der eigenen Lage
+        ziel = V(H.x + Math.sin(g.winkel) * r, H.y, H.z + Math.cos(g.winkel) * r);
+      }
+    }
+    // Wunschbewegung
+    const wunsch = V();
+    if (ziel) {
+      const zx = ziel.x - g.p.x, zz = ziel.z - g.p.z, l = Math.hypot(zx, zz);
+      const halt = g.token && g.zustand === 'jagen' ? w.reichweite - 0.35 : 0.25;
+      if (!tempo) tempo = l > 5 ? w.lauf : l > 1.4 ? 2.2 : 1.4;
+      if (l > halt) wunsch.set(zx / l, 0, zz / l).multiplyScalar(Math.min(tempo, (l - halt) * 4));
+    }
+    // Abstand zu den anderen halten
+    for (const o of lebend) {
+      if (o === g) continue;
+      const ox = g.p.x - o.p.x, oz = g.p.z - o.p.z, ol = Math.hypot(ox, oz);
+      if (ol < 1.5 && ol > 0.01) wunsch.add(V(ox / ol, 0, oz / ol).multiplyScalar((1.5 - ol) * 2.5));
+    }
+    const a = 16;
+    const dv = wunsch.sub(g.v), sch = a * dt;
+    if (dv.length() <= sch) g.v.add(dv); else g.v.addScaledVector(dv.normalize(), sch);
+    // Blick: beim schnellen Laufen in Laufrichtung, sonst zum Helden
+    const v2 = Math.hypot(g.v.x, g.v.z);
+    if (v2 > 2.4 && d > 4 && g.zustand === 'jagen') blickZiel = Math.atan2(g.v.x, g.v.z);
+    if (dreh) g.blick += klemm(wd(blickZiel, g.blick), -dreh * dt, dreh * dt);
+    // Schwerkraft, Rückstoß, Bewegung
+    g.vy = g.kapsel.amBoden ? -1 : Math.max(-30, g.vy - 22 * dt);
+    g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
+    const zx = g.zug ? g.zug.x : 0, zz = g.zug ? g.zug.z : 0; g.zug = null;
+    g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+  }
+
+  angreifen(g) {
+    const def = g.w.angriffe[g.folge++ % g.w.angriffe.length];
+    const dauer = g.held.spiele(def.clip, { von: def.von, bis: def.bis, tempo: def.tempo, ein: 0.12, aus: 0.3 });
+    g.angriff = { def, t: 0, ende: dauer, kontakt: (def.kontakt - def.von) / def.tempo, warn: false, erledigt: false };
+    g.zustand = 'angriff';
+  }
+
+  spitze(g) {
+    const ws = g.held.waffen.schwert;
+    if (!ws) return null;
+    ws.obj.updateWorldMatrix(true, false);
+    return ws.obj.localToWorld(V(0, 0, KLINGE[1]));
+  }
+
+  totBild(g, dt) {
+    g.t += dt;
+    g.v.set(0, 0, 0);
+    if (g.t > 3.2) g.held.huelle.position.y -= dt * 0.7;      // versinken
+    if (g.t > 5) this.schlafen(g);
+  }
+
+  // ---------- Nach dem Physikschritt: Lage lesen, Figur und Leisten nachführen ----------
+  nachher(dt, breite, hoehe) {
+    for (const g of this.liste) {
+      if (!g.aktiv) continue;
+      if (!g.tot) {
+        const alt = g.p.clone();
+        g.kapsel.fuss(g.p);
+        const echt = dt > 0 ? Math.hypot(g.p.x - alt.x, g.p.z - alt.z) / dt : 0;
+        g.tempo += (Math.min(echt, 6) - g.tempo) * Math.min(1, dt * 12);
+        g.held.huelle.position.copy(g.p);
+      }
+      g.held.huelle.rotation.y = g.blick;
+      g.rumpf.set(g.p.x, g.p.y + 1.15 * g.w.groesse, g.p.z);
+      g.kopf.set(g.p.x, g.p.y + 1.62 * g.w.groesse, g.p.z);
+      g.held.bild(dt, { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
+      // Schweif an der Klinge
+      if (g.schweif.an) {
+        const ws = g.held.waffen.schwert;
+        if (ws) { ws.obj.updateWorldMatrix(true, false); g.schweif.lage(ws.obj.localToWorld(V(0, 0, KLINGE[0])), ws.obj.localToWorld(V(0, 0, KLINGE[1]))); }
+      }
+      g.schweif.bild(dt);
+      // Aufleuchten bei Treffern
+      g.leuchten = Math.max(0, g.leuchten - dt * 5);
+      const l = g.leuchten * g.leuchten;
+      for (const m of g.mats) m.emissive.setRGB(l * 0.5, l * 0.36, l * 0.3);
+      // Lebensleiste über dem Kopf
+      g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
+      g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));
+      g.zeigen = Math.max(0, g.zeigen - dt);
+      const v = this._v.copy(g.kopf); v.y += 0.42;
+      v.project(this.kamera);
+      const sichtbar = g.zeigen > 0 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      g.leiste.classList.toggle('an', sichtbar);
+      if (sichtbar) {
+        g.leiste.style.transform = `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
+        g.leiste.querySelector('.wert').style.transform = `scaleX(${g.anzeige.toFixed(3)})`;
+        g.leiste.querySelector('.nach').style.transform = `scaleX(${g.nach.toFixed(3)})`;
+      }
+    }
+  }
+
+  // Meldung für die Anzeige abholen
+  abholen() { const m = this.meldung; this.meldung = null; return m; }
+}

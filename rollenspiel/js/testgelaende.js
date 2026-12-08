@@ -2,8 +2,8 @@
 // Rampen, eine Wand für die Kamera, eine Laufbahn mit Metermarken und ein Parkour in acht Abschnitten (Treppe, Lücken,
 // Balken, Säulen, Turm, weiter Sprung, fahrende Plattform, Ziel) mit Kontrollpunkten und Zeit. Jede Fläche hat ihren festen Körper.
 import * as T from 'drei';
-import { schachMaterial } from './grafik.js?v=n0.5';
-import { festerQuader, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.5';
+import { schachMaterial } from './grafik.js?v=n0.6';
+import { festerQuader, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.6';
 
 export const START = new T.Vector3(0, 0, 6);
 export const START_BLICK = 0; // Kamera schaut nach -Z, zum Parkour
@@ -102,7 +102,7 @@ export function gelaendeBauen(szene, welt) {
 
   // ---------- Parkour: Start am Bogen, acht Abschnitte, Kontrollpunkte, Ziel mit Fahne ----------
   const plattformen = [];
-  const fahrMat = schachMaterial('#e9dcc8', '#b39a78', 1);
+  const fahrMat = schachMaterial('#e9dcc8', '#b39a78', 0.7, { lokal: true });   // Muster fährt mit
   const parkour = { kontrollpunkte: [], startZ: -3.2, x: 6 };
   const X = 6;
   // Kontrollpunkt: schmale Säule mit leuchtendem Kopf; Berühren merkt den Punkt (R bringt dorthin zurück)
@@ -248,6 +248,19 @@ export function gelaendeBauen(szene, welt) {
   // Hinter Deckung: Sichtlinie prüfen
   puppen.push([-12, -22.4, 0], [-19, -20, 0]);
 
+  // ---------- Kampfplatz für den Testkampf: roter Kreis, Betreten startet die erste Welle ----------
+  const kampfplatz = { mitte: new T.Vector3(-16, 0, 50), radius: 9 };
+  {
+    const m = kampfplatz.mitte, r = kampfplatz.radius;
+    const kreis = new T.Mesh(new T.RingGeometry(r - 0.09, r + 0.09, 128), new T.MeshBasicMaterial({ color: '#9e1c26' }));
+    kreis.rotation.x = -Math.PI / 2; kreis.position.set(m.x, 0.014, m.z); gruppe.add(kreis);
+    const innen = new T.Mesh(new T.RingGeometry(r - 0.5, r - 0.42, 128), new T.MeshBasicMaterial({ color: '#9e1c26', transparent: true, opacity: 0.45 }));
+    innen.rotation.x = -Math.PI / 2; innen.position.set(m.x, 0.013, m.z); gruppe.add(innen);
+    schild('Testkampf', m.x, m.z - r - 1.4, Math.PI, true, 0.01);
+    schild('Testkampf', m.x + 2.2, m.z - r - 2.2, Math.PI);
+    kampfplatz.eingang = new T.Vector3(m.x, 0, m.z - r - 2.6);
+  }
+
   gruppe.updateMatrixWorld(true);
-  return { gruppe, plattformen, parkour, puppen };
+  return { gruppe, plattformen, parkour, puppen, kampfplatz };
 }

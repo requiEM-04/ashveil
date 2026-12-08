@@ -1,7 +1,7 @@
 // Übungspuppen: Holzpfahl auf einem Kreuzfuß, Rumpf aus Sackleinen mit Seilbändern, Querholz als Arme, Kopf als Sack
 // mit roter Zielmarke. Sie stehen fest, wippen bei Treffern nach und leuchten kurz auf. Kopftreffer zählen als Krit.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.5';
+import { R } from '../physik.js?v=n0.6';
 
 function leinenTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -77,7 +77,7 @@ export class Puppen {
     const rumpfC = c(R.ColliderDesc.capsule(0.2, 0.26).setTranslation(x, y + 1.27, z));
     const kopfC = c(R.ColliderDesc.ball(0.17).setTranslation(x, y + 1.83, z));
     const pfahlC = c(R.ColliderDesc.cylinder(0.45, 0.07).setTranslation(x, y + 0.45, z));
-    const puppe = { wurzel, wipp, mats: [leinenMat, kopfMat], p: new T.Vector3(x, y, z), kipp: new T.Vector2(), kippV: new T.Vector2(), leuchten: 0, summe: 0, letzte: [] };
+    const puppe = { gruppe: this, wurzel, wipp, mats: [leinenMat, kopfMat], p: new T.Vector3(x, y, z), kipp: new T.Vector2(), kippV: new T.Vector2(), leuchten: 0, summe: 0, letzte: [] };
     this.handles.set(rumpfC.handle, { puppe, teil: 'rumpf' });
     this.handles.set(kopfC.handle, { puppe, teil: 'kopf' });
     this.handles.set(pfahlC.handle, { puppe, teil: 'rumpf' });

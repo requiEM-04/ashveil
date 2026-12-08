@@ -76,11 +76,12 @@ export class Grafik {
   bild() { this.r.render(this.szene, this.kamera); }
 }
 
-// Schachbrett in Weltkoordinaten auf jeder Fläche (wie eine Entwickler-Testkarte), Kantenlänge in Metern
-export function schachMaterial(hell = '#ececec', dunkel = '#b4b4b4', groesse = 1) {
-  const { positionWorld, normalWorld, floor, fract, step, mix, color } = T.TSL;
+// Schachbrett in Weltkoordinaten auf jeder Fläche (wie eine Entwickler-Testkarte), Kantenlänge in Metern.
+// lokal: Muster hängt am Körper (fahrende Plattformen), sonst bliebe es beim Fahren in der Welt stehen.
+export function schachMaterial(hell = '#ececec', dunkel = '#b4b4b4', groesse = 1, { lokal = false } = {}) {
+  const { positionWorld, normalWorld, positionLocal, normalLocal, floor, fract, step, mix, color } = T.TSL;
   const m = new T.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0 });
-  const p = positionWorld.sub(normalWorld.mul(0.004)).div(groesse);
+  const p = lokal ? positionLocal.sub(normalLocal.mul(0.004)).div(groesse) : positionWorld.sub(normalWorld.mul(0.004)).div(groesse);
   const summe = floor(p.x).add(floor(p.y)).add(floor(p.z));
   m.colorNode = mix(color(dunkel), color(hell), step(0.25, fract(summe.mul(0.5))));
   return m;

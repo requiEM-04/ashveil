@@ -256,7 +256,8 @@ export class Effekte {
       // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten
       lage(w, s) { if (!this.an) return; punkte.unshift([w.clone(), s.clone(), 1]); if (punkte.length > n) punkte.pop(); },
       bild(dt) {
-        for (const p of punkte) p[2] -= dt / 0.16;
+        // kurz und angeheftet: läuft der Schweif aus, verlischt er schnell statt als Band hinter der Klinge stehen zu bleiben
+        for (const p of punkte) p[2] -= dt / (this.an ? 0.09 : 0.04);
         while (punkte.length && punkte[punkte.length - 1][2] <= 0) punkte.pop();
         for (let i = 0; i < n; i++) {
           const p = punkte[Math.min(i, punkte.length - 1)];

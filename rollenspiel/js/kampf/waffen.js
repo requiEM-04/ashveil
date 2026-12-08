@@ -2,7 +2,7 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.5';
+import { R } from '../physik.js?v=n0.6';
 import * as klang from '../../../js/klang.js?v=2.13.1';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -14,7 +14,7 @@ const STOPP = 0.08;    // Tempo während des Treffer-Stopps
 export const WAFFEN = [
   // Nahkampf-Clips aus Blender (Schwert_Hieb, Hammer_Schlag): beide beginnen und enden in der Garde, die als Haltung oben liegt.
   // lauf: Anteil der Haltung beim Laufen (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen)
-  { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', farbe: '#ffe2b0', klinge: [0.35, 0.88],
+  { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', farbe: '#fff6e6', klinge: [0.35, 0.88],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Hieb', zeit: 0, lauf: 0 },
     hinweis: 'Linke Maus: Hieb, mehrmals: Folge · halten: aufladen, starker Hieb' },
   { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', farbe: '#ffb070', klinge: [0.55, 0.8],
@@ -33,8 +33,18 @@ export const WAFFEN = [
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true }, ziel: 'Zauber_Zielen',
-    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball aufladen · rechte Maus + links: Blitz' },
+    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Schlund' },
 ];
+// Klassen im Testgelände: welche Waffen in der Leiste liegen. Farbe und Zeichen für die Auswahl in der Pause.
+export const KLASSEN = {
+  krieger: { titel: 'Krieger', farbe: '#c4303b', waffen: ['schwert', 'hammer'], text: 'Schwert, Hammer' },
+  schuetze: { titel: 'Schütze', farbe: '#bfa168', waffen: ['pistole', 'muskete'], text: 'Pistole, Muskete' },
+  magier: { titel: 'Magier', farbe: '#2fb39a', waffen: ['buch'], text: 'Zauberbuch, Q E F' },
+  alle: { titel: 'Alle Waffen', farbe: '#a49d8e', waffen: ['schwert', 'hammer', 'pistole', 'muskete', 'buch'], text: 'zum Testen' },
+};
+// Abklingzeiten der Fähigkeiten (s); die Ulti lädt sich durch Schaden auf (so viel Schaden für eine volle Ladung)
+const CD = { q: 6, e: 9 };
+const ULTI_SCHADEN = 650;
 
 // Nahkampf: Clip, Abschnitt, Tempo, Kontakte (Clip-Sekunden), Reichweite, halber Bogen (rad)
 // Kontakte an der Klingenspitze gemessen: Schwert_Hieb vorn mittig in Bild 12, Hammer_Schlag in Bild 23
@@ -54,8 +64,15 @@ const LADEN = {
 };
 
 export class Waffen {
-  constructor({ held, steuerung, kam, welt, kapsel, effekte, puppen, zahlen }) {
-    Object.assign(this, { held, steuerung, kam, welt, kapsel, effekte, puppen, zahlen });
+  constructor({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen }) {
+    Object.assign(this, { held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen });
+    this.cd = { q: 0, e: 0 };
+    this.ulti = 1;            // zum Ausprobieren voll; danach durch Schaden
+    this.braende = [];
+    this.schlunde = [];
+    this.wartet = null;       // Taste zu früh gedrückt (Kreis blinkt kurz)
+    this.erlaubt = WAFFEN.map((_, i) => i);
+    this.klasse = 'alle';
     this.wahl = 0;
     this.geschosse = [];
     this.stopp = 0;           // Treffer-Stopp (s): Figur und Puppen laufen dann fast stehend
@@ -82,7 +99,17 @@ export class Waffen {
       } catch (e) { console.warn('Waffe fehlt', w.modell, e); }
     }
     this.schweif = this.effekte.schweif('#ffffff', 14);
-    this.waehlen(0, true);
+    this.waehlen(this.erlaubt[0], true);
+  }
+
+  // Klasse: legt fest, welche Waffen in der Leiste liegen (Tasten 1, 2, … der Reihe nach)
+  klasseSetzen(k) {
+    if (!KLASSEN[k]) return;
+    if (this.zauberNun?.kugel) this.zauberNun.kugel.weg = true;
+    this.angriff = null; this.zauberNun = null; this.held.einmalStop(); this.schweif && (this.schweif.an = false);
+    this.klasse = k;
+    this.erlaubt = KLASSEN[k].waffen.map(n => WAFFEN.findIndex(w => w.name === n)).filter(i => i >= 0);
+    if (this.schweif) this.waehlen(this.erlaubt[0], true);
   }
 
   get waffe() { return WAFFEN[this.wahl]; }
@@ -91,7 +118,7 @@ export class Waffen {
   waehlen(i, sofort = false) {
     // Nachladen darf man abbrechen (die Waffe lädt im Hintergrund fertig), alles andere läuft erst zu Ende
     const sperre = this.zauberNun || (this.angriff && this.angriff.art !== 'laden');
-    if (!WAFFEN[i] || (!sofort && (sperre || i === this.wahl))) return;
+    if (!WAFFEN[i] || (!sofort && (sperre || i === this.wahl || !this.erlaubt.includes(i)))) return;
     if (this.angriff?.art === 'laden') { this.held.einmalStop(); this.held.umhaengen(this.waffe.name); this.angriff = null; }
     this.wahl = i;
     const w = this.waffe;
@@ -120,7 +147,7 @@ export class Waffen {
     const pred = nurWelt ? (c => !this.puppen.handles.has(c.handle)) : undefined;
     const h = this.welt.castRay(ray, max, true, undefined, undefined, this.kapsel.collider, undefined, pred);
     if (!h) return null;
-    return { t: h.timeOfImpact, info: this.puppen.handles.get(h.collider.handle) || null };
+    return { t: h.timeOfImpact, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, h.timeOfImpact)) || null };
   }
 
   // ---------- Treffer ----------
@@ -128,6 +155,9 @@ export class Waffen {
     const p = punkt || puppe.rumpf.clone();
     this.zahlen.zeige(p, schaden, { krit });
     this.puppen.stoss(puppe, richtung, wucht);
+    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art });
+    this.beiSchaden?.(puppe, schaden, folge);
+    if (this.zauberNun?.art !== 'schlund' && !this.schlunde.length) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN);
     this.effekte.splitter(p, { n: 8 + Math.round(wucht * 10), farbe: '#cdb47c', tempo: 2.5 + wucht * 3, richtung });
     if (art === 'hieb') this.effekte.funken(p, krit ? '#ffb27a' : '#ffe0b0', 8 + Math.round(wucht * 8), 4 + wucht * 3, 0.4);
     if (krit) this.effekte.blitz(p, '#ff5a3c', 1.5, 0.18);
@@ -143,7 +173,9 @@ export class Waffen {
     this.abklingen = Math.max(0, this.abklingen - dt);
     this.puffer = Math.max(0, this.puffer - dt);
     this.folgeZeit = Math.max(0, this.folgeZeit - dt);
-    for (let i = 0; i < WAFFEN.length; i++) if (e.neu('Digit' + (i + 1))) this.waehlen(i);
+    for (let i = 0; i < this.erlaubt.length; i++) if (e.neu('Digit' + (i + 1))) this.waehlen(this.erlaubt[i]);
+    this.cd.q = Math.max(0, this.cd.q - dt); this.cd.e = Math.max(0, this.cd.e - dt);
+    if (this.wartet) { this.wartet.t -= dt; if (this.wartet.t <= 0) this.wartet = null; }
 
     const w = this.waffe;
     const links = e.taste('Maus0'), rechts = e.taste('Maus2');
@@ -152,14 +184,16 @@ export class Waffen {
     else if (this.druck != null && links) this.druck += dt;
 
     const s = this.steuerung;
-    s.mod.tempo = 1; s.mod.blick = null;
+    s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0;
     this.kam.ziel = 0;
     if (w.art === 'nah') this.nahkampf(dtA, w, links, gedrueckt, losgelassen);
     else if (w.art === 'fern') this.fernkampf(dtA, w, rechts, gedrueckt);
-    else this.zauber(dtA, w, links, rechts, gedrueckt, losgelassen);
+    else this.zauber(dtA, w, links, rechts, gedrueckt, losgelassen, e);
     if (losgelassen) this.druck = null;
 
     this.geschosseBild(dt);
+    this.braendeBild(dtA);
+    this.schlundeBild(dtA);
     // Schweif an der Klinge
     if (this.schweif) {
       const ws = this.held.waffen[w.name];
@@ -184,6 +218,12 @@ export class Waffen {
       an.t += dt;
       const ct = h.clipZeit(an.clip);
       if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.45;
+      // Ausfallschritt bis kurz vor dem ersten Kontakt, außer eine Puppe steht schon in Reichweite
+      const erster = an.kontakte.find(k => !k.erledigt);
+      if (erster && ct != null && ct > erster.t - 0.32 && ct < erster.t - 0.02) {
+        const nah = this.puppen.imBogen(this.steuerung.fuss, this.steuerung.blick, 1.35, 0.8).length > 0;
+        if (!nah) this.steuerung.mod.schub = an.schub ?? 2.6;
+      }
       // Schweif rund um die Kontakte
       this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.2 && ct < k.t + 0.08);
       for (const k of an.kontakte) {
@@ -222,7 +262,8 @@ export class Waffen {
   }
 
   nahStart(def, lauf) {
-    const dauer = this.held.spiele(def.clip, { von: def.von, bis: def.bis, tempo: def.tempo, ein: 0.06, aus: 0.22 });
+    // weich überblenden: der nächste Hieb fließt aus dem vorigen heraus
+    const dauer = this.held.spiele(def.clip, { von: def.von, bis: def.bis, tempo: def.tempo, ein: 0.11, aus: 0.3 });
     this.angriff = { ...def, kontakte: def.kontakte.map(k => ({ ...k })), t: 0, ende: dauer, lauf };
     setTimeout(() => klang.daneben(), Math.max(0, (def.kontakte[0].t - def.von) / def.tempo * 1000 - 120));
   }
@@ -370,24 +411,34 @@ export class Waffen {
     }
   }
 
-  // ---------- Zauber aus dem Buch ----------
-  zauber(dt, w, links, rechts, gedrueckt, losgelassen) {
-    const h = this.held;
+  // ---------- Zauber aus dem Buch (Magier) ----------
+  // Linke Maus: Feuerkugel, gehalten: Feuerball aufladen. Rechte Maus: zielen (Kamera näher, ruhiger).
+  // Q: Irrlicht-Kette (springt auf bis zu vier Ziele), E: Glutring um den Helden, F: Schlund (Ulti, lädt sich durch Schaden auf).
+  // Geschosse fliegen gerade aufs Fadenkreuz (kein Absinken), haben eine Trefferkugel statt eines dünnen Strahls
+  // und lenken leicht nach, wenn beim Abschuss ein Ziel unter dem Fadenkreuz lag.
+  zauber(dt, w, links, rechts, gedrueckt, losgelassen, e) {
+    const h = this.held, gz = this.gezeichnet;
     const hand = () => h.punkt('Middle1R') || this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4);
     const z = this.zauberNun;
+    // Fähigkeiten (nur ohne laufenden Zauber)
+    if (!z && e) {
+      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart('kette'); this.zuFrueh('q'); }
+      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart('glut'); this.zuFrueh('e'); }
+      if (e.neu('KeyF')) { if (this.ulti >= 1) return this.zauberStart('schlund'); this.zuFrueh('f'); }
+    }
     if (z) {
       this.blickNachKamera();
-      this.steuerung.mod.tempo = z.art === 'lang' ? 0.4 : 0.55;
-      this.kam.ziel = z.art === 'blitz' ? 1 : 0.6;
+      this.steuerung.mod.tempo = z.art === 'lang' || z.art === 'schlund' ? 0.4 : 0.55;
+      this.kam.ziel = rechts ? 1 : z.art === 'kette' ? 0.8 : 0.6;
       z.t += dt;
       if (z.art === 'lang' && z.phase === 'laden') {
-        this.ladung = Math.min(1, this.ladung + dt / 1.4);
-        const p = hand();
-        z.glut.position.copy(p).add(V(0, 0.1, 0));
-        z.glut.userData.groesse(0.18 + this.ladung * 0.55 + Math.sin(z.t * 24) * 0.03);
-        if (Math.random() < dt * 30) this.effekte.funken(p, '#ffb15a', 1, 1.5, 0.35);
-        if (Math.random() < dt * 14) this.effekte.flamme(p.clone().add(V((Math.random() - 0.5) * 0.2, 0, (Math.random() - 0.5) * 0.2)), '#ff7a2a', 0.5);
-        if (this.ladung >= 1 && !z.voll) { z.voll = true; this.effekte.blitz(p, '#ffd08a', 1.6, 0.2); this.effekte.wucht({ wackeln: 3 }); }
+        this.ladung = Math.min(1, this.ladung + dt / 1.2);
+        const p = hand().add(V(0, 0.08, 0));
+        z.kugel.gr = 0.25 + this.ladung * 0.5 + Math.sin(z.t * 22) * 0.03;
+        z.kugel.p.copy(p);
+        if (Math.random() < dt * 16) gz.flamme(p.clone().add(V((Math.random() - 0.5) * 0.25, -0.15, (Math.random() - 0.5) * 0.25)), { hoehe: 0.35 + this.ladung * 0.45, dauer: 0.45 });
+        if (Math.random() < dt * 30 * this.ladung) this.effekte.funken(p, '#ffb15a', 1, 1.5, 0.35);
+        if (this.ladung >= 1 && !z.voll) { z.voll = true; gz.ring(p.clone().setY(this.steuerung.fuss.y), { von: 0.4, bis: 1.6, dauer: 0.3, dicke: 0.2 }); this.effekte.wucht({ wackeln: 3 }); }
         if (!links) {
           z.phase = 'wurf'; z.t = 0;
           z.dauer = h.spiele('Zauber_Lang_Ende', { voll: true, ein: 0.05, aus: 0.25 }) * 0.85;
@@ -396,131 +447,368 @@ export class Waffen {
         }
         return;
       }
+      if (z.art === 'lang' && z.kugel) z.kugel.p.copy(hand().add(V(0, 0.08, 0)));
       if (!z.fertig && z.t >= z.frei) {
         z.fertig = true;
         const p = hand(), ziel = this.zielpunkt();
         const r = ziel.punkt.clone().sub(p).normalize();
-        if (z.art === 'kurz') this.feuerkugel(p, r, { tempo: 32, groesse: 0.42, radius: 1.3, schaden: 21, splash: 9 });
+        const lock = this.zielFuer(ziel);
+        if (z.art === 'kurz') this.feuerkugel(p, r, { tempo: 36, groesse: 0.42, radius: 1.8, schaden: 22, splash: 12, treff: 0.24, lock });
         else if (z.art === 'lang') {
-          if (z.glut) { this.effekte.weg(z.glut); z.glut = null; }
+          if (z.kugel) { z.kugel.weg = true; z.kugel = null; }
           const l = z.ladung;
-          this.feuerkugel(p, r, { tempo: 24, groesse: 0.6 + l * 0.6, radius: 2 + l * 2, schaden: Math.round(30 + 50 * l), splash: Math.round(16 + 30 * l), krit: l >= 1, gross: true });
-        } else if (z.art === 'blitz') this.blitz(p, ziel);
+          this.feuerkugel(p, r, { tempo: 26, groesse: 0.6 + l * 0.7, radius: 3 + l * 3.5, schaden: Math.round(30 + 55 * l), splash: Math.round(24 + 46 * l),
+            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: 2.4 + l * 1.2 });
+        } else if (z.art === 'kette') this.irrlichtKette(p, ziel, lock);
+        else if (z.art === 'glut') this.glutring();
+        else if (z.art === 'schlund') this.schlundOeffnen(ziel);
       }
       if (z.t >= z.dauer) { this.zauberNun = null; this.ladung = 0; }
       return;
     }
-    // Rechte Maus: mit dem Zeigefinger zielen, links = Blitz
+    // Rechte Maus: zielen (Kamera rückt näher, Figur schaut in Blickrichtung)
     if (rechts) {
       this.blickNachKamera();
       this.steuerung.mod.tempo = 0.55;
       this.kam.ziel = 1;
       h.halte(w.ziel, { schleife: true, voll: true, ein: 0.1 });
-      if (gedrueckt && this.abklingen <= 0) {
-        const dauer = h.spiele('Zauber_Gezielt', { voll: true, ein: 0.03, aus: 0.15 });
-        this.zauberNun = { art: 'blitz', t: 0, frei: 0.067, dauer: dauer * 0.7 };
-        this.abklingen = 0.5;
-        this.druck = null;
-      }
-      return;
-    }
-    h.halte(w.haltung.name, w.haltung);
+    } else h.halte(w.haltung.name, w.haltung);
     if (this.druck == null || this.abklingen > 0) return;
     if (links && this.druck >= HALTEN) {
       h.spiele('Zauber_Lang_Start', { voll: true, ein: 0.06, aus: 0.15 });
       h.halte('Zauber_Lang_Halten', { schleife: true, voll: true, ein: 0.1 });
       this.ladung = 0;
-      this.zauberNun = { art: 'lang', phase: 'laden', t: 0, glut: this.effekte.glut('#ff7a2a') };
+      this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: gz.scheibe(hand(), { groesse: 0.3, dauer: Infinity, art: 'feuer', hitze: 1 }) };
       klang.laden();
       this.druck = null;
     } else if (losgelassen && this.druck < HALTEN) {
       const dauer = h.spiele('Zauber_Kurz', { voll: true, ein: 0.05, aus: 0.2, tempo: 1.25 });
       this.zauberNun = { art: 'kurz', t: 0, frei: 0.333 / 1.25, dauer: dauer * 0.75 };
-      this.abklingen = 0.35;
+      this.abklingen = 0.32;
     }
   }
 
+  zauberStart(art) {
+    const h = this.held;
+    if (art === 'kette') {
+      const dauer = h.spiele('Zauber_Gezielt', { voll: true, ein: 0.03, aus: 0.15 });
+      this.zauberNun = { art, t: 0, frei: 0.07, dauer: dauer * 0.7 };
+      this.cd.q = CD.q;
+    } else if (art === 'glut') {
+      const dauer = h.spiele('Zauber_Kurz', { voll: true, ein: 0.04, aus: 0.2, tempo: 1.1 });
+      this.zauberNun = { art, t: 0, frei: 0.3, dauer: dauer * 0.8 };
+      this.cd.e = CD.e;
+      // Ducken vor dem Ausbruch: Glut sammelt sich am Boden
+      const f = this.steuerung.fuss;
+      this.gezeichnet.ring(f, { von: 1.6, bis: 0.4, dauer: 0.28, dicke: 0.22 });
+    } else if (art === 'schlund') {
+      h.spiele('Zauber_Lang_Start', { voll: true, ein: 0.05, aus: 0.15 });
+      const dauer = 0.55 + h.dauer('Zauber_Lang_Ende') * 0.6;
+      setTimeout(() => this.held.spiele('Zauber_Lang_Ende', { voll: true, ein: 0.06, aus: 0.3 }), 380);
+      this.zauberNun = { art, t: 0, frei: 0.5, dauer };
+      this.ulti = 0;
+    }
+    this.druck = null;
+  }
+  zuFrueh(k) { this.wartet = { k, t: 0.35 }; }
+
+  // Ziel unter dem Fadenkreuz (oder nahe daran), für Nachlenken und Kette
+  zielFuer(ziel, kegel = 0.1, max = 45) {
+    if (ziel.info?.puppe) return ziel.info.puppe;
+    const k = this.kam.k, a = k.position;
+    let best = null, bw = kegel;
+    for (const t of this.puppen.liste) {
+      const d = t.rumpf.clone().sub(a); const l = d.length();
+      if (l > max) continue;
+      const wkl = d.normalize().angleTo(ziel.richtung);
+      if (wkl < bw && !this.strahl(a, d, l - 0.4, true)) { best = t; bw = wkl; }
+    }
+    return best;
+  }
+
   feuerkugel(p, r, o) {
-    const obj = this.effekte.kugel(o.gross ? '#ff6a1a' : '#ff7a2a', o.groesse);
-    obj.position.copy(p);
-    this.geschosse.push({ ...o, obj, p: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0 });
-    this.effekte.blitz(p, '#ffc890', o.gross ? 1.6 : 0.9, 0.12);
+    const gz = this.gezeichnet;
+    const g = { ...o, p: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
+    g.kern = gz.scheibe(p, { groesse: o.groesse * 1.5, dauer: Infinity, art: 'feuer', hitze: 1, folgen: () => g.p });
+    this.geschosse.push(g);
+    gz.scheibe(p, { groesse: o.gross ? 1.1 : 0.6, dauer: 0.16, art: 'feuer', wachsen: 1.6 });
     klang.geschoss();
     if (o.gross) klang.feuersaeule();
   }
 
+  // Kugel-Abtastung entlang der Flugbahn (Trefferkugel mit Radius statt eines dünnen Strahls)
+  formStrahl(a, r, max, radius) {
+    this._kugeln ||= new Map();
+    const k = Math.round(radius * 100);
+    if (!this._kugeln.has(k)) this._kugeln.set(k, new R.Ball(k / 100));
+    const h = this.welt.castShape({ x: a.x, y: a.y, z: a.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: r.x, y: r.y, z: r.z }, this._kugeln.get(k), 0, max, true,
+      undefined, undefined, this.kapsel.collider);
+    if (!h) return null;
+    const t = h.time_of_impact ?? h.timeOfImpact;
+    return { t, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, t + radius)) || null };
+  }
+
   geschosseBild(dt) {
+    const gz = this.gezeichnet;
     for (const g of this.geschosse) {
       g.t += dt;
-      g.v.y -= (g.gross ? 2 : 1) * dt;
+      // Nachlenken auf das Ziel, das beim Abschuss unter dem Fadenkreuz lag
+      if (g.lock && !g.lock.tot) {
+        const soll = g.lock.rumpf.clone().sub(g.p).normalize(), ist = g.v.clone().normalize();
+        const wkl = ist.angleTo(soll), max = (g.gross ? 1.6 : 2.4) * dt;
+        if (wkl > 1e-4 && wkl < 1.3) { const q = new T.Quaternion().setFromUnitVectors(ist, soll); q.slerp(new T.Quaternion(), 1 - Math.min(1, max / wkl)); g.v.applyQuaternion(q); }
+      }
       const schritt = g.v.length() * dt, r = g.v.clone().normalize();
-      const hit = this.strahl(g.p, r, schritt + 0.05);
+      const hit = this.formStrahl(g.p, r, schritt + 0.05, g.treff || 0.2);
       if (hit) {
-        const end = g.p.clone().addScaledVector(r, hit.t);
+        const end = g.p.clone().addScaledVector(r, hit.t + (g.treff || 0) * 0.5);
         this.explosion(end, g, hit.info, r);
         g.weg = true;
       } else g.p.addScaledVector(r, schritt);
       if (g.t > 4) g.weg = true;
-      g.obj.position.copy(g.p);
-      this.effekte.spur(g.p, g.gross ? '#ff6a1a' : '#ff8a3c', g.groesse * 1.1);
-      if (g.gross && Math.random() < 0.6) this.effekte.flamme(g.p.clone().add(V((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3)), '#ff7a2a', 0.8);
-      if (g.weg) this.effekte.weg(g.obj);
+      // Spur: kleine Feuerballen, die zurückbleiben und vergehen; beim Feuerball auch Flammenzungen
+      g.spur -= dt;
+      if (g.spur <= 0 && !g.weg) {
+        g.spur = 1 / 45;
+        gz.scheibe(g.p.clone().add(V((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1)),
+          { groesse: g.groesse * (0.9 + Math.random() * 0.4), dauer: g.gross ? 0.3 : 0.2, art: 'feuer', hitze: 0.55, wachsen: 0.35, v: V(0, 0.6, 0), bremsen: 1 });
+        if (g.gross && Math.random() < 0.35) gz.scheibe(g.p, { groesse: g.groesse * 1.1, dauer: 0.7, art: 'rauch', hitze: 0, wachsen: 1.5, v: V(0, 0.8, 0), bremsen: 1.5, auftrieb: 0.6, warte: 0.12 });
+      }
+      if (g.weg) g.kern.weg = true;
     }
     this.geschosse = this.geschosse.filter(g => !g.weg);
   }
 
+  // Bodenpunkt unter p (nur Welt), sonst null
+  boden(p, tief = 4) {
+    const h = this.strahl(p.clone().setY(p.y + 0.3), V(0, -1, 0), tief + 0.3, true);
+    return h ? p.clone().setY(p.y + 0.3 - h.t) : null;
+  }
+
   explosion(p, g, info, r) {
-    const rad = g.radius;
-    this.effekte.blitz(p, '#ffd9a0', rad * 1.5, 0.25);
-    this.effekte.ring(p.clone().setY(Math.max(0.02, p.y - 0.3)), '#ff8a3c', rad, 0.45);
-    this.effekte.funken(p, '#ffb15a', g.gross ? 30 : 14, g.gross ? 9 : 6, 0.6);
-    for (let i = 0; i < (g.gross ? 14 : 5); i++) this.effekte.flamme(p.clone().add(V((Math.random() - 0.5) * rad, Math.random() * 0.4, (Math.random() - 0.5) * rad)), '#ff7a2a', 1.4);
-    this.effekte.rauch(p, { n: g.gross ? 12 : 5, farbe: '#5f5750', groesse: g.gross ? 1.2 : 0.6, dauer: 1.8, tempo: 1.2 });
-    this.effekte.wucht({ wackeln: g.gross ? 12 : 4 });
-    if (g.gross) klang.explosion(); else klang.einschlagZauber();
+    const rad = g.radius, gz = this.gezeichnet, gross = !!g.gross;
+    // Gezeichneter Ausbruch: heller Kern, Feuerballen nach außen, Ring am Boden, Flammen, Rauch
+    gz.scheibe(p, { groesse: rad * (gross ? 1.05 : 0.85), dauer: gross ? 0.42 : 0.26, art: 'feuer', wachsen: 1.45, hitze: 1 });
+    for (let i = 0; i < (gross ? 10 : 5); i++) {
+      const v = V(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).normalize().multiplyScalar(rad * (2 + Math.random()));
+      gz.scheibe(p, { groesse: rad * (gross ? 0.42 : 0.38), dauer: 0.3 + Math.random() * 0.2, art: 'feuer', v, bremsen: 5, wachsen: 1.3, hitze: 0.6 });
+    }
+    const b = this.boden(p, rad);
+    if (b) {
+      gz.ring(b, { von: 0.3, bis: rad, dauer: gross ? 0.5 : 0.32, dicke: gross ? 0.15 : 0.18 });
+      const n = gross ? 14 : 5;
+      for (let i = 0; i < n; i++) {
+        const w = i / n * Math.PI * 2 + Math.random() * 0.4, d = rad * (0.35 + Math.random() * 0.55);
+        gz.flamme(b.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { hoehe: (gross ? 1.1 : 0.6) + Math.random() * 0.7, dauer: 0.6 + Math.random() * 0.5, warte: d / rad * 0.12 });
+      }
+    }
+    gz.rauch(p, { n: gross ? 5 : 3, groesse: Math.min(1.1, rad * 0.24), tempo: rad * 0.6, dauer: 1.2 });
+    this.effekte.funken(p, '#ffb15a', gross ? 26 : 12, gross ? 9 : 6, 0.6);
+    this.effekte.wucht({ wackeln: gross ? 14 : 4 });
+    if (gross) klang.explosion(); else klang.einschlagZauber();
+    if (g.krit) this.beiEinschlag?.(1);
+    // Brand am Boden (Feuerball): Flammen, die eine Weile Schaden machen
+    if (g.brand && b) this.braende.push({ p: b, r: rad * 0.65, t: 0, dauer: g.brand, tick: 0.25 });
     // Direkter Treffer
     const direkt = info?.puppe;
     if (direkt) {
       const krit = !!g.krit || info.teil === 'kopf';
-      this.treffer(direkt, Math.round(info.teil === 'kopf' ? g.schaden * 1.5 : g.schaden), { krit, punkt: p, richtung: r.clone().setY(0).normalize(), wucht: g.gross ? 1 : 0.6, art: 'zauber' });
-      this.stopp = g.gross ? 0.1 : 0.04;
+      this.treffer(direkt, Math.round(info.teil === 'kopf' ? g.schaden * 1.5 : g.schaden), { krit, punkt: p, richtung: r.clone().setY(0).normalize(), wucht: gross ? 1 : 0.6, art: 'zauber' });
+      this.stopp = gross ? 0.1 : 0.04;
     }
-    // Druckwelle: alle anderen Puppen in Reichweite mit freier Sicht
+    // Druckwelle: alle anderen in Reichweite mit freier Sicht, am Rand noch gut die Hälfte
     for (const pu of this.puppen.liste) {
       if (pu === direkt) continue;
       const d = Math.min(pu.rumpf.distanceTo(p), pu.p.distanceTo(p));
-      if (d > rad + 0.3) continue;
+      if (d > rad + 0.4) continue;
       const zu = pu.rumpf.clone().sub(p); const l = zu.length(); zu.normalize();
       if (l > 0.4 && this.strahl(p.clone().addScaledVector(zu, 0.05), zu, l - 0.35, true)) continue;
-      const fall = klemm(1 - d / (rad + 0.3), 0.3, 1);
-      this.treffer(pu, Math.round(g.splash * fall), { krit: !!g.krit, punkt: pu.rumpf.clone().addScaledVector(zu, -0.3), richtung: zu.clone().setY(0).normalize(), wucht: 0.5 * fall + (g.gross ? 0.3 : 0), art: 'zauber' });
+      const fall = klemm(1 - d / (rad + 0.4), gross ? 0.5 : 0.3, 1);
+      this.treffer(pu, Math.round(g.splash * fall), { krit: !!g.krit, punkt: pu.rumpf.clone().addScaledVector(zu, -0.3), richtung: zu.clone().setY(0).normalize(), wucht: 0.5 * fall + (gross ? 0.4 : 0), art: 'zauber' });
     }
   }
 
-  blitz(p, ziel) {
-    const r = ziel.punkt.clone().sub(p); const l = r.length(); r.normalize();
-    const hit = this.strahl(p, r, l + 0.5);
-    const end = p.clone().addScaledVector(r, hit ? hit.t : l);
-    this.effekte.strahl(p, end, '#7fe0d6', 0.34, 0.24, true);
-    this.effekte.strahl(p, end, '#e8fffb', 0.1, 0.12, true);
-    this.effekte.blitz(p, '#c8fff6', 0.9, 0.12);
-    this.effekte.blitz(end, '#7fe0d6', 1.7, 0.22);
-    this.effekte.funken(end, '#bff6f0', 14, 6, 0.4);
+  // Brände am Boden: Flammen und alle halbe Sekunde Schaden für jeden darin
+  braendeBild(dt) {
+    const gz = this.gezeichnet;
+    for (const b of this.braende) {
+      b.t += dt; b.tick -= dt;
+      const rest = 1 - b.t / b.dauer;
+      if (Math.random() < dt * 14 * rest) {
+        const w = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * b.r;
+        gz.flamme(b.p.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { hoehe: 0.5 + Math.random() * 0.6 * rest + 0.2, dauer: 0.55 + Math.random() * 0.3 });
+      }
+      if (b.tick <= 0) {
+        b.tick = 0.5;
+        for (const t of this.puppen.liste) {
+          if (Math.hypot(t.p.x - b.p.x, t.p.z - b.p.z) < b.r + 0.3 && Math.abs(t.p.y - b.p.y) < 1.2) this.treffer(t, 6, { punkt: t.rumpf.clone(), wucht: 0.05, art: 'brand' });
+        }
+      }
+    }
+    this.braende = this.braende.filter(b => b.t < b.dauer);
+  }
+
+  // Q: Irrlicht-Kette. Erstes Ziel unter dem Fadenkreuz (oder nahe daran), dann springt sie zum nächsten in 7 m, bis zu viermal.
+  irrlichtKette(p, ziel, lock) {
+    const gz = this.gezeichnet;
+    const punkte = [p.clone()];
+    let jetzt = lock || this.zielFuer(ziel, 0.3, 32);
+    const getroffen = [];
+    let schaden = 38;
+    while (jetzt && getroffen.length < 4) {
+      getroffen.push(jetzt);
+      punkte.push(jetzt.rumpf.clone());
+      const von = jetzt;
+      jetzt = this.puppen.liste.filter(t => !getroffen.includes(t) && t.rumpf.distanceTo(von.rumpf) < 7 && !this.strahl(von.rumpf, t.rumpf.clone().sub(von.rumpf).normalize(), t.rumpf.distanceTo(von.rumpf) - 0.4, true))
+        .sort((a, b) => a.rumpf.distanceTo(von.rumpf) - b.rumpf.distanceTo(von.rumpf))[0] || null;
+    }
+    if (!getroffen.length) {
+      const r = ziel.punkt.clone().sub(p); const l = Math.min(30, r.length()); r.normalize();
+      const hit = this.strahl(p, r, l, true);
+      punkte.push(p.clone().addScaledVector(r, hit ? hit.t : l));
+    }
+    gz.blitz(punkte, { dauer: 0.38, breite: 0.2, zacken: 0.28 });
+    gz.blitz(punkte, { dauer: 0.22, breite: 0.09, zacken: 0.45 });
+    gz.scheibe(p, { groesse: 0.55, dauer: 0.2, art: 'irr', wachsen: 1.5 });
+    getroffen.forEach((t, i) => {
+      gz.scheibe(t.rumpf, { groesse: 1.0, dauer: 0.28, art: 'irr', wachsen: 1.4, warte: i * 0.04 });
+      const b = this.boden(t.p.clone().setY(t.p.y + 0.5), 2);
+      if (b) gz.ring(b, { von: 0.2, bis: 1.3, dauer: 0.35, art: 'irr', dicke: 0.2, warte: i * 0.04 });
+      const r = t.rumpf.clone().sub(punkte[i]).setY(0).normalize();
+      this.treffer(t, Math.round(schaden), { punkt: t.rumpf.clone(), richtung: r, wucht: 0.55, art: 'zauber' });
+      schaden *= 0.8;
+    });
+    if (punkte.length > 1) this.effekte.funken(punkte[punkte.length - 1], '#bff6f0', 12, 5, 0.4);
     klang.strahl();
-    if (hit?.info) {
-      const krit = hit.info.teil === 'kopf';
-      this.treffer(hit.info.puppe, krit ? 64 : 32, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: 0.7, art: 'zauber' });
-      this.stopp = krit ? 0.08 : 0.05;
-      if (krit) klang.donner();
-    }
+    if (getroffen.length > 1) klang.donner();
     this.effekte.wucht({ wackeln: 4 });
+    this.stopp = getroffen.length ? 0.05 : 0;
   }
 
-  // Für die Anzeige: Nachladen (0..1 übrig) und Ladung
+  // E: Glutring. Feuerwelle um den Helden (6 m), Schaden nimmt nach außen ab, stößt weg und lässt taumeln.
+  glutring() {
+    const gz = this.gezeichnet, f = this.steuerung.fuss.clone(), R6 = 6;
+    gz.ring(f, { von: 0.4, bis: R6, dauer: 0.5, dicke: 0.2 });
+    gz.ring(f, { von: 0.2, bis: R6 * 0.6, dauer: 0.36, dicke: 0.32 });
+    gz.scheibe(f.clone().setY(f.y + 0.6), { groesse: 1.3, dauer: 0.18, art: 'feuer', wachsen: 1.8 });
+    for (let i = 0; i < 20; i++) {
+      const w = i / 20 * Math.PI * 2;
+      for (const d of [2.6, 4.6]) {
+        const t = (1 - Math.pow(1 - d / R6, 1 / 2.4)) * 0.5;      // dann, wenn der Ring dort ist
+        gz.flamme(f.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { hoehe: 1.5 - d * 0.12 + Math.random() * 0.4, dauer: 0.55, warte: t, ein: 0.08 });
+      }
+    }
+    gz.rauch(f.clone().setY(f.y + 0.2), { n: 4, groesse: 0.55, tempo: 3, dauer: 1.0 });
+    this.effekte.funken(f.clone().setY(f.y + 0.6), '#ffb15a', 24, 8, 0.5);
+    this.effekte.wucht({ wackeln: 10 });
+    klang.explosion();
+    for (const t of this.puppen.liste) {
+      const d = Math.hypot(t.p.x - f.x, t.p.z - f.z);
+      if (d > R6 + 0.3 || Math.abs(t.p.y - f.y) > 2) continue;
+      const r = V(t.p.x - f.x, 0, t.p.z - f.z).normalize();
+      this.treffer(t, Math.round(45 * (1 - 0.4 * d / R6)), { punkt: t.rumpf.clone().addScaledVector(r, -0.3), richtung: r, wucht: 1.0, art: 'zauber' });
+    }
+    this.stopp = 0.06;
+  }
+
+  // F: Schlund (Ulti). Öffnet sich am Zielpunkt, zieht 2,2 s alles heran (kleine Treffer), fällt zusammen und bricht grün aus.
+  // Mitte: das Ziel unter (oder nahe) dem Fadenkreuz, sonst der Boden dort, höchstens 18 m weit
+  schlundOeffnen(ziel) {
+    const s = this.steuerung.fuss;
+    const t = this.zielFuer(ziel, 0.25, 30);
+    const punkt = t ? t.p : ziel.punkt;
+    const r = punkt.clone().sub(s).setY(0); const l = Math.min(t ? 30 : 18, r.length()); r.normalize();
+    let mitte = s.clone().addScaledVector(r, Math.max(4, l));
+    const b = this.boden(mitte.clone().setY(Math.max(mitte.y, ziel.punkt.y) + 2), 8);
+    if (b) mitte = b;
+    const S = this.gezeichnet.schlund(mitte.clone().setY(mitte.y + 2.1));
+    S.r = 1.8;
+    this.gezeichnet.scheibe(mitte.clone().setY(mitte.y + 2.1), { groesse: 3, dauer: 0.25, art: 'schlund', wachsen: 0.3, hitze: 0.3 });
+    const ring = this.gezeichnet.ring(mitte, { von: 7.2, bis: 7.2, dauer: 3.1, art: 'schlund', dicke: 0.05 });
+    this.schlunde.push({ S, ring, mitte, kern: mitte.clone().setY(mitte.y + 2.1), t: 0, tick: 0.2, phase: 'auf' });
+    this.effekte.wucht({ wackeln: 6 });
+    klang.laden();
+  }
+
+  schlundeBild(dt) {
+    const gz = this.gezeichnet;
+    for (const q of this.schlunde) {
+      q.t += dt;
+      const U = q.S.U;
+      if (q.phase === 'auf') {
+        const u = Math.min(1, q.t / 0.5);
+        U.groesse.value = 1 - Math.pow(1 - u, 3); U.korona.value = u; U.offen.value = u * 0.6;
+        if (u >= 1) { q.phase = 'sog'; q.t = 0; }
+      } else if (q.phase === 'sog') {
+        U.groesse.value = 1 + Math.sin(q.t * 9) * 0.04; U.korona.value = 1 + Math.sin(q.t * 5.3) * 0.15; U.offen.value = 0.6 + 0.4 * Math.min(1, q.t / 1.5);
+        // Schwarzer Atem: dunkle Ballen strömen von außen zur Kugel
+        if (Math.random() < dt * 22) {
+          const w = Math.random() * Math.PI * 2, d = 5 + Math.random() * 2.5;
+          const a = q.mitte.clone().add(V(Math.sin(w) * d, 0.3 + Math.random() * 1.6, Math.cos(w) * d));
+          gz.scheibe(a, { groesse: 0.5 + Math.random() * 0.4, dauer: 0.55, art: Math.random() < 0.7 ? 'schlund' : 'irr', hitze: 0.2, v: q.kern.clone().sub(a).multiplyScalar(1.9), bremsen: 0, wachsen: 0.3 });
+        }
+        // Sog: Gegner werden herangezogen, kleine Treffer
+        for (const t of this.puppen.liste) {
+          const d = Math.hypot(t.p.x - q.mitte.x, t.p.z - q.mitte.z);
+          if (d > 7.5 || d < 0.6) continue;
+          this.puppen.zug?.(t, V(q.mitte.x - t.p.x, 0, q.mitte.z - t.p.z).normalize().multiplyScalar(dt * 9));
+        }
+        q.tick -= dt;
+        if (q.tick <= 0) {
+          q.tick = 0.5;
+          for (const t of this.puppen.liste) if (t.p.distanceTo(q.mitte) < 7.5) this.treffer(t, 12, { punkt: t.rumpf.clone(), richtung: V(q.mitte.x - t.p.x, 0, q.mitte.z - t.p.z).normalize(), wucht: 0.08, art: 'zauber' });
+        }
+        if (q.t >= 2.2) { q.phase = 'zu'; q.t = 0; }
+      } else if (q.phase === 'zu') {
+        const u = Math.min(1, q.t / 0.22);
+        U.groesse.value = 1 - 0.75 * u * u; U.korona.value = 1 + u * 0.8; U.offen.value = 1 - u;
+        if (u >= 1) { this.schlundAusbruch(q); q.phase = 'aus'; q.t = 0; }
+      } else if (q.phase === 'aus') {
+        const u = Math.min(1, q.t / 0.3);
+        U.groesse.value = 0.25 * (1 - u); U.korona.value = 1.8 * (1 - u); U.deck.value = 1 - u;
+        if (u >= 1) { q.S.weg(); q.weg = true; }
+      }
+    }
+    this.schlunde = this.schlunde.filter(q => !q.weg);
+  }
+
+  schlundAusbruch(q) {
+    const gz = this.gezeichnet, m = q.mitte, k = q.kern;
+    this.beiEinschlag?.(2);
+    gz.scheibe(k, { groesse: 7.5, dauer: 0.32, art: 'irr', wachsen: 1.5 });
+    gz.scheibe(k, { groesse: 4, dauer: 0.5, art: 'schlund', wachsen: 2.2, hitze: 0.4, warte: 0.05 });
+    gz.ring(m, { von: 0.5, bis: 10, dauer: 0.6, art: 'irr', dicke: 0.14 });
+    gz.ring(m, { von: 0.3, bis: 6.5, dauer: 0.45, art: 'schlund', dicke: 0.3 });
+    for (let i = 0; i < 18; i++) {
+      const v = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(11 + Math.random() * 7);
+      gz.scheibe(k, { groesse: 1.3, dauer: 0.5, art: i % 3 ? 'irr' : 'schlund', v, bremsen: 4, wachsen: 1.2 });
+    }
+    for (let i = 0; i < 24; i++) { const w = i / 24 * Math.PI * 2, d = 2.5 + Math.random() * 5; gz.flamme(m.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { art: 'irr', hoehe: 1.8 + Math.random() * 1.2, dauer: 0.8, warte: d / 10 * 0.35 }); }
+    gz.rauch(k, { n: 10, groesse: 1.3, tempo: 5, dauer: 1.6 });
+    this.effekte.funken(k, '#bff6f0', 30, 10, 0.7);
+    this.effekte.wucht({ wackeln: 22 });
+    klang.explosion(); klang.donner();
+    for (const t of this.puppen.liste) {
+      const d = t.p.distanceTo(m);
+      if (d > 8.5) continue;
+      const r = V(t.p.x - m.x, 0, t.p.z - m.z); if (r.lengthSq() < 1e-4) r.set(0, 0, 1); r.normalize();
+      this.treffer(t, Math.round(120 * (1 - 0.5 * d / 8.5)), { krit: d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
+    }
+    this.stopp = 0.14;
+  }
+
+  // Für die Anzeige: Waffen der Klasse (Nachladen 0..1 übrig), Ladung, Fähigkeiten des Magiers
   stand() {
+    const w = this.waffe, magier = w.art === 'zauber';
     return {
-      wahl: this.wahl, ladung: this.ladung,
-      waffen: WAFFEN.map(x => ({ titel: x.titel, hinweis: x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      klasse: this.klasse, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung,
+      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      faehig: magier ? [
+        { k: 'q', taste: 'Q', titel: 'Irrlicht-Kette', rest: this.cd.q, max: CD.q, zeichen: 'kette' },
+        { k: 'e', taste: 'E', titel: 'Glutring', rest: this.cd.e, max: CD.e, zeichen: 'glut' },
+        { k: 'f', taste: 'F', titel: 'Schlund', ladung: this.ulti, zeichen: 'schlund', ulti: true },
+      ] : null,
+      wartet: this.wartet?.k || null,
     };
   }
 }

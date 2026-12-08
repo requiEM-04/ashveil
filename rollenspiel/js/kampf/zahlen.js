@@ -20,18 +20,19 @@ export class Zahlen {
     this._v = new T.Vector3();
   }
 
-  zeige(p, betrag, { krit = false, zusatz = '' } = {}) {
+  // eigen: Schaden am Helden (karmesinrot mit Minus, kleiner), text: statt einer Zahl (z. B. "Stufe 2")
+  zeige(p, betrag, { krit = false, zusatz = '', eigen = false, text = null, farbe = null } = {}) {
     const d = document.createElement('div');
-    d.className = 'zahl' + (krit ? ' krit' : betrag >= 70 ? ' hoch' : '');
-    d.textContent = Math.round(betrag) + (krit ? '!' : '');
+    d.className = 'zahl' + (eigen ? ' eigen' : text ? ' text' : krit ? ' krit' : betrag >= 70 ? ' hoch' : '');
+    d.textContent = text ?? ((eigen ? '−' : '') + Math.round(betrag) + (krit ? '!' : ''));
     if (zusatz) { const z = document.createElement('small'); z.textContent = zusatz; d.appendChild(z); }
-    d.style.color = zahlFarbe(betrag, krit);
+    d.style.color = farbe || (eigen ? '#e0414b' : zahlFarbe(betrag, krit));
     this.el.appendChild(d);
     // leicht seitlich versetzt und bei mehreren Treffern zugleich gestaffelt, damit die Zahlen nicht übereinander stehen
     const seite = (Math.random() - 0.5) * 0.5;
     const zugleich = this.liste.filter(z => z.t < 0.12).length;
     const q = p.clone(); q.y += zugleich * 0.38;
-    this.liste.push({ d, p: q, t: 0, dauer: krit ? 1.3 : 1.0, seite, krit, groesse: krit ? 1.5 : betrag >= 70 ? 1.25 : Math.min(1.1, 0.85 + betrag / 200) });
+    this.liste.push({ d, p: q, t: 0, dauer: text ? 1.8 : krit ? 1.3 : 1.0, seite: text ? 0 : seite, krit, groesse: text ? 1 : eigen ? 0.85 : krit ? 1.5 : betrag >= 70 ? 1.25 : Math.min(1.1, 0.85 + betrag / 200) });
   }
 
   bild(dt, breite, hoehe) {

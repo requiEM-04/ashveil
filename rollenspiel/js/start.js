@@ -1,23 +1,27 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.5';
-import { physikStart, Kapsel } from './physik.js?v=n0.5';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.5';
-import { Eingabe } from './eingabe.js?v=n0.5';
-import { Verfolger } from './kamera.js?v=n0.5';
-import { Held } from './held.js?v=n0.5';
-import { Steuerung } from './steuerung.js?v=n0.5';
-import { Pruefstand } from './pruefstand.js?v=n0.5';
-import { Regler } from './regler.js?v=n0.5';
-import { W } from './werte.js?v=n0.5';
-import { Staub } from './staub.js?v=n0.5';
-import { Parkour } from './parkour.js?v=n0.5';
-import { Effekte } from './kampf/effekte.js?v=n0.5';
-import { Puppen } from './kampf/puppen.js?v=n0.5';
-import { Zahlen } from './kampf/zahlen.js?v=n0.5';
-import { Waffen } from './kampf/waffen.js?v=n0.5';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.5';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.6';
+import { physikStart, Kapsel } from './physik.js?v=n0.6';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.6';
+import { Eingabe } from './eingabe.js?v=n0.6';
+import { Verfolger } from './kamera.js?v=n0.6';
+import { Held } from './held.js?v=n0.6';
+import { Steuerung } from './steuerung.js?v=n0.6';
+import { Pruefstand } from './pruefstand.js?v=n0.6';
+import { Regler } from './regler.js?v=n0.6';
+import { W } from './werte.js?v=n0.6';
+import { Staub } from './staub.js?v=n0.6';
+import { Parkour } from './parkour.js?v=n0.6';
+import { Effekte } from './kampf/effekte.js?v=n0.6';
+import { Puppen } from './kampf/puppen.js?v=n0.6';
+import { Zahlen } from './kampf/zahlen.js?v=n0.6';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.6';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.6';
+import { Gegner } from './kampf/gegner.js?v=n0.6';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.6';
+import { Ziele } from './kampf/ziele.js?v=n0.6';
+import { Zustand } from './kampf/zustand.js?v=n0.6';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -48,7 +52,7 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  const { plattformen, parkour, puppen: puppenPlaetze } = gelaendeBauen(grafik.szene, welt);
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz } = gelaendeBauen(grafik.szene, welt);
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
 
@@ -70,11 +74,41 @@ async function start() {
   fortschritt(0.6, 'Waffen …');
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
   const zahlen = new Zahlen(grafik.kamera);
-  const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, puppen, zahlen });
+  // Gegner zuerst: sie klonen den Helden, bevor er seine Waffen in die Hand bekommt
+  fortschritt(0.65, 'Gegner …');
+  const gegner = new Gegner({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, platz: kampfplatz });
+  await gegner.laden(loader);
+  const ziele = new Ziele(puppen, gegner);
+  const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
+  const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen });
+  // Klasse aus dem letzten Besuch (Pause-Tafel)
+  let klasse = 'alle';
+  try { const k = localStorage.getItem('ashveil.klasse'); if (KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
+  waffen.klasseSetzen(klasse);
   await waffen.laden_(loader);
+  // Impact-Bild: ein bis zwei Bilder in Schwarz-Weiß umgekehrt (volle Ladung, Ulti)
+  waffen.beiEinschlag = (n = 1) => {
+    document.body.classList.add('einschlag');
+    setTimeout(() => { document.body.classList.remove('einschlag'); if (n > 1) { document.body.classList.add('einschlag2'); setTimeout(() => document.body.classList.remove('einschlag2'), 60); } }, 55);
+  };
   const anzeige = new Kampfanzeige();
+  const zustand = new Zustand();
+  // Erfahrung: Schaden an Gegnern zählt voll (Sieg gibt mehr), an Puppen ein Viertel
+  waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
+  // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
+  gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
+    zustand.schaden(schaden);
+    const brust = steuerung.fuss.clone(); brust.y += 1.35;
+    zahlen.zeige(brust, schaden, { eigen: true });
+    anzeige.schmerz(0.55 + wucht * 0.4);
+    effekte.wucht({ wackeln: schwer ? 14 : 8 });
+    effekte.funken(brust.addScaledVector(richtung, -0.2), '#ff6a4a', 10, 4, 0.4);
+    steuerung.v.addScaledVector(richtung, wucht * 3.2);
+    if (!zustand.tot && !waffen.beschaeftigt) held.spiele(schwer ? 'Treffer_Schwer' : 'Treffer_Leicht', { voll: false, ein: 0.04, aus: 0.2, tempo: 1.3 });
+  };
+  let fallZeit = 0;
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
-  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, zahlen, eingabe };
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zahlen, eingabe, gegner, zustand, kampfplatz };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -100,6 +134,18 @@ async function start() {
   let eigeneStufe = eigen;
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
   $('#los').onclick = () => eingabe.fangen();
+  // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
+  const zumKampf = () => { steuerung.zurueck(kampfplatz.eingang, 0); kam.gier = -Math.PI; kam.nick = -0.18; };
+  $('#zumKampf').onclick = () => { zumKampf(); eingabe.fangen(); };
+  // Klasse wechseln (Pause): Waffenleiste und Fähigkeiten folgen sofort
+  const klassenKnoepfe = [...document.querySelectorAll('#klassen button[data-klasse]')];
+  const klasseZeigen = () => klassenKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.klasse === waffen.klasse));
+  klassenKnoepfe.forEach(b => b.onclick = () => {
+    waffen.klasseSetzen(b.dataset.klasse);
+    try { localStorage.setItem('ashveil.klasse', b.dataset.klasse); } catch (e) { /* ohne Speicher */ }
+    klasseZeigen();
+  });
+  klasseZeigen();
   // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben)
   $('#zumMenue').onclick = () => { const q = new URLSearchParams(location.search); q.delete('direkt'); q.delete('ohnefang'); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
@@ -142,19 +188,37 @@ async function start() {
       if (eingabe.neu('F3')) pruef.umschalten();
     }
     for (const pl of plattformen) { pl.bild(dt); pl.netz.position.set(pl.p.x, pl.p.y, pl.p.z); }
+    // Gefallen: keine Eingabe, nach 3,5 s am Rand des Kampfplatzes weiter
+    const spielt = eingabe.gefangen && !zustand.tot;
+    if (zustand.tot) {
+      fallZeit += dt;
+      if (fallZeit > 3.5) { fallZeit = 0; zustand.zurueck(); held.einmalStop(); gegner.allesZurueck(); zumKampf(); }
+    }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für dieses Bild
-    waffen.bild(dt, eingabe.gefangen ? eingabe : LEER);
+    waffen.bild(dt, spielt ? eingabe : LEER);
     const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;   // Treffer-Stopp: Figur und Puppen halten kurz an
-    const tempo = steuerung.bild(dt, eingabe.gefangen ? eingabe : LEER, kam, plattformen);
+    gegner.bewegen(dtTreffer, { fuss: steuerung.fuss, heldTot: zustand.tot });
+    const tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
     welt.step();
     steuerung.nachher();
     if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
+    // Harte Landung kostet Leben (ab etwa 6 m freiem Fall)
+    if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 16) { const n = Math.round((steuerung.fallTempo - 16) * 5); zustand.schaden(n); zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.3), n, { eigen: true }); anzeige.schmerz(0.6); }
+    zustand.bild(dt);
+    for (const ev of zustand.abholen()) {
+      if (ev === 'tod') { waffen.waehlen(waffen.wahl, true); held.spiele(held.hat('Tod') ? 'Tod' : 'Treffer_Umgeworfen', { voll: true, halten: true, ein: 0.08 }); fallZeit = 0; }
+      if (ev === 'stufe') {
+        zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 2.1), 0, { text: 'Stufe ' + zustand.stufe, farbe: '#e8cf94' });
+        effekte.ring(steuerung.fuss.clone().setY(steuerung.fuss.y + 0.05), '#e8cf94', 2.4, 0.6);
+        effekte.blitz(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.1), '#ffe2a8', 2, 0.3);
+      }
+    }
 
     // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
     const dy = steuerung.fuss.y - held.huelle.position.y;
     held.huelle.position.copy(steuerung.fuss);
-    if (steuerung.amBoden && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
+    if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
     const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
     held.huelle.rotation.y = held.blickFuer(dtTreffer, steuerung.blick, steht);
     held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
@@ -164,12 +228,16 @@ async function start() {
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
     staub.bild(dt);
     puppen.bild(dtTreffer);
+    gegner.nachher(dtTreffer, innerWidth, innerHeight);
     effekte.bild(dt);
+    gezeichnet.bild(dt);
     kam.folgen(dt, steuerung.fuss);
     grafik.sonneFolgen(steuerung.fuss);
     grafik.bild();
     zahlen.bild(dt, innerWidth, innerHeight);
     anzeige.bild(waffen.stand(), kam.zielIst > 0.5);
+    anzeige.zustand(zustand, dt);
+    anzeige.meldung(gegner.abholen());
 
     pruef.bild(dtEcht, {
       technik: grafik.backend, stufe: grafik.stufe,
