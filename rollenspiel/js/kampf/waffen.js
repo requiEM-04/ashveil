@@ -2,7 +2,7 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.9';
+import { R } from '../physik.js?v=n0.10';
 import * as klang from '../../../js/klang.js?v=2.13.1';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -199,7 +199,12 @@ export class Waffen {
     this.geschosseBild(dt);
     this.braendeBild(dtA);
     this.schlundeBild(dtA);
-    // Schweif an der Klinge
+  }
+
+  // Je Bild (nicht je Schritt): Geschosse zwischen den letzten zwei Schritten zeigen, Schweif an der Klinge, Wackeln
+  nachher(dt, alpha = 1) {
+    for (const g of this.geschosse) g.pz.lerpVectors(g.pAlt, g.p, alpha);
+    const w = this.waffe;
     if (this.schweif) {
       const ws = this.held.waffen[w.name];
       if (this.schweif.an && ws && w.klinge) {
@@ -551,14 +556,14 @@ export class Waffen {
 
   feuerkugel(p, r, o) {
     const gz = this.gezeichnet;
-    const g = { ...o, p: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
+    const g = { ...o, p: p.clone(), pAlt: p.clone(), pz: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
     // Bogen: Abwurf etwas höher, so dass die Kugel trotz Schwere genau am Fadenkreuz ankommt (bis 45 m; weiter fällt sie ab)
     if (o.schwere && o.ziel) {
       const d = o.ziel.clone().sub(p), l = d.length(), t = Math.min(l, 45) / o.tempo;
       g.v.copy(d).normalize().multiplyScalar(o.tempo);
       g.v.y += 0.5 * o.schwere * t;
     }
-    g.kern = gz.scheibe(p, { groesse: o.groesse * 1.5, dauer: Infinity, art: 'feuer', hitze: 1, folgen: () => g.p });
+    g.kern = gz.scheibe(p, { groesse: o.groesse * 1.5, dauer: Infinity, art: 'feuer', hitze: 1, folgen: () => g.pz });
     this.geschosse.push(g);
     gz.scheibe(p, { groesse: o.gross ? 1.1 : 0.6, dauer: 0.16, art: 'feuer', wachsen: 1.6 });
     klang.geschoss();
@@ -581,6 +586,7 @@ export class Waffen {
     const gz = this.gezeichnet;
     for (const g of this.geschosse) {
       g.t += dt;
+      g.pAlt.copy(g.p);
       // Nachlenken auf das Ziel, das beim Abschuss unter dem Fadenkreuz lag
       if (g.lock && !g.lock.tot) {
         const soll = g.lock.rumpf.clone().sub(g.p).normalize(), ist = g.v.clone().normalize();

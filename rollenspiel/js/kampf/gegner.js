@@ -3,7 +3,7 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.9';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.10';
 import * as klang from '../../../js/klang.js?v=2.13.1';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -103,7 +103,7 @@ export class Gegner {
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false;
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
-    g.p.copy(p);
+    g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p);
     g.held.einmalStop();
     g.held.huelle.visible = true;
     g.held.huelle.position.copy(p); g.held.huelle.rotation.y = blick;
@@ -297,20 +297,32 @@ export class Gegner {
     if (g.t > 5) this.schlafen(g);
   }
 
-  // ---------- Nach dem Physikschritt: Lage lesen, Figur und Leisten nachführen ----------
-  nachher(dt, breite, hoehe) {
+  // ---------- Nach jedem Physikschritt: Lage lesen (für Treffer und Zielen) ----------
+  lesen(dt) {
     for (const g of this.liste) {
       if (!g.aktiv) continue;
       if (!g.tot) {
-        const alt = g.p.clone();
+        (g.pAlt || (g.pAlt = V())).copy(g.p);
         g.kapsel.fuss(g.p);
-        const echt = dt > 0 ? Math.hypot(g.p.x - alt.x, g.p.z - alt.z) / dt : 0;
+        // Neu aufgestellt oder versetzt: nicht von der alten Stelle herübergleiten
+        if (g.pAlt.distanceToSquared(g.p) > 4) g.pAlt.copy(g.p);
+        const echt = dt > 0 ? Math.hypot(g.p.x - g.pAlt.x, g.p.z - g.pAlt.z) / dt : 0;
         g.tempo += (Math.min(echt, 6) - g.tempo) * Math.min(1, dt * 12);
-        g.held.huelle.position.copy(g.p);
       }
-      g.held.huelle.rotation.y = g.blick;
       g.rumpf.set(g.p.x, g.p.y + 1.15 * g.w.groesse, g.p.z);
       g.kopf.set(g.p.x, g.p.y + 1.62 * g.w.groesse, g.p.z);
+    }
+  }
+
+  // ---------- Je Bild: Figur zwischen den letzten zwei Schritten zeigen, Leisten nachführen ----------
+  nachher(dt, breite, hoehe, alpha = 1) {
+    for (const g of this.liste) {
+      if (!g.aktiv) continue;
+      if (!g.tot) {
+        if (g.pAlt) g.held.huelle.position.lerpVectors(g.pAlt, g.p, alpha);
+        else g.held.huelle.position.copy(g.p);
+      }
+      g.held.huelle.rotation.y = g.blick;
       g.held.bild(dt, { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
       // Schweif an der Klinge
       if (g.schweif.an) {
@@ -326,7 +338,7 @@ export class Gegner {
       g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
       g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));
       g.zeigen = Math.max(0, g.zeigen - dt);
-      const v = this._v.copy(g.kopf); v.y += 0.42;
+      const v = this._v.copy(g.held.huelle.position); v.y += 1.62 * g.w.groesse + 0.42;
       v.project(this.kamera);
       const sichtbar = g.zeigen > 0 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       g.leiste.classList.toggle('an', sichtbar);

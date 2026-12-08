@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (C), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.9';
-import { STEIG_MAX } from './physik.js?v=n0.9';
+import { W } from './werte.js?v=n0.10';
+import { STEIG_MAX } from './physik.js?v=n0.10';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -25,7 +25,7 @@ export class Steuerung {
     this.sprungStart = 0; this.sprungHoechst = 0; this.letzterSprung = 0;
     this.amBoden = false;
     this.luftSprung = true;         // Doppelsprung noch frei
-    this.ereignis = null;           // 'sprung' | 'doppel' | 'landung' (für Figur und Effekte, je Bild)
+    this.ereignis = null;           // 'sprung' | 'doppel' | 'landung' | 'kante' (je Schritt; die Schleife sammelt es je Bild für Figur und Mitspieler)
     this.fallTempo = 0;             // Fallgeschwindigkeit bei der letzten Landung
     this.traeger = null;            // Plattform, auf der die Figur steht
     this.rennt = false;
@@ -255,5 +255,6 @@ export class Steuerung {
     this.kapsel.setzen(p);
     this.v.set(0, 0, 0); this.vy = 0;
     this.blick = blick; this.fuss.copy(p);
+    this.versetzt = true;           // für die Grafik: nicht von der alten Stelle herübergleiten
   }
 }

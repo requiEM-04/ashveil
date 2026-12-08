@@ -1,29 +1,29 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.9';
-import { physikStart, Kapsel } from './physik.js?v=n0.9';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.9';
-import { Eingabe } from './eingabe.js?v=n0.9';
-import { Verfolger } from './kamera.js?v=n0.9';
-import { Held } from './held.js?v=n0.9';
-import { Steuerung } from './steuerung.js?v=n0.9';
-import { Pruefstand } from './pruefstand.js?v=n0.9';
-import { Regler } from './regler.js?v=n0.9';
-import { W } from './werte.js?v=n0.9';
-import { Staub } from './staub.js?v=n0.9';
-import { Parkour } from './parkour.js?v=n0.9';
-import { Effekte } from './kampf/effekte.js?v=n0.9';
-import { Puppen } from './kampf/puppen.js?v=n0.9';
-import { Zahlen } from './kampf/zahlen.js?v=n0.9';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.9';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.9';
-import { Gegner } from './kampf/gegner.js?v=n0.9';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.9';
-import { Tageszeit } from './tageszeit.js?v=n0.9';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.9';
-import { Ziele } from './kampf/ziele.js?v=n0.9';
-import { Zustand } from './kampf/zustand.js?v=n0.9';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.10';
+import { physikStart, Kapsel } from './physik.js?v=n0.10';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.10';
+import { Eingabe } from './eingabe.js?v=n0.10';
+import { Verfolger } from './kamera.js?v=n0.10';
+import { Held } from './held.js?v=n0.10';
+import { Steuerung } from './steuerung.js?v=n0.10';
+import { Pruefstand } from './pruefstand.js?v=n0.10';
+import { Regler } from './regler.js?v=n0.10';
+import { W } from './werte.js?v=n0.10';
+import { Staub } from './staub.js?v=n0.10';
+import { Parkour } from './parkour.js?v=n0.10';
+import { Effekte } from './kampf/effekte.js?v=n0.10';
+import { Puppen } from './kampf/puppen.js?v=n0.10';
+import { Zahlen } from './kampf/zahlen.js?v=n0.10';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.10';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.10';
+import { Gegner } from './kampf/gegner.js?v=n0.10';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.10';
+import { Tageszeit } from './tageszeit.js?v=n0.10';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.10';
+import { Ziele } from './kampf/ziele.js?v=n0.10';
+import { Zustand } from './kampf/zustand.js?v=n0.10';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -189,20 +189,18 @@ async function start() {
   });
 
   // ---------- Schleife ----------
-  let vorher = performance.now();
+  // Fester Takt: Steuerung, Physik und Kampf rechnen immer in Schritten von 1/60 s, egal wie viele Bilder der Bildschirm zeigt
+  // (gleiche Sprunghöhe und gleiches Tempo bei 30, 60 oder 144 Hz; Grundlage fürs Mehrspieler). Die Grafik zeigt Held, Gegner,
+  // Plattformen und Geschosse zwischen den letzten zwei Schritten, so bleibt es auch bei 144 Hz weich.
+  const DT = 1 / 60;
+  let vorher = performance.now(), rest = 0, tempo = 0;
   let messStart = 0, messBilder = 0, messDauer = 0;
-  grafik.r.setAnimationLoop(() => {
-    const jetzt = performance.now();
-    const dtEcht = Math.max(0.0001, (jetzt - vorher) / 1000);
-    vorher = jetzt;
-    // Automatische Prüfungen (nur mit ?ohnefang): Spielzeit mitzählen; mit festDt läuft je Aufruf genau ein Bild (für Filme)
-    const tg = window.__tg;
-    if (tg && tg.festDt) { if (!(tg.schritte > 0)) return; tg.schritte--; }
-    const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.05);
-    if (tg) tg.zeit = (tg.zeit || 0) + dt;
+  const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
+  let figurY = steuerung.fuss.y;
+  for (const pl of plattformen) pl.pAlt = pl.p;
 
+  const schritt = dt => {
     if (eingabe.gefangen) {
-      kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
       // R: zum letzten Kontrollpunkt des Parkours, sonst zum Start
       if (eingabe.neu('KeyR')) {
         const kp = lauf.zurueckPunkt();
@@ -211,21 +209,22 @@ async function start() {
       }
       if (eingabe.neu('F3')) pruef.umschalten();
     }
-    for (const pl of plattformen) { pl.bild(dt); pl.netz.position.set(pl.p.x, pl.p.y, pl.p.z); }
+    for (const pl of plattformen) { pl.pAlt = pl.p; pl.bild(dt); }   // bild() legt eine neue Lage an, die alte bleibt für die Grafik
     // Gefallen: keine Eingabe, nach 3,5 s am Rand des Kampfplatzes weiter
     const spielt = eingabe.gefangen && !zustand.tot;
     if (zustand.tot) {
       fallZeit += dt;
       if (fallZeit > 3.5) { fallZeit = 0; zustand.zurueck(); held.einmalStop(); gegner.allesZurueck(); zumKampf(); }
     }
-    // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für dieses Bild
+    // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);
-    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;   // Treffer-Stopp: Figur und Puppen halten kurz an
+    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;   // Treffer-Stopp: Figur und Gegner halten kurz an
     gegner.bewegen(dtTreffer, { fuss: steuerung.fuss, heldTot: zustand.tot });
-    const tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
+    tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
     welt.step();
     steuerung.nachher();
+    gegner.lesen(dtTreffer);
     if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
     // Harte Landung kostet Leben (ab etwa 6 m freiem Fall)
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 16) { const n = Math.round((steuerung.fallTempo - 16) * 5); zustand.schaden(n); zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.3), n, { eigen: true }); anzeige.schmerz(0.6); }
@@ -238,30 +237,62 @@ async function start() {
         effekte.blitz(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.1), '#ffe2a8', 2, 0.3);
       }
     }
-
-    // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
-    const dy = steuerung.fuss.y - held.huelle.position.y;
-    held.huelle.position.copy(steuerung.fuss);
-    if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern && steuerung.senke < 0.01) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
-    held.huelle.position.y -= steuerung.senke;   // beim Rutschen liegt der Hang unter der Kapselmitte tiefer als ihr Fußpunkt
-    const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
-    held.huelle.rotation.y = held.blickFuer(dtTreffer, steuerung.blick, steht);
-    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
-      grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
     lauf.bild(dt, steuerung.fuss);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
+  };
+
+  grafik.r.setAnimationLoop(() => {
+    const jetzt = performance.now();
+    const dtEcht = Math.max(0.0001, (jetzt - vorher) / 1000);
+    vorher = jetzt;
+    // Automatische Prüfungen (nur mit ?ohnefang): Spielzeit mitzählen; mit festDt läuft je Aufruf genau ein Bild (für Filme)
+    const tg = window.__tg;
+    if (tg && tg.festDt) { if (!(tg.schritte > 0)) return; tg.schritte--; }
+    // Bildzeit höchstens 0,1 s: nach einem Hänger wird nicht alles nachgeholt (höchstens 6 Schritte)
+    const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.1);
+    if (tg) tg.zeit = (tg.zeit || 0) + dt;
+
+    if (eingabe.gefangen) kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
+    // Feste Schritte nachholen; neue Tasten gelten nur im ersten Schritt (und bleiben stehen, wenn dieses Bild keinen hat)
+    rest += dt;
+    let ereignis = null;
+    while (rest >= DT - 1e-6) {
+      rest -= DT;
+      fussAlt.copy(steuerung.fuss);
+      schritt(DT);
+      if (steuerung.ereignis) ereignis = steuerung.ereignis;
+      eingabe.schrittEnde();
+      if (tg) tg.takt = (tg.takt || 0) + 1;
+    }
+    steuerung.ereignis = ereignis;   // was in den Schritten dieses Bildes geschah (für Figur und Mitspieler)
+    if (steuerung.versetzt) { steuerung.versetzt = false; fussAlt.copy(steuerung.fuss); figurY = steuerung.fuss.y; }
+    const alpha = Math.min(1, Math.max(0, rest / DT));
+    const fz = fussZ.lerpVectors(fussAlt, steuerung.fuss, alpha);
+    for (const pl of plattformen) pl.netz.position.set(pl.pAlt.x + (pl.p.x - pl.pAlt.x) * alpha, pl.pAlt.y + (pl.p.y - pl.pAlt.y) * alpha, pl.pAlt.z + (pl.p.z - pl.pAlt.z) * alpha);
+    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;
+
+    // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
+    const dy = fz.y - figurY;
+    figurY = fz.y;
+    if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern && steuerung.senke < 0.01) figurY = fz.y - dy * Math.max(0, 1 - dt * 16);
+    held.huelle.position.set(fz.x, figurY - steuerung.senke, fz.z);   // beim Rutschen liegt der Hang unter der Kapselmitte tiefer als ihr Fußpunkt
+    const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
+    held.huelle.rotation.y = held.blickFuer(dtTreffer, steuerung.blick, steht);
+    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
+      grund: { welt, ohne: kapsel.collider, fuss: fz }, klettert: !!steuerung.klettern });
     staub.bild(dt);
     puppen.bild(dtTreffer);
-    gegner.nachher(dtTreffer, innerWidth, innerHeight);
+    waffen.nachher(dt, alpha);
+    gegner.nachher(dtTreffer, innerWidth, innerHeight, alpha);
     mitspieler.nachher(dtTreffer, innerWidth, innerHeight);
     netz.bild(dt);
     effekte.bild(dt);
     gezeichnet.bild(dt);
     tageszeit.bild(dt, eingabe.gefangen);
     if (!pause.hidden) zeitZeigen();
-    kam.folgen(dt, steuerung.fuss);
-    grafik.sonneFolgen(steuerung.fuss);
+    kam.folgen(dt, fz);
+    grafik.sonneFolgen(fz);
     grafik.bild();
     zahlen.bild(dt, innerWidth, innerHeight);
     anzeige.bild(waffen.stand(), kam.zielIst > 0.5);
@@ -274,7 +305,7 @@ async function start() {
       dreiecke: grafik.r.info.render.triangles ?? 0,
       tempo, amBoden: steuerung.amBoden, sprung: steuerung.letzterSprung, hoehe: steuerung.fuss.y,
     });
-    eingabe.ende();
+    eingabe.bildEnde();
 
     // Grafikstufe automatisch: in den ersten Sekunden messen, bei zu wenig Bildern auf "leicht"
     if (!eigeneStufe && eingabe.gefangen) {

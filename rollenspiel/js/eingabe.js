@@ -56,6 +56,9 @@ export class Eingabe {
   neu(code) { return this.gedrueckt.has(code); }
   los(code) { return this.losgelassen.has(code); }
 
-  // Am Ende jedes Bildes: Mausweg und neue Tasten zurücksetzen
-  ende() { this.dx = 0; this.dy = 0; this.rad = 0; this.gedrueckt.clear(); this.losgelassen.clear(); }
+  // Das Spiel rechnet in festen Schritten: neue Tasten gelten genau für den nächsten Schritt (auch wenn ein Bild keinen hat),
+  // der Mausweg gilt je Bild (die Kamera dreht bei jedem Bild).
+  schrittEnde() { this.gedrueckt.clear(); this.losgelassen.clear(); }
+  bildEnde() { this.dx = 0; this.dy = 0; this.rad = 0; }
+  ende() { this.schrittEnde(); this.bildEnde(); }
 }
