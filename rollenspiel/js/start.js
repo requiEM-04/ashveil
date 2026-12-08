@@ -1,28 +1,29 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.8';
-import { physikStart, Kapsel } from './physik.js?v=n0.8';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.8';
-import { Eingabe } from './eingabe.js?v=n0.8';
-import { Verfolger } from './kamera.js?v=n0.8';
-import { Held } from './held.js?v=n0.8';
-import { Steuerung } from './steuerung.js?v=n0.8';
-import { Pruefstand } from './pruefstand.js?v=n0.8';
-import { Regler } from './regler.js?v=n0.8';
-import { W } from './werte.js?v=n0.8';
-import { Staub } from './staub.js?v=n0.8';
-import { Parkour } from './parkour.js?v=n0.8';
-import { Effekte } from './kampf/effekte.js?v=n0.8';
-import { Puppen } from './kampf/puppen.js?v=n0.8';
-import { Zahlen } from './kampf/zahlen.js?v=n0.8';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.8';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.8';
-import { Gegner } from './kampf/gegner.js?v=n0.8';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.8';
-import { Tageszeit } from './tageszeit.js?v=n0.8';
-import { Ziele } from './kampf/ziele.js?v=n0.8';
-import { Zustand } from './kampf/zustand.js?v=n0.8';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.9';
+import { physikStart, Kapsel } from './physik.js?v=n0.9';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.9';
+import { Eingabe } from './eingabe.js?v=n0.9';
+import { Verfolger } from './kamera.js?v=n0.9';
+import { Held } from './held.js?v=n0.9';
+import { Steuerung } from './steuerung.js?v=n0.9';
+import { Pruefstand } from './pruefstand.js?v=n0.9';
+import { Regler } from './regler.js?v=n0.9';
+import { W } from './werte.js?v=n0.9';
+import { Staub } from './staub.js?v=n0.9';
+import { Parkour } from './parkour.js?v=n0.9';
+import { Effekte } from './kampf/effekte.js?v=n0.9';
+import { Puppen } from './kampf/puppen.js?v=n0.9';
+import { Zahlen } from './kampf/zahlen.js?v=n0.9';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.9';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.9';
+import { Gegner } from './kampf/gegner.js?v=n0.9';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.9';
+import { Tageszeit } from './tageszeit.js?v=n0.9';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.9';
+import { Ziele } from './kampf/ziele.js?v=n0.9';
+import { Zustand } from './kampf/zustand.js?v=n0.9';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -81,7 +82,9 @@ async function start() {
   fortschritt(0.65, 'Gegner …');
   const gegner = new Gegner({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, platz: kampfplatz });
   await gegner.laden(loader);
-  const ziele = new Ziele(puppen, gegner);
+  // Zu zweit: der andere Held, gebaut wie die Gegner vor dem Anhängen der Waffen; ist ein Ziel wie Puppen und Gegner
+  const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte });
+  const ziele = new Ziele(puppen, gegner, mitspieler);
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
   const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen });
   // Klasse aus dem letzten Besuch (Pause-Tafel)
@@ -89,6 +92,7 @@ async function start() {
   try { const k = localStorage.getItem('ashveil.klasse'); if (KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
   waffen.klasseSetzen(klasse);
   await waffen.laden_(loader);
+  mitspieler.waffenVon(held);
   // Impact-Bild: ein bis zwei Bilder in Schwarz-Weiß umgekehrt (volle Ladung, Ulti)
   waffen.beiEinschlag = (n = 1) => {
     document.body.classList.add('einschlag');
@@ -109,9 +113,12 @@ async function start() {
     steuerung.v.addScaledVector(richtung, wucht * 3.2);
     if (!zustand.tot && !waffen.beschaeftigt) held.spiele(schwer ? 'Treffer_Schwer' : 'Treffer_Leicht', { voll: false, ein: 0.04, aus: 0.2, tempo: 1.3 });
   };
+  // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
+  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, mitspieler });
+  netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
-  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik };
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -247,6 +254,8 @@ async function start() {
     staub.bild(dt);
     puppen.bild(dtTreffer);
     gegner.nachher(dtTreffer, innerWidth, innerHeight);
+    mitspieler.nachher(dtTreffer, innerWidth, innerHeight);
+    netz.bild(dt);
     effekte.bild(dt);
     gezeichnet.bild(dt);
     tageszeit.bild(dt, eingabe.gefangen);

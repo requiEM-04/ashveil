@@ -1,0 +1,82 @@
+/* Gemeinsam spielen: gleiche Tafel-Sprache wie Pause und Regler. Eckig, keine Rundungen, keine Scrollbalken. */
+#zuZweit { margin-top: 8px; position: relative; }
+#zuZweit .netz-zahl { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 600 11px var(--schrift); letter-spacing: .04em;
+  color: #e9dcc6; background: rgba(158, 28, 38, .7); border: 1px solid rgba(196, 48, 59, .7); padding: 2px 6px; }
+#zuZweit .netz-zahl[hidden] { display: none; }
+
+#netzTafel { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; scrollbar-width: none; z-index: 30; padding: 22px 24px 18px; }
+#netzTafel::-webkit-scrollbar { display: none; }
+body.netz-offen #pause { visibility: hidden; }
+#netzTafel .netz-kopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#netzTafel .unter { margin-bottom: 14px; }
+#netzTafel section { border-top: 1px solid var(--kante); padding: 12px 0 10px; }
+#netzTafel .titel { display: block; font: 600 11px var(--schrift); letter-spacing: .08em; text-transform: uppercase; color: var(--messing); margin-bottom: 8px; }
+#netzTafel small { display: block; font-size: 12px; color: var(--moder); }
+#netzTafel .knopf { margin-top: 6px; }
+
+.klein-knopf { font: 600 12px var(--schrift); color: var(--asche); background: rgba(222, 215, 196, .06); border: 1px solid var(--kante-stark);
+  padding: 6px 10px; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.klein-knopf:hover { border-color: rgba(191, 161, 104, .6); background: rgba(191, 161, 104, .1); }
+.klein-knopf.haupt { background: linear-gradient(180deg, rgba(158, 28, 38, .55), rgba(110, 20, 27, .55)); border-color: rgba(196, 48, 59, .6); }
+.klein-knopf:focus-visible, #netzTafel input:focus-visible { outline: 1px solid var(--messing); outline-offset: 1px; }
+
+#netzTafel input { font: 14px var(--schrift); color: var(--asche); background: rgba(10, 12, 11, .55); border: 1px solid var(--kante-stark); padding: 7px 9px; min-width: 0; }
+#netzTafel input.falsch { border-color: rgba(196, 48, 59, .8); }
+#netzTafel input::placeholder { color: var(--moder); }
+
+#netzTafel .profil { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; }
+#netzTafel .profil .bild { width: 96px; height: 117px; object-fit: cover; display: block; border: 1px solid var(--kante-stark); background: #151918; }
+#netzTafel .profil .angaben { display: flex; flex-direction: column; gap: 6px; }
+#netzTafel .profil .angaben .titel { margin-bottom: 0; }
+#netzTafel .profil .name { font-family: var(--display); font-weight: 400; font-size: 24px; color: var(--asche); }
+#netzTafel .profil input { font-family: var(--display); font-size: 20px; padding: 4px 8px; }
+#netzTafel .code { font-size: 13px; color: var(--lehm); display: flex; align-items: center; gap: 8px; }
+#netzTafel .code b { font: 600 15px ui-monospace, Consolas, monospace; letter-spacing: .08em; color: var(--asche); }
+
+#netzTafel .raumcode { display: flex; justify-content: space-between; align-items: center; }
+#netzTafel .raumcode b { font: 600 22px ui-monospace, Consolas, monospace; letter-spacing: .1em; color: var(--asche); }
+#netzTafel .link { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
+#netzTafel .stand { margin: 10px 0 0; font-size: 13px; color: var(--lehm); }
+#netzTafel .stand.da { color: #d9c690; }
+#netzTafel .gegenueber, #netzTafel .freunde li { display: grid; grid-template-columns: 40px 1fr auto auto auto; gap: 10px; align-items: center; }
+#netzTafel .gegenueber { margin-top: 10px; }
+#netzTafel .gegenueber img, #netzTafel .freunde img { width: 40px; height: 49px; object-fit: cover; border: 1px solid var(--kante); background: #151918; }
+#netzTafel .wer b { display: block; font-size: 14px; color: var(--asche); }
+#netzTafel .ok { color: #9fbf8a; }
+#netzTafel .freunde ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#netzTafel .freunde li { padding: 4px 0; }
+#netzTafel .freunde li.leer { display: block; font-size: 13px; color: var(--moder); }
+#netzTafel .freunde li:not(.on):not(.anfrage) img { filter: grayscale(1) brightness(.6); }
+#netzTafel .punkt { display: inline-block; width: 7px; height: 7px; background: var(--moder); margin-right: 6px; vertical-align: 1px; }
+#netzTafel .on .punkt { background: #7fbf6a; }
+#netzTafel .anfrage { background: rgba(191, 161, 104, .08); padding: 6px !important; }
+#netzTafel .weg { font: 16px/1 var(--schrift); color: var(--moder); background: none; border: 0; cursor: pointer; padding: 4px 6px; }
+#netzTafel .weg:hover { color: var(--asche); }
+#netzTafel .netz-fuss { margin-top: 8px; }
+
+/* Meldungen oben in der Mitte (Einladungen gehen auch mitten im Spiel: Taste J) */
+#netzMeldungen { position: fixed; right: 14px; top: 84px; z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+.netz-meldung { pointer-events: auto; display: flex; align-items: center; gap: 10px; background: var(--torf); border: 1px solid var(--kante-stark); box-shadow: var(--schatten);
+  padding: 9px 12px; font-size: 14px; color: var(--asche); animation: netzRein .25s ease-out; max-width: calc(100vw - 24px); }
+.netz-meldung b { color: #e8cf94; font-weight: 600; }
+@keyframes netzRein { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .netz-meldung { animation: none; } }
+
+/* Anzeige im Spiel: Raum und Mitspieler */
+#netzStatus { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; pointer-events: none; font-size: 12px; color: var(--lehm);
+  background: rgba(24, 26, 24, .78); border: 1px solid var(--kante); padding: 5px 10px; }
+#netzStatus[hidden] { display: none; }
+body:has(#parkour:not([hidden])) #netzStatus { top: 54px; }
+#netzStatus b { font: 600 12px ui-monospace, Consolas, monospace; letter-spacing: .08em; color: var(--asche); }
+#netzStatus.da { border-color: rgba(127, 191, 106, .45); }
+
+/* Name und Leben des Mitspielers über dem Kopf (wie bei Gegnern, Name in Knochenweiß) */
+#mitspielerleisten { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+#mitspielerleisten .gleiste { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 2px; }
+#mitspielerleisten .gleiste.an { display: flex; }
+#mitspielerleisten .gleiste span { font: 700 11px/1 var(--schrift); letter-spacing: .08em; color: #f1e6d0; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .6); }
+#mitspielerleisten .gleiste b { position: relative; display: block; width: 84px; height: 6px; background: rgba(6, 6, 6, .75); box-shadow: 0 0 0 1px rgba(0, 0, 0, .7); overflow: hidden; }
+#mitspielerleisten .gleiste i { position: absolute; inset: 0; transform-origin: left; }
+#mitspielerleisten .gleiste .nach { background: #e9dcc6; opacity: .7; }
+#mitspielerleisten .gleiste .wert { background: linear-gradient(180deg, #d0a24a, #8a6420); }
+#mitspielerleisten .gleiste.tot span::after { content: ' · besiegt'; color: #e0414b; }
