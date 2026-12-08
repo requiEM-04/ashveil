@@ -2,8 +2,8 @@
 // Wer den Raum erstellt hat (früheste Eintrittszeit), bestimmt die Tageszeit für beide.
 // Wer im Raum ist, sieht man über die Anwesenheit im Kanal „ashveil-raum-CODE“. Die ersten beiden (nach Eintrittszeit) spielen,
 // ein Dritter bekommt „Raum voll“. Über denselben Kanal laufen der Verbindungsaufbau und, falls nötig, der Umweg.
-import { kanalOeffnen } from './kanal.js?v=n0.20';
-import { Verbindung } from './verbindung.js?v=n0.20';
+import { kanalOeffnen } from './kanal.js?v=n0.22';
+import { Verbindung } from './verbindung.js?v=n0.22';
 
 // belegt: Codes, in denen gerade jemand ist (aus dem Treffpunkt), werden nicht vergeben
 export function raumCode(belegt = new Set()) {

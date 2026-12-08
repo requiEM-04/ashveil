@@ -1,15 +1,15 @@
 // Nahkampf-Einschläge (Effekte-Paket 08.12., Colini: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
 // und sahen zu skizzenhaft aus). Wird in Zauberbild eingehängt (siehe EINBAU.md, Teil „Nahkampf-Treffer“):
-//   import { NAHKAMPF } from './nahkampf.js?v=n0.20';  Object.assign(Zauberbild.prototype, NAHKAMPF);
+//   import { NAHKAMPF } from './nahkampf.js?v=n0.22';  Object.assign(Zauberbild.prototype, NAHKAMPF);
 //   im Konstruktor vor dem Vorab-Bauen: this._nahPools(szene);   in bild(dt): this._nahSchritt(welt, kam);
 // Öffentlich (in spiegel.js ZAUBERBILD eintragen): bodenSchlag, luftSchlag, trefferStoff. Sie rufen keine anderen
 // öffentlichen Methoden auf, nur Werkzeuge (funkenRegen, rauchWolke, staubRing, blitzLicht, ton, wackeln) und _Helfer.
 // Regeln: Bodenbild nur auf echtem Boden (Strahl nach unten). In der Luft: Luftstoß an der Waffe, kein Bodenbild.
 // Statt flacher Farb-Plättchen (effekte.splitter): echte Steinsplitter, Risse im Boden, Krumen, Staub in Bodenfarbe.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.20';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.20';
-import { UMGEBUNG } from './feuer.js?v=n0.20';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.22';
+import { Fels, Risse, erdeFarben } from './erde.js?v=n0.22';
+import { UMGEBUNG } from './feuer.js?v=n0.22';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -79,7 +79,7 @@ export const NAHKAMPF = {
       this.rauchWolke(m.clone().setY(m.y + 0.3), 3, { g: 0.6, deck: 0.55, l0: 0.8, l1: 1.3, hoch: 0.5, boden: m.y });
     }
     this.blitzLicht(m.clone().setY(m.y + 0.6), E.licht, 6 * st, 6, 5);
-    this.nachbild?.stoss(0.5 * st);
+    this.nachbild?.stoss(0.15 * st);   // Review 3.3: keine starken Farbsäume bei normalen Treffern
     this.ton('druck', {}, m); this.ton('fels', { gross: st > 1.1 ? 1 : 0, gain: 0.45 * st }, m); this.ton('rumpeln', { dauer: 0.6, gain: 0.35 * st }, m);
   },
   // Schlag in der Luft (Held springt): kein Bodenbild. Druckring quer zur Schlagrichtung, Funken, kurzes Flimmern
@@ -94,7 +94,7 @@ export const NAHKAMPF = {
     else this.funkenRegen(p, Math.round(36 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 9, l0: 0.3, l1: 0.9, schwer: 0.6, breite: 0.026 });
     this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0));
     this.blitzLicht(p, E.lichtHell, 8 * st, 10, 5);
-    this.nachbild?.stoss(0.6 * st);
+    this.nachbild?.stoss(0.15 * st);
     this.ton('druck', {}, p); this.ton('wusch', { schwer: 0.8, dauer: 0.3 }, p);
   },
   // Treffer an Stoff (Übungspuppe: Leinenstaub + Strohfasern; Gegner: nur Staub aus der Kleidung). Element nur als Hauch

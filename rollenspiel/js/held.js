@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.20';
-import { FussIK } from './fuss_ik.js?v=n0.20';
+import { W } from './werte.js?v=n0.22';
+import { FussIK } from './fuss_ik.js?v=n0.22';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -34,8 +34,9 @@ const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
 // Varianten (bewegung_varianten.glb): Stamm_2, Stamm_3 neben dem Stamm selbst (Stamm_1 ist der bisherige Clip).
 // Gewählt wird beim Eintritt in den Zustand, nie zweimal hintereinander dieselbe; im Gang nur, solange der Zustand unsichtbar ist.
 const VARIANTE = /^(Idle|Walk|Run|Sprint|Jump_Start_Stand|Jump_Start_Lauf|Jump_Land|Jump_Land_Hart)_(\d+)$/;
-// Tempo je Gang-Clip (m/s, aus extras.wurzel). Run_2 ist für 3 m/s gebaut: bei schnellerem Lauf zu gehetzt, dann nicht im Topf.
-const GANG_TEMPO = { Walk: 1.1, Walk_2: 1.32, Run: 5.82, Run_2: 3.05, Sprint: 8.69 };
+// Tempo je Gang-Clip (m/s), bei dem die Füße nicht rutschen: zuerst extras.tempo aus Blender (Fußkontakt 08.12.), sonst diese Tabelle.
+// Run_2 ist für gut 3 m/s gebaut: bei schnellerem Lauf zu gehetzt, dann nicht im Topf.
+const GANG_TEMPO = { Walk: 1.18, Walk_2: 1.22, Run: 5.95, Run_2: 3.28, Sprint: 8.69 };
 const HOECHST = { Run_2: 4 };
 // Absprung und Landung (Bilder, 30/s): von = kurz vor dem Abheben bzw. am Bodenkontakt (die Physik springt und landet sofort),
 // ende = ab hier nur noch Flughaltung bzw. Stehen
@@ -54,6 +55,14 @@ export class Held {
     const innen = koerper.scene;
     const clips = new Map(koerper.animations.map(c => [c.name, c]));
     for (const g of extra) if (g) for (const c of g.animations) clips.set(c.name, c);
+    // Die Varianten-Pakete liefern den Stamm noch einmal als _1, mit Fußkontakt nachbearbeitet (Füße fest, Knöchel geschlossen,
+    // extras.fuss und extras.tempo). Dieser gilt dann statt des älteren gleichnamigen Stamm-Clips.
+    for (const [n, c] of clips) {
+      const m = VARIANTE.exec(n);
+      if (!m || m[2] !== '1' || !clips.has(m[1])) continue;
+      const s = c.clone(); s.name = m[1]; s.userData = c.userData;
+      clips.set(m[1], s);
+    }
 
     // Kleidung auf das Skelett des Körpers umbinden, verdeckte Körperbereiche ausblenden
     const knochen = {}, bereiche = {};
@@ -438,9 +447,13 @@ export class Held {
     // Schritte von Gehen, Laufen und Sprint im Gleichtakt (gemeinsame Phase, 0 = linker Fuß vorn)
     const dG = g.gehen.o?.getClip().duration || 1, dL = g.laufen.o?.getClip().duration || 1;
     const dS = g.rennen.u?.getClip().duration || 1, dR = g.rueck.u?.getClip().duration || 1;
-    const clipTempo = (p, std) => { const a = p.u || p.o; return (a && GANG_TEMPO[this.clipName(a.getClip())]) || std; };
+    const clipTempo = (p, std) => {
+      const a = p.u || p.o; if (!a) return std;
+      const n = this.clipName(a.getClip());
+      return this.clips.get(n)?.userData?.tempo || GANG_TEMPO[n] || std;
+    };
     const freqG = Math.max(0.55, tempo / clipTempo(g.gehen, CLIP_TEMPO.gehen)) / dG, freqL = Math.max(0.7, tempo / clipTempo(g.laufen, CLIP_TEMPO.laufen)) / dL;
-    const freqS = Math.max(0.7, tempo / CLIP_TEMPO.rennen) / dS;
+    const freqS = Math.max(0.7, tempo / clipTempo(g.rennen, CLIP_TEMPO.rennen)) / dS;
     let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
     const phaseAlt = this.phase;
     this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;

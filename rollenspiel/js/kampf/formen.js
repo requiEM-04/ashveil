@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.20';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.22';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.20';
+import { zuf, zw } from './teilchen.js?v=n0.22';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -143,7 +143,7 @@ export const FORMEN = {
   // Prall an einem Punkt (Schuss am Schild, Einschlag ins Leere): gegen die Richtung d
   elementPrall(p, d = v3(0, 0, 1), st = 1) {
     const E = this.element, gegen = d.clone().negate();
-    if (E.art === 'blitz') { for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.5, 0.5), zw(-0.3, 0.5), zw(-0.5, 0.5))), { leben: 0.14, breite: 0.3 * st }); this.blitzLicht(p, E.lichtFunke, 10 * st, 10, 4); this.ton('knistern', { dauer: 0.15, gain: 0.15 * st }, p); return; }
+    if (E.art === 'blitz') { for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.5, 0.5), zw(-0.3, 0.5), zw(-0.5, 0.5))), { leben: 0.14, breite: 0.3 * st }); this.blitzLicht(p, E.lichtFunke, 10 * st, 10, 3); this.ton('knistern', { dauer: 0.15, gain: 0.15 * st }, p); return; }
     this.funkenRegen(p, Math.round(28 * st), { richtung: gegen, buendel: 0.45, v0: 2, v1: 7, l0: 0.2, l1: 0.6, breite: 0.022, schwer: 0.5 });
     for (let i = 0; i < 4 * st; i++) this.ballen.setzen({ p: p.clone(), v: gegen.clone().add(v3(zw(-0.6, 0.6), zw(0, 0.8), zw(-0.6, 0.6))).multiplyScalar(zw(0.8, 2)), leben: zw(0.5, 1), groesse: [0.06, 0.28], deck: 0.8, farbe: E.rauchT, glut: 0.5, glutAb: 3, auftrieb: 0.3, luft: 2.2 });
     this.blitzLicht(p, E.lichtFunke, 4 * st, 10, 3);
@@ -223,7 +223,7 @@ export const FORMEN = {
       if (dt > 0 && E.art === 'blitz') {
         if (zuf() < 0.85) this._strahl(A, ende, { held, breite: 0.75 * st * k + 0.1, leben: 0.06, wild: 0.22, neu: [0] });
         if (zuf() < 0.5) this._bogen(ende.clone(), ende.clone().add(v3(zw(-0.5, 0.5), zw(-0.2, 0.6), zw(-0.5, 0.5))), { leben: 0.1, breite: 0.25 });
-        if (zuf() < 0.15) this.blitzLicht(ende, E.lichtFunke, 12 * st, 10, 5);
+        if (zuf() < 0.15) this.blitzLicht(ende, E.lichtFunke, 12 * st, 10, 3.5);   // Review 3.3: Violett sparsam, Boden nicht fluten
       } else if (dt > 0) {
         for (let i = 0; i < 3; i++) this.ballen.setzen({ p: A.clone().addScaledVector(d, zw(0.05, 0.3)), v: d.clone().multiplyScalar(zw(12, 15)).add(v3(zw(-0.5, 0.5), zw(-0.2, 0.6), zw(-0.5, 0.5))), leben: L / 13 + zw(0.1, 0.35), groesse: [0.05, zw(0.35, 0.55) * st], deck: 0.85, farbe: E.rauchT, glut: 1.6, glutAb: 1.4, auftrieb: 0.4, luft: 0.4, ein: 0.02 });
         for (let i = 0; i < 2; i++) this.funken.setzen({ p: A.clone(), v: d.clone().multiplyScalar(zw(14, 20)).add(v3(zw(-1, 1), zw(-0.5, 1), zw(-1, 1))), leben: L / 16, farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.018, schwer: 0.2, luft: 0.3 });
@@ -318,7 +318,7 @@ export const FORMEN = {
   // Durchschuss (Schütze Q): Spur läuft mit 90 m/s die ganze Linie entlang und bleibt als Element-Faden kurz stehen. Welt-Zeit
   durchschuss(a, b, st = 1) {
     const E = this.element, d = b.clone().sub(a), L = d.length(); d.normalize();
-    if (E.art === 'blitz') { this._strahl(a, b, { breite: 1.0 * st, leben: 0.32, wild: 0.18, neu: [0, 0.06, 0.14] }); this.blitzLicht(a, E.lichtFunke, 14, 8, 6); return; }
+    if (E.art === 'blitz') { this._strahl(a, b, { breite: 1.0 * st, leben: 0.32, wild: 0.18, neu: [0, 0.06, 0.14] }); this.blitzLicht(a, E.lichtFunke, 14, 8, 4); return; }
     for (let i = 0; i < 3; i++) this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(90), leben: L / 90, farbe: E.leuchtspur, breite: 0.022, schwer: 0, luft: 0, streck: 0.06 });
     let w0 = 0;
     this.lauf(e => {
