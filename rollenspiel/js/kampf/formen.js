@@ -1,5 +1,5 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
-// Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift; Gas-Helfer _gas/_tropfen/_wolke aus gift.js). Die Klasse kommt über Haltung, Clip und
+// Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
 //   import { FORMEN } from './formen.js?v=n0.30';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
@@ -43,6 +43,10 @@ export const FORMEN = {
   _hauch(p, st = 1) {
     const E = this.element;
     if (E.art === 'blitz') { if (zuf() < 0.7 * st) this.blitze.setzen(p.clone(), p.clone().add(v3(zw(-0.22, 0.22), zw(-0.1, 0.3), zw(-0.22, 0.22))), { leben: 0.08, breite: 0.22, wild: 0.4, neu: [0] }); return; }
+    if (E.art === 'wasser') {   // Wasser: Tropfen rinnen und fallen, kein Rauch
+      if (zuf() < 0.7 * st) this.tropfenH.setzen({ p: p.clone(), v: v3(zw(-0.15, 0.15), zw(-0.4, 0.1), zw(-0.15, 0.15)), leben: zw(0.4, 0.7), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zw(0.008, 0.013), schwer: 1.6, luft: 0.4, streck: 0.06 });
+      return;
+    }
     if (E.art === 'gift') {   // Gift: Dunstfaden steigt, ab und zu fällt ein Tropfen
       if (zuf() < 0.6 * st) this._gas(p.clone(), { b: this.ballenH, v: v3(zw(-0.1, 0.1), zw(0.3, 0.7), zw(-0.1, 0.1)), leben: zw(0.6, 1.0), groesse: [0.04, 0.2], deck: 0.45, glut: 0.7, auftrieb: 0.2, luft: 1.2, ein: 0.06 });
       if (zuf() < 0.3 * st) this._tropfen(p.clone(), v3(zw(-0.1, 0.1), -0.2, zw(-0.1, 0.1)), { h: true, breite: 0.01 });
@@ -140,6 +144,10 @@ export const FORMEN = {
       this._funkenB(p, Math.round(12 * st), { richtung: r, buendel: 0.4 });
       for (let i = 0; i < 3; i++) this._bogen(koerper(p), koerper(p), { leben: 0.12, breite: 0.26 });
       this.ton('blitz', { saat: 1 + Math.floor(zuf() * 9), gain: 0.5 }, p);
+    } else if (E.art === 'wasser') {
+      // Wasser: zerspritzt mit Klumpen und Schaum, danach tropft der Körper (kein Brennen)
+      this._wasserSchlag(p, r, 0.7 * st);
+      if (ziel?.folgen) this._wasserTropft(ziel.folgen, 1.2 + 0.8 * st);
     } else if (E.art === 'gift') {
       // Gift: Gasstoß und Tropfen in Schlagrichtung, danach dampft der Körper (kein Brennen)
       this._giftTreffer(p, r, 0.7 * st);
@@ -158,6 +166,14 @@ export const FORMEN = {
   elementPrall(p, d = v3(0, 0, 1), st = 1) {
     const E = this.element, gegen = d.clone().negate();
     if (E.art === 'blitz') { for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.5, 0.5), zw(-0.3, 0.5), zw(-0.5, 0.5))), { leben: 0.14, breite: 0.3 * st }); this.blitzLicht(p, E.lichtFunke, 10 * st, 10, 3); this.ton('knistern', { dauer: 0.15, gain: 0.15 * st }, p); return; }
+    if (E.art === 'wasser') {
+      const by = this._bodenY(p.x, p.z, p.y);
+      this._tropfenRegen(p, Math.round(30 * st), { richtung: gegen.clone().setY(0.4).normalize(), buendel: 0.45, v0: 1.5, v1: 5, l1: 0.8, boden: by });
+      this._wKlumpen(p, Math.round(8 * st), { richtung: gegen, buendel: 0.5, v0: 1, v1: 3.5, boden: by });
+      this._schaum(p, Math.max(1, Math.round(2 * st)), { richtung: gegen, buendel: 0.5, v0: 0.6, v1: 1.8, g: 0.6 * st });
+      this.ton('platsch', { gain: 0.18 * st }, p);
+      return;
+    }
     if (E.art === 'gift') {
       for (let i = 0; i < 6 * st; i++) this._gas(p.clone(), { v: gegen.clone().add(v3(zw(-0.8, 0.8), zw(-0.2, 0.8), zw(-0.8, 0.8))).normalize().multiplyScalar(zw(1, 3)), leben: zw(0.6, 1.1), groesse: [0.08, 0.35], deck: 0.45, glut: 0.7, luft: 2.5, ein: 0.03 });
       this.funkenRegen(p, Math.round(10 * st), { richtung: gegen, buendel: 0.4, v0: 1, v1: 4, schwer: 1.2, breite: 0.014 });
@@ -183,6 +199,8 @@ export const FORMEN = {
       }, true);
       return flug;
     }
+    // Wasser: Wasserschuss als Strang (gleiche Flugzeit), Nadeln dünner; kein Rauchfaden
+    if (E.art === 'wasser') { this._wasserSchuss(a, b, tempo, prall ? (q, dd) => this._tropfenRegen(q, Math.round(14 * st), { richtung: dd.clone().negate().setY(0.3).normalize(), buendel: 0.45, v0: 1, v1: 4, l1: 0.6 }) : null, { r: (nadel ? 0.022 : 0.045) * st + 0.01, laenge: nadel ? 1.4 : 2.2 }); return flug; }
     // Gift: Klumpen im flachen Bogen (gleiche Flugzeit), Nadeln bleiben Leuchtspur mit Dunstfaden
     if (E.art === 'gift' && !nadel) { this._klumpen(a, b, tempo, { radius: 0.06 + 0.03 * st, bogen: 0.12, an: prall ? (q, dd) => this.funkenRegen(q, Math.round(10 * st), { richtung: dd.clone().negate(), buendel: 0.45, v0: 1, v1: 4, l1: 0.6, schwer: 1.2, breite: 0.014 }) : null }); return flug; }
     for (let i = 0; i < 2; i++) this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(tempo), leben: flug, farbe: E.leuchtspur, breite: (nadel ? 0.011 : 0.016) * st + 0.006, schwer: 0, luft: 0, streck: 0.05 });
@@ -201,6 +219,7 @@ export const FORMEN = {
     const punktAuf = (a, rr) => { const x = m.x + Math.sin(richtung + a) * rr, z = m.z + Math.cos(richtung + a) * rr; return v3(x, this._bodenY(x, z, y0), z); };
     const zufA = () => (ring ? zw(-Math.PI, Math.PI) : zw(-halb, halb));
     let fr = null, letzt = 0;
+    if (E.art === 'wasser') { this._kitWelle(m, richtung, halb, weite, st, dauer); this.wackeln(3 * st, m); return; }
     if (E.art === 'feuer' && ring) { fr = this._nimmFrei('ring'); if (fr) fr.gruppe.position.copy(m); }
     if (E.art === 'blitz') this.ton('knistern', { dauer: dauer + 0.2, gain: 0.3 * st }, m);
     else this.ton('feuer', { dauer: dauer + 0.4, gain: 0.08 * st }, m);
@@ -240,6 +259,7 @@ export const FORMEN = {
   // Strahl von a nach b (beide { folgen }) für dauer s; Treffer im Takt setzt das Spiel. held: Blitze laufen mit dem Helden
   elementStrahl(a, b, dauer = 2, st = 1, { held = false } = {}) {
     const E = this.element;
+    if (E.art === 'wasser') { this._wasserStrahl(a, b, dauer, st, held); return; }
     if (E.art === 'blitz') this.ton('knistern', { dauer: dauer + 0.2, gain: 0.35 }, punkt(a));
     else this.ton('feuer', { dauer: dauer + 0.2, gain: 0.15 }, punkt(a));
     this.lauf((e, dt) => {
@@ -265,6 +285,7 @@ export const FORMEN = {
   _prallKlein(p, d, st) {
     const E = this.element, gegen = d.clone().negate();
     if (E.art === 'blitz') { this._bogen(p.clone(), p.clone().add(v3(zw(-0.4, 0.4), zw(-0.2, 0.4), zw(-0.4, 0.4))), { leben: 0.1, breite: 0.22 }); return; }
+    if (E.art === 'wasser') { this._tropfenRegen(p, Math.round(12 * st), { richtung: gegen.clone().setY(0.4).normalize(), buendel: 0.45, v0: 1.5, v1: 4, l0: 0.3, l1: 0.6 }); return; }
     if (E.art === 'gift') for (let i = 0; i < 2; i++) this._gas(p.clone(), { v: gegen.clone().add(v3(zw(-0.6, 0.6), zw(0, 0.6), zw(-0.6, 0.6))).multiplyScalar(zw(0.6, 1.5)), leben: zw(0.6, 1), groesse: [0.06, 0.3], deck: 0.45, glut: 0.7, luft: 2, ein: 0.03 });
     this.funkenRegen(p, Math.round(12 * st), { richtung: gegen, buendel: 0.45, v0: 2, v1: 6, l0: 0.2, l1: 0.5, breite: 0.02, schwer: E.art === 'gift' ? 1.2 : 0.5 });
   },
@@ -276,6 +297,7 @@ export const FORMEN = {
     if (heil) this._warn('kreis', { m: b, r: r + 0.12, vor: 0.05, wirkt: dauer, ab: 0.4, farbe: HEILER.kontur });
     const randFl = [];
     if (E.art === 'gift') this._wolke(b, { r, dauer, wind: 0, n0: 10, dicht: 0.7, kontur: false });   // Kontur kommt aus der Kit-Warnung oben
+    if (E.art === 'wasser') this._wasserZone(b, r, dauer);
     if (E.art === 'feuer') for (let i = 0, n = Math.max(3, Math.min(7, Math.round(r * 1.3))); i < n; i++) {
       const f = this._nimmFrei('flamme'); if (!f) break;
       const w = i / n * Math.PI * 2 + zw(-0.2, 0.2), x = b.x + Math.cos(w) * r, z = b.z + Math.sin(w) * r;
@@ -313,6 +335,7 @@ export const FORMEN = {
     const bogenPunkt = (L, a, y = 0) => v3(L.m.x + Math.sin(L.w + a) * R, L.m.y + y, L.m.z + Math.cos(L.w + a) * R);
     if (E.art === 'feuer') { for (let i = 0; i < 5; i++) { const f = this._nimmFrei('flamme'); if (!f) break; f.U.kraft.value = 1.8; fl.push(f); } this.ton('feuer', { dauer, gain: 0.06 }, punkt(held)); }
     else if (E.art === 'gift') this.ton('zisch', { dauer, gain: 0.12 }, punkt(held));
+    else if (E.art === 'wasser') this._wasserVorhang(lage, R, B, dauer, held);
     else this.ton('knistern', { dauer, gain: 0.2 }, punkt(held));
     this.lauf(e => {
       const t = e.t, k = glatt(t / 0.2) * (1 - glatt((t - dauer + 0.35) / 0.35)), L = lage();
@@ -345,6 +368,7 @@ export const FORMEN = {
     const E = this.element;
     this.funkenRegen(s, Math.round(26 * st), { h: true, richtung: d, buendel: 0.8, v0: 6, v1: 16, l0: 0.1, l1: 0.35, schwer: 0.2, breite: 0.018 });
     if (E.art === 'blitz') for (let i = 0; i < 2; i++) this._bogen(s.clone(), s.clone().addScaledVector(d, zw(0.3, 0.6)).add(v3(zw(-0.15, 0.15), zw(-0.15, 0.15), zw(-0.15, 0.15))), { leben: 0.08, breite: 0.3, held: true });
+    else if (E.art === 'wasser') { this._tropfenRegen(s.clone().addScaledVector(d, 0.1), Math.round(24 * st), { f: this.tropfenH, richtung: d, buendel: 0.7, v0: 3, v1: 9, l0: 0.25, l1: 0.5 }); this._schaum(s.clone().addScaledVector(d, 0.2), 2, { b: this.ballenH, richtung: d, buendel: 0.7, v0: 1, v1: 3, g: 0.5 * st }); }
     else if (E.art === 'gift') for (let i = 0; i < 4 * st; i++) this._gas(s.clone().addScaledVector(d, zw(0.15, 0.5)), { b: this.ballenH, v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.5, glut: 0.6, auftrieb: 0.1, luft: 2, ein: 0.03 });
     else for (let i = 0; i < 4 * st; i++) this.ballenH.setzen({ p: s.clone().addScaledVector(d, zw(0.15, 0.5)), v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.7, farbe: E.rauchT, glut: 0.4, glutAb: 4, auftrieb: 0.3, luft: 2 });
     for (let i = 0; i < 3; i++) this._hauch(s.clone().addScaledVector(d, 0.1), 1.2);
@@ -360,6 +384,7 @@ export const FORMEN = {
       const w1 = Math.min(L, e.t * 90);
       for (let x = w0; x < w1; x += 0.35) {
         const p = a.clone().addScaledVector(d, x).add(v3(zw(-0.03, 0.03), zw(-0.03, 0.03), zw(-0.03, 0.03)));
+        if (E.art === 'wasser') { for (let j = 0; j < 2; j++) this.tropfen.setzen({ p: p.clone(), v: v3(zw(-0.6, 0.6), zw(-0.2, 1), zw(-0.6, 0.6)), leben: zw(0.4, 0.8), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.25 ? 0.025 : 0.011, schwer: 1.7, luft: 0.6, streck: 0.04 }); continue; }
         if (E.art === 'gift') this._gas(p, { v: v3(zw(-0.2, 0.2), zw(0, 0.3), zw(-0.2, 0.2)), leben: zw(0.7, 1.2), groesse: [0.06, 0.3 * st], deck: 0.55, glut: 0.9, luft: 1.5, ein: 0.03 });
         else this.ballen.setzen({ p, v: v3(zw(-0.1, 0.1), zw(0.1, 0.4), zw(-0.1, 0.1)), leben: zw(0.7, 1.3), groesse: [0.04, zw(0.16, 0.28) * st], deck: 0.8, farbe: E.rauchT, glut: 1.1, glutAb: 2.2, auftrieb: 0.3, luft: 1.4, ein: 0.02 });
         if (zuf() < 0.4) this.funken.setzen({ p, v: v3(zw(-0.5, 0.5), zw(0, 1), zw(-0.5, 0.5)), leben: zw(0.3, 0.6), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.014, schwer: 0.3, luft: 1 });
@@ -433,7 +458,13 @@ export const FORMEN = {
     this.ton('knurren', { dauer: 1.0, gain: 0.32 }, b); this.ton('druck', {}, b);
     this.wackeln(6 * st, b); this.pulsen(st);
     if (E.art === 'blitz') for (let i = 0; i < 6; i++) this._bogen(koerper(b), koerper(b).add(v3(zw(-0.6, 0.6), zw(0, 0.6), zw(-0.6, 0.6))), { leben: 0.16, breite: 0.35, held: true });
-    else {
+    else if (E.art === 'wasser') {
+      // Wasser bricht aus dem Körper: Tropfen und Klumpen nach allen Seiten, Schaum (Held-Zeit), Platsch
+      this._tropfenRegen(b, Math.round(80 * st), { f: this.tropfenH, unten: -0.3, v0: 3, v1: 8, l0: 0.4, l1: 0.9 });
+      this._wKlumpen(b, Math.round(20 * st), { f: this.tropfenH, unten: -0.2, v0: 2, v1: 6 });
+      this._schaum(b, Math.round(6 * st), { b: this.ballenH, unten: -0.2, v0: 1.5, v1: 4, g: 0.9 });
+      this.ton('platsch', { gross: 1, gain: 0.4 * st }, b);
+    } else {
       this.funkenRegen(b, Math.round(40 * st), { h: true, unten: -0.3, v0: 3, v1: 9, l0: 0.3, l1: 0.8, breite: 0.024, schwer: 0.4 });
       for (let i = 0; i < 10 * st; i++) { const d = v3(zw(-1, 1), zw(-0.2, 0.8), zw(-1, 1)).normalize(); this.ballenH.setzen({ p: koerper(b), v: d.multiplyScalar(zw(1.5, 4)), leben: zw(0.6, 1.1), groesse: [0.1, zw(0.35, 0.6)], deck: 0.8, farbe: E.rauchT, glut: 0.9, glutAb: 2.5, auftrieb: 0.4, luft: 2.5 }); }
     }

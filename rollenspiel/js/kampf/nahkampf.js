@@ -73,6 +73,14 @@ export const NAHKAMPF = {
     for (let i = 0; i < 2; i++) this.ballen.setzen({ p: m.clone().add(v3(zw(-0.3, 0.3), 0.2, zw(-0.3, 0.3))), v: v3(zw(-0.3, 0.3), zw(0.5, 1.0), zw(-0.3, 0.3)), leben: zw(1.4, 2.2), groesse: [0.3, zw(0.9, 1.3)], deck: 0.42, farbe: bodenStaub(), auftrieb: 0.1, luft: 2.4, warte: 0.05, boden: m.y });
     // Element klein: Feuer = Glutfunken springen aus den Rissen, ein paar Rußfetzen (kein Leuchtring); Blitz = Figur und Bögen
     if (E.art === 'blitz') { this._figur(m, r * 0.7, { glut: 1.4, glutDauer: 0.8 }); this._bodenBoegen(m, 5, r * 0.5, r, { breite: 0.5, leben: 0.25 }); this.ton('blitz', { saat: 4 }, m); }
+    else if (E.art === 'wasser') {
+      // Wasser: kleine Ringwelle und Spritzkrone aus dem Schlag, Pfütze (wasserbild.js)
+      this._ringWelle(m, 0.3, 1.4 + r * 0.5, 0.2 + 0.25 * st, 0.5, { kante: 0.35 });
+      this._krone(m, 0.35, 0.6 + 0.3 * st, { n: Math.round(40 * st), schaum: 3 });
+      this._tropfenRegen(m.clone().setY(m.y + 0.1), Math.round(30 * st), { unten: 0.2, v0: 2, v1: 6, l1: 0.8, boden: m.y });
+      this._pfuetze(m, 0.6 + r * 0.4, 10);
+      this.ton('platsch', { gain: 0.3 * st }, m);
+    }
     else if (E.art === 'gift') {
       // Gift: flacher Gasring rollt aus dem Schlag, Tropfen spritzen (gift.js)
       this._gasStoss(m, Math.round(10 + 6 * st), 2 + r, { l0: 1, l1: 1.8, g: 0.6 });
@@ -90,14 +98,20 @@ export const NAHKAMPF = {
   // Schlag in der Luft (Held springt): kein Bodenbild. Druckring quer zur Schlagrichtung, Funken, kurzes Flimmern
   luftSchlag(p, richtung = v3(0, -0.5, 1), st = 1) {
     const E = this.element, d = richtung.clone().normalize(), a = v3(0, 1, 0).cross(d); if (a.lengthSq() < 1e-4) a.set(1, 0, 0); a.normalize();
-    const c = d.clone().cross(a).normalize(), feuer = E.art !== 'blitz';
+    const c = d.clone().cross(a).normalize(), feuer = E.art !== 'blitz', nass = E.art === 'wasser';
     for (let i = 0; i < 22; i++) {
+      if (nass) {   // Wasser: Ring aus Tropfen und Klumpen statt Rauch
+        const w = (i / 22) * 6.283 + zw(-0.08, 0.08), q = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(c, Math.sin(w));
+        for (let j = 0; j < 2; j++) this.tropfen.setzen({ p: p.clone().addScaledVector(q, 0.12), v: q.clone().multiplyScalar(zw(4, 7) * st).addScaledVector(d, 1.5), leben: zw(0.35, 0.6), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: j ? 0.011 : zw(0.02, 0.035), schwer: 1.5, luft: 1.5, streck: 0.04 });
+        continue;
+      }
       const w = (i / 22) * 6.283 + zw(-0.08, 0.08), q = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(c, Math.sin(w));
       this.ballen.setzen({ p: p.clone().addScaledVector(q, 0.12), v: q.multiplyScalar(zw(6, 8.5) * st).addScaledVector(d, 1.5), leben: zw(0.22, 0.36), groesse: [0.05, zw(0.16, 0.26) * st], deck: 0.55, farbe: feuer ? E.rauchT : bodenStaub(), glut: feuer ? 0.35 : 0, glutAb: 6, luft: 7, auftrieb: 0, ein: 0.01 });
     }
     if (E.art === 'blitz') for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.8, 0.8), zw(-0.6, 0.6), zw(-0.8, 0.8))), { leben: 0.12, breite: 0.4 });
+    else if (nass) this._tropfenRegen(p, Math.round(30 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 8, l0: 0.3, l1: 0.8 });
     else this.funkenRegen(p, Math.round(36 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 9, l0: 0.3, l1: 0.9, schwer: E.art === 'gift' ? 1.2 : 0.6, breite: 0.026 });
-    if (E.art !== 'gift') { this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0)); }
+    if (E.art !== 'gift' && E.art !== 'wasser') { this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0)); }
     this.blitzLicht(p, E.lichtHell, 8 * st, 10, 5);
     this.nachbild?.stoss(0.15 * st);
     this.ton('druck', {}, p); this.ton('wusch', { schwer: 0.8, dauer: 0.3 }, p);

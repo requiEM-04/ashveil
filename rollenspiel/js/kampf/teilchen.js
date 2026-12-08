@@ -15,7 +15,7 @@ function puffer(g, name, daten, n, mindest) {
   a.array.set(daten); a.needsUpdate = true;
 }
 
-const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor } = T.TSL;
+const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld } = T.TSL;
 
 // ---------- Zufall mit Saat (gleiche Bilder bei jedem Lauf) ----------
 let SAAT = 1;
@@ -54,6 +54,9 @@ export class Funken {
   constructor(szene, n = 900, o = {}) {
     this.n = n; this.liste = [];
     const DECK = o.deck ?? FUNKEN_DECK, HELL = o.hell ?? float(1);
+    this.kuehl = o.kuehl ?? true;   // false: Farbe bleibt (Wassertropfen), sonst kühlt der Funke ins Rote ab und wird bräunlich
+    // o.nah (m): Teilchen näher als das an der Kamera blenden aus (ein Tropfen, der auf die Kamera zufliegt, wird sonst ein großer weißer Stab)
+    const NAH = o.nah ? smoothstep(o.nah * 0.4, o.nah, length(positionWorld.sub(cameraPosition))) : null;
     const { g, dat, farbe } = instanzEbene(n); this.dat = dat; this.farbe = farbe;
     // vormultipliziert: bei FUNKEN_DECK 0 rein additiv (Nacht), bei 1 deckend in eigener Farbe (heller Tag)
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false }));
@@ -63,7 +66,7 @@ export class Funken {
       const p = uv().sub(0.5).mul(2);
       const quer = pow(clamp(float(1).sub(abs(p.y)), 0, 1), 2.2);
       const laengs = smoothstep(-1.0, 0.6, p.x).mul(float(1).sub(smoothstep(0.75, 1.0, p.x)));
-      const k = quer.mul(laengs).mul(d.x);
+      const k0 = quer.mul(laengs).mul(d.x), k = NAH ? k0.mul(NAH) : k0;
       const ton = f.div(max(f.x, max(f.y, f.z)).max(1e-3));
       const deck = mix(ton.mul(0.95), vec3(1.0, 0.96, 0.86), pow(quer, 8.0).mul(0.6));
       const kd = clamp(k.mul(1.6), 0, 1).mul(DECK);
@@ -103,7 +106,7 @@ export class Funken {
       this._m.makeBasis(x, y, zu).setPosition(mitte);
       this.mesh.setMatrixAt(i, this._m);
       const hell = (1 - u) * (1 - u) * (0.75 + 0.25 * Math.sin(s.t * 40 + s.flacker));
-      const k = 1 - u * 0.6; // kühlt ab: wird röter
+      const k = this.kuehl ? 1 - u * 0.6 : 1;   // kühlt ab: wird röter (Wasser nicht)
       this.dat.setXYZW(i, hell, 0, 0, 0);
       this.farbe.setXYZ(i, s.farbe[0], s.farbe[1] * k, s.farbe[2] * k * k);
       i++;

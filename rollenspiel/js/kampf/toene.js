@@ -212,6 +212,28 @@ export const ZKLANG = {
     ton(ctx, z, t, { s, f0: 260, f1: 38, fz: 0.2, att: 0.01, rel: 0.22, gain: 0.35, verzerr: true, drive: 0.5 });
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.2, f0: 3000, f1: 300, att: 0.005, rel: 0.2, gain: 0.25 });
   },
+  platsch(ctx, z, t, s, o = {}) { // Wasser schlägt auf: dumpfer Schlag, Schwall, Tropfen prasseln nach (gross = Flutkugel, Säule)
+    const g = o.gain ?? 0.4, k = o.gross ? 1.6 : 1, sa = o.saat ?? 2;
+    ton(ctx, z, t, { s, f0: 95 / k, f1: 42, fz: 0.12, att: 0.003, rel: 0.22 * k, gain: g * 0.8, tief: 400 });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 1.2, f0: 2400, f1: 380, att: 0.004, rel: 0.28 * k, gain: g, pan: o.pan });
+    rausch(ctx, z, t + 0.02 / s, { s, typ: 'bandpass', q: 0.8, f0: 1800, f1: 900, att: 0.03, rel: 0.5 * k, gain: g * 0.45, pan: o.pan });
+    const n = Math.round(10 * k);
+    for (let i = 0; i < n; i++) { const h = Math.sin(i * 41.7 + sa * 9.1) * 43758.5, r = h - Math.floor(h); rausch(ctx, z, t + (0.08 + 0.5 * k * Math.pow(i / n, 1.4)) / s, { s, typ: 'bandpass', q: 6, f0: 1600 + 2600 * r, att: 0.002, rel: 0.035, gain: g * 0.22 * (1 - i / n * 0.6), pan: (r - 0.5) * 0.8 }); }
+  },
+  woge(ctx, z, t, s, o = {}) { // Welle rollt: Rauschen schwillt an und bricht, Gischt zischt oben drüber
+    const d = o.dauer ?? 1.0, g = o.gain ?? 0.35;
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.9, f0: 260, f1: 1600, f2: 420, fz: d * 0.45, att: d * 0.4, halt: d * 0.1, rel: d * 0.6, gain: g, rate: 0.7, pan: o.pan });
+    rausch(ctx, z, t + d * 0.3 / s, { s, typ: 'bandpass', q: 0.7, f0: 2200, f1: 5200, att: d * 0.25, rel: d * 0.55, gain: g * 0.4, pan: o.pan });
+    rausch(ctx, z, t + d * 0.38 / s, { s, typ: 'lowpass', q: 0.7, f0: 180, f1: 70, att: 0.02, rel: d * 0.5, gain: g * 0.6, rate: 0.5 });
+  },
+  gurgeln(ctx, z, t, s, o = {}) { // Strudel zieht: tiefes Wirbeln, Luft wird gurgelnd nach unten gezogen (Rauschen, keine Töne)
+    const d = o.dauer ?? 1.6, g = (o.gain ?? 0.3) * 1.8, n = Math.round(d * 9);
+    const am = ctx.createGain(); am.gain.value = 0.55; const lfo = ctx.createOscillator(); lfo.frequency.setValueAtTime(3, t); lfo.frequency.linearRampToValueAtTime(7, t + d / s);
+    const lg = ctx.createGain(); lg.gain.value = 0.45; lfo.connect(lg).connect(am.gain); lfo.start(t); lfo.stop(t + d / s + 0.4); am.connect(o.pan !== undefined ? panner(ctx, o.pan, z) : z);
+    rausch(ctx, am, t, { s, typ: 'lowpass', q: 1.4, f0: 220, f1: 520, att: d * 0.5, halt: d * 0.2, rel: d * 0.4, gain: g, rate: 0.6 });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 3, f0: 500, f1: 1300, att: d * 0.6, rel: d * 0.4, gain: g * 0.3, pan: o.pan });
+    for (let i = 0; i < n; i++) { const h = Math.sin(i * 63.1 + (o.saat ?? 4) * 5.3) * 43758.5, r = h - Math.floor(h); rausch(ctx, z, t + (i / n) * d / s, { s, typ: 'bandpass', q: 12, f0: 260 + 380 * r, f1: 520 + 600 * r, fz: 0.06, att: 0.006, rel: 0.07, gain: g * 0.35, pan: (r - 0.5) * 0.5 }); }
+  },
   blubb(ctx, z, t, s, o = {}) { // Gift platzt: nasser Schmatz (tief, kurz) und kurzes Zischen
     const g = o.gain ?? 0.3;
     ton(ctx, z, t, { s, f0: 140, f1: 420, fz: 0.05, att: 0.003, rel: 0.09, gain: g * 0.7, pan: o.pan });

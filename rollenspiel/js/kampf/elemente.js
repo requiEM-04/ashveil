@@ -141,6 +141,59 @@ export const ELEMENTE = {
       f: { form: 'pestwolke', weite: 32, r: 7, dauer: 7, stapel: 5, schaden: 25, wind: 0.25, stapelJeS: 1 },
     },
   },
+  // Schwarzwasser (Effekte-Paket 08.12., Runde 2 + Element-Pass): Wasser als Körper (wasser.js), tintenschwarz mit weißem Schaum.
+  // Zustand durchnässt: langsamer, ein Stoß auf einen Nassen wirft ihn um. Namen sind Vorschläge.
+  schwarzwasser: {
+    name: 'Schwarzwasser',
+    spielbar: false,                                                // erst würfelbar, wenn die Mechanik in waffen.js steht
+    palette: ['#000000', '#03080b', '#1e2e36', '#c6d0d5'],
+    paletteKoerper: ['#000000', '#04090c', '#24363f', '#cdd8dd'],
+    paletteMarke: ['#03080b', '#2a3e48', '#8aa4b4', '#e4eef2'],
+    rauch: '#0a1014', rauchTief: '#05080a',                         // kaum Dunst, nie grau
+    rauchT: [0.02, 0.03, 0.035],
+    rauchGlut: [0.04, 0.06, 0.07],
+    wasser: { tief: '#010304', mitte: '#0c1a22', gischt: '#e4ecef', himmel: '#1a232c', himmelTag: '#56626a' },   // wasser.js (wasserFarben)
+    schaum: [0.86, 0.9, 0.92],                                      // weiße Schaumballen (fallen, kurz, nachts heller, nie grau)
+    gischtDunst: [0.26, 0.3, 0.32],                                 // feiner Sprühnebel (sparsam)
+    funken: [0.75, 0.86, 0.92], glut: [0.5, 0.6, 0.66], funkenB: 0.014, ausbruchFunken: [0.8, 0.9, 0.95],   // Tropfen, Klumpen
+    leuchtspur: [0.8, 0.95, 1.05],
+    linie: [0.7, 0.85, 0.95],
+    licht: '#9fb8c8', lichtHell: '#c8dae4', lichtFunke: '#c8dae4', lichtBlitz: '#b4cad6', lichtBlitzMitte: '#dfeaf0', lichtGrund: '#8aa4b4',
+    // Wasser leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch)
+    lichtMisch: { farbe: '#dfe6ea', anteil: 0.3, weite: 0.7, spitze: 0.6 },
+    kante: '#76828a', kanteHell: '#b0bcc4',
+    puppeGlut: '#8aa4b4',
+    fleck: '#1a2a32', fleckRing: '#2a3e48',                         // Nässe am Boden: dunkler, glänzender Fleck
+    fleckHeiss: [0.03, 0.045, 0.055], fleckWeiss: [0.16, 0.2, 0.22],
+    fleckRuss: [0.004, 0.006, 0.008], fleckRand: [0.012, 0.016, 0.02], fleckAsche: [0.22, 0.26, 0.28],
+    schweif: '#4a6070', bildrand: '#060a0d',
+    blitzKern: [0.8, 1.0, 1.1], blitzHuelle: '#05080a', blitzMitte: '#c8dae4',
+    koerperGlut: [0.1, 0.13, 0.15], verkohlen: 0.38,                // Nasse werden dunkler (ohne Kruste)
+    einfrieren: {
+      akzent: '#7d98a8', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#4e6270', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 1.0, ersatz: { feuer: 'woge', zisch: 'woge', puff: 'platsch' } },
+    art: 'wasser',
+    // durchnässt: dauer s lang langsamer (Anteil, Boss × boss); ein Stoß auf einen Nassen wirft ihn umwerfen s um
+    zustand: { art: 'nass', dauer: 5, langsamer: 0.3, boss: 0.5, umwerfen: 1.2 },
+    zauber: {
+      // Links tippen: Peitsche, Strang knallt nach FLUT.peitsche (0,15 s) aufs Ziel, schiebt stoss m, macht nass
+      kurz: { form: 'peitsche', schaden: 7, weite: 12, stoss: 1.2, abkling: 0.5 },
+      // Links halten: Flutkugel im Bogen, Ringwelle r m läuft mit 7 m/s, schiebt bis stoss m (Nasse fallen um)
+      lang: { form: 'flutkugel', tempo: 14, weite: 22, schaden: [8, 20], r: [2.5, 4.5], stoss: 4, welle: 7 },
+      // Q Sog: Strudel bei weite, zieht alle in r m in dauer s zur Mitte, dann Fontäne: schaden, hoch m hochgeworfen, nass
+      q: { form: 'sog', weite: 24, r: 6, dauer: 1.4, schaden: 12, hoch: 1.1, abkling: 14 },
+      // E Welle: Kegel kegel° vom Helden bis weite m in 1 s, schaden, schiebt stoss m, wirft immer um
+      e: { form: 'welle', weite: 9, kegel: 70, hoehe: 2, schaden: 14, stoss: 4, abkling: 16 },
+      // R (Magier-Strahl aus klassen.js): Wasserstrahl schiebt schub m/s, macht nass
+      r: { form: 'wasserstrahl', schub: 3 },
+      // F Sturzflut: Wand (bis 8 m hoch) wächst im Einfrieren hinter der Mitte (Abstand + 0,9 r), rollt beim Ruck in 1,25 s
+      // bis 4 m vor den Helden (FLUT.sturz.r1); wen die Front erreicht: schaden, stoss m zum Helden, hoch m hochgeworfen, umwerfen s am Boden
+      f: { form: 'sturzflut', weite: 32, r: 10, schaden: 50, stoss: 3, hoch: 1.4, umwerfen: 2 },
+    },
+  },
 };
 
 // ---------- Spiel: gerade aktives Element ----------

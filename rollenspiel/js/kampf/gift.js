@@ -185,7 +185,7 @@ export const GIFT = {
           const d = v3(zw(-1, 1), zw(-0.4, 1), zw(-1, 1)).normalize();
           this._gas(q.clone().addScaledVector(d, zw(0.5, 0.9)), { v: d.multiplyScalar(-0.5), ziel: q, sog: 7, drall: 2, leben: 0.9, groesse: [0.15, 0.06], deck: 0.5, glut: 0.6, auftrieb: 0, luft: 0.6, ein: 0.1 });
         }
-        for (let i = this.anzahl(e, 't', saugen ? 6 + 10 * u : 8, dt); i > 0; i--) this._tropfen(q.clone().add(v3(zw(-0.06, 0.06), -r * 0.6, zw(-0.06, 0.06))), v3(zw(-0.1, 0.1), -0.2, zw(-0.1, 0.1)), { hell: 0.9, breite: 0.01 });
+        for (let i = this.anzahl(e, 'tr', saugen ? 6 + 10 * u : 8, dt); i > 0; i--) this._tropfen(q.clone().add(v3(zw(-0.06, 0.06), -r * 0.6, zw(-0.06, 0.06))), v3(zw(-0.1, 0.1), -0.2, zw(-0.1, 0.1)), { hell: 0.9, breite: 0.01 });
         if (!saugen && art !== 'irr' && zuf() < 0.3) this._gas(q.clone(), { v: v3(0, zw(0.2, 0.4), 0), leben: zw(0.6, 1), groesse: [0.04, 0.18], deck: 0.45, glut: 0.5, auftrieb: 0.1, ein: 0.05 });
       }
       if (zu <= 0) { this.gib(k); L.aus(); h.u = 1; return false; }
@@ -205,7 +205,7 @@ export const GIFT = {
       k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir)); k.form({ radius: R, schweif: gross ? 0 : Math.min(1, 0.3 + e.t * 6) });
       L.setzen(q, (gross ? 4 : 1.5) * this.nachtF());
       if (dt <= 0 || this.gefroren) return;   // im Einfrieren steht die Kugel, es kommt nichts Neues dazu
-      for (let i = this.anzahl(e, 't', gross ? 36 : 40, dt); i > 0; i--) this._tropfen(q.clone(), v3(zw(-0.3, 0.3), zw(-0.4, 0.2), zw(-0.3, 0.3)), { hell: 1, breite: 0.012, leben: zw(0.35, 0.6) });
+      for (let i = this.anzahl(e, 'tr', gross ? 36 : 40, dt); i > 0; i--) this._tropfen(q.clone(), v3(zw(-0.3, 0.3), zw(-0.4, 0.2), zw(-0.3, 0.3)), { hell: 1, breite: 0.012, leben: zw(0.35, 0.6) });
       // Dunstspur: Gas an jedem Stück der Strecke seit dem letzten Bild (bleibt stehen und quillt auf)
       const weg = q.distanceTo(alt), m = Math.min(gross ? 10 : 6, Math.max(1, Math.round(weg / (gross ? 0.25 : 0.4))));
       for (let i = 0; i < m; i++) if (zuf() < (gross ? 0.9 : 0.6)) this._gas(alt.clone().lerp(q, (i + zuf()) / m), { v: v3(zw(-0.1, 0.1), zw(0, 0.1), zw(-0.1, 0.1)), leben: zw(0.8, 1.4), groesse: [R * 0.8, R * (gross ? 4 : 3)], deck: 0.5, glut: 0.5, auftrieb: 0.02, ein: 0.05 });
