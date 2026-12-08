@@ -2,9 +2,9 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.14';
+import { R } from '../physik.js?v=n0.14b';
 import * as klang from '../../../js/klang.js?v=2.13.1';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.14';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.14b';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
