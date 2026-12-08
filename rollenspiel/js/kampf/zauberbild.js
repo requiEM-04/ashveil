@@ -581,7 +581,7 @@ export class Zauberbild {
     this.ton('oeffnen', {}, F0);
     this.blitzLicht(F0.clone().add(v3(0, 1.25, 0)), STIL.licht, 10, 4, 6);
     this.funkenRegen(F0.clone().add(v3(0, 0.3, 0)), 60, { v0: 2, v1: 7, l0: 1.5, l1: 3, unten: 0.1, schwer: 0.4, luft: 1.2, boden: F0.y });
-    this.staubRing(F0, 22, 5, { g: 0.8, r0: 0.3 });
+    if (!GI) this.staubRing(F0, 22, 5, { g: 0.8, r0: 0.3 });   // Gift: der Gasring ersetzt den grauen Staub
     if (BL) { this._figur(F0, 2.2, { glut: 1.5, glutDauer: 0.7, dauer: 6 }); this._bodenBoegen(F0, 5, 1.2, 2.2, { breite: 0.5, leben: 0.25 }); this.ton('blitz', { saat: 1 }, F0); }
     else if (GI) { this._gasStoss(F0, 22, 3.5, { l0: 1.2, l1: 2.2, g: 0.8 }); this.ton('blubb', { gain: 0.4 }, F0); }
     else this.flecken.setzen({ p: F0, ring: 1, innen: 0.8, radius: tt => 0.4 + 2.6 * aus(tt / 0.5), dauer: 0.9, glut: 3, glutDauer: 0.6, deck: 0.5, farbe: STIL.fleck, wachsen: 0.01 });
@@ -617,7 +617,7 @@ export class Zauberbild {
       // Gift: kein Vollbild-Weiß (Gas leuchtet nicht), Licht klein, sonst färbt es nachts den ganzen Boden
       this.nachbild?.blitz(BL || GI ? 0.15 : 1); this.nachbild?.stoss(BL ? 0.3 : GI ? 0.5 : 1);
       this.wackeln(22, M);
-      this.blitzLicht(M.clone().add(v3(0, 1.4, 0)), STIL.hell, GI ? 40 : 90, 4, GI ? 12 : 20);
+      this.blitzLicht(M.clone().add(v3(0, 1.4, 0)), STIL.hell, GI ? 14 : 90, 4, GI ? 8 : 20);
       if (GI) { for (const mk of Z.marken) this.gib(mk.m); this._pestLos(Z, M, r, handP()); return; }   // Gift: Schaden und Stapel aus waffen.js
       if (BL) { for (const mk of Z.marken) this.gib(mk.m); this._rueckschlagLos(Z, fuss().clone(), { nach }); return; }   // Blitz: Schaden kommt aus waffen.js
       // Druckwelle läuft von der Mitte über den Boden, jede Kerbe explodiert, wenn sie ankommt
@@ -652,7 +652,8 @@ export class Zauberbild {
     this.lauf(e => {
       const t = e.t, f = fuss();
       const lk = !Z.entladen ? glatt((t - frost) / 0.3) : 1 - glatt((t - los) / 0.5);
-      glutL.setzen(v3(f.x, f.y + 0.06, f.z), 2.6 * lk * (0.85 + 0.15 * Math.sin(this.uhr * 23)));
+      // Gift: kein glühender Riss am Boden, also Licht höher und schwächer (sonst heller Fleck unter den Füßen)
+      glutL.setzen(v3(f.x, f.y + (GI ? 0.7 : 0.06), f.z), (GI ? 0.9 : 2.6) * lk * (0.85 + 0.15 * Math.sin(this.uhr * 23)));
       if (this.kam) { const hinter = v3(f.x - this.kam.position.x, 0, f.z - this.kam.position.z).normalize(); kanteL.setzen(v3(f.x + hinter.x * 1.4, f.y + 2.1, f.z + hinter.z * 1.4), 30 * lk * this.nachtF()); }
       for (const a of Z.aura) {
         const alt = this.uhr - a.t0, st = glatt(alt / 0.35) * (a.aus ? 1 - glatt((this.uhr - a.aus) / 0.25) : 1);
@@ -670,7 +671,7 @@ export class Zauberbild {
         else for (let i = 0; i < 3; i++) { const w = zuf() * 6.28, rr = zw(0.3, 0.9); this.funkenH.setzen({ p: v3(f.x + Math.cos(w) * rr, f.y + zw(0, 0.4), f.z + Math.sin(w) * rr), v: v3(-Math.sin(w) * 1.6, zw(1.2, 2.6), Math.cos(w) * 1.6), leben: zw(0.8, 1.6), farbe: this.funkeFarbe(0.5), breite: zw(0.01, 0.022), schwer: -0.05, luft: 0.6, auftrieb: 0.8 }); }
         // Feuer: dunkler Rauch kriecht am Helden hoch; Blitz: Bögen vom Boden in den Körper (Held-Zeit)
         if (BL && zuf() < 0.55) { const w = zuf() * 6.28, rr = zw(0.5, 0.9); this.blitze.setzen(v3(f.x + Math.cos(w) * rr, f.y + 0.03, f.z + Math.sin(w) * rr), koerperPunkt(v3(f.x, f.y + 1.15, f.z)), { leben: 0.12, breite: 0.3, wild: 0.35, neu: [0] }); }
-        if (GI && zuf() < 0.35) { const w = zuf() * 6.28; this._gas(v3(f.x + Math.cos(w) * 0.55, f.y + 0.15, f.z + Math.sin(w) * 0.55), { b: this.ballenH, v: v3(-Math.sin(w) * 0.7, zw(0.4, 0.9), Math.cos(w) * 0.7), leben: zw(1.2, 2), groesse: [0.15, 0.5], deck: 0.6, glut: 0.5, glutAb: 2, auftrieb: 0.3, luft: 0.8, ein: 0.12 }); }
+        if (GI && zuf() < 0.35) { const w = zuf() * 6.28; this._gas(v3(f.x + Math.cos(w) * 0.9, f.y + 0.1, f.z + Math.sin(w) * 0.9), { b: this.ballenH, v: v3(Math.cos(w) * 0.3 - Math.sin(w) * 0.6, zw(0.25, 0.6), Math.sin(w) * 0.3 + Math.cos(w) * 0.6), leben: zw(1.2, 2), groesse: [0.15, 0.45], deck: 0.38, glut: 0.35, glutAb: 2, auftrieb: 0.2, luft: 0.8, ein: 0.12 }); }   // Gift: weiter weg und dünner, sonst wirken die Beine grün angemalt
         if (!BL && !GI && zuf() < 0.35) { const w = zuf() * 6.28; this.ballenH.setzen({ p: v3(f.x + Math.cos(w) * 0.55, f.y + 0.15, f.z + Math.sin(w) * 0.55), v: v3(-Math.sin(w) * 0.7, zw(0.7, 1.3), Math.cos(w) * 0.7), leben: zw(1.2, 2), groesse: [0.15, 0.5], deck: 0.85, farbe: STIL.russ, glut: 0.5, glutAb: 2, auftrieb: 0.5, luft: 0.8 }); }
         for (const mk of Z.marken) { const st = 0.8 + 0.2 * Math.sin((this.uhr - mk.t0) * 14); mk.m.form({ radius: 0.05 + 0.05 * glatt((this.uhr - mk.t0) / 0.25) * st, schweif: 0 }); }
       } else if (Z.entladen && !GI) this.hitze(2, v3(f.x, f.y + 1.1, f.z), 1.3, Math.max(0, 0.9 - (t - los) * 1.5));

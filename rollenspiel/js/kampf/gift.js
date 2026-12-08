@@ -12,6 +12,7 @@
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
 import { Ballen, zuf, zw } from './teilchen.js?v=n0.30';
+import { UMGEBUNG } from './feuer.js?v=n0.30';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -77,9 +78,11 @@ export const GIFT = {
   // ---------- Helfer (nicht gespiegelt) ----------
   // Ein Gasballen: schwer, flach, quillt langsam auf (b: anderer Pool, z. B. ballenH in Held-Zeit)
   _gas(p, o = {}) {
-    const G = this.element.gas, k = o.hell ?? zw(0.8, 1.25);
+    // Tag: Gasfarbe Richtung G.tag (das dunkle Nacht-Gas wirkt vor hellem Himmel wie schwarzer Rauch)
+    const G = this.element.gas, k = o.hell ?? zw(0.8, 1.25), u = G.tag ? klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1) : 0;
+    const f = u > 0 ? G.farbe.map((x, i) => x + (G.tag[i] - x) * u) : G.farbe;
     (o.b ?? this.gasW).setzen({ p, v: o.v ?? v3(zw(-0.3, 0.3), zw(0, 0.15), zw(-0.3, 0.3)), leben: o.leben ?? zw(2.5, 4), groesse: o.groesse ?? [zw(0.5, 0.8), zw(1.4, 2.2)],
-      deck: o.deck ?? G.deck, farbe: mal(G.farbe, k), glut: o.glut ?? G.glut, glutAb: o.glutAb ?? 0.35, auftrieb: o.auftrieb ?? -0.03, luft: o.luft ?? 0.9,
+      deck: o.deck ?? G.deck, farbe: mal(f, k), glut: o.glut ?? G.glut, glutAb: o.glutAb ?? 0.35, auftrieb: o.auftrieb ?? -0.03, luft: o.luft ?? 0.9,
       ein: o.ein ?? 0.5, ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, warte: o.warte ?? 0, boden: o.boden });
   },
   // Tropfen: fallen, kein Glühen nach oben
@@ -247,8 +250,10 @@ export const GIFT = {
       if (Z.kern !== kern) return false;
       const h = hand().add(v3(0, 0.12, 0)), u = glatt(e.t / dauer);
       kern.gruppe.position.copy(h); kern.form({ radius: 0.04 + 0.16 * u, schweif: 0 });
-      // viele kleine Schwaden nah an der Hand (große einzelne Ballen wirken wie Watte)
-      for (let i = this.anzahl(e, 's', 110, dt); i > 0; i--) { const d = v3(zw(-1, 1), zw(-0.3, 1), zw(-1, 1)).normalize(); this._gas(h.clone().addScaledVector(d, zw(0.6, 1.5)), { b: this.ballenH, v: d.clone().multiplyScalar(-0.3).add(v3(0, 0.1, 0)), ziel: h, sog: 8, drall: zw(2, 4), leben: zw(0.8, 1.2), groesse: [zw(0.1, 0.18), 0.04], deck: 0.4, glut: 0.7, auftrieb: 0, luft: 0.6, ein: 0.12 }); }
+      // Sog: dünne Schlieren ziehen von weiter weg in die Hand, kleine Schwaden nur dicht an der Hand
+      // (einzelne Ballen in 1–1,5 m wirken vor der nahen Kamera wie Watte am Himmel)
+      for (let i = this.anzahl(e, 'l', 45, dt); i > 0; i--) { const d = v3(zw(-1, 1), zw(-0.4, 0.8), zw(-1, 1)).normalize(), a = zw(0.9, 1.8), v = zw(2.2, 3.4); this.funkenH.setzen({ p: h.clone().addScaledVector(d, a), v: d.clone().multiplyScalar(-v), leben: a / v * 0.92, farbe: E.funken.map(x => x * 0.55), breite: zw(0.006, 0.012), schwer: 0, luft: 0, streck: 0.12 }); }
+      for (let i = this.anzahl(e, 's', 70, dt); i > 0; i--) { const d = v3(zw(-1, 1), zw(-0.3, 1), zw(-1, 1)).normalize(); this._gas(h.clone().addScaledVector(d, zw(0.25, 0.7)), { b: this.ballenH, v: d.clone().multiplyScalar(-0.3).add(v3(0, 0.1, 0)), ziel: h, sog: 8, drall: zw(2, 4), leben: zw(0.6, 0.9), groesse: [zw(0.07, 0.12), 0.03], deck: 0.45, glut: 0.7, auftrieb: 0, luft: 0.6, ein: 0.1 }); }
       if (zuf() < 0.4) this._tropfen(h.clone().add(v3(zw(-0.2, 0.2), zw(-0.1, 0.2), zw(-0.2, 0.2))), v3(zw(-0.2, 0.2), -0.4, zw(-0.2, 0.2)), { h: true, hell: 1, breite: 0.012, schwer: 1.2, luft: 0.6 });
     });
   },
@@ -260,11 +265,15 @@ export const GIFT = {
     const zuM = v3(M.x - A.x, 0, M.z - A.z); if (zuM.lengthSq() < 1e-4) zuM.set(0, 0, 1); zuM.normalize();
     for (let i = 0; i < 26; i++) { const u = i / 26, q = A.clone().lerp(M.clone().setY(M.y + 0.6), u); q.y += Math.sin(u * Math.PI) * 1.2; this._gas(q, { v: zuM.clone().multiplyScalar(2), leben: zw(0.6, 1.0), groesse: [0.2, 0.7], deck: 0.6, glut: 0.7, auftrieb: -0.1, ein: 0.04, warte: u * 0.22 }); }
     this._weltBei(0.22, () => {
-      this.explosion('gross', M.clone().add(v3(0, 0.7, 0)), Math.min(2.6, r * 0.37), 1.6, { rauch: 0.7, schnell: 6, wachsen: 0.6, steigen: 0.2, kraft: 0.8 });
+      // kein Explosions-Volumen: dessen kühle Teile sind schwarz (Palette) und wirken am Tag wie schwarzer Rauch.
+      // Der Ausbruch ist Gas: leuchtende Ballen schießen hoch und fallen in die Wolke, ein flacher Gasring rollt los
+      for (let i = 0; i < 28; i++) { const w = zuf() * 6.28, rr = zuf() * 0.8; this._gas(v3(M.x + Math.cos(w) * rr, M.y + zw(0.3, 1.0), M.z + Math.sin(w) * rr), { v: v3(Math.cos(w) * zw(0.8, 2.2), zw(1.8, 4.2), Math.sin(w) * zw(0.8, 2.2)), luft: 1.6, leben: zw(1.4, 2.4), groesse: [zw(0.3, 0.5), zw(1.0, 1.6)], deck: 0.55, glut: zw(0.9, 1.4), glutAb: 1.6, auftrieb: -0.25, ein: 0.05, boden: M.y }); }
+      this._gasStoss(M, 26, 6.5, { l0: 1.6, l1: 2.6, g: 1.3, r0: 0.8 });
       Z.h.wolke = this._wolke(M, { r, dauer: F.dauer ?? 7, wind: F.wind ?? 0.25, richtung: Math.atan2(zuM.x, zuM.z), n0: 110, g: 1.35, dicht: 1.2 });
       this.flecken.setzen({ p: M, radius: r * 0.7, dauer: 16, glut: LACHE.glut, glutDauer: LACHE.dauer + 1, farbe: E.fleck, wachsen: 0.4 });
       this.funkenRegen(M.clone().add(v3(0, 0.4, 0)), 220, { v0: 3, v1: 12, l1: 1.4, schwer: 1.3, unten: 0.05, glutAnteil: 0.3, breite: 0.02, boden: M.y });
-      this.blitzLicht(M.clone().add(v3(0, 1.2, 0)), E.lichtHell, 60, 2.5, 14);
+      // Licht klein: die Ziele stehen mitten drin und würden sonst gelb angemalt
+      this.blitzLicht(M.clone().add(v3(0, 1.2, 0)), E.lichtHell, 22, 2.5, 10);
       this.ton('druck', {}, M); this.ton('puff', { gain: 0.8 }, M); this.ton('blubb', { gain: 0.7 }, M); this.ton('wusch', { schwer: 1, dauer: 2 }, M);
     });
   },

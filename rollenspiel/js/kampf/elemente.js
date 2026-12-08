@@ -94,11 +94,13 @@ export const ELEMENTE = {
     rauch: '#141c05', rauchTief: '#0c1203',
     rauchT: [0.03, 0.045, 0.007],
     rauchGlut: [0.22, 0.34, 0.02],
-    gas: { farbe: [0.07, 0.1, 0.012], deck: 0.5, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
+    gas: { farbe: [0.07, 0.1, 0.012], tag: [0.22, 0.3, 0.06], deck: 0.5, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
     funken: [1.6, 2.6, 0.25], glut: [0.7, 1.3, 0.08], funkenB: 0.018, ausbruchFunken: [1.8, 2.8, 0.3],   // Tropfen und Fäden
     leuchtspur: [1.8, 2.8, 0.4],
     linie: [1.4, 2.4, 0.2],
     licht: '#8ac414', lichtHell: '#b4e03a', lichtFunke: '#b4e03a', lichtBlitz: '#9ad020', lichtBlitzMitte: '#c8f060', lichtGrund: '#a8d838',
+    // Gas leuchtet kaum: Blitzlichter fahl (Anteil Richtung farbe), kürzer und schwächer, sonst werden Ziele und Boden gelbgrün angemalt
+    lichtMisch: { farbe: '#dfe6cf', anteil: 0.4, weite: 0.7, spitze: 0.6 },
     kante: '#7aa810', kanteHell: '#c8f04a',
     puppeGlut: '#a8d838',
     fleck: '#5a7e10', fleckRing: '#7aa810',                            // Giftlache am Boden
