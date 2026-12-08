@@ -5,11 +5,11 @@
 // Kollision. Lädt der Bausatz nicht, zeichnen einfache eigene Formen an denselben Plätzen.
 // Zufällige Wiederkehr-Punkte: spawns (Lichtungen ohne Baum in der Nähe, Blick zur Mitte).
 import * as T from 'drei';
-import { festesNetz, festeSaeule, R } from './physik.js?v=n0.31';
-import { Wald } from './wald.js?v=n0.31';
+import { festesNetz, festeSaeule, R } from './physik.js?v=n0.32';
+import { Wald } from './wald.js?v=n0.32';
 
 export const START = new T.Vector3(0, 0, 6);
-export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Übungsplatz und Kampfplatz';
+export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Abgang zur Krypta, Übungsplatz und Kampfplatz';
 export const BODEN_TON = 'erde';            // Schritte und Einschläge: Waldboden
 export const NACHT_HELL = 3.4;              // Waldboden ist dunkel: nachts mehr Mondlicht, sonst sieht man nichts
 export const START_BLICK = 0;              // Kamera schaut nach -Z
@@ -22,6 +22,11 @@ const GROESSE = 280, TEILE = 140;           // Bodennetz: 280 m, 2-m-Raster
 const KREISE = [[0, 6, 9], [-16, 50, 12.5]];
 const RECHTECKE = [[-4, 24, 30, 70]];
 const UEBERGANG = 12;
+// Abgang zur Krypta (krypta.js): Tor nach +Z, 24 m vor dem Start. Die Rückseite der Mauer (lokal z = −0,42) liegt genau auf
+// einer Rasterlinie des Bodennetzes (z = −18), dahinter ist es unter dem Hügel ausgeschnitten (loch: x0, z0, x1, z1), sonst
+// schnitte der Boden auf Höhe 0 durch Treppe und Gewölbe. Eben im Umkreis eben, ohne Bäume, Felsen und Gras im Bereich bereich.
+export const KRYPTA = { x: 0, y: 0, z: -17.58, dreh: 0, loch: [-2, -24, 2, -18], eben: [0, -20, 11], bereich: [-8.5, -29, 8.5, -13] };
+const imKryptaBereich = (x, z, r = 0) => { const [x0, z0, x1, z1] = KRYPTA.bereich; return x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r; };
 
 // ---------- feste Zufallszahlen (gleich bei jedem Laden und für beide Spieler zu zweit) ----------
 function zufall(saat) { let s = saat >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -41,12 +46,14 @@ function frei(x, z) {
   return f;
 }
 
+// eben um die Krypta (eigener Faktor, damit Bäume und Felsen ihre alten Plätze behalten)
+function kryptaFrei(x, z) { const [cx, cz, r] = KRYPTA.eben, d = Math.hypot(x - cx, z - cz) - r; return glatt(Math.max(0, Math.min(1, d / UEBERGANG))); }
 // Bodenhöhe an (x, z)
 export function hoehe(x, z) {
   const h = (rauschen(x / 38 + 11, z / 38 + 5) - 0.5) * 9 + (rauschen(x / 17 + 3, z / 17 + 17) - 0.5) * 3.2 + (rauschen(x / 7, z / 7) - 0.5) * 0.5;
   const d = Math.hypot(x - MITTE.x, z - MITTE.z);
   const wall = d > RAND ? Math.min(30, ((d - RAND) / 10) ** 2 * 3) : 0;   // Wall, oben flach (sonst ragen die Ecken in den Himmel)
-  return h * frei(x, z) + wall;
+  return h * frei(x, z) * kryptaFrei(x, z) + wall;
 }
 
 // ---------- Materialien ----------
@@ -165,6 +172,16 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   geo.translate(MITTE.x, 0, MITTE.z);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, hoehe(pos.getX(i), pos.getZ(i)));
+  // unter dem Krypta-Hügel ausschneiden (Bild und Kollision; der Hügel aus dem Modell deckt das Loch)
+  {
+    const [x0, z0, x1, z1] = KRYPTA.loch, alt = geo.index.array, neu = [];
+    for (let i = 0; i < alt.length; i += 3) {
+      const cx = (pos.getX(alt[i]) + pos.getX(alt[i + 1]) + pos.getX(alt[i + 2])) / 3, cz = (pos.getZ(alt[i]) + pos.getZ(alt[i + 1]) + pos.getZ(alt[i + 2])) / 3;
+      if (cx > x0 && cx < x1 && cz > z0 && cz < z1) continue;
+      neu.push(alt[i], alt[i + 1], alt[i + 2]);
+    }
+    geo.setIndex(neu);
+  }
   geo.computeVertexNormals();
   const boden = new T.Mesh(geo, bodenMaterial(stufe));
   boden.receiveShadow = true;
@@ -184,8 +201,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (!eben(x, z, 4)) continue;
     const abstand = d > RAND - 16 ? 12 : 21;
     if (baeume.some(b => Math.hypot(b.x - x, b.z - z) < Math.min(abstand, b.abstand))) continue;
-    const sorte = wahl(d > RAND - 16 ? AUSSEN : INNEN), gr = 0.85 + zz() * 0.3;
-    baeume.push({ x, z, sorte, gr, abstand, y: tief(x, z, 1) - 0.05, dreh: zz() * Math.PI * 2, r: 0.75 * gr, h: 30 * gr });
+    const sorte = wahl(d > RAND - 16 ? AUSSEN : INNEN), gr = 0.85 + zz() * 0.3, dreh = zz() * Math.PI * 2;
+    if (imKryptaBereich(x, z, 6)) continue;   // nach dem Ziehen, sonst verschiebt sich der ganze Wald
+    baeume.push({ x, z, sorte, gr, abstand, y: tief(x, z, 1) - 0.05, dreh, r: 0.75 * gr, h: 30 * gr });
   }
   const STAMM = { eiche: 0.95, buche: 0.69, tanne: 0.6, tot: 0.8 };   // Kollisions-Radius aus den Extras der Bausatz-Dateien
   for (const b of baeume) festeSaeule(welt, { x: b.x, y: b.y + 4 * b.gr, z: b.z }, 4 * b.gr, STAMM[b.sorte] * b.gr);
@@ -197,7 +215,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     const x = MITTE.x + (zz() - 0.5) * 2 * RAND, z = MITTE.z + (zz() - 0.5) * 2 * RAND;
     if (!eben(x, z, 3) || baeume.some(b => Math.hypot(b.x - x, b.z - z) < 4) || felsen.some(f => Math.hypot(f.x - x, f.z - z) < 10)) continue;
     const r = 0.6 + zz() ** 2 * 1.8, [art, halb] = FELS[Math.floor(zz() * 3)];
-    felsen.push({ x, z, r, art, gr: r / halb, y: tief(x, z, r * 0.6) - 0.1, dreh: zz() * 6.3, koll: r * 0.75 });
+    const dreh = zz() * 6.3;
+    if (imKryptaBereich(x, z, r + 1)) continue;
+    felsen.push({ x, z, r, art, gr: r / halb, y: tief(x, z, r * 0.6) - 0.1, dreh, koll: r * 0.75 });
   }
   for (const f of felsen) welt.createCollider(R.ColliderDesc.ball(f.koll).setTranslation(f.x, f.y + f.koll * 0.35, f.z));
 
@@ -209,8 +229,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     for (let versuch = 0; versuch < 600 && k < n; versuch++) {
       const w = zz() * Math.PI * 2, d = ab + zz() * (RAND - ab - 4), x = MITTE.x + Math.cos(w) * d, z = MITTE.z + Math.sin(w) * d;
       if (!eben(x, z, r) || !frei2(x, z, r)) continue;
-      const gr = 0.85 + zz() * 0.3;
-      holz.push({ x, z, art, gr, y: tief(x, z, r * 0.5) - 0.04, dreh: zz() * 6.3 });
+      const gr = 0.85 + zz() * 0.3, dreh = zz() * 6.3;
+      if (imKryptaBereich(x, z, r)) continue;
+      holz.push({ x, z, art, gr, y: tief(x, z, r * 0.5) - 0.04, dreh });
       if (art.startsWith('stumpf')) festeSaeule(welt, { x, y: holz.at(-1).y + 0.6 * gr, z }, 0.6 * gr, 0.55 * gr);
       if (art === 'liegestamm') {
         const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), holz.at(-1).dreh);
@@ -223,7 +244,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // ---------- Bodendecker: Farn, Laubstreu, Gestrüpp an den Stämmen, Gras frei verteilt ----------
   const bodenTeile = [];
   const kampf = { x: -16, z: 50, r: 10 };
-  const setze = (art, x, z, gr) => { if (Math.hypot(x - kampf.x, z - kampf.z) < kampf.r) return; bodenTeile.push({ art, x, z, y: hoehe(x, z) - 0.02, dreh: zz() * 6.3, gr }); };
+  const setze = (art, x, z, gr) => { if (Math.hypot(x - kampf.x, z - kampf.z) < kampf.r) return; const dreh = zz() * 6.3; if (imKryptaBereich(x, z)) return; bodenTeile.push({ art, x, z, y: hoehe(x, z) - 0.02, dreh, gr }); };
   for (const b of baeume) {
     if (b.sorte === 'tanne') continue;
     for (let k = 0; k < 9; k++) {
@@ -273,7 +294,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   }
 
   gruppe.updateMatrixWorld(true);
-  return { gruppe, plattformen: [], parkour: null, puppen, kampfplatz, spawns, baeume, wald };
+  return { gruppe, plattformen: [], parkour: null, puppen, kampfplatz, spawns, baeume, wald, boden: boden.material };
 }
 
 // Ersatz, falls der Bausatz nicht lädt: einfache Stämme, Kronen-Ballen und Felsen an denselben Plätzen (ohne Kollision, die steht schon)

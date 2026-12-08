@@ -1,39 +1,40 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.31';
-import { physikStart, Kapsel } from './physik.js?v=n0.31';
-import * as testKarte from './testgelaende.js?v=n0.31';
-import * as lichtung from './lichtung.js?v=n0.31';
-import { Eingabe } from './eingabe.js?v=n0.31';
-import { Verfolger } from './kamera.js?v=n0.31';
-import { Held } from './held.js?v=n0.31';
-import { Steuerung } from './steuerung.js?v=n0.31';
-import { Pruefstand } from './pruefstand.js?v=n0.31';
-import { Regler } from './regler.js?v=n0.31';
-import { W } from './werte.js?v=n0.31';
-import { Staub } from './staub.js?v=n0.31';
-import * as toene from './kampf/toene_datei.js?v=n0.31';
-import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.31';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.31';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.31';
-import { Parkour } from './parkour.js?v=n0.31';
-import { Effekte } from './kampf/effekte.js?v=n0.31';
-import { Puppen } from './kampf/puppen.js?v=n0.31';
-import { Zahlen } from './kampf/zahlen.js?v=n0.31';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.31';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.31';
-import { Gegner } from './kampf/gegner.js?v=n0.31';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.31';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.31';
-import { Nachbild } from './kampf/nachbild.js?v=n0.31';
-import { randPuls } from './kampf/teilchen.js?v=n0.31';
-import { Tageszeit } from './tageszeit.js?v=n0.31';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.31';
-import { Ziele } from './kampf/ziele.js?v=n0.31';
-import { Zustand } from './kampf/zustand.js?v=n0.31';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.31';
-import { Messlauf } from './messlauf.js?v=n0.31';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.32';
+import { physikStart, Kapsel } from './physik.js?v=n0.32';
+import * as testKarte from './testgelaende.js?v=n0.32';
+import * as lichtung from './lichtung.js?v=n0.32';
+import { Eingabe } from './eingabe.js?v=n0.32';
+import { Verfolger } from './kamera.js?v=n0.32';
+import { Held } from './held.js?v=n0.32';
+import { Steuerung } from './steuerung.js?v=n0.32';
+import { Pruefstand } from './pruefstand.js?v=n0.32';
+import { Regler } from './regler.js?v=n0.32';
+import { W } from './werte.js?v=n0.32';
+import { Staub } from './staub.js?v=n0.32';
+import * as toene from './kampf/toene_datei.js?v=n0.32';
+import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.32';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.32';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.32';
+import { Parkour } from './parkour.js?v=n0.32';
+import { Effekte } from './kampf/effekte.js?v=n0.32';
+import { Puppen } from './kampf/puppen.js?v=n0.32';
+import { Zahlen } from './kampf/zahlen.js?v=n0.32';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.32';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.32';
+import { Gegner } from './kampf/gegner.js?v=n0.32';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.32';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.32';
+import { Nachbild } from './kampf/nachbild.js?v=n0.32';
+import { randPuls } from './kampf/teilchen.js?v=n0.32';
+import { Tageszeit } from './tageszeit.js?v=n0.32';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.32';
+import { Ziele } from './kampf/ziele.js?v=n0.32';
+import { Zustand } from './kampf/zustand.js?v=n0.32';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.32';
+import { Messlauf } from './messlauf.js?v=n0.32';
+import { Krypta } from './krypta.js?v=n0.32';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -72,7 +73,7 @@ async function start() {
   const KARTE = new URLSearchParams(location.search).get('karte') === 'test' ? testKarte : lichtung;
   const { START, START_BLICK } = KARTE;
   if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = KARTE.UNTER; }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
@@ -84,6 +85,12 @@ async function start() {
   if (wald) {
     fortschritt(0.52, 'Wald …');
     try { await wald.laden(loader); } catch (e) { console.warn('Wald-Bausatz fehlt, einfache Bäume', e); wald.platzhalter(); }
+  }
+  // Abgang zur Krypta (nur auf der Lichtung): begehbar bis zum Riss
+  let krypta = null;
+  if (KARTE.KRYPTA) {
+    fortschritt(0.56, 'Krypta …');
+    try { krypta = await new Krypta(grafik.szene, welt, KARTE.KRYPTA).laden(loader, stufe, { boden }); } catch (e) { console.warn('Krypta fehlt', e); krypta = null; }
   }
 
   welt.step();
@@ -200,7 +207,7 @@ async function start() {
     if (zustand.schutz <= dt) held.huelle.visible = true;
   };
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
-  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler };
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler, krypta };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -482,6 +489,12 @@ async function start() {
     if (zauberbild.dunkel < 1 || himmelBlitz > 0.002) {
       grafik.himmel.intensity = grafik.himmel.intensity * zauberbild.dunkel + himmelBlitz * 1.2;
       grafik.sonne.intensity *= zauberbild.dunkel * zauberbild.dunkel;
+    }
+    // Krypta: steigt der Held hinab, dunkelt die Welt ab (innen leuchten nur Fackel und Riss)
+    if (krypta) {
+      krypta.bild(dt, fz, 1 - tagAnteil, grafik.kamera);
+      const k = krypta.drinnen;
+      if (k > 0.001) { grafik.himmel.intensity *= 1 - 0.85 * k; grafik.sonne.intensity *= 1 - k; }
     }
     if (!pause.hidden) zeitZeigen();
     kam.folgen(dt, fz);

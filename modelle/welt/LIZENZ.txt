@@ -1,0 +1,2 @@
+krypta_abgang.glb: in Blender selbst gebaut für Ashveil (Ruinenmauer, Treppe, Gewölbe, Riss, Glut-Textur).
+Rohtexturen rock_boulder_dry und forrest_ground_01 von Poly Haven (https://polyhaven.com), Lizenz CC0.
