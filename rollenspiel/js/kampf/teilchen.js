@@ -310,6 +310,9 @@ export class Blitze {
       // Flackern: kurz nach jedem Neueinschlag hell, dazwischen fast aus
       const seit = f.t - f.neu[Math.max(0, f.ni - 1)];
       const hell = Math.max(0.12, Math.exp(-seit * 22)) * (1 - smooth01((f.t - f.leben * 0.7) / (f.leben * 0.3)));
+      // Erster Einschlag noch nicht da (neu beginnt später als 0): unsichtbar warten
+      if (!f.zweige) { f.kern.visible = f.huelle.visible = false; continue; }
+      f.kern.visible = f.huelle.visible = true;
       this.bauen(f, kam, hell);
     }
   }
@@ -317,7 +320,7 @@ export class Blitze {
     const P = [], Q = [], S = [], I = [];
     const PH = [], QH = [], SH = [], IH = [];
     const kp = kam.position;
-    for (const z of f.zweige) {
+    for (const z of f.zweige || []) {
       const pts = z.pts;
       for (const [P_, Q_, S_, I_, w] of [[P, Q, S, I, 0.05 * z.breite], [PH, QH, SH, IH, 0.26 * z.breite]]) {
         const basis = P_.length / 3;
