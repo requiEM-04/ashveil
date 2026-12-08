@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.11';
-import * as D from './daten.js?v=n0.11';
+import * as G from './glsl.js?v=n0.12';
+import * as D from './daten.js?v=n0.12';
 
 THREE.ColorManagement.enabled = false;
 
@@ -187,7 +187,7 @@ async function logoLaden() {
     o.frustumCulled = false;
     const g = o.geometry;
     if (g.getAttribute('color')) { g.setAttribute('glimmFarbe', g.getAttribute('color')); g.deleteAttribute('color'); }
-    if (o.name === 'Flamme_Ebene') { flU.tAtlas.value = o.material.emissiveMap || o.material.map; o.material = flammeMat; o.renderOrder = 200; return; }
+    if (o.name === 'Flamme_Ebene') { flU.tAtlas.value = o.material.emissiveMap || o.material.map; o.material = flammeMat; o.renderOrder = 200; logoTeile.flamme = o; return; }
     const n = o.material.name;
     logoMaterial(o.material, n === 'Eisen' ? 'eisen' : n === 'Stoff' ? 'stoff' : n === 'Bein' ? 'bein' : 'spalt');
   });
@@ -564,7 +564,10 @@ function bild(t, dtEcht) {
     punkteLesen();
   }
   // Daumenkino: Bild nach Schleifenzeit, kurzes Überblenden am Ende jedes Bildes; ruhig = stehendes Bild
-  const fb = ruhig ? 0 : (((zeit * FLAMME_ATLAS.fps) % FLAMME_ATLAS.bilder) + FLAMME_ATLAS.bilder) % FLAMME_ATLAS.bilder;
+  // Beim Aufbruch („Feldzug beginnen“) schießt die Flamme als Säule hoch und brennt schneller
+  S.flammeBild = ((S.flammeBild ?? 0) + dtEcht * FLAMME_ATLAS.fps * (1 + 1.4 * h.saeule)) % FLAMME_ATLAS.bilder;
+  const fb = ruhig ? 0 : S.flammeBild;
+  if (logoTeile.flamme) logoTeile.flamme.scale.set(1 + 0.9 * h.saeule, 1 + 1.6 * h.saeule, 1);
   flU.uBildA.value = Math.floor(fb); flU.uBildB.value = (Math.floor(fb) + 1) % FLAMME_ATLAS.bilder;
   flU.uMisch.value = ruhig ? 0 : Math.min(1, Math.max(0, (fb % 1 - 0.45) / 0.55));
   flU.uHoehe.value = 1 + (ruhig ? 0 : 0.05 * h.zuengel) + 0.05 * spiel;
