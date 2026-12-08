@@ -56,6 +56,7 @@ export class Grafik {
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.pixel));
     this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
     if (this.sonne.shadow.map) { this.sonne.shadow.map.dispose(); this.sonne.shadow.map = null; }
+    this.nachbild?.stufeSetzen(stufe);
     this.groesse();
   }
 
@@ -74,7 +75,8 @@ export class Grafik {
     this.sonne.position.set(x, 0, z).addScaledVector(this.sonnenRichtung, 80);
   }
 
-  bild() { this.r.render(this.szene, this.kamera); }
+  // Mit Nachbild (Leuchten, Hitzeflimmern, Frost) über die Pipeline, sonst direkt
+  bild() { if (this.nachbild?.an) this.nachbild.render(); else this.r.render(this.szene, this.kamera); }
 }
 
 // Schachbrett in Weltkoordinaten auf jeder Fläche (wie eine Entwickler-Testkarte), Kantenlänge in Metern.

@@ -1,8 +1,8 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.12';
-import { freieStrecke } from './physik.js?v=n0.12';
+import { W } from './werte.js?v=n0.13';
+import { freieStrecke } from './physik.js?v=n0.13';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -19,6 +19,35 @@ export class Verfolger {
     this.dreh = new T.Vector3();
     this.k.rotation.order = 'YXZ';
     this._p = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3(); this._ziel = new T.Vector3();
+    // Kamerafahrt (Ulti): Punkte [Zeit, Lage, Blickziel, 'halten'?] im Rahmen des Helden (x quer, y hoch, z nach vorn),
+    // dazwischen weich; danach gleitet die Kamera in 0,6 s zurück hinter den Helden
+    this.kino = null; this.kinoAus = null;
+    this._q = new T.Quaternion(); this._m = new T.Matrix4(); this._a = new T.Vector3(); this._b = new T.Vector3();
+  }
+
+  // punkte wie oben; rahmen() liefert { p: Fußpunkt, blick: Blickwinkel des Helden }
+  kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte, rahmen }; this.kinoAus = null; }
+  kinoEnde() { if (!this.kino) return; this.kino = null; this.kinoAus = { t: 0, p: this.k.position.clone(), q: this.k.quaternion.clone() }; }
+  kinoBild(dt) {
+    const K = this.kino; K.t += dt;
+    const P = K.punkte; let i = 0;
+    while (i < P.length - 1 && K.t >= P[i + 1][0]) i++;
+    if (i >= P.length - 1) { this.kinoEnde(); return false; }
+    const [t0, p0, z0, art] = P[i], [t1, p1, z1] = P[i + 1];
+    let u = art === 'halten' ? 0 : Math.max(0, Math.min(1, (K.t - t0) / Math.max(1e-3, t1 - t0)));
+    u = u * u * (3 - 2 * u);
+    const { p, blick } = K.rahmen(), c = Math.cos(blick), s = Math.sin(blick);
+    const welt = (v, a, b) => { const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, z = a[2] + (b[2] - a[2]) * u; return v.set(p.x + x * c + z * s, p.y + y, p.z - x * s + z * c); };
+    welt(this.k.position, p0, p1);
+    // Wände und Hänge zwischen Held und Kamera: Kamera heranrücken (wie beim normalen Folgen)
+    const brust = this._b.set(p.x, p.y + 1.3, p.z), r = this._d.subVectors(this.k.position, brust), l = r.length();
+    if (l > 1e-3) {
+      r.divideScalar(l);
+      const frei = freieStrecke(this.welt, brust, r, l + 0.3, this.ohne) - 0.25;
+      if (frei < l) this.k.position.copy(brust).addScaledVector(r, Math.max(0.35, frei));
+    }
+    this.k.lookAt(welt(this._a, z0, z1));
+    return true;
   }
 
   maus(dx, dy, rad) {
@@ -33,6 +62,7 @@ export class Verfolger {
   vorne(z) { return z.set(-Math.sin(this.gier), 0, -Math.cos(this.gier)); }
 
   folgen(dt, fuss, sofort = false) {
+    if (this.kino && this.kinoBild(dt)) { this.wackelnBild(); return; }
     this.zielIst += (this.ziel - this.zielIst) * Math.min(1, dt * 11);
     const fov = W.sichtfeld - 12 * this.zielIst;
     if (Math.abs(this.k.fov - fov) > 0.01) { this.k.fov = fov; this.k.updateProjectionMatrix(); }
@@ -62,6 +92,18 @@ export class Verfolger {
     else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
     this.k.position.copy(s).addScaledVector(rueck, this.abstand);
     this.k.rotation.set(this.nick, this.gier, 0);
+    // nach der Kamerafahrt weich zurück hinter den Helden
+    if (this.kinoAus) {
+      const A = this.kinoAus; A.t += dt;
+      const u0 = Math.min(1, A.t / 0.6), u = u0 * u0 * (3 - 2 * u0);
+      this.k.position.lerpVectors(A.p, this._b.copy(this.k.position), u);
+      this.k.quaternion.slerpQuaternions(A.q, this._q.copy(this.k.quaternion), u);
+      if (u0 >= 1) this.kinoAus = null;
+    }
+    this.wackelnBild();
+  }
+
+  wackelnBild() {
     // Wackeln: kleiner Versatz und etwas Drehung, klingt außen ab
     if (this.wackeln > 0.01) {
       const w = this.wackeln * 0.0025;

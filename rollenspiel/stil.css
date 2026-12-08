@@ -26,6 +26,7 @@ canvas#welt { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 /* Fadenkreuz: vier kurze Striche und ein Punkt, mit dunklem Saum, damit es auf Weiß und Grau lesbar bleibt */
 #fadenkreuz { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; display: none; }
 body.gefangen #fadenkreuz { display: block; }
+body.kino #fadenkreuz { display: none; }   /* Kamerafahrt der Ulti: kein Fadenkreuz */
 #fadenkreuz i, #fadenkreuz b { position: absolute; background: rgba(250, 248, 240, .92); box-shadow: 0 0 0 1px rgba(10, 10, 10, .55); }
 #fadenkreuz i:nth-child(1) { left: -1px; top: -13px; width: 2px; height: 7px; }
 #fadenkreuz i:nth-child(2) { left: -1px; top: 6px; width: 2px; height: 7px; }

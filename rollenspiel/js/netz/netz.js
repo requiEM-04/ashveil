@@ -10,26 +10,26 @@
 //   netz.beiTreffer = gegner.beiTreffer;                                                    // gleiche Wirkung wie ein Gegner-Hieb
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.12';
-import { Raum, raumCode, codeOk } from './raum.js?v=n0.12';
-import { Lobby } from './lobby.js?v=n0.12';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.12';
-import { Tafel } from './tafel.js?v=n0.12';
-import { profilbildMachen } from './profilbild.js?v=n0.12';
+import { Konto } from './konto.js?v=n0.13';
+import { Raum, raumCode, codeOk } from './raum.js?v=n0.13';
+import { Lobby } from './lobby.js?v=n0.13';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.13';
+import { Tafel } from './tafel.js?v=n0.13';
+import { profilbildMachen } from './profilbild.js?v=n0.13';
 
 const P = new URLSearchParams(location.search);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const TAKT = 1 / 20;
 
 export class Netz {
-  constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, mitspieler }) {
-    Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, mitspieler });
+  constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler }) {
+    Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler });
     this.beiTreffer = null;
     this.takt = 0; this.profilUhr = 0;
     this.zugOffen = V();     // Sog vom Schlund des anderen (Meter seit dem letzten Bild)
     const konto = this.konto = new Konto();
     konto.klasse = waffen.klasse;
-    this.abtaster = new Abtaster({ held, steuerung, waffen, zustand, effekte, gezeichnet });
+    this.abtaster = new Abtaster({ held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild });
     this.abspieler = new Abspieler({ effekte, gezeichnet, original: this.abtaster.original });
     mitspieler.senden = (m, sicher) => this.raum.senden(m, sicher);
     this.raum = new Raum(konto, {
@@ -140,4 +140,4 @@ export class Netz {
   }
 }
 
-export { Mitspieler } from './mitspieler.js?v=n0.12';
+export { Mitspieler } from './mitspieler.js?v=n0.13';
