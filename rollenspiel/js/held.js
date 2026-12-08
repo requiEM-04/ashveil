@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.6';
-import { FussIK } from './fuss_ik.js?v=n0.6';
+import { W } from './werte.js?v=n0.7';
+import { FussIK } from './fuss_ik.js?v=n0.7';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -360,8 +360,16 @@ export class Held {
   // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
   // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
   // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
-  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0 }) {
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false }) {
     const g = this.gang;
+    // Rutschen am steilen Hang: geduckt (tiefster Punkt der weichen Landung), als volle Schicht über Gang und Haltung
+    if (rutscht && !this.rutsch && this.hat('Jump_Land')) this.rutsch = { o: this.aktion('Jump_Land', 'oben', 'r'), u: this.aktion('Jump_Land', 'unten', 'r'), w: 0, voll: true, immer: true };
+    if (this.rutsch) {
+      const r = this.rutsch;
+      r.w = klemm(r.w + dt * (rutscht ? 7 : -4), 0, 1);
+      r.o.time = 0.13; r.u.time = 0.13;
+      if (!rutscht && r.w <= 0) { r.o.setEffectiveWeight(0); r.u.setEffectiveWeight(0); this.rutsch = null; }
+    }
     if (ereignis === 'doppel') this.ruck = 0.22;
     if (ereignis === 'landung') this.ruck = Math.min(0.08, Math.max(0, (fall - 5) * 0.006));
     // Absprung: kurzer Clip ab kurz vor dem Abheben (die Physik springt sofort), dann die Fallschleife
@@ -469,6 +477,7 @@ export class Held {
     const schichten = [];
     if (this.einmal) schichten.push(this.einmal);
     schichten.push(...this.einAus);
+    if (this.rutsch) schichten.push(this.rutsch);
     if (this.haltung) schichten.push(this.haltung);
     schichten.push(...this.haltAus);
     if (this.landung) schichten.push(this.landung);
@@ -479,7 +488,7 @@ export class Held {
       const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t);
       s.o.setEffectiveWeight(w * restO); restO *= 1 - w;
       const halt = s === this.haltung || this.haltAus.includes(s);
-      const wu = s.voll ? w * (1 - bewegt) * (halt ? 1 - drehU : 1) : 0;
+      const wu = s.immer ? w : s.voll ? w * (1 - bewegt) * (halt ? 1 - drehU : 1) : 0;
       s.u?.setEffectiveWeight(wu * restU); restU *= 1 - wu;
     }
     const boden = 1 - this.luftAnteil;
@@ -516,7 +525,7 @@ export class Held {
     this.zielen(dt);
 
     // Leicht vorlehnen beim Rennen, in der Luft beim Steigen etwas zurück; Ruck klingt schnell ab. Keine Seitenneigung.
-    const zielNeig = klettert ? 0.3 : amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
+    const zielNeig = klettert ? 0.3 : rutscht ? -0.12 : amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
     this.neigung += (zielNeig - this.neigung) * Math.min(1, dt * 6);
     this.ruck = Math.max(0, this.ruck - dt * 0.9);
     this.neiger.rotation.z = 0;

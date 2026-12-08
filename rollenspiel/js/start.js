@@ -1,27 +1,27 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.6';
-import { physikStart, Kapsel } from './physik.js?v=n0.6';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.6';
-import { Eingabe } from './eingabe.js?v=n0.6';
-import { Verfolger } from './kamera.js?v=n0.6';
-import { Held } from './held.js?v=n0.6';
-import { Steuerung } from './steuerung.js?v=n0.6';
-import { Pruefstand } from './pruefstand.js?v=n0.6';
-import { Regler } from './regler.js?v=n0.6';
-import { W } from './werte.js?v=n0.6';
-import { Staub } from './staub.js?v=n0.6';
-import { Parkour } from './parkour.js?v=n0.6';
-import { Effekte } from './kampf/effekte.js?v=n0.6';
-import { Puppen } from './kampf/puppen.js?v=n0.6';
-import { Zahlen } from './kampf/zahlen.js?v=n0.6';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.6';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.6';
-import { Gegner } from './kampf/gegner.js?v=n0.6';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.6';
-import { Ziele } from './kampf/ziele.js?v=n0.6';
-import { Zustand } from './kampf/zustand.js?v=n0.6';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.7';
+import { physikStart, Kapsel } from './physik.js?v=n0.7';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.7';
+import { Eingabe } from './eingabe.js?v=n0.7';
+import { Verfolger } from './kamera.js?v=n0.7';
+import { Held } from './held.js?v=n0.7';
+import { Steuerung } from './steuerung.js?v=n0.7';
+import { Pruefstand } from './pruefstand.js?v=n0.7';
+import { Regler } from './regler.js?v=n0.7';
+import { W } from './werte.js?v=n0.7';
+import { Staub } from './staub.js?v=n0.7';
+import { Parkour } from './parkour.js?v=n0.7';
+import { Effekte } from './kampf/effekte.js?v=n0.7';
+import { Puppen } from './kampf/puppen.js?v=n0.7';
+import { Zahlen } from './kampf/zahlen.js?v=n0.7';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.7';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.7';
+import { Gegner } from './kampf/gegner.js?v=n0.7';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.7';
+import { Ziele } from './kampf/ziele.js?v=n0.7';
+import { Zustand } from './kampf/zustand.js?v=n0.7';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -218,10 +218,11 @@ async function start() {
     // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
     const dy = steuerung.fuss.y - held.huelle.position.y;
     held.huelle.position.copy(steuerung.fuss);
-    if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
+    if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern && steuerung.senke < 0.01) held.huelle.position.y = steuerung.fuss.y - dy * Math.max(0, 1 - dt * 16);
+    held.huelle.position.y -= steuerung.senke;   // beim Rutschen liegt der Hang unter der Kapselmitte tiefer als ihr Fußpunkt
     const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
     held.huelle.rotation.y = held.blickFuer(dtTreffer, steuerung.blick, steht);
-    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
+    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
       grund: { welt, ohne: kapsel.collider, fuss: steuerung.fuss }, klettert: !!steuerung.klettern });
     lauf.bild(dt, steuerung.fuss);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
