@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
-// Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz). Die Klasse kommt über Haltung, Clip und
+// Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift; Gas-Helfer _gas/_tropfen/_wolke aus gift.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.29';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.30';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.29';
+import { zuf, zw } from './teilchen.js?v=n0.30';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -43,6 +43,11 @@ export const FORMEN = {
   _hauch(p, st = 1) {
     const E = this.element;
     if (E.art === 'blitz') { if (zuf() < 0.7 * st) this.blitze.setzen(p.clone(), p.clone().add(v3(zw(-0.22, 0.22), zw(-0.1, 0.3), zw(-0.22, 0.22))), { leben: 0.08, breite: 0.22, wild: 0.4, neu: [0] }); return; }
+    if (E.art === 'gift') {   // Gift: Dunstfaden steigt, ab und zu fällt ein Tropfen
+      if (zuf() < 0.6 * st) this._gas(p.clone(), { b: this.ballenH, v: v3(zw(-0.1, 0.1), zw(0.3, 0.7), zw(-0.1, 0.1)), leben: zw(0.6, 1.0), groesse: [0.04, 0.2], deck: 0.45, glut: 0.7, auftrieb: 0.2, luft: 1.2, ein: 0.06 });
+      if (zuf() < 0.3 * st) this._tropfen(p.clone(), v3(zw(-0.1, 0.1), -0.2, zw(-0.1, 0.1)), { h: true, breite: 0.01 });
+      return;
+    }
     if (zuf() < 0.8 * st) this.funkenH.setzen({ p: p.clone().add(v3(zw(-0.05, 0.05), 0, zw(-0.05, 0.05))), v: v3(zw(-0.2, 0.2), zw(0.6, 1.4), zw(-0.2, 0.2)), leben: zw(0.3, 0.6), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.014, schwer: -0.1, luft: 1.2 });
     if (zuf() < 0.35 * st) this.ballenH.setzen({ p: p.clone(), v: v3(0, zw(0.4, 0.8), 0), leben: zw(0.5, 0.9), groesse: [0.04, 0.18], deck: 0.7, farbe: E.rauchT, glut: 0.6, glutAb: 3, auftrieb: 0.4, luft: 1.2 });
   },
@@ -59,10 +64,10 @@ export const FORMEN = {
     this.lauf(e => { const s = glatt(e.t / 0.1) * (1 - glatt((e.t - dauer * 0.5) / (dauer * 0.45))); f.form({ radius: r, hoehe: h * s + 0.02 }); if (e.t > dauer) { this.gib(f); return false; } }, true);
     return true;
   },
-  // Geometrie der Vorwarnung in Weltkoordinaten, Höhe je Punkt vom Boden. art: kreis {r} | kegel {richtung, halb, r} | linie {richtung, breite, laenge}
+  // Geometrie der Vorwarnung um m (Gruppe steht bei m), Höhe je Punkt vom Boden. art: kreis {r} | kegel {richtung, halb, r} | linie {richtung, breite, laenge}
   _warnGeo(art, o) {
     const B = 0.06, m = o.m, y0 = m.y, aussen = [], innen = [];
-    const auf = (x, z) => [x, this._bodenY(x, z, y0) + 0.05, z];
+    const auf = (x, z) => [x - m.x, this._bodenY(x, z, y0) + 0.05 - y0, z - m.z];
     const um = (w, r) => [m.x + Math.sin(w) * r, m.z + Math.cos(w) * r];   // Winkel wie überall: 0 = +Z
     let fuellPkt = [], fuellIdx = [];
     if (art === 'linie') {
@@ -105,9 +110,13 @@ export const FORMEN = {
     W.kontur.geometry.dispose(); W.fuell.geometry.dispose(); W.kontur.geometry = g.kontur; W.fuell.geometry = g.fuell;
     const farbe = new T.Color(o.farbe ?? this.element.einfrieren?.akzent ?? this.element.fleckRing);
     W.kontur.material.color.copy(farbe); W.fuell.material.color.copy(farbe); W.gr.visible = true;
+    W.gr.position.copy(o.m);
+    // folge: Kontur wandert mit (Gaswolke treibt im Wind); die Form bleibt, nur die Lage folgt in x/z
+    const folge = o.folgen || o.folge || null;
     const vor = o.vor ?? 0.18, wirkt = o.wirkt ?? 0.4, ab = o.ab ?? 0.3;
     this.lauf(e => {
       if (W.nr !== nr) return false;   // Platz schon an eine neue Warnung vergeben
+      if (folge) { const f = folge(); if (f) W.gr.position.set(f.x, o.m.y, f.z); }
       const t = e.t; let k, f;
       if (t < vor) { k = glatt(t / Math.max(0.01, vor * 0.6)); f = 0.025 + 0.012 * Math.sin(t * 30); }
       else if (t < vor + wirkt) { k = 1; f = 0.02 * (1 - (t - vor) / Math.max(0.01, wirkt)) + 0.005; }
@@ -115,6 +124,7 @@ export const FORMEN = {
       W.kontur.material.opacity = 0.7 * k; W.fuell.material.opacity = Math.max(0, f) * k;
       if (t > vor + wirkt + ab) { W.gr.visible = false; W.frei = true; return false; }
     }, true);
+    return W;
   },
 
   // ---------- öffentlich (gespiegelt) ----------
@@ -130,6 +140,10 @@ export const FORMEN = {
       this._funkenB(p, Math.round(12 * st), { richtung: r, buendel: 0.4 });
       for (let i = 0; i < 3; i++) this._bogen(koerper(p), koerper(p), { leben: 0.12, breite: 0.26 });
       this.ton('blitz', { saat: 1 + Math.floor(zuf() * 9), gain: 0.5 }, p);
+    } else if (E.art === 'gift') {
+      // Gift: Gasstoß und Tropfen in Schlagrichtung, danach dampft der Körper (kein Brennen)
+      this._giftTreffer(p, r, 0.7 * st);
+      if (ziel?.folgen) this._giftDampf(ziel.folgen, 1.2 + 0.8 * st);
     } else {
       // Feuer: Funken in Schlagrichtung, zwei kleine Rußballen, der Mantel fängt Feuer. Kein Explosionsball, kein Aufleuchten
       this.blitzLicht(p.clone().addScaledVector(r, -0.4), E.licht, 2.5 * st, 12, 3);
@@ -144,6 +158,12 @@ export const FORMEN = {
   elementPrall(p, d = v3(0, 0, 1), st = 1) {
     const E = this.element, gegen = d.clone().negate();
     if (E.art === 'blitz') { for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.5, 0.5), zw(-0.3, 0.5), zw(-0.5, 0.5))), { leben: 0.14, breite: 0.3 * st }); this.blitzLicht(p, E.lichtFunke, 10 * st, 10, 3); this.ton('knistern', { dauer: 0.15, gain: 0.15 * st }, p); return; }
+    if (E.art === 'gift') {
+      for (let i = 0; i < 6 * st; i++) this._gas(p.clone(), { v: gegen.clone().add(v3(zw(-0.8, 0.8), zw(-0.2, 0.8), zw(-0.8, 0.8))).normalize().multiplyScalar(zw(1, 3)), leben: zw(0.6, 1.1), groesse: [0.08, 0.35], deck: 0.45, glut: 0.7, luft: 2.5, ein: 0.03 });
+      this.funkenRegen(p, Math.round(10 * st), { richtung: gegen, buendel: 0.4, v0: 1, v1: 4, schwer: 1.2, breite: 0.014 });
+      this.ton('blubb', { gain: 0.15 * st }, p);
+      return;
+    }
     this.funkenRegen(p, Math.round(28 * st), { richtung: gegen, buendel: 0.45, v0: 2, v1: 7, l0: 0.2, l1: 0.6, breite: 0.022, schwer: 0.5 });
     for (let i = 0; i < 4 * st; i++) this.ballen.setzen({ p: p.clone(), v: gegen.clone().add(v3(zw(-0.6, 0.6), zw(0, 0.8), zw(-0.6, 0.6))).multiplyScalar(zw(0.8, 2)), leben: zw(0.5, 1), groesse: [0.06, 0.28], deck: 0.8, farbe: E.rauchT, glut: 0.5, glutAb: 3, auftrieb: 0.3, luft: 2.2 });
     this.blitzLicht(p, E.lichtFunke, 4 * st, 10, 3);
@@ -163,6 +183,8 @@ export const FORMEN = {
       }, true);
       return flug;
     }
+    // Gift: Klumpen im flachen Bogen (gleiche Flugzeit), Nadeln bleiben Leuchtspur mit Dunstfaden
+    if (E.art === 'gift' && !nadel) { this._klumpen(a, b, tempo, { radius: 0.06 + 0.03 * st, bogen: 0.12, an: prall ? (q, dd) => this.funkenRegen(q, Math.round(10 * st), { richtung: dd.clone().negate(), buendel: 0.45, v0: 1, v1: 4, l1: 0.6, schwer: 1.2, breite: 0.014 }) : null }); return flug; }
     for (let i = 0; i < 2; i++) this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(tempo), leben: flug, farbe: E.leuchtspur, breite: (nadel ? 0.011 : 0.016) * st + 0.006, schwer: 0, luft: 0, streck: 0.05 });
     this.lauf(e => {
       const u = Math.min(1, e.t / flug), p = a.clone().lerp(b, u);
@@ -179,7 +201,7 @@ export const FORMEN = {
     const punktAuf = (a, rr) => { const x = m.x + Math.sin(richtung + a) * rr, z = m.z + Math.cos(richtung + a) * rr; return v3(x, this._bodenY(x, z, y0), z); };
     const zufA = () => (ring ? zw(-Math.PI, Math.PI) : zw(-halb, halb));
     let fr = null, letzt = 0;
-    if (E.art !== 'blitz' && ring) { fr = this._nimmFrei('ring'); if (fr) fr.gruppe.position.copy(m); }
+    if (E.art === 'feuer' && ring) { fr = this._nimmFrei('ring'); if (fr) fr.gruppe.position.copy(m); }
     if (E.art === 'blitz') this.ton('knistern', { dauer: dauer + 0.2, gain: 0.3 * st }, m);
     else this.ton('feuer', { dauer: dauer + 0.4, gain: 0.08 * st }, m);
     this.ton('druck', {}, m);
@@ -199,6 +221,9 @@ export const FORMEN = {
             this._strahl(p.clone().setY(p.y + zw(0.05, 0.3)), q.setY(q.y + zw(0.05, 0.3)), { breite: 0.7 * st, leben: 0.2, wild: 0.25, neu: [0, 0.07] });
             if (zuf() < 0.35) this._bogen(p.clone().setY(p.y + 0.1), p.clone().add(v3(0, zw(0.4, 0.8), 0)), { leben: 0.12, breite: 0.3 });
             if (k % 3 === 0) this._figur(p, 0.7, { dauer: 3, glut: 1.4, glutDauer: 0.6 });
+          } else if (E.art === 'gift') {
+            for (let j = 0; j < 3; j++) this._gas(p.clone().setY(p.y + zw(0.1, 0.35)), { v: dir.clone().multiplyScalar(zw(1.5, 3.5)).add(v3(zw(-0.3, 0.3), zw(0.05, 0.35), zw(-0.3, 0.3))), luft: 1.6, leben: zw(1.4, 2.4), groesse: [0.2, zw(0.55, 0.85) * st], deck: 0.42, glut: 0.5, ein: 0.05, boden: p.y });
+            if (k % 2 === 0) this.funkenRegen(p.clone().setY(p.y + 0.2), 4, { richtung: v3(dir.x, 1, dir.z).normalize(), buendel: 0.5, v0: 1.5, v1: 3.5, schwer: 1.3, boden: p.y, breite: 0.014 });
           } else {
             if (k % 2 === 0) this._flammeKurz(p, 0.22 * st, zw(0.5, 0.9) * st);
             this.funkenRegen(p.clone().setY(p.y + 0.2), 6, { richtung: v3(dir.x, 1, dir.z).normalize(), buendel: 0.5, v0: 2, v1: 5, schwer: 0.4, boden: p.y });
@@ -224,19 +249,24 @@ export const FORMEN = {
         if (zuf() < 0.85) this._strahl(A, ende, { held, breite: 0.75 * st * k + 0.1, leben: 0.06, wild: 0.22, neu: [0] });
         if (zuf() < 0.5) this._bogen(ende.clone(), ende.clone().add(v3(zw(-0.5, 0.5), zw(-0.2, 0.6), zw(-0.5, 0.5))), { leben: 0.1, breite: 0.25 });
         if (zuf() < 0.15) this.blitzLicht(ende, E.lichtFunke, 12 * st, 10, 3.5);   // Review 3.3: Violett sparsam, Boden nicht fluten
+      } else if (dt > 0 && E.art === 'gift') {
+        // Gift: Gasstrom mit Tropfen, ohne Hitzeflimmern
+        for (let i = 0; i < 2; i++) this._gas(A.clone().addScaledVector(d, zw(0.1, 0.4)), { v: d.clone().multiplyScalar(zw(11, 14)).add(v3(zw(-0.4, 0.4), zw(-0.2, 0.4), zw(-0.4, 0.4))), luft: 0.6, leben: L / 12 + 0.4, groesse: [0.06, 0.45 * st * k + 0.05], deck: 0.45, glut: 0.9, auftrieb: 0, ein: 0.03 });
+        if (zuf() < 0.6) this.funken.setzen({ p: A.clone(), v: d.clone().multiplyScalar(16), leben: L / 16, farbe: E.funken, breite: 0.012, schwer: 0.1, luft: 0 });
       } else if (dt > 0) {
         for (let i = 0; i < 3; i++) this.ballen.setzen({ p: A.clone().addScaledVector(d, zw(0.05, 0.3)), v: d.clone().multiplyScalar(zw(12, 15)).add(v3(zw(-0.5, 0.5), zw(-0.2, 0.6), zw(-0.5, 0.5))), leben: L / 13 + zw(0.1, 0.35), groesse: [0.05, zw(0.35, 0.55) * st], deck: 0.85, farbe: E.rauchT, glut: 1.6, glutAb: 1.4, auftrieb: 0.4, luft: 0.4, ein: 0.02 });
         for (let i = 0; i < 2; i++) this.funken.setzen({ p: A.clone(), v: d.clone().multiplyScalar(zw(14, 20)).add(v3(zw(-1, 1), zw(-0.5, 1), zw(-1, 1))), leben: L / 16, farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.018, schwer: 0.2, luft: 0.3 });
         this.hitze(3, ende, 1.2, 0.6 * k);
       }
       if (dt > 0 && Math.floor(t / 0.25) !== e.k && t < dauer && lauf_ >= 1) { e.k = Math.floor(t / 0.25); this._prallKlein(ende, d, 0.5); }
-      if (t > dauer + 0.16) { if (E.art !== 'blitz') this.hitze(3, v3(), 0, 0); return false; }
+      if (t > dauer + 0.16) { if (E.art === 'feuer') this.hitze(3, v3(), 0, 0); return false; }
     }, true);
   },
   _prallKlein(p, d, st) {
     const E = this.element, gegen = d.clone().negate();
     if (E.art === 'blitz') { this._bogen(p.clone(), p.clone().add(v3(zw(-0.4, 0.4), zw(-0.2, 0.4), zw(-0.4, 0.4))), { leben: 0.1, breite: 0.22 }); return; }
-    this.funkenRegen(p, Math.round(12 * st), { richtung: gegen, buendel: 0.45, v0: 2, v1: 6, l0: 0.2, l1: 0.5, breite: 0.02, schwer: 0.5 });
+    if (E.art === 'gift') for (let i = 0; i < 2; i++) this._gas(p.clone(), { v: gegen.clone().add(v3(zw(-0.6, 0.6), zw(0, 0.6), zw(-0.6, 0.6))).multiplyScalar(zw(0.6, 1.5)), leben: zw(0.6, 1), groesse: [0.06, 0.3], deck: 0.45, glut: 0.7, luft: 2, ein: 0.03 });
+    this.funkenRegen(p, Math.round(12 * st), { richtung: gegen, buendel: 0.45, v0: 2, v1: 6, l0: 0.2, l1: 0.5, breite: 0.02, schwer: E.art === 'gift' ? 1.2 : 0.5 });
   },
 
   // Zone am Boden: liegt dauer s, r m. heil: Altgold-Kontur außen um die Element-Kontur, goldene Funken (Heiler)
@@ -245,7 +275,8 @@ export const FORMEN = {
     if (kontur) this._warn('kreis', { m: b, r, vor: 0.05, wirkt: dauer, ab: 0.4 });
     if (heil) this._warn('kreis', { m: b, r: r + 0.12, vor: 0.05, wirkt: dauer, ab: 0.4, farbe: HEILER.kontur });
     const randFl = [];
-    if (E.art !== 'blitz') for (let i = 0, n = Math.max(3, Math.min(7, Math.round(r * 1.3))); i < n; i++) {
+    if (E.art === 'gift') this._wolke(b, { r, dauer, wind: 0, n0: 10, dicht: 0.7, kontur: false });   // Kontur kommt aus der Kit-Warnung oben
+    if (E.art === 'feuer') for (let i = 0, n = Math.max(3, Math.min(7, Math.round(r * 1.3))); i < n; i++) {
       const f = this._nimmFrei('flamme'); if (!f) break;
       const w = i / n * Math.PI * 2 + zw(-0.2, 0.2), x = b.x + Math.cos(w) * r, z = b.z + Math.sin(w) * r;
       f.gruppe.position.set(x, this._bodenY(x, z, b.y), z); f.U.kraft.value = 1.4; randFl.push(f);
@@ -255,7 +286,7 @@ export const FORMEN = {
     this.lauf((e, dt) => {
       const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - dauer) / 0.4));
       if (dt > 0 && E.art === 'blitz' && Math.floor(t / 0.16) !== e.b && k > 0.3) { e.b = Math.floor(t / 0.16); const p = amRand(), q = innen(); this._strahl(p, q, { breite: 0.4, leben: 0.12, wild: 0.3, neu: [0] }); if (e.b % 3 === 0) this._figur(q, zw(0.6, 1.0), { dauer: 2.5, glut: 1.1, glutDauer: 0.6 }); }
-      if (dt > 0 && E.art !== 'blitz') {
+      if (dt > 0 && E.art === 'feuer') {
         if (zuf() < 0.6 * k) this.funken.setzen({ p: amRand(), v: v3(zw(-0.2, 0.2), zw(1, 2.5), zw(-0.2, 0.2)), leben: zw(0.5, 1), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.016, schwer: -0.1, luft: 1 });
         if (zuf() < 0.2 * k) this.ballen.setzen({ p: amRand().add(v3(0, 0.2, 0)), v: v3(0, zw(0.4, 0.9), 0), leben: zw(0.8, 1.4), groesse: [0.1, 0.5], deck: 0.7, farbe: E.rauchT, glut: 0.6, glutAb: 2.5, auftrieb: 0.4, luft: 1.2 });
       }
@@ -280,12 +311,14 @@ export const FORMEN = {
     const E = this.element, fl = [], R = r, B = bogen;
     const lage = () => { const m = punkt(held), v = punkt(vor); return { m, w: Math.atan2(v.x - m.x, v.z - m.z) }; };
     const bogenPunkt = (L, a, y = 0) => v3(L.m.x + Math.sin(L.w + a) * R, L.m.y + y, L.m.z + Math.cos(L.w + a) * R);
-    if (E.art !== 'blitz') { for (let i = 0; i < 5; i++) { const f = this._nimmFrei('flamme'); if (!f) break; f.U.kraft.value = 1.8; fl.push(f); } this.ton('feuer', { dauer, gain: 0.06 }, punkt(held)); }
+    if (E.art === 'feuer') { for (let i = 0; i < 5; i++) { const f = this._nimmFrei('flamme'); if (!f) break; f.U.kraft.value = 1.8; fl.push(f); } this.ton('feuer', { dauer, gain: 0.06 }, punkt(held)); }
+    else if (E.art === 'gift') this.ton('zisch', { dauer, gain: 0.12 }, punkt(held));
     else this.ton('knistern', { dauer, gain: 0.2 }, punkt(held));
     this.lauf(e => {
       const t = e.t, k = glatt(t / 0.2) * (1 - glatt((t - dauer + 0.35) / 0.35)), L = lage();
       fl.forEach((f, i) => { f.gruppe.position.copy(bogenPunkt(L, (i / Math.max(1, fl.length - 1) - 0.5) * 2 * B)); f.form({ radius: 0.2, hoehe: (0.55 + 0.25 * Math.sin(t * 4 + i * 1.7)) * k + 0.01 }); });
-      if (E.art !== 'blitz' && zuf() < 0.5 * k) this.ballenH.setzen({ p: bogenPunkt(L, zw(-B, B), 0.7), v: v3(0, zw(0.5, 1.0), 0), leben: zw(0.8, 1.4), groesse: [0.1, 0.45], deck: 0.8, farbe: E.rauchT, glut: 0.5, glutAb: 2.5, auftrieb: 0.5, luft: 1.2 });
+      if (E.art === 'gift' && zuf() < 0.7 * k) this._gas(bogenPunkt(L, zw(-B, B), zw(0.1, 0.4)), { b: this.ballenH, v: v3(0, zw(0.5, 1.1), 0), leben: zw(0.9, 1.4), groesse: [0.15, 0.5], deck: 0.38, glut: 0.7, auftrieb: 0.2, luft: 1.4, ein: 0.06 });
+      if (E.art === 'feuer' && zuf() < 0.5 * k) this.ballenH.setzen({ p: bogenPunkt(L, zw(-B, B), 0.7), v: v3(0, zw(0.5, 1.0), 0), leben: zw(0.8, 1.4), groesse: [0.1, 0.45], deck: 0.8, farbe: E.rauchT, glut: 0.5, glutAb: 2.5, auftrieb: 0.5, luft: 1.2 });
       if (E.art === 'blitz' && Math.floor(t / 0.07) !== e.b && k > 0.2) { e.b = Math.floor(t / 0.07); const a1 = zw(-B, B), a2 = klemm(a1 + zw(-0.5, 0.5), -B, B); this.blitze.setzen(bogenPunkt(L, a1, zw(0.1, 1.6)), bogenPunkt(L, a2, zw(0.1, 1.6)), { leben: 0.09, breite: 0.45, wild: 0.35, neu: [0] }); }
       if (t > dauer || held?.weg) { fl.forEach(f => this.gib(f)); return false; }
     });
@@ -301,6 +334,7 @@ export const FORMEN = {
       const k = st * (0.6 + 1.0 * e.t / dauer), w = zuf() * 6.28, q = ziel.clone().add(v3(Math.cos(w) * 0.7, zw(-0.4, 0.5), Math.sin(w) * 0.7));
       for (let i = 0; i < 2; i++) this._hauch(ziel.clone().add(v3(zw(-0.05, 0.05), zw(-0.05, 0.05), zw(-0.05, 0.05))), k);
       if (E.art === 'blitz') { if (zuf() < 0.5 * k) this.blitze.setzen(q, ziel.clone(), { leben: 0.08, breite: 0.3, wild: 0.3, neu: [0] }); }
+      else if (E.art === 'gift' && !farbe) { if (zuf() < 0.6 * k) this._gas(q, { b: this.ballenH, v: v3(), ziel, sog: 10, leben: 0.6, groesse: [0.2, 0.05], deck: 0.5, glut: 0.8, auftrieb: 0, luft: 0.5, ein: 0.08 }); }
       else for (let i = 0; i < 3 * k; i++) this.funkenH.setzen({ p: q.clone(), v: v3(0, 0.2, 0), ziel, sog: 20, leben: 0.6, farbe: farbe ?? (zuf() < 0.4 ? E.glut : E.funken), breite: 0.018, schwer: 0, luft: 0.6, streck: 0.03 });
       if (farbe && E.art === 'blitz' && zuf() < 0.6) this.funkenH.setzen({ p: q.clone(), v: v3(0, 0.2, 0), ziel, sog: 20, leben: 0.6, farbe, breite: 0.016, schwer: 0, luft: 0.6 });
     });
@@ -311,6 +345,7 @@ export const FORMEN = {
     const E = this.element;
     this.funkenRegen(s, Math.round(26 * st), { h: true, richtung: d, buendel: 0.8, v0: 6, v1: 16, l0: 0.1, l1: 0.35, schwer: 0.2, breite: 0.018 });
     if (E.art === 'blitz') for (let i = 0; i < 2; i++) this._bogen(s.clone(), s.clone().addScaledVector(d, zw(0.3, 0.6)).add(v3(zw(-0.15, 0.15), zw(-0.15, 0.15), zw(-0.15, 0.15))), { leben: 0.08, breite: 0.3, held: true });
+    else if (E.art === 'gift') for (let i = 0; i < 4 * st; i++) this._gas(s.clone().addScaledVector(d, zw(0.15, 0.5)), { b: this.ballenH, v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.5, glut: 0.6, auftrieb: 0.1, luft: 2, ein: 0.03 });
     else for (let i = 0; i < 4 * st; i++) this.ballenH.setzen({ p: s.clone().addScaledVector(d, zw(0.15, 0.5)), v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.7, farbe: E.rauchT, glut: 0.4, glutAb: 4, auftrieb: 0.3, luft: 2 });
     for (let i = 0; i < 3; i++) this._hauch(s.clone().addScaledVector(d, 0.1), 1.2);
   },
@@ -325,7 +360,8 @@ export const FORMEN = {
       const w1 = Math.min(L, e.t * 90);
       for (let x = w0; x < w1; x += 0.35) {
         const p = a.clone().addScaledVector(d, x).add(v3(zw(-0.03, 0.03), zw(-0.03, 0.03), zw(-0.03, 0.03)));
-        this.ballen.setzen({ p, v: v3(zw(-0.1, 0.1), zw(0.1, 0.4), zw(-0.1, 0.1)), leben: zw(0.7, 1.3), groesse: [0.04, zw(0.16, 0.28) * st], deck: 0.8, farbe: E.rauchT, glut: 1.1, glutAb: 2.2, auftrieb: 0.3, luft: 1.4, ein: 0.02 });
+        if (E.art === 'gift') this._gas(p, { v: v3(zw(-0.2, 0.2), zw(0, 0.3), zw(-0.2, 0.2)), leben: zw(0.7, 1.2), groesse: [0.06, 0.3 * st], deck: 0.55, glut: 0.9, luft: 1.5, ein: 0.03 });
+        else this.ballen.setzen({ p, v: v3(zw(-0.1, 0.1), zw(0.1, 0.4), zw(-0.1, 0.1)), leben: zw(0.7, 1.3), groesse: [0.04, zw(0.16, 0.28) * st], deck: 0.8, farbe: E.rauchT, glut: 1.1, glutAb: 2.2, auftrieb: 0.3, luft: 1.4, ein: 0.02 });
         if (zuf() < 0.4) this.funken.setzen({ p, v: v3(zw(-0.5, 0.5), zw(0, 1), zw(-0.5, 0.5)), leben: zw(0.3, 0.6), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.014, schwer: 0.3, luft: 1 });
       }
       w0 = w1; if (w1 >= L) return false;

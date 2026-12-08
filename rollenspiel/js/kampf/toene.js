@@ -212,6 +212,24 @@ export const ZKLANG = {
     ton(ctx, z, t, { s, f0: 260, f1: 38, fz: 0.2, att: 0.01, rel: 0.22, gain: 0.35, verzerr: true, drive: 0.5 });
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.2, f0: 3000, f1: 300, att: 0.005, rel: 0.2, gain: 0.25 });
   },
+  blubb(ctx, z, t, s, o = {}) { // Gift platzt: nasser Schmatz (tief, kurz) und kurzes Zischen
+    const g = o.gain ?? 0.3;
+    ton(ctx, z, t, { s, f0: 140, f1: 420, fz: 0.05, att: 0.003, rel: 0.09, gain: g * 0.7, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 2, f0: 1400, f1: 300, att: 0.004, rel: 0.18, gain: g, pan: o.pan });
+    rausch(ctx, z, t + 0.04 / s, { s, typ: 'highpass', q: 0.6, f0: 3500, f1: 6000, att: 0.02, rel: 0.25, gain: g * 0.35, pan: o.pan });
+  },
+  brodeln(ctx, z, t, s, o = {}) { // Gift lädt: Blasen steigen und platzen immer schneller, darunter Zischen
+    const d = o.dauer ?? 1.2, g = o.gain ?? 0.2, n = Math.round(d * 16);
+    for (let i = 0; i < n; i++) {
+      const h = Math.sin(i * 57.3 + (o.saat ?? 3) * 7.7) * 43758.5, r = h - Math.floor(h), u = Math.pow(i / n, 0.75);
+      // Blase: tiefer, sehr kurzer Schmatz unter 500 Hz (kein Ton, der stehen bleibt) und ein Spritzer Rauschen beim Platzen
+      const tt = t + u * d / s, f = 100 + 140 * r + 60 * u;
+      ton(ctx, z, tt, { s, f0: f, f1: f * 1.5, fz: 0.03, att: 0.004, rel: 0.035, gain: g * (0.5 + 0.5 * u) * (0.6 + 0.4 * r), pan: (r - 0.5) * 0.6 });
+      rausch(ctx, z, tt + 0.015 / s, { s, typ: 'bandpass', q: 2.5, f0: 900 + 900 * r, att: 0.002, rel: 0.035, gain: g * (0.15 + 0.3 * u), pan: (r - 0.5) * 0.6 });
+    }
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 0.9, f0: 2200, f1: 4800, att: d * 0.8, rel: 0.2, gain: g * 0.35, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.7, f0: 140, f1: 320, att: d * 0.7, rel: 0.3, gain: g * 0.6, rate: 0.5 });
+  },
   oeffnen(ctx, z, t, s) { // Schlund reißt auf: tiefer Schlag, hoher Riss
     ton(ctx, z, t, { s, f0: 62, f1: 40, fz: 0.4, att: 0.01, rel: 0.7, gain: 0.45 });
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.5, f0: 6000, f1: 900, att: 0.004, rel: 0.35, gain: 0.3 });

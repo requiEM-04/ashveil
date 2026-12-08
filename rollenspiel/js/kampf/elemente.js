@@ -83,6 +83,63 @@ export const ELEMENTE = {
       f: { form: 'rueckschlag', weite: 32, r: 7, schaden: 50, nach: [0.18, 0.4], nachSchaden: 10, betaeubung: 2 },
     },
   },
+  // Pesthauch: Gift und Gas. Trifft schwach, aber jeder Treffer legt Stapel an (bis 5), die in Welt-Zeit ticken; ab 3 Stapeln
+  // ist der Gegner geschwächt. Gas liegt schwer am Boden, treibt langsam mit dem Wind und vergiftet, wer drinsteht.
+  // Farben aus der Element-Ansicht (Effekte-Paket „Pesthauch“); Zahlen auf das Spiel gesenkt wie bei Feuer und Blitz.
+  pesthauch: {
+    name: 'Pesthauch',
+    spielbar: false,   // Bild fertig, Mechanik in waffen.js folgt: bis dahin nicht würfeln (heldenwahl.js), Flag dann löschen
+    palette: ['#000000', '#0c1203', '#4a6a0c', '#c8e34a'],
+    paletteKoerper: ['#000000', '#101804', '#5a7e10', '#d4ee5a'],
+    paletteMarke: ['#0c1203', '#5a8a10', '#b4dc3a', '#f2ffc0'],
+    rauch: '#141c05', rauchTief: '#0c1203',
+    rauchT: [0.03, 0.045, 0.007],
+    rauchGlut: [0.22, 0.34, 0.02],
+    gas: { farbe: [0.07, 0.1, 0.012], deck: 0.5, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
+    funken: [1.6, 2.6, 0.25], glut: [0.7, 1.3, 0.08], funkenB: 0.018, ausbruchFunken: [1.8, 2.8, 0.3],   // Tropfen und Fäden
+    leuchtspur: [1.8, 2.8, 0.4],
+    linie: [1.4, 2.4, 0.2],
+    licht: '#8ac414', lichtHell: '#b4e03a', lichtFunke: '#b4e03a', lichtBlitz: '#9ad020', lichtBlitzMitte: '#c8f060', lichtGrund: '#a8d838',
+    kante: '#7aa810', kanteHell: '#c8f04a',
+    puppeGlut: '#a8d838',
+    fleck: '#5a7e10', fleckRing: '#7aa810',                            // Giftlache am Boden
+    fleckHeiss: [0.45, 0.75, 0.05], fleckWeiss: [0.8, 1.0, 0.35],
+    fleckRuss: [0.01, 0.013, 0.004], fleckRand: [0.035, 0.045, 0.012], fleckAsche: [0.16, 0.2, 0.05],
+    schweif: '#5a8010', bildrand: '#0e1804',
+    blitzKern: [1.6, 2.4, 0.3], blitzHuelle: '#0e1404', blitzMitte: '#c8f060',
+    koerperGlut: [0.45, 0.8, 0.05], verkohlen: 0.5,                     // Vergiftete dunkeln nach (faulen), keine Kruste
+    stapel: { voll: [1.45, 2.35, 0.22], leer: [0.05, 0.06, 0.04] },      // Stapel-Striche über dem Kopf
+    einfrieren: {
+      akzent: '#8ac414', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#8ac414', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 1.15, ersatz: { feuer: 'zisch' } },
+    art: 'gift',
+    // Zustand Gift (Mechanik in waffen.js, alles in Welt-Zeit): jeder Treffer +stapel (bis stapelMax). Je Stapel proStapel Schaden
+    // je Sekunde (Tick alle tick s). Ohne neuen Stapel bleibt alles dauer s, danach fällt je Sekunde einer weg.
+    // Ab schwaechung.ab Stapeln macht der Gegner schwaechung.schaden weniger Schaden. Stirbt er mit mindestens platzen.ab
+    // Stapeln, platzt er zu einer kleinen Wolke (r m, dauer s, stapelJeS je Sekunde für jeden darin).
+    // Rechnung: 5 Stapel = 10 Schaden/s; Links tippen hält etwa 18/s (Feuer etwa 20/s mit Fläche und Brand).
+    zustand: { art: 'gift', stapelMax: 5, proStapel: 2, tick: 0.5, dauer: 6, schwaechung: { ab: 3, schaden: 0.2 }, platzen: { ab: 3, r: 2.5, dauer: 4, stapelJeS: 1 } },
+    zauber: {
+      // Links tippen: Giftspritzer, Geschoss im leichten Bogen, +1 Stapel
+      kurz: { form: 'spritzer', tempo: 28, schaden: 4, stapel: 1, weite: 24, abkling: 0.5 },
+      // Links halten: Gasbombe, wächst in der Hand (2 s), fliegt im Bogen, platzt zu einer Wolke, die mit dem Wind treibt
+      lang: { form: 'gasbombe', tempo: 16, weite: 22, schaden: [4, 12], stapel: 1, wolke: { r: [2.5, 4], dauer: [4, 7], wind: 0.35, stapelJeS: 1 } },
+      // Q Seuche: trifft ein Ziel (+stapel), dann springen seine Stapel als Schwaden auf bis zu ziele − 1 Nachbarn in sprung m
+      // (weitergabe = Anteil der Stapel, mindestens 1)
+      q: { form: 'seuche', schaden: 6, stapel: 2, ziele: 3, sprung: 5.5, weitergabe: 1.0, weite: 26, abkling: 14 },
+      // E Faulnebel: Nebel quillt r m um den Helden (dauer s), +stapel beim Ausbruch, darin stapelJeS je Sekunde;
+      // Gegner im Nebel verlieren den Helden blind s aus den Augen
+      e: { form: 'faulnebel', r: 4.5, dauer: 4, stapel: 2, stapelJeS: 1, blind: 2, abkling: 16 },
+      // R (Magier-Strahl aus klassen.js): jeder Strahl-Treffer +stapel
+      r: { form: 'giftstrahl', stapel: 1 },
+      // F Pestwolke: Wolke r m rollt über den Zielpunkt, alle darin sofort auf stapel (= voll), schaden beim Ausbruch,
+      // Wolke bleibt dauer s, treibt mit wind m/s, stapelJeS je Sekunde
+      f: { form: 'pestwolke', weite: 32, r: 7, dauer: 7, stapel: 5, schaden: 25, wind: 0.25, stapelJeS: 1 },
+    },
+  },
 };
 
 // ---------- Spiel: gerade aktives Element ----------

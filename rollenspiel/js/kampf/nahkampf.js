@@ -1,15 +1,15 @@
 // Nahkampf-Einschläge (Effekte-Paket 08.12., Colini: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
 // und sahen zu skizzenhaft aus). Wird in Zauberbild eingehängt (siehe EINBAU.md, Teil „Nahkampf-Treffer“):
-//   import { NAHKAMPF } from './nahkampf.js?v=n0.29';  Object.assign(Zauberbild.prototype, NAHKAMPF);
+//   import { NAHKAMPF } from './nahkampf.js?v=n0.30';  Object.assign(Zauberbild.prototype, NAHKAMPF);
 //   im Konstruktor vor dem Vorab-Bauen: this._nahPools(szene);   in bild(dt): this._nahSchritt(welt, kam);
 // Öffentlich (in spiegel.js ZAUBERBILD eintragen): bodenSchlag, luftSchlag, trefferStoff. Sie rufen keine anderen
 // öffentlichen Methoden auf, nur Werkzeuge (funkenRegen, rauchWolke, staubRing, blitzLicht, ton, wackeln) und _Helfer.
 // Regeln: Bodenbild nur auf echtem Boden (Strahl nach unten). In der Luft: Luftstoß an der Waffe, kein Bodenbild.
 // Statt flacher Farb-Plättchen (effekte.splitter): echte Steinsplitter, Risse im Boden, Krumen, Staub in Bodenfarbe.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.29';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.29';
-import { UMGEBUNG } from './feuer.js?v=n0.29';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.30';
+import { Fels, Risse, erdeFarben } from './erde.js?v=n0.30';
+import { UMGEBUNG } from './feuer.js?v=n0.30';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -73,7 +73,12 @@ export const NAHKAMPF = {
     for (let i = 0; i < 2; i++) this.ballen.setzen({ p: m.clone().add(v3(zw(-0.3, 0.3), 0.2, zw(-0.3, 0.3))), v: v3(zw(-0.3, 0.3), zw(0.5, 1.0), zw(-0.3, 0.3)), leben: zw(1.4, 2.2), groesse: [0.3, zw(0.9, 1.3)], deck: 0.42, farbe: bodenStaub(), auftrieb: 0.1, luft: 2.4, warte: 0.05, boden: m.y });
     // Element klein: Feuer = Glutfunken springen aus den Rissen, ein paar Rußfetzen (kein Leuchtring); Blitz = Figur und Bögen
     if (E.art === 'blitz') { this._figur(m, r * 0.7, { glut: 1.4, glutDauer: 0.8 }); this._bodenBoegen(m, 5, r * 0.5, r, { breite: 0.5, leben: 0.25 }); this.ton('blitz', { saat: 4 }, m); }
-    else {
+    else if (E.art === 'gift') {
+      // Gift: flacher Gasring rollt aus dem Schlag, Tropfen spritzen (gift.js)
+      this._gasStoss(m, Math.round(10 + 6 * st), 2 + r, { l0: 1, l1: 1.8, g: 0.6 });
+      this.funkenRegen(m.clone().setY(m.y + 0.1), Math.round(24 * st), { unten: 0.2, v0: 2, v1: 6, l1: 0.8, schwer: 1.3, breite: 0.016, glutAnteil: 0.3, boden: m.y });
+      this.ton('blubb', { gain: 0.25 * st }, m);
+    } else {
       this.funkenRegen(m.clone().setY(m.y + 0.1), Math.round(34 * st), { unten: 0.2, v0: 3, v1: 8, l1: 0.9, schwer: 0.8, breite: 0.022, glutAnteil: 0.5, boden: m.y });
       for (let k = 0; k < 5; k++) this.bei(zw(0.05, 0.4), () => { const w = zuf() * 6.28, rr = zw(0.3, r * 0.6); this.funkenRegen(v3(m.x + Math.cos(w) * rr, m.y + 0.04, m.z + Math.sin(w) * rr), 4, { unten: 0.5, v0: 1, v1: 3, l1: 0.6, breite: 0.016, glutAnteil: 0.8, boden: m.y }); });
       this.rauchWolke(m.clone().setY(m.y + 0.3), 3, { g: 0.6, deck: 0.55, l0: 0.8, l1: 1.3, hoch: 0.5, boden: m.y });
@@ -91,8 +96,8 @@ export const NAHKAMPF = {
       this.ballen.setzen({ p: p.clone().addScaledVector(q, 0.12), v: q.multiplyScalar(zw(6, 8.5) * st).addScaledVector(d, 1.5), leben: zw(0.22, 0.36), groesse: [0.05, zw(0.16, 0.26) * st], deck: 0.55, farbe: feuer ? E.rauchT : bodenStaub(), glut: feuer ? 0.35 : 0, glutAb: 6, luft: 7, auftrieb: 0, ein: 0.01 });
     }
     if (E.art === 'blitz') for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.8, 0.8), zw(-0.6, 0.6), zw(-0.8, 0.8))), { leben: 0.12, breite: 0.4 });
-    else this.funkenRegen(p, Math.round(36 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 9, l0: 0.3, l1: 0.9, schwer: 0.6, breite: 0.026 });
-    this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0));
+    else this.funkenRegen(p, Math.round(36 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 9, l0: 0.3, l1: 0.9, schwer: E.art === 'gift' ? 1.2 : 0.6, breite: 0.026 });
+    if (E.art !== 'gift') { this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0)); }
     this.blitzLicht(p, E.lichtHell, 8 * st, 10, 5);
     this.nachbild?.stoss(0.15 * st);
     this.ton('druck', {}, p); this.ton('wusch', { schwer: 0.8, dauer: 0.3 }, p);

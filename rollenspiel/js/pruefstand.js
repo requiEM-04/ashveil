@@ -6,7 +6,7 @@ export class Pruefstand {
     this.zeiten = [];
     this.summe = 0; this.n = 0; this.letzte = 0;
     this.fps = 0; this.ms95 = 0;
-    // Prüf-Anzeigen (Messwerte und Tastenliste) sind fürs Entwickeln: ab n0.29 erst mit F3 an, dann gemerkt
+    // Prüf-Anzeigen (Messwerte und Tastenliste) sind fürs Entwickeln: ab n0.30 erst mit F3 an, dann gemerkt
     let an = false;
     try { an = localStorage.getItem('ashveil.messwerte') === 'an'; } catch (e) { /* ohne Speicher */ }
     this.el.hidden = !an;
