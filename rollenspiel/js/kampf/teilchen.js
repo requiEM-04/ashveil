@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.17';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.18';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -15,7 +15,7 @@ function puffer(g, name, daten, n, mindest) {
   a.array.set(daten); a.needsUpdate = true;
 }
 
-const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, dot, atan, select } = T.TSL;
+const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor } = T.TSL;
 
 // ---------- Zufall mit Saat (gleiche Bilder bei jedem Lauf) ----------
 let SAAT = 1;
@@ -47,6 +47,8 @@ export const BALLEN_GLUT = uniform(new T.Color(0.38, 0.03, 0.025));
 const LINF = (r, g, b) => uniform(new T.Color().setRGB(r, g, b));
 export const FLECK_HEISS = LINF(1.0, 0.3, 0.06), FLECK_WEISS = LINF(1.0, 0.66, 0.34);
 export const FLECK_RUSS = LINF(0.011, 0.009, 0.008), FLECK_RAND = LINF(0.085, 0.055, 0.032), FLECK_ASCHE = LINF(0.3, 0.29, 0.27);
+// E1: verkohltes Laub im Brandfleck (0 = aus, 1 = an; nur Feuer), Größe der Laub-Zellen in Fleck-Einheiten
+export const FLECK_LAUB = uniform(0), FLECK_LAUB_ZELLEN = uniform(7);
 export class Funken {
   // o.deck / o.hell (Uniforms): eigener Deck-Wert und Helligkeit, z. B. Erdkrumen und Strohfasern (immer deckend, gedämpft)
   constructor(szene, n = 900, o = {}) {
@@ -195,20 +197,34 @@ export class Flecken {
         const scheibe = float(1).sub(smoothstep(0.35, 0.95, rr));
         const band = smoothstep(U.innen.sub(0.25), U.innen, rr).mul(float(1).sub(smoothstep(0.92, 1.0, rr)));
         const form = mix(scheibe, band, U.ring);
-        const a = clamp(form.mul(1.25), 0, 1).mul(U.deck).mul(mix(0.75, 1.0, n2));
+        const a0 = clamp(form.mul(1.25), 0, 1).mul(U.deck).mul(mix(0.75, 1.0, n2));
         // Ruß in der Mitte, versengter brauner Rand, helle Ascheflocken
         const aussen = smoothstep(0.35, 0.92, rr);
         const ruß = mix(vec3(FLECK_RUSS), vec3(FLECK_RAND), clamp(aussen.mul(0.8).add(n2.mul(0.25)), 0, 1));
         const flocke = smoothstep(0.74, 0.9, texture3D(TEX, vec3(p.mul(3.1).add(U.saat), 0.7)).b).mul(float(1).sub(aussen)).mul(0.55);
-        const grund = mix(ruß, vec3(FLECK_ASCHE), flocke);
+        let grund = mix(ruß, vec3(FLECK_ASCHE), flocke);
+        // E1: verkohlte Blätter, vor allem im äußeren Teil; ein Teil des Blattrands glüht nach und kühlt mit der Glut ab
+        const zp = p.mul(FLECK_LAUB_ZELLEN).add(U.saat.mul(7.3)), zelle = floor(zp);
+        const h1 = fract(sin(dot(zelle, vec2(127.1, 311.7))).mul(43758.55)), h2 = fract(sin(dot(zelle, vec2(269.5, 183.3))).mul(43758.55)), h3 = fract(sin(dot(zelle, vec2(419.2, 371.9))).mul(43758.55));
+        const lp = fract(zp).sub(0.5).sub(vec2(h2.sub(0.5).mul(0.3), h3.sub(0.5).mul(0.3))), wi = h1.mul(6.283);
+        const lx = lp.x.mul(cos(wi)).add(lp.y.mul(sin(wi))), ly = lp.y.mul(cos(wi)).sub(lp.x.mul(sin(wi)));
+        const L = mix(0.26, 0.42, h2), lu = lx.div(L);
+        const bd = abs(ly.add(lu.mul(lu).mul(0.05))).sub(L.mul(0.36).mul(max(float(1).sub(lu.mul(lu)), 0)));
+        const da = h3.greaterThan(0.5).select(float(1), float(0)).mul(smoothstep(0.25, 0.6, rr)).mul(float(1).sub(smoothstep(0.86, 1.0, rr))).mul(FLECK_LAUB).mul(float(1).sub(U.ring));
+        const blatt = float(1).sub(smoothstep(-0.008, 0.008, bd)).mul(da);
+        const ader = float(1).sub(smoothstep(0.0, 0.012, abs(ly))).mul(blatt).mul(float(1).sub(smoothstep(0.6, 1.0, abs(lu))));
+        const blattRand = float(1).sub(smoothstep(0.0, 0.022, abs(bd))).mul(da).mul(smoothstep(1.05, 0.7, abs(lu))).mul(smoothstep(-0.1, 0.5, lu.mul(h1.greaterThan(0.5).select(float(1), float(-1)))));
+        grund = mix(grund, mix(vec3(0.02, 0.014, 0.01), vec3(0.06, 0.035, 0.018), ader), blatt.mul(0.92));
         // Glut in feinen Rissen (zwei Maßstäbe), flackert und kühlt vom Rand her ab
         const v1 = texture3D(TEX, vec3(p.mul(1.25).add(U.saat), 0.55)).r, v2 = texture3D(TEX, vec3(p.mul(2.7).add(U.saat.mul(1.3)), 0.15)).g;
         const riss = max(pow(float(1).sub(abs(v1.sub(0.5)).mul(2)), 14.0), pow(float(1).sub(abs(v2.sub(0.5)).mul(2)), 20.0).mul(0.7));
         const fl = texture3D(TEX, vec3(p.mul(1.6).add(U.saat), U.zeit.mul(0.15))).a;
-        const hitze = riss.mul(U.glut).mul(form).mul(float(0.55).add(fl.mul(0.9))).mul(float(1).sub(aussen.mul(0.55))).add(band.mul(U.ring).mul(U.glut).mul(0.35));
+        const hitze = riss.mul(U.glut).mul(form).mul(float(0.55).add(fl.mul(0.9))).mul(float(1).sub(aussen.mul(0.55))).add(band.mul(U.ring).mul(U.glut).mul(0.35))
+          .add(blattRand.mul(min(U.glut.mul(0.6), 0.6)).mul(float(0.4).add(fl.mul(0.9))));
         // Farbe nach Temperatur: kühl karmesin, heiß rotorange, ganz heiß gelblich
         const hc = mix(mix(vec3(U.farbeG), vec3(FLECK_HEISS), smoothstep(0.6, 1.6, hitze)), vec3(FLECK_WEISS), smoothstep(1.9, 3.0, hitze));
         const g = hc.mul(hitze).mul(3.2);
+        const a = max(a0, blatt.mul(U.deck).mul(0.9));
         return vec4(grund.mul(a).add(g), a);
       })();
       const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), m);

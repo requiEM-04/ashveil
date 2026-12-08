@@ -4,7 +4,7 @@
 // Auf „leicht“ ohne Nachbearbeitung: dann nur Frost als Farbfilter auf dem Bild (kein Leuchten, kein Flimmern).
 import * as T from 'drei';
 import { bloom } from '../../../vendor/gpu/bloom.js?v=r187';
-import { rauschTextur } from './feuer.js?v=n0.17';
+import { rauschTextur } from './feuer.js?v=n0.18';
 
 const TSL = T.TSL;
 const _p = new T.Vector3();
