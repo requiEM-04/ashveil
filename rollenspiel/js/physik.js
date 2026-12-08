@@ -33,7 +33,7 @@ export const GRUPPE_GEGNER = (0x0002 << 16) | 0xffff;
 export const OHNE_GEGNER = (0xffff << 16) | (0xffff & ~0x0002);
 
 // Die Kapsel des Helden. Füße auf der Höhe von p.y; die Physik bewegt nur, gerechnet wird in steuerung.js.
-const STEIG_MAX = 46 * Math.PI / 180;   // steilster begehbarer Hang
+export const STEIG_MAX = 46 * Math.PI / 180;   // steilster begehbarer Hang
 
 export class Kapsel {
   constructor(welt, p, { radius = 0.28, hoehe = 1.8, gruppen = null } = {}) {
@@ -100,13 +100,28 @@ export class Kapsel {
     this.amBoden = this.cc.computedGrounded() || gestiegen;
     // Wände, an die die Figur stößt (waagrechte Normalen, zeigen von der Wand zur Figur)
     this.waende = [];
+    this.steil = null;    // zu steiler Hang, an den die Kapsel stößt (waagrechte Richtung bergab)
     for (let i = 0; i < this.cc.numComputedCollisions(); i++) {
       const c = this.cc.computedCollision(i);
       if (!c) continue;
       const n = c.normal1;
       if (Math.abs(n.y) < 0.7) { const l = Math.hypot(n.x, n.z); if (l > 0.01) this.waende.push({ x: n.x / l, z: n.z / l }); }
+      // Steil nur, wenn die Fläche selbst steil ist: Kanten (Stufen, Kistenränder) liefern schräge Kontaktnormalen, ihre Flächen aber nicht
+      if (n.y > 0.17 && n.y < Math.cos(STEIG_MAX)) {
+        const q = this.koerper.translation();
+        const h = this.welt.castRayAndGetNormal(new R.Ray({ x: q.x, y: q.y - this.halb, z: q.z }, { x: -n.x, y: -n.y, z: -n.z }), this.radius + 0.15, true, undefined, OHNE_GEGNER, this.collider);
+        if (h && h.normal.y > 0.17 && h.normal.y < Math.cos(STEIG_MAX)) { const l = Math.hypot(n.x, n.z); this.steil = { x: n.x / l, z: n.z / l }; }
+      }
     }
     return mm;
+  }
+
+  // Boden unter der Kapsel: Strahl aus der unteren Kugel senkrecht nach unten. Gibt Abstand und Normale (für steile Hänge).
+  untergrund() {
+    const p = this.koerper.translation();
+    const h = this.welt.castRayAndGetNormal(new R.Ray({ x: p.x, y: p.y - this.halb, z: p.z }, { x: 0, y: -1, z: 0 }), this.radius * 2.8, true, undefined, OHNE_GEGNER, this.collider);
+    if (!h) return null;
+    return { t: h.timeOfImpact ?? h.time_of_impact ?? h.toi, n: h.normal };
   }
 
   // Eigenes Stufensteigen über Formabtastung (das eingebaute Autostep greift bei hoher Bildrate nicht zuverlässig)

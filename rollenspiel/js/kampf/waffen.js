@@ -2,7 +2,7 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.6';
+import { R } from '../physik.js?v=n0.7';
 import * as klang from '../../../js/klang.js?v=2.13.1';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -419,6 +419,8 @@ export class Waffen {
   zauber(dt, w, links, rechts, gedrueckt, losgelassen, e) {
     const h = this.held, gz = this.gezeichnet;
     const hand = () => h.punkt('Middle1R') || this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4);
+    // Ladekugel vor der Hand (in Blickrichtung), damit man sie von hinten sieht
+    const vorHand = () => hand().add(V(Math.sin(this.steuerung.blick) * 0.3, 0.12, Math.cos(this.steuerung.blick) * 0.3));
     const z = this.zauberNun;
     // Fähigkeiten (nur ohne laufenden Zauber)
     if (!z && e) {
@@ -433,8 +435,8 @@ export class Waffen {
       z.t += dt;
       if (z.art === 'lang' && z.phase === 'laden') {
         this.ladung = Math.min(1, this.ladung + dt / 1.2);
-        const p = hand().add(V(0, 0.08, 0));
-        z.kugel.gr = 0.25 + this.ladung * 0.5 + Math.sin(z.t * 22) * 0.03;
+        const p = vorHand();
+        z.kugel.gr = 0.3 + this.ladung * 0.6 + Math.sin(z.t * 22) * 0.03;
         z.kugel.p.copy(p);
         if (Math.random() < dt * 16) gz.flamme(p.clone().add(V((Math.random() - 0.5) * 0.25, -0.15, (Math.random() - 0.5) * 0.25)), { hoehe: 0.35 + this.ladung * 0.45, dauer: 0.45 });
         if (Math.random() < dt * 30 * this.ladung) this.effekte.funken(p, '#ffb15a', 1, 1.5, 0.35);
@@ -447,18 +449,18 @@ export class Waffen {
         }
         return;
       }
-      if (z.art === 'lang' && z.kugel) z.kugel.p.copy(hand().add(V(0, 0.08, 0)));
+      if (z.art === 'lang' && z.kugel) z.kugel.p.copy(vorHand());
       if (!z.fertig && z.t >= z.frei) {
         z.fertig = true;
         const p = hand(), ziel = this.zielpunkt();
         const r = ziel.punkt.clone().sub(p).normalize();
         const lock = this.zielFuer(ziel);
-        if (z.art === 'kurz') this.feuerkugel(p, r, { tempo: 36, groesse: 0.42, radius: 1.8, schaden: 22, splash: 12, treff: 0.24, lock });
+        if (z.art === 'kurz') this.feuerkugel(p, r, { tempo: 36, groesse: 0.42, radius: 1.8, schaden: 22, splash: 12, treff: 0.24, lock, ziel: ziel.punkt, schwere: 7 });
         else if (z.art === 'lang') {
           if (z.kugel) { z.kugel.weg = true; z.kugel = null; }
           const l = z.ladung;
           this.feuerkugel(p, r, { tempo: 26, groesse: 0.6 + l * 0.7, radius: 3 + l * 3.5, schaden: Math.round(30 + 55 * l), splash: Math.round(24 + 46 * l),
-            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: 2.4 + l * 1.2 });
+            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: 2.4 + l * 1.2, ziel: ziel.punkt, schwere: 9 });
         } else if (z.art === 'kette') this.irrlichtKette(p, ziel, lock);
         else if (z.art === 'glut') this.glutring();
         else if (z.art === 'schlund') this.schlundOeffnen(ziel);
@@ -478,7 +480,7 @@ export class Waffen {
       h.spiele('Zauber_Lang_Start', { voll: true, ein: 0.06, aus: 0.15 });
       h.halte('Zauber_Lang_Halten', { schleife: true, voll: true, ein: 0.1 });
       this.ladung = 0;
-      this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: gz.scheibe(hand(), { groesse: 0.3, dauer: Infinity, art: 'feuer', hitze: 1 }) };
+      this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: gz.scheibe(vorHand(), { groesse: 0.3, dauer: Infinity, art: 'feuer', hitze: 1 }) };
       klang.laden();
       this.druck = null;
     } else if (losgelassen && this.druck < HALTEN) {
@@ -529,6 +531,12 @@ export class Waffen {
   feuerkugel(p, r, o) {
     const gz = this.gezeichnet;
     const g = { ...o, p: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
+    // Bogen: Abwurf etwas höher, so dass die Kugel trotz Schwere genau am Fadenkreuz ankommt (bis 45 m; weiter fällt sie ab)
+    if (o.schwere && o.ziel) {
+      const d = o.ziel.clone().sub(p), l = d.length(), t = Math.min(l, 45) / o.tempo;
+      g.v.copy(d).normalize().multiplyScalar(o.tempo);
+      g.v.y += 0.5 * o.schwere * t;
+    }
     g.kern = gz.scheibe(p, { groesse: o.groesse * 1.5, dauer: Infinity, art: 'feuer', hitze: 1, folgen: () => g.p });
     this.geschosse.push(g);
     gz.scheibe(p, { groesse: o.gross ? 1.1 : 0.6, dauer: 0.16, art: 'feuer', wachsen: 1.6 });
@@ -558,6 +566,7 @@ export class Waffen {
         const wkl = ist.angleTo(soll), max = (g.gross ? 1.6 : 2.4) * dt;
         if (wkl > 1e-4 && wkl < 1.3) { const q = new T.Quaternion().setFromUnitVectors(ist, soll); q.slerp(new T.Quaternion(), 1 - Math.min(1, max / wkl)); g.v.applyQuaternion(q); }
       }
+      if (g.schwere) g.v.y -= g.schwere * dt;
       const schritt = g.v.length() * dt, r = g.v.clone().normalize();
       const hit = this.formStrahl(g.p, r, schritt + 0.05, g.treff || 0.2);
       if (hit) {
@@ -569,10 +578,12 @@ export class Waffen {
       // Spur: kleine Feuerballen, die zurückbleiben und vergehen; beim Feuerball auch Flammenzungen
       g.spur -= dt;
       if (g.spur <= 0 && !g.weg) {
-        g.spur = 1 / 45;
-        gz.scheibe(g.p.clone().add(V((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1)),
-          { groesse: g.groesse * (0.9 + Math.random() * 0.4), dauer: g.gross ? 0.3 : 0.2, art: 'feuer', hitze: 0.55, wachsen: 0.35, v: V(0, 0.6, 0), bremsen: 1 });
-        if (g.gross && Math.random() < 0.35) gz.scheibe(g.p, { groesse: g.groesse * 1.1, dauer: 0.7, art: 'rauch', hitze: 0, wachsen: 1.5, v: V(0, 0.8, 0), bremsen: 1.5, auftrieb: 0.6, warte: 0.12 });
+        g.spur = 1 / 60;
+        // Schweif: Feuerballen, die zurückbleiben, kleiner werden und von Gelb über Orange zu Karmesin abkühlen
+        gz.scheibe(g.p.clone().add(V((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12)),
+          { groesse: g.groesse * (1.1 + Math.random() * 0.4), dauer: g.gross ? 0.38 : 0.24, art: 'feuer', hitze: 0.75, wachsen: 0.25, v: V(0, 0.5, 0), bremsen: 1 });
+        if (g.gross && Math.random() < 0.5) gz.flamme(g.p.clone().setY(g.p.y - g.groesse * 0.4), { hoehe: g.groesse * 1.6, dauer: 0.3, ein: 0.1, aus: 0.5 });
+        if (Math.random() < 0.6) this.effekte.funken(g.p, '#ffcf7a', 1, 1.5, 0.4);
       }
       if (g.weg) g.kern.weg = true;
     }
@@ -588,7 +599,9 @@ export class Waffen {
   explosion(p, g, info, r) {
     const rad = g.radius, gz = this.gezeichnet, gross = !!g.gross;
     // Gezeichneter Ausbruch: heller Kern, Feuerballen nach außen, Ring am Boden, Flammen, Rauch
-    gz.scheibe(p, { groesse: rad * (gross ? 1.05 : 0.85), dauer: gross ? 0.42 : 0.26, art: 'feuer', wachsen: 1.45, hitze: 1 });
+    gz.scheibe(p, { groesse: rad * 0.5, dauer: 0.12, art: 'feuer', wachsen: 1.6, hitze: 1.5 });   // weißer Blitz im Kern
+    gz.scheibe(p, { groesse: rad * (gross ? 1.05 : 0.85), dauer: gross ? 0.55 : 0.3, art: 'feuer', wachsen: 1.45, hitze: 1 });
+    this.effekte.blitz(p, '#fff1d0', rad * 1.6, gross ? 0.22 : 0.14);
     for (let i = 0; i < (gross ? 10 : 5); i++) {
       const v = V(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).normalize().multiplyScalar(rad * (2 + Math.random()));
       gz.scheibe(p, { groesse: rad * (gross ? 0.42 : 0.38), dauer: 0.3 + Math.random() * 0.2, art: 'feuer', v, bremsen: 5, wachsen: 1.3, hitze: 0.6 });
@@ -602,8 +615,7 @@ export class Waffen {
         gz.flamme(b.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { hoehe: (gross ? 1.1 : 0.6) + Math.random() * 0.7, dauer: 0.6 + Math.random() * 0.5, warte: d / rad * 0.12 });
       }
     }
-    gz.rauch(p, { n: gross ? 5 : 3, groesse: Math.min(1.1, rad * 0.24), tempo: rad * 0.6, dauer: 1.2 });
-    this.effekte.funken(p, '#ffb15a', gross ? 26 : 12, gross ? 9 : 6, 0.6);
+    this.effekte.funken(p, '#ffb15a', gross ? 40 : 14, gross ? 11 : 6, gross ? 0.9 : 0.6);
     this.effekte.wucht({ wackeln: gross ? 14 : 4 });
     if (gross) klang.explosion(); else klang.einschlagZauber();
     if (g.krit) this.beiEinschlag?.(1);
@@ -698,7 +710,6 @@ export class Waffen {
         gz.flamme(f.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { hoehe: 1.5 - d * 0.12 + Math.random() * 0.4, dauer: 0.55, warte: t, ein: 0.08 });
       }
     }
-    gz.rauch(f.clone().setY(f.y + 0.2), { n: 4, groesse: 0.55, tempo: 3, dauer: 1.0 });
     this.effekte.funken(f.clone().setY(f.y + 0.6), '#ffb15a', 24, 8, 0.5);
     this.effekte.wucht({ wackeln: 10 });
     klang.explosion();
@@ -784,7 +795,6 @@ export class Waffen {
       gz.scheibe(k, { groesse: 1.3, dauer: 0.5, art: i % 3 ? 'irr' : 'schlund', v, bremsen: 4, wachsen: 1.2 });
     }
     for (let i = 0; i < 24; i++) { const w = i / 24 * Math.PI * 2, d = 2.5 + Math.random() * 5; gz.flamme(m.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { art: 'irr', hoehe: 1.8 + Math.random() * 1.2, dauer: 0.8, warte: d / 10 * 0.35 }); }
-    gz.rauch(k, { n: 10, groesse: 1.3, tempo: 5, dauer: 1.6 });
     this.effekte.funken(k, '#bff6f0', 30, 10, 0.7);
     this.effekte.wucht({ wackeln: 22 });
     klang.explosion(); klang.donner();

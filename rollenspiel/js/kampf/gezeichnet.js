@@ -8,7 +8,7 @@ const { Fn, uv, float, vec2, vec3, vec4, uniform, attribute, abs, pow, smoothste
 
 // Farbwelten: [Schatten, Rand, Körper, Mitte, Kern]
 const PAL = {
-  feuer: ['#2a0408', '#9e1c26', '#e0662a', '#ffa53a', '#fff3d0'],
+  feuer: ['#0e4a46', '#9e1c26', '#e0662a', '#ffa53a', '#fff3d0'],   // Rand in der Gegenfarbe (Teal), wie im Stilblatt
   irr: ['#02130e', '#0d5a4a', '#25b096', '#98f2da', '#f4fffb'],
   rauch: ['#1b1917', '#3b3733', '#5f5a54', '#837d75', '#a49e95'],
   schlund: ['#000000', '#2b0306', '#9e1c26', '#e0662a', '#ffcf8a'],

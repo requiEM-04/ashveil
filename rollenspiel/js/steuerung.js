@@ -2,11 +2,14 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (C), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.6';
+import { W } from './werte.js?v=n0.7';
+import { STEIG_MAX } from './physik.js?v=n0.7';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
 const v2Max = v => Math.hypot(v.x, v.z) + 0.01;
+const COS_STEIL = Math.cos(STEIG_MAX);   // Böden mit flacherer Normale sind zu steil zum Stehen
+const RUTSCH_MAX = 11;                   // m/s entlang des Hangs
 
 export class Steuerung {
   constructor(kapsel) {
@@ -28,6 +31,11 @@ export class Steuerung {
     this.rennt = false;
     this.tempoEcht = 0;
     this.klettern = null;           // Hochziehen an einer Kante: { t, dauer, ziel, weg }
+    this.rutscht = false;           // auf einem zu steilen Hang: rutscht bergab
+    this.rutschS = 0;               // Tempo entlang der Falllinie (m/s)
+    this.rutschQuer = 0;            // seitliches Lenken beim Rutschen (m/s)
+    this.auslauf = 0;               // s nach dem Rutschen: weicher abbremsen
+    this.senke = 0;                 // so weit liegt die Hangfläche unter dem Fußpunkt der Kapsel (für die Figur)
     // Eingriffe von außen (Kampf): Tempo-Faktor, feste Blickrichtung
     this.mod = { tempo: 1, blick: null, schub: 0 };   // schub: Schritt nach vorn beim Angriff (m/s in Blickrichtung)
     this.fuss = new T.Vector3();
@@ -75,6 +83,31 @@ export class Steuerung {
       }
     }
 
+    // Zu steiler Hang unter den Füßen: rutschen (bergab schneller werden, quer etwas lenken, kein Sprung, kein Hochlaufen)
+    const ug = this.vy <= 0.5 && !this.traeger ? this.kapsel.untergrund() : null;
+    const warRutsch = this.rutscht;
+    this.rutscht = !!(ug && ug.n.y > 0.17 && ug.n.y < COS_STEIL && ug.t < this.kapsel.radius / ug.n.y + 0.12);
+    let bergab = null;
+    if (this.rutscht) {
+      const n = ug.n, sinT = Math.hypot(n.x, n.z), cosT = n.y, bx = n.x / sinT, bz = n.z / sinT;
+      bergab = { x: bx, z: bz };
+      // Einstieg: die jetzige Bewegung entlang der Falllinie mitnehmen
+      if (!warRutsch) { this.rutschS = Math.max(0, (this.v.x * bx + this.v.z * bz) * cosT - this.vy * sinT); this.rutschQuer = 0; this.sprungStart = this.sprungHoechst = this.fuss.y; }
+      this.rutschS = Math.min(RUTSCH_MAX, this.rutschS + (W.schwerkraft * sinT - 3) * dt);
+      const quer = wunsch.x * -bz + wunsch.z * bx;
+      this.rutschQuer += (quer * 2.6 - this.rutschQuer) * Math.min(1, dt * 6);
+      this.v.set(bx * this.rutschS * cosT - bz * this.rutschQuer, 0, bz * this.rutschS * cosT + bx * this.rutschQuer);
+      this.vy = -this.rutschS * sinT;
+      this.puffer = 0; this.kojote = 0;
+      this.auslauf = 0.45;
+    } else this.auslauf = Math.max(0, this.auslauf - dt);
+    // Für Figur und Haltung: erst nach 0,1 s Rutschen und noch 0,15 s danach (kein Flackern an Kanten und am Hangfuß)
+    this.rutschZeit = this.rutscht ? (this.rutschZeit || 0) + dt : 0;
+    this.rutschNach = this.rutscht ? 0.15 : Math.max(0, (this.rutschNach || 0) - dt);
+    this.rutschBild = (this.rutschBild && this.rutschNach > 0) || this.rutschZeit > 0.1;
+    const senkeZiel = this.rutscht && this.rutschBild ? Math.min(0.35, this.kapsel.radius / ug.n.y - this.kapsel.radius) : 0;
+    this.senke += (senkeZiel - this.senke) * Math.min(1, dt * 12);
+
     // Beschleunigen und Bremsen (in der Luft nur ein Teil davon)
     const ziel = wunsch.multiplyScalar(tempo);
     // Ausfallschritt beim Hieb: zusätzlicher Zug nach vorn, kräftig beschleunigt
@@ -85,9 +118,16 @@ export class Steuerung {
     // Umkehren: erst abbremsen (Masse), dann anlaufen
     if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.bremsen);
     if (!this.amBoden) a *= W.luftkontrolle;
+    if (this.auslauf > 0 && !hat) a *= 0.35;                  // nach dem Rutschen unten auslaufen statt abrupt stehen
+    // Unten gegen einen zu steilen Hang: wie gegen eine Wand, nicht ein Stück hinauf und wieder herunter
+    const st = !this.rutscht && this.amBoden ? this.kapsel.steil : null;
+    if (st) {
+      const dz = ziel.x * st.x + ziel.z * st.z; if (dz < 0) { ziel.x -= dz * st.x; ziel.z -= dz * st.z; }
+      const dv0 = this.v.x * st.x + this.v.z * st.z; if (dv0 < 0) { this.v.x -= dv0 * st.x; this.v.z -= dv0 * st.z; }
+    }
     const dv = ziel.sub(this.v);
     const schritt = a * dt;
-    if (dv.length() <= schritt) this.v.add(dv); else this.v.addScaledVector(dv.normalize(), schritt);
+    if (!this.rutscht) { if (dv.length() <= schritt) this.v.add(dv); else this.v.addScaledVector(dv.normalize(), schritt); }
 
     // Springen
     if (e.neu('Space')) this.puffer = W.puffer;
@@ -120,7 +160,8 @@ export class Steuerung {
     if (this.vy <= 0) this.steigt = false;
 
     const g = this.vy > 0 ? W.schwerkraft : W.schwerkraft * W.fallfaktor;
-    if (this.amBoden && this.vy <= 0) this.vy = -1;           // am Boden leicht andrücken, das Fangen hält die Füße am Boden
+    if (this.rutscht) { /* Tempo kommt aus dem Hang */ }
+    else if (this.amBoden && this.vy <= 0) this.vy = -1;      // am Boden leicht andrücken, das Fangen hält die Füße am Boden
     else this.vy = Math.max(-W.maxfall, this.vy - g * dt);
 
     // Fahrende Plattformen: Lage vor diesem Schritt mit den Füßen vergleichen (nicht über Kontakte, die flackern)
@@ -147,7 +188,7 @@ export class Steuerung {
     const warBoden = this.amBoden;
     // Die tragende Plattform zählt beim Abgleich nicht (ihr Collider steht noch an der alten Stelle); minY hält die Füße oben
     const m = this.kapsel.bewegen(soll, traeger ? traeger.collider : null, minY, dt);
-    this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0;
+    this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0 && !this.rutscht;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
     if (this.amBoden) { this.kapsel.bodenfang(true); if (traeger) this.vy = 0; }
     // An Wänden: nur wenn eine Wand die Bewegung wirklich aufgehalten hat, den Anteil in die Wand hinein wegnehmen.
@@ -172,6 +213,7 @@ export class Steuerung {
     const alt = this.blick;
     let zielBlick = null;
     if (this.mod.blick != null) zielBlick = this.mod.blick;
+    else if (bergab) zielBlick = Math.atan2(bergab.x, bergab.z);   // beim Rutschen mit dem Gesicht bergab
     else if (v2 > 0.3 && hat) zielBlick = Math.atan2(this.v.x, this.v.z);
     if (zielBlick != null) {
       let d = zielBlick - this.blick;
@@ -209,7 +251,7 @@ export class Steuerung {
   }
 
   zurueck(p, blick) {
-    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true;
+    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0;
     this.kapsel.setzen(p);
     this.v.set(0, 0, 0); this.vy = 0;
     this.blick = blick; this.fuss.copy(p);
