@@ -10,12 +10,12 @@
 //   netz.beiTreffer = gegner.beiTreffer;                                                    // gleiche Wirkung wie ein Gegner-Hieb
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.15';
-import { Raum, raumCode, codeOk } from './raum.js?v=n0.15';
-import { Lobby } from './lobby.js?v=n0.15';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.15';
-import { Tafel } from './tafel.js?v=n0.15';
-import { profilbildMachen } from './profilbild.js?v=n0.15';
+import { Konto } from './konto.js?v=n0.15b';
+import { Raum, raumCode, codeOk } from './raum.js?v=n0.15b';
+import { Lobby } from './lobby.js?v=n0.15b';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.15b';
+import { Tafel } from './tafel.js?v=n0.15b';
+import { profilbildMachen } from './profilbild.js?v=n0.15b';
 
 const P = new URLSearchParams(location.search);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -32,6 +32,8 @@ export class Netz {
     this.abtaster = new Abtaster({ held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild });
     this.abspieler = new Abspieler({ effekte, gezeichnet, original: this.abtaster.original });
     mitspieler.senden = (m, sicher) => this.raum.senden(m, sicher);
+    // Ulti: beim Mitspieler steht die Welt ebenfalls still und wird grau, bis die Entladung kommt
+    waffen.beiUlti = u => { const w = this.raum.weg; if (w === 'direkt' || w === 'umweg') this.raum.senden({ a: 'ulti', f: u.frost, l: u.los }, true); };
     this.raum = new Raum(konto, {
       beiMitspieler: (p, neu) => this.mitspielerWechsel(p, neu),
       beiDaten: m => this.daten(m),
@@ -95,6 +97,7 @@ export class Netz {
     else if (m.a === 'c') for (const e of m.l) this.mitspieler.clip(e);
     else if (m.a === 'fx') this.abspieler.abspielen(m.l);
     else if (m.a === 'treffer') this.getroffen(m);
+    else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l);
     else if (m.a === 'zug') { if (!this.zustand.tot) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'besiegt') this.tafel.meldung('Du hast ' + (this.raum.anderer?.name || 'deinen Mitspieler') + ' besiegt.');
   }
@@ -140,4 +143,4 @@ export class Netz {
   }
 }
 
-export { Mitspieler } from './mitspieler.js?v=n0.15';
+export { Mitspieler } from './mitspieler.js?v=n0.15b';

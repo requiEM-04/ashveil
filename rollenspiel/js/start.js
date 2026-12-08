@@ -1,32 +1,32 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.15';
-import { physikStart, Kapsel } from './physik.js?v=n0.15';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.15';
-import { Eingabe } from './eingabe.js?v=n0.15';
-import { Verfolger } from './kamera.js?v=n0.15';
-import { Held } from './held.js?v=n0.15';
-import { Steuerung } from './steuerung.js?v=n0.15';
-import { Pruefstand } from './pruefstand.js?v=n0.15';
-import { Regler } from './regler.js?v=n0.15';
-import { W } from './werte.js?v=n0.15';
-import { Staub } from './staub.js?v=n0.15';
-import { Parkour } from './parkour.js?v=n0.15';
-import { Effekte } from './kampf/effekte.js?v=n0.15';
-import { Puppen } from './kampf/puppen.js?v=n0.15';
-import { Zahlen } from './kampf/zahlen.js?v=n0.15';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.15';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.15';
-import { Gegner } from './kampf/gegner.js?v=n0.15';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.15';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.15';
-import { Nachbild } from './kampf/nachbild.js?v=n0.15';
-import { randPuls } from './kampf/teilchen.js?v=n0.15';
-import { Tageszeit } from './tageszeit.js?v=n0.15';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.15';
-import { Ziele } from './kampf/ziele.js?v=n0.15';
-import { Zustand } from './kampf/zustand.js?v=n0.15';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.15b';
+import { physikStart, Kapsel } from './physik.js?v=n0.15b';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.15b';
+import { Eingabe } from './eingabe.js?v=n0.15b';
+import { Verfolger } from './kamera.js?v=n0.15b';
+import { Held } from './held.js?v=n0.15b';
+import { Steuerung } from './steuerung.js?v=n0.15b';
+import { Pruefstand } from './pruefstand.js?v=n0.15b';
+import { Regler } from './regler.js?v=n0.15b';
+import { W } from './werte.js?v=n0.15b';
+import { Staub } from './staub.js?v=n0.15b';
+import { Parkour } from './parkour.js?v=n0.15b';
+import { Effekte } from './kampf/effekte.js?v=n0.15b';
+import { Puppen } from './kampf/puppen.js?v=n0.15b';
+import { Zahlen } from './kampf/zahlen.js?v=n0.15b';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.15b';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.15b';
+import { Gegner } from './kampf/gegner.js?v=n0.15b';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.15b';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.15b';
+import { Nachbild } from './kampf/nachbild.js?v=n0.15b';
+import { randPuls } from './kampf/teilchen.js?v=n0.15b';
+import { Tageszeit } from './tageszeit.js?v=n0.15b';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.15b';
+import { Ziele } from './kampf/ziele.js?v=n0.15b';
+import { Zustand } from './kampf/zustand.js?v=n0.15b';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -226,6 +226,7 @@ async function start() {
   let messStart = 0, messBilder = 0, messDauer = 0;
   const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
   let figurY = steuerung.fuss.y;
+  let grauAlt = 0;
   let kinoKlasse = false;   // body.kino während der Kamerafahrt (Fadenkreuz aus)
   for (const pl of plattformen) pl.pAlt = pl.p;
 
@@ -241,7 +242,7 @@ async function start() {
     }
     for (const pl of plattformen) { pl.pAlt = pl.p; pl.bild(dt); }   // bild() legt eine neue Lage an, die alte bleibt für die Grafik
     // Gefallen: keine Eingabe, nach 3,5 s am Rand des Kampfplatzes weiter
-    const spielt = eingabe.gefangen && !zustand.tot;
+    const spielt = eingabe.gefangen && !zustand.tot && !waffen.fremdHalt;   // Ulti des Mitspielers: alle halten inne
     if (zustand.tot) {
       fallZeit += dt;
       if (fallZeit > 3.5) { fallZeit = 0; zustand.zurueck(); held.einmalStop(); gegner.allesZurueck(); zumKampf(); }
@@ -301,7 +302,7 @@ async function start() {
     const alpha = Math.min(1, Math.max(0, rest / DT));
     const fz = fussZ.lerpVectors(fussAlt, steuerung.fuss, alpha);
     for (const pl of plattformen) pl.netz.position.set(pl.pAlt.x + (pl.p.x - pl.pAlt.x) * alpha, pl.pAlt.y + (pl.p.y - pl.pAlt.y) * alpha, pl.pAlt.z + (pl.p.z - pl.pAlt.z) * alpha);
-    const dtHeld = waffen.stopp > 0 ? dt * 0.08 : dt;
+    const dtHeld = waffen.fremdHalt ? 0 : waffen.stopp > 0 ? dt * 0.08 : dt;
     const dtTreffer = waffen.gefroren ? 0 : dtHeld;   // eingefroren (Ulti): nur der Held und seine Ulti laufen
     const dtFx = waffen.gefroren ? 0 : dt;
 
@@ -318,7 +319,7 @@ async function start() {
     puppen.bild(dtTreffer);
     waffen.nachher(dt, alpha);
     gegner.nachher(dtTreffer, innerWidth, innerHeight, alpha);
-    mitspieler.nachher(dtHeld, innerWidth, innerHeight);
+    mitspieler.nachher(waffen.fremdHalt ? dt : dtHeld, innerWidth, innerHeight);   // wer die Ulti wirkt, bewegt sich weiter
     netz.bild(dt);
     effekte.bild(dtFx);
     gezeichnet.bild(dtFx);
@@ -333,6 +334,9 @@ async function start() {
     FUNKEN_DECK.value = Math.max(tagAnteil, waffen.frost);
     nachbild.frost = waffen.frost;
     nachbild.bild(dt, tagAnteil);
+    // ohne Nachbild (Stufe leicht) färbt ein Filter auf der Leinwand beim Einfrieren grau
+    const grau = nachbild.an ? 0 : Math.round(waffen.frost * 20) / 20;
+    if (grau !== grauAlt) { grauAlt = grau; grafik.r.domElement.style.filter = grau > 0 ? `grayscale(${grau}) brightness(${1 - 0.12 * grau})` : ''; }
     if (zauberbild.dunkel < 1 || zauberbild.blitzHell > 0) {
       grafik.himmel.intensity = grafik.himmel.intensity * zauberbild.dunkel + zauberbild.blitzHell * 1.2;
       grafik.sonne.intensity *= zauberbild.dunkel * zauberbild.dunkel;
