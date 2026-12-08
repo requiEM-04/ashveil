@@ -472,13 +472,13 @@ void main() {
   // Zünden lässt die Flamme von unten wachsen, Ducken drückt sie, die Säule macht sie breiter
   float hoehe = max(uZuend * uHoehe * (1.0 - 0.4 * uDuck), 1e-3);
   float s = (1.0 - vUv.y) / hoehe;                 // 0 unten, 1 oben (Bild-v läuft von oben nach unten)
-  float x = 0.5 + (vUv.x - 0.5) / (1.0 + 0.6 * uSaeule) + uNeige * 0.07 * s * s;
+  float x = vUv.x + uNeige * 0.07 * s * s;
   vec4 c = vec4(0.0);
   if (s <= 1.0 && x > 0.0 && x < 1.0) {
     vec2 uv = vec2(x, 1.0 - s);
     c = mix(zelle(uBildA, uv), zelle(uBildB, uv), uMisch);
   }
-  vec3 farbe = c.rgb * c.a * uKraft * (1.0 + 0.9 * uSaeule);
+  vec3 farbe = c.rgb * c.a * uKraft * (1.0 + 1.3 * uSaeule);
   // Funke vor dem Zünden
   float funke = smoothstep(0.014, 0.0, length(vL - vec2(0.0, 0.06))) * step(uZuend, 0.02) * step(0.001, uHell);
   farbe += K_KERN * funke;
