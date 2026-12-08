@@ -11,7 +11,7 @@
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
 import { Konto } from './konto.js?v=n0.15b';
-import { Raum, raumCode, codeOk } from './raum.js?v=n0.15b';
+import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.15b';
 import { Lobby } from './lobby.js?v=n0.15b';
 import { Abtaster, Abspieler } from './spiegel.js?v=n0.15b';
 import { Tafel } from './tafel.js?v=n0.15b';
@@ -22,8 +22,9 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const TAKT = 1 / 20;
 
 export class Netz {
-  constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler }) {
-    Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler });
+  constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler, tageszeit = null }) {
+    Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
+    this.zeitUhr = 0;
     this.beiTreffer = null;
     this.takt = 0; this.profilUhr = 0;
     this.zugOffen = V();     // Sog vom Schlund des anderen (Meter seit dem letzten Bild)
@@ -37,7 +38,7 @@ export class Netz {
     this.raum = new Raum(konto, {
       beiMitspieler: (p, neu) => this.mitspielerWechsel(p, neu),
       beiDaten: m => this.daten(m),
-      beiStatus: s => { if (s === 'verbunden') this.abtaster.allesNeu(); this.tafel?.neu(); },
+      beiStatus: s => { if (s === 'verbunden') { this.abtaster.allesNeu(); this.zeitSenden(); } this.gastPruefen(); this.tafel?.neu(); },
     });
     this.lobby = new Lobby(konto, {
       beiEinladung: e => this.tafel.einladung(e),
@@ -52,12 +53,13 @@ export class Netz {
   async start() {
     try { await this.lobby.start(); } catch (e) { console.warn('Netz: Treffpunkt', e); }
     this.tafel.neu();
-    const code = (P.get('raum') || '').toUpperCase();
+    const code = codeAus(P.get('raum'));
     if (codeOk(code)) { await this.betreten(code); this.tafel.oeffnen(); }
   }
 
   // ---------- Raum ----------
-  async erstellen() { await this.betreten(raumCode()); }
+  // Neuer Code, der gerade nicht belegt ist (soweit der Treffpunkt die Räume der anderen kennt)
+  async erstellen() { await this.betreten(raumCode(new Set([...this.lobby.online.values()].map(p => p.raum).filter(Boolean)))); }
   async betreten(code) {
     await this.raum.betreten(code);
     this.lobby.profilNeu(code);
@@ -74,10 +76,22 @@ export class Netz {
     this.tafel.meldung('Einladung gesendet.');
   }
 
+  // ---------- Tageszeit: der Ersteller des Raums bestimmt sie für beide ----------
+  get verbunden() { const w = this.raum.weg; return w === 'direkt' || w === 'umweg'; }
+  // Gast: verbunden und nicht Ersteller. Dann gelten nur die Zeit-Nachrichten des Erstellers.
+  get gast() { return this.verbunden && !this.raum.binErsteller; }
+  gastPruefen() { if (this.tageszeit) this.tageszeit.fremd = this.gast; this.beiZeit?.(); }
+  zeitSenden(sicher = true) {
+    const z = this.tageszeit;
+    if (!z || !this.verbunden || !this.raum.binErsteller) return;
+    this.raum.senden({ a: 'zeit', u: +z.uhr.toFixed(4), z: z.ziel, l: z.lauf }, sicher);
+  }
+
   mitspielerWechsel(p, neu) {
     if (p && neu) { this.mitspieler.kommt(p); this.abtaster.aktiv = true; this.abtaster.allesNeu(); }
     else if (p) { this.mitspieler.name = p.name; this.mitspieler.leiste.querySelector('span').textContent = p.name; }
     else { this.mitspieler.geht(); this.abtaster.aktiv = false; this.abtaster.effekteAbholen(); }
+    this.gastPruefen();
     this.tafel.neu();
   }
 
@@ -98,6 +112,7 @@ export class Netz {
     else if (m.a === 'fx') this.abspieler.abspielen(m.l);
     else if (m.a === 'treffer') this.getroffen(m);
     else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l);
+    else if (m.a === 'zeit') { if (!this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
     else if (m.a === 'zug') { if (!this.zustand.tot) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'besiegt') this.tafel.meldung('Du hast ' + (this.raum.anderer?.name || 'deinen Mitspieler') + ' besiegt.');
   }
@@ -128,8 +143,10 @@ export class Netz {
       v.x += (soll.x - v.x) * 0.6; v.z += (soll.z - v.z) * 0.6;
       this.zugOffen.set(0, 0, 0);
     }
-    const weg = this.raum.weg;
-    if (weg !== 'direkt' && weg !== 'umweg') return;
+    if (!this.verbunden) return;
+    // Tageszeit alle 4 s abgleichen (die Uhr läuft auf beiden Seiten, kleine Abweichungen holt das ein)
+    this.zeitUhr += dt;
+    if (this.zeitUhr > 4) { this.zeitUhr = 0; this.zeitSenden(false); }
     const clips = this.abtaster.clips();
     if (clips.length) this.raum.senden({ a: 'c', l: clips }, true);
     this.takt += dt;

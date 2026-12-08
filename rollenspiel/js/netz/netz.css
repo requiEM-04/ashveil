@@ -33,8 +33,8 @@ body.netz-offen #pause { visibility: hidden; }
 #netzTafel .code { font-size: 13px; color: var(--lehm); display: flex; align-items: center; gap: 8px; }
 #netzTafel .code b { font: 600 15px ui-monospace, Consolas, monospace; letter-spacing: .08em; color: var(--asche); }
 
-#netzTafel .raumcode { display: flex; justify-content: space-between; align-items: center; }
-#netzTafel .raumcode b { font: 600 22px ui-monospace, Consolas, monospace; letter-spacing: .1em; color: var(--asche); }
+#netzTafel .raumcode { display: flex; align-items: center; gap: 6px; }
+#netzTafel .raumcode b { font: 600 22px ui-monospace, Consolas, monospace; letter-spacing: .1em; color: var(--asche); flex: 1; }
 #netzTafel .link { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
 #netzTafel .stand { margin: 10px 0 0; font-size: 13px; color: var(--lehm); }
 #netzTafel .stand.da { color: #d9c690; }

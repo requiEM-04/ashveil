@@ -29,6 +29,7 @@
     <div class="bald" aria-live="polite"></div>
     <div class="einstellungen" hidden>
       <h2>Einstellungen</h2>
+      <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name (für das Spiel zu zweit)"></div>
       <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
       <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
       <div class="zeile"><span>Tageszeit</span><div class="wahl" data-wahl="zeit"><button data-wert="tag">Tag</button><button data-wert="nacht">Nacht</button></div></div>
@@ -83,6 +84,7 @@
         <button data-lauf="an">Läuft</button><button data-lauf="aus">Bleibt</button>
       </div>
     </div>
+    <p class="spaeter" id="zeitGast" hidden></p>
     <dl class="liste">
       <dt>WASD</dt><dd>laufen</dd>
       <dt>Umschalt</dt><dd>rennen (halten)</dd>

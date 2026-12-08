@@ -135,7 +135,7 @@ async function start() {
     if (!zustand.tot && !waffen.beschaeftigt) held.spiele(schwer ? 'Treffer_Schwer' : 'Treffer_Leicht', { voll: false, ein: 0.04, aus: 0.2, tempo: 1.3 });
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
-  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler });
+  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
   netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
@@ -170,16 +170,23 @@ async function start() {
   // Tageszeit: Tag oder Nacht (dreht im Zeitraffer dorthin), Wechsel an oder aus
   const zeitKnoepfe = [...document.querySelectorAll('#tageszeit button')], laufKnoepfe = [...document.querySelectorAll('#zeitlauf button')];
   let zeitAlt = '';
+  // Zu zweit bestimmt der Ersteller des Raums die Zeit: beim Gast sind die Knöpfe gesperrt
   const zeitZeigen = () => {
-    const ziel = tageszeit.ziel != null ? (tageszeit.ziel === 0 ? 'nacht' : 'tag') : tageszeit.stand;
-    const k = ziel + tageszeit.lauf + tageszeit.uhrzeit.slice(0, 2);
+    const z = tageszeit.ziel, ziel = z != null ? (z >= 6 && z < 18 ? 'tag' : 'nacht') : tageszeit.stand;
+    const gast = netz.gast;
+    const k = ziel + tageszeit.lauf + tageszeit.uhrzeit.slice(0, 2) + gast;
     if (k === zeitAlt) return; zeitAlt = k;
     zeitKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.zeit === ziel));
     laufKnoepfe.forEach(b => b.classList.toggle('an', (b.dataset.lauf === 'an') === tageszeit.lauf));
+    for (const b of [...zeitKnoepfe, ...laufKnoepfe]) b.disabled = gast;
     $('#uhrzeit').textContent = tageszeit.uhrzeit.slice(0, 2) + ' Uhr';
+    const hin = $('#zeitGast');
+    hin.hidden = !gast;
+    if (gast) hin.textContent = 'Bestimmt ' + (netz.raum.anderer?.name || 'der Ersteller') + ' (hat den Raum erstellt)';
   };
-  zeitKnoepfe.forEach(b => b.onclick = () => { tageszeit.waehlen(b.dataset.zeit); zeitZeigen(); });
-  laufKnoepfe.forEach(b => b.onclick = () => { tageszeit.laufSetzen(b.dataset.lauf === 'an'); zeitZeigen(); });
+  zeitKnoepfe.forEach(b => b.onclick = () => { if (netz.gast) return; tageszeit.waehlen(b.dataset.zeit); netz.zeitSenden(); zeitZeigen(); });
+  laufKnoepfe.forEach(b => b.onclick = () => { if (netz.gast) return; tageszeit.laufSetzen(b.dataset.lauf === 'an'); netz.zeitSenden(); zeitZeigen(); });
+  netz.beiZeit = zeitZeigen;
   zeitZeigen();
   $('#los').onclick = () => eingabe.fangen();
   // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
