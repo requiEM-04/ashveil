@@ -3,6 +3,9 @@
 const P = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tageszeit';
+// Profil (Name für das Spiel zu zweit): nur hier im Hauptmenü änderbar. Gleicher Speicher wie netz/konto.js.
+const ICH = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '') + 'ich';
+const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().length <= 16 && /^[A-Za-zÄÖÜäöüß0-9 _.-]+$/.test(n.trim());
 // Tageszeit wie im Spiel (tageszeit.js): { stand: 'tag' | 'nacht', lauf: true | false }
 const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -62,6 +65,21 @@ async function menue() {
     for (const b of tafel.querySelectorAll('[data-wahl="zeit"] button')) b.classList.toggle('an', b.dataset.wert === z.stand);
     for (const b of tafel.querySelectorAll('[data-wahl="lauf"] button')) b.classList.toggle('an', (b.dataset.wert === 'an') === z.lauf);
   };
+  // Name: beim Verlassen des Feldes oder mit Enter merken (die Nummer des Gasts bleibt)
+  const nameFeld = tafel.querySelector('.name');
+  const ich = () => { try { return JSON.parse(lies(ICH)) || {}; } catch (e) { return {}; } };
+  nameFeld.value = ich().name || '';
+  const nameMerken = () => {
+    const n = nameFeld.value.trim(), alt = ich();
+    nameFeld.classList.remove('falsch', 'gemerkt');
+    if (n === (alt.name || '')) return;
+    if (!nameOk(n)) { nameFeld.classList.add('falsch'); nameFeld.title = '2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -'; return; }
+    nameFeld.title = '';
+    schreib(ICH, JSON.stringify({ ...alt, id: alt.id || crypto.randomUUID(), name: n }));
+    nameFeld.classList.add('gemerkt');
+  };
+  nameFeld.addEventListener('change', nameMerken);
+  nameFeld.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameFeld.blur(); if (e.key === 'Escape') { nameFeld.value = ich().name || ''; nameFeld.blur(); } });
   const offen = an => { tafel.hidden = !an; document.body.classList.toggle('einstellungen-offen', an); if (an) { zeigen(); tafel.querySelector('button.an, button')?.focus(); } };
   $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => offen(true));
   tafel.querySelector('.zurueck').addEventListener('click', () => offen(false));
