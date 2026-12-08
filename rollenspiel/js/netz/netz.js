@@ -16,6 +16,7 @@ import { Lobby } from './lobby.js?v=n0.27';
 import { Abtaster, Abspieler } from './spiegel.js?v=n0.27';
 import { Tafel } from './tafel.js?v=n0.27';
 import { profilbildMachen } from './profilbild.js?v=n0.27';
+const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -34,10 +35,17 @@ export class Netz {
     this.abspieler = new Abspieler({ effekte, gezeichnet, original: this.abtaster.original });
     mitspieler.senden = (m, sicher) => this.raum.senden(m, sicher);
     // Ulti: beim Mitspieler steht die Welt ebenfalls still und wird grau, bis die Entladung kommt
-    waffen.beiUlti = u => { const w = this.raum.weg; if (w === 'direkt' || w === 'umweg') this.raum.senden({ a: 'ulti', f: u.frost, l: u.los }, true); };
+    waffen.zeit.ich = String(konto.id ?? 'ich');   // Kennung in den Einfrier-Instanzen (Zeit-Vertrag)
+    waffen.beiUlti = u => { const w = this.raum.weg; if (w === 'direkt' || w === 'umweg') this.raum.senden({ a: 'ulti', f: u.frost, l: u.los, id: u.id, von: u.von }, true); };
     this.raum = new Raum(konto, {
       beiMitspieler: (p, neu) => this.mitspielerWechsel(p, neu),
-      beiDaten: m => this.daten(m),
+      // Prüfhilfe (Review 6): ?netzlag=ms (Laufzeit hin und zurück) verzögert ankommende Nachrichten um die halbe Laufzeit
+      // (Lage-Nachrichten mit ±20 % Schwankung, alle anderen in Reihenfolge), ?netzverlust=0..1 lässt Lage-Nachrichten fallen
+      beiDaten: m => {
+        if (!NETZ_LAG && !NETZ_VERLUST) return this.daten(m);
+        if (m.a === 's' && NETZ_VERLUST && Math.random() < NETZ_VERLUST) return;
+        setTimeout(() => this.daten(m), NETZ_LAG / 2 * (m.a === 's' ? 0.8 + Math.random() * 0.4 : 1));
+      },
       beiStatus: s => { if (s === 'verbunden') { this.abtaster.allesNeu(); this.zeitSenden(); } this.gastPruefen(); this.tafel?.neu(); },
     });
     this.lobby = new Lobby(konto, {
@@ -111,7 +119,7 @@ export class Netz {
     else if (m.a === 'c') for (const e of m.l) this.mitspieler.clip(e);
     else if (m.a === 'fx') this.abspieler.abspielen(m.l);
     else if (m.a === 'treffer') this.getroffen(m);
-    else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l);
+    else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l, m.id, m.von);
     else if (m.a === 'zeit') { if (!this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
     else if (m.a === 'zug') { if (!this.zustand.tot) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'besiegt') this.tafel.meldung('Du hast ' + (this.raum.anderer?.name || 'deinen Mitspieler') + ' besiegt.');

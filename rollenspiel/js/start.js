@@ -366,28 +366,33 @@ async function start() {
       if (eingabe.neu('F3')) pruef.umschalten();
       if (eingabe.neu('F4')) waffen.zonenZeigen = !waffen.zonenZeigen;   // Prüfhilfe: Trefferzonen der Hiebe
     }
-    for (const pl of plattformen) { pl.pAlt = pl.p; pl.bild(dt); }   // bild() legt eine neue Lage an, die alte bleibt für die Grafik
+    // Zeit-Vertrag (kampf/zeit.js): Plattformen gehören zur Welt und stehen im Einfrieren
+    const uhr0 = waffen.zeit.uhren(dt, { gefroren: waffen.gefroren });
+    for (const pl of plattformen) { pl.pAlt = pl.p; pl.bild(uhr0.welt); }   // bild() legt eine neue Lage an, die alte bleibt für die Grafik
     // Gefallen: keine Eingabe, nach 3,5 s am Rand des Kampfplatzes weiter
     const spielt = eingabe.gefangen && !zustand.tot && !waffen.fremdHalt;   // Ulti des Mitspielers: alle halten inne
     if (zustand.tot) {
-      fallZeit += dt;
+      fallZeit += uhr0.welt;
       // Tod: nach kurzer Zeit an einem zufälligen Wiederkehr-Punkt, 3 s Schutz
       if (fallZeit > 2.5) { fallZeit = 0; zustand.zurueck(SCHUTZ); held.einmalStop(); gegner.allesZurueck(); wiederkehrPunkt(); schutzZeigen(); }
     }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);
     // Treffer-Stopp: Figur und Gegner halten kurz an. Ulti friert die Welt ein: Gegner stehen ganz still
-    const dtTreffer = waffen.gefroren ? 0 : waffen.stopp > 0 ? dt * 0.08 : dt;
+    const uhr = waffen.zeit.uhren(dt, { stopp: waffen.stopp, gefroren: waffen.gefroren, gehalten: waffen.fremdHalt });
+    const dtTreffer = uhr.welt;
     gegner.bewegen(dtTreffer, { fuss: steuerung.fuss, heldTot: zustand.tot || waffen.fk.verborgen });
-    tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
+    // Ulti des Mitspielers: der eigene Held steht als echter Physikstopp (kein Fallen, keine Landung, kein Fallschaden)
+    if (uhr.spieler > 0) tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
+    else steuerung.ereignis = null;
     welt.timestep = dt;
     welt.step();
-    steuerung.nachher();
+    if (uhr.spieler > 0) steuerung.nachher();
     gegner.lesen(dtTreffer);
     if (steuerung.fuss.y < -30) wiederkehrPunkt();
     // Harte Landung kostet Leben (ab etwa 6 m freiem Fall)
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 16) { const n = Math.round((steuerung.fallTempo - 16) * 5); zustand.schaden(n); zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.3), n, { eigen: true }); anzeige.schmerz(0.6); }
-    zustand.bild(dt);
+    zustand.bild(uhr.spieler);
     for (const ev of zustand.abholen()) {
       if (ev === 'tod') { toene.spiele('koerper_faellt', { nach: 0.8 }); waffen.waehlen(waffen.wahl, true); held.spiele(held.hat('Tod') ? 'Tod' : 'Treffer_Umgeworfen', { voll: true, halten: true, ein: 0.08 }); fallZeit = 0; }
       if (ev === 'stufe' && STUFE_ZEIGEN) {
@@ -436,9 +441,9 @@ async function start() {
     const alpha = Math.min(1, Math.max(0, rest / DT));
     const fz = fussZ.lerpVectors(fussAlt, steuerung.fuss, alpha);
     for (const pl of plattformen) pl.netz.position.set(pl.pAlt.x + (pl.p.x - pl.pAlt.x) * alpha, pl.pAlt.y + (pl.p.y - pl.pAlt.y) * alpha, pl.pAlt.z + (pl.p.z - pl.pAlt.z) * alpha);
-    const dtHeld = waffen.fremdHalt ? 0 : waffen.stopp > 0 ? dt * 0.08 : dt;
-    const dtTreffer = waffen.gefroren ? 0 : dtHeld;   // eingefroren (Ulti): nur der Held und seine Ulti laufen
-    const dtFx = waffen.gefroren ? 0 : dt;
+    // Zeit-Vertrag (kampf/zeit.js): Held-Bild, Welt und Welt-Effekte; Kamera, HUD und Tageszeit laufen in echter Zeit
+    const uhrBild = waffen.zeit.uhren(dt, { stopp: waffen.stopp, gefroren: waffen.gefroren, gehalten: waffen.fremdHalt });
+    const dtHeld = uhrBild.spielerBild, dtTreffer = uhrBild.welt, dtFx = uhrBild.darstellung;
 
     // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
     const dy = fz.y - figurY;

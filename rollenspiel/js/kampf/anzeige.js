@@ -167,7 +167,7 @@ export class Kampfanzeige {
         c.classList.add('nein'); setTimeout(() => c.classList.remove('nein'), 320);
         const f = stand.faehig?.find(x => x.k === stand.wartet);
         if (f) {
-          this.grund.textContent = f.ulti ? `${f.titel}: lädt noch (${Math.floor(f.ladung * 100)} %)`
+          this.grund.textContent = stand.wartetGrund ? stand.wartetGrund : f.ulti ? `${f.titel}: lädt noch (${Math.floor(f.ladung * 100)} %)`
             : `${f.titel}: noch ${f.rest < 1 ? f.rest.toFixed(1).replace('.', ',') : Math.ceil(f.rest)} s`;
           this.grund.classList.add('an'); clearTimeout(this.grundUhr); this.grundUhr = setTimeout(() => this.grund.classList.remove('an'), 1400);
         }

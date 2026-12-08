@@ -4,6 +4,7 @@
 import * as T from 'drei';
 import { R } from '../physik.js?v=n0.27';
 import * as klang from '../../../js/klang.js?v=n0.27';
+import { Zeitvertrag } from './zeit.js?v=n0.27';
 import * as toene from './toene_datei.js?v=n0.27';
 import { AKTIV, elementAktiv } from './elemente.js?v=n0.27';
 import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.27';
@@ -115,6 +116,8 @@ export class Waffen {
     this.E = AKTIV.E;         // Element-Blatt (Farben, Zustand, Zauber je Taste)
     this.element = AKTIV.id;
     this.weltZeit = 0;        // läuft nicht im Einfrieren (Ladung, Betäubung, verzögerte Treffer)
+    this.zeit = new Zeitvertrag();   // Zeit-Vertrag: Uhren und Einfrier-Instanzen (zeit.js)
+    this.fremdSteht = false; this.fremdFrost = 0;
     this.spaet = [];          // verzögerte Schritte in Welt-Zeit
     this.kugeln = [];         // fliegende Kugelblitze
     this._brust = V();
@@ -257,6 +260,7 @@ export class Waffen {
   // ---------- Bild für Bild ----------
   // dt: echte Zeit. Während des Treffer-Stopps laufen Angriffe (wie Figur und Puppen) fast stehend.
   bild(dt, e) {
+    this.zeit.schritt();
     const dtA = this.stopp > 0 ? dt * STOPP : dt;
     this.stopp = Math.max(0, this.stopp - dt);
     for (const k of Object.keys(this.laden)) this.laden[k] = Math.max(0, this.laden[k] - dtA);
@@ -652,7 +656,7 @@ export class Waffen {
       if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : 'kette'); this.zuFrueh('q'); }
       if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart(B ? 'sprung' : 'glut'); this.zuFrueh('e'); }
       // F: bricht sofort dort los, wo das Fadenkreuz hinzeigt (kein Zielkreis)
-      if (e.neu('KeyF')) { if (this.ulti >= 1) return this.ultiStart(); this.zuFrueh('f'); }
+      if (e.neu('KeyF')) { if (this.ulti >= 1) { if (this.ultiFrei()) return this.ultiStart(); } else this.zuFrueh('f'); }
     }
     if (z) {
       z.t += dt;
@@ -757,7 +761,9 @@ export class Waffen {
     }
     this.druck = null;
   }
-  zuFrueh(k) { this.wartet = { k, t: 0.35 }; }
+  zuFrueh(k, grund = null) { this.wartet = { k, t: 0.35, grund }; }
+  // Ulti frei? Läuft oder kommt die Ulti eines Mitspielers, ist die eigene gesperrt (Zeit-Vertrag)
+  ultiFrei(k = 'f') { if (!this.zeit.fremdBelegt()) return true; this.zuFrueh(k, 'Die Ulti des Mitspielers läuft'); return false; }
 
   // Ziel unter dem Fadenkreuz (oder nahe daran), für Nachlenken und Kette
   zielFuer(ziel, kegel = 0.1, max = 45) {
@@ -1169,22 +1175,26 @@ export class Waffen {
     const marken = blitz ? ziele.map((t, i) => ({ t: U.kerbe + i * kerbeAb, puppe: t })) : [];
     this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, ziele, kino: false, los: false, rs: blitz ? { los: false, i: 0 } : null };
     this.ulti = 0;
-    this.beiUlti?.({ frost: U.frost, los: U.los });   // Mitspieler frieren mit ein
+    const fz = this.zeit.anmelden(U.frost, U.los);
+    this.beiUlti?.({ frost: U.frost, los: U.los, id: fz.id, von: fz.von });   // Mitspieler frieren mit ein
     this.druck = null;
     this.held.zielKorrektur && (this.held.zielKorrektur.an = false);
   }
 
   // Ulti eines Mitspielers: auch hier steht die Welt samt eigenem Helden, alles wird grau, bis er entlädt
-  fremdeUlti(frost = ULTI.frost, los = ULTI.los) { this.fremd = { t: 0, frost, los }; }
+  // Kommt sie, während die eigene läuft (fast gleichzeitig angekündigt), hält sie den eigenen Helden bis zu ihrem Ende nicht an
+  fremdeUlti(frost = ULTI.frost, los = ULTI.los, id = null, von = 'anderer') { this.fremd = { t: 0, frost, los, parallel: this.eigeneUlti() }; this.zeit.anmelden(frost, los, von, id); }
+  // Eigene Ulti läuft (Magier oder Klasse): dann steht die Welt in der Vereinigung beider Fenster, der eigene Held wird nicht gehalten
+  eigeneUlti() { return !!(this.ultiNun || this.fk?.ultiNun); }
   fremdBild(dt) {
-    const f = this.fremd; if (!f) return;
+    const f = this.fremd; if (!f) { this.fremdSteht = false; this.fremdFrost = 0; return; }
     f.t += dt;
     const halt = f.t >= f.frost && f.t < f.los;
     const fr = f.t < f.los ? glatt((f.t - f.frost) / 0.16) : 1 - glatt((f.t - f.los) / 0.12);
-    if (this.ultiNun) { this.gefroren = this.gefroren || halt; this.frost = Math.max(this.frost, fr); }
-    else { this.gefroren = halt; this.frost = fr; }
-    this.fremdHalt = halt;
-    if (f.t > f.los + 0.15) { this.fremd = null; this.fremdHalt = false; if (!this.ultiNun) { this.gefroren = false; this.frost = 0; } }
+    this.fremdSteht = halt; this.fremdFrost = fr;
+    if (this.eigeneUlti() || f.parallel) { this.gefroren = this.eigeneUlti() ? this.gefroren || halt : halt; this.frost = this.eigeneUlti() ? Math.max(this.frost, fr) : fr; this.fremdHalt = false; }
+    else { this.gefroren = halt; this.frost = fr; this.fremdHalt = halt; }
+    if (f.t > f.los + 0.15) { this.fremd = null; this.fremdHalt = false; this.fremdSteht = false; this.fremdFrost = 0; if (!this.eigeneUlti()) { this.gefroren = false; this.frost = 0; } }
   }
 
   // je Schritt (echte Zeit): Einfrieren, Kamerafahrt, Entladung, Treffer
@@ -1192,8 +1202,8 @@ export class Waffen {
     const u = this.ultiNun; if (!u) return;
     const U = ULTI;
     u.t += dt;
-    this.gefroren = u.t >= U.frost && u.t < U.los;
-    this.frost = u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12);
+    this.gefroren = (u.t >= U.frost && u.t < U.los) || this.fremdSteht;
+    this.frost = Math.max(u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12), this.fremdFrost);
     if (!u.kino && u.t >= U.frost) { u.kino = true; this.kam.kinoStart(this.ultiFahrt(u), () => ({ p: this.steuerung.fuss, blick: u.blick })); }
     if (!u.los && u.t >= U.los) { u.los = true; this.stopp = 0; this.beiEinschlag?.(2); this.effekte.wucht({ wackeln: 22 }); }
     for (const m of u.marken) if (!m.erledigt && u.t >= m.t) { m.erledigt = true; const t = m.puppe; if (!t.tot) { t.ladung = 2; t.ladungT = this.weltZeit + 6; this.ladungBild(t); } }
@@ -1212,7 +1222,7 @@ export class Waffen {
       this.treffer(t, Math.round((this.E.zauber.f.ausbruch ?? 75) * (1 - 0.5 * z.d / RA)), { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
     }
     const ende = u.rs ? U.los + this.E.zauber.f.nach.at(-1) + 0.8 : U.los + 1.2;
-    if (u.t > ende && u.treffer.every(z => z.erledigt)) { this.ultiNun = null; this.gefroren = false; this.frost = 0; }
+    if (u.t > ende && u.treffer.every(z => z.erledigt)) { this.ultiNun = null; this.gefroren = this.fremdSteht; this.frost = this.fremdFrost; }
   }
 
   // Gewitter: ein Einschlag aus der Zelle über dem Zielpunkt; meist in den Gegner mit der meisten Ladung, jeder vierte ins Leere
@@ -1272,6 +1282,7 @@ export class Waffen {
         { k: 'f', taste: 'F', titel: B ? 'Rückschlag' : 'Schwarzes Feuer', ladung: this.ulti, zeichen: B ? 'gewitter' : 'schlund', ulti: true, farbe: this.E.kante },
       ] : this.fk.stand(),
       wartet: this.wartet?.k || null,
+      wartetGrund: this.wartet?.grund || null,
     };
   }
 }

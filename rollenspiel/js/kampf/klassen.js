@@ -197,7 +197,7 @@ export class Faehigkeiten {
         this.start(k, d);
         break;
       }
-      if (!this.magier && !this.nun && e.neu('KeyF')) { if (w.ulti >= 1) this.ultiStart(); else w.zuFrueh('f'); }
+      if (!this.magier && !this.nun && e.neu('KeyF')) { if (w.ulti >= 1) { if (w.ultiFrei()) this.ultiStart(); } else w.zuFrueh('f'); }
     }
     if (this.ultiNun) { this.ultiBild(dt, e); if (this.ultiNun?.sperrt) return true; }
     if (this.nun) {
@@ -638,7 +638,8 @@ export class Faehigkeiten {
     }
     this.ultiNun = { t: 0, blick, dir, mitte: fk.punkt, ziel: fk.ziel, sperrt: true, los: false, F, clipT };
     w.ulti = 0;
-    w.beiUlti?.({ frost: U.frost, los: U.los });
+    const fz = w.zeit.anmelden(U.frost, U.los);
+    w.beiUlti?.({ frost: U.frost, los: U.los, id: fz.id, von: fz.von });
     w.held.zielKorrektur && (w.held.zielKorrektur.an = false);
     // Kamera: von vorn seitlich um den Helden, kurz vor der Entladung hinter ihn
     const A = [-1.6, 1.1, 2.4], B = [1.5, 1.3, 2.0], C = [0.9, 1.9, -2.2], D = [-0.6, 2.3, -4.2];
@@ -649,8 +650,8 @@ export class Faehigkeiten {
   ultiBild(dt, e) {
     const u = this.ultiNun, w = this.w;
     u.t += dt;
-    w.gefroren = u.t >= U.frost && u.t < U.los;
-    w.frost = u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12);
+    w.gefroren = (u.t >= U.frost && u.t < U.los) || w.fremdSteht;
+    w.frost = Math.max(u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12), w.fremdFrost);
     if (u.sperrt) { w.steuerung.mod.tempo = 0; w.steuerung.mod.blick = u.blick; }
     if (u.t < U.los && u.t > 0.2 && Math.random() < 0.3) w.effekte.funken(this.brust(), this.farbe, 2, 2, 0.4);
     if (!u.los && u.t >= U.los) {
@@ -659,7 +660,7 @@ export class Faehigkeiten {
       this.form(u); this.wirkung(u);
     }
     if (u.los && u.t >= U.los + 0.3) { u.sperrt = false; if (w.kam.kino) w.kam.kino.frei = true; }
-    if (u.t >= U.los + 0.6) { this.ultiNun = null; if (!w.ultiNun && !w.fremd) { w.gefroren = false; w.frost = 0; } }
+    if (u.t >= U.los + 0.6) { this.ultiNun = null; if (!w.ultiNun) { w.gefroren = w.fremdSteht; w.frost = w.fremdFrost; } }
   }
   // Form je Waffe
   form(u) {
