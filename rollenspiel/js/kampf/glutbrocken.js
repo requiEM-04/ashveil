@@ -34,12 +34,12 @@ export class GlutBrocken {
     szene.add(this.mesh);
     this._m = new T.Matrix4(); this._d = new T.Quaternion(); this._a = new T.Vector3(); this._p = new T.Vector3(); this._s = new T.Vector3();
   }
-  // o: p, groesse, glut (0..1.5), halt (Lage setzt der Aufrufer: s.p, s.groesse, s.glut), v, w, leben, abkuehlen (1/s), sinken
+  // o: p, groesse, glut (0..1.5), halt (Lage setzt der Aufrufer: s.p, s.groesse, s.glut), v, w, leben, abkuehlen (1/s), sinken, boden (y)
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.shift();
     const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), w: (o.w ?? new T.Vector3(zw(-7, 7), zw(-7, 7), zw(-7, 7))).clone(),
       q: new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28)), groesse: o.groesse ?? 0.2, glut: o.glut ?? 1, glut0: o.glut ?? 1,
-      halt: !!o.halt, t: 0, leben: o.leben ?? 3, abkuehlen: o.abkuehlen ?? 1.1, sinken: o.sinken ?? 0.6, saat: zuf() * 9, liegt: false, form: o.form ?? [1, zw(0.7, 0.9), zw(0.8, 1)] };
+      halt: !!o.halt, boden: o.boden ?? 0, t: 0, leben: o.leben ?? 3, abkuehlen: o.abkuehlen ?? 1.1, sinken: o.sinken ?? 0.6, saat: zuf() * 9, liegt: false, form: o.form ?? [1, zw(0.7, 0.9), zw(0.8, 1)] };
     this.liste.push(s); return s;
   }
   gib(s) { s.t = s.leben; }
@@ -48,7 +48,7 @@ export class GlutBrocken {
       s.t += dt;
       if (!s.halt && dt > 0) {
         s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt);
-        const boden = s.groesse * 0.7;
+        const boden = s.boden + s.groesse * 0.7;   // Bodenhöhe unter dem Splitter (Spiel: Gelände, nicht 0)
         if (s.p.y < boden) { s.p.y = boden; if (s.v.y < -1.5) { s.v.y *= -0.25; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.5); } else { s.v.set(0, 0, 0); s.w.multiplyScalar(Math.exp(-8 * dt)); s.liegt = true; } }
         s.glut = s.glut0 * Math.exp(-s.abkuehlen * s.t);
       }
