@@ -18,6 +18,7 @@ export const HALTEN_KLASSE = {
   ausfall: { titel: 'Ausfall', weite: 3.9, dauer: 0.16, schaden: 14, wucht: 1.0 },
   wucht: { titel: 'Wuchtschlag', weite: 6.5, schaden: 18 },
   befehl: { dauer: 2, mal: 1.1 },
+  ladeschuss: { titel: 'Ladeschuss', laden: 1.2, mal: 1.6 },
 };
 export const LINKS = {
   heiler: {
@@ -35,6 +36,7 @@ const HINWEIS_NAH = {
   schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: Ausfall, Stich 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Wuchtschlag, Linie 6,5 m nach vorn' },
   anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Schlag von oben, danach ein Befehl' },
+  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · rechte Maus zielen, dabei links halten: Ladeschuss (1,2 s, wirft um) · Kopftreffer tötet fast alles' },
 };
 
 export const KLASSEN = {
@@ -669,6 +671,23 @@ export class Faehigkeiten {
     if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
     return (this._hiebe[schluessel] = liste);
+  }
+  // Schütze mit Muskete: im Zielen links halten = Ladeschuss. Das Element sammelt sich 1,2 s an der Mündung, dann ein schwerer
+  // Schuss (Schaden ×1,6, Element-Geschoss, wirft um). Vorher losgelassen (oder Zielen beendet): normaler Schuss. Lädt danach nach.
+  ladeschussArt(w) { return this.w.klasse === 'schuetze' && w.name === 'muskete'; }
+  ladeschuss(w) {
+    const L = HALTEN_KLASSE.ladeschuss, ww = this.w, n = { id: 'ladeschuss', t: 0, dauer: 99 };
+    this.nun = n;
+    let mu = ww.anschlag(w);
+    const sammeln = { folgen: () => (mu ? mu.getWorldPosition(V()) : this.hand()), weg: false };
+    this.zb.elementSammeln(sammeln, L.laden, 1.0);
+    n.schritt = n2 => {
+      mu = ww.anschlag(w); ww.steuerung.mod.tempo = 0.45;
+      const voll = n2.t >= L.laden;
+      if (!voll && this.e?.taste('Maus0') && this.e?.taste('Maus2')) return;
+      sammeln.weg = true; n2.dauer = 0;
+      ww.schiessen(w, mu, voll ? { mal: L.mal, um: true, element: true } : {});
+    };
   }
   haltenArt(w) { const k = this.w.klasse; return k === 'schurke' && w.name === 'schwert' ? 'ausfall' : k === 'berserker' && w.name === 'hammer' ? 'wucht' : null; }
   halten(w) {

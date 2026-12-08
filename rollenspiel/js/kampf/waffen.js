@@ -300,7 +300,7 @@ export class Waffen {
     // Fähigkeiten der Klasse (Q, E, R, Ulti) zuerst; solange eine läuft, ruht die Waffe
     if (this.fk.bild(dt, e)) { this.schweif && (this.schweif.an = false); }
     else if (w.art === 'nah') this.nahkampf(dtA, w, links, gedrueckt, losgelassen);
-    else if (w.art === 'fern') this.fernkampf(dtA, w, rechts, gedrueckt);
+    else if (w.art === 'fern') this.fernkampf(dtA, w, rechts, gedrueckt, links, losgelassen);
     else this.zauber(dtA, w, links, rechts, gedrueckt, losgelassen, e);
     if (losgelassen) this.druck = null;
 
@@ -547,7 +547,7 @@ export class Waffen {
 
   // ---------- Fernkampf ----------
   // Ablauf: zielen (rechte Maus, oder kurz anheben beim Schuss aus der Hüfte), Schuss, dann Nachladen aus Blender
-  fernkampf(dt, w, rechts, gedrueckt) {
+  fernkampf(dt, w, rechts, gedrueckt, links = false, losgelassen = false) {
     const h = this.held;
     const ws = h.waffen[w.name];
     const mu = ws?.obj.getObjectByName('muendung');
@@ -575,6 +575,13 @@ export class Waffen {
       if (rest > 0.45) toene.spiele('spannen_hahn', { nach: rest - 0.45 });
     }
     const bereit = !an && !this.laden[w.name];
+    // Schütze mit Muskete im Zielen (rechte Maus): links halten lädt den Ladeschuss (klassen.js), Tippen schießt beim Loslassen.
+    // Aus der Hüfte bleibt der Schuss sofort beim Drücken.
+    if (this.fk.ladeschussArt?.(w) && bereit) {
+      if (gedrueckt && rechts) { this.ladeTipp = true; gedrueckt = false; }
+      if (this.ladeTipp && links && rechts && this.druck >= HALTEN) { this.ladeTipp = false; this.druck = null; this.fk.ladeschuss(w); return; }
+      if (this.ladeTipp && (!links || !rechts || losgelassen)) { this.ladeTipp = false; gedrueckt = true; }
+    } else this.ladeTipp = false;
     // Klick merken: auch ein Klick kurz vor Ende des Nachladens löst den Schuss aus (sonst musste man zweimal drücken)
     if (gedrueckt) this.schussPuffer = 0.5;
     this.schussPuffer = Math.max(0, (this.schussPuffer || 0) - dt);
@@ -605,7 +612,18 @@ export class Waffen {
     }
   }
 
-  schiessen(w, mu) {
+  // Im Anschlag halten (Ladeschuss): Blick und Brust zum Fadenkreuz, Kamera nah. Gibt die Mündung zurück.
+  anschlag(w) {
+    const h = this.held, ws = h.waffen[w.name], mu = ws?.obj.getObjectByName('muendung');
+    this.blickNachKamera(true); this.kam.ziel = 1;
+    h.halte(w.ziel, { schleife: true, voll: true, ein: 0.17 });
+    const ziel = mu ? this.vorAb(this.zielpunkt(), mu.getWorldPosition(V())) : this.zielpunkt();
+    h.zielKorrektur = { an: true, richtung: mu ? ziel.punkt.clone().sub(mu.getWorldPosition(V())) : ziel.richtung, vorwaerts: v => mu ? mu.getWorldPosition(v).sub(ws.obj.getWorldPosition(V())) : null };
+    return mu;
+  }
+
+  // mal: Schaden ×, um: wirft um, element: Geschoss aus dem Element fliegt mit (Ladeschuss)
+  schiessen(w, mu, { mal = 1, um = false, element = false } = {}) {
     const h = this.held;
     h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
     this.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
@@ -627,6 +645,7 @@ export class Waffen {
     const a0 = m.clone().addScaledVector(r, 0.4), weg = Math.max(0, a0.distanceTo(end));
     // Muskete: die Kugel fliegt (w.flug m/s), Leuchtspur in Stücken hinterher, Treffer bei Ankunft. Pistole trifft sofort.
     const flug = w.flug ? weg / w.flug : 0;
+    if (element) { this.zauberbild.kitMuendung(m, r, 1.0); this.zauberbild.elementGeschoss(a0.clone(), end.clone(), Math.max(20, w.flug || 120), 1.6, { prall: !hit?.info }); this.effekte.wucht({ wackeln: 10 }); }
     if (!flug) this.effekte.strahl(a0, end, '#ffe2b0', 0.04, 0.07, false);
     else for (let i = 0; i < 4; i++) {
       const s0 = a0.clone().lerp(end, i / 4), s1 = a0.clone().lerp(end, (i + 1) / 4);
@@ -637,7 +656,7 @@ export class Waffen {
       if (hit?.info) {
         const t = hit.info.puppe, krit = hit.info.teil === 'kopf';
         if (flug && t.tot) return;
-        this.treffer(t, krit ? Math.round(w.schaden * (w.kopf ?? 2)) : w.schaden, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: gross ? 0.9 : 0.6, art: 'schuss' });
+        this.treffer(t, Math.round((krit ? w.schaden * (w.kopf ?? 2) : w.schaden) * mal), { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: um ? 1.6 : gross ? 0.9 : 0.6, art: 'schuss', reaktion: um ? 'um' : null, bild: element ? 'kit' : null });
         const holz = !!t.wipp && toene.hat('einschlag_holz');   // Übungspuppe: Holz
         if (holz) toene.spiele('einschlag_holz', { p: end, nach: flug ? 0 : 0.03 + weg * 0.003 });
         else if (flug) klang.einschlag({ krit }); else setTimeout(() => klang.einschlag({ krit }), 30 + weg * 3);
