@@ -2,8 +2,8 @@
 // Rampen, eine Wand für die Kamera, eine Laufbahn mit Metermarken und ein Parkour in acht Abschnitten (Treppe, Lücken,
 // Balken, Säulen, Turm, weiter Sprung, fahrende Plattform, Ziel) mit Kontrollpunkten und Zeit. Jede Fläche hat ihren festen Körper.
 import * as T from 'drei';
-import { schachMaterial } from './grafik.js?v=n0.14';
-import { festerQuader, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.14';
+import { schachMaterial } from './grafik.js?v=n0.15';
+import { festerQuader, festerBoden, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.15';
 
 export const START = new T.Vector3(0, 0, 6);
 export const START_BLICK = 0; // Kamera schaut nach -Z, zum Parkour
@@ -31,7 +31,7 @@ export function gelaendeBauen(szene, welt) {
   const flaeche = netz(new T.PlaneGeometry(400, 400), boden);
   flaeche.rotation.x = -Math.PI / 2;
   flaeche.castShadow = false;
-  festerQuader(welt, { x: 0, y: -0.5, z: 0 }, { x: 200, y: 0.5, z: 200 });
+  festerBoden(welt, 0);
 
   // ---------- Hügel (sanft, begehbar) und Steilhang (zu steil zum Hochlaufen) ----------
   huegel(-38, 22, 26, 7);

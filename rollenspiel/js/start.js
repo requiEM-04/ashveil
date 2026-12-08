@@ -1,32 +1,32 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.14';
-import { physikStart, Kapsel } from './physik.js?v=n0.14';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.14';
-import { Eingabe } from './eingabe.js?v=n0.14';
-import { Verfolger } from './kamera.js?v=n0.14';
-import { Held } from './held.js?v=n0.14';
-import { Steuerung } from './steuerung.js?v=n0.14';
-import { Pruefstand } from './pruefstand.js?v=n0.14';
-import { Regler } from './regler.js?v=n0.14';
-import { W } from './werte.js?v=n0.14';
-import { Staub } from './staub.js?v=n0.14';
-import { Parkour } from './parkour.js?v=n0.14';
-import { Effekte } from './kampf/effekte.js?v=n0.14';
-import { Puppen } from './kampf/puppen.js?v=n0.14';
-import { Zahlen } from './kampf/zahlen.js?v=n0.14';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.14';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.14';
-import { Gegner } from './kampf/gegner.js?v=n0.14';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.14';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.14';
-import { Nachbild } from './kampf/nachbild.js?v=n0.14';
-import { randPuls } from './kampf/teilchen.js?v=n0.14';
-import { Tageszeit } from './tageszeit.js?v=n0.14';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.14';
-import { Ziele } from './kampf/ziele.js?v=n0.14';
-import { Zustand } from './kampf/zustand.js?v=n0.14';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.15';
+import { physikStart, Kapsel } from './physik.js?v=n0.15';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.15';
+import { Eingabe } from './eingabe.js?v=n0.15';
+import { Verfolger } from './kamera.js?v=n0.15';
+import { Held } from './held.js?v=n0.15';
+import { Steuerung } from './steuerung.js?v=n0.15';
+import { Pruefstand } from './pruefstand.js?v=n0.15';
+import { Regler } from './regler.js?v=n0.15';
+import { W } from './werte.js?v=n0.15';
+import { Staub } from './staub.js?v=n0.15';
+import { Parkour } from './parkour.js?v=n0.15';
+import { Effekte } from './kampf/effekte.js?v=n0.15';
+import { Puppen } from './kampf/puppen.js?v=n0.15';
+import { Zahlen } from './kampf/zahlen.js?v=n0.15';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.15';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.15';
+import { Gegner } from './kampf/gegner.js?v=n0.15';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.15';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.15';
+import { Nachbild } from './kampf/nachbild.js?v=n0.15';
+import { randPuls } from './kampf/teilchen.js?v=n0.15';
+import { Tageszeit } from './tageszeit.js?v=n0.15';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.15';
+import { Ziele } from './kampf/ziele.js?v=n0.15';
+import { Zustand } from './kampf/zustand.js?v=n0.15';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -146,8 +146,10 @@ async function start() {
   held.bild(0.016, { tempo: 0, amBoden: true, steigt: false });
   kam.folgen(0.016, steuerung.fuss, true);
   grafik.sonneFolgen(steuerung.fuss);
+  effekte.vorwaermen(steuerung.fuss.clone().setY(-60));
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
   grafik.bild();
+  effekte.vorwaermenEnde(); staub.vorwaermenEnde();
   zauberbild.bereit();   // Feuer-Shader sind gebaut: Pools verstecken
   fortschritt(1, 'Fertig');
 

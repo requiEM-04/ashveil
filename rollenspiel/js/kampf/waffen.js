@@ -2,9 +2,9 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.14';
+import { R } from '../physik.js?v=n0.15';
 import * as klang from '../../../js/klang.js?v=2.13.1';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.14';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.15';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -26,12 +26,12 @@ export const WAFFEN = [
   // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag
   { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 24, rueck: 0.035,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Pistole_Bereit', schleife: true },
-    ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.3,
+    ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.6,
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
   { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 38, rueck: 0.06, flug: 170,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Gewehr_Bereit', schleife: true },
-    ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.25,
+    ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.6,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
@@ -232,7 +232,7 @@ export class Waffen {
     else if (this.druck != null && links) this.druck += dt;
 
     const s = this.steuerung;
-    s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0;
+    s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.locker = false;
     this.kam.ziel = 0;
     if (w.art === 'nah') this.nahkampf(dtA, w, links, gedrueckt, losgelassen);
     else if (w.art === 'fern') this.fernkampf(dtA, w, rechts, gedrueckt);
@@ -259,7 +259,8 @@ export class Waffen {
     this.kam.wackeln = this.effekte.wackeln;
   }
 
-  blickNachKamera() { this.steuerung.mod.blick = this.kam.gier + Math.PI; }
+  // locker (Fernkampf, Zauber): im Stand nimmt der Oberkörper kleine Abweichungen, die Beine drehen erst bei größerem Winkel nach
+  blickNachKamera(locker = false) { this.steuerung.mod.blick = this.kam.gier + Math.PI; this.steuerung.mod.locker = locker; }
 
   // ---------- Nahkampf ----------
   // Klick: Hieb 1, weitere Klicks während eines Hiebs: Hieb 2 und 3 schließen nahtlos an (jeder beginnt in der Endpose des vorigen),
@@ -268,14 +269,14 @@ export class Waffen {
     const h = this.held, an = this.angriff;
     if (an) {
       this.blickNachKamera();
-      this.steuerung.mod.tempo = an.lauf ?? 0.3;
+      this.steuerung.mod.tempo = an.lauf ?? 0.6;
       if (an.laden) return this.aufladen(dt, w, an, links);
       an.t += dt;
       const ct = h.clipZeit(an.clip);
       if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.7;
       this.wurzelSchub(an, ct, dt);
-      // Schweif rund um die Kontakte
-      this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.22 && ct < k.t + 0.1);
+      // Schweif rund um die Kontakte, mit Nachschwung (die Klinge läuft nach dem Treffer weiter, der Schweif soll nicht abreißen)
+      this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.22 && ct < k.t + 0.3);
       for (const k of an.kontakte) {
         if (k.erledigt || ct == null || ct < k.t) continue;
         k.erledigt = true;
@@ -301,7 +302,7 @@ export class Waffen {
 
   hieb(w, i) {
     const def = ANGRIFFE[w.name]?.[i]; if (!def) return;
-    this.nahStart(def, { lauf: 0.3, folge: i, ein: i ? 0.04 : 0.1 });
+    this.nahStart(def, { lauf: 0.55, folge: i, ein: i ? 0.04 : 0.1 });
   }
 
   nahStart(def, { lauf = 0.3, folge = null, ein = 0.1 } = {}) {
@@ -328,7 +329,7 @@ export class Waffen {
   ausholen(def, vorher) {
     this.held.spiele(def.clip, { von: 0, bis: def.halt, tempo: 1.1, halten: true, ein: 0.08 });
     this.ladung = 0;
-    this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.35, wz: null };
+    this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.55, wz: null };
   }
 
   aufladen(dt, w, an, links) {
@@ -410,13 +411,16 @@ export class Waffen {
       }
     }
     const bereit = !an && !this.laden[w.name];
-    if (gedrueckt && bereit) { this.schussWunsch = true; this.zielenZeit = 0.55; }
+    // Klick merken: auch ein Klick kurz vor Ende des Nachladens löst den Schuss aus (sonst musste man zweimal drücken)
+    if (gedrueckt) this.schussPuffer = 0.5;
+    this.schussPuffer = Math.max(0, (this.schussPuffer || 0) - dt);
+    if (this.schussPuffer > 0 && bereit && !this.schussWunsch) { this.schussWunsch = true; this.schussPuffer = 0; this.zielenZeit = 0.55; this.schussWarte = 0; }
     this.zielenZeit = Math.max(0, this.zielenZeit - dt);
     const laedt = an?.art === 'laden';
     const zielt = !laedt && (rechts || this.zielenZeit > 0 || an?.art === 'schuss');
     if (zielt || laedt || rechts) {
-      this.blickNachKamera();
-      this.steuerung.mod.tempo = laedt ? 0.6 : 0.55;
+      this.blickNachKamera(true);
+      this.steuerung.mod.tempo = laedt ? 1 : rechts ? 0.8 : 0.9;
       this.kam.ziel = rechts ? (laedt ? 0.6 : 1) : laedt ? 0.15 : 0.45;
     }
     // Haltung oben: im Anschlag zielen, sonst bereit; das Nachladen liegt als Bewegung darüber
@@ -429,8 +433,9 @@ export class Waffen {
         vorwaerts: v => mu ? mu.getWorldPosition(v).sub(ws.obj.getWorldPosition(V())) : null,
       };
     } else if (h.zielKorrektur) h.zielKorrektur.an = false;
-    // Schuss, sobald die Waffe oben ist
-    if (this.schussWunsch && bereit && h.zielAnteil > 0.8) {
+    // Schuss, sobald die Waffe oben ist (spätestens nach 0,3 s, damit kein Klick verloren geht)
+    if (this.schussWunsch) this.schussWarte = (this.schussWarte || 0) + dt;
+    if (this.schussWunsch && bereit && (h.zielAnteil > 0.8 || this.schussWarte > 0.3)) {
       this.schussWunsch = false;
       this.schiessen(w, mu);
     }
@@ -510,8 +515,8 @@ export class Waffen {
         return;
       }
       if (z.art === 'sprung') return this.sprungBild(z);
-      this.blickNachKamera();
-      this.steuerung.mod.tempo = z.art === 'lang' ? 0.4 : 0.55;
+      this.blickNachKamera(true);
+      this.steuerung.mod.tempo = z.art === 'lang' ? 0.7 : 0.85;
       this.kam.ziel = rechts ? 1 : z.art === 'kette' || z.art === 'gabel' ? 0.8 : 0.6;
       if (z.kp && !z.fertig) z.kp.copy(vorHand());   // Kugelblitz bleibt bis zum Wurf vor der Hand
       if (z.art === 'lang' && z.phase === 'laden') {
@@ -549,8 +554,8 @@ export class Waffen {
     }
     // Rechte Maus: zielen (Kamera rückt näher, Figur schaut in Blickrichtung)
     if (rechts) {
-      this.blickNachKamera();
-      this.steuerung.mod.tempo = 0.55;
+      this.blickNachKamera(true);
+      this.steuerung.mod.tempo = 0.8;
       this.kam.ziel = 1;
       h.halte(w.ziel, { schleife: true, voll: true, ein: 0.1 });
     } else h.halte(w.haltung.name, w.haltung);

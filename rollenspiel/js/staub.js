@@ -6,7 +6,12 @@ export class Staub {
     this.szene = szene;
     this.liste = [];
     this.geo = new T.RingGeometry(0.55, 1, 48);
+    // Ein Ring bleibt immer (unsichtbar) da: sonst wirft das Freigeben des letzten Rings den Shader weg und jede Landung baut ihn neu
+    this.halter = new T.Mesh(this.geo, new T.MeshBasicMaterial({ color: '#d8d2c6', transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
+    this.halter.position.set(0, -60, 0); this.halter.frustumCulled = false;
+    szene.add(this.halter);
   }
+  vorwaermenEnde() { this.halter.visible = false; }
   ring(p, { radius = 1.2, farbe = '#d8d2c6', dauer = 0.45, staerke = 0.55 } = {}) {
     const mat = new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: staerke, depthWrite: false, side: T.DoubleSide });
     const m = new T.Mesh(this.geo, mat);

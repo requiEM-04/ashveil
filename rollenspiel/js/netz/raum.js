@@ -1,8 +1,8 @@
 // Ein Raum für zwei: Code wie „GLUT-4821“, Link …/rollenspiel/?raum=GLUT-4821.
 // Wer im Raum ist, sieht man über die Anwesenheit im Kanal „ashveil-raum-CODE“. Die ersten beiden (nach Eintrittszeit) spielen,
 // ein Dritter bekommt „Raum voll“. Über denselben Kanal laufen der Verbindungsaufbau und, falls nötig, der Umweg.
-import { kanalOeffnen } from './kanal.js?v=n0.14';
-import { Verbindung } from './verbindung.js?v=n0.14';
+import { kanalOeffnen } from './kanal.js?v=n0.15';
+import { Verbindung } from './verbindung.js?v=n0.15';
 
 const WOERTER = ['GLUT', 'ASCHE', 'NEBEL', 'KRYPTA', 'FURT', 'SCHWUR', 'RUINE', 'FACKEL', 'KLINGE', 'MOOR', 'WACHT', 'SIEGEL'];
 

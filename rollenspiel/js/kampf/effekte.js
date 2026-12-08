@@ -59,6 +59,19 @@ export class Effekte {
     return c.setHSL(hsl.h, Math.min(1, hsl.s * 1.1 + 0.25), Math.min(hsl.l, 0.6));
   }
 
+  // Shader vorab bauen und behalten: je Effekt-Art ein Exemplar, das nie freigegeben wird. Sonst wirft das Freigeben
+  // des letzten Exemplars Shader und Pipeline weg, und der nächste Schuss oder Hieb baut sie neu (Ruckler bis 2 Bilder/s).
+  vorwaermen(p) {
+    const n0 = this.liste.length, V = p.clone();
+    this.blitz(V, '#ffd08a', 1, 0.1); this.funken(V, '#ffc06a', 4, 2, 0.2);
+    this.rauch(V, { n: 2, farbe: '#b3ada3', groesse: 0.4, dauer: 0.5, richtung: new T.Vector3(0, 0, 1) }); this.rauch(V, { n: 2 });
+    this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)), '#ffe2b0', 0.04, 0.07, false); this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)));
+    this.splitter(V, { n: 3 }); this.splitter(V, { n: 3, richtung: new T.Vector3(0, 1, 0) }); this.ring(V, '#e8cf94', 1, 0.3);
+    this.halter = this.liste.splice(n0).map(e => e.obj);
+    for (const o of this.halter) o.traverse(x => { x.frustumCulled = false; });
+  }
+  vorwaermenEnde() { for (const o of this.halter || []) o.visible = false; }
+
   _neu(obj, dauer, schritt) {
     this.szene.add(obj);
     const e = { obj, t: 0, dauer, schritt };
