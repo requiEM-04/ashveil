@@ -130,7 +130,7 @@ export class Gegner {
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0;
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
-    g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p);
+    g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
     g.held.einmalStop();
     g.held.huelle.visible = true;
     g.held.huelle.position.copy(p); g.held.huelle.rotation.y = blick;
@@ -218,7 +218,7 @@ export class Gegner {
   }
   sterben(g, r) {
     this.abbrechen(g);
-    g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0;
+    g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0; g.langsam = 0;
     g.kapsel.collider.setEnabled(false);
     // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
     // Tod je Richtung (treffer_varianten.glb): von vorn auf den Rücken, von hinten aufs Gesicht, von rechts nach links
@@ -227,7 +227,7 @@ export class Gegner {
     const clip = g.held.hat(TOD[seite]) ? TOD[seite] : vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod';
     g.held.spiele(clip, { voll: true, halten: true, ein: 0.06 });
     g.wurzel = g.held.clips.get(clip)?.userData?.wurzel ? { clip, alt: null } : null;
-    toene.spiele('koerper_faellt', { p: g.p, nach: clip.startsWith('Tod_') ? 1.0 : 0.7 });   // Körper schlägt auf
+    toene.spiele('koerper_faellt', { p: g.p, nach: { Tod_Links: 1.4, Tod_Rechts: 1.5, Tod_Rueckwaerts: 2.0, Tod_Vorwaerts: 1.2 }[clip] ?? 0.8 });   // wenn die Hüfte am Boden ist
     g.zeigen = 0.6;
   }
 
@@ -264,7 +264,7 @@ export class Gegner {
   }
 
   denken(g, dt, H, heldTot, lebend) {
-    if (g.langsam > 0) { g.langsam -= dt; dt *= g.langsamF ?? 0.5; }   // Fluch: alles am Gegner halb so schnell
+    if (g.langsam > 0) dt *= g.langsamF ?? 0.5;   // Fluch: alles am Gegner halb so schnell (läuft in nachher ab)
     const dx = H.x - g.p.x, dz = H.z - g.p.z, d = Math.hypot(dx, dz);
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
@@ -405,6 +405,7 @@ export class Gegner {
         else g.held.huelle.position.copy(g.p);
       }
       g.held.huelle.rotation.y = g.blick;
+      if (g.langsam > 0) g.langsam -= dt;
       g.held.bild(g.langsam > 0 ? dt * (g.langsamF ?? 0.5) : dt, { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
       // Schweif an der Klinge
       if (g.schweif.an) {
