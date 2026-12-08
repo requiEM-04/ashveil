@@ -34,7 +34,7 @@ export const LINKS = {
 const HINWEIS_NAH = {
   schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: Ausfall, Stich 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Wuchtschlag, Linie 6,5 m nach vorn' },
-  anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Schlag von oben' },
+  anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Schlag von oben, danach ein Befehl' },
 };
 
 export const KLASSEN = {
@@ -666,7 +666,7 @@ export class Faehigkeiten {
     const A = alle[w.name] || [];
     const umbau = (schritte, tempo, schaden) => schritte.map(sch => sch.map(d => ({ ...d, tempo: d.tempo * tempo, kontakte: d.kontakte.map(kt => ({ ...kt, schaden: Math.round(kt.schaden * schaden) })) })));
     let liste = null;
-    if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.35, 0.7);
+    if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
     return (this._hiebe[schluessel] = liste);
   }
@@ -693,7 +693,8 @@ export class Faehigkeiten {
   }
   // Nach jedem Kontakt eines Hiebs: der Anführer gibt nach dem dritten einen Befehl
   nachKontakt(w, an) {
-    if (this.w.klasse !== 'anfuehrer' || an.folge !== 2) return;
+    // nach dem dritten Hieb und nach dem Schlag von oben (gehalten, folge null)
+    if (this.w.klasse !== 'anfuehrer' || (an.folge != null && an.folge !== 2)) return;
     this.zb.befehl(this.heldF(), 0.8);
     this.buff.befehl = HALTEN_KLASSE.befehl.dauer;
   }
