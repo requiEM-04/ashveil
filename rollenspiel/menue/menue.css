@@ -11,7 +11,9 @@
 #hauptmenue[hidden] { display: none; }
 /* Ränder fürs Handy: die Streifen tragen die Randfarben der Szene (setzt menue.js), Safari zieht sie in Status- und Werkzeugleiste.
    Kein Gummiband-Ziehen der Seite. */
-#hauptmenue .kante { position: fixed; left: 0; right: 0; height: 1px; z-index: 3; pointer-events: none; background: transparent; }
+#hauptmenue .kante { position: fixed; left: 0; right: 0; height: 1px; z-index: 3; pointer-events: none; background: transparent; display: none; }
+/* Nur auf Touch-Geräten (dort färbt Safari die Leisten nach den Rand-Elementen); am Rechner keine Streifen */
+@media (hover: none) and (pointer: coarse) { #hauptmenue .kante { display: block; } }
 #hauptmenue .kante.oben { top: 0; }
 #hauptmenue .kante.unten { bottom: 0; }
 html:has(#hauptmenue:not([hidden])), html:has(#hauptmenue:not([hidden])) body { overscroll-behavior: none; touch-action: none; }

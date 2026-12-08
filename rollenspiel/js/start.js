@@ -1,23 +1,23 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.4';
-import { physikStart, Kapsel } from './physik.js?v=n0.4';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.4';
-import { Eingabe } from './eingabe.js?v=n0.4';
-import { Verfolger } from './kamera.js?v=n0.4';
-import { Held } from './held.js?v=n0.4';
-import { Steuerung } from './steuerung.js?v=n0.4';
-import { Pruefstand } from './pruefstand.js?v=n0.4';
-import { Regler } from './regler.js?v=n0.4';
-import { W } from './werte.js?v=n0.4';
-import { Staub } from './staub.js?v=n0.4';
-import { Parkour } from './parkour.js?v=n0.4';
-import { Effekte } from './kampf/effekte.js?v=n0.4';
-import { Puppen } from './kampf/puppen.js?v=n0.4';
-import { Zahlen } from './kampf/zahlen.js?v=n0.4';
-import { Waffen } from './kampf/waffen.js?v=n0.4';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.4';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.5';
+import { physikStart, Kapsel } from './physik.js?v=n0.5';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.5';
+import { Eingabe } from './eingabe.js?v=n0.5';
+import { Verfolger } from './kamera.js?v=n0.5';
+import { Held } from './held.js?v=n0.5';
+import { Steuerung } from './steuerung.js?v=n0.5';
+import { Pruefstand } from './pruefstand.js?v=n0.5';
+import { Regler } from './regler.js?v=n0.5';
+import { W } from './werte.js?v=n0.5';
+import { Staub } from './staub.js?v=n0.5';
+import { Parkour } from './parkour.js?v=n0.5';
+import { Effekte } from './kampf/effekte.js?v=n0.5';
+import { Puppen } from './kampf/puppen.js?v=n0.5';
+import { Zahlen } from './kampf/zahlen.js?v=n0.5';
+import { Waffen } from './kampf/waffen.js?v=n0.5';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.5';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
