@@ -173,9 +173,14 @@ export class Faehigkeiten {
     this.zonenBild(dW);
     this.auraBild(dW);
     const K = this.K;
-    if (K && e && !this.nun && !this.ultiNun && !w.angriff && !w.zauberNun) {
+    // Taste während eines laufenden Angriffs oder Zaubers: 0,5 s vormerken, dann auslösen
+    if (this.vorgemerkt && (this.vorgemerkt.t -= dt) <= 0) this.vorgemerkt = null;
+    const frei = !this.nun && !this.ultiNun && !w.angriff && !w.zauberNun;
+    if (K && e && !frei) for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) if (e.neu(code) && this.def(k)) this.vorgemerkt = { k, t: 0.5 };
+    if (K && e && frei) {
       for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) {
-        if (!e.neu(code)) continue;
+        if (!e.neu(code) && this.vorgemerkt?.k !== k) continue;
+        this.vorgemerkt = null;
         const d = this.def(k); if (!d) continue;
         if (this.buff.pakt > 0) { if (d.id !== 'entfesselt') this.kosten(6); }
         else if (this.cd[k] > 0) { w.zuFrueh(k); continue; }
@@ -519,8 +524,9 @@ export class Faehigkeiten {
       const eben = V(r.x, 0, r.z).normalize();
       for (const { t } of this.linie(p, eben, 45, 0.9)) this.hieb(t, 110, { art: 'schuss', wucht: 1.4, krit: true, richtung: eben.clone() });
     } else {
-      // Buch: Siegel am Fadenkreuz
-      const m = w.boden(u.mitte.clone().setY(u.mitte.y + 2), 8) || u.mitte;
+      // Buch: Siegel am Fadenkreuz; ist ein Gegner eingerastet, unter ihm
+      const m0 = u.ziel && !u.ziel.tot ? u.ziel.p : u.mitte;
+      const m = w.boden(m0.clone().setY(m0.y + 2), 8) || m0;
       w.zauberbild.bodenStoss(m, { radius: 6 }); w.effekte.ring(m, this.farbe, 6, 0.7); w.effekte.ring(m, '#ffffff', 3, 0.5);
       w.effekte.strahl(m, m.clone().setY(m.y + 8), this.farbe, 1.2, 0.5, false);
       for (const t of this.ziele(m, 6)) this.hieb(t, 55, { art: 'zauber', wucht: 1.1, richtung: V(t.p.x - m.x, 0, t.p.z - m.z).normalize() });
