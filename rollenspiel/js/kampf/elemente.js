@@ -75,7 +75,7 @@ export const ELEMENTE = {
       kurz: { form: 'sofort', schaden: 10, weite: 26, abkling: 0.32, sprung: { n: 1, weite: 3, faktor: 0.5 } },
       lang: { form: 'kugelblitz', tempo: 9, weite: 24, zapp: { r: 2.2, alle: 0.25, schaden: 4 }, ende: { r: [1.5, 3], schaden: [12, 36] } },
       q: { form: 'gabel', schaden: 18, faktor: 0.75, stufen: 3, gabel: 2, sprung: 6, weite: 32, abkling: 7 },
-      e: { form: 'sprung', weite: 10, schaden: 12, ende: { r: 2.5, schaden: 16, betaeubung: 0.6 }, abkling: 8 },
+      e: { form: 'sprung', weite: 16, schaden: 12, ende: { r: 2.5, schaden: 16, betaeubung: 0.6 }, abkling: 8 },
       r: { form: 'dauerstrahl', dauer: 2, dps: 18, sprung: { n: 2, weite: 5 } },
       f: { form: 'gewitter', weite: 32, r: 7, dauer: 3, alle: 0.25, schaden: 18, betaeubung: 0.4, ende: { schaden: 35, betaeubung: 2 } },
     },

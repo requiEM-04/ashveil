@@ -17,6 +17,11 @@ export function festerQuader(welt, mitte, halb, drehung = null) {
   const d = R.ColliderDesc.cuboid(halb.x, halb.y, halb.z).setTranslation(mitte.x, mitte.y, mitte.z).setRotation(quat(drehung));
   return welt.createCollider(d.setFriction(0.8));
 }
+// Ebener Boden als Halbraum (unendlich, robust): ein riesiger Quader ließ die Kapsel an manchen Stellen durchsinken
+export function festerBoden(welt, y = 0) {
+  if (R.HalfSpace) return welt.createCollider(new R.ColliderDesc(new R.HalfSpace({ x: 0, y: 1, z: 0 })).setTranslation(0, y, 0).setFriction(0.8));
+  return festerQuader(welt, { x: 0, y: y - 2, z: 0 }, { x: 200, y: 2, z: 200 });
+}
 export function festeSaeule(welt, mitte, halbeHoehe, radius) {
   return welt.createCollider(R.ColliderDesc.cylinder(halbeHoehe, radius).setTranslation(mitte.x, mitte.y, mitte.z));
 }
@@ -186,9 +191,11 @@ export class Kapsel {
     this.koerper.setNextKinematicTranslation({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });
   }
 
+  // Etwas über dem Boden absetzen: liegt die Kapsel genau auf, zählt der Controller das als Eindringen und lässt sie durchsinken
   setzen(p) {
-    this.koerper.setTranslation({ x: p.x, y: p.y + this.mitte, z: p.z }, true);
-    this.koerper.setNextKinematicTranslation({ x: p.x, y: p.y + this.mitte, z: p.z });
+    const y = p.y + this.mitte + 0.06;
+    this.koerper.setTranslation({ x: p.x, y, z: p.z }, true);
+    this.koerper.setNextKinematicTranslation({ x: p.x, y, z: p.z });
   }
 
   // Fußpunkt (nach dem letzten Physikschritt)

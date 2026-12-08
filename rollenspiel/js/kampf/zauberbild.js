@@ -9,11 +9,11 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.14b';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, zuf, zw } from './teilchen.js?v=n0.14b';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.14b';
-import { ELEMENTE } from './elemente.js?v=n0.14b';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.14b';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.15';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, zuf, zw } from './teilchen.js?v=n0.15';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.15';
+import { ELEMENTE } from './elemente.js?v=n0.15';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.15';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -54,7 +54,9 @@ export class Zauberbild {
   constructor(szene, { kamera, effekte = null, stufe = 'mittel' } = {}) {
     const leicht = stufe === 'leicht';
     // Leistung je Grafikstufe: Strahlschritte im Volumen-Feuer, wie viele Volumen gleichzeitig, wie viele Effekt-Lichter
-    const Q = { leicht: { schritte: 0.5, anzahl: 0.35, lichter: 2 }, mittel: { schritte: 0.7, anzahl: 0.6, lichter: 3 }, hoch: { schritte: 1, anzahl: 1, lichter: 5 } }[stufe] || { schritte: 0.7, anzahl: 0.6, lichter: 3 };
+    // weit: Feuer-Volumen weiter weg als das bleiben unsichtbar; brand: Flammen-Volumen an brennenden Gegnern (sonst nur Glut und Rauch)
+    const Q = { leicht: { schritte: 0.5, anzahl: 0.35, lichter: 2, weit: 45, brand: false }, mittel: { schritte: 0.7, anzahl: 0.6, lichter: 3, weit: 60, brand: true }, hoch: { schritte: 1, anzahl: 1, lichter: 5, weit: 100, brand: true } }[stufe] || { schritte: 0.7, anzahl: 0.6, lichter: 3, weit: 50, brand: true };
+    this.Q = Q;
     this.szene = szene; this.kam = kamera; this.effekte = effekte;
     this.uhr = 0;
     this.laufend = []; this.ereignisse = [];
@@ -91,7 +93,7 @@ export class Zauberbild {
     pool('brand', 'flamme', 6, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 26 });
     pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
-    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.3, farbe: STIL.E.schweif });
+    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.4, farbe: STIL.E.schweif });
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
     this.lichter = Array.from({ length: Q.lichter }, () => { const l = new T.PointLight(STIL.licht, 0, 12, 1.6); l.userData.halter = null; szene.add(l); return l; });
     this.lichtNr = 0;
@@ -233,14 +235,14 @@ export class Zauberbild {
   // Brennen am Gegner: eine Flamme hängt an der Brust, Rauchfäden steigen, Glut springt ab
   brennen({ folgen = null } = {}, dauer = 3.5) {
     if (!folgen) return;
-    const f = this.nimm('brand'), q = v3();
+    const f = this.Q.brand ? this.nimm('brand') : null, q = v3();
     this.lauf((e, dt) => {
       q.copy(folgen());
       const st = glatt(e.t / 0.25) * (1 - glatt((e.t - dauer + 0.8) / 0.8));
-      f.gruppe.position.set(q.x, q.y - 0.2, q.z); f.form({ radius: 0.14 + 0.03 * Math.sin(e.t * 5), hoehe: (0.45 + 0.15 * Math.sin(e.t * 3.1)) * st + 0.01 }); f.U.kraft.value = 1.3 + 0.5 * st;
+      if (f) { f.gruppe.position.set(q.x, q.y - 0.2, q.z); f.form({ radius: 0.14 + 0.03 * Math.sin(e.t * 5), hoehe: (0.45 + 0.15 * Math.sin(e.t * 3.1)) * st + 0.01 }); f.U.kraft.value = 1.3 + 0.5 * st; }
       if (dt > 0 && zuf() < 0.25 * st) this.ballen.setzen({ p: q.clone().add(v3(0, 0.3, 0)), v: v3(zw(-0.1, 0.1), zw(0.5, 1.0), zw(-0.1, 0.1)), leben: zw(1.2, 2.2), groesse: [0.06, 0.4], deck: 0.7, farbe: STIL.russ, glut: 0.1, glutAb: 3, auftrieb: 0.5, luft: 1.2 });
       if (dt > 0 && zuf() < 0.2 * st) this.funken.setzen({ p: q.clone(), v: v3(zw(-0.4, 0.4), zw(0.6, 1.6), zw(-0.4, 0.4)), leben: zw(0.5, 1.1), farbe: STIL.funken, breite: 0.012, schwer: -0.05, luft: 1 });
-      if (e.t > dauer) { this.gib(f); return false; }
+      if (e.t > dauer) { if (f) this.gib(f); return false; }
     }, true);
   }
 
@@ -784,6 +786,8 @@ export class Zauberbild {
     this.blitzeW.schritt(welt, kam); this.blitzeK.schritt(welt, kam); this.figuren.schritt(welt);
     this.funkenH.schritt(dt, kam); this.ballenH.schritt(dt, kam); this.flecken.schritt(dt);
     if (this.puls) this.puls.st.value = Math.max(0, this.puls.st.value - dt * 1.6);
-    for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) k.U.zeit.value = this.uhr;
+    // Feuer-Volumen: Zeit weiter, weit entfernte nicht zeichnen (ein Volumen kostet je Bildpunkt viele Schritte)
+    const W2 = this.Q.weit * this.Q.weit, kp = kam?.position;
+    for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
