@@ -37,6 +37,7 @@ export class Tageszeit {
     this.ziel = null;                 // Zeitraffer bis zu dieser Stunde
     this.fremd = false;               // zu zweit als Gast: der Ersteller des Raums bestimmt die Zeit (nichts speichern)
     this.hell = null;
+    this.nachtHell = 1;               // je Karte: dunkle Karten (dunkler Boden, Wald) brauchen nachts mehr Mond- und Himmelslicht
     this.c = { horizont: new T.Color(), zenit: new T.Color(), oben: new T.Color(), unten: new T.Color(), licht: new T.Color() };
     // Himmel: Verlauf vom Horizont (gleich dem Nebel, damit die Ferne nahtlos verschwimmt) zum Zenit
     const { uniform, mix, smoothstep, positionWorldDirection } = T.TSL;
@@ -100,9 +101,10 @@ export class Tageszeit {
     g.szene.fog.near = a.nebel[0] + (b.nebel[0] - a.nebel[0]) * t;
     g.szene.fog.far = a.nebel[1] + (b.nebel[1] - a.nebel[1]) * t;
     g.himmel.color.copy(c.oben); g.himmel.groundColor.copy(c.unten);
-    g.himmel.intensity = a.hemi + (b.hemi - a.hemi) * t;
+    const nacht = 1 + (this.nachtHell - 1) * (1 - glatt(-0.3, 0.06, h));
+    g.himmel.intensity = (a.hemi + (b.hemi - a.hemi) * t) * nacht;
     g.sonne.color.copy(c.licht);
-    g.sonne.intensity = a.staerke + (b.staerke - a.staerke) * t;
+    g.sonne.intensity = (a.staerke + (b.staerke - a.staerke) * t) * nacht;
     // Licht kommt von der Sonne, nachts vom Mond (gegenüber, fest hoch); dazwischen weich überblenden.
     // Sonne nie flacher als 10°, sonst werden die Schatten endlos lang.
     const az = w - 1.0, hs = Math.max(0.17, h * 0.82);   // mittags wie bisher: schräg von vorn rechts

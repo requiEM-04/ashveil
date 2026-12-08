@@ -1,33 +1,34 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.16';
-import { physikStart, Kapsel } from './physik.js?v=n0.16';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.16';
-import { Eingabe } from './eingabe.js?v=n0.16';
-import { Verfolger } from './kamera.js?v=n0.16';
-import { Held } from './held.js?v=n0.16';
-import { Steuerung } from './steuerung.js?v=n0.16';
-import { Pruefstand } from './pruefstand.js?v=n0.16';
-import { Regler } from './regler.js?v=n0.16';
-import { W } from './werte.js?v=n0.16';
-import { Staub } from './staub.js?v=n0.16';
-import { Parkour } from './parkour.js?v=n0.16';
-import { Effekte } from './kampf/effekte.js?v=n0.16';
-import { Puppen } from './kampf/puppen.js?v=n0.16';
-import { Zahlen } from './kampf/zahlen.js?v=n0.16';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.16';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.16';
-import { Gegner } from './kampf/gegner.js?v=n0.16';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.16';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.16';
-import { Nachbild } from './kampf/nachbild.js?v=n0.16';
-import { randPuls } from './kampf/teilchen.js?v=n0.16';
-import { Tageszeit } from './tageszeit.js?v=n0.16';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.16';
-import { Ziele } from './kampf/ziele.js?v=n0.16';
-import { Zustand } from './kampf/zustand.js?v=n0.16';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.16';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.16b';
+import { physikStart, Kapsel } from './physik.js?v=n0.16b';
+import * as testKarte from './testgelaende.js?v=n0.16b';
+import * as lichtung from './lichtung.js?v=n0.16b';
+import { Eingabe } from './eingabe.js?v=n0.16b';
+import { Verfolger } from './kamera.js?v=n0.16b';
+import { Held } from './held.js?v=n0.16b';
+import { Steuerung } from './steuerung.js?v=n0.16b';
+import { Pruefstand } from './pruefstand.js?v=n0.16b';
+import { Regler } from './regler.js?v=n0.16b';
+import { W } from './werte.js?v=n0.16b';
+import { Staub } from './staub.js?v=n0.16b';
+import { Parkour } from './parkour.js?v=n0.16b';
+import { Effekte } from './kampf/effekte.js?v=n0.16b';
+import { Puppen } from './kampf/puppen.js?v=n0.16b';
+import { Zahlen } from './kampf/zahlen.js?v=n0.16b';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.16b';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.16b';
+import { Gegner } from './kampf/gegner.js?v=n0.16b';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.16b';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.16b';
+import { Nachbild } from './kampf/nachbild.js?v=n0.16b';
+import { randPuls } from './kampf/teilchen.js?v=n0.16b';
+import { Tageszeit } from './tageszeit.js?v=n0.16b';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.16b';
+import { Ziele } from './kampf/ziele.js?v=n0.16b';
+import { Zustand } from './kampf/zustand.js?v=n0.16b';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.16b';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -61,7 +62,12 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz } = gelaendeBauen(grafik.szene, welt);
+  // Karte: die Lichtung im Wald; das graue Testgelände mit Parkour unter ?karte=test
+  const KARTE = new URLSearchParams(location.search).get('karte') === 'test' ? testKarte : lichtung;
+  const { START, START_BLICK } = KARTE;
+  if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = KARTE.UNTER; }
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [] } = KARTE.gelaendeBauen(grafik.szene, welt);
+  if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
 
@@ -79,11 +85,12 @@ async function start() {
   kam.gier = START_BLICK;
   const pruef = new Pruefstand($('#messwerte'));
   const staub = new Staub(grafik.szene);
-  const lauf = new Parkour(parkour, $('#parkour'));
+  const lauf = parkour ? new Parkour(parkour, $('#parkour')) : null;
   fortschritt(0.6, 'Waffen …');
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
   // Tag und Nacht (Pause: Tag, Nacht, Wechsel an/aus). Nachts leuchten die Effekte additiv.
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
+  tageszeit.nachtHell = KARTE.NACHT_HELL || 1; tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
   // Gegner zuerst: sie klonen den Helden, bevor er seine Waffen in die Hand bekommt
   fortschritt(0.65, 'Gegner …');
@@ -124,6 +131,7 @@ async function start() {
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
   gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
+    if (zustand.schutz > 0 || zustand.tot) return;   // Schutz nach der Wiederkehr
     schaden = waffen.fk.abfangen(schaden);   // Schildwall, Unbeugsam, Schutzwort
     zustand.schaden(schaden);
     const brust = steuerung.fuss.clone(); brust.y += 1.35;
@@ -138,6 +146,28 @@ async function start() {
   const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
   netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
+  // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg vom Mitspieler)
+  const SCHUTZ = 3;
+  let letzterPunkt = -1, schutzT = 0;
+  const wiederkehrPunkt = () => {
+    const mp = mitspieler.p;
+    let wahl = spawns.map((s, i) => ({ s, i, w: Math.random() + (mp ? Math.min(1, s.p.distanceTo(mp) / 40) : 0) })).filter(x => x.i !== letzterPunkt || spawns.length === 1);
+    wahl.sort((a, b) => b.w - a.w);
+    const { s, i } = wahl[0];
+    letzterPunkt = i;
+    steuerung.zurueck(s.p, s.blick); kam.gier = s.blick - Math.PI; kam.nick = -0.18;
+  };
+  // Schutz sichtbar machen: Ring am Boden und Hinweis, der Held flackert leicht
+  const schutzZeigen = () => {
+    schutzT = 0;
+    effekte.ring(steuerung.fuss.clone().setY(steuerung.fuss.y + 0.05), waffen.E.kante, 1.6, 0.8);
+    anzeige.meldung({ text: 'Zurück', unter: SCHUTZ + ' s geschützt' });
+  };
+  const schutzBild = dt => {
+    schutzT += dt;
+    held.huelle.visible = zustand.schutz <= 0.05 || Math.sin(schutzT * 28) > -0.6;
+    if (zustand.schutz <= dt) held.huelle.visible = true;
+  };
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
   if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler };
 
@@ -260,9 +290,9 @@ async function start() {
       if (eingabe.neu('KeyT') && zuruckWarte > 0) anzeige.meldung({ text: 'Noch nicht', unter: 'Zurücksetzen wieder in ' + Math.ceil(zuruckWarte) + ' s' });
       else if (eingabe.neu('KeyT')) {
         zuruckWarte = 10;
-        const kp = lauf.zurueckPunkt();
+        const kp = lauf?.zurueckPunkt();
         if (kp) { steuerung.zurueck(kp.p, kp.blick); kam.gier = kp.blick - Math.PI; kam.nick = -0.18; }
-        else { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+        else wiederkehrPunkt();
       }
       if (eingabe.neu('F3')) pruef.umschalten();
     }
@@ -271,7 +301,8 @@ async function start() {
     const spielt = eingabe.gefangen && !zustand.tot && !waffen.fremdHalt;   // Ulti des Mitspielers: alle halten inne
     if (zustand.tot) {
       fallZeit += dt;
-      if (fallZeit > 3.5) { fallZeit = 0; zustand.zurueck(); held.einmalStop(); gegner.allesZurueck(); zumKampf(); }
+      // Tod: nach kurzer Zeit an einem zufälligen Wiederkehr-Punkt, 3 s Schutz
+      if (fallZeit > 2.5) { fallZeit = 0; zustand.zurueck(SCHUTZ); held.einmalStop(); gegner.allesZurueck(); wiederkehrPunkt(); schutzZeigen(); }
     }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);
@@ -283,7 +314,7 @@ async function start() {
     welt.step();
     steuerung.nachher();
     gegner.lesen(dtTreffer);
-    if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
+    if (steuerung.fuss.y < -30) wiederkehrPunkt();
     // Harte Landung kostet Leben (ab etwa 6 m freiem Fall)
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 16) { const n = Math.round((steuerung.fallTempo - 16) * 5); zustand.schaden(n); zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.3), n, { eigen: true }); anzeige.schmerz(0.6); }
     zustand.bild(dt);
@@ -295,7 +326,8 @@ async function start() {
         effekte.blitz(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.1), '#ffe2a8', 2, 0.3);
       }
     }
-    lauf.bild(dt, steuerung.fuss);
+    lauf?.bild(dt, steuerung.fuss);
+    if (zustand.schutz > 0) schutzBild(dt);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
   };
@@ -356,6 +388,7 @@ async function start() {
     // Rauch im Feuer: am Tag vom Himmel beleuchtet, nachts fast nur von der Glut; der Schlund dämpft das Licht, Blitze hellen auf
     const tagAnteil = Math.max(0, Math.min(1, (tageszeit.hoehe + 0.1) / 0.3));
     UMGEBUNG.value = 0.3 + 0.7 * tagAnteil;
+    gegner.dunkel = 1 - tagAnteil;     // Gegner-Umriss in Elementfarbe nachts und in der Dämmerung
     // Funken: am Tag deckend in eigener Farbe, nachts leuchtend; beim Einfrieren deckend (sie hängen sichtbar in der Luft)
     FUNKEN_DECK.value = Math.max(tagAnteil, waffen.frost);
     nachbild.frost = waffen.frost;

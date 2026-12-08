@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.16';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.16b';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -497,7 +497,7 @@ export class Schweif {
       if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
     const g = this.mesh.geometry;
-    puffer(g, 'position', pos, 3, 600); puffer(g, 'alter', alt, 1, 200); puffer(g, 'uv', uvs, 2, 400); puffer(g, 'index', idx, 1, 600);
+    puffer(g, 'position', pos, 3, 1800); puffer(g, 'alter', alt, 1, 600); puffer(g, 'uv', uvs, 2, 1200); puffer(g, 'index', idx, 1, 1800);
     g.setDrawRange(0, idx.length);
     this.mesh.visible = true;
   }

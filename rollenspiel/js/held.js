@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.16';
-import { FussIK } from './fuss_ik.js?v=n0.16';
+import { W } from './werte.js?v=n0.16b';
+import { FussIK } from './fuss_ik.js?v=n0.16b';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -20,8 +20,8 @@ const KLEIDUNG = KLEIDUNG_SAETZE[KLEIDUNG_WAHL] || KLEIDUNG_SAETZE.v2;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
-// nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). pistole_clips_v2 (Bereit gesenkt beidhändig, Zielen, Schuss) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/bewegung_clips_v2.glb', 'clips/pistole_clips_v2.glb'];
+// nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v2 (Bereit gesenkt beidhändig, Zielen, Schuss) ersetzt die gleichnamigen aus fernkampf_clips.
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v2.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
@@ -31,6 +31,17 @@ const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 // Tempo, zu dem die Gang-Clips passen (m/s, aus extras.wurzel der v2-Clips); Abspieltempo = Spieltempo ÷ Clip-Tempo
 const CLIP_TEMPO = { gehen: 1.1, laufen: 5.82, rennen: 8.69, rueck: 0.73 };
 const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
+// Varianten (bewegung_varianten.glb): Stamm_2, Stamm_3 neben dem Stamm selbst (Stamm_1 ist der bisherige Clip).
+// Gewählt wird beim Eintritt in den Zustand, nie zweimal hintereinander dieselbe; im Gang nur, solange der Zustand unsichtbar ist.
+const VARIANTE = /^(Idle|Walk|Run|Sprint|Jump_Start_Stand|Jump_Start_Lauf|Jump_Land|Jump_Land_Hart)_(\d+)$/;
+// Tempo je Gang-Clip (m/s, aus extras.wurzel). Run_2 ist für 3 m/s gebaut: bei schnellerem Lauf zu gehetzt, dann nicht im Topf.
+const GANG_TEMPO = { Walk: 1.1, Walk_2: 1.32, Run: 5.82, Run_2: 3.05, Sprint: 8.69 };
+const HOECHST = { Run_2: 4 };
+// Absprung und Landung (Bilder, 30/s): von = kurz vor dem Abheben bzw. am Bodenkontakt (die Physik springt und landet sofort),
+// ende = ab hier nur noch Flughaltung bzw. Stehen
+const ZEITEN = { Jump_Start_Stand: { von: 4, ende: 26 }, Jump_Start_Stand_2: { von: 5 }, Jump_Start_Stand_3: { von: 5 }, Jump_Start_Lauf: { von: 2 }, Jump_Start_Lauf_2: { von: 2 },
+  Jump_Land: { von: 0, ende: 26 }, Jump_Land_2: { von: 2 }, Jump_Land_3: { von: 2 }, Jump_Land_Hart: { von: 0 }, Jump_Land_Hart_2: { von: 1 } };
+const _q = new T.Quaternion(), _v = new T.Vector3();
 
 export class Held {
   async laden(loader, art = 'mann') {
@@ -100,6 +111,17 @@ export class Held {
 
   aufbauen(innen, clips, skala = null) {
     this.clips = clips;
+    this.varianten = new Map();
+    for (const n of clips.keys()) {
+      const m = VARIANTE.exec(n);
+      if (!m || m[2] === '1' || !clips.has(m[1]) || HOECHST[n] < W.laufen) continue;
+      if (!this.varianten.has(m[1])) this.varianten.set(m[1], [m[1]]);
+      this.varianten.get(m[1]).push(n);
+    }
+    this.letzteVariante = {};
+    this.variantenFrei = {};
+    this.buchArm = false;              // Buch in der linken Hand: Arm ruhig vor dem Bauch (buch_schicht.glb), sonst schwingt er mit
+    this.buchW = 0; this.buchT = 0;
     innen.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
 
     // Größe: Kopfknochen auf 1,62 m (Figur etwa 1,78 m), Breite nach W.breite
@@ -153,6 +175,13 @@ export class Held {
 
   // ---------- Clips und Aktionen ----------
   hat(name) { return this.clips.has(name); }
+  // Zufällige Variante zu einem Stamm (ohne Varianten der Stamm selbst), nicht dieselbe wie beim letzten Mal
+  wahl(stamm) {
+    const l = this.varianten.get(stamm); if (!l) return stamm;
+    let i = Math.floor(Math.random() * l.length);
+    if (l[i] === this.letzteVariante[stamm]) i = (i + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length;
+    return (this.letzteVariante[stamm] = l[i]);
+  }
   dauer(name) { return this.clips.get(name)?.duration || 0; }
   // kanal: eigene Aktion für denselben Clip (Haltung 'h', Luft 'l'), sonst teilen sich Haltung und Bewegung
   // bzw. Laufen und Luft eine Aktion und überschreiben sich Zeit und Gewicht
@@ -264,8 +293,9 @@ export class Held {
 
   // Haltung der oberen Hälfte: schleife = Clip läuft weiter, sonst festes Bild bei zeit; voll = im Stand auch die Beine; null löst sie
   // lauf: Anteil der Haltung beim Laufen (0 = beim Laufen übernimmt der Gang den Oberkörper, 1 = Haltung bleibt)
-  halte(name, { zeit = 0, schleife = false, tempo = 1, ein = 0.15, voll = false, lauf = 1 } = {}) {
-    if (this.haltung && this.haltung.name === name) { Object.assign(this.haltung, { zeit, schleife, tempo, voll, lauf }); return; }
+  // nurStand: nur im Stand, beim Gehen, Laufen und in der Luft übernimmt der Gang den Oberkörper (z. B. Buch: dann hält buchArm den linken Arm)
+  halte(name, { zeit = 0, schleife = false, tempo = 1, ein = 0.15, voll = false, lauf = 1, nurStand = false } = {}) {
+    if (this.haltung && this.haltung.name === name) { Object.assign(this.haltung, { zeit, schleife, tempo, voll, lauf, nurStand }); return; }
     if (this.haltung) this.haltAus.push(this.haltung);
     this.haltung = null;
     if (!name) return;
@@ -273,7 +303,7 @@ export class Held {
     if (!o) return;
     const alt = this.haltAus.find(h => h.name === name);
     this.haltAus = this.haltAus.filter(h => h !== alt);
-    this.haltung = { name, o, u, w: alt ? alt.w : 0, schleife, zeit, tempo, voll, lauf, t: alt ? alt.t : 0, ein };
+    this.haltung = { name, o, u, w: alt ? alt.w : 0, schleife, zeit, tempo, voll, lauf, nurStand, t: alt ? alt.t : 0, ein };
   }
 
   // Einzelne Bewegung: von/bis in Sekunden des Clips, tempo; voll = im Stand auch die Beine, halten = am Ende stehen bleiben
@@ -365,35 +395,30 @@ export class Held {
   // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
   bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false }) {
     const g = this.gang;
-    // Rutschen am steilen Hang: geduckt (tiefster Punkt der weichen Landung), als volle Schicht über Gang und Haltung
-    if (rutscht && !this.rutsch && this.hat('Jump_Land')) this.rutsch = { o: this.aktion('Jump_Land', 'oben', 'r'), u: this.aktion('Jump_Land', 'unten', 'r'), w: 0, voll: true, immer: true };
-    if (this.rutsch) {
-      const r = this.rutsch;
-      r.w = klemm(r.w + dt * (rutscht ? 7 : -4), 0, 1);
-      r.o.time = 0.13; r.u.time = 0.13;
-      if (!rutscht && r.w <= 0) { r.o.setEffectiveWeight(0); r.u.setEffectiveWeight(0); this.rutsch = null; }
-    }
+    this.rutschen(dt, rutscht);
     if (ereignis === 'doppel') this.ruck = 0.22;
     if (ereignis === 'landung') this.ruck = Math.min(0.08, Math.max(0, (fall - 5) * 0.006));
     // Absprung: kurzer Clip ab kurz vor dem Abheben (die Physik springt sofort), dann die Fallschleife
     if (ereignis === 'sprung' || ereignis === 'doppel') {
       const ausLauf = tempo > 1.5 || ereignis === 'doppel';
-      const name = ausLauf ? 'Jump_Start_Lauf' : 'Jump_Start_Stand';
-      if (this.hat(name)) {
+      const stamm = ausLauf ? 'Jump_Start_Lauf' : 'Jump_Start_Stand';
+      if (this.hat(stamm)) {
+        const name = this.wahl(stamm), z = ZEITEN[name] || {};
         if (this.sprung && this.sprung.name !== name) { this.sprung.o.setEffectiveWeight(0); this.sprung.u?.setEffectiveWeight(0); }
         // v2 aus dem Stand: Füße heben in Bild 5 ab (die Physik springt sofort), ab Bild 26 Flughaltung = Fallschleife Bild 0
-        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von: (ausLauf ? 2 : 4) / 30, ende: ausLauf ? this.dauer(name) : Math.min(this.dauer(name), 26 / 30),
+        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von: (z.von ?? 2) / 30, ende: z.ende ? Math.min(this.dauer(name), z.ende / 30) : this.dauer(name),
           tempo: ereignis === 'doppel' ? 1.3 : 1, t: 0, w: 1 };
         this.luftZeit = 0;
       }
     }
     // Landung: weich oder hart nach Aufpralltempo, als Schicht über dem Gang (beim Laufen nur oben und schwächer)
     if (ereignis === 'landung' && fall > 2.5) {
-      const name = fall > HART && this.hat('Jump_Land_Hart') ? 'Jump_Land_Hart' : 'Jump_Land';
-      if (this.hat(name)) {
+      const stamm = fall > HART && this.hat('Jump_Land_Hart') ? 'Jump_Land_Hart' : 'Jump_Land';
+      if (this.hat(stamm)) {
+        const name = this.wahl(stamm), z = ZEITEN[name] || {};
         if (this.landung && this.landung.name !== name) { this.landung.o.setEffectiveWeight(0); this.landung.u?.setEffectiveWeight(0); }
-        // v2: weiche Landung federt in Bild 4 bis 8 tief ab und ist ab Bild 24 wieder aufrecht (Rest wäre nur Stehen)
-        this.landung = { name, o: this.aktion(name, 'oben', 'a'), u: this.aktion(name, 'unten', 'a'), t: 0, ende: name === 'Jump_Land' ? Math.min(this.dauer(name), 26 / 30) : this.dauer(name), w: 1, voll: true };
+        // v2: weiche Landung federt in Bild 4 bis 8 tief ab und ist ab Bild 24 wieder aufrecht (Rest wäre nur Stehen); t läuft in Clipzeit ab dem Bodenkontakt
+        this.landung = { name, o: this.aktion(name, 'oben', 'a'), u: this.aktion(name, 'unten', 'a'), t: (z.von || 0) / 30, ende: z.ende ? Math.min(this.dauer(name), z.ende / 30) : this.dauer(name), w: 1, voll: true };
       }
     }
 
@@ -407,12 +432,14 @@ export class Held {
     // Die Beine folgen dem Tempo rasch: beim Anhalten steht die Figur, sobald der Körper steht (kein Weiterlaufen auf der Stelle)
     const f = Math.min(1, dt * 15);
     for (const k of Object.keys(ziele)) this.gewichte[k] += (ziele[k] - this.gewichte[k]) * f;
+    this.gangVarianten();
     this.luftAnteil += ((amBoden ? 0 : 1) - this.luftAnteil) * Math.min(1, dt * (amBoden ? 14 : this.sprung ? 30 : 9));
 
     // Schritte von Gehen, Laufen und Sprint im Gleichtakt (gemeinsame Phase, 0 = linker Fuß vorn)
     const dG = g.gehen.o?.getClip().duration || 1, dL = g.laufen.o?.getClip().duration || 1;
     const dS = g.rennen.u?.getClip().duration || 1, dR = g.rueck.u?.getClip().duration || 1;
-    const freqG = Math.max(0.55, tempo / CLIP_TEMPO.gehen) / dG, freqL = Math.max(0.7, tempo / CLIP_TEMPO.laufen) / dL;
+    const clipTempo = (p, std) => { const a = p.u || p.o; return (a && GANG_TEMPO[this.clipName(a.getClip())]) || std; };
+    const freqG = Math.max(0.55, tempo / clipTempo(g.gehen, CLIP_TEMPO.gehen)) / dG, freqL = Math.max(0.7, tempo / clipTempo(g.laufen, CLIP_TEMPO.laufen)) / dL;
     const freqS = Math.max(0.7, tempo / CLIP_TEMPO.rennen) / dS;
     let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
     this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;
@@ -492,7 +519,7 @@ export class Held {
     const drehU = klemm(this.drehStand.w, 0, 1);
     let restO = 1, restU = 1;
     for (const s of schichten) {
-      const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t);
+      const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t) * (s.nurStand ? 1 - Math.max(bewegt, this.luftAnteil) : 1);
       s.o.setEffectiveWeight(w * restO); restO *= 1 - w;
       const halt = s === this.haltung || this.haltAus.includes(s);
       const wu = s.immer ? w : s.voll ? w * (1 - bewegt) * (halt ? 1 - drehU : 1) : 0;
@@ -528,6 +555,7 @@ export class Held {
       if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     this.mixer.update(dt);
+    this.buchArmBild(dt, restO);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
     this.zielen(dt);
 
@@ -537,6 +565,76 @@ export class Held {
     this.ruck = Math.max(0, this.ruck - dt * 0.9);
     this.neiger.rotation.z = 0;
     this.neiger.rotation.x = this.neigung + this.ruck;
+  }
+
+  // Gang-Varianten: Stand, Gehen, Laufen bekommen eine neue Variante, sobald ihr Gewicht fast 0 ist und sie vorher zu sehen waren
+  gangVarianten() {
+    const g = this.gang, n = this.gangNamen, gw = this.gewichte;
+    for (const [k, stamm] of [['stand', n.stand], ['gehen', n.gehen], ['laufen', n.laufen]]) {
+      if (!this.varianten.has(stamm) || !g[k]?.u) continue;
+      if (gw[k] > 0.3) { this.variantenFrei[k] = true; continue; }
+      if (gw[k] > 0.01 || !this.variantenFrei[k]) continue;
+      this.variantenFrei[k] = false;
+      const name = this.wahl(stamm);
+      if (name === this.clipName(g[k].u.getClip())) continue;
+      g[k].o?.setEffectiveWeight(0); g[k].u.setEffectiveWeight(0);
+      g[k] = { o: this.aktion(name, 'oben'), u: this.aktion(name, 'unten') };
+      if (k === 'stand') this.standZeit = 0;
+    }
+  }
+
+  // Rutschen (Slide auf C oder am steilen Hang) als volle Schicht über Gang und Haltung:
+  // Slide_Start einmal, Slide_Loop solange gerutscht wird, Slide_Ende einmal zurück in den Lauf.
+  rutschen(dt, rutscht) {
+    if (!this.hat('Slide_Loop')) return;
+    const clip = { start: 'Slide_Start', loop: 'Slide_Loop', ende: 'Slide_Ende' };
+    const setze = (r, teil, t) => {
+      if (r.o) { r.o.setEffectiveWeight(0); r.u.setEffectiveWeight(0); }
+      Object.assign(r, { teil, t, o: this.aktion(clip[teil], 'oben', 'r'), u: this.aktion(clip[teil], 'unten', 'r') });
+    };
+    let r = this.rutsch;
+    if (rutscht && !r) { r = this.rutsch = { w: 0, voll: true, immer: true }; setze(r, 'start', 3 / 30); }
+    if (!r) return;
+    const d = this.dauer(clip[r.teil]);
+    if (r.teil === 'start') {
+      r.t += dt * 1.25;
+      if (r.t >= d) setze(r, 'loop', 0);
+      else if (!rutscht && r.t > 0.4) setze(r, 'ende', 0);
+    } else if (r.teil === 'loop') {
+      r.t += dt;
+      if (!rutscht) setze(r, 'ende', 0);
+    } else {
+      r.t += dt * 1.2;
+      if (rutscht) setze(r, 'loop', 0);
+    }
+    const dn = this.dauer(clip[r.teil]);
+    const zeit = r.teil === 'loop' ? r.t % dn : Math.min(r.t, dn);
+    r.o.time = zeit; r.u.time = zeit;
+    if (r.teil !== 'ende') r.w = klemm(r.w + dt * 12, 0, 1);
+    else {
+      r.w = Math.min(r.w, klemm((dn - r.t) / 0.15, 0, 1));
+      if (r.t >= dn) { r.o.setEffectiveWeight(0); r.u.setEffectiveWeight(0); this.rutsch = null; }
+    }
+  }
+
+  // Buch in der linken Hand: nach dem Mischen den linken Arm (Schulter abwärts) auf Buch_Arm_L setzen, so weit der Gang
+  // den Oberkörper führt (frei = Rest nach Bewegungen und Haltungen). Beim Zaubern, Zielen und Rutschen ist frei 0.
+  buchArmBild(dt, frei) {
+    this.buchW += ((this.buchArm ? frei : 0) - this.buchW) * Math.min(1, dt * 14);
+    if (this.buchW < 0.01) return;
+    if (!this._buch) {
+      const c = this.clips.get('Buch_Arm_L');
+      this._buch = { dauer: c?.duration || 1, spuren: (c?.tracks || []).map(t => {
+        const i = t.name.lastIndexOf('.');
+        return { o: this.innen.getObjectByName(t.name.slice(0, i)), eig: t.name.slice(i + 1), ip: t.createInterpolant() };
+      }).filter(s => s.o && (s.eig === 'quaternion' || s.eig === 'position')) };
+    }
+    this.buchT = (this.buchT + dt) % this._buch.dauer;
+    for (const s of this._buch.spuren) {
+      const v = s.ip.evaluate(this.buchT);
+      if (s.eig === 'quaternion') s.o.quaternion.slerp(_q.fromArray(v), this.buchW);
+      else s.o.position.lerp(_v.fromArray(v), this.buchW);
+    }
   }
 
   // Zielkorrektur: Brust so drehen, dass die Vorwärtsachse der Waffe (oder Hand) zur gewünschten Richtung zeigt.

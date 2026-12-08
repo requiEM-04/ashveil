@@ -3,9 +3,9 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.16';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.16b';
 import * as klang from '../../../js/klang.js?v=2.13.1';
-import { AKTIV } from './elemente.js?v=n0.16';
+import { AKTIV } from './elemente.js?v=n0.16b';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -24,6 +24,22 @@ const ARTEN = {
   hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true }, { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
 };
+// Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
+// Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
+const UMRISS_BREITE = 0.0026;    // Weltmaß je Meter Abstand zur Kamera
+function umrissMaterial() {
+  const { positionLocal, normalLocal, uniform, cameraPosition, modelWorldMatrixInverse, vec4, normalize } = T.TSL;
+  const u = { dicke: uniform(0.01), farbe: uniform(new T.Color('#c21a2a')), staerke: uniform(0) };
+  const m = new T.MeshBasicNodeMaterial({ side: T.BackSide, transparent: true, depthWrite: false, fog: false });
+  // Hülle nach außen und etwas von der Kamera weg: so verschwinden die Linien zwischen Kleidungsteilen, nur der Umriss bleibt
+  const zurKamera = normalize(modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz.sub(positionLocal));
+  m.positionNode = positionLocal.add(normalLocal.mul(u.dicke)).sub(zurKamera.mul(u.dicke.mul(3.5)));
+  m.colorNode = u.farbe;
+  m.opacityNode = u.staerke;
+  m.u = u;
+  return m;
+}
+
 const WELLEN = n => {
   const k = Math.min(5, 2 + n);
   const liste = Array(k).fill('krieger');
@@ -42,6 +58,7 @@ export class Gegner {
     this.welle = 0;
     this.meldung = null;      // { text, unter } für die Anzeige, je Bild abgeholt
     this.beiTreffer = null;   // ({ schaden, richtung, wucht, schwer }) → Held getroffen
+    this.dunkel = 0;          // 0 Tag … 1 Nacht: so stark ist der Umriss
     this.leisten = document.createElement('div');
     this.leisten.id = 'gegnerleisten';
     document.body.appendChild(this.leisten);
@@ -66,6 +83,14 @@ export class Gegner {
     this.szene.add(held.huelle);
     const mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive) mats.push(m); });
+    const umriss = umrissMaterial(), haut = [];
+    held.innen.traverse(o => { if (o.isSkinnedMesh) haut.push(o); });
+    for (const o of haut) {
+      const h = new T.SkinnedMesh(o.geometry, umriss);
+      h.bind(o.skeleton, o.bindMatrix); h.bindMode = o.bindMode;
+      h.frustumCulled = false; h.castShadow = false; h.receiveShadow = false;
+      o.add(h);
+    }
     const kapsel = new Kapsel(this.welt, V(0, -50, 0), { radius: 0.3 * w.groesse, hoehe: 1.8 * w.groesse, gruppen: GRUPPE_GEGNER });
     kapsel.collider.setEnabled(false);
     const leiste = document.createElement('div');
@@ -73,7 +98,7 @@ export class Gegner {
     leiste.innerHTML = `<span>${w.titel}</span><b><i class="nach"></i><i class="wert"></i></b>`;
     this.leisten.appendChild(leiste);
     const g = {
-      gruppe: this, art, w, held, kapsel, mats, leiste,
+      gruppe: this, art, w, held, kapsel, mats, leiste, umriss,
       p: V(), rumpf: V(), kopf: V(), kopfAb: 1.48 * w.groesse, radius: 0.3 * w.groesse,
       aktiv: false, tot: true, leben: 0, anzeige: 0, nach: 0, zeigen: 0,
       blick: 0, v: V(), vy: 0, stoss: V(), tempo: 0, zustand: 'aus', t: 0, angriff: null, pause: 0, token: false,
@@ -354,6 +379,15 @@ export class Gegner {
       const l = g.leuchten * g.leuchten;
       const [er, eg, eb] = AKTIV.trefferRGB;
       for (const m of g.mats) m.emissive.setRGB(l * er, l * eg, l * eb);   // Kante des Elements beim Treffer
+      // Umriss im Dunkeln (Tote verblassen mit)
+      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.85;
+      um.visible = st > 0.01;
+      if (um.visible) {
+        um.u.staerke.value = st;
+        um.u.farbe.value.set(AKTIV.E.kante);
+        const ab = this.kamera.position.distanceTo(g.held.huelle.position);
+        um.u.dicke.value = UMRISS_BREITE * Math.max(3, ab) / Math.max(0.05, g.held.innen.getWorldScale(this._v).x);
+      }
       // Lebensleiste über dem Kopf
       g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
       g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));

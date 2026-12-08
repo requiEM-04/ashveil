@@ -3,8 +3,8 @@
 // Lage kommt 20-mal pro Sekunde über das Netz und wird 0,1 s versetzt weich gezeigt. Clips und Effekte kommen als Ereignisse.
 // Treffer auf ihn rechnet hier niemand aus: Der Schaden geht an seinen Browser, dort zieht er ihn selbst ab.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.16';
-import { AKTIV } from '../kampf/elemente.js?v=n0.16';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.16b';
+import { AKTIV } from '../kampf/elemente.js?v=n0.16b';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -86,7 +86,7 @@ export class Mitspieler {
   clip(m) {
     const h = this.held;
     if (m.a === 'gang') h.gangSetzen(m.g);
-    else if (m.a === 'halt') h.halte(m.n, m.o || {});
+    else if (m.a === 'halt') { h.halte(m.n, m.o || {}); h.buchArm = !!m.o?.buch; }
     else if (m.a === 'spiel') { h.spiele(m.n, m.o); if (h.einmal && m.t) h.einmal.t = m.t; }
     else if (m.a === 'weiter') { if (h.einmal?.name === m.n) Object.assign(h.einmal, { von: m.von, t: 0, ende: m.o.bis ?? h.dauer(m.n), tempo: m.o.tempo, halten: m.o.halten, fertig: false }); }
     else if (m.a === 'stop') h.einmalStop();
