@@ -3,6 +3,7 @@
 import * as T from 'drei';
 import { R } from '../physik.js?v=n0.19';
 import { AKTIV } from './elemente.js?v=n0.19';
+import { Verkohlen } from './verkohlen.js?v=n0.19';
 
 function leinenTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -78,7 +79,9 @@ export class Puppen {
     const rumpfC = c(R.ColliderDesc.capsule(0.2, 0.26).setTranslation(x, y + 1.27, z));
     const kopfC = c(R.ColliderDesc.ball(0.17).setTranslation(x, y + 1.83, z));
     const pfahlC = c(R.ColliderDesc.cylinder(0.45, 0.07).setTranslation(x, y + 0.45, z));
-    const puppe = { gruppe: this, wurzel, wipp, mats: [leinenMat, kopfMat], p: new T.Vector3(x, y, z), kipp: new T.Vector2(), kippV: new T.Vector2(), leuchten: 0, summe: 0, letzte: [] };
+    // Brand-Spuren (E1): eigene Material-Kopien je Puppe; Leinen und Kopf leuchten beim Treffer in der Kante des Elements
+    const verkohlen = new Verkohlen(wurzel);
+    const puppe = { gruppe: this, wurzel, wipp, verkohlen, ruhe: 0, mats: [rumpf.material, kopf.material], p: new T.Vector3(x, y, z), kipp: new T.Vector2(), kippV: new T.Vector2(), leuchten: 0, summe: 0, letzte: [] };
     this.handles.set(rumpfC.handle, { puppe, teil: 'rumpf' });
     this.handles.set(kopfC.handle, { puppe, teil: 'kopf' });
     this.handles.set(pfahlC.handle, { puppe, teil: 'rumpf' });
@@ -109,6 +112,12 @@ export class Puppen {
 
   bild(dt) {
     for (const p of this.liste) {
+      // Verkohlen: läuft in Welt-Zeit; 20 s nach dem letzten Brand wird die Puppe in 4 s wieder hell (Übungsplatz bleibt lesbar)
+      if (p.verkohlen && dt > 0) {
+        p.verkohlen.schritt(dt);
+        p.ruhe = p.verkohlen.brennt > 0 ? 0 : p.ruhe + dt;
+        if (p.ruhe > 20 && p.verkohlen.kohle.value > 0) p.verkohlen.kohle.value = Math.max(0, p.verkohlen.kohle.value - dt * 0.22);
+      }
       // Feder mit Dämpfung: wippt nach und kommt zur Ruhe
       p.kippV.addScaledVector(p.kipp, -dt * 90);
       p.kippV.multiplyScalar(Math.max(0, 1 - dt * 5));

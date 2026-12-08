@@ -217,6 +217,8 @@ export class Waffen {
   // bild: 'kit' = Treffer der Klassen-Kits (kitTreffer: Feuer ohne Ball und ohne Aufleuchten); reaktion: leicht, schwer, um, keine
   treffer(puppe, schaden, { krit = false, punkt = null, richtung = V(0, 0, 1), wucht = 0.5, art = 'hieb', bild = null, reaktion = null } = {}) {
     const p = punkt || puppe.rumpf.clone();
+    // Brand-Spuren am Körper (E1): Zauber zünden an, Brand am Boden hält es am Glühen (Kruste nur im Feuer, sonst leicht dunkler)
+    if (art === 'zauber' || art === 'brand') puppe.verkohlen?.brennen(art === 'brand' ? 1.2 : 2.5);
     const mk = this.fk.mal(puppe, art);   // Buffs, Marken, Zonen, nächster Treffer
     if (mk.m !== 1) schaden = Math.round(schaden * mk.m);
     krit = krit || mk.krit;

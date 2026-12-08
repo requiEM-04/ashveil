@@ -7,6 +7,9 @@ import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.19';
 import * as klang from '../../../js/klang.js?v=n0.19';
 import * as toene from './toene_datei.js?v=n0.19';
 import { AKTIV } from './elemente.js?v=n0.19';
+import { Verkohlen } from './verkohlen.js?v=n0.19';
+// Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
+const VERKOHLEN_MASS = 1;
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -82,6 +85,8 @@ export class Gegner {
     if (schwert) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
     held.huelle.visible = false;
     this.szene.add(held.huelle);
+    // Brand-Spuren (E1): tauscht die Materialien gegen eigene Kopien, darum vor dem Sammeln (und vor der Umriss-Hülle)
+    const verkohlen = new Verkohlen(held.innen, { massstab: VERKOHLEN_MASS });
     const mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];
@@ -99,7 +104,7 @@ export class Gegner {
     leiste.innerHTML = `<span>${w.titel}</span><b><i class="nach"></i><i class="wert"></i></b>`;
     this.leisten.appendChild(leiste);
     const g = {
-      gruppe: this, art, w, held, kapsel, mats, leiste, umriss,
+      gruppe: this, art, w, held, kapsel, mats, leiste, umriss, verkohlen,
       p: V(), rumpf: V(), kopf: V(), kopfAb: 1.48 * w.groesse, radius: 0.3 * w.groesse,
       aktiv: false, tot: true, leben: 0, anzeige: 0, nach: 0, zeigen: 0,
       blick: 0, v: V(), vy: 0, stoss: V(), tempo: 0, zustand: 'aus', t: 0, angriff: null, pause: 0, token: false,
@@ -126,6 +131,7 @@ export class Gegner {
     });
   }
   wecken(g, p, blick) {
+    g.verkohlen?.zuruecksetzen();
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0;
     g.kapsel.collider.setEnabled(true);
@@ -400,6 +406,7 @@ export class Gegner {
   nachher(dt, breite, hoehe, alpha = 1) {
     for (const g of this.liste) {
       if (!g.aktiv) continue;
+      g.verkohlen?.schritt(dt);
       if (!g.tot) {
         if (g.pAlt) g.held.huelle.position.lerpVectors(g.pAlt, g.p, alpha);
         else g.held.huelle.position.copy(g.p);

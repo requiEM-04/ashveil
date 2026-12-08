@@ -14,6 +14,7 @@ import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN
 import { Blitzfiguren } from './blitzfiguren.js?v=n0.19';
 import { Faeden } from './faden.js?v=n0.19';
 import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.19';
+import { VERKOHLEN } from './verkohlen.js?v=n0.19';
 import { RUECKSCHLAG } from './rueckschlag.js?v=n0.19';
 import { NAHKAMPF } from './nahkampf.js?v=n0.19';
 import { FORMEN } from './formen.js?v=n0.19';
@@ -129,6 +130,7 @@ export class Zauberbild {
     stilAus(E);
     for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.blitzeL, this.faeden]) { B.U.kern.value.setRGB(...E.blitzKern); B.U.huelle.value.set(E.blitzHuelle); B.U.mitte.value.set(E.blitzMitte); }
     BROCKEN.farbe.value.setRGB(...E.koerperGlut);
+    VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen ?? 0.5; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0;
     FLECK_LAUB.value = E.art === 'feuer' ? 1 : 0;
     this.figuren.U.farbe.value.set(E.licht); this.figuren.U.kern.value.setRGB(...E.blitzKern);
     this.schweifR.U.farbe.value.set(E.schweif);
