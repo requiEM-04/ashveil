@@ -453,49 +453,37 @@ void main() {
 }
 `;
 
-// ---------------------------------------------------------------- Flamme im Spalt (gezeichnet, A9)
+// ---------------------------------------------------------------- Flamme im Spalt (Daumenkino aus Blender, 8 × 4 Bilder, 16 B/s)
 export const FLAMME_VS = /* glsl */`
 varying vec2 vL;
-void main() { vL = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+varying vec2 vUv;
+void main() { vL = position.xy; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `;
 export const FLAMME_FS = /* glsl */`
 varying vec2 vL;
-uniform float uT12, uSpitze, uBreite, uDuck, uSaeule, uNeige, uZuend, uHell, uOffen, uRuhig;
-float spaltHB(float y) { return max(0.19 * (1.0 - clamp(y, 0.0, 1.03) / 1.03) - 0.035, 0.004) + 0.12 * uOffen * (1.0 - clamp(y, 0.0, 1.0)); }
-float feld(vec2 p) {
-  float y0 = 0.05;
-  float y1 = y0 + (uSpitze - y0) * uZuend * (1.0 - 0.45 * uDuck) + uSaeule * 1.1;
-  float s = (p.y - y0) / max(y1 - y0, 1e-3);
-  if (s < -0.05 || s > 1.25) return -1.0;
-  float sc = clamp(s, 0.0, 1.0);
-  float t = uT12 * (1.0 - uRuhig);
-  float w = uBreite * (1.0 + 1.6 * uSaeule) * (1.0 - 0.3 * uDuck) * pow(max(sin(PI * clamp(sc * 0.88 + 0.12, 0.0, 1.0)), 0.0), 0.75) * (1.0 - 0.45 * sc);
-  float hb = spaltHB(p.y);
-  float amp = clamp(0.7 * (hb - 0.55 * w), 0.0, 0.042) * smoothstep(0.0, 0.22, sc) * (1.0 - 0.7 * uSaeule);
-  // S-Kurve, Biegungen wandern nach oben (4 s)
-  float cx = amp * sin(TAU * (p.y * 1.2 - t / 4.0) + 0.6) + uNeige * 0.028 * sc * sc;
-  float zn = pnoise(vec3(p.x * 40.0, p.y * 7.0 - t * 2.0, t * 0.5), vec3(289.0, 289.0, 4.0));
-  float I = 1.0 - abs(p.x - cx) / max(w, 1e-4);
-  I += zn * 0.28 * smoothstep(0.25, 1.0, sc);
-  // spitze Zungen oben, kleine abreißende Stücke
-  I *= smoothstep(1.02, 0.86, s + 0.08 * zn);
-  float stueck = pnoise(vec3(p.x * 60.0, p.y * 14.0 - t * 3.0, t * 0.75), vec3(289.0, 289.0, 6.0));
-  if (s > 0.95 && s < 1.22) I = max(I, (stueck - 0.45) * 1.2 * smoothstep(0.03, 0.0, abs(p.x - cx)));
-  I *= smoothstep(-0.05, 0.03, s);
-  return I;
+varying vec2 vUv;
+uniform sampler2D tAtlas;
+uniform float uBildA, uBildB, uMisch, uKraft, uHoehe, uDuck, uSaeule, uNeige, uZuend, uHell;
+vec4 zelle(float i, vec2 uv) {
+  uv = clamp(uv, vec2(0.004, 0.002), vec2(0.996, 0.998));
+  return texture2D(tAtlas, uv * vec2(0.125, 0.25) + vec2(mod(i, 8.0), floor(i / 8.0)) * vec2(0.125, 0.25));
 }
 void main() {
-  float I = feld(vL);
-  float w = max(fwidth(I) * 0.8, 1e-4);
-  vec4 c = stufen(I, w, vec4(0.02, 0.13, 0.38, 0.84), K_DUNKEL, KARMESIN, K_HELL * 1.15, K_KERN * 0.8);
-  float I2 = feld(vL - vec2(0.0045, -0.0035));
-  float rm = maske(I2, 0.02, w) * (1.0 - c.a);
-  vec4 erg = ueber(vec4(RAND_TEAL, rm * 0.55), c);
+  // Zünden lässt die Flamme von unten wachsen, Ducken drückt sie, die Säule macht sie breiter
+  float hoehe = max(uZuend * uHoehe * (1.0 - 0.4 * uDuck), 1e-3);
+  float s = (1.0 - vUv.y) / hoehe;                 // 0 unten, 1 oben (Bild-v läuft von oben nach unten)
+  float x = 0.5 + (vUv.x - 0.5) / (1.0 + 0.6 * uSaeule) + uNeige * 0.07 * s * s;
+  vec4 c = vec4(0.0);
+  if (s <= 1.0 && x > 0.0 && x < 1.0) {
+    vec2 uv = vec2(x, 1.0 - s);
+    c = mix(zelle(uBildA, uv), zelle(uBildB, uv), uMisch);
+  }
+  vec3 farbe = c.rgb * c.a * uKraft * (1.0 + 0.9 * uSaeule);
   // Funke vor dem Zünden
   float funke = smoothstep(0.014, 0.0, length(vL - vec2(0.0, 0.06))) * step(uZuend, 0.02) * step(0.001, uHell);
-  erg = ueber(erg, vec4(K_KERN, funke));
-  if (erg.a < 0.004) discard;
-  gl_FragColor = vec4(erg.rgb * (1.0 + 0.6 * uSaeule), erg.a * uHell);
+  farbe += K_KERN * funke;
+  if (max(farbe.r, max(farbe.g, farbe.b)) < 0.002) discard;
+  gl_FragColor = vec4(farbe * uHell, 1.0);
 }
 `;
 

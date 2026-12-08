@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.10';
-import * as D from './daten.js?v=n0.10';
+import * as G from './glsl.js?v=n0.11';
+import * as D from './daten.js?v=n0.11';
 
 THREE.ColorManagement.enabled = false;
 
@@ -187,7 +187,7 @@ async function logoLaden() {
     o.frustumCulled = false;
     const g = o.geometry;
     if (g.getAttribute('color')) { g.setAttribute('glimmFarbe', g.getAttribute('color')); g.deleteAttribute('color'); }
-    if (o.name === 'Flamme_Ebene') { o.material = flammeMat; o.renderOrder = 200; return; }
+    if (o.name === 'Flamme_Ebene') { flU.tAtlas.value = o.material.emissiveMap || o.material.map; o.material = flammeMat; o.renderOrder = 200; return; }
     const n = o.material.name;
     logoMaterial(o.material, n === 'Eisen' ? 'eisen' : n === 'Stoff' ? 'stoff' : n === 'Bein' ? 'bein' : 'spalt');
   });
@@ -208,8 +208,11 @@ const glimmGeo = new THREE.PlaneGeometry(1.4, 3.0); glimmGeo.translate(0, 1.2, 0
 const glimmU = { uGlimm: LU.uGlimm, uHell: LU.uHell, uSaeule: { value: 0 } };
 const glimm = new THREE.Mesh(glimmGeo, new THREE.ShaderMaterial({ uniforms: glimmU, vertexShader: G.FLAMME_VS, fragmentShader: fs(G.GLIMM_FS), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }));
 glimm.renderOrder = 500; glimm.frustumCulled = false; logo.add(glimm);
-const flU = { uT12: LU.uT12, uSpitze: { value: 0.8 }, uBreite: { value: 0.044 }, uDuck: { value: 0 }, uSaeule: glimmU.uSaeule, uNeige: { value: 0 }, uZuend: { value: 1 }, uHell: LU.uHell, uOffen: LU.uOffen, uRuhig: LU.uRuhig };
-const flammeMat = new THREE.ShaderMaterial({ uniforms: flU, vertexShader: G.FLAMME_VS, fragmentShader: fs(G.FLAMME_FS), transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide });
+// Flamme: Daumenkino aus Blender (Atlas 8 × 4 auf der Flamme_Ebene, 32 Bilder, 16 B/s, nahtlos in 2 s), additiv
+const FLAMME_ATLAS = { bilder: 32, fps: 16 };
+const flU = { tAtlas: { value: null }, uBildA: { value: 0 }, uBildB: { value: 1 }, uMisch: { value: 0 }, uKraft: { value: 1.25 }, uHoehe: { value: 1 },
+  uDuck: { value: 0 }, uSaeule: glimmU.uSaeule, uNeige: { value: 0 }, uZuend: { value: 1 }, uHell: LU.uHell };
+const flammeMat = new THREE.ShaderMaterial({ uniforms: flU, vertexShader: G.FLAMME_VS, fragmentShader: fs(G.FLAMME_FS), transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, side: THREE.DoubleSide });
 
 // Licht für das Zeichen (bleibt stehen, wenn sich das Zeichen neigt)
 const mond = new THREE.DirectionalLight(new THREE.Color(0.61, 0.79, 1.0), 1.35);
@@ -545,7 +548,8 @@ function bild(t, dtEcht) {
   LU.uGlut.value = (0.55 + 0.35 * h.atmen) * (1 + 0.5 * spiel) * (ruhig ? 0.6 : 1) + 1.5 * h.saeule;
   LU.uAufbauK.value = h.klingeAuf; LU.uAufbauF.value = h.fransenAuf; LU.uAufbauS.value = h.schrift;
   glimmLicht.position.set(0, 0.30, 0.28).applyMatrix4(logo.matrixWorld);
-  glimmLicht.intensity = LU.uGlimm.value * 1.4 * L.skala * L.skala * h.logoHell;
+  const flacker = ruhig ? 1 : 0.82 + 0.1 * Math.sin(zeit * 23.0) * Math.sin(zeit * 7.3) + 0.08 * Math.sin(zeit * 41.0 + 1.3);
+  glimmLicht.intensity = LU.uGlimm.value * 1.4 * L.skala * L.skala * h.logoHell * flacker;
   // Wehen (Clip „wehen“, 8 s), darüber Spreizen und Aufreißen
   if (logoTeile.mixer) {
     for (const k of Object.values(logoTeile.knochen)) k.quaternion.copy(k.userData.ruhe);
@@ -559,8 +563,12 @@ function bild(t, dtEcht) {
     knochenDrehen('Klinge_R', -h.offen);
     punkteLesen();
   }
-  flU.uSpitze.value = 0.80 + (ruhig ? 0 : 0.075 * h.zuengel) + 0.06 * spiel;
-  flU.uBreite.value = 0.05 * (1 + 0.15 * spiel + (ruhig ? 0 : 0.12 * h.zuengel));
+  // Daumenkino: Bild nach Schleifenzeit, kurzes Überblenden am Ende jedes Bildes; ruhig = stehendes Bild
+  const fb = ruhig ? 0 : (((zeit * FLAMME_ATLAS.fps) % FLAMME_ATLAS.bilder) + FLAMME_ATLAS.bilder) % FLAMME_ATLAS.bilder;
+  flU.uBildA.value = Math.floor(fb); flU.uBildB.value = (Math.floor(fb) + 1) % FLAMME_ATLAS.bilder;
+  flU.uMisch.value = ruhig ? 0 : Math.min(1, Math.max(0, (fb % 1 - 0.45) / 0.55));
+  flU.uHoehe.value = 1 + (ruhig ? 0 : 0.05 * h.zuengel) + 0.05 * spiel;
+  flU.uKraft.value = 1.25 * (1 + 0.35 * spiel + 0.1 * S.hover);
   flU.uDuck.value = h.duck;
   glimmU.uSaeule.value = h.saeule;
   flU.uNeige.value = clamp((S.neigungLangsam.x - S.neigung.x) * 6, -1, 1);
