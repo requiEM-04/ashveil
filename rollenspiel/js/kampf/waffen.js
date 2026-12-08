@@ -2,7 +2,7 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.7';
+import { R } from '../physik.js?v=n0.8';
 import * as klang from '../../../js/klang.js?v=2.13.1';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -33,7 +33,7 @@ export const WAFFEN = [
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true }, ziel: 'Zauber_Zielen',
-    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Schlund' },
+    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Schlund setzen' },
 ];
 // Klassen im Testgelände: welche Waffen in der Leiste liegen. Farbe und Zeichen für die Auswahl in der Pause.
 export const KLASSEN = {
@@ -45,6 +45,8 @@ export const KLASSEN = {
 // Abklingzeiten der Fähigkeiten (s); die Ulti lädt sich durch Schaden auf (so viel Schaden für eine volle Ladung)
 const CD = { q: 6, e: 9 };
 const ULTI_SCHADEN = 650;
+// Schlund: wird mit F als Fläche am Boden gesetzt (höchstens reich m vom Helden), wirkt im Umkreis r
+const SCHLUND = { reich: 32, r: 10, nah: 2 };
 
 // Nahkampf: Clip, Abschnitt, Tempo, Kontakte (Clip-Sekunden), Reichweite, halber Bogen (rad)
 // Kontakte an der Klingenspitze gemessen: Schwert_Hieb vorn mittig in Bild 12, Hammer_Schlag in Bild 23
@@ -80,6 +82,7 @@ export class Waffen {
     this.ladeGesamt = {};
     this.angriff = null;      // laufender Nahkampf-Angriff oder Schuss
     this.zauberNun = null;    // laufender Zauber
+    this.platz = null;        // Schlund wird gerade gesetzt (Kreis am Boden folgt dem Fadenkreuz)
     this.druck = null;        // linke Maus gedrückt seit (s)
     this.puffer = 0;          // Klick während eines Hiebs: nächster Hieb folgt
     this.folge = 0;           // Nummer in der Hiebfolge
@@ -107,6 +110,7 @@ export class Waffen {
     if (!KLASSEN[k]) return;
     if (this.zauberNun?.kugel) this.zauberNun.kugel.weg = true;
     this.angriff = null; this.zauberNun = null; this.held.einmalStop(); this.schweif && (this.schweif.an = false);
+    this.platzEnde();
     this.klasse = k;
     this.erlaubt = KLASSEN[k].waffen.map(n => WAFFEN.findIndex(w => w.name === n)).filter(i => i >= 0);
     if (this.schweif) this.waehlen(this.erlaubt[0], true);
@@ -120,6 +124,7 @@ export class Waffen {
     const sperre = this.zauberNun || (this.angriff && this.angriff.art !== 'laden');
     if (!WAFFEN[i] || (!sofort && (sperre || i === this.wahl || !this.erlaubt.includes(i)))) return;
     if (this.angriff?.art === 'laden') { this.held.einmalStop(); this.held.umhaengen(this.waffe.name); this.angriff = null; }
+    this.platzEnde();
     this.wahl = i;
     const w = this.waffe;
     this.held.waffeZeigen([w.name]);
@@ -139,7 +144,7 @@ export class Waffen {
     const vor = Math.max(0, a.distanceTo(this.steuerung.fuss) - 1.6);
     a.addScaledVector(r, vor);
     const h = this.strahl(a, r, max);
-    return { punkt: a.addScaledVector(r, h ? h.t : max), richtung: r, info: h?.info || null };
+    return { punkt: a.addScaledVector(r, h ? h.t : max), richtung: r, info: h?.info || null, traf: !!h };
   }
   // Rapier-Strahl, ohne den Helden. Gibt { t, info } (info: Puppe und Teil) oder null. nurWelt: Puppen zählen nicht.
   strahl(a, r, max, nurWelt = false) {
@@ -424,9 +429,25 @@ export class Waffen {
     const z = this.zauberNun;
     // Fähigkeiten (nur ohne laufenden Zauber)
     if (!z && e) {
-      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart('kette'); this.zuFrueh('q'); }
-      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart('glut'); this.zuFrueh('e'); }
-      if (e.neu('KeyF')) { if (this.ulti >= 1) return this.zauberStart('schlund'); this.zuFrueh('f'); }
+      if (e.neu('KeyQ')) { if (this.cd.q <= 0) { this.platzEnde(); return this.zauberStart('kette'); } this.zuFrueh('q'); }
+      if (e.neu('KeyE')) { if (this.cd.e <= 0) { this.platzEnde(); return this.zauberStart('glut'); } this.zuFrueh('e'); }
+      // F: erst Fläche zeigen, zweites F oder linke Maus setzt den Schlund, rechte Maus bricht ab
+      if (e.neu('KeyF')) {
+        if (this.platz) return this.platzSetzen();
+        if (this.ulti >= 1) this.platzStart(); else this.zuFrueh('f');
+      }
+      if (this.platz) {
+        if (gedrueckt) return this.platzSetzen();
+        if (e.neu('Maus2')) this.platzEnde();
+        else {
+          this.platzBild(dt);
+          this.blickNachKamera();
+          this.steuerung.mod.tempo = 0.8;
+          this.kam.ziel = 0.35;
+          h.halte(w.ziel, { schleife: true, voll: true, ein: 0.12 });
+          return;
+        }
+      }
     }
     if (z) {
       this.blickNachKamera();
@@ -463,7 +484,7 @@ export class Waffen {
             krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: 2.4 + l * 1.2, ziel: ziel.punkt, schwere: 9 });
         } else if (z.art === 'kette') this.irrlichtKette(p, ziel, lock);
         else if (z.art === 'glut') this.glutring();
-        else if (z.art === 'schlund') this.schlundOeffnen(ziel);
+        else if (z.art === 'schlund') this.schlundOeffnen(z.punkt);
       }
       if (z.t >= z.dauer) { this.zauberNun = null; this.ladung = 0; }
       return;
@@ -490,7 +511,7 @@ export class Waffen {
     }
   }
 
-  zauberStart(art) {
+  zauberStart(art, punkt = null) {
     const h = this.held;
     if (art === 'kette') {
       const dauer = h.spiele('Zauber_Gezielt', { voll: true, ein: 0.03, aus: 0.15 });
@@ -507,7 +528,7 @@ export class Waffen {
       h.spiele('Zauber_Lang_Start', { voll: true, ein: 0.05, aus: 0.15 });
       const dauer = 0.55 + h.dauer('Zauber_Lang_Ende') * 0.6;
       setTimeout(() => this.held.spiele('Zauber_Lang_Ende', { voll: true, ein: 0.06, aus: 0.3 }), 380);
-      this.zauberNun = { art, t: 0, frei: 0.5, dauer };
+      this.zauberNun = { art, t: 0, frei: 0.5, dauer, punkt };
       this.ulti = 0;
     }
     this.druck = null;
@@ -722,21 +743,75 @@ export class Waffen {
     this.stopp = 0.06;
   }
 
-  // F: Schlund (Ulti). Öffnet sich am Zielpunkt, zieht 2,2 s alles heran (kleine Treffer), fällt zusammen und bricht grün aus.
-  // Mitte: das Ziel unter (oder nahe) dem Fadenkreuz, sonst der Boden dort, höchstens 18 m weit
-  schlundOeffnen(ziel) {
-    const s = this.steuerung.fuss;
-    const t = this.zielFuer(ziel, 0.25, 30);
-    const punkt = t ? t.p : ziel.punkt;
-    const r = punkt.clone().sub(s).setY(0); const l = Math.min(t ? 30 : 18, r.length()); r.normalize();
-    let mitte = s.clone().addScaledVector(r, Math.max(4, l));
-    const b = this.boden(mitte.clone().setY(Math.max(mitte.y, ziel.punkt.y) + 2), 8);
-    if (b) mitte = b;
-    const S = this.gezeichnet.schlund(mitte.clone().setY(mitte.y + 2.1));
-    S.r = 1.8;
-    this.gezeichnet.scheibe(mitte.clone().setY(mitte.y + 2.1), { groesse: 3, dauer: 0.25, art: 'schlund', wachsen: 0.3, hitze: 0.3 });
-    const ring = this.gezeichnet.ring(mitte, { von: 7.2, bis: 7.2, dauer: 3.1, art: 'schlund', dicke: 0.05 });
-    this.schlunde.push({ S, ring, mitte, kern: mitte.clone().setY(mitte.y + 2.1), t: 0, tick: 0.2, phase: 'auf' });
+  // F: Schlund (Ulti). Erst setzen: ein Kreis am Boden folgt dem Fadenkreuz (höchstens SCHLUND.reich m weit,
+  // Gegner unter dem Fadenkreuz rasten ein). Dann öffnet er sich dort, zieht 2,2 s alles heran (kleine Treffer) und bricht aus.
+  platzPunkt() {
+    const s = this.steuerung.fuss, ziel = this.zielpunkt(SCHLUND.reich + 60);
+    const t = this.zielFuer(ziel, 0.08, SCHLUND.reich + 4);
+    const p = t ? t.p.clone() : ziel.punkt;
+    const r = V(p.x - s.x, 0, p.z - s.z), l = r.length();
+    if (l > 1e-3) r.divideScalar(l); else r.set(Math.sin(this.steuerung.blick), 0, Math.cos(this.steuerung.blick));
+    // Gegner: genau dort. Boden oder Wand: etwas davor. Himmel oder zu weit: am Rand der Reichweite.
+    const d = Math.max(SCHLUND.nah, Math.min(SCHLUND.reich, t ? l : ziel.traf ? l - 0.5 : SCHLUND.reich));
+    const q = V(s.x + r.x * d, 0, s.z + r.z * d);
+    // Von dort nach unten suchen, Start knapp über dem Blickstrahl (höchstens 10 m über dem Helden)
+    const c = this.kam.k.position, rh = Math.hypot(ziel.richtung.x, ziel.richtung.z);
+    let y = c.y + (rh > 1e-3 ? ziel.richtung.y * Math.hypot(q.x - c.x, q.z - c.z) / rh : 0);
+    if (t) y = Math.max(y, p.y + 0.5);
+    y = Math.min(Math.max(y, s.y - 4), s.y + 10) + 1;
+    return this.boden(q.setY(y), 30);
+  }
+  platzStart() {
+    const p = this.platzPunkt() || this.steuerung.fuss.clone();
+    const gz = this.gezeichnet;
+    this.platz = {
+      p, t: 0,
+      ring: gz.ring(p, { von: SCHLUND.r, bis: SCHLUND.r, dauer: Infinity, art: 'schlund', dicke: 0.022 }),
+      innen: gz.ring(p, { von: 1.1, bis: 1.1, dauer: Infinity, art: 'schlund', dicke: 0.1 }),
+      flaeche: this.effekte.bodenKreis('#9e1c26', SCHLUND.r, 0.22),
+      reich: this.effekte.bodenKreis('#9e1c26', SCHLUND.reich, 0, 0.18),
+    };
+    this.platz.flaeche.userData.rand.visible = false;
+    this.platz.reich.userData.flaeche.visible = false;
+    this.platzBild(0);
+    klang.laden();
+  }
+  platzBild(dt) {
+    const P = this.platz; if (!P) return;
+    P.t += dt;
+    const n = this.platzPunkt();
+    if (n) P.p.lerp(n, P.t < 0.05 ? 1 : Math.min(1, dt * 30));
+    const y = P.p.y + 0.05, s = this.steuerung.fuss;
+    P.ring.p.copy(P.p).setY(y); P.innen.p.copy(P.p).setY(y);
+    // Leichtes Atmen der Fläche, der Rand der Reichweite blendet weich ein
+    const atem = 1 + Math.sin(P.t * 5) * 0.015;
+    P.flaeche.position.set(P.p.x, y - 0.01, P.p.z); P.flaeche.scale.setScalar(atem);
+    P.reich.position.set(s.x, s.y + 0.04, s.z);
+    P.reich.userData.rand.material.opacity = 0.5 * Math.min(1, P.t / 0.25);
+    P.reich.userData.rand.material.transparent = true;
+  }
+  platzSetzen() {
+    const P = this.platz; if (!P) return;
+    const punkt = P.p.clone();
+    this.platzEnde();
+    this.zauberStart('schlund', punkt);
+  }
+  platzEnde() {
+    const P = this.platz; if (!P) return;
+    P.ring.weg = true; P.innen.weg = true;
+    this.effekte.entfernen(P.flaeche); this.effekte.entfernen(P.reich);
+    this.platz = null;
+  }
+
+  schlundOeffnen(punkt) {
+    const R = SCHLUND.r;
+    const mitte = (punkt || this.platzPunkt() || this.steuerung.fuss).clone();
+    const S = this.gezeichnet.schlund(mitte.clone().setY(mitte.y + 2.6));
+    S.r = 2.3;
+    this.gezeichnet.scheibe(mitte.clone().setY(mitte.y + 2.6), { groesse: 3.6, dauer: 0.25, art: 'schlund', wachsen: 0.3, hitze: 0.3 });
+    this.gezeichnet.ring(mitte, { von: 0.5, bis: R, dauer: 0.35, art: 'schlund', dicke: 0.2 });
+    const ring = this.gezeichnet.ring(mitte, { von: R, bis: R, dauer: 3.1, art: 'schlund', dicke: 0.06 });
+    this.schlunde.push({ S, ring, mitte, kern: mitte.clone().setY(mitte.y + 2.6), t: 0, tick: 0.2, phase: 'auf' });
     this.effekte.wucht({ wackeln: 6 });
     klang.laden();
   }
@@ -753,21 +828,21 @@ export class Waffen {
       } else if (q.phase === 'sog') {
         U.groesse.value = 1 + Math.sin(q.t * 9) * 0.04; U.korona.value = 1 + Math.sin(q.t * 5.3) * 0.15; U.offen.value = 0.6 + 0.4 * Math.min(1, q.t / 1.5);
         // Schwarzer Atem: dunkle Ballen strömen von außen zur Kugel
-        if (Math.random() < dt * 22) {
-          const w = Math.random() * Math.PI * 2, d = 5 + Math.random() * 2.5;
+        if (Math.random() < dt * 30) {
+          const w = Math.random() * Math.PI * 2, d = SCHLUND.r * (0.6 + Math.random() * 0.4);
           const a = q.mitte.clone().add(V(Math.sin(w) * d, 0.3 + Math.random() * 1.6, Math.cos(w) * d));
           gz.scheibe(a, { groesse: 0.5 + Math.random() * 0.4, dauer: 0.55, art: Math.random() < 0.7 ? 'schlund' : 'irr', hitze: 0.2, v: q.kern.clone().sub(a).multiplyScalar(1.9), bremsen: 0, wachsen: 0.3 });
         }
         // Sog: Gegner werden herangezogen, kleine Treffer
         for (const t of this.puppen.liste) {
           const d = Math.hypot(t.p.x - q.mitte.x, t.p.z - q.mitte.z);
-          if (d > 7.5 || d < 0.6) continue;
-          this.puppen.zug?.(t, V(q.mitte.x - t.p.x, 0, q.mitte.z - t.p.z).normalize().multiplyScalar(dt * 9));
+          if (d > SCHLUND.r || d < 0.6) continue;
+          this.puppen.zug?.(t, V(q.mitte.x - t.p.x, 0, q.mitte.z - t.p.z).normalize().multiplyScalar(dt * 11));
         }
         q.tick -= dt;
         if (q.tick <= 0) {
           q.tick = 0.5;
-          for (const t of this.puppen.liste) if (t.p.distanceTo(q.mitte) < 7.5) this.treffer(t, 12, { punkt: t.rumpf.clone(), richtung: V(q.mitte.x - t.p.x, 0, q.mitte.z - t.p.z).normalize(), wucht: 0.08, art: 'zauber' });
+          for (const t of this.puppen.liste) if (t.p.distanceTo(q.mitte) < SCHLUND.r) this.treffer(t, 12, { punkt: t.rumpf.clone(), richtung: V(q.mitte.x - t.p.x, 0, q.mitte.z - t.p.z).normalize(), wucht: 0.08, art: 'zauber' });
         }
         if (q.t >= 2.2) { q.phase = 'zu'; q.t = 0; }
       } else if (q.phase === 'zu') {
@@ -786,23 +861,24 @@ export class Waffen {
   schlundAusbruch(q) {
     const gz = this.gezeichnet, m = q.mitte, k = q.kern;
     this.beiEinschlag?.(2);
-    gz.scheibe(k, { groesse: 7.5, dauer: 0.32, art: 'irr', wachsen: 1.5 });
-    gz.scheibe(k, { groesse: 4, dauer: 0.5, art: 'schlund', wachsen: 2.2, hitze: 0.4, warte: 0.05 });
-    gz.ring(m, { von: 0.5, bis: 10, dauer: 0.6, art: 'irr', dicke: 0.14 });
-    gz.ring(m, { von: 0.3, bis: 6.5, dauer: 0.45, art: 'schlund', dicke: 0.3 });
+    gz.scheibe(k, { groesse: 9, dauer: 0.32, art: 'irr', wachsen: 1.5 });
+    gz.scheibe(k, { groesse: 5, dauer: 0.5, art: 'schlund', wachsen: 2.2, hitze: 0.4, warte: 0.05 });
+    gz.ring(m, { von: 0.5, bis: SCHLUND.r * 1.3, dauer: 0.6, art: 'irr', dicke: 0.14 });
+    gz.ring(m, { von: 0.3, bis: SCHLUND.r * 0.85, dauer: 0.45, art: 'schlund', dicke: 0.3 });
     for (let i = 0; i < 18; i++) {
-      const v = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(11 + Math.random() * 7);
-      gz.scheibe(k, { groesse: 1.3, dauer: 0.5, art: i % 3 ? 'irr' : 'schlund', v, bremsen: 4, wachsen: 1.2 });
+      const v = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(13 + Math.random() * 8);
+      gz.scheibe(k, { groesse: 1.5, dauer: 0.5, art: i % 3 ? 'irr' : 'schlund', v, bremsen: 4, wachsen: 1.2 });
     }
-    for (let i = 0; i < 24; i++) { const w = i / 24 * Math.PI * 2, d = 2.5 + Math.random() * 5; gz.flamme(m.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { art: 'irr', hoehe: 1.8 + Math.random() * 1.2, dauer: 0.8, warte: d / 10 * 0.35 }); }
+    for (let i = 0; i < 30; i++) { const w = i / 30 * Math.PI * 2, d = 2.5 + Math.random() * (SCHLUND.r - 3); gz.flamme(m.clone().add(V(Math.sin(w) * d, 0, Math.cos(w) * d)), { art: 'irr', hoehe: 1.8 + Math.random() * 1.2, dauer: 0.8, warte: d / 10 * 0.35 }); }
     this.effekte.funken(k, '#bff6f0', 30, 10, 0.7);
     this.effekte.wucht({ wackeln: 22 });
     klang.explosion(); klang.donner();
+    const RA = SCHLUND.r + 1;
     for (const t of this.puppen.liste) {
       const d = t.p.distanceTo(m);
-      if (d > 8.5) continue;
+      if (d > RA) continue;
       const r = V(t.p.x - m.x, 0, t.p.z - m.z); if (r.lengthSq() < 1e-4) r.set(0, 0, 1); r.normalize();
-      this.treffer(t, Math.round(120 * (1 - 0.5 * d / 8.5)), { krit: d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
+      this.treffer(t, Math.round(120 * (1 - 0.5 * d / RA)), { krit: d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
     }
     this.stopp = 0.14;
   }
@@ -811,7 +887,7 @@ export class Waffen {
   stand() {
     const w = this.waffe, magier = w.art === 'zauber';
     return {
-      klasse: this.klasse, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung,
+      klasse: this.klasse, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung, platz: !!this.platz,
       waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       faehig: magier ? [
         { k: 'q', taste: 'Q', titel: 'Irrlicht-Kette', rest: this.cd.q, max: CD.q, zeichen: 'kette' },

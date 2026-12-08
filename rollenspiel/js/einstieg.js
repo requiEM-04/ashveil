@@ -2,10 +2,12 @@
 // Mit ?ohnefang (automatische Prüfungen) oder ?direkt geht es gleich ins Spiel.
 const P = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
-const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik';
+const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tageszeit';
+// Tageszeit wie im Spiel (tageszeit.js): { stand: 'tag' | 'nacht', lauf: true | false }
+const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
-const spiel = () => import('./start.js?v=n0.7');
+const spiel = () => import('./start.js?v=n0.8');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -27,7 +29,7 @@ async function menue() {
   hm.hidden = false;
   const zumSpiel = () => { hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.7'); }
+  try { M = await import('../menue/menue.js?v=n0.8'); }
   catch (e) { console.error(e); zumSpiel(); return; }
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
@@ -50,12 +52,15 @@ async function menue() {
   });
   addEventListener('pageshow', e => { if (e.persisted) document.body.style.opacity = ''; });
 
-  // Einstellungen: Grafikstufe (gilt im Spiel) und Bewegung (Ruhig)
+  // Einstellungen: Grafikstufe und Tageszeit (gelten im Spiel) und Bewegung (Ruhig)
   const tafel = $('#hauptmenue .einstellungen');
   const zeigen = () => {
     const g = lies(GRAFIK) || 'mittel', r = M.ruhigIst() ? 'an' : 'aus';
     for (const b of tafel.querySelectorAll('[data-wahl="grafik"] button')) b.classList.toggle('an', b.dataset.wert === g);
     for (const b of tafel.querySelectorAll('[data-wahl="ruhig"] button')) b.classList.toggle('an', b.dataset.wert === r);
+    const z = zeitLesen();
+    for (const b of tafel.querySelectorAll('[data-wahl="zeit"] button')) b.classList.toggle('an', b.dataset.wert === z.stand);
+    for (const b of tafel.querySelectorAll('[data-wahl="lauf"] button')) b.classList.toggle('an', (b.dataset.wert === 'an') === z.lauf);
   };
   const offen = an => { tafel.hidden = !an; document.body.classList.toggle('einstellungen-offen', an); if (an) { zeigen(); tafel.querySelector('button.an, button')?.focus(); } };
   $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => offen(true));
@@ -65,6 +70,8 @@ async function menue() {
     const b = e.target.closest('.wahl button'); if (!b) return;
     const art = b.parentElement.dataset.wahl;
     if (art === 'grafik') schreib(GRAFIK, b.dataset.wert);
+    else if (art === 'zeit') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), stand: b.dataset.wert }));
+    else if (art === 'lauf') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), lauf: b.dataset.wert === 'an' }));
     else { schreib(RUHIG, b.dataset.wert); M.ruhigSetzen(b.dataset.wert === 'an'); }
     zeigen();
   });

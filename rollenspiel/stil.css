@@ -61,6 +61,9 @@ body.gefangen #fadenkreuz { display: block; }
 
 .zeile { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; font-size: 13px; color: var(--lehm); }
 .wahl { display: flex; }
+#uhrzeit { font: 500 11px var(--schrift); color: var(--moder); margin-left: 6px; }
+#pause .zeile + .zeile { margin-top: 10px; }
+#pause .zeile.zeit { margin-top: 14px; }
 .wahl button { font: 600 12px var(--schrift); color: var(--lehm); background: transparent; border: 1px solid var(--kante); padding: 6px 11px; cursor: pointer; margin-left: -1px; }
 .wahl button.an { color: var(--asche); border-color: rgba(191, 161, 104, .6); background: rgba(191, 161, 104, .12); position: relative; }
 
@@ -113,6 +116,7 @@ body.gefangen #waffenleiste { display: flex; }
   font: 500 13px/1.3 var(--schrift); color: var(--asche); background: rgba(18, 19, 18, .6); padding: 5px 10px; white-space: nowrap; }
 body.gefangen #waffenhinweis { display: block; }
 #waffenhinweis.neu { animation: hinweisNeu .5s ease-out; }
+#waffenhinweis.setzen { color: #f4eee2; background: rgba(46, 8, 12, .78); box-shadow: inset 0 0 0 1px #9e1c26; }
 @keyframes hinweisNeu { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #ladung { position: fixed; left: 50%; top: calc(50% + 26px); width: 84px; height: 4px; margin-left: -42px; background: rgba(10, 10, 10, .55);
   box-shadow: 0 0 0 1px rgba(10, 10, 10, .5); display: none; pointer-events: none; z-index: 2; }
@@ -206,6 +210,7 @@ body.gefangen #faehig.an { display: flex; }
 #faehig .kreis.frisch { animation: frisch .45s ease-out; }
 @keyframes frisch { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
 #faehig .kreis.nein { animation: nein .3s ease; }
+#faehig .kreis.gross.setzt { animation: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), inset 0 0 0 3px #f4eee2, 0 0 26px 0 var(--f); }
 @keyframes nein { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 #faehig .kreis.gross .titel { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font: 700 9.5px/1 var(--schrift); letter-spacing: .12em; text-transform: uppercase; color: var(--lehm); white-space: nowrap; text-shadow: 0 1px 2px #000; }
 /* Impact-Bild */
