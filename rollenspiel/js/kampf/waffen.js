@@ -2,11 +2,11 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.24';
-import * as klang from '../../../js/klang.js?v=n0.24';
-import * as toene from './toene_datei.js?v=n0.24';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.24';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.24';
+import { R } from '../physik.js?v=n0.25';
+import * as klang from '../../../js/klang.js?v=n0.25';
+import * as toene from './toene_datei.js?v=n0.25';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.25';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.25';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -315,10 +315,14 @@ export class Waffen {
       this.wurzelSchub(an, ct, dt);
       // Schweif rund um die Kontakte, mit Nachschwung (die Klinge läuft nach dem Treffer weiter, der Schweif soll nicht abreißen)
       this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.3 && ct < k.t + 0.42);
+      // Prüfhilfe (F4): Bahn der Klingenspitze rund um den Kontakt (gelb), am Kontakt ein rotes Kreuz; dazu die Trefferzone am Boden
+      const spitze = this.zonenZeigen ? this.klingenSpitze(w) : null;
+      if (spitze && this.schweif.an) { if (an.spurAlt) this.effekte.strahl(an.spurAlt, spitze, '#ffd84a', 0.07, 1.2, false); an.spurAlt = spitze; }
       if (an.wusch != null && ct != null && ct >= an.wusch) { an.wusch = null; this.tonWusch(w); }
       for (const k of an.kontakte) {
         if (k.erledigt || ct == null || ct < k.t) continue;
         k.erledigt = true;
+        if (spitze) for (const d of [V(0.12, 0, 0), V(0, 0.12, 0), V(0, 0, 0.12)]) this.effekte.strahl(spitze.clone().sub(d), spitze.clone().add(d), '#ff3b2f', 0.035, 0.9, false);
         this.nahTreffer(w, an, k);
       }
       if (an.t >= an.ende - 0.02) {
@@ -429,6 +433,13 @@ export class Waffen {
     this.ladung = 0;
   }
 
+  // Spitze der Klinge in der Welt (Schwert, Hammerkopf), null ohne Waffe
+  klingenSpitze(w) {
+    const ws = this.held.waffen[w.name];
+    if (!ws || !w.klinge) return null;
+    ws.obj.updateWorldMatrix(true, false);
+    return ws.obj.localToWorld(V(0, 0, w.klinge[1]));
+  }
   // Prüfhilfe (F4): Trefferzone des Hiebs am Kontakt als Linien am Boden, 0,5 s. Bogen: Reichweite und halber Winkel
   // wie imBogen (+0,3 m Spiel), Wuchtschlag: Kreis vor der Figur
   zoneZeigen(fuss, blick, reichweite, halb, flaeche) {

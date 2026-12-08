@@ -70,14 +70,15 @@ function rausch({ filter = 'bandpass', f0, f1 = f0, q = 1, dauer, a, an = 0.003,
 
 // ---------- Töne ----------
 const STUMPF = new Set(['keule', 'totschlaeger', 'pilgerstab', 'streitkolben', 'flegel', 'nagelkeule', 'spitzhacke', 'dampfhammer', 'rauchfass', 'knueppel', 'kampfstab', 'kriegshammer']);
-// Nahkampf-Treffer: dumpfer Schlag in den Körper, bei Klingen ein kurzer heller Metallklang, beim Kritischen ein tiefer Nachhall
+// Nahkampf-Treffer: dumpfer Schlag in den Körper, bei Klingen ein kurzes scharfes Schneiden (Rauschen, kein Ton, kein Ping),
+// beim Kritischen ein tiefer Nachhall
 export function hieb({ waffe = null, krit = false } = {}) {
   if (!bereit()) return;
   const h = zuf(0.92, 1.08), klinge = waffe && !STUMPF.has(waffe);
   ton({ f0: 150 * h, f1: 48 * h, dauer: 0.2, a: 0.9 });
   rausch({ f0: 1700 * h, f1: 500, q: 1.1, dauer: 0.1, a: 0.75 });
   rausch({ filter: 'lowpass', f0: 900, f1: 200, dauer: 0.16, a: 0.5 });
-  if (klinge) { ton({ typ: 'triangle', f0: 1260 * h, dauer: 0.22, a: 0.07, nach: 0.004 }); ton({ typ: 'sine', f0: 1890 * h, dauer: 0.16, a: 0.05, nach: 0.004 }); }
+  if (klinge) { rausch({ filter: 'highpass', f0: 3400 * h, dauer: 0.05, a: 0.2, an: 0.001, nach: 0.004 }); rausch({ f0: 2600 * h, f1: 1700 * h, q: 1.6, dauer: 0.13, a: 0.12, an: 0.002, nach: 0.006 }); }
   if (krit) { ton({ f0: 85, f1: 28, dauer: 0.45, a: 0.95, nach: 0.01 }); rausch({ filter: 'lowpass', f0: 1400, f1: 120, dauer: 0.45, a: 0.55 }); }
 }
 // Luftzug, wenn ein Hieb ins Leere geht
@@ -133,11 +134,15 @@ export function explosion() {
 export function wuerfel() {}
 export function wurfErgebnis() {}
 // ---------- Zauber ----------
-// Ladung in der Hand: zwei leicht verstimmte Töne steigen, dazu ein anschwellendes Rauschen
+// Ladung in der Hand: Rauschen schwillt an, Leder knarzt, tiefes Brummen steigt
 export function laden() {
   if (!bereit()) return;
-  ton({ f0: 220, f1: 660, dauer: 0.5, a: 0.12, an: 0.35 }); ton({ f0: 226, f1: 676, dauer: 0.5, a: 0.1, an: 0.35 });
-  rausch({ f0: 600, f1: 3200, q: 3, dauer: 0.48, a: 0.16, an: 0.4 });
+  // Spannen ohne Tonhöhe: Luft wird angesaugt (Rauschen öffnet sich nach oben), Leder knarzt immer dichter,
+  // darunter ein tiefes Brummen, das leicht steigt. Keine Sinustöne im hörbaren Mitteltonbereich (kein Pfeifen).
+  rausch({ f0: 450, f1: 2600, q: 1.4, dauer: 0.5, a: 0.16, an: 0.4 });
+  rausch({ filter: 'lowpass', f0: 160, f1: 480, dauer: 0.5, a: 0.25, an: 0.36 });
+  ton({ f0: 52, f1: 78, dauer: 0.5, a: 0.16, an: 0.34 });
+  for (const d of [0.06, 0.15, 0.22, 0.28, 0.33, 0.37, 0.41]) rausch({ f0: zuf(700, 1000), q: 2.5, dauer: 0.035, a: 0.06 + d * 0.12, an: 0.002, nach: d });
 }
 // Strahl: Zischen mit Knistern, darunter ein brummender Kern
 export function strahl() {
@@ -177,14 +182,17 @@ export function aura() {
   if (!bereit()) return;
   ton({ f0: 55, dauer: 1.4, a: 0.4, an: 0.25 }); ton({ f0: 58.5, dauer: 1.4, a: 0.35, an: 0.25 });
   rausch({ f0: 700, f1: 1400, q: 6, dauer: 1.2, a: 0.22, an: 0.3 });
-  ton({ typ: 'triangle', f0: 1046, dauer: 0.9, a: 0.05, an: 0.02, nach: 0.5 });
+  rausch({ filter: 'highpass', f0: 5200, dauer: 0.7, a: 0.05, an: 0.15, nach: 0.45 });   // spätes Luftflimmern statt hellem Ton (kein Ping)
 }
 // Segen: ein heller Glockenakkord (dunkel = verstimmt und tiefer)
 export function segen(dunkel = false) {
   if (!bereit()) return;
-  const t = dunkel ? [392, 466, 554] : [523, 659, 784];
-  t.forEach((f, i) => { ton({ f0: f, dauer: 1.4, a: 0.12, an: 0.01, nach: i * 0.05 }); ton({ f0: f * 2.01, dauer: 0.8, a: 0.04, an: 0.01, nach: i * 0.05 }); });
-  rausch({ f0: 5000, q: 2, dauer: 0.9, a: 0.06, an: 0.2 });
+  // Segen ohne Akkord und ohne Melodie: warmer Atem schwillt an, darüber helles Luftflimmern, darunter tiefes Brummen
+  // (dunkel: tiefer und rauer)
+  const k = dunkel ? 0.72 : 1, g = dunkel ? 0.66 : 0.7;   // g: gleich laut wie der alte Akkord
+  rausch({ filter: 'lowpass', f0: 280 * k, f1: 1500 * k, dauer: 1.3, a: 0.3 * g, an: 0.3 });
+  rausch({ filter: 'highpass', f0: 4300 * k, dauer: 1.0, a: 0.07 * g, an: 0.28 });
+  ton({ f0: 66 * k, f1: 56 * k, dauer: 1.4, a: 0.22 * g, an: 0.18 });
 }
 // Donnerpredigt: Knall und rollender Donner
 export function donner() {
