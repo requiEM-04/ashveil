@@ -3,10 +3,10 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.17';
-import * as klang from '../../../js/klang.js?v=n0.17';
-import * as toene from './toene_datei.js?v=n0.17';
-import { AKTIV } from './elemente.js?v=n0.17';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.18';
+import * as klang from '../../../js/klang.js?v=n0.18';
+import * as toene from './toene_datei.js?v=n0.18';
+import { AKTIV } from './elemente.js?v=n0.18';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
