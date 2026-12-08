@@ -180,11 +180,6 @@ export const KLANG = {
     // spätes Gleißen: helles Rauschen, das erst in der zweiten Hälfte aufsteigt
     rausch(ctx, z, t + d * 0.45, { s, typ: 'highpass', q: 0.6, f0: 4500, f1: 9500, att: D * 0.55, rel: 0.04, gain: 0.2 * gs, pan: o.pan });
   },
-  ruestung(ctx, z, t, s, o = {}) { // Platten und Schnallen klirren beim Ausholen
-    metall(ctx, z, t, s, 820, 0.05, 0.18, -0.1);
-    metall(ctx, z, t + 0.07 / s, s, 1130, 0.035, 0.14, 0.1);
-    rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.2, f0: 2500, att: 0.01, rel: 0.12, gain: 0.08 });
-  },
   druck(ctx, z, t, s, o = {}) { // Überdruck entlädt sich: dumpfer Stoß und Luftschwall
     ton(ctx, z, t, { s, f0: 72, f1: 34, fz: 0.3, att: 0.006, rel: 0.5, gain: 0.6, verzerr: true, drive: 0.6 });
     rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.7, f0: 1800, f1: 300, att: 0.01, rel: 0.45, gain: 0.4 });
@@ -196,12 +191,6 @@ export const KLANG = {
   pochen(ctx, z, t, s, o = {}) { // Herzschlag in der Stille
     ton(ctx, z, t, { s, f0: 58, f1: 42, att: 0.01, rel: 0.16, gain: 0.32 });
     ton(ctx, z, t + 0.2 / s, { s, f0: 52, f1: 40, att: 0.01, rel: 0.14, gain: 0.2 });
-  },
-  glocke(ctx, z, t, s, o = {}) { // Kirchenglocke: Teiltöne mit langem Abklingen
-    const b = o.basis ?? 196, g = o.gain ?? 0.5;
-    const teile = [[0.5, 2.6, 0.28], [1, 2.4, 0.5], [1.183, 2.0, 0.35], [1.506, 1.6, 0.25], [2, 1.4, 0.3], [2.514, 0.9, 0.16], [2.662, 0.8, 0.12], [3.011, 0.6, 0.1], [4.166, 0.4, 0.07]];
-    teile.forEach(([k, d, a]) => ton(ctx, z, t, { s, f0: b * k, att: 0.003, rel: d * (o.lang ?? 1), gain: g * a }));
-    rausch(ctx, z, t, { s, typ: 'bandpass', q: 2, f0: 2400, att: 0.001, rel: 0.05, gain: g * 0.5 });
   },
 };
 

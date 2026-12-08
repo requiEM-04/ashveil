@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.23">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.23">
+  <link rel="stylesheet" href="stil.css?v=n0.24">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.24">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -31,6 +31,7 @@
       <h2>Einstellungen</h2>
       <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name (für das Spiel zu zweit)"></div>
       <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
+      <div class="zeile"><span>Töne</span><div class="wahl" data-wahl="ton"><button data-wert="aus">Aus</button><button data-wert="leise">Leise</button><button data-wert="normal">Normal</button><button data-wert="laut">Laut</button></div></div>
       <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
       <div class="zeile"><span>Tageszeit</span><div class="wahl" data-wahl="zeit"><button data-wert="tag">Tag</button><button data-wert="nacht">Nacht</button></div></div>
       <div class="zeile"><span>Wechsel</span><div class="wahl" data-wahl="lauf"><button data-wert="an">Läuft</button><button data-wert="aus">Bleibt</button></div></div>
@@ -108,6 +109,12 @@
         <button data-stufe="leicht">Leicht</button><button data-stufe="mittel">Mittel</button><button data-stufe="hoch">Hoch</button>
       </div>
     </div>
+    <div class="zeile">
+      <span>Töne</span>
+      <div class="wahl" id="toene">
+        <button data-ton="aus">Aus</button><button data-ton="leise">Leise</button><button data-ton="normal">Normal</button><button data-ton="laut">Laut</button>
+      </div>
+    </div>
     <button id="messen" class="knopf">Leistung messen (etwa 6 Min.)</button>
     <p class="klein" id="technik"></p>
   </div>
@@ -125,6 +132,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.23"></script>
+  <script type="module" src="js/einstieg.js?v=n0.24"></script>
 </body>
 </html>

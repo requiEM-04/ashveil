@@ -1,37 +1,38 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.23';
-import { physikStart, Kapsel } from './physik.js?v=n0.23';
-import * as testKarte from './testgelaende.js?v=n0.23';
-import * as lichtung from './lichtung.js?v=n0.23';
-import { Eingabe } from './eingabe.js?v=n0.23';
-import { Verfolger } from './kamera.js?v=n0.23';
-import { Held } from './held.js?v=n0.23';
-import { Steuerung } from './steuerung.js?v=n0.23';
-import { Pruefstand } from './pruefstand.js?v=n0.23';
-import { Regler } from './regler.js?v=n0.23';
-import { W } from './werte.js?v=n0.23';
-import { Staub } from './staub.js?v=n0.23';
-import * as toene from './kampf/toene_datei.js?v=n0.23';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.23';
-import { Parkour } from './parkour.js?v=n0.23';
-import { Effekte } from './kampf/effekte.js?v=n0.23';
-import { Puppen } from './kampf/puppen.js?v=n0.23';
-import { Zahlen } from './kampf/zahlen.js?v=n0.23';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.23';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.23';
-import { Gegner } from './kampf/gegner.js?v=n0.23';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.23';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.23';
-import { Nachbild } from './kampf/nachbild.js?v=n0.23';
-import { randPuls } from './kampf/teilchen.js?v=n0.23';
-import { Tageszeit } from './tageszeit.js?v=n0.23';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.23';
-import { Ziele } from './kampf/ziele.js?v=n0.23';
-import { Zustand } from './kampf/zustand.js?v=n0.23';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.23';
-import { Messlauf } from './messlauf.js?v=n0.23';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.24';
+import { physikStart, Kapsel } from './physik.js?v=n0.24';
+import * as testKarte from './testgelaende.js?v=n0.24';
+import * as lichtung from './lichtung.js?v=n0.24';
+import { Eingabe } from './eingabe.js?v=n0.24';
+import { Verfolger } from './kamera.js?v=n0.24';
+import { Held } from './held.js?v=n0.24';
+import { Steuerung } from './steuerung.js?v=n0.24';
+import { Pruefstand } from './pruefstand.js?v=n0.24';
+import { Regler } from './regler.js?v=n0.24';
+import { W } from './werte.js?v=n0.24';
+import { Staub } from './staub.js?v=n0.24';
+import * as toene from './kampf/toene_datei.js?v=n0.24';
+import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.24';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.24';
+import { Parkour } from './parkour.js?v=n0.24';
+import { Effekte } from './kampf/effekte.js?v=n0.24';
+import { Puppen } from './kampf/puppen.js?v=n0.24';
+import { Zahlen } from './kampf/zahlen.js?v=n0.24';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.24';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.24';
+import { Gegner } from './kampf/gegner.js?v=n0.24';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.24';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.24';
+import { Nachbild } from './kampf/nachbild.js?v=n0.24';
+import { randPuls } from './kampf/teilchen.js?v=n0.24';
+import { Tageszeit } from './tageszeit.js?v=n0.24';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.24';
+import { Ziele } from './kampf/ziele.js?v=n0.24';
+import { Zustand } from './kampf/zustand.js?v=n0.24';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.24';
+import { Messlauf } from './messlauf.js?v=n0.24';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -118,6 +119,8 @@ async function start() {
   const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen, zauberbild });
   // Effekt-Töne aus Dateien (Schritte, Sprünge, Treffer, Feuer); bis sie geladen sind, die Synth-Töne
   toene.ohr.kamera = grafik.kamera; toene.laden();
+  // Töne: Aus-Schalter und Lautstärke (Pause und Hauptmenü), gilt auch für die Zauber-Töne mit eigenem Ausgang
+  tonAnwenden(tonLesen(), zauberbild);
   waffen.bodenTon = KARTE.BODEN_TON || 'stein';
   // Warnflächen und Bodenformen der Kits folgen dem Gelände (Strahl von oben auf die Welt)
   zauberbild.bodenHoehe = (x, z, y) => waffen.boden(new T.Vector3(x, y + 3, z), 7)?.y;
@@ -220,6 +223,11 @@ async function start() {
   stufeZeigen();
   let eigeneStufe = eigen;
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
+  // Töne: Aus, Leise, Normal, Laut (ohne Klick-Ton beim Umschalten)
+  const tonKnoepfe = [...document.querySelectorAll('#toene button')];
+  const tonZeigen = () => { const w = tonLesen(); tonKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.ton === w)); };
+  tonKnoepfe.forEach(b => b.onclick = () => { tonMerken(b.dataset.ton); tonAnwenden(b.dataset.ton, zauberbild); tonZeigen(); });
+  tonZeigen();
   // Tageszeit: Tag oder Nacht (dreht im Zeitraffer dorthin), Wechsel an oder aus
   const zeitKnoepfe = [...document.querySelectorAll('#tageszeit button')], laufKnoepfe = [...document.querySelectorAll('#zeitlauf button')];
   let zeitAlt = '';
