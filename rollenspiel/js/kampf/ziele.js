@@ -38,6 +38,11 @@ export class Ziele {
   langsam(z, dauer, faktor = 0.5) { z.gruppe.langsam?.(z, dauer, faktor); }
   // Zug (Sog): Verschiebung in m für dieses Bild, nur bei beweglichen Zielen
   zug(z, v) { z.gruppe.zug?.(z, v); }
+  // Schwarzwasser: Schub um m Meter, hochwerfen, durchnässt (langsamer); nur Gegner, Puppen wackeln über stoss
+  schub(z, r, m) { z.gruppe.schub?.(z, r, m); }
+  hoch(z, m) { z.gruppe.hoch?.(z, m); }
+  halten(z, s) { z.gruppe.halten?.(z, s); }
+  nass(z, dauer, faktor) { z.gruppe.nass?.(z, dauer, faktor); }
   schaden(z, n, info) { return z.gruppe.schaden?.(z, n, info) ?? null; }
   // Betäubung (Dunkle Blitze): nur Gegner, die sich bewegen
   betaeuben(z, s, boss) { z.gruppe.betaeuben?.(z, s, boss); }

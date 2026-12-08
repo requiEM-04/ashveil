@@ -145,7 +145,6 @@ export const ELEMENTE = {
   // Zustand durchnässt: langsamer, ein Stoß auf einen Nassen wirft ihn um. Namen sind Vorschläge.
   schwarzwasser: {
     name: 'Schwarzwasser',
-    spielbar: false,                                                // erst würfelbar, wenn die Mechanik in waffen.js steht
     palette: ['#000000', '#03080b', '#1e2e36', '#c6d0d5'],
     paletteKoerper: ['#000000', '#04090c', '#24363f', '#cdd8dd'],
     paletteMarke: ['#03080b', '#2a3e48', '#8aa4b4', '#e4eef2'],
@@ -181,8 +180,9 @@ export const ELEMENTE = {
     zauber: {
       // Links tippen: Peitsche, Strang knallt nach FLUT.peitsche (0,15 s) aufs Ziel, schiebt stoss m, macht nass
       kurz: { form: 'peitsche', schaden: 7, weite: 12, stoss: 1.2, abkling: 0.5 },
-      // Links halten: Flutkugel im Bogen, Ringwelle r m läuft mit 7 m/s, schiebt bis stoss m (Nasse fallen um)
-      lang: { form: 'flutkugel', tempo: 14, weite: 22, schaden: [8, 20], r: [2.5, 4.5], stoss: 4, welle: 7 },
+      // Links halten: Flutkugel im Bogen, Ringwelle r m läuft mit 7 m/s, schiebt bis stoss m (Nasse fallen um);
+      // wen die Ringwelle erreicht (nicht der direkte Treffer): Anteil ring vom Schaden, nach außen weniger
+      lang: { form: 'flutkugel', tempo: 14, weite: 22, schaden: [8, 20], r: [2.5, 4.5], stoss: 4, welle: 7, ring: 0.4 },
       // Q Sog: Strudel bei weite, zieht alle in r m in dauer s zur Mitte, dann Fontäne: schaden, hoch m hochgeworfen, nass
       q: { form: 'sog', weite: 24, r: 6, dauer: 1.4, schaden: 12, hoch: 1.1, abkling: 14 },
       // E Welle: Kegel kegel° vom Helden bis weite m in 1 s, schaden, schiebt stoss m, wirft immer um

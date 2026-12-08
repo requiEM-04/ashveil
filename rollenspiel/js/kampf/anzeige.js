@@ -11,6 +11,10 @@ const ZEICHEN = {
   seuche: '<svg viewBox="0 0 32 32"><path d="M8 9c-2.4 3-3.6 4.8-3.6 6.6a3.6 3.6 0 0 0 7.2 0c0-1.8-1.2-3.6-3.6-6.6z"/><path d="M12 13c3-4 7-4 9 0M20 19c2-3 5-3 7 0"/><circle cx="21" cy="16" r="1.8"/><circle cx="27" cy="22" r="1.6"/></svg>',
   faulnebel: '<svg viewBox="0 0 32 32"><circle cx="16" cy="20" r="2"/><path d="M4 24c3-2 6 2 9 0s6 2 9 0 5 2 6 1"/><path d="M6 17c3-2 5 1 7-1M19 16c2 1 4-2 7 0"/><path d="M9 11c2-2 4 0 6-1s4 1 6-1"/></svg>',
   pest: '<svg viewBox="0 0 32 32"><path d="M7 19a5 5 0 0 1 1.5-9.7A7.5 7.5 0 0 1 23 10a4.6 4.6 0 0 1 1.6 9z"/><path d="M11 23v3M16 22v5M21 23v3"/></svg>',
+  // Schwarzwasser: Sog (Strudel), Welle (rollt nach rechts), Sturzflut (hohe Wand, die sich überschlägt)
+  sog: '<svg viewBox="0 0 32 32"><path d="M16 16a1.5 1.5 0 0 1 3 0 3 3 0 0 1-6 0 4.5 4.5 0 0 1 9 0 6 6 0 0 1-12 0 7.5 7.5 0 0 1 15 0"/><path d="M16 9V4M13 6l3-3 3 3"/></svg>',
+  welle: '<svg viewBox="0 0 32 32"><path d="M3 23c5 0 6-10 12-10 4 0 6 2.6 6 5.6-1.8-1.6-4.6-1.2-5.2 1.4"/><path d="M3 27c3-1.2 5 1.2 8 0s5 1.2 8 0 5 1.2 8 0"/><path d="M23 11l5-2M24 16h5"/></svg>',
+  sturzflut: '<svg viewBox="0 0 32 32"><path d="M4 27h24"/><path d="M7 27c0-10 4-21 13-21 5 0 8 3 8 7-2.2-2-5.4-2-6.4 0 1.8.2 2.8 2 2 3.8-3-1.8-6.2 0-7.2 3.2-.8 2.4-.8 4.6-.8 7"/></svg>',
   // Klassen (klassen.js)
   dash: '<svg viewBox="0 0 32 32"><path d="M4 16h16M14 10l6 6-6 6"/><path d="M4 10h6M4 22h6"/><path d="M25 7v18"/></svg>',
   schild: '<svg viewBox="0 0 32 32"><path d="M16 4l10 4v7c0 7-5 11-10 13-5-2-10-6-10-13V8z"/><path d="M16 9v14"/></svg>',
