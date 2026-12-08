@@ -74,7 +74,7 @@ function wert(x, y, z) {
   const c = (i, j, k) => hash3(X + i, Y + j, Z + k);
   return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w) * 2 - 1;
 }
-function felsForm(art, saat = 1) {
+export function felsForm(art, saat = 1) {
   let g;
   if (art === 'spitze') g = new T.ConeGeometry(1, 1, 6, 6, false).translate(0, 0.5, 0);
   else if (art === 'platte') g = new T.BoxGeometry(1, 1, 1, 5, 7, 2).translate(0, 0.5, 0);
