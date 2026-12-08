@@ -1,10 +1,12 @@
 // Die Lichtung: düsterer, lichter Wald auf sanften Hügeln (ersetzt das graue Testgelände, das bleibt unter ?karte=test).
 // Wenige große Bäume mit hohen Kronen, dazwischen viel Freifläche. Übungsplatz, Kampfplatz und Start liegen eben auf Höhe 0,
 // sonst wellt sich der Boden; am Rand steigt er zu einem steilen Wall an (nicht begehbar), dahinter verschwindet alles im Nebel.
-// Bäume und Felsen sind vorerst eigene einfache Formen; die Bäume aus Blender ersetzen sie (gleiche Plätze, gleiche Kollision).
+// Bäume, Felsen, Totholz und Bodendecker kommen aus dem Blender-Bausatz (wald.js); hier stehen nur ihre Plätze und die
+// Kollision. Lädt der Bausatz nicht, zeichnen einfache eigene Formen an denselben Plätzen.
 // Zufällige Wiederkehr-Punkte: spawns (Lichtungen ohne Baum in der Nähe, Blick zur Mitte).
 import * as T from 'drei';
-import { festesNetz, festeSaeule, R } from './physik.js?v=n0.16b';
+import { festesNetz, festeSaeule, R } from './physik.js?v=n0.17';
+import { Wald } from './wald.js?v=n0.17';
 
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Übungsplatz und Kampfplatz';
@@ -132,7 +134,7 @@ function felsForm(saat) {
   return g;
 }
 
-export function gelaendeBauen(szene, welt) {
+export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const gruppe = new T.Group();
   szene.add(gruppe);
 
@@ -148,63 +150,76 @@ export function gelaendeBauen(szene, welt) {
   gruppe.add(boden);
   festesNetz(welt, geo, true);
 
-  // ---------- Bäume: wenige, groß, mit Abstand; am Rand dichter ----------
+  // ---------- Bäume: wenige, groß, mit Abstand; am Rand dichter und mehr Tannen ----------
   const zz = zufall(4711);
+  const wahl = (tabelle) => { let r = zz(); for (const [n, w] of tabelle) { if ((r -= w) < 0) return n; } return tabelle[0][0]; };
+  const INNEN = [['buche', 0.4], ['eiche', 0.4], ['tot', 0.2]], AUSSEN = [['tanne', 0.55], ['buche', 0.2], ['eiche', 0.15], ['tot', 0.1]];
   const baeume = [];
   const eben = (x, z, rand) => frei(x, z) > 0.98 && Math.hypot(x - MITTE.x, z - MITTE.z) < RAND + 14 && frei(x - rand, z) > 0.9 && frei(x + rand, z) > 0.9 && frei(x, z - rand) > 0.9 && frei(x, z + rand) > 0.9;
+  const tief = (x, z, r) => Math.min(hoehe(x - r, z), hoehe(x + r, z), hoehe(x, z - r), hoehe(x, z + r), hoehe(x, z));
   for (let versuch = 0; versuch < 6000 && baeume.length < 80; versuch++) {
     const x = MITTE.x + (zz() - 0.5) * 2 * (RAND + 12), z = MITTE.z + (zz() - 0.5) * 2 * (RAND + 12);
     const d = Math.hypot(x - MITTE.x, z - MITTE.z);
     if (!eben(x, z, 4)) continue;
-    const abstand = d > RAND - 16 ? 11 : 21;
+    const abstand = d > RAND - 16 ? 12 : 21;
     if (baeume.some(b => Math.hypot(b.x - x, b.z - z) < Math.min(abstand, b.abstand))) continue;
-    const r = 0.5 + zz() * 0.45, h = 24 + zz() * 12;
-    baeume.push({ x, z, r, h, abstand, y: Math.min(hoehe(x - r, z), hoehe(x + r, z), hoehe(x, z - r), hoehe(x, z + r)) - 0.15, dreh: zz() * Math.PI * 2 });
+    const sorte = wahl(d > RAND - 16 ? AUSSEN : INNEN), gr = 0.85 + zz() * 0.3;
+    baeume.push({ x, z, sorte, gr, abstand, y: tief(x, z, 1) - 0.05, dreh: zz() * Math.PI * 2, r: 0.75 * gr, h: 30 * gr });
   }
-  const stamm = new T.InstancedMesh(stammForm(), rindeMaterial(), baeume.length);
-  stamm.castShadow = true; stamm.receiveShadow = true;
-  const m4 = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), achse = new T.Vector3(0, 1, 0);
-  baeume.forEach((b, i) => {
-    m4.compose(p.set(b.x, b.y, b.z), q.setFromAxisAngle(achse, b.dreh), s.set(b.r, b.h, b.r));
-    stamm.setMatrixAt(i, m4);
-    festeSaeule(welt, { x: b.x, y: b.y + b.h * 0.25, z: b.z }, b.h * 0.25, b.r * 0.95);
-  });
-  gruppe.add(stamm);
-  // Kronen: 5 Ballen je Baum, hoch oben (unten bleibt der Blick frei)
-  const ballen = [0, 1, 2].map(k => ballenForm(1, 90 + k));
-  const JE = 9;
-  const kronen = ballen.map(g => { const m = new T.InstancedMesh(g, kroneMaterial(), baeume.length * 4); m.castShadow = true; m.receiveShadow = true; m.count = 0; gruppe.add(m); return m; });
-  baeume.forEach((b, i) => {
-    for (let k = 0; k < JE; k++) {
-      // ein Kern oben, darum Ballen in zwei Lagen; unten bleibt der Stamm lang frei
-      const a = b.dreh + k * 2.39996, weit = k === 0 ? 0 : b.r * (3.5 + zz() * 6.5);
-      const gr = (k === 0 ? 4.6 : 2.4 + zz() * 2.2) * (0.85 + b.r * 0.35);
-      const y = b.y + b.h * (k === 0 ? 0.95 : 0.74 + zz() * 0.2);
-      const ziel = kronen[(i + k) % 3];
-      if (ziel.count >= baeume.length * 4) continue;
-      m4.compose(p.set(b.x + Math.cos(a) * weit, y, b.z + Math.sin(a) * weit), q.setFromAxisAngle(achse, a), s.set(gr * (1 + zz() * 0.4), gr * 0.8, gr));
-      ziel.setMatrixAt(ziel.count++, m4);
-    }
-  });
+  const STAMM = { eiche: 0.95, buche: 0.69, tanne: 0.6, tot: 0.8 };   // Kollisions-Radius aus den Extras der Bausatz-Dateien
+  for (const b of baeume) festeSaeule(welt, { x: b.x, y: b.y + 4 * b.gr, z: b.z }, 4 * b.gr, STAMM[b.sorte] * b.gr);
 
   // ---------- Felsen ----------
   const felsen = [];
+  const FELS = [['fels_gross', 2.1], ['fels_mittel', 1.25], ['fels_flach', 1.55]];   // Art, halbe Breite in der Datei
   for (let versuch = 0; versuch < 800 && felsen.length < 26; versuch++) {
     const x = MITTE.x + (zz() - 0.5) * 2 * RAND, z = MITTE.z + (zz() - 0.5) * 2 * RAND;
     if (!eben(x, z, 3) || baeume.some(b => Math.hypot(b.x - x, b.z - z) < 4) || felsen.some(f => Math.hypot(f.x - x, f.z - z) < 10)) continue;
-    felsen.push({ x, z, r: 0.6 + zz() ** 2 * 1.8, dreh: zz() * 6.3 });
+    const r = 0.6 + zz() ** 2 * 1.8, [art, halb] = FELS[Math.floor(zz() * 3)];
+    felsen.push({ x, z, r, art, gr: r / halb, y: tief(x, z, r * 0.6) - 0.1, dreh: zz() * 6.3, koll: r * 0.75 });
   }
-  const felsGeo = felsForm(7);
-  const fels = new T.InstancedMesh(felsGeo, felsMaterial(), Math.max(1, felsen.length));
-  fels.castShadow = true; fels.receiveShadow = true;
-  felsen.forEach((f, i) => {
-    const y = hoehe(f.x, f.z) + f.r * 0.12;
-    m4.compose(p.set(f.x, y, f.z), q.setFromAxisAngle(achse, f.dreh), s.set(f.r * 1.3, f.r, f.r));
-    fels.setMatrixAt(i, m4);
-    welt.createCollider(R.ColliderDesc.ball(f.r * 0.85).setTranslation(f.x, y, f.z));
-  });
-  fels.count = felsen.length;
-  gruppe.add(fels);
+  for (const f of felsen) welt.createCollider(R.ColliderDesc.ball(f.koll).setTranslation(f.x, f.y + f.koll * 0.35, f.z));
+
+  // ---------- Totholz: Stümpfe, Liegestämme (außerhalb der Plätze), Astbruch ----------
+  const holz = [];
+  const frei2 = (x, z, r) => !baeume.some(b => Math.hypot(b.x - x, b.z - z) < r + 2) && !felsen.some(f => Math.hypot(f.x - x, f.z - z) < r + f.r) && !holz.some(h => Math.hypot(h.x - x, h.z - z) < r + 4);
+  for (const [art, n, r, ab] of [['liegestamm', 5, 5, 40], ['stumpf_hoch', 5, 2, 20], ['stumpf_niedrig', 6, 1.8, 16], ['astbruch', 7, 2, 12]]) {
+    let k = 0;
+    for (let versuch = 0; versuch < 600 && k < n; versuch++) {
+      const w = zz() * Math.PI * 2, d = ab + zz() * (RAND - ab - 4), x = MITTE.x + Math.cos(w) * d, z = MITTE.z + Math.sin(w) * d;
+      if (!eben(x, z, r) || !frei2(x, z, r)) continue;
+      const gr = 0.85 + zz() * 0.3;
+      holz.push({ x, z, art, gr, y: tief(x, z, r * 0.5) - 0.04, dreh: zz() * 6.3 });
+      if (art.startsWith('stumpf')) festeSaeule(welt, { x, y: holz.at(-1).y + 0.6 * gr, z }, 0.6 * gr, 0.55 * gr);
+      if (art === 'liegestamm') {
+        const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), holz.at(-1).dreh);
+        welt.createCollider(R.ColliderDesc.cuboid(4.4 * gr, 0.42 * gr, 0.45 * gr).setTranslation(x, holz.at(-1).y + 0.42 * gr, z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+      }
+      k++;
+    }
+  }
+
+  // ---------- Bodendecker: Farn, Laubstreu, Gestrüpp an den Stämmen, Gras frei verteilt ----------
+  const bodenTeile = [];
+  const kampf = { x: -16, z: 50, r: 10 };
+  const setze = (art, x, z, gr) => { if (Math.hypot(x - kampf.x, z - kampf.z) < kampf.r) return; bodenTeile.push({ art, x, z, y: hoehe(x, z) - 0.02, dreh: zz() * 6.3, gr }); };
+  for (const b of baeume) {
+    if (b.sorte === 'tanne') continue;
+    for (let k = 0; k < 9; k++) {
+      const w = zz() * 6.28, d = 1.6 + zz() * 5.5, art = k < 4 ? 'farn' : k < 7 ? 'laubstreu' : 'gestruepp';
+      setze(art, b.x + Math.cos(w) * d, b.z + Math.sin(w) * d, 0.8 + zz() * 0.6);
+    }
+  }
+  for (const f of felsen) for (let k = 0; k < 3; k++) { const w = zz() * 6.28, d = f.r + 0.3 + zz() * 1.2; setze(k ? 'farn' : 'gestruepp', f.x + Math.cos(w) * d, f.z + Math.sin(w) * d, 0.7 + zz() * 0.5); }
+  for (let k = 0; k < 1500; k++) {
+    // Gras in Büscheln: ein Mittelpunkt, darum 3 Halme
+    const w = zz() * 6.28, d = Math.sqrt(zz()) * (RAND + 6), x = MITTE.x + Math.cos(w) * d, z = MITTE.z + Math.sin(w) * d;
+    if (Math.hypot(x, z - 6) < 4) continue;
+    for (let j = 0; j < 3; j++) setze('gras', x + (zz() - 0.5) * 1.4, z + (zz() - 0.5) * 1.4, 0.7 + zz() * 0.7);
+  }
+
+  const wald = new Wald(gruppe, welt, { baeume, felsen, holz, boden: bodenTeile }, { stufe });
+  wald.platzhalter = () => platzhalter(gruppe, baeume, felsen);
 
   // ---------- Übungsplatz: Puppen (aufgestellt in start.js), gleiche Plätze wie im Testgelände ----------
   const puppen = [];
@@ -228,7 +243,7 @@ export function gelaendeBauen(szene, welt) {
   for (let versuch = 0; versuch < 3000 && spawns.length < 10; versuch++) {
     const w = zz() * Math.PI * 2, d = 26 + zz() * 50;
     const x = MITTE.x + Math.cos(w) * d, z = MITTE.z + Math.sin(w) * d;
-    if (baeume.some(b => Math.hypot(b.x - x, b.z - z) < 6) || felsen.some(f => Math.hypot(f.x - x, f.z - z) < 4)) continue;
+    if (baeume.some(b => Math.hypot(b.x - x, b.z - z) < 6) || felsen.some(f => Math.hypot(f.x - x, f.z - z) < 4) || holz.some(h => Math.hypot(h.x - x, h.z - z) < 6)) continue;
     if (spawns.some(s2 => Math.hypot(s2.p.x - x, s2.p.z - z) < 18)) continue;
     if (Math.hypot(x - kampfplatz.mitte.x, z - kampfplatz.mitte.z) < kampfplatz.radius + 4) continue;
     const y = hoehe(x, z), steil = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(hoehe(x + a, z + b) - y)));
@@ -237,5 +252,35 @@ export function gelaendeBauen(szene, welt) {
   }
 
   gruppe.updateMatrixWorld(true);
-  return { gruppe, plattformen: [], parkour: null, puppen, kampfplatz, spawns, baeume };
+  return { gruppe, plattformen: [], parkour: null, puppen, kampfplatz, spawns, baeume, wald };
+}
+
+// Ersatz, falls der Bausatz nicht lädt: einfache Stämme, Kronen-Ballen und Felsen an denselben Plätzen (ohne Kollision, die steht schon)
+function platzhalter(gruppe, baeume, felsen) {
+  const stamm = new T.InstancedMesh(stammForm(), rindeMaterial(), Math.max(1, baeume.length));
+  stamm.castShadow = true; stamm.receiveShadow = true;
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), achse = new T.Vector3(0, 1, 0);
+  const zz = zufall(99);
+  baeume.forEach((b, i) => { m4.compose(p.set(b.x, b.y, b.z), q.setFromAxisAngle(achse, b.dreh), s.set(b.r, b.h, b.r)); stamm.setMatrixAt(i, m4); });
+  stamm.count = baeume.length;
+  gruppe.add(stamm);
+  const ballen = [0, 1, 2].map(k => ballenForm(1, 90 + k));
+  const JE = 9;
+  const kronen = ballen.map(g => { const m = new T.InstancedMesh(g, kroneMaterial(), baeume.length * 4); m.castShadow = true; m.receiveShadow = true; m.count = 0; gruppe.add(m); return m; });
+  baeume.forEach((b, i) => {
+    for (let k = 0; k < JE; k++) {
+      const a = b.dreh + k * 2.39996, weit = k === 0 ? 0 : b.r * (3.5 + zz() * 6.5);
+      const gr = (k === 0 ? 4.6 : 2.4 + zz() * 2.2) * (0.85 + b.r * 0.35);
+      const y = b.y + b.h * (k === 0 ? 0.95 : 0.74 + zz() * 0.2);
+      const ziel = kronen[(i + k) % 3];
+      if (ziel.count >= baeume.length * 4) continue;
+      m4.compose(p.set(b.x + Math.cos(a) * weit, y, b.z + Math.sin(a) * weit), q.setFromAxisAngle(achse, a), s.set(gr * (1 + zz() * 0.4), gr * 0.8, gr));
+      ziel.setMatrixAt(ziel.count++, m4);
+    }
+  });
+  const fels = new T.InstancedMesh(felsForm(7), felsMaterial(), Math.max(1, felsen.length));
+  fels.castShadow = true; fels.receiveShadow = true;
+  felsen.forEach((f, i) => { m4.compose(p.set(f.x, f.y + f.r * 0.22, f.z), q.setFromAxisAngle(achse, f.dreh), s.set(f.r * 1.3, f.r, f.r)); fels.setMatrixAt(i, m4); });
+  fels.count = felsen.length;
+  gruppe.add(fels);
 }

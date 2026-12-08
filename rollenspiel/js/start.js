@@ -1,34 +1,34 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.16b';
-import { physikStart, Kapsel } from './physik.js?v=n0.16b';
-import * as testKarte from './testgelaende.js?v=n0.16b';
-import * as lichtung from './lichtung.js?v=n0.16b';
-import { Eingabe } from './eingabe.js?v=n0.16b';
-import { Verfolger } from './kamera.js?v=n0.16b';
-import { Held } from './held.js?v=n0.16b';
-import { Steuerung } from './steuerung.js?v=n0.16b';
-import { Pruefstand } from './pruefstand.js?v=n0.16b';
-import { Regler } from './regler.js?v=n0.16b';
-import { W } from './werte.js?v=n0.16b';
-import { Staub } from './staub.js?v=n0.16b';
-import { Parkour } from './parkour.js?v=n0.16b';
-import { Effekte } from './kampf/effekte.js?v=n0.16b';
-import { Puppen } from './kampf/puppen.js?v=n0.16b';
-import { Zahlen } from './kampf/zahlen.js?v=n0.16b';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.16b';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.16b';
-import { Gegner } from './kampf/gegner.js?v=n0.16b';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.16b';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.16b';
-import { Nachbild } from './kampf/nachbild.js?v=n0.16b';
-import { randPuls } from './kampf/teilchen.js?v=n0.16b';
-import { Tageszeit } from './tageszeit.js?v=n0.16b';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.16b';
-import { Ziele } from './kampf/ziele.js?v=n0.16b';
-import { Zustand } from './kampf/zustand.js?v=n0.16b';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.16b';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.17';
+import { physikStart, Kapsel } from './physik.js?v=n0.17';
+import * as testKarte from './testgelaende.js?v=n0.17';
+import * as lichtung from './lichtung.js?v=n0.17';
+import { Eingabe } from './eingabe.js?v=n0.17';
+import { Verfolger } from './kamera.js?v=n0.17';
+import { Held } from './held.js?v=n0.17';
+import { Steuerung } from './steuerung.js?v=n0.17';
+import { Pruefstand } from './pruefstand.js?v=n0.17';
+import { Regler } from './regler.js?v=n0.17';
+import { W } from './werte.js?v=n0.17';
+import { Staub } from './staub.js?v=n0.17';
+import { Parkour } from './parkour.js?v=n0.17';
+import { Effekte } from './kampf/effekte.js?v=n0.17';
+import { Puppen } from './kampf/puppen.js?v=n0.17';
+import { Zahlen } from './kampf/zahlen.js?v=n0.17';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.17';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.17';
+import { Gegner } from './kampf/gegner.js?v=n0.17';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.17';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.17';
+import { Nachbild } from './kampf/nachbild.js?v=n0.17';
+import { randPuls } from './kampf/teilchen.js?v=n0.17';
+import { Tageszeit } from './tageszeit.js?v=n0.17';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.17';
+import { Ziele } from './kampf/ziele.js?v=n0.17';
+import { Zustand } from './kampf/zustand.js?v=n0.17';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.17';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -66,7 +66,7 @@ async function start() {
   const KARTE = new URLSearchParams(location.search).get('karte') === 'test' ? testKarte : lichtung;
   const { START, START_BLICK } = KARTE;
   if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = KARTE.UNTER; }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [] } = KARTE.gelaendeBauen(grafik.szene, welt);
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
@@ -75,6 +75,10 @@ async function start() {
   const loader = new T.GLTFLoader();
   const held = await new Held().laden(loader, 'mann');
   grafik.szene.add(held.huelle);
+  if (wald) {
+    fortschritt(0.52, 'Wald …');
+    try { await wald.laden(loader); } catch (e) { console.warn('Wald-Bausatz fehlt, einfache Bäume', e); wald.platzhalter(); }
+  }
 
   welt.step();
   const kapsel = new Kapsel(welt, START);
@@ -404,6 +408,7 @@ async function start() {
     kam.folgen(dt, fz);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
+    wald?.bild?.(grafik.kamera.position);
     grafik.bild();
     zahlen.bild(dt, innerWidth, innerHeight);
     anzeige.bild(waffen.stand(), kam.zielIst > 0.5);
