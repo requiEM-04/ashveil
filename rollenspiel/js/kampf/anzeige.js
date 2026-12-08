@@ -116,7 +116,7 @@ export class Kampfanzeige {
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
   }
 
-  bild(stand, zielt) {
+  bild(stand, zielt, block = null) {
     if (stand.wahl !== this.wahl || stand.klasse !== this.klasse || stand.element !== this.element) {
       this.wahl = stand.wahl; this.klasse = stand.klasse; this.element = stand.element;
       this.felder.forEach((f, i) => { f.hidden = i >= stand.waffen.length; });
@@ -165,5 +165,8 @@ export class Kampfanzeige {
     this.ladung.classList.toggle('voll', l >= 1);
     this.ladung.firstChild.style.transform = `scaleX(${l.toFixed(3)})`;
     document.body.classList.toggle('zielt', !!zielt);
+    // Schusslinie blockiert: Fadenkreuz grau, kleines Kreuz dort, wo der Schuss an der Wand endet
+    document.body.classList.toggle('blockiert', !!block);
+    if (block) { this.block ??= document.getElementById('blockpunkt'); if (this.block) this.block.style.transform = `translate(${block.x.toFixed(1)}px, ${block.y.toFixed(1)}px)`; }
   }
 }

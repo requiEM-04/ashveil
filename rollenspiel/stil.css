@@ -127,6 +127,14 @@ body.gefangen #waffenhinweis { display: block; }
 #ladung i { position: absolute; inset: 0; background: #ff9a3c; transform-origin: left; transform: scaleX(0); }
 #ladung.voll i { background: #ff3b2f; box-shadow: 0 0 10px rgba(255, 70, 40, .8); }
 body.zielt #fadenkreuz i { opacity: .55; }
+/* Schusslinie blockiert: Fadenkreuz gedämpft, Mittelpunkt grau; graues Kreuz an der Wand, wo der Schuss endet */
+body.blockiert #fadenkreuz i { opacity: .35; }
+body.blockiert #fadenkreuz b { background: #8c8a84; }
+#blockpunkt { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; display: none; z-index: 1; }
+body.gefangen.blockiert:not(.kino) #blockpunkt { display: block; }
+#blockpunkt::before, #blockpunkt::after { content: ''; position: absolute; left: -7px; top: -1px; width: 14px; height: 2px;
+  background: rgba(230, 226, 214, .9); box-shadow: 0 0 0 1px rgba(10, 10, 10, .6); transform: rotate(45deg); }
+#blockpunkt::after { transform: rotate(-45deg); }
 @media (max-width: 640px) { #waffenleiste .feld { min-width: 0; } #waffenleiste .feld span { display: none; } #waffenhinweis { white-space: normal; width: calc(100% - 32px); text-align: center; } }
 #zumMenue, #zumKampf { margin-top: 8px; }
 #zahlen .zahl.eigen { font-size: 22px; text-shadow: 0 2px 0 rgba(30, 0, 0, .7), 0 0 1px #000, 0 0 10px rgba(120, 0, 10, .5); }

@@ -2,11 +2,11 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.25';
-import * as klang from '../../../js/klang.js?v=n0.25';
-import * as toene from './toene_datei.js?v=n0.25';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.25';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.25';
+import { R } from '../physik.js?v=n0.26';
+import * as klang from '../../../js/klang.js?v=n0.26';
+import * as toene from './toene_datei.js?v=n0.26';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.26';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.26';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -203,6 +203,23 @@ export class Waffen {
     const d = ziel.punkt.clone().sub(von).dot(ziel.richtung);
     if (d < min) ziel.punkt.addScaledVector(ziel.richtung, min - d);
     return ziel;
+  }
+  // Fadenkreuz blockiert: liegt zwischen Abschuss (Mündung oder Hand) und Fadenkreuz-Punkt eine Wand, endet der Schuss dort.
+  // Gibt die Bildschirm-Stelle (px) dieses Endpunkts zurück, sonst null. Je Bild ein Strahl, nur Fernkampf und Zauber.
+  blockPunkt(breite, hoehe) {
+    const w = this.waffe;
+    if (!w || w.art === 'nah' || this.kam.kino) return null;
+    const h = this.held, mu = h.waffen[w.name]?.obj.getObjectByName('muendung'), s = this.steuerung;
+    const von = mu ? mu.getWorldPosition(V()) : (h.punkt('Middle1R') || s.fuss.clone().setY(s.fuss.y + 1.4));
+    const z = this.vorAb(this.zielpunkt(60), von, w.art === 'fern' ? 4 : 2.5);
+    const d = z.punkt.clone().sub(von), l = d.length();
+    if (l < 0.8) return null;
+    d.divideScalar(l);
+    const wand = this.strahl(von, d, l, true);
+    if (!wand || wand.t > l - 0.5) return null;
+    const b = von.addScaledVector(d, wand.t).project(this.kam.k);
+    if (b.z > 1) return null;
+    return { x: (b.x * 0.5 + 0.5) * breite, y: (0.5 - b.y * 0.5) * hoehe };
   }
   // Rapier-Strahl, ohne den Helden. Gibt { t, info } (info: Puppe und Teil) oder null. nurWelt: Puppen zählen nicht.
   strahl(a, r, max, nurWelt = false) {

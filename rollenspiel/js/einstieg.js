@@ -10,9 +10,9 @@ const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().le
 const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
-const spiel = () => import('./start.js?v=n0.25');
+const spiel = () => import('./start.js?v=n0.26');
 // Töne: gleiche Wahl wie in der Pause (ton_einstellung.js)
-const tonModul = () => import('./ton_einstellung.js?v=n0.25');
+const tonModul = () => import('./ton_einstellung.js?v=n0.26');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -35,7 +35,7 @@ async function menue() {
   hm.hidden = false;
   const zumSpiel = () => { hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.25'); }
+  try { M = await import('../menue/menue.js?v=n0.26'); }
   catch (e) { console.error(e); zumSpiel(); return; }
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung

@@ -9,18 +9,18 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.25';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.25';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.25';
-import { Faeden } from './faden.js?v=n0.25';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.25';
-import { VERKOHLEN } from './verkohlen.js?v=n0.25';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.25';
-import { NAHKAMPF } from './nahkampf.js?v=n0.25';
-import { FORMEN } from './formen.js?v=n0.25';
-import { ELEMENTE } from './elemente.js?v=n0.25';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.25';
-import * as toeneDatei from './toene_datei.js?v=n0.25';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.26';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.26';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.26';
+import { Faeden } from './faden.js?v=n0.26';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.26';
+import { VERKOHLEN } from './verkohlen.js?v=n0.26';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.26';
+import { NAHKAMPF } from './nahkampf.js?v=n0.26';
+import { FORMEN } from './formen.js?v=n0.26';
+import { ELEMENTE } from './elemente.js?v=n0.26';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.26';
+import * as toeneDatei from './toene_datei.js?v=n0.26';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
