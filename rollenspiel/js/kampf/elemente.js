@@ -77,7 +77,8 @@ export const ELEMENTE = {
       q: { form: 'gabel', schaden: 18, faktor: 0.75, stufen: 3, gabel: 2, sprung: 6, weite: 32, abkling: 7 },
       e: { form: 'sprung', weite: 16, schaden: 12, ende: { r: 2.5, schaden: 16, betaeubung: 0.6 }, abkling: 8 },
       r: { form: 'dauerstrahl', dauer: 2, dps: 18, sprung: { n: 2, weite: 5 } },
-      f: { form: 'gewitter', weite: 32, r: 7, dauer: 3, alle: 0.25, schaden: 18, betaeubung: 0.4, ende: { schaden: 35, betaeubung: 2 } },
+      // Rückschlag (Effekte-Paket 08.12., ersetzt Gewitter): 50 beim Ruck + 2 × 10 Nachschlag, alle betäubt
+      f: { form: 'rueckschlag', weite: 32, r: 7, schaden: 50, nach: [0.18, 0.4], nachSchaden: 10, betaeubung: 2 },
     },
   },
 };

@@ -7,8 +7,36 @@ const ZEICHEN = {
   gabel: '<svg viewBox="0 0 32 32"><path d="M6 6l7 8-3 2 6 5"/><path d="M16 21l-4 6M16 21l10 3M16 21l5-9 6-3"/></svg>',
   sprung: '<svg viewBox="0 0 32 32"><path d="M4 24l7-8-1 5 8-9-1 5 9-8"/><path d="M21 6h6v6"/></svg>',
   gewitter: '<svg viewBox="0 0 32 32"><path d="M8 17a5 5 0 0 1 1-9.9 7 7 0 0 1 13.4 1.3A4.4 4.4 0 0 1 23 17z"/><path d="M17 17l-4 6h5l-3 6"/></svg>',
+  // Klassen (klassen.js)
+  dash: '<svg viewBox="0 0 32 32"><path d="M4 16h16M14 10l6 6-6 6"/><path d="M4 10h6M4 22h6"/><path d="M25 7v18"/></svg>',
+  schild: '<svg viewBox="0 0 32 32"><path d="M16 4l10 4v7c0 7-5 11-10 13-5-2-10-6-10-13V8z"/><path d="M16 9v14"/></svg>',
+  ruf: '<svg viewBox="0 0 32 32"><path d="M5 13h5l9-6v18l-9-6H5z"/><path d="M23 11c2 3 2 7 0 10M26 8c3 5 3 11 0 16"/></svg>',
+  schlag: '<svg viewBox="0 0 32 32"><path d="M16 3v13M11 11l5 5 5-5"/><path d="M5 27h22M8 23l-3 4M24 23l3 4M16 21v6"/></svg>',
+  wut: '<svg viewBox="0 0 32 32"><path d="M16 28c-6 0-9-4-9-9 0-6 5-8 6-14 2 3 3 5 3 8 2-2 3-4 3-6 4 3 6 7 6 12 0 5-3 9-9 9z"/><path d="M12 19l3 2M20 19l-3 2"/></svg>',
+  schatten: '<svg viewBox="0 0 32 32"><path d="M11 26a9 9 0 0 1 0-20"/><path d="M14 16h14M23 11l5 5-5 5"/></svg>',
+  schnitt: '<svg viewBox="0 0 32 32"><path d="M5 27L27 5"/><path d="M9 14c3 1 5 3 6 6M17 7c2 1 4 3 4 5"/><path d="M22 22v5M26 20v4"/></svg>',
+  nebel: '<svg viewBox="0 0 32 32"><path d="M4 12h15M8 17h20M4 22h14"/><circle cx="24" cy="10" r="2"/></svg>',
+  zielen: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="1.8"/><path d="M16 2v7M16 23v7M2 16h7M23 16h7"/></svg>',
+  streu: '<svg viewBox="0 0 32 32"><path d="M4 16h6"/><path d="M10 16l16-9M10 16l17-3M10 16l17 3M10 16l16 9"/></svg>',
+  nagel: '<svg viewBox="0 0 32 32"><path d="M16 4v17M11 4h10"/><path d="M16 21l-2 5h4z"/><path d="M7 28h18"/></svg>',
+  heil: '<svg viewBox="0 0 32 32"><path d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/></svg>',
+  segen: '<svg viewBox="0 0 32 32"><path d="M16 3l3 8 8 1-6 6 2 9-7-4-7 4 2-9-6-6 8-1z"/></svg>',
+  huelle: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 9l5 2v4c0 4-2 6-5 8-3-2-5-4-5-8v-4z"/></svg>',
+  strahl: '<svg viewBox="0 0 32 32"><path d="M4 24l20-16"/><path d="M4 19l17-13M9 27l19-15"/><circle cx="26" cy="7" r="2.5"/></svg>',
+  blut: '<svg viewBox="0 0 32 32"><path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/></svg>',
+  fluch: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 5v22M7 11l18 10M7 21l18-10"/></svg>',
+  spitzen: '<svg viewBox="0 0 32 32"><path d="M3 27h26"/><path d="M6 27l3-10 3 10M13 27l3-16 3 16M20 27l3-12 3 12"/></svg>',
+  sammeln: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="3"/><circle cx="16" cy="16" r="8"/><circle cx="16" cy="16" r="13"/></svg>',
+  zurueck: '<svg viewBox="0 0 32 32"><path d="M25 16a9 9 0 1 1-3-6.7"/><path d="M23 4v6h-6"/></svg>',
+  zone: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="23" rx="12" ry="5"/><path d="M16 4v19M16 4l7 3-7 3"/></svg>',
+  klinge: '<svg viewBox="0 0 32 32"><path d="M6 26L24 8l2 2L8 28z"/><path d="M19 5c4 0 8 4 8 8M13 3c7 0 16 9 16 16"/></svg>',
+  erde: '<svg viewBox="0 0 32 32"><path d="M3 24h26"/><path d="M16 24l-3-8 3-3 3 3zM8 24l2-5M24 24l-2-5"/><path d="M5 19c2-1 4-1 6 0M21 19c2-1 4-1 6 0"/></svg>',
+  salve: '<svg viewBox="0 0 32 32"><path d="M4 11h12M4 16h16M4 21h12"/><circle cx="22" cy="11" r="1.5"/><circle cx="25" cy="16" r="1.5"/><circle cx="22" cy="21" r="1.5"/></svg>',
+  durchschuss: '<svg viewBox="0 0 32 32"><path d="M3 16h26"/><path d="M24 11l5 5-5 5"/><circle cx="12" cy="16" r="4"/><circle cx="20" cy="16" r="3"/></svg>',
+  siegel: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path d="M16 4v24M4 16h24"/></svg>',
 };
-const START = { q: 'kette', e: 'glut', f: 'schlund' };
+const START = { q: 'kette', e: 'glut', r: 'strahl', f: 'schlund' };
+export { ZEICHEN };
 // Anzeige für den Kampf: Waffenleiste unten (Taste, Name, Nachladen), Hinweis zur gewählten Waffe, Ladebalken unter dem Fadenkreuz.
 export class Kampfanzeige {
   constructor() {
@@ -40,11 +68,11 @@ export class Kampfanzeige {
     this.gefallen = document.createElement('div');
     this.gefallen.id = 'gefallen';
     this.gefallen.innerHTML = '<b>Gefallen</b><span>Gleich geht es am Rand des Kampfplatzes weiter</span>';
-    // Fähigkeiten: Q und E klein, F (Ulti) groß
+    // Fähigkeiten: Q, E und R klein, F (Ulti) groß
     this.faehig = document.createElement('div');
     this.faehig.id = 'faehig';
     this.kreise = {};
-    for (const [k, taste, gross] of [['q', 'Q', false], ['e', 'E', false], ['f', 'F', true]]) {
+    for (const [k, taste, gross] of [['q', 'Q', false], ['e', 'E', false], ['r', 'R', false], ['f', 'F', true]]) {
       const c = document.createElement('div');
       c.className = 'kreis' + (gross ? ' gross' : '');
       c.innerHTML = (gross ? '<span class="titel"></span><i class="fuell"></i>' : '') + ZEICHEN[START[k]] + '<i class="abkl"></i><span class="sek"></span><kbd>' + taste + '</kbd>';
@@ -105,6 +133,7 @@ export class Kampfanzeige {
     }
     // Fähigkeiten: Abklingzeit als dunkler Kreisausschnitt mit Sekunden, die Ulti füllt ihren Rand
     this.faehig.classList.toggle('an', !!stand.faehig);
+    if (stand.faehig) { const da = new Set(stand.faehig.map(f => f.k)); for (const k of Object.keys(this.kreise)) this.kreise[k].hidden = !da.has(k); }
     if (stand.faehig) for (const f of stand.faehig) {
       const c = this.kreise[f.k];
       // Element gewechselt: anderes Zeichen, Ulti-Kreis in der Kante des Elements

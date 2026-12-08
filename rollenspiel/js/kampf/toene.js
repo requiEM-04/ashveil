@@ -104,6 +104,14 @@ export const KLANG = {
   rumpeln(ctx, z, t, s, o = {}) { // Boden bebt
     rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.9, f0: 160, f1: 70, att: 0.01, halt: 0.1, rel: o.dauer ?? 0.9, gain: o.gain ?? 0.9, rate: 0.5 });
   },
+  fels(ctx, z, t, s, o = {}) { // Stein schlägt auf: dumpfer Schlag, Knirschen, Kies prasselt nach (gross = Brocken, Einsturz)
+    const g = o.gain ?? 0.4, k = o.gross ? 1.7 : 1, sa = o.saat ?? 3;
+    ton(ctx, z, t, { s, f0: 82 / k, f1: 36, fz: 0.1, att: 0.002, rel: 0.2 * k, gain: g * 0.9, tief: 320, verzerr: true, drive: 0.7 });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.3, f0: 1400, f1: 420, att: 0.002, rel: 0.12 * k, gain: g * 0.8, verzerr: true, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.8, f0: 520, f1: 120, att: 0.004, rel: 0.3 * k, gain: g * 0.7, rate: 0.6, pan: o.pan });
+    const n = Math.round(9 * k);
+    for (let i = 0; i < n; i++) { const h = Math.sin(i * 57.3 + sa * 7.9) * 43758.5, r = h - Math.floor(h); rausch(ctx, z, t + (0.04 + 0.42 * k * Math.pow(i / n, 1.3)) / s, { s, typ: 'bandpass', q: 3, f0: 1200 + 3000 * r, att: 0.001, rel: 0.018 + 0.02 * r, gain: g * 0.24 * (1 - i / n * 0.6), pan: (r - 0.5) * 0.9 }); }
+  },
   knistern(ctx, z, t, s, o = {}) { // Risse, Splitter
     const n = o.n ?? 18, d = o.dauer ?? 0.8;
     for (let i = 0; i < n; i++) {

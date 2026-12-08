@@ -5,7 +5,7 @@ import { codeOk } from './raum.js?v=n0.15b';
 import { nameOk } from './konto.js?v=n0.15b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KLASSEN = { krieger: 'Krieger', schuetze: 'Schütze', magier: 'Magier', alle: 'Alle Waffen' };
+const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', heiler: 'Heiler', magier: 'Magier', hexer: 'Hexer', anfuehrer: 'Anführer', alle: 'Alle Waffen' };
 
 export class Tafel {
   constructor(netz) {

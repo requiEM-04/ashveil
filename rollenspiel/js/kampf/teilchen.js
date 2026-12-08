@@ -48,8 +48,10 @@ const LINF = (r, g, b) => uniform(new T.Color().setRGB(r, g, b));
 export const FLECK_HEISS = LINF(1.0, 0.3, 0.06), FLECK_WEISS = LINF(1.0, 0.66, 0.34);
 export const FLECK_RUSS = LINF(0.011, 0.009, 0.008), FLECK_RAND = LINF(0.085, 0.055, 0.032), FLECK_ASCHE = LINF(0.3, 0.29, 0.27);
 export class Funken {
-  constructor(szene, n = 900) {
+  // o.deck / o.hell (Uniforms): eigener Deck-Wert und Helligkeit, z. B. Erdkrumen und Strohfasern (immer deckend, gedämpft)
+  constructor(szene, n = 900, o = {}) {
     this.n = n; this.liste = [];
+    const DECK = o.deck ?? FUNKEN_DECK, HELL = o.hell ?? float(1);
     const { g, dat, farbe } = instanzEbene(n); this.dat = dat; this.farbe = farbe;
     // vormultipliziert: bei FUNKEN_DECK 0 rein additiv (Nacht), bei 1 deckend in eigener Farbe (heller Tag)
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false }));
@@ -62,8 +64,8 @@ export class Funken {
       const k = quer.mul(laengs).mul(d.x);
       const ton = f.div(max(f.x, max(f.y, f.z)).max(1e-3));
       const deck = mix(ton.mul(0.95), vec3(1.0, 0.96, 0.86), pow(quer, 8.0).mul(0.6));
-      const kd = clamp(k.mul(1.6), 0, 1).mul(FUNKEN_DECK);
-      return vec4(mix(f.mul(k), deck.mul(kd), FUNKEN_DECK), kd);
+      const kd = clamp(k.mul(1.6), 0, 1).mul(DECK);
+      return vec4(mix(f.mul(k), deck.mul(HELL).mul(kd), DECK), kd);
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 30;
     szene.add(this.mesh);

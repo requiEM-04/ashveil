@@ -7,8 +7,9 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="rollenspiel/menue/icon.svg" type="image/svg+xml">
   <!-- Die Startseite ist das neue Spiel. Das alte Spiel liegt unter klassik.html, die Lore-Karte unter karte.html. -->
-  <meta http-equiv="refresh" content="0; url=rollenspiel/">
+  <!-- Weiterleitung mit allen Angaben (z. B. ?raum=4821 aus einem Einladelink); die Meta-Weiterleitung nur ohne Skript -->
   <script>location.replace('rollenspiel/' + location.search + location.hash);</script>
+  <noscript><meta http-equiv="refresh" content="0; url=rollenspiel/"></noscript>
   <style>html, body { margin: 0; background: #000; color: #8a8478; font: 15px system-ui, sans-serif; } a { color: inherit; } p { position: fixed; left: 0; right: 0; bottom: 24px; text-align: center; }</style>
 </head>
 <body>
