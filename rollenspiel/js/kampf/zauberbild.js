@@ -330,10 +330,12 @@ export class Zauberbild {
     const k = this.nimm(feuer ? 'kugel' : 'marke'); k.U.tempo.value = saugen ? 2.2 : 1.6; k.form({ radius: 0.01, schweif: 0 });
     if (!feuer) k.U.kraft.value = 1.4;
     const h = { weg: false, u: 0 }, q = p.clone();
-    const L = this.licht(STIL.licht, saugen ? 9 : 6);
+    // E1: beim Laden des Feuerballs sitzt ein schwarzer Stein mit Glutrissen im Feuer, wächst mit und dreht sich.
+    // Sein Licht höchstens 6 auf 4 m (sonst färbt es Boden und Held stark rot)
+    const steinArt = saugen && feuer && !STIL.blitz;
+    const L = this.licht(STIL.licht, steinArt ? 4 : saugen ? 9 : 6);
     let ende = -1;
-    // E1: beim Laden des Feuerballs sitzt ein schwarzer Stein mit Glutrissen im Feuer, wächst mit und dreht sich
-    const stein = saugen && feuer && !STIL.blitz ? this.glutB.setzen({ p: v3(0, -40, 0), groesse: 0.01, glut: 0, halt: true, leben: 99, w: v3(1.2, 2.2, 0.7) }) : null;
+    const stein = steinArt ? this.glutB.setzen({ p: v3(0, -40, 0), groesse: 0.01, glut: 0, halt: true, leben: 99, w: v3(1.2, 2.2, 0.7) }) : null;
     if (saugen) this.ton('laden', { dauer: wachsen, gain: 0.28 }, q);
     if (feuer) this.ton('feuer', { dauer: Math.min(dauer, 2), gain: 0.05, knister: 0.05 }, q);
     this.lauf((e, dt) => {
@@ -371,9 +373,9 @@ export class Zauberbild {
   geschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
     const k = this.nimm('kugel'); k.U.tempo.value = gross ? 2.2 : 1.6;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
-    const L = this.licht(STIL.licht, gross ? 9 : 7);
     // E1: der große Ball fliegt als Glutbrocken, der schneller dreht; zieht eine lange Rußspur und zerbricht beim Einschlag
     const stein = gross && !STIL.blitz ? this.glutB.setzen({ p: p.clone(), groesse: radius * 0.6, glut: 1.25, halt: true, leben: 99, w: v3(7, 3, 9) }) : null;
+    const L = this.licht(STIL.licht, stein ? 4 : gross ? 9 : 7);
     let start = null;
     this.ton('wusch', { schwer: gross ? 0.85 : 0.25, dauer: gross ? 0.32 : 0.2 }, q);
     // Feuer: Fauchen aus der Datei (Sound-Paket D4), sonst der eigene Ton
@@ -393,7 +395,7 @@ export class Zauberbild {
       const d = blick.subVectors(q, alt); if (d.lengthSq() > 1e-6) dir.copy(d).normalize();
       k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir));
       k.form({ radius, schweif: gross ? Math.min(2.4, 0.4 + e.t * 12) : Math.min(1.3, 0.3 + e.t * 10) });
-      L.setzen(q, (gross ? 16 : 8) * this.nachtF());
+      L.setzen(q, (stein ? 6 : gross ? 16 : 8) * this.nachtF());
       if (gross) this.hitze(0, q, 0.9, 0.8);
       for (let i = this.anzahl(e, 'f', gross ? 200 : 120, dt); i > 0; i--) {
         const s = gross ? 0.3 : 0.1;
