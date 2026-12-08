@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.12';
-import { FussIK } from './fuss_ik.js?v=n0.12';
+import { W } from './werte.js?v=n0.13';
+import { FussIK } from './fuss_ik.js?v=n0.13';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -19,14 +19,17 @@ const KLEIDUNG_WAHL = new URLSearchParams(location.search).get('kleidung');
 const KLEIDUNG = KLEIDUNG_SAETZE[KLEIDUNG_WAHL] || KLEIDUNG_SAETZE.v2;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/bewegung_clips.glb'];
+// v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
+// nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). pistole_clips_v2 (Bereit gesenkt beidhändig, Zielen, Schuss) ersetzt die gleichnamigen aus fernkampf_clips.
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/bewegung_clips_v2.glb', 'clips/pistole_clips_v2.glb'];
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
 const OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Knick_|Griff|Kopf|Hutsitz|Ruecken)/;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 // Tempo, zu dem die Clips bei Tempo 1 passen (m/s): Laufen, Sprint, Rückwärts
-const CLIP_TEMPO = { laufen: 4.0, rennen: 5.7, rueck: 0.73 };
+// Tempo, zu dem die Gang-Clips passen (m/s, aus extras.wurzel der v2-Clips); Abspieltempo = Spieltempo ÷ Clip-Tempo
+const CLIP_TEMPO = { gehen: 1.1, laufen: 5.82, rennen: 8.69, rueck: 0.73 };
 const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
 
 export class Held {
@@ -378,7 +381,8 @@ export class Held {
       const name = ausLauf ? 'Jump_Start_Lauf' : 'Jump_Start_Stand';
       if (this.hat(name)) {
         if (this.sprung && this.sprung.name !== name) { this.sprung.o.setEffectiveWeight(0); this.sprung.u?.setEffectiveWeight(0); }
-        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von: (ausLauf ? 2 : 4) / 30, ende: this.dauer(name),
+        // v2 aus dem Stand: Füße heben in Bild 5 ab (die Physik springt sofort), ab Bild 26 Flughaltung = Fallschleife Bild 0
+        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von: (ausLauf ? 2 : 4) / 30, ende: ausLauf ? this.dauer(name) : Math.min(this.dauer(name), 26 / 30),
           tempo: ereignis === 'doppel' ? 1.3 : 1, t: 0, w: 1 };
         this.luftZeit = 0;
       }
@@ -388,7 +392,8 @@ export class Held {
       const name = fall > HART && this.hat('Jump_Land_Hart') ? 'Jump_Land_Hart' : 'Jump_Land';
       if (this.hat(name)) {
         if (this.landung && this.landung.name !== name) { this.landung.o.setEffectiveWeight(0); this.landung.u?.setEffectiveWeight(0); }
-        this.landung = { name, o: this.aktion(name, 'oben', 'a'), u: this.aktion(name, 'unten', 'a'), t: 0, ende: this.dauer(name), w: 1, voll: true };
+        // v2: weiche Landung federt in Bild 4 bis 8 tief ab und ist ab Bild 24 wieder aufrecht (Rest wäre nur Stehen)
+        this.landung = { name, o: this.aktion(name, 'oben', 'a'), u: this.aktion(name, 'unten', 'a'), t: 0, ende: name === 'Jump_Land' ? Math.min(this.dauer(name), 26 / 30) : this.dauer(name), w: 1, voll: true };
       }
     }
 
@@ -407,7 +412,7 @@ export class Held {
     // Schritte von Gehen, Laufen und Sprint im Gleichtakt (gemeinsame Phase, 0 = linker Fuß vorn)
     const dG = g.gehen.o?.getClip().duration || 1, dL = g.laufen.o?.getClip().duration || 1;
     const dS = g.rennen.u?.getClip().duration || 1, dR = g.rueck.u?.getClip().duration || 1;
-    const freqG = Math.max(0.55, tempo / 1.45) / dG, freqL = Math.max(0.7, tempo / CLIP_TEMPO.laufen) / dL;
+    const freqG = Math.max(0.55, tempo / CLIP_TEMPO.gehen) / dG, freqL = Math.max(0.7, tempo / CLIP_TEMPO.laufen) / dL;
     const freqS = Math.max(0.7, tempo / CLIP_TEMPO.rennen) / dS;
     let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
     this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;
@@ -442,7 +447,9 @@ export class Held {
       la.t += dt;
       la.o.time = Math.min(la.t, la.ende); if (la.u) la.u.time = la.o.time;
       const bewegtL = klemm(tempo / 1.2, 0, 1);
-      la.w = klemm((la.ende - la.t) / 0.12, 0, 1) * (1 - 0.5 * bewegtL);
+      // wer gleich weiterläuft, federt nur kurz: bei Tempo blendet die Landung nach dem tiefsten Punkt schnell aus
+      if (bewegtL > 0.5 && la.t > 0.3) la.ende = Math.min(la.ende, la.t + 0.15);
+      la.w = klemm((la.ende - la.t) / 0.2, 0, 1) * (1 - 0.5 * bewegtL);
       if (!amBoden || la.t >= la.ende) { la.o.setEffectiveWeight(0); la.u?.setEffectiveWeight(0); this.landung = null; }
     }
 

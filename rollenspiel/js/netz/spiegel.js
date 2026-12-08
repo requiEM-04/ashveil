@@ -8,6 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
 const EFFEKTE = ['blitz', 'funken', 'ring', 'hiebBogen', 'strahl', 'kegel', 'flamme', 'rauch', 'splitter'];
 const GEZEICHNET = ['flamme', 'scheibe', 'rauch', 'ring', 'blitz', 'schlund'];
+const ZAUBERBILD = ['handFeuer', 'geschoss', 'einschlag', 'kette', 'glutring', 'ulti', 'treffer', 'bodenStoss'];
 
 // Werte für die Leitung: Vektoren als {v:[x,y,z]}, folgen-Funktionen als {f:id}, Funktionen sonst weg
 function packen(x, folge) {
@@ -38,9 +39,9 @@ function auspacken(x, folgen) {
 }
 
 export class Abtaster {
-  constructor({ held, steuerung, waffen, zustand, effekte, gezeichnet }) {
-    Object.assign(this, { held, steuerung, waffen, zustand, effekte, gezeichnet });
-    this.original = { e: {}, g: {} };
+  constructor({ held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null }) {
+    Object.assign(this, { held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild });
+    this.original = { e: {}, g: {}, z: {} };
     this.fx = [];               // gesammelte Effekt-Aufrufe bis zum nächsten Takt
     this.folger = new Map();    // id -> { fn, griff }
     this.naechste = 1;
@@ -52,7 +53,8 @@ export class Abtaster {
   }
 
   haken() {
-    const folge = fn => { const id = this.naechste++; this.folger.set(id, { fn, griff: null }); this._zuletzt = id; return id; };
+    const folge = fn => { const id = this.naechste++; this.folger.set(id, { fn, griff: null }); this._ids.push(id); return id; };
+    this._ids = [];
     const wickeln = (obj, art, namen) => {
       for (const n of namen) {
         if (typeof obj?.[n] !== 'function') continue;
@@ -61,9 +63,9 @@ export class Abtaster {
         obj[n] = (...args) => {
           const r = orig(...args);
           if (this.aktiv && this.fx.length < 80) {
-            this._zuletzt = null;
+            this._ids = [];
             const a = packen(args, folge);
-            if (this._zuletzt != null) this.folger.get(this._zuletzt).griff = r;
+            for (const id of this._ids) this.folger.get(id).griff = r;
             this.fx.push({ k: art, m: n, a });
           }
           return r;
@@ -72,6 +74,7 @@ export class Abtaster {
     };
     wickeln(this.effekte, 'e', EFFEKTE);
     wickeln(this.gezeichnet, 'g', GEZEICHNET);
+    if (this.zauberbild) wickeln(this.zauberbild, 'z', ZAUBERBILD);
     // Schweif an der Klinge: Lage der Klinge auf der Waffe merken (der andere rechnet sie an seiner Figur nach)
     const sw = this.waffen.schweif;
     if (sw) {

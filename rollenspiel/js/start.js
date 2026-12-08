@@ -1,29 +1,32 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.12';
-import { physikStart, Kapsel } from './physik.js?v=n0.12';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.12';
-import { Eingabe } from './eingabe.js?v=n0.12';
-import { Verfolger } from './kamera.js?v=n0.12';
-import { Held } from './held.js?v=n0.12';
-import { Steuerung } from './steuerung.js?v=n0.12';
-import { Pruefstand } from './pruefstand.js?v=n0.12';
-import { Regler } from './regler.js?v=n0.12';
-import { W } from './werte.js?v=n0.12';
-import { Staub } from './staub.js?v=n0.12';
-import { Parkour } from './parkour.js?v=n0.12';
-import { Effekte } from './kampf/effekte.js?v=n0.12';
-import { Puppen } from './kampf/puppen.js?v=n0.12';
-import { Zahlen } from './kampf/zahlen.js?v=n0.12';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.12';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.12';
-import { Gegner } from './kampf/gegner.js?v=n0.12';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.12';
-import { Tageszeit } from './tageszeit.js?v=n0.12';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.12';
-import { Ziele } from './kampf/ziele.js?v=n0.12';
-import { Zustand } from './kampf/zustand.js?v=n0.12';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.13';
+import { physikStart, Kapsel } from './physik.js?v=n0.13';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.13';
+import { Eingabe } from './eingabe.js?v=n0.13';
+import { Verfolger } from './kamera.js?v=n0.13';
+import { Held } from './held.js?v=n0.13';
+import { Steuerung } from './steuerung.js?v=n0.13';
+import { Pruefstand } from './pruefstand.js?v=n0.13';
+import { Regler } from './regler.js?v=n0.13';
+import { W } from './werte.js?v=n0.13';
+import { Staub } from './staub.js?v=n0.13';
+import { Parkour } from './parkour.js?v=n0.13';
+import { Effekte } from './kampf/effekte.js?v=n0.13';
+import { Puppen } from './kampf/puppen.js?v=n0.13';
+import { Zahlen } from './kampf/zahlen.js?v=n0.13';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.13';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.13';
+import { Gegner } from './kampf/gegner.js?v=n0.13';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.13';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.13';
+import { Nachbild } from './kampf/nachbild.js?v=n0.13';
+import { randPuls } from './kampf/teilchen.js?v=n0.13';
+import { Tageszeit } from './tageszeit.js?v=n0.13';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.13';
+import { Ziele } from './kampf/ziele.js?v=n0.13';
+import { Zustand } from './kampf/zustand.js?v=n0.13';
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -86,7 +89,14 @@ async function start() {
   const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte });
   const ziele = new Ziele(puppen, gegner, mitspieler);
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
-  const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen });
+  // Zauber mit echtem Feuer (Volumen), Funken, Rauch, Blitz und Schlund; auf „leicht“ mit weniger Schritten im Feuer
+  const zauberbild = new Zauberbild(grafik.szene, { kamera: grafik.kamera, effekte, leicht: grafik.stufe === 'leicht' });
+  // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
+  const nachbild = new Nachbild(grafik);
+  grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
+  grafik.szene.add(grafik.kamera);
+  zauberbild.puls = randPuls(grafik.kamera);
+  const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen, zauberbild });
   // Klasse aus dem letzten Besuch (Pause-Tafel)
   let klasse = 'alle';
   try { const k = localStorage.getItem('ashveil.klasse'); if (KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
@@ -114,11 +124,11 @@ async function start() {
     if (!zustand.tot && !waffen.beschaeftigt) held.spiele(schwer ? 'Treffer_Schwer' : 'Treffer_Leicht', { voll: false, ein: 0.04, aus: 0.2, tempo: 1.3 });
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
-  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, mitspieler });
+  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler });
   netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
-  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler };
+  if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -131,6 +141,7 @@ async function start() {
   grafik.sonneFolgen(steuerung.fuss);
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
   grafik.bild();
+  zauberbild.bereit();   // Feuer-Shader sind gebaut: Pools verstecken
   fortschritt(1, 'Fertig');
 
   // ---------- Pause-Tafel ----------
@@ -197,6 +208,7 @@ async function start() {
   let messStart = 0, messBilder = 0, messDauer = 0;
   const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
   let figurY = steuerung.fuss.y;
+  let kinoKlasse = false;   // body.kino während der Kamerafahrt (Fadenkreuz aus)
   for (const pl of plattformen) pl.pAlt = pl.p;
 
   const schritt = dt => {
@@ -218,7 +230,8 @@ async function start() {
     }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);
-    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;   // Treffer-Stopp: Figur und Gegner halten kurz an
+    // Treffer-Stopp: Figur und Gegner halten kurz an. Ulti friert die Welt ein: Gegner stehen ganz still
+    const dtTreffer = waffen.gefroren ? 0 : waffen.stopp > 0 ? dt * 0.08 : dt;
     gegner.bewegen(dtTreffer, { fuss: steuerung.fuss, heldTot: zustand.tot });
     tempo = steuerung.bild(dt, spielt ? eingabe : LEER, kam, plattformen);
     welt.timestep = dt;
@@ -270,7 +283,9 @@ async function start() {
     const alpha = Math.min(1, Math.max(0, rest / DT));
     const fz = fussZ.lerpVectors(fussAlt, steuerung.fuss, alpha);
     for (const pl of plattformen) pl.netz.position.set(pl.pAlt.x + (pl.p.x - pl.pAlt.x) * alpha, pl.pAlt.y + (pl.p.y - pl.pAlt.y) * alpha, pl.pAlt.z + (pl.p.z - pl.pAlt.z) * alpha);
-    const dtTreffer = waffen.stopp > 0 ? dt * 0.08 : dt;
+    const dtHeld = waffen.stopp > 0 ? dt * 0.08 : dt;
+    const dtTreffer = waffen.gefroren ? 0 : dtHeld;   // eingefroren (Ulti): nur der Held und seine Ulti laufen
+    const dtFx = waffen.gefroren ? 0 : dt;
 
     // Die Figur folgt den Füßen; auf Stufen gleitet sie weich hoch statt zu springen
     const dy = fz.y - figurY;
@@ -278,20 +293,35 @@ async function start() {
     if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern && steuerung.senke < 0.01) figurY = fz.y - dy * Math.max(0, 1 - dt * 16);
     held.huelle.position.set(fz.x, figurY - steuerung.senke, fz.z);   // beim Rutschen liegt der Hang unter der Kapselmitte tiefer als ihr Fußpunkt
     const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
-    held.huelle.rotation.y = held.blickFuer(dtTreffer, steuerung.blick, steht);
-    held.bild(dtTreffer, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
+    held.huelle.rotation.y = held.blickFuer(dtHeld, steuerung.blick, steht);
+    held.bild(dtHeld, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
       grund: { welt, ohne: kapsel.collider, fuss: fz }, klettert: !!steuerung.klettern });
     staub.bild(dt);
     puppen.bild(dtTreffer);
     waffen.nachher(dt, alpha);
     gegner.nachher(dtTreffer, innerWidth, innerHeight, alpha);
-    mitspieler.nachher(dtTreffer, innerWidth, innerHeight);
+    mitspieler.nachher(dtHeld, innerWidth, innerHeight);
     netz.bild(dt);
-    effekte.bild(dt);
-    gezeichnet.bild(dt);
+    effekte.bild(dtFx);
+    gezeichnet.bild(dtFx);
+    zauberbild.gefroren = waffen.gefroren;
+    zauberbild.ascheMitte = fz;
+    zauberbild.bild(dt);
     tageszeit.bild(dt, eingabe.gefangen);
+    // Rauch im Feuer: am Tag vom Himmel beleuchtet, nachts fast nur von der Glut; der Schlund dämpft das Licht, Blitze hellen auf
+    const tagAnteil = Math.max(0, Math.min(1, (tageszeit.hoehe + 0.1) / 0.3));
+    UMGEBUNG.value = 0.3 + 0.7 * tagAnteil;
+    // Funken: am Tag deckend in eigener Farbe, nachts leuchtend; beim Einfrieren deckend (sie hängen sichtbar in der Luft)
+    FUNKEN_DECK.value = Math.max(tagAnteil, waffen.frost);
+    nachbild.frost = waffen.frost;
+    nachbild.bild(dt, tagAnteil);
+    if (zauberbild.dunkel < 1 || zauberbild.blitzHell > 0) {
+      grafik.himmel.intensity = grafik.himmel.intensity * zauberbild.dunkel + zauberbild.blitzHell * 1.2;
+      grafik.sonne.intensity *= zauberbild.dunkel * zauberbild.dunkel;
+    }
     if (!pause.hidden) zeitZeigen();
     kam.folgen(dt, fz);
+    if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
     grafik.bild();
     zahlen.bild(dt, innerWidth, innerHeight);

@@ -3,7 +3,7 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.12';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.13';
 import * as klang from '../../../js/klang.js?v=2.13.1';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -333,7 +333,7 @@ export class Gegner {
       // Aufleuchten bei Treffern
       g.leuchten = Math.max(0, g.leuchten - dt * 5);
       const l = g.leuchten * g.leuchten;
-      for (const m of g.mats) m.emissive.setRGB(l * 0.5, l * 0.36, l * 0.3);
+      for (const m of g.mats) m.emissive.setRGB(l * 0.7, l * 0.09, l * 0.12);   // Schwarzes Feuer: Karmesin-Kante beim Treffer
       // Lebensleiste über dem Kopf
       g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
       g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));
