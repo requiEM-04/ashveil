@@ -1,32 +1,35 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.13';
-import { physikStart, Kapsel } from './physik.js?v=n0.13';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.13';
-import { Eingabe } from './eingabe.js?v=n0.13';
-import { Verfolger } from './kamera.js?v=n0.13';
-import { Held } from './held.js?v=n0.13';
-import { Steuerung } from './steuerung.js?v=n0.13';
-import { Pruefstand } from './pruefstand.js?v=n0.13';
-import { Regler } from './regler.js?v=n0.13';
-import { W } from './werte.js?v=n0.13';
-import { Staub } from './staub.js?v=n0.13';
-import { Parkour } from './parkour.js?v=n0.13';
-import { Effekte } from './kampf/effekte.js?v=n0.13';
-import { Puppen } from './kampf/puppen.js?v=n0.13';
-import { Zahlen } from './kampf/zahlen.js?v=n0.13';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.13';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.13';
-import { Gegner } from './kampf/gegner.js?v=n0.13';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.13';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.13';
-import { Nachbild } from './kampf/nachbild.js?v=n0.13';
-import { randPuls } from './kampf/teilchen.js?v=n0.13';
-import { Tageszeit } from './tageszeit.js?v=n0.13';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.13';
-import { Ziele } from './kampf/ziele.js?v=n0.13';
-import { Zustand } from './kampf/zustand.js?v=n0.13';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.14';
+import { physikStart, Kapsel } from './physik.js?v=n0.14';
+import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.14';
+import { Eingabe } from './eingabe.js?v=n0.14';
+import { Verfolger } from './kamera.js?v=n0.14';
+import { Held } from './held.js?v=n0.14';
+import { Steuerung } from './steuerung.js?v=n0.14';
+import { Pruefstand } from './pruefstand.js?v=n0.14';
+import { Regler } from './regler.js?v=n0.14';
+import { W } from './werte.js?v=n0.14';
+import { Staub } from './staub.js?v=n0.14';
+import { Parkour } from './parkour.js?v=n0.14';
+import { Effekte } from './kampf/effekte.js?v=n0.14';
+import { Puppen } from './kampf/puppen.js?v=n0.14';
+import { Zahlen } from './kampf/zahlen.js?v=n0.14';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.14';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.14';
+import { Gegner } from './kampf/gegner.js?v=n0.14';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.14';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.14';
+import { Nachbild } from './kampf/nachbild.js?v=n0.14';
+import { randPuls } from './kampf/teilchen.js?v=n0.14';
+import { Tageszeit } from './tageszeit.js?v=n0.14';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.14';
+import { Ziele } from './kampf/ziele.js?v=n0.14';
+import { Zustand } from './kampf/zustand.js?v=n0.14';
+// Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
+const STUFE_ZEIGEN = false;
+if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
 
 const $ = s => document.querySelector(s);
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
@@ -90,7 +93,7 @@ async function start() {
   const ziele = new Ziele(puppen, gegner, mitspieler);
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
   // Zauber mit echtem Feuer (Volumen), Funken, Rauch, Blitz und Schlund; auf „leicht“ mit weniger Schritten im Feuer
-  const zauberbild = new Zauberbild(grafik.szene, { kamera: grafik.kamera, effekte, leicht: grafik.stufe === 'leicht' });
+  const zauberbild = new Zauberbild(grafik.szene, { kamera: grafik.kamera, effekte, stufe: grafik.stufe });
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
   const nachbild = new Nachbild(grafik);
   grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
@@ -101,6 +104,10 @@ async function start() {
   let klasse = 'alle';
   try { const k = localStorage.getItem('ashveil.klasse'); if (KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
   waffen.klasseSetzen(klasse);
+  // Element (zum Testen in der Pause umschaltbar, später bei der Heldenerschaffung gewürfelt)
+  let element = 'schwarzfeuer';
+  try { element = localStorage.getItem('ashveil.element') || element; } catch (e) { /* ohne Speicher */ }
+  waffen.elementSetzen(element);
   await waffen.laden_(loader);
   mitspieler.waffenVon(held);
   // Impact-Bild: ein bis zwei Bilder in Schwarz-Weiß umgekehrt (volle Ladung, Ulti)
@@ -181,6 +188,15 @@ async function start() {
     klasseZeigen();
   });
   klasseZeigen();
+  // Element wechseln (Pause): Zauber, Effekte und Farben folgen sofort
+  const elementKnoepfe = [...document.querySelectorAll('#elemente button[data-element]')];
+  const elementZeigen = () => elementKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.element === waffen.element));
+  elementKnoepfe.forEach(b => b.onclick = () => {
+    waffen.elementSetzen(b.dataset.element);
+    try { localStorage.setItem('ashveil.element', b.dataset.element); } catch (e) { /* ohne Speicher */ }
+    elementZeigen();
+  });
+  elementZeigen();
   // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben)
   $('#zumMenue').onclick = () => { const q = new URLSearchParams(location.search); q.delete('direkt'); q.delete('ohnefang'); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
@@ -244,7 +260,7 @@ async function start() {
     zustand.bild(dt);
     for (const ev of zustand.abholen()) {
       if (ev === 'tod') { waffen.waehlen(waffen.wahl, true); held.spiele(held.hat('Tod') ? 'Tod' : 'Treffer_Umgeworfen', { voll: true, halten: true, ein: 0.08 }); fallZeit = 0; }
-      if (ev === 'stufe') {
+      if (ev === 'stufe' && STUFE_ZEIGEN) {
         zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 2.1), 0, { text: 'Stufe ' + zustand.stufe, farbe: '#e8cf94' });
         effekte.ring(steuerung.fuss.clone().setY(steuerung.fuss.y + 0.05), '#e8cf94', 2.4, 0.6);
         effekte.blitz(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.1), '#ffe2a8', 2, 0.3);

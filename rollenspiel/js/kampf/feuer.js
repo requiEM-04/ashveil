@@ -67,8 +67,18 @@ export const FEUER_PALETTEN = {
   // schwarzes Feuer für Flammen am Körper: gleicher schwarzer Leib, Zungen glühen kräftiger
   schattenGlut: ['#000000', '#240405', '#a81410', '#ff5a26'],
 };
+// Paletten als Uniforms: ein Element tauscht seine Farben zur Laufzeit (paletteSetzen), ohne Shader neu zu bauen
+const PAL_U = {};
+export function paletteU(name) {
+  if (!PAL_U[name]) PAL_U[name] = (FEUER_PALETTEN[name] || FEUER_PALETTEN.feuer).map(h => uniform(new T.Color(h)));
+  return PAL_U[name];
+}
+export function paletteSetzen(name, farben) {
+  FEUER_PALETTEN[name] = farben.slice();
+  const U = paletteU(name); farben.forEach((h, i) => U[i].value.set(h));
+}
 function glutFarbe(Tp, pal) {
-  const p = (FEUER_PALETTEN[pal] || FEUER_PALETTEN.feuer).map(LIN);
+  const p = paletteU(pal);
   let c = mix(p[0], p[1], smoothstep(0.0, 0.38, Tp));
   c = mix(c, p[2], smoothstep(0.38, 0.72, Tp));
   return mix(c, p[3], smoothstep(0.72, 1.05, Tp));
@@ -172,7 +182,7 @@ export function feuerMaterial(art, o = {}) {
   m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
   m.blendEquationAlpha = T.AddEquation; m.blendSrcAlpha = T.OneFactor; m.blendDstAlpha = T.OneMinusSrcAlphaFactor;
   const pal = o.palette ?? 'feuer';
-  const rauchFarbe = LIN(o.rauchFarbe ?? '#2a2622');
+  const rauchFarbe = o.rauchFarbe?.isNode ? o.rauchFarbe : LIN(o.rauchFarbe ?? '#2a2622');   // Hex oder Uniform (Element)
 
   m.colorNode = Fn(() => {
     const ro = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;

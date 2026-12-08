@@ -2,8 +2,9 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.13';
+import { R } from '../physik.js?v=n0.14';
 import * as klang from '../../../js/klang.js?v=2.13.1';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.14';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -16,19 +17,19 @@ export const WAFFEN = [
   // Nahkampf v2 aus Motion Capture (Blender): Garde als Schleife, Hieb1 → Hieb2 → Hieb3 schließen nahtlos aneinander an,
   // ohne weiteren Klick führt das passende _Ende zurück in die Garde. lauf: Anteil der Haltung beim Laufen
   // (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen; linke Hand am Stiel ist eingebacken)
-  { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', farbe: '#b3182a', klinge: [0.35, 0.88],
+  { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.35, 0.88],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
     hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: Sprunghieb' },
-  { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', farbe: '#b3182a', klinge: [0.55, 0.8],
+  { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
     hinweis: 'Linke Maus: Schlag, weiter klicken: drei Schläge · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
   // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag
-  { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 34, rueck: 0.035,
+  { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 24, rueck: 0.035,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Pistole_Bereit', schleife: true },
     ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.3,
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
-  { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 58, rueck: 0.06,
+  { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 38, rueck: 0.06, flug: 170,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Gewehr_Bereit', schleife: true },
     ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.25,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
@@ -36,7 +37,8 @@ export const WAFFEN = [
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true }, ziel: 'Zauber_Bereit',
-    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)' },
+    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)',
+    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen · Q Gabelblitz · E Blitzsprung · F Ulti (Gewitter, am Fadenkreuz)' },
 ];
 // Klassen im Testgelände: welche Waffen in der Leiste liegen. Farbe und Zeichen für die Auswahl in der Pause.
 export const KLASSEN = {
@@ -45,35 +47,35 @@ export const KLASSEN = {
   magier: { titel: 'Magier', farbe: '#2fb39a', waffen: ['buch'], text: 'Zauberbuch, Q E F' },
   alle: { titel: 'Alle Waffen', farbe: '#a49d8e', waffen: ['schwert', 'hammer', 'pistole', 'muskete', 'buch'], text: 'zum Testen' },
 };
-// Abklingzeiten der Fähigkeiten (s); die Ulti lädt sich durch Schaden auf (so viel Schaden für eine volle Ladung)
-const CD = { q: 6, e: 9 };
+// Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
+// (so viel Schaden für eine volle Ladung)
 const ULTI_SCHADEN = 650;
 // Ulti Schwarzes Feuer: F löst sofort am Fadenkreuz aus (Boden dort, höchstens reich m vom Helden, Gegner rasten ein), wirkt im Umkreis r.
 // Ablauf (s ab F): Einfrieren ab frost, Kerben an jedem Gegner im Kreis ab kerbe (je kerbeAb später), Entladung bei los.
 // Der Zauber_Ulti-Clip (Riss Bild 14, Ruck Bild 88) läuft mit tempo so, dass der Ruck genau auf die Entladung fällt.
 export const ULTI = { reich: 32, r: 10, nah: 2, frost: 0.32, kerbe: 1.0, kerbeAb: 0.24, los: 2.68, welle: 26, tempo: (88 / 30) / 2.68 };
 
-// Nahkampf: Hiebfolge je Waffe. clip, ende (zurück in die Garde, wenn kein weiterer Klick kommt), Tempo,
+// Schaden 08.12. gesenkt (war zu hoch). Nahkampf: Hiebfolge je Waffe. clip, ende (zurück in die Garde, wenn kein weiterer Klick kommt), Tempo,
 // Kontakte (Clip-Sekunden aus den Treffer-Bildern von Blender), Reichweite, halber Bogen (rad).
 // Der Schritt nach vorn kommt aus dem Clip selbst (extras.wurzel), so rutscht die Figur nicht.
 export const ANGRIFFE = {
   schwert: [
-    { clip: 'Schwert_Hieb1', ende: 'Schwert_Hieb1_Ende', tempo: 1.2, kontakte: [{ t: 16 / 30, schaden: 17 }], reichweite: 2.2, bogen: 1.0 },
-    { clip: 'Schwert_Hieb2', ende: 'Schwert_Hieb2_Ende', tempo: 1.2, kontakte: [{ t: 11 / 30, schaden: 19 }], reichweite: 2.2, bogen: 1.1 },
-    { clip: 'Schwert_Hieb3', tempo: 1.15, kontakte: [{ t: 13 / 30, schaden: 27, wucht: 0.9 }], reichweite: 2.4, bogen: 1.5 },
+    { clip: 'Schwert_Hieb1', ende: 'Schwert_Hieb1_Ende', tempo: 1.2, kontakte: [{ t: 16 / 30, schaden: 13 }], reichweite: 2.2, bogen: 1.0 },
+    { clip: 'Schwert_Hieb2', ende: 'Schwert_Hieb2_Ende', tempo: 1.2, kontakte: [{ t: 11 / 30, schaden: 15 }], reichweite: 2.2, bogen: 1.1 },
+    { clip: 'Schwert_Hieb3', tempo: 1.15, kontakte: [{ t: 13 / 30, schaden: 21, wucht: 0.9 }], reichweite: 2.4, bogen: 1.5 },
   ],
   hammer: [
-    { clip: 'Hammer_Hieb1', ende: 'Hammer_Hieb1_Ende', tempo: 1.05, kontakte: [{ t: 11 / 30, schaden: 24, wucht: 0.7 }], reichweite: 2.4, bogen: 1.1 },
-    { clip: 'Hammer_Hieb2', ende: 'Hammer_Hieb2_Ende', tempo: 1.0, kontakte: [{ t: 8 / 30, schaden: 28, wucht: 0.85 }], reichweite: 2.4, bogen: 0.9 },
-    { clip: 'Hammer_Hieb3', tempo: 1.05, kontakte: [{ t: 25 / 30, schaden: 38, wucht: 1.0 }], reichweite: 2.6, bogen: 1.6 },
+    { clip: 'Hammer_Hieb1', ende: 'Hammer_Hieb1_Ende', tempo: 1.05, kontakte: [{ t: 11 / 30, schaden: 18, wucht: 0.7 }], reichweite: 2.4, bogen: 1.1 },
+    { clip: 'Hammer_Hieb2', ende: 'Hammer_Hieb2_Ende', tempo: 1.0, kontakte: [{ t: 8 / 30, schaden: 22, wucht: 0.85 }], reichweite: 2.4, bogen: 0.9 },
+    { clip: 'Hammer_Hieb3', tempo: 1.05, kontakte: [{ t: 25 / 30, schaden: 30, wucht: 1.0 }], reichweite: 2.6, bogen: 1.6 },
   ],
 };
 // Gehalten: Schwert springt mit schwerem Hieb (Schwert_Sprung, Treffer Bild 33, 3,2 m nach vorn);
 // Hammer holt aus (Hieb3 bis halt), lädt und schlägt beim Loslassen mit Druckwelle.
-const SPRUNG = { clip: 'Schwert_Sprung', tempo: 1.1, kontakte: [{ t: 33 / 30, schaden: 44, wucht: 1.0, krit: false, flaeche: 1.4 }], reichweite: 2.6, bogen: 1.3 };
+const SPRUNG = { clip: 'Schwert_Sprung', tempo: 1.1, kontakte: [{ t: 33 / 30, schaden: 34, wucht: 1.0, krit: false, flaeche: 1.4 }], reichweite: 2.6, bogen: 1.3 };
 const LADEN = {
-  hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7, glut: '#c21a2a',
-    schaden: l => Math.round(32 + 46 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0,
+  hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
+    schaden: l => Math.round(24 + 34 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
 };
 
@@ -104,7 +106,29 @@ export class Waffen {
     this.schussWunsch = false;
     this.ladung = 0;          // Aufladen (Hammer, Feuerball) 0..1
     this.abklingen = 0;
+    this.E = AKTIV.E;         // Element-Blatt (Farben, Zustand, Zauber je Taste)
+    this.element = AKTIV.id;
+    this.weltZeit = 0;        // läuft nicht im Einfrieren (Ladung, Betäubung, verzögerte Treffer)
+    this.spaet = [];          // verzögerte Schritte in Welt-Zeit
+    this.kugeln = [];         // fliegende Kugelblitze
+    this._brust = V();
   }
+
+  // Element (zum Testen in der Pause; später bei der Heldenerschaffung gewürfelt): Bild und Zauber folgen sofort
+  elementSetzen(id) {
+    this.E = elementAktiv(id); this.element = AKTIV.id;
+    const z = this.zauberNun;
+    if (z && z.art !== 'ulti') {
+      if (z.kugel) z.kugel.weg = true;
+      if (z.hand) z.hand.weg = true;
+      this.zauberNun = null; this.held.einmalStop(); this.held.huelle.visible = true; this.ladung = 0;
+    }
+    this.zauberbild.elementSetzen(this.element);
+    if (this.schweif) this.schweif.farbe(this.waffe.schweif ? this.E.schweif : '#ffffff');
+    for (const t of this.puppen.liste) { t.ladung = 0; t.ueberladen = false; this.ladungBild(t); }
+  }
+  get blitzArt() { return this.E.art === 'blitz'; }
+  brust() { return this._brust.copy(this.steuerung.fuss).setY(this.steuerung.fuss.y + 1.15); }
 
   async laden_(loader) {
     for (const w of WAFFEN) {
@@ -144,7 +168,7 @@ export class Waffen {
     this.held.gangSetzen(w.gang);
     this.held.halte(w.haltung?.name || null, w.haltung || {});
     this.held.zielKorrektur = null;
-    this.schweif.farbe(w.farbe || '#ffffff');
+    this.schweif.farbe(w.schweif ? this.E.schweif : '#ffffff');
     this.druck = null; this.ladung = 0; this.schussWunsch = false; this.puffer = 0; this.folge = 0;
   }
 
@@ -193,6 +217,12 @@ export class Waffen {
     this.folgeZeit = Math.max(0, this.folgeZeit - dt);
     for (let i = 0; i < this.erlaubt.length; i++) if (e.neu('Digit' + (i + 1))) this.waehlen(this.erlaubt[i]);
     this.cd.q = Math.max(0, this.cd.q - dt); this.cd.e = Math.max(0, this.cd.e - dt);
+    // Welt-Zeit (steht im Einfrieren): verzögerte Treffer, Kugelblitze, Ladung und Betäubung
+    const dW = this.gefroren ? 0 : dt;
+    this.weltZeit += dW;
+    if (this.spaet.length) { const jetzt = this.spaet.filter(x => x.t <= this.weltZeit); if (jetzt.length) { this.spaet = this.spaet.filter(x => x.t > this.weltZeit); for (const x of jetzt) x.fn(); } }
+    this.kugelnBild(dW);
+    this.blitzZustand(dW);
     if (this.wartet) { this.wartet.t -= dt; if (this.wartet.t <= 0) this.wartet = null; }
 
     const w = this.waffe;
@@ -306,7 +336,7 @@ export class Waffen {
     an.t += dt;
     const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
-      if (!an.glut) { an.glut = this.effekte.glut(def.glut); klang.laden(); }
+      if (!an.glut) { an.glut = this.effekte.glut(this.E.kante); klang.laden(); }
       this.ladung = Math.min(1, this.ladung + dt / 1.1);
       if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.1 + this.ladung * 0.45 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
       if (kopf && Math.random() < dt * 25 * this.ladung) this.zauberbild.funkenRegen(kopf, 1, { v0: 0.6, v1: 1.6, l1: 0.5, schwer: -0.1 });
@@ -422,19 +452,31 @@ export class Waffen {
     this.effekte.blitz(m.clone().addScaledVector(r, 0.35), '#ff9a4a', gross ? 0.9 : 0.6, 0.06);
     this.effekte.funken(m, '#ffc06a', gross ? 10 : 6, 6, 0.25);
     this.effekte.rauch(m.clone().addScaledVector(r, 0.3), { n: gross ? 12 : 7, farbe: '#b3ada3', groesse: gross ? 0.6 : 0.45, dauer: 1.8, richtung: r, tempo: 0.8 });
-    this.effekte.strahl(m.clone().addScaledVector(r, 0.4), end, '#ffe2b0', 0.04, 0.07, false);
     klang.schuss({ waffe: w.modell, pulver: gross });
     this.kam.nick = Math.min(0.85, this.kam.nick + w.rueck);
     this.effekte.wucht({ wackeln: gross ? 8 : 4 });
-    if (hit?.info) {
-      const krit = hit.info.teil === 'kopf';
-      this.treffer(hit.info.puppe, krit ? w.schaden * 2 : w.schaden, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: gross ? 0.9 : 0.6, art: 'schuss' });
-      setTimeout(() => klang.einschlag({ krit }), 30 + end.distanceTo(m) * 3);
-      this.stopp = krit ? 0.08 : 0.04;
-    } else if (hit) {
-      this.effekte.funken(end, '#d8c8a8', 8, 3, 0.35);
-      this.effekte.rauch(end, { n: 4, farbe: '#b8b2a6', groesse: 0.35, dauer: 0.9 });
+    const a0 = m.clone().addScaledVector(r, 0.4), weg = Math.max(0, a0.distanceTo(end));
+    // Muskete: die Kugel fliegt (w.flug m/s), Leuchtspur in Stücken hinterher, Treffer bei Ankunft. Pistole trifft sofort.
+    const flug = w.flug ? weg / w.flug : 0;
+    if (!flug) this.effekte.strahl(a0, end, '#ffe2b0', 0.04, 0.07, false);
+    else for (let i = 0; i < 4; i++) {
+      const s0 = a0.clone().lerp(end, i / 4), s1 = a0.clone().lerp(end, (i + 1) / 4);
+      const zeig = () => this.effekte.strahl(s0, s1, '#ffe2b0', 0.045, 0.06, false);
+      if (i === 0) zeig(); else this.spaeter(flug * i / 4, zeig);
     }
+    const ankunft = () => {
+      if (hit?.info) {
+        const t = hit.info.puppe, krit = hit.info.teil === 'kopf';
+        if (flug && t.tot) return;
+        this.treffer(t, krit ? w.schaden * 2 : w.schaden, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: gross ? 0.9 : 0.6, art: 'schuss' });
+        if (flug) klang.einschlag({ krit }); else setTimeout(() => klang.einschlag({ krit }), 30 + weg * 3);
+        this.stopp = krit ? 0.08 : 0.04;
+      } else if (hit) {
+        this.effekte.funken(end, '#d8c8a8', 8, 3, 0.35);
+        this.effekte.rauch(end, { n: 4, farbe: '#b8b2a6', groesse: 0.35, dauer: 0.9 });
+      }
+    };
+    if (flug) this.spaeter(flug, ankunft); else ankunft();
   }
 
   // ---------- Zauber aus dem Buch (Magier) ----------
@@ -450,10 +492,11 @@ export class Waffen {
     const vorHand = () => { const v = 0.3 + 0.35 * this.ladung; return hand().add(V(Math.sin(this.steuerung.blick) * v, 0.12 + 0.2 * this.ladung, Math.cos(this.steuerung.blick) * v)); };
     const zb = this.zauberbild;
     const z = this.zauberNun;
-    // Fähigkeiten (nur ohne laufenden Zauber)
+    const B = this.blitzArt, ZE = this.E.zauber;
+    // Fähigkeiten (nur ohne laufenden Zauber); welche Form, sagt das Element
     if (!z && e) {
-      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart('kette'); this.zuFrueh('q'); }
-      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart('glut'); this.zuFrueh('e'); }
+      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : 'kette'); this.zuFrueh('q'); }
+      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart(B ? 'sprung' : 'glut'); this.zuFrueh('e'); }
       // F: bricht sofort dort los, wo das Fadenkreuz hinzeigt (kein Zielkreis)
       if (e.neu('KeyF')) { if (this.ulti >= 1) return this.ultiStart(); this.zuFrueh('f'); }
     }
@@ -466,9 +509,11 @@ export class Waffen {
         if (z.t >= z.dauer) this.zauberNun = null;
         return;
       }
+      if (z.art === 'sprung') return this.sprungBild(z);
       this.blickNachKamera();
       this.steuerung.mod.tempo = z.art === 'lang' ? 0.4 : 0.55;
-      this.kam.ziel = rechts ? 1 : z.art === 'kette' ? 0.8 : 0.6;
+      this.kam.ziel = rechts ? 1 : z.art === 'kette' || z.art === 'gabel' ? 0.8 : 0.6;
+      if (z.kp && !z.fertig) z.kp.copy(vorHand());   // Kugelblitz bleibt bis zum Wurf vor der Hand
       if (z.art === 'lang' && z.phase === 'laden') {
         // Feuerball laden: die Kugel vor der Hand wächst von selbst mit (zauberbild.handFeuer, 1,2 s)
         this.ladung = Math.min(1, this.ladung + dt / 1.2);
@@ -487,12 +532,15 @@ export class Waffen {
         const p = z.art === 'kurz' || z.art === 'lang' ? vorHand() : hand(), ziel = this.zielpunkt();
         const r = ziel.punkt.clone().sub(p).normalize();
         const lock = this.zielFuer(ziel);
-        if (z.art === 'kurz') this.feuerkugel(p, r, { tempo: 36, groesse: 0.42, kugel: 0.24, radius: 1.8, schaden: 22, splash: 12, treff: 0.24, lock, ziel: ziel.punkt, schwere: 7 });
+        if (z.art === 'kurz' && B) this.blitzFunke(p, ziel);
+        else if (z.art === 'kurz') { const K = ZE.kurz; this.feuerkugel(p, r, { tempo: K.tempo, groesse: 0.42, kugel: 0.24, radius: K.flaeche.r, schaden: K.schaden, splash: K.flaeche.schaden, treff: 0.24, lock, ziel: ziel.punkt, schwere: 7 }); }
+        else if (z.art === 'lang' && B) this.kugelblitzLos(z, p, ziel);
+        else if (z.art === 'gabel') this.gabelblitz(p, ziel, lock);
         else if (z.art === 'lang') {
           if (z.kugel) { z.kugel.weg = true; z.kugel = null; }
-          const l = z.ladung;
-          this.feuerkugel(p, r, { tempo: 26, groesse: 0.6 + l * 0.7, kugel: 0.12 + 0.33 * l, radius: 3 + l * 3.5, schaden: Math.round(30 + 55 * l), splash: Math.round(24 + 46 * l),
-            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: 2.4 + l * 1.2, ziel: ziel.punkt, schwere: 9 });
+          const l = z.ladung, L = ZE.lang, zw = ([a, b]) => a + (b - a) * l;
+          this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.7, kugel: 0.12 + 0.33 * l, radius: zw(L.flaeche.r), schaden: Math.round(zw(L.schaden)), splash: Math.round(zw(L.flaeche.schaden)),
+            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: zw(L.brand), ziel: ziel.punkt, schwere: 9 });
         } else if (z.art === 'kette') this.irrlichtKette(p, ziel, lock);
         else if (z.art === 'glut') this.glutring();
       }
@@ -511,31 +559,42 @@ export class Waffen {
       h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.06, aus: 0.15 });
       h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 });
       this.ladung = 0;
-      this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: zb.handFeuer(vorHand(), { folgen: vorHand, radius: 0.45, wachsen: 1.2, saugen: true }) };
+      if (B) {
+        // Kugelblitz: wächst vor der Hand, fliegt nach dem Wurf weiter (folgt z.kp, dann der Flugbahn)
+        const kp = vorHand().clone();
+        this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kp, kugel: zb.kugelblitz(kp, { folgen: () => kp, wachsen: 1.2 }) };
+      } else this.zauberNun = { art: 'lang', phase: 'laden', t: 0, kugel: zb.handFeuer(vorHand(), { folgen: vorHand, radius: 0.45, wachsen: 1.2, saugen: true }) };
       this.druck = null;
     } else if (losgelassen && this.druck < HALTEN) {
-      // Feuerkugel ab Bild 5 (Ausholen schon drin), Freigabe bei Bild 14
-      const dauer = h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo: 1.3 });
-      this.zauberNun = { art: 'kurz', t: 0, frei: 9 / 30 / 1.3, dauer: dauer * 0.75, hand: zb.handFeuer(vorHand(), { folgen: vorHand, radius: 0.19, wachsen: 0.22 }) };
-      this.abklingen = 0.32;
+      // Feuerkugel ab Bild 5 (Ausholen schon drin), Freigabe bei Bild 14 (Funke: gleicher Clip, etwas schneller)
+      const tempo = B ? 1.35 : 1.3;
+      const dauer = h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo });
+      this.zauberNun = { art: 'kurz', t: 0, frei: 9 / 30 / tempo, dauer: dauer * 0.75, hand: zb.handFeuer(vorHand(), { folgen: vorHand, radius: B ? 0.12 : 0.19, wachsen: 0.22 }) };
+      this.abklingen = ZE.kurz.abkling ?? 0.32;
     }
   }
 
   zauberStart(art) {
-    const h = this.held, zb = this.zauberbild;
+    const h = this.held, zb = this.zauberbild, ZE = this.E.zauber;
     const hand = () => (h.punkt('Middle1R') || this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4)).add(V(Math.sin(this.steuerung.blick) * 0.2, 0.08, Math.cos(this.steuerung.blick) * 0.2));
-    if (art === 'kette') {
+    if (art === 'kette' || art === 'gabel') {
       // schneller Wurf aus dem Feuerkugel-Clip (Freigabe Bild 14)
       const dauer = h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.03, aus: 0.15, tempo: 1.4 });
       this.zauberNun = { art, t: 0, frei: 9 / 30 / 1.4, dauer: dauer * 0.7 };
       zb.handFeuer(hand(), { folgen: hand, art: 'irr', radius: 0.11, wachsen: 0.1, dauer: 0.25 });
-      this.cd.q = CD.q;
+      this.cd.q = ZE.q.abkling;
     } else if (art === 'glut') {
       // Glutring: Buch hoch, Hand in den Boden (Bild 23), dann läuft der Ring los
       const dauer = h.spiele('Zauber_Glutring', { voll: true, ein: 0.05, aus: 0.25, tempo: 1.25 });
       this.zauberNun = { art, t: 0, frei: 23 / 30 / 1.25, dauer: dauer * 0.62 };
-      this.cd.e = CD.e;
+      this.cd.e = ZE.e.abkling;
       zb.handFeuer(hand(), { folgen: hand, radius: 0.14, wachsen: 0.45, dauer: 0.6 });
+    } else if (art === 'sprung') {
+      // Blitzsprung: Glutring-Clip bis Bild 12 (laden, Bögen über den Helden), dann fährt er als Blitz los
+      h.spiele('Zauber_Glutring', { von: 2 / 30, bis: 12 / 30, tempo: 1.1, voll: true, halten: true, ein: 0.1 });
+      this.zauberNun = { art, t: 0, phase: 'laden', T0: 0.45, blick: this.kam.gier + Math.PI };
+      zb.sprungLaden({ folgen: () => this.brust() }, 0.45);
+      this.cd.e = ZE.e.abkling;
     }
     this.druck = null;
   }
@@ -643,9 +702,10 @@ export class Waffen {
     for (const b of this.braende) {
       b.t += dt; b.tick -= dt;
       if (b.tick <= 0) {
-        b.tick = 0.5;
+        const Zs = this.E.zustand;
+        b.tick = Zs.tick ?? 0.5;
         for (const t of this.puppen.liste) {
-          if (Math.hypot(t.p.x - b.p.x, t.p.z - b.p.z) < b.r + 0.3 && Math.abs(t.p.y - b.p.y) < 1.2) this.treffer(t, 6, { punkt: t.rumpf.clone(), wucht: 0.05, art: 'brand' });
+          if (Math.hypot(t.p.x - b.p.x, t.p.z - b.p.z) < b.r + 0.3 && Math.abs(t.p.y - b.p.y) < 1.2) this.treffer(t, Zs.schaden ?? 3, { punkt: t.rumpf.clone(), wucht: 0.05, art: 'brand' });
         }
       }
     }
@@ -657,12 +717,13 @@ export class Waffen {
     const punkte = [p.clone()];
     let jetzt = lock || this.zielFuer(ziel, 0.3, 32);
     const getroffen = [];
-    let schaden = 38;
-    while (jetzt && getroffen.length < 4) {
+    const Q = this.E.zauber.q;
+    let schaden = Q.schaden ?? 22;
+    while (jetzt && getroffen.length < (Q.ziele ?? 4)) {
       getroffen.push(jetzt);
       punkte.push(jetzt.rumpf.clone());
       const von = jetzt;
-      jetzt = this.puppen.liste.filter(t => !getroffen.includes(t) && t.rumpf.distanceTo(von.rumpf) < 7 && !this.strahl(von.rumpf, t.rumpf.clone().sub(von.rumpf).normalize(), t.rumpf.distanceTo(von.rumpf) - 0.4, true))
+      jetzt = this.puppen.liste.filter(t => !getroffen.includes(t) && t.rumpf.distanceTo(von.rumpf) < (Q.sprung ?? 7) && !this.strahl(von.rumpf, t.rumpf.clone().sub(von.rumpf).normalize(), t.rumpf.distanceTo(von.rumpf) - 0.4, true))
         .sort((a, b) => a.rumpf.distanceTo(von.rumpf) - b.rumpf.distanceTo(von.rumpf))[0] || null;
     }
     if (!getroffen.length) {
@@ -675,7 +736,7 @@ export class Waffen {
     getroffen.forEach((t, i) => {
       const r = t.rumpf.clone().sub(punkte[i]).setY(0).normalize();
       this.treffer(t, Math.round(schaden), { punkt: t.rumpf.clone(), richtung: r, wucht: 0.55, art: 'zauber' });
-      schaden *= 0.8;
+      schaden *= Q.faktor ?? 0.8;
     });
     this.effekte.wucht({ wackeln: 4 });
     this.stopp = getroffen.length ? 0.05 : 0;
@@ -683,16 +744,228 @@ export class Waffen {
 
   // E: Glutring. Feuerwelle um den Helden (6 m), Schaden nimmt nach außen ab, stößt weg und lässt taumeln.
   glutring() {
-    const f = this.steuerung.fuss.clone(), R6 = 6;
+    const Rg = this.E.zauber.e, f = this.steuerung.fuss.clone(), R6 = Rg.r ?? 6;
     this.zauberbild.glutring(f, { radius: R6 });
     this.effekte.wucht({ wackeln: 10 });
     for (const t of this.puppen.liste) {
       const d = Math.hypot(t.p.x - f.x, t.p.z - f.z);
       if (d > R6 + 0.3 || Math.abs(t.p.y - f.y) > 2) continue;
       const r = V(t.p.x - f.x, 0, t.p.z - f.z).normalize();
-      this.treffer(t, Math.round(45 * (1 - 0.4 * d / R6)), { punkt: t.rumpf.clone().addScaledVector(r, -0.3), richtung: r, wucht: 1.0, art: 'zauber' });
+      this.treffer(t, Math.round(Rg.schaden * (1 - (Rg.abfall ?? 0.4) * d / R6)), { punkt: t.rumpf.clone().addScaledVector(r, -0.3), richtung: r, wucht: 1.0, art: 'zauber' });
     }
     this.stopp = 0.06;
+  }
+
+  // ---------- Dunkle Blitze (Element-Blatt dunkelblitz) ----------
+  // Zustand Ladung: jeder Blitztreffer gibt 1 (max 3, verfliegt nach halten s); bei 3 Überladung: Schaden, Betäubung,
+  // Entladung in den Boden, springt auf den Nächsten in 5 m. Danach Schutz vor neuer Betäubung. Alles in Welt-Zeit.
+  spaeter(t, fn) { this.spaet.push({ t: this.weltZeit + t, fn }); }
+
+  // Nächste Ziele um a (Sichtlinie frei), ohne die in ausser
+  naechste(a, weite, ausser = [], n = 1) {
+    return this.puppen.liste.filter(t => !ausser.includes(t) && t.rumpf.distanceTo(a) < weite)
+      .filter(t => { const d = t.rumpf.clone().sub(a), l = d.length(); return l < 0.5 || !this.strahl(a, d.normalize(), l - 0.4, true); })
+      .sort((x, y) => x.rumpf.distanceTo(a) - y.rumpf.distanceTo(a)).slice(0, n);
+  }
+
+  blitzTreffer(t, schaden, { st = 1, betaeubung = 0, ladung = 1, richtung = null, krit = false } = {}) {
+    if (!t || t.tot) return;
+    const r = richtung ? richtung.clone().setY(0) : V(t.p.x - this.steuerung.fuss.x, 0, t.p.z - this.steuerung.fuss.z);
+    if (r.lengthSq() < 1e-6) r.set(0, 0, 1);
+    r.normalize();
+    this.zauberbild.blitzTreffer(t.rumpf.clone(), st);
+    if (schaden > 0) this.treffer(t, Math.round(schaden), { krit, punkt: t.rumpf.clone(), richtung: r, wucht: 0.2 + 0.3 * st, art: 'blitz' });
+    else t.leuchten = Math.max(t.leuchten || 0, 0.8);
+    this.stopp = Math.max(this.stopp, 0.03 * st);
+    this.zauberbild.pulsen(0.5 * st);
+    if (t.tot) { if (t.ladungH) { t.ladungH.weg = true; t.ladungH = null; } return; }
+    if (betaeubung) this.betaeuben(t, betaeubung);
+    if (ladung) this.ladungGeben(t, ladung);
+  }
+  ladungGeben(t, n = 1) {
+    const Z = this.E.zustand;
+    if (Z.art !== 'ladung' || t.tot) return;
+    t.ladung = Math.min(Z.max, (t.ladung || 0) + n); t.ladungT = this.weltZeit;
+    this.ladungBild(t);
+    if (t.ladung >= Z.max && !t.ueberladen) { t.ueberladen = true; this.spaeter(0.14, () => this.ueberladung(t)); }
+  }
+  // Funken an der Brust zeigen die Ladung (neu, sobald sich die Zahl ändert)
+  ladungBild(t) {
+    const n = t.tot ? 0 : Math.ceil(t.ladung || 0);
+    if (n === (t.ladungN || 0) && (n === 0 || t.ladungH)) return;
+    t.ladungN = n;
+    if (t.ladungH) t.ladungH.weg = true;
+    const halten = Math.max(0.2, (t.ladungT ?? this.weltZeit) + (this.E.zustand.halten ?? 4) - this.weltZeit);
+    t.ladungH = n > 0 ? this.zauberbild.ladung({ folgen: () => t.rumpf }, n, halten) : null;
+  }
+  ueberladung(t, { betaeubung = null, springen = true, schaden = null } = {}) {
+    t.ladung = 0; t.ueberladen = false; this.ladungBild(t);
+    if (t.tot) return;
+    const U = this.E.zustand.ueberladung || { schaden: 25, betaeubung: 1.2, boss: 0.5, sprung: 5, schutz: 3 };
+    const von = t.rumpf.clone();
+    this.zauberbild.ueberladung(von, t.p.clone());
+    this.treffer(t, schaden ?? U.schaden, { krit: true, punkt: von.clone(), richtung: V(t.p.x - this.steuerung.fuss.x, 0, t.p.z - this.steuerung.fuss.z).normalize(), wucht: 0.5, art: 'blitz' });
+    this.effekte.wucht({ wackeln: 7 });
+    if (t.tot) return;
+    this.betaeuben(t, betaeubung ?? U.betaeubung, true);
+    if (!springen) return;
+    const n = this.naechste(von, U.sprung, [t])[0];
+    if (n) this.spaeter(0.08, () => { if (n.tot) return; this.zauberbild.blitz(von, n.rumpf.clone(), { breite: 0.6, leben: 0.25 }); this.blitzTreffer(n, 0, { st: 0.6 }); });
+  }
+  // Betäubung mit Schutz danach (sonst ließe sich ein Gegner dauerhaft festhalten); immer: Schutz zählt nicht
+  betaeuben(t, s, immer = false) {
+    const U = this.E.zustand.ueberladung || { boss: 0.5, schutz: 3 }, jetzt = this.weltZeit;
+    if (!immer && t.schutzBis > jetzt && !(t.betaeubtBis > jetzt)) return;
+    t.betaeubtBis = Math.max(t.betaeubtBis || 0, jetzt + s); t.schutzBis = t.betaeubtBis + U.schutz;
+    this.puppen.betaeuben?.(t, s, U.boss);
+    this.zauberbild.betaeubt({ folgen: () => t.rumpf }, s * (t.w?.standhaft ? U.boss : 1));
+  }
+  // je Bild (Welt-Zeit): Ladung verfliegt nach halten s ohne neuen Treffer
+  blitzZustand(dW) {
+    if (dW <= 0) return;
+    const halten = this.E.zustand.halten ?? 4;
+    for (const t of this.puppen.liste) {
+      if (t.ladung > 0 && this.weltZeit - t.ladungT > halten) { t.ladung = Math.max(0, t.ladung - dW); if (Math.ceil(t.ladung) !== t.ladungN) { t.ladungN = Math.ceil(t.ladung); } }
+    }
+  }
+
+  // Links tippen: Funke trifft sofort (Ziel unter dem Fadenkreuz, bis weite m) und springt auf einen Nachbarn
+  blitzFunke(p, ziel) {
+    const Z = this.E.zauber.kurz;
+    const t = this.zielFuer(ziel, 0.1, Z.weite + 4);
+    if (t && t.rumpf.distanceTo(p) <= Z.weite + 1) {
+      this.zauberbild.funke(p, t.rumpf.clone().add(V(0, 0.05, 0)));
+      this.blitzTreffer(t, Z.schaden, { st: 0.75 });
+      const sp = Z.sprung;
+      for (const n of sp ? this.naechste(t.rumpf, sp.weite, [t], sp.n) : []) {
+        this.spaeter(0.06, () => { if (n.tot) return; this.zauberbild.blitz(t.rumpf.clone(), n.rumpf.clone(), { breite: 0.45, leben: 0.2, neu: [0] }); this.blitzTreffer(n, Z.schaden * sp.faktor, { st: 0.45 }); });
+      }
+    } else {
+      const r = ziel.punkt.clone().sub(p); const l = Math.min(Z.weite, r.length()); r.normalize();
+      const hit = this.strahl(p, r, l, true);
+      this.zauberbild.funke(p, p.clone().addScaledVector(r, hit ? hit.t : l), { ende: !!hit });
+    }
+    this.effekte.wucht({ wackeln: 2 });
+  }
+
+  // Links halten: Kugelblitz fliegt langsam zum Fadenkreuz, zappt unterwegs jeden in zapp.r, entlädt am Ende (Fläche nach Ladung)
+  kugelblitzLos(z, p, ziel) {
+    const Z = this.E.zauber.lang;
+    const r = ziel.punkt.clone().sub(p).normalize();
+    this.kugeln.push({ p: p.clone(), r, weg: 0, max: Z.weite, zapp: Z.zapp.alle * 0.5, ladung: z.ladung ?? this.ladung, kp: z.kp, h: z.kugel });
+    z.kugel = null;
+    this.effekte.wucht({ wackeln: 3 });
+  }
+  kugelnBild(dW) {
+    if (!this.kugeln.length || dW <= 0) return;
+    const Z = this.E.zauber.lang;
+    for (const k of this.kugeln) {
+      const s = (Z.tempo ?? 9) * dW;
+      const hit = this.formStrahl(k.p, k.r, s + 0.05, 0.25);
+      let ende = false;
+      if (hit) { k.p.addScaledVector(k.r, Math.max(0, hit.t)); ende = true; }
+      else { k.p.addScaledVector(k.r, s); k.weg += s; if (k.weg >= k.max) ende = true; }
+      k.kp.copy(k.p);
+      k.zapp -= dW;
+      if (k.zapp <= 0 && Z.zapp) {
+        k.zapp = Z.zapp.alle;
+        for (const t of this.naechste(k.p, Z.zapp.r, [], 6)) { this.zauberbild.blitz(k.p, t.rumpf.clone(), { breite: 0.55, leben: 0.14, neu: [0, 0.05] }); this.blitzTreffer(t, Z.zapp.schaden, { st: 0.45 }); }
+      }
+      if (ende) { k.fertig = true; this.kugelEnde(k); }
+    }
+    this.kugeln = this.kugeln.filter(k => !k.fertig);
+  }
+  kugelEnde(k) {
+    const Z = this.E.zauber.lang, l = klemm(k.ladung, 0, 1), E = Z.ende || { r: [2, 4], schaden: [20, 60] };
+    const R = E.r[0] + (E.r[1] - E.r[0]) * l, S = E.schaden[0] + (E.schaden[1] - E.schaden[0]) * l;
+    if (k.h) k.h.weg = true;
+    const b = this.boden(k.p, 3);
+    this.zauberbild.kugelEnde(k.p.clone(), { boden: b, r: R });
+    this.effekte.wucht({ wackeln: 6 + 6 * l });
+    if (l >= 1) this.beiEinschlag?.(1);
+    for (const t of this.naechste(k.p, R + 0.3, [], 12)) {
+      const d = t.rumpf.distanceTo(k.p);
+      this.spaeter(0.03, () => this.blitzTreffer(t, S * klemm(1 - 0.5 * d / R, 0.5, 1), { st: 1, krit: l >= 1 }));
+    }
+  }
+
+  // Q: Gabelblitz. Erstes Ziel unter dem Fadenkreuz, jeder Treffer gabelt auf die nächsten (gabel) in sprung m, stufen tief
+  gabelblitz(p, ziel, lock) {
+    const Z = this.E.zauber.q;
+    const erst = lock || this.zielFuer(ziel, 0.3, Z.weite);
+    if (!erst || erst.rumpf.distanceTo(p) > Z.weite + 2) {
+      const r = ziel.punkt.clone().sub(p); const l = Math.min(Z.weite, r.length()); r.normalize();
+      const hit = this.strahl(p, r, l, true), end = p.clone().addScaledVector(r, hit ? hit.t : l);
+      this.zauberbild.gabelAst(p, end, 1);
+      if (hit) { const b = this.boden(end, 1.5); if (b) this.zauberbild.figur(b, 1.2, { glut: 1.2 }); }
+      return;
+    }
+    const getroffen = [erst], stufen = [[{ von: null, t: erst }]];
+    for (let s = 1; s < (Z.stufen ?? 3); s++) {
+      const neu = [];
+      for (const { t } of stufen[s - 1]) for (const n of this.naechste(t.rumpf, Z.sprung, getroffen, Z.gabel ?? 2)) { getroffen.push(n); neu.push({ von: t, t: n }); }
+      if (!neu.length) break;
+      stufen.push(neu);
+    }
+    const ST = [1, 0.8, 0.62];
+    stufen.forEach((liste, s) => this.spaeter(s * 0.11, () => {
+      for (const { von, t } of liste) {
+        const a = von ? von.rumpf.clone() : p.clone();
+        this.zauberbild.gabelAst(a, t.rumpf.clone(), ST[s] ?? 0.55);
+        this.blitzTreffer(t, Z.schaden * Math.pow(Z.faktor ?? 0.75, s), { st: ST[s] ?? 0.55, richtung: t.rumpf.clone().sub(a) });
+      }
+    }));
+    this.effekte.wucht({ wackeln: 5 });
+  }
+
+  // Freier Weg für eine Kugel (nur Welt, keine Ziele): Strecke bis zum ersten Hindernis
+  weltWeg(a, r, max, radius = 0.3) {
+    this._kugeln ||= new Map();
+    const k = Math.round(radius * 100);
+    if (!this._kugeln.has(k)) this._kugeln.set(k, new R.Ball(k / 100));
+    const pred = c => !this.puppen.handles.has(c.handle);
+    const h = this.welt.castShape({ x: a.x, y: a.y, z: a.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: r.x, y: r.y, z: r.z }, this._kugeln.get(k), 0, max, true,
+      undefined, undefined, this.kapsel.collider, undefined, pred);
+    return h ? (h.time_of_impact ?? h.timeOfImpact) : max;
+  }
+  // E: Blitzsprung. Laden (Bögen über den Helden), dann fährt er als Blitz bis weite m in Blickrichtung (vor Wänden halt),
+  // trifft alles auf der Linie, landet und entlädt sich (Fläche, Betäubung)
+  sprungBild(z) {
+    const s = this.steuerung, h = this.held, Z = this.E.zauber.e;
+    s.mod.tempo = 0; s.mod.blick = z.blick;
+    if (z.phase === 'laden' && z.t >= z.T0) {
+      z.phase = 'flug'; z.t = 0;
+      const dir = V(Math.sin(z.blick), 0, Math.cos(z.blick));
+      const f = s.fuss.clone(), a = f.clone().setY(f.y + 1.0);
+      const d = Math.max(0, Math.min(Z.weite, this.weltWeg(a, dir, Z.weite, 0.32) - 0.35));
+      const q = a.clone().addScaledVector(dir, d);
+      const land = this.boden(q, 6) || q.clone().setY(f.y);
+      z.land = land;
+      const spuren = [];
+      for (let i = 1; i <= 4; i++) { const b = this.boden(f.clone().addScaledVector(dir, d * i / 5).setY(f.y + 1), 3); if (b) spuren.push(b); }
+      this.zauberbild.sprung(a, land.clone().setY(land.y + 1.0), spuren);
+      h.huelle.visible = false;
+      for (const t of this.puppen.liste) {
+        const rx = t.p.x - f.x, rz = t.p.z - f.z, entlang = rx * dir.x + rz * dir.z, quer = Math.abs(rx * dir.z - rz * dir.x);
+        if (entlang > 0 && entlang < d + 0.6 && quer < 1.0 && Math.abs(t.p.y - f.y) < 2) this.spaeter(entlang / 70, () => this.blitzTreffer(t, Z.schaden, { st: 0.8, richtung: dir }));
+      }
+      this.effekte.wucht({ wackeln: 5 });
+    } else if (z.phase === 'flug' && z.t >= 0.1) {
+      z.phase = 'landung'; z.t = 0;
+      s.zurueck(z.land, z.blick);
+      h.huelle.visible = true;
+      const dauer = h.spiele('Zauber_Glutring', { von: 17 / 30, tempo: 1.1, voll: true, ein: 0.02, aus: 0.25 });
+      z.frei = (23 - 17) / 30 / 1.1; z.dauer = Math.min(dauer, 0.6);
+    } else if (z.phase === 'landung') {
+      if (!z.fertig && z.t >= z.frei) {
+        z.fertig = true;
+        const m = s.fuss.clone(), E = Z.ende;
+        this.zauberbild.sprungEntladung(m, { r: E.r, held: { folgen: () => this.brust() } });
+        this.effekte.wucht({ wackeln: 10 }); this.stopp = 0.08;
+        for (const t of this.puppen.liste) if (Math.hypot(t.p.x - m.x, t.p.z - m.z) < E.r + 0.3 && Math.abs(t.p.y - m.y) < 2) this.blitzTreffer(t, E.schaden, { st: 1, betaeubung: E.betaeubung });
+      }
+      if (z.t >= z.dauer) this.zauberNun = null;
+    }
   }
 
   // ---------- F: Ulti „Schwarzes Feuer“ ----------
@@ -720,18 +993,22 @@ export class Waffen {
     const h = this.held, s = this.steuerung, U = ULTI;
     const mitte = this.ultiPunkt() || s.fuss.clone();
     const ab = t => Math.hypot(t.p.x - mitte.x, t.p.z - mitte.z);
-    const ziele = this.puppen.liste.filter(t => !t.tot && ab(t) < U.r && Math.abs(t.p.y - mitte.y) < 3).sort((a, b) => ab(a) - ab(b));
+    const R = this.E.zauber.f.r ?? U.r;
+    const ziele = this.puppen.liste.filter(t => !t.tot && ab(t) < R && Math.abs(t.p.y - mitte.y) < 3).sort((a, b) => ab(a) - ab(b));
     const weit = Math.hypot(mitte.x - s.fuss.x, mitte.z - s.fuss.z);
     const blick = weit > 0.5 ? Math.atan2(mitte.x - s.fuss.x, mitte.z - s.fuss.z) : s.blick;
     // viele Ziele: Kerben enger setzen, damit alle vor der Entladung glühen
     const kerbeAb = Math.min(U.kerbeAb, (U.los - 0.3 - U.kerbe) / Math.max(1, ziele.length - 1));
     const dauer = h.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: U.tempo });
     this.zauberNun = { art: 'ulti', t: 0, dauer: Math.max(U.los + 0.4, dauer - 0.3), clip: 'Zauber_Ulti', blick, wz: null };
-    this.zauberbild.ulti(mitte, { held: { folgen: () => s.fuss }, ziele: ziele.map(t => ({ folgen: () => t.rumpf })), r: U.r,
-      frost: U.frost, kerbe: U.kerbe, kerbeAb, los: U.los, welle: U.welle });
-    // Treffer, sobald die Welle ankommt (wie die Explosion der Kerbe im Bild)
-    const treffer = ziele.map((t, i) => ({ t: U.los + ab(t) / U.welle + i * 0.05, puppe: t, d: ab(t) }));
-    this.ultiNun = { t: 0, mitte, blick, weit, treffer, kino: false, los: false };
+    const blitz = this.blitzArt, F = this.E.zauber.f;
+    this.zauberbild.ulti(mitte, { held: { folgen: () => s.fuss }, ziele: ziele.map(t => ({ folgen: () => t.rumpf })), r: R,
+      frost: U.frost, kerbe: U.kerbe, kerbeAb, los: U.los, welle: U.welle, gewitter: blitz ? F.dauer : 0 });
+    // Feuer: Treffer, sobald die Welle ankommt (wie die Explosion der Kerbe im Bild).
+    // Blitz (Gewitter): Kerben laden jeden auf 2, nach dem Ruck schlägt es dauer s lang alle alle s ein, dann Schluss-Entladung.
+    const treffer = blitz ? [] : ziele.map((t, i) => ({ t: U.los + ab(t) / U.welle + i * 0.05, puppe: t, d: ab(t) }));
+    const marken = blitz ? ziele.map((t, i) => ({ t: U.kerbe + i * kerbeAb, puppe: t })) : [];
+    this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, kino: false, los: false, gw: blitz ? { i: 0, n: Math.round(F.dauer / F.alle), schluss: false } : null };
     this.ulti = 0;
     this.druck = null;
     this.held.zielKorrektur && (this.held.zielKorrektur.an = false);
@@ -746,15 +1023,53 @@ export class Waffen {
     this.frost = u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12);
     if (!u.kino && u.t >= U.frost) { u.kino = true; this.kam.kinoStart(this.ultiFahrt(u), () => ({ p: this.steuerung.fuss, blick: u.blick })); }
     if (!u.los && u.t >= U.los) { u.los = true; this.stopp = 0; this.beiEinschlag?.(2); this.effekte.wucht({ wackeln: 22 }); }
-    const RA = U.r + 1;
+    for (const m of u.marken) if (!m.erledigt && u.t >= m.t) { m.erledigt = true; const t = m.puppe; if (!t.tot) { t.ladung = 2; t.ladungT = this.weltZeit + 6; this.ladungBild(t); } }
+    if (u.gw && u.los) {
+      const G = u.gw, F = this.E.zauber.f;
+      while (G.i < G.n && u.t >= U.los + 0.05 + G.i * F.alle) this.gewitterSchlag(u, G.i++);
+      if (!G.schluss && u.t >= U.los + F.dauer + 0.25) { G.schluss = true; this.gewitterSchluss(u); }
+    }
+    const RA = (this.E.zauber.f.r ?? U.r) + 1;
     for (const z of u.treffer) {
       if (z.erledigt || u.t < z.t) continue;
       z.erledigt = true;
       const t = z.puppe; if (t.tot) continue;
       const r = V(t.p.x - u.mitte.x, 0, t.p.z - u.mitte.z); if (r.lengthSq() < 1e-4) r.set(0, 0, 1); r.normalize();
-      this.treffer(t, Math.round(120 * (1 - 0.5 * z.d / RA)), { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
+      this.treffer(t, Math.round((this.E.zauber.f.ausbruch ?? 75) * (1 - 0.5 * z.d / RA)), { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
     }
-    if (u.t > U.los + 1.2 && u.treffer.every(z => z.erledigt)) { this.ultiNun = null; this.gefroren = false; this.frost = 0; }
+    const ende = u.gw ? (u.gw.schluss ? U.los + this.E.zauber.f.dauer + 0.6 : Infinity) : U.los + 1.2;
+    if (u.t > ende && u.treffer.every(z => z.erledigt)) { this.ultiNun = null; this.gefroren = false; this.frost = 0; }
+  }
+
+  // Gewitter: ein Einschlag aus der Zelle über dem Zielpunkt; meist in den Gegner mit der meisten Ladung, jeder vierte ins Leere
+  wolkenPunkt(M) { return V(M.x + (Math.random() * 2 - 1) * 2.6, M.y + 7.2 + Math.random() * 0.6 - 0.4, M.z + (Math.random() * 2 - 1) * 2.2); }
+  gewitterOpfer(u) {
+    const M = u.mitte, F = this.E.zauber.f;
+    return this.puppen.liste.filter(t => Math.hypot(t.p.x - M.x, t.p.z - M.z) < F.r + 1 && Math.abs(t.p.y - M.y) < 4);
+  }
+  gewitterSchlag(u, i) {
+    const F = this.E.zauber.f, M = u.mitte, nah = this.gewitterOpfer(u);
+    const t = i % 4 === 3 || !nah.length ? null : nah.sort((a, b) => (b.ladung || 0) - (a.ladung || 0) + (Math.random() - 0.5) * 1.2)[0];
+    if (t) {
+      this.zauberbild.blitzEinschlag(this.wolkenPunkt(M), t.rumpf.clone().add(V(0, 0.35, 0)), { st: 1, boden: t.p.clone(), figur: 1.3 });
+      this.blitzTreffer(t, F.schaden, { st: 1.1, betaeubung: F.betaeubung, richtung: V(t.p.x - M.x, 0, t.p.z - M.z) });
+    } else {
+      const q = V(M.x + (Math.random() * 2 - 1) * 4.5, M.y + 2, M.z + (Math.random() * 2 - 1) * 4);
+      const b = this.boden(q, 6) || q.setY(M.y);
+      this.zauberbild.blitzEinschlag(this.wolkenPunkt(M), b.clone(), { st: 1, boden: b, figur: 1.7 });
+    }
+    this.effekte.wucht({ wackeln: 5 });
+  }
+  // Schluss: Blitze verbinden nahe Gegner, jeder wird aus der Zelle getroffen und überlädt (Schaden, lange Betäubung)
+  gewitterSchluss(u) {
+    const F = this.E.zauber.f, M = u.mitte, L = this.gewitterOpfer(u);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (L[i].p.distanceTo(L[j].p) < 6) this.zauberbild.blitz(L[i].rumpf.clone(), L[j].rumpf.clone(), { breite: 0.9, leben: 0.5, neu: [0, 0.08, 0.18] });
+    for (const t of L) {
+      this.zauberbild.blitzEinschlag(this.wolkenPunkt(M), t.rumpf.clone(), { st: 1.2 });
+      this.ueberladung(t, { betaeubung: F.ende.betaeubung, springen: false, schaden: F.ende.schaden });
+    }
+    this.zauberbild.figur(M, 6, { glut: 1.4, glutDauer: 2 });
+    this.effekte.wucht({ wackeln: 18 }); this.stopp = 0.12; this.beiEinschlag?.(2);
   }
 
   // Kamerafahrt ab dem Einfrieren (Punkte im Rahmen des Helden: x links, y hoch, z vorn): vorne um ihn herum,
@@ -762,20 +1077,22 @@ export class Waffen {
   ultiFahrt(u) {
     const d = ULTI.los - ULTI.frost, my = u.mitte.y - this.steuerung.fuss.y, w = Math.max(4, u.weit);
     const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], C = [1.1, 2.0, -1.7], D = [-0.7, 2.6, -4.0];
-    const vorn = [0.1, 1.0 + my * 0.4, Math.min(10, w)], ziel = [0, my + 0.8, w];
-    return [[0, A, [0, 1.3, 0]], [d * 0.42, B, [0, 1.4, 0]], [d * 0.78, C, vorn], [d - 0.1, C, vorn, 'halten'], [d - 0.08, D, ziel, 'halten'], [d + 1.5, D, ziel]];
+    // Gewitter: höher auf den Zielpunkt schauen (Zelle und Einschläge) und länger stehen bleiben
+    const blitz = !!u.gw, vorn = [0.1, 1.0 + my * 0.4, Math.min(10, w)], ziel = [0, my + (blitz ? 2.4 : 0.8), w];
+    return [[0, A, [0, 1.3, 0]], [d * 0.42, B, [0, 1.4, 0]], [d * 0.78, C, vorn], [d - 0.1, C, vorn, 'halten'], [d - 0.08, D, ziel, 'halten'], [d + (blitz ? 3.6 : 1.5), D, ziel]];
   }
 
   // Für die Anzeige: Waffen der Klasse (Nachladen 0..1 übrig), Ladung, Fähigkeiten des Magiers
   stand() {
-    const w = this.waffe, magier = w.art === 'zauber';
+    const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, Z = this.E.zauber;
     return {
-      klasse: this.klasse, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung, platz: false,
-      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung, platz: false,
+      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: (B && x.hinweisBlitz) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      // Namen der Fähigkeiten sind Vorschläge
       faehig: magier ? [
-        { k: 'q', taste: 'Q', titel: 'Irrlicht-Kette', rest: this.cd.q, max: CD.q, zeichen: 'kette' },
-        { k: 'e', taste: 'E', titel: 'Glutring', rest: this.cd.e, max: CD.e, zeichen: 'glut' },
-        { k: 'f', taste: 'F', titel: 'Schwarzes Feuer', ladung: this.ulti, zeichen: 'schlund', ulti: true },
+        { k: 'q', taste: 'Q', titel: B ? 'Gabelblitz' : 'Irrlicht-Kette', rest: this.cd.q, max: Z.q.abkling, zeichen: B ? 'gabel' : 'kette' },
+        { k: 'e', taste: 'E', titel: B ? 'Blitzsprung' : 'Glutring', rest: this.cd.e, max: Z.e.abkling, zeichen: B ? 'sprung' : 'glut' },
+        { k: 'f', taste: 'F', titel: B ? 'Gewitter' : 'Schwarzes Feuer', ladung: this.ulti, zeichen: B ? 'gewitter' : 'schlund', ulti: true, farbe: this.E.kante },
       ] : null,
       wartet: this.wartet?.k || null,
     };

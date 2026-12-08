@@ -1,9 +1,14 @@
-// Zeichen der Fähigkeiten (einfache Linien): Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen)
+// Zeichen der Fähigkeiten (einfache Linien). Feuer: Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen).
+// Dunkle Blitze: Gabelblitz (Blitz teilt sich), Blitzsprung (Blitz mit Pfeil), Gewitter (Wolke mit Blitz)
 const ZEICHEN = {
-  q: '<svg viewBox="0 0 32 32"><path d="M5 22l7-6-2 7 9-10-2 7 10-9"/><circle cx="5" cy="22" r="1.6"/><circle cx="27" cy="11" r="1.6"/></svg>',
-  e: '<svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="10"/><path d="M16 6c-3 4 2 5-1 9 3-1 4-3 3-5 2 2 2 5 0 7"/></svg>',
-  f: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7"/><path d="M16 10.5c1.3 2.2 1.3 8.8 0 11-1.3-2.2-1.3-8.8 0-11z"/><ellipse cx="16" cy="16" rx="13" ry="4.5" transform="rotate(-24 16 16)"/></svg>',
+  kette: '<svg viewBox="0 0 32 32"><path d="M5 22l7-6-2 7 9-10-2 7 10-9"/><circle cx="5" cy="22" r="1.6"/><circle cx="27" cy="11" r="1.6"/></svg>',
+  glut: '<svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="10"/><path d="M16 6c-3 4 2 5-1 9 3-1 4-3 3-5 2 2 2 5 0 7"/></svg>',
+  schlund: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7"/><path d="M16 10.5c1.3 2.2 1.3 8.8 0 11-1.3-2.2-1.3-8.8 0-11z"/><ellipse cx="16" cy="16" rx="13" ry="4.5" transform="rotate(-24 16 16)"/></svg>',
+  gabel: '<svg viewBox="0 0 32 32"><path d="M6 6l7 8-3 2 6 5"/><path d="M16 21l-4 6M16 21l10 3M16 21l5-9 6-3"/></svg>',
+  sprung: '<svg viewBox="0 0 32 32"><path d="M4 24l7-8-1 5 8-9-1 5 9-8"/><path d="M21 6h6v6"/></svg>',
+  gewitter: '<svg viewBox="0 0 32 32"><path d="M8 17a5 5 0 0 1 1-9.9 7 7 0 0 1 13.4 1.3A4.4 4.4 0 0 1 23 17z"/><path d="M17 17l-4 6h5l-3 6"/></svg>',
 };
+const START = { q: 'kette', e: 'glut', f: 'schlund' };
 // Anzeige für den Kampf: Waffenleiste unten (Taste, Name, Nachladen), Hinweis zur gewählten Waffe, Ladebalken unter dem Fadenkreuz.
 export class Kampfanzeige {
   constructor() {
@@ -42,7 +47,8 @@ export class Kampfanzeige {
     for (const [k, taste, gross] of [['q', 'Q', false], ['e', 'E', false], ['f', 'F', true]]) {
       const c = document.createElement('div');
       c.className = 'kreis' + (gross ? ' gross' : '');
-      c.innerHTML = (gross ? '<span class="titel"></span><i class="fuell"></i>' : '') + ZEICHEN[k] + '<i class="abkl"></i><span class="sek"></span><kbd>' + taste + '</kbd>';
+      c.innerHTML = (gross ? '<span class="titel"></span><i class="fuell"></i>' : '') + ZEICHEN[START[k]] + '<i class="abkl"></i><span class="sek"></span><kbd>' + taste + '</kbd>';
+      c.dataset.zeichen = START[k];
       this.faehig.appendChild(c);
       this.kreise[k] = c;
     }
@@ -83,8 +89,8 @@ export class Kampfanzeige {
   }
 
   bild(stand, zielt) {
-    if (stand.wahl !== this.wahl || stand.klasse !== this.klasse) {
-      this.wahl = stand.wahl; this.klasse = stand.klasse;
+    if (stand.wahl !== this.wahl || stand.klasse !== this.klasse || stand.element !== this.element) {
+      this.wahl = stand.wahl; this.klasse = stand.klasse; this.element = stand.element;
       this.felder.forEach((f, i) => { f.hidden = i >= stand.waffen.length; });
       stand.waffen.forEach((w, i) => { this.felder[i].querySelector('span').textContent = w.titel; this.felder[i].classList.toggle('an', i === stand.wahl); });
       this.platz = null;
@@ -101,6 +107,9 @@ export class Kampfanzeige {
     this.faehig.classList.toggle('an', !!stand.faehig);
     if (stand.faehig) for (const f of stand.faehig) {
       const c = this.kreise[f.k];
+      // Element gewechselt: anderes Zeichen, Ulti-Kreis in der Kante des Elements
+      if (f.zeichen && c.dataset.zeichen !== f.zeichen && ZEICHEN[f.zeichen]) { c.querySelector('svg').outerHTML = ZEICHEN[f.zeichen]; c.dataset.zeichen = f.zeichen; }
+      if (f.farbe && c.dataset.farbe !== f.farbe) { c.style.setProperty('--f', f.farbe); c.dataset.farbe = f.farbe; }
       const bereit = f.ulti ? f.ladung >= 1 : f.rest <= 0;
       if (f.ulti) {
         c.style.setProperty('--l', f.ladung.toFixed(3));

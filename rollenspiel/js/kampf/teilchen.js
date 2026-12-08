@@ -1,7 +1,19 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.13';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.14';
+
+// Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
+function puffer(g, name, daten, n, mindest) {
+  const idx = name === 'index';
+  let a = idx ? g.index : g.getAttribute(name);
+  if (!a || a.array.length < daten.length) {
+    const cap = Math.max(mindest, Math.ceil(daten.length * 1.5));
+    a = new T.BufferAttribute(idx ? new Uint32Array(cap) : new Float32Array(cap), n); a.setUsage(T.DynamicDrawUsage);
+    if (idx) g.setIndex(a); else g.setAttribute(name, a);
+  }
+  a.array.set(daten); a.needsUpdate = true;
+}
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, dot, atan, select } = T.TSL;
 
@@ -31,6 +43,10 @@ function instanzEbene(n) {
 export const FUNKEN_DECK = uniform(0);
 // Farbe der Glut, die Rauchballen von unten anleuchtet (Schwarzes Feuer: dunkles Karmesin)
 export const BALLEN_GLUT = uniform(new T.Color(0.38, 0.03, 0.025));
+// Brandfleck je Element: heiße und weißglühende Stufe der Glut, Untergrund (Ruß innen, versengter Rand, Ascheflocken)
+const LINF = (r, g, b) => uniform(new T.Color().setRGB(r, g, b));
+export const FLECK_HEISS = LINF(1.0, 0.3, 0.06), FLECK_WEISS = LINF(1.0, 0.66, 0.34);
+export const FLECK_RUSS = LINF(0.011, 0.009, 0.008), FLECK_RAND = LINF(0.085, 0.055, 0.032), FLECK_ASCHE = LINF(0.3, 0.29, 0.27);
 export class Funken {
   constructor(szene, n = 900) {
     this.n = n; this.liste = [];
@@ -180,16 +196,16 @@ export class Flecken {
         const a = clamp(form.mul(1.25), 0, 1).mul(U.deck).mul(mix(0.75, 1.0, n2));
         // Ruß in der Mitte, versengter brauner Rand, helle Ascheflocken
         const aussen = smoothstep(0.35, 0.92, rr);
-        const ruß = mix(vec3(0.011, 0.009, 0.008), vec3(0.085, 0.055, 0.032), clamp(aussen.mul(0.8).add(n2.mul(0.25)), 0, 1));
+        const ruß = mix(vec3(FLECK_RUSS), vec3(FLECK_RAND), clamp(aussen.mul(0.8).add(n2.mul(0.25)), 0, 1));
         const flocke = smoothstep(0.74, 0.9, texture3D(TEX, vec3(p.mul(3.1).add(U.saat), 0.7)).b).mul(float(1).sub(aussen)).mul(0.55);
-        const grund = mix(ruß, vec3(0.3, 0.29, 0.27), flocke);
+        const grund = mix(ruß, vec3(FLECK_ASCHE), flocke);
         // Glut in feinen Rissen (zwei Maßstäbe), flackert und kühlt vom Rand her ab
         const v1 = texture3D(TEX, vec3(p.mul(1.25).add(U.saat), 0.55)).r, v2 = texture3D(TEX, vec3(p.mul(2.7).add(U.saat.mul(1.3)), 0.15)).g;
         const riss = max(pow(float(1).sub(abs(v1.sub(0.5)).mul(2)), 14.0), pow(float(1).sub(abs(v2.sub(0.5)).mul(2)), 20.0).mul(0.7));
         const fl = texture3D(TEX, vec3(p.mul(1.6).add(U.saat), U.zeit.mul(0.15))).a;
         const hitze = riss.mul(U.glut).mul(form).mul(float(0.55).add(fl.mul(0.9))).mul(float(1).sub(aussen.mul(0.55))).add(band.mul(U.ring).mul(U.glut).mul(0.35));
         // Farbe nach Temperatur: kühl karmesin, heiß rotorange, ganz heiß gelblich
-        const hc = mix(mix(vec3(U.farbeG), vec3(1.0, 0.3, 0.06), smoothstep(0.6, 1.6, hitze)), vec3(1.0, 0.66, 0.34), smoothstep(1.9, 3.0, hitze));
+        const hc = mix(mix(vec3(U.farbeG), vec3(FLECK_HEISS), smoothstep(0.6, 1.6, hitze)), vec3(FLECK_WEISS), smoothstep(1.9, 3.0, hitze));
         const g = hc.mul(hitze).mul(3.2);
         return vec4(grund.mul(a).add(g), a);
       })();
@@ -233,12 +249,12 @@ export class Blitze {
     kernM.toneMapped = false; kernM.blending = T.AdditiveBlending; kernM.side = T.DoubleSide;
     const huelleM = vormult(new T.MeshBasicNodeMaterial({ fog: false })); huelleM.side = T.DoubleSide;
     const q = attribute('quer', 'float'), st = attribute('staerke', 'float');
-    this.U = { kern: uniform(new T.Color(6, 8, 7)), huelle: uniform(new T.Color('#16c98a')), hell: uniform(1) };
+    this.U = { kern: uniform(new T.Color(6, 8, 7)), huelle: uniform(new T.Color('#16c98a')), hell: uniform(1), mitte: uniform(new T.Color(1, 1, 1)) };   // mitte: Hüllen-Mitte (je Element)
     kernM.colorNode = Fn(() => { const k = pow(clamp(float(1).sub(abs(q)), 0, 1), 3.5).mul(st); return vec4(vec3(this.U.kern).mul(k), k); })();
     huelleM.colorNode = Fn(() => {
       const x = abs(q); const k = exp(x.mul(x).mul(-5.0)).mul(st);
       const a = k.mul(0.85);
-      const c = mix(vec3(this.U.huelle), vec3(1), exp(x.mul(x).mul(-60.0)).mul(0.8));
+      const c = mix(vec3(this.U.huelle), vec3(this.U.mitte), exp(x.mul(x).mul(-60.0)).mul(0.8));
       return vec4(c.mul(a).mul(1.25), a);
     })();
     this.kernM = kernM; this.huelleM = huelleM;
@@ -322,10 +338,8 @@ export class Blitze {
     }
     const setze = (m, P_, Q_, S_, I_) => {
       const g = m.geometry;
-      g.setAttribute('position', new T.Float32BufferAttribute(P_, 3));
-      g.setAttribute('quer', new T.Float32BufferAttribute(Q_, 1));
-      g.setAttribute('staerke', new T.Float32BufferAttribute(S_, 1));
-      g.setIndex(I_);
+      puffer(g, 'position', P_, 3, 900); puffer(g, 'quer', Q_, 1, 300); puffer(g, 'staerke', S_, 1, 300); puffer(g, 'index', I_, 1, 840);
+      g.setDrawRange(0, I_.length);
     };
     setze(f.kern, P, Q, S, I); setze(f.huelle, PH, QH, SH, IH);
   }
@@ -478,8 +492,8 @@ export class Schweif {
       if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
     const g = this.mesh.geometry;
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('alter', new T.Float32BufferAttribute(alt, 1));
-    g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+    puffer(g, 'position', pos, 3, 600); puffer(g, 'alter', alt, 1, 200); puffer(g, 'uv', uvs, 2, 400); puffer(g, 'index', idx, 1, 600);
+    g.setDrawRange(0, idx.length);
     this.mesh.visible = true;
   }
   leeren() { this.proben = []; this.mesh.visible = false; }
