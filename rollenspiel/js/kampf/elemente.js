@@ -1,0 +1,97 @@
+// Element-Blätter: alles, was ein Element ausmacht, an einer Stelle. Zauber, Schwünge und Ultis lesen nur diese Werte,
+// nie feste Farben. Ein neues Element = ein neuer Eintrag hier, ohne den Code der Zauber anzufassen.
+// Farben als Hex (sRGB) oder [r, g, b] in linearem Licht (Werte über 1 leuchten im Bloom).
+export const ELEMENTE = {
+  schwarzfeuer: {
+    name: 'Schwarzes Feuer',
+    // Volumen-Feuer: Temperatur kühl → heiß (Glut, Körper, heiß, Kern)
+    palette: ['#000000', '#1c0304', '#8c0f0c', '#f04a1e'],
+    paletteKoerper: ['#000000', '#240405', '#a81410', '#ff5a26'], // Flammen an Körpern, Wand, Ring
+    paletteMarke: ['#2a0306', '#c4161e', '#ff7a2a', '#ffe7c0'],   // kleine Kerben/Marken an Gegnern
+    rauch: '#050304', rauchTief: '#030203',                        // Rauch im Volumen-Feuer (normal / große Explosion)
+    rauchT: [0.01, 0.008, 0.009],                                  // Rauch-Teilchen (Ballen)
+    rauchGlut: [0.38, 0.03, 0.025],                                // Glimmen im Rauch
+    funken: [5.5, 0.55, 0.42], glut: [3.6, 0.2, 0.16], funkenB: 0.026, ausbruchFunken: [6, 1.2, 0.6],
+    leuchtspur: [6, 0.8, 0.5],                                     // Geschoss-Spur (Muskete, Pistole)
+    linie: [4.0, 0.25, 0.2],                                       // Ziellinien im Einfrieren
+    licht: '#d2361e', lichtHell: '#e04a2a', lichtFunke: '#ff6a2a', lichtBlitz: '#e0402a', lichtBlitzMitte: '#ff6a3a', lichtGrund: '#ff8a3a',
+    kante: '#c21a2a', kanteHell: '#ff4030',                         // Kante an Gegnern/Held, harter Treffer
+    puppeGlut: '#ff7a2a',
+    fleck: '#a3121f', fleckRing: '#c21a2a',                         // Glut im Brandfleck / Ring
+    fleckHeiss: [1.0, 0.3, 0.06], fleckWeiss: [1.0, 0.66, 0.34],    // heißeste Stufen der Brandfleck-Glut
+    fleckRuss: [0.011, 0.009, 0.008], fleckRand: [0.085, 0.055, 0.032], fleckAsche: [0.3, 0.29, 0.27], // Untergrund: Ruß, versengter Rand, Asche
+    schweif: '#b3182a', bildrand: '#3a0208',                        // Waffen-Schweif, Bildrand-Puls
+    blitzKern: [4, 0.55, 0.32], blitzHuelle: '#5a060c', blitzMitte: '#ffffff',
+    koerperGlut: [1.0, 0.22, 0.05], verkohlen: 0.82,                // Glutsprenkel und Verkohlen an getroffenen Körpern
+    einfrieren: {
+      akzent: '#c21a2a', weite: [0.87, 0.963],                      // diese Farbe bleibt im Einfrieren farbig, Rest wird grau
+      blass: { nacht: '#59626c', tag: '#d9dee3' },                  // Himmel/Nebel im Einfrieren
+      heldLicht: '#c21a2a', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 0.8, ersatz: {} },                                // Tonhöhe; ersatz: { feuer: 'frost' } tauscht Töne je Element
+    art: 'feuer',                                                   // Effekt-Art für gemeinsame Teile (Ulti-Auftakt, Kranz im Einfrieren)
+    // Mechanik: Zustand am Gegner und je Taste eine Form mit Zahlen. Spiel liest die Zahlen von hier (waffen.js).
+    // Schaden 08.12. gesenkt (ein Feuerball tötete sofort; Kämpfer 70 Leben, Hauptmann 190)
+    zustand: { art: 'brand', tick: 0.5, schaden: 3, dauer: [2.4, 3.6] },
+    zauber: {
+      kurz: { form: 'geschoss', tempo: 36, schaden: 12, flaeche: { r: 1.2, schaden: 6 }, abkling: 0.32 },
+      lang: { form: 'feuerball', tempo: 26, schaden: [16, 40], flaeche: { r: [2, 4], schaden: [10, 30] }, brand: [2.4, 3.6] },
+      q: { form: 'kette', schaden: 22, faktor: 0.8, ziele: 4, sprung: 5.5, weite: 32, abkling: 6 },
+      e: { form: 'ring', r: 4.5, schaden: 26, abfall: 0.4, abkling: 9 },
+      f: { form: 'schlund', weite: 32, r: 7, zug: 2.2, tick: 12, ausbruch: 75 },
+    },
+  },
+  // Dunkle Blitze: trifft sofort, springt, lädt Gegner auf und betäubt (Plan: Claude Doc „Element Dunkle Blitze: Plan“, abgenommen 08.12.)
+  dunkelblitz: {
+    name: 'Dunkle Blitze',
+    palette: ['#000000', '#08020f', '#2a0a66', '#8a50ff'],          // Plasma bei Einschlägen
+    paletteKoerper: ['#000000', '#0a0216', '#3a1090', '#9a64ff'],
+    paletteMarke: ['#0a0216', '#5a1ec4', '#a070ff', '#f0e6ff'],
+    rauch: '#04020a', rauchTief: '#030108',
+    rauchT: [0.008, 0.006, 0.012],
+    rauchGlut: [0.16, 0.04, 0.42],
+    funken: [2.8, 1.5, 6.5], glut: [1.6, 0.45, 4.2], funkenB: 0.02, ausbruchFunken: [3, 1.8, 6.5],
+    leuchtspur: [3, 1.6, 6.5],
+    linie: [2.2, 0.7, 4.5],
+    licht: '#7a2cff', lichtHell: '#a070ff', lichtFunke: '#a070ff', lichtBlitz: '#8a4cff', lichtBlitzMitte: '#b48cff', lichtGrund: '#9a6cff',
+    kante: '#7a2cff', kanteHell: '#b484ff',
+    puppeGlut: '#a070ff',
+    fleck: '#5a1ec4', fleckRing: '#7a2cff',
+    fleckHeiss: [0.55, 0.3, 1.0], fleckWeiss: [0.85, 0.78, 1.0],
+    fleckRuss: [0.008, 0.007, 0.012], fleckRand: [0.05, 0.04, 0.065], fleckAsche: [0.24, 0.23, 0.27],
+    schweif: '#5a20c0', bildrand: '#14042e',
+    blitzKern: [2.2, 0.8, 5.6], blitzHuelle: '#1a0630', blitzMitte: '#9a6cff',
+    koerperGlut: [0.55, 0.25, 1.0], verkohlen: 0.35,
+    einfrieren: {
+      akzent: '#7a2cff', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#7a2cff', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 1.0, ersatz: { feuer: 'knistern' } },
+    art: 'blitz',
+    // Schaden 08.12. gesenkt wie beim Feuer (etwa 0,6×)
+    zustand: { art: 'ladung', max: 3, halten: 4, ueberladung: { schaden: 15, betaeubung: 1.2, boss: 0.5, sprung: 4, schutz: 3 } },
+    zauber: {
+      kurz: { form: 'sofort', schaden: 10, weite: 26, abkling: 0.32, sprung: { n: 1, weite: 3, faktor: 0.5 } },
+      lang: { form: 'kugelblitz', tempo: 9, weite: 24, zapp: { r: 2.2, alle: 0.25, schaden: 4 }, ende: { r: [1.5, 3], schaden: [12, 36] } },
+      q: { form: 'gabel', schaden: 18, faktor: 0.75, stufen: 3, gabel: 2, sprung: 6, weite: 32, abkling: 7 },
+      e: { form: 'sprung', weite: 10, schaden: 12, ende: { r: 2.5, schaden: 16, betaeubung: 0.6 }, abkling: 8 },
+      r: { form: 'dauerstrahl', dauer: 2, dps: 18, sprung: { n: 2, weite: 5 } },
+      f: { form: 'gewitter', weite: 32, r: 7, dauer: 3, alle: 0.25, schaden: 18, betaeubung: 0.4, ende: { schaden: 35, betaeubung: 2 } },
+    },
+  },
+};
+
+// ---------- Spiel: gerade aktives Element ----------
+// Zum Testen in der Pause umschaltbar (später bei der Heldenerschaffung gewürfelt). trefferRGB: Aufleuchten getroffener
+// Körper in der Kante des Elements (linear, hellster Kanal 0,7), damit Gegner, Puppen und Mitspieler es nicht fest eintragen.
+export const AKTIV = { id: 'schwarzfeuer', E: ELEMENTE.schwarzfeuer, trefferRGB: [0.7, 0.1, 0.12] };
+const linear = h => { const n = parseInt(h.slice(1), 16), k = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return [k(n >> 16 & 255), k(n >> 8 & 255), k(n & 255)]; };
+export function elementAktiv(id) {
+  if (!ELEMENTE[id]) id = 'schwarzfeuer';
+  AKTIV.id = id; AKTIV.E = ELEMENTE[id];
+  const c = linear(AKTIV.E.kante), m = Math.max(...c, 1e-3);
+  AKTIV.trefferRGB = c.map(x => 0.7 * Math.max(x / m, 0.13));
+  return AKTIV.E;
+}
+elementAktiv('schwarzfeuer');

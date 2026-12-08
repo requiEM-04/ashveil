@@ -3,8 +3,8 @@
 import * as T from 'drei';
 
 export const STUFEN = {
-  leicht: { pixel: 0.85, schatten: 1024, kanten: false },
-  mittel: { pixel: 1.25, schatten: 2048, kanten: true },
+  leicht: { pixel: 0.75, schatten: 1024, kanten: false },
+  mittel: { pixel: 1, schatten: 2048, kanten: true },
   hoch: { pixel: 2, schatten: 4096, kanten: true },
 };
 const SCHLUESSEL = 'ashveil.grafik';

@@ -1,10 +1,10 @@
 // Nachbild (Schwarzes Feuer): Leuchten (Bloom) für Glut und Funken, Hitzeflimmern über Feuer und Feuerball,
-// Frost beim Einfrieren der Ulti (Welt fahl und kühl, nur Karmesin und Glut behalten Farbe), heller Blitz über zwei Bilder
+// Frost beim Einfrieren der Ulti (Welt fahl und kühl, nur die Akzentfarbe des Elements behält Farbe), heller Blitz über zwei Bilder
 // und Farbsäume beim Entladen, leichte Vignette. Werte aus dem Regie-Blatt des Effekte-Threads.
 // Auf „leicht“ ohne Nachbearbeitung: dann nur Frost als Farbfilter auf dem Bild (kein Leuchten, kein Flimmern).
 import * as T from 'drei';
 import { bloom } from '../../../vendor/gpu/bloom.js?v=r187';
-import { rauschTextur } from './feuer.js?v=n0.13';
+import { rauschTextur } from './feuer.js?v=n0.14';
 
 const TSL = T.TSL;
 const _p = new T.Vector3();
@@ -13,7 +13,8 @@ export class Nachbild {
   constructor(grafik) {
     this.g = grafik;
     this.frost = 0; this.blitzW = 0; this.wuchtW = 0; this.uhr = 0;
-    this.U = { FROST: TSL.uniform(0), BLITZ: TSL.uniform(0), WUCHT: TSL.uniform(0), NZ: TSL.uniform(0), ASP: TSL.uniform(16 / 9) };
+    this.U = { FROST: TSL.uniform(0), BLITZ: TSL.uniform(0), WUCHT: TSL.uniform(0), NZ: TSL.uniform(0), ASP: TSL.uniform(16 / 9),
+      AKZENT: TSL.uniform(new T.Color('#c21a2a')), AKZENT_W: TSL.uniform(new T.Vector2(0.87, 0.963)) };
     this.HITZE = [0, 1, 2, 3].map(() => TSL.uniform(new T.Vector4(0, 0, 0, 0)));
     this.quellen = this.HITZE.map(() => ({ p: new T.Vector3(), r: 0, st: 0 }));
     this.pipeline = null;
@@ -23,7 +24,7 @@ export class Nachbild {
   // Pipeline erst bauen, wenn sie gebraucht wird (nicht auf „leicht“)
   bauen() {
     if (this.pipeline) return;
-    const { FROST, BLITZ, WUCHT, NZ, ASP } = this.U, HITZE = this.HITZE, TEX = rauschTextur();
+    const { FROST, BLITZ, WUCHT, NZ, ASP, AKZENT, AKZENT_W } = this.U, HITZE = this.HITZE, TEX = rauschTextur();
     const pipeline = new T.RenderPipeline(this.g.r);
     const szenePass = TSL.pass(this.g.szene, this.g.kamera);
     const bild = szenePass.getTextureNode('output');
@@ -43,9 +44,10 @@ export class Nachbild {
     this.glanz = bloom(verzerrt, 0.42, 0.3, 0.8);
     pipeline.outputNode = TSL.Fn(() => {
       const c = verzerrt.rgb.add(this.glanz.rgb).toVar();
-      // Frost: Welt wird grau und kühl, nur Karmesin und Glut behalten Farbe
+      // Frost: Welt wird grau und kühl, nur Farben nahe am Akzent des Elements behalten Farbe (Winkel zwischen den Farben)
       const lum = TSL.dot(c, TSL.vec3(0.2126, 0.7152, 0.0722));
-      const rot = TSL.smoothstep(0.42, 0.22, TSL.max(c.g, c.b).div(TSL.max(c.r, 1e-3))).mul(TSL.smoothstep(0.01, 0.06, c.r));
+      const naehe = TSL.dot(TSL.normalize(TSL.max(c, TSL.vec3(1e-4))), TSL.normalize(TSL.vec3(AKZENT)));
+      const rot = TSL.smoothstep(AKZENT_W.x, AKZENT_W.y, naehe).mul(TSL.smoothstep(0.01, 0.06, TSL.max(c.r, TSL.max(c.g, c.b))));
       const grau = TSL.mix(TSL.vec3(lum).mul(TSL.vec3(0.82, 0.9, 1.05)), c, rot);
       const k0 = TSL.mix(c, grau.mul(1.08), FROST);
       const k = TSL.mix(k0, TSL.vec3(lum.mul(2.2).add(0.35)).mul(TSL.vec3(1.0, 0.9, 0.88)), BLITZ.mul(0.85));
@@ -61,6 +63,9 @@ export class Nachbild {
     if (this.an) this.bauen();
     this.g.canvas.style.filter = '';
   }
+
+  // Element: diese Farbe bleibt im Einfrieren farbig (einfrieren.akzent, weite = Winkel-Fenster als Kosinus)
+  akzent(farbe, weite = [0.87, 0.963]) { this.U.AKZENT.value.set(farbe); this.U.AKZENT_W.value.set(weite[0], weite[1]); }
 
   // Ereignisse
   blitz(st = 1) { this.blitzW = Math.max(this.blitzW, st); }

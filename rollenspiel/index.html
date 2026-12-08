@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.13">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.13">
+  <link rel="stylesheet" href="stil.css?v=n0.14">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.14">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -69,6 +69,14 @@
       </div>
       <p class="spaeter">Anführer, Berserker, Schurke, Heiler, Hexer kommen später.</p>
     </div>
+    <div id="elemente">
+      <span class="titel">Element</span>
+      <div class="reihe">
+        <button data-element="schwarzfeuer" style="--k:#c21a2a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/><path d="M16 29c-2.4 0-4-1.6-4-3.8 0-2.6 2.4-3.8 2.6-6.4 2.6 1.6 5.4 3.6 5.4 6.4 0 2.2-1.6 3.8-4 3.8z"/></svg><b>Schwarzes Feuer</b><small>Brand, Fläche</small></button>
+        <button data-element="dunkelblitz" style="--k:#7a2cff"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3L8 18h7l-3 11 12-16h-7z"/></svg><b>Dunkle Blitze</b><small>Ladung, Betäubung</small></button>
+      </div>
+      <p class="spaeter">Zum Testen. Später wird das Element bei der Heldenerschaffung gewürfelt.</p>
+    </div>
     <div class="zeile zeit">
       <span>Tageszeit <small id="uhrzeit"></small></span>
       <div class="wahl" id="tageszeit">
@@ -112,6 +120,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.13"></script>
+  <script type="module" src="js/einstieg.js?v=n0.14"></script>
 </body>
 </html>

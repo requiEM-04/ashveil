@@ -3,8 +3,9 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.13';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.14';
 import * as klang from '../../../js/klang.js?v=2.13.1';
+import { AKTIV } from './elemente.js?v=n0.14';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -100,7 +101,7 @@ export class Gegner {
   }
   wecken(g, p, blick) {
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
-    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false;
+    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0;
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p);
@@ -134,7 +135,8 @@ export class Gegner {
     if (this.phase === 'ruhe') this.phase = 'kampf';
     if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
     const schwer = wucht >= 0.85 || n >= 30;
-    if (schwer && !(g.w.standhaft && n < 45)) {
+    if (g.zustand === 'betaeubt') { /* betäubt: zuckt weiter, kein Taumeln */ }
+    else if (schwer && !(g.w.standhaft && n < 45)) {
       this.abbrechen(g);
       g.held.spiele('Treffer_Schwer', { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
       g.zustand = 'taumeln'; g.t = 0.8;
@@ -144,6 +146,13 @@ export class Gegner {
       g.zustand = 'taumeln'; g.t = 0.38;
     }
     return { xp: echt };
+  }
+  // Betäubung (Dunkle Blitze): steht und zuckt, greift nicht an; der Hauptmann nur halb so lang (Element-Blatt boss)
+  betaeuben(g, s, boss = 0.5) {
+    if (g.tot || s <= 0) return;
+    if (g.w.standhaft) s *= boss;
+    this.abbrechen(g);
+    g.betaeubt = Math.max(g.betaeubt || 0, s); g.zustand = 'betaeubt'; g.zuck = 0;
   }
   abbrechen(g) {
     if (g.zustand === 'angriff') { g.held.einmalStop(); g.angriff = null; g.schweif.an = false; }
@@ -198,7 +207,17 @@ export class Gegner {
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
     let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = 7;
-    if (g.zustand === 'taumeln') {
+    if (g.zustand === 'betaeubt') {
+      // zuckt in kurzen Stößen (Treffer_Leicht, schnell), Blick steht
+      g.betaeubt -= dt; dreh = 0;
+      g.zuck = (g.zuck || 0) - dt;
+      if (dt > 0 && g.zuck <= 0) {
+        g.zuck = 0.06 + Math.random() * 0.09;
+        if (Math.random() < 0.5) g.held.spiele('Treffer_Leicht', { von: Math.random() * 0.06, voll: true, ein: 0.02, aus: 0.15, tempo: 1.7 });
+      }
+      g.leuchten = Math.max(g.leuchten, 0.5 + 0.2 * Math.sin(this.phaseT * 40));
+      if (g.betaeubt <= 0) { g.betaeubt = 0; g.zustand = 'jagen'; }
+    } else if (g.zustand === 'taumeln') {
       g.t -= dt;
       if (g.t <= 0) g.zustand = 'jagen';
       dreh = 2;
@@ -333,7 +352,8 @@ export class Gegner {
       // Aufleuchten bei Treffern
       g.leuchten = Math.max(0, g.leuchten - dt * 5);
       const l = g.leuchten * g.leuchten;
-      for (const m of g.mats) m.emissive.setRGB(l * 0.7, l * 0.09, l * 0.12);   // Schwarzes Feuer: Karmesin-Kante beim Treffer
+      const [er, eg, eb] = AKTIV.trefferRGB;
+      for (const m of g.mats) m.emissive.setRGB(l * er, l * eg, l * eb);   // Kante des Elements beim Treffer
       // Lebensleiste über dem Kopf
       g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
       g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));

@@ -37,4 +37,6 @@ export class Ziele {
   // Zug (Sog): Verschiebung in m für dieses Bild, nur bei beweglichen Zielen
   zug(z, v) { z.gruppe.zug?.(z, v); }
   schaden(z, n, info) { return z.gruppe.schaden?.(z, n, info) ?? null; }
+  // Betäubung (Dunkle Blitze): nur Gegner, die sich bewegen
+  betaeuben(z, s, boss) { z.gruppe.betaeuben?.(z, s, boss); }
 }

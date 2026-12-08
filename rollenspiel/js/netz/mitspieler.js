@@ -3,7 +3,8 @@
 // Lage kommt 20-mal pro Sekunde über das Netz und wird 0,1 s versetzt weich gezeigt. Clips und Effekte kommen als Ereignisse.
 // Treffer auf ihn rechnet hier niemand aus: Der Schaden geht an seinen Browser, dort zieht er ihn selbst ab.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.13';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.14';
+import { AKTIV } from '../kampf/elemente.js?v=n0.14';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -146,7 +147,8 @@ export class Mitspieler {
     // Aufleuchten bei eigenen Treffern
     this.leuchten = Math.max(0, this.leuchten - dt * 5);
     const l = this.leuchten * this.leuchten;
-    for (const m of this.mats) m.emissive.setRGB(l * 0.7, l * 0.09, l * 0.12);   // Schwarzes Feuer: Karmesin-Kante beim Treffer
+    const [er, eg, eb] = AKTIV.trefferRGB;
+    for (const m of this.mats) m.emissive.setRGB(l * er, l * eg, l * eb);   // Kante des Elements beim Treffer
     // Name und Leben über dem Kopf
     const anteil = Math.max(0, Math.min(1, this.leben / this.max));
     this.nach += (anteil - this.nach) * Math.min(1, dt * (this.nach > anteil ? 2.2 : 20));

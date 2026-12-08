@@ -8,7 +8,8 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
 const EFFEKTE = ['blitz', 'funken', 'ring', 'hiebBogen', 'strahl', 'kegel', 'flamme', 'rauch', 'splitter'];
 const GEZEICHNET = ['flamme', 'scheibe', 'rauch', 'ring', 'blitz', 'schlund'];
-const ZAUBERBILD = ['handFeuer', 'geschoss', 'einschlag', 'kette', 'glutring', 'ulti', 'treffer', 'bodenStoss'];
+const ZAUBERBILD = ['handFeuer', 'geschoss', 'einschlag', 'kette', 'glutring', 'ulti', 'treffer', 'bodenStoss',
+  'blitz', 'figur', 'funke', 'blitzTreffer', 'ueberladung', 'betaeubt', 'ladung', 'kugelblitz', 'kugelEnde', 'gabelAst', 'sprungLaden', 'sprung', 'sprungEntladung', 'blitzEinschlag'];
 
 // Werte für die Leitung: Vektoren als {v:[x,y,z]}, folgen-Funktionen als {f:id}, Funktionen sonst weg
 function packen(x, folge) {
