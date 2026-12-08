@@ -3,7 +3,8 @@
 import * as T from 'drei';
 import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.15b';
 import { physikStart, Kapsel } from './physik.js?v=n0.15b';
-import { gelaendeBauen, START, START_BLICK } from './testgelaende.js?v=n0.15b';
+import * as testKarte from './testgelaende.js?v=n0.15b';
+import * as lichtung from './lichtung.js?v=n0.15b';
 import { Eingabe } from './eingabe.js?v=n0.15b';
 import { Verfolger } from './kamera.js?v=n0.15b';
 import { Held } from './held.js?v=n0.15b';
@@ -61,7 +62,11 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz } = gelaendeBauen(grafik.szene, welt);
+  // Karte: die Lichtung im Wald; das graue Testgelände mit Parkour unter ?karte=test
+  const KARTE = new URLSearchParams(location.search).get('karte') === 'test' ? testKarte : lichtung;
+  const { START, START_BLICK } = KARTE;
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [] } = KARTE.gelaendeBauen(grafik.szene, welt);
+  if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick] of puppenPlaetze) puppen.setzen(x, z, blick);
 
@@ -79,7 +84,7 @@ async function start() {
   kam.gier = START_BLICK;
   const pruef = new Pruefstand($('#messwerte'));
   const staub = new Staub(grafik.szene);
-  const lauf = new Parkour(parkour, $('#parkour'));
+  const lauf = parkour ? new Parkour(parkour, $('#parkour')) : null;
   fortschritt(0.6, 'Waffen …');
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
   // Tag und Nacht (Pause: Tag, Nacht, Wechsel an/aus). Nachts leuchten die Effekte additiv.
@@ -124,6 +129,7 @@ async function start() {
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
   gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
+    if (zustand.schutz > 0 || zustand.tot) return;   // Schutz nach der Wiederkehr
     schaden = waffen.fk.abfangen(schaden);   // Schildwall, Unbeugsam, Schutzwort
     zustand.schaden(schaden);
     const brust = steuerung.fuss.clone(); brust.y += 1.35;
@@ -138,6 +144,28 @@ async function start() {
   const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
   netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
+  // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg vom Mitspieler)
+  const SCHUTZ = 3;
+  let letzterPunkt = -1, schutzT = 0;
+  const wiederkehrPunkt = () => {
+    const mp = mitspieler.p;
+    let wahl = spawns.map((s, i) => ({ s, i, w: Math.random() + (mp ? Math.min(1, s.p.distanceTo(mp) / 40) : 0) })).filter(x => x.i !== letzterPunkt || spawns.length === 1);
+    wahl.sort((a, b) => b.w - a.w);
+    const { s, i } = wahl[0];
+    letzterPunkt = i;
+    steuerung.zurueck(s.p, s.blick); kam.gier = s.blick - Math.PI; kam.nick = -0.18;
+  };
+  // Schutz sichtbar machen: Ring am Boden und Hinweis, der Held flackert leicht
+  const schutzZeigen = () => {
+    schutzT = 0;
+    effekte.ring(steuerung.fuss.clone().setY(steuerung.fuss.y + 0.05), waffen.E.kante, 1.6, 0.8);
+    anzeige.meldung({ text: 'Zurück', unter: SCHUTZ + ' s geschützt' });
+  };
+  const schutzBild = dt => {
+    schutzT += dt;
+    held.huelle.visible = zustand.schutz <= 0.05 || Math.sin(schutzT * 28) > -0.6;
+    if (zustand.schutz <= dt) held.huelle.visible = true;
+  };
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
   if (new URLSearchParams(location.search).has('ohnefang')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler };
 
@@ -260,9 +288,9 @@ async function start() {
       if (eingabe.neu('KeyT') && zuruckWarte > 0) anzeige.meldung({ text: 'Noch nicht', unter: 'Zurücksetzen wieder in ' + Math.ceil(zuruckWarte) + ' s' });
       else if (eingabe.neu('KeyT')) {
         zuruckWarte = 10;
-        const kp = lauf.zurueckPunkt();
+        const kp = lauf?.zurueckPunkt();
         if (kp) { steuerung.zurueck(kp.p, kp.blick); kam.gier = kp.blick - Math.PI; kam.nick = -0.18; }
-        else { steuerung.zurueck(START, START_BLICK + Math.PI); kam.gier = START_BLICK; kam.nick = -0.18; }
+        else wiederkehrPunkt();
       }
       if (eingabe.neu('F3')) pruef.umschalten();
     }
@@ -271,7 +299,8 @@ async function start() {
     const spielt = eingabe.gefangen && !zustand.tot && !waffen.fremdHalt;   // Ulti des Mitspielers: alle halten inne
     if (zustand.tot) {
       fallZeit += dt;
-      if (fallZeit > 3.5) { fallZeit = 0; zustand.zurueck(); held.einmalStop(); gegner.allesZurueck(); zumKampf(); }
+      // Tod: nach kurzer Zeit an einem zufälligen Wiederkehr-Punkt, 3 s Schutz
+      if (fallZeit > 2.5) { fallZeit = 0; zustand.zurueck(SCHUTZ); held.einmalStop(); gegner.allesZurueck(); wiederkehrPunkt(); schutzZeigen(); }
     }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);
@@ -283,7 +312,7 @@ async function start() {
     welt.step();
     steuerung.nachher();
     gegner.lesen(dtTreffer);
-    if (steuerung.fuss.y < -30) { steuerung.zurueck(START, START_BLICK + Math.PI); }
+    if (steuerung.fuss.y < -30) wiederkehrPunkt();
     // Harte Landung kostet Leben (ab etwa 6 m freiem Fall)
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 16) { const n = Math.round((steuerung.fallTempo - 16) * 5); zustand.schaden(n); zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.3), n, { eigen: true }); anzeige.schmerz(0.6); }
     zustand.bild(dt);
@@ -295,7 +324,8 @@ async function start() {
         effekte.blitz(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.1), '#ffe2a8', 2, 0.3);
       }
     }
-    lauf.bild(dt, steuerung.fuss);
+    lauf?.bild(dt, steuerung.fuss);
+    if (zustand.schutz > 0) schutzBild(dt);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
   };

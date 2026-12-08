@@ -26,10 +26,13 @@ export function festeSaeule(welt, mitte, halbeHoehe, radius) {
   return welt.createCollider(R.ColliderDesc.cylinder(halbeHoehe, radius).setTranslation(mitte.x, mitte.y, mitte.z));
 }
 // Festes Dreiecksnetz aus einer three.js-Geometrie (in Weltkoordinaten)
-export function festesNetz(welt, geo) {
+// glatt: innere Kanten ausgleichen (großes Gelände, sonst hakt die Kapsel an Dreieckskanten)
+export function festesNetz(welt, geo, glatt = false) {
   const pos = geo.attributes.position.array;
   const idx = geo.index ? geo.index.array : Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
-  return welt.createCollider(R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)));
+  const f = glatt && R.TriMeshFlags ? R.TriMeshFlags.FIX_INTERNAL_EDGES : undefined;
+  const d = f != null ? R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx), f) : R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx));
+  return welt.createCollider(d.setFriction(0.8));
 }
 
 // Kollisionsgruppen (oben Mitglied, unten Filter): Gegner halten Figuren auf und werden getroffen,
