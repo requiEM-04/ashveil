@@ -442,7 +442,10 @@ export class Held {
     const freqG = Math.max(0.55, tempo / clipTempo(g.gehen, CLIP_TEMPO.gehen)) / dG, freqL = Math.max(0.7, tempo / clipTempo(g.laufen, CLIP_TEMPO.laufen)) / dL;
     const freqS = Math.max(0.7, tempo / CLIP_TEMPO.rennen) / dS;
     let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
+    const phaseAlt = this.phase;
     this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;
+    // Fußaufsatz für den Schritt-Ton: die Phase läuft über 0 (links) oder 0,5 (rechts), nur am Boden und in Bewegung
+    this.tritt = amBoden && tempo > 0.6 && (phaseAlt < 0.5) !== (this.phase < 0.5);
     this.phaseR = (this.phaseR + dt * Math.max(0.5, tempo / CLIP_TEMPO.rueck) / dR * (amBoden ? 1 : 0.25)) % 1;
     this.standZeit = (this.standZeit + dt) % (g.stand.o?.getClip().duration || 1);
     const dLuft = g.luft.o?.getClip().duration || 1;

@@ -4,7 +4,8 @@
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
 import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.17';
-import * as klang from '../../../js/klang.js?v=2.13.1';
+import * as klang from '../../../js/klang.js?v=n0.17';
+import * as toene from './toene_datei.js?v=n0.17';
 import { AKTIV } from './elemente.js?v=n0.17';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -226,6 +227,7 @@ export class Gegner {
     const clip = g.held.hat(TOD[seite]) ? TOD[seite] : vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod';
     g.held.spiele(clip, { voll: true, halten: true, ein: 0.06 });
     g.wurzel = g.held.clips.get(clip)?.userData?.wurzel ? { clip, alt: null } : null;
+    toene.spiele('koerper_faellt', { p: g.p, nach: clip.startsWith('Tod_') ? 1.0 : 0.7 });   // Körper schlägt auf
     g.zeigen = 0.6;
   }
 
@@ -293,7 +295,7 @@ export class Gegner {
         const spitze = this.spitze(g);
         if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', 0.75 * w.groesse, 0.22); this.effekte.funken(spitze, '#ff6a4a', 5, 2, 0.3); }
       }
-      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; klang.daneben(); }
+      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; if (!toene.spiele('wusch', { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
       g.schweif.an = a.t > a.kontakt - 0.2 && a.t < a.kontakt + 0.08;
       if (!a.erledigt && a.t >= a.kontakt) {
         a.erledigt = true;
@@ -301,7 +303,6 @@ export class Gegner {
         if (!heldTot && vorn && d < w.reichweite + 0.25 && Math.abs(H.y - g.p.y) < 1.0) {
           this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2)),
             richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g });
-          klang.hieb({ waffe: 'schwert', krit: !!a.def.schwer });
         }
       }
       if (a.t >= a.ende) { g.angriff = null; g.schweif.an = false; g.zustand = 'erholen'; g.t = 0.45 + Math.random() * 0.4; }

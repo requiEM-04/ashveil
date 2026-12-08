@@ -10,6 +10,7 @@ import { Wald } from './wald.js?v=n0.17';
 
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Übungsplatz und Kampfplatz';
+export const BODEN_TON = 'erde';            // Schritte und Einschläge: Waldboden
 export const NACHT_HELL = 3.4;              // Waldboden ist dunkel: nachts mehr Mondlicht, sonst sieht man nichts
 export const START_BLICK = 0;              // Kamera schaut nach -Z
 
@@ -49,21 +50,41 @@ export function hoehe(x, z) {
 }
 
 // ---------- Materialien ----------
-function bodenMaterial() {
-  const { positionWorld, normalWorld, mix, color, smoothstep, mx_fractal_noise_float, vec3, float } = T.TSL;
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.96, metalness: 0 });
+// Waldboden: Laubstreu als Kachel (rollenspiel/texturen/, selbst gezeichnet, Werkzeug werkzeuge/waldboden_backen.mjs),
+// zwei Lagen in verschiedener Größe und Drehung gegen sichtbare Wiederholung; dazu Moosflecken und an steilen Stellen Fels.
+// Höhe der Blätter und Zweige als Bump (nicht auf „leicht“).
+const TEXTUREN = new URL('../texturen/', import.meta.url).href;
+function bodenMaterial(stufe) {
+  const { positionWorld, normalWorld, mix, color, smoothstep, mx_fractal_noise_float, vec2, vec3, float, texture, bumpMap } = T.TSL;
+  const lade = (name, farbe) => {
+    const t = new T.TextureLoader().load(TEXTUREN + name);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    if (farbe) t.colorSpace = T.SRGBColorSpace;
+    return t;
+  };
+  const laubT = lade('waldboden_farbe.jpg', true), hoeheT = lade('waldboden_hoehe.jpg', false);
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   const p = positionWorld.xz;
+  const KACHEL = 2.6;                                   // m je Kachel (Eichenblatt gut 10 cm)
+  const uv1 = p.div(KACHEL);
+  const uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(KACHEL * 1.73).add(0.37);
   const gross = mx_fractal_noise_float(vec3(p.mul(0.045), 0.3), 3, 2.0, 0.5);
+  const mittel = mx_fractal_noise_float(vec3(p.mul(0.16), 2.1), 2, 2.0, 0.5);
   const fein = mx_fractal_noise_float(vec3(p.mul(0.7), 1.7), 2, 2.0, 0.5);
   const steil = float(1).sub(normalWorld.y);
-  // Moos, nackte Erde, Nadelstreu; an steilen Stellen Fels
-  let c = mix(color('#1c2619'), color('#2a2118'), smoothstep(-0.15, 0.3, gross));
-  c = mix(c, color('#352a1d'), smoothstep(0.15, 0.55, fein).mul(0.45));
-  c = mix(c, color('#34342f'), smoothstep(0.1, 0.32, steil));
-  m.colorNode = c.mul(fein.mul(0.22).add(0.92));
-  m.roughnessNode = float(0.9).add(fein.mul(0.08));
+  const lage = smoothstep(-0.12, 0.12, mittel);
+  const laub = mix(texture(laubT, uv1).rgb, texture(laubT, uv2).rgb, lage);
+  // Laub mal dichter und heller, mal feucht und dunkel; Moosflecken; an steilen Stellen Fels
+  let c = laub.mul(mix(float(0.78), float(1.05), smoothstep(-0.3, 0.35, gross)));
+  const moos = smoothstep(0.08, 0.38, gross.negate()).mul(smoothstep(-0.2, 0.3, fein).mul(0.5).add(0.45));
+  c = mix(c, color('#1c2619').mul(fein.mul(0.3).add(0.9)), moos.mul(0.8));
+  c = mix(c, color('#34342f').mul(fein.mul(0.22).add(0.92)), smoothstep(0.1, 0.32, steil));
+  m.colorNode = c;
+  m.roughnessNode = float(0.9).add(fein.mul(0.06));
+  if (stufe !== 'leicht') m.normalNode = bumpMap(texture(hoeheT, uv1), float(0.03).mul(float(1).sub(moos.mul(0.6))));
   return m;
 }
+
 function rindeMaterial() {
   const { positionLocal, mix, color, smoothstep, mx_fractal_noise_float, vec3, atan } = T.TSL;
   const m = new T.MeshStandardNodeMaterial({ roughness: 0.93, metalness: 0 });
@@ -145,7 +166,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, hoehe(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
-  const boden = new T.Mesh(geo, bodenMaterial());
+  const boden = new T.Mesh(geo, bodenMaterial(stufe));
   boden.receiveShadow = true;
   gruppe.add(boden);
   festesNetz(welt, geo, true);

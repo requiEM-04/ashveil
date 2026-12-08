@@ -36,6 +36,11 @@ function bereit() {
   return ac;
 }
 const zuf = (a, b) => a + Math.random() * (b - a);
+// Ausgang für Ton-Dateien (rollenspiel/js/kampf/toene_datei.js): gleicher Regler, Aus-Schalter und Begrenzer wie die Synth-Töne
+export function ausgang() {
+  const a = aufbauen(); if (!a) return null;
+  return { ac: a, haupt, hoerbar: !!bereit() };
+}
 
 // ---------- Bausteine ----------
 // Hüllkurve: schnell an, exponentiell aus

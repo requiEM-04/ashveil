@@ -17,6 +17,7 @@ import { NAHKAMPF } from './nahkampf.js?v=n0.17';
 import { FORMEN } from './formen.js?v=n0.17';
 import { ELEMENTE } from './elemente.js?v=n0.17';
 import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.17';
+import * as toeneDatei from './toene_datei.js?v=n0.17';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -359,7 +360,8 @@ export class Zauberbild {
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
     const L = this.licht(STIL.licht, gross ? 9 : 7);
     this.ton('wusch', { schwer: gross ? 0.85 : 0.25, dauer: gross ? 0.32 : 0.2 }, q);
-    this.ton('feuer', { dauer: gross ? 0.6 : 0.35, gain: gross ? 0.08 : 0.06, knister: 0.05 }, q);
+    // Feuer: Fauchen aus der Datei (Sound-Paket D4), sonst der eigene Ton
+    if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_wurf', { p: q, pegel: gross ? 1 : 0.65 }))) this.ton('feuer', { dauer: gross ? 0.6 : 0.35, gain: gross ? 0.08 : 0.06, knister: 0.05 }, q);
     this.lauf((e, dt) => {
       if (h.weg || e.t > 6) { this.gib(k); L.aus(); if (gross) this.hitze(0, q, 0, 0); h.u = 1; return false; }
       alt.copy(q); if (folgen) q.copy(folgen());
@@ -388,7 +390,8 @@ export class Zauberbild {
       this.funkenRegen(p, 50, { richtung: r.clone().negate().setY(0.3), buendel: 0.35, v0: 3, v1: 10, boden: by, breite: 0.03 });
       this.rauchWolke(p, 6, { r: 0.4, v: 0.6, hoch: 0.6, g: 0.8, deck: 0.75, glut: 0.15, warte: 0.5, boden: by });
       if (boden && p.y - boden.y < 1.2) this.flecken.setzen({ p: boden, radius: 0.9 * s, dauer: 8, glut: 1.4, glutDauer: 2, farbe: STIL.fleck });
-      this.ton('treffer', { wucht: 0.55 }, p); this.ton('puff', { gain: 0.3 }, p); this.ton('knistern', { n: 8, dauer: 0.7, gain: 0.12 }, p);
+      this.ton('treffer', { wucht: 0.55 }, p);
+      if (!toeneDatei.spiele('feuer_einschlag', { p, pegel: 0.6 })) { this.ton('puff', { gain: 0.3 }, p); this.ton('knistern', { n: 8, dauer: 0.7, gain: 0.12 }, p); }
       return;
     }
     const s = klemm(radius / 5, 0.7, 1.35);
@@ -410,7 +413,9 @@ export class Zauberbild {
       const dauer = Math.max(1.5, brand + 1), L = this.licht(STIL.licht, 7);
       this.lauf(e => { L.setzen(b.clone().add(v3(0, 0.6, 0)), 6 * this.nachtF() * (1 - glatt((e.t - dauer + 1.5) / 1.5)) * (0.8 + 0.2 * Math.sin(e.t * 17) * Math.sin(e.t * 7.3))); if (e.t > dauer) { L.aus(); return false; } });
     }
-    this.ton('treffer', { wucht: 1.4 }, b); this.ton('druck', {}, b); this.ton('rumpeln', { dauer: 1.5, gain: 0.8 }, b); this.ton('feuer', { dauer: 4.5, gain: 0.07, knister: 0.08 }, b);
+    this.ton('treffer', { wucht: 1.4 }, b); this.ton('druck', {}, b); this.ton('rumpeln', { dauer: 1.5, gain: 0.8 }, b);
+    if (toeneDatei.spiele('feuer_einschlag', { p: b })) toeneDatei.spiele('feuer_knistern', { p: b, nach: 0.7, pegel: 0.8 });
+    else this.ton('feuer', { dauer: 4.5, gain: 0.07, knister: 0.08 }, b);
   }
 
   // Kette (Q): Blitz aus schwarzem Feuer springt Punkt für Punkt (punkte[0] = Hand), an jedem Ziel ein Einschlag,

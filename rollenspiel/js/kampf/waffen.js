@@ -3,7 +3,8 @@
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
 import { R } from '../physik.js?v=n0.17';
-import * as klang from '../../../js/klang.js?v=2.13.1';
+import * as klang from '../../../js/klang.js?v=n0.17';
+import * as toene from './toene_datei.js?v=n0.17';
 import { AKTIV, elementAktiv } from './elemente.js?v=n0.17';
 import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.17';
 export { KLASSEN };
@@ -178,6 +179,7 @@ export class Waffen {
     this.held.gangSetzen(w.gang);
     this.held.halte(w.haltung?.name || null, w.haltung || {});
     this.held.buchArm = !!w.buchArm;
+    if (w.name === 'buch' && !sofort) toene.spiele('buch_auf', { nach: 0.2 });
     this.held.zielKorrektur = null;
     this.schweif.farbe(w.schweif ? this.E.schweif : '#ffffff');
     this.druck = null; this.ladung = 0; this.schussWunsch = false; this.puffer = 0; this.folge = 0;
@@ -198,9 +200,9 @@ export class Waffen {
   strahl(a, r, max, nurWelt = false) {
     const ray = new R.Ray({ x: a.x, y: a.y, z: a.z }, { x: r.x, y: r.y, z: r.z });
     const pred = nurWelt ? (c => !this.puppen.handles.has(c.handle)) : undefined;
-    const h = this.welt.castRay(ray, max, true, undefined, undefined, this.kapsel.collider, undefined, pred);
+    const h = this.welt.castRayAndGetNormal(ray, max, true, undefined, undefined, this.kapsel.collider, undefined, pred);
     if (!h) return null;
-    return { t: h.timeOfImpact, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, h.timeOfImpact)) || null };
+    return { t: h.timeOfImpact, normal: h.normal, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, h.timeOfImpact)) || null };
   }
 
   // ---------- Treffer ----------
@@ -303,6 +305,7 @@ export class Waffen {
       this.wurzelSchub(an, ct, dt);
       // Schweif rund um die Kontakte, mit Nachschwung (die Klinge läuft nach dem Treffer weiter, der Schweif soll nicht abreißen)
       this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.3 && ct < k.t + 0.42);
+      if (an.wusch != null && ct != null && ct >= an.wusch) { an.wusch = null; this.tonWusch(w); }
       for (const k of an.kontakte) {
         if (k.erledigt || ct == null || ct < k.t) continue;
         k.erledigt = true;
@@ -360,8 +363,8 @@ export class Waffen {
     // halten: am Ende stehen bleiben, bis der nächste Hieb oder das _Ende übernimmt (kein Zwischenbild der Garde)
     const tempo = def.tempo * this.fk.hiebMal;
     const dauer = this.held.spiele(def.clip, { von: 0, tempo, ein, aus: 0.2, halten: !!def.ende });
-    this.angriff = { ...def, kontakte: def.kontakte.map(k => ({ ...k })), t: 0, ende: dauer, lauf, folge, zurueck: def.ende || null, wz: null };
-    setTimeout(() => klang.daneben(), Math.max(0, def.kontakte[0].t / tempo * 1000 - 120));
+    // Schwung-Ton am Clip (0,12 s vor dem ersten Kontakt), nicht per Zeitgeber: bleibt im Takt bei Trefferstopp und Zeitlupe
+    this.angriff = { ...def, kontakte: def.kontakte.map(k => ({ ...k })), t: 0, ende: dauer, lauf, folge, zurueck: def.ende || null, wz: null, wusch: def.kontakte[0].t - 0.12 * tempo };
   }
 
   // Schritt aus dem Clip: extras.wurzel (z = vorwärts, je Bild bei 30 Bildern/s) als Tempo auf die Steuerung
@@ -412,8 +415,20 @@ export class Waffen {
     an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l) }];
     an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = S ? 0 : 0.3;
     an.folge = null;
-    setTimeout(() => klang.daneben(), Math.max(0, (kontakt - jetzt) / tempo * 1000 - 110));
+    an.wusch = Math.max(jetzt, kontakt - 0.11 * tempo);
     this.ladung = 0;
+  }
+
+  // Effekt-Töne aus Dateien (Sound-Paket), sonst der alte Synth-Ton aus klang.js
+  tonWusch(w) {
+    const schwer = w.name === 'hammer';
+    if (!toene.spiele('wusch', { tief: schwer ? 2 : 0, pegel: schwer ? 1.1 : 1 })) klang.daneben();
+  }
+  tonTreffer(w, ziel, krit) {
+    const stumpf = w.name === 'hammer';
+    const name = ziel?.wipp ? 'treffer_puppe' : stumpf ? 'treffer_stumpf' : 'treffer_klinge';
+    if (!toene.spiele(name, { p: ziel?.rumpf })) { klang.hieb({ waffe: w.modell, krit }); return; }
+    if (krit && name === 'treffer_klinge') toene.spiele('treffer_stumpf', { pegel: 0.6 });
   }
 
   nahTreffer(w, an, k) {
@@ -426,7 +441,7 @@ export class Waffen {
       const vorn = V(s.fuss.x + Math.sin(s.blick) * 1.3, s.fuss.y, s.fuss.z + Math.cos(s.blick) * 1.3);
       const b = this.boden(vorn.clone().setY(s.fuss.y + 0.5), 3);
       const unten = s.amBoden && b && Math.abs(s.fuss.y - b.y) < 0.4;
-      if (unten) { this.zauberbild.bodenSchlag(b, { st: k.wucht ?? 1, r: flaeche + 0.6 }); klang.boden(); }
+      if (unten) { this.zauberbild.bodenSchlag(b, { st: k.wucht ?? 1, r: flaeche + 0.6 }); if (!toene.spiele('hammer_boden', { pegel: Math.min(1, 0.6 + 0.3 * (k.wucht ?? 1)) })) klang.boden(); }
       else {
         const ws = this.held.waffen[w.name]; ws?.obj.updateWorldMatrix(true, false);
         const kopf = ws && w.klinge ? ws.obj.localToWorld(V(0, 0, w.klinge[1])) : vorn.clone().setY(s.fuss.y + 1);
@@ -436,6 +451,9 @@ export class Waffen {
     } else {
       getroffen = this.puppen.imBogen(s.fuss, s.blick, an.reichweite, an.bogen).slice(0, 1).map(z => z.puppe);
     }
+    // nicht durch Wände: Sichtlinie von der Brust zum Rumpf des Ziels (nur Welt)
+    const brust = V(s.fuss.x, s.fuss.y + 1.3, s.fuss.z);
+    getroffen = getroffen.filter(p => { const d = p.rumpf.clone().sub(brust), l = d.length(); return l < 0.3 || !this.strahl(brust, d.divideScalar(l), Math.max(0, l - 0.25), true); });
     if (!getroffen.length) return;
     for (const p of getroffen) {
       const zu = V(p.p.x - s.fuss.x, 0, p.p.z - s.fuss.z).normalize();
@@ -445,11 +463,11 @@ export class Waffen {
       const schaden = flaeche && !nah ? Math.round(k.schaden * 0.6) : k.schaden;
       this.treffer(p, schaden, { krit: !!k.krit, punkt, richtung: zu, wucht: k.wucht ?? 0.5 });
     }
-    klang.hieb({ waffe: w.modell, krit: !!k.krit });
+    this.tonTreffer(w, getroffen[0], !!k.krit);
     const schwer = (k.wucht ?? 0.5) >= 0.8;
-    // Treffer-Stopp 0,09 s × Stärke, Bildrand pulsiert karmesin
+    // Treffer-Stopp nur bei echtem Treffer: leicht 55 ms, schwer 95 ms, kritisch 105 ms; Bildrand pulsiert karmesin
     const st = k.krit ? 1.5 : schwer ? 1.2 : 0.8;
-    this.stopp = 0.09 * st;
+    this.stopp = k.krit ? 0.105 : schwer ? 0.095 : 0.055;
     this.zauberbild.pulsen(st);
     this.effekte.wucht({ wackeln: k.krit ? 16 : schwer ? 9 : 5 });
   }
@@ -468,6 +486,7 @@ export class Waffen {
       else if (an.art === 'schuss' && an.t >= an.ende) {
         const dauer = h.spiele(w.nachladen, { voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
         an = this.angriff = { art: 'laden', t: 0, ende: dauer };
+        toene.spiele('spannen_hahn', { nach: Math.max(0, dauer - 0.45) });
       } else if (an.art === 'laden') {
         const hw = w.handwechsel, ct = h.clipZeit(w.nachladen);
         if (hw && ct != null && ct >= hw.von && ct < hw.bis) h.umhaengen(w.name, hw.rahmen, hw.lage);
@@ -539,11 +558,16 @@ export class Waffen {
         const t = hit.info.puppe, krit = hit.info.teil === 'kopf';
         if (flug && t.tot) return;
         this.treffer(t, krit ? w.schaden * 2 : w.schaden, { krit, punkt: end, richtung: r.clone().setY(0).normalize(), wucht: gross ? 0.9 : 0.6, art: 'schuss' });
-        if (flug) klang.einschlag({ krit }); else setTimeout(() => klang.einschlag({ krit }), 30 + weg * 3);
+        const holz = !!t.wipp && toene.hat('einschlag_holz');   // Übungspuppe: Holz
+        if (holz) toene.spiele('einschlag_holz', { p: end, nach: flug ? 0 : 0.03 + weg * 0.003 });
+        else if (flug) klang.einschlag({ krit }); else setTimeout(() => klang.einschlag({ krit }), 30 + weg * 3);
         this.stopp = krit ? 0.08 : 0.04;
       } else if (hit) {
         this.effekte.funken(end, '#d8c8a8', 8, 3, 0.35);
         this.effekte.rauch(end, { n: 4, farbe: '#b8b2a6', groesse: 0.35, dauer: 0.9 });
+        // senkrechte Fläche auf der Lichtung = Baum oder Totholz, sonst Stein und Boden
+        const holz = this.bodenTon === 'erde' && Math.abs(hit.normal?.y ?? 1) < 0.5;
+        toene.spiele(holz ? 'einschlag_holz' : 'einschlag_stein', { p: end, pegel: holz ? 0.8 : 0.6, nach: flug ? 0 : 0.03 + weg * 0.003 });
       }
     };
     if (flug) this.spaeter(flug, ankunft); else ankunft();
