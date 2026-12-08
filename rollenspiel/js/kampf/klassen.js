@@ -33,28 +33,28 @@ export const KLASSEN = {
 
 // Fähigkeiten: titel, zeichen (Bild im HUD, anzeige.js), abkling (s), Zahlen
 export const FAEHIG = {
-  sturmschritt: { titel: 'Sturmschritt', zeichen: 'dash', abkling: 6, weite: 7, dauer: 0.24, schaden: 16, wucht: 0.9, text: 'Stürmt 7 m vor, trifft alles auf dem Weg' },
-  schildwall: { titel: 'Schildwall', zeichen: 'schild', abkling: 12, dauer: 4, text: '4 s halber Schaden, etwas langsamer' },
-  herausfordern: { titel: 'Herausfordern', zeichen: 'ruf', abkling: 14, r: 8, betaeubung: 0.8, dauer: 6, mal: 1.25, text: 'Gegner im Umkreis stocken und nehmen 6 s mehr Schaden' },
-  ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 7, weite: 10, dauer: 0.3, schaden: 22, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
-  durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 8, r: 3, schaden: 45, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
-  raserei: { titel: 'Raserei', zeichen: 'wut', abkling: 16, dauer: 6, text: '6 s schnellere Hiebe, mehr Schaden, Treffer heilen' },
-  schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 7, weite: 12, schaden: 16, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
-  tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 6, schaden: 18, blutung: 6, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
-  verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 15, dauer: 5, text: '5 s unbemerkt, erster Treffer doppelt' },
-  gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 8, weite: 22, schaden: 55, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
-  streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 7, weite: 9, winkel: 0.74, schaden: 26, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
-  festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 12, schaden: 20, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
-  wundnaht: { titel: 'Wundnaht', zeichen: 'heil', abkling: 8, heil: 35, text: 'Heilt 35 Leben' },
-  segen: { titel: 'Segen', zeichen: 'segen', abkling: 16, dauer: 5, r: 3.2, heil: 3, text: 'Kreis 3,2 m für 5 s: darin schneller, stärker, heilt' },
-  schutzwort: { titel: 'Schutzwort', zeichen: 'huelle', abkling: 14, dauer: 6, huelle: 45, text: 'Hülle fängt 45 Schaden ab' },
-  strahl: { titel: 'Strahl', zeichen: 'strahl', abkling: 8, weite: 18, schaden: 9, dauer: 2, text: 'Strahl 2 s zum Fadenkreuz, schwenkt mit' },
-  blutschuld: { titel: 'Blutschuld', zeichen: 'blut', abkling: 7, weite: 14, schaden: 6, ticks: 6, dauer: 2, heil: 0.6, text: 'Saugt das Ziel 2 s aus, heilt dich' },
-  fluch: { titel: 'Fluch', zeichen: 'fluch', abkling: 9, dauer: 6, mal: 1.3, blutung: 5, text: 'Ziel nimmt 6 s mehr Schaden, siecht und ist halb so schnell' },
-  entfesselt: { titel: 'Entfesselter Schlag', zeichen: 'spitzen', abkling: 3, kosten: 12, weite: 10.5, schaden: 36, text: 'Kostet 12 Leben statt Abklingzeit: Linie 10 m, wirft um' },
-  sammeln: { titel: 'Sammeln', zeichen: 'sammeln', abkling: 9, r: 6, schaden: 20, heil: 15, text: 'Druckwelle 6 m um dich, heilt 15' },
-  nochEinmal: { titel: 'Noch einmal!', zeichen: 'zurueck', abkling: 16, text: 'Q und R sofort wieder bereit' },
-  feuerleitung: { titel: 'Feuerleitung', zeichen: 'zone', abkling: 14, r: 5, dauer: 6, mal: 1.35, text: 'Zone am Fadenkreuz: Gegner darin nehmen mehr Schaden' },
+  sturmschritt: { titel: 'Sturmschritt', zeichen: 'dash', abkling: 12, weite: 7, dauer: 0.24, schaden: 8, wucht: 0.9, text: 'Stürmt 7 m vor, trifft alles auf dem Weg' },
+  schildwall: { titel: 'Schildwall', zeichen: 'schild', abkling: 20, dauer: 4, text: '4 s halber Schaden, etwas langsamer' },
+  herausfordern: { titel: 'Herausfordern', zeichen: 'ruf', abkling: 24, r: 8, betaeubung: 0.8, dauer: 6, mal: 1.25, text: 'Gegner im Umkreis stocken und nehmen 6 s mehr Schaden' },
+  ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 13, weite: 10, dauer: 0.3, schaden: 11, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
+  durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 14, r: 3, schaden: 24, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
+  raserei: { titel: 'Raserei', zeichen: 'wut', abkling: 26, dauer: 6, text: '6 s schnellere Hiebe, mehr Schaden, Treffer heilen' },
+  schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 9, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
+  tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 11, schaden: 11, blutung: 4, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
+  verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 24, dauer: 5, text: '5 s unbemerkt, erster Treffer doppelt' },
+  gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 16, weite: 22, schaden: 30, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
+  streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 12, weite: 9, winkel: 0.74, schaden: 15, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
+  festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 20, schaden: 12, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
+  wundnaht: { titel: 'Wundnaht', zeichen: 'heil', abkling: 14, heil: 30, text: 'Heilt 30 Leben' },
+  segen: { titel: 'Segen', zeichen: 'segen', abkling: 26, dauer: 5, r: 3.2, heil: 3, text: 'Kreis 3,2 m für 5 s: darin schneller, stärker, heilt' },
+  schutzwort: { titel: 'Schutzwort', zeichen: 'huelle', abkling: 22, dauer: 6, huelle: 45, text: 'Hülle fängt 45 Schaden ab' },
+  strahl: { titel: 'Strahl', zeichen: 'strahl', abkling: 15, weite: 18, schaden: 6, dauer: 2, text: 'Strahl 2 s zum Fadenkreuz, schwenkt mit' },
+  blutschuld: { titel: 'Blutschuld', zeichen: 'blut', abkling: 12, weite: 14, schaden: 4, ticks: 6, dauer: 2, heil: 0.6, text: 'Saugt das Ziel 2 s aus, heilt dich' },
+  fluch: { titel: 'Fluch', zeichen: 'fluch', abkling: 16, dauer: 6, mal: 1.3, blutung: 5, text: 'Ziel nimmt 6 s mehr Schaden, siecht und ist halb so schnell' },
+  entfesselt: { titel: 'Entfesselter Schlag', zeichen: 'spitzen', abkling: 5, kosten: 15, weite: 10.5, schaden: 20, text: 'Kostet 15 Leben statt Abklingzeit: Linie 10 m, wirft um' },
+  sammeln: { titel: 'Sammeln', zeichen: 'sammeln', abkling: 15, r: 6, schaden: 10, heil: 12, text: 'Druckwelle 6 m um dich, heilt 12' },
+  nochEinmal: { titel: 'Noch einmal!', zeichen: 'zurueck', abkling: 28, text: 'Q und R sofort wieder bereit' },
+  feuerleitung: { titel: 'Feuerleitung', zeichen: 'zone', abkling: 22, r: 5, dauer: 6, mal: 1.35, text: 'Zone am Fadenkreuz: Gegner darin nehmen mehr Schaden' },
 };
 
 // Ulti: Wirkung je Klasse, Form je Waffe
@@ -184,7 +184,8 @@ export class Faehigkeiten {
     const K = this.K;
     // Taste während eines laufenden Angriffs oder Zaubers: 0,5 s vormerken, dann auslösen
     if (this.vorgemerkt && (this.vorgemerkt.t -= dt) <= 0) this.vorgemerkt = null;
-    const frei = !this.nun && !this.ultiNun && !w.angriff && !w.zauberNun;
+    // Nachladen zählt nicht als Angriff: Q/E/R unterbrechen es (die Ladezeit läuft weiter, danach lädt er zu Ende)
+    const frei = !this.nun && !this.ultiNun && (!w.angriff || w.angriff.art === 'laden') && !w.zauberNun;
     if (K && e && !frei) for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) if (e.neu(code) && this.def(k)) this.vorgemerkt = { k, t: 0.5 };
     if (K && e && frei) {
       for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) {
@@ -212,6 +213,7 @@ export class Faehigkeiten {
 
   start(k, d) {
     const w = this.w;
+    if (w.angriff?.art === 'laden') { w.angriff = null; w.held.einmalStop(); w.held.umhaengen(w.waffe.name); }
     this.cd[k] = d.abkling;
     const n = { id: d.id, t: 0, dauer: 0.3, d };
     this.nun = n;
