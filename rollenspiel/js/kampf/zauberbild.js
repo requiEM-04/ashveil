@@ -9,17 +9,18 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.19';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.19';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.19';
-import { Faeden } from './faden.js?v=n0.19';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.19';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.19';
-import { NAHKAMPF } from './nahkampf.js?v=n0.19';
-import { FORMEN } from './formen.js?v=n0.19';
-import { ELEMENTE } from './elemente.js?v=n0.19';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.19';
-import * as toeneDatei from './toene_datei.js?v=n0.19';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.20';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.20';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.20';
+import { Faeden } from './faden.js?v=n0.20';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.20';
+import { VERKOHLEN } from './verkohlen.js?v=n0.20';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.20';
+import { NAHKAMPF } from './nahkampf.js?v=n0.20';
+import { FORMEN } from './formen.js?v=n0.20';
+import { ELEMENTE } from './elemente.js?v=n0.20';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.20';
+import * as toeneDatei from './toene_datei.js?v=n0.20';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -129,6 +130,7 @@ export class Zauberbild {
     stilAus(E);
     for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.blitzeL, this.faeden]) { B.U.kern.value.setRGB(...E.blitzKern); B.U.huelle.value.set(E.blitzHuelle); B.U.mitte.value.set(E.blitzMitte); }
     BROCKEN.farbe.value.setRGB(...E.koerperGlut);
+    VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen ?? 0.5; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0;
     FLECK_LAUB.value = E.art === 'feuer' ? 1 : 0;
     this.figuren.U.farbe.value.set(E.licht); this.figuren.U.kern.value.setRGB(...E.blitzKern);
     this.schweifR.U.farbe.value.set(E.schweif);

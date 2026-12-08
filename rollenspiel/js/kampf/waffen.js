@@ -2,11 +2,11 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.19';
-import * as klang from '../../../js/klang.js?v=n0.19';
-import * as toene from './toene_datei.js?v=n0.19';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.19';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.19';
+import { R } from '../physik.js?v=n0.20';
+import * as klang from '../../../js/klang.js?v=n0.20';
+import * as toene from './toene_datei.js?v=n0.20';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.20';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.20';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -217,6 +217,8 @@ export class Waffen {
   // bild: 'kit' = Treffer der Klassen-Kits (kitTreffer: Feuer ohne Ball und ohne Aufleuchten); reaktion: leicht, schwer, um, keine
   treffer(puppe, schaden, { krit = false, punkt = null, richtung = V(0, 0, 1), wucht = 0.5, art = 'hieb', bild = null, reaktion = null } = {}) {
     const p = punkt || puppe.rumpf.clone();
+    // Brand-Spuren am Körper (E1): Zauber zünden an, Brand am Boden hält es am Glühen (Kruste nur im Feuer, sonst leicht dunkler)
+    if (art === 'zauber' || art === 'brand') puppe.verkohlen?.brennen(art === 'brand' ? 1.2 : 2.5);
     const mk = this.fk.mal(puppe, art);   // Buffs, Marken, Zonen, nächster Treffer
     if (mk.m !== 1) schaden = Math.round(schaden * mk.m);
     krit = krit || mk.krit;
