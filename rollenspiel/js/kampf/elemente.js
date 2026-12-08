@@ -54,6 +54,8 @@ export const ELEMENTE = {
     leuchtspur: [3, 1.6, 6.5],
     linie: [2.2, 0.7, 4.5],
     licht: '#7a2cff', lichtHell: '#a070ff', lichtFunke: '#a070ff', lichtBlitz: '#8a4cff', lichtBlitzMitte: '#b48cff', lichtGrund: '#9a6cff',
+    // Blitzlicht auf Boden und Körpern (Review 3.3): 35 % Richtung kaltes Weiß, Reichweite × 0,45, Spitze × 0,55; Violett bleibt Akzent
+    lichtMisch: { farbe: '#e6e2ff', anteil: 0.35, weite: 0.45, spitze: 0.55 },
     kante: '#7a2cff', kanteHell: '#b484ff',
     puppeGlut: '#a070ff',
     fleck: '#5a1ec4', fleckRing: '#7a2cff',

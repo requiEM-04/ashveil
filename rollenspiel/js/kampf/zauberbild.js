@@ -9,19 +9,19 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.27';
-import { RUHE } from '../ruhe.js?v=n0.27';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.27';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.27';
-import { Faeden } from './faden.js?v=n0.27';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.27';
-import { VERKOHLEN } from './verkohlen.js?v=n0.27';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.27';
-import { NAHKAMPF } from './nahkampf.js?v=n0.27';
-import { FORMEN } from './formen.js?v=n0.27';
-import { ELEMENTE } from './elemente.js?v=n0.27';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.27';
-import * as toeneDatei from './toene_datei.js?v=n0.27';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.28';
+import { RUHE } from '../ruhe.js?v=n0.28';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.28';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.28';
+import { Faeden } from './faden.js?v=n0.28';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.28';
+import { VERKOHLEN } from './verkohlen.js?v=n0.28';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.28';
+import { NAHKAMPF } from './nahkampf.js?v=n0.28';
+import { FORMEN } from './formen.js?v=n0.28';
+import { ELEMENTE } from './elemente.js?v=n0.28';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.28';
+import * as toeneDatei from './toene_datei.js?v=n0.28';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -31,6 +31,7 @@ export { UMGEBUNG, FUNKEN_DECK };
 
 // Werte des aktiven Elements (elementSetzen); Paletten und Rauch als Uniforms, damit kein Shader neu gebaut wird
 const STIL = {};
+const _blitzF = new T.Color(), _mischF = new T.Color();   // Blitzlicht mit Mischfarbe aus dem Element-Blatt (lichtMisch)
 const E_RAUCH = T.TSL.uniform(new T.Color('#050304')), E_RAUCH_TIEF = T.TSL.uniform(new T.Color('#030203'));
 function stilAus(E) {
   Object.assign(STIL, { E, blitz: E.art === 'blitz', funken: E.funken, glut: E.glut, funkenB: E.funkenB, russ: E.rauchT,
@@ -188,10 +189,17 @@ export class Zauberbild {
   // Nachts sind die Lichter schwächer (sonst brennt das Bild aus), am Tag tragen sie die Farbe
   nachtF() { return 0.5 + 0.5 * klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1); }
   blitzLicht(p, farbe, spitze, ab, weite = 10) {
+    // Dunkle Blitze (Review 3.3): Violett nur als Akzent in Bögen und Glut. Das Blitzlicht auf Boden und Körpern ist kalt-hell
+    // (Anteil Richtung lichtMisch.farbe aus dem Element-Blatt), reicht gut halb so weit und ist schwächer, damit nicht der ganze Boden violett wird
+    const LM = STIL.E.lichtMisch;
+    if (LM) { farbe = _blitzF.set(farbe).lerp(_mischF.set(LM.farbe), LM.anteil).getHex(); weite *= LM.weite; spitze *= LM.spitze; }
     // Blitze gedämpft: schwächer, weich an (0,08 s), halb so schnell aus, ohne Flimmern
     const sanft = RUHE.sanft, L = this.licht(farbe, weite), s = spitze * this.nachtF() * (sanft ? 0.4 : 1), ab2 = sanft ? ab * 0.5 : ab;
     this.lauf(e => { const k = Math.exp(-e.t * ab2) * (sanft ? Math.min(1, e.t / 0.08) : 0.85 + 0.15 * Math.sin(e.t * 60)); L.setzen(p, s * k); if (k < 0.01 && e.t > 0.08) { L.aus(); return false; } });
   }
+  // Vollbild-Blitz außerhalb der Ulti (Review: keine vollflächigen hellen Bilder in Standard-Kombos): höchstens 0,15,
+  // die Entladung liest man an Bögen, Glut und Licht am Ziel. Die Ulti ruft nachbild.blitz direkt.
+  komboBlitz(st) { this.nachbild?.blitz(Math.min(0.15, st * 0.3)); }
   hitze(i, p, r, st) { this.nachbild?.hitze(i, p, r, st); }
   // Ton mit Abstand zur Kamera (ferne Zauber des Mitspielers leiser)
   ton(name, o = {}, p = null) {
@@ -311,7 +319,7 @@ export class Zauberbild {
       this._bodenBoegen(m, 7, R * 0.6, R, { breite: 0.6, leben: 0.3 });
       this.staubRing(m, 18, 4 + R * 1.2, { g: 0.7, r0: 0.3 });
       this._funkenB(m.clone().add(v3(0, 0.15, 0)), 70, { unten: 0, v1: 12, boden: m.y });
-      this.nachbild?.blitz(0.3);
+      this.komboBlitz(0.3);
       this.ton('blitz', { saat: 4 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m);
       return;
     }
@@ -667,7 +675,7 @@ export class Zauberbild {
   }
   _blitzKnall(p, st = 1) {
     this.blitzLicht(p, STIL.hell, 200 * st, 3, 15);
-    this.nachbild?.blitz(0.45 * st);
+    this.komboBlitz(0.45 * st);
     this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.8 * st * Math.exp(-e.t * 14)); if (e.t > 0.3) return false; });
     this.wackeln(5 * st, p);
     this.bei(zw(0.25, 0.7), () => this.ton('rumpeln', { dauer: 1.4, gain: 0.5 * st }, p));
@@ -693,7 +701,7 @@ export class Zauberbild {
   }
   // Überladung: Entladung über den ganzen Körper in den Boden (fuss), Figur, Plasma, greller Blitz
   ueberladung(p, fuss) {
-    this.nachbild?.stoss(0.3); this.nachbild?.blitz(0.3);
+    this.nachbild?.stoss(0.3); this.komboBlitz(0.3);
     for (let i = 0; i < 5; i++) this._bogen(p, koerperPunkt(p), { leben: 0.3, breite: 0.42, neu: [0, 0.1] });
     this._strahl(p, v3(fuss.x + zw(-0.4, 0.4), fuss.y, fuss.z + zw(-0.4, 0.4)), { breite: 0.8, leben: 0.3 });
     this._figur(fuss, 1.4, { glut: 1.4 });
@@ -769,7 +777,7 @@ export class Zauberbild {
     this.explosion('expl', p.clone(), 0.6, 0.55, { rauch: 0.3, schnell: 20, wachsen: 0.25, steigen: 0.2, kraft: 1.7 });
     this._funkenB(p, 140, { v1: 15, l1: 0.9, boden: boden ? b.y : undefined });
     this.blitzLicht(p, STIL.hell, 240, 3, 14);
-    this.nachbild?.blitz(0.45); this.nachbild?.stoss(0.3); this.wackeln(6, p);
+    this.komboBlitz(0.45); this.nachbild?.stoss(0.3); this.wackeln(6, p);
     this.ton('druck', {}, p); this.ton('blitz', { saat: 6 }, p); this.ton('rumpeln', { dauer: 1.8, gain: 0.7 }, p);
   }
   // Gabelblitz: ein Ast von a nach b (st 1 → 0,62 je Stufe)
@@ -788,7 +796,7 @@ export class Zauberbild {
   sprung(a, b, spuren = []) {
     this._strahl(a.clone(), b.clone(), { breite: 1.9, leben: 0.42, neu: [0, 0.05, 0.12, 0.2], wild: 0.08 });
     this._strahl(a.clone().add(v3(0, -0.45, 0)), b.clone().add(v3(0, -0.55, 0)), { breite: 0.9, leben: 0.3, neu: [0.02, 0.1], wild: 0.12 });
-    this.nachbild?.blitz(0.6); this.nachbild?.stoss(0.3); this.wackeln(5, a);
+    this.komboBlitz(0.6); this.nachbild?.stoss(0.3); this.wackeln(5, a);
     this.blitzLicht(a.clone().lerp(b, 0.5), STIL.hell, 160, 4, 14);
     this._funkenB(a, 50, { v1: 9 });
     for (const q of spuren) this._figur(q, 0.8, { glut: 0.9, glutDauer: 1 });
@@ -802,7 +810,7 @@ export class Zauberbild {
     this.explosion('expl', m.clone().add(v3(0, 0.5, 0)), 0.9, 0.7, { rauch: 0.5, schnell: 18, wachsen: 0.3, steigen: 0.3, kraft: 1.9 });
     this._funkenB(m.clone().add(v3(0, 0.3, 0)), 120, { v1: 14, l1: 0.9, unten: 0.05, boden: m.y });
     this.blitzLicht(m.clone().add(v3(0, 0.8, 0)), STIL.hell, 180, 3, 12);
-    this.nachbild?.blitz(0.8); this.nachbild?.stoss(0.3); this.wackeln(8, m);
+    this.komboBlitz(0.8); this.nachbild?.stoss(0.3); this.wackeln(8, m);
     this.staubRing(m, 24, 5, { g: 0.9, r0: 0.5 });
     this.ton('blitz', { saat: 8 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 1.6, gain: 0.7 }, m);
     if (held?.folgen) this.lauf(e => { if (e.t < 0.8 && zuf() < 0.5) { const c = held.folgen(); this._bogen(koerperPunkt(c), koerperPunkt(c), { held: true, leben: 0.1 }); } if (e.t > 1.5) return false; });
