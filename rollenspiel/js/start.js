@@ -1,39 +1,40 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.16b';
-import { physikStart, Kapsel } from './physik.js?v=n0.16b';
-import * as testKarte from './testgelaende.js?v=n0.16b';
-import * as lichtung from './lichtung.js?v=n0.16b';
-import { Eingabe } from './eingabe.js?v=n0.16b';
-import { Verfolger } from './kamera.js?v=n0.16b';
-import { Held } from './held.js?v=n0.16b';
-import { Steuerung } from './steuerung.js?v=n0.16b';
-import { Pruefstand } from './pruefstand.js?v=n0.16b';
-import { Regler } from './regler.js?v=n0.16b';
-import { W } from './werte.js?v=n0.16b';
-import { Staub } from './staub.js?v=n0.16b';
-import { Parkour } from './parkour.js?v=n0.16b';
-import { Effekte } from './kampf/effekte.js?v=n0.16b';
-import { Puppen } from './kampf/puppen.js?v=n0.16b';
-import { Zahlen } from './kampf/zahlen.js?v=n0.16b';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.16b';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.16b';
-import { Gegner } from './kampf/gegner.js?v=n0.16b';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.16b';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.16b';
-import { Nachbild } from './kampf/nachbild.js?v=n0.16b';
-import { randPuls } from './kampf/teilchen.js?v=n0.16b';
-import { Tageszeit } from './tageszeit.js?v=n0.16b';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.16b';
-import { Ziele } from './kampf/ziele.js?v=n0.16b';
-import { Zustand } from './kampf/zustand.js?v=n0.16b';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.16b';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.16c';
+import { physikStart, Kapsel } from './physik.js?v=n0.16c';
+import * as testKarte from './testgelaende.js?v=n0.16c';
+import * as lichtung from './lichtung.js?v=n0.16c';
+import { Eingabe } from './eingabe.js?v=n0.16c';
+import { Verfolger } from './kamera.js?v=n0.16c';
+import { Held } from './held.js?v=n0.16c';
+import { Steuerung } from './steuerung.js?v=n0.16c';
+import { Pruefstand } from './pruefstand.js?v=n0.16c';
+import { Regler } from './regler.js?v=n0.16c';
+import { W } from './werte.js?v=n0.16c';
+import { Staub } from './staub.js?v=n0.16c';
+import { Parkour } from './parkour.js?v=n0.16c';
+import { Effekte } from './kampf/effekte.js?v=n0.16c';
+import { Puppen } from './kampf/puppen.js?v=n0.16c';
+import { Zahlen } from './kampf/zahlen.js?v=n0.16c';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.16c';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.16c';
+import { Gegner } from './kampf/gegner.js?v=n0.16c';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.16c';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.16c';
+import { Nachbild } from './kampf/nachbild.js?v=n0.16c';
+import { randPuls } from './kampf/teilchen.js?v=n0.16c';
+import { Tageszeit } from './tageszeit.js?v=n0.16c';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.16c';
+import { Ziele } from './kampf/ziele.js?v=n0.16c';
+import { Zustand } from './kampf/zustand.js?v=n0.16c';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.16c';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
 
-const $ = s => document.querySelector(s);
+// Fehlt ein Element (alte Seite aus dem Browser-Speicher, neues Skript), läuft das Spiel mit einem stummen Ersatz weiter
+const $ = s => document.querySelector(s) || (console.warn('Element fehlt:', s), document.createElement('div'));
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
 
 // Geht mit WebGPU etwas schief (Treiber, Gerät verloren), einmal mit WebGL 2 neu laden statt eine Fehlertafel zu zeigen
