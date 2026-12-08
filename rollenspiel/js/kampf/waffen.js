@@ -2,9 +2,9 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.15';
+import { R } from '../physik.js?v=n0.15b';
 import * as klang from '../../../js/klang.js?v=2.13.1';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.15';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.15b';
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -240,6 +240,9 @@ export class Waffen {
     if (losgelassen) this.druck = null;
 
     this.ultiBild(dt);
+    this.fremdBild(dt);
+    // Kamerafahrt der Ulti nach dem Wirken: Laufen oder Angreifen holt die Kamera zurück
+    if (this.kam.kino?.frei && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Maus0', 'Maus2'].some(k => e.taste(k))) this.kam.kinoEnde();
     this.geschosseBild(this.gefroren ? 0 : dt);
     this.braendeBild(this.gefroren ? 0 : dtA);
   }
@@ -508,10 +511,15 @@ export class Waffen {
     if (z) {
       z.t += dt;
       if (z.art === 'ulti') {
-        // Held steht fest und schaut zum Zielpunkt, der Clip schiebt ihn beim Ruck ein Stück zurück
+        // Held steht fest und schaut zum Zielpunkt, der Clip schiebt ihn beim Ruck ein Stück zurück.
+        // Kurz nach dem Ruck ist er frei: Laufen, Springen oder Angreifen beendet die Pose, die Ulti wirkt allein weiter.
+        const frei = z.t >= ULTI.los + 0.3;
+        if (frei && this.kam.kino) this.kam.kino.frei = true;
+        const will = e && (e.taste('KeyW') || e.taste('KeyA') || e.taste('KeyS') || e.taste('KeyD') || e.neu('Space') || e.neu('KeyC') || gedrueckt || rechts);
+        if (frei && will) { this.zauberNun = null; h.einmalStop(); this.kam.kinoEnde(); return; }
         this.steuerung.mod.tempo = 0; this.steuerung.mod.blick = z.blick;
         this.wurzelSchub(z, h.clipZeit(z.clip), dt);
-        if (z.t >= z.dauer) this.zauberNun = null;
+        if (z.t >= z.dauer) { this.zauberNun = null; if (this.kam.kino) this.kam.kino.frei = true; }
         return;
       }
       if (z.art === 'sprung') return this.sprungBild(z);
@@ -1015,8 +1023,22 @@ export class Waffen {
     const marken = blitz ? ziele.map((t, i) => ({ t: U.kerbe + i * kerbeAb, puppe: t })) : [];
     this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, kino: false, los: false, gw: blitz ? { i: 0, n: Math.round(F.dauer / F.alle), schluss: false } : null };
     this.ulti = 0;
+    this.beiUlti?.({ frost: U.frost, los: U.los });   // Mitspieler frieren mit ein
     this.druck = null;
     this.held.zielKorrektur && (this.held.zielKorrektur.an = false);
+  }
+
+  // Ulti eines Mitspielers: auch hier steht die Welt samt eigenem Helden, alles wird grau, bis er entlädt
+  fremdeUlti(frost = ULTI.frost, los = ULTI.los) { this.fremd = { t: 0, frost, los }; }
+  fremdBild(dt) {
+    const f = this.fremd; if (!f) return;
+    f.t += dt;
+    const halt = f.t >= f.frost && f.t < f.los;
+    const fr = f.t < f.los ? glatt((f.t - f.frost) / 0.16) : 1 - glatt((f.t - f.los) / 0.12);
+    if (this.ultiNun) { this.gefroren = this.gefroren || halt; this.frost = Math.max(this.frost, fr); }
+    else { this.gefroren = halt; this.frost = fr; }
+    this.fremdHalt = halt;
+    if (f.t > f.los + 0.15) { this.fremd = null; this.fremdHalt = false; if (!this.ultiNun) { this.gefroren = false; this.frost = 0; } }
   }
 
   // je Schritt (echte Zeit): Einfrieren, Kamerafahrt, Entladung, Treffer

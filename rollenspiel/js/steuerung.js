@@ -1,9 +1,9 @@
 // Bewegung des Helden: Laufen relativ zur Kamera, Springen mit Kojotenzeit und Sprungpuffer, Doppelsprung in der Luft,
-// kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (C), fahrende Plattformen.
+// kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.15';
-import { STEIG_MAX } from './physik.js?v=n0.15';
+import { W } from './werte.js?v=n0.15b';
+import { STEIG_MAX } from './physik.js?v=n0.15b';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -51,7 +51,7 @@ export class Steuerung {
     const wunsch = this._w.set(0, 0, 0).addScaledVector(f, vor).addScaledVector(r, seit);
     if (wunsch.lengthSq() > 1) wunsch.normalize();
     const richtung = this._d.copy(wunsch);
-    if (SCHALTER.gehen && e.neu('KeyC')) this.gehModus = !this.gehModus;
+    if (SCHALTER.gehen && e.neu('KeyX')) this.gehModus = !this.gehModus;
     let tempo = W.laufen;
     if (SCHALTER.gehen && this.gehModus) tempo = W.gehen;
     this.rennt = SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight'));
@@ -105,8 +105,8 @@ export class Steuerung {
     this.rutschZeit = this.rutscht ? (this.rutschZeit || 0) + dt : 0;
     this.rutschNach = this.rutscht ? 0.15 : Math.max(0, (this.rutschNach || 0) - dt);
     this.rutschBild = (this.rutschBild && this.rutschNach > 0) || this.rutschZeit > 0.1;
-    // Slide nach vorn (Strg): aus dem Lauf flach nach vorn rutschen, wird langsamer; Sprung bricht ihn ab und nimmt den Schwung mit
-    if (e.neu('ControlLeft') || e.neu('ControlRight')) this.slideWunsch = 0.15; else this.slideWunsch = Math.max(0, (this.slideWunsch || 0) - dt);
+    // Slide nach vorn (C): aus dem Lauf flach nach vorn rutschen, wird langsamer; Sprung bricht ihn ab und nimmt den Schwung mit
+    if (e.neu('KeyC')) this.slideWunsch = 0.15; else this.slideWunsch = Math.max(0, (this.slideWunsch || 0) - dt);
     this.slidePause = Math.max(0, (this.slidePause || 0) - dt);
     const vS = Math.hypot(this.v.x, this.v.z);
     if (!this.slide && this.slideWunsch > 0 && this.amBoden && !this.rutscht && vS > 3.5 && this.slidePause <= 0) {
