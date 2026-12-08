@@ -395,3 +395,16 @@ body.heldenwahl #pause { visibility: hidden; }
 #messText { margin: 0; padding: 10px 12px; max-height: 56vh; overflow: auto; white-space: pre; user-select: text;
   font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--asche); background: rgba(0, 0, 0, .38); border: 1px solid var(--kante); }
 #messbericht .reihe-knoepfe { display: flex; gap: 8px; margin-top: 12px; }
+
+/* ---------- Spieler-HUD (Review 10): wächst mit dem Fenster, Prüf-Anzeigen getrennt, keine Schrift unter 12 px ---------- */
+:is(#lebenslage, #waffenleiste, #waffenhinweis, #faehig, #meldung) { zoom: var(--hud, 1); }
+#tasten { display: none; }
+body:is(.pruefen, .anfang) #tasten { display: block; }
+#waffenhinweis { transition: opacity .8s ease; }
+#waffenhinweis.still { opacity: 0; }
+#faehig .kreis kbd { font-size: 12px; }
+#faehig .kreis.gross .titel { font-size: 13px; }
+#lebenslage .stufe small { font-size: 12px; }
+#faehig .grund { position: absolute; right: 0; bottom: calc(100% + 30px); font: 400 15px/1.2 var(--hud-serif); color: #e8dcc8; white-space: nowrap;
+  background: rgba(10, 11, 11, .8); box-shadow: inset 0 0 0 1px rgba(176, 141, 60, .4); padding: 5px 12px; opacity: 0; transition: opacity .15s; }
+#faehig .grund.an { opacity: 1; }

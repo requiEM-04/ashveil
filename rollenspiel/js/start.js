@@ -93,6 +93,10 @@ async function start() {
   const kam = new Verfolger(grafik.kamera, welt, kapsel.collider);
   kam.gier = START_BLICK;
   const pruef = new Pruefstand($('#messwerte'));
+  let tastenRest = 25; document.body.classList.add('anfang');
+  // HUD wächst mit dem Fenster: 1280×720 = 1, 1920×1080 = 1,35 (über CSS zoom an den HUD-Teilen)
+  const hudGroesse = () => document.documentElement.style.setProperty('--hud', Math.min(1.35, Math.max(1, Math.min(innerHeight / 800, innerWidth / 1422))).toFixed(3));
+  hudGroesse(); addEventListener('resize', hudGroesse);
   const staub = new Staub(grafik.szene);
   const lauf = parkour ? new Parkour(parkour, $('#parkour')) : null;
   fortschritt(0.6, 'Waffen …');
@@ -471,6 +475,8 @@ async function start() {
     grafik.bild();
     zahlen.bild(dt, innerWidth, innerHeight);
     const fangen = document.body.classList.contains('gefangen');
+    // Tastenliste: die ersten 25 s im Spiel, danach nur mit F3
+    if (fangen && tastenRest > 0) { tastenRest -= dtEcht; if (tastenRest <= 0) document.body.classList.remove('anfang'); }
     anzeige.bild(waffen.stand(), kam.zielIst > 0.5, fangen ? waffen.blockPunkt(innerWidth, innerHeight) : null);
     anzeige.zustand(zustand, dt);
     anzeige.meldung(gegner.abholen());

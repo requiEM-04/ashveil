@@ -6,12 +6,15 @@ export class Pruefstand {
     this.zeiten = [];
     this.summe = 0; this.n = 0; this.letzte = 0;
     this.fps = 0; this.ms95 = 0;
-    let an = true;
-    try { an = localStorage.getItem('ashveil.messwerte') !== 'aus'; } catch (e) { /* ohne Speicher */ }
+    // Prüf-Anzeigen (Messwerte und Tastenliste) sind fürs Entwickeln: ab n0.26 erst mit F3 an, dann gemerkt
+    let an = false;
+    try { an = localStorage.getItem('ashveil.messwerte') === 'an'; } catch (e) { /* ohne Speicher */ }
     this.el.hidden = !an;
+    document.body.classList.toggle('pruefen', an);
   }
   umschalten() {
     this.el.hidden = !this.el.hidden;
+    document.body.classList.toggle('pruefen', !this.el.hidden);
     try { localStorage.setItem('ashveil.messwerte', this.el.hidden ? 'aus' : 'an'); } catch (e) { /* ohne Speicher */ }
   }
   bild(dtEcht, info) {

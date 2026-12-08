@@ -80,6 +80,10 @@ export class Kampfanzeige {
       this.faehig.appendChild(c);
       this.kreise[k] = c;
     }
+    // Zu früh gedrückt: kurz in Worten, warum (Abklingzeit oder Ulti noch nicht voll)
+    this.grund = document.createElement('div');
+    this.grund.className = 'grund';
+    this.faehig.appendChild(this.grund);
     document.body.append(this.hinweis, leiste, this.ladung, this.lage, this.meldungEl, this.schmerzEl, this.gefallen, this.faehig);
     this.bereitAlt = {};
     this.klasse = null;
@@ -129,8 +133,11 @@ export class Kampfanzeige {
       this.hinweis.textContent = this.platz ? 'Schlund setzen: linke Maus oder F · rechte Maus: abbrechen' : stand.waffen[stand.wahl]?.hinweis || '';
       this.hinweis.classList.toggle('setzen', this.platz);
       this.hinweis.classList.remove('neu'); void this.hinweis.offsetWidth; this.hinweis.classList.add('neu');
+      this.hinweisAb = performance.now();
       this.kreise.f.classList.toggle('setzt', this.platz);
     }
+    // Der Waffenhinweis ist eine Lernhilfe: nach 8 s blendet er aus (beim Schlund setzen bleibt er)
+    this.hinweis.classList.toggle('still', !this.platz && performance.now() - (this.hinweisAb ?? 0) > 8000);
     // Fähigkeiten: Abklingzeit als dunkler Kreisausschnitt mit Sekunden, die Ulti füllt ihren Rand
     this.faehig.classList.toggle('an', !!stand.faehig);
     if (stand.faehig) { const da = new Set(stand.faehig.map(f => f.k)); for (const k of Object.keys(this.kreise)) this.kreise[k].hidden = !da.has(k); }
@@ -154,7 +161,18 @@ export class Kampfanzeige {
       this.bereitAlt[f.k] = bereit;
       c.title = f.titel;
     }
-    if (stand.wartet) { const c = this.kreise[stand.wartet]; if (c && !c.classList.contains('nein')) { c.classList.add('nein'); setTimeout(() => c.classList.remove('nein'), 320); } }
+    if (stand.wartet) {
+      const c = this.kreise[stand.wartet];
+      if (c && !c.classList.contains('nein')) {
+        c.classList.add('nein'); setTimeout(() => c.classList.remove('nein'), 320);
+        const f = stand.faehig?.find(x => x.k === stand.wartet);
+        if (f) {
+          this.grund.textContent = f.ulti ? `${f.titel}: lädt noch (${Math.floor(f.ladung * 100)} %)`
+            : `${f.titel}: noch ${f.rest < 1 ? f.rest.toFixed(1).replace('.', ',') : Math.ceil(f.rest)} s`;
+          this.grund.classList.add('an'); clearTimeout(this.grundUhr); this.grundUhr = setTimeout(() => this.grund.classList.remove('an'), 1400);
+        }
+      }
+    }
     stand.waffen.forEach((w, i) => {
       const f = this.felder[i];
       f.querySelector('i').style.transform = `scaleX(${w.laden.toFixed(3)})`;
