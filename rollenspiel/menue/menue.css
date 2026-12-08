@@ -103,6 +103,8 @@ body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh 
 #hauptmenue .einstellungen { position: fixed; transform: translateX(-50%); z-index: 2; min-width: 19rem; padding: 1.1rem 1.4rem 1rem;
   background: linear-gradient(180deg, rgba(18, 19, 19, .82), rgba(18, 19, 19, .7)); border: 1px solid rgba(139, 150, 112, .4); box-shadow: inset 0 0 18px rgba(0, 0, 0, .6); }
 #hauptmenue .einstellungen[hidden] { display: none; }
+/* sehr kleine Fenster: lieber scrollen als „Zurück“ abschneiden (einstieg.js rückt die Tafel zuerst nach oben) */
+#hauptmenue .einstellungen { max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }
 #hauptmenue .einstellungen h2 { margin: 0 0 .8rem; font: 400 clamp(15px, 1.3vw, 22px)/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: var(--knochen); text-align: center; }
 #hauptmenue .einstellungen .zeile { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .55rem 0; font: 400 15px/1.2 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--text); }
 #hauptmenue .einstellungen .wahl { display: flex; gap: 4px; }

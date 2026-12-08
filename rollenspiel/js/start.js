@@ -1,38 +1,39 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.26';
-import { physikStart, Kapsel } from './physik.js?v=n0.26';
-import * as testKarte from './testgelaende.js?v=n0.26';
-import * as lichtung from './lichtung.js?v=n0.26';
-import { Eingabe } from './eingabe.js?v=n0.26';
-import { Verfolger } from './kamera.js?v=n0.26';
-import { Held } from './held.js?v=n0.26';
-import { Steuerung } from './steuerung.js?v=n0.26';
-import { Pruefstand } from './pruefstand.js?v=n0.26';
-import { Regler } from './regler.js?v=n0.26';
-import { W } from './werte.js?v=n0.26';
-import { Staub } from './staub.js?v=n0.26';
-import * as toene from './kampf/toene_datei.js?v=n0.26';
-import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.26';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.26';
-import { Parkour } from './parkour.js?v=n0.26';
-import { Effekte } from './kampf/effekte.js?v=n0.26';
-import { Puppen } from './kampf/puppen.js?v=n0.26';
-import { Zahlen } from './kampf/zahlen.js?v=n0.26';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.26';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.26';
-import { Gegner } from './kampf/gegner.js?v=n0.26';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.26';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.26';
-import { Nachbild } from './kampf/nachbild.js?v=n0.26';
-import { randPuls } from './kampf/teilchen.js?v=n0.26';
-import { Tageszeit } from './tageszeit.js?v=n0.26';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.26';
-import { Ziele } from './kampf/ziele.js?v=n0.26';
-import { Zustand } from './kampf/zustand.js?v=n0.26';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.26';
-import { Messlauf } from './messlauf.js?v=n0.26';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.27';
+import { physikStart, Kapsel } from './physik.js?v=n0.27';
+import * as testKarte from './testgelaende.js?v=n0.27';
+import * as lichtung from './lichtung.js?v=n0.27';
+import { Eingabe } from './eingabe.js?v=n0.27';
+import { Verfolger } from './kamera.js?v=n0.27';
+import { Held } from './held.js?v=n0.27';
+import { Steuerung } from './steuerung.js?v=n0.27';
+import { Pruefstand } from './pruefstand.js?v=n0.27';
+import { Regler } from './regler.js?v=n0.27';
+import { W } from './werte.js?v=n0.27';
+import { Staub } from './staub.js?v=n0.27';
+import * as toene from './kampf/toene_datei.js?v=n0.27';
+import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.27';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.27';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.27';
+import { Parkour } from './parkour.js?v=n0.27';
+import { Effekte } from './kampf/effekte.js?v=n0.27';
+import { Puppen } from './kampf/puppen.js?v=n0.27';
+import { Zahlen } from './kampf/zahlen.js?v=n0.27';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.27';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.27';
+import { Gegner } from './kampf/gegner.js?v=n0.27';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.27';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.27';
+import { Nachbild } from './kampf/nachbild.js?v=n0.27';
+import { randPuls } from './kampf/teilchen.js?v=n0.27';
+import { Tageszeit } from './tageszeit.js?v=n0.27';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.27';
+import { Ziele } from './kampf/ziele.js?v=n0.27';
+import { Zustand } from './kampf/zustand.js?v=n0.27';
+import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.27';
+import { Messlauf } from './messlauf.js?v=n0.27';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -228,6 +229,14 @@ async function start() {
   let eigeneStufe = eigen;
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
   // Töne: Aus, Leise, Normal, Laut (ohne Klick-Ton beim Umschalten)
+  // Blitze (Voll, Gedämpft) und Wackeln (Voll, Halb, Aus): Barrierefreiheit, gilt sofort
+  let himmelBlitz = 0;
+  for (const art of ['blitze', 'wackeln']) {
+    const knoepfe = [...document.querySelectorAll(`#${art} button`)];
+    const zeigen = () => knoepfe.forEach(b => b.classList.toggle('an', b.dataset.wert === RUHE[art]));
+    knoepfe.forEach(b => b.onclick = () => { ruheSetzen(art, b.dataset.wert); zeigen(); });
+    zeigen();
+  }
   const tonKnoepfe = [...document.querySelectorAll('#toene button')];
   const tonZeigen = () => { const w = tonLesen(); tonKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.ton === w)); };
   tonKnoepfe.forEach(b => b.onclick = () => { tonMerken(b.dataset.ton); tonAnwenden(b.dataset.ton, zauberbild); tonZeigen(); });
@@ -463,8 +472,10 @@ async function start() {
     // ohne Nachbild (Stufe leicht) färbt ein Filter auf der Leinwand beim Einfrieren grau
     const grau = nachbild.an ? 0 : Math.round(waffen.frost * 20) / 20;
     if (grau !== grauAlt) { grauAlt = grau; grafik.r.domElement.style.filter = grau > 0 ? `grayscale(${grau}) brightness(${1 - 0.12 * grau})` : ''; }
-    if (zauberbild.dunkel < 1 || zauberbild.blitzHell > 0) {
-      grafik.himmel.intensity = grafik.himmel.intensity * zauberbild.dunkel + zauberbild.blitzHell * 1.2;
+    // Blitze gedämpft: Himmel hellt höchstens 0,15 auf und folgt weich (kein Zucken bei schnellen Blitzfolgen)
+    himmelBlitz = RUHE.sanft ? himmelBlitz + (Math.min(0.15, zauberbild.blitzHell) - himmelBlitz) * (1 - Math.exp(-dt / 0.3)) : zauberbild.blitzHell;
+    if (zauberbild.dunkel < 1 || himmelBlitz > 0.002) {
+      grafik.himmel.intensity = grafik.himmel.intensity * zauberbild.dunkel + himmelBlitz * 1.2;
       grafik.sonne.intensity *= zauberbild.dunkel * zauberbild.dunkel;
     }
     if (!pause.hidden) zeitZeigen();

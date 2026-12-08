@@ -4,7 +4,8 @@
 // Auf „leicht“ ohne Nachbearbeitung: dann nur Frost als Farbfilter auf dem Bild (kein Leuchten, kein Flimmern).
 import * as T from 'drei';
 import { bloom } from '../../../vendor/gpu/bloom.js?v=r187';
-import { rauschTextur } from './feuer.js?v=n0.26';
+import { rauschTextur } from './feuer.js?v=n0.27';
+import { RUHE } from '../ruhe.js?v=n0.27';
 
 const TSL = T.TSL;
 const _p = new T.Vector3();
@@ -68,14 +69,20 @@ export class Nachbild {
   akzent(farbe, weite = [0.87, 0.963]) { this.U.AKZENT.value.set(farbe); this.U.AKZENT_W.value.set(weite[0], weite[1]); }
 
   // Ereignisse
-  blitz(st = 1) { this.blitzW = Math.max(this.blitzW, st); }
-  stoss(st = 1) { this.wuchtW = Math.max(this.wuchtW, st); }
+  // Blitze gedämpft: höchstens 0,2 und weich ansteigend (blitzZiel), damit schnelle Folgen nicht flackern
+  blitz(st = 1) { if (RUHE.sanft) this.blitzZiel = Math.max(this.blitzZiel || 0, Math.min(0.2, st * 0.25)); else this.blitzW = Math.max(this.blitzW, st); }
+  stoss(st = 1) { this.wuchtW = Math.max(this.wuchtW, st * RUHE.wackelF); }
   hitze(i, p, r, st) { const h = this.quellen[i]; if (!h) return; h.p.copy(p); h.r = r; h.st = st; }
 
   // je Bild: Werte abklingen lassen, Hitzequellen auf den Bildschirm rechnen. tag: 0 Nacht … 1 Tag
   bild(dt, tag = 1) {
     this.uhr += dt;
-    this.blitzW = Math.max(0, this.blitzW - dt * 14);
+    if (RUHE.sanft) {
+      // weich: steigt in etwa 0,15 s, fällt in etwa 0,6 s; mehrere Blitze kurz hintereinander werden ein Aufhellen
+      const z = this.blitzZiel || 0;
+      this.blitzW += (z - this.blitzW) * (1 - Math.exp(-dt / (z > this.blitzW ? 0.15 : 0.6)));
+      this.blitzZiel = Math.max(0, z - dt * 0.5);
+    } else this.blitzW = Math.max(0, this.blitzW - dt * 14);
     this.wuchtW = Math.max(0, this.wuchtW - dt * 2.2);
     const U = this.U, k = this.g.kamera;
     U.FROST.value = this.frost; U.BLITZ.value = this.blitzW; U.WUCHT.value = this.wuchtW; U.NZ.value = this.uhr; U.ASP.value = k.aspect;

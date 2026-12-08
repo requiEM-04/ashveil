@@ -1,8 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.26';
-import { freieStrecke } from './physik.js?v=n0.26';
+import { W } from './werte.js?v=n0.27';
+import { freieStrecke } from './physik.js?v=n0.27';
+import { RUHE } from './ruhe.js?v=n0.27';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -107,8 +108,8 @@ export class Verfolger {
 
   wackelnBild() {
     // Wackeln: kleiner Versatz und etwas Drehung, klingt außen ab
-    if (this.wackeln > 0.01) {
-      const w = this.wackeln * 0.0025;
+    if (this.wackeln > 0.01 && RUHE.wackelF > 0) {
+      const w = this.wackeln * 0.0025 * RUHE.wackelF;   // Einstellung Wackeln: Voll, Halb, Aus
       this.k.position.x += (Math.random() - 0.5) * w; this.k.position.y += (Math.random() - 0.5) * w; this.k.position.z += (Math.random() - 0.5) * w;
       this.k.rotation.z += (Math.random() - 0.5) * w * 0.35;
     }

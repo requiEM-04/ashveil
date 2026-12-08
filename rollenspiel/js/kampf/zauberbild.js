@@ -9,18 +9,19 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.26';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.26';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.26';
-import { Faeden } from './faden.js?v=n0.26';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.26';
-import { VERKOHLEN } from './verkohlen.js?v=n0.26';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.26';
-import { NAHKAMPF } from './nahkampf.js?v=n0.26';
-import { FORMEN } from './formen.js?v=n0.26';
-import { ELEMENTE } from './elemente.js?v=n0.26';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.26';
-import * as toeneDatei from './toene_datei.js?v=n0.26';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.27';
+import { RUHE } from '../ruhe.js?v=n0.27';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.27';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.27';
+import { Faeden } from './faden.js?v=n0.27';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.27';
+import { VERKOHLEN } from './verkohlen.js?v=n0.27';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.27';
+import { NAHKAMPF } from './nahkampf.js?v=n0.27';
+import { FORMEN } from './formen.js?v=n0.27';
+import { ELEMENTE } from './elemente.js?v=n0.27';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.27';
+import * as toeneDatei from './toene_datei.js?v=n0.27';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -187,8 +188,9 @@ export class Zauberbild {
   // Nachts sind die Lichter schwächer (sonst brennt das Bild aus), am Tag tragen sie die Farbe
   nachtF() { return 0.5 + 0.5 * klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1); }
   blitzLicht(p, farbe, spitze, ab, weite = 10) {
-    const L = this.licht(farbe, weite), s = spitze * this.nachtF();
-    this.lauf(e => { const k = Math.exp(-e.t * ab) * (0.85 + 0.15 * Math.sin(e.t * 60)); L.setzen(p, s * k); if (k < 0.01) { L.aus(); return false; } });
+    // Blitze gedämpft: schwächer, weich an (0,08 s), halb so schnell aus, ohne Flimmern
+    const sanft = RUHE.sanft, L = this.licht(farbe, weite), s = spitze * this.nachtF() * (sanft ? 0.4 : 1), ab2 = sanft ? ab * 0.5 : ab;
+    this.lauf(e => { const k = Math.exp(-e.t * ab2) * (sanft ? Math.min(1, e.t / 0.08) : 0.85 + 0.15 * Math.sin(e.t * 60)); L.setzen(p, s * k); if (k < 0.01 && e.t > 0.08) { L.aus(); return false; } });
   }
   hitze(i, p, r, st) { this.nachbild?.hitze(i, p, r, st); }
   // Ton mit Abstand zur Kamera (ferne Zauber des Mitspielers leiser)
