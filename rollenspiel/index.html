@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.22">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.22">
+  <link rel="stylesheet" href="stil.css?v=n0.33">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.33">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -31,7 +31,10 @@
       <h2>Einstellungen</h2>
       <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name (für das Spiel zu zweit)"></div>
       <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
+      <div class="zeile"><span>Töne</span><div class="wahl" data-wahl="ton"><button data-wert="aus">Aus</button><button data-wert="leise">Leise</button><button data-wert="normal">Normal</button><button data-wert="laut">Laut</button></div></div>
       <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
+      <div class="zeile"><span>Blitze</span><div class="wahl" data-wahl="blitze"><button data-wert="voll">Voll</button><button data-wert="gedaempft">Gedämpft</button></div></div>
+      <div class="zeile"><span>Wackeln</span><div class="wahl" data-wahl="wackeln"><button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button></div></div>
       <div class="zeile"><span>Tageszeit</span><div class="wahl" data-wahl="zeit"><button data-wert="tag">Tag</button><button data-wert="nacht">Nacht</button></div></div>
       <div class="zeile"><span>Wechsel</span><div class="wahl" data-wahl="lauf"><button data-wert="an">Läuft</button><button data-wert="aus">Bleibt</button></div></div>
       <button class="zurueck">Zurück</button>
@@ -43,6 +46,7 @@
   </div>
   <canvas id="welt" aria-label="Testgelände"></canvas>
   <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="blockpunkt" aria-hidden="true"></div>
   <div id="messwerte" aria-live="off"></div>
   <div id="parkour" hidden></div>
   <div id="tasten">WASD laufen · Umschalt rennen · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte · F4 Trefferzonen</div>
@@ -69,6 +73,9 @@
       <div class="reihe">
         <button data-element="schwarzfeuer" style="--k:#c21a2a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/><path d="M16 29c-2.4 0-4-1.6-4-3.8 0-2.6 2.4-3.8 2.6-6.4 2.6 1.6 5.4 3.6 5.4 6.4 0 2.2-1.6 3.8-4 3.8z"/></svg><b>Schwarzes Feuer</b><small>Brand, Fläche</small></button>
         <button data-element="dunkelblitz" style="--k:#7a2cff"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3L8 18h7l-3 11 12-16h-7z"/></svg><b>Dunkle Blitze</b><small>Ladung, Betäubung</small></button>
+        <button data-element="pesthauch" style="--k:#7aa810"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-3.6 5.6-8.6 10.4-8.6 16 0 5 3.9 9 8.6 9s8.6-4 8.6-9c0-5.6-5-10.4-8.6-16zm-2.4 14.2a2 2 0 110 4 2 2 0 010-4zm5.2 3.6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z"/></svg><b>Pesthauch</b><small>Gift-Stapel, Gas</small></button>
+        <button data-element="schwarzwasser" style="--k:#8aa4b4"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21c3.2 0 4.4-2.2 6.6-5.6C12 11.6 15 8 20.4 8c3.6 0 6.2 1.8 7.6 4.6-1.8-1-3.8-1.3-5.6-.6 1.8.6 3 2 3 3.8-2.2-1.6-5.4-1.4-7.2.6-1.9 2-2.6 4.6-4.6 6.2-1.6 1.3-3.8 1.8-6.6 1.8H3z"/><path d="M3 25.6h26v2.4H3z"/></svg><b>Schwarzwasser</b><small>Nässe, Stoß, Sog</small></button>
+        <button data-element="grabeserde" style="--k:#a88a66"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/></svg><b>Grabeserde</b><small>Erschüttern, Wall, Gruben</small></button>
       </div>
       <p class="spaeter">Zum Testen. Das Element wird bei der Heldenerschaffung gewürfelt.</p>
     </div>
@@ -108,6 +115,24 @@
         <button data-stufe="leicht">Leicht</button><button data-stufe="mittel">Mittel</button><button data-stufe="hoch">Hoch</button>
       </div>
     </div>
+    <div class="zeile">
+      <span>Töne</span>
+      <div class="wahl" id="toene">
+        <button data-ton="aus">Aus</button><button data-ton="leise">Leise</button><button data-ton="normal">Normal</button><button data-ton="laut">Laut</button>
+      </div>
+    </div>
+    <div class="zeile">
+      <span>Blitze</span>
+      <div class="wahl" id="blitze">
+        <button data-wert="voll">Voll</button><button data-wert="gedaempft">Gedämpft</button>
+      </div>
+    </div>
+    <div class="zeile">
+      <span>Wackeln</span>
+      <div class="wahl" id="wackeln">
+        <button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button>
+      </div>
+    </div>
     <button id="messen" class="knopf">Leistung messen (etwa 6 Min.)</button>
     <p class="klein" id="technik"></p>
   </div>
@@ -125,6 +150,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.22"></script>
+  <script type="module" src="js/einstieg.js?v=n0.33"></script>
 </body>
 </html>

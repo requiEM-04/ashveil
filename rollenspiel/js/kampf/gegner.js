@@ -3,11 +3,11 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.22';
-import * as klang from '../../../js/klang.js?v=n0.22';
-import * as toene from './toene_datei.js?v=n0.22';
-import { AKTIV } from './elemente.js?v=n0.22';
-import { Verkohlen } from './verkohlen.js?v=n0.22';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.33';
+import * as klang from '../../../js/klang.js?v=n0.33';
+import * as toene from './toene_datei.js?v=n0.33';
+import { AKTIV } from './elemente.js?v=n0.33';
+import { Verkohlen } from './verkohlen.js?v=n0.33';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -22,11 +22,13 @@ const FARBEN = {
   hauptmann: { stoff: '#161719', leder: '#1c1410', akzent: '#9e1c26', metall: '#8a7a55', holz: '#3a2b1f', fell: '#2e2a26', seil: '#4c4434' },
 };
 // Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
+// Vorbereitung bis zum Kontakt (Review 4): kurzer Hieb 0,4–0,5 s, schwerer 0,7–0,9 s. Der schwere Hieb hält dafür am höchsten
+// Punkt des Ausholens kurz an (apex in Clip-Sekunden, halt in s) statt in Zeitlupe zu laufen; Spitze der Klinge dort am langsamsten.
 const ARTEN = {
   krieger: { titel: 'Kämpfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
-    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4 }, { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 0.8, kontakt: 0.32 }] },
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.8, kontakt: 0.32 }] },
   hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
-    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true }, { clip: 'Sword_Slash', von: 0.1, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.15 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
 };
 // Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
 // Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
@@ -133,7 +135,7 @@ export class Gegner {
   wecken(g, p, blick) {
     g.verkohlen?.zuruecksetzen();
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
-    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0;
+    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
@@ -158,6 +160,16 @@ export class Gegner {
   // ---------- Treffer am Gegner (von den Waffen über Ziele) ----------
   zug(g, v) { if (!g.tot && g.aktiv) g.zug = (g.zug || V()).add(v); }
   stoss(g, r, wucht) { if (!g.tot) g.stoss.addScaledVector(V(r.x, 0, r.z), wucht * (g.w.standhaft ? 1.6 : 3.4)); }
+  // Schwarzwasser: Schub um etwa m Meter in r (klingt wie der Rückstoß ab: Weg = Tempo / 7; der Hauptmann knapp halb so weit)
+  schub(g, r, m) { const l = Math.hypot(r.x, r.z); if (!g.tot && l > 1e-4 && m > 0) g.stoss.addScaledVector(V(r.x / l, 0, r.z / l), m * 7 * (g.w.standhaft ? 0.47 : 1)); }
+  // festhalten (Sog): steht s lang still (bricht einen Angriff ab), läuft nicht gegen den Zug an
+  halten(g, s) { if (g.tot || g.zustand === 'betaeubt') return; this.abbrechen(g); if (g.zustand !== 'taumeln') g.t = 0; g.zustand = 'taumeln'; g.t = Math.max(g.t, s); }
+  // hochwerfen: Scheitel etwa m Meter über dem Boden (Schwerkraft 22 m/s²)
+  hoch(g, m) { if (!g.tot && m > 0) g.hochV = Math.sqrt(2 * 22 * m); }
+  // durchnässt: dauer s lang läuft alles am Gegner mit faktor (wie der Fluch, beides zusammen multipliziert); dauer 0 hebt auf
+  nass(g, dauer, faktor = 0.7) { if (!g.tot || dauer <= 0) { g.nass = dauer; g.nassF = faktor; } }
+  // Grabeserde (Grabeinsturz): sinkt in dauer s um tief m ein (Bild und Trefferpunkte; die Kapsel bleibt stehen), versenken(g, 0) holt ihn heraus
+  versenken(g, tief, dauer = 0.3) { if (g.tot && tief > 0) return; g.sinkZiel = tief; g.sinkTempo = Math.max(0.05, Math.abs(tief - (g.sink || 0))) / Math.max(0.03, dauer); }
   // Woher der Schlag kommt (richtung = vom Angreifer zum Ziel), in vier Sektoren zu je 90° um den Blick des Gegners
   seite(g, r) {
     const fx = Math.sin(g.blick), fz = Math.cos(g.blick), sx = -r.x, sz = -r.z, l = Math.hypot(sx, sz) || 1;
@@ -172,7 +184,7 @@ export class Gegner {
     return name === art ? 0 : dauer;
   }
   // reaktion (Klassen-Kits): leicht = zuckt und hält Stand, schwer = taumelt, um = wirft um, keine; sonst nach Wucht
-  schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1 } = {}) {
+  schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1, liegen = null } = {}) {
     if (g.tot) return null;
     const echt = Math.min(n, Math.max(0, g.leben));   // Erfahrung nur für Schaden, den das Leben wirklich trägt
     g.leben -= n;
@@ -186,7 +198,7 @@ export class Gegner {
     else if (reaktion === 'um' && !fest && g.held.hat('Treffer_Umgeworfen')) {
       this.abbrechen(g);
       g.held.spiele('Treffer_Umgeworfen', { voll: true, ein: 0.04, aus: 0.3, tempo: 1.15 }); g.wurzel = null;
-      g.zustand = 'taumeln'; g.t = 1.5;
+      g.zustand = 'taumeln'; g.t = liegen ?? 1.5;
     } else if (schwer && !fest) {
       this.abbrechen(g);
       const d = this.reaktionClip(g, 'Treffer_Schwer', seite, { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
@@ -224,7 +236,7 @@ export class Gegner {
   }
   sterben(g, r) {
     this.abbrechen(g);
-    g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0; g.langsam = 0;
+    g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0; g.langsam = 0; g.nass = 0;
     g.kapsel.collider.setEnabled(false);
     // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
     // Tod je Richtung (treffer_varianten.glb): von vorn auf den Rücken, von hinten aufs Gesicht, von rechts nach links
@@ -256,7 +268,7 @@ export class Gegner {
     const halten = lebend.filter(g => g.token).length;
     const maxTok = this.welle >= 2 ? 2 : 1;
     if (!heldTot && halten < maxTok) {
-      const kand = lebend.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0)
+      const kand = lebend.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
         .map(g => ({ g, d: Math.hypot(fuss.x - g.p.x, fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
       if (kand.length) kand[0].g.token = true;
     }
@@ -271,6 +283,9 @@ export class Gegner {
 
   denken(g, dt, H, heldTot, lebend) {
     if (g.langsam > 0) dt *= g.langsamF ?? 0.5;   // Fluch: alles am Gegner halb so schnell (läuft in nachher ab)
+    if (g.nass > 0) dt *= g.nassF ?? 0.7;         // Schwarzwasser: durchnässt etwas langsamer
+    // Faulnebel (Pesthauch): blind s lang hat er den Helden verloren, irrt im Kreis und greift nicht an
+    const blind = g.blind > 0; if (blind) { g.blind = Math.max(0, g.blind - dt); g.token = false; }
     const dx = H.x - g.p.x, dz = H.z - g.p.z, d = Math.hypot(dx, dz);
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
@@ -296,10 +311,13 @@ export class Gegner {
       dreh = a.t < a.kontakt - 0.15 ? 5 : 0;
       // Ausfallschritt, wenn der Held zurückweicht
       if (a.t > a.kontakt - 0.32 && a.t < a.kontakt - 0.04 && d > w.reichweite - 0.5) { ziel = H; tempo = 3.2; }
-      if (!a.warn && a.t >= a.kontakt - 0.34) {
+      // Gehaltenes Ausholen (schwerer Hieb): nach der Pause weiterspielen
+      if (a.halt && !a.halt.weiter && a.t >= a.halt.bis) { a.halt.weiter = true; g.held.weiter({ bis: a.def.bis, tempo: a.def.tempo }); }
+      // Warnung an der Klinge: kurz 0,34 s vor dem Kontakt, schwer 0,6 s vorher und länger
+      if (!a.warn && a.t >= a.kontakt - (a.def.schwer ? 0.6 : 0.34)) {
         a.warn = true;
         const spitze = this.spitze(g);
-        if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', 0.75 * w.groesse, 0.22); this.effekte.funken(spitze, '#ff6a4a', 5, 2, 0.3); }
+        if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', (a.def.schwer ? 0.9 : 0.75) * w.groesse, a.def.schwer ? 0.4 : 0.22); this.effekte.funken(spitze, '#ff6a4a', a.def.schwer ? 8 : 5, 2, 0.3); }
       }
       if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; if (!toene.spiele('wusch', { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
       g.schweif.an = a.t > a.kontakt - 0.2 && a.t < a.kontakt + 0.08;
@@ -307,7 +325,8 @@ export class Gegner {
         a.erledigt = true;
         const vorn = Math.abs(wd(zuHeld, g.blick)) < 0.95;
         if (!heldTot && vorn && d < w.reichweite + 0.25 && Math.abs(H.y - g.p.y) < 1.0) {
-          this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2)),
+          // Gift ab 3 Stapeln (Pesthauch): geschwächt, macht weniger Schaden (g.schwaechung aus waffen.js)
+          this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2) * (1 - (g.schwaechung || 0))),
             richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g });
         }
       }
@@ -317,7 +336,7 @@ export class Gegner {
       if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = 1.1 + Math.random() * 1.6; }
     } else {
       // jagen: mit Angriffsrecht auf den Helden zu, sonst auf einem Kreis um ihn herum lauern
-      if (heldTot) {
+      if (heldTot || blind) {
         g.token = false;
         g.winkel += dt * 0.15 * g.kreis;
         ziel = V(H.x + Math.sin(g.winkel) * 6, H.y, H.z + Math.cos(g.winkel) * 6);
@@ -356,7 +375,7 @@ export class Gegner {
     if (v2 > 2.4 && d > 4 && g.zustand === 'jagen') blickZiel = Math.atan2(g.v.x, g.v.z);
     if (dreh) g.blick += klemm(wd(blickZiel, g.blick), -dreh * dt, dreh * dt);
     // Schwerkraft, Rückstoß, Bewegung
-    g.vy = g.kapsel.amBoden ? -1 : Math.max(-30, g.vy - 22 * dt);
+    g.vy = g.hochV ? g.hochV : g.kapsel.amBoden ? -1 : Math.max(-30, g.vy - 22 * dt); g.hochV = 0;   // hochV: hochgeworfen (Schwarzwasser)
     g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0), zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0); g.zug = null;
@@ -365,8 +384,15 @@ export class Gegner {
 
   angreifen(g) {
     const def = g.w.angriffe[g.folge++ % g.w.angriffe.length];
-    const dauer = g.held.spiele(def.clip, { von: def.von, bis: def.bis, tempo: def.tempo, ein: 0.12, aus: 0.3 });
-    g.angriff = { def, t: 0, ende: dauer, kontakt: (def.kontakt - def.von) / def.tempo, warn: false, erledigt: false };
+    if (def.halt && def.apex != null) {
+      // bis zum höchsten Punkt des Ausholens, dort halten, dann weiter (siehe Bild-Schleife)
+      const bisApex = g.held.spiele(def.clip, { von: def.von, bis: def.apex, tempo: def.tempo, ein: 0.12, aus: 0.3, halten: true });
+      const nach = bisApex + def.halt;
+      g.angriff = { def, t: 0, ende: nach + (def.bis - def.apex) / def.tempo, kontakt: nach + (def.kontakt - def.apex) / def.tempo, warn: false, erledigt: false, halt: { bis: nach, weiter: false } };
+    } else {
+      const dauer = g.held.spiele(def.clip, { von: def.von, bis: def.bis, tempo: def.tempo, ein: 0.12, aus: 0.3 });
+      g.angriff = { def, t: 0, ende: dauer, kontakt: (def.kontakt - def.von) / def.tempo, warn: false, erledigt: false };
+    }
     g.zustand = 'angriff';
   }
 
@@ -397,8 +423,9 @@ export class Gegner {
         const echt = dt > 0 ? Math.hypot(g.p.x - g.pAlt.x, g.p.z - g.pAlt.z) / dt : 0;
         g.tempo += (Math.min(echt, 6) - g.tempo) * Math.min(1, dt * 12);
       }
-      g.rumpf.set(g.p.x, g.p.y + 1.15 * g.w.groesse, g.p.z);
-      g.kopf.set(g.p.x, g.p.y + 1.62 * g.w.groesse, g.p.z);
+      const s = g.tot ? 0 : g.sink || 0;
+      g.rumpf.set(g.p.x, g.p.y - s + 1.15 * g.w.groesse, g.p.z);
+      g.kopf.set(g.p.x, g.p.y - s + 1.62 * g.w.groesse, g.p.z);
     }
   }
 
@@ -410,10 +437,16 @@ export class Gegner {
       if (!g.tot) {
         if (g.pAlt) g.held.huelle.position.lerpVectors(g.pAlt, g.p, alpha);
         else g.held.huelle.position.copy(g.p);
+        if (g.sink || g.sinkZiel) {   // eingesunken (Grabeinsturz)
+          const d = (g.sinkZiel || 0) - (g.sink || 0), sch = (g.sinkTempo || 3) * dt;
+          g.sink = Math.abs(d) <= sch ? g.sinkZiel || 0 : g.sink + Math.sign(d) * sch;
+          g.held.huelle.position.y -= g.sink;
+        }
       }
       g.held.huelle.rotation.y = g.blick;
       if (g.langsam > 0) g.langsam -= dt;
-      g.held.bild(g.langsam > 0 ? dt * (g.langsamF ?? 0.5) : dt, { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
+      if (g.nass > 0) g.nass -= dt;
+      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
       // Schweif an der Klinge
       if (g.schweif.an) {
         const ws = g.held.waffen.schwert;

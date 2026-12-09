@@ -54,6 +54,8 @@ export const ELEMENTE = {
     leuchtspur: [3, 1.6, 6.5],
     linie: [2.2, 0.7, 4.5],
     licht: '#7a2cff', lichtHell: '#a070ff', lichtFunke: '#a070ff', lichtBlitz: '#8a4cff', lichtBlitzMitte: '#b48cff', lichtGrund: '#9a6cff',
+    // Blitzlicht auf Boden und Körpern (Review 3.3): 35 % Richtung kaltes Weiß, Reichweite × 0,45, Spitze × 0,55; Violett bleibt Akzent
+    lichtMisch: { farbe: '#e6e2ff', anteil: 0.35, weite: 0.45, spitze: 0.55 },
     kante: '#7a2cff', kanteHell: '#b484ff',
     puppeGlut: '#a070ff',
     fleck: '#5a1ec4', fleckRing: '#7a2cff',
@@ -79,6 +81,166 @@ export const ELEMENTE = {
       r: { form: 'dauerstrahl', dauer: 2, dps: 12, sprung: { n: 2, weite: 5 } },
       // Rückschlag (Effekte-Paket 08.12., ersetzt Gewitter): 50 beim Ruck + 2 × 10 Nachschlag, alle betäubt
       f: { form: 'rueckschlag', weite: 32, r: 7, schaden: 50, nach: [0.18, 0.4], nachSchaden: 10, betaeubung: 2 },
+    },
+  },
+  // Pesthauch: Gift und Gas. Trifft schwach, aber jeder Treffer legt Stapel an (bis 5), die in Welt-Zeit ticken; ab 3 Stapeln
+  // ist der Gegner geschwächt. Gas liegt schwer am Boden, treibt langsam mit dem Wind und vergiftet, wer drinsteht.
+  // Farben aus der Element-Ansicht (Effekte-Paket „Pesthauch“); Zahlen auf das Spiel gesenkt wie bei Feuer und Blitz.
+  pesthauch: {
+    name: 'Pesthauch',
+    palette: ['#000000', '#0c1203', '#4a6a0c', '#c8e34a'],
+    paletteKoerper: ['#000000', '#101804', '#5a7e10', '#d4ee5a'],
+    paletteMarke: ['#0c1203', '#5a8a10', '#b4dc3a', '#f2ffc0'],
+    rauch: '#141c05', rauchTief: '#0c1203',
+    rauchT: [0.03, 0.045, 0.007],
+    rauchGlut: [0.22, 0.34, 0.02],
+    gas: { farbe: [0.07, 0.1, 0.012], tag: [0.22, 0.3, 0.06], deck: 0.5, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
+    funken: [1.6, 2.6, 0.25], glut: [0.7, 1.3, 0.08], funkenB: 0.018, ausbruchFunken: [1.8, 2.8, 0.3],   // Tropfen und Fäden
+    leuchtspur: [1.8, 2.8, 0.4],
+    linie: [1.4, 2.4, 0.2],
+    licht: '#8ac414', lichtHell: '#b4e03a', lichtFunke: '#b4e03a', lichtBlitz: '#9ad020', lichtBlitzMitte: '#c8f060', lichtGrund: '#a8d838',
+    // Gas leuchtet kaum: Blitzlichter fahl (Anteil Richtung farbe), kürzer und schwächer, sonst werden Ziele und Boden gelbgrün angemalt
+    lichtMisch: { farbe: '#dfe6cf', anteil: 0.4, weite: 0.7, spitze: 0.6 },
+    kante: '#7aa810', kanteHell: '#c8f04a',
+    puppeGlut: '#a8d838',
+    fleck: '#5a7e10', fleckRing: '#7aa810',                            // Giftlache am Boden
+    fleckHeiss: [0.45, 0.75, 0.05], fleckWeiss: [0.8, 1.0, 0.35],
+    fleckRuss: [0.01, 0.013, 0.004], fleckRand: [0.035, 0.045, 0.012], fleckAsche: [0.16, 0.2, 0.05],
+    schweif: '#5a8010', bildrand: '#0e1804',
+    blitzKern: [1.6, 2.4, 0.3], blitzHuelle: '#0e1404', blitzMitte: '#c8f060',
+    koerperGlut: [0.45, 0.8, 0.05], verkohlen: 0.5,                     // Vergiftete dunkeln nach (faulen), keine Kruste
+    stapel: { voll: [1.45, 2.35, 0.22], leer: [0.05, 0.06, 0.04] },      // Stapel-Striche über dem Kopf
+    einfrieren: {
+      akzent: '#8ac414', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#8ac414', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 1.15, ersatz: { feuer: 'zisch' } },
+    art: 'gift',
+    // Zustand Gift (Mechanik in waffen.js, alles in Welt-Zeit): jeder Treffer +stapel (bis stapelMax). Je Stapel proStapel Schaden
+    // je Sekunde (Tick alle tick s). Ohne neuen Stapel bleibt alles dauer s, danach fällt je Sekunde einer weg.
+    // Ab schwaechung.ab Stapeln macht der Gegner schwaechung.schaden weniger Schaden. Stirbt er mit mindestens platzen.ab
+    // Stapeln, platzt er zu einer kleinen Wolke (r m, dauer s, stapelJeS je Sekunde für jeden darin).
+    // Rechnung: 5 Stapel = 10 Schaden/s; Links tippen hält etwa 18/s (Feuer etwa 20/s mit Fläche und Brand).
+    zustand: { art: 'gift', stapelMax: 5, proStapel: 2, tick: 0.5, dauer: 6, schwaechung: { ab: 3, schaden: 0.2 }, platzen: { ab: 3, r: 2.5, dauer: 4, stapelJeS: 1 } },
+    zauber: {
+      // Links tippen: Giftspritzer, Geschoss im leichten Bogen, +1 Stapel
+      kurz: { form: 'spritzer', tempo: 28, schaden: 4, stapel: 1, weite: 24, abkling: 0.5 },
+      // Links halten: Gasbombe, wächst in der Hand (2 s), fliegt im Bogen, platzt zu einer Wolke, die mit dem Wind treibt
+      lang: { form: 'gasbombe', tempo: 16, weite: 22, schaden: [4, 12], stapel: 1, wolke: { r: [2.5, 4], dauer: [4, 7], wind: 0.35, stapelJeS: 1 } },
+      // Q Seuche: trifft ein Ziel (+stapel), dann springen seine Stapel als Schwaden auf bis zu ziele − 1 Nachbarn in sprung m
+      // (weitergabe = Anteil der Stapel, mindestens 1)
+      q: { form: 'seuche', schaden: 6, stapel: 2, ziele: 3, sprung: 5.5, weitergabe: 1.0, weite: 26, abkling: 14 },
+      // E Faulnebel: Nebel quillt r m um den Helden (dauer s), +stapel beim Ausbruch, darin stapelJeS je Sekunde;
+      // Gegner im Nebel verlieren den Helden blind s aus den Augen
+      e: { form: 'faulnebel', r: 4.5, dauer: 4, stapel: 2, stapelJeS: 1, blind: 2, abkling: 16 },
+      // R (Magier-Strahl aus klassen.js): jeder Strahl-Treffer +stapel
+      r: { form: 'giftstrahl', stapel: 1 },
+      // F Pestwolke: Wolke r m rollt über den Zielpunkt, alle darin sofort auf stapel (= voll), schaden beim Ausbruch,
+      // Wolke bleibt dauer s, treibt mit wind m/s, stapelJeS je Sekunde
+      f: { form: 'pestwolke', weite: 32, r: 7, dauer: 7, stapel: 5, schaden: 25, wind: 0.25, stapelJeS: 1 },
+    },
+  },
+  // Schwarzwasser (Effekte-Paket 08.12., Runde 2 + Element-Pass): Wasser als Körper (wasser.js), tintenschwarz mit weißem Schaum.
+  // Zustand durchnässt: langsamer, ein Stoß auf einen Nassen wirft ihn um. Namen sind Vorschläge.
+  schwarzwasser: {
+    name: 'Schwarzwasser',
+    palette: ['#000000', '#03080b', '#1e2e36', '#c6d0d5'],
+    paletteKoerper: ['#000000', '#04090c', '#24363f', '#cdd8dd'],
+    paletteMarke: ['#03080b', '#2a3e48', '#8aa4b4', '#e4eef2'],
+    rauch: '#0a1014', rauchTief: '#05080a',                         // kaum Dunst, nie grau
+    rauchT: [0.02, 0.03, 0.035],
+    rauchGlut: [0.04, 0.06, 0.07],
+    wasser: { tief: '#010304', mitte: '#0c1a22', gischt: '#e4ecef', himmel: '#1a232c', himmelTag: '#56626a' },   // wasser.js (wasserFarben)
+    schaum: [0.86, 0.9, 0.92],                                      // weiße Schaumballen (fallen, kurz, nachts heller, nie grau)
+    gischtDunst: [0.26, 0.3, 0.32],                                 // feiner Sprühnebel (sparsam)
+    funken: [0.75, 0.86, 0.92], glut: [0.5, 0.6, 0.66], funkenB: 0.014, ausbruchFunken: [0.8, 0.9, 0.95],   // Tropfen, Klumpen
+    leuchtspur: [0.8, 0.95, 1.05],
+    linie: [0.7, 0.85, 0.95],
+    licht: '#9fb8c8', lichtHell: '#c8dae4', lichtFunke: '#c8dae4', lichtBlitz: '#b4cad6', lichtBlitzMitte: '#dfeaf0', lichtGrund: '#8aa4b4',
+    // Wasser leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch)
+    lichtMisch: { farbe: '#dfe6ea', anteil: 0.3, weite: 0.7, spitze: 0.6 },
+    kante: '#76828a', kanteHell: '#b0bcc4',
+    puppeGlut: '#8aa4b4',
+    fleck: '#1a2a32', fleckRing: '#2a3e48',                         // Nässe am Boden: dunkler, glänzender Fleck
+    fleckHeiss: [0.03, 0.045, 0.055], fleckWeiss: [0.16, 0.2, 0.22],
+    fleckRuss: [0.004, 0.006, 0.008], fleckRand: [0.012, 0.016, 0.02], fleckAsche: [0.22, 0.26, 0.28],
+    schweif: '#4a6070', bildrand: '#060a0d',
+    blitzKern: [0.8, 1.0, 1.1], blitzHuelle: '#05080a', blitzMitte: '#c8dae4',
+    koerperGlut: [0.1, 0.13, 0.15], verkohlen: 0.38,                // Nasse werden dunkler (ohne Kruste)
+    einfrieren: {
+      akzent: '#7d98a8', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#4e6270', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 1.0, ersatz: { feuer: 'woge', zisch: 'woge', puff: 'platsch' } },
+    art: 'wasser',
+    // durchnässt: dauer s lang langsamer (Anteil, Boss × boss); ein Stoß auf einen Nassen wirft ihn umwerfen s um
+    zustand: { art: 'nass', dauer: 5, langsamer: 0.3, boss: 0.5, umwerfen: 1.2 },
+    zauber: {
+      // Links tippen: Peitsche, Strang knallt nach FLUT.peitsche (0,15 s) aufs Ziel, schiebt stoss m, macht nass
+      kurz: { form: 'peitsche', schaden: 7, weite: 12, stoss: 1.2, abkling: 0.5 },
+      // Links halten: Flutkugel im Bogen, Ringwelle r m läuft mit 7 m/s, schiebt bis stoss m (Nasse fallen um);
+      // wen die Ringwelle erreicht (nicht der direkte Treffer): Anteil ring vom Schaden, nach außen weniger
+      lang: { form: 'flutkugel', tempo: 14, weite: 22, schaden: [8, 20], r: [2.5, 4.5], stoss: 4, welle: 7, ring: 0.4 },
+      // Q Sog: Strudel bei weite, zieht alle in r m in dauer s zur Mitte, dann Fontäne: schaden, hoch m hochgeworfen, nass
+      q: { form: 'sog', weite: 24, r: 6, dauer: 1.4, schaden: 12, hoch: 1.1, abkling: 14 },
+      // E Welle: Kegel kegel° vom Helden bis weite m in 1 s, schaden, schiebt stoss m, wirft immer um
+      e: { form: 'welle', weite: 9, kegel: 70, hoehe: 2, schaden: 14, stoss: 4, abkling: 16 },
+      // R (Magier-Strahl aus klassen.js): Wasserstrahl schiebt schub m/s, macht nass
+      r: { form: 'wasserstrahl', schub: 3 },
+      // F Sturzflut: Wand (bis 8 m hoch) wächst im Einfrieren hinter der Mitte (Abstand + 0,9 r), rollt beim Ruck in 1,25 s
+      // bis 4 m vor den Helden (FLUT.sturz.r1); wen die Front erreicht: schaden, stoss m zum Helden, hoch m hochgeworfen, umwerfen s am Boden
+      f: { form: 'sturzflut', weite: 32, r: 10, schaden: 50, stoss: 3, hoch: 1.4, umwerfen: 2 },
+    },
+  },
+  grabeserde: {
+    name: 'Grabeserde',
+    palette: ['#000000', '#0c0805', '#3a2a1a', '#a88a66'],
+    paletteKoerper: ['#000000', '#0e0906', '#40301e', '#b09070'],
+    paletteMarke: ['#100a06', '#4a3424', '#8a6a48', '#d8c4a0'],
+    rauch: '#0e0a07', rauchTief: '#070504',                         // kein grauer Rauch: Staub ist erdbraun und schwer
+    rauchT: [0.03, 0.022, 0.016],
+    rauchGlut: [0.02, 0.015, 0.01],
+    erde: { stein: '#4a433a', steinDunkel: '#1a1612', erde: '#2a1d12', krume: '#4a3a2a', spalt: '#050302', nass: 0.55 },   // erde.js (erdeFarben)
+    staub: [0.1, 0.07, 0.045], staubHell: [0.2, 0.14, 0.085],      // Staub (Ballen): normal / frisch aufgewirbelt, nie grau
+    funken: [0.11, 0.08, 0.055], glut: [0.2, 0.15, 0.1], funkenB: 0.016, ausbruchFunken: [0.2, 0.15, 0.1],   // Krumen (Erde, Kies)
+    kern: [2.2, 1.6, 1.0],                                          // Kontakt-Kern der Kit-Treffer (2–3 Bilder)
+    leuchtspur: [0.5, 0.4, 0.3],
+    linie: [0.9, 0.7, 0.45],
+    licht: '#a08060', lichtHell: '#c0a080', lichtFunke: '#c0a080', lichtBlitz: '#a08060', lichtBlitzMitte: '#d8c4a0', lichtGrund: '#8a6a48',
+    // Erde leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch und Schwarzwasser)
+    lichtMisch: { farbe: '#e4ddd2', anteil: 0.35, weite: 0.6, spitze: 0.5 },
+    kante: '#6a5440', kanteHell: '#a88a66',
+    puppeGlut: '#8a6a48',
+    fleck: '#2a1d12', fleckRing: '#3a2a1a',                         // aufgewühlte Erde
+    fleckHeiss: [0.02, 0.015, 0.01], fleckWeiss: [0.06, 0.045, 0.03],
+    fleckRuss: [0.02, 0.014, 0.009], fleckRand: [0.05, 0.035, 0.022], fleckAsche: [0.16, 0.13, 0.1],
+    schweif: '#5a4632', bildrand: '#0c0805',
+    blitzKern: [0.9, 0.75, 0.55], blitzHuelle: '#0c0805', blitzMitte: '#d8c4a0',
+    koerperGlut: [0.1, 0.075, 0.05], verkohlen: 0.42,               // Erschütterte: Erde haftet, Körper dunkler, Krumen rieseln
+    einfrieren: {
+      akzent: '#8a6a48', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#5a4632', heldKante: '#b4aa9a',
+    },
+    ton: { hoehe: 0.9, ersatz: { feuer: 'geroell', zisch: 'geroell', puff: 'geroell' } },
+    art: 'erde',
+    // Erschüttert: dauer s lang nimmt der Gegner bonus mehr Schaden; ein schwerer Treffer (ab schwer) wirft ihn umwerfen s um (Boss × boss)
+    zustand: { art: 'erschuettert', dauer: 6, bonus: 0.25, schwer: 25, umwerfen: 1.2, boss: 0.5 },
+    zauber: {
+      // Links tippen: Dreckwurf, krumen Stücke streuen ±streuung° bis weite m (Schrot), Getroffene erschüttert, blenden s geblendet
+      kurz: { form: 'dreckwurf', krumen: 7, schaden: 3, weite: 10, streuung: 12, blenden: 0.8, abkling: 0.45 },
+      // Links halten: Felsbrocken wächst in der Hand, Bogenwurf mit tempo m/s, Aufschlag r m, rollt danach rollen m weiter (FELS.rollen), wirft um
+      lang: { form: 'felsbrocken', tempo: 16, weite: 20, schaden: [30, 70], r: [1.5, 2.5], rollen: 5, umwerfen: 1.2 },
+      // Q Spitzen: Linie bis weite m, breite m; wer darauf steht: schaden, hoch m angehoben (Zeit je Abstand: spitzenZeit)
+      q: { form: 'spitzen', weite: 14, breite: 1.6, schaden: 35, hoch: 1.2, abkling: 8 },
+      // E Erdwall: Platten im Bogen 3,4 m vor dem Helden, laenge m, hoehe m, stehen dauer s, halten Geschosse auf; zu Nahe: schaden, stoss m
+      e: { form: 'erdwall', laenge: 5, hoehe: 2.2, dauer: 6, stoss: 1.5, schaden: 15, abkling: 12 },
+      // R: Steinhagel (Fläche r m am Fadenkreuz bis weite m, dauer s, dps). Der Magier-Strahl aus klassen.js zeigt sonst Krumen und Steine
+      r: { form: 'steinhagel', dauer: 2, weite: 14, r: 3, dps: 22 },
+      // F Grabeinsturz: Steine heben sich im Einfrieren, beim Ruck Gruben unter allen in r m, gefangen s eingesunken (grabZeit in erdbild.js), Brocken regnen brocken s, schaden
+      f: { form: 'grabeinsturz', weite: 32, r: 10, gefangen: 2, schaden: 110, brocken: 2 },
     },
   },
 };

@@ -10,12 +10,13 @@
 //   netz.beiTreffer = gegner.beiTreffer;                                                    // gleiche Wirkung wie ein Gegner-Hieb
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.22';
-import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.22';
-import { Lobby } from './lobby.js?v=n0.22';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.22';
-import { Tafel } from './tafel.js?v=n0.22';
-import { profilbildMachen } from './profilbild.js?v=n0.22';
+import { Konto } from './konto.js?v=n0.33';
+import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.33';
+import { Lobby } from './lobby.js?v=n0.33';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.33';
+import { Tafel } from './tafel.js?v=n0.33';
+import { profilbildMachen } from './profilbild.js?v=n0.33';
+const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -25,6 +26,7 @@ export class Netz {
   constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler, tageszeit = null }) {
     Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
     this.zeitUhr = 0;
+    this.netzUhr = 0; this.verzug = []; this.verzugEnde = 0;   // Prüfhilfe ?netzlag: Nachrichten in der Warteschlange
     this.beiTreffer = null;
     this.takt = 0; this.profilUhr = 0;
     this.zugOffen = V();     // Sog vom Schlund des anderen (Meter seit dem letzten Bild)
@@ -34,10 +36,20 @@ export class Netz {
     this.abspieler = new Abspieler({ effekte, gezeichnet, original: this.abtaster.original });
     mitspieler.senden = (m, sicher) => this.raum.senden(m, sicher);
     // Ulti: beim Mitspieler steht die Welt ebenfalls still und wird grau, bis die Entladung kommt
-    waffen.beiUlti = u => { const w = this.raum.weg; if (w === 'direkt' || w === 'umweg') this.raum.senden({ a: 'ulti', f: u.frost, l: u.los }, true); };
+    waffen.zeit.ich = String(konto.id ?? 'ich');   // Kennung in den Einfrier-Instanzen (Zeit-Vertrag)
+    waffen.beiUlti = u => { const w = this.raum.weg; if (w === 'direkt' || w === 'umweg') this.raum.senden({ a: 'ulti', f: u.frost, l: u.los, id: u.id, von: u.von }, true); };
     this.raum = new Raum(konto, {
       beiMitspieler: (p, neu) => this.mitspielerWechsel(p, neu),
-      beiDaten: m => this.daten(m),
+      // Prüfhilfe (Review 6): ?netzlag=ms (Laufzeit hin und zurück) verzögert ankommende Nachrichten um die halbe Laufzeit
+      // (Lage-Nachrichten mit ±20 % Schwankung, alle anderen in Reihenfolge), ?netzverlust=0..1 lässt Lage-Nachrichten fallen.
+      // Gezählt in Spielzeit (bild), bei flüssigem Bild gleich echter Zeit; so gilt sie auch in Prüfläufen mit fester Schrittweite.
+      beiDaten: m => {
+        if (!NETZ_LAG && !NETZ_VERLUST) return this.daten(m);
+        if (m.a === 's' && NETZ_VERLUST && Math.random() < NETZ_VERLUST) return;
+        const t = this.netzUhr + NETZ_LAG / 2000 * (m.a === 's' ? 0.8 + Math.random() * 0.4 : 1);
+        this.verzug.push({ t: m.a === 's' ? t : Math.max(t, this.verzugEnde), m });
+        if (m.a !== 's') this.verzugEnde = t;
+      },
       beiStatus: s => { if (s === 'verbunden') { this.abtaster.allesNeu(); this.zeitSenden(); } this.gastPruefen(); this.tafel?.neu(); },
     });
     this.lobby = new Lobby(konto, {
@@ -111,7 +123,7 @@ export class Netz {
     else if (m.a === 'c') for (const e of m.l) this.mitspieler.clip(e);
     else if (m.a === 'fx') this.abspieler.abspielen(m.l);
     else if (m.a === 'treffer') this.getroffen(m);
-    else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l);
+    else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l, m.id, m.von);
     else if (m.a === 'zeit') { if (!this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
     else if (m.a === 'zug') { if (!this.zustand.tot) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'besiegt') this.tafel.meldung('Du hast ' + (this.raum.anderer?.name || 'deinen Mitspieler') + ' besiegt.');
@@ -126,6 +138,13 @@ export class Netz {
 
   // ---------- Je Bild ----------
   bild(dt) {
+    // Prüfhilfe ?netzlag: fällige Nachrichten in Ankunftsreihenfolge abgeben
+    this.netzUhr += dt;
+    if (this.verzug.length && this.verzug.some(x => x.t <= this.netzUhr)) {
+      const jetzt = this.verzug.filter(x => x.t <= this.netzUhr).sort((a, b) => a.t - b.t);
+      this.verzug = this.verzug.filter(x => x.t > this.netzUhr);
+      for (const x of jetzt) this.daten(x.m);
+    }
     // Klasse gewechselt: Profil (und Bild) erneuern
     this.profilUhr += dt;
     if (this.profilUhr > 1) {
@@ -160,4 +179,4 @@ export class Netz {
   }
 }
 
-export { Mitspieler } from './mitspieler.js?v=n0.22';
+export { Mitspieler } from './mitspieler.js?v=n0.33';

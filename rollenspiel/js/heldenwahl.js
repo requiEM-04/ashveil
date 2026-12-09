@@ -1,7 +1,7 @@
 // Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (gewürfelt, bleibt).
 // Eigenes Menü im Stil des Hauptmenüs. Gespeichert in localStorage ashveil.held = { klasse, waffe, element }.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.22';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.22';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.33';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.33';
 
 const SCHLUESSEL = 'ashveil.held';
 const WAFFEN_TEXT = {
@@ -14,6 +14,9 @@ const WAFFEN_TEXT = {
 const ELEMENT_ZEICHEN = {
   schwarzfeuer: '<path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/>',
   dunkelblitz: '<path d="M19 3L8 18h7l-3 11 12-16h-7z"/>',
+  pesthauch: '<path d="M16 3c-3.6 5.6-8.6 10.4-8.6 16 0 5 3.9 9 8.6 9s8.6-4 8.6-9c0-5.6-5-10.4-8.6-16zm-2.4 14.2a2 2 0 110 4 2 2 0 010-4zm5.2 3.6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z"/>',
+  schwarzwasser: '<path d="M3 21c3.2 0 4.4-2.2 6.6-5.6C12 11.6 15 8 20.4 8c3.6 0 6.2 1.8 7.6 4.6-1.8-1-3.8-1.3-5.6-.6 1.8.6 3 2 3 3.8-2.2-1.6-5.4-1.4-7.2.6-1.9 2-2.6 4.6-4.6 6.2-1.6 1.3-3.8 1.8-6.6 1.8H3z"/><path d="M3 25.6h26v2.4H3z"/>',
+  grabeserde: '<path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/>',
 };
 const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -109,7 +112,8 @@ export class Heldenwahl {
 
   // Element würfeln: die Namen laufen durch und bleiben auf einem stehen
   wuerfeln() {
-    const ids = Object.keys(ELEMENTE), ziel = ids[Math.floor(Math.random() * ids.length)];
+    // nur Elemente mit fertiger Mechanik (spielbar: false = Bild schon da, waffen.js noch nicht)
+    const ids = Object.keys(ELEMENTE).filter(id => ELEMENTE[id].spielbar !== false), ziel = ids[Math.floor(Math.random() * ids.length)];
     const w = this.el.querySelector('.wuerfel'), name = this.el.querySelector('.wurf .name'), hin = this.el.querySelector('.wurf .hinweis');
     this.wahl.element = null; this.rollt = true; this.markieren();
     hin.textContent = 'Das Element wird gewürfelt und bleibt bei diesem Helden.';

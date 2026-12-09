@@ -10,7 +10,11 @@ const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().le
 const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
-const spiel = () => import('./start.js?v=n0.22');
+const spiel = () => import('./start.js?v=n0.33');
+// Töne: gleiche Wahl wie in der Pause (ton_einstellung.js)
+const tonModul = () => import('./ton_einstellung.js?v=n0.33');
+// Blitze und Wackeln: gleiche Wahl wie in der Pause (ruhe.js)
+const ruheModul = () => import('./ruhe.js?v=n0.33');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -33,7 +37,7 @@ async function menue() {
   hm.hidden = false;
   const zumSpiel = () => { hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.22'); }
+  try { M = await import('../menue/menue.js?v=n0.33'); }
   catch (e) { console.error(e); zumSpiel(); return; }
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
@@ -56,7 +60,7 @@ async function menue() {
   });
   addEventListener('pageshow', e => { if (e.persisted) document.body.style.opacity = ''; });
 
-  // Einstellungen: Grafikstufe und Tageszeit (gelten im Spiel) und Bewegung (Ruhig)
+  // Einstellungen: Grafikstufe, Tageszeit und Töne (gelten im Spiel) und Bewegung (Ruhig)
   const tafel = $('#hauptmenue .einstellungen');
   const zeigen = () => {
     const g = lies(GRAFIK) || 'mittel', r = M.ruhigIst() ? 'an' : 'aus';
@@ -65,6 +69,8 @@ async function menue() {
     const z = zeitLesen();
     for (const b of tafel.querySelectorAll('[data-wahl="zeit"] button')) b.classList.toggle('an', b.dataset.wert === z.stand);
     for (const b of tafel.querySelectorAll('[data-wahl="lauf"] button')) b.classList.toggle('an', (b.dataset.wert === 'an') === z.lauf);
+    tonModul().then(t => { const w = t.tonLesen(); for (const b of tafel.querySelectorAll('[data-wahl="ton"] button')) b.classList.toggle('an', b.dataset.wert === w); }).catch(() => {});
+    ruheModul().then(r => { for (const art of ['blitze', 'wackeln']) { const w = r.ruheLesen(art); for (const b of tafel.querySelectorAll(`[data-wahl="${art}"] button`)) b.classList.toggle('an', b.dataset.wert === w); } }).catch(() => {});
   };
   // Name: beim Verlassen des Feldes oder mit Enter merken (die Nummer des Gasts bleibt)
   const nameFeld = tafel.querySelector('.name');
@@ -81,7 +87,14 @@ async function menue() {
   };
   nameFeld.addEventListener('change', nameMerken);
   nameFeld.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameFeld.blur(); if (e.key === 'Escape') { nameFeld.value = ich().name || ''; nameFeld.blur(); } });
-  const offen = an => { tafel.hidden = !an; document.body.classList.toggle('einstellungen-offen', an); if (an) { zeigen(); tafel.querySelector('button.an, button')?.focus(); } };
+  // Passt die Tafel nicht unter das Logo (kleines Fenster, viele Zeilen), rückt sie so weit nach oben, dass „Zurück“ sichtbar bleibt
+  const einpassen = () => {
+    tafel.style.marginTop = '';
+    const r = tafel.getBoundingClientRect(), ueber = r.bottom - (innerHeight - 12);
+    if (ueber > 0) tafel.style.marginTop = -Math.max(0, Math.min(ueber, r.top - 12)) + 'px';
+  };
+  addEventListener('resize', () => { if (!tafel.hidden) einpassen(); });
+  const offen = an => { tafel.hidden = !an; document.body.classList.toggle('einstellungen-offen', an); if (an) { zeigen(); einpassen(); tafel.querySelector('button.an, button')?.focus(); } };
   $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => offen(true));
   tafel.querySelector('.zurueck').addEventListener('click', () => offen(false));
   addEventListener('keydown', e => { if (e.key === 'Escape' && !tafel.hidden) offen(false); });
@@ -91,6 +104,8 @@ async function menue() {
     if (art === 'grafik') schreib(GRAFIK, b.dataset.wert);
     else if (art === 'zeit') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), stand: b.dataset.wert }));
     else if (art === 'lauf') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), lauf: b.dataset.wert === 'an' }));
+    else if (art === 'blitze' || art === 'wackeln') { const w = b.dataset.wert; ruheModul().then(r => { r.ruheSetzen(art, w); zeigen(); }).catch(() => {}); return; }
+    else if (art === 'ton') { const w = b.dataset.wert; tonModul().then(t => { t.tonMerken(w); t.tonAnwenden(w); zeigen(); }).catch(() => {}); return; }
     else { schreib(RUHIG, b.dataset.wert); M.ruhigSetzen(b.dataset.wert === 'an'); }
     zeigen();
   });

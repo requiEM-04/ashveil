@@ -7,6 +7,18 @@ const ZEICHEN = {
   gabel: '<svg viewBox="0 0 32 32"><path d="M6 6l7 8-3 2 6 5"/><path d="M16 21l-4 6M16 21l10 3M16 21l5-9 6-3"/></svg>',
   sprung: '<svg viewBox="0 0 32 32"><path d="M4 24l7-8-1 5 8-9-1 5 9-8"/><path d="M21 6h6v6"/></svg>',
   gewitter: '<svg viewBox="0 0 32 32"><path d="M8 17a5 5 0 0 1 1-9.9 7 7 0 0 1 13.4 1.3A4.4 4.4 0 0 1 23 17z"/><path d="M17 17l-4 6h5l-3 6"/></svg>',
+  // Pesthauch: Seuche (Tropfen springt von Ziel zu Ziel), Faulnebel (Schwaden um einen Punkt), Pestwolke (schwere Wolke mit Tropfen)
+  seuche: '<svg viewBox="0 0 32 32"><path d="M8 9c-2.4 3-3.6 4.8-3.6 6.6a3.6 3.6 0 0 0 7.2 0c0-1.8-1.2-3.6-3.6-6.6z"/><path d="M12 13c3-4 7-4 9 0M20 19c2-3 5-3 7 0"/><circle cx="21" cy="16" r="1.8"/><circle cx="27" cy="22" r="1.6"/></svg>',
+  faulnebel: '<svg viewBox="0 0 32 32"><circle cx="16" cy="20" r="2"/><path d="M4 24c3-2 6 2 9 0s6 2 9 0 5 2 6 1"/><path d="M6 17c3-2 5 1 7-1M19 16c2 1 4-2 7 0"/><path d="M9 11c2-2 4 0 6-1s4 1 6-1"/></svg>',
+  pest: '<svg viewBox="0 0 32 32"><path d="M7 19a5 5 0 0 1 1.5-9.7A7.5 7.5 0 0 1 23 10a4.6 4.6 0 0 1 1.6 9z"/><path d="M11 23v3M16 22v5M21 23v3"/></svg>',
+  // Schwarzwasser: Sog (Strudel), Welle (rollt nach rechts), Sturzflut (hohe Wand, die sich überschlägt)
+  sog: '<svg viewBox="0 0 32 32"><path d="M16 16a1.5 1.5 0 0 1 3 0 3 3 0 0 1-6 0 4.5 4.5 0 0 1 9 0 6 6 0 0 1-12 0 7.5 7.5 0 0 1 15 0"/><path d="M16 9V4M13 6l3-3 3 3"/></svg>',
+  welle: '<svg viewBox="0 0 32 32"><path d="M3 23c5 0 6-10 12-10 4 0 6 2.6 6 5.6-1.8-1.6-4.6-1.2-5.2 1.4"/><path d="M3 27c3-1.2 5 1.2 8 0s5 1.2 8 0 5 1.2 8 0"/><path d="M23 11l5-2M24 16h5"/></svg>',
+  sturzflut: '<svg viewBox="0 0 32 32"><path d="M4 27h24"/><path d="M7 27c0-10 4-21 13-21 5 0 8 3 8 7-2.2-2-5.4-2-6.4 0 1.8.2 2.8 2 2 3.8-3-1.8-6.2 0-7.2 3.2-.8 2.4-.8 4.6-.8 7"/></svg>',
+  // Grabeserde: Erdwall (Platten im Bogen), Steinhagel (fallende Steine), Grabeinsturz (Grube, Steine stürzen hinein); Spitzen: siehe unten
+  erdwall: '<svg viewBox="0 0 32 32"><path d="M3 27h26"/><path d="M5 27v-7l4-2v9M12 27V14l4-1.6 4 1.6v13M23 27v-9l4 2v7"/></svg>',
+  steinhagel: '<svg viewBox="0 0 32 32"><path d="M4 27h24"/><circle cx="10" cy="15" r="2.2"/><circle cx="21" cy="11" r="2.4"/><circle cx="15" cy="22" r="2"/><path d="M13 7l-2 4M24 3l-2 4M18 14l-2 4"/></svg>',
+  grabeinsturz: '<svg viewBox="0 0 32 32"><path d="M3 21h7l3 6h6l3-6h7"/><circle cx="16" cy="8" r="2.4"/><circle cx="9" cy="5" r="1.6"/><circle cx="23" cy="6" r="1.8"/><path d="M16 12v8M13 17l3 3 3-3"/></svg>',
   // Klassen (klassen.js)
   dash: '<svg viewBox="0 0 32 32"><path d="M4 16h16M14 10l6 6-6 6"/><path d="M4 10h6M4 22h6"/><path d="M25 7v18"/></svg>',
   schild: '<svg viewBox="0 0 32 32"><path d="M16 4l10 4v7c0 7-5 11-10 13-5-2-10-6-10-13V8z"/><path d="M16 9v14"/></svg>',
@@ -80,6 +92,10 @@ export class Kampfanzeige {
       this.faehig.appendChild(c);
       this.kreise[k] = c;
     }
+    // Zu früh gedrückt: kurz in Worten, warum (Abklingzeit oder Ulti noch nicht voll)
+    this.grund = document.createElement('div');
+    this.grund.className = 'grund';
+    this.faehig.appendChild(this.grund);
     document.body.append(this.hinweis, leiste, this.ladung, this.lage, this.meldungEl, this.schmerzEl, this.gefallen, this.faehig);
     this.bereitAlt = {};
     this.klasse = null;
@@ -116,7 +132,7 @@ export class Kampfanzeige {
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
   }
 
-  bild(stand, zielt) {
+  bild(stand, zielt, block = null) {
     if (stand.wahl !== this.wahl || stand.klasse !== this.klasse || stand.element !== this.element) {
       this.wahl = stand.wahl; this.klasse = stand.klasse; this.element = stand.element;
       this.felder.forEach((f, i) => { f.hidden = i >= stand.waffen.length; });
@@ -129,8 +145,11 @@ export class Kampfanzeige {
       this.hinweis.textContent = this.platz ? 'Schlund setzen: linke Maus oder F · rechte Maus: abbrechen' : stand.waffen[stand.wahl]?.hinweis || '';
       this.hinweis.classList.toggle('setzen', this.platz);
       this.hinweis.classList.remove('neu'); void this.hinweis.offsetWidth; this.hinweis.classList.add('neu');
+      this.hinweisAb = performance.now();
       this.kreise.f.classList.toggle('setzt', this.platz);
     }
+    // Der Waffenhinweis ist eine Lernhilfe: nach 8 s blendet er aus (beim Schlund setzen bleibt er)
+    this.hinweis.classList.toggle('still', !this.platz && performance.now() - (this.hinweisAb ?? 0) > 8000);
     // Fähigkeiten: Abklingzeit als dunkler Kreisausschnitt mit Sekunden, die Ulti füllt ihren Rand
     this.faehig.classList.toggle('an', !!stand.faehig);
     if (stand.faehig) { const da = new Set(stand.faehig.map(f => f.k)); for (const k of Object.keys(this.kreise)) this.kreise[k].hidden = !da.has(k); }
@@ -154,7 +173,18 @@ export class Kampfanzeige {
       this.bereitAlt[f.k] = bereit;
       c.title = f.titel;
     }
-    if (stand.wartet) { const c = this.kreise[stand.wartet]; if (c && !c.classList.contains('nein')) { c.classList.add('nein'); setTimeout(() => c.classList.remove('nein'), 320); } }
+    if (stand.wartet) {
+      const c = this.kreise[stand.wartet];
+      if (c && !c.classList.contains('nein')) {
+        c.classList.add('nein'); setTimeout(() => c.classList.remove('nein'), 320);
+        const f = stand.faehig?.find(x => x.k === stand.wartet);
+        if (f) {
+          this.grund.textContent = stand.wartetGrund ? stand.wartetGrund : f.ulti ? `${f.titel}: lädt noch (${Math.floor(f.ladung * 100)} %)`
+            : `${f.titel}: noch ${f.rest < 1 ? f.rest.toFixed(1).replace('.', ',') : Math.ceil(f.rest)} s`;
+          this.grund.classList.add('an'); clearTimeout(this.grundUhr); this.grundUhr = setTimeout(() => this.grund.classList.remove('an'), 1400);
+        }
+      }
+    }
     stand.waffen.forEach((w, i) => {
       const f = this.felder[i];
       f.querySelector('i').style.transform = `scaleX(${w.laden.toFixed(3)})`;
@@ -165,5 +195,8 @@ export class Kampfanzeige {
     this.ladung.classList.toggle('voll', l >= 1);
     this.ladung.firstChild.style.transform = `scaleX(${l.toFixed(3)})`;
     document.body.classList.toggle('zielt', !!zielt);
+    // Schusslinie blockiert: Fadenkreuz grau, kleines Kreuz dort, wo der Schuss an der Wand endet
+    document.body.classList.toggle('blockiert', !!block);
+    if (block) { this.block ??= document.getElementById('blockpunkt'); if (this.block) this.block.style.transform = `translate(${block.x.toFixed(1)}px, ${block.y.toFixed(1)}px)`; }
   }
 }
