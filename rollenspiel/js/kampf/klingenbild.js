@@ -1,23 +1,30 @@
 // Klingen-Bild (Mixin KLINGENBILD): die großen Krieger-Hiebe aus dem gleichen Stoff wie der Klingen-Schweif (schwarzer Rauch,
 // der sich in feine Fäden auffrisst, Fresskante in der Element-Farbe). Je Stufe dichter, heißer und länger:
-//   normaler Hieb  – nur der Klingen-Schweif (zauberbild.schweif), keine Glut (Colini 09.12.)
+//   normaler Hieb  – nur der Klingen-Schweif (zauberbild.schweif), keine Glut (Rückmeldung 09.12.)
 //   Rundschlag     – Sichel in Hüfthöhe bis an den Rand der Trefferfläche, zweite Sichel als Nachbild, Glut fliegt tangential
 //   Sturmschritt   – schräges Band zwischen Knie und Schulter entlang des Weges, Glut und Ruß an den Füßen, Brandmal
 //   Klingenwelle   – Ulti mit Schwert in fünf Schichten: Kern (stehender Bogen fliegt WELLE.weite m), Bodenzeichen (Brandmal,
 //                    Glutring, Brandspur der Spitzen), zwei Bänder als Spirale hinter dem Bogen, Aufprall am Ende, schwebende Glut
 //   Aufladen       – im Einfrieren (Held-Zeit): zwei Rauchbänder wirbeln um den Helden nach oben, Glut wird angesaugt
 //   Unbeugsam      – 6 s: Rauchband kreist an den Füßen, Glut steigt vom Körper (kein Leuchten am Körper)
+// Berserker und Schurke (gleiche Regeln: Schweif ruhig, keine Flämmchen, keine roten Kästen, kein Licht am Helden):
+//   Raserei        – Ausbruch (Rauchring läuft weg), dann Puls: alle 0,8 s zwei flache Rauchringe an den Füßen, Glut an den Schultern
+//   Hammer-Ulti    – Aufschlag (Risse, Brocken, dunkles Brandmal) und stehender Rauchring, der bis 7 m läuft
+//   Ausfall        – schmales Band auf der Schwertseite, am Ende zwei Druckringe quer zum Stich
+//   Schattenschritt– Rauchring am Start, flaches Rauchband zum Ziel, dort schließt sich ein Ring um ihn
+//   Schattentanz   – 6 s: kurze Klingenschnitte aus Rauch zucken um ihn, Rauch löst sich vom Körper
 // Farben nur aus dem Element-Blatt (E.schweif, E.glut, E.funken, E.funkenB, E.rauchT, E.licht, E.fleck, E.fleckRing), Zeiten in WELLE.
 //
 // Einbau (zauberbild.js): import { KLINGENBILD } …; Object.assign(Zauberbild.prototype, …, KLINGENBILD);
 // Konstruktor: this._klingenPools(szene) (nach schweifR); elementSetzen: this._klingenElement(E); bereit: this._klingenLeeren();
-// Öffentlich (gespiegelt, netz/spiegel.js ZAUBERBILD): rundschlag, sturmspur, klingenwelle, ultiAufladen, unbeugsam (rundschlag, sturmspur und
-// klingenwelle mit Option ton: false, wenn das Spiel Datei-Töne spielt). Intern: _wellenFront für formen.elementWelle (Feuer).
+// Öffentlich (gespiegelt, netz/spiegel.js ZAUBERBILD): rundschlag, sturmspur, klingenwelle, ultiAufladen, unbeugsam, raserei, hammerStoss,
+// stichspur, schattenweg, schattentanz (rundschlag, sturmspur, klingenwelle, ultiAufladen, raserei, hammerStoss mit Option ton: false, wenn
+// das Spiel Datei-Töne spielt). Intern: _wellenFront für formen.elementWelle (Feuer) und hammerStoss, _ringBand für Ringe am Boden.
 // Regeln wie in gift.js: öffentliche Methoden nehmen nur Punkte, Zahlen und { folgen } und rufen keine andere öffentliche
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.43';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.44';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -99,7 +106,7 @@ export const KLINGENBILD = {
   },
 
   // ---------- Welle der Fähigkeiten (Feuer) ----------
-  // Statt Flämmchen und roter Brandflecken (Colini 09.12.: passen nicht zum Schwung) eine kleine Klingenwelle aus dem
+  // Statt Flämmchen und roter Brandflecken (Rückmeldung 09.12.: passen nicht zum Schwung) eine kleine Klingenwelle aus dem
   // Schweif-Stoff: stehender Bogen (Spitzen am Boden, Scheitel kniehoch bis hüfthoch, Mitte voraus) läuft im Kegel nach außen,
   // ein Nachbild folgt, am Ende frisst er sich auf. Die Spitzen schleifen Glut und Ruß über den Boden. Gleiche Front wie
   // formen.elementWelle: 0,5 + (weite − 0,5) · t / dauer. Welt-Zeit. Aufruf aus formen.elementWelle (Feuer, ohne Feuerring).
@@ -163,7 +170,7 @@ export const KLINGENBILD = {
     const start = folgen().clone();
     let alt = null, ende = false;
     if (ton) this.ton('sturm', { dauer }, start);   // ton: false, wenn das Spiel den Datei-Ton sturmschritt spielt
-    // Brandmal nur dunkel, ohne rote Glutsprenkel (Colini 09.12.: rote Bodenflecken zu einfach)
+    // Brandmal nur dunkel, ohne rote Glutsprenkel (Rückmeldung 09.12.: rote Bodenflecken zu einfach)
     this.flecken.setzen({ p: start, radius: 0.5, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
     this.funkenRegen(start.clone().setY(start.y + 0.2), Math.round(14 * fa * st), { richtung: v3(-d.x, 0.8, -d.z).normalize(), buendel: 0.5, v0: 2, v1: 6, l1: 0.7, boden: start.y, breite: 0.02 });
     this.lauf((e, dt) => {
@@ -296,6 +303,261 @@ export const KLINGENBILD = {
       if (!Lw && z > 2.5) Lw = this.licht(E.licht, 4);
       Lw?.setzen(c.clone().setY(y0 + hoehe * 0.7 * sk), Ls * (1 - alter));
       if (t > flug + AUS + 0.05) { K.weg(); K2.weg(); for (const B of BD) B.weg(); Lw?.aus(); return false; }
+    }, true);
+  },
+
+  // ---------- Werkzeug: Rauchring um m (Raserei-Puls, Ausbruch) ----------
+  // stehender Ring aus dem Schweif-Stoff: untere Kante h0, obere h1 über dem Boden, oben etwas weiter (öffnet sich nach außen)
+  _ringBand(B, t, m, r, h0, h1, alter, N = 36, weit = 0.18) {
+    if (!B.mein()) return;
+    const L = [], ro = r + weit * (h1 - h0), a0 = (m.x * 7.3 + m.z * 3.1) % 6.283;
+    for (let i = 0; i < N; i++) {
+      const a = a0 + (i / (N - 1)) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      const f = v3(m.x + c * r, 0, m.z + sn * r), s = v3(m.x + c * ro, 0, m.z + sn * ro);
+      f.y = this._bodenY(f.x, f.z, m.y) + h0; s.y = this._bodenY(s.x, s.z, m.y) + h1;
+      L.push({ t: t - klemm(alter, 0, 0.985), f, s });
+    }
+    B.setzen(L); B.bild(t);
+  },
+
+  // ---------- Raserei (Berserker R, Ulti-Wirkung Wutausbruch) ----------
+  // folgen: Fuß des Helden, dauer s. stoss: Ausbruch am Anfang (Rauchring läuft weg, Ruß flach nach außen, Glut springt hoch).
+  // Danach schlägt der Puls: alle 0,8 s zwei kurze Rauchringe an den Füßen (ba-bumm), Glut steigt von Schultern und Armen,
+  // Rauchfähnchen an den Schultern. Kein Leuchten am Körper, keine Flämmchen. Welt-Zeit.
+  raserei({ folgen = null } = {}, dauer = 6, { st = 1, stoss = true, ton = true } = {}) {
+    if (!folgen) return;
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), m0 = folgen().clone(), y0 = m0.y;
+    if (ton) { this.ton('knurren', { dauer: 1.0, gain: 0.32 }, m0); this.ton('druck', {}, m0); }
+    if (stoss) {
+      const R = this._sichel({ leben: 1, glut: 0.7, dichte: [1.4, 0.9], enden: 0 });
+      this.flecken.setzen({ p: m0, radius: 1.1, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.15 });
+      // Ruß flach nach außen, langsam genug, dass er vor der Kamera liegen bleibt (rote Schlieren im Bild)
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + zw(-0.12, 0.12), dd = v3(Math.cos(a), 0, Math.sin(a));
+        this.ballen.setzen({ p: m0.clone().addScaledVector(dd, 0.45).setY(y0 + zw(0.1, 0.3)), v: dd.clone().multiplyScalar(zw(2, 3)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.7, 1.0),
+          groesse: [0.14, zw(0.3, 0.45)], deck: 0.8, farbe: E.rauchT, glut: 0.1 * ga, glutAb: 3, auftrieb: 0.15, luft: 3.2, boden: y0 });
+      }
+      this.funkenRegen(m0.clone().setY(y0 + 1.0), Math.round(40 * fa * st), { unten: -0.3, v0: 2, v1: 6, l1: 0.9, schwer: 0.5, boden: y0, breite: 0.022 });
+      this.wackeln(6 * st, m0);
+      this.lauf(e => {
+        const t = e.t, u = aus(t / 0.32);
+        this._ringBand(R, t, m0, 0.45 + 2.1 * u, 0.02, 0.85 - 0.45 * u, 0.06 + 0.92 * glatt((t - 0.1) / 0.4), 36, 0.5);
+        if (t > 0.6) { R.weg(); return false; }
+      }, true);
+    }
+    const PULS = 0.8, pulse = [];
+    let naechster = stoss ? 0.55 : 0.1;
+    this.lauf((e, dt) => {
+      const t = e.t, f = folgen(), k = glatt(t / 0.3) * (1 - glatt((t - dauer + 0.6) / 0.6));
+      // Puls: zwei Ringe kurz nacheinander, flach an den Füßen
+      if (dt > 0 && t >= naechster && t < dauer - 0.4) {
+        pulse.push({ B: this._sichel({ leben: 1, glut: 0.6, dichte: [1.3, 0.9], deck: 0.75, enden: 0 }), t0: t, gross: 1 });
+        this.bei(0.17, () => { if (e.t < dauer) pulse.push({ B: this._sichel({ leben: 1, glut: 0.45, dichte: [1.3, 0.9], deck: 0.55, enden: 0 }), t0: e.t, gross: 0.75 }); });
+        naechster += PULS;
+      }
+      for (let i = pulse.length - 1; i >= 0; i--) {
+        const P = pulse[i], tp = t - P.t0, u = aus(tp / 0.24);
+        this._ringBand(P.B, t, f, 0.4 + 1.1 * u * P.gross * st, 0.02, (0.32 - 0.12 * u) * P.gross, 0.15 + 0.83 * glatt(tp / 0.34), 28, 0.9);
+        if (tp > 0.36) { P.B.weg(); pulse.splice(i, 1); }
+      }
+      if (dt > 0 && t < dauer) {
+        // Glut steigt von Schultern und Armen, Rauchfähnchen an den Schultern
+        const ng = this.anzahl(e, 'ng', 16 * fa * k * st, dt);
+        for (let i = 0; i < ng; i++) {
+          const a = zuf() * 6.28, rr = zw(0.18, 0.38);
+          this.funken.setzen({ p: v3(f.x + Math.cos(a) * rr, f.y + zw(0.9, 1.6), f.z + Math.sin(a) * rr), v: v3(Math.cos(a) * 0.3, zw(0.8, 1.8), Math.sin(a) * 0.3), leben: zw(0.6, 1.1), farbe: funkeF(E, 0.5),
+            breite: zw(0.008, 0.016), schwer: -0.05, luft: 0.8, auftrieb: 0.5 });
+        }
+        const nr = this.anzahl(e, 'nr', 4 * k * (ga > 0 ? 1 : 0.5), dt);
+        for (let i = 0; i < nr; i++) {
+          const sd = zuf() < 0.5 ? -1 : 1, a = zuf() * 6.28;
+          this.ballen.setzen({ p: v3(f.x + Math.cos(a) * 0.22 * sd, f.y + 1.45, f.z + Math.sin(a) * 0.22 * sd), v: v3(Math.cos(a) * 0.25, zw(0.5, 0.9), Math.sin(a) * 0.25), leben: zw(0.8, 1.3), groesse: [0.06, zw(0.2, 0.3)],
+            deck: 0.7, farbe: E.rauchT, glut: 0.3 * ga, glutAb: 2.5, auftrieb: 0.4, luft: 1.2 });
+        }
+      }
+      if (t > dauer + 0.5) { for (const P of pulse) P.B.weg(); return false; }
+    }, true);
+  },
+
+  // ---------- Hammer-Ulti (Wutausbruch mit Hammer) ----------
+  // m: Boden unter dem Helden, radius/tempo: die Front läuft mit tempo m/s bis radius (Treffer nach Abstand / tempo).
+  // Mitte: Risse, Splitter, Brocken, Krumen (Werkzeuge aus nahkampf.js), dunkles Brandmal ohne Glut, Ruß flach nach außen;
+  // Front: stehender Rauchring (_wellenFront, Ring). Kein Licht (färbte Held und Boden rot), kein gemalter Ring. Welt-Zeit.
+  hammerStoss(m, { radius = 7, tempo = 20, st = 2, ton = true } = {}) {
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), y0 = m.y, N = this.nah;
+    N?.risse.setzen({ p: m.clone(), radius: 2.8, dauer: 9, auf: 0.1, flaeche: 0.5 });
+    this._splitter?.(m.clone().setY(y0 + 0.12), Math.round(10 * st), { v0: 2, v1: 9, g: 1, boden: y0 });
+    for (let i = 0; i < 3; i++) N?.brocken.setzen({ p: m.clone().add(v3(zw(-0.4, 0.4), 0.15, zw(-0.4, 0.4))), v: v3(zw(-2.5, 2.5), zw(3, 5), zw(-2.5, 2.5)), groesse: zw(0.07, 0.12), leben: zw(2.5, 3.5), sinken: 0.6, prall: 0.3, boden: y0 });
+    this._krumen?.(m.clone().setY(y0 + 0.08), Math.round(30 * st), { richtung: v3(0, 1, 0), buendel: 0.35, v0: 2, v1: 9, boden: y0 });
+    this.flecken.setzen({ p: m, radius: 2.4, dauer: 10, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.12 });
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2 + zw(-0.08, 0.08), dd = v3(Math.cos(a), 0, Math.sin(a));
+      this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.6).setY(y0 + 0.15), v: dd.clone().multiplyScalar(zw(3.5, 5)).add(v3(0, zw(0.3, 0.7), 0)), leben: zw(0.8, 1.1),
+        groesse: [0.18, zw(0.45, 0.7)], deck: 0.8, farbe: E.rauchT, glut: 0.1 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
+      for (let k = 0; k < Math.round(2 * fa); k++) this.funken.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.1), v: dd.clone().multiplyScalar(zw(6, 12)).add(v3(0, zw(0.5, 2), 0)), leben: zw(0.3, 0.7),
+        farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.2, boden: y0 });
+    }
+    this.funkenRegen(m.clone().setY(y0 + 0.2), Math.round(50 * fa * st), { unten: 0, v0: 3, v1: 10, l1: 1.0, schwer: 0.6, boden: y0, breite: 0.026 });
+    this.rauchWolke(m, 4, { r: 0.6, v: 1.0, hoch: 0.6, g: 0.8, boden: y0, farbe: E.rauchT });
+    this.nachbild?.stoss(0.35);
+    this.wackeln(8 * st, m);
+    if (ton) { this.ton('druck', {}, m); this.ton('fels', { gross: 1, gain: 0.5 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.45 }, m); }
+    this._wellenFront(m, 0, Math.PI, radius, st, radius / tempo);
+  },
+
+  // ---------- Ausfall (Schurke, gehaltenes Schwert) ----------
+  // folgen: Fuß des Helden, dauer: Ausfall in s, richtung: Blickwinkel. Schmales, schräges Band auf der Schwertseite (Hüfte bis
+  // Brust, verdeckt weder Held noch Ziel); am Ende zwei Druckringe quer zum Stich vor der Klinge (von hinten als Ring zu sehen)
+  // und Glut nach vorn (nie zur Kamera). Welt-Zeit.
+  stichspur({ folgen = null } = {}, dauer = 0.16, { richtung = 0, st = 1 } = {}) {
+    if (!folgen) return;
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), oben = v3(0, 1, 0);
+    const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(-d.z, 0, d.x);
+    const B = this._sichel({ leben: 0.3, glut: 0.6, dichte: [1.5, 1.1], deck: 0.85, enden: 0.14 });
+    const start = folgen().clone(), ringe = [];
+    let alt = null, ende = null;
+    this.lauf((e, dt) => {
+      const t = e.t, p = folgen();
+      if (dt > 0 && t <= dauer + 0.04) {
+        const c1 = p.clone().addScaledVector(d, 0.1), weg = (c1.x - start.x) * d.x + (c1.z - start.z) * d.z;
+        const n = alt ? Math.max(1, Math.ceil(alt.distanceTo(c1) / 0.25)) : 1;
+        if (weg > 0.5) for (let i = 1; i <= n; i++) {
+          const c = alt ? alt.clone().lerp(c1, i / n) : c1, tt = t - dt * (1 - i / n);
+          B.rein(tt, c.clone().addScaledVector(q, 0.22).setY(c.y + 0.75), c.clone().addScaledVector(q, 0.42).setY(c.y + 1.2));
+        }
+        const nf = this.anzahl(e, 'nf', 40 * fa * st, dt);
+        for (let i = 0; i < nf; i++) {
+          const c = alt ? alt.clone().lerp(c1, zuf()) : c1;
+          this.funken.setzen({ p: c.clone().addScaledVector(q, zw(0.25, 0.45)).setY(c.y + zw(0.8, 1.2)), v: d.clone().multiplyScalar(zw(0.5, 2)).addScaledVector(q, zw(0.2, 1)).add(v3(0, zw(0.2, 1), 0)),
+            leben: zw(0.25, 0.5), farbe: funkeF(E), breite: zw(0.008, E.funkenB * 0.8), schwer: 0.4, luft: 2, boden: c.y });
+        }
+        alt = c1;
+      }
+      if (!ende && t > dauer) {
+        ende = { t0: t, spitze: p.clone().addScaledVector(d, 1.3).addScaledVector(q, 0.2).setY(p.y + 1.15) };
+        ringe.push({ B: this._sichel({ leben: 1, glut: 0.8, dichte: [1.2, 1], deck: 0.9, enden: 0 }), warte: 0, gross: 1, vor: 0 });
+        ringe.push({ B: this._sichel({ leben: 1, glut: 0.55, dichte: [1.2, 1], deck: 0.6, enden: 0 }), warte: 0.05, gross: 0.7, vor: 0.45 });
+        this.funkenRegen(ende.spitze, Math.round(18 * fa * st), { richtung: d, buendel: 0.3, v0: 3, v1: 8, l1: 0.5, boden: p.y, breite: 0.018 });
+        for (let i = 0; i < 6; i++) this.ballen.setzen({ p: ende.spitze.clone().add(v3(zw(-0.1, 0.1), zw(-0.1, 0.1), zw(-0.1, 0.1))), v: d.clone().multiplyScalar(zw(1, 2.2)).add(v3(zw(-0.3, 0.3), zw(0, 0.3), zw(-0.3, 0.3))),
+          leben: zw(0.4, 0.7), groesse: [0.08, zw(0.2, 0.3)], deck: 0.75, farbe: E.rauchT, glut: 0.15 * ga, glutAb: 3, auftrieb: 0.1, luft: 3, boden: p.y });
+        this.wackeln(1.5 * st, ende.spitze);
+      }
+      // Druckringe: Ebene quer zum Stich, wachsen und wandern ein Stück vor, fressen sich auf
+      if (ende) for (const R of ringe) {
+        const tp = t - ende.t0 - R.warte;
+        if (tp < 0 || !R.B.mein()) continue;
+        const u = aus(tp / 0.2), r = (0.12 + 0.62 * u) * R.gross * st, w = 0.09 * (1 - 0.5 * u) + 0.03, alter = klemm(0.1 + 0.88 * glatt(tp / 0.32), 0, 0.985);
+        const c = ende.spitze.clone().addScaledVector(d, R.vor + 0.6 * u), L = [], N = 24;
+        for (let i = 0; i < N; i++) {
+          const a = (i / (N - 1)) * Math.PI * 2, rad = q.clone().multiplyScalar(Math.cos(a)).addScaledVector(oben, Math.sin(a));
+          L.push({ t: t - alter, f: c.clone().addScaledVector(rad, r - w), s: c.clone().addScaledVector(rad, r + w) });
+        }
+        R.B.setzen(L); R.B.bild(t);
+      }
+      B.bild(t);
+      if (t > dauer + 0.45) { B.weg(); for (const R of ringe) R.B.weg(); return false; }
+    }, true);
+  },
+
+  // ---------- Schattenschritt (Schurke Q) ----------
+  // von/nach: Boden am Start und am Ziel, dauer: bis er am Ziel steht. Am Start bricht er in Rauch auf (Rauchring läuft weg),
+  // ein flaches Rauchband (Knöchel bis Knie) zieht in dauer zum Ziel, dort schließt sich ein Rauchring um ihn und er steht.
+  // Kein Licht. Welt-Zeit.
+  schattenweg(von, nach, { dauer = 0.12 } = {}) {
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), A = von.clone(), Z = nach.clone();
+    const d = v3(Z.x - A.x, 0, Z.z - A.z), L = Math.max(0.01, d.length()); d.divideScalar(L);
+    const q = v3(-d.z, 0, d.x);
+    const B = this._sichel({ leben: 0.5, glut: 0.55, dichte: [1.5, 1.1], deck: 0.85, enden: 0.12 });
+    const RA = this._sichel({ leben: 1, glut: 0.6, dichte: [1.3, 0.9], deck: 0.8, enden: 0 });
+    let RZ = null;
+    // Aufbrechen am Start: Rauch aus dem Körper, in den Weg gezogen; wenig Glut, seitlich und nach oben
+    for (let i = 0; i < 14; i++) {
+      const h = zw(0.3, 1.7), a = zuf() * 6.28;
+      this.ballen.setzen({ p: A.clone().add(v3(Math.cos(a) * 0.2, h, Math.sin(a) * 0.2)), v: v3(Math.cos(a) * zw(0.4, 1), zw(-0.2, 0.3), Math.sin(a) * zw(0.4, 1)).addScaledVector(d, zw(1, 3)), leben: zw(0.5, 0.8),
+        groesse: [0.12, zw(0.3, 0.42)], deck: 0.85, farbe: E.rauchT, glut: 0.12 * ga, glutAb: 3, auftrieb: 0.2, luft: 3, boden: A.y });
+    }
+    this.funkenRegen(A.clone().setY(A.y + 1.0), Math.round(10 * fa), { richtung: v3(0, 1, 0).addScaledVector(d, 0.6).normalize(), buendel: 0.6, v0: 1.5, v1: 4, l1: 0.6, boden: A.y, breite: 0.014 });
+    this.flecken.setzen({ p: A, radius: 0.5, dauer: 5, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
+    let gezogen = 0, tZ = -1;
+    this.lauf((e, dt) => {
+      const t = e.t, u = klemm(t / dauer, 0, 1);
+      // Ring am Start läuft flach weg
+      if (t < 0.45) this._ringBand(RA, t, A, 0.3 + 1.0 * aus(t / 0.2), 0.03, 0.7 - 0.35 * aus(t / 0.2), 0.08 + 0.9 * glatt(t / 0.4), 28, 0.6);
+      else RA.weg();
+      if (dt > 0 && gezogen < 1) {
+        const bis = u, n = Math.max(1, Math.ceil((bis - gezogen) * L / 0.3));
+        for (let i = 1; i <= n; i++) {
+          const uu = gezogen + (bis - gezogen) * i / n, c = A.clone().addScaledVector(d, L * uu); c.y = this._bodenY(c.x, c.z, A.y + (Z.y - A.y) * uu);
+          if (L * uu > 0.6) B.rein(t - dt * (1 - i / n), c.clone().addScaledVector(q, -0.3).setY(c.y + 0.08), c.clone().addScaledVector(q, 0.3).setY(c.y + 0.55));
+        }
+        gezogen = bis;
+      }
+      if (tZ < 0 && t >= dauer) {
+        tZ = t;
+        RZ = this._sichel({ leben: 1, glut: 0.7, dichte: [1.3, 0.9], deck: 0.85, enden: 0 });
+        // am Ziel zieht sich der Rauch zusammen (von außen zur Brust)
+        for (let i = 0; i < 12; i++) {
+          const a = zuf() * 6.28, rr = zw(0.8, 1.2), p = Z.clone().add(v3(Math.cos(a) * rr, zw(0.3, 1.6), Math.sin(a) * rr)), ziel = Z.clone().setY(Z.y + 1.0);
+          this.ballen.setzen({ p, v: ziel.sub(p).multiplyScalar(zw(2.2, 3)), leben: zw(0.3, 0.45), groesse: [0.35, zw(0.12, 0.2)], deck: 0.85, farbe: E.rauchT, glut: 0.12 * ga, glutAb: 3, auftrieb: 0, luft: 1, boden: Z.y });
+        }
+        this.funkenRegen(Z.clone().setY(Z.y + 0.4), Math.round(12 * fa), { richtung: v3(0, 1, 0), buendel: 0.5, v0: 1.5, v1: 4, l1: 0.7, boden: Z.y, breite: 0.016 });
+        this.flecken.setzen({ p: Z, radius: 0.6, dauer: 5, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
+      }
+      // Ring am Ziel schließt sich um ihn (oben nach innen geneigt)
+      if (RZ) {
+        const tp = t - tZ;
+        if (tp < 0.4) this._ringBand(RZ, t, Z, 1.4 - 1.0 * aus(tp / 0.16), 0.03, 0.9 - 0.3 * aus(tp / 0.16), 0.06 + 0.92 * glatt(tp / 0.38), 28, -0.35);
+        else { RZ.weg(); RZ = null; }
+      }
+      B.bild(t);
+      if (t > dauer + 0.05 + B.S.leben && t > 0.5) { B.weg(); RA.weg(); RZ?.weg(); return false; }
+    }, true);
+  },
+
+  // ---------- Schattentanz (Ulti-Wirkung des Schurken) ----------
+  // folgen: Fuß des Helden, dauer s. Kurze Klingenschnitte aus Rauch zucken um ihn (Bogen ~100°, schräg, Hüfte bis Schulter),
+  // Rauch löst sich von Körper und Füßen, wenig Glut. Kein Leuchten am Körper. Welt-Zeit.
+  schattentanz({ folgen = null } = {}, dauer = 6) {
+    if (!folgen) return;
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), TAKT = 0.38, ZIEH = 0.09;
+    const schnitte = [];
+    let naechster = 0.05, seite = 1;
+    this.lauf((e, dt) => {
+      const t = e.t, f = folgen(), k = glatt(t / 0.3) * (1 - glatt((t - dauer + 0.6) / 0.6));
+      if (dt > 0 && t >= naechster && t < dauer - 0.3) {
+        seite = -seite;
+        schnitte.push({ B: this._sichel({ leben: 0.3, glut: 0.9, dichte: [2.2, 1.2], deck: 0.85 * k + 0.1, enden: 0.16 }), t0: t, a0: zuf() * 6.28, sd: seite, hc: zw(0.7, 1.5), kipp: zw(-0.5, 0.5), r: zw(0.7, 0.85), u: 0 });
+        naechster += TAKT * zw(0.8, 1.2);
+      }
+      for (let i = schnitte.length - 1; i >= 0; i--) {
+        const S = schnitte[i], tp = t - S.t0, bis = klemm(tp / ZIEH, 0, 1);
+        if (dt > 0 && S.u < 1) {
+          const n = Math.max(1, Math.ceil((bis - S.u) * 10));
+          for (let j = 1; j <= n; j++) {
+            const uu = S.u + (bis - S.u) * j / n, a = S.a0 + S.sd * 1.75 * uu, h = S.hc + S.kipp * (uu - 0.5), c = Math.cos(a), sn = Math.sin(a);
+            S.B.rein(t - dt * (1 - j / n), v3(f.x + c * (S.r - 0.05), f.y + h - 0.07, f.z + sn * (S.r - 0.05)), v3(f.x + c * (S.r + 0.08), f.y + h + 0.09, f.z + sn * (S.r + 0.08)));
+          }
+          S.u = bis;
+        }
+        S.B.bild(t);
+        if (tp > ZIEH + 0.34) { S.B.weg(); schnitte.splice(i, 1); }
+      }
+      if (dt > 0 && t < dauer) {
+        // Rauch löst sich vom Körper (bleibt zurück, wenn er läuft), Glut selten
+        const nr = this.anzahl(e, 'nr', 9 * k, dt);
+        for (let i = 0; i < nr; i++) {
+          const a = zuf() * 6.28, rr = zw(0.1, 0.3);
+          this.ballen.setzen({ p: v3(f.x + Math.cos(a) * rr, f.y + zw(0.15, 1.6), f.z + Math.sin(a) * rr), v: v3(Math.cos(a) * 0.2, zw(0.2, 0.5), Math.sin(a) * 0.2), leben: zw(0.6, 1.0), groesse: [0.08, zw(0.2, 0.32)],
+            deck: 0.65, farbe: E.rauchT, glut: 0.15 * ga, glutAb: 3, auftrieb: 0.3, luft: 1.4 });
+        }
+        const ng = this.anzahl(e, 'ng', 6 * fa * k, dt);
+        for (let i = 0; i < ng; i++) {
+          const a = zuf() * 6.28;
+          this.funken.setzen({ p: v3(f.x + Math.cos(a) * 0.6, f.y + zw(0.6, 1.6), f.z + Math.sin(a) * 0.6), v: v3(-Math.sin(a) * 1.2, zw(0.2, 0.6), Math.cos(a) * 1.2), leben: zw(0.4, 0.8), farbe: funkeF(E, 0.5),
+            breite: zw(0.008, 0.014), schwer: 0, luft: 1.2 });
+        }
+      }
+      if (t > dauer + 0.5) { for (const S of schnitte) S.B.weg(); return false; }
     }, true);
   },
 

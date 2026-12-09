@@ -68,7 +68,7 @@ export class Grafik {
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.pixel));
     // Nur die Größe setzen: der Schatten-Knoten passt sein Ziel beim nächsten Bild selbst an. Früher wurde das Ziel hier
     // weggeworfen (Weg aus dem alten Renderer): mit WebGPU zeigten die Materialien danach auf zerstörte Texturen, jedes Bild
-    // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Colini 09.12.)
+    // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Rückmeldung 09.12.)
     this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
     this.nachbild?.stufeSetzen(stufe);
     this.groesse();

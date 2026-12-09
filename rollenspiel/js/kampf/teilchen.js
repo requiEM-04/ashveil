@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.43';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.44';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -500,13 +500,14 @@ export class Schweif {
   }
   // je Bild: Lage von Klingenfuß und Spitze (Welt), an = ob gerade geschlagen wird
   probe(t, fuss, spitze, an) {
-    // Lücke (Schweif war aus, z. B. zwischen zwei Hieben): neues Stück, kein Band quer über die Pause
+    // Lücke (Schweif war aus, z. B. zwischen zwei Hieben): neues Stück, kein Band quer über die Pause;
+    // ebenso nach einem Sprung der Klinge um mehr als 1,2 m in einem Bild (Schattenschritt: sonst Striche quer über den Weg)
     const l = this.proben[this.proben.length - 1];
-    if (an && fuss) { this.aus = null; this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1, bruch: !!l && t - l.t > 0.07 }); }
+    if (an && fuss) { this.aus = null; this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1, bruch: !!l && (t - l.t > 0.07 || l.f.distanceToSquared(fuss) > 1.44) }); }
     else if (fuss && this.nach > 0) {
       if (this.aus == null && this.warAn) this.aus = t;
       const u = this.aus == null ? 1 : (t - this.aus) / this.nach;
-      if (u < 1) this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1 - u * u * (3 - 2 * u), bruch: false });
+      if (u < 1) this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1 - u * u * (3 - 2 * u), bruch: !!l && l.f.distanceToSquared(fuss) > 1.44 });
     }
     this.warAn = !!an;
     this.proben = this.proben.filter(p => t - p.t < this.leben);

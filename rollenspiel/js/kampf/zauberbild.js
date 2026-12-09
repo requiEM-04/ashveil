@@ -10,23 +10,23 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.43';
-import { RUHE } from '../ruhe.js?v=n0.43';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.43';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.43';
-import { Faeden } from './faden.js?v=n0.43';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.43';
-import { VERKOHLEN } from './verkohlen.js?v=n0.43';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.43';
-import { NAHKAMPF } from './nahkampf.js?v=n0.43';
-import { FORMEN } from './formen.js?v=n0.43';
-import { GIFT } from './gift.js?v=n0.43';
-import { WASSERBILD } from './wasserbild.js?v=n0.43';
-import { ERDBILD } from './erdbild.js?v=n0.43';
-import { KLINGENBILD } from './klingenbild.js?v=n0.43';
-import { ELEMENTE } from './elemente.js?v=n0.43';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.43';
-import * as toeneDatei from './toene_datei.js?v=n0.43';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.44';
+import { RUHE } from '../ruhe.js?v=n0.44';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.44';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.44';
+import { Faeden } from './faden.js?v=n0.44';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.44';
+import { VERKOHLEN } from './verkohlen.js?v=n0.44';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.44';
+import { NAHKAMPF } from './nahkampf.js?v=n0.44';
+import { FORMEN } from './formen.js?v=n0.44';
+import { GIFT } from './gift.js?v=n0.44';
+import { WASSERBILD } from './wasserbild.js?v=n0.44';
+import { ERDBILD } from './erdbild.js?v=n0.44';
+import { KLINGENBILD } from './klingenbild.js?v=n0.44';
+import { ELEMENTE } from './elemente.js?v=n0.44';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.44';
+import * as toeneDatei from './toene_datei.js?v=n0.44';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -129,7 +129,7 @@ export class Zauberbild {
     spar('flammeS', 'flamme', 6, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
-    // Colini 09.12.: bei normalen Hieben weniger (blasser, etwas kürzer), damit man den Weg der Klinge sieht; weiche Enden, nichts abgeschnitten
+    // Rückmeldung 09.12.: bei normalen Hieben weniger (blasser, etwas kürzer), damit man den Weg der Klinge sieht; weiche Enden, nichts abgeschnitten
     this.schweifR = new Schweif(szene, 'rauch', { leben: 0.42, farbe: STIL.E.schweif, nach: 0.14 });
     this.schweifR.U.deck.value = 0.7; this.schweifR.U.enden.value = 0.12;
     this._klingenPools(szene);  // große Krieger-Hiebe: Rauch-Sicheln aus dem gleichen Stoff (klingenbild.js)
@@ -173,7 +173,7 @@ export class Zauberbild {
     this._klingenElement?.(E);
   }
   // Während ein Effekt läuft, gilt sein eigenes Element (beim Start gemerkt): wechselt man das Element, während ein Erd-Stein
-  // noch fliegt, sucht der sonst Staubfarben im Wasser-Blatt (Fehler, Seite lud neu, Colini 09.12.)
+  // noch fliegt, sucht der sonst Staubfarben im Wasser-Blatt (Fehler, Seite lud neu, Rückmeldung 09.12.)
   get element() { return this._elementJetzt || STIL.E; }
   _mitElement(E, fn) { const alt = this._elementJetzt; this._elementJetzt = E; try { return fn(); } finally { this._elementJetzt = alt; } }
 
@@ -386,7 +386,7 @@ export class Zauberbild {
         // Lage auch nach dem Ausgehen weiterreichen: der Schweif läuft dann kurz aus (Nachlauf, blendet aus)
         const da = this.w && this.s && dt > 0;
         S.probe(zb.uhr, da ? this.w : null, da ? this.s : null, this.an && da);
-        // (keine Glut beim normalen Hieb: Colini 09.12., der Schweif bleibt wie vorher)
+        // (keine Glut beim normalen Hieb: Rückmeldung 09.12., der Schweif bleibt wie vorher)
         this.w = this.s = null;
       },
     };

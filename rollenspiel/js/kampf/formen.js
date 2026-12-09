@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.43';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.44';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.43';
+import { zuf, zw } from './teilchen.js?v=n0.44';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -233,18 +233,19 @@ export const FORMEN = {
 
   // Welle am Boden: läuft von m in Richtung richtung (0 = +Z) im Kegel ±halb (Math.PI = Ring) bis weite m mit tempo m/s.
   // Wer getroffen wird, rechnet das Spiel (Front bei 0,5 + (weite − 0,5) · t / dauer). Welt-Zeit.
-  elementWelle(m, richtung = 0, halb = Math.PI, weite = 4, st = 1, { tempo = 13 } = {}) {
+  // stoff: Feuer-Ring ohne Feuerring (Flammen), stattdessen stehender Rauchring aus dem Schweif-Stoff (Berserker Durchschlag)
+  elementWelle(m, richtung = 0, halb = Math.PI, weite = 4, st = 1, { tempo = 13, stoff = false } = {}) {
     const E = this.element, dauer = weite / tempo, ring = halb >= Math.PI - 0.01, y0 = m.y;
     const punktAuf = (a, rr) => { const x = m.x + Math.sin(richtung + a) * rr, z = m.z + Math.cos(richtung + a) * rr; return v3(x, this._bodenY(x, z, y0), z); };
     const zufA = () => (ring ? zw(-Math.PI, Math.PI) : zw(-halb, halb));
     let fr = null, letzt = 0;
     if (E.art === 'wasser') { this._kitWelle(m, richtung, halb, weite, st, dauer); this.wackeln(3 * st, m); return; }
     if (E.art === 'erde') { this._kitErdWelle(m, richtung, halb, weite, st, dauer); this.wackeln(3 * st, m); return; }
-    if (E.art === 'feuer' && ring) { fr = this._nimmFrei('ring'); if (fr) fr.gruppe.position.copy(m); }
+    if (E.art === 'feuer' && ring && !stoff) { fr = this._nimmFrei('ring'); if (fr) fr.gruppe.position.copy(m); }
     if (E.art === 'blitz') this.ton('knistern', { dauer: dauer + 0.2, gain: 0.3 * st }, m);
     else this.ton('feuer', { dauer: dauer + 0.4, gain: 0.08 * st }, m);
     this.ton('druck', {}, m);
-    // Feuer ohne Feuerring: Spur und Front aus dem Schweif-Stoff (klingenbild.js) statt Flämmchen und roter Brandflecken (Colini 09.12.)
+    // Feuer ohne Feuerring: Spur und Front aus dem Schweif-Stoff (klingenbild.js) statt Flämmchen und roter Brandflecken (Rückmeldung 09.12.)
     if (!fr && E.art !== 'blitz' && E.art !== 'gift') { this._wellenFront(m, richtung, halb, weite, st, dauer); this.wackeln(3 * st, m); return; }
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / dauer), r = 0.5 + (weite - 0.5) * u;

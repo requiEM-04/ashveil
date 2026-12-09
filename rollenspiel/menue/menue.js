@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.43';
-import * as D from './daten.js?v=n0.43';
+import * as G from './glsl.js?v=n0.44';
+import * as D from './daten.js?v=n0.44';
 
 THREE.ColorManagement.enabled = false;
 
@@ -488,7 +488,7 @@ const aktionen = {
   feldzug() {
     if (S.klick !== null) return;
     if (jetztT - S.introStart < INTRO) { S.introStart = jetztT - INTRO; }
-    S.klick = jetztT;   // bewusst ohne Ton (Colini: beim Anklicken gar nichts)
+    S.klick = jetztT;   // bewusst ohne Ton (Wunsch: beim Anklicken gar nichts)
     document.body.classList.add('aufbruch');
   },
   ruhig() { S.ruhig = !S.ruhig; },
@@ -520,7 +520,7 @@ function bild(t, dtEcht) {
   S.neigung.lerp(new THREE.Vector2(mx, my), glatt);
   S.neigungLangsam.lerp(S.neigung, 1 - Math.exp(-dtEcht * 1.6));
   let px = 0, py = 0;
-  // Hintergrund folgt der Maus nicht mehr (Colini 07.12.), nur ein langsames Atmen bleibt
+  // Hintergrund folgt der Maus nicht mehr (Rückmeldung 07.12.), nur ein langsames Atmen bleibt
   const atmenP = S.ruhig ? [0, 0] : [0.15 * Math.sin(TAU * zeit / 8), 0.10 * Math.cos(TAU * zeit / 8)];
   S.parallax.lerp(new THREE.Vector2(px + atmenP[0], py + atmenP[1]), 1 - Math.exp(-dtEcht * 2.5));
   S.hover += (S.hoverZiel - S.hover) * (1 - Math.exp(-dtEcht * 7));
@@ -685,7 +685,7 @@ async function start() {
     const dt = Math.min(0.1, Math.max(1 / 240, roh)); alt = t;
     if (S.aus) return;
     if (!document.hidden) {
-      bild(t, dt);   // Vorschau bewusst stumm (Colini 07.12.: beim Anklicken gar nichts)
+      bild(t, dt);   // Vorschau bewusst stumm (Rückmeldung 07.12.: beim Anklicken gar nichts)
       kantenLesen(t);
       // Dynamische Auflösung: unter ~42 B/s Auflösung schrittweise senken (bis 55 %)
       if (roh < 0.25) {

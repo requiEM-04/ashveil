@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.43';
-import { KLASSEN } from './klassen_daten.js?v=n0.43';
-import * as toene from './toene_datei.js?v=n0.43';
-import { WELLE } from './klingenbild.js?v=n0.43';
+import { BLUT } from './formen.js?v=n0.44';
+import { KLASSEN } from './klassen_daten.js?v=n0.44';
+import * as toene from './toene_datei.js?v=n0.44';
+import { WELLE } from './klingenbild.js?v=n0.44';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -53,7 +53,7 @@ export const FAEHIG = {
   schildwall: { titel: 'Schildwall', zeichen: 'schild', abkling: 20, dauer: 4, text: '4 s halber Schaden, etwas langsamer' },
   herausfordern: { titel: 'Herausfordern', zeichen: 'ruf', abkling: 24, r: 8, betaeubung: 0.8, dauer: 6, mal: 1.25, text: 'Gegner im Umkreis stocken und nehmen 6 s mehr Schaden' },
   ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 13, weite: 10, dauer: 0.3, schaden: 11, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
-  // Krieger (Colini 09.12.: statt Schildwall und Herausfordern)
+  // Krieger (Rückmeldung 09.12.: statt Schildwall und Herausfordern)
   konter: { titel: 'Konter', zeichen: 'konter', abkling: 10, fenster: 0.7, schaden: 32, betaeubung: 1.0, wucht: 1.3, text: 'Parade 0,7 s: wer dich trifft, kriegt sofort einen harten Gegenhieb' },
   sprungschlag: { titel: 'Sprungschlag', zeichen: 'sprungschlag', abkling: 16, weite: 8, r: 3.2, schaden: 30, betaeubung: 0.8, text: 'Sprung bis 8 m zum Fadenkreuz, der Aufschlag wirft Gegner um' },
   durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 14, r: 3, schaden: 24, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
@@ -94,6 +94,7 @@ export const ULTI_FORM = {
   buch: { titel: 'Siegel', zeichen: 'siegel', clip: 'Zauber_Glutring', treff: 23 / 30 },
 };
 const U = { frost: 0.12, los: 1.15 };   // Ulti der Klassen: Einfrieren ab frost, Entladung bei los (s ab F)
+const AUFLADEN = new Set(['krieger', 'berserker', 'schurke']);   // Ulti-Aufladen aus Rauchbändern (klingenbild.js) statt Ring in der Klassenfarbe
 
 export class Faehigkeiten {
   constructor(w) {
@@ -285,28 +286,33 @@ export class Faehigkeiten {
   // Wind-up: n steht still, in Blickrichtung; nach vor s läuft los(n)
   warte(n, vor, los) { n.schritt = (n2, dt) => { if (!n2.los && n2.t >= vor) { n2.los = true; los(n2); } n2.weiter?.(n2, dt); }; }
 
-  // warn: Vorwarnung (Linie des Weges) zeigen; vor: Ausholpause bis zum Ansturm
-  // datei: Name eines Tons aus Datei (ansturm, ausfall), der beim Losrennen statt Wusch und Bass spielt
-  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, datei = null } = {}) {
+  // warn: Vorwarnung (Linie des Weges, Kegel am Ende) zeigen; vor: Ausholpause bis zum Ansturm
+  // spur: Rauchband entlang des Weges (sturmspur, Stärke spurSt); stich: schmales Band und Druckring (stichspur, Ausfall)
+  // datei: Name eines Tons aus Datei (ansturm, ausfall), der beim Losrennen statt Wusch, Sturm-Ton und Bass spielt
+  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, stich = false, spurSt = 1, datei = null } = {}) {
     const w = this.w, s = w.steuerung, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
     const frei = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.3) - 0.4));
     const VOR = vor;
     n.blick = blick; n.tempo = 0; n.dauer = VOR + d.dauer + 0.3;
     // Vorwarnung: Linie des Ansturms (und Kegel am Ende)
     if (warn) this.zb.warnung('linie', { m: p.clone().addScaledVector(dir, 0.2), richtung: blick, breite: 1.1, laenge: frei + 0.4, vor: VOR, wirkt: d.dauer + 0.1 });
-    if (kegel) this.zb.warnung('kegel', { m: this.aufBoden(p.clone().addScaledVector(dir, frei)), richtung: blick, halb: kegel.halb, r: kegel.r, vor: VOR + d.dauer - 0.02, wirkt: 0.35 });
+    if (kegel && warn) this.zb.warnung('kegel', { m: this.aufBoden(p.clone().addScaledVector(dir, frei)), richtung: blick, halb: kegel.halb, r: kegel.r, vor: VOR + d.dauer - 0.02, wirkt: 0.35 });
     this.clip('hieb', { tempo: 0.6 });
     this.warte(n, VOR, () => {
       s.dashStart(dir, frei, d.dauer);
-      // Rauchband entlang des Weges (klingenbild.js); Ton aus Datei (Antritt, Zug, Aufsetzen, Bass), sonst der gebaute Ton sturm
-      const sturmTon = spur && toene.spiele('sturmschritt', { p: this.brust() });
-      if (spur) this.zb.sturmspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, ton: !sturmTon });
-      // Sturmschritt: kein Funkenprall nach hinten (flog direkt in die Kamera), die Spur trägt den Antritt
-      if (!spur) this.zb.elementPrall(this.brust().addScaledVector(dir, -0.3), dir.clone().negate(), 1.2);
-      this.zb.elementAura(this.brustF(), d.dauer + 0.3, 1.4, { n: 6 });
-      // mit Sturmspur trägt deren Ton (sturm, Bass) den Druck: dann der Wusch ohne zweiten Bass
+      // Ton aus Datei: eigener (ansturm, ausfall) oder beim Sturmschritt sturmschritt (Antritt, Zug, Aufsetzen, Bass); sonst gebaute Töne
       const dateiTon = !!datei && toene.spiele(datei, { p: this.brust() });
-      if (spur) { if (!sturmTon) this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust()); } else if (!dateiTon) this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
+      const sturmTon = spur && !datei && toene.spiele('sturmschritt', { p: this.brust() });
+      // Rauchband entlang des Weges (klingenbild.js)
+      if (spur) this.zb.sturmspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, st: spurSt, ton: !sturmTon && !dateiTon });
+      if (stich) this.zb.stichspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, st: krit ? 1.3 : 1 });
+      // mit eigenem Bild ohne Prall (Funken flogen in die Kamera) und ohne Aura am Körper (wirkte angemalt)
+      if (!spur && !stich) {
+        this.zb.elementPrall(this.brust().addScaledVector(dir, -0.3), dir.clone().negate(), 1.2);
+        this.zb.elementAura(this.brustF(), d.dauer + 0.3, 1.4, { n: 6 });
+      }
+      // mit Sturmspur trägt deren Ton (sturm, Bass) den Druck: dann der Wusch ohne zweiten Bass
+      if (spur) { if (!sturmTon && !dateiTon) this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust()); } else if (!dateiTon) this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
       w.effekte.wucht?.({ wackeln: 4 });
       for (const { t, entlang } of this.linie(p, dir, frei, 1.1)) w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); });
       w.spaeter(d.dauer, () => {
@@ -314,17 +320,18 @@ export class Faehigkeiten {
         this.clip('hieb', { tempo: 1.4 });
         if (kegel) {
           const b = this.aufBoden(ende.clone().addScaledVector(dir, 0.3));
-          this.zb.bodenSchlag(b, { st: 1.2, r: 1.6 });
+          this.zb.bodenSchlag(b, { st: 1.2, r: 1.6, licht: 0 });
           this.zb.elementWelle(b, blick, kegel.halb, kegel.r, 1.1, { tempo: 14 });
           this.welleTreffer(b, blick, kegel.halb, kegel.r, 14, (t, r) => this.hieb(t, d.schaden * 0.8, { wucht: 1.3, richtung: r, reaktion: um ? 'um' : 'schwer' }));
         }
       });
     });
   }
-  // Sturmschritt: ohne roten Kasten und ohne Ausholpause, sofort nach vorn (Colini 09.12.)
+  // Sturmschritt: ohne roten Kasten und ohne Ausholpause, sofort nach vorn (Rückmeldung 09.12.)
   sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true, warn: false, vor: 0 }); }
-  // Ton aus Datei (ansturm: Knurren, Antritt, Aufprall bei 0,3 s), sonst Knurren vorn und Wusch beim Losrennen
-  ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, datei: 'ansturm' }); }
+  // Ansturm: wie der Sturmschritt ohne roten Kasten und ohne Ausholpause, schwereres Rauchband; am Ende Aufschlag und Welle (Rückmeldung 09.12.)
+  // Ton aus Datei (ansturm: Knurren, Antritt, Aufprall bei 0,3 s), sonst Knurren vorn und Sturm-Ton
+  ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, spur: true, spurSt: 1.3, warn: false, vor: 0, datei: 'ansturm' }); }
 
   // Konter: Parade-Haltung (Schwert erhoben, Hammer hoch), wer in dem Fenster trifft, macht keinen Schaden und kriegt
   // sofort den Rest des Schlags von oben ab (konterLos). Ohne Treffer endet die Haltung einfach.
@@ -426,14 +433,14 @@ export class Faehigkeiten {
     n.blick = blick; n.tempo = 0; n.dauer = treff + 0.3;
     const weg = Math.max(0, Math.min(2.5, w.weltWeg(this.fuss().setY(this.fuss().y + 1), dir, 2.5, 0.3) - 0.4));
     w.steuerung.dashStart(dir, weg, treff * 0.8, true);
-    const b0 = this.aufBoden(this.fuss().addScaledVector(dir, weg + 1.4));
     n.schritt = n2 => {
-      if (!n2.warn && n2.t >= treff - 0.2) { n2.warn = true; this.zb.warnung('kreis', { m: b0, r: d.r, vor: 0.2, wirkt: 0.3 }); this.zb.elementAura(this.brustF(), 0.4, 1.4, { n: 5 }); this.tonBass('wusch', { schwer: 1, dauer: 0.45 }, this.brust()); }
+      // ohne roten Kreis und ohne Aura am Körper (Rückmeldung 09.12.: keine roten Kästen)
+      if (!n2.warn && n2.t >= treff - 0.2) { n2.warn = true; this.tonBass('wusch', { schwer: 1, dauer: 0.45 }, this.brust()); }
       if (n2.fertig || n2.t < treff) return;
       n2.fertig = true;
       const b = this.aufBoden(this.fuss().addScaledVector(dir, 1.4));
-      this.zb.bodenSchlag(b, { st: 1.5, r: d.r });
-      this.zb.elementWelle(b, 0, Math.PI, d.r, 1.0, { tempo: 10 });
+      this.zb.bodenSchlag(b, { st: 1.5, r: d.r, licht: 0 });
+      this.zb.elementWelle(b, 0, Math.PI, d.r, 1.0, { tempo: 10, stoff: true });
       w.effekte.wucht?.({ wackeln: 14 });
       // direkt vor ihm: durch Block und Rüstung, wirft um; der Rest des Rings taumelt
       const vorn = w.puppen.imBogen(this.fuss(), blick, 2.2, 0.7)[0]?.puppe;
@@ -443,9 +450,9 @@ export class Faehigkeiten {
   }
   raserei(n, d) {
     this.buff.raserei = d.dauer; n.dauer = 0.3; n.tempo = 0.4;
+    // Ausbruch und Puls aus dem Schweif-Stoff (klingenbild.js), kein Hauch am Körper; Ton aus Datei, sonst Knurren und Druck
     const rTon = toene.spiele('raserei', { p: this.brust() });
-    this.zb.wutAusbruch(this.heldF(), 1, { ton: !rTon });
-    this.zb.elementAura(this.brustF(), d.dauer, 1.2, { n: 4, boden: true });
+    this.zb.raserei({ folgen: () => this.fuss() }, d.dauer, { ton: !rTon });
     this.w.effekte.wucht?.({ wackeln: 8 });
   }
   schattenschritt(n, d) {
@@ -460,16 +467,14 @@ export class Faehigkeiten {
       ziel = von.clone().addScaledVector(dir, frei); blick = Math.atan2(dir.x, dir.z);
     }
     const b = this.aufBoden(ziel, 6);
-    this.zb.elementPrall(this.brust(), V(0, 0, 0).add(this.vorne()), 1.4);
-    this.zb.elementAura(this.brustF(), 0.25, 1.6, { n: 8 });
+    // Rauch bricht am Start auf, ein flaches Rauchband zieht zum Ziel, dort zieht sich der Rauch zusammen (klingenbild.js)
+    this.zb.schattenweg(von, b, { dauer: 0.12 });
     if (!toene.spiele('schattenschritt', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
     this.unsichtbar(0.18);
     n.dauer = 0.6; n.tempo = 0; n.blick = blick;
     this.warte(n, 0.12, () => {
       s.zurueck(b, blick);
       w.kam.gier = blick - Math.PI;
-      this.zb.geist(this.brustF(), 0.12);
-      this.zb.elementPrall(b.clone().setY(b.y + 1.0), V(Math.sin(blick), 0, Math.cos(blick)).negate(), 1.2);
       this.naechster = { mal: 1.5, krit: true, bis: w.weltZeit + 4 };
       // gleich zustechen, wenn ein Ziel da ist
       if (fk.ziel) {
@@ -747,7 +752,7 @@ export class Faehigkeiten {
     // Raserei, Schildwall, Schutzwort, Verbergen und Marken zeigen die Element-Formen selbst (Aura, Schild, Hülle, Geist, Mal)
     if (this.buff.segen > 0) w.effekte.funken(um(0.7), GOLD, 2, 1.5, 0.6);
     // Unbeugsam zeigt zauberbild.unbeugsam (Rauchband an den Füßen, Glut), kein gemalter Ring
-    if (this.buff.schatten > 0) this.zb.elementAura(this.brustF(), 0.2, 0.6, { n: 1 });
+    // Schattentanz zeigt zauberbild.schattentanz (Rauchschnitte um ihn), kein Hauch am Körper
   }
   buffEnde(b) { if (b === 'verborgen') this.verbergenEnde(); if (b === 'schutzwort') this.huelle = 0; }
 
@@ -793,7 +798,7 @@ export class Faehigkeiten {
   ausfall(w, l) {
     const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 };
     this.nun = n;
-    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: 0.07, krit: l >= 1, datei: 'ausfall' });
+    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall' });
   }
   // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
   // Glut und Größe nach Ladung). Loslassen: Hammer von oben, eine Linie aus dem Element bricht nach vorn (taumeln, nicht umwerfen).
@@ -802,16 +807,13 @@ export class Faehigkeiten {
     const d = HALTEN_KLASSE.wucht, p = this.fuss(), dir = this.vorne();
     return Math.max(1, Math.min(d.weite(l), this.w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite(l), 0.4)));
   }
-  // Beim Loslassen: Vorwarnung der Linie bis zum Aufschlag (bis: s bis zum Kontakt)
-  wuchtLos(l, bis) {
-    const dir = this.vorne(), p = this.fuss();
-    this.zb.warnung('kegel', { m: p.clone().addScaledVector(dir, 0.6), richtung: Math.atan2(dir.x, dir.z), halb: 0.16, r: this.wuchtWeite(l), vor: Math.max(0.05, bis), wirkt: 0.6 });
-  }
+  // Beim Loslassen (bis: s bis zum Kontakt): kein roter Kasten mehr (Rückmeldung 09.12.), die Welle aus dem Aufschlag zeigt den Weg
+  wuchtLos(l, bis) {}
   // Am Kontakt: Aufschlag vor der Figur, Linie aus dem Element, Treffer wenn die Front das Ziel erreicht
   wuchtSchlag(w, l) {
     const d = HALTEN_KLASSE.wucht, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z), L = this.wuchtWeite(l);
     const m = this.aufBoden(p.clone().addScaledVector(dir, 0.6));
-    this.zb.bodenSchlag(m, { st: 1.1 + 0.3 * l, r: 1.4 + 0.4 * l });
+    this.zb.bodenSchlag(m, { st: 1.1 + 0.3 * l, r: 1.4 + 0.4 * l, licht: 0 });
     const wTon = toene.spiele('wuchtschlag', { p: m });
     if (!wTon) this.tonBass('druck', {}, m);
     this.w.effekte.wucht?.({ wackeln: 6 + 5 * l });
@@ -936,9 +938,9 @@ export class Faehigkeiten {
     const A = [-1.6, 1.1, 2.4], B = [1.5, 1.3, 2.0], C = [0.9, 1.9, -2.2], D = [-0.6, 2.3, -4.2];
     w.kam.kinoStart([[0, A, [0, 1.3, 0]], [U.los * 0.55, B, [0, 1.4, 0]], [U.los - 0.12, C, [0, 1.2, 6], 'halten'], [U.los - 0.1, D, [0, 1, 10], 'halten'], [U.los + 1.1, D, [0, 1, 10]]],
       () => ({ p: w.steuerung.fuss, blick }));
-    // Krieger: Rauchbänder wirbeln im Einfrieren um ihn, Glut wird angesaugt (klingenbild.js); andere Klassen noch der Ring
-    // Ton im Einfrieren: der gebaute Aufladen-Ton (Colini mag ihn), bei allen Klassen und Elementen
-    if (w.klasse === 'krieger') this.zb.ultiAufladen({ folgen: () => this.fuss() }, U.los);
+    // Krieger, Berserker, Schurke: Rauchbänder wirbeln im Einfrieren um ihn, Glut wird angesaugt (klingenbild.js); andere Klassen noch der Ring
+    // Ton im Einfrieren: der gebaute Aufladen-Ton (gewünscht), bei allen Klassen und Elementen
+    if (AUFLADEN.has(w.klasse)) this.zb.ultiAufladen({ folgen: () => this.fuss() }, U.los);
     else { w.effekte.ring(this.fuss(), this.farbe, 1.6, U.los); this.zb.ton('aufladen', { dauer: U.los }, this.fuss()); }
   }
   ultiBild(dt, e) {
@@ -947,7 +949,7 @@ export class Faehigkeiten {
     w.gefroren = (u.t >= U.frost && u.t < U.los) || w.fremdSteht;
     w.frost = Math.max(u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12), w.fremdFrost);
     if (u.sperrt) { w.steuerung.mod.tempo = 0; w.steuerung.mod.blick = u.blick; }
-    if (w.klasse !== 'krieger' && u.t < U.los && u.t > 0.2 && Math.random() < 0.3) w.effekte.funken(this.brust(), this.farbe, 2, 2, 0.4);
+    if (!AUFLADEN.has(w.klasse) && u.t < U.los && u.t > 0.2 && Math.random() < 0.3) w.effekte.funken(this.brust(), this.farbe, 2, 2, 0.4);
     // Ton der Entladung im Feuer (Krieger-Paket, Bass in der Datei)
     const feuer = w.E.art === 'feuer';
     if (!u.los && u.t >= U.los) {
@@ -973,7 +975,8 @@ export class Faehigkeiten {
       w.zauberbild.klingenwelle(this.aufBoden(p), { richtung: u.blick, weite: WELLE.weite, tempo: WELLE.tempo, ton: !welleTon });
       for (const { t, entlang } of this.linie(p, dir, WELLE.weite, 1.6)) w.spaeter(entlang / WELLE.tempo, () => this.hieb(t, 60, { wucht: 1.3, krit: true, richtung: dir.clone() }));
     } else if (name === 'hammer') {
-      w.zauberbild.bodenStoss(p, { radius: 7, ton: !u.erdTon }); w.effekte.ring(p, this.farbe, 7, 0.6); w.effekte.ring(p, '#ffffff', 4, 0.4);
+      // Aufschlag und stehender Rauchring, der mit 20 m/s bis 7 m läuft (klingenbild.js); Ton aus Datei (erdstoss), sonst gebaut
+      w.zauberbild.hammerStoss(this.aufBoden(p), { radius: 7, tempo: 20, st: 2, ton: !u.erdTon });
       for (const t of this.ziele(p, 7)) {
         const ab = Math.hypot(t.p.x - p.x, t.p.z - p.z);
         w.spaeter(ab / 20, () => { this.hieb(t, 70 * (1 - 0.5 * ab / 7), { wucht: 1.4, krit: ab < 3, richtung: V(t.p.x - p.x, 0, t.p.z - p.z).normalize() }); w.puppen.betaeuben(t, 1.2, 0.5); });
@@ -1007,8 +1010,8 @@ export class Faehigkeiten {
   wirkung(u) {
     const w = this.w, art = this.K?.ulti;
     if (art === 'unbeugsam') { this.buff.unbeugsam = 6; this.heilen(25); this.zb.unbeugsam({ folgen: () => this.fuss() }, 6); }
-    else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); w.effekte.funken(this.brust(), this.farbe, 30, 7, 0.7); }
-    else if (art === 'schattentanz') { this.buff.schatten = 6; }
+    else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); this.zb.raserei({ folgen: () => this.fuss() }, 8, { st: 1.3, stoss: false, ton: false }); }
+    else if (art === 'schattentanz') { this.buff.schatten = 6; this.zb.schattentanz({ folgen: () => this.fuss() }, 6); }
     else if (art === 'feuerFrei') { this.buff.feuerFrei = 8; }
     else if (art === 'wiedergeburt') { this.heilen(999); this.buff.segen = 8; w.effekte.ring(this.fuss(), GOLD, 4, 0.8); w.effekte.funken(this.brust(), GOLD, 30, 4, 1); }
     else if (art === 'pakt') { this.buff.pakt = 8; this.cd.q = this.cd.e = this.cd.r = 0; }

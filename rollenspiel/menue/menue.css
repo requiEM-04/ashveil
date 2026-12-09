@@ -100,7 +100,7 @@ body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh 
 #hauptmenue .bald.an { opacity: 1; }
 
 /* Tafeln (Einstellungen, Profil, Raum, Beitreten): Glas über der Szene wie die Lore-Karte. Eckig mit weichen Kanten, durchsichtig
-   mit Weichzeichner, Altgold als Lichtlinie oben und als Winkel in den Ecken, gedämpft (Colini 09.12.: Warteraum passte nicht) */
+   mit Weichzeichner, Altgold als Lichtlinie oben und als Winkel in den Ecken, gedämpft (Rückmeldung 09.12.: Warteraum passte nicht) */
 #hauptmenue .einstellungen { position: fixed; transform: translateX(-50%); z-index: 2; min-width: 19rem; padding: 1.25rem 1.5rem 1.05rem;
   background: radial-gradient(ellipse 130% 85% at 50% 0%, rgba(24, 25, 22, .46), rgba(9, 10, 10, .34) 72%);
   -webkit-backdrop-filter: blur(9px) saturate(1.06); backdrop-filter: blur(9px) saturate(1.06);
