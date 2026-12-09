@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.41';
-import { KLASSEN } from './klassen_daten.js?v=n0.41';
-import * as toene from './toene_datei.js?v=n0.41';
-import { WELLE } from './klingenbild.js?v=n0.41';
+import { BLUT } from './formen.js?v=n0.42';
+import { KLASSEN } from './klassen_daten.js?v=n0.42';
+import * as toene from './toene_datei.js?v=n0.42';
+import { WELLE } from './klingenbild.js?v=n0.42';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -213,7 +213,8 @@ export class Faehigkeiten {
     // Taste während eines laufenden Angriffs oder Zaubers: 0,5 s vormerken, dann auslösen
     if (this.vorgemerkt && (this.vorgemerkt.t -= dt) <= 0) this.vorgemerkt = null;
     // Nachladen zählt nicht als Angriff: Q/E/R unterbrechen es (die Ladezeit läuft weiter, danach lädt er zu Ende)
-    const frei = !this.nun && !this.ultiNun && (!w.angriff || w.angriff.art === 'laden') && !w.zauberNun;
+    // Fähigkeiten dürfen den Ausschwung (_Ende) eines Hiebs abbrechen, nicht den Hieb selbst
+    const frei = !this.nun && !this.ultiNun && (!w.angriff || w.angriff.art === 'laden' || w.angriff.aus) && !w.zauberNun;
     if (K && e && !frei) for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) if (e.neu(code) && this.def(k)) this.vorgemerkt = { k, t: 0.5 };
     if (K && e && frei) {
       for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) {
@@ -241,7 +242,7 @@ export class Faehigkeiten {
 
   start(k, d) {
     const w = this.w;
-    if (w.angriff?.art === 'laden') { w.angriff = null; w.held.einmalStop(); w.held.umhaengen(w.waffe.name); }
+    if (w.angriff?.art === 'laden' || w.angriff?.aus) { w.angriff = null; w.held.einmalStop(); w.held.umhaengen(w.waffe.name); }
     this.cd[k] = d.abkling;
     const n = { id: d.id, t: 0, dauer: 0.3, d };
     this.nun = n;
@@ -280,7 +281,8 @@ export class Faehigkeiten {
   warte(n, vor, los) { n.schritt = (n2, dt) => { if (!n2.los && n2.t >= vor) { n2.los = true; los(n2); } n2.weiter?.(n2, dt); }; }
 
   // warn: Vorwarnung (Linie des Weges) zeigen; vor: Ausholpause bis zum Ansturm
-  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true } = {}) {
+  // datei: Name eines Tons aus Datei (ansturm, ausfall), der beim Losrennen statt Wusch und Bass spielt
+  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, datei = null } = {}) {
     const w = this.w, s = w.steuerung, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
     const frei = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.3) - 0.4));
     const VOR = vor;
@@ -291,11 +293,15 @@ export class Faehigkeiten {
     this.clip('hieb', { tempo: 0.6 });
     this.warte(n, VOR, () => {
       s.dashStart(dir, frei, d.dauer);
-      if (spur) this.zb.sturmspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick });   // Rauchband entlang des Weges (klingenbild.js)
-      this.zb.elementPrall(this.brust().addScaledVector(dir, -0.3), dir.clone().negate(), 1.2);
+      // Rauchband entlang des Weges (klingenbild.js); Ton aus Datei (Antritt, Zug, Aufsetzen, Bass), sonst der gebaute Ton sturm
+      const sturmTon = spur && toene.spiele('sturmschritt', { p: this.brust() });
+      if (spur) this.zb.sturmspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, ton: !sturmTon });
+      // Sturmschritt: kein Funkenprall nach hinten (flog direkt in die Kamera), die Spur trägt den Antritt
+      if (!spur) this.zb.elementPrall(this.brust().addScaledVector(dir, -0.3), dir.clone().negate(), 1.2);
       this.zb.elementAura(this.brustF(), d.dauer + 0.3, 1.4, { n: 6 });
       // mit Sturmspur trägt deren Ton (sturm, Bass) den Druck: dann der Wusch ohne zweiten Bass
-      if (spur) this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust()); else this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
+      const dateiTon = !!datei && toene.spiele(datei, { p: this.brust() });
+      if (spur) { if (!sturmTon) this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust()); } else if (!dateiTon) this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
       w.effekte.wucht?.({ wackeln: 4 });
       for (const { t, entlang } of this.linie(p, dir, frei, 1.1)) w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); });
       w.spaeter(d.dauer, () => {
@@ -312,7 +318,8 @@ export class Faehigkeiten {
   }
   // Sturmschritt: ohne roten Kasten und ohne Ausholpause, sofort nach vorn (Colini 09.12.)
   sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true, warn: false, vor: 0 }); }
-  ansturm(n, d) { this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true }); }
+  // Ton aus Datei (ansturm: Knurren, Antritt, Aufprall bei 0,3 s), sonst Knurren vorn und Wusch beim Losrennen
+  ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, datei: 'ansturm' }); }
 
   schildwall(n, d) {
     this.buff.schildwall = d.dauer; n.dauer = 0.15;
@@ -362,7 +369,8 @@ export class Faehigkeiten {
   }
   raserei(n, d) {
     this.buff.raserei = d.dauer; n.dauer = 0.3; n.tempo = 0.4;
-    this.zb.wutAusbruch(this.heldF(), 1);
+    const rTon = toene.spiele('raserei', { p: this.brust() });
+    this.zb.wutAusbruch(this.heldF(), 1, { ton: !rTon });
     this.zb.elementAura(this.brustF(), d.dauer, 1.2, { n: 4, boden: true });
     this.w.effekte.wucht?.({ wackeln: 8 });
   }
@@ -380,7 +388,7 @@ export class Faehigkeiten {
     const b = this.aufBoden(ziel, 6);
     this.zb.elementPrall(this.brust(), V(0, 0, 0).add(this.vorne()), 1.4);
     this.zb.elementAura(this.brustF(), 0.25, 1.6, { n: 8 });
-    this.tonBass('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
+    if (!toene.spiele('schattenschritt', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
     this.unsichtbar(0.18);
     n.dauer = 0.6; n.tempo = 0; n.blick = blick;
     this.warte(n, 0.12, () => {
@@ -711,7 +719,7 @@ export class Faehigkeiten {
   ausfall(w, l) {
     const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 };
     this.nun = n;
-    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: 0.07, krit: l >= 1 });
+    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: 0.07, krit: l >= 1, datei: 'ausfall' });
   }
   // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
   // Glut und Größe nach Ladung). Loslassen: Hammer von oben, eine Linie aus dem Element bricht nach vorn (taumeln, nicht umwerfen).
@@ -730,11 +738,13 @@ export class Faehigkeiten {
     const d = HALTEN_KLASSE.wucht, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z), L = this.wuchtWeite(l);
     const m = this.aufBoden(p.clone().addScaledVector(dir, 0.6));
     this.zb.bodenSchlag(m, { st: 1.1 + 0.3 * l, r: 1.4 + 0.4 * l });
-    this.tonBass('druck', {}, m); this.w.effekte.wucht?.({ wackeln: 6 + 5 * l });
+    const wTon = toene.spiele('wuchtschlag', { p: m });
+    if (!wTon) this.tonBass('druck', {}, m);
+    this.w.effekte.wucht?.({ wackeln: 6 + 5 * l });
     this.zb.elementWelle(m, blick, 0.16, L, 1.1 + 0.3 * l, { tempo: 15 });
     let erster = true;
     this.welleTreffer(m, blick, 0.16, L, 15, (t, r) => {
-      if (erster) { erster = false; this.w.tonTreffer(w, t, l >= 1, 1.0 + 0.3 * l); }
+      if (erster) { erster = false; if (!wTon) this.w.tonTreffer(w, t, l >= 1, 1.0 + 0.3 * l); }
       this.hieb(t, d.schaden(l), { wucht: d.wucht(l), richtung: r, reaktion: 'schwer', krit: l >= 1 });
     }, { schmal: 0.8 });
   }
@@ -853,10 +863,9 @@ export class Faehigkeiten {
     w.kam.kinoStart([[0, A, [0, 1.3, 0]], [U.los * 0.55, B, [0, 1.4, 0]], [U.los - 0.12, C, [0, 1.2, 6], 'halten'], [U.los - 0.1, D, [0, 1, 10], 'halten'], [U.los + 1.1, D, [0, 1, 10]]],
       () => ({ p: w.steuerung.fuss, blick }));
     // Krieger: Rauchbänder wirbeln im Einfrieren um ihn, Glut wird angesaugt (klingenbild.js); andere Klassen noch der Ring
-    // Im Feuer trägt ulti_laden (Datei) den Ton, dann ohne den gebauten Aufladen-Ton
-    const dateiTon = w.E.art === 'feuer' && toene.hat('ulti_laden');
-    if (w.klasse === 'krieger') this.zb.ultiAufladen({ folgen: () => this.fuss() }, U.los, { ton: !dateiTon });
-    else w.effekte.ring(this.fuss(), this.farbe, 1.6, U.los);
+    // Ton im Einfrieren: der gebaute Aufladen-Ton (Colini mag ihn), bei allen Klassen und Elementen
+    if (w.klasse === 'krieger') this.zb.ultiAufladen({ folgen: () => this.fuss() }, U.los);
+    else { w.effekte.ring(this.fuss(), this.farbe, 1.6, U.los); this.zb.ton('aufladen', { dauer: U.los }, this.fuss()); }
   }
   ultiBild(dt, e) {
     const u = this.ultiNun, w = this.w;
@@ -865,12 +874,14 @@ export class Faehigkeiten {
     w.frost = Math.max(u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12), w.fremdFrost);
     if (u.sperrt) { w.steuerung.mod.tempo = 0; w.steuerung.mod.blick = u.blick; }
     if (w.klasse !== 'krieger' && u.t < U.los && u.t > 0.2 && Math.random() < 0.3) w.effekte.funken(this.brust(), this.farbe, 2, 2, 0.4);
-    // Töne im Feuer (Krieger-Paket, Bass in der Datei): Sog ab dem Einfrieren, endet auf der Entladung; dann die Entladung
+    // Ton der Entladung im Feuer (Krieger-Paket, Bass in der Datei)
     const feuer = w.E.art === 'feuer';
-    if (feuer && !u.sog && u.t >= U.frost) { u.sog = true; toene.spiele('ulti_laden'); }
     if (!u.los && u.t >= U.los) {
       u.los = true;
-      if (feuer) toene.spiele('ulti_entladung');
+      // Entladung aus Datei: Krieger im Feuer, Berserker mit Hammer (erdstoss), Schurke (schattentanz)
+      if (w.klasse === 'krieger' && feuer) toene.spiele('ulti_entladung');
+      else if (w.klasse === 'berserker' && w.waffe.name === 'hammer') u.erdTon = toene.spiele('erdstoss');
+      else if (w.klasse === 'schurke') toene.spiele('schattentanz');
       w.effekte.wucht?.({ wackeln: 20 }); w.stopp = 0; w.beiEinschlag?.(2);
       this.form(u); this.wirkung(u);
     }
@@ -882,11 +893,13 @@ export class Faehigkeiten {
     const w = this.w, p = this.fuss(), dir = u.dir, name = w.waffe.name;
     if (name === 'schwert') {
       // Klingenwelle: stehender Bogen aus Rauch fliegt WELLE.weite m nach vorn (klingenbild.js), Treffer, wenn er ankommt
-      // Ton: welle aus dem Effekt-Paket (Abstimmung mit dem Ton-Paket: Sturmschritt und Klingenwelle von dort, Hieb, Rundschlag, Ulti-Laden aus Dateien)
-      w.zauberbild.klingenwelle(this.aufBoden(p), { richtung: u.blick, weite: WELLE.weite, tempo: WELLE.tempo });
+      // Ton aus Datei (Abschuss, Aufprall nach der Flugzeit, Bass in der Datei), sonst der gebaute Ton welle
+      const welleTon = toene.spiele('klingenwelle', { p });
+      if (welleTon) toene.spiele('klingenwelle_aufprall', { nach: WELLE.weite / WELLE.tempo });
+      w.zauberbild.klingenwelle(this.aufBoden(p), { richtung: u.blick, weite: WELLE.weite, tempo: WELLE.tempo, ton: !welleTon });
       for (const { t, entlang } of this.linie(p, dir, WELLE.weite, 1.6)) w.spaeter(entlang / WELLE.tempo, () => this.hieb(t, 60, { wucht: 1.3, krit: true, richtung: dir.clone() }));
     } else if (name === 'hammer') {
-      w.zauberbild.bodenStoss(p, { radius: 7 }); w.effekte.ring(p, this.farbe, 7, 0.6); w.effekte.ring(p, '#ffffff', 4, 0.4);
+      w.zauberbild.bodenStoss(p, { radius: 7, ton: !u.erdTon }); w.effekte.ring(p, this.farbe, 7, 0.6); w.effekte.ring(p, '#ffffff', 4, 0.4);
       for (const t of this.ziele(p, 7)) {
         const ab = Math.hypot(t.p.x - p.x, t.p.z - p.z);
         w.spaeter(ab / 20, () => { this.hieb(t, 70 * (1 - 0.5 * ab / 7), { wucht: 1.4, krit: ab < 3, richtung: V(t.p.x - p.x, 0, t.p.z - p.z).normalize() }); w.puppen.betaeuben(t, 1.2, 0.5); });
@@ -920,7 +933,7 @@ export class Faehigkeiten {
   wirkung(u) {
     const w = this.w, art = this.K?.ulti;
     if (art === 'unbeugsam') { this.buff.unbeugsam = 6; this.heilen(25); this.zb.unbeugsam({ folgen: () => this.fuss() }, 6); }
-    else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); w.effekte.funken(this.brust(), this.farbe, 30, 7, 0.7); }
+    else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); w.effekte.funken(this.brust(), this.farbe, 30, 7, 0.7); }
     else if (art === 'schattentanz') { this.buff.schatten = 6; }
     else if (art === 'feuerFrei') { this.buff.feuerFrei = 8; }
     else if (art === 'wiedergeburt') { this.heilen(999); this.buff.segen = 8; w.effekte.ring(this.fuss(), GOLD, 4, 0.8); w.effekte.funken(this.brust(), GOLD, 30, 4, 1); }

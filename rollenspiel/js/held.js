@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.41';
-import { FussIK } from './fuss_ik.js?v=n0.41';
+import { W } from './werte.js?v=n0.42';
+import { FussIK } from './fuss_ik.js?v=n0.42';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -146,6 +146,7 @@ export class Held {
     this.huelle.add(this.neiger);
     this.neiger.add(innen);
     this.innen = innen;
+    this.kopf = innen.getObjectByName('Head');   // Ego-Sicht: Kopf ausblenden (Knochen fast auf null), Augenpunkt
     this.breiteSetzen(W.breite);
 
     // Animation in zwei Hälften
@@ -370,6 +371,11 @@ export class Held {
   // Liefert die Gier für die Hülle. blick: Blickrichtung der Steuerung; steht: am Boden und kaum Tempo.
   // Kleine Drehungen nimmt die Hüfte, ab etwa 15° treten die Füße. Steht der Blick still, treten die Füße
   // ihren Schritt zu Ende (die Hülle dreht gegen, der Körper bleibt in Blickrichtung) oder gleiten zurück.
+  // Ego-Sicht: Kopf (mit Haaren, Kapuze, Hut) verschwindet, sonst steckt die Kamera darin
+  kopfZeigen(an) { if (this.kopf) this.kopf.scale.setScalar(an ? 1 : 0.001); }
+  // Augenpunkt in Weltkoordinaten (etwas über dem Kopfknochen)
+  auge(v) { if (!this.kopf) return v.copy(this.huelle.position).setY(this.huelle.position.y + 1.68); this.kopf.getWorldPosition(v); v.y += 0.09 * this.skala; return v; }
+
   blickFuer(dt, blick, steht) {
     const d = this.drehStand;
     if (!this.hat('Turn_L90') || !this.hat('Turn_R90')) return blick;

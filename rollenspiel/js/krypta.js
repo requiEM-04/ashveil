@@ -5,8 +5,8 @@
 // dunkelt die Welt ab (drinnen 0 … 1, start.js); die Fackel leuchtet auch ihn an.
 // Farben aus dem Regie-Blatt (konzept/eingang.md): Fackel Glutorange #e07a2a, unten Karmesin #9e1c26.
 import * as T from 'drei';
-import { festesNetz, festerQuader } from './physik.js?v=n0.41';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.41';
+import { festesNetz, festerQuader } from './physik.js?v=n0.42';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.42';
 
 const MODELL = new URL('../../modelle/welt/krypta_abgang.glb', import.meta.url).href;
 const UNSICHTBAR = ['schwelle_maske', 'schwelle_ausloeser', 'schwelle_kollision_aussen', 'schwelle_kollision_innen'];
@@ -39,6 +39,7 @@ export class Krypta {
     this.gruppe.rotation.y = lage.dreh ?? 0;
     szene.add(this.gruppe);
     this.drinnen = 0;
+    this.drin = false;     // Held steht hinter der Torschwelle (Ego-Sicht, start.js)
     this.flammen = [];
     this._v = new T.Vector3(); this._inv = new T.Matrix4();
     this.zeit = 0;
@@ -86,7 +87,7 @@ export class Krypta {
     this.riss = new T.PointLight('#9e1c26', 12, 8, 1.4);
     const rp = welt('riss_licht'); if (rp) this.riss.position.copy(rp);
     this.riss.updateMatrixWorld(true);
-    this.rest = new T.HemisphereLight('#39424c', '#0a0b0d', 0.3);
+    this.rest = new T.HemisphereLight('#39424c', '#0a0b0d', 0.5);   // etwas heller: in der Ego-Sicht leuchtet die Fackel den Helden nicht mehr sichtbar an
     this.rest.position.set(0, 1, 0); this.rest.updateMatrixWorld(true);
     const lichter = T.TSL.lights([this.fackel, this.riss, this.rest]);
     const kopien = new Map();
@@ -123,6 +124,7 @@ export class Krypta {
     this.riss.intensity = 9 * (0.85 + 0.15 * Math.sin(t * 1.7));
     const q = this._v.copy(fuss).applyMatrix4(this._inv);
     const drin = q.x > INNEN.x0 && q.x < INNEN.x1 && q.z > INNEN.z0 && q.z < INNEN.z1 && q.y < 0.3;
+    this.drin = drin;
     const ziel = drin ? Math.max(0, Math.min(1, (-q.y + 0.1) / 1.6)) : 0;
     this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
   }

@@ -53,10 +53,21 @@ export class Grafik {
   stufeSetzen(stufe) {
     this.stufe = stufe;
     const s = STUFEN[stufe];
+    this.skala = 1;
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.pixel));
     this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
     if (this.sonne.shadow.map) { this.sonne.shadow.map.dispose(); this.sonne.shadow.map = null; }
     this.nachbild?.stufeSetzen(stufe);
+    this.groesse();
+  }
+
+  // Auflösung passt sich an (auch auf „hoch“): unter etwa 40 Bildern/s rechnet das Bild mit weniger Pixeln (bis 55 %),
+  // mit Luft wieder mehr. Schatten, Effekte und Sichtweite bleiben, nur die Pixelzahl sinkt. f = Anteil 0,55 … 1.
+  aufloesung(f) {
+    f = Math.max(0.55, Math.min(1, f));
+    if (Math.abs(f - (this.skala ?? 1)) < 0.01) return;
+    this.skala = f;
+    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, STUFEN[this.stufe].pixel) * f);
     this.groesse();
   }
 

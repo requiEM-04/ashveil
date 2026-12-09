@@ -1,41 +1,41 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.41';
-import { physikStart, Kapsel } from './physik.js?v=n0.41';
-import * as testKarte from './testgelaende.js?v=n0.41';
-import * as lichtung from './lichtung.js?v=n0.41';
-import { Eingabe } from './eingabe.js?v=n0.41';
-import { Verfolger } from './kamera.js?v=n0.41';
-import { Held } from './held.js?v=n0.41';
-import { Steuerung } from './steuerung.js?v=n0.41';
-import { Pruefstand } from './pruefstand.js?v=n0.41';
-import { Regler } from './regler.js?v=n0.41';
-import { W } from './werte.js?v=n0.41';
-import { Staub } from './staub.js?v=n0.41';
-import * as toene from './kampf/toene_datei.js?v=n0.41';
-import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.41';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.41';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.41';
-import { Parkour } from './parkour.js?v=n0.41';
-import { Effekte } from './kampf/effekte.js?v=n0.41';
-import { Puppen } from './kampf/puppen.js?v=n0.41';
-import { Zahlen } from './kampf/zahlen.js?v=n0.41';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.41';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.41';
-import { Gegner } from './kampf/gegner.js?v=n0.41';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.41';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.41';
-import { Nachbild } from './kampf/nachbild.js?v=n0.41';
-import { randPuls } from './kampf/teilchen.js?v=n0.41';
-import { Tageszeit } from './tageszeit.js?v=n0.41';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.41';
-import { Ziele } from './kampf/ziele.js?v=n0.41';
-import { Zustand } from './kampf/zustand.js?v=n0.41';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.41';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.41';
-import { Messlauf } from './messlauf.js?v=n0.41';
-import { Krypta } from './krypta.js?v=n0.41';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.42';
+import { physikStart, Kapsel } from './physik.js?v=n0.42';
+import * as testKarte from './testgelaende.js?v=n0.42';
+import * as lichtung from './lichtung.js?v=n0.42';
+import { Eingabe } from './eingabe.js?v=n0.42';
+import { Verfolger } from './kamera.js?v=n0.42';
+import { Held } from './held.js?v=n0.42';
+import { Steuerung } from './steuerung.js?v=n0.42';
+import { Pruefstand } from './pruefstand.js?v=n0.42';
+import { Regler } from './regler.js?v=n0.42';
+import { W } from './werte.js?v=n0.42';
+import { Staub } from './staub.js?v=n0.42';
+import * as toene from './kampf/toene_datei.js?v=n0.42';
+import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.42';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.42';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.42';
+import { Parkour } from './parkour.js?v=n0.42';
+import { Effekte } from './kampf/effekte.js?v=n0.42';
+import { Puppen } from './kampf/puppen.js?v=n0.42';
+import { Zahlen } from './kampf/zahlen.js?v=n0.42';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.42';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.42';
+import { Gegner } from './kampf/gegner.js?v=n0.42';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.42';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.42';
+import { Nachbild } from './kampf/nachbild.js?v=n0.42';
+import { randPuls } from './kampf/teilchen.js?v=n0.42';
+import { Tageszeit } from './tageszeit.js?v=n0.42';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.42';
+import { Ziele } from './kampf/ziele.js?v=n0.42';
+import { Zustand } from './kampf/zustand.js?v=n0.42';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.42';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.42';
+import { Messlauf } from './messlauf.js?v=n0.42';
+import { Krypta } from './krypta.js?v=n0.42';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -363,6 +363,8 @@ async function start() {
   const DT = 1 / 60;
   let vorher = performance.now(), rest = 0, tempo = 0;
   let messStart = 0, messBilder = 0, messDauer = 0;
+  // Auflösung nachführen: alle 2 s die mittlere Bildrate prüfen (nur im Spiel, nicht in der Pause oder im Hintergrund)
+  let aufT = 0, aufN = 0, aufRuhe = 0;
   const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
   let figurY = steuerung.fuss.y;
   let grauAlt = 0;
@@ -396,6 +398,8 @@ async function start() {
     }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);
+    // Ego-Sicht: die Figur schaut immer dorthin, wohin die Kamera schaut (Laufen wird zum seitlichen Schreiten)
+    if (kam.egoIst > 0.5 && steuerung.mod.blick == null && !kam.kino) steuerung.mod.blick = kam.gier + Math.PI;
     // Treffer-Stopp: Figur und Gegner halten kurz an. Ulti friert die Welt ein: Gegner stehen ganz still
     const uhr = waffen.zeit.uhren(dt, { stopp: waffen.stopp, gefroren: waffen.gefroren, gehalten: waffen.fremdHalt });
     const dtTreffer = uhr.welt;
@@ -421,7 +425,7 @@ async function start() {
     }
     lauf?.bild(dt, steuerung.fuss);
     if (zustand.schutz > 0) schutzBild(dt);
-    if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 1.0, farbe: '#f3e6c8', dauer: 0.35, staerke: 0.7 });
+    if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 0.8, farbe: '#f3e6c8', dauer: 0.25, staerke: 0.18 });
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 9) staub.ring(steuerung.fuss, { radius: Math.min(2.2, steuerung.fallTempo * 0.1) });
     // Töne: Absprung, Landung (hart ab 12 m/s), Schritte am Fußaufsatz (lauter beim Laufen)
     if (steuerung.ereignis === 'sprung' || steuerung.ereignis === 'doppel') toene.spiele('absprung', { pegel: steuerung.ereignis === 'doppel' ? 0.7 : 1 });
@@ -507,8 +511,12 @@ async function start() {
       const k = krypta.drinnen;
       if (k > 0.001) { grafik.himmel.intensity *= 1 - 0.85 * k; grafik.sonne.intensity *= 1 - k; }
     }
+    // Krypta: wer durchs Tor geht, sieht in der Ego-Sicht (enge Treppe und Gänge), draußen wieder über die Schulter
+    kam.ego = krypta?.drin && !zustand.tot ? 1 : 0;
+    if (kam.egoIst > 0) held.auge(kam.auge);
     if (!pause.hidden) zeitZeigen();
     kam.folgen(dt, fz);
+    held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino));
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
     wald?.bild?.(grafik.kamera.position);
@@ -522,7 +530,7 @@ async function start() {
     anzeige.meldung(gegner.abholen());
 
     pruef.bild(dtEcht, {
-      technik: grafik.backend, stufe: grafik.stufe,
+      technik: grafik.backend, stufe: grafik.stufe + ((grafik.skala ?? 1) < 0.995 ? ` · Auflösung ${Math.round(grafik.skala * 100)} %` : ''),
       aufrufe: grafik.r.info.render.drawCalls ?? grafik.r.info.render.calls ?? 0,
       dreiecke: grafik.r.info.render.triangles ?? 0,
       tempo, amBoden: steuerung.amBoden, sprung: steuerung.letzterSprung, hoehe: steuerung.fuss.y,
@@ -530,6 +538,15 @@ async function start() {
     messlauf.bild(dtEcht, performance.now() - jetzt, eingabe.gefangen);
     eingabe.bildEnde();
 
+    if (eingabe.gefangen && dtEcht < 0.25) {
+      aufT += dtEcht; aufN++; aufRuhe -= dtEcht;
+      if (aufT >= 2) {
+        const fps = aufN / aufT, s = grafik.skala ?? 1;
+        if (fps < 40 && s > 0.55) { grafik.aufloesung(s - (fps < 28 ? 0.15 : 0.08)); aufRuhe = 4; }
+        else if (fps > 57 && s < 1 && aufRuhe <= 0) grafik.aufloesung(s + 0.05);
+        aufT = 0; aufN = 0;
+      }
+    }
     // Grafikstufe automatisch: in den ersten Sekunden messen, bei zu wenig Bildern auf "leicht"
     if (!eigeneStufe && eingabe.gefangen) {
       if (!messStart) messStart = jetzt;
