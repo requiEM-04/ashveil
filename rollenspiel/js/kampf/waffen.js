@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.38';
-import * as klang from '../../../js/klang.js?v=n0.38';
-import { Zeitvertrag } from './zeit.js?v=n0.38';
-import * as toene from './toene_datei.js?v=n0.38';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.38';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.38';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.38';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.38';
+import { R, festerQuader } from '../physik.js?v=n0.39';
+import * as klang from '../../../js/klang.js?v=n0.39';
+import { Zeitvertrag } from './zeit.js?v=n0.39';
+import * as toene from './toene_datei.js?v=n0.39';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.39';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.39';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.39';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.39';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -390,7 +390,7 @@ export class Waffen {
       // Prüfhilfe (F4): Bahn der Klingenspitze rund um den Kontakt (gelb), am Kontakt ein rotes Kreuz; dazu die Trefferzone am Boden
       const spitze = this.zonenZeigen ? this.klingenSpitze(w) : null;
       if (spitze && this.schweif.an) { if (an.spurAlt) this.effekte.strahl(an.spurAlt, spitze, '#ffd84a', 0.07, 1.2, false); an.spurAlt = spitze; }
-      if (an.wusch != null && ct != null && ct >= an.wusch) { an.wusch = null; this.tonWusch(w, an.kontakte[0]?.flaeche ? 1.5 : undefined); }
+      if (an.wusch != null && ct != null && ct >= an.wusch) { const k0 = an.kontakte[0]; an.wusch = null; this.tonWusch(w, k0?.flaeche || k0?.linie ? 1.2 + 0.4 * (k0.ladung ?? 1) : undefined, !!k0?.rund); }
       for (const k of an.kontakte) {
         if (k.erledigt || ct == null || ct < k.t) continue;
         k.erledigt = true;
@@ -408,10 +408,11 @@ export class Waffen {
       }
       return;
     }
-    // Klassen mit eigenem Halten (Schurke: Ausfall, Berserker mit Hammer: Wuchtschlag)
-    if (this.druck != null && links && this.druck >= HALTEN && this.fk.haltenArt?.(w)) { this.druck = null; this.fk.halten(w); return; }
-    if (this.druck != null && links && this.druck >= HALTEN && LADEN[w.name]) {
-      this.ausholen(LADEN[w.name], HALTEN);
+    // Gehalten: ausholen und laden. Klassen mit eigener Haltung (Schurke: geduckt, loslassen = Ausfall) geben ihr Blatt aus klassen.js ladenDef;
+    // der Berserker lädt den Hammer wie alle, loslassen = Wuchtschlag (klassen.js wuchtArt)
+    const ladeDef = this.fk.ladenDef?.(w) || LADEN[w.name];
+    if (this.druck != null && links && this.druck >= HALTEN && ladeDef) {
+      this.ausholen(ladeDef, HALTEN);
       this.druck = null;
       return;
     }
@@ -484,7 +485,7 @@ export class Waffen {
     const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
       if (!an.glut) { an.glut = this.effekte.glut(this.E.kante); klang.laden(); }
-      this.ladung = Math.min(1, this.ladung + dt / LADEN_NAH);
+      this.ladung = Math.min(1, this.ladung + dt / (def.laden ?? LADEN_NAH));
       if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.1 + this.ladung * 0.45 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
       if (kopf && Math.random() < dt * 25 * this.ladung) this.zauberbild.funkenRegen(kopf, 1, { v0: 0.6, v1: 1.6, l1: 0.5, schwer: -0.1 });
       if (this.ladung >= 1 && !an.voll) { an.voll = true; if (kopf) this.zauberbild.treffer(kopf, V(0, 1, 0), 0.5); this.effekte.wucht({ wackeln: 3 }); }
@@ -497,13 +498,18 @@ export class Waffen {
     const l = an.t > HALTEN ? this.ladung : 0;
     an.laden = false;
     if (an.glut) { this.effekte.weg(an.glut); an.glut = null; }
+    // Eigener Abschluss der Klasse (Schurke: Ausfall als Ansturm): Waffe zurück auf normale Größe, die Fähigkeit übernimmt
+    if (def.los) { this.angriff = null; this.groesse(w, 1, 0.25); this.ladung = 0; def.los(l); return; }
     const tempo = def.tempo, S = def.schlag;
     const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
     const kontakt = S ? S.kontakt : def.kontakt;
     // Clip läuft ab der jetzigen Stelle weiter (Schwert: Rundschlag, Hammer: Hieb3); mit schlag: anderer Clip ab schlag.von
     const rest = S ? h.spiele(S.clip, { von: S.von, bis: S.bis, tempo, ein: 0.12, aus: 0.25 }) : h.weiter({ bis: def.bis, tempo });
     if (S) { an.clip = S.clip; an.wz = null; }
-    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l), rund: !!def.rund, ladung: l }];
+    // Berserker mit Hammer: Wuchtschlag (Linie aus dem Element, klassen.js), Vorwarnung bis zum Aufschlag
+    const linie = !!this.fk.wuchtArt?.(w);
+    if (linie) this.fk.wuchtLos(l, Math.max(0, kontakt - jetzt) / tempo);
+    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l), rund: !!def.rund, linie, ladung: l }];
     an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = S ? 0 : 0.3;
     an.folge = null;
     an.wusch = Math.max(jetzt, kontakt - 0.11 * tempo);
@@ -549,23 +555,49 @@ export class Waffen {
 
   // Effekt-Töne aus Dateien (Sound-Paket), sonst der alte Synth-Ton aus klang.js
   // st: Stärke des Bass-Unterbaus (aufgeladen 1,5)
-  tonWusch(w, st) {
+  // Schwert von Krieger und Anführer: Töne aus dem Krieger-Paket (Bass in der Datei), im Feuer dazu das Fauchen des Schweifs
+  kriegerTon(w) { return w.name === 'schwert' && this.klasse !== 'schurke'; }
+  tonWusch(w, st, rund = false) {
+    if (this.kriegerTon(w) && toene.spiele(rund ? 'rundschlag_wusch' : 'krieger_wusch')) {
+      if (this.E.art === 'feuer') toene.spiele('feuer_schweif', { pegel: rund ? 1 : 0.55 });
+      return;
+    }
     const schwer = w.name === 'hammer';
     if (!toene.spiele('wusch', { tief: schwer ? 2 : 0, pegel: schwer ? 1.1 : 1 })) klang.daneben();
-    toene.bass('schwung', { st: st ?? (schwer ? 0.9 : 0.65) });
+    this.bassKit('schwung', st ?? (schwer ? 0.9 : 0.65));
   }
   tonTreffer(w, ziel, krit, st) {
     const stumpf = w.name === 'hammer';
     const name = ziel?.wipp ? 'treffer_puppe' : stumpf ? 'treffer_stumpf' : 'treffer_klinge';
-    toene.bass('schlag', { st: st ?? (krit ? 1.25 : stumpf ? 1.05 : 0.85) });
+    if (this.kriegerTon(w) && toene.spiele('krieger_treffer', { p: ziel?.rumpf, pegel: krit ? 1.15 : 1 })) {
+      if (ziel?.wipp) toene.spiele('treffer_puppe', { p: ziel.rumpf, pegel: 0.45 });   // Übungspuppe: dazu leise das Holz
+      return;
+    }
+    this.bassKit('schlag', st ?? (krit ? 1.25 : stumpf ? 1.05 : 0.85));
     if (!toene.spiele(name, { p: ziel?.rumpf })) { klang.hieb({ waffe: w.modell, krit }); return; }
     if (krit && name === 'treffer_klinge') toene.spiele('treffer_stumpf', { pegel: 0.6 });
+  }
+
+  // Bass-Unterbau, je Art höchstens einer in 0,12 s Spielzeit: mehrere Treffer im selben Augenblick (Welle, Ansturm durch eine Gruppe)
+  // würden sich sonst zu einem übersteuerten Dröhnen stapeln
+  bassKit(art, st) {
+    this._bassZeit ??= {};
+    if (this.weltZeit - (this._bassZeit[art] ?? -1) < 0.12) return;
+    this._bassZeit[art] = this.weltZeit; toene.bass(art, { st });
   }
 
   nahTreffer(w, an, k) {
     const s = this.steuerung;
     const flaeche = k.flaeche || 0;
-    let getroffen;
+    let getroffen, rundTon = false;
+    if (k.linie) {
+      // Wuchtschlag des Berserkers: Aufschlag und Linie in klassen.js (trifft, wenn die Front ankommt), Bass nach Ladung
+      const l = k.ladung ?? 0;
+      this.bassKit('schlag', 1.15 + 0.5 * l);
+      if (!toene.spiele('hammer_boden', { pegel: 0.6 + 0.35 * l, tief: 2 })) klang.boden();
+      this.fk.wuchtSchlag(w, l);
+      return;
+    }
     if (flaeche && k.rund) {
       // Rundschlag (aufgeladenes Schwert): Bogen aus dem Element in Hüfthöhe, Feuerfächer am Boden vor der Figur,
       // trifft alle im Halbkreis bis flaeche m (nah voller Schaden, weiter 60 %)
@@ -573,8 +605,11 @@ export class Waffen {
       const b = this.boden(s.fuss.clone().setY(s.fuss.y + 0.5), 3) || s.fuss.clone();
       this.effekte.hiebBogen(V(s.fuss.x, s.fuss.y + 1.0, s.fuss.z), s.blick, this.E.schweif, 1.5 + flaeche * 0.4, false);
       this.zauberbild.elementWelle(b, s.blick, halb, flaeche, 0.8 + 0.5 * l, { tempo: 13 });
-      toene.bass('schlag', { st: 1.1 + 0.5 * l });
-      if (!toene.spiele('hammer_boden', { pegel: 0.45 + 0.35 * l, tief: 3 })) klang.boden();
+      rundTon = toene.spiele('rundschlag_treffer', { pegel: 0.8 + 0.2 * l });
+      if (!rundTon) {
+        this.bassKit('schlag', 1.1 + 0.5 * l);
+        if (!toene.spiele('hammer_boden', { pegel: 0.45 + 0.35 * l, tief: 3 })) klang.boden();
+      }
       getroffen = this.puppen.imBogen(s.fuss, s.blick, flaeche + 0.3, halb).map(z => z.puppe).filter(p => Math.abs(p.p.y - s.fuss.y) < 1.8);
     } else if (flaeche) {
       // Wuchtschlag: Druckwelle am Boden vor der Figur, trifft alle im Kreis
@@ -605,7 +640,8 @@ export class Waffen {
       const schaden = flaeche && !nah ? Math.round(k.schaden * 0.6) : k.schaden;
       this.treffer(p, schaden, { krit: !!k.krit, punkt, richtung: zu, wucht: k.wucht ?? 0.5 });
     }
-    this.tonTreffer(w, getroffen[0], !!k.krit, k.rund ? 0.6 : undefined);
+    // Rundschlag aus dem Krieger-Paket: rundschlag_treffer trägt Schlag und Bass schon, kein zweiter Treffer-Ton
+    if (!rundTon) this.tonTreffer(w, getroffen[0], !!k.krit, k.rund ? 0.6 : undefined);
     const schwer = (k.wucht ?? 0.5) >= 0.8;
     // Treffer-Stopp nur bei echtem Treffer: leicht 55 ms, schwer 95 ms, kritisch 105 ms; Bildrand pulsiert karmesin
     const st = k.krit ? 1.5 : schwer ? 1.2 : 0.8;
@@ -709,6 +745,8 @@ export class Waffen {
     this.effekte.funken(m, '#ffc06a', gross ? 10 : 6, 6, 0.25);
     this.effekte.rauch(m.clone().addScaledVector(r, 0.3), { n: gross ? 12 : 7, farbe: '#b3ada3', groesse: gross ? 0.6 : 0.45, dauer: 1.8, richtung: r, tempo: 0.8 });
     klang.schuss({ waffe: w.modell, pulver: gross });
+    // Bass unter dem Knall: Pistole leicht, Muskete schwer, Ladeschuss (Element) am stärksten
+    this.bassKit('schlag', element ? 1.5 : gross ? 1.0 : 0.6);
     this.kam.nick = Math.min(0.85, this.kam.nick + w.rueck);
     this.effekte.wucht({ wackeln: gross ? 8 : 4 });
     const a0 = m.clone().addScaledVector(r, 0.4), weg = Math.max(0, a0.distanceTo(end));
@@ -787,6 +825,7 @@ export class Waffen {
         if (this.ladung >= 1 && !z.voll) { z.voll = true; this.effekte.wucht({ wackeln: 3 }); }
         if (!links) {
           z.phase = 'wurf'; z.t = 0;
+          this.bassKit('schwung', 0.5 + 0.7 * this.ladung);
           const d = h.spiele('Zauber_Feuerball_Wurf', { voll: true, ein: 0.06, aus: 0.25, tempo: 1.1 });
           z.frei = 11 / 30 / 1.1; z.dauer = d * 0.8; z.ladung = this.ladung;
           h.halte(w.haltung.name, w.haltung);
@@ -987,6 +1026,9 @@ export class Waffen {
     // Echtes Feuer: Explosion als Volumen, Funken, Rauch, Brandfleck; beim Feuerball Rauchsäule, Staubring und Bodenfeuer
     const b = this.boden(p, Math.max(rad, 3));
     this.zauberbild.einschlag(p, r, { gross, radius: rad, boden: b, brand: g.brand || 0 });
+    // Bass unter dem Einschlag (Feuerball nach Ladung, Feuerkugel leicht; Spritzer ohne Fläche ohne Bass)
+    if (gross) this.bassKit('schlag', 1.1 + 0.5 * klemm(((g.groesse ?? 0.6) - 0.6) / 0.6, 0, 1));
+    else if (rad > 0.3) this.bassKit('schlag', 0.7);
     this.effekte.wucht({ wackeln: gross ? 14 : 4 });
     if (g.krit) this.beiEinschlag?.(1);
     // Brand am Boden (Feuerball): Flammen, die eine Weile Schaden machen
@@ -1201,6 +1243,7 @@ export class Waffen {
     if (k.h) k.h.weg = true;
     const b = this.boden(k.p, 3);
     this.zauberbild.kugelEnde(k.p.clone(), { boden: b, r: R });
+    this.bassKit('schlag', 1.0 + 0.5 * l);
     this.effekte.wucht({ wackeln: 6 + 6 * l });
     if (l >= 1) this.beiEinschlag?.(1);
     for (const t of this.naechste(k.p, R + 0.3, [], 12)) {

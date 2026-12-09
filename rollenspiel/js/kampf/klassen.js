@@ -3,8 +3,9 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.38';
-import { KLASSEN } from './klassen_daten.js?v=n0.38';
+import { BLUT } from './formen.js?v=n0.39';
+import { KLASSEN } from './klassen_daten.js?v=n0.39';
+import * as toene from './toene_datei.js?v=n0.39';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -16,8 +17,10 @@ const GOLD = '#e2b85a';
 // Nahkampf je Klasse: Schurke vier schnelle Hiebe, Berserker (Hammer) Hieb 1 und 2 im Wechsel; Halten: Ausfall bzw. Wuchtschlag.
 // Anführer: nach dem dritten Hieb ein Befehl (Puls durch den Körper, 2 s × 1,1 Schaden).
 export const HALTEN_KLASSE = {
-  ausfall: { titel: 'Ausfall', weite: 3.9, dauer: 0.16, schaden: 14, wucht: 1.0 },
-  wucht: { titel: 'Wuchtschlag', weite: 6.5, schaden: 18 },
+  // Ausfall (Schurke, Schwert gehalten): geduckt laden (1 s bis voll), loslassen = Stich nach vorn, Weite und Schaden nach Ladung l
+  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 2.4 + 1.6 * l, dauer: 0.16, schaden: l => Math.round(10 + 6 * l), wucht: 1.0 },
+  // Wuchtschlag (Berserker, Hammer gehalten): lädt wie beim Krieger, Länge und Schaden nach Ladung l (0…1)
+  wucht: { titel: 'Wuchtschlag', weite: l => 3.5 + 3 * l, schaden: l => Math.round(14 + 8 * l), wucht: l => 1.1 + 0.2 * l },
   befehl: { dauer: 2, mal: 1.1 },
   ladeschuss: { titel: 'Ladeschuss', laden: 1.2, mal: 1.6 },
 };
@@ -34,8 +37,8 @@ export const LINKS = {
   },
 };
 const HINWEIS_NAH = {
-  schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: Ausfall, Stich 4 m nach vorn' },
-  berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Wuchtschlag, Linie 6,5 m nach vorn' },
+  schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
+  berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Hammer hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
   anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Rundschlag, danach ein Befehl' },
   schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · rechte Maus zielen, dabei links halten: Ladeschuss (1,2 s, wirft um) · Kopftreffer tötet fast alles' },
 };
@@ -168,7 +171,17 @@ export class Faehigkeiten {
     if (t.tot) return;
     const reaktion = o.reaktion ?? ((o.wucht ?? 0.6) >= 1 ? 'schwer' : 'leicht');
     this.w.treffer(t, Math.round(n), { punkt: t.rumpf.clone(), art: 'hieb', wucht: 0.6, ...o, reaktion, bild: 'kit' });
+    // Bass unter Treffern von Schlägen (nicht unter Zaubern und Strahlen im Takt)
+    // (in der Feuer-Ulti nicht: die Entladung trägt den Bass schon)
+    if ((o.art ?? 'hieb') === 'hieb' && !(this.ultiNun && this.w.E.art === 'feuer')) this.w.bassKit('schlag', reaktion === 'leicht' ? 0.6 : reaktion === 'um' ? 1.15 : 0.95);
     if (o.stopp !== false) this.w.stopp = Math.max(this.w.stopp > 0.12 ? 0 : this.w.stopp, reaktion === 'leicht' ? 0.055 : 0.095);
+  }
+
+  // Ton einer Fähigkeit mit Bass-Unterbau (wie Schwung und Treffer der Waffe): Druck = Aufschlag, Wusch = Schwung
+  tonBass(name, o = {}, p) {
+    this.zb.ton(name, o, p);
+    if (name === 'druck') this.w.bassKit('schlag', 1.15);
+    else if (name === 'wusch') this.w.bassKit('schwung', 0.55 + (o.schwer ?? 0.5) * 0.6);
   }
 
   // Clip passend zur Waffe: hieb (schneller Schlag), boden (Schlag in den Boden), schuss, zauber
@@ -265,10 +278,10 @@ export class Faehigkeiten {
   // Wind-up: n steht still, in Blickrichtung; nach vor s läuft los(n)
   warte(n, vor, los) { n.schritt = (n2, dt) => { if (!n2.los && n2.t >= vor) { n2.los = true; los(n2); } n2.weiter?.(n2, dt); }; }
 
-  dashTreffer(n, d, { kegel = null, um = false } = {}) {
+  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false } = {}) {
     const w = this.w, s = w.steuerung, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
     const frei = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.3) - 0.4));
-    const VOR = 0.18;
+    const VOR = vor;
     n.blick = blick; n.tempo = 0; n.dauer = VOR + d.dauer + 0.3;
     // Vorwarnung: Linie des Ansturms (und Kegel am Ende)
     this.zb.warnung('linie', { m: p.clone().addScaledVector(dir, 0.2), richtung: blick, breite: 1.1, laenge: frei + 0.4, vor: VOR, wirkt: d.dauer + 0.1 });
@@ -278,9 +291,9 @@ export class Faehigkeiten {
       s.dashStart(dir, frei, d.dauer);
       this.zb.elementPrall(this.brust().addScaledVector(dir, -0.3), dir.clone().negate(), 1.2);
       this.zb.elementAura(this.brustF(), d.dauer + 0.3, 1.4, { n: 6 });
-      this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
+      this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
       w.effekte.wucht?.({ wackeln: 4 });
-      for (const { t, entlang } of this.linie(p, dir, frei, 1.1)) w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer' }); });
+      for (const { t, entlang } of this.linie(p, dir, frei, 1.1)) w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); });
       w.spaeter(d.dauer, () => {
         const ende = this.fuss();
         this.clip('hieb', { tempo: 1.4 });
@@ -301,7 +314,7 @@ export class Faehigkeiten {
     const f = this.heldF(), vor = { folgen: () => this.fuss().add(this.vorne()) };
     this.zb.elementSchild(f, vor, d.dauer);
     this.zb.elementAura(this.brustF(), d.dauer, 0.7, { n: 2 });
-    this.zb.ton('druck', {}, this.brust());
+    this.tonBass('druck', {}, this.brust());
     if (this.w.held.hat('Schwert_Garde')) this.w.held.spiele('Schwert_Garde', { voll: false, ein: 0.12, aus: 0.3, tempo: 1.2, bis: 0.8 });
   }
   herausfordern(n, d) {
@@ -329,7 +342,7 @@ export class Faehigkeiten {
     w.steuerung.dashStart(dir, weg, treff * 0.8, true);
     const b0 = this.aufBoden(this.fuss().addScaledVector(dir, weg + 1.4));
     n.schritt = n2 => {
-      if (!n2.warn && n2.t >= treff - 0.2) { n2.warn = true; this.zb.warnung('kreis', { m: b0, r: d.r, vor: 0.2, wirkt: 0.3 }); this.zb.elementAura(this.brustF(), 0.4, 1.4, { n: 5 }); this.zb.ton('wusch', { schwer: 1, dauer: 0.45 }, this.brust()); }
+      if (!n2.warn && n2.t >= treff - 0.2) { n2.warn = true; this.zb.warnung('kreis', { m: b0, r: d.r, vor: 0.2, wirkt: 0.3 }); this.zb.elementAura(this.brustF(), 0.4, 1.4, { n: 5 }); this.tonBass('wusch', { schwer: 1, dauer: 0.45 }, this.brust()); }
       if (n2.fertig || n2.t < treff) return;
       n2.fertig = true;
       const b = this.aufBoden(this.fuss().addScaledVector(dir, 1.4));
@@ -362,7 +375,7 @@ export class Faehigkeiten {
     const b = this.aufBoden(ziel, 6);
     this.zb.elementPrall(this.brust(), V(0, 0, 0).add(this.vorne()), 1.4);
     this.zb.elementAura(this.brustF(), 0.25, 1.6, { n: 8 });
-    this.zb.ton('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
+    this.tonBass('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
     this.unsichtbar(0.18);
     n.dauer = 0.6; n.tempo = 0; n.blick = blick;
     this.warte(n, 0.12, () => {
@@ -396,7 +409,7 @@ export class Faehigkeiten {
   verbergen(n, d) {
     this.buff.verborgen = d.dauer; n.dauer = 0.15;
     this.zb.elementPrall(this.brust(), V(0, -1, 0), 1.3);
-    this.zb.ton('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
+    this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
     this.zb.geist(this.brustF(), d.dauer);
     this.unsichtbar(d.dauer);
     document.body.classList.add('verborgen');
@@ -566,7 +579,7 @@ export class Faehigkeiten {
     this.warte(n, Math.max(0, treff - 0.2), () => this.zb.warnung('kegel', { m: p.clone().addScaledVector(dir, 0.6), richtung: blick, halb: 0.14, r: L, vor: 0.2, wirkt: 0.7 }));
     w.spaeter(treff, () => {
       const m = this.aufBoden(p.clone().addScaledVector(dir, 0.6));
-      this.zb.ton('druck', {}, m); w.effekte.wucht?.({ wackeln: 7 });
+      this.tonBass('druck', {}, m); w.effekte.wucht?.({ wackeln: 7 });
       this.zb.elementWelle(m, blick, 0.14, L, 1.2, { tempo: 15 });
       this.welleTreffer(m, blick, 0.14, L, 15, (t, r) => this.hieb(t, d.schaden, { art: 'zauber', wucht: 1.2, richtung: V(r.x, 0.4, r.z).normalize(), reaktion: 'um' }), { schmal: 0.8 });
     });
@@ -589,7 +602,7 @@ export class Faehigkeiten {
   }
   nochEinmal(n, d) {
     this.cd.q = 0; this.cd.r = 0; n.dauer = 0.2;
-    this.zb.ton('pochen', {}, this.brust()); this.zb.ton('druck', {}, this.brust());
+    this.zb.ton('pochen', {}, this.brust()); this.tonBass('druck', {}, this.brust());
     this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.2), V(0, -1, 0), 1.2);
     this.zb.befehl(this.heldF(), 1.4);
     this.zb.elementSammeln(this.handF(), 1.6, 0.8);
@@ -600,7 +613,7 @@ export class Faehigkeiten {
     const b = this.aufBoden(fk.punkt, 6);
     this.zb.elementZone(b, d.r, d.dauer);
     this.zb.befehl(this.heldF(), 1.0);
-    this.zb.ton('druck', {}, b);
+    this.tonBass('druck', {}, b);
     this.zonen.push({ art: 'leitung', p: b.clone(), r: d.r, rest: d.dauer, takt: 0 });
     n.dauer = 0.2;
   }
@@ -684,26 +697,41 @@ export class Faehigkeiten {
       ww.schiessen(w, mu, voll ? { mal: L.mal, um: true, element: true } : {});
     };
   }
-  haltenArt(w) { const k = this.w.klasse; return k === 'schurke' && w.name === 'schwert' ? 'ausfall' : k === 'berserker' && w.name === 'hammer' ? 'wucht' : null; }
-  halten(w) {
-    const art = this.haltenArt(w), n = { id: art, t: 0, dauer: 0.3 };
+  // Schurke mit Schwert: gehalten geduckt laden (Schwert_Hieb3_1 Bild 4,5: tief, Klinge zurück), loslassen = Ausfall (Ansturm mit Stich)
+  ladenDef(w) {
+    if (this.w.klasse !== 'schurke' || w.name !== 'schwert') return null;
+    const A = HALTEN_KLASSE.ausfall;
+    return this._ausfallDef ??= { clip: 'Schwert_Hieb3_1', halt: 0.15, spitze: 0.88, ein: 0.1, laden: A.laden, gross: l => 1 + 0.25 * l, los: l => this.ausfall(this.w.waffe, l) };
+  }
+  ausfall(w, l) {
+    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 };
     this.nun = n;
-    if (art === 'ausfall') return this.dashTreffer(n, HALTEN_KLASSE.ausfall);
-    // Wuchtschlag: Hammer von oben, eine Linie aus dem Element bricht 6,5 m nach vorn (taumeln, nicht umwerfen)
-    const d = HALTEN_KLASSE.wucht, ww = this.w, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
-    n.blick = blick; n.tempo = 0.2;
-    const c = this.clip('boden', { tempo: 1.2 });
-    const treff = (c.name === 'Hammer_Hieb3' ? 25 / 30 : 35 / 30) / 1.2;
-    n.dauer = treff + 0.3;
-    const L = Math.max(1, Math.min(d.weite, ww.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.4)));
-    this.warte(n, Math.max(0, treff - 0.2), () => this.zb.warnung('kegel', { m: p.clone().addScaledVector(dir, 0.6), richtung: blick, halb: 0.16, r: L, vor: 0.2, wirkt: 0.6 }));
-    ww.spaeter(treff, () => {
-      const m = this.aufBoden(p.clone().addScaledVector(dir, 0.6));
-      this.zb.bodenSchlag(m, { st: 1.1, r: 1.4 });
-      this.zb.ton('druck', {}, m); ww.effekte.wucht?.({ wackeln: 6 });
-      this.zb.elementWelle(m, blick, 0.16, L, 1.1, { tempo: 15 });
-      this.welleTreffer(m, blick, 0.16, L, 15, (t, r) => this.hieb(t, d.schaden, { wucht: 1.1, richtung: r, reaktion: 'schwer' }), { schmal: 0.8 });
-    });
+    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: 0.07, krit: l >= 1 });
+  }
+  // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
+  // Glut und Größe nach Ladung). Loslassen: Hammer von oben, eine Linie aus dem Element bricht nach vorn (taumeln, nicht umwerfen).
+  wuchtArt(w) { return this.w.klasse === 'berserker' && w.name === 'hammer'; }
+  wuchtWeite(l) {
+    const d = HALTEN_KLASSE.wucht, p = this.fuss(), dir = this.vorne();
+    return Math.max(1, Math.min(d.weite(l), this.w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite(l), 0.4)));
+  }
+  // Beim Loslassen: Vorwarnung der Linie bis zum Aufschlag (bis: s bis zum Kontakt)
+  wuchtLos(l, bis) {
+    const dir = this.vorne(), p = this.fuss();
+    this.zb.warnung('kegel', { m: p.clone().addScaledVector(dir, 0.6), richtung: Math.atan2(dir.x, dir.z), halb: 0.16, r: this.wuchtWeite(l), vor: Math.max(0.05, bis), wirkt: 0.6 });
+  }
+  // Am Kontakt: Aufschlag vor der Figur, Linie aus dem Element, Treffer wenn die Front das Ziel erreicht
+  wuchtSchlag(w, l) {
+    const d = HALTEN_KLASSE.wucht, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z), L = this.wuchtWeite(l);
+    const m = this.aufBoden(p.clone().addScaledVector(dir, 0.6));
+    this.zb.bodenSchlag(m, { st: 1.1 + 0.3 * l, r: 1.4 + 0.4 * l });
+    this.tonBass('druck', {}, m); this.w.effekte.wucht?.({ wackeln: 6 + 5 * l });
+    this.zb.elementWelle(m, blick, 0.16, L, 1.1 + 0.3 * l, { tempo: 15 });
+    let erster = true;
+    this.welleTreffer(m, blick, 0.16, L, 15, (t, r) => {
+      if (erster) { erster = false; this.w.tonTreffer(w, t, l >= 1, 1.0 + 0.3 * l); }
+      this.hieb(t, d.schaden(l), { wucht: d.wucht(l), richtung: r, reaktion: 'schwer', krit: l >= 1 });
+    }, { schmal: 0.8 });
   }
   // Nach jedem Kontakt eines Hiebs: der Anführer gibt nach dem dritten einen Befehl
   nachKontakt(w, an) {
@@ -783,10 +811,12 @@ export class Faehigkeiten {
         this.clip('zauber', { tempo: 1.3 });
         const a = this.hand(), fk = this.fadenkreuz(30), b = fk.ziel && this.sicht(a, fk.ziel) ? fk.ziel.rumpf.clone() : fk.punkt.clone();
         const flug = this.zb.elementGeschoss(a, b, 26, 0.8 + 0.6 * l);
+        w.bassKit('schwung', 0.5 + 0.6 * l);
         const m = this.aufBoden(b);
         this.zb.warnung('kreis', { m, r: L.r, vor: Math.min(0.2, flug), wirkt: 0.5 });
         w.spaeter(flug, () => {
           this.zb.elementPrall(b, b.clone().sub(a).normalize(), 1 + l);
+          w.bassKit('schlag', 0.9 + 0.5 * l);
           for (const t of this.ziele(m, L.r)) {
             this.hieb(t, Math.round(L.schaden[0] + (L.schaden[1] - L.schaden[0]) * l), { art: 'zauber', wucht: 0.5 + 0.4 * l, richtung: V(t.p.x - m.x, 0, t.p.z - m.z).normalize() });
             this.marke(t, 'fluch', L.fluch); w.puppen.langsam?.(t, L.fluch, 0.5);
@@ -826,8 +856,12 @@ export class Faehigkeiten {
     w.frost = Math.max(u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12), w.fremdFrost);
     if (u.sperrt) { w.steuerung.mod.tempo = 0; w.steuerung.mod.blick = u.blick; }
     if (u.t < U.los && u.t > 0.2 && Math.random() < 0.3) w.effekte.funken(this.brust(), this.farbe, 2, 2, 0.4);
+    // Töne im Feuer (Krieger-Paket, Bass in der Datei): Sog ab dem Einfrieren, endet auf der Entladung; dann die Entladung
+    const feuer = w.E.art === 'feuer';
+    if (feuer && !u.sog && u.t >= U.frost) { u.sog = true; toene.spiele('ulti_laden'); }
     if (!u.los && u.t >= U.los) {
       u.los = true;
+      if (feuer) toene.spiele('ulti_entladung');
       w.effekte.wucht?.({ wackeln: 20 }); w.stopp = 0; w.beiEinschlag?.(2);
       this.form(u); this.wirkung(u);
     }
