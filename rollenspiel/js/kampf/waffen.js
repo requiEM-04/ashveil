@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.43';
-import * as klang from '../../../js/klang.js?v=n0.43';
-import { Zeitvertrag } from './zeit.js?v=n0.43';
-import * as toene from './toene_datei.js?v=n0.43';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.43';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.43';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.43';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.43';
+import { R, festerQuader } from '../physik.js?v=n0.44';
+import * as klang from '../../../js/klang.js?v=n0.44';
+import { Zeitvertrag } from './zeit.js?v=n0.44';
+import * as toene from './toene_datei.js?v=n0.44';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.44';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.44';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.44';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.44';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -243,7 +243,7 @@ export class Waffen {
     d.divideScalar(l);
     const wand = this.strahl(von, d, l, true);
     // Nur zeigen, wenn die Wand deutlich vor dem Ziel liegt: streift die Linie nur den Boden kurz vor dem Zielpunkt
-    // (Hügel, unebener Boden), ist das kein echtes Hindernis (Colini 09.12.: „was ist dieses X“)
+    // (Hügel, unebener Boden), ist das kein echtes Hindernis (Rückmeldung 09.12.: „was ist dieses X“)
     if (!wand || wand.t > l - Math.max(2.5, l * 0.15)) return null;
     const b = von.addScaledVector(d, wand.t).project(this.kam.k);
     if (b.z > 1) return null;
@@ -404,7 +404,7 @@ export class Waffen {
       // Schweif über den ganzen Schwung: solange die Klinge schnell läuft, dazu rund um die Kontakte mit Nachschwung
       // (vorher nur das Fenster um den Kontakt: Anfang und Ende des Schwungs fehlten)
       // Nach dem letzten Kontakt (+0,42 s) zählt das Tempo nicht mehr: das Zurückführen in die Garde zieht keinen Schweif
-      // Colini 09.12.: der Slash soll kurz wirken. Schweif nur im schnellen Teil rund um die Kontakte (0,35 s davor bis 0,18 s danach),
+      // Rückmeldung 09.12.: der Slash soll kurz wirken. Schweif nur im schnellen Teil rund um die Kontakte (0,35 s davor bis 0,18 s danach),
       // am Kontakt selbst immer; danach läuft er kurz aus (Schweif.nach) statt abzureißen
       const schnell = this.schwungSchweif(w, dt), letzter = Math.max(...an.kontakte.map(k => k.t)), erster = Math.min(...an.kontakte.map(k => k.t));
       this.schweif.an = ct != null && ((schnell && ct > erster - 0.35 && ct < letzter + 0.18) || an.kontakte.some(k => ct > k.t - 0.1 && ct < k.t + 0.06));
@@ -521,7 +521,7 @@ export class Waffen {
     an.t += dt;
     const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
-      // Aufladen hört man am Grollen der Ulti (Colini mag den Ton), statt am Balken (der ist beim Nahkampf weg);
+      // Aufladen hört man am Grollen der Ulti (der Ton ist gewünscht), statt am Balken (der ist beim Nahkampf weg);
       // es läuft bis zur vollen Ladung und blendet beim Loslassen aus
       if (!an.glut) {
         an.glut = this.effekte.glut(this.E.kante);
@@ -653,7 +653,7 @@ export class Waffen {
       // Ton: rundschlag_treffer aus Datei (Schlag und Bass), sonst die Sichel aus zauberbild (Bass) und leise der Aufschlag
       rundTon = toene.spiele('rundschlag_treffer', { pegel: 0.8 + 0.2 * l });
       this.zauberbild.rundschlag(b, { blick: s.blick, r: flaeche + 0.3, halb, st: 0.8 + 0.5 * l, ton: !rundTon });
-      // (keine Element-Welle am Boden mehr: die kleinen Flammen und Brandflecken passten nicht zur Sichel, Colini 09.12.)
+      // (keine Element-Welle am Boden mehr: die kleinen Flammen und Brandflecken passten nicht zur Sichel, Rückmeldung 09.12.)
       if (!rundTon && !toene.spiele('hammer_boden', { pegel: 0.3 + 0.25 * l, tief: 3 })) klang.boden();
       getroffen = this.puppen.imBogen(s.fuss, s.blick, flaeche + 0.3, halb).map(z => z.puppe).filter(p => Math.abs(p.p.y - s.fuss.y) < 1.8);
     } else if (flaeche) {
@@ -708,8 +708,7 @@ export class Waffen {
       if (an.art === 'schuss' && an.t >= an.ende && this.fk.buff.feuerFrei > 0) { this.angriff = an = null; this.laden[w.name] = 0; }
       else if (an.art === 'schuss' && an.t >= an.ende) {
         const dauer = h.spiele(w.nachladen, { voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
-        an = this.angriff = { art: 'laden', t: 0, ende: dauer };
-        toene.spiele('spannen_hahn', { nach: Math.max(0, dauer - 0.45) });
+        an = this.angriff = { art: 'laden', t: 0, ende: dauer };   // kein Hahn-Ton am Ende mehr (Rückmeldung 09.12.)
       } else if (an.art === 'laden') {
         const hw = w.handwechsel, ct = h.clipZeit(w.nachladen);
         if (hw && ct != null && ct >= hw.von && ct < hw.bis) h.umhaengen(w.name, hw.rahmen, hw.lage);
@@ -722,7 +721,6 @@ export class Waffen {
       const rest = this.laden[w.name], ganz = h.dauer(w.nachladen) / w.ladeTempo;
       const dauer = h.spiele(w.nachladen, { von: Math.max(0, ganz - rest) * w.ladeTempo, voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
       an = this.angriff = { art: 'laden', t: 0, ende: dauer };
-      if (rest > 0.45) toene.spiele('spannen_hahn', { nach: rest - 0.45 });
     }
     const bereit = !an && !this.laden[w.name];
     // Schütze mit Muskete im Zielen (rechte Maus): links halten lädt den Ladeschuss (klassen.js), Tippen schießt beim Loslassen.

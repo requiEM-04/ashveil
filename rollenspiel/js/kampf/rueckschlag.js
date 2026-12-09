@@ -1,4 +1,4 @@
-// Blitz-Ulti „Rückschlag“ (Effekte-Paket 08.12., ersetzt das Gewitter; Colini 13:00: Standbild hässlich, Gewitter nur okay).
+// Blitz-Ulti „Rückschlag“ (Effekte-Paket 08.12., ersetzt das Gewitter; Rückmeldung 13:00: Standbild hässlich, Gewitter nur okay).
 // Wie ein echter Blitz, nur umgekehrt: Im Einfrieren kriechen Leitpfade vom Helden über den Boden zu jedem Ziel (zucken,
 // verzweigen sich, Held-Zeit: nichts hängt still). Am Ziel tasten feine Fäden vom Kopf nach oben. Beim Ruck flammt das
 // ganze Bodennetz auf und aus jedem Ziel schlägt ein Blitz senkrecht in den Himmel, zwei Nachschläge flackern nach,
@@ -8,7 +8,7 @@
 //   elementSetzen: blitzeL in die Liste der Blitz-Pools aufnehmen (kern/huelle/mitte), bereit(): this.blitzeL.leeren().
 // Nur Helfer mit _ : sie werden aus ulti() aufgerufen, ulti() wird als Ganzes gespiegelt.
 import * as T from 'drei';
-import { Blitze, zuf, zw } from './teilchen.js?v=n0.43';
+import { Blitze, zuf, zw } from './teilchen.js?v=n0.44';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + zw(-0.22, 0.22));

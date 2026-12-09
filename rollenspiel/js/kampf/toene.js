@@ -338,7 +338,7 @@ function weichKurve(h = 1.5, n = 2048) {
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; k[i] = 0.94 * Math.tanh(x * h) / t; }
   return k;
 }
-// Kräftig wie js/klang.js (stark): Begrenzer, Nachverstärkung, weiches Sättigen (Colini 09.12.: viel zu leise)
+// Kräftig wie js/klang.js (stark): Begrenzer, Nachverstärkung, weiches Sättigen (Rückmeldung 09.12.: viel zu leise)
 export function kette(ctx) {
   const ein = ctx.createGain(); ein.gain.value = 0.9;
   const k = ctx.createDynamicsCompressor(); k.threshold.value = -20; k.knee.value = 8; k.ratio.value = 5; k.attack.value = 0.003; k.release.value = 0.2;

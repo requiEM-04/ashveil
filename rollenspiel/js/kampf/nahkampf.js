@@ -1,15 +1,15 @@
-// Nahkampf-Einschläge (Effekte-Paket 08.12., Colini: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
+// Nahkampf-Einschläge (Effekte-Paket 08.12., Wunsch: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
 // und sahen zu skizzenhaft aus). Wird in Zauberbild eingehängt (siehe EINBAU.md, Teil „Nahkampf-Treffer“):
-//   import { NAHKAMPF } from './nahkampf.js?v=n0.43';  Object.assign(Zauberbild.prototype, NAHKAMPF);
+//   import { NAHKAMPF } from './nahkampf.js?v=n0.44';  Object.assign(Zauberbild.prototype, NAHKAMPF);
 //   im Konstruktor vor dem Vorab-Bauen: this._nahPools(szene);   in bild(dt): this._nahSchritt(welt, kam);
 // Öffentlich (in spiegel.js ZAUBERBILD eintragen): bodenSchlag, luftSchlag, trefferStoff. Sie rufen keine anderen
 // öffentlichen Methoden auf, nur Werkzeuge (funkenRegen, rauchWolke, staubRing, blitzLicht, ton, wackeln) und _Helfer.
 // Regeln: Bodenbild nur auf echtem Boden (Strahl nach unten). In der Luft: Luftstoß an der Waffe, kein Bodenbild.
 // Statt flacher Farb-Plättchen (effekte.splitter): echte Steinsplitter, Risse im Boden, Krumen, Staub in Bodenfarbe.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.43';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.43';
-import { UMGEBUNG } from './feuer.js?v=n0.43';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.44';
+import { Fels, Risse, erdeFarben } from './erde.js?v=n0.44';
+import { UMGEBUNG } from './feuer.js?v=n0.44';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -63,7 +63,8 @@ export const NAHKAMPF = {
 
   // ---------- öffentlich (gespiegelt) ----------
   // Schlag auf den Boden. b = Bodenpunkt (aus waffen.boden), st ~0,6 … 1,6, r = Wirkradius in m
-  bodenSchlag(b, { st = 1, r = 2 } = {}) {
+  // licht: Anteil des Blitzlichts (0 bei Schlägen direkt am Helden: das Licht färbte Held und Boden rot)
+  bodenSchlag(b, { st = 1, r = 2, licht = 1 } = {}) {
     const E = this.element, N = this.nah, m = b.clone();
     N.risse.setzen({ p: m, radius: 0.5 + r * 0.55, dauer: 7, auf: 0.1, flaeche: 0.5 });
     this._splitter(m.clone().setY(m.y + 0.12), Math.round(8 + 8 * st), { v0: 2, v1: 4 + 3 * st, g: 0.85, boden: m.y });
@@ -98,7 +99,7 @@ export const NAHKAMPF = {
       for (let k = 0; k < 5; k++) this.bei(zw(0.05, 0.4), () => { const w = zuf() * 6.28, rr = zw(0.3, r * 0.6); this.funkenRegen(v3(m.x + Math.cos(w) * rr, m.y + 0.04, m.z + Math.sin(w) * rr), 4, { unten: 0.5, v0: 1, v1: 3, l1: 0.6, breite: 0.016, glutAnteil: 0.8, boden: m.y }); });
       this.rauchWolke(m.clone().setY(m.y + 0.3), 3, { g: 0.6, deck: 0.55, l0: 0.8, l1: 1.3, hoch: 0.5, boden: m.y });
     }
-    this.blitzLicht(m.clone().setY(m.y + 0.6), E.licht, 6 * st, 6, 5);
+    if (licht > 0) this.blitzLicht(m.clone().setY(m.y + 0.6), E.licht, 6 * st * licht, 6, 5);
     this.nachbild?.stoss(0.15 * st);   // Review 3.3: keine starken Farbsäume bei normalen Treffern
     this.ton('druck', {}, m); this.ton('fels', { gross: st > 1.1 ? 1 : 0, gain: 0.45 * st }, m); this.ton('rumpeln', { dauer: 0.6, gain: 0.35 * st }, m);
   },

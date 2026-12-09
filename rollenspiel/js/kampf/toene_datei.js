@@ -2,22 +2,23 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.43';
+import { ausgang } from '../../../js/klang.js?v=n0.44';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
 const LISTE = {
-  schritt_stein: ['a1_schritt_stein', 3, 0.3], schritt_erde: ['a2_schritt_erde', 3, 0.3],
-  absprung: ['a7_absprung', 2, 0.4], landung_weich: ['a8_landung_weich', 3, 0.55], landung_hart: ['a9_landung_hart', 3, 0.85],
+  // Schritte, Sprung, Landung: seit der kräftigen Ton-Kette (n0.43) viel leiser angesetzt, gemessen etwa 20 dB unter einem Treffer
+  // (Erde-Dateien sind lauter aufgenommen als Stein). Rückmeldung 09.12.: Laufgeräusche viel zu laut
+  schritt_stein: ['a1_schritt_stein', 3, 0.07], schritt_erde: ['a2_schritt_erde', 3, 0.025],
+  absprung: ['a7_absprung', 2, 0.035], landung_weich: ['a8_landung_weich', 3, 0.05], landung_hart: ['a9_landung_hart', 3, 0.18],
   wusch: ['b1_wusch_leicht', 3, 0.6], treffer_klinge: ['b4_treffer_klinge', 3, 1], treffer_stumpf: ['b5_treffer_stumpf', 3, 1],
   treffer_puppe: ['b6_treffer_puppe', 3, 0.8], block: ['b8_block', 3, 0.9], hammer_boden: ['b9_hammer_boden', 3, 1],
   einschlag_holz: ['c8_einschlag_holz', 2, 0.7], einschlag_stein: ['c9_einschlag_stein', 2, 0.7], buch_auf: ['d1_buch_auf', 1, 0.5],
   feuer_wurf: ['d4_feuer_wurf', 2, 0.8], feuer_flug: ['d5_feuer_flug', 1, 0.4], feuer_einschlag: ['d6_feuer_einschlag', 2, 1],
   held_getroffen: ['e1_held_getroffen', 3, 0.9], koerper_faellt: ['e2_koerper_faellt', 3, 0.85], feuer_knistern: ['j1_feuer_knistern', 1, 0.4],
-  spannen_hahn: ['j16_spannen_hahn', 2, 0.6],
   // Krieger-Paket v2 (09.12., im Stil des gebauten Aufladen-Tons; Bass schon in den Dateien: dazu kein bass() und kein
   // gebauter Ton sichel/sturm/welle): Schwert-Hieb, Feuer-Schweif, Rundschlag, Sturmschritt, Klingenwelle, Ulti-Entladung.
-  // Ulti-Laden bleibt der gebaute Ton aufladen (zauberbild, Colini mag ihn)
+  // Ulti-Laden bleibt der gebaute Ton aufladen (zauberbild, gewünscht)
   krieger_wusch: ['krieger_wusch', 3, 0.8], krieger_treffer: ['krieger_treffer', 3, 1], feuer_schweif: ['feuer_schweif', 3, 1],
   rundschlag_wusch: ['rundschlag_wusch', 2, 1], rundschlag_treffer: ['rundschlag_treffer', 2, 1], ulti_entladung: ['ulti_entladung', 2, 1],
   sturmschritt: ['sturmschritt', 2, 1], klingenwelle: ['klingenwelle', 2, 1], klingenwelle_aufprall: ['klingenwelle_aufprall', 2, 1],
