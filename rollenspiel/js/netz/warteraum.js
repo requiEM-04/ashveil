@@ -1,8 +1,8 @@
 // Warteraum im Hauptmenü: Raum mit vierstelligem Code öffnen oder per Code beitreten, sehen wer da ist, gemeinsam starten.
 // Eigener Kanal „ashveil-warte-CODE“ (nur Anwesenheit und das Startsignal). Beim Start betreten beide im Spiel den Raum
 // „ashveil-raum-CODE“ wie über einen Einladelink (?raum=CODE), dort läuft die eigentliche Verbindung (raum.js).
-import { kanalOeffnen } from './kanal.js?v=n0.40';
-import { raumCode, codeOk, codeAus } from './raum.js?v=n0.40';
+import { kanalOeffnen } from './kanal.js?v=n0.41';
+import { raumCode, codeOk, codeAus } from './raum.js?v=n0.41';
 
 export const PLAETZE = 2;   // das Spiel kennt bisher einen Mitspieler
 export { codeOk, codeAus };
