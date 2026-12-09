@@ -9,6 +9,7 @@
   <link rel="icon" href="rollenspiel/menue/icon.svg" type="image/svg+xml">
   <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/stil.css?v=2.13.3">
+  <link rel="stylesheet" href="css/karte.css?v=n0.36">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -30,6 +31,7 @@
         <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Marschstrasse" aria-pressed="true" title="Die Marschstraße aus den Sümpfen ein- oder ausblenden">Marschstraße</button>
       </div>
     </header>
+    <div class="welt-rumpf">
     <div class="welt-flaeche">
       <div class="weltblock">
         <canvas id="w-karte" aria-label="Weltkarte: Klick auf einen Ort zeigt seine Geschichte"></canvas>
@@ -38,7 +40,6 @@
           <button class="knopf leise" id="w-ausrichten" title="Karte neu ausrichten (0)"><svg><use href="#i-alles"/></svg>Ausrichten</button>
         </div>
         <div class="welt-legende" id="w-legende" hidden><div class="kopf" id="w-legende-jahr"></div><div class="zeilen" id="w-legende-zeilen"></div></div>
-        <p class="welt-laden" id="w-laden" hidden></p>
         <p class="welt-nachweis">Höhendaten: GMTED2010 (USGS), ETOPO1 (NOAA/NCEI), über Mapzen Terrain Tiles</p>
       </div>
       <aside class="tafel welt-text" id="welt-text" aria-live="polite"></aside>
@@ -48,8 +49,20 @@
       <div class="strahl" id="w-strahl"></div>
       <button class="schritt vor" id="w-spaeter" aria-label="Später" title="Später (Pfeil rechts)"><svg><use href="#i-zurueck"/></svg></button>
     </nav>
+    <!-- Ladeschirm im Look des Hauptmenüs: deckt Karte, Tafel und Zeitleiste, bis die Karte steht (lore.js blendet #w-laden aus) -->
+    <div class="lade-schirm warten" id="k-laden">
+      <div class="lade-mitte">
+        <div class="lade-titel">Das Niemandsland</div>
+        <div class="lade-unter">Weltkarte und Chronik</div>
+        <div class="lade-balken"><i id="k-balken"></i></div>
+        <p class="welt-laden" id="w-laden">Die Karte wird geladen …</p>
+        <p class="lade-menge" id="k-menge"></p>
+        <button class="knopf lade-neu" id="k-neu" hidden>Neu laden</button>
+      </div>
+    </div>
+    </div>
   </section>
 
-  <script type="module" src="js/karte-seite.js?v=2.13.3"></script>
+  <script type="module" src="js/karte-seite.js?v=n0.36"></script>
 </body>
 </html>

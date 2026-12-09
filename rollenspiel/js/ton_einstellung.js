@@ -1,6 +1,6 @@
 // Töne: Aus-Schalter und Lautstärke für alle Effekt-Töne (Synth aus js/klang.js, Dateien aus kampf/toene_datei.js
 // und die Zauber-Töne aus kampf/zauberbild.js mit eigenem Ausgang). Gemerkt in ashveil.toene, gilt in Pause und Hauptmenü.
-import { klangEinstellen } from '../../js/klang.js?v=n0.35';
+import { klangEinstellen } from '../../js/klang.js?v=n0.36';
 
 const SCHLUESSEL = 'ashveil.toene';
 // Stufe → [Lautstärke für klang.js (0..1, Kurve dort), Pegel für das Zauberbild (bisher fest 0,7)]

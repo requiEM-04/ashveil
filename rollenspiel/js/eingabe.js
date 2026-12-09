@@ -26,8 +26,11 @@ export class Eingabe {
     });
     addEventListener('keyup', e => { if (this.unten.delete(e.code)) this.losgelassen.add(e.code); });
     // Maustasten heißen Maus0 (links) und Maus2 (rechts); im Spiel kein Kontextmenü
+    // Nirgends Text markieren (auch nicht per Doppelklick oder Ziehen); Eingabefelder und der Messbericht ausgenommen
+    document.addEventListener('selectstart', e => { const el = e.target?.nodeType === 1 ? e.target : e.target?.parentElement; if (!el?.closest?.('input, textarea, #messText')) e.preventDefault(); });
     addEventListener('mousedown', e => {
       if (!this.gefangen) return;
+      if (this.frei) e.preventDefault();   // freie Maus: Klicks markieren nichts und nehmen keinen Fokus
       const c = 'Maus' + e.button;
       if (!this.unten.has(c)) this.gedrueckt.add(c);
       this.unten.add(c);
