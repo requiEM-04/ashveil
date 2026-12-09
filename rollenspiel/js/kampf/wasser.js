@@ -3,8 +3,8 @@
 // helle Gischt an Kämmen, Enden und überall dort, wo das Wasser Boden oder Figur berührt.
 // Feste Pools, Shader beim Start gebaut. Farben über WASSER.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.32';
-import { zuf } from './teilchen.js?v=n0.32';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.33';
+import { zuf } from './teilchen.js?v=n0.33';
 const { Fn, uniform, float, vec3, vec4, uv, texture3D, select, normalize, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal,
   viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar, positionView } = T.TSL;

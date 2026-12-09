@@ -194,6 +194,55 @@ export const ELEMENTE = {
       f: { form: 'sturzflut', weite: 32, r: 10, schaden: 50, stoss: 3, hoch: 1.4, umwerfen: 2 },
     },
   },
+  grabeserde: {
+    name: 'Grabeserde',
+    palette: ['#000000', '#0c0805', '#3a2a1a', '#a88a66'],
+    paletteKoerper: ['#000000', '#0e0906', '#40301e', '#b09070'],
+    paletteMarke: ['#100a06', '#4a3424', '#8a6a48', '#d8c4a0'],
+    rauch: '#0e0a07', rauchTief: '#070504',                         // kein grauer Rauch: Staub ist erdbraun und schwer
+    rauchT: [0.03, 0.022, 0.016],
+    rauchGlut: [0.02, 0.015, 0.01],
+    erde: { stein: '#4a433a', steinDunkel: '#1a1612', erde: '#2a1d12', krume: '#4a3a2a', spalt: '#050302', nass: 0.55 },   // erde.js (erdeFarben)
+    staub: [0.1, 0.07, 0.045], staubHell: [0.2, 0.14, 0.085],      // Staub (Ballen): normal / frisch aufgewirbelt, nie grau
+    funken: [0.11, 0.08, 0.055], glut: [0.2, 0.15, 0.1], funkenB: 0.016, ausbruchFunken: [0.2, 0.15, 0.1],   // Krumen (Erde, Kies)
+    kern: [2.2, 1.6, 1.0],                                          // Kontakt-Kern der Kit-Treffer (2–3 Bilder)
+    leuchtspur: [0.5, 0.4, 0.3],
+    linie: [0.9, 0.7, 0.45],
+    licht: '#a08060', lichtHell: '#c0a080', lichtFunke: '#c0a080', lichtBlitz: '#a08060', lichtBlitzMitte: '#d8c4a0', lichtGrund: '#8a6a48',
+    // Erde leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch und Schwarzwasser)
+    lichtMisch: { farbe: '#e4ddd2', anteil: 0.35, weite: 0.6, spitze: 0.5 },
+    kante: '#6a5440', kanteHell: '#a88a66',
+    puppeGlut: '#8a6a48',
+    fleck: '#2a1d12', fleckRing: '#3a2a1a',                         // aufgewühlte Erde
+    fleckHeiss: [0.02, 0.015, 0.01], fleckWeiss: [0.06, 0.045, 0.03],
+    fleckRuss: [0.02, 0.014, 0.009], fleckRand: [0.05, 0.035, 0.022], fleckAsche: [0.16, 0.13, 0.1],
+    schweif: '#5a4632', bildrand: '#0c0805',
+    blitzKern: [0.9, 0.75, 0.55], blitzHuelle: '#0c0805', blitzMitte: '#d8c4a0',
+    koerperGlut: [0.1, 0.075, 0.05], verkohlen: 0.42,               // Erschütterte: Erde haftet, Körper dunkler, Krumen rieseln
+    einfrieren: {
+      akzent: '#8a6a48', weite: [0.87, 0.963],
+      blass: { nacht: '#59626c', tag: '#d9dee3' },
+      heldLicht: '#5a4632', heldKante: '#b4aa9a',
+    },
+    ton: { hoehe: 0.9, ersatz: { feuer: 'geroell', zisch: 'geroell', puff: 'geroell' } },
+    art: 'erde',
+    // Erschüttert: dauer s lang nimmt der Gegner bonus mehr Schaden; ein schwerer Treffer (ab schwer) wirft ihn umwerfen s um (Boss × boss)
+    zustand: { art: 'erschuettert', dauer: 6, bonus: 0.25, schwer: 25, umwerfen: 1.2, boss: 0.5 },
+    zauber: {
+      // Links tippen: Dreckwurf, krumen Stücke streuen ±streuung° bis weite m (Schrot), Getroffene erschüttert, blenden s geblendet
+      kurz: { form: 'dreckwurf', krumen: 7, schaden: 3, weite: 10, streuung: 12, blenden: 0.8, abkling: 0.45 },
+      // Links halten: Felsbrocken wächst in der Hand, Bogenwurf mit tempo m/s, Aufschlag r m, rollt danach rollen m weiter (FELS.rollen), wirft um
+      lang: { form: 'felsbrocken', tempo: 16, weite: 20, schaden: [30, 70], r: [1.5, 2.5], rollen: 5, umwerfen: 1.2 },
+      // Q Spitzen: Linie bis weite m, breite m; wer darauf steht: schaden, hoch m angehoben (Zeit je Abstand: spitzenZeit)
+      q: { form: 'spitzen', weite: 14, breite: 1.6, schaden: 35, hoch: 1.2, abkling: 8 },
+      // E Erdwall: Platten im Bogen 3,4 m vor dem Helden, laenge m, hoehe m, stehen dauer s, halten Geschosse auf; zu Nahe: schaden, stoss m
+      e: { form: 'erdwall', laenge: 5, hoehe: 2.2, dauer: 6, stoss: 1.5, schaden: 15, abkling: 12 },
+      // R: Steinhagel (Fläche r m am Fadenkreuz bis weite m, dauer s, dps). Der Magier-Strahl aus klassen.js zeigt sonst Krumen und Steine
+      r: { form: 'steinhagel', dauer: 2, weite: 14, r: 3, dps: 22 },
+      // F Grabeinsturz: Steine heben sich im Einfrieren, beim Ruck Gruben unter allen in r m, gefangen s eingesunken (grabZeit in erdbild.js), Brocken regnen brocken s, schaden
+      f: { form: 'grabeinsturz', weite: 32, r: 10, gefangen: 2, schaden: 110, brocken: 2 },
+    },
+  },
 };
 
 // ---------- Spiel: gerade aktives Element ----------

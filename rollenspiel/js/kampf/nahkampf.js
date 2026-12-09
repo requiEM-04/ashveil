@@ -1,19 +1,19 @@
 // Nahkampf-Einschläge (Effekte-Paket 08.12., Colini: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
 // und sahen zu skizzenhaft aus). Wird in Zauberbild eingehängt (siehe EINBAU.md, Teil „Nahkampf-Treffer“):
-//   import { NAHKAMPF } from './nahkampf.js?v=n0.32';  Object.assign(Zauberbild.prototype, NAHKAMPF);
+//   import { NAHKAMPF } from './nahkampf.js?v=n0.33';  Object.assign(Zauberbild.prototype, NAHKAMPF);
 //   im Konstruktor vor dem Vorab-Bauen: this._nahPools(szene);   in bild(dt): this._nahSchritt(welt, kam);
 // Öffentlich (in spiegel.js ZAUBERBILD eintragen): bodenSchlag, luftSchlag, trefferStoff. Sie rufen keine anderen
 // öffentlichen Methoden auf, nur Werkzeuge (funkenRegen, rauchWolke, staubRing, blitzLicht, ton, wackeln) und _Helfer.
 // Regeln: Bodenbild nur auf echtem Boden (Strahl nach unten). In der Luft: Luftstoß an der Waffe, kein Bodenbild.
 // Statt flacher Farb-Plättchen (effekte.splitter): echte Steinsplitter, Risse im Boden, Krumen, Staub in Bodenfarbe.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.32';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.32';
-import { UMGEBUNG } from './feuer.js?v=n0.32';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.33';
+import { Fels, Risse, erdeFarben } from './erde.js?v=n0.33';
+import { UMGEBUNG } from './feuer.js?v=n0.33';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
-// Stein und Boden für Elemente ohne eigene Erde (Grabeserde setzt später ihre eigenen Farben über erdeFarben)
+// Stein und Boden für Elemente ohne eigene Erde (Grabeserde setzt ihre eigenen Farben über erdeFarben, erdbild._erdElement)
 export const ERDE_GRUND = { stein: '#4a4640', steinDunkel: '#1e1c1a', erde: '#2e2822', krume: '#6a625a', spalt: '#060505', nass: 0.2 };
 const ERD_KRUMEN = [[0.11, 0.08, 0.055], [0.2, 0.15, 0.1]];
 const STROH = [[0.62, 0.5, 0.26], [0.5, 0.38, 0.2]];
@@ -81,6 +81,13 @@ export const NAHKAMPF = {
       this._pfuetze(m, 0.6 + r * 0.4, 10);
       this.ton('platsch', { gain: 0.3 * st }, m);
     }
+    else if (E.art === 'erde') {
+      // Erde: kleine Spitzen brechen im Ring aus dem Schlag, Krumen springen hoch (erdbild.js)
+      const n = st >= 1 ? 5 : 3;
+      for (let k = 0; k < n; k++) { const w = k / n * 6.283 + zw(-0.3, 0.3), d = v3(Math.sin(w), 0, Math.cos(w)); this._spitzeAus(m.clone().addScaledVector(d, zw(0.6, 0.9) + r * 0.15), { richtung: d, kipp: zw(0.4, 0.6), r: zw(0.12, 0.2) * st, h: zw(0.45, 0.8) * st, an: 0.07, halt: 0.5, ab: 0.4, leise: k > 0, staub: 0, ohneRiss: true, krumen: 6, splitter: 1, laut: 0.25 * st }); }
+      this._krumenRegen(m.clone().setY(m.y + 0.1), Math.round(30 * st), { richtung: v3(0, 1, 0), buendel: 0.35, v0: 2, v1: 5 + 2 * st, boden: m.y });
+      this._staubWolke(m, 2, { g: 0.7, boden: m.y });
+    }
     else if (E.art === 'gift') {
       // Gift: flacher Gasring rollt aus dem Schlag, Tropfen spritzen (gift.js)
       this._gasStoss(m, Math.round(10 + 6 * st), 2 + r, { l0: 1, l1: 1.8, g: 0.6 });
@@ -98,11 +105,16 @@ export const NAHKAMPF = {
   // Schlag in der Luft (Held springt): kein Bodenbild. Druckring quer zur Schlagrichtung, Funken, kurzes Flimmern
   luftSchlag(p, richtung = v3(0, -0.5, 1), st = 1) {
     const E = this.element, d = richtung.clone().normalize(), a = v3(0, 1, 0).cross(d); if (a.lengthSq() < 1e-4) a.set(1, 0, 0); a.normalize();
-    const c = d.clone().cross(a).normalize(), feuer = E.art !== 'blitz', nass = E.art === 'wasser';
+    const c = d.clone().cross(a).normalize(), feuer = E.art !== 'blitz', nass = E.art === 'wasser', erd = E.art === 'erde';
     for (let i = 0; i < 22; i++) {
       if (nass) {   // Wasser: Ring aus Tropfen und Klumpen statt Rauch
         const w = (i / 22) * 6.283 + zw(-0.08, 0.08), q = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(c, Math.sin(w));
         for (let j = 0; j < 2; j++) this.tropfen.setzen({ p: p.clone().addScaledVector(q, 0.12), v: q.clone().multiplyScalar(zw(4, 7) * st).addScaledVector(d, 1.5), leben: zw(0.35, 0.6), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: j ? 0.011 : zw(0.02, 0.035), schwer: 1.5, luft: 1.5, streck: 0.04 });
+        continue;
+      }
+      if (erd) {   // Erde: Ring aus Krumen statt Rauch
+        const w = (i / 22) * 6.283 + zw(-0.08, 0.08), q = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(c, Math.sin(w));
+        for (let j = 0; j < 2; j++) this.erd.krumen.setzen({ p: p.clone().addScaledVector(q, 0.12), v: q.clone().multiplyScalar(zw(4, 7) * st).addScaledVector(d, 1.5), leben: zw(0.35, 0.6), farbe: zuf() < 0.3 ? E.glut : E.funken, breite: zw(0.012, 0.022), schwer: 1.4, luft: 1.2, streck: 0.025 });
         continue;
       }
       const w = (i / 22) * 6.283 + zw(-0.08, 0.08), q = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(c, Math.sin(w));
@@ -110,8 +122,9 @@ export const NAHKAMPF = {
     }
     if (E.art === 'blitz') for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.8, 0.8), zw(-0.6, 0.6), zw(-0.8, 0.8))), { leben: 0.12, breite: 0.4 });
     else if (nass) this._tropfenRegen(p, Math.round(30 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 8, l0: 0.3, l1: 0.8 });
+    else if (erd) this._krumenRegen(p, Math.round(30 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 8, l0: 0.3, l1: 0.8 });
     else this.funkenRegen(p, Math.round(36 * st), { richtung: d, buendel: 0.3, v0: 3, v1: 9, l0: 0.3, l1: 0.9, schwer: E.art === 'gift' ? 1.2 : 0.6, breite: 0.026 });
-    if (E.art !== 'gift' && E.art !== 'wasser') { this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0)); }
+    if (E.art !== 'gift' && E.art !== 'wasser' && !erd) { this.hitze(3, p, 1.4 * st, 0.8); this.bei(0.25, () => this.hitze(3, p, 0, 0)); }
     this.blitzLicht(p, E.lichtHell, 8 * st, 10, 5);
     this.nachbild?.stoss(0.15 * st);
     this.ton('druck', {}, p); this.ton('wusch', { schwer: 0.8, dauer: 0.3 }, p);

@@ -76,6 +76,9 @@ export class Kapsel {
   // Wunschbewegung (Meter für diesen Schritt) gegen das Gelände prüfen und ausführen. Gibt die echte Bewegung zurück.
   // ohne: Collider, der nicht zählt (die Plattform, die die Figur gerade trägt); minY: Füße nicht tiefer als hier.
   bewegen(d, ohne = null, minY = null, dt = 1 / 120) {
+    // Ohne Zeit (Welt steht im Einfrieren der Ulti): nichts rechnen. Der Controller hob die Kapsel sonst bei jedem Aufruf ohne Weg
+    // um eine halbe Körperhöhe an (Gegner stiegen in 2,4 s gut 60 m hoch und fielen nach dem Ruck herunter)
+    if (dt <= 0) { const p = this.koerper.translation(); this.koerper.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); this.waende = []; this.steil = null; return { x: 0, y: 0, z: 0 }; }
     const filter = ohne ? (c => c.handle !== ohne.handle) : undefined;
     this.cc.computeColliderMovement(this.collider, d, undefined, undefined, filter);
     const m = this.cc.computedMovement();

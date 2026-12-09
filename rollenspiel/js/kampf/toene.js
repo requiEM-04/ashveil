@@ -252,6 +252,26 @@ export const ZKLANG = {
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 0.9, f0: 2200, f1: 4800, att: d * 0.8, rel: 0.2, gain: g * 0.35, pan: o.pan });
     rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.7, f0: 140, f1: 320, att: d * 0.7, rel: 0.3, gain: g * 0.6, rate: 0.5 });
   },
+  bersten(ctx, z, t, s, o = {}) { // Fels bricht, Boden reißt: trockener Riss, zweiter Riss, Knirschen, Brocken fallen
+    const g = o.gain ?? 0.45, sa = o.saat ?? 5;
+    rausch(ctx, z, t, { s, typ: 'highpass', q: 0.8, f0: 2400, f1: 900, att: 0.001, rel: 0.06, gain: g, verzerr: true, pan: o.pan });
+    rausch(ctx, z, t + 0.035 / s, { s, typ: 'bandpass', q: 1.6, f0: 1600, f1: 500, att: 0.001, rel: 0.09, gain: g * 0.7, verzerr: true, pan: o.pan });
+    rausch(ctx, z, t + 0.01 / s, { s, typ: 'bandpass', q: 2.2, f0: 700, f1: 260, att: 0.004, rel: 0.28, gain: g * 0.55, verzerr: true });
+    ton(ctx, z, t, { s, f0: 70, f1: 32, fz: 0.25, att: 0.004, rel: 0.45, gain: g * 0.7, tief: 260 });
+    KLANG.knistern(ctx, z, t + 0.02 / s, s, { n: 14, dauer: 0.5, f: 0.7, gain: g * 0.5, saat: sa });
+  },
+  geroell(ctx, z, t, s, o = {}) { // Kies und Erde rutschen: Rumpeln, darüber viele kleine Steine (kein Ton)
+    const d = o.dauer ?? 0.8, g = o.gain ?? 0.3, n = Math.round(d * 34);
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.9, f0: 300, f1: 140, att: d * 0.15, halt: d * 0.4, rel: d * 0.45, gain: g * 0.8, rate: 0.55, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 0.7, f0: 1400, f1: 700, att: d * 0.2, halt: d * 0.3, rel: d * 0.5, gain: g * 0.25, pan: o.pan });
+    for (let i = 0; i < n; i++) { const h = Math.sin(i * 33.7 + (o.saat ?? 2) * 11.3) * 43758.5, r = h - Math.floor(h); rausch(ctx, z, t + (i / n) * d * (0.6 + 0.4 * r) / s, { s, typ: 'bandpass', q: 4, f0: 900 + 3400 * r, att: 0.001, rel: 0.012 + 0.015 * r, gain: g * 0.3 * (0.5 + r * 0.5), pan: (r - 0.5) * 1.0 }); }
+  },
+  grollen(ctx, z, t, s, o = {}) { // Erde lädt: tiefes Grollen schwillt an, Kies rieselt immer dichter
+    const d = o.dauer ?? 2, g = o.gain ?? 0.2, n = Math.round(d * 22);
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 1.1, f0: 70, f1: 190, att: d * 0.85, rel: 0.25, gain: g * 1.6, rate: 0.45 });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.5, f0: 240, f1: 520, att: d * 0.9, rel: 0.2, gain: g * 0.5, rate: 0.6 });
+    for (let i = 0; i < n; i++) { const h = Math.sin(i * 71.3 + (o.saat ?? 6) * 3.7) * 43758.5, r = h - Math.floor(h), u = Math.sqrt(i / n); rausch(ctx, z, t + u * d / s, { s, typ: 'bandpass', q: 4, f0: 1300 + 2800 * r, att: 0.001, rel: 0.014, gain: g * 0.45 * u, pan: (r - 0.5) * 0.9 }); }
+  },
   oeffnen(ctx, z, t, s) { // Schlund reißt auf: tiefer Schlag, hoher Riss
     ton(ctx, z, t, { s, f0: 62, f1: 40, fz: 0.4, att: 0.01, rel: 0.7, gain: 0.45 });
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.5, f0: 6000, f1: 900, att: 0.004, rel: 0.35, gain: 0.3 });

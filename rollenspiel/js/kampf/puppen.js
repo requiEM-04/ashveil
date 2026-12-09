@@ -1,9 +1,9 @@
 // Übungspuppen: Holzpfahl auf einem Kreuzfuß, Rumpf aus Sackleinen mit Seilbändern, Querholz als Arme, Kopf als Sack
 // mit roter Zielmarke. Sie stehen fest, wippen bei Treffern nach und leuchten kurz auf. Kopftreffer zählen als Krit.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.32';
-import { AKTIV } from './elemente.js?v=n0.32';
-import { Verkohlen } from './verkohlen.js?v=n0.32';
+import { R } from '../physik.js?v=n0.33';
+import { AKTIV } from './elemente.js?v=n0.33';
+import { Verkohlen } from './verkohlen.js?v=n0.33';
 
 function leinenTextur() {
   const c = document.createElement('canvas'); c.width = c.height = 128;

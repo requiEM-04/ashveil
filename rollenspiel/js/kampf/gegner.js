@@ -3,11 +3,11 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.32';
-import * as klang from '../../../js/klang.js?v=n0.32';
-import * as toene from './toene_datei.js?v=n0.32';
-import { AKTIV } from './elemente.js?v=n0.32';
-import { Verkohlen } from './verkohlen.js?v=n0.32';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.33';
+import * as klang from '../../../js/klang.js?v=n0.33';
+import * as toene from './toene_datei.js?v=n0.33';
+import { AKTIV } from './elemente.js?v=n0.33';
+import { Verkohlen } from './verkohlen.js?v=n0.33';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -135,7 +135,7 @@ export class Gegner {
   wecken(g, p, blick) {
     g.verkohlen?.zuruecksetzen();
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
-    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0;
+    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
@@ -168,6 +168,8 @@ export class Gegner {
   hoch(g, m) { if (!g.tot && m > 0) g.hochV = Math.sqrt(2 * 22 * m); }
   // durchnässt: dauer s lang läuft alles am Gegner mit faktor (wie der Fluch, beides zusammen multipliziert); dauer 0 hebt auf
   nass(g, dauer, faktor = 0.7) { if (!g.tot || dauer <= 0) { g.nass = dauer; g.nassF = faktor; } }
+  // Grabeserde (Grabeinsturz): sinkt in dauer s um tief m ein (Bild und Trefferpunkte; die Kapsel bleibt stehen), versenken(g, 0) holt ihn heraus
+  versenken(g, tief, dauer = 0.3) { if (g.tot && tief > 0) return; g.sinkZiel = tief; g.sinkTempo = Math.max(0.05, Math.abs(tief - (g.sink || 0))) / Math.max(0.03, dauer); }
   // Woher der Schlag kommt (richtung = vom Angreifer zum Ziel), in vier Sektoren zu je 90° um den Blick des Gegners
   seite(g, r) {
     const fx = Math.sin(g.blick), fz = Math.cos(g.blick), sx = -r.x, sz = -r.z, l = Math.hypot(sx, sz) || 1;
@@ -421,8 +423,9 @@ export class Gegner {
         const echt = dt > 0 ? Math.hypot(g.p.x - g.pAlt.x, g.p.z - g.pAlt.z) / dt : 0;
         g.tempo += (Math.min(echt, 6) - g.tempo) * Math.min(1, dt * 12);
       }
-      g.rumpf.set(g.p.x, g.p.y + 1.15 * g.w.groesse, g.p.z);
-      g.kopf.set(g.p.x, g.p.y + 1.62 * g.w.groesse, g.p.z);
+      const s = g.tot ? 0 : g.sink || 0;
+      g.rumpf.set(g.p.x, g.p.y - s + 1.15 * g.w.groesse, g.p.z);
+      g.kopf.set(g.p.x, g.p.y - s + 1.62 * g.w.groesse, g.p.z);
     }
   }
 
@@ -434,6 +437,11 @@ export class Gegner {
       if (!g.tot) {
         if (g.pAlt) g.held.huelle.position.lerpVectors(g.pAlt, g.p, alpha);
         else g.held.huelle.position.copy(g.p);
+        if (g.sink || g.sinkZiel) {   // eingesunken (Grabeinsturz)
+          const d = (g.sinkZiel || 0) - (g.sink || 0), sch = (g.sinkTempo || 3) * dt;
+          g.sink = Math.abs(d) <= sch ? g.sinkZiel || 0 : g.sink + Math.sign(d) * sch;
+          g.held.huelle.position.y -= g.sink;
+        }
       }
       g.held.huelle.rotation.y = g.blick;
       if (g.langsam > 0) g.langsam -= dt;

@@ -15,6 +15,10 @@ const ZEICHEN = {
   sog: '<svg viewBox="0 0 32 32"><path d="M16 16a1.5 1.5 0 0 1 3 0 3 3 0 0 1-6 0 4.5 4.5 0 0 1 9 0 6 6 0 0 1-12 0 7.5 7.5 0 0 1 15 0"/><path d="M16 9V4M13 6l3-3 3 3"/></svg>',
   welle: '<svg viewBox="0 0 32 32"><path d="M3 23c5 0 6-10 12-10 4 0 6 2.6 6 5.6-1.8-1.6-4.6-1.2-5.2 1.4"/><path d="M3 27c3-1.2 5 1.2 8 0s5 1.2 8 0 5 1.2 8 0"/><path d="M23 11l5-2M24 16h5"/></svg>',
   sturzflut: '<svg viewBox="0 0 32 32"><path d="M4 27h24"/><path d="M7 27c0-10 4-21 13-21 5 0 8 3 8 7-2.2-2-5.4-2-6.4 0 1.8.2 2.8 2 2 3.8-3-1.8-6.2 0-7.2 3.2-.8 2.4-.8 4.6-.8 7"/></svg>',
+  // Grabeserde: Erdwall (Platten im Bogen), Steinhagel (fallende Steine), Grabeinsturz (Grube, Steine stürzen hinein); Spitzen: siehe unten
+  erdwall: '<svg viewBox="0 0 32 32"><path d="M3 27h26"/><path d="M5 27v-7l4-2v9M12 27V14l4-1.6 4 1.6v13M23 27v-9l4 2v7"/></svg>',
+  steinhagel: '<svg viewBox="0 0 32 32"><path d="M4 27h24"/><circle cx="10" cy="15" r="2.2"/><circle cx="21" cy="11" r="2.4"/><circle cx="15" cy="22" r="2"/><path d="M13 7l-2 4M24 3l-2 4M18 14l-2 4"/></svg>',
+  grabeinsturz: '<svg viewBox="0 0 32 32"><path d="M3 21h7l3 6h6l3-6h7"/><circle cx="16" cy="8" r="2.4"/><circle cx="9" cy="5" r="1.6"/><circle cx="23" cy="6" r="1.8"/><path d="M16 12v8M13 17l3 3 3-3"/></svg>',
   // Klassen (klassen.js)
   dash: '<svg viewBox="0 0 32 32"><path d="M4 16h16M14 10l6 6-6 6"/><path d="M4 10h6M4 22h6"/><path d="M25 7v18"/></svg>',
   schild: '<svg viewBox="0 0 32 32"><path d="M16 4l10 4v7c0 7-5 11-10 13-5-2-10-6-10-13V8z"/><path d="M16 9v14"/></svg>',

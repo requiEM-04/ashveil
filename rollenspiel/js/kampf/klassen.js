@@ -3,7 +3,7 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.32';
+import { BLUT } from './formen.js?v=n0.33';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -500,6 +500,13 @@ export class Faehigkeiten {
   // Magier R: Strahl 2 s aus der Hand zum Fadenkreuz, schwenkt mit der Kamera, trifft jedes Ziel höchstens alle 0,4 s
   strahl(n, d) {
     const w = this.w, h = w.held;
+    // Grabeserde: statt des Strahls Steinhagel auf die Fläche am Fadenkreuz (waffen.steinhagel)
+    if (w.E.zauber?.r?.form === 'steinhagel') {
+      n.blick = this.blick(); n.tempo = 0.6; n.dauer = 0.55;
+      if (h.hat('Zauber_Feuerkugel')) h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo: 1.3 });
+      this.warte(n, 9 / 30 / 1.3, () => w.steinhagel());
+      return;
+    }
     n.blick = this.blick(); n.tempo = 0.3; n.dauer = 0.18 + d.dauer + 0.15;
     if (h.hat('Zauber_Feuerball_Start')) { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.08, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
     const ende = V(), getroffen = new Map(), fk0 = this.fadenkreuz(d.weite), eben0 = V(fk0.richtung.x, 0, fk0.richtung.z).normalize();
@@ -924,7 +931,8 @@ export class Faehigkeiten {
     const out = [];
     for (const k of ['q', 'e', 'r']) {
       const d = this.def(k); if (!d) continue;
-      out.push({ k, taste: k.toUpperCase(), titel: d.titel, rest: this.buff.pakt > 0 ? 0 : this.cd[k], max: d.abkling, zeichen: d.zeichen });
+      const hagel = d.id === 'strahl' && w.E.zauber?.r?.form === 'steinhagel';   // Magier R bei Grabeserde
+      out.push({ k, taste: k.toUpperCase(), titel: hagel ? 'Steinhagel' : d.titel, rest: this.buff.pakt > 0 ? 0 : this.cd[k], max: d.abkling, zeichen: hagel ? 'steinhagel' : d.zeichen });
     }
     const F = ULTI_FORM[w.waffe.name];
     out.push({ k: 'f', taste: 'F', titel: this.ultiTitel(), ladung: w.ulti, zeichen: F?.zeichen || 'siegel', ulti: true, farbe: w.E.kante });
