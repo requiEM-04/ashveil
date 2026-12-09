@@ -1,8 +1,8 @@
 // Zustand des Helden im Testgelände: Leben, Schild, Erfahrung, Stufe. Erfahrung gibt es für Schaden an Gegnern (an Puppen ein
 // Viertel) und für jeden besiegten Gegner.
 // Wunsch 09.12.: jeder Held fest 100 Leben + 50 Schild wie die Strohmänner, Stufen geben vorerst keine Leben. Der Schild fängt
-// zuerst ab und lädt nach schildPause s ohne Treffer wieder auf, das Leben nicht (lebenNach 0; vorher 9 je s nach 4 s).
-export const HELD = { leben: 100, schild: 50, schildPause: 4, schildRate: 22, lebenNach: 0, lebenJeStufe: 0 };
+// zuerst ab und lädt nach schildPause s ohne Treffer langsam wieder auf (4 je s, leer bis voll gut 12 s), das Leben nicht (lebenNach 0).
+export const HELD = { leben: 100, schild: 50, schildPause: 6, schildRate: 4, lebenNach: 0, lebenJeStufe: 0 };
 export class Zustand {
   constructor() {
     this.max = HELD.leben;

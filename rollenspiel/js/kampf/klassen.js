@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.46';
-import { KLASSEN } from './klassen_daten.js?v=n0.46';
-import * as toene from './toene_datei.js?v=n0.46';
-import { WELLE } from './klingenbild.js?v=n0.46';
+import { BLUT } from './formen.js?v=n0.47';
+import { KLASSEN } from './klassen_daten.js?v=n0.47';
+import * as toene from './toene_datei.js?v=n0.47';
+import { WELLE } from './klingenbild.js?v=n0.47';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -27,21 +27,16 @@ export const HALTEN_KLASSE = {
   // Voll: Kopf 160 (wirft auch 100 Leben + 50 Schild in einem Treffer um), Körper je Element unter 150, dazu die eigene Wirkung.
   ladeschuss: {
     titel: 'Ladeschuss', laden: 1.2, koerper: [49, 105], kopf: [90, 160],
-    element: {
-      feuer: { koerper: 100, brand: 3 },    // brennt 3 s nach (Brand-Ticks aus dem Element-Blatt, etwa 12)
-      blitz: { koerper: 95, ladung: 2 },    // zwei Ladungen: mit einer dritten Überladung (Betäubung, springt weiter)
-      gift: { koerper: 82, stapel: 2 },     // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
-      wasser: { koerper: 95, schub: 3 },    // durchnässt (langsamer) und 3 m zurückgestoßen
-      erde: { koerper: 95 },                // erschüttert (+25 % Schaden für 6 s)
+    element: {   // kopf: voller Kopftreffer je Element (Rückmeldung 09.12.: Gift-Kopf 160 plus Stapel war zu viel)
+      feuer: { koerper: 100, kopf: 155, brand: 3 },   // brennt 3 s nach (Brand-Ticks aus dem Element-Blatt, etwa 12)
+      blitz: { koerper: 95, kopf: 150, ladung: 2 },   // zwei Ladungen: mit einer dritten Überladung (Betäubung, springt weiter)
+      gift: { koerper: 82, kopf: 135, stapel: 2 },    // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
+      wasser: { koerper: 95, kopf: 150, schub: 3 },   // durchnässt (langsamer) und 3 m zurückgestoßen
+      erde: { koerper: 95, kopf: 150 },               // erschüttert (+25 % Schaden für 6 s)
     },
   },
 };
 export const LINKS = {
-  heiler: {
-    tippen: { titel: 'Lichtsplitter', schaden: 9, heil: 3, abkling: 0.42 },
-    halten: { titel: 'Heilstrahl', dauer: 2, takt: 0.35, schaden: 4, heil: 2.5, weite: 18 },
-    hinweis: 'Linke Maus: Lichtsplitter, heilt dich ein wenig · halten: Heilstrahl, jeder Treffer heilt',
-  },
   hexer: {
     tippen: { titel: 'Blutnadeln', n: 4, schaden: 3, heil: 0.8, abkling: 0.5 },
     halten: { titel: 'Fluchkugel', laden: 1.2, takt: 0.3, kosten: 2, r: 2.4, schaden: [8, 22], fluch: 3 },
@@ -51,8 +46,7 @@ export const LINKS = {
 const HINWEIS_NAH = {
   schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Hammer hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
-  anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Rundschlag, danach ein Befehl' },
-  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 160' },
+  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 135 bis 155 je Element' },
 };
 
 // KLASSEN (reine Daten) liegen in klassen_daten.js, damit auch das Hauptmenü sie ohne Grafik-Module lesen kann
@@ -792,6 +786,8 @@ export class Faehigkeiten {
     let mu = ww.anschlag(w);
     const sammeln = { folgen: () => (mu ? mu.getWorldPosition(V()) : this.hand()), weg: false };
     this.zb.elementSammeln(sammeln, L.laden, 1.0);
+    // kein Ladebalken: man sieht das Element an der Mündung und hört das Aufladen (Bass-Ladeton, bei vorzeitigem Loslassen ausgeblendet)
+    const tonG = this.zb.ton('aufladen', { dauer: L.laden + 0.15, gain: 0.42 }, ww.steuerung.fuss);
     n.schritt = n2 => {
       mu = ww.anschlag(w); ww.steuerung.mod.tempo = 0.45;
       const l = Math.min(1, n2.t / L.laden);
@@ -801,14 +797,15 @@ export class Faehigkeiten {
       }
       if (this.e?.taste('Maus0')) return;
       sammeln.weg = true; n2.dauer = 0;
+      if (tonG && l < 1) { try { tonG.gain.setTargetAtTime(0, tonG.context.currentTime, 0.06); } catch (e) { /* schon aus */ } }
       ww.schiessen(w, mu, this.ladeWerte(l));
     };
   }
   // Schaden und Wirkung nach Ladung l (0…1); Element-Geschoss, Umwerfen und Wirkung nur voll geladen
   ladeWerte(l) {
-    const L = HALTEN_KLASSE.ladeschuss, E = L.element[this.w.E.art] || {}, voll = l >= 1, k1 = E.koerper ?? L.koerper[1];
+    const L = HALTEN_KLASSE.ladeschuss, E = L.element[this.w.E.art] || {}, voll = l >= 1, k1 = E.koerper ?? L.koerper[1], h1 = E.kopf ?? L.kopf[1];
     return {
-      schaden: L.koerper[0] + (k1 - L.koerper[0]) * l, kopf: L.kopf[0] + (L.kopf[1] - L.kopf[0]) * l,
+      schaden: L.koerper[0] + (k1 - L.koerper[0]) * l, kopf: L.kopf[0] + (h1 - L.kopf[0]) * l,
       um: voll, element: voll, stapel: voll ? E.stapel ?? null : null, wirkung: voll ? (t, r) => this.ladeWirkung(t, r, E) : null,
     };
   }

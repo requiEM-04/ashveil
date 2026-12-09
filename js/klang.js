@@ -1,7 +1,7 @@
 // Effekt-Töne: Hiebe, Schüsse, Einschläge, Stürze, Würfel. Alles wird im Browser erzeugt (Rauschen und Schwingungen),
 // es gibt keine Tondateien und keine Musik. Lautstärke und Aus-Schalter: Einstellungen › Klang.
 // Der Browser gibt Töne erst nach dem ersten Klick oder Tastendruck frei; bis dahin bleibt es still.
-let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, weich = null;
+let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null;
 
 function aufbauen() {
   if (ac) return ac;
@@ -9,11 +9,11 @@ function aufbauen() {
   if (!AC) return null;
   try { ac = new AC(); } catch { return null; }
   // Begrenzer am Ende: viele Töne auf einmal (Explosion, mehrere Würfel) übersteuern nicht.
-  // Kräftig (neues Spiel, stark): danach Nachverstärkung und weiches Sättigen statt hartem Übersteuern, damit es auch
-  // auf kleinen Boxen laut ankommt (gemessen etwa +12 dB gegenüber „Normal“ vorher).
-  komp = ac.createDynamicsCompressor(); nach = ac.createGain(); weich = ac.createWaveShaper();
+  // Kräftig (neues Spiel, stark): danach Nachverstärkung und ein zweiter, schneller Begrenzer, damit es auch auf kleinen
+  // Boxen laut ankommt. Früher weiches tanh-Sättigen: klang verzerrt („mikrowellenartig“, Rückmeldung 09.12.), jetzt sauber.
+  komp = ac.createDynamicsCompressor(); nach = ac.createGain(); grenze = ac.createDynamicsCompressor(); ende = ac.createGain();
   haupt = ac.createGain(); haupt.gain.value = pegel();
-  haupt.connect(komp); komp.connect(nach); nach.connect(weich); weich.connect(ac.destination);
+  haupt.connect(komp); komp.connect(nach); grenze.connect(ende); ende.connect(ac.destination);
   kette();
   const n = Math.floor(ac.sampleRate * 1.2), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
@@ -29,11 +29,13 @@ export function weichKurve(h = 1.5, n = 2048) {
 }
 function kette() {
   if (!komp) return;
-  const [th, kn, ra] = stark ? [-20, 8, 5] : [-16, 10, 6];
-  komp.threshold.value = th; komp.knee.value = kn; komp.ratio.value = ra; komp.attack.value = 0.002; komp.release.value = 0.2;
-  nach.gain.value = stark ? 1.6 : 1;
-  weich.curve = stark ? weichKurve() : null;
-  if (stark) weich.oversample = '2x';
+  const [th, kn, ra, at, re] = stark ? [-18, 12, 3, 0.008, 0.25] : [-16, 10, 6, 0.002, 0.2];
+  komp.threshold.value = th; komp.knee.value = kn; komp.ratio.value = ra; komp.attack.value = at; komp.release.value = re;
+  nach.gain.value = stark ? 2.4 : 1;
+  // Begrenzer nur im kräftigen Modus, das alte Spiel geht wie vorher direkt hinaus
+  grenze.threshold.value = -4; grenze.knee.value = 2; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.1;
+  nach.disconnect(); nach.connect(stark ? grenze : ende);
+  ende.gain.value = stark ? 0.9 : 1;
 }
 // Musikboxen (Bluetooth, USB) schlafen bei völliger Stille ein und verschlucken danach den Anfang der nächsten Töne;
 // auch der Browser legt einen stillen Ausgang schlafen. Ein unhörbar leises Rauschen (etwa −85 dB) hält beide wach.

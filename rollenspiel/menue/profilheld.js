@@ -38,12 +38,8 @@ export const PROFIL_POSEN = {
   'schurke:pistole': { clip: [PI, 'Pistole_Nachladen'], bild: 1.0, voll: false },          // Pistole nah am Gesicht
   'schuetze:muskete': { clip: [FK, 'Muskete_Zielen'], bild: 1.0, voll: false },            // im Anschlag
   'schuetze:pistole': { clip: [PI, 'Pistole_Zielen'], bild: 1.0, voll: false },
-  'heiler:buch': { clip: [ZB, 'Zauber_Feuerball_Start'], bild: 0.5, voll: true },          // Blick nach oben, Hände tief
-  'heiler:hammer': { clip: [NK, 'Hammer_Hieb3'], bild: 0.3, voll: true },                  // Hammer schräg vor der Brust
   'magier:buch': { clip: [ZB, 'Zauber_Feuerball_Halten'], bild: null, voll: false },       // Hand hoch, hält den Zauber
   'hexer:buch': { clip: [ZB, 'Zauber_Ulti_Halten'], bild: null, voll: true },              // Hand vorgestreckt, krallt
-  'anfuehrer:schwert': { clip: [KOERPER, 'Schwerthieb'], bild: 0.3, voll: true },          // Klinge aufrecht erhoben
-  'anfuehrer:pistole': { clip: [PI, 'Pistole_Bereit'], bild: null, voll: false },          // ruhig, Pistole gesenkt
   schwert: { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },
   hammer: { clip: [NK, 'Hammer_Garde'], bild: null, voll: true },
   pistole: { clip: [PI, 'Pistole_Bereit'], bild: null, voll: false },

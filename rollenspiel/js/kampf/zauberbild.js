@@ -10,24 +10,24 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.46';
-import { RUHE } from '../ruhe.js?v=n0.46';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.46';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.46';
-import { Faeden } from './faden.js?v=n0.46';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.46';
-import { VERKOHLEN } from './verkohlen.js?v=n0.46';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.46';
-import { NAHKAMPF } from './nahkampf.js?v=n0.46';
-import { FORMEN } from './formen.js?v=n0.46';
-import { GIFT } from './gift.js?v=n0.46';
-import { WASSERBILD } from './wasserbild.js?v=n0.46';
-import { ERDBILD } from './erdbild.js?v=n0.46';
-import { KLINGENBILD } from './klingenbild.js?v=n0.46';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.46';
-import { ELEMENTE } from './elemente.js?v=n0.46';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.46';
-import * as toeneDatei from './toene_datei.js?v=n0.46';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.47';
+import { RUHE } from '../ruhe.js?v=n0.47';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.47';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.47';
+import { Faeden } from './faden.js?v=n0.47';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.47';
+import { VERKOHLEN } from './verkohlen.js?v=n0.47';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.47';
+import { NAHKAMPF } from './nahkampf.js?v=n0.47';
+import { FORMEN } from './formen.js?v=n0.47';
+import { GIFT } from './gift.js?v=n0.47';
+import { WASSERBILD } from './wasserbild.js?v=n0.47';
+import { ERDBILD } from './erdbild.js?v=n0.47';
+import { KLINGENBILD } from './klingenbild.js?v=n0.47';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.47';
+import { ELEMENTE } from './elemente.js?v=n0.47';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.47';
+import * as toeneDatei from './toene_datei.js?v=n0.47';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -415,7 +415,7 @@ export class Zauberbild {
     const L = this.licht(STIL.licht, steinArt ? 4 : saugen ? 9 : 6);
     let ende = -1;
     const stein = steinArt ? this.glutB.setzen({ p: v3(0, -40, 0), groesse: 0.01, glut: 0, halt: true, leben: 99, w: v3(1.2, 2.2, 0.7) }) : null;
-    if (saugen) this.ton('laden', { dauer: wachsen, gain: 0.28 }, q);
+    if (saugen) this.ton('laden', { dauer: wachsen, gain: 0.09, ruhig: true }, q);
     if (feuer) this.ton('feuer', { dauer: Math.min(dauer, 2), gain: 0.05, knister: 0.05 }, q);
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());
@@ -827,7 +827,7 @@ export class Zauberbild {
     k.U.tempo.value = 3.2; k.U.kraft.value = 2.2; kern.U.kraft.value = 3.2; kern.U.tempo.value = 4;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
     const L = this.licht(STIL.licht, 8);
-    this.ton('laden', { dauer: wachsen, gain: 0.3 }, q);
+    this.ton('laden', { dauer: wachsen, gain: 0.09, ruhig: true }, q);
     let flug = false, rad = 0.05, schnell = 0;
     this.lauf((e, dt) => {
       if (h.weg || e.t > 12) { this.gib(k); this.gib(kern); L.aus(); this.hitze(0, q, 0, 0); h.u = 1; return false; }
@@ -871,7 +871,7 @@ export class Zauberbild {
   // Blitzsprung laden: Bögen über den Helden (folgen: Brust), Held-Zeit
   sprungLaden({ folgen = null } = {}, dauer = 0.45) {
     if (!folgen) return;
-    this.ton('laden', { dauer, gain: 0.25 });
+    this.ton('laden', { dauer, gain: 0.08, ruhig: true });
     this.lauf(e => { if (e.t > dauer) return false; if (zuf() < 0.7 * e.t / dauer) { const m = folgen(); this._bogen(koerperPunkt(m), koerperPunkt(m), { held: true, leben: 0.1 }); } });
   }
   // Blitzsprung: der Held fährt als Blitz von a nach b (Brusthöhe), spuren = Bodenpunkte für kleine Figuren
