@@ -10,22 +10,22 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.36';
-import { RUHE } from '../ruhe.js?v=n0.36';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.36';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.36';
-import { Faeden } from './faden.js?v=n0.36';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.36';
-import { VERKOHLEN } from './verkohlen.js?v=n0.36';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.36';
-import { NAHKAMPF } from './nahkampf.js?v=n0.36';
-import { FORMEN } from './formen.js?v=n0.36';
-import { GIFT } from './gift.js?v=n0.36';
-import { WASSERBILD } from './wasserbild.js?v=n0.36';
-import { ERDBILD } from './erdbild.js?v=n0.36';
-import { ELEMENTE } from './elemente.js?v=n0.36';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.36';
-import * as toeneDatei from './toene_datei.js?v=n0.36';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.37';
+import { RUHE } from '../ruhe.js?v=n0.37';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.37';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.37';
+import { Faeden } from './faden.js?v=n0.37';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.37';
+import { VERKOHLEN } from './verkohlen.js?v=n0.37';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.37';
+import { NAHKAMPF } from './nahkampf.js?v=n0.37';
+import { FORMEN } from './formen.js?v=n0.37';
+import { GIFT } from './gift.js?v=n0.37';
+import { WASSERBILD } from './wasserbild.js?v=n0.37';
+import { ERDBILD } from './erdbild.js?v=n0.37';
+import { ELEMENTE } from './elemente.js?v=n0.37';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.37';
+import * as toeneDatei from './toene_datei.js?v=n0.37';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

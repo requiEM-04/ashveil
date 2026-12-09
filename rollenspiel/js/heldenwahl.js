@@ -1,16 +1,11 @@
 // Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (gewürfelt, bleibt).
 // Eigenes Menü im Stil des Hauptmenüs. Gespeichert in localStorage ashveil.held = { klasse, waffe, element }.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.36';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.36';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.37';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.37';
+import { WAFFEN_TEXT } from './kampf/klassen_daten.js?v=n0.37';
+export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
-const WAFFEN_TEXT = {
-  schwert: { titel: 'Schwert', text: 'Drei Hiebe, halten: Schlag von oben', zeichen: '<path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/>' },
-  hammer: { titel: 'Hammer', text: 'Schwere Schläge, halten: Wuchtschlag', zeichen: '<path d="M16 12v17"/><path d="M7 5h18v8H7z"/>' },
-  pistole: { titel: 'Pistole', text: 'Schnell, kurz, lädt rasch nach', zeichen: '<path d="M4 11h20v5H12l-2 9H6l2-9H4z"/><path d="M24 12h3"/>' },
-  muskete: { titel: 'Muskete', text: 'Weit und hart, langes Nachladen', zeichen: '<path d="M2 15h22l5-2v4H14l-3 6H7l2-6H2z"/>' },
-  buch: { titel: 'Zauberbuch', text: 'Zauber des Elements', zeichen: '<path d="M16 9c-3-2.2-7-2.6-11-1.6v16c4-1 8-.6 11 1.6 3-2.2 7-2.6 11-1.6v-16c-4-1-8-.6-11 1.6zM16 9v16"/>' },
-};
 export const ELEMENT_ZEICHEN = {
   schwarzfeuer: '<path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/>',
   dunkelblitz: '<path d="M19 3L8 18h7l-3 11 12-16h-7z"/>',

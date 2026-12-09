@@ -3,18 +3,18 @@
 const P = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tageszeit';
-// Profil (Name für das Spiel zu zweit): nur hier im Hauptmenü änderbar. Gleicher Speicher wie netz/konto.js.
-const ICH = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '') + 'ich';
+// Profil (Name für das Spiel zu zweit): nur hier im Hauptmenü änderbar (Tafel „Profil“). Gleicher Speicher wie netz/konto.js.
+const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : ''), ICH = VOR + 'ich';
 const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().length <= 16 && /^[A-Za-zÄÖÜäöüß0-9 _.-]+$/.test(n.trim());
 // Tageszeit wie im Spiel (tageszeit.js): { stand: 'tag' | 'nacht', lauf: true | false }
 const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
-const spiel = () => import('./start.js?v=n0.36');
+const spiel = () => import('./start.js?v=n0.37');
 // Töne: gleiche Wahl wie in der Pause (ton_einstellung.js)
-const tonModul = () => import('./ton_einstellung.js?v=n0.36');
+const tonModul = () => import('./ton_einstellung.js?v=n0.37');
 // Blitze und Wackeln: gleiche Wahl wie in der Pause (ruhe.js)
-const ruheModul = () => import('./ruhe.js?v=n0.36');
+const ruheModul = () => import('./ruhe.js?v=n0.37');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -37,7 +37,7 @@ async function menue() {
   hm.hidden = false;
   const zumSpiel = () => { hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.36'); }
+  try { M = await import('../menue/menue.js?v=n0.37'); }
   catch (e) { console.error(e); zumSpiel(); return; }
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
@@ -60,8 +60,31 @@ async function menue() {
   });
   addEventListener('pageshow', e => { if (e.persisted) document.body.style.opacity = ''; });
 
-  // Einstellungen: Grafikstufe, Tageszeit und Töne (gelten im Spiel) und Bewegung (Ruhig)
-  const tafel = $('#hauptmenue .einstellungen');
+  // ---------- Tafeln (Einstellungen, Profil, Raum, Beitreten): stehen an der Stelle des Menüs, immer nur eine offen ----------
+  const tafeln = [...document.querySelectorAll('#hauptmenue [data-tafel]')];
+  const tafelVon = n => tafeln.find(t => t.dataset.tafel === n);
+  let offen = null;
+  // Passt die Tafel nicht unter das Logo (kleines Fenster, viele Zeilen), rückt sie so weit nach oben, dass „Zurück“ sichtbar bleibt
+  const einpassen = t => {
+    t.style.marginTop = '';
+    const r = t.getBoundingClientRect(), ueber = r.bottom - (innerHeight - 12);
+    if (ueber > 0) t.style.marginTop = -Math.max(0, Math.min(ueber, r.top - 12)) + 'px';
+  };
+  addEventListener('resize', () => { if (offen) einpassen(offen); });
+  const tafelZeigen = (n, fokus = true) => {
+    offen = n ? tafelVon(n) : null;
+    for (const t of tafeln) t.hidden = t !== offen;
+    document.body.classList.toggle('einstellungen-offen', !!offen);
+    if (!offen) return;
+    einpassen(offen);
+    if (fokus) offen.querySelector('[data-code-feld], button.an, .wahl button, .zurueck')?.focus();
+  };
+  // Zurück und Esc schließen; im Raum heißt das: Raum verlassen
+  for (const t of tafeln) t.querySelector('.zurueck')?.addEventListener('click', () => { if (t.dataset.tafel === 'raum') raumVerlassen(); tafelZeigen(null); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && offen) { if (offen.dataset.tafel === 'raum') raumVerlassen(); tafelZeigen(null); } });
+
+  // ---------- Einstellungen: Grafikstufe, Tageszeit und Töne (gelten im Spiel) und Bewegung (Ruhig) ----------
+  const tafel = tafelVon('einstellungen');
   const zeigen = () => {
     const g = lies(GRAFIK) || 'mittel', r = M.ruhigIst() ? 'an' : 'aus';
     for (const b of tafel.querySelectorAll('[data-wahl="grafik"] button')) b.classList.toggle('an', b.dataset.wert === g);
@@ -72,32 +95,7 @@ async function menue() {
     tonModul().then(t => { const w = t.tonLesen(); for (const b of tafel.querySelectorAll('[data-wahl="ton"] button')) b.classList.toggle('an', b.dataset.wert === w); }).catch(() => {});
     ruheModul().then(r => { for (const art of ['blitze', 'wackeln']) { const w = r.ruheLesen(art); for (const b of tafel.querySelectorAll(`[data-wahl="${art}"] button`)) b.classList.toggle('an', b.dataset.wert === w); } }).catch(() => {});
   };
-  // Name: beim Verlassen des Feldes oder mit Enter merken (die Nummer des Gasts bleibt)
-  const nameFeld = tafel.querySelector('.name');
-  const ich = () => { try { return JSON.parse(lies(ICH)) || {}; } catch (e) { return {}; } };
-  nameFeld.value = ich().name || '';
-  const nameMerken = () => {
-    const n = nameFeld.value.trim(), alt = ich();
-    nameFeld.classList.remove('falsch', 'gemerkt');
-    if (n === (alt.name || '')) return;
-    if (!nameOk(n)) { nameFeld.classList.add('falsch'); nameFeld.title = '2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -'; return; }
-    nameFeld.title = '';
-    schreib(ICH, JSON.stringify({ ...alt, id: alt.id || crypto.randomUUID(), name: n }));
-    nameFeld.classList.add('gemerkt');
-  };
-  nameFeld.addEventListener('change', nameMerken);
-  nameFeld.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameFeld.blur(); if (e.key === 'Escape') { nameFeld.value = ich().name || ''; nameFeld.blur(); } });
-  // Passt die Tafel nicht unter das Logo (kleines Fenster, viele Zeilen), rückt sie so weit nach oben, dass „Zurück“ sichtbar bleibt
-  const einpassen = () => {
-    tafel.style.marginTop = '';
-    const r = tafel.getBoundingClientRect(), ueber = r.bottom - (innerHeight - 12);
-    if (ueber > 0) tafel.style.marginTop = -Math.max(0, Math.min(ueber, r.top - 12)) + 'px';
-  };
-  addEventListener('resize', () => { if (!tafel.hidden) einpassen(); });
-  const offen = an => { tafel.hidden = !an; document.body.classList.toggle('einstellungen-offen', an); if (an) { zeigen(); einpassen(); tafel.querySelector('button.an, button')?.focus(); } };
-  $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => offen(true));
-  tafel.querySelector('.zurueck').addEventListener('click', () => offen(false));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !tafel.hidden) offen(false); });
+  $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => { zeigen(); tafelZeigen('einstellungen'); });
   tafel.addEventListener('click', e => {
     const b = e.target.closest('.wahl button'); if (!b) return;
     const art = b.parentElement.dataset.wahl;
@@ -109,6 +107,139 @@ async function menue() {
     else { schreib(RUHIG, b.dataset.wert); M.ruhigSetzen(b.dataset.wert === 'an'); }
     zeigen();
   });
+
+  // ---------- Profil: Name (für das Spiel zu zweit), Freundescode, der aktuelle Held ----------
+  const profil = tafelVon('profil');
+  const ich = () => { try { return JSON.parse(lies(ICH)) || {}; } catch (e) { return {}; } };
+  // Gleiche Nummer wie netz/konto.js: fehlt sie, jetzt anlegen (der Freundescode hängt daran)
+  const ichMitId = () => { const i = ich(); if (!i.id) { i.id = crypto.randomUUID(); i.name = i.name || ''; schreib(ICH, JSON.stringify(i)); } return i; };
+  const nameFeld = profil.querySelector('.name');
+  const nameMerken = () => {
+    const n = nameFeld.value.trim(), alt = ichMitId();
+    nameFeld.classList.remove('falsch', 'gemerkt');
+    if (n === (alt.name || '')) return;
+    if (!nameOk(n)) { nameFeld.classList.add('falsch'); nameFeld.title = '2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -'; return; }
+    nameFeld.title = '';
+    schreib(ICH, JSON.stringify({ ...alt, name: n }));
+    nameFeld.classList.add('gemerkt');
+    wr?.profilNeu({ name: n });
+  };
+  nameFeld.addEventListener('change', nameMerken);
+  nameFeld.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameFeld.blur(); if (e.key === 'Escape') { nameFeld.value = ich().name || ''; nameFeld.blur(); } });
+  // Der Held: Klasse, Waffe, Element aus der Heldenerschaffung; Bild aus der Raum-Tafel im Spiel, sonst Umriss als Platzhalter
+  async function heldDaten() {
+    try {
+      const [{ KLASSEN, WAFFEN_TEXT }, { ELEMENTE }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.37'), import('./kampf/elemente.js?v=n0.37')]);
+      const h = JSON.parse(lies('ashveil.held') || 'null'), K = KLASSEN[h?.klasse];   // wie heldenwahl.heldLesen
+      if (!K || K.test) return null;
+      return { klasse: h.klasse, titel: K.titel, farbe: K.farbe, zeichen: K.zeichen, waffe: WAFFEN_TEXT[h.waffe]?.titel || h.waffe, element: ELEMENTE[h.element]?.name || h.element };
+    } catch (e) { console.warn('Profil: Held nicht lesbar', e); return null; }
+  }
+  async function profilZeigen() {
+    const i = ichMitId();
+    nameFeld.value = i.name || ''; nameFeld.classList.remove('falsch', 'gemerkt');
+    import('./netz/konto.js?v=n0.37').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
+    const bildEl = profil.querySelector('.held-bild img');
+    let bild = null; try { bild = JSON.parse(lies(VOR + 'profilbild')); } catch (e) { /* keins */ }
+    bildEl.hidden = !bild; if (bild) bildEl.src = bild;
+    profil.querySelector('.held-bild').classList.toggle('mit-bild', !!bild);
+    const h = await heldDaten();
+    const karte = profil.querySelector('.held-karte');
+    karte.style.setProperty('--k', h?.farbe || '#8e9b6c');
+    profil.querySelector('.held-bild .zeichen').innerHTML = h?.zeichen || '';
+    profil.querySelector('[data-held-titel]').textContent = h ? h.titel : 'Noch kein Held';
+    profil.querySelector('[data-held-mehr]').textContent = h ? `${h.waffe} · ${h.element}` : 'Er entsteht beim ersten Feldzug.';
+    if (offen === profil) einpassen(profil);
+  }
+  $('#hauptmenue .punkt[data-profil]').addEventListener('click', () => { tafelZeigen('profil'); profilZeigen(); });
+
+  // ---------- Raum: erzeugen (vierstelliger Code) oder beitreten, wer da ist, gemeinsam starten ----------
+  const raumTafel = tafelVon('raum'), beiTafel = tafelVon('beitreten');
+  const codeFeld = beiTafel.querySelector('[data-code-feld]'), beiKnopf = beiTafel.querySelector('[data-beitreten]'), meldung = beiTafel.querySelector('[data-raum-meldung]');
+  const losKnopf = raumTafel.querySelector('[data-raum-los]');
+  let wr = null, gestartet = false;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Profil im Raum: Name sofort, der Held kommt nach (seine Daten brauchen die Spielmodule)
+  async function raumProfil() {
+    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.37');
+    return { id: i.id, name: i.name || 'Gast ' + codeVon(i.id).slice(0, 3), klasse: null, held: '' };
+  }
+  const heldNachreichen = w => heldDaten().then(h => { if (h && wr === w) w.profilNeu({ klasse: h.klasse, held: `${h.titel} · ${h.element}` }); });
+  function raumAnzeigen() {
+    const code = wr?.code || '';
+    raumTafel.querySelectorAll('[data-raum-code] span').forEach((s, k) => { s.textContent = code[k] || '·'; });
+    const liste = wr?.dabei || [], ersteller = wr?.binErsteller;
+    const zeilen = liste.map(p => `<li class="${p.id === wr.profil.id ? 'ich' : ''}"><i class="raute"></i><b>${esc(p.name)}</b><small>${esc([p.ersteller ? 'Ersteller' : '', p.held].filter(Boolean).join(' · ') || 'Mitspieler')}</small></li>`);
+    if (code && liste.length < 2) zeilen.push('<li class="leer"><i class="raute"></i><b>Wartet auf Mitspieler …</b></li>');
+    raumTafel.querySelector('[data-raum-liste]').innerHTML = zeilen.join('');
+    const mit = wr?.mitspieler.length || 0;
+    raumTafel.querySelector('[data-raum-hinweis]').textContent = !code ? 'Raum wird geöffnet …'
+      : ersteller ? (mit ? 'Alle da. Ihr könnt gemeinsam starten.' : 'Nenne deinem Mitspieler den Code. Er wählt „Raum beitreten“.')
+      : 'Du bist in der Gruppe. ' + (wr.ersteller?.name || 'Der Ersteller') + ' startet den Feldzug.';
+    losKnopf.hidden = !ersteller;
+    losKnopf.disabled = !mit;
+    if (offen === raumTafel) einpassen(raumTafel);
+  }
+  // Start: Warteraum verlassen, das Spiel betritt den Raum wie über einen Einladelink (gleicher Code), mit dem Aufbruch des Menüs
+  function raumStart() {
+    if (!wr?.code || gestartet) return;
+    gestartet = true;
+    const q = new URLSearchParams(location.search);
+    q.set('raum', wr.code); q.set('gruppe', wr.binErsteller ? 'ersteller' : 'gast');
+    history.replaceState(null, '', location.pathname + '?' + q + location.hash);
+    wr.verlassen(); wr = null;
+    tafelZeigen(null);
+    $('#hauptmenue .punkt[data-spiel]').click();
+  }
+  function raumVerlassen() { wr?.verlassen(); wr = null; }
+  async function warteraum() {
+    const { Warteraum } = await import('./netz/warteraum.js?v=n0.37');
+    raumVerlassen();
+    wr = new Warteraum(await raumProfil(), {
+      beiAenderung: raumAnzeigen,
+      beiStart: raumStart,
+      beiEnde: grund => { raumVerlassen(); suche++; codeFeld.value = ''; beiKnopf.disabled = true; meldung.textContent = grund === 'voll' ? 'Der Raum ist schon voll.' : 'Der Ersteller hat den Raum geschlossen.'; tafelZeigen('beitreten'); },
+    });
+    return wr;
+  }
+  // Module schon beim Überfahren holen, dann geht Erzeugen und Beitreten ohne Wartezeit
+  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.37').catch(() => {}); import('./netz/konto.js?v=n0.37').catch(() => {}); };
+  for (const k of document.querySelectorAll('#hauptmenue .paar .punkt')) { k.addEventListener('pointerenter', raumVorladen, { once: true }); k.addEventListener('focus', raumVorladen, { once: true }); }
+  $('#hauptmenue .punkt[data-raum-neu]').addEventListener('click', async () => {
+    tafelZeigen('raum'); raumVerlassen(); raumAnzeigen();
+    const w = await warteraum();
+    await w.erzeugen();
+    if (wr === w) { raumAnzeigen(); heldNachreichen(w); }
+  });
+  losKnopf.addEventListener('click', () => { if (wr?.starten()) setTimeout(raumStart, 250); });
+  $('#hauptmenue .punkt[data-raum-bei]').addEventListener('click', () => { suche++; raumVerlassen(); codeFeld.value = ''; beiKnopf.disabled = true; meldung.textContent = ''; tafelZeigen('beitreten'); });
+  const codeAus = t => String(t || '').replace(/\D/g, '').slice(0, 4);
+  // Jede Suche hat eine Nummer: ändert sich der Code währenddessen, bricht die alte ab
+  let suche = 0;
+  async function beitreten() {
+    const code = codeAus(codeFeld.value);
+    if (code.length !== 4) return;
+    const nr = ++suche;
+    beiKnopf.disabled = true; meldung.classList.remove('fehler'); meldung.textContent = 'Suche Raum ' + code + ' …';
+    const w = await warteraum();
+    if (nr !== suche) { w.verlassen(); return; }
+    const e = await w.beitreten(code);
+    if (nr !== suche || wr !== w) { w.verlassen(); return; }
+    beiKnopf.disabled = false;
+    if (e === 'ok') { meldung.textContent = ''; tafelZeigen('raum', false); raumAnzeigen(); heldNachreichen(w); return; }
+    raumVerlassen();
+    meldung.classList.add('fehler');
+    meldung.textContent = e === 'voll' ? 'Der Raum ist schon voll.' : 'Unter ' + code + ' wartet gerade niemand. Stimmt der Code?';
+  }
+  codeFeld.addEventListener('input', () => {
+    const c = codeAus(codeFeld.value); if (codeFeld.value !== c) codeFeld.value = c;
+    suche++; raumVerlassen();
+    beiKnopf.disabled = c.length !== 4; meldung.textContent = '';
+    if (c.length === 4) beitreten();
+  });
+  codeFeld.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') beitreten(); if (e.key === 'Escape') { tafelZeigen(null); } });
+  beiKnopf.addEventListener('click', beitreten);
+  addEventListener('pagehide', raumVerlassen);
 
   await M.menueStarten({ los: () => { M.menueBeenden(); zumSpiel(); } });
   setTimeout(vorausLaden, 4000);
