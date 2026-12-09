@@ -3,29 +3,30 @@
 // viel Ruß, schwarzer Rauch, der nur von unten angeglüht wird. Dunkle Blitze: violette Blitze, die sofort treffen und
 // springen, Lichtenberg-Figuren am Boden, Bögen über den Körper statt Plasma-Puff. Pesthauch: schweres Gas, Tropfen, Stapel
 // (gift.js). Schwarzwasser: Wasser-Körper (wasserbild.js). Grabeserde: Fels, Risse, Krumen (erdbild.js). Farben nie fest: alles aus dem Blatt.
-// Bausteine: Volumen-Feuer (feuer.js), Funken, Ballen, Brandflecken mit Glutrissen, Blitze, Trümmer, Klingen-Schweif
+// Bausteine: Volumen-Feuer (feuer.js), Funken, Ballen, Brandflecken mit Glutrissen, Blitze, Trümmer, Klingen-Schweif, große Hiebe (klingenbild.js)
 // (teilchen.js), Blitzfiguren (blitzfiguren.js), Töne selbst erzeugt (toene.js).
 // Treffer, Schaden und Flug bleiben in waffen.js; hier nur Bild und Ton, je Bild weitergerechnet.
 // Jede öffentliche Methode nimmt nur Lagen, Zahlen und folgen-Funktionen: so spielt der Mitspieler sie genauso ab.
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.39';
-import { RUHE } from '../ruhe.js?v=n0.39';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.39';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.39';
-import { Faeden } from './faden.js?v=n0.39';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.39';
-import { VERKOHLEN } from './verkohlen.js?v=n0.39';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.39';
-import { NAHKAMPF } from './nahkampf.js?v=n0.39';
-import { FORMEN } from './formen.js?v=n0.39';
-import { GIFT } from './gift.js?v=n0.39';
-import { WASSERBILD } from './wasserbild.js?v=n0.39';
-import { ERDBILD } from './erdbild.js?v=n0.39';
-import { ELEMENTE } from './elemente.js?v=n0.39';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.39';
-import * as toeneDatei from './toene_datei.js?v=n0.39';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.40';
+import { RUHE } from '../ruhe.js?v=n0.40';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.40';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.40';
+import { Faeden } from './faden.js?v=n0.40';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.40';
+import { VERKOHLEN } from './verkohlen.js?v=n0.40';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.40';
+import { NAHKAMPF } from './nahkampf.js?v=n0.40';
+import { FORMEN } from './formen.js?v=n0.40';
+import { GIFT } from './gift.js?v=n0.40';
+import { WASSERBILD } from './wasserbild.js?v=n0.40';
+import { ERDBILD } from './erdbild.js?v=n0.40';
+import { KLINGENBILD } from './klingenbild.js?v=n0.40';
+import { ELEMENTE } from './elemente.js?v=n0.40';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.40';
+import * as toeneDatei from './toene_datei.js?v=n0.40';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -121,6 +122,7 @@ export class Zauberbild {
     spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
     this.schweifR = new Schweif(szene, 'rauch', { leben: 0.75, farbe: STIL.E.schweif });
+    this._klingenPools(szene);  // große Krieger-Hiebe: Rauch-Sicheln aus dem gleichen Stoff (klingenbild.js)
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
     this.lichter = Array.from({ length: Q.lichter }, () => { const l = new T.PointLight(STIL.licht, 0, 12, 1.6); l.userData.halter = null; szene.add(l); return l; });
     this.lichtNr = 0;
@@ -158,6 +160,7 @@ export class Zauberbild {
     this.nachbild?.akzent?.(E.einfrieren.akzent, E.einfrieren.weite);
     this._wasserElement?.(E);
     this._erdElement?.(E);
+    this._klingenElement?.(E);
   }
   get element() { return STIL.E; }
 
@@ -172,6 +175,7 @@ export class Zauberbild {
     this._giftLeeren();
     this._wasserLeeren();
     this._erdLeeren();
+    this._klingenLeeren();
     this.bild(0.02);
   }
 
@@ -361,6 +365,7 @@ export class Zauberbild {
       bild(dt) {
         const ok = this.an && this.w && this.s;
         S.probe(zb.uhr, ok ? this.w : v3(), ok ? this.s : v3(), ok && dt > 0);
+        zb._schweifGlut(ok ? this.w : null, ok ? this.s : null, dt);   // schneller Schwung sprüht etwas Glut (klingenbild.js)
         this.w = this.s = null;
       },
     };
@@ -929,4 +934,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD, KLINGENBILD);

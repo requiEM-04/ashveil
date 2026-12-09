@@ -272,6 +272,44 @@ export const ZKLANG = {
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.5, f0: 240, f1: 520, att: d * 0.9, rel: 0.2, gain: g * 0.5, rate: 0.6 });
     for (let i = 0; i < n; i++) { const h = Math.sin(i * 71.3 + (o.saat ?? 6) * 3.7) * 43758.5, r = h - Math.floor(h), u = Math.sqrt(i / n); rausch(ctx, z, t + u * d / s, { s, typ: 'bandpass', q: 4, f0: 1300 + 2800 * r, att: 0.001, rel: 0.014, gain: g * 0.45 * u, pan: (r - 0.5) * 0.9 }); }
   },
+  // Krieger-Hiebe (klingenbild.js): Bass mit Oberton (angezerrt, damit kleine Lautsprecher ihn tragen), Luft als Rauschen,
+  // Glut als Knistern. Keine Klingen-Teiltöne, kein steigender Ton.
+  sichel(ctx, z, t, s, o = {}) { // Rundschlag: Rauch-Sichel walzt von links nach rechts, tiefer Schlag, Glut knistert nach
+    const st = Math.min(1.6, o.st ?? 1), g = 0.45 + 0.25 * st;
+    const zug = ctx.createStereoPanner(); zug.connect(z);
+    zug.pan.setValueAtTime(-0.6, t); zug.pan.linearRampToValueAtTime(0.6, t + 0.22 / s);
+    rausch(ctx, zug, t, { s, typ: 'bandpass', q: 0.9, f0: 160, f1: 620, f2: 200, fz: 0.1, att: 0.05, rel: 0.38, gain: g * 0.9 });
+    rausch(ctx, zug, t, { s, typ: 'lowpass', q: 0.7, f0: 260, f1: 90, att: 0.03, halt: 0.05, rel: 0.55, gain: g * 0.8, rate: 0.5 });
+    ton(ctx, z, t + 0.02 / s, { s, f0: 120, f1: 36, fz: 0.32, att: 0.006, rel: 0.6, gain: g * 0.95, tief: 420, verzerr: true, drive: 0.9 });
+    ton(ctx, z, t + 0.02 / s, { s, f0: 62, f1: 30, fz: 0.4, att: 0.01, rel: 0.75, gain: g * 0.7 });
+    rausch(ctx, z, t, { s, typ: 'highpass', q: 0.7, f0: 1800, f1: 900, att: 0.002, rel: 0.07, gain: 0.22 * st, verzerr: true });
+    KLANG.knistern(ctx, z, t + 0.12 / s, s, { n: 9, dauer: 0.5, f: 0.75, gain: 0.1, saat: 4 });
+  },
+  sturm(ctx, z, t, s, o = {}) { // Sturmschritt: dumpfer Antritt, Luft reißt mit, Aufsetzen
+    const d = o.dauer ?? 0.24;
+    ton(ctx, z, t, { s, f0: 95, f1: 38, fz: 0.25, att: 0.004, rel: 0.4, gain: 0.75, tief: 380, verzerr: true, drive: 0.8 });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.8, f0: 140, f1: 520, f2: 160, fz: d * 0.6, att: d * 0.5, halt: d * 0.3, rel: 0.4, gain: 0.65, rate: 0.6 });
+    rausch(ctx, z, t + d * 0.3 / s, { s, typ: 'bandpass', q: 1.1, f0: 380, f1: 1100, f2: 300, fz: d * 0.5, att: d * 0.4, rel: 0.3, gain: 0.3 });
+    ton(ctx, z, t + d / s, { s, f0: 70, f1: 34, fz: 0.2, att: 0.006, rel: 0.35, gain: 0.45, tief: 300, verzerr: true, drive: 0.6 });
+  },
+  welle(ctx, z, t, s, o = {}) { // Klingenwelle: Aufschlag mit tiefem Druck, der Bogen walzt davon, Grollen, Aufprall nach flug s
+    ton(ctx, z, t, { s, f0: 110, f1: 28, fz: 0.6, att: 0.005, rel: 1.3, gain: 0.72, tief: 380, verzerr: true, drive: 1.4 });
+    ton(ctx, z, t, { s, f0: 55, f1: 26, fz: 0.9, att: 0.01, halt: 0.1, rel: 1.4, gain: 0.6 });
+    rausch(ctx, z, t, { s, typ: 'highpass', q: 0.7, f0: 2200, f1: 700, att: 0.002, rel: 0.12, gain: 0.4, verzerr: true });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 0.8, f0: 140, f1: 700, f2: 180, fz: 0.25, att: 0.05, halt: 0.15, rel: 0.7, gain: 0.7 });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.9, f0: 220, f1: 60, att: 0.02, halt: 0.25, rel: 1.6, gain: 0.65, rate: 0.5 });
+    KLANG.knistern(ctx, z, t + 0.15 / s, s, { n: 16, dauer: 1.0, f: 0.7, gain: 0.12, saat: 7 });
+    const f = (o.flug ?? 0.4) / s;
+    ton(ctx, z, t + f, { s, f0: 80, f1: 32, fz: 0.3, att: 0.005, rel: 0.6, gain: 0.5, tief: 320, verzerr: true, drive: 0.7 });
+    rausch(ctx, z, t + f, { s, typ: 'lowpass', q: 0.7, f0: 1400, f1: 250, att: 0.008, rel: 0.5, gain: 0.32 });
+  },
+  aufladen(ctx, z, t, s, o = {}) { // Krieger lädt im Einfrieren: Grollen schwillt an, Puls im Bauch, Glut knistert dichter
+    const d = o.dauer ?? 1.1, g = o.gain ?? 0.5;
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 1.0, f0: 60, f1: 210, att: d * 0.9, rel: 0.2, gain: g * 1.4, rate: 0.45 });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.2, f0: 200, f1: 600, att: d * 0.85, rel: 0.15, gain: g * 0.4, rate: 0.6 });
+    ton(ctx, z, t, { s, typ: 'sawtooth', f0: 46, att: d * 0.7, halt: d * 0.2, rel: 0.2, gain: g * 0.5, am: 7, tief: 180 });
+    KLANG.knistern(ctx, z, t + d * 0.3 / s, s, { n: 14, dauer: d * 0.7, f: 0.8, gain: g * 0.22, saat: 9 });
+  },
   oeffnen(ctx, z, t, s) { // Schlund reißt auf: tiefer Schlag, hoher Riss
     ton(ctx, z, t, { s, f0: 62, f1: 40, fz: 0.4, att: 0.01, rel: 0.7, gain: 0.45 });
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.5, f0: 6000, f1: 900, att: 0.004, rel: 0.35, gain: 0.3 });

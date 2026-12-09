@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.39';
-import * as klang from '../../../js/klang.js?v=n0.39';
-import { Zeitvertrag } from './zeit.js?v=n0.39';
-import * as toene from './toene_datei.js?v=n0.39';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.39';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.39';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.39';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.39';
+import { R, festerQuader } from '../physik.js?v=n0.40';
+import * as klang from '../../../js/klang.js?v=n0.40';
+import { Zeitvertrag } from './zeit.js?v=n0.40';
+import * as toene from './toene_datei.js?v=n0.40';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.40';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.40';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.40';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.40';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -603,13 +603,12 @@ export class Waffen {
       // trifft alle im Halbkreis bis flaeche m (nah voller Schaden, weiter 60 %)
       const l = k.ladung ?? 1, halb = 1.2;
       const b = this.boden(s.fuss.clone().setY(s.fuss.y + 0.5), 3) || s.fuss.clone();
-      this.effekte.hiebBogen(V(s.fuss.x, s.fuss.y + 1.0, s.fuss.z), s.blick, this.E.schweif, 1.5 + flaeche * 0.4, false);
-      this.zauberbild.elementWelle(b, s.blick, halb, flaeche, 0.8 + 0.5 * l, { tempo: 13 });
+      // Rauch-Sichel aus dem Stoff des Klingen-Schweifs bis an den Rand der Fläche (klingenbild.js)
+      // Ton: rundschlag_treffer aus Datei (Schlag und Bass), sonst die Sichel aus zauberbild (Bass) und leise der Aufschlag
       rundTon = toene.spiele('rundschlag_treffer', { pegel: 0.8 + 0.2 * l });
-      if (!rundTon) {
-        this.bassKit('schlag', 1.1 + 0.5 * l);
-        if (!toene.spiele('hammer_boden', { pegel: 0.45 + 0.35 * l, tief: 3 })) klang.boden();
-      }
+      this.zauberbild.rundschlag(b, { blick: s.blick, r: flaeche + 0.3, halb, st: 0.8 + 0.5 * l, ton: !rundTon });
+      this.zauberbild.elementWelle(b, s.blick, halb, flaeche, 0.8 + 0.5 * l, { tempo: 13 });
+      if (!rundTon && !toene.spiele('hammer_boden', { pegel: 0.3 + 0.25 * l, tief: 3 })) klang.boden();
       getroffen = this.puppen.imBogen(s.fuss, s.blick, flaeche + 0.3, halb).map(z => z.puppe).filter(p => Math.abs(p.p.y - s.fuss.y) < 1.8);
     } else if (flaeche) {
       // Wuchtschlag: Druckwelle am Boden vor der Figur, trifft alle im Kreis
