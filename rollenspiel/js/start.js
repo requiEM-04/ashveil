@@ -1,52 +1,60 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.42';
-import { physikStart, Kapsel } from './physik.js?v=n0.42';
-import * as testKarte from './testgelaende.js?v=n0.42';
-import * as lichtung from './lichtung.js?v=n0.42';
-import { Eingabe } from './eingabe.js?v=n0.42';
-import { Verfolger } from './kamera.js?v=n0.42';
-import { Held } from './held.js?v=n0.42';
-import { Steuerung } from './steuerung.js?v=n0.42';
-import { Pruefstand } from './pruefstand.js?v=n0.42';
-import { Regler } from './regler.js?v=n0.42';
-import { W } from './werte.js?v=n0.42';
-import { Staub } from './staub.js?v=n0.42';
-import * as toene from './kampf/toene_datei.js?v=n0.42';
-import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.42';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.42';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.42';
-import { Parkour } from './parkour.js?v=n0.42';
-import { Effekte } from './kampf/effekte.js?v=n0.42';
-import { Puppen } from './kampf/puppen.js?v=n0.42';
-import { Zahlen } from './kampf/zahlen.js?v=n0.42';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.42';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.42';
-import { Gegner } from './kampf/gegner.js?v=n0.42';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.42';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.42';
-import { Nachbild } from './kampf/nachbild.js?v=n0.42';
-import { randPuls } from './kampf/teilchen.js?v=n0.42';
-import { Tageszeit } from './tageszeit.js?v=n0.42';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.42';
-import { Ziele } from './kampf/ziele.js?v=n0.42';
-import { Zustand } from './kampf/zustand.js?v=n0.42';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.42';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.42';
-import { Messlauf } from './messlauf.js?v=n0.42';
-import { Krypta } from './krypta.js?v=n0.42';
-// Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
-const STUFE_ZEIGEN = false;
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.43';
+import { physikStart, Kapsel } from './physik.js?v=n0.43';
+import * as testKarte from './testgelaende.js?v=n0.43';
+import * as lichtung from './lichtung.js?v=n0.43';
+import { Eingabe } from './eingabe.js?v=n0.43';
+import { Verfolger } from './kamera.js?v=n0.43';
+import { Held } from './held.js?v=n0.43';
+import { Steuerung } from './steuerung.js?v=n0.43';
+import { Pruefstand } from './pruefstand.js?v=n0.43';
+import { Regler } from './regler.js?v=n0.43';
+import { W } from './werte.js?v=n0.43';
+import { Staub } from './staub.js?v=n0.43';
+import * as toene from './kampf/toene_datei.js?v=n0.43';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.43';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.43';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.43';
+import { Parkour } from './parkour.js?v=n0.43';
+import { Effekte } from './kampf/effekte.js?v=n0.43';
+import { Puppen } from './kampf/puppen.js?v=n0.43';
+import { Zahlen } from './kampf/zahlen.js?v=n0.43';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.43';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.43';
+import { Gegner } from './kampf/gegner.js?v=n0.43';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.43';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.43';
+import { Nachbild } from './kampf/nachbild.js?v=n0.43';
+import { randPuls } from './kampf/teilchen.js?v=n0.43';
+import { Tageszeit } from './tageszeit.js?v=n0.43';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.43';
+import { Ziele } from './kampf/ziele.js?v=n0.43';
+import { Zustand } from './kampf/zustand.js?v=n0.43';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.43';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.43';
+import { Messlauf } from './messlauf.js?v=n0.43';
+import { Krypta } from './krypta.js?v=n0.43';
+// Stufe links neben der Lebensleiste (Colini 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
+const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
 
 // Fehlt ein Element (alte Seite aus dem Browser-Speicher, neues Skript), läuft das Spiel mit einem stummen Ersatz weiter
 const $ = s => document.querySelector(s) || (console.warn('Element fehlt:', s), document.createElement('div'));
 const fortschritt = (anteil, text) => { $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text; };
 
-// Geht mit WebGPU etwas schief (Treiber, Gerät verloren), einmal mit WebGL 2 neu laden statt eine Fehlertafel zu zeigen
-function fehler(e) {
+// Geht mit WebGPU etwas schief (Treiber, Gerät verloren), einmal mit WebGL 2 neu laden statt eine Fehlertafel zu zeigen.
+// Läuft das Spiel schon, ist ein einzelner Skriptfehler (z. B. in einem Effekt) kein Grund zum Neuladen: melden, weiterspielen.
+// Nur eine Grafikstörung (grafik.beiStoerung) lädt dann noch neu.
+// Kommen sehr viele Fehler hintereinander (dann hängt etwas in jedem Bild), doch die Fehlertafel.
+let spielLaeuft = false, fehlerZeiten = [];
+function fehler(e, { grafikStoerung = false } = {}) {
   console.error(e);
+  if (spielLaeuft && !grafikStoerung) {
+    const t = performance.now(); fehlerZeiten = fehlerZeiten.filter(x => t - x < 3000); fehlerZeiten.push(t);
+    if (fehlerZeiten.length < 40) return;
+  }
   const p = new URLSearchParams(location.search);
   if (!p.has('webgl') && !p.has('ohnerueckfall')) {
     p.set('webgl', '');
@@ -66,6 +74,7 @@ async function start() {
   fortschritt(0.05, 'Grafik …');
   const grafik = new Grafik();
   await grafik.start(canvas, stufe);
+  grafik.beiStoerung = grund => fehler(new Error('Grafik gestört (' + grund + ')'), { grafikStoerung: true });
   fortschritt(0.2, 'Physik …');
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
@@ -162,7 +171,7 @@ async function start() {
   gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
     if (zustand.schutz > 0 || zustand.tot) return;   // Schutz nach der Wiederkehr
     const roh = schaden;
-    schaden = waffen.fk.abfangen(schaden);   // Schildwall, Unbeugsam, Schutzwort
+    schaden = waffen.fk.abfangen(schaden, { richtung });   // Konter, Unbeugsam, Schutzwort
     // Ton: aufgefangen (Schild, Hülle) klingt wie ein Block, sonst Schlag in den Körper
     if (schaden < roh * 0.6) toene.spiele('block');
     else if (!toene.spiele('held_getroffen', { pegel: schwer ? 1.1 : 0.9 })) klangHieb({ waffe: 'schwert', krit: schwer });
@@ -225,6 +234,7 @@ async function start() {
   effekte.vorwaermenEnde(); staub.vorwaermenEnde();
   zauberbild.bereit();   // Feuer-Shader sind gebaut: Pools verstecken
   fortschritt(1, 'Fertig');
+  spielLaeuft = true;
 
   // ---------- Pause-Tafel ----------
   const pause = $('#pause');
@@ -236,7 +246,7 @@ async function start() {
   stufeZeigen();
   let eigeneStufe = eigen;
   stufenKnoepfe.forEach(b => b.onclick = () => { grafik.stufeSetzen(b.dataset.stufe); stufeMerken(b.dataset.stufe); eigeneStufe = true; stufeZeigen(); });
-  // Töne: Aus, Leise, Normal, Laut (ohne Klick-Ton beim Umschalten)
+  // (Töne: Regler weiter unten, ohne Klick-Ton beim Umschalten)
   // Blitze (Voll, Gedämpft) und Wackeln (Voll, Halb, Aus): Barrierefreiheit, gilt sofort
   let himmelBlitz = 0;
   for (const art of ['blitze', 'wackeln']) {
@@ -245,10 +255,9 @@ async function start() {
     knoepfe.forEach(b => b.onclick = () => { ruheSetzen(art, b.dataset.wert); zeigen(); });
     zeigen();
   }
-  const tonKnoepfe = [...document.querySelectorAll('#toene button')];
-  const tonZeigen = () => { const w = tonLesen(); tonKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.ton === w)); };
-  tonKnoepfe.forEach(b => b.onclick = () => { tonMerken(b.dataset.ton); tonAnwenden(b.dataset.ton, zauberbild); tonZeigen(); });
-  tonZeigen();
+  // Töne: Aus-Knopf und stufenloser Regler
+  { const z = document.querySelector('#toene');
+    if (z?.querySelector('[data-ton-regler]')) tonZeile({ knopf: z.querySelector('[data-ton-aus]'), regler: z.querySelector('[data-ton-regler]'), zahl: z.querySelector('[data-ton-zahl]'), zauberbild: () => zauberbild }); }
   // Tageszeit: Tag oder Nacht (dreht im Zeitraffer dorthin), Wechsel an oder aus
   const zeitKnoepfe = [...document.querySelectorAll('#tageszeit button')], laufKnoepfe = [...document.querySelectorAll('#zeitlauf button')];
   let zeitAlt = '';

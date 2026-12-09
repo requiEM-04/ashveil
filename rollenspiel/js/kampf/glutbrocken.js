@@ -2,9 +2,9 @@
 // Beim Einschlag zerbricht er in glühende Splitter, die abkühlen, liegen bleiben und einsinken.
 // Ein InstancedMesh, ein Shader (beim Start gebaut). Glut je Teil über das Attribut „glut“, Farbe über BROCKEN.farbe.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.42';
-import { felsForm } from './erde.js?v=n0.42';
-import { zuf, zw } from './teilchen.js?v=n0.42';
+import { rauschTextur } from './feuer.js?v=n0.43';
+import { felsForm } from './erde.js?v=n0.43';
+import { zuf, zw } from './teilchen.js?v=n0.43';
 const { uniform, float, vec3, mix, smoothstep, abs, max, texture3D, attribute, positionGeometry, time } = T.TSL;
 
 export const BROCKEN = { farbe: uniform(new T.Color().setRGB(1.0, 0.22, 0.05)), hell: uniform(5) };

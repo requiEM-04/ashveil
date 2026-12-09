@@ -1,7 +1,7 @@
 // Reine Daten der Klassen und Waffen (ohne Grafik-Module), damit auch das Hauptmenü sie lesen kann (Profil).
 // klassen.js und heldenwahl.js reichen sie weiter.
 export const KLASSEN = {
-  krieger: { titel: 'Krieger', farbe: '#c4303b', rolle: 'Hält stand, stößt vor', waffen: ['schwert', 'hammer'], kit: ['sturmschritt', 'schildwall', 'herausfordern'], ulti: 'unbeugsam',
+  krieger: { titel: 'Krieger', farbe: '#c4303b', rolle: 'Hält stand, stößt vor', waffen: ['schwert', 'hammer'], kit: ['sturmschritt', 'konter', 'sprungschlag'], ulti: 'unbeugsam',
     zeichen: '<path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/>' },
   berserker: { titel: 'Berserker', farbe: '#d0662c', rolle: 'Ansturm und Raserei', waffen: ['hammer', 'schwert'], kit: ['ansturm', 'durchschlag', 'raserei'], ulti: 'wutausbruch',
     zeichen: '<path d="M8 27l12-12M17 6l9 9-4 2-7-7zM6 20l6 6"/><path d="M24 22c2 1 3 3 3 5M21 25c1 1 1 2 1 3"/>' },

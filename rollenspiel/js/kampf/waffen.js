@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.42';
-import * as klang from '../../../js/klang.js?v=n0.42';
-import { Zeitvertrag } from './zeit.js?v=n0.42';
-import * as toene from './toene_datei.js?v=n0.42';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.42';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.42';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.42';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.42';
+import { R, festerQuader } from '../physik.js?v=n0.43';
+import * as klang from '../../../js/klang.js?v=n0.43';
+import { Zeitvertrag } from './zeit.js?v=n0.43';
+import * as toene from './toene_datei.js?v=n0.43';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.43';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.43';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.43';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.43';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -242,7 +242,9 @@ export class Waffen {
     if (l < 0.8) return null;
     d.divideScalar(l);
     const wand = this.strahl(von, d, l, true);
-    if (!wand || wand.t > l - 0.5) return null;
+    // Nur zeigen, wenn die Wand deutlich vor dem Ziel liegt: streift die Linie nur den Boden kurz vor dem Zielpunkt
+    // (Hügel, unebener Boden), ist das kein echtes Hindernis (Colini 09.12.: „was ist dieses X“)
+    if (!wand || wand.t > l - Math.max(2.5, l * 0.15)) return null;
     const b = von.addScaledVector(d, wand.t).project(this.kam.k);
     if (b.z > 1) return null;
     return { x: (b.x * 0.5 + 0.5) * breite, y: (0.5 - b.y * 0.5) * hoehe };
@@ -519,11 +521,17 @@ export class Waffen {
     an.t += dt;
     const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
-      if (!an.glut) { an.glut = this.effekte.glut(this.E.kante); klang.laden(); }
+      // Aufladen hört man am Grollen der Ulti (Colini mag den Ton), statt am Balken (der ist beim Nahkampf weg);
+      // es läuft bis zur vollen Ladung und blendet beim Loslassen aus
+      if (!an.glut) {
+        an.glut = this.effekte.glut(this.E.kante);
+        an.tonG = this.zauberbild.ton('aufladen', { dauer: Math.max(0.3, (1 - this.ladung) * (def.laden ?? LADEN_NAH)) + 0.15, gain: 0.42 }, this.steuerung.fuss);
+      }
       this.ladung = Math.min(1, this.ladung + dt / (def.laden ?? LADEN_NAH));
-      if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.1 + this.ladung * 0.45 + Math.sin(an.t * 30) * 0.02 * this.ladung); }
+      // Glut an der Klinge: klein (vorher bis 0,55 m, eine große Leuchtkugel), die Waffe selbst wächst und glüht
+      if (kopf) { an.glut.position.copy(kopf); an.glut.userData.groesse(0.06 + this.ladung * 0.16 + Math.sin(an.t * 30) * 0.012 * this.ladung); }
       if (kopf && Math.random() < dt * 25 * this.ladung) this.zauberbild.funkenRegen(kopf, 1, { v0: 0.6, v1: 1.6, l1: 0.5, schwer: -0.1 });
-      if (this.ladung >= 1 && !an.voll) { an.voll = true; if (kopf) this.zauberbild.treffer(kopf, V(0, 1, 0), 0.5); this.effekte.wucht({ wackeln: 3 }); }
+      if (this.ladung >= 1 && !an.voll) { an.voll = true; if (kopf) this.zauberbild.treffer(kopf, V(0, 1, 0), 0.5); this.effekte.wucht({ wackeln: 3 }); this.bassKit('schlag', 0.7); this.zauberbild.elementAura?.({ folgen: () => this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.2) }, 0.35, 1.1, { n: 4 }); }
       // Die Waffe wächst mit der Ladung (Größe aus dem Blatt), leicht pulsierend wenn voll
       const obj = h.waffen[w.name]?.obj;
       if (obj && def.gross) obj.scale.setScalar(def.gross(this.ladung) * (an.voll ? 1 + Math.sin(an.t * 18) * 0.015 : 1));
@@ -533,6 +541,7 @@ export class Waffen {
     const l = an.t > HALTEN ? this.ladung : 0;
     an.laden = false;
     if (an.glut) { this.effekte.weg(an.glut); an.glut = null; }
+    if (an.tonG) { try { an.tonG.gain.setTargetAtTime(0, an.tonG.context.currentTime, 0.06); } catch (e) { /* schon aus */ } an.tonG = null; }
     // Eigener Abschluss der Klasse (Schurke: Ausfall als Ansturm): Waffe zurück auf normale Größe, die Fähigkeit übernimmt
     if (def.los) { this.angriff = null; this.groesse(w, 1, 0.25); this.ladung = 0; def.los(l); return; }
     // Schwert in der Luft losgelassen: Schlag von oben (Schwert_Hieb3_1 ab Bild 5) statt Rundschlag, Schaden nach Ladung, keine Fläche
@@ -1945,7 +1954,7 @@ export class Waffen {
   stand() {
     const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, G = this.giftArt, W = this.wasserArt, Er = this.erdArt, Z = this.E.zauber;
     return {
-      klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.ladung, platz: false,
+      klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.waffe?.art === 'nah' ? 0 : this.ladung, platz: false,   // Nahkampf ohne Ladebalken (man sieht und hört das Aufladen)
       waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || (G && x.hinweisGift) || (W && x.hinweisWasser) || (Er && x.hinweisErde) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       // Namen der Fähigkeiten sind Vorschläge
       // Magier: Q, E und F aus dem Element, R von der Klasse; alle anderen ganz aus klassen.js

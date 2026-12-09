@@ -332,11 +332,19 @@ export function wind(ctx, z, t, dauer) {
 }
 
 // Hauptkette: Mischung → Kompressor → Ausgang
+// Weiche Sättigung (tanh), Spitze knapp unter voll (gleich wie weichKurve in js/klang.js)
+function weichKurve(h = 1.5, n = 2048) {
+  const k = new Float32Array(n), t = Math.tanh(h);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; k[i] = 0.94 * Math.tanh(x * h) / t; }
+  return k;
+}
+// Kräftig wie js/klang.js (stark): Begrenzer, Nachverstärkung, weiches Sättigen (Colini 09.12.: viel zu leise)
 export function kette(ctx) {
   const ein = ctx.createGain(); ein.gain.value = 0.9;
-  const k = ctx.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 10; k.ratio.value = 5; k.attack.value = 0.003; k.release.value = 0.2;
-  const aus = ctx.createGain(); aus.gain.value = 0.9;
-  ein.connect(k).connect(aus).connect(ctx.destination);
+  const k = ctx.createDynamicsCompressor(); k.threshold.value = -20; k.knee.value = 8; k.ratio.value = 5; k.attack.value = 0.003; k.release.value = 0.2;
+  const aus = ctx.createGain(); aus.gain.value = 1.6;
+  const weich = ctx.createWaveShaper(); weich.curve = weichKurve(); weich.oversample = '2x';
+  ein.connect(k).connect(aus).connect(weich).connect(ctx.destination);
   // Raumhall: kurzer, dunkler Nachhall wie auf freiem Feld zwischen Mauern (Impulsantwort selbst erzeugt)
   const hall = ctx.createConvolver(); hall.buffer = hallAntwort(ctx);
   const vor = ctx.createDelay(0.1); vor.delayTime.value = 0.018;

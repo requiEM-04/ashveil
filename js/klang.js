@@ -1,24 +1,40 @@
 // Effekt-Töne: Hiebe, Schüsse, Einschläge, Stürze, Würfel. Alles wird im Browser erzeugt (Rauschen und Schwingungen),
 // es gibt keine Tondateien und keine Musik. Lautstärke und Aus-Schalter: Einstellungen › Klang.
 // Der Browser gibt Töne erst nach dem ersten Klick oder Tastendruck frei; bis dahin bleibt es still.
-let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5;
+let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, weich = null;
 
 function aufbauen() {
   if (ac) return ac;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   try { ac = new AC(); } catch { return null; }
-  // Begrenzer am Ende: viele Töne auf einmal (Explosion, mehrere Würfel) übersteuern nicht
-  const komp = ac.createDynamicsCompressor();
-  komp.threshold.value = -16; komp.knee.value = 10; komp.ratio.value = 6; komp.attack.value = 0.002; komp.release.value = 0.2;
+  // Begrenzer am Ende: viele Töne auf einmal (Explosion, mehrere Würfel) übersteuern nicht.
+  // Kräftig (neues Spiel, stark): danach Nachverstärkung und weiches Sättigen statt hartem Übersteuern, damit es auch
+  // auf kleinen Boxen laut ankommt (gemessen etwa +12 dB gegenüber „Normal“ vorher).
+  komp = ac.createDynamicsCompressor(); nach = ac.createGain(); weich = ac.createWaveShaper();
   haupt = ac.createGain(); haupt.gain.value = pegel();
-  haupt.connect(komp); komp.connect(ac.destination);
+  haupt.connect(komp); komp.connect(nach); nach.connect(weich); weich.connect(ac.destination);
+  kette();
   const n = Math.floor(ac.sampleRate * 1.2), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   rauschen = b;
   return ac;
 }
-const pegel = () => Math.pow(Math.max(0, Math.min(1, laut)), 1.7) * 1.1;
+const pegel = () => stark ? Math.pow(Math.max(0, Math.min(1, laut)), 1.5) * 3.2 : Math.pow(Math.max(0, Math.min(1, laut)), 1.7) * 1.1;
+// Weiche Sättigung (tanh), Spitze knapp unter voll
+export function weichKurve(h = 1.5, n = 2048) {
+  const k = new Float32Array(n), t = Math.tanh(h);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; k[i] = 0.94 * Math.tanh(x * h) / t; }
+  return k;
+}
+function kette() {
+  if (!komp) return;
+  const [th, kn, ra] = stark ? [-20, 8, 5] : [-16, 10, 6];
+  komp.threshold.value = th; komp.knee.value = kn; komp.ratio.value = ra; komp.attack.value = 0.002; komp.release.value = 0.2;
+  nach.gain.value = stark ? 1.6 : 1;
+  weich.curve = stark ? weichKurve() : null;
+  if (stark) weich.oversample = '2x';
+}
 // Musikboxen (Bluetooth, USB) schlafen bei völliger Stille ein und verschlucken danach den Anfang der nächsten Töne;
 // auch der Browser legt einen stillen Ausgang schlafen. Ein unhörbar leises Rauschen (etwa −85 dB) hält beide wach.
 let wach = null;
@@ -38,8 +54,10 @@ const zurueck = () => { if (ac && document.visibilityState === 'visible') entspe
 addEventListener('focus', zurueck);
 document.addEventListener('visibilitychange', zurueck);
 
-export function klangEinstellen({ toene = true, lautstaerke = 0.5 } = {}) {
+// stark: kräftige Kette fürs neue Spiel (rollenspiel/js/ton_einstellung.js); das alte Spiel bleibt wie es war
+export function klangEinstellen({ toene = true, lautstaerke = 0.5, stark: s = false } = {}) {
   an = toene !== false; laut = Number(lautstaerke); if (!Number.isFinite(laut)) laut = 0.5;
+  if (s !== stark) { stark = !!s; kette(); }
   if (haupt) haupt.gain.setTargetAtTime(an ? pegel() : 0, ac.currentTime, 0.02);
 }
 // Nur spielen, wenn der Ton wirklich zu hören ist (sonst stauen sich Töne und kommen später alle auf einmal)
