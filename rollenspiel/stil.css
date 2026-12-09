@@ -409,3 +409,8 @@ body:is(.pruefen, .anfang) #tasten { display: block; }
 #faehig .grund { position: absolute; right: 0; bottom: calc(100% + 30px); font: 400 15px/1.2 var(--hud-serif); color: #e8dcc8; white-space: nowrap;
   background: rgba(10, 11, 11, .8); box-shadow: inset 0 0 0 1px rgba(176, 141, 60, .4); padding: 5px 12px; opacity: 0; transition: opacity .15s; }
 #faehig .grund.an { opacity: 1; }
+
+/* Nichts ist markierbar (Ziehen, Doppelklick, auch mit freier Maus), nur Eingabefelder und der Messbericht zum Kopieren */
+html, body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, #messText, #messText * { -webkit-user-select: text; user-select: text; }
+img, svg, canvas { -webkit-user-drag: none; }

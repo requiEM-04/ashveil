@@ -1,0 +1,139 @@
+/* Das Niemandsland (karte.html) im Look des Ashveil-Hauptmenüs: Serif in Kapitälchen, eckig mit weichen Kanten,
+   Grün für aktiv, Gold-Raute als Marke, Lichtstrich beim Überfahren. Gilt nur für diese Seite, das alte Spiel bleibt unberührt. */
+
+#s-welt {
+  --grund: #121313; --rand-leise: rgba(139, 150, 112, .22); --rand-mittel: rgba(139, 150, 112, .38); --rand-hell: rgba(139, 150, 112, .58);
+  --gruen: #c5d8a0; --gruen-tief: #8e9b6c; --knochen: #e8dcc8; --text: #b9b5a6; --leise: #6f706a; --gold: #b08d3c; --karmesin: #9e1c26;
+  --serif: "EB Garamond", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --irrlicht: var(--gruen); --irrlicht-tief: var(--gruen-tief); --rubrik: var(--gruen);
+  font-family: var(--serif); color: var(--text);
+}
+html, body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+img, svg, canvas { -webkit-user-drag: none; }
+#s-welt * { scrollbar-width: thin; scrollbar-color: #3a3d39 transparent; }
+
+/* ---------- Kopfleiste ---------- */
+#s-welt .kopfleiste { position: relative; z-index: 3; gap: 18px; padding: 9px 18px; border-bottom: 0;
+  background: linear-gradient(180deg, rgba(18, 19, 19, .94), rgba(14, 15, 15, .84)); box-shadow: 0 16px 30px -22px #000; }
+#s-welt .kopfleiste::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--rand-mittel) 18%, var(--rand-mittel) 82%, transparent); }
+#s-welt .kopfleiste h2 { display: flex; align-items: center; gap: 13px; white-space: nowrap;
+  font: 400 clamp(20px, 1.55vw, 26px)/1 var(--serif); font-variant: small-caps; letter-spacing: .18em; color: var(--knochen); text-shadow: 0 1px 10px #000; }
+#s-welt .kopfleiste h2::before { content: ""; flex: none; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--gold); background: rgba(176, 141, 60, .25); }
+#s-welt .welt-knoepfe { gap: 4px; align-items: center; }
+#s-welt #w-geschichte { margin-right: 10px; }
+
+/* ---------- Knöpfe: wie die Menüpunkte (ohne Rahmen, beim Überfahren weicher Rahmen + Lichtstrich aus der Mitte) ---------- */
+#s-welt .knopf { position: relative; gap: 9px; padding: 9px 16px; border: 1px solid transparent; background: transparent; box-shadow: none;
+  font: 400 16px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: rgba(232, 220, 200, .82); text-shadow: 0 1px 8px #000;
+  transition: color .25s ease, border-color .25s ease, background .25s ease, box-shadow .25s ease; }
+#s-welt .knopf.klein { padding: 8px 14px; font-size: 15px; }
+#s-welt .knopf svg { width: 15px; height: 15px; }
+#s-welt .knopf::after { content: ""; position: absolute; left: 50%; right: 50%; bottom: -1px; height: 1px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--gruen) 30%, #fff 50%, var(--gruen) 70%, transparent); box-shadow: 0 0 10px 1px rgba(197, 216, 160, .5);
+  transition: left .35s cubic-bezier(.2, .8, .2, 1), right .35s cubic-bezier(.2, .8, .2, 1), opacity .25s; }
+#s-welt .knopf:hover:not(:disabled), #s-welt .knopf:focus-visible { color: var(--gruen); outline: none; border-color: var(--rand-hell);
+  background: linear-gradient(90deg, rgba(18, 19, 19, .2), rgba(18, 19, 19, .7) 18%, rgba(18, 19, 19, .7) 82%, rgba(18, 19, 19, .2));
+  box-shadow: 0 0 18px 0 rgba(197, 216, 160, .08), inset 0 0 14px rgba(0, 0, 0, .6); }
+#s-welt .knopf:hover:not(:disabled)::after, #s-welt .knopf:focus-visible::after { left: 8%; right: 8%; opacity: 1; }
+#s-welt .knopf:active:not(:disabled) { transform: none; }
+
+/* Ebenen ein/aus: Raute vorn, gefüllt und grün, wenn an */
+#s-welt .knopf.ebene-knopf { padding-left: 30px; }
+#s-welt .ebene-knopf::before { content: ""; position: absolute; left: 13px; top: 50%; width: 6px; height: 6px; margin-top: -4px; transform: rotate(45deg);
+  border: 1px solid var(--leise); background: transparent; transition: border-color .25s, background .25s, box-shadow .25s; }
+#s-welt .ebene-knopf[aria-pressed="true"] { color: var(--gruen); border-color: var(--rand-mittel); background: rgba(197, 216, 160, .05);
+  box-shadow: inset 0 -1px 0 rgba(197, 216, 160, .75), 0 0 12px -6px rgba(197, 216, 160, .6); }
+#s-welt .ebene-knopf[aria-pressed="true"]::before { border-color: var(--gold); background: var(--gold); box-shadow: 0 0 6px rgba(176, 141, 60, .7); }
+#s-welt .ebene-knopf[aria-pressed="false"] { color: var(--leise); text-decoration: none; }
+#s-welt .ebene-knopf[aria-pressed="false"]:hover { color: var(--gruen); }
+
+/* Ausrichten: unten rechts auf der Karte */
+#s-welt .weltblock .ansicht-knoepfe { padding: 0; border: 0; background: none; }
+#s-welt .weltblock .ansicht-knoepfe .knopf { padding: 9px 15px 9px 12px; font-size: 15px; border-color: var(--rand-leise);
+  background: linear-gradient(180deg, rgba(24, 27, 25, .86), rgba(10, 11, 11, .9)); box-shadow: inset 0 0 14px rgba(0, 0, 0, .55); }
+#s-welt .weltblock .ansicht-knoepfe .knopf:hover { border-color: var(--rand-hell); }
+
+/* ---------- Karte: Beschriftungen, Legende, Nachweis ---------- */
+#s-welt #w-schilder .marke { font: 400 14px/1.15 var(--serif); letter-spacing: .02em; color: var(--knochen);
+  background: rgba(16, 17, 17, .84); border-color: rgba(139, 150, 112, .3); padding: 3px 8px 4px; }
+#s-welt #w-schilder .marke:hover, #s-welt #w-schilder .marke.aktiv { border-color: var(--gruen); color: #fbf8ec; background: rgba(30, 34, 28, .94); }
+#s-welt .welt-legende { font: 400 14px/1.35 var(--serif); background: linear-gradient(180deg, rgba(24, 27, 25, .88), rgba(10, 11, 11, .9)); border-color: var(--rand-leise); }
+#s-welt .welt-legende .kopf { font: 400 15px/1.2 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: var(--gold); }
+#s-welt .welt-nachweis { font: 400 11px/1.3 var(--serif); letter-spacing: .02em; color: var(--leise); background: rgba(12, 13, 13, .7); }
+
+/* ---------- Tafel rechts (Chronik) ---------- */
+#s-welt .welt-flaeche .welt-text { padding: 22px 24px 26px; gap: 13px; font: 400 16.5px/1.55 var(--serif);
+  border: 0; border-left: 1px solid var(--rand-leise); border-image: none;
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--rubrik) 55%, transparent) 24%, color-mix(in srgb, var(--rubrik) 55%, transparent) 76%, transparent) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(24, 27, 25, .95), rgba(10, 11, 11, .97));
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, .55); }
+#s-welt .welt-kopf { position: relative; gap: 7px; padding-bottom: 13px; border-bottom: 0; }
+#s-welt .welt-kopf::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--rand-mittel), transparent); }
+#s-welt .welt-ueber { display: flex; align-items: center; gap: 9px; font: 400 14px/1 var(--serif); font-variant: small-caps; text-transform: none; letter-spacing: .2em; color: var(--leise); }
+#s-welt .welt-ueber::before { content: ""; flex: none; width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid var(--gold); opacity: .75; }
+#s-welt .welt-text h3 { font: 400 29px/1.12 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--knochen); text-shadow: 0 1px 10px #000; }
+#s-welt .welt-text h4 { margin-top: 8px; font: 400 19px/1.25 var(--serif); font-variant: small-caps; letter-spacing: .08em; color: var(--gruen); }
+#s-welt .welt-text h4 .jahr { font-variant: normal; letter-spacing: 0; }
+#s-welt .welt-text p, #s-welt .welt-text ul { color: #cdc6b6; }
+#s-welt .welt-text .jahr { font-family: var(--serif); font-style: italic; color: var(--gold); }
+#s-welt .erzaehlung { font: italic 400 1.06em/1.5 var(--serif); }
+#s-welt .welt-verweis { color: var(--gruen); text-decoration-color: rgba(197, 216, 160, .35); }
+#s-welt .welt-liste > span, #s-welt .welt-offen .ort-offen { font-variant: small-caps; letter-spacing: .1em; }
+#s-welt .welt-hinweis { border-left-color: var(--gruen-tief); font-style: italic; }
+#s-welt .welt-quelle { font-style: italic; }
+#s-welt .regel b, #s-welt .unter-liste b { font: 400 17px/1.2 var(--serif); font-variant: small-caps; letter-spacing: .08em; color: var(--knochen); }
+
+/* ---------- Zeitleiste ---------- */
+#s-welt .zeitleiste { position: relative; border-top: 0; background: linear-gradient(180deg, rgba(18, 19, 19, .96), rgba(10, 11, 11, .98)); }
+#s-welt .zeitleiste::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--rand-mittel) 18%, var(--rand-mittel) 82%, transparent); }
+#s-welt .zeitleiste .schritt { color: var(--leise); transition: color .2s; }
+#s-welt .zeitleiste .schritt:hover { color: var(--gruen); }
+#s-welt .kapitel { border-left: 1px solid rgba(139, 150, 112, .16); }
+#s-welt .kapitel-name { display: flex; align-items: center; gap: 8px; padding: 9px 12px 0; font: 400 13.5px/1 var(--serif); font-variant: small-caps; text-transform: none; letter-spacing: .18em; color: var(--leise); }
+#s-welt .kapitel-name::before { content: ""; flex: none; width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid var(--gold); opacity: .7; }
+#s-welt .eintrag { width: 160px; padding: 10px 12px 12px; font: 400 15px/1.25 var(--serif); color: var(--text); transition: color .2s; }
+#s-welt .eintrag .jahr { font: italic 400 14px/1.2 var(--serif); color: var(--gruen-tief); }
+#s-welt .eintrag::before { height: 1px; top: 1px; background: rgba(139, 150, 112, .16); transition: background .2s; }
+#s-welt .eintrag:hover { color: var(--knochen); }
+#s-welt .eintrag:hover::before { background: linear-gradient(90deg, rgba(197, 216, 160, .55), rgba(197, 216, 160, .15)); }
+#s-welt .eintrag.aktiv { color: var(--knochen); }
+#s-welt .eintrag.aktiv::before { background: linear-gradient(90deg, var(--gruen), #fff 40%, var(--gruen) 70%, transparent); box-shadow: 0 0 10px 1px rgba(197, 216, 160, .5); }
+#s-welt .eintrag.aktiv::after { content: ""; position: absolute; left: 9px; top: -2px; width: 6px; height: 6px; transform: rotate(45deg); background: var(--gruen); box-shadow: 0 0 8px rgba(197, 216, 160, .8); }
+#s-welt .eintrag.aktiv .jahr { color: var(--gruen); }
+
+/* ---------- Ladeschirm: deckt Karte, Tafel und Zeitleiste, bis die Karte steht ---------- */
+#s-welt .welt-rumpf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#s-welt .lade-schirm { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center;
+  background: radial-gradient(ellipse at 50% 44%, rgba(22, 24, 23, .97), rgba(5, 6, 6, .995) 72%); transition: opacity .7s ease, visibility .7s; }
+#s-welt .lade-schirm:has(#w-laden[hidden]) { opacity: 0; visibility: hidden; pointer-events: none; }
+#s-welt .lade-mitte { width: min(440px, calc(100vw - 48px)); }
+#s-welt .lade-titel { font: 400 clamp(28px, 2.7vw, 40px)/1.1 var(--serif); font-variant: small-caps; letter-spacing: .2em; color: var(--knochen); text-shadow: 0 1px 12px #000; }
+#s-welt .lade-unter { margin-top: 9px; font: italic 400 16px/1.3 var(--serif); color: var(--text); }
+#s-welt .lade-balken { position: relative; height: 1px; margin: 26px 10px 14px; background: rgba(139, 150, 112, .2); }
+#s-welt .lade-balken::before, #s-welt .lade-balken::after { content: ""; position: absolute; top: -3px; width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid var(--gold); background: #0b0c0c; }
+#s-welt .lade-balken::before { left: -10px; } #s-welt .lade-balken::after { right: -10px; }
+#s-welt .lade-balken i { position: absolute; left: 0; top: 0; height: 1px; width: 0; transition: width .3s ease;
+  background: linear-gradient(90deg, rgba(197, 216, 160, .15), var(--gruen) 82%, #fff); box-shadow: 0 0 10px 1px rgba(197, 216, 160, .55); }
+/* noch kein Byte da: der Lichtstrich wandert */
+#s-welt .lade-schirm.warten .lade-balken i { width: 28%; transition: none; animation: ladeWandern 1.6s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, var(--gruen) 50%, transparent); }
+@keyframes ladeWandern { 0% { left: 0; opacity: .3; } 50% { opacity: 1; } 100% { left: 72%; opacity: .3; } }
+#s-welt .lade-schirm .welt-laden { position: static; inset: auto; display: block; z-index: auto; margin: 0; background: none;
+  font: italic 400 17px/1.35 var(--serif); color: var(--text); }
+#s-welt .lade-menge { margin: 8px 0 0; min-height: 1em; font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: var(--leise); }
+#s-welt .lade-neu { margin-top: 18px; border-color: var(--rand-mittel); }
+#s-welt .lade-schirm.fehler .lade-balken i { width: 100%; animation: none; background: var(--karmesin); box-shadow: 0 0 12px 1px rgba(158, 28, 38, .7); }
+
+/* ---------- Schmale Fenster ---------- */
+@media (max-width: 760px) {
+  #s-welt .kopfleiste { padding: 8px 12px; gap: 8px 12px; }
+  #s-welt .kopfleiste h2 { font-size: 19px; letter-spacing: .14em; }
+  #s-welt #w-geschichte { margin-right: 4px; }
+  #s-welt .knopf.klein { padding: 7px 10px; font-size: 14px; letter-spacing: .1em; }
+  #s-welt .knopf.ebene-knopf { padding-left: 24px; }
+  #s-welt .ebene-knopf::before { left: 10px; }
+}
