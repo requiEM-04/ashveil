@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.37';
-import * as klang from '../../../js/klang.js?v=n0.37';
-import { Zeitvertrag } from './zeit.js?v=n0.37';
-import * as toene from './toene_datei.js?v=n0.37';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.37';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.37';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.37';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.37';
+import { R, festerQuader } from '../physik.js?v=n0.38';
+import * as klang from '../../../js/klang.js?v=n0.38';
+import { Zeitvertrag } from './zeit.js?v=n0.38';
+import * as toene from './toene_datei.js?v=n0.38';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.38';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.38';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.38';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.38';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -31,8 +31,9 @@ export const WAFFEN = [
   { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
     hinweis: 'Linke Maus: Schlag, weiter klicken: drei Schläge · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
-  // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag
-  { name: 'pistole', titel: 'Pistole', modell: 'pistole', rahmen: 'Griff_Pistole', art: 'fern', schaden: 15, rueck: 0.035,
+  // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag.
+  // v3 (09.12.): Griff schräg in der Faust, Mündung als Kindknoten mit eigener Drehung; das alte pistole.glb bleibt fürs alte Spiel.
+  { name: 'pistole', titel: 'Pistole', modell: 'pistole_v3', rahmen: 'Griff_Pistole', art: 'fern', schaden: 15, rueck: 0.035,
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Pistole_Bereit', schleife: true },
     ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.25,
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
