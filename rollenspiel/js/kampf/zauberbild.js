@@ -605,7 +605,7 @@ export class Zauberbild {
     else if (WA) this._flutAuftakt(F0);
     else if (ER) this._grabAuftakt(F0);
     else this.flecken.setzen({ p: F0, ring: 1, innen: 0.8, radius: tt => 0.4 + 2.6 * aus(tt / 0.5), dauer: 0.9, glut: 3, glutDauer: 0.6, deck: 0.5, farbe: STIL.fleck, wachsen: 0.01 });
-    const glutL = this.licht(Ein.heldLicht, 5), kanteL = this.licht(Ein.heldKante, 7);
+    const glutL = this.licht(Ein.heldLicht, 5), kanteL = this.licht(Ein.heldKante, 3);
     this.bei(frost, () => {
       this.ton('stille'); this.ton('pochen'); this.ton('feuer', { dauer: 2.2, gain: 0.05 }); this.ton('laden', { dauer: los - frost, gain: 0.22 });
       if (BL) {
@@ -678,7 +678,8 @@ export class Zauberbild {
       const lk = !Z.entladen ? glatt((t - frost) / 0.3) : 1 - glatt((t - los) / 0.5);
       // Gift: kein glühender Riss am Boden, also Licht höher und schwächer (sonst heller Fleck unter den Füßen)
       glutL.setzen(v3(f.x, f.y + (LEISE ? 0.7 : 0.06), f.z), (LEISE ? 0.9 : 2.6) * lk * (0.85 + 0.15 * Math.sin(this.uhr * 23)));
-      if (this.kam) { const hinter = v3(f.x - this.kam.position.x, 0, f.z - this.kam.position.z).normalize(); kanteL.setzen(v3(f.x + hinter.x * 1.4, f.y + 2.1, f.z + hinter.z * 1.4), 30 * lk * this.nachtF()); }
+      // Kantenlicht nah hinter dem Rücken, kurze Reichweite: Rand am Helden ohne hellen Bodenfleck im Einfrieren (vorher 7 m, 1,4 m hinter, 2,1 m hoch)
+      if (this.kam) { const hinter = v3(f.x - this.kam.position.x, 0, f.z - this.kam.position.z).normalize(); kanteL.setzen(v3(f.x + hinter.x * 0.9, f.y + 1.9, f.z + hinter.z * 0.9), 14 * lk * this.nachtF()); }
       for (const a of Z.aura) {
         const alt = this.uhr - a.t0, st = glatt(alt / 0.35) * (a.aus ? 1 - glatt((this.uhr - a.aus) / 0.25) : 1);
         const w = a.w + alt * 1.1, rr = a.r + 0.08 * Math.sin(alt * 3 + a.i);
