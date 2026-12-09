@@ -10,12 +10,12 @@
 //   netz.beiTreffer = gegner.beiTreffer;                                                    // gleiche Wirkung wie ein Gegner-Hieb
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.39';
-import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.39';
-import { Lobby } from './lobby.js?v=n0.39';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.39';
-import { Tafel } from './tafel.js?v=n0.39';
-import { profilbildMachen } from './profilbild.js?v=n0.39';
+import { Konto } from './konto.js?v=n0.40';
+import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.40';
+import { Lobby } from './lobby.js?v=n0.40';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.40';
+import { Tafel } from './tafel.js?v=n0.40';
+import { profilbildMachen } from './profilbild.js?v=n0.40';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -180,4 +180,4 @@ export class Netz {
   }
 }
 
-export { Mitspieler } from './mitspieler.js?v=n0.39';
+export { Mitspieler } from './mitspieler.js?v=n0.40';
