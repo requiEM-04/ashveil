@@ -3,7 +3,7 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.34';
+import { BLUT } from './formen.js?v=n0.35';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -35,7 +35,7 @@ export const LINKS = {
 const HINWEIS_NAH = {
   schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: Ausfall, Stich 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Wuchtschlag, Linie 6,5 m nach vorn' },
-  anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Schlag von oben, danach ein Befehl' },
+  anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Rundschlag, danach ein Befehl' },
   schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · rechte Maus zielen, dabei links halten: Ladeschuss (1,2 s, wirft um) · Kopftreffer tötet fast alles' },
 };
 
@@ -724,7 +724,7 @@ export class Faehigkeiten {
   }
   // Nach jedem Kontakt eines Hiebs: der Anführer gibt nach dem dritten einen Befehl
   nachKontakt(w, an) {
-    // nach dem dritten Hieb und nach dem Schlag von oben (gehalten, folge null)
+    // nach dem dritten Hieb und nach dem Rundschlag (gehalten, folge null)
     if (this.w.klasse !== 'anfuehrer' || (an.folge != null && an.folge !== 2)) return;
     this.zb.befehl(this.heldF(), 0.8);
     this.buff.befehl = HALTEN_KLASSE.befehl.dauer;
