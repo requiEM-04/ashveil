@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.40';
-import * as klang from '../../../js/klang.js?v=n0.40';
-import { Zeitvertrag } from './zeit.js?v=n0.40';
-import * as toene from './toene_datei.js?v=n0.40';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.40';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.40';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.40';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.40';
+import { R, festerQuader } from '../physik.js?v=n0.41';
+import * as klang from '../../../js/klang.js?v=n0.41';
+import { Zeitvertrag } from './zeit.js?v=n0.41';
+import * as toene from './toene_datei.js?v=n0.41';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.41';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.41';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.41';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.41';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -607,7 +607,7 @@ export class Waffen {
       // Ton: rundschlag_treffer aus Datei (Schlag und Bass), sonst die Sichel aus zauberbild (Bass) und leise der Aufschlag
       rundTon = toene.spiele('rundschlag_treffer', { pegel: 0.8 + 0.2 * l });
       this.zauberbild.rundschlag(b, { blick: s.blick, r: flaeche + 0.3, halb, st: 0.8 + 0.5 * l, ton: !rundTon });
-      this.zauberbild.elementWelle(b, s.blick, halb, flaeche, 0.8 + 0.5 * l, { tempo: 13 });
+      // (keine Element-Welle am Boden mehr: die kleinen Flammen und Brandflecken passten nicht zur Sichel, Colini 09.12.)
       if (!rundTon && !toene.spiele('hammer_boden', { pegel: 0.3 + 0.25 * l, tief: 3 })) klang.boden();
       getroffen = this.puppen.imBogen(s.fuss, s.blick, flaeche + 0.3, halb).map(z => z.puppe).filter(p => Math.abs(p.p.y - s.fuss.y) < 1.8);
     } else if (flaeche) {

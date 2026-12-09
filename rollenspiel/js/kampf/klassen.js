@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.40';
-import { KLASSEN } from './klassen_daten.js?v=n0.40';
-import * as toene from './toene_datei.js?v=n0.40';
-import { WELLE } from './klingenbild.js?v=n0.40';
+import { BLUT } from './formen.js?v=n0.41';
+import { KLASSEN } from './klassen_daten.js?v=n0.41';
+import * as toene from './toene_datei.js?v=n0.41';
+import { WELLE } from './klingenbild.js?v=n0.41';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -279,13 +279,14 @@ export class Faehigkeiten {
   // Wind-up: n steht still, in Blickrichtung; nach vor s läuft los(n)
   warte(n, vor, los) { n.schritt = (n2, dt) => { if (!n2.los && n2.t >= vor) { n2.los = true; los(n2); } n2.weiter?.(n2, dt); }; }
 
-  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false } = {}) {
+  // warn: Vorwarnung (Linie des Weges) zeigen; vor: Ausholpause bis zum Ansturm
+  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true } = {}) {
     const w = this.w, s = w.steuerung, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
     const frei = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.3) - 0.4));
     const VOR = vor;
     n.blick = blick; n.tempo = 0; n.dauer = VOR + d.dauer + 0.3;
     // Vorwarnung: Linie des Ansturms (und Kegel am Ende)
-    this.zb.warnung('linie', { m: p.clone().addScaledVector(dir, 0.2), richtung: blick, breite: 1.1, laenge: frei + 0.4, vor: VOR, wirkt: d.dauer + 0.1 });
+    if (warn) this.zb.warnung('linie', { m: p.clone().addScaledVector(dir, 0.2), richtung: blick, breite: 1.1, laenge: frei + 0.4, vor: VOR, wirkt: d.dauer + 0.1 });
     if (kegel) this.zb.warnung('kegel', { m: this.aufBoden(p.clone().addScaledVector(dir, frei)), richtung: blick, halb: kegel.halb, r: kegel.r, vor: VOR + d.dauer - 0.02, wirkt: 0.35 });
     this.clip('hieb', { tempo: 0.6 });
     this.warte(n, VOR, () => {
@@ -309,7 +310,8 @@ export class Faehigkeiten {
       });
     });
   }
-  sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true }); }
+  // Sturmschritt: ohne roten Kasten und ohne Ausholpause, sofort nach vorn (Colini 09.12.)
+  sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true, warn: false, vor: 0 }); }
   ansturm(n, d) { this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true }); }
 
   schildwall(n, d) {
