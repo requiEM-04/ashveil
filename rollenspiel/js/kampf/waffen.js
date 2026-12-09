@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.34';
-import * as klang from '../../../js/klang.js?v=n0.34';
-import { Zeitvertrag } from './zeit.js?v=n0.34';
-import * as toene from './toene_datei.js?v=n0.34';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.34';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.34';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.34';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.34';
+import { R, festerQuader } from '../physik.js?v=n0.35';
+import * as klang from '../../../js/klang.js?v=n0.35';
+import { Zeitvertrag } from './zeit.js?v=n0.35';
+import * as toene from './toene_datei.js?v=n0.35';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.35';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.35';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.35';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.35';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -27,7 +27,7 @@ export const WAFFEN = [
   // (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen; linke Hand am Stiel ist eingebacken)
   { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.28, 0.88],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
-    hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: aufladen, loslassen: Schlag von oben' },
+    hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: aufladen, loslassen: Rundschlag' },
   { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
     hinweis: 'Linke Maus: Schlag, weiter klicken: drei Schläge · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
@@ -80,13 +80,14 @@ export const ANGRIFFE = {
     [H('Hammer_Hieb3_1', null, 1.05, 25, 22, { wucht: 1.0, reichweite: 2.6, bogen: 1.6 })],
   ],
 };
-// Gehalten: ausholen (Schwert zurück, Hammer hoch), aufladen; die Waffe wächst und glüht im Element.
-// Loslassen: Schlag von oben mit Aufschlag am Boden (Fläche, Schaden und Größe nach Ladung).
-// Schwert: Sprung nach vorn mit Schlag von oben (Schwert_Sprung ab Bild 3, Treffer Bild 35), Hammer: Hieb3 weiter.
+// Gehalten: ausholen (Schwert tief nach hinten, Hammer hoch), aufladen; die Waffe wächst und glüht im Element.
+// Loslassen, Schwert: waagerechter Rundschlag aus der tiefen Ausholhaltung (Schwert_Hieb2_2: Bild 3 halten, Kontakt Bild 7),
+// Feuerfächer am Boden und Bogen in Hüfthöhe, trifft alle im Halbkreis vor der Figur (Fläche, Schaden, Größe nach Ladung).
+// Der Schlag von oben bleibt beim dritten Hieb der Folge. Hammer: Hieb3 weiter, Aufschlag am Boden.
 const LADEN = {
-  schwert: { clip: 'Schwert_Hieb1_2', halt: 8 / 30, spitze: 0.88, schlag: { clip: 'Schwert_Sprung', von: 3 / 30, kontakt: 35 / 30, bis: 54 / 30 },
-    schaden: l => Math.round(16 + 20 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 1.4 + l * 1.4, gross: l => 1 + 0.75 * l,
-    tempo: 1.1, reichweite: 2.6, bogen: 1.3 },
+  schwert: { clip: 'Schwert_Hieb2_2', von: 2 / 30, halt: 3 / 30, kontakt: 7 / 30, bis: 14 / 30, spitze: 0.88, rund: true, ein: 0.16,
+    schaden: l => Math.round(16 + 20 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.2 + l * 1.6, gross: l => 1 + 0.75 * l,
+    tempo: 0.9, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
     schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
@@ -332,7 +333,8 @@ export class Waffen {
     s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.locker = false;
     this.kam.ziel = 0;
     // Fähigkeiten der Klasse (Q, E, R, Ulti) zuerst; solange eine läuft, ruht die Waffe
-    if (this.fk.bild(dt, e)) { this.schweif && (this.schweif.an = false); }
+    // Fähigkeiten mit Waffen-Clips (Sturmschritt, Klingenwelle, Wuchtschlag): Schweif, solange die Klinge schnell schwingt
+    if (this.fk.bild(dt, e)) { this.schweif && (this.schweif.an = this.schwungSchweif(w, dtA)); }
     else if (w.art === 'nah') this.nahkampf(dtA, w, links, gedrueckt, losgelassen);
     else if (w.art === 'fern') this.fernkampf(dtA, w, rechts, gedrueckt, links, losgelassen);
     else this.zauber(dtA, w, links, rechts, gedrueckt, losgelassen, e);
@@ -374,17 +376,20 @@ export class Waffen {
     if (an) {
       this.blickNachKamera();
       this.steuerung.mod.tempo = an.lauf ?? 0.6;
-      if (an.laden) return this.aufladen(dt, w, an, links);
+      if (an.laden) { this.schweif.an = false; this._swAlt = null; return this.aufladen(dt, w, an, links); }
       an.t += dt;
       const ct = h.clipZeit(an.clip);
       if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.7;
       this.wurzelSchub(an, ct, dt);
-      // Schweif rund um die Kontakte, mit Nachschwung (die Klinge läuft nach dem Treffer weiter, der Schweif soll nicht abreißen)
-      this.schweif.an = ct != null && an.kontakte.some(k => ct > k.t - 0.3 && ct < k.t + 0.42);
+      // Schweif über den ganzen Schwung: solange die Klinge schnell läuft, dazu rund um die Kontakte mit Nachschwung
+      // (vorher nur das Fenster um den Kontakt: Anfang und Ende des Schwungs fehlten)
+      // Nach dem letzten Kontakt (+0,42 s) zählt das Tempo nicht mehr: das Zurückführen in die Garde zieht keinen Schweif
+      const schnell = this.schwungSchweif(w, dt), letzter = Math.max(...an.kontakte.map(k => k.t));
+      this.schweif.an = (schnell && ct != null && ct < letzter + 0.42) || (ct != null && an.kontakte.some(k => ct > k.t - 0.3 && ct < k.t + 0.42));
       // Prüfhilfe (F4): Bahn der Klingenspitze rund um den Kontakt (gelb), am Kontakt ein rotes Kreuz; dazu die Trefferzone am Boden
       const spitze = this.zonenZeigen ? this.klingenSpitze(w) : null;
       if (spitze && this.schweif.an) { if (an.spurAlt) this.effekte.strahl(an.spurAlt, spitze, '#ffd84a', 0.07, 1.2, false); an.spurAlt = spitze; }
-      if (an.wusch != null && ct != null && ct >= an.wusch) { an.wusch = null; this.tonWusch(w); }
+      if (an.wusch != null && ct != null && ct >= an.wusch) { an.wusch = null; this.tonWusch(w, an.kontakte[0]?.flaeche ? 1.5 : undefined); }
       for (const k of an.kontakte) {
         if (k.erledigt || ct == null || ct < k.t) continue;
         k.erledigt = true;
@@ -467,7 +472,7 @@ export class Waffen {
 
   // Ausholen bis zum Haltebild; vorher: wie lange schon gedrückt (zählt zum Aufladen)
   ausholen(def, vorher) {
-    this.held.spiele(def.clip, { von: 0, bis: def.halt, tempo: 1.1, halten: true, ein: 0.08 });
+    this.held.spiele(def.clip, { von: def.von ?? 0, bis: def.halt, tempo: def.von != null ? 0.5 : 1.1, halten: true, ein: def.ein ?? 0.08 });
     this.ladung = 0; this.gross = null;
     this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.55, wz: null, gross: true };
   }
@@ -494,14 +499,30 @@ export class Waffen {
     const tempo = def.tempo, S = def.schlag;
     const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
     const kontakt = S ? S.kontakt : def.kontakt;
-    // Schwert: aus dem Ausholen in den Sprung mit Schlag von oben; Hammer: Hieb3 läuft ab der jetzigen Stelle weiter
+    // Clip läuft ab der jetzigen Stelle weiter (Schwert: Rundschlag, Hammer: Hieb3); mit schlag: anderer Clip ab schlag.von
     const rest = S ? h.spiele(S.clip, { von: S.von, bis: S.bis, tempo, ein: 0.12, aus: 0.25 }) : h.weiter({ bis: def.bis, tempo });
     if (S) { an.clip = S.clip; an.wz = null; }
-    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l) }];
+    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l), rund: !!def.rund, ladung: l }];
     an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = S ? 0 : 0.3;
     an.folge = null;
     an.wusch = Math.max(jetzt, kontakt - 0.11 * tempo);
     this.ladung = 0;
+  }
+
+  // Klingenspitze schneller als 5,5 m/s relativ zum Helden (in seiner Blickrichtung gerechnet, Laufen und Drehen zählen nicht):
+  // Schweif an, danach 0,16 s Nachlauf. dt 0 (Einfrieren): Zustand bleibt.
+  schwungSchweif(w, dt) {
+    if (dt <= 0) return !!this.schweif?.an;
+    const ws = this.held.waffen[w.name];
+    // Im Ansturm (dash) kein Schweif: das Band liegt in der Welt und würde über die ganze Strecke schmieren
+    if (w.art !== 'nah' || !w.klinge || !ws?.obj.visible || this.steuerung.dash) { this._swAlt = null; this._swZeit = 0; return false; }
+    ws.obj.updateWorldMatrix(true, false);
+    const f = this.steuerung.fuss, b = this.steuerung.blick, p = ws.obj.localToWorld(V(0, 0, w.klinge[1])).sub(f);
+    const c = Math.cos(b), sn = Math.sin(b), lok = V(p.x * c - p.z * sn, p.y, p.x * sn + p.z * c);
+    const v = this._swAlt ? lok.distanceTo(this._swAlt) / dt : 0;
+    this._swAlt = lok;
+    this._swZeit = v > 5.5 ? 0.16 : Math.max(0, (this._swZeit || 0) - dt);
+    return this._swZeit > 0;
   }
 
   // Spitze der Klinge in der Welt (Schwert, Hammerkopf), null ohne Waffe
@@ -526,13 +547,16 @@ export class Waffen {
   }
 
   // Effekt-Töne aus Dateien (Sound-Paket), sonst der alte Synth-Ton aus klang.js
-  tonWusch(w) {
+  // st: Stärke des Bass-Unterbaus (aufgeladen 1,5)
+  tonWusch(w, st) {
     const schwer = w.name === 'hammer';
     if (!toene.spiele('wusch', { tief: schwer ? 2 : 0, pegel: schwer ? 1.1 : 1 })) klang.daneben();
+    toene.bass('schwung', { st: st ?? (schwer ? 0.9 : 0.65) });
   }
-  tonTreffer(w, ziel, krit) {
+  tonTreffer(w, ziel, krit, st) {
     const stumpf = w.name === 'hammer';
     const name = ziel?.wipp ? 'treffer_puppe' : stumpf ? 'treffer_stumpf' : 'treffer_klinge';
+    toene.bass('schlag', { st: st ?? (krit ? 1.25 : stumpf ? 1.05 : 0.85) });
     if (!toene.spiele(name, { p: ziel?.rumpf })) { klang.hieb({ waffe: w.modell, krit }); return; }
     if (krit && name === 'treffer_klinge') toene.spiele('treffer_stumpf', { pegel: 0.6 });
   }
@@ -541,7 +565,17 @@ export class Waffen {
     const s = this.steuerung;
     const flaeche = k.flaeche || 0;
     let getroffen;
-    if (flaeche) {
+    if (flaeche && k.rund) {
+      // Rundschlag (aufgeladenes Schwert): Bogen aus dem Element in Hüfthöhe, Feuerfächer am Boden vor der Figur,
+      // trifft alle im Halbkreis bis flaeche m (nah voller Schaden, weiter 60 %)
+      const l = k.ladung ?? 1, halb = 1.2;
+      const b = this.boden(s.fuss.clone().setY(s.fuss.y + 0.5), 3) || s.fuss.clone();
+      this.effekte.hiebBogen(V(s.fuss.x, s.fuss.y + 1.0, s.fuss.z), s.blick, this.E.schweif, 1.5 + flaeche * 0.4, false);
+      this.zauberbild.elementWelle(b, s.blick, halb, flaeche, 0.8 + 0.5 * l, { tempo: 13 });
+      toene.bass('schlag', { st: 1.1 + 0.5 * l });
+      if (!toene.spiele('hammer_boden', { pegel: 0.45 + 0.35 * l, tief: 3 })) klang.boden();
+      getroffen = this.puppen.imBogen(s.fuss, s.blick, flaeche + 0.3, halb).map(z => z.puppe).filter(p => Math.abs(p.p.y - s.fuss.y) < 1.8);
+    } else if (flaeche) {
       // Wuchtschlag: Druckwelle am Boden vor der Figur, trifft alle im Kreis
       // Steht der Held, Bodenschlag am echten Boden vor ihm; ist er in der Luft, Luftstoß an der Waffe, kein Bodenbild
       const vorn = V(s.fuss.x + Math.sin(s.blick) * 1.3, s.fuss.y, s.fuss.z + Math.cos(s.blick) * 1.3);
@@ -570,7 +604,7 @@ export class Waffen {
       const schaden = flaeche && !nah ? Math.round(k.schaden * 0.6) : k.schaden;
       this.treffer(p, schaden, { krit: !!k.krit, punkt, richtung: zu, wucht: k.wucht ?? 0.5 });
     }
-    this.tonTreffer(w, getroffen[0], !!k.krit);
+    this.tonTreffer(w, getroffen[0], !!k.krit, k.rund ? 0.6 : undefined);
     const schwer = (k.wucht ?? 0.5) >= 0.8;
     // Treffer-Stopp nur bei echtem Treffer: leicht 55 ms, schwer 95 ms, kritisch 105 ms; Bildrand pulsiert karmesin
     const st = k.krit ? 1.5 : schwer ? 1.2 : 0.8;

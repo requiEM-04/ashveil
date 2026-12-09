@@ -2,7 +2,7 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.34';
+import { ausgang } from '../../../js/klang.js?v=n0.35';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -65,3 +65,34 @@ export function spiele(name, { pegel = 1, tief = 0, tempo = 1, nach = 0, p = nul
   return true;
 }
 export const hat = name => PUFFER.has(name);
+
+// Bass-Unterbau, selbst erzeugt: Druck unter Schwung und Treffer. Tiefer Sinus mit Tonhöhenfall plus leichte Sättigung,
+// damit der Druck auch auf kleinen Lautsprechern als Wucht ankommt (Obertöne von 100–300 Hz).
+// art 'schlag': schneller Fall 140→48 Hz (Treffer, Aufschlag); 'schwung': weiches An- und Abschwellen 95→52 Hz mit tiefem Rauschen.
+// st: Stärke (0,5 leicht … 1,6 aufgeladen), nach: s Verzögerung.
+let SATT = null, RAUSCH = null;
+export function bass(art = 'schlag', { st = 1, nach = 0 } = {}) {
+  const a = ausgang(); if (!a || !a.hoerbar || st <= 0) return;
+  const ac = a.ac, t = ac.currentTime + Math.max(0, nach), schlag = art === 'schlag';
+  try {
+    if (!SATT) { SATT = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; SATT[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } }
+    const sat = ac.createWaveShaper(); sat.curve = SATT;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = schlag ? 420 : 260; lp.Q.value = 0.7;
+    const g = ac.createGain(), dauer = (schlag ? 0.26 : 0.34) * (0.85 + 0.25 * Math.min(st, 1.6)), spitze = Math.min(0.95, (schlag ? 0.62 : 0.38) * st);
+    g.gain.setValueAtTime(0.0001, t);
+    if (schlag) { g.gain.linearRampToValueAtTime(spitze, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer); }
+    else { g.gain.linearRampToValueAtTime(spitze, t + dauer * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer); }
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(schlag ? 140 : 95, t); o.frequency.exponentialRampToValueAtTime(schlag ? 48 : 52, t + dauer * (schlag ? 0.55 : 0.9));
+    o.connect(sat); sat.connect(lp); lp.connect(g); g.connect(a.haupt);
+    o.start(t); o.stop(t + dauer + 0.05);
+    // Schwung: tiefes Rauschen (Luft, die verdrängt wird)
+    if (!schlag) {
+      if (!RAUSCH) { RAUSCH = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = RAUSCH.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const r = ac.createBufferSource(); r.buffer = RAUSCH;
+      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(380, t); f.frequency.exponentialRampToValueAtTime(140, t + dauer);
+      const gr = ac.createGain(); gr.gain.setValueAtTime(0.0001, t); gr.gain.linearRampToValueAtTime(0.32 * st, t + dauer * 0.4); gr.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+      r.connect(f); f.connect(gr); gr.connect(a.haupt); r.start(t); r.stop(t + dauer + 0.05);
+    }
+  } catch (e) { /* ohne Bass weiter */ }
+}
