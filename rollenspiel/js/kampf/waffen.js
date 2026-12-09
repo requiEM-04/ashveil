@@ -67,11 +67,11 @@ export const ULTI = { reich: 32, r: 10, nah: 2, frost: 0.32, kerbe: 1.0, kerbeAb
 const H = (clip, ende, tempo, t, schaden, mehr = {}) => ({ clip, ende, tempo, kontakte: [{ t: t / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
 export const ANGRIFFE = {
   schwert: [
-    [H('Schwert_Hieb1_1', 'Schwert_Hieb1_Ende_1', 1.2, 16, 10), H('Schwert_Hieb1_2', 'Schwert_Hieb1_Ende_2', 1.15, 13, 10, { reichweite: 2.3 })],
+    [H('Schwert_Hieb1_1', 'Schwert_Hieb1_Ende_1', 1.2, 16, 10), H('Schwert_Hieb1_2', 'Schwert_Hieb1_Ende_2', 1.15, 12, 10, { reichweite: 2.3 })],
     [H('Schwert_Hieb2_1', 'Schwert_Hieb2_Ende_1', 1.2, 11, 11, { bogen: 1.1 }), H('Schwert_Hieb2_2', 'Schwert_Hieb2_Ende_2', 1.15, 6, 11, { bogen: 1.1, reichweite: 2.3 }),
       H('Schwert_Hieb2_3', 'Schwert_Hieb2_Ende_3', 1.15, 8, 11, { bogen: 1.0 })],
     [H('Schwert_Hieb3_1', null, 1.15, 13, 16, { wucht: 0.9, reichweite: 2.4, bogen: 1.5 }), H('Schwert_Hieb3_2', null, 1.1, 11, 16, { wucht: 0.95, reichweite: 2.4, bogen: 1.4 }),
-      H('Schwert_Hieb3_3', null, 1.1, 8, 16, { wucht: 0.9, reichweite: 2.7, bogen: 1.2 })],
+      H('Schwert_Hieb3_3', null, 1.1, 7, 16, { wucht: 0.9, reichweite: 2.7, bogen: 1.2 })],
   ],
   hammer: [
     [H('Hammer_Hieb1_1', 'Hammer_Hieb1_Ende_1', 1.05, 11, 13, { wucht: 0.7, reichweite: 2.4, bogen: 1.1 }), H('Hammer_Hieb1_2', 'Hammer_Hieb1_Ende_2', 1.05, 14, 14, { wucht: 0.75, reichweite: 2.4, bogen: 1.0 }),
