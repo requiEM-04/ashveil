@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.36">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.36">
+  <link rel="stylesheet" href="stil.css?v=n0.37">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.37">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -21,15 +21,16 @@
     <canvas id="buehne" aria-hidden="true"></canvas>
     <nav class="menue" aria-label="Hauptmenü">
       <button class="punkt" data-spiel><span class="raute l"></span>Feldzug beginnen<span class="raute r"></span></button>
+      <div class="paar"><button class="punkt klein" data-raum-neu>Raum erzeugen</button><button class="punkt klein" data-raum-bei>Raum beitreten</button></div>
       <div class="trenner"></div>
       <button class="punkt" data-karte><span class="raute l"></span>Das Niemandsland<span class="raute r"></span></button>
+      <button class="punkt" data-profil><span class="raute l"></span>Profil<span class="raute r"></span></button>
       <button class="punkt" data-bald><span class="raute l"></span>Regelbuch<span class="raute r"></span></button>
       <button class="punkt" data-einstellungen><span class="raute l"></span>Einstellungen<span class="raute r"></span></button>
     </nav>
     <div class="bald" aria-live="polite"></div>
-    <div class="einstellungen" hidden>
+    <div class="einstellungen" data-tafel="einstellungen" hidden>
       <h2>Einstellungen</h2>
-      <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name (für das Spiel zu zweit)"></div>
       <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
       <div class="zeile"><span>Töne</span><div class="wahl" data-wahl="ton"><button data-wert="aus">Aus</button><button data-wert="leise">Leise</button><button data-wert="normal">Normal</button><button data-wert="laut">Laut</button></div></div>
       <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
@@ -37,6 +38,39 @@
       <div class="zeile"><span>Wackeln</span><div class="wahl" data-wahl="wackeln"><button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button></div></div>
       <div class="zeile"><span>Tageszeit</span><div class="wahl" data-wahl="zeit"><button data-wert="tag">Tag</button><button data-wert="nacht">Nacht</button></div></div>
       <div class="zeile"><span>Wechsel</span><div class="wahl" data-wahl="lauf"><button data-wert="an">Läuft</button><button data-wert="aus">Bleibt</button></div></div>
+      <button class="zurueck">Zurück</button>
+    </div>
+    <!-- Profil: Name und der aktuelle Held (Bild ist noch ein Platzhalter) -->
+    <div class="einstellungen profil" data-tafel="profil" hidden>
+      <h2>Profil</h2>
+      <div class="held-karte">
+        <div class="held-bild"><img alt="" hidden><svg class="umriss" viewBox="0 0 64 80" aria-hidden="true"><path d="M32 6c-9 0-15 7-16 16-1 6 1 11 4 15-9 3-15 10-16 20L3 76h58l-1-19c-1-10-7-17-16-20 3-4 5-9 4-15-1-9-7-16-16-16z"/><path class="gesicht" d="M32 17c-4 0-7 4-7 9s3 9 7 9 7-4 7-9-3-9-7-9z"/></svg><svg class="zeichen" viewBox="0 0 32 32" aria-hidden="true"></svg></div>
+        <div class="held-text">
+          <span class="ueber">Dein Held</span>
+          <b data-held-titel>Noch kein Held</b>
+          <small data-held-mehr>Er entsteht beim ersten Feldzug.</small>
+        </div>
+      </div>
+      <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name"></div>
+      <div class="zeile"><span>Freundescode</span><span class="freundescode" data-freundescode>…</span></div>
+      <p class="tafel-hinweis">Bild und Werte des Helden kommen später, das hier ist ein Platzhalter.</p>
+      <button class="zurueck">Zurück</button>
+    </div>
+    <!-- Raum: vierstelliger Code, wer da ist, gemeinsam starten -->
+    <div class="einstellungen raum" data-tafel="raum" hidden>
+      <h2>Raum</h2>
+      <div class="raum-code" data-raum-code aria-label="Raumcode"><span>·</span><span>·</span><span>·</span><span>·</span></div>
+      <p class="tafel-hinweis" data-raum-hinweis>Raum wird geöffnet …</p>
+      <ul class="raum-liste" data-raum-liste></ul>
+      <button class="los" data-raum-los disabled>Gemeinsam starten</button>
+      <button class="zurueck" data-raum-weg>Raum verlassen</button>
+    </div>
+    <div class="einstellungen beitreten" data-tafel="beitreten" hidden>
+      <h2>Raum beitreten</h2>
+      <p class="tafel-hinweis">Gib den vierstelligen Code ein, den dir der andere nennt.</p>
+      <input class="code-feld" data-code-feld inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" spellcheck="false" aria-label="Raumcode">
+      <p class="raum-meldung" data-raum-meldung aria-live="polite"></p>
+      <button class="los" data-beitreten disabled>Beitreten</button>
       <button class="zurueck">Zurück</button>
     </div>
     <img class="logo-bild" src="menue/logo_standbild.webp" alt="Ashveil" draggable="false">
@@ -150,6 +184,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.36"></script>
+  <script type="module" src="js/einstieg.js?v=n0.37"></script>
 </body>
 </html>

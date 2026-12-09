@@ -10,12 +10,12 @@
 //   netz.beiTreffer = gegner.beiTreffer;                                                    // gleiche Wirkung wie ein Gegner-Hieb
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.36';
-import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.36';
-import { Lobby } from './lobby.js?v=n0.36';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.36';
-import { Tafel } from './tafel.js?v=n0.36';
-import { profilbildMachen } from './profilbild.js?v=n0.36';
+import { Konto } from './konto.js?v=n0.37';
+import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.37';
+import { Lobby } from './lobby.js?v=n0.37';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.37';
+import { Tafel } from './tafel.js?v=n0.37';
+import { profilbildMachen } from './profilbild.js?v=n0.37';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -66,7 +66,8 @@ export class Netz {
     try { await this.lobby.start(); } catch (e) { console.warn('Netz: Treffpunkt', e); }
     this.tafel.neu();
     const code = codeAus(P.get('raum'));
-    if (codeOk(code)) { await this.betreten(code); this.tafel.oeffnen(); }
+    // Aus dem Warteraum des Hauptmenüs (?gruppe=…): gleich spielen, ohne die Raum-Tafel zu öffnen
+    if (codeOk(code)) { await this.betreten(code); if (!P.has('gruppe')) this.tafel.oeffnen(); }
   }
 
   // ---------- Raum ----------
@@ -179,4 +180,4 @@ export class Netz {
   }
 }
 
-export { Mitspieler } from './mitspieler.js?v=n0.36';
+export { Mitspieler } from './mitspieler.js?v=n0.37';

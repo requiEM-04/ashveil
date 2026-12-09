@@ -2,8 +2,8 @@
 // Wer den Raum erstellt hat (früheste Eintrittszeit), bestimmt die Tageszeit für beide.
 // Wer im Raum ist, sieht man über die Anwesenheit im Kanal „ashveil-raum-CODE“. Die ersten beiden (nach Eintrittszeit) spielen,
 // ein Dritter bekommt „Raum voll“. Über denselben Kanal laufen der Verbindungsaufbau und, falls nötig, der Umweg.
-import { kanalOeffnen } from './kanal.js?v=n0.36';
-import { Verbindung } from './verbindung.js?v=n0.36';
+import { kanalOeffnen } from './kanal.js?v=n0.37';
+import { Verbindung } from './verbindung.js?v=n0.37';
 
 // belegt: Codes, in denen gerade jemand ist (aus dem Treffpunkt), werden nicht vergeben
 export function raumCode(belegt = new Set()) {
@@ -42,7 +42,11 @@ export class Raum {
     const k = this.kanal = await kanalOeffnen('ashveil-raum-' + code, this.konto.id);
     if (this.kanal !== k) return;          // inzwischen verlassen
     k.beiNachricht(m => this.nachricht(m));
-    this.seit = Date.now();
+    // Kommt man aus dem Warteraum als dessen Ersteller (?gruppe=ersteller), bleibt man Ersteller (bestimmt die Tageszeit),
+    // auch wenn der Mitspieler schneller lädt
+    // (erst hier gelesen: der Warteraum lädt dieses Modul schon im Menü, bevor er ?gruppe setzt)
+    const q = new URLSearchParams(location.search);
+    this.seit = Date.now() - (q.get('gruppe') === 'ersteller' && q.get('raum') === code ? 60000 : 0);
     k.beiPraesenz(l => this.anwesend(l));
     await k.praesenz({ ...this.konto.profil(), seit: this.seit });
     if (this.status === 'betreten') this.statusSetzen('warten', k.fehler ? 'Treffpunkt nur lokal: ' + k.fehler : '');
