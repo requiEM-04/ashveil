@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.42';
-import { KLASSEN } from './klassen_daten.js?v=n0.42';
-import * as toene from './toene_datei.js?v=n0.42';
-import { WELLE } from './klingenbild.js?v=n0.42';
+import { BLUT } from './formen.js?v=n0.43';
+import { KLASSEN } from './klassen_daten.js?v=n0.43';
+import * as toene from './toene_datei.js?v=n0.43';
+import { WELLE } from './klingenbild.js?v=n0.43';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -53,6 +53,9 @@ export const FAEHIG = {
   schildwall: { titel: 'Schildwall', zeichen: 'schild', abkling: 20, dauer: 4, text: '4 s halber Schaden, etwas langsamer' },
   herausfordern: { titel: 'Herausfordern', zeichen: 'ruf', abkling: 24, r: 8, betaeubung: 0.8, dauer: 6, mal: 1.25, text: 'Gegner im Umkreis stocken und nehmen 6 s mehr Schaden' },
   ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 13, weite: 10, dauer: 0.3, schaden: 11, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
+  // Krieger (Colini 09.12.: statt Schildwall und Herausfordern)
+  konter: { titel: 'Konter', zeichen: 'konter', abkling: 10, fenster: 0.7, schaden: 32, betaeubung: 1.0, wucht: 1.3, text: 'Parade 0,7 s: wer dich trifft, kriegt sofort einen harten Gegenhieb' },
+  sprungschlag: { titel: 'Sprungschlag', zeichen: 'sprungschlag', abkling: 16, weite: 8, r: 3.2, schaden: 30, betaeubung: 0.8, text: 'Sprung bis 8 m zum Fadenkreuz, der Aufschlag wirft Gegner um' },
   durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 14, r: 3, schaden: 24, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
   raserei: { titel: 'Raserei', zeichen: 'wut', abkling: 26, dauer: 6, text: '6 s schnellere Hiebe, mehr Schaden, Treffer heilen' },
   schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 9, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
@@ -137,7 +140,9 @@ export class Faehigkeiten {
   // nach einem Treffer: Raserei heilt
   nachTreffer(ziel, n) { if (this.buff.raserei > 0) this.heilen(n * 0.2, false); }
   // Schaden am Helden: Schildwall, Unbeugsam, Hülle
-  abfangen(n) {
+  // richtung: woher der Schlag kommt (zeigt vom Angreifer zum Helden); Konter fängt ganz ab und schlägt zurück
+  abfangen(n, { richtung = null } = {}) {
+    if (this.buff.konter > 0) { this.konterLos(richtung); return 0; }
     if (this.buff.unbeugsam > 0) n *= 0.4;
     if (this.buff.schildwall > 0) { n *= 0.5; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.95), this.vorne().negate(), 0.9); }
     if (this.huelle > 0) { const a = Math.min(this.huelle, n); this.huelle -= a; n -= a; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.85), this.vorne().negate(), 0.8); if (this.huelle <= 0) this.buff.schutzwort = 0; }
@@ -321,6 +326,75 @@ export class Faehigkeiten {
   // Ton aus Datei (ansturm: Knurren, Antritt, Aufprall bei 0,3 s), sonst Knurren vorn und Wusch beim Losrennen
   ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, datei: 'ansturm' }); }
 
+  // Konter: Parade-Haltung (Schwert erhoben, Hammer hoch), wer in dem Fenster trifft, macht keinen Schaden und kriegt
+  // sofort den Rest des Schlags von oben ab (konterLos). Ohne Treffer endet die Haltung einfach.
+  konterPose() { return this.w.waffe.name === 'hammer' ? { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30 } : { clip: 'Schwert_Hieb3_1', halt: 6 / 30, kontakt: 13 / 30 }; }
+  konter(n, d) {
+    const w = this.w, h = w.held, P = this.konterPose();
+    n.dauer = d.fenster; n.tempo = 0.3; n.blick = this.blick();
+    this.buff.konter = d.fenster;
+    if (h.hat(P.clip)) h.spiele(P.clip, { von: 0, bis: P.halt, tempo: 1.4, halten: true, ein: 0.08 });
+    this.zb.elementAura(this.brustF(), d.fenster, 0.9, { n: 3 });
+    this.tonBass('wusch', { schwer: 0.3, dauer: 0.2 }, this.brust());
+    n.schritt = (n2, dt) => { if (!n2.aus && n2.t + dt >= n2.dauer) { n2.aus = true; this.buff.konter = 0; h.einmalStop(); } };
+  }
+  konterLos(richtung) {
+    const w = this.w, h = w.held, d = FAEHIG.konter, P = this.konterPose();
+    this.buff.konter = 0;
+    const zu = richtung && (richtung.x || richtung.z) ? V(-richtung.x, 0, -richtung.z).normalize() : this.vorne(), blick = Math.atan2(zu.x, zu.z);
+    const tempo = 1.7, treff = Math.max(0.05, (P.kontakt - P.halt) / tempo);
+    const n = { id: 'konterHieb', t: 0, dauer: treff + 0.3, d, blick, tempo: 0 };
+    this.nun = n;
+    w.steuerung.blick = blick;
+    if (h.hat(P.clip)) h.spiele(P.clip, { von: P.halt, tempo, ein: 0.04, aus: 0.2 });
+    // Klirren der Parade, Funken zwischen den Klingen, dann der Gegenhieb
+    toene.spiele('block', { pegel: 1.1 });
+    this.zb.elementPrall(this.brust().addScaledVector(zu, 0.7), zu.clone().negate(), 1.3);
+    w.effekte.wucht?.({ wackeln: 6 });
+    this.cd.e = Math.min(this.cd.e, 3);   // gelungener Konter: gleich wieder bereit
+    this.warte(n, treff, () => {
+      const vor = w.puppen.imBogen(this.fuss(), blick, 2.8, 1.0).map(x => x.puppe).filter(t => !t.tot);
+      if (!toene.spiele('krieger_treffer', { p: this.brust(), pegel: 1.1 })) this.tonBass('druck', {}, this.brust());
+      w.effekte.wucht?.({ wackeln: 12 }); w.zauberbild.nachbild?.blitz(0.15);
+      for (const t of vor) { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: zu.clone(), reaktion: 'schwer', krit: true }); w.puppen.betaeuben(t, d.betaeubung, 0.5); }
+    });
+  }
+  // Sprungschlag: Sprung zum Fadenkreuz (bis weite m, vor einem Ziel), in der Luft der Schlag von oben, Aufschlag im Kreis r
+  sprungschlag(n, d) {
+    const w = this.w, s = w.steuerung, von = this.fuss(), fk = this.fadenkreuz(d.weite + 3);
+    const ziel = fk.ziel ? fk.ziel.p.clone() : fk.punkt.clone();
+    const dir = V(ziel.x - von.x, 0, ziel.z - von.z);
+    let weite = dir.length();
+    if (weite < 0.5) { dir.copy(this.vorne()); weite = d.weite * 0.5; } else dir.divideScalar(weite);
+    if (fk.ziel) weite -= 1.1;
+    weite = Math.max(1.5, Math.min(d.weite, weite));
+    weite = Math.max(0, Math.min(weite, w.weltWeg(von.clone().setY(von.y + 1.2), dir, weite, 0.3) - 0.4));
+    const blick = Math.atan2(dir.x, dir.z), tempo = 1.4;
+    const c = this.clip('boden', { tempo });
+    const treff = (c.name === 'Schwert_Sprung' ? 35 / 30 : c.name === 'Hammer_Hieb3' ? 25 / 30 : 23 / 30) / tempo;
+    n.blick = blick; n.tempo = 0; n.dauer = treff + 0.35;
+    // Flugzeit ≈ treff: hoch mit Schwerkraft, runter 1,3-mal so stark (werte.js) → vy ≈ treff / 0,11
+    s.dashStart(dir, weite, treff * 0.92, true);
+    s.vy = Math.max(s.vy || 0, Math.min(9, treff / 0.11));
+    const b0 = this.aufBoden(von.clone().addScaledVector(dir, weite));
+    this.tonBass('wusch', { schwer: 0.8, dauer: 0.4 }, this.brust());
+    this.zb.elementAura(this.brustF(), treff, 1.2, { n: 5 });
+    n.schritt = n2 => {
+      if (!n2.warn && n2.t >= treff - 0.25) { n2.warn = true; this.zb.warnung('kreis', { m: b0, r: d.r, vor: 0.25, wirkt: 0.3 }); }
+      if (n2.fertig || n2.t < treff) return;
+      n2.fertig = true;
+      const b = this.aufBoden(this.fuss().addScaledVector(dir, 0.9));
+      this.zb.bodenSchlag(b, { st: 1.8, r: d.r });
+      this.zb.elementWelle(b, 0, Math.PI, d.r, 1.1, { tempo: 12 });
+      if (!toene.spiele('hammer_boden', { p: b, pegel: 1.1 })) this.tonBass('druck', {}, b); else w.bassKit?.('schlag', 1.3);
+      w.effekte.wucht?.({ wackeln: 16 }); w.beiEinschlag?.(1);
+      for (const t of this.ziele(b, d.r)) {
+        const r = V(t.p.x - b.x, 0, t.p.z - b.z), ab = r.length(); r.divideScalar(ab || 1);
+        this.hieb(t, Math.round(d.schaden * (1 - 0.35 * Math.min(1, ab / d.r))), { wucht: 1.5, richtung: r, reaktion: ab < d.r * 0.6 ? 'um' : 'schwer' });
+        w.puppen.betaeuben(t, d.betaeubung, 0.5);
+      }
+    };
+  }
   schildwall(n, d) {
     this.buff.schildwall = d.dauer; n.dauer = 0.15;
     const f = this.heldF(), vor = { folgen: () => this.fuss().add(this.vorne()) };

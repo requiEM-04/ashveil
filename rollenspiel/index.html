@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.42">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.42">
+  <link rel="stylesheet" href="stil.css?v=n0.43">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.43">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -32,7 +32,7 @@
     <div class="einstellungen" data-tafel="einstellungen" hidden>
       <h2>Einstellungen</h2>
       <div class="zeile"><span>Grafik</span><div class="wahl" data-wahl="grafik"><button data-wert="leicht">Leicht</button><button data-wert="mittel">Mittel</button><button data-wert="hoch">Hoch</button></div></div>
-      <div class="zeile"><span>Töne</span><div class="wahl" data-wahl="ton"><button data-wert="aus">Aus</button><button data-wert="leise">Leise</button><button data-wert="normal">Normal</button><button data-wert="laut">Laut</button></div></div>
+      <div class="zeile"><span>Töne</span><div class="wahl laut" data-ton><button data-ton-aus>Aus</button><input class="tonregler" type="range" min="0" max="100" step="1" data-ton-regler aria-label="Lautstärke"><span class="laut-zahl" data-ton-zahl></span></div></div>
       <div class="zeile"><span>Bewegung</span><div class="wahl" data-wahl="ruhig"><button data-wert="aus">Voll</button><button data-wert="an">Ruhig</button></div></div>
       <div class="zeile"><span>Blitze</span><div class="wahl" data-wahl="blitze"><button data-wert="voll">Voll</button><button data-wert="gedaempft">Gedämpft</button></div></div>
       <div class="zeile"><span>Wackeln</span><div class="wahl" data-wahl="wackeln"><button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button></div></div>
@@ -53,7 +53,7 @@
       </div>
       <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name"></div>
       <div class="zeile"><span>Freundescode</span><span class="freundescode" data-freundescode>…</span></div>
-      <p class="tafel-hinweis">Bild und Werte des Helden kommen später, das hier ist ein Platzhalter.</p>
+      <p class="tafel-hinweis">Zum Drehen am Helden ziehen. Werte des Helden kommen später.</p>
       <button class="zurueck">Zurück</button>
     </div>
     <!-- Raum: vierstelliger Code, wer da ist, gemeinsam starten -->
@@ -151,8 +151,8 @@
     </div>
     <div class="zeile">
       <span>Töne</span>
-      <div class="wahl" id="toene">
-        <button data-ton="aus">Aus</button><button data-ton="leise">Leise</button><button data-ton="normal">Normal</button><button data-ton="laut">Laut</button>
+      <div class="wahl laut" id="toene">
+        <button data-ton-aus>Aus</button><input class="tonregler" type="range" min="0" max="100" step="1" data-ton-regler aria-label="Lautstärke"><span class="laut-zahl" data-ton-zahl></span>
       </div>
     </div>
     <div class="zeile">
@@ -184,6 +184,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.42"></script>
+  <script type="module" src="js/einstieg.js?v=n0.43"></script>
 </body>
 </html>

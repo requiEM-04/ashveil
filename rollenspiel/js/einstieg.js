@@ -10,11 +10,11 @@ const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().le
 const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
-const spiel = () => import('./start.js?v=n0.42');
+const spiel = () => import('./start.js?v=n0.43');
 // Töne: gleiche Wahl wie in der Pause (ton_einstellung.js)
-const tonModul = () => import('./ton_einstellung.js?v=n0.42');
+const tonModul = () => import('./ton_einstellung.js?v=n0.43');
 // Blitze und Wackeln: gleiche Wahl wie in der Pause (ruhe.js)
-const ruheModul = () => import('./ruhe.js?v=n0.42');
+const ruheModul = () => import('./ruhe.js?v=n0.43');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -35,9 +35,10 @@ async function menue() {
   const laden = $('#laden'), hm = $('#hauptmenue');
   laden.hidden = true;
   hm.hidden = false;
-  const zumSpiel = () => { hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
+  let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
+  const zumSpiel = () => { profilHeld?.weg(); profilHeld = null; hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.42'); }
+  try { M = await import('../menue/menue.js?v=n0.43'); }
   catch (e) { console.error(e); zumSpiel(); return; }
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
@@ -85,6 +86,13 @@ async function menue() {
 
   // ---------- Einstellungen: Grafikstufe, Tageszeit und Töne (gelten im Spiel) und Bewegung (Ruhig) ----------
   const tafel = tafelVon('einstellungen');
+  // Töne: Aus-Knopf und stufenloser Regler (ton_einstellung.js verdrahtet beides, einmal)
+  let tonVerdrahtet = null;
+  const tonZeile = () => {
+    if (tonVerdrahtet) { tonVerdrahtet(); return; }
+    const z = tafel.querySelector('[data-ton]'); if (!z) return;
+    tonModul().then(t => { tonVerdrahtet = t.tonZeile({ knopf: z.querySelector('[data-ton-aus]'), regler: z.querySelector('[data-ton-regler]'), zahl: z.querySelector('[data-ton-zahl]') }); t.tonAnwenden(); }).catch(() => {});
+  };
   const zeigen = () => {
     const g = lies(GRAFIK) || 'mittel', r = M.ruhigIst() ? 'an' : 'aus';
     for (const b of tafel.querySelectorAll('[data-wahl="grafik"] button')) b.classList.toggle('an', b.dataset.wert === g);
@@ -92,7 +100,7 @@ async function menue() {
     const z = zeitLesen();
     for (const b of tafel.querySelectorAll('[data-wahl="zeit"] button')) b.classList.toggle('an', b.dataset.wert === z.stand);
     for (const b of tafel.querySelectorAll('[data-wahl="lauf"] button')) b.classList.toggle('an', (b.dataset.wert === 'an') === z.lauf);
-    tonModul().then(t => { const w = t.tonLesen(); for (const b of tafel.querySelectorAll('[data-wahl="ton"] button')) b.classList.toggle('an', b.dataset.wert === w); }).catch(() => {});
+    tonZeile();
     ruheModul().then(r => { for (const art of ['blitze', 'wackeln']) { const w = r.ruheLesen(art); for (const b of tafel.querySelectorAll(`[data-wahl="${art}"] button`)) b.classList.toggle('an', b.dataset.wert === w); } }).catch(() => {});
   };
   $('#hauptmenue .punkt[data-einstellungen]').addEventListener('click', () => { zeigen(); tafelZeigen('einstellungen'); });
@@ -103,7 +111,6 @@ async function menue() {
     else if (art === 'zeit') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), stand: b.dataset.wert }));
     else if (art === 'lauf') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), lauf: b.dataset.wert === 'an' }));
     else if (art === 'blitze' || art === 'wackeln') { const w = b.dataset.wert; ruheModul().then(r => { r.ruheSetzen(art, w); zeigen(); }).catch(() => {}); return; }
-    else if (art === 'ton') { const w = b.dataset.wert; tonModul().then(t => { t.tonMerken(w); t.tonAnwenden(w); zeigen(); }).catch(() => {}); return; }
     else { schreib(RUHIG, b.dataset.wert); M.ruhigSetzen(b.dataset.wert === 'an'); }
     zeigen();
   });
@@ -129,16 +136,17 @@ async function menue() {
   // Der Held: Klasse, Waffe, Element aus der Heldenerschaffung; Bild aus der Raum-Tafel im Spiel, sonst Umriss als Platzhalter
   async function heldDaten() {
     try {
-      const [{ KLASSEN, WAFFEN_TEXT }, { ELEMENTE }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.42'), import('./kampf/elemente.js?v=n0.42')]);
+      const [{ KLASSEN, WAFFEN_TEXT }, { ELEMENTE }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.43'), import('./kampf/elemente.js?v=n0.43')]);
       const h = JSON.parse(lies('ashveil.held') || 'null'), K = KLASSEN[h?.klasse];   // wie heldenwahl.heldLesen
       if (!K || K.test) return null;
-      return { klasse: h.klasse, titel: K.titel, farbe: K.farbe, zeichen: K.zeichen, waffe: WAFFEN_TEXT[h.waffe]?.titel || h.waffe, element: ELEMENTE[h.element]?.name || h.element };
+      const waffe = K.waffen.includes(h.waffe) ? h.waffe : K.waffen[0];
+      return { klasse: h.klasse, titel: K.titel, farbe: K.farbe, zeichen: K.zeichen, waffeName: waffe, waffe: WAFFEN_TEXT[waffe]?.titel || waffe, element: ELEMENTE[h.element]?.name || h.element };
     } catch (e) { console.warn('Profil: Held nicht lesbar', e); return null; }
   }
   async function profilZeigen() {
     const i = ichMitId();
     nameFeld.value = i.name || ''; nameFeld.classList.remove('falsch', 'gemerkt');
-    import('./netz/konto.js?v=n0.42').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
+    import('./netz/konto.js?v=n0.43').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
     const bildEl = profil.querySelector('.held-bild img');
     let bild = null; try { bild = JSON.parse(lies(VOR + 'profilbild')); } catch (e) { /* keins */ }
     bildEl.hidden = !bild; if (bild) bildEl.src = bild;
@@ -150,8 +158,21 @@ async function menue() {
     profil.querySelector('[data-held-titel]').textContent = h ? h.titel : 'Noch kein Held';
     profil.querySelector('[data-held-mehr]').textContent = h ? `${h.waffe} · ${h.element}` : 'Er entsteht beim ersten Feldzug.';
     if (offen === profil) einpassen(profil);
+    profilHeldZeigen(h);
+  }
+  // Der Held in 3D: dreht sich langsam (Ruhig: steht), zum Drehen ziehen; ohne Held eine Schattenfigur.
+  // Lädt beim ersten Öffnen (die Dateien liegen durch VORAUS meist schon im Zwischenspeicher); geht etwas schief, bleibt Umriss bzw. Bild.
+  async function profilHeldZeigen(h) {
+    if (document.body.classList.contains('ohne-webgl')) return;
+    try {
+      const { ProfilHeld } = await import('../menue/profilheld.js?v=n0.43');
+      profilHeld ||= new ProfilHeld(profil.querySelector('.held-bild'), { ruhig: () => M.ruhigIst(), pixel: lies(GRAFIK) === 'leicht' ? 1 : 2 });
+      await profilHeld.zeigen(h ? { waffe: h.waffeName, farbe: h.farbe } : null);
+    } catch (e) { console.warn('Profil: Held in 3D nicht da', e); }
   }
   $('#hauptmenue .punkt[data-profil]').addEventListener('click', () => { tafelZeigen('profil'); profilZeigen(); });
+  // Schon beim Darüberfahren laden, dann steht der Held beim Klick meist schon
+  for (const art of ['pointerenter', 'focus']) $('#hauptmenue .punkt[data-profil]').addEventListener(art, () => { if (!profilHeld) heldDaten().then(profilHeldZeigen); }, { once: true });
 
   // ---------- Raum: erzeugen (vierstelliger Code) oder beitreten, wer da ist, gemeinsam starten ----------
   const raumTafel = tafelVon('raum'), beiTafel = tafelVon('beitreten');
@@ -161,7 +182,7 @@ async function menue() {
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Profil im Raum: Name sofort, der Held kommt nach (seine Daten brauchen die Spielmodule)
   async function raumProfil() {
-    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.42');
+    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.43');
     return { id: i.id, name: i.name || 'Gast ' + codeVon(i.id).slice(0, 3), klasse: null, held: '' };
   }
   const heldNachreichen = w => heldDaten().then(h => { if (h && wr === w) w.profilNeu({ klasse: h.klasse, held: `${h.titel} · ${h.element}` }); });
@@ -193,7 +214,7 @@ async function menue() {
   }
   function raumVerlassen() { wr?.verlassen(); wr = null; }
   async function warteraum() {
-    const { Warteraum } = await import('./netz/warteraum.js?v=n0.42');
+    const { Warteraum } = await import('./netz/warteraum.js?v=n0.43');
     raumVerlassen();
     wr = new Warteraum(await raumProfil(), {
       beiAenderung: raumAnzeigen,
@@ -203,7 +224,7 @@ async function menue() {
     return wr;
   }
   // Module schon beim Überfahren holen, dann geht Erzeugen und Beitreten ohne Wartezeit
-  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.42').catch(() => {}); import('./netz/konto.js?v=n0.42').catch(() => {}); };
+  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.43').catch(() => {}); import('./netz/konto.js?v=n0.43').catch(() => {}); };
   for (const k of document.querySelectorAll('#hauptmenue .paar .punkt')) { k.addEventListener('pointerenter', raumVorladen, { once: true }); k.addEventListener('focus', raumVorladen, { once: true }); }
   $('#hauptmenue .punkt[data-raum-neu]').addEventListener('click', async () => {
     tafelZeigen('raum'); raumVerlassen(); raumAnzeigen();

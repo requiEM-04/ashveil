@@ -41,7 +41,11 @@ const ZEICHEN = {
   sammeln: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="3"/><circle cx="16" cy="16" r="8"/><circle cx="16" cy="16" r="13"/></svg>',
   zurueck: '<svg viewBox="0 0 32 32"><path d="M25 16a9 9 0 1 1-3-6.7"/><path d="M23 4v6h-6"/></svg>',
   zone: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="23" rx="12" ry="5"/><path d="M16 4v19M16 4l7 3-7 3"/></svg>',
-  klinge: '<svg viewBox="0 0 32 32"><path d="M6 26L24 8l2 2L8 28z"/><path d="M19 5c4 0 8 4 8 8M13 3c7 0 16 9 16 16"/></svg>',
+  // Klingenwelle (Ulti Schwert): Schwert schickt eine Sichel nach vorn (vorher schräg mit Bögen, sah aus wie eine Spitzhacke)
+  klinge: '<svg viewBox="0 0 32 32"><path d="M4 14c5-8.5 19-8.5 24 0-6.5-4.6-17.5-4.6-24 0z"/><path d="M16 13v11M12 24h8M16 24v4.5"/></svg>',
+  // Krieger: Konter (gekreuzte Klingen mit Funke), Sprungschlag (Bogen hinauf, Schlag nach unten, Aufschlag)
+  konter: '<svg viewBox="0 0 32 32"><path d="M6 27L23 10M26 27L9 10"/><path d="M5 22l5 5M22 27l5-5"/><path d="M16 3v4M12.5 5l1.6 2.6M19.5 5l-1.6 2.6"/></svg>',
+  sprungschlag: '<svg viewBox="0 0 32 32"><path d="M3 22c2-9 9-15 17-12"/><path d="M21 10v11M17.5 17.5l3.5 3.5 3.5-3.5"/><path d="M9 27h22M16 27l-2-3M26 27l2-3"/></svg>',
   erde: '<svg viewBox="0 0 32 32"><path d="M3 24h26"/><path d="M16 24l-3-8 3-3 3 3zM8 24l2-5M24 24l-2-5"/><path d="M5 19c2-1 4-1 6 0M21 19c2-1 4-1 6 0"/></svg>',
   salve: '<svg viewBox="0 0 32 32"><path d="M4 11h12M4 16h16M4 21h12"/><circle cx="22" cy="11" r="1.5"/><circle cx="25" cy="16" r="1.5"/><circle cx="22" cy="21" r="1.5"/></svg>',
   durchschuss: '<svg viewBox="0 0 32 32"><path d="M3 16h26"/><path d="M24 11l5 5-5 5"/><circle cx="12" cy="16" r="4"/><circle cx="20" cy="16" r="3"/></svg>',

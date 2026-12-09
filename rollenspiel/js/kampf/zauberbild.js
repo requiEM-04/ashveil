@@ -10,23 +10,23 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.42';
-import { RUHE } from '../ruhe.js?v=n0.42';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.42';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.42';
-import { Faeden } from './faden.js?v=n0.42';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.42';
-import { VERKOHLEN } from './verkohlen.js?v=n0.42';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.42';
-import { NAHKAMPF } from './nahkampf.js?v=n0.42';
-import { FORMEN } from './formen.js?v=n0.42';
-import { GIFT } from './gift.js?v=n0.42';
-import { WASSERBILD } from './wasserbild.js?v=n0.42';
-import { ERDBILD } from './erdbild.js?v=n0.42';
-import { KLINGENBILD } from './klingenbild.js?v=n0.42';
-import { ELEMENTE } from './elemente.js?v=n0.42';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.42';
-import * as toeneDatei from './toene_datei.js?v=n0.42';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.43';
+import { RUHE } from '../ruhe.js?v=n0.43';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.43';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.43';
+import { Faeden } from './faden.js?v=n0.43';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.43';
+import { VERKOHLEN } from './verkohlen.js?v=n0.43';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.43';
+import { NAHKAMPF } from './nahkampf.js?v=n0.43';
+import { FORMEN } from './formen.js?v=n0.43';
+import { GIFT } from './gift.js?v=n0.43';
+import { WASSERBILD } from './wasserbild.js?v=n0.43';
+import { ERDBILD } from './erdbild.js?v=n0.43';
+import { KLINGENBILD } from './klingenbild.js?v=n0.43';
+import { ELEMENTE } from './elemente.js?v=n0.43';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.43';
+import * as toeneDatei from './toene_datei.js?v=n0.43';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -102,6 +102,10 @@ export class Zauberbild {
     this.faeden = new Faeden(szene, 6);
     this.glutB = new GlutBrocken(szene, 12);
     this.truemmer = new Truemmer(szene, 60);
+    { // Aufprall-Rückruf der Trümmer läuft mit dem Element vom Wurf und ohne das Bild mitzureißen
+      const setzen = this.truemmer.setzen.bind(this.truemmer);
+      this.truemmer.setzen = o => { if (o.auf) { const E = this.element, f = o.auf; o = { ...o, auf: (b, t) => this._sicher({ E }, () => f(b, t)) }; } return setzen(o); };
+    }
     // Feuer-Volumen in Pools je Art und Farbe (alle Shader werden beim Laden gebaut)
     const S = n => Math.max(16, Math.round(n * Q.schritte));
     this.POOL = {};
@@ -168,7 +172,10 @@ export class Zauberbild {
     this._erdElement?.(E);
     this._klingenElement?.(E);
   }
-  get element() { return STIL.E; }
+  // Während ein Effekt läuft, gilt sein eigenes Element (beim Start gemerkt): wechselt man das Element, während ein Erd-Stein
+  // noch fliegt, sucht der sonst Staubfarben im Wasser-Blatt (Fehler, Seite lud neu, Colini 09.12.)
+  get element() { return this._elementJetzt || STIL.E; }
+  _mitElement(E, fn) { const alt = this._elementJetzt; this._elementJetzt = E; try { return fn(); } finally { this._elementJetzt = alt; } }
 
   // Nach dem Vorab-Bauen (compileAsync): alles verstecken
   bereit() {
@@ -196,8 +203,13 @@ export class Zauberbild {
   }
   gib(k) { k.frei = true; k.gruppe.visible = false; k.gruppe.position.set(0, -500, 0); }
   // lauf: je Bild fn(e, dt); welt = true friert mit der Welt ein (Ulti), sonst läuft es immer
-  lauf(fn, welt = false) { const e = { t: 0, fn, welt }; this.laufend.push(e); return e; }
-  bei(zeit, fn) { this.ereignisse.push({ zeit: this.uhr + zeit, fn }); }
+  lauf(fn, welt = false) { const e = { t: 0, fn, welt, E: this.element }; this.laufend.push(e); return e; }
+  bei(zeit, fn) { this.ereignisse.push({ zeit: this.uhr + zeit, fn, E: this.element }); }
+  // Ein Effekt mit Fehler endet still (einmal gemeldet), statt das ganze Bild und die anderen Effekte mitzureißen
+  _sicher(e, fn) {
+    try { return this._mitElement(e.E, fn); }
+    catch (f) { if (!this._gemeldet) { this._gemeldet = true; console.error('Effekt abgebrochen:', f); } return false; }
+  }
   // Licht mit Halter: freies zuerst, sonst das älteste
   licht(farbe, weite) {
     const frei = this.lichter.find(l => !l.userData.halter) || this.lichter[(this.lichtNr++) % this.lichter.length];
@@ -231,7 +243,8 @@ export class Zauberbild {
     if (g < 0.02) return;
     name = STIL.E.ton?.ersatz?.[name] || name;
     const f = KLANG[name] || ZKLANG[name]; if (!f) return;
-    try { const z = a.createGain(); z.gain.value = g; z.connect(ein); f(a, z, a.currentTime + 0.01, 1, o); } catch (e) { /* ohne Ton weiter */ }
+    // gibt den Regler zurück: wer früher aufhört (Aufladen losgelassen), blendet ihn aus
+    try { const z = a.createGain(); z.gain.value = g; z.connect(ein); f(a, z, a.currentTime + 0.01, 1, o); return z; } catch (e) { /* ohne Ton weiter */ }
   }
   wackeln(n, p) {
     if (!this.effekte) return;
@@ -918,13 +931,13 @@ export class Zauberbild {
     this.uhr += dt;
     if (this.ereignisse.length) {
       const jetzt = this.ereignisse.filter(e => e.zeit <= this.uhr);
-      if (jetzt.length) { this.ereignisse = this.ereignisse.filter(e => e.zeit > this.uhr); for (const e of jetzt) e.fn(); }
+      if (jetzt.length) { this.ereignisse = this.ereignisse.filter(e => e.zeit > this.uhr); for (const e of jetzt) this._sicher(e, () => e.fn()); }
     }
     this.blitzHell = 0;
     const welt = this.gefroren ? 0 : dt;
     // was während des Durchlaufs neu dazukommt (lauf in einem lauf, z. B. Gift-Seuche, Wolke), läuft ab dem nächsten Bild
     const alt = this.laufend; this.laufend = [];
-    const bleibt = alt.filter(e => { const d = e.welt ? welt : dt; e.t += d; return e.fn(e, d) !== false; });
+    const bleibt = alt.filter(e => { const d = e.welt ? welt : dt; e.t += d; return this._sicher(e, () => e.fn(e, d)) !== false; });
     this.laufend = this.laufend.length ? bleibt.concat(this.laufend) : bleibt;
     const kam = this.kam;
     this.asche(welt);

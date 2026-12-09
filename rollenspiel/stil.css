@@ -414,3 +414,20 @@ body:is(.pruefen, .anfang) #tasten { display: block; }
 html, body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, #messText, #messText * { -webkit-user-select: text; user-select: text; }
 img, svg, canvas { -webkit-user-drag: none; }
+
+/* Lautstärke (Pause und Hauptmenü): Aus-Knopf und stufenloser Regler. Eckig, Raute als Griff, gefüllter Teil in Altgold */
+.wahl.laut { align-items: center; gap: 10px; }
+.wahl.laut button { margin-left: 0; }
+.tonregler { --wert: 80%; -webkit-appearance: none; appearance: none; width: 140px; height: 22px; margin: 0; padding: 0; background: transparent; cursor: pointer; touch-action: none; }
+.tonregler:focus { outline: none; }
+.tonregler::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, rgba(191, 161, 104, .9) 0 var(--wert), rgba(139, 150, 112, .3) var(--wert) 100%); box-shadow: 0 0 6px rgba(191, 161, 104, .22); }
+.tonregler::-moz-range-track { height: 2px; background: rgba(139, 150, 112, .3); }
+.tonregler::-moz-range-progress { height: 2px; background: rgba(191, 161, 104, .9); }
+.tonregler::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 10px; height: 10px; margin-top: -4px; border-radius: 0; transform: rotate(45deg);
+  background: #17140e; border: 1px solid #c9a96a; box-shadow: 0 0 8px rgba(191, 161, 104, .5); transition: background .15s, box-shadow .15s; }
+.tonregler::-moz-range-thumb { width: 9px; height: 9px; border-radius: 0; transform: rotate(45deg); background: #17140e; border: 1px solid #c9a96a; box-shadow: 0 0 8px rgba(191, 161, 104, .5); }
+.tonregler:hover::-webkit-slider-thumb, .tonregler:focus-visible::-webkit-slider-thumb { background: #c9a96a; box-shadow: 0 0 12px rgba(201, 169, 106, .8); }
+.tonregler:hover::-moz-range-thumb, .tonregler:focus-visible::-moz-range-thumb { background: #c9a96a; }
+.tonregler.stumm { opacity: .38; }
+.laut-zahl { min-width: 2.9em; font: 400 14px/1 "EB Garamond", "Palatino Linotype", Georgia, serif; letter-spacing: .04em; text-align: right; font-variant-numeric: tabular-nums; color: rgba(232, 220, 200, .75); }
+#hauptmenue .einstellungen .tonregler { width: 112px; }

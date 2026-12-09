@@ -22,6 +22,17 @@ export class Grafik {
     const webgl = new URLSearchParams(location.search).has('webgl');
     this.r = new T.WebGPURenderer({ canvas, antialias: STUFEN[stufe].kanten, forceWebGL: webgl, powerPreference: 'high-performance' });
     await this.r.init();
+    // Grafikfehler zählen: Gerät verloren oder viele Prüffehler hintereinander = das Bild steht, obwohl das Spiel läuft.
+    // Dann meldet beiStoerung (start.js lädt einmal mit WebGL 2 neu), statt ein Standbild zu lassen.
+    this.gpuFehler = [];
+    this.beiStoerung = null;
+    const stoerung = grund => { if (this._gestoert) return; this._gestoert = true; console.error('Grafik gestört:', grund); this.beiStoerung?.(grund); };
+    this.r.onDeviceLost = info => stoerung('Gerät verloren: ' + (info?.message || ''));
+    this.r.onError = info => {
+      console.error('Grafikfehler:', info?.type, info?.message);
+      const t = performance.now(); this.gpuFehler = this.gpuFehler.filter(x => t - x < 3000); this.gpuFehler.push(t);
+      if (this.gpuFehler.length >= 12) stoerung('Grafikfehler in Folge: ' + (info?.message || ''));
+    };
     this.backend = this.r.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     this.r.toneMapping = T.ACESFilmicToneMapping;
     this.r.toneMappingExposure = 1.0;
@@ -55,8 +66,10 @@ export class Grafik {
     const s = STUFEN[stufe];
     this.skala = 1;
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.pixel));
+    // Nur die Größe setzen: der Schatten-Knoten passt sein Ziel beim nächsten Bild selbst an. Früher wurde das Ziel hier
+    // weggeworfen (Weg aus dem alten Renderer): mit WebGPU zeigten die Materialien danach auf zerstörte Texturen, jedes Bild
+    // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Colini 09.12.)
     this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
-    if (this.sonne.shadow.map) { this.sonne.shadow.map.dispose(); this.sonne.shadow.map = null; }
     this.nachbild?.stufeSetzen(stufe);
     this.groesse();
   }
