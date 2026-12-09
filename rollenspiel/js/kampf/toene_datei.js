@@ -2,19 +2,21 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.44';
+import { ausgang } from '../../../js/klang.js?v=n0.45';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
 const LISTE = {
   // Schritte, Sprung, Landung: seit der kräftigen Ton-Kette (n0.43) viel leiser angesetzt, gemessen etwa 20 dB unter einem Treffer
   // (Erde-Dateien sind lauter aufgenommen als Stein). Rückmeldung 09.12.: Laufgeräusche viel zu laut
-  schritt_stein: ['a1_schritt_stein', 3, 0.07], schritt_erde: ['a2_schritt_erde', 3, 0.025],
+  schritt_stein: ['schritt_stein', 6, 0.07], schritt_erde: ['schritt_erde', 8, 0.035],   // v2: Erd-Tritt mit Rascheln, Stiefel auf Stein
   absprung: ['a7_absprung', 2, 0.035], landung_weich: ['a8_landung_weich', 3, 0.05], landung_hart: ['a9_landung_hart', 3, 0.18],
   wusch: ['b1_wusch_leicht', 3, 0.6], treffer_klinge: ['b4_treffer_klinge', 3, 1], treffer_stumpf: ['b5_treffer_stumpf', 3, 1],
   treffer_puppe: ['b6_treffer_puppe', 3, 0.8], block: ['b8_block', 3, 0.9], hammer_boden: ['b9_hammer_boden', 3, 1],
   einschlag_holz: ['c8_einschlag_holz', 2, 0.7], einschlag_stein: ['c9_einschlag_stein', 2, 0.7], buch_auf: ['d1_buch_auf', 1, 0.5],
   feuer_wurf: ['d4_feuer_wurf', 2, 0.8], feuer_flug: ['d5_feuer_flug', 1, 0.4], feuer_einschlag: ['d6_feuer_einschlag', 2, 1],
+  // Schütze: Schuss-Töne v2 (Mischung aus altem Spiel-Schuss und echtem Knall, Pistole leiser und kürzer)
+  schuss_pistole: ['schuss_pistole', 3, 0.85], schuss_muskete: ['schuss_muskete', 3, 1], schuss_ladung: ['schuss_ladung', 2, 1],
   held_getroffen: ['e1_held_getroffen', 3, 0.9], koerper_faellt: ['e2_koerper_faellt', 3, 0.85], feuer_knistern: ['j1_feuer_knistern', 1, 0.4],
   // Krieger-Paket v2 (09.12., im Stil des gebauten Aufladen-Tons; Bass schon in den Dateien: dazu kein bass() und kein
   // gebauter Ton sichel/sturm/welle): Schwert-Hieb, Feuer-Schweif, Rundschlag, Sturmschritt, Klingenwelle, Ulti-Entladung.

@@ -1,14 +1,14 @@
 // Übungspuppen: Holzpfahl auf einem Kreuzfuß, Rumpf aus Sackleinen mit Seilbändern, Querholz als Arme, Kopf als Sack
 // mit roter Zielmarke. Sie stehen fest, wippen bei Treffern nach und leuchten kurz auf. Kopftreffer zählen als Krit.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.44';
-import { AKTIV } from './elemente.js?v=n0.44';
-import { Verkohlen } from './verkohlen.js?v=n0.44';
+import { R } from '../physik.js?v=n0.45';
+import { AKTIV } from './elemente.js?v=n0.45';
+import { Verkohlen } from './verkohlen.js?v=n0.45';
 
-function leinenTextur() {
+export function leinenTextur(grund = '#a08d66') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#a08d66'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = grund; g.fillRect(0, 0, 128, 128);
   // Webmuster
   for (let i = 0; i < 128; i += 2) {
     g.fillStyle = `rgba(60,45,25,${0.08 + Math.random() * 0.08})`; g.fillRect(i, 0, 1, 128);
@@ -17,12 +17,12 @@ function leinenTextur() {
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(50,35,20,${Math.random() * 0.12})`; g.fillRect(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 14, 2 + Math.random() * 5); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
-function kopfTextur(leinen) {
+export function kopfTextur(leinen, marke = '#9e1c26') {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const g = c.getContext('2d');
   g.drawImage(leinen.image, 0, 0, 256, 128);
   // Zielmarke vorn (Mitte der Textur liegt bei der Kugel vorn, wenn u = 0,25 nach vorn zeigt)
-  g.strokeStyle = '#9e1c26'; g.lineWidth = 7; g.lineCap = 'round';
+  g.strokeStyle = marke; g.lineWidth = 7; g.lineCap = 'round';
   const x = 64, y = 62;
   g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.stroke();
   g.beginPath(); g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9); g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9); g.stroke();
