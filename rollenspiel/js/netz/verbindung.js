@@ -1,4 +1,4 @@
-// Verbindung zu genau einem Mitspieler: WebRTC direkt von Browser zu Browser.
+// Verbindung zu genau einem Mitspieler (zu viert hat jeder drei): WebRTC direkt von Browser zu Browser.
 // Zwei Datenkanäle: „stand“ (unzuverlässig, ungeordnet: Lage 20-mal pro Sekunde, Verlust egal) und „ereignis“ (zuverlässig, geordnet).
 // Der Aufbau (Angebot, Antwort, ICE) läuft über den Raum-Kanal. Kommt nach 7 s keine direkte Verbindung zustande
 // (strenge Firmen- oder Handynetze), geht alles über den Raum-Kanal weiter („Umweg“, langsamer, aber es geht).
@@ -74,14 +74,15 @@ export class Verbindung {
   }
 
   // sicher: zuverlässig und geordnet. Über den Umweg geht beides über den Kanal (der Raum begrenzt die Rate).
-  senden(m, sicher = false) {
+  senden(m, sicher = false) { this.textSenden(JSON.stringify(m), sicher, m.a); }
+  // Schon verpackt (der Raum verpackt eine Nachricht an mehrere nur einmal)
+  textSenden(text, sicher = false, art = '') {
     if (this.weg === 'zu') return;
-    const text = JSON.stringify(m);
     this.gesendet += text.length;
     if (this.weg === 'direkt') {
       const k = sicher ? this.kEreignis : this.kStand;
       if (k.readyState === 'open' && k.bufferedAmount < 256 * 1024) k.send(text);
-    } else if (this.weg === 'umweg') this.umwegSenden?.(text, sicher);
+    } else if (this.weg === 'umweg') this.umwegSenden?.(text, sicher, art);
   }
 
   schliessen() {

@@ -1,45 +1,48 @@
-// Der andere Held im Raum, als Ziel für die eigenen Waffen (gleiche Schnittstelle wie Puppen und Gegner, für Ziele).
-// Figur: Klon des eigenen Helden (vor dem Anhängen der Waffen gebaut), Waffen danach als Kopien an dieselben Griffe.
-// Lage kommt 20-mal pro Sekunde über das Netz und wird 0,1 s versetzt weich gezeigt. Clips und Effekte kommen als Ereignisse.
-// Treffer auf ihn rechnet hier niemand aus: Der Schaden geht an seinen Browser, dort zieht er ihn selbst ab.
+// Die anderen Helden im Raum (bis zu drei), als Ziele für die eigenen Waffen (gleiche Schnittstelle wie Puppen und Gegner, für Ziele).
+// Figuren: Klone des eigenen Helden (vor dem Anhängen der Waffen gebaut), Waffen danach als Kopien an dieselben Griffe.
+// Drei Plätze liegen versteckt bereit und werden beim Kommen vergeben, beim Gehen frei.
+// Lage kommt 20-mal pro Sekunde über das Netz und wird 0,11 s versetzt weich gezeigt. Clips und Effekte kommen als Ereignisse.
+// Treffer auf sie rechnet hier niemand aus: Der Schaden geht an ihren Browser, dort zieht er ihn selbst ab.
+// Während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
+// Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.45';
-import { AKTIV } from '../kampf/elemente.js?v=n0.45';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.46';
+import { AKTIV } from '../kampf/elemente.js?v=n0.46';
+import { clipAnwenden } from './spiegel.js?v=n0.46';
+import { SILHOUETTE } from './profilbild.js?v=n0.46';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const VERSATZ = 110;        // ms: so weit hinter dem Neuesten zeigen, damit immer zwei Stände zum Mischen da sind
+const UNTEN = -60;          // Parkplatz der unbenutzten Figuren
 
-export class Mitspieler {
-  constructor({ szene, welt, kamera, vorlage, effekte }) {
-    Object.assign(this, { szene, welt, kamera, vorlage, effekte });
-    this.liste = [];
-    this.handles = new Map();
-    this.senden = null;       // (m, sicher) → vom Netz gesetzt
-    this.puffer = [];
-    this.leisten = document.createElement('div');
-    this.leisten.id = 'mitspielerleisten';
-    document.body.appendChild(this.leisten);
-    this.bauen();
-  }
-
-  // Muss vor waffen.laden_ laufen (wie bei den Gegnern), sonst wandern die Waffen mit in den Klon
-  bauen() {
-    const held = this.held = this.vorlage.klon({});
+// Ein Platz: Figur, Kapsel, Leiste über dem Kopf, Zeile in der Gruppen-Anzeige
+class Figur {
+  constructor(gruppe, nr) {
+    this.gruppe = gruppe; this.nr = nr;
+    const { szene, welt, vorlage, effekte } = gruppe;
+    const held = this.held = vorlage.klon({});
     held.huelle.visible = false;
-    this.szene.add(held.huelle);
+    szene.add(held.huelle);
     this.mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive) this.mats.push(m); });
-    this.kapsel = new Kapsel(this.welt, V(0, -60, 0), { radius: 0.3, hoehe: 1.8, gruppen: GRUPPE_GEGNER });
-    this.kapsel.collider.setEnabled(false);
-    this.schweif = this.effekte.schweif('#ffffff', 14);
+    this.kapsel = new Kapsel(welt, V(nr * 3, UNTEN, 0), { radius: 0.3, hoehe: 1.8, gruppen: GRUPPE_GEGNER });
+    this.kapsel.collider.setEnabled(false); this.colliderAn = false;
+    this.schweif = effekte.schweif('#ffffff', 14);
     const leiste = this.leiste = document.createElement('div');
     leiste.className = 'gleiste mitspieler';
     leiste.innerHTML = '<span></span><b><i class="nach"></i><i class="wert"></i></b>';
-    this.leisten.appendChild(leiste);
-    this.z = { gruppe: this, p: V(0, -60, 0), rumpf: V(0, -59, 0), kopf: V(0, -58, 0), kopfAb: 1.48, radius: 0.3, tot: true, mitspieler: true };
-    this.handles.set(this.kapsel.collider.handle, { puppe: this.z, teil: 'rumpf' });
-    this.aktiv = false; this.leben = 100; this.max = 100; this.nach = 1; this.leuchten = 0; this.name = '';
+    gruppe.leisten.appendChild(leiste);
+    const zeile = this.zeile = document.createElement('div');
+    zeile.className = 'mitglied'; zeile.hidden = true;
+    zeile.innerHTML = '<img alt=""><span class="wer"><b></b><small></small></span><span class="leben"><i class="nach"></i><i class="wert"></i></span>';
+    gruppe.anzeige.appendChild(zeile);
+    this.z = { gruppe: this, p: V(0, UNTEN, 0), rumpf: V(0, UNTEN + 1, 0), kopf: V(0, UNTEN + 2, 0), kopfAb: 1.48, radius: 0.3, tot: true, mitspieler: true };
+    this.handles = new Map([[this.kapsel.collider.handle, { puppe: this.z, teil: 'rumpf' }]]);
+    this.id = null; this.senden = null; this.abspieler = null;
+    this.liste = []; this.puffer = []; this.fussNeu = V(0, UNTEN, 0);
+    this.aktiv = false; this.gesehen = false; this.verborgen = false;
+    this.leben = 100; this.max = 100; this.nach = 1; this.leuchten = 0; this.name = '';
   }
 
   // Waffen des eigenen Helden als Kopien an dieselben Griffe (nach waffen.laden_)
@@ -53,19 +56,36 @@ export class Mitspieler {
   }
 
   // ---------- Kommen und Gehen ----------
-  kommt(profil) {
-    this.name = profil?.name || 'Mitspieler';
-    this.leiste.querySelector('span').textContent = this.name;
+  kommt(id, profil) {
+    this.id = id;
+    this.profil(profil);
     this.puffer = [];
-    this.aktiv = true;
-    this.erster = true;
+    this.aktiv = true; this.gesehen = false;
+    this.zeile.hidden = false;
+  }
+  profil(p) {
+    this.name = p?.name || 'Mitspieler';
+    this.leiste.querySelector('span').textContent = this.name;
+    this.zeile.querySelector('b').textContent = this.name;
+    const bild = p?.bild || SILHOUETTE;
+    const img = this.zeile.querySelector('img');
+    if (img.getAttribute('src') !== bild) img.setAttribute('src', bild);
   }
   geht() {
-    this.aktiv = false; this.z.tot = true; this.liste = [];
+    this.id = null; this.aktiv = false; this.gesehen = false; this.z.tot = true; this.liste = [];
     this.held.huelle.visible = false;
-    this.kapsel.collider.setEnabled(false); this.kapsel.setzen(V(0, -60, 0));
+    this.kapsel.collider.setEnabled(false); this.colliderAn = false; this.kapsel.setzen(V(this.nr * 3, UNTEN, 0));
+    this.z.p.set(0, UNTEN, 0); this.fussNeu.set(0, UNTEN, 0);
     this.schweif.an = false;
     this.leiste.classList.remove('an');
+    this.zeile.hidden = true;
+    this.abspieler?.lage([], [...(this.abspieler.folgen?.keys() || [])]);   // verfolgte Effekte des Gegangenen beenden
+  }
+  // Verbindung in der Gruppen-Anzeige (vom Netz, etwa zweimal pro Sekunde)
+  verbindungZeigen(text, gut) {
+    const s = this.zeile.querySelector('small');
+    if (s.textContent !== text) s.textContent = text;
+    this.zeile.classList.toggle('schwach', !gut);
   }
 
   // ---------- Vom Netz ----------
@@ -74,39 +94,37 @@ export class Mitspieler {
     const s = { t: performance.now(), p: V(...m.p), r: m.r, m };
     this.puffer.push(s);
     if (this.puffer.length > 30) this.puffer.shift();
+    this.fussNeu.copy(s.p);
     this.leben = m.l; this.max = m.mx || 100;
     this.z.tot = !!m.tot;
+    this.verborgen = !!m.vb;
     this.liste = this.z.tot ? [] : [this.z];
     this.ziel = m.z ? V(...m.z) : null;
     this.klinge = m.sw || null;
     if (m.ev) this.ereignisOffen = m.ev;
-    if (this.erster) { this.erster = false; this.held.huelle.visible = true; this.kapsel.collider.setEnabled(true); this.held.huelle.position.copy(s.p); this.held.huelle.rotation.y = s.r; }
+    if (!this.gesehen) { this.gesehen = true; this.held.huelle.visible = true; this.held.huelle.position.copy(s.p); this.held.huelle.rotation.y = s.r; this.z.p.copy(s.p); }
   }
 
   clip(m) {
-    const h = this.held;
-    if (m.a === 'gang') h.gangSetzen(m.g);
-    else if (m.a === 'halt') { h.halte(m.n, m.o || {}); h.buchArm = !!m.o?.buch; }
-    else if (m.a === 'spiel') { h.spiele(m.n, m.o); if (h.einmal && m.t) h.einmal.t = m.t; }
-    else if (m.a === 'weiter') { if (h.einmal?.name === m.n) Object.assign(h.einmal, { von: m.von, t: 0, ende: m.o.bis ?? h.dauer(m.n), tempo: m.o.tempo, halten: m.o.halten, fertig: false }); }
-    else if (m.a === 'stop') h.einmalStop();
-    else if (m.a === 'waffen') h.waffeZeigen(m.n);
-    else if (m.a === 'umh') h.umhaengen(m.n, m.r, m.lage);
-    else if (m.a === 'swf') this.schweif.farbe(m.c);
+    if (m.a === 'swf') this.schweif.farbe(m.c);
+    else clipAnwenden(this.held, m);
   }
 
   // ---------- Treffer von mir (über Ziele) ----------
   schaden(z, n, { richtung = V(0, 0, 1), wucht = 0.5, krit = false, art = null } = {}) {
-    if (z.tot || !this.aktiv) return null;
+    if (z.tot || !this.aktiv || this.gruppe.friedlich) return null;
     this.leuchten = 1;
     this.senden?.({ a: 'treffer', n: Math.round(n), r: [+richtung.x.toFixed(3), +richtung.y.toFixed(3), +richtung.z.toFixed(3)], w: +(+wucht).toFixed(2), k: krit ? 1 : 0, art }, true);
     return null;     // keine Erfahrung für Treffer am Mitspieler
   }
   stoss() { /* der Stoß steckt in der Wucht des Treffers */ }
-  zug(z, v) { if (this.aktiv && !z.tot) this.senden?.({ a: 'zug', v: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)] }, true); }
+  zug(z, v) { if (this.aktiv && !z.tot && !this.gruppe.friedlich) this.senden?.({ a: 'zug', v: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)] }, true); }
 
   // ---------- Je Bild, nach dem Physikschritt ----------
   nachher(dt, breite, hoehe) {
+    // Ziel nur, wenn sichtbar, lebend und keine Welle läuft (sonst fliegen Geschosse durch)
+    const an = this.aktiv && this.gesehen && !this.z.tot && !this.gruppe.friedlich;
+    if (an !== this.colliderAn) { this.kapsel.collider.setEnabled(an); this.colliderAn = an; }
     if (!this.aktiv || !this.puffer.length) return;
     const h = this.held;
     // Weich gezeigte Lage: zwischen den zwei Ständen um (jetzt − Versatz), sonst kurz weiterrechnen
@@ -149,12 +167,12 @@ export class Mitspieler {
     const l = this.leuchten * this.leuchten;
     const [er, eg, eb] = AKTIV.trefferRGB;
     for (const m of this.mats) m.emissive.setRGB(l * er, l * eg, l * eb);   // Kante des Elements beim Treffer
-    // Name und Leben über dem Kopf
+    // Name und Leben über dem Kopf, dazu die Zeile in der Gruppen-Anzeige
     const anteil = Math.max(0, Math.min(1, this.leben / this.max));
     this.nach += (anteil - this.nach) * Math.min(1, dt * (this.nach > anteil ? 2.2 : 20));
     const v = this.z.kopf.clone(); v.y += 0.45;
-    const abstand = v.distanceTo(this.kamera.position);
-    v.project(this.kamera);
+    const abstand = v.distanceTo(this.gruppe.kamera.position);
+    v.project(this.gruppe.kamera);
     const sichtbar = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && abstand < 60;
     this.leiste.classList.toggle('an', sichtbar);
     this.leiste.classList.toggle('tot', this.z.tot);
@@ -163,5 +181,57 @@ export class Mitspieler {
       this.leiste.querySelector('.wert').style.transform = `scaleX(${anteil.toFixed(3)})`;
       this.leiste.querySelector('.nach').style.transform = `scaleX(${this.nach.toFixed(3)})`;
     }
+    this.zeile.classList.toggle('tot', this.z.tot);
+    this.zeile.querySelector('.wert').style.transform = `scaleX(${anteil.toFixed(3)})`;
+    this.zeile.querySelector('.nach').style.transform = `scaleX(${this.nach.toFixed(3)})`;
+  }
+}
+
+// Die Gruppe: bis zu drei Plätze. Für Ziele sieht sie aus wie eine Gruppe (handles, liste), getroffen wird die einzelne Figur.
+export class Mitspieler {
+  constructor({ szene, welt, kamera, vorlage, effekte, plaetze = 3 }) {
+    Object.assign(this, { szene, welt, kamera, vorlage, effekte });
+    this.senden = null;
+    this.friedlich = false;   // Welle läuft: Spieler treffen sich nicht
+    this.leisten = document.createElement('div');
+    this.leisten.id = 'mitspielerleisten';
+    document.body.appendChild(this.leisten);
+    this.anzeige = document.createElement('div');
+    this.anzeige.id = 'gruppe'; this.anzeige.hidden = true;
+    this.anzeige.setAttribute('aria-label', 'Gruppe');
+    document.body.appendChild(this.anzeige);
+    // Muss vor waffen.laden_ laufen (wie bei den Gegnern), sonst wandern die Waffen mit in die Klone
+    this.plaetze = Array.from({ length: plaetze }, (_, i) => new Figur(this, i));
+    this.handles = new Map();
+    for (const f of this.plaetze) for (const [h, i] of f.handles) this.handles.set(h, i);
+  }
+  get liste() { return this.friedlich ? [] : this.plaetze.flatMap(f => f.liste); }
+  get aktive() { return this.plaetze.filter(f => f.aktiv); }
+  get anzahl() { return this.aktive.length; }
+  // Zu zweit: Lage des anderen (für ältere Stellen); zu viert: alle Lagen (Wiederkehr möglichst weit weg)
+  get p() { return this.aktive.find(f => f.gesehen && !f.z.tot)?.z.p || null; }
+  get punkte() { return this.aktive.filter(f => f.gesehen).map(f => f.z.p); }
+  von(id) { return id ? this.plaetze.find(f => f.id === id) || null : null; }
+
+  // Platz vergeben (oder den schon vergebenen nehmen); null, wenn alle drei belegt sind
+  zuteilen(id, profil) {
+    let f = this.von(id);
+    if (f) { f.profil(profil); return f; }
+    f = this.plaetze.find(x => !x.aktiv);
+    if (!f) return null;
+    f.kommt(id, profil);
+    this.anzeige.hidden = false;
+    return f;
+  }
+  frei(id) {
+    const f = this.von(id);
+    if (f) f.geht();
+    this.anzeige.hidden = !this.anzahl;
+  }
+
+  waffenVon(vorlage) { for (const f of this.plaetze) f.waffenVon(vorlage); }
+  nachher(dt, breite, hoehe) {
+    for (const f of this.plaetze) f.nachher(dt, breite, hoehe);
+    this.anzeige.classList.toggle('friedlich', this.friedlich);
   }
 }

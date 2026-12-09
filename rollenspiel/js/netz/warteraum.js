@@ -1,11 +1,11 @@
 // Warteraum im Hauptmenü: Raum mit vierstelligem Code öffnen oder per Code beitreten, sehen wer da ist, gemeinsam starten.
-// Eigener Kanal „ashveil-warte-CODE“ (nur Anwesenheit und das Startsignal). Beim Start betreten beide im Spiel den Raum
-// „ashveil-raum-CODE“ wie über einen Einladelink (?raum=CODE), dort läuft die eigentliche Verbindung (raum.js).
-import { kanalOeffnen } from './kanal.js?v=n0.45';
-import { raumCode, codeOk, codeAus } from './raum.js?v=n0.45';
+// Eigener Kanal „ashveil-warte-CODE“ (nur Anwesenheit und das Startsignal). Beim Start betreten alle im Spiel den Raum
+// „ashveil-raum-CODE“ wie über einen Einladelink (?raum=CODE), dort läuft die eigentliche Verbindung (raum.js), bis zu vier Spieler.
+import { kanalOeffnen } from './kanal.js?v=n0.46';
+import { raumCode, codeOk, codeAus, PLAETZE } from './raum.js?v=n0.46';
 
-export const PLAETZE = 2;   // das Spiel kennt bisher einen Mitspieler
-export { codeOk, codeAus };
+// Plätze wie im Spiel (raum.js): bis zu vier
+export { codeOk, codeAus, PLAETZE };
 const warte = ms => new Promise(ok => setTimeout(ok, ms));
 
 export class Warteraum {
@@ -21,6 +21,7 @@ export class Warteraum {
   get platz() { return this.liste.findIndex(p => p.id === this.profil.id); }
   get dabei() { return this.liste.slice(0, PLAETZE); }
   get mitspieler() { return this.dabei.filter(p => p.id !== this.profil.id); }
+  get plaetze() { return PLAETZE; }
 
   // Neuen Raum öffnen. Ist der Code schon vergeben (dort wartet schon ein Ersteller), nimmt er einen anderen.
   async erzeugen() {

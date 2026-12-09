@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.45';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.45';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.45';
-import { UMGEBUNG } from './feuer.js?v=n0.45';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.46';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.46';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.46';
+import { UMGEBUNG } from './feuer.js?v=n0.46';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -64,7 +64,7 @@ export const ERDBILD = {
   },
   _erdLeeren() { const A = this.erd; for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.risse, A.risseH, A.krumen, A.krumenH]) F.leeren(); },
   // Stein- und Bodenfarben gelten auch für die Nahkampf-Splitter: andere Elemente bekommen wieder den neutralen Stein
-  _erdElement(E) { erdeFarben(E.erde ?? ERDE_GRUND); },
+  _erdElement(E) { erdeFarben(E.erde ?? ERDE_GRUND); ERDE.leucht.value.set(E.paletteMarke?.[2] ?? '#8a6a48'); },
   _erdSchritt(welt, dt, kam) {
     const A = this.erd; if (!A) return;
     this.erdKrumenHell.value = 0.16 - 0.03 * tagAnteil();
@@ -236,6 +236,8 @@ export const ERDBILD = {
     const A = this.erd, E = this.element, h = { weg: false, u: 0 }, q = p.clone();
     const rMax = saugen ? 0.3 : art === 'ulti' ? 0.12 : 0.07;
     const k = A.brocken.setzen({ p: q, groesse: 0.02, halt: true, leben: 999 }), achse = v3(0.3, 1, 0.2).normalize(), dq = new T.Quaternion();
+    // geladener Brocken: feine Adern glimmen auf, während er wächst (ganz leicht, Rückmeldung 09.12.)
+    const LEUCHT = saugen ? 0.8 : 0;
     let quelle = null, ende = -1;
     if (saugen) {
       const vor = v3(0, 0, 1); if (this.kam) { this.kam.getWorldDirection(vor); vor.y = 0; if (vor.lengthSq() < 1e-6) vor.set(0, 0, 1); vor.normalize(); }
@@ -252,7 +254,7 @@ export const ERDBILD = {
       if (ende < 0 && (h.weg || e.t > dauer)) ende = e.t;
       const zu = ende < 0 ? 1 : 1 - klemm((e.t - ende) / 0.06, 0, 1), u = klemm((e.t - (saugen ? 0.2 : 0)) / Math.max(0.1, wachsen), 0, 1);
       const r = (0.02 + (rMax - 0.02) * glatt(u)) * zu;
-      k.p.copy(q).add(v3(0, 0.06 + r * 0.9, 0.04)); k.g.set(r, r * 0.86, r * 1.05);
+      k.p.copy(q).add(v3(0, 0.06 + r * 0.9, 0.04)); k.g.set(r, r * 0.86, r * 1.05); k.leucht = LEUCHT * glatt(u);
       if (dt > 0) { dq.setFromAxisAngle(achse, 1.2 * dt); k.q.premultiply(dq); }
       if (ende < 0 && dt > 0) {
         for (let i = this.anzahl(e, 'kr', saugen ? 10 : 5, dt); i > 0; i--) { const w = zuf() * 6.28; A.krumenH.setzen({ p: k.p.clone().add(v3(Math.cos(w) * r * 0.8, -r * 0.5, Math.sin(w) * r * 0.8)), v: v3(zw(-0.15, 0.15), zw(-0.4, 0.1), zw(-0.15, 0.15)), leben: zw(0.4, 0.7), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.01, schwer: 1.3, luft: 0.5, streck: 0.02, boden: this._bodenY(q.x, q.z, q.y) }); }
@@ -271,7 +273,7 @@ export const ERDBILD = {
   // Geschoss: Stein (gross = Felsbrocken) folgt der Spiel-Kugel und dreht sich, Krumen fallen ab, gross wirbelt Staub
   _erdGeschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
     const A = this.erd, E = this.element, h = { weg: false, u: 0 }, q = p.clone(), gr = gross ? 0.3 : Math.min(0.09, 0.05 + radius * 0.2);
-    const k = A.brocken.setzen({ p: q, groesse: [gr, gr * 0.86, gr * 1.05], halt: true, leben: 999 }), achse = v3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize(), dq = new T.Quaternion();
+    const k = A.brocken.setzen({ p: q, groesse: [gr, gr * 0.86, gr * 1.05], halt: true, leben: 999, leucht: gross ? 0.8 : 0 }), achse = v3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize(), dq = new T.Quaternion();
     h.fels = k; h.gr = gr;   // einschlag(gross) rollt diesen Brocken weiter
     this.ton('wusch', { schwer: gross ? 0.9 : 0.35, dauer: gross ? 0.4 : 0.2 }, q);
     this.lauf((e, dt) => {

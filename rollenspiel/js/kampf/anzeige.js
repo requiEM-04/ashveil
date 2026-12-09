@@ -75,7 +75,7 @@ export class Kampfanzeige {
     this.lage = document.createElement('div');
     this.lage.id = 'lebenslage';
     this.lage.innerHTML = '<div class="stufe"><small>Stufe</small><b>1</b></div>'
-      + '<div class="leisten"><div class="leben"><i class="nach"></i><i class="wert"></i><span></span></div><div class="xp"><i class="wert"></i></div></div>';
+      + '<div class="leisten"><div class="schild"><i class="wert"></i></div><div class="leben"><i class="nach"></i><i class="wert"></i><span></span></div><div class="xp"><i class="wert"></i></div></div>';
     this.meldungEl = document.createElement('div');
     this.meldungEl.id = 'meldung';
     this.meldungEl.innerHTML = '<b></b><span></span>';
@@ -115,7 +115,8 @@ export class Kampfanzeige {
     const q = this.lage;
     q.querySelector('.leben .wert').style.transform = `scaleX(${anteil.toFixed(4)})`;
     q.querySelector('.leben .nach').style.transform = `scaleX(${this.nach.toFixed(4)})`;
-    q.querySelector('.leben span').textContent = Math.ceil(z.leben) + ' / ' + z.max;
+    q.querySelector('.leben span').textContent = Math.ceil(z.leben) + ' / ' + z.max + (z.schildMax ? ' · ' + Math.ceil(z.schild) : '');
+    if (z.schildMax) q.querySelector('.schild .wert').style.transform = `scaleX(${Math.max(0, z.schild / z.schildMax).toFixed(4)})`;
     q.querySelector('.xp .wert').style.transform = `scaleX(${Math.min(1, z.xp / z.noetig()).toFixed(4)})`;
     q.classList.toggle('knapp', anteil < 0.3 && !z.tot);
     if (z.stufe !== this.stufe) {

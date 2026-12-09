@@ -3,11 +3,11 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.45';
-import * as klang from '../../../js/klang.js?v=n0.45';
-import * as toene from './toene_datei.js?v=n0.45';
-import { AKTIV } from './elemente.js?v=n0.45';
-import { Verkohlen } from './verkohlen.js?v=n0.45';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.46';
+import * as klang from '../../../js/klang.js?v=n0.46';
+import * as toene from './toene_datei.js?v=n0.46';
+import { AKTIV } from './elemente.js?v=n0.46';
+import { Verkohlen } from './verkohlen.js?v=n0.46';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -46,8 +46,10 @@ function umrissMaterial() {
   return m;
 }
 
-const WELLEN = n => {
-  const k = Math.min(5, 2 + n);
+// Welle n: 2 + n Kämpfer (höchstens 5), ab Welle 2 einer davon der Hauptmann. Im Raum je weiterer Spieler ein Kämpfer mehr
+// (Raum bis vier: bis 8 Gegner); dafür sind immer 7 Kämpfer vorgebaut, bei allen gleich (Gäste zeigen sie nach Nummer)
+const WELLEN = (n, spieler = 1) => {
+  const k = Math.min(5, 2 + n) + Math.min(3, Math.max(0, spieler - 1));
   const liste = Array(k).fill('krieger');
   if (n >= 2) liste[0] = 'hauptmann';
   return liste;
@@ -63,7 +65,8 @@ export class Gegner {
     this.phaseT = 0;
     this.welle = 0;
     this.meldung = null;      // { text, unter } für die Anzeige, je Bild abgeholt
-    this.beiTreffer = null;   // ({ schaden, richtung, wucht, schwer }) → Held getroffen
+    this.beiTreffer = null;   // ({ schaden, richtung, wucht, schwer, von, ziel }) → Held getroffen (ziel: Mitspieler-Kennung, sonst null)
+    this.beiTon = null;       // (g, name): Ton eines Gegners (das Netz gibt ihn an die Mitspieler weiter)
     this.dunkel = 0;          // 0 Tag … 1 Nacht: so stark ist der Umriss
     this.leisten = document.createElement('div');
     this.leisten.id = 'gegnerleisten';
@@ -71,11 +74,11 @@ export class Gegner {
     this._v = V();
   }
 
-  // Figuren vorab bauen (vier Kämpfer, ein Hauptmann), versteckt; Schwert aus derselben Datei wie beim Helden
+  // Figuren vorab bauen (sieben Kämpfer, ein Hauptmann; WELLEN), versteckt; Schwert aus derselben Datei wie beim Helden
   async laden(loader) {
     let schwert = null;
     try { schwert = (await loader.loadAsync(MODELLE + 'schwert.glb')).scene; } catch (e) { console.warn('Gegner-Schwert fehlt', e); }
-    for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann']) this.liste.push(this.bauen(art, schwert));
+    for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann', 'krieger', 'krieger', 'krieger']) this.liste.push(this.bauen(art, schwert));
   }
 
   bauen(art, schwert) {
@@ -119,7 +122,7 @@ export class Gegner {
 
   // ---------- Wellen ----------
   aufstellen(n, fuss) {
-    const arten = WELLEN(n);
+    const arten = WELLEN(n, this.spieler || 1);
     const m = this.platz.mitte, r = this.platz.radius;
     const von = Math.atan2(fuss.x - m.x, fuss.z - m.z) + Math.PI;     // gegenüber vom Helden
     const frei = { krieger: this.liste.filter(g => g.art === 'krieger'), hauptmann: this.liste.filter(g => g.art === 'hauptmann') };
@@ -250,26 +253,33 @@ export class Gegner {
   }
 
   // ---------- Bild für Bild: vor dem Physikschritt bewegen ----------
-  // ctx: { fuss, heldTot }
-  bewegen(dt, { fuss, heldTot }) {
+  // ctx: { fuss, heldTot, helden }. helden (Raum bis vier, vom Netz beim Gastgeber): [{ id, fuss, tot }], sonst nur der eigene Held.
+  // Jeder Gegner wählt den nächsten lebenden Helden; das Angriffsrecht (höchstens ein bis zwei zugleich) gilt je Held.
+  bewegen(dt, { fuss, heldTot, helden = null }) {
     const m = this.platz.mitte;
-    const dh = Math.hypot(fuss.x - m.x, fuss.z - m.z);
-    const drin = dh < this.platz.radius && Math.abs(fuss.y - m.y) < 3;
+    const H = helden || [{ id: null, fuss, tot: heldTot }];
+    this.spieler = H.length;
+    const ab = h => Math.hypot(h.fuss.x - m.x, h.fuss.z - m.z);
+    const lebendH = H.filter(h => !h.tot);
+    const drin = lebendH.find(h => ab(h) < this.platz.radius && Math.abs(h.fuss.y - m.y) < 3) || null;
     this.phaseT += dt;
     const lebend = this.liste.filter(g => g.aktiv && !g.tot);
-    if (this.phase === 'ruhe' && drin && !heldTot) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle).length + ' Gegner' }; }
-    else if (this.phase === 'start' && this.phaseT > 1.4) { this.aufstellen(this.welle, fuss); this.phase = 'kampf'; this.phaseT = 0; }
+    if (this.phase === 'ruhe' && drin) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle, this.spieler).length + ' Gegner' }; }
+    else if (this.phase === 'start' && this.phaseT > 1.4) { this.aufstellen(this.welle, (drin || lebendH[0] || H[0]).fuss); this.phase = 'kampf'; this.phaseT = 0; }
     else if (this.phase === 'kampf' && !lebend.length && this.phaseT > 1) { this.phase = 'pause'; this.phaseT = 0; this.meldung = { text: 'Welle ' + this.welle + ' geschafft', unter: 'Die nächste kommt gleich' }; }
-    else if (this.phase === 'pause' && this.phaseT > 5 && drin && !heldTot) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle).length + ' Gegner' + (this.welle === 2 ? ', mit Hauptmann' : '') }; }
-    // Weit weg gelaufen: Kampf vorbei, alles zurück
-    if (this.phase !== 'ruhe' && dh > this.platz.radius + 18) { this.allesZurueck(); this.meldung = { text: 'Kampf abgebrochen', unter: '' }; }
+    else if (this.phase === 'pause' && this.phaseT > 5 && drin) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle, this.spieler).length + ' Gegner' + (this.welle === 2 ? ', mit Hauptmann' : '') }; }
+    // Alle weit weg gelaufen: Kampf vorbei, alles zurück
+    if (this.phase !== 'ruhe' && H.every(h => ab(h) > this.platz.radius + 18)) { this.allesZurueck(); this.meldung = { text: 'Kampf abgebrochen', unter: '' }; }
 
-    // Angriffsrecht: höchstens zwei zugleich, wer am nächsten ist und schon gewartet hat
-    const halten = lebend.filter(g => g.token).length;
+    // Ziel je Gegner, dann Angriffsrecht je Held: höchstens ein bis zwei zugleich, wer am nächsten ist und schon gewartet hat
+    const zahl = new Map(lebendH.map(h => [h.id, 0]));     // wie viele Gegner schon auf jeden Helden gehen
+    for (const g of lebend) if (zahl.has(g.zielId)) zahl.set(g.zielId, zahl.get(g.zielId) + 1);
+    for (const g of lebend) this.zielWahl(g, lebendH, zahl);
     const maxTok = this.welle >= 2 ? 2 : 1;
-    if (!heldTot && halten < maxTok) {
-      const kand = lebend.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
-        .map(g => ({ g, d: Math.hypot(fuss.x - g.p.x, fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
+    for (const h of lebendH) {
+      if (lebend.filter(g => g.token && g.zielId === h.id).length >= maxTok) continue;
+      const kand = lebend.filter(g => g.zielId === h.id && !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
+        .map(g => ({ g, d: Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
       if (kand.length) kand[0].g.token = true;
     }
 
@@ -277,8 +287,26 @@ export class Gegner {
       if (!g.aktiv) continue;
       g.pause = Math.max(0, g.pause - dt);
       if (g.tot) { this.totBild(g, dt); continue; }
-      this.denken(g, dt, fuss, heldTot, lebend);
+      const h = lebendH.find(x => x.id === g.zielId);
+      this.denken(g, dt, (h || H[0]).fuss, !h, lebend);
     }
+  }
+
+  // Ziel: nah und noch wenig bedrängt (je Gegner, der schon auf einen Helden geht, zählt er 3 m weiter weg), so verteilen
+  // sie sich auf die Gruppe. Gewechselt wird erst, wenn ein anderer 1,5 m besser liegt, und nie mitten im Hieb.
+  zielWahl(g, H, zahl = null) {
+    const wert = h => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) + 3 * Math.max(0, (zahl?.get(h.id) || 0) - (h.id === g.zielId ? 1 : 0));
+    const alt = H.find(h => h.id === g.zielId);
+    if (alt && g.zustand === 'angriff') return;
+    let best = null, bw = Infinity;
+    for (const h of H) { const x = wert(h); if (x < bw) { best = h; bw = x; } }
+    if (alt && best !== alt && wert(alt) < bw + 1.5) best = alt;
+    const id = best ? best.id : undefined;
+    if (id === g.zielId) return;
+    if (g.token) { g.token = false; g.pause = Math.max(g.pause, 0.4); }
+    if (zahl?.has(g.zielId)) zahl.set(g.zielId, zahl.get(g.zielId) - 1);
+    if (zahl?.has(id)) zahl.set(id, zahl.get(id) + 1);
+    g.zielId = id;
   }
 
   denken(g, dt, H, heldTot, lebend) {
@@ -319,7 +347,7 @@ export class Gegner {
         const spitze = this.spitze(g);
         if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', (a.def.schwer ? 0.9 : 0.75) * w.groesse, a.def.schwer ? 0.4 : 0.22); this.effekte.funken(spitze, '#ff6a4a', a.def.schwer ? 8 : 5, 2, 0.3); }
       }
-      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; if (!toene.spiele('wusch', { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
+      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; this.beiTon?.(g, 'wusch'); if (!toene.spiele('wusch', { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
       g.schweif.an = a.t > a.kontakt - 0.2 && a.t < a.kontakt + 0.08;
       if (!a.erledigt && a.t >= a.kontakt) {
         a.erledigt = true;
@@ -327,7 +355,7 @@ export class Gegner {
         if (!heldTot && vorn && d < w.reichweite + 0.25 && Math.abs(H.y - g.p.y) < 1.0) {
           // Gift ab 3 Stapeln (Pesthauch): geschwächt, macht weniger Schaden (g.schwaechung aus waffen.js)
           this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2) * (1 - (g.schwaechung || 0))),
-            richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g });
+            richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g, ziel: g.zielId ?? null });
         }
       }
       if (a.t >= a.ende) { g.angriff = null; g.schweif.an = false; g.zustand = 'erholen'; g.t = 0.45 + Math.random() * 0.4; }

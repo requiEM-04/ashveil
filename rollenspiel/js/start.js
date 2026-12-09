@@ -1,42 +1,42 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.45';
-import { physikStart, Kapsel } from './physik.js?v=n0.45';
-import * as testKarte from './testgelaende.js?v=n0.45';
-import * as lichtung from './lichtung.js?v=n0.45';
-import { Eingabe } from './eingabe.js?v=n0.45';
-import { Verfolger } from './kamera.js?v=n0.45';
-import { Held } from './held.js?v=n0.45';
-import { Steuerung } from './steuerung.js?v=n0.45';
-import { Pruefstand } from './pruefstand.js?v=n0.45';
-import { Regler } from './regler.js?v=n0.45';
-import { W } from './werte.js?v=n0.45';
-import { Staub } from './staub.js?v=n0.45';
-import * as toene from './kampf/toene_datei.js?v=n0.45';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.45';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.45';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.45';
-import { Parkour } from './parkour.js?v=n0.45';
-import { Effekte } from './kampf/effekte.js?v=n0.45';
-import { Puppen } from './kampf/puppen.js?v=n0.45';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.45';
-import { Zahlen } from './kampf/zahlen.js?v=n0.45';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.45';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.45';
-import { Gegner } from './kampf/gegner.js?v=n0.45';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.45';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.45';
-import { Nachbild } from './kampf/nachbild.js?v=n0.45';
-import { randPuls } from './kampf/teilchen.js?v=n0.45';
-import { Tageszeit } from './tageszeit.js?v=n0.45';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.45';
-import { Ziele } from './kampf/ziele.js?v=n0.45';
-import { Zustand } from './kampf/zustand.js?v=n0.45';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.45';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.45';
-import { Messlauf } from './messlauf.js?v=n0.45';
-import { Krypta } from './krypta.js?v=n0.45';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.46';
+import { physikStart, Kapsel } from './physik.js?v=n0.46';
+import * as testKarte from './testgelaende.js?v=n0.46';
+import * as lichtung from './lichtung.js?v=n0.46';
+import { Eingabe } from './eingabe.js?v=n0.46';
+import { Verfolger } from './kamera.js?v=n0.46';
+import { Held } from './held.js?v=n0.46';
+import { Steuerung } from './steuerung.js?v=n0.46';
+import { Pruefstand } from './pruefstand.js?v=n0.46';
+import { Regler } from './regler.js?v=n0.46';
+import { W } from './werte.js?v=n0.46';
+import { Staub } from './staub.js?v=n0.46';
+import * as toene from './kampf/toene_datei.js?v=n0.46';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.46';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.46';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.46';
+import { Parkour } from './parkour.js?v=n0.46';
+import { Effekte } from './kampf/effekte.js?v=n0.46';
+import { Puppen } from './kampf/puppen.js?v=n0.46';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.46';
+import { Zahlen } from './kampf/zahlen.js?v=n0.46';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.46';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.46';
+import { Gegner } from './kampf/gegner.js?v=n0.46';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.46';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.46';
+import { Nachbild } from './kampf/nachbild.js?v=n0.46';
+import { randPuls } from './kampf/teilchen.js?v=n0.46';
+import { Tageszeit } from './tageszeit.js?v=n0.46';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.46';
+import { Ziele } from './kampf/ziele.js?v=n0.46';
+import { Zustand } from './kampf/zustand.js?v=n0.46';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.46';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.46';
+import { Messlauf } from './messlauf.js?v=n0.46';
+import { Krypta } from './krypta.js?v=n0.46';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -196,15 +196,17 @@ async function start() {
     }
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
-  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit });
+  // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), während einer Welle treffen sich Spieler nicht
+  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner });
   netz.beiTreffer = gegner.beiTreffer;
   let fallZeit = 0;
-  // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg vom Mitspieler)
+  // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg von den Mitspielern)
   const SCHUTZ = 3;
   let letzterPunkt = -1, schutzT = 0;
   const wiederkehrPunkt = () => {
-    const mp = mitspieler.p;
-    let wahl = spawns.map((s, i) => ({ s, i, w: Math.random() + (mp ? Math.min(1, s.p.distanceTo(mp) / 40) : 0) })).filter(x => x.i !== letzterPunkt || spawns.length === 1);
+    const mp = mitspieler.punkte;
+    const fern = s => mp.length ? Math.min(1, Math.min(...mp.map(p => s.p.distanceTo(p))) / 40) : 0;
+    let wahl = spawns.map((s, i) => ({ s, i, w: Math.random() + fern(s) })).filter(x => x.i !== letzterPunkt || spawns.length === 1);
     wahl.sort((a, b) => b.w - a.w);
     const { s, i } = wahl[0];
     letzterPunkt = i;
@@ -278,7 +280,7 @@ async function start() {
     $('#uhrzeit').textContent = tageszeit.uhrzeit.slice(0, 2) + ' Uhr';
     const hin = $('#zeitGast');
     hin.hidden = !gast;
-    if (gast) hin.textContent = 'Bestimmt ' + (netz.raum.anderer?.name || 'der Ersteller') + ' (hat den Raum erstellt)';
+    if (gast) hin.textContent = 'Bestimmt ' + (netz.raum.ersteller?.name || 'der Ersteller') + ' (hat den Raum erstellt)';
   };
   zeitKnoepfe.forEach(b => b.onclick = () => { if (netz.gast) return; tageszeit.waehlen(b.dataset.zeit); netz.zeitSenden(); zeitZeigen(); });
   laufKnoepfe.forEach(b => b.onclick = () => { if (netz.gast) return; tageszeit.laufSetzen(b.dataset.lauf === 'an'); netz.zeitSenden(); zeitZeigen(); });
@@ -408,7 +410,8 @@ async function start() {
     if (zustand.tot) {
       fallZeit += uhr0.welt;
       // Tod: nach kurzer Zeit an einem zufälligen Wiederkehr-Punkt, 3 s Schutz
-      if (fallZeit > 2.5) { fallZeit = 0; zustand.zurueck(SCHUTZ); held.einmalStop(); gegner.allesZurueck(); wiederkehrPunkt(); schutzZeigen(); }
+      // Zu mehreren bleiben die Gegner stehen, solange noch jemand kämpft (der Ersteller rechnet sie)
+      if (fallZeit > 2.5) { fallZeit = 0; zustand.zurueck(SCHUTZ); held.einmalStop(); if (!netz.gegnerBleiben) gegner.allesZurueck(); wiederkehrPunkt(); schutzZeigen(); }
     }
     // Waffen zuerst: sie setzen Lauftempo, Blickrichtung und Zielen für diesen Schritt
     waffen.bild(dt, spielt ? eingabe : LEER);

@@ -10,23 +10,24 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.45';
-import { RUHE } from '../ruhe.js?v=n0.45';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.45';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.45';
-import { Faeden } from './faden.js?v=n0.45';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.45';
-import { VERKOHLEN } from './verkohlen.js?v=n0.45';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.45';
-import { NAHKAMPF } from './nahkampf.js?v=n0.45';
-import { FORMEN } from './formen.js?v=n0.45';
-import { GIFT } from './gift.js?v=n0.45';
-import { WASSERBILD } from './wasserbild.js?v=n0.45';
-import { ERDBILD } from './erdbild.js?v=n0.45';
-import { KLINGENBILD } from './klingenbild.js?v=n0.45';
-import { ELEMENTE } from './elemente.js?v=n0.45';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.45';
-import * as toeneDatei from './toene_datei.js?v=n0.45';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.46';
+import { RUHE } from '../ruhe.js?v=n0.46';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.46';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.46';
+import { Faeden } from './faden.js?v=n0.46';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.46';
+import { VERKOHLEN } from './verkohlen.js?v=n0.46';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.46';
+import { NAHKAMPF } from './nahkampf.js?v=n0.46';
+import { FORMEN } from './formen.js?v=n0.46';
+import { GIFT } from './gift.js?v=n0.46';
+import { WASSERBILD } from './wasserbild.js?v=n0.46';
+import { ERDBILD } from './erdbild.js?v=n0.46';
+import { KLINGENBILD } from './klingenbild.js?v=n0.46';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.46';
+import { ELEMENTE } from './elemente.js?v=n0.46';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.46';
+import * as toeneDatei from './toene_datei.js?v=n0.46';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -148,6 +149,7 @@ export class Zauberbild {
     this._giftPools(szene);    // Pesthauch: Gas in Welt-Zeit, Stapel-Striche
     this._wasserPools(szene);  // Schwarzwasser: Wasser-Körper, Tropfen in Welt- und Held-Zeit
     this._erdPools(szene);     // Grabeserde: Brocken, Splitter, Spitzen, Platten, Risse, Krumen (nach _nahPools)
+    this._kugelPools(szene);   // Magier-Kugel (geladener Wurf): Glaskugeln mit Streifen im Element (kugelbild.js)
     for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.faeden]) B.setzen(tief, v3(0, -479, 0), { leben: 0.01 });
     this.glutB.vorwaermen();
     this.figuren.setzen({ p: tief, dauer: 0.01 });
@@ -189,6 +191,7 @@ export class Zauberbild {
     this._wasserLeeren();
     this._erdLeeren();
     this._klingenLeeren();
+    this._kugelLeeren();
     this.bild(0.02);
   }
 
@@ -397,6 +400,8 @@ export class Zauberbild {
   // Feuer in der Hand: formt sich (wachsen s bis radius), folgt der Hand, bis weg gesetzt wird oder dauer um ist.
   // art: 'feuer' | 'irr' (Kette) | 'ulti'; saugen: Hitze wird angesaugt (Feuerball laden)
   handFeuer(p, { folgen = null, art = 'feuer', radius = 0.19, wachsen = 0.27, dauer = 60, saugen = false } = {}) {
+    // Geladener Wurf bei Feuer und Pesthauch: kleine Glaskugel (kugelbild.js, Feuer mit Rissen im alten Volumen-Feuer)
+    if (saugen && KUGEL_ARTEN.has(STIL.E.art)) return this._kugelHand(p, { folgen, radius, wachsen, dauer });
     if (STIL.gift) return this._giftHand(p, { folgen, art, radius, wachsen, dauer, saugen });   // Pesthauch (gift.js)
     if (STIL.wasser) return this._wasserHand(p, { folgen, art, radius, wachsen, dauer, saugen });   // Schwarzwasser (wasserbild.js)
     if (STIL.erde) return this._erdHand(p, { folgen, art, radius, wachsen, dauer, saugen });       // Grabeserde (erdbild.js)
@@ -445,6 +450,8 @@ export class Zauberbild {
 
   // Fliegende Kugel aus schwarzem Feuer: folgt der Spiel-Kugel, Schweif wächst, Funken und Ruß bleiben zurück
   geschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
+    // Geladener Wurf bei Feuer und Pesthauch fliegt als Glaskugel (kugelbild.js)
+    if (gross && KUGEL_ARTEN.has(STIL.E.art)) return this._kugelFlug(p, { folgen, radius });
     if (STIL.gift) return this._giftGeschoss(p, { folgen, radius, gross });
     if (STIL.wasser) return this._wasserGeschoss(p, { folgen, radius, gross });
     if (STIL.erde) return this._erdGeschoss(p, { folgen, radius, gross });
@@ -813,21 +820,25 @@ export class Zauberbild {
     }, true);
     return h;
   }
-  // Kugelblitz: Plasmakugel mit Kern; folgen liefert ihre Lage (erst vor der Hand, dann im Flug). ladung 0..1 = Größe
+  // Kugelblitz: Plasmakugel mit Kern; folgen liefert ihre Lage (erst vor der Hand, dann im Flug). ladung 0..1 = Größe.
+  // Klein (Rückmeldung 09.12.: so klein wie vorher, nur etwas besser zu erkennen): höchstens 0,12 m
   kugelblitz(p, { folgen = null, wachsen = 1.2 } = {}) {
     const k = this.nimm('kugel'), kern = this.nimm('marke');
     k.U.tempo.value = 3.2; k.U.kraft.value = 2.2; kern.U.kraft.value = 3.2; kern.U.tempo.value = 4;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
     const L = this.licht(STIL.licht, 8);
     this.ton('laden', { dauer: wachsen, gain: 0.3 }, q);
-    let flug = false, rad = 0.05;
+    let flug = false, rad = 0.05, schnell = 0;
     this.lauf((e, dt) => {
       if (h.weg || e.t > 12) { this.gib(k); this.gib(kern); L.aus(); this.hitze(0, q, 0, 0); h.u = 1; return false; }
       alt.copy(q); if (folgen) q.copy(folgen());
-      const d = blick.subVectors(q, alt), v = dt > 0 ? d.length() / dt : 0;
+      const d = blick.subVectors(q, alt);
       if (d.lengthSq() > 1e-6) dir.copy(d).normalize();
-      if (!flug && v > 4 && e.t > 0.15) { flug = true; this.ton('blitz', { saat: 3 }, q); this.ton('wusch', { schwer: 0.6, dauer: 0.4 }, q); }
-      if (!flug) rad = 0.05 + 0.24 * glatt(e.t / wachsen);
+      // Flug erst nach 4 Bildern in Folge, die waagerecht schnell sind (der Arm reißt die Kugel beim Ausholen nach oben,
+      // vorher galt das schon als Flug: sie blieb klein, Flug-Ton und lange Bögen kamen in der Hand)
+      schnell = dt > 0 && Math.hypot(d.x, d.z) / dt > 5 ? schnell + 1 : 0;
+      if (!flug && schnell >= 4 && e.t > 0.15) { flug = true; this.ton('blitz', { saat: 3 }, q); this.ton('wusch', { schwer: 0.6, dauer: 0.4 }, q); }
+      if (!flug) rad = 0.04 + 0.08 * glatt(e.t / wachsen);
       const zit = flug ? 0.12 * Math.sin(e.t * 40) : 0.05 * Math.sin(e.t * 30);
       k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir)); k.form({ radius: rad * (1 + zit), schweif: flug ? 0.2 : 0 });
       kern.gruppe.position.copy(q); kern.form({ radius: rad * (0.5 + 0.1 * Math.sin(e.t * 55)), schweif: 0 });
@@ -955,4 +966,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD, KLINGENBILD);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD, KLINGENBILD, KUGELBILD);

@@ -155,6 +155,8 @@ body.ohneStufe #lebenslage .stufe { display: none; }
 #lebenslage .leben .nach { background: #e9dcc6; opacity: .75; }
 #lebenslage .leben .wert { background: linear-gradient(180deg, #c4303b 0%, #9e1c26 55%, #6e1018 100%); box-shadow: inset 0 1px 0 rgba(255, 200, 190, .25); }
 #lebenslage .leben span { position: absolute; right: 6px; top: 0; font: 700 11px/16px var(--schrift); color: #f4eee2; text-shadow: 0 1px 1px rgba(0, 0, 0, .8); }
+#lebenslage .schild { position: relative; width: 236px; height: 5px; background: rgba(6, 6, 6, .7); overflow: hidden; }
+#lebenslage .schild i { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(180deg, #e2dccd, #8d8676); }
 #lebenslage .xp { position: relative; width: 236px; height: 5px; background: rgba(6, 6, 6, .7); overflow: hidden; }
 #lebenslage .xp i { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, #8a6f3a, var(--messing) 70%, #e8cf94); }
 #lebenslage.knapp .leben .wert { animation: knapp 0.9s ease-in-out infinite; }
@@ -187,7 +189,7 @@ body.ohneStufe #lebenslage .stufe { display: none; }
 #strohleisten .gleiste b.schild { height: 4px; }
 #strohleisten .gleiste .schild .wert { background: linear-gradient(180deg, #d9d2c2, #8d8676); }
 #strohleisten .gleiste.bruch b.schild { box-shadow: 0 0 0 1px #e9dcc6, 0 0 6px rgba(233, 220, 198, .8); }
-@media (max-width: 640px) { #lebenslage .leben, #lebenslage .xp { width: 150px; } #meldung b { font-size: 32px; } }
+@media (max-width: 640px) { #lebenslage .leben, #lebenslage .xp, #lebenslage .schild { width: 150px; } #meldung b { font-size: 32px; } }
 /* Solange geladen wird, keine Anzeigen; vom Hauptmenü aus aus dem Schwarz einblenden */
 body:has(#laden:not([hidden])) :is(#tasten, #messwerte, #fadenkreuz, #parkour) { visibility: hidden; }
 body.vom-menue { background: #000; }
@@ -234,7 +236,7 @@ body.gefangen #faehig.an { display: flex; }
 /* Impact-Bild */
 body.einschlag #welt { filter: invert(1) grayscale(1) contrast(2.4); }
 body.einschlag2 #welt { filter: grayscale(1) contrast(3) brightness(.6); }
-@media (max-width: 1180px) { #waffenleiste .feld { min-width: 74px; padding: 6px 8px 8px; font-size: 12px; } #lebenslage .leben, #lebenslage .xp { width: clamp(120px, 16vw, 236px); } }
+@media (max-width: 1180px) { #waffenleiste .feld { min-width: 74px; padding: 6px 8px 8px; font-size: 12px; } #lebenslage .leben, #lebenslage .xp, #lebenslage .schild { width: clamp(120px, 16vw, 236px); } }
 #waffenleiste .feld[hidden] { display: none; }
 
 /* ---------- Held in der Pause ---------- */
