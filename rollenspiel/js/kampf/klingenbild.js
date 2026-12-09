@@ -24,7 +24,7 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.44';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.45';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -457,6 +457,33 @@ export const KLINGENBILD = {
       B.bild(t);
       if (t > dauer + 0.45) { B.weg(); for (const R of ringe) R.B.weg(); return false; }
     }, true);
+  },
+
+  // ---------- Geschoss-Spur (Schütze, Wunsch 09.12.) ----------
+  // Kugel von a nach b mit tempo m/s: heller Kopf (Leuchtspur des Elements), dahinter ein dünnes Band aus dem Schweif-Stoff,
+  // zur Kamera gedreht, das sich von der Mündung her auffrisst. st: Breite (1 Pistole/Muskete, 1,6 Ladeschuss). Welt-Zeit.
+  kugelSpur(a, b, tempo = 170, { st = 1, leben = 0.5 } = {}) {
+    const E = this.element, fa = funkenAnteil(E), d = b.clone().sub(a), weit = d.length();
+    if (weit < 0.3) return;
+    d.normalize();
+    const flug = Math.max(0.03, weit / tempo), halb = 0.035 * st, kam = this.kam;
+    const B = this._sichel({ leben, glut: 0.9, dichte: [2.2, 1], deck: 0.9, enden: 0.06 });
+    this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(tempo), leben: flug, farbe: E.leuchtspur || E.funken, breite: 0.014 * st + 0.006, schwer: 0, luft: 0, streck: 0.05 });
+    const seite = c => { const zu = kam ? kam.position.clone().sub(c) : v3(0, 1, 0), q = d.clone().cross(zu); return q.lengthSq() > 1e-6 ? q.normalize() : v3(-d.z, 0, d.x); };
+    let gemacht = 0;
+    this.lauf((e, dt) => {
+      const t = e.t, u = Math.min(1, t / flug), bis = weit * u;
+      // Proben alle 0,35 m bis zum Kopf, jede mit der Zeit, zu der die Kugel dort war (das Band altert von hinten)
+      while (gemacht < bis) {
+        gemacht = Math.min(bis, gemacht + 0.35);
+        const c = a.clone().addScaledVector(d, gemacht), q = seite(c);
+        B.rein(gemacht / tempo, c.clone().addScaledVector(q, -halb), c.clone().addScaledVector(q, halb));
+        if (dt > 0 && zuf() < 0.25 * fa * st) this.funken.setzen({ p: c.clone(), v: d.clone().multiplyScalar(zw(0.3, 1.2)).add(v3(zw(-0.3, 0.3), zw(0, 0.5), zw(-0.3, 0.3))), leben: zw(0.2, 0.45), farbe: funkeF(E), breite: 0.008, schwer: 0.3, luft: 2 });
+      }
+      B.bild(t);
+      if (t > flug + leben) { B.weg(); return false; }
+    }, true);
+    return flug;
   },
 
   // ---------- Schattenschritt (Schurke Q) ----------

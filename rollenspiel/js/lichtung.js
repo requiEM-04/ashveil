@@ -5,8 +5,8 @@
 // Kollision. Lädt der Bausatz nicht, zeichnen einfache eigene Formen an denselben Plätzen.
 // Zufällige Wiederkehr-Punkte: spawns (Lichtungen ohne Baum in der Nähe, Blick zur Mitte).
 import * as T from 'drei';
-import { festesNetz, festeSaeule, R } from './physik.js?v=n0.44';
-import { Wald } from './wald.js?v=n0.44';
+import { festesNetz, festeSaeule, R } from './physik.js?v=n0.45';
+import { Wald } from './wald.js?v=n0.45';
 
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Abgang zur Krypta, Übungsplatz und Kampfplatz';
@@ -293,8 +293,23 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     spawns.push({ p: new T.Vector3(x, y + 0.05, z), blick: Math.atan2(MITTE.x - x, MITTE.z - z) });
   }
 
+  // ---------- Strohmänner (sterbliche Übungsgegner, kampf/strohmann.js): freie, flache Stellen rund um die Lichtung ----------
+  // Mehr Stellen als Strohmänner: wer umfällt, steigt an einer anderen wieder aus der Erde
+  const stroh = [];
+  for (let versuch = 0; versuch < 4000 && stroh.length < 24; versuch++) {
+    const w = zz() * Math.PI * 2, d = 9 + zz() * 46;
+    const x = MITTE.x + Math.cos(w) * d, z = MITTE.z + Math.sin(w) * d;
+    if (baeume.some(b2 => Math.hypot(b2.x - x, b2.z - z) < 3.2) || felsen.some(f => Math.hypot(f.x - x, f.z - z) < (f.r || 1) + 2) || holz.some(h => Math.hypot(h.x - x, h.z - z) < 3.5)) continue;
+    if (puppen.some(([px, pz]) => Math.hypot(px - x, pz - z) < 5) || Math.hypot(x - START.x, z - START.z) < 9) continue;
+    if (Math.hypot(x - kampfplatz.mitte.x, z - kampfplatz.mitte.z) < kampfplatz.radius + 3 || imKryptaBereich(x, z, 4)) continue;
+    if (stroh.some(q => Math.hypot(q.x - x, q.z - z) < 7) || spawns.some(s2 => Math.hypot(s2.p.x - x, s2.p.z - z) < 3)) continue;
+    const y = hoehe(x, z), steil = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b2]) => Math.abs(hoehe(x + a, z + b2) - y)));
+    if (steil > 0.3) continue;
+    stroh.push({ x, y: y - 0.03, z, blick: Math.atan2(MITTE.x - x, MITTE.z - z) + (zz() - 0.5) * 1.2 });
+  }
+
   gruppe.updateMatrixWorld(true);
-  return { gruppe, plattformen: [], parkour: null, puppen, kampfplatz, spawns, baeume, wald, boden: boden.material };
+  return { gruppe, plattformen: [], parkour: null, puppen, kampfplatz, spawns, baeume, wald, boden: boden.material, strohmaenner: { plaetze: stroh, anzahl: 7 } };
 }
 
 // Ersatz, falls der Bausatz nicht lädt: einfache Stämme, Kronen-Ballen und Felsen an denselben Plätzen (ohne Kollision, die steht schon)

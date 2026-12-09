@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.44';
-import { KLASSEN } from './klassen_daten.js?v=n0.44';
-import * as toene from './toene_datei.js?v=n0.44';
-import { WELLE } from './klingenbild.js?v=n0.44';
+import { BLUT } from './formen.js?v=n0.45';
+import { KLASSEN } from './klassen_daten.js?v=n0.45';
+import * as toene from './toene_datei.js?v=n0.45';
+import { WELLE } from './klingenbild.js?v=n0.45';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -23,7 +23,18 @@ export const HALTEN_KLASSE = {
   // Wuchtschlag (Berserker, Hammer gehalten): lädt wie beim Krieger, Länge und Schaden nach Ladung l (0…1)
   wucht: { titel: 'Wuchtschlag', weite: l => 3.5 + 3 * l, schaden: l => Math.round(14 + 8 * l), wucht: l => 1.1 + 0.2 * l },
   befehl: { dauer: 2, mal: 1.1 },
-  ladeschuss: { titel: 'Ladeschuss', laden: 1.2, mal: 1.6 },
+  // Ladeschuss (Schütze, Muskete, Wunsch 09.12.): Schaden wächst mit der Ladung von normal (Körper 49, Kopf 90) bis voll.
+  // Voll: Kopf 160 (wirft auch 100 Leben + 50 Schild in einem Treffer um), Körper je Element unter 150, dazu die eigene Wirkung.
+  ladeschuss: {
+    titel: 'Ladeschuss', laden: 1.2, koerper: [49, 105], kopf: [90, 160],
+    element: {
+      feuer: { koerper: 100, brand: 3 },    // brennt 3 s nach (Brand-Ticks aus dem Element-Blatt, etwa 12)
+      blitz: { koerper: 95, ladung: 2 },    // zwei Ladungen: mit einer dritten Überladung (Betäubung, springt weiter)
+      gift: { koerper: 82, stapel: 2 },     // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
+      wasser: { koerper: 95, schub: 3 },    // durchnässt (langsamer) und 3 m zurückgestoßen
+      erde: { koerper: 95 },                // erschüttert (+25 % Schaden für 6 s)
+    },
+  },
 };
 export const LINKS = {
   heiler: {
@@ -41,7 +52,7 @@ const HINWEIS_NAH = {
   schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Hammer hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
   anfuehrer: { schwert: 'Linke Maus: drei Hiebe, nach dem dritten ein Befehl (kurz stärker) · halten: Rundschlag, danach ein Befehl' },
-  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · rechte Maus zielen, dabei links halten: Ladeschuss (1,2 s, wirft um) · Kopftreffer tötet fast alles' },
+  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 160' },
 };
 
 // KLASSEN (reine Daten) liegen in klassen_daten.js, damit auch das Hauptmenü sie ohne Grafik-Module lesen kann
@@ -522,7 +533,7 @@ export class Faehigkeiten {
       const a = this.hand(), z2 = this.fadenkreuz(d.weite), r = z2.punkt.clone().sub(a).normalize();
       const wand = w.strahl(a, r, d.weite, true), L = wand ? wand.t : d.weite, ende = a.clone().addScaledVector(r, L);
       this.clip('schuss', { tempo: 1.2 });
-      this.zb.kitMuendung(a, r, 0.6); this.zb.durchschuss(a.clone(), ende, 1.2);
+      this.zb.kitMuendung(a, r, 0.6); this.zb.durchschuss(a.clone(), ende, 1.2); toene.spiele('schuss_ladung', { p: a });
       w.effekte.wucht?.({ wackeln: 7 }); w.kam.nick = Math.min(0.85, w.kam.nick + 0.05);
       for (const t of w.puppen.liste) {
         const q = t.rumpf.clone().sub(a), s = q.dot(r);
@@ -537,7 +548,7 @@ export class Faehigkeiten {
     this.warte(n, VOR, () => {
       const a = this.hand();
       this.clip('schuss', { tempo: 1.3 });
-      this.zb.kitMuendung(a, dir, 0.8);
+      this.zb.kitMuendung(a, dir, 0.8); toene.spiele('schuss_muskete', { p: a, tief: 2 });
       w.effekte.wucht?.({ wackeln: 8 });
       const ziele = w.puppen.imBogen(p, blick, d.weite, halb).filter(x => this.sicht(a, x.puppe));
       for (let i = 0; i < 7; i++) {
@@ -555,7 +566,7 @@ export class Faehigkeiten {
     this.clip('schuss', { tempo: 1.3 });
     const t = fk.ziel && this.sicht(a, fk.ziel) ? fk.ziel : null;
     const b = t ? t.rumpf.clone() : fk.punkt;
-    this.zb.kitMuendung(a, b.clone().sub(a).normalize(), 0.5);
+    this.zb.kitMuendung(a, b.clone().sub(a).normalize(), 0.5); toene.spiele('schuss_pistole', { p: a });
     const flug = this.zb.elementGeschoss(a.clone(), b, 60, 1.0, { prall: !t });
     if (!t) return;
     w.spaeter(flug, () => {
@@ -772,8 +783,8 @@ export class Faehigkeiten {
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
     return (this._hiebe[schluessel] = liste);
   }
-  // Schütze mit Muskete: im Zielen links halten = Ladeschuss. Das Element sammelt sich 1,2 s an der Mündung, dann ein schwerer
-  // Schuss (Schaden ×1,6, Element-Geschoss, wirft um). Vorher losgelassen (oder Zielen beendet): normaler Schuss. Lädt danach nach.
+  // Schütze mit Muskete: links halten = Ladeschuss. Das Element sammelt sich 1,2 s an der Mündung; voll bleibt es dort, bis
+  // losgelassen wird (Wunsch 09.12.: kein Schuss von selbst). Der Schuss kommt beim Loslassen, Schaden nach Ladung (ladeWerte).
   ladeschussArt(w) { return this.w.klasse === 'schuetze' && w.name === 'muskete'; }
   ladeschuss(w) {
     const L = HALTEN_KLASSE.ladeschuss, ww = this.w, n = { id: 'ladeschuss', t: 0, dauer: 99 };
@@ -783,11 +794,42 @@ export class Faehigkeiten {
     this.zb.elementSammeln(sammeln, L.laden, 1.0);
     n.schritt = n2 => {
       mu = ww.anschlag(w); ww.steuerung.mod.tempo = 0.45;
-      const voll = n2.t >= L.laden;
-      if (!voll && this.e?.taste('Maus0') && this.e?.taste('Maus2')) return;
+      const l = Math.min(1, n2.t / L.laden);
+      if (l >= 1 && !n2.voll) {   // voll: kurzer Ruck, das Element hält sich weiter an der Mündung
+        n2.voll = true; ww.effekte.wucht?.({ wackeln: 3 }); ww.bassKit?.('schlag', 0.6);
+        this.zb.elementSammeln(sammeln, 60, 2.6);
+      }
+      if (this.e?.taste('Maus0')) return;
       sammeln.weg = true; n2.dauer = 0;
-      ww.schiessen(w, mu, voll ? { mal: L.mal, um: true, element: true } : {});
+      ww.schiessen(w, mu, this.ladeWerte(l));
     };
+  }
+  // Schaden und Wirkung nach Ladung l (0…1); Element-Geschoss, Umwerfen und Wirkung nur voll geladen
+  ladeWerte(l) {
+    const L = HALTEN_KLASSE.ladeschuss, E = L.element[this.w.E.art] || {}, voll = l >= 1, k1 = E.koerper ?? L.koerper[1];
+    return {
+      schaden: L.koerper[0] + (k1 - L.koerper[0]) * l, kopf: L.kopf[0] + (L.kopf[1] - L.kopf[0]) * l,
+      um: voll, element: voll, stapel: voll ? E.stapel ?? null : null, wirkung: voll ? (t, r) => this.ladeWirkung(t, r, E) : null,
+    };
+  }
+  ladeWirkung(t, r, E) {
+    const ww = this.w;
+    if (E.brand) this.brandAuf(t, E.brand);
+    if (E.ladung) ww.ladungGeben(t, E.ladung);
+    if (E.schub) ww.puppen.schub?.(t, r, E.schub);
+  }
+  // Getroffener brennt dauer s: Flamme am Körper, Brand-Ticks wie im Element-Blatt (Feuer: 2 je 0,5 s)
+  brandAuf(t, dauer) {
+    const ww = this.w, Z = ww.E.zustand?.art === 'brand' ? ww.E.zustand : { tick: 0.5, schaden: 2 };
+    t.verkohlen?.brennen(2.5);
+    this.zb.brennen({ folgen: () => t.rumpf }, dauer);
+    let zeit = 0, tick = 0;
+    ww.laeufe.push(dW => {
+      if (t.tot) return false;
+      zeit += dW; tick += dW;
+      if (tick >= Z.tick) { tick -= Z.tick; ww.treffer(t, Z.schaden, { punkt: t.rumpf.clone(), wucht: 0, art: 'brand', reaktion: 'keine' }); }
+      return zeit < dauer;
+    });
   }
   // Schurke mit Schwert: gehalten geduckt laden (Schwert_Hieb3_1 Bild 4,5: tief, Klinge zurück), loslassen = Ausfall (Ansturm mit Stich)
   ladenDef(w) {
