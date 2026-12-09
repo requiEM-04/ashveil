@@ -151,7 +151,8 @@ export const KLANG = {
   },
   laden(ctx, z, t, s, o = {}) { // Reliquie lädt sich auf: tiefes Brummen, das ansteigt und immer schneller pulsiert,
     // dazu ein hauchender Chor ohne Tonhöhe (Rauschen durch Vokal-Formanten) und spätes Gleißen. Kein Akkord, keine Melodie.
-    const D = o.dauer ?? 0.6, d = D / s, p = Math.sqrt(s), ende = t + d, gs = o.gain ?? 0.35;
+    // ruhig: Zauber laden (Rückmeldung 09.12.: klang wie die Ulti) – leiser Hintergrund, dunkler, ohne Verzerrung und Gleißen
+    const D = o.dauer ?? 0.6, d = D / s, p = Math.sqrt(s), ende = t + d, gs = o.gain ?? 0.35, ruhig = !!o.ruhig;
     const aus = ctx.createGain(); aus.connect(o.pan !== undefined ? panner(ctx, o.pan, z) : z);
     aus.gain.setValueAtTime(0.0001, t); aus.gain.exponentialRampToValueAtTime(0.5 * gs, t + d * 0.35); aus.gain.exponentialRampToValueAtTime(gs, ende - 0.015);
     aus.gain.linearRampToValueAtTime(0.0001, ende + 0.025);
@@ -159,10 +160,10 @@ export const KLANG = {
     const lfo = ctx.createOscillator(); lfo.frequency.setValueAtTime(4.5 * p, t); lfo.frequency.exponentialRampToValueAtTime(24 * p, ende);
     const lg = ctx.createGain(); lg.gain.value = 0.4; lfo.connect(lg).connect(puls.gain); lfo.start(t); lfo.stop(ende + 0.1);
     // Brummen: verstimmte Sägezähne, Tonhöhe gleitet nach oben, Tiefpass mit Resonanz öffnet sich (wie ein „uuu-aaa“)
-    const tp = ctx.createBiquadFilter(); tp.type = 'lowpass'; tp.Q.value = 6;
-    tp.frequency.setValueAtTime(170 * p, t); tp.frequency.exponentialRampToValueAtTime(1500 * p, ende);
-    const pre = ctx.createGain(); pre.gain.value = 0.9; const w = ctx.createWaveShaper(); w.curve = verzerrKurve();
-    tp.connect(pre).connect(w).connect(puls);
+    const tp = ctx.createBiquadFilter(); tp.type = 'lowpass'; tp.Q.value = ruhig ? 1.5 : 6;
+    tp.frequency.setValueAtTime(170 * p, t); tp.frequency.exponentialRampToValueAtTime((ruhig ? 480 : 1500) * p, ende);
+    if (ruhig) tp.connect(puls);
+    else { const pre = ctx.createGain(); pre.gain.value = 0.9; const w = ctx.createWaveShaper(); w.curve = verzerrKurve(); tp.connect(pre).connect(w).connect(puls); }
     for (const [f, a] of [[61, 0.16], [61.7, 0.16], [122.6, 0.07]]) {
       const os = ctx.createOscillator(); os.type = 'sawtooth';
       os.frequency.setValueAtTime(f * p, t); os.frequency.exponentialRampToValueAtTime(f * 1.42 * p, ende);
@@ -170,7 +171,7 @@ export const KLANG = {
     }
     // Hauch-Chor: Rauschen durch zwei Formanten, die von „o“ nach „a“ wandern
     const q = ctx.createBufferSource(); q.buffer = rauschen(ctx); q.loop = true;
-    const hg = ctx.createGain(); hg.gain.setValueAtTime(0.0001, t); hg.gain.exponentialRampToValueAtTime(1.0, ende); hg.connect(puls);
+    const hg = ctx.createGain(); hg.gain.setValueAtTime(0.0001, t); hg.gain.exponentialRampToValueAtTime(ruhig ? 0.3 : 1.0, ende); hg.connect(puls);
     for (const [f0, f1, a] of [[520, 760, 1.6], [880, 1180, 1.1], [2500, 2800, 0.4]]) {
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9;
       bp.frequency.setValueAtTime(f0 * p, t); bp.frequency.exponentialRampToValueAtTime(f1 * p, ende);
@@ -178,7 +179,7 @@ export const KLANG = {
     }
     q.start(t, 0.37); q.stop(ende + 0.05);
     // spätes Gleißen: helles Rauschen, das erst in der zweiten Hälfte aufsteigt
-    rausch(ctx, z, t + d * 0.45, { s, typ: 'highpass', q: 0.6, f0: 4500, f1: 9500, att: D * 0.55, rel: 0.04, gain: 0.2 * gs, pan: o.pan });
+    if (!ruhig) rausch(ctx, z, t + d * 0.45, { s, typ: 'highpass', q: 0.6, f0: 4500, f1: 9500, att: D * 0.55, rel: 0.04, gain: 0.2 * gs, pan: o.pan });
   },
   druck(ctx, z, t, s, o = {}) { // Überdruck entlädt sich: dumpfer Stoß und Luftschwall
     ton(ctx, z, t, { s, f0: 72, f1: 34, fz: 0.3, att: 0.006, rel: 0.5, gain: 0.6, verzerr: true, drive: 0.6 });
@@ -332,19 +333,15 @@ export function wind(ctx, z, t, dauer) {
 }
 
 // Hauptkette: Mischung → Kompressor → Ausgang
-// Weiche Sättigung (tanh), Spitze knapp unter voll (gleich wie weichKurve in js/klang.js)
-function weichKurve(h = 1.5, n = 2048) {
-  const k = new Float32Array(n), t = Math.tanh(h);
-  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; k[i] = 0.94 * Math.tanh(x * h) / t; }
-  return k;
-}
-// Kräftig wie js/klang.js (stark): Begrenzer, Nachverstärkung, weiches Sättigen (Rückmeldung 09.12.: viel zu leise)
+// Kräftig wie js/klang.js (stark), aber sauber: sanfter Kompressor, Nachverstärkung, Begrenzer statt tanh-Sättigung
+// (Rückmeldung 09.12.: alles klang „mikrowellenartig“; gemessen Verzerrung vorher etwa −20 dB, jetzt etwa −40 dB)
 export function kette(ctx) {
   const ein = ctx.createGain(); ein.gain.value = 0.9;
-  const k = ctx.createDynamicsCompressor(); k.threshold.value = -20; k.knee.value = 8; k.ratio.value = 5; k.attack.value = 0.003; k.release.value = 0.2;
-  const aus = ctx.createGain(); aus.gain.value = 1.6;
-  const weich = ctx.createWaveShaper(); weich.curve = weichKurve(); weich.oversample = '2x';
-  ein.connect(k).connect(aus).connect(weich).connect(ctx.destination);
+  const k = ctx.createDynamicsCompressor(); k.threshold.value = -18; k.knee.value = 12; k.ratio.value = 3; k.attack.value = 0.008; k.release.value = 0.25;
+  const aus = ctx.createGain(); aus.gain.value = 2.4;
+  const grenze = ctx.createDynamicsCompressor(); grenze.threshold.value = -4; grenze.knee.value = 2; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.1;
+  const ende = ctx.createGain(); ende.gain.value = 0.9;
+  ein.connect(k).connect(aus).connect(grenze).connect(ende).connect(ctx.destination);
   // Raumhall: kurzer, dunkler Nachhall wie auf freiem Feld zwischen Mauern (Impulsantwort selbst erzeugt)
   const hall = ctx.createConvolver(); hall.buffer = hallAntwort(ctx);
   const vor = ctx.createDelay(0.1); vor.delayTime.value = 0.018;

@@ -1,16 +1,16 @@
-// Strohmänner: sterbliche Übungsgegner, verteilt auf der Lichtung (Wunsch 09.12.). Anders als die festen Übungspuppen:
+// Strohmänner (im Spiel „Roman“ genannt, ohne Schriftzug über den Leisten): sterbliche Übungsgegner, verteilt auf der Lichtung (Wunsch 09.12.). Anders als die festen Übungspuppen:
 // geschwärzter Pfahl, karmesin gefärbtes Leinen, Rundschild am Arm, helle Knochen-Marke am Kopf.
-// Werte in STROHMANN: 100 Leben und 50 Schild. Der Schild fängt zuerst ab und lädt nach einer Pause ohne Treffer wieder auf,
-// das Leben nicht. Bei null Leben kippen sie um, versinken und steigen nach einer Weile an einer anderen Stelle aus der Erde.
-// Ein voll geladener Kopfschuss des Schützen (160) wirft sie in einem Treffer um. Nur lokal (zu zweit sieht jeder seine eigenen).
+// Werte in STROHMANN: 100 Leben und 50 Schild. Der Schild fängt zuerst ab und ist nach schildPause s ohne Treffer auf einmal wieder
+// voll (kein langsames Nachladen), das Leben nicht. Bei null Leben kippen sie um, versinken und steigen nach einer Weile an einer anderen Stelle aus der Erde.
+// Ein voll geladener Kopfschuss des Schützen (135 bis 155) wirft sie in einem Treffer um. Nur lokal (zu zweit sieht jeder seine eigenen).
 import * as T from 'drei';
-import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.46';
-import { ELEMENTE } from './elemente.js?v=n0.46';
-import * as toene from './toene_datei.js?v=n0.46';
+import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.47';
+import { ELEMENTE } from './elemente.js?v=n0.47';
+import * as toene from './toene_datei.js?v=n0.47';
 
 export const STROHMANN = {
   leben: 100, schild: 50,
-  schildPause: 4, schildRate: 22,       // s ohne Treffer, dann Schild je s zurück
+  schildPause: 60,                      // s ohne Treffer, dann ist der Schild auf einmal wieder voll
   fallen: 0.5, liegen: 2.2, versinken: 1.3,   // umkippen, liegen bleiben, im Boden versinken (s)
   wieder: 7, aufsteigen: 1.4,           // bis zum Auftauchen an anderer Stelle, Dauer des Aufsteigens (s)
   abstandHeld: 12,                      // neue Stelle mindestens so weit vom Helden
@@ -52,7 +52,7 @@ export class Strohmaenner extends Puppen {
     for (const [h, i] of this.handles) if (i.puppe === p) { const c = this.welt.getCollider(h), t = c.translation(); p.collider.push({ c, d: V(t.x - x, t.y - y, t.z - z) }); }
     Object.assign(p, { art: 'strohmann', leben: STROHMANN.leben, schild: STROHMANN.schild, ruheT: 99, zeigen: 0, nachL: 1, nachS: 1, zustand: 'steht', t: 0, fallR: V(0, 0, 1), y0: y });
     const leiste = document.createElement('div'); leiste.className = 'gleiste';
-    leiste.innerHTML = '<span>Strohmann</span><b class="schild"><i class="wert"></i></b><b class="leben"><i class="nach"></i><i class="wert"></i></b>';
+    leiste.innerHTML = '<b class="schild"><i class="wert"></i></b><b class="leben"><i class="nach"></i><i class="wert"></i></b>';
     this.ebene.appendChild(leiste); p.leiste = leiste;
     return p;
   }
@@ -112,7 +112,7 @@ export class Strohmaenner extends Puppen {
       if (p.zustand === 'steht') {
         // Schild lädt nach einer Pause ohne Treffer wieder auf
         p.ruheT += dt;
-        if (p.ruheT > S.schildPause && p.schild < S.schild) p.schild = Math.min(S.schild, p.schild + S.schildRate * dt);
+        if (p.ruheT > S.schildPause && p.schild < S.schild) p.schild = S.schild;
         // Rundschild nur sichtbar, solange er hält; wächst beim Aufladen zurück
         const ss = p.schild > 0 ? Math.min(1, 0.4 + p.schild / S.schild * 1.2) : 0;
         p.schildBild.visible = ss > 0; p.schildBild.scale.setScalar(Math.max(0.001, ss));

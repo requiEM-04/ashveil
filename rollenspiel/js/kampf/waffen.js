@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.46';
-import * as klang from '../../../js/klang.js?v=n0.46';
-import { Zeitvertrag } from './zeit.js?v=n0.46';
-import * as toene from './toene_datei.js?v=n0.46';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.46';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.46';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.46';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.46';
+import { R, festerQuader } from '../physik.js?v=n0.47';
+import * as klang from '../../../js/klang.js?v=n0.47';
+import { Zeitvertrag } from './zeit.js?v=n0.47';
+import * as toene from './toene_datei.js?v=n0.47';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.47';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.47';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.47';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.47';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -19,6 +19,8 @@ const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const wd = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 const HALTEN = 0.22;   // so lange gedrückt = schwerer Angriff oder Aufladen
 const LADEN_NAH = 1.8, LADEN_ZAUBER = 2.0;   // Sekunden bis voll aufgeladen (Schwert/Hammer, Feuerball/Kugelblitz)
+// Zauber höchstens so lange gehalten (s ab Ladebeginn), dann verpufft er (Rückmeldung 09.12.: der Kugelblitz verschwand nach 12 s still)
+const HALTEN_ZAUBER = 10;
 const STOPP = 0.08;    // Tempo während des Treffer-Stopps
 
 export const WAFFEN = [
@@ -880,6 +882,7 @@ export class Waffen {
         // Feuerball laden: die Kugel vor der Hand wächst von selbst mit (zauberbild.handFeuer, LADEN_ZAUBER)
         this.ladung = Math.min(1, this.ladung + dt / LADEN_ZAUBER);
         if (this.ladung >= 1 && !z.voll) { z.voll = true; this.effekte.wucht({ wackeln: 3 }); }
+        if (z.t >= HALTEN_ZAUBER) return this.verpuffen(z, vorHand());
         if (!links) {
           z.phase = 'wurf'; z.t = 0;
           this.bassKit('schwung', 0.5 + 0.7 * this.ladung);
@@ -999,6 +1002,14 @@ export class Waffen {
     this.druck = null;
   }
   zuFrueh(k, grund = null) { this.wartet = { k, t: 0.35, grund }; }
+  // Zu lange gehalten: Kugel weg, kurzer Hauch des Elements und ein leises Pfff; neu laden erst nach erneutem Drücken
+  verpuffen(z, p) {
+    if (z.kugel) z.kugel.weg = true;
+    this.zauberbild.kitMuendung(p.clone(), new T.Vector3(0, 1, 0), 0.45);
+    this.zauberbild.ton('puff', { gain: 0.2, dauer: 0.45 }, p);
+    this.zauberNun = null; this.ladung = 0; this.held.einmalStop(); this.held.huelle.visible = true;
+    this.druck = null; this.abklingen = 0.4;
+  }
   // Ulti frei? Läuft oder kommt die Ulti eines Mitspielers, ist die eigene gesperrt (Zeit-Vertrag)
   ultiFrei(k = 'f') { if (!this.zeit.fremdBelegt()) return true; this.zuFrueh(k, 'Die Ulti des Mitspielers läuft'); return false; }
 
@@ -1966,7 +1977,7 @@ export class Waffen {
   stand() {
     const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, G = this.giftArt, W = this.wasserArt, Er = this.erdArt, Z = this.E.zauber;
     return {
-      klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.waffe?.art === 'nah' ? 0 : this.ladung, platz: false,   // Nahkampf ohne Ladebalken (man sieht und hört das Aufladen)
+      klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.waffe?.art === 'zauber' ? this.ladung : 0, platz: false,   // Ladebalken nur bei Zaubern; Waffen ohne (Rückmeldung 09.12.: man sieht und hört das Aufladen)
       waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || (G && x.hinweisGift) || (W && x.hinweisWasser) || (Er && x.hinweisErde) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       // Namen der Fähigkeiten sind Vorschläge
       // Magier: Q, E und F aus dem Element, R von der Klasse; alle anderen ganz aus klassen.js
