@@ -1,9 +1,14 @@
-// Zustand des Helden im Testgelände: Leben, Erfahrung, Stufe. Leben kommt nach 4 s ohne Treffer langsam zurück.
-// Erfahrung gibt es für Schaden an Gegnern (an Puppen ein Viertel) und für jeden besiegten Gegner.
+// Zustand des Helden im Testgelände: Leben, Schild, Erfahrung, Stufe. Erfahrung gibt es für Schaden an Gegnern (an Puppen ein
+// Viertel) und für jeden besiegten Gegner.
+// Wunsch 09.12.: jeder Held fest 100 Leben + 50 Schild wie die Strohmänner, Stufen geben vorerst keine Leben. Der Schild fängt
+// zuerst ab und lädt nach schildPause s ohne Treffer wieder auf, das Leben nicht (lebenNach 0; vorher 9 je s nach 4 s).
+export const HELD = { leben: 100, schild: 50, schildPause: 4, schildRate: 22, lebenNach: 0, lebenJeStufe: 0 };
 export class Zustand {
   constructor() {
-    this.max = 100;
-    this.leben = 100;
+    this.max = HELD.leben;
+    this.leben = HELD.leben;
+    this.schildMax = HELD.schild;
+    this.schild = HELD.schild;
     this.stufe = 1;
     this.xp = 0;
     this.ruhe = 99;          // s seit dem letzten Treffer
@@ -16,7 +21,9 @@ export class Zustand {
   schaden(n) {
     if (this.tot || n <= 0) return 0;
     if (this.schutz > 0 || this.unverwundbar) return 0;   // unverwundbar: Messlauf
-    this.leben = Math.max(0, this.leben - n);
+    const ab = Math.min(this.schild, n);
+    this.schild -= ab;
+    this.leben = Math.max(0, this.leben - (n - ab));
     this.ruhe = 0;
     this.ereignisse.push('treffer');
     if (this.leben <= 0) { this.tot = true; this.ereignisse.push('tod'); }
@@ -28,16 +35,18 @@ export class Zustand {
     while (this.xp >= this.noetig()) {
       this.xp -= this.noetig();
       this.stufe++;
-      this.max += 10;
-      this.leben = this.max;
+      this.max += HELD.lebenJeStufe;
+      this.leben = this.max; this.schild = this.schildMax;
       this.ereignisse.push('stufe');
     }
   }
   bild(dt) {
     this.ruhe += dt;
     this.schutz = Math.max(0, this.schutz - dt);
-    if (!this.tot && this.ruhe > 4 && this.leben < this.max) this.leben = Math.min(this.max, this.leben + 9 * dt);
+    if (this.tot || this.ruhe <= HELD.schildPause) return;
+    if (this.schild < this.schildMax) this.schild = Math.min(this.schildMax, this.schild + HELD.schildRate * dt);
+    if (HELD.lebenNach > 0 && this.leben < this.max) this.leben = Math.min(this.max, this.leben + HELD.lebenNach * dt);
   }
   abholen() { const e = this.ereignisse; this.ereignisse = []; return e; }
-  zurueck(schutz = 0) { this.leben = this.max; this.tot = false; this.ruhe = 99; this.schutz = schutz; }
+  zurueck(schutz = 0) { this.leben = this.max; this.schild = this.schildMax; this.tot = false; this.ruhe = 99; this.schutz = schutz; }
 }

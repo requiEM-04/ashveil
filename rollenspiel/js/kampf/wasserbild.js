@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.45';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.45';
-import { UMGEBUNG } from './feuer.js?v=n0.45';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.46';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.46';
+import { UMGEBUNG } from './feuer.js?v=n0.46';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -164,20 +164,27 @@ export const WASSERBILD = {
       if (u >= 1 + lang + 0.05) { this.wasser.gib(s); return false; }
     }, true);
   },
-  // Wasser steigt in einer Spirale vom Boden um den Helden in die Hand (Laden, Ulti); Held-Zeit
-  _wasserSpirale(fuss, hand, dauer) {
+  // Wasser steigt in einer Spirale vom Boden um den Helden in die Hand (Laden, Ulti); Held-Zeit.
+  // kurz (Magier-Kugel laden, Rückmeldung 09.12.: Fäden hingen zu weit runter, zu breit, wirkten wie Gelee): drei dünne Fäden
+  // aus kurzem Abstand (fuss = Punkt unter der Hand), schnellerer Fluss, hellere Kante, Tropfen reißen von den Fäden ab
+  _wasserSpirale(fuss, hand, dauer, { kurz = false } = {}) {
     const E = this.element, S = [0, 1, 2].map(() => this.wasser.nimm('straenge'));
-    for (const s of S) { s.U.fluss.value = -3; s.U.kante.value = 0.1; s.U.alpha.value = 0.9; }
-    const h = { weg: false };
+    for (const s of S) { s.U.fluss.value = kurz ? -7 : -3; s.U.kante.value = kurz ? 0.32 : 0.1; s.U.alpha.value = 0.9; }
+    const R0 = kurz ? 0.42 : 1.4, h = { weg: false };
     this.lauf((e, dt) => {
       if (h.weg && h.wegT == null) h.wegT = e.t;
       const H = hand().add(v3(0, 0.05, 0)), F = fuss(), u = glatt(e.t / 0.5), zu = h.wegT != null ? Math.max(0, 1 - (e.t - h.wegT) / 0.2) : 1 - glatt((e.t - dauer + 0.25) / 0.25);
       S.forEach((s, i) => {
-        const w0 = i * 2.094 + e.t * 3.2, pts = [];
-        for (let k = 0; k <= 6; k++) { const v = k / 6, r = 1.4 * (1 - v) + 0.06, w = w0 + v * 2.6; pts.push(F.clone().add(v3(Math.cos(w) * r, 0.03 + v * 0.2, Math.sin(w) * r)).lerp(H, v * v)); }
-        s.form(pts, v => 0.035 + 0.02 * Math.sin(v * Math.PI)); s.U.bis.value = u; s.U.alpha.value = 0.9 * zu;
+        const w0 = i * 2.094 + e.t * (kurz ? 4.5 : 3.2), pts = [];
+        for (let k = 0; k <= 6; k++) { const v = k / 6, r = R0 * (1 - v) + 0.06, w = w0 + v * 2.6; pts.push(F.clone().add(v3(Math.cos(w) * r, 0.03 + v * 0.2, Math.sin(w) * r)).lerp(H, v * v)); }
+        s.form(pts, kurz ? (v => 0.004 + 0.011 * Math.pow(Math.sin(v * Math.PI), 0.6)) : (v => 0.035 + 0.02 * Math.sin(v * Math.PI))); s.U.bis.value = u; s.U.alpha.value = (kurz ? 0.8 : 0.9) * zu;
       });
-      if (dt > 0 && zuf() < 0.6 * zu) { const w = zuf() * 6.28; this.tropfenH.setzen({ p: F.clone().add(v3(Math.cos(w) * 1.3, 0.05, Math.sin(w) * 1.3)), v: v3(0, 1.2, 0), ziel: H, sog: 10, leben: 0.8, farbe: E.funken, breite: 0.01, schwer: 0, luft: 0.6 }); }
+      if (dt > 0 && zuf() < (kurz ? 0.35 : 0.6) * zu) { const w = zuf() * 6.28; this.tropfenH.setzen({ p: F.clone().add(v3(Math.cos(w) * R0 * 0.93, 0.05, Math.sin(w) * R0 * 0.93)), v: v3(0, 1.2, 0), ziel: H, sog: 10, leben: 0.8, farbe: E.funken, breite: kurz ? 0.007 : 0.01, schwer: 0, luft: 0.6 }); }
+      // kurz: kleine Tropfen lösen sich von den Fäden und fallen (liest sich als Wasser, nicht als Gelee)
+      if (kurz && dt > 0 && zu > 0) for (let n = this.anzahl(e, 'ab', 14, dt); n > 0; n--) {
+        const v = zw(0.15, 0.8), w = zuf() * 6.28, r = R0 * (1 - v) + 0.06;
+        this.tropfenH.setzen({ p: F.clone().add(v3(Math.cos(w) * r, 0.03 + v * 0.2, Math.sin(w) * r)).lerp(H, v * v), v: v3(zw(-0.2, 0.2), zw(-0.6, -0.2), zw(-0.2, 0.2)), leben: zw(0.25, 0.45), farbe: E.funken, breite: 0.006, schwer: 1.6, luft: 0.4 });
+      }
       if (zu <= 0 || e.t > dauer) { S.forEach(s => this.wasser.gib(s)); return false; }
     });
     return h;
@@ -189,14 +196,17 @@ export const WASSERBILD = {
     const E = this.element, k = this.wasser.nimm('kugeln'); k.U.fluss.value = 3; k.U.kante.value = 0.22; k.U.schaum.value = 0.9; k.U.wackel.value = 1.6;
     const h = { weg: false, u: 0 }, q = p.clone();
     const rMax = saugen ? Math.min(0.22, radius * 0.5) : Math.min(0.09, radius * 0.6);
-    const sp = saugen ? this._wasserSpirale(() => this._boden(q), () => q.clone(), Math.min(dauer, 60)) : null;
+    // Laden (Rückmeldung 09.12.): die alte Kugel bleibt; die Fäden kommen kurz von unten (kurz), zwei dünne Schwaden kreisen um sie
+    let rJetzt = 0.02;
+    const sp = saugen ? this._wasserSpirale(() => q.clone().add(v3(0, -0.75, 0)), () => q.clone(), Math.min(dauer, 60), { kurz: true }) : null;
+    const sw = saugen ? this._kugelSchwaden(() => q.clone().add(v3(0, 0.06 + rJetzt, 0)), () => Math.max(0.03, rJetzt), { n: 2 }) : null;
     if (saugen) this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.18 }, q);
     let ende = -1;
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());
-      if (ende < 0 && (h.weg || e.t > dauer)) { ende = e.t; if (sp) sp.weg = true; }
+      if (ende < 0 && (h.weg || e.t > dauer)) { ende = e.t; if (sp) sp.weg = true; if (sw) sw.weg = true; }
       const zu = ende < 0 ? 1 : 1 - klemm((e.t - ende) / 0.08, 0, 1), u = klemm(e.t / wachsen, 0, 1);
-      const r = (0.02 + rMax * glatt(u)) * zu;
+      const r = (0.02 + rMax * glatt(u)) * zu; rJetzt = r;
       k.form({ p: q.clone().add(v3(0, 0.06 + r, 0)), r: Math.max(0.005, r * (1 + 0.06 * Math.sin(e.t * 22))) });
       if (ende < 0 && dt > 0) for (let i = this.anzahl(e, 'tr', saugen ? 6 + 14 * u : 6, dt); i > 0; i--) { const w = zuf() * 6.28; this.tropfenH.setzen({ p: q.clone().add(v3(Math.cos(w) * r, 0.06 + r * zw(0, 1.6), Math.sin(w) * r)), v: v3(-Math.sin(w) * 1.2 * u, zw(-0.3, 0.4), Math.cos(w) * 1.2 * u), leben: 0.45, farbe: E.funken, breite: 0.01, schwer: 1.4, luft: 0.6 }); }
       if (zu <= 0) { this.wasser.gib(k); h.u = 1; return false; }
@@ -208,6 +218,8 @@ export const WASSERBILD = {
     const E = this.element, k = this.wasser.nimm('kugeln'); k.U.fluss.value = 3; k.U.kante.value = 0.22; k.U.schaum.value = gross ? 0.9 : 0.6; k.U.wackel.value = 1.6;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), zur = v3(0, 0, -1), R = gross ? Math.min(0.24, 0.08 + radius * 0.4) : Math.min(0.1, radius * 0.5);
     this.ton('wusch', { schwer: gross ? 0.6 : 0.25, dauer: gross ? 0.35 : 0.2 }, q);
+    // Flutkugel: eine dünne Schwade windet sich hinter ihr her (kugelbild.js)
+    const sw = gross ? this._kugelSchwaden(() => q, () => R, { n: 1, zurueck: () => zur }) : null;
     this.lauf((e, dt) => {
       alt.copy(q); if (folgen) q.copy(folgen());
       if (q.distanceToSquared(alt) > 1e-6) zur.copy(alt).sub(q).normalize();
@@ -216,7 +228,7 @@ export const WASSERBILD = {
         for (let i = this.anzahl(e, 'tr', gross ? 180 : 70, dt); i > 0; i--) this.tropfen.setzen({ p: q.clone().addScaledVector(zur, R * 0.8).add(v3(zw(-0.06, 0.06), zw(-0.06, 0.06), zw(-0.06, 0.06))), v: zur.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.5, 0.5), zw(-0.3, 0.5), zw(-0.5, 0.5))), leben: zw(0.4, 0.8), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.02, 0.04) * (gross ? 1.2 : 0.7) : 0.011, schwer: 1.6, luft: 0.6, streck: 0.04 });
         if (gross && zuf() < 21 * dt) this._schaum(q.clone().addScaledVector(zur, R), 1, { richtung: zur, buendel: 0.8, v0: 0.5, v1: 1.5, g: 0.5, fall: -3, l0: 0.25, l1: 0.45 });
       }
-      if (h.weg) { this.wasser.gib(k); h.u = 1; return false; }
+      if (h.weg) { this.wasser.gib(k); if (sw) sw.weg = true; h.u = 1; return false; }
     });
     return h;
   },

@@ -63,7 +63,7 @@ body.netz-offen #pause { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .netz-meldung { animation: none; } }
 
 /* Anzeige im Spiel: Raum und Mitspieler */
-#netzStatus { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; pointer-events: none; font-size: 12px; color: var(--lehm);
+#netzStatus { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; pointer-events: none; font-size: 12px; color: var(--lehm); white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
   background: rgba(24, 26, 24, .78); border: 1px solid var(--kante); padding: 5px 10px; }
 #netzStatus[hidden] { display: none; }
 body:has(#parkour:not([hidden])) #netzStatus { top: 54px; }
@@ -80,3 +80,22 @@ body:has(#parkour:not([hidden])) #netzStatus { top: 54px; }
 #mitspielerleisten .gleiste .nach { background: #e9dcc6; opacity: .7; }
 #mitspielerleisten .gleiste .wert { background: linear-gradient(180deg, #d0a24a, #8a6420); }
 #mitspielerleisten .gleiste.tot span::after { content: ' · besiegt'; color: #e0414b; }
+
+/* Gruppe (Raum bis vier): die anderen links über dem eigenen Leben, mit Bild, Name, Verbindung und Leben */
+#gruppe { position: fixed; left: 18px; bottom: 76px; z-index: 2; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+#gruppe[hidden] { display: none; }
+#gruppe .mitglied { display: grid; grid-template-columns: 30px 156px; grid-template-rows: auto 7px; column-gap: 8px; row-gap: 4px; align-items: center;
+  padding: 4px 8px 5px 4px; background: rgba(18, 19, 18, .72); border: 1px solid var(--kante); }
+#gruppe .mitglied[hidden] { display: none; }
+#gruppe img { grid-row: 1 / 3; width: 30px; height: 37px; object-fit: cover; display: block; background: #151918; border: 1px solid var(--kante); }
+#gruppe .wer { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+#gruppe .wer b { font: 700 11px/1.2 var(--schrift); letter-spacing: .06em; color: #f1e6d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gruppe .wer small { font: 500 9.5px/1.2 var(--schrift); color: var(--moder); white-space: nowrap; }
+#gruppe .leben { position: relative; height: 7px; background: rgba(6, 6, 6, .75); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .6); overflow: hidden; }
+#gruppe .leben i { position: absolute; inset: 0; transform-origin: left; }
+#gruppe .leben .nach { background: #e9dcc6; opacity: .7; }
+#gruppe .leben .wert { background: linear-gradient(180deg, #d0a24a, #8a6420); }
+#gruppe .mitglied.tot img { filter: grayscale(1) brightness(.5); }
+#gruppe .mitglied.tot .wer b::after { content: ' · besiegt'; color: #e0414b; font-weight: 600; }
+#gruppe .mitglied.schwach small { color: #d08a3a; }
+#gruppe.friedlich::before { content: 'Gemeinsam gegen die Welle'; font: 600 9px/1.4 var(--schrift); letter-spacing: .12em; text-transform: uppercase; color: var(--messing); text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }

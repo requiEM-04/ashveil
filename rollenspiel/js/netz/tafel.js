@@ -1,7 +1,7 @@
-// Tafel „Gemeinsam spielen“: Profil, Raum mit Einladelink, Freunde (online, einladen, hinzufügen), Meldungen und die kleine Anzeige im Spiel.
+// Tafel „Gemeinsam spielen“: Profil, Raum mit Einladelink (bis zu vier), Freunde (online, einladen, hinzufügen), Meldungen und die kleine Anzeige im Spiel.
 // Baut sich selbst in die Seite ein (Knopf in der Pause-Tafel, eigenes CSS). Keine Klick-Töne.
-import { SILHOUETTE } from './profilbild.js?v=n0.45';
-import { codeOk, codeAus } from './raum.js?v=n0.45';
+import { SILHOUETTE } from './profilbild.js?v=n0.46';
+import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.46';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', heiler: 'Heiler', magier: 'Magier', hexer: 'Hexer', anfuehrer: 'Anführer', alle: 'Alle Waffen' };
@@ -11,7 +11,7 @@ export class Tafel {
     this.netz = netz;
     this.einladungen = [];
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.45', import.meta.url).href;
+    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.46', import.meta.url).href;
     document.head.appendChild(css);
 
     // Knopf in der Pause-Tafel
@@ -69,15 +69,17 @@ export class Tafel {
     const merk = {}; let fokus = null;
     for (const i of this.el.querySelectorAll('input[data-feld]')) { merk[i.dataset.feld] = i.value; if (document.activeElement === i) fokus = [i.dataset.feld, i.selectionStart, i.selectionEnd]; }
     const bild = k.bild || SILHOUETTE;
-    const anderer = r.anderer;
-    const wegText = { direkt: 'direkt verbunden', umweg: 'verbunden über Umweg', aufbau: 'verbindet …' }[r.weg] || '';
-    const ms = r.verbindung?.rtt ? ' · ' + Math.round(r.verbindung.rtt) + ' ms' : '';
-    const statusText = r.status === 'voll' ? 'Der Raum ist schon voll (zwei Spieler).'
-      : !r.code ? '' : anderer ? `${esc(anderer.name)} ist da · ${wegText}${ms}` : 'Warte auf Mitspieler … Schick den Link oder lade einen Freund ein.';
+    const spieler = r.spieler, anderer = spieler.length > 0, voll = spieler.length >= PLAETZE - 1;
+    const wegText = w => ({ direkt: 'direkt verbunden', umweg: 'verbunden über Umweg', aufbau: 'verbindet …' }[w] || 'verbindet …');
+    const ms = id => r.rttVon(id) ? ' · ' + Math.round(r.rttVon(id)) + ' ms' : '';
+    const statusText = r.status === 'voll' ? `Der Raum ist schon voll (${PLAETZE} Spieler).`
+      : !r.code ? '' : anderer ? `${spieler.length + 1} von ${PLAETZE} im Raum${voll ? ' · voll' : ' · Platz für ' + (PLAETZE - 1 - spieler.length) + ' weitere'}`
+      : 'Warte auf Mitspieler … Schick den Link oder lade Freunde ein (bis zu vier im Raum).';
+    const erst = r.ersteller;
     const freundeHtml = k.freunde.length ? [...k.freunde].sort((a, b) => (l.istOnline(b.id) - l.istOnline(a.id)) || a.name.localeCompare(b.name)).map(f => {
       const on = l.online.get(f.id);
       const wo = on ? (on.raum && on.raum === r.code ? 'bei dir im Raum' : on.raum ? 'online · in einem Raum' : 'online') : 'offline';
-      const kannEinladen = on && !(on.raum && on.raum === r.code);
+      const kannEinladen = on && !(on.raum && on.raum === r.code) && !voll;
       return `<li class="${on ? 'on' : ''}"><img src="${esc(f.bild || SILHOUETTE)}" alt=""><span class="wer"><b>${esc(f.name)}</b><small><i class="punkt"></i>${wo} · ${esc(KLASSEN[f.klasse] || '')}</small></span>
         ${kannEinladen ? `<button class="klein-knopf haupt" data-tun="einladen" data-id="${esc(f.id)}">Einladen</button>` : ''}
         ${on?.raum && on.raum !== r.code ? `<button class="klein-knopf" data-tun="dazu" data-raum="${esc(on.raum)}">Dazu</button>` : ''}
@@ -88,7 +90,7 @@ export class Tafel {
 
     this.el.innerHTML = `
       <div class="netz-kopf"><h1>Gemeinsam spielen</h1><button class="klein-knopf" data-tun="zu">Zurück</button></div>
-      <p class="unter">Test zu zweit: Raum erstellen, Link schicken oder Freund einladen, dann gegeneinander kämpfen.</p>
+      <p class="unter">Test für bis zu vier: Raum erstellen, Link schicken oder Freunde einladen. Gemeinsam gegen die Wellen, außerhalb auch gegeneinander.</p>
       <section class="profil">
         <img class="bild" src="${esc(bild)}" alt="Dein Held">
         <div class="angaben">
@@ -104,10 +106,10 @@ export class Tafel {
           <div class="raumcode"><b>${esc(r.code)}</b><button class="klein-knopf" data-tun="raumKopieren">Code kopieren</button><button class="klein-knopf" data-tun="verlassen">Verlassen</button></div>
           <div class="link"><input readonly value="${esc(r.link)}" aria-label="Einladelink"><button class="klein-knopf haupt" data-tun="linkKopieren">Link kopieren</button></div>
           <p class="stand ${anderer ? 'da' : ''}">${statusText}</p>
-          ${anderer ? `<p class="stand">${r.binErsteller ? 'Du hast den Raum erstellt und bestimmst die Tageszeit.' : esc(anderer.name) + ' hat den Raum erstellt und bestimmt die Tageszeit.'}</p>` : ''}
-          ${anderer ? `<div class="gegenueber"><img src="${esc(anderer.bild || SILHOUETTE)}" alt=""><span class="wer"><b>${esc(anderer.name)}</b><small>${esc(KLASSEN[anderer.klasse] || '')} · Code ${esc(anderer.code || '')}</small></span>
-            ${k.istFreund(anderer.id) ? '<small class="ok">Freund</small>' : `<button class="klein-knopf" data-tun="befreunden" data-id="${esc(anderer.id)}">Als Freund hinzufügen</button>`}</div>
-            <button class="knopf haupt" data-tun="spielen">Zum Kampf</button>` : ''}`
+          ${anderer ? `<p class="stand">${r.binErsteller ? 'Du hast den Raum erstellt: du bestimmst die Tageszeit und führst die Gegner für alle.' : esc(erst?.name || 'Der Ersteller') + ' hat den Raum erstellt und bestimmt Tageszeit und Gegner.'}</p>` : ''}
+          ${spieler.map(p => `<div class="gegenueber"><img src="${esc(p.bild || SILHOUETTE)}" alt=""><span class="wer"><b>${esc(p.name)}</b><small>${esc([KLASSEN[p.klasse], p.id === r.ersterId ? 'Ersteller' : '', wegText(r.wegVon(p.id)) + ms(p.id)].filter(Boolean).join(' · '))}</small></span>
+            ${k.istFreund(p.id) ? '<small class="ok">Freund</small>' : `<button class="klein-knopf" data-tun="befreunden" data-id="${esc(p.id)}">Als Freund</button>`}</div>`).join('')}
+          ${anderer ? '<button class="knopf haupt" data-tun="spielen">Zum Kampf</button>' : ''}`
         : `${r.status === 'voll' ? `<p class="stand">${statusText}</p>` : ''}
           <button class="knopf haupt" data-tun="erstellen">Raum erstellen</button>
           <div class="link"><input data-feld="code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Raum-Code, z. B. 4821" aria-label="Raum-Code (vier Ziffern)"><button class="klein-knopf" data-tun="beitreten">Beitreten</button></div>`}
@@ -134,11 +136,12 @@ export class Tafel {
     const r = this.netz.raum;
     this.status.hidden = !r.code;
     if (!r.code) return;
-    const a = r.anderer;
+    const l = r.spieler;
     const weg = r.weg === 'direkt' ? 'direkt' : r.weg === 'umweg' ? 'Umweg' : 'verbindet';
-    const ms = r.verbindung?.rtt ? Math.round(r.verbindung.rtt) + ' ms' : '';
-    this.status.innerHTML = `<b>Raum ${esc(r.code)}</b>${a ? ` · ${esc(a.name)} · ${weg}${ms ? ' · ' + ms : ''}` : ' · wartet auf Mitspieler'}`;
-    this.status.classList.toggle('da', !!a && (r.weg === 'direkt' || r.weg === 'umweg'));
+    const rtt = Math.max(0, ...l.map(p => r.rttVon(p.id)));
+    const ms = rtt ? 'bis ' + Math.round(rtt) + ' ms' : '';
+    this.status.innerHTML = `<b>Raum ${esc(r.code)}</b>${l.length ? ` · ${l.length + 1}/${PLAETZE} · ${l.map(p => esc(p.name)).join(', ')} · ${weg}${ms ? ' · ' + ms : ''}` : ' · wartet auf Mitspieler'}`;
+    this.status.classList.toggle('da', l.length > 0 && r.verbundene.length === l.length);
   }
 
   // ---------- Meldungen ----------

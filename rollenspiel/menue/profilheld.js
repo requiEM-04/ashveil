@@ -1,9 +1,10 @@
-// Profilbild im Hauptmenü (Tafel „Profil“): der aktuelle Held in 3D, dreht sich langsam.
+// Profilbild im Hauptmenü (Tafel „Profil“): der aktuelle Held in 3D, fest in Dreiviertel-Ansicht (alle schauen gleich).
 // Gleiche Figur wie im Spiel (held.js): schmaler Mann, Kleidung v2 in den Rollenfarben, die gewählte Waffe am Griffrahmen,
-// dazu die Haltung dieser Waffe (Garde, Bereit). Eigener kleiner WebGL-Zeichner in .held-bild mit durchsichtigem Grund,
-// der Verlauf in Klassenfarbe kommt weiter aus menue.css. Licht im Menü-Ton: Altgold von vorn, Teal und Klassenfarbe als Kanten.
-// Läuft nur, solange die Tafel sichtbar ist (30 Bilder/s); Ruhig = stehendes Bild in Dreiviertel-Ansicht. Ziehen dreht von Hand.
-// Kein Ton. Lädt die Spieldateien selbst (liegen durch das Vorausladen des Menüs meist schon im Zwischenspeicher).
+// dazu eine eigene Pose je Klasse und Waffe (Bilder aus den Spiel-Clips) und das Element als Licht und Teilchen.
+// Eigener kleiner WebGL-Zeichner in .held-bild mit durchsichtigem Grund, der Verlauf in Klassenfarbe kommt weiter aus menue.css.
+// Licht im Menü-Ton: Altgold von vorn, Teal und Klassenfarbe als Kanten. Läuft nur, solange die Tafel sichtbar ist (30 Bilder/s):
+// Atmen und Element bewegen sich leicht; Ruhig = stehendes Bild. Kein Ton.
+// Lädt die Spieldateien selbst (liegen durch das Vorausladen des Menüs meist schon im Zwischenspeicher).
 // Klassisches three (wie das Menü), weil das Menü ColorManagement für diese Instanz abschaltet: Farben hier von Hand linear.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
 
@@ -14,27 +15,62 @@ const KLEIDUNG = ['wams2', 'hose2', 'stiefel2', 'guertel2'].map(t => 'schmal/kle
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 const OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Knick_|Griff|Kopf|Hutsitz|Ruecken)/;
-// Waffe → Modell, Griffrahmen und Haltung im Stand (wie kampf/waffen.js: haltung, voll = die Haltung trägt auch die Beine)
+// Waffe → Modell und Griffrahmen (wie kampf/waffen.js)
 export const PROFIL_WAFFEN = {
-  schwert: { modell: 'waffen/schwert.glb', rahmen: 'Griff_R', haltung: ['clips/nahkampf_clips_v2.glb', 'Schwert_Garde'], voll: true },
-  hammer: { modell: 'waffen/dampfhammer.glb', rahmen: 'Griff_R', haltung: ['clips/nahkampf_clips_v2.glb', 'Hammer_Garde'], voll: true },
-  pistole: { modell: 'waffen/pistole_v3.glb', rahmen: 'Griff_Pistole', haltung: ['clips/pistole_clips_v3.glb', 'Pistole_Bereit'] },
-  muskete: { modell: 'waffen/muskete.glb', rahmen: 'Griff_Gewehr', haltung: [KOERPER, 'Gewehr_Bereit'] },
-  buch: { modell: 'waffen/zauberbuch_v2.glb', rahmen: 'Griff_L', haltung: ['clips/zauber_clips_v2.glb', 'Zauber_Bereit'] },
+  schwert: { modell: 'waffen/schwert.glb', rahmen: 'Griff_R' },
+  hammer: { modell: 'waffen/dampfhammer.glb', rahmen: 'Griff_R' },
+  pistole: { modell: 'waffen/pistole_v3.glb', rahmen: 'Griff_Pistole' },
+  muskete: { modell: 'waffen/muskete.glb', rahmen: 'Griff_Gewehr' },
+  buch: { modell: 'waffen/zauberbuch_v2.glb', rahmen: 'Griff_L' },
 };
-const STAND = ['clips/bewegung_clips_v2.glb', 'Idle'];   // Beine (und ohne Waffe der ganze Körper)
-const BLICK_OHNE = 0.5;   // Dreiviertel: Brust so weit aus der Kamerachse gedreht (rad, + = nach rechts im Bild)
+const NK = 'clips/nahkampf_clips_v2.glb', NV = 'clips/nahkampf_varianten.glb', ZB = 'clips/zauber_clips_v2.glb', PI = 'clips/pistole_clips_v3.glb',
+  FK = 'clips/fernkampf_clips.glb', AN = 'clips/angriffe_clips.glb';
+const STAND = ['clips/bewegung_clips_v2.glb', 'Idle'];
+// Pose je „klasse:waffe“, sonst je Waffe: clip [Datei, Name], bild = festes Bild (Sekunden) oder null = Clip läuft als Schleife,
+// voll = der Clip trägt auch die Beine (sonst Beine aus STAND), dreh = Feinkorrektur der Blickrichtung (rad).
+// Jede Klasse hat ihre eigene Pose; gleiche Waffe heißt nicht gleiche Haltung.
+export const PROFIL_POSEN = {
+  'krieger:schwert': { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },              // Garde, Klinge schräg vor dem Körper
+  'krieger:hammer': { clip: [NK, 'Hammer_Garde'], bild: null, voll: true },
+  'berserker:hammer': { clip: [AN, 'Angriff_Berserker'], bild: 0.5, voll: true },          // Hammer auf der Schulter
+  'berserker:schwert': { clip: [NK, 'Schwert_Sprung'], bild: 1.0, voll: true },            // Klinge beidhändig hoch, sprungbereit
+  'schurke:schwert': { clip: [NV, 'Schwert_Hieb3_1'], bild: 0.15, voll: true },            // geduckt, Klinge zurück (wie sein Laden)
+  'schurke:pistole': { clip: [PI, 'Pistole_Nachladen'], bild: 1.0, voll: false },          // Pistole nah am Gesicht
+  'schuetze:muskete': { clip: [FK, 'Muskete_Zielen'], bild: 1.0, voll: false },            // im Anschlag
+  'schuetze:pistole': { clip: [PI, 'Pistole_Zielen'], bild: 1.0, voll: false },
+  'heiler:buch': { clip: [ZB, 'Zauber_Feuerball_Start'], bild: 0.5, voll: true },          // Blick nach oben, Hände tief
+  'heiler:hammer': { clip: [NK, 'Hammer_Hieb3'], bild: 0.3, voll: true },                  // Hammer schräg vor der Brust
+  'magier:buch': { clip: [ZB, 'Zauber_Feuerball_Halten'], bild: null, voll: false },       // Hand hoch, hält den Zauber
+  'hexer:buch': { clip: [ZB, 'Zauber_Ulti_Halten'], bild: null, voll: true },              // Hand vorgestreckt, krallt
+  'anfuehrer:schwert': { clip: [KOERPER, 'Schwerthieb'], bild: 0.3, voll: true },          // Klinge aufrecht erhoben
+  'anfuehrer:pistole': { clip: [PI, 'Pistole_Bereit'], bild: null, voll: false },          // ruhig, Pistole gesenkt
+  schwert: { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },
+  hammer: { clip: [NK, 'Hammer_Garde'], bild: null, voll: true },
+  pistole: { clip: [PI, 'Pistole_Bereit'], bild: null, voll: false },
+  muskete: { clip: [KOERPER, 'Gewehr_Bereit'], bild: null, voll: false },
+  buch: { clip: [ZB, 'Zauber_Bereit'], bild: null, voll: false },
+};
+// Element: Farbe wie kampf/elemente.js (licht, lichtFunke), art der Teilchen
+export const PROFIL_ELEMENTE = {
+  schwarzfeuer: { licht: '#d2361e', funke: '#ff6a2a', art: 'glut' },
+  dunkelblitz: { licht: '#7a2cff', funke: '#b48cff', art: 'blitz' },
+  pesthauch: { licht: '#8ac414', funke: '#b4e03a', art: 'gift' },
+  schwarzwasser: { licht: '#9fb8c8', funke: '#dfeaf0', art: 'wasser' },
+  grabeserde: { licht: '#a08060', funke: '#c0a080', art: 'erde' },
+};
 
-// Bildausschnitt (Meter, Figur auf 1,78 m wie im Spiel): vom Scheitel (plus Luft) 1,55 m nach unten, leicht von oben.
-// Die Mitte folgt der Haltung (Garde steht tiefer und seitlich), siehe ausrichten().
-const BLICK = { hoehe: 1.22, luft: 0.12, fov: 24, ueber: 0.22 };
-const UMLAUF = 22;        // Sekunden je Umdrehung
+// Bildausschnitt (Meter, Figur auf 1,78 m wie im Spiel): vom Scheitel (plus Luft) nach unten, leicht von oben.
+// Die Mitte folgt der Pose (Kopf, Hüfte, Hände), siehe ausrichten(); reichen die Hände weit hinaus, wird der Ausschnitt größer (bis maxHoehe).
+const BLICK = { hoehe: 1.22, maxHoehe: 1.75, luft: 0.12, rand: 0.07, fov: 24, ueber: 0.22 };
+const BLICK_WINKEL = 0.5;   // alle gleich: Brust dreiviertel nach rechts im Bild (rad)
 const BILDZEIT = 1000 / 30;
-// Licht (Stärken): Altgold von vorn oben links, Teal-Kante hinten rechts, Klassenfarbe hinten links, Glut von unten
-const LICHT = { himmel: 0.08, haupt: 3.8, teal: 7.0, klasse: 9.0, glut: 1.0, umgebung: 0.25 };
+// Licht (Stärken): Altgold von vorn oben links, Teal-Kante hinten rechts, Klassenfarbe hinten links, Element von unten und an der Hand
+const LICHT = { himmel: 0.08, haupt: 3.8, teal: 7.0, klasse: 9.0, unten: 1.1, hand: 0.5, umgebung: 0.25 };
 
 // Farbe in den Arbeitsraum (linear), egal ob ColorManagement an oder aus ist
 const lin = hex => { const c = new THREE.Color(hex); if (!THREE.ColorManagement.enabled) c.convertSRGBToLinear(); return c; };
+// fester Zufall (gleiche Teilchen bei jedem Öffnen, Ruhig zeigt immer dasselbe Bild)
+const zufall = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
 // Texturen ohne blob:-Adressen (manche Vorschau-Viewer sperren blob:), wie das Logo im Menü
 function bildLaden(src) {
@@ -78,6 +114,138 @@ function umgebungBauen(r) {
   return t;
 }
 
+// weicher runder Punkt als Textur (Canvas, kein Bild nötig); hart = kleiner fester Kern (Funken, Tropfen, Krumen)
+function punktTextur(hart) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  if (hart) { v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.25, 'rgba(255,255,255,.9)'); v.addColorStop(0.5, 'rgba(255,255,255,.25)'); v.addColorStop(1, 'rgba(255,255,255,0)'); }
+  else { v.addColorStop(0, 'rgba(255,255,255,.9)'); v.addColorStop(0.4, 'rgba(255,255,255,.35)'); v.addColorStop(1, 'rgba(255,255,255,0)'); }
+  g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+// Element-Teilchen: steigen vom unteren Bildrand am Helden auf (Glut, Gift, Erde) oder fallen (Wasser), dazu ein Hauch an der Hand.
+// Alles mit festem Zufall: Lage aus der Zeit berechnet, nichts sammelt sich an.
+class ElementTeilchen {
+  constructor(szene) {
+    this.gruppe = new THREE.Group(); szene.add(this.gruppe);
+    this.weich = punktTextur(false); this.hart = punktTextur(true);
+    this.schichten = [];
+    this.blitz = null;
+    this.hand = new THREE.Vector3();
+    this.art = null;
+  }
+  leeren() {
+    for (const s of this.schichten) { s.punkte.geometry.dispose(); s.punkte.material.dispose(); this.gruppe.remove(s.punkte); }
+    this.schichten = [];
+    if (this.blitz) { this.blitz.geometry.dispose(); this.blitz.material.dispose(); this.gruppe.remove(this.blitz); this.blitz = null; }
+  }
+  // schicht: n Teilchen, bahn(i, t, out) setzt Lage und gibt Helligkeit 0..1 zurück
+  schicht(n, farbe, groesse, hart, additiv, bahn, deck = 1) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    const m = new THREE.PointsMaterial({ size: groesse * 1.4, map: hart ? this.hart : this.weich, vertexColors: true, transparent: true, depthWrite: false,
+      blending: additiv ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: deck, sizeAttenuation: true, toneMapped: false });
+    const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5;
+    this.gruppe.add(p);
+    this.schichten.push({ punkte: p, n, farbe: additiv ? lin(farbe).multiplyScalar(2.4) : lin(farbe), bahn, additiv });
+  }
+  setzen(element, unten, breite) {
+    this.leeren();
+    this.art = element?.art || null;
+    if (!element) return;
+    const R = zufall(7), z = Array.from({ length: 160 }, () => [R(), R(), R(), R(), R()]);
+    const x0 = unten.x, y0 = unten.y, b = breite, hand = this.hand;
+    // Aufsteigen vom unteren Bildrand: Höhe aus Phase, seitlich schwanken
+    const steigen = (tempo, hoehe, wackel) => (i, t, o) => {
+      const [a, c, d, e, f] = z[i];
+      const ph = (t * tempo * (0.6 + 0.8 * c) + a) % 1;
+      o.set(x0 + (d - 0.5) * b + Math.sin(t * (0.7 + e) + f * 6) * wackel, y0 + ph * hoehe, (e - 0.5) * 0.6 + 0.15);
+      return Math.sin(ph * Math.PI) * (0.5 + 0.5 * f);
+    };
+    const hauch = (tempo, radius) => (i, t, o) => {
+      const [a, c, d, e, f] = z[i + 80];
+      const ph = (t * tempo * (0.7 + 0.6 * c) + a) % 1, w = d * Math.PI * 2 + t * (0.5 + e);
+      o.set(hand.x + Math.cos(w) * radius * (0.4 + ph), hand.y + ph * radius * 1.6 - radius * 0.3, hand.z + Math.sin(w) * radius * (0.4 + ph));
+      return Math.sin(ph * Math.PI) * (0.4 + 0.6 * f);
+    };
+    // Glimmen an der Hand: ein weicher Fleck, der leicht pulsiert
+    const glimmen = (staerke, tempo) => (i, t, o) => { o.copy(hand); return Math.min(1, staerke * 1.3) * (0.75 + 0.25 * Math.sin(t * tempo) * Math.sin(t * tempo * 2.3 + 1)); };
+    const E = element;
+    if (E.art === 'glut') {
+      this.schicht(1, E.licht, 0.2, false, true, glimmen(0.9, 7));
+      this.schicht(40, E.funke, 0.045, true, true, steigen(0.2, 1.5, 0.05));
+      this.schicht(10, E.licht, 0.3, false, true, steigen(0.1, 0.6, 0.08), 0.5);
+      this.schicht(22, E.funke, 0.035, true, true, hauch(0.7, 0.1));
+    } else if (E.art === 'blitz') {
+      this.schicht(1, E.funke, 0.2, false, true, glimmen(0.8, 13));
+      this.schicht(26, E.funke, 0.04, true, true, (i, t, o) => {
+        const f = z[i][4], r = zufall(Math.floor(t * 9 + z[i][0] * 20) * 31 + i * 7 + 1);
+        o.set(x0 + (r() - 0.5) * b * 1.1, y0 + r() * 1.3, (r() - 0.5) * 0.5 + 0.15);
+        return r() < 0.45 ? 0 : 0.6 + 0.4 * f;
+      });
+      this.schicht(18, E.funke, 0.035, true, true, hauch(1.4, 0.1));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 2 * 8 * 3), 3));
+      this.blitz = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: lin(E.funke).multiplyScalar(2.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      this.blitz.frustumCulled = false; this.blitz.renderOrder = 6;
+      this.gruppe.add(this.blitz);
+    } else if (E.art === 'gift') {
+      this.schicht(1, E.licht, 0.22, false, true, glimmen(0.7, 3));
+      this.schicht(9, E.licht, 0.55, false, true, steigen(0.04, 0.7, 0.12), 0.35);
+      this.schicht(34, E.funke, 0.035, true, true, steigen(0.09, 1.3, 0.07));
+      this.schicht(14, E.funke, 0.09, false, true, hauch(0.3, 0.11), 0.8);
+    } else if (E.art === 'wasser') {
+      this.schicht(1, E.licht, 0.18, false, true, glimmen(0.45, 2));
+      this.schicht(9, '#3c5866', 0.55, false, false, steigen(0.03, 0.55, 0.1), 0.35);
+      this.schicht(36, E.funke, 0.03, true, true, (i, t, o) => {
+        const [a, c, d, e, f] = z[i];
+        const ph = (t * 0.32 * (0.6 + 0.8 * c) + a) % 1;
+        o.set(x0 + (d - 0.5) * b, y0 + 1.4 - ph * ph * 1.45, (e - 0.5) * 0.6 + 0.15);
+        return Math.sin(ph * Math.PI) * (0.4 + 0.4 * f);
+      });
+      this.schicht(16, E.funke, 0.03, true, true, hauch(0.45, 0.09));
+    } else if (E.art === 'erde') {
+      this.schicht(9, '#5a4632', 0.55, false, false, steigen(0.03, 0.5, 0.1), 0.4);
+      this.schicht(30, '#8a6c4a', 0.035, true, false, steigen(0.06, 1.1, 0.03));
+      this.schicht(10, '#3a2c20', 0.05, true, false, steigen(0.05, 0.9, 0.02));
+      this.schicht(14, '#9a7a56', 0.04, true, false, hauch(0.25, 0.1));
+    }
+  }
+  zeichnen(t) {
+    const o = new THREE.Vector3();
+    for (const s of this.schichten) {
+      const pos = s.punkte.geometry.attributes.position, col = s.punkte.geometry.attributes.color;
+      for (let i = 0; i < s.n; i++) {
+        const h = Math.max(0, s.bahn(i, t, o));
+        // additiv: Helligkeit über die Farbe; sonst kleine Teilchen außer Sicht schieben, wenn sie ausblenden
+        pos.setXYZ(i, o.x, s.additiv || h > 0.08 ? o.y : -9, o.z);
+        const k = s.additiv ? h : 1;
+        col.setXYZ(i, s.farbe.r * k, s.farbe.g * k, s.farbe.b * k);
+      }
+      pos.needsUpdate = true; col.needsUpdate = true;
+    }
+    // kurze Zickzack-Bögen an der Hand, wechseln 9-mal je Sekunde, ein Drittel der Zeit aus
+    if (this.blitz) {
+      const p = this.blitz.geometry.attributes.position, r = zufall(Math.floor(t * 9) * 13 + 5), h = this.hand;
+      const an = r() > 0.33;
+      let k = 0;
+      for (let b = 0; b < 3; b++) {
+        let x = h.x, y = h.y, zz = h.z;
+        const w = r() * Math.PI * 2;
+        for (let j = 0; j < 8; j++) {
+          const nx = x + Math.cos(w) * 0.03 + (r() - 0.5) * 0.045, ny = y + (r() - 0.4) * 0.05, nz = zz + Math.sin(w) * 0.03 + (r() - 0.5) * 0.045;
+          p.setXYZ(k++, x, y, zz); p.setXYZ(k++, an ? nx : x, an ? ny : y, an ? nz : zz);
+          x = nx; y = ny; zz = nz;
+        }
+      }
+      p.needsUpdate = true;
+    }
+  }
+  weg() { this.leeren(); this.weich.dispose(); this.hart.dispose(); }
+}
+
 export class ProfilHeld {
   // huelle: .held-bild; holen(pfad) → ArrayBuffer (Standard: fetch aus modelle/); ruhig() → true = stehendes Bild; pixel: höchstes Pixelverhältnis
   constructor(huelle, { holen = null, ruhig = () => false, pixel = 2 } = {}) {
@@ -88,17 +256,16 @@ export class ProfilHeld {
     this.dateien = new Map();
     this.messung = [];
     this.lader = laderBauen();
-    this.start0 = 0;         // Dreiviertel-Ansicht der aktuellen Haltung (Ruhig und Start)
     this.winkel = 0;
     this.ziel = 1.2;
+    this.hoehe = BLICK.hoehe;
     this.zeit = 0;
     this.laeuft = false;
     this.raf = 0;
     this.letzt = 0;
-    this.ziehen = null;
-    this.pause = 0;          // nach dem Ziehen kurz stehen, dann wieder anlaufen
-    this.anlauf = 1;
     this.nr = 0;             // jüngster zeigen()-Aufruf gewinnt
+    this.aktionen = [];      // [Aktion, festes Bild oder null]
+    this.handKnochen = null;
 
     const c = this.canvas = document.createElement('canvas');
     c.className = 'held-3d';
@@ -117,42 +284,25 @@ export class ProfilHeld {
     this.drehteller = new THREE.Group();
     sz.add(this.drehteller);
 
-    // Licht fest zur Kamera (der Held dreht sich darunter)
+    // Licht fest zur Kamera; unten und hand tragen die Elementfarbe
     const L = this.licht = {
       himmel: new THREE.HemisphereLight(lin('#2c3537'), lin('#0b0907'), LICHT.himmel),
       haupt: new THREE.DirectionalLight(lin('#f4e4c8'), LICHT.haupt),
       teal: new THREE.DirectionalLight(lin('#5fb3a6'), LICHT.teal),
       klasse: new THREE.DirectionalLight(lin('#8e9b6c'), LICHT.klasse),
-      glut: new THREE.PointLight(lin('#d0662c'), LICHT.glut, 4, 2),
+      unten: new THREE.PointLight(lin('#d0662c'), LICHT.unten, 4, 2),
+      hand: new THREE.PointLight(lin('#d0662c'), 0, 0.9, 2),
     };
     L.haupt.position.set(-2.0, 3.2, 3.8);
     L.teal.position.set(3.4, 2.4, -2.6);
     L.klasse.position.set(-3.6, 1.4, -2.2);
-    L.glut.position.set(0.3, 0.1, 1.5);
+    L.unten.position.set(0.3, 0.1, 1.5);
     for (const l of Object.values(L)) sz.add(l);
+    this.teilchen = new ElementTeilchen(sz);
 
     this.groesse();
     this.beobachter = new ResizeObserver(() => { this.groesse(); this.zeichnen(); });
     this.beobachter.observe(huelle);
-
-    // Ziehen dreht den Helden (waagerecht), senkrechtes Wischen bleibt der Tafel zum Scrollen
-    c.addEventListener('pointerdown', e => {
-      this.ziehen = { x: e.clientX, w: this.winkel, id: e.pointerId };
-      c.setPointerCapture(e.pointerId);
-      c.classList.add('zieht');
-    });
-    c.addEventListener('pointermove', e => {
-      if (!this.ziehen || e.pointerId !== this.ziehen.id) return;
-      this.winkel = this.ziehen.w + (e.clientX - this.ziehen.x) * 0.014;
-      if (!this.laeuft) this.zeichnen();
-    });
-    const los = e => {
-      if (!this.ziehen || e.pointerId !== this.ziehen.id) return;
-      this.ziehen = null; this.pause = 1.6; this.anlauf = 0;
-      c.classList.remove('zieht');
-    };
-    c.addEventListener('pointerup', los);
-    c.addEventListener('pointercancel', los);
   }
 
   groesse() {
@@ -164,31 +314,11 @@ export class ProfilHeld {
   kamera(seite) {
     const k = this.kam;
     k.aspect = seite; k.fov = BLICK.fov;
-    const abstand = (BLICK.hoehe / 2) / Math.tan(THREE.MathUtils.degToRad(BLICK.fov / 2));
+    const abstand = (this.hoehe / 2) / Math.tan(THREE.MathUtils.degToRad(BLICK.fov / 2));
     const neig = Math.atan2(BLICK.ueber, abstand);
     k.position.set(0, this.ziel + Math.sin(neig) * abstand, Math.cos(neig) * abstand);
     k.lookAt(0, this.ziel, 0);
     k.updateProjectionMatrix();
-  }
-
-  // Haltung vermessen (Bild 0): Figur mittig auf den Drehteller (Hüfte, Brust, Kopf), Ausschnitt nach der Scheitelhöhe,
-  // Startwinkel so, dass die Brust dreiviertel zur Kamera steht
-  ausrichten(blick) {
-    const f = this.figur, v = n => f.innen.getObjectByName(n)?.getWorldPosition(new THREE.Vector3());
-    this.drehteller.rotation.y = 0;
-    f.innen.position.set(0, 0, 0);
-    f.mixer.setTime(0);
-    f.innen.updateMatrixWorld(true);
-    const mitte = new THREE.Vector3();
-    for (const n of ['Hips', 'Chest', 'Head']) mitte.add(v(n) || new THREE.Vector3());
-    mitte.multiplyScalar(1 / 3);
-    f.innen.position.set(-mitte.x, 0, -mitte.z);
-    const l = v('UpperArmL') || v('UpperArm.L'), r = v('UpperArmR') || v('UpperArm.R'), oben = v('Kopf_Oben') || v('Head');
-    // Brust zeigt nach oben × (rechte Schulter − linke Schulter)
-    const sx = r.x - l.x, sz = r.z - l.z;
-    this.start0 = blick - Math.atan2(sz, -sx);
-    this.ziel = oben.y + BLICK.luft - BLICK.hoehe / 2;
-    this.kamera(this.kam.aspect);
   }
 
   // Datei laden und lesen (je Pfad nur einmal); messung: Zeiten je Datei in ms (laden, lesen) zum Nachsehen
@@ -247,11 +377,12 @@ export class ProfilHeld {
     const hy = kopf ? kopf.getWorldPosition(new THREE.Vector3()).y : 1.62;
     innen.scale.setScalar(1.62 / Math.max(0.1, hy));
     innen.updateMatrixWorld(true);
-    // Ruhelage aller Knochen merken (vor jedem Haltungswechsel zurücksetzen)
+    // Ruhelage aller Knochen merken (vor jedem Posenwechsel zurücksetzen)
     const ruhe = [];
     innen.traverse(o => { if (o.isBone) ruhe.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
     this.drehteller.add(innen);
-    this.figur = { innen, ruhe, mixer: new THREE.AnimationMixer(innen), halter: {} };
+    const k = n => innen.getObjectByName(n);
+    this.figur = { innen, ruhe, mixer: new THREE.AnimationMixer(innen), halter: {}, brust: k('Chest'), hals: k('Neck'), schulterL: k('ShoulderL'), schulterR: k('ShoulderR') };
     return this.figur;
   }
 
@@ -275,43 +406,88 @@ export class ProfilHeld {
     return halter;
   }
 
-  // held: { waffe, farbe } (wie ashveil.held + Klassenfarbe) oder null = noch kein Held (Schattenfigur)
+  // Pose auf Bild 0 der Anzeige vermessen: Drehung so, dass die Brust bei allen gleich dreiviertel nach rechts schaut,
+  // dann waagerecht mittig zwischen Kopf, Hüfte und Händen, oben am Scheitel; Hände bleiben im Bild
+  ausrichten(dreh) {
+    const f = this.figur, v = n => f.innen.getObjectByName(n)?.getWorldPosition(new THREE.Vector3());
+    this.drehteller.rotation.y = 0;
+    this.drehteller.position.set(0, 0, 0);
+    f.innen.position.set(0, 0, 0);
+    this.posieren(0);
+    f.innen.updateMatrixWorld(true);
+    const mitte = new THREE.Vector3();
+    for (const n of ['Hips', 'Chest', 'Head']) mitte.add(v(n) || new THREE.Vector3());
+    mitte.multiplyScalar(1 / 3);
+    f.innen.position.set(-mitte.x, 0, -mitte.z);
+    const l = v('UpperArmL') || v('UpperArm.L'), r = v('UpperArmR') || v('UpperArm.R'), oben = v('Kopf_Oben') || v('Head');
+    // Brust zeigt nach oben × (rechte Schulter − linke Schulter)
+    this.winkel = BLICK_WINKEL + dreh - Math.atan2(r.z - l.z, -(r.x - l.x));
+    this.drehteller.rotation.y = this.winkel;
+    this.drehteller.updateMatrixWorld(true);
+    const pkt = ['Head', 'Hips', 'Chest', 'WristL', 'WristR'].map(v).filter(Boolean), xs = pkt.map(p => p.x);
+    const lo = Math.min(...xs), hi = Math.max(...xs);
+    this.drehteller.position.x = -(lo + hi) / 2;
+    const seite = this.kam.aspect || 0.8;
+    // oben: Scheitel oder erhobene Hand; Höhe so, dass Breite und Kopf bis Hüfte hineinpassen
+    const top = Math.max(oben.y + BLICK.luft, ...pkt.slice(3).map(p => p.y + 0.18));
+    const huefte = v('Hips').y;
+    this.hoehe = Math.min(BLICK.maxHoehe, Math.max(BLICK.hoehe, ((hi - lo) / 2 + BLICK.rand) * 2 / seite, top - huefte + 0.4));
+    this.ziel = top - this.hoehe / 2;
+    this.kamera(seite);
+  }
+
+  // Clips auf die Zeit stellen: feste Bilder bleiben stehen, Schleifen laufen; dazu leises Atmen (Brust hebt sich, Schultern gehen mit)
+  posieren(t) {
+    const f = this.figur;
+    for (const [a, fest] of this.aktionen) a.time = fest ?? (t % a.getClip().duration);
+    f.mixer.update(0);
+    if (t > 0) {
+      const atem = Math.sin(t * Math.PI * 2 / 4.2);
+      f.brust?.rotateX(-0.012 * atem);
+      f.hals?.rotateX(0.008 * atem);
+      f.schulterL?.rotateZ(0.01 * atem);
+      f.schulterR?.rotateZ(-0.01 * atem);
+    }
+  }
+
+  // held: { klasse, waffe, element, farbe } (wie ashveil.held + Klassenfarbe) oder null = noch kein Held (Schattenfigur).
+  // pose: zum Ausprobieren eine eigene Pose statt der aus PROFIL_POSEN
   async zeigen(held) {
     const nr = ++this.nr;
-    const w = held ? PROFIL_WAFFEN[held.waffe] : null;
+    const waffe = held && PROFIL_WAFFEN[held.waffe] ? held.waffe : null;
+    const pose = held?.pose || (held && (PROFIL_POSEN[held.klasse + ':' + held.waffe] || PROFIL_POSEN[held.waffe])) || { clip: STAND, bild: null, voll: true };
+    const element = held ? PROFIL_ELEMENTE[held.element] || null : null;
     // anderer Held, während das Bild schon steht: kurz abblenden, dann wieder auf
-    const schluessel = held ? held.waffe + held.farbe : '-';
+    const schluessel = held ? [held.klasse, held.waffe, held.element, held.farbe, pose.clip[1], pose.bild].join(':') : '-';
     if (this.huelle.classList.contains('mit-3d') && schluessel !== this.schluessel) this.canvas.classList.add('wechselt');
     this.schluessel = schluessel;
     const f = await this.figurBauen();
-    const [halter, haltung, stand] = await Promise.all([
-      w ? this.waffeHolen(held.waffe) : null,
-      w ? this.clip(w.haltung) : null,
-      this.clip(STAND),
-    ]);
+    const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;
     for (const h of Object.values(f.halter)) h.visible = h === halter;
-    // Haltung: mit voll trägt die Waffen-Haltung den ganzen Körper, sonst oben die Haltung, unten der Stand
+    // Pose: voll = der Clip trägt den ganzen Körper, sonst oben der Clip, unten der Stand
     f.mixer.stopAllAction();
     f.mixer.uncacheRoot(f.innen);
     for (const [k, p, q, s] of f.ruhe) { k.position.copy(p); k.quaternion.copy(q); k.scale.copy(s); }
     const teil = (c, oben) => new THREE.AnimationClip(c.name + (oben ? '_oben' : '_unten'), c.duration, c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben));
-    const clips = !haltung ? [stand] : w.voll ? [haltung] : [teil(haltung, true), teil(stand, false)];
-    for (const c of clips) if (c) f.mixer.clipAction(c).setLoop(THREE.LoopRepeat, Infinity).play();
-    this.dauer = Math.max(...clips.filter(Boolean).map(c => c.duration), 0.1);
-    const altStart = this.start0;
-    this.ausrichten(w?.blick ?? BLICK_OHNE);
-    this.winkel += this.start0 - altStart;   // beim Wechsel die Drehung mitnehmen, Ruhig setzt unten auf Dreiviertel
-    // Licht: Klassenfarbe als Kante; ohne Held nur Kanten (Umriss im Dunkeln)
-    const L = this.licht, schatten = !held;
+    const liste = !haupt ? [[stand, null]] : pose.voll ? [[haupt, pose.bild]] : [[teil(haupt, true), pose.bild], [teil(stand, false), null]];
+    this.aktionen = liste.filter(([c]) => c).map(([c, fest]) => { const a = f.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); return [a, fest]; });
+    this.ausrichten(pose.dreh || 0);
+    // Licht: Klassenfarbe als Kante, Element von unten und an der Hand; ohne Held nur Kanten (Umriss im Dunkeln)
+    const L = this.licht, schatten = !held, leuchtet = element && (element.art === 'glut' || element.art === 'blitz' || element.art === 'gift');
     L.klasse.color.copy(lin(held?.farbe || '#8e9b6c'));
     L.haupt.intensity = schatten ? 0 : LICHT.haupt;
     L.himmel.intensity = schatten ? 0.05 : LICHT.himmel;
-    L.glut.intensity = schatten ? 0 : LICHT.glut;
+    L.unten.color.copy(lin(element?.licht || '#d0662c'));
+    L.unten.intensity = schatten ? 0 : element ? LICHT.unten * (leuchtet ? 1 : 0.6) : 0.9;
+    L.hand.color.copy(lin(element?.funke || '#ffffff'));
+    L.hand.intensity = !schatten && leuchtet ? LICHT.hand : 0;
     this.szene.environmentIntensity = schatten ? 0.04 : LICHT.umgebung;
+    // Teilchen: vom unteren Bildrand über die Breite der Figur; Hand = freie Hand beim Buch, sonst die Waffenhand
+    this.handKnochen = f.innen.getObjectByName(waffe === 'muskete' ? 'WristL' : 'WristR');
+    this.teilchen.setzen(schatten ? null : element, new THREE.Vector3(0, this.ziel - this.hoehe / 2 - 0.05, 0), 0.75);
     this.huelle.classList.toggle('schatten-held', schatten);
-    if (this.ruhig() || !this.gezeigt) { this.winkel = this.start0; this.zeit = 0; }
-    this.gezeigt = true;
+    if (this.ruhig()) this.zeit = 0;
     this.zeichnen();
     requestAnimationFrame(() => { this.huelle.classList.add('mit-3d'); this.canvas.classList.remove('wechselt'); });
     this.start();
@@ -320,8 +496,14 @@ export class ProfilHeld {
   zeichnen() {
     const f = this.figur;
     if (!f) return;
-    f.mixer.setTime(this.ruhig() ? 0 : this.zeit % this.dauer);
+    const ruhig = this.ruhig(), t = ruhig ? 0 : this.zeit;
     this.drehteller.rotation.y = this.winkel;
+    this.posieren(t);
+    // Teilchen in Weltlage; der Hauch folgt der Hand
+    this.drehteller.updateMatrixWorld(true);
+    if (this.handKnochen) { this.handKnochen.getWorldPosition(this.teilchen.hand); this.licht.hand.position.copy(this.teilchen.hand); }
+    this.teilchen.zeichnen(t + 1.7);
+    if (this.teilchen.art === 'blitz') this.licht.hand.intensity = (Math.floor((t + 1.7) * 9) % 3 === 0 ? 0.2 : 1.2) * LICHT.hand;
     this.r.render(this.szene, this.kam);
   }
 
@@ -333,17 +515,12 @@ export class ProfilHeld {
       if (!this.canvas.isConnected) { this.weg(); return; }
       // Tafel zu (display: none): anhalten, das nächste zeigen() startet wieder
       if (!this.huelle.getClientRects().length) { this.laeuft = false; return; }
-      if (this.ruhig()) { this.laeuft = false; this.winkel = this.start0; this.zeichnen(); return; }
+      if (this.ruhig()) { this.laeuft = false; this.zeichnen(); return; }
       this.raf = requestAnimationFrame(schritt);
       const dt = t - this.letzt;
       if (dt < BILDZEIT - 3) return;
       this.letzt = t;
-      const s = Math.min(dt, 100) / 1000;
-      this.zeit += s;
-      if (!this.ziehen) {
-        if (this.pause > 0) this.pause -= s;
-        else { this.anlauf = Math.min(1, this.anlauf + s / 1.2); this.winkel += s * (Math.PI * 2 / UMLAUF) * this.anlauf * this.anlauf; }
-      }
+      this.zeit += Math.min(dt, 100) / 1000;
       this.zeichnen();
     };
     this.raf = requestAnimationFrame(schritt);
@@ -368,6 +545,7 @@ export class ProfilHeld {
   weg() {
     this.stop();
     this.beobachter?.disconnect();
+    this.teilchen.weg();
     this.szene.traverse(o => {
       o.geometry?.dispose();
       for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { for (const k of KARTEN) m[k]?.dispose(); m.dispose(); }

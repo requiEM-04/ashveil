@@ -1,7 +1,8 @@
 // Spiegel: was der eigene Held gerade tut, als kleine Nachrichten, und das Gleiche beim anderen wieder abspielen.
 // Abtaster (eigene Seite): liest Lage, Gang-Werte und Clips vom Helden ab (keine Änderung an held.js oder waffen.js nötig)
 // und hängt sich an Effekte und gezeichnete Effekte, damit der andere Feuerkugeln, Funken und Ringe genauso sieht.
-// Abspieler (andere Seite): spielt die Effekte mit den Originalfunktionen ab (kein Echo zurück).
+// Abspieler (andere Seite, einer je Mitspieler, weil die Nummern der verfolgten Effekte je Absender zählen):
+// spielt die Effekte mit den Originalfunktionen ab (kein Echo zurück).
 import * as T from 'drei';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -43,6 +44,33 @@ function auspacken(x, folgen) {
   const o = {};
   for (const [k, w] of Object.entries(x)) o[k] = auspacken(w, folgen);
   return o;
+}
+
+// Einmal-Clips einer Figur als Ereignisse (auch für die Gegner beim Gastgeber): neu, weiter (gleicher Clip, neue Stelle), stop
+export function einmalAbtasten(h, m, ev = []) {
+  const e = h.einmal;
+  if (e !== m.e) {
+    m.e = e; m.eVon = e?.von;
+    ev.push(e ? { a: 'spiel', n: e.name, o: { von: e.von, bis: e.ende, tempo: e.tempo, ein: e.ein, aus: e.aus, voll: e.voll, halten: e.halten }, t: e.t } : { a: 'stop' });
+  } else if (e && (e.von !== m.eVon || e.t < m.eT - 1e-6)) {
+    m.eVon = e.von;
+    ev.push({ a: 'weiter', n: e.name, von: e.von, o: { bis: e.ende, tempo: e.tempo, halten: e.halten } });
+  }
+  m.eT = e ? e.t : 0;
+  return ev;
+}
+
+// Ein Clip-Ereignis an einer Figur abspielen (Mitspieler und Gegner bei den Gästen)
+export function clipAnwenden(h, m) {
+  if (m.a === 'gang') h.gangSetzen(m.g);
+  else if (m.a === 'halt') { h.halte(m.n, m.o || {}); h.buchArm = !!m.o?.buch; }
+  else if (m.a === 'spiel') { h.spiele(m.n, m.o); if (h.einmal && m.t) h.einmal.t = m.t; }
+  else if (m.a === 'weiter') { if (h.einmal?.name === m.n) Object.assign(h.einmal, { von: m.von, t: 0, ende: m.o.bis ?? h.dauer(m.n), tempo: m.o.tempo, halten: m.o.halten, fertig: false }); }
+  else if (m.a === 'stop') h.einmalStop();
+  else if (m.a === 'waffen') h.waffeZeigen(m.n);
+  else if (m.a === 'umh') h.umhaengen(m.n, m.r, m.lage);
+  else return false;
+  return true;
 }
 
 export class Abtaster {
@@ -106,15 +134,7 @@ export class Abtaster {
     const ha = h.haltung;
     const hk = ha ? [ha.name, ha.schleife, +(+ha.tempo).toFixed(2), ha.voll, +(+ha.lauf).toFixed(2), +(+ha.zeit).toFixed(2)].join('|') : '-';
     if (hk !== m.halt) { m.halt = hk; ev.push(ha ? { a: 'halt', n: ha.name, o: { zeit: ha.zeit, schleife: ha.schleife, tempo: ha.tempo, ein: ha.ein, voll: ha.voll, lauf: ha.lauf, nurStand: ha.nurStand, buch: h.buchArm } } : { a: 'halt', n: null }); }
-    const e = h.einmal;
-    if (e !== m.e) {
-      m.e = e; m.eVon = e?.von;
-      ev.push(e ? { a: 'spiel', n: e.name, o: { von: e.von, bis: e.ende, tempo: e.tempo, ein: e.ein, aus: e.aus, voll: e.voll, halten: e.halten }, t: e.t } : { a: 'stop' });
-    } else if (e && (e.von !== m.eVon || e.t < m.eT - 1e-6)) {
-      m.eVon = e.von;
-      ev.push({ a: 'weiter', n: e.name, von: e.von, o: { bis: e.ende, tempo: e.tempo, halten: e.halten } });
-    }
-    m.eT = e ? e.t : 0;
+    einmalAbtasten(h, m, ev);
     const w = this.sichtbareNamen().join(',');
     if (w !== m.waffen) { m.waffen = w; ev.push({ a: 'waffen', n: this.sichtbareNamen() }); }
     for (const [n, wf] of Object.entries(h.waffen)) {
@@ -140,7 +160,7 @@ export class Abtaster {
     const m = {
       a: 's', p: r3(h.huelle.position), r: +h.huelle.rotation.y.toFixed(3),
       tp: +s.tempoEcht.toFixed(2), ab: s.amBoden ? 1 : 0, st: s.vy > 0 ? 1 : 0, fa: +(s.fallTempo || 0).toFixed(1), rk: +(s.rueck || 0).toFixed(2), kl: s.klettern ? 1 : 0,
-      ev: this.letztesEreignis, l: Math.round(z.leben), mx: z.max, tot: z.tot ? 1 : 0,
+      ev: this.letztesEreignis, l: Math.round(z.leben), mx: z.max, tot: z.tot ? 1 : 0, vb: this.waffen.fk?.verborgen ? 1 : 0,
       z: zk?.an && zk.richtung ? r3(zk.richtung.clone().normalize()) : 0,
       sw: sw?.an && this.klinge ? this.klinge : 0,
     };

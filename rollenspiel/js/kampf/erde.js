@@ -3,8 +3,8 @@
 // Stein mit flachen Bruchflächen und anhaftender nasser Erde, keine grauen Wolken: Staub ist erdbraun und schwer.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.45';
-import { zuf, zw } from './teilchen.js?v=n0.45';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.46';
+import { zuf, zw } from './teilchen.js?v=n0.46';
 const { mergeVertices } = T;   // drei-gpu.js exportiert mergeVertices
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry, normalView, positionViewDirection, dot } = T.TSL;
 
@@ -13,6 +13,8 @@ export const ERDE = {
   krume: uniform(new T.Color('#5a4632')), spalt: uniform(new T.Color('#050302')), nass: uniform(0.55),
   // Review 3.3 (nachts lesbar): Bruchkanten fangen kaltes Mondlicht; kaltSt = Stärke bei voller Nacht, folgt UMGEBUNG (Tag 0)
   kalt: uniform(new T.Color('#a8c4e0')), kaltSt: uniform(0.22),
+  // Magier-Brocken (geladener Wurf): ganz leichtes Leuchten in feinen Adern, Farbe aus dem Element-Blatt (Rückmeldung 09.12.)
+  leucht: uniform(new T.Color('#8a6a48')),
 };
 export function erdeFarben(o = {}) { for (const k of ['stein', 'steinDunkel', 'erde', 'krume', 'spalt']) if (o[k]) ERDE[k].value.set(o[k]); if (o.nass !== undefined) ERDE.nass.value = o.nass; }
 
@@ -125,7 +127,7 @@ export function felsForm(art, saat = 1) {
 // ---------- Stein-Schattierung: Bruchflächen heller und rau, Erde haftet in Mulden, nass glänzt sie dunkel ----------
 function felsMaterial(o = {}) {
   const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
-  const sa = attribute('saat', 'float');
+  const sa = attribute('saat', 'float'), lu = attribute('leucht', 'float');
   const q = positionGeometry.mul(o.massstab ?? 0.9).add(vec3(sa.mul(3.1), sa.mul(1.7), sa.mul(2.3)));
   const a = texture3D(TEX, q.mul(0.45)).r, b = texture3D(TEX, q.mul(1.3)).b, c = texture3D(TEX, q.mul(2.6)).g, d = texture3D(TEX, q.mul(5.2)).r;
   // Erde haftet dort, wo die Fläche flach und das Rauschen hoch ist; an Bruchflächen liegt der Stein offen
@@ -141,7 +143,10 @@ function felsMaterial(o = {}) {
   m.envMapIntensity = 0.6;
   const rand = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 2.5);
   const nacht = clamp(float(1).sub(UMGEBUNG).div(0.7), 0, 1);
-  m.emissiveNode = vec3(ERDE.kalt).mul(rand.mul(0.8).add(smoothstep(0.55, 0.95, b).mul(0.12))).mul(ERDE.kaltSt.mul(nacht)).mul(float(1).sub(erdeMaske.mul(0.7)));
+  // leucht (je Brocken, sonst 0): feine Adern entlang einer Rausch-Linie glimmen, unter anhaftender Erde schwächer
+  const adern = float(1).sub(smoothstep(0.0, 0.022, abs(a.sub(0.5)))).mul(float(1).sub(erdeMaske.mul(0.75)));
+  m.emissiveNode = vec3(ERDE.kalt).mul(rand.mul(0.8).add(smoothstep(0.55, 0.95, b).mul(0.12))).mul(ERDE.kaltSt.mul(nacht)).mul(float(1).sub(erdeMaske.mul(0.7)))
+    .add(vec3(ERDE.leucht).mul(lu).mul(adern.mul(0.7).add(rand.mul(0.12))));
   return m;
 }
 
@@ -154,6 +159,8 @@ export class Fels {
     const g = felsForm(art, o.saat ?? (art.length * 3.3));
     this.saatA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.saatA.setUsage(T.DynamicDrawUsage);
     g.setAttribute('saat', this.saatA);
+    this.leuchtA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.leuchtA.setUsage(T.DynamicDrawUsage);
+    g.setAttribute('leucht', this.leuchtA);
     this.mesh = new T.InstancedMesh(g, felsMaterial({ fuss: art === 'spitze' || art === 'platte', ...o }), n); this.mesh.count = 0; this.mesh.frustumCulled = false;
     this.mesh.castShadow = o.schatten ?? true; this.mesh.receiveShadow = true;
     szene.add(this.mesh);
@@ -167,7 +174,8 @@ export class Fels {
     const q = o.q ? o.q.clone() : new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28));
     const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
       leben: o.leben ?? 3, schwer: o.schwer ?? 1, luft: o.luft ?? 0.15, prall: o.prall ?? 0.3, reib: o.reib ?? 2.5, sinken: o.sinken ?? 0.6, halt: !!o.halt,
-      steig: o.steig ?? null, auf: o.auf ?? null, boden: o.boden ?? 0, rad: Math.max(g.x, g.y, g.z) * 0.85, liegt: false, saat: zuf() * 9, tief: 0, zitter: o.zitter ?? 0 };
+      steig: o.steig ?? null, auf: o.auf ?? null, boden: o.boden ?? 0, rad: Math.max(g.x, g.y, g.z) * 0.85, liegt: false, saat: zuf() * 9, tief: 0, zitter: o.zitter ?? 0,
+      leucht: o.leucht ?? 0 };
     this.liste.push(s);
     return s;
   }
@@ -211,10 +219,10 @@ export class Fels {
         if (s.t > ab) p.y -= s.rad * 2.1 * Math.min(1, (s.t - ab) / s.sinken);
       }
       this._m.compose(p, s.q, s.g);
-      this.mesh.setMatrixAt(i, this._m); this.saatA.setX(i, s.saat);
+      this.mesh.setMatrixAt(i, this._m); this.saatA.setX(i, s.saat); this.leuchtA.setX(i, s.leucht);
       i++;
     }
-    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.saatA.needsUpdate = true;
+    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.saatA.needsUpdate = true; this.leuchtA.needsUpdate = true;
   }
   leeren() { this.liste = []; this.mesh.count = 0; }
   vorwaermen() { this.setzen({ p: new T.Vector3(0, -40, 0), leben: 5, halt: true }); this.schritt(0.001); }
