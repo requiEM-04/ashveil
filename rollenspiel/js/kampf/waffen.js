@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.33';
-import * as klang from '../../../js/klang.js?v=n0.33';
-import { Zeitvertrag } from './zeit.js?v=n0.33';
-import * as toene from './toene_datei.js?v=n0.33';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.33';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.33';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.33';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.33';
+import { R, festerQuader } from '../physik.js?v=n0.34';
+import * as klang from '../../../js/klang.js?v=n0.34';
+import { Zeitvertrag } from './zeit.js?v=n0.34';
+import * as toene from './toene_datei.js?v=n0.34';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.34';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.34';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.34';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.34';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -782,8 +782,18 @@ export class Waffen {
             if (zl > L.weite) zp.sub(p).multiplyScalar(L.weite / zl).add(p);
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.16 + 0.24 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
               treff: 0.35 + l * 0.3, lock, ziel: zp, schwere: 9, fels: { rollen: L.rollen, umwerfen: L.umwerfen } });
-          } else if (W) this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.14 + 0.3 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
-            treff: 0.35 + l * 0.35, lock, ziel: ziel.punkt, schwere: 9, weite: L.weite, flut: { stoss: L.stoss, welle: L.welle, ring: L.ring ?? 0.4 } });
+          } else if (W) {
+            // Fadenkreuz weiter als weite m (oder am Himmel): Bogen auf den Boden weite m voraus, nicht steil in die Luft
+            const zp = ziel.punkt.clone();
+            if (zp.distanceTo(p) > L.weite) {
+              const h = V(zp.x - p.x, 0, zp.z - p.z);
+              if (h.lengthSq() < 1e-4) h.set(Math.sin(this.steuerung.blick), 0, Math.cos(this.steuerung.blick));
+              const q = p.clone().addScaledVector(h.normalize(), L.weite - 0.5);
+              zp.copy(this.boden(q.clone().setY(p.y + 6), 40) || q.setY(this.steuerung.fuss.y));
+            }
+            this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.14 + 0.3 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
+              treff: 0.35 + l * 0.35, lock, ziel: zp, schwere: 9, weite: L.weite, flut: { stoss: L.stoss, welle: L.welle, ring: L.ring ?? 0.4 } });
+          }
           else if (G) this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.5, kugel: 0.12 + 0.25 * l, radius: zw(L.wolke.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
             treff: 0.3 + l * 0.3, lock, ziel: ziel.punkt, schwere: 9, stapel: L.stapel, weite: L.weite, wolke: { r: zw(L.wolke.r), dauer: zw(L.wolke.dauer), wind: L.wolke.wind, stapelJeS: L.wolke.stapelJeS } });
           else this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.7, kugel: 0.12 + 0.33 * l, radius: zw(L.flaeche.r), schaden: Math.round(zw(L.schaden)), splash: Math.round(zw(L.flaeche.schaden)),
@@ -877,9 +887,12 @@ export class Waffen {
 
   feuerkugel(p, r, o) {
     const g = { ...o, p: p.clone(), pAlt: p.clone(), pz: p.clone(), start: p.clone(), v: r.clone().multiplyScalar(o.tempo), t: 0, spur: 0 };
-    // Bogen: Abwurf etwas höher, so dass die Kugel trotz Schwere genau am Fadenkreuz ankommt (bis 45 m; weiter fällt sie ab)
+    // Bogen: Abwurf etwas höher, so dass die Kugel trotz Schwere genau am Fadenkreuz ankommt (bis 45 m; weiter fällt sie ab).
+    // Mit weite zielt der Bogen höchstens weite m weit (Fadenkreuz am Himmel oder weit weg: sonst steiler Bogen hoch in die Luft)
     if (o.schwere && o.ziel) {
-      const d = o.ziel.clone().sub(p), l = d.length(), t = Math.min(l, 45) / o.tempo;
+      const zp = o.ziel.clone(), zl = zp.distanceTo(p);
+      if (o.weite && zl > o.weite) zp.sub(p).multiplyScalar(o.weite / zl).add(p);
+      const d = zp.sub(p), l = d.length(), t = Math.min(l, 45) / o.tempo;
       g.v.copy(d).normalize().multiplyScalar(o.tempo);
       g.v.y += 0.5 * o.schwere * t;
     }
@@ -918,8 +931,9 @@ export class Waffen {
         this.explosion(end, g, hit.info, r);
         g.weg = true;
       } else g.p.addScaledVector(r, schritt);
-      // höchstens weite m (Pesthauch): Spritzer fällt, Gasbombe platzt in der Luft (die Wolke sinkt auf den Boden darunter)
-      if (!g.weg && g.weite && g.p.distanceTo(g.start) > g.weite) { this.explosion(g.p.clone(), g, null, r); g.weg = true; }
+      // höchstens weite m (Pesthauch): Spritzer fällt, Gasbombe platzt in der Luft (die Wolke sinkt auf den Boden darunter).
+      // Die Flutkugel platzt nie in der Luft: sie fällt bis zum Boden, die Welle läuft dort
+      if (!g.weg && g.weite && !g.flut && g.p.distanceTo(g.start) > g.weite) { this.explosion(g.p.clone(), g, null, r); g.weg = true; }
       if (g.t > 4) g.weg = true;
       // Spur (Funken, Rauch) zeichnet zauberbild.geschoss
       if (g.weg) g.kern.weg = true;

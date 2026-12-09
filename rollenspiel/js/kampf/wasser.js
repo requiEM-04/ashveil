@@ -3,11 +3,11 @@
 // helle Gischt an Kämmen, Enden und überall dort, wo das Wasser Boden oder Figur berührt.
 // Feste Pools, Shader beim Start gebaut. Farben über WASSER.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.33';
-import { zuf } from './teilchen.js?v=n0.33';
+import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.34';
+import { zuf } from './teilchen.js?v=n0.34';
 const { Fn, uniform, float, vec3, vec4, uv, texture3D, select, normalize, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal,
-  viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar, positionView } = T.TSL;
+  positionView } = T.TSL;
 
 export const WASSER = {
   tief: uniform(new T.Color('#020507')), mitte: uniform(new T.Color('#142530')), gischt: uniform(new T.Color('#c6d0d5')),
@@ -47,8 +47,7 @@ function schatten(N0, q, kante, U, o = {}) {
   // Berührung mit Boden oder Figur: weich auslaufen und eine Gischtlinie ziehen
   let weich = float(1), kontakt = float(0);
   if (!o.boden) {
-    const szZ = perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar).negate();
-    const abst = szZ.sub(positionView.z.negate());
+    const abst = szeneTiefe().sub(positionView.z.negate());
     weich = smoothstep(0.0, 0.1, abst); kontakt = float(1).sub(smoothstep(0.02, 0.32, abst));
   }
   // Schaum: dichter Schaum wo kante hoch ist, sonst Schlieren (Netz aus zwei Rauschlagen, längs der Strömung gezogen)
