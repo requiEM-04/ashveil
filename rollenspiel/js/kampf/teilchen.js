@@ -498,7 +498,8 @@ export class Schweif {
   }
   // je Bild: Lage von Klingenfuß und Spitze (Welt), an = ob gerade geschlagen wird
   probe(t, fuss, spitze, an) {
-    if (an) this.proben.push({ t, f: fuss.clone(), s: spitze.clone() });
+    // Lücke (Schweif war aus, z. B. zwischen zwei Hieben): neues Stück, kein Band quer über die Pause
+    if (an) { const l = this.proben[this.proben.length - 1]; this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), bruch: !!l && t - l.t > 0.07 }); }
     this.proben = this.proben.filter(p => t - p.t < this.leben);
     this.U.zeit.value = t;
     const R = this.proben;
@@ -510,16 +511,21 @@ export class Schweif {
       0.5 * (2 * b.z + (c.z - a.z) * u + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * u2 + (3 * b.z - a.z - 3 * c.z + d.z) * u3)); };
     const P = [];
     for (let i = 0; i < R.length - 1; i++) {
-      const a = R[Math.max(0, i - 1)], b = R[i], c = R[i + 1], d = R[Math.min(R.length - 1, i + 2)];
-      for (let k = 0; k < 4; k++) { const u = k / 4; P.push({ t: b.t + (c.t - b.t) * u, f: cr(a.f, b.f, c.f, d.f, u), s: cr(a.s, b.s, c.s, d.s, u) }); }
+      const b = R[i], c = R[i + 1];
+      // Nachbarn nicht über eine Lücke hinweg (sonst biegt sich das Stück zur Pause hin); über der Lücke selbst nur der Punkt
+      const a = i > 0 && !b.bruch ? R[i - 1] : b, d = i + 2 < R.length && !R[i + 2].bruch ? R[i + 2] : c;
+      if (c.bruch) { P.push({ t: b.t, f: b.f, s: b.s }); continue; }
+      for (let k = 0; k < 4; k++) { const u = k / 4; P.push({ t: b.t + (c.t - b.t) * u, f: cr(a.f, b.f, c.f, d.f, u), s: cr(a.s, b.s, c.s, d.s, u), bruch: k === 0 && b.bruch }); }
     }
     P.push(R[R.length - 1]);
     const n = P.length;
     const pos = [], alt = [], uvs = [], idx = [];
+    // uv.x je Stück 0…1 (weiche Enden an jedem Stück, nicht nur am ganzen Band)
+    const ux = new Array(n); for (let i0 = 0; i0 < n;) { let i1 = i0 + 1; while (i1 < n && !P[i1].bruch) i1++; for (let i = i0; i < i1; i++) ux[i] = i1 - i0 > 1 ? (i - i0) / (i1 - i0 - 1) : 0; i0 = i1; }
     for (let i = 0; i < n; i++) {
       const p = P[i], a = (t - p.t) / this.leben;
-      pos.push(p.f.x, p.f.y, p.f.z, p.s.x, p.s.y, p.s.z); alt.push(a, a); uvs.push(i / (n - 1), 0, i / (n - 1), 1);
-      if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      pos.push(p.f.x, p.f.y, p.f.z, p.s.x, p.s.y, p.s.z); alt.push(a, a); uvs.push(ux[i], 0, ux[i], 1);
+      if (i < n - 1 && !P[i + 1].bruch) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
     const g = this.mesh.geometry;
     puffer(g, 'position', pos, 3, 1800); puffer(g, 'alter', alt, 1, 600); puffer(g, 'uv', uvs, 2, 1200); puffer(g, 'index', idx, 1, 1800);

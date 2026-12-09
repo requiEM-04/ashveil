@@ -121,7 +121,9 @@ export class Zauberbild {
     spar('flammeS', 'flamme', 6, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
-    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.75, farbe: STIL.E.schweif });
+    // Colini 09.12.: bei normalen Hieben weniger (blasser, etwas kürzer), damit man den Weg der Klinge sieht; weiche Enden, nichts abgeschnitten
+    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.6, farbe: STIL.E.schweif });
+    this.schweifR.U.deck.value = 0.7; this.schweifR.U.enden.value = 0.12;
     this._klingenPools(szene);  // große Krieger-Hiebe: Rauch-Sicheln aus dem gleichen Stoff (klingenbild.js)
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
     this.lichter = Array.from({ length: Q.lichter }, () => { const l = new T.PointLight(STIL.licht, 0, 12, 1.6); l.userData.halter = null; szene.add(l); return l; });
@@ -365,7 +367,7 @@ export class Zauberbild {
       bild(dt) {
         const ok = this.an && this.w && this.s;
         S.probe(zb.uhr, ok ? this.w : v3(), ok ? this.s : v3(), ok && dt > 0);
-        zb._schweifGlut(ok ? this.w : null, ok ? this.s : null, dt);   // schneller Schwung sprüht etwas Glut (klingenbild.js)
+        // (keine Glut beim normalen Hieb: Colini 09.12., der Schweif bleibt wie vorher)
         this.w = this.s = null;
       },
     };
