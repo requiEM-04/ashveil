@@ -69,6 +69,12 @@ export const FEUER_PALETTEN = {
 };
 // Paletten als Uniforms: ein Element tauscht seine Farben zur Laufzeit (paletteSetzen), ohne Shader neu zu bauen
 const PAL_U = {};
+// Szenen-Tiefe (Abstand zur Kamera) für alles, was weich an Boden und Figuren ausläuft (Feuer, Wasser). Nur EIN Knoten:
+// jeder eigene viewportDepthTexture()-Knoten hat eine eigene Tiefen-Textur in voller Auflösung (mit Kantenglättung mehrfach
+// abgetastet) und kopiert den Tiefenpuffer in jedem Bild noch einmal, wofür der Zeichengang jedes Mal unterbrochen wird.
+// Auf „hoch“ brach das Bild damit ein. Gemeinsam: eine Kopie je Bild.
+let TIEFE = null;
+export const szeneTiefe = () => (TIEFE ??= perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar).negate());
 export function paletteU(name) {
   if (!PAL_U[name]) PAL_U[name] = (FEUER_PALETTEN[name] || FEUER_PALETTEN.feuer).map(h => uniform(new T.Color(h)));
   return PAL_U[name];
@@ -194,7 +200,7 @@ export function feuerMaterial(art, o = {}) {
     let tF = min(min(tf.x, tf.y), tf.z);
     if (o.tiefe !== false) {
       // Szene (Boden, Figuren) begrenzt den Strahl, sonst scheint Feuer hinter dem Helden durch ihn hindurch
-      const szZ = perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar).negate();
+      const szZ = szeneTiefe();
       const B = modelViewMatrix.mul(vec4(rd, 0)).z.negate();
       tF = min(tF, szZ.div(max(B, 1e-5)));
     }

@@ -1,40 +1,41 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.33';
-import { physikStart, Kapsel } from './physik.js?v=n0.33';
-import * as testKarte from './testgelaende.js?v=n0.33';
-import * as lichtung from './lichtung.js?v=n0.33';
-import { Eingabe } from './eingabe.js?v=n0.33';
-import { Verfolger } from './kamera.js?v=n0.33';
-import { Held } from './held.js?v=n0.33';
-import { Steuerung } from './steuerung.js?v=n0.33';
-import { Pruefstand } from './pruefstand.js?v=n0.33';
-import { Regler } from './regler.js?v=n0.33';
-import { W } from './werte.js?v=n0.33';
-import { Staub } from './staub.js?v=n0.33';
-import * as toene from './kampf/toene_datei.js?v=n0.33';
-import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.33';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.33';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.33';
-import { Parkour } from './parkour.js?v=n0.33';
-import { Effekte } from './kampf/effekte.js?v=n0.33';
-import { Puppen } from './kampf/puppen.js?v=n0.33';
-import { Zahlen } from './kampf/zahlen.js?v=n0.33';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.33';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.33';
-import { Gegner } from './kampf/gegner.js?v=n0.33';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.33';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.33';
-import { Nachbild } from './kampf/nachbild.js?v=n0.33';
-import { randPuls } from './kampf/teilchen.js?v=n0.33';
-import { Tageszeit } from './tageszeit.js?v=n0.33';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.33';
-import { Ziele } from './kampf/ziele.js?v=n0.33';
-import { Zustand } from './kampf/zustand.js?v=n0.33';
-import { Heldenwahl, heldLesen } from './heldenwahl.js?v=n0.33';
-import { Messlauf } from './messlauf.js?v=n0.33';
-import { Krypta } from './krypta.js?v=n0.33';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.34';
+import { physikStart, Kapsel } from './physik.js?v=n0.34';
+import * as testKarte from './testgelaende.js?v=n0.34';
+import * as lichtung from './lichtung.js?v=n0.34';
+import { Eingabe } from './eingabe.js?v=n0.34';
+import { Verfolger } from './kamera.js?v=n0.34';
+import { Held } from './held.js?v=n0.34';
+import { Steuerung } from './steuerung.js?v=n0.34';
+import { Pruefstand } from './pruefstand.js?v=n0.34';
+import { Regler } from './regler.js?v=n0.34';
+import { W } from './werte.js?v=n0.34';
+import { Staub } from './staub.js?v=n0.34';
+import * as toene from './kampf/toene_datei.js?v=n0.34';
+import { tonLesen, tonMerken, tonAnwenden } from './ton_einstellung.js?v=n0.34';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.34';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.34';
+import { Parkour } from './parkour.js?v=n0.34';
+import { Effekte } from './kampf/effekte.js?v=n0.34';
+import { Puppen } from './kampf/puppen.js?v=n0.34';
+import { Zahlen } from './kampf/zahlen.js?v=n0.34';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.34';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.34';
+import { Gegner } from './kampf/gegner.js?v=n0.34';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.34';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.34';
+import { Nachbild } from './kampf/nachbild.js?v=n0.34';
+import { randPuls } from './kampf/teilchen.js?v=n0.34';
+import { Tageszeit } from './tageszeit.js?v=n0.34';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.34';
+import { Ziele } from './kampf/ziele.js?v=n0.34';
+import { Zustand } from './kampf/zustand.js?v=n0.34';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.34';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.34';
+import { Messlauf } from './messlauf.js?v=n0.34';
+import { Krypta } from './krypta.js?v=n0.34';
 // Stufe vorerst nicht zeigen (für Vorführungen nur die Leisten): Kasten unten links und Aufstiegs-Meldung
 const STUFE_ZEIGEN = false;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -293,6 +294,16 @@ async function start() {
   heldZeigen();
   if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) wahl.oeffnen({ abbrechbar: false });
   // Element wechseln (Pause): Zauber, Effekte und Farben folgen sofort
+  // Fehlt ein spielbares Element in der Seite (alte, zwischengespeicherte index.html), Knopf aus dem Element-Blatt ergänzen
+  const ELEMENT_KURZ = { schwarzfeuer: 'Brand, Fläche', dunkelblitz: 'Ladung, Betäubung', pesthauch: 'Gift-Stapel, Gas', schwarzwasser: 'Nässe, Stoß, Sog', grabeserde: 'Erschüttern, Wall, Gruben' };
+  const elementReihe = document.querySelector('#elemente .reihe');
+  if (elementReihe) for (const [id, E] of Object.entries(ELEMENTE)) {
+    if (E.spielbar === false || elementReihe.querySelector(`button[data-element="${id}"]`)) continue;
+    const b = document.createElement('button'); b.dataset.element = id; b.style.setProperty('--k', E.kanteHell ?? E.kante);
+    b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${ELEMENT_ZEICHEN[id] ?? ''}</svg><b></b><small></small>`;
+    b.querySelector('b').textContent = E.name; b.querySelector('small').textContent = ELEMENT_KURZ[id] ?? '';
+    elementReihe.append(b);
+  }
   const elementKnoepfe = [...document.querySelectorAll('#elemente button[data-element]')];
   const elementZeigen = () => elementKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.element === waffen.element));
   elementKnoepfe.forEach(b => b.onclick = () => {
@@ -310,7 +321,7 @@ async function start() {
     meldung: (text, unter) => anzeige.meldung({ text, unter }),
     fertig: bericht => {
       $('#messText').textContent = bericht; $('#messbericht').hidden = false; $('#messen').textContent = 'Leistung messen (etwa 6 Min.)';
-      if (eingabe.gefangen) { document.exitPointerLock?.(); if (messQ.has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); pause.hidden = false; } }
+      if (eingabe.gefangen) { eingabe.loesen(); if (messQ.has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); pause.hidden = false; } }
       if (window.__tg) window.__tg.messbericht = bericht;
     },
   }, { dauer: +messQ.get('messdauer') || 90, anlauf: messQ.has('messdauer') ? 2 : 5, nur: (messQ.get('messen') || '').split(',').filter(Boolean) });
@@ -341,7 +352,7 @@ async function start() {
   addEventListener('keydown', e => {
     if (e.code !== 'Tab') return;
     e.preventDefault();
-    if (eingabe.gefangen) { regler.umschalten(true); document.exitPointerLock?.(); if (new URLSearchParams(location.search).has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); } }
+    if (eingabe.gefangen) { regler.umschalten(true); eingabe.loesen(); if (new URLSearchParams(location.search).has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); } }
     else if (regler.offen) eingabe.fangen();
   });
 
@@ -431,7 +442,7 @@ async function start() {
 
     // Messlauf: steuert Held und Kamera selbst, die Maus ruht
     if (messlauf.aktiv) { if (eingabe.gefangen) messlauf.steuern(dt); }
-    else if (eingabe.gefangen) kam.maus(eingabe.dx, eingabe.dy, eingabe.rad);
+    else if (eingabe.gefangen) { eingabe.rand(dtEcht); kam.maus(eingabe.dx, eingabe.dy, eingabe.rad); }
     // Feste Schritte nachholen; neue Tasten gelten nur im ersten Schritt (und bleiben stehen, wenn dieses Bild keinen hat)
     rest += dt;
     let ereignis = null;
