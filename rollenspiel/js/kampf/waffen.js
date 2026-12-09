@@ -607,7 +607,7 @@ export class Waffen {
       // Ton: rundschlag_treffer aus Datei (Schlag und Bass), sonst die Sichel aus zauberbild (Bass) und leise der Aufschlag
       rundTon = toene.spiele('rundschlag_treffer', { pegel: 0.8 + 0.2 * l });
       this.zauberbild.rundschlag(b, { blick: s.blick, r: flaeche + 0.3, halb, st: 0.8 + 0.5 * l, ton: !rundTon });
-      this.zauberbild.elementWelle(b, s.blick, halb, flaeche, 0.8 + 0.5 * l, { tempo: 13 });
+      // (keine Element-Welle am Boden mehr: die kleinen Flammen und Brandflecken passten nicht zur Sichel, Colini 09.12.)
       if (!rundTon && !toene.spiele('hammer_boden', { pegel: 0.3 + 0.25 * l, tief: 3 })) klang.boden();
       getroffen = this.puppen.imBogen(s.fuss, s.blick, flaeche + 0.3, halb).map(z => z.puppe).filter(p => Math.abs(p.p.y - s.fuss.y) < 1.8);
     } else if (flaeche) {
