@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.41';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.42';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -438,6 +438,8 @@ export function ringMaterial(farbe, luecken, anteil) {
 export class Schweif {
   constructor(szene, art, o = {}) {
     this.art = art; this.leben = o.leben ?? 0.12; this.proben = [];
+    // nach: s Nachlauf, wenn der Schweif ausgeht: das Band folgt der Klinge noch kurz und blendet dabei aus (kein harter Abriss)
+    this.nach = o.nach ?? 0; this.aus = null; this.warAn = false;
     const TEX = rauschTextur();
     const g = new T.BufferGeometry();
     this.mesh = new T.Mesh(g, this.material(art, TEX, o)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 35; this.mesh.visible = false;
@@ -446,7 +448,7 @@ export class Schweif {
   }
   material(art, TEX, o) {
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
-    const al = attribute('alter', 'float');
+    const al = attribute('alter', 'float'), kr = attribute('kraft', 'float');
     // dichte: Rauschmaß längs (x) und quer (y) für lange Bänder (große Sicheln), glut: heiße Kante in glutFarbe,
     // enden: weicher Anfang und weiches Ende entlang des Bandes (Anteil der Länge); 0/0/0 = normaler Schweif wie bisher
     const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0) };
@@ -488,10 +490,10 @@ export class Schweif {
         const kante = smoothstep(schwelle, schwelle.add(0.03), w).mul(float(1).sub(smoothstep(schwelle.add(0.03), schwelle.add(0.09), w)));
         const c = mix(vec3(0.01, 0.006, 0.008), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v)));
         const weich = select(U.enden.greaterThan(0.0), smoothstep(0.0, U.enden, uv().x).mul(smoothstep(0.0, U.enden, float(1).sub(uv().x))), float(1));
-        const a = k.mul(0.92).mul(U.deck).mul(weich);
+        const a = k.mul(0.92).mul(U.deck).mul(weich).mul(kr);
         // heiße Kante (nur große Sicheln): die Fresskante glüht jung etwas heißer in glutFarbe, leuchtet ohne zu decken
         const gl = vec3(U.glutFarbe).mul(U.glut.mul(0.3)).mul(kante).mul(pow(float(1).sub(u), 2.0)).mul(smoothstep(0.3, 0.8, v)).mul(U.deck);
-        return vec4(c.mul(a).add(gl.mul(weich)), a);
+        return vec4(c.mul(a).add(gl.mul(weich).mul(kr)), a);
       })();
     }
     return m;
@@ -499,7 +501,14 @@ export class Schweif {
   // je Bild: Lage von Klingenfuß und Spitze (Welt), an = ob gerade geschlagen wird
   probe(t, fuss, spitze, an) {
     // Lücke (Schweif war aus, z. B. zwischen zwei Hieben): neues Stück, kein Band quer über die Pause
-    if (an) { const l = this.proben[this.proben.length - 1]; this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), bruch: !!l && t - l.t > 0.07 }); }
+    const l = this.proben[this.proben.length - 1];
+    if (an && fuss) { this.aus = null; this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1, bruch: !!l && t - l.t > 0.07 }); }
+    else if (fuss && this.nach > 0) {
+      if (this.aus == null && this.warAn) this.aus = t;
+      const u = this.aus == null ? 1 : (t - this.aus) / this.nach;
+      if (u < 1) this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1 - u * u * (3 - 2 * u), bruch: false });
+    }
+    this.warAn = !!an;
     this.proben = this.proben.filter(p => t - p.t < this.leben);
     this.U.zeit.value = t;
     const R = this.proben;
@@ -514,21 +523,21 @@ export class Schweif {
       const b = R[i], c = R[i + 1];
       // Nachbarn nicht über eine Lücke hinweg (sonst biegt sich das Stück zur Pause hin); über der Lücke selbst nur der Punkt
       const a = i > 0 && !b.bruch ? R[i - 1] : b, d = i + 2 < R.length && !R[i + 2].bruch ? R[i + 2] : c;
-      if (c.bruch) { P.push({ t: b.t, f: b.f, s: b.s }); continue; }
-      for (let k = 0; k < 4; k++) { const u = k / 4; P.push({ t: b.t + (c.t - b.t) * u, f: cr(a.f, b.f, c.f, d.f, u), s: cr(a.s, b.s, c.s, d.s, u), bruch: k === 0 && b.bruch }); }
+      if (c.bruch) { P.push({ t: b.t, f: b.f, s: b.s, k: b.k }); continue; }
+      for (let k = 0; k < 4; k++) { const u = k / 4; P.push({ t: b.t + (c.t - b.t) * u, f: cr(a.f, b.f, c.f, d.f, u), s: cr(a.s, b.s, c.s, d.s, u), k: (b.k ?? 1) + ((c.k ?? 1) - (b.k ?? 1)) * u, bruch: k === 0 && b.bruch }); }
     }
     P.push(R[R.length - 1]);
     const n = P.length;
-    const pos = [], alt = [], uvs = [], idx = [];
+    const pos = [], alt = [], uvs = [], idx = [], kraft = [];
     // uv.x je Stück 0…1 (weiche Enden an jedem Stück, nicht nur am ganzen Band)
     const ux = new Array(n); for (let i0 = 0; i0 < n;) { let i1 = i0 + 1; while (i1 < n && !P[i1].bruch) i1++; for (let i = i0; i < i1; i++) ux[i] = i1 - i0 > 1 ? (i - i0) / (i1 - i0 - 1) : 0; i0 = i1; }
     for (let i = 0; i < n; i++) {
       const p = P[i], a = (t - p.t) / this.leben;
-      pos.push(p.f.x, p.f.y, p.f.z, p.s.x, p.s.y, p.s.z); alt.push(a, a); uvs.push(ux[i], 0, ux[i], 1);
+      pos.push(p.f.x, p.f.y, p.f.z, p.s.x, p.s.y, p.s.z); alt.push(a, a); uvs.push(ux[i], 0, ux[i], 1); kraft.push(p.k ?? 1, p.k ?? 1);
       if (i < n - 1 && !P[i + 1].bruch) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
     const g = this.mesh.geometry;
-    puffer(g, 'position', pos, 3, 1800); puffer(g, 'alter', alt, 1, 600); puffer(g, 'uv', uvs, 2, 1200); puffer(g, 'index', idx, 1, 1800);
+    puffer(g, 'position', pos, 3, 1800); puffer(g, 'alter', alt, 1, 600); puffer(g, 'kraft', kraft, 1, 600); puffer(g, 'uv', uvs, 2, 1200); puffer(g, 'index', idx, 1, 1800);
     g.setDrawRange(0, idx.length);
     this.mesh.visible = true;
   }

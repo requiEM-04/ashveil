@@ -10,23 +10,23 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.41';
-import { RUHE } from '../ruhe.js?v=n0.41';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.41';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.41';
-import { Faeden } from './faden.js?v=n0.41';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.41';
-import { VERKOHLEN } from './verkohlen.js?v=n0.41';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.41';
-import { NAHKAMPF } from './nahkampf.js?v=n0.41';
-import { FORMEN } from './formen.js?v=n0.41';
-import { GIFT } from './gift.js?v=n0.41';
-import { WASSERBILD } from './wasserbild.js?v=n0.41';
-import { ERDBILD } from './erdbild.js?v=n0.41';
-import { KLINGENBILD } from './klingenbild.js?v=n0.41';
-import { ELEMENTE } from './elemente.js?v=n0.41';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.41';
-import * as toeneDatei from './toene_datei.js?v=n0.41';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.42';
+import { RUHE } from '../ruhe.js?v=n0.42';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.42';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.42';
+import { Faeden } from './faden.js?v=n0.42';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.42';
+import { VERKOHLEN } from './verkohlen.js?v=n0.42';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.42';
+import { NAHKAMPF } from './nahkampf.js?v=n0.42';
+import { FORMEN } from './formen.js?v=n0.42';
+import { GIFT } from './gift.js?v=n0.42';
+import { WASSERBILD } from './wasserbild.js?v=n0.42';
+import { ERDBILD } from './erdbild.js?v=n0.42';
+import { KLINGENBILD } from './klingenbild.js?v=n0.42';
+import { ELEMENTE } from './elemente.js?v=n0.42';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.42';
+import * as toeneDatei from './toene_datei.js?v=n0.42';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -60,9 +60,13 @@ function audio() {
   try { ctx = new AC(); ein = tonKette(ctx).ein; } catch (e) { ctx = null; }
   return ctx;
 }
-const entsperren = () => { const a = audio(); if (a && a.state === 'suspended') a.resume().catch(() => {}); };
+const entsperren = () => { const a = audio(); if (a && a.state !== 'running' && a.state !== 'closed') a.resume().catch(() => {}); };
 addEventListener('pointerdown', entsperren, { capture: true, passive: true });
 addEventListener('keydown', entsperren, { capture: true, passive: true });
+// nach Alt+Tab sofort wieder an (sonst bleibt es bis zum nächsten Klick still)
+const zurueck = () => { if (ctx && document.visibilityState === 'visible') entsperren(); };
+addEventListener('focus', zurueck);
+document.addEventListener('visibilitychange', zurueck);
 
 export class Zauberbild {
   constructor(szene, { kamera, effekte = null, stufe = 'mittel' } = {}) {
@@ -122,7 +126,7 @@ export class Zauberbild {
     spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
     // Colini 09.12.: bei normalen Hieben weniger (blasser, etwas kürzer), damit man den Weg der Klinge sieht; weiche Enden, nichts abgeschnitten
-    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.6, farbe: STIL.E.schweif });
+    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.42, farbe: STIL.E.schweif, nach: 0.14 });
     this.schweifR.U.deck.value = 0.7; this.schweifR.U.enden.value = 0.12;
     this._klingenPools(szene);  // große Krieger-Hiebe: Rauch-Sicheln aus dem gleichen Stoff (klingenbild.js)
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
@@ -333,7 +337,8 @@ export class Zauberbild {
     this.funkenRegen(p, Math.round(30 * st), { richtung: r, buendel: 0.4, v0: 2, v1: 8, l0: 0.3, l1: 1.0, breite: 0.035, schwer: 0.5 });
   }
   // Wuchtschlag am Boden (Hammer geladen): Glutring läuft flach nach außen, Brandfleck, Staubring, Funken, kurzer Stoß im Bild
-  bodenStoss(p, { radius = 2.5 } = {}) {
+  // ton: false, wenn das Spiel den Ton aus einer Datei spielt (Berserker-Ulti erdstoss)
+  bodenStoss(p, { radius = 2.5, ton = true } = {}) {
     const m = p.clone(), R = radius, D = 0.35;
     this.blitzLicht(m.clone().add(v3(0, 0.8, 0)), STIL.licht, 40, 5, 9);
     this.nachbild?.stoss(0.3);
@@ -344,7 +349,7 @@ export class Zauberbild {
       this.staubRing(m, 18, 4 + R * 1.2, { g: 0.7, r0: 0.3 });
       this._funkenB(m.clone().add(v3(0, 0.15, 0)), 70, { unten: 0, v1: 12, boden: m.y });
       this.komboBlitz(0.3);
-      this.ton('blitz', { saat: 4 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m);
+      if (ton) { this.ton('blitz', { saat: 4 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
       return;
     }
     this.flecken.setzen({ p: m, ring: 1, innen: 0.82, radius: t => 0.3 + R * aus(t / D), dauer: D + 0.4, glut: 2.2, glutDauer: 0.35, deck: 0.7, farbe: STIL.welle, wachsen: 0.01 });
@@ -352,7 +357,7 @@ export class Zauberbild {
     this.staubRing(m, 18, 4 + R * 1.2, { g: 0.7, r0: 0.3 });
     this.funkenRegen(m.clone().add(v3(0, 0.15, 0)), 70, { unten: 0, v0: 3, v1: 9, l1: 1.0, schwer: 0.6, boden: m.y, breite: 0.028 });
     this.rauchWolke(m, 4, { r: 0.5, v: 0.8, hoch: 0.5, g: 0.7, boden: m.y });
-    this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m);
+    if (ton) { this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
   }
   // Bildrand: dunkler Karmesin-Puls (nur die eigene Kamera; nicht gespiegelt)
   pulsen(st) { if (this.puls) this.puls.st.value = Math.max(this.puls.st.value, 0.8 * st); }
@@ -365,8 +370,9 @@ export class Zauberbild {
       farbe(c) { S.U.farbe.value.set(c); },
       lage(w, s) { this.w = w; this.s = s; },
       bild(dt) {
-        const ok = this.an && this.w && this.s;
-        S.probe(zb.uhr, ok ? this.w : v3(), ok ? this.s : v3(), ok && dt > 0);
+        // Lage auch nach dem Ausgehen weiterreichen: der Schweif läuft dann kurz aus (Nachlauf, blendet aus)
+        const da = this.w && this.s && dt > 0;
+        S.probe(zb.uhr, da ? this.w : null, da ? this.s : null, this.an && da);
         // (keine Glut beim normalen Hieb: Colini 09.12., der Schweif bleibt wie vorher)
         this.w = this.s = null;
       },
@@ -644,7 +650,7 @@ export class Zauberbild {
       this.ton('treffer', { wucht: 1.6 }, M); this.ton('druck', {}, M); this.ton('aufriss', {}, M); this.ton('rumpeln', { dauer: 2.2, gain: 0.9 }, M);
       // Review 3.3: beim Blitz liegt die Entladung auf den Zielen, kein Vollbild-Weiß
       // Gift: kein Vollbild-Weiß (Gas leuchtet nicht), Licht klein, sonst färbt es nachts den ganzen Boden
-      this.nachbild?.blitz(BL || LEISE ? 0.15 : 1); this.nachbild?.stoss(BL ? 0.3 : ER ? 0.6 : GI || WA ? 0.5 : 1);
+      this.nachbild?.blitz(BL || GI || LEISE ? 0.15 : 0.7); this.nachbild?.stoss(BL ? 0.3 : ER ? 0.6 : GI || WA ? 0.5 : 1);
       this.wackeln(22, M);
       if (!ER) this.blitzLicht(M.clone().add(v3(0, 1.4, 0)), STIL.hell, LEISE ? 14 : 90, 4, LEISE ? 8 : 20);   // Erde leuchtet nicht
       if (GI) { for (const mk of Z.marken) this.gib(mk.m); this._pestLos(Z, M, r, handP()); return; }   // Gift: Schaden und Stapel aus waffen.js

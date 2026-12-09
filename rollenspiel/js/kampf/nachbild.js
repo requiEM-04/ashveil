@@ -4,8 +4,8 @@
 // Auf „leicht“ ohne Nachbearbeitung: dann nur Frost als Farbfilter auf dem Bild (kein Leuchten, kein Flimmern).
 import * as T from 'drei';
 import { bloom } from '../../../vendor/gpu/bloom.js?v=r187';
-import { rauschTextur } from './feuer.js?v=n0.41';
-import { RUHE } from '../ruhe.js?v=n0.41';
+import { rauschTextur } from './feuer.js?v=n0.42';
+import { RUHE } from '../ruhe.js?v=n0.42';
 
 const TSL = T.TSL;
 const _p = new T.Vector3();
@@ -51,7 +51,8 @@ export class Nachbild {
       const rot = TSL.smoothstep(AKZENT_W.x, AKZENT_W.y, naehe).mul(TSL.smoothstep(0.01, 0.06, TSL.max(c.r, TSL.max(c.g, c.b))));
       const grau = TSL.mix(TSL.vec3(lum).mul(TSL.vec3(0.82, 0.9, 1.05)), c, rot);
       const k0 = TSL.mix(c, grau.mul(1.08), FROST);
-      const k = TSL.mix(k0, TSL.vec3(lum.mul(2.2).add(0.35)).mul(TSL.vec3(1.0, 0.9, 0.88)), BLITZ.mul(0.85));
+      // Blitz: das Bild hellt auf und behält seine Formen (vorher Vollbild-Weiß mit schwarzem Himmel über drei Bilder)
+      const k = TSL.min(TSL.mix(k0, k0.mul(2.2).add(TSL.vec3(0.1, 0.09, 0.085)), BLITZ.mul(0.8)), TSL.vec3(1.2));
       const r2 = TSL.length(TSL.screenUV.sub(0.5).mul(TSL.vec2(1.25, 1.0)));
       const vign = TSL.float(1).sub(TSL.smoothstep(0.35, 0.95, r2).mul(TSL.float(0.25).add(FROST.mul(0.45))));
       return TSL.vec4(k.mul(vign), 1);

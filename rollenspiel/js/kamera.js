@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.41';
-import { freieStrecke } from './physik.js?v=n0.41';
-import { RUHE } from './ruhe.js?v=n0.41';
+import { W } from './werte.js?v=n0.42';
+import { freieStrecke } from './physik.js?v=n0.42';
+import { RUHE } from './ruhe.js?v=n0.42';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -23,6 +23,8 @@ export class Verfolger {
     // Kamerafahrt (Ulti): Punkte [Zeit, Lage, Blickziel, 'halten'?] im Rahmen des Helden (x quer, y hoch, z nach vorn),
     // dazwischen weich; danach gleitet die Kamera in 0,6 s zurück hinter den Helden
     this.kino = null; this.kinoAus = null;
+    // Ego-Sicht (in engen Räumen, z. B. der Krypta): ego 0/1 von außen, egoIst gleitet weich; auge = Augenpunkt des Helden
+    this.ego = 0; this.egoIst = 0; this.auge = new T.Vector3(); this._auge = new T.Vector3(); this._augeDa = false;
     this._q = new T.Quaternion(); this._m = new T.Matrix4(); this._a = new T.Vector3(); this._b = new T.Vector3();
   }
 
@@ -95,6 +97,16 @@ export class Verfolger {
     else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
     this.k.position.copy(s).addScaledVector(rueck, this.abstand);
     this.k.rotation.set(this.nick, this.gier, 0);
+    // Ego-Sicht: in 0,4 s vom Platz hinter der Schulter zu den Augen (Blickrichtung bleibt gleich, nur der Standort wandert);
+    // das Auge folgt dem Kopf leicht geglättet, ein Stück vor dem Gesicht, damit der (ausgeblendete) Kopf nie ins Bild ragt
+    this.egoIst += Math.max(-dt / 0.4, Math.min(dt / 0.4, this.ego - this.egoIst));
+    if (this.egoIst > 0.001) {
+      if (!this._augeDa || sofort) { this._auge.copy(this.auge); this._augeDa = true; }
+      else this._auge.lerp(this.auge, 1 - Math.exp(-dt / 0.07));
+      const u = this.egoIst * this.egoIst * (3 - 2 * this.egoIst);
+      const a = this._a.copy(this._auge).add(this.vorne(this._b).multiplyScalar(0.14));
+      this.k.position.lerp(a, u);
+    } else this._augeDa = false;
     // nach der Kamerafahrt weich zurück hinter den Helden
     if (this.kinoAus) {
       const A = this.kinoAus; A.t += dt;

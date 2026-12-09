@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.41';
-import * as klang from '../../../js/klang.js?v=n0.41';
-import { Zeitvertrag } from './zeit.js?v=n0.41';
-import * as toene from './toene_datei.js?v=n0.41';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.41';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.41';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.41';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.41';
+import { R, festerQuader } from '../physik.js?v=n0.42';
+import * as klang from '../../../js/klang.js?v=n0.42';
+import { Zeitvertrag } from './zeit.js?v=n0.42';
+import * as toene from './toene_datei.js?v=n0.42';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.42';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.42';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.42';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.42';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -93,6 +93,11 @@ const LADEN = {
     schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
 };
+
+// Anteil des Ausschwungs (_Ende), der läuft, bevor ein gepufferter Klick den nächsten Hieb startet
+const AUS_FENSTER = 0.5;
+// Aufgeladenes Schwert, in der Luft losgelassen: Schlag von oben (Kontakt Bild 13)
+const LUFT_SCHLAG = { clip: 'Schwert_Hieb3_1', von: 5 / 30, kontakt: 13 / 30, bis: null };
 
 export class Waffen {
   constructor({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen, zauberbild }) {
@@ -190,9 +195,9 @@ export class Waffen {
 
   waehlen(i, sofort = false) {
     // Nachladen darf man abbrechen (die Waffe lädt im Hintergrund fertig), alles andere läuft erst zu Ende
-    const sperre = this.zauberNun || (this.angriff && this.angriff.art !== 'laden');
+    const sperre = this.zauberNun || (this.angriff && this.angriff.art !== 'laden' && !this.angriff.aus);
     if (!WAFFEN[i] || (!sofort && (sperre || i === this.wahl || !this.erlaubt.includes(i)))) return;
-    if (this.angriff?.art === 'laden') { this.held.einmalStop(); this.held.umhaengen(this.waffe.name); this.angriff = null; }
+    if (this.angriff?.art === 'laden' || this.angriff?.aus) { this.held.einmalStop(); this.held.umhaengen(this.waffe.name); this.angriff = null; }
     this.wahl = i;
     for (const ws of Object.values(this.held.waffen || {})) ws.obj?.scale.setScalar(1);
     this.gross = null;
@@ -357,7 +362,8 @@ export class Waffen {
     const w = this.waffe;
     if (this.schweif) {
       const ws = this.held.waffen[w.name];
-      if (this.schweif.an && ws && w.klinge) {
+      // Lage auch, wenn der Schweif gerade aus ist (er läuft dann kurz nach und blendet aus); nicht im Ansturm (würde über die Strecke schmieren)
+      if (ws && w.klinge && ws.obj.visible && (this.schweif.an || !this.steuerung.dash)) {
         ws.obj.updateWorldMatrix(true, false);
         this.schweif.lage(ws.obj.localToWorld(V(0, 0, w.klinge[0])), ws.obj.localToWorld(V(0, 0, w.klinge[1])));
       }
@@ -378,6 +384,17 @@ export class Waffen {
       this.blickNachKamera();
       this.steuerung.mod.tempo = an.lauf ?? 0.6;
       if (an.laden) { this.schweif.an = false; this._swAlt = null; return this.aufladen(dt, w, an, links); }
+      // Ausschwung (_Ende): läuft mindestens bis zum Kombo-Fenster; ein Klick davor wird nur gepuffert, dann folgt der nächste Hieb
+      if (an.aus) {
+        an.t += dt; this.schweif.an = false;
+        if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.7;
+        if (an.t >= an.fenster && this.puffer > 0) {
+          const liste = this.hiebListe(w), n = an.folge != null && an.folge + 1 < liste.length ? an.folge + 1 : 0;
+          this.puffer = 0; this.angriff = null; this.hieb(w, n, 0.1); return;
+        }
+        if (an.t >= an.ende) { this.angriff = null; this.puffer = 0; }
+        return;
+      }
       an.t += dt;
       const ct = h.clipZeit(an.clip);
       if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.7;
@@ -385,8 +402,10 @@ export class Waffen {
       // Schweif über den ganzen Schwung: solange die Klinge schnell läuft, dazu rund um die Kontakte mit Nachschwung
       // (vorher nur das Fenster um den Kontakt: Anfang und Ende des Schwungs fehlten)
       // Nach dem letzten Kontakt (+0,42 s) zählt das Tempo nicht mehr: das Zurückführen in die Garde zieht keinen Schweif
-      const schnell = this.schwungSchweif(w, dt), letzter = Math.max(...an.kontakte.map(k => k.t));
-      this.schweif.an = (schnell && ct != null && ct < letzter + 0.42) || (ct != null && an.kontakte.some(k => ct > k.t - 0.3 && ct < k.t + 0.42));
+      // Colini 09.12.: der Slash soll kurz wirken. Schweif nur im schnellen Teil rund um die Kontakte (0,35 s davor bis 0,18 s danach),
+      // am Kontakt selbst immer; danach läuft er kurz aus (Schweif.nach) statt abzureißen
+      const schnell = this.schwungSchweif(w, dt), letzter = Math.max(...an.kontakte.map(k => k.t)), erster = Math.min(...an.kontakte.map(k => k.t));
+      this.schweif.an = ct != null && ((schnell && ct > erster - 0.35 && ct < letzter + 0.18) || an.kontakte.some(k => ct > k.t - 0.1 && ct < k.t + 0.06));
       // Prüfhilfe (F4): Bahn der Klingenspitze rund um den Kontakt (gelb), am Kontakt ein rotes Kreuz; dazu die Trefferzone am Boden
       const spitze = this.zonenZeigen ? this.klingenSpitze(w) : null;
       if (spitze && this.schweif.an) { if (an.spurAlt) this.effekte.strahl(an.spurAlt, spitze, '#ffd84a', 0.07, 1.2, false); an.spurAlt = spitze; }
@@ -401,9 +420,15 @@ export class Waffen {
       if (an.t >= an.ende - 0.02) {
         this.angriff = null; this.schweif.an = false;
         if (an.gross) this.groesse(w, 1, 0.3);
+        // Hieb mit _Ende: der Ausschwung läuft immer an (kein Abbruch beim Klick-Spam, Spam schlägt nicht schneller als sauberes Klicken);
+        // der nächste Hieb der Folge erst ab AUS_FENSTER des Endes. Ohne _Ende (Hieb 3) ist der Ausschwung schon im Clip.
+        if (an.zurueck) {
+          const et = Math.max(1.15, (an.tempo ?? 1.15) * this.fk.hiebMal), d = h.spiele(an.zurueck, { tempo: et, ein: 0.05, aus: 0.25 });
+          this.angriff = { aus: true, clip: an.zurueck, t: 0, ende: d, fenster: Math.min(d, Math.max(0.1, d * AUS_FENSTER)), folge: an.folge, kontakte: [], lauf: 0.75 };
+          return;
+        }
         const liste = this.hiebListe(w);
         if (an.folge != null && this.puffer > 0 && an.folge + 1 < liste.length) { this.puffer = 0; this.hieb(w, an.folge + 1); return; }
-        if (an.zurueck) h.spiele(an.zurueck, { tempo: 1.15, ein: 0.05, aus: 0.25 });
         this.puffer = 0;
       }
       return;
@@ -416,14 +441,24 @@ export class Waffen {
       this.druck = null;
       return;
     }
-    if (losgelassen && this.druck != null && this.druck < HALTEN) this.hieb(w, 0);
+    // In der Luft (Sprung): ein Schlag von oben statt Hieb 1
+    if (losgelassen && this.druck != null && this.druck < HALTEN) { if (this.steuerung.amBoden || !this.luftHieb(w)) this.hieb(w, 0); }
+  }
+
+  // Schlag von oben in der Luft: der dritte Schritt der Waffe (Schwert_Hieb3, Hammer_Hieb3), ohne Folge, zurück in die Garde
+  luftHieb(w) {
+    const alle = (ANGRIFFE[w.name]?.[2] || []).filter(d => this.held.hat(d.clip));
+    if (!alle.length) return false;
+    this.nahStart(alle[Math.floor(Math.random() * alle.length)], { lauf: 0.8, folge: null, ein: 0.06 });
+    return true;
   }
 
   // Hiebfolge: je Klasse (klassen.js hiebe) oder die der Waffe
   hiebListe(w) { return this.fk.hiebe?.(w, ANGRIFFE) || ANGRIFFE[w.name] || []; }
-  hieb(w, i) {
+  // ein: Überblendung (aus dem halben Ausschwung etwas länger, sonst springt die Klinge)
+  hieb(w, i, ein = i ? 0.06 : 0.1) {
     const def = this.variante(w, i); if (!def) return;
-    this.nahStart(def, { lauf: 0.55, folge: i, ein: i ? 0.06 : 0.1 });
+    this.nahStart(def, { lauf: 0.55, folge: i, ein });
   }
   // Zufällige Variante für Schritt i, nicht dieselbe wie beim letzten Mal (nur Clips, die der Held hat)
   variante(w, i) {
@@ -500,7 +535,9 @@ export class Waffen {
     if (an.glut) { this.effekte.weg(an.glut); an.glut = null; }
     // Eigener Abschluss der Klasse (Schurke: Ausfall als Ansturm): Waffe zurück auf normale Größe, die Fähigkeit übernimmt
     if (def.los) { this.angriff = null; this.groesse(w, 1, 0.25); this.ladung = 0; def.los(l); return; }
-    const tempo = def.tempo, S = def.schlag;
+    // Schwert in der Luft losgelassen: Schlag von oben (Schwert_Hieb3_1 ab Bild 5) statt Rundschlag, Schaden nach Ladung, keine Fläche
+    const luft = !!def.rund && !this.steuerung.amBoden && h.hat(LUFT_SCHLAG.clip);
+    const tempo = def.tempo, S = luft ? LUFT_SCHLAG : def.schlag;
     const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
     const kontakt = S ? S.kontakt : def.kontakt;
     // Clip läuft ab der jetzigen Stelle weiter (Schwert: Rundschlag, Hammer: Hieb3); mit schlag: anderer Clip ab schlag.von
@@ -509,8 +546,8 @@ export class Waffen {
     // Berserker mit Hammer: Wuchtschlag (Linie aus dem Element, klassen.js), Vorwarnung bis zum Aufschlag
     const linie = !!this.fk.wuchtArt?.(w);
     if (linie) this.fk.wuchtLos(l, Math.max(0, kontakt - jetzt) / tempo);
-    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: def.flaeche(l), rund: !!def.rund, linie, ladung: l }];
-    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = S ? 0 : 0.3;
+    an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: luft ? 0 : def.flaeche(l), rund: !luft && !!def.rund, linie, ladung: l }];
+    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = luft ? 0.8 : S ? 0 : 0.3;
     an.folge = null;
     an.wusch = Math.max(jetzt, kontakt - 0.11 * tempo);
     this.ladung = 0;

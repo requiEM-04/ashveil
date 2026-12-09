@@ -1,6 +1,6 @@
 // Klingen-Bild (Mixin KLINGENBILD): die großen Krieger-Hiebe aus dem gleichen Stoff wie der Klingen-Schweif (schwarzer Rauch,
 // der sich in feine Fäden auffrisst, Fresskante in der Element-Farbe). Je Stufe dichter, heißer und länger:
-//   normaler Hieb  – der Schweif bleibt, dazu sprüht er beim schnellen Schwung etwas Glut (_schweifGlut)
+//   normaler Hieb  – nur der Klingen-Schweif (zauberbild.schweif), keine Glut (Colini 09.12.)
 //   Rundschlag     – Sichel in Hüfthöhe bis an den Rand der Trefferfläche, zweite Sichel als Nachbild, Glut fliegt tangential
 //   Sturmschritt   – schräges Band zwischen Knie und Schulter entlang des Weges, Glut und Ruß an den Füßen, Brandmal
 //   Klingenwelle   – Ulti mit Schwert in fünf Schichten: Kern (stehender Bogen fliegt WELLE.weite m), Bodenzeichen (Brandmal,
@@ -11,13 +11,13 @@
 //
 // Einbau (zauberbild.js): import { KLINGENBILD } …; Object.assign(Zauberbild.prototype, …, KLINGENBILD);
 // Konstruktor: this._klingenPools(szene) (nach schweifR); elementSetzen: this._klingenElement(E); bereit: this._klingenLeeren();
-// schweif().bild: this._schweifGlut(fuss, spitze, dt).
-// Öffentlich (gespiegelt, netz/spiegel.js ZAUBERBILD): rundschlag, sturmspur, klingenwelle, ultiAufladen, unbeugsam.
+// Öffentlich (gespiegelt, netz/spiegel.js ZAUBERBILD): rundschlag, sturmspur, klingenwelle, ultiAufladen, unbeugsam (rundschlag, sturmspur und
+// klingenwelle mit Option ton: false, wenn das Spiel Datei-Töne spielt). Intern: _wellenFront für formen.elementWelle (Feuer).
 // Regeln wie in gift.js: öffentliche Methoden nehmen nur Punkte, Zahlen und { folgen } und rufen keine andere öffentliche
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.41';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.42';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -39,11 +39,10 @@ export const KLINGENBILD = {
     // 6 Bänder: Klingenwelle braucht 4 (Kern, Nachbild, 2 Spiralen), Aufladen 2, die noch auslaufen, wenn die Welle startet
     this.sicheln = Array.from({ length: 6 }, () => { const S = new Schweif(szene, 'rauch', { leben: 1, farbe: E.schweif }); S.frei = true; S.seit = -1; S.nr = 0; return S; });
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
-    this._sg = { alt: null, n: 0 };
     this._klingenElement(E);
   },
   _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); } },
-  _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } this._sg.alt = null; },
+  _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
 
   // Band aus dem Pool (freies zuerst, sonst das älteste). Wer es verliert, schreibt nicht mehr hinein (nr).
   _sichel({ leben = 0.8, glut = 1, dichte = [1, 1], deck = 1, enden = 0.1 } = {}) {
@@ -60,23 +59,6 @@ export const KLINGENBILD = {
       bild(t) { if (mein()) S.probe(t, null, null, false); },
       weg() { if (mein()) { S.leeren(); S.frei = true; S.nr++; } },
     };
-  },
-
-  // Normaler Hieb: beim schnellen Schwung sprüht die Klinge etwas Glut (nur Feuer und Blitz voll), der Schweif selbst bleibt
-  _schweifGlut(fuss, spitze, dt) {
-    const E = this.element, G = this._sg;
-    if (!fuss || !spitze || dt <= 0) { G.alt = null; return; }
-    const v = G.alt ? spitze.clone().sub(G.alt).divideScalar(dt) : null;
-    G.alt = spitze.clone();
-    const fa = funkenAnteil(E);
-    if (!v || fa < 0.5) return;
-    const tempo = v.length(); if (tempo < 6) return;
-    const n = this.anzahl(G, 'n', 34 * Math.min(1.6, tempo / 12), dt);
-    for (let i = 0; i < n; i++) {
-      const p = fuss.clone().lerp(spitze, zw(0.55, 1.02));
-      this.funken.setzen({ p, v: v.clone().multiplyScalar(zw(0.12, 0.3)).add(v3(zw(-0.8, 0.8), zw(0.2, 1.6), zw(-0.8, 0.8))), leben: zw(0.25, 0.6), farbe: funkeF(E, 0.45),
-        breite: zw(0.008, E.funkenB * 0.8), schwer: 0.45, luft: 2.2 });
-    }
   },
 
   // ---------- Rundschlag (aufgeladenes Schwert) ----------
@@ -116,17 +98,73 @@ export const KLINGENBILD = {
     }, true);
   },
 
+  // ---------- Welle der Fähigkeiten (Feuer) ----------
+  // Statt Flämmchen und roter Brandflecken (Colini 09.12.: passen nicht zum Schwung) eine kleine Klingenwelle aus dem
+  // Schweif-Stoff: stehender Bogen (Spitzen am Boden, Scheitel kniehoch bis hüfthoch, Mitte voraus) läuft im Kegel nach außen,
+  // ein Nachbild folgt, am Ende frisst er sich auf. Die Spitzen schleifen Glut und Ruß über den Boden. Gleiche Front wie
+  // formen.elementWelle: 0,5 + (weite − 0,5) · t / dauer. Welt-Zeit. Aufruf aus formen.elementWelle (Feuer, ohne Feuerring).
+  // halb: halber Kegel (Math.PI = Ring: dann ein gleich hoher Saum rundum)
+  _wellenFront(m, richtung, halb, weite, st, dauer) {
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), y0 = m.y, ring = halb >= Math.PI - 0.01, N = ring ? 40 : 22, AUS = 0.35;
+    const K = this._sichel({ leben: 1, glut: 1.0, dichte: [ring ? 2.2 : 1.1, 0.9], enden: ring ? 0 : 0.06 });
+    const K2 = this._sichel({ leben: 1, glut: 0.7, dichte: [ring ? 2.6 : 1.4, 0.9], deck: 0.65, enden: ring ? 0 : 0.08 });
+    const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(d.z, 0, -d.x), H = 0.75 + 0.35 * st, BMIN = 0.6;
+    const auf = (x, z) => this._bodenY?.(x, z, y0) ?? y0;
+    // Punkt k (−1 … 1) quer über die Front bei Radius r: Bogen im Kegel; ist der Kegel schmal (Linie), gerade quer, halbe Breite BMIN
+    const pkt = (k, r) => {
+      if (ring || r * halb >= BMIN) { const a = richtung + k * (ring ? Math.PI : halb); return { p: v3(m.x + Math.sin(a) * r, 0, m.z + Math.cos(a) * r), rad: v3(Math.sin(a), 0, Math.cos(a)) }; }
+      return { p: v3(m.x + d.x * r, 0, m.z + d.z * r).addScaledVector(q, k * BMIN), rad: d.clone() };
+    };
+    const breiteBei = r => (ring ? Math.PI * r : Math.max(BMIN, r * Math.sin(Math.min(halb, 1.5))));
+    const rBei = t => (t < dauer ? 0.5 + (weite - 0.5) * t / dauer : weite + 0.8 * aus((t - dauer) / AUS));
+    const skBei = t => (t < dauer ? 0.6 + 0.4 * aus(t / 0.08) : 1 + 0.1 * glatt((t - dauer) / AUS));
+    const alterBei = t => (t < dauer ? 0.06 + 0.2 * t / dauer : 0.26 + 0.72 * glatt((t - dauer) / AUS));
+    // stehender Bogen bei Radius r: am Scheitel hoch und dick, an den Spitzen am Boden, dünn und älter (Ring: gleich hoch rundum)
+    const bogen = (B, t, r, alter, sk) => {
+      if (!B.mein()) return;
+      const L = [], W = breiteBei(r);
+      for (let i = 0; i < N; i++) {
+        const k = ring ? (i / (N - 1)) * 2 - 1 : Math.sin(-Math.PI / 2 + Math.PI * i / (N - 1)), cs = ring ? 0.6 : Math.sqrt(Math.max(0, 1 - k * k));
+        const hh = cs * H * sk, dick = (0.12 + 0.45 * Math.pow(cs, 0.8)) * sk, vor = ring ? 0 : 0.3 * cs * sk;
+        const { p, rad } = pkt(k, r), s = p.addScaledVector(rad, vor); s.y = auf(s.x, s.z) + hh;
+        const { p: pf, rad: rf } = pkt(k * Math.max(0, 1 - dick / W), r), f = pf.addScaledVector(rf, vor - 0.15); f.y = auf(f.x, f.z) + Math.max(0, hh - dick);
+        L.push({ t: t - klemm(alter + (ring ? 0 : 0.18 * Math.abs(k)), 0, 0.985), f, s });
+      }
+      B.setzen(L); B.bild(t);
+    };
+    this.lauf((e, dt) => {
+      const t = e.t, r = rBei(t), sk = skBei(t), al = alterBei(t);
+      bogen(K, t, r, al, sk);
+      if (t > 0.05) bogen(K2, t, Math.max(0.5, rBei(t - 0.05)), Math.min(0.985, al + 0.22), sk * 0.88);
+      if (dt > 0 && t < dauer) {
+        // die Spitzen schleifen über den Boden: Glut fliegt nach außen, Ruß bleibt liegen (Ring: rundum)
+        const n = this.anzahl(e, 'nf', (ring ? 60 : 40) * st * fa, dt);
+        for (let j = 0; j < n; j++) {
+          const { p, rad } = pkt(ring ? zw(-1, 1) : (zuf() < 0.5 ? -1 : 1) * zw(0.7, 1), r); p.y = auf(p.x, p.z) + zw(0.04, 0.2);
+          this.funken.setzen({ p, v: rad.multiplyScalar(zw(2, 5)).add(v3(zw(-0.6, 0.6), zw(0.5, 2), zw(-0.6, 0.6))), leben: zw(0.3, 0.7), farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.6, luft: 1.8, boden: y0 });
+        }
+        const nb = this.anzahl(e, 'nb', (ring ? 12 : 6) * st, dt);
+        for (let j = 0; j < nb; j++) {
+          const { p, rad } = pkt(ring ? zw(-1, 1) : (zuf() < 0.5 ? -1 : 1) * zw(0.6, 1), r - 0.3); p.y = auf(p.x, p.z) + 0.12;
+          this.ballen.setzen({ p, v: rad.multiplyScalar(zw(0.6, 1.4)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.7, 1.2), groesse: [0.1, zw(0.3, 0.5) * st], deck: 0.75, farbe: E.rauchT, glut: 0.08 * ga, glutAb: 3, auftrieb: 0.3, luft: 2, boden: y0 });
+        }
+      }
+      if (t > dauer + AUS) { K.weg(); K2.weg(); return false; }
+    }, true);
+  },
+
   // ---------- Sturmschritt ----------
   // folgen: Fuß des Helden, dauer: Ansturm in s, richtung: Blickwinkel des Ansturms
-  sturmspur({ folgen = null } = {}, dauer = 0.24, { richtung = 0, st = 1 } = {}) {
+  sturmspur({ folgen = null } = {}, dauer = 0.24, { richtung = 0, st = 1, ton = true } = {}) {
     if (!folgen) return;
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E);
     const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(-d.z, 0, d.x);
     const B = this._sichel({ leben: 0.4, glut: 0.8, dichte: [2.2, 1.5] });
     const start = folgen().clone();
     let alt = null, ende = false;
-    this.ton('sturm', { dauer }, start);
-    this.flecken.setzen({ p: start, radius: 0.65, dauer: 6, glut: 1.3 * ga, glutDauer: 0.8, farbe: E.fleck, wachsen: 0.12 });
+    if (ton) this.ton('sturm', { dauer }, start);   // ton: false, wenn das Spiel den Datei-Ton sturmschritt spielt
+    // Brandmal nur dunkel, ohne rote Glutsprenkel (Colini 09.12.: rote Bodenflecken zu einfach)
+    this.flecken.setzen({ p: start, radius: 0.5, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
     this.funkenRegen(start.clone().setY(start.y + 0.2), Math.round(14 * fa * st), { richtung: v3(-d.x, 0.8, -d.z).normalize(), buendel: 0.5, v0: 2, v1: 6, l1: 0.7, boden: start.y, breite: 0.02 });
     this.lauf((e, dt) => {
       const t = e.t, p = folgen();
@@ -153,7 +191,7 @@ export const KLINGENBILD = {
       }
       if (!ende && t > dauer) {
         ende = true;
-        this.flecken.setzen({ p: p.clone(), radius: 0.8, dauer: 6, glut: 1.4 * ga, glutDauer: 0.9, farbe: E.fleck, wachsen: 0.15 });
+        this.flecken.setzen({ p: p.clone(), radius: 0.6, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.12 });
         this.funkenRegen(p.clone().setY(p.y + 0.9), Math.round(26 * fa * st), { richtung: d, buendel: 0.45, v0: 2, v1: 7, l1: 0.8, boden: p.y, breite: 0.024 });
         this.rauchWolke(p, 2, { r: 0.3, v: 0.8, hoch: 0.5, g: 0.6, boden: p.y, farbe: E.rauchT });
       }

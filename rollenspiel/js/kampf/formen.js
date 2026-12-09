@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.41';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.42';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.41';
+import { zuf, zw } from './teilchen.js?v=n0.42';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -244,6 +244,8 @@ export const FORMEN = {
     if (E.art === 'blitz') this.ton('knistern', { dauer: dauer + 0.2, gain: 0.3 * st }, m);
     else this.ton('feuer', { dauer: dauer + 0.4, gain: 0.08 * st }, m);
     this.ton('druck', {}, m);
+    // Feuer ohne Feuerring: Spur und Front aus dem Schweif-Stoff (klingenbild.js) statt Flämmchen und roter Brandflecken (Colini 09.12.)
+    if (!fr && E.art !== 'blitz' && E.art !== 'gift') { this._wellenFront(m, richtung, halb, weite, st, dauer); this.wackeln(3 * st, m); return; }
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / dauer), r = 0.5 + (weite - 0.5) * u;
       if (fr) {
@@ -263,10 +265,6 @@ export const FORMEN = {
           } else if (E.art === 'gift') {
             for (let j = 0; j < 3; j++) this._gas(p.clone().setY(p.y + zw(0.1, 0.35)), { v: dir.clone().multiplyScalar(zw(1.5, 3.5)).add(v3(zw(-0.3, 0.3), zw(0.05, 0.35), zw(-0.3, 0.3))), luft: 1.6, leben: zw(1.4, 2.4), groesse: [0.2, zw(0.55, 0.85) * st], deck: 0.42, glut: 0.5, ein: 0.05, boden: p.y });
             if (k % 2 === 0) this.funkenRegen(p.clone().setY(p.y + 0.2), 4, { richtung: v3(dir.x, 1, dir.z).normalize(), buendel: 0.5, v0: 1.5, v1: 3.5, schwer: 1.3, boden: p.y, breite: 0.014 });
-          } else {
-            if (k % 2 === 0) this._flammeKurz(p, 0.22 * st, zw(0.5, 0.9) * st);
-            this.funkenRegen(p.clone().setY(p.y + 0.2), 6, { richtung: v3(dir.x, 1, dir.z).normalize(), buendel: 0.5, v0: 2, v1: 5, schwer: 0.4, boden: p.y });
-            if (k % 3 === 0) this.flecken.setzen({ p, radius: 0.7, dauer: 6, glut: 1.4, glutDauer: 1.5, farbe: E.fleck, wachsen: 0.1 });
           }
         }
       }
@@ -487,9 +485,10 @@ export const FORMEN = {
     });
   },
   // Wut-Ausbruch (Berserker Raserei): das Element bricht aus dem Körper (held = { folgen: Fuß }), nicht aus dem Boden
-  wutAusbruch(held, st = 1) {
+  // ton: false, wenn das Spiel den Ton aus einer Datei spielt (raserei)
+  wutAusbruch(held, st = 1, { ton = true } = {}) {
     const E = this.element, m = punkt(held), b = m.clone().add(v3(0, 1.1, 0));
-    this.ton('knurren', { dauer: 1.0, gain: 0.32 }, b); this.ton('druck', {}, b);
+    if (ton) { this.ton('knurren', { dauer: 1.0, gain: 0.32 }, b); this.ton('druck', {}, b); }
     this.wackeln(6 * st, b); this.pulsen(st);
     if (E.art === 'blitz') for (let i = 0; i < 6; i++) this._bogen(koerper(b), koerper(b).add(v3(zw(-0.6, 0.6), zw(0, 0.6), zw(-0.6, 0.6))), { leben: 0.16, breite: 0.35, held: true });
     else if (E.art === 'wasser') {

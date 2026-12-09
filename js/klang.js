@@ -19,12 +19,24 @@ function aufbauen() {
   return ac;
 }
 const pegel = () => Math.pow(Math.max(0, Math.min(1, laut)), 1.7) * 1.1;
+// Musikboxen (Bluetooth, USB) schlafen bei völliger Stille ein und verschlucken danach den Anfang der nächsten Töne;
+// auch der Browser legt einen stillen Ausgang schlafen. Ein unhörbar leises Rauschen (etwa −85 dB) hält beide wach.
+let wach = null;
+function wachHalten() {
+  if (!ac || wach || ac.state !== 'running') return;
+  try { wach = ac.createBufferSource(); wach.buffer = rauschen; wach.loop = true; const g = ac.createGain(); g.gain.value = 0.00006; wach.connect(g).connect(ac.destination); wach.start(); } catch { wach = null; }
+}
 function entsperren() {
   const a = aufbauen();
-  if (a && a.state === 'suspended') a.resume().catch(() => {});
+  if (a && a.state !== 'running' && a.state !== 'closed') a.resume().then(wachHalten).catch(() => {});
+  else wachHalten();
 }
 addEventListener('pointerdown', entsperren, { capture: true, passive: true });
 addEventListener('keydown', entsperren, { capture: true, passive: true });
+// Zurück ins Fenster (Alt+Tab, Tab-Wechsel): sofort wieder an, nicht erst beim nächsten Klick
+const zurueck = () => { if (ac && document.visibilityState === 'visible') entsperren(); };
+addEventListener('focus', zurueck);
+document.addEventListener('visibilitychange', zurueck);
 
 export function klangEinstellen({ toene = true, lautstaerke = 0.5 } = {}) {
   an = toene !== false; laut = Number(lautstaerke); if (!Number.isFinite(laut)) laut = 0.5;
