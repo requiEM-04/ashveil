@@ -5,7 +5,7 @@
 // - Luft-Dash: scharfer Luftzug, der rasch nach oben zieht, darunter ein dumpfer Windstoß
 // - Slide: Schleifen über den Boden (Erde dumpf und krümelig, Stein heller und rauer), solange er läuft
 // Gleicher Ausgang wie die Datei-Töne (klang.js: Regler, Aus-Schalter, Begrenzer, Raumhall).
-import { ausgang } from '../../js/klang.js?v=n0.72';
+import { ausgang } from '../../js/klang.js?v=n0.73';
 
 let RAUSCH = null;
 const rauschen = ac => {
@@ -20,7 +20,7 @@ function stoss(a, t, { typ = 'bandpass', q = 1, f0, f1 = f0, att = 0.005, rel = 
   const f = ac.createBiquadFilter(); f.type = typ; f.Q.value = q;
   f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + att + rel);
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + rel);
-  s.connect(f).connect(g).connect(a.haupt); s.start(t, Math.random() * 1.5); s.stop(t + att + rel + 0.05);
+  s.connect(f).connect(g).connect(a.gebaut); s.start(t, Math.random() * 1.5); s.stop(t + att + rel + 0.05);
 }
 
 export class Bewegungston {
@@ -38,7 +38,7 @@ export class Bewegungston {
       const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.value = 500;
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
       const g = ac.createGain(); g.gain.value = 0;
-      s.connect(f).connect(lp).connect(g).connect(a.haupt); s.start();
+      s.connect(f).connect(lp).connect(g).connect(a.gebaut); s.start();
       this.wind = { s, f, g };
     }
     if (this.wind) {
@@ -51,7 +51,7 @@ export class Bewegungston {
       const s = ac.createBufferSource(); s.buffer = rauschen(ac); s.loop = true; s.playbackRate.value = boden === 'erde' ? 0.6 : 1;
       const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = boden === 'erde' ? 0.9 : 1.4; f.frequency.value = boden === 'erde' ? 700 : 1600;
       const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(boden === 'erde' ? 0.09 : 0.06, t + 0.04);
-      s.connect(f).connect(g).connect(a.haupt); s.start();
+      s.connect(f).connect(g).connect(a.gebaut); s.start();
       this.schleif = { s, f, g, boden, krumen: 0 };
     }
     if (this.schleif) {

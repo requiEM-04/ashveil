@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.72';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.72';
-import { UMGEBUNG } from './feuer.js?v=n0.72';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.73';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.73';
+import { UMGEBUNG } from './feuer.js?v=n0.73';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

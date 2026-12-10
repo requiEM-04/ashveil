@@ -367,15 +367,23 @@ export function wind(ctx, z, t, dauer) {
   return { stopp: () => { try { q.stop(); lfo.stop(); } catch (e) { } }, g };
 }
 
-// Hauptkette: Mischung → Kompressor → Ausgang
-// Kräftig wie js/klang.js (stark), aber sauber: sanfter Kompressor, Nachverstärkung, Begrenzer statt tanh-Sättigung
-// (Rückmeldung 09.12.: alles klang „mikrowellenartig“; gemessen Verzerrung vorher etwa −20 dB, jetzt etwa −40 dB)
+// Hauptkette: Mischung → Ausgang, wie js/klang.js (stark) ab n0.73: linear, nur ein Sicherheits-Begrenzer für viele Töne auf einmal.
+// Bis n0.72 Kompressor + ×2,4 + Begrenzer: gemessen +20 dB Kleinsignal, alles gleich laut, Ausklang hochgezogen (10.12.).
+// EIN: gebaute Töne behalten ihren Abstand zu den Datei-Tönen (gemessen 10.12., Mittel aller gebauten Töne).
+const EIN = 0.9;
+// Je gebautem Ton ein Ausgleich, damit er in der linearen Kette im gleichen Abstand zu den Datei-Tönen bleibt wie vorher
+// (gemessen 10.12. im Spiel: alt − 5,6 dB wie die Treffer-Dateien; leise Töne bekamen in der alten Kette am meisten dazu)
+export const ZPEGEL = { rumpeln: 2.48, druck: 1.3, platsch: 1.64, wusch: 2.4, blitz: 1.4, fels: 1.38, woge: 2.37, blubb: 2.45, bersten: 1.26,
+  treffer: 0.8, feuer: 2.45, puff: 2.45, geroell: 2.45, knistern: 2.48, knurren: 2.45, gurgeln: 2.48, aufladen: 2.37, pochen: 2.37, grollen: 2.48,
+  brodeln: 2.48, zisch: 2.45, surren: 2.45, laden: 2.45, aufriss: 0.8, welle: 0.71, sturm: 1.4, sichel: 1.06, schnitt: 1.48, oeffnen: 1.66,
+  glimmen: 2.48, giftplatzen: 1.72 };
+const GRENZE_AUSGLEICH = Math.pow(10, -0.6 * (1.5 - 1.5 / 20) / 20);   // Chromes automatische Nachverstärkung des Begrenzers
 export function kette(ctx) {
-  const ein = ctx.createGain(); ein.gain.value = 0.9;
-  const k = ctx.createDynamicsCompressor(); k.threshold.value = -18; k.knee.value = 12; k.ratio.value = 3; k.attack.value = 0.008; k.release.value = 0.25;
-  const aus = ctx.createGain(); aus.gain.value = 2.4;
-  const grenze = ctx.createDynamicsCompressor(); grenze.threshold.value = -4; grenze.knee.value = 2; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.1;
-  const ende = ctx.createGain(); ende.gain.value = 0.9;
+  const ein = ctx.createGain(); ein.gain.value = EIN;
+  const k = ctx.createDynamicsCompressor(); k.threshold.value = 0; k.knee.value = 0; k.ratio.value = 1; k.attack.value = 0.003; k.release.value = 0.25;
+  const aus = ctx.createGain(); aus.gain.value = 1;
+  const grenze = ctx.createDynamicsCompressor(); grenze.threshold.value = -1.5; grenze.knee.value = 0; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.12;
+  const ende = ctx.createGain(); ende.gain.value = GRENZE_AUSGLEICH;
   ein.connect(k).connect(aus).connect(grenze).connect(ende).connect(ctx.destination);
   // Raumhall: kurzer, dunkler Nachhall wie auf freiem Feld zwischen Mauern (Impulsantwort selbst erzeugt)
   const hall = ctx.createConvolver(); hall.buffer = hallAntwort(ctx);
