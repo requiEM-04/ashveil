@@ -2,7 +2,7 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.57';
+import { ausgang } from '../../../js/klang.js?v=n0.58';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -14,7 +14,7 @@ const LISTE = {
   wusch: ['b1_wusch_leicht', 3, 0.6], treffer_klinge: ['b4_treffer_klinge', 3, 1], treffer_stumpf: ['b5_treffer_stumpf', 3, 1],
   treffer_puppe: ['b6_treffer_puppe', 3, 0.8], block: ['b8_block', 3, 0.9], hammer_boden: ['b9_hammer_boden', 3, 1],
   einschlag_holz: ['c8_einschlag_holz', 2, 0.7], einschlag_stein: ['c9_einschlag_stein', 2, 0.7], buch_auf: ['d1_buch_auf', 1, 0.5],
-  feuer_wurf: ['d4_feuer_wurf', 2, 0.8], feuer_flug: ['d5_feuer_flug', 1, 0.4], feuer_einschlag: ['d6_feuer_einschlag', 2, 1],
+  feuer_flug: ['d5_feuer_flug', 1, 0.4],
   // Schütze: Schuss-Töne v2 (Mischung aus altem Spiel-Schuss und echtem Knall, Pistole leiser und kürzer)
   schuss_pistole: ['schuss_pistole', 3, 0.85], schuss_muskete: ['schuss_muskete', 3, 1], schuss_ladung: ['schuss_ladung', 2, 1],
   held_getroffen: ['e1_held_getroffen', 3, 0.9], koerper_faellt: ['e2_koerper_faellt', 3, 0.85], feuer_knistern: ['j1_feuer_knistern', 1, 0.4],
@@ -27,6 +27,11 @@ const LISTE = {
   // Berserker und Schurke (09.12., gleiches Rezept, Bass in den Dateien, Zeit 0 = Auslöser)
   wuchtschlag: ['wuchtschlag', 2, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1], erdstoss: ['erdstoss', 2, 1],
   ausfall: ['ausfall', 2, 1], schattenschritt: ['schattenschritt', 2, 1], schattentanz: ['schattentanz', 2, 0.85],
+  // Axt (Berserker), Säbel (Schurke), Feuer-Zauber (10.12., Bass in den Dateien: kein bassKit, kein gebauter Ton dazu)
+  axt_wusch: ['axt_wusch', 3, 0.8], axt_treffer: ['axt_treffer', 3, 1],
+  saebel_wusch: ['saebel_wusch', 3, 0.7], saebel_treffer: ['saebel_treffer', 3, 0.9],
+  feuer_wurf: ['feuer_wurf', 3, 0.8], feuer_einschlag: ['feuer_einschlag', 3, 1], feuerball_einschlag: ['feuerball_einschlag', 2, 1],
+  feuer_kette: ['feuer_kette', 3, 0.7], glutring: ['glutring', 1, 0.9],
 };
 const PUFFER = new Map();   // name → [AudioBuffer]
 const letzte = new Map();   // name → zuletzt gespielte Variante (nie zweimal hintereinander dieselbe)

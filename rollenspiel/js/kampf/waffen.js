@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.57';
-import * as klang from '../../../js/klang.js?v=n0.57';
-import { Zeitvertrag } from './zeit.js?v=n0.57';
-import * as toene from './toene_datei.js?v=n0.57';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.57';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.57';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.57';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.57';
+import { R, festerQuader } from '../physik.js?v=n0.58';
+import * as klang from '../../../js/klang.js?v=n0.58';
+import { Zeitvertrag } from './zeit.js?v=n0.58';
+import * as toene from './toene_datei.js?v=n0.58';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.58';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.58';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.58';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.58';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -615,6 +615,9 @@ export class Waffen {
       if (this.E.art === 'feuer') toene.spiele('feuer_schweif', { pegel: rund ? 1 : 0.55 });
       return;
     }
+    // Axt und Säbel: eigene Töne (10.12., Bass in der Datei)
+    const eigen = w.name === 'hammer' ? 'axt_wusch' : this.klasse === 'schurke' && w.name === 'schwert' ? 'saebel_wusch' : null;
+    if (eigen && toene.spiele(eigen, { pegel: st > 1 ? 1.15 : 1 })) return;
     const schwer = w.name === 'hammer';
     if (!toene.spiele('wusch', { tief: schwer ? 2 : 0, pegel: schwer ? 1.1 : 1 })) klang.daneben();
     this.bassKit('schwung', st ?? (schwer ? 0.9 : 0.65));
@@ -626,6 +629,8 @@ export class Waffen {
       if (ziel?.wipp) toene.spiele('treffer_puppe', { p: ziel.rumpf, pegel: 0.45 });   // Übungspuppe: dazu leise das Holz
       return;
     }
+    const eigenT = w.name === 'hammer' ? 'axt_treffer' : this.klasse === 'schurke' && w.name === 'schwert' ? 'saebel_treffer' : null;
+    if (eigenT && toene.spiele(eigenT, { p: ziel?.rumpf, pegel: krit ? 1.15 : 1 })) { if (ziel?.wipp) toene.spiele('treffer_puppe', { p: ziel.rumpf, pegel: 0.45 }); return; }
     this.bassKit('schlag', st ?? (krit ? 1.25 : stumpf ? 1.05 : 0.85));
     if (!toene.spiele(name, { p: ziel?.rumpf })) { klang.hieb({ waffe: w.modell, krit }); return; }
     if (krit && name === 'treffer_klinge') toene.spiele('treffer_stumpf', { pegel: 0.6 });
@@ -1102,7 +1107,10 @@ export class Waffen {
     const b = this.boden(p, Math.max(rad, 3));
     this.zauberbild.einschlag(p, r, { gross, radius: rad, boden: b, brand: g.brand || 0 });
     // Bass unter dem Einschlag (Feuerball nach Ladung, Feuerkugel leicht; Spritzer ohne Fläche ohne Bass)
-    if (gross) this.bassKit('schlag', 1.1 + 0.5 * klemm(((g.groesse ?? 0.6) - 0.6) / 0.6, 0, 1));
+    // Feuer: der Einschlag aus der Datei trägt den Bass schon (10.12.)
+    const datei = this.E.art === 'feuer' && !this.blutArt && toene.hat(gross ? 'feuerball_einschlag' : 'feuer_einschlag');
+    if (datei) { /* Bass in der Datei */ }
+    else if (gross) this.bassKit('schlag', 1.1 + 0.5 * klemm(((g.groesse ?? 0.6) - 0.6) / 0.6, 0, 1));
     else if (rad > 0.3) this.bassKit('schlag', 0.7);
     this.effekte.wucht({ wackeln: gross ? 14 : 4 });
     if (g.krit) this.beiEinschlag?.(1);
