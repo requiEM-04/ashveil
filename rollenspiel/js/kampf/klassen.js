@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.52';
-import { KLASSEN } from './klassen_daten.js?v=n0.52';
-import * as toene from './toene_datei.js?v=n0.52';
-import { WELLE } from './klingenbild.js?v=n0.52';
+import { BLUT } from './formen.js?v=n0.53';
+import { KLASSEN } from './klassen_daten.js?v=n0.53';
+import * as toene from './toene_datei.js?v=n0.53';
+import { WELLE } from './klingenbild.js?v=n0.53';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -37,7 +37,18 @@ export const HALTEN_KLASSE = {
   },
 };
 // Railgun (Ulti des Schützen): Modus s, Laden bis voll s, Reichweite m, Schaden ungeladen … voll (voll tötet: Hauptmann 190)
-export const RAIL = { modus: 12, laden: 1.4, weite: 60, schaden: [120, 260] };
+export const RAIL = { modus: 12, laden: 1.4, weite: 60, schaden: [120, 260],
+  // je Element (Rückmeldung 10.12.): Schaden ungeladen … voll und was der Strahl mitbringt. Voll geladen tötet bei jedem Element
+  // jeden Gegner (Hauptmann 190), die Unterschiede liegen im ungeladenen Schuss und in der Wirkung
+  element: {
+    feuer: { schaden: [100, 220], brand: 5 },              // mittlerer Schaden, brennt 5 s nach
+    blitz: { schaden: [90, 210], ladung: 2, umkreis: 2, zap: 0.35 },   // leicht bis mittel, zwei Ladungen; zappt alle bis 2 m neben dem Strahl (Anteil zap), auch knapp daneben
+    gift: { schaden: [80, 200], stapel: 2, laenger: 4 },   // leicht bis mittel, zwei Gift-Stapel, die 4 s länger halten
+    wasser: { schaden: [110, 220], schub: 4 },             // durchnässt (langsamer, kommt über den Treffer) und 4 m zurück
+    erde: { schaden: [160, 320] },                         // hoher Sofortschaden, erschüttert (kommt über den Treffer)
+    blut: { schaden: [110, 220], blut: 3 },                // drei Blutungs-Stapel
+  },
+};
 export const LINKS = {
   hexer: {
     tippen: { titel: 'Blutnadeln', n: 4, schaden: 3, heil: 0.8, abkling: 0.5 },
@@ -831,8 +842,24 @@ export class Faehigkeiten {
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
     ww.effekte.strahl(a, b, this.farbe, 0.3 + 0.4 * l, 0.6, false); ww.effekte.strahl(a, b, '#ffffff', 0.1 + 0.08 * l, 0.45, false);
     ww.effekte.wucht?.({ wackeln: 8 + 8 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
-    const eben = V(r.x, 0, r.z).normalize(), n = RAIL.schaden[0] + (RAIL.schaden[1] - RAIL.schaden[0]) * l;
-    for (const { t } of this.linie(this.fuss(), eben, RAIL.weite, 0.6)) this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um' });
+    const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
+    const eben = V(r.x, 0, r.z).normalize(), n = S[0] + (S[1] - S[0]) * l;
+    for (const { t } of this.linie(this.fuss(), eben, RAIL.weite, 0.6)) {
+      this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um', stapel: E.stapel ?? null });
+      if (t.tot) continue;
+      this.ladeWirkung(t, eben, E);
+      for (let i = 1; i < (E.blut || 0); i++) ww.blutTreffer?.(t, 0);
+      if (E.laenger && t.gift) t.gift.seit += E.laenger;
+    }
+    // Blitz: zappt alle bis umkreis m neben dem Strahl (nicht direkt getroffen), ein Bogen vom Strahl zum Ziel, plus eine Ladung
+    if (E.umkreis) for (const { t, entlang } of this.linie(this.fuss(), eben, RAIL.weite, 0.6 + E.umkreis)) {
+      const f = this.fuss(), quer = Math.abs((t.p.x - f.x) * eben.z - (t.p.z - f.z) * eben.x);
+      if (t.tot || quer < 0.6 + (t.radius ?? 0.3)) continue;
+      const auf = a.clone().addScaledVector(r, entlang);
+      ww.effekte.strahl(auf, t.rumpf.clone(), ww.E.kante, 0.12, 0.25, true);
+      this.hieb(t, n * E.zap, { art: 'zauber', wucht: 0.5, richtung: eben.clone(), reaktion: 'leicht' });
+      if (!t.tot) ww.ladungGeben(t, 1);
+    }
     if (this.buff.railgun > 0) { this.buff.railgun = 0; this.buffEnde('railgun'); }
   }
   // Schaden und Wirkung nach Ladung l (0…1); Element-Geschoss, Umwerfen und Wirkung nur voll geladen
