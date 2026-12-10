@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.48';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.48';
-import { UMGEBUNG } from './feuer.js?v=n0.48';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.49';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.49';
+import { UMGEBUNG } from './feuer.js?v=n0.49';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -200,7 +200,7 @@ export const WASSERBILD = {
     let rJetzt = 0.02;
     const sp = saugen ? this._wasserSpirale(() => q.clone().add(v3(0, -0.75, 0)), () => q.clone(), Math.min(dauer, 60), { kurz: true }) : null;
     const sw = saugen ? this._kugelSchwaden(() => q.clone().add(v3(0, 0.06 + rJetzt, 0)), () => Math.max(0.03, rJetzt), { n: 2 }) : null;
-    if (saugen) this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.18 }, q);
+    if (saugen) this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.07 }, q);   // Laden leise im Hintergrund (Rückmeldung 09.12.)
     let ende = -1;
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());

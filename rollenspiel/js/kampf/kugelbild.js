@@ -11,8 +11,8 @@
 // Intern (nicht gespiegelt, die öffentlichen handFeuer und geschoss verzweigen hierher): _kugelHand, _kugelFlug,
 // _kugelNimm, _kugelGib, _kugelFarben, _kugelSchwaden (auch für Schwarzwasser, wasserbild.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.48';
-import { zuf, zw } from './teilchen.js?v=n0.48';
+import { rauschTextur } from './feuer.js?v=n0.49';
+import { zuf, zw } from './teilchen.js?v=n0.49';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, pow, abs, max, sqrt, dot, sin, cos, fract, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -135,8 +135,8 @@ export const KUGELBILD = {
     // Flair je Element: Wasser zwei dünne Schwaden, die um die Kugel kreisen
     const sw = art === 'wasser' ? this._kugelSchwaden(() => q, () => k.mesh.scale.x / (2 * HOF), { n: 2 }) : null;
     if (art === 'feuer') this.ton('laden', { dauer: wachsen, gain: 0.09, ruhig: true }, q);
-    else if (art === 'gift') this.ton('brodeln', { dauer: wachsen, gain: 0.22 }, q);
-    else if (art === 'wasser') this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.18 }, q);
+    else if (art === 'gift') this.ton('brodeln', { dauer: wachsen, gain: 0.08 }, q);   // Laden leise im Hintergrund (Rückmeldung 09.12.)
+    else if (art === 'wasser') this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.07 }, q);
     let ende = -1;
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());

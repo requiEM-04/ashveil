@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.48';
-import { UMGEBUNG } from './feuer.js?v=n0.48';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.49';
+import { UMGEBUNG } from './feuer.js?v=n0.49';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -171,7 +171,7 @@ export const GIFT = {
     // Licht klein und schwach: der Held soll nicht grün angemalt werden (wie beim Glutbrocken des Feuers)
     const h = { weg: false, u: 0 }, q = p.clone(), L = this.licht(E.licht, 3);
     let ende = -1;
-    if (saugen) this.ton('brodeln', { dauer: wachsen, gain: 0.22 }, q);
+    if (saugen) this.ton('brodeln', { dauer: wachsen, gain: 0.08 }, q);   // Laden leise im Hintergrund (Rückmeldung 09.12.)
     const rMax = saugen ? Math.min(0.2, radius * 0.45) : Math.min(0.09, radius * 0.6);
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());

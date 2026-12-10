@@ -4,9 +4,9 @@
 // voll (kein langsames Nachladen), das Leben nicht. Bei null Leben kippen sie um, versinken und steigen nach einer Weile an einer anderen Stelle aus der Erde.
 // Ein voll geladener Kopfschuss des Schützen (135 bis 155) wirft sie in einem Treffer um. Nur lokal (zu zweit sieht jeder seine eigenen).
 import * as T from 'drei';
-import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.48';
-import { ELEMENTE } from './elemente.js?v=n0.48';
-import * as toene from './toene_datei.js?v=n0.48';
+import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.49';
+import { ELEMENTE } from './elemente.js?v=n0.49';
+import * as toene from './toene_datei.js?v=n0.49';
 
 export const STROHMANN = {
   leben: 100, schild: 50,
