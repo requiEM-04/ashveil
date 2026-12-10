@@ -31,15 +31,10 @@ const STAND = ['clips/bewegung_clips_v2.glb', 'Idle'];
 // Jede Klasse hat ihre eigene Pose; gleiche Waffe heißt nicht gleiche Haltung.
 export const PROFIL_POSEN = {
   'krieger:schwert': { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },              // Garde, Klinge schräg vor dem Körper
-  'krieger:hammer': { clip: [NK, 'Hammer_Garde'], bild: null, voll: true },
   'berserker:hammer': { clip: [AN, 'Angriff_Berserker'], bild: 0.5, voll: true },          // Hammer auf der Schulter
-  'berserker:schwert': { clip: [NK, 'Schwert_Sprung'], bild: 1.0, voll: true },            // Klinge beidhändig hoch, sprungbereit
   'schurke:schwert': { clip: [NV, 'Schwert_Hieb3_1'], bild: 0.15, voll: true },            // geduckt, Klinge zurück (wie sein Laden)
-  'schurke:pistole': { clip: [PI, 'Pistole_Nachladen'], bild: 1.0, voll: false },          // Pistole nah am Gesicht
   'schuetze:muskete': { clip: [FK, 'Muskete_Zielen'], bild: 1.0, voll: false },            // im Anschlag
-  'schuetze:pistole': { clip: [PI, 'Pistole_Zielen'], bild: 1.0, voll: false },
   'magier:buch': { clip: [ZB, 'Zauber_Feuerball_Halten'], bild: null, voll: false },       // Hand hoch, hält den Zauber
-  'hexer:buch': { clip: [ZB, 'Zauber_Ulti_Halten'], bild: null, voll: true },              // Hand vorgestreckt, krallt
   schwert: { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },
   hammer: { clip: [NK, 'Hammer_Garde'], bild: null, voll: true },
   pistole: { clip: [PI, 'Pistole_Bereit'], bild: null, voll: false },

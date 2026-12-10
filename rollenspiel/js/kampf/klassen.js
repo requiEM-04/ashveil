@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.47';
-import { KLASSEN } from './klassen_daten.js?v=n0.47';
-import * as toene from './toene_datei.js?v=n0.47';
-import { WELLE } from './klingenbild.js?v=n0.47';
+import { BLUT } from './formen.js?v=n0.48';
+import { KLASSEN } from './klassen_daten.js?v=n0.48';
+import * as toene from './toene_datei.js?v=n0.48';
+import { WELLE } from './klingenbild.js?v=n0.48';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -45,7 +45,7 @@ export const LINKS = {
 };
 const HINWEIS_NAH = {
   schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
-  berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Hammer hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
+  berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Axt hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
   schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 135 bis 155 je Element' },
 };
 
