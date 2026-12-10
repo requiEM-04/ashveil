@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.56';
-import { KLASSEN } from './klassen_daten.js?v=n0.56';
-import * as toene from './toene_datei.js?v=n0.56';
-import { WELLE } from './klingenbild.js?v=n0.56';
+import { BLUT } from './formen.js?v=n0.57';
+import { KLASSEN } from './klassen_daten.js?v=n0.57';
+import * as toene from './toene_datei.js?v=n0.57';
+import { WELLE } from './klingenbild.js?v=n0.57';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -616,10 +616,10 @@ export class Faehigkeiten {
     }
     n.blick = this.blick(); n.tempo = 0.3; n.dauer = 0.18 + d.dauer + 0.15;
     if (h.hat('Zauber_Feuerball_Start')) { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.08, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
-    const ende = V(), getroffen = new Map(), fk0 = this.fadenkreuz(d.weite), eben0 = V(fk0.richtung.x, 0, fk0.richtung.z).normalize();
+    const ende = V(), getroffen = new Map();
     const zielEnde = () => { const a = this.hand(), fk = this.fadenkreuz(d.weite), r = fk.punkt.clone().sub(a).normalize(), wand = w.strahl(a, r, d.weite, true); return a.clone().addScaledVector(r, wand ? wand.t : d.weite); };
     ende.copy(zielEnde());
-    this.zb.warnung('linie', { m: this.fuss().addScaledVector(eben0, 0.4), richtung: Math.atan2(eben0.x, eben0.z), breite: 1.2, laenge: Math.min(d.weite, ende.distanceTo(this.hand())), vor: 0.18, wirkt: 0.2 });
+    // ohne Kasten am Boden (Rückmeldung 09.12.): der Strahl selbst zeigt, wohin er geht
     this.warte(n, 0.18, () => { this.zb.elementStrahl(this.handF(), { folgen: () => ende.clone() }, d.dauer, 1.0, { held: true }); });
     // Schwarzwasser: der Strahl schiebt jeden auf der Linie mit schub m/s vom Helden weg (nass macht jeder Treffer)
     const schub = w.E.art === 'wasser' ? w.E.zauber.r?.schub ?? 0 : 0;
