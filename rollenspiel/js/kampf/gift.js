@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.62';
-import { UMGEBUNG } from './feuer.js?v=n0.62';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.63';
+import { UMGEBUNG } from './feuer.js?v=n0.63';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -222,7 +222,8 @@ export const GIFT = {
     if (amBoden) { this.flecken.setzen({ p: b, radius: 3.0 * s, dauer: 14, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round(18 * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
     this.blitzLicht(b.clone().add(v3(0, 1, 0)), E.lichtHell, 60, 2.5, 12);
     this.nachbild?.stoss(0.2); this.wackeln(5, b);
-    if (!this.datei('gift_einschlag', { p: b })) { this.ton('blubb', { gain: 0.5 }, b); this.ton('puff', { gain: 0.55 }, b); this.ton('druck', {}, b); this.ton('wusch', { schwer: 0.9, dauer: 1.2 }, b); }
+    // Rückmeldung 10.12.: die Explosion passt zum Laden (brodeln): gebauter Ton statt Datei, Druck darunter
+    this.ton('giftplatzen', { gain: 0.55 }, b); this.ton('druck', {}, b);
   },
   // Treffer am Körper (Nahkampf, Schuss): Gasstoß und Tropfen in Schlagrichtung, schwaches Licht
   _giftTreffer(p, r, st) {

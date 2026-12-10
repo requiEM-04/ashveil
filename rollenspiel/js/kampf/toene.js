@@ -253,6 +253,41 @@ export const ZKLANG = {
     rausch(ctx, z, t, { s, typ: 'bandpass', q: 0.9, f0: 2200, f1: 4800, att: d * 0.8, rel: 0.2, gain: g * 0.35, pan: o.pan });
     rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.7, f0: 140, f1: 320, att: d * 0.7, rel: 0.3, gain: g * 0.6, rate: 0.5 });
   },
+  // Rückmeldung 10.12.: Feuer und Blitz laden wie das Gift (viele kleine Ereignisse, die dichter werden, kein stehender Ton wie die Ulti)
+  glimmen(ctx, z, t, s, o = {}) { // Feuer lädt: Glut knackt immer dichter, Flammen schlagen dumpf auf, Rauschen schwillt an
+    const d = o.dauer ?? 1.2, g = o.gain ?? 0.2, n = Math.round(d * 18);
+    for (let i = 0; i < n; i++) {
+      const h = Math.sin(i * 63.1 + (o.saat ?? 4) * 5.3) * 43758.5, r = h - Math.floor(h), u = Math.pow(i / n, 0.75), tt = t + u * d / s;
+      rausch(ctx, z, tt, { s, typ: 'bandpass', q: 3, f0: 1600 + 2600 * r, att: 0.001, rel: 0.018 + 0.012 * r, gain: g * (0.35 + 0.5 * u) * (0.6 + 0.4 * r), pan: (r - 0.5) * 0.7 });
+      if (i % 3 === 0) rausch(ctx, z, tt, { s, typ: 'lowpass', q: 1.2, f0: 420 + 200 * r, f1: 160, att: 0.006, rel: 0.07, gain: g * (0.3 + 0.5 * u), pan: (r - 0.5) * 0.4 });
+    }
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.6, f0: 260, f1: 700, att: d * 0.8, rel: 0.2, gain: g * 0.7, rate: 0.55, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 0.8, f0: 1800, f1: 3600, att: d * 0.85, rel: 0.15, gain: g * 0.22, pan: o.pan });
+  },
+  surren(ctx, z, t, s, o = {}) { // Blitz lädt: statisches Knistern immer dichter, kleine Funken springen über, die Luft lädt sich auf
+    const d = o.dauer ?? 1.2, g = o.gain ?? 0.2, n = Math.round(d * 26);
+    for (let i = 0; i < n; i++) {
+      const h = Math.sin(i * 47.9 + (o.saat ?? 8) * 9.1) * 43758.5, r = h - Math.floor(h), u = Math.pow(i / n, 0.7), tt = t + u * d / s;
+      rausch(ctx, z, tt, { s, typ: 'highpass', q: 0.7, f0: 3000 + 3500 * r, att: 0.0005, rel: 0.006 + 0.008 * r, gain: g * (0.4 + 0.6 * u) * (0.5 + 0.5 * r), pan: (r - 0.5) * 0.8 });
+      if (i % 4 === 0) rausch(ctx, z, tt, { s, typ: 'bandpass', q: 5, f0: 900 + 700 * r, f1: 2400, att: 0.001, rel: 0.03, gain: g * 0.35 * (0.4 + 0.6 * u), verzerr: true, pan: (r - 0.5) * 0.5 });
+    }
+    rausch(ctx, z, t, { s, typ: 'bandpass', q: 1.2, f0: 1200, f1: 3800, att: d * 0.85, rel: 0.1, gain: g * 0.3, rate: 1.3, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.8, f0: 120, f1: 260, att: d * 0.8, rel: 0.2, gain: g * 0.5, rate: 0.5, pan: o.pan });
+  },
+  // Gasbombe platzt, passend zum Gift-Laden (brodeln rückwärts): großer nasser Schmatz mit Druck, Blasen platzen immer
+  // seltener nach, das Zischen legt sich
+  giftplatzen(ctx, z, t, s, o = {}) {
+    const g = o.gain ?? 0.5, d = o.dauer ?? 1.1, n = Math.round(d * 18);
+    ton(ctx, z, t, { s, f0: 70, f1: 210, fz: 0.07, att: 0.004, rel: 0.22, gain: g * 0.9, tief: 500, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 1.6, f0: 1600, f1: 220, att: 0.004, rel: 0.4, gain: g * 0.9, pan: o.pan });
+    rausch(ctx, z, t, { s, typ: 'lowpass', q: 0.7, f0: 160, f1: 70, att: 0.01, rel: 0.6, gain: g * 0.8, rate: 0.5, pan: o.pan });
+    for (let i = 0; i < n; i++) {
+      const h = Math.sin(i * 57.3 + (o.saat ?? 3) * 7.7) * 43758.5, r = h - Math.floor(h), u = Math.pow(i / n, 1.6), tt = t + 0.05 / s + u * d / s, f = 110 + 160 * r;
+      ton(ctx, z, tt, { s, f0: f, f1: f * 1.5, fz: 0.03, att: 0.004, rel: 0.035, gain: g * 0.45 * (1 - u) * (0.6 + 0.4 * r), pan: (r - 0.5) * 0.7 });
+      rausch(ctx, z, tt + 0.015 / s, { s, typ: 'bandpass', q: 2.5, f0: 900 + 900 * r, att: 0.002, rel: 0.035, gain: g * 0.3 * (1 - 0.7 * u), pan: (r - 0.5) * 0.7 });
+    }
+    rausch(ctx, z, t + 0.03 / s, { s, typ: 'bandpass', q: 0.9, f0: 4800, f1: 2200, att: 0.03, rel: d, gain: g * 0.35, pan: o.pan });
+  },
   bersten(ctx, z, t, s, o = {}) { // Fels bricht, Boden reißt: trockener Riss, zweiter Riss, Knirschen, Brocken fallen
     const g = o.gain ?? 0.45, sa = o.saat ?? 5;
     rausch(ctx, z, t, { s, typ: 'highpass', q: 0.8, f0: 2400, f1: 900, att: 0.001, rel: 0.06, gain: g, verzerr: true, pan: o.pan });
