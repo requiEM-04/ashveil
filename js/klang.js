@@ -1,7 +1,7 @@
 // Effekt-Töne: Hiebe, Schüsse, Einschläge, Stürze, Würfel. Alles wird im Browser erzeugt (Rauschen und Schwingungen),
 // es gibt keine Tondateien und keine Musik. Lautstärke und Aus-Schalter: Einstellungen › Klang.
 // Der Browser gibt Töne erst nach dem ersten Klick oder Tastendruck frei; bis dahin bleibt es still.
-let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null, hallG = null;
+let ac = null, haupt = null, gebaut = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null, hallG = null;
 
 function aufbauen() {
   if (ac) return ac;
@@ -13,6 +13,10 @@ function aufbauen() {
   // Boxen laut ankommt. Früher weiches tanh-Sättigen: klang verzerrt („mikrowellenartig“, Rückmeldung 09.12.), jetzt sauber.
   komp = ac.createDynamicsCompressor(); nach = ac.createGain(); grenze = ac.createDynamicsCompressor(); ende = ac.createGain();
   haupt = ac.createGain(); haupt.gain.value = pegel();
+  // Gebaute Bewegungs-Töne (rollenspiel/js/bewegungston.js) laufen über einen eigenen Regler in den Haupt-Regler: ihre Pegel
+  // stammen aus der alten Kette (+20,6 dB Kleinsignal) und werden in der linearen Kette um GEBAUT_G angehoben, damit sie zu den
+  // Schritt- und Landungs-Dateien im gleichen Abstand bleiben wie vorher (gemessen 10.12.: +15 dB)
+  gebaut = ac.createGain(); gebaut.connect(haupt);
   haupt.connect(komp); komp.connect(nach); grenze.connect(ende); ende.connect(ac.destination);
   // Raumhall (nur kräftig, neues Spiel; Rückmeldung 10.12.: Töne sollen ausklingen, nicht abbrechen): kurzer, dunkler
   // Nachhall wie bei den gebauten Tönen (rollenspiel/js/kampf/toene.js), selbst erzeugt, parallel zum trockenen Ton
@@ -31,7 +35,14 @@ function aufbauen() {
   rauschen = b;
   return ac;
 }
-const pegel = () => stark ? Math.pow(Math.max(0, Math.min(1, laut)), 1.5) * 3.2 : Math.pow(Math.max(0, Math.min(1, laut)), 1.7) * 1.1;
+// Kräftig (neues Spiel): bei 80 % spielt jede Datei genau so laut wie in der Hörprobe (× Pegel aus der LISTE), bei 100 % +3 dB.
+// Bis n0.72 stand hier × 3,2 mit Kompressor und Nachverstärkung: Messung 10.12. im Spiel +20,6 dB Kleinsignal, alles klebte am
+// Begrenzer (Ulti und Hieb fast gleich laut, Ausklang und Hall +17 dB, Übersteuern, Bass-Klirr), deshalb jetzt linear.
+const STARK_G = 1 / Math.pow(0.8, 1.5);
+// Chromes Begrenzer hebt alles um (1/Vollausschlag-Verstärkung)^0,6 an; −1,5 dB, 20:1 → +0,86 dB, hier wieder abgezogen
+const GEBAUT_G = Math.pow(10, 15 / 20);
+const GRENZE_AUSGLEICH = Math.pow(10, -0.6 * (1.5 - 1.5 / 20) / 20);
+const pegel = () => stark ? Math.pow(Math.max(0, Math.min(1, laut)), 1.5) * STARK_G : Math.pow(Math.max(0, Math.min(1, laut)), 1.7) * 1.1;
 // Weiche Sättigung (tanh), Spitze knapp unter voll
 export function weichKurve(h = 1.5, n = 2048) {
   const k = new Float32Array(n), t = Math.tanh(h);
@@ -40,14 +51,17 @@ export function weichKurve(h = 1.5, n = 2048) {
 }
 function kette() {
   if (!komp) return;
-  const [th, kn, ra, at, re] = stark ? [-18, 12, 3, 0.008, 0.25] : [-16, 10, 6, 0.002, 0.2];
+  // kräftig: Kompressor neutral (Verhältnis 1, keine Nachverstärkung), nur der Sicherheits-Begrenzer greift, wenn viele laute Töne
+  // zusammenkommen. ende hebt Chromes automatische Nachverstärkung des Begrenzers wieder auf (Kleinsignal genau 1).
+  const [th, kn, ra, at, re] = stark ? [0, 0, 1, 0.003, 0.25] : [-16, 10, 6, 0.002, 0.2];
   komp.threshold.value = th; komp.knee.value = kn; komp.ratio.value = ra; komp.attack.value = at; komp.release.value = re;
-  nach.gain.value = stark ? 2.4 : 1;
+  nach.gain.value = 1;
   // Begrenzer nur im kräftigen Modus, das alte Spiel geht wie vorher direkt hinaus
-  grenze.threshold.value = -4; grenze.knee.value = 2; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.1;
+  grenze.threshold.value = -1.5; grenze.knee.value = 0; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.12;
   nach.disconnect(); nach.connect(stark ? grenze : ende);
-  ende.gain.value = stark ? 0.9 : 1;
+  ende.gain.value = stark ? GRENZE_AUSGLEICH : 1;
   if (hallG) hallG.gain.value = stark ? 0.14 : 0;
+  if (gebaut) gebaut.gain.value = stark ? GEBAUT_G : 1;
 }
 // Musikboxen (Bluetooth, USB) schlafen bei völliger Stille ein und verschlucken danach den Anfang der nächsten Töne;
 // auch der Browser legt einen stillen Ausgang schlafen. Ein unhörbar leises Rauschen (etwa −85 dB) hält beide wach.
@@ -83,7 +97,7 @@ const zuf = (a, b) => a + Math.random() * (b - a);
 // Ausgang für Ton-Dateien (rollenspiel/js/kampf/toene_datei.js): gleicher Regler, Aus-Schalter und Begrenzer wie die Synth-Töne
 export function ausgang() {
   const a = aufbauen(); if (!a) return null;
-  return { ac: a, haupt, hoerbar: !!bereit() };
+  return { ac: a, haupt, gebaut, hoerbar: !!bereit() };
 }
 
 // ---------- Bausteine ----------
