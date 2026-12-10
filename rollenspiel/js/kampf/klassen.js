@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.71';
-import { KLASSEN } from './klassen_daten.js?v=n0.71';
-import * as toene from './toene_datei.js?v=n0.71';
-import { WELLE } from './klingenbild.js?v=n0.71';
+import { BLUT } from './formen.js?v=n0.72';
+import { KLASSEN } from './klassen_daten.js?v=n0.72';
+import * as toene from './toene_datei.js?v=n0.72';
+import { WELLE } from './klingenbild.js?v=n0.72';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -310,7 +310,8 @@ export class Faehigkeiten {
   // warn: Vorwarnung (Linie des Weges, Kegel am Ende) zeigen; vor: Ausholpause bis zum Ansturm
   // spur: Rauchband entlang des Weges (sturmspur, Stärke spurSt); stich: schmales Band und Druckring (stichspur, Ausfall)
   // datei: Name eines Tons aus Datei (ansturm, ausfall), der beim Losrennen statt Wusch, Sturm-Ton und Bass spielt
-  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, stich = false, spurSt = 1, datei = null } = {}) {
+  // anim: eigener Clip über den ganzen Ansturm ({ name, tempo, ein }), sonst Hieb langsam vorher und schnell am Ende
+  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, stich = false, spurSt = 1, datei = null, anim = null } = {}) {
     const w = this.w, s = w.steuerung, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
     const frei = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.3) - 0.4));
     const VOR = vor;
@@ -318,7 +319,7 @@ export class Faehigkeiten {
     // Vorwarnung: Linie des Ansturms (und Kegel am Ende)
     if (warn) this.zb.warnung('linie', { m: p.clone().addScaledVector(dir, 0.2), richtung: blick, breite: 1.1, laenge: frei + 0.4, vor: VOR, wirkt: d.dauer + 0.1 });
     if (kegel && warn) this.zb.warnung('kegel', { m: this.aufBoden(p.clone().addScaledVector(dir, frei)), richtung: blick, halb: kegel.halb, r: kegel.r, vor: VOR + d.dauer - 0.02, wirkt: 0.35 });
-    this.clip('hieb', { tempo: 0.6 });
+    if (anim) w.held.spiele(anim.name, { tempo: anim.tempo, ein: anim.ein, aus: 0.2, voll: true }); else this.clip('hieb', { tempo: 0.6 });
     this.warte(n, VOR, () => {
       s.dashStart(dir, frei, d.dauer);
       // Ton aus Datei: eigener (ansturm, ausfall) oder beim Sturmschritt sturmschritt (Antritt, Zug, Aufsetzen, Bass); sonst gebaute Töne
@@ -338,7 +339,7 @@ export class Faehigkeiten {
       for (const { t, entlang } of this.linie(p, dir, frei, 1.1)) w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); });
       w.spaeter(d.dauer, () => {
         const ende = this.fuss();
-        this.clip('hieb', { tempo: 1.4 });
+        if (!anim) this.clip('hieb', { tempo: 1.4 });
         if (kegel) {
           const b = this.aufBoden(ende.clone().addScaledVector(dir, 0.3));
           this.zb.bodenSchlag(b, { st: 1.2, r: 1.6, licht: 0 });
@@ -939,16 +940,22 @@ export class Faehigkeiten {
       return zeit < dauer;
     });
   }
-  // Schurke mit Schwert: gehalten geduckt laden (Schwert_Hieb3_1 Bild 4,5: tief, Klinge zurück), loslassen = Ausfall (Ansturm mit Stich)
+  // Schurke mit Schwert: gehalten geduckt laden, loslassen = Ausfall (Ansturm mit Stich).
+  // Mit aufladen_v2.glb: Schurke_Laden (30 Bilder = 1 s bis voll), dann Schurke_Laden_Voll als Schleife (Bild auf Bild, ohne Überblendung);
+  // ohne die Datei wie bisher Schwert_Hieb3_1 Bild 4,5 (tief, Klinge zurück)
   ladenDef(w) {
     if (this.w.klasse !== 'schurke' || w.name !== 'schwert') return null;
-    const A = HALTEN_KLASSE.ausfall;
-    return this._ausfallDef ??= { clip: 'Schwert_Hieb3_1', halt: 0.15, spitze: 0.88, ein: 0.1, laden: A.laden, gross: l => 1 + 0.25 * l, los: l => this.ausfall(this.w.waffe, l) };
+    const A = HALTEN_KLASSE.ausfall, los = l => this.ausfall(this.w.waffe, l), gross = l => 1 + 0.25 * l;
+    if (this.w.held.hat('Schurke_Laden')) return this._ausfallNeu ??= { clip: 'Schurke_Laden', von: 0, halt: null, ladeTempo: 1, voll: 'Schurke_Laden_Voll', spitze: 0.88, ein: 0.1, laden: A.laden, gross, los };
+    return this._ausfallDef ??= { clip: 'Schwert_Hieb3_1', halt: 0.15, spitze: 0.88, ein: 0.1, laden: A.laden, gross, los };
   }
+  // Mit Schurke_Ausfall: Stich aus der Ladehaltung im Tempo von Schurke_K1; der Ansturm läuft von Bild 8 bis zum Stich (Bild 16),
+  // so trifft er, wenn die Klinge vorn ist. Aus der vollen Schleife (schließt an Bild 0 an) fast ohne Überblendung
   ausfall(w, l) {
-    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 };
+    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 }, T = 1.55;
+    const anim = this.w.held.hat('Schurke_Ausfall') ? { name: 'Schurke_Ausfall', tempo: T, ein: l >= 1 ? 0.04 : 0.1 } : null;
     this.nun = n;
-    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall' });
+    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: anim ? 8 / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim });
   }
   // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
   // Glut und Größe nach Ladung). Loslassen: Hammer von oben, eine Linie aus dem Element bricht nach vorn (taumeln, nicht umwerfen).

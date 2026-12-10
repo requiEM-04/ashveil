@@ -5,8 +5,8 @@
 // Kollision. Lädt der Bausatz nicht, zeichnen einfache eigene Formen an denselben Plätzen.
 // Zufällige Wiederkehr-Punkte: spawns (Lichtungen ohne Baum in der Nähe, Blick zur Mitte).
 import * as T from 'drei';
-import { festesNetz, festeSaeule, R } from './physik.js?v=n0.71';
-import { Wald } from './wald.js?v=n0.71';
+import { festesNetz, festeSaeule, R } from './physik.js?v=n0.72';
+import { Wald } from './wald.js?v=n0.72';
 
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Abgang zur Krypta, Übungsplatz und Kampfplatz';

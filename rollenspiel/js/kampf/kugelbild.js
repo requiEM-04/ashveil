@@ -11,8 +11,8 @@
 // Intern (nicht gespiegelt, die öffentlichen handFeuer und geschoss verzweigen hierher): _kugelHand, _kugelFlug,
 // _kugelNimm, _kugelGib, _kugelFarben, _kugelSchwaden (auch für Schwarzwasser, wasserbild.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.71';
-import { zuf, zw } from './teilchen.js?v=n0.71';
+import { rauschTextur } from './feuer.js?v=n0.72';
+import { zuf, zw } from './teilchen.js?v=n0.72';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, pow, abs, max, sqrt, dot, sin, cos, fract, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

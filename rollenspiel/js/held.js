@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.71';
-import { FussIK } from './fuss_ik.js?v=n0.71';
+import { W } from './werte.js?v=n0.72';
+import { FussIK } from './fuss_ik.js?v=n0.72';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -21,8 +21,8 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v3 (09.12.: Bereit, Zielen, Schuss, Nachladen ohne Durchstechen) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb'];
-// Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, Aufladen kommt später)
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb', 'clips/aufladen_v2.glb'];
+// Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)
 const NUR = { 'clips/nahkampf_kombo.glb': /^(Schurke|Krieger)_K/ };
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
@@ -350,18 +350,20 @@ export class Held {
   }
 
   // Einzelne Bewegung: von/bis in Sekunden des Clips, tempo; voll = im Stand auch die Beine, halten = am Ende stehen bleiben
-  spiele(name, { von = 0, bis = null, tempo = 1, ein = 0.07, aus = 0.18, voll = true, halten = false } = {}) {
+  spiele(name, { von = 0, bis = null, tempo = 1, ein = 0.07, aus = 0.18, voll = true, halten = false, schleife = false } = {}) {
     const o = this.aktion(name, 'oben'), u = this.aktion(name, 'unten');
     if (!o) return 0;
     const ende = bis ?? this.dauer(name);
     const alt = this.einmal?.name === name ? this.einmal : this.einAus.find(e => e.name === name);
     if (this.einmal && this.einmal !== alt) this.einAus.push(this.einmal);
     this.einAus = this.einAus.filter(e => e.name !== name);
-    this.einmal = { name, o, u, von, ende, tempo, ein, aus, voll, halten, t: 0, w: alt ? alt.w : 0 };
+    this.einmal = { name, o, u, von, ende, tempo, ein, aus, voll, halten, schleife, t: 0, w: alt ? alt.w : 0 };
     return (ende - von) / tempo;
   }
   // Zeit im Clip der laufenden Bewegung (oder null)
-  clipZeit(name) { const e = this.einmal; return e && e.name === name ? Math.min(e.ende, e.von + e.t * e.tempo) : null; }
+  clipZeit(name) { const e = this.einmal; return e && e.name === name ? this.einmalZeit(e) : null; }
+  // schleife: läuft von..ende immer wieder (z. B. Laden_Voll), sonst bleibt die Zeit am Ende stehen
+  einmalZeit(e) { const lauf = e.t * e.tempo, d = e.ende - e.von; return e.schleife && d > 0 ? e.von + lauf % d : Math.min(e.ende, e.von + lauf); }
   laeuft(name) { return !!this.einmal && (!name || this.einmal.name === name) && !this.einmal.fertig; }
   // Die gehaltene Bewegung weiterspielen lassen (z. B. nach dem Aufladen): neues Ende und Tempo
   weiter({ bis = null, tempo = 1, halten = false } = {}) {
@@ -551,9 +553,9 @@ export class Held {
     if (e) {
       e.t += dt;
       const ct = e.von + e.t * e.tempo;
-      const zeit = Math.min(ct, e.ende);
+      const zeit = this.einmalZeit(e);
       e.o.time = zeit; if (e.u) e.u.time = zeit;
-      if (ct >= e.ende && !e.halten) { e.fertig = true; e.w -= dt / e.aus; if (e.w <= 0) { e.w = 0; this.einAus.push(e); this.einmal = null; } }
+      if (ct >= e.ende && !e.halten && !e.schleife) { e.fertig = true; e.w -= dt / e.aus; if (e.w <= 0) { e.w = 0; this.einAus.push(e); this.einmal = null; } }
       else e.w = Math.min(1, e.w + dt / e.ein);
     }
     for (const x of this.einAus) x.w -= dt / 0.12;

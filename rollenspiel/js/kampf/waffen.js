@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.71';
-import * as klang from '../../../js/klang.js?v=n0.71';
-import { Zeitvertrag } from './zeit.js?v=n0.71';
-import * as toene from './toene_datei.js?v=n0.71';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.71';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.71';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.71';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.71';
+import { R, festerQuader } from '../physik.js?v=n0.72';
+import * as klang from '../../../js/klang.js?v=n0.72';
+import { Zeitvertrag } from './zeit.js?v=n0.72';
+import * as toene from './toene_datei.js?v=n0.72';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.72';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.72';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.72';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.72';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -96,6 +96,12 @@ const LADEN = {
     schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
 };
+// Krieger mit den Clips aus aufladen_v2.glb: Krieger_Laden holt über die ganze Ladezeit aus (54 Bilder = 1,8 s = LADEN_NAH),
+// danach Krieger_Laden_Voll als Schleife; Loslassen = Krieger_Rundschlag (Schritt 0,3 m aus dem Clip, Kontakt etwa Bild 10).
+// Die Clips schließen Bild auf Bild aneinander (Laden Ende = Voll Bild 0 = Rundschlag Bild 0), deshalb ohne Überblendung.
+// frei: ab hier ist der Schlag vorbei (der Rest des Clips führt zurück in die Garde, Laufen geht schon)
+LADEN.schwert.neu = { ...LADEN.schwert, clip: 'Krieger_Laden', von: 0, halt: null, ladeTempo: 1, ein: 0.12, voll: 'Krieger_Laden_Voll', tempo: 1.1,
+  schlag: { clip: 'Krieger_Rundschlag', von: 0, kontakt: 10 / 30, bis: null, direkt: true, frei: 26 / 30 } };
 
 // Anteil des Ausschwungs (_Ende), der läuft, bevor ein gepufferter Klick den nächsten Hieb startet
 const AUS_FENSTER = 0.5;
@@ -447,7 +453,8 @@ export class Waffen {
     }
     // Gehalten: ausholen und laden. Klassen mit eigener Haltung (Schurke: geduckt, loslassen = Ausfall) geben ihr Blatt aus klassen.js ladenDef;
     // der Berserker lädt den Hammer wie alle, loslassen = Wuchtschlag (klassen.js wuchtArt)
-    const ladeDef = this.fk.ladenDef?.(w) || LADEN[w.name];
+    let ladeDef = this.fk.ladenDef?.(w) || LADEN[w.name];
+    if (ladeDef?.neu && this.held.hat(ladeDef.neu.clip)) ladeDef = ladeDef.neu;
     if (this.druck != null && links && this.druck >= HALTEN && ladeDef) {
       this.ausholen(ladeDef, HALTEN);
       this.druck = null;
@@ -534,7 +541,7 @@ export class Waffen {
 
   // Ausholen bis zum Haltebild; vorher: wie lange schon gedrückt (zählt zum Aufladen)
   ausholen(def, vorher) {
-    this.held.spiele(def.clip, { von: def.von ?? 0, bis: def.halt, tempo: def.von != null ? 0.5 : 1.1, halten: true, ein: def.ein ?? 0.08 });
+    this.held.spiele(def.clip, { von: def.von ?? 0, bis: def.halt, tempo: def.ladeTempo ?? (def.von != null ? 0.5 : 1.1), halten: true, ein: def.ein ?? 0.08 });
     this.ladung = 0; this.gross = null;
     this.angriff = { laden: true, def, clip: def.clip, t: vorher, glut: null, kontakte: [], lauf: 0.55, wz: null, gross: true };
   }
@@ -542,6 +549,11 @@ export class Waffen {
   aufladen(dt, w, an, links) {
     const h = this.held, def = an.def;
     an.t += dt;
+    // Ausholen zu Ende: weiter mit der Schleife der vollen Ladung (beginnt im letzten Bild des Ausholens, daher ohne Überblendung)
+    if (def.voll && !an.schleife) {
+      const ct = h.clipZeit(def.clip);
+      if (ct != null && ct >= h.dauer(def.clip) - 1e-4) { h.spiele(def.voll, { schleife: true, halten: true, ein: 1e-3 }); an.schleife = true; an.clip = def.voll; }
+    }
     const kopf = h.waffen[w.name]?.obj.localToWorld(V(0, 0, def.spitze));
     if (an.t > HALTEN) {
       // Aufladen hört man am Grollen der Ulti (der Ton ist gewünscht), statt am Balken (der ist beim Nahkampf weg);
@@ -573,13 +585,15 @@ export class Waffen {
     const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
     const kontakt = S ? S.kontakt : def.kontakt;
     // Clip läuft ab der jetzigen Stelle weiter (Schwert: Rundschlag, Hammer: Hieb3); mit schlag: anderer Clip ab schlag.von
-    const rest = S ? h.spiele(S.clip, { von: S.von, bis: S.bis, tempo, ein: 0.12, aus: 0.25 }) : h.weiter({ bis: def.bis, tempo });
-    if (S) { an.clip = S.clip; an.wz = null; }
+    // Aus der Schleife der vollen Ladung (schließt an Bild 0 des Schlags an) nur ein Hauch Überblendung, aus halbem Ausholen mehr
+    const ein = S?.direkt ? (an.schleife ? 0.04 : 0.1) : 0.12;
+    const rest = S ? h.spiele(S.clip, { von: S.von, bis: S.bis, tempo, ein, aus: 0.25 }) : h.weiter({ bis: def.bis, tempo });
+    if (S) { an.clip = S.clip; an.wz = null; an.direkt = !!S.direkt; }
     // Berserker mit Hammer: Wuchtschlag (Linie aus dem Element, klassen.js), Vorwarnung bis zum Aufschlag
     const linie = !!this.fk.wuchtArt?.(w);
     if (linie) this.fk.wuchtLos(l, Math.max(0, kontakt - jetzt) / tempo);
     an.kontakte = [{ t: kontakt, schaden: def.schaden(l), wucht: def.wucht(l), krit: l >= 1, flaeche: luft ? 0 : def.flaeche(l), rund: !luft && !!def.rund, linie, ladung: l }];
-    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = rest + 0.05; an.t = 0; an.lauf = luft ? 0.8 : S ? 0 : 0.3;
+    an.reichweite = def.reichweite; an.bogen = def.bogen; an.ende = (S?.frei != null ? Math.min(rest, (S.frei - S.von) / tempo) : rest) + 0.05; an.t = 0; an.lauf = luft ? 0.8 : S ? 0 : 0.3;
     an.folge = null;
     an.wusch = Math.max(jetzt, kontakt - 0.11 * tempo);
     this.ladung = 0;
