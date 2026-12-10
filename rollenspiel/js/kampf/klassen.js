@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.62';
-import { KLASSEN } from './klassen_daten.js?v=n0.62';
-import * as toene from './toene_datei.js?v=n0.62';
-import { WELLE } from './klingenbild.js?v=n0.62';
+import { BLUT } from './formen.js?v=n0.63';
+import { KLASSEN } from './klassen_daten.js?v=n0.63';
+import * as toene from './toene_datei.js?v=n0.63';
+import { WELLE } from './klingenbild.js?v=n0.63';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -155,7 +155,7 @@ export class Faehigkeiten {
     }
     if (this.zonen.some(z => z.art === 'leitung' && Math.hypot(ziel.p.x - z.p.x, ziel.p.z - z.p.z) < z.r)) m *= FAEHIG.feuerleitung.mal;
     if (art !== 'dot' && this.naechster && (!this.naechster.art || this.naechster.art === art)) { m *= this.naechster.mal; krit = krit || this.naechster.krit; this.naechster = null; }
-    if (this.verborgen && art !== 'dot') { m *= 2; krit = true; this.buff.verborgen = 0; this.verbergenEnde(); }
+    if (this.verborgen && art !== 'dot') { m *= 2; krit = true; this.buff.verborgen = 0; this.zb.hinterhalt((ziel.rumpf ?? ziel.p).clone(), this.vorne()); this.verbergenEnde(); }   // erster Treffer doppelt, auch im Bild
     return { m, krit };
   }
   // nach einem Treffer: Raserei heilt
@@ -519,7 +519,7 @@ export class Faehigkeiten {
   unsichtbar(dauer) { const h = this.w.held.huelle; h.visible = false; this.sichtbarAb = Math.max(this.sichtbarAb || 0, dauer); }
   verbergen(n, d) {
     this.buff.verborgen = d.dauer; n.dauer = 0.15;
-    this.zb.elementPrall(this.brust(), V(0, -1, 0), 1.3);
+    this.zb.verschwinden(this.fuss());   // zerfließt in Schatten (klingenbild.js)
     this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
     this.zb.geist(this.brustF(), d.dauer);
     this.unsichtbar(d.dauer);
@@ -528,7 +528,7 @@ export class Faehigkeiten {
   verbergenEnde() {
     document.body.classList.remove('verborgen');
     this.sichtbarAb = 0; this.w.held.huelle.visible = true;
-    this.zb.elementPrall(this.brust(), this.vorne().negate(), 1.0);
+    this.zb.auftauchen(this.fuss(), this.vorne());   // Ausbruch beim Wiederauftauchen (klingenbild.js)
   }
   // Schütze Q: Ziellinie, dann ein Schuss durch die ganze Linie (22 m), trifft jeden darauf
   gezielt(n, d) {
