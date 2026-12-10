@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.68';
-import { UMGEBUNG } from './feuer.js?v=n0.68';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.71';
+import { UMGEBUNG } from './feuer.js?v=n0.71';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -130,13 +130,13 @@ export const GIFT = {
     return W;
   },
   // Spritzer am Treffpunkt p (d = Flugrichtung): Tropfen spritzen, Dunst, kleine Lache am Boden darunter
-  _spritzer(p, d, st = 1, boden = null) {
+  _spritzer(p, d, st = 1, boden = null, leise = false) {
     const E = this.element, by = boden ? boden.y : -1e9;
     this.funkenRegen(p, Math.round(36 * st), { richtung: d.clone().negate().setY(0.3).normalize(), buendel: 0.4, v0: 1.5, v1: 5.5, l0: 0.3, l1: 0.9, schwer: 1.5, luft: 1.2, glutAnteil: 0.3, breite: 0.016, boden: by });
     for (let i = 0; i < 6 * st; i++) this._gas(p.clone().add(v3(zw(-0.15, 0.15), zw(-0.15, 0.15), zw(-0.15, 0.15))), { v: d.clone().multiplyScalar(zw(0.3, 1.2)).add(v3(zw(-0.5, 0.5), zw(0, 0.5), zw(-0.5, 0.5))), leben: zw(1, 1.8), groesse: [0.1, zw(0.4, 0.7)], deck: 0.6, auftrieb: 0.05, ein: 0.04 });
     if (boden && p.y - boden.y < 2.2) this.flecken.setzen({ p: v3(p.x, boden.y, p.z).addScaledVector(v3(d.x, 0, d.z).normalize(), 0.35), radius: 0.7 * st, dauer: 10, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.3 });
     this.blitzLicht(p, E.lichtHell, 14 * st, 8, 5);
-    this.ton('blubb', { gain: 0.3 * st }, p); this.ton('treffer', { wucht: 0.3 * st }, p);
+    if (!leise) { this.ton('blubb', { gain: 0.3 * st }, p); this.ton('treffer', { wucht: 0.3 * st }, p); }
   },
   // Klumpen fliegt von a nach b (Welt-Zeit, leichter Bogen), zieht Tropfen und Dunst nach; an(p, d) beim Aufprall
   _klumpen(a, b, tempo, { radius = 0.11, bogen = 0.35, an = null } = {}) {
@@ -214,7 +214,7 @@ export const GIFT = {
   },
   // Einschlag: klein = Spritzer am Ziel, gross = Gasbombe platzt (die Wolke danach setzt waffen.js mit giftWolke)
   _giftEinschlag(p, r, { gross = false, radius = 1.8, boden = null } = {}) {
-    if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden); return; }
+    if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden, this.datei('gift_einschlag', { p, pegel: 0.6 })); return; }
     const E = this.element, s = klemm(radius / 3.5, 0.7, 1.3), amBoden = boden && p.y - boden.y < 2.5;
     const b = amBoden ? v3(p.x, boden.y, p.z) : p.clone().setY(p.y - 0.45 * s), by = amBoden ? boden.y : -1e9;
     this.explosion('expl', b.clone().add(v3(0, 0.45 * s, 0)), 1.0 * s, 0.9, { rauch: 2.2, schnell: 10, wachsen: 0.5, steigen: 0.3, kraft: 0.85 });
@@ -222,8 +222,8 @@ export const GIFT = {
     if (amBoden) { this.flecken.setzen({ p: b, radius: 3.0 * s, dauer: 14, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round(18 * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
     this.blitzLicht(b.clone().add(v3(0, 1, 0)), E.lichtHell, 60, 2.5, 12);
     this.nachbild?.stoss(0.2); this.wackeln(5, b);
-    // Rückmeldung 10.12.: die Explosion passt zum Laden (brodeln): gebauter Ton statt Datei, Druck darunter
-    this.ton('giftplatzen', { gain: 0.55 }, b); this.ton('druck', {}, b);
+    // Bewertungsrunde 10.12.: Datei gift_explosion (Bass drin); ohne sie der gebaute Ton passend zum Laden, Druck darunter
+    if (!this.datei('gift_explosion', { p: b }) && !this.datei('gift_einschlag', { p: b })) { this.ton('giftplatzen', { gain: 0.55 }, b); this.ton('druck', {}, b); }
   },
   // Treffer am Körper (Nahkampf, Schuss): Gasstoß und Tropfen in Schlagrichtung, schwaches Licht
   _giftTreffer(p, r, st) {
@@ -275,7 +275,7 @@ export const GIFT = {
       this.funkenRegen(M.clone().add(v3(0, 0.4, 0)), 220, { v0: 3, v1: 12, l1: 1.4, schwer: 1.3, unten: 0.05, glutAnteil: 0.3, breite: 0.02, boden: M.y });
       // Licht klein: die Ziele stehen mitten drin und würden sonst gelb angemalt
       this.blitzLicht(M.clone().add(v3(0, 1.2, 0)), E.lichtHell, 22, 2.5, 10);
-      this.ton('druck', {}, M); this.ton('puff', { gain: 0.8 }, M); this.ton('blubb', { gain: 0.7 }, M); this.ton('wusch', { schwer: 1, dauer: 2 }, M);
+      if (!this.datei('gift_ulti', { p: M })) { this.ton('druck', {}, M); this.ton('puff', { gain: 0.8 }, M); this.ton('blubb', { gain: 0.7 }, M); this.ton('wusch', { schwer: 1, dauer: 2 }, M); }
     });
   },
 
@@ -290,7 +290,7 @@ export const GIFT = {
     if (P.length < 2) { h.u = 1; return h; }
     const ort = i => (ziele[i - 1]?.folgen ? ziele[i - 1].folgen().clone() : P[i]);
     this._klumpen(P[0], P[1], SEUCHE.tempo, { radius: 0.13, an: (p, d) => {
-      this._spritzer(p, d, 1, ziele.length ? null : v3(p.x, this._bodenY(p.x, p.z, p.y + 0.5), p.z));
+      this._spritzer(p, d, 1, ziele.length ? null : v3(p.x, this._bodenY(p.x, p.z, p.y + 0.5), p.z), this.datei('gift_seuche', { p }));
       if (ziele[0]) this._giftDampf(ziele[0].folgen, 1.2);
     } });
     for (let i = 2; i < P.length; i++) {
@@ -298,7 +298,7 @@ export const GIFT = {
       this._weltBei(tStart, () => { this._schwaden(ort(i - 1), ziele[i - 1] || P[i]); });
       this._weltBei(Z[i - 1], () => {
         const b = ort(i);
-        if (!this.datei('gift_wolke', { p: b, pegel: 0.5 })) { this.ton('puff', { gain: 0.25 }, b); this.ton('blubb', { gain: 0.3 }, b); }
+        if (!this.datei('gift_seuche', { p: b, pegel: 0.6 }) && !this.datei('gift_wolke', { p: b, pegel: 0.5 })) { this.ton('puff', { gain: 0.25 }, b); this.ton('blubb', { gain: 0.3 }, b); }
         this.blitzLicht(b, this.element.lichtHell, 14, 6, 5);
         if (ziele[i - 1]) this._giftDampf(ziele[i - 1].folgen, 1.2);
       });

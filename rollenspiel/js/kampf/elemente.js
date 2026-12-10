@@ -255,6 +255,7 @@ export const ELEMENTE = {
     rauchT: [0.03, 0.004, 0.006],                                  // Blutdunst (dunkelrot, nie grau)
     rauchGlut: [0.06, 0.004, 0.008],
     railRauch: [0.08, 0.005, 0.01],                                // Railgun-Nachdunst: dunkler Blutnebel statt glühender Rauch
+    railDicht: 1,                                                  // Railgun-Strahl und Druckringe deckend und dunkel (Blut-Stil)
     // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
     bild: 'wasser', blut: true,
     wasser: { tief: '#070001', mitte: '#32040a', gischt: '#a81e2c', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)

@@ -2,7 +2,7 @@
 // Kopf schießt von a nach b, der Faden hängt leicht durch und peitscht nach, dann brennt er vom Anfang her ab.
 // Nutzt Material und Bandbau der Blitze (heller Kern, dunkle Hülle), aber ohne Äste und ohne Neueinschläge.
 import * as T from 'drei';
-import { Blitze, zw } from './teilchen.js?v=n0.68';
+import { Blitze, zw } from './teilchen.js?v=n0.71';
 
 const glatt = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 

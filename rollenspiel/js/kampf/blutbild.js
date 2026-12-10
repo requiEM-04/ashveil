@@ -8,8 +8,8 @@
 // bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.68';
-import { zuf, zw } from './teilchen.js?v=n0.68';
+import { rauschTextur } from './feuer.js?v=n0.71';
+import { zuf, zw } from './teilchen.js?v=n0.71';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -168,7 +168,7 @@ export const BLUTBILD = {
     // Mond weit vorn über dem Feld (aus der Schulterkamera ~11° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
     const himmel = m.clone().add(v3(0, 8, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.licht, 18);
     M.mesh.visible = true; M.mesh.scale.setScalar(8);
-    this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m);
+    if (!this.datei('blut_ulti', { p: m })) { this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m); }
     this.lauf((e, dt) => {
       const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - 1.9) / 0.5));
       if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -24); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
@@ -189,7 +189,7 @@ export const BLUTBILD = {
       const a = punkte[i - 1].clone(), b = punkte[i].clone();
       this._blutStrang(a, b, { r: i === 1 ? 0.05 : 0.04, flug: 0.12, lang: 0.9, bogen: 0.3, an: (p, d) => this._wasserSchlag(p, d, 0.7) });
     });
-    if (!ziele.length) this.ton('platsch', { gain: 0.2 }, punkte[0]);
+    if (!this.datei('blut_kette', { p: punkte[0] }) && !ziele.length) this.ton('platsch', { gain: 0.2 }, punkte[0]);
     this.bei(0.6, () => { h.u = 1; });
     return h;
   },

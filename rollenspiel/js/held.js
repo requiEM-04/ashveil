@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.68';
-import { FussIK } from './fuss_ik.js?v=n0.68';
+import { W } from './werte.js?v=n0.71';
+import { FussIK } from './fuss_ik.js?v=n0.71';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -21,7 +21,9 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v3 (09.12.: Bereit, Zielen, Schuss, Nachladen ohne Durchstechen) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb'];
+// Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, Aufladen kommt später)
+const NUR = { 'clips/nahkampf_kombo.glb': /^(Schurke|Krieger)_K/ };
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
@@ -54,7 +56,7 @@ export class Held {
     const extra = await Promise.all(CLIP_DATEIEN.map(p => loader.loadAsync(MODELLE + p).catch(() => null)));
     const innen = koerper.scene;
     const clips = new Map(koerper.animations.map(c => [c.name, c]));
-    for (const g of extra) if (g) for (const c of g.animations) clips.set(c.name, c);
+    extra.forEach((g, i) => { if (g) for (const c of g.animations) if (!NUR[CLIP_DATEIEN[i]] || NUR[CLIP_DATEIEN[i]].test(c.name)) clips.set(c.name, c); });
     // Die Varianten-Pakete liefern den Stamm noch einmal als _1, mit Fußkontakt nachbearbeitet (Füße fest, Knöchel geschlossen,
     // extras.fuss und extras.tempo). Dieser gilt dann statt des älteren gleichnamigen Stamm-Clips.
     for (const [n, c] of clips) {
@@ -261,6 +263,37 @@ export class Held {
     this._fp.set(name, beste);
     return beste;
   }
+  // Tempo, bei dem die Füße eines Gang-Clips in der Standphase nicht gleiten (m/s bei Abspielrate 1): wie schnell der Fuß,
+  // solange er unten ist (höchstens 4 cm über seinem Tiefstwert), unter dem Körper nach hinten wandert. Gemessen am Clip
+  // selbst (Rückmeldung 10.12.: Animationen ans neue Tempo anpassen), weil extras.tempo aus der Wurzelbewegung stammt und beim
+  // Sprint um ein Viertel zu hoch lag (Füße rutschten bei 11 m/s nach vorn). 0 = nicht messbar.
+  fussTempo(name) {
+    this._ft ||= new Map();
+    if (this._ft.has(name)) return this._ft.get(name);
+    let erg = 0;
+    const clip = this.clips.get(name), L = this.innen.getObjectByName('FootL'), R = this.innen.getObjectByName('FootR');
+    if (clip && L && R) {
+      const m = new T.AnimationMixer(this.innen), a = m.clipAction(clip);
+      a.play();
+      const n = 96, inv = new T.Matrix4(), sk = this.innen.getWorldScale(new T.Vector3()).y, punkte = [[], []];
+      for (let i = 0; i <= n; i++) {
+        a.time = clip.duration * (i % n) / n; m.update(0); this.innen.updateMatrixWorld(true);
+        inv.copy(this.innen.matrixWorld).invert();
+        punkte[0].push(new T.Vector3().setFromMatrixPosition(L.matrixWorld).applyMatrix4(inv).multiplyScalar(sk));
+        punkte[1].push(new T.Vector3().setFromMatrixPosition(R.matrixWorld).applyMatrix4(inv).multiplyScalar(sk));
+      }
+      a.stop(); m.uncacheRoot(this.innen);
+      let weg = 0, zeit = 0;
+      for (const P of punkte) {
+        const ymin = Math.min(...P.map(p => p.y));
+        for (let i = 1; i <= n; i++) if (P[i].y < ymin + 0.04 && P[i - 1].y < ymin + 0.04) { weg += P[i - 1].z - P[i].z; zeit += clip.duration / n; }
+      }
+      erg = zeit > 0.02 ? weg / zeit : 0;
+      if (!(erg > 0.3 && erg < 20)) erg = 0;
+    }
+    this._ft.set(name, erg);
+    return erg;
+  }
   schrittZeit(paar, phase) {
     const a = paar.o || paar.u; if (!a) return 0;
     const c = a.getClip(), name = this.clipName(c);
@@ -421,8 +454,12 @@ export class Held {
         const name = this.wahl(stamm), z = ZEITEN[name] || {};
         if (this.sprung && this.sprung.name !== name) { this.sprung.o.setEffectiveWeight(0); this.sprung.u?.setEffectiveWeight(0); }
         // v2 aus dem Stand: Füße heben in Bild 5 ab (die Physik springt sofort), ab Bild 26 Flughaltung = Fallschleife Bild 0
-        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von: (z.von ?? 2) / 30, ende: z.ende ? Math.min(this.dauer(name), z.ende / 30) : this.dauer(name),
-          tempo: ereignis === 'doppel' ? 1.3 : 1, t: 0, w: 1 };
+        const von = (z.von ?? 2) / 30, ende = z.ende ? Math.min(this.dauer(name), z.ende / 30) : this.dauer(name);
+        // Abspieltempo nach der Sprunghöhe (Rückmeldung 10.12.): die Flughaltung soll etwa am höchsten Punkt erreicht sein.
+        // Steigzeit = Wurzel(2 h / g); Doppelsprung wie bisher etwas rascher, beide in vernünftigen Grenzen
+        const h = ereignis === 'doppel' ? W.doppelsprung : W.sprunghoehe, steig = Math.sqrt(2 * Math.max(0.2, h) / Math.max(1, W.schwerkraft));
+        const tempo = ereignis === 'doppel' ? klemm((ende - von) / steig, 1.1, 1.6) : klemm((ende - von) / steig, 0.9, 1.35);
+        this.sprung = { name, o: this.aktion(name, 'oben', 's'), u: this.aktion(name, 'unten', 's'), von, ende, tempo, t: 0, w: 1 };
         this.luftZeit = 0;
       }
     }
@@ -456,11 +493,18 @@ export class Held {
     const clipTempo = (p, std) => {
       const a = p.u || p.o; if (!a) return std;
       const n = this.clipName(a.getClip());
-      return this.clips.get(n)?.userData?.tempo || GANG_TEMPO[n] || std;
+      return this.fussTempo(n) || this.clips.get(n)?.userData?.tempo || GANG_TEMPO[n] || std;
     };
     const freqG = Math.max(0.55, tempo / clipTempo(g.gehen, CLIP_TEMPO.gehen)) / dG, freqL = Math.max(0.7, tempo / clipTempo(g.laufen, CLIP_TEMPO.laufen)) / dL;
     const freqS = Math.max(0.7, tempo / clipTempo(g.rennen, CLIP_TEMPO.rennen)) / dS;
-    let freq = freqG + (freqL - freqG) * t; freq += (freqS - freq) * s;
+    // Höchstens 2,3 Doppelschritte je Sekunde (4,6 Schritte/s, schneller Sprint): darüber wirkt der Lauf hektisch; dann gleitet
+    // der Fuß lieber ein wenig (Sprint-Clip mit kurzem Bodenkontakt)
+    const KADENZ = 2.3;
+    let freq = Math.min(KADENZ, freqG) + (Math.min(KADENZ, freqL) - Math.min(KADENZ, freqG)) * t; freq += (Math.min(KADENZ, freqS) - freq) * s;
+    // was ohne Grenze nötig wäre: den Rest holt ein längerer Schritt (fuss_ik.strecken), bis 1,4-fach
+    let freqVoll = freqG + (freqL - freqG) * t; freqVoll += (freqS - freqVoll) * s;
+    const weiteZiel = amBoden && tempo > 1 ? klemm(freqVoll / Math.max(0.1, freq), 1, 1.4) : 1;
+    this.schrittWeite = (this.schrittWeite || 1) + (weiteZiel - (this.schrittWeite || 1)) * Math.min(1, dt * 8);
     const phaseAlt = this.phase;
     this.phase = (this.phase + dt * freq * (amBoden ? 1 : 0.25)) % 1;
     // Fußaufsatz für den Schritt-Ton: die Phase läuft über 0 (links) oder 0,5 (rechts), nur am Boden und in Bewegung
@@ -578,6 +622,7 @@ export class Held {
     }
     this.mixer.update(dt);
     this.buchArmBild(dt, restO);
+    if (amBoden && !klettert && !rutscht && restU > 0.5) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil));
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
     this.zielen(dt);
 

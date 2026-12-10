@@ -2,11 +2,14 @@
 // klassen.js und heldenwahl.js reichen sie weiter.
 // Entscheidung 10.12.: eine Waffe je Klasse, fünf Klassen. Pistole raus, Hexer vorerst raus (zu nah am Magier, Code bleibt in
 // klassen.js), der Hammer ist die Axt des Berserkers (Modell bis zur eigenen Axt), der Schurke führt das Schwert als Säbel.
+// Entscheidung 10.12. mittags: vier Klassen, zwei im Nahkampf (Krieger, Schurke), zwei auf Distanz (Schütze, Magier). Der Berserker
+// ist vorerst raus wie der Hexer: Eintrag unten auskommentiert, Kit (ansturm, durchschlag, raserei, wutausbruch) bleibt in klassen.js.
+// Ein gespeicherter Berserker gilt als kein Held, die Heldenerschaffung öffnet sich dann neu.
 export const KLASSEN = {
   krieger: { titel: 'Krieger', farbe: '#c4303b', rolle: 'Hält stand, stößt vor', waffen: ['schwert'], kit: ['sturmschritt', 'konter', 'sprungschlag'], ulti: 'unbeugsam',
     zeichen: '<path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/>' },
-  berserker: { titel: 'Berserker', farbe: '#d0662c', rolle: 'Ansturm und Raserei', waffen: ['hammer'], kit: ['ansturm', 'durchschlag', 'raserei'], ulti: 'wutausbruch',
-    zeichen: '<path d="M8 27l12-12M17 6l9 9-4 2-7-7zM6 20l6 6"/><path d="M24 22c2 1 3 3 3 5M21 25c1 1 1 2 1 3"/>' },
+  // berserker: { titel: 'Berserker', farbe: '#d0662c', rolle: 'Ansturm und Raserei', waffen: ['hammer'], kit: ['ansturm', 'durchschlag', 'raserei'], ulti: 'wutausbruch',
+  //   zeichen: '<path d="M8 27l12-12M17 6l9 9-4 2-7-7zM6 20l6 6"/><path d="M24 22c2 1 3 3 3 5M21 25c1 1 1 2 1 3"/>' },
   schurke: { titel: 'Schurke', farbe: '#7d8c94', rolle: 'Aus dem Schatten, Blutung', waffen: ['schwert'], waffeTitel: { schwert: 'Säbel' },
     lauf: 1.12, hieb: 1.2, ultiLaden: 1.5,   // Säbel (Wunsch 10.12.): läuft 12 % schneller, Hiebe 20 % schneller, Ulti lädt 1,5-mal so schnell
     kit: ['schattenschritt', 'tieferSchnitt', 'verbergen'], ulti: 'schattentanz',

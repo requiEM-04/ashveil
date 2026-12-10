@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.68';
-import { KLASSEN } from './klassen_daten.js?v=n0.68';
-import * as toene from './toene_datei.js?v=n0.68';
-import { WELLE } from './klingenbild.js?v=n0.68';
+import { BLUT } from './formen.js?v=n0.71';
+import { KLASSEN } from './klassen_daten.js?v=n0.71';
+import * as toene from './toene_datei.js?v=n0.71';
+import { WELLE } from './klingenbild.js?v=n0.71';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -38,7 +38,8 @@ export const HALTEN_KLASSE = {
   },
 };
 // Railgun (Ulti des Schützen): Modus s, Laden bis voll s, Reichweite m, Schaden ungeladen … voll (voll tötet: Hauptmann 190)
-export const RAIL = { modus: 12, laden: 1.4, weite: 60, schaden: [120, 260],
+// breite: halbe Trefferbreite (m) ab der Bahnmitte; der Strahl wird genau so breit gezeichnet (railbild.js, Rückmeldung 10.12.)
+export const RAIL = { modus: 12, laden: 1.4, weite: 60, breite: 0.6, schaden: [120, 260],
   // je Element (Rückmeldung 10.12.): Schaden ungeladen … voll und was der Strahl mitbringt. Voll geladen tötet bei jedem Element
   // jeden Gegner (Hauptmann 190), die Unterschiede liegen im ungeladenen Schuss und in der Wirkung
   element: {
@@ -58,7 +59,7 @@ export const LINKS = {
   },
 };
 const HINWEIS_NAH = {
-  schurke: { schwert: 'Säbel: schneller laufen und schlagen, Ulti lädt schneller · Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
+  schurke: { schwert: 'Säbel: schneller laufen und schlagen, Ulti lädt schneller · Linke Maus: drei Hiebe als Kombo, die letzten zwei mit Vorstoß · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Axt hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
   schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 135 bis 155 je Element' },
 };
@@ -234,6 +235,7 @@ export class Faehigkeiten {
     this.dotsBild(dW);
     this.zonenBild(dW);
     this.auraBild(dW);
+    this.railLaserBild(e);
     const K = this.K;
     // Taste während eines laufenden Angriffs oder Zaubers: 0,5 s vormerken, dann auslösen
     if (this.vorgemerkt && (this.vorgemerkt.t -= dt) <= 0) this.vorgemerkt = null;
@@ -374,13 +376,15 @@ export class Faehigkeiten {
     w.steuerung.blick = blick;
     if (h.hat(P.clip)) h.spiele(P.clip, { von: P.halt, tempo, ein: 0.04, aus: 0.2 });
     // Klirren der Parade, Funken zwischen den Klingen, dann der Gegenhieb
-    toene.spiele('block', { pegel: 1.1 });
+    // Datei konter: Parade und Gegenhieb in einem (Zeit 0 = Parade); ohne Datei wie bisher block + krieger_treffer
+    const kf = toene.spiele('konter', { p: this.brust() });
+    if (!kf) toene.spiele('block', { pegel: 1.1 });
     this.zb.elementPrall(this.brust().addScaledVector(zu, 0.7), zu.clone().negate(), 1.3);
     w.effekte.wucht?.({ wackeln: 6 });
     this.cd.e = Math.min(this.cd.e, 3);   // gelungener Konter: gleich wieder bereit
     this.warte(n, treff, () => {
       const vor = w.puppen.imBogen(this.fuss(), blick, 2.8, 1.0).map(x => x.puppe).filter(t => !t.tot);
-      if (!toene.spiele('krieger_treffer', { p: this.brust(), pegel: 1.1 })) this.tonBass('druck', {}, this.brust());
+      if (!kf && !toene.spiele('krieger_treffer', { p: this.brust(), pegel: 1.1 })) this.tonBass('druck', {}, this.brust());
       w.effekte.wucht?.({ wackeln: 12 }); w.zauberbild.nachbild?.blitz(0.15);
       for (const t of vor) { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: zu.clone(), reaktion: 'schwer', krit: true }); w.puppen.betaeuben(t, d.betaeubung, 0.5); }
     });
@@ -412,7 +416,8 @@ export class Faehigkeiten {
       const b = this.aufBoden(this.fuss().addScaledVector(dir, 0.9));
       this.zb.bodenSchlag(b, { st: 1.8, r: d.r });
       this.zb.elementWelle(b, 0, Math.PI, d.r, 1.1, { tempo: 12 });
-      if (!toene.spiele('hammer_boden', { p: b, pegel: 1.1 })) this.tonBass('druck', {}, b); else w.bassKit?.('schlag', 1.3);
+      if (toene.spiele('sprungschlag', { p: b })) { /* Bass steckt in der Datei */ }
+      else if (!toene.spiele('hammer_boden', { p: b, pegel: 1.1 })) this.tonBass('druck', {}, b); else w.bassKit?.('schlag', 1.3);
       w.effekte.wucht?.({ wackeln: 16 }); w.beiEinschlag?.(1);
       for (const t of this.ziele(b, d.r)) {
         const r = V(t.p.x - b.x, 0, t.p.z - b.z), ab = r.length(); r.divideScalar(ab || 1);
@@ -508,6 +513,7 @@ export class Faehigkeiten {
     n.blick = Math.atan2(dir.x, dir.z); n.tempo = 0.4; n.dauer = 0.4;
     this.clip('hieb', { tempo: 1.6 });
     w.spaeter(0.2, () => {
+      toene.spiele('tiefer_schnitt', { p: this.brust() });
       for (const { puppe: t } of w.puppen.imBogen(p, n.blick, 2.6, 1.0)) {
         if (!this.sicht(this.brust(), t)) continue;
         this.hieb(t, d.schaden, { richtung: dir.clone(), wucht: 1.0, reaktion: 'schwer' });
@@ -520,7 +526,7 @@ export class Faehigkeiten {
   verbergen(n, d) {
     this.buff.verborgen = d.dauer; n.dauer = 0.15;
     this.zb.verschwinden(this.fuss());   // zerfließt in Schatten (klingenbild.js)
-    this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
+    if (!toene.spiele('verbergen', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
     this.zb.geist(this.brustF(), d.dauer);
     this.unsichtbar(d.dauer);
     document.body.classList.add('verborgen');
@@ -556,7 +562,7 @@ export class Faehigkeiten {
     this.warte(n, VOR, () => {
       const a = this.hand();
       this.clip('schuss', { tempo: 1.3 });
-      this.zb.kitMuendung(a, dir, 0.8); toene.spiele('schuss_muskete', { p: a, tief: 2 });
+      this.zb.kitMuendung(a, dir, 0.8); if (!toene.spiele('streuladung', { p: a })) toene.spiele('schuss_muskete', { p: a, tief: 2 });
       w.effekte.wucht?.({ wackeln: 8 });
       const ziele = w.puppen.imBogen(p, blick, d.weite, halb).filter(x => this.sicht(a, x.puppe));
       for (let i = 0; i < 7; i++) {
@@ -574,7 +580,7 @@ export class Faehigkeiten {
     this.clip('schuss', { tempo: 1.3 });
     const t = fk.ziel && this.sicht(a, fk.ziel) ? fk.ziel : null;
     const b = t ? t.rumpf.clone() : fk.punkt;
-    this.zb.kitMuendung(a, b.clone().sub(a).normalize(), 0.5); toene.spiele('schuss_pistole', { p: a });
+    this.zb.kitMuendung(a, b.clone().sub(a).normalize(), 0.5); if (!toene.spiele('festnageln', { p: a })) toene.spiele('schuss_pistole', { p: a });
     const flug = this.zb.elementGeschoss(a.clone(), b, 60, 1.0, { prall: !t });
     if (!t) return;
     w.spaeter(flug, () => {
@@ -794,7 +800,16 @@ export class Faehigkeiten {
     const A = alle[w.name] || [];
     const umbau = (schritte, tempo, schaden) => schritte.map(sch => sch.map(d => ({ ...d, tempo: d.tempo * tempo, kontakte: d.kontakte.map(kt => ({ ...kt, schaden: Math.round(kt.schaden * schaden) })) })));
     let liste = null;
-    if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
+    // Kombos aus einem Guss (Rückmeldung 10.12.): drei eigene Hiebe K1 → K2 → K3 je Klasse, jeder beginnt in der Endpose des vorigen;
+    // ein Klick vor dem Ende schließt direkt an (direkt: ohne _Ende). Vorstoß aus dem Clip (extras.wurzel): Schurke 0,6 und 0,7 m,
+    // Krieger ein Schritt 0,3 und 0,45 m. Schaden wie die Schwert-Hiebe (Schurke 0,7 davon), der dritte als Abschluss kräftiger.
+    const K = (clip, ende, tempo, bild, schaden, mehr = {}) => ({ clip, ende, tempo, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
+    const hat = n => this.w.held.hat(n + '_K1') && this.w.held.hat(n + '_K2') && this.w.held.hat(n + '_K3');
+    if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
+      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 7)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 8, { reichweite: 2.4, bogen: 1.1 })], [K('Schurke_K3', null, 1.55, 13, 12, { wucht: 0.9, reichweite: 2.5, bogen: 1.4 })]];
+    else if (k === 'krieger' && w.name === 'schwert' && hat('Krieger'))
+      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 10, { reichweite: 2.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 11, { reichweite: 2.3, bogen: 1.1 })], [K('Krieger_K3', null, 1.15, 13, 16, { wucht: 0.9, reichweite: 2.5, bogen: 1.5 })]];
+    else if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
     return (this._hiebe[schluessel] = liste);
   }
@@ -842,19 +857,43 @@ export class Faehigkeiten {
       this.railSchuss(w, mu, l);
     };
   }
+  // Bahn der Railgun: waagerecht ab der Mündung Richtung Fadenkreuz, RAIL.weite lang. Laser, Strahl und Trefferprüfung nutzen
+  // dieselbe Bahn (Rückmeldung 10.12.: was der Laser zeigt, trifft). Je Bild einmal gerechnet (frisch: neu rechnen).
+  _railBahn(frisch = false) {
+    const jetzt = performance.now();
+    if (!frisch && this._bahn && jetzt - this._bahn.t < 4) return this._bahn;
+    const ww = this.w, mu = ww.held.waffen[ww.waffe?.name]?.obj.getObjectByName('muendung');
+    const a = mu ? mu.getWorldPosition(V()) : this.hand(), z = ww.vorAb(ww.zielpunkt(RAIL.weite), a);
+    const eben = V(z.punkt.x - a.x, 0, z.punkt.z - a.z);
+    if (eben.lengthSq() < 1e-6) eben.set(z.richtung.x, 0, z.richtung.z);
+    eben.normalize();
+    return (this._bahn = { t: jetzt, a, eben, b: a.clone().addScaledVector(eben, RAIL.weite) });
+  }
+  // Ziel-Laser im Railgun-Modus: im Zielen (rechte Maus) und beim Laden, beim Laden mit Ladezeit (Pulse, Aufblitzen bei voll)
+  railLaserBild(e) {
+    const w = this.w, laedt = this.nun?.id === 'railgun';
+    const an = this.buff.railgun > 0 && w.waffe?.name === 'muskete' && !w.kam?.kino && (laedt || !!e?.taste('Maus2'));
+    const art = an ? (laedt ? 'laden' : 'ziel') : null;
+    if (this.railLaser && this.railLaser.art !== art) { this.railLaser.weg = true; this.railLaser = null; }
+    if (art && !this.railLaser) {
+      const h = this.railLaser = { art, folgen: () => this._railBahn().a, ziel: { folgen: () => this._railBahn().b }, weg: false };
+      this.zb.railZiel(h, { laden: laedt ? RAIL.laden : 0, breite: RAIL.breite });
+    }
+  }
   railSchuss(w, mu, l) {
-    const ww = this.w, h = ww.held, a = mu ? mu.getWorldPosition(V()) : this.hand();
-    const fk = this.fadenkreuz(RAIL.weite), r = fk.punkt.clone().sub(a).normalize(), b = a.clone().addScaledVector(r, RAIL.weite);
+    const ww = this.w, h = ww.held;
+    if (this.railLaser) { this.railLaser.weg = true; this.railLaser = null; }
+    const { a, eben, b } = this._railBahn(true), r = eben;
     h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
     ww.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     ww.ladeGesamt[w.name] = ww.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
-    const eben = V(r.x, 0, r.z).normalize(), n = S[0] + (S[1] - S[0]) * l;
-    const reihe = this.linie(this.fuss(), eben, RAIL.weite, 0.6);
+    const n = S[0] + (S[1] - S[0]) * l, o = V(a.x, this.fuss().y, a.z);   // Trefferfläche ab der Mündung, genau unter dem Strahl
+    const reihe = this.linie(o, eben, RAIL.weite, RAIL.breite);
     // Strahl mit Nacheffekt (railbild.js): Kern mit Wendeln, Nachglühen, Ionenspur, Rauchband, Austritt an jedem Gegner
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
-    this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()) });
-    ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
+    this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()), breite: RAIL.breite });
+    ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); if (!toene.spiele('railgun', { p: a })) { ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a }); }
     for (const { t } of reihe) {
       this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um', stapel: E.stapel ?? null });
       if (t.tot) continue;
@@ -862,9 +901,9 @@ export class Faehigkeiten {
       if (E.laenger && t.gift) t.gift.seit += E.laenger;
     }
     // Blitz: zappt alle bis umkreis m neben dem Strahl (nicht direkt getroffen), ein Bogen vom Strahl zum Ziel, plus eine Ladung
-    if (E.umkreis) for (const { t, entlang } of this.linie(this.fuss(), eben, RAIL.weite, 0.6 + E.umkreis)) {
-      const f = this.fuss(), quer = Math.abs((t.p.x - f.x) * eben.z - (t.p.z - f.z) * eben.x);
-      if (t.tot || quer < 0.6 + (t.radius ?? 0.3)) continue;
+    if (E.umkreis) for (const { t, entlang } of this.linie(o, eben, RAIL.weite, RAIL.breite + E.umkreis)) {
+      const quer = Math.abs((t.p.x - o.x) * eben.z - (t.p.z - o.z) * eben.x);
+      if (t.tot || quer < RAIL.breite + (t.radius ?? 0.3)) continue;
       const auf = a.clone().addScaledVector(r, entlang);
       ww.effekte.strahl(auf, t.rumpf.clone(), ww.E.kante, 0.12, 0.25, true);
       this.hieb(t, n * E.zap, { art: 'zauber', wucht: 0.5, richtung: eben.clone(), reaktion: 'leicht' });
