@@ -37,7 +37,7 @@ export class Steuerung {
     this.auslauf = 0;               // s nach dem Rutschen: weicher abbremsen
     this.senke = 0;                 // so weit liegt die Hangfläche unter dem Fußpunkt der Kapsel (für die Figur)
     // Eingriffe von außen (Kampf): Tempo-Faktor, feste Blickrichtung
-    this.mod = { tempo: 1, blick: null, schub: 0, locker: false };   // schub: Schritt nach vorn beim Angriff (m/s in Blickrichtung)
+    this.mod = { tempo: 1, blick: null, schub: 0, weg: 0, locker: false };   // schub: Schritt nach vorn beim Angriff (m/s in Blickrichtung), weg: Ruck in m für diesen Schritt
     this.fuss = new T.Vector3();
     this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3();
   }
@@ -232,6 +232,7 @@ export class Steuerung {
 
     // Bewegen
     const soll = { x: this.v.x * dt, y: this.vy * dt, z: this.v.z * dt };
+    if (this.mod.weg) { soll.x += Math.sin(this.blick) * this.mod.weg; soll.z += Math.cos(this.blick) * this.mod.weg; }   // Kombo-Dash aus dem Clip
     let minY = null;
     if (traeger) {
       soll.x += traeger.delta.x; soll.z += traeger.delta.z;

@@ -345,7 +345,7 @@ export class Waffen {
     else if (this.druck != null && links) this.druck += dt;
 
     const s = this.steuerung;
-    s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.locker = false;
+    s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.weg = 0; s.mod.locker = false;
     this.kam.ziel = 0;
     // Fähigkeiten der Klasse (Q, E, R, Ulti) zuerst; solange eine läuft, ruht die Waffe
     // Fähigkeiten mit Waffen-Clips (Sturmschritt, Klingenwelle, Wuchtschlag): Schweif, solange die Klinge schnell schwingt
@@ -399,7 +399,8 @@ export class Waffen {
         if (losgelassen && this.druck != null && this.druck < HALTEN) this.puffer = 0.7;
         if (an.t >= an.fenster && this.puffer > 0) {
           const liste = this.hiebListe(w), n = an.folge != null && an.folge + 1 < liste.length ? an.folge + 1 : 0;
-          this.puffer = 0; this.angriff = null; this.hieb(w, n, 0.1); return;
+          // Kombo aus einem Guss (Schurke): das Ende beginnt in derselben Pose wie der nächste Hieb, je früher, desto kürzer die Überblendung
+          this.puffer = 0; this.angriff = null; this.hieb(w, n, an.direkt ? klemm(0.04 + an.t * 0.6, 0.04, 0.16) : 0.1); return;
         }
         if (an.t >= an.ende) { this.angriff = null; this.puffer = 0; }
         return;
@@ -431,9 +432,11 @@ export class Waffen {
         if (an.gross) this.groesse(w, 1, 0.3);
         // Hieb mit _Ende: der Ausschwung läuft immer an (kein Abbruch beim Klick-Spam, Spam schlägt nicht schneller als sauberes Klicken);
         // der nächste Hieb der Folge erst ab AUS_FENSTER des Endes. Ohne _Ende (Hieb 3) ist der Ausschwung schon im Clip.
+        // Kombo aus einem Guss: liegt schon ein Klick vor, folgt der nächste Hieb direkt aus der Endpose, ohne Ausschwung
+        if (an.direkt && an.folge != null && this.puffer > 0 && an.folge + 1 < this.hiebListe(w).length) { this.puffer = 0; this.hieb(w, an.folge + 1, 0.03); return; }
         if (an.zurueck) {
           const et = Math.max(1.15, (an.tempo ?? 1.15) * this.fk.hiebMal), d = h.spiele(an.zurueck, { tempo: et, ein: 0.05, aus: 0.25 });
-          this.angriff = { aus: true, clip: an.zurueck, t: 0, ende: d, fenster: Math.min(d, Math.max(0.1, d * AUS_FENSTER)), folge: an.folge, kontakte: [], lauf: 0.75 };
+          this.angriff = { aus: true, clip: an.zurueck, t: 0, ende: d, fenster: an.direkt ? 0 : Math.min(d, Math.max(0.1, d * AUS_FENSTER)), folge: an.folge, direkt: an.direkt, kontakte: [], lauf: 0.75 };
           return;
         }
         const liste = this.hiebListe(w);
@@ -509,8 +512,21 @@ export class Waffen {
     if (!w || !w.length || ct == null || dt <= 0) return;
     const f = klemm(ct * 30, 0, w.length - 1), i = Math.floor(f), j = Math.min(w.length - 1, i + 1);
     const z = w[i][2] + (w[j][2] - w[i][2]) * (f - i);
-    if (an.wz == null) an.wz = z;
-    const v = (z - an.wz) / dt; an.wz = z;
+    // Kombo-Dash (Schurke): kurzer, steiler Ruck im Clip. Als Weg statt als Tempo, damit er ganz ankommt
+    // (übers Tempo fehlte der Anlauf, und bei zwei Schritten in einem Bild stand der Clip im zweiten still)
+    if (an.direkt) {
+      if (an.wz == null) an.wz = w[0][2];
+      const d = z - an.wz; an.wz = z;
+      const nah = d > 0 && this.puppen.imBogen(this.steuerung.fuss, this.steuerung.blick, 1.1, 0.8).length > 0;
+      this.steuerung.mod.weg = nah ? 0 : klemm(d, -0.3, 0.4);
+      return;
+    }
+    // Die Clipzeit läuft je Bild, die Steuerung je Schritt (1/60 s): Tempo nur neu, wenn sich die Clipzeit bewegt hat
+    // (bei zwei Schritten in einem Bild stand der Clip im zweiten still und der Schub fiel auf 0)
+    if (an.wz == null) { an.wz = z; an.wct = ct; an.wdt = 0; an.wv = 0; }
+    an.wdt += dt;
+    if (ct !== an.wct) { an.wv = (z - an.wz) / Math.max(an.wdt, 1e-3); an.wz = z; an.wct = ct; an.wdt = 0; }
+    const v = an.wv;
     // Steht schon ein Ziel direkt vor der Klinge, nicht hineinlaufen
     const nah = v > 0 && this.puppen.imBogen(this.steuerung.fuss, this.steuerung.blick, 1.1, 0.8).length > 0;
     this.steuerung.mod.schub = nah ? 0 : klemm(v, -3, 12);

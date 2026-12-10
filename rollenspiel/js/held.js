@@ -21,7 +21,9 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v3 (09.12.: Bereit, Zielen, Schuss, Nachladen ohne Durchstechen) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v2.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/schurke_kombo.glb'];
+// Aus manchen Dateien nur bestimmte Clips (schurke_kombo.glb bringt seine Quell-Hiebe mit, die gelten nicht)
+const NUR = { 'clips/schurke_kombo.glb': /^Schurke_K/ };
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 // Obere Hälfte: alles ab dem Rumpf aufwärts, mit Armen, Fingern und den Griffrahmen
@@ -54,7 +56,7 @@ export class Held {
     const extra = await Promise.all(CLIP_DATEIEN.map(p => loader.loadAsync(MODELLE + p).catch(() => null)));
     const innen = koerper.scene;
     const clips = new Map(koerper.animations.map(c => [c.name, c]));
-    for (const g of extra) if (g) for (const c of g.animations) clips.set(c.name, c);
+    extra.forEach((g, i) => { if (g) for (const c of g.animations) if (!NUR[CLIP_DATEIEN[i]] || NUR[CLIP_DATEIEN[i]].test(c.name)) clips.set(c.name, c); });
     // Die Varianten-Pakete liefern den Stamm noch einmal als _1, mit Fußkontakt nachbearbeitet (Füße fest, Knöchel geschlossen,
     // extras.fuss und extras.tempo). Dieser gilt dann statt des älteren gleichnamigen Stamm-Clips.
     for (const [n, c] of clips) {
