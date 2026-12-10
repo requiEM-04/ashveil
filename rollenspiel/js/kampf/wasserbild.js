@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.59';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.59';
-import { UMGEBUNG } from './feuer.js?v=n0.59';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.60';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.60';
+import { UMGEBUNG } from './feuer.js?v=n0.60';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -217,7 +217,7 @@ export const WASSERBILD = {
   _wasserGeschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
     const E = this.element, k = this.wasser.nimm('kugeln'); k.U.fluss.value = 3; k.U.kante.value = 0.22; k.U.schaum.value = gross ? 0.9 : 0.6; k.U.wackel.value = 1.6;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), zur = v3(0, 0, -1), R = gross ? Math.min(0.24, 0.08 + radius * 0.4) : Math.min(0.1, radius * 0.5);
-    this.ton('wusch', { schwer: gross ? 0.6 : 0.25, dauer: gross ? 0.35 : 0.2 }, q);
+    if (!this.datei(this.element.blut ? 'blut_wurf' : 'wasser_wurf', { p: q, pegel: gross ? 1 : 0.65 })) this.ton('wusch', { schwer: gross ? 0.6 : 0.25, dauer: gross ? 0.35 : 0.2 }, q);
     // Flutkugel: eine dünne Schwade windet sich hinter ihr her (kugelbild.js)
     const sw = gross ? this._kugelSchwaden(() => q, () => R, { n: 1, zurueck: () => zur }) : null;
     this.lauf((e, dt) => {
@@ -241,7 +241,7 @@ export const WASSERBILD = {
       this._schaum(p, 2, { v0: 0.5, v1: 1.5, g: 0.6 });
       if (amBoden) this._pfuetze(b, Math.min(1.2, 0.5 + radius * 0.3), 10);
       this.blitzLicht(p, E.lichtHell, 6, 10, 4);
-      this.ton('platsch', { gain: 0.3 }, p);
+      if (!this.datei(this.element.blut ? 'blut_einschlag' : 'wasser_einschlag', { p, pegel: 0.6 })) this.ton('platsch', { gain: 0.3 }, p);
       return;
     }
     const m = amBoden ? b : p.clone();
@@ -254,7 +254,7 @@ export const WASSERBILD = {
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; this._schaum(m.clone().add(v3(Math.cos(a) * 1.6, 0.3, Math.sin(a) * 1.6)), 1, { richtung: v3(Math.cos(a), 0.4, Math.sin(a)), buendel: 0.8, v0: 2, v1: 4, g: 1.2, warte: 0.05 }); }
     if (amBoden) this._pfuetze(m, Math.max(1.2, radius * 0.7) + 0.5, 14);
     this.blitzLicht(m.clone().setY(m.y + 1), E.lichtHell, 25, 4, 8); this.wackeln(5, m); this.nachbild?.stoss(0.2);
-    this.ton('platsch', { gross: 1, gain: 0.6 }, m); this.ton('woge', { dauer: 0.9, gain: 0.3 }, m);
+    if (!this.datei(this.element.blut ? 'blut_einschlag' : 'wasser_einschlag', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.6 }, m); this.ton('woge', { dauer: 0.9, gain: 0.3 }, m); }
   },
   _wasserTreffer(p, r, st) { this._wasserSchlag(p, r, Math.max(0.5, st)); },
   // durchnässt (statt Brennen): Tropfen laufen am Körper ab
@@ -272,7 +272,7 @@ export const WASSERBILD = {
   // Welle der Kits: Ring = Ringwelle; Kegel = Wellenblatt, Front linear wie im Spiel (0,5 + (weite − 0,5) · u), Pfütze am Ende
   _kitWelle(m, richtung, halb, weite, st, dauer) {
     const E = this.element, M = this._boden(m), ring = halb >= Math.PI - 0.01, hoch = 0.35 + 0.45 * st;
-    this.ton('woge', { dauer: dauer + 0.5, gain: 0.3 * st }, M); this.ton('platsch', { gain: 0.25 * st }, M);
+    if (!this.datei('wasser_welle', { p: M, pegel: Math.min(1, st) })) { this.ton('woge', { dauer: dauer + 0.5, gain: 0.3 * st }, M); this.ton('platsch', { gain: 0.25 * st }, M); }
     if (ring) { this._ringWelle(M, 0.5, weite, hoch, dauer + 0.25, { kante: 0.35 }); this._pfuetze(M, weite * 0.6, 10); return; }
     const w = this.wasser.nimm('wellen'); w.U.fluss.value = 1.6; w.U.kante.value = 0.28; w.U.schaum.value = 1;
     const punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y, M.z + Math.cos(ww) * rr); };
@@ -478,7 +478,7 @@ export const WASSERBILD = {
     const T0 = FLUT.welle.dauer, punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y, M.z + Math.cos(ww) * rr); };
     this._krone(punkt(0, 0.7, 0), 0.5, 0.45, { n: 40, schaum: 2, g: 0.6 });
     this._tropfenRegen(punkt(0, 0.4, 0.2), 60, { richtung: v3(Math.sin(richtung), 0.6, Math.cos(richtung)).normalize(), buendel: 0.6, v0: 2, v1: 6, boden: M.y });
-    this.ton('woge', { dauer: 1.5, gain: 0.45 }, M); this.ton('platsch', { gain: 0.35 }, M); this.wackeln(6, M);
+    if (!this.datei('wasser_welle', { p: M })) { this.ton('woge', { dauer: 1.5, gain: 0.45 }, M); this.ton('platsch', { gain: 0.35 }, M); } this.wackeln(6, M);
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / T0), r = welleRadius(e.t, weite);
       const hh = hoehe * (1 - 0.55 * glatt((u - 0.55) / 0.45)) * glatt(e.t / 0.18);

@@ -8,7 +8,7 @@
 //   elementSetzen: blitzeL in die Liste der Blitz-Pools aufnehmen (kern/huelle/mitte), bereit(): this.blitzeL.leeren().
 // Nur Helfer mit _ : sie werden aus ulti() aufgerufen, ulti() wird als Ganzes gespiegelt.
 import * as T from 'drei';
-import { Blitze, zuf, zw } from './teilchen.js?v=n0.59';
+import { Blitze, zuf, zw } from './teilchen.js?v=n0.60';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + zw(-0.22, 0.22));

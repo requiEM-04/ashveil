@@ -8,8 +8,8 @@
 // bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.59';
-import { zuf, zw } from './teilchen.js?v=n0.59';
+import { rauschTextur } from './feuer.js?v=n0.60';
+import { zuf, zw } from './teilchen.js?v=n0.60';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -200,6 +200,6 @@ export const BLUTBILD = {
     this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5 });   // Krone außerhalb des Helden (sonst roter Fleck vor seinem Rücken)
     this._ringWelle(m, 0.9, radius, 0.9, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
     this._pfuetze(m, Math.min(1.5, radius * 0.25), 12);
-    this.wackeln(4, m); this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m);
+    this.wackeln(4, m); if (!this.datei('blut_ring', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m); }
   },
 };
