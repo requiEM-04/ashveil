@@ -24,7 +24,7 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.58';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.59';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -58,13 +58,16 @@ export const KLINGENBILD = {
     S.frei = false; S.seit = this.uhr; S.leben = leben; S.proben = []; S.mesh.visible = false;
     S.U.glut.value = glut * glutAnteil(this.element); S.U.dichte.value.set(dichte[0], dichte[1]); S.U.deck.value = deck; S.U.enden.value = enden;
     const mein = () => S.nr === nr;
+    // Blut: flüssiger Bogen (blutbild._blutSichel) statt Rauch; die Sichel rechnet weiter ihre Proben, zeigt sich aber nicht
+    const blut = this.element.blut && this._blutSichel ? this._blutSichel(leben) : null;
+    if (blut) S.U.deck.value = 0;
     return {
       S, mein,
       rein(t, f, s) { if (mein()) S.proben.push({ t, f, s }); },
       setzen(L) { if (mein()) S.proben = L; },
-      deck(x) { if (mein()) S.U.deck.value = x; },
-      bild(t) { if (mein()) S.probe(t, null, null, false); },
-      weg() { if (mein()) { S.leeren(); S.frei = true; S.nr++; } },
+      deck(x) { if (mein() && !blut) S.U.deck.value = x; },
+      bild(t) { if (mein()) { S.probe(t, null, null, false); blut?.bild(t, S.proben); } },
+      weg() { if (mein()) { S.leeren(); S.frei = true; S.nr++; } blut?.weg(); },
     };
   },
 

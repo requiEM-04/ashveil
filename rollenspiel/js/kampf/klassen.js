@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.58';
-import { KLASSEN } from './klassen_daten.js?v=n0.58';
-import * as toene from './toene_datei.js?v=n0.58';
-import { WELLE } from './klingenbild.js?v=n0.58';
+import { BLUT } from './formen.js?v=n0.59';
+import { KLASSEN } from './klassen_daten.js?v=n0.59';
+import * as toene from './toene_datei.js?v=n0.59';
+import { WELLE } from './klingenbild.js?v=n0.59';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -623,21 +623,28 @@ export class Faehigkeiten {
     this.warte(n, 0.18, () => { this.zb.elementStrahl(this.handF(), { folgen: () => ende.clone() }, d.dauer, 1.0, { held: true }); });
     // Schwarzwasser: der Strahl schiebt jeden auf der Linie mit schub m/s vom Helden weg (nass macht jeder Treffer)
     const schub = w.E.art === 'wasser' ? w.E.zauber.r?.schub ?? 0 : 0;
+    // Schwarzwasser: der erste Gegner, den der Strahl berührt, bleibt angeheftet (Rückmeldung 09.12.), der Strahl folgt ihm
+    // statt dem Fadenkreuz, bis er tot ist oder weiter als weite m wegtreibt
+    let haft = null;
     n.weiter = (n2, dt = 0) => {
       n2.blick = this.blick();
       if (!n2.los || n2.t > 0.18 + d.dauer) { if (n2.t > 0.18 + d.dauer && !n2.aus) { n2.aus = true; h.halte(w.waffe.haltung.name, w.waffe.haltung); } return; }
-      ende.copy(zielEnde());
+      if (haft && (haft.tot || haft.rumpf.distanceTo(this.hand()) > d.weite + 2)) haft = null;
+      ende.copy(haft ? haft.rumpf : zielEnde());
       const a = this.hand(), r = ende.clone().sub(a), L = r.length(); r.normalize();
       const eben = V(r.x, 0, r.z).normalize();
+      let naechst = null, naechstS = Infinity;
       for (const t of w.puppen.liste) {
         const q = t.rumpf.clone().sub(a), s = q.dot(r);
         const auf = s > 0 && s < L + 0.4 && q.clone().addScaledVector(r, -s).length() < 0.6 + (t.radius ?? 0.3) * 0.5;
+        if (auf && schub && !haft && !t.tot && s < naechstS) { naechst = t; naechstS = s; }
         if (auf && schub && dt > 0 && !w.gefroren) w.puppen.zug?.(t, eben.clone().multiplyScalar(schub * dt));
         if (auf && (w.weltZeit - (getroffen.get(t) ?? -9)) > 0.4) {
           getroffen.set(t, w.weltZeit);
           this.hieb(t, d.schaden, { art: 'zauber', wucht: 0.4, richtung: V(r.x, 0, r.z).normalize(), reaktion: 'leicht', stopp: false });
         }
       }
+      if (naechst) haft = naechst;   // der nächste auf dem Strahl
     };
   }
   // Hexer Q: Saugstrahl 2 s, Blut fließt vom Ziel zu ihm

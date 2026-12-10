@@ -8,8 +8,8 @@
 // bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.58';
-import { zuf, zw } from './teilchen.js?v=n0.58';
+import { rauschTextur } from './feuer.js?v=n0.59';
+import { zuf, zw } from './teilchen.js?v=n0.59';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -69,8 +69,8 @@ export const BLUTBILD = {
       if (!K.s) { K.s = this.wasser.nimm('straenge'); const U = K.s.U; U.fluss.value = 3; U.kante.value = 0.25; U.von.value = 0; U.bis.value = 1; U.alpha.value = 1; }
       const P = K.proben, q = w.clone().lerp(s, 0.85), vor = P.length ? P[P.length - 1] : null;
       P.push({ p: q, t });
-      while (P.length > 2 && t - P[0].t > 0.13) P.shift();
-      if (P.length >= 2) K.s.form(P.map(x => x.p), u => 0.042 * (0.2 + 0.8 * u) * (0.9 + 0.1 * Math.sin(u * 19 - t * 22)));
+      while (P.length > 2 && t - P[0].t > 0.09) P.shift();   // kurz: ein Schwall an der Klinge, keine Peitsche
+      if (P.length >= 2) K.s.form(P.map(x => x.p), u => 0.06 * (0.4 + 0.6 * u) * (0.9 + 0.1 * Math.sin(u * 19 - t * 22)));
       if (vor) {
         const v = q.clone().sub(vor.p).divideScalar(Math.max(dt, 1e-3)), sp = v.length();
         for (let i = this.anzahl(K, 'tr', Math.min(90, sp * 8), dt); i > 0; i--) this.tropfen.setzen({ p: q.clone().lerp(vor.p, zuf()), v: v.clone().multiplyScalar(zw(0.2, 0.55)).add(v3(zw(-0.4, 0.4), zw(0, 0.8), zw(-0.4, 0.4))), leben: zw(0.5, 0.9), farbe: zuf() < 0.3 ? E.ausbruchFunken : E.funken, breite: zw(0.01, 0.02), schwer: 1.8 });
@@ -81,15 +81,43 @@ export const BLUTBILD = {
     K.s = null; K.proben = [];
   },
   // abgerissenes Band fällt in 0,35 s, wird dünner und blendet aus
-  _blutAbriss(s, pts) {
+  _blutAbriss(s, pts, o = {}) {
     const v = pts.map(() => v3(zw(-0.3, 0.3), zw(0, 0.5), zw(-0.3, 0.3)));
     this.lauf((e, dt) => {
       for (let i = 0; i < pts.length; i++) { v[i].y -= 13.7 * dt; pts[i].addScaledVector(v[i], dt); }
       const k = Math.min(1, e.t / 0.35);
-      s.form(pts, u => 0.042 * (0.2 + 0.8 * u) * (1 - 0.6 * k));
+      s.form(pts, u => (o.r ?? 0.06) * (0.4 + 0.6 * u) * (1 - 0.6 * k));
       s.U.von.value = k * 0.9; s.U.alpha.value = 1 - k * k;
       if (k >= 1) { this.wasser.gib(s); return false; }
     }, true);
+  },
+
+  // Große Sichel (klingenbild._sichel) in Blut: dicker Blutbogen am äußeren Rand der Sichel statt Rauch, junger Teil (leben × 0,45),
+  // in der Mitte am dicksten; Tropfen fliegen vom vorderen Ende; weg() lässt den Bogen abreißen und fallen
+  _blutSichel(leben = 0.8) {
+    const s = this.wasser.nimm('straenge'), E = this.element, K = { aus: false, pts: null, q: null, tl: null };
+    s.U.fluss.value = 4; s.U.kante.value = 0.2; s.U.von.value = 0; s.U.bis.value = 1; s.U.alpha.value = 1;
+    return {
+      bild: (t, P) => {
+        if (K.aus || !P || P.length < 2) return;
+        const jung = P.filter(p => t - p.t < leben * 0.45);
+        if (jung.length < 2) { s.U.alpha.value *= 0.85; return; }
+        const n = Math.min(12, jung.length), pts = [];
+        for (let i = 0; i < n; i++) { const p = jung[Math.round(i * (jung.length - 1) / (n - 1))]; pts.push(p.f.clone().lerp(p.s, 0.82)); }
+        s.form(pts, u => 0.085 * Math.sin(Math.PI * (0.12 + 0.8 * u)) * (0.9 + 0.1 * Math.sin(u * 17 - t * 20)));
+        K.pts = pts;
+        const q = pts[pts.length - 1], dt = K.tl == null ? 0 : t - K.tl; K.tl = t;
+        if (K.q && dt > 0 && !this.gefroren) {
+          const v = q.clone().sub(K.q).divideScalar(dt);
+          for (let i = this.anzahl(K, 'tr', 70, dt); i > 0; i--) this.tropfen.setzen({ p: q.clone().lerp(K.q, zuf()), v: v.clone().multiplyScalar(zw(0.15, 0.45)).add(v3(zw(-0.5, 0.5), zw(0, 1), zw(-0.5, 0.5))), leben: zw(0.5, 1), farbe: zuf() < 0.3 ? E.ausbruchFunken : E.funken, breite: zw(0.012, 0.024), schwer: 1.8 });
+        }
+        K.q = q.clone();
+      },
+      weg: () => {
+        if (K.aus) return; K.aus = true;
+        if (K.pts && !this.gefroren) this._blutAbriss(s, K.pts, { r: 0.085 }); else this.wasser.gib(s);
+      },
+    };
   },
 
   // Ausbluten: n Stapel (1…5). Tropfen aus der Wunde, mehr je Stapel; ab 3 rinnt ein dünner Faden am Körper herab
