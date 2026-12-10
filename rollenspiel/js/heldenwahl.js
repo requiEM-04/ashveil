@@ -1,8 +1,8 @@
 // Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (gewürfelt, bleibt).
 // Eigenes Menü im Stil des Hauptmenüs. Gespeichert in localStorage ashveil.held = { klasse, waffe, element }.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.53';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.53';
-import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.53';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.54';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.54';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.54';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -12,6 +12,7 @@ export const ELEMENT_ZEICHEN = {
   pesthauch: '<path d="M16 3c-3.6 5.6-8.6 10.4-8.6 16 0 5 3.9 9 8.6 9s8.6-4 8.6-9c0-5.6-5-10.4-8.6-16zm-2.4 14.2a2 2 0 110 4 2 2 0 010-4zm5.2 3.6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z"/>',
   schwarzwasser: '<path d="M3 21c3.2 0 4.4-2.2 6.6-5.6C12 11.6 15 8 20.4 8c3.6 0 6.2 1.8 7.6 4.6-1.8-1-3.8-1.3-5.6-.6 1.8.6 3 2 3 3.8-2.2-1.6-5.4-1.4-7.2.6-1.9 2-2.6 4.6-4.6 6.2-1.6 1.3-3.8 1.8-6.6 1.8H3z"/><path d="M3 25.6h26v2.4H3z"/>',
   grabeserde: '<path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/>',
+  blut: '<path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/>',
 };
 const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -48,6 +48,7 @@ export const PROFIL_ELEMENTE = {
   pesthauch: { licht: '#8ac414', funke: '#b4e03a', art: 'gift' },
   schwarzwasser: { licht: '#9fb8c8', funke: '#dfeaf0', art: 'wasser' },
   grabeserde: { licht: '#a08060', funke: '#c0a080', art: 'erde' },
+  blut: { licht: '#c42234', funke: '#d4283a', art: 'glut' },   // Teilchen vorerst wie Glut, in Karmesin
 };
 
 // Bildausschnitt (Meter, Figur auf 1,78 m wie im Spiel): vom Scheitel (plus Luft) nach unten, leicht von oben.

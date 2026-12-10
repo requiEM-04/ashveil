@@ -10,24 +10,25 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.53';
-import { RUHE } from '../ruhe.js?v=n0.53';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.53';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.53';
-import { Faeden } from './faden.js?v=n0.53';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.53';
-import { VERKOHLEN } from './verkohlen.js?v=n0.53';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.53';
-import { NAHKAMPF } from './nahkampf.js?v=n0.53';
-import { FORMEN } from './formen.js?v=n0.53';
-import { GIFT } from './gift.js?v=n0.53';
-import { WASSERBILD } from './wasserbild.js?v=n0.53';
-import { ERDBILD } from './erdbild.js?v=n0.53';
-import { KLINGENBILD } from './klingenbild.js?v=n0.53';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.53';
-import { ELEMENTE } from './elemente.js?v=n0.53';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.53';
-import * as toeneDatei from './toene_datei.js?v=n0.53';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.54';
+import { RUHE } from '../ruhe.js?v=n0.54';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.54';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.54';
+import { Faeden } from './faden.js?v=n0.54';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.54';
+import { VERKOHLEN } from './verkohlen.js?v=n0.54';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.54';
+import { NAHKAMPF } from './nahkampf.js?v=n0.54';
+import { FORMEN } from './formen.js?v=n0.54';
+import { GIFT } from './gift.js?v=n0.54';
+import { WASSERBILD } from './wasserbild.js?v=n0.54';
+import { ERDBILD } from './erdbild.js?v=n0.54';
+import { KLINGENBILD } from './klingenbild.js?v=n0.54';
+import { RAILBILD } from './railbild.js?v=n0.54';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.54';
+import { ELEMENTE } from './elemente.js?v=n0.54';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.54';
+import * as toeneDatei from './toene_datei.js?v=n0.54';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -134,6 +135,7 @@ export class Zauberbild {
     this.schweifR = new Schweif(szene, 'rauch', { leben: 0.42, farbe: STIL.E.schweif, nach: 0.14 });
     this.schweifR.U.deck.value = 0.7; this.schweifR.U.enden.value = 0.12;
     this._klingenPools(szene);  // große Krieger-Hiebe: Rauch-Sicheln aus dem gleichen Stoff (klingenbild.js)
+    this._railPools(szene);    // Railgun-Strahl (Schütze Ulti): Kern mit Wendeln, Nachglühen, Rauchband (railbild.js)
     // Effekt-Lichter (fester Satz, damit sich die Shader nicht neu bauen); je Licht ein Halter, damit sich zwei Effekte nicht stören
     this.lichter = Array.from({ length: Q.lichter }, () => { const l = new T.PointLight(STIL.licht, 0, 12, 1.6); l.userData.halter = null; szene.add(l); return l; });
     this.lichtNr = 0;
@@ -190,7 +192,7 @@ export class Zauberbild {
     this._giftLeeren();
     this._wasserLeeren();
     this._erdLeeren();
-    this._klingenLeeren();
+    this._klingenLeeren(); this._railLeeren();
     this._kugelLeeren();
     this.bild(0.02);
   }
@@ -966,4 +968,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD, KLINGENBILD, KUGELBILD);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD, KLINGENBILD, KUGELBILD, RAILBILD);

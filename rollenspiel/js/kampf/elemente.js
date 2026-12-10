@@ -280,10 +280,12 @@ export const ELEMENTE = {
     // preis: Fähigkeiten kosten leben Leben, die Abklingzeit sinkt auf abkling (Anteil)
     zustand: { art: 'blutung', max: 5, tick: 1, proStapel: 1, dauer: 5, fontaene: 28, raub: 0.15, preis: { leben: 8, abkling: 0.3 } },
     zauber: {
+      // Formen wie beim Feuer, Wirkung eigen (Wunsch 10.12.: Blut überall gleichwertig): Blutgeschoss, Blutball (lache s statt Brand:
+      // wer in der Lache steht, kriegt je zustand.tick einen Stapel), Q Blutfaden (blut Stapel je Ziel), E Aderlass (heilJe Leben je Ziel)
       kurz: { form: 'geschoss', tempo: 36, schaden: 8, flaeche: { r: 1.2, schaden: 4 }, abkling: 0.5 },
-      lang: { form: 'feuerball', tempo: 26, schaden: [8, 22], flaeche: { r: [2, 4], schaden: [5, 14] }, brand: [2.4, 3.6] },
-      q: { form: 'kette', schaden: 12, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 32, abkling: 14 },
-      e: { form: 'ring', r: 4.5, schaden: 15, abfall: 0.4, abkling: 16 },
+      lang: { form: 'feuerball', tempo: 26, schaden: [8, 22], flaeche: { r: [2, 4], schaden: [5, 14] }, brand: [2.4, 3.6], lache: true },
+      q: { form: 'kette', schaden: 12, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 32, abkling: 14, blut: 2 },
+      e: { form: 'ring', r: 4.5, schaden: 15, abfall: 0.4, abkling: 16, heilJe: 4 },
       // F Blutmond: alle Blutenden in r m platzen (platzen + jeStapel je Stapel), der Held saugt saugen davon als Leben auf
       f: { form: 'blutmond', weite: 32, r: 15, platzen: 20, jeStapel: 8, saugen: 0.5 },
     },

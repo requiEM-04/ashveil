@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.53';
-import { KLASSEN } from './klassen_daten.js?v=n0.53';
-import * as toene from './toene_datei.js?v=n0.53';
-import { WELLE } from './klingenbild.js?v=n0.53';
+import { BLUT } from './formen.js?v=n0.54';
+import { KLASSEN } from './klassen_daten.js?v=n0.54';
+import * as toene from './toene_datei.js?v=n0.54';
+import { WELLE } from './klingenbild.js?v=n0.54';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -33,6 +33,7 @@ export const HALTEN_KLASSE = {
       gift: { koerper: 82, kopf: 135, stapel: 2 },    // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
       wasser: { koerper: 95, kopf: 150, schub: 3 },   // durchnässt (langsamer) und 3 m zurückgestoßen
       erde: { koerper: 95, kopf: 150 },               // erschüttert (+25 % Schaden für 6 s)
+      blut: { koerper: 95, kopf: 150, blut: 3 },      // drei Blutungs-Stapel (der Treffer selbst und zwei dazu)
     },
   },
 };
@@ -839,16 +840,17 @@ export class Faehigkeiten {
     h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
     ww.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     ww.ladeGesamt[w.name] = ww.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
-    this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
-    ww.effekte.strahl(a, b, this.farbe, 0.3 + 0.4 * l, 0.6, false); ww.effekte.strahl(a, b, '#ffffff', 0.1 + 0.08 * l, 0.45, false);
-    ww.effekte.wucht?.({ wackeln: 8 + 8 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
     const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
     const eben = V(r.x, 0, r.z).normalize(), n = S[0] + (S[1] - S[0]) * l;
-    for (const { t } of this.linie(this.fuss(), eben, RAIL.weite, 0.6)) {
+    const reihe = this.linie(this.fuss(), eben, RAIL.weite, 0.6);
+    // Strahl mit Nacheffekt (railbild.js): Kern mit Wendeln, Nachglühen, Ionenspur, Rauchband, Austritt an jedem Gegner
+    this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
+    this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()) });
+    ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
+    for (const { t } of reihe) {
       this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um', stapel: E.stapel ?? null });
       if (t.tot) continue;
       this.ladeWirkung(t, eben, E);
-      for (let i = 1; i < (E.blut || 0); i++) ww.blutTreffer?.(t, 0);
       if (E.laenger && t.gift) t.gift.seit += E.laenger;
     }
     // Blitz: zappt alle bis umkreis m neben dem Strahl (nicht direkt getroffen), ein Bogen vom Strahl zum Ziel, plus eine Ladung
@@ -864,7 +866,7 @@ export class Faehigkeiten {
   }
   // Schaden und Wirkung nach Ladung l (0…1); Element-Geschoss, Umwerfen und Wirkung nur voll geladen
   ladeWerte(l) {
-    const L = HALTEN_KLASSE.ladeschuss, E = L.element[this.w.E.art] || {}, voll = l >= 1, k1 = E.koerper ?? L.koerper[1], h1 = E.kopf ?? L.kopf[1];
+    const L = HALTEN_KLASSE.ladeschuss, E = L.element[this.w.blutArt ? 'blut' : this.w.E.art] || {}, voll = l >= 1, k1 = E.koerper ?? L.koerper[1], h1 = E.kopf ?? L.kopf[1];
     return {
       schaden: L.koerper[0] + (k1 - L.koerper[0]) * l, kopf: L.kopf[0] + (h1 - L.kopf[0]) * l,
       um: voll, element: voll, stapel: voll ? E.stapel ?? null : null, wirkung: voll ? (t, r) => this.ladeWirkung(t, r, E) : null,
@@ -875,6 +877,7 @@ export class Faehigkeiten {
     if (E.brand) this.brandAuf(t, E.brand);
     if (E.ladung) ww.ladungGeben(t, E.ladung);
     if (E.schub) ww.puppen.schub?.(t, r, E.schub);
+    for (let i = 1; i < (E.blut || 0); i++) ww.blutTreffer?.(t, 0);   // blut: Stapel gesamt, einen gibt der Treffer selbst
   }
   // Getroffener brennt dauer s: Flamme am Körper, Brand-Ticks wie im Element-Blatt (Feuer: 2 je 0,5 s)
   brandAuf(t, dauer) {
