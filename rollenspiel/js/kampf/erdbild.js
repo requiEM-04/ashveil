@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.47';
-import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.47';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.47';
-import { UMGEBUNG } from './feuer.js?v=n0.47';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.48';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.48';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.48';
+import { UMGEBUNG } from './feuer.js?v=n0.48';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

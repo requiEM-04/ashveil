@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.47';
-import * as klang from '../../../js/klang.js?v=n0.47';
-import { Zeitvertrag } from './zeit.js?v=n0.47';
-import * as toene from './toene_datei.js?v=n0.47';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.47';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.47';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.47';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.47';
+import { R, festerQuader } from '../physik.js?v=n0.48';
+import * as klang from '../../../js/klang.js?v=n0.48';
+import { Zeitvertrag } from './zeit.js?v=n0.48';
+import * as toene from './toene_datei.js?v=n0.48';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.48';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.48';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.48';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.48';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -30,7 +30,7 @@ export const WAFFEN = [
   { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.28, 0.88],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
     hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: aufladen, loslassen: Rundschlag' },
-  { name: 'hammer', titel: 'Hammer', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
+  { name: 'hammer', titel: 'Axt', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
     hinweis: 'Linke Maus: Schlag, weiter klicken: drei Schläge · halten: aufladen, loslassen: Wuchtschlag mit Druckwelle' },
   // Schuss und Nachladen aus Blender (Schuss in Bild 1, beide enden in der Zielhaltung); schussEnde = ab da wieder im Anschlag.
@@ -1978,7 +1978,7 @@ export class Waffen {
     const w = this.waffe, magier = w.art === 'zauber', B = this.blitzArt, G = this.giftArt, W = this.wasserArt, Er = this.erdArt, Z = this.E.zauber;
     return {
       klasse: this.klasse, element: this.element, wahl: this.erlaubt.indexOf(this.wahl), ladung: this.waffe?.art === 'zauber' ? this.ladung : 0, platz: false,   // Ladebalken nur bei Zaubern; Waffen ohne (Rückmeldung 09.12.: man sieht und hört das Aufladen)
-      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || (G && x.hinweisGift) || (W && x.hinweisWasser) || (Er && x.hinweisErde) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
+      waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: KLASSEN[this.klasse]?.waffeTitel?.[x.name] || x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || (G && x.hinweisGift) || (W && x.hinweisWasser) || (Er && x.hinweisErde) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       // Namen der Fähigkeiten sind Vorschläge
       // Magier: Q, E und F aus dem Element, R von der Klasse; alle anderen ganz aus klassen.js
       faehig: this.fk.magier ? [

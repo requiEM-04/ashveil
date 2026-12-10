@@ -1,17 +1,17 @@
 // Tafel „Gemeinsam spielen“: Profil, Raum mit Einladelink (bis zu vier), Freunde (online, einladen, hinzufügen), Meldungen und die kleine Anzeige im Spiel.
 // Baut sich selbst in die Seite ein (Knopf in der Pause-Tafel, eigenes CSS). Keine Klick-Töne.
-import { SILHOUETTE } from './profilbild.js?v=n0.47';
-import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.47';
+import { SILHOUETTE } from './profilbild.js?v=n0.48';
+import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.48';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', magier: 'Magier', hexer: 'Hexer', alle: 'Alle Waffen' };
+const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', magier: 'Magier', alle: 'Alle Waffen' };
 
 export class Tafel {
   constructor(netz) {
     this.netz = netz;
     this.einladungen = [];
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.47', import.meta.url).href;
+    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.48', import.meta.url).href;
     document.head.appendChild(css);
 
     // Knopf in der Pause-Tafel

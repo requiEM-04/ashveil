@@ -1,8 +1,8 @@
 // Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (gewürfelt, bleibt).
 // Eigenes Menü im Stil des Hauptmenüs. Gespeichert in localStorage ashveil.held = { klasse, waffe, element }.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.47';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.47';
-import { WAFFEN_TEXT } from './kampf/klassen_daten.js?v=n0.47';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.48';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.48';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.48';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -17,7 +17,7 @@ const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</sv
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function heldLesen() {
-  try { const h = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null'); if (h && KLASSEN[h.klasse] && !KLASSEN[h.klasse].test) return h; } catch (e) { /* ohne Speicher */ }
+  try { const h = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null'); if (h && KLASSEN[h.klasse] && !KLASSEN[h.klasse].test) { if (!KLASSEN[h.klasse].waffen.includes(h.waffe)) h.waffe = KLASSEN[h.klasse].waffen[0]; return h; } } catch (e) { /* ohne Speicher */ }
   return null;
 }
 function heldSpeichern(h) { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(h)); localStorage.setItem('ashveil.element', h.element); } catch (e) { /* ohne Speicher */ } }
@@ -60,7 +60,7 @@ export class Heldenwahl {
         return `<li><kbd>${'QER'[i]}</kbd>${esc(name)}</li>`;
       }).join('');
       const ulti = K.ulti === 'element' ? 'Ulti des Elements' : ULTI_WIRKUNG[K.ulti]?.titel || '';
-      b.innerHTML = `${svg(K.zeichen)}<b>${esc(K.titel)}</b><small>${esc(K.rolle)}</small><ul>${kit}<li class="ulti"><kbd>F</kbd>${esc(ulti)}</li></ul><span class="pool">${K.waffen.map(w => esc(WAFFEN_TEXT[w].titel)).join(' · ')}</span>`;
+      b.innerHTML = `${svg(K.zeichen)}<b>${esc(K.titel)}</b><small>${esc(K.rolle)}</small><ul>${kit}<li class="ulti"><kbd>F</kbd>${esc(ulti)}</li></ul><span class="pool">${K.waffen.map(w => esc(waffeTitel(id, w))).join(' · ')}</span>`;
       b.onclick = () => { this.wahl.klasse = id; this.wahl.waffe = K.waffen.length === 1 ? K.waffen[0] : null; this.markieren(); };
       b.ondblclick = () => { this.wahl.klasse = id; this.weiter(); };
       kl.appendChild(b);
@@ -139,7 +139,7 @@ export class Heldenwahl {
     wb.disabled = !ok;
     wb.textContent = this.seite === 3 ? 'Held erschaffen' : 'Weiter';
     const K = KLASSEN[this.wahl.klasse];
-    this.el.querySelector('.mitte').textContent = K ? K.titel + (this.wahl.waffe ? ' · ' + WAFFEN_TEXT[this.wahl.waffe].titel : '') + (this.wahl.element ? ' · ' + ELEMENTE[this.wahl.element].name : '') : '';
+    this.el.querySelector('.mitte').textContent = K ? K.titel + (this.wahl.waffe ? ' · ' + waffeTitel(this.wahl.klasse, this.wahl.waffe) : '') + (this.wahl.element ? ' · ' + ELEMENTE[this.wahl.element].name : '') : '';
   }
 
   weiter() {
