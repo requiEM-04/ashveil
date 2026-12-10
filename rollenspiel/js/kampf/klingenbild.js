@@ -547,6 +547,42 @@ export const KLINGENBILD = {
   // ---------- Schattentanz (Ulti-Wirkung des Schurken) ----------
   // folgen: Fuß des Helden, dauer s. Kurze Klingenschnitte aus Rauch zucken um ihn (Bogen ~100°, schräg, Hüfte bis Schulter),
   // Rauch löst sich von Körper und Füßen, wenig Glut. Kein Leuchten am Körper. Welt-Zeit.
+  // Schurke R Verbergen (Rückmeldung 10.12.): der Held zerfließt in Schatten. Rauch sinkt vom Körper zum Boden und läuft aus,
+  // flacher Ring an den Füßen, Schattenlache, wenige Funken fallen. Farben aus dem Element-Blatt. p: Fuß
+  verschwinden(p) {
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), A = p.clone();
+    for (let i = 0; i < 22; i++) {
+      const h = zw(0.2, 1.8), a = zuf() * 6.28, r = zw(0.1, 0.3);
+      this.ballen.setzen({ p: A.clone().add(v3(Math.cos(a) * r, h, Math.sin(a) * r)), v: v3(Math.cos(a) * zw(0.3, 0.9), -zw(0.6, 1.6) * h * 0.6, Math.sin(a) * zw(0.3, 0.9)), leben: zw(0.6, 1.1),
+        groesse: [0.14, zw(0.32, 0.5)], deck: 0.9, farbe: E.rauchT, glut: 0.1 * ga, glutAb: 3, auftrieb: 0, luft: 2.5, boden: A.y });
+    }
+    this.funkenRegen(A.clone().setY(A.y + 1.2), Math.round(8 * fa), { richtung: v3(0, -1, 0), buendel: 0.9, v0: 0.5, v1: 2, l1: 0.6, boden: A.y, breite: 0.012 });
+    this.flecken.setzen({ p: A, radius: 0.9, dauer: 3, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.2 });
+    const R = this._sichel({ leben: 1, glut: 0.5, dichte: [1.3, 0.9], deck: 0.85, enden: 0 });
+    this.lauf((e) => { const t = e.t; if (t < 0.6) this._ringBand(R, t, A, 0.25 + 1.3 * aus(t / 0.35), 0.03, 0.5 - 0.3 * aus(t / 0.3), 0.08 + 0.9 * glatt(t / 0.55), 28, 0.6); else { R.weg(); return false; } }, true);
+  },
+  // Wiederauftauchen: kurzer Ausbruch aus dem Körper nach außen, schneller Ring, Funken nach vorn und oben. Kein Licht am Helden
+  auftauchen(p, d = v3(0, 0, 1)) {
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), A = p.clone();
+    for (let i = 0; i < 18; i++) {
+      const h = zw(0.3, 1.7), a = zuf() * 6.28;
+      this.ballen.setzen({ p: A.clone().add(v3(Math.cos(a) * 0.15, h, Math.sin(a) * 0.15)), v: v3(Math.cos(a) * zw(2, 4), zw(0, 1), Math.sin(a) * zw(2, 4)).addScaledVector(d, zw(0.5, 1.5)), leben: zw(0.4, 0.7),
+        groesse: [0.1, zw(0.3, 0.45)], deck: 0.85, farbe: E.rauchT, glut: 0.25 * ga, glutAb: 3, auftrieb: 0.2, luft: 4, boden: A.y });
+    }
+    this.funkenRegen(A.clone().setY(A.y + 1.1), Math.round(22 * fa), { richtung: d.clone().add(v3(0, 0.6, 0)).normalize(), buendel: 0.9, v0: 2, v1: 6, l1: 0.6, boden: A.y, breite: 0.016 });
+    const R = this._sichel({ leben: 0.6, glut: 0.8, dichte: [1.5, 0.9], deck: 0.9, enden: 0 });
+    this.lauf((e) => { const t = e.t; if (t < 0.35) this._ringBand(R, t, A, 0.3 + 1.8 * aus(t / 0.2), 0.05, 0.9 - 0.5 * aus(t / 0.2), 0.1 + 0.9 * glatt(t / 0.3), 28, 0.6); else { R.weg(); return false; } }, true);
+    this.wackeln(4, A);
+  },
+  // Erster Treffer aus dem Verbergen (doppelter Schaden): Prall in doppelter Stärke, Funken- und Rauchstoß durch das Ziel
+  hinterhalt(p, d = v3(0, 0, 1)) {
+    const E = this.element, fa = funkenAnteil(E);
+    this.elementPrall(p.clone(), d.clone(), 2.4);
+    this.funkenRegen(p.clone(), Math.round(26 * fa) + 6, { richtung: d.clone(), buendel: 0.5, v0: 3, v1: 8, l1: 0.5, breite: 0.016 });
+    for (let i = 0; i < 8; i++) this.ballen.setzen({ p: p.clone(), v: d.clone().multiplyScalar(zw(2, 5)).add(v3(zw(-0.8, 0.8), zw(-0.3, 0.8), zw(-0.8, 0.8))), leben: zw(0.4, 0.7), groesse: [0.08, zw(0.25, 0.4)], deck: 0.85, farbe: E.rauchT, glut: 0.2, glutAb: 3, auftrieb: 0.2, luft: 4 });
+    this.wackeln(6, p);
+  },
+
   schattentanz({ folgen = null } = {}, dauer = 6) {
     if (!folgen) return;
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), TAKT = 0.38, ZIEH = 0.09;
