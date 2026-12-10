@@ -2,7 +2,7 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.58';
+import { ausgang } from '../../../js/klang.js?v=n0.59';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -18,14 +18,15 @@ const LISTE = {
   // Schütze: Schuss-Töne v2 (Mischung aus altem Spiel-Schuss und echtem Knall, Pistole leiser und kürzer)
   schuss_pistole: ['schuss_pistole', 3, 0.85], schuss_muskete: ['schuss_muskete', 3, 1], schuss_ladung: ['schuss_ladung', 2, 1],
   held_getroffen: ['e1_held_getroffen', 3, 0.9], koerper_faellt: ['e2_koerper_faellt', 3, 0.85], feuer_knistern: ['j1_feuer_knistern', 1, 0.4],
-  // Krieger-Paket v2 (09.12., im Stil des gebauten Aufladen-Tons; Bass schon in den Dateien: dazu kein bass() und kein
+  // Krieger-Paket v2 (09.12.; Schwung, Treffer, Wuchtschlag und Ulti-Entladung seit 10.12. je eine Variante aus der earshot-Probe,
+  // gewählt in der Hörprobe, die alten brummten; im Stil des gebauten Aufladen-Tons; Bass schon in den Dateien: dazu kein bass() und kein
   // gebauter Ton sichel/sturm/welle): Schwert-Hieb, Feuer-Schweif, Rundschlag, Sturmschritt, Klingenwelle, Ulti-Entladung.
   // Ulti-Laden bleibt der gebaute Ton aufladen (zauberbild, gewünscht)
-  krieger_wusch: ['krieger_wusch', 3, 0.8], krieger_treffer: ['krieger_treffer', 3, 1], feuer_schweif: ['feuer_schweif', 3, 1],
-  rundschlag_wusch: ['rundschlag_wusch', 2, 1], rundschlag_treffer: ['rundschlag_treffer', 2, 1], ulti_entladung: ['ulti_entladung', 2, 1],
+  krieger_wusch: ['krieger_wusch', 1, 0.8], krieger_treffer: ['krieger_treffer', 1, 1], feuer_schweif: ['feuer_schweif', 3, 1],
+  rundschlag_wusch: ['rundschlag_wusch', 2, 1], rundschlag_treffer: ['rundschlag_treffer', 2, 1], ulti_entladung: ['ulti_entladung', 1, 1],
   sturmschritt: ['sturmschritt', 2, 1], klingenwelle: ['klingenwelle', 2, 1], klingenwelle_aufprall: ['klingenwelle_aufprall', 2, 1],
   // Berserker und Schurke (09.12., gleiches Rezept, Bass in den Dateien, Zeit 0 = Auslöser)
-  wuchtschlag: ['wuchtschlag', 2, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1], erdstoss: ['erdstoss', 2, 1],
+  wuchtschlag: ['wuchtschlag', 1, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1], erdstoss: ['erdstoss', 2, 1],
   ausfall: ['ausfall', 2, 1], schattenschritt: ['schattenschritt', 2, 1], schattentanz: ['schattentanz', 2, 0.85],
   // Axt (Berserker), Säbel (Schurke), Feuer-Zauber (10.12., Bass in den Dateien: kein bassKit, kein gebauter Ton dazu)
   // Nur Colinis Auswahl aus der Hörprobe (10.12.): Axt-Schwung alle drei, sonst je eine Variante
