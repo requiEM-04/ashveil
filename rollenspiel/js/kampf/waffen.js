@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.50';
-import * as klang from '../../../js/klang.js?v=n0.50';
-import { Zeitvertrag } from './zeit.js?v=n0.50';
-import * as toene from './toene_datei.js?v=n0.50';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.50';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.50';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.50';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.50';
+import { R, festerQuader } from '../physik.js?v=n0.51';
+import * as klang from '../../../js/klang.js?v=n0.51';
+import { Zeitvertrag } from './zeit.js?v=n0.51';
+import * as toene from './toene_datei.js?v=n0.51';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.51';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.51';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.51';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.51';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -161,6 +161,7 @@ export class Waffen {
   }
   get blitzArt() { return this.E.art === 'blitz'; }
   get giftArt() { return this.E.art === 'gift'; }
+  get blutArt() { return this.E.zustand?.art === 'blutung'; }   // Blut: Bilder wie Feuer (art 'feuer'), eigene Mechanik
   get wasserArt() { return this.E.art === 'wasser'; }
   get erdArt() { return this.E.art === 'erde'; }
   brust() { return this._brust.copy(this.steuerung.fuss).setY(this.steuerung.fuss.y + 1.15); }
@@ -290,6 +291,7 @@ export class Waffen {
     this.beiSchaden?.(puppe, schaden, folge);
     if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN);
     this.fk.nachTreffer(puppe, schaden);
+    if (this.blutArt && art !== 'blut' && art !== 'brand') this.blutTreffer(puppe, schaden);
     if (this.giftArt && art !== 'gift') {
       const n = stapel ?? (art === 'zauber' || bild === 'kit' ? 1 : 0);
       if (puppe.tot) this.giftTod(puppe, n); else if (n > 0) this.stapelGeben(puppe, n);
@@ -330,7 +332,8 @@ export class Waffen {
     if (this.waelle.length) this.waelle = this.waelle.filter(w => { if (this.weltZeit < w.bis && !w.h.weg) return true; this.wallAbbau(w); return false; });
     this.kugelnBild(dW);
     this.blitzZustand(dW);
-    this.giftZustand(dW);
+    this.giftZustand(dW); this.blutZustand(dW);
+    if (this.blutArt) this.blutPreis();
     if (this.wartet) { this.wartet.t -= dt; if (this.wartet.t <= 0) this.wartet = null; }
 
     const w = this.waffe;
@@ -1396,6 +1399,59 @@ export class Waffen {
     }
     this.wolken = this.wolken.filter(w => !w.fertig);
   }
+  // ---------- Blut (Element-Blatt blut) ----------
+  // Treffer des Helden: Lebensraub, wenn das Ziel schon blutet; dann ein Stapel, bei max platzt die Fontäne
+  blutTreffer(t, schaden) {
+    const Z = this.E.zustand;
+    if (t.blut?.n > 0 && schaden > 0) this.fk.heilen(schaden * Z.raub);
+    if (t.tot) { t.blut = null; return; }
+    const b = t.blut ||= { n: 0, seit: 0, tick: 0 };
+    b.n++; b.seit = this.weltZeit;
+    this.effekte.funken(t.rumpf.clone(), this.E.kante, 4 + b.n * 2, 2.5, 0.5);   // Platzhalter: Tropfen je Stapel
+    if (b.n >= Z.max) {
+      t.blut = null;
+      this.effekte.funken(t.rumpf.clone().setY(t.rumpf.y + 0.3), this.E.kante, 40, 7, 0.8); this.effekte.ring(t.p.clone(), this.E.kante, 1.6, 0.5);
+      this.zauberbild.ton('platsch', { gain: 0.35 }, t.rumpf);
+      this.treffer(t, Z.fontaene, { punkt: t.rumpf.clone(), wucht: 0.6, art: 'blut', krit: true });
+    }
+  }
+  // je Bild (Welt-Zeit): Blutungs-Schaden im Takt, Stapel verfallen nach dauer s ohne neuen Treffer
+  blutZustand(dW) {
+    if (dW <= 0) return;
+    const Z = this.E.zustand, blut = Z.art === 'blutung';
+    for (const t of this.puppen.liste) {
+      const b = t.blut; if (!b) continue;
+      if (t.tot || !blut || this.weltZeit - b.seit > Z.dauer) { t.blut = null; continue; }
+      b.tick += dW;
+      if (b.tick >= Z.tick) { b.tick -= Z.tick; this.treffer(t, Math.round(b.n * Z.proStapel), { punkt: t.rumpf.clone(), wucht: 0, art: 'blut', reaktion: 'keine' }); }
+    }
+  }
+  // Blutpreis: wird eine Abklingzeit (Q/E/R der Klasse, Q/E des Magiers) neu gesetzt, kostet das Leben, dafür ist sie kürzer
+  blutPreis() {
+    const P = this.E.zustand.preis, alt = this._cdAlt ||= {};
+    for (const [quelle, cd] of [['w', this.cd], ['k', this.fk.cd]]) for (const k of Object.keys(cd || {})) {
+      const id = quelle + k;
+      if (cd[k] > (alt[id] ?? 0) + 0.5) { cd[k] *= P.abkling; this.fk.kosten(P.leben); }
+      alt[id] = cd[k];
+    }
+  }
+  // Ulti Blutmond: alle Blutenden in r m platzen, je Stapel mehr; der Held saugt einen Teil als Leben auf
+  blutmond() {
+    const F = this.E.zauber.f, f = this.steuerung.fuss.clone(), brust = f.clone().setY(f.y + 1.3);
+    this.ulti = 0;
+    this.held.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: 1.6 });
+    this.effekte.wucht?.({ wackeln: 10 }); this.bassKit('schlag', 1.4); this.effekte.ring(f, this.E.kante, F.r, 0.8);
+    let summe = 0;
+    for (const t of this.puppen.liste) {
+      if (t.tot || !(t.blut?.n > 0) || Math.hypot(t.p.x - f.x, t.p.z - f.z) > F.r) continue;
+      const s = F.platzen + F.jeStapel * t.blut.n; t.blut = null;
+      this.effekte.strahl(t.rumpf.clone(), brust, this.E.kante, 0.1, 0.7, false);   // Platzhalter: Blutfaden zum Helden
+      this.effekte.funken(t.rumpf.clone(), this.E.kante, 30, 6, 0.7);
+      this.treffer(t, s, { punkt: t.rumpf.clone(), wucht: 1.0, art: 'blut', krit: true });
+      summe += s;
+    }
+    if (summe > 0) this.fk.heilen(Math.round(summe * F.saugen));
+  }
   // je Bild (Welt-Zeit): Wolken, Gift-Schaden im Takt, Stapel verfallen, Schwächung
   giftZustand(dW) {
     if (dW <= 0) return;
@@ -1839,6 +1895,7 @@ export class Waffen {
   }
 
   ultiStart() {
+    if (this.blutArt) return this.blutmond();
     const h = this.held, s = this.steuerung, U = ULTI;
     const mitte = this.ultiPunkt() || s.fuss.clone();
     const ab = t => Math.hypot(t.p.x - mitte.x, t.p.z - mitte.z);

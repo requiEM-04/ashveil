@@ -6,7 +6,7 @@
 // emissive der Materialien bleibt nutzbar (Element-Kante beim Treffer: m.emissive.setRGB wie bisher).
 // Einbau: new Verkohlen(wurzel) VOR dem Sammeln der Materialien; brennen(dauer) beim Anzünden; schritt(dt) je Bild; zuruecksetzen() beim Wiederkehren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.50';
+import { rauschTextur } from './feuer.js?v=n0.51';
 const { uniform, float, vec3, smoothstep, abs, max, texture3D, positionLocal, materialColor, materialEmissive, time } = T.TSL;
 
 // gemeinsam für alle Körper, je Element setzen: VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0
