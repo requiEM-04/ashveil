@@ -1,6 +1,6 @@
 // Einstieg: erst das Hauptmenü, „Feldzug beginnen“ startet das Testgelände.
 // Mit ?ohnefang (automatische Prüfungen), ?direkt oder einem Einladelink (?raum=…) geht es gleich ins Spiel.
-import './browser_tasten.js?v=n0.68';
+import './browser_tasten.js?v=n0.69';
 const P = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tageszeit';
@@ -11,11 +11,11 @@ const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().le
 const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
-const spiel = () => import('./start.js?v=n0.68');
+const spiel = () => import('./start.js?v=n0.69');
 // Töne: gleiche Wahl wie in der Pause (ton_einstellung.js)
-const tonModul = () => import('./ton_einstellung.js?v=n0.68');
+const tonModul = () => import('./ton_einstellung.js?v=n0.69');
 // Blitze und Wackeln: gleiche Wahl wie in der Pause (ruhe.js)
-const ruheModul = () => import('./ruhe.js?v=n0.68');
+const ruheModul = () => import('./ruhe.js?v=n0.69');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -39,7 +39,7 @@ async function menue() {
   let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
   const zumSpiel = () => { profilHeld?.weg(); profilHeld = null; hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); laden.hidden = false; spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.68'); }
+  try { M = await import('../menue/menue.js?v=n0.69'); }
   catch (e) { console.error(e); zumSpiel(); return; }
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
@@ -137,7 +137,7 @@ async function menue() {
   // Der Held: Klasse, Waffe, Element aus der Heldenerschaffung; Bild aus der Raum-Tafel im Spiel, sonst Umriss als Platzhalter
   async function heldDaten() {
     try {
-      const [{ KLASSEN, waffeTitel }, { ELEMENTE }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.68'), import('./kampf/elemente.js?v=n0.68')]);
+      const [{ KLASSEN, waffeTitel }, { ELEMENTE }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.69'), import('./kampf/elemente.js?v=n0.69')]);
       const h = JSON.parse(lies('ashveil.held') || 'null'), K = KLASSEN[h?.klasse];   // wie heldenwahl.heldLesen
       if (!K || K.test) return null;
       const waffe = K.waffen.includes(h.waffe) ? h.waffe : K.waffen[0];
@@ -147,7 +147,7 @@ async function menue() {
   async function profilZeigen() {
     const i = ichMitId();
     nameFeld.value = i.name || ''; nameFeld.classList.remove('falsch', 'gemerkt');
-    import('./netz/konto.js?v=n0.68').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
+    import('./netz/konto.js?v=n0.69').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
     const bildEl = profil.querySelector('.held-bild img');
     let bild = null; try { bild = JSON.parse(lies(VOR + 'profilbild')); } catch (e) { /* keins */ }
     bildEl.hidden = !bild; if (bild) bildEl.src = bild;
@@ -166,7 +166,7 @@ async function menue() {
   async function profilHeldZeigen(h) {
     if (document.body.classList.contains('ohne-webgl')) return;
     try {
-      const { ProfilHeld } = await import('../menue/profilheld.js?v=n0.68');
+      const { ProfilHeld } = await import('../menue/profilheld.js?v=n0.69');
       profilHeld ||= new ProfilHeld(profil.querySelector('.held-bild'), { ruhig: () => M.ruhigIst(), pixel: lies(GRAFIK) === 'leicht' ? 1 : 2 });
       await profilHeld.zeigen(h ? { klasse: h.klasse, waffe: h.waffeName, element: h.elementName, farbe: h.farbe } : null);
     } catch (e) { console.warn('Profil: Held in 3D nicht da', e); }
@@ -183,7 +183,7 @@ async function menue() {
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Profil im Raum: Name sofort, der Held kommt nach (seine Daten brauchen die Spielmodule)
   async function raumProfil() {
-    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.68');
+    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.69');
     return { id: i.id, name: i.name || 'Gast ' + codeVon(i.id).slice(0, 3), klasse: null, held: '' };
   }
   const heldNachreichen = w => heldDaten().then(h => { if (h && wr === w) w.profilNeu({ klasse: h.klasse, held: `${h.titel} · ${h.element}` }); });
@@ -217,7 +217,7 @@ async function menue() {
   }
   function raumVerlassen() { wr?.verlassen(); wr = null; }
   async function warteraum() {
-    const { Warteraum } = await import('./netz/warteraum.js?v=n0.68');
+    const { Warteraum } = await import('./netz/warteraum.js?v=n0.69');
     raumVerlassen();
     wr = new Warteraum(await raumProfil(), {
       beiAenderung: raumAnzeigen,
@@ -227,7 +227,7 @@ async function menue() {
     return wr;
   }
   // Module schon beim Überfahren holen, dann geht Erzeugen und Beitreten ohne Wartezeit
-  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.68').catch(() => {}); import('./netz/konto.js?v=n0.68').catch(() => {}); };
+  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.69').catch(() => {}); import('./netz/konto.js?v=n0.69').catch(() => {}); };
   for (const k of document.querySelectorAll('#hauptmenue .paar .punkt')) { k.addEventListener('pointerenter', raumVorladen, { once: true }); k.addEventListener('focus', raumVorladen, { once: true }); }
   $('#hauptmenue .punkt[data-raum-neu]').addEventListener('click', async () => {
     tafelZeigen('raum'); raumVerlassen(); raumAnzeigen();

@@ -10,7 +10,7 @@ export const STANDARD = {
   luftkontrolle: 1.0,    // Anteil der Beschleunigung in der Luft
   drehen: 30,            // wie schnell sich die Figur zur Laufrichtung dreht
   sprunghoehe: 2.15,     // m bei gehaltener Leertaste (Rückmeldung 10.12.)
-  doppelsprung: 1.5,     // m, zweiter Sprung in der Luft (0 = aus)
+  doppelsprung: 2.5,     // m, zweiter Sprung in der Luft (0 = aus; Colinis Regler-Wert 10.12.)
   luftdash: 7,           // m/s über dem Renntempo beim Luft-Dash (Umschalt in der Luft, 0 = aus)
   kurzsprung: 0.6,       // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
   schwerkraft: 17,       // m/s² beim Steigen

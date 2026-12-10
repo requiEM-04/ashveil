@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.68';
-import { freieStrecke } from './physik.js?v=n0.68';
-import { RUHE } from './ruhe.js?v=n0.68';
+import { W } from './werte.js?v=n0.69';
+import { freieStrecke } from './physik.js?v=n0.69';
+import { RUHE } from './ruhe.js?v=n0.69';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -115,7 +115,15 @@ export class Verfolger {
     else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
     this.k.position.copy(s).addScaledVector(rueck, this.abstand);
     this.k.position.y += (this.delle || 0) * ruhe;
-    this.k.rotation.set(this.nick, this.gier, 0);
+    // Mitneigen (Reel 192): beim schnellen Kurvenlauf und im Flug neigt sich das Bild leicht in die Kurve, höchstens 2,5°;
+    // folgt dem Wackel-Regler, nicht beim Zielen
+    if (this._gierAlt === undefined || sofort) this._gierAlt = this.gier;
+    let dg = this.gier - this._gierAlt; this._gierAlt = this.gier;
+    dg = Math.atan2(Math.sin(dg), Math.cos(dg));
+    const drehRate = dt > 0 ? dg / dt : 0;
+    const neigZiel = Math.max(-0.044, Math.min(0.044, drehRate * 0.012)) * Math.min(1, sprint + (this.inLuft ? 0.5 : 0)) * ruhe * (1 - this.zielIst);
+    this.neig = (this.neig || 0) + (neigZiel - (this.neig || 0)) * Math.min(1, dt * 6);
+    this.k.rotation.set(this.nick, this.gier, this.neig);
     // Ego-Sicht: in 0,4 s vom Platz hinter der Schulter zu den Augen (Blickrichtung bleibt gleich, nur der Standort wandert);
     // das Auge folgt dem Kopf leicht geglättet, ein Stück vor dem Gesicht, damit der (ausgeblendete) Kopf nie ins Bild ragt
     this.egoIst += Math.max(-dt / 0.4, Math.min(dt / 0.4, this.ego - this.egoIst));
