@@ -5,8 +5,8 @@
 // dunkelt die Welt ab (drinnen 0 … 1, start.js); die Fackel leuchtet auch ihn an.
 // Farben aus dem Regie-Blatt (konzept/eingang.md): Fackel Glutorange #e07a2a, unten Karmesin #9e1c26.
 import * as T from 'drei';
-import { festesNetz, festerQuader } from './physik.js?v=n0.66';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.66';
+import { festesNetz, festerQuader } from './physik.js?v=n0.67';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.67';
 
 const MODELL = new URL('../../modelle/welt/krypta_abgang.glb', import.meta.url).href;
 const UNSICHTBAR = ['schwelle_maske', 'schwelle_ausloeser', 'schwelle_kollision_aussen', 'schwelle_kollision_innen'];
