@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.61';
-import * as klang from '../../../js/klang.js?v=n0.61';
-import { Zeitvertrag } from './zeit.js?v=n0.61';
-import * as toene from './toene_datei.js?v=n0.61';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.61';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.61';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.61';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.61';
+import { R, festerQuader } from '../physik.js?v=n0.62';
+import * as klang from '../../../js/klang.js?v=n0.62';
+import { Zeitvertrag } from './zeit.js?v=n0.62';
+import * as toene from './toene_datei.js?v=n0.62';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.62';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.62';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.62';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.62';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -1107,12 +1107,15 @@ export class Waffen {
     const b = this.boden(p, Math.max(rad, 3));
     this.zauberbild.einschlag(p, r, { gross, radius: rad, boden: b, brand: g.brand || 0 });
     // Bass unter dem Einschlag (Feuerball nach Ladung, Feuerkugel leicht; Spritzer ohne Fläche ohne Bass)
-    // Feuer: der Einschlag aus der Datei trägt den Bass schon (10.12.)
-    const datei = this.E.art === 'feuer' && !this.blutArt && toene.hat(gross ? 'feuerball_einschlag' : 'feuer_einschlag');
+    // Einschlag aus der Datei (Feuer, Gift, Wasser, Erde, Blut; 10.12.) trägt den Bass schon: dann kein bassKit dazu
+    const stamm = this.blutArt ? 'blut' : this.E.art;
+    const datei = toene.hat(gross && stamm === 'feuer' ? 'feuerball_einschlag' : stamm + '_einschlag');
     if (datei) { /* Bass in der Datei */ }
     else if (gross) this.bassKit('schlag', 1.1 + 0.5 * klemm(((g.groesse ?? 0.6) - 0.6) / 0.6, 0, 1));
     else if (rad > 0.3) this.bassKit('schlag', 0.7);
-    this.effekte.wucht({ wackeln: gross ? 14 : 4 });
+    // Wackeln nach Abstand (Rückmeldung 10.12.): nah voll, weit weg (auch außer Sicht) noch ein kurzer kleiner Ruck
+    const fern = klemm((p.distanceTo(this.kam.k.position) - 12) / 50, 0, 1);
+    this.effekte.wucht({ wackeln: (gross ? 14 : 4) * (1 - fern) + (gross ? 3.5 : 1.5) * fern });
     if (g.krit) this.beiEinschlag?.(1);
     // Brand am Boden (Feuerball): Flammen, die eine Weile Schaden machen
     if (g.brand && b) this.braende.push({ p: b, r: rad * 0.65, t: 0, dauer: g.brand, tick: 0.25, lache: this.blutArt && !!this.E.zauber.lang?.lache });
@@ -1163,9 +1166,9 @@ export class Waffen {
   // Q: Irrlicht-Kette. Erstes Ziel unter dem Fadenkreuz (oder nahe daran), dann springt sie zum nächsten in 7 m, bis zu viermal.
   irrlichtKette(p, ziel, lock) {
     const punkte = [p.clone()];
-    let jetzt = lock || this.zielFuer(ziel, 0.3, 32);
-    const getroffen = [];
     const Q = this.E.zauber.q;
+    let jetzt = lock || this.zielFuer(ziel, 0.3, Q.weite ?? 32);
+    const getroffen = [];
     let schaden = Q.schaden ?? 22;
     while (jetzt && getroffen.length < (Q.ziele ?? 4)) {
       getroffen.push(jetzt);
@@ -1175,7 +1178,7 @@ export class Waffen {
         .sort((a, b) => a.rumpf.distanceTo(von.rumpf) - b.rumpf.distanceTo(von.rumpf))[0] || null;
     }
     if (!getroffen.length) {
-      const r = ziel.punkt.clone().sub(p); const l = Math.min(30, r.length()); r.normalize();
+      const r = ziel.punkt.clone().sub(p); const l = Math.min(Q.weite ?? 30, r.length()); r.normalize();
       const hit = this.strahl(p, r, l, true);
       punkte.push(p.clone().addScaledVector(r, hit ? hit.t : l));
     }
@@ -1587,13 +1590,14 @@ export class Waffen {
       this.spaeter(d / F.welle, () => this.wasserStoss(t, g.schaden * F.ring * fall, V(t.p.x - m.x, 0, t.p.z - m.z), F.stoss * fall, { wucht: 0.3 + 0.4 * fall, krit: !!g.krit }));
     }
   }
-  // Q: Sog. Strudel am Boden unter dem Fadenkreuz (höchstens weite m; ein Gegner dort: unter ihm), zieht dauer s lang
+  // Q: Sog. Strudel am Boden unter dem Fadenkreuz (so weit es reicht, weite = Strahl des Fadenkreuzes; ein Gegner dort: unter ihm), zieht dauer s lang
   // alle in r m zur Mitte, dann Fontäne: Schaden, hoch m hochgeworfen, fällt um, nass
   sog(ziel, lock) {
     const Q = this.E.zauber.q, f = this.steuerung.fuss, zb = this.zauberbild;
     const t0 = lock && !lock.tot ? lock : this.zielFuer(ziel, 0.08, Q.weite + 2);
     const q = t0 ? t0.p.clone() : ziel.punkt.clone();
     const r = V(q.x - f.x, 0, q.z - f.z), l = r.length();
+    // Reichweite = Sichtweite des Fadenkreuzes (Rückmeldung 10.12.: keine Grenze); nur ohne Treffer (Himmel) am Ende des Strahls
     if (l > Q.weite) { r.multiplyScalar(Q.weite / l); q.set(f.x + r.x, ziel.traf ? q.y : f.y, f.z + r.z); }
     const m = this.boden(q.clone().setY(Math.max(q.y, f.y) + 3), 30) || q.setY(ziel.traf ? q.y : f.y);
     const drin = () => this.puppen.liste.filter(t => !t.tot && Math.hypot(t.p.x - m.x, t.p.z - m.z) < Q.r + 0.3 && Math.abs(t.p.y - m.y) < 2.5);

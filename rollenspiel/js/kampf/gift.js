@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.61';
-import { UMGEBUNG } from './feuer.js?v=n0.61';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.62';
+import { UMGEBUNG } from './feuer.js?v=n0.62';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -99,9 +99,9 @@ export const GIFT = {
     }
   },
   // Gaswolke am Bodenpunkt m: Ausbruch rollt flach nach außen, dann steht sie, quillt nach und treibt mit wind m/s in
-  // Richtung richtung (0 = +Z). Dünne Kontur der Wirkfläche treibt mit (Restwirkung). Gibt W { m, r, u, weg } zurück:
+  // Richtung richtung (0 = +Z). Ohne Kontur am Boden (Rückmeldung 10.12.: kein grüner Kreis). Gibt W { m, r, u, weg } zurück:
   // W.m ist die Mitte (treibt in Welt-Zeit), W.u läuft 0 → 1, W.weg = true beendet sie früher.
-  _wolke(m, { r = 3, dauer = 5, wind = 0, richtung = 0, n0 = null, dicht = 1, g = 1, kontur = true } = {}) {
+  _wolke(m, { r = 3, dauer = 5, wind = 0, richtung = 0, n0 = null, dicht = 1, g = 1, kontur = false } = {}) {
     const E = this.element, M = m.clone(); M.y = this._bodenY(M.x, M.z, M.y);
     const W = { m: M, r, dauer, u: 0, weg: false }, wv = v3(Math.sin(richtung) * wind, 0, Math.cos(richtung) * wind);
     if (kontur) this._warn('kreis', { m: M.clone(), r, vor: 0.12, wirkt: Math.max(0.5, dauer - 0.8), ab: 0.8, folge: () => W.m });
