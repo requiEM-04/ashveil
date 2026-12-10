@@ -1,7 +1,7 @@
 // Töne: Aus-Schalter und stufenlose Lautstärke für alle Effekt-Töne (Synth aus js/klang.js, Dateien aus kampf/toene_datei.js
 // und die Zauber-Töne aus kampf/zauberbild.js mit eigenem Ausgang). Gemerkt in ashveil.toene (an/aus) und ashveil.lautstaerke
 // (0 … 1), gilt in Pause und Hauptmenü. Kräftige Kette (klang.js stark): Rückmeldung 09.12. „viel zu leise“.
-import { klangEinstellen } from '../../js/klang.js?v=n0.55';
+import { klangEinstellen } from '../../js/klang.js?v=n0.56';
 
 const AN = 'ashveil.toene', LAUT = 'ashveil.lautstaerke';
 // alte Stufen (bis n0.42) als Startwert des Reglers

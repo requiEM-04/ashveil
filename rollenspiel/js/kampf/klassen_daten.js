@@ -7,7 +7,9 @@ export const KLASSEN = {
     zeichen: '<path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/>' },
   berserker: { titel: 'Berserker', farbe: '#d0662c', rolle: 'Ansturm und Raserei', waffen: ['hammer'], kit: ['ansturm', 'durchschlag', 'raserei'], ulti: 'wutausbruch',
     zeichen: '<path d="M8 27l12-12M17 6l9 9-4 2-7-7zM6 20l6 6"/><path d="M24 22c2 1 3 3 3 5M21 25c1 1 1 2 1 3"/>' },
-  schurke: { titel: 'Schurke', farbe: '#7d8c94', rolle: 'Aus dem Schatten, Blutung', waffen: ['schwert'], waffeTitel: { schwert: 'Säbel' }, kit: ['schattenschritt', 'tieferSchnitt', 'verbergen'], ulti: 'schattentanz',
+  schurke: { titel: 'Schurke', farbe: '#7d8c94', rolle: 'Aus dem Schatten, Blutung', waffen: ['schwert'], waffeTitel: { schwert: 'Säbel' },
+    lauf: 1.12, hieb: 1.2, ultiLaden: 1.5,   // Säbel (Wunsch 10.12.): läuft 12 % schneller, Hiebe 20 % schneller, Ulti lädt 1,5-mal so schnell
+    kit: ['schattenschritt', 'tieferSchnitt', 'verbergen'], ulti: 'schattentanz',
     zeichen: '<path d="M6 26L22 6l3 3L9 26z"/><path d="M5 9c4-3 9-3 12 0M18 25c3 2 7 2 9-1"/>' },
   schuetze: { titel: 'Schütze', farbe: '#bfa168', rolle: 'Zielen, Streuen, Festnageln', waffen: ['muskete'], kit: ['gezielt', 'streuladung', 'festnageln'], ulti: 'railgun',
     zeichen: '<circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="2.4"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6"/>' },
