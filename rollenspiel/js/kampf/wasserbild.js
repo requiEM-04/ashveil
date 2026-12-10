@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.61';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.61';
-import { UMGEBUNG } from './feuer.js?v=n0.61';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.62';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.62';
+import { UMGEBUNG } from './feuer.js?v=n0.62';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -196,9 +196,9 @@ export const WASSERBILD = {
     const E = this.element, k = this.wasser.nimm('kugeln'); k.U.fluss.value = 3; k.U.kante.value = 0.22; k.U.schaum.value = 0.9; k.U.wackel.value = 1.6;
     const h = { weg: false, u: 0 }, q = p.clone();
     const rMax = saugen ? Math.min(0.22, radius * 0.5) : Math.min(0.09, radius * 0.6);
-    // Laden (Rückmeldung 09.12.): die alte Kugel bleibt; die Fäden kommen kurz von unten (kurz), zwei dünne Schwaden kreisen um sie
+    // Laden (Rückmeldung 09.12.): die alte Kugel bleibt, zwei dünne Schwaden kreisen um sie
     let rJetzt = 0.02;
-    const sp = saugen ? this._wasserSpirale(() => q.clone().add(v3(0, -0.75, 0)), () => q.clone(), Math.min(dauer, 60), { kurz: true }) : null;
+    const sp = null;   // Rückmeldung 10.12.: die drei Fäden unter der Kugel sind weg, nur die Kugel bleibt
     const sw = saugen ? this._kugelSchwaden(() => q.clone().add(v3(0, 0.06 + rJetzt, 0)), () => Math.max(0.03, rJetzt), { n: 2 }) : null;
     if (saugen) this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.07 }, q);   // Laden leise im Hintergrund (Rückmeldung 09.12.)
     let ende = -1;

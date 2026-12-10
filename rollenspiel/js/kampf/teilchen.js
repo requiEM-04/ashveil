@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.61';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.62';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -123,16 +123,19 @@ export class Ballen {
     this.n = n; this.liste = [];
     const TEX = rauschTextur();
     const { g, dat, farbe } = instanzEbene(n); this.dat = dat; this.farbe = farbe;
+    // Bodenhöhe je Ballen: unten weich ausblenden, sonst schneidet der Boden eine harte gerade Kante (Rückmeldung 10.12.)
+    this.boden = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.boden.setUsage(T.DynamicDrawUsage); g.setAttribute('boden', this.boden);
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false }));
-    const d = attribute('dat', 'vec4'), f = attribute('farbe', 'vec3');
+    const d = attribute('dat', 'vec4'), f = attribute('farbe', 'vec3'), bo = attribute('boden', 'float');
     m.colorNode = Fn(() => {
       const p = uv().sub(0.5).mul(2);
       const r = length(p);
       const n1 = texture3D(TEX, vec3(uv().mul(0.45).add(d.y), d.y.mul(0.31).add(d.w.mul(0.05)))).g;
       const n2 = texture3D(TEX, vec3(uv().mul(1.1).add(d.y.mul(1.7)), d.w.mul(0.12).add(d.y))).r;
       const rand = r.add(n1.sub(0.5).mul(0.85)).add(n2.sub(0.5).mul(0.35));
-      const maske = float(1).sub(smoothstep(0.35, 0.95, rand));
-      const a = maske.mul(d.x).mul(mix(0.75, 1.0, n1));
+      // Rand der Ebene immer 0: das Rauschen darf die Maske nicht bis an die Kante ziehen (sonst gerade, eckige Ränder)
+      const maske = float(1).sub(smoothstep(0.35, 0.95, rand)).mul(float(1).sub(smoothstep(0.72, 1.0, r)));
+      const a = maske.mul(d.x).mul(mix(0.75, 1.0, n1)).mul(smoothstep(bo, bo.add(0.45), positionWorld.y));
       // Licht von oben: Wölbung aus der Lage im Ballen
       const licht = mix(0.6, 1.18, smoothstep(-0.9, 0.9, p.y.add(n2.sub(0.5).mul(0.6))));
       const glut = BALLEN_GLUT.mul(d.z).mul(smoothstep(0.4, -0.8, p.y)).mul(n1.add(0.4)).mul(2.2);
@@ -175,10 +178,11 @@ export class Ballen {
       this.mesh.setMatrixAt(i, this._m);
       this.dat.setXYZW(i, deck, s.saat, s.glut * Math.exp(-s.t * s.glutAb), s.t);
       this.farbe.setXYZ(i, s.farbe[0], s.farbe[1], s.farbe[2]);
+      this.boden.setX(i, Math.max(s.boden, -1e4));
       i++;
     }
     this.mesh.count = i;
-    this.mesh.instanceMatrix.needsUpdate = true; this.dat.needsUpdate = true; this.farbe.needsUpdate = true;
+    this.mesh.instanceMatrix.needsUpdate = true; this.dat.needsUpdate = true; this.farbe.needsUpdate = true; this.boden.needsUpdate = true;
   }
   leeren() { this.liste = []; this.mesh.count = 0; }
 }
