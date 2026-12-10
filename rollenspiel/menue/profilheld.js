@@ -23,7 +23,7 @@ export const PROFIL_WAFFEN = {
   muskete: { modell: 'waffen/muskete.glb', rahmen: 'Griff_Gewehr' },
   buch: { modell: 'waffen/zauberbuch_v2.glb', rahmen: 'Griff_L' },
 };
-const NK = 'clips/nahkampf_clips_v2.glb', NV = 'clips/nahkampf_varianten.glb', ZB = 'clips/zauber_clips_v2.glb', PI = 'clips/pistole_clips_v3.glb',
+const NK = 'clips/nahkampf_clips_v2.glb', NV = 'clips/nahkampf_varianten.glb', ZB = 'clips/zauber_clips_v3.glb', PI = 'clips/pistole_clips_v3.glb',
   FK = 'clips/fernkampf_clips.glb', AN = 'clips/angriffe_clips.glb';
 const STAND = ['clips/bewegung_clips_v2.glb', 'Idle'];
 // Pose je „klasse:waffe“, sonst je Waffe: clip [Datei, Name], bild = festes Bild (Sekunden) oder null = Clip läuft als Schleife,
