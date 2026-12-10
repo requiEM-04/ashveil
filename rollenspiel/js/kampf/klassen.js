@@ -38,7 +38,8 @@ export const HALTEN_KLASSE = {
   },
 };
 // Railgun (Ulti des Schützen): Modus s, Laden bis voll s, Reichweite m, Schaden ungeladen … voll (voll tötet: Hauptmann 190)
-export const RAIL = { modus: 12, laden: 1.4, weite: 60, schaden: [120, 260],
+// breite: halbe Trefferbreite (m) ab der Bahnmitte; der Strahl wird genau so breit gezeichnet (railbild.js, Rückmeldung 10.12.)
+export const RAIL = { modus: 12, laden: 1.4, weite: 60, breite: 0.6, schaden: [120, 260],
   // je Element (Rückmeldung 10.12.): Schaden ungeladen … voll und was der Strahl mitbringt. Voll geladen tötet bei jedem Element
   // jeden Gegner (Hauptmann 190), die Unterschiede liegen im ungeladenen Schuss und in der Wirkung
   element: {
@@ -234,6 +235,7 @@ export class Faehigkeiten {
     this.dotsBild(dW);
     this.zonenBild(dW);
     this.auraBild(dW);
+    this.railLaserBild(e);
     const K = this.K;
     // Taste während eines laufenden Angriffs oder Zaubers: 0,5 s vormerken, dann auslösen
     if (this.vorgemerkt && (this.vorgemerkt.t -= dt) <= 0) this.vorgemerkt = null;
@@ -842,18 +844,42 @@ export class Faehigkeiten {
       this.railSchuss(w, mu, l);
     };
   }
+  // Bahn der Railgun: waagerecht ab der Mündung Richtung Fadenkreuz, RAIL.weite lang. Laser, Strahl und Trefferprüfung nutzen
+  // dieselbe Bahn (Rückmeldung 10.12.: was der Laser zeigt, trifft). Je Bild einmal gerechnet (frisch: neu rechnen).
+  _railBahn(frisch = false) {
+    const jetzt = performance.now();
+    if (!frisch && this._bahn && jetzt - this._bahn.t < 4) return this._bahn;
+    const ww = this.w, mu = ww.held.waffen[ww.waffe?.name]?.obj.getObjectByName('muendung');
+    const a = mu ? mu.getWorldPosition(V()) : this.hand(), z = ww.vorAb(ww.zielpunkt(RAIL.weite), a);
+    const eben = V(z.punkt.x - a.x, 0, z.punkt.z - a.z);
+    if (eben.lengthSq() < 1e-6) eben.set(z.richtung.x, 0, z.richtung.z);
+    eben.normalize();
+    return (this._bahn = { t: jetzt, a, eben, b: a.clone().addScaledVector(eben, RAIL.weite) });
+  }
+  // Ziel-Laser im Railgun-Modus: im Zielen (rechte Maus) und beim Laden, beim Laden mit Ladezeit (Pulse, Aufblitzen bei voll)
+  railLaserBild(e) {
+    const w = this.w, laedt = this.nun?.id === 'railgun';
+    const an = this.buff.railgun > 0 && w.waffe?.name === 'muskete' && !w.kam?.kino && (laedt || !!e?.taste('Maus2'));
+    const art = an ? (laedt ? 'laden' : 'ziel') : null;
+    if (this.railLaser && this.railLaser.art !== art) { this.railLaser.weg = true; this.railLaser = null; }
+    if (art && !this.railLaser) {
+      const h = this.railLaser = { art, folgen: () => this._railBahn().a, ziel: { folgen: () => this._railBahn().b }, weg: false };
+      this.zb.railZiel(h, { laden: laedt ? RAIL.laden : 0, breite: RAIL.breite });
+    }
+  }
   railSchuss(w, mu, l) {
-    const ww = this.w, h = ww.held, a = mu ? mu.getWorldPosition(V()) : this.hand();
-    const fk = this.fadenkreuz(RAIL.weite), r = fk.punkt.clone().sub(a).normalize(), b = a.clone().addScaledVector(r, RAIL.weite);
+    const ww = this.w, h = ww.held;
+    if (this.railLaser) { this.railLaser.weg = true; this.railLaser = null; }
+    const { a, eben, b } = this._railBahn(true), r = eben;
     h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
     ww.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     ww.ladeGesamt[w.name] = ww.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
-    const eben = V(r.x, 0, r.z).normalize(), n = S[0] + (S[1] - S[0]) * l;
-    const reihe = this.linie(this.fuss(), eben, RAIL.weite, 0.6);
+    const n = S[0] + (S[1] - S[0]) * l, o = V(a.x, this.fuss().y, a.z);   // Trefferfläche ab der Mündung, genau unter dem Strahl
+    const reihe = this.linie(o, eben, RAIL.weite, RAIL.breite);
     // Strahl mit Nacheffekt (railbild.js): Kern mit Wendeln, Nachglühen, Ionenspur, Rauchband, Austritt an jedem Gegner
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
-    this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()) });
+    this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()), breite: RAIL.breite });
     ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
     for (const { t } of reihe) {
       this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um', stapel: E.stapel ?? null });
@@ -862,9 +888,9 @@ export class Faehigkeiten {
       if (E.laenger && t.gift) t.gift.seit += E.laenger;
     }
     // Blitz: zappt alle bis umkreis m neben dem Strahl (nicht direkt getroffen), ein Bogen vom Strahl zum Ziel, plus eine Ladung
-    if (E.umkreis) for (const { t, entlang } of this.linie(this.fuss(), eben, RAIL.weite, 0.6 + E.umkreis)) {
-      const f = this.fuss(), quer = Math.abs((t.p.x - f.x) * eben.z - (t.p.z - f.z) * eben.x);
-      if (t.tot || quer < 0.6 + (t.radius ?? 0.3)) continue;
+    if (E.umkreis) for (const { t, entlang } of this.linie(o, eben, RAIL.weite, RAIL.breite + E.umkreis)) {
+      const quer = Math.abs((t.p.x - o.x) * eben.z - (t.p.z - o.z) * eben.x);
+      if (t.tot || quer < RAIL.breite + (t.radius ?? 0.3)) continue;
       const auf = a.clone().addScaledVector(r, entlang);
       ww.effekte.strahl(auf, t.rumpf.clone(), ww.E.kante, 0.12, 0.25, true);
       this.hieb(t, n * E.zap, { art: 'zauber', wucht: 0.5, richtung: eben.clone(), reaktion: 'leicht' });

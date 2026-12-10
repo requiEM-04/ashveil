@@ -48,7 +48,7 @@ export const KLINGENBILD = {
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
     this._klingenElement(E);
   },
-  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); S.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); S.U.glatt.value = E.schweifGlatt ?? 1; } },
+  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); S.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); S.U.glatt.value = E.schweifGlatt ?? 1; S.U.tagDeck.value = 1; } },
   _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
 
   // Band aus dem Pool (freies zuerst, sonst das älteste). Wer es verliert, schreibt nicht mehr hinein (nr).
@@ -203,7 +203,7 @@ export const KLINGENBILD = {
         ende = true;
         this.flecken.setzen({ p: p.clone(), radius: 0.6, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.12 });
         this.funkenRegen(p.clone().setY(p.y + 0.9), Math.round(26 * fa * st), { richtung: d, buendel: 0.45, v0: 2, v1: 7, l1: 0.8, boden: p.y, breite: 0.024 });
-        this.rauchWolke(p, 2, { r: 0.3, v: 0.8, hoch: 0.5, g: 0.6, boden: p.y, farbe: E.rauchT });
+        this.rauchWolke(p, 2, this._rauchTag({ r: 0.3, v: 0.8, hoch: 0.5, g: 0.6, boden: p.y, farbe: E.rauchT }));
       }
       B.bild(t);
       if (t > dauer + 0.1 + B.S.leben) { B.weg(); return false; }
@@ -236,16 +236,18 @@ export const KLINGENBILD = {
       B.setzen(L); B.bild(t);
     };
     // Schicht 2: Bodenzeichen am Absprung (Brandmal, Glutring läuft auseinander), Druck im Bild
+    // Am Tag kürzer und dichter (Rückmeldung 10.12.: keine graubraune Wolke beim Aufschlag), siehe _rauchTag
+    const tag = this._tagAnteil();
     this.flecken.setzen({ p: m, radius: 1.5, dauer: 10, glut: 1.6 * ga, glutDauer: 1.4, farbe: E.fleck, wachsen: 0.2 });
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2 + zw(-0.1, 0.1), dd = v3(Math.cos(a), 0, Math.sin(a));
-      if (i % 2 === 0) this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.12), v: dd.clone().multiplyScalar(zw(4, 6)).add(v3(0, zw(0.2, 0.6), 0)), leben: zw(0.7, 1.1),
-        groesse: [0.15, zw(0.4, 0.6)], deck: 0.8, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
+      if (i % 2 === 0) this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.12), v: dd.clone().multiplyScalar(zw(4, 6)).add(v3(0, zw(0.2, 0.6), 0)), leben: zw(0.7, 1.1) * (1 - 0.4 * tag),
+        groesse: [0.15, zw(0.4, 0.6) * (1 - 0.25 * tag)], deck: 0.8 + 0.2 * tag, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
       for (let k = 0; k < Math.round(2 * fa); k++) this.funken.setzen({ p: m.clone().addScaledVector(dd, 0.3).setY(y0 + 0.08), v: dd.clone().multiplyScalar(zw(5, 9)).add(v3(0, zw(0.3, 1.2), 0)), leben: zw(0.3, 0.6),
         farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.4, boden: y0 });
     }
     this.funkenRegen(m.clone().setY(y0 + 0.15), Math.round(50 * fa * st), { unten: 0, v0: 3, v1: 9, l1: 1.0, schwer: 0.6, boden: y0, breite: 0.026 });
-    this.rauchWolke(m, 3, { r: 0.5, v: 0.8, hoch: 0.5, g: 0.7, boden: y0, farbe: E.rauchT });
+    this.rauchWolke(m, 3, this._rauchTag({ r: 0.5, v: 0.8, hoch: 0.5, g: 0.7, boden: y0, farbe: E.rauchT }));
     this.nachbild?.stoss(0.3);
     this.wackeln(5 * st, m);
     if (ton) this.ton('welle', { flug }, m);
@@ -299,7 +301,7 @@ export const KLINGENBILD = {
         const p = c.clone(); p.y = this._bodenY(p.x, p.z, y0);
         this.blitzLicht(p.clone().setY(p.y + 1.2), E.licht, 8 * st * ga, 6, 5);
         this.funkenRegen(p.clone().setY(p.y + 1.1), Math.round(60 * fa * st), { richtung: d, buendel: 0.3, v0: 3, v1: 12, l1: 1.2, boden: p.y, breite: 0.028 });
-        this.rauchWolke(p.clone().setY(p.y + 0.6), 5, { r: 0.8, v: 1.6, hoch: 0.8, g: 0.9, boden: p.y, farbe: E.rauchT });
+        this.rauchWolke(p.clone().setY(p.y + 0.6), 5, this._rauchTag({ r: 0.8, v: 1.6, hoch: 0.8, g: 0.9, boden: p.y, farbe: E.rauchT }));
         this.flecken.setzen({ p, radius: 1.2, dauer: 9, glut: 1.5 * ga, glutDauer: 1.2, farbe: E.fleck, wachsen: 0.2 });
         this.wackeln(3 * st, p);
       }
@@ -401,7 +403,7 @@ export const KLINGENBILD = {
         farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.2, boden: y0 });
     }
     this.funkenRegen(m.clone().setY(y0 + 0.2), Math.round(50 * fa * st), { unten: 0, v0: 3, v1: 10, l1: 1.0, schwer: 0.6, boden: y0, breite: 0.026 });
-    this.rauchWolke(m, 4, { r: 0.6, v: 1.0, hoch: 0.6, g: 0.8, boden: y0, farbe: E.rauchT });
+    this.rauchWolke(m, 4, this._rauchTag({ r: 0.6, v: 1.0, hoch: 0.6, g: 0.8, boden: y0, farbe: E.rauchT }));
     this.nachbild?.stoss(0.35);
     this.wackeln(8 * st, m);
     if (ton) { this.ton('druck', {}, m); this.ton('fels', { gross: 1, gain: 0.5 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.45 }, m); }
@@ -680,16 +682,26 @@ export const KLINGENBILD = {
     }, false);
   },
 
+  // Tag-Anteil 0 (Nacht) … 1 (heller Tag), aus der Umgebungshelligkeit (nachtF: 0,5 … 1)
+  _tagAnteil() { return klemm((this.nachtF() - 0.5) * 2, 0, 1); },
+  // Rauch am Tag (Rückmeldung 10.12.): schwarzer Rauch, der 2–4 s langsam ausblendet, wird vor hellem Boden graubraun.
+  // Tags kürzer, kleiner, flacher und dichter: er bleibt dunkel und ist weg, bevor er grau wird. Nachts unverändert.
+  _rauchTag(o) {
+    const tag = this._tagAnteil();
+    if (tag <= 0) return o;
+    const m = (a, b) => a + (b - a) * tag;
+    return { ...o, l0: m(o.l0 ?? 2, 0.6), l1: m(o.l1 ?? 4, 1.1), g: (o.g ?? 1) * m(1, 0.7), deck: m(o.deck ?? 0.75, 0.95), hoch: (o.hoch ?? 0.6) * m(1, 0.6) };
+  },
   // ---------- Unbeugsam (Ulti-Wirkung des Kriegers) ----------
   // folgen: Fuß des Helden, dauer s. Rauchband kreist an den Füßen, Glut steigt vom Körper, Rauchfähnchen an den Schultern.
   unbeugsam({ folgen = null } = {}, dauer = 6) {
     if (!folgen) return;
-    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E);
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), tag = this._tagAnteil();
     const B = this._sichel({ leben: 0.9, glut: 0.7, dichte: [1.6, 1], deck: 0, enden: 0.25 });
     let w = 0;
     this.lauf((e, dt) => {
       const t = e.t, f = folgen(), k = glatt(t / 0.3) * (1 - glatt((t - dauer + 0.6) / 0.6));
-      B.deck(0.75 * k);
+      B.deck((0.75 + 0.25 * tag) * k);   // am Tag deckender, sonst wirkt das Band grau
       if (dt > 0 && t < dauer) {
         const n = Math.max(1, Math.ceil(3.4 * dt / 0.2));
         for (let i = 1; i <= n; i++) {
@@ -703,7 +715,7 @@ export const KLINGENBILD = {
           this.funken.setzen({ p: v3(f.x + Math.cos(a) * rr, f.y + zw(0.3, 1.6), f.z + Math.sin(a) * rr), v: v3(zw(-0.2, 0.2), zw(0.6, 1.4), zw(-0.2, 0.2)), leben: zw(0.8, 1.4), farbe: funkeF(E, 0.5),
             breite: zw(0.008, 0.016), schwer: -0.05, luft: 0.8, auftrieb: 0.5 });
         }
-        const nr = this.anzahl(e, 'nr', 3 * k * (ga > 0 ? 1 : 0.5), dt);
+        const nr = this.anzahl(e, 'nr', 3 * k * (ga > 0 ? 1 : 0.5) * (1 - tag), dt);   // aufsteigender Rauch nur nachts (am Tag graue Fahnen)
         for (let i = 0; i < nr; i++) {
           const a = zuf() * 6.28;
           this.ballen.setzen({ p: v3(f.x + Math.cos(a) * 0.25, f.y + 1.45, f.z + Math.sin(a) * 0.25), v: v3(Math.cos(a) * 0.2, zw(0.4, 0.8), Math.sin(a) * 0.2), leben: zw(0.9, 1.5), groesse: [0.06, zw(0.2, 0.32)],

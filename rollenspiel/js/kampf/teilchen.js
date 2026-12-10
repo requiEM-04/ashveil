@@ -455,7 +455,7 @@ export class Schweif {
     const al = attribute('alter', 'float'), kr = attribute('kraft', 'float');
     // dichte: Rauschmaß längs (x) und quer (y) für lange Bänder (große Sicheln), glut: heiße Kante in glutFarbe,
     // enden: weicher Anfang und weiches Ende entlang des Bandes (Anteil der Länge); 0/0/0 = normaler Schweif wie bisher
-    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0), glatt: uniform(0), grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)) };   // grund: Rauch-Grundfarbe (E.schweifGrund)
+    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0), glatt: uniform(0), tagDeck: uniform(0), grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)) };   // grund: Rauch-Grundfarbe (E.schweifGrund)
     if (art === 'glut') {
       m.colorNode = Fn(() => {
         const v = uv().y, u = al;
@@ -497,7 +497,9 @@ export class Schweif {
         const rand = smoothstep(0.8, 0.97, v).mul(float(1).sub(smoothstep(0.0, 0.7, u))).mul(U.glatt);
         const c = mix(mix(vec3(U.grund), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v))), vec3(U.farbe).mul(2.2), rand.mul(0.85));
         const weich = select(U.enden.greaterThan(0.0), smoothstep(0.0, U.enden, uv().x).mul(smoothstep(0.0, U.enden, float(1).sub(uv().x))), float(1));
-        const a = max(k.mul(mix(0.92, 0.7, U.glatt)), rand.mul(k.add(0.3)).min(1)).mul(U.deck).mul(weich).mul(kr);
+        // tagDeck (große Bänder): am Tag dichter, sonst wird der dunkle Rauch vor hellem Boden grau (Rückmeldung 10.12.)
+        const tagK = smoothstep(0.3, 1.0, UMGEBUNG).mul(U.tagDeck);
+        const a = max(k.mul(mix(0.92, 0.7, U.glatt).add(tagK.mul(0.25))), rand.mul(k.add(0.3)).min(1)).mul(U.deck).mul(weich).mul(kr).min(1);
         // heiße Kante (nur große Sicheln): die Fresskante glüht jung etwas heißer in glutFarbe, leuchtet ohne zu decken
         const gl = vec3(U.glutFarbe).mul(U.glut.mul(0.3)).mul(kante).mul(pow(float(1).sub(u), 2.0)).mul(smoothstep(0.3, 0.8, v)).mul(U.deck);
         return vec4(c.mul(a).add(gl.mul(weich).mul(kr)), a);
