@@ -1,7 +1,7 @@
 // Effekt-Töne: Hiebe, Schüsse, Einschläge, Stürze, Würfel. Alles wird im Browser erzeugt (Rauschen und Schwingungen),
 // es gibt keine Tondateien und keine Musik. Lautstärke und Aus-Schalter: Einstellungen › Klang.
 // Der Browser gibt Töne erst nach dem ersten Klick oder Tastendruck frei; bis dahin bleibt es still.
-let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null;
+let ac = null, haupt = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null, hallG = null;
 
 function aufbauen() {
   if (ac) return ac;
@@ -14,6 +14,17 @@ function aufbauen() {
   komp = ac.createDynamicsCompressor(); nach = ac.createGain(); grenze = ac.createDynamicsCompressor(); ende = ac.createGain();
   haupt = ac.createGain(); haupt.gain.value = pegel();
   haupt.connect(komp); komp.connect(nach); grenze.connect(ende); ende.connect(ac.destination);
+  // Raumhall (nur kräftig, neues Spiel; Rückmeldung 10.12.: Töne sollen ausklingen, nicht abbrechen): kurzer, dunkler
+  // Nachhall wie bei den gebauten Tönen (rollenspiel/js/kampf/toene.js), selbst erzeugt, parallel zum trockenen Ton
+  try {
+    const sr = ac.sampleRate, n = Math.floor(sr * 1.3), ir = ac.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, a = 0.25 + 0.7 * Math.min(1, t / 0.6); lp += (Math.random() * 2 - 1 - lp) * (1 - a); d[i] = lp * Math.exp(-t / 0.3) * Math.min(1, t / 0.01); } }
+    const hall = ac.createConvolver(); hall.buffer = ir;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160;
+    const vor = ac.createDelay(0.1); vor.delayTime.value = 0.018;
+    hallG = ac.createGain(); hallG.gain.value = 0;
+    haupt.connect(hp).connect(vor).connect(hall).connect(hallG).connect(komp);
+  } catch { hallG = null; }
   kette();
   const n = Math.floor(ac.sampleRate * 1.2), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
@@ -36,6 +47,7 @@ function kette() {
   grenze.threshold.value = -4; grenze.knee.value = 2; grenze.ratio.value = 20; grenze.attack.value = 0.001; grenze.release.value = 0.1;
   nach.disconnect(); nach.connect(stark ? grenze : ende);
   ende.gain.value = stark ? 0.9 : 1;
+  if (hallG) hallG.gain.value = stark ? 0.14 : 0;
 }
 // Musikboxen (Bluetooth, USB) schlafen bei völliger Stille ein und verschlucken danach den Anfang der nächsten Töne;
 // auch der Browser legt einen stillen Ausgang schlafen. Ein unhörbar leises Rauschen (etwa −85 dB) hält beide wach.
