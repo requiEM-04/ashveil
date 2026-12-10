@@ -29,12 +29,12 @@ const LISTE = {
   wuchtschlag: ['wuchtschlag', 1, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1], erdstoss: ['erdstoss', 2, 1],
   ausfall: ['ausfall', 2, 1], schattenschritt: ['schattenschritt', 2, 1], schattentanz: ['schattentanz', 2, 0.85],
   // Axt (Berserker), Säbel (Schurke), Feuer-Zauber (10.12., Bass in den Dateien: kein bassKit, kein gebauter Ton dazu)
-  // Nur Colinis Auswahl aus der Hörprobe (10.12.): Axt-Schwung alle drei, sonst je eine Variante
+  // Nur die Auswahl aus der Hörprobe (10.12.): Axt-Schwung alle drei, sonst je eine Variante
   axt_wusch: ['axt_wusch', 3, 0.8], axt_treffer: ['axt_treffer', 1, 1],
   saebel_wusch: ['saebel_wusch', 1, 0.7], saebel_treffer: ['saebel_treffer', 1, 0.9],
   feuer_wurf: ['feuer_wurf', 1, 0.68], feuer_einschlag: ['feuer_einschlag', 1, 1], feuerball_einschlag: ['feuerball_einschlag', 1, 1],
   feuer_kette: ['feuer_kette', 1, 0.7], glutring: ['glutring', 1, 0.9],
-  // Elemente (10.12., Colinis Auswahl, je eine Datei; dazu kein gebauter Ton)
+  // Elemente (10.12., Auswahl aus der Hörprobe, je eine Datei; dazu kein gebauter Ton)
   blitz_wurf: ['blitz_wurf', 1, 0.68], blitz_einschlag: ['blitz_einschlag', 1, 1], blitz_gabel: ['blitz_gabel', 1, 0.7],
   gift_wurf: ['gift_wurf', 1, 0.68], gift_wolke: ['gift_wolke', 1, 0.9],
   wasser_wurf: ['wasser_wurf', 1, 0.68], wasser_einschlag: ['wasser_einschlag', 1, 1], wasser_welle: ['wasser_welle', 1, 0.9],
