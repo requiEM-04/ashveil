@@ -1,0 +1,146 @@
+// Blut (6. Element, Effekte-Thread 10.12., Regie-Blatt effekte/blut/regie.md): realistisch und flüssig, dunkle zähe Tropfen, Fäden,
+// Lachen. Die gemeinsamen Formen (Geschoss, Einschlag, Treffer, Mündung, Strahl, Welle, Zone …) zeigt Blut über bild: 'wasser' im
+// Element-Blatt mit den Flüssig-Bildern von Schwarzwasser in Blutfarben (zauberbild.elementSetzen). Hier die eigenen Momente:
+// Ausbluten (Tropfen je Stapel, ab 3 ein Rinnsal), Fontäne bei vollem Stapel, Lebensraub-Faden zum Helden, Kette (Fäden springen
+// von Ziel zu Ziel), Ring (Ringwelle mit Spritzkrone) und die Ulti Blutmond (dunkelrote Scheibe über dem Helden, alle Blutenden
+// platzen, dicke Fäden ziehen zu ihm). Farben nur aus dem Element-Blatt. Welt-Zeit: im Einfrieren entsteht nichts Neues.
+// Einbau (zauberbild.js): import { BLUTBILD } …; Object.assign(Zauberbild.prototype, …, BLUTBILD); Konstruktor: this._blutPools(szene);
+// bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
+// Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
+import * as T from 'drei';
+import { rauschTextur } from './feuer.js?v=n0.55';
+import { zuf, zw } from './teilchen.js?v=n0.55';
+
+const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
+const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
+const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
+const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
+const punkt = q => (q && q.folgen ? q.folgen() : q)?.clone?.() ?? v3();
+
+// Blutmond: Scheibe am Himmel über dem Helden; dunkel, Flecken aus dem Rauschen, Rand und Hof in den Marke-Farben
+class Mond {
+  constructor(szene, TEX) {
+    const U = this.U = { deck: uniform(0), zeit: uniform(0), p0: uniform(new T.Color()), p1: uniform(new T.Color()), p2: uniform(new T.Color()) };
+    const m = new T.SpriteNodeMaterial({ fog: false });
+    m.transparent = true; m.depthWrite = false; m.toneMapped = false;
+    m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
+    m.colorNode = Fn(() => {
+      const p = uv().sub(0.5).mul(2.6), r = length(p), z = sqrt(max(float(1).sub(r.mul(r)), 0.0));
+      const n = texture3D(TEX, vec3(p.mul(0.6), U.zeit.mul(0.03))).r, f = texture3D(TEX, vec3(p.mul(1.7).add(vec2(3.1, 1.7)), 0.4)).g;
+      const scheibe = float(1).sub(smoothstep(0.97, 1.0, r));
+      // Rand dunkler (Randverdunklung), eine Seite heller; Hof läuft vor dem Sprite-Rand sicher auf 0 aus (sonst eckige Kante)
+      const seite = smoothstep(-0.6, 0.9, p.x.mul(-0.6).add(p.y.mul(0.8)));
+      const c = mix(vec3(U.p0), vec3(U.p1), smoothstep(0.35, 0.75, n).mul(0.7).add(f.mul(0.3))).mul(mix(0.3, 1.0, z)).mul(seite.mul(0.6).add(0.5));
+      const rand = vec3(U.p2).mul(smoothstep(0.93, 1.0, r).mul(scheibe).mul(0.35));
+      const aus = float(1).sub(smoothstep(1.0, 1.28, r)), hof = vec3(U.p1).mul(aus.mul(aus)).mul(float(1).sub(scheibe)).mul(0.3);
+      return vec4(c.mul(scheibe).add(rand).add(hof).mul(U.deck), scheibe.mul(U.deck).mul(0.95));
+    })();
+    this.mesh = new T.Sprite(m); this.mesh.renderOrder = 20; this.mesh.frustumCulled = false;
+    this.mesh.position.set(0, -480, 0); szene.add(this.mesh);   // bis bereit() sichtbar, damit der Shader mit gebaut wird
+  }
+}
+
+export const BLUTBILD = {
+  _blutPools(szene) { this.blutMond = new Mond(szene, rauschTextur()); this._raubZeit = -9; },
+  _blutLeeren() { this.blutMond.mesh.visible = false; this.blutMond.U.deck.value = 0; },
+
+  // Strang (Flüssig-Körper aus wasser.js) von a nach b; zieht sich in flug s vom Start zum Ziel und reißt hinten ab. r: Dicke (m)
+  _blutStrang(a, b, { r = 0.03, flug = 0.3, lang = 0.7, bogen = 0.25, an = null, welt = true } = {}) {
+    const E = this.element, s = this.wasser.nimm('straenge');
+    s.U.fluss.value = 5; s.U.kante.value = 0.2;
+    const A = punkt(a), B0 = punkt(b);
+    this.lauf((e, dt) => {
+      const B = punkt(b) ?? B0, L = A.distanceTo(B), hoch = bogen * Math.min(1, L / 6);
+      const pts = [0, 1, 2, 3].map(i => { const p = A.clone().lerp(B, i / 3); p.y += Math.sin(i / 3 * Math.PI) * hoch; return p; });
+      s.form(pts, u => r * (0.55 + 0.45 * Math.sin(Math.min(1, u * 1.2) * Math.PI * 0.5)) * (0.9 + 0.1 * Math.sin(u * 23 - e.t * 18)));
+      const u = e.t / flug; s.U.bis.value = Math.min(1.05, u); s.U.von.value = Math.max(0, u - lang);
+      if (dt > 0 && !this.gefroren && zuf() < 0.7) { const q = A.clone().lerp(B, Math.min(1, u) * zuf()); this.tropfen.setzen({ p: q, v: v3(zw(-0.2, 0.2), zw(-0.6, 0), zw(-0.2, 0.2)), leben: zw(0.4, 0.8), farbe: E.funken, breite: zw(0.008, 0.016), schwer: 1.8, luft: 0.5, streck: 0.05 }); }
+      if (u >= 1 && !e.an) { e.an = true; an?.(B.clone(), B.clone().sub(A).normalize()); }
+      if (u >= 1 + lang + 0.05) { this.wasser.gib(s); return false; }
+    }, welt);
+  },
+
+  // Ausbluten: n Stapel (1…5). Tropfen aus der Wunde, mehr je Stapel; ab 3 rinnt ein dünner Faden am Körper herab
+  blutung(p, n = 1, { boden = null } = {}) {
+    if (this.gefroren) return;
+    const E = this.element, by = boden ?? this._bodenY(p.x, p.z, p.y - 1.2);
+    this._tropfenRegen(p, 6 + n * 5, { richtung: v3(0, -0.3, 0), buendel: 0.2, v0: 0.6, v1: 2.2 + n * 0.4, l0: 0.5, l1: 1.0, schwer: 1.8, boden: by });
+    this._wKlumpen(p, 1 + n, { richtung: v3(0, 0.2, 0), buendel: 0.3, v0: 0.5, v1: 1.6, boden: by });
+    if (n >= 3) {
+      const q = p.clone().add(v3(zw(-0.12, 0.12), zw(-0.1, 0.15), zw(-0.12, 0.12)));
+      this._blutStrang(q, q.clone().add(v3(zw(-0.05, 0.05), -0.55 - n * 0.06, zw(-0.05, 0.05))), { r: 0.012 + n * 0.002, flug: 0.45, lang: 0.6, bogen: 0 });
+    }
+    if (n >= 2) this._pfuetze(v3(p.x, by, p.z), 0.2 + n * 0.07, 9);
+  },
+
+  // Fontäne bei vollem Stapel: Strahl schießt aus dem Körper hoch, fällt als Regen, Lache darunter, kurzer Platsch
+  blutFontaene(p, { boden = null } = {}) {
+    if (this.gefroren) return;
+    const by = boden ?? this._bodenY(p.x, p.z, p.y - 1.2), b = v3(p.x, by, p.z);
+    this._fontaene(p.clone().setY(p.y - 0.25), 1.9, 0.07, 0.85);
+    this._krone(p.clone().setY(p.y + 0.2), 0.25, 1.2, { n: 60, schaum: 3, blatt: false, g: 0.5 });
+    this._wKlumpen(p, 14, { richtung: v3(0, 1, 0), buendel: 0.55, v0: 2.5, v1: 5.5, boden: by });
+    this._pfuetze(b, 0.85, 12);
+    this.blitzLicht(p.clone().add(v3(0, 0.6, 0)), this.element.lichtHell, 5, 10, 3.5);
+    this.ton('platsch', { gain: 0.42 }, p); this.ton('blubb', { gain: 0.25 }, p);
+  },
+
+  // Lebensraub: dünner Faden vom Ziel zur Brust des Helden (zu = { folgen }); höchstens alle 0,22 s einer
+  // immer: ohne Drossel (Aderlass: ein Faden je Ziel gleichzeitig)
+  blutFaden(von, zu, { dick = 1, immer = false } = {}) {
+    if (this.gefroren || (!immer && this.uhr - this._raubZeit < 0.22)) return;
+    if (!immer) this._raubZeit = this.uhr;
+    this._blutStrang(von, zu, { r: 0.018 * dick, flug: 0.32, lang: 0.55, bogen: 0.35, welt: false });
+  },
+
+  // Blutlache (Blutball): liegt so lange wie ihre Wirkung, dunkel und glänzend, ein kleiner Spritzer beim Entstehen
+  blutLache(p, r = 1.5, dauer = 4) {
+    if (this.gefroren) return;
+    this._pfuetze(p, r, dauer + 1.5);
+    this._krone(p, Math.min(0.6, r * 0.4), 0.5, { n: 40 });
+  },
+
+  // Ulti Blutmond: m Fuß des Helden, ziele: Rumpf-Punkte der Blutenden, zu: { folgen } Brust des Helden. Held-Zeit für Mond und
+  // Fäden (laufen auch im Einfrieren), Platzen in Welt-Zeit
+  blutmond(m, ziele = [], zu = null) {
+    const E = this.element, M = this.blutMond, K = E.paletteMarke, U = M.U;
+    U.p0.value.set(K[0]); U.p1.value.set(K[1]); U.p2.value.set(K[2]);
+    // Mond weit vorn über dem Feld (aus der Schulterkamera ~11° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
+    const himmel = m.clone().add(v3(0, 8, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.licht, 18);
+    M.mesh.visible = true; M.mesh.scale.setScalar(8);
+    this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m);
+    this.lauf((e, dt) => {
+      const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - 1.9) / 0.5));
+      if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -24); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
+      U.deck.value = k; U.zeit.value += dt;
+      L.setzen(vorn, 6 * k * this.nachtF());
+      if (t > 2.4) { M.mesh.visible = false; U.deck.value = 0; L.aus(); return false; }
+    });
+    ziele.forEach((p, i) => this.bei(0.12 + i * 0.05, () => {
+      this.blutFontaene(p.clone());
+      if (zu) this._blutStrang(p.clone(), zu, { r: 0.045, flug: 0.45, lang: 0.8, bogen: 0.8, welt: false });
+    }));
+  },
+
+  // Magier Q (Kette): Fäden springen von Punkt zu Punkt, an jedem ein Spritzer
+  _blutKette(punkte, { ziele = [] } = {}) {
+    const h = { weg: false, u: 0 };
+    for (let i = 1; i < punkte.length; i++) this.bei((i - 1) * 0.08, () => {
+      const a = punkte[i - 1].clone(), b = punkte[i].clone();
+      this._blutStrang(a, b, { r: i === 1 ? 0.05 : 0.04, flug: 0.12, lang: 0.9, bogen: 0.3, an: (p, d) => this._wasserSchlag(p, d, 0.7) });
+    });
+    if (!ziele.length) this.ton('platsch', { gain: 0.2 }, punkte[0]);
+    this.bei(0.6, () => { h.u = 1; });
+    return h;
+  },
+
+  // Magier E (Ring): Ringwelle aus Blut läuft bis radius, Spritzkrone in der Mitte, Lache
+  _blutRing(mitte, { radius = 6 } = {}) {
+    const m = mitte.clone();
+    this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5 });   // Krone außerhalb des Helden (sonst roter Fleck vor seinem Rücken)
+    this._ringWelle(m, 0.9, radius, 0.9, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
+    this._pfuetze(m, Math.min(1.5, radius * 0.25), 12);
+    this.wackeln(4, m); this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m);
+  },
+};

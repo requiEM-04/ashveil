@@ -3,8 +3,8 @@
 // helle Gischt an Kämmen, Enden und überall dort, wo das Wasser Boden oder Figur berührt.
 // Feste Pools, Shader beim Start gebaut. Farben über WASSER.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.54';
-import { zuf } from './teilchen.js?v=n0.54';
+import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.55';
+import { zuf } from './teilchen.js?v=n0.55';
 const { Fn, uniform, float, vec3, vec4, uv, texture3D, select, normalize, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal,
   positionView } = T.TSL;
@@ -15,8 +15,18 @@ export const WASSER = {
   lichtDir: uniform(new T.Vector3(-5.5, 10, 2.5).normalize()), zeit: uniform(0),
   // kalte Kantenreflexe (Review 3.3): Rand des Wasserkörpers fängt kaltes Licht; nachts stärker (Ansicht: 0,55 Nacht, 0,12 Tag)
   kalt: uniform(new T.Color('#a8c4e0')), kaltSt: uniform(0.12),
+  // dicht (0..1): 0 = Wasser (glasig, Himmel spiegelt), 1 = dickflüssig und deckend (Blut, Rückmeldung 10.12.)
+  dicht: uniform(0),
 };
-export function wasserFarben(o = {}) { for (const k of ['tief', 'mitte', 'gischt', 'himmel', 'himmelTag']) if (o[k]) WASSER[k].value.set(o[k]); }
+// licht (Glanzpunkt) und kalt (Umrisskante) sind optional: fehlen sie im Blatt, gelten die Wasser-Werte (Blut färbt beide rot)
+const GRUND = { licht: '#cfe0ee', kalt: '#a8c4e0' };
+export function wasserFarben(o = {}) {
+  for (const k of ['tief', 'mitte', 'gischt', 'himmel', 'himmelTag']) if (o[k]) WASSER[k].value.set(o[k]);
+  for (const k in GRUND) WASSER[k].value.set(o[k] || GRUND[k]);
+  WASSER.dicht.value = o.dicht ?? 0;
+}
+// Deckkraft: Wasser lässt am Rand etwas durch (Fresnel), dicht deckt voll
+const deckt = (glas, g) => mix(mix(glas, 1.0, g), 1.0, WASSER.dicht);
 
 const TEX = rauschTextur();
 const ZWEIPI = 6.283185;
@@ -40,10 +50,12 @@ function schatten(N0, q, kante, U, o = {}) {
   const nh = max(dot(Np, H), 0.0);
   const spec = pow(nh, 260.0).mul(7.0).add(pow(nh, 40.0).mul(0.35));
   const tag = UMGEBUNG;
-  const koerper = mix(WASSER.tief, WASSER.mitte, n.mul(0.5).add(ndv.mul(0.3))).mul(tag.mul(0.3).add(0.6));
+  // dicht: Körper bekommt Eigenschattierung zum Licht (wirkt zäh und deckend statt glasig), weniger Himmelsspiegelung
+  const diffus = mix(float(1), max(dot(Np, WASSER.lichtDir), 0.0).mul(0.9).add(0.45), WASSER.dicht);
+  const koerper = mix(WASSER.tief, WASSER.mitte, n.mul(0.5).add(ndv.mul(0.3))).mul(tag.mul(0.3).add(0.6)).mul(diffus);
   const himmel = mix(WASSER.himmel, WASSER.himmelTag, tag);
-  const refl = himmel.mul(fres).mul(0.75);
-  const glanz = WASSER.licht.mul(spec).mul(tag.mul(0.6).add(0.7));
+  const refl = himmel.mul(fres).mul(0.75).mul(float(1).sub(WASSER.dicht.mul(0.6)));
+  const glanz = WASSER.licht.mul(spec).mul(tag.mul(0.6).add(0.7)).mul(float(1).sub(WASSER.dicht.mul(0.6)));
   // Berührung mit Boden oder Figur: weich auslaufen und eine Gischtlinie ziehen
   let weich = float(1), kontakt = float(0);
   if (!o.boden) {
@@ -53,7 +65,7 @@ function schatten(N0, q, kante, U, o = {}) {
   // Schaum: dichter Schaum wo kante hoch ist, sonst Schlieren (Netz aus zwei Rauschlagen, längs der Strömung gezogen)
   const g0 = smoothstep(0.48, 0.66, kante.add(kontakt.mul(0.6)).add(n.sub(0.5).mul(0.9)).add(fres.mul(0.15)));
   const netz = float(1).sub(smoothstep(0.0, 0.06, a.sub(0.5).abs().mul(0.7).add(b.sub(0.5).abs().mul(0.3)).sub(0.012))).mul(smoothstep(0.35, 0.65, fein.g));
-  const schlieren = netz.mul(U.schaum).mul(smoothstep(0.1, 0.5, kante.add(0.25)));
+  const schlieren = netz.mul(U.schaum).mul(smoothstep(0.1, 0.5, kante.add(0.25))).mul(float(1).sub(WASSER.dicht.mul(0.75)));   // dicht: kaum Schaumnetz
   const g = clamp(g0.add(schlieren.mul(0.85)), 0, 1).mul(U.gischt);
   const gF = WASSER.gischt.mul(tag.mul(0.45).add(0.55)).mul(mix(0.8, 1.1, b)).add(glanz.mul(0.25));
   // nur die Umrisskante (glatte Normale, enger Saum), sonst färbt flaches Hinsehen ganze Wände hellblau
@@ -91,7 +103,7 @@ class Strang {
       const s = schatten(normalWorld, q, kopf.mul(U.kopf).add(U.kante), U);
       const r = s.n.sub(0.5).mul(0.09);
       const ende = smoothstep(U.von, U.von.add(0.05), u.add(r)).mul(float(1).sub(smoothstep(U.bis.sub(0.05), U.bis, u.sub(r))));
-      return vec4(s.farbe, U.alpha.mul(ende).mul(s.weich).mul(mix(s.fres.mul(0.06).add(0.94), 1.0, s.g)));
+      return vec4(s.farbe, U.alpha.mul(ende).mul(s.weich).mul(deckt(s.fres.mul(0.06).add(0.94), s.g)));
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 22; szene.add(this.mesh);
     this._v = new T.Vector3(); this._n = new T.Vector3();
@@ -133,7 +145,7 @@ class Welle {
       const r = s.n.sub(0.5);
       const enden = smoothstep(0.0, 0.12, u.add(r.mul(0.12))).mul(float(1).sub(smoothstep(0.88, 1.0, u.sub(r.mul(0.12)))));
       const lippe = float(1).sub(smoothstep(0.88, 0.98, v.add(r.mul(0.5))));
-      return vec4(s.farbe, U.alpha.mul(mix(1.0, enden, U.enden)).mul(lippe).mul(s.weich).mul(mix(s.fres.mul(0.06).add(0.94), 1.0, s.g)));
+      return vec4(s.farbe, U.alpha.mul(mix(1.0, enden, U.enden)).mul(lippe).mul(s.weich).mul(deckt(s.fres.mul(0.06).add(0.94), s.g)));
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 23; szene.add(this.mesh);
     this.prof = new T.SplineCurve([new T.Vector2(), new T.Vector2(), new T.Vector2(), new T.Vector2(), new T.Vector2()]);
@@ -173,7 +185,7 @@ class Strudel {
       const trichter = mix(0.25, 1.0, smoothstep(0.0, 0.65, r).mul(U.tiefe).add(float(1).sub(U.tiefe)));
       const farbe = mix(sh.farbe.mul(trichter), sh.farbe, sh.g.mul(smoothstep(0.08, 0.3, r)));
       const rand = float(1).sub(smoothstep(0.8, 1.0, r.add(sh.n.sub(0.5).mul(0.3))));
-      return vec4(farbe, U.alpha.mul(rand).mul(mix(0.88, 1.0, sh.g)));
+      return vec4(farbe, U.alpha.mul(rand).mul(deckt(0.88, sh.g)));
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 21; szene.add(this.mesh);
   }
@@ -194,7 +206,7 @@ class Kugel {
     m.colorNode = Fn(() => {
       const q = positionLocal.mul(0.8).add(vec3(WASSER.zeit.mul(0.3), WASSER.zeit.mul(U.fluss).negate(), U.saat));
       const s = schatten(normalWorld, q, U.kante.add(0.12), U, { boden: true, wellig: 0.45 });
-      return vec4(s.farbe, U.alpha.mul(mix(s.fres.mul(0.15).add(0.85), 1.0, s.g)));
+      return vec4(s.farbe, U.alpha.mul(deckt(s.fres.mul(0.15).add(0.85), s.g)));
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 24; szene.add(this.mesh);
   }

@@ -24,7 +24,7 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.54';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.55';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -48,7 +48,7 @@ export const KLINGENBILD = {
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
     this._klingenElement(E);
   },
-  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); } },
+  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); S.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); } },
   _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
 
   // Band aus dem Pool (freies zuerst, sonst das älteste). Wer es verliert, schreibt nicht mehr hinein (nr).
