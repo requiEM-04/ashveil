@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.55';
-import { KLASSEN } from './klassen_daten.js?v=n0.55';
-import * as toene from './toene_datei.js?v=n0.55';
-import { WELLE } from './klingenbild.js?v=n0.55';
+import { BLUT } from './formen.js?v=n0.56';
+import { KLASSEN } from './klassen_daten.js?v=n0.56';
+import * as toene from './toene_datei.js?v=n0.56';
+import { WELLE } from './klingenbild.js?v=n0.56';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -58,7 +58,7 @@ export const LINKS = {
   },
 };
 const HINWEIS_NAH = {
-  schurke: { schwert: 'Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
+  schurke: { schwert: 'Säbel: schneller laufen und schlagen, Ulti lädt schneller · Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Axt hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
   schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 135 bis 155 je Element' },
 };
@@ -79,7 +79,7 @@ export const FAEHIG = {
   raserei: { titel: 'Raserei', zeichen: 'wut', abkling: 26, dauer: 6, text: '6 s schnellere Hiebe, mehr Schaden, Treffer heilen' },
   schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 9, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
   tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 11, schaden: 11, blutung: 4, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
-  verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 24, dauer: 5, text: '5 s unbemerkt, erster Treffer doppelt' },
+  verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 16, dauer: 3, lauf: 1.3, text: '3 s unsichtbar und schneller, erster Treffer doppelt' },
   gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 16, weite: 22, schaden: 30, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
   streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 12, weite: 9, winkel: 0.74, schaden: 15, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
   festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 20, schaden: 12, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
@@ -136,8 +136,9 @@ export class Faehigkeiten {
   get farbe() { return this.w.E.kante; }
 
   // ---------- Werte für Waffen, Steuerung und Treffer ----------
-  get hiebMal() { return (this.buff.raserei > 0 ? 1.35 : 1) * (this.buff.segen > 0 ? 1.15 : 1); }
-  get laufMal() { return (this.buff.segen > 0 ? 1.3 : 1) * (this.buff.schildwall > 0 ? 0.75 : 1); }
+  get hiebMal() { return (this.buff.raserei > 0 ? 1.35 : 1) * (this.buff.segen > 0 ? 1.15 : 1) * (this.K?.hieb ?? 1); }
+  // Lauf-Tempo der Klasse (Schurke schneller), verborgen noch schneller
+  get laufMal() { return (this.K?.lauf ?? 1) * (this.verborgen ? FAEHIG.verbergen.lauf ?? 1 : 1) * (this.buff.segen > 0 ? 1.3 : 1) * (this.buff.schildwall > 0 ? 0.75 : 1); }
   imBanner() { const f = this.w.steuerung.fuss; return this.zonen.some(z => z.art === 'banner' && Math.hypot(f.x - z.p.x, f.z - z.p.z) < z.r); }
   // Schaden des Helden an ziel (art: hieb, schuss, zauber, dot)
   mal(ziel, art) {

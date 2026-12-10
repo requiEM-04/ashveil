@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.55';
-import * as klang from '../../../js/klang.js?v=n0.55';
-import { Zeitvertrag } from './zeit.js?v=n0.55';
-import * as toene from './toene_datei.js?v=n0.55';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.55';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.55';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.55';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.55';
+import { R, festerQuader } from '../physik.js?v=n0.56';
+import * as klang from '../../../js/klang.js?v=n0.56';
+import { Zeitvertrag } from './zeit.js?v=n0.56';
+import * as toene from './toene_datei.js?v=n0.56';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.56';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.56';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.56';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.56';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -291,7 +291,7 @@ export class Waffen {
     this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
     const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten, liegen });
     this.beiSchaden?.(puppe, schaden, folge);
-    if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN);
+    if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN * (this.fk.K?.ultiLaden ?? 1));
     this.fk.nachTreffer(puppe, schaden);
     if (this.blutArt && art !== 'blut' && art !== 'brand') this.blutTreffer(puppe, schaden);
     if (this.giftArt && art !== 'gift') {
