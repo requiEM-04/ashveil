@@ -2,8 +2,8 @@
 // Rampen, eine Wand für die Kamera, eine Laufbahn mit Metermarken und ein Parkour in acht Abschnitten (Treppe, Lücken,
 // Balken, Säulen, Turm, weiter Sprung, fahrende Plattform, Ziel) mit Kontrollpunkten und Zeit. Jede Fläche hat ihren festen Körper.
 import * as T from 'drei';
-import { schachMaterial } from './grafik.js?v=n0.48';
-import { festerQuader, festerBoden, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.48';
+import { schachMaterial } from './grafik.js?v=n0.49';
+import { festerQuader, festerBoden, festeSaeule, festesNetz, Plattform } from './physik.js?v=n0.49';
 
 export const START = new T.Vector3(0, 0, 6);
 export const START_BLICK = 0; // Kamera schaut nach -Z, zum Parkour
@@ -245,6 +245,16 @@ export function gelaendeBauen(szene, welt) {
   // Gruppe für Flächenschaden (Wuchtschlag, Feuerball)
   for (const [x, zz] of [[24, 34], [25.5, 35.1], [23, 35.7], [24.8, 36.8]]) puppen.push([x, zz, Math.PI]);
   schild('Gruppe · Fläche', 24, 38.8, Math.PI, true, 0.01);
+  // Schießbahn (Wunsch 09.12.): Puppen fahren auf Führungslinien quer zur Schusslinie hin und her, 15, 30 und 45 m weit,
+  // je weiter, desto schneller. Vierter Eintrag = Bahn { von, bis (x), tempo m/s }, start.js gibt sie an die Puppen.
+  for (const [zz, t, tempo, von] of [[41, '15 m · fährt', 2, 0.2], [56, '30 m · fährt', 3, 0.55], [71, '45 m · fährt', 4, 0.85]]) {
+    const bahn = { von: -4, bis: 12, tempo, start: von };
+    const lin = new T.Mesh(new T.PlaneGeometry(bahn.bis - bahn.von + 1, 0.08), new T.MeshBasicMaterial({ color: '#9e1c26' }));
+    lin.rotation.x = -Math.PI / 2; lin.position.set((bahn.von + bahn.bis) / 2, 0.012, zz); gruppe.add(lin);
+    for (const x of [bahn.von - 0.5, bahn.bis + 0.5]) { const e = new T.Mesh(new T.PlaneGeometry(0.08, 0.7), lin.material); e.rotation.x = -Math.PI / 2; e.position.set(x, 0.012, zz); gruppe.add(e); }
+    puppen.push([bahn.von + (bahn.bis - bahn.von) * von, zz, Math.PI, bahn]);
+    schild(t, bahn.bis + 2.6, zz - 0.6, Math.PI, true, 0.01);
+  }
   // Hinter Deckung: Sichtlinie prüfen
   puppen.push([-12, -22.4, 0], [-19, -20, 0]);
 

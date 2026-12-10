@@ -1,9 +1,9 @@
 // Übungspuppen: Holzpfahl auf einem Kreuzfuß, Rumpf aus Sackleinen mit Seilbändern, Querholz als Arme, Kopf als Sack
 // mit roter Zielmarke. Sie stehen fest, wippen bei Treffern nach und leuchten kurz auf. Kopftreffer zählen als Krit.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.48';
-import { AKTIV } from './elemente.js?v=n0.48';
-import { Verkohlen } from './verkohlen.js?v=n0.48';
+import { R } from '../physik.js?v=n0.49';
+import { AKTIV } from './elemente.js?v=n0.49';
+import { Verkohlen } from './verkohlen.js?v=n0.49';
 
 export function leinenTextur(grund = '#a08d66') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -86,6 +86,7 @@ export class Puppen {
     this.handles.set(kopfC.handle, { puppe, teil: 'kopf' });
     this.handles.set(pfahlC.handle, { puppe, teil: 'rumpf' });
     puppe.rumpf = new T.Vector3(x, y + 1.27, z); puppe.kopf = new T.Vector3(x, y + 1.83, z);
+    puppe.collider = [[rumpfC, 1.27], [kopfC, 1.83], [pfahlC, 0.45]];
     this.liste.push(puppe);
     return puppe;
   }
@@ -95,6 +96,17 @@ export class Puppen {
     puppe.kippV.x += richtung.x * staerke * 6;
     puppe.kippV.y += richtung.z * staerke * 6;
     puppe.leuchten = Math.max(puppe.leuchten, (0.6 + staerke * 0.4) * leuchten);
+  }
+
+  // Schießbahn: hin und her auf der Linie (u 0…1), an den Enden kurz weich abbremsen; Collider fahren mit
+  fahren(p, dt) {
+    const b = p.bahn, L = Math.max(0.1, b.bis - b.von);
+    const rand = Math.min(b.u, 1 - b.u) * L, v = b.tempo * Math.min(1, 0.35 + rand / 1.5);
+    b.u += b.r * v * dt / L;
+    if (b.u >= 1) { b.u = 1; b.r = -1; } else if (b.u <= 0) { b.u = 0; b.r = 1; }
+    const x = b.von + L * b.u;
+    p.wurzel.position.x = x; p.p.x = x; p.rumpf.x = x; p.kopf.x = x;
+    for (const [c, h] of p.collider) c.setTranslation({ x, y: p.p.y + h, z: p.p.z });
   }
 
   // Nächste Puppe in einem Bogen vor einem Punkt (für Nahkampf): Abstand bis reichweite, Winkel bis halb
@@ -112,6 +124,7 @@ export class Puppen {
 
   bild(dt) {
     for (const p of this.liste) {
+      if (p.bahn && dt > 0) this.fahren(p, dt);
       // Verkohlen: läuft in Welt-Zeit; 20 s nach dem letzten Brand wird die Puppe in 4 s wieder hell (Übungsplatz bleibt lesbar)
       if (p.verkohlen && dt > 0) {
         p.verkohlen.schritt(dt);

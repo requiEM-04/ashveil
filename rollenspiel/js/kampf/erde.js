@@ -3,8 +3,8 @@
 // Stein mit flachen Bruchflächen und anhaftender nasser Erde, keine grauen Wolken: Staub ist erdbraun und schwer.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.48';
-import { zuf, zw } from './teilchen.js?v=n0.48';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.49';
+import { zuf, zw } from './teilchen.js?v=n0.49';
 const { mergeVertices } = T;   // drei-gpu.js exportiert mergeVertices
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry, normalView, positionViewDirection, dot } = T.TSL;
 
