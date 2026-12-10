@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.69';
-import { KLASSEN } from './klassen_daten.js?v=n0.69';
-import * as toene from './toene_datei.js?v=n0.69';
-import { WELLE } from './klingenbild.js?v=n0.69';
+import { BLUT } from './formen.js?v=n0.70';
+import { KLASSEN } from './klassen_daten.js?v=n0.70';
+import * as toene from './toene_datei.js?v=n0.70';
+import { WELLE } from './klingenbild.js?v=n0.70';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -376,13 +376,15 @@ export class Faehigkeiten {
     w.steuerung.blick = blick;
     if (h.hat(P.clip)) h.spiele(P.clip, { von: P.halt, tempo, ein: 0.04, aus: 0.2 });
     // Klirren der Parade, Funken zwischen den Klingen, dann der Gegenhieb
-    toene.spiele('block', { pegel: 1.1 });
+    // Datei konter: Parade und Gegenhieb in einem (Zeit 0 = Parade); ohne Datei wie bisher block + krieger_treffer
+    const kf = toene.spiele('konter', { p: this.brust() });
+    if (!kf) toene.spiele('block', { pegel: 1.1 });
     this.zb.elementPrall(this.brust().addScaledVector(zu, 0.7), zu.clone().negate(), 1.3);
     w.effekte.wucht?.({ wackeln: 6 });
     this.cd.e = Math.min(this.cd.e, 3);   // gelungener Konter: gleich wieder bereit
     this.warte(n, treff, () => {
       const vor = w.puppen.imBogen(this.fuss(), blick, 2.8, 1.0).map(x => x.puppe).filter(t => !t.tot);
-      if (!toene.spiele('krieger_treffer', { p: this.brust(), pegel: 1.1 })) this.tonBass('druck', {}, this.brust());
+      if (!kf && !toene.spiele('krieger_treffer', { p: this.brust(), pegel: 1.1 })) this.tonBass('druck', {}, this.brust());
       w.effekte.wucht?.({ wackeln: 12 }); w.zauberbild.nachbild?.blitz(0.15);
       for (const t of vor) { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: zu.clone(), reaktion: 'schwer', krit: true }); w.puppen.betaeuben(t, d.betaeubung, 0.5); }
     });
@@ -414,7 +416,8 @@ export class Faehigkeiten {
       const b = this.aufBoden(this.fuss().addScaledVector(dir, 0.9));
       this.zb.bodenSchlag(b, { st: 1.8, r: d.r });
       this.zb.elementWelle(b, 0, Math.PI, d.r, 1.1, { tempo: 12 });
-      if (!toene.spiele('hammer_boden', { p: b, pegel: 1.1 })) this.tonBass('druck', {}, b); else w.bassKit?.('schlag', 1.3);
+      if (toene.spiele('sprungschlag', { p: b })) { /* Bass steckt in der Datei */ }
+      else if (!toene.spiele('hammer_boden', { p: b, pegel: 1.1 })) this.tonBass('druck', {}, b); else w.bassKit?.('schlag', 1.3);
       w.effekte.wucht?.({ wackeln: 16 }); w.beiEinschlag?.(1);
       for (const t of this.ziele(b, d.r)) {
         const r = V(t.p.x - b.x, 0, t.p.z - b.z), ab = r.length(); r.divideScalar(ab || 1);
@@ -510,6 +513,7 @@ export class Faehigkeiten {
     n.blick = Math.atan2(dir.x, dir.z); n.tempo = 0.4; n.dauer = 0.4;
     this.clip('hieb', { tempo: 1.6 });
     w.spaeter(0.2, () => {
+      toene.spiele('tiefer_schnitt', { p: this.brust() });
       for (const { puppe: t } of w.puppen.imBogen(p, n.blick, 2.6, 1.0)) {
         if (!this.sicht(this.brust(), t)) continue;
         this.hieb(t, d.schaden, { richtung: dir.clone(), wucht: 1.0, reaktion: 'schwer' });
@@ -522,7 +526,7 @@ export class Faehigkeiten {
   verbergen(n, d) {
     this.buff.verborgen = d.dauer; n.dauer = 0.15;
     this.zb.verschwinden(this.fuss());   // zerfließt in Schatten (klingenbild.js)
-    this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
+    if (!toene.spiele('verbergen', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
     this.zb.geist(this.brustF(), d.dauer);
     this.unsichtbar(d.dauer);
     document.body.classList.add('verborgen');
@@ -558,7 +562,7 @@ export class Faehigkeiten {
     this.warte(n, VOR, () => {
       const a = this.hand();
       this.clip('schuss', { tempo: 1.3 });
-      this.zb.kitMuendung(a, dir, 0.8); toene.spiele('schuss_muskete', { p: a, tief: 2 });
+      this.zb.kitMuendung(a, dir, 0.8); if (!toene.spiele('streuladung', { p: a })) toene.spiele('schuss_muskete', { p: a, tief: 2 });
       w.effekte.wucht?.({ wackeln: 8 });
       const ziele = w.puppen.imBogen(p, blick, d.weite, halb).filter(x => this.sicht(a, x.puppe));
       for (let i = 0; i < 7; i++) {
@@ -576,7 +580,7 @@ export class Faehigkeiten {
     this.clip('schuss', { tempo: 1.3 });
     const t = fk.ziel && this.sicht(a, fk.ziel) ? fk.ziel : null;
     const b = t ? t.rumpf.clone() : fk.punkt;
-    this.zb.kitMuendung(a, b.clone().sub(a).normalize(), 0.5); toene.spiele('schuss_pistole', { p: a });
+    this.zb.kitMuendung(a, b.clone().sub(a).normalize(), 0.5); if (!toene.spiele('festnageln', { p: a })) toene.spiele('schuss_pistole', { p: a });
     const flug = this.zb.elementGeschoss(a.clone(), b, 60, 1.0, { prall: !t });
     if (!t) return;
     w.spaeter(flug, () => {
@@ -889,7 +893,7 @@ export class Faehigkeiten {
     // Strahl mit Nacheffekt (railbild.js): Kern mit Wendeln, Nachglühen, Ionenspur, Rauchband, Austritt an jedem Gegner
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
     this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()), breite: RAIL.breite });
-    ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
+    ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); if (!toene.spiele('railgun', { p: a })) { ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a }); }
     for (const { t } of reihe) {
       this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um', stapel: E.stapel ?? null });
       if (t.tot) continue;

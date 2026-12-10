@@ -5,7 +5,7 @@
 // - Luft-Dash: scharfer Luftzug, der rasch nach oben zieht, darunter ein dumpfer Windstoß
 // - Slide: Schleifen über den Boden (Erde dumpf und krümelig, Stein heller und rauer), solange er läuft
 // Gleicher Ausgang wie die Datei-Töne (klang.js: Regler, Aus-Schalter, Begrenzer, Raumhall).
-import { ausgang } from '../../js/klang.js?v=n0.69';
+import { ausgang } from '../../js/klang.js?v=n0.70';
 
 let RAUSCH = null;
 const rauschen = ac => {

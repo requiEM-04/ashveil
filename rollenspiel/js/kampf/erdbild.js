@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.69';
-import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.69';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.69';
-import { UMGEBUNG } from './feuer.js?v=n0.69';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.70';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.70';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.70';
+import { UMGEBUNG } from './feuer.js?v=n0.70';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -80,7 +80,8 @@ export const ERDBILD = {
   // Staubfarbe aus dem Blatt (hell = frisch aufgewirbelt). Nachts halb entsättigt und gedämpft (sonst liegt ein oranger Schleier
   // über Puppen und Boden), am Tag trocken und heller
   _staubFarbe(hell = false) {
-    const E = this.element, c = hell ? E.staubHell : E.staub, u = tagAnteil(), l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], k = 0.55 * (1 - u), f = 0.85 + 0.55 * u;
+    // ?? E.funken: läuft noch ein Erd-Effekt, nachdem das Element gewechselt wurde, hat das neue Blatt keinen Staub
+    const E = this.element, c = (hell ? E.staubHell : E.staub) ?? E.staub ?? E.funken, u = tagAnteil(), l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], k = 0.55 * (1 - u), f = 0.85 + 0.55 * u;
     return c.map(x => (x + (l - x) * k) * f);
   },
   // Krumen sprühen: schwere, kurze, dunkle Streifen (Erde, Kies). o.f: anderer Pool (krumenH), o.hell: Anteil heller Krumen (E.glut)
@@ -303,7 +304,7 @@ export const ERDBILD = {
     const m = amBoden ? b : p.clone();
     this._aufschlag(m, 1.6);   // kein Licht: Erde leuchtet nicht (ein Punktlicht malt Puppen und Boden gelb an)
     this.nachbild?.stoss(0.3); this.wackeln(8, m);
-    if (!this.datei('erde_einschlag', { p: m })) { this.ton('fels', { gross: 1, gain: 0.6 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
+    if (!this.datei('erde_explosion', { p: m }) && !this.datei('erde_einschlag', { p: m })) { this.ton('fels', { gross: 1, gain: 0.6 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
     if (amBoden) this._felsRollen(m.clone().setY(m.y + 0.3), r, E.zauber?.lang?.rollen ?? 5, 0.3);
   },
   _erdTreffer(p, r, st) { this._steinTreffer(p, r, Math.max(0.5, st)); },
@@ -343,7 +344,7 @@ export const ERDBILD = {
   // Strahl der Kits (Magier R): Krumenstrom, alle 0,09 s ein Stein, Staub am Ende. held: läuft im Einfrieren weiter
   _erdStrahl(a, b, dauer, st, held) {
     const E = this.element, P = x => (x?.folgen ? x.folgen() : x).clone();
-    this.ton('geroell', { dauer: dauer + 0.2, gain: 0.3 }, P(a));
+    if (!this._strahlDatei) this.ton('geroell', { dauer: dauer + 0.2, gain: 0.3 }, P(a));
     this.lauf((e, dt) => {
       const t = e.t, A = P(a), B = P(b), d = B.clone().sub(A), L = Math.max(0.1, d.length()); d.normalize();
       const vor = Math.min(1, t / 0.12), ende = A.clone().addScaledVector(d, L * vor);
@@ -410,7 +411,7 @@ export const ERDBILD = {
     this._weltBei(G.auf, () => {
       const Mb = this._erdBoden(M);
       A.risse.setzen({ p: Mb, radius: r * 1.05, dauer: 12, auf: 0.4, flaeche: 0.5 });
-      this.ton('bersten', { gain: 0.8 }, Mb); this.ton('rumpeln', { dauer: 2.6, gain: 0.9 }, Mb); this.ton('geroell', { dauer: 2.2, gain: 0.4 }, Mb);
+      if (!this.datei('erde_ulti', { p: Mb })) { this.ton('bersten', { gain: 0.8 }, Mb); this.ton('rumpeln', { dauer: 2.6, gain: 0.9 }, Mb); this.ton('geroell', { dauer: 2.2, gain: 0.4 }, Mb); }
       this.wackeln(16, Mb); this.nachbild?.stoss(0.4);
       this._erdRing(Mb, 26, 7, { g: 1.4, r0: 1.5 });
       // Gruben unter jedem Ziel, Schollen kippen am Rand hoch
@@ -479,14 +480,16 @@ export const ERDBILD = {
   // (spitzenZeit). ziele = [{ folgen }]: wer darauf steht, bekommt eine dicke Spitze unter sich (Anheben macht waffen.js)
   spitzen(m, { richtung = 0, weite = 14, breite = 1.6, ziele = [] } = {}) {
     const S = FELS.spitzen, M = this._erdBoden(m), dir = v3(Math.sin(richtung), 0, Math.cos(richtung)), quer = v3(dir.z, 0, -dir.x);
-    this.ton('bersten', { gain: 0.5 }, M); this.ton('rumpeln', { dauer: 1.2, gain: 0.6 }, M); this.wackeln(5, M);
+    // Datei erde_spitzen (Brüche in Folge): dann bersten die einzelnen Spitzen leise
+    const df = this.datei('erde_spitzen', { p: M });
+    if (!df) { this.ton('bersten', { gain: 0.5 }, M); this.ton('rumpeln', { dauer: 1.2, gain: 0.6 }, M); } this.wackeln(5, M);
     this.erd.risse.setzen({ p: M.clone().addScaledVector(dir, 0.9), radius: 1.6, dauer: 9, auf: 0.15 });
     for (let i = 0; S.start + i * S.abstand < weite + 0.4; i++) {
       const z = S.start + i * S.abstand, seite = i % 2 ? 1 : -1, warte = i * S.takt;
       const q = M.clone().addScaledVector(dir, z).addScaledVector(quer, seite * zw(0.15, breite * 0.35));
       const gross = 0.75 + 0.45 * Math.sin(Math.min(1, z / weite) * Math.PI);
       const sd = dir.clone().addScaledVector(quer, seite * 0.5).normalize();
-      this._spitzeAus(q, { richtung: sd, kipp: zw(0.18, 0.42), r: zw(0.32, 0.46) * gross, h: zw(0.95, 1.45) * gross, warte, halt: 1.3 - warte * 0.5, ab: 0.45, leise: i % 3 !== 0, staub: i % 2 ? 1 : 0, krumen: 10 });
+      this._spitzeAus(q, { richtung: sd, kipp: zw(0.18, 0.42), r: zw(0.32, 0.46) * gross, h: zw(0.95, 1.45) * gross, warte, halt: 1.3 - warte * 0.5, ab: 0.45, leise: df || i % 3 !== 0, staub: i % 2 ? 1 : 0, krumen: 10 });
       if (i % 2) { const q2 = q.clone().addScaledVector(quer, -seite * zw(0.4, 0.6)).addScaledVector(dir, 0.2); this._spitzeAus(q2, { richtung: dir.clone().addScaledVector(quer, -seite * 0.6).normalize(), kipp: zw(0.3, 0.55), r: zw(0.12, 0.2) * gross, h: zw(0.6, 1.0) * gross, warte: warte + 0.015, halt: 1.2, ab: 0.4, leise: true, staub: 0, ohneRiss: true, krumen: 4, splitter: 2 }); }
     }
     // dicke Spitze unter jedem Getroffenen, wenn die Linie bei ihm ankommt
@@ -527,7 +530,7 @@ export const ERDBILD = {
   // Steinhagel (Magier R, Fläche): dauer s lang fällt alle FELS.hagel.takt s ein Stein in den Kreis r m um m
   steinhagel(m, { r = 3, dauer = 2 } = {}) {
     const H = FELS.hagel, M = this._erdBoden(m), h = { weg: false, u: 0 };
-    this.ton('grollen', { dauer: dauer + 0.5, gain: 0.3 }, M);
+    if (!this.datei('erde_strahl', { p: M })) this.ton('grollen', { dauer: dauer + 0.5, gain: 0.3 }, M);
     this.lauf(e => {
       if (e.t > dauer || h.weg) { h.u = 1; return false; }
       if (Math.floor(e.t / H.takt) === e.n) return; e.n = Math.floor(e.t / H.takt);

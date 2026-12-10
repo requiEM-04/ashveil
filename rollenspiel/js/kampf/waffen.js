@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.69';
-import * as klang from '../../../js/klang.js?v=n0.69';
-import { Zeitvertrag } from './zeit.js?v=n0.69';
-import * as toene from './toene_datei.js?v=n0.69';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.69';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.69';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.69';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.69';
+import { R, festerQuader } from '../physik.js?v=n0.70';
+import * as klang from '../../../js/klang.js?v=n0.70';
+import { Zeitvertrag } from './zeit.js?v=n0.70';
+import * as toene from './toene_datei.js?v=n0.70';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.70';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.70';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.70';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.70';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -1146,7 +1146,7 @@ export class Waffen {
     // Bass unter dem Einschlag (Feuerball nach Ladung, Feuerkugel leicht; Spritzer ohne Fläche ohne Bass)
     // Einschlag aus der Datei (Feuer, Gift, Wasser, Erde, Blut; 10.12.) trägt den Bass schon: dann kein bassKit dazu
     const stamm = this.blutArt ? 'blut' : this.E.art;
-    const datei = toene.hat(gross && stamm === 'feuer' ? 'feuerball_einschlag' : stamm + '_einschlag');
+    const datei = gross ? toene.hat(stamm === 'feuer' ? 'feuerball_einschlag' : stamm + '_explosion') || toene.hat(stamm + '_einschlag') : toene.hat(stamm + '_einschlag');
     if (datei) { /* Bass in der Datei */ }
     else if (gross) this.bassKit('schlag', 1.1 + 0.5 * klemm(((g.groesse ?? 0.6) - 0.6) / 0.6, 0, 1));
     else if (rad > 0.3) this.bassKit('schlag', 0.7);

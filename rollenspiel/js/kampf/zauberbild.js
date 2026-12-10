@@ -10,26 +10,26 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.69';
-import { RUHE } from '../ruhe.js?v=n0.69';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.69';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.69';
-import { Faeden } from './faden.js?v=n0.69';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.69';
-import { VERKOHLEN } from './verkohlen.js?v=n0.69';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.69';
-import { NAHKAMPF } from './nahkampf.js?v=n0.69';
-import { FORMEN } from './formen.js?v=n0.69';
-import { GIFT } from './gift.js?v=n0.69';
-import { WASSERBILD } from './wasserbild.js?v=n0.69';
-import { ERDBILD } from './erdbild.js?v=n0.69';
-import { KLINGENBILD } from './klingenbild.js?v=n0.69';
-import { BLUTBILD } from './blutbild.js?v=n0.69';
-import { RAILBILD } from './railbild.js?v=n0.69';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.69';
-import { ELEMENTE } from './elemente.js?v=n0.69';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.69';
-import * as toeneDatei from './toene_datei.js?v=n0.69';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.70';
+import { RUHE } from '../ruhe.js?v=n0.70';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.70';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.70';
+import { Faeden } from './faden.js?v=n0.70';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.70';
+import { VERKOHLEN } from './verkohlen.js?v=n0.70';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.70';
+import { NAHKAMPF } from './nahkampf.js?v=n0.70';
+import { FORMEN } from './formen.js?v=n0.70';
+import { GIFT } from './gift.js?v=n0.70';
+import { WASSERBILD } from './wasserbild.js?v=n0.70';
+import { ERDBILD } from './erdbild.js?v=n0.70';
+import { KLINGENBILD } from './klingenbild.js?v=n0.70';
+import { BLUTBILD } from './blutbild.js?v=n0.70';
+import { RAILBILD } from './railbild.js?v=n0.70';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.70';
+import { ELEMENTE } from './elemente.js?v=n0.70';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.70';
+import * as toeneDatei from './toene_datei.js?v=n0.70';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -680,7 +680,9 @@ export class Zauberbild {
     this.bei(los, () => {
       Z.entladen = true;
       for (const a of Z.aura) a.aus = this.uhr;
-      this.ton('treffer', { wucht: 1.6 }, M); this.ton('druck', {}, M); this.ton('aufriss', {}, M); this.ton('rumpeln', { dauer: 2.2, gain: 0.9 }, M);
+      // Ulti-Ton aus Datei je Element (Bass drin): Feuer hier, die anderen in ihrem Los (_pestLos, _flutLos, _grabLos, _rueckschlagLos)
+      const uf = BL ? 'blitz_ulti' : GI ? 'gift_ulti' : WA ? 'wasser_ulti' : ER ? 'erde_ulti' : 'feuer_ulti';
+      if (!(uf === 'feuer_ulti' ? this.datei(uf, { p: M }) : toeneDatei.hat(uf))) { this.ton('treffer', { wucht: 1.6 }, M); this.ton('druck', {}, M); this.ton('aufriss', {}, M); this.ton('rumpeln', { dauer: 2.2, gain: 0.9 }, M); }
       // Review 3.3: beim Blitz liegt die Entladung auf den Zielen, kein Vollbild-Weiß
       // Gift: kein Vollbild-Weiß (Gas leuchtet nicht), Licht klein, sonst färbt es nachts den ganzen Boden
       this.nachbild?.blitz(BL || GI || LEISE ? 0.15 : 0.7); this.nachbild?.stoss(BL ? 0.3 : ER ? 0.6 : GI || WA ? 0.5 : 1);
@@ -873,7 +875,7 @@ export class Zauberbild {
     this._funkenB(p, 140, { v1: 15, l1: 0.9, boden: boden ? b.y : undefined });
     this.blitzLicht(p, STIL.hell, 240, 3, 14);
     this.komboBlitz(0.45); this.nachbild?.stoss(0.3); this.wackeln(6, p);
-    if (!toeneDatei.spiele('blitz_einschlag', { p })) { this.ton('druck', {}, p); this.ton('blitz', { saat: 6 }, p); this.ton('rumpeln', { dauer: 1.8, gain: 0.7 }, p); }
+    if (!toeneDatei.spiele('blitz_explosion', { p }) && !toeneDatei.spiele('blitz_einschlag', { p })) { this.ton('druck', {}, p); this.ton('blitz', { saat: 6 }, p); this.ton('rumpeln', { dauer: 1.8, gain: 0.7 }, p); }
   }
   // Gabelblitz: ein Ast von a nach b (st 1 → 0,62 je Stufe)
   gabelAst(a, b, st = 1) {
@@ -897,7 +899,9 @@ export class Zauberbild {
     this._funkenB(a, 50, { v1: 9 });
     for (const q of spuren) this._figur(q, 0.8, { glut: 0.9, glutDauer: 1 });
     this.bei(0.1, () => this._funkenB(b, 40, { v1: 8 }));
-    this.ton('blitz', { saat: 5 }, a); this.ton('wusch', { schwer: 1, dauer: 0.3 }, a);
+    // Datei blitz_sprung: Riss und Landung in einem, dann auch ohne gebauten Ton bei der Entladung (sprungEntladung)
+    this._sprungDatei = toeneDatei.spiele('blitz_sprung', { p: a });
+    if (!this._sprungDatei) { this.ton('blitz', { saat: 5 }, a); this.ton('wusch', { schwer: 1, dauer: 0.3 }, a); }
   }
   // Landung nach dem Sprung: Entladung r m um m (Bodenpunkt), danach Bögen über den Helden (held.folgen: Brust)
   sprungEntladung(m, { r = 3, held = null } = {}) {
@@ -908,7 +912,8 @@ export class Zauberbild {
     this.blitzLicht(m.clone().add(v3(0, 0.8, 0)), STIL.hell, 180, 3, 12);
     this.komboBlitz(0.8); this.nachbild?.stoss(0.3); this.wackeln(8, m);
     this.staubRing(m, 24, 5, { g: 0.9, r0: 0.5 });
-    this.ton('blitz', { saat: 8 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 1.6, gain: 0.7 }, m);
+    if (!this._sprungDatei) { this.ton('blitz', { saat: 8 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 1.6, gain: 0.7 }, m); }
+    this._sprungDatei = false;
     if (held?.folgen) this.lauf(e => { if (e.t < 0.8 && zuf() < 0.5) { const c = held.folgen(); this._bogen(koerperPunkt(c), koerperPunkt(c), { held: true, leben: 0.1 }); } if (e.t > 1.5) return false; });
   }
   // Gewitter: ein Einschlag aus der Wolke (von) in ziel; boden: Bodenpunkt für Figur und Funken (Einschlag ins Leere)

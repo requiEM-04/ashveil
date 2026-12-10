@@ -2,44 +2,56 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.69';
+import { ausgang } from '../../../js/klang.js?v=n0.70';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
 const LISTE = {
-  // Schritte, Sprung, Landung: seit der kräftigen Ton-Kette (n0.43) viel leiser angesetzt, gemessen etwa 20 dB unter einem Treffer
-  // (Erde-Dateien sind lauter aufgenommen als Stein). Rückmeldung 09.12.: Laufgeräusche viel zu laut
-  schritt_stein: ['schritt_stein', 6, 0.07], schritt_erde: ['schritt_erde', 8, 0.035],   // v2: Erd-Tritt mit Rascheln, Stiefel auf Stein
-  absprung: ['a7_absprung', 2, 0.035], landung_weich: ['a8_landung_weich', 3, 0.05], landung_hart: ['a9_landung_hart', 3, 0.18],
-  wusch: ['b1_wusch_leicht', 3, 0.6], treffer_klinge: ['b4_treffer_klinge', 3, 1], treffer_stumpf: ['b5_treffer_stumpf', 3, 1],
-  treffer_puppe: ['b6_treffer_puppe', 3, 0.8], block: ['b8_block', 3, 0.9], hammer_boden: ['b9_hammer_boden', 3, 1],
-  einschlag_holz: ['c8_einschlag_holz', 2, 0.7], einschlag_stein: ['c9_einschlag_stein', 2, 0.7], buch_auf: ['d1_buch_auf', 1, 0.5],
-  feuer_flug: ['d5_feuer_flug', 1, 0.4],
-  // Schütze: Schuss-Töne v2 (Mischung aus altem Spiel-Schuss und echtem Knall, Pistole leiser und kürzer)
-  schuss_pistole: ['schuss_pistole', 3, 0.85], schuss_muskete: ['schuss_muskete', 3, 1], schuss_ladung: ['schuss_ladung', 2, 1],
-  held_getroffen: ['e1_held_getroffen', 3, 0.9], koerper_faellt: ['e2_koerper_faellt', 3, 0.85], feuer_knistern: ['j1_feuer_knistern', 1, 0.4],
-  // Krieger-Paket v2 (09.12.; Schwung, Treffer, Wuchtschlag und Ulti-Entladung seit 10.12. je eine Variante aus der earshot-Probe,
-  // gewählt in der Hörprobe, die alten brummten; im Stil des gebauten Aufladen-Tons; Bass schon in den Dateien: dazu kein bass() und kein
-  // gebauter Ton sichel/sturm/welle): Schwert-Hieb, Feuer-Schweif, Rundschlag, Sturmschritt, Klingenwelle, Ulti-Entladung.
-  // Ulti-Laden bleibt der gebaute Ton aufladen (zauberbild, gewünscht)
-  krieger_wusch: ['krieger_wusch', 1, 0.8], krieger_treffer: ['krieger_treffer', 1, 1], feuer_schweif: ['feuer_schweif', 3, 1],
-  rundschlag_wusch: ['rundschlag_wusch', 2, 1], rundschlag_treffer: ['rundschlag_treffer', 2, 1], ulti_entladung: ['ulti_entladung', 1, 1],
-  sturmschritt: ['sturmschritt', 2, 1], klingenwelle: ['klingenwelle', 2, 1], klingenwelle_aufprall: ['klingenwelle_aufprall', 2, 1],
-  // Berserker und Schurke (09.12., gleiches Rezept, Bass in den Dateien, Zeit 0 = Auslöser)
-  wuchtschlag: ['wuchtschlag', 1, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1], erdstoss: ['erdstoss', 2, 1],
-  ausfall: ['ausfall', 2, 1], schattenschritt: ['schattenschritt', 2, 1], schattentanz: ['schattentanz', 2, 0.85],
-  // Axt (Berserker), Säbel (Schurke), Feuer-Zauber (10.12., Bass in den Dateien: kein bassKit, kein gebauter Ton dazu)
-  // Nur die Auswahl aus der Hörprobe (10.12.): Axt-Schwung alle drei, sonst je eine Variante
-  axt_wusch: ['axt_wusch', 3, 0.8], axt_treffer: ['axt_treffer', 1, 1],
-  saebel_wusch: ['saebel_wusch', 1, 0.7], saebel_treffer: ['saebel_treffer', 1, 0.9],
-  feuer_wurf: ['feuer_wurf', 1, 0.68], feuer_einschlag: ['feuer_einschlag', 1, 1], feuerball_einschlag: ['feuerball_einschlag', 1, 1],
-  feuer_kette: ['feuer_kette', 1, 0.7], glutring: ['glutring', 1, 0.9],
-  // Elemente (10.12., Auswahl aus der Hörprobe, je eine Datei; dazu kein gebauter Ton)
-  blitz_wurf: ['blitz_wurf', 1, 0.68], blitz_einschlag: ['blitz_einschlag', 1, 1], blitz_gabel: ['blitz_gabel', 1, 0.7],
-  gift_wurf: ['gift_wurf', 1, 0.68], gift_wolke: ['gift_wolke', 1, 0.9],
-  wasser_wurf: ['wasser_wurf', 1, 0.68], wasser_einschlag: ['wasser_einschlag', 1, 1], wasser_welle: ['wasser_welle', 1, 0.9],
-  erde_wurf: ['erde_wurf', 1, 0.68], erde_einschlag: ['erde_einschlag', 1, 1], erdwall: ['erdwall', 1, 0.9],
-  blut_wurf: ['blut_wurf', 1, 0.68], blut_einschlag: ['blut_einschlag', 1, 1], blut_ring: ['blut_ring', 1, 0.9],
+  // Komplette Bewertungsrunde 10.12. (Merkliste 12:34): * = neu gewählt. Bass steckt in den Dateien: kein bassKit, kein gebauter Ton dazu.
+  schritt_erde: ['schritt_erde', 8, 0.035], absprung: ['a7_absprung', 2, 0.035], landung_weich: ['a8_landung_weich', 3, 0.05],
+  landung_hart: ['a9_landung_hart', 3, 0.18], wusch: ['b1_wusch_leicht', 3, 0.6], treffer_klinge: ['b4_treffer_klinge', 3, 1],
+  treffer_stumpf: ['b5_treffer_stumpf', 3, 1], feuer_flug: ['d5_feuer_flug', 1, 0.4], schuss_pistole: ['schuss_pistole', 3, 0.85],
+  koerper_faellt: ['e2_koerper_faellt', 3, 0.85], feuer_knistern: ['j1_feuer_knistern', 1, 0.4], feuer_schweif: ['feuer_schweif', 3, 1],
+  rundschlag_wusch: ['rundschlag_wusch', 2, 1], rundschlag_treffer: ['rundschlag_treffer', 2, 1], klingenwelle: ['klingenwelle', 2, 1],
+  klingenwelle_aufprall: ['klingenwelle_aufprall', 2, 1], wuchtschlag: ['wuchtschlag', 1, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1],
+  erdstoss: ['erdstoss', 2, 1], ausfall: ['ausfall', 2, 1], axt_wusch: ['axt_wusch', 3, 0.8], axt_treffer: ['axt_treffer', 1, 1],
+  feuerball_einschlag: ['feuerball_einschlag', 1, 1], blut_einschlag: ['blut_einschlag', 1, 1],
+  schritt_stein: ['schritt_stein', 3, 0.067], treffer_puppe: ['treffer_puppe', 2, 0.66], block: ['block', 1, 0.72],   // *
+  hammer_boden: ['hammer_boden', 2, 0.95], einschlag_holz: ['einschlag_holz', 1, 0.77], einschlag_stein: ['einschlag_stein', 2, 0.75],   // *
+  buch_auf: ['buch_auf', 2, 0.67], schuss_muskete: ['schuss_muskete', 2, 1.03], schuss_ladung: ['schuss_ladung', 2, 1.03],   // *
+  held_getroffen: ['held_getroffen', 1, 0.99], krieger_wusch: ['krieger_wusch', 3, 0.95], krieger_treffer: ['krieger_treffer', 3, 1.06],   // *
+  ulti_entladung: ['ulti_entladung', 1, 1.24], sturmschritt: ['sturmschritt', 2, 1.13], schattenschritt: ['schattenschritt', 2, 1.4],   // *
+  schattentanz: ['schattentanz', 1, 1.02], saebel_wusch: ['saebel_wusch', 3, 0.51], saebel_treffer: ['saebel_treffer', 2, 0.77],   // *
+  feuer_wurf: ['feuer_wurf', 1, 0.68], feuer_einschlag: ['feuer_einschlag', 2, 0.81], feuer_kette: ['feuer_kette', 1, 0.57],   // *
+  glutring: ['glutring', 1, 0.83], blitz_wurf: ['blitz_wurf', 1, 0.66], blitz_einschlag: ['blitz_einschlag', 1, 1.06],   // *
+  blitz_gabel: ['blitz_gabel', 1, 0.73], gift_wurf: ['gift_wurf', 1, 0.69], gift_wolke: ['gift_wolke', 1, 0.8],   // *
+  wasser_wurf: ['wasser_wurf', 1, 0.67], wasser_einschlag: ['wasser_einschlag', 1, 1.15], wasser_welle: ['wasser_welle', 1, 0.86],   // *
+  erde_wurf: ['erde_wurf', 1, 0.68], erde_einschlag: ['erde_einschlag', 2, 1.04], erdwall: ['erdwall', 1, 0.91],   // *
+  blut_wurf: ['blut_wurf', 1, 0.67], blut_ring: ['blut_ring', 1, 0.86],   // *
+  // neu: Bewegung
+  luft_dash: ['luft_dash', 1, 0.36], rutschen: ['rutschen', 1, 0.26],
+  // neu: Krieger (Schwert)
+  konter: ['konter', 1, 1.05], sprungschlag: ['sprungschlag', 3, 1.1],
+  // neu: Schurke (Säbel)
+  tiefer_schnitt: ['tiefer_schnitt', 2, 0.92], verbergen: ['verbergen', 2, 0.9],
+  // neu: Schütze (Muskete)
+  streuladung: ['streuladung', 2, 1.06], festnageln: ['festnageln', 1, 1.07], railgun: ['railgun', 1, 1.12],
+  // neu: Feuer
+  feuer_strahl: ['feuer_strahl', 1, 0.9], feuer_ulti: ['feuer_ulti', 1, 1.0],
+  // neu: Blitz
+  blitz_explosion: ['blitz_explosion', 1, 1.03], blitz_sprung: ['blitz_sprung', 1, 0.89], blitz_strahl: ['blitz_strahl', 1, 0.9],
+  blitz_ulti: ['blitz_ulti', 1, 1.1],
+  // neu: Gift
+  gift_einschlag: ['gift_einschlag', 1, 1.0], gift_explosion: ['gift_explosion', 1, 1.04], gift_seuche: ['gift_seuche', 1, 0.91],
+  gift_strahl: ['gift_strahl', 1, 0.91], gift_ulti: ['gift_ulti', 1, 1.03],
+  // neu: Wasser
+  wasser_explosion: ['wasser_explosion', 1, 1.01], wasser_sog: ['wasser_sog', 1, 0.93], wasser_strahl: ['wasser_strahl', 1, 0.9],
+  wasser_ulti: ['wasser_ulti', 1, 1.13],
+  // neu: Erde
+  erde_explosion: ['erde_explosion', 1, 1.09], erde_spitzen: ['erde_spitzen', 1, 0.9], erde_strahl: ['erde_strahl', 1, 0.9],
+  erde_ulti: ['erde_ulti', 1, 1.25],
+  // neu: Blut
+  blut_explosion: ['blut_explosion', 1, 1.14], blut_kette: ['blut_kette', 1, 0.7], blut_ulti: ['blut_ulti', 1, 1.37],
 };
 const PUFFER = new Map();   // name → [AudioBuffer]
 const letzte = new Map();   // name → zuletzt gespielte Variante (nie zweimal hintereinander dieselbe)
@@ -72,6 +84,7 @@ export function laden() {
 export function spiele(name, { pegel = 1, tief = 0, tempo = 1, nach = 0, p = null, abstand = 0 } = {}) {
   const l = PUFFER.get(name); if (!l) return false;
   const a = ausgang(); if (!a) return false;
+  globalThis.__tonLog?.push(name);   // Prüfhilfe: automatische Tests sammeln, welche Dateien spielen
   if (abstand > 0) { const z = zuletzt.get(name) ?? -1e9; if (a.ac.currentTime - z < abstand) return true; zuletzt.set(name, a.ac.currentTime); }
   if (!a.hoerbar) return true;   // stumm geschaltet oder noch nicht freigegeben: nichts nachholen
   let g = LISTE[name][2] * pegel;

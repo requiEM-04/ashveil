@@ -8,7 +8,7 @@
 //   elementSetzen: blitzeL in die Liste der Blitz-Pools aufnehmen (kern/huelle/mitte), bereit(): this.blitzeL.leeren().
 // Nur Helfer mit _ : sie werden aus ulti() aufgerufen, ulti() wird als Ganzes gespiegelt.
 import * as T from 'drei';
-import { Blitze, zuf, zw } from './teilchen.js?v=n0.69';
+import { Blitze, zuf, zw } from './teilchen.js?v=n0.70';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + zw(-0.22, 0.22));
@@ -74,10 +74,12 @@ export const RUECKSCHLAG = {
       this._figur(P.ziel, 1.4, { glut: 1.6, glutDauer: 1.4 });
     }
     this._figur(fuss, 2.4, { glut: 1.8, glutDauer: 1.8 });
-    nach.forEach((t, i) => this.bei(t, () => { const st = i ? 0.4 : 0.6; for (const P of L) this._rueckschlag(P.ziel, null, st); this.nachbild?.blitz(0.12 * st); this.ton('blitz', { saat: 6, gain: 0.5 * st }, fuss); }));
+    // Datei blitz_ulti (Schlag + Wucht, Bass drin): dann ohne die gebauten Schläge, Druck und Rumpeln
+    const df = this.datei('blitz_ulti', { p: fuss });
+    nach.forEach((t, i) => this.bei(t, () => { const st = i ? 0.4 : 0.6; for (const P of L) this._rueckschlag(P.ziel, null, st); this.nachbild?.blitz(0.12 * st); if (!df) this.ton('blitz', { saat: 6, gain: 0.5 * st }, fuss); }));
     this.nachbild?.blitz(0.15);
     this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.35 * Math.exp(-e.t * 8)); if (e.t > 0.6) return false; });
-    this.ton('blitz', { saat: 7 }, fuss); this.ton('druck', {}, fuss);
-    this.bei(0.35, () => { this.ton('aufriss', {}, fuss); this.ton('rumpeln', { dauer: 3.2, gain: 1 }, fuss); this.wackeln(8, fuss); });
+    if (!df) { this.ton('blitz', { saat: 7 }, fuss); this.ton('druck', {}, fuss); }
+    this.bei(0.35, () => { if (!df) { this.ton('aufriss', {}, fuss); this.ton('rumpeln', { dauer: 3.2, gain: 1 }, fuss); } this.wackeln(8, fuss); });
   },
 };

@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.69';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.69';
-import { UMGEBUNG } from './feuer.js?v=n0.69';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.70';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.70';
+import { UMGEBUNG } from './feuer.js?v=n0.70';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -254,7 +254,8 @@ export const WASSERBILD = {
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; this._schaum(m.clone().add(v3(Math.cos(a) * 1.6, 0.3, Math.sin(a) * 1.6)), 1, { richtung: v3(Math.cos(a), 0.4, Math.sin(a)), buendel: 0.8, v0: 2, v1: 4, g: 1.2, warte: 0.05 }); }
     if (amBoden) this._pfuetze(m, Math.max(1.2, radius * 0.7) + 0.5, 14);
     this.blitzLicht(m.clone().setY(m.y + 1), E.lichtHell, 25, 4, 8); this.wackeln(5, m); this.nachbild?.stoss(0.2);
-    if (!this.datei(this.element.blut ? 'blut_einschlag' : 'wasser_einschlag', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.6 }, m); this.ton('woge', { dauer: 0.9, gain: 0.3 }, m); }
+    const bl = this.element.blut;
+    if (!this.datei(bl ? 'blut_explosion' : 'wasser_explosion', { p: m }) && !this.datei(bl ? 'blut_einschlag' : 'wasser_einschlag', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.6 }, m); this.ton('woge', { dauer: 0.9, gain: 0.3 }, m); }
   },
   _wasserTreffer(p, r, st) { this._wasserSchlag(p, r, Math.max(0.5, st)); },
   // durchnässt (statt Brennen): Tropfen laufen am Körper ab
@@ -292,7 +293,7 @@ export const WASSERBILD = {
   _wasserStrahl(a, b, dauer, st, held) {
     const E = this.element, s = this.wasser.nimm('straenge'), P = x => (x?.folgen ? x.folgen() : x).clone();
     s.U.fluss.value = 9; s.U.kante.value = 0.18; s.U.kopf.value = 0.9; s.U.schaum.value = 0.8;
-    this.ton('woge', { dauer: dauer + 0.2, gain: 0.25 }, P(a)); this.ton('platsch', { gain: 0.2 }, P(b));
+    if (!this._strahlDatei) { this.ton('woge', { dauer: dauer + 0.2, gain: 0.25 }, P(a)); this.ton('platsch', { gain: 0.2 }, P(b)); }
     this.lauf((e, dt) => {
       const t = e.t, A = P(a), B = P(b), d = B.clone().sub(A), L = Math.max(0.1, d.length()); d.normalize();
       const vor = Math.min(1, t / 0.12), k = glatt(t / 0.12) * (1 - glatt((t - dauer) / 0.15)), ende = A.clone().addScaledVector(d, L * vor);
@@ -377,7 +378,9 @@ export const WASSERBILD = {
     if (!W || !Z.wand) return;
     const r0 = W.r, h0 = W.h; W.r0 = r0; W.zeit = d => sturzZeit(d, r0);
     let gebrochen = false;
-    this.ton('woge', { dauer: 1.8, gain: 0.55 }); this.ton('rumpeln', { dauer: 2.2, gain: 0.6 });
+    // Datei wasser_ulti (Brandung, Sturz, Beben in einem): dann ohne gebaute Woge, Rumpeln und Bruch
+    const df = this.datei('wasser_ulti', { p: W.m });
+    if (!df) { this.ton('woge', { dauer: 1.8, gain: 0.55 }); this.ton('rumpeln', { dauer: 2.2, gain: 0.6 }); }
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / S.dauer), r = r0 + (S.r1 - r0) * aus(u);
       const h = (h0 + 1.0 * glatt(u / 0.35)) * (1 - 0.95 * glatt((u - 0.45) / 0.3)) + 0.08, kipp = 0.4 + 0.75 * glatt(u / 0.5);
@@ -387,7 +390,7 @@ export const WASSERBILD = {
       if (dt > 0) this._kammGischt(W, u < 0.6 ? 1 : 0.5, dt, false);
       if (!gebrochen && u > 0.5) {
         gebrochen = true; this.wackeln(18, W.m); this.nachbild?.stoss(0.4);
-        this.ton('platsch', { gross: 1, gain: 0.9 }, W.m); this.ton('druck', {}, W.m);
+        if (!df) { this.ton('platsch', { gross: 1, gain: 0.9 }, W.m); this.ton('druck', {}, W.m); }
         const vorn = (a, rr, y = 0) => { const w = W.richtung + a; return v3(W.m.x + Math.sin(w) * rr, W.m.y + y, W.m.z + Math.cos(w) * rr); };
         this.blitzLicht(vorn(0, r + 2, 3), E.lichtHell, 14, 2.5, 8);   // schwächer: weiter weg standen die Puppen sonst weiß angemalt
         for (let i = 0; i < 7; i++) { const q = vorn((i / 6 - 0.5) * 2 * W.halb * 0.85, r + 1.5); this._weltBei(i * 0.025, () => this._krone(q, 1.2, 3.2, { n: 70, schaum: 2, g: 0.6, dauer: 0.8, blatt: false })); }
@@ -446,7 +449,7 @@ export const WASSERBILD = {
     const E = this.element, P = this._boden(m), RS = Math.min(3.6, r * 0.6), h = { weg: false, u: 0 };
     const d = this.wasser.nimm('strudel'); d.U.fluss.value = 1.8; d.U.kante.value = 0.12; d.U.schaum.value = 1;
     const rand = this.wasser.nimm('wellen'); rand.U.fluss.value = 2.5; rand.U.kante.value = 0.55; rand.U.schaum.value = 1;
-    this.ton('gurgeln', { dauer: dauer + 0.4, gain: 0.32 }, P); this.ton('platsch', { gain: 0.3 }, P);
+    if (!this.datei('wasser_sog', { p: P })) { this.ton('gurgeln', { dauer: dauer + 0.4, gain: 0.32 }, P); this.ton('platsch', { gain: 0.3 }, P); }
     this._krone(P, 0.4, 1.0, { n: 40, schaum: 3 });
     this.lauf((e, dt) => {
       const auf = glatt(e.t / 0.3), zu = 1 - glatt((e.t - dauer) / 0.25), rr = RS * auf * zu;
