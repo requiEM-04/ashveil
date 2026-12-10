@@ -2,7 +2,7 @@
 // anheben; die Beine folgen über eine Zwei-Knochen-IK (Oberschenkel, Unterschenkel). Wirkt am Hang und auf Stufen.
 // Im Skelett hängen die Füße an der Wurzel (Root), nicht am Unterschenkel: darum Fuß verschieben und Bein nachführen.
 import * as T from 'drei';
-import { freieStrecke } from './physik.js?v=n0.63';
+import { freieStrecke } from './physik.js?v=n0.64';
 
 const UNTEN = new T.Vector3(0, -1, 0);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.63';
-import * as klang from '../../../js/klang.js?v=n0.63';
-import { Zeitvertrag } from './zeit.js?v=n0.63';
-import * as toene from './toene_datei.js?v=n0.63';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.63';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.63';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.63';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.63';
+import { R, festerQuader } from '../physik.js?v=n0.64';
+import * as klang from '../../../js/klang.js?v=n0.64';
+import { Zeitvertrag } from './zeit.js?v=n0.64';
+import * as toene from './toene_datei.js?v=n0.64';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.64';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.64';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.64';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.64';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -48,12 +48,12 @@ export const WAFFEN = [
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true, nurStand: true }, ziel: 'Zauber_Bereit', buchArm: true,
-    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)',
-    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen · Q Gabelblitz · E Blitzsprung · F Ulti (Rückschlag, am Fadenkreuz)',
-    hinweisGift: 'Linke Maus: Giftspritzer · halten: Gasbombe · rechte Maus: zielen · Q Seuche · E Faulnebel · F Ulti (Pestwolke, am Fadenkreuz)',
-    hinweisWasser: 'Linke Maus: Peitsche · halten: Flutkugel · rechte Maus: zielen · Q Sog · E Welle · F Ulti (Sturzflut, am Fadenkreuz)',
-    hinweisErde: 'Linke Maus: Dreckwurf · halten: Felsbrocken · rechte Maus: zielen · Q Spitzen · E Erdwall · F Ulti (Grabeinsturz, am Fadenkreuz)',
-    hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen · Q Blutfaden · E Aderlass · F Ulti (Blutmond, alle Blutenden um dich)' },
+    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)',
+    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Gabelblitz · E Blitzsprung · F Ulti (Rückschlag, am Fadenkreuz)',
+    hinweisGift: 'Linke Maus: Giftspritzer · halten: Gasbombe · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Seuche · E Faulnebel · F Ulti (Pestwolke, am Fadenkreuz)',
+    hinweisWasser: 'Linke Maus: Peitsche · halten: Flutkugel · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Sog · E Welle · F Ulti (Sturzflut, am Fadenkreuz)',
+    hinweisErde: 'Linke Maus: Dreckwurf · halten: Felsbrocken · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Spitzen · E Erdwall · F Ulti (Grabeinsturz, am Fadenkreuz)',
+    hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Blutfaden · E Aderlass · F Ulti (Blutmond, alle Blutenden um dich)' },
 ];
 // Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
 // (so viel Schaden für eine volle Ladung)
@@ -864,6 +864,9 @@ export class Waffen {
     const zb = this.zauberbild;
     const z = this.zauberNun;
     const B = this.blitzArt, G = this.giftArt, W = this.wasserArt, Er = this.erdArt, ZE = this.E.zauber;
+    // Lenken nach dem Wurf (Rückmeldung 10.12., statt Zielsuche): solange die rechte Maus gehalten wird, folgt die geworfene
+    // geladene Kugel dem Fadenkreuz (geschosseBild, kugelnBild)
+    this.lenkt = !!rechts;
     // Fähigkeiten (nur ohne laufenden Zauber); welche Form, sagt das Element
     if (!z && e && this.fk.magier) {
       if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : G ? 'seuche' : W ? 'sog' : Er ? 'spitzen' : 'kette'); this.zuFrueh('q'); }
@@ -927,7 +930,7 @@ export class Waffen {
             const zp = ziel.punkt.clone(), zl = zp.distanceTo(p);
             if (zl > L.weite) zp.sub(p).multiplyScalar(L.weite / zl).add(p);
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.16 + 0.24 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
-              treff: 0.35 + l * 0.3, lock, ziel: zp, schwere: 9, fels: { rollen: L.rollen, umwerfen: L.umwerfen } });
+              treff: 0.35 + l * 0.3, lock: null, lenkbar: true, ziel: zp, schwere: 9, fels: { rollen: L.rollen, umwerfen: L.umwerfen } });
           } else if (W) {
             // Fadenkreuz weiter als weite m (oder am Himmel): Bogen auf den Boden weite m voraus, nicht steil in die Luft
             const zp = ziel.punkt.clone();
@@ -938,12 +941,12 @@ export class Waffen {
               zp.copy(this.boden(q.clone().setY(p.y + 6), 40) || q.setY(this.steuerung.fuss.y));
             }
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.14 + 0.3 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
-              treff: 0.35 + l * 0.35, lock, ziel: zp, schwere: 9, weite: L.weite, flut: { stoss: L.stoss, welle: L.welle, ring: L.ring ?? 0.4 } });
+              treff: 0.35 + l * 0.35, lock: null, lenkbar: true, ziel: zp, schwere: 9, weite: L.weite, flut: { stoss: L.stoss, welle: L.welle, ring: L.ring ?? 0.4 } });
           }
           else if (G) this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.5, kugel: 0.12 + 0.25 * l, radius: zw(L.wolke.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
-            treff: 0.3 + l * 0.3, lock, ziel: ziel.punkt, schwere: 9, stapel: L.stapel, weite: L.weite, wolke: { r: zw(L.wolke.r), dauer: zw(L.wolke.dauer), wind: L.wolke.wind, stapelJeS: L.wolke.stapelJeS } });
+            treff: 0.3 + l * 0.3, lock: null, lenkbar: true, ziel: ziel.punkt, schwere: 9, stapel: L.stapel, weite: L.weite, wolke: { r: zw(L.wolke.r), dauer: zw(L.wolke.dauer), wind: L.wolke.wind, stapelJeS: L.wolke.stapelJeS } });
           else this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.7, kugel: 0.12 + 0.33 * l, radius: zw(L.flaeche.r), schaden: Math.round(zw(L.schaden)), splash: Math.round(zw(L.flaeche.schaden)),
-            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock, brand: zw(L.brand), ziel: ziel.punkt, schwere: 9 });
+            krit: l >= 1, gross: true, treff: 0.35 + l * 0.4, lock: null, lenkbar: true, brand: zw(L.brand), ziel: ziel.punkt, schwere: 9 });
         } else if (z.art === 'kette') this.irrlichtKette(p, ziel, lock);
         else if (z.art === 'seuche') this.seuche(p, ziel, lock);
         else if (z.art === 'sog') this.sog(ziel, lock);
@@ -1067,10 +1070,28 @@ export class Waffen {
     return { t, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, t + radius)) || null };
   }
 
+  // Fadenkreuz-Punkt zum Lenken, höchstens einmal je Bild
+  lenkPunkt() {
+    if (!this.lenkt) return null;
+    const t = this.zeitBild ?? 0;
+    if (this._lenkT !== t || !this._lenkP) { this._lenkT = t; this._lenkP = this.zielpunkt().punkt; }
+    return this._lenkP;
+  }
   geschosseBild(dt) {
+    this.zeitBild = (this.zeitBild ?? 0) + 1;
     for (const g of this.geschosse) {
       g.t += dt;
       g.pAlt.copy(g.p);
+      // Lenken: waagerecht zum Fadenkreuz drehen (höchstens 1,6 rad/s, bis 4 s nach dem Wurf), der Bogen bleibt
+      const zp = g.lenkbar && g.t < 4 ? this.lenkPunkt() : null;
+      if (zp) {
+        const vh = Math.hypot(g.v.x, g.v.z), sx = zp.x - g.p.x, sz = zp.z - g.p.z;
+        if (vh > 0.5 && sx * sx + sz * sz > 1) {
+          let dw = Math.atan2(sx, sz) - Math.atan2(g.v.x, g.v.z); dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+          const w = Math.atan2(g.v.x, g.v.z) + klemm(dw, -1.6 * dt, 1.6 * dt);
+          g.v.x = Math.sin(w) * vh; g.v.z = Math.cos(w) * vh;
+        }
+      }
       // Nachlenken auf das Ziel, das beim Abschuss unter dem Fadenkreuz lag
       if (g.lock && !g.lock.tot) {
         const soll = g.lock.rumpf.clone().sub(g.p).normalize(), ist = g.v.clone().normalize();
@@ -1312,7 +1333,14 @@ export class Waffen {
   kugelnBild(dW) {
     if (!this.kugeln.length || dW <= 0) return;
     const Z = this.E.zauber.lang;
+    this.zeitBild = (this.zeitBild ?? 0) + 1;
     for (const k of this.kugeln) {
+      // Lenken: Kugelblitz dreht zum Fadenkreuz (höchstens 2,2 rad/s), solange die rechte Maus gehalten wird
+      const zp = this.lenkPunkt();
+      if (zp && zp.distanceToSquared(k.p) > 1) {
+        const soll = zp.clone().sub(k.p).normalize(), wkl = k.r.angleTo(soll), max = 2.2 * dW;
+        if (wkl > 1e-4) { const q = new T.Quaternion().setFromUnitVectors(k.r, soll); q.slerp(new T.Quaternion(), 1 - Math.min(1, max / wkl)); k.r.applyQuaternion(q).normalize(); }
+      }
       const s = (Z.tempo ?? 9) * dW;
       const hit = this.formStrahl(k.p, k.r, s + 0.05, 0.25);
       let ende = false;
@@ -1335,7 +1363,7 @@ export class Waffen {
     if (k.h) k.h.weg = true;
     const b = this.boden(k.p, 3);
     this.zauberbild.kugelEnde(k.p.clone(), { boden: b, r: R });
-    this.bassKit('schlag', 1.0 + 0.5 * l);
+    if (!toene.hat('blitz_einschlag')) this.bassKit('schlag', 1.0 + 0.5 * l);   // die Datei trägt den Bass schon
     this.effekte.wucht({ wackeln: 6 + 6 * l });
     if (l >= 1) this.beiEinschlag?.(1);
     for (const t of this.naechste(k.p, R + 0.3, [], 12)) {
