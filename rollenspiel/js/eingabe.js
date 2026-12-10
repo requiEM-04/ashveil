@@ -19,13 +19,15 @@ export class Eingabe {
     // Gehaltene Tasten immer merken (auch Umschalt, das schon vor dem Fangen gedrückt war), neu gedrückt nur im Spiel
     addEventListener('keydown', e => {
       if (this.frei && e.code === 'Escape') { this.freiLoesen(); return; }
+      // Spiel-Vollbild mit Tastatur-Sperre: Esc kommt hier an statt beim Browser, also die Maus selbst freigeben (Pause)
+      if (this.gefangen && e.code === 'Escape' && document.fullscreenElement) { this.loesen(); return; }
       if (this.gefangen && ['Space', 'Tab', 'F3', 'F4'].includes(e.code)) e.preventDefault();
       if (e.repeat && this.unten.has(e.code)) return;
       if (this.gefangen && !this.unten.has(e.code)) this.gedrueckt.add(e.code);
       this.unten.add(e.code);
     });
     addEventListener('keyup', e => { if (this.unten.delete(e.code)) this.losgelassen.add(e.code); });
-    // Maustasten heißen Maus0 (links) und Maus2 (rechts); im Spiel kein Kontextmenü
+    // Maustasten heißen Maus0 (links) und Maus2 (rechts); kein Kontextmenü (überall, browser_tasten.js)
     // Nirgends Text markieren (auch nicht per Doppelklick oder Ziehen); Eingabefelder und der Messbericht ausgenommen
     document.addEventListener('selectstart', e => { const el = e.target?.nodeType === 1 ? e.target : e.target?.parentElement; if (!el?.closest?.('input, textarea, #messText')) e.preventDefault(); });
     addEventListener('mousedown', e => {
