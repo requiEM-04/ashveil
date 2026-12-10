@@ -1,10 +1,11 @@
 // Bewegungs-Töne über die Schritt-Dateien hinaus (Rückmeldung 10.12.: Laufen und Springen ausbauen), alles selbst erzeugt:
 // - Fahrtwind: leises Rauschen, das mit dem Tempo anschwillt und heller wird (Rennen, Flug, Fallen)
 // - Absprung: kurzer Luftzug von Kleidung und Körper; Doppelsprung heller und leichter
-// - Landung: auf Erde rieseln Krumen und Kies nach, hart dazu ein tiefer Stoß
+// - Landung: auf Erde rieseln Krumen und Kies nach (den tiefen Stoß hat die Landungs-Datei)
+// - Luft-Dash: scharfer Luftzug, der rasch nach oben zieht, darunter ein dumpfer Windstoß
 // - Slide: Schleifen über den Boden (Erde dumpf und krümelig, Stein heller und rauer), solange er läuft
 // Gleicher Ausgang wie die Datei-Töne (klang.js: Regler, Aus-Schalter, Begrenzer, Raumhall).
-import { ausgang } from '../../js/klang.js?v=n0.67';
+import { ausgang } from '../../js/klang.js?v=n0.68';
 
 let RAUSCH = null;
 const rauschen = ac => {
@@ -71,11 +72,18 @@ export class Bewegungston {
     stoss(a, t, { typ: 'bandpass', q: 0.8, f0: doppel ? 900 : 500, f1: doppel ? 2600 : 1400, att: 0.03, rel: doppel ? 0.18 : 0.24, gain: doppel ? 0.05 : 0.06 });
     stoss(a, t + 0.01, { typ: 'lowpass', q: 0.7, f0: 260, f1: 120, att: 0.01, rel: 0.12, gain: doppel ? 0.02 : 0.05 });
   }
-  // Landung: fall m/s; auf Erde rieseln Krumen nach, hart dazu ein tiefer Stoß
+  // Luft-Dash: scharfer Luftzug nach oben, darunter ein dumpfer Windstoß, mit Hall-Rest
+  dash() {
+    const a = ausgang(); if (!a || !a.hoerbar) return;
+    const t = a.ac.currentTime;
+    stoss(a, t, { typ: 'bandpass', q: 0.9, f0: 450, f1: 3200, att: 0.025, rel: 0.3, gain: 0.09 });
+    stoss(a, t + 0.005, { typ: 'lowpass', q: 0.8, f0: 320, f1: 90, att: 0.012, rel: 0.22, gain: 0.07 });
+    stoss(a, t + 0.04, { typ: 'highpass', q: 0.7, f0: 2400, f1: 5200, att: 0.04, rel: 0.25, gain: 0.025 });
+  }
+  // Landung: fall m/s; auf Erde rieseln Krumen nach (der tiefe Stoß kommt aus der Datei landung_hart)
   landung(fall, boden = 'erde') {
     const a = ausgang(); if (!a || !a.hoerbar || fall < 4) return;
     const t = a.ac.currentTime, st = Math.min(1, (fall - 4) / 12);
-    if (fall > 12) stoss(a, t, { typ: 'lowpass', q: 0.9, f0: 180, f1: 60, att: 0.004, rel: 0.35, gain: 0.12 + 0.1 * st });
     const n = Math.round(4 + 10 * st);
     for (let i = 0; i < n; i++) {
       const dt = 0.02 + Math.pow(Math.random(), 1.6) * (0.25 + 0.35 * st);

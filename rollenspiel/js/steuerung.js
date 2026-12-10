@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.67';
-import { STEIG_MAX } from './physik.js?v=n0.67';
+import { W } from './werte.js?v=n0.68';
+import { STEIG_MAX } from './physik.js?v=n0.68';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -25,7 +25,7 @@ export class Steuerung {
     this.sprungStart = 0; this.sprungHoechst = 0; this.letzterSprung = 0;
     this.amBoden = false;
     this.luftSprung = true;         // Doppelsprung noch frei
-    this.ereignis = null;           // 'sprung' | 'doppel' | 'landung' | 'kante' (je Schritt; die Schleife sammelt es je Bild für Figur und Mitspieler)
+    this.ereignis = null;           // 'sprung' | 'doppel' | 'landung' | 'kante' | 'slide' | 'luftdash' (je Schritt; die Schleife sammelt es je Bild für Figur und Mitspieler)
     this.fallTempo = 0;             // Fallgeschwindigkeit bei der letzten Landung
     this.traeger = null;            // Plattform, auf der die Figur steht
     this.rennt = false;
@@ -129,6 +129,24 @@ export class Steuerung {
       this.v.x = D.x * v; this.v.z = D.z * v;
       if (u >= 1) { this.dash = null; this.v.x *= 0.35; this.v.z *= 0.35; }
     }
+    // Luft-Dash (Reel 192): in der Luft Umschalt neu drücken: kurzer Stoß in Eingabe- oder Blickrichtung, einmal je Flug;
+    // der Schwung bleibt danach (siehe Überschuss unten), die Schwerkraft setzt während des Stoßes aus
+    if (this.amBoden) this.luftDashFrei = true;
+    this.luftZeit = this.amBoden ? 0 : (this.luftZeit || 0) + dt;
+    this.dashNach = Math.max(0, (this.dashNach || 0) - dt);
+    if (W.luftdash > 0 && SCHALTER.rennen && !this.amBoden && !this.rutscht && !this.dash && !this.luftDash && this.luftDashFrei !== false
+      && this.luftZeit > 0.06 && (e.neu('ShiftLeft') || e.neu('ShiftRight'))) {
+      const wl = Math.hypot(wunsch.x, wunsch.z);
+      const dx = wl > 0.1 ? wunsch.x / wl : f.x, dz = wl > 0.1 ? wunsch.z / wl : f.z;
+      const v0 = Math.max(Math.hypot(this.v.x, this.v.z), W.rennen * this.mod.tempo) + W.luftdash;
+      this.luftDash = { t: 0, dauer: 0.18, x: dx, z: dz, v: v0 };
+      this.luftDashFrei = false; this.steigt = false; this.ereignis = 'luftdash';
+    }
+    if (this.luftDash) {
+      const D = this.luftDash; D.t += dt;
+      this.v.set(D.x * D.v, 0, D.z * D.v);
+      if (D.t >= D.dauer || this.amBoden || this.klettern) { this.luftDash = null; this.v.multiplyScalar(0.88); this.dashNach = 0.35; }
+    }
     this.rutschBild = this.rutschBild || !!this.slide;
     // Slide auf ebenem Boden: der Slide-Clip liegt schon am Boden (Hüfte auf Bodenhöhe), nichts absenken
     const senkeZiel = this.slide ? 0 : this.rutscht && this.rutschBild ? Math.min(0.35, this.kapsel.radius / ug.n.y - this.kapsel.radius) : 0;
@@ -136,6 +154,12 @@ export class Steuerung {
 
     // Beschleunigen und Bremsen (in der Luft nur ein Teil davon)
     const ziel = wunsch.multiplyScalar(tempo);
+    // Überschuss-Tempo (Luft-Dash, Slide, Hang, Doppelsprung): solange die Eingabe grob in Laufrichtung zeigt, lenkt sie nur
+    // und das Tempo sinkt langsam (am Boden 14, in der Luft 2,5 m/s²) statt sofort auf das Lauftempo (Reel 192/193: Schwung bleibt)
+    const vh = Math.hypot(this.v.x, this.v.z), zl = Math.hypot(ziel.x, ziel.z);
+    if (zl > 0.01 && vh > zl + 0.05 && ziel.x * this.v.x + ziel.z * this.v.z > 0.5 * vh * zl) {
+      ziel.multiplyScalar(Math.max(zl, vh - (this.amBoden ? 14 : 2.5) * dt) / zl);
+    }
     // Ausfallschritt beim Hieb: zusätzlicher Zug nach vorn, kräftig beschleunigt
     if (this.mod.schub && this.amBoden) { ziel.x += Math.sin(this.blick) * this.mod.schub; ziel.z += Math.cos(this.blick) * this.mod.schub; }
     const hat = ziel.lengthSq() > 0.0001;
@@ -145,6 +169,7 @@ export class Steuerung {
     if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.bremsen);
     if (!this.amBoden) a *= W.luftkontrolle;
     if (this.auslauf > 0 && !hat) a *= 0.35;                  // nach dem Rutschen unten auslaufen statt abrupt stehen
+    if (this.dashNach > 0 && !hat && !this.amBoden) a *= 0.08; // nach dem Luft-Dash ohne Eingabe weiterfliegen
     // Unten gegen einen zu steilen Hang: wie gegen eine Wand, nicht ein Stück hinauf und wieder herunter
     const st = !this.rutscht && this.amBoden ? this.kapsel.steil : null;
     if (st) {
@@ -153,7 +178,7 @@ export class Steuerung {
     }
     const dv = ziel.sub(this.v);
     const schritt = a * dt;
-    if (!this.rutscht && !this.slide && !this.dash) { if (dv.length() <= schritt) this.v.add(dv); else this.v.addScaledVector(dv.normalize(), schritt); }
+    if (!this.rutscht && !this.slide && !this.dash && !this.luftDash) { if (dv.length() <= schritt) this.v.add(dv); else this.v.addScaledVector(dv.normalize(), schritt); }
 
     // Springen
     if (e.neu('Space')) this.puffer = W.puffer;
@@ -188,6 +213,7 @@ export class Steuerung {
     const g = this.vy > 0 ? W.schwerkraft : W.schwerkraft * W.fallfaktor;
     if (this.rutscht) { /* Tempo kommt aus dem Hang */ }
     else if (this.amBoden && this.vy <= 0) this.vy = -1;      // am Boden leicht andrücken, das Fangen hält die Füße am Boden
+    else if (this.luftDash) this.vy = 0.3;                     // Luft-Dash: kurz gerade durch die Luft
     else this.vy = Math.max(-W.maxfall, this.vy - g * dt);
 
     // Fahrende Plattformen: Lage vor diesem Schritt mit den Füßen vergleichen (nicht über Kontakte, die flackern)
@@ -292,7 +318,7 @@ export class Steuerung {
   }
 
   zurueck(p, blick) {
-    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0; this.slide = null; this.dash = null;
+    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0; this.slide = null; this.dash = null; this.luftDash = null; this.dashNach = 0;
     this.kapsel.setzen(p);
     this.v.set(0, 0, 0); this.vy = 0;
     this.blick = blick; this.fuss.copy(p);
