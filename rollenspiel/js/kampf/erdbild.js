@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.59';
-import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.59';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.59';
-import { UMGEBUNG } from './feuer.js?v=n0.59';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.60';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.60';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.60';
+import { UMGEBUNG } from './feuer.js?v=n0.60';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -275,7 +275,7 @@ export const ERDBILD = {
     const A = this.erd, E = this.element, h = { weg: false, u: 0 }, q = p.clone(), gr = gross ? 0.3 : Math.min(0.09, 0.05 + radius * 0.2);
     const k = A.brocken.setzen({ p: q, groesse: [gr, gr * 0.86, gr * 1.05], halt: true, leben: 999, leucht: gross ? 0.8 : 0 }), achse = v3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize(), dq = new T.Quaternion();
     h.fels = k; h.gr = gr;   // einschlag(gross) rollt diesen Brocken weiter
-    this.ton('wusch', { schwer: gross ? 0.9 : 0.35, dauer: gross ? 0.4 : 0.2 }, q);
+    if (!this.datei('erde_wurf', { p: q, pegel: gross ? 1 : 0.65 })) this.ton('wusch', { schwer: gross ? 0.9 : 0.35, dauer: gross ? 0.4 : 0.2 }, q);
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());
       k.p.copy(q);
@@ -297,13 +297,13 @@ export const ERDBILD = {
       this._splitterRegen(p, 6, { richtung: r.clone().negate().setY(0.5).normalize(), buendel: 0.4, v0: 1.5, v1: 4, g: 0.7, boden: b.y });
       this._krumenRegen(p, 24, { richtung: r.clone().negate().setY(0.4).normalize(), buendel: 0.4, v0: 1.5, v1: 4.5, boden: b.y });
       this._staubWolke(amBoden ? b : p, 2, { g: 0.6, boden: b.y });
-      this.ton('fels', { gain: 0.22 }, p);
+      if (!this.datei('erde_einschlag', { p, pegel: 0.6 })) this.ton('fels', { gain: 0.22 }, p);
       return;
     }
     const m = amBoden ? b : p.clone();
     this._aufschlag(m, 1.6);   // kein Licht: Erde leuchtet nicht (ein Punktlicht malt Puppen und Boden gelb an)
     this.nachbild?.stoss(0.3); this.wackeln(8, m);
-    this.ton('fels', { gross: 1, gain: 0.6 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m);
+    if (!this.datei('erde_einschlag', { p: m })) { this.ton('fels', { gross: 1, gain: 0.6 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
     if (amBoden) this._felsRollen(m.clone().setY(m.y + 0.3), r, E.zauber?.lang?.rollen ?? 5, 0.3);
   },
   _erdTreffer(p, r, st) { this._steinTreffer(p, r, Math.max(0.5, st)); },
@@ -504,8 +504,7 @@ export const ERDBILD = {
   // hoehe m hoch, stehen dauer s und zerbröckeln. Gibt { weg } zurück (weg = true: bricht sofort zusammen). Abprallen: elementPrall
   erdwall(m, { richtung = 0, laenge = 5, hoehe = 2.2, dauer = 6 } = {}) {
     const W = FELS.wall, M = this._erdBoden(m), R = W.abstand, n = W.platten, schritt = laenge / R / n, h = { weg: false, u: 0 }, platten = [], fuesse = [];
-    this.ton('grollen', { dauer: 0.4, gain: 0.2 }, M);
-    this.ton('bersten', { gain: 0.55 }, M); this.ton('rumpeln', { dauer: 1.4, gain: 0.7 }, M); this.ton('geroell', { dauer: 1.0, gain: 0.3 }, M); this.wackeln(6, M);
+    if (!this.datei('erdwall', { p: M })) { this.ton('grollen', { dauer: 0.4, gain: 0.2 }, M); this.ton('bersten', { gain: 0.55 }, M); this.ton('rumpeln', { dauer: 1.4, gain: 0.7 }, M); this.ton('geroell', { dauer: 1.0, gain: 0.3 }, M); } this.wackeln(6, M);
     for (let i = 0; i < n; i++) {
       const a = (i - (n - 1) / 2) * schritt, w = richtung + a, p = v3(M.x + Math.sin(w) * R, M.y, M.z + Math.cos(w) * R), warte = Math.abs(i - (n - 1) / 2) * 0.05;
       fuesse.push(p);

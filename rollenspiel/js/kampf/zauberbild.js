@@ -10,26 +10,26 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.59';
-import { RUHE } from '../ruhe.js?v=n0.59';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.59';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.59';
-import { Faeden } from './faden.js?v=n0.59';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.59';
-import { VERKOHLEN } from './verkohlen.js?v=n0.59';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.59';
-import { NAHKAMPF } from './nahkampf.js?v=n0.59';
-import { FORMEN } from './formen.js?v=n0.59';
-import { GIFT } from './gift.js?v=n0.59';
-import { WASSERBILD } from './wasserbild.js?v=n0.59';
-import { ERDBILD } from './erdbild.js?v=n0.59';
-import { KLINGENBILD } from './klingenbild.js?v=n0.59';
-import { BLUTBILD } from './blutbild.js?v=n0.59';
-import { RAILBILD } from './railbild.js?v=n0.59';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.59';
-import { ELEMENTE } from './elemente.js?v=n0.59';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.59';
-import * as toeneDatei from './toene_datei.js?v=n0.59';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.60';
+import { RUHE } from '../ruhe.js?v=n0.60';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.60';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.60';
+import { Faeden } from './faden.js?v=n0.60';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.60';
+import { VERKOHLEN } from './verkohlen.js?v=n0.60';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.60';
+import { NAHKAMPF } from './nahkampf.js?v=n0.60';
+import { FORMEN } from './formen.js?v=n0.60';
+import { GIFT } from './gift.js?v=n0.60';
+import { WASSERBILD } from './wasserbild.js?v=n0.60';
+import { ERDBILD } from './erdbild.js?v=n0.60';
+import { KLINGENBILD } from './klingenbild.js?v=n0.60';
+import { BLUTBILD } from './blutbild.js?v=n0.60';
+import { RAILBILD } from './railbild.js?v=n0.60';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.60';
+import { ELEMENTE } from './elemente.js?v=n0.60';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.60';
+import * as toeneDatei from './toene_datei.js?v=n0.60';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -245,6 +245,8 @@ export class Zauberbild {
   komboBlitz(st) { this.nachbild?.blitz(Math.min(0.15, st * 0.3)); }
   hitze(i, p, r, st) { this.nachbild?.hitze(i, p, r, st); }
   // Ton mit Abstand zur Kamera (ferne Zauber des Mitspielers leiser)
+  // Ton aus Datei (toene_datei.js) für die Bild-Module (gift, wasserbild, erdbild, blutbild): true, wenn er spielt
+  datei(name, o = {}) { return toeneDatei.spiele(name, o); }
   ton(name, o = {}, p = null) {
     const a = ctx; if (!a || a.state !== 'running' || this.laut <= 0) return;
     let g = this.laut * 0.8;
@@ -847,7 +849,7 @@ export class Zauberbild {
       // Flug erst nach 4 Bildern in Folge, die waagerecht schnell sind (der Arm reißt die Kugel beim Ausholen nach oben,
       // vorher galt das schon als Flug: sie blieb klein, Flug-Ton und lange Bögen kamen in der Hand)
       schnell = dt > 0 && Math.hypot(d.x, d.z) / dt > 5 ? schnell + 1 : 0;
-      if (!flug && schnell >= 4 && e.t > 0.15) { flug = true; this.ton('blitz', { saat: 3 }, q); this.ton('wusch', { schwer: 0.6, dauer: 0.4 }, q); }
+      if (!flug && schnell >= 4 && e.t > 0.15) { flug = true; if (!toeneDatei.spiele('blitz_wurf', { p: q })) { this.ton('blitz', { saat: 3 }, q); this.ton('wusch', { schwer: 0.6, dauer: 0.4 }, q); } }
       if (!flug) rad = 0.04 + 0.08 * glatt(e.t / wachsen);
       const zit = flug ? 0.12 * Math.sin(e.t * 40) : 0.05 * Math.sin(e.t * 30);
       k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir)); k.form({ radius: rad * (1 + zit), schweif: flug ? 0.2 : 0 });
@@ -870,11 +872,12 @@ export class Zauberbild {
     this._funkenB(p, 140, { v1: 15, l1: 0.9, boden: boden ? b.y : undefined });
     this.blitzLicht(p, STIL.hell, 240, 3, 14);
     this.komboBlitz(0.45); this.nachbild?.stoss(0.3); this.wackeln(6, p);
-    this.ton('druck', {}, p); this.ton('blitz', { saat: 6 }, p); this.ton('rumpeln', { dauer: 1.8, gain: 0.7 }, p);
+    if (!toeneDatei.spiele('blitz_einschlag', { p })) { this.ton('druck', {}, p); this.ton('blitz', { saat: 6 }, p); this.ton('rumpeln', { dauer: 1.8, gain: 0.7 }, p); }
   }
   // Gabelblitz: ein Ast von a nach b (st 1 → 0,62 je Stufe)
   gabelAst(a, b, st = 1) {
     this._strahl(a.clone(), b.clone(), { breite: 1.3 * st, leben: 0.42, neu: [0, 0.07, 0.16] });
+    toeneDatei.spiele('blitz_gabel', { p: b, pegel: 0.6 + 0.4 * Math.min(1, st) });   // je Ast (Q Gabelblitz)
     this.blitzLicht(a.clone().lerp(b, 0.5), STIL.mitteL, 14, 12, 9);
     this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.4 * st * Math.exp(-e.t * 18)); if (e.t > 0.25) return false; });
   }

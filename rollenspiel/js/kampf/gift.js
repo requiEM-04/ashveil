@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.59';
-import { UMGEBUNG } from './feuer.js?v=n0.59';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.60';
+import { UMGEBUNG } from './feuer.js?v=n0.60';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -197,7 +197,7 @@ export const GIFT = {
     const E = this.element, k = this.nimm(gross ? 'marke' : 'kugel'); k.U.tempo.value = 3; if (gross) k.U.kraft.value = 1.4;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
     const L = this.licht(E.licht, gross ? 5 : 4), R = gross ? Math.min(0.16, 0.05 + radius * 0.35) : Math.min(0.13, radius * 0.5);
-    this.ton('wusch', { schwer: gross ? 0.6 : 0.2, dauer: gross ? 0.35 : 0.2 }, q);
+    if (!this.datei('gift_wurf', { p: q, pegel: gross ? 1 : 0.65 })) this.ton('wusch', { schwer: gross ? 0.6 : 0.2, dauer: gross ? 0.35 : 0.2 }, q);
     this.lauf((e, dt) => {
       if (h.weg || e.t > 6) { this.gib(k); L.aus(); h.u = 1; return false; }
       alt.copy(q); if (folgen) q.copy(folgen());
@@ -222,7 +222,7 @@ export const GIFT = {
     if (amBoden) { this.flecken.setzen({ p: b, radius: 3.0 * s, dauer: 14, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round(18 * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
     this.blitzLicht(b.clone().add(v3(0, 1, 0)), E.lichtHell, 60, 2.5, 12);
     this.nachbild?.stoss(0.2); this.wackeln(5, b);
-    this.ton('blubb', { gain: 0.5 }, b); this.ton('puff', { gain: 0.55 }, b); this.ton('druck', {}, b); this.ton('wusch', { schwer: 0.9, dauer: 1.2 }, b);
+    if (!this.datei('gift_einschlag', { p: b })) { this.ton('blubb', { gain: 0.5 }, b); this.ton('puff', { gain: 0.55 }, b); this.ton('druck', {}, b); this.ton('wusch', { schwer: 0.9, dauer: 1.2 }, b); }
   },
   // Treffer am Körper (Nahkampf, Schuss): Gasstoß und Tropfen in Schlagrichtung, schwaches Licht
   _giftTreffer(p, r, st) {
@@ -297,7 +297,7 @@ export const GIFT = {
       this._weltBei(tStart, () => { this._schwaden(ort(i - 1), ziele[i - 1] || P[i]); });
       this._weltBei(Z[i - 1], () => {
         const b = ort(i);
-        this.ton('puff', { gain: 0.25 }, b); this.ton('blubb', { gain: 0.3 }, b);
+        if (!this.datei('gift_wolke', { p: b, pegel: 0.5 })) { this.ton('puff', { gain: 0.25 }, b); this.ton('blubb', { gain: 0.3 }, b); }
         this.blitzLicht(b, this.element.lichtHell, 14, 6, 5);
         if (ziele[i - 1]) this._giftDampf(ziele[i - 1].folgen, 1.2);
       });
@@ -315,7 +315,7 @@ export const GIFT = {
     // Licht flach am Boden und schwach (sonst wird der Held grün angemalt)
     this.blitzLicht(M.clone().add(v3(0, 0.25, 0)), E.licht, 6, 3, 5);
     this.nachbild?.stoss(0.2); this.wackeln(5, M);
-    this.ton('puff', { gain: 0.5 }, M); this.ton('wusch', { schwer: 0.95, dauer: 0.9 }, M); this.ton('zisch', { dauer: 1.2, gain: 0.2 }, M);
+    if (!this.datei('gift_wolke', { p: M })) { this.ton('puff', { gain: 0.5 }, M); this.ton('wusch', { schwer: 0.95, dauer: 0.9 }, M); this.ton('zisch', { dauer: 1.2, gain: 0.2 }, M); }
     return W;
   },
   // Vergiftet (n Stapel): Dunst steigt vom Körper, Tropfen fallen, über dem Kopf n von stapelMax Strichen; ab der

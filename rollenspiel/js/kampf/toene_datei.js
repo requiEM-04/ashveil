@@ -2,7 +2,7 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.59';
+import { ausgang } from '../../../js/klang.js?v=n0.60';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -34,6 +34,12 @@ const LISTE = {
   saebel_wusch: ['saebel_wusch', 1, 0.7], saebel_treffer: ['saebel_treffer', 1, 0.9],
   feuer_wurf: ['feuer_wurf', 1, 0.8], feuer_einschlag: ['feuer_einschlag', 1, 1], feuerball_einschlag: ['feuerball_einschlag', 1, 1],
   feuer_kette: ['feuer_kette', 1, 0.7], glutring: ['glutring', 1, 0.9],
+  // Elemente (10.12., Colinis Auswahl, je eine Datei; dazu kein gebauter Ton)
+  blitz_wurf: ['blitz_wurf', 1, 0.8], blitz_einschlag: ['blitz_einschlag', 1, 1], blitz_gabel: ['blitz_gabel', 1, 0.7],
+  gift_wurf: ['gift_wurf', 1, 0.8], gift_einschlag: ['gift_einschlag', 1, 0.9], gift_wolke: ['gift_wolke', 1, 0.9],
+  wasser_wurf: ['wasser_wurf', 1, 0.8], wasser_einschlag: ['wasser_einschlag', 1, 1], wasser_welle: ['wasser_welle', 1, 0.9],
+  erde_wurf: ['erde_wurf', 1, 0.8], erde_einschlag: ['erde_einschlag', 1, 1], erdwall: ['erdwall', 1, 0.9],
+  blut_wurf: ['blut_wurf', 1, 0.8], blut_einschlag: ['blut_einschlag', 1, 1], blut_ring: ['blut_ring', 1, 0.9],
 };
 const PUFFER = new Map();   // name → [AudioBuffer]
 const letzte = new Map();   // name → zuletzt gespielte Variante (nie zweimal hintereinander dieselbe)
