@@ -243,6 +243,51 @@ export const ELEMENTE = {
       f: { form: 'grabeinsturz', weite: 32, r: 10, gefangen: 2, schaden: 110, brocken: 2 },
     },
   },
+  // Blut (Entscheidung 10.12.): Ausbluten bis 5 Stapel, bei 5 platzt eine Blutfontäne; Lebensraub an Blutenden; Blutpreis: Fähigkeiten
+  // kosten Leben statt Abklingzeit; Ulti Blutmond. Bilder vorerst Platzhalter: die Formen des Feuers in Karmesin (art 'feuer').
+  blut: {
+    name: 'Blut',
+    // Volumen-Feuer: Temperatur kühl → heiß (Glut, Körper, heiß, Kern)
+    palette: ['#000000', '#140204', '#6a0812', '#b8142a'],
+    paletteKoerper: ['#000000', '#1a0306', '#7e0a16', '#c81a2e'], // Flammen an Körpern, Wand, Ring
+    paletteMarke: ['#2a0306', '#9e1c26', '#c8283a', '#ffc8d0'],   // kleine Kerben/Marken an Gegnern
+    rauch: '#050304', rauchTief: '#030203',                        // Rauch im Volumen-Feuer (normal / große Explosion)
+    rauchT: [0.01, 0.008, 0.009],                                  // Rauch-Teilchen (Ballen)
+    rauchGlut: [0.38, 0.03, 0.025],                                // Glimmen im Rauch
+    funken: [4.2, 0.2, 0.28], glut: [2.8, 0.1, 0.14], funkenB: 0.026, ausbruchFunken: [6, 1.2, 0.6],
+    leuchtspur: [5, 0.35, 0.45],                                     // Geschoss-Spur (Muskete, Pistole)
+    linie: [3.6, 0.15, 0.22],                                       // Ziellinien im Einfrieren
+    licht: '#a8182a', lichtHell: '#c42234', lichtFunke: '#d42a3c', lichtBlitz: '#b81e30', lichtBlitzMitte: '#e0344a', lichtGrund: '#c02a3a',
+    kante: '#9e1c26', kanteHell: '#d4283a',                         // Kante an Gegnern/Held, harter Treffer
+    puppeGlut: '#c42234',
+    fleck: '#7a0f1a', fleckRing: '#9e1c26',                         // Glut im Brandfleck / Ring
+    fleckHeiss: [1.0, 0.3, 0.06], fleckWeiss: [1.0, 0.66, 0.34],    // heißeste Stufen der Brandfleck-Glut
+    fleckRuss: [0.011, 0.009, 0.008], fleckRand: [0.085, 0.055, 0.032], fleckAsche: [0.3, 0.29, 0.27], // Untergrund: Ruß, versengter Rand, Asche
+    schweif: '#9e1c26', bildrand: '#3a0208',                        // Waffen-Schweif, Bildrand-Puls
+    blitzKern: [3.4, 0.3, 0.36], blitzHuelle: '#5a060c', blitzMitte: '#ffffff',
+    koerperGlut: [0.8, 0.08, 0.1], verkohlen: 0.82,                // Glutsprenkel und Verkohlen an getroffenen Körpern
+    einfrieren: {
+      akzent: '#9e1c26', weite: [0.87, 0.963],                      // diese Farbe bleibt im Einfrieren farbig, Rest wird grau
+      blass: { nacht: '#59626c', tag: '#d9dee3' },                  // Himmel/Nebel im Einfrieren
+      heldLicht: '#9e1c26', heldKante: '#a9bdd4',
+    },
+    ton: { hoehe: 0.8, ersatz: {} },                                // Tonhöhe; ersatz: { feuer: 'frost' } tauscht Töne je Element
+    art: 'feuer',                                                   // Effekt-Art für gemeinsame Teile (Ulti-Auftakt, Kranz im Einfrieren)
+    // Mechanik: Zustand am Gegner und je Taste eine Form mit Zahlen. Spiel liest die Zahlen von hier (waffen.js).
+    // Schaden 08.12. zweimal gesenkt (Kämpfer 70 Leben, Hauptmann 190: nichts tötet in zwei Treffern), Abklingzeiten etwa doppelt
+    // Ausbluten: jeder Treffer des Helden ein Stapel (bis max), je Stapel proStapel Schaden je tick s, ohne neuen Stapel nach dauer s weg.
+    // Bei max platzt eine Fontäne (fontaene Sofortschaden). raub: Anteil des Schadens an Blutenden, der heilt.
+    // preis: Fähigkeiten kosten leben Leben, die Abklingzeit sinkt auf abkling (Anteil)
+    zustand: { art: 'blutung', max: 5, tick: 1, proStapel: 1, dauer: 5, fontaene: 28, raub: 0.15, preis: { leben: 8, abkling: 0.3 } },
+    zauber: {
+      kurz: { form: 'geschoss', tempo: 36, schaden: 8, flaeche: { r: 1.2, schaden: 4 }, abkling: 0.5 },
+      lang: { form: 'feuerball', tempo: 26, schaden: [8, 22], flaeche: { r: [2, 4], schaden: [5, 14] }, brand: [2.4, 3.6] },
+      q: { form: 'kette', schaden: 12, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 32, abkling: 14 },
+      e: { form: 'ring', r: 4.5, schaden: 15, abfall: 0.4, abkling: 16 },
+      // F Blutmond: alle Blutenden in r m platzen (platzen + jeStapel je Stapel), der Held saugt saugen davon als Leben auf
+      f: { form: 'blutmond', weite: 32, r: 15, platzen: 20, jeStapel: 8, saugen: 0.5 },
+    },
+  },
 };
 
 // ---------- Spiel: gerade aktives Element ----------
