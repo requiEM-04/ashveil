@@ -59,7 +59,7 @@ export const LINKS = {
   },
 };
 const HINWEIS_NAH = {
-  schurke: { schwert: 'Säbel: schneller laufen und schlagen, Ulti lädt schneller · Linke Maus: vier schnelle Hiebe · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
+  schurke: { schwert: 'Säbel: schneller laufen und schlagen, Ulti lädt schneller · Linke Maus: drei Hiebe als Kombo, die letzten zwei mit Vorstoß · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Axt hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
   schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 135 bis 155 je Element' },
 };
@@ -796,12 +796,15 @@ export class Faehigkeiten {
     const A = alle[w.name] || [];
     const umbau = (schritte, tempo, schaden) => schritte.map(sch => sch.map(d => ({ ...d, tempo: d.tempo * tempo, kontakte: d.kontakte.map(kt => ({ ...kt, schaden: Math.round(kt.schaden * schaden) })) })));
     let liste = null;
-    // Schurke (Rückmeldung 10.12.: Kombo wie aus einem Guss, mit Vorstoß): drei eigene Hiebe K1 → K2 → K3, jeder beginnt in der
-    // Endpose des vorigen; ein Klick vor dem Ende schließt direkt an (direkt: ohne _Ende). K2 und K3 stoßen aus dem Clip
-    // (extras.wurzel) 0,6 und 0,7 m vor. Schaden wie bisher 0,7 der Schwert-Hiebe, K3 als Abschluss kräftiger.
-    const K = (clip, ende, bild, schaden, mehr = {}) => ({ clip, ende, tempo: 1.55, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
-    if (k === 'schurke' && w.name === 'schwert' && this.w.held.hat('Schurke_K1') && this.w.held.hat('Schurke_K3'))
-      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 16, 7)], [K('Schurke_K2', 'Schurke_K2_Ende', 11, 8, { reichweite: 2.4, bogen: 1.1 })], [K('Schurke_K3', null, 13, 12, { wucht: 0.9, reichweite: 2.5, bogen: 1.4 })]];
+    // Kombos aus einem Guss (Rückmeldung 10.12.): drei eigene Hiebe K1 → K2 → K3 je Klasse, jeder beginnt in der Endpose des vorigen;
+    // ein Klick vor dem Ende schließt direkt an (direkt: ohne _Ende). Vorstoß aus dem Clip (extras.wurzel): Schurke 0,6 und 0,7 m,
+    // Krieger ein Schritt 0,3 und 0,45 m. Schaden wie die Schwert-Hiebe (Schurke 0,7 davon), der dritte als Abschluss kräftiger.
+    const K = (clip, ende, tempo, bild, schaden, mehr = {}) => ({ clip, ende, tempo, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
+    const hat = n => this.w.held.hat(n + '_K1') && this.w.held.hat(n + '_K2') && this.w.held.hat(n + '_K3');
+    if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
+      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 7)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 8, { reichweite: 2.4, bogen: 1.1 })], [K('Schurke_K3', null, 1.55, 13, 12, { wucht: 0.9, reichweite: 2.5, bogen: 1.4 })]];
+    else if (k === 'krieger' && w.name === 'schwert' && hat('Krieger'))
+      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 10, { reichweite: 2.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 11, { reichweite: 2.3, bogen: 1.1 })], [K('Krieger_K3', null, 1.15, 13, 16, { wucht: 0.9, reichweite: 2.5, bogen: 1.5 })]];
     else if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
     return (this._hiebe[schluessel] = liste);
