@@ -1,15 +1,15 @@
 // Einstellbare Werte für Bewegung, Sprung und Kamera. Die Regler-Tafel setzt sie später im Spiel,
 // gespeichert im Browser unter 'ashveil.werte'. Einheiten: Meter, Sekunden, Grad.
 export const STANDARD = {
-  gehen: 1.7,            // m/s mit C
-  laufen: 4.4,           // m/s normal
-  rennen: 7.0,           // m/s mit Umschalt
+  gehen: 3.0,            // m/s mit X (Rückmeldung 10.12.: Colinis Regler-Werte, Bewegung alles auf Maximum)
+  laufen: 7.0,           // m/s normal
+  rennen: 11.0,          // m/s mit Umschalt
   rueckwaerts: 1.2,      // m/s rückwärts beim Zielen (Walk_Back passt zu 0,73 m/s)
-  beschleunigung: 22,    // m/s² am Boden (etwas Masse beim Anlaufen)
-  bremsen: 26,           // m/s² am Boden ohne Eingabe
-  luftkontrolle: 0.5,    // Anteil der Beschleunigung in der Luft
-  drehen: 12,            // wie schnell sich die Figur zur Laufrichtung dreht
-  sprunghoehe: 1.8,      // m bei gehaltener Leertaste
+  beschleunigung: 70,    // m/s² am Boden
+  bremsen: 70,           // m/s² am Boden ohne Eingabe
+  luftkontrolle: 1.0,    // Anteil der Beschleunigung in der Luft
+  drehen: 30,            // wie schnell sich die Figur zur Laufrichtung dreht
+  sprunghoehe: 2.15,     // m bei gehaltener Leertaste (Rückmeldung 10.12.)
   doppelsprung: 1.5,     // m, zweiter Sprung in der Luft (0 = aus)
   kurzsprung: 0.6,       // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
   schwerkraft: 17,       // m/s² beim Steigen
@@ -28,7 +28,7 @@ export const STANDARD = {
 
 const SCHLUESSEL = 'ashveil.werte';
 // Stand der Standardwerte: ändern sie sich (neuer Sprung), gelten gespeicherte Bewegungswerte nicht mehr, Kamera und Maus bleiben
-const STAND = 3;
+const STAND = 4;
 const BLEIBEN = ['kamAbstand', 'kamHoehe', 'kamSchulter', 'sichtfeld', 'maus', 'mausYUmkehren'];
 export const W = { ...STANDARD };
 try {
