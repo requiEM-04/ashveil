@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.67';
-import { freieStrecke } from './physik.js?v=n0.67';
-import { RUHE } from './ruhe.js?v=n0.67';
+import { W } from './werte.js?v=n0.68';
+import { freieStrecke } from './physik.js?v=n0.68';
+import { RUHE } from './ruhe.js?v=n0.68';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -66,6 +66,12 @@ export class Verfolger {
   // Blickrichtung (normiert) und Rechts-Vektor auf dem Boden
   vorne(z) { return z.set(-Math.sin(this.gier), 0, -Math.cos(this.gier)); }
 
+  // Stoß von außen: sicht = Grad mehr Sichtfeld (klingt ab), delle = m, so weit sackt die Kamera kurz ab (federt zurück)
+  stoss({ sicht = 0, delle = 0 } = {}) {
+    this.stossSicht = Math.max(this.stossSicht || 0, sicht);
+    if (delle > 0) { this.delleA = Math.max(delle, this.delleT < 0.43 ? -(this.delle || 0) : 0); this.delleT = 0; }
+  }
+
   folgen(dt, fuss, sofort = false) {
     if (this.kino && this.kinoBild(dt)) { this.wackelnBild(); return; }
     this.zielIst += (this.ziel - this.zielIst) * Math.min(1, dt * 11);
@@ -74,7 +80,14 @@ export class Verfolger {
     const sprint = Math.max(0, Math.min(1, ((this.tempo || 0) - W.laufen) / Math.max(0.5, W.rennen - W.laufen)));
     const tw = (8 * sprint + (this.inLuft && this.tempo > 2 ? 3 : 0)) * Math.min(1, RUHE.wackelF) * (1 - this.zielIst);
     this.tempoSicht = (this.tempoSicht || 0) + (tw - (this.tempoSicht || 0)) * Math.min(1, dt * 3);
-    const fov = W.sichtfeld - 12 * this.zielIst + this.tempoSicht;
+    // Stöße (Luft-Dash, harte Landung): Sichtfeld kurz weiter, Kamera sackt kurz ab und federt zurück; folgen dem Wackel-Regler
+    const ruhe = Math.min(1, RUHE.wackelF);
+    this.stossSicht = (this.stossSicht || 0) * Math.exp(-dt * 7);
+    // Delle: in 0,08 s hinunter, in 0,35 s weich zurück (fest in der Zeit, gleich bei jeder Bildrate)
+    this.delleT = (this.delleT ?? 9) + dt;
+    const gl = x => { const u = Math.max(0, Math.min(1, x)); return u * u * (3 - 2 * u); };
+    this.delle = -(this.delleA || 0) * (this.delleT < 0.08 ? gl(this.delleT / 0.08) : 1 - gl((this.delleT - 0.08) / 0.35));
+    const fov = W.sichtfeld - 12 * this.zielIst + this.tempoSicht + this.stossSicht * ruhe * (1 - this.zielIst);
     if (Math.abs(this.k.fov - fov) > 0.01) { this.k.fov = fov; this.k.updateProjectionMatrix(); }
     // Drehpunkt über dem Kopf: in der Höhe weich (Stufen und Sprünge wackeln nicht), seitlich mit leichtem Nachziehen
     const ziel = this._ziel.set(fuss.x, fuss.y + W.kamHoehe, fuss.z);
@@ -101,6 +114,7 @@ export class Verfolger {
     if (sofort || erlaubt < this.abstand) this.abstand = erlaubt;
     else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
     this.k.position.copy(s).addScaledVector(rueck, this.abstand);
+    this.k.position.y += (this.delle || 0) * ruhe;
     this.k.rotation.set(this.nick, this.gier, 0);
     // Ego-Sicht: in 0,4 s vom Platz hinter der Schulter zu den Augen (Blickrichtung bleibt gleich, nur der Standort wandert);
     // das Auge folgt dem Kopf leicht geglättet, ein Stück vor dem Gesicht, damit der (ausgeblendete) Kopf nie ins Bild ragt

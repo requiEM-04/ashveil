@@ -10,26 +10,26 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.67';
-import { RUHE } from '../ruhe.js?v=n0.67';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.67';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.67';
-import { Faeden } from './faden.js?v=n0.67';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.67';
-import { VERKOHLEN } from './verkohlen.js?v=n0.67';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.67';
-import { NAHKAMPF } from './nahkampf.js?v=n0.67';
-import { FORMEN } from './formen.js?v=n0.67';
-import { GIFT } from './gift.js?v=n0.67';
-import { WASSERBILD } from './wasserbild.js?v=n0.67';
-import { ERDBILD } from './erdbild.js?v=n0.67';
-import { KLINGENBILD } from './klingenbild.js?v=n0.67';
-import { BLUTBILD } from './blutbild.js?v=n0.67';
-import { RAILBILD } from './railbild.js?v=n0.67';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.67';
-import { ELEMENTE } from './elemente.js?v=n0.67';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.67';
-import * as toeneDatei from './toene_datei.js?v=n0.67';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.68';
+import { RUHE } from '../ruhe.js?v=n0.68';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.68';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.68';
+import { Faeden } from './faden.js?v=n0.68';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.68';
+import { VERKOHLEN } from './verkohlen.js?v=n0.68';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.68';
+import { NAHKAMPF } from './nahkampf.js?v=n0.68';
+import { FORMEN } from './formen.js?v=n0.68';
+import { GIFT } from './gift.js?v=n0.68';
+import { WASSERBILD } from './wasserbild.js?v=n0.68';
+import { ERDBILD } from './erdbild.js?v=n0.68';
+import { KLINGENBILD } from './klingenbild.js?v=n0.68';
+import { BLUTBILD } from './blutbild.js?v=n0.68';
+import { RAILBILD } from './railbild.js?v=n0.68';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.68';
+import { ELEMENTE } from './elemente.js?v=n0.68';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.68';
+import * as toeneDatei from './toene_datei.js?v=n0.68';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -173,7 +173,7 @@ export class Zauberbild {
     VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen ?? 0.5; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0;
     FLECK_LAUB.value = E.art === 'feuer' ? 1 : 0;
     this.figuren.U.farbe.value.set(E.licht); this.figuren.U.kern.value.setRGB(...E.blitzKern);
-    this.schweifR.U.farbe.value.set(E.schweif); this.schweifR.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); this.schweifR.U.deck.value = E.blut ? 0 : 0.7;   // Blut: dunkles Blut statt schwarzer Rauch
+    this.schweifR.U.farbe.value.set(E.schweif); this.schweifR.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); this.schweifR.U.deck.value = E.art === 'wasser' ? 0 : E.schweifDeck ?? 0.7; this.schweifR.U.glatt.value = E.schweifGlatt ?? 1;   // Wasser und Blut: flüssiges Band; sonst glatter Schwung   // Blut: dunkles Blut statt schwarzer Rauch
     if (this.puls?.farbe) this.puls.farbe.value.set(E.bildrand);
     this.nachbild?.akzent?.(E.einfrieren.akzent, E.einfrieren.weite);
     this._wasserElement?.(E);
@@ -397,7 +397,8 @@ export class Zauberbild {
         // Lage auch nach dem Ausgehen weiterreichen: der Schweif läuft dann kurz aus (Nachlauf, blendet aus)
         const da = this.w && this.s && dt > 0;
         S.probe(zb.uhr, da ? this.w : null, da ? this.s : null, this.an && da);
-        if (STIL.E.blut) zb._blutKlinge(this.w, this.s, this.an && da, dt);   // Blut: flüssiges Band statt Rauch (blutbild.js)
+        if (STIL.E.art === 'wasser') zb._blutKlinge(this.w, this.s, this.an && da, dt);   // Wasser und Blut: flüssiges Band (blutbild.js)
+        else zb._klingeZugabe?.(this.w, this.s, this.an && da, dt);   // je Element Glut, Bögen, Gas oder Krumen an der Klinge (klingenbild.js)
         // (keine Glut beim normalen Hieb: Rückmeldung 09.12., der Schweif bleibt wie vorher)
         this.w = this.s = null;
       },

@@ -11,6 +11,7 @@ export const STANDARD = {
   drehen: 30,            // wie schnell sich die Figur zur Laufrichtung dreht
   sprunghoehe: 2.15,     // m bei gehaltener Leertaste (Rückmeldung 10.12.)
   doppelsprung: 1.5,     // m, zweiter Sprung in der Luft (0 = aus)
+  luftdash: 7,           // m/s über dem Renntempo beim Luft-Dash (Umschalt in der Luft, 0 = aus)
   kurzsprung: 0.6,       // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
   schwerkraft: 17,       // m/s² beim Steigen
   fallfaktor: 1.3,       // so viel stärker zieht es beim Fallen
