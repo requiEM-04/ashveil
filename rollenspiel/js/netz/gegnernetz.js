@@ -9,8 +9,8 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.64';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.64';
+import * as toene from '../kampf/toene_datei.js?v=n0.65';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.65';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);

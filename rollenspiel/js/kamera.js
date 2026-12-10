@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.64';
-import { freieStrecke } from './physik.js?v=n0.64';
-import { RUHE } from './ruhe.js?v=n0.64';
+import { W } from './werte.js?v=n0.65';
+import { freieStrecke } from './physik.js?v=n0.65';
+import { RUHE } from './ruhe.js?v=n0.65';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -69,7 +69,12 @@ export class Verfolger {
   folgen(dt, fuss, sofort = false) {
     if (this.kino && this.kinoBild(dt)) { this.wackelnBild(); return; }
     this.zielIst += (this.ziel - this.zielIst) * Math.min(1, dt * 11);
-    const fov = W.sichtfeld - 12 * this.zielIst;
+    // Tempo-Sicht (Reel 192, Rückmeldung 10.12.): ab Lauftempo wird das Sichtfeld beim Rennen bis 8° weiter, im Flug 3° mehr;
+    // beim Zielen nicht; folgt dem Wackel-Regler (Halb = halb, Aus = ohne). tempo/inLuft setzt start.js je Bild
+    const sprint = Math.max(0, Math.min(1, ((this.tempo || 0) - W.laufen) / Math.max(0.5, W.rennen - W.laufen)));
+    const tw = (8 * sprint + (this.inLuft && this.tempo > 2 ? 3 : 0)) * Math.min(1, RUHE.wackelF) * (1 - this.zielIst);
+    this.tempoSicht = (this.tempoSicht || 0) + (tw - (this.tempoSicht || 0)) * Math.min(1, dt * 3);
+    const fov = W.sichtfeld - 12 * this.zielIst + this.tempoSicht;
     if (Math.abs(this.k.fov - fov) > 0.01) { this.k.fov = fov; this.k.updateProjectionMatrix(); }
     // Drehpunkt über dem Kopf: in der Höhe weich (Stufen und Sprünge wackeln nicht), seitlich mit leichtem Nachziehen
     const ziel = this._ziel.set(fuss.x, fuss.y + W.kamHoehe, fuss.z);
