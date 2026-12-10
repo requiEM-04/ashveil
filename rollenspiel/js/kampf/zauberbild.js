@@ -10,26 +10,26 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.57';
-import { RUHE } from '../ruhe.js?v=n0.57';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.57';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.57';
-import { Faeden } from './faden.js?v=n0.57';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.57';
-import { VERKOHLEN } from './verkohlen.js?v=n0.57';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.57';
-import { NAHKAMPF } from './nahkampf.js?v=n0.57';
-import { FORMEN } from './formen.js?v=n0.57';
-import { GIFT } from './gift.js?v=n0.57';
-import { WASSERBILD } from './wasserbild.js?v=n0.57';
-import { ERDBILD } from './erdbild.js?v=n0.57';
-import { KLINGENBILD } from './klingenbild.js?v=n0.57';
-import { BLUTBILD } from './blutbild.js?v=n0.57';
-import { RAILBILD } from './railbild.js?v=n0.57';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.57';
-import { ELEMENTE } from './elemente.js?v=n0.57';
-import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.57';
-import * as toeneDatei from './toene_datei.js?v=n0.57';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.58';
+import { RUHE } from '../ruhe.js?v=n0.58';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.58';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.58';
+import { Faeden } from './faden.js?v=n0.58';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.58';
+import { VERKOHLEN } from './verkohlen.js?v=n0.58';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.58';
+import { NAHKAMPF } from './nahkampf.js?v=n0.58';
+import { FORMEN } from './formen.js?v=n0.58';
+import { GIFT } from './gift.js?v=n0.58';
+import { WASSERBILD } from './wasserbild.js?v=n0.58';
+import { ERDBILD } from './erdbild.js?v=n0.58';
+import { KLINGENBILD } from './klingenbild.js?v=n0.58';
+import { BLUTBILD } from './blutbild.js?v=n0.58';
+import { RAILBILD } from './railbild.js?v=n0.58';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.58';
+import { ELEMENTE } from './elemente.js?v=n0.58';
+import { KLANG, ZKLANG, kette as tonKette } from './toene.js?v=n0.58';
+import * as toeneDatei from './toene_datei.js?v=n0.58';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -468,9 +468,11 @@ export class Zauberbild {
     const stein = gross && !STIL.blitz ? this.glutB.setzen({ p: p.clone(), groesse: radius * 0.6, glut: 1.25, halt: true, leben: 99, w: v3(7, 3, 9) }) : null;
     const L = this.licht(STIL.licht, stein ? 4 : gross ? 9 : 7);
     let start = null;
-    this.ton('wusch', { schwer: gross ? 0.85 : 0.25, dauer: gross ? 0.32 : 0.2 }, q);
-    // Feuer: Fauchen aus der Datei (Sound-Paket D4), sonst der eigene Ton
-    if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_wurf', { p: q, pegel: gross ? 1 : 0.65 }))) this.ton('feuer', { dauer: gross ? 0.6 : 0.35, gain: gross ? 0.08 : 0.06, knister: 0.05 }, q);
+    // Feuer: Wurf aus der Datei (10.12., Bass drin), dann ohne Wusch und Fauchen; sonst die gebauten Töne
+    if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_wurf', { p: q, pegel: gross ? 1 : 0.65 }))) {
+      this.ton('wusch', { schwer: gross ? 0.85 : 0.25, dauer: gross ? 0.32 : 0.2 }, q);
+      this.ton('feuer', { dauer: gross ? 0.6 : 0.35, gain: gross ? 0.08 : 0.06, knister: 0.05 }, q);
+    }
     this.lauf((e, dt) => {
       if (h.weg || e.t > 6) {
         this.gib(k); L.aus(); if (gross) this.hitze(0, q, 0, 0); h.u = 1;
@@ -516,8 +518,7 @@ export class Zauberbild {
       this.funkenRegen(p, 50, { richtung: r.clone().negate().setY(0.3), buendel: 0.35, v0: 3, v1: 10, boden: by, breite: 0.03 });
       this.rauchWolke(p, 6, { r: 0.4, v: 0.6, hoch: 0.6, g: 0.8, deck: 0.75, glut: 0.15, warte: 0.5, boden: by });
       if (boden && p.y - boden.y < 1.2) this.flecken.setzen({ p: boden, radius: 0.9 * s, dauer: 8, glut: 1.4, glutDauer: 2, farbe: STIL.fleck });
-      this.ton('treffer', { wucht: 0.55 }, p);
-      if (!toeneDatei.spiele('feuer_einschlag', { p, pegel: 0.6 })) { this.ton('puff', { gain: 0.3 }, p); this.ton('knistern', { n: 8, dauer: 0.7, gain: 0.12 }, p); }
+      if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_einschlag', { p, pegel: 0.6 }))) { this.ton('treffer', { wucht: 0.55 }, p); this.ton('puff', { gain: 0.3 }, p); this.ton('knistern', { n: 8, dauer: 0.7, gain: 0.12 }, p); }
       return;
     }
     const s = klemm(radius / 5, 0.7, 1.35);
@@ -539,9 +540,9 @@ export class Zauberbild {
       const dauer = Math.max(1.5, brand + 1), L = this.licht(STIL.licht, 7);
       this.lauf(e => { L.setzen(b.clone().add(v3(0, 0.6, 0)), 6 * this.nachtF() * (1 - glatt((e.t - dauer + 1.5) / 1.5)) * (0.8 + 0.2 * Math.sin(e.t * 17) * Math.sin(e.t * 7.3))); if (e.t > dauer) { L.aus(); return false; } });
     }
-    this.ton('treffer', { wucht: 1.4 }, b); this.ton('druck', {}, b); this.ton('rumpeln', { dauer: 1.5, gain: 0.8 }, b);
-    if (toeneDatei.spiele('feuer_einschlag', { p: b })) toeneDatei.spiele('feuer_knistern', { p: b, nach: 0.7, pegel: 0.8 });
-    else this.ton('feuer', { dauer: 4.5, gain: 0.07, knister: 0.08 }, b);
+    // Feuerball: Einschlag aus der Datei (10.12., Bass drin), dann ohne Treffer/Druck/Rumpeln; Knistern nach 0,7 s bleibt
+    if (STIL.E.art === 'feuer' && toeneDatei.spiele('feuerball_einschlag', { p: b })) toeneDatei.spiele('feuer_knistern', { p: b, nach: 0.7, pegel: 0.8 });
+    else { this.ton('treffer', { wucht: 1.4 }, b); this.ton('druck', {}, b); this.ton('rumpeln', { dauer: 1.5, gain: 0.8 }, b); this.ton('feuer', { dauer: 4.5, gain: 0.07, knister: 0.08 }, b); }
   }
 
   // Kette (Q): Blitz aus schwarzem Feuer springt Punkt für Punkt (punkte[0] = Hand), an jedem Ziel ein Einschlag,
@@ -564,7 +565,7 @@ export class Zauberbild {
           this.faeden.setzen(a, b, { leben: 0.55, breite: i === 1 ? 0.38 : 0.32, durch: 0.06 + a.distanceTo(b) * 0.015 });
           this.bei(0.07, () => {
             this.blitzLicht(b, STIL.licht, 7, 3, 14);
-            this.ton('blitz', { saat: i, pan: 0 }, b);
+            if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_kette', { p: b }))) this.ton('blitz', { saat: i, pan: 0 }, b);
             const ri = b.clone().sub(a).normalize();
             for (let j = 0; j < 14; j++) { const d = ri.clone().multiplyScalar(0.8).add(v3(zw(-1, 1), zw(-0.7, 1), zw(-1, 1))).normalize(); this.funken.setzen({ p: b.clone().addScaledVector(d, 0.1), v: d.multiplyScalar(zw(3, 7)), leben: zw(0.1, 0.2), farbe: STIL.funken, breite: 0.018, schwer: 0.2, luft: 4 }); }
             this.funkenRegen(b, 14, { v0: 1.5, v1: 5, schwer: 0.6, l1: 0.7 });
@@ -621,7 +622,7 @@ export class Zauberbild {
           deck: 0.7, farbe: STIL.russ, glut: 0.4, auftrieb: 0.5, warte: zw(0, 0.4), boden: m.y });
       }
     });
-    this.ton('druck', {}, m); this.ton('wusch', { schwer: 0.95, dauer: 0.5 }, m); this.ton('feuer', { dauer: 1.6, gain: 0.1, knister: 0.06 }, m);
+    if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('glutring', { p: m }))) { this.ton('druck', {}, m); this.ton('wusch', { schwer: 0.95, dauer: 0.5 }, m); this.ton('feuer', { dauer: 1.6, gain: 0.1, knister: 0.06 }, m); }
   }
 
   // ---------- Ulti „Schwarzes Feuer“ ----------

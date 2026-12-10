@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.57';
-import * as D from './daten.js?v=n0.57';
+import * as G from './glsl.js?v=n0.58';
+import * as D from './daten.js?v=n0.58';
 
 THREE.ColorManagement.enabled = false;
 
