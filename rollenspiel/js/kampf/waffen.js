@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.56';
-import * as klang from '../../../js/klang.js?v=n0.56';
-import { Zeitvertrag } from './zeit.js?v=n0.56';
-import * as toene from './toene_datei.js?v=n0.56';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.56';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.56';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.56';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.56';
+import { R, festerQuader } from '../physik.js?v=n0.57';
+import * as klang from '../../../js/klang.js?v=n0.57';
+import { Zeitvertrag } from './zeit.js?v=n0.57';
+import * as toene from './toene_datei.js?v=n0.57';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.57';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.57';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.57';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.57';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -1080,10 +1080,10 @@ export class Waffen {
         this.explosion(end, g, hit.info, r);
         g.weg = true;
       } else g.p.addScaledVector(r, schritt);
-      // höchstens weite m (Pesthauch): Spritzer fällt, Gasbombe platzt in der Luft (die Wolke sinkt auf den Boden darunter).
-      // Die Flutkugel platzt nie in der Luft: sie fällt bis zum Boden, die Welle läuft dort
-      if (!g.weg && g.weite && !g.flut && g.p.distanceTo(g.start) > g.weite) { this.explosion(g.p.clone(), g, null, r); g.weg = true; }
-      if (g.t > 4) g.weg = true;
+      // Kugeln platzen nur bei Kontakt (Gegner, Baum, Boden), nie nach Zeit oder Weg (Rückmeldung 09.12.): über weite m hinaus
+      // fällt eine Kugel ohne Schwere ab, bis sie aufschlägt; nach 8 s ohne Kontakt (in den Himmel) verschwindet sie still
+      if (!g.weg && g.weite && !g.schwere && g.p.distanceTo(g.start) > g.weite) g.schwere = 9;
+      if (g.t > 8) g.weg = true;
       // Spur (Funken, Rauch) zeichnet zauberbild.geschoss
       if (g.weg) g.kern.weg = true;
     }
@@ -1306,7 +1306,8 @@ export class Waffen {
       const hit = this.formStrahl(k.p, k.r, s + 0.05, 0.25);
       let ende = false;
       if (hit) { k.p.addScaledVector(k.r, Math.max(0, hit.t)); ende = true; }
-      else { k.p.addScaledVector(k.r, s); k.weg += s; if (k.weg >= k.max) ende = true; }
+      // Kugelblitz platzt nur bei Kontakt (Rückmeldung 09.12.); nach max × 3 m ohne Kontakt verpufft er still
+      else { k.p.addScaledVector(k.r, s); k.weg += s; if (k.weg >= k.max * 3) { k.fertig = true; if (k.h) k.h.weg = true; this.zauberbild.ton?.('puff', { gain: 0.15 }, k.p); continue; } }
       k.kp.copy(k.p);
       k.zapp -= dW;
       if (k.zapp <= 0 && Z.zapp) {

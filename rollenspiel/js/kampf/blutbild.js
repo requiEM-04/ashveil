@@ -8,8 +8,8 @@
 // bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.56';
-import { zuf, zw } from './teilchen.js?v=n0.56';
+import { rauschTextur } from './feuer.js?v=n0.57';
+import { zuf, zw } from './teilchen.js?v=n0.57';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -59,6 +59,37 @@ export const BLUTBILD = {
       if (u >= 1 && !e.an) { e.an = true; an?.(B.clone(), B.clone().sub(A).normalize()); }
       if (u >= 1 + lang + 0.05) { this.wasser.gib(s); return false; }
     }, welt);
+  },
+
+  // Klinge in Blut (Runde 2, statt Rauch-Schweif): ein Blutband folgt knapp unter der Spitze (letzte 0,16 s), Tropfen fliegen
+  // tangential ab; endet der Hieb, reißt das Band ab und fällt. Aufruf je Bild aus zauberbild.schweif().bild (w Griff, s Spitze)
+  _blutKlinge(w, s, an, dt) {
+    const K = this._klinge ??= { proben: [], s: null }, t = this.uhr, E = this.element;
+    if (an && w && s && dt > 0 && !this.gefroren) {
+      if (!K.s) { K.s = this.wasser.nimm('straenge'); const U = K.s.U; U.fluss.value = 3; U.kante.value = 0.25; U.von.value = 0; U.bis.value = 1; U.alpha.value = 1; }
+      const P = K.proben, q = w.clone().lerp(s, 0.85), vor = P.length ? P[P.length - 1] : null;
+      P.push({ p: q, t });
+      while (P.length > 2 && t - P[0].t > 0.13) P.shift();
+      if (P.length >= 2) K.s.form(P.map(x => x.p), u => 0.042 * (0.2 + 0.8 * u) * (0.9 + 0.1 * Math.sin(u * 19 - t * 22)));
+      if (vor) {
+        const v = q.clone().sub(vor.p).divideScalar(Math.max(dt, 1e-3)), sp = v.length();
+        for (let i = this.anzahl(K, 'tr', Math.min(90, sp * 8), dt); i > 0; i--) this.tropfen.setzen({ p: q.clone().lerp(vor.p, zuf()), v: v.clone().multiplyScalar(zw(0.2, 0.55)).add(v3(zw(-0.4, 0.4), zw(0, 0.8), zw(-0.4, 0.4))), leben: zw(0.5, 0.9), farbe: zuf() < 0.3 ? E.ausbruchFunken : E.funken, breite: zw(0.01, 0.02), schwer: 1.8 });
+      }
+      return;
+    }
+    if (K.s) { if (K.proben.length >= 2 && !this.gefroren) this._blutAbriss(K.s, K.proben.map(x => x.p)); else this.wasser.gib(K.s); }
+    K.s = null; K.proben = [];
+  },
+  // abgerissenes Band fällt in 0,35 s, wird dünner und blendet aus
+  _blutAbriss(s, pts) {
+    const v = pts.map(() => v3(zw(-0.3, 0.3), zw(0, 0.5), zw(-0.3, 0.3)));
+    this.lauf((e, dt) => {
+      for (let i = 0; i < pts.length; i++) { v[i].y -= 13.7 * dt; pts[i].addScaledVector(v[i], dt); }
+      const k = Math.min(1, e.t / 0.35);
+      s.form(pts, u => 0.042 * (0.2 + 0.8 * u) * (1 - 0.6 * k));
+      s.U.von.value = k * 0.9; s.U.alpha.value = 1 - k * k;
+      if (k >= 1) { this.wasser.gib(s); return false; }
+    }, true);
   },
 
   // Ausbluten: n Stapel (1…5). Tropfen aus der Wunde, mehr je Stapel; ab 3 rinnt ein dünner Faden am Körper herab

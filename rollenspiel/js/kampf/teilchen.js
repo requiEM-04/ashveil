@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.56';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.57';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -270,11 +270,11 @@ export class Blitze {
     kernM.toneMapped = false; kernM.blending = T.AdditiveBlending; kernM.side = T.DoubleSide;
     const huelleM = vormult(new T.MeshBasicNodeMaterial({ fog: false })); huelleM.side = T.DoubleSide;
     const q = attribute('quer', 'float'), st = attribute('staerke', 'float');
-    this.U = { kern: uniform(new T.Color(6, 8, 7)), huelle: uniform(new T.Color('#16c98a')), hell: uniform(1), mitte: uniform(new T.Color(1, 1, 1)) };   // mitte: Hüllen-Mitte (je Element)
+    this.U = { kern: uniform(new T.Color(6, 8, 7)), huelle: uniform(new T.Color('#16c98a')), hell: uniform(1), mitte: uniform(new T.Color(1, 1, 1)), deck: uniform(0.85), weich: uniform(5) };   // deck/weich: Deckkraft und Abfall der Hülle (E.blitzHuelleDeck/-Weich)   // mitte: Hüllen-Mitte (je Element)
     kernM.colorNode = Fn(() => { const k = pow(clamp(float(1).sub(abs(q)), 0, 1), 3.5).mul(st); return vec4(vec3(this.U.kern).mul(k), k); })();
     huelleM.colorNode = Fn(() => {
-      const x = abs(q); const k = exp(x.mul(x).mul(-5.0)).mul(st);
-      const a = k.mul(0.85);
+      const x = abs(q); const k = exp(x.mul(x).mul(this.U.weich.negate())).mul(st);
+      const a = k.mul(this.U.deck).min(1);
       const c = mix(vec3(this.U.huelle), vec3(this.U.mitte), exp(x.mul(x).mul(-60.0)).mul(0.8));
       return vec4(c.mul(a).mul(1.25), a);
     })();
