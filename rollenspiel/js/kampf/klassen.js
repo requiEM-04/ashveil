@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.51';
-import { KLASSEN } from './klassen_daten.js?v=n0.51';
-import * as toene from './toene_datei.js?v=n0.51';
-import { WELLE } from './klingenbild.js?v=n0.51';
+import { BLUT } from './formen.js?v=n0.52';
+import { KLASSEN } from './klassen_daten.js?v=n0.52';
+import * as toene from './toene_datei.js?v=n0.52';
+import { WELLE } from './klingenbild.js?v=n0.52';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -997,6 +997,8 @@ export class Faehigkeiten {
     const w = this.w, h = w.held, F = ULTI_FORM[w.waffe.name];
     const fk = this.fadenkreuz(32), dir = this.vorne();
     const blick = Math.atan2(dir.x, dir.z);
+    // Nachladen sauber abbrechen (Rückmeldung 10.12.: F im Nachladen ließ den Schützen in der Ladepose hängen)
+    if (w.angriff?.art === 'laden' || w.angriff?.aus) { w.angriff = null; h.einmalStop(); h.umhaengen(w.waffe.name); }
     let clipT = 0;
     if (F && h.hat(F.clip)) {
       if (F.treff) { const tempo = F.treff / U.los; h.spiele(F.clip, { voll: true, ein: 0.08, aus: 0.3, tempo }); clipT = tempo; }
@@ -1089,7 +1091,8 @@ export class Faehigkeiten {
     else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); this.zb.raserei({ folgen: () => this.fuss() }, 8, { st: 1.3, stoss: false, ton: false }); }
     else if (art === 'schattentanz') { this.buff.schatten = 6; this.zb.schattentanz({ folgen: () => this.fuss() }, 6); }
     else if (art === 'railgun') {   // Rückmeldung 09.12.: Modus mit kleiner Aura, der nächste Schuss ist die Railgun (klassen.js railgun)
-      this.buff.railgun = RAIL.modus; w.laden.muskete = 0; if (w.angriff?.art === 'laden') w.angriff = null;
+      this.buff.railgun = RAIL.modus; w.laden.muskete = 0;
+      if (w.angriff?.art === 'laden') { w.angriff = null; w.held.einmalStop(); w.held.umhaengen(w.waffe.name); }
       this.railAura = { folgen: () => this.brust(), weg: false }; this.zb.elementAura(this.railAura, RAIL.modus, 0.7, { n: 2 });
     }
     else if (art === 'wiedergeburt') { this.heilen(999); this.buff.segen = 8; w.effekte.ring(this.fuss(), GOLD, 4, 0.8); w.effekte.funken(this.brust(), GOLD, 30, 4, 1); }
