@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.54';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.54';
-import { UMGEBUNG } from './feuer.js?v=n0.54';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.55';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.55';
+import { UMGEBUNG } from './feuer.js?v=n0.55';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -52,11 +52,11 @@ export const WASSERBILD = {
     this._wasserZurueck = this.wasser.vorwaermen();
   },
   _wasserLeeren() { this._wasserZurueck?.(); this._wasserZurueck = null; this.wasser.leeren(); },
-  _wasserElement(E) { if (E.wasser) wasserFarben(E.wasser); else this._wasserBis = this.uhr + 4; },   // nach dem Wechsel noch 4 s weiter, bis alle Tropfen fallen
+  _wasserElement(E) { if (E.wasser) { wasserFarben(E.wasser); this._tropfenF = E.wasser.tropfenHell ?? 1; } else this._wasserBis = this.uhr + 4; },   // nach dem Wechsel noch 4 s weiter, bis alle Tropfen fallen
   _wasserSchritt(welt, dt, kam) {
     if (this.element.art !== 'wasser' && !this._wasserZurueck && !(this.uhr < (this._wasserBis ?? 0))) return;
     const tag = tagAnteil();
-    this.tropfenHell.value = 0.3 + 0.55 * UMGEBUNG.value;
+    this.tropfenHell.value = (0.3 + 0.55 * UMGEBUNG.value) * (this._tropfenF ?? 1);   // Blut: dunklere Tropfen (E.wasser.tropfenHell)
     WASSER.kaltSt.value = 0.55 + (0.12 - 0.55) * tag;   // kaltes Kantenlicht nachts stärker (Element-Pass Review 3.3)
     this.wasser.schritt(welt);
     this.tropfen.schritt(welt, kam); this.tropfenH.schritt(dt, kam);

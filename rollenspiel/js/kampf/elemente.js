@@ -244,7 +244,7 @@ export const ELEMENTE = {
     },
   },
   // Blut (Entscheidung 10.12.): Ausbluten bis 5 Stapel, bei 5 platzt eine Blutfontäne; Lebensraub an Blutenden; Blutpreis: Fähigkeiten
-  // kosten Leben statt Abklingzeit; Ulti Blutmond. Bilder vorerst Platzhalter: die Formen des Feuers in Karmesin (art 'feuer').
+  // kosten Leben statt Abklingzeit; Ulti Blutmond. Mechanik-Formen wie Feuer (art 'feuer'), Bild flüssig wie Schwarzwasser (bild 'wasser', blutbild.js).
   blut: {
     name: 'Blut',
     // Volumen-Feuer: Temperatur kühl → heiß (Glut, Körper, heiß, Kern)
@@ -252,26 +252,34 @@ export const ELEMENTE = {
     paletteKoerper: ['#000000', '#1a0306', '#7e0a16', '#c81a2e'], // Flammen an Körpern, Wand, Ring
     paletteMarke: ['#2a0306', '#9e1c26', '#c8283a', '#ffc8d0'],   // kleine Kerben/Marken an Gegnern
     rauch: '#050304', rauchTief: '#030203',                        // Rauch im Volumen-Feuer (normal / große Explosion)
-    rauchT: [0.01, 0.008, 0.009],                                  // Rauch-Teilchen (Ballen)
-    rauchGlut: [0.38, 0.03, 0.025],                                // Glimmen im Rauch
-    funken: [4.2, 0.2, 0.28], glut: [2.8, 0.1, 0.14], funkenB: 0.026, ausbruchFunken: [6, 1.2, 0.6],
+    rauchT: [0.03, 0.004, 0.006],                                  // Blutdunst (dunkelrot, nie grau)
+    rauchGlut: [0.06, 0.004, 0.008],
+    railRauch: [0.08, 0.005, 0.01],                                // Railgun-Nachdunst: dunkler Blutnebel statt glühender Rauch
+    // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
+    bild: 'wasser', blut: true,
+    wasser: { tief: '#070001', mitte: '#32040a', gischt: '#a81e2c', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
+    schaum: [0.22, 0.012, 0.025],                                   // Klumpen statt Schaum (dunkel, zäh)
+    gischtDunst: [0.1, 0.006, 0.012],
+    funken: [0.3, 0.01, 0.025], glut: [0.16, 0.005, 0.014], funkenB: 0.02, ausbruchFunken: [0.5, 0.02, 0.05],   // Tropfen, Klumpen
     leuchtspur: [5, 0.35, 0.45],                                     // Geschoss-Spur (Muskete, Pistole)
     linie: [3.6, 0.15, 0.22],                                       // Ziellinien im Einfrieren
+    // Blut leuchtet nicht: Blitzlichter dunkelrot, kürzer und schwächer
+    lichtMisch: { farbe: '#c42234', anteil: 0.5, weite: 0.5, spitze: 0.22 },
     licht: '#a8182a', lichtHell: '#c42234', lichtFunke: '#d42a3c', lichtBlitz: '#b81e30', lichtBlitzMitte: '#e0344a', lichtGrund: '#c02a3a',
     kante: '#9e1c26', kanteHell: '#d4283a',                         // Kante an Gegnern/Held, harter Treffer
     puppeGlut: '#c42234',
-    fleck: '#7a0f1a', fleckRing: '#9e1c26',                         // Glut im Brandfleck / Ring
-    fleckHeiss: [1.0, 0.3, 0.06], fleckWeiss: [1.0, 0.66, 0.34],    // heißeste Stufen der Brandfleck-Glut
-    fleckRuss: [0.011, 0.009, 0.008], fleckRand: [0.085, 0.055, 0.032], fleckAsche: [0.3, 0.29, 0.27], // Untergrund: Ruß, versengter Rand, Asche
-    schweif: '#9e1c26', bildrand: '#3a0208',                        // Waffen-Schweif, Bildrand-Puls
+    fleck: '#3a0509', fleckRing: '#5a0a12',                         // Blutlache am Boden: dunkel, glänzend
+    fleckHeiss: [0.06, 0.004, 0.008], fleckWeiss: [0.2, 0.02, 0.03],
+    fleckRuss: [0.03, 0.0015, 0.003], fleckRand: [0.05, 0.003, 0.006], fleckAsche: [0.06, 0.004, 0.007],   // am Tag rotbraun statt grau, nachts ohne Leuchten
+    schweif: '#9e1c26', schweifGrund: [0.07, 0.003, 0.007], bildrand: '#3a0208',                        // Waffen-Schweif, Bildrand-Puls
     blitzKern: [3.4, 0.3, 0.36], blitzHuelle: '#5a060c', blitzMitte: '#ffffff',
-    koerperGlut: [0.8, 0.08, 0.1], verkohlen: 0.82,                // Glutsprenkel und Verkohlen an getroffenen Körpern
+    koerperGlut: [0.25, 0.01, 0.03], verkohlen: 0.45,               // Blutflecken an getroffenen Körpern (ohne Kruste)
     einfrieren: {
       akzent: '#9e1c26', weite: [0.87, 0.963],                      // diese Farbe bleibt im Einfrieren farbig, Rest wird grau
       blass: { nacht: '#59626c', tag: '#d9dee3' },                  // Himmel/Nebel im Einfrieren
       heldLicht: '#9e1c26', heldKante: '#a9bdd4',
     },
-    ton: { hoehe: 0.8, ersatz: {} },                                // Tonhöhe; ersatz: { feuer: 'frost' } tauscht Töne je Element
+    ton: { hoehe: 0.8, ersatz: { feuer: 'woge', zisch: 'woge', puff: 'platsch' } },                                // Tonhöhe; ersatz: { feuer: 'frost' } tauscht Töne je Element
     art: 'feuer',                                                   // Effekt-Art für gemeinsame Teile (Ulti-Auftakt, Kranz im Einfrieren)
     // Mechanik: Zustand am Gegner und je Taste eine Form mit Zahlen. Spiel liest die Zahlen von hier (waffen.js).
     // Schaden 08.12. zweimal gesenkt (Kämpfer 70 Leben, Hauptmann 190: nichts tötet in zwei Treffern), Abklingzeiten etwa doppelt

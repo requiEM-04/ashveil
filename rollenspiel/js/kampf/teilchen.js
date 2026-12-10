@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.54';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.55';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -451,7 +451,7 @@ export class Schweif {
     const al = attribute('alter', 'float'), kr = attribute('kraft', 'float');
     // dichte: Rauschmaß längs (x) und quer (y) für lange Bänder (große Sicheln), glut: heiße Kante in glutFarbe,
     // enden: weicher Anfang und weiches Ende entlang des Bandes (Anteil der Länge); 0/0/0 = normaler Schweif wie bisher
-    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0) };
+    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0), grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)) };   // grund: Rauch-Grundfarbe (E.schweifGrund)
     if (art === 'glut') {
       m.colorNode = Fn(() => {
         const v = uv().y, u = al;
@@ -488,7 +488,7 @@ export class Schweif {
         const schwelle = u.mul(0.75).add(0.38).sub(v.mul(0.3));
         const k = smoothstep(schwelle, schwelle.add(0.07), w).mul(smoothstep(0.0, 0.35, v)).mul(float(1).sub(smoothstep(0.88, 1.0, v).mul(0.7))).mul(float(1).sub(smoothstep(0.9, 1.0, u)));
         const kante = smoothstep(schwelle, schwelle.add(0.03), w).mul(float(1).sub(smoothstep(schwelle.add(0.03), schwelle.add(0.09), w)));
-        const c = mix(vec3(0.01, 0.006, 0.008), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v)));
+        const c = mix(vec3(U.grund), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v)));
         const weich = select(U.enden.greaterThan(0.0), smoothstep(0.0, U.enden, uv().x).mul(smoothstep(0.0, U.enden, float(1).sub(uv().x))), float(1));
         const a = k.mul(0.92).mul(U.deck).mul(weich).mul(kr);
         // heiße Kante (nur große Sicheln): die Fresskante glüht jung etwas heißer in glutFarbe, leuchtet ohne zu decken

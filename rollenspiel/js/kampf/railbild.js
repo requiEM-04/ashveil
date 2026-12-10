@@ -7,8 +7,8 @@
 // Einbau (zauberbild.js): import { RAILBILD } …; Object.assign(Zauberbild.prototype, …, RAILBILD);
 // Konstruktor: this._railPools(szene); bereit(): this._railLeeren(). Öffentlich (gespiegelt, spiegel.js): railStrahl.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.54';
-import { zuf, zw } from './teilchen.js?v=n0.54';
+import { rauschTextur } from './feuer.js?v=n0.55';
+import { zuf, zw } from './teilchen.js?v=n0.55';
 
 const { Fn, float, vec3, vec4, uniform, uv, texture3D, attribute, smoothstep, mix, abs, exp, sin, cos, clamp, max } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -62,7 +62,7 @@ class Band {
 class Railstrahl {
   constructor(szene, TEX) {
     const U = this.U = {
-      zeit: uniform(0), alter: uniform(0), blitz: uniform(0), hitze: uniform(1), spir: uniform(1), spirR: uniform(0.3), laenge: uniform(60), saat: uniform(0), deck: uniform(1), rauchAlter: uniform(0),
+      zeit: uniform(0), alter: uniform(0), rg: uniform(new T.Color()), blitz: uniform(0), hitze: uniform(1), spir: uniform(1), spirR: uniform(0.3), laenge: uniform(60), saat: uniform(0), deck: uniform(1), rauchAlter: uniform(0),
       p0: uniform(new T.Color()), p1: uniform(new T.Color()), p2: uniform(new T.Color()), p3: uniform(new T.Color()), russ: uniform(new T.Color()), rand: uniform(new T.Color()),
     };
     const w = attribute('weg', 'float');
@@ -102,7 +102,7 @@ class Railstrahl {
       const schwelle = al.mul(0.55).add(0.28).add(q.mul(0.38));
       const k = smoothstep(schwelle, schwelle.add(0.08), n);
       const kante = smoothstep(schwelle, schwelle.add(0.04), n).mul(float(1).sub(smoothstep(schwelle.add(0.05), schwelle.add(0.16), n)));
-      const glut = vec3(U.p1).mul(exp(al.mul(-2.5)).mul(2.2)).mul(k).mul(float(1).sub(q));
+      const glut = vec3(U.rg).mul(exp(al.mul(-2.5)).mul(2.2)).mul(k).mul(float(1).sub(q));   // Glimmen im Rauch (E.railRauch, sonst Marke)
       const enden = smoothstep(0.0, 0.03, u).mul(float(1).sub(smoothstep(0.85, 1.0, u)));
       const a = k.mul(0.88).mul(enden).mul(float(1).sub(smoothstep(0.8, 1.0, al))).mul(U.deck);
       const c = vec3(U.russ).mul(a).add(vec3(U.rand).mul(kante).mul(float(1).sub(al)).mul(enden).mul(U.deck)).add(glut.mul(a));
@@ -126,7 +126,7 @@ export const RAILBILD = {
     const E = this.element, L = this.railstrahlen, R = L.find(x => x.frei) || L.reduce((x, y) => (x.seit < y.seit ? x : y));
     R.frei = false; R.seit = this.uhr;
     const U = R.U, M = E.paletteMarke;
-    U.p0.value.set(M[0]); U.p1.value.set(M[1]); U.p2.value.set(M[2]); U.p3.value.set(M[3]);
+    U.p0.value.set(M[0]); U.p1.value.set(M[1]); U.p2.value.set(M[2]); U.p3.value.set(M[3]); if (E.railRauch) U.rg.value.setRGB(...E.railRauch); else U.rg.value.set(M[1]);
     U.russ.value.setRGB(...E.rauchT); U.rand.value.setRGB(E.glut[0] * 0.35, E.glut[1] * 0.35, E.glut[2] * 0.35);
     U.saat.value = zuf() * 9; U.zeit.value = zw(0, 20);
     const A = a.clone(), d = b.clone().sub(a), Lg = Math.max(1, d.length()); d.normalize();
