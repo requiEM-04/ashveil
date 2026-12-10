@@ -28,10 +28,11 @@ const LISTE = {
   wuchtschlag: ['wuchtschlag', 2, 1], ansturm: ['ansturm', 2, 1], raserei: ['raserei', 2, 1], erdstoss: ['erdstoss', 2, 1],
   ausfall: ['ausfall', 2, 1], schattenschritt: ['schattenschritt', 2, 1], schattentanz: ['schattentanz', 2, 0.85],
   // Axt (Berserker), Säbel (Schurke), Feuer-Zauber (10.12., Bass in den Dateien: kein bassKit, kein gebauter Ton dazu)
-  axt_wusch: ['axt_wusch', 3, 0.8], axt_treffer: ['axt_treffer', 3, 1],
-  saebel_wusch: ['saebel_wusch', 3, 0.7], saebel_treffer: ['saebel_treffer', 3, 0.9],
-  feuer_wurf: ['feuer_wurf', 3, 0.8], feuer_einschlag: ['feuer_einschlag', 3, 1], feuerball_einschlag: ['feuerball_einschlag', 2, 1],
-  feuer_kette: ['feuer_kette', 3, 0.7], glutring: ['glutring', 1, 0.9],
+  // Nur Colinis Auswahl aus der Hörprobe (10.12.): Axt-Schwung alle drei, sonst je eine Variante
+  axt_wusch: ['axt_wusch', 3, 0.8], axt_treffer: ['axt_treffer', 1, 1],
+  saebel_wusch: ['saebel_wusch', 1, 0.7], saebel_treffer: ['saebel_treffer', 1, 0.9],
+  feuer_wurf: ['feuer_wurf', 1, 0.8], feuer_einschlag: ['feuer_einschlag', 1, 1], feuerball_einschlag: ['feuerball_einschlag', 1, 1],
+  feuer_kette: ['feuer_kette', 1, 0.7], glutring: ['glutring', 1, 0.9],
 };
 const PUFFER = new Map();   // name → [AudioBuffer]
 const letzte = new Map();   // name → zuletzt gespielte Variante (nie zweimal hintereinander dieselbe)
