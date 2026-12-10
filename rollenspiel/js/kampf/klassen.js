@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.49';
-import { KLASSEN } from './klassen_daten.js?v=n0.49';
-import * as toene from './toene_datei.js?v=n0.49';
-import { WELLE } from './klingenbild.js?v=n0.49';
+import { BLUT } from './formen.js?v=n0.50';
+import { KLASSEN } from './klassen_daten.js?v=n0.50';
+import * as toene from './toene_datei.js?v=n0.50';
+import { WELLE } from './klingenbild.js?v=n0.50';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -36,6 +36,8 @@ export const HALTEN_KLASSE = {
     },
   },
 };
+// Railgun (Ulti des Schützen): Modus s, Laden bis voll s, Reichweite m, Schaden ungeladen … voll (voll tötet: Hauptmann 190)
+export const RAIL = { modus: 12, laden: 1.4, weite: 60, schaden: [120, 260] };
 export const LINKS = {
   hexer: {
     tippen: { titel: 'Blutnadeln', n: 4, schaden: 3, heil: 0.8, abkling: 0.5 },
@@ -86,7 +88,7 @@ export const ULTI_WIRKUNG = {
   unbeugsam: { titel: 'Unbeugsam', text: '6 s kaum Schaden, heilt 25' },
   wutausbruch: { titel: 'Wutausbruch', text: '8 s Raserei, heilt 20' },
   schattentanz: { titel: 'Schattentanz', text: '6 s jeder Treffer kritisch' },
-  feuerFrei: { titel: 'Feuer frei', text: '8 s ohne Nachladen' },
+  railgun: { titel: 'Railgun', text: '12 s Modus: der nächste Schuss ist ein aufladbarer Strahl durch alle in der Reihe' },
   wiedergeburt: { titel: 'Wiedergeburt', text: 'Volles Leben, 8 s Segen' },
   pakt: { titel: 'Pakt', text: '8 s ohne Abklingzeit, Fähigkeiten kosten Leben' },
   banner: { titel: 'Lebendes Banner', text: 'Banner 10 s: mehr Schaden und Leben, drei Stöße' },
@@ -95,7 +97,7 @@ export const ULTI_FORM = {
   schwert: { titel: 'Klingenwelle', zeichen: 'klinge', clip: 'Schwert_Sprung', treff: 35 / 30 },
   hammer: { titel: 'Erdstoß', zeichen: 'erde', clip: 'Hammer_Hieb3', treff: 25 / 30 },
   pistole: { titel: 'Schnellfeuer', zeichen: 'salve', clip: 'Pistole_Zielen', treff: 0 },
-  muskete: { titel: 'Durchschuss', zeichen: 'durchschuss', clip: 'Muskete_Zielen', treff: 0 },
+  muskete: { titel: 'Strahl', zeichen: 'durchschuss', clip: 'Muskete_Zielen', treff: 0 },
   buch: { titel: 'Siegel', zeichen: 'siegel', clip: 'Zauber_Glutring', treff: 23 / 30 },
 };
 const U = { frost: 0.12, los: 1.15 };   // Ulti der Klassen: Einfrieren ab frost, Entladung bei los (s ab F)
@@ -215,7 +217,6 @@ export class Faehigkeiten {
     for (const k of ['q', 'e', 'r']) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (this.sichtbarAb > 0 && (this.sichtbarAb -= dt) <= 0 && !this.verborgen) w.held.huelle.visible = true;
     for (const b of Object.keys(this.buff)) { const vorher = this.buff[b]; this.buff[b] = Math.max(0, this.buff[b] - dW); if (vorher > 0 && this.buff[b] <= 0) this.buffEnde(b); }
-    if (this.buff.feuerFrei > 0) for (const k of Object.keys(w.laden)) w.laden[k] = 0;
     if (this.naechster && this.naechster.bis < w.weltZeit) this.naechster = null;
     this.dotsBild(dW);
     this.zonenBild(dW);
@@ -759,7 +760,7 @@ export class Faehigkeiten {
     // Unbeugsam zeigt zauberbild.unbeugsam (Rauchband an den Füßen, Glut), kein gemalter Ring
     // Schattentanz zeigt zauberbild.schattentanz (Rauchschnitte um ihn), kein Hauch am Körper
   }
-  buffEnde(b) { if (b === 'verborgen') this.verbergenEnde(); if (b === 'schutzwort') this.huelle = 0; }
+  buffEnde(b) { if (b === 'railgun' && this.railAura) this.railAura.weg = true; if (b === 'verborgen') this.verbergenEnde(); if (b === 'schutzwort') this.huelle = 0; }
 
   // ---------- Linke Maus je Klasse ----------
   linksArt() { const k = this.w.klasse; return this.w.waffe?.name === 'buch' && LINKS[k] ? k : null; }
@@ -780,6 +781,7 @@ export class Faehigkeiten {
   // Schütze mit Muskete: links halten = Ladeschuss. Das Element sammelt sich 1,2 s an der Mündung; voll bleibt es dort, bis
   // losgelassen wird (Wunsch 09.12.: kein Schuss von selbst). Der Schuss kommt beim Loslassen, Schaden nach Ladung (ladeWerte).
   ladeschussArt(w) { return this.w.klasse === 'schuetze' && w.name === 'muskete'; }
+  railgunBereit(w) { return this.buff.railgun > 0 && w.name === 'muskete'; }
   ladeschuss(w) {
     const L = HALTEN_KLASSE.ladeschuss, ww = this.w, n = { id: 'ladeschuss', t: 0, dauer: 99 };
     this.nun = n;
@@ -800,6 +802,38 @@ export class Faehigkeiten {
       if (tonG && l < 1) { try { tonG.gain.setTargetAtTime(0, tonG.context.currentTime, 0.06); } catch (e) { /* schon aus */ } }
       ww.schiessen(w, mu, this.ladeWerte(l));
     };
+  }
+  // Railgun (Ulti des Schützen): halten lädt mit schwerem Bass-Ladeton, loslassen schießt einen Strahl durch die ganze Reihe.
+  // Schaden wächst mit der Ladung, voll tötet jeden Gegner und jede Puppe mit einem Körpertreffer. Danach ist der Modus vorbei.
+  railgun(w) {
+    const ww = this.w, n = { id: 'railgun', t: 0, dauer: 99 };
+    this.nun = n;
+    let mu = ww.anschlag(w);
+    const sammeln = { folgen: () => (mu ? mu.getWorldPosition(V()) : this.hand()), weg: false };
+    this.zb.elementSammeln(sammeln, RAIL.laden, 1.6);
+    const tonG = this.zb.ton('aufladen', { dauer: RAIL.laden + 0.2, gain: 0.9 }, ww.steuerung.fuss); ww.bassKit?.('schwung', 1.2);
+    n.schritt = n2 => {
+      mu = ww.anschlag(w); ww.steuerung.mod.tempo = 0.35;
+      const l = Math.min(1, n2.t / RAIL.laden);
+      if (l >= 1 && !n2.voll) { n2.voll = true; ww.effekte.wucht?.({ wackeln: 4 }); ww.bassKit?.('schlag', 1.2); this.zb.elementSammeln(sammeln, 60, 3.2); }
+      if (this.e?.taste('Maus0')) return;
+      sammeln.weg = true; n2.dauer = 0;
+      if (tonG && l < 1) { try { tonG.gain.setTargetAtTime(0, tonG.context.currentTime, 0.06); } catch (e) { /* schon aus */ } }
+      this.railSchuss(w, mu, l);
+    };
+  }
+  railSchuss(w, mu, l) {
+    const ww = this.w, h = ww.held, a = mu ? mu.getWorldPosition(V()) : this.hand();
+    const fk = this.fadenkreuz(RAIL.weite), r = fk.punkt.clone().sub(a).normalize(), b = a.clone().addScaledVector(r, RAIL.weite);
+    h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
+    ww.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
+    ww.ladeGesamt[w.name] = ww.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
+    this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
+    ww.effekte.strahl(a, b, this.farbe, 0.3 + 0.4 * l, 0.6, false); ww.effekte.strahl(a, b, '#ffffff', 0.1 + 0.08 * l, 0.45, false);
+    ww.effekte.wucht?.({ wackeln: 8 + 8 * l }); ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a });
+    const eben = V(r.x, 0, r.z).normalize(), n = RAIL.schaden[0] + (RAIL.schaden[1] - RAIL.schaden[0]) * l;
+    for (const { t } of this.linie(this.fuss(), eben, RAIL.weite, 0.6)) this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um' });
+    if (this.buff.railgun > 0) { this.buff.railgun = 0; this.buffEnde('railgun'); }
   }
   // Schaden und Wirkung nach Ladung l (0…1); Element-Geschoss, Umwerfen und Wirkung nur voll geladen
   ladeWerte(l) {
@@ -1029,6 +1063,9 @@ export class Faehigkeiten {
         if (t) this.hieb(t, 20, { art: 'schuss', wucht: 0.5, richtung: dir.clone() });
         if (w.held.hat('Pistole_Schuss')) w.held.spiele('Pistole_Schuss', { voll: false, ein: 0.02, aus: 0.1, tempo: 2 });
       });
+    } else if (name === 'muskete' && this.K?.ulti === 'railgun') {
+      // Railgun: F schaltet nur den Modus an (wirkung), geschossen wird mit der linken Maus
+      w.effekte.funken(this.hand(), this.farbe, 12, 3, 0.4);
     } else if (name === 'muskete') {
       const a = this.hand(), fk = this.fadenkreuz(45), r = fk.punkt.clone().sub(a).normalize(), b = a.clone().addScaledVector(r, 45);
       w.effekte.strahl(a, b, this.farbe, 0.6, 0.45, false); w.effekte.strahl(a, b, '#ffffff', 0.15, 0.3, false);
@@ -1051,7 +1088,10 @@ export class Faehigkeiten {
     if (art === 'unbeugsam') { this.buff.unbeugsam = 6; this.heilen(25); this.zb.unbeugsam({ folgen: () => this.fuss() }, 6); }
     else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); this.zb.raserei({ folgen: () => this.fuss() }, 8, { st: 1.3, stoss: false, ton: false }); }
     else if (art === 'schattentanz') { this.buff.schatten = 6; this.zb.schattentanz({ folgen: () => this.fuss() }, 6); }
-    else if (art === 'feuerFrei') { this.buff.feuerFrei = 8; }
+    else if (art === 'railgun') {   // Rückmeldung 09.12.: Modus mit kleiner Aura, der nächste Schuss ist die Railgun (klassen.js railgun)
+      this.buff.railgun = RAIL.modus; w.laden.muskete = 0; if (w.angriff?.art === 'laden') w.angriff = null;
+      this.railAura = { folgen: () => this.brust(), weg: false }; this.zb.elementAura(this.railAura, RAIL.modus, 0.7, { n: 2 });
+    }
     else if (art === 'wiedergeburt') { this.heilen(999); this.buff.segen = 8; w.effekte.ring(this.fuss(), GOLD, 4, 0.8); w.effekte.funken(this.brust(), GOLD, 30, 4, 1); }
     else if (art === 'pakt') { this.buff.pakt = 8; this.cd.q = this.cd.e = this.cd.r = 0; }
     else if (art === 'banner') {

@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.49';
-import * as klang from '../../../js/klang.js?v=n0.49';
-import { Zeitvertrag } from './zeit.js?v=n0.49';
-import * as toene from './toene_datei.js?v=n0.49';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.49';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.49';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.49';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.49';
+import { R, festerQuader } from '../physik.js?v=n0.50';
+import * as klang from '../../../js/klang.js?v=n0.50';
+import { Zeitvertrag } from './zeit.js?v=n0.50';
+import * as toene from './toene_datei.js?v=n0.50';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.50';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.50';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.50';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.50';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -707,8 +707,7 @@ export class Waffen {
     // Laufender Schuss oder Nachladen
     if (an) {
       an.t += dt;
-      if (an.art === 'schuss' && an.t >= an.ende && this.fk.buff.feuerFrei > 0) { this.angriff = an = null; this.laden[w.name] = 0; }
-      else if (an.art === 'schuss' && an.t >= an.ende) {
+      if (an.art === 'schuss' && an.t >= an.ende) {
         const dauer = h.spiele(w.nachladen, { voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
         an = this.angriff = { art: 'laden', t: 0, ende: dauer };   // kein Hahn-Ton am Ende mehr (Rückmeldung 09.12.)
       } else if (an.art === 'laden') {
@@ -729,6 +728,9 @@ export class Waffen {
     // Aus der Hüfte bleibt der Schuss sofort beim Drücken. Im Nachladen gedrückt und gehalten: lädt auf, sobald die Waffe
     // bereit ist, auch aus der Hüfte (Rückmeldung 09.12.: schoss dann sofort normal); vorher losgelassen = gemerkter Schuss.
     const ladeArt = this.fk.ladeschussArt?.(w);
+    // Railgun-Modus (Ulti): gedrückt hält die Railgun, aus der Hüfte wie im Zielen
+    if (bereit && links && this.druck != null && this.fk.railgunBereit?.(w)) {   // auch wenn schon in der Ulti-Bewegung gedrückt
+      this.druck = null; this.ladeVor = this.ladeTipp = false; this.fk.railgun(w); return; }
     if (ladeArt && !bereit && gedrueckt) { this.ladeVor = true; gedrueckt = false; }
     if (this.ladeVor && !links) { this.ladeVor = false; if (bereit) gedrueckt = true; else this.schussPuffer = 0.5; }
     if (ladeArt && bereit) {
