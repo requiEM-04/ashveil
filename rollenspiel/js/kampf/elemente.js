@@ -61,7 +61,7 @@ export const ELEMENTE = {
     fleck: '#5a1ec4', fleckRing: '#7a2cff',
     fleckHeiss: [0.55, 0.3, 1.0], fleckWeiss: [0.85, 0.78, 1.0],
     fleckRuss: [0.008, 0.007, 0.012], fleckRand: [0.05, 0.04, 0.065], fleckAsche: [0.24, 0.23, 0.27],
-    schweif: '#5a20c0', bildrand: '#14042e',
+    schweif: '#5a20c0', schweifGrund: [0.008, 0.003, 0.022], bildrand: '#14042e',
     blitzKern: [2.2, 0.8, 5.6], blitzHuelle: '#07010f', blitzMitte: '#9a6cff', blitzHuelleDeck: 1.25, blitzHuelleWeich: 2.6,   // schwarze Hülle kräftig und breiter (Rückmeldung 10.12.)
     koerperGlut: [0.55, 0.25, 1.0], verkohlen: 0.35,
     einfrieren: {
@@ -106,7 +106,7 @@ export const ELEMENTE = {
     fleck: '#5a7e10', fleckRing: '#7aa810',                            // Giftlache am Boden
     fleckHeiss: [0.45, 0.75, 0.05], fleckWeiss: [0.8, 1.0, 0.35],
     fleckRuss: [0.01, 0.013, 0.004], fleckRand: [0.035, 0.045, 0.012], fleckAsche: [0.16, 0.2, 0.05],
-    schweif: '#5a8010', bildrand: '#0e1804',
+    schweif: '#5a8010', schweifGrund: [0.008, 0.016, 0.003], bildrand: '#0e1804',
     blitzKern: [1.6, 2.4, 0.3], blitzHuelle: '#0e1404', blitzMitte: '#c8f060',
     koerperGlut: [0.45, 0.8, 0.05], verkohlen: 0.5,                     // Vergiftete dunkeln nach (faulen), keine Kruste
     stapel: { voll: [1.45, 2.35, 0.22], leer: [0.05, 0.06, 0.04] },      // Stapel-Striche über dem Kopf
@@ -216,7 +216,7 @@ export const ELEMENTE = {
     fleck: '#2a1d12', fleckRing: '#3a2a1a',                         // aufgewühlte Erde
     fleckHeiss: [0.02, 0.015, 0.01], fleckWeiss: [0.06, 0.045, 0.03],
     fleckRuss: [0.02, 0.014, 0.009], fleckRand: [0.05, 0.035, 0.022], fleckAsche: [0.16, 0.13, 0.1],
-    schweif: '#5a4632', bildrand: '#0c0805',
+    schweif: '#7a5a3a', schweifGrund: [0.009, 0.006, 0.004], schweifDeck: 1, bildrand: '#0c0805',   // Erde: dunkel und deckend, liest sich auch am Tag
     blitzKern: [0.9, 0.75, 0.55], blitzHuelle: '#0c0805', blitzMitte: '#d8c4a0',
     koerperGlut: [0.1, 0.075, 0.05], verkohlen: 0.42,               // Erschütterte: Erde haftet, Körper dunkler, Krumen rieseln
     einfrieren: {

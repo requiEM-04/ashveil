@@ -455,7 +455,7 @@ export class Schweif {
     const al = attribute('alter', 'float'), kr = attribute('kraft', 'float');
     // dichte: Rauschmaß längs (x) und quer (y) für lange Bänder (große Sicheln), glut: heiße Kante in glutFarbe,
     // enden: weicher Anfang und weiches Ende entlang des Bandes (Anteil der Länge); 0/0/0 = normaler Schweif wie bisher
-    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0), grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)) };   // grund: Rauch-Grundfarbe (E.schweifGrund)
+    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0), glatt: uniform(0), grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)) };   // grund: Rauch-Grundfarbe (E.schweifGrund)
     if (art === 'glut') {
       m.colorNode = Fn(() => {
         const v = uv().y, u = al;
@@ -488,13 +488,16 @@ export class Schweif {
         const lx = uv().x.mul(U.dichte.x), ly = v.mul(U.dichte.y);
         const n = texture3D(TEX, vec3(lx.mul(5.0).add(U.zeit.mul(0.4)), ly.mul(2.6), u.mul(0.9).add(U.zeit.mul(0.15)))).g;
         const n2 = texture3D(TEX, vec3(ly.mul(4.2).add(U.zeit.mul(0.2)), lx.mul(3.1), u.mul(1.6))).r;
-        const w = n.mul(0.65).add(n2.mul(0.5));
+        // glatt (Nahkampf Runde 2): 1 = sauberer Klingen-Schwung ohne Rauchfasern (fast fester Wert, frisst sich gleichmäßig von innen auf)
+        const w = mix(n.mul(0.65).add(n2.mul(0.5)), float(0.8).add(n.sub(0.5).mul(0.12)), U.glatt);
         const schwelle = u.mul(0.75).add(0.38).sub(v.mul(0.3));
         const k = smoothstep(schwelle, schwelle.add(0.07), w).mul(smoothstep(0.0, 0.35, v)).mul(float(1).sub(smoothstep(0.88, 1.0, v).mul(0.7))).mul(float(1).sub(smoothstep(0.9, 1.0, u)));
         const kante = smoothstep(schwelle, schwelle.add(0.03), w).mul(float(1).sub(smoothstep(schwelle.add(0.03), schwelle.add(0.09), w)));
-        const c = mix(vec3(U.grund), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v)));
+        // glatt: helle Schneide am äußeren Rand (jung am hellsten), Körper etwas durchsichtiger: liest sich als Klingen-Schwung, nicht als Rauch
+        const rand = smoothstep(0.8, 0.97, v).mul(float(1).sub(smoothstep(0.0, 0.7, u))).mul(U.glatt);
+        const c = mix(mix(vec3(U.grund), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v))), vec3(U.farbe).mul(2.2), rand.mul(0.85));
         const weich = select(U.enden.greaterThan(0.0), smoothstep(0.0, U.enden, uv().x).mul(smoothstep(0.0, U.enden, float(1).sub(uv().x))), float(1));
-        const a = k.mul(0.92).mul(U.deck).mul(weich).mul(kr);
+        const a = max(k.mul(mix(0.92, 0.7, U.glatt)), rand.mul(k.add(0.3)).min(1)).mul(U.deck).mul(weich).mul(kr);
         // heiße Kante (nur große Sicheln): die Fresskante glüht jung etwas heißer in glutFarbe, leuchtet ohne zu decken
         const gl = vec3(U.glutFarbe).mul(U.glut.mul(0.3)).mul(kante).mul(pow(float(1).sub(u), 2.0)).mul(smoothstep(0.3, 0.8, v)).mul(U.deck);
         return vec4(c.mul(a).add(gl.mul(weich).mul(kr)), a);

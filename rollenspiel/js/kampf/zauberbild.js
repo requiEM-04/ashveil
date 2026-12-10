@@ -173,7 +173,7 @@ export class Zauberbild {
     VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen ?? 0.5; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0;
     FLECK_LAUB.value = E.art === 'feuer' ? 1 : 0;
     this.figuren.U.farbe.value.set(E.licht); this.figuren.U.kern.value.setRGB(...E.blitzKern);
-    this.schweifR.U.farbe.value.set(E.schweif); this.schweifR.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); this.schweifR.U.deck.value = E.blut ? 0 : 0.7;   // Blut: dunkles Blut statt schwarzer Rauch
+    this.schweifR.U.farbe.value.set(E.schweif); this.schweifR.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); this.schweifR.U.deck.value = E.art === 'wasser' ? 0 : E.schweifDeck ?? 0.7; this.schweifR.U.glatt.value = E.schweifGlatt ?? 1;   // Wasser und Blut: flüssiges Band; sonst glatter Schwung   // Blut: dunkles Blut statt schwarzer Rauch
     if (this.puls?.farbe) this.puls.farbe.value.set(E.bildrand);
     this.nachbild?.akzent?.(E.einfrieren.akzent, E.einfrieren.weite);
     this._wasserElement?.(E);
@@ -397,7 +397,8 @@ export class Zauberbild {
         // Lage auch nach dem Ausgehen weiterreichen: der Schweif läuft dann kurz aus (Nachlauf, blendet aus)
         const da = this.w && this.s && dt > 0;
         S.probe(zb.uhr, da ? this.w : null, da ? this.s : null, this.an && da);
-        if (STIL.E.blut) zb._blutKlinge(this.w, this.s, this.an && da, dt);   // Blut: flüssiges Band statt Rauch (blutbild.js)
+        if (STIL.E.art === 'wasser') zb._blutKlinge(this.w, this.s, this.an && da, dt);   // Wasser und Blut: flüssiges Band (blutbild.js)
+        else zb._klingeZugabe?.(this.w, this.s, this.an && da, dt);   // je Element Glut, Bögen, Gas oder Krumen an der Klinge (klingenbild.js)
         // (keine Glut beim normalen Hieb: Rückmeldung 09.12., der Schweif bleibt wie vorher)
         this.w = this.s = null;
       },

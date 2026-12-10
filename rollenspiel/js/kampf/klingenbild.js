@@ -48,7 +48,7 @@ export const KLINGENBILD = {
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
     this._klingenElement(E);
   },
-  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); S.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); } },
+  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); S.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); S.U.glatt.value = E.schweifGlatt ?? 1; } },
   _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
 
   // Band aus dem Pool (freies zuerst, sonst das älteste). Wer es verliert, schreibt nicht mehr hinein (nr).
@@ -59,7 +59,7 @@ export const KLINGENBILD = {
     S.U.glut.value = glut * glutAnteil(this.element); S.U.dichte.value.set(dichte[0], dichte[1]); S.U.deck.value = deck; S.U.enden.value = enden;
     const mein = () => S.nr === nr;
     // Blut: flüssiger Bogen (blutbild._blutSichel) statt Rauch; die Sichel rechnet weiter ihre Proben, zeigt sich aber nicht
-    const blut = this.element.blut && this._blutSichel ? this._blutSichel(leben) : null;
+    const blut = this.element.art === 'wasser' && this._blutSichel ? this._blutSichel(leben) : null;   // Wasser und Blut
     if (blut) S.U.deck.value = 0;
     return {
       S, mein,
@@ -547,6 +547,24 @@ export const KLINGENBILD = {
   // ---------- Schattentanz (Ulti-Wirkung des Schurken) ----------
   // folgen: Fuß des Helden, dauer s. Kurze Klingenschnitte aus Rauch zucken um ihn (Bogen ~100°, schräg, Hüfte bis Schulter),
   // Rauch löst sich von Körper und Füßen, wenig Glut. Kein Leuchten am Körper. Welt-Zeit.
+  // Nahkampf-Schweife Runde 2: der Schweif ist glatt (ohne Rauchfasern), dazu je Element eine kleine Zugabe an der Klinge, Rate nach
+  // Klingen-Tempo: Feuer Glutfunken, Blitz kurze Bögen, Gift Gasfetzen, Erde Krumen. Wasser und Blut: blutbild._blutKlinge
+  _klingeZugabe(w, s, an, dt) {
+    const K = this._zug ??= { q: null };
+    if (!an || !w || !s || dt <= 0 || this.gefroren) { K.q = null; return; }
+    const E = this.element, q = w.clone().lerp(s, 0.9), vor = K.q; K.q = q.clone();
+    if (!vor) return;
+    const v = q.clone().sub(vor).divideScalar(dt), sp = v.length();
+    if (sp < 3) return;
+    for (let i = this.anzahl(K, 'n', Math.min(80, sp * (E.art === 'erde' ? 7 : 4)), dt); i > 0; i--) {
+      const p = q.clone().lerp(vor, zuf());
+      if (E.art === 'blitz') { if (zuf() < 0.12) this._bogen(p, p.clone().add(v3(zw(-0.3, 0.3), zw(-0.2, 0.3), zw(-0.3, 0.3))), { leben: 0.08, breite: 0.1 }); }
+      else if (E.art === 'gift') { if (zuf() < 0.4) this._gas(p, { v: v.clone().multiplyScalar(0.1), leben: zw(0.4, 0.7), groesse: [0.04, 0.16], deck: 0.45, glut: 0.6, luft: 2, ein: 0.03 }); }
+      else if (E.art === 'erde') this.erd?.krumen?.setzen({ p, v: v.clone().multiplyScalar(zw(0.1, 0.3)).add(v3(0, zw(0, 0.6), 0)), leben: zw(0.4, 0.8), farbe: E.funken, breite: zw(0.012, 0.02), schwer: 1.4, luft: 0.6, streck: 0.02 });
+      else this.funken.setzen({ p, v: v.clone().multiplyScalar(zw(0.15, 0.35)).add(v3(zw(-0.3, 0.3), zw(0, 0.8), zw(-0.3, 0.3))), leben: zw(0.25, 0.45), farbe: zuf() < 0.5 ? E.glut : E.funken, breite: 0.012, schwer: 0.4, luft: 1.4 });
+    }
+  },
+
   // Schurke R Verbergen (Rückmeldung 10.12.): der Held zerfließt in Schatten. Rauch sinkt vom Körper zum Boden und läuft aus,
   // flacher Ring an den Füßen, Schattenlache, wenige Funken fallen. Farben aus dem Element-Blatt. p: Fuß
   verschwinden(p) {
