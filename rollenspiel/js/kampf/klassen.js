@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.80';
-import { KLASSEN } from './klassen_daten.js?v=n0.80';
-import * as toene from './toene_datei.js?v=n0.80';
-import { WELLE } from './klingenbild.js?v=n0.80';
+import { BLUT } from './formen.js?v=n0.81';
+import { KLASSEN } from './klassen_daten.js?v=n0.81';
+import * as toene from './toene_datei.js?v=n0.81';
+import { WELLE } from './klingenbild.js?v=n0.81';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -19,21 +19,21 @@ const GOLD = '#e2b85a';
 // Anführer: nach dem dritten Hieb ein Befehl (Puls durch den Körper, 2 s × 1,1 Schaden).
 export const HALTEN_KLASSE = {
   // Ausfall (Schurke, Schwert gehalten): geduckt laden (1 s bis voll), loslassen = Stich nach vorn, Weite und Schaden nach Ladung l
-  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 3.5 + 2.5 * l, dauer: 0.18, schaden: l => Math.round(16 + 16 * l), wucht: 1.0, nachstich: l => 1.5 + 1.5 * l },
+  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 3.5 + 2.5 * l, dauer: 0.18, schaden: l => Math.round(20 + 22 * l), wucht: 1.0, nachstich: l => 1.5 + 1.5 * l },
   // Wuchtschlag (Berserker, Hammer gehalten): lädt wie beim Krieger, Länge und Schaden nach Ladung l (0…1)
-  wucht: { titel: 'Wuchtschlag', weite: l => 3.5 + 3 * l, schaden: l => Math.round(14 + 8 * l), wucht: l => 1.1 + 0.2 * l },
+  wucht: { titel: 'Wuchtschlag', weite: l => 3.5 + 3 * l, schaden: l => Math.round(22 + 22 * l), wucht: l => 1.1 + 0.2 * l },
   befehl: { dauer: 2, mal: 1.1 },
-  // Ladeschuss (Schütze, Muskete, Wunsch 09.12.): Schaden wächst mit der Ladung von normal (Körper 49, Kopf 90) bis voll.
-  // Voll: Kopf 160 (wirft auch 100 Leben + 50 Schild in einem Treffer um), Körper je Element unter 150, dazu die eigene Wirkung.
+  // Ladeschuss (Schütze, Muskete, Wunsch 09.12.): Schaden wächst mit der Ladung von normal (Körper 55, Kopf 96) bis voll.
+  // Balance 11.12.: kein Treffer außer der Ulti wirft 100 Leben + 50 Schild auf einmal um; voll höchstens Kopf 120, Körper 85.
   ladeschuss: {
-    titel: 'Ladeschuss', laden: 1.2, koerper: [49, 105], kopf: [90, 160],
+    titel: 'Ladeschuss', laden: 1.2, koerper: [55, 85], kopf: [96, 120],
     element: {   // kopf: voller Kopftreffer je Element (Rückmeldung 09.12.: Gift-Kopf 160 plus Stapel war zu viel)
-      feuer: { koerper: 100, kopf: 155, brand: 3 },   // brennt 3 s nach (Brand-Ticks aus dem Element-Blatt, etwa 12)
-      blitz: { koerper: 95, kopf: 150, ladung: 2 },   // zwei Ladungen: mit einer dritten Überladung (Betäubung, springt weiter)
-      gift: { koerper: 82, kopf: 135, stapel: 2 },    // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
-      wasser: { koerper: 95, kopf: 150, schub: 3 },   // durchnässt (langsamer) und 3 m zurückgestoßen
-      erde: { koerper: 95, kopf: 150 },               // erschüttert (+25 % Schaden für 6 s)
-      blut: { koerper: 95, kopf: 150, blut: 3 },      // drei Blutungs-Stapel (der Treffer selbst und zwei dazu)
+      feuer: { koerper: 85, kopf: 120, brand: 3 },   // brennt 3 s nach (Brand-Ticks aus dem Element-Blatt, etwa 12)
+      blitz: { koerper: 80, kopf: 115, ladung: 2 },   // zwei Ladungen: mit einer dritten Überladung (Betäubung, springt weiter)
+      gift: { koerper: 72, kopf: 105, stapel: 2 },    // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
+      wasser: { koerper: 80, kopf: 115, schub: 3 },   // durchnässt (langsamer) und 3 m zurückgestoßen
+      erde: { koerper: 80, kopf: 115 },               // erschüttert (+25 % Schaden für 6 s)
+      blut: { koerper: 80, kopf: 115, blut: 3 },      // drei Blutungs-Stapel (der Treffer selbst und zwei dazu)
     },
   },
 };
@@ -61,7 +61,7 @@ export const LINKS = {
 const HINWEIS_NAH = {
   schurke: { schwert: 'Säbel: schneller laufen und schlagen, Ulti lädt schneller · Linke Maus: drei Hiebe als Kombo, die letzten zwei mit Vorstoß · halten: geduckt laden · loslassen: Ausfall, Stich bis 4 m nach vorn' },
   berserker: { hammer: 'Linke Maus: Hiebe im Wechsel · halten: Axt hoch, lädt auf · loslassen: Wuchtschlag, Linie bis 6,5 m nach vorn' },
-  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 135 bis 155 je Element' },
+  schuetze: { muskete: 'Linke Maus: Schuss, dann lädt er lange nach · im Zielen links halten: Ladeschuss, voll nach 1,2 s, loslassen schießt · voller Kopftreffer: 105 bis 120 je Element' },
 };
 
 // KLASSEN (reine Daten) liegen in klassen_daten.js, damit auch das Hauptmenü sie ohne Grafik-Module lesen kann
@@ -69,29 +69,29 @@ export { KLASSEN };
 
 // Fähigkeiten: titel, zeichen (Bild im HUD, anzeige.js), abkling (s), Zahlen
 export const FAEHIG = {
-  sturmschritt: { titel: 'Sturmschritt', zeichen: 'dash', abkling: 12, weite: 7, dauer: 0.24, schaden: 8, wucht: 0.9, text: 'Stürmt 7 m vor, trifft alles auf dem Weg' },
+  sturmschritt: { titel: 'Sturmschritt', zeichen: 'dash', abkling: 12, weite: 7, dauer: 0.24, schaden: 10, wucht: 0.9, text: 'Stürmt 7 m vor, trifft alles auf dem Weg' },
   schildwall: { titel: 'Schildwall', zeichen: 'schild', abkling: 20, dauer: 4, text: '4 s halber Schaden, etwas langsamer' },
   herausfordern: { titel: 'Herausfordern', zeichen: 'ruf', abkling: 24, r: 8, betaeubung: 0.8, dauer: 6, mal: 1.25, text: 'Gegner im Umkreis stocken und nehmen 6 s mehr Schaden' },
-  ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 13, weite: 10, dauer: 0.3, schaden: 11, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
+  ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 13, weite: 10, dauer: 0.3, schaden: 14, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
   // Krieger (Rückmeldung 09.12.: statt Schildwall und Herausfordern)
-  konter: { titel: 'Konter', zeichen: 'konter', abkling: 10, fenster: 0.7, schaden: 32, betaeubung: 1.0, wucht: 1.3, text: 'Parade 0,7 s: wer dich trifft, kriegt sofort einen harten Gegenhieb' },
-  sprungschlag: { titel: 'Sprungschlag', zeichen: 'sprungschlag', abkling: 16, weite: 8, r: 3.2, schaden: 30, betaeubung: 0.8, text: 'Sprung bis 8 m zum Fadenkreuz, der Aufschlag wirft Gegner um' },
-  durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 14, r: 3, schaden: 24, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
+  konter: { titel: 'Konter', zeichen: 'konter', abkling: 10, fenster: 0.7, schaden: 40, betaeubung: 1.0, wucht: 1.3, text: 'Parade 0,7 s: wer dich trifft, kriegt sofort einen harten Gegenhieb' },
+  sprungschlag: { titel: 'Sprungschlag', zeichen: 'sprungschlag', abkling: 16, weite: 8, r: 3.2, schaden: 38, betaeubung: 0.8, text: 'Sprung bis 8 m zum Fadenkreuz, der Aufschlag wirft Gegner um' },
+  durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 14, r: 3, schaden: 30, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
   raserei: { titel: 'Raserei', zeichen: 'wut', abkling: 26, dauer: 6, text: '6 s schnellere Hiebe, mehr Schaden, Treffer heilen' },
-  schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 9, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
-  tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 11, schaden: 11, blutung: 4, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
+  schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 12, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
+  tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 11, schaden: 14, blutung: 4, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
   verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 16, dauer: 3, lauf: 1.3, text: '3 s unsichtbar und schneller, erster Treffer doppelt' },
-  gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 16, weite: 22, schaden: 30, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
-  streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 12, weite: 9, winkel: 0.74, schaden: 15, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
-  festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 20, schaden: 12, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
+  gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 16, weite: 22, schaden: 36, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
+  streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 12, weite: 9, winkel: 0.74, schaden: 20, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
+  festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 20, schaden: 15, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
   wundnaht: { titel: 'Wundnaht', zeichen: 'heil', abkling: 14, heil: 30, text: 'Heilt 30 Leben' },
   segen: { titel: 'Segen', zeichen: 'segen', abkling: 26, dauer: 5, r: 3.2, heil: 3, text: 'Kreis 3,2 m für 5 s: darin schneller, stärker, heilt' },
   schutzwort: { titel: 'Schutzwort', zeichen: 'huelle', abkling: 22, dauer: 6, huelle: 45, text: 'Hülle fängt 45 Schaden ab' },
   strahl: { titel: 'Strahl', zeichen: 'strahl', abkling: 15, weite: 18, schaden: 6, dauer: 2, text: 'Strahl 2 s zum Fadenkreuz, schwenkt mit' },
   blutschuld: { titel: 'Blutschuld', zeichen: 'blut', abkling: 12, weite: 14, schaden: 4, ticks: 6, dauer: 2, heil: 0.6, text: 'Saugt das Ziel 2 s aus, heilt dich' },
   fluch: { titel: 'Fluch', zeichen: 'fluch', abkling: 16, dauer: 6, mal: 1.3, blutung: 5, text: 'Ziel nimmt 6 s mehr Schaden, siecht und ist halb so schnell' },
-  entfesselt: { titel: 'Entfesselter Schlag', zeichen: 'spitzen', abkling: 5, kosten: 15, weite: 10.5, schaden: 20, text: 'Kostet 15 Leben statt Abklingzeit: Linie 10 m, wirft um' },
-  sammeln: { titel: 'Sammeln', zeichen: 'sammeln', abkling: 15, r: 6, schaden: 10, heil: 12, text: 'Druckwelle 6 m um dich, heilt 12' },
+  entfesselt: { titel: 'Entfesselter Schlag', zeichen: 'spitzen', abkling: 5, kosten: 15, weite: 10.5, schaden: 25, text: 'Kostet 15 Leben statt Abklingzeit: Linie 10 m, wirft um' },
+  sammeln: { titel: 'Sammeln', zeichen: 'sammeln', abkling: 15, r: 6, schaden: 13, heil: 12, text: 'Druckwelle 6 m um dich, heilt 12' },
   nochEinmal: { titel: 'Noch einmal!', zeichen: 'zurueck', abkling: 28, text: 'Q und R sofort wieder bereit' },
   feuerleitung: { titel: 'Feuerleitung', zeichen: 'zone', abkling: 22, r: 5, dauer: 6, mal: 1.35, text: 'Zone am Fadenkreuz: Gegner darin nehmen mehr Schaden' },
 };
@@ -823,11 +823,11 @@ export class Faehigkeiten {
     const K = (clip, ende, tempo, bild, schaden, mehr = {}) => ({ clip, ende, tempo, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht, ziele: mehr.ziele ?? 2 }], reichweite: mehr.reichweite ?? 2.7, bogen: mehr.bogen ?? 1.25 });
     const hat = n => this.w.held.hat(n + '_K1') && this.w.held.hat(n + '_K2') && this.w.held.hat(n + '_K3');
     if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
-      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 11)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 12, { reichweite: 2.9, bogen: 1.3 })], [K('Schurke_K3', null, 1.55, 13, 19, { wucht: 0.9, reichweite: 3.0, bogen: 1.6, ziele: 6 })]];
+      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 14)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 15, { reichweite: 2.9, bogen: 1.3 })], [K('Schurke_K3', null, 1.55, 13, 24, { wucht: 0.9, reichweite: 3.0, bogen: 1.6, ziele: 6 })]];
     else if (k === 'krieger' && w.name === 'schwert' && hat('Krieger'))
-      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 16, { reichweite: 2.8, bogen: 1.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 18, { reichweite: 2.8, bogen: 1.4 })], [K('Krieger_K3', null, 1.15, 13, 26, { wucht: 0.9, reichweite: 3.0, bogen: 1.7, ziele: 6 })]];
+      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 20, { reichweite: 2.8, bogen: 1.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 23, { reichweite: 2.8, bogen: 1.4 })], [K('Krieger_K3', null, 1.15, 13, 33, { wucht: 0.9, reichweite: 3.0, bogen: 1.7, ziele: 6 })]];
     else if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
-    if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
+    if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.3);
     return (this._hiebe[schluessel] = liste);
   }
   // Schütze mit Muskete: links halten = Ladeschuss. Das Element sammelt sich 1,2 s an der Mündung; voll bleibt es dort, bis

@@ -7,10 +7,10 @@
 // er auf: Druckwelle und Funken am Tor, die Feuerschalen zünden der Reihe nach. Zurück durch das Riss-Tor der Arena.
 // Gilt nur, solange die Krypta nicht gedreht ist (KRYPTA.dreh = 0): der Riss liegt nach −x, das Tor schaut nach −x.
 import * as T from 'drei';
-import { festerQuader, festesNetz, festeSaeule } from './physik.js?v=n0.80';
-import { schachMaterial } from './grafik.js?v=n0.80';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.80';
-import * as toene from './kampf/toene_datei.js?v=n0.80';
+import { festerQuader, festesNetz, festeSaeule } from './physik.js?v=n0.81';
+import { schachMaterial } from './grafik.js?v=n0.81';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.81';
+import * as toene from './kampf/toene_datei.js?v=n0.81';
 
 export const ARENA = { x: 0, y: 0, z: -1100 };
 const R_BODEN = 34;                          // Kampffläche
@@ -112,14 +112,45 @@ export class Arena {
       const ab = Math.abs(Math.atan2(Math.sin(w), Math.cos(w)));
       this.feuer.push({ K, warte: 0.25 + ab / Math.PI * 0.75, an: false, p: V(M.x + x, M.y + oben + 2.2, M.z + z) });
     }
-    // Plätze der Strohmänner: Ringe um die Mitte, Blick zur Mitte, nicht direkt vor dem Tor
+    // Plätze der Strohmänner: Ringe in der Osthälfte (vom Tor aus vorn), Blick zur Mitte, nicht direkt vor dem Tor
     this.plaetze = [];
-    for (const [r, n, ab] of [[9, 4, 0.4], [15, 5, 0.1], [21, 6, 0.3], [27, 6, 0.0]]) {
+    for (const [r, ab] of [[8, 0.3], [14, 0], [20, 0.5], [26, 0.2]]) {
+      const n = Math.round(Math.PI * 2 * r / 6);
       for (let i = 0; i < n; i++) {
         const w = (i + ab) / n * Math.PI * 2, x = Math.cos(w) * r, z = Math.sin(w) * r;
-        if (x > 20 && Math.abs(z) < 7) continue;
+        if (x < -2 || (x > 20 && Math.abs(z) < 7)) continue;
         this.plaetze.push({ x: M.x + x, y: M.y, z: M.z + z, blick: Math.atan2(-x, -z) });
       }
+    }
+    this.schiessbahnBauen();
+  }
+
+  // Schießbahn in der Westhälfte wie auf dem alten Testgelände: Schusslinie, stehende Puppen in 10, 25 und 40 m, fahrende auf
+  // Führungslinien quer zur Schussrichtung in 15, 30 und 45 m (2, 3, 4 m/s). Geschossen wird nach −z. start.js setzt die Puppen
+  // (puppenPlaetze: x, z, Blick, Bahn wie testgelaende.js, alles in Weltlage).
+  schiessbahnBauen() {
+    const g = this.gruppe, M = this.mitte, rot = new T.MeshBasicMaterial({ color: '#9e1c26' });
+    const liegt = (geo, x, z) => { const m = new T.Mesh(geo, rot); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z); g.add(m); return m; };
+    const schild = (text, x, z) => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const k = c.getContext('2d'); k.fillStyle = '#2b2d2c'; k.font = '600 64px Figtree, system-ui, sans-serif';
+      k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, 256, 68);
+      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+      const m = new T.Mesh(new T.PlaneGeometry(2, 0.5), new T.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+      m.rotation.set(-Math.PI / 2, 0, 0); m.position.set(x, 0.016, z); g.add(m);
+    };
+    const LZ = 24, LX = -14;
+    liegt(new T.PlaneGeometry(10, 0.12), LX, LZ); schild('Schusslinie', LX, LZ + 0.8);
+    this.puppenPlaetze = [];
+    for (const [x, d] of [[-15.5, 10], [-12.5, 25], [-14.5, 40]]) {
+      this.puppenPlaetze.push([M.x + x, M.z + LZ - d, 0]); schild(`${d} m`, x, LZ - d + 1.6);
+    }
+    for (const [d, tempo, start] of [[15, 2, 0.2], [30, 3, 0.55], [45, 4, 0.85]]) {
+      const z = LZ - d, von = -22, bis = -6;
+      liegt(new T.PlaneGeometry(bis - von + 1, 0.08), (von + bis) / 2, z);
+      for (const x of [von - 0.5, bis + 0.5]) liegt(new T.PlaneGeometry(0.08, 0.7), x, z);
+      this.puppenPlaetze.push([M.x + von + (bis - von) * start, M.z + z, 0, { von: M.x + von, bis: M.x + bis, tempo, start }]);
+      schild(`${d} m · fährt`, bis + 2.6, z + 0.6);
     }
   }
 
@@ -154,7 +185,13 @@ export class Arena {
     if (this.sperre > 0) return null;
     if (this._drin) {
       const x = fuss.x - this.mitte.x, z = fuss.z - this.mitte.z, y = fuss.y - this.mitte.y;
-      if (x > TOR.x + TOR.rein && Math.abs(z) < TOR.halb && y < 1.5) return this.uebertritt(this.versatz.clone().negate(), false);
+      if (x > TOR.x + TOR.rein && Math.abs(z) < TOR.halb && y < 1.5) {
+        // Zurück in die enge, niedrige Kammer: quer und in der Höhe auf die Kammer klemmen (das Tor ist breiter und man kann
+        // im Sprung hindurch); sonst stünde die Kapsel in Wand oder Decke und fiele durch den Boden
+        const lx = RISS.x + Math.min(0.6, x - TOR.x), lz = -8.05 + Math.max(-0.3, Math.min(0.3, z * 0.25));
+        const ziel = this.krypta.gruppe.localToWorld(V(lx, RISS.boden, lz));
+        return this.uebertritt(ziel.sub(fuss), false);
+      }
       return null;
     }
     const q = this._q.copy(fuss).applyMatrix4(this.krypta._inv);
