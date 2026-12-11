@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.79';
-import { freieStrecke } from './physik.js?v=n0.79';
-import { RUHE } from './ruhe.js?v=n0.79';
+import { W } from './werte.js?v=n0.80';
+import { freieStrecke } from './physik.js?v=n0.80';
+import { RUHE } from './ruhe.js?v=n0.80';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -67,6 +67,8 @@ export class Verfolger {
   vorne(z) { return z.set(-Math.sin(this.gier), 0, -Math.cos(this.gier)); }
 
   // Stoß von außen: sicht = Grad mehr Sichtfeld (klingt ab), delle = m, so weit sackt die Kamera kurz ab (federt zurück)
+  // Übertritt (arena.js): Kamera wandert mit dem Helden mit, ohne Nachziehen
+  versetzen(d) { this.dreh.add(d); this.k.position.add(d); if (this._augeDa) this._auge.add(d); }
   stoss({ sicht = 0, delle = 0 } = {}) {
     this.stossSicht = Math.max(this.stossSicht || 0, sicht);
     if (delle > 0) { this.delleA = Math.max(delle, this.delleT < 0.43 ? -(this.delle || 0) : 0); this.delleT = 0; }
