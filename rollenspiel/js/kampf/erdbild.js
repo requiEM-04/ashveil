@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.74';
-import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.74';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.74';
-import { UMGEBUNG } from './feuer.js?v=n0.74';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.75';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.75';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.75';
+import { UMGEBUNG } from './feuer.js?v=n0.75';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -302,7 +302,7 @@ export const ERDBILD = {
       return;
     }
     const m = amBoden ? b : p.clone();
-    this._aufschlag(m, 1.6);   // kein Licht: Erde leuchtet nicht (ein Punktlicht malt Puppen und Boden gelb an)
+    this._aufschlag(m, 1.6 * Math.min(1.7, Math.max(0.9, radius / 2.5)));   // Größe nach Radius (11.12.); kein Licht: Erde leuchtet nicht (ein Punktlicht malt Puppen und Boden gelb an)
     this.nachbild?.stoss(0.3); this.wackeln(8, m);
     if (!this.datei('erde_explosion', { p: m }) && !this.datei('erde_einschlag', { p: m })) { this.ton('fels', { gross: 1, gain: 0.6 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
     if (amBoden) this._felsRollen(m.clone().setY(m.y + 0.3), r, E.zauber?.lang?.rollen ?? 5, 0.3);

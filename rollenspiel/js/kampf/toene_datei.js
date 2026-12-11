@@ -2,7 +2,7 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.74';
+import { ausgang } from '../../../js/klang.js?v=n0.75';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -88,7 +88,8 @@ export function laden() {
 
 // Spielt eine zufällige Variante. o: pegel (× Startwert), tief (Halbtöne tiefer), tempo (Zeitlupe: tiefer und länger),
 // nach (s Verzögerung), p (Ort für den Abstand zur Kamera), abstand (s, frühestens wieder). Rückgabe false = kein Ton aus Datei (Rückfall nutzen).
-export function spiele(name, { pegel = 1, tief = 0, tempo = 1, nach = 0, p = null, abstand = 0 } = {}) {
+// ab: Sekunden am Anfang der Datei überspringen (z. B. Anlauf vor dem Knall, wenn der Knall sofort kommen soll)
+export function spiele(name, { pegel = 1, tief = 0, tempo = 1, nach = 0, p = null, abstand = 0, ab = 0 } = {}) {
   const l = PUFFER.get(name); if (!l) return false;
   const a = ausgang(); if (!a) return false;
   globalThis.__tonLog?.push(name);   // Prüfhilfe: automatische Tests sammeln, welche Dateien spielen
@@ -108,7 +109,7 @@ export function spiele(name, { pegel = 1, tief = 0, tempo = 1, nach = 0, p = nul
     if (d > 15) { const tp = a.ac.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.value = Math.max(900, 14000 / (1 + (d - 15) / 12)); q.connect(tp).connect(v); }
     else q.connect(v);
     v.connect(a.haupt);
-    q.start(a.ac.currentTime + Math.max(0, nach));
+    q.start(a.ac.currentTime + Math.max(0, nach), Math.max(0, ab));
   } catch (e) { /* ohne Ton weiter */ }
   return true;
 }

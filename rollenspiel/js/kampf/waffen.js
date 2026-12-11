@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.74';
-import * as klang from '../../../js/klang.js?v=n0.74';
-import { Zeitvertrag } from './zeit.js?v=n0.74';
-import * as toene from './toene_datei.js?v=n0.74';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.74';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.74';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.74';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.74';
+import { R, festerQuader } from '../physik.js?v=n0.75';
+import * as klang from '../../../js/klang.js?v=n0.75';
+import { Zeitvertrag } from './zeit.js?v=n0.75';
+import * as toene from './toene_datei.js?v=n0.75';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.75';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.75';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.75';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.75';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -100,8 +100,9 @@ const LADEN = {
 // danach Krieger_Laden_Voll als Schleife; Loslassen = Krieger_Rundschlag (Schritt 0,3 m aus dem Clip, Kontakt etwa Bild 10).
 // Die Clips schließen Bild auf Bild aneinander (Laden Ende = Voll Bild 0 = Rundschlag Bild 0), deshalb ohne Überblendung.
 // frei: ab hier ist der Schlag vorbei (der Rest des Clips führt zurück in die Garde, Laufen geht schon)
-LADEN.schwert.neu = { ...LADEN.schwert, clip: 'Krieger_Laden', von: 0, halt: null, ladeTempo: 1, ein: 0.12, voll: 'Krieger_Laden_Voll', tempo: 1.1,
-  schlag: { clip: 'Krieger_Rundschlag', von: 0, kontakt: 10 / 30, bis: null, direkt: true, frei: 26 / 30 } };
+// Rückmeldung 11.12.: Loslassen muss sofort schlagen: ab Bild 2 und schneller, Kontakt nach 0,16 s (vorher 0,30 s)
+LADEN.schwert.neu = { ...LADEN.schwert, clip: 'Krieger_Laden', von: 0, halt: null, ladeTempo: 1, ein: 0.12, voll: 'Krieger_Laden_Voll', tempo: 1.7,
+  schlag: { clip: 'Krieger_Rundschlag', von: 2 / 30, kontakt: 10 / 30, bis: null, direkt: true, frei: 26 / 30 } };
 
 // Anteil des Ausschwungs (_Ende), der läuft, bevor ein gepufferter Klick den nächsten Hieb startet
 const AUS_FENSTER = 0.5;
@@ -522,7 +523,7 @@ export class Waffen {
     // Kombo-Dash (Schurke): kurzer, steiler Ruck im Clip. Als Weg statt als Tempo, damit er ganz ankommt
     // (übers Tempo fehlte der Anlauf, und bei zwei Schritten in einem Bild stand der Clip im zweiten still)
     if (an.direkt) {
-      if (an.wz == null) an.wz = w[0][2];
+      if (an.wz == null) an.wz = f < 1 ? w[0][2] : z;   // später im Clip begonnen: ab hier, kein Sprung
       const d = z - an.wz; an.wz = z;
       const nah = d > 0 && this.puppen.imBogen(this.steuerung.fuss, this.steuerung.blick, 1.1, 0.8).length > 0;
       this.steuerung.mod.weg = nah ? 0 : klemm(d, -0.3, 0.4);
@@ -894,9 +895,11 @@ export class Waffen {
     const zb = this.zauberbild;
     const z = this.zauberNun;
     const B = this.blitzArt, G = this.giftArt, W = this.wasserArt, Er = this.erdArt, ZE = this.E.zauber;
-    // Lenken nach dem Wurf (Rückmeldung 10.12., statt Zielsuche): solange die rechte Maus gehalten wird, folgt die geworfene
-    // geladene Kugel dem Fadenkreuz (geschosseBild, kugelnBild)
+    // Lenken nach dem Wurf: solange die rechte Maus gehalten wird, fliegen die geworfenen Kugeln zum Punkt unter dem Fadenkreuz
+    // (Boden, Wand oder Gegner); losgelassen fliegen sie zum zuletzt gezeigten Punkt weiter (geschosseBild, kugelnBild).
+    // Rückmeldung 11.12.: vorher drehte die Kugel nur waagerecht und behielt ihren Wurfbogen, flog dadurch komisch (v. a. Blut)
     this.lenkt = !!rechts;
+    if (this.lenkt) this.lenkNeu();
     // Fähigkeiten (nur ohne laufenden Zauber); welche Form, sagt das Element
     if (!z && e && this.fk.magier) {
       if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : G ? 'seuche' : W ? 'sog' : Er ? 'spitzen' : 'kette'); this.zuFrueh('q'); }
@@ -931,8 +934,10 @@ export class Waffen {
         if (!links) {
           z.phase = 'wurf'; z.t = 0;
           this.bassKit('schwung', 0.5 + 0.7 * this.ladung);
-          const d = h.spiele('Zauber_Feuerball_Wurf', { voll: true, ein: 0.06, aus: 0.25, tempo: 1.1 });
-          z.frei = 11 / 30 / 1.1; z.dauer = d * 0.8; z.ladung = this.ladung;
+          // Rückmeldung 11.12.: Loslassen muss sofort werfen. Der Wurf beginnt kurz vor dem Abwurf (Bild 7 statt 0), schneller:
+          // die Kugel fliegt nach 0,09 s (vorher 0,33 s)
+          const d = h.spiele('Zauber_Feuerball_Wurf', { von: 7 / 30, voll: true, ein: 0.05, aus: 0.25, tempo: 1.5 });
+          z.frei = 4 / 30 / 1.5; z.dauer = d * 0.8; z.ladung = this.ladung;
           h.halte(w.haltung.name, w.haltung);
         }
         return;
@@ -947,7 +952,7 @@ export class Waffen {
         else if (z.art === 'kurz' && W) this.peitsche(p, ziel, lock);
         else if (z.art === 'kurz' && Er) this.dreckwurf(p, ziel, lock);
         // Feuer: Kugel mit Fläche; Pesthauch: Giftspritzer ohne Fläche, +Stapel, fliegt höchstens weite m
-        else if (z.art === 'kurz') { const K = ZE.kurz; this.feuerkugel(p, r, { tempo: K.tempo, groesse: 0.42, kugel: G ? 0.16 : 0.24, radius: K.flaeche?.r ?? 1, schaden: K.schaden, splash: K.flaeche?.schaden ?? 0, treff: 0.24, lock, ziel: ziel.punkt, schwere: 7, stapel: K.stapel, weite: K.weite }); }
+        else if (z.art === 'kurz') { const K = ZE.kurz; this.feuerkugel(p, r, { tempo: K.tempo, groesse: 0.42, kugel: G ? 0.16 : 0.24, radius: K.flaeche?.r ?? 1, schaden: K.schaden, splash: K.flaeche?.schaden ?? 0, treff: 0.24, lock, lenkbar: true, ziel: ziel.punkt, schwere: 7, stapel: K.stapel, weite: K.weite }); }
         else if (z.art === 'lang' && B) this.kugelblitzLos(z, p, ziel);
         else if (z.art === 'gabel') this.gabelblitz(p, ziel, lock);
         else if (z.art === 'lang') {
@@ -1100,26 +1105,40 @@ export class Waffen {
     return { t, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, t + radius)) || null };
   }
 
-  // Fadenkreuz-Punkt zum Lenken, höchstens einmal je Bild
-  lenkPunkt() {
-    if (!this.lenkt) return null;
-    const t = this.zeitBild ?? 0;
-    if (this._lenkT !== t || !this._lenkP) { this._lenkT = t; this._lenkP = this.zielpunkt().punkt; }
-    return this._lenkP;
+  // Rechte Maus nach dem Wurf: Ziel unter dem Fadenkreuz für alle lenkbaren Kugeln in der Luft (Gegner: folgt ihm, sonst der Punkt)
+  lenkNeu() {
+    const offen = this.geschosse.filter(g => g.lenkbar && !g.weg && g.t < 4), kb = this.kugeln.filter(k => !k.fertig);
+    if (!offen.length && !kb.length) return;
+    const z = this.zielpunkt(), puppe = z.info?.puppe && !z.info.puppe.tot ? z.info.puppe : null;
+    const ziel = { punkt: z.punkt.clone(), puppe };
+    for (const g of offen) { g.lenkZiel = ziel; g.schwere = 0; g.lock = null; g.basis ??= g.v.length(); }
+    for (const k of kb) k.lenkZiel = ziel;
+  }
+  lenkOrt(ziel) { return ziel.puppe && !ziel.puppe.tot ? ziel.puppe.rumpf : ziel.punkt; }
+  // Richtung v (Länge bleibt) höchstens um max rad zur Einheitsrichtung soll drehen
+  drehZu(v, soll, max) {
+    const l = v.length(); if (l < 1e-6) return;
+    const ist = v.clone().divideScalar(l), wkl = ist.angleTo(soll);
+    if (wkl < 1e-4) return;
+    const q = new T.Quaternion().setFromUnitVectors(ist, soll);
+    if (wkl > max) q.slerp(new T.Quaternion(), 1 - max / wkl);
+    v.copy(ist.applyQuaternion(q).multiplyScalar(l));
   }
   geschosseBild(dt) {
     this.zeitBild = (this.zeitBild ?? 0) + 1;
     for (const g of this.geschosse) {
       g.t += dt;
       g.pAlt.copy(g.p);
-      // Lenken: waagerecht zum Fadenkreuz drehen (höchstens 1,6 rad/s, bis 4 s nach dem Wurf), der Bogen bleibt
-      const zp = g.lenkbar && g.t < 4 ? this.lenkPunkt() : null;
-      if (zp) {
-        const vh = Math.hypot(g.v.x, g.v.z), sx = zp.x - g.p.x, sz = zp.z - g.p.z;
-        if (vh > 0.5 && sx * sx + sz * sz > 1) {
-          let dw = Math.atan2(sx, sz) - Math.atan2(g.v.x, g.v.z); dw = Math.atan2(Math.sin(dw), Math.cos(dw));
-          const w = Math.atan2(g.v.x, g.v.z) + klemm(dw, -1.6 * dt, 1.6 * dt);
-          g.v.x = Math.sin(w) * vh; g.v.z = Math.cos(w) * vh;
+      // Gelenkt (rechte Maus): ohne Schwere auf den gewählten Punkt zu, Drehung bis 9 rad/s. Liegt der Punkt seitlich oder hinter
+      // der Kugel, bremst sie für die Kurve ab (sonst kreist sie um den Punkt), danach wieder volles Tempo
+      if (g.lenkZiel) {
+        // auf einen Bodenpunkt: um den Kugelradius höher zielen, sonst streift die Kugel den Boden schon vorher
+        const ort = this.lenkOrt(g.lenkZiel), soll = ort.clone().setY(ort.y + (g.lenkZiel.puppe ? 0 : (g.treff || 0.2) * 0.9)).sub(g.p), l = soll.length();
+        if (l > 0.05) {
+          soll.divideScalar(l);
+          const wkl = g.v.clone().normalize().angleTo(soll), v0 = g.v.length(), vSoll = g.basis * klemm(0.55 + 0.45 * Math.cos(wkl), 0.3, 1);
+          this.drehZu(g.v, soll, 9 * dt);
+          g.v.setLength(v0 + (vSoll - v0) * Math.min(1, dt * 10));
         }
       }
       // Nachlenken auf das Ziel, das beim Abschuss unter dem Fadenkreuz lag
@@ -1365,11 +1384,10 @@ export class Waffen {
     const Z = this.E.zauber.lang;
     this.zeitBild = (this.zeitBild ?? 0) + 1;
     for (const k of this.kugeln) {
-      // Lenken: Kugelblitz dreht zum Fadenkreuz (höchstens 2,2 rad/s), solange die rechte Maus gehalten wird
-      const zp = this.lenkPunkt();
-      if (zp && zp.distanceToSquared(k.p) > 1) {
-        const soll = zp.clone().sub(k.p).normalize(), wkl = k.r.angleTo(soll), max = 2.2 * dW;
-        if (wkl > 1e-4) { const q = new T.Quaternion().setFromUnitVectors(k.r, soll); q.slerp(new T.Quaternion(), 1 - Math.min(1, max / wkl)); k.r.applyQuaternion(q).normalize(); }
+      // Gelenkt (rechte Maus): Kugelblitz dreht zum gewählten Punkt (bis 5 rad/s)
+      if (k.lenkZiel) {
+        const soll = this.lenkOrt(k.lenkZiel).clone().sub(k.p), l = soll.length();
+        if (l > 0.05) { this.drehZu(k.r, soll.divideScalar(l), 5 * dW); k.r.normalize(); }
       }
       const s = (Z.tempo ?? 9) * dW;
       const hit = this.formStrahl(k.p, k.r, s + 0.05, 0.25);

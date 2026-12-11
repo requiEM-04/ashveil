@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.74';
-import { KLASSEN } from './klassen_daten.js?v=n0.74';
-import * as toene from './toene_datei.js?v=n0.74';
-import { WELLE } from './klingenbild.js?v=n0.74';
+import { BLUT } from './formen.js?v=n0.75';
+import { KLASSEN } from './klassen_daten.js?v=n0.75';
+import * as toene from './toene_datei.js?v=n0.75';
+import { WELLE } from './klingenbild.js?v=n0.75';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -235,7 +235,6 @@ export class Faehigkeiten {
     this.dotsBild(dW);
     this.zonenBild(dW);
     this.auraBild(dW);
-    this.railLaserBild(e);
     const K = this.K;
     // Taste während eines laufenden Angriffs oder Zaubers: 0,5 s vormerken, dann auslösen
     if (this.vorgemerkt && (this.vorgemerkt.t -= dt) <= 0) this.vorgemerkt = null;
@@ -319,7 +318,7 @@ export class Faehigkeiten {
     // Vorwarnung: Linie des Ansturms (und Kegel am Ende)
     if (warn) this.zb.warnung('linie', { m: p.clone().addScaledVector(dir, 0.2), richtung: blick, breite: 1.1, laenge: frei + 0.4, vor: VOR, wirkt: d.dauer + 0.1 });
     if (kegel && warn) this.zb.warnung('kegel', { m: this.aufBoden(p.clone().addScaledVector(dir, frei)), richtung: blick, halb: kegel.halb, r: kegel.r, vor: VOR + d.dauer - 0.02, wirkt: 0.35 });
-    if (anim) w.held.spiele(anim.name, { tempo: anim.tempo, ein: anim.ein, aus: 0.2, voll: true }); else this.clip('hieb', { tempo: 0.6 });
+    if (anim) w.held.spiele(anim.name, { von: anim.von ?? 0, tempo: anim.tempo, ein: anim.ein, aus: 0.2, voll: true }); else this.clip('hieb', { tempo: 0.6 });
     this.warte(n, VOR, () => {
       s.dashStart(dir, frei, d.dauer);
       // Ton aus Datei: eigener (ansturm, ausfall) oder beim Sturmschritt sturmschritt (Antritt, Zug, Aufsetzen, Bass); sonst gebaute Töne
@@ -859,43 +858,50 @@ export class Faehigkeiten {
       this.railSchuss(w, mu, l);
     };
   }
-  // Bahn der Railgun: waagerecht ab der Mündung Richtung Fadenkreuz, RAIL.weite lang. Laser, Strahl und Trefferprüfung nutzen
-  // dieselbe Bahn (Rückmeldung 10.12.: was der Laser zeigt, trifft). Je Bild einmal gerechnet (frisch: neu rechnen).
-  _railBahn(frisch = false) {
-    const jetzt = performance.now();
-    if (!frisch && this._bahn && jetzt - this._bahn.t < 4) return this._bahn;
+  // Bahn der Railgun: ab der Mündung genau zum Punkt unter dem Fadenkreuz, auch nach oben und unten (Rückmeldung 11.12.: vorher nur
+  // waagerecht, traf nicht, wohin man zielte), bis zur ersten Wand oder RAIL.weite. Strahl und Trefferprüfung nutzen dieselbe Bahn.
+  // Kein Ziel-Laser mehr im Railgun-Modus (Rückmeldung 11.12.), sichtbar bleibt nur die Aura der Ulti.
+  _railBahn() {
     const ww = this.w, mu = ww.held.waffen[ww.waffe?.name]?.obj.getObjectByName('muendung');
     const a = mu ? mu.getWorldPosition(V()) : this.hand(), z = ww.vorAb(ww.zielpunkt(RAIL.weite), a);
-    const eben = V(z.punkt.x - a.x, 0, z.punkt.z - a.z);
-    if (eben.lengthSq() < 1e-6) eben.set(z.richtung.x, 0, z.richtung.z);
-    eben.normalize();
-    return (this._bahn = { t: jetzt, a, eben, b: a.clone().addScaledVector(eben, RAIL.weite) });
+    const r = z.punkt.clone().sub(a);
+    if (r.lengthSq() < 1e-6) r.copy(z.richtung);
+    r.normalize();
+    const wand = ww.strahl(a, r, RAIL.weite, true), L = wand ? Math.max(1, wand.t) : RAIL.weite;
+    return { a, r, L, b: a.clone().addScaledVector(r, L) };
   }
-  // Ziel-Laser im Railgun-Modus: im Zielen (rechte Maus) und beim Laden, beim Laden mit Ladezeit (Pulse, Aufblitzen bei voll)
-  railLaserBild(e) {
-    const w = this.w, laedt = this.nun?.id === 'railgun';
-    const an = this.buff.railgun > 0 && w.waffe?.name === 'muskete' && !w.kam?.kino && (laedt || !!e?.taste('Maus2'));
-    const art = an ? (laedt ? 'laden' : 'ziel') : null;
-    if (this.railLaser && this.railLaser.art !== art) { this.railLaser.weg = true; this.railLaser = null; }
-    if (art && !this.railLaser) {
-      const h = this.railLaser = { art, folgen: () => this._railBahn().a, ziel: { folgen: () => this._railBahn().b }, weg: false };
-      this.zb.railZiel(h, { laden: laedt ? RAIL.laden : 0, breite: RAIL.breite });
+  // Ziele entlang eines Strahls im Raum (a, Einheitsrichtung r, Länge L): seitlich bis breite neben dem Strahl, der Körper zählt
+  // als Säule von den Füßen bis 1,9 m. entlang = Weg auf dem Strahl bis zum Ziel
+  linieRaum(a, r, L, breite) {
+    const out = [], hl = Math.hypot(r.x, r.z);
+    if (hl < 1e-3) return out;
+    const hx = r.x / hl, hz = r.z / hl;
+    for (const t of this.w.puppen.liste) {
+      const rx = t.p.x - a.x, rz = t.p.z - a.z, s = (rx * hx + rz * hz) / hl, quer = Math.abs(rx * hz - rz * hx);
+      if (s < -0.3 || s > L + 0.5 || quer > breite + (t.radius ?? 0.3)) continue;
+      const y = a.y + r.y * s;
+      if (y < t.p.y - 0.3 - breite || y > t.p.y + 1.9 + breite) continue;
+      out.push({ t, entlang: s, quer });
     }
+    return out.sort((x, y) => x.entlang - y.entlang);
   }
   railSchuss(w, mu, l) {
     const ww = this.w, h = ww.held;
-    if (this.railLaser) { this.railLaser.weg = true; this.railLaser = null; }
-    const { a, eben, b } = this._railBahn(true), r = eben;
+    const { a, r, L, b } = this._railBahn(), eben = V(r.x, 0, r.z);
+    if (eben.lengthSq() < 1e-6) eben.set(Math.sin(ww.steuerung.blick), 0, Math.cos(ww.steuerung.blick));
+    eben.normalize();
     h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
     ww.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     ww.ladeGesamt[w.name] = ww.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
-    const n = S[0] + (S[1] - S[0]) * l, o = V(a.x, this.fuss().y, a.z);   // Trefferfläche ab der Mündung, genau unter dem Strahl
-    const reihe = this.linie(o, eben, RAIL.weite, RAIL.breite);
+    const n = S[0] + (S[1] - S[0]) * l;
+    const reihe = this.linieRaum(a, r, L, RAIL.breite);
     // Strahl mit Nacheffekt (railbild.js): Kern mit Wendeln, Nachglühen, Ionenspur, Rauchband, Austritt an jedem Gegner
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
     this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()), breite: RAIL.breite });
-    ww.effekte.wucht?.({ wackeln: 10 + 10 * l }); if (!toene.spiele('railgun', { p: a })) { ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a }); }
+    ww.effekte.wucht?.({ wackeln: 10 + 10 * l });
+    // railgun-Datei: Anlauf bis zum Knall 0,48 s, der Knall muss mit dem Loslassen kommen (Rückmeldung 11.12.): Anlauf überspringen
+    if (!toene.spiele('railgun', { p: a, ab: 0.4 })) { ww.bassKit?.('schlag', 1.6); toene.spiele('schuss_ladung', { p: a }); }
     for (const { t } of reihe) {
       this.hieb(t, n, { art: 'schuss', wucht: 1.6, krit: l >= 1, richtung: eben.clone(), reaktion: 'um', stapel: E.stapel ?? null });
       if (t.tot) continue;
@@ -903,8 +909,7 @@ export class Faehigkeiten {
       if (E.laenger && t.gift) t.gift.seit += E.laenger;
     }
     // Blitz: zappt alle bis umkreis m neben dem Strahl (nicht direkt getroffen), ein Bogen vom Strahl zum Ziel, plus eine Ladung
-    if (E.umkreis) for (const { t, entlang } of this.linie(o, eben, RAIL.weite, RAIL.breite + E.umkreis)) {
-      const quer = Math.abs((t.p.x - o.x) * eben.z - (t.p.z - o.z) * eben.x);
+    if (E.umkreis) for (const { t, entlang, quer } of this.linieRaum(a, r, L, RAIL.breite + E.umkreis)) {
       if (t.tot || quer < RAIL.breite + (t.radius ?? 0.3)) continue;
       const auf = a.clone().addScaledVector(r, entlang);
       ww.effekte.strahl(auf, t.rumpf.clone(), ww.E.kante, 0.12, 0.25, true);
@@ -950,13 +955,13 @@ export class Faehigkeiten {
     if (this.w.held.hat('Schurke_Laden')) return this._ausfallNeu ??= { clip: 'Schurke_Laden', von: 0, halt: null, ladeTempo: 1, voll: 'Schurke_Laden_Voll', spitze: 0.88, ein: 0.1, laden: A.laden, gross, los };
     return this._ausfallDef ??= { clip: 'Schwert_Hieb3_1', halt: 0.15, spitze: 0.88, ein: 0.1, laden: A.laden, gross, los };
   }
-  // Mit Schurke_Ausfall: Stich aus der Ladehaltung im Tempo von Schurke_K1; der Ansturm läuft von Bild 8 bis zum Stich (Bild 16),
-  // so trifft er, wenn die Klinge vorn ist. Aus der vollen Schleife (schließt an Bild 0 an) fast ohne Überblendung
+  // Mit Schurke_Ausfall: Stich aus der Ladehaltung; der Ansturm läuft von Bild 8 bis zum Stich (Bild 16), so trifft er, wenn die
+  // Klinge vorn ist. Rückmeldung 11.12. (Loslassen muss sofort wirken): ab Bild 4 und schneller, der Ansturm beginnt nach 0,07 s
   ausfall(w, l) {
-    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 }, T = 1.55;
-    const anim = this.w.held.hat('Schurke_Ausfall') ? { name: 'Schurke_Ausfall', tempo: T, ein: l >= 1 ? 0.04 : 0.1 } : null;
+    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 }, T = 1.8, VON = 4;
+    const anim = this.w.held.hat('Schurke_Ausfall') ? { name: 'Schurke_Ausfall', tempo: T, von: VON / 30, ein: 0.06 } : null;
     this.nun = n;
-    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: anim ? 8 / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim });
+    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: anim ? (8 - VON) / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim });
   }
   // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
   // Glut und Größe nach Ladung). Loslassen: Hammer von oben, eine Linie aus dem Element bricht nach vorn (taumeln, nicht umwerfen).

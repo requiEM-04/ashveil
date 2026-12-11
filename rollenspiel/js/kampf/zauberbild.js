@@ -10,26 +10,26 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.74';
-import { RUHE } from '../ruhe.js?v=n0.74';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.74';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.74';
-import { Faeden } from './faden.js?v=n0.74';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.74';
-import { VERKOHLEN } from './verkohlen.js?v=n0.74';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.74';
-import { NAHKAMPF } from './nahkampf.js?v=n0.74';
-import { FORMEN } from './formen.js?v=n0.74';
-import { GIFT } from './gift.js?v=n0.74';
-import { WASSERBILD } from './wasserbild.js?v=n0.74';
-import { ERDBILD } from './erdbild.js?v=n0.74';
-import { KLINGENBILD } from './klingenbild.js?v=n0.74';
-import { BLUTBILD } from './blutbild.js?v=n0.74';
-import { RAILBILD } from './railbild.js?v=n0.74';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.74';
-import { ELEMENTE } from './elemente.js?v=n0.74';
-import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.74';
-import * as toeneDatei from './toene_datei.js?v=n0.74';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.75';
+import { RUHE } from '../ruhe.js?v=n0.75';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.75';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.75';
+import { Faeden } from './faden.js?v=n0.75';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.75';
+import { VERKOHLEN } from './verkohlen.js?v=n0.75';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.75';
+import { NAHKAMPF } from './nahkampf.js?v=n0.75';
+import { FORMEN } from './formen.js?v=n0.75';
+import { GIFT } from './gift.js?v=n0.75';
+import { WASSERBILD } from './wasserbild.js?v=n0.75';
+import { ERDBILD } from './erdbild.js?v=n0.75';
+import { KLINGENBILD } from './klingenbild.js?v=n0.75';
+import { BLUTBILD } from './blutbild.js?v=n0.75';
+import { RAILBILD } from './railbild.js?v=n0.75';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.75';
+import { ELEMENTE } from './elemente.js?v=n0.75';
+import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.75';
+import * as toeneDatei from './toene_datei.js?v=n0.75';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -525,7 +525,7 @@ export class Zauberbild {
       if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_einschlag', { p, pegel: 0.6 }))) { this.ton('treffer', { wucht: 0.55 }, p); this.ton('puff', { gain: 0.3 }, p); this.ton('knistern', { n: 8, dauer: 0.7, gain: 0.12 }, p); }
       return;
     }
-    const s = klemm(radius / 5, 0.7, 1.35);
+    const s = klemm(radius / 3.5, 0.9, 1.9);   // Rückmeldung 11.12.: Einschlag viel größer (vorher radius / 5, höchstens 1,35)
     const amBoden = boden && p.y - boden.y < 2.5;
     const b = amBoden ? v3(p.x, boden.y, p.z) : p.clone().setY(p.y - 0.55 * s);
     this.explosion('expl', b.clone().add(v3(0, 0.55 * s, 0)), 1.6 * s, 2.3, { rauch: 1.5, schnell: 7, wachsen: 0.5, steigen: 1.2 });
