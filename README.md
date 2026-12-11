@@ -5,7 +5,7 @@ Rundenbasierte Gefechte im Niemandsland zwischen 1700 und 1930. Du wählst eine 
 Spielen: https://requiem-04.github.io/ashveil/ (das neue Spiel aus `rollenspiel/`, die Startseite leitet dorthin weiter)
 
 - Altes Spiel: https://requiem-04.github.io/ashveil/klassik.html
-- Lore-Karte „Das Niemandsland“ einzeln: https://requiem-04.github.io/ashveil/karte.html (aus dem neuen Hauptmenü erreichbar)
+- Lore-Karte „Das Niemandsland“: https://requiem-04.github.io/ashveil/karte.html (aus dem neuen Hauptmenü erreichbar). Die Chronik als Scrollytelling über dem Kartenblock: `js/chronik.js`, `js/chronik-szene.js`, `css/chronik.css`; Karte und Texte aus `modelle/weltkarte/`, Szenen je Ereignis (Blender-Standbilder in Tiefen-Ebenen) aus `modelle/szenen/<id>/`.
 
 ## Aufbau
 
