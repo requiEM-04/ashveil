@@ -1,68 +1,68 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Das Niemandsland · Ashveil</title>
-  <meta name="description" content="Das Niemandsland: die Weltkarte von Ashveil mit der Chronik.">
-  <meta name="theme-color" content="#161817">
-  <link rel="icon" href="rollenspiel/menue/icon.svg" type="image/svg+xml">
-  <link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/stil.css?v=2.13.3">
-  <link rel="stylesheet" href="css/karte.css?v=n0.60">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Das Niemandsland · Ashveil</title>
+<meta name="description" content="Das Niemandsland: die Chronik der Wachten als Reise über die Weltkarte von Ashveil.">
+<meta name="theme-color" content="#070a09">
+<link rel="icon" href="rollenspiel/menue/icon.svg" type="image/svg+xml">
+<link rel="preload" href="schrift/im-fell-english-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="modelle/weltkarte/weltkarte_block.glb?v=chronik1" as="fetch" crossorigin>
+<link rel="stylesheet" href="css/chronik.css?v=chronik1">
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="i-alles" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
-      <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    </defs>
-  </svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"/></symbol></defs>
+</svg>
+<canvas id="buehne" aria-label="Weltkarte von Ashveil mit der Chronik"></canvas>
+<div id="vignette"></div>
+<div id="schilder"></div>
 
-  <!-- Die Welt: Weltkarte als Block, Zeitleiste der Chronik, Tafel mit dem Text -->
-  <section class="schirm papier" id="s-welt">
-    <header class="kopfleiste">
-      <button class="knopf leise mit-icon" id="w-zurueck"><svg><use href="#i-zurueck"/></svg>Zurück</button>
-      <h2>Das Niemandsland</h2>
-      <div class="welt-knoepfe">
-        <button class="knopf klein leise" id="w-geschichte">Weltgeschichte</button>
-        <button class="knopf klein leise ebene-knopf" id="w-grenzen" aria-pressed="false" title="Die Grenzen der Mächte ein- oder ausblenden">Grenzen</button>
-        <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Siechenmauer" aria-pressed="true" title="Die Mauer auf dem Kamm der Karpaten ein- oder ausblenden">Siechenmauer</button>
-        <button class="knopf klein leise ebene-knopf" data-ebene="Ebene_Marschstrasse" aria-pressed="true" title="Die Marschstraße aus den Sümpfen ein- oder ausblenden">Marschstraße</button>
-      </div>
-    </header>
-    <div class="welt-rumpf">
-    <div class="welt-flaeche">
-      <div class="weltblock">
-        <canvas id="w-karte" aria-label="Weltkarte: Klick auf einen Ort zeigt seine Geschichte"></canvas>
-        <div id="w-schilder"></div>
-        <div class="ansicht-knoepfe" role="group" aria-label="Ansicht">
-          <button class="knopf leise" id="w-ausrichten" title="Karte neu ausrichten (0)"><svg><use href="#i-alles"/></svg>Ausrichten</button>
-        </div>
-        <div class="welt-legende" id="w-legende" hidden><div class="kopf" id="w-legende-jahr"></div><div class="zeilen" id="w-legende-zeilen"></div></div>
-        <p class="welt-nachweis">Höhendaten: GMTED2010 (USGS), ETOPO1 (NOAA/NCEI), über Mapzen Terrain Tiles</p>
-      </div>
-      <aside class="tafel welt-text" id="welt-text" aria-live="polite"></aside>
-    </div>
-    <nav class="zeitleiste" aria-label="Zeitleiste der Chronik">
-      <button class="schritt" id="w-frueher" aria-label="Früher" title="Früher (Pfeil links)"><svg><use href="#i-zurueck"/></svg></button>
-      <div class="strahl" id="w-strahl"></div>
-      <button class="schritt vor" id="w-spaeter" aria-label="Später" title="Später (Pfeil rechts)"><svg><use href="#i-zurueck"/></svg></button>
-    </nav>
-    <!-- Ladeschirm im Look des Hauptmenüs: deckt Karte, Tafel und Zeitleiste, bis die Karte steht (lore.js blendet #w-laden aus) -->
-    <div class="lade-schirm warten" id="k-laden">
-      <div class="lade-mitte">
-        <div class="lade-titel">Das Niemandsland</div>
-        <div class="lade-unter">Weltkarte und Chronik</div>
-        <div class="lade-balken"><i id="k-balken"></i></div>
-        <p class="welt-laden" id="w-laden">Die Karte wird geladen …</p>
-        <p class="lade-menge" id="k-menge"></p>
-        <button class="knopf lade-neu" id="k-neu" hidden>Neu laden</button>
-      </div>
-    </div>
-    </div>
-  </section>
+<header id="kopf">
+  <button class="knopf" id="zurueck" type="button"><svg><use href="#i-zurueck"/></svg>Zurück</button>
+  <button class="knopf" id="geschichte" type="button">Weltgeschichte</button>
+</header>
 
-  <script type="module" src="js/karte-seite.js?v=n0.60"></script>
+<section id="intro" aria-hidden="false">
+  <div class="vorzeile">Ashveil</div>
+  <h1>Das Niemandsland</h1>
+  <div class="unter">Chronik der Wachten · 1044 bis 1927</div>
+  <div class="linie"></div>
+  <div class="zeichen" aria-hidden="true"></div>
+</section>
+
+<nav id="leiste" aria-label="Kapitel der Chronik">
+  <div class="strahl" id="strahl"><div class="zeiger" id="zeiger"></div></div>
+  <div class="jahr" id="jahr">1044<small id="jahr-kapitel">Der erste Riss</small></div>
+</nav>
+
+<div id="kapitel" aria-live="polite"><div class="nr" id="kap-nr"></div><h3 id="kap-titel"></h3><div class="zeit" id="kap-zeit"></div><div class="linie"></div></div>
+
+<article id="tafel" aria-live="polite">
+  <div class="kapitel" id="t-kapitel"></div>
+  <h2 id="t-titel"></h2>
+  <div class="jahrzeile" id="t-jahr"></div>
+  <p id="t-text"></p>
+  <button class="mehr" id="t-mehr" type="button">Ganzen Eintrag lesen</button>
+</article>
+
+<aside id="lesen" aria-label="Ganzer Eintrag der Chronik"><button class="zu" id="l-zu" type="button">Schließen</button>
+  <div class="kapitel" id="l-kapitel"></div><h2 id="l-titel"></h2><div class="jahrzeile" id="l-jahr"></div><div id="l-text"></div>
+  <div class="quelle">Text der Chronik unverändert.</div></aside>
+
+<!-- Ladeschirm im Look des Hauptmenüs: deckt alles, bis die Karte steht (chronik.js blendet ihn aus) -->
+<div id="laden" class="warten">
+  <div class="lade-mitte">
+    <div class="lade-titel">Das Niemandsland</div>
+    <div class="lade-unter">Chronik der Wachten</div>
+    <div class="lade-balken"><i id="lade-balken"></i></div>
+    <p class="lade-text" id="lade-text">Die Karte wird gelegt …</p>
+    <p class="lade-menge" id="lade-menge"></p>
+    <button class="knopf lade-neu" id="lade-neu" type="button" hidden>Neu laden</button>
+  </div>
+</div>
+<div id="fuss">Höhendaten: GMTED2010 (USGS), ETOPO1 (NOAA/NCEI), über Mapzen Terrain Tiles</div>
+<script type="module" src="js/chronik.js?v=chronik1"></script>
 </body>
 </html>

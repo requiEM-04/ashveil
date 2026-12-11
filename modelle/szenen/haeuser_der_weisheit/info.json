@@ -1,0 +1,50 @@
+{
+ "breite": 1920,
+ "hoehe": 1080,
+ "tanH": 0.75,
+ "tanV": 0.42188,
+ "nah": 2.0,
+ "fern": 1500.0,
+ "drehpunkt": 7.5,
+ "weg": [
+  0.22,
+  0.09
+ ],
+ "maske": "maske.png",
+ "ebenen": [
+  {
+   "name": "hinten",
+   "farbe": "hinten.jpg",
+   "tiefe": "tiefe_hinten.png",
+   "kanal": 0,
+   "gitter": [
+    480,
+    270
+   ],
+   "dunst": 0.07
+  },
+  {
+   "name": "mitte",
+   "farbe": "mitte.jpg",
+   "tiefe": "tiefe_mitte.png",
+   "kanal": 2,
+   "gitter": [
+    480,
+    270
+   ],
+   "dunst": 0.05
+  },
+  {
+   "name": "vorn",
+   "farbe": "vorn.jpg",
+   "tiefe": "tiefe_vorn.png",
+   "kanal": 1,
+   "gitter": [
+    480,
+    270
+   ],
+   "dunst": 0.0
+  }
+ ],
+ "glut": []
+}

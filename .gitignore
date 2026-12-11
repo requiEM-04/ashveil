@@ -3,3 +3,4 @@ __pycache__/
 *.png
 !bilder/*.png
 !rollenspiel/menue/*.png
+!modelle/szenen/*/*.png
