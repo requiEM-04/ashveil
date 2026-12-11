@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.80';
-import * as klang from '../../../js/klang.js?v=n0.80';
-import { Zeitvertrag } from './zeit.js?v=n0.80';
-import * as toene from './toene_datei.js?v=n0.80';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.80';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.80';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.80';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.80';
+import { R, festerQuader } from '../physik.js?v=n0.81';
+import * as klang from '../../../js/klang.js?v=n0.81';
+import { Zeitvertrag } from './zeit.js?v=n0.81';
+import * as toene from './toene_datei.js?v=n0.81';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.81';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.81';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.81';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.81';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -40,7 +40,7 @@ export const WAFFEN = [
     ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.25,
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
-  { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 49, kopf: 1.84, rueck: 0.06, flug: 170,   // Wunsch 09.12.: Körper 49, Kopf 90 (vorher 72/194)
+  { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 55, kopf: 1.75, rueck: 0.06, flug: 170,   // Balance 11.12.: Körper 55, Kopf 96 (vorher 49/90)
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Gewehr_Bereit', schleife: true },
     ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.0,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
@@ -91,10 +91,10 @@ export const ANGRIFFE = {
 // Der Schlag von oben bleibt beim dritten Hieb der Folge. Hammer: Hieb3 weiter, Aufschlag am Boden.
 const LADEN = {
   schwert: { clip: 'Schwert_Hieb2_2', von: 2 / 30, halt: 3 / 30, kontakt: 7 / 30, bis: 14 / 30, spitze: 0.88, rund: true, ein: 0.16,
-    schaden: l => Math.round(24 + 28 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.8 + l * 2.2, gross: l => 1 + 0.75 * l,
+    schaden: l => Math.round(30 + 35 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.8 + l * 2.2, gross: l => 1 + 0.75 * l,
     tempo: 0.9, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
-    schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
+    schaden: l => Math.round(20 + 25 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
     tempo: 1.1, reichweite: 2.6, bogen: 1.4 },
 };
 // Krieger mit den Clips aus aufladen_v2.glb: Krieger_Laden holt über die ganze Ladezeit aus (54 Bilder = 1,8 s = LADEN_NAH),
@@ -354,7 +354,7 @@ export class Waffen {
 
     const s = this.steuerung;
     s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.weg = 0; s.mod.locker = false;
-    this.kam.ziel = 0;
+    this.kam.ziel = 0; this.kam.bremse = 1;   // Zielhilfe setzt die Bremse jedes Bild neu
     // Fähigkeiten der Klasse (Q, E, R, Ulti) zuerst; solange eine läuft, ruht die Waffe
     // Fähigkeiten mit Waffen-Clips (Sturmschritt, Klingenwelle, Wuchtschlag): Schweif, solange die Klinge schnell schwingt
     if (this.fk.bild(dt, e)) { this.schweif && (this.schweif.an = this.schwungSchweif(w, dtA)); }
@@ -794,6 +794,7 @@ export class Waffen {
       this.steuerung.mod.tempo = laedt ? 1 : rechts ? 0.8 : 0.9;
       this.kam.ziel = rechts ? (laedt ? 0.6 : 1) : laedt ? 0.15 : 0.45;
     }
+    this.zielhilfe(dt, rechts && zielt && w.name === 'muskete');
     // Haltung oben: im Anschlag zielen, sonst bereit; das Nachladen liegt als Bewegung darüber
     h.halte(zielt || (laedt && rechts) ? w.ziel : w.haltung.name, zielt || (laedt && rechts) ? { schleife: true, voll: true, ein: 0.17 } : w.haltung);
     if (zielt) {
@@ -813,6 +814,43 @@ export class Waffen {
   }
 
   // Im Anschlag halten (Ladeschuss): Blick und Brust zum Fadenkreuz, Kamera nah. Gibt die Mündung zurück.
+  // Zielhilfe (Wunsch 11.12.): im Zielen mit der Muskete zieht das Fadenkreuz ganz leicht und weich zum Ziel nahe der Mitte
+  // (bis 1,4 m daneben, aus der Nähe enger), folgt einem wandernden Ziel ein Stück mit und bremst die Maus dort etwas.
+  // Senkrecht nur, wenn das Kreuz über oder unter dem Körper liegt (Kopf bleibt frei wählbar).
+  zielhilfe(dt, an) {
+    const k = this.kam, H = this._hilfe ??= { z: null, g: 0, n: 0 };
+    const aus = () => { H.z = null; k.bremse = 1; };
+    if (!an || dt <= 0 || k.kino) return aus();
+    const o = k.k.position, g = k.gier, n = k.nick, cn = Math.cos(n);
+    const fx = -Math.sin(g) * cn, fy = Math.sin(n), fz = -Math.cos(g) * cn;
+    let best = null, bs = 0;
+    for (const z of this.puppen.liste) {
+      const r = z.rumpf ?? z.p, kopf = z.kopf ?? r;
+      const dx = r.x - o.x, dz = r.z - o.z, h = Math.hypot(dx, dz);
+      if (h < 2 || h > 90) continue;
+      // Höhe des Strahls über dem Ziel, auf den Körper (Rumpf bis Kopf) geklemmt
+      const strahlY = o.y + fy * (h / Math.max(0.2, cn));
+      const ty = Math.max(r.y - 0.4, Math.min(kopf.y + 0.1, strahlY)), dy = ty - o.y;
+      const d = Math.hypot(h, dy), vor = dx * fx + dy * fy + dz * fz;
+      if (vor <= 0) continue;
+      const quer = Math.sqrt(Math.max(0, d * d - vor * vor)), weit = Math.min(1.4, d * 0.12);
+      const s = 1 - quer / weit;
+      if (s > bs) { bs = s; best = { z, dx, dy, dz, h }; }
+    }
+    if (!best) return aus();
+    const { z, dx, dy, dz, h } = best, s = bs * bs;
+    const wd = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const gz = Math.atan2(-dx, -dz), nz = Math.atan2(dy, h);
+    // Mitführen: wie schnell wandert das Ziel vom Auge aus gesehen (Ziel fährt, Held läuft seitlich)? Davon bis zur Hälfte
+    let mg = 0, mn = 0;
+    if (H.z === z) { mg = Math.max(-0.8, Math.min(0.8, wd(gz - H.g) / dt)); mn = Math.max(-0.5, Math.min(0.5, (nz - H.n) / dt)); }
+    H.z = z; H.g = gz; H.n = nz;
+    const zug = Math.min(1, 3 * s * dt), mit = 0.6 * bs * dt;
+    k.gier += wd(gz - g) * zug + mg * mit;
+    k.nick = Math.max(-1.25, Math.min(0.85, k.nick + (nz - n) * zug + mn * mit));
+    k.bremse = 1 - 0.3 * s;
+  }
+
   anschlag(w) {
     const h = this.held, ws = h.waffen[w.name], mu = ws?.obj.getObjectByName('muendung');
     this.blickNachKamera(true); this.kam.ziel = 1;

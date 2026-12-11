@@ -34,10 +34,10 @@ export const ELEMENTE = {
     // Schaden 08.12. zweimal gesenkt (Kämpfer 70 Leben, Hauptmann 190: nichts tötet in zwei Treffern), Abklingzeiten etwa doppelt
     zustand: { art: 'brand', tick: 0.5, schaden: 2, dauer: [2.4, 3.6] },
     zauber: {
-      kurz: { form: 'geschoss', tempo: 36, schaden: 8, flaeche: { r: 1.2, schaden: 4 }, abkling: 0.5 },
-      lang: { form: 'feuerball', tempo: 26, schaden: [8, 22], flaeche: { r: [3, 6], schaden: [5, 14] }, brand: [2.4, 3.6] },   // r: Rückmeldung 11.12. viel größer
-      q: { form: 'kette', schaden: 12, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 120, abkling: 14 },
-      e: { form: 'ring', r: 4.5, schaden: 15, abfall: 0.4, abkling: 16 },
+      kurz: { form: 'geschoss', tempo: 36, schaden: 13, flaeche: { r: 1.2, schaden: 6 }, abkling: 0.5 },
+      lang: { form: 'feuerball', tempo: 26, schaden: [12, 34], flaeche: { r: [3, 6], schaden: [8, 21] }, brand: [2.4, 3.6] },   // r: Rückmeldung 11.12. viel größer
+      q: { form: 'kette', schaden: 16, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 120, abkling: 14 },
+      e: { form: 'ring', r: 4.5, schaden: 20, abfall: 0.4, abkling: 16 },
       f: { form: 'schlund', weite: 32, r: 7, zug: 2.2, tick: 12, ausbruch: 75 },
     },
   },
@@ -74,13 +74,13 @@ export const ELEMENTE = {
     // Schaden 08.12. gesenkt wie beim Feuer (etwa 0,6×)
     zustand: { art: 'ladung', max: 3, halten: 4, ueberladung: { schaden: 10, betaeubung: 1.2, boss: 0.5, sprung: 4, schutz: 3 } },
     zauber: {
-      kurz: { form: 'sofort', schaden: 7, weite: 26, abkling: 0.5, sprung: { n: 1, weite: 3, faktor: 0.5 } },
-      lang: { form: 'kugelblitz', tempo: 9, weite: 24, zapp: { r: 2.2, alle: 0.25, schaden: 3 }, ende: { r: [2.5, 4.5], schaden: [7, 20] } },
-      q: { form: 'gabel', schaden: 10, faktor: 0.65, stufen: 3, gabel: 2, sprung: 6, weite: 120, abkling: 15 },
-      e: { form: 'sprung', weite: 16, schaden: 8, ende: { r: 2.5, schaden: 10, betaeubung: 0.6 }, abkling: 15 },
+      kurz: { form: 'sofort', schaden: 11, weite: 26, abkling: 0.5, sprung: { n: 1, weite: 3, faktor: 0.5 } },
+      lang: { form: 'kugelblitz', tempo: 9, weite: 24, zapp: { r: 2.2, alle: 0.25, schaden: 4 }, ende: { r: [2.5, 4.5], schaden: [11, 30] } },
+      q: { form: 'gabel', schaden: 13, faktor: 0.65, stufen: 3, gabel: 2, sprung: 6, weite: 120, abkling: 15 },
+      e: { form: 'sprung', weite: 16, schaden: 11, ende: { r: 2.5, schaden: 13, betaeubung: 0.6 }, abkling: 15 },
       r: { form: 'dauerstrahl', dauer: 2, dps: 12, sprung: { n: 2, weite: 5 } },
       // Rückschlag (Effekte-Paket 08.12., ersetzt Gewitter): 50 beim Ruck + 2 × 10 Nachschlag, alle betäubt
-      f: { form: 'rueckschlag', weite: 32, r: 7, schaden: 50, nach: [0.18, 0.4], nachSchaden: 10, betaeubung: 2 },
+      f: { form: 'rueckschlag', weite: 32, r: 7, schaden: 70, nach: [0.18, 0.4], nachSchaden: 10, betaeubung: 2 },
     },
   },
   // Pesthauch: Gift und Gas. Trifft schwach, aber jeder Treffer legt Stapel an (bis 5), die in Welt-Zeit ticken; ab 3 Stapeln
@@ -125,12 +125,12 @@ export const ELEMENTE = {
     zustand: { art: 'gift', stapelMax: 5, proStapel: 2, tick: 0.5, dauer: 6, schwaechung: { ab: 3, schaden: 0.2 }, platzen: { ab: 3, r: 2.5, dauer: 4, stapelJeS: 1 } },
     zauber: {
       // Links tippen: Giftspritzer, Geschoss im leichten Bogen, +1 Stapel
-      kurz: { form: 'spritzer', tempo: 28, schaden: 4, stapel: 1, weite: 24, abkling: 0.5 },
+      kurz: { form: 'spritzer', tempo: 28, schaden: 6, stapel: 1, weite: 24, abkling: 0.5 },
       // Links halten: Gasbombe, wächst in der Hand (2 s), fliegt im Bogen, platzt zu einer Wolke, die mit dem Wind treibt
-      lang: { form: 'gasbombe', tempo: 16, weite: 22, schaden: [4, 12], stapel: 1, wolke: { r: [3.5, 5.5], dauer: [4, 7], wind: 0.35, stapelJeS: 1 } },
+      lang: { form: 'gasbombe', tempo: 16, weite: 22, schaden: [6, 18], stapel: 1, wolke: { r: [3.5, 5.5], dauer: [4, 7], wind: 0.35, stapelJeS: 1 } },
       // Q Seuche: trifft ein Ziel (+stapel), dann springen seine Stapel als Schwaden auf bis zu ziele − 1 Nachbarn in sprung m
       // (weitergabe = Anteil der Stapel, mindestens 1)
-      q: { form: 'seuche', schaden: 6, stapel: 2, ziele: 3, sprung: 5.5, weitergabe: 1.0, weite: 120, abkling: 14 },
+      q: { form: 'seuche', schaden: 8, stapel: 2, ziele: 3, sprung: 5.5, weitergabe: 1.0, weite: 120, abkling: 14 },
       // E Faulnebel: Nebel quillt r m um den Helden (dauer s), +stapel beim Ausbruch, darin stapelJeS je Sekunde;
       // Gegner im Nebel verlieren den Helden blind s aus den Augen
       e: { form: 'faulnebel', r: 4.5, dauer: 4, stapel: 2, stapelJeS: 1, blind: 2, abkling: 16 },
@@ -138,7 +138,7 @@ export const ELEMENTE = {
       r: { form: 'giftstrahl', stapel: 1 },
       // F Pestwolke: Wolke r m rollt über den Zielpunkt, alle darin sofort auf stapel (= voll), schaden beim Ausbruch,
       // Wolke bleibt dauer s, treibt mit wind m/s, stapelJeS je Sekunde
-      f: { form: 'pestwolke', weite: 32, r: 7, dauer: 7, stapel: 5, schaden: 25, wind: 0.25, stapelJeS: 1 },
+      f: { form: 'pestwolke', weite: 32, r: 7, dauer: 7, stapel: 5, schaden: 40, wind: 0.25, stapelJeS: 1 },
     },
   },
   // Schwarzwasser (Effekte-Paket 08.12., Runde 2 + Element-Pass): Wasser als Körper (wasser.js), tintenschwarz mit weißem Schaum.
@@ -179,19 +179,19 @@ export const ELEMENTE = {
     zustand: { art: 'nass', dauer: 5, langsamer: 0.3, boss: 0.5, umwerfen: 1.2 },
     zauber: {
       // Links tippen: Peitsche, Strang knallt nach FLUT.peitsche (0,15 s) aufs Ziel, schiebt stoss m, macht nass
-      kurz: { form: 'peitsche', schaden: 7, weite: 12, stoss: 1.2, abkling: 0.5 },
+      kurz: { form: 'peitsche', schaden: 11, weite: 12, stoss: 1.2, abkling: 0.5 },
       // Links halten: Flutkugel im Bogen, Ringwelle r m läuft mit 7 m/s, schiebt bis stoss m (Nasse fallen um);
       // wen die Ringwelle erreicht (nicht der direkte Treffer): Anteil ring vom Schaden, nach außen weniger
-      lang: { form: 'flutkugel', tempo: 18, weite: 22, schaden: [8, 20], r: [3.5, 6], stoss: 4, welle: 7, ring: 0.6 },
+      lang: { form: 'flutkugel', tempo: 18, weite: 22, schaden: [12, 30], r: [3.5, 6], stoss: 4, welle: 7, ring: 0.6 },
       // Q Sog: Strudel bei weite, zieht alle in r m in dauer s zur Mitte, dann Fontäne: schaden, hoch m hochgeworfen, nass
-      q: { form: 'sog', weite: 120, r: 6, dauer: 1.4, schaden: 12, hoch: 1.1, abkling: 14 },
+      q: { form: 'sog', weite: 120, r: 6, dauer: 1.4, schaden: 16, hoch: 1.1, abkling: 14 },
       // E Welle: Kegel kegel° vom Helden bis weite m in 1 s, schaden, schiebt stoss m, wirft immer um
-      e: { form: 'welle', weite: 9, kegel: 70, hoehe: 2, schaden: 14, stoss: 4, abkling: 16 },
+      e: { form: 'welle', weite: 9, kegel: 70, hoehe: 2, schaden: 18, stoss: 4, abkling: 16 },
       // R (Magier-Strahl aus klassen.js): Wasserstrahl schiebt schub m/s, macht nass
       r: { form: 'wasserstrahl', schub: 3 },
       // F Sturzflut: Wand (bis 8 m hoch) wächst im Einfrieren hinter der Mitte (Abstand + 0,9 r), rollt beim Ruck in 1,25 s
       // bis 4 m vor den Helden (FLUT.sturz.r1); wen die Front erreicht: schaden, stoss m zum Helden, hoch m hochgeworfen, umwerfen s am Boden
-      f: { form: 'sturzflut', weite: 32, r: 10, schaden: 50, stoss: 3, hoch: 1.4, umwerfen: 2 },
+      f: { form: 'sturzflut', weite: 32, r: 10, schaden: 70, stoss: 3, hoch: 1.4, umwerfen: 2 },
     },
   },
   grabeserde: {
@@ -230,13 +230,13 @@ export const ELEMENTE = {
     zustand: { art: 'erschuettert', dauer: 6, bonus: 0.25, schwer: 25, umwerfen: 1.2, boss: 0.5 },
     zauber: {
       // Links tippen: Dreckwurf, krumen Stücke streuen ±streuung° bis weite m (Schrot), Getroffene erschüttert, blenden s geblendet
-      kurz: { form: 'dreckwurf', krumen: 7, schaden: 3, weite: 10, streuung: 12, blenden: 0.8, abkling: 0.45 },
+      kurz: { form: 'dreckwurf', krumen: 7, schaden: 4, weite: 10, streuung: 12, blenden: 0.8, abkling: 0.45 },
       // Links halten: Felsbrocken wächst in der Hand, Bogenwurf mit tempo m/s, Aufschlag r m, rollt danach rollen m weiter (FELS.rollen), wirft um
       lang: { form: 'felsbrocken', tempo: 16, weite: 20, schaden: [30, 70], r: [2.5, 4], rollen: 5, umwerfen: 1.2 },
       // Q Spitzen: Linie bis weite m, breite m; wer darauf steht: schaden, hoch m angehoben (Zeit je Abstand: spitzenZeit)
       q: { form: 'spitzen', weite: 14, breite: 1.6, schaden: 35, hoch: 1.2, abkling: 8 },
       // E Erdwall: Platten im Bogen 3,4 m vor dem Helden, laenge m, hoehe m, stehen dauer s, halten Geschosse auf; zu Nahe: schaden, stoss m
-      e: { form: 'erdwall', laenge: 5, hoehe: 2.2, dauer: 6, stoss: 1.5, schaden: 15, abkling: 12 },
+      e: { form: 'erdwall', laenge: 5, hoehe: 2.2, dauer: 6, stoss: 1.5, schaden: 18, abkling: 12 },
       // R: Steinhagel (Fläche r m am Fadenkreuz bis weite m, dauer s, dps). Der Magier-Strahl aus klassen.js zeigt sonst Krumen und Steine
       r: { form: 'steinhagel', dauer: 2, weite: 14, r: 3, dps: 22 },
       // F Grabeinsturz: Steine heben sich im Einfrieren, beim Ruck Gruben unter allen in r m, gefangen s eingesunken (grabZeit in erdbild.js), Brocken regnen brocken s, schaden
@@ -291,10 +291,10 @@ export const ELEMENTE = {
     zauber: {
       // Formen wie beim Feuer, Wirkung eigen (Wunsch 10.12.: Blut überall gleichwertig): Blutgeschoss, Blutball (lache s statt Brand:
       // wer in der Lache steht, kriegt je zustand.tick einen Stapel), Q Blutfaden (blut Stapel je Ziel), E Aderlass (heilJe Leben je Ziel)
-      kurz: { form: 'geschoss', tempo: 36, schaden: 8, flaeche: { r: 1.2, schaden: 4 }, abkling: 0.5 },
-      lang: { form: 'feuerball', tempo: 26, schaden: [8, 22], flaeche: { r: [3, 6], schaden: [5, 14] }, brand: [2.4, 3.6], lache: true },
-      q: { form: 'kette', schaden: 12, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 120, abkling: 14, blut: 2 },
-      e: { form: 'ring', r: 4.5, schaden: 15, abfall: 0.4, abkling: 16, heilJe: 4 },
+      kurz: { form: 'geschoss', tempo: 36, schaden: 13, flaeche: { r: 1.2, schaden: 6 }, abkling: 0.5 },
+      lang: { form: 'feuerball', tempo: 26, schaden: [12, 34], flaeche: { r: [3, 6], schaden: [8, 21] }, brand: [2.4, 3.6], lache: true },
+      q: { form: 'kette', schaden: 16, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 120, abkling: 14, blut: 2 },
+      e: { form: 'ring', r: 4.5, schaden: 20, abfall: 0.4, abkling: 16, heilJe: 4 },
       // F Blutmond: alle Blutenden in r m platzen (platzen + jeStapel je Stapel), der Held saugt saugen davon als Leben auf
       f: { form: 'blutmond', weite: 32, r: 15, platzen: 20, jeStapel: 8, saugen: 0.5 },
     },

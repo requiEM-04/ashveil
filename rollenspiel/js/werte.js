@@ -1,9 +1,9 @@
 // Einstellbare Werte für Bewegung, Sprung und Kamera. Die Regler-Tafel setzt sie später im Spiel,
 // gespeichert im Browser unter 'ashveil.werte'. Einheiten: Meter, Sekunden, Grad.
 export const STANDARD = {
-  gehen: 3.0,            // m/s mit X (Rückmeldung 10.12.: Regler-Werte, Bewegung alles auf Maximum)
-  laufen: 7.0,           // m/s normal
-  rennen: 11.0,          // m/s mit Umschalt
+  gehen: 2.4,            // m/s mit X (Rückmeldung 11.12.: alles wieder etwas langsamer, vorher 3 / 7 / 11)
+  laufen: 5.6,           // m/s normal
+  rennen: 8.8,           // m/s mit Umschalt
   rueckwaerts: 1.2,      // m/s rückwärts beim Zielen (Walk_Back passt zu 0,73 m/s)
   beschleunigung: 70,    // m/s² am Boden
   bremsen: 70,           // m/s² am Boden ohne Eingabe
@@ -29,7 +29,7 @@ export const STANDARD = {
 
 const SCHLUESSEL = 'ashveil.werte';
 // Stand der Standardwerte: ändern sie sich (neuer Sprung), gelten gespeicherte Bewegungswerte nicht mehr, Kamera und Maus bleiben
-const STAND = 4;
+const STAND = 5;
 const BLEIBEN = ['kamAbstand', 'kamHoehe', 'kamSchulter', 'sichtfeld', 'maus', 'mausYUmkehren'];
 export const W = { ...STANDARD };
 try {

@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.80';
-import { freieStrecke } from './physik.js?v=n0.80';
-import { RUHE } from './ruhe.js?v=n0.80';
+import { W } from './werte.js?v=n0.81';
+import { freieStrecke } from './physik.js?v=n0.81';
+import { RUHE } from './ruhe.js?v=n0.81';
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -56,7 +56,7 @@ export class Verfolger {
   maus(dx, dy, rad) {
     // nach dem Wirken der Ulti: wer die Maus bewegt, holt sich die Kamera zurück
     if (this.kino?.frei && Math.abs(dx) + Math.abs(dy) > 4) this.kinoEnde();
-    const f = 0.0021 * W.maus;
+    const f = 0.0021 * W.maus * (this.bremse ?? 1);   // bremse: Zielhilfe der Muskete (waffen.js)
     this.gier -= dx * f;
     this.nick -= dy * f * (W.mausYUmkehren ? -1 : 1);
     this.nick = Math.max(-1.25, Math.min(0.85, this.nick));

@@ -6,10 +6,10 @@
 // Während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.80';
-import { AKTIV } from '../kampf/elemente.js?v=n0.80';
-import { clipAnwenden } from './spiegel.js?v=n0.80';
-import { SILHOUETTE } from './profilbild.js?v=n0.80';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.81';
+import { AKTIV } from '../kampf/elemente.js?v=n0.81';
+import { clipAnwenden } from './spiegel.js?v=n0.81';
+import { SILHOUETTE } from './profilbild.js?v=n0.81';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -92,6 +92,9 @@ class Figur {
   stand(m) {
     if (!this.aktiv) return;
     const s = { t: performance.now(), p: V(...m.p), r: m.r, m };
+    // Weiter Sprung (Übertritt Krypta ↔ Arena, Wiederkehr): alte Stände weg, sonst mischt das Bild quer durch die Welt
+    const vor = this.puffer.at(-1);
+    if (vor && vor.p.distanceToSquared(s.p) > 25 * 25) this.puffer.length = 0;
     this.puffer.push(s);
     if (this.puffer.length > 30) this.puffer.shift();
     this.fussNeu.copy(s.p);
