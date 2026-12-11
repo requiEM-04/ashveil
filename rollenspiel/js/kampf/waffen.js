@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.77';
-import * as klang from '../../../js/klang.js?v=n0.77';
-import { Zeitvertrag } from './zeit.js?v=n0.77';
-import * as toene from './toene_datei.js?v=n0.77';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.77';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.77';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.77';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.77';
+import { R, festerQuader } from '../physik.js?v=n0.78';
+import * as klang from '../../../js/klang.js?v=n0.78';
+import { Zeitvertrag } from './zeit.js?v=n0.78';
+import * as toene from './toene_datei.js?v=n0.78';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.78';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.78';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.78';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.78';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
