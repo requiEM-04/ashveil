@@ -6,8 +6,8 @@
   <title>Ashveil · Testgelände</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.76">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.76">
+  <link rel="stylesheet" href="stil.css?v=n0.77">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.77">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -21,7 +21,9 @@
     <canvas id="buehne" aria-hidden="true"></canvas>
     <nav class="menue" aria-label="Hauptmenü">
       <button class="punkt" data-spiel><span class="raute l"></span>Feldzug beginnen<span class="raute r"></span></button>
-      <div class="paar"><button class="punkt klein" data-raum-neu>Raum erzeugen</button><button class="punkt klein" data-raum-bei>Raum beitreten</button></div>
+      <div class="paar" data-raum-paar><button class="punkt klein" data-raum-neu>Raum erzeugen</button><button class="punkt klein" data-raum-bei>Raum beitreten</button></div>
+      <!-- offener Raum dieses Tabs (übers Hauptmenü aus dem Spiel gegangen): zurück oder endgültig verlassen -->
+      <div class="paar offen" data-raum-offen hidden><button class="punkt klein" data-raum-zurueck>Zurück in Raum <b data-raum-offen-code>0000</b></button><button class="punkt klein" data-raum-aus>Raum verlassen</button></div>
       <div class="trenner"></div>
       <button class="punkt" data-karte><span class="raute l"></span>Das Niemandsland<span class="raute r"></span></button>
       <button class="punkt" data-profil><span class="raute l"></span>Profil<span class="raute r"></span></button>
@@ -96,7 +98,6 @@
     <h1>Testgelände</h1>
     <p class="unter">Laufen, Springen, Parkour und Übungsplatz mit Waffen und Zaubern</p>
     <button id="los" class="knopf haupt">Spielen</button>
-    <button id="zumKampf" class="knopf">Zum Testkampf</button>
     <button id="zumMenue" class="knopf">Hauptmenü</button>
     <div id="heldKasten">
       <span class="titel">Held</span>
@@ -185,6 +186,6 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.76"></script>
+  <script type="module" src="js/einstieg.js?v=n0.77"></script>
 </body>
 </html>
