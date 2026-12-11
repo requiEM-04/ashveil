@@ -207,7 +207,30 @@
 #gefallen span::before { content: ""; display: block; width: 9rem; height: 1px; margin: 0 auto 12px; background: linear-gradient(90deg, transparent, rgba(196, 48, 59, .8), transparent); }
 :is(#gegnerleisten, #strohleisten) .gleiste span { font: 400 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; text-transform: none; }
 :is(#gegnerleisten, #strohleisten) .gleiste b { box-shadow: 0 0 0 1px rgba(0, 0, 0, .7), 0 0 0 2px rgba(176, 141, 60, .18); }
-#lebenslage .leben span, #lebenslage .stufe b { font-family: var(--serif); }
+/* ---------- Leben, Stufe, Erfahrung unten links: Stufe als Altgold-Raute, Leisten auf Glas mit Winkeln und Lichtlinie ---------- */
+#lebenslage { align-items: center; gap: 12px; }
+#lebenslage .stufe { position: relative; width: 58px; height: 58px; display: grid; place-items: center; background: none; border: 0; box-shadow: none; }
+#lebenslage .stufe::before { content: ""; position: absolute; inset: 9px; transform: rotate(45deg);
+  background: radial-gradient(circle at 50% 40%, rgba(40, 36, 26, .95), rgba(8, 9, 9, .96) 75%);
+  border: 1px solid rgba(201, 169, 106, .75); box-shadow: 0 0 0 3px rgba(8, 9, 9, .55), 0 0 0 4px rgba(176, 141, 60, .28), 0 0 16px rgba(176, 141, 60, .25), inset 0 0 10px rgba(0, 0, 0, .7); }
+#lebenslage .stufe b { position: relative; z-index: 1; font: 400 24px/1 var(--serif); font-variant-numeric: lining-nums; color: var(--knochen); text-shadow: 0 0 10px rgba(232, 214, 170, .35), 0 1px 2px #000; }
+#lebenslage .stufe small { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); z-index: 1; font: 400 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .18em; text-transform: none; color: var(--gold-hell); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+#lebenslage.aufstieg .stufe { animation: none; }
+#lebenslage.aufstieg .stufe::before { animation: stufeAuf 1.2s ease-out; }
+@keyframes stufeAuf { 0% { background: rgba(201, 169, 106, .7); box-shadow: 0 0 0 3px rgba(8, 9, 9, .55), 0 0 0 4px rgba(232, 207, 148, .9), 0 0 34px rgba(232, 207, 148, .9); } }
+#lebenslage .leisten { --w: rgba(191, 161, 104, .55); padding: 9px 13px 10px; gap: 5px; border: 1px solid rgba(176, 141, 60, .22);
+  background:
+    linear-gradient(var(--w), var(--w)) left 3px top 3px / 8px 1px no-repeat, linear-gradient(var(--w), var(--w)) left 3px top 3px / 1px 8px no-repeat,
+    linear-gradient(var(--w), var(--w)) right 3px bottom 3px / 8px 1px no-repeat, linear-gradient(var(--w), var(--w)) right 3px bottom 3px / 1px 8px no-repeat,
+    var(--lichtlinie), radial-gradient(ellipse 130% 110% at 50% 0%, rgba(24, 25, 22, .86), rgba(8, 9, 9, .9) 75%);
+  box-shadow: 0 12px 30px -14px #000, inset 0 0 16px rgba(0, 0, 0, .55); }
+#lebenslage .leben { height: 15px; background: linear-gradient(180deg, #050505, #121111); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .9), 0 0 0 1px rgba(176, 141, 60, .3); }
+#lebenslage .leben .wert { background: linear-gradient(180deg, #d4404a 0%, #a01e29 42%, #5c0c13 100%); box-shadow: inset 0 1px 0 rgba(255, 214, 204, .35), inset 0 -1px 0 rgba(0, 0, 0, .4); }
+#lebenslage .leben span { font: 400 14px/15px var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .06em; }
+#lebenslage .schild { height: 4px; box-shadow: 0 0 0 1px rgba(176, 141, 60, .16); }
+#lebenslage .schild i { background: linear-gradient(180deg, #efe6d3, #9c9482); box-shadow: 0 0 6px rgba(232, 220, 200, .4); }
+#lebenslage .xp { height: 3px; background: #050505; box-shadow: 0 0 0 1px rgba(176, 141, 60, .2); }
+#lebenslage .xp i { background: linear-gradient(90deg, #6f5a2c, var(--gold-hell) 75%, #f0dfb4); box-shadow: 0 0 6px rgba(201, 169, 106, .6); }
 
 /* ---------- Heldenerschaffung: über der verschwommenen Schlund-Szene, Karten als Glas ---------- */
 #heldenwahl { background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(5, 6, 6, .35), rgba(2, 3, 3, .9)), url(menue/schlund.jpg) 62% center / cover no-repeat #000; }
