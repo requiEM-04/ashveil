@@ -8,8 +8,8 @@
 // bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.73';
-import { zuf, zw } from './teilchen.js?v=n0.73';
+import { rauschTextur } from './feuer.js?v=n0.74';
+import { zuf, zw } from './teilchen.js?v=n0.74';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

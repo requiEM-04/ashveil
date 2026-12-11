@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.73';
-import * as klang from '../../../js/klang.js?v=n0.73';
-import { Zeitvertrag } from './zeit.js?v=n0.73';
-import * as toene from './toene_datei.js?v=n0.73';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.73';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.73';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.73';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.73';
+import { R, festerQuader } from '../physik.js?v=n0.74';
+import * as klang from '../../../js/klang.js?v=n0.74';
+import { Zeitvertrag } from './zeit.js?v=n0.74';
+import * as toene from './toene_datei.js?v=n0.74';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.74';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.74';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.74';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.74';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -90,7 +90,7 @@ export const ANGRIFFE = {
 // Der Schlag von oben bleibt beim dritten Hieb der Folge. Hammer: Hieb3 weiter, Aufschlag am Boden.
 const LADEN = {
   schwert: { clip: 'Schwert_Hieb2_2', von: 2 / 30, halt: 3 / 30, kontakt: 7 / 30, bis: 14 / 30, spitze: 0.88, rund: true, ein: 0.16,
-    schaden: l => Math.round(16 + 20 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.2 + l * 1.6, gross: l => 1 + 0.75 * l,
+    schaden: l => Math.round(24 + 28 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.2 + l * 1.6, gross: l => 1 + 0.75 * l,
     tempo: 0.9, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
     schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
@@ -712,7 +712,7 @@ export class Waffen {
       }
       getroffen = this.puppen.liste.filter(p => Math.hypot(p.p.x - vorn.x, p.p.z - vorn.z) < flaeche + 0.5 && Math.abs(p.p.y - s.fuss.y) < 1.5);
     } else {
-      getroffen = this.puppen.imBogen(s.fuss, s.blick, an.reichweite, an.bogen).slice(0, 1).map(z => z.puppe);
+      getroffen = this.puppen.imBogen(s.fuss, s.blick, an.reichweite, an.bogen).slice(0, k.ziele ?? 1).map(z => z.puppe);
     }
     if (this.zonenZeigen) this.zoneZeigen(s.fuss, s.blick, flaeche ? null : an.reichweite, flaeche ? an.bogen : an.bogen, flaeche);
     // nicht durch Wände: Sichtlinie von der Brust zum Rumpf des Ziels (nur Welt)
