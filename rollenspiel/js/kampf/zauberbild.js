@@ -10,26 +10,26 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.78';
-import { RUHE } from '../ruhe.js?v=n0.78';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.78';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.78';
-import { Faeden } from './faden.js?v=n0.78';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.78';
-import { VERKOHLEN } from './verkohlen.js?v=n0.78';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.78';
-import { NAHKAMPF } from './nahkampf.js?v=n0.78';
-import { FORMEN } from './formen.js?v=n0.78';
-import { GIFT } from './gift.js?v=n0.78';
-import { WASSERBILD } from './wasserbild.js?v=n0.78';
-import { ERDBILD } from './erdbild.js?v=n0.78';
-import { KLINGENBILD } from './klingenbild.js?v=n0.78';
-import { BLUTBILD } from './blutbild.js?v=n0.78';
-import { RAILBILD } from './railbild.js?v=n0.78';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.78';
-import { ELEMENTE } from './elemente.js?v=n0.78';
-import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.78';
-import * as toeneDatei from './toene_datei.js?v=n0.78';
+import { feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen } from './feuer.js?v=n0.79';
+import { RUHE } from '../ruhe.js?v=n0.79';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, FLECK_LAUB, zuf, zw } from './teilchen.js?v=n0.79';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.79';
+import { Faeden } from './faden.js?v=n0.79';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.79';
+import { VERKOHLEN } from './verkohlen.js?v=n0.79';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.79';
+import { NAHKAMPF } from './nahkampf.js?v=n0.79';
+import { FORMEN } from './formen.js?v=n0.79';
+import { GIFT } from './gift.js?v=n0.79';
+import { WASSERBILD } from './wasserbild.js?v=n0.79';
+import { ERDBILD } from './erdbild.js?v=n0.79';
+import { KLINGENBILD } from './klingenbild.js?v=n0.79';
+import { BLUTBILD } from './blutbild.js?v=n0.79';
+import { RAILBILD } from './railbild.js?v=n0.79';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.79';
+import { ELEMENTE } from './elemente.js?v=n0.79';
+import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.79';
+import * as toeneDatei from './toene_datei.js?v=n0.79';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -42,9 +42,22 @@ const STIL = {};
 const BILD = new WeakMap();   // Element-Blatt → Bild-Blatt (Blut mit art 'wasser')
 const _blitzF = new T.Color(), _mischF = new T.Color();   // Blitzlicht mit Mischfarbe aus dem Element-Blatt (lichtMisch)
 const E_RAUCH = T.TSL.uniform(new T.Color('#050304')), E_RAUCH_TIEF = T.TSL.uniform(new T.Color('#030203'));
-function stilAus(E) {
+// Nur die Werte (ohne Uniforms): gilt auch kurz für einen Effekt in einem anderen Element (Zauber eines Mitspielers, _mitElement)
+function stilFelder(E) {
   Object.assign(STIL, { E, blitz: E.art === 'blitz', gift: E.art === 'gift', wasser: E.art === 'wasser', erde: E.art === 'erde', funken: E.funken, glut: E.glut, funkenB: E.funkenB, russ: E.rauchT,
     fleck: E.fleck, welle: E.fleckRing, licht: E.licht, hell: E.lichtHell, funke: E.lichtFunke, mitteL: E.lichtBlitzMitte, grund: E.lichtGrund });
+}
+// Element-Blatt je Kennung (Blut mit den Flüssig-Bildern) und umgekehrt die Kennung je Blatt (für den Spiegel im Mehrspieler)
+const KENNUNG = new Map(Object.entries(ELEMENTE).map(([id, E]) => [E, id]));
+export function bildBlatt(id) {
+  const E0 = ELEMENTE[id] || ELEMENTE.schwarzfeuer;
+  if (!E0.bild) return E0;
+  let E = BILD.get(E0);
+  if (!E) { E = { ...E0, art: E0.bild }; BILD.set(E0, E); KENNUNG.set(E, id); }
+  return E;
+}
+function stilAus(E) {
+  stilFelder(E);
   paletteSetzen('element', E.palette); paletteSetzen('elementKoerper', E.paletteKoerper); paletteSetzen('elementMarke', E.paletteMarke);
   E_RAUCH.value.set(E.rauch); E_RAUCH_TIEF.value.set(E.rauchTief);
   BALLEN_GLUT.value.setRGB(...E.rauchGlut);
@@ -151,6 +164,7 @@ export class Zauberbild {
     this._rueckPools(szene);   // Blitz-Ulti Rückschlag: Leitpfade in Held-Zeit
     this._nahPools(szene);     // Nahkampf: Steinsplitter, Risse, Krumen, Fasern
     this._formPools(szene);    // Klassen-Kits: Vorwarnung (Kontur und Füllung)
+    this._ringPool(szene);     // feiner Ring um fliegende Kugeln (Mehrspieler 11.12.: Bälle besser verfolgen)
     this._giftPools(szene);    // Pesthauch: Gas in Welt-Zeit, Stapel-Striche
     this._wasserPools(szene);  // Schwarzwasser: Wasser-Körper, Tropfen in Welt- und Held-Zeit
     this._erdPools(szene);     // Grabeserde: Brocken, Splitter, Spitzen, Platten, Risse, Krumen (nach _nahPools)
@@ -166,7 +180,7 @@ export class Zauberbild {
   // Element tauschen: Paletten, Rauch, Brandflecken, Blitze, Figuren, Schweif, Bildrand und Frost-Akzent (nur Uniforms)
   elementSetzen(id) {
     // Bild-Art: Blut zeigt die Flüssig-Bilder (bild: 'wasser'); die Mechanik (waffen.js) behält ihre eigene Art
-    const E0 = ELEMENTE[id] || ELEMENTE.schwarzfeuer, E = E0.bild ? (BILD.get(E0) || BILD.set(E0, { ...E0, art: E0.bild }).get(E0)) : E0;
+    const E = bildBlatt(id);
     stilAus(E);
     for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.blitzeL, this.faeden]) { B.U.kern.value.setRGB(...E.blitzKern); B.U.huelle.value.set(E.blitzHuelle); B.U.mitte.value.set(E.blitzMitte); B.U.deck.value = E.blitzHuelleDeck ?? 0.85; B.U.weich.value = E.blitzHuelleWeich ?? 5; }
     BROCKEN.farbe.value.setRGB(...E.koerperGlut);
@@ -182,8 +196,17 @@ export class Zauberbild {
   }
   // Während ein Effekt läuft, gilt sein eigenes Element (beim Start gemerkt): wechselt man das Element, während ein Erd-Stein
   // noch fliegt, sucht der sonst Staubfarben im Wasser-Blatt (Fehler, Seite lud neu, Rückmeldung 09.12.)
+  // Auch die STIL-Werte folgen dem Element des Effekts (Mehrspieler 11.12.: ein Erd-Stein des Mitspielers kam beim Wasser-Magier
+  // als Wasser an). Paletten und Uniforms bleiben die des eigenen Elements.
   get element() { return this._elementJetzt || STIL.E; }
-  _mitElement(E, fn) { const alt = this._elementJetzt; this._elementJetzt = E; try { return fn(); } finally { this._elementJetzt = alt; } }
+  elementKennung() { return KENNUNG.get(this.element) ?? 'schwarzfeuer'; }
+  elementBlatt(id) { return bildBlatt(id); }
+  _mitElement(E, fn) {
+    const alt = this._elementJetzt, stil = E && E !== STIL.E ? { ...STIL } : null;
+    this._elementJetzt = E;
+    if (stil) { stilFelder(E); if (E.art === 'wasser') this._wasserBis = Math.max(this._wasserBis ?? 0, this.uhr + 4); }
+    try { return fn(); } finally { this._elementJetzt = alt; if (stil) Object.assign(STIL, stil); }
+  }
 
   // Nach dem Vorab-Bauen (compileAsync): alles verstecken
   bereit() {
@@ -198,6 +221,7 @@ export class Zauberbild {
     this._erdLeeren();
     this._klingenLeeren(); this._blutLeeren(); this._railLeeren();
     this._kugelLeeren();
+    for (const r of this.ringe) { r.visible = false; r.userData.frei = true; }
     this.bild(0.02);
   }
 
@@ -459,8 +483,47 @@ export class Zauberbild {
     return h;
   }
 
+  // Feiner Ring um jede fliegende Kugel in der hellen Kante des Elements (beim Mitspieler im Element des Werfers):
+  // so sieht man die Bälle auch weit weg und im Getümmel. Immer gleich zur Kamera, wird mit dem Abstand mitgroß (mind. ~14 px).
+  _ringPool(szene) {
+    const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), R = N / 2 - 8;
+    g.strokeStyle = '#fff';
+    for (const [a, b] of [[0.25, 9], [0.55, 5], [1, 2.4]]) { g.globalAlpha = a; g.lineWidth = b; g.beginPath(); g.arc(N / 2, N / 2, R, 0, Math.PI * 2); g.stroke(); }
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    this.ringe = Array.from({ length: 10 }, () => {
+      const r = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
+      r.renderOrder = 32; r.position.set(0, -480, 0); r.userData.frei = true; szene.add(r);   // sichtbar bis bereit(): Shader mit bauen
+      return r;
+    });
+  }
+  _ballRing(folgen, h, radius) {
+    const r = folgen && h && this.ringe.find(x => x.userData.frei);
+    if (!r) return;
+    const E = this.element;
+    r.userData.frei = false; r.visible = true; r.material.color.set(E.kanteHell ?? E.kante); r.material.opacity = 0;
+    const weg = () => { r.visible = false; r.userData.frei = true; r.position.set(0, -480, 0); return false; };
+    let alt = null, flug = -1;   // erst sichtbar, wenn die Kugel fliegt (über 4 m/s), nicht beim Laden in der Hand
+    this.lauf((e, dt) => {
+      if (h.weg || (h.u ?? 0) >= 1 || e.t > 14) return weg();
+      const p = folgen(); if (!p) return weg();
+      if (flug < 0 && alt && dt > 0 && p.distanceTo(alt) / dt > 4) flug = e.t;
+      alt = (alt ?? v3()).copy(p);
+      r.position.copy(p);
+      const d = this.kam ? this.kam.position.distanceTo(p) : 6;
+      r.scale.setScalar(Math.max(radius * 1.9, d * 0.026));
+      r.material.opacity = flug < 0 ? 0 : 0.7 * glatt((e.t - flug) / 0.12) * glatt((d - 1) / 1.5);
+    });
+  }
+
+  // Fliegende Kugel: Bild je Element (_geschossBild) und dazu der feine Ring
+  geschoss(p, o = {}) {
+    const h = this._geschossBild(p, o);
+    this._ballRing(o.folgen, h, o.radius ?? 0.2);
+    return h;
+  }
   // Fliegende Kugel aus schwarzem Feuer: folgt der Spiel-Kugel, Schweif wächst, Funken und Ruß bleiben zurück
-  geschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
+  _geschossBild(p, { folgen = null, radius = 0.2, gross = false } = {}) {
     // Geladener Wurf bei Feuer und Pesthauch fliegt als Glaskugel (kugelbild.js)
     if (gross && KUGEL_ARTEN.has(STIL.E.art)) return this._kugelFlug(p, { folgen, radius });
     if (STIL.gift) return this._giftGeschoss(p, { folgen, radius, gross });
@@ -844,6 +907,7 @@ export class Zauberbild {
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
     const L = this.licht(STIL.licht, 8);
     this.ton('surren', { dauer: wachsen, gain: 0.1 }, q);
+    this._ballRing(folgen, h, 0.3);   // erscheint erst im Flug
     let flug = false, rad = 0.05, schnell = 0;
     this.lauf((e, dt) => {
       if (h.weg || e.t > 12) { this.gib(k); this.gib(kern); L.aus(); this.hitze(0, q, 0, 0); h.u = 1; return false; }

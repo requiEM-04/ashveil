@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.78';
-import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.78';
-import { Lobby } from './lobby.js?v=n0.78';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.78';
-import { Tafel } from './tafel.js?v=n0.78';
-import { GegnerNetz } from './gegnernetz.js?v=n0.78';
-import { profilbildMachen } from './profilbild.js?v=n0.78';
+import { Konto } from './konto.js?v=n0.79';
+import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.79';
+import { Lobby } from './lobby.js?v=n0.79';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.79';
+import { Tafel } from './tafel.js?v=n0.79';
+import { GegnerNetz } from './gegnernetz.js?v=n0.79';
+import { profilbildMachen } from './profilbild.js?v=n0.79';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -43,7 +43,7 @@ export class Netz {
     this.abtaster = new Abtaster({ held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild });
     // Effekte der anderen: je Mitspieler ein Abspieler (die Nummern der verfolgten Effekte zählt jeder Absender selbst)
     for (const f of mitspieler.plaetze) {
-      f.abspieler = new Abspieler({ effekte, gezeichnet, original: this.abtaster.original });
+      f.abspieler = new Abspieler({ effekte, gezeichnet, original: this.abtaster.original, zauberbild });
       f.senden = (m, sicher) => { if (f.id) this.raum.senden(m, sicher, f.id); };
     }
     // Ulti: bei den Mitspielern steht die Welt ebenfalls still und wird grau, bis die Entladung kommt
@@ -137,7 +137,7 @@ export class Netz {
     const f = this.mitspieler.von(id);
     if (f) this.tafel.meldung(`<b>${esc(f.name)}</b> hat den Raum verlassen.`);
     this.mitspieler.frei(id);
-    if (!this.mitspieler.anzahl) { this.abtaster.aktiv = false; this.abtaster.effekteAbholen(); }
+    if (!this.mitspieler.anzahl) { this.abtaster.aktiv = false; this.abtaster.effekteAbholen(); this.abtaster.endenAbholen(); }
     this.gastPruefen();
     this.tafel.neu();
   }
@@ -157,7 +157,7 @@ export class Netz {
     const f = this.mitspieler.von(von);
     if (m.a === 's') { if (f) { f.stand(m); f.abspieler.lage(m.f, m.fe); } if (m.g) this.gegnerNetz?.standNehmen(m.g, von); }
     else if (m.a === 'c') { if (f) for (const e of m.l) f.clip(e); }
-    else if (m.a === 'fx') f?.abspieler.abspielen(m.l);
+    else if (m.a === 'fx') { f?.abspieler.abspielen(m.l); if (m.fe) f?.abspieler.lage(null, m.fe); }
     else if (m.a === 'treffer') this.getroffen(m, von);
     else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l, m.id, m.von);
     else if (m.a === 'zeit') { if (von === this.raum.ersterId && !this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
@@ -187,6 +187,7 @@ export class Netz {
       this.verzug = this.verzug.filter(x => x.t > this.netzUhr);
       for (const x of jetzt) this.daten(x.m, x.von);
     }
+    for (const f of this.mitspieler.plaetze) f.abspieler?.aufraeumen();
     // Klasse gewechselt: Profil (und Bild) erneuern
     this.profilUhr += dt;
     if (this.profilUhr > 1) {
@@ -227,8 +228,8 @@ export class Netz {
       const s = this.abtaster.stand(), g = this.gegnerNetz?.standTeil();
       if (g) s.g = g;      // Gastgeber: Lage der Gegner im selben Paket
       this.raum.senden(s, false);
-      const fx = this.abtaster.effekteAbholen();
-      if (fx.length) this.raum.senden({ a: 'fx', l: fx }, true);
+      const fx = this.abtaster.effekteAbholen(), fe = this.abtaster.endenAbholen();
+      if (fx.length || fe.length) this.raum.senden(fe.length ? { a: 'fx', l: fx, fe } : { a: 'fx', l: fx }, true);
     }
     this.gegnerNetz?.bild();
     this.tafel.anzeige();
@@ -237,4 +238,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.78';
+export { Mitspieler } from './mitspieler.js?v=n0.79';

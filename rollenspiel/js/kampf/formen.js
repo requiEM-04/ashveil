@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.78';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.79';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.78';
+import { zuf, zw } from './teilchen.js?v=n0.79';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -21,6 +21,8 @@ const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 export const HEILER = { fleck: '#c8862a', funken: [4, 2.2, 0.6], kontur: '#d9a84a' };
 export const BLUT = [0.55, 0.02, 0.03];
 const punkt = q => (q && q.folgen ? q.folgen() : q)?.clone?.() ?? v3();
+// Konturen der Wirkflächen (Vorwarnung, Zonen, Wolken) am Boden: aus, nur die Effekte selbst zeigen (Rückmeldung 11.12.)
+const KONTUREN = false;
 const koerper = (m, s = 1) => v3(m.x + zw(-0.22, 0.22) * s, m.y + zw(-0.75, 0.5) * s, m.z + zw(-0.22, 0.22) * s);
 
 export const FORMEN = {
@@ -113,6 +115,7 @@ export const FORMEN = {
     return { kontur: geo(kp, ki), fuell: geo(fp, fuellIdx) };
   },
   _warn(art, o = {}) {
+    if (!KONTUREN) return null;
     const W = this.warnPool.find(w => w.frei) || this.warnPool.reduce((a, b) => (a.seit < b.seit ? a : b));
     W.frei = false; W.seit = this.uhr; const nr = (W.nr = (W.nr || 0) + 1);
     const g = this._warnGeo(art, o);
