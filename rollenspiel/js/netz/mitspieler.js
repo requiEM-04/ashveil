@@ -6,10 +6,10 @@
 // Während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.77';
-import { AKTIV } from '../kampf/elemente.js?v=n0.77';
-import { clipAnwenden } from './spiegel.js?v=n0.77';
-import { SILHOUETTE } from './profilbild.js?v=n0.77';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.78';
+import { AKTIV } from '../kampf/elemente.js?v=n0.78';
+import { clipAnwenden } from './spiegel.js?v=n0.78';
+import { SILHOUETTE } from './profilbild.js?v=n0.78';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -206,6 +206,7 @@ export class Mitspieler {
     for (const f of this.plaetze) for (const [h, i] of f.handles) this.handles.set(h, i);
   }
   get liste() { return this.friedlich ? [] : this.plaetze.flatMap(f => f.liste); }
+  get alle() { return this.plaetze.map(f => f.z); }
   get aktive() { return this.plaetze.filter(f => f.aktiv); }
   get anzahl() { return this.aktive.length; }
   // Zu zweit: Lage des anderen (für ältere Stellen); zu viert: alle Lagen (Wiederkehr möglichst weit weg)

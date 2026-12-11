@@ -20,6 +20,8 @@ export class Ziele {
     };
   }
   get liste() { return this.gruppen.flatMap(g => g.liste.filter(z => !z.tot)); }
+  // auch die toten (Zustände aufräumen): Gruppen mit eigenem alle (Mitspieler: liste ist leer, solange einer tot ist)
+  get alle() { return this.gruppen.flatMap(g => g.alle ?? g.liste); }
 
   // Nächste Ziele in einem Bogen vor p: Abstand bis reichweite, Winkel bis halb (rad)
   imBogen(p, blick, reichweite, halb = 1.0) {

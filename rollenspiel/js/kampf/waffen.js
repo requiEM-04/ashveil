@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.77';
-import * as klang from '../../../js/klang.js?v=n0.77';
-import { Zeitvertrag } from './zeit.js?v=n0.77';
-import * as toene from './toene_datei.js?v=n0.77';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.77';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.77';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.77';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.77';
+import { R, festerQuader } from '../physik.js?v=n0.78';
+import * as klang from '../../../js/klang.js?v=n0.78';
+import { Zeitvertrag } from './zeit.js?v=n0.78';
+import * as toene from './toene_datei.js?v=n0.78';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.78';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.78';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.78';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.78';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -342,7 +342,7 @@ export class Waffen {
     if (this.waelle.length) this.waelle = this.waelle.filter(w => { if (this.weltZeit < w.bis && !w.h.weg) return true; this.wallAbbau(w); return false; });
     this.kugelnBild(dW);
     this.blitzZustand(dW);
-    this.giftZustand(dW); this.blutZustand(dW);
+    this.toteAufraeumen(); this.giftZustand(dW); this.blutZustand(dW);
     if (this.blutArt) this.blutPreis();
     if (this.wartet) { this.wartet.t -= dt; if (this.wartet.t <= 0) this.wartet = null; }
 
@@ -969,14 +969,9 @@ export class Waffen {
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.16 + 0.24 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
               treff: 0.35 + l * 0.3, lock: null, lenkbar: true, ziel: zp, schwere: 9, fels: { rollen: L.rollen, umwerfen: L.umwerfen } });
           } else if (W) {
-            // Fadenkreuz weiter als weite m (oder am Himmel): Bogen auf den Boden weite m voraus, nicht steil in die Luft
+            // Fadenkreuz weiter als weite m (oder am Himmel): Ziel weite m entlang des Blicks (feuerkugel kürzt), die Kugel folgt der
+            // Neigung (Rückmeldung 11.12.: nach oben gezielt flog sie vorher immer im flachen Bogen nach vorn auf den Boden)
             const zp = ziel.punkt.clone();
-            if (zp.distanceTo(p) > L.weite) {
-              const h = V(zp.x - p.x, 0, zp.z - p.z);
-              if (h.lengthSq() < 1e-4) h.set(Math.sin(this.steuerung.blick), 0, Math.cos(this.steuerung.blick));
-              const q = p.clone().addScaledVector(h.normalize(), L.weite - 0.5);
-              zp.copy(this.boden(q.clone().setY(p.y + 6), 40) || q.setY(this.steuerung.fuss.y));
-            }
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.14 + 0.3 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
               treff: 0.35 + l * 0.35, lock: null, lenkbar: true, ziel: zp, schwere: 9, weite: L.weite, flut: { stoss: L.stoss, welle: L.welle, ring: L.ring ?? 0.4 } });
           }
@@ -1464,6 +1459,20 @@ export class Waffen {
     if (g.h) g.h.weg = true;
     g.h = this.zauberbild.vergiftet({ folgen: () => t.rumpf }, Math.ceil(g.n), Z.dauer);
     t.schwaechung = Math.ceil(g.n) >= Z.schwaechung.ab ? Z.schwaechung.schaden : 0;
+  }
+  // Zustände eines Ziels löschen (Gift, Blutung, Ladung, nass, erschüttert, Schwächung)
+  zustaendeWeg(t) {
+    if (t.ladung || t.ueberladen) { t.ladung = 0; t.ueberladen = false; this.ladungBild(t); }
+    if (t.gift || t.schwaechung) this.giftWeg(t);
+    if (t.nassH || t.nassBis) this.nassWeg(t);
+    if (t.erschH || t.erschBis || t.versenkt) this.erdeWeg(t);
+    t.blut = null;
+  }
+  // Tote verlieren ihre Zustände (Rückmeldung 11.12.: ein besiegter Mitspieler hatte nach der Wiederkehr noch Gift). Die Zustände
+  // laufen nur über lebende Ziele (puppen.liste); wer stirbt, fiel heraus und kam mit den alten Stapeln zurück. Gilt auch für
+  // Strohmänner und Gegner, die wieder aufstehen.
+  toteAufraeumen() {
+    for (const t of this.puppen.alle ?? []) if (t.tot && (t.gift || t.blut || t.ladung || t.ueberladen || t.schwaechung || t.nassH || t.nassBis || t.erschH || t.erschBis || t.versenkt)) this.zustaendeWeg(t);
   }
   giftWeg(t) {
     if (t.gift?.h) t.gift.h.weg = true;
