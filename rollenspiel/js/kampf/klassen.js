@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.75';
-import { KLASSEN } from './klassen_daten.js?v=n0.75';
-import * as toene from './toene_datei.js?v=n0.75';
-import { WELLE } from './klingenbild.js?v=n0.75';
+import { BLUT } from './formen.js?v=n0.76';
+import { KLASSEN } from './klassen_daten.js?v=n0.76';
+import * as toene from './toene_datei.js?v=n0.76';
+import { WELLE } from './klingenbild.js?v=n0.76';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -19,7 +19,7 @@ const GOLD = '#e2b85a';
 // Anführer: nach dem dritten Hieb ein Befehl (Puls durch den Körper, 2 s × 1,1 Schaden).
 export const HALTEN_KLASSE = {
   // Ausfall (Schurke, Schwert gehalten): geduckt laden (1 s bis voll), loslassen = Stich nach vorn, Weite und Schaden nach Ladung l
-  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 2.4 + 1.6 * l, dauer: 0.16, schaden: l => Math.round(16 + 16 * l), wucht: 1.0 },
+  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 3.5 + 2.5 * l, dauer: 0.18, schaden: l => Math.round(16 + 16 * l), wucht: 1.0, nachstich: l => 1.5 + 1.5 * l },
   // Wuchtschlag (Berserker, Hammer gehalten): lädt wie beim Krieger, Länge und Schaden nach Ladung l (0…1)
   wucht: { titel: 'Wuchtschlag', weite: l => 3.5 + 3 * l, schaden: l => Math.round(14 + 8 * l), wucht: l => 1.1 + 0.2 * l },
   befehl: { dauer: 2, mal: 1.1 },
@@ -310,7 +310,8 @@ export class Faehigkeiten {
   // spur: Rauchband entlang des Weges (sturmspur, Stärke spurSt); stich: schmales Band und Druckring (stichspur, Ausfall)
   // datei: Name eines Tons aus Datei (ansturm, ausfall), der beim Losrennen statt Wusch, Sturm-Ton und Bass spielt
   // anim: eigener Clip über den ganzen Ansturm ({ name, tempo, ein }), sonst Hieb langsam vorher und schnell am Ende
-  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, stich = false, spurSt = 1, datei = null, anim = null } = {}) {
+  // breite: halbe Breite der Trefferlinie; nachstich: { weite, anteil } Stoß läuft am Ende weiter (Ausfall, trifft mit anteil)
+  dashTreffer(n, d, { kegel = null, um = false, vor = 0.18, krit = false, spur = false, warn = true, stich = false, spurSt = 1, datei = null, anim = null, breite = 1.1, nachstich = null } = {}) {
     const w = this.w, s = w.steuerung, dir = this.vorne(), p = this.fuss(), blick = Math.atan2(dir.x, dir.z);
     const frei = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.3) - 0.4));
     const VOR = vor;
@@ -326,7 +327,7 @@ export class Faehigkeiten {
       const sturmTon = spur && !datei && toene.spiele('sturmschritt', { p: this.brust() });
       // Rauchband entlang des Weges (klingenbild.js)
       if (spur) this.zb.sturmspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, st: spurSt, ton: !sturmTon && !dateiTon });
-      if (stich) this.zb.stichspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, st: krit ? 1.3 : 1 });
+      if (stich) this.zb.stichspur({ folgen: () => this.fuss() }, d.dauer, { richtung: blick, st: krit ? 1.3 : 1, weiter: nachstich?.weite ?? 0 });
       // mit eigenem Bild ohne Prall (Funken flogen in die Kamera) und ohne Aura am Körper (wirkte angemalt)
       if (!spur && !stich) {
         this.zb.elementPrall(this.brust().addScaledVector(dir, -0.3), dir.clone().negate(), 1.2);
@@ -335,9 +336,15 @@ export class Faehigkeiten {
       // mit Sturmspur trägt deren Ton (sturm, Bass) den Druck: dann der Wusch ohne zweiten Bass
       if (spur) { if (!sturmTon && !dateiTon) this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust()); } else if (!dateiTon) this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
       w.effekte.wucht?.({ wackeln: 4 });
-      for (const { t, entlang } of this.linie(p, dir, frei, 1.1)) w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); });
+      const getroffen = new Set();
+      for (const { t, entlang } of this.linie(p, dir, frei, breite)) { getroffen.add(t); w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); }); }
       w.spaeter(d.dauer, () => {
         const ende = this.fuss();
+        // Nachstich: die Druckringe laufen weiter, wer davor steht, bekommt anteil des Schadens, wenn der erste Ring ankommt
+        if (nachstich) for (const { t, entlang } of this.linie(ende, dir, nachstich.weite + 0.8, 0.9)) {
+          if (getroffen.has(t)) continue;
+          w.spaeter(0.24 * Math.max(0, Math.min(1, entlang / (nachstich.weite + 1.5))), () => { this.hieb(t, Math.round(d.schaden * nachstich.anteil), { wucht: d.wucht * 0.8, richtung: dir.clone(), reaktion: 'schwer', krit }); });
+        }
         if (!anim) this.clip('hieb', { tempo: 1.4 });
         if (kegel) {
           const b = this.aufBoden(ende.clone().addScaledVector(dir, 0.3));
@@ -961,7 +968,8 @@ export class Faehigkeiten {
     const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 }, T = 1.8, VON = 4;
     const anim = this.w.held.hat('Schurke_Ausfall') ? { name: 'Schurke_Ausfall', tempo: T, von: VON / 30, ein: 0.06 } : null;
     this.nun = n;
-    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: anim ? (8 - VON) / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim });
+    this.dashTreffer(n, { weite: A.weite(l), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht }, { vor: anim ? (8 - VON) / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim,
+      breite: 1.3, nachstich: { weite: A.nachstich(l), anteil: 0.6 } });
   }
   // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
   // Glut und Größe nach Ladung). Loslassen: Hammer von oben, eine Linie aus dem Element bricht nach vorn (taumeln, nicht umwerfen).
