@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.81';
-import { KLASSEN } from './klassen_daten.js?v=n0.81';
-import * as toene from './toene_datei.js?v=n0.81';
-import { WELLE } from './klingenbild.js?v=n0.81';
+import { BLUT } from './formen.js?v=n0.82';
+import { KLASSEN } from './klassen_daten.js?v=n0.82';
+import * as toene from './toene_datei.js?v=n0.82';
+import { WELLE } from './klingenbild.js?v=n0.82';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -30,7 +30,7 @@ export const HALTEN_KLASSE = {
     element: {   // kopf: voller Kopftreffer je Element (Rückmeldung 09.12.: Gift-Kopf 160 plus Stapel war zu viel)
       feuer: { koerper: 85, kopf: 120, brand: 3 },   // brennt 3 s nach (Brand-Ticks aus dem Element-Blatt, etwa 12)
       blitz: { koerper: 80, kopf: 115, ladung: 2 },   // zwei Ladungen: mit einer dritten Überladung (Betäubung, springt weiter)
-      gift: { koerper: 72, kopf: 105, stapel: 2 },    // weniger direkt, dafür zwei Gift-Stapel (etwa 28 über 7 s)
+      gift: { koerper: 72, kopf: 105, stapel: 2 },    // weniger direkt, dafür zwei Gift-Stapel (etwa 16 über 6 s)
       wasser: { koerper: 80, kopf: 115, schub: 3 },   // durchnässt (langsamer) und 3 m zurückgestoßen
       erde: { koerper: 80, kopf: 115 },               // erschüttert (+25 % Schaden für 6 s)
       blut: { koerper: 80, kopf: 115, blut: 3 },      // drei Blutungs-Stapel (der Treffer selbst und zwei dazu)
