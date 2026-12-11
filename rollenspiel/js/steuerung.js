@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.79';
-import { STEIG_MAX } from './physik.js?v=n0.79';
+import { W } from './werte.js?v=n0.80';
+import { STEIG_MAX } from './physik.js?v=n0.80';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -325,4 +325,6 @@ export class Steuerung {
     this.blick = blick; this.fuss.copy(p);
     this.versetzt = true;           // für die Grafik: nicht von der alten Stelle herübergleiten
   }
+  // Übertritt durch einen Riss (arena.js): um d verschieben, Tempo, Blick und alles andere bleiben
+  versetzen(d) { this.fuss.add(d); this.kapsel.setzen(this.fuss); this.versetzt = true; }
 }

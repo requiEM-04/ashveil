@@ -202,6 +202,9 @@ export class Kapsel {
     const y = p.y + this.mitte + 0.06;
     this.koerper.setTranslation({ x: p.x, y, z: p.z }, true);
     this.koerper.setNextKinematicTranslation({ x: p.x, y, z: p.z });
+    // Collider sofort mitnehmen: sonst rechnet der nächste Schritt noch von der alten Stelle (nach einem Übertritt
+    // stand die Figur dort an der Wand und verlor ihr Tempo)
+    this.welt.propagateModifiedBodyPositionsToColliders?.();
   }
 
   // Fußpunkt (nach dem letzten Physikschritt)

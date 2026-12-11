@@ -4,9 +4,9 @@
 // voll (kein langsames Nachladen), das Leben nicht. Bei null Leben kippen sie um, versinken und steigen nach einer Weile an einer anderen Stelle aus der Erde.
 // Ein voll geladener Kopfschuss des Schützen (135 bis 155) wirft sie in einem Treffer um. Nur lokal (zu zweit sieht jeder seine eigenen).
 import * as T from 'drei';
-import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.79';
-import { ELEMENTE } from './elemente.js?v=n0.79';
-import * as toene from './toene_datei.js?v=n0.79';
+import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.80';
+import { ELEMENTE } from './elemente.js?v=n0.80';
+import * as toene from './toene_datei.js?v=n0.80';
 
 export const STROHMANN = {
   leben: 100, schild: 50,
@@ -22,7 +22,7 @@ const Y = V(0, 1, 0), qA = new T.Quaternion(), qB = new T.Quaternion(), achse = 
 
 export class Strohmaenner extends Puppen {
   // plaetze: [{ x, y, z, blick }] mögliche Stellen; anzahl: so viele stehen zugleich; held(): Fußpunkt des Helden
-  constructor(szene, welt, { plaetze = [], anzahl = 6, held = () => null, kamera = null } = {}) {
+  constructor(szene, welt, { plaetze = [], anzahl = 6, held = () => null, kamera = null, ebene = null } = {}) {
     super(szene, welt);
     const m = this.mat;
     m.holz = new T.MeshStandardMaterial({ color: '#2e2620', roughness: 0.9 });
@@ -33,7 +33,8 @@ export class Strohmaenner extends Puppen {
     m.schildHolz = new T.MeshStandardMaterial({ color: '#3a2c20', roughness: 0.85 });
     m.eisen = new T.MeshStandardMaterial({ color: '#4d4a45', roughness: 0.5, metalness: 0.7 });
     this.plaetze = plaetze; this.held = held; this.kamera = kamera; this.zb = null;
-    this.ebene = document.createElement('div'); this.ebene.id = 'strohleisten'; document.body.appendChild(this.ebene);
+    // ebene: Leisten einer zweiten Gruppe (Arena) in dieselbe Ebene wie die der ersten
+    if (ebene) this.ebene = ebene; else { this.ebene = document.createElement('div'); this.ebene.id = 'strohleisten'; document.body.appendChild(this.ebene); }
     const frei = [...plaetze].sort(() => Math.random() - 0.5);
     for (let i = 0; i < Math.min(anzahl, frei.length); i++) { const q = frei[i]; this.setzen(q.x, q.z, q.blick ?? 0, q.y ?? 0); }
   }

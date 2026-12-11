@@ -1,47 +1,48 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.79';
-import { physikStart, Kapsel } from './physik.js?v=n0.79';
-import * as testKarte from './testgelaende.js?v=n0.79';
-import * as lichtung from './lichtung.js?v=n0.79';
-import { Eingabe } from './eingabe.js?v=n0.79';
-import { Verfolger } from './kamera.js?v=n0.79';
-import { Held } from './held.js?v=n0.79';
-import { Steuerung } from './steuerung.js?v=n0.79';
-import { Pruefstand } from './pruefstand.js?v=n0.79';
-import { Regler } from './regler.js?v=n0.79';
-import { W } from './werte.js?v=n0.79';
-import { Staub } from './staub.js?v=n0.79';
-import { Druckwelle } from './druckwelle.js?v=n0.79';
-import { Windschweif } from './windschweif.js?v=n0.79';
-import * as toene from './kampf/toene_datei.js?v=n0.79';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.79';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.79';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.79';
-import { Parkour } from './parkour.js?v=n0.79';
-import { Effekte } from './kampf/effekte.js?v=n0.79';
-import { Puppen } from './kampf/puppen.js?v=n0.79';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.79';
-import { Zahlen } from './kampf/zahlen.js?v=n0.79';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.79';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.79';
-import { Gegner } from './kampf/gegner.js?v=n0.79';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.79';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.79';
-import { Nachbild } from './kampf/nachbild.js?v=n0.79';
-import { randPuls } from './kampf/teilchen.js?v=n0.79';
-import { Tageszeit } from './tageszeit.js?v=n0.79';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.79';
-import { Ziele } from './kampf/ziele.js?v=n0.79';
-import { Zustand } from './kampf/zustand.js?v=n0.79';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.79';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.79';
-import { Messlauf } from './messlauf.js?v=n0.79';
-import { Krypta } from './krypta.js?v=n0.79';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.79';
-import { Windstreifen } from './windstreifen.js?v=n0.79';
-import { Bewegungston } from './bewegungston.js?v=n0.79';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.80';
+import { physikStart, Kapsel } from './physik.js?v=n0.80';
+import * as testKarte from './testgelaende.js?v=n0.80';
+import * as lichtung from './lichtung.js?v=n0.80';
+import { Eingabe } from './eingabe.js?v=n0.80';
+import { Verfolger } from './kamera.js?v=n0.80';
+import { Held } from './held.js?v=n0.80';
+import { Steuerung } from './steuerung.js?v=n0.80';
+import { Pruefstand } from './pruefstand.js?v=n0.80';
+import { Regler } from './regler.js?v=n0.80';
+import { W } from './werte.js?v=n0.80';
+import { Staub } from './staub.js?v=n0.80';
+import { Druckwelle } from './druckwelle.js?v=n0.80';
+import { Windschweif } from './windschweif.js?v=n0.80';
+import * as toene from './kampf/toene_datei.js?v=n0.80';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.80';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.80';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.80';
+import { Parkour } from './parkour.js?v=n0.80';
+import { Effekte } from './kampf/effekte.js?v=n0.80';
+import { Puppen } from './kampf/puppen.js?v=n0.80';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.80';
+import { Zahlen } from './kampf/zahlen.js?v=n0.80';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.80';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.80';
+import { Gegner } from './kampf/gegner.js?v=n0.80';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.80';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.80';
+import { Nachbild } from './kampf/nachbild.js?v=n0.80';
+import { randPuls } from './kampf/teilchen.js?v=n0.80';
+import { Tageszeit } from './tageszeit.js?v=n0.80';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.80';
+import { Ziele } from './kampf/ziele.js?v=n0.80';
+import { Zustand } from './kampf/zustand.js?v=n0.80';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.80';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.80';
+import { Messlauf } from './messlauf.js?v=n0.80';
+import { Krypta } from './krypta.js?v=n0.80';
+import { Arena } from './arena.js?v=n0.80';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.80';
+import { Windstreifen } from './windstreifen.js?v=n0.80';
+import { Bewegungston } from './bewegungston.js?v=n0.80';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -137,17 +138,21 @@ async function start() {
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
   tageszeit.nachtHell = KARTE.NACHT_HELL || 1; tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
+  // Arena hinter dem Krypta-Riss (arena.js) mit eigenen Strohmännern; Leisten in derselben Ebene wie die der Lichtung
+  const arena = krypta ? new Arena(grafik.szene, welt, { krypta, stufe, effekte, druck }) : null;
+  const arenaStroh = arena ? new Strohmaenner(grafik.szene, welt, { plaetze: arena.plaetze, anzahl: 8, held: () => heldFuss(), kamera: grafik.kamera, ebene: strohmaenner.ebene }) : null;
   // Gegner zuerst: sie klonen den Helden, bevor er seine Waffen in die Hand bekommt
   fortschritt(0.65, 'Gegner …');
   const gegner = new Gegner({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, platz: kampfplatz });
   await gegner.laden(loader);
   // Zu zweit: der andere Held, gebaut wie die Gegner vor dem Anhängen der Waffen; ist ein Ziel wie Puppen und Gegner
   const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte });
-  const ziele = new Ziele(puppen, strohmaenner, gegner, mitspieler);
+  const ziele = new Ziele(...[puppen, strohmaenner, arenaStroh, gegner, mitspieler].filter(Boolean));
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
   // Zauber mit echtem Feuer (Volumen), Funken, Rauch, Blitz und Schlund; auf „leicht“ mit weniger Schritten im Feuer
   const zauberbild = new Zauberbild(grafik.szene, { kamera: grafik.kamera, effekte, stufe: grafik.stufe });
   strohmaenner.zb = zauberbild; heldFuss = () => steuerung.fuss;
+  if (arenaStroh) arenaStroh.zb = zauberbild;
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
   const nachbild = new Nachbild(grafik);
   grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
@@ -300,7 +305,9 @@ async function start() {
   // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
   const zumKampf = () => { steuerung.zurueck(kampfplatz.eingang, 0); kam.gier = -Math.PI; kam.nick = -0.18; };
   // kein Knopf „Zum Testkampf“ mehr in der Pause (Rückmeldung 11.12.): der Kampfplatz ist zu Fuß erreichbar, Prüfungen nehmen __tg.zumKampf
-  if (window.__tg) window.__tg.zumKampf = zumKampf;
+  if (window.__tg) Object.assign(window.__tg, { zumKampf, arena, arenaStroh });
+  // ?arena: gleich am Riss-Tor der Arena beginnen (Prüfungen)
+  if (arena && new URLSearchParams(location.search).has('arena')) { steuerung.zurueck(arena.torPunkt(), Math.PI * 1.5); kam.gier = Math.PI / 2; kam.nick = -0.1; arena.zuendT = 0; arena.pruefen(steuerung.fuss); }
   // Held (Pause): Klasse, Waffe, Element; „Neuen Helden erschaffen“ öffnet die Heldenwahl
   const heldZeigen = () => {
     const K = KLASSEN[waffen.klasse], h = heldLesen();
@@ -480,12 +487,12 @@ async function start() {
       const v = steuerung.luftDash; druck.dash(steuerung.fuss, { x: v.x, z: v.z }); kam.stoss({ sicht: 6 }); held.ruck = 0.24; if (!toene.spiele('luft_dash')) bewTon.dash();
     }
     // Töne: Absprung, Landung (hart ab 12 m/s), Schritte am Fußaufsatz (lauter beim Laufen)
-    const bodenArt = waffen.bodenTon === 'erde' && !(krypta?.drinnen > 0.5) ? 'erde' : 'stein';
+    const bodenArt = waffen.bodenTon === 'erde' && !(krypta?.drinnen > 0.5) && !arena?.drin ? 'erde' : 'stein';
     bewTon.bild(dt, { tempo: Math.hypot(steuerung.v.x, steuerung.v.z), vy: steuerung.vy || 0, luft: !steuerung.amBoden, slide: !!steuerung.slide, boden: bodenArt, laufen: W.laufen, rennen: W.rennen, an: eingabe.gefangen && !zustand.tot });
     if (steuerung.ereignis === 'slide') toene.spiele('rutschen');   // Datei nur zum Start, das Schleifen läuft gebaut weiter (bewTon)
     if (steuerung.ereignis === 'sprung' || steuerung.ereignis === 'doppel') { toene.spiele('absprung', { pegel: steuerung.ereignis === 'doppel' ? 0.7 : 1 }); bewTon.absprung(steuerung.ereignis === 'doppel'); }
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 3) { toene.spiele(steuerung.fallTempo > 12 ? 'landung_hart' : 'landung_weich', { pegel: Math.min(1.1, 0.45 + steuerung.fallTempo / 16) }); bewTon.landung(steuerung.fallTempo, bodenArt); }
-    else if (held.tritt && !steuerung.slide && !zustand.tot) toene.spiele(waffen.bodenTon === 'erde' && !(krypta?.drinnen > 0.5) ? 'schritt_erde' : 'schritt_stein', { pegel: Math.min(1.1, 0.5 + Math.hypot(steuerung.v.x, steuerung.v.z) / 12) });
+    else if (held.tritt && !steuerung.slide && !zustand.tot) toene.spiele(waffen.bodenTon === 'erde' && !(krypta?.drinnen > 0.5) && !arena?.drin ? 'schritt_erde' : 'schritt_stein', { pegel: Math.min(1.1, 0.5 + Math.hypot(steuerung.v.x, steuerung.v.z) / 12) });
   };
 
   grafik.r.setAnimationLoop(() => {
@@ -514,6 +521,9 @@ async function start() {
       if (tg) tg.takt = (tg.takt || 0) + 1;
     }
     steuerung.ereignis = ereignis;   // was in den Schritten dieses Bildes geschah (für Figur und Mitspieler)
+    // Arena: Übertritt durch einen Riss (Held und Kamera wandern mit, Tempo und Blick bleiben)
+    const sprung = arena?.pruefen(steuerung.fuss);
+    if (sprung) { steuerung.versetzen(sprung); kam.versetzen(sprung); arena.angekommen(steuerung.fuss, { kam }); }
     if (steuerung.versetzt) { steuerung.versetzt = false; fussAlt.copy(steuerung.fuss); figurY = steuerung.fuss.y; }
     const alpha = Math.min(1, Math.max(0, rest / DT));
     const fz = fussZ.lerpVectors(fussAlt, steuerung.fuss, alpha);
@@ -537,10 +547,10 @@ async function start() {
       const st = steuerung.luftDash ? 1 : flug ? Math.max(0, Math.min(1, (vh - W.laufen) / Math.max(1, W.rennen - W.laufen))) : 0;
       windSchweif.bild(dt, (kam.egoIst || 0) < 0.5 ? st : 0, kam.k, steuerung.fuss.y); }
     puppen.bild(dtTreffer);
-    strohmaenner.bild(dtTreffer);
+    strohmaenner.bild(dtTreffer); arenaStroh?.bild(dtTreffer);
     waffen.nachher(dt, alpha);
     gegner.nachher(dtTreffer, innerWidth, innerHeight, alpha);
-    strohmaenner.nachher(dtTreffer, innerWidth, innerHeight);
+    strohmaenner.nachher(dtTreffer, innerWidth, innerHeight); arenaStroh?.nachher(dtTreffer, innerWidth, innerHeight);
     mitspieler.nachher(waffen.fremdHalt ? dt : dtHeld, innerWidth, innerHeight);   // wer die Ulti wirkt, bewegt sich weiter
     netz.bild(dt);
     effekte.bild(dtFx);
@@ -571,6 +581,7 @@ async function start() {
       krypta.bild(dt, fz, 1 - tagAnteil, grafik.kamera);
       const k = krypta.drinnen;
       if (k > 0.001) { grafik.himmel.intensity *= 1 - 0.85 * k; grafik.sonne.intensity *= 1 - k; }
+      arena?.bild(dt, fz);
     }
     // Krypta: wer durchs Tor geht, sieht in der Ego-Sicht (enge Treppe und Gänge), draußen wieder über die Schulter
     kam.ego = krypta?.drin && !zustand.tot ? 1 : 0;
