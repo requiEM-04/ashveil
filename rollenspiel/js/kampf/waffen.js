@@ -969,14 +969,9 @@ export class Waffen {
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.16 + 0.24 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
               treff: 0.35 + l * 0.3, lock: null, lenkbar: true, ziel: zp, schwere: 9, fels: { rollen: L.rollen, umwerfen: L.umwerfen } });
           } else if (W) {
-            // Fadenkreuz weiter als weite m (oder am Himmel): Bogen auf den Boden weite m voraus, nicht steil in die Luft
+            // Fadenkreuz weiter als weite m (oder am Himmel): Ziel weite m entlang des Blicks (feuerkugel kürzt), die Kugel folgt der
+            // Neigung (Rückmeldung 11.12.: nach oben gezielt flog sie vorher immer im flachen Bogen nach vorn auf den Boden)
             const zp = ziel.punkt.clone();
-            if (zp.distanceTo(p) > L.weite) {
-              const h = V(zp.x - p.x, 0, zp.z - p.z);
-              if (h.lengthSq() < 1e-4) h.set(Math.sin(this.steuerung.blick), 0, Math.cos(this.steuerung.blick));
-              const q = p.clone().addScaledVector(h.normalize(), L.weite - 0.5);
-              zp.copy(this.boden(q.clone().setY(p.y + 6), 40) || q.setY(this.steuerung.fuss.y));
-            }
             this.feuerkugel(p, r, { tempo: L.tempo, groesse: 0.6 + l * 0.6, kugel: 0.14 + 0.3 * l, radius: zw(L.r), schaden: Math.round(zw(L.schaden)), splash: 0, krit: l >= 1, gross: true,
               treff: 0.35 + l * 0.35, lock: null, lenkbar: true, ziel: zp, schwere: 9, weite: L.weite, flut: { stoss: L.stoss, welle: L.welle, ring: L.ring ?? 0.4 } });
           }
