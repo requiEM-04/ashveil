@@ -1,47 +1,47 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.76';
-import { physikStart, Kapsel } from './physik.js?v=n0.76';
-import * as testKarte from './testgelaende.js?v=n0.76';
-import * as lichtung from './lichtung.js?v=n0.76';
-import { Eingabe } from './eingabe.js?v=n0.76';
-import { Verfolger } from './kamera.js?v=n0.76';
-import { Held } from './held.js?v=n0.76';
-import { Steuerung } from './steuerung.js?v=n0.76';
-import { Pruefstand } from './pruefstand.js?v=n0.76';
-import { Regler } from './regler.js?v=n0.76';
-import { W } from './werte.js?v=n0.76';
-import { Staub } from './staub.js?v=n0.76';
-import { Druckwelle } from './druckwelle.js?v=n0.76';
-import { Windschweif } from './windschweif.js?v=n0.76';
-import * as toene from './kampf/toene_datei.js?v=n0.76';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.76';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.76';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.76';
-import { Parkour } from './parkour.js?v=n0.76';
-import { Effekte } from './kampf/effekte.js?v=n0.76';
-import { Puppen } from './kampf/puppen.js?v=n0.76';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.76';
-import { Zahlen } from './kampf/zahlen.js?v=n0.76';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.76';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.76';
-import { Gegner } from './kampf/gegner.js?v=n0.76';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.76';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.76';
-import { Nachbild } from './kampf/nachbild.js?v=n0.76';
-import { randPuls } from './kampf/teilchen.js?v=n0.76';
-import { Tageszeit } from './tageszeit.js?v=n0.76';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.76';
-import { Ziele } from './kampf/ziele.js?v=n0.76';
-import { Zustand } from './kampf/zustand.js?v=n0.76';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.76';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.76';
-import { Messlauf } from './messlauf.js?v=n0.76';
-import { Krypta } from './krypta.js?v=n0.76';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.76';
-import { Windstreifen } from './windstreifen.js?v=n0.76';
-import { Bewegungston } from './bewegungston.js?v=n0.76';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.77';
+import { physikStart, Kapsel } from './physik.js?v=n0.77';
+import * as testKarte from './testgelaende.js?v=n0.77';
+import * as lichtung from './lichtung.js?v=n0.77';
+import { Eingabe } from './eingabe.js?v=n0.77';
+import { Verfolger } from './kamera.js?v=n0.77';
+import { Held } from './held.js?v=n0.77';
+import { Steuerung } from './steuerung.js?v=n0.77';
+import { Pruefstand } from './pruefstand.js?v=n0.77';
+import { Regler } from './regler.js?v=n0.77';
+import { W } from './werte.js?v=n0.77';
+import { Staub } from './staub.js?v=n0.77';
+import { Druckwelle } from './druckwelle.js?v=n0.77';
+import { Windschweif } from './windschweif.js?v=n0.77';
+import * as toene from './kampf/toene_datei.js?v=n0.77';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.77';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.77';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.77';
+import { Parkour } from './parkour.js?v=n0.77';
+import { Effekte } from './kampf/effekte.js?v=n0.77';
+import { Puppen } from './kampf/puppen.js?v=n0.77';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.77';
+import { Zahlen } from './kampf/zahlen.js?v=n0.77';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.77';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.77';
+import { Gegner } from './kampf/gegner.js?v=n0.77';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.77';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.77';
+import { Nachbild } from './kampf/nachbild.js?v=n0.77';
+import { randPuls } from './kampf/teilchen.js?v=n0.77';
+import { Tageszeit } from './tageszeit.js?v=n0.77';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.77';
+import { Ziele } from './kampf/ziele.js?v=n0.77';
+import { Zustand } from './kampf/zustand.js?v=n0.77';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.77';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.77';
+import { Messlauf } from './messlauf.js?v=n0.77';
+import { Krypta } from './krypta.js?v=n0.77';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.77';
+import { Windstreifen } from './windstreifen.js?v=n0.77';
+import { Bewegungston } from './bewegungston.js?v=n0.77';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -299,7 +299,8 @@ async function start() {
   $('#los').onclick = () => eingabe.fangen();
   // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
   const zumKampf = () => { steuerung.zurueck(kampfplatz.eingang, 0); kam.gier = -Math.PI; kam.nick = -0.18; };
-  $('#zumKampf').onclick = () => { zumKampf(); eingabe.fangen(); };
+  // kein Knopf „Zum Testkampf“ mehr in der Pause (Rückmeldung 11.12.): der Kampfplatz ist zu Fuß erreichbar, Prüfungen nehmen __tg.zumKampf
+  if (window.__tg) window.__tg.zumKampf = zumKampf;
   // Held (Pause): Klasse, Waffe, Element; „Neuen Helden erschaffen“ öffnet die Heldenwahl
   const heldZeigen = () => {
     const K = KLASSEN[waffen.klasse], h = heldLesen();
@@ -362,8 +363,10 @@ async function start() {
   };
   $('#messZu').onclick = () => { $('#messbericht').hidden = true; };
   let messAuto = messQ.has('messen');
-  // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben)
-  $('#zumMenue').onclick = () => { verlassenErlauben(); const q = new URLSearchParams(location.search); q.delete('direkt'); q.delete('ohnefang'); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
+  // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben). Auch ohne ?raum und ?gruppe
+  // (Rückmeldung 11.12.: sonst führte es wieder in den Raum); der Raum bleibt für die anderen offen, das Hauptmenü bietet
+  // „Zurück in Raum“ an (netz.js merkt ihn sich im Tab). F5 dagegen lädt nur neu und bleibt im Raum.
+  $('#zumMenue').onclick = () => { verlassenErlauben(); const q = new URLSearchParams(location.search); for (const k of ['direkt', 'ohnefang', 'raum', 'gruppe']) q.delete(k); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
   $('#pause').addEventListener('click', e => { if (e.target === $('#pause')) eingabe.fangen(); });
   // Regler-Tafel: Tab öffnet sie (Maus wird frei), Tab oder Klick ins Bild spielt weiter

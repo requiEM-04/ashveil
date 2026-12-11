@@ -63,6 +63,8 @@ addEventListener('keydown', e => {
   if (e.altKey && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Home')) { e.preventDefault(); if (e.code === 'ArrowLeft') zurueck(); return; }
   if (e.code === 'F3' || e.code === 'F6' || e.code === 'F7' || e.code === 'BrowserBack' || e.code === 'BrowserForward') { e.preventDefault(); if (e.code === 'BrowserBack') zurueck(); return; }
   if (e.code === 'F11') { e.preventDefault(); vollbild(); }
+  // F5 und Strg+R: nur neu laden, ohne Nachfrage (Rückmeldung 11.12.; mit ?raum bleibt man im Raum)
+  if (e.code === 'F5' || (strg && !e.altKey && e.code === 'KeyR')) erlaubt = true;
 }, true);
 
 // Spiel-Vollbild (F11): mit Tastatur-Sperre kommen Strg+W, Strg+T, Strg+N und Esc beim Spiel an statt beim Browser.

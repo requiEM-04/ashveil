@@ -12,17 +12,21 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.76';
-import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.76';
-import { Lobby } from './lobby.js?v=n0.76';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.76';
-import { Tafel } from './tafel.js?v=n0.76';
-import { GegnerNetz } from './gegnernetz.js?v=n0.76';
-import { profilbildMachen } from './profilbild.js?v=n0.76';
+import { Konto } from './konto.js?v=n0.77';
+import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.77';
+import { Lobby } from './lobby.js?v=n0.77';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.77';
+import { Tafel } from './tafel.js?v=n0.77';
+import { GegnerNetz } from './gegnernetz.js?v=n0.77';
+import { profilbildMachen } from './profilbild.js?v=n0.77';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+// Offener Raum dieses Tabs (Rückmeldung 11.12.): wer übers Hauptmenü rausgeht, kommt mit „Zurück in Raum“ wieder hinein.
+// Gleicher Schlüssel in einstieg.js. Vergessen erst beim echten Verlassen (Tafel „Verlassen“, Raum voll, Hauptmenü „Raum verlassen“).
+const RAUM_OFFEN = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '') + 'raumOffen';
+const raumMerken = code => { try { if (code) sessionStorage.setItem(RAUM_OFFEN, code); else sessionStorage.removeItem(RAUM_OFFEN); } catch (e) { /* ohne Speicher */ } };
 const TAKT = 1 / 20;
 const LAGE = new Set(['s']);    // unzuverlässige Lage-Nachrichten (Prüfhilfe: Schwankung und Verlust nur für diese)
 
@@ -61,7 +65,7 @@ export class Netz {
       },
       // Neue Verbindung: alle Clip-Zustände noch einmal (an alle, klein) und die Tageszeit
       beiVerbunden: () => { this.abtaster.allesNeu(); this.gegnerNetz?.neu(); this.zeitSenden(); },
-      beiStatus: () => { this.gastPruefen(); this.tafel?.neu(); },
+      beiStatus: s => { if (s === 'voll') raumMerken(null); this.gastPruefen(); this.tafel?.neu(); },
     });
     this.gegnerNetz = gegner ? new GegnerNetz({ gegner, raum: this.raum, mitspieler, ich: konto.id }) : null;
     this.lobby = new Lobby(konto, {
@@ -86,11 +90,16 @@ export class Netz {
   // Neuer Code, der gerade nicht belegt ist (soweit der Treffpunkt die Räume der anderen kennt)
   async erstellen() { await this.betreten(raumCode(new Set([...this.lobby.online.values()].map(p => p.raum).filter(Boolean)))); }
   async betreten(code) {
+    raumMerken(code);
     await this.raum.betreten(code);
     this.lobby.profilNeu(code);
     this.tafel.neu();
   }
   async verlassen() {
+    raumMerken(null);
+    // F5 soll danach nicht wieder in den Raum führen
+    const q = new URLSearchParams(location.search);
+    if (q.has('raum')) { q.delete('raum'); q.delete('gruppe'); try { history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '') + location.hash); } catch (e) { /* bleibt */ } }
     await this.raum.verlassen();
     this.lobby.profilNeu(null);
     this.tafel.neu();
@@ -228,4 +237,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.76';
+export { Mitspieler } from './mitspieler.js?v=n0.77';

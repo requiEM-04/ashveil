@@ -1,7 +1,7 @@
 // Tafel „Gemeinsam spielen“: Profil, Raum mit Einladelink (bis zu vier), Freunde (online, einladen, hinzufügen), Meldungen und die kleine Anzeige im Spiel.
 // Baut sich selbst in die Seite ein (Knopf in der Pause-Tafel, eigenes CSS). Keine Klick-Töne.
-import { SILHOUETTE } from './profilbild.js?v=n0.76';
-import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.76';
+import { SILHOUETTE } from './profilbild.js?v=n0.77';
+import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.77';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', magier: 'Magier', alle: 'Alle Waffen' };
@@ -11,15 +11,14 @@ export class Tafel {
     this.netz = netz;
     this.einladungen = [];
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.76', import.meta.url).href;
+    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.77', import.meta.url).href;
     document.head.appendChild(css);
 
-    // Knopf in der Pause-Tafel
+    // Knopf „Gemeinsam spielen“: nicht mehr in der Pause (Rückmeldung 11.12.: Raum erzeugen und beitreten nur im Hauptmenü).
+    // Er bleibt unsichtbar bestehen (Zähler); die Tafel öffnet sich weiter über einen Einladelink oder eine Einladung.
     const knopf = this.knopf = document.createElement('button');
     knopf.className = 'knopf'; knopf.id = 'zuZweit';
     knopf.innerHTML = 'Gemeinsam spielen<b class="netz-zahl" hidden></b>';
-    const nach = document.querySelector('#pause #zumKampf');
-    if (nach) nach.after(knopf); else document.querySelector('#pause')?.appendChild(knopf);
     knopf.addEventListener('click', e => { e.stopPropagation(); this.oeffnen(); });
 
     // Tafel
@@ -206,6 +205,6 @@ export class Tafel {
     else if (tun === 'ablehnen') { n.lobby.ablehnen(b.dataset.id); b.closest('.netz-meldung')?.remove(); }
     else if (tun === 'einladungJa') this.annehmenEinladung(b.dataset.raum);
     else if (tun === 'einladungNein') { this.einladungen = this.einladungen.filter(x => x.raum !== b.dataset.raum); b.closest('.netz-meldung')?.remove(); this.neu(); }
-    else if (tun === 'spielen') { this.schliessen(); document.querySelector('#zumKampf')?.click(); }
+    else if (tun === 'spielen') { this.schliessen(); document.querySelector('#los')?.click(); }
   }
 }

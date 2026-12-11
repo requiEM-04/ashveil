@@ -10,8 +10,8 @@
 // Einbau (zauberbild.js): import { RAILBILD } …; Object.assign(Zauberbild.prototype, …, RAILBILD);
 // Konstruktor: this._railPools(szene); bereit(): this._railLeeren(). Öffentlich (gespiegelt, spiegel.js): railStrahl, railZiel.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.76';
-import { zuf, zw } from './teilchen.js?v=n0.76';
+import { rauschTextur } from './feuer.js?v=n0.77';
+import { zuf, zw } from './teilchen.js?v=n0.77';
 
 const { Fn, float, vec3, vec4, uniform, uv, texture3D, attribute, smoothstep, mix, abs, exp, sin, cos, clamp, max, pow, length, atan } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

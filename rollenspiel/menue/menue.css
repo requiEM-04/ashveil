@@ -160,6 +160,9 @@ body.einstellungen-offen #hauptmenue .menue { visibility: hidden; }
 
 /* Raum erzeugen / Raum beitreten: ein Paar kleinerer Punkte unter „Feldzug beginnen“, dazwischen ein feiner Strich */
 #hauptmenue .menue .paar { position: relative; display: flex; justify-content: center; margin-top: -.15rem; }
+#hauptmenue .menue .paar[hidden] { display: none; }
+#hauptmenue .menue .paar.offen [data-raum-zurueck] { color: rgba(240, 228, 206, .92); }
+#hauptmenue .menue .paar.offen b { font-weight: inherit; letter-spacing: .18em; }
 #hauptmenue .menue .paar .punkt { flex: 1 1 0; white-space: nowrap; font-size: clamp(13px, 1.02vw, 18px); letter-spacing: .12em; padding: .62rem 1.05rem; color: rgba(232, 220, 200, .68); }
 #hauptmenue .menue .paar::before { content: ""; position: absolute; left: 50%; top: 32%; bottom: 32%; width: 1px; background: rgba(139, 150, 112, .4); opacity: 0; transition: opacity .8s; }
 body.menue-da #hauptmenue .menue .paar::before { opacity: 1; }
