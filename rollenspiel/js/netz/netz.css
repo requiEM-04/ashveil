@@ -99,3 +99,51 @@ body:has(#parkour:not([hidden])) #netzStatus { top: 54px; }
 #gruppe .mitglied.tot .wer b::after { content: ' · besiegt'; color: #e0414b; font-weight: 600; }
 #gruppe .mitglied.schwach small { color: #d08a3a; }
 #gruppe.friedlich::before { content: 'Gemeinsam gegen die Welle'; font: 600 9px/1.4 var(--schrift); letter-spacing: .12em; text-transform: uppercase; color: var(--messing); text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
+
+/* ---------- Look des Hauptmenüs (11.12.): Kapitälchen in Serifenschrift, Glas mit Altgold (Grundfläche in ui.css), Hover Grün ---------- */
+#netzTafel { padding: 1.4rem 1.6rem 1.2rem; }
+#netzTafel .netz-kopf { position: relative; justify-content: center; }
+#netzTafel .netz-kopf h1 { flex: 1; margin-bottom: .4rem; }
+#netzTafel .netz-kopf .klein-knopf { position: absolute; right: 0; top: -2px; }
+#netzTafel section { border-top: 1px solid rgba(139, 150, 112, .16); }
+#netzTafel .titel { display: flex; align-items: center; gap: 8px; font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .2em; text-transform: none; color: var(--leise); }
+#netzTafel .titel::before { content: ""; flex: none; width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid var(--gold); opacity: .7; }
+#netzTafel small { font: italic 400 13.5px/1.3 var(--serif); color: var(--text); }
+#netzTafel .profil .name { font: 400 22px/1.1 var(--serif); font-variant: small-caps; letter-spacing: .12em; color: var(--knochen); }
+#netzTafel .profil .bild, #netzTafel .gegenueber img, #netzTafel .freunde img { border-color: rgba(176, 141, 60, .3); background: #0b0c0c; }
+#netzTafel .code { font: 400 15px/1 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--text); }
+#netzTafel .code b, #netzTafel .raumcode b { font: 400 22px/1 var(--serif); font-variant: normal; letter-spacing: .18em; color: var(--knochen); text-shadow: 0 0 14px rgba(232, 214, 170, .28); }
+#netzTafel .code b { font-size: 17px; }
+#netzTafel .raumcode b { font-size: 30px; }
+#netzTafel .stand { font: italic 400 14px/1.35 var(--serif); color: var(--text); }
+#netzTafel .stand.da { color: var(--gruen); }
+#netzTafel .wer b { font: 400 16px/1.15 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--knochen); }
+#netzTafel .ok { color: var(--gruen); }
+#netzTafel .freunde li.leer { font: italic 400 14px/1.35 var(--serif); color: var(--leise); }
+#netzTafel .punkt { transform: rotate(45deg); width: 6px; height: 6px; background: none; border: 1px solid var(--leise); }
+#netzTafel .on .punkt { background: var(--gruen-tief); border-color: var(--gruen); box-shadow: 0 0 6px rgba(197, 216, 160, .6); }
+#netzTafel .anfrage { background: rgba(176, 141, 60, .08); box-shadow: inset 0 -1px 0 rgba(201, 169, 106, .45); }
+#netzTafel .weg { font: 400 18px/1 var(--serif); }
+#netzTafel .weg:hover { color: var(--rosa); }
+#netzTafel input { font: 400 15px/1 var(--serif); letter-spacing: .04em; color: var(--knochen); background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .26); padding: .5rem .6rem; outline: none; }
+#netzTafel input:focus, #netzTafel input:focus-visible { border-color: var(--rand-hell); outline: none; }
+#netzTafel input::placeholder { color: rgba(232, 220, 200, .35); font-style: italic; }
+#netzTafel input.falsch { border-color: var(--karmesin); }
+.klein-knopf { font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: rgba(232, 220, 200, .86); background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .3); padding: 6px 11px; }
+.klein-knopf:hover, .klein-knopf:focus-visible { color: var(--gruen); border-color: rgba(139, 150, 112, .65); background: rgba(12, 13, 13, .5); outline: none; }
+.klein-knopf.haupt { color: rgba(240, 226, 208, .95); border-color: rgba(158, 28, 38, .65); background: linear-gradient(90deg, rgba(60, 10, 14, .3), rgba(60, 10, 14, .66) 20%, rgba(60, 10, 14, .66) 80%, rgba(60, 10, 14, .3)); }
+.klein-knopf.haupt:hover, .klein-knopf.haupt:focus-visible { color: var(--rosa); border-color: #c4303b; box-shadow: 0 0 18px rgba(158, 28, 38, .3); }
+#netzTafel .netz-fuss { text-align: center; }
+
+/* Meldungen und Anzeige im Spiel: dunkles Glas, Altgold-Linie */
+.netz-meldung { font: 400 15px/1.3 var(--serif); color: var(--knochen); background: var(--lichtlinie), var(--glas); border: 1px solid rgba(176, 141, 60, .26);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); padding: 10px 14px; }
+.netz-meldung b { font-weight: 400; font-variant: small-caps; letter-spacing: .1em; color: var(--gold-hell); }
+#netzStatus { font: 400 14px/1.2 var(--serif); color: var(--text); background: linear-gradient(90deg, rgba(8, 9, 9, 0), rgba(8, 9, 9, .8) 12%, rgba(8, 9, 9, .8) 88%, rgba(8, 9, 9, 0)); border: 0; padding: 6px 30px; }
+#netzStatus b { font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: var(--knochen); }
+#netzStatus.da b { color: var(--gruen); }
+#mitspielerleisten .gleiste span, #gruppe .wer b { font: 400 13px/1.15 var(--serif); font-variant: small-caps; letter-spacing: .12em; }
+#gruppe .wer small { font: italic 400 12px/1.2 var(--serif); }
+#gruppe .mitglied { background: linear-gradient(180deg, rgba(24, 27, 25, .86), rgba(9, 10, 10, .9)); border-color: rgba(139, 150, 112, .26); }
+#gruppe img { border-color: rgba(176, 141, 60, .3); }
+#gruppe.friedlich::before { font: 400 12px/1.4 var(--serif); font-variant: small-caps; letter-spacing: .18em; text-transform: none; color: var(--gold-hell); }

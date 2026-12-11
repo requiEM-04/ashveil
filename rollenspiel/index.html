@@ -8,6 +8,7 @@
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="stil.css?v=n0.78">
   <link rel="stylesheet" href="menue/menue.css?v=n0.78">
+  <link rel="stylesheet" href="ui.css?v=n0.78">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -87,90 +88,114 @@
   <div id="parkour" hidden></div>
   <div id="tasten">WASD laufen · Umschalt rennen, in der Luft Dash · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte · F4 Trefferzonen</div>
 
+  <!-- Laden: Zeichen und eine feine Lichtlinie über der Schlund-Szene, wie das Hauptmenü -->
   <div id="laden" class="tafel">
+    <img class="zeichen" src="menue/logo_standbild.webp" alt="" draggable="false">
     <h1>Ashveil</h1>
     <p class="unter">Testgelände</p>
     <div class="balken"><i id="ladeBalken"></i></div>
     <p id="ladeText">Starte …</p>
   </div>
 
+  <!-- Pause im Look des Hauptmenüs: links Zeichen und Menüpunkte, rechts eine Glastafel je Punkt (ui_pause.js schaltet um) -->
   <div id="pause" class="tafel" hidden>
-    <h1>Testgelände</h1>
-    <p class="unter">Laufen, Springen, Parkour und Übungsplatz mit Waffen und Zaubern</p>
-    <button id="los" class="knopf haupt">Spielen</button>
-    <button id="zumMenue" class="knopf">Hauptmenü</button>
-    <div id="heldKasten">
-      <span class="titel">Held</span>
-      <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span><button id="heldNeu" class="knopf">Neuen Helden erschaffen</button></div>
+    <div class="pause-seite">
+      <img class="zeichen" src="menue/logo_standbild.webp" alt="" draggable="false">
+      <h1>Testgelände</h1>
+      <p class="unter">Laufen, Springen, Parkour und Übungsplatz mit Waffen und Zaubern</p>
+      <nav class="pause-menue" aria-label="Pause">
+        <button id="los" class="knopf haupt"><span class="raute l"></span>Spielen<span class="raute r"></span></button>
+        <div class="trenner"></div>
+        <button class="knopf" data-reiter="held"><span class="raute l"></span>Held<span class="raute r"></span></button>
+        <button class="knopf" data-reiter="einstellungen"><span class="raute l"></span>Einstellungen<span class="raute r"></span></button>
+        <button class="knopf" data-reiter="steuerung"><span class="raute l"></span>Steuerung<span class="raute r"></span></button>
+        <div class="trenner"></div>
+        <button id="zumMenue" class="knopf"><span class="raute l"></span>Hauptmenü<span class="raute r"></span></button>
+      </nav>
     </div>
-    <div id="elemente">
-      <span class="titel">Element</span>
-      <div class="reihe">
-        <button data-element="schwarzfeuer" style="--k:#c21a2a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/><path d="M16 29c-2.4 0-4-1.6-4-3.8 0-2.6 2.4-3.8 2.6-6.4 2.6 1.6 5.4 3.6 5.4 6.4 0 2.2-1.6 3.8-4 3.8z"/></svg><b>Schwarzes Feuer</b><small>Brand, Fläche</small></button>
-        <button data-element="dunkelblitz" style="--k:#7a2cff"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3L8 18h7l-3 11 12-16h-7z"/></svg><b>Dunkle Blitze</b><small>Ladung, Betäubung</small></button>
-        <button data-element="pesthauch" style="--k:#7aa810"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-3.6 5.6-8.6 10.4-8.6 16 0 5 3.9 9 8.6 9s8.6-4 8.6-9c0-5.6-5-10.4-8.6-16zm-2.4 14.2a2 2 0 110 4 2 2 0 010-4zm5.2 3.6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z"/></svg><b>Pesthauch</b><small>Gift-Stapel, Gas</small></button>
-        <button data-element="schwarzwasser" style="--k:#8aa4b4"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21c3.2 0 4.4-2.2 6.6-5.6C12 11.6 15 8 20.4 8c3.6 0 6.2 1.8 7.6 4.6-1.8-1-3.8-1.3-5.6-.6 1.8.6 3 2 3 3.8-2.2-1.6-5.4-1.4-7.2.6-1.9 2-2.6 4.6-4.6 6.2-1.6 1.3-3.8 1.8-6.6 1.8H3z"/><path d="M3 25.6h26v2.4H3z"/></svg><b>Schwarzwasser</b><small>Nässe, Stoß, Sog</small></button>
-        <button data-element="grabeserde" style="--k:#a88a66"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/></svg><b>Grabeserde</b><small>Erschüttern, Wall, Gruben</small></button>
-        <button data-element="blut" style="--k:#d4283a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/></svg><b>Blut</b><small>Bluten, Lebensraub, Blutpreis</small></button>
-      </div>
-      <p class="spaeter">Zum Testen. Das Element wird bei der Heldenerschaffung gewürfelt.</p>
+    <div class="pause-tafel">
+      <section data-reiter-inhalt="held">
+        <h2>Held</h2>
+        <div id="heldKasten">
+          <span class="titel">Held</span>
+          <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span><button id="heldNeu" class="knopf">Neuen Helden erschaffen</button></div>
+        </div>
+        <div id="elemente">
+          <span class="titel">Element</span>
+          <div class="reihe">
+            <button data-element="schwarzfeuer" style="--k:#c21a2a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/><path d="M16 29c-2.4 0-4-1.6-4-3.8 0-2.6 2.4-3.8 2.6-6.4 2.6 1.6 5.4 3.6 5.4 6.4 0 2.2-1.6 3.8-4 3.8z"/></svg><b>Schwarzes Feuer</b><small>Brand, Fläche</small></button>
+            <button data-element="dunkelblitz" style="--k:#7a2cff"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3L8 18h7l-3 11 12-16h-7z"/></svg><b>Dunkle Blitze</b><small>Ladung, Betäubung</small></button>
+            <button data-element="pesthauch" style="--k:#7aa810"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-3.6 5.6-8.6 10.4-8.6 16 0 5 3.9 9 8.6 9s8.6-4 8.6-9c0-5.6-5-10.4-8.6-16zm-2.4 14.2a2 2 0 110 4 2 2 0 010-4zm5.2 3.6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z"/></svg><b>Pesthauch</b><small>Gift-Stapel, Gas</small></button>
+            <button data-element="schwarzwasser" style="--k:#8aa4b4"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21c3.2 0 4.4-2.2 6.6-5.6C12 11.6 15 8 20.4 8c3.6 0 6.2 1.8 7.6 4.6-1.8-1-3.8-1.3-5.6-.6 1.8.6 3 2 3 3.8-2.2-1.6-5.4-1.4-7.2.6-1.9 2-2.6 4.6-4.6 6.2-1.6 1.3-3.8 1.8-6.6 1.8H3z"/><path d="M3 25.6h26v2.4H3z"/></svg><b>Schwarzwasser</b><small>Nässe, Stoß, Sog</small></button>
+            <button data-element="grabeserde" style="--k:#a88a66"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/></svg><b>Grabeserde</b><small>Erschüttern, Wall, Gruben</small></button>
+            <button data-element="blut" style="--k:#d4283a"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/></svg><b>Blut</b><small>Bluten, Lebensraub, Blutpreis</small></button>
+          </div>
+          <p class="spaeter">Zum Testen. Das Element wird bei der Heldenerschaffung gewürfelt.</p>
+        </div>
+      </section>
+      <section data-reiter-inhalt="einstellungen" hidden>
+        <h2>Einstellungen</h2>
+        <div class="zeile">
+          <span>Grafik</span>
+          <div class="wahl" id="stufen">
+            <button data-stufe="leicht">Leicht</button><button data-stufe="mittel">Mittel</button><button data-stufe="hoch">Hoch</button>
+          </div>
+        </div>
+        <div class="zeile">
+          <span>Töne</span>
+          <div class="wahl laut" id="toene">
+            <button data-ton-aus>Aus</button><input class="tonregler" type="range" min="0" max="100" step="1" data-ton-regler aria-label="Lautstärke"><span class="laut-zahl" data-ton-zahl></span>
+          </div>
+        </div>
+        <div class="zeile">
+          <span>Blitze</span>
+          <div class="wahl" id="blitze">
+            <button data-wert="voll">Voll</button><button data-wert="gedaempft">Gedämpft</button>
+          </div>
+        </div>
+        <div class="zeile">
+          <span>Wackeln</span>
+          <div class="wahl" id="wackeln">
+            <button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button>
+          </div>
+        </div>
+        <div class="zeile zeit">
+          <span>Tageszeit <small id="uhrzeit"></small></span>
+          <div class="wahl" id="tageszeit">
+            <button data-zeit="tag">Tag</button><button data-zeit="nacht">Nacht</button>
+          </div>
+        </div>
+        <div class="zeile">
+          <span>Wechsel</span>
+          <div class="wahl" id="zeitlauf">
+            <button data-lauf="an">Läuft</button><button data-lauf="aus">Bleibt</button>
+          </div>
+        </div>
+        <p class="spaeter" id="zeitGast" hidden></p>
+        <button id="messen" class="knopf">Leistung messen (etwa 6 Min.)</button>
+        <p class="klein" id="technik"></p>
+      </section>
+      <section data-reiter-inhalt="steuerung" hidden>
+        <h2>Steuerung</h2>
+        <dl class="liste">
+          <dt>WASD</dt><dd>laufen</dd>
+          <dt>Umschalt</dt><dd>rennen (halten), in der Luft drücken: Luft-Dash nach vorn, einmal je Sprung</dd>
+          <dt>C</dt><dd>Slide nach vorn (aus dem Lauf)</dd>
+          <dt>X</dt><dd>gehen ein und aus</dd>
+          <dt>Leertaste</dt><dd>springen (kurz tippen: kleiner Sprung), in der Luft noch einmal: Doppelsprung</dd>
+          <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
+          <dt>Q, E, R</dt><dd>Fähigkeiten der Klasse (Kreise rechts unten zeigen die Abklingzeit)</dd>
+          <dt>F</dt><dd>Ulti am Fadenkreuz, lädt sich durch Schaden auf: die Welt hält kurz inne, dann entlädt sie sich</dd>
+          <dt>Linke Maus</dt><dd>angreifen, halten: aufladen, loslassen: Schlag von oben</dd>
+          <dt>Rechte Maus</dt><dd>zielen</dd>
+          <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
+          <dt>Testkampf</dt><dd>Kampfplatz betreten (roter Kreis): Gegner kommen in Wellen, ihr Hieb blitzt vorher rot auf</dd>
+          <dt>T</dt><dd>zum letzten Kontrollpunkt, sonst zum Start (danach 10 s warten)</dd>
+          <dt>Esc</dt><dd>Maus wieder frei</dd>
+          <dt>F3</dt><dd>Messwerte ein und aus</dd>
+        </dl>
+      </section>
     </div>
-    <div class="zeile zeit">
-      <span>Tageszeit <small id="uhrzeit"></small></span>
-      <div class="wahl" id="tageszeit">
-        <button data-zeit="tag">Tag</button><button data-zeit="nacht">Nacht</button>
-      </div>
-    </div>
-    <div class="zeile">
-      <span>Wechsel</span>
-      <div class="wahl" id="zeitlauf">
-        <button data-lauf="an">Läuft</button><button data-lauf="aus">Bleibt</button>
-      </div>
-    </div>
-    <p class="spaeter" id="zeitGast" hidden></p>
-    <dl class="liste">
-      <dt>WASD</dt><dd>laufen</dd>
-      <dt>Umschalt</dt><dd>rennen (halten), in der Luft drücken: Luft-Dash nach vorn, einmal je Sprung</dd>
-      <dt>C</dt><dd>Slide nach vorn (aus dem Lauf)</dd>
-      <dt>X</dt><dd>gehen ein und aus</dd>
-      <dt>Leertaste</dt><dd>springen (kurz tippen: kleiner Sprung), in der Luft noch einmal: Doppelsprung</dd>
-      <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
-      <dt>Q, E, R</dt><dd>Fähigkeiten der Klasse (Kreise rechts unten zeigen die Abklingzeit)</dd>
-      <dt>F</dt><dd>Ulti am Fadenkreuz, lädt sich durch Schaden auf: die Welt hält kurz inne, dann entlädt sie sich</dd>
-      <dt>Linke Maus</dt><dd>angreifen, halten: aufladen, loslassen: Schlag von oben</dd>
-      <dt>Rechte Maus</dt><dd>zielen</dd>
-      <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
-      <dt>Testkampf</dt><dd>Kampfplatz betreten (roter Kreis): Gegner kommen in Wellen, ihr Hieb blitzt vorher rot auf</dd>
-      <dt>T</dt><dd>zum letzten Kontrollpunkt, sonst zum Start (danach 10 s warten)</dd>
-      <dt>Esc</dt><dd>Maus wieder frei</dd>
-      <dt>F3</dt><dd>Messwerte ein und aus</dd>
-    </dl>
-    <div class="zeile">
-      <span>Grafik</span>
-      <div class="wahl" id="stufen">
-        <button data-stufe="leicht">Leicht</button><button data-stufe="mittel">Mittel</button><button data-stufe="hoch">Hoch</button>
-      </div>
-    </div>
-    <div class="zeile">
-      <span>Töne</span>
-      <div class="wahl laut" id="toene">
-        <button data-ton-aus>Aus</button><input class="tonregler" type="range" min="0" max="100" step="1" data-ton-regler aria-label="Lautstärke"><span class="laut-zahl" data-ton-zahl></span>
-      </div>
-    </div>
-    <div class="zeile">
-      <span>Blitze</span>
-      <div class="wahl" id="blitze">
-        <button data-wert="voll">Voll</button><button data-wert="gedaempft">Gedämpft</button>
-      </div>
-    </div>
-    <div class="zeile">
-      <span>Wackeln</span>
-      <div class="wahl" id="wackeln">
-        <button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button>
-      </div>
-    </div>
-    <button id="messen" class="knopf">Leistung messen (etwa 6 Min.)</button>
-    <p class="klein" id="technik"></p>
   </div>
 
   <div id="messbericht" class="tafel" hidden>
@@ -187,5 +212,6 @@
   </div>
 
   <script type="module" src="js/einstieg.js?v=n0.78"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.78"></script>
 </body>
 </html>
