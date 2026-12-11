@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.74';
-import { UMGEBUNG } from './feuer.js?v=n0.74';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.75';
+import { UMGEBUNG } from './feuer.js?v=n0.75';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -215,7 +215,7 @@ export const GIFT = {
   // Einschlag: klein = Spritzer am Ziel, gross = Gasbombe platzt (die Wolke danach setzt waffen.js mit giftWolke)
   _giftEinschlag(p, r, { gross = false, radius = 1.8, boden = null } = {}) {
     if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden, this.datei('gift_einschlag', { p, pegel: 0.6 })); return; }
-    const E = this.element, s = klemm(radius / 3.5, 0.7, 1.3), amBoden = boden && p.y - boden.y < 2.5;
+    const E = this.element, s = klemm(radius / 3.5, 0.9, 1.7), amBoden = boden && p.y - boden.y < 2.5;
     const b = amBoden ? v3(p.x, boden.y, p.z) : p.clone().setY(p.y - 0.45 * s), by = amBoden ? boden.y : -1e9;
     this.explosion('expl', b.clone().add(v3(0, 0.45 * s, 0)), 1.0 * s, 0.9, { rauch: 2.2, schnell: 10, wachsen: 0.5, steigen: 0.3, kraft: 0.85 });
     this.funkenRegen(b.clone().add(v3(0, 0.3, 0)), 110, { v0: 2, v1: 8, l1: 1.1, schwer: 1.4, unten: 0.1, glutAnteil: 0.3, breite: 0.018, boden: by });

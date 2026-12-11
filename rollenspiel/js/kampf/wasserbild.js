@@ -11,9 +11,9 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.74';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.74';
-import { UMGEBUNG } from './feuer.js?v=n0.74';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.75';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.75';
+import { UMGEBUNG } from './feuer.js?v=n0.75';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -245,13 +245,15 @@ export const WASSERBILD = {
       return;
     }
     const m = amBoden ? b : p.clone();
+    // Größe nach Radius (Rückmeldung 11.12.: Einschlag viel größer; vorher feste Größe)
+    const s = Math.min(1.7, Math.max(0.9, radius / 3.5));
     // hohe Krone nur als Tropfen und Klumpen; die Wand bleibt niedrig (hoch wirkt sie wie ein Glas-Zylinder)
-    this._krone(m, 0.9, 2.4, { n: 140, schaum: 8, g: 1.2, dauer: 0.6, blatt: false });
-    if (amBoden) this._krone(m, 0.8, 1.1, { n: 0, schaum: 0, dauer: 0.5 });
+    this._krone(m, 0.9 * s, 2.4 * s, { n: Math.round(140 * s), schaum: 8, g: 1.2 * s, dauer: 0.6, blatt: false });
+    if (amBoden) this._krone(m, 0.8 * s, 1.1 * s, { n: 0, schaum: 0, dauer: 0.5 });
     if (amBoden) this._ringWelle(m, 0.4, Math.max(1.5, radius), 1.0, 0.85, { kante: 0.3 });
-    this._tropfenRegen(m.clone().setY(m.y + 0.3), 160, { richtung: v3(0, 1, 0), buendel: 0.5, v0: 3, v1: 9, l1: 1.3, boden: b.y });
-    this._wKlumpen(m.clone().setY(m.y + 0.4), 50, { richtung: v3(0, 1, 0), buendel: 0.3, v0: 3, v1: 8, boden: b.y });
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; this._schaum(m.clone().add(v3(Math.cos(a) * 1.6, 0.3, Math.sin(a) * 1.6)), 1, { richtung: v3(Math.cos(a), 0.4, Math.sin(a)), buendel: 0.8, v0: 2, v1: 4, g: 1.2, warte: 0.05 }); }
+    this._tropfenRegen(m.clone().setY(m.y + 0.3), Math.round(160 * s), { richtung: v3(0, 1, 0), buendel: 0.5, v0: 3 * s, v1: 9 * s, l1: 1.3, boden: b.y });
+    this._wKlumpen(m.clone().setY(m.y + 0.4), Math.round(50 * s), { richtung: v3(0, 1, 0), buendel: 0.3, v0: 3 * s, v1: 8 * s, boden: b.y });
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; this._schaum(m.clone().add(v3(Math.cos(a) * 1.6 * s, 0.3, Math.sin(a) * 1.6 * s)), 1, { richtung: v3(Math.cos(a), 0.4, Math.sin(a)), buendel: 0.8, v0: 2, v1: 4, g: 1.2, warte: 0.05 }); }
     if (amBoden) this._pfuetze(m, Math.max(1.2, radius * 0.7) + 0.5, 14);
     this.blitzLicht(m.clone().setY(m.y + 1), E.lichtHell, 25, 4, 8); this.wackeln(5, m); this.nachbild?.stoss(0.2);
     const bl = this.element.blut;
