@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.78';
-import { KLASSEN } from './klassen_daten.js?v=n0.78';
-import * as toene from './toene_datei.js?v=n0.78';
-import { WELLE } from './klingenbild.js?v=n0.78';
+import { BLUT } from './formen.js?v=n0.79';
+import { KLASSEN } from './klassen_daten.js?v=n0.79';
+import * as toene from './toene_datei.js?v=n0.79';
+import { WELLE } from './klingenbild.js?v=n0.79';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -409,17 +409,26 @@ export class Faehigkeiten {
     const blick = Math.atan2(dir.x, dir.z), tempo = 1.4;
     const c = this.clip('boden', { tempo });
     const treff = (c.name === 'Schwert_Sprung' ? 35 / 30 : c.name === 'Hammer_Hieb3' ? 25 / 30 : 23 / 30) / tempo;
-    n.blick = blick; n.tempo = 0; n.dauer = treff + 0.35;
+    n.blick = blick; n.tempo = 0; n.dauer = treff + 3;   // endet 0,35 s nach dem Aufprall (unten)
     // Flugzeit ≈ treff: hoch mit Schwerkraft, runter 1,3-mal so stark (werte.js) → vy ≈ treff / 0,11
     s.dashStart(dir, weite, treff * 0.92, true);
     s.vy = Math.max(s.vy || 0, Math.min(9, treff / 0.11));
     const b0 = this.aufBoden(von.clone().addScaledVector(dir, weite));
     this.tonBass('wusch', { schwer: 0.8, dauer: 0.4 }, this.brust());
     this.zb.elementAura(this.brustF(), treff, 1.2, { n: 5 });
+    // Explosion erst beim Aufprall (Rückmeldung 11.12.): kommt der Held später auf als der Schlag im Clip (tiefer Boden,
+    // langer Bogen), hält der Clip kurz vor dem Kontakt an, bis er steht. Höchstens 2,5 s nach dem Kontakt-Bild.
+    const h = w.held;
     n.schritt = n2 => {
-      if (!n2.warn && n2.t >= treff - 0.25) { n2.warn = true; this.zb.warnung('kreis', { m: b0, r: d.r, vor: 0.25, wirkt: 0.3 }); }
-      if (n2.fertig || n2.t < treff) return;
-      n2.fertig = true;
+      if (!s.amBoden) n2.luft = true;
+      if (n2.fertig) return;
+      const steht = s.amBoden && (n2.luft || n2.t >= treff), notfall = n2.t >= treff + 2.5;
+      if (!steht && !notfall) {
+        if (n2.t >= treff - 0.06 && h.einmal) { n2.halt ??= { e: h.einmal, t: h.einmal.t }; if (h.einmal === n2.halt.e) h.einmal.t = n2.halt.t; }
+        return;
+      }
+      if (n2.t < treff * 0.75) return;
+      n2.fertig = true; n2.dauer = n2.t + 0.35;
       const b = this.aufBoden(this.fuss().addScaledVector(dir, 0.9));
       this.zb.bodenSchlag(b, { st: 1.8, r: d.r });
       this.zb.elementWelle(b, 0, Math.PI, d.r, 1.1, { tempo: 12 });

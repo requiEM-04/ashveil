@@ -78,6 +78,7 @@ export class Abtaster {
     Object.assign(this, { held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild });
     this.original = { e: {}, g: {}, z: {} };
     this.fx = [];               // gesammelte Effekt-Aufrufe bis zum nächsten Takt
+    this.enden = [];            // beendete verfolgte Effekte: gehen zuverlässig mit den Effekten raus (die Lage kann verloren gehen)
     this.folger = new Map();    // id -> { fn, griff }
     this.naechste = 1;
     this.aktiv = false;         // nur sammeln, wenn jemand zusieht
@@ -101,7 +102,8 @@ export class Abtaster {
             this._ids = [];
             const a = packen(args, folge);
             for (const id of this._ids) this.folger.get(id).griff = r;
-            this.fx.push({ k: art, m: n, a });
+            // Zauber im eigenen Element des Werfers zeigen (Mehrspieler 11.12.: der andere sah sie in seinem Element)
+            this.fx.push(art === 'z' ? { k: art, m: n, a, e: this.zauberbild.elementKennung?.() } : { k: art, m: n, a });
           }
           return r;
         };
@@ -165,20 +167,32 @@ export class Abtaster {
       sw: sw?.an && this.klinge ? this.klinge : 0,
     };
     if (f.length) m.f = f;
-    if (fe.length) m.fe = fe;
+    if (fe.length) { m.fe = fe; this.enden.push(...fe); }
     this.letztesEreignis = null;
     return m;
   }
 
   effekteAbholen() { const l = this.fx; this.fx = []; return l; }
+  endenAbholen() { const l = this.enden; this.enden = []; return l; }
   // Volle Liste der Clip-Zustände (für jemanden, der neu dazukommt)
   allesNeu() { this.merk = {}; }
 }
 
+// Verfolgte Effekte ohne neue Lage enden nach so vielen ms (Mehrspieler 11.12.: ging das Ende verloren, hing die Kugel
+// in der Luft, und die Vorräte liefen voll, bis man keine Kugeln mehr sah)
+const STILL_MS = 1500;
+
 export class Abspieler {
-  constructor({ effekte, gezeichnet, original }) {
-    Object.assign(this, { effekte, gezeichnet, original });
+  constructor({ effekte, gezeichnet, original, zauberbild = null }) {
+    Object.assign(this, { effekte, gezeichnet, original, zauberbild });
     this.folgen = new Map();    // id -> { p, v, t, griffe: [] }
+  }
+  // Je Bild: verfolgte Effekte ohne Lage seit STILL_MS beenden
+  aufraeumen() {
+    if (!this.folgen.size) return;
+    const jetzt = performance.now(), alt = [];
+    for (const [id, o] of this.folgen) if (jetzt - o.t > STILL_MS) alt.push(id);
+    if (alt.length) this.lage(null, alt);
   }
   punkt(id) {
     let o = this.folgen.get(id);
@@ -197,7 +211,8 @@ export class Abspieler {
       const args = auspacken(c.a, id => { ids.push(id); return this.punkt(id); });
       if (args[0]?.isVector3) for (const id of ids) { const o = this.folgen.get(id); if (o?.neu) { o.p.copy(args[0]); o.t = performance.now(); } }
       try {
-        const griff = f(...args);
+        const zb = this.zauberbild, E = c.k === 'z' && c.e && zb?._mitElement ? zb.elementBlatt(c.e) : null;
+        const griff = E ? zb._mitElement(E, () => f(...args)) : f(...args);
         for (const id of ids) this.folgen.get(id)?.griffe.push(griff);
       } catch (e) { console.warn('Netz: Effekt', c.m, e); }
     }
