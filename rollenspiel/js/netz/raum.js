@@ -4,8 +4,8 @@
 // ein Fünfter bekommt „Raum voll“. Jeder verbindet sich mit jedem (je Mitspieler eine Verbindung, zu viert also drei).
 // Über denselben Kanal laufen der Verbindungsaufbau und, falls nötig, der Umweg: brauchen ihn mehrere, geht eine Nachricht
 // an alle zugleich (mit den Verbindungsnummern je Empfänger), damit der Kanal nicht überläuft.
-import { kanalOeffnen } from './kanal.js?v=n0.73';
-import { Verbindung } from './verbindung.js?v=n0.73';
+import { kanalOeffnen } from './kanal.js?v=n0.74';
+import { Verbindung } from './verbindung.js?v=n0.74';
 
 export const PLAETZE = 4;
 

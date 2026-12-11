@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.73';
-import { KLASSEN } from './klassen_daten.js?v=n0.73';
-import * as toene from './toene_datei.js?v=n0.73';
-import { WELLE } from './klingenbild.js?v=n0.73';
+import { BLUT } from './formen.js?v=n0.74';
+import { KLASSEN } from './klassen_daten.js?v=n0.74';
+import * as toene from './toene_datei.js?v=n0.74';
+import { WELLE } from './klingenbild.js?v=n0.74';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -19,7 +19,7 @@ const GOLD = '#e2b85a';
 // Anführer: nach dem dritten Hieb ein Befehl (Puls durch den Körper, 2 s × 1,1 Schaden).
 export const HALTEN_KLASSE = {
   // Ausfall (Schurke, Schwert gehalten): geduckt laden (1 s bis voll), loslassen = Stich nach vorn, Weite und Schaden nach Ladung l
-  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 2.4 + 1.6 * l, dauer: 0.16, schaden: l => Math.round(10 + 6 * l), wucht: 1.0 },
+  ausfall: { titel: 'Ausfall', laden: 1.0, weite: l => 2.4 + 1.6 * l, dauer: 0.16, schaden: l => Math.round(16 + 16 * l), wucht: 1.0 },
   // Wuchtschlag (Berserker, Hammer gehalten): lädt wie beim Krieger, Länge und Schaden nach Ladung l (0…1)
   wucht: { titel: 'Wuchtschlag', weite: l => 3.5 + 3 * l, schaden: l => Math.round(14 + 8 * l), wucht: l => 1.1 + 0.2 * l },
   befehl: { dauer: 2, mal: 1.1 },
@@ -803,13 +803,14 @@ export class Faehigkeiten {
     let liste = null;
     // Kombos aus einem Guss (Rückmeldung 10.12.): drei eigene Hiebe K1 → K2 → K3 je Klasse, jeder beginnt in der Endpose des vorigen;
     // ein Klick vor dem Ende schließt direkt an (direkt: ohne _Ende). Vorstoß aus dem Clip (extras.wurzel): Schurke 0,6 und 0,7 m,
-    // Krieger ein Schritt 0,3 und 0,45 m. Schaden wie die Schwert-Hiebe (Schurke 0,7 davon), der dritte als Abschluss kräftiger.
-    const K = (clip, ende, tempo, bild, schaden, mehr = {}) => ({ clip, ende, tempo, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht }], reichweite: mehr.reichweite ?? 2.2, bogen: mehr.bogen ?? 1.0 });
+    // Krieger ein Schritt 0,3 und 0,45 m. Rückmeldung 11.12.: mehr Schaden (etwa × 1,6) und großzügigere Trefferflächen: mehr Reichweite,
+    // breiterer Bogen, und jeder Hieb trifft mehrere (ziele: K1/K2 die zwei nächsten, der dritte alle im Bogen).
+    const K = (clip, ende, tempo, bild, schaden, mehr = {}) => ({ clip, ende, tempo, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht, ziele: mehr.ziele ?? 2 }], reichweite: mehr.reichweite ?? 2.7, bogen: mehr.bogen ?? 1.25 });
     const hat = n => this.w.held.hat(n + '_K1') && this.w.held.hat(n + '_K2') && this.w.held.hat(n + '_K3');
     if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
-      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 7)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 8, { reichweite: 2.4, bogen: 1.1 })], [K('Schurke_K3', null, 1.55, 13, 12, { wucht: 0.9, reichweite: 2.5, bogen: 1.4 })]];
+      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 11)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 12, { reichweite: 2.9, bogen: 1.3 })], [K('Schurke_K3', null, 1.55, 13, 19, { wucht: 0.9, reichweite: 3.0, bogen: 1.6, ziele: 6 })]];
     else if (k === 'krieger' && w.name === 'schwert' && hat('Krieger'))
-      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 10, { reichweite: 2.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 11, { reichweite: 2.3, bogen: 1.1 })], [K('Krieger_K3', null, 1.15, 13, 16, { wucht: 0.9, reichweite: 2.5, bogen: 1.5 })]];
+      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 16, { reichweite: 2.8, bogen: 1.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 18, { reichweite: 2.8, bogen: 1.4 })], [K('Krieger_K3', null, 1.15, 13, 26, { wucht: 0.9, reichweite: 3.0, bogen: 1.7, ziele: 6 })]];
     else if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.0);
     return (this._hiebe[schluessel] = liste);
