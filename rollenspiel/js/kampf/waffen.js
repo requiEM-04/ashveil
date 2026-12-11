@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.75';
-import * as klang from '../../../js/klang.js?v=n0.75';
-import { Zeitvertrag } from './zeit.js?v=n0.75';
-import * as toene from './toene_datei.js?v=n0.75';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.75';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.75';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.75';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.75';
+import { R, festerQuader } from '../physik.js?v=n0.76';
+import * as klang from '../../../js/klang.js?v=n0.76';
+import { Zeitvertrag } from './zeit.js?v=n0.76';
+import * as toene from './toene_datei.js?v=n0.76';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.76';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.76';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.76';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.76';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -86,11 +86,12 @@ export const ANGRIFFE = {
 };
 // Gehalten: ausholen (Schwert tief nach hinten, Hammer hoch), aufladen; die Waffe wächst und glüht im Element.
 // Loslassen, Schwert: waagerechter Rundschlag aus der tiefen Ausholhaltung (Schwert_Hieb2_2: Bild 3 halten, Kontakt Bild 7),
-// Feuerfächer am Boden und Bogen in Hüfthöhe, trifft alle im Halbkreis vor der Figur (Fläche, Schaden, Größe nach Ladung).
+// Fächer an der Klinge und eine Sichel, die bis an den Rand der Fläche fliegt (klingenbild.rundschlag), trifft alle im Bogen vor der Figur
+// (Fläche, Schaden, Größe nach Ladung).
 // Der Schlag von oben bleibt beim dritten Hieb der Folge. Hammer: Hieb3 weiter, Aufschlag am Boden.
 const LADEN = {
   schwert: { clip: 'Schwert_Hieb2_2', von: 2 / 30, halt: 3 / 30, kontakt: 7 / 30, bis: 14 / 30, spitze: 0.88, rund: true, ein: 0.16,
-    schaden: l => Math.round(24 + 28 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.2 + l * 1.6, gross: l => 1 + 0.75 * l,
+    schaden: l => Math.round(24 + 28 * l), wucht: l => 0.85 + l * 0.45, flaeche: l => 2.8 + l * 2.2, gross: l => 1 + 0.75 * l,
     tempo: 0.9, reichweite: 2.6, bogen: 1.3 },
   hammer: { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30, bis: 63 / 30, spitze: 0.7,
     schaden: l => Math.round(16 + 20 * l), wucht: l => 0.7 + l * 0.5, flaeche: l => l >= 0.3 ? 1.6 + l * 1.6 : 0, gross: l => 1 + 0.45 * l,
@@ -689,8 +690,9 @@ export class Waffen {
     }
     if (flaeche && k.rund) {
       // Rundschlag (aufgeladenes Schwert): Bogen aus dem Element in Hüfthöhe, Feuerfächer am Boden vor der Figur,
-      // trifft alle im Halbkreis bis flaeche m (nah voller Schaden, weiter 60 %)
-      const l = k.ladung ?? 1, halb = 1.2;
+      // trifft alle im Bogen bis flaeche m (Rückmeldung 11.12.: weiter und breiter, voll bis 3,2 … 5,3 m, halber Bogen 72° … 89°;
+      // innere 60 % voller Schaden, außen 75 %)
+      const l = k.ladung ?? 1, halb = 1.25 + 0.3 * l;
       const b = this.boden(s.fuss.clone().setY(s.fuss.y + 0.5), 3) || s.fuss.clone();
       // Rauch-Sichel aus dem Stoff des Klingen-Schweifs bis an den Rand der Fläche (klingenbild.js)
       // Ton: rundschlag_treffer aus Datei (Schlag und Bass), sonst die Sichel aus zauberbild (Bass) und leise der Aufschlag
@@ -724,8 +726,8 @@ export class Waffen {
       const zu = V(p.p.x - s.fuss.x, 0, p.p.z - s.fuss.z).normalize();
       const punkt = p.rumpf.clone().addScaledVector(zu, -0.25);
       punkt.y += 0.1;
-      const nah = p.p.distanceTo(s.fuss) <= an.reichweite + 0.3;
-      const schaden = flaeche && !nah ? Math.round(k.schaden * 0.6) : k.schaden;
+      const nah = p.p.distanceTo(s.fuss) <= (k.rund ? flaeche * 0.6 : an.reichweite) + 0.3;
+      const schaden = flaeche && !nah ? Math.round(k.schaden * (k.rund ? 0.75 : 0.6)) : k.schaden;
       this.treffer(p, schaden, { krit: !!k.krit, punkt, richtung: zu, wucht: k.wucht ?? 0.5 });
     }
     // Rundschlag aus dem Krieger-Paket: rundschlag_treffer trägt Schlag und Bass schon, kein zweiter Treffer-Ton

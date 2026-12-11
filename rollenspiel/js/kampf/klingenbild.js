@@ -24,7 +24,7 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.75';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.76';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -43,8 +43,8 @@ const funkeF = (E, anteil = 0.4) => (zuf() < anteil ? E.glut : E.funken);
 export const KLINGENBILD = {
   _klingenPools(szene) {
     const E = this.element, tief = v3(0, -480, 0);
-    // 6 Bänder: Klingenwelle braucht 4 (Kern, Nachbild, 2 Spiralen), Aufladen 2, die noch auslaufen, wenn die Welle startet
-    this.sicheln = Array.from({ length: 6 }, () => { const S = new Schweif(szene, 'rauch', { leben: 1, farbe: E.schweif }); S.frei = true; S.seit = -1; S.nr = 0; return S; });
+    // 8 Bänder (Ausfall braucht 6): Klingenwelle braucht 4 (Kern, Nachbild, 2 Spiralen), Aufladen 2, die noch auslaufen, wenn die Welle startet
+    this.sicheln = Array.from({ length: 8 }, () => { const S = new Schweif(szene, 'rauch', { leben: 1, farbe: E.schweif }); S.frei = true; S.seit = -1; S.nr = 0; return S; });
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
     this._klingenElement(E);
   },
@@ -72,39 +72,95 @@ export const KLINGENBILD = {
   },
 
   // ---------- Rundschlag (aufgeladenes Schwert) ----------
-  // m: Boden unter dem Helden, blick: Blickrichtung, r: Rand der Trefferfläche, halb: halber Bogen, seite 1 = Schwung von links
-  // nach rechts (von hinten gesehen), hoehe: Hüfte über m, st: Stärke (0,8 … 1,3)
+  // m: Boden unter dem Helden, blick: Blickrichtung, r: Rand der Trefferfläche, halb: halber Bogen der Trefferfläche, seite 1 = Schwung
+  // von links nach rechts (von hinten gesehen), hoehe: Hüfte über m, st: Stärke (0,8 … 1,3).
   // ton: false, wenn ein Ton aus Datei den Moment schon trägt (Krieger-Tonpaket, Bass in der Datei)
+  // Rückmeldung 11.12. (Effekt zu schwach, Reichweite nicht zu sehen), drei Schichten:
+  //   Fächer – dicker Schwung direkt an der Klinge (0,6 … 2,4 m), läuft mit dem Schwung, Glut fliegt tangential
+  //   Sichel – löst sich aus dem Fächer und fliegt bis an den Rand der Trefferfläche (so sieht man die Reichweite): innen tief,
+  //            außen hoch (von hinten lesbar), Mitte dick, Enden dünn und älter; ein Nachbild folgt; am Rand Glut nach außen
+  //   Boden  – Ruß und Glut schleifen unter der Sichel über den Boden, Druck am Fuß flach nach vorn (kein Brandfleck, kein Licht)
   rundschlag(m, { blick = 0, r = 3, halb = 1.2, seite = 1, hoehe = 1.0, st = 1, ton = true } = {}) {
-    const E = this.element, R = Math.max(1.6, r), fa = funkenAnteil(E), SW = 0.12, N = 30, y0 = m.y;
-    const A = this._sichel({ leben: 0.75 + 0.15 * st, glut: 1.0, dichte: [1.2, 0.9], enden: 0.14 });
-    const B = this._sichel({ leben: 0.5, glut: 0.7, dichte: [1.5, 0.9], deck: 0.7, enden: 0.18 });
-    const winkel = u => seite * Math.min(2.0, halb * 1.55) * (1 - 2 * u);   // Bild etwas weiter als die Trefferfläche, die Enden krümmen sich zur Seite
+    const E = this.element, R = Math.max(2.6, r), fa = funkenAnteil(E), ga = glutAnteil(E), y0 = m.y, tag = this._tagAnteil();
+    const SW = 0.1, N = 30, R0 = 2.0, T0 = 0.04, FLUG = 0.05 + 0.025 * (R - R0), AUS = 0.34;
+    const A = this._sichel({ leben: 0.4 + 0.1 * st, glut: 1.1, dichte: [1.1, 0.9], enden: 0.12 });
+    const K = this._sichel({ leben: 1, glut: 1.15, dichte: [1.15, 0.9], enden: 0.05 });
+    const K2 = this._sichel({ leben: 1, glut: 0.75, dichte: [1.5, 0.9], deck: 0.65, enden: 0.08 });
+    const W = Math.min(2.0, halb * 1.3);   // Bild etwas weiter als die Trefferfläche
+    const winkel = u => seite * W * (1 - 2 * u);
     const punkt = (a, rr, y) => v3(m.x + Math.sin(blick + a) * rr, y0 + y, m.z + Math.cos(blick + a) * rr);
-    // schräg stehendes Band am Rand der Fläche (innen tiefer, außen höher): von hinten liest man es als gekrümmte Sichel, zum Ende etwas tiefer
-    const lage = (u, r0, r1, dy) => { const a = winkel(u), sink = 0.2 * u; return { f: punkt(a, r0, hoehe - 0.3 - sink + dy), s: punkt(a, r1, hoehe + 0.45 - sink + dy) }; };
-    // kein eigenes Licht: es färbte den Boden nachts rosa; die Glut trägt die Hitze
-    let iA = 0, iB = 0;
-    if (ton) this.ton('sichel', { st }, m);
-    this.wackeln(2.5 * st, m);
-    this.lauf((e, dt) => {
-      const t = e.t;
-      // Proben fein bis zum Stand des Schwungs (der Bogen bleibt rund, auch bei 30 Bildern/s)
-      while (dt > 0 && iA <= N && iA / N <= t / SW) {   // dt 0: Einfrieren (fremde Ulti), dann keine Welt-Teilchen
-        const u = iA / N, p = lage(u, R * 0.9, R, 0), a = winkel(u);
-        A.rein(u * SW, p.f, p.s); iA++;
-        const rad = v3(Math.sin(blick + a), 0, Math.cos(blick + a)), tan = v3(-Math.cos(blick + a), 0, Math.sin(blick + a)).multiplyScalar(seite);
-        const nf = Math.round(1.7 * st * fa + zuf() * 0.6);
-        for (let k = 0; k < nf; k++) this.funken.setzen({ p: punkt(a, R * zw(0.7, 1.02), hoehe + zw(-0.05, 0.4)), v: tan.clone().multiplyScalar(zw(4, 10)).addScaledVector(rad, zw(1, 4)).add(v3(0, zw(0.3, 2.2), 0)),
-          leben: zw(0.35, 0.95), farbe: funkeF(E), breite: zw(0.012, E.funkenB * 1.1), schwer: 0.5, luft: 1.6, boden: y0 });
-        if (zuf() < 0.3 * st) this.ballen.setzen({ p: punkt(a, R * zw(0.6, 0.95), hoehe + 0.15), v: tan.clone().multiplyScalar(zw(0.8, 2)).addScaledVector(rad, 0.5).add(v3(0, 0.4, 0)), leben: zw(0.8, 1.4),
-          groesse: [0.12, zw(0.35, 0.6)], deck: 0.8, farbe: E.rauchT, glut: 0.3 * glutAnteil(E), glutAb: 3, auftrieb: 0.35, luft: 2.2, boden: y0 });
-        if (E.art === 'blitz' && iA % 6 === 0) this._bogen(punkt(a, R * 0.95, hoehe + 0.2), punkt(a + seite * 0.25, R * 0.9, hoehe + 0.35), { leben: 0.12, breite: 0.28 });
+    const radial = a => v3(Math.sin(blick + a), 0, Math.cos(blick + a));
+    // Fächer: schräg (innen tiefer, außen höher), zum Ende des Schwungs etwas tiefer
+    const facher = u => { const a = winkel(u), sink = 0.15 * u; return { f: punkt(a, 0.6, hoehe - 0.4 - sink), s: punkt(a, 2.4, hoehe + 0.3 - sink) }; };
+    const rBei = tt => (tt < FLUG ? R0 + (R - R0) * tt / FLUG : R + 0.5 * aus((tt - FLUG) / AUS));
+    const skBei = tt => (tt < FLUG ? 0.7 + 0.3 * aus(tt / 0.06) : 1 + 0.1 * glatt((tt - FLUG) / AUS));
+    const alterBei = tt => (tt < FLUG ? 0.05 + 0.15 * tt / FLUG : 0.2 + 0.78 * glatt((tt - FLUG) / AUS));
+    // Sichel bei Radius rr: Mitte radial 1,1 m tief und 0,75 m hoch, Enden dünn, tiefer und älter
+    const sichel = (B, t, rr, alter, sk) => {
+      if (!B.mein()) return;
+      const L = [];
+      for (let i = 0; i < N; i++) {
+        const k = -1 + 2 * i / (N - 1), cs = Math.sqrt(Math.max(0, 1 - k * k)), a = seite * k * W;
+        const dick = (0.2 + 0.9 * Math.pow(cs, 0.8)) * sk, hoch = (0.25 + 0.5 * cs) * sk, ym = hoehe - 0.3 * (1 - cs);
+        L.push({ t: t - klemm(alter + 0.22 * Math.abs(k), 0, 0.985), f: punkt(a, Math.max(0.4, rr - dick), ym - 0.45 * hoch), s: punkt(a, rr, ym + 0.55 * hoch) });
       }
-      const tB = t - 0.035;
-      while (dt > 0 && iB <= N && tB >= 0 && iB / N <= tB / SW) { const u = iB / N, p = lage(u, R * 1.0, R * 1.1, 0.3); B.rein(0.035 + u * SW, p.f, p.s); iB++; }
-      A.bild(t); B.bild(t);
-      if (t > SW + 0.12 + A.S.leben) { A.weg(); B.weg(); return false; }
+      B.setzen(L); B.bild(t);
+    };
+    // Druck am Fuß: Ruß flach nach vorn in den Bogen, etwas Glut
+    for (let i = 0; i < 14; i++) {
+      const a = zw(-1, 1) * W, dd = radial(a);
+      this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.6).setY(y0 + 0.1), v: dd.clone().multiplyScalar(zw(3.5, 6.5)).add(v3(0, zw(0.1, 0.5), 0)), leben: zw(0.5, 0.9) * (1 - 0.4 * tag),
+        groesse: [0.12, zw(0.35, 0.55) * (1 - 0.25 * tag)], deck: 0.8 + 0.2 * tag, farbe: E.rauchT, glut: 0.3 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
+      for (let k = 0; k < Math.round(2 * fa); k++) this.funken.setzen({ p: m.clone().addScaledVector(dd, 0.5).setY(y0 + 0.08), v: dd.clone().multiplyScalar(zw(5, 9)).add(v3(0, zw(0.3, 1.2), 0)), leben: zw(0.3, 0.6),
+        farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.4, boden: y0 });
+    }
+    let iA = 0, rand = false;
+    if (ton) this.ton('sichel', { st }, m);
+    this.wackeln(3.5 * st, m);
+    this.nachbild?.stoss(0.25 * st);
+    this.lauf((e, dt) => {
+      const t = e.t, tt = t - T0;
+      // Fächer: Proben fein bis zum Stand des Schwungs (der Bogen bleibt rund, auch bei 30 Bildern/s)
+      while (dt > 0 && iA <= N && iA / N <= t / SW) {   // dt 0: Einfrieren (fremde Ulti), dann keine Welt-Teilchen
+        const u = iA / N, p = facher(u), a = winkel(u);
+        A.rein(u * SW, p.f, p.s); iA++;
+        const rad = radial(a), tan = v3(-Math.cos(blick + a), 0, Math.sin(blick + a)).multiplyScalar(seite);
+        const nf = Math.round(2.2 * st * fa + zuf() * 0.6);
+        for (let k = 0; k < nf; k++) this.funken.setzen({ p: punkt(a, zw(1.2, 2.4), hoehe + zw(-0.2, 0.35)), v: tan.clone().multiplyScalar(zw(4, 10)).addScaledVector(rad, zw(1, 4)).add(v3(0, zw(0.3, 2.2), 0)),
+          leben: zw(0.35, 0.9), farbe: funkeF(E), breite: zw(0.012, E.funkenB * 1.1), schwer: 0.5, luft: 1.6, boden: y0 });
+        if (E.art === 'blitz' && iA % 6 === 0) this._bogen(punkt(a, 2.2, hoehe + 0.2), punkt(a + seite * 0.25, 2.0, hoehe + 0.35), { leben: 0.12, breite: 0.28 });
+      }
+      A.bild(t);
+      // Sichel und Nachbild
+      if (tt >= 0) {
+        const rr = rBei(tt), sk = skBei(tt), al = alterBei(tt);
+        sichel(K, t, rr, al, sk);
+        if (tt > 0.05) sichel(K2, t, Math.max(R0, rBei(tt - 0.05)), Math.min(0.985, al + 0.22), sk * 0.88);
+        // unter der Front schleifen Glut und Ruß über den Boden
+        if (dt > 0 && tt < FLUG) {
+          const nf = this.anzahl(e, 'nf', 80 * st * fa, dt);
+          for (let j = 0; j < nf; j++) {
+            const a = seite * zw(-1, 1) * W, p = punkt(a, rr * zw(0.85, 1), 0); p.y = this._bodenY(p.x, p.z, y0) + zw(0.05, 0.25);
+            this.funken.setzen({ p, v: radial(a).multiplyScalar(zw(3, 7)).add(v3(zw(-0.5, 0.5), zw(0.6, 2.4), zw(-0.5, 0.5))), leben: zw(0.3, 0.7), farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.6, luft: 1.8, boden: y0 });
+          }
+          const nb = this.anzahl(e, 'nb', 60 * st, dt);
+          for (let j = 0; j < nb; j++) {
+            const a = seite * zw(-1, 1) * W, p = punkt(a, Math.max(0.6, rr - 0.4), 0); p.y = this._bodenY(p.x, p.z, y0) + 0.12;
+            this.ballen.setzen({ p, v: radial(a).multiplyScalar(zw(0.8, 1.8)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.6, 1.1) * (1 - 0.4 * tag), groesse: [0.1, zw(0.3, 0.5) * st],
+              deck: 0.78, farbe: E.rauchT, glut: 0.15 * ga, glutAb: 3, auftrieb: 0.25, luft: 2.2, boden: y0 });
+          }
+        }
+        // am Rand: Glut springt nach außen weiter
+        if (!rand && tt >= FLUG && dt > 0) {
+          rand = true;
+          for (let j = 0, n = Math.round(45 * fa * st); j < n; j++) {
+            const a = seite * zw(-1, 1) * W;
+            this.funken.setzen({ p: punkt(a, R, hoehe + zw(-0.3, 0.4)), v: radial(a).multiplyScalar(zw(2, 6)).add(v3(0, zw(0.4, 2), 0)), leben: zw(0.3, 0.8), farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.6, luft: 1.8, boden: y0 });
+          }
+          this.wackeln(1.5 * st, punkt(0, R, 0));
+        }
+      }
+      if (t > T0 + FLUG + AUS + 0.02 && t > SW + 0.12 + A.S.leben) { A.weg(); K.weg(); K2.weg(); return false; }
     }, true);
   },
 
@@ -411,56 +467,72 @@ export const KLINGENBILD = {
   },
 
   // ---------- Ausfall (Schurke, gehaltenes Schwert) ----------
-  // folgen: Fuß des Helden, dauer: Ausfall in s, richtung: Blickwinkel. Schmales, schräges Band auf der Schwertseite (Hüfte bis
-  // Brust, verdeckt weder Held noch Ziel); am Ende zwei Druckringe quer zum Stich vor der Klinge (von hinten als Ring zu sehen)
-  // und Glut nach vorn (nie zur Kamera). Welt-Zeit.
-  stichspur({ folgen = null } = {}, dauer = 0.16, { richtung = 0, st = 1 } = {}) {
+  // folgen: Fuß des Helden, dauer: Ausfall in s, richtung: Blickwinkel, weiter: so weit läuft der Stich über das Ende hinaus (m).
+  // Rückmeldung 11.12. (Effekt zu schwach): breites schräges Band auf der Schwertseite (Hüfte bis Schulter, verdeckt weder Held noch
+  // Ziel) und ein Rußstreif am Boden entlang des Weges; am Ende drei Druckringe quer zum Stich (von hinten als Ringe zu sehen), die
+  // wachsend bis weiter m nach vorn laufen (zeigen die Reichweite des Nachstichs), Glut nach vorn (nie zur Kamera). Welt-Zeit.
+  stichspur({ folgen = null } = {}, dauer = 0.16, { richtung = 0, st = 1, weiter = 0 } = {}) {
     if (!folgen) return;
-    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), oben = v3(0, 1, 0);
+    const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), oben = v3(0, 1, 0), tag = this._tagAnteil();
     const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(-d.z, 0, d.x);
-    const B = this._sichel({ leben: 0.3, glut: 0.6, dichte: [1.5, 1.1], deck: 0.85, enden: 0.14 });
-    const start = folgen().clone(), ringe = [];
+    const B = this._sichel({ leben: 0.38, glut: 0.8, dichte: [1.3, 1.0], deck: 0.9, enden: 0.12 });
+    const G = this._sichel({ leben: 0.55, glut: 0.5, dichte: [1.6, 1.0], deck: 0.8, enden: 0.15 });
+    const SP = this._sichel({ leben: 0.42, glut: 0.9, dichte: [2.2, 1.0], deck: 0.85, enden: 0.1 });
+    const start = folgen().clone(), ringe = [], LAUF = 0.24;
     let alt = null, ende = null;
     this.lauf((e, dt) => {
       const t = e.t, p = folgen();
       if (dt > 0 && t <= dauer + 0.04) {
         const c1 = p.clone().addScaledVector(d, 0.1), weg = (c1.x - start.x) * d.x + (c1.z - start.z) * d.z;
         const n = alt ? Math.max(1, Math.ceil(alt.distanceTo(c1) / 0.25)) : 1;
-        if (weg > 0.5) for (let i = 1; i <= n; i++) {
-          const c = alt ? alt.clone().lerp(c1, i / n) : c1, tt = t - dt * (1 - i / n);
-          B.rein(tt, c.clone().addScaledVector(q, 0.22).setY(c.y + 0.75), c.clone().addScaledVector(q, 0.42).setY(c.y + 1.2));
+        if (weg > 0.3) for (let i = 1; i <= n; i++) {
+          const c = alt ? alt.clone().lerp(c1, i / n) : c1, tt = t - dt * (1 - i / n), by = this._bodenY(c.x, c.z, c.y);
+          B.rein(tt, c.clone().addScaledVector(q, 0.15).setY(c.y + 0.65), c.clone().addScaledVector(q, 0.5).setY(c.y + 1.4));
+          G.rein(tt, c.clone().addScaledVector(q, -0.35).setY(by + 0.06), c.clone().addScaledVector(q, 0.45).setY(by + 0.06));
+          // Spirale um den Weg in Brusthöhe (von hinten als kreisende Bögen zu sehen)
+          const wk = ((c.x - start.x) * d.x + (c.z - start.z) * d.z) * 2.4, rad = q.clone().multiplyScalar(Math.cos(wk)).addScaledVector(oben, Math.sin(wk)), mitte = c.clone().setY(c.y + 1.05);
+          SP.rein(tt, mitte.clone().addScaledVector(rad, 0.5), mitte.clone().addScaledVector(rad, 0.68));
         }
-        const nf = this.anzahl(e, 'nf', 40 * fa * st, dt);
+        const nf = this.anzahl(e, 'nf', 70 * fa * st, dt);
         for (let i = 0; i < nf; i++) {
           const c = alt ? alt.clone().lerp(c1, zuf()) : c1;
-          this.funken.setzen({ p: c.clone().addScaledVector(q, zw(0.25, 0.45)).setY(c.y + zw(0.8, 1.2)), v: d.clone().multiplyScalar(zw(0.5, 2)).addScaledVector(q, zw(0.2, 1)).add(v3(0, zw(0.2, 1), 0)),
-            leben: zw(0.25, 0.5), farbe: funkeF(E), breite: zw(0.008, E.funkenB * 0.8), schwer: 0.4, luft: 2, boden: c.y });
+          this.funken.setzen({ p: c.clone().addScaledVector(q, zw(0.2, 0.5)).setY(c.y + zw(0.7, 1.35)), v: d.clone().multiplyScalar(zw(0.5, 2.5)).addScaledVector(q, zw(0.2, 1.2)).add(v3(0, zw(0.2, 1.2), 0)),
+            leben: zw(0.25, 0.55), farbe: funkeF(E), breite: zw(0.008, E.funkenB * 0.9), schwer: 0.4, luft: 2, boden: c.y });
+        }
+        // Ruß reißt an den Füßen auf
+        const nb = this.anzahl(e, 'nb', 40 * st, dt);
+        for (let i = 0; i < nb; i++) {
+          const c = alt ? alt.clone().lerp(c1, zuf()) : c1;
+          this.ballen.setzen({ p: c.clone().addScaledVector(q, zw(-0.3, 0.3)).setY(this._bodenY(c.x, c.z, c.y) + 0.12), v: d.clone().multiplyScalar(zw(-0.5, 0.8)).addScaledVector(q, zw(-0.8, 0.8)).add(v3(0, zw(0.2, 0.6), 0)),
+            leben: zw(0.5, 0.9) * (1 - 0.4 * tag), groesse: [0.1, zw(0.25, 0.4)], deck: 0.78, farbe: E.rauchT, glut: 0.12 * ga, glutAb: 3, auftrieb: 0.25, luft: 2.4, boden: c.y });
         }
         alt = c1;
       }
       if (!ende && t > dauer) {
-        ende = { t0: t, spitze: p.clone().addScaledVector(d, 1.3).addScaledVector(q, 0.2).setY(p.y + 1.15) };
-        ringe.push({ B: this._sichel({ leben: 1, glut: 0.8, dichte: [1.2, 1], deck: 0.9, enden: 0 }), warte: 0, gross: 1, vor: 0 });
-        ringe.push({ B: this._sichel({ leben: 1, glut: 0.55, dichte: [1.2, 1], deck: 0.6, enden: 0 }), warte: 0.05, gross: 0.7, vor: 0.45 });
-        this.funkenRegen(ende.spitze, Math.round(18 * fa * st), { richtung: d, buendel: 0.3, v0: 3, v1: 8, l1: 0.5, boden: p.y, breite: 0.018 });
-        for (let i = 0; i < 6; i++) this.ballen.setzen({ p: ende.spitze.clone().add(v3(zw(-0.1, 0.1), zw(-0.1, 0.1), zw(-0.1, 0.1))), v: d.clone().multiplyScalar(zw(1, 2.2)).add(v3(zw(-0.3, 0.3), zw(0, 0.3), zw(-0.3, 0.3))),
-          leben: zw(0.4, 0.7), groesse: [0.08, zw(0.2, 0.3)], deck: 0.75, farbe: E.rauchT, glut: 0.15 * ga, glutAb: 3, auftrieb: 0.1, luft: 3, boden: p.y });
-        this.wackeln(1.5 * st, ende.spitze);
+        ende = { t0: t, spitze: p.clone().addScaledVector(d, 1.2).addScaledVector(q, 0.2).setY(p.y + 1.15) };
+        // [warte, Größe, Anteil des Laufs nach vorn, Glut, Deckung]
+        for (const [warte, gross, lauf, glut, deck] of [[0, 1.3, 1, 0.9, 0.9], [0.035, 1.05, 0.7, 0.7, 0.75], [0.07, 0.85, 0.4, 0.55, 0.6]])
+          ringe.push({ B: this._sichel({ leben: 1, glut, dichte: [1.2, 1], deck, enden: 0 }), warte, gross, lauf });
+        this.funkenRegen(ende.spitze, Math.round(40 * fa * st), { richtung: d, buendel: 0.35, v0: 4, v1: 12, l1: 0.6, boden: p.y, breite: 0.02 });
+        for (let i = 0; i < 8; i++) this.ballen.setzen({ p: ende.spitze.clone().add(v3(zw(-0.1, 0.1), zw(-0.1, 0.1), zw(-0.1, 0.1))), v: d.clone().multiplyScalar(zw(1.5, 3.5)).add(v3(zw(-0.4, 0.4), zw(0, 0.4), zw(-0.4, 0.4))),
+          leben: zw(0.4, 0.7) * (1 - 0.3 * tag), groesse: [0.08, zw(0.2, 0.35)], deck: 0.75, farbe: E.rauchT, glut: 0.2 * ga, glutAb: 3, auftrieb: 0.1, luft: 3, boden: p.y });
+        this.wackeln(3 * st, ende.spitze);
+        this.nachbild?.stoss(0.2 * st);
       }
-      // Druckringe: Ebene quer zum Stich, wachsen und wandern ein Stück vor, fressen sich auf
+      // Druckringe: Ebene quer zum Stich, wachsen und laufen nach vorn (der erste bis weiter m), fressen sich auf
       if (ende) for (const R of ringe) {
         const tp = t - ende.t0 - R.warte;
         if (tp < 0 || !R.B.mein()) continue;
-        const u = aus(tp / 0.2), r = (0.12 + 0.62 * u) * R.gross * st, w = 0.09 * (1 - 0.5 * u) + 0.03, alter = klemm(0.1 + 0.88 * glatt(tp / 0.32), 0, 0.985);
-        const c = ende.spitze.clone().addScaledVector(d, R.vor + 0.6 * u), L = [], N = 24;
+        const u = aus(tp / LAUF), r = (0.15 + 0.75 * u) * R.gross * st, w = 0.17 * (1 - 0.5 * u) + 0.05, alter = klemm(0.1 + 0.88 * glatt(tp / 0.4), 0, 0.985);
+        const c = ende.spitze.clone().addScaledVector(d, (0.3 + weiter) * R.lauf * u), L = [], N = 28;
         for (let i = 0; i < N; i++) {
           const a = (i / (N - 1)) * Math.PI * 2, rad = q.clone().multiplyScalar(Math.cos(a)).addScaledVector(oben, Math.sin(a));
           L.push({ t: t - alter, f: c.clone().addScaledVector(rad, r - w), s: c.clone().addScaledVector(rad, r + w) });
         }
         R.B.setzen(L); R.B.bild(t);
       }
-      B.bild(t);
-      if (t > dauer + 0.45) { B.weg(); for (const R of ringe) R.B.weg(); return false; }
+      B.bild(t); G.bild(t); SP.bild(t);
+      if (t > dauer + 0.5) { B.weg(); G.weg(); SP.weg(); for (const R of ringe) R.B.weg(); return false; }
     }, true);
   },
 
