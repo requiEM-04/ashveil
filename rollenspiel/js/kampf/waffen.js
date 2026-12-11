@@ -342,7 +342,7 @@ export class Waffen {
     if (this.waelle.length) this.waelle = this.waelle.filter(w => { if (this.weltZeit < w.bis && !w.h.weg) return true; this.wallAbbau(w); return false; });
     this.kugelnBild(dW);
     this.blitzZustand(dW);
-    this.giftZustand(dW); this.blutZustand(dW);
+    this.toteAufraeumen(); this.giftZustand(dW); this.blutZustand(dW);
     if (this.blutArt) this.blutPreis();
     if (this.wartet) { this.wartet.t -= dt; if (this.wartet.t <= 0) this.wartet = null; }
 
@@ -1459,6 +1459,20 @@ export class Waffen {
     if (g.h) g.h.weg = true;
     g.h = this.zauberbild.vergiftet({ folgen: () => t.rumpf }, Math.ceil(g.n), Z.dauer);
     t.schwaechung = Math.ceil(g.n) >= Z.schwaechung.ab ? Z.schwaechung.schaden : 0;
+  }
+  // Zustände eines Ziels löschen (Gift, Blutung, Ladung, nass, erschüttert, Schwächung)
+  zustaendeWeg(t) {
+    if (t.ladung || t.ueberladen) { t.ladung = 0; t.ueberladen = false; this.ladungBild(t); }
+    if (t.gift || t.schwaechung) this.giftWeg(t);
+    if (t.nassH || t.nassBis) this.nassWeg(t);
+    if (t.erschH || t.erschBis || t.versenkt) this.erdeWeg(t);
+    t.blut = null;
+  }
+  // Tote verlieren ihre Zustände (Rückmeldung 11.12.: ein besiegter Mitspieler hatte nach der Wiederkehr noch Gift). Die Zustände
+  // laufen nur über lebende Ziele (puppen.liste); wer stirbt, fiel heraus und kam mit den alten Stapeln zurück. Gilt auch für
+  // Strohmänner und Gegner, die wieder aufstehen.
+  toteAufraeumen() {
+    for (const t of this.puppen.alle ?? []) if (t.tot && (t.gift || t.blut || t.ladung || t.ueberladen || t.schwaechung || t.nassH || t.nassBis || t.erschH || t.erschBis || t.versenkt)) this.zustaendeWeg(t);
   }
   giftWeg(t) {
     if (t.gift?.h) t.gift.h.weg = true;

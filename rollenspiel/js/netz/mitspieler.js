@@ -206,6 +206,7 @@ export class Mitspieler {
     for (const f of this.plaetze) for (const [h, i] of f.handles) this.handles.set(h, i);
   }
   get liste() { return this.friedlich ? [] : this.plaetze.flatMap(f => f.liste); }
+  get alle() { return this.plaetze.map(f => f.z); }
   get aktive() { return this.plaetze.filter(f => f.aktiv); }
   get anzahl() { return this.aktive.length; }
   // Zu zweit: Lage des anderen (für ältere Stellen); zu viert: alle Lagen (Wiederkehr möglichst weit weg)
