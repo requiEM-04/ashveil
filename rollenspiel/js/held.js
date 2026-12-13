@@ -21,7 +21,7 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v3 (09.12.: Bereit, Zielen, Schuss, Nachladen ohne Durchstechen) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb', 'clips/aufladen_v2.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb', 'clips/aufladen_v2.glb', 'clips/sprint7.glb'];
 // Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)
 const NUR = { 'clips/nahkampf_kombo.glb': /^(Schurke|Krieger)_K/ };
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)
@@ -64,6 +64,13 @@ export class Held {
       if (!m || m[2] !== '1' || !clips.has(m[1])) continue;
       const s = c.clone(); s.name = m[1]; s.userData = c.userData;
       clips.set(m[1], s);
+    }
+    // Sprint für das Renntempo seit 13.12. (7,2 m/s, sprint7.glb, Rumpf 20° vor): ersetzt den älteren Sprint (für 8,7 bis 11 m/s)
+    // samt seinen Varianten, damit nicht zufällig der alte, stark vorgeneigte Sprint dazwischen kommt
+    if (clips.has('Sprint_7')) {
+      const c = clips.get('Sprint_7'), s = c.clone(); s.name = 'Sprint'; s.userData = c.userData;
+      for (const n of [...clips.keys()]) if (/^Sprint_\d+$/.test(n)) clips.delete(n);
+      clips.set('Sprint', s);
     }
 
     // Kleidung auf das Skelett des Körpers umbinden, verdeckte Körperbereiche ausblenden
@@ -282,13 +289,26 @@ export class Held {
         punkte[0].push(new T.Vector3().setFromMatrixPosition(L.matrixWorld).applyMatrix4(inv).multiplyScalar(sk));
         punkte[1].push(new T.Vector3().setFromMatrixPosition(R.matrixWorld).applyMatrix4(inv).multiplyScalar(sk));
       }
-      a.stop(); m.uncacheRoot(this.innen);
       let weg = 0, zeit = 0;
       for (const P of punkte) {
         const ymin = Math.min(...P.map(p => p.y));
         for (let i = 1; i <= n; i++) if (P[i].y < ymin + 0.04 && P[i - 1].y < ymin + 0.04) { weg += P[i - 1].z - P[i].z; zeit += clip.duration / n; }
       }
       erg = zeit > 0.02 ? weg / zeit : 0;
+      // Clips mit Flugphase (Sprint_7): der Fuß senkt sich schon vor dem Aufsetzen fast auf Bodenhöhe und steht dabei relativ zum
+      // Körper still, das zieht die Messung oben herunter. Stehen Standfenster in extras.fuss (Bilder, 30/s), zählt dann nur dort.
+      const fenster = clip.userData?.fuss;
+      if (fenster) {
+        let w2 = 0, z2 = 0;
+        const lage = (k, t) => { a.time = Math.min(clip.duration, t); m.update(0); this.innen.updateMatrixWorld(true); inv.copy(this.innen.matrixWorld).invert(); return new T.Vector3().setFromMatrixPosition(k.matrixWorld).applyMatrix4(inv).multiplyScalar(sk).z; };
+        for (const [k, F] of [[L, fenster.L], [R, fenster.R]]) for (const [von, bis] of F || []) {
+          if (!(bis > von)) continue;
+          w2 += lage(k, von / 30) - lage(k, bis / 30); z2 += (bis - von) / 30;
+        }
+        const vk = z2 > 0.02 ? w2 / z2 : 0;
+        if (vk > 0.3 && erg < 0.75 * vk) erg = vk;
+      }
+      a.stop(); m.uncacheRoot(this.innen);
       if (!(erg > 0.3 && erg < 20)) erg = 0;
     }
     this._ft.set(name, erg);
