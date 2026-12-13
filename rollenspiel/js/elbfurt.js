@@ -33,7 +33,7 @@ export async function laden() {
   const k = (h.hmax - h.hmin) / 65535;
   for (let i = 0; i < u.length; i++) HQ[i] = h.hmin + u[i] * k;
   maske.flipY = false; maske.colorSpace = T.NoColorSpace; maske.generateMipmaps = true;
-  maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping; maske.anisotropy = 4;
+  maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping;
   MASKE = maske;
   START.fromArray(D.marker.start.p);
 }
@@ -47,12 +47,52 @@ export function hoehe(x, z) {
   return HQ[j * n + i] * (1 - u) * (1 - v) + HQ[j * n + i + 1] * u * (1 - v) + HQ[(j + 1) * n + i] * (1 - u) * v + HQ[(j + 1) * n + i + 1] * u * v;
 }
 
+// Boden-Rauschen einmal beim Laden in eine Textur backen (statt vier Rausch-Funktionen je Bildpunkt, Messung 13.12.: Boden-Shader
+// kostete ~40 % der Bildzeit). Gleiche Gradienten, Glättung und Skalierung wie mx_fractal_noise_float, Gitter mit Umlauf,
+// je Kanal eigene Periode: R grob (8 Zellen, 3 Oktaven), G mittel, B fein, A Korn (je 16 Zellen, 2 Oktaven); ~0,3 s bei 512²
+function bodenRauschen(n = 512) {
+  const perm = new Uint8Array(512);
+  let saat = 1574;
+  const zufall = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
+  const p0 = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [p0[i], p0[j]] = [p0[j], p0[i]]; }
+  for (let i = 0; i < 512; i++) perm[i] = p0[i & 255];
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const grad = (h, x, y, z) => { h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : (h === 12 || h === 14 ? x : z); return ((h & 1) ? -u : u) + ((h & 2) ? -v : v); };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const perlin = (x, y, z, P, s) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z;
+    const u = fade(fx), v = fade(fy), w = fade(fz);
+    const xi = ((X % P) + P) % P, xj = (xi + 1) % P, yi = ((Y % P) + P) % P, yj = (yi + 1) % P, zi = (Z + s) & 255, zj = (Z + 1 + s) & 255;
+    const h = (a, b, c) => perm[perm[perm[a] + b] + c];
+    return 0.982 * lerp(
+      lerp(lerp(grad(h(xi, yi, zi), fx, fy, fz), grad(h(xj, yi, zi), fx - 1, fy, fz), u), lerp(grad(h(xi, yj, zi), fx, fy - 1, fz), grad(h(xj, yj, zi), fx - 1, fy - 1, fz), u), v),
+      lerp(lerp(grad(h(xi, yi, zj), fx, fy, fz - 1), grad(h(xj, yi, zj), fx - 1, fy, fz - 1), u), lerp(grad(h(xi, yj, zj), fx, fy - 1, fz - 1), grad(h(xj, yj, zj), fx - 1, fy - 1, fz - 1), u), v), w);
+  };
+  // je Kanal: Perioden (Gitterzellen je Kachel), Oktaven, z wie im alten Shader
+  const KANAL = [[8, 3, 0.3], [16, 2, 2.1], [16, 2, 1.7], [16, 2, 0.9]];
+  const daten = new Uint8Array(n * n * 4);
+  for (let k = 0; k < 4; k++) {
+    const [P, okt, z0] = KANAL[k];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      let v = 0, amp = 1, f = 1;
+      for (let o = 0; o < okt; o++) { v += amp * perlin(i / n * P * f, j / n * P * f, z0 * f, P * f, k * 61 + o * 17); amp *= 0.5; f *= 2; }
+      daten[(j * n + i) * 4 + k] = Math.max(0, Math.min(255, Math.round((v / 2 + 0.5) * 255)));
+    }
+  }
+  return daten;
+}
+
 // ---------- Boden-Material: Masken mischen Waldboden, Gras, Schlamm, Kies; steil = Fels ----------
 function bodenMaterial(stufe) {
-  const { positionWorld, normalWorld, mix, color, smoothstep, mx_fractal_noise_float, vec2, vec3, float, texture, bumpMap, max } = T.TSL;
+  const { positionWorld, normalWorld, mix, color, smoothstep, vec2, float, texture, bumpMap, max } = T.TSL;
+  // Anisotrope Filterung je Stufe: sie ist der teuerste Teil des Boden-Shaders (Messung 13.12., Software-Grafik: 8 → 1 = +30 % Bilder/s);
+  // Maske und Rauschen sind weich genug für Mipmaps allein
+  const aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 2;
+  MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
     const t = new T.TextureLoader().load(TEXTUREN + name);
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso;
     if (farbe) t.colorSpace = T.SRGBColorSpace;
     return t;
   };
@@ -66,10 +106,12 @@ function bodenMaterial(stufe) {
   const KACHEL = 2.6;
   const uv1 = p.div(KACHEL);
   const uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(KACHEL * 1.73).add(0.37);
-  const gross = mx_fractal_noise_float(vec3(p.mul(0.045), 0.3), 3, 2.0, 0.5);
-  const mittel = mx_fractal_noise_float(vec3(p.mul(0.16), 2.1), 2, 2.0, 0.5);
-  const fein = mx_fractal_noise_float(vec3(p.mul(0.7), 1.7), 2, 2.0, 0.5);
-  const korn = mx_fractal_noise_float(vec3(p.mul(5.5), 0.9), 2, 2.0, 0.5);
+  // Rauschen aus der gebackenen Textur, gleiche Frequenzen wie vorher (Kachel = Periode / Frequenz: 178 m, 100 m, 23 m, 2,9 m)
+  const RN = 512, rauschT = new T.DataTexture(bodenRauschen(RN), RN, RN);
+  rauschT.wrapS = rauschT.wrapT = T.RepeatWrapping; rauschT.magFilter = T.LinearFilter; rauschT.minFilter = T.LinearMipmapLinearFilter;
+  rauschT.generateMipmaps = true; rauschT.needsUpdate = true;
+  const rausch = (frequenz, periode, kanal) => texture(rauschT, p.mul(frequenz / periode))[kanal].sub(0.5).mul(2);
+  const gross = rausch(0.045, 8, 'r'), mittel = rausch(0.16, 16, 'g'), fein = rausch(0.7, 16, 'b'), korn = rausch(5.5, 16, 'a');
   const steil = float(1).sub(normalWorld.y);
   // Waldboden (wie Lichtung): Laub in zwei Lagen, Moos, feucht/dunkel
   const laub = mix(texture(laubT, uv1).rgb, texture(laubT, uv2).rgb, smoothstep(-0.12, 0.12, mittel));
@@ -287,7 +329,7 @@ function leuchtTextur(art) {
 }
 const leuchtMat = (tex, farbe, op) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: op, alphaMap: tex, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
 // Rote Säule über der Apsis (Höllentor): von überall sichtbar, darum ohne Nebel; Flächen drehen sich zur Kamera (um die Hochachse)
-function saeuleBauen(gruppe, S) {
+function saeuleBauen(gruppe, S, mitLicht) {
   const tex = leuchtTextur('saeule');
   const flaechen = [[10, '#e8505a', 0.95], [38, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
     const m = new T.Mesh(new T.PlaneGeometry(breit, S.hoehe), leuchtMat(tex, farbe, op));
@@ -295,10 +337,10 @@ function saeuleBauen(gruppe, S) {
     gruppe.add(m);
     return m;
   });
-  const licht = new T.PointLight('#c4222e', 40, 75, 1.4);
-  licht.position.set(S.p[0], S.p[1] + 7, S.p[2]);
-  gruppe.add(licht);
-  return { flaechen, grund: flaechen.map(f => f.material.opacity), licht, lichtGrund: licht.intensity, p: S.p };
+  // rotes Licht auf die Klosterruine nur auf „hoch“ (fern vom Lager, die Säule selbst leuchtet ohne Licht)
+  const licht = mitLicht ? new T.PointLight('#c4222e', 40, 75, 1.4) : null;
+  if (licht) { licht.position.set(S.p[0], S.p[1] + 7, S.p[2]); gruppe.add(licht); }
+  return { flaechen, grund: flaechen.map(f => f.material.opacity), licht, lichtGrund: licht?.intensity ?? 0, p: S.p };
 }
 // Glut über einem fernen Feuer (Leuchtfeuer am Brückenturm), durch den Nebel sichtbar
 function glutBauen(gruppe, p, gr = 7) {
@@ -331,9 +373,9 @@ function nebelTextur(n = 256) {
   t.wrapS = t.wrapT = T.RepeatWrapping;
   return t;
 }
-function nebelBauen(gruppe, N) {
+function nebelBauen(gruppe, N, lagen = 3) {
   const basis = nebelTextur(), breit = N.x[1] - N.x[0], tief = N.z[1] - N.z[0];
-  return N.lagen.map((dy, k) => {
+  return N.lagen.slice(0, lagen).map((dy, k) => {
     const tex = basis.clone(); tex.needsUpdate = true;
     tex.repeat.set(breit / (90 + k * 30), tief / (70 + k * 20));
     const m = new T.Mesh(new T.PlaneGeometry(breit, tief).rotateX(-Math.PI / 2),
@@ -343,6 +385,46 @@ function nebelBauen(gruppe, N) {
     gruppe.add(m);
     return { tex, vx: 0.004 + k * 0.003, vz: 0.0015 * (k % 2 ? -1 : 1) };
   });
+}
+
+// ---------- Ferne Bäume (Stufe 2): ab „fernAb“ Metern zeichnet die Karte die Waldbäume selbst, mit stark vereinfachtem Holz
+// (modelle/elbfurt/wald_fern.glb, ohne Bilder: Materialien kommen von den geladenen Wald-Bäumen, gleicher Name). Die Wald-Klasse
+// bekommt dafür nur die nahen Bäume in ihre Liste. Messung 13.12.: Wald ~30 % der Bildzeit; Holz der Stufe 1 hat 2,4–2,9k Dreiecke
+// je Baum, fern 0,4–0,5k (Laub-Karten bleiben gleich, sie tragen den Umriss).
+function fernBauen(wald, gruppe, gltf) {
+  if (!gltf) return null;
+  const sorten = [];
+  for (const [sorte, S] of Object.entries(wald.sorten)) {
+    const knoten = gltf.scene.getObjectByName(sorte + '_fern'), vorbild = S.stufen[1]?.length ? S.stufen[1] : S.stufen[0];
+    if (!knoten || !S.liste.length || !vorbild?.length) continue;
+    knoten.updateMatrixWorld(true);
+    const inv = knoten.matrixWorld.clone().invert(), netze = [];
+    knoten.traverse(o => {
+      if (!o.isMesh) return;
+      const v = vorbild.find(m => m.material.name === o.material.name);
+      if (!v) return;
+      const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
+      im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+      gruppe.add(im); netze.push(im);
+    });
+    if (netze.length) sorten.push({ S, alle: S.liste, netze });
+  }
+  return sorten.length ? sorten : null;
+}
+function fernVerteilen(fern, kp, fernAb) {
+  const F2 = fernAb * fernAb;
+  for (const f of fern) {
+    const nah = [];
+    let k = 0;
+    for (const b of f.alle) {
+      if ((b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < F2) { nah.push(b); continue; }
+      _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+      for (const m of f.netze) m.setMatrixAt(k, _m);
+      k++;
+    }
+    f.S.liste = nah;
+    for (const m of f.netze) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+  }
 }
 
 // ---------- Aufbau ----------
@@ -375,7 +457,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const waldLaden = wald.laden.bind(wald);
   let teileLaden = null;
   const teile = loader => (teileLaden ??= teileBauen(gruppe, welt, loader, stufe !== 'leicht'));
-  wald.laden = async loader => { await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]); };
+  let fern = null, fernMal = 0;
+  const fernAlt = new T.Vector3(1e9, 0, 0), fernAb = stufe === 'leicht' ? 55 : stufe === 'hoch' ? 130 : 80;
+  wald.laden = async loader => {
+    const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
+    await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]);
+    fern = fernBauen(wald, gruppe, await fernGltf);
+    fernAlt.set(1e9, 0, 0);   // beim nächsten Bild verteilen
+  };
   wald.platzhalter = () => { waldErsatz(gruppe); const l = new T.GLTFLoader(); teile(l); kulisseLaden(gruppe, l); };
   lodNah = stufe === 'leicht' ? 30 : stufe === 'hoch' ? 80 : 45;
   // start.js ruft je Bild wald.bild(kamera.position): dort hängen Detailstufe der Lager-Teile und, solange start.js
@@ -383,7 +472,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const waldBild = wald.bild.bind(wald);
   let uhrAlt = performance.now(), bildExtern = false;
   wald.bild = (kp, sofort) => {
-    waldBild(kp, sofort);
+    // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
+    if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25)) {
+      fernAlt.copy(kp); fernVerteilen(fern, kp, fernAb); waldBild(kp, true);
+    } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
     ausrichten(kp);
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - uhrAlt) / 1000);
@@ -399,6 +491,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
+    // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
+    // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
+    const mitLicht = stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer');
+    if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
     const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
     L.position.set(f.p[0], f.p[1] + 1.2 * gr + 0.3, f.p[2]);
@@ -412,13 +508,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     K.gruppe.position.fromArray(l.p); gruppe.add(K.gruppe); flammen.push(K);
   }
 
-  const saeule = D.marker.saeule ? saeuleBauen(gruppe, D.marker.saeule) : null;
+  const saeule = D.marker.saeule ? saeuleBauen(gruppe, D.marker.saeule, stufe === 'hoch') : null;
   const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => glutBauen(gruppe, f.p));
   const ausrichten = (kp) => {
     if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
     for (const g of gluten) g.lookAt(kp);
   };
-  const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel) : [];
+  // Flussnebel: „hoch“ drei Lagen, „mittel“ zwei, „leicht“ keine (große durchsichtige Flächen kosten Füllrate)
+  const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel, stufe === 'hoch' ? 3 : 2) : [];
 
   const M = D.marker;
   const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick }));
@@ -434,7 +531,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (saeule) {
       const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1);
       saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls); });
-      saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls);
+      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls);
     }
     for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
   };
