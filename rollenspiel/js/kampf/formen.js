@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.84';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.85';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.84';
+import { zuf, zw } from './teilchen.js?v=n0.85';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -281,8 +281,9 @@ export const FORMEN = {
   // Strahl von a nach b (beide { folgen }) für dauer s; Treffer im Takt setzt das Spiel. held: Blitze laufen mit dem Helden
   elementStrahl(a, b, dauer = 2, st = 1, { held = false } = {}) {
     const E = this.element;
-    // Ton aus Datei je Element (R, etwa 2 s); spielt sie, kein gebauter Ton dazu (Blut hat keinen eigenen, bleibt gebaut)
-    const tn = E.blut ? null : { feuer: 'feuer_strahl', blitz: 'blitz_strahl', gift: 'gift_strahl', wasser: 'wasser_strahl', erde: 'erde_strahl' }[E.art];
+    // Ton aus Datei je Element (R, etwa 2 s); spielt sie, kein gebauter Ton dazu (Blut seit Runde 13.12. mit eigener Datei;
+    // fehlt sie, bleibt der gebaute Ton)
+    const tn = E.blut ? 'blut_strahl' : { feuer: 'feuer_strahl', blitz: 'blitz_strahl', gift: 'gift_strahl', wasser: 'wasser_strahl', erde: 'erde_strahl' }[E.art];
     this._strahlDatei = !!(tn && this.datei(tn, { p: punkt(a), pegel: st >= 0.9 ? 1 : 0.8 }));
     if (E.art === 'wasser') { this._wasserStrahl(a, b, dauer, st, held); return; }
     if (E.art === 'erde') { this._erdStrahl(a, b, dauer, st, held); return; }
