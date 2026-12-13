@@ -1,9 +1,9 @@
 // Einstellbare Werte für Bewegung, Sprung und Kamera. Die Regler-Tafel setzt sie später im Spiel,
 // gespeichert im Browser unter 'ashveil.werte'. Einheiten: Meter, Sekunden, Grad.
 export const STANDARD = {
-  gehen: 2.4,            // m/s mit X (Rückmeldung 11.12.: alles wieder etwas langsamer, vorher 3 / 7 / 11)
-  laufen: 5.6,           // m/s normal
-  rennen: 8.8,           // m/s mit Umschalt
+  gehen: 2.0,            // m/s mit X (Rückmeldung 13.12.: noch langsamer, vorher 2,4 / 5,6 / 8,8, davor 3 / 7 / 11)
+  laufen: 4.6,           // m/s normal
+  rennen: 7.2,           // m/s mit Umschalt
   rueckwaerts: 1.2,      // m/s rückwärts beim Zielen (Walk_Back passt zu 0,73 m/s)
   beschleunigung: 70,    // m/s² am Boden
   bremsen: 70,           // m/s² am Boden ohne Eingabe
@@ -11,7 +11,8 @@ export const STANDARD = {
   drehen: 30,            // wie schnell sich die Figur zur Laufrichtung dreht
   sprunghoehe: 2.15,     // m bei gehaltener Leertaste (Rückmeldung 10.12.)
   doppelsprung: 2.5,     // m, zweiter Sprung in der Luft (0 = aus; Regler-Wert 10.12.)
-  luftdash: 7,           // m/s über dem Renntempo beim Luft-Dash (Umschalt in der Luft, 0 = aus)
+  luftdash: 6,           // m/s über dem Renntempo beim Luft-Dash (Umschalt in der Luft, 0 = aus)
+  dashPause: 1.2,        // s: so lange nach einem Luft-Dash oder Slide kein neuer (Rückmeldung 13.12.: kleiner Cooldown)
   kurzsprung: 0.6,       // Anteil der Steiggeschwindigkeit, der beim frühen Loslassen bleibt
   schwerkraft: 17,       // m/s² beim Steigen
   fallfaktor: 1.3,       // so viel stärker zieht es beim Fallen
@@ -29,7 +30,7 @@ export const STANDARD = {
 
 const SCHLUESSEL = 'ashveil.werte';
 // Stand der Standardwerte: ändern sie sich (neuer Sprung), gelten gespeicherte Bewegungswerte nicht mehr, Kamera und Maus bleiben
-const STAND = 5;
+const STAND = 6;
 const BLEIBEN = ['kamAbstand', 'kamHoehe', 'kamSchulter', 'sichtfeld', 'maus', 'mausYUmkehren'];
 export const W = { ...STANDARD };
 try {
