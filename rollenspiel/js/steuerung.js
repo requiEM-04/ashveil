@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.82';
-import { STEIG_MAX } from './physik.js?v=n0.82';
+import { W } from './werte.js?v=n0.83';
+import { STEIG_MAX } from './physik.js?v=n0.83';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -108,6 +108,7 @@ export class Steuerung {
     // Slide nach vorn (C): aus dem Lauf flach nach vorn rutschen, wird langsamer; Sprung bricht ihn ab und nimmt den Schwung mit
     if (e.neu('KeyC')) this.slideWunsch = 0.15; else this.slideWunsch = Math.max(0, (this.slideWunsch || 0) - dt);
     this.slidePause = Math.max(0, (this.slidePause || 0) - dt);
+    this.luftDashPause = Math.max(0, (this.luftDashPause || 0) - dt);
     const vS = Math.hypot(this.v.x, this.v.z);
     if (!this.slide && this.slideWunsch > 0 && this.amBoden && !this.rutscht && vS > 3.5 && this.slidePause <= 0) {
       this.slide = { t: 0, dauer: 0.85, x: this.v.x / vS, z: this.v.z / vS, v0: Math.max(vS + 2.5, W.rennen + 1.5) };
@@ -120,7 +121,7 @@ export class Steuerung {
       const quer = wunsch.x * -S.z + wunsch.z * S.x;
       S.x += -S.z * quer * dt * 1.2; S.z += S.x * quer * dt * 1.2; const l = Math.hypot(S.x, S.z); S.x /= l; S.z /= l;
       this.v.set(S.x * v, 0, S.z * v);
-      if (u >= 1 || !this.amBoden || this.rutscht) { this.slide = null; this.slidePause = 0.35; }
+      if (u >= 1 || !this.amBoden || this.rutscht) { this.slide = null; this.slidePause = Math.max(0.35, W.dashPause); }
     }
     // Dash (Fähigkeiten): fährt weite m in dauer s, bremst zum Ende hin; sprung = kleiner Hüpfer dabei (Schlag von oben)
     if (this.dash) {
@@ -135,12 +136,12 @@ export class Steuerung {
     this.luftZeit = this.amBoden ? 0 : (this.luftZeit || 0) + dt;
     this.dashNach = Math.max(0, (this.dashNach || 0) - dt);
     if (W.luftdash > 0 && SCHALTER.rennen && !this.amBoden && !this.rutscht && !this.dash && !this.luftDash && this.luftDashFrei !== false
-      && this.luftZeit > 0.06 && (e.neu('ShiftLeft') || e.neu('ShiftRight'))) {
+      && this.luftZeit > 0.06 && this.luftDashPause <= 0 && (e.neu('ShiftLeft') || e.neu('ShiftRight'))) {
       const wl = Math.hypot(wunsch.x, wunsch.z);
       const dx = wl > 0.1 ? wunsch.x / wl : f.x, dz = wl > 0.1 ? wunsch.z / wl : f.z;
       const v0 = Math.max(Math.hypot(this.v.x, this.v.z), W.rennen * this.mod.tempo) + W.luftdash;
       this.luftDash = { t: 0, dauer: 0.18, x: dx, z: dz, v: v0 };
-      this.luftDashFrei = false; this.steigt = false; this.ereignis = 'luftdash';
+      this.luftDashFrei = false; this.steigt = false; this.ereignis = 'luftdash'; this.luftDashPause = W.dashPause;
     }
     if (this.luftDash) {
       const D = this.luftDash; D.t += dt;
@@ -319,7 +320,7 @@ export class Steuerung {
   }
 
   zurueck(p, blick) {
-    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0; this.slide = null; this.dash = null; this.luftDash = null; this.dashNach = 0;
+    this.klettern = null; this.kapsel.halt = null; this.luftSprung = true; this.rutscht = false; this.senke = 0; this.auslauf = 0; this.slide = null; this.dash = null; this.luftDash = null; this.dashNach = 0; this.luftDashPause = 0; this.slidePause = 0;
     this.kapsel.setzen(p);
     this.v.set(0, 0, 0); this.vy = 0;
     this.blick = blick; this.fuss.copy(p);
