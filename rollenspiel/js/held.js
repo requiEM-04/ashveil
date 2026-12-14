@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.85';
-import { FussIK } from './fuss_ik.js?v=n0.85';
+import { W } from './werte.js?v=n0.87';
+import { FussIK } from './fuss_ik.js?v=n0.87';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -22,6 +22,8 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v3 (09.12.: Bereit, Zielen, Schuss, Nachladen ohne Durchstechen) ersetzt die gleichnamigen aus fernkampf_clips.
 const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb', 'clips/aufladen_v2.glb', 'clips/sprint7.glb'];
+// Weitere Clip-Dateien, die nur eine Karte braucht (Elbfurt: leib_clips.glb). Die Karte meldet sie in laden(), vor dem Helden.
+export const clipDateienDazu = (...l) => { for (const p of l) if (!CLIP_DATEIEN.includes(p)) CLIP_DATEIEN.push(p); };
 // Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)
 const NUR = { 'clips/nahkampf_kombo.glb': /^(Schurke|Krieger)_K/ };
 // Farben der Materialrollen der Kleidung (die Rollen heißen in den Dateien nach Stoffen)

@@ -1,17 +1,22 @@
 // Testkampf: Schwertkämpfer mit dem Körper des Helden in dunkler Kleidung. Wer den Kampfplatz betritt, startet eine Welle.
+// Dazu feste Gruppen der Karte (gruppen: [{ art, plaetze: [{ p: [x, y, z], blick }], radius, wiederkehr }]): sie lauern an ihren
+// Plätzen, bis ein Held näher als radius kommt oder einer getroffen wird, dann greifen alle an. Besiegt bleiben sie liegen;
+// mit wiederkehr (s) stehen sie wieder, wenn so lange kein Held in der Nähe war. Erste Art dafür: der bewegte Leib (Akt I).
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.85';
-import * as klang from '../../../js/klang.js?v=n0.85';
-import * as toene from './toene_datei.js?v=n0.85';
-import { AKTIV } from './elemente.js?v=n0.85';
-import { Verkohlen } from './verkohlen.js?v=n0.85';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.87';
+import * as klang from '../../../js/klang.js?v=n0.87';
+import * as toene from './toene_datei.js?v=n0.87';
+import { AKTIV } from './elemente.js?v=n0.87';
+import { Verkohlen } from './verkohlen.js?v=n0.87';
+import { Held } from '../held.js?v=n0.87';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
+const GEGNER_MODELLE = new URL('../../../modelle/gegner/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -20,6 +25,8 @@ const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const FARBEN = {
   krieger: { stoff: '#1f2a28', leder: '#241a13', akzent: '#16403a', metall: '#56534d', holz: '#3a2b1f', fell: '#38322c', seil: '#4c4434' },
   hauptmann: { stoff: '#161719', leder: '#1c1410', akzent: '#9e1c26', metall: '#8a7a55', holz: '#3a2b1f', fell: '#2e2a26', seil: '#4c4434' },
+  // Bewegter Leib: fahle, graugrüne Haut, Kleidung verdreckt und verblichen, Augen glimmen karmesin (niederer Dämon darin)
+  leib: { leinen: '#6a604f', stoff: '#33302a', leder: '#221c16', akzent: '#3b3128', metall: '#3a3935', holz: '#2e241b', fell: '#2c2822', seil: '#3a3328', haut: '#6f7a6a' },
 };
 // Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
 // Vorbereitung bis zum Kontakt (Review 4): kurzer Hieb 0,4–0,5 s, schwerer 0,7–0,9 s. Der schwere Hieb hält dafür am höchsten
@@ -29,6 +36,15 @@ const ARTEN = {
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.8, kontakt: 0.32 }] },
   hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.15 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
+  // Bewegter Leib (Lore: Tote, von niederen Dämonen bewegt wie Marionetten): langsam, zäh, ohne Waffe. Packt mit beiden Armen,
+  // lange Vorwarnung. Eigene Clips (leib_clips.glb), solange sie fehlen: ersatz (Gehen, Idle, Hieb-Bewegung ohne Schwert).
+  leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.35, schaden: 13, groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
+    waffe: false, dreh: 3.2, lauerAbstand: 2.2, augen: '#c4222e', ton: 'wusch', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
+    // gehen und laufen brauchen verschiedene Clips (eine Aktion je Clip: sonst setzt laufen das Gewicht von gehen auf 0, T-Pose)
+    gang: { stand: 'Leib_Stand', gehen: 'Leib_Gang', laufen: 'Leib_Hast' },
+    // leib_clips.glb (13.12.): Angriff 54 Bilder, Kontakt Bild 24, endet in Leib_Stand; Gang für 1,3 m/s mit schleifendem rechten Fuß
+    angriffe: [{ clip: 'Leib_Angriff', von: 0, bis: 1.8, tempo: 1, kontakt: 0.8, schwer: true }],
+    ersatz: { gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Walk_1' }, angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.55, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.25 }] } },
 };
 // Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
 // Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
@@ -57,9 +73,11 @@ const WELLEN = (n, spieler = 1) => {
 const KLINGE = [0.35, 0.88];
 
 export class Gegner {
-  constructor({ szene, welt, kamera, vorlage, effekte, platz }) {
+  constructor({ szene, welt, kamera, vorlage, effekte, platz, gruppen = [] }) {
     Object.assign(this, { szene, welt, kamera, vorlage, effekte, platz });
     this.liste = [];
+    // feste Gruppen der Karte: lauern | kampf | besiegt (Glieder hängen hinten an der Liste, bei allen Spielern gleich)
+    this.gruppen = gruppen.map((G, id) => ({ art: 'leib', radius: 14, wiederkehr: 0, ...G, id, zustand: 'lauern', t: 0, glieder: [] }));
     this.handles = new Map();
     this.phase = 'ruhe';      // ruhe | start | kampf | pause
     this.phaseT = 0;
@@ -78,22 +96,50 @@ export class Gegner {
   async laden(loader) {
     let schwert = null;
     try { schwert = (await loader.loadAsync(MODELLE + 'schwert.glb')).scene; } catch (e) { console.warn('Gegner-Schwert fehlt', e); }
+    // eigene Körper je Art (gleiches Skelett wie der Held, Clips geteilt); fehlt die Datei, nimmt die Art den Helden als Vorbild
+    this.vorlagen = {};
+    for (const art of new Set(this.gruppen.map(G => G.art))) {
+      const datei = ARTEN[art]?.modell; if (!datei) continue;
+      try { const gl = await loader.loadAsync(GEGNER_MODELLE + datei); this.vorlagen[art] = new Held().aufbauen(gl.scene, this.vorlage.clips, this.vorlage.skala); }
+      catch (e) { console.warn('Gegner-Körper fehlt:', datei, e); }
+    }
     for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann', 'krieger', 'krieger', 'krieger']) this.liste.push(this.bauen(art, schwert));
+    for (const G of this.gruppen) {
+      for (const pl of G.plaetze) {
+        const g = this.bauen(G.art, schwert);
+        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt };
+        G.glieder.push(g); this.liste.push(g);
+        // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
+        // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
+        g.held.innen.traverse(o => {
+          if (!o.isMesh) return;
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 2.4;
+          o.frustumCulled = true;
+        });
+      }
+      this.lauern(G);
+    }
   }
 
   bauen(art, schwert) {
-    const w = ARTEN[art];
-    const held = this.vorlage.klon(FARBEN[art]);
-    held.gangSetzen({ stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' });
-    held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
+    let w = ARTEN[art];
+    const held = (this.vorlagen?.[art] || this.vorlage).klon(FARBEN[art]);
+    // fehlen die eigenen Clips der Art (z. B. leib_clips.glb noch nicht geladen), nimmt sie die Ersatz-Clips
+    if (w.ersatz && !held.hat(w.angriffe[0].clip)) w = { ...w, ...w.ersatz };
+    held.gangSetzen(w.gang || { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' });
+    if (w.waffe !== false) held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
     held.huelle.scale.setScalar(w.groesse);
-    if (schwert) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
+    if (schwert && w.waffe !== false) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
+    // glimmende Augen (Leib): eigenes Leuchten, nicht im Treffer-Aufleuchten (das setzt emissive je Bild)
+    const augen = [];
+    if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^(auge|pupille)/i.test(m.name || '') && m.emissive) { m.color.set('#140406'); m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });
     held.huelle.visible = false;
     this.szene.add(held.huelle);
     // Brand-Spuren (E1): tauscht die Materialien gegen eigene Kopien, darum vor dem Sammeln (und vor der Umriss-Hülle)
     const verkohlen = new Verkohlen(held.innen, { massstab: VERKOHLEN_MASS });
     const mats = [];
-    held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive) mats.push(m); });
+    held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !augen.includes(m)) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];
     held.innen.traverse(o => { if (o.isSkinnedMesh) haut.push(o); });
     for (const o of haut) {
@@ -109,7 +155,7 @@ export class Gegner {
     leiste.innerHTML = `<span>${w.titel}</span><b><i class="nach"></i><i class="wert"></i></b>`;
     this.leisten.appendChild(leiste);
     const g = {
-      gruppe: this, art, w, held, kapsel, mats, leiste, umriss, verkohlen,
+      gruppe: this, art, w, held, kapsel, mats, leiste, umriss, verkohlen, augen, wach: 1,
       p: V(), rumpf: V(), kopf: V(), kopfAb: 1.48 * w.groesse, radius: 0.3 * w.groesse,
       aktiv: false, tot: true, leben: 0, anzeige: 0, nach: 0, zeigen: 0,
       blick: 0, v: V(), vy: 0, stoss: V(), tempo: 0, zustand: 'aus', t: 0, angriff: null, pause: 0, token: false,
@@ -135,7 +181,7 @@ export class Gegner {
       g.pause = 0.6 + i * 0.5;
     });
   }
-  wecken(g, p, blick) {
+  wecken(g, p, blick, leise = false) {
     g.verkohlen?.zuruecksetzen();
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
@@ -145,9 +191,52 @@ export class Gegner {
     g.held.einmalStop();
     g.held.huelle.visible = true;
     g.held.huelle.position.copy(p); g.held.huelle.rotation.y = blick;
-    // Auftauchen: kurzer dunkler Rauch und ein Glimmen am Boden
+    // Auftauchen: kurzer dunkler Rauch und ein Glimmen am Boden (Gruppen der Karte stehen schon da: leise)
+    if (leise) return;
     this.effekte.rauch(p.clone().setY(p.y + 0.4), { n: 8, farbe: '#2b2a28', groesse: 0.9, dauer: 1.2, tempo: 1.4 });
     this.effekte.ring(p.clone().setY(p.y + 0.03), '#9e1c26', 1.4, 0.5);
+  }
+  // ---------- Feste Gruppen ----------
+  // an die Plätze stellen, volles Leben, lauern (stehen, schwanken, schlurfen ein paar Schritte um den Platz)
+  lauern(G) {
+    G.zustand = 'lauern'; G.t = 0;
+    for (const g of G.glieder) {
+      this.wecken(g, g.platz.p.clone(), g.platz.blick, true);
+      g.zustand = 'lauern'; g.t = Math.random() * 3; g.wander = null; g.zeigen = 0;
+      // liegt wie ein Toter (erstes Bild von Leib_Aufstehen: auf dem Rücken, Kopf 1,8 m hinter dem Platz) und steht erst beim Wecken auf
+      g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
+      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.wach = g.liegt ? 0 : 0.3;
+    }
+  }
+  // Gruppe greift an (Held zu nah oder ein Glied getroffen): nacheinander, nicht alle im selben Augenblick
+  gruppeWecken(G) {
+    if (G.zustand !== 'lauern') return;
+    G.zustand = 'kampf'; G.t = 0;
+    G.glieder.forEach((g, i) => {
+      if (g.tot) return;
+      if (g.liegt) { g.zustand = 'aufstehen'; g.t = 0.2 + i * 0.45; g.auf = false; }
+      else if (g.zustand === 'lauern') { g.zustand = 'taumeln'; g.t = 0.15 + i * 0.35; }
+      g.pause = 0.8 + i * 0.6;
+    });
+  }
+  gruppenBild(dt, H) {
+    for (const G of this.gruppen) {
+      G.t += dt;
+      const lebendG = G.glieder.filter(g => g.aktiv && !g.tot);
+      const nah = r => H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < r && Math.abs(h.fuss.y - g.p.y) < 4));
+      const mitte = G.glieder[0]?.platz.p;
+      const fern = (r) => !mitte || H.every(h => h.tot || Math.hypot(h.fuss.x - mitte.x, h.fuss.z - mitte.z) > r);
+      if (G.zustand === 'lauern') { if (nah(G.radius)) this.gruppeWecken(G); }
+      else if (G.zustand === 'kampf') {
+        if (!lebendG.length) { G.zustand = 'besiegt'; G.t = 0; }
+        else if (fern(G.radius + 35)) { if ((G.fernT = (G.fernT || 0) + dt) > 4) { G.fernT = 0; this.lauern(G); } }   // alle weg: zurück an die Plätze
+        else G.fernT = 0;
+      } else if (G.zustand === 'besiegt' && G.wiederkehr > 0) {
+        if (fern(G.radius + 30)) { if ((G.fernT = (G.fernT || 0) + dt) > G.wiederkehr && G.glieder.every(g => !g.aktiv)) { G.fernT = 0; this.lauern(G); } }
+        else G.fernT = 0;
+      }
+    }
   }
   schlafen(g) {
     g.aktiv = false; g.tot = true; g.zustand = 'aus'; g.token = false;
@@ -158,7 +247,7 @@ export class Gegner {
     g.schweif.an = false;
     g.leiste.classList.remove('an');
   }
-  allesZurueck() { for (const g of this.liste) this.schlafen(g); this.phase = 'ruhe'; this.welle = 0; }
+  allesZurueck() { for (const g of this.liste) if (!g.gr) this.schlafen(g); this.phase = 'ruhe'; this.welle = 0; }
 
   // ---------- Treffer am Gegner (von den Waffen über Ziele) ----------
   zug(g, v) { if (!g.tot && g.aktiv) g.zug = (g.zug || V()).add(v); }
@@ -193,7 +282,9 @@ export class Gegner {
     g.leben -= n;
     g.zeigen = Math.max(g.zeigen, 3.5);
     g.leuchten = Math.max(g.leuchten, leuchten);
-    if (this.phase === 'ruhe') this.phase = 'kampf';
+    if (g.gr) this.gruppeWecken(g.gr);
+    if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
+    else if (this.phase === 'ruhe') this.phase = 'kampf';
     if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
     const fest = g.w.standhaft && n < 45, seite = this.seite(g, richtung);
     const schwer = reaktion ? reaktion === 'schwer' || reaktion === 'um' : wucht >= 0.85 || n >= 30;
@@ -263,7 +354,8 @@ export class Gegner {
     const lebendH = H.filter(h => !h.tot);
     const drin = lebendH.find(h => ab(h) < this.platz.radius && Math.abs(h.fuss.y - m.y) < 3) || null;
     this.phaseT += dt;
-    const lebend = this.liste.filter(g => g.aktiv && !g.tot);
+    this.gruppenBild(dt, H);
+    const alle = this.liste.filter(g => g.aktiv && !g.tot), lebend = alle.filter(g => !g.gr);   // lebend: nur die Welle
     if (this.phase === 'ruhe' && drin) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle, this.spieler).length + ' Gegner' }; }
     else if (this.phase === 'start' && this.phaseT > 1.4) { this.aufstellen(this.welle, (drin || lebendH[0] || H[0]).fuss); this.phase = 'kampf'; this.phaseT = 0; }
     else if (this.phase === 'kampf' && !lebend.length && this.phaseT > 1) { this.phase = 'pause'; this.phaseT = 0; this.meldung = { text: 'Welle ' + this.welle + ' geschafft', unter: 'Die nächste kommt gleich' }; }
@@ -273,12 +365,12 @@ export class Gegner {
 
     // Ziel je Gegner, dann Angriffsrecht je Held: höchstens ein bis zwei zugleich, wer am nächsten ist und schon gewartet hat
     const zahl = new Map(lebendH.map(h => [h.id, 0]));     // wie viele Gegner schon auf jeden Helden gehen
-    for (const g of lebend) if (zahl.has(g.zielId)) zahl.set(g.zielId, zahl.get(g.zielId) + 1);
-    for (const g of lebend) this.zielWahl(g, lebendH, zahl);
-    const maxTok = this.welle >= 2 ? 2 : 1;
+    for (const g of alle) if (zahl.has(g.zielId)) zahl.set(g.zielId, zahl.get(g.zielId) + 1);
+    for (const g of alle) this.zielWahl(g, lebendH, zahl);
+    const maxTok = this.welle >= 2 || this.gruppen.some(G => G.zustand === 'kampf') ? 2 : 1;
     for (const h of lebendH) {
-      if (lebend.filter(g => g.token && g.zielId === h.id).length >= maxTok) continue;
-      const kand = lebend.filter(g => g.zielId === h.id && !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
+      if (alle.filter(g => g.token && g.zielId === h.id).length >= maxTok) continue;
+      const kand = alle.filter(g => g.zielId === h.id && !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
         .map(g => ({ g, d: Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
       if (kand.length) kand[0].g.token = true;
     }
@@ -288,7 +380,7 @@ export class Gegner {
       g.pause = Math.max(0, g.pause - dt);
       if (g.tot) { this.totBild(g, dt); continue; }
       const h = lebendH.find(x => x.id === g.zielId);
-      this.denken(g, dt, (h || H[0]).fuss, !h, lebend);
+      this.denken(g, dt, (h || H[0]).fuss, !h, alle);
     }
   }
 
@@ -317,8 +409,24 @@ export class Gegner {
     const dx = H.x - g.p.x, dz = H.z - g.p.z, d = Math.hypot(dx, dz);
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
-    let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = 7;
-    if (g.zustand === 'betaeubt') {
+    let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = w.dreh ?? 7;
+    if (g.zustand === 'lauern') {
+      // steht und schwankt; ab und zu ein paar schlurfende Schritte um den Platz; kommt ein Held näher, dreht er sich zu ihm
+      g.t -= dt; dreh = g.liegt ? 0 : 1.2;
+      if (g.liegt) g.t = 99;
+      blickZiel = d < (g.gr?.radius ?? 14) + 10 ? zuHeld : g.wander ? Math.atan2(g.wander.x - g.p.x, g.wander.z - g.p.z) : g.blick;
+      if (g.t <= 0) {
+        g.t = 4 + Math.random() * 5;
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 2.5, P = g.platz.p;
+        g.wander = Math.random() < 0.6 ? V(P.x + Math.sin(a) * r, P.y, P.z + Math.cos(a) * r) : null;
+      }
+      if (g.wander) { ziel = g.wander; tempo = 0.55; if (Math.hypot(g.wander.x - g.p.x, g.wander.z - g.p.z) < 0.35) g.wander = null; }
+    } else if (g.zustand === 'aufstehen') {
+      // steht nacheinander auf (Leib_Aufstehen), erst danach jagt er
+      g.t -= dt; dreh = 0;
+      if (!g.auf && g.t <= 0) { g.auf = true; g.held.halte(null); g.t = Math.max(0.5, (g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 }) || 2) - 0.25); }
+      else if (g.auf && g.t <= 0) { g.zustand = 'jagen'; g.liegt = false; }
+    } else if (g.zustand === 'betaeubt') {
       // zuckt in kurzen Stößen (Treffer_Leicht, schnell), Blick steht
       g.betaeubt -= dt; dreh = 0;
       g.zuck = (g.zuck || 0) - dt;
@@ -338,7 +446,7 @@ export class Gegner {
       // bis kurz vor dem Kontakt zum Helden drehen, danach steht der Hieb fest
       dreh = a.t < a.kontakt - 0.15 ? 5 : 0;
       // Ausfallschritt, wenn der Held zurückweicht
-      if (a.t > a.kontakt - 0.32 && a.t < a.kontakt - 0.04 && d > w.reichweite - 0.5) { ziel = H; tempo = 3.2; }
+      if (a.t > a.kontakt - 0.32 && a.t < a.kontakt - 0.04 && d > w.reichweite - 0.5) { ziel = H; tempo = Math.min(3.2, w.lauf * 2); }
       // Gehaltenes Ausholen (schwerer Hieb): nach der Pause weiterspielen
       if (a.halt && !a.halt.weiter && a.t >= a.halt.bis) { a.halt.weiter = true; g.held.weiter({ bis: a.def.bis, tempo: a.def.tempo }); }
       // Warnung an der Klinge: kurz 0,34 s vor dem Kontakt, schwer 0,6 s vorher und länger
@@ -347,7 +455,7 @@ export class Gegner {
         const spitze = this.spitze(g);
         if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', (a.def.schwer ? 0.9 : 0.75) * w.groesse, a.def.schwer ? 0.4 : 0.22); this.effekte.funken(spitze, '#ff6a4a', a.def.schwer ? 8 : 5, 2, 0.3); }
       }
-      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; this.beiTon?.(g, 'wusch'); if (!toene.spiele('wusch', { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
+      if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; const ton = w.ton || 'wusch'; this.beiTon?.(g, ton); if (!toene.spiele(ton, { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
       g.schweif.an = a.t > a.kontakt - 0.2 && a.t < a.kontakt + 0.08;
       if (!a.erledigt && a.t >= a.kontakt) {
         a.erledigt = true;
@@ -374,7 +482,7 @@ export class Gegner {
       } else {
         g.winkel += dt * 0.22 * g.kreis;
         // Lauerkreis: nicht zu nah, ohne Recht weicht er zurück
-        const r = 3.6 + (g.art === 'hauptmann' ? 0.6 : 0);
+        const r = (w.lauerAbstand ?? 3.6) + (g.art === 'hauptmann' ? 0.6 : 0);
         const wk = Math.atan2(g.p.x - H.x, g.p.z - H.z);
         const nah = wd(g.winkel, wk);
         g.winkel = wk + klemm(nah, -0.5, 0.5);     // Kreiswinkel bleibt in der Nähe der eigenen Lage
@@ -386,7 +494,7 @@ export class Gegner {
     if (ziel) {
       const zx = ziel.x - g.p.x, zz = ziel.z - g.p.z, l = Math.hypot(zx, zz);
       const halt = g.token && g.zustand === 'jagen' ? w.reichweite - 0.35 : 0.25;
-      if (!tempo) tempo = l > 5 ? w.lauf : l > 1.4 ? 2.2 : 1.4;
+      if (!tempo) tempo = l > 5 ? w.lauf : Math.min(w.lauf, l > 1.4 ? 2.2 : 1.4);
       if (l > halt) wunsch.set(zx / l, 0, zz / l).multiplyScalar(Math.min(tempo, (l - halt) * 4));
     }
     // Abstand zu den anderen halten
@@ -426,7 +534,12 @@ export class Gegner {
 
   spitze(g) {
     const ws = g.held.waffen.schwert;
-    if (!ws) return null;
+    if (!ws) {   // ohne Waffe (Leib): Warnung an der rechten Hand
+      const hand = g.hand ??= g.held.innen.getObjectByName('WristR') || null;
+      if (!hand) return null;
+      hand.updateWorldMatrix(true, false);
+      return hand.getWorldPosition(V());
+    }
     ws.obj.updateWorldMatrix(true, false);
     return ws.obj.localToWorld(V(0, 0, KLINGE[1]));
   }
@@ -487,7 +600,10 @@ export class Gegner {
       const [er, eg, eb] = AKTIV.trefferRGB;
       for (const m of g.mats) m.emissive.setRGB(l * er, l * eg, l * eb);   // Kante des Elements beim Treffer
       // Umriss im Dunkeln (Tote verblassen mit)
-      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.85;
+      // Lauernde Leiber verraten sich nicht: kein Umriss, Augen dunkel (liegend) oder nur ein Glimmen (stehend); beim Erwachen glühen sie auf
+      g.wach += ((g.zustand === 'lauern' ? (g.liegt ? 0 : 0.3) : 1) - g.wach) * Math.min(1, dt * 1.5);
+      for (const m of g.augen) m.emissiveIntensity = 1.6 * g.wach;
+      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.85 * (g.zustand === 'lauern' ? 0 : g.wach);
       um.visible = st > 0.01;
       if (um.visible) {
         um.u.staerke.value = st;

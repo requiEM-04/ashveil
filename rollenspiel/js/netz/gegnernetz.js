@@ -9,13 +9,13 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.85';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.85';
+import * as toene from '../kampf/toene_datei.js?v=n0.87';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.87';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus'];
+const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen'];
 const STUMM = { rauch() {}, ring() {}, blitz() {}, funken() {} };
 const VERSATZ = 110;
 // Treffer-Arten, die ein Gast an den Gastgeber weitergibt (gleiche Namen wie in gegner.js und ziele.js)
@@ -67,7 +67,8 @@ export class GegnerNetz {
       if (this.rolle === 'wirt') { ctx = { ...ctx, helden: this.helden(ctx) }; this.gruppeBesiegt(dt, ctx.helden); }
       return o.bewegen(dt, ctx);
     };
-    G.wecken = (g, p, blick) => { o.wecken(g, p, blick); if (this.rolle === 'wirt') this.ev.push({ a: 'w', i: this.i(g), p: [r3(p.x), r3(p.y), r3(p.z)], b: r3(blick) }); };
+    // leise: Gruppen der Karte stellen sich ohne Rauch an ihre Plätze (lauern); Gäste legen liegende Leiber dann wieder hin
+    G.wecken = (g, p, blick, leise = false) => { o.wecken(g, p, blick, leise); if (this.rolle === 'wirt') this.ev.push({ a: 'w', i: this.i(g), p: [r3(p.x), r3(p.y), r3(p.z)], b: r3(blick), ...(leise ? { l: 1 } : {}) }); };
     G.schlafen = g => { o.schlafen(g); if (this.rolle === 'wirt') this.ev.push({ a: 's', i: this.i(g) }); };
     G.sterben = (g, r) => {
       o.sterben(g, r);
@@ -168,6 +169,11 @@ export class GegnerNetz {
       const v = g.vorhersage, neu = v && jetzt < v.bis ? Math.min(leben, v.leben) : leben;
       if (neu < g.leben - 0.5) { g.zeigen = Math.max(g.zeigen, 3.5); if (!(v && jetzt < v.bis)) g.leuchten = Math.max(g.leuchten, 0.6); }
       g.leben = neu;
+      // liegender Leib (Gruppe der Karte): beim Gast steht er auf, sobald der Gastgeber ihn weckt
+      if (g.liegt && ZUSTAND[zi] !== 'lauern') {
+        g.liegt = false; g.held.halte(null);
+        if (ZUSTAND[zi] === 'aufstehen') g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 });
+      }
       g.zustand = ZUSTAND[zi] || 'jagen';
       g.sinkZiel = sink || 0; g.sinkTempo = 3;
       g.langsam = f < 0.999 ? 0.25 : 0; g.langsamF = f; g.nass = 0;
@@ -177,10 +183,16 @@ export class GegnerNetz {
     for (const [i, g] of G.liste.entries()) if (g.aktiv && !g.tot && !da.has(i)) { this.o.schlafen(g); this.puffer[i] = []; }
   }
 
-  aufwachen(g, p, b) {
+  aufwachen(g, p, b, leise = false) {
     const G = this.gegner, e = G.effekte;
     G.effekte = STUMM;       // Rauch und Ring kommen schon vom Gastgeber (Spiegel)
-    try { this.o.wecken(g, p, b); } finally { G.effekte = e; }
+    try { this.o.wecken(g, p, b, leise); } finally { G.effekte = e; }
+    // Gruppe der Karte zurück an die Plätze: wie beim Gastgeber lauern, liegende Leiber wieder hinlegen
+    if (leise && g.platz) {
+      g.zustand = 'lauern'; g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
+      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.wach = g.liegt ? 0 : 0.3;
+    }
     g.pause = 0; g.vorhersage = null;
     this.puffer[this.i(g)] = [];
   }
@@ -192,7 +204,7 @@ export class GegnerNetz {
       const g = G.liste[e.i];
       if (e.a === 'm') { G.meldung = e.m; continue; }
       if (!g) continue;
-      if (e.a === 'w') this.aufwachen(g, V(...e.p), e.b);
+      if (e.a === 'w') this.aufwachen(g, V(...e.p), e.b, !!e.l);
       else if (e.a === 'x') { if (g.aktiv && !g.tot) this.o.sterben(g, V(e.r[0], 0, e.r[1])); }
       else if (e.a === 's') { if (g.aktiv) this.o.schlafen(g); this.puffer[e.i] = []; }
       else if (e.a === 'c') { if (g.aktiv && !g.tot) for (const c of e.l) clipAnwenden(g.held, c); }

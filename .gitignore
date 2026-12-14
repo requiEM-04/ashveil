@@ -4,3 +4,4 @@ __pycache__/
 !bilder/*.png
 !rollenspiel/menue/*.png
 !modelle/szenen/*/*.png
+!modelle/elbfurt/*.png
