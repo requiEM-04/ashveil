@@ -2,7 +2,7 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.90';
+import { ausgang } from '../../../js/klang.js?v=n0.91';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -57,6 +57,8 @@ const LISTE = {
   erde_ulti: ['erde_ulti', 1, 1.27],
   // neu: Blut
   blut_explosion: ['blut_explosion', 1, 1.47], blut_kette: ['blut_kette', 1, 1.41], blut_ulti: ['blut_ulti', 1, 1.57],
+  // Insel 6: gesprungene Glocke des Glockenleibs (selbst erzeugt, insel6/werkzeug/glocke_ton.py), Pegel wie große Einschläge
+  glocke: ['glocke', 2, 1.15],
 };
 const PUFFER = new Map();   // name → [AudioBuffer]
 const letzte = new Map();   // name → zuletzt gespielte Variante (nie zweimal hintereinander dieselbe)

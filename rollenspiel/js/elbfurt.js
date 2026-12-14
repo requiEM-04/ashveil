@@ -9,12 +9,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.90';
-import { Wald } from './wald.js?v=n0.90';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.90';
-import { Irrlicht } from './irrlicht.js?v=n0.90';
-import { clipDateienDazu } from './held.js?v=n0.90';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.90';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.91';
+import { Wald } from './wald.js?v=n0.91';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.91';
+import { Irrlicht } from './irrlicht.js?v=n0.91';
+import { clipDateienDazu } from './held.js?v=n0.91';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.91';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -208,7 +208,7 @@ function bodenKollision(welt) {
   return welt.createCollider(desc.setFriction(0.8));
 }
 
-// ---------- Bausatz-Teile: eine GLB (D.bausatz, Insel 1 lager.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
+// ---------- Bausatz-Teile: eine oder mehrere GLB (D.bausatz, Insel 1 lager.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
 const ERSATZ_FARBE = { zelt: '#6b6253', holz: '#3b2d22', eisen: '#2b2b2a', erde: '#3a3026', stroh: '#7a6a45', tuch: '#5e1a1f' };
 function ersatzForm(art, formen) {
   const f = formen[0];
@@ -242,13 +242,13 @@ function instanzen(netze, anzahl, gruppe, schatten) {
 async function teileBauen(gruppe, welt, loader, schatten) {
   const arten = [...new Set(D.teile.map(t => t.art))];
   const fehlen = [];
-  let lager = null;
-  const datei = D.bausatz || 'lager.glb';
-  try { lager = (await loader.loadAsync(ORDNER + datei)).scene; }
-  catch (e) { console.warn('Elbfurt: ' + datei + ' fehlt', e); }
+  // D.bausatz: eine Datei oder eine Liste (Insel 6: werkhof.glb + kreuzgang.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
+  const dateien = [].concat(D.bausatz || 'lager.glb');
+  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
+  const knoten = n => { for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; } return null; };
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
-    const k0 = lager?.getObjectByName(art), k1 = lager?.getObjectByName(art + '_LOD1');
+    const k0 = knoten(art), k1 = knoten(art + '_LOD1');
     let n0, n1 = null;
     if (k0) { n0 = netzeAus(k0); if (k1) n1 = netzeAus(k1); }
     else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
@@ -329,7 +329,8 @@ async function kulisseLaden(gruppe, loader) {
   if (!K) return;
   try {
     const s = (await loader.loadAsync(ORDNER + K.datei)).scene;
-    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
+    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); } });
     s.updateMatrixWorld(true);
     s.matrixAutoUpdate = false;
     gruppe.add(s);

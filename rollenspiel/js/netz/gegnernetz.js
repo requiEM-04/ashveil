@@ -9,8 +9,8 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.90';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.90';
+import * as toene from '../kampf/toene_datei.js?v=n0.91';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.91';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
@@ -41,6 +41,8 @@ export class GegnerNetz {
     this.merk = gegner.liste.map(() => ({}));    // Clip-Abtastung je Gegner
     this.puffer = gegner.liste.map(() => []);    // Lage-Stände je Gegner (Gast)
     this.alleTot = 0;
+    this.boss = null;         // großer Gegner der Insel (glockenleib.js, start.js): Stand gb, Treffer der Gäste als Aktion mit gb
+    this.packen = packen; this.auspacken = auspacken;
     this.o = {};
     this.haken();
   }
@@ -155,6 +157,7 @@ export class GegnerNetz {
     if (m.o != null && m.o !== this.ort) return;
     const G = this.gegner, jetzt = performance.now(), da = new Set();
     G.phase = m.ph; G.welle = m.w;
+    if (m.gb && this.boss) this.boss.standNehmen(m.gb);
     for (const e of m.l) {
       const [i, x, y, z, b, leben, zi, sink, f, sw, tx, tz] = e;
       const g = G.liste[i];
@@ -239,6 +242,7 @@ export class GegnerNetz {
   aktionNehmen(l, von) {
     if (this.rolle !== 'wirt') return;
     for (const a of l) {
+      if (a.gb) { this.boss?.aktion(a); continue; }
       const g = this.gegner.liste[a.i];
       if (!g || !g.aktiv || g.tot) continue;
       if (a.m === 'feld') { g[a.k] = a.k === 'blind' ? Math.max(g.blind || 0, a.v) : a.v; continue; }
@@ -293,6 +297,7 @@ export class GegnerNetz {
       else if (g.w.magier && !g.tot) e.push({ s: r2(Math.max(0, g.schild) / g.w.magier.schild.leben), b: g.bann ? [r2(g.bann.p.x), r2(g.bann.p.y), r2(g.bann.p.z), r2(g.bann.t), r2(g.bann.dauer)] : 0 });
       l.push(e);
     }
-    return { ph: G.phase, w: G.welle, l, o: this.ort };
+    const gb = this.boss?.stand();
+    return { ph: G.phase, w: G.welle, l, o: this.ort, ...(gb ? { gb } : {}) };
   }
 }

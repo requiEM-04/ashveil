@@ -16,12 +16,12 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.90';
-import * as klang from '../../../js/klang.js?v=n0.90';
-import * as toene from './toene_datei.js?v=n0.90';
-import { AKTIV } from './elemente.js?v=n0.90';
-import { Verkohlen } from './verkohlen.js?v=n0.90';
-import { Held } from '../held.js?v=n0.90';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.91';
+import * as klang from '../../../js/klang.js?v=n0.91';
+import * as toene from './toene_datei.js?v=n0.91';
+import { AKTIV } from './elemente.js?v=n0.91';
+import { Verkohlen } from './verkohlen.js?v=n0.91';
+import { Held } from '../held.js?v=n0.91';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -799,6 +799,31 @@ export class Gegner {
       if (d > S.weite || Math.abs(h.fuss.y - g.p.y) > 2) continue;
       this.beiTreffer?.({ schaden: Math.round(S.schaden * (0.9 + Math.random() * 0.2)), richtung: V(dx / d, 0, dz / d), wucht: S.wucht, schwer: true, von: g, ziel: h.id ?? null });
     }
+  }
+  // Großer Gegner (glockenleib.js): bis zu n verscharrte Leiber der Gruppe G aus der Erde holen, höchstens max zugleich auf den Beinen.
+  // Gefallene kommen vorher wieder unter die Erde an ihren Platz (wie lauern, nur sie). von: Punkt, von dem der Faden ausgeht.
+  rufenVon(G, n, von, max = 4) {
+    if (!G) return 0;
+    const ruht = g => g.aktiv && !g.tot && g.platz?.ruf && g.zustand === 'lauern';
+    const auf = G.glieder.filter(g => g.aktiv && !g.tot && !ruht(g)).length;
+    const frei = Math.max(0, Math.min(n, max - auf));
+    if (!frei) return 0;
+    for (const g of G.glieder) {
+      if (g.aktiv && !g.tot) continue;
+      this.wecken(g, g.platz.p.clone(), g.platz.blick, true);
+      g.zustand = 'lauern'; g.t = Math.random() * 3; g.wander = null; g.zeigen = 0;
+      g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
+      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.wach = g.liegt ? 0 : 0.3; g.pose = null;
+    }
+    const wahl = G.glieder.filter(ruht).sort((a, b) => a.p.distanceToSquared(von) - b.p.distanceToSquared(von)).slice(0, frei);
+    G.zustand = 'kampf'; G.t = 0; G.fernT = 0;
+    wahl.forEach((a, k) => {
+      a.zustand = 'aufstehen'; a.t = 0.2 + k * 0.55; a.auf = false; a.pause = 1.4 + k * 0.6;
+      this.effekte.strahl(von.clone(), a.p.clone().setY(a.p.y + 0.15), '#b01e2a', 0.14, 0.6, true);
+      this.effekte.ring(a.p.clone().setY(a.p.y + 0.05), '#9e1c26', 1.8, 0.8);
+    });
+    return wahl.length;
   }
   rufWirken(g, liste) {
     const R = g.w.magier.ruf;
