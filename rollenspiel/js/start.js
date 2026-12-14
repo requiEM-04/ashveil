@@ -1,48 +1,48 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.97';
-import { physikStart, Kapsel } from './physik.js?v=n0.97';
-import * as testKarte from './testgelaende.js?v=n0.97';
-import * as lichtung from './lichtung.js?v=n0.97';
-import { Eingabe } from './eingabe.js?v=n0.97';
-import { Verfolger } from './kamera.js?v=n0.97';
-import { Held } from './held.js?v=n0.97';
-import { Steuerung } from './steuerung.js?v=n0.97';
-import { Pruefstand } from './pruefstand.js?v=n0.97';
-import { Regler } from './regler.js?v=n0.97';
-import { W } from './werte.js?v=n0.97';
-import { Staub } from './staub.js?v=n0.97';
-import { Druckwelle } from './druckwelle.js?v=n0.97';
-import { Windschweif } from './windschweif.js?v=n0.97';
-import * as toene from './kampf/toene_datei.js?v=n0.97';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.97';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.97';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.97';
-import { Parkour } from './parkour.js?v=n0.97';
-import { Effekte } from './kampf/effekte.js?v=n0.97';
-import { Puppen } from './kampf/puppen.js?v=n0.97';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.97';
-import { Zahlen } from './kampf/zahlen.js?v=n0.97';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.97';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.97';
-import { Gegner } from './kampf/gegner.js?v=n0.97';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.97';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.97';
-import { Nachbild } from './kampf/nachbild.js?v=n0.97';
-import { randPuls } from './kampf/teilchen.js?v=n0.97';
-import { Tageszeit } from './tageszeit.js?v=n0.97';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.97';
-import { Ziele } from './kampf/ziele.js?v=n0.97';
-import { Zustand } from './kampf/zustand.js?v=n0.97';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.97';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.97';
-import { Messlauf } from './messlauf.js?v=n0.97';
-import { Krypta } from './krypta.js?v=n0.97';
-import { Arena } from './arena.js?v=n0.97';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.97';
-import { Windstreifen } from './windstreifen.js?v=n0.97';
-import { Bewegungston } from './bewegungston.js?v=n0.97';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.98';
+import { physikStart, Kapsel } from './physik.js?v=n0.98';
+import * as testKarte from './testgelaende.js?v=n0.98';
+import * as lichtung from './lichtung.js?v=n0.98';
+import { Eingabe } from './eingabe.js?v=n0.98';
+import { Verfolger } from './kamera.js?v=n0.98';
+import { Held } from './held.js?v=n0.98';
+import { Steuerung } from './steuerung.js?v=n0.98';
+import { Pruefstand } from './pruefstand.js?v=n0.98';
+import { Regler } from './regler.js?v=n0.98';
+import { W } from './werte.js?v=n0.98';
+import { Staub } from './staub.js?v=n0.98';
+import { Druckwelle } from './druckwelle.js?v=n0.98';
+import { Windschweif } from './windschweif.js?v=n0.98';
+import * as toene from './kampf/toene_datei.js?v=n0.98';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.98';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.98';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.98';
+import { Parkour } from './parkour.js?v=n0.98';
+import { Effekte } from './kampf/effekte.js?v=n0.98';
+import { Puppen } from './kampf/puppen.js?v=n0.98';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.98';
+import { Zahlen } from './kampf/zahlen.js?v=n0.98';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.98';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.98';
+import { Gegner } from './kampf/gegner.js?v=n0.98';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.98';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.98';
+import { Nachbild } from './kampf/nachbild.js?v=n0.98';
+import { randPuls } from './kampf/teilchen.js?v=n0.98';
+import { Tageszeit } from './tageszeit.js?v=n0.98';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.98';
+import { Ziele } from './kampf/ziele.js?v=n0.98';
+import { Zustand } from './kampf/zustand.js?v=n0.98';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.98';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.98';
+import { Messlauf } from './messlauf.js?v=n0.98';
+import { Krypta } from './krypta.js?v=n0.98';
+import { Arena } from './arena.js?v=n0.98';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.98';
+import { Windstreifen } from './windstreifen.js?v=n0.98';
+import { Bewegungston } from './bewegungston.js?v=n0.98';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -94,12 +94,12 @@ async function start() {
   const karteName = new URLSearchParams(location.search).get('karte') || '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.97`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.98`); await KARTE.laden?.(loader, stufe); }
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
   if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = KARTE.UNTER; }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null, spreng = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick, bahn] of puppenPlaetze) { const p = puppen.setzen(x, z, blick); if (bahn) p.bahn = { ...bahn, u: bahn.start ?? 0, r: 1 }; }
@@ -165,10 +165,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.97'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.98'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.97'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.98'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -270,6 +270,40 @@ async function start() {
     uebergang.darf = () => netz.fuehrt;
     uebergang.beiWechsel = (ziel, an) => netz.ortMelden({ karte: ORT.karte, insel: ziel, an });
   }
+  // Sprengstelle (Insel 6, Bresche): wer anlegt, meldet es; die anderen am selben Ort zünden dieselbe Lunte (Knall rechnet jeder selbst)
+  if (spreng) {
+    spreng.beiAnlegen = i => netz.karteSenden?.({ k: 'spreng', i });
+    netz.beiKarte = m => {
+      if (m.o?.karte !== ORT.karte || m.o?.insel !== ORT.insel) return;
+      if (m.k === 'spreng') spreng.ausloesen(m.i);
+      else if (m.k === 'spreng_offen') spreng.oeffnen(m.i);
+    };
+    // wer später dazukommt, kennt die offene Bresche sonst nur aus dem eigenen Tab: der Ersteller nennt bei jeder neuen Verbindung,
+    // was bei ihm schon offen ist (still, ohne Knall)
+    netz.karteNeu = () => { if (netz.raum?.binErsteller) for (const s of spreng.liste) if (s.zustand === 'offen') netz.karteSenden?.({ k: 'spreng_offen', i: s.i }); };
+  }
+  // Knall der Sprengstelle: jeder zeichnet ihn selbst (Effekte ohne Netz-Spiegel), trifft nur den eigenen Helden; weckt (Gastgeber/allein)
+  // den großen Gegner. Lunte: Funken am Fass bis zum Knall.
+  let lunten = [], weckenT = 0;
+  const lokalFx = n => netz.abtaster?.original?.e?.[n] || effekte[n].bind(effekte);
+  const sprengKnall = (k) => {
+    const p = new T.Vector3(...k.p), m = new T.Vector3(...(k.mauer || k.p));
+    lokalFx('blitz')(p.clone(), '#ffb15a', 7, 0.35);
+    lokalFx('funken')(p.clone(), '#ff8a3c', 40, 9, 0.9);
+    lokalFx('rauch')(p.clone(), { n: 18, farbe: '#3b3631', groesse: 2.2, dauer: 2.6, tempo: 2.8 });
+    for (let j = -2; j <= 2; j++) {
+      const q = m.clone(); q.x += j * 1.6 * Math.cos(k.dreh || 0); q.z -= j * 1.6 * Math.sin(k.dreh || 0); q.y += (j % 2) * 1.2;
+      lokalFx('rauch')(q, { n: 6, farbe: '#5f574e', groesse: 2.6, dauer: 3.2, tempo: 2.2 });
+      lokalFx('splitter')?.(q, { n: 14, farbe: '#8d8070', tempo: 7, dauer: 1.2, groesse: 0.12 });
+    }
+    lokalFx('ring')(p.clone().setY(p.y - 0.5), '#ff8a3c', k.r || 5, 0.5);
+    lokalFx('wucht')?.({ wackeln: 24 });
+    toene.spiele('feuerball_einschlag', { p, pegel: 1.6, tief: 3 }); toene.spiele('erde_explosion', { p, pegel: 1.2, tief: 5, nach: 0.05 });
+    toene.spiele('einschlag_stein', { p: m, pegel: 1.5, tief: 8, nach: 0.12 });
+    const f = steuerung.fuss, d = Math.hypot(f.x - p.x, f.z - p.z);
+    if (d < (k.r || 5) && Math.abs(f.y - p.y) < 4) gegner.beiTreffer({ schaden: Math.round((k.schaden ?? 40) * (1 - 0.5 * d / (k.r || 5))), richtung: new T.Vector3(f.x - p.x, 0, f.z - p.z + 0.01).normalize(), wucht: k.wucht ?? 2.2, schwer: true });
+    if (k.weckt) weckenT = 1.6;   // erst die Meldung der Mauer, dann hört ihn der große Gegner
+  };
   let fallZeit = 0;
   // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg von den Mitspielern)
   const SCHUTZ = 3;
@@ -537,6 +571,14 @@ async function start() {
       anzeige.meldung({ text: b.text, unter: b.unter || (b.xp ? '+' + b.xp + ' Erfahrung' : '') });
       if (b.p) effekte.ring(new T.Vector3(b.p[0], b.p[1] + 0.05, b.p[2]), '#e8cf94', 1.6, 0.5);
     }
+    for (const b of spreng?.abholen() || []) {
+      if (b.text) anzeige.meldung({ text: b.text, unter: b.unter || '' });
+      if (b.lunte) lunten.push({ p: new T.Vector3(...b.lunte.p), t: b.lunte.dauer, f: 0 });
+      if (b.knall) sprengKnall(b.knall);
+    }
+    for (const l of lunten) if ((l.f -= dt) <= 0) { l.f = 0.12; lokalFx('funken')(l.p.clone(), '#ffb060', 5, 2.2, 0.35); }
+    lunten = lunten.filter(l => (l.t -= dt) > 0);
+    if (weckenT > 0 && (weckenT -= dt) <= 0 && boss?.zustand === 'ruht' && boss.netz?.rolle !== 'gast') boss.erwachen?.();
     lauf?.bild(dt, steuerung.fuss);
     if (zustand.schutz > 0) schutzBild(dt);
     if (steuerung.ereignis === 'doppel') staub.ring(steuerung.fuss, { radius: 0.8, farbe: '#f3e6c8', dauer: 0.25, staerke: 0.18 });

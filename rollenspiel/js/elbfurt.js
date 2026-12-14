@@ -11,12 +11,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.97';
-import { Wald } from './wald.js?v=n0.97';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.97';
-import { Irrlicht } from './irrlicht.js?v=n0.97';
-import { clipDateienDazu, Held } from './held.js?v=n0.97';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.97';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.98';
+import { Wald } from './wald.js?v=n0.98';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.98';
+import { Irrlicht } from './irrlicht.js?v=n0.98';
+import { clipDateienDazu, Held } from './held.js?v=n0.98';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.98';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -235,7 +235,7 @@ function netzeAus(knoten) {
 const _m = new T.Matrix4(), _m2 = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _p = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
 // Je Art zwei Detailstufen (Knoten <art> und <art>_LOD1); welche Instanz in welche Stufe kommt, entscheidet lagerLod() nach Abstand
 const LAGER = [];
-let BEUTE = null;
+let BEUTE = null, SPRENG = null;
 function instanzen(netze, anzahl, gruppe, schatten) {
   return netze.map(n => {
     const im = new T.InstancedMesh(n.geo, n.mat, anzahl);
@@ -253,6 +253,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   const knoten = n => { for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; } return null; };
   BEUTE?.modelle(knoten, schatten);
+  SPRENG?.modelle(knoten, schatten);
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
     const k0 = knoten(art), k1 = knoten(art + '_LOD1');
@@ -293,16 +294,18 @@ function teileKollision(welt) {
   for (const t of D.teile) teilKollision(welt, t);
 }
 function teilKollision(welt, t) {
+  const out = [];
   for (const f of D.formen[t.art] || []) {
     const gr = t.gr;
     _q.setFromAxisAngle(Y, t.dreh);
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
-    if (f.art === 'zyl') festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr);
+    if (f.art === 'zyl') out.push(festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr));
     else {
       if (f.kipp || f.neig || f.gier) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, f.gier || 0, f.neig || 0)));
-      festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q);
+      out.push(festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q));
     }
   }
+  return out;   // Sprengstellen nehmen ihre Collider wieder weg
 }
 
 // Unsichtbare Wände entlang der Grenze (dazu Fluss, Waldhang, Palisade und Schlagbäume als sichtbare Gründe)
@@ -805,6 +808,90 @@ function beuteBauen(gruppe, welt, M) {
   };
 }
 
+// ---------- Sprengstellen (Insel 6: die Bresche in der Ostmauer des Werkstatthofs, Levelplan Ablauf 4 „Bresche: mit Pulver“) ----------
+// marker.sprengen [{ art, p: [x, y, z] Mitte der Mauer am Boden, dreh, r, seite (Mindestabstand nach außen), braucht (gemerkt: Pulver),
+//   merke (gesprengt, je Tab), fass: [x, y, z] (Pulverfass an der Mauer, Knoten pulverfass), lunte s, knall: { r, schaden, wucht, weckt },
+//   ohne / an / auf: { text, unter } }]
+// Das Mauerstück (Knoten art, Collider aus D.formen[art]) steht, bis es gesprengt ist; ist merke gesetzt, fehlt es von Anfang an.
+// Wer außen mit dem Pulver herankommt, legt das Fass an; nach lunte s Knall: Mauerstück und Fass weg, merke. Effekte, Schaden und den
+// Glockenleib wecken macht start.js (abholen → { knall }). Mitspieler: beiAnlegen(i) meldet, ausloesen(i) zündet beim anderen dieselbe Lunte.
+function sprengBauen(gruppe, welt, M) {
+  const liste = (M.sprengen || []).map((s, i) => ({ ...s, i, zustand: s.merke && gemerkt(s.merke) ? 'offen' : 'zu', t: 0, k: null, fass3: null, glut: null, c: [], gesagt: false }));
+  if (!liste.length) return null;
+  const neu = [], tex = leuchtTextur('rund');
+  let fassVorlage = null;
+  for (const s of liste) if (s.zustand === 'zu') s.c = teilKollision(welt, { art: s.art, x: s.p[0], y: s.p[1], z: s.p[2], dreh: s.dreh || 0, gr: 1 });
+  const aussen = (s, hp) => (hp.x - s.p[0]) * Math.sin(s.dreh || 0) + (hp.z - s.p[2]) * Math.cos(s.dreh || 0);   // Abstand vor der Vorderseite
+  const anlegen = (s, fremd) => {
+    if (s.zustand !== 'zu') return;
+    s.zustand = 'lunte'; s.t = 0;
+    const fp = s.fass || s.p;
+    if (fassVorlage) { s.fass3 = fassVorlage.clone(true); s.fass3.position.set(fp[0], fp[1], fp[2]); s.fass3.rotation.set(0, 0.6, 0); gruppe.add(s.fass3); }
+    s.glut = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), leuchtMat(tex, '#ffb060', 0.9));
+    s.glut.position.set(fp[0], fp[1] + 0.95, fp[2]); s.glut.renderOrder = 6; gruppe.add(s.glut);
+    neu.push({ text: s.an?.text || 'Die Lunte brennt', unter: s.an?.unter || 'Weg von der Mauer', lunte: { p: [fp[0], fp[1] + 0.9, fp[2]], dauer: s.lunte ?? 4 } });
+    if (!fremd) api.beiAnlegen?.(s.i);
+  };
+  const knallen = (s) => {
+    s.zustand = 'offen';
+    if (s.k) s.k.visible = false;
+    if (s.fass3) s.fass3.visible = false;
+    if (s.glut) s.glut.visible = false;
+    for (const c of s.c) if (c) welt.removeCollider(c, false);
+    s.c = [];
+    if (s.merke) merken(s.merke);
+    const fp = s.fass || s.p;
+    neu.push({ text: s.auf?.text || 'Die Mauer ist offen', unter: s.auf?.unter || '', knall: { p: [fp[0], fp[1] + 0.6, fp[2]], mauer: [s.p[0], s.p[1] + 2.5, s.p[2]], dreh: s.dreh || 0, ...(s.knall || {}) } });
+  };
+  const api = {
+    liste,
+    beiAnlegen: null,
+    modelle(knoten, schatten) {
+      const f = knoten('pulverfass');
+      if (f) { fassVorlage = f.clone(true); fassVorlage.position.set(0, 0, 0); fassVorlage.traverse(o => { if (o.isMesh) { o.castShadow = schatten; o.receiveShadow = true; } }); }
+      for (const s of liste) {
+        const k0 = knoten(s.art);
+        if (!k0) { console.warn('Elbfurt: Sprengstelle ohne Modell', s.art); continue; }
+        const k = k0.clone(true);
+        k.position.set(s.p[0], s.p[1], s.p[2]); k.rotation.set(0, s.dreh || 0, 0); k.scale.setScalar(1);
+        k.traverse(o => { if (o.isMesh) { o.castShadow = schatten; o.receiveShadow = true; } });
+        k.visible = s.zustand === 'zu';
+        gruppe.add(k); s.k = k;
+      }
+    },
+    bild(dt, hp) {
+      for (const s of liste) {
+        if (s.zustand === 'lunte') {
+          s.t += dt;
+          if (s.glut) { s.glut.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(s.t * 23)); s.glut.scale.setScalar(0.8 + 0.4 * Math.abs(Math.sin(s.t * 11))); }
+          if (s.t >= (s.lunte ?? 4)) knallen(s);
+          continue;
+        }
+        if (s.zustand !== 'zu' || !hp) continue;
+        const d = Math.hypot(hp.x - s.p[0], hp.z - s.p[2]), nah = d < (s.r ?? 3) && Math.abs(hp.y - s.p[1]) < 3 && aussen(s, hp) > (s.seite ?? 0.5);
+        if (!nah) { if (d > (s.r ?? 3) + 3) s.gesagt = false; continue; }
+        if (!s.braucht || gemerkt(s.braucht)) anlegen(s, false);
+        else if (!s.gesagt) { s.gesagt = true; neu.push({ text: s.ohne?.text || 'Die Mauer ist hier mürbe', unter: s.ohne?.unter || '' }); }
+      }
+    },
+    ausrichten(kp) { for (const s of liste) if (s.glut?.visible) s.glut.lookAt(kp); },
+    // Mitspieler hat angelegt: dieselbe Lunte hier (ohne Pulver-Prüfung)
+    ausloesen(i) { const s = liste[i]; if (s) anlegen(s, true); },
+    // Gastgeber hat die Stelle schon offen (Beitritt nach dem Knall): still öffnen, ohne Knall, und für diesen Tab merken
+    oeffnen(i) {
+      const s = liste[i];
+      if (!s || s.zustand === 'offen') return;
+      s.zustand = 'offen';
+      for (const o of [s.k, s.fass3, s.glut]) if (o) o.visible = false;
+      for (const c of s.c) if (c) welt.removeCollider(c, false);
+      s.c = [];
+      if (s.merke) merken(s.merke);
+    },
+    abholen() { return neu.length ? neu.splice(0) : null; },
+  };
+  return api;
+}
+
 // ---------- Aufbau ----------
 export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   if (!D) throw new Error('elbfurt.js: erst await laden()');
@@ -904,6 +991,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
     for (const g of gluten) g.lookAt(kp);
     BEUTE?.ausrichten(kp);
+    SPRENG?.ausrichten(kp);
   };
   // Flussnebel: „hoch“ drei Lagen, „mittel“ zwei, „leicht“ keine (große durchsichtige Flächen kosten Füllrate)
   const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel, stufe === 'hoch' ? 3 : 2) : [];
@@ -920,6 +1008,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   gruppe.userData.uebergaenge = uebergaenge;
   const beute = BEUTE = beuteBauen(gruppe, welt, M);
   gruppe.userData.beute = beute;
+  const spreng = SPRENG = sprengBauen(gruppe, welt, M);
+  gruppe.userData.spreng = spreng;
   const irrlicht = M.irrlicht?.length > 1 ? new Irrlicht(gruppe, M.irrlicht, { stufe }) : null;
   let heldRef = null;
   const figurenListe = [];
@@ -970,6 +1060,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     irrlicht?.bild(dt, hp || null);
     uebergaenge?.bild(dt, hp || null);
     beute?.bild(dt, hp || null);
+    spreng?.bild(dt, hp || null);
   };
 
   let zeit = 0;
@@ -1013,7 +1104,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
-    marker: M, bild, figuren, innen, beute,
+    marker: M, bild, figuren, innen, beute, spreng,
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

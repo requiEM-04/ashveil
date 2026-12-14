@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.97';
-import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.97';
-import { Lobby } from './lobby.js?v=n0.97';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.97';
-import { Tafel } from './tafel.js?v=n0.97';
-import { GegnerNetz } from './gegnernetz.js?v=n0.97';
-import { profilbildMachen } from './profilbild.js?v=n0.97';
+import { Konto } from './konto.js?v=n0.98';
+import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.98';
+import { Lobby } from './lobby.js?v=n0.98';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.98';
+import { Tafel } from './tafel.js?v=n0.98';
+import { GegnerNetz } from './gegnernetz.js?v=n0.98';
+import { profilbildMachen } from './profilbild.js?v=n0.98';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -63,8 +63,8 @@ export class Netz {
         this.verzug.push({ t: lage ? t : Math.max(t, this.verzugEnde), m, von });
         if (!lage) this.verzugEnde = t;
       },
-      // Neue Verbindung: alle Clip-Zustände noch einmal (an alle, klein) und die Tageszeit
-      beiVerbunden: () => { this.abtaster.allesNeu(); this.gegnerNetz?.neu(); this.zeitSenden(); this.ortSenden(); },
+      // Neue Verbindung: alle Clip-Zustände noch einmal (an alle, klein), die Tageszeit und der Stand der Karte (karteNeu, start.js)
+      beiVerbunden: () => { this.abtaster.allesNeu(); this.gegnerNetz?.neu(); this.zeitSenden(); this.ortSenden(); this.karteNeu?.(); },
       beiStatus: s => { if (s === 'voll') raumMerken(null); this.gastPruefen(); this.tafel?.neu(); },
     });
     this.gegnerNetz = gegner ? new GegnerNetz({ gegner, raum: this.raum, mitspieler, ich: konto.id }) : null;
@@ -157,6 +157,8 @@ export class Netz {
   // (ortMelden); ein Gast an einem anderen Ort folgt ihm (lädt dorthin neu).
   get fuehrt() { return !this.verbunden || this.raum.binErsteller; }
   ortSenden() { if (this.ort && this.verbunden && this.raum.binErsteller && !this.ortWechselt) this.raum.senden({ a: 'ort', ...this.ort }, true); }
+  // Ereignisse der Karte (Elbfurt: Bresche gesprengt) an alle im Raum, mit dem Ort des Absenders; start.js setzt beiKarte
+  karteSenden(e) { if (this.verbunden) this.raum.senden({ a: 'kx', o: this.ort, ...e }, true); }
   ortMelden(ort) { this.ortWechselt = true; if (this.verbunden && this.raum.binErsteller) this.raum.senden({ a: 'ort', ...ort }, true); }
 
   // ---------- Ankommende Nachrichten (von: Kennung des Absenders) ----------
@@ -170,6 +172,7 @@ export class Netz {
     else if (m.a === 'zeit') { if (von === this.raum.ersterId && !this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
     else if (m.a === 'zug') { if (!this.zustand.tot && !this.mitspieler.friedlich) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'ort') { if (von === this.raum.ersterId && !this.raum.binErsteller && !this.ortWechselt) this.beiOrt?.(m); }
+    else if (m.a === 'kx') this.beiKarte?.(m, von);
     else if (m.a === 'besiegt') this.tafel.meldung('Du hast <b>' + esc(f?.name || 'deinen Mitspieler') + '</b> besiegt.');
     else if (m.a[0] === 'g') this.gegnerNetz?.daten(m, von);
   }
@@ -246,4 +249,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.97';
+export { Mitspieler } from './mitspieler.js?v=n0.98';
