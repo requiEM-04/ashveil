@@ -2,6 +2,8 @@
 //  Insel 1 „Lager und Waldweg“ (Belagerungslager, Hohlweg, Lichtung, bis ans Südufer der Furt).
 //  Insel 2 „Die Furt“ (über die Trittsteine ans Nordufer, Gruppe 2, bis vors Friedhofstor).
 //  Insel 3 „Der Friedhof“ (bis ans Haupttor des Klosters, Gruppe 4), Insel 4 „Kreuzgang und Archiv“ (Gruppe 5 mit dem Zirkelmagister).
+//  Insel 5 „Die Krypta“ (Schleichweg unter dem Kloster: marker.drinnen macht dunkel und Ego-Sicht wie die Krypta der Lichtung),
+//  Insel 6 „Der Werkstatthof“ (der Glockenleib).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
 // Übergänge: marker.ausgaenge [{ p, r, ziel, text }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
@@ -9,12 +11,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.91';
-import { Wald } from './wald.js?v=n0.91';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.91';
-import { Irrlicht } from './irrlicht.js?v=n0.91';
-import { clipDateienDazu } from './held.js?v=n0.91';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.91';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.92';
+import { Wald } from './wald.js?v=n0.92';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.92';
+import { Irrlicht } from './irrlicht.js?v=n0.92';
+import { clipDateienDazu } from './held.js?v=n0.92';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.92';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -278,6 +280,9 @@ function lagerLod(kp, sofort = false) {
   }
 }
 
+// Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen),
+// zyl { mitte, r, h } (steht immer senkrecht)
+const _e = new T.Euler(), _qk = new T.Quaternion();
 function teileKollision(welt) {
   for (const t of D.teile) for (const f of D.formen[t.art] || []) {
     const gr = t.gr;
@@ -285,6 +290,7 @@ function teileKollision(welt) {
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
     if (f.art === 'zyl') festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr);
     else {
+      if (f.kipp || f.neig) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, 0, f.neig || 0)));
       festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q);
     }
   }
@@ -856,6 +862,21 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const bild = (dt) => { bildExtern = true; schritt(dt); };
 
+  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
+  // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
+  const innen = M.drinnen?.length ? {
+    drinnen: 0, drin: false, dunkel: stufe === 'leicht' ? 0.7 : 0.85,
+    bild(dt, fuss) {
+      let ziel = 0, drin = false;
+      for (const r of M.drinnen) {
+        if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
+        drin = true; ziel = Math.max(ziel, Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)));
+      }
+      this.drin = drin;
+      this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
+    },
+  } : null;
+
   gruppe.updateMatrixWorld(true);
   return {
     gruppe, plattformen: [], parkour: null, puppen: [], kampfplatz, spawns, wald, boden,
@@ -864,7 +885,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
-    marker: M, bild, figuren,
+    marker: M, bild, figuren, innen,
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

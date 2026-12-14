@@ -10,18 +10,23 @@
 // Zirkelmagister (Art mit magier, Gruppe 5 im Kreuzgang): hält Abstand an der Leine um seinen Platz, legt Bannkreise unter den Helden
 // (Vorwarnung am Boden, dann bricht er auf), trägt einen Schild (erst brechen, dann taumelt er; nach einer Weile steht er neu), stößt
 // zu nahe Helden weg und ruft verscharrte Leiber (Platz ruf: true, liegen bis dahin) aus der Erde.
+// Schleichen (Krypta): leise: f verkleinert den Weckradius auf radius·f, solange der Held geht (unter 3 m/s, X); hinterhalt: f
+// vervielfacht den ersten Treffer auf eine noch lauernde Gruppe; hinweis { text, unter, r } erscheint einmal, wenn ein Held nah ist.
+// Ein Platz mit wache { weg: [[x, y, z], …], tempo, halt, sicht, kegel, hoeren } geht lauernd seine Runde (ohne weg: steht und schaut
+// umher), sieht Helden im Kegel (frei, nicht hinter Säulen), wird misstrauisch (dreht sich hin) und weckt nach kurzer Zeit die Gruppe;
+// rennende Helden hört er schon in hoeren m. laterne: true hängt eine Laterne mit Licht an die linke Hand.
 // Fernkämpfer (Art mit fern, erster: der Adept mit Pistole) laufen zwischen ihren Deckungen, zielen sichtbar (in den letzten
 // Zehntelsekunden steht der Lauf fest, ein rotes Aufblitzen warnt: seitlich ausweichen) und laden lange nach.
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.91';
-import * as klang from '../../../js/klang.js?v=n0.91';
-import * as toene from './toene_datei.js?v=n0.91';
-import { AKTIV } from './elemente.js?v=n0.91';
-import { Verkohlen } from './verkohlen.js?v=n0.91';
-import { Held } from '../held.js?v=n0.91';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.92';
+import * as klang from '../../../js/klang.js?v=n0.92';
+import * as toene from './toene_datei.js?v=n0.92';
+import { AKTIV } from './elemente.js?v=n0.92';
+import { Verkohlen } from './verkohlen.js?v=n0.92';
+import { Held } from '../held.js?v=n0.92';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -155,7 +160,9 @@ export class Gegner {
     for (const G of this.gruppen) {
       for (const pl of G.plaetze) {
         const g = this.bauen(pl.art || G.art, schwert);
-        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, deckung: (pl.deckung || []).map(q => V(...q)) };
+        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, deckung: (pl.deckung || []).map(q => V(...q)),
+          wache: pl.wache ? { tempo: 1.1, halt: 1.6, sicht: 9, kegel: 0.75, hoeren: 5, ...pl.wache, weg: (pl.wache.weg || []).map(q => V(...q)) } : null };
+        if (pl.laterne) this.laterneAn(g);
         G.glieder.push(g); this.liste.push(g);
         // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
         // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
@@ -259,6 +266,7 @@ export class Gegner {
       g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
       g.wach = g.liegt ? 0 : 0.3;
       g.pose = null; g.deckungI = 0; g.schuesse = 0; g.sperre = null;
+      g.wegI = 0; g.halt = 0; g.verdacht = 0;
     }
   }
   // Gruppe greift an (Held zu nah oder ein Glied getroffen): nacheinander, nicht alle im selben Augenblick
@@ -273,12 +281,61 @@ export class Gegner {
       g.pause = 0.8 + i * 0.6;
     });
   }
+  // Tempo je Held (aus den Fußpunkten, geglättet; Sprünge nach einem Übergang zählen nicht)
+  heldTempo(dt, H) {
+    const T0 = this._tempo || (this._tempo = new Map());
+    for (const h of H) {
+      const a = T0.get(h.id);
+      if (!a) { T0.set(h.id, { x: h.fuss.x, z: h.fuss.z, v: 0, t: 0 }); continue; }
+      // Mitspieler rücken nur mit jedem Netz-Stand weiter (fussNeu, ~10–20 Hz): Weg seit der letzten Änderung durch die Zeit seither,
+      // sonst wechseln Bilder ohne Weg und Sprünge über 15 m/s, und ein rennender Gast gilt als gehend
+      a.t += dt;
+      const s = Math.hypot(h.fuss.x - a.x, h.fuss.z - a.z);
+      if (s < 1e-4 && a.t < 0.4) continue;
+      const v = a.t > 0 ? s / a.t : a.v;
+      if (v < 15) a.v += (v - a.v) * Math.min(1, a.t * 6);
+      a.x = h.fuss.x; a.z = h.fuss.z; a.t = 0;
+    }
+    return h => T0.get(h.id)?.v || 0;
+  }
+  // Wache einer lauernden Gruppe: sieht sie einen Helden (Kegel, frei) oder hört ihn rennen, wächst der Verdacht; bei 1 weckt sie die Gruppe
+  wacheSieht(g, dt, H, tempo) {
+    const W = g.platz.wache;
+    let best = 0, wo = null;
+    for (const h of H) {
+      if (h.tot || Math.abs(h.fuss.y - g.p.y) > 2.5) continue;
+      const dx = h.fuss.x - g.p.x, dz = h.fuss.z - g.p.z, d = Math.hypot(dx, dz);
+      if (d > Math.max(W.sicht, W.hoeren)) continue;
+      const imKegel = d < W.sicht && Math.abs(wd(Math.atan2(dx, dz), g.blick)) < W.kegel;
+      const hoert = d < W.hoeren && tempo(h) > 3.2;
+      if (!imKegel && !hoert && d > 1.4) continue;
+      if (imKegel && !hoert && d > 1.4) {
+        // frei? Strahl vom Auge zur Brust (Säulen, Wände und Tumben verdecken)
+        const a = V(g.p.x, g.p.y + 1.6, g.p.z), b = V(h.fuss.x, h.fuss.y + 1.2, h.fuss.z), r = b.clone().sub(a), l = r.length();
+        if (freieStrecke(this.welt, a, r.divideScalar(l), l, g.kapsel.collider) < l - 0.7) continue;
+      }
+      const rate = hoert || d < 1.4 ? 9 : d < 4 ? 2.2 : 0.9;   // nah ~0,5 s, fern ~1,1 s bis entdeckt
+      if (rate > best) { best = rate; wo = h.fuss; }
+    }
+    g.verdacht = Math.max(0, (g.verdacht || 0) + (best ? best * dt : -0.35 * dt));
+    if (wo) (g.verdachtP || (g.verdachtP = V())).copy(wo);
+    return g.verdacht >= 1;
+  }
   gruppenBild(dt, H) {
+    const tempo = this.heldTempo(dt, H);
     for (const G of this.gruppen) {
       G.t += dt;
       const lebendG = G.glieder.filter(g => g.aktiv && !g.tot);
       const ruht = g => g.platz?.ruf && g.zustand === 'lauern';   // verscharrt und nie gerufen: zählt nicht zum Kampf
-      const nah = r => H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < r && Math.abs(h.fuss.y - g.p.y) < 4));
+      // leise: wer geht, kommt näher heran
+      const weite = h => G.leise && tempo(h) < 3.0 ? G.radius * G.leise : G.radius;
+      const nah = r => H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < (r === G.radius ? weite(h) : r) && Math.abs(h.fuss.y - g.p.y) < 4));
+      if (G.hinweis && !G.hinweisDa && G.zustand === 'lauern' && H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < G.hinweis.r && Math.abs(h.fuss.y - g.p.y) < 4))) {
+        G.hinweisDa = true; this.meldung = { text: G.hinweis.text, unter: G.hinweis.unter || '' };
+      }
+      if (G.zustand === 'lauern' && dt > 0) for (const g of lebendG) if (g.platz?.wache && this.wacheSieht(g, dt, H, tempo)) {
+        this.meldung = { text: 'Entdeckt', unter: '' }; g.verdacht = 0; this.gruppeWecken(G); break;
+      }
       const mitte = G.glieder[0]?.platz.p;
       const fern = (r) => !mitte || H.every(h => h.tot || Math.hypot(h.fuss.x - mitte.x, h.fuss.z - mitte.z) > r);
       const am = G.ausloeser && H.some(h => !h.tot && Math.hypot(h.fuss.x - G.ausloeser.p[0], h.fuss.z - G.ausloeser.p[2]) < G.ausloeser.r && Math.abs(h.fuss.y - G.ausloeser.p[1]) < 6);
@@ -333,7 +390,9 @@ export class Gegner {
   // reaktion (Klassen-Kits): leicht = zuckt und hält Stand, schwer = taumelt, um = wirft um, keine; sonst nach Wucht
   schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1, liegen = null } = {}) {
     if (g.tot) return null;
+    const hinterhalt = g.gr?.hinterhalt && g.gr.zustand === 'lauern' ? g.gr.hinterhalt : 0;
     if (g.gr) this.gruppeWecken(g.gr);
+    if (hinterhalt) { n *= hinterhalt; this.meldung = { text: 'Hinterhalt', unter: 'Der erste Treffer aus dem Dunkel zählt ' + hinterhalt.toString().replace('.', ',') + '-fach' }; }
     if (g.w.magier && g.schild > 0) return this.schildTreffer(g, n, richtung);   // Magier: erst der Schild
     if (g.gr) n *= this.schadenFaktor(g);   // gestärkte Glieder (staerken) nehmen weniger
     if (g.platz?.ruf && g.zustand === 'lauern' && g.liegt) { g.zustand = 'aufstehen'; g.t = 0.1; g.auf = false; }   // verscharrt und getroffen: steht auf
@@ -342,7 +401,7 @@ export class Gegner {
     g.zeigen = Math.max(g.zeigen, 3.5);
     g.leuchten = Math.max(g.leuchten, leuchten);
     if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
-    else if (this.phase === 'ruhe') this.phase = 'kampf';
+    else if (this.phase === 'ruhe' && !g.gr) this.phase = 'kampf';   // nur Wellen-Gegner starten den Testkampf (sonst „Kampf abgebrochen“ auf den Inseln)
     if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
     const fest = g.w.standhaft && n < 45, seite = this.seite(g, richtung);
     const schwer = reaktion ? reaktion === 'schwer' || reaktion === 'um' : wucht >= 0.85 || n >= 30;
@@ -492,11 +551,14 @@ export class Gegner {
       ({ ziel, tempo, blick: blickZiel, dreh } = this.fernDenken(g, dt, H, d, zuHeld, heldTot || blind));
     } else if (w.magier && MAGIER.has(g.zustand)) {
       ({ ziel, tempo, blick: blickZiel, dreh } = this.magierDenken(g, dt, H, d, zuHeld, heldTot || blind));
+    } else if (g.zustand === 'lauern' && g.platz?.wache) {
+      ({ ziel, tempo, blick: blickZiel, dreh } = this.wacheDenken(g, dt));
     } else if (g.zustand === 'lauern') {
       // steht und schwankt; ab und zu ein paar schlurfende Schritte um den Platz; kommt ein Held näher, dreht er sich zu ihm
+      // (leise Gruppen nicht: sie verraten nicht, dass sie wach sind)
       g.t -= dt; dreh = g.liegt ? 0 : 1.2;
       if (g.liegt) g.t = 99;
-      blickZiel = d < (g.gr?.radius ?? 14) + 10 ? zuHeld : g.wander ? Math.atan2(g.wander.x - g.p.x, g.wander.z - g.p.z) : g.blick;
+      blickZiel = d < (g.gr?.radius ?? 14) + (g.gr?.leise ? 0 : 10) ? zuHeld : g.wander ? Math.atan2(g.wander.x - g.p.x, g.wander.z - g.p.z) : g.blick;
       if (g.t <= 0) {
         g.t = 4 + Math.random() * 5;
         const a = Math.random() * Math.PI * 2, r = Math.random() * 2.5, P = g.platz.p;
@@ -933,6 +995,48 @@ export class Gegner {
     }
   }
 
+  // Runde der Wache (lauern): geht die Punkte ab, bleibt an jedem kurz stehen und schaut sich um; ohne Runde steht sie und schaut umher.
+  // Misstrauisch (Verdacht über 0,25) bleibt sie stehen und dreht sich zu dem, was sie gesehen oder gehört hat.
+  wacheDenken(g, dt) {
+    const W = g.platz.wache, weg = W.weg;
+    g.t += dt;
+    if (g.verdacht > 0.25 && g.verdachtP) return { ziel: null, tempo: 0, blick: Math.atan2(g.verdachtP.x - g.p.x, g.verdachtP.z - g.p.z), dreh: 2.4 };
+    if (weg.length < 2) return { ziel: null, tempo: 0, blick: g.platz.blick + 0.7 * Math.sin(g.t * 0.45) + 0.25 * Math.sin(g.t * 1.3), dreh: 1.2 };
+    const z = weg[g.wegI % weg.length], n = weg[(g.wegI + 1) % weg.length];
+    if (g.halt > 0) {
+      g.halt -= dt;
+      // erst in die alte Richtung, dann über die Schulter, dann zum nächsten Punkt
+      const k = 1 - g.halt / W.halt, vor = Math.atan2(n.x - g.p.x, n.z - g.p.z);
+      return { ziel: null, tempo: 0, blick: k < 0.5 ? vor + 1.0 * Math.sin(k * 2 * Math.PI) : vor, dreh: 2.0 };
+    }
+    if (Math.hypot(z.x - g.p.x, z.z - g.p.z) < 0.35) { g.wegI = (g.wegI + 1) % weg.length; g.halt = W.halt; return { ziel: null, tempo: 0, blick: g.blick, dreh: 2.0 }; }
+    return { ziel: z, tempo: W.tempo, blick: Math.atan2(z.x - g.p.x, z.z - g.p.z), dreh: 2.6 };
+  }
+  // Laterne in der linken Hand (Wache in der Krypta): Gehäuse hängt immer senkrecht (nachher), Licht flackert leicht, aus mit dem Tod
+  laterneAn(g) {
+    const halter = g.held.halterBauen('L');
+    if (!halter) return;
+    const eisen = new T.MeshStandardMaterial({ color: '#1c1916', roughness: 0.55, metalness: 0.7 });
+    const glas = new T.MeshBasicMaterial({ color: '#ffb866' });
+    const obj = new T.Group();
+    const teil = (geo, m, y) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = false; obj.add(o); return o; };
+    teil(new T.CylinderGeometry(0.075, 0.075, 0.025, 8), eisen, -0.3);
+    teil(new T.CylinderGeometry(0.045, 0.05, 0.16, 8), glas, -0.21);
+    for (let k = 0; k < 4; k++) { const o = teil(new T.BoxGeometry(0.012, 0.18, 0.012), eisen, -0.205); o.position.x = 0.07 * Math.cos(k * Math.PI / 2 + 0.78); o.position.z = 0.07 * Math.sin(k * Math.PI / 2 + 0.78); }
+    teil(new T.ConeGeometry(0.085, 0.07, 8), eisen, -0.085);
+    teil(new T.TorusGeometry(0.03, 0.006, 4, 10), eisen, -0.03);
+    const licht = new T.PointLight('#ffa24a', 4.5, 11, 1.6);
+    licht.position.y = -0.2; obj.add(licht);
+    halter.add(obj);
+    g.laterne = { halter, obj, licht, grund: 4.5, t: Math.random() * 9 };
+  }
+  laterneBild(g, dt) {
+    const L = g.laterne;
+    L.t += dt;
+    L.licht.intensity = g.tot || !g.aktiv ? Math.max(0, L.licht.intensity - dt * 3) : L.grund * (0.88 + 0.08 * Math.sin(L.t * 7.1) + 0.04 * Math.sin(L.t * 17.3));
+    L.halter.updateWorldMatrix(true, false);
+    L.halter.getWorldQuaternion(L.obj.quaternion).invert();
+  }
   angreifen(g) {
     const def = g.w.angriffe[g.folge++ % g.w.angriffe.length];
     if (def.halt && def.apex != null) {
@@ -1011,6 +1115,7 @@ export class Gegner {
         if (ws) { ws.obj.updateWorldMatrix(true, false); g.schweif.lage(ws.obj.localToWorld(V(0, 0, KLINGE[0])), ws.obj.localToWorld(V(0, 0, KLINGE[1]))); }
       }
       g.schweif.bild(dt);
+      if (g.laterne) this.laterneBild(g, dt);
       // Aufleuchten bei Treffern
       g.leuchten = Math.max(0, g.leuchten - dt * 5);
       const l = g.leuchten * g.leuchten;
