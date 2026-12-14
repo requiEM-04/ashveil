@@ -11,12 +11,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.94';
-import { Wald } from './wald.js?v=n0.94';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.94';
-import { Irrlicht } from './irrlicht.js?v=n0.94';
-import { clipDateienDazu } from './held.js?v=n0.94';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.94';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.95';
+import { Wald } from './wald.js?v=n0.95';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.95';
+import { Irrlicht } from './irrlicht.js?v=n0.95';
+import { clipDateienDazu } from './held.js?v=n0.95';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.95';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -490,9 +490,12 @@ const NPC = {
   wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: 'Idle_Sword', waffe: 'schwert' },
   // Verwundeter: Kleidung verdreckt, Blut am Wams; liegt an der großen Eiche (bis Verwundet_Sitzen da ist: Rückenlage aus Tod_Rueckwaerts)
   verwundeter: { farben: { stoff_wams: '#3a2d26', stoff_hose: '#2a2722', strumpf: '#36312a', leder: '#21190f', metall: '#4d4b46', leinen: '#7c3a34', haut: '#b39580' } },
+  // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün
+  margarete: { farben: { stoff_wams: '#1b1a1d', stoff_hose: '#18171a', strumpf: '#1a191c', leder: '#1b1511', metall: '#8a7a55', leinen: '#cfc8b8' }, stand: 'Idle' },
+  stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: 'Idle_Sword', waffe: 'schwert' },
 };
 function figurBauen(vorlage, art, p, blick, gruppe) {
-  const def = NPC[art.startsWith('wache') ? 'wache' : art];
+  const def = NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
   const k = vorlage.klon(def.farben);
   k.waffeZeigen(def.waffe ? [def.waffe] : []);
   if (def.stand) k.gangSetzen({ stand: k.hat(def.stand) ? def.stand : 'Idle', gehen: 'Walk', laufen: 'Run' });
@@ -759,14 +762,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const flammen = [], lichter = [];
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
-    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : 0.45;
+    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : f.art === 'fackel' ? 0.16 : f.art === 'glut' ? 0.14 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
-    // Kohlenbecken (Insel 4) nie: dort leuchtet ein gemeinsames Licht über dem Ritualkreis (marker.lichter)
-    const mitLicht = f.art !== 'kohlenbecken' && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
+    // Kohlenbecken (Insel 4), Fackeln und Glutnester (Insel 9) nie: dort leuchtet ein gemeinsames Licht (marker.lichter)
+    const mitLicht = !['kohlenbecken', 'fackel', 'glut'].includes(f.art) && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
     const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
