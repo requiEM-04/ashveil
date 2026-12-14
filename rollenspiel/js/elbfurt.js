@@ -8,12 +8,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.88';
-import { Wald } from './wald.js?v=n0.88';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.88';
-import { Irrlicht } from './irrlicht.js?v=n0.88';
-import { clipDateienDazu } from './held.js?v=n0.88';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.88';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.89';
+import { Wald } from './wald.js?v=n0.89';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.89';
+import { Irrlicht } from './irrlicht.js?v=n0.89';
+import { clipDateienDazu } from './held.js?v=n0.89';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.89';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -417,35 +417,53 @@ function fernBauen(wald, gruppe, gltf) {
   if (!gltf) return null;
   const sorten = [];
   for (const [sorte, S] of Object.entries(wald.sorten)) {
-    const knoten = gltf.scene.getObjectByName(sorte + '_fern'), vorbild = S.stufen[1]?.length ? S.stufen[1] : S.stufen[0];
-    if (!knoten || !S.liste.length || !vorbild?.length) continue;
-    knoten.updateMatrixWorld(true);
-    const inv = knoten.matrixWorld.clone().invert(), netze = [];
-    knoten.traverse(o => {
-      if (!o.isMesh) return;
-      const v = vorbild.find(m => m.material.name === o.material.name);
-      if (!v) return;
-      const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
-      im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
-      gruppe.add(im); netze.push(im);
+    if (!S.liste.length) continue;
+    const knoten = gltf.scene.getObjectByName(sorte + '_fern'), vorbild = S.stufen[1]?.length ? S.stufen[1] : S.stufen[0], netze = [];
+    if (knoten && vorbild?.length) {
+      knoten.updateMatrixWorld(true);
+      const inv = knoten.matrixWorld.clone().invert();
+      knoten.traverse(o => {
+        if (!o.isMesh) return;
+        const v = vorbild.find(m => m.material.name === o.material.name);
+        if (!v) return;
+        const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
+        im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+        gruppe.add(im); netze.push(im);
+      });
+    }
+    // volle Stufe ohne Schatten (zwischen schattenAb und wald.nah): gleiche Netze und Materialien, eigener Zeichenaufruf.
+    // Messung 14.12. (Friedhof, swiftshader mittel): Baumschatten kosteten mehr als die Hälfte der Bildzeit (0,78 → 1,67 ohne)
+    const mitte = (S.stufen[0] || []).filter(m => m.castShadow).map(m => {
+      const im = new T.InstancedMesh(m.geometry, m.material, S.liste.length);
+      im.count = 0; im.castShadow = false; im.receiveShadow = m.receiveShadow; im.frustumCulled = false;
+      gruppe.add(im); return im;
     });
-    if (netze.length) sorten.push({ S, alle: S.liste, netze });
+    if (netze.length || mitte.length) sorten.push({ S, alle: S.liste, netze, mitte });
   }
   return sorten.length ? sorten : null;
 }
-function fernVerteilen(fern, kp, fernAb) {
-  const F2 = fernAb * fernAb;
+// Verteilen nach Abstand zur Kamera: < schattenAb Wald-Klasse (volle Stufe mit Schatten), bis nahAb volle Stufe ohne Schatten,
+// bis fernAb wieder die Wald-Klasse (ihre Stufe 1), dahinter das ferne Holz
+function fernVerteilen(fern, kp, fernAb, schattenAb = 0, nahAb = 0) {
+  const F2 = fernAb * fernAb, S2 = schattenAb * schattenAb, N2 = nahAb * nahAb;
   for (const f of fern) {
     const nah = [];
-    let k = 0;
+    let k = 0, j = 0;
     for (const b of f.alle) {
-      if ((b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < F2) { nah.push(b); continue; }
-      _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
-      for (const m of f.netze) m.setMatrixAt(k, _m);
-      k++;
+      const d2 = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2;
+      if (d2 >= F2 && f.netze.length) {
+        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+        for (const m of f.netze) m.setMatrixAt(k, _m);
+        k++;
+      } else if (d2 >= S2 && d2 < N2 && f.mitte.length) {
+        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+        for (const m of f.mitte) m.setMatrixAt(j, _m);
+        j++;
+      } else nah.push(b);
     }
     f.S.liste = nah;
     for (const m of f.netze) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+    for (const m of f.mitte) { m.count = j; m.instanceMatrix.needsUpdate = true; }
   }
 }
 
@@ -700,6 +718,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const teile = loader => (teileLaden ??= teileBauen(gruppe, welt, loader, stufe !== 'leicht'));
   let fern = null, fernMal = 0;
   const fernAlt = new T.Vector3(1e9, 0, 0), fernAb = stufe === 'leicht' ? 55 : stufe === 'hoch' ? 130 : 80;
+  // Bäume werfen nur bis hier Schatten (der Schattenbereich der Sonne reicht 32 m um den Helden, dahinter fällt es nachts kaum auf)
+  const schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
   wald.laden = async loader => {
     const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
     await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]);
@@ -715,7 +735,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   wald.bild = (kp, sofort) => {
     // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
     if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25)) {
-      fernAlt.copy(kp); fernVerteilen(fern, kp, fernAb); waldBild(kp, true);
+      fernAlt.copy(kp); fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
     } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
     ausrichten(kp);

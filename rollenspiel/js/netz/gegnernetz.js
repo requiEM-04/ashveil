@@ -9,8 +9,8 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.88';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.88';
+import * as toene from '../kampf/toene_datei.js?v=n0.89';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.89';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
@@ -223,7 +223,8 @@ export class GegnerNetz {
     if (n === 'zug' && letzte?.m === 'zug' && letzte.i === i) { const v = letzte.l[0].v; v[0] = r3(v[0] + args[0].x); v[1] = r3(v[1] + args[0].y); v[2] = r3(v[2] + args[0].z); return null; }
     this.aktionen.push({ i, m: n, l: packen(args) });
     if (n !== 'schaden') return null;
-    const [zahl, info = {}] = args;
+    const [roh, info = {}] = args;
+    const zahl = roh * (this.gegner.schadenFaktor?.(g) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
     const echt = Math.min(zahl, Math.max(0, g.leben));
     g.leben -= zahl;
     g.vorhersage = { leben: g.leben, bis: performance.now() + 900 };

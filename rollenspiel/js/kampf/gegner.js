@@ -3,19 +3,22 @@
 // Plätzen, bis ein Held näher als radius kommt oder einer getroffen wird, dann greifen alle an. Besiegt bleiben sie liegen;
 // mit wiederkehr (s) stehen sie wieder, wenn so lange kein Held in der Nähe war. Erste Art dafür: der bewegte Leib (Akt I).
 // Ein Platz kann eine eigene Art tragen (plaetze: [{ art: 'adept', p, blick, deckung: [[x, y, z], …] }]), liegende Leiber auch
-// im Wasser (wasser: true, stehen mit Gischt auf). ausloeser { p, r } weckt die Gruppe zusätzlich, wenn ein Held dort ist.
+// im Wasser (wasser: true, stehen mit Gischt auf) oder in Gräbern (grab: true, brechen mit Erde auf). ausloeser { p, r } weckt
+// die Gruppe zusätzlich, wenn ein Held dort ist. staerken { von, schaden, heilen, weite }: solange ein Glied der Art „von“ lebt
+// (und näher als weite ist), nehmen die übrigen nur den Bruchteil schaden und heilen heilen Leben je Sekunde; karmesinrote
+// Fäden zeigen die Bindung (erste Gruppe: zwei Adepten stärken zwei Leiber, Friedhof).
 // Fernkämpfer (Art mit fern, erster: der Adept mit Pistole) laufen zwischen ihren Deckungen, zielen sichtbar (in den letzten
 // Zehntelsekunden steht der Lauf fest, ein rotes Aufblitzen warnt: seitlich ausweichen) und laden lange nach.
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.88';
-import * as klang from '../../../js/klang.js?v=n0.88';
-import * as toene from './toene_datei.js?v=n0.88';
-import { AKTIV } from './elemente.js?v=n0.88';
-import { Verkohlen } from './verkohlen.js?v=n0.88';
-import { Held } from '../held.js?v=n0.88';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.89';
+import * as klang from '../../../js/klang.js?v=n0.89';
+import * as toene from './toene_datei.js?v=n0.89';
+import { AKTIV } from './elemente.js?v=n0.89';
+import { Verkohlen } from './verkohlen.js?v=n0.89';
+import { Held } from '../held.js?v=n0.89';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -126,7 +129,7 @@ export class Gegner {
     for (const G of this.gruppen) {
       for (const pl of G.plaetze) {
         const g = this.bauen(pl.art || G.art, schwert);
-        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, deckung: (pl.deckung || []).map(q => V(...q)) };
+        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, deckung: (pl.deckung || []).map(q => V(...q)) };
         G.glieder.push(g); this.liste.push(g);
         // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
         // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
@@ -301,11 +304,11 @@ export class Gegner {
   // reaktion (Klassen-Kits): leicht = zuckt und hält Stand, schwer = taumelt, um = wirft um, keine; sonst nach Wucht
   schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1, liegen = null } = {}) {
     if (g.tot) return null;
+    if (g.gr) { this.gruppeWecken(g.gr); n *= this.schadenFaktor(g); }   // gestärkte Glieder (staerken) nehmen weniger
     const echt = Math.min(n, Math.max(0, g.leben));   // Erfahrung nur für Schaden, den das Leben wirklich trägt
     g.leben -= n;
     g.zeigen = Math.max(g.zeigen, 3.5);
     g.leuchten = Math.max(g.leuchten, leuchten);
-    if (g.gr) this.gruppeWecken(g.gr);
     if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
     else if (this.phase === 'ruhe') this.phase = 'kampf';
     if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
@@ -327,6 +330,19 @@ export class Gegner {
     }
     return { xp: echt };
   }
+  // Gruppe mit staerken: nächstes lebendes, waches Glied der Art „von“ in Reichweite (der Stärker), sonst null
+  staerker(g) {
+    const S = g.gr?.staerken;
+    if (!S || g.art === S.von || g.tot || !g.aktiv) return null;
+    let best = null, bd = S.weite ?? 22;
+    for (const a of g.gr.glieder) {
+      if (a.art !== S.von || a.tot || !a.aktiv || a.zustand === 'lauern') continue;
+      const d = Math.hypot(a.p.x - g.p.x, a.p.z - g.p.z);
+      if (d < bd) { bd = d; best = a; }
+    }
+    return best;
+  }
+  schadenFaktor(g) { return this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1; }
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
@@ -378,6 +394,11 @@ export class Gegner {
     const drin = lebendH.find(h => ab(h) < this.platz.radius && Math.abs(h.fuss.y - m.y) < 3) || null;
     this.phaseT += dt;
     this.gruppenBild(dt, H);
+    // staerken: gebundene Glieder heilen (rechnet nur der Gastgeber, Gäste bekommen das Leben mit dem Stand)
+    for (const G of this.gruppen) {
+      if (!G.staerken?.heilen || G.zustand !== 'kampf') continue;
+      for (const g of G.glieder) if (g.leben < g.w.leben && this.staerker(g)) g.leben = Math.min(g.w.leben, g.leben + G.staerken.heilen * dt);
+    }
     const alle = this.liste.filter(g => g.aktiv && !g.tot), lebend = alle.filter(g => !g.gr);   // lebend: nur die Welle
     if (this.phase === 'ruhe' && drin) { this.phase = 'start'; this.phaseT = 0; this.welle++; this.meldung = { text: 'Welle ' + this.welle, unter: WELLEN(this.welle, this.spieler).length + ' Gegner' }; }
     else if (this.phase === 'start' && this.phaseT > 1.4) { this.aufstellen(this.welle, (drin || lebendH[0] || H[0]).fuss); this.phase = 'kampf'; this.phaseT = 0; }
@@ -457,6 +478,12 @@ export class Gegner {
           this.effekte.rauch(ob, { n: 6, farbe: '#9aa9a6', groesse: 0.8, dauer: 1.1, tempo: 1.2 });
           this.effekte.ring(ob.clone().setY(g.p.y + 0.85), '#5f7473', 2.2, 0.8);
           toene.spiele('wusch', { p: ob, tief: 1, pegel: 0.6 });
+        } else if (g.platz?.grab) {   // bricht aus dem Grab: Erdbrocken und Staub
+          const ob = V(g.p.x - Math.sin(g.blick) * 0.9, g.p.y + 0.15, g.p.z - Math.cos(g.blick) * 0.9);
+          this.effekte.splitter(ob, { n: 16, farbe: '#3a2e24', tempo: 2.6, richtung: V(0, 1, 0), dauer: 0.8, groesse: 0.07 });
+          this.effekte.rauch(ob, { n: 6, farbe: '#2f2924', groesse: 0.9, dauer: 1.3, tempo: 0.9 });
+          this.effekte.ring(ob.clone().setY(g.p.y + 0.04), '#3a2c22', 1.6, 0.6);
+          toene.spiele('wusch', { p: ob, tief: 1, pegel: 0.45 });
         }
       }
       else if (g.auf && g.t <= 0) { g.zustand = 'jagen'; g.liegt = false; }
@@ -716,6 +743,7 @@ export class Gegner {
 
   // ---------- Je Bild: Figur zwischen den letzten zwei Schritten zeigen, Leisten nachführen ----------
   nachher(dt, breite, hoehe, alpha = 1) {
+    this.faedenBild(dt);
     for (const g of this.liste) {
       if (!g.aktiv) continue;
       g.verkohlen?.schritt(dt);
@@ -759,6 +787,11 @@ export class Gegner {
       g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
       g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));
       g.zeigen = Math.max(0, g.zeigen - dt);
+      if (g.gr?.staerken && g.leisteS !== !!g.bindung) {   // gestärkt: Name und karmesinroter Schein an der Leiste
+        g.leisteS = !!g.bindung;
+        g.leiste.querySelector('span').textContent = g.w.titel + (g.leisteS ? ' · gestärkt' : '');
+        g.leiste.querySelector('b').style.boxShadow = g.leisteS ? '0 0 0 1px rgba(0, 0, 0, .7), 0 0 7px 1px rgba(176, 30, 42, .95)' : '';
+      }
       const v = this._v.copy(g.held.huelle.position); v.y += 1.62 * g.w.groesse + 0.42;
       v.project(this.kamera);
       const sichtbar = g.zeigen > 0 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
@@ -767,6 +800,42 @@ export class Gegner {
         g.leiste.style.transform = `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
         g.leiste.querySelector('.wert').style.transform = `scaleX(${g.anzeige.toFixed(3)})`;
         g.leiste.querySelector('.nach').style.transform = `scaleX(${g.nach.toFixed(3)})`;
+      }
+    }
+  }
+
+  // staerken: Fäden vom Stärker (Brust) zum gebundenen Glied, durchhängend und wehend, alle 0,12 s neu gezogen (läuft bei allen
+  // Spielern aus dem Stand der Gegner). Reißt eine Bindung, weil der Stärker fällt: Ring und dunkler Rauch am Glied.
+  // Nur lokal zeichnen (lokalFx aus start.js: die Effekt-Aufrufe ohne Netz-Spiegel), sonst sähe jeder die Fäden doppelt und sie
+  // gingen in jedem Takt über das Netz.
+  faedenBild(dt) {
+    const E = this.lokalFx || this.effekte;
+    for (const G of this.gruppen) {
+      if (!G.staerken) continue;
+      G.fadenT = (G.fadenT || 0) - dt; G.fadenW = (G.fadenW || 0) + dt;
+      const neu = G.fadenT <= 0;
+      if (neu) G.fadenT = 0.12;
+      for (const [k, g] of G.glieder.entries()) {
+        const a = g.zustand === 'lauern' || g.zustand === 'aufstehen' ? null : this.staerker(g);
+        if (g.bindung && !a && !g.tot && g.zustand !== 'lauern') {
+          E.ring(g.p.clone().setY(g.p.y + 0.05), '#9e1c26', 1.8, 0.55);
+          E.rauch(g.rumpf.clone(), { n: 6, farbe: '#3a0f12', groesse: 0.8, dauer: 1.0, tempo: 1.0 });
+        }
+        g.bindung = a;
+        if (!a || !neu) continue;
+        const A = this._fa || (this._fa = V()), B = this._fb || (this._fb = V()), quer = this._fq || (this._fq = V());
+        A.copy(a.rumpf); A.y += 0.12;
+        quer.set(g.rumpf.z - A.z, 0, A.x - g.rumpf.x).normalize();
+        const L = A.distanceTo(g.rumpf), n = 7, w = G.fadenW * 2.2 + k * 1.7;
+        let p0 = A.clone();
+        for (let i = 1; i <= n; i++) {
+          const t = i / n, p1 = A.clone().lerp(g.rumpf, t);
+          p1.y -= Math.sin(Math.PI * t) * L * 0.06;
+          p1.addScaledVector(quer, Math.sin(Math.PI * t) * Math.sin(w + t * 5) * 0.18);
+          E.strahl(p0, p1, '#b01e2a', 0.07, 0.17, false);
+          p0 = p1;
+        }
+        if (g.leben < g.w.leben && Math.random() < 0.3) E.funken(g.rumpf, '#c0202c', 3, 1.4, 0.5);
       }
     }
   }
