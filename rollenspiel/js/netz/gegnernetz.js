@@ -9,13 +9,13 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.89';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.89';
+import * as toene from '../kampf/toene_datei.js?v=n0.90';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.90';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden'];   // zielen, laden: Fernkämpfer (Adept)
+const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden', 'wirken', 'rufen'];   // zielen, laden: Fernkämpfer (Adept); wirken, rufen: Zirkelmagister
 const STUMM = { rauch() {}, ring() {}, blitz() {}, funken() {} };
 const VERSATZ = 110;
 // Treffer-Arten, die ein Gast an den Gastgeber weitergibt (gleiche Namen wie in gegner.js und ziele.js)
@@ -148,7 +148,8 @@ export class GegnerNetz {
     }
   }
 
-  // Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]
+  // Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]; lebender Magier statt
+  // todX: { s: Schild-Anteil, b: offener Bannkreis [x, y, z, t, dauer] oder 0 } (gegner.magierZeichnen)
   standNehmen(m, von) {
     if (von !== this.raum.ersterId || this.rolle !== 'gast') return;
     if (m.o != null && m.o !== this.ort) return;
@@ -180,6 +181,7 @@ export class GegnerNetz {
       g.sinkZiel = sink || 0; g.sinkTempo = 3;
       g.langsam = f < 0.999 ? 0.25 : 0; g.langsamF = f; g.nass = 0;
       g.schweif.an = !!sw;
+      if (tx && typeof tx === 'object') { g.mfx = tx; g.mfxT = jetzt; g.mfxNeu = true; }
     }
     // Nicht mehr dabei: der Gastgeber hat ihn zurückgesetzt
     for (const [i, g] of G.liste.entries()) if (g.aktiv && !g.tot && !da.has(i)) { this.o.schlafen(g); this.puffer[i] = []; }
@@ -288,6 +290,7 @@ export class GegnerNetz {
       const f = (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1);
       const e = [i, r3(g.p.x), r3(g.p.y), r3(g.p.z), r3(g.blick), Math.round(g.leben), Math.max(0, ZUSTAND.indexOf(g.tot ? 'tot' : g.zustand)), r2(g.sink || 0), r2(f), g.schweif.an ? 1 : 0];
       if (g.tot && g.todR) e.push(...g.todR);
+      else if (g.w.magier && !g.tot) e.push({ s: r2(Math.max(0, g.schild) / g.w.magier.schild.leben), b: g.bann ? [r2(g.bann.p.x), r2(g.bann.p.y), r2(g.bann.p.z), r2(g.bann.t), r2(g.bann.dauer)] : 0 });
       l.push(e);
     }
     return { ph: G.phase, w: G.welle, l, o: this.ort };

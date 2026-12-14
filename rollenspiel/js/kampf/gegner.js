@@ -7,18 +7,21 @@
 // die Gruppe zusätzlich, wenn ein Held dort ist. staerken { von, schaden, heilen, weite }: solange ein Glied der Art „von“ lebt
 // (und näher als weite ist), nehmen die übrigen nur den Bruchteil schaden und heilen heilen Leben je Sekunde; karmesinrote
 // Fäden zeigen die Bindung (erste Gruppe: zwei Adepten stärken zwei Leiber, Friedhof).
+// Zirkelmagister (Art mit magier, Gruppe 5 im Kreuzgang): hält Abstand an der Leine um seinen Platz, legt Bannkreise unter den Helden
+// (Vorwarnung am Boden, dann bricht er auf), trägt einen Schild (erst brechen, dann taumelt er; nach einer Weile steht er neu), stößt
+// zu nahe Helden weg und ruft verscharrte Leiber (Platz ruf: true, liegen bis dahin) aus der Erde.
 // Fernkämpfer (Art mit fern, erster: der Adept mit Pistole) laufen zwischen ihren Deckungen, zielen sichtbar (in den letzten
 // Zehntelsekunden steht der Lauf fest, ein rotes Aufblitzen warnt: seitlich ausweichen) und laden lange nach.
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.89';
-import * as klang from '../../../js/klang.js?v=n0.89';
-import * as toene from './toene_datei.js?v=n0.89';
-import { AKTIV } from './elemente.js?v=n0.89';
-import { Verkohlen } from './verkohlen.js?v=n0.89';
-import { Held } from '../held.js?v=n0.89';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.90';
+import * as klang from '../../../js/klang.js?v=n0.90';
+import * as toene from './toene_datei.js?v=n0.90';
+import { AKTIV } from './elemente.js?v=n0.90';
+import { Verkohlen } from './verkohlen.js?v=n0.90';
+import { Held } from '../held.js?v=n0.90';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -36,6 +39,8 @@ const FARBEN = {
   leib: { leinen: '#6a604f', stoff: '#33302a', leder: '#221c16', akzent: '#3b3128', metall: '#3a3935', holz: '#2e241b', fell: '#2c2822', seil: '#3a3328', haut: '#6f7a6a' },
   // Adept (Akt-1-Entwurf: Diener der Dämonen unter den Menschen): schwarzer Mantel mit Kapuze, dunkles Leder, Messingknöpfe
   adept: { stoff_wams: '#121314', stoff_hose: '#121212', strumpf: '#151516', leinen: '#2a2623', stoff: '#121314', leder: '#17110d', akzent: '#7e1820', metall: '#4a463e', holz: '#2a2119', fell: '#1d1a17', seil: '#2e2922' },
+  // Zirkelmagister: schwarzer Talar, karmesinrote Stola, Messing
+  magister: { stoff_wams: '#0e0f10', stoff_hose: '#111111', strumpf: '#141415', leinen: '#262020', stoff: '#0e0f10', leder: '#140e0b', akzent: '#9e1c26', metall: '#8a7a55', holz: '#2a2119', fell: '#1d1a17', seil: '#2e2922' },
 };
 // Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
 // Vorbereitung bis zum Kontakt (Review 4): kurzer Hieb 0,4–0,5 s, schwerer 0,7–0,9 s. Der schwere Hieb hält dafür am höchsten
@@ -61,9 +66,30 @@ const ARTEN = {
     waffe: 'pistole', dreh: 4.5, ton: 'schuss_pistole', modell: 'adept.glb',   // langer Mantel, Kapuze hochgeschlagen (adept_bau.py)
     fern: { weite: 30, zielen: 1.05, sperre: 0.3, laden: 2.6, nah: 5.5, treffer: 0.55, wechsel: 2 },
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [] },
+  // Zirkelmagister (kleiner Boss, Kreuzgang): magier.abstand (m zum Helden), leine (m um den Platz); bann: Kreis unter dem Helden,
+  // bricht nach warn s auf (radius, schaden), alle pause s; schild: leben, nach dem Bruch taumel s betäubt, wieder s bis zum neuen;
+  // stoss: Held näher als nah → nach warn s Wegstoß bis weite; ruf: ab erst s alle pause s bis zu zahl verscharrte Leiber wecken.
+  magister: { titel: 'Zirkelmagister', leben: 240, lauf: 2.6, schaden: 18, groesse: 1.04, wucht: 0.8, xp: 160, standhaft: true, reichweite: 2.0,
+    waffe: false, dreh: 3.2, ton: 'wusch', modell: 'magister.glb', gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
+    magier: { abstand: 9, leine: 7, bann: { weite: 22, radius: 2.2, warn: 1.3, schaden: 18, pause: [3.4, 5.0], clip: 'Zauber_Glutring' },
+      schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf' },
+      ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti' } } },
 };
 // Zustände der Fernkämpfer (übrige wie bei allen)
 const FERN = new Set(['jagen', 'zielen', 'laden', 'erholen']);
+// Zustände des Magiers (wirken: Bannkreis oder Stoß, rufen: Leiber wecken)
+const MAGIER = new Set(['jagen', 'wirken', 'rufen', 'erholen']);
+// Schild des Magiers: karmesinrote Hülle, am Rand dichter (Fresnel), leuchtet bei Treffern auf
+function schildMaterial() {
+  const { uniform, normalView, positionViewDirection, dot, abs, float } = T.TSL;
+  const u = { staerke: uniform(0.6), farbe: uniform(new T.Color('#c0202c')) };
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+  const rand = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(2.2);
+  m.colorNode = u.farbe;
+  m.opacityNode = rand.mul(u.staerke).add(u.staerke.mul(0.05));
+  m.u = u;
+  return m;
+}
 // Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
 // Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
 const UMRISS_BREITE = 0.0026;    // Weltmaß je Meter Abstand zur Kamera
@@ -129,7 +155,7 @@ export class Gegner {
     for (const G of this.gruppen) {
       for (const pl of G.plaetze) {
         const g = this.bauen(pl.art || G.art, schwert);
-        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, deckung: (pl.deckung || []).map(q => V(...q)) };
+        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, deckung: (pl.deckung || []).map(q => V(...q)) };
         G.glieder.push(g); this.liste.push(g);
         // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
         // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
@@ -175,7 +201,7 @@ export class Gegner {
     const kapsel = new Kapsel(this.welt, V(0, -50, 0), { radius: 0.3 * w.groesse, hoehe: 1.8 * w.groesse, gruppen: GRUPPE_GEGNER });
     kapsel.collider.setEnabled(false);
     const leiste = document.createElement('div');
-    leiste.className = 'gleiste' + (art === 'hauptmann' ? ' gross' : '');
+    leiste.className = 'gleiste' + (art === 'hauptmann' || w.magier ? ' gross' : '');
     leiste.innerHTML = `<span>${w.titel}</span><b><i class="nach"></i><i class="wert"></i></b>`;
     this.leisten.appendChild(leiste);
     const g = {
@@ -209,6 +235,7 @@ export class Gegner {
     g.verkohlen?.zuruecksetzen();
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
+    if (g.w.magier) { const M = g.w.magier; g.schild = M.schild.leben; g.schildT = 0; g.bann = null; g.bannT = 2.0; g.rufT = M.ruf.erst; g.stossT = 0; g.mfx = null; }
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
@@ -238,8 +265,9 @@ export class Gegner {
   gruppeWecken(G) {
     if (G.zustand !== 'lauern') return;
     G.zustand = 'kampf'; G.t = 0;
+    if (G.glieder.some(g => g.w.magier && !g.tot)) this.meldung = { text: 'Der Zirkelmagister', unter: 'Erst den Schild brechen' };
     G.glieder.forEach((g, i) => {
-      if (g.tot) return;
+      if (g.tot || g.platz?.ruf) return;   // verscharrte Leiber (ruf) holt erst der Magier aus der Erde
       if (g.liegt) { g.zustand = 'aufstehen'; g.t = 0.2 + i * 0.45; g.auf = false; }
       else if (g.zustand === 'lauern') { g.zustand = 'taumeln'; g.t = 0.15 + i * 0.35; }
       g.pause = 0.8 + i * 0.6;
@@ -249,17 +277,18 @@ export class Gegner {
     for (const G of this.gruppen) {
       G.t += dt;
       const lebendG = G.glieder.filter(g => g.aktiv && !g.tot);
+      const ruht = g => g.platz?.ruf && g.zustand === 'lauern';   // verscharrt und nie gerufen: zählt nicht zum Kampf
       const nah = r => H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < r && Math.abs(h.fuss.y - g.p.y) < 4));
       const mitte = G.glieder[0]?.platz.p;
       const fern = (r) => !mitte || H.every(h => h.tot || Math.hypot(h.fuss.x - mitte.x, h.fuss.z - mitte.z) > r);
       const am = G.ausloeser && H.some(h => !h.tot && Math.hypot(h.fuss.x - G.ausloeser.p[0], h.fuss.z - G.ausloeser.p[2]) < G.ausloeser.r && Math.abs(h.fuss.y - G.ausloeser.p[1]) < 6);
       if (G.zustand === 'lauern') { if (am || nah(G.radius)) this.gruppeWecken(G); }
       else if (G.zustand === 'kampf') {
-        if (!lebendG.length) { G.zustand = 'besiegt'; G.t = 0; }
+        if (!lebendG.some(g => !ruht(g))) { G.zustand = 'besiegt'; G.t = 0; }
         else if (fern(G.radius + 35)) { if ((G.fernT = (G.fernT || 0) + dt) > 4) { G.fernT = 0; this.lauern(G); } }   // alle weg: zurück an die Plätze
         else G.fernT = 0;
       } else if (G.zustand === 'besiegt' && G.wiederkehr > 0) {
-        if (fern(G.radius + 30)) { if ((G.fernT = (G.fernT || 0) + dt) > G.wiederkehr && G.glieder.every(g => !g.aktiv)) { G.fernT = 0; this.lauern(G); } }
+        if (fern(G.radius + 30)) { if ((G.fernT = (G.fernT || 0) + dt) > G.wiederkehr && G.glieder.every(g => !g.aktiv || ruht(g))) { G.fernT = 0; this.lauern(G); } }
         else G.fernT = 0;
       }
     }
@@ -304,7 +333,10 @@ export class Gegner {
   // reaktion (Klassen-Kits): leicht = zuckt und hält Stand, schwer = taumelt, um = wirft um, keine; sonst nach Wucht
   schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1, liegen = null } = {}) {
     if (g.tot) return null;
-    if (g.gr) { this.gruppeWecken(g.gr); n *= this.schadenFaktor(g); }   // gestärkte Glieder (staerken) nehmen weniger
+    if (g.gr) this.gruppeWecken(g.gr);
+    if (g.w.magier && g.schild > 0) return this.schildTreffer(g, n, richtung);   // Magier: erst der Schild
+    if (g.gr) n *= this.schadenFaktor(g);   // gestärkte Glieder (staerken) nehmen weniger
+    if (g.platz?.ruf && g.zustand === 'lauern' && g.liegt) { g.zustand = 'aufstehen'; g.t = 0.1; g.auf = false; }   // verscharrt und getroffen: steht auf
     const echt = Math.min(n, Math.max(0, g.leben));   // Erfahrung nur für Schaden, den das Leben wirklich trägt
     g.leben -= n;
     g.zeigen = Math.max(g.zeigen, 3.5);
@@ -342,7 +374,7 @@ export class Gegner {
     }
     return best;
   }
-  schadenFaktor(g) { return this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1; }
+  schadenFaktor(g) { return g.schild > 0 ? 0 : this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1; }   // Schild: nichts (Vorhersage der Gäste)
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
@@ -394,6 +426,8 @@ export class Gegner {
     const drin = lebendH.find(h => ab(h) < this.platz.radius && Math.abs(h.fuss.y - m.y) < 3) || null;
     this.phaseT += dt;
     this.gruppenBild(dt, H);
+    this._helden = H;
+    this.magierBild(dt, H);
     // staerken: gebundene Glieder heilen (rechnet nur der Gastgeber, Gäste bekommen das Leben mit dem Stand)
     for (const G of this.gruppen) {
       if (!G.staerken?.heilen || G.zustand !== 'kampf') continue;
@@ -414,7 +448,7 @@ export class Gegner {
     const maxTok = this.welle >= 2 || this.gruppen.some(G => G.zustand === 'kampf') ? 2 : 1;
     for (const h of lebendH) {
       if (alle.filter(g => g.token && g.zielId === h.id).length >= maxTok) continue;
-      const kand = alle.filter(g => g.zielId === h.id && !g.token && !g.w.fern && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
+      const kand = alle.filter(g => g.zielId === h.id && !g.token && !g.w.fern && !g.w.magier && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
         .map(g => ({ g, d: Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
       if (kand.length) kand[0].g.token = true;
     }
@@ -456,6 +490,8 @@ export class Gegner {
     let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = w.dreh ?? 7;
     if (w.fern && FERN.has(g.zustand)) {
       ({ ziel, tempo, blick: blickZiel, dreh } = this.fernDenken(g, dt, H, d, zuHeld, heldTot || blind));
+    } else if (w.magier && MAGIER.has(g.zustand)) {
+      ({ ziel, tempo, blick: blickZiel, dreh } = this.magierDenken(g, dt, H, d, zuHeld, heldTot || blind));
     } else if (g.zustand === 'lauern') {
       // steht und schwankt; ab und zu ein paar schlurfende Schritte um den Platz; kommt ein Held näher, dreht er sich zu ihm
       g.t -= dt; dreh = g.liegt ? 0 : 1.2;
@@ -689,6 +725,189 @@ export class Gegner {
     }
   }
 
+  // ---------- Zirkelmagister ----------
+  // jagen: Abstand halten (abstand m vom Helden, höchstens leine m vom Platz); der Reihe nach: Stoß (Held zu nah), Rufen (verscharrte
+  // Leiber da), Bannkreis (Sicht, nicht schon einer offen). wirken/rufen spielen den Clip, nach los s wirkt es, danach kurz erholen.
+  magierDenken(g, dt, H, d, zuHeld, verloren) {
+    const M = g.w.magier, P = g.platz?.p || g.p;
+    let ziel = null, tempo = 0, blick = zuHeld, dreh = g.w.dreh ?? 3;
+    g.bannT -= dt; g.stossT -= dt; g.rufT -= dt;
+    g.zeigen = Math.max(g.zeigen, 1);
+    g.sichtT = (g.sichtT || 0) - dt;
+    if (g.sichtT <= 0) { g.sichtT = 0.25; g.sicht = !verloren && d < M.bann.weite && this.freiZu(g.p, H, 1.0); }
+    if (g.zustand === 'wirken' || g.zustand === 'rufen') {
+      g.t += dt; dreh = g.wirk === 'bann' ? 2 : 0.6;
+      const W = g.wirkDef;
+      if (!W.los && g.t >= W.nach) { W.los = true; W.fn?.(); }
+      if (g.t >= W.ende) { g.zustand = 'erholen'; g.t = 0.4; }
+    } else if (g.zustand === 'erholen') {
+      g.t -= dt; dreh = 2;
+      if (g.t <= 0) g.zustand = 'jagen';
+    } else {
+      const ruf = (g.gr?.glieder || []).filter(a => a.platz?.ruf && a.aktiv && !a.tot && a.zustand === 'lauern');
+      if (!verloren && d < M.stoss.nah && g.stossT <= 0) this.wirken(g, 'stoss');
+      else if (ruf.length && g.rufT <= 0 && g.gr.zustand === 'kampf') this.wirken(g, 'rufen', ruf);
+      else if (!verloren && g.sicht && g.bannT <= 0 && !g.bann) this.wirken(g, 'bann', H);
+      else {
+        const Z = verloren ? null : V(H.x, H.y, H.z);
+        let zx = P.x, zz = P.z;
+        if (Z) {
+          const ax = g.p.x - Z.x, az = g.p.z - Z.z, l = Math.hypot(ax, az) || 1;
+          zx = Z.x + ax / l * M.abstand; zz = Z.z + az / l * M.abstand;
+          const lx = zx - P.x, lz = zz - P.z, ll = Math.hypot(lx, lz);
+          if (ll > M.leine) { zx = P.x + lx / ll * M.leine; zz = P.z + lz / ll * M.leine; }
+        }
+        if (Math.hypot(zx - g.p.x, zz - g.p.z) > (Z ? 1.4 : 0.8)) { ziel = V(zx, g.p.y, zz); tempo = Z && d < 5 ? g.w.lauf : 1.5; }
+      }
+    }
+    return { ziel, tempo, blick, dreh };
+  }
+  wirken(g, art, x) {
+    const M = g.w.magier;
+    g.zustand = art === 'rufen' ? 'rufen' : 'wirken'; g.t = 0; g.wirk = art;
+    const clip = (n, o) => g.held.hat(n) ? g.held.spiele(n, o) || 1 : 1;
+    if (art === 'bann') {
+      // Kreis dort, wo der Held jetzt steht; bricht nach warn s auf (magierBild), auch wenn der Magier gestört wird
+      g.bann = { p: V(x.x, x.y, x.z), t: 0, dauer: M.bann.warn };
+      g.bannT = M.bann.pause[0] + Math.random() * (M.bann.pause[1] - M.bann.pause[0]);
+      const dauer = clip(M.bann.clip, { voll: true, ein: 0.12, aus: 0.3, tempo: 1.1 });
+      g.wirkDef = { nach: 99, ende: Math.min(1.3, Math.max(0.7, dauer * 0.8)) };
+      this.effekte.funken(g.kopf.clone(), '#c0202c', 10, 2.2, 0.5);
+      this.beiTon?.(g, 'glutring'); toene.spiele('glutring', { p: g.p, pegel: 0.6 });
+    } else if (art === 'stoss') {
+      g.stossT = M.stoss.pause;
+      clip(M.stoss.clip, { voll: true, ein: 0.08, aus: 0.3, tempo: 1.2 });
+      this.effekte.blitz(g.rumpf.clone(), '#ff3b2f', 1.5, M.stoss.warn);   // Vorwarnung: rotes Aufleuchten am Magier
+      this.effekte.funken(g.rumpf.clone(), '#ff6a4a', 8, 1.6, M.stoss.warn);
+      g.wirkDef = { nach: M.stoss.warn, ende: M.stoss.warn + 0.55, fn: () => this.stossWirken(g) };
+    } else {
+      g.rufT = M.ruf.pause;
+      clip(M.ruf.clip, { voll: true, ein: 0.12, aus: 0.3 });
+      this.effekte.blitz(g.kopf.clone().setY(g.p.y + 2.1), '#9e1c26', 1.8, 0.7);
+      g.wirkDef = { nach: 0.8, ende: 1.8, fn: () => this.rufWirken(g, x) };
+    }
+  }
+  stossWirken(g) {
+    const S = g.w.magier.stoss;
+    this.effekte.ring(g.p.clone().setY(g.p.y + 0.05), '#b01e2a', S.weite, 0.5);
+    this.effekte.ring(g.p.clone().setY(g.p.y + 0.95), '#ff6a4a', S.weite * 0.8, 0.35);
+    this.effekte.rauch(g.rumpf.clone(), { n: 6, farbe: '#3a0f12', groesse: 0.9, dauer: 0.9, tempo: 2.2 });
+    this.beiTon?.(g, 'erdstoss'); toene.spiele('erdstoss', { p: g.p, pegel: 0.8 });
+    for (const h of this._helden || []) {
+      if (h.tot) continue;
+      const dx = h.fuss.x - g.p.x, dz = h.fuss.z - g.p.z, d = Math.hypot(dx, dz) || 0.01;
+      if (d > S.weite || Math.abs(h.fuss.y - g.p.y) > 2) continue;
+      this.beiTreffer?.({ schaden: Math.round(S.schaden * (0.9 + Math.random() * 0.2)), richtung: V(dx / d, 0, dz / d), wucht: S.wucht, schwer: true, von: g, ziel: h.id ?? null });
+    }
+  }
+  rufWirken(g, liste) {
+    const R = g.w.magier.ruf;
+    const wahl = liste.filter(a => a.aktiv && !a.tot && a.zustand === 'lauern').sort((a, b) => a.p.distanceToSquared(g.p) - b.p.distanceToSquared(g.p)).slice(0, R.zahl);
+    wahl.forEach((a, k) => {
+      a.zustand = 'aufstehen'; a.t = 0.2 + k * 0.55; a.auf = false; a.pause = 1.4 + k * 0.6;
+      this.effekte.strahl(g.kopf.clone().setY(g.p.y + 1.9), a.p.clone().setY(a.p.y + 0.15), '#b01e2a', 0.12, 0.55, true);
+      this.effekte.ring(a.p.clone().setY(a.p.y + 0.05), '#9e1c26', 1.8, 0.8);
+    });
+    this.beiTon?.(g, 'blut_ring'); toene.spiele('blut_ring', { p: g.p, pegel: 0.7 });
+  }
+  schildTreffer(g, n, r) {
+    const S = g.w.magier.schild;
+    g.schild -= n; g.schildBlitz = 1; g.zeigen = Math.max(g.zeigen, 3.5);
+    this.effekte.funken(g.rumpf.clone().addScaledVector(r, -0.8), '#ff4a5a', 5, 2.2, 0.3);
+    if (g.schild > 0) return { xp: 0 };
+    // Schild bricht: Splitter, Ring, er steht betäubt (taumel s), nach wieder s baut er ihn neu auf
+    g.schild = 0; g.schildT = S.wieder;
+    this.effekte.splitter(g.rumpf.clone(), { n: 22, farbe: '#c0202c', tempo: 4.5, dauer: 0.9, groesse: 0.08 });
+    this.effekte.ring(g.p.clone().setY(g.p.y + 0.06), '#b01e2a', 2.6, 0.6);
+    this.effekte.blitz(g.rumpf.clone(), '#ff5a5a', 2.2, 0.2);
+    this.beiTon?.(g, 'block'); toene.spiele('block', { p: g.p, pegel: 1 });
+    if (g.zustand === 'wirken' || g.zustand === 'rufen') g.held.einmalStop();
+    g.zustand = 'betaeubt'; g.betaeubt = S.taumel; g.zuck = 0;
+    return { xp: 10 };
+  }
+  // Wer rechnet (allein oder Gastgeber): Schild neu aufbauen, offene Bannkreise aufbrechen lassen (Schaden an allen Helden im Kreis)
+  magierBild(dt, H) {
+    for (const g of this.liste) {
+      if (!g.aktiv || !g.w.magier) continue;
+      const M = g.w.magier;
+      if (!g.tot && g.schild <= 0 && (g.schildT -= dt) <= 0) {
+        g.schild = M.schild.leben;
+        this.effekte.ring(g.p.clone().setY(g.p.y + 0.06), '#9e1c26', 1.6, 0.5);
+        this.effekte.blitz(g.rumpf.clone(), '#c0202c', 1.6, 0.3);
+      }
+      const b = g.bann;
+      if (!b || (b.t += dt) < b.dauer) continue;
+      g.bann = null;
+      const B = M.bann, p = b.p;
+      this.effekte.ring(p.clone().setY(p.y + 0.05), '#ff3b2f', B.radius + 0.5, 0.45);
+      this.effekte.blitz(p.clone().setY(p.y + 0.7), '#ff4a3a', 2.6, 0.25);
+      this.effekte.funken(p.clone().setY(p.y + 0.3), '#ff6a4a', 18, 5, 0.6);
+      this.effekte.splitter(p.clone().setY(p.y + 0.1), { n: 14, farbe: '#3a2e24', tempo: 3.2, richtung: V(0, 1, 0), dauer: 0.8, groesse: 0.07 });
+      this.effekte.rauch(p.clone().setY(p.y + 0.5), { n: 7, farbe: '#3a0f12', groesse: 1.1, dauer: 1.2, tempo: 1.4 });
+      this.beiTon?.(g, 'blut_explosion'); toene.spiele('blut_explosion', { p, pegel: 0.9 });
+      for (const h of H) {
+        if (h.tot) continue;
+        const dx = h.fuss.x - p.x, dz = h.fuss.z - p.z, d = Math.hypot(dx, dz);
+        if (d > B.radius || Math.abs(h.fuss.y - p.y) > 1.6) continue;
+        const r = d > 0.05 ? V(dx / d, 0, dz / d) : V(h.fuss.x - g.p.x, 0, h.fuss.z - g.p.z).normalize();
+        this.beiTreffer?.({ schaden: Math.round(B.schaden * (0.9 + Math.random() * 0.2)), richtung: r, wucht: 0.9, schwer: true, von: g, ziel: h.id ?? null });
+      }
+    }
+  }
+  // Bei allen Spielern je Bild: Bannkreis am Boden (füllt sich bis zum Aufbrechen) und Schild-Hülle. Gäste nehmen beides aus dem Stand (mfx).
+  magierZeichnen(dt) {
+    for (const g of this.liste) {
+      if (!g.w.magier) continue;
+      const M = g.w.magier;
+      if (g.mfx && performance.now() - (g.mfxT || 0) < 600) {   // Gast: Stand vom Gastgeber
+        const m = g.mfx, b = m.b;
+        if (g.mfxNeu) {
+          g.mfxNeu = false;
+          if (m.s < g.schildAnteil - 0.01) g.schildBlitz = 1;
+          g.schild = m.s * M.schild.leben;
+          g.bann = b ? { p: V(b[0], b[1], b[2]), t: b[3], dauer: b[4] } : null;
+        } else if (g.bann) g.bann.t += dt;
+      }
+      g.schildAnteil = g.schild > 0 ? g.schild / M.schild.leben : 0;
+      // Bannkreis: Rand und Fläche, die von innen zuwächst; kurz vor dem Aufbrechen pulsiert er
+      if (!g.bannM) {
+        const mat = (o) => new T.MeshBasicMaterial({ color: '#c0202c', transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+        g.bannM = new T.Group();
+        const rand = new T.Mesh(new T.RingGeometry(M.bann.radius - 0.09, M.bann.radius, 64), mat(0.9));
+        const fl = new T.Mesh(new T.CircleGeometry(1, 48), mat(0.22));
+        const innen = new T.Mesh(new T.RingGeometry(M.bann.radius * 0.55, M.bann.radius * 0.58, 48), mat(0.5));
+        for (const o of [rand, fl, innen]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; g.bannM.add(o); }
+        g.bannM.userData = { rand, fl, innen };
+        g.bannM.visible = false; this.szene.add(g.bannM);
+      }
+      const b = g.aktiv ? g.bann : null;
+      g.bannM.visible = !!b;
+      if (b) {
+        const u = Math.min(1, b.t / b.dauer), { rand, fl, innen } = g.bannM.userData;
+        g.bannM.position.set(b.p.x, b.p.y + 0.07, b.p.z);
+        fl.scale.setScalar(Math.max(0.05, u * M.bann.radius));
+        const puls = u > 0.7 ? 0.5 + 0.5 * Math.sin(b.t * 38) : 1;
+        rand.material.opacity = (0.55 + 0.4 * u) * puls; fl.material.opacity = 0.12 + 0.2 * u; innen.material.opacity = 0.35 * (1 - u);
+        innen.rotation.z = b.t * 1.6;
+      }
+      // Schild: Hülle um den Magier, solange er hält; Treffer lassen sie aufleuchten
+      if (!g.schildM) {
+        g.schildM = new T.Mesh(new T.SphereGeometry(1, 28, 18), schildMaterial());
+        g.schildM.scale.set(0.78, 1.12, 0.78); g.schildM.renderOrder = 3; g.schildM.visible = false;
+        this.szene.add(g.schildM);
+      }
+      const an = g.aktiv && !g.tot && g.schild > 0 && g.held.huelle.visible;
+      g.schildM.visible = an;
+      if (an) {
+        g.schildBlitz = Math.max(0, (g.schildBlitz || 0) - dt * 3);
+        const k = g.w.groesse;
+        g.schildM.position.set(g.held.huelle.position.x, g.held.huelle.position.y + 1.0 * k, g.held.huelle.position.z);
+        g.schildM.scale.set(0.8 * k, 1.12 * k, 0.8 * k);
+        g.schildM.material.u.staerke.value = (0.35 + 0.25 * g.schildAnteil) * (1 + 0.08 * Math.sin(this.phaseT * 3.1)) + g.schildBlitz * 0.9;
+      }
+    }
+  }
+
   angreifen(g) {
     const def = g.w.angriffe[g.folge++ % g.w.angriffe.length];
     if (def.halt && def.apex != null) {
@@ -744,6 +963,7 @@ export class Gegner {
   // ---------- Je Bild: Figur zwischen den letzten zwei Schritten zeigen, Leisten nachführen ----------
   nachher(dt, breite, hoehe, alpha = 1) {
     this.faedenBild(dt);
+    this.magierZeichnen(dt);
     for (const g of this.liste) {
       if (!g.aktiv) continue;
       g.verkohlen?.schritt(dt);
@@ -787,6 +1007,11 @@ export class Gegner {
       g.anzeige = klemm(g.leben / g.w.leben, 0, 1);
       g.nach += (g.anzeige - g.nach) * Math.min(1, dt * (g.nach > g.anzeige ? 2.2 : 20));
       g.zeigen = Math.max(0, g.zeigen - dt);
+      if (g.w.magier && g.leisteS !== g.schild > 0) {   // Magier: Schild an der Leiste
+        g.leisteS = g.schild > 0;
+        g.leiste.querySelector('span').textContent = g.w.titel + (g.leisteS ? ' · Schild' : '');
+        g.leiste.querySelector('b').style.boxShadow = g.leisteS ? '0 0 0 1px rgba(0, 0, 0, .7), 0 0 7px 1px rgba(176, 30, 42, .95)' : '';
+      }
       if (g.gr?.staerken && g.leisteS !== !!g.bindung) {   // gestärkt: Name und karmesinroter Schein an der Leiste
         g.leisteS = !!g.bindung;
         g.leiste.querySelector('span').textContent = g.w.titel + (g.leisteS ? ' · gestärkt' : '');

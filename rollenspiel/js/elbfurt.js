@@ -1,6 +1,7 @@
 // Akt I · Die Elbfurt, Insel für Insel (?karte=elbfurt&insel=N, ohne insel: 1).
 //  Insel 1 „Lager und Waldweg“ (Belagerungslager, Hohlweg, Lichtung, bis ans Südufer der Furt).
 //  Insel 2 „Die Furt“ (über die Trittsteine ans Nordufer, Gruppe 2, bis vors Friedhofstor).
+//  Insel 3 „Der Friedhof“ (bis ans Haupttor des Klosters, Gruppe 4), Insel 4 „Kreuzgang und Archiv“ (Gruppe 5 mit dem Zirkelmagister).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
 // Übergänge: marker.ausgaenge [{ p, r, ziel, text }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
@@ -8,12 +9,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.89';
-import { Wald } from './wald.js?v=n0.89';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.89';
-import { Irrlicht } from './irrlicht.js?v=n0.89';
-import { clipDateienDazu } from './held.js?v=n0.89';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.89';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.90';
+import { Wald } from './wald.js?v=n0.90';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.90';
+import { Irrlicht } from './irrlicht.js?v=n0.90';
+import { clipDateienDazu } from './held.js?v=n0.90';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.90';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -748,13 +749,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const flammen = [], lichter = [];
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
-    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : 0.45;
+    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
-    const mitLicht = stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer');
+    // Kohlenbecken (Insel 4) nie: dort leuchtet ein gemeinsames Licht über dem Ritualkreis (marker.lichter)
+    const mitLicht = f.art !== 'kohlenbecken' && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
     const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
@@ -762,6 +764,12 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // Schatten vom Lagerfeuer kostet sechs Durchgänge (Würfel): nur auf „hoch“ (Messung 13.12.: ohne ihn ~20 % mehr Bilder auf „mittel“)
     L.castShadow = stufe === 'hoch' && f.art === 'lagerfeuer';
     if (L.castShadow) { L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.002; }
+    gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3 });
+  }
+  // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“
+  if (stufe !== 'leicht') for (const l of D.marker.lichter || []) {
+    const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
+    L.position.fromArray(l.p);
     gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3 });
   }
   for (const l of D.marker.laternen) {
