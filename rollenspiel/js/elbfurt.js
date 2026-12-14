@@ -6,17 +6,17 @@
 //  Insel 6 „Der Werkstatthof“ (der Glockenleib).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
-// Übergänge: marker.ausgaenge [{ p, r, ziel, text }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
+// Übergänge: marker.ausgaenge [{ p, r, ziel, text, wenn, ruf }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
 // ein Raum bleibt über ?raum erhalten); dort setzt marker.ankunft[N] Ort und Blick.
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.95';
-import { Wald } from './wald.js?v=n0.95';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.95';
-import { Irrlicht } from './irrlicht.js?v=n0.95';
-import { clipDateienDazu } from './held.js?v=n0.95';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.95';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.96';
+import { Wald } from './wald.js?v=n0.96';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.96';
+import { Irrlicht } from './irrlicht.js?v=n0.96';
+import { clipDateienDazu } from './held.js?v=n0.96';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.96';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -232,6 +232,7 @@ function netzeAus(knoten) {
 const _m = new T.Matrix4(), _m2 = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _p = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
 // Je Art zwei Detailstufen (Knoten <art> und <art>_LOD1); welche Instanz in welche Stufe kommt, entscheidet lagerLod() nach Abstand
 const LAGER = [];
+let BEUTE = null;
 function instanzen(netze, anzahl, gruppe, schatten) {
   return netze.map(n => {
     const im = new T.InstancedMesh(n.geo, n.mat, anzahl);
@@ -248,6 +249,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   const dateien = [].concat(D.bausatz || 'lager.glb');
   const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   const knoten = n => { for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; } return null; };
+  BEUTE?.modelle(knoten, schatten);
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
     const k0 = knoten(art), k1 = knoten(art + '_LOD1');
@@ -285,7 +287,10 @@ function lagerLod(kp, sofort = false) {
 // zyl { mitte, r, h } (steht immer senkrecht)
 const _e = new T.Euler(), _qk = new T.Quaternion();
 function teileKollision(welt) {
-  for (const t of D.teile) for (const f of D.formen[t.art] || []) {
+  for (const t of D.teile) teilKollision(welt, t);
+}
+function teilKollision(welt, t) {
+  for (const f of D.formen[t.art] || []) {
     const gr = t.gr;
     _q.setFromAxisAngle(Y, t.dreh);
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
@@ -650,7 +655,8 @@ function lichtungBauen(gruppe, L, stufe) {
 // Ausgang erst scharf, wenn der Held einmal außerhalb war (Ankunft liegt daneben). Gibt es die Zielinsel noch nicht, nur ein Hinweis.
 // Wechsel: Schleier, dann die Seite mit &insel=ziel&von=N&direkt neu laden (ein Raum bleibt über ?raum, beide laden ihn neu).
 function uebergaengeBauen(M) {
-  const liste = (M.ausgaenge || []).map(a => ({ ...a, scharf: false }));
+  // wenn schon gemerkt (Tab, über die Inselwechsel): gleich offen, ohne den Hinweis noch einmal
+  const liste = (M.ausgaenge || []).map(a => ({ ...a, scharf: false, offen: !!(a.wenn && gemerkt(a.wenn)) }));
   if (!liste.length) return null;
   let schleier = null, hinweis = null, hinweisT = 0, fort = false;
   const dom = () => {
@@ -668,6 +674,12 @@ function uebergaengeBauen(M) {
       if (!hp || fort) return;
       if (hinweisT > 0 && (hinweisT -= dt) <= 0) hinweis.style.opacity = 0;
       for (const a of liste) {
+        // wenn: erst offen, sobald M[wenn] gesetzt ist (Insel 7: torZu nach dem Einsturz, kampf/apsis.js); dann einmal ruf zeigen
+        if (a.wenn && !M[a.wenn] && !a.offen) continue;
+        if (a.wenn && !a.offen) {
+          a.offen = true; merken(a.wenn);
+          if (a.ruf) { dom(); hinweis.textContent = a.ruf; hinweis.style.opacity = 1; hinweisT = 4.5; }
+        }
         const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]);
         if (!a.scharf) { if (d > a.r + 1) a.scharf = true; continue; }
         if (d > a.r || Math.abs(hp.y - a.p[1]) > 5) continue;
@@ -698,6 +710,85 @@ function uebergaengeBauen(M) {
     },
   };
   return Object.assign(U, { liste, bild: B.bild });
+}
+
+// ---------- Fortschritt der Region (über die Inselwechsel, sessionStorage ashveil.elbfurt) ----------
+// Schlüssel: archiv (Bücher und Pläne aus dem Archiv gesichert, Insel 4), truhe_dach (Truhe im Dachstuhl offen, Insel 7),
+// torZu (Tor in der Apsis verschüttet, Insel 7). Gilt je Browser-Tab; die Archiv-Wahl im Lager (Ablauf 8) liest ihn später.
+const MERK = 'ashveil.elbfurt';
+const merkStand = () => { try { return JSON.parse(sessionStorage.getItem(MERK) || '{}') || {}; } catch (e) { return {}; } };
+export function gemerkt(k) { return !!merkStand()[k]; }
+export function merken(k) { try { const o = merkStand(); o[k] = 1; sessionStorage.setItem(MERK, JSON.stringify(o)); } catch (e) { /* ohne Speicher */ } }
+
+// ---------- Beute und Ankunfts-Meldung ----------
+// marker.beute [{ p, art, dreh, angel, text, unter, xp, merke, r, schein }] (Insel 7: Truhe im Dachstuhl, Insel 4: Bücher und Pläne).
+// Mit art: eigenes Modell aus dem Bausatz (nicht instanziert, damit der Deckel aufklappen kann: Teil <art>_deckel am Scharnier angel,
+// klappt um seine x-Achse), Kollision aus D.formen[art]; ohne art nur der Schein (schein: Höhe über p, Vorgabe 0,75). Über der
+// geschlossenen Beute glimmt ein kleiner goldener Schein. Wer bis r (1,5 m) herankommt, nimmt sie (jeder Mitspieler seine eigene);
+// mit merke einmal je Tab (bleibt über die Inselwechsel offen, gibt nichts mehr), sonst einmal je Besuch.
+// ankunft[VON].meldung { text, unter, ohne: { merke, unter } } zeigt nach dem Ankommen eine Meldung (Insel 1 nach der Apsis);
+// fehlt der Schlüssel ohne.merke, gilt ohne.unter. abholen() gibt beides an start.js (Erfahrung, Meldung).
+function beuteBauen(gruppe, welt, M) {
+  const liste = (M.beute || []).map(b => ({ ...b, offen: false, t: 0, k: null, deckel: null, q0: null }));
+  const an = VON && M.ankunft?.[VON]?.meldung;
+  if (!liste.length && !an) return null;
+  const neu = [], tex = leuchtTextur('rund'), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
+  let uhr = 0, angesagt = !an;
+  for (const b of liste) {
+    if (b.art) teilKollision(welt, { art: b.art, x: b.p[0], y: b.p[1], z: b.p[2], dreh: b.dreh || 0, gr: 1 });
+    b.schein = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), leuchtMat(tex, '#e8b860', 0.5));
+    b.schein.position.set(b.p[0], b.p[1] + (b.schein_hoch ?? 0.75), b.p[2]); b.schein.renderOrder = 5;
+    gruppe.add(b.schein);
+    if (b.merke && gemerkt(b.merke)) { b.offen = true; b.t = 99; b.schein.visible = false; }
+  }
+  const deckelStellen = (b) => {
+    // Deckel klappt in 0,7 s auf (leicht über das Ziel, dann zurück)
+    const u = Math.min(1, b.t / 0.7), w = 1 - Math.pow(1 - u, 3) + 0.06 * Math.sin(u * Math.PI);
+    if (b.deckel) b.deckel.quaternion.copy(b.q0).multiply(_qx.setFromAxisAngle(X, -1.45 * w));
+  };
+  return {
+    liste,
+    // Modelle, sobald der Bausatz geladen ist (teileBauen); fehlt der Knoten, bleibt eine schlichte Kiste
+    modelle(knoten, schatten) {
+      for (const b of liste) {
+        if (!b.art) continue;
+        const k0 = knoten(b.art);
+        const k = k0 ? k0.clone(true) : new T.Mesh(new T.BoxGeometry(1.1, 0.6, 0.7).translate(0, 0.3, 0), new T.MeshStandardMaterial({ color: '#5a4430', roughness: 0.9 }));
+        k.position.set(b.p[0], b.p[1], b.p[2]); k.rotation.set(0, b.dreh || 0, 0); k.scale.setScalar(1);
+        // Deckel als eigenes Teil (<art>_deckel, Ursprung am Scharnier, sitzt bei b.angel), sonst ein Kind „deckel…“ im Modell
+        const kd = knoten(b.art + '_deckel');
+        if (kd) { const d = kd.clone(true); d.position.fromArray(b.angel || [0, 0, 0]); d.rotation.set(0, 0, 0); k.add(d); b.deckel = d; }
+        k.traverse(o => { if (o.isMesh) { o.castShadow = schatten; o.receiveShadow = true; } if (!b.deckel && /^deckel/.test(o.name)) b.deckel = o; });
+        if (b.deckel) { b.q0 = b.deckel.quaternion.clone(); if (b.offen) deckelStellen(b); }
+        gruppe.add(k); b.k = k;
+      }
+    },
+    ausrichten(kp) { for (const b of liste) if (b.schein.visible) b.schein.lookAt(kp); },
+    bild(dt, hp) {
+      uhr += dt;
+      if (!angesagt && uhr > 1.5) {
+        angesagt = true;
+        const fehlt = an.ohne?.merke && !gemerkt(an.ohne.merke);
+        neu.push({ text: an.text, unter: fehlt ? an.ohne.unter : an.unter || '', xp: 0 });
+      }
+      for (const b of liste) {
+        if (b.offen) {
+          if (b.t > 2) continue;
+          b.t += dt;
+          deckelStellen(b);
+          b.schein.material.opacity = 0.5 * Math.max(0, 1 - b.t / 0.5);
+          b.schein.visible = b.schein.material.opacity > 0.01;
+          continue;
+        }
+        b.schein.material.opacity = 0.38 + 0.12 * Math.sin((b.t += dt) * 2.2);
+        if (!hp || Math.hypot(hp.x - b.p[0], hp.z - b.p[2]) > (b.r ?? 1.5) || Math.abs(hp.y - b.p[1]) > 1.6) continue;
+        b.offen = true; b.t = 0;
+        if (b.merke) merken(b.merke);
+        neu.push({ text: b.text || 'Beute', unter: b.unter, xp: b.xp || 0, p: b.p });
+      }
+    },
+    abholen() { return neu.length ? neu.splice(0) : null; },
+  };
 }
 
 // ---------- Aufbau ----------
@@ -798,6 +889,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     deko?.ausrichten(kp);
     if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
     for (const g of gluten) g.lookAt(kp);
+    BEUTE?.ausrichten(kp);
   };
   // Flussnebel: „hoch“ drei Lagen, „mittel“ zwei, „leicht“ keine (große durchsichtige Flächen kosten Füllrate)
   const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel, stufe === 'hoch' ? 3 : 2) : [];
@@ -812,6 +904,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // Irrlicht: Insel 1 vom Lagerfeuer den Waldweg entlang bis ans Südufer der Furt, Insel 2 über die Trittsteine bis vors Friedhofstor
   const uebergaenge = uebergaengeBauen(M);
   gruppe.userData.uebergaenge = uebergaenge;
+  const beute = BEUTE = beuteBauen(gruppe, welt, M);
+  gruppe.userData.beute = beute;
   const irrlicht = M.irrlicht?.length > 1 ? new Irrlicht(gruppe, M.irrlicht, { stufe }) : null;
   let heldRef = null;
   const figurenListe = [];
@@ -850,6 +944,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     }
     irrlicht?.bild(dt, hp || null);
     uebergaenge?.bild(dt, hp || null);
+    beute?.bild(dt, hp || null);
   };
 
   let zeit = 0;
@@ -893,7 +988,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
-    marker: M, bild, figuren, innen,
+    marker: M, bild, figuren, innen, beute,
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

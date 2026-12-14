@@ -11,8 +11,8 @@
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.95';
-import * as toene from './toene_datei.js?v=n0.95';
+import { R } from '../physik.js?v=n0.96';
+import * as toene from './toene_datei.js?v=n0.96';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -189,6 +189,7 @@ export class Apsis {
     this.schutt.visible = false; this.schuttC = this.colliderWeg(this.schuttC);
     for (const b of this.brocken) b.b.visible = false;
     this.helligkeit(1);
+    if (this.karte) this.karte.torZu = false;
     this.leiste?.classList.remove('an');
     this.anzeige = this.nach = 1;
     this.zieleNachfuehren();
@@ -235,19 +236,21 @@ export class Apsis {
     if (this.zustand === 'fertig' || this.zustand === 'einsturz') return;
     if (this.zustand === 'ruht') {
       const am = lebend.some(h => this.ausloeser.some(a => Math.hypot(h.fuss.x - a.p[0], h.fuss.z - a.p[2]) < a.r && Math.abs(h.fuss.y - a.p[1]) < 4)
-        || this.imFeld(h.fuss.x, h.fuss.z, 1.5));
+        || this.imFeld(h.fuss.x, h.fuss.z, 1.5) && h.fuss.y < this.tor.y + 4);   // oben auf Mauerkrone und Dachbalken (Kletterweg) noch nicht
       if (am) this.erwachen();
       return;
     }
     // alle gefallen: das Tor ruht wieder (die Pfeiler bleiben, wie sie sind), bis wieder jemand in den Chor kommt
     if (!lebend.length) { if ((this.totT += dt) > 2.5) { this.setze('ruht'); this.druck = []; this.druckT = W.druck.erst; } return; }
     this.totT = 0;
-    // Glutstöße (Platzhalter für den Dämon): je Held im Chor ein Kreis an seinem Platz, dann bricht dort Glut aus
+    // Glutstöße (Platzhalter für den Dämon): je Held im Chor ein Kreis an seinem Platz, dann bricht dort Glut aus. Wer oben steht
+    // (Kletterweg: Mauerkronen, Zerrbalken, Gerüst innen), wird dort gesucht, sonst schösse man von oben ungestört auf die Pfeiler
     if (this.M.druck !== false && (this.druckT -= dt) <= 0) {
       this.druckT = W.druck.pause * (this.stehend <= 1 ? 0.8 : 1);
       for (const h of lebend) {
-        if (!this.imFeld(h.fuss.x, h.fuss.z, -0.5) || this.druck.length >= this.druckKreise.length) continue;
-        this.druck.push({ id: ++this.druckId, p: V(h.fuss.x, this.tor.y + 0.03, h.fuss.z), t: 0, aus: false });
+        const oben = h.fuss.y > this.tor.y + 4;
+        if (!this.imFeld(h.fuss.x, h.fuss.z, oben ? -1.6 : -0.5) || this.druck.length >= this.druckKreise.length) continue;
+        this.druck.push({ id: ++this.druckId, p: V(h.fuss.x, (oben ? h.fuss.y : this.tor.y) + 0.03, h.fuss.z), t: 0, aus: false });
       }
     }
   }
@@ -465,7 +468,7 @@ export class Apsis {
       const s = klemm((t - A.warn - A.fall) / 0.4, 0, 1);
       this.schutt.position.y = this.tor.y - 2.4 * (1 - glatt(s));
       this.helligkeit(1 - klemm((t - A.warn - A.fall) / 4.5, 0, 1));
-      if (t > A.warn + A.fall + 4.5 && this.zustand !== 'fertig') { this.setze('fertig'); this.helligkeit(0); }
+      if (t > A.warn + A.fall + 4.5 && this.zustand !== 'fertig') { this.setze('fertig'); this.helligkeit(0); if (this.karte) this.karte.torZu = true; }   // elbfurt.js: Ausgang „Zurück ins Lager“
     }
   }
 
@@ -485,7 +488,7 @@ export class Apsis {
         if (!this.gast) for (const h of (this.H || [])) {
           if (h.tot) continue;
           const d = V(h.fuss.x - w.p.x, 0, h.fuss.z - w.p.z);
-          if (d.length() < D.r && h.fuss.y - w.p.y < 1.6) this.treffen(h, D.schaden, d.lengthSq() > 1e-4 ? d : this.richtung.clone(), D.wucht, false);
+          if (d.length() < D.r && h.fuss.y - w.p.y < 1.6 && h.fuss.y - w.p.y > -1.2) this.treffen(h, D.schaden, d.lengthSq() > 1e-4 ? d : this.richtung.clone(), D.wucht, false);
         }
       }
     }
