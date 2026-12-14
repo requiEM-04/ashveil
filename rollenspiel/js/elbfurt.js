@@ -11,12 +11,12 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.92';
-import { Wald } from './wald.js?v=n0.92';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.92';
-import { Irrlicht } from './irrlicht.js?v=n0.92';
-import { clipDateienDazu } from './held.js?v=n0.92';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.92';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.93';
+import { Wald } from './wald.js?v=n0.93';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.93';
+import { Irrlicht } from './irrlicht.js?v=n0.93';
+import { clipDateienDazu } from './held.js?v=n0.93';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.93';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -280,7 +280,8 @@ function lagerLod(kp, sofort = false) {
   }
 }
 
-// Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen),
+// Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen;
+// gier: zusätzlich um die Hochachse, Insel 7: Wandstücke der Apsis),
 // zyl { mitte, r, h } (steht immer senkrecht)
 const _e = new T.Euler(), _qk = new T.Quaternion();
 function teileKollision(welt) {
@@ -290,7 +291,7 @@ function teileKollision(welt) {
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
     if (f.art === 'zyl') festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr);
     else {
-      if (f.kipp || f.neig) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, 0, f.neig || 0)));
+      if (f.kipp || f.neig || f.gier) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, f.gier || 0, f.neig || 0)));
       festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q);
     }
   }
@@ -361,7 +362,9 @@ const leuchtMat = (tex, farbe, op) => new T.MeshBasicMaterial({ color: farbe, tr
 // Rote Säule über der Apsis (Höllentor): von überall sichtbar, darum ohne Nebel; Flächen drehen sich zur Kamera (um die Hochachse)
 function saeuleBauen(gruppe, S, mitLicht) {
   const tex = leuchtTextur('saeule');
-  const flaechen = [[10, '#e8505a', 0.95], [38, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
+  // breiten: Kern und Schein (Insel 7 steht direkt am Tor: schmal, sonst füllt die Säule das Bild)
+  const [kern, schein] = S.breiten || [10, 38];
+  const flaechen = [[kern, '#e8505a', 0.95], [schein, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
     const m = new T.Mesh(new T.PlaneGeometry(breit, S.hoehe), leuchtMat(tex, farbe, op));
     m.position.set(S.p[0], S.p[1] + S.hoehe / 2 - 2, S.p[2]); m.renderOrder = 5; m.frustumCulled = false;
     gruppe.add(m);
@@ -773,11 +776,12 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (L.castShadow) { L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.002; }
     gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3 });
   }
-  // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“
+  // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
+  // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
   if (stufe !== 'leicht') for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);
-    gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3 });
+    gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3, m: l });
   }
   for (const l of D.marker.laternen) {
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: 0, tempo: 1.2, saat: flammen.length * 0.7, radius: 0.03, hoehe: 0.09, schritte: 10 });
@@ -851,12 +855,13 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     figurenBild(dt);
     deko?.bild(dt);
     for (const K of flammen) K.U.zeit.value += dt;
-    for (const l of lichter) l.L.intensity = l.grund * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
+    for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
     for (const n of nebel) { n.tex.offset.x += n.vx * dt; n.tex.offset.y += n.vz * dt; }
     if (saeule) {
-      const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1);
-      saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls); });
-      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls);
+      // marker.saeule.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
+      const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1), an = D.marker.saeule.an ?? 1;
+      saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls) * an; f.visible = an > 0.005; });
+      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls) * an;
     }
     for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
   };
