@@ -4,8 +4,8 @@
 // ein Fünfter bekommt „Raum voll“. Jeder verbindet sich mit jedem (je Mitspieler eine Verbindung, zu viert also drei).
 // Über denselben Kanal laufen der Verbindungsaufbau und, falls nötig, der Umweg: brauchen ihn mehrere, geht eine Nachricht
 // an alle zugleich (mit den Verbindungsnummern je Empfänger), damit der Kanal nicht überläuft.
-import { kanalOeffnen } from './kanal.js?v=n0.87';
-import { Verbindung } from './verbindung.js?v=n0.87';
+import { kanalOeffnen } from './kanal.js?v=n0.88';
+import { Verbindung } from './verbindung.js?v=n0.88';
 
 export const PLAETZE = 4;
 
@@ -24,6 +24,8 @@ export function einladeLink(code) {
   return location.origin + location.pathname + '?raum=' + encodeURIComponent(code) + (P.get('netz') === 'lokal' ? '&netz=lokal' : '');
 }
 
+// Beitrittszeit je Tab (sessionStorage), übersteht Neuladen; netz.js löscht sie beim Verlassen des Raums (raumMerken(null))
+export const SEIT_MERK = 'ashveil.raumSeit';
 const nachSeit = (a, b) => (a.seit || 0) - (b.seit || 0) || (a.id < b.id ? -1 : 1);
 const STILLE = 6000;     // ms ohne Daten, bis ein aus der Anwesenheit Verschwundener wirklich weg ist
 
@@ -76,6 +78,12 @@ export class Raum {
     // (erst hier gelesen: der Warteraum lädt dieses Modul schon im Menü, bevor er ?gruppe setzt)
     const q = new URLSearchParams(location.search);
     this.seit = Date.now() - (q.get('gruppe') === 'ersteller' && q.get('raum') === code ? 60000 : 0);
+    // Neu geladen im selben Raum (Inselwechsel, F5): alte Reihenfolge behalten, der Ersteller bleibt Ersteller
+    try {
+      const alt = JSON.parse(sessionStorage.getItem(SEIT_MERK) || 'null');
+      if (alt?.code === code && alt.seit > 0) this.seit = Math.min(this.seit, alt.seit);
+      sessionStorage.setItem(SEIT_MERK, JSON.stringify({ code, seit: this.seit }));
+    } catch (e) { /* ohne Speicher: neue Reihenfolge */ }
     this.platz = -1;
     k.beiPraesenz(l => this.anwesend(l));
     await k.praesenz({ ...this.konto.profil(), seit: this.seit });

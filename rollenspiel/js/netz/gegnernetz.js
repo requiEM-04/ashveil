@@ -9,13 +9,13 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.87';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.87';
+import * as toene from '../kampf/toene_datei.js?v=n0.88';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.88';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen'];
+const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden'];   // zielen, laden: Fernkämpfer (Adept)
 const STUMM = { rauch() {}, ring() {}, blitz() {}, funken() {} };
 const VERSATZ = 110;
 // Treffer-Arten, die ein Gast an den Gastgeber weitergibt (gleiche Namen wie in gegner.js und ziele.js)
@@ -36,6 +36,7 @@ export class GegnerNetz {
     Object.assign(this, { gegner, raum, mitspieler, ich });
     this.rolle = 'allein';    // allein | wirt (Gastgeber) | gast
     this.ev = [];             // Ereignisse für die Gäste bis zum nächsten Senden
+    this.ort = '';            // Karte und Insel (start.js): Nachrichten von einem anderen Ort gelten nicht (andere Gegner-Liste)
     this.aktionen = [];       // Treffer eines Gastes bis zum nächsten Senden
     this.merk = gegner.liste.map(() => ({}));    // Clip-Abtastung je Gegner
     this.puffer = gegner.liste.map(() => []);    // Lage-Stände je Gegner (Gast)
@@ -150,6 +151,7 @@ export class GegnerNetz {
   // Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]
   standNehmen(m, von) {
     if (von !== this.raum.ersterId || this.rolle !== 'gast') return;
+    if (m.o != null && m.o !== this.ort) return;
     const G = this.gegner, jetzt = performance.now(), da = new Set();
     G.phase = m.ph; G.welle = m.w;
     for (const e of m.l) {
@@ -245,6 +247,7 @@ export class GegnerNetz {
   neu() { for (const m of this.merk) for (const k in m) delete m[k]; }
 
   daten(m, von) {
+    if (m.o != null && m.o !== this.ort) return;   // Mitspieler auf einer anderen Karte oder Insel (Wechsel läuft)
     if (m.a === 'gz') this.standNehmen(m, von);   // (der Stand reist sonst im Stand des Gastgebers mit: netz.js)
     else if (m.a === 'ge') this.ereignisse(m.l, von);
     else if (m.a === 'ga') this.aktionNehmen(m.l, von);
@@ -263,7 +266,7 @@ export class GegnerNetz {
           if (w !== alt) { this.aktionen.push({ i, m: 'feld', k, v: w }); g.feldAlt[k] = k === 'blind' ? 0 : w; if (k === 'blind') g.blind = 0; }
         }
       }
-      if (this.aktionen.length) { r.senden({ a: 'ga', l: this.aktionen }, true, r.ersterId); this.aktionen = []; }
+      if (this.aktionen.length) { r.senden({ a: 'ga', l: this.aktionen, o: this.ort }, true, r.ersterId); this.aktionen = []; }
       return;
     }
     this.aktionen = [];
@@ -273,7 +276,7 @@ export class GegnerNetz {
       const c = einmalAbtasten(g.held, this.merk[i]);
       if (c.length) this.ev.push({ a: 'c', i, l: c });
     }
-    if (this.ev.length) { r.senden({ a: 'ge', l: this.ev }, true); this.ev = []; }
+    if (this.ev.length) { r.senden({ a: 'ge', l: this.ev, o: this.ort }, true); this.ev = []; }
   }
   // Lage aller Gegner für den Takt (nur Gastgeber): reist im eigenen Stand mit (eine Lage-Nachricht je Takt, auch über den Umweg)
   standTeil() {
@@ -286,6 +289,6 @@ export class GegnerNetz {
       if (g.tot && g.todR) e.push(...g.todR);
       l.push(e);
     }
-    return { ph: G.phase, w: G.welle, l };
+    return { ph: G.phase, w: G.welle, l, o: this.ort };
   }
 }

@@ -2,16 +2,20 @@
 // Dazu feste Gruppen der Karte (gruppen: [{ art, plaetze: [{ p: [x, y, z], blick }], radius, wiederkehr }]): sie lauern an ihren
 // Plätzen, bis ein Held näher als radius kommt oder einer getroffen wird, dann greifen alle an. Besiegt bleiben sie liegen;
 // mit wiederkehr (s) stehen sie wieder, wenn so lange kein Held in der Nähe war. Erste Art dafür: der bewegte Leib (Akt I).
+// Ein Platz kann eine eigene Art tragen (plaetze: [{ art: 'adept', p, blick, deckung: [[x, y, z], …] }]), liegende Leiber auch
+// im Wasser (wasser: true, stehen mit Gischt auf). ausloeser { p, r } weckt die Gruppe zusätzlich, wenn ein Held dort ist.
+// Fernkämpfer (Art mit fern, erster: der Adept mit Pistole) laufen zwischen ihren Deckungen, zielen sichtbar (in den letzten
+// Zehntelsekunden steht der Lauf fest, ein rotes Aufblitzen warnt: seitlich ausweichen) und laden lange nach.
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.87';
-import * as klang from '../../../js/klang.js?v=n0.87';
-import * as toene from './toene_datei.js?v=n0.87';
-import { AKTIV } from './elemente.js?v=n0.87';
-import { Verkohlen } from './verkohlen.js?v=n0.87';
-import { Held } from '../held.js?v=n0.87';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.88';
+import * as klang from '../../../js/klang.js?v=n0.88';
+import * as toene from './toene_datei.js?v=n0.88';
+import { AKTIV } from './elemente.js?v=n0.88';
+import { Verkohlen } from './verkohlen.js?v=n0.88';
+import { Held } from '../held.js?v=n0.88';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -27,6 +31,8 @@ const FARBEN = {
   hauptmann: { stoff: '#161719', leder: '#1c1410', akzent: '#9e1c26', metall: '#8a7a55', holz: '#3a2b1f', fell: '#2e2a26', seil: '#4c4434' },
   // Bewegter Leib: fahle, graugrüne Haut, Kleidung verdreckt und verblichen, Augen glimmen karmesin (niederer Dämon darin)
   leib: { leinen: '#6a604f', stoff: '#33302a', leder: '#221c16', akzent: '#3b3128', metall: '#3a3935', holz: '#2e241b', fell: '#2c2822', seil: '#3a3328', haut: '#6f7a6a' },
+  // Adept (Akt-1-Entwurf: Diener der Dämonen unter den Menschen): schwarzer Mantel mit Kapuze, dunkles Leder, Messingknöpfe
+  adept: { stoff_wams: '#121314', stoff_hose: '#121212', strumpf: '#151516', leinen: '#2a2623', stoff: '#121314', leder: '#17110d', akzent: '#7e1820', metall: '#4a463e', holz: '#2a2119', fell: '#1d1a17', seil: '#2e2922' },
 };
 // Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
 // Vorbereitung bis zum Kontakt (Review 4): kurzer Hieb 0,4–0,5 s, schwerer 0,7–0,9 s. Der schwere Hieb hält dafür am höchsten
@@ -45,7 +51,16 @@ const ARTEN = {
     // leib_clips.glb (13.12.): Angriff 54 Bilder, Kontakt Bild 24, endet in Leib_Stand; Gang für 1,3 m/s mit schleifendem rechten Fuß
     angriffe: [{ clip: 'Leib_Angriff', von: 0, bis: 1.8, tempo: 1, kontakt: 0.8, schwer: true }],
     ersatz: { gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Walk_1' }, angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.55, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.25 }] } },
+  // Adept mit Radschlosspistole: hält Abstand, schießt aus der Deckung. fern: weite (m), zielen (s bis zum Schuss), sperre (s vor dem
+  // Schuss steht der Lauf fest), laden (s), nah (m: darunter weicht er zur fernsten Deckung aus), treffer (m: so nah muss die Brust des
+  // Helden am Schuss liegen), wechsel (Schüsse je Deckung). Clips wie beim Helden (pistole_clips_v3.glb), Modell pistole_v3.glb.
+  adept: { titel: 'Adept', leben: 55, lauf: 3.6, schaden: 14, groesse: 1.0, wucht: 0.55, xp: 45, standhaft: false, reichweite: 1.6,
+    waffe: 'pistole', dreh: 4.5, ton: 'schuss_pistole', modell: 'adept.glb',   // langer Mantel, Kapuze hochgeschlagen (adept_bau.py)
+    fern: { weite: 30, zielen: 1.05, sperre: 0.3, laden: 2.6, nah: 5.5, treffer: 0.55, wechsel: 2 },
+    gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [] },
 };
+// Zustände der Fernkämpfer (übrige wie bei allen)
+const FERN = new Set(['jagen', 'zielen', 'laden', 'erholen']);
 // Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
 // Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
 const UMRISS_BREITE = 0.0026;    // Weltmaß je Meter Abstand zur Kamera
@@ -98,7 +113,11 @@ export class Gegner {
     try { schwert = (await loader.loadAsync(MODELLE + 'schwert.glb')).scene; } catch (e) { console.warn('Gegner-Schwert fehlt', e); }
     // eigene Körper je Art (gleiches Skelett wie der Held, Clips geteilt); fehlt die Datei, nimmt die Art den Helden als Vorbild
     this.vorlagen = {};
-    for (const art of new Set(this.gruppen.map(G => G.art))) {
+    const arten = new Set(this.gruppen.flatMap(G => [G.art, ...G.plaetze.map(pl => pl.art || G.art)]));
+    if ([...arten].some(a => ARTEN[a]?.waffe === 'pistole')) {
+      try { this.pistole = (await loader.loadAsync(MODELLE + 'pistole_v3.glb')).scene; } catch (e) { console.warn('Gegner-Pistole fehlt', e); }
+    }
+    for (const art of arten) {
       const datei = ARTEN[art]?.modell; if (!datei) continue;
       try { const gl = await loader.loadAsync(GEGNER_MODELLE + datei); this.vorlagen[art] = new Held().aufbauen(gl.scene, this.vorlage.clips, this.vorlage.skala); }
       catch (e) { console.warn('Gegner-Körper fehlt:', datei, e); }
@@ -106,8 +125,8 @@ export class Gegner {
     for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann', 'krieger', 'krieger', 'krieger']) this.liste.push(this.bauen(art, schwert));
     for (const G of this.gruppen) {
       for (const pl of G.plaetze) {
-        const g = this.bauen(G.art, schwert);
-        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt };
+        const g = this.bauen(pl.art || G.art, schwert);
+        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, deckung: (pl.deckung || []).map(q => V(...q)) };
         G.glieder.push(g); this.liste.push(g);
         // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
         // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
@@ -128,9 +147,11 @@ export class Gegner {
     // fehlen die eigenen Clips der Art (z. B. leib_clips.glb noch nicht geladen), nimmt sie die Ersatz-Clips
     if (w.ersatz && !held.hat(w.angriffe[0].clip)) w = { ...w, ...w.ersatz };
     held.gangSetzen(w.gang || { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' });
-    if (w.waffe !== false) held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
+    const mitSchwert = w.waffe === undefined;
+    if (mitSchwert) held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
     held.huelle.scale.setScalar(w.groesse);
-    if (schwert && w.waffe !== false) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
+    if (schwert && mitSchwert) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
+    if (w.waffe === 'pistole' && this.pistole) { held.waffeAn('pistole', this.pistole.clone(true), 'Griff_Pistole'); held.waffeZeigen(['pistole']); }
     // glimmende Augen (Leib): eigenes Leuchten, nicht im Treffer-Aufleuchten (das setzt emissive je Bild)
     const augen = [];
     if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^(auge|pupille)/i.test(m.name || '') && m.emissive) { m.color.set('#140406'); m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });
@@ -207,6 +228,7 @@ export class Gegner {
       g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
       g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
       g.wach = g.liegt ? 0 : 0.3;
+      g.pose = null; g.deckungI = 0; g.schuesse = 0; g.sperre = null;
     }
   }
   // Gruppe greift an (Held zu nah oder ein Glied getroffen): nacheinander, nicht alle im selben Augenblick
@@ -227,7 +249,8 @@ export class Gegner {
       const nah = r => H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < r && Math.abs(h.fuss.y - g.p.y) < 4));
       const mitte = G.glieder[0]?.platz.p;
       const fern = (r) => !mitte || H.every(h => h.tot || Math.hypot(h.fuss.x - mitte.x, h.fuss.z - mitte.z) > r);
-      if (G.zustand === 'lauern') { if (nah(G.radius)) this.gruppeWecken(G); }
+      const am = G.ausloeser && H.some(h => !h.tot && Math.hypot(h.fuss.x - G.ausloeser.p[0], h.fuss.z - G.ausloeser.p[2]) < G.ausloeser.r && Math.abs(h.fuss.y - G.ausloeser.p[1]) < 6);
+      if (G.zustand === 'lauern') { if (am || nah(G.radius)) this.gruppeWecken(G); }
       else if (G.zustand === 'kampf') {
         if (!lebendG.length) { G.zustand = 'besiegt'; G.t = 0; }
         else if (fern(G.radius + 35)) { if ((G.fernT = (G.fernT || 0) + dt) > 4) { G.fernT = 0; this.lauern(G); } }   // alle weg: zurück an die Plätze
@@ -370,7 +393,7 @@ export class Gegner {
     const maxTok = this.welle >= 2 || this.gruppen.some(G => G.zustand === 'kampf') ? 2 : 1;
     for (const h of lebendH) {
       if (alle.filter(g => g.token && g.zielId === h.id).length >= maxTok) continue;
-      const kand = alle.filter(g => g.zielId === h.id && !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
+      const kand = alle.filter(g => g.zielId === h.id && !g.token && !g.w.fern && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
         .map(g => ({ g, d: Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
       if (kand.length) kand[0].g.token = true;
     }
@@ -410,7 +433,9 @@ export class Gegner {
     const zuHeld = Math.atan2(dx, dz);
     const w = g.w;
     let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = w.dreh ?? 7;
-    if (g.zustand === 'lauern') {
+    if (w.fern && FERN.has(g.zustand)) {
+      ({ ziel, tempo, blick: blickZiel, dreh } = this.fernDenken(g, dt, H, d, zuHeld, heldTot || blind));
+    } else if (g.zustand === 'lauern') {
       // steht und schwankt; ab und zu ein paar schlurfende Schritte um den Platz; kommt ein Held näher, dreht er sich zu ihm
       g.t -= dt; dreh = g.liegt ? 0 : 1.2;
       if (g.liegt) g.t = 99;
@@ -424,7 +449,16 @@ export class Gegner {
     } else if (g.zustand === 'aufstehen') {
       // steht nacheinander auf (Leib_Aufstehen), erst danach jagt er
       g.t -= dt; dreh = 0;
-      if (!g.auf && g.t <= 0) { g.auf = true; g.held.halte(null); g.t = Math.max(0.5, (g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 }) || 2) - 0.25); }
+      if (!g.auf && g.t <= 0) {
+        g.auf = true; g.held.halte(null); g.t = Math.max(0.5, (g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 }) || 2) - 0.25);
+        if (g.platz?.wasser) {   // bricht aus dem Kolk: Gischt und Wellenring auf der Wasserfläche
+          const ob = V(g.p.x - Math.sin(g.blick) * 0.9, g.p.y + 0.9, g.p.z - Math.cos(g.blick) * 0.9);
+          this.effekte.splitter(ob, { n: 18, farbe: '#8fa3a0', tempo: 3.2, richtung: V(0, 1, 0), dauer: 0.9, groesse: 0.06 });
+          this.effekte.rauch(ob, { n: 6, farbe: '#9aa9a6', groesse: 0.8, dauer: 1.1, tempo: 1.2 });
+          this.effekte.ring(ob.clone().setY(g.p.y + 0.85), '#5f7473', 2.2, 0.8);
+          toene.spiele('wusch', { p: ob, tief: 1, pegel: 0.6 });
+        }
+      }
       else if (g.auf && g.t <= 0) { g.zustand = 'jagen'; g.liegt = false; }
     } else if (g.zustand === 'betaeubt') {
       // zuckt in kurzen Stößen (Treffer_Leicht, schnell), Blick steht
@@ -516,6 +550,116 @@ export class Gegner {
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0), zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0); g.zug = null;
     g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+  }
+
+  // ---------- Fernkämpfer (Adept) ----------
+  // jagen: zur gewählten Deckung, dort mit Sicht auf den Helden zielen; zielen: Lauf folgt dem Helden, in den letzten sperre s steht er
+  // fest (rotes Aufblitzen an der Mündung); dann Schuss und laden. Nach wechsel Schüssen, ohne Sicht oder wenn der Held zu nah kommt:
+  // andere Deckung (die nächste mit Sicht in guter Entfernung, bei Nähe die fernste). Ohne Deckungen bleibt er am Platz.
+  fernDenken(g, dt, H, d, zuHeld, verloren) {
+    const F = g.w.fern, D = g.platz?.deckung?.length ? g.platz.deckung : [g.platz?.p || g.p];
+    let ziel = null, tempo = 0, blick = zuHeld, dreh = g.w.dreh ?? 4.5;
+    // Sicht auf die Brust des Helden (alle 0,2 s neu)
+    g.sichtT = (g.sichtT || 0) - dt;
+    if (g.sichtT <= 0) { g.sichtT = 0.2; g.sicht = !verloren && d < F.weite && this.freiZu(g.p, H, 1.45); }
+    const pose = (name, o) => { if (g.pose !== name) { g.pose = name; g.held.spiele(name, o); } };
+    if (g.zustand === 'zielen') {
+      g.t += dt;
+      const fest = g.t >= F.zielen - F.sperre;
+      dreh = fest ? 0 : 6;
+      if (fest && !g.sperre) {
+        g.sperre = V(H.x, H.y, H.z);
+        const m = this.muendung(g);
+        this.effekte.blitz(m, '#ff3b2f', 1.0, 0.34); this.effekte.funken(m, '#ff6a4a', 6, 1.6, 0.3);   // auch auf 25 m gut zu sehen
+      }
+      if (!fest && (!g.sicht || d < 2.2)) { g.zustand = 'jagen'; g.t = 0; g.pose = null; g.wahlT = 0; }   // Ziel verloren: neu entscheiden
+      else if (g.t >= F.zielen) {
+        this.fernSchuss(g, H);
+        g.zustand = 'laden'; g.t = 0; g.geladen = false; g.schuesse = (g.schuesse || 0) + 1;
+        g.pose = 'Pistole_Schuss'; g.held.spiele('Pistole_Schuss', { voll: false, ein: 0.03, aus: 0.12 });
+      }
+    } else if (g.zustand === 'laden') {
+      g.t += dt; dreh = 2.5;
+      const schussD = Math.min(0.5, g.held.dauer('Pistole_Schuss') || 0.5);
+      if (!g.geladen && g.t >= schussD) { g.geladen = true; const n = g.held.dauer('Pistole_Nachladen') || 2; g.pose = 'Pistole_Nachladen'; g.held.spiele('Pistole_Nachladen', { voll: false, tempo: n / Math.max(0.6, F.laden - schussD), ein: 0.12, aus: 0.2 }); }
+      // zu nah: beim Laden zurückweichen (gehend, die Hände sind beschäftigt)
+      if (d < F.nah && D.length > 1) { const z = this.fernsteDeckung(D, H); ziel = z; tempo = 1.8; blick = zuHeld; }
+      if (g.t >= F.laden) { g.zustand = 'jagen'; g.t = 0; g.pose = null; g.sperre = null; if (g.schuesse >= F.wechsel) { g.schuesse = 0; g.wahlT = 0; g.wechseln = true; } }
+    } else if (g.zustand === 'erholen') {
+      g.t -= dt; if (g.t <= 0) { g.zustand = 'jagen'; g.t = 0; }
+    } else {
+      // jagen: Deckung wählen (alle 3 s neu prüfen, sofort bei Nähe oder nach dem Wechsel), hinlaufen, mit Sicht zielen
+      pose('Pistole_Bereit', { schleife: true, voll: false, ein: 0.2 });
+      g.wahlT = (g.wahlT ?? 0) - dt;
+      const nahDran = !verloren && d < F.nah;
+      if (g.wahlT <= 0 || nahDran && g.deckungI !== D.indexOf(this.fernsteDeckung(D, H))) {
+        g.wahlT = 3;
+        if (nahDran) g.deckungI = D.indexOf(this.fernsteDeckung(D, H));
+        else {
+          // beste Deckung: Sicht auf den Helden, Abstand nahe 18 m (nicht unter nah + 2, nicht über weite − 2), kurzer Weg;
+          // an der eigenen bleibt er, bis er wechsel Schüsse abgegeben hat, dann will er weg
+          let best = g.deckungI || 0, bw = Infinity;
+          D.forEach((q, i) => {
+            const ab = Math.hypot(q.x - H.x, q.z - H.z), weg = Math.hypot(q.x - g.p.x, q.z - g.p.z);
+            const w = Math.abs(ab - 18) * 0.5 + weg * 0.3 + (ab < F.nah + 2 ? 30 : 0) + (ab > F.weite - 2 ? 20 : 0)
+              + (i === g.deckungI ? (g.wechseln ? 10 : -4) : 0) + (verloren || this.freiZu(q, H, 1.45) ? 0 : 12);
+            if (w < bw) { bw = w; best = i; }
+          });
+          g.deckungI = best; g.wechseln = false;
+        }
+      }
+      const q = D[g.deckungI] || D[0], ab = Math.hypot(q.x - g.p.x, q.z - g.p.z);
+      if (ab > 0.6) { ziel = q; tempo = nahDran || ab > 4 ? g.w.lauf : 2.0; blick = ab > 3 ? Math.atan2(q.x - g.p.x, q.z - g.p.z) : zuHeld; }
+      else if (g.sicht && g.pause <= 0) {
+        g.zustand = 'zielen'; g.t = d < 6 ? F.zielen * 0.35 : 0; g.sperre = null;   // ganz nah schneller im Anschlag
+        g.pose = 'Pistole_Zielen'; g.held.spiele('Pistole_Zielen', { schleife: true, voll: false, ein: 0.17 });
+      } else if (!g.sicht) {
+        // an der Deckung ohne Sicht: kurz warten, dann die nächste versuchen
+        g.ohneSicht = (g.ohneSicht || 0) + dt;
+        if (g.ohneSicht > 1.6 && D.length > 1) { g.ohneSicht = 0; g.deckungI = (g.deckungI + 1) % D.length; g.wahlT = 3; }
+      }
+      if (g.sicht) g.ohneSicht = 0;
+    }
+    return { ziel, tempo, blick, dreh };
+  }
+  // freie Linie von Augenhöhe am Platz a zur Brust des Helden (Gegner zählen nicht, die Kapsel des Helden am Ende schon)
+  freiZu(a, H, brust = 1.3) {
+    const o = V(a.x, a.y + 1.5, a.z), z = V(H.x, H.y + brust, H.z), r = z.clone().sub(o), l = r.length();
+    if (l < 0.5) return true;
+    r.divideScalar(l);
+    return freieStrecke(this.welt, o, r, l, null) >= l - 0.7;
+  }
+  fernsteDeckung(D, H) { let best = D[0], bw = -1; for (const q of D) { const ab = Math.hypot(q.x - H.x, q.z - H.z); if (ab > bw) { bw = ab; best = q; } } return best; }
+  muendung(g) {
+    const mu = g.held.waffen.pistole?.obj.getObjectByName('muendung');
+    if (mu) { mu.updateWorldMatrix(true, false); return mu.getWorldPosition(V()); }
+    return V(g.p.x + Math.sin(g.blick) * 0.5, g.p.y + 1.45, g.p.z + Math.cos(g.blick) * 0.5);
+  }
+  // Schuss auf den festgehaltenen Punkt (Brust, leicht gestreut). Trifft, wenn die Brust des Helden jetzt nah genug an der Linie liegt
+  // und nichts davor ist. Mündungsfeuer, Rauch, Spur und Knall wie beim Helden, Einschlag sonst am Hindernis.
+  fernSchuss(g, H) {
+    const F = g.w.fern, m = this.muendung(g), S = g.sperre || V(H.x, H.y, H.z);
+    const zielP = V(S.x + (Math.random() - 0.5) * 0.25, S.y + 1.25 + (Math.random() - 0.5) * 0.3, S.z + (Math.random() - 0.5) * 0.25);
+    const r = zielP.clone().sub(m), l = r.length(); r.normalize();
+    const frei = freieStrecke(this.welt, m, r, l + 6, null);
+    const brust = V(H.x, H.y + 1.2, H.z), t = klemm(brust.clone().sub(m).dot(r), 0, frei + 0.3);
+    const abLinie = brust.distanceTo(m.clone().addScaledVector(r, t));
+    const trifft = abLinie < F.treffer && brust.distanceTo(m) <= frei + 0.8;
+    const end = trifft ? m.clone().addScaledVector(r, t) : m.clone().addScaledVector(r, frei);
+    this.effekte.blitz(m.clone().addScaledVector(r, 0.12), '#ffd08a', 0.9, 0.08);
+    this.effekte.blitz(m.clone().addScaledVector(r, 0.35), '#ff9a4a', 0.6, 0.06);
+    this.effekte.funken(m, '#ffc06a', 6, 6, 0.25);
+    this.effekte.rauch(m.clone().addScaledVector(r, 0.3), { n: 7, farbe: '#b3ada3', groesse: 0.45, dauer: 1.8, richtung: r, tempo: 0.8 });
+    this.effekte.strahl(m.clone().addScaledVector(r, 0.4), end, '#ffe2b0', 0.035, 0.07, false);
+    this.beiTon?.(g, 'schuss_pistole');
+    if (!toene.spiele('schuss_pistole', { p: m })) klang.daneben();
+    if (trifft) {
+      this.beiTreffer?.({ schaden: Math.round(g.w.schaden * (0.9 + Math.random() * 0.2) * (1 - (g.schwaechung || 0))), richtung: r.clone().setY(0).normalize(),
+        wucht: g.w.wucht, schwer: false, von: g, ziel: g.zielId ?? null });
+    } else if (frei < l + 6 - 0.01) {
+      this.effekte.funken(end, '#d8c8a8', 8, 3, 0.35);
+      this.effekte.rauch(end, { n: 4, farbe: '#b8b2a6', groesse: 0.35, dauer: 0.9 });
+    }
   }
 
   angreifen(g) {
