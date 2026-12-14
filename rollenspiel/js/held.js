@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.96';
-import { FussIK } from './fuss_ik.js?v=n0.96';
+import { W } from './werte.js?v=n0.97';
+import { FussIK } from './fuss_ik.js?v=n0.97';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -49,15 +49,19 @@ const ZEITEN = { Jump_Start_Stand: { von: 4, ende: 26 }, Jump_Start_Stand_2: { v
 const _q = new T.Quaternion(), _v = new T.Vector3();
 
 export class Held {
-  async laden(loader, art = 'mann') {
+  // Für Figuren der Karte (Margarete): eigener Satz kleidung, Farben rollen, groesse (Anteil der Heldengröße); clips = Clips des
+  // Helden teilen (gleiches Skelett, gleiche Knochennamen), dann lädt nur Körper und Kleidung
+  async laden(loader, art = 'mann', { kleidung = KLEIDUNG, rollen = ROLLEN, clips: geteilt = null, groesse = 1 } = {}) {
     const k = art === 'frau' ? 'f' : 'm';
     const [koerper, ...teile] = await Promise.all([
       loader.loadAsync(MODELLE + 'schmal/koerper/' + art + '.glb'),
-      ...KLEIDUNG.map(t => loader.loadAsync(MODELLE + 'schmal/kleidung/' + art + '/' + t + '_' + k + '.glb').catch(() => null)),
+      ...kleidung.map(t => loader.loadAsync(MODELLE + 'schmal/kleidung/' + art + '/' + t + '_' + k + '.glb').catch(() => null)),
     ]);
-    const extra = await Promise.all(CLIP_DATEIEN.map(p => loader.loadAsync(MODELLE + p).catch(() => null)));
+    const extra = geteilt ? [] : await Promise.all(CLIP_DATEIEN.map(p => loader.loadAsync(MODELLE + p).catch(() => null)));
     const innen = koerper.scene;
     const clips = new Map(koerper.animations.map(c => [c.name, c]));
+    if (geteilt) for (const [n, c] of geteilt) clips.set(n, c);
+    this.groesse = groesse;
     extra.forEach((g, i) => { if (g) for (const c of g.animations) if (!NUR[CLIP_DATEIEN[i]] || NUR[CLIP_DATEIEN[i]].test(c.name)) clips.set(c.name, c); });
     // Die Varianten-Pakete liefern den Stamm noch einmal als _1, mit Fußkontakt nachbearbeitet (Füße fest, Knöchel geschlossen,
     // extras.fuss und extras.tempo). Dieser gilt dann statt des älteren gleichnamigen Stamm-Clips.
@@ -95,8 +99,8 @@ export class Held {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
           // Umfärben nach Rolle setzt nur die Farbe; Farb- und Normalkarten bleiben, Kacheln wiederholen sich
-          const rolle = Object.keys(ROLLEN).find(r => (m.name || '').toLowerCase().includes(r));
-          if (rolle) m.color?.set(ROLLEN[rolle]);
+          const rolle = Object.keys(rollen).find(r => (m.name || '').toLowerCase().includes(r));
+          if (rolle) m.color?.set(rollen[rolle]);
           for (const k of KARTEN) if (m[k]) { m[k].wrapS = m[k].wrapT = T.RepeatWrapping; m[k].needsUpdate = true; }
           m.flatShading = false;
           m.roughness = Math.max(m.roughness ?? 0.8, 0.7);
@@ -149,7 +153,7 @@ export class Held {
       innen.updateMatrixWorld(true);
       const kopf = innen.getObjectByName('Head');
       const hy = kopf ? kopf.getWorldPosition(new T.Vector3()).y : 1.62;
-      skala = 1.62 / Math.max(0.1, hy);
+      skala = 1.62 * (this.groesse || 1) / Math.max(0.1, hy);
     }
     this.skala = skala;
     this.huelle = new T.Group();       // Position und Blickrichtung

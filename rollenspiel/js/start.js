@@ -1,48 +1,48 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.96';
-import { physikStart, Kapsel } from './physik.js?v=n0.96';
-import * as testKarte from './testgelaende.js?v=n0.96';
-import * as lichtung from './lichtung.js?v=n0.96';
-import { Eingabe } from './eingabe.js?v=n0.96';
-import { Verfolger } from './kamera.js?v=n0.96';
-import { Held } from './held.js?v=n0.96';
-import { Steuerung } from './steuerung.js?v=n0.96';
-import { Pruefstand } from './pruefstand.js?v=n0.96';
-import { Regler } from './regler.js?v=n0.96';
-import { W } from './werte.js?v=n0.96';
-import { Staub } from './staub.js?v=n0.96';
-import { Druckwelle } from './druckwelle.js?v=n0.96';
-import { Windschweif } from './windschweif.js?v=n0.96';
-import * as toene from './kampf/toene_datei.js?v=n0.96';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.96';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.96';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.96';
-import { Parkour } from './parkour.js?v=n0.96';
-import { Effekte } from './kampf/effekte.js?v=n0.96';
-import { Puppen } from './kampf/puppen.js?v=n0.96';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.96';
-import { Zahlen } from './kampf/zahlen.js?v=n0.96';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.96';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.96';
-import { Gegner } from './kampf/gegner.js?v=n0.96';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.96';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.96';
-import { Nachbild } from './kampf/nachbild.js?v=n0.96';
-import { randPuls } from './kampf/teilchen.js?v=n0.96';
-import { Tageszeit } from './tageszeit.js?v=n0.96';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.96';
-import { Ziele } from './kampf/ziele.js?v=n0.96';
-import { Zustand } from './kampf/zustand.js?v=n0.96';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.96';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.96';
-import { Messlauf } from './messlauf.js?v=n0.96';
-import { Krypta } from './krypta.js?v=n0.96';
-import { Arena } from './arena.js?v=n0.96';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.96';
-import { Windstreifen } from './windstreifen.js?v=n0.96';
-import { Bewegungston } from './bewegungston.js?v=n0.96';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.97';
+import { physikStart, Kapsel } from './physik.js?v=n0.97';
+import * as testKarte from './testgelaende.js?v=n0.97';
+import * as lichtung from './lichtung.js?v=n0.97';
+import { Eingabe } from './eingabe.js?v=n0.97';
+import { Verfolger } from './kamera.js?v=n0.97';
+import { Held } from './held.js?v=n0.97';
+import { Steuerung } from './steuerung.js?v=n0.97';
+import { Pruefstand } from './pruefstand.js?v=n0.97';
+import { Regler } from './regler.js?v=n0.97';
+import { W } from './werte.js?v=n0.97';
+import { Staub } from './staub.js?v=n0.97';
+import { Druckwelle } from './druckwelle.js?v=n0.97';
+import { Windschweif } from './windschweif.js?v=n0.97';
+import * as toene from './kampf/toene_datei.js?v=n0.97';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.97';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.97';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.97';
+import { Parkour } from './parkour.js?v=n0.97';
+import { Effekte } from './kampf/effekte.js?v=n0.97';
+import { Puppen } from './kampf/puppen.js?v=n0.97';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.97';
+import { Zahlen } from './kampf/zahlen.js?v=n0.97';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.97';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.97';
+import { Gegner } from './kampf/gegner.js?v=n0.97';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.97';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.97';
+import { Nachbild } from './kampf/nachbild.js?v=n0.97';
+import { randPuls } from './kampf/teilchen.js?v=n0.97';
+import { Tageszeit } from './tageszeit.js?v=n0.97';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.97';
+import { Ziele } from './kampf/ziele.js?v=n0.97';
+import { Zustand } from './kampf/zustand.js?v=n0.97';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.97';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.97';
+import { Messlauf } from './messlauf.js?v=n0.97';
+import { Krypta } from './krypta.js?v=n0.97';
+import { Arena } from './arena.js?v=n0.97';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.97';
+import { Windstreifen } from './windstreifen.js?v=n0.97';
+import { Bewegungston } from './bewegungston.js?v=n0.97';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -94,7 +94,7 @@ async function start() {
   const karteName = new URLSearchParams(location.search).get('karte') || '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.96`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.97`); await KARTE.laden?.(loader, stufe); }
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -164,8 +164,11 @@ async function start() {
     // nur auf Karten mit Boss nachladen (wie ?karte=), sonst bleibt das Modul ungeladen
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
-      if (marker.boss.art === 'apsis') { const { Apsis } = await import('./kampf/apsis.js?v=n0.96'); boss = await new Apsis(A).laden(loader); }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.96'); boss = await new Glockenleib(A).laden(loader); }
+      if (marker.boss.art === 'apsis') {
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.97'); boss = await new Apsis(A).laden(loader);
+        if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
+      }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.97'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -255,17 +258,17 @@ async function start() {
     const karte = m.karte || '', insel = m.insel || '';
     if (karte === ORT.karte && insel === ORT.insel) return;
     netz.ortWechselt = true;
-    if (uebergang && karte === ORT.karte) { uebergang.folgen(insel); return; }
+    if (uebergang && karte === ORT.karte) { uebergang.folgen(insel, '', m.an); return; }
     const q = new URLSearchParams(location.search);
     karte ? q.set('karte', karte) : q.delete('karte');
     insel ? q.set('insel', insel) : q.delete('insel');
-    q.delete('von'); q.set('direkt', '');
+    q.delete('von'); q.delete('an'); q.set('direkt', '');
     verlassenErlauben();
     location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
   };
   if (uebergang) {
     uebergang.darf = () => netz.fuehrt;
-    uebergang.beiWechsel = ziel => netz.ortMelden({ karte: ORT.karte, insel: ziel });
+    uebergang.beiWechsel = (ziel, an) => netz.ortMelden({ karte: ORT.karte, insel: ziel, an });
   }
   let fallZeit = 0;
   // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg von den Mitspielern)

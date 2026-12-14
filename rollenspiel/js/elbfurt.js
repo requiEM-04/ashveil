@@ -6,17 +6,17 @@
 //  Insel 6 „Der Werkstatthof“ (der Glockenleib).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
-// Übergänge: marker.ausgaenge [{ p, r, ziel, text, wenn, ruf }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
-// ein Raum bleibt über ?raum erhalten); dort setzt marker.ankunft[N] Ort und Blick.
+// Übergänge: marker.ausgaenge [{ p, r, dy, ziel, an, text, wenn, ruf }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
+// ein Raum bleibt über ?raum erhalten); dort setzt marker.ankunft[an] oder ankunft[N] Ort und Blick. dy: Höhenfenster (Standard 5 m).
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.96';
-import { Wald } from './wald.js?v=n0.96';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.96';
-import { Irrlicht } from './irrlicht.js?v=n0.96';
-import { clipDateienDazu } from './held.js?v=n0.96';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.96';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.97';
+import { Wald } from './wald.js?v=n0.97';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.97';
+import { Irrlicht } from './irrlicht.js?v=n0.97';
+import { clipDateienDazu, Held } from './held.js?v=n0.97';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.97';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -24,6 +24,9 @@ const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 const Q = new URLSearchParams(location.search);
 export const INSEL = (Q.get('insel') || '1').replace(/[^0-9a-z_]/gi, '') || '1';
 const VON = Q.get('von');
+// zweiter Ankunftspunkt (&an=, Ausgang mit an): marker.ankunft[an] vor ankunft[VON] (Kletterstelle Klostermauer: an 'mauer')
+const AN = Q.get('an');
+const ankunftVon = (M) => (AN && M.ankunft?.[AN]) || (VON && M.ankunft?.[VON]) || null;
 // Titel, Start und Blick kommen aus insel<N>.json (start.js liest sie nach laden())
 export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
 export const BODEN_TON = 'erde';
@@ -49,7 +52,7 @@ export async function laden() {
   MASKE = maske;
   if (D.titel) { TITEL = D.titel; UNTER = D.unter || ''; }
   // Ankunft von der Nachbarinsel (&von=N), sonst der Start der Insel
-  const an = (VON && D.marker.ankunft?.[VON]) || D.marker.start;
+  const an = ankunftVon(D.marker) || D.marker.start;
   START.fromArray(an.p);
   if (an.gier != null) START_BLICK = an.gier;
   // Alte Form (Insel 1 bis n0.87): ein Ausgang ausgang_furt { p, r, ziel: 'insel2_furt' }
@@ -495,22 +498,32 @@ const NPC = {
   wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: 'Idle_Sword', waffe: 'schwert' },
   // Verwundeter: Kleidung verdreckt, Blut am Wams; liegt an der großen Eiche (bis Verwundet_Sitzen da ist: Rückenlage aus Tod_Rueckwaerts)
   verwundeter: { farben: { stoff_wams: '#3a2d26', stoff_hose: '#2a2722', strumpf: '#36312a', leder: '#21190f', metall: '#4d4b46', leinen: '#7c3a34', haut: '#b39580' } },
-  // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün
-  margarete: { farben: { stoff_wams: '#1b1a1d', stoff_hose: '#18171a', strumpf: '#1a191c', leder: '#1b1511', metall: '#8a7a55', leinen: '#cfc8b8' }, stand: 'Idle' },
+  // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün.
+  // Eigener Körper (frau), Kleidung: langer Rock, Mantel (hoher Kragen, Messingknöpfe), Schuhe, Haar im Dutt. Das lange Hemd
+  // bleibt weg: unter dem Mantel sähe man nur seine Manschetten, und die hingen wie weiße Blätter über die Hände.
+  margarete: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97,
+    farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: 'Idle' },
   stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: 'Idle_Sword', waffe: 'schwert' },
 };
-function figurBauen(vorlage, art, p, blick, gruppe) {
-  const def = NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
-  const k = vorlage.klon(def.farben);
+const npcDef = (art) => NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
+function figurBauen(vorlage, art, p, blick, gruppe, eigene = null) {
+  const def = npcDef(art);
+  const k = eigene || vorlage.klon(def.farben);
   k.waffeZeigen(def.waffe ? [def.waffe] : []);
   if (def.stand) k.gangSetzen({ stand: k.hat(def.stand) ? def.stand : 'Idle', gehen: 'Walk', laufen: 'Run' });
   k.huelle.position.fromArray(p); k.huelle.rotation.y = blick;
   // Der Held zeichnet sich immer (frustumCulled aus). Für Figuren, die am Platz bleiben, reicht die Ruhe-Hülle, etwas größer
   // (Sitzen, Arme): außer Sicht kosten sie dann nichts, auch nicht im Schattendurchgang. Messung 13.12.: 13 Figuren ~35 % der Bildzeit.
+  // Eigener Körper (Frau): Kleidung und Haar haben einen anderen Bindungsraum als ihre Lage im Bild, die Kugel aus der Geometrie
+  // läge daneben (Haar verschwand aus der Nähe) → Kugel aus der Pose (SkinnedMesh.computeBoundingSphere)
+  if (eigene) { k.mixer?.update(0); k.huelle.updateMatrixWorld(true); }
   k.innen.traverse(o => {
     if (!o.isMesh) return;
-    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-    o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 1.35;
+    if (eigene && o.isSkinnedMesh && o.computeBoundingSphere) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.35; }
+    else {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 1.35;
+    }
     o.frustumCulled = true;
   });
   gruppe.add(k.huelle);
@@ -682,14 +695,14 @@ function uebergaengeBauen(M) {
         }
         const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]);
         if (!a.scharf) { if (d > a.r + 1) a.scharf = true; continue; }
-        if (d > a.r || Math.abs(hp.y - a.p[1]) > 5) continue;
+        if (d > a.r || Math.abs(hp.y - a.p[1]) > (a.dy ?? 5)) continue;
         dom();
         a.scharf = false;
         if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
         // gemeinsam: nur der Ersteller des Raums führt weiter, die anderen kommen mit (start.js setzt darf und beiWechsel)
         if (!U.darf()) { hinweis.textContent = 'Der Ersteller des Raums führt weiter'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
-        U.beiWechsel?.(a.ziel);
-        U.folgen(a.ziel, a.text);
+        U.beiWechsel?.(a.ziel, a.an);
+        U.folgen(a.ziel, a.text, a.an);
         return;
       }
     },
@@ -697,13 +710,14 @@ function uebergaengeBauen(M) {
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
     darf: () => true, beiWechsel: null,
-    folgen(ziel, text = '') {
+    folgen(ziel, text = '', an = null) {
       if (fort) return;
       dom(); fort = true;
       hinweis.textContent = text; hinweis.style.opacity = text ? 1 : 0; schleier.style.opacity = 1;
       setTimeout(() => {
         const q = new URLSearchParams(location.search);
         q.set('karte', 'elbfurt'); q.set('insel', ziel); q.set('von', INSEL); q.set('direkt', '');
+        an ? q.set('an', an) : q.delete('an');
         verlassenErlauben();
         location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
       }, 800);
@@ -730,7 +744,7 @@ export function merken(k) { try { const o = merkStand(); o[k] = 1; sessionStorag
 // fehlt der Schlüssel ohne.merke, gilt ohne.unter. abholen() gibt beides an start.js (Erfahrung, Meldung).
 function beuteBauen(gruppe, welt, M) {
   const liste = (M.beute || []).map(b => ({ ...b, offen: false, t: 0, k: null, deckel: null, q0: null }));
-  const an = VON && M.ankunft?.[VON]?.meldung;
+  const an = ankunftVon(M)?.meldung;
   if (!liste.length && !an) return null;
   const neu = [], tex = leuchtTextur('rund'), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
   let uhr = 0, angesagt = !an;
@@ -910,9 +924,20 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   let heldRef = null;
   const figurenListe = [];
   gruppe.userData.figuren = figurenListe; gruppe.userData.irrlicht = irrlicht;   // für Prüfskripte
-  const figuren = async (vorlage) => {
+  const figuren = async (vorlage, loader) => {
     heldRef = vorlage;
-    for (const [name, n] of Object.entries(M.npc || {})) figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe));
+    for (const [name, n] of Object.entries(M.npc || {})) {
+      // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
+      const def = npcDef(name);
+      let eigene = null;
+      if (def?.koerper && loader) {
+        try {
+          eigene = await new Held().laden(loader, def.koerper, { kleidung: def.kleidung, rollen: def.farben, clips: vorlage.clips, groesse: def.groesse });
+          eigene._fp = vorlage._fp; eigene._dt = vorlage._dt;
+        } catch (e) { console.warn('Figur ' + name + ': eigener Körper fehlt, Klon des Helden', e); eigene = null; }
+      }
+      figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene));
+    }
     if (M.verwundeter) {
       const V0 = M.verwundeter, f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
