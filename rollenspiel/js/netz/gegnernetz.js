@@ -9,8 +9,8 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.93';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.93';
+import * as toene from '../kampf/toene_datei.js?v=n0.94';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.94';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
@@ -184,7 +184,10 @@ export class GegnerNetz {
       g.sinkZiel = sink || 0; g.sinkTempo = 3;
       g.langsam = f < 0.999 ? 0.25 : 0; g.langsamF = f; g.nass = 0;
       g.schweif.an = !!sw;
-      if (tx && typeof tx === 'object') { g.mfx = tx; g.mfxT = jetzt; g.mfxNeu = true; }
+      if (tx && typeof tx === 'object') {
+        if (g.w.zaeh) { if (tx.z) g.zaehWeg = true; }   // Höllengefäß ist (auch durch fremde Treffer) schon einmal aufgestanden; zurück nur mit wecken
+        else { g.mfx = tx; g.mfxT = jetzt; g.mfxNeu = true; }
+      }
     }
     // Nicht mehr dabei: der Gastgeber hat ihn zurückgesetzt
     for (const [i, g] of G.liste.entries()) if (g.aktiv && !g.tot && !da.has(i)) { this.o.schlafen(g); this.puffer[i] = []; }
@@ -232,6 +235,8 @@ export class GegnerNetz {
     const zahl = roh * (this.gegner.schadenFaktor?.(g) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
     const echt = Math.min(zahl, Math.max(0, g.leben));
     g.leben -= zahl;
+    // Höllengefäß (zaeh): der erste tödliche Treffer wirft es nur nieder, wie beim Gastgeber (kein Sieg, keine Sieg-Erfahrung)
+    if (g.leben <= 0 && g.w.zaeh && !g.zaehWeg) { g.zaehWeg = true; g.leben = g.w.leben * g.w.zaeh; }
     g.vorhersage = { leben: g.leben, bis: performance.now() + 900 };
     g.zeigen = Math.max(g.zeigen, 3.5);
     g.leuchten = Math.max(g.leuchten, info.leuchten ?? 1);
@@ -295,6 +300,7 @@ export class GegnerNetz {
       const e = [i, r3(g.p.x), r3(g.p.y), r3(g.p.z), r3(g.blick), Math.round(g.leben), Math.max(0, ZUSTAND.indexOf(g.tot ? 'tot' : g.zustand)), r2(g.sink || 0), r2(f), g.schweif.an ? 1 : 0];
       if (g.tot && g.todR) e.push(...g.todR);
       else if (g.w.magier && !g.tot) e.push({ s: r2(Math.max(0, g.schild) / g.w.magier.schild.leben), b: g.bann ? [r2(g.bann.p.x), r2(g.bann.p.y), r2(g.bann.p.z), r2(g.bann.t), r2(g.bann.dauer)] : 0 });
+      else if (g.w.zaeh && !g.tot && g.zaehWeg) e.push({ z: 1 });   // Höllengefäß: erster tödlicher Treffer schon verbraucht (Vorhersage der Gäste)
       l.push(e);
     }
     const gb = this.boss?.stand();

@@ -15,18 +15,23 @@
 // Ein Platz mit wache { weg: [[x, y, z], …], tempo, halt, sicht, kegel, hoeren } geht lauernd seine Runde (ohne weg: steht und schaut
 // umher), sieht Helden im Kegel (frei, nicht hinter Säulen), wird misstrauisch (dreht sich hin) und weckt nach kurzer Zeit die Gruppe;
 // rennende Helden hört er schon in hoeren m. laterne: true hängt eine Laterne mit Licht an die linke Hand.
+// Wellen (Brücke): nach: i wartet, bis Gruppe i besiegt ist, und kommt dann nach pause s von selbst (wenn ein Held näher als radius
+// ist); ihr ausloeser weckt sie immer. welle { text, unter } erscheint beim Wecken. vorsicht: Glieder laufen nicht über Kanten
+// (darunter mehr als 1,6 m frei) und fallen sie doch hinab (weggestoßen), ist der Leib verloren (Fluss).
+// Höllengefäß (Art mit zaeh, Lore: seltene starke Besessene): standhaft, schnell, mit Schwert; übersteht den ersten tödlichen
+// Treffer (steht mit zaeh × Leben wieder auf, der Dämon zwingt den Körper weiter).
 // Fernkämpfer (Art mit fern, erster: der Adept mit Pistole) laufen zwischen ihren Deckungen, zielen sichtbar (in den letzten
 // Zehntelsekunden steht der Lauf fest, ein rotes Aufblitzen warnt: seitlich ausweichen) und laden lange nach.
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.93';
-import * as klang from '../../../js/klang.js?v=n0.93';
-import * as toene from './toene_datei.js?v=n0.93';
-import { AKTIV } from './elemente.js?v=n0.93';
-import { Verkohlen } from './verkohlen.js?v=n0.93';
-import { Held } from '../held.js?v=n0.93';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.94';
+import * as klang from '../../../js/klang.js?v=n0.94';
+import * as toene from './toene_datei.js?v=n0.94';
+import { AKTIV } from './elemente.js?v=n0.94';
+import { Verkohlen } from './verkohlen.js?v=n0.94';
+import { Held } from '../held.js?v=n0.94';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -45,6 +50,8 @@ const FARBEN = {
   // Adept (Akt-1-Entwurf: Diener der Dämonen unter den Menschen): schwarzer Mantel mit Kapuze, dunkles Leder, Messingknöpfe
   adept: { stoff_wams: '#121314', stoff_hose: '#121212', strumpf: '#151516', leinen: '#2a2623', stoff: '#121314', leder: '#17110d', akzent: '#7e1820', metall: '#4a463e', holz: '#2a2119', fell: '#1d1a17', seil: '#2e2922' },
   // Zirkelmagister: schwarzer Talar, karmesinrote Stola, Messing
+  // Höllengefäß: zerrissener Rock einer Stadtwache (verblichenes Schwarzgrün), Leder angesengt, Blut am Leinen
+  besessener: { stoff_wams: '#1b2321', stoff_hose: '#161818', strumpf: '#141414', leinen: '#4a2a26', stoff: '#1b2321', leder: '#1a120d', akzent: '#7e1820', metall: '#4b4943', holz: '#2a2119', fell: '#24201c', seil: '#2e2922', haut: '#7d7f74' },
   magister: { stoff_wams: '#0e0f10', stoff_hose: '#111111', strumpf: '#141415', leinen: '#262020', stoff: '#0e0f10', leder: '#140e0b', akzent: '#9e1c26', metall: '#8a7a55', holz: '#2a2119', fell: '#1d1a17', seil: '#2e2922' },
 };
 // Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
@@ -74,6 +81,11 @@ const ARTEN = {
   // Zirkelmagister (kleiner Boss, Kreuzgang): magier.abstand (m zum Helden), leine (m um den Platz); bann: Kreis unter dem Helden,
   // bricht nach warn s auf (radius, schaden), alle pause s; schild: leben, nach dem Bruch taumel s betäubt, wieder s bis zum neuen;
   // stoss: Held näher als nah → nach warn s Wegstoß bis weite; ruf: ab erst s alle pause s bis zu zahl verscharrte Leiber wecken.
+  // Höllengefäß (Brücke, Gruppe 3): Männerkörper (wie der Held) in zerrissener Wachen-Kleidung, Augen glimmen; schneller und zäher als ein
+  // Kämpfer, leichte Treffer bringen ihn nicht aus dem Tritt (standhaft), den ersten tödlichen Treffer übersteht er (zaeh).
+  besessener: { titel: 'Höllengefäß', leben: 280, lauf: 4.3, schaden: 22, groesse: 1.06, wucht: 1.0, xp: 180, standhaft: true, reichweite: 2.3,
+    augen: '#c4222e', zaeh: 0.45, gross: true, dreh: 4.2,
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.8, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.1 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.9, kontakt: 0.32 }] },
   magister: { titel: 'Zirkelmagister', leben: 240, lauf: 2.6, schaden: 18, groesse: 1.04, wucht: 0.8, xp: 160, standhaft: true, reichweite: 2.0,
     waffe: false, dreh: 3.2, ton: 'wusch', modell: 'magister.glb', gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
     magier: { abstand: 9, leine: 7, bann: { weite: 22, radius: 2.2, warn: 1.3, schaden: 18, pause: [3.4, 5.0], clip: 'Zauber_Glutring' },
@@ -120,6 +132,7 @@ const WELLEN = (n, spieler = 1) => {
   return liste;
 };
 const KLINGE = [0.35, 0.88];
+const UNTEN = new T.Vector3(0, -1, 0);
 
 export class Gegner {
   constructor({ szene, welt, kamera, vorlage, effekte, platz, gruppen = [] }) {
@@ -208,7 +221,7 @@ export class Gegner {
     const kapsel = new Kapsel(this.welt, V(0, -50, 0), { radius: 0.3 * w.groesse, hoehe: 1.8 * w.groesse, gruppen: GRUPPE_GEGNER });
     kapsel.collider.setEnabled(false);
     const leiste = document.createElement('div');
-    leiste.className = 'gleiste' + (art === 'hauptmann' || w.magier ? ' gross' : '');
+    leiste.className = 'gleiste' + (art === 'hauptmann' || w.magier || w.gross ? ' gross' : '');
     leiste.innerHTML = `<span>${w.titel}</span><b><i class="nach"></i><i class="wert"></i></b>`;
     this.leisten.appendChild(leiste);
     const g = {
@@ -240,6 +253,7 @@ export class Gegner {
   }
   wecken(g, p, blick, leise = false) {
     g.verkohlen?.zuruecksetzen();
+    g.zaehWeg = false;
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
     if (g.w.magier) { const M = g.w.magier; g.schild = M.schild.leben; g.schildT = 0; g.bann = null; g.bannT = 2.0; g.rufT = M.ruf.erst; g.stossT = 0; g.mfx = null; }
@@ -257,7 +271,7 @@ export class Gegner {
   // ---------- Feste Gruppen ----------
   // an die Plätze stellen, volles Leben, lauern (stehen, schwanken, schlurfen ein paar Schritte um den Platz)
   lauern(G) {
-    G.zustand = 'lauern'; G.t = 0;
+    G.zustand = 'lauern'; G.t = 0; G.nachT = 0;
     for (const g of G.glieder) {
       this.wecken(g, g.platz.p.clone(), g.platz.blick, true);
       g.zustand = 'lauern'; g.t = Math.random() * 3; g.wander = null; g.zeigen = 0;
@@ -274,6 +288,7 @@ export class Gegner {
     if (G.zustand !== 'lauern') return;
     G.zustand = 'kampf'; G.t = 0;
     if (G.glieder.some(g => g.w.magier && !g.tot)) this.meldung = { text: 'Der Zirkelmagister', unter: 'Erst den Schild brechen' };
+    if (G.welle) this.meldung = { text: G.welle.text, unter: G.welle.unter || '' };
     G.glieder.forEach((g, i) => {
       if (g.tot || g.platz?.ruf) return;   // verscharrte Leiber (ruf) holt erst der Magier aus der Erde
       if (g.liegt) { g.zustand = 'aufstehen'; g.t = 0.2 + i * 0.45; g.auf = false; }
@@ -339,7 +354,12 @@ export class Gegner {
       const mitte = G.glieder[0]?.platz.p;
       const fern = (r) => !mitte || H.every(h => h.tot || Math.hypot(h.fuss.x - mitte.x, h.fuss.z - mitte.z) > r);
       const am = G.ausloeser && H.some(h => !h.tot && Math.hypot(h.fuss.x - G.ausloeser.p[0], h.fuss.z - G.ausloeser.p[2]) < G.ausloeser.r && Math.abs(h.fuss.y - G.ausloeser.p[1]) < 6);
-      if (G.zustand === 'lauern') { if (am || nah(G.radius)) this.gruppeWecken(G); }
+      if (G.zustand === 'lauern' && G.nach != null) {
+        // Welle: wartet auf die vorige Gruppe, kommt nach pause s von selbst; der eigene Auslöser weckt sie immer
+        if (am) this.gruppeWecken(G);
+        else if (this.gruppen[G.nach]?.zustand === 'besiegt') { if ((G.nachT = (G.nachT || 0) + dt) > (G.pause ?? 2) && nah(G.radius)) this.gruppeWecken(G); }
+        else G.nachT = 0;
+      } else if (G.zustand === 'lauern') { if (am || nah(G.radius)) this.gruppeWecken(G); }
       else if (G.zustand === 'kampf') {
         if (!lebendG.some(g => !ruht(g))) { G.zustand = 'besiegt'; G.t = 0; }
         else if (fern(G.radius + 35)) { if ((G.fernT = (G.fernT || 0) + dt) > 4) { G.fernT = 0; this.lauern(G); } }   // alle weg: zurück an die Plätze
@@ -402,6 +422,7 @@ export class Gegner {
     g.leuchten = Math.max(g.leuchten, leuchten);
     if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
     else if (this.phase === 'ruhe' && !g.gr) this.phase = 'kampf';   // nur Wellen-Gegner starten den Testkampf (sonst „Kampf abgebrochen“ auf den Inseln)
+    if (g.leben <= 0 && g.w.zaeh && !g.zaehWeg) return this.wiederAuf(g, richtung, echt);
     if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
     const fest = g.w.standhaft && n < 45, seite = this.seite(g, richtung);
     const schwer = reaktion ? reaktion === 'schwer' || reaktion === 'um' : wucht >= 0.85 || n >= 30;
@@ -457,6 +478,18 @@ export class Gegner {
   abbrechen(g) {
     if (g.zustand === 'angriff') { g.held.einmalStop(); g.angriff = null; g.schweif.an = false; }
     if (g.token) { g.token = false; g.pause = 0.8 + Math.random(); }
+  }
+  // Höllengefäß: der erste tödliche Treffer wirft ihn nieder, er steht mit zaeh × Leben wieder auf (Rauch, Glut am Boden)
+  wiederAuf(g, r, echt) {
+    g.zaehWeg = true; g.leben = g.w.leben * g.w.zaeh; g.anzeige = Math.max(g.anzeige, 0); g.zeigen = Math.max(g.zeigen, 4);
+    this.abbrechen(g);
+    if (g.held.hat('Treffer_Umgeworfen')) { g.held.spiele('Treffer_Umgeworfen', { voll: true, ein: 0.04, aus: 0.3, tempo: 0.9 }); g.wurzel = null; }
+    g.zustand = 'taumeln'; g.t = 2.2; g.token = false; g.pause = Math.max(g.pause, 2.6);
+    this.effekte.rauch(g.p.clone().setY(g.p.y + 0.5), { n: 10, farbe: '#2b1416', groesse: 1.1, dauer: 1.6, tempo: 1.2 });
+    this.effekte.ring(g.p.clone().setY(g.p.y + 0.03), '#9e1c26', 1.8, 0.7);
+    for (const m of g.augen) m.emissiveIntensity = 3.2;
+    this.meldung = { text: 'Es steht wieder auf', unter: 'Der Dämon zwingt den Körper weiter' };
+    return { xp: echt };
   }
   sterben(g, r) {
     this.abbrechen(g);
@@ -539,6 +572,8 @@ export class Gegner {
   }
 
   denken(g, dt, H, heldTot, lebend) {
+    // vorsicht: wer von der Brücke gestoßen wurde (3 m unter seinem Platz), ist verloren
+    if (g.gr?.vorsicht && g.p.y < g.platz.p.y - 3) { this.sterben(g, V(0, 0, 1)); return; }
     if (g.langsam > 0) dt *= g.langsamF ?? 0.5;   // Fluch: alles am Gegner halb so schnell (läuft in nachher ab)
     if (g.nass > 0) dt *= g.nassF ?? 0.7;         // Schwarzwasser: durchnässt etwas langsamer
     // Faulnebel (Pesthauch): blind s lang hat er den Helden verloren, irrt im Kreis und greift nicht an
@@ -674,7 +709,16 @@ export class Gegner {
     g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0), zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0); g.zug = null;
+    if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
     g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+  }
+  // vorsicht: vor der Figur (Laufrichtung) nach unten tasten; geht es dort tiefer als 1,6 m hinab, bleibt sie stehen
+  kanteHalten(g) {
+    const l = Math.hypot(g.v.x, g.v.z);
+    if (l < 0.2) return;
+    const d = g.radius + 0.5, o = this._kante || (this._kante = V());
+    o.set(g.p.x + g.v.x / l * d, g.p.y + 0.6, g.p.z + g.v.z / l * d);
+    if (freieStrecke(this.welt, o, UNTEN, 2.2, g.kapsel.collider) >= 2.2) g.v.set(0, 0, 0);
   }
 
   // ---------- Fernkämpfer (Adept) ----------
