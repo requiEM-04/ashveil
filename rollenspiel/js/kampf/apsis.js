@@ -11,8 +11,8 @@
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.103';
-import * as toene from './toene_datei.js?v=n0.103';
+import { R } from '../physik.js?v=n0.104';
+import * as toene from './toene_datei.js?v=n0.104';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
