@@ -1,44 +1,65 @@
-// Akt I · Die Elbfurt · Insel 1 „Lager und Waldweg“ (Belagerungslager, Hohlweg, Lichtung, bis ans Südufer der Furt).
-// Daten aus Blender/Werkzeug (modelle/elbfurt/): hoehe.r16 (Uint16, 1 m), boden_maske.png (0,5 m: r Weg/Schlamm, g Gras,
-// b Waldboden, a Ufer/Kies), insel1.json (Plätze, Kollisionsformen, Marker), je Bausatz-Teil eine GLB.
+// Akt I · Die Elbfurt, Insel für Insel (?karte=elbfurt&insel=N, ohne insel: 1).
+//  Insel 1 „Lager und Waldweg“ (Belagerungslager, Hohlweg, Lichtung, bis ans Südufer der Furt).
+//  Insel 2 „Die Furt“ (über die Trittsteine ans Nordufer, Gruppe 2, bis vors Friedhofstor).
+//  Insel 3 „Der Friedhof“ (bis ans Haupttor des Klosters, Gruppe 4), Insel 4 „Kreuzgang und Archiv“ (Gruppe 5 mit dem Zirkelmagister).
+//  Insel 5 „Die Krypta“ (Schleichweg unter dem Kloster: marker.drinnen macht dunkel und Ego-Sicht wie die Krypta der Lichtung),
+//  Insel 6 „Der Werkstatthof“ (der Glockenleib).
+// Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
+// Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
+// Übergänge: marker.ausgaenge [{ p, r, ziel, text }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
+// ein Raum bleibt über ?raum erhalten); dort setzt marker.ankunft[N] Ort und Blick.
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.87';
-import { Wald } from './wald.js?v=n0.87';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.87';
-import { Irrlicht } from './irrlicht.js?v=n0.87';
-import { clipDateienDazu } from './held.js?v=n0.87';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.94';
+import { Wald } from './wald.js?v=n0.94';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.94';
+import { Irrlicht } from './irrlicht.js?v=n0.94';
+import { clipDateienDazu } from './held.js?v=n0.94';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.94';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 
-export const TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
+const Q = new URLSearchParams(location.search);
+export const INSEL = (Q.get('insel') || '1').replace(/[^0-9a-z_]/gi, '') || '1';
+const VON = Q.get('von');
+// Titel, Start und Blick kommen aus insel<N>.json (start.js liest sie nach laden())
+export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
 export const BODEN_TON = 'erde';
 export const NACHT_HELL = 3.0;
 export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
-export const START_BLICK = 0.95;                       // Kamera nach Nordwesten: Zelte, dahinter über dem Fluss der Klosterberg
+export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null;
+const holen = (name, art) => fetch(ORDNER + name).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r[art](); });
 
 // ---------- Laden (vor gelaendeBauen) ----------
 export async function laden() {
-  clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppe 1) und der sitzende Verwundete; nur hier geladen
-  const [json, roh, maske] = await Promise.all([
-    fetch(ORDNER + 'insel1.json').then(r => { if (!r.ok) throw new Error('insel1.json ' + r.status); return r.json(); }),
-    fetch(ORDNER + 'hoehe.r16').then(r => { if (!r.ok) throw new Error('hoehe.r16 ' + r.status); return r.arrayBuffer(); }),
-    new T.TextureLoader().loadAsync(ORDNER + 'boden_maske.png'),
-  ]);
-  D = json;
+  clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
+  D = await holen('insel' + INSEL + '.json', 'json');
+  const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(ORDNER + (D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
-  if (u.length !== h.nx * h.nz) throw new Error('hoehe.r16 hat ' + u.length + ' statt ' + h.nx * h.nz + ' Werte');
+  if (u.length !== h.nx * h.nz) throw new Error((h.datei || 'hoehe.r16') + ' hat ' + u.length + ' statt ' + h.nx * h.nz + ' Werte');
   HQ = new Float32Array(u.length);
   const k = (h.hmax - h.hmin) / 65535;
   for (let i = 0; i < u.length; i++) HQ[i] = h.hmin + u[i] * k;
   maske.flipY = false; maske.colorSpace = T.NoColorSpace; maske.generateMipmaps = true;
   maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping;
   MASKE = maske;
-  START.fromArray(D.marker.start.p);
+  if (D.titel) { TITEL = D.titel; UNTER = D.unter || ''; }
+  // Ankunft von der Nachbarinsel (&von=N), sonst der Start der Insel
+  const an = (VON && D.marker.ankunft?.[VON]) || D.marker.start;
+  START.fromArray(an.p);
+  if (an.gier != null) START_BLICK = an.gier;
+  // Alte Form (Insel 1 bis n0.87): ein Ausgang ausgang_furt { p, r, ziel: 'insel2_furt' }
+  if (!D.marker.ausgaenge && D.marker.ausgang_furt) D.marker.ausgaenge = [{ ...D.marker.ausgang_furt, ziel: '2', text: 'Zur Furt' }];
+  // Gibt es die Zielinsel schon? Sonst bleibt der Ausgang ein Hinweis
+  // (bereit: false in den Daten spart die Nachfrage, solange die Insel noch nicht gebaut ist)
+  await Promise.all((D.marker.ausgaenge || []).map(async a => {
+    if (a.bereit === false) return;
+    a.bereit = await fetch(ORDNER + 'insel' + a.ziel + '.json', { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+  }));
 }
 
 // Bodenhöhe (bilinear, gleich wie das Werkzeug)
@@ -189,7 +210,7 @@ function bodenKollision(welt) {
   return welt.createCollider(desc.setFriction(0.8));
 }
 
-// ---------- Bausatz-Teile: eine GLB (lager.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
+// ---------- Bausatz-Teile: eine oder mehrere GLB (D.bausatz, Insel 1 lager.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
 const ERSATZ_FARBE = { zelt: '#6b6253', holz: '#3b2d22', eisen: '#2b2b2a', erde: '#3a3026', stroh: '#7a6a45', tuch: '#5e1a1f' };
 function ersatzForm(art, formen) {
   const f = formen[0];
@@ -223,15 +244,16 @@ function instanzen(netze, anzahl, gruppe, schatten) {
 async function teileBauen(gruppe, welt, loader, schatten) {
   const arten = [...new Set(D.teile.map(t => t.art))];
   const fehlen = [];
-  let lager = null;
-  try { lager = (await loader.loadAsync(ORDNER + 'lager.glb')).scene; }
-  catch (e) { console.warn('Elbfurt: lager.glb fehlt', e); }
+  // D.bausatz: eine Datei oder eine Liste (Insel 6: werkhof.glb + kreuzgang.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
+  const dateien = [].concat(D.bausatz || 'lager.glb');
+  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
+  const knoten = n => { for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; } return null; };
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
-    const k0 = lager?.getObjectByName(art), k1 = lager?.getObjectByName(art + '_LOD1');
+    const k0 = knoten(art), k1 = knoten(art + '_LOD1');
     let n0, n1 = null;
     if (k0) { n0 = netzeAus(k0); if (k1) n1 = netzeAus(k1); }
-    else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
+    else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
     const stufen = [instanzen(n0, liste.length, gruppe, schatten)];
     stufen.push(n1 ? instanzen(n1, liste.length, gruppe, false) : stufen[0]);
     LAGER.push({ liste, stufen });
@@ -258,13 +280,18 @@ function lagerLod(kp, sofort = false) {
   }
 }
 
+// Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen;
+// gier: zusätzlich um die Hochachse, Insel 7: Wandstücke der Apsis),
+// zyl { mitte, r, h } (steht immer senkrecht)
+const _e = new T.Euler(), _qk = new T.Quaternion();
 function teileKollision(welt) {
-  for (const t of D.teile) for (const f of D.formen[t.art]) {
+  for (const t of D.teile) for (const f of D.formen[t.art] || []) {
     const gr = t.gr;
     _q.setFromAxisAngle(Y, t.dreh);
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
     if (f.art === 'zyl') festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr);
     else {
+      if (f.kipp || f.neig || f.gier) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, f.gier || 0, f.neig || 0)));
       festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q);
     }
   }
@@ -309,11 +336,12 @@ async function kulisseLaden(gruppe, loader) {
   if (!K) return;
   try {
     const s = (await loader.loadAsync(ORDNER + K.datei)).scene;
-    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
+    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); } });
     s.updateMatrixWorld(true);
     s.matrixAutoUpdate = false;
     gruppe.add(s);
-  } catch (e) { console.warn('Elbfurt: kulisse.glb fehlt', e); }
+  } catch (e) { console.warn('Elbfurt: ' + K.datei + ' fehlt', e); }
 }
 
 // Weiche Leuchttextur: quer gaußförmig, längs Verlauf (Säule) oder rund (Glut am Leuchtfeuer)
@@ -334,7 +362,9 @@ const leuchtMat = (tex, farbe, op) => new T.MeshBasicMaterial({ color: farbe, tr
 // Rote Säule über der Apsis (Höllentor): von überall sichtbar, darum ohne Nebel; Flächen drehen sich zur Kamera (um die Hochachse)
 function saeuleBauen(gruppe, S, mitLicht) {
   const tex = leuchtTextur('saeule');
-  const flaechen = [[10, '#e8505a', 0.95], [38, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
+  // breiten: Kern und Schein (Insel 7 steht direkt am Tor: schmal, sonst füllt die Säule das Bild)
+  const [kern, schein] = S.breiten || [10, 38];
+  const flaechen = [[kern, '#e8505a', 0.95], [schein, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
     const m = new T.Mesh(new T.PlaneGeometry(breit, S.hoehe), leuchtMat(tex, farbe, op));
     m.position.set(S.p[0], S.p[1] + S.hoehe / 2 - 2, S.p[2]); m.renderOrder = 5; m.frustumCulled = false;
     gruppe.add(m);
@@ -398,35 +428,53 @@ function fernBauen(wald, gruppe, gltf) {
   if (!gltf) return null;
   const sorten = [];
   for (const [sorte, S] of Object.entries(wald.sorten)) {
-    const knoten = gltf.scene.getObjectByName(sorte + '_fern'), vorbild = S.stufen[1]?.length ? S.stufen[1] : S.stufen[0];
-    if (!knoten || !S.liste.length || !vorbild?.length) continue;
-    knoten.updateMatrixWorld(true);
-    const inv = knoten.matrixWorld.clone().invert(), netze = [];
-    knoten.traverse(o => {
-      if (!o.isMesh) return;
-      const v = vorbild.find(m => m.material.name === o.material.name);
-      if (!v) return;
-      const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
-      im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
-      gruppe.add(im); netze.push(im);
+    if (!S.liste.length) continue;
+    const knoten = gltf.scene.getObjectByName(sorte + '_fern'), vorbild = S.stufen[1]?.length ? S.stufen[1] : S.stufen[0], netze = [];
+    if (knoten && vorbild?.length) {
+      knoten.updateMatrixWorld(true);
+      const inv = knoten.matrixWorld.clone().invert();
+      knoten.traverse(o => {
+        if (!o.isMesh) return;
+        const v = vorbild.find(m => m.material.name === o.material.name);
+        if (!v) return;
+        const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
+        im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+        gruppe.add(im); netze.push(im);
+      });
+    }
+    // volle Stufe ohne Schatten (zwischen schattenAb und wald.nah): gleiche Netze und Materialien, eigener Zeichenaufruf.
+    // Messung 14.12. (Friedhof, swiftshader mittel): Baumschatten kosteten mehr als die Hälfte der Bildzeit (0,78 → 1,67 ohne)
+    const mitte = (S.stufen[0] || []).filter(m => m.castShadow).map(m => {
+      const im = new T.InstancedMesh(m.geometry, m.material, S.liste.length);
+      im.count = 0; im.castShadow = false; im.receiveShadow = m.receiveShadow; im.frustumCulled = false;
+      gruppe.add(im); return im;
     });
-    if (netze.length) sorten.push({ S, alle: S.liste, netze });
+    if (netze.length || mitte.length) sorten.push({ S, alle: S.liste, netze, mitte });
   }
   return sorten.length ? sorten : null;
 }
-function fernVerteilen(fern, kp, fernAb) {
-  const F2 = fernAb * fernAb;
+// Verteilen nach Abstand zur Kamera: < schattenAb Wald-Klasse (volle Stufe mit Schatten), bis nahAb volle Stufe ohne Schatten,
+// bis fernAb wieder die Wald-Klasse (ihre Stufe 1), dahinter das ferne Holz
+function fernVerteilen(fern, kp, fernAb, schattenAb = 0, nahAb = 0) {
+  const F2 = fernAb * fernAb, S2 = schattenAb * schattenAb, N2 = nahAb * nahAb;
   for (const f of fern) {
     const nah = [];
-    let k = 0;
+    let k = 0, j = 0;
     for (const b of f.alle) {
-      if ((b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < F2) { nah.push(b); continue; }
-      _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
-      for (const m of f.netze) m.setMatrixAt(k, _m);
-      k++;
+      const d2 = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2;
+      if (d2 >= F2 && f.netze.length) {
+        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+        for (const m of f.netze) m.setMatrixAt(k, _m);
+        k++;
+      } else if (d2 >= S2 && d2 < N2 && f.mitte.length) {
+        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+        for (const m of f.mitte) m.setMatrixAt(j, _m);
+        j++;
+      } else nah.push(b);
     }
     f.S.liste = nah;
     for (const m of f.netze) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+    for (const m of f.mitte) { m.count = j; m.instanceMatrix.needsUpdate = true; }
   }
 }
 
@@ -595,11 +643,65 @@ function lichtungBauen(gruppe, L, stufe) {
   };
 }
 
+// ---------- Übergänge zwischen den Inseln ----------
+// Ausgang erst scharf, wenn der Held einmal außerhalb war (Ankunft liegt daneben). Gibt es die Zielinsel noch nicht, nur ein Hinweis.
+// Wechsel: Schleier, dann die Seite mit &insel=ziel&von=N&direkt neu laden (ein Raum bleibt über ?raum, beide laden ihn neu).
+function uebergaengeBauen(M) {
+  const liste = (M.ausgaenge || []).map(a => ({ ...a, scharf: false }));
+  if (!liste.length) return null;
+  let schleier = null, hinweis = null, hinweisT = 0, fort = false;
+  const dom = () => {
+    if (schleier) return;
+    schleier = document.createElement('div');
+    schleier.style.cssText = 'position:fixed;inset:0;background:#050607;opacity:0;pointer-events:none;transition:opacity .7s ease;z-index:60';
+    hinweis = document.createElement('div');
+    hinweis.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);color:#cfc4ab;font:500 16px/1.4 Georgia,"Times New Roman",serif;letter-spacing:.08em;'
+      + 'text-shadow:0 1px 8px #000;opacity:0;transition:opacity .5s ease;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:61;white-space:nowrap';
+    document.body.append(schleier, hinweis);
+  };
+  const B = {
+    liste,
+    bild(dt, hp) {
+      if (!hp || fort) return;
+      if (hinweisT > 0 && (hinweisT -= dt) <= 0) hinweis.style.opacity = 0;
+      for (const a of liste) {
+        const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]);
+        if (!a.scharf) { if (d > a.r + 1) a.scharf = true; continue; }
+        if (d > a.r || Math.abs(hp.y - a.p[1]) > 5) continue;
+        dom();
+        a.scharf = false;
+        if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
+        // gemeinsam: nur der Ersteller des Raums führt weiter, die anderen kommen mit (start.js setzt darf und beiWechsel)
+        if (!U.darf()) { hinweis.textContent = 'Der Ersteller des Raums führt weiter'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
+        U.beiWechsel?.(a.ziel);
+        U.folgen(a.ziel, a.text);
+        return;
+      }
+    },
+  };
+  // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
+  const U = {
+    darf: () => true, beiWechsel: null,
+    folgen(ziel, text = '') {
+      if (fort) return;
+      dom(); fort = true;
+      hinweis.textContent = text; hinweis.style.opacity = text ? 1 : 0; schleier.style.opacity = 1;
+      setTimeout(() => {
+        const q = new URLSearchParams(location.search);
+        q.set('karte', 'elbfurt'); q.set('insel', ziel); q.set('von', INSEL); q.set('direkt', '');
+        verlassenErlauben();
+        location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
+      }, 800);
+    },
+  };
+  return Object.assign(U, { liste, bild: B.bild });
+}
+
 // ---------- Aufbau ----------
 export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   if (!D) throw new Error('elbfurt.js: erst await laden()');
   const gruppe = new T.Group();
-  gruppe.name = 'elbfurt_insel1';
+  gruppe.name = 'elbfurt_insel' + INSEL;
   LAGER.length = 0;
   szene.add(gruppe);
 
@@ -627,6 +729,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const teile = loader => (teileLaden ??= teileBauen(gruppe, welt, loader, stufe !== 'leicht'));
   let fern = null, fernMal = 0;
   const fernAlt = new T.Vector3(1e9, 0, 0), fernAb = stufe === 'leicht' ? 55 : stufe === 'hoch' ? 130 : 80;
+  // Bäume werfen nur bis hier Schatten (der Schattenbereich der Sonne reicht 32 m um den Helden, dahinter fällt es nachts kaum auf)
+  const schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
   wald.laden = async loader => {
     const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
     await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]);
@@ -642,7 +746,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   wald.bild = (kp, sofort) => {
     // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
     if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25)) {
-      fernAlt.copy(kp); fernVerteilen(fern, kp, fernAb); waldBild(kp, true);
+      fernAlt.copy(kp); fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
     } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
     ausrichten(kp);
@@ -655,13 +759,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const flammen = [], lichter = [];
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
-    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : 0.45;
+    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
-    const mitLicht = stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer');
+    // Kohlenbecken (Insel 4) nie: dort leuchtet ein gemeinsames Licht über dem Ritualkreis (marker.lichter)
+    const mitLicht = f.art !== 'kohlenbecken' && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
     const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
@@ -670,6 +775,13 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     L.castShadow = stufe === 'hoch' && f.art === 'lagerfeuer';
     if (L.castShadow) { L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.002; }
     gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3 });
+  }
+  // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
+  // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
+  if (stufe !== 'leicht') for (const l of D.marker.lichter || []) {
+    const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
+    L.position.fromArray(l.p);
+    gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3, m: l });
   }
   for (const l of D.marker.laternen) {
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: 0, tempo: 1.2, saat: flammen.length * 0.7, radius: 0.03, hoehe: 0.09, schritte: 10 });
@@ -694,7 +806,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const kp = M.kampfplatz, kampfplatz = { mitte: new T.Vector3(...kp.mitte), radius: 0 };
   kampfplatz.eingang = new T.Vector3(kampfplatz.mitte.x, kampfplatz.mitte.y, kampfplatz.mitte.z - kp.radius - 2.6);
 
-  // Irrlicht: vom Lagerfeuer den Waldweg entlang, über die Lichtung bis ans Südufer der Furt
+  // Irrlicht: Insel 1 vom Lagerfeuer den Waldweg entlang bis ans Südufer der Furt, Insel 2 über die Trittsteine bis vors Friedhofstor
+  const uebergaenge = uebergaengeBauen(M);
+  gruppe.userData.uebergaenge = uebergaenge;
   const irrlicht = M.irrlicht?.length > 1 ? new Irrlicht(gruppe, M.irrlicht, { stufe }) : null;
   let heldRef = null;
   const figurenListe = [];
@@ -732,6 +846,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
     }
     irrlicht?.bild(dt, hp || null);
+    uebergaenge?.bild(dt, hp || null);
   };
 
   let zeit = 0;
@@ -740,23 +855,42 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     figurenBild(dt);
     deko?.bild(dt);
     for (const K of flammen) K.U.zeit.value += dt;
-    for (const l of lichter) l.L.intensity = l.grund * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
+    for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
     for (const n of nebel) { n.tex.offset.x += n.vx * dt; n.tex.offset.y += n.vz * dt; }
     if (saeule) {
-      const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1);
-      saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls); });
-      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls);
+      // marker.saeule.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
+      const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1), an = D.marker.saeule.an ?? 1;
+      saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls) * an; f.visible = an > 0.005; });
+      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls) * an;
     }
     for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
   };
   const bild = (dt) => { bildExtern = true; schritt(dt); };
 
+  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
+  // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
+  const innen = M.drinnen?.length ? {
+    drinnen: 0, drin: false, dunkel: stufe === 'leicht' ? 0.7 : 0.85,
+    bild(dt, fuss) {
+      let ziel = 0, drin = false;
+      for (const r of M.drinnen) {
+        if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
+        drin = true; ziel = Math.max(ziel, Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)));
+      }
+      this.drin = drin;
+      this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
+    },
+  } : null;
+
   gruppe.updateMatrixWorld(true);
   return {
     gruppe, plattformen: [], parkour: null, puppen: [], kampfplatz, spawns, wald, boden,
-    // Gruppe 1: drei bewegte Leiber am Waldweg (gegner.js, Art leib), lauern bis der Held auf 14 m heran ist; kehren nach 60 s ohne Helden wieder
-    // zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
-    gegnerGruppen: [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }],
-    marker: M, bild, figuren,
+    // Gegner-Gruppen der Insel (gegner.js): marker.gruppen [{ art, radius, wiederkehr, ausloeser, plaetze: [{ art?, p, blick, liegt, wasser, deckung }] }].
+    // Alte Form Insel 1: gruppe1 = drei bewegte Leiber am Waldweg, lauern bis der Held auf 14 m heran ist, kehren nach 60 s ohne Helden
+    // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
+    gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
+      : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
+    marker: M, bild, figuren, innen,
+    uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

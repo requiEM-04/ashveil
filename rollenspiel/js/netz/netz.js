@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.87';
-import { Raum, raumCode, codeOk, codeAus } from './raum.js?v=n0.87';
-import { Lobby } from './lobby.js?v=n0.87';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.87';
-import { Tafel } from './tafel.js?v=n0.87';
-import { GegnerNetz } from './gegnernetz.js?v=n0.87';
-import { profilbildMachen } from './profilbild.js?v=n0.87';
+import { Konto } from './konto.js?v=n0.94';
+import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.94';
+import { Lobby } from './lobby.js?v=n0.94';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.94';
+import { Tafel } from './tafel.js?v=n0.94';
+import { GegnerNetz } from './gegnernetz.js?v=n0.94';
+import { profilbildMachen } from './profilbild.js?v=n0.94';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -26,7 +26,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // Offener Raum dieses Tabs (Rückmeldung 11.12.): wer übers Hauptmenü rausgeht, kommt mit „Zurück in Raum“ wieder hinein.
 // Gleicher Schlüssel in einstieg.js. Vergessen erst beim echten Verlassen (Tafel „Verlassen“, Raum voll, Hauptmenü „Raum verlassen“).
 const RAUM_OFFEN = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '') + 'raumOffen';
-const raumMerken = code => { try { if (code) sessionStorage.setItem(RAUM_OFFEN, code); else sessionStorage.removeItem(RAUM_OFFEN); } catch (e) { /* ohne Speicher */ } };
+const raumMerken = code => { try { if (code) sessionStorage.setItem(RAUM_OFFEN, code); else { sessionStorage.removeItem(RAUM_OFFEN); sessionStorage.removeItem(SEIT_MERK); } } catch (e) { /* ohne Speicher */ } };
 const TAKT = 1 / 20;
 const LAGE = new Set(['s']);    // unzuverlässige Lage-Nachrichten (Prüfhilfe: Schwankung und Verlust nur für diese)
 
@@ -64,7 +64,7 @@ export class Netz {
         if (!lage) this.verzugEnde = t;
       },
       // Neue Verbindung: alle Clip-Zustände noch einmal (an alle, klein) und die Tageszeit
-      beiVerbunden: () => { this.abtaster.allesNeu(); this.gegnerNetz?.neu(); this.zeitSenden(); },
+      beiVerbunden: () => { this.abtaster.allesNeu(); this.gegnerNetz?.neu(); this.zeitSenden(); this.ortSenden(); },
       beiStatus: s => { if (s === 'voll') raumMerken(null); this.gastPruefen(); this.tafel?.neu(); },
     });
     this.gegnerNetz = gegner ? new GegnerNetz({ gegner, raum: this.raum, mitspieler, ich: konto.id }) : null;
@@ -152,6 +152,13 @@ export class Netz {
     } finally { this._bildLaeuft = false; }
   }
 
+  // ---------- Ort: alle spielen auf der Karte (und Insel) des Erstellers ----------
+  // start.js setzt ort { karte, insel } und beiOrt. Der Ersteller meldet seinen Ort bei jeder neuen Verbindung und beim Wechsel
+  // (ortMelden); ein Gast an einem anderen Ort folgt ihm (lädt dorthin neu).
+  get fuehrt() { return !this.verbunden || this.raum.binErsteller; }
+  ortSenden() { if (this.ort && this.verbunden && this.raum.binErsteller && !this.ortWechselt) this.raum.senden({ a: 'ort', ...this.ort }, true); }
+  ortMelden(ort) { this.ortWechselt = true; if (this.verbunden && this.raum.binErsteller) this.raum.senden({ a: 'ort', ...ort }, true); }
+
   // ---------- Ankommende Nachrichten (von: Kennung des Absenders) ----------
   daten(m, von) {
     const f = this.mitspieler.von(von);
@@ -162,6 +169,7 @@ export class Netz {
     else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l, m.id, m.von);
     else if (m.a === 'zeit') { if (von === this.raum.ersterId && !this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
     else if (m.a === 'zug') { if (!this.zustand.tot && !this.mitspieler.friedlich) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
+    else if (m.a === 'ort') { if (von === this.raum.ersterId && !this.raum.binErsteller && !this.ortWechselt) this.beiOrt?.(m); }
     else if (m.a === 'besiegt') this.tafel.meldung('Du hast <b>' + esc(f?.name || 'deinen Mitspieler') + '</b> besiegt.');
     else if (m.a[0] === 'g') this.gegnerNetz?.daten(m, von);
   }
@@ -238,4 +246,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.87';
+export { Mitspieler } from './mitspieler.js?v=n0.94';
