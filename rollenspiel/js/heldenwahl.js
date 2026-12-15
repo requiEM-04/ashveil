@@ -2,9 +2,9 @@
 // (Wunsch 15.12.): konto/konto.js legt ihn im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
 // Mit { test: true } (nur Testgelände) wird nichts gespeichert: Klasse ausprobieren bis zum Neuladen.
 // Eigenes Menü im Stil des Hauptmenüs, läuft im Hauptmenü (nach der Anmeldung) und im Spiel (Einladelink ohne Held).
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.106';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.106';
-import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.106';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.107';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.107';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.107';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -149,7 +149,7 @@ export class Heldenwahl {
     const h = { ...this.wahl };
     this.fest = 'laeuft'; this.markieren();
     let fest = h;
-    try { const K = await import('./konto/konto.js?v=n0.106'); fest = await K.heldFestlegen(h); }
+    try { const K = await import('./konto/konto.js?v=n0.107'); fest = await K.heldFestlegen(h); }
     catch (e) { console.warn('Held nicht gespeichert', e); try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...h, stufe: 1, xp: 0 })); } catch (x) { /* ohne Speicher */ } }
     if (fest.klasse !== h.klasse || fest.element !== h.element) {
       this.el.querySelector('.wurf .hinweis').textContent = 'Dein Konto hat schon einen Helden: ' + (KLASSEN[fest.klasse]?.titel || fest.klasse) + ' · ' + (ELEMENTE[fest.element]?.name || fest.element) + '. Er bleibt.';

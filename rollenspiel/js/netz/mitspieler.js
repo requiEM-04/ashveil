@@ -6,11 +6,11 @@
 // Während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.106';
-import { AKTIV } from '../kampf/elemente.js?v=n0.106';
-import { clipAnwenden } from './spiegel.js?v=n0.106';
-import { SILHOUETTE } from './profilbild.js?v=n0.106';
-import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.106';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.107';
+import { AKTIV } from '../kampf/elemente.js?v=n0.107';
+import { clipAnwenden } from './spiegel.js?v=n0.107';
+import { SILHOUETTE } from './profilbild.js?v=n0.107';
+import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.107';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
