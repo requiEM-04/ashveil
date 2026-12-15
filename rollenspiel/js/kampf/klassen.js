@@ -3,10 +3,10 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.102';
-import { KLASSEN } from './klassen_daten.js?v=n0.102';
-import * as toene from './toene_datei.js?v=n0.102';
-import { WELLE } from './klingenbild.js?v=n0.102';
+import { BLUT } from './formen.js?v=n0.103';
+import { KLASSEN } from './klassen_daten.js?v=n0.103';
+import * as toene from './toene_datei.js?v=n0.103';
+import { WELLE } from './klingenbild.js?v=n0.103';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -192,7 +192,9 @@ export class Faehigkeiten {
     return out.sort((a, b2) => a.entlang - b2.entlang);
   }
   fadenkreuz(max = 30) { const z = this.w.zielpunkt(max); return { punkt: z.punkt, richtung: z.richtung, ziel: this.w.zielFuer(z, 0.12, max) }; }
-  hand() { return this.w.held.punkt(this.w.waffe.art === 'zauber' ? 'Middle1L' : 'Middle1R') || this.brust(); }
+  // Bändigen-Gesten: Zauber kommen aus der Mitte zwischen beiden Händen
+  hand() { const h = this.w.held; if (this.w.gesten) { const l = h.punkt('Middle1L'), r = h.punkt('Middle1R'); if (l && r) return l.add(r).multiplyScalar(0.5); }
+    return h.punkt(this.w.waffe.art === 'zauber' ? 'Middle1L' : 'Middle1R') || this.brust(); }
   // Treffer einer Fähigkeit: Bild aus kitTreffer, Reaktion nach Wucht (unter 1 zuckt, ab 1 taumelt, 'um' nur wo zugesagt),
   // Trefferstopp nur bei echtem Treffer (leicht 55 ms, schwer 95 ms; stopp: false bei Strahlen im Takt)
   hieb(t, n, o = {}) {
@@ -215,8 +217,10 @@ export class Faehigkeiten {
   // Clip passend zur Waffe: hieb (schneller Schlag), boden (Schlag in den Boden), schuss, zauber
   clip(art, o = {}) {
     const w = this.w.waffe, h = this.w.held;
+    const g = this.w.gesten;   // Buch am Gürtel: Gesten statt Buch-Clips (Bodenschlag trifft wie der Glutring bei Bild 23)
     const name = art === 'schuss' ? (w.name === 'muskete' ? 'Muskete_Schuss' : 'Pistole_Schuss')
-      : art === 'zauber' ? 'Zauber_Feuerkugel'
+      : art === 'zauber' ? (g ? 'Geste_Stoss' : 'Zauber_Feuerkugel')
+      : art === 'boden' && g ? 'Geste_Bodenschlag'
       : art === 'boden' ? (w.name === 'hammer' ? 'Hammer_Hieb3' : w.art === 'nah' ? 'Schwert_Sprung' : 'Zauber_Glutring')
       : w.art === 'nah' ? (w.name === 'hammer' ? 'Hammer_Hieb1' : 'Schwert_Hieb1') : w.art === 'fern' ? (w.name === 'muskete' ? 'Muskete_Schuss' : 'Pistole_Schuss') : 'Zauber_Feuerkugel';
     if (!h.hat(name)) return { name, dauer: 0.4 };
@@ -632,12 +636,16 @@ export class Faehigkeiten {
     // Grabeserde: statt des Strahls Steinhagel auf die Fläche am Fadenkreuz (waffen.steinhagel)
     if (w.E.zauber?.r?.form === 'steinhagel') {
       n.blick = this.blick(); n.tempo = 0.6; n.dauer = 0.55;
+      // Bändigen-Gesten: Erdblock (Kontakt Bild 19), sonst der Wurf aus dem Buch
+      if (w.gesten) { h.spiele('Geste_Erdblock', { von: 6 / 30, voll: true, ein: 0.05, aus: 0.2, tempo: 1.3 }); this.warte(n, 13 / 30 / 1.3, () => w.steinhagel()); return; }
       if (h.hat('Zauber_Feuerkugel')) h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo: 1.3 });
       this.warte(n, 9 / 30 / 1.3, () => w.steinhagel());
       return;
     }
     n.blick = this.blick(); n.tempo = 0.3; n.dauer = 0.18 + d.dauer + 0.15;
-    if (h.hat('Zauber_Feuerball_Start')) { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.08, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
+    // Bändigen-Gesten: Doppel-Stoß nach vorn und halten, solange der Strahl läuft
+    if (w.gesten) h.spiele('Geste_Stoss', { von: 6 / 30, bis: 19 / 30, voll: true, halten: true, ein: 0.06, tempo: 1.3 });
+    else if (h.hat('Zauber_Feuerball_Start')) { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.08, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
     const ende = V(), getroffen = new Map();
     const zielEnde = () => { const a = this.hand(), fk = this.fadenkreuz(d.weite), r = fk.punkt.clone().sub(a).normalize(), wand = w.strahl(a, r, d.weite, true); return a.clone().addScaledVector(r, wand ? wand.t : d.weite); };
     ende.copy(zielEnde());
@@ -650,7 +658,7 @@ export class Faehigkeiten {
     let haft = null;
     n.weiter = (n2, dt = 0) => {
       n2.blick = this.blick();
-      if (!n2.los || n2.t > 0.18 + d.dauer) { if (n2.t > 0.18 + d.dauer && !n2.aus) { n2.aus = true; h.halte(w.waffe.haltung.name, w.waffe.haltung); } return; }
+      if (!n2.los || n2.t > 0.18 + d.dauer) { if (n2.t > 0.18 + d.dauer && !n2.aus) { n2.aus = true; h.halte(w.waffe.haltung.name, w.waffe.haltung); if (w.gesten) h.weiter({ tempo: 1.2 }); } return; }
       if (haft && (haft.tot || haft.rumpf.distanceTo(this.hand()) > d.weite + 2)) haft = null;
       ende.copy(haft ? haft.rumpf : zielEnde());
       const a = this.hand(), r = ende.clone().sub(a), L = r.length(); r.normalize();
@@ -712,7 +720,7 @@ export class Faehigkeiten {
     this.kosten(d.kosten);
     n.blick = blick; n.tempo = 0.2;
     const c = this.clip('boden', { tempo: 1.3 });
-    const treff = (c.name === 'Zauber_Glutring' ? 23 / 30 : c.name === 'Hammer_Hieb3' ? 25 / 30 : 35 / 30) / 1.3;
+    const treff = (c.name === 'Zauber_Glutring' || c.name === 'Geste_Bodenschlag' ? 23 / 30 : c.name === 'Hammer_Hieb3' ? 25 / 30 : 35 / 30) / 1.3;
     n.dauer = treff + 0.3;
     const L = Math.max(1, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), dir, d.weite, 0.4)));
     this.zb.lebenFluss(this.brust(), { folgen: () => this.fuss().add(V(0, 0.1, 0)) }, BLUT, 8);

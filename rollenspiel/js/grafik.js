@@ -73,7 +73,11 @@ export class Grafik {
     // Nur die Größe setzen: der Schatten-Knoten passt sein Ziel beim nächsten Bild selbst an. Früher wurde das Ziel hier
     // weggeworfen (Weg aus dem alten Renderer): mit WebGPU zeigten die Materialien danach auf zerstörte Texturen, jedes Bild
     // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Rückmeldung 09.12.)
-    this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
+    // Unter WebGPU die Schattenkarte zur Laufzeit nicht in der Größe ändern: three r187 zerstört dabei die alte Tiefentextur,
+    // die Materialien zeigen aber weiter darauf (Grafikfehler in jedem Bild, dann Neustart mit WebGL; ausgelöst z. B. von der
+    // automatischen Umstellung auf „leicht“ in den ersten Sekunden). Die neue Größe gilt dort ab dem nächsten Laden.
+    if (!this.schattenFest) this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
+    this.schattenFest = this.backend === 'WebGPU';
     this.nachbild?.stufeSetzen(stufe);
     this.groesse();
   }
