@@ -4,9 +4,10 @@
 // voll (kein langsames Nachladen), das Leben nicht. Bei null Leben kippen sie um, versinken und steigen nach einer Weile an einer anderen Stelle aus der Erde.
 // Ein voll geladener Kopfschuss des Schützen (135 bis 155) wirft sie in einem Treffer um. Nur lokal (zu zweit sieht jeder seine eigenen).
 import * as T from 'drei';
-import { Puppen, leinenTextur, kopfTextur } from './puppen.js?v=n0.98';
-import { ELEMENTE } from './elemente.js?v=n0.98';
-import * as toene from './toene_datei.js?v=n0.98';
+import { Puppen, leinenTextur, kopfTextur, zusammen } from './puppen.js?v=n0.99';
+import { ELEMENTE } from './elemente.js?v=n0.99';
+import * as toene from './toene_datei.js?v=n0.99';
+import { setzStil, schalt } from './anzeige.js?v=n0.99';
 
 export const STROHMANN = {
   leben: 100, schild: 50,
@@ -44,8 +45,12 @@ export class Strohmaenner extends Puppen {
     // Rundschild am linken Arm, Eisenrand und Buckel
     const schild = new T.Group(); schild.position.set(-0.56, 1.4, 0.08); schild.rotation.set(0, 0.2, 0);
     const brett = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.035, 22), m.schildHolz); brett.rotation.x = Math.PI / 2; schild.add(brett);
-    const rand = new T.Mesh(new T.TorusGeometry(0.22, 0.014, 6, 28), m.eisen); schild.add(rand);
-    const buckel = new T.Mesh(new T.SphereGeometry(0.06, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.eisen); buckel.rotation.x = Math.PI / 2; buckel.position.z = 0.018; schild.add(buckel);
+    // Eisenrand und Buckel als ein Netz (ein Zeichenaufruf weniger je Strohmann und Pass)
+    const eisen = zusammen([
+      { geo: new T.TorusGeometry(0.22, 0.014, 6, 28), px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 },
+      { geo: new T.SphereGeometry(0.06, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), px: 0, py: 0, pz: 0.018, rx: Math.PI / 2, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 },
+    ]);
+    schild.add(new T.Mesh(eisen, m.eisen));
     schild.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     p.wipp.add(schild); p.schildBild = schild;
     // Collider dieser Puppe (zum Abschalten und Umsetzen) mit Abstand zum Fußpunkt
@@ -166,12 +171,13 @@ export class Strohmaenner extends Puppen {
       p.zeigen = Math.max(0, p.zeigen - dt);
       v.copy(p.p); v.y = p.wurzel.position.y + 2.25; v.project(kamera);
       const an = p.zeigen > 0 && p.wurzel.visible && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      p.leiste.classList.toggle('an', an);
+      schalt(p.leiste, 'an', an);
       if (!an) continue;
-      p.leiste.style.transform = `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
-      p.leiste.querySelector('.schild .wert').style.transform = `scaleX(${s.toFixed(3)})`;
-      p.leiste.querySelector('.leben .wert').style.transform = `scaleX(${l.toFixed(3)})`;
-      p.leiste.querySelector('.leben .nach').style.transform = `scaleX(${p.nachL.toFixed(3)})`;
+      const L = p.leisteEl ??= { s: p.leiste.querySelector('.schild .wert'), l: p.leiste.querySelector('.leben .wert'), n: p.leiste.querySelector('.leben .nach') };
+      setzStil(p.leiste, 'transform', `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`);
+      setzStil(L.s, 'transform', `scaleX(${s.toFixed(3)})`);
+      setzStil(L.l, 'transform', `scaleX(${l.toFixed(3)})`);
+      setzStil(L.n, 'transform', `scaleX(${p.nachL.toFixed(3)})`);
     }
   }
 }

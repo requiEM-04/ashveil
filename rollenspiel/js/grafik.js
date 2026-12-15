@@ -20,7 +20,10 @@ export class Grafik {
     this.canvas = canvas;
     this.stufe = stufe;
     const webgl = new URLSearchParams(location.search).has('webgl');
-    this.r = new T.WebGPURenderer({ canvas, antialias: STUFEN[stufe].kanten, forceWebGL: webgl, powerPreference: 'high-performance' });
+    // Grafikkarten-Zeit (Zeitstempel) nur im Messlauf (?messen): dann misst der Bericht, wie lange die Grafikkarte je Bild rechnet
+    const messen = new URLSearchParams(location.search).has('messen');
+    this.r = new T.WebGPURenderer({ canvas, antialias: STUFEN[stufe].kanten, forceWebGL: webgl, powerPreference: 'high-performance', trackTimestamp: messen && !webgl });
+    this.gpuZeiten = [];
     await this.r.init();
     // Grafikfehler zählen: Gerät verloren oder viele Prüffehler hintereinander = das Bild steht, obwohl das Spiel läuft.
     // Dann meldet beiStoerung (start.js lädt einmal mit WebGL 2 neu), statt ein Standbild zu lassen.
@@ -40,6 +43,7 @@ export class Grafik {
     this.r.shadowMap.type = T.PCFShadowMap;
 
     this.szene = new T.Scene();
+    this.lagenSparen();
     this.szene.background = new T.Color('#cdd6de');
     this.szene.fog = new T.Fog('#cdd6de', 90, 320);
     this.kamera = new T.PerspectiveCamera(64, 1, 0.05, 600);
@@ -100,7 +104,68 @@ export class Grafik {
   }
 
   // Mit Nachbild (Leuchten, Hitzeflimmern, Frost) über die Pipeline, sonst direkt
-  bild() { if (this.nachbild?.an) this.nachbild.render(); else this.r.render(this.szene, this.kamera); }
+  bild() {
+    const t0 = performance.now();
+    this.leereAus();
+    this._lagenFrisch = false; this._imBild = true;
+    try { if (this.nachbild?.an) this.nachbild.render(); else this.r.render(this.szene, this.kamera); } finally { this._imBild = false; }
+    this.zeitBild = performance.now() - t0;   // Zeichen-Befehle dieses Bildes (Messlauf)
+    if (this.r.backend?.trackTimestamp && (this._tsTakt = ((this._tsTakt || 0) + 1) % 8) === 0) this.gpuHolen();
+  }
+
+  // Grafikkarten-Zeit je Bild aus den Zeitstempeln (nur WebGPU mit ?messen): alle Pässe eines Bildes (Schatten, Szene, Nachbild)
+  // zusammen, in gpuZeiten (der Messlauf holt sie ab). Regelmäßig auslesen, sonst läuft der Vorrat an Abfragen voll.
+  gpuHolen() {
+    const pool = this.r.backend?.timestampQueryPool?.render;
+    if (!pool || this._gpuWartet) return;
+    this._gpuWartet = true;
+    Promise.resolve(this.r.resolveTimestampsAsync('render')).then(() => {
+      const je = new Map();
+      for (const [k, ms] of pool.timestamps || []) { const f = +(/:f(\d+)$/.exec(k)?.[1]); if (f > (this._gpuBild ?? -1)) je.set(f, (je.get(f) || 0) + ms); }
+      for (const [f, ms] of je) { this._gpuBild = Math.max(this._gpuBild ?? -1, f); if (ms > 0 && ms < 1000) this.gpuZeiten.push(ms); }
+      if (this.gpuZeiten.length > 2000) this.gpuZeiten.splice(0, this.gpuZeiten.length - 2000);
+    }).catch(() => {}).finally(() => { this._gpuWartet = false; });
+  }
+
+  // Name der Grafikkarte für den Messbericht (so genau, wie der Browser ihn verrät)
+  karte() {
+    try {
+      const i = this.r.backend?.device?.adapterInfo;
+      if (i) return [i.vendor, i.architecture, i.description].filter(Boolean).join(' ') || '?';
+      const gl = this.r.backend?.gl, e = gl?.getExtension('WEBGL_debug_renderer_info');
+      return (e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER)) || '?';
+    } catch (e) { return '?'; }
+  }
+
+  // Weltlagen der Szene (three ruft das je Pass auf, also auch für den Schatten noch einmal): nur einmal je Bild, und
+  // unsichtbare oberste Gruppen (Gegner-Vorrat, freie Mitspieler-Plätze, geparkte Effekte, zusammen über 80 % aller Objekte
+  // mit gut 1000 Knochen) rechnen nur ihre eigene Lage, nicht die aller Kinder. Wird eine Gruppe sichtbar, rechnet sie im
+  // selben Bild wieder ganz (matrixWorldNeedsUpdate). Ausdrückliche Aufrufe wie innen.updateMatrixWorld(true) bleiben genau.
+  lagenSparen() {
+    const g = this, sz = this.szene;
+    sz.updateMatrixWorld = function (force) {
+      if (g._imBild) { if (g._lagenFrisch && !force) return; g._lagenFrisch = true; }
+      if (this.matrixAutoUpdate) this.updateMatrix();
+      if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; force = true; }
+      for (const c of this.children) {
+        if (c.visible) { c.updateMatrixWorld(force); continue; }
+        if (c.matrixAutoUpdate) c.updateMatrix();
+        c.matrixWorld.multiplyMatrices(this.matrixWorld, c.matrix);
+        c.matrixWorldNeedsUpdate = true;
+      }
+    };
+  }
+
+  // Leere Teilchen-Netze (InstancedMesh mit count 0, die Effekt-Pools) ganz aus dem Bild nehmen: three zeichnet sie zwar nicht,
+  // rechnet für jedes aber trotzdem Knoten, Uniforms und Bindungen durch (Haupt- und Schattenpass). Ausgeblendet über die
+  // Ebenen-Maske, damit kein eigenes visible der Effekte überschrieben wird. Die Liste wird alle 2 s neu gesammelt.
+  leereAus() {
+    if (!this._leere || (this._leereT = (this._leereT || 0) + 1) > 120) {
+      this._leereT = 0; this._leere = [];
+      this.szene.traverse(o => { if (o.isInstancedMesh && o.frustumCulled === false && (o.layers.mask === 1 || o.userData.leerAus)) { o.userData.leerAus = true; this._leere.push(o); } });
+    }
+    for (const o of this._leere) o.layers.mask = o.count > 0 ? 1 : 0;
+  }
 }
 
 // Schachbrett in Weltkoordinaten auf jeder Fläche (wie eine Entwickler-Testkarte), Kantenlänge in Metern.

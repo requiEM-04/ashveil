@@ -6,10 +6,11 @@
 // Während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.98';
-import { AKTIV } from '../kampf/elemente.js?v=n0.98';
-import { clipAnwenden } from './spiegel.js?v=n0.98';
-import { SILHOUETTE } from './profilbild.js?v=n0.98';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.99';
+import { AKTIV } from '../kampf/elemente.js?v=n0.99';
+import { clipAnwenden } from './spiegel.js?v=n0.99';
+import { SILHOUETTE } from './profilbild.js?v=n0.99';
+import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.99';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -177,16 +178,19 @@ class Figur {
     const abstand = v.distanceTo(this.gruppe.kamera.position);
     v.project(this.gruppe.kamera);
     const sichtbar = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && abstand < 60;
-    this.leiste.classList.toggle('an', sichtbar);
-    this.leiste.classList.toggle('tot', this.z.tot);
+    schalt(this.leiste, 'an', sichtbar);
+    schalt(this.leiste, 'tot', this.z.tot);
+    const L = this.leisteEl ??= { wert: this.leiste.querySelector('.wert'), nach: this.leiste.querySelector('.nach'),
+      zWert: this.zeile.querySelector('.wert'), zNach: this.zeile.querySelector('.nach') };
+    const a = `scaleX(${anteil.toFixed(3)})`, n = `scaleX(${this.nach.toFixed(3)})`;
     if (sichtbar) {
-      this.leiste.style.transform = `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
-      this.leiste.querySelector('.wert').style.transform = `scaleX(${anteil.toFixed(3)})`;
-      this.leiste.querySelector('.nach').style.transform = `scaleX(${this.nach.toFixed(3)})`;
+      setzStil(this.leiste, 'transform', `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`);
+      setzStil(L.wert, 'transform', a);
+      setzStil(L.nach, 'transform', n);
     }
-    this.zeile.classList.toggle('tot', this.z.tot);
-    this.zeile.querySelector('.wert').style.transform = `scaleX(${anteil.toFixed(3)})`;
-    this.zeile.querySelector('.nach').style.transform = `scaleX(${this.nach.toFixed(3)})`;
+    schalt(this.zeile, 'tot', this.z.tot);
+    setzStil(L.zWert, 'transform', a);
+    setzStil(L.zNach, 'transform', n);
   }
 }
 

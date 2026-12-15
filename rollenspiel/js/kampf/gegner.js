@@ -30,12 +30,13 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.98';
-import * as klang from '../../../js/klang.js?v=n0.98';
-import * as toene from './toene_datei.js?v=n0.98';
-import { AKTIV } from './elemente.js?v=n0.98';
-import { Verkohlen } from './verkohlen.js?v=n0.98';
-import { Held } from '../held.js?v=n0.98';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.99';
+import * as klang from '../../../js/klang.js?v=n0.99';
+import * as toene from './toene_datei.js?v=n0.99';
+import { AKTIV } from './elemente.js?v=n0.99';
+import { Verkohlen } from './verkohlen.js?v=n0.99';
+import { Held } from '../held.js?v=n0.99';
+import { setzStil, schalt } from './anzeige.js?v=n0.99';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -220,7 +221,7 @@ export class Gegner {
     const mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !augen.includes(m)) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];
-    held.innen.traverse(o => { if (o.isSkinnedMesh) haut.push(o); });
+    held.innen.traverse(o => { if (o.isSkinnedMesh && !/eye/i.test(o.name)) haut.push(o); });   // Augen liegen im Kopf: kein eigener Umriss (9 Aufrufe je Gegner)
     for (const o of haut) {
       const h = new T.SkinnedMesh(o.geometry, umriss);
       h.bind(o.skeleton, o.bindMatrix); h.bindMode = o.bindMode;
@@ -1235,11 +1236,11 @@ export class Gegner {
       const v = this._v.copy(g.held.huelle.position); v.y += 1.62 * g.w.groesse + 0.42;
       v.project(this.kamera);
       const sichtbar = g.zeigen > 0 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      g.leiste.classList.toggle('an', sichtbar);
+      schalt(g.leiste, 'an', sichtbar);
       if (sichtbar) {
-        g.leiste.style.transform = `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
-        g.leiste.querySelector('.wert').style.transform = `scaleX(${g.anzeige.toFixed(3)})`;
-        g.leiste.querySelector('.nach').style.transform = `scaleX(${g.nach.toFixed(3)})`;
+        setzStil(g.leiste, 'transform', `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`);
+        setzStil(g.leisteWert ??= g.leiste.querySelector('.wert'), 'transform', `scaleX(${g.anzeige.toFixed(3)})`);
+        setzStil(g.leisteNach ??= g.leiste.querySelector('.nach'), 'transform', `scaleX(${g.nach.toFixed(3)})`);
       }
     }
   }

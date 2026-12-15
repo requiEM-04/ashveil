@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.98';
-import { FussIK } from './fuss_ik.js?v=n0.98';
+import { W } from './werte.js?v=n0.99';
+import { FussIK } from './fuss_ik.js?v=n0.99';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -48,6 +48,40 @@ const ZEITEN = { Jump_Start_Stand: { von: 4, ende: 26 }, Jump_Start_Stand_2: { v
   Jump_Land: { von: 0, ende: 26 }, Jump_Land_2: { von: 2 }, Jump_Land_3: { von: 2 }, Jump_Land_Hart: { von: 0 }, Jump_Land_Hart_2: { von: 1 } };
 const _q = new T.Quaternion(), _v = new T.Vector3();
 
+// Leistung (Messlauf 15.12.): die Augen kommen aus der Datei als 4 Netze je Auge (Lederhaut, Iris, Pupille, Rand), also
+// 8 Zeichenaufrufe je Figur. Hier zu zwei Netzen für beide Augen mit Vertex-Farben: „knochen“ (Lederhaut) und „auge“
+// (Iris, Pupille, Rand: die Teile, die bei glimmenden Gegner-Augen leuchten, gleiche Namensregel wie gegner.js).
+// Alle Teile hängen am selben Skelett; Lagen werden in den Bindungsraum des ersten Teils umgerechnet.
+const GLIMM = /^(auge|pupille)/i;
+function augenZusammen(innen) {
+  const teile = [];
+  innen.traverse(o => { if (o.isSkinnedMesh && /eyes/i.test(o.name) && !/brow|lash/i.test(o.name) && !Array.isArray(o.material)) teile.push(o); });
+  if (teile.length < 4 || teile.some(o => o.skeleton !== teile[0].skeleton)) return;
+  const basis = teile[0], inv = basis.bindMatrix.clone().invert(), mit = new Set(Object.keys(basis.geometry.attributes));
+  for (const o of teile) for (const k of [...mit]) if (!o.geometry.attributes[k]) mit.delete(k);
+  for (const [name, glimm, rau] of [['knochen', false, 0.32], ['auge', true, 0.22]]) {
+    const gruppe = teile.filter(o => GLIMM.test(o.material.name || '') === glimm);
+    if (!gruppe.length) continue;
+    const geos = gruppe.map(o => {
+      const g = new T.BufferGeometry();
+      for (const k of mit) g.setAttribute(k, o.geometry.attributes[k].clone());
+      if (o.geometry.index) g.setIndex(o.geometry.index.clone());
+      g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.bindMatrix));
+      const n = g.attributes.position.count, c = o.material.color, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new T.BufferAttribute(a, 3));
+      return g;
+    });
+    const geo = T.mergeGeometries(geos, false);
+    if (!geo) return;
+    const netz = new T.SkinnedMesh(geo, new T.MeshStandardMaterial({ name, color: '#ffffff', vertexColors: true, roughness: rau, metalness: 0 }));
+    netz.name = 'augen_' + name + '_eyes';
+    basis.parent.add(netz);
+    netz.bind(basis.skeleton, basis.bindMatrix.clone());
+  }
+  for (const o of teile) o.parent.remove(o);
+}
+
 export class Held {
   // Für Figuren der Karte (Margarete): eigener Satz kleidung, Farben rollen, groesse (Anteil der Heldengröße); clips = Clips des
   // Helden teilen (gleiches Skelett, gleiche Knochennamen), dann lädt nur Körper und Kleidung
@@ -59,6 +93,7 @@ export class Held {
     ]);
     const extra = geteilt ? [] : await Promise.all(CLIP_DATEIEN.map(p => loader.loadAsync(MODELLE + p).catch(() => null)));
     const innen = koerper.scene;
+    augenZusammen(innen);
     const clips = new Map(koerper.animations.map(c => [c.name, c]));
     if (geteilt) for (const [n, c] of geteilt) clips.set(n, c);
     this.groesse = groesse;
@@ -146,7 +181,8 @@ export class Held {
     this.variantenFrei = {};
     this.buchArm = false;              // Buch in der linken Hand: Arm ruhig vor dem Bauch (buch_schicht.glb), sonst schwingt er mit
     this.buchW = 0; this.buchT = 0;
-    innen.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    // Augen, Brauen und Wimpern werfen keinen Schatten (liegen im Kopf; je Auge vier Netze, das waren 9 Schatten-Aufrufe je Figur)
+    innen.traverse(o => { if (o.isMesh) { o.castShadow = !/eye/i.test(o.name); o.receiveShadow = true; o.frustumCulled = false; } });
 
     // Größe: Kopfknochen auf 1,62 m (Figur etwa 1,78 m), Breite nach W.breite
     if (skala == null) {

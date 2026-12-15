@@ -5,8 +5,9 @@
 // Kollision. Lädt der Bausatz nicht, zeichnen einfache eigene Formen an denselben Plätzen.
 // Zufällige Wiederkehr-Punkte: spawns (Lichtungen ohne Baum in der Nähe, Blick zur Mitte).
 import * as T from 'drei';
-import { festesNetz, festeSaeule, R } from './physik.js?v=n0.98';
-import { Wald } from './wald.js?v=n0.98';
+import { festesNetz, festeSaeule, R } from './physik.js?v=n0.99';
+import { Wald } from './wald.js?v=n0.99';
+import { rauschTextur } from './rauschen.js?v=n0.99';
 
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Abgang zur Krypta, Übungsplatz und Kampfplatz';
@@ -60,12 +61,15 @@ export function hoehe(x, z) {
 // Waldboden: Laubstreu als Kachel (rollenspiel/texturen/, selbst gezeichnet, Werkzeug werkzeuge/waldboden_backen.mjs),
 // zwei Lagen in verschiedener Größe und Drehung gegen sichtbare Wiederholung; dazu Moosflecken und an steilen Stellen Fels.
 // Höhe der Blätter und Zweige als Bump (nicht auf „leicht“).
+// Rauschen gebacken wie auf Insel 1 (rauschen.js, gleiche Frequenzen): sieben Rausch-Oktaven je Bildpunkt kosteten im Messlauf
+// gut ein Viertel der Bildzeit. Anisotrope Filterung je Stufe (8 nur auf „hoch“).
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 function bodenMaterial(stufe) {
-  const { positionWorld, normalWorld, mix, color, smoothstep, mx_fractal_noise_float, vec2, vec3, float, texture, bumpMap } = T.TSL;
+  const { positionWorld, normalWorld, mix, color, smoothstep, vec2, float, texture, bumpMap } = T.TSL;
+  const aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 2;
   const lade = (name, farbe) => {
     const t = new T.TextureLoader().load(TEXTUREN + name);
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso;
     if (farbe) t.colorSpace = T.SRGBColorSpace;
     return t;
   };
@@ -75,9 +79,8 @@ function bodenMaterial(stufe) {
   const KACHEL = 2.6;                                   // m je Kachel (Eichenblatt gut 10 cm)
   const uv1 = p.div(KACHEL);
   const uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(KACHEL * 1.73).add(0.37);
-  const gross = mx_fractal_noise_float(vec3(p.mul(0.045), 0.3), 3, 2.0, 0.5);
-  const mittel = mx_fractal_noise_float(vec3(p.mul(0.16), 2.1), 2, 2.0, 0.5);
-  const fein = mx_fractal_noise_float(vec3(p.mul(0.7), 1.7), 2, 2.0, 0.5);
+  const rausch = (frequenz, periode, kanal) => texture(rauschTextur(), p.mul(frequenz / periode))[kanal].sub(0.5).mul(2);
+  const gross = rausch(0.045, 8, 'r'), mittel = rausch(0.16, 16, 'g'), fein = rausch(0.7, 16, 'b');
   const steil = float(1).sub(normalWorld.y);
   const lage = smoothstep(-0.12, 0.12, mittel);
   const laub = mix(texture(laubT, uv1).rgb, texture(laubT, uv2).rgb, lage);
