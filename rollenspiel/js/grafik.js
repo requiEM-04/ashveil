@@ -15,6 +15,9 @@ export function gewaehlteStufe() {
 }
 export function stufeMerken(s) { try { localStorage.setItem(SCHLUESSEL, s); } catch (e) { /* ohne Speicher */ } }
 
+// Nur im Sonnenschatten sichtbar (Ebene der Schatten-Netze; die Kamera zeichnet nur Ebene 0)
+export const SCHATTEN_EBENE = 5;
+
 export class Grafik {
   async start(canvas, stufe) {
     this.canvas = canvas;
@@ -55,6 +58,8 @@ export class Grafik {
     this.sonne.castShadow = true;
     const sk = this.sonne.shadow.camera;
     sk.left = -32; sk.right = 32; sk.top = 32; sk.bottom = -32; sk.near = 1; sk.far = 160;
+    // Ebene SCHATTEN_EBENE: Netze nur für den Schatten (vereinfachte Gegner-Körper), die Kamera sieht sie nicht
+    sk.layers.enable(SCHATTEN_EBENE);
     this.sonne.shadow.bias = -0.0004;
     this.sonne.shadow.normalBias = 0.03;
     this.szene.add(this.sonne, this.sonne.target);

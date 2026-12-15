@@ -37,6 +37,8 @@ import { AKTIV } from './elemente.js?v=n0.104';
 import { Verkohlen } from './verkohlen.js?v=n0.104';
 import { Held } from '../held.js?v=n0.104';
 import { setzStil, schalt } from './anzeige.js?v=n0.104';
+import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.104';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -127,6 +129,62 @@ function umrissMaterial() {
   m.u = u;
   return m;
 }
+// Umriss als ein Netz je Figur, vereinfacht (Messlauf 15.12.: nachts je Gegner 7 Hüllen, bei fünf Gegnern 35 Aufrufe und
+// 400 Tsd. Dreiecke, ein Drittel der Szene). Alle Hautteile hängen am selben Skelett (skelettTeilen); die Hülle braucht nur Lage,
+// Normale und Gewichte. Nähte werden nach Lage verschweißt, dann auf UMRISS_ANTEIL der Dreiecke vereinfacht (meshoptimizer).
+// Einmal je Vorlage (Klone teilen die Geometrie). Passt etwas nicht (andere Skelette, Lagen), bleibt es bei einer Hülle je Teil.
+const UMRISS_ANTEIL = 0.22, UMRISS_FEHLER = 0.005;
+const UMRISS_GEO = new Map();
+const SCHATTEN_MAT = new T.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
+function umrissGeometrie(teile) {
+  const key = teile.map(o => o.geometry.uuid).join();
+  if (UMRISS_GEO.has(key)) return UMRISS_GEO.get(key);
+  let geo = null;
+  try {
+    const a = teile[0];
+    // „attached“: die Lage des Netzes selbst zählt nicht (three rechnet mit dem Kehrwert der eigenen Weltmatrix), nur Skelett und bindMatrix
+    const gleich = o => o.skeleton === a.skeleton && o.bindMatrix.equals(a.bindMatrix) && o.bindMode === a.bindMode && (o.bindMode === 'attached' || (o.parent === a.parent && o.matrix.equals(a.matrix)));
+    if (!MeshoptSimplifier.supported) throw new Error('ohne WebAssembly');
+    const anders = teile.find(o => !gleich(o));
+    if (anders) throw new Error('Teile passen nicht (' + anders.name + ': ' + (anders.skeleton !== a.skeleton ? 'Skelett' : !anders.bindMatrix.equals(a.bindMatrix) ? 'bindMatrix' : 'Lage') + ')');
+    const P = [], N = [], SI = [], SW = [], I = [];
+    let basis = 0;
+    for (const o of teile) {
+      const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+      if (!pos || !nor || !si || !sw) throw new Error('Attribute fehlen');
+      const n = pos.count, lage = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { lage[i * 3] = pos.getX(i); lage[i * 3 + 1] = pos.getY(i); lage[i * 3 + 2] = pos.getZ(i); }
+      const roh = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
+      const zu = MeshoptSimplifier.generatePositionRemap(lage, 3);
+      const idx = roh.map(i => zu[i]);
+      const ziel = Math.max(36, Math.floor(idx.length * UMRISS_ANTEIL / 3) * 3);
+      const [ein] = MeshoptSimplifier.simplify(idx, lage, 3, ziel, UMRISS_FEHLER, ['Prune']);
+      // nur benutzte Ecken übernehmen
+      const neu = new Map();
+      for (const i of ein) {
+        let k = neu.get(i);
+        if (k === undefined) {
+          k = basis + neu.size; neu.set(i, k);
+          P.push(lage[i * 3], lage[i * 3 + 1], lage[i * 3 + 2]);
+          N.push(nor.getX(i), nor.getY(i), nor.getZ(i));
+          SI.push(si.getX(i), si.getY(i), si.getZ(i), si.getW(i));
+          SW.push(sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i));
+        }
+        I.push(k);
+      }
+      basis += neu.size;
+    }
+    geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+    geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(SI, 4));
+    geo.setAttribute('skinWeight', new T.Float32BufferAttribute(SW, 4));
+    geo.setIndex(basis > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1));
+    geo.computeBoundingSphere();
+  } catch (e) { console.warn('Umriss bleibt je Teil:', e?.message || e); geo = null; }
+  UMRISS_GEO.set(key, geo);
+  return geo;
+}
 
 // Welle n: 2 + n Kämpfer (höchstens 5), ab Welle 2 einer davon der Hauptmann. Im Raum je weiterer Spieler ein Kämpfer mehr
 // (Raum bis vier: bis 8 Gegner); dafür sind immer 7 Kämpfer vorgebaut, bei allen gleich (Gäste zeigen sie nach Nummer)
@@ -161,6 +219,7 @@ export class Gegner {
 
   // Figuren vorab bauen (sieben Kämpfer, ein Hauptmann; WELLEN), versteckt; Schwert aus derselben Datei wie beim Helden
   async laden(loader) {
+    try { await MeshoptSimplifier.ready; } catch (e) { /* Umriss je Teil */ }
     let schwert = null;
     try { schwert = (await loader.loadAsync(MODELLE + 'schwert.glb')).scene; } catch (e) { console.warn('Gegner-Schwert fehlt', e); }
     // eigene Körper je Art (gleiches Skelett wie der Held, Clips geteilt); fehlt die Datei, nimmt die Art den Helden als Vorbild
@@ -214,11 +273,21 @@ export class Gegner {
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !augen.includes(m)) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];
     held.innen.traverse(o => { if (o.isSkinnedMesh && !/eye/i.test(o.name)) haut.push(o); });   // Augen liegen im Kopf: kein eigener Umriss (9 Aufrufe je Gegner)
-    for (const o of haut) {
-      const h = new T.SkinnedMesh(o.geometry, umriss);
+    const geoU = haut.length ? umrissGeometrie(haut) : null;
+    for (const o of geoU ? [haut[0]] : haut) {
+      const h = new T.SkinnedMesh(geoU || o.geometry, umriss);
       h.bind(o.skeleton, o.bindMatrix); h.bindMode = o.bindMode;
       h.castShadow = false; h.receiveShadow = false;
       o.add(h);
+    }
+    // Schatten aus demselben vereinfachten Netz (Messlauf 15.12.: fünf Gegner warfen 440 Tsd. Dreiecke in die Schattenkarte).
+    // Es liegt nur auf der Schatten-Ebene; die Körperteile selbst werfen keinen Schatten mehr.
+    if (geoU) {
+      const s = new T.SkinnedMesh(geoU, SCHATTEN_MAT);
+      s.bind(haut[0].skeleton, haut[0].bindMatrix); s.bindMode = haut[0].bindMode;
+      s.castShadow = true; s.receiveShadow = false; s.layers.set(SCHATTEN_EBENE);
+      haut[0].add(s);
+      for (const o of haut) o.castShadow = false;
     }
     // Außer Sicht nicht zeichnen (auch die Welle hinter der Kamera; Messlauf 15.12.): Hülle der Ruhe-Haltung, groß genug für
     // Ausfallschritte und die Rückenlage mit dem Kopf 1,8 m hinter dem Platz. Die Umriss-Hülle hat dieselbe Geometrie.
