@@ -364,7 +364,12 @@ async function start() {
   // ---------- Pause-Tafel ----------
   const pause = $('#pause');
   $('#laden').hidden = true;
-  pause.hidden = false;
+  // Nach dem Laden kein Pausenmenü (15.12.): das Bild läuft schon, ein Hinweis bittet um den Klick (oder eine Taste), der die Maus
+  // fängt. Prüfungen (?ohnefang) und der Messlauf bleiben bei der Pause mit „Spielen“.
+  const ohnePause = !kq.has('ohnefang') && !kq.has('messen');
+  pause.hidden = ohnePause;
+  const klickHinweis = $('#klickHinweis');
+  if (klickHinweis) klickHinweis.hidden = !ohnePause;
   $('#technik').textContent = `Technik: ${grafik.backend} · three.js r${T.REVISION} · Rapier`;
   const stufenKnoepfe = [...document.querySelectorAll('#stufen button')];
   const stufeZeigen = () => stufenKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.stufe === grafik.stufe));
@@ -429,7 +434,13 @@ async function start() {
   let elementZeigenSpaeter = () => {};
   $('#heldNeu').onclick = () => wahl.oeffnen({ abbrechbar: true });
   heldZeigen();
-  if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) wahl.oeffnen({ abbrechbar: false });
+  if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) { if (klickHinweis) klickHinweis.hidden = true; wahl.oeffnen({ abbrechbar: false }); }
+  // Taste statt Klick: eine Taste zählt als Nutzer-Geste, damit darf die Seite die Maus fangen (nur solange der Hinweis steht)
+  addEventListener('keydown', e => {
+    if (!klickHinweis || klickHinweis.hidden || eingabe.gefangen || e.code === 'Escape' || e.code === 'Tab' || e.code === 'F11') return;
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    eingabe.fangen();
+  });
   // Element wechseln (Pause): Zauber, Effekte und Farben folgen sofort
   // Fehlt ein spielbares Element in der Seite (alte, zwischengespeicherte index.html), Knopf aus dem Element-Blatt ergänzen
   const ELEMENT_KURZ = { schwarzfeuer: 'Brand, Fläche', dunkelblitz: 'Ladung, Betäubung', pesthauch: 'Gift-Stapel, Gas', schwarzwasser: 'Nässe, Stoß, Sog', grabeserde: 'Erschüttern, Wall, Gruben', blut: 'Bluten, Lebensraub, Blutpreis' };
@@ -501,6 +512,7 @@ async function start() {
     if (an && messAuto) { messAuto = false; $('#messen').textContent = 'Messlauf abbrechen'; messlauf.starten(); }
     if (!an) messlauf.pausiert();
     if (an) regler.umschalten(false);
+    if (klickHinweis) klickHinweis.hidden = true;
     pause.hidden = an || regler.offen;
     if (abgelehnt) $('#los').textContent = 'Maus nicht gefangen, bitte noch einmal klicken';
   };
@@ -727,7 +739,7 @@ async function start() {
     }
     // Krypta: wer durchs Tor geht, sieht in der Ego-Sicht (enge Treppe und Gänge), draußen wieder über die Schulter
     kam.ego = (krypta?.drin || innen?.drin) && !zustand.tot ? 1 : 0;
-    if (kam.egoIst > 0) held.auge(kam.auge);
+    if (kam.egoIst > 0) { held.auge(kam.auge); kam.augeWurzel = held.huelle.position; kam.augeDreh = held.huelle.rotation.y; }
     if (!pause.hidden) zeitZeigen();
     kam.tempo = Math.hypot(steuerung.v.x, steuerung.v.z); kam.inLuft = !steuerung.amBoden;
     kam.folgen(dt, fz);

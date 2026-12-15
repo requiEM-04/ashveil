@@ -25,6 +25,8 @@ export class Verfolger {
     this.kino = null; this.kinoAus = null;
     // Ego-Sicht (in engen Räumen, z. B. der Krypta): ego 0/1 von außen, egoIst gleitet weich; auge = Augenpunkt des Helden
     this.ego = 0; this.egoIst = 0; this.auge = new T.Vector3(); this._auge = new T.Vector3(); this._augeDa = false;
+    // ruhige Ego-Sicht: Augenpunkt relativ zur Figur (wurzel = Fußpunkt der Hülle, dreh = ihre Gier), stark geglättet
+    this.augeWurzel = null; this.augeDreh = 0; this._aug = new T.Vector3(); this._augZiel = new T.Vector3(); this._Y = new T.Vector3(0, 1, 0);
     this._q = new T.Quaternion(); this._m = new T.Matrix4(); this._a = new T.Vector3(); this._b = new T.Vector3();
   }
 
@@ -123,19 +125,33 @@ export class Verfolger {
     let dg = this.gier - this._gierAlt; this._gierAlt = this.gier;
     dg = Math.atan2(Math.sin(dg), Math.cos(dg));
     const drehRate = dt > 0 ? dg / dt : 0;
-    const neigZiel = Math.max(-0.044, Math.min(0.044, drehRate * 0.012)) * Math.min(1, sprint + (this.inLuft ? 0.5 : 0)) * ruhe * (1 - this.zielIst);
+    const neigZiel = Math.max(-0.044, Math.min(0.044, drehRate * 0.012)) * Math.min(1, sprint + (this.inLuft ? 0.5 : 0)) * ruhe * (1 - this.zielIst) * (1 - this.egoIst);
     this.neig = (this.neig || 0) + (neigZiel - (this.neig || 0)) * Math.min(1, dt * 6);
     this.k.rotation.set(this.nick, this.gier, this.neig);
     // Ego-Sicht: in 0,4 s vom Platz hinter der Schulter zu den Augen (Blickrichtung bleibt gleich, nur der Standort wandert);
     // das Auge folgt dem Kopf leicht geglättet, ein Stück vor dem Gesicht, damit der (ausgeblendete) Kopf nie ins Bild ragt
+    // Ruhig (15.12.: vorher folgte das Auge dem Kopfknochen fast ungeglättet und schwang bei Hieben 30 cm mit): der Augenpunkt zählt
+    // im Rahmen der Figur, quer und längs folgt er Ausfallschritten nur träge (0,6 s), in der Höhe etwas schneller (Ducken, Rutschen)
     this.egoIst += Math.max(-dt / 0.4, Math.min(dt / 0.4, this.ego - this.egoIst));
     if (this.egoIst > 0.001) {
-      if (!this._augeDa || sofort) { this._auge.copy(this.auge); this._augeDa = true; }
+      if (this.augeWurzel) {
+        const z = this._augZiel.copy(this.auge).sub(this.augeWurzel).applyAxisAngle(this._Y, -this.augeDreh);
+        if (!this._augeDa || sofort) this._aug.copy(z);
+        else {
+          const kq = 1 - Math.exp(-dt / 0.6), kh = 1 - Math.exp(-dt / 0.2);
+          this._aug.x += (z.x - this._aug.x) * kq; this._aug.z += (z.z - this._aug.z) * kq; this._aug.y += (z.y - this._aug.y) * kh;
+        }
+        this._auge.copy(this._aug).applyAxisAngle(this._Y, this.augeDreh).add(this.augeWurzel);
+        this._augeDa = true;
+      } else if (!this._augeDa || sofort) { this._auge.copy(this.auge); this._augeDa = true; }
       else this._auge.lerp(this.auge, 1 - Math.exp(-dt / 0.07));
       const u = this.egoIst * this.egoIst * (3 - 2 * this.egoIst);
-      const a = this._a.copy(this._auge).add(this.vorne(this._b).multiplyScalar(0.14));
+      const a = this._a.copy(this._auge).add(this.vorne(this._b).multiplyScalar(0.12));
       this.k.position.lerp(a, u);
     } else this._augeDa = false;
+    // Nahebene: in der Ego-Sicht schneidet sie, was näher als 12 cm an der Kamera liegt (eigene Schultern, Kragen)
+    const nah = 0.05 + 0.07 * Math.min(1, this.egoIst * 1.5);
+    if (Math.abs(this.k.near - nah) > 0.004 || (nah === 0.05 && this.k.near !== 0.05)) { this.k.near = nah; this.k.updateProjectionMatrix(); }
     // nach der Kamerafahrt weich zurück hinter den Helden
     if (this.kinoAus) {
       const A = this.kinoAus; A.t += dt;

@@ -1,0 +1,39 @@
+// Sichtfeld für Instanzen (Bäume, ferner Wald, Lager-Teile). three.js prüft das Sichtfeld je Netz; ein InstancedMesh mit Bäumen
+// über die ganze Insel ist aber immer „im Bild“ (Messung 15.12., Insel 1: mit Blick weg vom Lager zeichnete die Kamera 480 Tsd.
+// Dreiecke außer Sicht). Darum wählen die Verteiler (wald.js, elbfurt.js) beim Neuverteilen nur Instanzen im Sichtfeld.
+// Neu verteilt wird, sobald sich der Blick um mehr als DREH dreht oder die Kamera ROLL m wandert (stand zählt hoch). Weil die Liste
+// zwischen zwei Verteilungen gilt, prüft SICHT gegen ein weiteres Sichtfeld (+ WEITER Grad) mit Rand. Was Schatten ins Bild
+// werfen kann, zählen die Verteiler selbst immer mit (Instanzen im Schattenbereich der Sonne). ?sichtalle schaltet es ab.
+import * as T from 'drei';
+
+const DREH = Math.cos(T.MathUtils.degToRad(7)), ROLL = 4, WEITER = 26;
+const ALLE = new URLSearchParams(location.search).has('sichtalle');
+
+class Sicht {
+  constructor() {
+    this.stand = 0; this.bereit = false;
+    this.kam = new T.PerspectiveCamera();
+    this.fr = new T.Frustum(); this.m = new T.Matrix4(); this.kugel = new T.Sphere();
+    this.r = new T.Vector3(); this.rAlt = new T.Vector3(); this.pAlt = new T.Vector3(1e9, 0, 0); this.p = new T.Vector3();
+  }
+  // je Bild vor den Verteilern: Kamera der Szene
+  bild(kamera) {
+    if (ALLE) return;
+    kamera.getWorldDirection(this.r); kamera.getWorldPosition(this.p);
+    if (this.bereit && this.r.dot(this.rAlt) > DREH && this.p.distanceToSquared(this.pAlt) < ROLL * ROLL) return;
+    this.rAlt.copy(this.r); this.pAlt.copy(this.p);
+    const k = this.kam;
+    k.fov = Math.min(160, kamera.fov + WEITER); k.aspect = kamera.aspect; k.near = 0.1; k.far = kamera.far;
+    k.position.copy(this.p); k.quaternion.copy(kamera.getWorldQuaternion(k.quaternion));
+    k.updateProjectionMatrix(); k.updateMatrixWorld(true);
+    this.fr.setFromProjectionMatrix(this.m.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse));
+    this.bereit = true; this.stand++;
+  }
+  // Kugel (Mitte x, y, z, Halbmesser r) im erweiterten Sichtfeld? Vor dem ersten Bild: alles
+  sieht(x, y, z, r) {
+    if (!this.bereit) return true;
+    this.kugel.center.set(x, y, z); this.kugel.radius = r + 2;
+    return this.fr.intersectsSphere(this.kugel);
+  }
+}
+export const SICHT = new Sicht();

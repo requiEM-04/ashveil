@@ -1239,8 +1239,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
 
   // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
+  // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
+  // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
+  const handlicht = M.drinnen?.length ? new T.PointLight('#ffb36b', 0, 14, 1.3) : null;
+  if (handlicht) gruppe.add(handlicht);
+  const HANDLICHT = stufe === 'leicht' ? 7 : 4;
+  let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, drin: false, dunkel: stufe === 'leicht' ? 0.7 : 0.85,
+    drinnen: 0, drin: false, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
     bild(dt, fuss) {
       let ziel = 0, drin = false;
       for (const r of M.drinnen) {
@@ -1249,6 +1255,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       }
       this.drin = drin;
       this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
+      flacker += dt;
+      handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
+      handlicht.intensity = HANDLICHT * this.drinnen * (0.9 + 0.06 * Math.sin(flacker * 7.1) + 0.04 * Math.sin(flacker * 16.3));
     },
   } : null;
 

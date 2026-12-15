@@ -253,7 +253,8 @@ export class Held {
     this.huelle.add(this.neiger);
     this.neiger.add(innen);
     this.innen = innen;
-    this.kopf = innen.getObjectByName('Head');   // Ego-Sicht: Kopf ausblenden (Knochen fast auf null), Augenpunkt
+    this.kopf = innen.getObjectByName('Head');   // Ego-Sicht: Augenpunkt
+    this.hals = innen.getObjectByName('Neck') || this.kopf;   // Ego-Sicht: Hals mit Kopf, Kapuze und Kragen ausblenden (Knochen fast auf null)
     this.breiteSetzen(W.breite);
 
     // Animation in zwei Hälften
@@ -525,9 +526,17 @@ export class Held {
   // Kleine Drehungen nimmt die Hüfte, ab etwa 15° treten die Füße. Steht der Blick still, treten die Füße
   // ihren Schritt zu Ende (die Hülle dreht gegen, der Körper bleibt in Blickrichtung) oder gleiten zurück.
   // Ego-Sicht: Kopf (mit Haaren, Kapuze, Hut) verschwindet, sonst steckt die Kamera darin
-  kopfZeigen(an) { if (this.kopf) this.kopf.scale.setScalar(an ? 1 : 0.001); }
-  // Augenpunkt in Weltkoordinaten (etwas über dem Kopfknochen)
-  auge(v) { if (!this.kopf) return v.copy(this.huelle.position).setY(this.huelle.position.y + 1.68); this.kopf.getWorldPosition(v); v.y += 0.09 * this.skala; return v; }
+  // (15.12.: vorher nur der Kopf; Kragen und Kapuzenrand am Hals kamen bei Hieben vor die Kamera)
+  kopfZeigen(an) { if (this.hals) this.hals.scale.setScalar(an ? 1 : 0.001); }
+  // Augenpunkt in Weltkoordinaten (etwas über dem Kopfknochen); ein ausgeblendeter Hals zählt dafür in voller Größe
+  auge(v) {
+    if (!this.kopf) return v.copy(this.huelle.position).setY(this.huelle.position.y + 1.68);
+    const s = this.hals.scale.x;
+    if (s !== 1 && this.hals !== this.kopf) { this.hals.scale.setScalar(1); this.kopf.updateWorldMatrix(true, false); }
+    this.kopf.getWorldPosition(v);
+    if (s !== 1 && this.hals !== this.kopf) this.hals.scale.setScalar(s);
+    v.y += 0.09 * this.skala; return v;
+  }
 
   blickFuer(dt, blick, steht) {
     const d = this.drehStand;
