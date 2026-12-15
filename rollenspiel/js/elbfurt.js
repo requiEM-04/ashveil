@@ -11,13 +11,14 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.100';
-import { Wald } from './wald.js?v=n0.100';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.100';
-import { Irrlicht } from './irrlicht.js?v=n0.100';
-import { clipDateienDazu, Held } from './held.js?v=n0.100';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.100';
-import { rauschTextur } from './rauschen.js?v=n0.100';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.101';
+import { Wald } from './wald.js?v=n0.101';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.101';
+import { Irrlicht } from './irrlicht.js?v=n0.101';
+import { clipDateienDazu, Held } from './held.js?v=n0.101';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.101';
+import { rauschTextur } from './rauschen.js?v=n0.101';
+import { Bildfiguren } from './bildfiguren.js?v=n0.101';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -494,6 +495,81 @@ function figurBauen(vorlage, art, p, blick, gruppe, eigene = null) {
   gruppe.add(k.huelle);
   return { k, art, blick0: blick, blick, phase: Math.random() * 10, schatten: true };
 }
+// ---------- Menge im Lager als 2D-Figuren (bildfiguren.js) ----------
+// Söldner und Tross des Belagerungsheers in gedeckten Farben (wie die Wachen), je Art eine Haltung. Sie stehen um die Feuer, an den
+// Geschützen, bei den Waffenständern und als Posten an der Palisade. Fern als Bildkarte; die nächsten übernimmt eine echte 3D-Figur
+// aus einem kleinen Vorrat (gleiche Clips und Kleidung, umgefärbt).
+const MENGE = {
+  posten: { farben: NPC.wache.farben, stand: ['Lager_Wache', 'Idle_Sword'] },
+  posten_b: { farben: { stoff_wams: '#2a2624', stoff_hose: '#1b1a19', strumpf: '#24211f', leder: '#1a140f', metall: '#7d7f80', leinen: '#8f8774' }, stand: ['Lager_Wache', 'Idle_Sword'] },
+  sitzt_a: { farben: NPC.jost.farben, stand: ['Lager_Sitzen', 'Idle_2'] },
+  sitzt_b: { farben: { stoff_wams: '#2f3a2a', stoff_hose: '#22231f', strumpf: '#2a2b26', leder: '#1e1711', metall: '#6f6d66', leinen: '#9b927f' }, stand: ['Lager_Sitzen', 'Idle_1'] },
+  steht_a: { farben: { stoff_wams: '#4d2a20', stoff_hose: '#262220', strumpf: '#332c27', leder: '#22180f', metall: '#5e5b54', leinen: '#a0937c' }, stand: ['Idle_3', 'Idle'] },
+  steht_b: { farben: { stoff_wams: '#3a3d42', stoff_hose: '#1d1e21', strumpf: '#2a2b2e', leder: '#1b1510', metall: '#8a8c8e', leinen: '#a29a88' }, stand: ['Idle_1', 'Idle'] },
+  tross: { farben: { stoff_wams: '#5e5547', stoff_hose: '#3a342c', strumpf: '#4a4339', leder: '#2b2017', metall: '#55524b', leinen: '#b3a993' }, stand: ['Idle_2', 'Idle'] },
+};
+const standVon = (k, l) => l.find(n => k.hat(n)) || 'Idle';
+// Plätze aus den Teilen des Lagers (insel1.json, teile + marker); jede Stelle wird gegen die Grundrisse der Teile, die Wege und die
+// benannten Figuren geprüft, so steht niemand in einem Zelt oder auf dem Weg des Irrlichts
+function mengePlaetze(M, teile) {
+  if (!teile?.length) return [];
+  const raus = [], frei = (x, z, r = 0.45) => {
+    for (const t of teile) {
+      const dx = x - t.x, dz = z - t.z, c = Math.cos(t.dreh), s = Math.sin(t.dreh);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;   // in die Achsen des Teils (Drehung um y)
+      if (Math.abs(lx) < t.halb[0] + r && Math.abs(lz) < t.halb[1] + r) return false;
+    }
+    const nah = (p, d) => Math.hypot(x - p[0], z - p[2]) < d;
+    for (const n of Object.values(M.npc || {})) if (nah(n.p, 1.6)) return false;
+    for (const sp of M.spawns || []) if (nah(sp.p, 2.2)) return false;
+    for (const a of M.ausgaenge || []) if (nah(a.p, (a.r || 2) + 2)) return false;
+    for (const b of M.beute || []) if (nah(b.p, 2.2)) return false;
+    const w = M.irrlicht || [];
+    for (let i = 0; i + 1 < w.length; i++) {
+      const ax = w[i][0], az = w[i][2], bx = w[i + 1][0] - ax, bz = w[i + 1][2] - az, l2 = bx * bx + bz * bz || 1;
+      const u = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / l2));
+      if (Math.hypot(x - ax - u * bx, z - az - u * bz) < 1.8) return false;
+    }
+    return !raus.some(q => Math.hypot(q.p[0] - x, q.p[2] - z) < 1.1);
+  };
+  const setzen = (art, x, z, blick) => { if (!frei(x, z)) return false; raus.push({ art, p: [x, hoehe(x, z), z], blick }); return true; };
+  let saat = 7;
+  const zufall = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
+  const sitzer = ['sitzt_a', 'sitzt_b'], steher = ['steht_a', 'steht_b', 'tross'];
+  // um die Feuer: Lagerfeuer vier, Kochfeuer drei; sitzend und stehend gemischt, alle schauen in die Glut
+  for (const f of M.feuer || []) {
+    if (f.art !== 'lagerfeuer' && f.art !== 'kochfeuer') continue;
+    const n = f.art === 'lagerfeuer' ? 5 : 3, r = f.art === 'lagerfeuer' ? 2.9 : 1.9, w0 = zufall() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      for (const dw of [0, 0.3, -0.3]) {
+        const w = w0 + (i + dw) * Math.PI * 2 / n, x = f.p[0] + Math.sin(w) * r, z = f.p[2] + Math.cos(w) * r;
+        const art = i % 2 ? steher[Math.floor(zufall() * 3)] : sitzer[i % 4 ? 1 : 0];
+        if (setzen(art, x, z, Math.atan2(f.p[0] - x, f.p[2] - z))) break;
+      }
+    }
+  }
+  // Mitte des Lagers: Richtung „innen“ für Posten an der Palisade
+  const zelte = teile.filter(t => t.art.startsWith('zelt'));
+  const cx = zelte.reduce((a, t) => a + t.x, 0) / (zelte.length || 1), cz = zelte.reduce((a, t) => a + t.z, 0) / (zelte.length || 1);
+  let pal = 0;
+  for (const t of teile) {
+    const c = Math.cos(t.dreh), s = Math.sin(t.dreh);
+    if (t.art === 'palisade' && pal++ % 7 === 3) {
+      // Normale des Zauns (lokale z-Achse), nach innen gedreht; der Posten steht innen und schaut hinaus
+      let nx = s, nz = c;
+      if ((cx - t.x) * nx + (cz - t.z) * nz < 0) { nx = -nx; nz = -nz; }
+      setzen(pal % 2 ? 'posten' : 'posten_b', t.x + nx * 1.5, t.z + nz * 1.5, Math.atan2(-nx, -nz));
+    } else if (t.art === 'feldschlange') {
+      // Bedienung links und rechts vom Rohr, Blick in Schussrichtung (lokale +z)
+      for (const sx of [-1, 1]) setzen(sx < 0 ? 'posten' : 'steht_b', t.x + c * sx * (t.halb[0] + 0.55) - s * 0.4, t.z - s * sx * (t.halb[0] + 0.55) - c * 0.4, t.dreh);
+    } else if (t.art === 'waffenstaender') {
+      // einer vor dem Ständer, mit Blick darauf (welche Seite frei ist)
+      for (const sz of [1, -1]) if (setzen(steher[Math.floor(zufall() * 3)], t.x + s * sz * 1.05, t.z + c * sz * 1.05, Math.atan2(-s * sz, -c * sz))) break;
+    }
+  }
+  return raus;
+}
+
 // Phiole des Verwundeten: Glas mit dunklem Inhalt (Dämonenblut, Akt-1-Entwurf), Korken; glimmt schwach karmesin
 function phioleBauen(p) {
   const g = new T.Group();
@@ -876,6 +952,12 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   wasser.receiveShadow = true; gruppe.add(wasser);
 
   grenzWaende(welt);
+  // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision)
+  const mengePlan = (D.marker.menge || (INSEL === '1' ? mengePlaetze(D.marker, D.teile) : [])).filter(p => MENGE[p.art]);
+  if (!D.hockerDa) {
+    D.hockerDa = true;
+    for (const p of mengePlan) if (p.art.startsWith('sitzt')) D.teile.push({ art: 'kiste', x: p.p[0], y: p.p[1], z: p.p[2], dreh: p.blick, gr: 0.6, halb: [0.28, 0.19] });
+  }
   teileKollision(welt);
   waldKollision(welt);
 
@@ -976,7 +1058,61 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   let heldRef = null;
   const figurenListe = [];
   gruppe.userData.figuren = figurenListe; gruppe.userData.irrlicht = irrlicht;   // für Prüfskripte
-  const figuren = async (vorlage, loader) => {
+  // 2D-Figuren: Bildkarten für ferne Leute (benannte Figuren ab NAH, die Menge im Lager), dazu ein kleiner Vorrat echter 3D-Figuren,
+  // der die nächsten aus der Menge übernimmt
+  const NAH = stufe === 'hoch' ? 30 : stufe === 'mittel' ? 22 : 16, VORRAT = stufe === 'hoch' ? 5 : stufe === 'mittel' ? 3 : 2;
+  let bilder = null;
+  const menge = [], vorrat = [];
+  gruppe.userData.menge = menge; gruppe.userData.vorrat = vorrat;
+  const posieren = (k) => { for (let i = 0; i < 14; i++) k.bild(0.1, { tempo: 0, amBoden: true, steigt: false }); };
+  const umfaerben = (v, art) => {
+    const def = MENGE[art];
+    v.k.innen.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const rolle = Object.keys(def.farben).find(r => (m.name || '').toLowerCase().includes(r));
+        if (rolle) m.color?.set(def.farben[rolle]);
+      }
+    });
+    v.k.gangSetzen({ stand: standVon(v.k, def.stand), gehen: 'Walk', laufen: 'Run' });
+    v.art = art;
+  };
+  const bildfigurenBauen = (vorlage, renderer) => {
+    const plaetze = mengePlan;
+    const arten = [], weg = [];
+    for (const f of figurenListe) if (!f.liegt) { posieren(f.k); arten.push({ name: 'npc:' + f.art, k: f.k }); }
+    for (const art of [...new Set(plaetze.map(p => p.art))].filter(a => MENGE[a])) {
+      const k = vorlage.klon(MENGE[art].farben);
+      k.gangSetzen({ stand: standVon(k, MENGE[art].stand), gehen: 'Walk', laufen: 'Run' });
+      posieren(k);
+      arten.push({ name: art, k });
+      (vorrat.length < VORRAT ? vorrat : weg).push({ k, art, f: null });
+    }
+    if (!arten.length) return;
+    // auf „leicht“ werfen die Figuren keinen echten Schatten: dort bleibt der weiche Fleck auch unter den 3D-Figuren
+    bilder = new Bildfiguren(renderer, { schattenImmer: SCHATTEN_AB === 0 }).backen(arten);
+    gruppe.userData.bilder = bilder;
+    // überzählige Aufnahme-Figuren wieder weg (Geometrie teilen sie mit dem Helden, nur die Materialien sind eigen)
+    for (const w of weg) w.k.innen.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
+    for (const v of vorrat) {
+      v.k.huelle.visible = false; gruppe.add(v.k.huelle);
+      v.k.innen.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 1.35; o.frustumCulled = true;
+        o.castShadow = SCHATTEN_AB > 0 && o.userData.wirft !== false; });
+    }
+    const karten = [];
+    for (const f of figurenListe) if (!f.liegt) { f.karte = karten.length; karten.push({ art: 'npc:' + f.art, p: f.k.huelle.position.clone(), blick: f.blick0 }); }
+    for (const pl of plaetze) {
+      if (!MENGE[pl.art]) continue;
+      const m = { ...pl, karte: karten.length, v: null, blick0: pl.blick };
+      karten.push({ art: pl.art, p: pl.p, blick: pl.blick });
+      menge.push(m);
+      // niemand läuft durch die Menge: schmale Säule je Figur
+      festeSaeule(welt, { x: pl.p[0], y: pl.p[1] + 0.9, z: pl.p[2] }, 0.9, 0.3);
+    }
+    bilder.setzen(karten, gruppe);
+  };
+  const figuren = async (vorlage, loader, renderer = null) => {
     heldRef = vorlage;
     for (const [name, n] of Object.entries(M.npc || {})) {
       // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
@@ -998,9 +1134,41 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       figurenListe.push(f);
       if (V0.phiole) gruppe.add(phioleBauen(V0.phiole));
     }
+    if (renderer) try { bildfigurenBauen(vorlage, renderer); } catch (e) { console.warn('2D-Figuren:', e); bilder = null; }
   };
   const _hv = new T.Vector3();
   const SCHATTEN_AB = stufe === 'hoch' ? 35 : stufe === 'mittel' ? 20 : 0, SICHT_AB = stufe === 'hoch' ? 140 : stufe === 'mittel' ? 100 : 70;
+  // Menge: alle 0,25 s die nächsten (bis VORRAT, innerhalb NAH) an die 3D-Figuren aus dem Vorrat geben, die übrigen als Karte
+  let mengeTakt = 0;
+  const mengeBild = (dt, hp) => {
+    mengeTakt -= dt;
+    if (mengeTakt <= 0) {
+      mengeTakt = 0.25;
+      for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
+      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).slice(0, vorrat.length);
+      for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
+      for (const m of nahe) {
+        if (m.v) continue;
+        const v = vorrat.find(x => !x.f);
+        if (!v) break;
+        if (v.art !== m.art) umfaerben(v, m.art);
+        v.f = m; m.v = v; m.blick = m.blick0;
+        v.k.huelle.position.fromArray(m.p); v.k.huelle.rotation.y = m.blick; v.k.huelle.visible = true;
+        bilder.zeigen(m.karte, false);
+      }
+    }
+    for (const v of vorrat) {
+      if (!v.f) continue;
+      const m = v.f, dx = hp.x - m.p[0], dz = hp.z - m.p[2];
+      // wer steht, schaut sich nach dem Helden um, wer sitzt, bleibt beim Feuer
+      if (!m.art.startsWith('sitzt')) {
+        const ziel = Math.hypot(dx, dz) < 6 ? Math.atan2(dx, dz) : m.blick0, wd = Math.atan2(Math.sin(ziel - m.blick), Math.cos(ziel - m.blick));
+        m.blick += Math.max(-1.6 * dt, Math.min(1.6 * dt, wd));
+        v.k.huelle.rotation.y = m.blick;
+      }
+      v.k.bild(dt, { tempo: 0, amBoden: true, steigt: false });
+    }
+  };
   const figurenBild = (dt) => {
     const hp = heldRef?.huelle?.position;
     for (const f of figurenListe) {
@@ -1015,10 +1183,15 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       const ab = hp ? _hv.copy(f.k.huelle.position).distanceTo(hp) : 0;
       const schatten = ab < SCHATTEN_AB;
       if (schatten !== f.schatten) { f.schatten = schatten; f.k.innen.traverse(o => { if (o.isMesh) o.castShadow = schatten && o.userData.wirft !== false; }); }
-      f.k.huelle.visible = ab < SICHT_AB;
+      // mit Bildkarte: nah die 3D-Figur, fern die Karte (2 m Spielraum, damit es an der Grenze nicht flackert)
+      if (bilder && f.karte != null) {
+        const nah = ab < NAH + (f.k.huelle.visible ? 2 : 0);
+        f.k.huelle.visible = nah; bilder.zeigen(f.karte, !nah);
+      } else f.k.huelle.visible = ab < SICHT_AB;
       f.acc = (f.acc || 0) + dt;
       if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
     }
+    if (bilder && menge.length && hp) mengeBild(dt, hp);
     irrlicht?.bild(dt, hp || null);
     uebergaenge?.bild(dt, hp || null);
     beute?.bild(dt, hp || null);

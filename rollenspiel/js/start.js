@@ -1,48 +1,49 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.100';
-import { physikStart, Kapsel } from './physik.js?v=n0.100';
-import * as testKarte from './testgelaende.js?v=n0.100';
-import * as lichtung from './lichtung.js?v=n0.100';
-import { Eingabe } from './eingabe.js?v=n0.100';
-import { Verfolger } from './kamera.js?v=n0.100';
-import { Held } from './held.js?v=n0.100';
-import { Steuerung } from './steuerung.js?v=n0.100';
-import { Pruefstand } from './pruefstand.js?v=n0.100';
-import { Regler } from './regler.js?v=n0.100';
-import { W } from './werte.js?v=n0.100';
-import { Staub } from './staub.js?v=n0.100';
-import { Druckwelle } from './druckwelle.js?v=n0.100';
-import { Windschweif } from './windschweif.js?v=n0.100';
-import * as toene from './kampf/toene_datei.js?v=n0.100';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.100';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.100';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.100';
-import { Parkour } from './parkour.js?v=n0.100';
-import { Effekte } from './kampf/effekte.js?v=n0.100';
-import { Puppen } from './kampf/puppen.js?v=n0.100';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.100';
-import { Zahlen } from './kampf/zahlen.js?v=n0.100';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.100';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.100';
-import { Gegner } from './kampf/gegner.js?v=n0.100';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.100';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.100';
-import { Nachbild } from './kampf/nachbild.js?v=n0.100';
-import { randPuls } from './kampf/teilchen.js?v=n0.100';
-import { Tageszeit } from './tageszeit.js?v=n0.100';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.100';
-import { Ziele } from './kampf/ziele.js?v=n0.100';
-import { Zustand } from './kampf/zustand.js?v=n0.100';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.100';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.100';
-import { Messlauf } from './messlauf.js?v=n0.100';
-import { Krypta } from './krypta.js?v=n0.100';
-import { Arena } from './arena.js?v=n0.100';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.100';
-import { Windstreifen } from './windstreifen.js?v=n0.100';
-import { Bewegungston } from './bewegungston.js?v=n0.100';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.101';
+import { physikStart, Kapsel } from './physik.js?v=n0.101';
+import * as testKarte from './testgelaende.js?v=n0.101';
+import * as lichtung from './lichtung.js?v=n0.101';
+const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
+import { Eingabe } from './eingabe.js?v=n0.101';
+import { Verfolger } from './kamera.js?v=n0.101';
+import { Held } from './held.js?v=n0.101';
+import { Steuerung } from './steuerung.js?v=n0.101';
+import { Pruefstand } from './pruefstand.js?v=n0.101';
+import { Regler } from './regler.js?v=n0.101';
+import { W } from './werte.js?v=n0.101';
+import { Staub } from './staub.js?v=n0.101';
+import { Druckwelle } from './druckwelle.js?v=n0.101';
+import { Windschweif } from './windschweif.js?v=n0.101';
+import * as toene from './kampf/toene_datei.js?v=n0.101';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.101';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.101';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.101';
+import { Parkour } from './parkour.js?v=n0.101';
+import { Effekte } from './kampf/effekte.js?v=n0.101';
+import { Puppen } from './kampf/puppen.js?v=n0.101';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.101';
+import { Zahlen } from './kampf/zahlen.js?v=n0.101';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.101';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.101';
+import { Gegner } from './kampf/gegner.js?v=n0.101';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.101';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.101';
+import { Nachbild } from './kampf/nachbild.js?v=n0.101';
+import { randPuls } from './kampf/teilchen.js?v=n0.101';
+import { Tageszeit } from './tageszeit.js?v=n0.101';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.101';
+import { Ziele } from './kampf/ziele.js?v=n0.101';
+import { Zustand } from './kampf/zustand.js?v=n0.101';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.101';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.101';
+import { Messlauf } from './messlauf.js?v=n0.101';
+import { Krypta } from './krypta.js?v=n0.101';
+import { Arena } from './arena.js?v=n0.101';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.101';
+import { Windstreifen } from './windstreifen.js?v=n0.101';
+import { Bewegungston } from './bewegungston.js?v=n0.101';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -87,14 +88,19 @@ async function start() {
   const welt = await physikStart();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
-  // Karte: die Lichtung im Wald; das graue Testgelände mit Parkour unter ?karte=test; weitere Karten (z. B. ?karte=elbfurt)
-  // als eigenes Modul js/<name>.js, nur bei Bedarf geladen. Ein Modul mit laden() holt vorher seine Daten (Höhe, Plätze),
-  // damit hoehe() und gelaendeBauen() danach ohne Warten laufen.
+  // Karte: das Spiel beginnt auf der ersten spielbaren Karte (Akt I, Elbfurt, ohne ?insel Insel 1). Das Testgelände, die Lichtung
+  // mit Puppen, Strohmännern, Krypta und Arena, bleibt unter ?karte=lichtung, das graue mit Parkour unter ?karte=test. Der Messlauf
+  // (?messen) läuft immer auf der Lichtung, damit die Messungen vergleichbar bleiben. Weitere Karten als eigenes Modul js/<name>.js,
+  // nur bei Bedarf geladen. Ein Modul mit laden() holt vorher seine Daten (Höhe, Plätze), damit hoehe() und gelaendeBauen() danach
+  // ohne Warten laufen.
   const loader = new T.GLTFLoader();
-  const karteName = new URLSearchParams(location.search).get('karte') || '';
+  const kq = new URLSearchParams(location.search);
+  const karteName = kq.get('karte') || (kq.has('messen') ? 'lichtung' : STANDARD_KARTE);
+  if (karteName === 'lichtung' || karteName === 'test') { document.title = 'Ashveil · Testgelände'; $('#laden .unter').textContent = 'Testgelände'; }
+  else if (karteName !== 'elbfurt') $('#laden .unter').textContent = '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.100`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.101`); await KARTE.laden?.(loader, stufe); }
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -154,7 +160,7 @@ async function start() {
   const gegner = new Gegner({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, platz: kampfplatz, gruppen: gegnerGruppen });
   await gegner.laden(loader);
   // Figuren der Karte (Elbfurt: Leute im Lager, der Verwundete) nach dem Vorbild des Helden; Takt über karteBild
-  try { await figuren?.(held, loader); } catch (e) { console.warn('Figuren der Karte:', e); }
+  try { await figuren?.(held, loader, grafik.r); } catch (e) { console.warn('Figuren der Karte:', e); }
   // Zu zweit: der andere Held, gebaut wie die Gegner vor dem Anhängen der Waffen; ist ein Ziel wie Puppen und Gegner
   const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte });
   // Großer Gegner der Insel (marker.boss): eigene Ziele-Gruppe mit Schwachstellen. Insel 6: der Glockenleib (kampf/glockenleib.js),
@@ -165,10 +171,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.100'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.101'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.100'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.101'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -251,16 +257,16 @@ async function start() {
   }
   // Gemeinsam: alle auf der Karte und Insel des Erstellers. Er meldet seinen Ort (netz.ortSenden); ein Gast an einem anderen Ort lädt
   // dorthin neu. Übergänge zwischen Inseln öffnet nur der Ersteller, die Gäste kommen mit. Gegner-Nachrichten tragen den Ort.
-  const ORT = { karte: KARTE === testKarte ? 'test' : KARTE === lichtung ? '' : karteName, insel: KARTE.INSEL || '' };
+  const ORT = { karte: KARTE === testKarte ? 'test' : KARTE === lichtung ? 'lichtung' : karteName, insel: KARTE.INSEL || '' };
   netz.ort = ORT;
   if (netz.gegnerNetz) netz.gegnerNetz.ort = ORT.karte + ':' + ORT.insel;
   netz.beiOrt = m => {
-    const karte = m.karte || '', insel = m.insel || '';
+    const karte = m.karte || STANDARD_KARTE, insel = m.insel || '';
     if (karte === ORT.karte && insel === ORT.insel) return;
     netz.ortWechselt = true;
     if (uebergang && karte === ORT.karte) { uebergang.folgen(insel, '', m.an); return; }
     const q = new URLSearchParams(location.search);
-    karte ? q.set('karte', karte) : q.delete('karte');
+    q.set('karte', karte);
     insel ? q.set('insel', insel) : q.delete('insel');
     q.delete('von'); q.delete('an'); q.set('direkt', '');
     verlassenErlauben();
@@ -460,6 +466,7 @@ async function start() {
     if (grafik.backend === 'WebGPU' && !messQ.has('messen')) {
       verlassenErlauben();
       const q = new URLSearchParams(location.search); q.set('direkt', ''); q.set('messen', '');
+      if (!['lichtung', 'test'].includes(q.get('karte'))) { q.set('karte', 'lichtung'); q.delete('insel'); q.delete('an'); q.delete('von'); }
       location.search = q.toString().replace(/=(&|$)/g, '$1');
       return;
     }
