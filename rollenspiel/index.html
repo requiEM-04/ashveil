@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="stil.css?v=n0.104">
   <link rel="stylesheet" href="menue/menue.css?v=n0.104">
   <link rel="stylesheet" href="ui.css?v=n0.104">
+  <link rel="stylesheet" href="konto.css?v=n0.104">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -43,9 +44,25 @@
       <div class="zeile"><span>Wechsel</span><div class="wahl" data-wahl="lauf"><button data-wert="an">Läuft</button><button data-wert="aus">Bleibt</button></div></div>
       <button class="zurueck">Zurück</button>
     </div>
-    <!-- Profil: Name und der aktuelle Held (Bild ist noch ein Platzhalter) -->
+    <!-- Anmeldung (15.12.): beim ersten Betreten, danach aus dem Profil. Name und Passwort (dieselben Konten wie die Quizbude) oder als Gast -->
+    <form class="einstellungen anmeldung" data-tafel="anmeldung" hidden novalidate>
+      <h2>Willkommen</h2>
+      <div class="wahl modus" data-anm-modus><button type="button" data-modus="anmelden" class="an">Anmelden</button><button type="button" data-modus="neu">Konto anlegen</button></div>
+      <label class="feld"><span>Name</span><input class="name" name="name" data-anm-name maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Name"></label>
+      <label class="feld"><span>Passwort</span><input class="name" name="passwort" type="password" data-anm-pw maxlength="64" autocomplete="current-password" aria-label="Passwort"></label>
+      <p class="raum-meldung" data-anm-meldung aria-live="polite"></p>
+      <button class="los" type="submit" data-anm-los>Anmelden</button>
+      <p class="tafel-hinweis" data-anm-hinweis>Mit Konto bleiben Held und Werte auf jedem Gerät.</p>
+      <div class="trenner-oder"><span>oder</span></div>
+      <button class="neben" type="button" data-anm-gast>Als Gast spielen</button>
+      <p class="tafel-hinweis klein">Als Gast bleibt alles nur in diesem Browser. Anmelden geht später im Profil.</p>
+      <button class="zurueck" type="button" data-anm-zurueck hidden>Zurück</button>
+    </form>
+    <!-- Profil: der Held, Konto, Name, Freundescode und rechts die Werte (Kacheln wie narrow.one) und die letzten Feldzüge -->
     <div class="einstellungen profil" data-tafel="profil" hidden>
       <h2>Profil</h2>
+      <div class="profil-spalten">
+      <div class="profil-links">
       <div class="held-karte">
         <div class="held-bild"><img alt="" hidden><svg class="umriss" viewBox="0 0 64 80" aria-hidden="true"><path d="M32 6c-9 0-15 7-16 16-1 6 1 11 4 15-9 3-15 10-16 20L3 76h58l-1-19c-1-10-7-17-16-20 3-4 5-9 4-15-1-9-7-16-16-16z"/><path class="gesicht" d="M32 17c-4 0-7 4-7 9s3 9 7 9 7-4 7-9-3-9-7-9z"/></svg><svg class="zeichen" viewBox="0 0 32 32" aria-hidden="true"></svg></div>
         <div class="held-text">
@@ -54,9 +71,17 @@
           <small data-held-mehr>Er entsteht beim ersten Feldzug.</small>
         </div>
       </div>
-      <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name"></div>
+      <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name"><b class="konto-name" data-konto-name hidden></b></div>
       <div class="zeile"><span>Freundescode</span><span class="freundescode" data-freundescode>…</span></div>
-      <p class="tafel-hinweis">Werte des Helden kommen später.</p>
+      <div class="konto-zeile"><span data-konto-text>Als Gast unterwegs</span><button type="button" class="klein-knopf" data-konto-knopf>Anmelden</button></div>
+      <p class="tafel-hinweis" data-konto-hinweis>Mit Konto bleiben Held und Werte auf jedem Gerät.</p>
+      </div>
+      <div class="profil-rechts">
+        <div class="wahl reiter" data-profil-reiter><button type="button" data-reiter="werte" class="an">Werte</button><button type="button" data-reiter="verlauf">Letzte Feldzüge</button></div>
+        <div class="werte" data-werte></div>
+        <ol class="feldzug-liste" data-verlauf hidden></ol>
+      </div>
+      </div>
       <button class="zurueck">Zurück</button>
     </div>
     <!-- Raum: vierstelliger Code, wer da ist, gemeinsam starten -->
