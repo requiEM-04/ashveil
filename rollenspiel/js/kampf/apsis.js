@@ -39,6 +39,7 @@ export class Apsis {
     this.W = { ...W, leben: marker.leben ?? W.leben, mehrSpieler: marker.mehrSpieler ?? W.mehrSpieler, erde: marker.erde ?? W.erde, riss: marker.riss ?? W.riss,
       fass: { ...W.fass, ...(marker.fass || {}) } };
     this.feld = marker.feld;
+    this.weckFeld = marker.weckFeld || marker.feld;   // geweckt wird im Chor; gekämpft im ganzen Feld (mit dem Seitenschiff)
     this.ausloeser = marker.ausloeser || [];
     this.tor = V(...marker.tor);
     this.richtung = V(Math.sin(marker.fallen ?? -Math.PI / 2), 0, Math.cos(marker.fallen ?? -Math.PI / 2));
@@ -197,7 +198,7 @@ export class Apsis {
 
   // ---------- Hilfen ----------
   get gast() { return this.netz?.rolle === 'gast'; }
-  imFeld(x, z, rand = 0) { const F = this.feld; return x > F.x0 + rand && x < F.x1 - rand && z > F.z0 + rand && z < F.z1 - rand; }
+  imFeld(x, z, rand = 0, F = this.feld) { return x > F.x0 + rand && x < F.x1 - rand && z > F.z0 + rand && z < F.z1 - rand; }
   helden(ctx) { return this.gegner._helden || [{ id: null, fuss: ctx.fuss, tot: ctx.heldTot }]; }
   treffen(h, schaden, richtung, wucht, schwer = true) {
     if (this.gast) return;
@@ -236,7 +237,7 @@ export class Apsis {
     if (this.zustand === 'fertig' || this.zustand === 'einsturz') return;
     if (this.zustand === 'ruht') {
       const am = lebend.some(h => this.ausloeser.some(a => Math.hypot(h.fuss.x - a.p[0], h.fuss.z - a.p[2]) < a.r && Math.abs(h.fuss.y - a.p[1]) < 4)
-        || this.imFeld(h.fuss.x, h.fuss.z, 1.5) && h.fuss.y < this.tor.y + 4);   // oben auf Mauerkrone und Dachbalken (Kletterweg) noch nicht
+        || this.imFeld(h.fuss.x, h.fuss.z, 1.5, this.weckFeld) && h.fuss.y < this.tor.y + 4);   // oben auf Mauerkrone und Dachbalken (Kletterweg) noch nicht
       if (am) this.erwachen();
       return;
     }
