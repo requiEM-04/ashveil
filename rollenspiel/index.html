@@ -6,9 +6,9 @@
   <title>Ashveil</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.103">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.103">
-  <link rel="stylesheet" href="ui.css?v=n0.103">
+  <link rel="stylesheet" href="stil.css?v=n0.104">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.104">
+  <link rel="stylesheet" href="ui.css?v=n0.104">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -95,7 +95,32 @@
     <p class="unter">Akt I · Elbfurt 1574</p>
     <div class="balken"><i id="ladeBalken"></i></div>
     <p id="ladeText">Starte …</p>
+    <p id="ladeHinweis" hidden><span></span> <button type="button" class="klein-knopf" id="ladeNeu">Neu laden</button></p>
   </div>
+  <script>
+    // Ladewächter (15.12.): der Start bleibt nie mehr stumm stehen. Solange Dateien kommen, zählt der Text mit; tut sich
+    // 45 s gar nichts (kein Fortschritt, keine Datei) oder schlägt das Laden fehl (ladeHaengt aus einstieg.js), steht
+    // unter dem Balken ein Hinweis mit „Neu laden“. Klassisches Skript im Dokument, damit es auch läuft, wenn Module fehlen.
+    (() => {
+      const $ = s => document.querySelector(s);
+      let stand = '', seit = performance.now(), dateien = 0;
+      window.ladeHaengt = (grund, fest = false) => { const h = $('#ladeHinweis'); if (!h || $('#laden').hidden) return; h.firstElementChild.textContent = grund; h.hidden = false; h.dataset.fest = fest ? '1' : ''; };
+      try {
+        new PerformanceObserver(l => {
+          dateien += l.getEntries().length; seit = performance.now();
+          const t = $('#ladeText'); if (t && /^(Starte|Lade Spiel)/.test(t.textContent)) t.textContent = 'Lade Spiel … ' + dateien + ' Dateien';
+        }).observe({ type: 'resource' });
+      } catch (e) { /* ohne Beobachter nur die Uhr */ }
+      document.addEventListener('click', e => { if (e.target.id === 'ladeNeu') location.reload(); });
+      setInterval(() => {
+        const l = $('#laden'), t = $('#ladeText'), b = $('#ladeBalken'); if (!l || !t || !b) return;
+        if (l.hidden) { seit = performance.now(); return; }   // Hauptmenü offen oder Spiel läuft
+        const s = t.textContent + b.style.width;
+        if (s !== stand) { stand = s; seit = performance.now(); const h = $('#ladeHinweis'); if (h && !h.dataset.fest) h.hidden = true; }   // geht weiter: Hinweis weg
+        if (performance.now() - seit > 45000) window.ladeHaengt('Das dauert ungewöhnlich lange.');
+      }, 1000);
+    })();
+  </script>
 
   <!-- Pause im Look des Hauptmenüs: links Zeichen und Menüpunkte, rechts eine Glastafel je Punkt (ui_pause.js schaltet um) -->
   <div id="pause" class="tafel" hidden>
@@ -210,7 +235,7 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.103"></script>
-  <script type="module" src="js/ui_pause.js?v=n0.103"></script>
+  <script type="module" src="js/einstieg.js?v=n0.104"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.104"></script>
 </body>
 </html>
