@@ -319,6 +319,7 @@ export class Effekte {
     m.frustumCulled = false;
     this.szene.add(m);
     const punkte = [];
+    let leer = false;   // nichts zu zeigen: Netz aus, keine Puffer hochladen (Leistung: jede Figur hat einen Schweif)
     const sw = {
       m, an: false,
       farbe(c) { merk.farbe = c; mat.color.set(effekte.f(c)); },
@@ -328,6 +329,8 @@ export class Effekte {
         // kurz und angeheftet: läuft der Schweif aus, verlischt er schnell statt als Band hinter der Klinge stehen zu bleiben
         for (const p of punkte) p[2] -= dt / (this.an ? 0.09 : 0.04);
         while (punkte.length && punkte[punkte.length - 1][2] <= 0) punkte.pop();
+        if (punkte.length < 2) { if (!leer) { leer = true; m.visible = false; } return; }
+        if (leer) { leer = false; m.visible = true; }
         for (let i = 0; i < n; i++) {
           const p = punkte[Math.min(i, punkte.length - 1)];
           const ok = i < punkte.length && punkte.length > 1;

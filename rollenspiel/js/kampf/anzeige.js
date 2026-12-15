@@ -53,6 +53,11 @@ const ZEICHEN = {
 };
 const START = { q: 'kette', e: 'glut', r: 'strahl', f: 'schlund' };
 export { ZEICHEN };
+// Bildschirm-Werte nur schreiben, wenn sie sich ändern: jedes Schreiben (auch derselbe Wert) kann den Browser im nächsten Bild
+// Stil- und Layout-Arbeit kosten, und die Anzeigen schreiben sonst jedes Bild dutzende Werte
+export const setzText = (el, t) => { t = String(t); if (el._wt !== t) { el._wt = t; el.textContent = t; } };
+export const setzStil = (el, k, v) => { const m = el._ws ??= {}; if (m[k] !== v) { m[k] = v; if (k.charCodeAt(0) === 45) el.style.setProperty(k, v); else el.style[k] = v; } };
+export const schalt = (el, cls, an) => { an = !!an; if (el.classList.contains(cls) !== an) el.classList.toggle(cls, an); };
 // Anzeige für den Kampf: Waffenleiste unten (Taste, Name, Nachladen), Hinweis zur gewählten Waffe, Ladebalken unter dem Fadenkreuz.
 export class Kampfanzeige {
   constructor() {
@@ -112,22 +117,24 @@ export class Kampfanzeige {
     const anteil = Math.max(0, z.leben / z.max);
     this.nach += (anteil - this.nach) * Math.min(1, dt * (this.nach > anteil ? 1.8 : 30));
     if (this.nach < anteil) this.nach = anteil;
-    const q = this.lage;
-    q.querySelector('.leben .wert').style.transform = `scaleX(${anteil.toFixed(4)})`;
-    q.querySelector('.leben .nach').style.transform = `scaleX(${this.nach.toFixed(4)})`;
-    q.querySelector('.leben span').textContent = Math.ceil(z.leben) + ' / ' + z.max + (z.schildMax ? ' · ' + Math.ceil(z.schild) : '');
-    if (z.schildMax) q.querySelector('.schild .wert').style.transform = `scaleX(${Math.max(0, z.schild / z.schildMax).toFixed(4)})`;
-    q.querySelector('.xp .wert').style.transform = `scaleX(${Math.min(1, z.xp / z.noetig()).toFixed(4)})`;
-    q.classList.toggle('knapp', anteil < 0.3 && !z.tot);
+    const q = this.lage, e = this.lageEl ??= {
+      wert: q.querySelector('.leben .wert'), nach: q.querySelector('.leben .nach'), text: q.querySelector('.leben span'),
+      schild: q.querySelector('.schild .wert'), xp: q.querySelector('.xp .wert'), stufe: q.querySelector('.stufe b') };
+    setzStil(e.wert, 'transform', `scaleX(${anteil.toFixed(4)})`);
+    setzStil(e.nach, 'transform', `scaleX(${this.nach.toFixed(4)})`);
+    setzText(e.text, Math.ceil(z.leben) + ' / ' + z.max + (z.schildMax ? ' · ' + Math.ceil(z.schild) : ''));
+    if (z.schildMax) setzStil(e.schild, 'transform', `scaleX(${Math.max(0, z.schild / z.schildMax).toFixed(4)})`);
+    setzStil(e.xp, 'transform', `scaleX(${Math.min(1, z.xp / z.noetig()).toFixed(4)})`);
+    schalt(q, 'knapp', anteil < 0.3 && !z.tot);
     if (z.stufe !== this.stufe) {
       const hoch = this.stufe > 0;
       this.stufe = z.stufe;
-      q.querySelector('.stufe b').textContent = z.stufe;
+      e.stufe.textContent = z.stufe;
       if (hoch) { q.classList.remove('aufstieg'); void q.offsetWidth; q.classList.add('aufstieg'); }
     }
     this.weh = Math.max(0, this.weh - dt * 2.2);
-    this.schmerzEl.style.opacity = this.weh.toFixed(3);
-    this.gefallen.classList.toggle('an', z.tot);
+    setzStil(this.schmerzEl, 'opacity', this.weh.toFixed(3));
+    schalt(this.gefallen, 'an', z.tot);
   }
   schmerz(staerke) { this.weh = Math.min(1, Math.max(this.weh, staerke)); }
   meldung(m) {
@@ -154,29 +161,30 @@ export class Kampfanzeige {
       this.kreise.f.classList.toggle('setzt', this.platz);
     }
     // Der Waffenhinweis ist eine Lernhilfe: nach 8 s blendet er aus (beim Schlund setzen bleibt er)
-    this.hinweis.classList.toggle('still', !this.platz && performance.now() - (this.hinweisAb ?? 0) > 8000);
+    schalt(this.hinweis, 'still', !this.platz && performance.now() - (this.hinweisAb ?? 0) > 8000);
     // Fähigkeiten: Abklingzeit als dunkler Kreisausschnitt mit Sekunden, die Ulti füllt ihren Rand
-    this.faehig.classList.toggle('an', !!stand.faehig);
-    if (stand.faehig) { const da = new Set(stand.faehig.map(f => f.k)); for (const k of Object.keys(this.kreise)) this.kreise[k].hidden = !da.has(k); }
+    schalt(this.faehig, 'an', stand.faehig);
+    if (stand.faehig) for (const k in this.kreise) { const weg = !stand.faehig.some(f => f.k === k); if (this.kreise[k].hidden !== weg) this.kreise[k].hidden = weg; }
     if (stand.faehig) for (const f of stand.faehig) {
       const c = this.kreise[f.k];
       // Element gewechselt: anderes Zeichen, Ulti-Kreis in der Kante des Elements
       if (f.zeichen && c.dataset.zeichen !== f.zeichen && ZEICHEN[f.zeichen]) { c.querySelector('svg').outerHTML = ZEICHEN[f.zeichen]; c.dataset.zeichen = f.zeichen; }
       if (f.farbe && c.dataset.farbe !== f.farbe) { c.style.setProperty('--f', f.farbe); c.dataset.farbe = f.farbe; }
       const bereit = f.ulti ? f.ladung >= 1 : f.rest <= 0;
+      const sek = c._sek ??= c.querySelector('.sek');
       if (f.ulti) {
-        c.style.setProperty('--l', f.ladung.toFixed(3));
-        c.querySelector('.titel').textContent = f.titel;
-        c.querySelector('.sek').textContent = bereit ? '' : Math.floor(f.ladung * 100) + '%';
-        c.style.setProperty('--r', '0');
+        setzStil(c, '--l', f.ladung.toFixed(3));
+        setzText(c._titel ??= c.querySelector('.titel'), f.titel);
+        setzText(sek, bereit ? '' : Math.floor(f.ladung * 100) + '%');
+        setzStil(c, '--r', '0');
       } else {
-        c.style.setProperty('--r', (f.rest / f.max).toFixed(3));
-        c.querySelector('.sek').textContent = f.rest > 0 ? (f.rest < 1 ? f.rest.toFixed(1) : Math.ceil(f.rest)) : '';
+        setzStil(c, '--r', (f.rest / f.max).toFixed(3));
+        setzText(sek, f.rest > 0 ? (f.rest < 1 ? f.rest.toFixed(1) : Math.ceil(f.rest)) : '');
       }
-      c.classList.toggle('bereit', bereit);
+      schalt(c, 'bereit', bereit);
       if (bereit && this.bereitAlt[f.k] === false) { c.classList.remove('frisch'); void c.offsetWidth; c.classList.add('frisch'); }
       this.bereitAlt[f.k] = bereit;
-      c.title = f.titel;
+      if (c.title !== f.titel) c.title = f.titel;
     }
     if (stand.wartet) {
       const c = this.kreise[stand.wartet];
@@ -192,16 +200,16 @@ export class Kampfanzeige {
     }
     stand.waffen.forEach((w, i) => {
       const f = this.felder[i];
-      f.querySelector('i').style.transform = `scaleX(${w.laden.toFixed(3)})`;
-      f.classList.toggle('laedt', w.laden > 0);
+      setzStil(f._i ??= f.querySelector('i'), 'transform', `scaleX(${w.laden.toFixed(3)})`);
+      schalt(f, 'laedt', w.laden > 0);
     });
     const l = stand.ladung;
-    this.ladung.classList.toggle('an', l > 0.01);
-    this.ladung.classList.toggle('voll', l >= 1);
-    this.ladung.firstChild.style.transform = `scaleX(${l.toFixed(3)})`;
-    document.body.classList.toggle('zielt', !!zielt);
+    schalt(this.ladung, 'an', l > 0.01);
+    schalt(this.ladung, 'voll', l >= 1);
+    setzStil(this.ladung.firstChild, 'transform', `scaleX(${l.toFixed(3)})`);
+    schalt(document.body, 'zielt', zielt);
     // Schusslinie blockiert: Fadenkreuz grau, kleines Kreuz dort, wo der Schuss an der Wand endet
-    document.body.classList.toggle('blockiert', !!block);
-    if (block) { this.block ??= document.getElementById('blockpunkt'); if (this.block) this.block.style.transform = `translate(${block.x.toFixed(1)}px, ${block.y.toFixed(1)}px)`; }
+    schalt(document.body, 'blockiert', block);
+    if (block) { this.block ??= document.getElementById('blockpunkt'); if (this.block) setzStil(this.block, 'transform', `translate(${block.x.toFixed(1)}px, ${block.y.toFixed(1)}px)`); }
   }
 }

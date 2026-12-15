@@ -41,8 +41,9 @@ export class Messlauf {
     this.i++;
     if (this.i >= this.liste.length) return this.ende(false);
     const s = this.sz = this.liste[this.i];
-    this.t = 0; this.takt = 0; this.zeiten = []; this.cpu = []; this.aufrufe = []; this.dreiecke = []; this.objekte = []; this.sek = 0;
+    this.t = 0; this.takt = 0; this.zeiten = []; this.cpu = []; this.zeichnen = []; this.gpu = []; this.aufrufe = []; this.dreiecke = []; this.objekte = []; this.sek = 0;
     this.speicherVor = this.speicher();
+    this.k.grafik.gpuZeiten?.splice(0);   // Grafikkarten-Zeiten vom Szenario davor verwerfen
     const { steuerung, kam, waffen, gegner, kampfplatz, eingabe } = this.k;
     this.loslassen();
     gegner.allesZurueck();
@@ -126,6 +127,8 @@ export class Messlauf {
     if (this.t < this.anlauf) return;
     const { grafik } = this.k, info = grafik.r.info;
     this.zeiten.push(dtEcht * 1000); this.cpu.push(cpuMs);
+    if (grafik.zeitBild != null) this.zeichnen.push(grafik.zeitBild);
+    if (grafik.gpuZeiten?.length) this.gpu.push(...grafik.gpuZeiten.splice(0));
     this.aufrufe.push(info.render.drawCalls ?? info.render.calls ?? 0);
     this.dreiecke.push(info.render.triangles ?? 0);
     this.sek += dtEcht;
@@ -145,7 +148,7 @@ export class Messlauf {
   }
 
   auswerten() {
-    const s = [...this.zeiten].sort((a, b) => a - b), c = [...this.cpu].sort((a, b) => a - b);
+    const s = [...this.zeiten].sort((a, b) => a - b), c = [...this.cpu].sort((a, b) => a - b), zb = [...this.zeichnen].sort((a, b) => a - b), gp = [...this.gpu].sort((a, b) => a - b);
     const sum = this.zeiten.reduce((a, b) => a + b, 0);
     const nach = this.speicher();
     const r = {
@@ -153,7 +156,8 @@ export class Messlauf {
       fps: sum > 0 ? s.length / (sum / 1000) : 0,
       median: quantil(s, 0.5), p95: quantil(s, 0.95), p99: quantil(s, 0.99), max: s[s.length - 1] || 0,
       ueber33: s.filter(x => x > 33).length, ueber100: s.filter(x => x > 100).length,
-      cpu50: quantil(c, 0.5), cpu95: quantil(c, 0.95),
+      cpu50: quantil(c, 0.5), cpu95: quantil(c, 0.95), zeichnen50: zb.length ? quantil(zb, 0.5) : NaN,
+      gpu50: gp.length ? quantil(gp, 0.5) : NaN, gpu95: gp.length ? quantil(gp, 0.95) : NaN,
       aufrufe: mittel(this.aufrufe), aufrufeMax: Math.max(0, ...this.aufrufe),
       dreiecke: mittel(this.dreiecke), objekte: mittel(this.objekte),
       vor: this.speicherVor, nach,
@@ -169,13 +173,14 @@ export class Messlauf {
       `Ashveil Messlauf ${version} · ${this.beginn.toLocaleString('de-DE')}${abgebrochen ? ' · ABGEBROCHEN' : ''}`,
       `Technik ${grafik.backend} · Grafik ${grafik.stufe} · Pixeldichte ${z(grafik.r.getPixelRatio?.() ?? devicePixelRatio, 2)} · Bild ${cv.width}×${cv.height} · Fenster ${innerWidth}×${innerHeight}`,
       `Browser ${ua} · Kerne ${navigator.hardwareConcurrency || '?'}${navigator.deviceMemory ? ' · ' + navigator.deviceMemory + ' GB' : ''} · je Szenario ${this.anlauf} s Anlauf + ${this.dauer} s`,
+      `Grafikkarte ${grafik.karte?.() || '?'}`,
       `Ziel: ${ZIEL.fps}+ Bilder/s, p95 ≤ ${ZIEL.p95} ms, p99 ≤ ${ZIEL.p99} ms, keine Spitze über ${ZIEL.spitze} ms`,
       '',
     ];
-    const spalten = ['Szenario', 'Bilder/s', 'Median', 'p95', 'p99', 'Max', '>33', '>100', 'CPU 50/95', 'Aufrufe', 'Dreiecke', 'Objekte', 'Geo/Tex', 'Speicher', 'Ziel'];
+    const spalten = ['Szenario', 'Bilder/s', 'Median', 'p95', 'p99', 'Max', '>33', '>100', 'CPU 50/95', 'Zeichnen', 'GPU 50/95', 'Aufrufe', 'Dreiecke', 'Objekte', 'Geo/Tex', 'Speicher', 'Ziel'];
     const zeilen = this.ergebnisse.map(r => [
       r.titel, z(r.fps, 0), z(r.median), z(r.p95), z(r.p99), z(r.max, 0), String(r.ueber33), String(r.ueber100),
-      z(r.cpu50) + '/' + z(r.cpu95), Math.round(r.aufrufe) + ' (' + r.aufrufeMax + ')', Math.round(r.dreiecke / 1000) + ' k', String(Math.round(r.objekte)),
+      z(r.cpu50) + '/' + z(r.cpu95), z(r.zeichnen50), Number.isFinite(r.gpu50) ? z(r.gpu50) + '/' + z(r.gpu95) : '–', Math.round(r.aufrufe) + ' (' + r.aufrufeMax + ')', Math.round(r.dreiecke / 1000) + ' k', String(Math.round(r.objekte)),
       `${r.vor.geo}→${r.nach.geo}/${r.vor.tex}→${r.nach.tex}`,
       r.nach.heap != null ? `${Math.round(r.vor.heap)}→${Math.round(r.nach.heap)} MB` : '–',
       r.ok ? 'ja' : 'nein',
@@ -184,7 +189,8 @@ export class Messlauf {
     const fmt = zl => zl.map((x, i) => i === 0 ? x.padEnd(breite[i]) : x.padStart(breite[i])).join('  ');
     const fuss = [
       '',
-      'Zeiten in ms. CPU = Rechnen und Zeichen-Befehle je Bild; liegt die Bildzeit weit darüber, wartet das Spiel auf die Grafikkarte.',
+      'Zeiten in ms. CPU = Rechnen und Zeichen-Befehle je Bild, Zeichnen = davon die Zeichen-Befehle (Median). GPU = Rechenzeit der Grafikkarte je Bild',
+      '(nur WebGPU, Start über „Leistung messen“). Liegt die Bildzeit weit über CPU und GPU, wartet das Spiel auf den Browser.',
       'Objekte = sichtbare Meshes/Teilchen-Gruppen im Mittel. Geo/Tex und Speicher: vor → nach dem Szenario (wächst es stetig, bleibt etwas liegen).',
       'Zu zweit (Mitspieler) misst der Lauf noch nicht.',
     ];
