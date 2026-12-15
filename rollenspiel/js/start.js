@@ -1,49 +1,49 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.101';
-import { physikStart, Kapsel } from './physik.js?v=n0.101';
-import * as testKarte from './testgelaende.js?v=n0.101';
-import * as lichtung from './lichtung.js?v=n0.101';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.102';
+import { physikStart, Kapsel } from './physik.js?v=n0.102';
+import * as testKarte from './testgelaende.js?v=n0.102';
+import * as lichtung from './lichtung.js?v=n0.102';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
-import { Eingabe } from './eingabe.js?v=n0.101';
-import { Verfolger } from './kamera.js?v=n0.101';
-import { Held } from './held.js?v=n0.101';
-import { Steuerung } from './steuerung.js?v=n0.101';
-import { Pruefstand } from './pruefstand.js?v=n0.101';
-import { Regler } from './regler.js?v=n0.101';
-import { W } from './werte.js?v=n0.101';
-import { Staub } from './staub.js?v=n0.101';
-import { Druckwelle } from './druckwelle.js?v=n0.101';
-import { Windschweif } from './windschweif.js?v=n0.101';
-import * as toene from './kampf/toene_datei.js?v=n0.101';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.101';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.101';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.101';
-import { Parkour } from './parkour.js?v=n0.101';
-import { Effekte } from './kampf/effekte.js?v=n0.101';
-import { Puppen } from './kampf/puppen.js?v=n0.101';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.101';
-import { Zahlen } from './kampf/zahlen.js?v=n0.101';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.101';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.101';
-import { Gegner } from './kampf/gegner.js?v=n0.101';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.101';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.101';
-import { Nachbild } from './kampf/nachbild.js?v=n0.101';
-import { randPuls } from './kampf/teilchen.js?v=n0.101';
-import { Tageszeit } from './tageszeit.js?v=n0.101';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.101';
-import { Ziele } from './kampf/ziele.js?v=n0.101';
-import { Zustand } from './kampf/zustand.js?v=n0.101';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.101';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.101';
-import { Messlauf } from './messlauf.js?v=n0.101';
-import { Krypta } from './krypta.js?v=n0.101';
-import { Arena } from './arena.js?v=n0.101';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.101';
-import { Windstreifen } from './windstreifen.js?v=n0.101';
-import { Bewegungston } from './bewegungston.js?v=n0.101';
+import { Eingabe } from './eingabe.js?v=n0.102';
+import { Verfolger } from './kamera.js?v=n0.102';
+import { Held } from './held.js?v=n0.102';
+import { Steuerung } from './steuerung.js?v=n0.102';
+import { Pruefstand } from './pruefstand.js?v=n0.102';
+import { Regler } from './regler.js?v=n0.102';
+import { W } from './werte.js?v=n0.102';
+import { Staub } from './staub.js?v=n0.102';
+import { Druckwelle } from './druckwelle.js?v=n0.102';
+import { Windschweif } from './windschweif.js?v=n0.102';
+import * as toene from './kampf/toene_datei.js?v=n0.102';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.102';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.102';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.102';
+import { Parkour } from './parkour.js?v=n0.102';
+import { Effekte } from './kampf/effekte.js?v=n0.102';
+import { Puppen } from './kampf/puppen.js?v=n0.102';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.102';
+import { Zahlen } from './kampf/zahlen.js?v=n0.102';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.102';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.102';
+import { Gegner } from './kampf/gegner.js?v=n0.102';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.102';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.102';
+import { Nachbild } from './kampf/nachbild.js?v=n0.102';
+import { randPuls } from './kampf/teilchen.js?v=n0.102';
+import { Tageszeit } from './tageszeit.js?v=n0.102';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.102';
+import { Ziele } from './kampf/ziele.js?v=n0.102';
+import { Zustand } from './kampf/zustand.js?v=n0.102';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.102';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.102';
+import { Messlauf } from './messlauf.js?v=n0.102';
+import { Krypta } from './krypta.js?v=n0.102';
+import { Arena } from './arena.js?v=n0.102';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.102';
+import { Windstreifen } from './windstreifen.js?v=n0.102';
+import { Bewegungston } from './bewegungston.js?v=n0.102';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -100,7 +100,7 @@ async function start() {
   else if (karteName !== 'elbfurt') $('#laden .unter').textContent = '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.101`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.102`); await KARTE.laden?.(loader, stufe); }
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -149,7 +149,10 @@ async function start() {
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
   // Tag und Nacht (Pause: Tag, Nacht, Wechsel an/aus). Nachts leuchten die Effekte additiv.
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
-  tageszeit.nachtHell = KARTE.NACHT_HELL || 1; tageszeit.anwenden();
+  tageszeit.nachtHell = KARTE.NACHT_HELL || 1;
+  // Grafik-Ziel: Grundfarbe und Dunst je Insel (nur Karten, die eine Stimmung haben; ?stimmung=aus wie vorher)
+  if (KARTE.STIMMUNG) { tageszeit.stimmung = KARTE.STIMMUNG; if (KARTE.STIMMUNG.tal) grafik.talnebel(KARTE.STIMMUNG.tal); }
+  tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
   // Arena hinter dem Krypta-Riss (arena.js) mit eigenen Strohmännern; Leisten in derselben Ebene wie die der Lichtung
   const arena = krypta ? new Arena(grafik.szene, welt, { krypta, stufe, effekte, druck }) : null;
@@ -171,10 +174,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.101'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.102'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.101'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.102'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -186,6 +189,7 @@ async function start() {
   if (arenaStroh) arenaStroh.zb = zauberbild;
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
   const nachbild = new Nachbild(grafik);
+  if (KARTE.STIMMUNG) nachbild.toenung(KARTE.STIMMUNG.farbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
   grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
   grafik.szene.add(grafik.kamera);
   zauberbild.puls = randPuls(grafik.kamera);
@@ -695,6 +699,7 @@ async function start() {
     // Funken: am Tag deckend in eigener Farbe, nachts leuchtend; beim Einfrieren deckend (sie hängen sichtbar in der Luft)
     FUNKEN_DECK.value = Math.max(tagAnteil, waffen.frost);
     nachbild.frost = waffen.frost;
+    if (KARTE.STIMMUNG && tageszeit.tonFarbe) nachbild.toenung(tageszeit.tonFarbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
     nachbild.bild(dt, tagAnteil);
     // ohne Nachbild (Stufe leicht) färbt ein Filter auf der Leinwand beim Einfrieren grau
     const grau = nachbild.an ? 0 : Math.round(waffen.frost * 20) / 20;

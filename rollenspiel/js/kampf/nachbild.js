@@ -4,8 +4,8 @@
 // Auf „leicht“ ohne Nachbearbeitung: dann nur Frost als Farbfilter auf dem Bild (kein Leuchten, kein Flimmern).
 import * as T from 'drei';
 import { bloom } from '../../../vendor/gpu/bloom.js?v=r187';
-import { rauschTextur } from './feuer.js?v=n0.101';
-import { RUHE } from '../ruhe.js?v=n0.101';
+import { rauschTextur } from './feuer.js?v=n0.102';
+import { RUHE } from '../ruhe.js?v=n0.102';
 
 const TSL = T.TSL;
 const _p = new T.Vector3();
@@ -15,7 +15,8 @@ export class Nachbild {
     this.g = grafik;
     this.frost = 0; this.blitzW = 0; this.wuchtW = 0; this.uhr = 0;
     this.U = { FROST: TSL.uniform(0), BLITZ: TSL.uniform(0), WUCHT: TSL.uniform(0), NZ: TSL.uniform(0), ASP: TSL.uniform(16 / 9),
-      AKZENT: TSL.uniform(new T.Color('#c21a2a')), AKZENT_W: TSL.uniform(new T.Vector2(0.87, 0.963)) };
+      AKZENT: TSL.uniform(new T.Color('#c21a2a')), AKZENT_W: TSL.uniform(new T.Vector2(0.87, 0.963)),
+      TON: TSL.uniform(new T.Color(1, 1, 1)), TON_W: TSL.uniform(0), SAT: TSL.uniform(1) };
     this.HITZE = [0, 1, 2, 3].map(() => TSL.uniform(new T.Vector4(0, 0, 0, 0)));
     this.quellen = this.HITZE.map(() => ({ p: new T.Vector3(), r: 0, st: 0 }));
     this.pipeline = null;
@@ -25,7 +26,7 @@ export class Nachbild {
   // Pipeline erst bauen, wenn sie gebraucht wird (nicht auf „leicht“)
   bauen() {
     if (this.pipeline) return;
-    const { FROST, BLITZ, WUCHT, NZ, ASP, AKZENT, AKZENT_W } = this.U, HITZE = this.HITZE, TEX = rauschTextur();
+    const { FROST, BLITZ, WUCHT, NZ, ASP, AKZENT, AKZENT_W, TON, TON_W, SAT } = this.U, HITZE = this.HITZE, TEX = rauschTextur();
     const pipeline = new T.RenderPipeline(this.g.r);
     const szenePass = TSL.pass(this.g.szene, this.g.kamera);
     const bild = szenePass.getTextureNode('output');
@@ -44,7 +45,12 @@ export class Nachbild {
     })();
     this.glanz = bloom(verzerrt, 0.42, 0.3, 0.8);
     pipeline.outputNode = TSL.Fn(() => {
-      const c = verzerrt.rgb.add(this.glanz.rgb).toVar();
+      const c0 = verzerrt.rgb.add(this.glanz.rgb);
+      // Stimmung der Insel: Schatten und Mitten leicht in die Grundfarbe, helles Licht und Glut bleiben sauber
+      const l0 = TSL.dot(c0, TSL.vec3(0.2126, 0.7152, 0.0722));
+      const c1 = TSL.mix(c0, c0.mul(TON), TON_W.mul(TSL.smoothstep(0.75, 0.0, l0)));
+      // Sättigung je Insel (Grafik-Ziel: kräftige Farben statt Grauschleier)
+      const c = TSL.max(TSL.mix(TSL.vec3(l0), c1, SAT), TSL.vec3(0)).toVar();
       // Frost: Welt wird grau und kühl, nur Farben nahe am Akzent des Elements behalten Farbe (Winkel zwischen den Farben)
       const lum = TSL.dot(c, TSL.vec3(0.2126, 0.7152, 0.0722));
       const naehe = TSL.dot(TSL.normalize(TSL.max(c, TSL.vec3(1e-4))), TSL.normalize(TSL.vec3(AKZENT)));
@@ -64,6 +70,12 @@ export class Nachbild {
     this.an = stufe !== 'leicht';
     if (this.an) this.bauen();
     this.g.canvas.style.filter = '';
+  }
+
+  // Grundfarbe der Insel für Schatten und Mitten (Farbe auf Helligkeit 1 gebracht), w = Anteil in den Schatten
+  toenung(farbe, w = 0.08, sat = 1.12) {
+    const c = this.U.TON.value.set(farbe), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    c.multiplyScalar(1 / Math.max(1e-4, l)); this.U.TON_W.value = w; this.U.SAT.value = sat;
   }
 
   // Element: diese Farbe bleibt im Einfrieren farbig (einfrieren.akzent, weite = Winkel-Fenster als Kosinus)
