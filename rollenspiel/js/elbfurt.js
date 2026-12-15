@@ -34,6 +34,26 @@ export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager u
 export const BODEN_TON = 'erde';
 export const NACHT_HELL = 3.0;
 export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
+// Stimmung je Insel (Grafik-Ziel 15.12.: eine Grundfarbe je Gebiet, farbiger Dunst in der Tiefe, kräftige Farben).
+// farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
+// himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; nah/fern skaliert den Weitennebel.
+// schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (beides nur mit Nachbearbeitung, also nicht auf „leicht“).
+// Talnebel: Dunst über dem Fluss (alle Inseln teilen sich das Tal, Wasser bei y −2), dichter mit dem Abstand.
+// Insel 1 ist die Probe; die übrigen Farben sind ein Vorschlag zur Abstimmung. Mit ?stimmung=aus wie vorher.
+const S0 = { tag: 0.5, nacht: 0.42, nah: 0.8, fern: 0.8, himmel: 0.5, boden: 0.35, licht: 0.45, schatten: 0.07, saett: 1.22 };
+const STIMMUNGEN = {
+  1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6', tag: 0.55, nacht: 0.45 },   // Lager: warmer Dunst, nachts blau gegen die Feuer
+  2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a' },                          // Furt: kalt grau-türkis
+  3: { farbe: '#7287ad', nachtFarbe: '#56679f' },                          // Friedhof: blaugrau
+  4: { farbe: '#6d9479', nachtFarbe: '#3f7a66' },                          // Kreuzgang: schwarzgrün
+  5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
+  6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6' },                          // Werkstatthof: Rost
+  7: { farbe: '#b3443f', nachtFarbe: '#9e1c26' },                          // Apsis: Karmesin
+  8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0' },                          // Brücke: Stahlblau
+  9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6' },                          // Vorstadt: fahles Gold
+};
+export const STIMMUNG = Q.get('stimmung') === 'aus' ? null
+  : { ...S0, ...(STIMMUNGEN[INSEL] || STIMMUNGEN[1]), tal: { boden: -2, hoehe: 4, dichte: 0.015, staerke: 0.5 } };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null;

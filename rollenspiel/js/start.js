@@ -149,7 +149,10 @@ async function start() {
   const effekte = new Effekte(grafik.szene, { hell: true });   // graues Testgelände: Effekte deckend statt additiv
   // Tag und Nacht (Pause: Tag, Nacht, Wechsel an/aus). Nachts leuchten die Effekte additiv.
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
-  tageszeit.nachtHell = KARTE.NACHT_HELL || 1; tageszeit.anwenden();
+  tageszeit.nachtHell = KARTE.NACHT_HELL || 1;
+  // Grafik-Ziel: Grundfarbe und Dunst je Insel (nur Karten, die eine Stimmung haben; ?stimmung=aus wie vorher)
+  if (KARTE.STIMMUNG) { tageszeit.stimmung = KARTE.STIMMUNG; if (KARTE.STIMMUNG.tal) grafik.talnebel(KARTE.STIMMUNG.tal); }
+  tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
   // Arena hinter dem Krypta-Riss (arena.js) mit eigenen Strohmännern; Leisten in derselben Ebene wie die der Lichtung
   const arena = krypta ? new Arena(grafik.szene, welt, { krypta, stufe, effekte, druck }) : null;
@@ -186,6 +189,7 @@ async function start() {
   if (arenaStroh) arenaStroh.zb = zauberbild;
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
   const nachbild = new Nachbild(grafik);
+  if (KARTE.STIMMUNG) nachbild.toenung(KARTE.STIMMUNG.farbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
   grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
   grafik.szene.add(grafik.kamera);
   zauberbild.puls = randPuls(grafik.kamera);
@@ -695,6 +699,7 @@ async function start() {
     // Funken: am Tag deckend in eigener Farbe, nachts leuchtend; beim Einfrieren deckend (sie hängen sichtbar in der Luft)
     FUNKEN_DECK.value = Math.max(tagAnteil, waffen.frost);
     nachbild.frost = waffen.frost;
+    if (KARTE.STIMMUNG && tageszeit.tonFarbe) nachbild.toenung(tageszeit.tonFarbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
     nachbild.bild(dt, tagAnteil);
     // ohne Nachbild (Stufe leicht) färbt ein Filter auf der Leinwand beim Einfrieren grau
     const grau = nachbild.an ? 0 : Math.round(waffen.frost * 20) / 20;

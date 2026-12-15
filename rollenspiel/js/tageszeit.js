@@ -20,6 +20,15 @@ const STIMMUNG = [
 const F = {};
 const farbe = hex => F[hex] || (F[hex] = new T.Color(hex));
 const glatt = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const _z = new T.Color(), _f = new T.Color();
+const hell = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+// Farbe c in Richtung der Gebietsfarbe f ziehen (Anteil k), die Helligkeit bleibt; kein Kanal über 1 (Nebel und Himmel)
+function toenen(c, f, k) {
+  if (!(k > 0)) return;
+  _z.copy(f).multiplyScalar(hell(c) / Math.max(1e-4, hell(f)));
+  c.lerp(_z, k);
+  const m = Math.max(c.r, c.g, c.b); if (m > 1) c.multiplyScalar(1 / m);
+}
 
 export function tageszeitLesen() {
   try { const d = JSON.parse(localStorage.getItem(SCHLUESSEL)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* ohne Speicher */ }
@@ -38,6 +47,7 @@ export class Tageszeit {
     this.fremd = false;               // zu zweit als Gast: der Ersteller des Raums bestimmt die Zeit (nichts speichern)
     this.hell = null;
     this.nachtHell = 1;               // je Karte: dunkle Karten (dunkler Boden, Wald) brauchen nachts mehr Mond- und Himmelslicht
+    this.stimmung = null;             // je Insel: { farbe, nachtFarbe?, tag, nacht, nah, fern, himmel, boden, licht } (Grafik-Ziel)
     this.c = { horizont: new T.Color(), zenit: new T.Color(), oben: new T.Color(), unten: new T.Color(), licht: new T.Color() };
     // Himmel: Verlauf vom Horizont (gleich dem Nebel, damit die Ferne nahtlos verschwimmt) zum Zenit
     const { uniform, mix, smoothstep, positionWorldDirection } = T.TSL;
@@ -95,11 +105,19 @@ export class Tageszeit {
     c.oben.copy(farbe(a.oben)).lerp(farbe(b.oben), t);
     c.unten.copy(farbe(a.unten)).lerp(farbe(b.unten), t);
     c.licht.copy(farbe(a.licht)).lerp(farbe(b.licht), t);
+    // Stimmung der Insel: nachts stärker (dann trägt die Farbe die Szene), am Tag dezenter
+    const st = this.stimmung;
+    if (st) {
+      const n = 1 - glatt(-0.3, 0.35, h), k = st.tag + (st.nacht - st.tag) * n;
+      const f = st.nachtFarbe ? _f.copy(farbe(st.farbe)).lerp(farbe(st.nachtFarbe), n) : farbe(st.farbe);
+      this.tonFarbe = (this.tonFarbe || new T.Color()).copy(f);   // aktuelle Grundfarbe (Nachbild: Schatten und Mitten)
+      toenen(c.horizont, f, k); toenen(c.zenit, f, k * 0.55); toenen(c.oben, f, k * (st.himmel ?? 0.45)); toenen(c.unten, f, k * (st.boden ?? 0.3)); toenen(c.licht, f, k * (st.licht ?? 0.3));
+    }
     g.szene.background.copy(c.horizont);
     this.uHorizont.value.copy(c.horizont); this.uZenit.value.copy(c.zenit);
     g.szene.fog.color.copy(c.horizont);
-    g.szene.fog.near = a.nebel[0] + (b.nebel[0] - a.nebel[0]) * t;
-    g.szene.fog.far = a.nebel[1] + (b.nebel[1] - a.nebel[1]) * t;
+    g.szene.fog.near = (a.nebel[0] + (b.nebel[0] - a.nebel[0]) * t) * (st?.nah ?? 1);
+    g.szene.fog.far = (a.nebel[1] + (b.nebel[1] - a.nebel[1]) * t) * (st?.fern ?? 1);
     g.himmel.color.copy(c.oben); g.himmel.groundColor.copy(c.unten);
     const nacht = 1 + (this.nachtHell - 1) * (1 - glatt(-0.3, 0.06, h));
     g.himmel.intensity = (a.hemi + (b.hemi - a.hemi) * t) * nacht;

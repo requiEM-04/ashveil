@@ -103,9 +103,24 @@ export class Grafik {
     this.sonne.position.set(x, 0, z).addScaledVector(this.sonnenRichtung, 80);
   }
 
+  // Nebel als Knoten: Weitennebel wie bisher (nah … fern, Farbe und Abstände setzt die Tageszeit) und Talnebel: unter
+  // boden + hoehe wird der Dunst dichter, je weiter weg (1 − e^(−Abstand·dichte)), höchstens staerke. Kostet nur ein paar
+  // Rechenschritte je Pixel, darum auf allen Stufen. Ohne Aufruf bleibt der eingebaute Weitennebel.
+  talnebel({ boden = -2, hoehe = 7, dichte = 0.02, staerke = 0.6 } = {}) {
+    const { uniform, fog, smoothstep, positionView, positionWorld, max, exp } = T.TSL, f = this.szene.fog;
+    const U = this.uNebel = { farbe: uniform(new T.Color().copy(f.color)), nah: uniform(f.near), fern: uniform(f.far),
+      boden: uniform(boden), hoehe: uniform(hoehe), dichte: uniform(dichte), staerke: uniform(staerke) };
+    const tiefe = positionView.z.negate();
+    const weit = smoothstep(U.nah, U.fern, tiefe);
+    const unter = U.boden.add(U.hoehe).sub(positionWorld.y).div(U.hoehe).clamp(0, 1);
+    const tal = unter.mul(unter).mul(exp(tiefe.mul(U.dichte).negate()).oneMinus()).mul(U.staerke);
+    this.szene.fogNode = fog(U.farbe, max(weit, tal));
+  }
+
   // Mit Nachbild (Leuchten, Hitzeflimmern, Frost) über die Pipeline, sonst direkt
   bild() {
     const t0 = performance.now();
+    if (this.uNebel) { const f = this.szene.fog, U = this.uNebel; U.farbe.value.copy(f.color); U.nah.value = f.near; U.fern.value = f.far; }
     this.leereAus();
     // Sonnenschatten auf „leicht“ nur jedes zweite Bild neu (der Schattenpass kostet Zeichen-Aufrufe und Grafikkarte; dazwischen
     // gilt das letzte Schattenbild mit seiner Lage weiter, nur Figuren-Schatten folgen mit 30 statt 60 Bildern/s)
