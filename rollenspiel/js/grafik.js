@@ -107,7 +107,10 @@ export class Grafik {
   // boden + hoehe wird der Dunst dichter, je weiter weg (1 − e^(−Abstand·dichte)), höchstens staerke. Kostet nur ein paar
   // Rechenschritte je Pixel, darum auf allen Stufen. Ohne Aufruf bleibt der eingebaute Weitennebel.
   talnebel({ boden = -2, hoehe = 7, dichte = 0.02, staerke = 0.6 } = {}) {
-    const { uniform, fog, smoothstep, positionView, positionWorld, max, exp } = T.TSL, f = this.szene.fog;
+    const { uniform: u0, renderGroup, fog, smoothstep, positionView, positionWorld, max, exp } = T.TSL, f = this.szene.fog;
+    // Werte je Bild (renderGroup): in der Objekt-Gruppe bekämen unbewegte Teile (Kulisse) neue Werte nur bei eigener Änderung,
+    // dann leuchtete nachts die ferne Stadt in der Nebelfarbe des Tages (WebGPU, 15.12.)
+    const uniform = v => u0(v).setGroup(renderGroup);
     const U = this.uNebel = { farbe: uniform(new T.Color().copy(f.color)), nah: uniform(f.near), fern: uniform(f.far),
       boden: uniform(boden), hoehe: uniform(hoehe), dichte: uniform(dichte), staerke: uniform(staerke) };
     const tiefe = positionView.z.negate();
