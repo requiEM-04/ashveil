@@ -1,8 +1,10 @@
-// Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (gewürfelt, bleibt).
-// Eigenes Menü im Stil des Hauptmenüs. Gespeichert in localStorage ashveil.held = { klasse, waffe, element }.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.105';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.105';
-import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.105';
+// Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (einmal gewürfelt). Danach steht der Held fest
+// (Wunsch 15.12.): konto/konto.js legt ihn im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
+// Mit { test: true } (nur Testgelände) wird nichts gespeichert: Klasse ausprobieren bis zum Neuladen.
+// Eigenes Menü im Stil des Hauptmenüs, läuft im Hauptmenü (nach der Anmeldung) und im Spiel (Einladelink ohne Held).
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.106';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.106';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.106';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -21,7 +23,6 @@ export function heldLesen() {
   try { const h = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null'); if (h && KLASSEN[h.klasse] && !KLASSEN[h.klasse].test) { if (!KLASSEN[h.klasse].waffen.includes(h.waffe)) h.waffe = KLASSEN[h.klasse].waffen[0]; return h; } } catch (e) { /* ohne Speicher */ }
   return null;
 }
-function heldSpeichern(h) { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(h)); localStorage.setItem('ashveil.element', h.element); } catch (e) { /* ohne Speicher */ } }
 
 export class Heldenwahl {
   // fertig(held): Held übernehmen und weiterspielen
@@ -32,7 +33,7 @@ export class Heldenwahl {
     el.id = 'heldenwahl'; el.hidden = true;
     el.innerHTML = `
       <div class="rahmen">
-        <h2>Heldenerschaffung</h2>
+        <h2 class="titel">Heldenerschaffung</h2>
         <ol class="schritte"><li data-s="1">Klasse</li><li data-s="2">Waffe</li><li data-s="3">Element</li></ol>
         <section data-seite="1"><div class="karten klassen"></div></section>
         <section data-seite="2" hidden><div class="karten waffen"></div></section>
@@ -44,7 +45,7 @@ export class Heldenwahl {
     document.body.appendChild(el);
     this.seite = 1;
     el.querySelector('.zurueck').onclick = () => {
-      if (this.rollt) return;
+      if (this.rollt || this.fest) return;
       if (this.seite === 3 && KLASSEN[this.wahl.klasse]?.waffen.length === 1) this.zeigen(1);
       else if (this.seite > 1) this.zeigen(this.seite - 1);
       else if (this.abbrechbar) this.schliessen();
@@ -68,10 +69,12 @@ export class Heldenwahl {
     }
   }
 
-  oeffnen({ abbrechbar = true } = {}) {
-    this.abbrechbar = abbrechbar;
-    const alt = heldLesen();
+  oeffnen({ abbrechbar = true, test = false, vorher = null } = {}) {
+    this.abbrechbar = abbrechbar; this.test = test; this.fest = null;
+    const alt = vorher || heldLesen();
     this.wahl = { klasse: alt?.klasse || null, waffe: alt?.waffe || null, element: null };
+    this.el.querySelector('.titel').textContent = test ? 'Klasse testen' : 'Heldenerschaffung';
+    this.el.classList.toggle('test', test);
     this.el.hidden = false;
     document.body.classList.add('heldenwahl');
     this.zeigen(1);
@@ -79,14 +82,14 @@ export class Heldenwahl {
   schliessen() { this.el.hidden = true; document.body.classList.remove('heldenwahl'); }
   get offen() { return !this.el.hidden; }
 
-  zeigen(n) {
+  zeigen(n, bleiben = false) {   // bleiben: Seite nur neu beschriften (nach dem Festlegen), nicht neu würfeln
     this.seite = n;
     this.el.querySelectorAll('section').forEach(s => { s.hidden = +s.dataset.seite !== n; });
     this.el.querySelectorAll('.schritte li').forEach(li => { li.classList.toggle('an', +li.dataset.s === n); li.classList.toggle('fertig', +li.dataset.s < n); });
-    this.el.querySelector('.zurueck').style.visibility = n > 1 || this.abbrechbar ? 'visible' : 'hidden';
+    this.el.querySelector('.zurueck').style.visibility = (n > 1 || this.abbrechbar) && !this.fest ? 'visible' : 'hidden';
     this.el.querySelector('.zurueck').textContent = n === 1 ? 'Abbrechen' : 'Zurück';
     if (n === 2) this.waffenZeigen();
-    if (n === 3) this.wuerfeln();
+    if (n === 3 && !bleiben) { if (this.test) this.wuerfeln(); else this.wurfVorbereiten(); }
     this.markieren();
   }
 
@@ -106,13 +109,21 @@ export class Heldenwahl {
     }
   }
 
+  // Vor dem Wurf (nicht im Test): leerer Stein, der Knopf heißt „Element würfeln“. Gewürfelt wird einmal, danach steht der Held fest.
+  wurfVorbereiten() {
+    clearTimeout(this.uhr); this.rollt = false; this.wahl.element = null;
+    const w = this.el.querySelector('.wuerfel');
+    w.innerHTML = ''; w.classList.remove('steht', 'dreh'); w.style.setProperty('--k', KLASSEN[this.wahl.klasse]?.farbe || '#c5d8a0');
+    this.el.querySelector('.wurf .name').textContent = '?';
+    this.el.querySelector('.wurf .hinweis').textContent = 'Das Element wird einmal gewürfelt. Danach steht dein Held fest: Klasse, Waffe und Element bleiben.';
+  }
   // Element würfeln: die Namen laufen durch und bleiben auf einem stehen
   wuerfeln() {
     // nur Elemente mit fertiger Mechanik (spielbar: false = Bild schon da, waffen.js noch nicht)
     const ids = Object.keys(ELEMENTE).filter(id => ELEMENTE[id].spielbar !== false), ziel = ids[Math.floor(Math.random() * ids.length)];
     const w = this.el.querySelector('.wuerfel'), name = this.el.querySelector('.wurf .name'), hin = this.el.querySelector('.wurf .hinweis');
     this.wahl.element = null; this.rollt = true; this.markieren();
-    hin.textContent = 'Das Element wird gewürfelt und bleibt bei diesem Helden.';
+    hin.textContent = this.test ? 'Nur zum Testen: gilt bis zum Neuladen.' : 'Das Element wird gewürfelt und bleibt bei diesem Helden.';
     let i = 0, warte = 55;
     const schritt = () => {
       const id = i >= 11 ? ziel : ids[i % ids.length];
@@ -121,7 +132,8 @@ export class Heldenwahl {
       w.classList.remove('dreh'); void w.offsetWidth; w.classList.add('dreh');
       if (i >= 11) {
         this.rollt = false; this.wahl.element = ziel;
-        w.classList.add('steht'); hin.textContent = 'Dein Element: ' + ELEMENTE[ziel].name + '. Es prägt Effekte, Schaden und Ulti.';
+        w.classList.add('steht'); hin.textContent = 'Dein Element: ' + ELEMENTE[ziel].name + '. Es prägt Effekte, Schaden und Ulti.' + (this.test ? '' : ' Dein Held steht jetzt fest.');
+        if (!this.test) this.festlegen();
         this.markieren(); return;
       }
       w.classList.remove('steht');
@@ -132,13 +144,31 @@ export class Heldenwahl {
     schritt();
   }
 
+  // Gleich nach dem Wurf festlegen (ein Neuladen würfelt nicht neu). Hat das Konto schon einen Helden (anderes Gerät), gilt der.
+  async festlegen() {
+    const h = { ...this.wahl };
+    this.fest = 'laeuft'; this.markieren();
+    let fest = h;
+    try { const K = await import('./konto/konto.js?v=n0.106'); fest = await K.heldFestlegen(h); }
+    catch (e) { console.warn('Held nicht gespeichert', e); try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...h, stufe: 1, xp: 0 })); } catch (x) { /* ohne Speicher */ } }
+    if (fest.klasse !== h.klasse || fest.element !== h.element) {
+      this.el.querySelector('.wurf .hinweis').textContent = 'Dein Konto hat schon einen Helden: ' + (KLASSEN[fest.klasse]?.titel || fest.klasse) + ' · ' + (ELEMENTE[fest.element]?.name || fest.element) + '. Er bleibt.';
+      const w = this.el.querySelector('.wuerfel');
+      w.innerHTML = svg(ELEMENT_ZEICHEN[fest.element] || ''); w.style.setProperty('--k', ELEMENTE[fest.element]?.kante || '#c5d8a0');
+      this.el.querySelector('.wurf .name').textContent = ELEMENTE[fest.element]?.name || fest.element;
+    }
+    this.wahl = { klasse: fest.klasse, waffe: fest.waffe, element: fest.element };
+    this.fest = fest; this.zeigen(3, true);
+  }
+
   markieren() {
     this.el.querySelectorAll('.klassen .karte').forEach(b => b.classList.toggle('an', b.dataset.klasse === this.wahl.klasse));
     this.el.querySelectorAll('.waffen .karte').forEach(b => b.classList.toggle('an', b.dataset.waffe === this.wahl.waffe));
-    const ok = this.seite === 1 ? !!this.wahl.klasse : this.seite === 2 ? !!this.wahl.waffe : !!this.wahl.element && !this.rollt;
+    const wurfOffen = this.seite === 3 && !this.test && !this.rollt && !this.wahl.element;
+    const ok = this.seite === 1 ? !!this.wahl.klasse : this.seite === 2 ? !!this.wahl.waffe : wurfOffen || (!!this.wahl.element && !this.rollt && this.fest !== 'laeuft');
     const wb = this.el.querySelector('.weiter');
     wb.disabled = !ok;
-    wb.textContent = this.seite === 3 ? 'Held erschaffen' : 'Weiter';
+    wb.textContent = this.seite !== 3 ? 'Weiter' : this.test ? 'Übernehmen' : wurfOffen || this.rollt ? 'Element würfeln' : 'Held erschaffen';
     const K = KLASSEN[this.wahl.klasse];
     this.el.querySelector('.mitte').textContent = K ? K.titel + (this.wahl.waffe ? ' · ' + waffeTitel(this.wahl.klasse, this.wahl.waffe) : '') + (this.wahl.element ? ' · ' + ELEMENTE[this.wahl.element].name : '') : '';
   }
@@ -149,9 +179,9 @@ export class Heldenwahl {
       const K = KLASSEN[this.wahl.klasse];
       if (K.waffen.length === 1) { this.wahl.waffe = K.waffen[0]; this.zeigen(3); } else this.zeigen(2);
     } else if (this.seite === 2) this.zeigen(3);
-    else if (this.wahl.element && !this.rollt) {
-      const h = { ...this.wahl };
-      heldSpeichern(h);
+    else if (!this.test && !this.rollt && !this.wahl.element) this.wuerfeln();
+    else if (this.wahl.element && !this.rollt && this.fest !== 'laeuft') {
+      const h = this.test ? { ...this.wahl } : { ...this.wahl, ...(this.fest && typeof this.fest === 'object' ? { stufe: this.fest.stufe, xp: this.fest.xp } : {}) };
       this.schliessen();
       this.fertig(h);
     }

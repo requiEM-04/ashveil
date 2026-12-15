@@ -1,6 +1,5 @@
 // Wer bin ich, wer sind meine Freunde. Alles im Browser gespeichert (für den Test zu zweit reicht das).
-// Jeder ist Gast mit eigener Nummer und selbst gewähltem Namen (die Anmeldung des alten Spiels bleibt unberührt,
-// damit nichts davon in den öffentlichen Treffpunkt gelangt). Mit ?profil=x getrennte Speicher (Tests mit zwei Fenstern).
+// Jeder hat eine eigene Zufallsnummer; der Name ist der des Kontos (angemeldet) oder selbst gewählt (Gast). Mit ?profil=x getrennte Speicher (Tests mit zwei Fenstern).
 const P = new URLSearchParams(location.search);
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '');
 const lies = (k, d) => { try { const v = localStorage.getItem(VOR + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -22,9 +21,12 @@ export class Konto {
   constructor() {
     let gast = lies('ich', null);
     if (!gast?.id) { gast = { id: crypto.randomUUID(), name: '' }; schreib('ich', gast); }
-    this.konto = false;                       // Name kommt nie aus einem Konto, immer selbst gewählt
+    // Angemeldet (konto/konto.js legt Name und Nummer unter ashveil.konto ab): der Name des Kontos gilt, er ist nicht änderbar.
+    // Die Nummer im Treffpunkt bleibt die eigene Zufallsnummer, die Konto-Nummer geht nicht in die öffentlichen Kanäle.
+    const k = lies('konto', null);
+    this.konto = !!k?.name;
     this.id = gast.id;
-    this.name = gast.name || P.get('name') || '';
+    this.name = (this.konto ? k.name : gast.name) || P.get('name') || '';
     if (!gast.name && P.get('name')) { gast.name = P.get('name'); schreib('ich', gast); }
     this.code = codeVon(this.id);
     this.freunde = lies('freunde', []);       // [{ id, name, code, bild, klasse, seit }]

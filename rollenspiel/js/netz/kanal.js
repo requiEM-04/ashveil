@@ -2,6 +2,7 @@
 //  - Supabase Realtime (live): öffentliche Kanäle mit dem publishable Key aus js/config.js, Broadcast + Presence.
 //  - Lokal (Tests): BroadcastChannel zwischen Tabs desselben Browsers, Presence wird mit Lebenszeichen nachgebaut.
 // Mit ?netz=lokal immer lokal. Ohne Supabase (Datei fehlt, offline) fällt alles auf lokal zurück.
+import { supabaseLaden } from '../konto/supabase_laden.js?v=n0.106';
 const P = new URLSearchParams(location.search);
 
 let supaVersprechen = null;
@@ -11,15 +12,8 @@ function supabaseHolen() {
     if (P.get('netz') === 'lokal') return null;
     const { CONFIG } = await import('../../../js/config.js');
     if (!CONFIG?.url) return null;
-    if (!window.supabase) {
-      await new Promise((ok, fehl) => {
-        const s = document.createElement('script');
-        s.src = new URL('../../../vendor/supabase.js', import.meta.url).href;
-        s.onload = ok; s.onerror = () => fehl(new Error('supabase.js fehlt'));
-        document.head.appendChild(s);
-      });
-    }
-    // Eigener Client ohne Sitzung: Kanäle brauchen kein Konto, das alte Spiel behält seine Anmeldung
+    await supabaseLaden();   // einmal je Seite, auch wenn das Konto (konto/konto.js) gleichzeitig fragt
+    // Eigener Client ohne Sitzung: Kanäle brauchen kein Konto (die Anmeldung hat konto/konto.js unter eigenem Speicher)
     return window.supabase.createClient(CONFIG.url, CONFIG.key, {
       auth: { persistSession: false, autoRefreshToken: false, storageKey: 'ashveil.netz' },
       realtime: { params: { eventsPerSecond: 40 } },

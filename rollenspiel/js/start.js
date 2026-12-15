@@ -1,50 +1,50 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
-import { SICHT } from './sicht.js?v=n0.105';
+import { SICHT } from './sicht.js?v=n0.106';
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.105';
-import { physikStart, Kapsel } from './physik.js?v=n0.105';
-import * as testKarte from './testgelaende.js?v=n0.105';
-import * as lichtung from './lichtung.js?v=n0.105';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.106';
+import { physikStart, Kapsel } from './physik.js?v=n0.106';
+import * as testKarte from './testgelaende.js?v=n0.106';
+import * as lichtung from './lichtung.js?v=n0.106';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
-import { Eingabe } from './eingabe.js?v=n0.105';
-import { Verfolger } from './kamera.js?v=n0.105';
-import { Held } from './held.js?v=n0.105';
-import { Steuerung } from './steuerung.js?v=n0.105';
-import { Pruefstand } from './pruefstand.js?v=n0.105';
-import { Regler } from './regler.js?v=n0.105';
-import { W } from './werte.js?v=n0.105';
-import { Staub } from './staub.js?v=n0.105';
-import { Druckwelle } from './druckwelle.js?v=n0.105';
-import { Windschweif } from './windschweif.js?v=n0.105';
-import * as toene from './kampf/toene_datei.js?v=n0.105';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.105';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.105';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.105';
-import { Parkour } from './parkour.js?v=n0.105';
-import { Effekte } from './kampf/effekte.js?v=n0.105';
-import { Puppen } from './kampf/puppen.js?v=n0.105';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.105';
-import { Zahlen } from './kampf/zahlen.js?v=n0.105';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.105';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.105';
-import { Gegner } from './kampf/gegner.js?v=n0.105';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.105';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.105';
-import { Nachbild } from './kampf/nachbild.js?v=n0.105';
-import { randPuls } from './kampf/teilchen.js?v=n0.105';
-import { Tageszeit } from './tageszeit.js?v=n0.105';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.105';
-import { Ziele } from './kampf/ziele.js?v=n0.105';
-import { Zustand } from './kampf/zustand.js?v=n0.105';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.105';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.105';
-import { Messlauf } from './messlauf.js?v=n0.105';
-import { Krypta } from './krypta.js?v=n0.105';
-import { Arena } from './arena.js?v=n0.105';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.105';
-import { Windstreifen } from './windstreifen.js?v=n0.105';
-import { Bewegungston } from './bewegungston.js?v=n0.105';
+import { Eingabe } from './eingabe.js?v=n0.106';
+import { Verfolger } from './kamera.js?v=n0.106';
+import { Held } from './held.js?v=n0.106';
+import { Steuerung } from './steuerung.js?v=n0.106';
+import { Pruefstand } from './pruefstand.js?v=n0.106';
+import { Regler } from './regler.js?v=n0.106';
+import { W } from './werte.js?v=n0.106';
+import { Staub } from './staub.js?v=n0.106';
+import { Druckwelle } from './druckwelle.js?v=n0.106';
+import { Windschweif } from './windschweif.js?v=n0.106';
+import * as toene from './kampf/toene_datei.js?v=n0.106';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.106';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.106';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.106';
+import { Parkour } from './parkour.js?v=n0.106';
+import { Effekte } from './kampf/effekte.js?v=n0.106';
+import { Puppen } from './kampf/puppen.js?v=n0.106';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.106';
+import { Zahlen } from './kampf/zahlen.js?v=n0.106';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.106';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.106';
+import { Gegner } from './kampf/gegner.js?v=n0.106';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.106';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.106';
+import { Nachbild } from './kampf/nachbild.js?v=n0.106';
+import { randPuls } from './kampf/teilchen.js?v=n0.106';
+import { Tageszeit } from './tageszeit.js?v=n0.106';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.106';
+import { Ziele } from './kampf/ziele.js?v=n0.106';
+import { Zustand } from './kampf/zustand.js?v=n0.106';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.106';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.106';
+import { Messlauf } from './messlauf.js?v=n0.106';
+import { Krypta } from './krypta.js?v=n0.106';
+import { Arena } from './arena.js?v=n0.106';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.106';
+import { Windstreifen } from './windstreifen.js?v=n0.106';
+import { Bewegungston } from './bewegungston.js?v=n0.106';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -101,7 +101,7 @@ async function start() {
   else if (karteName !== 'elbfurt') $('#laden .unter').textContent = '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.105`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.106`); await KARTE.laden?.(loader, stufe); }
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -175,10 +175,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.105'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.106'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.105'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.106'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -202,15 +202,24 @@ async function start() {
   waffen.bodenTon = KARTE.BODEN_TON || 'stein';
   // Warnflächen und Bodenformen der Kits folgen dem Gelände (Strahl von oben auf die Welt)
   zauberbild.bodenHoehe = (x, z, y) => waffen.boden(new T.Vector3(x, y + 3, z), 7)?.y;
-  // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element); ohne gespeicherten Helden öffnet sich die Wahl
+  // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element). Er steht fest (Wunsch 15.12., im Konto oder als Gast
+  // im Browser); ohne Helden öffnet sich die Wahl. Nur auf dem Testgelände (?karte=lichtung, test) lassen sich Klasse und
+  // Element ausprobieren: das gilt bis zum Neuladen des Tabs (sessionStorage ashveil.test) und ändert den Helden nicht.
+  const TESTKARTE = KARTE === testKarte || KARTE === lichtung;
   const held0 = heldLesen();
-  let klasse = held0?.klasse || 'krieger';
-  try { const k = localStorage.getItem('ashveil.klasse'); if (!held0 && KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
-  waffen.klasseSetzen(klasse, held0?.waffe || null);
-  // Element: bei der Heldenerschaffung gewürfelt, zum Testen in der Pause umschaltbar
-  let element = held0?.element || 'schwarzfeuer';
-  try { element = localStorage.getItem('ashveil.element') || element; } catch (e) { /* ohne Speicher */ }
+  let heldJetzt = held0;
+  let test = null;
+  if (TESTKARTE) { try { test = JSON.parse(sessionStorage.getItem('ashveil.test')) || null; } catch (e) { /* keiner */ } }
+  let klasse = test?.klasse || held0?.klasse || 'krieger';
+  // ohne Helden (automatische Prüfungen mit ?ohnefang): Klasse und Element wie bisher aus dem Speicher
+  try { const k = localStorage.getItem('ashveil.klasse'); if (!held0 && !test?.klasse && KLASSEN[k]) klasse = k; } catch (e) { /* ohne Speicher */ }
+  waffen.klasseSetzen(klasse, (test?.klasse ? test.waffe : held0?.waffe) || null);
+  let element = test?.element || held0?.element || 'schwarzfeuer';
+  try { if (!held0 && !test?.element) element = localStorage.getItem('ashveil.element') || element; } catch (e) { /* ohne Speicher */ }
   waffen.elementSetzen(element);
+  const testMerken = t => { test = { ...(test || {}), ...t }; try { sessionStorage.setItem('ashveil.test', JSON.stringify(test)); } catch (e) { /* ohne Speicher */ } };
+  // Konto im Hintergrund prüfen (angemeldet: eine Heldenerschaffung hier im Spiel landet im Konto, Werte gehen ans Konto)
+  const kontoModul = import('./konto/konto.js?v=n0.106').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
   await waffen.laden_(loader);
   mitspieler.waffenVon(held);
   // Impact-Bild: ein bis zwei Bilder in Schwarz-Weiß umgekehrt (volle Ladung, Ulti)
@@ -221,6 +230,10 @@ async function start() {
   const anzeige = new Kampfanzeige();
   const zustand = new Zustand();
   waffen.zustand = zustand;
+  // Stufe und Erfahrung des Helden bleiben (Konto bzw. Browser), solange er mit seiner eigenen Klasse spielt
+  const heldGilt = () => !!heldJetzt && waffen.klasse === heldJetzt.klasse;
+  if (heldGilt() && (heldJetzt.stufe > 1 || heldJetzt.xp > 0)) { zustand.stufe = Math.max(1, Math.min(99, heldJetzt.stufe | 0)); zustand.xp = Math.max(0, +heldJetzt.xp || 0); }
+  let werte = null;   // Werte fürs Profil (konto/spiel_werte.js), angeschlossen vor der Schleife
   // Erfahrung: Schaden an Gegnern zählt voll (Sieg gibt mehr), an Puppen ein Viertel
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
@@ -423,23 +436,27 @@ async function start() {
   if (arena && new URLSearchParams(location.search).has('arena')) { steuerung.zurueck(arena.torPunkt(), Math.PI * 1.5); kam.gier = Math.PI / 2; kam.nick = -0.1; arena.zuendT = 0; arena.pruefen(steuerung.fuss); }
   // Held (Pause): Klasse, Waffe, Element; „Neuen Helden erschaffen“ öffnet die Heldenwahl
   const heldZeigen = () => {
-    const K = KLASSEN[waffen.klasse], h = heldLesen();
+    const K = KLASSEN[waffen.klasse];
     $('#heldKasten .wer').textContent = K ? K.titel : '';
-    $('#heldKasten .was').textContent = [waffen.waffe?.titel, waffen.E?.name].filter(Boolean).join(' · ');
+    $('#heldKasten .was').textContent = [waffen.waffe?.titel, waffen.E?.name, heldGilt() ? 'Stufe ' + zustand.stufe : TESTKARTE && test ? 'zum Testen' : ''].filter(Boolean).join(' · ');
     $('#heldKasten').style.setProperty('--k', K?.farbe || '#a49d8e');
     $('#heldKasten svg').innerHTML = K?.zeichen || '';
   };
   const wahl = new Heldenwahl(h => {
     waffen.klasseSetzen(h.klasse, h.waffe);
     waffen.elementSetzen(h.element);
-    try { localStorage.setItem('ashveil.klasse', h.klasse); } catch (e) { /* ohne Speicher */ }
+    if (wahl.test) testMerken({ klasse: h.klasse, waffe: h.waffe, element: h.element });
+    else { heldJetzt = h; zustand.stufe = Math.max(1, h.stufe || 1); zustand.xp = h.xp || 0; }   // neu erschaffen (Einladelink ohne Helden)
     heldZeigen(); elementZeigenSpaeter();
     eingabe.fangen();
   });
   let elementZeigenSpaeter = () => {};
-  $('#heldNeu').onclick = () => wahl.oeffnen({ abbrechbar: true });
+  // Der Held steht fest: kein „Neuen Helden erschaffen“ mehr. Auf dem Testgelände „Klasse testen“ (gilt bis zum Neuladen).
+  $('#heldNeu').hidden = !TESTKARTE;
+  $('#heldNeu').textContent = 'Klasse testen';
+  $('#heldNeu').onclick = () => wahl.oeffnen({ abbrechbar: true, test: true, vorher: { klasse: waffen.klasse, waffe: waffen.waffe?.name } });
   heldZeigen();
-  if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) { if (klickHinweis) klickHinweis.hidden = true; wahl.oeffnen({ abbrechbar: false }); }
+  if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) { if (klickHinweis) klickHinweis.hidden = true; kontoModul.then(() => wahl.oeffnen({ abbrechbar: false })); }
   // Taste statt Klick: eine Taste zählt als Nutzer-Geste, damit darf die Seite die Maus fangen (nur solange der Hinweis steht)
   addEventListener('keydown', e => {
     if (!klickHinweis || klickHinweis.hidden || eingabe.gefangen || e.code === 'Escape' || e.code === 'Tab' || e.code === 'F11') return;
@@ -460,10 +477,13 @@ async function start() {
   const elementKnoepfe = [...document.querySelectorAll('#elemente button[data-element]')];
   const elementZeigen = () => elementKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.element === waffen.element));
   elementKnoepfe.forEach(b => b.onclick = () => {
+    if (!TESTKARTE) return;
     waffen.elementSetzen(b.dataset.element);
-    try { localStorage.setItem('ashveil.element', b.dataset.element); } catch (e) { /* ohne Speicher */ }
+    testMerken({ element: b.dataset.element });
     elementZeigen(); heldZeigen();
   });
+  // Element wechseln nur auf dem Testgelände; in der Elbfurt bleibt das gewürfelte Element des Helden
+  { const box = document.querySelector('#elemente'); if (box) box.hidden = !TESTKARTE; }
   elementZeigen();
   elementZeigenSpaeter = elementZeigen;
   // Messlauf (Pause: „Leistung messen“, oder ?messen[=leerlauf,gegner,feuer,ulti] mit &messdauer=s): vier Szenarien, Bericht zum Kopieren
@@ -519,6 +539,7 @@ async function start() {
     if (an) regler.umschalten(false);
     if (klickHinweis) klickHinweis.hidden = true;
     pause.hidden = an || regler.offen;
+    if (!an) heldZeigen();   // Stufe auf dem neuesten Stand
     if (abgelehnt) $('#los').textContent = 'Maus nicht gefangen, bitte noch einmal klicken';
   };
   // Maus-Zurück (browser_tasten.js) wie Esc: Regler zu und weiterspielen, Messbericht zu, aus der Pause zurück ins Spiel
@@ -599,6 +620,7 @@ async function start() {
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > (abfedern ? 20 : 16)) { const n = Math.round((steuerung.fallTempo - (abfedern ? 20 : 16)) * 5); if (zustand.schaden(n) > 0) { zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 1.3), n, { eigen: true }); anzeige.schmerz(0.6); } }
     zustand.bild(uhr.spieler);
     for (const ev of zustand.abholen()) {
+      werte?.ereignis(ev);
       if (ev === 'tod') { toene.spiele('koerper_faellt', { nach: 0.8 }); waffen.waehlen(waffen.wahl, true); held.spiele(held.hat('Tod') ? 'Tod' : 'Treffer_Umgeworfen', { voll: true, halten: true, ein: 0.08 }); fallZeit = 0; }
       if (ev === 'stufe' && STUFE_ZEIGEN) {
         zahlen.zeige(steuerung.fuss.clone().setY(steuerung.fuss.y + 2.1), 0, { text: 'Stufe ' + zustand.stufe, farbe: '#e8cf94' });
@@ -609,6 +631,7 @@ async function start() {
     // Beute der Karte (Elbfurt: Truhe im Dachstuhl, Bücher und Pläne im Archiv) und Meldung nach dem Ankommen (Lager nach der Apsis):
     // Erfahrung, goldener Ring wie beim Stufenaufstieg
     for (const b of beute?.abholen() || []) {
+      werte?.beute(b);
       zustand.erfahrung(b.xp);
       anzeige.meldung({ text: b.text, unter: b.unter || (b.xp ? '+' + b.xp + ' Erfahrung' : '') });
       if (b.p) effekte.ring(new T.Vector3(b.p[0], b.p[1] + 0.05, b.p[2]), '#e8cf94', 1.6, 0.5);
@@ -643,6 +666,15 @@ async function start() {
     else if (held.tritt && !steuerung.slide && !zustand.tot) toene.spiele(bodenArt === 'erde' ? 'schritt_erde' : 'schritt_stein', { pegel: Math.min(1.1, 0.5 + Math.hypot(steuerung.v.x, steuerung.v.z) / 12) });
   };
 
+  // Werte fürs Profil: nicht bei automatischen Prüfungen (?ohnefang, außer mit &werte) und nicht im Messlauf (?messen)
+  if ((!kq.has('ohnefang') || kq.has('werte')) && !kq.has('messen')) {
+    try {
+      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.106');
+      werte = werteAnschliessen({ waffen, zustand, steuerung, gegner, boss, bossArt: marker?.boss?.art || null, mitspieler, netz, ort: ORT, heldGilt });
+      if (window.__tg) window.__tg.werte = werte;
+    } catch (e) { console.warn('Werte werden nicht gezählt', e); }
+  }
+
   grafik.r.setAnimationLoop(() => {
     const jetzt = performance.now();
     const dtEcht = Math.max(0.0001, (jetzt - vorher) / 1000);
@@ -669,6 +701,7 @@ async function start() {
       if (tg) tg.takt = (tg.takt || 0) + 1;
     }
     steuerung.ereignis = ereignis;   // was in den Schritten dieses Bildes geschah (für Figur und Mitspieler)
+    werte?.bild(dtEcht, eingabe.gefangen && !messlauf.aktiv);
     // Arena: Übertritt durch einen Riss (Held und Kamera wandern mit, Tempo und Blick bleiben)
     const sprung = arena?.pruefen(steuerung.fuss);
     if (sprung) {
