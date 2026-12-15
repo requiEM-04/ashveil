@@ -13,8 +13,8 @@
 // (IK, Knie vorn, Füße setzen Schritte), Arme in Posen, die Kanone zielt. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js) und schicken ihre Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.101';
-import * as toene from './toene_datei.js?v=n0.101';
+import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.102';
+import * as toene from './toene_datei.js?v=n0.102';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);

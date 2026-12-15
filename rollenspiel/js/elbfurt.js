@@ -11,14 +11,14 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.101';
-import { Wald } from './wald.js?v=n0.101';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.101';
-import { Irrlicht } from './irrlicht.js?v=n0.101';
-import { clipDateienDazu, Held } from './held.js?v=n0.101';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.101';
-import { rauschTextur } from './rauschen.js?v=n0.101';
-import { Bildfiguren } from './bildfiguren.js?v=n0.101';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.102';
+import { Wald } from './wald.js?v=n0.102';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.102';
+import { Irrlicht } from './irrlicht.js?v=n0.102';
+import { clipDateienDazu, Held } from './held.js?v=n0.102';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.102';
+import { rauschTextur } from './rauschen.js?v=n0.102';
+import { Bildfiguren } from './bildfiguren.js?v=n0.102';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -39,7 +39,8 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; nah/fern skaliert den Weitennebel.
 // schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (beides nur mit Nachbearbeitung, also nicht auf „leicht“).
 // Talnebel: Dunst über dem Fluss (alle Inseln teilen sich das Tal, Wasser bei y −2), dichter mit dem Abstand.
-// Insel 1 ist die Probe; die übrigen Farben sind ein Vorschlag zur Abstimmung. Mit ?stimmung=aus wie vorher.
+// Freigegeben ist Insel 1 (15.12.); die übrigen Farben sind ein Vorschlag und nur mit ?stimmung=probe zu sehen.
+// Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.5, nacht: 0.42, nah: 0.8, fern: 0.8, himmel: 0.5, boden: 0.35, licht: 0.45, schatten: 0.07, saett: 1.22 };
 const STIMMUNGEN = {
   1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6', tag: 0.55, nacht: 0.45 },   // Lager: warmer Dunst, nachts blau gegen die Feuer
@@ -52,8 +53,9 @@ const STIMMUNGEN = {
   8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0' },                          // Brücke: Stahlblau
   9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6' },                          // Vorstadt: fahles Gold
 };
-export const STIMMUNG = Q.get('stimmung') === 'aus' ? null
-  : { ...S0, ...(STIMMUNGEN[INSEL] || STIMMUNGEN[1]), tal: { boden: -2, hoehe: 4, dichte: 0.015, staerke: 0.5 } };
+const FREI = ['1'], SQ = Q.get('stimmung');
+export const STIMMUNG = SQ === 'aus' || !STIMMUNGEN[INSEL] || !(FREI.includes(INSEL) || SQ === 'probe') ? null
+  : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.015, staerke: 0.5 } };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null;
