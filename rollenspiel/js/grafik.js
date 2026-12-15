@@ -3,7 +3,7 @@
 import * as T from 'drei';
 
 export const STUFEN = {
-  leicht: { pixel: 0.75, schatten: 1024, kanten: false },
+  leicht: { pixel: 0.75, schatten: 1024, kanten: false, schattenTakt: 2 },
   mittel: { pixel: 1, schatten: 2048, kanten: true },
   hoch: { pixel: 2, schatten: 4096, kanten: true },
 };
@@ -107,6 +107,11 @@ export class Grafik {
   bild() {
     const t0 = performance.now();
     this.leereAus();
+    // Sonnenschatten auf „leicht“ nur jedes zweite Bild neu (der Schattenpass kostet Zeichen-Aufrufe und Grafikkarte; dazwischen
+    // gilt das letzte Schattenbild mit seiner Lage weiter, nur Figuren-Schatten folgen mit 30 statt 60 Bildern/s)
+    const takt = STUFEN[this.stufe]?.schattenTakt || 1, sh = this.sonne.shadow;
+    sh.autoUpdate = takt <= 1;
+    if (takt > 1) sh.needsUpdate = (this._schattenN = ((this._schattenN || 0) + 1) % takt) === 0;
     this._lagenFrisch = false; this._imBild = true;
     try { if (this.nachbild?.an) this.nachbild.render(); else this.r.render(this.szene, this.kamera); } finally { this._imBild = false; }
     this.zeitBild = performance.now() - t0;   // Zeichen-Befehle dieses Bildes (Messlauf)

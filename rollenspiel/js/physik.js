@@ -7,6 +7,10 @@ export async function physikStart() {
   await RAPIER.init();
   R = RAPIER;
   const welt = new R.World({ x: 0, y: -9.81, z: 0 });
+  // Leistung (15.12.): Rapier gleicht nach jedem step() alle Körper und Collider mit seinen JS-Listen ab (für Körper, die die
+  // Physik selbst anlegt, etwa beim Zerreißen weicher Körper). Das gibt es hier nicht; anlegen und entfernen pflegen die Listen
+  // selbst. Der Abgleich kostete auf der Elbfurt (670 Collider) 0,6 ms je Schritt und viel Speicher-Müll.
+  welt.mapNewSoftBodies = () => {};
   return welt;
 }
 

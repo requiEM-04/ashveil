@@ -11,13 +11,13 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.99';
-import { Wald } from './wald.js?v=n0.99';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.99';
-import { Irrlicht } from './irrlicht.js?v=n0.99';
-import { clipDateienDazu, Held } from './held.js?v=n0.99';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.99';
-import { rauschTextur } from './rauschen.js?v=n0.99';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.100';
+import { Wald } from './wald.js?v=n0.100';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.100';
+import { Irrlicht } from './irrlicht.js?v=n0.100';
+import { clipDateienDazu, Held } from './held.js?v=n0.100';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.100';
+import { rauschTextur } from './rauschen.js?v=n0.100';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -1014,7 +1014,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       // Nähe bestimmt den Aufwand: Schatten nur nah, Animation fern seltener, ganz fern gar nicht gezeichnet
       const ab = hp ? _hv.copy(f.k.huelle.position).distanceTo(hp) : 0;
       const schatten = ab < SCHATTEN_AB;
-      if (schatten !== f.schatten) { f.schatten = schatten; f.k.innen.traverse(o => { if (o.isMesh) o.castShadow = schatten; }); }
+      if (schatten !== f.schatten) { f.schatten = schatten; f.k.innen.traverse(o => { if (o.isMesh) o.castShadow = schatten && o.userData.wirft !== false; }); }
       f.k.huelle.visible = ab < SICHT_AB;
       f.acc = (f.acc || 0) + dt;
       if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
