@@ -6,17 +6,17 @@
 //  Insel 6 „Der Werkstatthof“ (der Glockenleib).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
-// Übergänge: marker.ausgaenge [{ p, r, ziel, text }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
-// ein Raum bleibt über ?raum erhalten); dort setzt marker.ankunft[N] Ort und Blick.
+// Übergänge: marker.ausgaenge [{ p, r, dy, ziel, an, text, wenn, ruf }] laden die Nachbarinsel neu (gleiche Seite mit &insel=ziel&von=N&direkt,
+// ein Raum bleibt über ?raum erhalten); dort setzt marker.ankunft[an] oder ankunft[N] Ort und Blick. dy: Höhenfenster (Standard 5 m).
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.94';
-import { Wald } from './wald.js?v=n0.94';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.94';
-import { Irrlicht } from './irrlicht.js?v=n0.94';
-import { clipDateienDazu } from './held.js?v=n0.94';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.94';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.98';
+import { Wald } from './wald.js?v=n0.98';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.98';
+import { Irrlicht } from './irrlicht.js?v=n0.98';
+import { clipDateienDazu, Held } from './held.js?v=n0.98';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.98';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -24,6 +24,9 @@ const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 const Q = new URLSearchParams(location.search);
 export const INSEL = (Q.get('insel') || '1').replace(/[^0-9a-z_]/gi, '') || '1';
 const VON = Q.get('von');
+// zweiter Ankunftspunkt (&an=, Ausgang mit an): marker.ankunft[an] vor ankunft[VON] (Kletterstelle Klostermauer: an 'mauer')
+const AN = Q.get('an');
+const ankunftVon = (M) => (AN && M.ankunft?.[AN]) || (VON && M.ankunft?.[VON]) || null;
 // Titel, Start und Blick kommen aus insel<N>.json (start.js liest sie nach laden())
 export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
 export const BODEN_TON = 'erde';
@@ -49,7 +52,7 @@ export async function laden() {
   MASKE = maske;
   if (D.titel) { TITEL = D.titel; UNTER = D.unter || ''; }
   // Ankunft von der Nachbarinsel (&von=N), sonst der Start der Insel
-  const an = (VON && D.marker.ankunft?.[VON]) || D.marker.start;
+  const an = ankunftVon(D.marker) || D.marker.start;
   START.fromArray(an.p);
   if (an.gier != null) START_BLICK = an.gier;
   // Alte Form (Insel 1 bis n0.87): ein Ausgang ausgang_furt { p, r, ziel: 'insel2_furt' }
@@ -232,6 +235,7 @@ function netzeAus(knoten) {
 const _m = new T.Matrix4(), _m2 = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _p = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
 // Je Art zwei Detailstufen (Knoten <art> und <art>_LOD1); welche Instanz in welche Stufe kommt, entscheidet lagerLod() nach Abstand
 const LAGER = [];
+let BEUTE = null, SPRENG = null;
 function instanzen(netze, anzahl, gruppe, schatten) {
   return netze.map(n => {
     const im = new T.InstancedMesh(n.geo, n.mat, anzahl);
@@ -248,6 +252,8 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   const dateien = [].concat(D.bausatz || 'lager.glb');
   const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   const knoten = n => { for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; } return null; };
+  BEUTE?.modelle(knoten, schatten);
+  SPRENG?.modelle(knoten, schatten);
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
     const k0 = knoten(art), k1 = knoten(art + '_LOD1');
@@ -285,16 +291,21 @@ function lagerLod(kp, sofort = false) {
 // zyl { mitte, r, h } (steht immer senkrecht)
 const _e = new T.Euler(), _qk = new T.Quaternion();
 function teileKollision(welt) {
-  for (const t of D.teile) for (const f of D.formen[t.art] || []) {
+  for (const t of D.teile) teilKollision(welt, t);
+}
+function teilKollision(welt, t) {
+  const out = [];
+  for (const f of D.formen[t.art] || []) {
     const gr = t.gr;
     _q.setFromAxisAngle(Y, t.dreh);
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
-    if (f.art === 'zyl') festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr);
+    if (f.art === 'zyl') out.push(festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr));
     else {
       if (f.kipp || f.neig || f.gier) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, f.gier || 0, f.neig || 0)));
-      festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q);
+      out.push(festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q));
     }
   }
+  return out;   // Sprengstellen nehmen ihre Collider wieder weg
 }
 
 // Unsichtbare Wände entlang der Grenze (dazu Fluss, Waldhang, Palisade und Schlagbäume als sichtbare Gründe)
@@ -490,19 +501,32 @@ const NPC = {
   wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: 'Idle_Sword', waffe: 'schwert' },
   // Verwundeter: Kleidung verdreckt, Blut am Wams; liegt an der großen Eiche (bis Verwundet_Sitzen da ist: Rückenlage aus Tod_Rueckwaerts)
   verwundeter: { farben: { stoff_wams: '#3a2d26', stoff_hose: '#2a2722', strumpf: '#36312a', leder: '#21190f', metall: '#4d4b46', leinen: '#7c3a34', haut: '#b39580' } },
+  // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün.
+  // Eigener Körper (frau), Kleidung: langer Rock, Mantel (hoher Kragen, Messingknöpfe), Schuhe, Haar im Dutt. Das lange Hemd
+  // bleibt weg: unter dem Mantel sähe man nur seine Manschetten, und die hingen wie weiße Blätter über die Hände.
+  margarete: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97,
+    farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: 'Idle' },
+  stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: 'Idle_Sword', waffe: 'schwert' },
 };
-function figurBauen(vorlage, art, p, blick, gruppe) {
-  const def = NPC[art.startsWith('wache') ? 'wache' : art];
-  const k = vorlage.klon(def.farben);
+const npcDef = (art) => NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
+function figurBauen(vorlage, art, p, blick, gruppe, eigene = null) {
+  const def = npcDef(art);
+  const k = eigene || vorlage.klon(def.farben);
   k.waffeZeigen(def.waffe ? [def.waffe] : []);
   if (def.stand) k.gangSetzen({ stand: k.hat(def.stand) ? def.stand : 'Idle', gehen: 'Walk', laufen: 'Run' });
   k.huelle.position.fromArray(p); k.huelle.rotation.y = blick;
   // Der Held zeichnet sich immer (frustumCulled aus). Für Figuren, die am Platz bleiben, reicht die Ruhe-Hülle, etwas größer
   // (Sitzen, Arme): außer Sicht kosten sie dann nichts, auch nicht im Schattendurchgang. Messung 13.12.: 13 Figuren ~35 % der Bildzeit.
+  // Eigener Körper (Frau): Kleidung und Haar haben einen anderen Bindungsraum als ihre Lage im Bild, die Kugel aus der Geometrie
+  // läge daneben (Haar verschwand aus der Nähe) → Kugel aus der Pose (SkinnedMesh.computeBoundingSphere)
+  if (eigene) { k.mixer?.update(0); k.huelle.updateMatrixWorld(true); }
   k.innen.traverse(o => {
     if (!o.isMesh) return;
-    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-    o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 1.35;
+    if (eigene && o.isSkinnedMesh && o.computeBoundingSphere) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.35; }
+    else {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 1.35;
+    }
     o.frustumCulled = true;
   });
   gruppe.add(k.huelle);
@@ -647,7 +671,8 @@ function lichtungBauen(gruppe, L, stufe) {
 // Ausgang erst scharf, wenn der Held einmal außerhalb war (Ankunft liegt daneben). Gibt es die Zielinsel noch nicht, nur ein Hinweis.
 // Wechsel: Schleier, dann die Seite mit &insel=ziel&von=N&direkt neu laden (ein Raum bleibt über ?raum, beide laden ihn neu).
 function uebergaengeBauen(M) {
-  const liste = (M.ausgaenge || []).map(a => ({ ...a, scharf: false }));
+  // wenn schon gemerkt (Tab, über die Inselwechsel): gleich offen, ohne den Hinweis noch einmal
+  const liste = (M.ausgaenge || []).map(a => ({ ...a, scharf: false, offen: !!(a.wenn && gemerkt(a.wenn)) }));
   if (!liste.length) return null;
   let schleier = null, hinweis = null, hinweisT = 0, fort = false;
   const dom = () => {
@@ -665,16 +690,22 @@ function uebergaengeBauen(M) {
       if (!hp || fort) return;
       if (hinweisT > 0 && (hinweisT -= dt) <= 0) hinweis.style.opacity = 0;
       for (const a of liste) {
+        // wenn: erst offen, sobald M[wenn] gesetzt ist (Insel 7: torZu nach dem Einsturz, kampf/apsis.js); dann einmal ruf zeigen
+        if (a.wenn && !M[a.wenn] && !a.offen) continue;
+        if (a.wenn && !a.offen) {
+          a.offen = true; merken(a.wenn);
+          if (a.ruf) { dom(); hinweis.textContent = a.ruf; hinweis.style.opacity = 1; hinweisT = 4.5; }
+        }
         const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]);
         if (!a.scharf) { if (d > a.r + 1) a.scharf = true; continue; }
-        if (d > a.r || Math.abs(hp.y - a.p[1]) > 5) continue;
+        if (d > a.r || Math.abs(hp.y - a.p[1]) > (a.dy ?? 5)) continue;
         dom();
         a.scharf = false;
         if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
         // gemeinsam: nur der Ersteller des Raums führt weiter, die anderen kommen mit (start.js setzt darf und beiWechsel)
         if (!U.darf()) { hinweis.textContent = 'Der Ersteller des Raums führt weiter'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
-        U.beiWechsel?.(a.ziel);
-        U.folgen(a.ziel, a.text);
+        U.beiWechsel?.(a.ziel, a.an);
+        U.folgen(a.ziel, a.text, a.an);
         return;
       }
     },
@@ -682,19 +713,183 @@ function uebergaengeBauen(M) {
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
     darf: () => true, beiWechsel: null,
-    folgen(ziel, text = '') {
+    folgen(ziel, text = '', an = null) {
       if (fort) return;
       dom(); fort = true;
       hinweis.textContent = text; hinweis.style.opacity = text ? 1 : 0; schleier.style.opacity = 1;
       setTimeout(() => {
         const q = new URLSearchParams(location.search);
         q.set('karte', 'elbfurt'); q.set('insel', ziel); q.set('von', INSEL); q.set('direkt', '');
+        an ? q.set('an', an) : q.delete('an');
         verlassenErlauben();
         location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
       }, 800);
     },
   };
   return Object.assign(U, { liste, bild: B.bild });
+}
+
+// ---------- Fortschritt der Region (über die Inselwechsel, sessionStorage ashveil.elbfurt) ----------
+// Schlüssel: archiv (Bücher und Pläne aus dem Archiv gesichert, Insel 4), truhe_dach (Truhe im Dachstuhl offen, Insel 7),
+// torZu (Tor in der Apsis verschüttet, Insel 7). Gilt je Browser-Tab; die Archiv-Wahl im Lager (Ablauf 8) liest ihn später.
+const MERK = 'ashveil.elbfurt';
+const merkStand = () => { try { return JSON.parse(sessionStorage.getItem(MERK) || '{}') || {}; } catch (e) { return {}; } };
+export function gemerkt(k) { return !!merkStand()[k]; }
+export function merken(k) { try { const o = merkStand(); o[k] = 1; sessionStorage.setItem(MERK, JSON.stringify(o)); } catch (e) { /* ohne Speicher */ } }
+
+// ---------- Beute und Ankunfts-Meldung ----------
+// marker.beute [{ p, art, dreh, angel, text, unter, xp, merke, r, schein }] (Insel 7: Truhe im Dachstuhl, Insel 4: Bücher und Pläne).
+// Mit art: eigenes Modell aus dem Bausatz (nicht instanziert, damit der Deckel aufklappen kann: Teil <art>_deckel am Scharnier angel,
+// klappt um seine x-Achse), Kollision aus D.formen[art]; ohne art nur der Schein (schein: Höhe über p, Vorgabe 0,75). Über der
+// geschlossenen Beute glimmt ein kleiner goldener Schein. Wer bis r (1,5 m) herankommt, nimmt sie (jeder Mitspieler seine eigene);
+// mit merke einmal je Tab (bleibt über die Inselwechsel offen, gibt nichts mehr), sonst einmal je Besuch.
+// ankunft[VON].meldung { text, unter, ohne: { merke, unter } } zeigt nach dem Ankommen eine Meldung (Insel 1 nach der Apsis);
+// fehlt der Schlüssel ohne.merke, gilt ohne.unter. abholen() gibt beides an start.js (Erfahrung, Meldung).
+function beuteBauen(gruppe, welt, M) {
+  const liste = (M.beute || []).map(b => ({ ...b, offen: false, t: 0, k: null, deckel: null, q0: null }));
+  const an = ankunftVon(M)?.meldung;
+  if (!liste.length && !an) return null;
+  const neu = [], tex = leuchtTextur('rund'), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
+  let uhr = 0, angesagt = !an;
+  for (const b of liste) {
+    if (b.art) teilKollision(welt, { art: b.art, x: b.p[0], y: b.p[1], z: b.p[2], dreh: b.dreh || 0, gr: 1 });
+    b.schein = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), leuchtMat(tex, '#e8b860', 0.5));
+    b.schein.position.set(b.p[0], b.p[1] + (b.schein_hoch ?? 0.75), b.p[2]); b.schein.renderOrder = 5;
+    gruppe.add(b.schein);
+    if (b.merke && gemerkt(b.merke)) { b.offen = true; b.t = 99; b.schein.visible = false; }
+  }
+  const deckelStellen = (b) => {
+    // Deckel klappt in 0,7 s auf (leicht über das Ziel, dann zurück)
+    const u = Math.min(1, b.t / 0.7), w = 1 - Math.pow(1 - u, 3) + 0.06 * Math.sin(u * Math.PI);
+    if (b.deckel) b.deckel.quaternion.copy(b.q0).multiply(_qx.setFromAxisAngle(X, -1.45 * w));
+  };
+  return {
+    liste,
+    // Modelle, sobald der Bausatz geladen ist (teileBauen); fehlt der Knoten, bleibt eine schlichte Kiste
+    modelle(knoten, schatten) {
+      for (const b of liste) {
+        if (!b.art) continue;
+        const k0 = knoten(b.art);
+        const k = k0 ? k0.clone(true) : new T.Mesh(new T.BoxGeometry(1.1, 0.6, 0.7).translate(0, 0.3, 0), new T.MeshStandardMaterial({ color: '#5a4430', roughness: 0.9 }));
+        k.position.set(b.p[0], b.p[1], b.p[2]); k.rotation.set(0, b.dreh || 0, 0); k.scale.setScalar(1);
+        // Deckel als eigenes Teil (<art>_deckel, Ursprung am Scharnier, sitzt bei b.angel), sonst ein Kind „deckel…“ im Modell
+        const kd = knoten(b.art + '_deckel');
+        if (kd) { const d = kd.clone(true); d.position.fromArray(b.angel || [0, 0, 0]); d.rotation.set(0, 0, 0); k.add(d); b.deckel = d; }
+        k.traverse(o => { if (o.isMesh) { o.castShadow = schatten; o.receiveShadow = true; } if (!b.deckel && /^deckel/.test(o.name)) b.deckel = o; });
+        if (b.deckel) { b.q0 = b.deckel.quaternion.clone(); if (b.offen) deckelStellen(b); }
+        gruppe.add(k); b.k = k;
+      }
+    },
+    ausrichten(kp) { for (const b of liste) if (b.schein.visible) b.schein.lookAt(kp); },
+    bild(dt, hp) {
+      uhr += dt;
+      if (!angesagt && uhr > 1.5) {
+        angesagt = true;
+        const fehlt = an.ohne?.merke && !gemerkt(an.ohne.merke);
+        neu.push({ text: an.text, unter: fehlt ? an.ohne.unter : an.unter || '', xp: 0 });
+      }
+      for (const b of liste) {
+        if (b.offen) {
+          if (b.t > 2) continue;
+          b.t += dt;
+          deckelStellen(b);
+          b.schein.material.opacity = 0.5 * Math.max(0, 1 - b.t / 0.5);
+          b.schein.visible = b.schein.material.opacity > 0.01;
+          continue;
+        }
+        b.schein.material.opacity = 0.38 + 0.12 * Math.sin((b.t += dt) * 2.2);
+        if (!hp || Math.hypot(hp.x - b.p[0], hp.z - b.p[2]) > (b.r ?? 1.5) || Math.abs(hp.y - b.p[1]) > 1.6) continue;
+        b.offen = true; b.t = 0;
+        if (b.merke) merken(b.merke);
+        neu.push({ text: b.text || 'Beute', unter: b.unter, xp: b.xp || 0, p: b.p });
+      }
+    },
+    abholen() { return neu.length ? neu.splice(0) : null; },
+  };
+}
+
+// ---------- Sprengstellen (Insel 6: die Bresche in der Ostmauer des Werkstatthofs, Levelplan Ablauf 4 „Bresche: mit Pulver“) ----------
+// marker.sprengen [{ art, p: [x, y, z] Mitte der Mauer am Boden, dreh, r, seite (Mindestabstand nach außen), braucht (gemerkt: Pulver),
+//   merke (gesprengt, je Tab), fass: [x, y, z] (Pulverfass an der Mauer, Knoten pulverfass), lunte s, knall: { r, schaden, wucht, weckt },
+//   ohne / an / auf: { text, unter } }]
+// Das Mauerstück (Knoten art, Collider aus D.formen[art]) steht, bis es gesprengt ist; ist merke gesetzt, fehlt es von Anfang an.
+// Wer außen mit dem Pulver herankommt, legt das Fass an; nach lunte s Knall: Mauerstück und Fass weg, merke. Effekte, Schaden und den
+// Glockenleib wecken macht start.js (abholen → { knall }). Mitspieler: beiAnlegen(i) meldet, ausloesen(i) zündet beim anderen dieselbe Lunte.
+function sprengBauen(gruppe, welt, M) {
+  const liste = (M.sprengen || []).map((s, i) => ({ ...s, i, zustand: s.merke && gemerkt(s.merke) ? 'offen' : 'zu', t: 0, k: null, fass3: null, glut: null, c: [], gesagt: false }));
+  if (!liste.length) return null;
+  const neu = [], tex = leuchtTextur('rund');
+  let fassVorlage = null;
+  for (const s of liste) if (s.zustand === 'zu') s.c = teilKollision(welt, { art: s.art, x: s.p[0], y: s.p[1], z: s.p[2], dreh: s.dreh || 0, gr: 1 });
+  const aussen = (s, hp) => (hp.x - s.p[0]) * Math.sin(s.dreh || 0) + (hp.z - s.p[2]) * Math.cos(s.dreh || 0);   // Abstand vor der Vorderseite
+  const anlegen = (s, fremd) => {
+    if (s.zustand !== 'zu') return;
+    s.zustand = 'lunte'; s.t = 0;
+    const fp = s.fass || s.p;
+    if (fassVorlage) { s.fass3 = fassVorlage.clone(true); s.fass3.position.set(fp[0], fp[1], fp[2]); s.fass3.rotation.set(0, 0.6, 0); gruppe.add(s.fass3); }
+    s.glut = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), leuchtMat(tex, '#ffb060', 0.9));
+    s.glut.position.set(fp[0], fp[1] + 0.95, fp[2]); s.glut.renderOrder = 6; gruppe.add(s.glut);
+    neu.push({ text: s.an?.text || 'Die Lunte brennt', unter: s.an?.unter || 'Weg von der Mauer', lunte: { p: [fp[0], fp[1] + 0.9, fp[2]], dauer: s.lunte ?? 4 } });
+    if (!fremd) api.beiAnlegen?.(s.i);
+  };
+  const knallen = (s) => {
+    s.zustand = 'offen';
+    if (s.k) s.k.visible = false;
+    if (s.fass3) s.fass3.visible = false;
+    if (s.glut) s.glut.visible = false;
+    for (const c of s.c) if (c) welt.removeCollider(c, false);
+    s.c = [];
+    if (s.merke) merken(s.merke);
+    const fp = s.fass || s.p;
+    neu.push({ text: s.auf?.text || 'Die Mauer ist offen', unter: s.auf?.unter || '', knall: { p: [fp[0], fp[1] + 0.6, fp[2]], mauer: [s.p[0], s.p[1] + 2.5, s.p[2]], dreh: s.dreh || 0, ...(s.knall || {}) } });
+  };
+  const api = {
+    liste,
+    beiAnlegen: null,
+    modelle(knoten, schatten) {
+      const f = knoten('pulverfass');
+      if (f) { fassVorlage = f.clone(true); fassVorlage.position.set(0, 0, 0); fassVorlage.traverse(o => { if (o.isMesh) { o.castShadow = schatten; o.receiveShadow = true; } }); }
+      for (const s of liste) {
+        const k0 = knoten(s.art);
+        if (!k0) { console.warn('Elbfurt: Sprengstelle ohne Modell', s.art); continue; }
+        const k = k0.clone(true);
+        k.position.set(s.p[0], s.p[1], s.p[2]); k.rotation.set(0, s.dreh || 0, 0); k.scale.setScalar(1);
+        k.traverse(o => { if (o.isMesh) { o.castShadow = schatten; o.receiveShadow = true; } });
+        k.visible = s.zustand === 'zu';
+        gruppe.add(k); s.k = k;
+      }
+    },
+    bild(dt, hp) {
+      for (const s of liste) {
+        if (s.zustand === 'lunte') {
+          s.t += dt;
+          if (s.glut) { s.glut.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(s.t * 23)); s.glut.scale.setScalar(0.8 + 0.4 * Math.abs(Math.sin(s.t * 11))); }
+          if (s.t >= (s.lunte ?? 4)) knallen(s);
+          continue;
+        }
+        if (s.zustand !== 'zu' || !hp) continue;
+        const d = Math.hypot(hp.x - s.p[0], hp.z - s.p[2]), nah = d < (s.r ?? 3) && Math.abs(hp.y - s.p[1]) < 3 && aussen(s, hp) > (s.seite ?? 0.5);
+        if (!nah) { if (d > (s.r ?? 3) + 3) s.gesagt = false; continue; }
+        if (!s.braucht || gemerkt(s.braucht)) anlegen(s, false);
+        else if (!s.gesagt) { s.gesagt = true; neu.push({ text: s.ohne?.text || 'Die Mauer ist hier mürbe', unter: s.ohne?.unter || '' }); }
+      }
+    },
+    ausrichten(kp) { for (const s of liste) if (s.glut?.visible) s.glut.lookAt(kp); },
+    // Mitspieler hat angelegt: dieselbe Lunte hier (ohne Pulver-Prüfung)
+    ausloesen(i) { const s = liste[i]; if (s) anlegen(s, true); },
+    // Gastgeber hat die Stelle schon offen (Beitritt nach dem Knall): still öffnen, ohne Knall, und für diesen Tab merken
+    oeffnen(i) {
+      const s = liste[i];
+      if (!s || s.zustand === 'offen') return;
+      s.zustand = 'offen';
+      for (const o of [s.k, s.fass3, s.glut]) if (o) o.visible = false;
+      for (const c of s.c) if (c) welt.removeCollider(c, false);
+      s.c = [];
+      if (s.merke) merken(s.merke);
+    },
+    abholen() { return neu.length ? neu.splice(0) : null; },
+  };
+  return api;
 }
 
 // ---------- Aufbau ----------
@@ -759,14 +954,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const flammen = [], lichter = [];
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
-    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : 0.45;
+    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : f.art === 'fackel' ? 0.16 : f.art === 'glut' ? 0.14 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
-    // Kohlenbecken (Insel 4) nie: dort leuchtet ein gemeinsames Licht über dem Ritualkreis (marker.lichter)
-    const mitLicht = f.art !== 'kohlenbecken' && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
+    // Kohlenbecken (Insel 4), Fackeln und Glutnester (Insel 9) nie: dort leuchtet ein gemeinsames Licht (marker.lichter)
+    const mitLicht = !['kohlenbecken', 'fackel', 'glut'].includes(f.art) && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
     const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
@@ -795,6 +990,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     deko?.ausrichten(kp);
     if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
     for (const g of gluten) g.lookAt(kp);
+    BEUTE?.ausrichten(kp);
+    SPRENG?.ausrichten(kp);
   };
   // Flussnebel: „hoch“ drei Lagen, „mittel“ zwei, „leicht“ keine (große durchsichtige Flächen kosten Füllrate)
   const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel, stufe === 'hoch' ? 3 : 2) : [];
@@ -809,13 +1006,28 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // Irrlicht: Insel 1 vom Lagerfeuer den Waldweg entlang bis ans Südufer der Furt, Insel 2 über die Trittsteine bis vors Friedhofstor
   const uebergaenge = uebergaengeBauen(M);
   gruppe.userData.uebergaenge = uebergaenge;
+  const beute = BEUTE = beuteBauen(gruppe, welt, M);
+  gruppe.userData.beute = beute;
+  const spreng = SPRENG = sprengBauen(gruppe, welt, M);
+  gruppe.userData.spreng = spreng;
   const irrlicht = M.irrlicht?.length > 1 ? new Irrlicht(gruppe, M.irrlicht, { stufe }) : null;
   let heldRef = null;
   const figurenListe = [];
   gruppe.userData.figuren = figurenListe; gruppe.userData.irrlicht = irrlicht;   // für Prüfskripte
-  const figuren = async (vorlage) => {
+  const figuren = async (vorlage, loader) => {
     heldRef = vorlage;
-    for (const [name, n] of Object.entries(M.npc || {})) figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe));
+    for (const [name, n] of Object.entries(M.npc || {})) {
+      // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
+      const def = npcDef(name);
+      let eigene = null;
+      if (def?.koerper && loader) {
+        try {
+          eigene = await new Held().laden(loader, def.koerper, { kleidung: def.kleidung, rollen: def.farben, clips: vorlage.clips, groesse: def.groesse });
+          eigene._fp = vorlage._fp; eigene._dt = vorlage._dt;
+        } catch (e) { console.warn('Figur ' + name + ': eigener Körper fehlt, Klon des Helden', e); eigene = null; }
+      }
+      figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene));
+    }
     if (M.verwundeter) {
       const V0 = M.verwundeter, f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
@@ -847,6 +1059,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     }
     irrlicht?.bild(dt, hp || null);
     uebergaenge?.bild(dt, hp || null);
+    beute?.bild(dt, hp || null);
+    spreng?.bild(dt, hp || null);
   };
 
   let zeit = 0;
@@ -890,7 +1104,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
-    marker: M, bild, figuren, innen,
+    marker: M, bild, figuren, innen, beute, spreng,
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

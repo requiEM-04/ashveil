@@ -11,8 +11,8 @@
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.94';
-import * as toene from './toene_datei.js?v=n0.94';
+import { R } from '../physik.js?v=n0.98';
+import * as toene from './toene_datei.js?v=n0.98';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -189,8 +189,9 @@ export class Apsis {
     this.schutt.visible = false; this.schuttC = this.colliderWeg(this.schuttC);
     for (const b of this.brocken) b.b.visible = false;
     this.helligkeit(1);
+    if (this.karte) this.karte.torZu = false;
     this.leiste?.classList.remove('an');
-    this.anzeige = this.nach = 1;
+    this.anzeige = this.nach = 1; this.ende = false; this.fertigT = 0;
     this.zieleNachfuehren();
   }
 
@@ -235,19 +236,21 @@ export class Apsis {
     if (this.zustand === 'fertig' || this.zustand === 'einsturz') return;
     if (this.zustand === 'ruht') {
       const am = lebend.some(h => this.ausloeser.some(a => Math.hypot(h.fuss.x - a.p[0], h.fuss.z - a.p[2]) < a.r && Math.abs(h.fuss.y - a.p[1]) < 4)
-        || this.imFeld(h.fuss.x, h.fuss.z, 1.5));
+        || this.imFeld(h.fuss.x, h.fuss.z, 1.5) && h.fuss.y < this.tor.y + 4);   // oben auf Mauerkrone und Dachbalken (Kletterweg) noch nicht
       if (am) this.erwachen();
       return;
     }
     // alle gefallen: das Tor ruht wieder (die Pfeiler bleiben, wie sie sind), bis wieder jemand in den Chor kommt
     if (!lebend.length) { if ((this.totT += dt) > 2.5) { this.setze('ruht'); this.druck = []; this.druckT = W.druck.erst; } return; }
     this.totT = 0;
-    // Glutstöße (Platzhalter für den Dämon): je Held im Chor ein Kreis an seinem Platz, dann bricht dort Glut aus
+    // Glutstöße (Platzhalter für den Dämon): je Held im Chor ein Kreis an seinem Platz, dann bricht dort Glut aus. Wer oben steht
+    // (Kletterweg: Mauerkronen, Zerrbalken, Gerüst innen), wird dort gesucht, sonst schösse man von oben ungestört auf die Pfeiler
     if (this.M.druck !== false && (this.druckT -= dt) <= 0) {
       this.druckT = W.druck.pause * (this.stehend <= 1 ? 0.8 : 1);
       for (const h of lebend) {
-        if (!this.imFeld(h.fuss.x, h.fuss.z, -0.5) || this.druck.length >= this.druckKreise.length) continue;
-        this.druck.push({ id: ++this.druckId, p: V(h.fuss.x, this.tor.y + 0.03, h.fuss.z), t: 0, aus: false });
+        const oben = h.fuss.y > this.tor.y + 4;
+        if (!this.imFeld(h.fuss.x, h.fuss.z, oben ? -1.6 : -0.5) || this.druck.length >= this.druckKreise.length) continue;
+        this.druck.push({ id: ++this.druckId, p: V(h.fuss.x, (oben ? h.fuss.y : this.tor.y) + 0.03, h.fuss.z), t: 0, aus: false });
       }
     }
   }
@@ -465,8 +468,38 @@ export class Apsis {
       const s = klemm((t - A.warn - A.fall) / 0.4, 0, 1);
       this.schutt.position.y = this.tor.y - 2.4 * (1 - glatt(s));
       this.helligkeit(1 - klemm((t - A.warn - A.fall) / 4.5, 0, 1));
-      if (t > A.warn + A.fall + 4.5 && this.zustand !== 'fertig') { this.setze('fertig'); this.helligkeit(0); }
+      if (t > A.warn + A.fall + 4.5 && this.zustand !== 'fertig') { this.setze('fertig'); this.helligkeit(0); if (this.karte) this.karte.torZu = true; }   // elbfurt.js: Ausgang „Zurück ins Lager“
     }
+  }
+
+  // ---------- Endzustand ohne Ablauf (start.js beim Wiederkommen, wenn torZu gemerkt ist; Gast, der spät zu einem fertigen Tor kommt):
+  // Pfeiler liegen, Gewölbe weg, Schuttberg und Brocken vor dem Tor, Glut und Säule aus. Kein Ton, kein Staub, keine Leiste.
+  endzustand() {
+    const r = this.richtung, achse = V(r.z, 0, -r.x).normalize(), th = Math.PI / 2 - 0.025;
+    const q = new T.Quaternion().setFromAxisAngle(achse, th);
+    for (const P of this.pf) {
+      P.z.tot = true; P.z.wert = 0; P.z.leuchten = 0;
+      P.ganz.visible = false; P.riss.visible = true;
+      P.innen.rotation.x = P.innen.rotation.z = 0;
+      P.fall = { art: 'liegt', t: 0 };
+      P.g.quaternion.copy(q);
+      P.g.position.copy(P.fuss).addScaledVector(r, W.pfeilerR * (1 - Math.cos(th))).setY(P.fuss.y + W.pfeilerR * Math.sin(th));
+      P.c = this.colliderWeg(P.c); this.colliderLiegend(P);
+    }
+    this.gewoelbe.visible = false;
+    this.schutt.visible = true; this.schutt.position.copy(this.tor);
+    if (!this.schuttC) this.schuttC = this.welt.createCollider(R.ColliderDesc.ball(4.0).setTranslation(this.tor.x, this.tor.y - 1.8, this.tor.z));
+    for (const b of this.brocken) { b.b.visible = true; b.b.position.copy(b.nach); b.b.rotation.set(b.dreh.x, b.dreh.y, b.dreh.z); }
+    // wie nach einem echten Einsturz (einsturzBild ist am Ende: Schutt oben, Säule aus, kein Warnkreis)
+    this.ein = { t: W.einsturz.warn + W.einsturz.fall + 5, staubT: 0, schlag: true };
+    this.kampf = false; this.druck = []; this.kette = [];
+    this.setze('fertig'); this.fertigT = 9;
+    this.helligkeit(0);
+    if (this.karte) this.karte.torZu = true;
+    this.leiste?.classList.remove('an');
+    this.anzeige = this.nach = 0;
+    this.ende = true;
+    this.zieleNachfuehren();
   }
 
   // ---------- Glutstöße: Kreis, dann Ausbruch (jeder zeichnet sie; nur Gastgeber/allein trifft) ----------
@@ -485,7 +518,7 @@ export class Apsis {
         if (!this.gast) for (const h of (this.H || [])) {
           if (h.tot) continue;
           const d = V(h.fuss.x - w.p.x, 0, h.fuss.z - w.p.z);
-          if (d.length() < D.r && h.fuss.y - w.p.y < 1.6) this.treffen(h, D.schaden, d.lengthSq() > 1e-4 ? d : this.richtung.clone(), D.wucht, false);
+          if (d.length() < D.r && h.fuss.y - w.p.y < 1.6 && h.fuss.y - w.p.y > -1.2) this.treffen(h, D.schaden, d.lengthSq() > 1e-4 ? d : this.richtung.clone(), D.wucht, false);
         }
       }
     }
@@ -508,6 +541,14 @@ export class Apsis {
     const e = this.letzterStand;
     if (!e || e._neu === this.standZeit) return;
     e._neu = this.standZeit;
+    // Gastgeber hat das Tor schon fertig (gemerkt oder lange vorbei), der Gast nicht: gleich ans Ende, ohne Fall und Staub nachzuspielen
+    if (ZUSTAND[e.s] === 'fertig' && !this.ein) {
+      this.endzustand();
+      this.fa.forEach((F, i) => { if (!e.a[i] && !F.tot) { F.tot = true; F.z.tot = true; F.k.visible = false; F.c = this.colliderWeg(F.c); } });
+      this.zieleNachfuehren();
+    }
+    // umgekehrt: Gast kennt das Tor als verschüttet (eigener Tab), beim Gastgeber steht es noch: dem Gastgeber folgen
+    if (this.ende && ZUSTAND[e.s] !== 'fertig' && e.e < 0) this.zuruecksetzen();
     this.zustand = ZUSTAND[e.s] || 'ruht'; this.zt = e.t;
     if (e.k && !this.kampf) { this.kampf = true; this.leiste.classList.add('an'); }
     if (e.lm && e.lm !== this.lebenMax) { this.lebenMax = e.lm; for (const P of this.pf) P.z.voll = e.lm; }

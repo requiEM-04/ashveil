@@ -9,8 +9,8 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.94';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.94';
+import * as toene from '../kampf/toene_datei.js?v=n0.98';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.98';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
@@ -151,7 +151,8 @@ export class GegnerNetz {
   }
 
   // Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]; lebender Magier statt
-  // todX: { s: Schild-Anteil, b: offener Bannkreis [x, y, z, t, dauer] oder 0 } (gegner.magierZeichnen)
+  // todX: { s: Schild-Anteil, b: offener Bannkreis [x, y, z, t, dauer] oder 0 } (gegner.magierZeichnen), andere Lebende dort
+  // { z: 1 } (zaeh schon verbraucht) und/oder { st: Stufe } (wachsen)
   standNehmen(m, von) {
     if (von !== this.raum.ersterId || this.rolle !== 'gast') return;
     if (m.o != null && m.o !== this.ort) return;
@@ -184,9 +185,14 @@ export class GegnerNetz {
       g.sinkZiel = sink || 0; g.sinkTempo = 3;
       g.langsam = f < 0.999 ? 0.25 : 0; g.langsamF = f; g.nass = 0;
       g.schweif.an = !!sw;
-      if (tx && typeof tx === 'object') {
-        if (g.w.zaeh) { if (tx.z) g.zaehWeg = true; }   // Höllengefäß ist (auch durch fremde Treffer) schon einmal aufgestanden; zurück nur mit wecken
-        else { g.mfx = tx; g.mfxT = jetzt; g.mfxNeu = true; }
+      const ob = tx && typeof tx === 'object' ? tx : null;
+      if (ob && g.w.magier) { g.mfx = ob; g.mfxT = jetzt; g.mfxNeu = true; }
+      if (ob?.z && g.w.zaeh) g.zaehWeg = true;   // Höllengefäß ist (auch durch fremde Treffer) schon einmal aufgestanden; zurück nur mit wecken
+      // Vorstadt (wachsen): Stufe vom Gastgeber; der Körper dunkelt nach, die Augen glühen heller (Ring und Rauch kommen über den Spiegel)
+      if (g.gr?.wachsen) {
+        const st = ob?.st || 0;
+        g.gr.stufe = st;
+        if (st && g.verkohlen) g.verkohlen.kohle.value = Math.max(g.verkohlen.kohle.value, 0.09 * st);
       }
     }
     // Nicht mehr dabei: der Gastgeber hat ihn zurückgesetzt
@@ -300,7 +306,10 @@ export class GegnerNetz {
       const e = [i, r3(g.p.x), r3(g.p.y), r3(g.p.z), r3(g.blick), Math.round(g.leben), Math.max(0, ZUSTAND.indexOf(g.tot ? 'tot' : g.zustand)), r2(g.sink || 0), r2(f), g.schweif.an ? 1 : 0];
       if (g.tot && g.todR) e.push(...g.todR);
       else if (g.w.magier && !g.tot) e.push({ s: r2(Math.max(0, g.schild) / g.w.magier.schild.leben), b: g.bann ? [r2(g.bann.p.x), r2(g.bann.p.y), r2(g.bann.p.z), r2(g.bann.t), r2(g.bann.dauer)] : 0 });
-      else if (g.w.zaeh && !g.tot && g.zaehWeg) e.push({ z: 1 });   // Höllengefäß: erster tödlicher Treffer schon verbraucht (Vorhersage der Gäste)
+      else if (!g.tot && ((g.w.zaeh && g.zaehWeg) || g.gr?.stufe)) {
+        // Höllengefäß: erster tödlicher Treffer schon verbraucht (Vorhersage der Gäste); Vorstadt: Stufe des Besessenen (wachsen)
+        e.push({ ...(g.w.zaeh && g.zaehWeg ? { z: 1 } : {}), ...(g.gr?.stufe ? { st: g.gr.stufe } : {}) });
+      }
       l.push(e);
     }
     const gb = this.boss?.stand();

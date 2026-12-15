@@ -20,18 +20,22 @@
 // (darunter mehr als 1,6 m frei) und fallen sie doch hinab (weggestoßen), ist der Leib verloren (Fluss).
 // Höllengefäß (Art mit zaeh, Lore: seltene starke Besessene): standhaft, schnell, mit Schwert; übersteht den ersten tödlichen
 // Treffer (steht mit zaeh × Leben wieder auf, der Dämon zwingt den Körper weiter).
+// Vorstadt (Gruppe 6): wachsen { je, schaden, tempo, max }: alle je s im Kampf eine Stufe stärker (Schaden × (1 + schaden·Stufe),
+// Lauf × (1 + tempo·Stufe), höchstens max Stufen), der Körper dunkelt nach, die Augen glühen heller; zerfall: nach so vielen s im
+// Kampf zerfällt der Körper (zählt wie besiegt, ohne Erfahrung), kurz davor raucht er. zaeh: false nimmt der Art das Wiederaufstehen,
+// titel ersetzt den Namen an der Leiste.
 // Fernkämpfer (Art mit fern, erster: der Adept mit Pistole) laufen zwischen ihren Deckungen, zielen sichtbar (in den letzten
 // Zehntelsekunden steht der Lauf fest, ein rotes Aufblitzen warnt: seitlich ausweichen) und laden lange nach.
 // Die Gegner kreisen um den Helden und greifen nacheinander an (höchstens zwei zugleich), jeder Hieb kündigt sich mit
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.94';
-import * as klang from '../../../js/klang.js?v=n0.94';
-import * as toene from './toene_datei.js?v=n0.94';
-import { AKTIV } from './elemente.js?v=n0.94';
-import { Verkohlen } from './verkohlen.js?v=n0.94';
-import { Held } from '../held.js?v=n0.94';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.98';
+import * as klang from '../../../js/klang.js?v=n0.98';
+import * as toene from './toene_datei.js?v=n0.98';
+import { AKTIV } from './elemente.js?v=n0.98';
+import { Verkohlen } from './verkohlen.js?v=n0.98';
+import { Held } from '../held.js?v=n0.98';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -176,6 +180,11 @@ export class Gegner {
         g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, deckung: (pl.deckung || []).map(q => V(...q)),
           wache: pl.wache ? { tempo: 1.1, halt: 1.6, sicht: 9, kegel: 0.75, hoeren: 5, ...pl.wache, weg: (pl.wache.weg || []).map(q => V(...q)) } : null };
         if (pl.laterne) this.laterneAn(g);
+        if (G.wachsen || G.zaeh === false || G.titel) {   // eigene Werte je Glied (wachsen ändert sie im Kampf)
+          g.w = { ...g.w }; g.w0 = { schaden: g.w.schaden, lauf: g.w.lauf };
+          if (G.zaeh === false) g.w.zaeh = 0;
+          if (G.titel) { g.w.titel = G.titel; g.leiste.querySelector('span').textContent = G.titel; }
+        }
         G.glieder.push(g); this.liste.push(g);
         // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
         // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
@@ -271,9 +280,10 @@ export class Gegner {
   // ---------- Feste Gruppen ----------
   // an die Plätze stellen, volles Leben, lauern (stehen, schwanken, schlurfen ein paar Schritte um den Platz)
   lauern(G) {
-    G.zustand = 'lauern'; G.t = 0; G.nachT = 0;
+    G.zustand = 'lauern'; G.t = 0; G.nachT = 0; G.stufe = 0;
     for (const g of G.glieder) {
       this.wecken(g, g.platz.p.clone(), g.platz.blick, true);
+      if (g.w0) Object.assign(g.w, g.w0);
       g.zustand = 'lauern'; g.t = Math.random() * 3; g.wander = null; g.zeigen = 0;
       // liegt wie ein Toter (erstes Bild von Leib_Aufstehen: auf dem Rücken, Kopf 1,8 m hinter dem Platz) und steht erst beim Wecken auf
       g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
@@ -295,6 +305,36 @@ export class Gegner {
       else if (g.zustand === 'lauern') { g.zustand = 'taumeln'; g.t = 0.15 + i * 0.35; }
       g.pause = 0.8 + i * 0.6;
     });
+  }
+  // Vorstadt: der Besessene wird je Stufe stärker und zerfällt nach zerfall s (nur der Gastgeber rechnet; Gäste sehen Stand und Tod)
+  wachsenBild(G, dt) {
+    const lebend = G.glieder.filter(g => g.aktiv && !g.tot), W = G.wachsen;
+    if (W) {
+      const st = Math.min(W.max ?? 6, Math.floor(G.t / W.je));
+      if (st > (G.stufe || 0)) {
+        G.stufe = st;
+        for (const g of lebend) {
+          if (g.w0) { g.w.schaden = g.w0.schaden * (1 + W.schaden * st); g.w.lauf = g.w0.lauf * (1 + W.tempo * st); }
+          if (g.verkohlen) g.verkohlen.kohle.value = Math.max(g.verkohlen.kohle.value, 0.09 * st);
+          this.effekte.ring(g.p.clone().setY(g.p.y + 0.03), '#9e1c26', 1.2 + 0.1 * st, 0.45);
+        }
+        if (st === 1) this.meldung = { text: 'Er wird stärker', unter: 'Der Dämon treibt den Körper über seine Grenzen' };
+      }
+    }
+    if (!G.zerfall || !lebend.length) return;
+    const rest = G.zerfall - G.t;
+    if (rest < 12) for (const g of lebend) if ((g.rauchT = (g.rauchT ?? 0) - dt) <= 0) {   // kurz vor dem Ende raucht er
+      g.rauchT = 0.4 + Math.max(0, rest) * 0.08;
+      this.effekte.rauch(g.p.clone().setY(g.p.y + 1.1), { n: 3, farbe: '#3a3532', groesse: 0.6, dauer: 1.2, tempo: 0.9 });
+    }
+    if (rest > 0) return;
+    for (const g of lebend) {
+      this.effekte.rauch(g.p.clone().setY(g.p.y + 0.8), { n: 14, farbe: '#4a4540', groesse: 1.2, dauer: 2.2, tempo: 1.0 });
+      if (g.verkohlen) g.verkohlen.kohle.value = 0.85;
+      g.rauchT = 0;
+      this.sterben(g, V(0, 0, 1));
+    }
+    this.meldung = { text: 'Der Körper zerfällt', unter: 'Er hat es nicht ausgehalten' };
   }
   // Tempo je Held (aus den Fußpunkten, geglättet; Sprünge nach einem Übergang zählen nicht)
   heldTempo(dt, H) {
@@ -364,6 +404,7 @@ export class Gegner {
         if (!lebendG.some(g => !ruht(g))) { G.zustand = 'besiegt'; G.t = 0; }
         else if (fern(G.radius + 35)) { if ((G.fernT = (G.fernT || 0) + dt) > 4) { G.fernT = 0; this.lauern(G); } }   // alle weg: zurück an die Plätze
         else G.fernT = 0;
+        if (G.zustand === 'kampf' && (G.wachsen || G.zerfall)) this.wachsenBild(G, dt);
       } else if (G.zustand === 'besiegt' && G.wiederkehr > 0) {
         if (fern(G.radius + 30)) { if ((G.fernT = (G.fernT || 0) + dt) > G.wiederkehr && G.glieder.every(g => !g.aktiv || ruht(g))) { G.fernT = 0; this.lauern(G); } }
         else G.fernT = 0;
@@ -1168,7 +1209,7 @@ export class Gegner {
       // Umriss im Dunkeln (Tote verblassen mit)
       // Lauernde Leiber verraten sich nicht: kein Umriss, Augen dunkel (liegend) oder nur ein Glimmen (stehend); beim Erwachen glühen sie auf
       g.wach += ((g.zustand === 'lauern' ? (g.liegt ? 0 : 0.3) : 1) - g.wach) * Math.min(1, dt * 1.5);
-      for (const m of g.augen) m.emissiveIntensity = 1.6 * g.wach;
+      for (const m of g.augen) m.emissiveIntensity = 1.6 * g.wach * (1 + 0.25 * (g.gr?.stufe || 0));   // wachsen: heller je Stufe
       const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.85 * (g.zustand === 'lauern' ? 0 : g.wach);
       um.visible = st > 0.01;
       if (um.visible) {
