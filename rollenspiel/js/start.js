@@ -1,5 +1,6 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
+import { SICHT } from './sicht.js?v=n0.104';
 import * as T from 'drei';
 import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.104';
 import { physikStart, Kapsel } from './physik.js?v=n0.104';
@@ -277,6 +278,10 @@ async function start() {
     location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
   };
   if (uebergang) {
+    // Ausgänge zu, solange ein Bosskampf läuft (Rückmeldung 15.12.: beim Ausweichen im Kampf versehentlich zur Krypta): großer Gegner
+    // wach (nicht ruhend, tot oder fertig) oder eine Gruppe mit boss/titel/welle im Kampf (Zirkelmagister, Wellen der Brücke, Besessener)
+    uebergang.gesperrt = () => (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand))
+      || gegner.gruppen.some(G => G.zustand === 'kampf' && (G.boss || G.titel || G.welle));
     uebergang.darf = () => netz.fuehrt;
     uebergang.beiWechsel = (ziel, an) => netz.ortMelden({ karte: ORT.karte, insel: ziel, an });
   }
@@ -748,6 +753,7 @@ async function start() {
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
     karteBild?.(dt);                       // Karten mit eigenem Takt (Elbfurt: Flammen, Lichtflackern, Nebel)
+    SICHT.bild(grafik.kamera);              // Sichtfeld für die Verteiler von Bäumen und Lager-Teilen
     wald?.bild?.(grafik.kamera.position);
     grafik.bild();
     zahlen.bild(dt, innerWidth, innerHeight);

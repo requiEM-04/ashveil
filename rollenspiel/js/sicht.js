@@ -6,7 +6,7 @@
 // werfen kann, zählen die Verteiler selbst immer mit (Instanzen im Schattenbereich der Sonne). ?sichtalle schaltet es ab.
 import * as T from 'drei';
 
-const DREH = Math.cos(T.MathUtils.degToRad(7)), ROLL = 4, WEITER = 26;
+const DREH = Math.cos(T.MathUtils.degToRad(5)), ROLL = 4, WEITER = 16;
 const ALLE = new URLSearchParams(location.search).has('sichtalle');
 
 class Sicht {

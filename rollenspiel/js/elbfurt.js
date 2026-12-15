@@ -19,6 +19,7 @@ import { clipDateienDazu, Held } from './held.js?v=n0.104';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.104';
 import { rauschTextur } from './rauschen.js?v=n0.104';
 import { Bildfiguren } from './bildfiguren.js?v=n0.104';
+import { SICHT } from './sicht.js?v=n0.104';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -246,22 +247,31 @@ async function teileBauen(gruppe, welt, loader, schatten) {
     else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
     const stufen = [instanzen(n0, liste.length, gruppe, schatten)];
     stufen.push(n1 ? instanzen(n1, liste.length, gruppe, false) : stufen[0]);
-    LAGER.push({ liste, stufen });
+    // Hülle des Teils für die Sichtprüfung (Mitte über dem Platz, Halbmesser), aus der vollen Stufe
+    let r = 1, hy = 0.5;
+    for (const n of n0) { if (!n.geo.boundingSphere) n.geo.computeBoundingSphere(); const c = n.geo.boundingSphere.center.clone().applyMatrix4(n.m); r = Math.max(r, Math.hypot(c.x, c.z) + n.geo.boundingSphere.radius * n.m.getMaxScaleOnAxis()); hy = Math.max(hy, c.y); }
+    LAGER.push({ liste, stufen, r, hy });
   }
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
+// Sichtfeld (sicht.js): außer Sicht bleibt weg, was keinen Schatten ins Bild werfen kann (Stufe 1 ohne Schatten; ohne Stufe 1 alles
+// weiter als LAGER_SCHATTEN vom Helden, der Sonnenschatten reicht 32 m um ihn)
+const LAGER_SCHATTEN = 42;
+let lodStand = -1;
 function lagerLod(kp, sofort = false) {
   if (!LAGER.length) return;
-  if (!sofort && (lodMal += 1) % 15 && lodLetzt.distanceToSquared(kp) < 25) return;
-  lodLetzt.copy(kp);
-  const N2 = lodNah * lodNah;
-  for (const { liste, stufen } of LAGER) {
+  if (!sofort && (lodMal += 1) % 15 && lodLetzt.distanceToSquared(kp) < 25 && lodStand === SICHT.stand) return;
+  lodLetzt.copy(kp); lodStand = SICHT.stand;
+  const N2 = lodNah * lodNah, S2 = LAGER_SCHATTEN * LAGER_SCHATTEN;
+  for (const { liste, stufen, r, hy } of LAGER) {
     const gleich = stufen[0] === stufen[1], n = [0, 0];
     for (const t of liste) {
-      const k = gleich ? 0 : ((t.x - kp.x) ** 2 + (t.z - kp.z) ** 2 < N2 ? 0 : 1);
+      const d2 = (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2;
+      const k = gleich ? 0 : (d2 < N2 ? 0 : 1);
+      if ((k === 1 || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
       _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.dreh), _s.setScalar(t.gr));
       for (const im of stufen[k]) im.setMatrixAt(n[k], _m2.multiplyMatrices(_m, im.userData.m));
       n[k]++;
@@ -458,10 +468,12 @@ function fernVerteilen(fern, kp, fernAb, schattenAb = 0, nahAb = 0) {
     for (const b of f.alle) {
       const d2 = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2;
       if (d2 >= F2 && f.netze.length) {
+        if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;   // fern, ohne Schatten: nur im Sichtfeld
         _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
         for (const m of f.netze) m.setMatrixAt(k, _m);
         k++;
       } else if (d2 >= S2 && d2 < N2 && f.mitte.length) {
+        if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;
         _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
         for (const m of f.mitte) m.setMatrixAt(j, _m);
         j++;
@@ -761,6 +773,8 @@ function uebergaengeBauen(M) {
         dom();
         a.scharf = false;
         if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
+        // Bosskampf (start.js: großer Gegner wach, Gruppe mit boss/titel/welle im Kampf): kein Weg hinaus, bis er vorbei ist
+        if (U.gesperrt()) { hinweis.textContent = 'Nicht mitten im Kampf'; hinweis.style.opacity = 1; hinweisT = 2.0; continue; }
         // gemeinsam: nur der Ersteller des Raums führt weiter, die anderen kommen mit (start.js setzt darf und beiWechsel)
         if (!U.darf()) { hinweis.textContent = 'Der Ersteller des Raums führt weiter'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
         U.beiWechsel?.(a.ziel, a.an);
@@ -771,7 +785,7 @@ function uebergaengeBauen(M) {
   };
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
-    darf: () => true, beiWechsel: null,
+    darf: () => true, gesperrt: () => false, beiWechsel: null,
     folgen(ziel, text = '', an = null) {
       if (fort) return;
       dom(); fort = true;
@@ -987,7 +1001,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const waldLaden = wald.laden.bind(wald);
   let teileLaden = null;
   const teile = loader => (teileLaden ??= teileBauen(gruppe, welt, loader, stufe !== 'leicht'));
-  let fern = null, fernMal = 0;
+  let fern = null, fernMal = 0, fernStand = -1;
   const fernAlt = new T.Vector3(1e9, 0, 0), fernAb = stufe === 'leicht' ? 55 : stufe === 'hoch' ? 130 : 80;
   // Bäume werfen nur bis hier Schatten (der Schattenbereich der Sonne reicht 32 m um den Helden, dahinter fällt es nachts kaum auf)
   const schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
@@ -1005,8 +1019,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   let uhrAlt = performance.now(), bildExtern = false;
   wald.bild = (kp, sofort) => {
     // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
-    if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25)) {
-      fernAlt.copy(kp); fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
+    if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25 || fernStand !== SICHT.stand)) {
+      fernAlt.copy(kp); fernStand = SICHT.stand; fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
     } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
     ausrichten(kp);

@@ -3,6 +3,7 @@
 // ein InstancedMesh gebaut (ein Zeichenaufruf je Netz, egal wie viele Bäume). Detailstufe je Baum nach Abstand zur Kamera,
 // alle 0,25 s neu verteilt. Die Kollision setzt die Karte (lichtung.js), damit sie auch ohne geladenen Bausatz stimmt.
 import * as T from 'drei';
+import { SICHT } from './sicht.js?v=n0.104';
 
 const WALD = new URL('../../modelle/wald/', import.meta.url).href;
 const SORTEN = ['eiche', 'buche', 'tanne', 'tot'];
@@ -59,20 +60,28 @@ export class Wald {
         // Schatten wirft nur die volle Stufe (der Schattenbereich reicht ohnehin nur gut 30 m um den Helden)
         return knoten ? netze(knoten).map(n => { const m = instanzen(n.geo, material(n.mat), liste.length, { schatten: k === 0 }); this.gruppe.add(m); return m; }) : [];
       });
-      this.sorten[sorte] = { liste, stufen };
+      // Halbmesser der Krone (aus der vollen Stufe) für die Sichtprüfung
+      let r = 6, hy = 6;
+      for (const m of stufen[0]) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); r = Math.max(r, g.boundingSphere.radius + Math.hypot(g.boundingSphere.center.x, g.boundingSphere.center.z)); hy = Math.max(hy, g.boundingSphere.center.y); }
+      this.sorten[sorte] = { liste, stufen, r, hy };
     });
-    // ---------- Felsen, Totholz, Bodendecker: je Art ein InstancedMesh ----------
-    const teile = (gltf, liste, o) => {
+    // ---------- Felsen, Totholz, Bodendecker: je Art ein InstancedMesh (Instanzen außer Sicht fallen weg wie bei den Bäumen) ----------
+    this.teile = [];
+    const teile = (gltf, liste, o = {}) => {
       const arten = {};
       for (const t of liste) (arten[t.art] ||= []).push(t);
       for (const [art, l] of Object.entries(arten)) {
         const knoten = gltf.scene.getObjectByName(art); if (!knoten) continue;
+        const ms = [];
+        let r = 0.5, hy = 0;
         for (const n of netze(knoten)) {
           const m = instanzen(n.geo, material(n.mat), l.length, o);
-          l.forEach((t, k) => { matrix(t.x, t.y, t.z, t.dreh, t.gr, t.gy ?? t.gr); m.setMatrixAt(k, m4); });
-          m.count = l.length; m.instanceMatrix.needsUpdate = true;
-          this.gruppe.add(m);
+          if (!n.geo.boundingSphere) n.geo.computeBoundingSphere();
+          r = Math.max(r, n.geo.boundingSphere.radius + Math.hypot(n.geo.boundingSphere.center.x, n.geo.boundingSphere.center.z)); hy = Math.max(hy, n.geo.boundingSphere.center.y);
+          this.gruppe.add(m); ms.push(m);
         }
+        for (const t of l) { matrix(t.x, t.y, t.z, t.dreh, t.gr, t.gy ?? t.gr); t._mat = m4.toArray(new Float32Array(16)); }
+        if (ms.length) this.teile.push({ ms, l, r, hy, schatten: o.schatten !== false });
       }
     };
     teile(felsen, P.felsen);
@@ -82,20 +91,34 @@ export class Wald {
     return this;
   }
 
-  // Detailstufe je Baum nach Abstand zur Kamera
+  // Detailstufe je Baum nach Abstand zur Kamera. Ferne Bäume (ohne Schatten) nur im Sichtfeld (sicht.js), nahe immer: sie werfen
+  // Schatten auch von hinten ins Bild. Neu verteilt wird auch, wenn sich der Blick dreht (SICHT.stand).
   bild(kp, sofort = false) {
-    if (!sofort && (this.mal += 1) % 15 && this.letzt.distanceToSquared(kp) < 25) return;
-    this.letzt.copy(kp);
+    if (!sofort && (this.mal += 1) % 15 && this.letzt.distanceToSquared(kp) < 25 && this.sichtStand === SICHT.stand) return;
+    this.letzt.copy(kp); this.sichtStand = SICHT.stand;
     const N2 = this.nah * this.nah;
-    for (const { liste, stufen } of Object.values(this.sorten)) {
+    for (const { liste, stufen, r, hy } of Object.values(this.sorten)) {
       const n = [0, 0];
       for (const b of liste) {
         const k = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < N2 ? 0 : 1;
-        matrix(b.x, b.y, b.z, b.dreh, b.gr);
-        for (const m of stufen[k]) m.setMatrixAt(n[k], m4);
+        if (k === 1 && !SICHT.sieht(b.x, b.y + hy * b.gr, b.z, r * b.gr)) continue;
+        if (!b._mat) { matrix(b.x, b.y, b.z, b.dreh, b.gr); b._mat = m4.toArray(new Float32Array(16)); }
+        for (const m of stufen[k]) m.instanceMatrix.array.set(b._mat, n[k] * 16);
         n[k]++;
       }
       stufen.forEach((ms, k) => { for (const m of ms) { m.count = n[k]; m.instanceMatrix.needsUpdate = true; } });
     }
+    // Felsen, Totholz, Bodendecker: Schattenwerfer im Schattenbereich immer, sonst nur im Sichtfeld
+    const S2 = TEIL_SCHATTEN * TEIL_SCHATTEN;
+    for (const { ms, l, r, hy, schatten } of this.teile || []) {
+      let n = 0;
+      for (const t of l) {
+        if (!(schatten && (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2 < S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
+        for (const m of ms) m.instanceMatrix.array.set(t._mat, n * 16);
+        n++;
+      }
+      for (const m of ms) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+    }
   }
 }
+const TEIL_SCHATTEN = 42;   // der Sonnenschatten reicht 32 m um den Helden, die Kamera steht dahinter
