@@ -1,48 +1,48 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.99';
-import { physikStart, Kapsel } from './physik.js?v=n0.99';
-import * as testKarte from './testgelaende.js?v=n0.99';
-import * as lichtung from './lichtung.js?v=n0.99';
-import { Eingabe } from './eingabe.js?v=n0.99';
-import { Verfolger } from './kamera.js?v=n0.99';
-import { Held } from './held.js?v=n0.99';
-import { Steuerung } from './steuerung.js?v=n0.99';
-import { Pruefstand } from './pruefstand.js?v=n0.99';
-import { Regler } from './regler.js?v=n0.99';
-import { W } from './werte.js?v=n0.99';
-import { Staub } from './staub.js?v=n0.99';
-import { Druckwelle } from './druckwelle.js?v=n0.99';
-import { Windschweif } from './windschweif.js?v=n0.99';
-import * as toene from './kampf/toene_datei.js?v=n0.99';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.99';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.99';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.99';
-import { Parkour } from './parkour.js?v=n0.99';
-import { Effekte } from './kampf/effekte.js?v=n0.99';
-import { Puppen } from './kampf/puppen.js?v=n0.99';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.99';
-import { Zahlen } from './kampf/zahlen.js?v=n0.99';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.99';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.99';
-import { Gegner } from './kampf/gegner.js?v=n0.99';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.99';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.99';
-import { Nachbild } from './kampf/nachbild.js?v=n0.99';
-import { randPuls } from './kampf/teilchen.js?v=n0.99';
-import { Tageszeit } from './tageszeit.js?v=n0.99';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.99';
-import { Ziele } from './kampf/ziele.js?v=n0.99';
-import { Zustand } from './kampf/zustand.js?v=n0.99';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.99';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.99';
-import { Messlauf } from './messlauf.js?v=n0.99';
-import { Krypta } from './krypta.js?v=n0.99';
-import { Arena } from './arena.js?v=n0.99';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.99';
-import { Windstreifen } from './windstreifen.js?v=n0.99';
-import { Bewegungston } from './bewegungston.js?v=n0.99';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.100';
+import { physikStart, Kapsel } from './physik.js?v=n0.100';
+import * as testKarte from './testgelaende.js?v=n0.100';
+import * as lichtung from './lichtung.js?v=n0.100';
+import { Eingabe } from './eingabe.js?v=n0.100';
+import { Verfolger } from './kamera.js?v=n0.100';
+import { Held } from './held.js?v=n0.100';
+import { Steuerung } from './steuerung.js?v=n0.100';
+import { Pruefstand } from './pruefstand.js?v=n0.100';
+import { Regler } from './regler.js?v=n0.100';
+import { W } from './werte.js?v=n0.100';
+import { Staub } from './staub.js?v=n0.100';
+import { Druckwelle } from './druckwelle.js?v=n0.100';
+import { Windschweif } from './windschweif.js?v=n0.100';
+import * as toene from './kampf/toene_datei.js?v=n0.100';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.100';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.100';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.100';
+import { Parkour } from './parkour.js?v=n0.100';
+import { Effekte } from './kampf/effekte.js?v=n0.100';
+import { Puppen } from './kampf/puppen.js?v=n0.100';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.100';
+import { Zahlen } from './kampf/zahlen.js?v=n0.100';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.100';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.100';
+import { Gegner } from './kampf/gegner.js?v=n0.100';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.100';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.100';
+import { Nachbild } from './kampf/nachbild.js?v=n0.100';
+import { randPuls } from './kampf/teilchen.js?v=n0.100';
+import { Tageszeit } from './tageszeit.js?v=n0.100';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.100';
+import { Ziele } from './kampf/ziele.js?v=n0.100';
+import { Zustand } from './kampf/zustand.js?v=n0.100';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.100';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.100';
+import { Messlauf } from './messlauf.js?v=n0.100';
+import { Krypta } from './krypta.js?v=n0.100';
+import { Arena } from './arena.js?v=n0.100';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.100';
+import { Windstreifen } from './windstreifen.js?v=n0.100';
+import { Bewegungston } from './bewegungston.js?v=n0.100';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -94,7 +94,7 @@ async function start() {
   const karteName = new URLSearchParams(location.search).get('karte') || '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.99`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.100`); await KARTE.laden?.(loader, stufe); }
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -165,10 +165,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.99'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.100'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.99'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.100'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -341,9 +341,10 @@ async function start() {
   kam.folgen(0.016, steuerung.fuss, true);
   grafik.sonneFolgen(steuerung.fuss);
   effekte.vorwaermen(steuerung.fuss.clone().setY(-60));
+  gegner.vorwaermen(steuerung.fuss.clone().setY(-60));
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
-  grafik.bild();
-  effekte.vorwaermenEnde(); staub.vorwaermenEnde(); druck.vorwaermenEnde();
+  grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
+  effekte.vorwaermenEnde(); staub.vorwaermenEnde(); druck.vorwaermenEnde(); gegner.vorwaermenEnde();
   zauberbild.bereit();   // Feuer-Shader sind gebaut: Pools verstecken
   fortschritt(1, 'Fertig');
   spielLaeuft = true;
@@ -451,6 +452,7 @@ async function start() {
       if (!messQ.has('ohnefang')) { try { const q = new URLSearchParams(location.search); q.delete('messen'); q.delete('messdauer'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '')); } catch (e) { /* bleibt */ } }
     },
   }, { dauer: +messQ.get('messdauer') || 90, anlauf: messQ.has('messdauer') ? 2 : 5, nur: (messQ.get('messen') || '').split(',').filter(Boolean) });
+  if (window.__tg) window.__tg.messlauf = messlauf;
   $('#messen').onclick = () => {
     if (messlauf.aktiv) { messlauf.abbrechen(); return; }
     // Grafikkarten-Zeit braucht Zeitstempel im Renderer (nur beim Laden einstellbar): einmal mit ?messen neu laden,

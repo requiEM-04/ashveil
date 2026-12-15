@@ -42,6 +42,7 @@ export class Effekte {
     this.art = hell ? DECKEND : ADD;
     this.liste = [];
     this.bleibend = [];      // Materialien, die lange leben (Schweif): wechseln mit Tag und Nacht mit
+    this.schweife = [];      // Netze der Schweife (zum Vorwärmen sichtbar, sonst nur beim Schwingen)
     this.glanz = leuchtTextur(1, 0.55);
     this.kern = leuchtTextur(1, 0.3);
     this.streifen = streifenTextur();
@@ -100,9 +101,13 @@ export class Effekte {
     this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)), '#ffe2b0', 0.04, 0.07, false); this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)));
     this.splitter(V, { n: 3 }); this.splitter(V, { n: 3, richtung: new T.Vector3(0, 1, 0) }); this.ring(V, '#e8cf94', 1, 0.3);
     this.halter = this.liste.splice(n0).map(e => e.obj);
+    for (const sw of this.schweife) if (!sw.m.visible) { sw.warm = true; sw.m.visible = true; }   // Shader beim Laden bauen
     for (const o of this.halter) o.traverse(x => { x.frustumCulled = false; });
   }
-  vorwaermenEnde() { for (const o of this.halter || []) o.visible = false; }
+  vorwaermenEnde() {
+    for (const o of this.halter || []) o.visible = false;
+    for (const sw of this.schweife) if (sw.warm) { sw.warm = false; sw.m.visible = false; }
+  }
 
   _neu(obj, dauer, schritt) {
     this.szene.add(obj);
@@ -317,11 +322,12 @@ export class Effekte {
     this.bleibend.push(merk);
     const m = new T.Mesh(geo, mat);
     m.frustumCulled = false;
+    m.visible = false;   // von Anfang an aus: Schweife ruhender Gegner aus dem Vorrat bekommen nie ein bild() (11 leere Aufrufe je Bild)
     this.szene.add(m);
     const punkte = [];
-    let leer = false;   // nichts zu zeigen: Netz aus, keine Puffer hochladen (Leistung: jede Figur hat einen Schweif)
+    let leer = true;   // nichts zu zeigen: Netz aus, keine Puffer hochladen (Leistung: jede Figur hat einen Schweif)
     const sw = {
-      m, an: false,
+      m, an: false, warm: false,
       farbe(c) { merk.farbe = c; mat.color.set(effekte.f(c)); },
       // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten
       lage(w, s) { if (!this.an) return; punkte.unshift([w.clone(), s.clone(), 1]); if (punkte.length > n) punkte.pop(); },
@@ -350,6 +356,7 @@ export class Effekte {
         geo.computeBoundingSphere();
       },
     };
+    this.schweife.push(sw);
     return sw;
   }
 

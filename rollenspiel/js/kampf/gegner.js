@@ -30,13 +30,13 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.99';
-import * as klang from '../../../js/klang.js?v=n0.99';
-import * as toene from './toene_datei.js?v=n0.99';
-import { AKTIV } from './elemente.js?v=n0.99';
-import { Verkohlen } from './verkohlen.js?v=n0.99';
-import { Held } from '../held.js?v=n0.99';
-import { setzStil, schalt } from './anzeige.js?v=n0.99';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.100';
+import * as klang from '../../../js/klang.js?v=n0.100';
+import * as toene from './toene_datei.js?v=n0.100';
+import { AKTIV } from './elemente.js?v=n0.100';
+import { Verkohlen } from './verkohlen.js?v=n0.100';
+import { Held } from '../held.js?v=n0.100';
+import { setzStil, schalt } from './anzeige.js?v=n0.100';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -186,15 +186,7 @@ export class Gegner {
           if (G.zaeh === false) g.w.zaeh = 0;
           if (G.titel) { g.w.titel = G.titel; g.leiste.querySelector('span').textContent = G.titel; }
         }
-        G.glieder.push(g); this.liste.push(g);
-        // Gruppen stehen fest auf der Karte, oft weit weg: außer Sicht nicht zeichnen (Hülle der Ruhe-Haltung, groß genug
-        // für die Rückenlage mit dem Kopf 1,8 m hinter dem Platz)
-        g.held.innen.traverse(o => {
-          if (!o.isMesh) return;
-          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-          o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 2.4;
-          o.frustumCulled = true;
-        });
+        G.glieder.push(g); this.liste.push(g);   // außer Sicht zeichnen sie nicht (Hülle in bauen)
       }
       this.lauern(G);
     }
@@ -225,9 +217,17 @@ export class Gegner {
     for (const o of haut) {
       const h = new T.SkinnedMesh(o.geometry, umriss);
       h.bind(o.skeleton, o.bindMatrix); h.bindMode = o.bindMode;
-      h.frustumCulled = false; h.castShadow = false; h.receiveShadow = false;
+      h.castShadow = false; h.receiveShadow = false;
       o.add(h);
     }
+    // Außer Sicht nicht zeichnen (auch die Welle hinter der Kamera; Messlauf 15.12.): Hülle der Ruhe-Haltung, groß genug für
+    // Ausfallschritte und die Rückenlage mit dem Kopf 1,8 m hinter dem Platz. Die Umriss-Hülle hat dieselbe Geometrie.
+    held.innen.traverse(o => {
+      if (!o.isMesh) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius *= 2.4;
+      o.frustumCulled = true;
+    });
     const kapsel = new Kapsel(this.welt, V(0, -50, 0), { radius: 0.3 * w.groesse, hoehe: 1.8 * w.groesse, gruppen: GRUPPE_GEGNER });
     kapsel.collider.setEnabled(false);
     const leiste = document.createElement('div');
@@ -420,6 +420,19 @@ export class Gegner {
     g.held.huelle.position.y = -50;
     g.schweif.an = false;
     g.leiste.classList.remove('an');
+  }
+  // Shader der Gegner beim Laden bauen (Messlauf 15.12.: sonst stockte das erste Auftauchen einer Art um 0,2 s): je Art eine Figur
+  // aus dem Vorrat kurz sichtbar unter dem Boden, solange start.js vorab zeichnet
+  vorwaermen(p) {
+    const arten = new Set(); this._warm = [];
+    for (const g of this.liste) if (!g.aktiv && !g.held.huelle.visible && !arten.has(g.art)) {
+      arten.add(g.art); g.held.huelle.visible = true; g.held.huelle.position.copy(p); this._warm.push(g);
+      g.held.innen.traverse(o => { if (o.isMesh) o.frustumCulled = false; });   // unter dem Boden außer Sicht: trotzdem bauen
+    }
+  }
+  vorwaermenEnde() {
+    for (const g of this._warm || []) { if (!g.aktiv) g.held.huelle.visible = false; g.held.innen.traverse(o => { if (o.isMesh) o.frustumCulled = true; }); }
+    this._warm = null;
   }
   allesZurueck() { for (const g of this.liste) if (!g.gr) this.schlafen(g); this.phase = 'ruhe'; this.welle = 0; }
 

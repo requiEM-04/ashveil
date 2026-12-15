@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.99';
-import { FussIK } from './fuss_ik.js?v=n0.99';
+import { W } from './werte.js?v=n0.100';
+import { FussIK } from './fuss_ik.js?v=n0.100';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -52,6 +52,7 @@ const _q = new T.Quaternion(), _v = new T.Vector3();
 // 8 Zeichenaufrufe je Figur. Hier zu zwei Netzen für beide Augen mit Vertex-Farben: „knochen“ (Lederhaut) und „auge“
 // (Iris, Pupille, Rand: die Teile, die bei glimmenden Gegner-Augen leuchten, gleiche Namensregel wie gegner.js).
 // Alle Teile hängen am selben Skelett; Lagen werden in den Bindungsraum des ersten Teils umgerechnet.
+const KLEIN = /^(guertel|tattoo)|^(wams|hemd|weste)\w*_2$|^hose\w*_1$/i;   // kleine Kleidungsteile ohne Schatten (Netz-Namen der Kleidungsdateien)
 const GLIMM = /^(auge|pupille)/i;
 function augenZusammen(innen) {
   const teile = [];
@@ -80,6 +81,52 @@ function augenZusammen(innen) {
     netz.bind(basis.skeleton, basis.bindMatrix.clone());
   }
   for (const o of teile) o.parent.remove(o);
+}
+
+// Leistung (Messlauf n0.99): Kleidungsteile aus verschiedenen Dateien mit demselben Blender-Material (z. B. „leder“ am Gürtel und
+// „leder.001“ an den Stiefeln, „metall“ an Gürtel und Wams) zu einem Netz, ein Zeichenaufruf weniger je Paar und Figur. Nur wenn
+// Farbe, Rauheit, Metall und die Karten (gleiche Bildgröße) übereinstimmen und alle Teile am selben Skelett hängen. Das größte
+// Teil bleibt (Name, Material, Schatten), die anderen werden in seinen Bindungsraum umgerechnet und angehängt.
+function gleicheZusammen(innen) {
+  const gruppen = new Map();
+  innen.traverse(o => {
+    // Körperbereiche (Koerper_…) nie: die Kleidung blendet sie aus und wieder ein (verdeckt), ebenso nichts Ausgeblendetes
+    if (!o.isSkinnedMesh || !o.visible || o.name.startsWith('Koerper_') || Array.isArray(o.material) || /eyes/i.test(o.name) || o.material.vertexColors || o.material.transparent) return;
+    const m = o.material, karte = k => m[k]?.image ? m[k].image.width + 'x' + m[k].image.height : '-';
+    const key = [(m.name || '').toLowerCase().replace(/\.\d+$/, ''), m.type, m.color?.getHexString(), m.roughness?.toFixed(3), m.metalness?.toFixed(3), m.emissive?.getHexString(), m.side,
+      ...[...KARTEN, 'emissiveMap', 'metalnessMap'].map(karte)].join('|');
+    if (!gruppen.has(key)) gruppen.set(key, []);
+    gruppen.get(key).push(o);
+  });
+  for (const teile of gruppen.values()) {
+    if (teile.length < 2) continue;
+    teile.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
+    const basis = teile[0], sk = basis.skeleton;
+    const gleichesSkelett = o => o.skeleton.bones.length === sk.bones.length && o.skeleton.bones.every((b, i) => b === sk.bones[i] && o.skeleton.boneInverses[i].equals(sk.boneInverses[i]));
+    const attr = Object.keys(basis.geometry.attributes).sort().join();
+    const mit = teile.filter(o => gleichesSkelett(o) && Object.keys(o.geometry.attributes).sort().join() === attr && !!o.geometry.index === !!basis.geometry.index);
+    if (mit.length < 2) continue;
+    const inv = basis.bindMatrix.clone().invert();
+    const geos = mit.map(o => { const g = o.geometry.clone(); g.morphAttributes = {}; g.clearGroups(); if (o !== basis) g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.bindMatrix)); return g; });
+    const geo = T.mergeGeometries(geos, false);
+    if (!geo) continue;
+    basis.geometry = geo;
+    for (const o of mit) if (o !== basis) o.parent?.remove(o);
+  }
+}
+
+// Leistung (15.12.): jedes Netz bringt aus der Datei sein eigenes Skelett-Objekt mit (gleiche Knochen, gleiche Ruhe-Matrizen), und
+// three rechnet jedes Skelett je Bild neu (94 Knochen-Matrizen). Bei gleichen Knochen und Ruhe-Matrizen teilen sich die Netze eins:
+// je Figur einmal statt etwa neunmal.
+function skelettTeilen(innen) {
+  const skelette = [];
+  const gleich = (a, b) => a.bones.length === b.bones.length && a.bones.every((x, i) => x === b.bones[i] && a.boneInverses[i].equals(b.boneInverses[i]));
+  innen.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const sk = skelette.find(s => s === o.skeleton || gleich(s, o.skeleton));
+    if (!sk) skelette.push(o.skeleton);
+    else if (sk !== o.skeleton) o.bind(sk, o.bindMatrix);
+  });
 }
 
 export class Held {
@@ -145,6 +192,7 @@ export class Held {
       ziel.add(netz);
       for (const b of netz.userData.verdeckt || []) if (bereiche[b]) bereiche[b].visible = false;
     }
+    gleicheZusammen(innen);
     return this.aufbauen(innen, clips);
   }
 
@@ -170,6 +218,7 @@ export class Held {
 
   aufbauen(innen, clips, skala = null) {
     this.clips = clips;
+    skelettTeilen(innen);
     this.varianten = new Map();
     for (const n of clips.keys()) {
       const m = VARIANTE.exec(n);
@@ -181,8 +230,15 @@ export class Held {
     this.variantenFrei = {};
     this.buchArm = false;              // Buch in der linken Hand: Arm ruhig vor dem Bauch (buch_schicht.glb), sonst schwingt er mit
     this.buchW = 0; this.buchT = 0;
-    // Augen, Brauen und Wimpern werfen keinen Schatten (liegen im Kopf; je Auge vier Netze, das waren 9 Schatten-Aufrufe je Figur)
-    innen.traverse(o => { if (o.isMesh) { o.castShadow = !/eye/i.test(o.name); o.receiveShadow = true; o.frustumCulled = false; } });
+    // Schatten werfen die großen Teile (Körper, Wams, Hose, Stiefel, weite Kleidung, Waffen). Kleine Teile nicht: Gürtel, Schnallen
+    // (…_2), Strümpfe (hose…_1) – im Schattenbild unsichtbar, kosteten aber je Figur 4 Schatten-Aufrufe (Messlauf 15.12.). Der Körper
+    // allein reicht nicht als Schattenwerfer: unter der Kleidung ist er ausgespart. Augen, Brauen und Wimpern nie (liegen im Kopf).
+    // userData.wirft merkt sich die Wahl für Karten, die Schatten nach Abstand an- und ausschalten (elbfurt.js).
+    innen.traverse(o => {
+      if (!o.isMesh) return;
+      o.userData.wirft = !/eye/i.test(o.name) && !KLEIN.test(o.name);
+      o.castShadow = o.userData.wirft; o.receiveShadow = true; o.frustumCulled = false;
+    });
 
     // Größe: Kopfknochen auf 1,62 m (Figur etwa 1,78 m), Breite nach W.breite
     if (skala == null) {
