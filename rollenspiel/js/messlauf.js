@@ -13,6 +13,7 @@ const SZENARIEN = [
   { id: 'ulti', titel: 'Ulti', text: 'Ulti des Magiers alle 7 s' },
 ];
 
+const TASTE = { Maus0: 'Maus', KeyQ: 'Q', KeyE: 'E', KeyR: 'R', KeyF: 'Ulti' };
 const quantil = (s, q) => s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : 0;
 const mittel = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 const z = (x, n = 1) => Number.isFinite(x) ? x.toFixed(n).replace('.', ',') : '–';
@@ -32,8 +33,27 @@ export class Messlauf {
     this.i = -1; this.aktiv = true;
     this.k.zustand.unverwundbar = true;
     this.beginn = new Date();
+    this.spitzen = [];
+    this.pipelinesZaehlen();
     this.naechstes();
   }
+
+  // Neue Shader (Pipelines) je Bild zählen: unter WebGPU kostet jede neue Pipeline den Treiber oft Dutzende ms
+  pipelinesZaehlen() {
+    const be = this.k.grafik.r.backend;
+    this.neuePipes = []; this.ereignisse = [];
+    if (!be || be._messZaehler) return;
+    be._messZaehler = true;
+    for (const f of ['createRenderPipeline', 'createComputePipeline']) {
+      const alt = be[f]; if (typeof alt !== 'function') continue;
+      const ml = this;
+      be[f] = function (...a) {
+        if (ml.aktiv) { const m = a[0]?.material; ml.neuePipes.push(m ? (m.type || 'Material').replace(/NodeMaterial$|Material$/, '') + (m.name ? ' ' + m.name : '') : f === 'createComputePipeline' ? 'Compute' : '?'); }
+        return alt.apply(this, a);
+      };
+    }
+  }
+  merke(text) { if (this.aktiv && this.ereignisse.length < 8) this.ereignisse.push(text); }
 
   abbrechen() { if (this.aktiv) this.ende(true); }
 
@@ -42,7 +62,7 @@ export class Messlauf {
     if (this.i >= this.liste.length) return this.ende(false);
     const s = this.sz = this.liste[this.i];
     this.t = 0; this.takt = 0; this.zeiten = []; this.cpu = []; this.zeichnen = []; this.gpu = []; this.aufrufe = []; this.dreiecke = []; this.objekte = []; this.sek = 0;
-    this.speicherVor = this.speicher();
+    this.speicherVor = this.speicher(); this.davor = null;
     this.k.grafik.gpuZeiten?.splice(0);   // Grafikkarten-Zeiten vom Szenario davor verwerfen
     const { steuerung, kam, waffen, gegner, kampfplatz, eingabe } = this.k;
     this.loslassen();
@@ -77,12 +97,12 @@ export class Messlauf {
   }
 
   // Simulierte Eingaben (gelten wie echte Tasten, auch für die Fähigkeiten)
-  druecken(code) { const e = this.k.eingabe; if (!e.unten.has(code)) e.gedrueckt.add(code); e.unten.add(code); }
+  druecken(code) { const e = this.k.eingabe; if (!e.unten.has(code)) { e.gedrueckt.add(code); this.merke(TASTE[code] || code); } e.unten.add(code); }
   loslassen(code = null) {
     const e = this.k.eingabe;
-    for (const c of code ? [code] : [...e.unten]) if (e.unten.delete(c)) e.losgelassen.add(c);
+    for (const c of code ? [code] : [...e.unten]) if (e.unten.delete(c)) { e.losgelassen.add(c); this.merke((TASTE[c] || c) + ' los'); }
   }
-  tippen(code) { const e = this.k.eingabe; e.gedrueckt.add(code); }
+  tippen(code) { const e = this.k.eingabe; e.gedrueckt.add(code); this.merke(TASTE[code] || code); }
 
   // vor den Spielschritten eines Bildes: Held und Kamera steuern
   steuern(dt) {
@@ -92,7 +112,7 @@ export class Messlauf {
     if (s.id === 'leerlauf') { kam.gier = -Math.PI + t * 0.21; kam.nick = -0.12 + Math.sin(t * 0.3) * 0.08; }
     if (s.id === 'gegner') {
       // ganze Welle; fällt sie, kommt sie neu. Der Held dreht sich langsam und schlägt alle 0,9 s
-      if (gegner.phase !== 'kampf' || !gegner.liste.some(g => g.aktiv && !g.tot)) { gegner.welle = 3; gegner.aufstellen(3, steuerung.fuss); gegner.phase = 'kampf'; gegner.phaseT = 0; }
+      if (gegner.phase !== 'kampf' || !gegner.liste.some(g => g.aktiv && !g.tot)) { gegner.welle = 3; gegner.aufstellen(3, steuerung.fuss); gegner.phase = 'kampf'; gegner.phaseT = 0; this.merke('Welle'); }
       kam.gier = -Math.PI + Math.sin(t * 0.25) * 1.2; kam.nick = -0.2;
       const p = t % 0.9;
       if (p < dt) this.druecken('Maus0'); else if (p > 0.12 && this.k.eingabe.unten.has('Maus0')) this.loslassen('Maus0');
@@ -124,7 +144,21 @@ export class Messlauf {
     // nach einer Pause zählt das erste Bild nicht (sein Abstand enthält die Pause)
     if (this.warPause) { this.warPause = false; return; }
     this.t += dtEcht;
+    // was im Bild davor geschah (dessen Arbeit steckt im Abstand zu diesem Bild), danach für dieses Bild neu sammeln
+    const davor = this.davor || {}, toteJetzt = this.k.gegner.liste.reduce((n, g) => n + (g.aktiv && g.tot ? 1 : 0), 0);
+    const heap = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null, mem = this.k.grafik.r.info.memory || {};
+    this.davor = { cpu: cpuMs, pipes: this.neuePipes || [], ereignisse: this.ereignisse || [], heap, geo: mem.geometries ?? 0, tex: mem.textures ?? 0, tote: toteJetzt };
+    this.neuePipes = []; this.ereignisse = [];
     if (this.t < this.anlauf) return;
+    if (dtEcht * 1000 > ZIEL.spitze && this.spitzen.length < 40) {
+      const was = [...(davor.ereignisse || [])];
+      if (davor.tote != null && toteJetzt > davor.tote) was.push((toteJetzt - davor.tote) + ' Gegner fällt');
+      if (davor.pipes?.length || this.davor.pipes.length) { const p = [...(davor.pipes || []), ...this.davor.pipes]; was.push(p.length + ' neue Shader (' + [...new Set(p)].slice(0, 4).join(', ') + ')'); }
+      if (davor.heap != null && heap != null && heap - davor.heap < -4) was.push('Speicher ' + z(heap - davor.heap, 0) + ' MB (Aufräumen)');
+      if (davor.geo != null && this.davor.geo !== davor.geo) was.push('Geometrien ' + (this.davor.geo > davor.geo ? '+' : '') + (this.davor.geo - davor.geo));
+      if (davor.tex != null && this.davor.tex !== davor.tex) was.push('Texturen ' + (this.davor.tex > davor.tex ? '+' : '') + (this.davor.tex - davor.tex));
+      this.spitzen.push({ titel: this.sz.titel, t: this.t - this.anlauf, ms: dtEcht * 1000, cpuDavor: davor.cpu, cpu: cpuMs, was });
+    }
     const { grafik } = this.k, info = grafik.r.info;
     this.zeiten.push(dtEcht * 1000); this.cpu.push(cpuMs);
     if (grafik.zeitBild != null) this.zeichnen.push(grafik.zeitBild);
@@ -194,6 +228,13 @@ export class Messlauf {
       'Objekte = sichtbare Meshes/Teilchen-Gruppen im Mittel. Geo/Tex und Speicher: vor → nach dem Szenario (wächst es stetig, bleibt etwas liegen).',
       'Zu zweit (Mitspieler) misst der Lauf noch nicht.',
     ];
-    return [...kopf, fmt(spalten), ...zeilen.map(fmt), ...fuss].join('\n');
+    const sp = this.spitzen || [];
+    const spitzen = !sp.length ? [] : [
+      '',
+      `Spitzen über ${ZIEL.spitze} ms (Zeit im Szenario · Bildabstand · CPU des Bildes davor / dieses Bildes · was im Bild davor geschah):`,
+      ...sp.slice(0, 25).map(x => `${x.titel.padEnd(9)} ${z(x.t).padStart(5)} s  ${z(x.ms, 0).padStart(4)} ms  CPU ${z(x.cpuDavor ?? NaN, 0)}/${z(x.cpu, 0)} ms  ${x.was.join(' · ') || 'nichts Bekanntes (Browser, Grafiktreiber oder Speicher)'}`),
+      ...(sp.length > 25 ? [`… und ${sp.length - 25} weitere`] : []),
+    ];
+    return [...kopf, fmt(spalten), ...zeilen.map(fmt), ...spitzen, ...fuss].join('\n');
   }
 }

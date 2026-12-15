@@ -351,7 +351,9 @@ async function start() {
   kam.folgen(0.016, steuerung.fuss, true);
   grafik.sonneFolgen(steuerung.fuss);
   effekte.vorwaermen(steuerung.fuss.clone().setY(-60));
-  gegner.vorwaermen(steuerung.fuss.clone().setY(-60));
+  // Gegner knapp unter dem Boden beim Helden: so liegen sie auch im Sonnenschatten und dessen Shader entstehen jetzt statt bei der
+  // ersten Welle (der Ladeschirm deckt das Bild noch ab)
+  gegner.vorwaermen(steuerung.fuss.clone().setY(steuerung.fuss.y - 4));
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
   grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
   effekte.vorwaermenEnde(); staub.vorwaermenEnde(); druck.vorwaermenEnde(); gegner.vorwaermenEnde();
