@@ -402,7 +402,15 @@ async function start() {
   // Gegner knapp unter dem Boden beim Helden: so liegen sie auch im Sonnenschatten und dessen Shader entstehen jetzt statt bei der
   // ersten Welle (der Ladeschirm deckt das Bild noch ab)
   gegner.vorwaermen(steuerung.fuss.clone().setY(steuerung.fuss.y - 4));
-  if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
+  // Beim Vorwärmen nichts aus dem Bildpuffer kopieren: die Szenentiefe fürs Feuer (viewportDepthTexture) läse sonst die Tiefe der
+  // Leinwand statt des Bildziels (unter WebGL „glBlitFramebuffer: Depth/stencil buffer format combination not allowed“ nach
+  // einem Inselwechsel auf „leicht“). Zum Übersetzen der Shader braucht es die Kopie nicht, das erste echte Bild kopiert richtig.
+  if (grafik.r.compileAsync) {
+    const be = grafik.r.backend, kopie = be?.copyFramebufferToTexture;
+    if (kopie) be.copyFramebufferToTexture = () => {};
+    try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ }
+    finally { if (kopie) be.copyFramebufferToTexture = kopie; }
+  }
   grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
   // Inselwechsel ohne Neuladen: Texturen der alten Insel freigeben, die die neue nicht mehr nutzt (Held, Gegner und Effekte sind
   // neu geladen; was in Modulen zwischengespeichert ist und wieder vorkommt, bleibt)
