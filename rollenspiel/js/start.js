@@ -1,5 +1,6 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
+import { DURCHGANG } from './durchgang.js?v=n0.106';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
 import { SICHT } from './sicht.js?v=n0.106';
 import * as T from 'drei';
 import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.106';
@@ -78,15 +79,37 @@ function fehler(e, { grafikStoerung = false } = {}) {
 addEventListener('error', ev => fehler(ev.error || ev.message));
 addEventListener('unhandledrejection', ev => fehler(ev.reason));
 
+// Texturen eines Materials (auch Arrays), samt Texturen in seinen Knoten (TSL): nur einfache Bild-Texturen, nicht die von Renderzielen
+function texturenSammeln(m, set, gesehen = new Set(), tiefe = 0) {
+  if (!m || typeof m !== 'object' || gesehen.has(m) || tiefe > 14) return;
+  gesehen.add(m);
+  if (Array.isArray(m)) { for (const x of m) texturenSammeln(x, set, gesehen, tiefe + 1); return; }
+  if (m.isTexture) { if (!m.isRenderTargetTexture && !m.isDepthTexture && !m.isFramebufferTexture && !m.isStorageTexture) set.add(m); return; }
+  if (m.isObject3D || m.isRenderTarget || m.isBufferGeometry || m.isBufferAttribute || m.isCamera || m.isScene) return;
+  if (!(m.isMaterial || m.isNode || tiefe === 0)) return;
+  for (const k in m) { const v = m[k]; if (v && typeof v === 'object' && k !== 'parent' && !k.startsWith('_')) texturenSammeln(v, set, gesehen, tiefe + 1); }
+}
+
+// Was über alle Durchgänge bleibt (Inselwechsel ohne Neuladen): Renderer mit seinen Shadern, Nachbild, die festen Teile der Szene
+let DAUER = null;
+
 async function start() {
   const canvas = $('#welt');
-  const { stufe, eigen } = gewaehlteStufe();
-  fortschritt(0.05, 'Grafik …');
-  const grafik = new Grafik();
-  await grafik.start(canvas, stufe);
+  const gewaehlt = gewaehlteStufe(), eigen = gewaehlt.eigen;
+  if (!DAUER) {
+    fortschritt(0.05, 'Grafik …');
+    const g = new Grafik();
+    await g.start(canvas, gewaehlt.stufe);
+    DAUER = { grafik: g, basis: new Set(g.szene.children), kameraBasis: new Set(g.kamera.children) };
+  }
+  const grafik = DAUER.grafik;
+  // beim Inselwechsel die Stufe, die gerade gilt (auch wenn sie im ersten Durchgang automatisch auf „leicht“ ging)
+  const stufe = grafik.stufe;
   grafik.beiStoerung = grund => fehler(new Error('Grafik gestört (' + grund + ')'), { grafikStoerung: true });
   fortschritt(0.2, 'Physik …');
   const welt = await physikStart();
+  DURCHGANG.beginnen();
+  SICHT.zuruecksetzen();
   fortschritt(0.35, 'Gelände …');
   try { await document.fonts.load('600 64px Figtree'); } catch (e) { /* Schild nimmt Ersatzschrift */ }
   // Karte: das Spiel beginnt auf der ersten spielbaren Karte (Akt I, Elbfurt, ohne ?insel Insel 1). Das Testgelände, die Lichtung
@@ -101,7 +124,7 @@ async function start() {
   else if (karteName !== 'elbfurt') $('#laden .unter').textContent = '';
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.106`); await KARTE.laden?.(loader, stufe); }
+    try { KARTE = await import(`./${karteName}.js?v=n0.106${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -152,7 +175,7 @@ async function start() {
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
   tageszeit.nachtHell = KARTE.NACHT_HELL || 1;
   // Grafik-Ziel: Grundfarbe und Dunst je Insel (nur Karten, die eine Stimmung haben; ?stimmung=aus wie vorher)
-  if (KARTE.STIMMUNG) { tageszeit.stimmung = KARTE.STIMMUNG; if (KARTE.STIMMUNG.tal) grafik.talnebel(KARTE.STIMMUNG.tal); }
+  if (KARTE.STIMMUNG) { tageszeit.stimmung = KARTE.STIMMUNG; if (KARTE.STIMMUNG.tal) grafik.talnebel(KARTE.STIMMUNG.tal); else if (grafik.uNebel) grafik.uNebel.staerke.value = 0; }
   tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
   // Arena hinter dem Krypta-Riss (arena.js) mit eigenen Strohmännern; Leisten in derselben Ebene wie die der Lichtung
@@ -189,7 +212,7 @@ async function start() {
   strohmaenner.zb = zauberbild; heldFuss = () => steuerung.fuss;
   if (arenaStroh) arenaStroh.zb = zauberbild;
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
-  const nachbild = new Nachbild(grafik);
+  const nachbild = grafik.nachbild || new Nachbild(grafik);   // bleibt über die Durchgänge (seine Shader sind gebaut)
   if (KARTE.STIMMUNG) nachbild.toenung(KARTE.STIMMUNG.farbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
   grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
   grafik.szene.add(grafik.kamera);
@@ -233,7 +256,7 @@ async function start() {
   // Stufe und Erfahrung des Helden bleiben (Konto bzw. Browser), solange er mit seiner eigenen Klasse spielt
   const heldGilt = () => !!heldJetzt && waffen.klasse === heldJetzt.klasse;
   if (heldGilt() && (heldJetzt.stufe > 1 || heldJetzt.xp > 0)) { zustand.stufe = Math.max(1, Math.min(99, heldJetzt.stufe | 0)); zustand.xp = Math.max(0, +heldJetzt.xp || 0); }
-  let werte = null;   // Werte fürs Profil (konto/spiel_werte.js), angeschlossen vor der Schleife
+  let werte = null, werteSichern = null;   // Werte fürs Profil (konto/spiel_werte.js), angeschlossen vor der Schleife
   // Erfahrung: Schaden an Gegnern zählt voll (Sieg gibt mehr), an Puppen ein Viertel
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
@@ -297,6 +320,13 @@ async function start() {
       || gegner.gruppen.some(G => G.zustand === 'kampf' && (G.boss || G.titel || G.welle));
     uebergang.darf = () => netz.fuehrt;
     uebergang.beiWechsel = (ziel, an) => netz.ortMelden({ karte: ORT.karte, insel: ziel, an });
+    // Allein: Inselwechsel ohne Neuladen der Seite (Wunsch 15.12.: Vollbild und gefangene Maus bleiben, Renderer, Shader und
+    // Module sind schon da). In einem Raum und mit ?neuladen wie bisher über die Adresse (die anderen folgen dem Ersteller).
+    uebergang.ohneNeuladen = url => {
+      if (netz.raum?.code || kq.has('raum') || kq.has('neuladen')) return false;
+      inselWechseln(url);
+      return true;
+    };
   }
   // Sprengstelle (Insel 6, Bresche): wer anlegt, meldet es; die anderen am selben Ort zünden dieselbe Lunte (Knall rechnet jeder selbst)
   if (spreng) {
@@ -374,6 +404,14 @@ async function start() {
   gegner.vorwaermen(steuerung.fuss.clone().setY(steuerung.fuss.y - 4));
   if (grafik.r.compileAsync) { try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ } }
   grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
+  // Inselwechsel ohne Neuladen: Texturen der alten Insel freigeben, die die neue nicht mehr nutzt (Held, Gegner und Effekte sind
+  // neu geladen; was in Modulen zwischengespeichert ist und wieder vorkommt, bleibt)
+  if (DAUER.alteTex) {
+    const jetzt = new Set(), gesehen = new Set(); grafik.szene.traverse(o => texturenSammeln(o.material, jetzt, gesehen));
+    let frei = 0; for (const t of DAUER.alteTex) if (!jetzt.has(t)) { t.dispose(); frei++; }
+    DAUER.alteTex = null;
+    if (window.__tg) window.__tg.texFrei = frei;
+  }
   effekte.vorwaermenEnde(); staub.vorwaermenEnde(); druck.vorwaermenEnde(); gegner.vorwaermenEnde();
   zauberbild.bereit();   // Feuer-Shader sind gebaut: Pools verstecken
   fortschritt(1, 'Fertig');
@@ -385,9 +423,10 @@ async function start() {
   // Nach dem Laden kein Pausenmenü (15.12.): das Bild läuft schon, ein Hinweis bittet um den Klick (oder eine Taste), der die Maus
   // fängt. Prüfungen (?ohnefang) und der Messlauf bleiben bei der Pause mit „Spielen“.
   const ohnePause = !kq.has('ohnefang') && !kq.has('messen');
-  pause.hidden = ohnePause;
+  // Nach einem Inselwechsel ohne Neuladen ist die Maus meist noch gefangen: dann gleich weiter, ohne Hinweis
+  pause.hidden = ohnePause || eingabe.gefangen;
   const klickHinweis = $('#klickHinweis');
-  if (klickHinweis) klickHinweis.hidden = !ohnePause;
+  if (klickHinweis) klickHinweis.hidden = !ohnePause || eingabe.gefangen;
   $('#technik').textContent = `Technik: ${grafik.backend} · three.js r${T.REVISION} · Rapier`;
   const stufenKnoepfe = [...document.querySelectorAll('#stufen button')];
   const stufeZeigen = () => stufenKnoepfe.forEach(b => b.classList.toggle('an', b.dataset.stufe === grafik.stufe));
@@ -431,7 +470,7 @@ async function start() {
   // Zum Testkampf: an den Rand des Kampfplatzes, Blick hinein
   const zumKampf = () => { steuerung.zurueck(kampfplatz.eingang, 0); kam.gier = -Math.PI; kam.nick = -0.18; };
   // kein Knopf „Zum Testkampf“ mehr in der Pause (Rückmeldung 11.12.): der Kampfplatz ist zu Fuß erreichbar, Prüfungen nehmen __tg.zumKampf
-  if (window.__tg) Object.assign(window.__tg, { zumKampf, arena, arenaStroh, marker, karte: KARTE });
+  if (window.__tg) Object.assign(window.__tg, { zumKampf, arena, arenaStroh, marker, karte: KARTE, uebergang, durchgang: DURCHGANG });
   // ?arena: gleich am Riss-Tor der Arena beginnen (Prüfungen)
   if (arena && new URLSearchParams(location.search).has('arena')) { steuerung.zurueck(arena.torPunkt(), Math.PI * 1.5); kam.gier = Math.PI / 2; kam.nick = -0.1; arena.zuendT = 0; arena.pruefen(steuerung.fuss); }
   // Held (Pause): Klasse, Waffe, Element; „Neuen Helden erschaffen“ öffnet die Heldenwahl
@@ -543,7 +582,7 @@ async function start() {
     if (abgelehnt) $('#los').textContent = 'Maus nicht gefangen, bitte noch einmal klicken';
   };
   // Maus-Zurück (browser_tasten.js) wie Esc: Regler zu und weiterspielen, Messbericht zu, aus der Pause zurück ins Spiel
-  zurueckHaken(() => {
+  const hakenWeg = zurueckHaken(() => {
     if (regler.offen) { eingabe.fangen(); return true; }
     if (!$('#messbericht').hidden) { $('#messbericht').hidden = true; return true; }
     if (!pause.hidden) { eingabe.fangen(); return true; }
@@ -670,6 +709,7 @@ async function start() {
   if ((!kq.has('ohnefang') || kq.has('werte')) && !kq.has('messen')) {
     try {
       const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.106');
+      werteSichern = (await import('./konto/zaehler.js?v=n0.106')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
       werte = werteAnschliessen({ waffen, zustand, steuerung, gegner, boss, bossArt: marker?.boss?.art || null, mitspieler, netz, ort: ORT, heldGilt });
       if (window.__tg) window.__tg.werte = werte;
     } catch (e) { console.warn('Werte werden nicht gezählt', e); }
@@ -828,6 +868,50 @@ async function start() {
       }
     }
   });
+
+  // ---------- Durchgang abbauen (Inselwechsel ohne Neuladen) ----------
+  // Schleife anhalten, Töne und Treffpunkt beenden, Lauscher, Zeitgeber und Elemente des Durchgangs lösen (durchgang.js),
+  // die Szene bis auf ihre festen Teile (Himmel, Sonne) leeren, die Physik-Welt freigeben. Geometrien werden freigegeben,
+  // Materialien und Texturen nicht: die nächste Insel nutzt viele davon wieder (Held, Gegner, Effekte), ihre Shader bleiben.
+  function abbauen() {
+    spielLaeuft = false;
+    grafik.r.setAnimationLoop(null);
+    try { bewTon.stumm(); } catch (e) { /* weiter */ }
+    try { netz.lobby?.stop(); } catch (e) { /* weiter */ }
+    try { if (messlauf.aktiv) messlauf.abbrechen(); } catch (e) { /* weiter */ }
+    try { werteSichern?.(); } catch (e) { /* weiter */ }   // Stufe und Erfahrung: die nächste Insel liest sie aus dem Browser
+    hakenWeg();
+    const geloest = DURCHGANG.abbauen();
+    const weg = grafik.szene.children.filter(o => !DAUER.basis.has(o));
+    for (const o of weg) grafik.szene.remove(o);
+    for (const o of [...grafik.kamera.children]) if (!DAUER.kameraBasis.has(o)) { grafik.kamera.remove(o); weg.push(o); }
+    const geos = new Set(), tex = new Set(), gesehen = new Set();
+    for (const o of weg) o.traverse(k => {
+      if (k.geometry) geos.add(k.geometry);
+      texturenSammeln(k.material, tex, gesehen);
+      if (k.isInstancedMesh || k.isBatchedMesh) k.dispose();
+      else if (k.isSkinnedMesh) k.skeleton?.dispose?.();
+      if (k.isLight && k.shadow?.map) k.shadow.dispose();
+    });
+    for (const g of geos) g.dispose();
+    DAUER.alteTex = tex;   // freigegeben, sobald die neue Insel steht (start: nach den ersten Bildern)
+    grafik._leere = null;
+    nachbild.frost = nachbild.blitzW = nachbild.wuchtW = 0;
+    for (const h of nachbild.quellen) h.st = 0;
+    welt.free();
+    if (window.__tg) window.__tg.abgebaut = { ...geloest, objekte: weg.length, geometrien: geos.size };
+  }
+  async function inselWechseln(url) {
+    const vorher = performance.now();
+    $('#ladeBalken').style.width = '0%'; $('#ladeText').textContent = 'Weiter …';
+    $('#laden').hidden = false;
+    const tg = window.__tg;
+    abbauen();
+    history.replaceState(history.state, '', url);
+    // schlägt der neue Durchgang fehl, die Insel wie früher über die Adresse laden
+    try { await start(); } catch (e) { console.error('Inselwechsel ohne Neuladen gescheitert', e); verlassenErlauben(); location.reload(); return; }
+    if (tg && window.__tg) window.__tg.wechselZeit = performance.now() - vorher;
+  }
 }
 
 const LEER = { taste: () => false, neu: () => false, los: () => false };

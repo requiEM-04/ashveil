@@ -29,6 +29,8 @@ class Sicht {
     this.fr.setFromProjectionMatrix(this.m.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse));
     this.bereit = true; this.stand++;
   }
+  // neue Insel (Inselwechsel ohne Neuladen): bis zum ersten Bild wieder alles, damit Vorwärmen und Shader alle Teile sehen
+  zuruecksetzen() { this.bereit = false; this.stand++; this.pAlt.set(1e9, 0, 0); }
   // Kugel (Mitte x, y, z, Halbmesser r) im erweiterten Sichtfeld? Vor dem ersten Bild: alles
   sieht(x, y, z, r) {
     if (!this.bereit) return true;

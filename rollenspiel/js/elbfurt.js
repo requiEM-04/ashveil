@@ -785,7 +785,7 @@ function uebergaengeBauen(M) {
   };
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
-    darf: () => true, gesperrt: () => false, beiWechsel: null,
+    darf: () => true, gesperrt: () => false, beiWechsel: null, ohneNeuladen: null,
     folgen(ziel, text = '', an = null) {
       if (fort) return;
       dom(); fort = true;
@@ -794,8 +794,11 @@ function uebergaengeBauen(M) {
         const q = new URLSearchParams(location.search);
         q.set('karte', 'elbfurt'); q.set('insel', ziel); q.set('von', INSEL); q.set('direkt', '');
         an ? q.set('an', an) : q.delete('an');
+        const url = location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash;
+        // allein ohne Neuladen der Seite (start.js baut die Insel neu auf), sonst über die Adresse
+        if (U.ohneNeuladen?.(url)) return;
         verlassenErlauben();
-        location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
+        location.replace(url);
       }, 800);
     },
   };

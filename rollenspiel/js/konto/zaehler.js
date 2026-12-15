@@ -4,6 +4,7 @@
 // ashveil_melden (Datenbank). Jedes Paket hat eine Nummer: kommt es doppelt an, zählt der Server es nur einmal, darum bleibt
 // ein Paket im Speicher, bis die Antwort da ist. Meldet sich ein Gast an, wird sein „offen“ zum ersten Paket (Werte ziehen mit um).
 import * as K from './konto.js?v=n0.106';
+import { DURCHGANG } from '../durchgang.js?v=n0.106';
 
 const P = new URLSearchParams(location.search);
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '');
@@ -114,10 +115,13 @@ export function leeren() { neu = leer(); geaendert = false; K.schreib(S.offen, n
 let gestartet = false;
 export function starten() {
   if (gestartet) return; gestartet = true;
-  setInterval(sichern, 5000);
-  setTimeout(() => { senden(); setInterval(senden, 60000); }, 6000);   // erst nach dem Inselwechsel-Abschied des alten Tabs
-  addEventListener('pagehide', zumAbschied);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sichern(); });
+  // einmal je Seite: über alle Inselwechsel ohne Neuladen (durchgang.js löst es nicht mit dem Durchgang)
+  DURCHGANG.dauerhaft(() => {
+    setInterval(sichern, 5000);
+    setTimeout(() => DURCHGANG.dauerhaft(() => { senden(); setInterval(senden, 60000); }), 6000);   // erst nach dem Inselwechsel-Abschied des alten Tabs
+    addEventListener('pagehide', zumAbschied);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sichern(); });
+  });
 }
 
 // ---------- Anzeige: Werte des Kontos plus Offenes (angemeldet), sonst nur die im Browser ----------
