@@ -30,15 +30,15 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.111';
-import * as klang from '../../../js/klang.js?v=n0.111';
-import * as toene from './toene_datei.js?v=n0.111';
-import { AKTIV } from './elemente.js?v=n0.111';
-import { Verkohlen } from './verkohlen.js?v=n0.111';
-import { Held } from '../held.js?v=n0.111';
-import { setzStil, schalt } from './anzeige.js?v=n0.111';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.112';
+import * as klang from '../../../js/klang.js?v=n0.112';
+import * as toene from './toene_datei.js?v=n0.112';
+import { AKTIV } from './elemente.js?v=n0.112';
+import { Verkohlen } from './verkohlen.js?v=n0.112';
+import { Held } from '../held.js?v=n0.112';
+import { setzStil, schalt } from './anzeige.js?v=n0.112';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.111';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.112';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -62,17 +62,21 @@ const FARBEN = {
   magister: { stoff_wams: '#0e0f10', stoff_hose: '#111111', strumpf: '#141415', leinen: '#262020', stoff: '#0e0f10', leder: '#140e0b', akzent: '#9e1c26', metall: '#8a7a55', holz: '#2a2119', fell: '#1d1a17', seil: '#2e2922' },
 };
 // Angriffe langsamer als beim Helden, damit man sie lesen und ausweichen kann. kontakt in Clip-Sekunden.
+// kette: Chance auf einen Folgehieb, solange der Held in Reichweite bleibt (ketteMax Hiebe am Stück, sonst 2); weichen: Chance, vor
+// einem Hieb des Helden zurückzutreten (Abklingzeit WEICHEN_PAUSE); hast: so schnell holt ein langsamer Gegner auf, wenn der Held weit weg ist.
 // Vorbereitung bis zum Kontakt (Review 4): kurzer Hieb 0,4–0,5 s, schwerer 0,7–0,9 s. Der schwere Hieb hält dafür am höchsten
 // Punkt des Ausholens kurz an (apex in Clip-Sekunden, halt in s) statt in Zeitlupe zu laufen; Spitze der Klinge dort am langsamsten.
 const ARTEN = {
   krieger: { titel: 'Kämpfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
+    kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.8, kontakt: 0.32 }] },
   hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
+    kette: 0.35, weichen: 0.35,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.15 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
   // Bewegter Leib (Lore: Tote, von niederen Dämonen bewegt wie Marionetten): langsam, zäh, ohne Waffe. Packt mit beiden Armen,
   // lange Vorwarnung. Eigene Clips (leib_clips.glb), solange sie fehlen: ersatz (Gehen, Idle, Hieb-Bewegung ohne Schwert).
-  leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.35, schaden: 13, groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
-    waffe: false, dreh: 3.2, lauerAbstand: 2.2, augen: '#c4222e', ton: 'wusch', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
+  leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.35, hast: 2.3, schaden: 13, groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
+    waffe: false, dreh: 3.2, lauerAbstand: 2.6, augen: '#c4222e', ton: 'wusch', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
     // gehen und laufen brauchen verschiedene Clips (eine Aktion je Clip: sonst setzt laufen das Gewicht von gehen auf 0, T-Pose)
     gang: { stand: 'Leib_Stand', gehen: 'Leib_Gang', laufen: 'Leib_Hast' },
     // leib_clips.glb (13.12.): Angriff 54 Bilder, Kontakt Bild 24, endet in Leib_Stand; Gang für 1,3 m/s mit schleifendem rechten Fuß
@@ -91,7 +95,7 @@ const ARTEN = {
   // Höllengefäß (Brücke, Gruppe 3): Männerkörper (wie der Held) in zerrissener Wachen-Kleidung, Augen glimmen; schneller und zäher als ein
   // Kämpfer, leichte Treffer bringen ihn nicht aus dem Tritt (standhaft), den ersten tödlichen Treffer übersteht er (zaeh).
   besessener: { titel: 'Höllengefäß', leben: 280, lauf: 4.3, schaden: 22, groesse: 1.06, wucht: 1.0, xp: 180, standhaft: true, reichweite: 2.3,
-    augen: '#c4222e', zaeh: 0.45, gross: true, dreh: 4.2,
+    augen: '#c4222e', zaeh: 0.45, gross: true, dreh: 4.2, kette: 0.45, ketteMax: 3, weichen: 0.3,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.8, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.1 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.9, kontakt: 0.32 }] },
   magister: { titel: 'Zirkelmagister', leben: 240, lauf: 2.6, schaden: 18, groesse: 1.04, wucht: 0.8, xp: 160, standhaft: true, reichweite: 2.0,
     waffe: false, dreh: 3.2, ton: 'wusch', modell: 'magister.glb', gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
@@ -101,6 +105,12 @@ const ARTEN = {
 };
 // Zustände der Fernkämpfer (übrige wie bei allen)
 const FERN = new Set(['jagen', 'zielen', 'laden', 'erholen']);
+// Lauerring: wer in diesen Zuständen ist, bekommt einen Platz auf dem Ring um seinen Helden (ringVerteilen)
+const RING = new Set(['jagen', 'erholen', 'taumeln', 'weichen']);
+const RING_ABSTAND = 1.9;      // m Bogen zwischen zwei Nachbarn auf dem Ring
+const FLANKE = 0.7;            // ab drei Gegnern verteilen sie sich über so viel vom ganzen Kreis (fallen dem Helden in die Seiten)
+const WEICHEN_PAUSE = 3.2;     // s bis ein Gegner wieder zurücktreten kann
+const NAH_WEICH = 1.8, NAH_KRAFT = 2.2;   // ab hier schieben sich Gegner sanft auseinander (m, m/s je m)
 // Zustände des Magiers (wirken: Bannkreis oder Stoß, rufen: Leiber wecken)
 const MAGIER = new Set(['jagen', 'wirken', 'rufen', 'erholen']);
 // Schild des Magiers: karmesinrote Hülle, am Rand dichter (Fresnel), leuchtet bei Treffern auf
@@ -308,7 +318,7 @@ export class Gegner {
       p: V(), rumpf: V(), kopf: V(), kopfAb: 1.48 * w.groesse, radius: 0.3 * w.groesse,
       aktiv: false, tot: true, leben: 0, anzeige: 0, nach: 0, zeigen: 0,
       blick: 0, v: V(), vy: 0, stoss: V(), tempo: 0, zustand: 'aus', t: 0, angriff: null, pause: 0, token: false,
-      winkel: 0, kreis: 1, folge: 0, leuchten: 0,
+      winkel: 0, kreis: 1, folge: 0, leuchten: 0, samen: Math.random(),
       schweif: this.effekte.schweif('#ff5a4a', 12),
     };
     this.handles.set(kapsel.collider.handle, { puppe: g, teil: 'rumpf' });
@@ -631,11 +641,14 @@ export class Gegner {
   }
 
   // ---------- Bild für Bild: vor dem Physikschritt bewegen ----------
-  // ctx: { fuss, heldTot, helden }. helden (Raum bis vier, vom Netz beim Gastgeber): [{ id, fuss, tot }], sonst nur der eigene Held.
+  // ctx: { fuss, heldTot, helden, blick, angriff }. helden (Raum bis vier, vom Netz beim Gastgeber): [{ id, fuss, tot, blick?, angriff? }],
+  // sonst nur der eigene Held. blick (Drehung des Helden) und angriff (laufender Hieb aus waffen.js) lesen die Gegner mit.
   // Jeder Gegner wählt den nächsten lebenden Helden; das Angriffsrecht (höchstens ein bis zwei zugleich) gilt je Held.
-  bewegen(dt, { fuss, heldTot, helden = null }) {
+  bewegen(dt, { fuss, heldTot, helden = null, blick = null, angriff = null }) {
     const m = this.platz.mitte;
-    const H = helden || [{ id: null, fuss, tot: heldTot }];
+    const H = helden || [{ id: null, fuss, tot: heldTot, blick, angriff }];
+    this.uhr = (this.uhr || 0) + dt;
+    this.heldLauf(dt, H);
     this.spieler = H.length;
     const ab = h => Math.hypot(h.fuss.x - m.x, h.fuss.z - m.z);
     const lebendH = H.filter(h => !h.tot);
@@ -661,13 +674,19 @@ export class Gegner {
     const zahl = new Map(lebendH.map(h => [h.id, 0]));     // wie viele Gegner schon auf jeden Helden gehen
     for (const g of alle) if (zahl.has(g.zielId)) zahl.set(g.zielId, zahl.get(g.zielId) + 1);
     for (const g of alle) this.zielWahl(g, lebendH, zahl);
-    const maxTok = this.welle >= 2 || this.gruppen.some(G => G.zustand === 'kampf') ? 2 : 1;
+    // Wie viele zugleich angreifen dürfen, wächst mit der Zahl der Nahkämpfer am Helden (ab sechs drei); wer vor dem Helden steht
+    // (in seinem Blick), kommt eher dran als einer im Rücken: Angriffe bleiben lesbar
     for (const h of lebendH) {
-      if (alle.filter(g => g.token && g.zielId === h.id).length >= maxTok) continue;
-      const kand = alle.filter(g => g.zielId === h.id && !g.token && !g.w.fern && !g.w.magier && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
-        .map(g => ({ g, d: Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) })).filter(x => x.d < 9).sort((a, b) => a.d - b.d);
+      const nahK = alle.filter(g => g.zielId === h.id && !g.w.fern && !g.w.magier);
+      const maxTok = nahK.length >= 6 ? 3 : this.welle >= 2 || nahK.length >= 3 || this.gruppen.some(G => G.zustand === 'kampf') ? 2 : 1;
+      if (nahK.filter(g => g.token).length >= maxTok) continue;
+      const hinten = g => h.blick != null && Math.abs(wd(Math.atan2(g.p.x - h.fuss.x, g.p.z - h.fuss.z), h.blick)) > 2.0 ? 1.5 : 0;
+      const kand = nahK.filter(g => !g.token && g.zustand === 'jagen' && g.pause <= 0 && !(g.blind > 0))
+        .map(g => ({ g, d: Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) })).filter(x => x.d < 9).map(x => ({ ...x, w: x.d + hinten(x.g) })).sort((a, b) => a.w - b.w);
       if (kand.length) kand[0].g.token = true;
     }
+    this.ringVerteilen(lebendH, alle);
+    this.weichenPruefen(lebendH, alle);
 
     for (const g of this.liste) {
       if (!g.aktiv) continue;
@@ -675,6 +694,77 @@ export class Gegner {
       if (g.tot) { this.totBild(g, dt); continue; }
       const h = lebendH.find(x => x.id === g.zielId);
       this.denken(g, dt, (h || H[0]).fuss, !h, alle);
+    }
+  }
+
+  // Tempo der Helden (m/s, geglättet) für den Vorhalt der Schützen
+  heldLauf(dt, H) {
+    const M = this._hv || (this._hv = new Map());
+    for (const h of H) {
+      let e = M.get(h.id); if (!e) M.set(h.id, e = { p: h.fuss.clone(), v: V() });
+      if (dt > 0) {
+        const vx = (h.fuss.x - e.p.x) / dt, vz = (h.fuss.z - e.p.z) / dt, k = Math.min(1, dt * 8);
+        if (Math.hypot(vx, vz) > 25) e.v.set(0, 0, 0); else { e.v.x += (vx - e.v.x) * k; e.v.z += (vz - e.v.z) * k; }
+      }
+      e.p.copy(h.fuss);
+    }
+  }
+  heldV(id) { return this._hv?.get(id)?.v || V(); }
+
+  // Lauerring je Held: die Nahkämpfer ohne Angriffsrecht nach ihrem Winkel um den Helden sortieren und auseinanderschieben, bis
+  // zwischen Nachbarn RING_ABSTAND m Bogen liegen (wer angreift, bleibt, wo er ist). Viele Gegner: der Ring wird weiter.
+  // Zu zweit und mehr nehmen sie den Helden in die Zange (FLANKE). So kommen sie von verschiedenen Seiten statt in einer Reihe und
+  // stehen nicht als Klumpen.
+  ringVerteilen(H, alle) {
+    for (const h of H) {
+      const L = [];
+      for (const g of alle) if (g.zielId === h.id && !g.w.fern && !g.w.magier && (RING.has(g.zustand) || g.zustand === 'angriff'))
+        L.push({ g, a: Math.atan2(g.p.x - h.fuss.x, g.p.z - h.fuss.z), fest: g.token || g.zustand === 'angriff' });
+      if (!L.length) continue;
+      const n = L.length;
+      const r = Math.max(...L.map(x => (x.g.w.lauerAbstand ?? 3.6) + (x.g.art === 'hauptmann' ? 0.6 : 0)));
+      const R = Math.max(r, n * RING_ABSTAND / (2 * Math.PI));
+      const D = Math.min(Math.max(RING_ABSTAND / R, n >= 2 ? FLANKE * 2 * Math.PI / n : 0), 2 * Math.PI / n);
+      L.sort((a, b) => a.a - b.a);
+      if (n > 1) for (let it = 0; it < 10; it++) for (let i = 0; i < n; i++) {
+        const A = L[i], B = L[(i + 1) % n];
+        const luecke = B.a - A.a + (i === n - 1 ? 2 * Math.PI : 0);
+        if (luecke >= D || A.fest && B.fest) continue;
+        const k = D - luecke;
+        if (A.fest) B.a += k; else if (B.fest) A.a -= k; else { A.a -= k / 2; B.a += k / 2; }
+      }
+      for (const x of L) { x.g.ringA = x.a; x.g.ringR = R; }
+    }
+  }
+  // Ringplatz hinter einer Mauer: näher an den Helden rücken (alle 0,3 s neu, Strahl in Hüfthöhe vom Helden aus)
+  ringFrei(g, H, a, r) {
+    if (!(g.ringT > this.uhr) || g.ringRF == null) {
+      g.ringT = this.uhr + 0.3;
+      const o = this._ro || (this._ro = V()), d = this._rd || (this._rd = V());
+      d.set(Math.sin(a), 0, Math.cos(a)); o.set(H.x + d.x * 0.6, H.y + 1.0, H.z + d.z * 0.6);
+      const f = freieStrecke(this.welt, o, d, r + 0.2, g.kapsel.collider) + 0.6;
+      g.ringRF = f < r + 0.6 ? Math.max(1.4, f - 0.7) : r;
+    }
+    return Math.min(r, g.ringRF);
+  }
+  // Holt der Held zum Hieb aus und steht ein Gegner vor ihm in Reichweite, tritt dieser manchmal zurück (weichen je Art,
+  // nicht mitten im eigenen Hieb, Abklingzeit). Der Hieb des Helden geht dann ins Leere, danach setzt der Gegner nach.
+  weichenPruefen(H, alle) {
+    for (const h of H) {
+      const an = h.angriff;
+      if (!an || an.aus || an.laden || an.art || !an.kontakte?.length || an.t > 0.14) continue;
+      if (an === h._an) continue;
+      h._an = an;
+      for (const g of alle) {
+        if (!g.w.weichen || g.zielId !== h.id || g.tot || !['jagen', 'erholen'].includes(g.zustand) || (g.weichenT || 0) > this.uhr) continue;
+        const dx = g.p.x - h.fuss.x, dz = g.p.z - h.fuss.z, d = Math.hypot(dx, dz);
+        if (d > 3.4 || d < 0.3 || (h.blick != null && Math.abs(wd(Math.atan2(dx, dz), h.blick)) > 0.8)) continue;
+        if (Math.random() > g.w.weichen) { g.weichenT = this.uhr + 1.2; continue; }
+        g.weichenT = this.uhr + WEICHEN_PAUSE;
+        const seite = Math.random() < 0.5 ? -1 : 1, rx = dx / d, rz = dz / d;
+        g.weichen = { x: rx * 0.85 - rz * 0.5 * seite, z: rz * 0.85 + rx * 0.5 * seite, t: 0.42, vorher: g.zustand };
+        g.zustand = 'weichen';
+      }
     }
   }
 
@@ -754,6 +844,11 @@ export class Gegner {
       }
       g.leuchten = Math.max(g.leuchten, 0.5 + 0.2 * Math.sin(this.phaseT * 40));
       if (g.betaeubt <= 0) { g.betaeubt = 0; g.zustand = 'jagen'; }
+    } else if (g.zustand === 'weichen') {
+      // Zurücktreten vor dem Hieb des Helden (weichenPruefen): schräg nach hinten, Blick bleibt beim Helden
+      const W = g.weichen; W.t -= dt; dreh = 6;
+      ziel = V(g.p.x + W.x * 2, g.p.y, g.p.z + W.z * 2); tempo = 2.6;
+      if (W.t <= 0) { g.zustand = 'jagen'; g.weichen = null; if (g.token) g.pause = 0; }
     } else if (g.zustand === 'taumeln') {
       g.t -= dt;
       if (g.t <= 0) g.zustand = 'jagen';
@@ -784,7 +879,13 @@ export class Gegner {
             richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g, ziel: g.zielId ?? null });
         }
       }
-      if (a.t >= a.ende) { g.angriff = null; g.schweif.an = false; g.zustand = 'erholen'; g.t = 0.45 + Math.random() * 0.4; }
+      if (a.t >= a.ende) {
+        g.angriff = null; g.schweif.an = false;
+        // Folgehieb: bleibt der Held in Reichweite und vor ihm, setzt er manchmal sofort nach (höchstens ketteMax Hiebe am Stück)
+        g.kette = (g.kette || 0) + 1;
+        if (w.kette && g.kette < (w.ketteMax ?? 2) && !heldTot && d < w.reichweite + 0.3 && Math.abs(wd(zuHeld, g.blick)) < 0.6 && Math.random() < w.kette) this.angreifen(g);
+        else { g.kette = 0; g.zustand = 'erholen'; g.t = 0.45 + Math.random() * 0.4; }
+      }
     } else if (g.zustand === 'erholen') {
       g.t -= dt;
       if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = 1.1 + Math.random() * 1.6; }
@@ -795,16 +896,16 @@ export class Gegner {
         g.winkel += dt * 0.15 * g.kreis;
         ziel = V(H.x + Math.sin(g.winkel) * 6, H.y, H.z + Math.cos(g.winkel) * 6);
       } else if (g.token) {
-        if (d <= w.reichweite - 0.15 && Math.abs(wd(zuHeld, g.blick)) < 0.45) this.angreifen(g);
-        else ziel = H;
+        // zwei Angreifer schlagen nicht im selben Augenblick zu: am selben Helden mindestens 0,5 s zwischen zwei Hieben
+        const hieb = this._hieb || (this._hieb = new Map());
+        if (d <= w.reichweite - 0.15 && Math.abs(wd(zuHeld, g.blick)) < 0.45) {
+          if (this.uhr - (hieb.get(g.zielId) ?? -9) > 0.5) { hieb.set(g.zielId, this.uhr); this.angreifen(g); }
+        } else ziel = H;
       } else {
-        g.winkel += dt * 0.22 * g.kreis;
-        // Lauerkreis: nicht zu nah, ohne Recht weicht er zurück
-        const r = (w.lauerAbstand ?? 3.6) + (g.art === 'hauptmann' ? 0.6 : 0);
-        const wk = Math.atan2(g.p.x - H.x, g.p.z - H.z);
-        const nah = wd(g.winkel, wk);
-        g.winkel = wk + klemm(nah, -0.5, 0.5);     // Kreiswinkel bleibt in der Nähe der eigenen Lage
-        ziel = V(H.x + Math.sin(g.winkel) * r, H.y, H.z + Math.cos(g.winkel) * r);
+        // Lauerring (ringVerteilen): eigener Platz, leicht pendelnd; ohne Recht weicht er zurück, hinter Mauern rückt er näher
+        const a = (g.ringA ?? Math.atan2(g.p.x - H.x, g.p.z - H.z)) + Math.sin(this.uhr * 0.55 + g.samen * 6.28) * 0.12;
+        const r = this.ringFrei(g, H, a, g.ringR ?? (w.lauerAbstand ?? 3.6) + (g.art === 'hauptmann' ? 0.6 : 0));
+        ziel = V(H.x + Math.sin(a) * r, H.y, H.z + Math.cos(a) * r);
       }
     }
     // Wunschbewegung
@@ -812,14 +913,20 @@ export class Gegner {
     if (ziel) {
       const zx = ziel.x - g.p.x, zz = ziel.z - g.p.z, l = Math.hypot(zx, zz);
       const halt = g.token && g.zustand === 'jagen' ? w.reichweite - 0.35 : 0.25;
-      if (!tempo) tempo = l > 5 ? w.lauf : Math.min(w.lauf, l > 1.4 ? 2.2 : 1.4);
+      if (!tempo) tempo = l > 5 ? (w.hast && d > 6 ? w.hast : w.lauf) : Math.min(w.lauf, l > 1.4 ? 2.2 : 1.4);
       if (l > halt) wunsch.set(zx / l, 0, zz / l).multiplyScalar(Math.min(tempo, (l - halt) * 4));
     }
-    // Abstand zu den anderen halten
+    // Abstand zu den anderen: sanft ab NAH_WEICH m, und nie ineinander (die Kapseln der Gegner stoßen sich nicht, darum schiebt
+    // jeder die Hälfte der Überlappung selbst beiseite; der Schritt läuft durch die Kapsel und bleibt an Wänden hängen)
+    let ux = 0, uz = 0;
     for (const o of lebend) {
       if (o === g) continue;
       const ox = g.p.x - o.p.x, oz = g.p.z - o.p.z, ol = Math.hypot(ox, oz);
-      if (ol < 1.5 && ol > 0.01) wunsch.add(V(ox / ol, 0, oz / ol).multiplyScalar((1.5 - ol) * 2.5));
+      if (ol > NAH_WEICH || Math.abs(g.p.y - o.p.y) > 1.6) continue;
+      const nx = ol > 0.01 ? ox / ol : Math.sin(g.samen * 6.28), nz = ol > 0.01 ? oz / ol : Math.cos(g.samen * 6.28);
+      wunsch.x += nx * (NAH_WEICH - ol) * NAH_KRAFT; wunsch.z += nz * (NAH_WEICH - ol) * NAH_KRAFT;
+      const min = g.radius + o.radius + 0.12;
+      if (ol < min) { const k = Math.min(0.06, (min - ol) * 0.5); ux += nx * k; uz += nz * k; }
     }
     const a = 16;
     const dv = wunsch.sub(g.v), sch = a * dt;
@@ -832,7 +939,7 @@ export class Gegner {
     g.vy = g.hochV ? g.hochV : g.kapsel.amBoden ? -1 : Math.max(-30, g.vy - 22 * dt); g.hochV = 0;   // hochV: hochgeworfen (Schwarzwasser)
     g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
     const ws = this.wurzelSchritt(g);
-    const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0), zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0); g.zug = null;
+    const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0) + ux, zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0) + uz; g.zug = null;
     if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
     g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
   }
@@ -861,7 +968,9 @@ export class Gegner {
       const fest = g.t >= F.zielen - F.sperre;
       dreh = fest ? 0 : 6;
       if (fest && !g.sperre) {
-        g.sperre = V(H.x, H.y, H.z);
+        // Vorhalt: wohin der Held bis zum Schuss läuft (vier Fünftel davon). Wer die Richtung wechselt oder stehen bleibt, weicht aus
+        const hv = this.heldV(g.zielId), vor = (F.sperre + 0.1) * 0.8;
+        g.sperre = V(H.x + hv.x * vor, H.y, H.z + hv.z * vor);
         const m = this.muendung(g);
         this.effekte.blitz(m, '#ff3b2f', 1.0, 0.34); this.effekte.funken(m, '#ff6a4a', 6, 1.6, 0.3);   // auch auf 25 m gut zu sehen
       }
@@ -1276,7 +1385,9 @@ export class Gegner {
       g.held.huelle.rotation.y = g.blick;
       if (g.langsam > 0) g.langsam -= dt;
       if (g.nass > 0) g.nass -= dt;
-      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false });
+      // rückwärts (gegen die Blickrichtung, etwa beim Zurückweichen): Rückwärts-Gang, wo die Art ihn hat
+      const vl = Math.hypot(g.v.x, g.v.z), rueck = vl > 0.4 ? klemm(-(g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) / vl, 0, 1) : 0;
+      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false, rueck });
       // Schweif an der Klinge
       if (g.schweif.an) {
         const ws = g.held.waffen.schwert;
