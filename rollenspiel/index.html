@@ -6,10 +6,10 @@
   <title>Ashveil</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.112">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.112">
-  <link rel="stylesheet" href="ui.css?v=n0.112">
-  <link rel="stylesheet" href="konto.css?v=n0.112">
+  <link rel="stylesheet" href="stil.css?v=n0.113">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.113">
+  <link rel="stylesheet" href="ui.css?v=n0.113">
+  <link rel="stylesheet" href="konto.css?v=n0.113">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -113,15 +113,26 @@
   <div id="parkour" hidden></div>
   <div id="tasten">WASD laufen · Umschalt rennen, in der Luft Dash · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte · F4 Trefferzonen</div>
 
-  <!-- Laden: Zeichen und eine feine Lichtlinie über der Schlund-Szene, wie das Hauptmenü -->
+  <!-- Laden (n0.113): Standbild des Zielorts mit Fahrt, Nebel und Glut; unten links Ort, Lichtlinie und Ladeschritt, unten rechts
+       Tipp und Siegel. js/ladebild.js setzt Bild, Ort und Tipp; alles Bewegte läuft im Compositor (ui.css) -->
   <div id="laden" class="tafel">
+    <div class="lb-ebene lb-bild" id="ladeBildA"></div><div class="lb-ebene lb-bild" id="ladeBildB"></div>
+    <div class="lb-ebene lb-nebel c"></div><div class="lb-ebene lb-nebel a"></div><div class="lb-ebene lb-nebel b"></div>
+    <div class="lb-ebene lb-ton"></div>
+    <div class="lb-ebene lb-glut" id="ladeGlut"></div>
     <img class="zeichen" src="menue/logo_standbild.webp" alt="" draggable="false">
-    <h1>Ashveil</h1>
-    <p class="unter">Akt I · Elbfurt 1574</p>
-    <div class="balken"><i id="ladeBalken"></i></div>
-    <p id="ladeText">Starte …</p>
-    <p id="ladeHinweis" hidden><span></span> <button type="button" class="klein-knopf" id="ladeNeu">Neu laden</button></p>
+    <div class="lb-text">
+      <h1>Ashveil</h1>
+      <p class="unter">Akt I · Elbfurt 1574</p>
+      <p class="lb-ort" id="ladeOrt"></p>
+      <p class="lb-zeile" id="ladeZeile"></p>
+      <div class="balken"><i id="ladeBalken"></i><s></s></div>
+      <p id="ladeText">Starte …</p>
+      <p id="ladeHinweis" hidden><span></span> <button type="button" class="klein-knopf" id="ladeNeu">Neu laden</button></p>
+    </div>
+    <div class="lb-tipp"><p><em>Tipp</em><span id="ladeTipp"></span></p><div class="lb-siegel"><i></i><i></i><b></b></div></div>
   </div>
+  <script src="js/ladebild.js?v=n0.113"></script>
   <script>
     // Ladewächter (15.12.): der Start bleibt nie mehr stumm stehen. Solange Dateien kommen, zählt der Text mit; tut sich
     // 45 s gar nichts (kein Fortschritt, keine Datei) oder schlägt das Laden fehl (ladeHaengt aus einstieg.js), steht
@@ -261,7 +272,7 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.112"></script>
-  <script type="module" src="js/ui_pause.js?v=n0.112"></script>
+  <script type="module" src="js/einstieg.js?v=n0.113"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.113"></script>
 </body>
 </html>

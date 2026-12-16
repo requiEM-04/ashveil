@@ -1,0 +1,75 @@
+// Ladebild (n0.113): Standbild des Zielorts mit langsamer Fahrt, Nebel und Glut darüber, unten links Ortsname, Fortschrittslinie
+// und Ladeschritt, unten rechts eine Tipp-Zeile zur Steuerung und ein drehendes Siegel. Alles Bewegte nutzt nur transform und
+// opacity (ui.css): das läuft im Compositor weiter, auch wenn der Hauptfaden beim Laden (Shader, Gelände) lange belegt ist.
+// Klassisches Skript (kein Modul), damit das Bild steht, bevor die Module da sind. ladebild.zeigen() liest Karte und Insel aus der
+// Adresse (oder aus der übergebenen Zieladresse); start.js ruft es beim Inselwechsel im Tab, bevor das Ladebild aufgeht,
+// einstieg.js beim Weg aus dem Hauptmenü.
+(() => {
+  // Ortsnamen wie in modelle/elbfurt/inselN.json (titel; Zeile darunter = letzter Teil von unter, ohne „Entwurf“)
+  const ORTE = {
+    1: ['Belagerungslager an der Elbfurt', 'Lager und Waldweg'],
+    2: ['Die Furt', 'Furt und Nordufer'],
+    3: ['Der Friedhof', 'Friedhof vor dem Kloster'],
+    4: ['Kreuzgang und Archiv', ''],
+    5: ['Die Krypta', 'Unter dem Kloster'],
+    6: ['Der Werkstatthof', 'Werkstatthof des Klosters'],
+    7: ['Die Apsis', 'Das Tor'],
+    8: ['Die Brücke', 'Elbbrücke und Brückenturm'],
+    9: ['Die Vorstadt', 'Vorstadt und Stadttor'],
+  };
+  // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
+  const TIPPS = [
+    'Umschalt in der Luft: Dash.',
+    'Leertaste in der Luft: zweiter Sprung.',
+    'T bringt dich zum letzten Kontrollpunkt.',
+    'F löst die Ulti aus, sobald der Ring voll ist.',
+    'C im Lauf: Slide.',
+    'Rechte Maus zielen, linke Maus angreifen.',
+    'X: gehen. Leise kommst du näher heran.',
+    'Rote Blitze an Klinge oder Lauf warnen vor dem Treffer: zur Seite.',
+  ];
+  const V = (document.querySelector('script[src*="ladebild.js"]')?.src.match(/v=([^&]+)/) || [])[1] || '';
+  const $ = s => document.querySelector(s);
+  let tipp = -1;
+  try { tipp = +sessionStorage.getItem('ashveil.tipp'); } catch (e) { /* ohne Speicher */ }
+
+  function glutAnlegen() {
+    const g = $('#ladeGlut'); if (!g || g.childElementCount) return;
+    let s = '';
+    for (let i = 0; i < 26; i++) {
+      const gr = (0.22 + Math.random() * 0.4).toFixed(2), d = (7 + Math.random() * 9).toFixed(1), v = (-Math.random() * 16).toFixed(1), l = (4 + Math.random() * 92).toFixed(1);
+      s += `<i style="left:${l}%;--g:${gr};--d:${d}s;--v:${v}s"></i>`;
+    }
+    g.innerHTML = s;
+  }
+
+  let vorn = 0;
+  function zeigen(ziel) {   // ziel: Adresse der Insel, die gleich lädt (sonst die aktuelle)
+    const l = $('#laden'); if (!l) return;
+    glutAnlegen();
+    let q; try { q = new URL(ziel || location.href, location.href).searchParams; } catch (e) { q = new URLSearchParams(location.search); }
+    const karte = q.get('karte') || (q.has('messen') ? 'lichtung' : 'elbfurt');
+    const nr = karte === 'elbfurt' ? (q.get('insel') || '1').replace(/[^0-9]/g, '') : '';
+    const ort = ORTE[nr];
+    // zwei Bildebenen: die neue blendet über die alte (Inselwechsel im Tab)
+    const B = [$('#ladeBildA'), $('#ladeBildB')], neu = B[1 - vorn], alt = B[vorn];
+    vorn = 1 - vorn;
+    if (neu) {
+      neu.classList.remove('an');
+      const grund = `url(menue/laden/testgelaende.webp?v=${V})`;   // liegt darunter, falls ein Inselbild fehlt
+      neu.style.backgroundImage = ort ? `url(menue/laden/insel${nr}.webp?v=${V}), ${grund}` : grund;
+      void neu.offsetWidth; neu.classList.add('an');
+    }
+    alt?.classList.remove('an');
+    const o = $('#ladeOrt'), z = $('#ladeZeile');
+    const test = karte === 'lichtung' || karte === 'test';
+    const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? 'Akt I · Elbfurt 1574' : 'Ashveil';
+    if (o) { o.classList.remove('an'); o.textContent = ort ? ort[0] : test ? 'Testgelände' : 'Ashveil'; void o.offsetWidth; o.classList.add('an'); }
+    if (z) z.textContent = ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
+    tipp = (tipp + 1) % TIPPS.length;
+    try { sessionStorage.setItem('ashveil.tipp', String(tipp)); } catch (e) { /* ohne Speicher */ }
+    const t = $('#ladeTipp'); if (t) t.textContent = TIPPS[tipp];
+  }
+  window.ladebild = { zeigen };
+  zeigen();
+})();

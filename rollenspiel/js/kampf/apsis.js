@@ -13,8 +13,8 @@
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.112';
-import * as toene from './toene_datei.js?v=n0.112';
+import { R } from '../physik.js?v=n0.113';
+import * as toene from './toene_datei.js?v=n0.113';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -96,7 +96,7 @@ export class Apsis {
     this.torLicht = this.karte?.lichter?.find(l => l.name === 'tor') || null;
     this.zieleBauen();
     if (this.M.daemon?.modell) {
-      try { const { Gefaess } = await import('./gefaess.js?v=n0.112'); this.gf = await new Gefaess(this).laden(loader); }
+      try { const { Gefaess } = await import('./gefaess.js?v=n0.113'); this.gf = await new Gefaess(this).laden(loader); }
       catch (e) { console.warn('Gefäß fehlt', e); this.gf = null; }
     }
     this.leisteBauen();
