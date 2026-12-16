@@ -3,8 +3,8 @@
 // ganzen Werte, angemeldet der Zuwachs seit dem letzten Paket. Angemeldet geht alle 60 s und beim Verlassen ein Paket an
 // ashveil_melden (Datenbank). Jedes Paket hat eine Nummer: kommt es doppelt an, zählt der Server es nur einmal, darum bleibt
 // ein Paket im Speicher, bis die Antwort da ist. Meldet sich ein Gast an, wird sein „offen“ zum ersten Paket (Werte ziehen mit um).
-import * as K from './konto.js?v=n0.109';
-import { DURCHGANG } from '../durchgang.js?v=n0.109';
+import * as K from './konto.js?v=n0.110';
+import { DURCHGANG } from '../durchgang.js?v=n0.110';
 
 const P = new URLSearchParams(location.search);
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '');

@@ -11,15 +11,15 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.109';
-import { Wald } from './wald.js?v=n0.109';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.109';
-import { Irrlicht } from './irrlicht.js?v=n0.109';
-import { clipDateienDazu, Held } from './held.js?v=n0.109';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.109';
-import { rauschTextur } from './rauschen.js?v=n0.109';
-import { Bildfiguren } from './bildfiguren.js?v=n0.109';
-import { SICHT } from './sicht.js?v=n0.109';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.110';
+import { Wald } from './wald.js?v=n0.110';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.110';
+import { Irrlicht } from './irrlicht.js?v=n0.110';
+import { clipDateienDazu, Held } from './held.js?v=n0.110';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.110';
+import { rauschTextur } from './rauschen.js?v=n0.110';
+import { Bildfiguren } from './bildfiguren.js?v=n0.110';
+import { SICHT } from './sicht.js?v=n0.110';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
