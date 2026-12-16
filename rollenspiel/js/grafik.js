@@ -15,6 +15,9 @@ export function gewaehlteStufe() {
 }
 export function stufeMerken(s) { try { localStorage.setItem(SCHLUESSEL, s); } catch (e) { /* ohne Speicher */ } }
 
+// Nur im Sonnenschatten sichtbar (Ebene der Schatten-Netze; die Kamera zeichnet nur Ebene 0)
+export const SCHATTEN_EBENE = 5;
+
 export class Grafik {
   async start(canvas, stufe) {
     this.canvas = canvas;
@@ -55,6 +58,8 @@ export class Grafik {
     this.sonne.castShadow = true;
     const sk = this.sonne.shadow.camera;
     sk.left = -32; sk.right = 32; sk.top = 32; sk.bottom = -32; sk.near = 1; sk.far = 160;
+    // Ebene SCHATTEN_EBENE: Netze nur für den Schatten (vereinfachte Gegner-Körper), die Kamera sieht sie nicht
+    sk.layers.enable(SCHATTEN_EBENE);
     this.sonne.shadow.bias = -0.0004;
     this.sonne.shadow.normalBias = 0.03;
     this.szene.add(this.sonne, this.sonne.target);
@@ -75,9 +80,10 @@ export class Grafik {
     // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Rückmeldung 09.12.)
     // Unter WebGPU die Schattenkarte zur Laufzeit nicht in der Größe ändern: three r187 zerstört dabei die alte Tiefentextur,
     // die Materialien zeigen aber weiter darauf (Grafikfehler in jedem Bild, dann Neustart mit WebGL; ausgelöst z. B. von der
-    // automatischen Umstellung auf „leicht“ in den ersten Sekunden). Die neue Größe gilt dort ab dem nächsten Laden.
+    // automatischen Umstellung auf „leicht“ in den ersten Sekunden). Unter WebGL ebenso: danach meldete jeder Zug „Mismatch
+    // between texture format and sampler type“, der Schatten fehlte. Die neue Größe gilt ab dem nächsten Laden.
     if (!this.schattenFest) this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
-    this.schattenFest = this.backend === 'WebGPU';
+    this.schattenFest = true;
     this.nachbild?.stufeSetzen(stufe);
     this.groesse();
   }
@@ -111,6 +117,8 @@ export class Grafik {
   // boden + hoehe wird der Dunst dichter, je weiter weg (1 − e^(−Abstand·dichte)), höchstens staerke. Kostet nur ein paar
   // Rechenschritte je Pixel, darum auf allen Stufen. Ohne Aufruf bleibt der eingebaute Weitennebel.
   talnebel({ boden = -2, hoehe = 7, dichte = 0.02, staerke = 0.6 } = {}) {
+    // schon gebaut (Inselwechsel ohne Neuladen): nur die Werte; ein neuer Nebel-Knoten baute alle Shader neu
+    if (this.uNebel && this.szene.fogNode) { const U = this.uNebel; U.boden.value = boden; U.hoehe.value = hoehe; U.dichte.value = dichte; U.staerke.value = staerke; return; }
     const { uniform: u0, renderGroup, fog, smoothstep, positionView, positionWorld, max, exp } = T.TSL, f = this.szene.fog;
     // Werte je Bild (renderGroup): in der Objekt-Gruppe bekämen unbewegte Teile (Kulisse) neue Werte nur bei eigener Änderung,
     // dann leuchtete nachts die ferne Stadt in der Nebelfarbe des Tages (WebGPU, 15.12.)

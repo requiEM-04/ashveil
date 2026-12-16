@@ -10,10 +10,12 @@ export class Eingabe {
     this.gedrueckt = new Set();   // in diesem Bild neu gedrückt
     this.losgelassen = new Set(); // in diesem Bild losgelassen
     this.dx = 0; this.dy = 0; this.rad = 0;
-    this.gefangen = false;
+    // Inselwechsel ohne Neuladen: die Maus bleibt gefangen, der neue Durchgang spielt gleich weiter
+    this.gefangen = document.pointerLockElement === canvas;
     this.beiFang = null;
     this.frei = false;        // freie Maus statt Pointer Lock
-    this.jeGefangen = false;  // Pointer Lock hat auf dieser Seite schon einmal geklappt
+    this.jeGefangen = this.gefangen;  // Pointer Lock hat auf dieser Seite schon einmal geklappt
+    document.body.classList.toggle('gefangen', this.gefangen);
     this.mx = null;           // freie Maus: Zeiger waagerecht 0…1
 
     // Gehaltene Tasten immer merken (auch Umschalt, das schon vor dem Fangen gedrückt war), neu gedrückt nur im Spiel

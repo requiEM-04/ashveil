@@ -11,7 +11,8 @@ const feld = el => !!el?.closest?.('input, textarea, [contenteditable="true"]');
 
 // Haken für Ebenen, die nur das Spiel kennt (Regler, Pause): liefern true, wenn sie etwas geschlossen haben
 const haken = [];
-export const zurueckHaken = f => haken.push(f);
+// gibt eine Funktion zurück, die den Haken wieder löst (Inselwechsel ohne Neuladen: der alte Durchgang geht)
+export const zurueckHaken = f => { haken.push(f); return () => { const i = haken.indexOf(f); if (i >= 0) haken.splice(i, 1); }; };
 
 const esc = () => {
   for (const typ of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(typ, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
