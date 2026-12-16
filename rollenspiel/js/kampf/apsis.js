@@ -6,13 +6,15 @@
 //   fass_0…2     Pulverfässer: jeder Treffer zündet; reißen nahe Pfeiler mit, nahe Fässer gehen nach kurzer Zeit mit hoch
 // Liegt der dritte Pfeiler: Staub rieselt, ein Kreis warnt, dann stürzt das Gewölbe, Brocken fallen, ein Schuttberg deckt den Riss,
 // Glut und rote Säule verlöschen (marker.lichter name 'tor' und marker.saeule bekommen an = 0 … 1, elbfurt.js dimmt damit).
-// Der Dämon fehlt: sein Aussehen steht noch nicht in Totos Lore. Bis er kommt, stößt das Tor Glut nach den Helden (marker.boss.druck:
-// Kreis am Boden warnt, dann bricht Glut aus; false schaltet es ab). marker.boss.daemon ist nur sein Platz.
+// Der Dämon hat in Totos Lore kein Aussehen, er braucht aber einen Leib: marker.boss.daemon.modell lädt das Gefäß (kampf/gefaess.js,
+// der Zirkelmeister mit dem Dämon in sich), das im Chor kämpft. Ohne Modell stößt das Tor Glut nach den Helden (marker.boss.druck:
+// Kreis am Boden warnt, dann bricht Glut aus; false schaltet es ab); mit dem Gefäß erst ab seiner zweiten Phase.
+// Pfeiler fallen auf das Gefäß, Fässer reißen es um; stirbt es, brechen die übrigen Pfeiler; stürzt das Gewölbe vorher, fällt es mit.
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.109';
-import * as toene from './toene_datei.js?v=n0.109';
+import { R } from '../physik.js?v=n0.110';
+import * as toene from './toene_datei.js?v=n0.110';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -80,6 +82,8 @@ export class Apsis {
     const ap = V(...this.M.apsis);
     this.gewoelbe = kopie('gewoelbe'); this.gewoelbe.position.copy(ap); this.szene.add(this.gewoelbe);
     this.schutt = kopie('schuttberg'); this.schutt.position.copy(this.tor); this.schutt.visible = false; this.szene.add(this.schutt);
+    // flacher, breiter Schutthaufen (marker.schuttForm [x, y, z]): hoch aufgetürmt las er sich wie eine Gestalt
+    if (this.M.schuttForm) this.schutt.scale.set(...this.M.schuttForm);
     // Brocken fallen aus dem Gewölbe rund um den Schlussstein (über dem Tor) und bleiben liegen
     this.brocken = [];
     for (let k = 0; k < 7; k++) {
@@ -91,6 +95,10 @@ export class Apsis {
     for (const b of this.brocken) b.nach.y = this.hoehe(b.nach.x, b.nach.z) + 0.15;
     this.torLicht = this.karte?.lichter?.find(l => l.name === 'tor') || null;
     this.zieleBauen();
+    if (this.M.daemon?.modell) {
+      try { const { Gefaess } = await import('./gefaess.js?v=n0.110'); this.gf = await new Gefaess(this).laden(loader); }
+      catch (e) { console.warn('Gefäß fehlt', e); this.gf = null; }
+    }
     this.leisteBauen();
     this.warnBauen();
     this.zuruecksetzen(true);
@@ -148,8 +156,9 @@ export class Apsis {
     }
     const d = document.createElement('div'); d.id = 'bossleiste';
     const pq = this.pf.map(P => `<q data-t="pfeiler_${P.i}"></q>`).join(''), fq = this.fa.map(F => `<q data-t="fass_${F.i}"></q>`).join('');
-    d.innerHTML = `<span>${this.M.titel || W.titel}</span><b><i class="nach"></i><i class="wert"></i></b>
-      <div class="punkte"><u>Pfeiler ${pq}</u>${fq ? `<u>Pulver ${fq}</u>` : ''}</div>`;
+    const gq = this.gf ? this.gf.fl.map(F => `<q data-t="${F.z.name}"></q>`).join('') : '';
+    d.innerHTML = `<span>${this.M.titel || W.titel}</span><b><i class="nach"></i><i class="wert"></i>${this.gf ? '<em></em>' : ''}</b>
+      <div class="punkte">${gq ? `<u>Fläschchen ${gq}</u>` : ''}<u>Pfeiler ${pq}</u>${fq ? `<u>Pulver ${fq}</u>` : ''}</div>`;
     document.body.appendChild(d);
     this.leiste = d; this.leisteWert = d.querySelector('.wert'); this.leisteNach = d.querySelector('.nach');
     this.punkte = [...d.querySelectorAll('q')];
@@ -193,6 +202,7 @@ export class Apsis {
     if (this.karte) this.karte.torZu = false;
     this.leiste?.classList.remove('an');
     this.anzeige = this.nach = 1; this.ende = false; this.fertigT = 0;
+    if (!erst) this.gf?.zuruecksetzen();
     this.zieleNachfuehren();
   }
 
@@ -222,6 +232,7 @@ export class Apsis {
     this.H = this.helden(ctx);
     if (this.gast) this.folgen(dt);
     else this.rechnen(dt);
+    this.gf?.bewegen(dt);
     this.fallBild(dt);
     this.kettenBild(dt);
     this.druckBild(dt);
@@ -242,12 +253,14 @@ export class Apsis {
       return;
     }
     // alle gefallen: das Tor ruht wieder (die Pfeiler bleiben, wie sie sind), bis wieder jemand in den Chor kommt
-    if (!lebend.length) { if ((this.totT += dt) > 2.5) { this.setze('ruht'); this.druck = []; this.druckT = W.druck.erst; } return; }
+    if (!lebend.length) { if ((this.totT += dt) > 2.5) { this.setze('ruht'); this.druck = []; this.druckT = W.druck.erst; if (this.gf && !this.gf.tot) this.gf.zuruecksetzen(); } return; }
     this.totT = 0;
     // Glutstöße (Platzhalter für den Dämon): je Held im Chor ein Kreis an seinem Platz, dann bricht dort Glut aus. Wer oben steht
     // (Kletterweg: Mauerkronen, Zerrbalken, Gerüst innen), wird dort gesucht, sonst schösse man von oben ungestört auf die Pfeiler
-    if (this.M.druck !== false && (this.druckT -= dt) <= 0) {
-      this.druckT = W.druck.pause * (this.stehend <= 1 ? 0.8 : 1);
+    // mit dem Gefäß erst ab seiner zweiten Phase (und seltener); ist es gefallen, ruht das Tor bis zum Einsturz
+    const gfDruck = !this.gf || (this.gf.phase2 && !this.gf.tot);
+    if (this.M.druck !== false && gfDruck && (this.druckT -= dt) <= 0) {
+      this.druckT = W.druck.pause * (this.stehend <= 1 ? 0.8 : 1) * (this.gf ? 1.4 : 1);
       for (const h of lebend) {
         const oben = h.fuss.y > this.tor.y + 4;
         if (!this.imFeld(h.fuss.x, h.fuss.z, oben ? -1.6 : -0.5) || this.druck.length >= this.druckKreise.length) continue;
@@ -261,19 +274,28 @@ export class Apsis {
     this.spieler = n;
     this.lebenMax = this.W.leben * (1 + this.W.mehrSpieler * Math.max(0, n - 1));
     for (const P of this.pf) { P.z.wert *= this.lebenMax / alt; P.z.voll = this.lebenMax; }
+    this.gf?.spielerZahl(n);
   }
   erwachen() {
     this.setze('wach'); this.kampf = true; this.druckT = W.druck.erst;
     this.leiste.classList.add('an');
     this.ton('erdstoss', { pegel: 0.9, tief: 6 });
     this.fx.rauch?.(this.tor.clone().setY(this.tor.y + 0.4), { n: 10, farbe: '#2a1416', groesse: 1.4, dauer: 1.8, tempo: 1.2 });
-    this.gegner.meldung = { text: this.M.titel || W.titel, unter: 'Drei Pfeiler tragen das Gewölbe. Reiß sie ein' };
+    if (this.gf && !this.gf.tot) {
+      this.gf.erwachen();
+      this.gegner.meldung = { text: this.M.titel || W.titel, unter: 'Herz und Blutfläschchen leuchten. Die Pfeiler tragen das Gewölbe' };
+    } else this.gegner.meldung = { text: this.M.titel || W.titel, unter: 'Drei Pfeiler tragen das Gewölbe. Reiß sie ein' };
   }
 
   // ---------- Schaden (ziele.js) ----------
   schaden(z, n, info = {}) { return this.gast ? this.gastAktion('schaden', z, [n, info]) : this.schadenRechnen(z, n, info, this.element()); }
   stoss(z, r, wucht, leuchten = 1) { z.leuchten = Math.max(z.leuchten, leuchten * 0.6); }
-  zug() {} schub() {} hoch() {} halten() {} nass() {} versenken() {} langsam() {} betaeuben() {}
+  zug() {} schub() {} hoch() {} nass() {}
+  // Elemente am Gefäß: Blitz-Überladung lässt es taumeln, Erde hält es fest, Fluch verlangsamt (Pfeiler und Fässer: nichts)
+  betaeuben(z, s) { if (!this.gf || !z.name.startsWith('gf_')) return; if (this.gast) return this.gastAktion('betaeuben', z, [s]); this.gf.betaeuben(s); }
+  halten(z, s) { if (!this.gf || !z.name.startsWith('gf_')) return; if (this.gast) return this.gastAktion('halten', z, [s]); this.gf.halten(s); }
+  versenken(z, tief) { if (tief > 0) this.halten(z, 2); }
+  langsam(z, dauer) { if (!this.gf || !z.name.startsWith('gf_')) return; if (this.gast) return this.gastAktion('langsam', z, [dauer]); this.gf.langsam(dauer); }
   gastAktion(m, z, args) {
     const N = this.netz, packen = N?.packen;
     if (!N || !packen || z.tot) return null;
@@ -281,12 +303,14 @@ export class Apsis {
     const [n, info = {}] = args;
     z.leuchten = Math.max(z.leuchten, info.leuchten ?? 1);
     if (z.name.startsWith('pfeiler')) z.wert = Math.max(1, z.wert - this.lebenTeil(n, info, this.element()));   // Vorhersage bis zum Stand
+    if (m === 'schaden' && z.name.startsWith('gf_') && this.gf) return { xp: this.gf.teilSchaden(z, n, info, this.element(), true) };
     return { xp: 0 };
   }
   aktion(a) {
     const z = this.ziel[a.z]; if (!z) return;
     const args = this.netz.auspacken(a.l);
     if (a.m === 'schaden') this.schadenRechnen(z, args[0], args[1] || {}, a.e);
+    else if (['betaeuben', 'halten', 'langsam'].includes(a.m)) this[a.m](z, ...args);
   }
   lebenTeil(n, info, element) {
     if (element === 'erde') n *= this.W.erde;
@@ -296,6 +320,7 @@ export class Apsis {
   schadenRechnen(z, n, info, element) {
     if (z.tot || this.zustand === 'fertig' || this.zustand === 'einsturz') return null;
     if (this.zustand === 'ruht') this.erwachen();
+    if (z.name.startsWith('gf_')) return this.gf ? this.gf.schadenRechnen(z, n, info, element) : null;
     z.leuchten = Math.max(z.leuchten, info.leuchten ?? 1);
     if (z.name.startsWith('fass')) { if (n > 0 || info.art === 'brand') this.zuenden(this.fa[+z.name.slice(5)], 0); return { xp: 0 }; }
     const P = this.pf[+z.name.slice(8)];
@@ -312,7 +337,7 @@ export class Apsis {
     this.fx.splitter?.(p, { n: 18, farbe: '#8d8070', tempo: 4, dauer: 0.9, groesse: 0.09 });
     this.fx.rauch?.(p, { n: 6, farbe: '#5a524a', groesse: 1.0, dauer: 1.4, tempo: 0.8 });
     toene.spiele('einschlag_stein', { p, pegel: 1.0, tief: 4 });
-    if (!this.gast) this.gegner.meldung = { text: 'Der Pfeiler reißt', unter: 'Noch ein paar Treffer' };
+    if (!this.gast && !this.gf?.tot) this.gegner.meldung = { text: 'Der Pfeiler reißt', unter: 'Noch ein paar Treffer' };
   }
   pfeilerBricht(P) {
     if (P.fall) return;
@@ -321,7 +346,7 @@ export class Apsis {
     P.fall = { art: 'wanken', t: 0 };
     P.c = this.colliderWeg(P.c);
     toene.spiele('erdstoss', { p: P.fuss, pegel: 0.9, tief: 3 });
-    if (!this.gast) {
+    if (!this.gast && !this.gf?.tot) {
       const rest = this.stehend;
       this.gegner.meldung = { text: 'Ein Pfeiler fällt', unter: rest ? (rest === 1 ? 'Noch einer trägt' : 'Noch ' + rest + ' tragen') : 'Das Gewölbe gibt nach' };
     }
@@ -345,6 +370,7 @@ export class Apsis {
     toene.spiele('feuerball_einschlag', { p, pegel: 1.5, tief: 3 }); toene.spiele('erde_explosion', { p, pegel: 0.9, tief: 4 });
     if (this.gast) return;
     for (const P of this.pf) if (!P.fall && Math.hypot(P.fuss.x - F.p.x, P.fuss.z - F.p.z) < A.r) this.schadenRechnen(P.z, A.schaden, { art: 'pulver' }, null);
+    if (this.gf && !this.gf.tot && Math.hypot(this.gf.p.x - F.p.x, this.gf.p.z - F.p.z) < A.r + 0.4) this.gf.getroffen(this.gf.W.fass, 'fass');
     for (const G of this.fa) if (!G.tot && G !== F && G.p.distanceTo(F.p) < A.r * 1.6) this.zuenden(G, A.kette);
     for (const h of (this.H || [])) {
       if (h.tot) continue;
@@ -401,6 +427,11 @@ export class Apsis {
         const d = V(h.fuss.x - P.fuss.x, 0, h.fuss.z - P.fuss.z), entlang = d.dot(r), quer = d.x * r.z - d.z * r.x;
         if (entlang > -0.4 && entlang < W.laenge + 0.4 && Math.abs(quer) < W.breite) this.treffen(h, W.fallSchaden, V(r.z * Math.sign(quer || 1), 0, -r.x * Math.sign(quer || 1)), W.fallWucht);
       }
+      const g = this.gf;
+      if (g && !g.tot) {
+        const d = V(g.p.x - P.fuss.x, 0, g.p.z - P.fuss.z), entlang = d.dot(r), quer = d.x * r.z - d.z * r.x;
+        if (entlang > 0.5 && entlang < W.laenge + 0.4 && Math.abs(quer) < W.breite + 0.3) g.getroffen(g.W.pfeiler, 'pfeiler');
+      }
       if (!this.stehend && this.zustand !== 'einsturz' && this.zustand !== 'fertig') this.einsturzBeginnen();
     }
   }
@@ -447,7 +478,7 @@ export class Apsis {
       E.schlag = true;
       this.gewoelbe.visible = false;
       this.schutt.visible = true; this.schutt.position.copy(this.tor).setY(this.tor.y - 2.4);
-      this.schuttC = this.welt.createCollider(R.ColliderDesc.ball(4.0).setTranslation(this.tor.x, this.tor.y - 1.8, this.tor.z));
+      this.schuttC = this.schuttCollider();
       for (let k = 0; k < 8; k++) {
         const a = k * 0.785, p = V(this.tor.x + Math.cos(a) * 2.6, this.tor.y + 0.8, this.tor.z + Math.sin(a) * 2.6);
         this.fx.rauch?.(p, { n: 5, farbe: '#4f4842', groesse: 2.4, dauer: 2.8, tempo: 2.0 });
@@ -463,6 +494,7 @@ export class Apsis {
           if (d.length() < A.r) this.treffen(h, A.schaden, d.lengthSq() > 1e-4 ? d : V(-1, 0, 0), A.wucht);
         }
         this.gegner.meldung = { text: 'Das Tor ist verschüttet', unter: 'Der Zugang liegt unter dem Gewölbe' };
+        if (this.gf && !this.gf.tot) this.gf.verschuettet(Math.hypot(this.gf.p.x - this.tor.x, this.gf.p.z - this.tor.z) < A.r + 0.5);
       }
     }
     if (E.schlag) {
@@ -471,6 +503,12 @@ export class Apsis {
       this.helligkeit(1 - klemm((t - A.warn - A.fall) / 4.5, 0, 1));
       if (t > A.warn + A.fall + 4.5 && this.zustand !== 'fertig') { this.setze('fertig'); this.helligkeit(0); if (this.karte) this.karte.torZu = true; }   // elbfurt.js: Ausgang „Zurück ins Lager“
     }
+  }
+
+  // Schuttberg: Kugel, deren Kappe den Haufen deckt (flacher Haufen: tiefer, damit keine unsichtbare Wand über ihm steht)
+  schuttCollider() {
+    const h = this.M.schuttForm ? this.M.schuttForm[1] : 1, r = 4.0, oben = 2.2 * h;
+    return this.welt.createCollider(R.ColliderDesc.ball(r).setTranslation(this.tor.x, this.tor.y + oben - r, this.tor.z));
   }
 
   // ---------- Endzustand ohne Ablauf (start.js beim Wiederkommen, wenn torZu gemerkt ist; Gast, der spät zu einem fertigen Tor kommt):
@@ -489,7 +527,7 @@ export class Apsis {
     }
     this.gewoelbe.visible = false;
     this.schutt.visible = true; this.schutt.position.copy(this.tor);
-    if (!this.schuttC) this.schuttC = this.welt.createCollider(R.ColliderDesc.ball(4.0).setTranslation(this.tor.x, this.tor.y - 1.8, this.tor.z));
+    if (!this.schuttC) this.schuttC = this.schuttCollider();
     for (const b of this.brocken) { b.b.visible = true; b.b.position.copy(b.nach); b.b.rotation.set(b.dreh.x, b.dreh.y, b.dreh.z); }
     // wie nach einem echten Einsturz (einsturzBild ist am Ende: Schutt oben, Säule aus, kein Warnkreis)
     this.ein = { t: W.einsturz.warn + W.einsturz.fall + 5, staubT: 0, schlag: true };
@@ -500,6 +538,7 @@ export class Apsis {
     this.leiste?.classList.remove('an');
     this.anzeige = this.nach = 0;
     this.ende = true;
+    this.gf?.endzustand();
     this.zieleNachfuehren();
   }
 
@@ -519,7 +558,7 @@ export class Apsis {
         if (!this.gast) for (const h of (this.H || [])) {
           if (h.tot) continue;
           const d = V(h.fuss.x - w.p.x, 0, h.fuss.z - w.p.z);
-          if (d.length() < D.r && h.fuss.y - w.p.y < 1.6 && h.fuss.y - w.p.y > -1.2) this.treffen(h, D.schaden, d.lengthSq() > 1e-4 ? d : this.richtung.clone(), D.wucht, false);
+          if (d.length() < D.r && h.fuss.y - w.p.y < 1.6 && h.fuss.y - w.p.y > -1.2) this.treffen(h, w.schaden ?? D.schaden, d.lengthSq() > 1e-4 ? d : this.richtung.clone(), D.wucht, false);
         }
       }
     }
@@ -535,6 +574,7 @@ export class Apsis {
       a: this.fa.map(F => (F.tot ? 0 : 1)),
       d: this.druck.map(w => [w.id, r2(w.p.x), r2(w.p.y), r2(w.p.z), r2(w.t)]),
       e: this.ein ? r2(this.ein.t) : -1,
+      ...(this.gf ? { g: this.gf.stand() } : {}),
     };
   }
   standNehmen(e) { this.letzterStand = e; this.standZeit = performance.now(); }
@@ -563,6 +603,7 @@ export class Apsis {
     });
     this.fa.forEach((F, i) => { if (!e.a[i] && !F.tot) this.fassExplodiert(F); });
     for (const [id, x, y, z, t] of e.d || []) if (!this.druck.some(w => w.id === id) && id > (this.druckGesehen || 0)) { this.druckGesehen = id; this.druck.push({ id, p: V(x, y, z), t, aus: false }); }
+    if (e.g && this.gf && !this.ende) this.gf.folgen(e.g);
     if (e.e >= 0 && !this.ein) { this.einsturzBeginnen(); this.ein.t = e.e; }
   }
 
@@ -609,7 +650,7 @@ export class Apsis {
     }
     // Leiste: Summe der tragenden Pfeiler
     if (this.kampf && !this.leiste.classList.contains('an') && this.zustand !== 'fertig') this.leiste.classList.add('an');
-    const anteil = klemm(this.pf.reduce((s, P) => s + Math.max(0, P.z.wert), 0) / (this.lebenMax * this.pf.length), 0, 1);
+    const anteil = this.gf ? klemm(this.gf.leben / this.gf.lebenMax, 0, 1) : klemm(this.pf.reduce((s, P) => s + Math.max(0, P.z.wert), 0) / (this.lebenMax * this.pf.length), 0, 1);
     this.anzeige += (anteil - this.anzeige) * Math.min(1, dt * 12);
     this.nach = this.nach > this.anzeige ? Math.max(this.anzeige, this.nach - dt * 0.25) : this.anzeige;
     this.leisteWert.style.transform = `scaleX(${this.anzeige.toFixed(4)})`;
