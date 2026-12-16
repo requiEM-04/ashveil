@@ -11,15 +11,15 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.108';
-import { Wald } from './wald.js?v=n0.108';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.108';
-import { Irrlicht } from './irrlicht.js?v=n0.108';
-import { clipDateienDazu, Held } from './held.js?v=n0.108';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.108';
-import { rauschTextur } from './rauschen.js?v=n0.108';
-import { Bildfiguren } from './bildfiguren.js?v=n0.108';
-import { SICHT } from './sicht.js?v=n0.108';
+import { festeSaeule, festerQuader, R } from './physik.js?v=n0.109';
+import { Wald } from './wald.js?v=n0.109';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.109';
+import { Irrlicht } from './irrlicht.js?v=n0.109';
+import { clipDateienDazu, Held } from './held.js?v=n0.109';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.109';
+import { rauschTextur } from './rauschen.js?v=n0.109';
+import { Bildfiguren } from './bildfiguren.js?v=n0.109';
+import { SICHT } from './sicht.js?v=n0.109';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -87,6 +87,12 @@ export async function laden() {
     if (a.bereit === false) return;
     a.bereit = await fetch(ORDNER + 'insel' + a.ziel + '.json', { method: 'HEAD' }).then(r => r.ok).catch(() => false);
   }));
+}
+
+// Wasserspiegel der Elbe an (x, z), außerhalb der Wasserfläche null (Waten: Tiefe = Spiegel − Fuß, Rückmeldung Video 16.12.)
+export function wasserSpiegel(x, z) {
+  const w = D?.marker?.wasser; if (!w) return null;
+  return x > -560 && x < 540 && z > -46 && z < 74 ? w.y : null;   // Fläche wie das Wasser-Netz in gelaendeBauen (1100 × 120 um −10 | 14)
 }
 
 // Bodenhöhe (bilinear, gleich wie das Werkzeug)
@@ -785,10 +791,11 @@ function uebergaengeBauen(M) {
   };
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
-    darf: () => true, gesperrt: () => false, beiWechsel: null, ohneNeuladen: null,
+    darf: () => true, gesperrt: () => false, beiWechsel: null, ohneNeuladen: null, vorWechsel: null,
     folgen(ziel, text = '', an = null) {
       if (fort) return;
       dom(); fort = true;
+      U.vorWechsel?.();   // start.js: was über den Wechsel bleibt (Ulti)
       hinweis.textContent = text; hinweis.style.opacity = text ? 1 : 0; schleier.style.opacity = 1;
       setTimeout(() => {
         const q = new URLSearchParams(location.search);

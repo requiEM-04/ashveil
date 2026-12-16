@@ -4,8 +4,8 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.108';
-import { FussIK } from './fuss_ik.js?v=n0.108';
+import { W } from './werte.js?v=n0.109';
+import { FussIK } from './fuss_ik.js?v=n0.109';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -21,7 +21,9 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
 // Eigene Clips aus Blender; sie ersetzen gleichnamige ältere Clips im Körper (z. B. Pistole_Zielen)
 // v2 (08.12.): Bewegung, Nahkampf und Zauber aus Motion Capture; bewegung_clips_v2 ersetzt auch Idle, Walk und Run des Körpers.
 // nahkampf_clips (v1) bleibt für die Gegner (Schwert_Hieb). nahkampf_varianten: Hiebe in mehreren Varianten (_1 = v2, _2, _3), je mit eigenem _Ende. pistole_clips_v3 (09.12.: Bereit, Zielen, Schuss, Nachladen ohne Durchstechen) ersetzt die gleichnamigen aus fernkampf_clips.
-const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb', 'clips/aufladen_v2.glb', 'clips/sprint7.glb', 'clips/gesten_magier.glb'];
+const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', 'clips/fernkampf_clips.glb', 'clips/nahkampf_clips.glb', 'clips/nahkampf_clips_v2.glb', 'clips/nahkampf_varianten.glb', 'clips/bewegung_clips_v2.glb', 'clips/bewegung_varianten.glb', 'clips/buch_schicht.glb', 'clips/pistole_clips_v3.glb', 'clips/treffer_varianten.glb', 'clips/nahkampf_kombo.glb', 'clips/aufladen_v2.glb', 'clips/sprint7.glb', 'clips/gesten_magier.glb',
+  // Laufen mit Waffe (16.12.): Run/Walk/Sprint_Schwert mit Klingenarm, Run/Walk/Sprint_Muskete mit Gewehr in beiden Händen; Waten im Fluss
+  'clips/schwert_gang.glb', 'clips/muskete_gang.glb', 'clips/waten.glb'];
 // Weitere Clip-Dateien, die nur eine Karte braucht (Elbfurt: leib_clips.glb). Die Karte meldet sie in laden(), vor dem Helden.
 export const clipDateienDazu = (...l) => { for (const p of l) if (!CLIP_DATEIEN.includes(p)) CLIP_DATEIEN.push(p); };
 // Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)
@@ -40,7 +42,9 @@ const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
 const VARIANTE = /^(Idle|Walk|Run|Sprint|Jump_Start_Stand|Jump_Start_Lauf|Jump_Land|Jump_Land_Hart)_(\d+)$/;
 // Tempo je Gang-Clip (m/s), bei dem die Füße nicht rutschen: zuerst extras.tempo aus Blender (Fußkontakt 08.12.), sonst diese Tabelle.
 // Run_2 ist für gut 3 m/s gebaut: bei schnellerem Lauf zu gehetzt, dann nicht im Topf.
-const GANG_TEMPO = { Walk: 1.18, Walk_2: 1.22, Run: 5.95, Run_2: 3.28, Sprint: 8.69 };
+const HK = { a: new T.Quaternion(), b: new T.Quaternion(), q: new T.Quaternion(), q2: new T.Quaternion(), oben: new T.Vector3(0, 1, 0), achse: new T.Vector3(), achse2: new T.Vector3() };   // kopfBlick
+const GANG_TEMPO = { Walk: 1.18, Walk_2: 1.22, Run: 5.95, Run_2: 3.28, Sprint: 8.69, Walk_Schwert: 1.18, Run_Schwert: 5.95, Sprint_Schwert: 7.2,
+  Walk_Muskete: 1.18, Run_Muskete: 5.95, Sprint_Muskete: 7.2, Waten: 1.18 };
 const HOECHST = { Run_2: 4 };
 // Absprung und Landung (Bilder, 30/s): von = kurz vor dem Abheben bzw. am Bodenkontakt (die Physik springt und landet sofort),
 // ende = ab hier nur noch Flughaltung bzw. Stehen
@@ -329,14 +333,20 @@ export class Held {
 
   gangSetzen(g) {
     const alt = this.gang;
-    this.gangNamen = { ...(this.gangNamen || {}), ...g };
+    // rennen gilt nur, wenn mitgegeben (sonst bliebe nach einem Waffenwechsel der Sprint der alten Waffe)
+    this.gangNamen = { ...(this.gangNamen || {}), rennen: undefined, ...g };
     const n = this.gangNamen;
     const paar = (name, kanal = '') => ({ o: this.aktion(name, 'oben', kanal), u: this.aktion(name, 'unten', kanal) });
     this.gang = { stand: paar(this.hat(n.stand) ? n.stand : 'Idle'), gehen: paar(this.hat(n.gehen) ? n.gehen : 'Walk'), laufen: paar(this.hat(n.laufen) ? n.laufen : 'Run') };
-    // Sprint und Rückwärts gibt es nur ohne Waffe; mit Schwert oder Hammer bleibt oben der Lauf mit Waffe
-    this.gang.rennen = this.hat('Sprint') ? paar('Sprint') : { o: null, u: null };
+    // Sprint: eigener mit Waffe (Sprint_Schwert, Sprint_Muskete), sonst der allgemeine; ohne eigenen Sprint bleibt oben der Lauf mit Waffe
+    const rn = n.rennen && this.hat(n.rennen) ? n.rennen : 'Sprint';
+    this.gang.rennen = this.hat(rn) ? paar(rn) : { o: null, u: null };
     this.gang.rueck = this.hat('Walk_Back') ? paar('Walk_Back') : { o: null, u: null };
-    this.sprintOben = (this.gangNamen.laufen || 'Run') === 'Run';
+    this.sprintOben = (n.laufen || 'Run') === 'Run' || rn !== 'Sprint';
+    // Luft-Dash (eigene Flughaltung, Arme nach hinten) und Waten im Fluss, wenn die Clips da sind
+    this.gang.dash = this.hat('Luft_Dash') ? paar('Luft_Dash', 'l2') : { o: null, u: null };
+    this.gang.waten = this.hat('Waten') ? paar('Waten', 'w') : { o: null, u: null };
+    this.gang.watenStand = this.hat('Waten_Stand') ? paar('Waten_Stand', 'w') : { o: null, u: null };
     // Luft: Fallschleife aus Blender (sonst eine Laufhaltung mit gestreckten Beinen)
     this.gang.luft = paar(this.hat('Jump_Loop') ? 'Jump_Loop' : 'Run', 'l');
     this.luftFest = !this.hat('Jump_Loop');
@@ -570,7 +580,8 @@ export class Held {
   // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
   // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
   // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
-  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false }) {
+  // dash: Luft-Dash läuft (steuerung.luftDash); wasser: Wassertiefe an den Füßen in m (Waten ab 0,35 m, voll ab 0,65 m)
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false, dash = false, wasser = 0 }) {
     const g = this.gang;
     this.rutschen(dt, rutscht);
     if (ereignis === 'doppel') this.ruck = 0.22;
@@ -644,7 +655,15 @@ export class Held {
     this.luftZeit += dt;
     const zG = this.schrittZeit(g.gehen, this.phase), zL = this.schrittZeit(g.laufen, this.phase);
     const zS = this.schrittZeit(g.rennen, this.phase), zR = this.schrittZeit(g.rueck, this.phaseR);
+    // Luft-Dash: kurz einblenden (0,08 s), nach dem Dash noch 0,15 s halten; Waten nach Tiefe, Zeit wie das Gehen
+    this.dashNach = dash ? 0.15 : Math.max(0, (this.dashNach || 0) - dt);
+    this.dashW = (this.dashW || 0) + ((g.dash.o && (dash || this.dashNach > 0) && !amBoden ? 1 : 0) - (this.dashW || 0)) * Math.min(1, dt / 0.08);
+    this.watW = (this.watW || 0) + ((g.waten.u ? klemm((wasser - 0.35) / 0.3, 0, 1) : 0) - (this.watW || 0)) * Math.min(1, dt * 6);
+    const zW = this.schrittZeit(g.waten, this.phase);
     for (const h of ['o', 'u']) {
+      if (g.waten[h]) g.waten[h].time = zW;
+      if (g.watenStand[h]) g.watenStand[h].time = this.standZeit % (g.watenStand[h].getClip().duration || 1);
+      if (g.dash[h]) g.dash[h].time = this.luftZeit % (g.dash[h].getClip().duration || 1);
       if (g.gehen[h]) g.gehen[h].time = zG;
       if (g.laufen[h]) g.laufen[h].time = zL;
       if (g.rennen[h]) g.rennen[h].time = zS;
@@ -740,13 +759,18 @@ export class Held {
     for (const [h, rest] of [['o', restO], ['u', restU]]) {
       // Oben mit Nahkampfwaffe: statt Sprint der Lauf mit Waffe; ohne Rückwärts-Clip oben der Gang
       const rennenHier = h === 'u' || this.sprintOben ? gw.rennen : 0;
-      g.stand[h]?.setEffectiveWeight(gw.stand * boden * rest * (1 - dw));
-      if (dreh) { dreh[h]?.setEffectiveWeight(gw.stand * boden * rest * dw); if (h === 'u') this.drehStand.wirk = gw.stand * boden * rest * dw; }
-      g.gehen[h]?.setEffectiveWeight(gw.gehen * boden * rest);
-      g.laufen[h]?.setEffectiveWeight((gw.laufen + gw.rennen - rennenHier) * boden * rest);
-      g.rennen[h]?.setEffectiveWeight(rennenHier * boden * rest);
-      g.rueck[h]?.setEffectiveWeight(gw.rueck * boden * rest);
-      g.luft[h]?.setEffectiveWeight(this.luftAnteil * rest * (1 - sw));
+      // Waten: oben nur, solange keine Haltung oder Bewegung oben liegt (rest), unten statt Stand und Gang
+      const ww = this.watW || 0, nw = 1 - ww, dsh = this.dashW || 0;
+      g.stand[h]?.setEffectiveWeight(gw.stand * boden * rest * (1 - dw) * nw);
+      if (dreh) { dreh[h]?.setEffectiveWeight(gw.stand * boden * rest * dw * nw); if (h === 'u') this.drehStand.wirk = gw.stand * boden * rest * dw * nw; }
+      g.gehen[h]?.setEffectiveWeight(gw.gehen * boden * rest * nw);
+      g.laufen[h]?.setEffectiveWeight((gw.laufen + gw.rennen - rennenHier) * boden * rest * nw);
+      g.rennen[h]?.setEffectiveWeight(rennenHier * boden * rest * nw);
+      g.rueck[h]?.setEffectiveWeight(gw.rueck * boden * rest * nw);
+      g.watenStand[h]?.setEffectiveWeight(gw.stand * boden * rest * ww);
+      g.waten[h]?.setEffectiveWeight((gw.gehen + gw.laufen + gw.rennen + gw.rueck) * boden * rest * ww);
+      g.luft[h]?.setEffectiveWeight(this.luftAnteil * rest * (1 - sw) * (1 - dsh));
+      g.dash[h]?.setEffectiveWeight(this.luftAnteil * rest * (1 - sw) * dsh);
       if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     this.mixer.update(dt);
@@ -754,6 +778,7 @@ export class Held {
     if (amBoden && !klettert && !rutscht && restU > 0.5) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil));
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
     this.zielen(dt);
+    this.kopfBlick(dt);
 
     // Leicht vorlehnen beim Rennen, in der Luft beim Steigen etwas zurück; Ruck klingt schnell ab. Keine Seitenneigung.
     const zielNeig = klettert ? 0.3 : rutscht ? -0.12 : amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
@@ -838,6 +863,7 @@ export class Held {
   zielen(dt) {
     const z = this.zielKorrektur;
     this.zielAnteil += ((z && z.an ? 1 : 0) - this.zielAnteil) * Math.min(1, dt * 12);
+    this.zielHoch = 0;
     if (!z || !this.brust || this.zielAnteil < 0.01) return;
     this.innen.updateMatrixWorld(true);
     const jetzt = z.vorwaerts(new T.Vector3());
@@ -847,10 +873,47 @@ export class Held {
     const q = new T.Quaternion().setFromUnitVectors(jetzt, soll);
     const winkel = 2 * Math.acos(klemm(Math.abs(q.w), 0, 1));
     const anteil = this.zielAnteil * (winkel > 0.87 ? 0.87 / winkel : 1);
+    // wie weit die Brust dabei nach oben kippt (kopfBlick hält den Kopf darüber bei höchstens 20°, Spielvideo 3:42)
+    this.zielHoch = (Math.asin(klemm(soll.y, -1, 1)) - Math.asin(klemm(jetzt.y, -1, 1))) * anteil;
     q.slerp(new T.Quaternion(), 1 - anteil);
     const bw = this.brust.getWorldQuaternion(new T.Quaternion());
     const pw = this.brust.parent.getWorldQuaternion(new T.Quaternion());
     this.brust.quaternion.copy(pw.invert().multiply(q).multiply(bw));
     this.brust.updateMatrixWorld(true);
+  }
+
+  // Kopf schaut zum Ziel und Atmen im Stand (Vorschlag Animation 16.12.), nur beim Spieler-Helden (kopfZiel gesetzt, start.js):
+  // Gier bis 40°, Neigung bis 20°, 60 % Hals und 40 % Kopf, geglättet; liegt das Ziel hinter der Figur, dreht der Kopf nicht um.
+  // Beim Zielen dreht schon die Brust (zielen): dann nur die Grenze, dass der Kopf höchstens 20° nach oben kippt.
+  // Atmen: Brust ±1,5° mit 0,25 Hz, nur im Stand am Boden.
+  kopfBlick(dt) {
+    const b = this.kopfZiel;
+    if (!b || !this.kopf || !this.hals || this.hals === this.kopf || this.hals.scale.x !== 1) { this.kGier = this.kNeig = 0; return; }
+    const ry = this.huelle.rotation.y, hl = Math.hypot(b.x, b.z);
+    let gier = 0, neig = 0;
+    if (hl > 1e-3 && this.zielAnteil < 0.5 && !this.einmal) {
+      let w = Math.atan2(b.x, b.z) - ry; w = Math.atan2(Math.sin(w), Math.cos(w));
+      gier = Math.abs(w) > 1.9 ? 0 : klemm(w, -0.7, 0.7);
+      neig = klemm(Math.atan2(b.y, hl) * 0.6, -0.35, 0.35);
+    }
+    if (this.zielHoch > 0.35) neig = -(this.zielHoch - 0.35);
+    const f = Math.min(1, dt * 5);
+    this.kGier = (this.kGier || 0) + (gier - (this.kGier || 0)) * f;
+    this.kNeig = (this.kNeig || 0) + (neig - (this.kNeig || 0)) * f;
+    this.atemT = ((this.atemT || 0) + dt) % 4;
+    const stand = (this.gewichte?.stand || 0) * (1 - this.luftAnteil) * (this.einmal ? 0 : 1);
+    const atem = Math.sin(this.atemT * Math.PI / 2) * 0.026 * stand;
+    if (Math.abs(this.kGier) < 1e-3 && Math.abs(this.kNeig) < 1e-3 && Math.abs(atem) < 1e-4) return;
+    const th = ry + this.kGier, achse = HK.achse.set(-Math.cos(th), 0, Math.sin(th));   // Vorne × Oben: positive Drehung hebt den Blick
+    const drehen = (k, q) => {
+      const kw = k.getWorldQuaternion(HK.a), pw = k.parent.getWorldQuaternion(HK.b).invert();
+      k.quaternion.copy(pw.multiply(q).multiply(kw)); k.updateMatrixWorld(true);
+    };
+    if (this.brust && atem) { this.brust.updateWorldMatrix(true, false); drehen(this.brust, HK.q.setFromAxisAngle(HK.achse2.set(-Math.cos(ry), 0, Math.sin(ry)), atem)); }
+    for (const [k, t] of [[this.hals, 0.6], [this.kopf, 0.4]]) {
+      k.updateWorldMatrix(true, false);
+      HK.q.setFromAxisAngle(HK.oben, this.kGier * t).multiply(HK.q2.setFromAxisAngle(achse, this.kNeig * t));
+      drehen(k, HK.q);
+    }
   }
 }

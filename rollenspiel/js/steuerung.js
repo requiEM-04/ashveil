@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.108';
-import { STEIG_MAX } from './physik.js?v=n0.108';
+import { W } from './werte.js?v=n0.109';
+import { STEIG_MAX } from './physik.js?v=n0.109';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -54,8 +54,11 @@ export class Steuerung {
     if (SCHALTER.gehen && e.neu('KeyX')) this.gehModus = !this.gehModus;
     let tempo = W.laufen;
     if (SCHALTER.gehen && this.gehModus) tempo = W.gehen;
-    this.rennt = SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight'));
+    // Im Fluss (wasser: Tiefe an den Füßen, start.js): ab 0,35 m Waten, voll ab 0,65 m; dann kein Rennen und höchstens 1,6 m/s
+    const wat = klemm01(((this.wasser || 0) - 0.35) / 0.3);
+    this.rennt = SCHALTER.rennen && (e.taste('ShiftLeft') || e.taste('ShiftRight')) && wat < 0.5;
     if (this.rennt) tempo = W.rennen;
+    if (wat > 0) tempo += (Math.min(tempo, 1.6) - tempo) * wat;
     tempo *= this.mod.tempo;
     // Bei fester Blickrichtung (Zielen) rückwärts langsamer: Rückwärtsgehen hat kurze Schritte
     this.rueck = 0;
@@ -173,6 +176,20 @@ export class Steuerung {
     if (this.dashNach > 0 && !hat && !this.amBoden) a *= 0.08; // nach dem Luft-Dash ohne Eingabe weiterfliegen
     // Unten gegen einen zu steilen Hang: wie gegen eine Wand, nicht ein Stück hinauf und wieder herunter
     const st = !this.rutscht && this.amBoden ? this.kapsel.steil : null;
+    // Tiefes Wasser (kein Schwimmen): wer watet, kommt über 1,2 m Tiefe nicht weiter, wie gegen einen Hang; zum Ufer hin frei
+    if (this.tiefeBei && (this.wasser || 0) > 0.3 && this.amBoden) {
+      const T = this.tiefeBei, x = this.fuss.x, z = this.fuss.z, d = 0.6;
+      const gx = T(x + d, z) - T(x - d, z), gz = T(x, z + d) - T(x, z - d), gl = Math.hypot(gx, gz), zl = Math.hypot(ziel.x, ziel.z);
+      if (gl > 1e-4) {
+        const nx = -gx / gl, nz = -gz / gl;   // zum flacheren Wasser
+        const vorn = zl > 0.01 ? T(x + ziel.x / zl * 0.7, z + ziel.z / zl * 0.7) : 0;
+        if (vorn > 1.2) {
+          const dz = ziel.x * nx + ziel.z * nz; if (dz < 0) { ziel.x -= dz * nx; ziel.z -= dz * nz; }
+          const dv0 = this.v.x * nx + this.v.z * nz; if (dv0 < 0) { this.v.x -= dv0 * nx; this.v.z -= dv0 * nz; }
+        }
+        if (T(x, z) > 1.35) { ziel.x += nx * 1.5; ziel.z += nz * 1.5; }   // schon zu tief: sanft zurück
+      }
+    }
     if (st) {
       const dz = ziel.x * st.x + ziel.z * st.z; if (dz < 0) { ziel.x -= dz * st.x; ziel.z -= dz * st.z; }
       const dv0 = this.v.x * st.x + this.v.z * st.z; if (dv0 < 0) { this.v.x -= dv0 * st.x; this.v.z -= dv0 * st.z; }
@@ -186,7 +203,7 @@ export class Steuerung {
     else this.puffer = Math.max(0, this.puffer - dt);
     this.kojote = this.amBoden ? W.kojote : Math.max(0, this.kojote - dt);
     if (this.amBoden) this.luftSprung = true;
-    if (this.puffer > 0 && this.kojote > 0) {
+    if (this.puffer > 0 && this.kojote > 0 && (this.wasser || 0) < 0.7) {   // ab 0,7 m Wasser kein Sprung
       this.vy = Math.sqrt(2 * W.schwerkraft * W.sprunghoehe);
       if (this.traeger && this.traeger.delta.y > 0 && dt > 0) this.vy += this.traeger.delta.y / dt;   // Aufzug gibt Schwung mit
       this.puffer = 0; this.kojote = 0;
