@@ -9,13 +9,13 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.111';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.111';
+import * as toene from '../kampf/toene_datei.js?v=n0.112';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.112';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden', 'wirken', 'rufen'];   // zielen, laden: Fernkämpfer (Adept); wirken, rufen: Zirkelmagister
+const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden', 'wirken', 'rufen', 'weichen'];   // zielen, laden: Fernkämpfer (Adept); wirken, rufen: Zirkelmagister; weichen: Zurücktreten vor einem Hieb
 const STUMM = { rauch() {}, ring() {}, blitz() {}, funken() {} };
 const VERSATZ = 110;
 // Treffer-Arten, die ein Gast an den Gastgeber weitergibt (gleiche Namen wie in gegner.js und ziele.js)
@@ -84,7 +84,7 @@ export class GegnerNetz {
 
   // Helden für die Gegner des Gastgebers: der eigene und alle Mitspieler, die man schon sieht (neueste Lage, nicht die versetzte)
   helden(ctx) {
-    const H = [{ id: this.ich, fuss: ctx.fuss, tot: !!ctx.heldTot }];
+    const H = [{ id: this.ich, fuss: ctx.fuss, tot: !!ctx.heldTot, blick: ctx.blick, angriff: ctx.angriff }];
     for (const f of this.mitspieler.aktive) if (f.gesehen) H.push({ id: f.id, fuss: f.fussNeu, tot: f.z.tot || f.verborgen });
     return H;
   }
