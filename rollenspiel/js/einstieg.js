@@ -64,10 +64,25 @@ async function menue() {
     bald.classList.add('an'); clearTimeout(baldUhr); baldUhr = setTimeout(() => bald.classList.remove('an'), 1800);
   });
 
-  // Das Niemandsland: die Lore-Karte als eigene Seite (aus dem alten Spiel übernommen), kurz abblenden
+  // Das Niemandsland: die Lore-Karte (karte.html, aus dem alten Spiel) als Ebene über dem Menü statt als eigene Seite.
+  // Ein Seitenwechsel beendet im Browser das Vollbild (Rückmeldung 16.12.). „Zurück“ in der Karte meldet sich per Nachricht.
+  let niemandsland = null;
   $('#hauptmenue .punkt[data-karte]').addEventListener('click', () => {
-    document.body.style.transition = 'opacity .25s'; document.body.style.opacity = '0';
-    setTimeout(() => location.assign('../karte.html'), 260);
+    if (niemandsland) return;
+    const f = niemandsland = document.createElement('iframe');
+    f.id = 'niemandsland'; f.title = 'Das Niemandsland'; f.allow = 'fullscreen';
+    f.src = new URL('../../karte.html?eingebettet', import.meta.url).href;
+    f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) { /* fremd */ } });
+    document.body.appendChild(f);
+    requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('da')));
+    setTimeout(() => M.menueHalten?.(true), 260);
+  });
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.data !== 'niemandsland-zu' || !niemandsland) return;
+    const f = niemandsland; niemandsland = null;
+    M.menueHalten?.(false);
+    f.classList.remove('da');
+    setTimeout(() => { f.remove(); $('#hauptmenue .punkt[data-karte]')?.focus({ preventScroll: true }); }, 260);
   });
   addEventListener('pageshow', e => { if (e.persisted) document.body.style.opacity = ''; });
 

@@ -28,7 +28,13 @@ const RUHIG = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 
 // ------------------------------------------------------------------ Seite: Zurück, Text nie markierbar
-const zumMenue = () => { document.body.classList.add('geht'); setTimeout(() => location.assign(MENUE), 260); };
+// Im Spiel öffnet das Hauptmenü die Karte als Ebene (iframe, ?eingebettet): dann „Zurück“ als Nachricht an das Menü statt
+// Seitenwechsel, sonst endet das Vollbild. Die Ebene blendet selbst aus.
+const EINGEBETTET = window.parent !== window && new URLSearchParams(location.search).has('eingebettet');
+const zumMenue = () => {
+  if (EINGEBETTET) { parent.postMessage('niemandsland-zu', location.origin); return; }
+  document.body.classList.add('geht'); setTimeout(() => location.assign(MENUE), 260);
+};
 $('zurueck').addEventListener('click', ev => { ev.stopPropagation(); zumMenue(); });
 document.addEventListener('selectstart', ev => ev.preventDefault());
 document.addEventListener('dragstart', ev => ev.preventDefault());

@@ -684,7 +684,7 @@ async function start() {
     const roh = t - alt;
     const dt = Math.min(0.1, Math.max(1 / 240, roh)); alt = t;
     if (S.aus) return;
-    if (!document.hidden) {
+    if (!document.hidden && !S.halt) {
       bild(t, dt);   // Vorschau bewusst stumm (Rückmeldung 07.12.: beim Anklicken gar nichts)
       kantenLesen(t);
       // Dynamische Auflösung: unter ~42 B/s Auflösung schrittweise senken (bis 55 %)
@@ -780,5 +780,7 @@ export function menueBeenden() {
   if (themaMeta) themaMeta.content = '#161817';
   try { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* schon weg */ }
 }
+// Menübild anhalten, solange eine Ebene darüber liegt (das Niemandsland): spart die Grafikkarte, das Menü bleibt stehen
+export function menueHalten(an) { S.halt = !!an; }
 export function ruhigSetzen(an) { S.ruhig = !!an; }
 export function ruhigIst() { return S.ruhig; }
