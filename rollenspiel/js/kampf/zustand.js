@@ -16,7 +16,9 @@ export class Zustand {
     this.schutz = 0;         // s Schutz nach der Wiederkehr (kein Schaden)
     this.ereignisse = [];    // 'treffer' | 'tod' | 'stufe' (je Bild abgeholt)
   }
-  noetig() { return Math.round(120 * Math.pow(1.3, this.stufe - 1)); }
+  // Erfahrung bis zur nächsten Stufe (16.12.: Stufe 7 nach 6 min war zu schnell). Vorher 120 · 1,3^(s−1), bis Stufe 7 zusammen 1532.
+  // Jetzt 260 + 130 · (s−1)^1,35: 260, 390, 593, 803, 1031, 1268 …, bis Stufe 4 zusammen 1243, bis 7 rund 4350.
+  noetig() { return Math.round(260 + 130 * Math.pow(this.stufe - 1, 1.35)); }
   // gibt den genommenen Schaden zurück (0 im Schutz)
   schaden(n) {
     if (this.tot || n <= 0) return 0;

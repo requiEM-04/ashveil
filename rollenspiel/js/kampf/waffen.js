@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.108';
-import * as klang from '../../../js/klang.js?v=n0.108';
-import { Zeitvertrag } from './zeit.js?v=n0.108';
-import * as toene from './toene_datei.js?v=n0.108';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.108';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.108';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.108';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.108';
+import { R, festerQuader } from '../physik.js?v=n0.109';
+import * as klang from '../../../js/klang.js?v=n0.109';
+import { Zeitvertrag } from './zeit.js?v=n0.109';
+import * as toene from './toene_datei.js?v=n0.109';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.109';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.109';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.109';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.109';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -28,7 +28,7 @@ export const WAFFEN = [
   // ohne weiteren Klick führt das passende _Ende zurück in die Garde. lauf: Anteil der Haltung beim Laufen
   // (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen; linke Hand am Stiel ist eingebacken)
   { name: 'schwert', titel: 'Schwert', modell: 'schwert', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.28, 0.88],
-    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
+    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert', rennen: 'Sprint_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
     hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: aufladen, loslassen: Rundschlag' },
   { name: 'hammer', titel: 'Axt', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
@@ -41,7 +41,8 @@ export const WAFFEN = [
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
   // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
   { name: 'muskete', titel: 'Muskete', modell: 'muskete', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 55, kopf: 1.75, rueck: 0.06, flug: 170,   // Balance 11.12.: Körper 55, Kopf 96 (vorher 49/90)
-    gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Gewehr_Bereit', schleife: true },
+    // Laufen mit der Muskete (16.12.): eigene Gang-Clips halten sie in beiden Händen, die Bereit-Haltung gilt nur im Stand
+    gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' }, haltung: { name: 'Gewehr_Bereit', schleife: true, lauf: 0 },
     ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.0,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er lange nach · Kopf fast doppelter Schaden' },
@@ -987,6 +988,9 @@ export class Waffen {
     // Rückmeldung 11.12.: vorher drehte die Kugel nur waagerecht und behielt ihren Wurfbogen, flog dadurch komisch (v. a. Blut)
     this.lenkt = !!rechts;
     if (this.lenkt) this.lenkNeu();
+    // Bereit-Haltung der Bändigen-Gesten (erhobene Hand) nur im Kampf: Gegner im Kampf (imKampf, start.js) oder 4 s nach dem
+    // letzten Zauber; sonst steht der Magier normal (Spielvideo 16.12.: „erhobene Hand“ im Lager)
+    this.zauberUhr = links || rechts || gedrueckt || z || this.druck != null || this.angriff ? 4 : Math.max(0, (this.zauberUhr || 0) - dt);
     // Fähigkeiten (nur ohne laufenden Zauber); welche Form, sagt das Element
     if (!z && e && this.fk.magier) {
       if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : G ? 'seuche' : W ? 'sog' : Er ? 'spitzen' : 'kette'); this.zuFrueh('q'); }
@@ -1085,7 +1089,7 @@ export class Waffen {
       this.steuerung.mod.tempo = 0.8;
       this.kam.ziel = 1;
       h.halte(w.ziel, { schleife: true, voll: true, ein: 0.1 });
-    } else h.halte(w.haltung.name, w.haltung);
+    } else h.halte(!w.guertel || this.zauberUhr > 0 || this.imKampf?.() ? w.haltung.name : null, w.haltung);
     if (this.druck == null || this.abklingen > 0) return;
     // Heiler und Hexer: eigene linke Maus (klassen.js LINKS), der Magier behält Feuerkugel und Feuerball
     if (this.fk.linksArt?.()) {
