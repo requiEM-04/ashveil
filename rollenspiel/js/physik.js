@@ -43,6 +43,10 @@ export function festesNetz(welt, geo, glatt = false) {
 // aber Kamera- und Fußstrahlen gehen durch sie hindurch (sonst springt die Kamera, wenn einer dazwischen läuft)
 export const GRUPPE_GEGNER = (0x0002 << 16) | 0xffff;
 export const OHNE_GEGNER = (0xffff << 16) | (0xffff & ~0x0002);
+// Leute im Lager (schmale Säulen, damit niemand durch die Menge läuft): eigene Gruppe, damit Boden-Suche und Kamera sie übergehen
+export const GRUPPE_FIGUR = (0x0004 << 16) | 0xffff;
+// nur feste Welt: ohne Gegner und ohne Leute (Boden für Risse, Brandflecken, Splitter; Kamera)
+export const NUR_WELT = (0xffff << 16) | (0xffff & ~0x0006);
 
 // Die Kapsel des Helden. Füße auf der Höhe von p.y; die Physik bewegt nur, gerechnet wird in steuerung.js.
 export const STEIG_MAX = 46 * Math.PI / 180;   // steilster begehbarer Hang
@@ -238,6 +242,20 @@ export class Plattform {
     this.p = n;
     this.koerper.setNextKinematicTranslation(n);
   }
+}
+
+// Kugel (Halbmesser rad) von a in Richtung r (normiert) bis zur Länge max: wie weit kommt ihre Mitte? Für die Kamera: ein dünner
+// Strahl schlüpft durch Fugen und lässt die Nahebene in die Wand ragen. zweite: weitere Welt nur für Abfragen (kamerawand.js).
+// Steckt die Kugel am Anfang schon in etwas und bewegt sich davon weg, zählt das nicht (sonst klebte die Kamera fest).
+const KUGELN = new Map(), DREH0 = { x: 0, y: 0, z: 0, w: 1 };
+export function freieKugel(welt, a, r, max, rad, ohne, zweite = null) {
+  let k = KUGELN.get(rad); if (!k) KUGELN.set(rad, k = new R.Ball(rad));
+  const p = { x: a.x, y: a.y, z: a.z }, v = { x: r.x, y: r.y, z: r.z };
+  let t = max;
+  const h = welt.castShape(p, DREH0, v, k, 0, max, false, undefined, NUR_WELT, ohne);
+  if (h) t = Math.min(t, h.time_of_impact ?? h.timeOfImpact);
+  if (zweite) { const h2 = zweite.castShape(p, DREH0, v, k, 0, max, false); if (h2) t = Math.min(t, h2.time_of_impact ?? h2.timeOfImpact); }
+  return t;
 }
 
 // Strahl von a in Richtung r (normiert) bis zur Länge max; gibt die freie Länge zurück. Die Kapsel des Helden zählt nicht.

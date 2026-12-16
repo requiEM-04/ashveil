@@ -122,7 +122,7 @@ export class Kampfanzeige {
       schild: q.querySelector('.schild .wert'), xp: q.querySelector('.xp .wert'), stufe: q.querySelector('.stufe b') };
     setzStil(e.wert, 'transform', `scaleX(${anteil.toFixed(4)})`);
     setzStil(e.nach, 'transform', `scaleX(${this.nach.toFixed(4)})`);
-    setzText(e.text, Math.ceil(z.leben) + ' / ' + z.max + (z.schildMax ? ' · ' + Math.ceil(z.schild) : ''));
+    setzText(e.text, Math.ceil(z.leben) + ' / ' + z.max + (z.schildMax ? ' · Schild ' + Math.ceil(z.schild) : ''));   // Video 16.12.: „· 50“ ohne Wort
     if (z.schildMax) setzStil(e.schild, 'transform', `scaleX(${Math.max(0, z.schild / z.schildMax).toFixed(4)})`);
     setzStil(e.xp, 'transform', `scaleX(${Math.min(1, z.xp / z.noetig()).toFixed(4)})`);
     schalt(q, 'knapp', anteil < 0.3 && !z.tot);
@@ -156,8 +156,11 @@ export class Kampfanzeige {
       this.platz = !!stand.platz;
       this.hinweis.textContent = this.platz ? 'Schlund setzen: linke Maus oder F · rechte Maus: abbrechen' : stand.waffen[stand.wahl]?.hinweis || '';
       this.hinweis.classList.toggle('setzen', this.platz);
-      this.hinweis.classList.remove('neu'); void this.hinweis.offsetWidth; this.hinweis.classList.add('neu');
-      this.hinweisAb = performance.now();
+      // je Waffe nur einmal je Sitzung (Video 16.12.: stand nach jedem Inselwechsel wieder 8 s über der Leiste)
+      let gesehen = false;
+      if (!this.platz) try { const k = 'ashveil.hinweis.' + (stand.waffen[stand.wahl]?.name || ''); gesehen = sessionStorage.getItem(k) === '1'; sessionStorage.setItem(k, '1'); } catch (e) { /* ohne Speicher */ }
+      if (!gesehen) { this.hinweis.classList.remove('neu'); void this.hinweis.offsetWidth; this.hinweis.classList.add('neu'); }
+      this.hinweisAb = gesehen ? -1e9 : performance.now();
       this.kreise.f.classList.toggle('setzt', this.platz);
     }
     // Der Waffenhinweis ist eine Lernhilfe: nach 8 s blendet er aus (beim Schlund setzen bleibt er)

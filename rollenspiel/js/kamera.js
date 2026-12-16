@@ -1,15 +1,18 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.110';
-import { freieStrecke } from './physik.js?v=n0.110';
-import { RUHE } from './ruhe.js?v=n0.110';
+import { W } from './werte.js?v=n0.111';
+import { freieKugel } from './physik.js?v=n0.111';
+import { RUHE } from './ruhe.js?v=n0.111';
+
+const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0);
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
     this.k = kamera;
     this.welt = welt;
     this.ohne = ohne;            // Collider des Helden (zählt nicht als Hindernis)
+    this.zweite = null;          // Kamera-Wände (kamerawand.js): Sichtform der Bausatz-Teile, stößt nur die Kamera
     this.gier = 0;               // Drehung um die Hochachse
     this.nick = -0.18;           // leicht von oben
     this.zoom = 1;
@@ -28,7 +31,12 @@ export class Verfolger {
     // ruhige Ego-Sicht: Augenpunkt relativ zur Figur (wurzel = Fußpunkt der Hülle, dreh = ihre Gier), stark geglättet
     this.augeWurzel = null; this.augeDreh = 0; this._aug = new T.Vector3(); this._augZiel = new T.Vector3(); this._Y = new T.Vector3(0, 1, 0);
     this._q = new T.Quaternion(); this._m = new T.Matrix4(); this._a = new T.Vector3(); this._b = new T.Vector3();
+    this._piv = new T.Vector3(); this._rk = new T.Vector3(); this._h = new T.Vector3(); this._g = new T.Vector3(); this._w = new T.Vector3();
+    this.richt = new T.Vector3();
   }
+
+  // Wie weit kommt die Kamera (Kugel 0,2 m) von a in Richtung r? Collider der Welt und Kamera-Wände
+  frei(a, r, max) { return freieKugel(this.welt, a, r, max, KUGEL, this.ohne, this.zweite); }
 
   // punkte wie oben; rahmen() liefert { p: Fußpunkt, blick: Blickwinkel des Helden }
   kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte, rahmen }; this.kinoAus = null; }
@@ -48,8 +56,8 @@ export class Verfolger {
     const brust = this._b.set(p.x, p.y + 1.3, p.z), r = this._d.subVectors(this.k.position, brust), l = r.length();
     if (l > 1e-3) {
       r.divideScalar(l);
-      const frei = freieStrecke(this.welt, brust, r, l + 0.3, this.ohne) - 0.25;
-      if (frei < l) this.k.position.copy(brust).addScaledVector(r, Math.max(0.35, frei));
+      const frei = this.frei(brust, r, l);
+      if (frei < l) this.k.position.copy(brust).addScaledVector(r, Math.max(0.2, frei));
     }
     this.k.lookAt(welt(this._a, z0, z1));
     return true;
@@ -106,18 +114,37 @@ export class Verfolger {
     const cn = Math.cos(this.nick);
     const d = this._d.set(-Math.sin(this.gier) * cn, Math.sin(this.nick), -Math.cos(this.gier) * cn);
     const rechts = this._r.set(Math.cos(this.gier), 0, -Math.sin(this.gier));
+    // Drehpunkt sicher (Spielvideo 16.12.: unter Brücken, in Torbögen und beim Klettern lag er in der Mauer, die Kamera blieb drin):
+    // von der Brust des Helden (in seiner Hülle, also frei) zum Drehpunkt; stößt der Weg an, rückt der Drehpunkt bis davor
+    const brust = this._b.set(fuss.x, fuss.y + 0.95, fuss.z);
+    const piv = this._piv.copy(this.dreh), zuP = this._a.subVectors(this.dreh, brust), lp = zuP.length();
+    if (lp > 1e-3) { zuP.divideScalar(lp); const f = this.frei(brust, zuP, lp); if (f < lp) piv.copy(brust).addScaledVector(zuP, Math.max(0, f)); }
     // Schulterpunkt: vom Drehpunkt zur Seite (auch gegen Wände geprüft)
-    const schulter = W.kamSchulter * Math.min(1, this.zoom) * (1 + 0.55 * this.zielIst);
-    const frei1 = freieStrecke(this.welt, this.dreh, rechts, schulter + 0.2, this.ohne);
-    const s = this._p.copy(this.dreh).addScaledVector(rechts, Math.max(0, Math.min(schulter, frei1 - 0.2)));
-    // Abstand nach hinten, gegen Wände
+    // Wand im Rücken (Kamera nah am Kopf): weiter zur Seite, damit der Kopf nicht das halbe Bild füllt (nach dem Abstand des letzten Bildes)
+    const plus = this.abstand < 1.4 ? (1.4 - this.abstand) / 1.4 * 0.38 : 0;
+    this.schulterPlus = (this.schulterPlus || 0) + (plus - (this.schulterPlus || 0)) * Math.min(1, dt * (plus > (this.schulterPlus || 0) ? 8 : 2));
+    const schulter = W.kamSchulter * Math.min(1, this.zoom) * (1 + 0.55 * this.zielIst) + this.schulterPlus;
+    const s = this._p.copy(piv).addScaledVector(rechts, Math.max(0, Math.min(schulter, this.frei(piv, rechts, schulter))));
+    // Abstand nach hinten, gegen Wände (Kugel statt Strahl: schlüpft nicht durch Fugen, Nahebene ragt nicht in die Wand)
     const soll = W.kamAbstand * this.zoom * (1 - 0.45 * this.zielIst);
-    const rueck = d.clone().negate();
-    const frei = freieStrecke(this.welt, s, rueck, soll + 0.3, this.ohne) - 0.25;
-    const erlaubt = Math.max(0.35, Math.min(soll, frei));
+    const rueck = this._rk.copy(d).negate();
+    let richt = rueck, erlaubt = this.frei(s, rueck, soll);
+    // Blick nach oben: der Boden hinter dem Helden schiebt die Kamera nicht an den Kopf heran (Video 3:40, Kopf füllte das halbe Bild),
+    // sie gleitet über ihn: waagrecht voller Abstand, so tief es der Boden zulässt; nur wenn der Weg dorthin frei ist und es weiter weg ist
+    if (erlaubt < soll - 0.05 && rueck.y < -0.1) {
+      const hl = Math.hypot(rueck.x, rueck.z), h = this._h.set(rueck.x / hl, 0, rueck.z / hl);
+      const g = this._g.copy(s).addScaledVector(h, this.frei(s, h, soll * hl));
+      g.y -= this.frei(g, UNTEN, -rueck.y * soll);
+      const w = this._w.subVectors(g, s), wl = w.length();
+      if (wl > erlaubt + 0.05) { w.divideScalar(wl); if (this.frei(s, w, wl) >= wl - 0.03) { richt = w; erlaubt = wl; } }
+    }
+    erlaubt = Math.max(0.15, Math.min(soll, erlaubt));
+    this.richt.copy(richt);   // ohne Glätten: beim Drehen bleibt der Held mittig; der Gleitweg setzt dort an, wo der gerade endet
     if (sofort || erlaubt < this.abstand) this.abstand = erlaubt;
     else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
-    this.k.position.copy(s).addScaledVector(rueck, this.abstand);
+    this.k.position.copy(s).addScaledVector(this.richt, this.abstand);   // abstand ≤ erlaubt: der Weg bis dort ist frei
+    // so nah am Kopf, dass er das Bild füllen würde: start.js blendet ihn aus (wie in der Ego-Sicht)
+    this.kopfNah = Math.hypot(this.k.position.x - fuss.x, this.k.position.y - fuss.y - 1.6, this.k.position.z - fuss.z) < 0.6;
     this.k.position.y += (this.delle || 0) * ruhe;
     // Mitneigen (Reel 192): beim schnellen Kurvenlauf und im Flug neigt sich das Bild leicht in die Kurve, höchstens 2,5°;
     // folgt dem Wackel-Regler, nicht beim Zielen

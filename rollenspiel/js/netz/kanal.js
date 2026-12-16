@@ -2,7 +2,7 @@
 //  - Supabase Realtime (live): öffentliche Kanäle mit dem publishable Key aus js/config.js, Broadcast + Presence.
 //  - Lokal (Tests): BroadcastChannel zwischen Tabs desselben Browsers, Presence wird mit Lebenszeichen nachgebaut.
 // Mit ?netz=lokal immer lokal. Ohne Supabase (Datei fehlt, offline) fällt alles auf lokal zurück.
-import { supabaseLaden } from '../konto/supabase_laden.js?v=n0.110';
+import { supabaseLaden } from '../konto/supabase_laden.js?v=n0.111';
 const P = new URLSearchParams(location.search);
 
 let supaVersprechen = null;
