@@ -11,15 +11,16 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R } from './physik.js?v=n0.110';
-import { Wald } from './wald.js?v=n0.110';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.110';
-import { Irrlicht } from './irrlicht.js?v=n0.110';
-import { clipDateienDazu, Held } from './held.js?v=n0.110';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.110';
-import { rauschTextur } from './rauschen.js?v=n0.110';
-import { Bildfiguren } from './bildfiguren.js?v=n0.110';
-import { SICHT } from './sicht.js?v=n0.110';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.111';
+import { durchsicht } from './durchsicht.js?v=n0.111';
+import { Wald } from './wald.js?v=n0.111';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.111';
+import { Irrlicht } from './irrlicht.js?v=n0.111';
+import { clipDateienDazu, Held } from './held.js?v=n0.111';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.111';
+import { rauschTextur } from './rauschen.js?v=n0.111';
+import { Bildfiguren } from './bildfiguren.js?v=n0.111';
+import { SICHT } from './sicht.js?v=n0.111';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -232,6 +233,7 @@ function instanzen(netze, anzahl, gruppe, schatten) {
     const im = new T.InstancedMesh(n.geo, n.mat, anzahl);
     im.castShadow = schatten; im.receiveShadow = true;
     im.userData.m = n.m; im.frustumCulled = false; im.count = 0;
+    for (const m of [].concat(n.mat)) durchsicht(m);   // vor Kamera und Held: um den Helden aufrastern (durchsicht.js)
     gruppe.add(im);
     return im;
   });
@@ -260,6 +262,11 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   }
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
+}
+// Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser
+export function kameraTeile() {
+  return LAGER.filter(L => L.liste.length && D.formen[L.liste[0].art]?.length && L.r >= 1)
+    .map(L => ({ liste: L.liste, r: L.r, netze: (L.stufen[1] || L.stufen[0]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
@@ -1153,7 +1160,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       karten.push({ art: pl.art, p: pl.p, blick: pl.blick });
       menge.push(m);
       // niemand läuft durch die Menge: schmale Säule je Figur
-      festeSaeule(welt, { x: pl.p[0], y: pl.p[1] + 0.9, z: pl.p[2] }, 0.9, 0.3);
+      festeSaeule(welt, { x: pl.p[0], y: pl.p[1] + 0.9, z: pl.p[2] }, 0.9, 0.3).setCollisionGroups(GRUPPE_FIGUR);
     }
     bilder.setzen(karten, gruppe);
   };
@@ -1170,6 +1177,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         } catch (e) { console.warn('Figur ' + name + ': eigener Körper fehlt, Klon des Helden', e); eigene = null; }
       }
       figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene));
+      // stehende Leute (Wachen, Margarete): schmale Säule, sonst lief der Held in sie hinein (Video 16.12.); Boden-Suche und Kamera übergehen sie
+      festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28).setCollisionGroups(GRUPPE_FIGUR);
     }
     if (M.verwundeter) {
       const V0 = M.verwundeter, f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe);

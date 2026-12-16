@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.110';
-import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.110';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.110';
-import { UMGEBUNG } from './feuer.js?v=n0.110';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.111';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.111';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.111';
+import { UMGEBUNG } from './feuer.js?v=n0.111';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -428,8 +428,8 @@ export const ERDBILD = {
       for (let k = 0; k < dauerR / 0.07; k++) this._weltBei(0.1 + k * 0.07, () => {
         const g = gruben.length && zuf() < 0.55 ? gruben[Math.floor(zuf() * gruben.length)] : null;
         const zx = g ? g.x + zw(-0.6, 0.6) : M.x + zw(-1, 1) * r * 0.8, zz = g ? g.z + zw(-0.6, 0.6) : M.z + zw(-1, 1) * r * 0.8;
-        const ziel = v3(zx, this._bodenY(zx, zz, M.y + 3), zz), gr = zw(0.18, 0.42), a = ziel.clone().add(v3(zw(-1.5, 1.5), zw(9, 13), zw(-1.5, 1.5)));
-        A.brocken.setzen({ p: a, groesse: gr, v: ziel.clone().sub(a).setY(0).multiplyScalar(0.8).setY(-6), leben: zw(3, 4.5), sinken: 0.7, prall: 0.28, reib: 2.2, boden: ziel.y,
+        const ziel = v3(zx, this._bodenY(zx, zz, M.y + 3), zz), gr = zw(0.18, 0.42), a = ziel.clone().add(v3(zw(-1.5, 1.5), zw(6, 8.5), zw(-1.5, 1.5)));   // Video 16.12.: aus 9–13 m hingen sie lange als Punkte am Himmel
+        A.brocken.setzen({ p: a, groesse: gr, v: ziel.clone().sub(a).setY(0).multiplyScalar(0.8).setY(-10), leben: zw(3, 4.5), sinken: 0.7, prall: 0.28, reib: 2.2, boden: ziel.y,
           auf: (b, tempo) => { if (b.gelandet) { if (tempo > 3) this._splitterRegen(b.p, 2, { v0: 1, v1: 2.5, boden: ziel.y }); return; } b.gelandet = true; this._aufschlag(b.p, 0.7 + gr, { leise: zuf() < 0.4 }); } });
       });
       // am Ende stößt die Erde alle heraus: Spitze unter jedem Ziel

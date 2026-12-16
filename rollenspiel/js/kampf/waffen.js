@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader } from '../physik.js?v=n0.110';
-import * as klang from '../../../js/klang.js?v=n0.110';
-import { Zeitvertrag } from './zeit.js?v=n0.110';
-import * as toene from './toene_datei.js?v=n0.110';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.110';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.110';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.110';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.110';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.111';
+import * as klang from '../../../js/klang.js?v=n0.111';
+import { Zeitvertrag } from './zeit.js?v=n0.111';
+import * as toene from './toene_datei.js?v=n0.111';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.111';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.111';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.111';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.111';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -311,11 +311,12 @@ export class Waffen {
     return { x: (b.x * 0.5 + 0.5) * breite, y: (0.5 - b.y * 0.5) * hoehe };
   }
   // Rapier-Strahl, ohne den Helden. Gibt { t, info } (info: Puppe und Teil) oder null. nurWelt: Puppen zählen nicht.
-  strahl(a, r, max, nurWelt = false) {
+  // gruppen: Filter der Abfrage (boden(): NUR_WELT, sonst lagen Risse und Brandflecken auf Köpfen von Gegnern und Leuten)
+  strahl(a, r, max, nurWelt = false, gruppen = undefined) {
     const ray = new R.Ray({ x: a.x, y: a.y, z: a.z }, { x: r.x, y: r.y, z: r.z });
     const w = this.wallH.size ? this.wallH : null;
     const pred = nurWelt ? (c => !this.puppen.handles.has(c.handle) && !(w && w.has(c.handle))) : w ? (c => !w.has(c.handle)) : undefined;
-    const h = this.welt.castRayAndGetNormal(ray, max, true, undefined, undefined, this.kapsel.collider, undefined, pred);
+    const h = this.welt.castRayAndGetNormal(ray, max, true, undefined, gruppen, this.kapsel.collider, undefined, pred);
     if (!h) return null;
     return { t: h.timeOfImpact, normal: h.normal, info: this.puppen.handles.get(h.collider.handle, a.clone().addScaledVector(r, h.timeOfImpact)) || null };
   }
@@ -1262,7 +1263,7 @@ export class Waffen {
 
   // Bodenpunkt unter p (nur Welt), sonst null
   boden(p, tief = 4) {
-    const h = this.strahl(p.clone().setY(p.y + 0.3), V(0, -1, 0), tief + 0.3, true);
+    const h = this.strahl(p.clone().setY(p.y + 0.3), V(0, -1, 0), tief + 0.3, true, NUR_WELT);
     return h ? p.clone().setY(p.y + 0.3 - h.t) : null;
   }
 

@@ -3,7 +3,8 @@
 // ein InstancedMesh gebaut (ein Zeichenaufruf je Netz, egal wie viele Bäume). Detailstufe je Baum nach Abstand zur Kamera,
 // alle 0,25 s neu verteilt. Die Kollision setzt die Karte (lichtung.js), damit sie auch ohne geladenen Bausatz stimmt.
 import * as T from 'drei';
-import { SICHT } from './sicht.js?v=n0.110';
+import { SICHT } from './sicht.js?v=n0.111';
+import { durchsicht } from './durchsicht.js?v=n0.111';
 
 const WALD = new URL('../../modelle/wald/', import.meta.url).href;
 const SORTEN = ['eiche', 'buche', 'tanne', 'tot'];
@@ -58,7 +59,7 @@ export class Wald {
       const stufen = [0, 1].map(k => {
         const knoten = baeume[i].scene.getObjectByName(`${sorte}_LOD${k}`);
         // Schatten wirft nur die volle Stufe (der Schattenbereich reicht ohnehin nur gut 30 m um den Helden)
-        return knoten ? netze(knoten).map(n => { const m = instanzen(n.geo, material(n.mat), liste.length, { schatten: k === 0 }); this.gruppe.add(m); return m; }) : [];
+        return knoten ? netze(knoten).map(n => { const m = instanzen(n.geo, material(n.mat), liste.length, { schatten: k === 0 }); durchsicht(m.material); this.gruppe.add(m); return m; }) : [];
       });
       // Halbmesser der Krone (aus der vollen Stufe) für die Sichtprüfung
       let r = 6, hy = 6;
