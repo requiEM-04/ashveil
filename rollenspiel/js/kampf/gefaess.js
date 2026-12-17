@@ -13,9 +13,9 @@
 // Modelle: modelle/gegner/gefaess.glb + gefaess_stab.glb (figuren-bosse/werkzeug/gf_bau.py, Skelett und Clips wie der Held).
 // Rechnen: allein oder Gastgeber; Gäste folgen dem Stand (Apsis.stand().g) und zeichnen die Angriffe selbst.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.115';
-import { Held } from '../held.js?v=n0.115';
-import * as toene from './toene_datei.js?v=n0.115';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.116';
+import { Held } from '../held.js?v=n0.116';
+import * as toene from './toene_datei.js?v=n0.116';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);

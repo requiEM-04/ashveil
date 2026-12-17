@@ -1,54 +1,54 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
-import { DURCHGANG } from './durchgang.js?v=n0.115';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
-import { SICHT } from './sicht.js?v=n0.115';
+import { DURCHGANG } from './durchgang.js?v=n0.116';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
+import { SICHT } from './sicht.js?v=n0.116';
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.115';
-import { physikStart, Kapsel } from './physik.js?v=n0.115';
-import * as testKarte from './testgelaende.js?v=n0.115';
-import * as lichtung from './lichtung.js?v=n0.115';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.116';
+import { physikStart, Kapsel } from './physik.js?v=n0.116';
+import * as testKarte from './testgelaende.js?v=n0.116';
+import * as lichtung from './lichtung.js?v=n0.116';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
-import { Eingabe } from './eingabe.js?v=n0.115';
-import { Verfolger } from './kamera.js?v=n0.115';
-import { Held } from './held.js?v=n0.115';
-import { Steuerung } from './steuerung.js?v=n0.115';
-import { Pruefstand } from './pruefstand.js?v=n0.115';
-import { Regler } from './regler.js?v=n0.115';
-import { W } from './werte.js?v=n0.115';
-import { Staub } from './staub.js?v=n0.115';
-import { Druckwelle } from './druckwelle.js?v=n0.115';
-import { Windschweif } from './windschweif.js?v=n0.115';
-import * as toene from './kampf/toene_datei.js?v=n0.115';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.115';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.115';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.115';
-import { Parkour } from './parkour.js?v=n0.115';
-import { Effekte } from './kampf/effekte.js?v=n0.115';
-import { Aufstieg } from './kampf/aufstieg.js?v=n0.115';
-import { Puppen } from './kampf/puppen.js?v=n0.115';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.115';
-import { Zahlen } from './kampf/zahlen.js?v=n0.115';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.115';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.115';
-import { Gegner } from './kampf/gegner.js?v=n0.115';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.115';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.115';
-import { Nachbild } from './kampf/nachbild.js?v=n0.115';
-import { randPuls } from './kampf/teilchen.js?v=n0.115';
-import { Tageszeit } from './tageszeit.js?v=n0.115';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.115';
-import { Ziele } from './kampf/ziele.js?v=n0.115';
-import { Zustand } from './kampf/zustand.js?v=n0.115';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.115';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.115';
-import { Messlauf } from './messlauf.js?v=n0.115';
-import { Krypta } from './krypta.js?v=n0.115';
-import { Arena } from './arena.js?v=n0.115';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.115';
-import { Windstreifen } from './windstreifen.js?v=n0.115';
-import { Bewegungston } from './bewegungston.js?v=n0.115';
-import { KameraWaende } from './kamerawand.js?v=n0.115';
-import { durchsichtBild } from './durchsicht.js?v=n0.115';
+import { Eingabe } from './eingabe.js?v=n0.116';
+import { Verfolger } from './kamera.js?v=n0.116';
+import { Held } from './held.js?v=n0.116';
+import { Steuerung } from './steuerung.js?v=n0.116';
+import { Pruefstand } from './pruefstand.js?v=n0.116';
+import { Regler } from './regler.js?v=n0.116';
+import { W } from './werte.js?v=n0.116';
+import { Staub } from './staub.js?v=n0.116';
+import { Druckwelle } from './druckwelle.js?v=n0.116';
+import { Windschweif } from './windschweif.js?v=n0.116';
+import * as toene from './kampf/toene_datei.js?v=n0.116';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.116';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.116';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.116';
+import { Parkour } from './parkour.js?v=n0.116';
+import { Effekte } from './kampf/effekte.js?v=n0.116';
+import { Aufstieg } from './kampf/aufstieg.js?v=n0.116';
+import { Puppen } from './kampf/puppen.js?v=n0.116';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.116';
+import { Zahlen } from './kampf/zahlen.js?v=n0.116';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.116';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.116';
+import { Gegner } from './kampf/gegner.js?v=n0.116';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.116';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.116';
+import { Nachbild } from './kampf/nachbild.js?v=n0.116';
+import { randPuls } from './kampf/teilchen.js?v=n0.116';
+import { Tageszeit } from './tageszeit.js?v=n0.116';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.116';
+import { Ziele } from './kampf/ziele.js?v=n0.116';
+import { Zustand } from './kampf/zustand.js?v=n0.116';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.116';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.116';
+import { Messlauf } from './messlauf.js?v=n0.116';
+import { Krypta } from './krypta.js?v=n0.116';
+import { Arena } from './arena.js?v=n0.116';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.116';
+import { Windstreifen } from './windstreifen.js?v=n0.116';
+import { Bewegungston } from './bewegungston.js?v=n0.116';
+import { KameraWaende } from './kamerawand.js?v=n0.116';
+import { durchsichtBild } from './durchsicht.js?v=n0.116';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -67,7 +67,7 @@ const fortschritt = (anteil, text) => {
 // Läuft das Spiel schon, ist ein einzelner Skriptfehler (z. B. in einem Effekt) kein Grund zum Neuladen: melden, weiterspielen.
 // Nur eine Grafikstörung (grafik.beiStoerung) lädt dann noch neu.
 // Kommen sehr viele Fehler hintereinander (dann hängt etwas in jedem Bild), doch die Fehlertafel.
-let spielLaeuft = false, fehlerZeiten = [], WECHSEL = null;
+let spielLaeuft = false, fehlerZeiten = [], WECHSEL = null, IM_MENUE = false;
 const fehlerKurz = e => {
   const text = String((e && e.message) || e).slice(0, 160);
   const wo = String((e && e.stack) || '').split('\n').map(z => z.trim()).find(z => /rollenspiel\/js|vendor/.test(z)) || '';
@@ -78,6 +78,8 @@ function fehler(e, { grafikStoerung = false } = {}) {
   // Inselwechsel im Tab: ein Fehler aus einem Rest des alten Durchgangs lädt nicht die Seite neu (Vollbild bliebe nicht);
   // scheitert der Aufbau selbst, fängt inselWechseln das ab (Neuversuch im Tab)
   if (WECHSEL && !grafikStoerung) { WECHSEL.fehler.push(fehlerKurz(e)); return; }
+  // Hauptmenü im Tab (das Spiel ist abgebaut): Fehler aus dem Menü oder aus Resten des Spiels laden nichts neu
+  if (IM_MENUE && !grafikStoerung) return;
   if (spielLaeuft && !grafikStoerung) {
     const t = performance.now(); fehlerZeiten = fehlerZeiten.filter(x => t - x < 3000); fehlerZeiten.push(t);
     if (fehlerZeiten.length < 40) return;
@@ -116,6 +118,15 @@ function texturenSammeln(m, set, gesehen = new Set(), tiefe = 0) {
 
 // Was über alle Durchgänge bleibt (Inselwechsel ohne Neuladen): Renderer mit seinen Shadern, Nachbild, die festen Teile der Szene
 let DAUER = null;
+// Gemeinsam spielen über einen Wechsel im Tab: NETZ ist das Netz des laufenden Durchgangs (beim Abbau trennen, auch nach einem
+// halben Aufbau), RAUM_WEITER der Raum, den der nächste Durchgang gleich wieder betritt (Inselwechsel im Raum)
+let NETZ = null, RAUM_WEITER = null;
+function netzTrennen() {
+  const n = NETZ; NETZ = null; if (!n) return;
+  try { n.lobby?.stop(); } catch (e) { /* weiter */ }
+  // wie beim Neuladen: Kanal und Verbindungen zu, der Raum bleibt gemerkt (Reihenfolge, „Zurück in Raum“)
+  if (n.raum?.kanal || n.raum?.code) try { n.raum.verlassen(); } catch (e) { /* weiter */ }
+}
 
 // Szene bis auf ihre festen Teile leeren, Geometrien freigeben, Physik-Welt des Durchgangs freigeben. tex sammelt die Texturen
 // der entfernten Teile (freigegeben erst, wenn die neue Insel steht). Auch für den Neuversuch nach einem gescheiterten Aufbau.
@@ -188,7 +199,7 @@ async function start() {
   if (karteName === 'lichtung' || karteName === 'test') document.title = 'Ashveil · Testgelände';   // Ort und Zeile im Ladebild: js/ladebild.js
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.115${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
+    try { KARTE = await import(`./${karteName}.js?v=n0.116${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -269,10 +280,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.115'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.116'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.115'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.116'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -317,7 +328,7 @@ async function start() {
   waffen.elementSetzen(element);
   const testMerken = t => { test = { ...(test || {}), ...t }; try { sessionStorage.setItem('ashveil.test', JSON.stringify(test)); } catch (e) { /* ohne Speicher */ } };
   // Konto im Hintergrund prüfen (angemeldet: eine Heldenerschaffung hier im Spiel landet im Konto, Werte gehen ans Konto)
-  const kontoModul = import('./konto/konto.js?v=n0.115').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
+  const kontoModul = import('./konto/konto.js?v=n0.116').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
   await waffen.laden_(loader);
   waffen.imKampf = () => gegner.gruppen.some(G => G.zustand === 'kampf') || (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand));
   fortschritt(0.74, 'Welt …');
@@ -367,7 +378,7 @@ async function start() {
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
   // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), während einer Welle treffen sich Spieler nicht
-  const netz = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner });
+  const netz = NETZ = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner, raumWeiter: RAUM_WEITER });
   netz.beiTreffer = gegner.beiTreffer;
   // Fäden der gestärkten Gegner zeichnet jeder Spieler selbst aus dem Stand: ohne Netz-Spiegel
   { const o = netz.abtaster.original.e; gegner.lokalFx = Object.fromEntries(['strahl', 'ring', 'rauch', 'funken'].map(n => [n, o[n] || effekte[n].bind(effekte)])); }
@@ -393,8 +404,10 @@ async function start() {
     q.set('karte', karte);
     insel ? q.set('insel', insel) : q.delete('insel');
     q.delete('von'); q.delete('an'); q.set('direkt', '');
+    const url = location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash;
+    if (!kq.has('neuladen')) { inselWechseln(url); return; }   // im Tab, das Vollbild bleibt
     verlassenErlauben();
-    location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
+    location.replace(url);
   };
   if (uebergang) {
     // Ausgänge zu, solange ein Bosskampf läuft (Rückmeldung 15.12.: beim Ausweichen im Kampf versehentlich zur Krypta): großer Gegner
@@ -404,10 +417,11 @@ async function start() {
     uebergang.darf = () => netz.fuehrt;
     uebergang.beiWechsel = (ziel, an) => netz.ortMelden({ karte: ORT.karte, insel: ziel, an });
     uebergang.vorWechsel = ultiMerken;
-    // Allein: Inselwechsel ohne Neuladen der Seite (Wunsch 15.12.: Vollbild und gefangene Maus bleiben, Renderer, Shader und
-    // Module sind schon da). In einem Raum und mit ?neuladen wie bisher über die Adresse (die anderen folgen dem Ersteller).
+    // Inselwechsel ohne Neuladen der Seite (Wunsch 15.12.: Vollbild und gefangene Maus bleiben, Renderer, Shader und Module sind
+    // schon da). Seit n0.116 auch im Raum: Verbindung trennen, die Insel im Tab aufbauen und denselben Raum gleich wieder betreten
+    // (wie beim Neuladen, nur ohne Seitenwechsel; die anderen folgen dem Ersteller ebenso im Tab). Nur ?neuladen geht über die Adresse.
     uebergang.ohneNeuladen = url => {
-      if (netz.raum?.code || kq.has('raum') || kq.has('neuladen')) return false;
+      if (kq.has('neuladen')) return false;
       inselWechseln(url);
       return true;
     };
@@ -665,10 +679,22 @@ async function start() {
   };
   $('#messZu').onclick = () => { $('#messbericht').hidden = true; };
   let messAuto = messQ.has('messen');
-  // Zurück ins Hauptmenü: Seite ohne ?direkt neu laden (Grafik-Schalter wie ?webgl bleiben). Auch ohne ?raum und ?gruppe
-  // (Rückmeldung 11.12.: sonst führte es wieder in den Raum); der Raum bleibt für die anderen offen, das Hauptmenü bietet
-  // „Zurück in Raum“ an (netz.js merkt ihn sich im Tab). F5 dagegen lädt nur neu und bleibt im Raum.
-  $('#zumMenue').onclick = () => { verlassenErlauben(); const q = new URLSearchParams(location.search); for (const k of ['direkt', 'ohnefang', 'raum', 'gruppe']) q.delete(k); location.search = q.toString().replace(/=(&|$)/g, '$1'); };
+  // Zurück ins Hauptmenü, seit n0.116 ohne Neuladen (Rückmeldung 16.12.: das Vollbild soll nie von allein enden): der Durchgang
+  // geht wie beim Inselwechsel, einstieg.js baut das Menü im Tab neu auf, „Feldzug beginnen“ startet das Spiel wieder im Tab
+  // (wiederStarten). Die Adresse verliert ?direkt, ?raum und ?gruppe (Rückmeldung 11.12.: F5 im Menü führte sonst wieder in den
+  // Raum; Grafik-Schalter wie ?webgl bleiben). Der Raum bleibt für die anderen offen, das Hauptmenü bietet „Zurück in Raum“ an
+  // (netz.js merkt ihn sich im Tab). F5 im Spiel lädt nur neu und bleibt im Raum.
+  $('#zumMenue').onclick = () => {
+    const q = new URLSearchParams(location.search); for (const k of ['direkt', 'ohnefang', 'raum', 'gruppe']) q.delete(k);
+    const ziel = q.toString().replace(/=(&|$)/g, '$1');
+    if (WECHSEL || typeof window.hauptmenueZeigen !== 'function' || kq.has('neuladen')) { verlassenErlauben(); location.search = ziel; return; }
+    try { eingabe.loesen(); } catch (e) { /* weiter */ }
+    try { abbauen(); } catch (e) { console.error('Abbau', e); try { netzTrennen(); DURCHGANG.abbauen(); szeneLeeren(); } catch (x) { /* weiter */ } }
+    for (const id of ['#pause', '#klickHinweis', '#messbericht', '#laden']) $(id).hidden = true;
+    history.replaceState(history.state, '', location.pathname + (ziel ? '?' + ziel : '') + location.hash);
+    IM_MENUE = true;
+    window.hauptmenueZeigen();
+  };
   canvas.addEventListener('click', () => { if (!eingabe.gefangen) eingabe.fangen(); });
   $('#pause').addEventListener('click', e => { if (e.target === $('#pause')) eingabe.fangen(); });
   // Regler-Tafel: Tab öffnet sie (Maus wird frei), Tab oder Klick ins Bild spielt weiter
@@ -820,8 +846,8 @@ async function start() {
   // Werte fürs Profil: nicht bei automatischen Prüfungen (?ohnefang, außer mit &werte) und nicht im Messlauf (?messen)
   if ((!kq.has('ohnefang') || kq.has('werte')) && !kq.has('messen')) {
     try {
-      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.115');
-      werteSichern = (await import('./konto/zaehler.js?v=n0.115')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
+      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.116');
+      werteSichern = (await import('./konto/zaehler.js?v=n0.116')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
       werte = werteAnschliessen({ waffen, zustand, steuerung, gegner, boss, bossArt: marker?.boss?.art || null, mitspieler, netz, ort: ORT, heldGilt });
       if (window.__tg) window.__tg.werte = werte;
     } catch (e) { console.warn('Werte werden nicht gezählt', e); }
@@ -1005,7 +1031,7 @@ async function start() {
     spielLaeuft = false;
     grafik.r.setAnimationLoop(null);
     try { bewTon.stumm(); } catch (e) { /* weiter */ }
-    try { netz.lobby?.stop(); } catch (e) { /* weiter */ }
+    netzTrennen();   // Treffpunkt und Raum (die nächste Insel betritt ihn wieder, RAUM_WEITER)
     try { if (messlauf.aktiv) messlauf.abbrechen(); } catch (e) { /* weiter */ }
     try { werteSichern?.(); } catch (e) { /* weiter */ }   // Stufe und Erfahrung: die nächste Insel liest sie aus dem Browser
     hakenWeg();
@@ -1019,34 +1045,57 @@ async function start() {
     if (window.__tg) window.__tg.abgebaut = { ...geloest, ...leer };
   }
   async function inselWechseln(url) {
+    if (WECHSEL) return;   // schon unterwegs (Ausgang und Ort-Nachricht des Erstellers zugleich)
     const vorher = performance.now();
     $('#ladeBalken').style.width = '0%'; $('#ladeText').textContent = 'Weiter …';
     window.ladebild?.zeigen(url);   // Bild, Ort und Tipp der neuen Insel, bevor das Ladebild aufgeht
     $('#laden').hidden = false;
     const tg = window.__tg;
     WECHSEL = { url, fehler: [] };
-    try { abbauen(); } catch (e) { console.error('Abbau', e); WECHSEL.fehler.push('Abbau: ' + fehlerKurz(e)); try { DURCHGANG.abbauen(); szeneLeeren(); } catch (x) { /* weiter */ } }
+    RAUM_WEITER = netz.raum?.code || null;   // im Raum: die neue Insel betritt ihn gleich wieder
+    try { abbauen(); } catch (e) { console.error('Abbau', e); WECHSEL.fehler.push('Abbau: ' + fehlerKurz(e)); try { netzTrennen(); DURCHGANG.abbauen(); szeneLeeren(); } catch (x) { /* weiter */ } }
     history.replaceState(history.state, '', url);
-    // Scheitert der Aufbau, die Reste des halben Durchgangs abbauen und einmal im Tab neu versuchen (Vollbild bleibt). Erst wenn
-    // auch das scheitert, die Insel über die Adresse laden; den Fehler merken und nach dem Neuladen kurz zeigen.
-    for (let versuch = 1; ; versuch++) {
-      try { await start(); break; }
-      catch (e) {
-        console.error('Inselwechsel ohne Neuladen gescheitert (Versuch ' + versuch + ')', e);
-        WECHSEL.fehler.push(fehlerKurz(e));
-        if (versuch >= 2) {
-          try { sessionStorage.setItem('ashveil.wechselFehler', JSON.stringify({ zeit: Date.now(), text: WECHSEL.fehler.join(' / ').slice(0, 400), url })); } catch (x) { /* ohne Speicher */ }
-          verlassenErlauben(); location.reload(); return;
-        }
-        try { DAUER.grafik.r.setAnimationLoop(null); } catch (x) { /* weiter */ }
-        try { DURCHGANG.abbauen(); szeneLeeren(); } catch (x) { console.error('Reste abbauen', x); }
-        $('#ladeBalken').style.width = '0%'; $('#ladeText').textContent = 'Weiter … (zweiter Versuch)';
-      }
-    }
+    if (!await neuAufbauen(url)) return;
     if (WECHSEL.fehler.length) console.warn('Inselwechsel mit Fehlern unterwegs:', WECHSEL.fehler);
     if (tg && window.__tg) { window.__tg.wechselZeit = performance.now() - vorher; window.__tg.wechselFehler = WECHSEL.fehler; }
     WECHSEL = null;
   }
+}
+
+// Durchgang im Tab aufbauen (Inselwechsel, Spielstart nach dem Hauptmenü). Scheitert der Aufbau, die Reste des halben Durchgangs
+// abbauen und einmal im Tab neu versuchen (Vollbild bleibt). Erst wenn auch das scheitert, über die Adresse laden; den Fehler
+// merken und nach dem Neuladen kurz zeigen.
+async function neuAufbauen(url) {
+  for (let versuch = 1; ; versuch++) {
+    try { await start(); RAUM_WEITER = null; return true; }
+    catch (e) {
+      console.error('Aufbau ohne Neuladen gescheitert (Versuch ' + versuch + ')', e);
+      WECHSEL.fehler.push(fehlerKurz(e));
+      if (versuch >= 2) {
+        try { sessionStorage.setItem('ashveil.wechselFehler', JSON.stringify({ zeit: Date.now(), text: WECHSEL.fehler.join(' / ').slice(0, 400), url })); } catch (x) { /* ohne Speicher */ }
+        verlassenErlauben(); location.reload(); return false;
+      }
+      try { DAUER.grafik.r.setAnimationLoop(null); } catch (x) { /* weiter */ }
+      try { netzTrennen(); DURCHGANG.abbauen(); szeneLeeren(); } catch (x) { console.error('Reste abbauen', x); }
+      $('#ladeBalken').style.width = '0%'; $('#ladeText').textContent = 'Weiter … (zweiter Versuch)';
+    }
+  }
+}
+
+// „Feldzug beginnen“ nach „Hauptmenü“ (einstieg.js): das Spiel im Tab wieder aufbauen. Grafik, Shader und Module sind noch da.
+// Eine im Menü geänderte Grafikstufe gilt gleich; Held, Tageszeit, Töne und der Raum (?raum aus „Zurück in Raum“) liest der
+// Durchgang ohnehin frisch.
+export async function wiederStarten() {
+  if (!DAUER) { start().catch(fehler); return; }
+  if (WECHSEL) return;
+  const g = gewaehlteStufe();
+  if (g.eigen && STUFEN[g.stufe] && g.stufe !== DAUER.grafik.stufe) try { DAUER.grafik.stufeSetzen(g.stufe); } catch (e) { console.warn('Grafikstufe', e); }
+  $('#ladeBalken').style.width = '0%'; $('#ladeText').textContent = 'Starte …';
+  WECHSEL = { url: location.href, fehler: [] };
+  IM_MENUE = false; RAUM_WEITER = null;
+  if (!await neuAufbauen(location.href)) return;
+  if (WECHSEL.fehler.length) console.warn('Spielstart im Tab mit Fehlern unterwegs:', WECHSEL.fehler);
+  WECHSEL = null;
 }
 
 const LEER = { taste: () => false, neu: () => false, los: () => false };

@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.115';
-import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.115';
-import { Lobby } from './lobby.js?v=n0.115';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.115';
-import { Tafel } from './tafel.js?v=n0.115';
-import { GegnerNetz } from './gegnernetz.js?v=n0.115';
-import { profilbildMachen } from './profilbild.js?v=n0.115';
+import { Konto } from './konto.js?v=n0.116';
+import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.116';
+import { Lobby } from './lobby.js?v=n0.116';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.116';
+import { Tafel } from './tafel.js?v=n0.116';
+import { GegnerNetz } from './gegnernetz.js?v=n0.116';
+import { profilbildMachen } from './profilbild.js?v=n0.116';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -31,8 +31,9 @@ const TAKT = 1 / 20;
 const LAGE = new Set(['s']);    // unzuverlässige Lage-Nachrichten (Prüfhilfe: Schwankung und Verlust nur für diese)
 
 export class Netz {
-  constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler, tageszeit = null, gegner = null }) {
-    Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner });
+  // raumWeiter: Raum, den dieser Durchgang gleich wieder betritt (Inselwechsel im Raum ohne Neuladen, start.js)
+  constructor({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild = null, mitspieler, tageszeit = null, gegner = null, raumWeiter = null }) {
+    Object.assign(this, { grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner, raumWeiter });
     this.zeitUhr = 0; this.anzeigeUhr = 0;
     this.netzUhr = 0; this.verzug = []; this.verzugEnde = 0;   // Prüfhilfe ?netzlag: Nachrichten in der Warteschlange
     this.beiTreffer = null;
@@ -81,9 +82,11 @@ export class Netz {
   async start() {
     try { await this.lobby.start(); } catch (e) { console.warn('Netz: Treffpunkt', e); }
     this.tafel.neu();
-    const code = codeAus(P.get('raum'));
-    // Aus dem Warteraum des Hauptmenüs (?gruppe=…): gleich spielen, ohne die Raum-Tafel zu öffnen
-    if (codeOk(code)) { await this.betreten(code); if (!P.has('gruppe')) this.tafel.oeffnen(); }
+    // Adresse frisch lesen: nach „Hauptmenü“ startet das Spiel im Tab neu, mit ?raum aus „Zurück in Raum“ oder ohne
+    const q = new URLSearchParams(location.search), weiter = codeOk(this.raumWeiter) ? this.raumWeiter : null;
+    const code = weiter || codeAus(q.get('raum'));
+    // Aus dem Warteraum des Hauptmenüs (?gruppe=…) und beim Inselwechsel: gleich spielen, ohne die Raum-Tafel zu öffnen
+    if (codeOk(code)) { await this.betreten(code); if (!weiter && !q.has('gruppe')) this.tafel.oeffnen(); }
   }
 
   // ---------- Raum ----------
@@ -249,4 +252,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.115';
+export { Mitspieler } from './mitspieler.js?v=n0.116';
