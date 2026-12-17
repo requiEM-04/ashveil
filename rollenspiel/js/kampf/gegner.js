@@ -30,15 +30,15 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.113';
-import * as klang from '../../../js/klang.js?v=n0.113';
-import * as toene from './toene_datei.js?v=n0.113';
-import { AKTIV } from './elemente.js?v=n0.113';
-import { Verkohlen } from './verkohlen.js?v=n0.113';
-import { Held } from '../held.js?v=n0.113';
-import { setzStil, schalt } from './anzeige.js?v=n0.113';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.114';
+import * as klang from '../../../js/klang.js?v=n0.114';
+import * as toene from './toene_datei.js?v=n0.114';
+import { AKTIV } from './elemente.js?v=n0.114';
+import { Verkohlen } from './verkohlen.js?v=n0.114';
+import { Held } from '../held.js?v=n0.114';
+import { setzStil, schalt } from './anzeige.js?v=n0.114';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.113';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.114';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 

@@ -11,16 +11,16 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.113';
-import { durchsicht } from './durchsicht.js?v=n0.113';
-import { Wald } from './wald.js?v=n0.113';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.113';
-import { Irrlicht } from './irrlicht.js?v=n0.113';
-import { clipDateienDazu, Held } from './held.js?v=n0.113';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.113';
-import { rauschTextur } from './rauschen.js?v=n0.113';
-import { Bildfiguren } from './bildfiguren.js?v=n0.113';
-import { SICHT } from './sicht.js?v=n0.113';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.114';
+import { durchsicht } from './durchsicht.js?v=n0.114';
+import { Wald } from './wald.js?v=n0.114';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.114';
+import { Irrlicht } from './irrlicht.js?v=n0.114';
+import { clipDateienDazu, Held } from './held.js?v=n0.114';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.114';
+import { rauschTextur } from './rauschen.js?v=n0.114';
+import { Bildfiguren } from './bildfiguren.js?v=n0.114';
+import { SICHT } from './sicht.js?v=n0.114';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -142,8 +142,11 @@ function bodenMaterial(stufe) {
   // Schlamm und Weg: zertrampelt, Pfützen dunkel und glatt
   const nass = smoothstep(0.18, 0.34, mittel.add(fein.mul(0.35)));
   const schlamm = mix(color('#3a2e22'), color('#271d15'), smoothstep(-0.3, 0.4, gross.add(korn.mul(0.2)))).mul(mix(float(1), float(0.55), nass));
-  // Ufer und Kies: graubraune Kiesel, am Wasser nass
-  const kies = mix(color('#4d4840'), color('#2f2c28'), smoothstep(-0.2, 0.25, korn)).mul(fein.mul(0.2).add(0.9));
+  // Ufer und Kies: graubraune Kiesel, am Wasser nass. Video 16.12.: helle und dunkle Flecken von 1–2 m (Rauschen „korn“ mit harter
+  // Kante) lasen sich als Tarnmuster; jetzt weicher Übergang, wenig Kontrast im Großen, dafür feines Korn (Periode unter 0,5 m)
+  const kiesel = texture(rauschTextur(), p.mul(2.3)).a.sub(0.5).mul(2), kiesel2 = texture(rauschTextur(), p.mul(0.9).add(0.31)).b.sub(0.5).mul(2);
+  const kies = mix(color('#47423b'), color('#3a3630'), smoothstep(-0.7, 0.7, korn.mul(0.6).add(mittel.mul(0.4))))
+    .mul(kiesel.mul(0.12).add(kiesel2.mul(0.07)).add(1)).mul(fein.mul(0.08).add(0.96));
   const amWasser = float(1).sub(smoothstep(D.marker.wasser.y + 0.15, D.marker.wasser.y + 1.1, positionWorld.y));
   const kiesNass = mix(kies, kies.mul(0.55), amWasser);
   let c = mix(wald, gras, mk.g);
@@ -210,17 +213,36 @@ const ERSATZ_FARBE = { zelt: '#6b6253', holz: '#3b2d22', eisen: '#2b2b2a', erde:
 function ersatzForm(art, formen) {
   const f = formen[0];
   if (art === 'zelt_glocke') { const g = new T.ConeGeometry(2.45, 3.6, 18, 1); g.translate(0, 1.8, 0); return [g, ERSATZ_FARBE.zelt]; }
-  if (art.startsWith('zelt')) { const g = new T.CylinderGeometry(0.01, f.halb[0] * 1.15, f.halb[2] * 2, 3, 1); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI); g.scale(1, 1.6, 1); g.translate(0, f.halb[1] * 0.95, 0); return [g, ERSATZ_FARBE.zelt]; }
+  if (art.startsWith('zelt')) { const h = f.halb || [1.65, 1.2, 2.1]; const g = new T.CylinderGeometry(0.01, h[0] * 1.15, h[2] * 2, 3, 1); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI); g.scale(1, 1.6, 1); g.translate(0, h[1] * 0.95, 0); return [g, ERSATZ_FARBE.zelt]; }
   const farbe = art === 'fahne' ? ERSATZ_FARBE.tuch : art === 'strohballen' ? ERSATZ_FARBE.stroh : ['feldschlange', 'kugeln', 'laterne'].includes(art) ? ERSATZ_FARBE.eisen : art === 'schanzkorb' ? '#4a3a26' : ERSATZ_FARBE.holz;
   if (f.art === 'zyl') { const g = new T.CylinderGeometry(f.r, f.r, f.h, 12); g.translate(0, f.h / 2, 0); return [g, farbe]; }
   const g = new T.BoxGeometry(f.halb[0] * 2, f.halb[1] * 2, f.halb[2] * 2); g.translate(...f.mitte); return [g, farbe];
 }
 
+// Fugen unter dem Pflaster (Brücke, Straßen): nicht schwarz, sondern dunkle Erde mit Kies. Video 16.12.: fehlende Platten lagen als
+// schwarze Kacheln im Raster und sahen wie Bildfehler aus; jetzt liest sich ein Loch als Platte, die fehlt
+let FUGE = null;
+const fugeMat = alt => (FUGE ||= Object.assign(alt.clone(), { name: 'fuge_erde' }, { color: new T.Color('#2e281f'), roughness: 1, metalness: 0 }));
+// Verkohltes Holz (Material „kohle“ der Bausätze): die Textur ist zur Hälfte hellgrau, zur Hälfte schwarz in groben Flecken und las sich
+// im Video 16.12. als Tarnmuster auf Balken und Blöcken. Jetzt fast gleichmäßig schwarzbraun, nur die hellsten Stellen als Asche
+const KOHLE = new WeakSet();
+function kohleMat(m) {
+  if (!m || m.name !== 'kohle' || !m.map || KOHLE.has(m)) return m;
+  const { texture, mix, color, smoothstep, dot, vec3 } = T.TSL;
+  const l = dot(texture(m.map).rgb, vec3(0.2126, 0.7152, 0.0722));
+  m.colorNode = mix(color('#171412').mul(smoothstep(0.003, 0.02, l).mul(0.4).add(0.8)), color('#4b4743'), smoothstep(0.032, 0.07, l));
+  KOHLE.add(m);
+  return m;
+}
 function netzeAus(knoten) {
   const out = [];
   knoten.updateMatrixWorld(true);
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
-  knoten.traverse(o => { if (o.isMesh && o.visible && !/^koll|^marker/i.test(o.name)) out.push({ geo: o.geometry, mat: o.material, m: inv.clone().multiply(o.matrixWorld), name: o.name }); });
+  knoten.traverse(o => {
+    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name)) return;
+    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : kohleMat(o.material);
+    out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
+  });
   return out;
 }
 
@@ -244,7 +266,16 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   // D.bausatz: eine Datei oder eine Liste (Insel 6: werkhof.glb + kreuzgang.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
   const dateien = [].concat(D.bausatz || 'lager.glb');
   const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
-  const knoten = n => { for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; } return null; };
+  // Erst die oberste Ebene der Dateien, dann Blenders Doppelnamen (balken.004 heißt im Loader balken004), erst zuletzt tiefer liegende
+  // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
+  // 16.12. „schwebende Blöcke“) und in der Apsis die Balken der Schuttwand, 17 m neben dem Platz
+  const knoten = n => {
+    for (const s of lager) for (const k of s.children) if (k.name === n) return k;
+    const doppel = new RegExp('^' + n + '[._]?\\d{3}$');
+    for (const s of lager) for (const k of s.children) if (doppel.test(k.name)) return k;
+    for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; }
+    return null;
+  };
   BEUTE?.modelle(knoten, schatten);
   SPRENG?.modelle(knoten, schatten);
   for (const art of arten) {
@@ -295,7 +326,10 @@ function lagerLod(kp, sofort = false) {
 
 // Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen;
 // gier: zusätzlich um die Hochachse, Insel 7: Wandstücke der Apsis),
-// zyl { mitte, r, h } (steht immer senkrecht)
+// zyl { mitte, r, h } (steht immer senkrecht), kegel { mitte = Mitte der Grundfläche, r, h } (Spitze oben),
+// huelle { punkte } (konvexe Hülle in Teil-Koordinaten, dreht mit dem Teil; Zeltdächer).
+// rutschig: darauf steht man nicht, man rutscht ab, auch wenn die Fläche flach genug wäre (Zelte; Video 16.12.: Held stand auf
+// den Zeltspitzen, die alte Säule hatte oben einen flachen Deckel)
 const _e = new T.Euler(), _qk = new T.Quaternion();
 function teileKollision(welt) {
   for (const t of D.teile) teilKollision(welt, t);
@@ -306,11 +340,20 @@ function teilKollision(welt, t) {
     const gr = t.gr;
     _q.setFromAxisAngle(Y, t.dreh);
     const v = new T.Vector3(...(f.mitte || [0, 0, 0])).multiplyScalar(gr).applyQuaternion(_q);
-    if (f.art === 'zyl') out.push(festeSaeule(welt, { x: t.x + v.x, y: t.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr));
-    else {
+    let c;
+    if (f.art === 'zyl') c = festeSaeule(welt, { x: t.x + v.x, y: t.y + v.y + f.h * gr / 2, z: t.z + v.z }, f.h * gr / 2, f.r * gr);
+    else if (f.art === 'kegel') c = welt.createCollider(R.ColliderDesc.cone(f.h * gr / 2, f.r * gr).setTranslation(t.x + v.x, t.y + v.y + f.h * gr / 2, t.z + v.z).setFriction(0.8));
+    else if (f.art === 'huelle') {
+      const pk = new Float32Array(f.punkte.flat().map(w => w * gr));
+      const d = R.ColliderDesc.convexHull(pk);
+      c = d ? welt.createCollider(d.setTranslation(t.x + v.x, t.y + v.y, t.z + v.z).setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w }).setFriction(0.8)) : null;
+    } else {
       if (f.kipp || f.neig || f.gier) _q.multiply(_qk.setFromEuler(_e.set(f.kipp || 0, f.gier || 0, f.neig || 0)));
-      out.push(festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q));
+      c = festerQuader(welt, { x: t.x + v.x, y: t.y + v.y, z: t.z + v.z }, { x: f.halb[0] * gr, y: f.halb[1] * gr, z: f.halb[2] * gr }, _q);
     }
+    if (!c) continue;
+    if (f.rutschig) (welt.rutschig ||= new Set()).add(c.handle);   // Kapsel.untergrund meldet es, steuerung lässt abrutschen
+    out.push(c);
   }
   return out;   // Sprengstellen nehmen ihre Collider wieder weg
 }
@@ -353,13 +396,103 @@ async function kulisseLaden(gruppe, loader) {
   const K = D.marker.kulisse;
   if (!K) return;
   try {
-    const s = (await loader.loadAsync(ORDNER + K.datei)).scene;
+    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), new T.TextureLoader().loadAsync(ORDNER + 'baeume_fern.webp').catch(() => null)]);
+    const s = gltf.scene;
     // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
-    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); } });
+    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); kohleMat(o.material); } });
     s.updateMatrixWorld(true);
+    // Ferne Bäume der Kulisse (Kegel, Würfel, Kugeln auf Stäben) gegen Bild-Bäume tauschen
+    const fern = s.getObjectByName('wald_fern');
+    if (fern?.isMesh && bildBaeume) { const b = bildBaeumeBauen(fern, bildBaeume); if (b) { fern.parent.remove(fern); gruppe.add(b); } }
     s.matrixAutoUpdate = false;
     gruppe.add(s);
   } catch (e) { console.warn('Elbfurt: ' + K.datei + ' fehlt', e); }
+}
+
+// ---------- Bild-Bäume für die Kulisse (Video 16.12.: Kegel-, Würfel- und Lolli-Bäume neben den echten Bäumen) ----------
+// Das Kulissen-Netz wald_fern besteht aus Stamm (Quader, 8 Punkte) und Krone (Kegel 7 Punkte, zwei übereinander = Nadelbaum;
+// Ikosaeder 12 Punkte = Laubbaum). Je Baum Fuß, Höhe, Kronenbreite und Farbe lesen und zwei gekreuzte Bildflächen hinstellen.
+// baeume_fern.webp: Eiche, Buche, Tanne, Totbaum nebeneinander, aus den Wald-Modellen von vorn gezeichnet (ohne Licht).
+function fernBaeumeLesen(mesh) {
+  const g = mesh.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = P.count;
+  const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
+  const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const eins = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+  if (I) for (let k = 0; k < I.count; k += 3) { eins(I.getX(k), I.getX(k + 1)); eins(I.getX(k), I.getX(k + 2)); }
+  else for (let k = 0; k < n; k += 3) { eins(k, k + 1); eins(k, k + 2); }
+  const v = new T.Vector3(), W = [], lage = new Map();
+  mesh.updateMatrixWorld(true);
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld); W.push(v.x, v.y, v.z);
+    const key = Math.round(v.x * 200) + ',' + Math.round(v.y * 200) + ',' + Math.round(v.z * 200);   // nicht verschweißte Kanten
+    const j = lage.get(key); if (j === undefined) lage.set(key, i); else eins(j, i);
+  }
+  const teile = new Map();
+  for (let i = 0; i < n; i++) {
+    const r = find(i); let t = teile.get(r);
+    if (!t) { t = { n: 0, x: 0, z: 0, y0: 1e9, y1: -1e9, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, r: 0, g: 0, b: 0 }; teile.set(r, t); }
+    const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
+    t.n++; t.x += x; t.z += z; t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y);
+    t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z);
+    if (C) { t.r += C.getX(i); t.g += C.getY(i); t.b += C.getZ(i); }
+  }
+  const staemme = [], kronen = [];
+  for (const t of teile.values()) {
+    t.x /= t.n; t.z /= t.n; t.breit = Math.max(t.x1 - t.x0, t.z1 - t.z0);
+    (t.n === 8 && t.breit < 1.5 ? staemme : kronen).push(t);
+  }
+  // Kronen über ihren Stamm hängen (Raster 2 m)
+  const raster = new Map(), zelle = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2);
+  for (const k of kronen) { const z = zelle(k.x, k.z); (raster.get(z) || raster.set(z, []).get(z)).push(k); }
+  const baeume = [];
+  const nimm = (stamm, ks) => {
+    const y0 = stamm ? stamm.y0 : Math.min(...ks.map(k => k.y0)) - 1.5, y1 = Math.max(...ks.map(k => k.y1), stamm ? stamm.y1 : -1e9);
+    const breit = Math.max(...ks.map(k => k.breit), 2), nadel = ks.some(k => k.n === 7), f = ks[0];
+    const c = C && f.n ? [f.r / f.n, f.g / f.n, f.b / f.n] : [0.2, 0.25, 0.15];
+    baeume.push({ x: stamm ? stamm.x : f.x, z: stamm ? stamm.z : f.z, y: y0, h: y1 - y0, breit, nadel, c });
+  };
+  for (const s of staemme) {
+    const ks = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const k of raster.get(Math.floor(s.x / 2 + dx) + ',' + Math.floor(s.z / 2 + dz)) || []) if (!k.weg && Math.hypot(k.x - s.x, k.z - s.z) < 0.8) { ks.push(k); k.weg = true; }
+    if (ks.length) nimm(s, ks);
+  }
+  for (const k of kronen) if (!k.weg) nimm(null, [k]);
+  return baeume;
+}
+function bildBaeumeBauen(mesh, bild) {
+  const baeume = fernBaeumeLesen(mesh);
+  if (!baeume.length) return null;
+  const { texture, uv, attribute, vec2, vec3, float, mix } = T.TSL;
+  bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = 4;
+  // zwei gekreuzte Flächen, Fuß bei 0, 1 × 1
+  const a = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), b = a.clone().rotateY(Math.PI / 2);
+  const geo = T.mergeGeometries ? T.mergeGeometries([a, b]) : (() => { const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, new T.BufferAttribute(new Float32Array([...a.attributes[k].array, ...b.attributes[k].array]), a.attributes[k].itemSize)); g.setIndex([...a.index.array, ...Array.from(b.index.array, x => x + a.attributes.position.count)]); return g; })();
+  const n = baeume.length, spalte = new Float32Array(n), ton = new Float32Array(n * 3);
+  const im = new T.InstancedMesh(geo, null, n), m4 = new T.Matrix4(), q = new T.Quaternion(), pp = new T.Vector3(), ss = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
+  let saat = 7;
+  const zuf = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
+  baeume.forEach((t, i) => {
+    // Nadelkrone → Tanne, Laubkrone → Eiche oder Buche, selten ein Totbaum
+    spalte[i] = t.nadel ? 2 : zuf() < 0.06 ? 3 : zuf() < 0.5 ? 0 : 1;
+    const breit = t.breit * (t.nadel ? 1.25 : 1.3);
+    m4.compose(pp.set(t.x, t.y - 0.3, t.z), q.setFromAxisAngle(Y, zuf() * Math.PI), ss.set(breit, t.h * (t.nadel ? 1.06 : 1.12), breit));
+    im.setMatrixAt(i, m4);
+    // Farbe der Kulisse (dunkel, nach Insel abgestimmt) als Tönung: Helligkeit aus der alten Krone, Farbton aus dem Bild
+    const l = Math.max(0.02, 0.2126 * t.c[0] + 0.7152 * t.c[1] + 0.0722 * t.c[2]), h = Math.min(1.25, Math.max(0.45, l / 0.12)) * (0.88 + zuf() * 0.24);
+    ton.set([h, h, h], i * 3);
+  });
+  geo.setAttribute('spalte', new T.InstancedBufferAttribute(spalte, 1));
+  geo.setAttribute('ton', new T.InstancedBufferAttribute(ton, 3));
+  const mat = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, alphaTest: 0.5, roughness: 0.95, metalness: 0 });
+  const tex = texture(bild, vec2(uv().x.add(attribute('spalte', 'float')).mul(0.25), uv().y));
+  mat.colorNode = tex.rgb.mul(attribute('ton', 'vec3'));
+  mat.opacityNode = tex.a;
+  mat.normalNode = T.TSL.normalViewGeometry;
+  im.material = mat;
+  im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false;
+  im.name = 'bild_baeume';
+  im.instanceMatrix.needsUpdate = true;
+  return im;
 }
 
 // Weiche Leuchttextur: quer gaußförmig, längs Verlauf (Säule) oder rund (Glut am Leuchtfeuer)

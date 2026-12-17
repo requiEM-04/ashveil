@@ -1,54 +1,54 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
-import { DURCHGANG } from './durchgang.js?v=n0.113';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
-import { SICHT } from './sicht.js?v=n0.113';
+import { DURCHGANG } from './durchgang.js?v=n0.114';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
+import { SICHT } from './sicht.js?v=n0.114';
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.113';
-import { physikStart, Kapsel } from './physik.js?v=n0.113';
-import * as testKarte from './testgelaende.js?v=n0.113';
-import * as lichtung from './lichtung.js?v=n0.113';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.114';
+import { physikStart, Kapsel } from './physik.js?v=n0.114';
+import * as testKarte from './testgelaende.js?v=n0.114';
+import * as lichtung from './lichtung.js?v=n0.114';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
-import { Eingabe } from './eingabe.js?v=n0.113';
-import { Verfolger } from './kamera.js?v=n0.113';
-import { Held } from './held.js?v=n0.113';
-import { Steuerung } from './steuerung.js?v=n0.113';
-import { Pruefstand } from './pruefstand.js?v=n0.113';
-import { Regler } from './regler.js?v=n0.113';
-import { W } from './werte.js?v=n0.113';
-import { Staub } from './staub.js?v=n0.113';
-import { Druckwelle } from './druckwelle.js?v=n0.113';
-import { Windschweif } from './windschweif.js?v=n0.113';
-import * as toene from './kampf/toene_datei.js?v=n0.113';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.113';
-import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.113';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.113';
-import { Parkour } from './parkour.js?v=n0.113';
-import { Effekte } from './kampf/effekte.js?v=n0.113';
-import { Aufstieg } from './kampf/aufstieg.js?v=n0.113';
-import { Puppen } from './kampf/puppen.js?v=n0.113';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.113';
-import { Zahlen } from './kampf/zahlen.js?v=n0.113';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.113';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.113';
-import { Gegner } from './kampf/gegner.js?v=n0.113';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.113';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.113';
-import { Nachbild } from './kampf/nachbild.js?v=n0.113';
-import { randPuls } from './kampf/teilchen.js?v=n0.113';
-import { Tageszeit } from './tageszeit.js?v=n0.113';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.113';
-import { Ziele } from './kampf/ziele.js?v=n0.113';
-import { Zustand } from './kampf/zustand.js?v=n0.113';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.113';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.113';
-import { Messlauf } from './messlauf.js?v=n0.113';
-import { Krypta } from './krypta.js?v=n0.113';
-import { Arena } from './arena.js?v=n0.113';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.113';
-import { Windstreifen } from './windstreifen.js?v=n0.113';
-import { Bewegungston } from './bewegungston.js?v=n0.113';
-import { KameraWaende } from './kamerawand.js?v=n0.113';
-import { durchsichtBild } from './durchsicht.js?v=n0.113';
+import { Eingabe } from './eingabe.js?v=n0.114';
+import { Verfolger } from './kamera.js?v=n0.114';
+import { Held } from './held.js?v=n0.114';
+import { Steuerung } from './steuerung.js?v=n0.114';
+import { Pruefstand } from './pruefstand.js?v=n0.114';
+import { Regler } from './regler.js?v=n0.114';
+import { W } from './werte.js?v=n0.114';
+import { Staub } from './staub.js?v=n0.114';
+import { Druckwelle } from './druckwelle.js?v=n0.114';
+import { Windschweif } from './windschweif.js?v=n0.114';
+import * as toene from './kampf/toene_datei.js?v=n0.114';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.114';
+import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.114';
+import { hieb as klangHieb } from '../../js/klang.js?v=n0.114';
+import { Parkour } from './parkour.js?v=n0.114';
+import { Effekte } from './kampf/effekte.js?v=n0.114';
+import { Aufstieg } from './kampf/aufstieg.js?v=n0.114';
+import { Puppen } from './kampf/puppen.js?v=n0.114';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.114';
+import { Zahlen } from './kampf/zahlen.js?v=n0.114';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.114';
+import { Kampfanzeige } from './kampf/anzeige.js?v=n0.114';
+import { Gegner } from './kampf/gegner.js?v=n0.114';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.114';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.114';
+import { Nachbild } from './kampf/nachbild.js?v=n0.114';
+import { randPuls } from './kampf/teilchen.js?v=n0.114';
+import { Tageszeit } from './tageszeit.js?v=n0.114';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.114';
+import { Ziele } from './kampf/ziele.js?v=n0.114';
+import { Zustand } from './kampf/zustand.js?v=n0.114';
+import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.114';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.114';
+import { Messlauf } from './messlauf.js?v=n0.114';
+import { Krypta } from './krypta.js?v=n0.114';
+import { Arena } from './arena.js?v=n0.114';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.114';
+import { Windstreifen } from './windstreifen.js?v=n0.114';
+import { Bewegungston } from './bewegungston.js?v=n0.114';
+import { KameraWaende } from './kamerawand.js?v=n0.114';
+import { durchsichtBild } from './durchsicht.js?v=n0.114';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -188,7 +188,7 @@ async function start() {
   if (karteName === 'lichtung' || karteName === 'test') document.title = 'Ashveil · Testgelände';   // Ort und Zeile im Ladebild: js/ladebild.js
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.113${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
+    try { KARTE = await import(`./${karteName}.js?v=n0.114${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
@@ -269,10 +269,10 @@ async function start() {
     const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
     try {
       if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.113'); boss = await new Apsis(A).laden(loader);
+        const { Apsis } = await import('./kampf/apsis.js?v=n0.114'); boss = await new Apsis(A).laden(loader);
         if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
       }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.113'); boss = await new Glockenleib(A).laden(loader); }
+      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.114'); boss = await new Glockenleib(A).laden(loader); }
     }
     catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
   }
@@ -317,7 +317,7 @@ async function start() {
   waffen.elementSetzen(element);
   const testMerken = t => { test = { ...(test || {}), ...t }; try { sessionStorage.setItem('ashveil.test', JSON.stringify(test)); } catch (e) { /* ohne Speicher */ } };
   // Konto im Hintergrund prüfen (angemeldet: eine Heldenerschaffung hier im Spiel landet im Konto, Werte gehen ans Konto)
-  const kontoModul = import('./konto/konto.js?v=n0.113').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
+  const kontoModul = import('./konto/konto.js?v=n0.114').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
   await waffen.laden_(loader);
   waffen.imKampf = () => gegner.gruppen.some(G => G.zustand === 'kampf') || (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand));
   fortschritt(0.74, 'Welt …');
@@ -488,6 +488,14 @@ async function start() {
   // Gegner knapp unter dem Boden beim Helden: so liegen sie auch im Sonnenschatten und dessen Shader entstehen jetzt statt bei der
   // ersten Welle (der Ladeschirm deckt das Bild noch ab)
   gegner.vorwaermen(steuerung.fuss.clone().setY(steuerung.fuss.y - 4));
+  // Teile und Bäume, die gerade fern oder außer Sicht sind (0 Instanzen), einmal unter der Welt mitzeichnen: sonst entstehen ihre Shader
+  // (auch im Schattenpass) und Textur-Uploads erst, wenn der Held näher kommt (Hängermessung 17.12.)
+  const warmInst = [], warmM = new T.Matrix4().makeTranslation(0, -500, 0);
+  grafik.szene.traverseVisible(o => {
+    if (!o.isInstancedMesh || o.count !== 0 || o.instanceMatrix.count < 1) return;
+    warmInst.push({ o, f: o.frustumCulled, m: o.instanceMatrix.array.slice(0, 16) });
+    o.count = 1; o.frustumCulled = false; o.setMatrixAt(0, warmM); o.instanceMatrix.needsUpdate = true;
+  });
   // Beim Vorwärmen nichts aus dem Bildpuffer kopieren: die Szenentiefe fürs Feuer (viewportDepthTexture) läse sonst die Tiefe der
   // Leinwand statt des Bildziels (unter WebGL „glBlitFramebuffer: Depth/stencil buffer format combination not allowed“ nach
   // einem Inselwechsel auf „leicht“). Zum Übersetzen der Shader braucht es die Kopie nicht, das erste echte Bild kopiert richtig.
@@ -498,6 +506,7 @@ async function start() {
     finally { if (kopie) be.copyFramebufferToTexture = kopie; }
   }
   grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
+  for (const w of warmInst) { if (w.o.count === 1) w.o.count = 0; w.o.frustumCulled = w.f; w.o.instanceMatrix.array.set(w.m, 0); w.o.instanceMatrix.needsUpdate = true; }
   // Inselwechsel ohne Neuladen: Texturen der alten Insel freigeben, die die neue nicht mehr nutzt (Held, Gegner und Effekte sind
   // neu geladen; was in Modulen zwischengespeichert ist und wieder vorkommt, bleibt)
   if (DAUER.alteTex) {
@@ -699,7 +708,11 @@ async function start() {
   let vorher = performance.now(), rest = 0, tempo = 0;
   let messStart = 0, messBilder = 0, messDauer = 0;
   // Auflösung nachführen: alle 2 s die mittlere Bildrate prüfen (nur im Spiel, nicht in der Pause oder im Hintergrund)
-  let aufT = 0, aufN = 0, aufRuhe = 0;
+  // Auflösung nach Bildrate. Video 16.12.: fiel im Brückenkampf auf 57 % und blieb über eine Minute unten, weil sie erst über 57 B/s
+  // wieder stieg, die Szene danach aber mit 45–56 B/s lief. Jetzt: senken unter 40 B/s, aber nur, solange Senken auch hilft (bringt
+  // ein Schritt keine 8 %, rechnet der Prozessor und nicht die Grafik: zurück und 20 s Ruhe); steigen ab 50 B/s, und drückt ein
+  // Schritt nach oben unter 44 B/s, zurück und diese Stufe 30 s nicht wieder versuchen
+  let aufT = 0, aufN = 0, aufRuhe = 0, aufSperre = 0, aufDeckel = 1, aufDeckelT = 0, aufLetzt = null, aufVor = 0, aufSchritt = 0;
   const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
   let figurY = steuerung.fuss.y;
   let grauAlt = 0;
@@ -807,8 +820,8 @@ async function start() {
   // Werte fürs Profil: nicht bei automatischen Prüfungen (?ohnefang, außer mit &werte) und nicht im Messlauf (?messen)
   if ((!kq.has('ohnefang') || kq.has('werte')) && !kq.has('messen')) {
     try {
-      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.113');
-      werteSichern = (await import('./konto/zaehler.js?v=n0.113')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
+      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.114');
+      werteSichern = (await import('./konto/zaehler.js?v=n0.114')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
       werte = werteAnschliessen({ waffen, zustand, steuerung, gegner, boss, bossArt: marker?.boss?.art || null, mitspieler, netz, ort: ORT, heldGilt });
       if (window.__tg) window.__tg.werte = werte;
     } catch (e) { console.warn('Werte werden nicht gezählt', e); }
@@ -955,11 +968,18 @@ async function start() {
     eingabe.bildEnde();
 
     if (eingabe.gefangen && dtEcht < 0.25) {
-      aufT += dtEcht; aufN++; aufRuhe -= dtEcht;
+      aufT += dtEcht; aufN++; aufRuhe -= dtEcht; aufSperre -= dtEcht; aufDeckelT -= dtEcht;
       if (aufT >= 2) {
-        const fps = aufN / aufT, s = grafik.skala ?? 1;
-        if (fps < 40 && s > 0.55) { grafik.aufloesung(s - (fps < 28 ? 0.15 : 0.08)); aufRuhe = 4; }
-        else if (fps > 57 && s < 1 && aufRuhe <= 0) grafik.aufloesung(s + 0.05);
+        const fps = aufN / aufT, s = grafik.skala ?? 1, war = aufLetzt;
+        aufLetzt = null;
+        if (war === 'ab' && fps < aufVor * 1.08) { grafik.aufloesung(Math.min(1, s + aufSchritt)); aufSperre = 20; aufRuhe = 4; }
+        else if (war === 'auf' && fps < 44) { grafik.aufloesung(s - 0.05); aufDeckel = s - 0.05; aufDeckelT = 30; aufRuhe = 4; }
+        else if (fps < 40 && s > 0.6 && aufSperre <= 0) {
+          aufVor = fps; aufSchritt = Math.min(s - 0.6, fps < 28 ? 0.15 : 0.08);
+          grafik.aufloesung(s - aufSchritt); aufLetzt = 'ab'; aufRuhe = 4;
+        } else if (fps > 50 && s < 1 && aufRuhe <= 0 && (aufDeckelT <= 0 || s + 0.05 <= aufDeckel + 0.001)) {
+          grafik.aufloesung(Math.min(1, s + 0.05)); aufLetzt = 'auf';
+        }
         aufT = 0; aufN = 0;
       }
     }

@@ -13,10 +13,10 @@
 // Pools erd.brocken/splitter/spitzen/platten/risse/krumen. Held-Zeit (läuft im Einfrieren): erd.krumenH, erd.risseH, ballenH.
 // Im Einfrieren nie Welt-Teilchen setzen (Steine, die im Einfrieren schweben, sind Brocken mit halt, Lage aus der Held-Zeit).
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.113';
-import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.113';
-import { ERDE_GRUND } from './nahkampf.js?v=n0.113';
-import { UMGEBUNG } from './feuer.js?v=n0.113';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.114';
+import { Fels, Risse, erdeFarben, ERDE } from './erde.js?v=n0.114';
+import { ERDE_GRUND } from './nahkampf.js?v=n0.114';
+import { UMGEBUNG } from './feuer.js?v=n0.114';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -162,7 +162,7 @@ export const ERDBILD = {
   },
   // Steinwurf: ein Brocken fliegt (gerade oder im Bogen) von a nach b und dreht sich; an(p, d) beim Ziel. Welt-Zeit
   _steinWurf(a, b, tempo, an, o = {}) {
-    const E = this.element, gr = o.g ?? 0.09, s = this.erd.brocken.setzen({ p: a, groesse: [gr, gr * 0.8, gr * (o.lang ?? 1.25)], halt: true, leben: 30, sinken: 0.01 });
+    const E = this.element, gr = o.g ?? 0.09, s = this.erd.brocken.setzen({ p: a, groesse: [gr, gr * 0.8, gr * (o.lang ?? 1.25)], halt: true, leben: 30, sinken: 0.01, leucht: o.leucht ?? 0 });
     const L = a.distanceTo(b), flug = Math.max(0.05, L / tempo), dreh = v3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize(), dq = new T.Quaternion();
     const by = o.boden ?? this._bodenY(b.x, b.z, b.y + 0.5);
     if (!o.leise) this.ton('wusch', { schwer: 0.35 + gr, dauer: 0.2 }, a);
@@ -183,7 +183,7 @@ export const ERDBILD = {
     for (let i = 0; i < n; i++) {
       const w = (i / n) * 6.28 + zw(-0.2, 0.2), r = zw(o.r0 ?? 1.2, o.r1 ?? 2.0), hoch = zw(o.h0 ?? 0.9, o.h1 ?? 2.1), gr = zw(o.g0 ?? 0.09, o.g1 ?? 0.2);
       const by = this._bodenY(F0.x + Math.cos(w) * r, F0.z + Math.sin(w) * r, F0.y + 0.5);
-      const s = A.brocken.setzen({ p: v3(F0.x + Math.cos(w) * r, by - gr, F0.z + Math.sin(w) * r), groesse: gr, halt: true, leben: 60 });
+      const s = A.brocken.setzen({ p: v3(F0.x + Math.cos(w) * r, by - gr, F0.z + Math.sin(w) * r), groesse: gr, halt: true, leben: 60, leucht: o.leucht ?? 0 });
       L.push({ s, w, r, hoch, gr, by, t0: i * 0.06, dreh: v3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize(), frei: false });
       this.bei(i * 0.06, () => {
         const q = v3(F0.x + Math.cos(w) * r, by, F0.z + Math.sin(w) * r);
@@ -388,7 +388,7 @@ export const ERDBILD = {
   // Einfrieren (Held-Zeit): Steine lösen sich aus dem Boden und kreisen um den Helden, Krumen steigen
   _grabFrost(Z, fuss, dauer) {
     const E = this.element;
-    Z.steine = this._steineHeben(fuss, 9, dauer + 0.5, { r0: 1.3, r1: 2.3, h0: 0.8, h1: 2.4, g0: 0.1, g1: 0.24 });
+    Z.steine = this._steineHeben(fuss, 9, dauer + 0.5, { r0: 1.3, r1: 2.3, h0: 0.8, h1: 2.4, g0: 0.1, g1: 0.24, leucht: 1.9 });
     this.ton('grollen', { dauer: dauer + 0.3, gain: 0.3 }); this.ton('geroell', { dauer: Math.min(2, dauer), gain: 0.15 });
     this.lauf((e, dt) => {
       if (Z.entladen || Z.h.weg) return false;
@@ -405,7 +405,7 @@ export const ERDBILD = {
       if (k.frei) return; k.frei = true;
       const a = k.s.p.clone(); k.s.t = k.s.leben;
       const z = ziele.length ? ziele[i % ziele.length] : null, b = brust(z) ?? M.clone().setY(M.y + 0.3);
-      this._steinWurf(a, b, 30, (p, d) => { if (z) this._steinTreffer(p, d, 0.7); else this._aufschlag(p, 0.6, { leise: true }); }, { g: k.gr, drall: 10, staub: 0.4, leise: i % 3 !== 0 });
+      this._steinWurf(a, b, 30, (p, d) => { if (z) this._steinTreffer(p, d, 0.7); else this._aufschlag(p, 0.6, { leise: true }); }, { g: k.gr, drall: 10, staub: 0.4, leise: i % 3 !== 0, leucht: 2.1 });
     }));
     Z.h.grab = { zeit: i => grabZeit(i, gef) };
     this._weltBei(G.auf, () => {
@@ -429,7 +429,7 @@ export const ERDBILD = {
         const g = gruben.length && zuf() < 0.55 ? gruben[Math.floor(zuf() * gruben.length)] : null;
         const zx = g ? g.x + zw(-0.6, 0.6) : M.x + zw(-1, 1) * r * 0.8, zz = g ? g.z + zw(-0.6, 0.6) : M.z + zw(-1, 1) * r * 0.8;
         const ziel = v3(zx, this._bodenY(zx, zz, M.y + 3), zz), gr = zw(0.18, 0.42), a = ziel.clone().add(v3(zw(-1.5, 1.5), zw(6, 8.5), zw(-1.5, 1.5)));   // Video 16.12.: aus 9–13 m hingen sie lange als Punkte am Himmel
-        A.brocken.setzen({ p: a, groesse: gr, v: ziel.clone().sub(a).setY(0).multiplyScalar(0.8).setY(-10), leben: zw(3, 4.5), sinken: 0.7, prall: 0.28, reib: 2.2, boden: ziel.y,
+        A.brocken.setzen({ p: a, groesse: gr, v: ziel.clone().sub(a).setY(0).multiplyScalar(0.8).setY(-10), leben: zw(3, 4.5), sinken: 0.7, prall: 0.28, reib: 2.2, boden: ziel.y, leucht: zuf() < 0.7 ? zw(1.5, 2.2) : 0, kuehl: 1.6,
           auf: (b, tempo) => { if (b.gelandet) { if (tempo > 3) this._splitterRegen(b.p, 2, { v0: 1, v1: 2.5, boden: ziel.y }); return; } b.gelandet = true; this._aufschlag(b.p, 0.7 + gr, { leise: zuf() < 0.4 }); } });
       });
       // am Ende stößt die Erde alle heraus: Spitze unter jedem Ziel

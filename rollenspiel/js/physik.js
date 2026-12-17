@@ -140,7 +140,15 @@ export class Kapsel {
     const p = this.koerper.translation();
     const h = this.welt.castRayAndGetNormal(new R.Ray({ x: p.x, y: p.y - this.halb, z: p.z }, { x: 0, y: -1, z: 0 }), this.radius * 2.8, true, undefined, OHNE_GEGNER, this.collider);
     if (!h) return null;
-    return { t: h.timeOfImpact ?? h.time_of_impact ?? h.toi, n: h.normal };
+    const rutschig = !!this.welt.rutschig?.has(h.collider?.handle);
+    let n = h.normal;
+    // Genau auf der Spitze (Kegel, First) liefert der Strahl eine flache Normale: dann von der Mitte des Colliders weg abrutschen
+    if (rutschig && n.y >= 0.97) {
+      const m = h.collider.translation(); let dx = p.x - m.x, dz = p.z - m.z, l = Math.hypot(dx, dz);
+      if (l < 1e-3) { const w = Math.random() * 6.283; dx = Math.cos(w); dz = Math.sin(w); l = 1; }
+      n = { x: dx / l * 0.71, y: 0.7, z: dz / l * 0.71 };
+    }
+    return { t: h.timeOfImpact ?? h.time_of_impact ?? h.toi, n, rutschig };
   }
 
   // Eigenes Stufensteigen über Formabtastung (das eingebaute Autostep greift bei hoher Bildrate nicht zuverlässig)
