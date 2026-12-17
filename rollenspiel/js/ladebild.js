@@ -1,4 +1,4 @@
-// Ladebild (n0.114): Standbild des Zielorts mit langsamer Fahrt, Nebel und Glut darüber, unten links Ortsname, Fortschrittslinie
+// Ladebild (n0.115): Standbild des Zielorts mit langsamer Fahrt, Nebel und Glut darüber, unten links Ortsname, Fortschrittslinie
 // und Ladeschritt, unten rechts eine Tipp-Zeile zur Steuerung und ein drehendes Siegel. Alles Bewegte nutzt nur transform und
 // opacity (ui.css): das läuft im Compositor weiter, auch wenn der Hauptfaden beim Laden (Shader, Gelände) lange belegt ist.
 // Klassisches Skript (kein Modul), damit das Bild steht, bevor die Module da sind. ladebild.zeigen() liest Karte und Insel aus der

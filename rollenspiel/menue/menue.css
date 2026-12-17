@@ -266,3 +266,6 @@ body.menue-da #hauptmenue .menue .paar .punkt:hover { transition-delay: 0s; }
 /* Das Niemandsland als Ebene über dem Menü (einstieg.js): ohne Seitenwechsel, damit das Vollbild bleibt */
 #niemandsland { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 60; background: #0b0c0b; opacity: 0; transition: opacity .25s ease; }
 #niemandsland.da { opacity: 1; }
+/* Regelbuch (regelbuch.html) als Ebene wie das Niemandsland */
+#regelbuchEbene { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 60; background: #0b0c0b; opacity: 0; transition: opacity .25s ease; }
+#regelbuchEbene.da { opacity: 1; }

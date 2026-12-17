@@ -6,10 +6,10 @@
   <title>Ashveil</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.114">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.114">
-  <link rel="stylesheet" href="ui.css?v=n0.114">
-  <link rel="stylesheet" href="konto.css?v=n0.114">
+  <link rel="stylesheet" href="stil.css?v=n0.115">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.115">
+  <link rel="stylesheet" href="ui.css?v=n0.115">
+  <link rel="stylesheet" href="konto.css?v=n0.115">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -29,7 +29,7 @@
       <div class="trenner"></div>
       <button class="punkt" data-karte><span class="raute l"></span>Das Niemandsland<span class="raute r"></span></button>
       <button class="punkt" data-profil><span class="raute l"></span>Profil<span class="raute r"></span></button>
-      <button class="punkt" data-bald><span class="raute l"></span>Regelbuch<span class="raute r"></span></button>
+      <button class="punkt" data-regelbuch><span class="raute l"></span>Regelbuch<span class="raute r"></span></button>
       <button class="punkt" data-einstellungen><span class="raute l"></span>Einstellungen<span class="raute r"></span></button>
     </nav>
     <div class="bald" aria-live="polite"></div>
@@ -113,7 +113,7 @@
   <div id="parkour" hidden></div>
   <div id="tasten">WASD laufen · Umschalt rennen, in der Luft Dash · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte · F4 Trefferzonen</div>
 
-  <!-- Laden (n0.114): Standbild des Zielorts mit Fahrt, Nebel und Glut; unten links Ort, Lichtlinie und Ladeschritt, unten rechts
+  <!-- Laden (n0.115): Standbild des Zielorts mit Fahrt, Nebel und Glut; unten links Ort, Lichtlinie und Ladeschritt, unten rechts
        Tipp und Siegel. js/ladebild.js setzt Bild, Ort und Tipp; alles Bewegte läuft im Compositor (ui.css) -->
   <div id="laden" class="tafel">
     <div class="lb-ebene lb-bild" id="ladeBildA"></div><div class="lb-ebene lb-bild" id="ladeBildB"></div>
@@ -132,7 +132,7 @@
     </div>
     <div class="lb-tipp"><p><em>Tipp</em><span id="ladeTipp"></span></p><div class="lb-siegel"><i></i><i></i><b></b></div></div>
   </div>
-  <script src="js/ladebild.js?v=n0.114"></script>
+  <script src="js/ladebild.js?v=n0.115"></script>
   <script>
     // Ladewächter (15.12.): der Start bleibt nie mehr stumm stehen. Solange Dateien kommen, zählt der Text mit; tut sich
     // 45 s gar nichts (kein Fortschritt, keine Datei) oder schlägt das Laden fehl (ladeHaengt aus einstieg.js), steht
@@ -248,7 +248,7 @@
           <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
           <dt>Q, E, R</dt><dd>Fähigkeiten der Klasse (Kreise rechts unten zeigen die Abklingzeit)</dd>
           <dt>F</dt><dd>Ulti am Fadenkreuz, lädt sich durch Schaden auf: die Welt hält kurz inne, dann entlädt sie sich</dd>
-          <dt>Linke Maus</dt><dd>angreifen, halten: aufladen, loslassen: Schlag von oben</dd>
+          <dt>Linke Maus</dt><dd>angreifen, halten: aufladen, loslassen: starker Schlag (Schwert: Rundschlag, in der Luft von oben)</dd>
           <dt>Rechte Maus</dt><dd>zielen</dd>
           <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
           <dt>T</dt><dd>zum letzten Kontrollpunkt, sonst zum Start (danach 10 s warten)</dd>
@@ -272,7 +272,7 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.114"></script>
-  <script type="module" src="js/ui_pause.js?v=n0.114"></script>
+  <script type="module" src="js/einstieg.js?v=n0.115"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.115"></script>
 </body>
 </html>
