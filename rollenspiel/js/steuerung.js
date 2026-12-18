@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.113';
-import { STEIG_MAX } from './physik.js?v=n0.113';
+import { W } from './werte.js?v=n0.116';
+import { STEIG_MAX } from './physik.js?v=n0.116';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -89,14 +89,15 @@ export class Steuerung {
     // Zu steiler Hang unter den Füßen: rutschen (bergab schneller werden, quer etwas lenken, kein Sprung, kein Hochlaufen)
     const ug = this.vy <= 0.5 && !this.traeger ? this.kapsel.untergrund() : null;
     const warRutsch = this.rutscht;
-    this.rutscht = !!(ug && ug.n.y > 0.17 && ug.n.y < COS_STEIL && ug.t < this.kapsel.radius / ug.n.y + 0.12);
+    // rutschig (Zeltdächer): abrutschen, auch wo die Fläche flach genug zum Stehen wäre
+    this.rutscht = !!(ug && ug.n.y > 0.17 && (ug.n.y < COS_STEIL || (ug.rutschig && ug.n.y < 0.97)) && ug.t < this.kapsel.radius / ug.n.y + 0.12);
     let bergab = null;
     if (this.rutscht) {
       const n = ug.n, sinT = Math.hypot(n.x, n.z), cosT = n.y, bx = n.x / sinT, bz = n.z / sinT;
       bergab = { x: bx, z: bz };
       // Einstieg: die jetzige Bewegung entlang der Falllinie mitnehmen
       if (!warRutsch) { this.rutschS = Math.max(0, (this.v.x * bx + this.v.z * bz) * cosT - this.vy * sinT); this.rutschQuer = 0; this.sprungStart = this.sprungHoechst = this.fuss.y; }
-      this.rutschS = Math.min(RUTSCH_MAX, this.rutschS + (W.schwerkraft * sinT - 3) * dt);
+      this.rutschS = Math.min(RUTSCH_MAX, Math.max(0, this.rutschS + Math.max(ug.rutschig ? 2.5 : -99, W.schwerkraft * sinT - 3) * dt));
       const quer = wunsch.x * -bz + wunsch.z * bx;
       this.rutschQuer += (quer * 2.6 - this.rutschQuer) * Math.min(1, dt * 6);
       this.v.set(bx * this.rutschS * cosT - bz * this.rutschQuer, 0, bz * this.rutschS * cosT + bx * this.rutschQuer);

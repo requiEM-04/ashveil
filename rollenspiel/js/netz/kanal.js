@@ -2,10 +2,14 @@
 //  - Supabase Realtime (live): öffentliche Kanäle mit dem publishable Key aus js/config.js, Broadcast + Presence.
 //  - Lokal (Tests): BroadcastChannel zwischen Tabs desselben Browsers, Presence wird mit Lebenszeichen nachgebaut.
 // Mit ?netz=lokal immer lokal. Ohne Supabase (Datei fehlt, offline) fällt alles auf lokal zurück.
-import { supabaseLaden } from '../konto/supabase_laden.js?v=n0.113';
+import { supabaseLaden } from '../konto/supabase_laden.js?v=n0.116';
 const P = new URLSearchParams(location.search);
 
 let supaVersprechen = null;
+// Kanäle, die gerade schließen (Thema → Versprechen). Wechsel im Tab (Insel im Raum, Hauptmenü und zurück): supabase-js gibt für
+// dasselbe Thema den alten, noch schließenden Kanal zurück, solange er nicht ganz weg ist; dann ginge subscribe nicht.
+const SCHLIESST = new Map();
+const warte = ms => new Promise(r => setTimeout(r, ms));
 function supabaseHolen() {
   if (supaVersprechen) return supaVersprechen;
   supaVersprechen = (async () => {
@@ -54,7 +58,14 @@ class SupaKanal {
   beiNachricht(f) { this.hoerer.push(f); }
   beiPraesenz(f) { this.praesenzHoerer.push(f); f(this.liste); }
   async praesenz(daten) { this.eigen = daten; if (this.bereit) await this.ch.track(daten); }
-  verlassen() { try { this.ch.untrack(); this.sb.removeChannel(this.ch); } catch (e) { /* schon weg */ } this.bereit = false; }
+  verlassen() {
+    try {
+      this.ch.untrack();
+      const ch = this.ch, p = Promise.resolve(this.sb.removeChannel(ch)).catch(() => {}).finally(() => { if (SCHLIESST.get(ch.topic) === p) SCHLIESST.delete(ch.topic); });
+      SCHLIESST.set(ch.topic, p);
+    } catch (e) { /* schon weg */ }
+    this.bereit = false;
+  }
 }
 
 class LokalKanal {
@@ -98,6 +109,10 @@ class LokalKanal {
 export async function kanalOeffnen(name, ichId) {
   const sb = await supabaseHolen();
   if (sb) {
+    const thema = 'realtime:' + name;
+    if (SCHLIESST.has(thema)) await Promise.race([SCHLIESST.get(thema), warte(3000)]);
+    const alt = sb.getChannels?.().find(c => c.topic === thema && (c.state === 'leaving' || c.state === 'closed' || c.state === 'errored'));
+    if (alt) try { await Promise.race([sb.removeChannel(alt), warte(3000)]); } catch (e) { /* weiter */ }
     const k = new SupaKanal(sb, name, ichId);
     if (await k.verbinden()) return k;
     console.warn('Netz: Supabase-Kanal ging nicht, lokal weiter', k.fehler);

@@ -23,7 +23,7 @@ export const KLASSEN = {
 };
 
 export const WAFFEN_TEXT = {
-  schwert: { titel: 'Schwert', text: 'Drei Hiebe, halten: Schlag von oben', zeichen: '<path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/>' },
+  schwert: { titel: 'Schwert', text: 'Drei Hiebe, halten: Rundschlag', zeichen: '<path d="M16 3v19M10 21h12M16 22v6M13.5 28h5M16 3l-2.2 3.6v15.4h4.4V6.6z"/>' },
   hammer: { titel: 'Axt', text: 'Schwere Schläge, halten: Wuchtschlag', zeichen: '<path d="M16 12v17"/><path d="M7 5h18v8H7z"/>' },
   pistole: { titel: 'Pistole', text: 'Schnell, kurz, lädt rasch nach', zeichen: '<path d="M4 11h20v5H12l-2 9H6l2-9H4z"/><path d="M24 12h3"/>' },
   muskete: { titel: 'Muskete', text: 'Weit und hart, langes Nachladen', zeichen: '<path d="M2 15h22l5-2v4H14l-3 6H7l2-6H2z"/>' },

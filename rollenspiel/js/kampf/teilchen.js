@@ -1,7 +1,7 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.113';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.116';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {
@@ -236,6 +236,7 @@ export class Flecken {
       })();
       const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), m);
       mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.01; mesh.visible = false; mesh.renderOrder = 2;
+      mesh.frustumCulled = false;   // wie Risse (erde.js): sonst baut das Vorwärmen unter der Welt den Shader nicht
       szene.add(mesh);
       this.liste.push({ mesh, U, frei: true, t: 0 });
     }

@@ -3,8 +3,8 @@
 // Stein mit flachen Bruchflächen und anhaftender nasser Erde, keine grauen Wolken: Staub ist erdbraun und schwer.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.113';
-import { zuf, zw } from './teilchen.js?v=n0.113';
+import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.116';
+import { zuf, zw } from './teilchen.js?v=n0.116';
 const { mergeVertices } = T;   // drei-gpu.js exportiert mergeVertices
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry, normalView, positionViewDirection, dot } = T.TSL;
 
@@ -15,6 +15,8 @@ export const ERDE = {
   kalt: uniform(new T.Color('#a8c4e0')), kaltSt: uniform(0.22),
   // Magier-Brocken (geladener Wurf): ganz leichtes Leuchten in feinen Adern, Farbe aus dem Element-Blatt (Rückmeldung 09.12.)
   leucht: uniform(new T.Color('#8a6a48')),
+  // Ulti-Steine (leucht über 1): die Adern gehen in Glut über (Video 16.12.: Grabeinsturz-Steine waren dunkle Klumpen ohne Leuchtakzent)
+  glut: uniform(new T.Color('#ff6a22')),
 };
 export function erdeFarben(o = {}) { for (const k of ['stein', 'steinDunkel', 'erde', 'krume', 'spalt']) if (o[k]) ERDE[k].value.set(o[k]); if (o.nass !== undefined) ERDE.nass.value = o.nass; }
 
@@ -146,7 +148,7 @@ function felsMaterial(o = {}) {
   // leucht (je Brocken, sonst 0): feine Adern entlang einer Rausch-Linie glimmen, unter anhaftender Erde schwächer
   const adern = float(1).sub(smoothstep(0.0, 0.022, abs(a.sub(0.5)))).mul(float(1).sub(erdeMaske.mul(0.75)));
   m.emissiveNode = vec3(ERDE.kalt).mul(rand.mul(0.8).add(smoothstep(0.55, 0.95, b).mul(0.12))).mul(ERDE.kaltSt.mul(nacht)).mul(float(1).sub(erdeMaske.mul(0.7)))
-    .add(vec3(ERDE.leucht).mul(lu).mul(adern.mul(0.7).add(rand.mul(0.12))));
+    .add(mix(vec3(ERDE.leucht), vec3(ERDE.glut), clamp(lu.sub(1), 0, 1)).mul(lu).mul(adern.mul(0.7).add(rand.mul(0.12))));
   return m;
 }
 
@@ -175,13 +177,15 @@ export class Fels {
     const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
       leben: o.leben ?? 3, schwer: o.schwer ?? 1, luft: o.luft ?? 0.15, prall: o.prall ?? 0.3, reib: o.reib ?? 2.5, sinken: o.sinken ?? 0.6, halt: !!o.halt,
       steig: o.steig ?? null, auf: o.auf ?? null, boden: o.boden ?? 0, rad: Math.max(g.x, g.y, g.z) * 0.85, liegt: false, saat: zuf() * 9, tief: 0, zitter: o.zitter ?? 0,
-      leucht: o.leucht ?? 0 };
+      leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0 };
     this.liste.push(s);
     return s;
   }
   schritt(dt) {
     if (dt > 0) for (const s of this.liste) {
-      s.t += dt; if (s.t < 0 || s.halt || s.steig) continue;
+      s.t += dt;
+      if (s.kuehl > 0 && s.leucht > 0 && s.t > 0) s.leucht *= Math.exp(-dt / s.kuehl);   // Glut kühlt ab
+      if (s.t < 0 || s.halt || s.steig) continue;
       s.v.y -= 9.8 * s.schwer * dt; s.v.multiplyScalar(Math.exp(-s.luft * dt));
       s.p.addScaledVector(s.v, dt);
       const boden = s.boden + s.rad * 0.8;
@@ -271,6 +275,9 @@ export class Risse {
       })();
       const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), m);
       mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.012; mesh.visible = false; mesh.renderOrder = 3;
+      // nicht nach Sichtfeld aussortieren: das Vorwärmen legt den Riss weit unter die Welt, sonst entsteht sein Shader erst beim ersten
+      // Zauber im Spiel (Hängermessung 17.12.: einzige Pipeline, die nach dem Laden noch gebaut wurde)
+      mesh.frustumCulled = false;
       szene.add(mesh);
       this.liste.push({ mesh, U, frei: true, t: 0 });
     }

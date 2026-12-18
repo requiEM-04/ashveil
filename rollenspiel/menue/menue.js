@@ -3,8 +3,8 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.113';
-import * as D from './daten.js?v=n0.113';
+import * as G from './glsl.js?v=n0.116';
+import * as D from './daten.js?v=n0.116';
 
 THREE.ColorManagement.enabled = false;
 
@@ -764,8 +764,10 @@ function grundZeigen(was, e) {
   const text = e instanceof Event ? e.type + (e.target && e.target.src ? ' ' + datei(e.target.src) : '') : (e && (e.message || e.name)) || e;
   if (g) g.textContent = ' · ' + was + ': ' + String(text).slice(0, 90);
 }
-export function menueStarten({ los }) {
+// ohneIntro: zurück aus dem Spiel (n0.116), Zeichen und Menüpunkte stehen gleich da
+export function menueStarten({ los, ohneIntro = false }) {
   S.los = los;
+  if (ohneIntro) S.introStart = -INTRO - 0.01;
   return start().catch(e => {
     grundZeigen('Standbild', e);
     document.body.classList.add('ohne-webgl', 'menue-da');

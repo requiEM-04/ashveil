@@ -1,0 +1,121 @@
+/* Regelbuch: Rahmen im Look des Hauptmenüs (eckig, Kapitälchen, Grün aktiv, Altgold-Linien), innen die weiße Erklär-Tafel.
+   Keine runden Ecken, nichts markierbar, keine Klick-Töne. */
+@font-face { font-family: 'Figtree'; src: url('../../schrift/figtree-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Figtree'; src: url('../../schrift/figtree-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Figtree'; src: url('../../schrift/figtree-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  --gruen: #c5d8a0; --gruen-tief: #8e9b6c; --rand: rgba(139, 150, 112, .3); --knochen: #e8dcc8; --text: #b9b5a6; --leise: #7a7b73;
+  --gold: #b08d3c; --gold-hell: #c9a96a; --karmesin: #9e1c26;
+  --serif: "EB Garamond", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --sans: "Figtree", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c0b; color: var(--text); font-family: var(--serif);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border-radius: 0; }
+
+#regelbuch {
+  position: fixed; inset: 0; display: grid; grid-template-columns: minmax(200px, 250px) 1fr; grid-template-rows: auto 1fr;
+  gap: 14px 26px; padding: max(16px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse 90% 70% at 60% 35%, #171a18, #070808 78%);
+}
+
+/* ---------- Kopf: Titel zwischen Rauten, rechts Zurück ---------- */
+.kopf { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; position: relative; }
+.kopf::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 169, 106, .5) 18%, rgba(232, 214, 170, .7) 50%, rgba(201, 169, 106, .5) 82%, transparent); }
+.titel { display: flex; align-items: center; gap: 14px; }
+.titel h1 { margin: 0; font: 400 clamp(22px, 2vw, 32px)/1 var(--serif); font-variant: small-caps; letter-spacing: .2em; color: var(--knochen); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); }
+.raute { width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid var(--gold); background: rgba(176, 141, 60, .3); flex: none; }
+
+/* ---------- Knöpfe wie im Menü ---------- */
+.knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 0 16px; cursor: pointer;
+  font: 400 16px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: rgba(232, 220, 200, .86);
+  background: rgba(12, 13, 13, .42); border: 1px solid var(--rand); text-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+  transition: color .25s, border-color .25s, box-shadow .25s; }
+.knopf:hover, .knopf:focus-visible { color: var(--gruen); border-color: rgba(139, 150, 112, .65); box-shadow: 0 0 18px -6px rgba(197, 216, 160, .45); outline: none; }
+.knopf kbd { font: 600 11px/1 var(--sans); letter-spacing: .04em; padding: 3px 5px; border: 1px solid rgba(139, 150, 112, .35); color: var(--leise); }
+.pfeil { width: 9px; height: 9px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; }
+.pfeil.l { transform: translateX(2px) rotate(45deg); }
+.pfeil.r { transform: translateX(-2px) rotate(-135deg); }
+
+/* ---------- Kapitel links ---------- */
+.kapitel { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(176, 141, 60, .35) transparent; padding-right: 4px; }
+.kap { position: relative; display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 10px 12px 10px 16px; text-align: left; cursor: pointer;
+  background: transparent; border: 1px solid transparent; font: 400 clamp(16px, 1.25vw, 20px)/1.15 var(--serif); font-variant: small-caps; letter-spacing: .12em;
+  color: rgba(232, 220, 200, .72); transition: color .25s, border-color .25s, background .25s; }
+.kap .nr { font: 600 12px/1 var(--sans); letter-spacing: .08em; color: var(--leise); width: 1.6em; flex: none; }
+.kap::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; background: var(--gruen); opacity: 0; transition: opacity .25s; }
+.kap:hover, .kap:focus-visible { color: var(--gruen); outline: none; border-color: rgba(139, 150, 112, .35); background: rgba(12, 13, 13, .4); }
+.kap.an { color: var(--gruen); background: linear-gradient(90deg, rgba(197, 216, 160, .07), transparent); }
+.kap.an::before { opacity: 1; }
+.kap.an .nr { color: var(--gold-hell); }
+.szenen { list-style: none; margin: 2px 0 10px; padding: 0 0 0 44px; display: none; }
+.kap.an + .szenen { display: block; }
+.szenen button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; cursor: pointer; background: none; border: 0; text-align: left;
+  font: 400 14px/1.25 var(--sans); color: var(--leise); transition: color .2s; }
+.szenen button::before { content: ""; width: 6px; height: 6px; flex: none; transform: rotate(45deg); border: 1px solid currentColor; }
+.szenen button:hover, .szenen button:focus-visible { color: var(--knochen); outline: none; }
+.szenen button.gesehen { color: #9c9a8c; }
+.szenen button.gesehen::before { background: rgba(176, 141, 60, .45); border-color: var(--gold); }
+.szenen button.an { color: var(--knochen); }
+.szenen button.an::before { background: var(--gruen); border-color: var(--gruen); }
+
+/* ---------- Bühne: die weiße Erklär-Tafel, so groß wie es passt (16:9) ---------- */
+.buehne-spalte { display: flex; flex-direction: column; align-items: center; min-height: 0; }
+.buehne { position: relative; width: min(100%, calc((100dvh - 210px) * 16 / 9)); aspect-ratio: 16 / 9; flex: none; background: #fbfaf7; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(176, 141, 60, .28), 0 30px 70px -30px rgba(0, 0, 0, .95); }
+/* Altgold-Winkel wie an den Tafeln im Spiel */
+.buehne::after { content: ""; position: absolute; inset: 0; pointer-events: none; --w: rgba(176, 141, 60, .55);
+  background:
+    linear-gradient(var(--w), var(--w)) left 6px top 6px / 14px 1.5px no-repeat, linear-gradient(var(--w), var(--w)) left 6px top 6px / 1.5px 14px no-repeat,
+    linear-gradient(var(--w), var(--w)) right 6px top 6px / 14px 1.5px no-repeat, linear-gradient(var(--w), var(--w)) right 6px top 6px / 1.5px 14px no-repeat,
+    linear-gradient(var(--w), var(--w)) left 6px bottom 6px / 14px 1.5px no-repeat, linear-gradient(var(--w), var(--w)) left 6px bottom 6px / 1.5px 14px no-repeat,
+    linear-gradient(var(--w), var(--w)) right 6px bottom 6px / 14px 1.5px no-repeat, linear-gradient(var(--w), var(--w)) right 6px bottom 6px / 1.5px 14px no-repeat; }
+#tafel { display: block; width: 100%; height: 100%; }
+#tafel * { transform-box: fill-box; transform-origin: center; }
+#tafel text { font-family: var(--sans); }
+
+/* ---------- Leiste unter der Tafel ---------- */
+.leiste { display: flex; align-items: center; gap: 8px; width: min(100%, calc((100dvh - 210px) * 16 / 9)); margin-top: 14px; }
+.leiste .knopf { min-width: 44px; }
+#halt { min-width: 96px; }
+.fortschritt { flex: 1; display: flex; gap: 6px; align-items: center; min-height: 40px; margin-left: 8px; }
+.fortschritt button { flex: 1; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; }
+.fortschritt i { display: block; width: 100%; height: 4px; background: rgba(139, 150, 112, .22); overflow: hidden; }
+.fortschritt b { display: block; height: 100%; background: var(--gruen); transform-origin: 0 50%; transform: scaleX(0); }
+.fortschritt button:hover i, .fortschritt button:focus-visible i { background: rgba(139, 150, 112, .45); outline: none; }
+.fortschritt button:focus-visible { outline: none; }
+.zaehler { font: 600 13px/1 var(--sans); color: var(--leise); min-width: 3.4em; text-align: right; letter-spacing: .04em; }
+.merke { width: min(100%, calc((100dvh - 210px) * 16 / 9)); margin: 12px 0 0; min-height: 2.8em; font: 400 clamp(15px, 1.1vw, 18px)/1.45 var(--serif); color: var(--text); }
+.merke b { font-weight: 400; font-variant: small-caps; letter-spacing: .12em; color: var(--gruen); margin-right: .5em; }
+
+/* ---------- Niedrig (Handy quer, kleines Fenster): alles enger, Kapitel bleiben links ---------- */
+@media (max-height: 560px) {
+  #regelbuch { grid-template-columns: minmax(150px, 190px) 1fr; gap: 8px 16px;
+    padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .kopf { padding-bottom: 6px; }
+  .titel h1 { font-size: 19px; }
+  .knopf { min-height: 32px; padding: 0 10px; font-size: 14px; }
+  .kap { padding: 6px 8px 6px 12px; font-size: 15px; }
+  .kap .nr { display: none; }
+  .szenen { padding-left: 14px; margin-bottom: 4px; }
+  .szenen button { padding: 4px 6px; font-size: 12px; }
+  .buehne, .leiste, .merke { width: min(100%, calc((100dvh - 112px) * 16 / 9)); }
+  .leiste { margin-top: 8px; }
+  .fortschritt { min-height: 32px; }
+  .fortschritt button { height: 32px; }
+  .merke { display: none; }
+}
+/* ---------- Schmal und hochkant (Handy): Kapitel als Leiste oben ---------- */
+@media (max-width: 860px) and (orientation: portrait) {
+  #regelbuch { grid-template-columns: 1fr; grid-template-rows: auto auto auto; align-content: start; gap: 10px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .kapitel { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 0 4px; gap: 2px; }
+  .kap { flex: none; width: auto; white-space: nowrap; padding: 8px 12px; font-size: 15px; }
+  .kap .nr { display: none; }
+  .kap::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 2px; }
+  .szenen, .kap.an + .szenen { display: none; }
+  .buehne, .leiste, .merke { width: 100%; }
+}

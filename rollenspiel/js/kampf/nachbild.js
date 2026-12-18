@@ -4,8 +4,8 @@
 // Auf „leicht“ ohne Nachbearbeitung: dann nur Frost als Farbfilter auf dem Bild (kein Leuchten, kein Flimmern).
 import * as T from 'drei';
 import { bloom } from '../../../vendor/gpu/bloom.js?v=r187';
-import { rauschTextur } from './feuer.js?v=n0.113';
-import { RUHE } from '../ruhe.js?v=n0.113';
+import { rauschTextur } from './feuer.js?v=n0.116';
+import { RUHE } from '../ruhe.js?v=n0.116';
 
 const TSL = T.TSL;
 const _p = new T.Vector3();
@@ -100,9 +100,10 @@ export class Nachbild {
     const U = this.U, k = this.g.kamera;
     U.FROST.value = this.frost; U.BLITZ.value = this.blitzW; U.WUCHT.value = this.wuchtW; U.NZ.value = this.uhr; U.ASP.value = k.aspect;
     if (!this.an) {
-      // ohne Nachbearbeitung: Frost als Filter (grau, etwas kühler), Blitz als kurze Aufhellung
+      // ohne Nachbearbeitung: Frost als Filter (blasser, etwas kühler), Blitz als kurze Aufhellung. Nicht ganz grau (Video 16.12.:
+      // ganze Welt 2 s grau; ohne Nachbearbeitung fehlt das Akzent-Fenster, die Glut der Ulti-Steine soll noch farbig bleiben)
       const f = this.frost, b = this.blitzW;
-      this.g.canvas.style.filter = f > 0.01 || b > 0.01 ? `saturate(${(1 - 0.8 * f).toFixed(3)}) brightness(${(1 + 0.6 * b).toFixed(3)})` : '';
+      this.g.canvas.style.filter = f > 0.01 || b > 0.01 ? `saturate(${(1 - 0.5 * f).toFixed(3)}) brightness(${(1 + 0.6 * b).toFixed(3)})` : '';
       return;
     }
     // Leuchten: am hellen Tag erst bei mehr Licht (sonst glüht der helle Boden mit)
