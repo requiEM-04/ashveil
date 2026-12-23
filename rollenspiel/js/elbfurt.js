@@ -626,44 +626,29 @@ function fernBauen(wald, gruppe, gltf) {
         if (!v) return;
         const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
         im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+        if (/_laub$/.test(o.material.name)) im.renderOrder = 12;   // nach den nahen Bäumen (wald.js: 10, 11)
         gruppe.add(im); netze.push(im);
       });
     }
-    // volle Stufe ohne Schatten (zwischen schattenAb und wald.nah): gleiche Netze und Materialien, eigener Zeichenaufruf.
-    // Messung 14.12. (Friedhof, swiftshader mittel): Baumschatten kosteten mehr als die Hälfte der Bildzeit (0,78 → 1,67 ohne)
-    const mitte = (S.stufen[0] || []).filter(m => m.castShadow).map(m => {
-      const im = new T.InstancedMesh(m.geometry, m.material, S.liste.length);
-      im.count = 0; im.castShadow = false; im.receiveShadow = m.receiveShadow; im.frustumCulled = false;
-      gruppe.add(im); return im;
-    });
-    if (netze.length || mitte.length) sorten.push({ S, alle: S.liste, netze, mitte });
+    if (netze.length) sorten.push({ S, alle: S.liste, netze });
   }
   return sorten.length ? sorten : null;
 }
-// Verteilen nach Abstand zur Kamera: < schattenAb Wald-Klasse (volle Stufe mit Schatten), bis nahAb volle Stufe ohne Schatten,
-// bis fernAb wieder die Wald-Klasse (ihre Stufe 1), dahinter das ferne Holz
-function fernVerteilen(fern, kp, fernAb, schattenAb = 0, nahAb = 0) {
-  const F2 = fernAb * fernAb, S2 = schattenAb * schattenAb, N2 = nahAb * nahAb;
+// Verteilen nach Abstand zur Kamera: bis fernAb die Wald-Klasse (ihre zwei Stufen und die Schattenformen), dahinter das ferne Holz
+function fernVerteilen(fern, kp, fernAb) {
+  const F2 = fernAb * fernAb;
   for (const f of fern) {
     const nah = [];
-    let k = 0, j = 0;
+    let k = 0;
     for (const b of f.alle) {
-      const d2 = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2;
-      if (d2 >= F2 && f.netze.length) {
-        if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;   // fern, ohne Schatten: nur im Sichtfeld
-        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
-        for (const m of f.netze) m.setMatrixAt(k, _m);
-        k++;
-      } else if (d2 >= S2 && d2 < N2 && f.mitte.length) {
-        if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;
-        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
-        for (const m of f.mitte) m.setMatrixAt(j, _m);
-        j++;
-      } else nah.push(b);
+      if ((b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < F2) { nah.push(b); continue; }
+      if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;   // fern, ohne Schatten: nur im Sichtfeld
+      _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+      for (const m of f.netze) m.setMatrixAt(k, _m);
+      k++;
     }
     f.S.liste = nah;
     for (const m of f.netze) { m.count = k; m.instanceMatrix.needsUpdate = true; }
-    for (const m of f.mitte) { m.count = j; m.instanceMatrix.needsUpdate = true; }
   }
 }
 
@@ -1193,9 +1178,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   let fern = null, fernMal = 0, fernStand = -1;
   const fernAlt = new T.Vector3(1e9, 0, 0), fernAb = stufe === 'leicht' ? 55 : stufe === 'hoch' ? 130 : 80;
   // Bäume werfen nur bis hier Schatten (der Schattenbereich der Sonne reicht 32 m um den Helden, dahinter fällt es nachts kaum auf)
-  const schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
+  wald.schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
   wald.laden = async loader => {
-    const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
+    const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').then(g => { werkstoffe(g.scene, 'wald'); return g; }).catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
     await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader), bewuchs.laden(loader).catch(e => console.warn('Elbfurt: Bewuchs fehlt', e))]);
     await werkstoffeBereit();
     fern = fernBauen(wald, gruppe, await fernGltf);
@@ -1210,7 +1195,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   wald.bild = (kp, sofort) => {
     // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
     if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25 || fernStand !== SICHT.stand)) {
-      fernAlt.copy(kp); fernStand = SICHT.stand; fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
+      fernAlt.copy(kp); fernStand = SICHT.stand; fernVerteilen(fern, kp, fernAb); waldBild(kp, true);
     } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
     bewuchs.bild(kp, sofort);

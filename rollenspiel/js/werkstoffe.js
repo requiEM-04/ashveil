@@ -39,6 +39,12 @@ const STOFFE = {
   stroh:        { tex: 'stroh', gross: 1.1, norm: 1.2, moos: 0.3, oben: 0.05, fuss: 0.4 },
   leinen:       { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0.05, fuss: 0.8, flecken: 0.45, fahnen: 0.6 },
   rinde:        { tex: 'rinde', gross: [1.2, 2.4], norm: 1.3, moos: 0.35, fuss: 0.3 },
+  // Bäume (baum_*.glb, wald_fern.glb): UV in Metern, längs des Stamms
+  eiche_rinde:  { tex: 'rinde', gross: [1.2, 2.2], norm: 1.5, moos: 0.42, fuss: 0.35, fahnen: 0.15 },
+  buche_rinde:  { tex: 'rinde_buche', gross: [1.2, 2.0], norm: 0.9, moos: 0.3, fuss: 0.4, fahnen: 0.3 },
+  tanne_rinde:  { tex: 'rinde_tanne', gross: [1.2, 1.8], norm: 1.4, moos: 0.28, fuss: 0.3, fahnen: 0.1 },
+  totholz_rinde:{ tex: 'rinde', gross: [1.2, 2.2], norm: 1.4, moos: 0.46, oben: 0.2, fuss: 0.25, fahnen: 0, ton: [0.92, 0.88, 0.82] },
+  tot_rinde:    { tex: 'holz', gross: [1.2, 1.2], norm: 1.4, moos: 0.3, fuss: 0.5, fahnen: 0.4, ton: [1.05, 1.08, 1.1] },
   erde:         { tex: 'erde', gross: 2.4, norm: 1.2, moos: 0.3, fuss: 0, fahnen: 0 },
   sack:         { tex: 'leinen', gross: 0.34, norm: 0.8, moos: 0, fuss: 0.5, fahnen: 0, ton: [0.62, 0.52, 0.4] },
 };

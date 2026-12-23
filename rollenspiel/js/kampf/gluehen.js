@@ -25,7 +25,7 @@ export class Gluehen {
       const t = texture(quelle), p = this.lagen[0].von, u = uv();
       let summe = vec3(0), gewicht = float(0);
       for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const c = t.sample(u.add(p.mul(vec2(x, y)))).level(0).rgb.min(40), l = dot(c, HELL), g = float(1).div(l.mul(0.5).add(1));
+        const c = t.sample(u.add(p.mul(vec2(x, y)))).level(0).rgb.min(12), l = dot(c, HELL), g = float(1).div(l.mul(0.5).add(1));
         const ueber = max(l.sub(this.schwelle), 0);
         summe = summe.add(c.mul(ueber.div(max(l, 1e-4))).mul(g)); gewicht = gewicht.add(g);
       }
