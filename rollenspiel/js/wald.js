@@ -7,7 +7,7 @@ import * as T from 'drei';
 import { SICHT } from './sicht.js?v=n0.118';
 import { durchsicht } from './durchsicht.js?v=n0.118';
 import { laubLicht } from './himmel.js?v=n0.118';
-import { werkstoffe } from './werkstoffe.js?v=n0.118';
+import { werkstoffe, werkstoffeBereit, laubBild } from './werkstoffe.js?v=n0.118';
 import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
 
 const WALD = new URL('../../modelle/wald/', import.meta.url).href;
@@ -76,8 +76,8 @@ export class Wald {
 
   async laden(loader) {
     const lade = n => loader.loadAsync(WALD + n + '.glb').then(g => { werkstoffe(g.scene, 'wald'); return g; }), P = this.plaetze;
-    const laub = LAUB ? null : new T.TextureLoader().loadAsync(WALD + 'laub.webp').then(t => { t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; LAUB = t; });
-    const [baeume, felsen, holz, boden] = await Promise.all([Promise.all(SORTEN.map(n => lade('baum_' + n))), lade('wald_felsen'), lade('wald_totholz'), P.boden?.length ? lade('wald_boden') : null, laub]);
+    LAUB = laubBild();
+    const [baeume, felsen, holz, boden] = await Promise.all([Promise.all(SORTEN.map(n => lade('baum_' + n))), lade('wald_felsen'), lade('wald_totholz'), P.boden?.length ? lade('wald_boden') : null, werkstoffeBereit()]);
     // ---------- Bäume ----------
     SORTEN.forEach((sorte, i) => {
       const liste = P.baeume.filter(b => b.sorte === sorte);

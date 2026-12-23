@@ -5,7 +5,7 @@
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
 import { rauschTextur } from './rauschen.js?v=n0.118';
-import { LUFT, GEGENLICHT } from './himmel.js?v=n0.118';
+import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.118';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
@@ -70,7 +70,7 @@ const KLOSTER = /^(kreuzgang|kirchdach|apsis|krypta)/;
 let STUFE = 'mittel';
 const BILDER = new Map(), MATERIAL = new Map(), warten = [];
 
-function bild(datei, farbe) {
+function bild(datei, farbe, voll = false) {
   let t = BILDER.get(datei);
   if (t) return t;
   t = new T.Texture();
@@ -81,11 +81,23 @@ function bild(datei, farbe) {
   BILDER.set(datei, t);
   const wahl = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' };
   // „leicht“: halbe Kante (ein Viertel Speicher), dort zählt die Bandbreite
-  if (STUFE === 'leicht') Object.assign(wahl, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' });
+  if (STUFE === 'leicht' && !voll) Object.assign(wahl, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' });
   warten.push(fetch(ORDNER + datei).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.blob(); })
     .then(b => createImageBitmap(b, wahl)).then(b => { t.image = b; t.needsUpdate = true; })
     .catch(e => console.warn('Werkstoff fehlt:', e.message)));
   return t;
+}
+
+// Ein Bild für alles Laub: Bäume (wald.js) und der Efeu an den Mauern (Material efeu_laub, UV zeigt in dasselbe Bild)
+export const laubBild = () => bild('../../wald/laub.webp', true, true);
+let EFEU = null;
+function efeu() {
+  if (EFEU) return EFEU;
+  const { float, mix, smoothstep, positionView, normalViewGeometry } = T.TSL;
+  EFEU = new T.MeshStandardNodeMaterial({ name: 'efeu_laub', map: laubBild(), alphaTest: 0.45, side: T.DoubleSide, roughness: 0.8, metalness: 0, vertexColors: true });
+  EFEU.alphaTestNode = mix(float(0.45), float(0.2), smoothstep(8, 70, positionView.z.negate()));   // ferne Mipmap-Stufen verwischen die Lücken
+  EFEU.normalNode = normalViewGeometry;
+  return laubLicht(EFEU, { durch: 0.25 });
 }
 
 let RAUSCH = null;
@@ -148,6 +160,7 @@ export function werkstoff(alt, { datei = '', kulisse = false, bunt = alt?.vertex
   if (!alt) return alt;
   let name = als || alt.name.replace(/\.\d+$/, '');
   if (stein && /^mauer/.test(name)) name = 'brocken';
+  if (name === 'efeu_laub') return efeu();
   if (name === 'mauer' && KLOSTER.test(datei)) name = 'mauer_kloster';
   const s = STOFFE[name];
   if (!s) return alt;
@@ -190,4 +203,4 @@ export function werkstoffe(szene, datei = '', { stufe, kulisse = false } = {}) {
   return szene;
 }
 // Wartet, bis alle bis jetzt angeforderten Bilder da sind (sonst blitzen graue Flächen auf)
-export async function werkstoffeBereit() { while (warten.length) await Promise.all(warten.splice(0)); }
+export async function werkstoffeBereit() { for (let n = -1; n !== warten.length;) { n = warten.length; await Promise.all(warten); } }
