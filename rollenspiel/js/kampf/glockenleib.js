@@ -24,7 +24,8 @@ const r2 = x => +(+x).toFixed(2);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
-const MODELL = new URL('../../../modelle/gegner/glockenleib.glb', import.meta.url).href;
+const MODELL = new URL('../../../modelle/figuren56/glockenleib56.glb', import.meta.url).href;
+const MODELL_ALT = new URL('../../../modelle/gegner/glockenleib.glb', import.meta.url).href;   // Rückfall, gleicher Knotenbaum
 
 // Alte Glocke: Grünspan in Läufen von oben und in den Mulden, dort matt; dazwischen bleibt blanke Bronze
 function patina(alt) {
@@ -81,7 +82,7 @@ export class Glockenleib {
   }
 
   async laden(loader) {
-    const s = (await loader.loadAsync(MODELL)).scene;
+    const s = (await loader.loadAsync(MODELL).catch(() => loader.loadAsync(MODELL_ALT))).scene;
     this.obj = s;
     const N = this.N = {};
     s.traverse(o => { if (/^gl_/.test(o.name)) N[o.name.slice(3)] = o; });
@@ -105,9 +106,12 @@ export class Glockenleib {
     };
     eigen(N.knie_l, 'knie_l'); eigen(N.knie_r, 'knie_r'); eigen(N.kern, 'kern'); eigen(N.pulver, 'pulver');
     for (let i = 0; i < 4; i++) eigen(N['siegel_' + i], 'siegel_' + i);
+    // Risse in der Glocke glimmen mit dem Kern (ein Material für Glocke und Scherbe)
+    let riss = null; s.traverse(o => { if (o.isMesh && o.material.name === 'gl56_riss') riss = o.material; });
+    this.glanz.riss = riss ? [{ m: riss, basis: riss.emissive.clone(), st: riss.emissiveIntensity ?? 1 }] : [];
     const gesehen = new Set();
     s.traverse(o => {
-      if (!o.isMesh || gesehen.has(o.material) || !/bronze|holz|kohle|eisen/.test(o.material.name)) return;
+      if (!o.isMesh || gesehen.has(o.material) || !/bronze|holz|kohle|eisen|gl56_(rumpf|glied)/.test(o.material.name)) return;
       gesehen.add(o.material); o.material.emissive = o.material.emissive || new T.Color(); this.huelle.push(trefferGlut(o.material));
     });
     // Ruhelage zum Zurücksetzen (Scherbe und Kanone fallen ab)
@@ -874,9 +878,11 @@ export class Glockenleib {
     const setz = (n, st) => { for (const g of this.glanz[n] || []) { g.m.emissive.copy(g.basis); g.m.emissiveIntensity = g.st * st; } };
     for (const n of TEILE) { const z = this.ziel[n]; z.leuchten = Math.max(0, z.leuchten - dt * 4); }
     setz('kern', this.tot ? 0.05 : (this.kernOffen ? 1.6 : 0.8) * puls + this.ziel.kern.leuchten);
+    setz('riss', this.tot ? 0.03 : (this.kernOffen ? 1.3 : 0.7) * puls + this.ziel.kern.leuchten * 0.6);
     for (const s of ['knie_l', 'knie_r']) setz(s, this.ziel[s].tot ? 0.05 : (0.4 + 0.6 * this.ziel[s].wert / W.knie) * puls + this.ziel[s].leuchten);
     for (let i = 0; i < 4; i++) setz('siegel_' + i, (this.tot ? 0.1 : puls) + this.ziel['siegel_' + i].leuchten);
     setz('pulver', this.nassBis > this.uhr ? 0.1 : puls);
+    this.N.pulver.visible = !this.ziel.pulver.tot;   // nach der Explosion sind die Fässer weg
     const l = this.ziel.leib.leuchten ** 2 * 0.35;
     for (const m of this.huelle) m.emissive.setRGB(l, l * 0.55, l * 0.3);
     // Leiste

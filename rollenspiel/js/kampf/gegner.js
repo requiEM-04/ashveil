@@ -1014,9 +1014,13 @@ export class Gegner {
       pose('Pistole_Bereit', { schleife: true, voll: false, ein: 0.2 });
       g.wahlT = (g.wahlT ?? 0) - dt;
       const nahDran = !verloren && d < F.nah;
-      if (g.wahlT <= 0 || nahDran && g.deckungI !== D.indexOf(this.fernsteDeckung(D, H))) {
+      // Nicht endlos fliehen: Bis 23.12. pendelte er zwischen zwei Deckungen, solange der Held nah war, und schoss nie. Jetzt lohnt der
+      // Wechsel nur, wenn die andere Deckung klar weiter weg ist, und nach 3 s Flucht stellt er sich und schießt aus der Nähe.
+      g.fluchtT = nahDran ? (g.fluchtT || 0) + dt : Math.max(0, (g.fluchtT || 0) - dt);
+      const vomHelden = q => Math.hypot(q.x - H.x, q.z - H.z), fern = nahDran && this.fernsteDeckung(D, H), jetzt = D[g.deckungI];
+      if (g.wahlT <= 0 || nahDran && D[g.deckungI] !== fern && (!jetzt || vomHelden(fern) > vomHelden(jetzt) + 2.5)) {
         g.wahlT = 3;
-        if (nahDran) g.deckungI = D.indexOf(this.fernsteDeckung(D, H));
+        if (nahDran) g.deckungI = D.indexOf(fern);
         else {
           // beste Deckung: Sicht auf den Helden, Abstand nahe 18 m (nicht unter nah + 2, nicht über weite − 2), kurzer Weg;
           // an der eigenen bleibt er, bis er wechsel Schüsse abgegeben hat, dann will er weg
@@ -1031,9 +1035,10 @@ export class Gegner {
         }
       }
       const q = D[g.deckungI] || D[0], ab = Math.hypot(q.x - g.p.x, q.z - g.p.z);
-      if (ab > 0.6) { ziel = q; tempo = nahDran || ab > 4 ? g.w.lauf : 2.0; blick = ab > 3 ? Math.atan2(q.x - g.p.x, q.z - g.p.z) : zuHeld; }
+      const stellen = g.fluchtT > 3 && g.sicht && g.pause <= 0;
+      if (ab > 0.6 && !stellen) { ziel = q; tempo = nahDran || ab > 4 ? g.w.lauf : 2.0; blick = ab > 3 ? Math.atan2(q.x - g.p.x, q.z - g.p.z) : zuHeld; }
       else if (g.sicht && g.pause <= 0) {
-        g.zustand = 'zielen'; g.t = d < 6 ? F.zielen * 0.35 : 0; g.sperre = null;   // ganz nah schneller im Anschlag
+        g.zustand = 'zielen'; g.t = d < 6 ? F.zielen * 0.35 : 0; g.sperre = null; g.fluchtT = 0;   // ganz nah schneller im Anschlag
         g.pose = 'Pistole_Zielen'; g.held.spiele('Pistole_Zielen', { schleife: true, voll: false, ein: 0.17 });
       } else if (!g.sicht) {
         // an der Deckung ohne Sicht: kurz warten, dann die nächste versuchen
