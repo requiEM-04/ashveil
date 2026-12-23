@@ -26,7 +26,7 @@ import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
 import { Schattenwurf } from './schattenwurf.js?v=n0.118';
 import { Bewuchs } from './bewuchs.js?v=n0.118';
 import { LUFT, himmelGrund } from './himmel.js?v=n0.118';
-import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.118';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.118';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -81,7 +81,7 @@ export async function laden() {
   for (let i = 0; i < u.length; i++) HQ[i] = h.hmin + u[i] * k;
   maske.flipY = false; maske.colorSpace = T.NoColorSpace; maske.generateMipmaps = true;
   maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping;
-  MASKE = maske;
+  MASKE = maske; INSEL_BILDER.add(maske);
   if (D.titel) { TITEL = D.titel; UNTER = D.unter || ''; }
   // Ankunft von der Nachbarinsel (&von=N), sonst der Start der Insel
   const an = ankunftVon(D.marker) || D.marker.start;
@@ -124,9 +124,13 @@ function bodenMaterial(stufe) {
   const leicht = stufe === 'leicht', aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 1;
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
-    const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; t.flipY = false;
-    if (farbe) t.colorSpace = T.SRGBColorSpace;
+    const t = dauerBild('boden/' + name, () => {
+      const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
+      t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; t.flipY = false;
+      if (farbe) t.colorSpace = T.SRGBColorSpace;
+      return t;
+    });
+    if (t.anisotropy !== aniso) { t.anisotropy = aniso; if (t.image) t.needsUpdate = true; }   // andere Grafikstufe
     return t;
   };
   const M = D.maske, nxm = (D.hoehe.nx - 1) * (D.hoehe.raster / M.raster) + 1, nzm = (D.hoehe.nz - 1) * (D.hoehe.raster / M.raster) + 1;
@@ -200,7 +204,7 @@ function wasserMaterial() {
   const roh = new Uint8Array(h.nx * h.nz);
   for (let i = 0; i < roh.length; i++) roh[i] = Math.max(0, Math.min(255, Math.round((HQ[i] - spiegel + 3) / SPANNE * 255)));
   const grundT = new T.DataTexture(roh, h.nx, h.nz, T.RedFormat);
-  grundT.magFilter = grundT.minFilter = T.LinearFilter; grundT.unpackAlignment = 1; grundT.needsUpdate = true;
+  grundT.magFilter = grundT.minFilter = T.LinearFilter; grundT.unpackAlignment = 1; grundT.needsUpdate = true; INSEL_BILDER.add(grundT);
 
   const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
   const p = positionWorld.xz, zeit = LUFT.zeit;
@@ -221,20 +225,18 @@ function wasserMaterial() {
   return m;
 }
 // Kleine Wellen als Normalen (rg) und ihre Höhe (b), einmal aus dem Bodenrauschen gerechnet
-let WELLEN = null;
-function wellenTextur() {
-  if (WELLEN) return WELLEN;
+const wellenTextur = () => dauerBild('wellen', () => {
   const R0 = rauschTextur().image, n = R0.width, q = R0.data, aus = new Uint8Array(n * n * 4);
   const H = (i, j) => { const k = (((j + n) % n) * n + ((i + n) % n)) * 4; return q[k + 3] * 0.55 + q[k + 2] * 0.45; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = (j * n + i) * 4, wert = x => Math.max(0, Math.min(255, Math.round(127.5 + x * 14)));
     aus[k] = wert(H(i - 1, j) - H(i + 1, j)); aus[k + 1] = wert(H(i, j - 1) - H(i, j + 1)); aus[k + 2] = H(i, j); aus[k + 3] = 255;
   }
-  WELLEN = new T.DataTexture(aus, n, n);
-  WELLEN.wrapS = WELLEN.wrapT = T.RepeatWrapping; WELLEN.magFilter = T.LinearFilter; WELLEN.minFilter = T.LinearMipmapLinearFilter;
-  WELLEN.generateMipmaps = true; WELLEN.needsUpdate = true;
-  return WELLEN;
-}
+  const t = new T.DataTexture(aus, n, n);
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+});
 
 // ---------- Gelände-Kacheln (höchstens 256 × 256 Felder) aus der Höhenkarte, Normalen aus der Höhe ----------
 function kachel(i0, i1, j0, j1) {
@@ -489,7 +491,7 @@ async function kulisseLaden(gruppe, loader) {
   const K = D.marker.kulisse;
   if (!K) return;
   try {
-    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), new T.TextureLoader().loadAsync(ORDNER + 'baeume_fern.webp').catch(() => null)]);
+    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), dauerBild('baeume_fern', () => new T.TextureLoader().loadAsync(ORDNER + 'baeume_fern.webp').catch(() => null))]);
     const s = werkstoffe(gltf.scene, K.datei, { stufe: STUFE, kulisse: true });
     // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
     s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); kohleMat(o.material); } });

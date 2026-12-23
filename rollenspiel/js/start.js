@@ -37,6 +37,7 @@ import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.11
 import { Nachbild } from './kampf/nachbild.js?v=n0.118';
 import { randPuls } from './kampf/teilchen.js?v=n0.118';
 import { Tageszeit } from './tageszeit.js?v=n0.118';
+import { INSEL_BILDER } from './werkstoffe.js?v=n0.118';
 import { Netz, Mitspieler } from './netz/netz.js?v=n0.118';
 import { Ziele } from './kampf/ziele.js?v=n0.118';
 import { Zustand } from './kampf/zustand.js?v=n0.118';
@@ -1078,6 +1079,8 @@ async function start() {
     const geloest = DURCHGANG.abbauen();
     const tex = new Set();
     const leer = szeneLeeren(tex);
+    for (const t of INSEL_BILDER) tex.add(t);
+    INSEL_BILDER.clear();
     DAUER.alteTex = tex;   // freigegeben, sobald die neue Insel steht (start: nach den ersten Bildern)
     grafik._leere = null;
     nachbild.frost = nachbild.blitzW = nachbild.wuchtW = 0;

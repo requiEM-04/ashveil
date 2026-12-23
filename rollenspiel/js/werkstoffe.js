@@ -88,6 +88,13 @@ function bild(datei, farbe, voll = false) {
   return t;
 }
 
+// Bilder für elbfurt.js. Das Modul wird je Insel frisch geladen, hier bleiben sie liegen: vorher lud jeder Inselwechsel die zehn Bodenbilder
+// neu und die alten blieben im Grafikspeicher (rund 50 MB je Wechsel). machen() liefert das Bild oder ein Versprechen darauf.
+const DAUERBILD = new Map();
+export function dauerBild(name, machen) { if (!DAUERBILD.has(name)) DAUERBILD.set(name, machen()); return DAUERBILD.get(name); }
+// Was nur zu einer Insel gehört (Bodenmaske, Flusstiefe): start.js gibt es frei, sobald die nächste Insel steht
+export const INSEL_BILDER = new Set();
+
 // Ein Bild für alles Laub: Bäume (wald.js) und der Efeu an den Mauern (Material efeu_laub, UV zeigt in dasselbe Bild)
 export const laubBild = () => bild('../../wald/laub.webp', true, true);
 let EFEU = null;
