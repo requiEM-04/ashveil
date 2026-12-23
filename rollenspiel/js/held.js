@@ -435,7 +435,8 @@ export class Held {
       const c = this.clips.get(name);
       if (!c) return null;
       const oben = teil === 'oben';
-      const spuren = c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben);
+      // Gesichtsformen gehören zum alten Körper, die Figuren aus figuren56/ haben ihn nicht
+      const spuren = c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben && !(this.netze56 && /morphTargetInfluences/.test(t.name)));
       if (oben) { const b = basisSpur(c, this._ruhe); if (b) spuren.push(b); }
       this.teilCache.set(key, new T.AnimationClip(c.name + '_' + teil + kanal, c.duration, spuren));
     }
