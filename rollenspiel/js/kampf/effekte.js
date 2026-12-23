@@ -268,13 +268,13 @@ export class Effekte {
   // Rauch und Staub: quellende Schwaden, vom Himmel beleuchtet (Pulver, Explosion, Schutt)
   rauch(p, { n = 6, farbe = '#8d8a84', groesse = 0.7, dauer = 1.4, richtung = null, tempo = 0.6 } = {}) {
     const B = this.bilder; if (!B) return;
-    const f = linear(farbe, 0.42), boden = this._boden(p), rot = f[0] > f[1] * 1.6;   // dunkelroter Rauch des Zirkels glimmt von unten
+    const f = linear(farbe, 0.42), boden = this._boden(p), rot = f[0] > f[1] * 1.6;   // dunkelroter Rauch des Zirkels glimmt von unten, immer in den Farben des Schwarzen Feuers (nr 0)
     for (let i = 0, m = Math.max(1, Math.round(n * 0.7)); i < m; i++) {
       const v = new T.Vector3(zw(-1, 1) * tempo, zw(0.1, 0.5), zw(-1, 1) * tempo);
       if (richtung) v.addScaledVector(richtung, tempo * zw(1.2, 3.2));
       const h = zw(0.75, 1.15); 
       B.ballen.setzen({ p: p.clone().add(new T.Vector3(zw(-0.12, 0.12), zw(-0.1, 0.12), zw(-0.12, 0.12)).multiplyScalar(1 + groesse)), v, leben: dauer * zw(0.8, 1.45),
-        groesse: [groesse * zw(0.28, 0.42), groesse * zw(0.85, 1.25)], deck: zw(0.45, 0.7), farbe: [f[0] * h, f[1] * h, f[2] * h], glut: rot ? 0.5 : 0, glutAb: 2.5, auftrieb: 0.3, luft: 1.7, boden });
+        groesse: [groesse * zw(0.28, 0.42), groesse * zw(0.85, 1.25)], deck: zw(0.45, 0.7), farbe: [f[0] * h, f[1] * h, f[2] * h], glut: rot ? 0.5 : 0, nr: 0, glutAb: 2.5, auftrieb: 0.3, luft: 1.7, boden });
     }
   }
 

@@ -66,7 +66,7 @@ export const ERDBILD = {
   },
   _erdLeeren() { const A = this.erd; for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.risse, A.risseH, A.stoss, A.krumen, A.krumenH]) F.leeren(); },
   // Stein- und Bodenfarben gelten auch für die Nahkampf-Splitter: andere Elemente bekommen wieder den neutralen Stein
-  _erdElement(E) { erdeFarben(E.erde ?? ERDE_GRUND); ERDE.leucht.value.set(E.paletteMarke?.[2] ?? '#8a6a48'); },
+  _erdElement(E) { erdeFarben(E.erde ?? ERDE_GRUND); },
   _erdSchritt(welt, dt, kam) {
     const A = this.erd; if (!A) return;
     this.erdKrumenHell.value = 0.16 - 0.03 * tagAnteil();

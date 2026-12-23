@@ -2,6 +2,7 @@
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
 import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
+import { JETZT, elementFarbe, farbeSetzen } from './elementfarben.js?v=n0.118';
 import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.118';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
@@ -16,7 +17,7 @@ function puffer(g, name, daten, n, mindest) {
   a.array.set(daten); a.needsUpdate = true;
 }
 
-const { Fn, float, vec2, vec3, vec4, uniform, uv, texture, varying, normalize, positionLocal, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
+const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, normalize, positionLocal, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
 // ---------- Zufall mit Saat (gleiche Bilder bei jedem Lauf) ----------
 let SAAT = 1;
@@ -50,18 +51,13 @@ function wirbel(p, t, v, st) {
 
 // ---------- Funken: glühende Teilchen mit Spur, taumeln in der heißen Luft, prallen am Boden ab ----------
 export const FUNKEN_DECK = uniform(0);
-// Farbe der Glut, die Rauchballen von unten anleuchtet (Schwarzes Feuer: dunkles Karmesin)
-export const BALLEN_GLUT = uniform(new T.Color(0.38, 0.03, 0.025)), BALLEN_HEISS = uniform(new T.Color(3.6, 0.45, 0.1));
-// Brandfleck je Element: heiße und weißglühende Stufe der Glut, Untergrund (Ruß innen, versengter Rand, Ascheflocken)
-const LINF = (r, g, b) => uniform(new T.Color().setRGB(r, g, b));
-export const FLECK_HEISS = LINF(1.0, 0.3, 0.06), FLECK_WEISS = LINF(1.0, 0.66, 0.34);
-export const FLECK_RUSS = LINF(0.011, 0.009, 0.008), FLECK_RAND = LINF(0.085, 0.055, 0.032), FLECK_ASCHE = LINF(0.3, 0.29, 0.27);
 export class Funken {
   // o.deck / o.hell (Uniforms): eigener Deck-Wert und Helligkeit, z. B. Erdkrumen und Strohfasern (immer deckend, gedämpft)
+  // o.stufe: Helligkeit je Teilchen beim Setzen (Funktion), z. B. Blut dunkler als Wasser
   constructor(szene, n = 900, o = {}) {
     this.n = n; this.liste = [];
     const DECK = o.deck ?? FUNKEN_DECK, HELL = o.hell ?? float(1);
-    this.kuehl = o.kuehl ?? true;   // false: Farbe bleibt (Wassertropfen), sonst kühlt der Funke ins Rote ab und wird bräunlich
+    this.stufe = o.stufe ?? null; this.kuehl = o.kuehl ?? true;   // false: Farbe bleibt (Wassertropfen), sonst kühlt der Funke ins Rote ab und wird bräunlich
     // o.nah (m): Teilchen näher als das an der Kamera blenden aus (ein Tropfen, der auf die Kamera zufliegt, wird sonst ein großer weißer Stab)
     const NAH = o.nah ? smoothstep(o.nah * 0.4, o.nah, length(positionWorld.sub(cameraPosition))) : null;
     const { g, dat, farbe } = instanzEbene(n); this.dat = dat; this.farbe = farbe;
@@ -80,7 +76,7 @@ export class Funken {
       const ton = f.div(max(f.x, max(f.y, f.z)).max(1e-3));
       const deck = mix(ton.mul(0.95), vec3(1.0, 0.96, 0.86), pow(faden, 4.0).mul(0.6));
       const kd = clamp(k.mul(1.6), 0, 1).mul(DECK);
-      return vec4(mix(heiss.mul(k), deck.mul(HELL).mul(kd), DECK), kd);
+      return vec4(mix(heiss.mul(k), deck.mul(HELL).mul(d.z).mul(kd), DECK), kd);
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 30;
     szene.add(this.mesh);
@@ -89,7 +85,7 @@ export class Funken {
   // o: p, v, leben, farbe [r,g,b] (HDR), breite, schwer (g-Faktor), luft (Bremsen), auftrieb, ziel (Sog-Punkt), sog
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.shift();
-    this.liste.push({ p: o.p.clone(), v: o.v.clone(), t: 0, leben: o.leben ?? 0.8, farbe: o.farbe ?? [6, 2.4, 0.6], breite: o.breite ?? 0.025,
+    this.liste.push({ stufe: this.stufe?.() ?? 1, p: o.p.clone(), v: o.v.clone(), t: 0, leben: o.leben ?? 0.8, farbe: o.farbe ?? [6, 2.4, 0.6], breite: o.breite ?? 0.025,
       schwer: o.schwer ?? 1, luft: o.luft ?? 1.2, auftrieb: o.auftrieb ?? 0, ziel: o.ziel ?? null, sog: o.sog ?? 0, streck: o.streck ?? 0.045, flacker: zuf() * 9, wirr: o.wirr ?? (this.kuehl && o.schwer !== undefined && o.schwer > 0.9 ? 0 : 9), dick: zw(0.6, 1.25), boden: o.boden ?? -1e9 });
   }
   schritt(dt, kam) {
@@ -118,7 +114,7 @@ export class Funken {
       this.mesh.setMatrixAt(i, this._m);
       const hell = (1 - u) * (1 - u) * (0.75 + 0.25 * Math.sin(s.t * 40 + s.flacker));
       const k = this.kuehl ? 1 - u * 0.6 : 1;   // kühlt ab: wird röter (Wasser nicht)
-      this.dat.setXYZW(i, hell * (this.kuehl ? 1.7 : 1), this.kuehl ? 1 : 0, 0, 0);
+      this.dat.setXYZW(i, hell * (this.kuehl ? 1.7 : 1), this.kuehl ? 1 : 0, s.stufe, 0);
       this.farbe.setXYZ(i, s.farbe[0], s.farbe[1] * k, s.farbe[2] * k * k);
       i++;
     }
@@ -136,10 +132,11 @@ export class Ballen {
     // Bodenhöhe je Ballen: unten weich ausblenden, sonst schneidet der Boden eine harte gerade Kante (Rückmeldung 10.12.)
     this.boden = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.boden.setUsage(T.DynamicDrawUsage); g.setAttribute('boden', this.boden);
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false }));
-    this.ext = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2); this.ext.setUsage(T.DynamicDrawUsage); g.setAttribute('ext', this.ext);
-    const d = attribute('dat', 'vec4'), f = attribute('farbe', 'vec3'), bo = attribute('boden', 'float'), ex = attribute('ext', 'vec2');
+    this.ext = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.ext.setUsage(T.DynamicDrawUsage); g.setAttribute('ext', this.ext);
+    const d = attribute('dat', 'vec4'), f = attribute('farbe', 'vec3'), bo = attribute('boden', 'float'), ex = attribute('ext', 'vec3');
+    const GLIMMT = elementFarbe(ex.z, 'rauchGlut').xyz, HEISS = elementFarbe(ex.z, 'glut').xyz;
     m.colorNode = Fn(() => {
-      // d: Deckung, Saat (0..9), Glut, Fortschritt 0..1; ext: laufendes Bild, Gas (0 Rauch und Staub, 1 durchscheinendes Gas)
+      // d: Deckung, Saat (0..9), Glut, Fortschritt 0..1; ext: laufendes Bild, Gas (0 Rauch und Staub, 1 durchscheinendes Gas), Element
       const sp = d.y.fract().greaterThan(0.5).select(float(1).sub(uv().x), uv().x);
       const s = bildFolge('schwade', vec2(sp, uv().y), ex.x, { ab: d.y.greaterThan(4.5).select(float(32), float(0)), n: 32 });
       const abst = length(positionWorld.sub(cameraPosition));
@@ -149,24 +146,25 @@ export class Ballen {
       // vergeht nicht blass, sondern frisst sich vom Rand her auf: dünne Stellen reißen zuerst
       const frass = pow(d.w, 1.6).mul(0.85), rest = clamp(s.x.sub(frass).div(float(1).sub(frass.mul(0.6))), 0, 1), a = rest.mul(d.x).mul(k);
       const hell = clamp(s.z.div(max(s.x, 0.02)), 0, 1), licht = pow(hell, 1.5).mul(1.9).add(0.14);
-      // Gas: dünne Ränder leuchten durch, der dichte Kern bleibt dunkel
-      const duenn = float(1).sub(smoothstep(0.1, 0.8, rest)), gas = ex.y;
-      const farbe = f.mul(mix(vec3(1), mix(vec3(0.6, 0.66, 0.55), vec3(1.15, 1.1, 0.95), duenn), gas));
+      // Gas: dünne Ränder leuchten durch, der dichte Kern bleibt dunkel. Am Boden liegt es im eigenen Schatten, die Kuppen fangen das Licht:
+      // erst dieser Verlauf über die ganze Wolke gibt ihr Körper (viele Ballen übereinander mitteln ihre eigene Schattierung weg)
+      const duenn = float(1).sub(smoothstep(0.1, 0.8, rest)), gas = ex.y, kuppe = smoothstep(0.05, 1.5, positionWorld.y.sub(bo));
+      const farbe = f.mul(mix(vec3(1), mix(vec3(0.6, 0.66, 0.55), vec3(1.15, 1.1, 0.95), duenn).mul(mix(float(0.3), float(1.5), kuppe)), gas));
       // Glut sitzt in den Falten zwischen den Ballen (eigener Kanal, werkzeug/sim/falten.py) und kühlt von Orange auf Karmesin ab,
-      // nie als rote Fläche. Im Gas schimmert sie dagegen weich von unten und in den dünnen Rändern
-      const h0 = d.z.mul(s.y).mul(6), hitze = h0.mul(smoothstep(0, 0.9, h0)).toVar(), riss = mix(vec3(BALLEN_GLUT).mul(1.5), vec3(BALLEN_HEISS).mul(0.9), smoothstep(0.15, 0.9, hitze)).mul(hitze.min(1.6));
-      const falte = pow(float(1).sub(hell), 1.5).mul(float(1.15).sub(smoothstep(0.1, 0.75, uv().y)));
-      const glut = mix(riss, vec3(BALLEN_GLUT).mul(d.z).mul(falte.mul(1.1).add(0.12)), gas);
+      // nie als rote Fläche. Das Gas leuchtet nur schwach, auf den Kuppen und an den dünnen Rändern: in den Falten hob es die Schatten auf und machte alles flach
+      const h0 = d.z.mul(s.y).mul(6), hitze = h0.mul(smoothstep(0, 0.9, h0)).toVar(), riss = mix(GLIMMT.mul(1.5), HEISS.mul(0.9), smoothstep(0.15, 0.9, hitze)).mul(hitze.min(1.6));
+      const glut = mix(riss, GLIMMT.mul(d.z).mul(pow(hell, 2.2).mul(0.75).add(duenn.mul(0.2)).add(0.03)).mul(mix(float(0.3), float(1.15), kuppe)), gas);
       return vec4(farbe.mul(UMGEBUNG).mul(licht).add(glut).mul(a), a);
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 25;
     szene.add(this.mesh);
     this._m = new T.Matrix4(); this._q = new T.Quaternion(); this._r = new T.Quaternion(); this._s = new T.Vector3(); this._z = new T.Vector3(0, 0, 1); this._a = new T.Vector3();
   }
-  // o: p, v, groesse [anfang, ende], leben, deck, farbe [r,g,b] (linear), glut, auftrieb, luft, ziel+sog (Sog in einen Punkt), drall
+  // o: p, v, groesse [anfang, ende], leben, deck, farbe [r,g,b] (linear), glut, auftrieb, luft, ziel+sog (Sog in einen Punkt), drall,
+  //    nr (Farbe der Glut: Element, sonst das gerade geltende)
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.shift();
-    this.liste.push({ p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), t: -(o.warte ?? 0), leben: o.leben ?? 2, g0: o.groesse?.[0] ?? 0.4, g1: o.groesse?.[1] ?? 1.2,
+    this.liste.push({ nr: o.nr ?? JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), t: -(o.warte ?? 0), leben: o.leben ?? 2, g0: o.groesse?.[0] ?? 0.4, g1: o.groesse?.[1] ?? 1.2,
       deck: o.deck ?? 0.7, farbe: o.farbe ?? [0.12, 0.11, 0.1], glut: o.glut ?? 0, glutAb: o.glutAb ?? 3, auftrieb: o.auftrieb ?? 0.6, luft: o.luft ?? 1.5,
       ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, roll: zw(-0.6, 0.6), rollV: zw(-0.25, 0.25), saat: zuf() * 9, bild: zuf() * 32, tempo: zw(7, 12), gas: o.gas ?? 0, ein: o.ein ?? 0.12, achse: o.achse ?? null, boden: o.boden ?? -1e9 });
   }
@@ -179,6 +177,7 @@ export class Ballen {
     }
   }
   schritt(dt, kam) {
+    this.uhr = (this.uhr || 0) + dt;
     for (const s of this.liste) {
       s.t += dt; if (s.t < 0) continue;
       if (s.ziel) {
@@ -204,8 +203,10 @@ export class Ballen {
       this._m.compose(s.p, this._q, this._s.set(gr * 2, gr * 2, 1));
       this.mesh.setMatrixAt(i, this._m);
       this.dat.setXYZW(i, deck, s.saat, s.glut * Math.exp(-s.t * s.glutAb * (s.gas ? 1 : 1.8)), u);   // Ruß kühlt schnell aus: Glut nur im ersten Moment
-      this.farbe.setXYZ(i, s.farbe[0], s.farbe[1], s.farbe[2]);
-      this.boden.setX(i, Math.max(s.boden, -1e4)); this.ext.setXY(i, s.bild + s.t * s.tempo * (1.4 - 0.7 * u), s.gas);
+      // Gas liegt nie gleichmäßig: träge wandernde dichte und dünne Stellen über mehrere Meter
+      const kl = s.gas ? 0.62 + 0.76 * smooth01(0.5 + 0.5 * Math.sin(s.p.x * 1.3 + 1.9 * Math.sin(s.p.z * 0.8 + this.uhr * 0.25)) * Math.cos(s.p.z * 1.1 + 1.4 * Math.sin(s.p.x * 0.7 - this.uhr * 0.2))) : 1;
+      this.farbe.setXYZ(i, s.farbe[0] * kl, s.farbe[1] * kl, s.farbe[2] * kl);
+      this.boden.setX(i, Math.max(s.boden, -1e4)); this.ext.setXYZ(i, s.bild + s.t * s.tempo * (1.4 - 0.7 * u), s.gas, s.nr);
       i++;
     }
     this.mesh.count = i;
@@ -283,11 +284,17 @@ export class Lichtpunkte {
 }
 
 // ---------- Feuerballen: kleine brennende Ballen, die fliegen, aufquellen und verrauchen (Flammenstrahl, Schweife, Stichflammen) ----------
-// Bildfolge „luft“ (freie Explosion). pal: vier Farb-Uniforms (Glut kühl → heiß), rauch: Rußfarbe (Uniform)
+// Bildfolge „luft“ (freie Explosion). pal: fünf Farb-Uniforms (Glut kühl → heiß), rauch: Rußfarbe (Uniform);
+// ohne beide trägt jeder Ballen die Farben des Elements, in dem er entstanden ist
 export class Feuerballen {
-  constructor(szene, n, pal, rauch) {
+  constructor(szene, n, pal = null, rauch = null) {
     this.n = n; this.liste = [];
     const { g, dat } = instanzEbene(n); this.dat = dat;
+    if (!pal) {
+      this.nr = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.nr.setUsage(T.DynamicDrawUsage); g.setAttribute('nr', this.nr);
+      const nr = attribute('nr', 'float'), farbe = name => elementFarbe(nr, name).xyz;
+      pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')]; rauch = farbe('rauch');
+    }
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })), d = attribute('dat', 'vec4');
     const D = BLAETTER.luft, letztes = D.sp * D.ze - 1;
     m.colorNode = Fn(() => {
@@ -305,7 +312,7 @@ export class Feuerballen {
   // o: p, v, groesse [anfang, ende] (Radius m), leben, kraft, von (Anfang der Folge 0..1), deck, auftrieb, luft, boden, warte
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.shift();
-    this.liste.push({ p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), t: -(o.warte ?? 0), leben: o.leben ?? 0.6, g0: o.groesse?.[0] ?? 0.2, g1: o.groesse?.[1] ?? 0.8, kraft: o.kraft ?? 1, von: o.von ?? 0.08,
+    this.liste.push({ nr: JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), t: -(o.warte ?? 0), leben: o.leben ?? 0.6, g0: o.groesse?.[0] ?? 0.2, g1: o.groesse?.[1] ?? 0.8, kraft: o.kraft ?? 1, von: o.von ?? 0.08,
       deck: o.deck ?? 1, auftrieb: o.auftrieb ?? 0.8, luft: o.luft ?? 1.5, roll: zuf() * 6.28, rollV: zw(-1.2, 1.2), boden: o.boden ?? -1e9 });
   }
   schritt(dt, kam) {
@@ -321,9 +328,9 @@ export class Feuerballen {
       const u = s.t / s.leben, gr = (s.g0 + (s.g1 - s.g0) * (1 - (1 - u) * (1 - u))) * 1.7;
       this._r.setFromAxisAngle(this._z, s.roll); this._q.copy(kam.quaternion).multiply(this._r);
       this._m.compose(s.p, this._q, this._s.set(gr * 2, gr * 2, 1)); this.mesh.setMatrixAt(i, this._m);
-      this.dat.setXYZW(i++, s.deck * Math.min(1, s.t / 0.04) * (1 - smooth01((u - 0.7) / 0.3)), s.kraft, s.von, u);
+      this.nr?.setX(i, s.nr); this.dat.setXYZW(i++, s.deck * Math.min(1, s.t / 0.04) * (1 - smooth01((u - 0.7) / 0.3)), s.kraft, s.von, u);
     }
-    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.dat.needsUpdate = true;
+    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.dat.needsUpdate = true; if (this.nr) this.nr.needsUpdate = true;
   }
   leeren() { this.liste = []; this.mesh.count = 0; }
 }
@@ -337,7 +344,9 @@ export class Flecken {
     const { t: KRUSTE } = blatt('kruste');
     this.liste = [];
     for (let i = 0; i < n; i++) {
-      const U = { deck: uniform(0), glut: uniform(0), saat: uniform(i * 3.7), ring: uniform(0), innen: uniform(0.7), farbeG: uniform(new T.Color('#ff5a14')), zeit: uniform(0), mitte: uniform(new T.Vector3()), radius: uniform(1) };
+      const U = { deck: uniform(0), glut: uniform(0), saat: uniform(i * 3.7), ring: uniform(0), innen: uniform(0.7), farbeG: uniform(new T.Color('#ff5a14')), zeit: uniform(0), mitte: uniform(new T.Vector3()), radius: uniform(1),
+        // heiße und weißglühende Stufe der Glut, Untergrund: Ruß innen, versengter Rand, Ascheflocken (aus dem Element-Blatt, setzen)
+        heiss: uniform(new T.Color()), weiss: uniform(new T.Color()), russ: uniform(new T.Color()), rand: uniform(new T.Color()), asche: uniform(new T.Color()) };
       const m = vormult(new T.MeshBasicNodeMaterial({ fog: false }));
       m.side = T.BackSide; m.depthTest = false;
       const flaeche = varying(positionWorld);
@@ -355,17 +364,17 @@ export class Flecken {
         const aussen = smoothstep(0.35, 0.85, rr);
         // Kruste mit Relief, zum Rand hin nur noch versengt; helle Ascheflocken
         const relief = k.y.mul(1.7).add(0.15);
-        let grund = mix(vec3(FLECK_RUSS), vec3(FLECK_RAND), clamp(aussen.mul(0.75).add(k.y.sub(0.5).mul(0.3)), 0, 1)).mul(relief);
-        grund = mix(grund, vec3(FLECK_ASCHE).mul(relief), k.z.mul(0.5).mul(float(1).sub(aussen.mul(0.6))));
+        let grund = mix(vec3(U.russ), vec3(U.rand), clamp(aussen.mul(0.75).add(k.y.sub(0.5).mul(0.3)), 0, 1)).mul(relief);
+        grund = mix(grund, vec3(U.asche).mul(relief), k.z.mul(0.5).mul(float(1).sub(aussen.mul(0.6))));
         // Glut sitzt in den Rissen, kühlt vom Rand und an den schmalen Rissen zuerst ab und atmet langsam
         const atem = sin(U.zeit.mul(2.1).add(k.w.mul(19)).add(wq.x.mul(1.3))).mul(0.2).add(0.8);
         const t = U.glut.mul(float(1).sub(aussen.mul(0.8))).mul(atem).mul(mix(float(1), float(0.55), U.ring));
         const riss = smoothstep(float(1).sub(clamp(t.mul(0.62), 0, 0.97)), float(1.15).sub(t.mul(0.3)).max(0.5), k.x);
         const hitze = riss.mul(t).add(pow(k.x, 2).mul(t).mul(0.1));
-        const hc = mix(mix(vec3(U.farbeG), vec3(FLECK_HEISS), smoothstep(0.35, 1.0, hitze)), vec3(FLECK_WEISS), smoothstep(1.1, 2.4, hitze));
+        const hc = mix(mix(vec3(U.farbeG), vec3(U.heiss), smoothstep(0.35, 1.0, hitze)), vec3(U.weiss), smoothstep(1.1, 2.4, hitze));
         // Glühende Front des Rings: dünne, zerfaserte Linie statt flacher Scheibe
         const linie = exp(pow(front.sub(0.94).mul(U.radius).mul(7), 2).negate()).mul(smoothstep(0.35, 0.8, k.x.mul(0.6).add(k.w.mul(0.5)))).mul(U.ring).mul(U.glut).mul(steil).mul(hoch);
-        const g = hc.mul(hitze).mul(2.6).mul(form).add(mix(vec3(U.farbeG), vec3(FLECK_HEISS), 0.5).mul(linie).mul(0.9));
+        const g = hc.mul(hitze).mul(2.6).mul(form).add(mix(vec3(U.farbeG), vec3(U.heiss), 0.5).mul(linie).mul(0.9));
         const a = clamp(form.mul(1.3), 0, 1).mul(mix(float(0.94), float(0.6), aussen)).mul(U.deck);
         return vec4(grund.mul(UMGEBUNG.mul(0.75).add(0.25)).mul(a).add(g.mul(U.deck.min(1).max(0))), a);
       })();
@@ -382,6 +391,7 @@ export class Flecken {
     f.frei = false; f.t = 0; f.o = { radius: 1, ring: 0, innen: 0.7, deck: 0.85, glut: 1, dauer: 12, glutDauer: 4, wachsen: 0.12, ...o };
     f.mesh.position.copy(o.p); f.U.mitte.value.copy(o.p); f.U.saat.value = zuf() * 9; f.mesh.visible = true;
     f.U.ring.value = f.o.ring; f.U.innen.value = f.o.innen; f.U.farbeG.value.set(f.o.farbe ?? '#ff5a14');
+    const E = JETZT.E; farbeSetzen(f.U.heiss, E.fleckHeiss); farbeSetzen(f.U.weiss, E.fleckWeiss); farbeSetzen(f.U.russ, E.fleckRuss); farbeSetzen(f.U.rand, E.fleckRand); farbeSetzen(f.U.asche, E.fleckAsche);
     return f;
   }
   schritt(dt) {
@@ -449,30 +459,34 @@ export class Blitze {
   // Ein Blitz = ein durchgehendes Band je Ast (Gehrung an jedem Knick, spitze Enden), alle Blitze eines Pools in einem Netz und einem Aufruf.
   // Quer über das Band: weißglühender Faden, Hof in der Element-Farbe, außen schwarzer, zerfaserter Rauch mit glimmendem Rand.
   // Nach dem Einschlag bleibt der schwarze Riss kurz in der Luft stehen und zerfällt.
-  constructor(szene, n = 6) {
+  // o.element: jeder Blitz trägt die Farben des Elements, in dem er entstanden ist; sonst gelten die Uniforms U (kern, huelle, mitte, deck)
+  constructor(szene, n = 6, o = {}) {
     this.szene = szene; this.liste = Array.from({ length: n }, () => ({ frei: true }));
-    this.U = { kern: uniform(new T.Color(6, 8, 7)), huelle: uniform(new T.Color('#16c98a')), hell: uniform(1), mitte: uniform(new T.Color(1, 1, 1)), deck: uniform(0.85), weich: uniform(5), zeit: uniform(0) };
+    this.U = { kern: uniform(new T.Color(6, 8, 7)), huelle: uniform(new T.Color('#16c98a')), hell: uniform(1), mitte: uniform(new T.Color(1, 1, 1)), deck: uniform(0.85), zeit: uniform(0) };
     const U = this.U, V = this.V = Math.min(12000, n * 340), g = new T.BufferGeometry();
     const puff = (name, k) => { const a = new T.BufferAttribute(new Float32Array(V * k), k); a.setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
-    this.aP = puff('position', 3); this.aD = puff('dat', 4); this.aE = puff('ext', 2);
+    this.aP = puff('position', 3); this.aD = puff('dat', 4); this.aE = puff('ext', 3); this._nr = 0;
     const ix = new Uint32Array((V / 2 - 1) * 6);
     for (let i = 0; i < V / 2 - 1; i++) ix.set([i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2], i * 6);
     g.setIndex(new T.BufferAttribute(ix, 1)); g.setDrawRange(0, 0);
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
-    const { t: KRUSTE } = blatt('kruste'), d = attribute('dat', 'vec4'), e = attribute('ext', 'vec2');
+    const { t: KRUSTE } = blatt('kruste'), d = attribute('dat', 'vec4'), e = attribute('ext', 'vec3');
+    const huelle = o.element ? elementFarbe(e.z, 'blitzHuelle') : vec4(vec3(U.huelle), U.deck), kern = o.element ? elementFarbe(e.z, 'blitzKern').xyz : vec3(U.kern), mitte = o.element ? elementFarbe(e.z, 'blitzMitte').xyz : vec3(U.mitte);
     m.colorNode = Fn(() => {
-      // d: quer -1..1, Länge (m), Helligkeit, Zerfall 0..1; e: halbe Breite (m), Saat
+      // d: quer -1..1, Länge (m), Helligkeit, Zerfall 0..1; e: halbe Breite (m), Saat, Element
       const x = abs(d.x), h = d.z, z = d.w;
       const k = texture(KRUSTE, vec2(d.y.mul(0.42).add(e.y), d.x.mul(e.x).mul(0.8).add(e.y.mul(1.7)).add(U.zeit.mul(0.11))));
       const r = x.add(k.w.sub(0.5).mul(0.85)).add(k.y.sub(0.5).mul(0.55));
       const form = float(1).sub(smoothstep(mix(float(0.22), float(-0.75), z), mix(float(0.88), float(-0.2), z), r)).mul(float(1).sub(smoothstep(0.82, 1.0, x)));
-      const a = clamp(form.mul(U.deck), 0, 0.94);
-      const faden = exp(x.mul(x).mul(-190)), hof = exp(x.mul(x).mul(-26)), saum = form.mul(float(1).sub(form)).mul(4);
-      const kmax = max(U.kern.r, max(U.kern.g, U.kern.b));
-      const c = vec3(U.huelle).mul(UMGEBUNG).mul(a)
-        .add(vec3(U.kern).mul(0.55).add(vec3(kmax.mul(0.42))).mul(faden).mul(h))
-        .add(vec3(U.mitte).mul(hof).mul(h).mul(0.8))
-        .add(vec3(U.mitte).mul(saum).mul(h.mul(0.22).add(float(1).sub(z).mul(0.06))).mul(k.x.mul(0.8).add(0.35)))
+      const a = clamp(form.mul(huelle.w), 0, 0.94);
+      // Faden und Hof nie schmaler als ein Bildpunkt (dafür schwächer), sonst zerfällt ein ferner oder dünner Blitz in eine Punktreihe
+      const px = fwidth(d.x).mul(0.75), linie = sch => { const sch2 = float(1).div(px.mul(px).add(1 / sch)); return exp(x.mul(x).mul(sch2).negate()).mul(sch2.div(sch).sqrt()); };
+      const faden = linie(190), hof = linie(26), saum = form.mul(float(1).sub(form)).mul(4);
+      const kmax = max(kern.r, max(kern.g, kern.b));
+      const c = huelle.xyz.mul(UMGEBUNG).mul(a)
+        .add(kern.mul(0.55).add(vec3(kmax.mul(0.42))).mul(faden).mul(h))
+        .add(mitte.mul(hof).mul(h).mul(0.8))
+        .add(mitte.mul(saum).mul(h.mul(0.22).add(float(1).sub(z).mul(0.06))).mul(k.x.mul(0.8).add(0.35)))
         .mul(U.hell).mul(UMGEBUNG.mul(0.6).add(0.9));
       return vec4(c, a);
     })();
@@ -515,7 +529,7 @@ export class Blitze {
   // Blitz von a nach b, flackert und schlägt bis zu 3-mal neu ein
   setzen(a, b, o = {}) {
     const f = this.liste.find(x => x.frei) || this.liste[0];
-    f.frei = false; f.t = 0; f.a = a.clone(); f.b = b.clone(); f.leben = o.leben ?? 0.42; f.breite = o.breite ?? 1;
+    f.frei = false; f.t = 0; f.nr = JETZT.nr; f.a = a.clone(); f.b = b.clone(); f.leben = o.leben ?? 0.42; f.breite = o.breite ?? 1;
     f.neu = o.neu ?? [0, 0.07, 0.16, 0.26]; f.ni = 0; f.zweige = null; f.wild = o.wild ?? 0.2; f.saat = zuf();
     f.nach = f.breite >= 0.7 ? Math.min(0.34, f.leben * 0.9) : 0;   // so lange steht der schwarze Riss nach
     return f;
@@ -526,7 +540,7 @@ export class Blitze {
       if (f.frei) continue;
       f.t += dt;
       if (f.t > f.leben + (f.nach ?? 0)) { f.frei = true; continue; }
-      this.bild(f, kam);
+      this._nr = f.nr; this.bild(f, kam);
     }
     const g = this.mesh.geometry, n = this._n;
     g.setDrawRange(0, Math.max(0, n / 2 - 1) * 6); this.mesh.visible = n > 3;
@@ -549,7 +563,7 @@ export class Blitze {
     const P = this.aP.array, D = this.aD.array, E = this.aE.array;
     P[n * 3] = p.x + q.x * b; P[n * 3 + 1] = p.y + q.y * b; P[n * 3 + 2] = p.z + q.z * b;
     P[n * 3 + 3] = p.x - q.x * b; P[n * 3 + 4] = p.y - q.y * b; P[n * 3 + 5] = p.z - q.z * b;
-    for (let i = 0; i < 2; i++) { const d = (n + i) * 4; D[d] = i ? -1 : 1; D[d + 1] = laenge; D[d + 2] = hell; D[d + 3] = zerfall; E[(n + i) * 2] = breite; E[(n + i) * 2 + 1] = saat; }
+    for (let i = 0; i < 2; i++) { const d = (n + i) * 4; D[d] = i ? -1 : 1; D[d + 1] = laenge; D[d + 2] = hell; D[d + 3] = zerfall; E[(n + i) * 3] = breite; E[(n + i) * 3 + 1] = saat; E[(n + i) * 3 + 2] = this._nr; }
     this._n = n + 2;
   }
   bauen(f, kam, hell, zerfall = 0) {

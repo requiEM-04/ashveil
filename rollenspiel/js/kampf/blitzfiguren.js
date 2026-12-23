@@ -5,15 +5,15 @@
 import * as T from 'drei';
 import { blatt, vormult, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.118';
 import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.118';
+import { JETZT, farbeSetzen } from './elementfarben.js?v=n0.118';
 const { Fn, uniform, texture, varying, positionWorld, vec2, vec3, vec4, float, abs, clamp, mix, max, smoothstep, pow, sin, cos } = T.TSL;
 
 const KASTEN = new T.BoxGeometry(2, 1.2, 2);
 export class Blitzfiguren {
   constructor(szene, n = 10) {
     const { t, D } = blatt('blitzfigur');
-    this.U = { farbe: uniform(new T.Color('#7a2cff')), kern: uniform(new T.Color(3.2, 2.2, 6)) };
     this.liste = Array.from({ length: n }, () => {
-      const U = { t: uniform(0), glut: uniform(0), deck: uniform(0), nr: uniform(new T.Vector2()), mitte: uniform(new T.Vector3()), radius: uniform(1), dreh: uniform(0) };
+      const U = { t: uniform(0), glut: uniform(0), deck: uniform(0), nr: uniform(new T.Vector2()), mitte: uniform(new T.Vector3()), radius: uniform(1), dreh: uniform(0), farbe: uniform(new T.Color('#7a2cff')), kern: uniform(new T.Color(3.2, 2.2, 6)) };
       const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.BackSide; m.depthTest = false; m.toneMapped = false;
       const flaeche = varying(positionWorld);
       m.colorNode = Fn(() => {
@@ -26,9 +26,9 @@ export class Blitzfiguren {
         const da = smoothstep(0, 0.12, U.t.mul(9).sub(k.z)), front = smoothstep(0.28, 0, abs(U.t.mul(9).sub(k.z)));
         // dünne, ferne Enden kühlen zuerst ab
         const heiss = U.glut.mul(mix(float(1.25), float(0.35), k.z)).mul(da).add(front.mul(U.glut).mul(1.5));
-        const linie = pow(k.y, 1.4), kmax = max(this.U.kern.r, max(this.U.kern.g, this.U.kern.b));
-        const g = vec3(this.U.farbe).mul(k.w.mul(k.w).mul(0.5).add(linie.mul(1.2))).mul(heiss.min(1.6))
-          .add(vec3(this.U.kern).mul(0.5).add(kmax.mul(0.22)).mul(linie).mul(pow(heiss.min(1.8), 2)).mul(0.55));
+        const linie = pow(k.y, 1.4), kmax = max(U.kern.r, max(U.kern.g, U.kern.b));
+        const g = vec3(U.farbe).mul(k.w.mul(k.w).mul(0.5).add(linie.mul(1.2))).mul(heiss.min(1.6))
+          .add(vec3(U.kern).mul(0.5).add(kmax.mul(0.22)).mul(linie).mul(pow(heiss.min(1.8), 2)).mul(0.55));
         const a = clamp(k.x.mul(0.82).add(k.y.mul(0.3)), 0, 0.9).mul(da).mul(U.deck);
         return vec4(g.mul(UMGEBUNG.mul(0.5).add(0.9)).add(vec3(0.012, 0.01, 0.014).mul(UMGEBUNG).mul(a)), a);
       })();
@@ -43,6 +43,7 @@ export class Blitzfiguren {
     const n = Math.floor(Math.random() * 6), R = f.o.radius * 1.12;
     f.U.nr.value.set(n % 3, Math.floor(n / 3)); f.U.dreh.value = Math.random() * 6.28; f.U.radius.value = R;
     f.mesh.position.set(o.p.x, o.p.y ?? 0, o.p.z); f.U.mitte.value.copy(f.mesh.position); f.mesh.scale.set(R, 1 + R * 0.12, R); f.mesh.visible = true;
+    farbeSetzen(f.U.farbe, JETZT.E.licht); farbeSetzen(f.U.kern, JETZT.E.blitzKern);
     f.U.t.value = 0; f.U.glut.value = 0; f.U.deck.value = 0;
     return f;
   }

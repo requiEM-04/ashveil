@@ -173,6 +173,7 @@ export class Netz {
     else if (m.a === 'treffer') this.getroffen(m, von);
     else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l, m.id, m.von);
     else if (m.a === 'zeit') { if (von === this.raum.ersterId && !this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
+    else if (m.a === 'stufe') { if (f?.gesehen && !f.verborgen) this.beiStufe?.(f); }   // Stufenaufstieg eines Mitspielers (start.js)
     else if (m.a === 'zug') { if (!this.zustand.tot && !this.mitspieler.friedlich) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'ort') { if (von === this.raum.ersterId && !this.raum.binErsteller && !this.ortWechselt) this.beiOrt?.(m); }
     else if (m.a === 'kx') this.beiKarte?.(m, von);

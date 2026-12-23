@@ -16,6 +16,7 @@ import { durchsicht } from './durchsicht.js?v=n0.118';
 import { Wald } from './wald.js?v=n0.118';
 import { feuerKoerper } from './kampf/feuer.js?v=n0.118';
 import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.118';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.118';
 import { Irrlicht } from './irrlicht.js?v=n0.118';
 import { clipDateienDazu, Held } from './held.js?v=n0.118';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
@@ -596,40 +597,21 @@ function bildBaeumeBauen(mesh, bild) {
   return im;
 }
 
-// Weiche Leuchttextur: quer gaußförmig, längs Verlauf (Säule) oder rund (Glut am Leuchtfeuer)
-function leuchtTextur(art) {
-  const w = 64, h = art === 'rund' ? 64 : 256, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'), bild = g.createImageData(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = (x + 0.5) / w - 0.5, v = (y + 0.5) / h;                    // v = 0 oben … 1 unten
-    let a;
-    if (art === 'rund') { const r = Math.hypot(u, v - 0.5) * 2; a = Math.exp(-r * r * 4.5) * (1 - Math.min(1, r)); }
-    else { const quer = Math.exp(-(u * u) / 0.018), laengs = Math.pow(v, 1.6) * (v > 0.96 ? (1 - v) / 0.04 * 0.6 + 0.4 : 1); a = quer * laengs; }
-    const i = (y * w + x) * 4; bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = Math.round(a * 255); bild.data[i + 3] = 255;
+// Weiche runde Leuchttextur (Glut am Leuchtfeuer)
+function leuchtTextur() {
+  const w = 64, c = document.createElement('canvas'); c.width = c.height = w;
+  const g = c.getContext('2d'), bild = g.createImageData(w, w);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const r = Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / w - 0.5) * 2, a = Math.exp(-r * r * 4.5) * (1 - Math.min(1, r)), i = (y * w + x) * 4;
+    bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = Math.round(a * 255); bild.data[i + 3] = 255;
   }
   g.putImageData(bild, 0, 0);
   return new T.CanvasTexture(c);
 }
 const leuchtMat = (tex, farbe, op) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: op, alphaMap: tex, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
-// Rote Säule über der Apsis (Höllentor): von überall sichtbar, darum ohne Nebel; Flächen drehen sich zur Kamera (um die Hochachse)
-function saeuleBauen(gruppe, S, mitLicht) {
-  const tex = leuchtTextur('saeule');
-  // breiten: Kern und Schein (Insel 7 steht direkt am Tor: schmal, sonst füllt die Säule das Bild)
-  const [kern, schein] = S.breiten || [10, 38];
-  const flaechen = [[kern, '#e8505a', 0.95], [schein, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
-    const m = new T.Mesh(new T.PlaneGeometry(breit, S.hoehe), leuchtMat(tex, farbe, op));
-    m.position.set(S.p[0], S.p[1] + S.hoehe / 2 - 2, S.p[2]); m.renderOrder = 5; m.frustumCulled = false;
-    gruppe.add(m);
-    return m;
-  });
-  // rotes Licht auf die Klosterruine nur auf „hoch“ (fern vom Lager, die Säule selbst leuchtet ohne Licht)
-  const licht = mitLicht ? new T.PointLight('#c4222e', 40, 75, 1.4) : null;
-  if (licht) { licht.position.set(S.p[0], S.p[1] + 7, S.p[2]); gruppe.add(licht); }
-  return { flaechen, grund: flaechen.map(f => f.material.opacity), licht, lichtGrund: licht?.intensity ?? 0, p: S.p };
-}
 // Glut über einem fernen Feuer (Leuchtfeuer am Brückenturm), durch den Nebel sichtbar
 function glutBauen(gruppe, p, gr = 7) {
-  const m = new T.Mesh(new T.PlaneGeometry(gr, gr), leuchtMat(leuchtTextur('rund'), '#ff9a4a', 0.75));
+  const m = new T.Mesh(new T.PlaneGeometry(gr, gr), leuchtMat(leuchtTextur(), '#ff9a4a', 0.75));
   m.position.set(p[0], p[1] + 0.6, p[2]); m.renderOrder = 5; m.frustumCulled = false;
   gruppe.add(m);
   return m;
@@ -1029,7 +1011,7 @@ function beuteBauen(gruppe, welt, M) {
   const liste = (M.beute || []).map(b => ({ ...b, offen: false, t: 0, k: null, deckel: null, q0: null }));
   const an = ankunftVon(M)?.meldung;
   if (!liste.length && !an) return null;
-  const neu = [], tex = leuchtTextur('rund'), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
+  const neu = [], tex = leuchtTextur(), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
   let uhr = 0, angesagt = !an;
   for (const b of liste) {
     if (b.art) teilKollision(welt, { art: b.art, x: b.p[0], y: b.p[1], z: b.p[2], dreh: b.dreh || 0, gr: 1 });
@@ -1098,7 +1080,7 @@ function beuteBauen(gruppe, welt, M) {
 function sprengBauen(gruppe, welt, M) {
   const liste = (M.sprengen || []).map((s, i) => ({ ...s, i, zustand: s.merke && gemerkt(s.merke) ? 'offen' : 'zu', t: 0, k: null, fass3: null, glut: null, c: [], gesagt: false }));
   if (!liste.length) return null;
-  const neu = [], tex = leuchtTextur('rund');
+  const neu = [], tex = leuchtTextur();
   let fassVorlage = null;
   for (const s of liste) if (s.zustand === 'zu') s.c = teilKollision(welt, { art: s.art, x: s.p[0], y: s.p[1], z: s.p[2], dreh: s.dreh || 0, gr: 1 });
   const aussen = (s, hp) => (hp.x - s.p[0]) * Math.sin(s.dreh || 0) + (hp.z - s.p[2]) * Math.cos(s.dreh || 0);   // Abstand vor der Vorderseite
@@ -1296,15 +1278,17 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (l.art === 'laterne') stellen.dazu({ p: new T.Vector3().fromArray(l.p), gr: 0.1, schein: { st: 1.7, weite: 5, hoch: 0 } });
   }
 
+  // Insel 7 steht direkt am Höllentor: die Säule wirft Schein auf den Chor und Funken (geht mit ihr aus)
+  if (D.marker.saeule?.breiten) { const p = D.marker.saeule.p; stellen.dazu({ p: new T.Vector3(p[0], p[1], p[2]), m: D.marker.saeule, funken: 11, schein: { st: 11, weite: 15, farbe: '#ff4522', hoch: 2.2, innen: true } }); }
   stellen.fertig();
-  const saeule = D.marker.saeule ? saeuleBauen(gruppe, D.marker.saeule, stufe === 'hoch') : null;
+  const saeule = D.marker.saeule ? new Hoellentor(gruppe, D.marker.saeule, stufe === 'hoch') : null;
   const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => glutBauen(gruppe, f.p));
   let deko = null;   // Lichtung (Bodennebel-Karten drehen sich mit)
   const uhrKamera = new T.Vector3();   // letzter Ort der Kamera (Irrlicht: nah daran blasser)
   const ausrichten = (kp) => {
     uhrKamera.copy(kp);
     deko?.ausrichten(kp);
-    if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
+    saeule?.ausrichten(kp);
     for (const g of gluten) g.lookAt(kp);
     BEUTE?.ausrichten(kp);
     SPRENG?.ausrichten(kp);
@@ -1483,12 +1467,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     for (const K of flammen) K.U.zeit.value += dt;
     stellen.schritt(dt, uhrKamera);
     for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
-    if (saeule) {
-      // marker.saeule.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
-      const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1), an = D.marker.saeule.an ?? 1;
-      saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls) * an; f.visible = an > 0.005; });
-      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls) * an;
-    }
+    saeule?.schritt(dt);
     for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
   };
   const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };

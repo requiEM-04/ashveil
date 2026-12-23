@@ -399,6 +399,7 @@ async function start() {
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
   // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), während einer Welle treffen sich Spieler nicht
   const netz = NETZ = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner, raumWeiter: RAUM_WEITER });
+  netz.beiStufe = f => { if (aufstieg.t < 0) aufstieg.los(f.z.p, () => f.gesehen ? f.z.p : null); };
   netz.beiTreffer = gegner.beiTreffer;
   // Fäden der gestärkten Gegner zeichnet jeder Spieler selbst aus dem Stand: ohne Netz-Spiegel
   { const o = netz.abtaster.original.e; gegner.lokalFx = Object.fromEntries(['strahl', 'ring', 'rauch', 'funken'].map(n => [n, o[n] || effekte[n].bind(effekte)])); }
@@ -837,6 +838,7 @@ async function start() {
       if (ev === 'stufe' && STUFE_ZEIGEN && aufstieg.t < 0) {
         aufstieg.los(steuerung.fuss);
         toene.spiele('aufstieg');
+        if (netz.verbunden) netz.raum.senden({ a: 'stufe' }, true);   // die Mitspieler sehen den Aufstieg auch
         anzeige.meldung({ text: 'Stufe ' + zustand.stufe, unter: 'Aufgestiegen' });
       }
     }

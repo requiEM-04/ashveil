@@ -7,6 +7,7 @@
 import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
 import { zuf, zw } from './teilchen.js?v=n0.118';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.118';
 import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.118';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, min, mix, smoothstep, clamp, length, abs, sin, cos, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
@@ -15,8 +16,6 @@ export const ERDE = {
   stein: uniform(new T.Color('#3a332b')), steinDunkel: uniform(new T.Color('#16120e')), erde: uniform(new T.Color('#2a1d12')),
   krume: uniform(new T.Color('#5a4632')), spalt: uniform(new T.Color('#050302')), staub: uniform(new T.Color(0.2, 0.15, 0.1)), nass: uniform(0.55),
   lichtDir: uniform(new T.Vector3(-5.5, 10, 2.5).normalize()),
-  // Magier-Brocken (geladener Wurf): ganz leichtes Leuchten in den Rissen, Farbe aus dem Element-Blatt (Rückmeldung 09.12.)
-  leucht: uniform(new T.Color('#8a6a48')),
   // Ulti-Steine (leucht über 1): in den Rissen steht Glut (Video 16.12.: Grabeinsturz-Steine waren dunkle Klumpen ohne Leuchtakzent)
   glut: uniform(new T.Color('#ff6a22')),
 };
@@ -55,7 +54,8 @@ const schraeg = t => vec2(t.x.sub(0.5), float(0.5).sub(t.y)).mul(2);
 function felsMaterial(o = {}) {
   const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
   const ort = attribute('ort', 'vec4'), dreh = attribute('dreh', 'vec4'), mass = attribute('mass', 'vec4'), rand = varying(attribute('rand', 'vec2'));
-  const vq = varying(dreh), vs = varying(vec2(ort.w, mass.w)), form = positionGeometry.mul(mass.xyz), vp = varying(form), vn = varying(normalGeometry.div(mass.xyz)), vh = varying(positionGeometry.y);
+  const nr = floor(ort.w.div(16)), LEUCHT = elementFarbe(nr, 'leucht').xyz;   // ort.w = Saat (0..9) + 16 × Element
+  const vq = varying(dreh), vs = varying(vec2(ort.w.sub(nr.mul(16)), mass.w)), form = positionGeometry.mul(mass.xyz), vp = varying(form), vn = varying(normalGeometry.div(mass.xyz)), vh = varying(positionGeometry.y);
   const fein = varying(pow(max(max(mass.x, mass.y), mass.z), -0.6).mul(o.massstab ?? 0.62));   // kleine Steine zeigen einen größeren Ausschnitt
   m.positionNode = Fn(() => { normalLocal.assign(drehen(dreh, normalize(normalGeometry.div(mass.xyz)))); return drehen(dreh, form).add(ort.xyz); })();
   const { t: FELS } = blatt('fels'), { t: REICH } = blatt('erdreich');
@@ -92,9 +92,9 @@ function felsMaterial(o = {}) {
   m.normalNode = transformNormalToView(drehen(vq, NO));
   m.roughnessNode = mix(mix(float(0.92), float(0.62), smoothstep(0.35, 0.7, F.z)), mix(float(0.95), float(0.5), ERDE.nass.mul(smoothstep(0.7, 0.3, ER.w))), ED);
   m.envMapIntensity = 0.7;
-  // leucht (je Brocken, sonst 0): Glut steht tief in den Rissen, der Stein daneben fängt etwas davon; unter Erde schwächer
+  // leucht (je Brocken, sonst 0; Magier-Brocken nur ganz leicht), Farbe aus dem Element des Werfers: Glut steht tief in den Rissen, der Stein daneben fängt etwas davon; unter Erde schwächer
   const lu = vs.y, nah = F.w, kern = smoothstep(0.55, 0.95, nah), hof = pow(nah, 2.2);
-  m.emissiveNode = mix(vec3(ERDE.leucht).mul(0.8), vec3(ERDE.glut), clamp(lu.sub(1), 0, 1)).mul(lu).mul(kern.mul(kern).mul(2.2).add(hof.mul(0.22))).mul(float(1).sub(ED.mul(0.8)));
+  m.emissiveNode = mix(LEUCHT.mul(0.8), vec3(ERDE.glut), clamp(lu.sub(1), 0, 1)).mul(lu).mul(kern.mul(kern).mul(2.2).add(hof.mul(0.22))).mul(float(1).sub(ED.mul(0.8)));
   return m;
 }
 
@@ -120,7 +120,7 @@ export class Fels {
     if (this.liste.length >= this.n) this.liste.shift();
     const gr = o.groesse ?? 0.2, g = Array.isArray(gr) ? new T.Vector3(...gr) : new T.Vector3(gr, gr * zw(0.75, 1), gr * zw(0.8, 1.1));
     const q = o.q ? o.q.clone() : new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28));
-    const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
+    const s = { nr: JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
       leben: o.leben ?? 3, schwer: o.schwer ?? 1, luft: o.luft ?? 0.15, prall: o.prall ?? 0.3, reib: o.reib ?? 2.5, sinken: o.sinken ?? 0.6, halt: !!o.halt,
       steig: o.steig ?? null, auf: o.auf ?? null, boden: o.boden ?? 0, rad: Math.max(g.x, g.y, g.z) * 0.85, liegt: false, saat: zuf() * 9, tief: 0, zitter: o.zitter ?? 0,
       leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, form: o.form ?? Math.floor(zuf() * this.netze.length) % this.netze.length };
@@ -171,7 +171,7 @@ export class Fels {
         if (s.t > ab) p.y -= s.rad * 2.1 * Math.min(1, (s.t - ab) / s.sinken);
       }
       const N = this.netze[s.form], i = N.i++; this.zahl++;
-      N.A.ort.setXYZW(i, p.x, p.y, p.z, s.saat); N.A.dreh.setXYZW(i, s.q.x, s.q.y, s.q.z, s.q.w); N.A.mass.setXYZW(i, s.g.x, s.g.y, s.g.z, s.leucht);
+      N.A.ort.setXYZW(i, p.x, p.y, p.z, s.saat + 16 * s.nr); N.A.dreh.setXYZW(i, s.q.x, s.q.y, s.q.z, s.q.w); N.A.mass.setXYZW(i, s.g.x, s.g.y, s.g.z, s.leucht);
     }
     for (const N of this.netze) { N.g.instanceCount = N.i; N.mesh.visible = N.i > 0; if (N.i) for (const k in N.A) N.A[k].needsUpdate = true; }
   }

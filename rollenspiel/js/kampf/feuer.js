@@ -3,6 +3,7 @@
 // liest sich das Feuer auch vor hellem Himmel. Weich an Boden und Figuren über die Szenentiefe. Vormultipliziert, HDR (Bloom).
 // Dazu Paletten, Umgebungslicht und das kachelbare 3D-Rauschen für die anderen Bausteine. TSL-Knoten: WebGPU, Rückfall WebGL 2.
 import * as T from 'drei';
+import { fuenf, farbeSetzen } from './elementfarben.js?v=n0.118';
 import { arbeit, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.118';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, sin, cos, normalize, cross, dot, abs, pow,
@@ -31,7 +32,7 @@ export const FEUER_PALETTEN = {
   // schwarzes Feuer für Flammen am Körper: gleicher schwarzer Leib, Zungen glühen kräftiger
   schattenGlut: ['#000000', '#240405', '#a81410', '#ff5a26'],
 };
-// Paletten als Uniforms: ein Element tauscht seine Farben zur Laufzeit (paletteSetzen), ohne Shader neu zu bauen
+// Paletten als Uniforms: feste Farben je Name (feuer, zirkel, pulver). Körper der Element-Zauber haben eigene (o.element, faerben)
 const PAL_U = {};
 // Szenen-Tiefe (Abstand zur Kamera) für alles, was weich an Boden und Figuren ausläuft (Feuer, Wasser). Nur EIN Knoten:
 // jeder eigene viewportDepthTexture()-Knoten hat eine eigene Tiefen-Textur in voller Auflösung (mit Kantenglättung mehrfach
@@ -39,8 +40,6 @@ const PAL_U = {};
 // Auf „hoch“ brach das Bild damit ein. Gemeinsam: eine Kopie je Bild.
 let TIEFE = null;
 export const szeneTiefe = () => (TIEFE ??= perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar).negate());
-// fünfte Farbe: der heißeste Kern; fehlt sie, wird sie aus der vierten aufgehellt
-const fuenf = f => (f.length > 4 ? f.slice(0, 5) : [...f, '#' + new T.Color(f[3]).lerp(new T.Color(1, 1, 1), 0.45).getHexString()]);
 export function paletteU(name) {
   if (!PAL_U[name]) PAL_U[name] = fuenf(FEUER_PALETTEN[name] || FEUER_PALETTEN.feuer).map(h => uniform(new T.Color(h)));
   return PAL_U[name];
@@ -79,8 +78,14 @@ export function feuerMaterial(art, o = {}) {
     zeit: uniform(0), radius: uniform(o.radius ?? 0.3), hoehe: uniform(o.hoehe ?? 1), schweif: uniform(o.schweif ?? 0), breite: uniform(o.breite ?? 0.25),
     kraft: uniform(o.kraft ?? 1), rauch: uniform(o.rauch ?? 1), alter: uniform(0), deck: uniform(1), tempo: uniform(o.tempo ?? 1), saat: uniform(o.saat ?? Math.random() * 7),
   };
-  const pal = paletteU(o.palette ?? 'feuer');
-  const rauchFarbe = o.rauchFarbe?.isNode ? vec3(o.rauchFarbe) : LIN(o.rauchFarbe ?? '#2a2622');   // Hex oder Uniform (Element)
+  // o.element: Name der Palette im Element-Blatt. Der Körper bekommt eigene Farben, faerben(E) setzt sie je Zauber (elementfarben.js)
+  const eigen = o.element ? { pal: Array.from({ length: 5 }, () => uniform(new T.Color())), rauch: uniform(new T.Color()), auf: uniform(1) } : null;
+  const pal = eigen?.pal ?? paletteU(o.palette ?? 'feuer');
+  const rauchFarbe = eigen ? vec3(eigen.rauch) : LIN(o.rauchFarbe ?? '#2a2622');
+  const faerben = eigen && (E => {
+    fuenf(E[o.element]).forEach((x, i) => farbeSetzen(eigen.pal[i], x)); farbeSetzen(eigen.rauch, E[o.russ ?? 'rauch']);
+    eigen.auf.value = E.art === 'gift' ? -1 : 1;   // in der Hand steigt die Flamme, Pesthauch ist schwer und fließt nach unten
+  });
   const lage = attribute('lage', 'vec4'), kern = attribute('kern', 'float');
   const folge = art === 'strahl' ? 'strahl' : art === 'ball' ? 'komet' : art === 'explosion' ? (o.luft ? 'luft' : 'explosion') : 'flamme';
   const D = BLAETTER[folge], n = D.sp * D.ze;
@@ -95,7 +100,7 @@ export function feuerMaterial(art, o = {}) {
     if (art === 'ball') {
       // Achse: im Flug entlang der Bahn, in der Hand nach oben. Von hinten gesehen wird der Schweif zur runden Flammenkugel verkürzt
       const flug = smoothstep(0.08, 0.4, U.schweif), hinten = normalize(M.mul(vec4(0, 0, -1, 0)).xyz);
-      const ax = normalize(mix(vec3(0, BALL_AUF, 0.001), hinten, flug)), zu = normalize(cameraPosition.sub(m0));
+      const ax = normalize(mix(vec3(0, eigen?.auf ?? 1, 0.001), hinten, flug)), zu = normalize(cameraPosition.sub(m0));
       const quer = ax.sub(zu.mul(dot(ax, zu))), s = length(quer).add(1e-3), laengs = quer.div(s), re = normalize(cross(laengs, zu));
       const dick = R.mul(mix(4.6, 5.8, flug)), lang = mix(dick.mul(0.8), R.mul(4.5).add(U.schweif.mul(1.5)).max(dick.mul(1.15)), s), anker = mix(0.36, 0.2, s);
       const q = vec2(p.x.add(0.5).sub(anker).mul(lang), p.y.mul(dick));    // Bild liegt: x = entlang der Achse
@@ -151,19 +156,17 @@ export function feuerMaterial(art, o = {}) {
     return vec4(c.mul(f), d.mul(f));
   })();
   m.depthTest = o.tiefe === false;
-  return { material: m, U };
+  return { material: m, U, faerben };
 }
 
 // Gruppe = Ursprung der Form (Kugelmitte bzw. Fuß); form() setzt die Maße in Metern
-// In der Hand steigt die Flamme (1); Pesthauch ist schwer und fließt nach unten (-1)
-export const BALL_AUF = uniform(1);
 export function feuerKoerper(art, o = {}) {
-  const { material, U } = feuerMaterial(art, o);
+  const { material, U, faerben } = feuerMaterial(art, o);
   const gruppe = new T.Group();
   const mesh = new T.Mesh(geometrie(art), material);
   mesh.frustumCulled = false; mesh.renderOrder = o.renderOrder ?? 20;
   gruppe.add(mesh);
-  const K = { gruppe, mesh, U, art };
+  const K = { gruppe, mesh, U, art, faerben };
   K.form = (f = {}) => { for (const k of ['radius', 'hoehe', 'schweif', 'breite']) if (f[k] !== undefined) U[k].value = f[k]; };
   K.form(o);
   return K;

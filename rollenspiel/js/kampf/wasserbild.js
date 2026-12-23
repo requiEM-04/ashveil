@@ -14,6 +14,7 @@ import * as T from 'drei';
 import { Funken, zuf, zw } from './teilchen.js?v=n0.118';
 import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.118';
 import { UMGEBUNG } from './feuer.js?v=n0.118';
+import { JETZT } from './elementfarben.js?v=n0.118';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -44,19 +45,20 @@ export const WASSERBILD = {
   _wasserPools(szene) {
     const Q = this.Q, k = 0.5 + 0.5 * Q.anzahl;
     this.wasser = new Wasser(szene, { straenge: Math.round(8 + 4 * k), wellen: 8, strudel: 2, kugeln: 3 });
-    this.tropfenHell = T.TSL.uniform(0.5);
-    this.tropfen = new Funken(szene, Math.round(1200 * k), { deck: T.TSL.uniform(1), hell: this.tropfenHell, kuehl: false, nah: 2.5 });    // Welt-Zeit
-    this.tropfenH = new Funken(szene, Math.round(500 * k), { deck: T.TSL.uniform(1), hell: this.tropfenHell, kuehl: false, nah: 2.5 });    // Held-Zeit
+    wasserFarben(0, this.elementBlatt('schwarzwasser').wasser); wasserFarben(1, this.elementBlatt('blut').wasser);
+    this.tropfenHell = T.TSL.uniform(0.5); const stufe = () => JETZT.E.wasser?.tropfenHell ?? 1;   // Blut: dunklere Tropfen
+    this.tropfen = new Funken(szene, Math.round(1200 * k), { deck: T.TSL.uniform(1), hell: this.tropfenHell, kuehl: false, nah: 2.5, stufe });    // Welt-Zeit
+    this.tropfenH = new Funken(szene, Math.round(500 * k), { deck: T.TSL.uniform(1), hell: this.tropfenHell, kuehl: false, nah: 2.5, stufe });    // Held-Zeit
     const tief = v3(0, -480, 0);
     for (const F of [this.tropfen, this.tropfenH]) F.setzen({ p: tief, v: v3(), leben: 0.01 });
     this._wasserZurueck = this.wasser.vorwaermen();
   },
   _wasserLeeren() { this._wasserZurueck?.(); this._wasserZurueck = null; this.wasser.leeren(); },
-  _wasserElement(E) { if (E.wasser) { wasserFarben(E.wasser); this._tropfenF = E.wasser.tropfenHell ?? 1; } else this._wasserBis = this.uhr + 4; },   // nach dem Wechsel noch 4 s weiter, bis alle Tropfen fallen
+  _wasserElement(E) { if (!E.wasser) this._wasserBis = this.uhr + 4; },   // nach dem Wechsel noch 4 s weiter, bis alle Tropfen fallen
   _wasserSchritt(welt, dt, kam) {
     if (this.element.art !== 'wasser' && !this._wasserZurueck && !(this.uhr < (this._wasserBis ?? 0))) return;
     const tag = tagAnteil();
-    this.tropfenHell.value = (0.14 + 0.7 * UMGEBUNG.value) * (this._tropfenF ?? 1);   // Blut: dunklere Tropfen (E.wasser.tropfenHell)
+    this.tropfenHell.value = (0.14 + 0.7 * UMGEBUNG.value);
     WASSER.kaltSt.value = 0.55 + (0.12 - 0.55) * tag;   // kaltes Kantenlicht nachts stärker (Element-Pass Review 3.3)
     this.wasser.schritt(welt, dt);
     this.tropfen.schritt(welt, kam); this.tropfenH.schritt(dt, kam);
@@ -112,7 +114,9 @@ export const WASSERBILD = {
     }
     // Die Folge füllt ihr Bild in der Höhe zu gut drei Vierteln; Flugzeit wie die Tropfen (Fall 1,8-fach)
     const hoch = h * 1.3 + 0.25, breit = klemm((r * 2.2 + h * 0.75) / hoch, 0.6, 2.2);
-    this.wasser.kronen.setzen({ p: m.clone(), groesse: hoch, breit, dauer: o.dauer ? Math.max(o.dauer * 1.5, 0.6) : 0.5 + 0.42 * Math.sqrt(h), held: !!o.held });
+    // um: die Krone steht um den Helden. Die Tafel rückt hinter ihn, sonst liegt sie als farbiger Fleck vor seinem Körper
+    const ort = m.clone(); if (o.um && this.kam) ort.addScaledVector(v3(m.x - this.kam.position.x, 0, m.z - this.kam.position.z).normalize(), o.um);
+    this.wasser.kronen.setzen({ p: ort, groesse: hoch, breit, dauer: o.dauer ? Math.max(o.dauer * 1.5, 0.6) : 0.5 + 0.42 * Math.sqrt(h), held: !!o.held });
   },
   // Fontäne: Säule schießt hoch, Schaumkopf, fällt in sich zusammen (Welt-Zeit)
   _fontaene(p, hoehe, rad, dauer) {

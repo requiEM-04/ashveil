@@ -15,7 +15,7 @@ const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + 
 
 export const RUECKSCHLAG = {
   _rueckPools(szene) {
-    this.blitzeL = new Blitze(szene, 48);   // Leitpfade und Bodennetz (Held-Zeit: zucken auch im Einfrieren)
+    this.blitzeL = new Blitze(szene, 48, { element: true });   // Leitpfade und Bodennetz (Held-Zeit: zucken auch im Einfrieren)
     this.blitzeL.setzen(v3(0, -480, 0), v3(0, -479, 0), { leben: 0.01 });
     if (this.kam) this.blitzeL.schritt(0.001, this.kam);
   },

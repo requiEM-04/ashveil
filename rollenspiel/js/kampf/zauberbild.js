@@ -10,13 +10,14 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { BALL_AUF, feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen, paletteU } from './feuer.js?v=n0.118';
+import { feuerKoerper, rauschTextur, UMGEBUNG } from './feuer.js?v=n0.118';
+import { elementJetzt } from './elementfarben.js?v=n0.118';
 import { RUHE } from '../ruhe.js?v=n0.118';
-import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, BALLEN_HEISS, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
+import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
 import { Blitzfiguren } from './blitzfiguren.js?v=n0.118';
 import { Faeden } from './faden.js?v=n0.118';
 import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.118';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.118';
+import { GlutBrocken } from './glutbrocken.js?v=n0.118';
 import { VERKOHLEN } from './verkohlen.js?v=n0.118';
 import { RUECKSCHLAG } from './rueckschlag.js?v=n0.118';
 import { NAHKAMPF } from './nahkampf.js?v=n0.118';
@@ -42,9 +43,9 @@ export { UMGEBUNG, FUNKEN_DECK };
 const STIL = {};
 const BILD = new WeakMap();   // Element-Blatt → Bild-Blatt (Blut mit art 'wasser')
 const _blitzF = new T.Color(), _mischF = new T.Color();   // Blitzlicht mit Mischfarbe aus dem Element-Blatt (lichtMisch)
-const E_RAUCH = T.TSL.uniform(new T.Color('#050304')), E_RAUCH_TIEF = T.TSL.uniform(new T.Color('#030203'));
-// Nur die Werte (ohne Uniforms): gilt auch kurz für einen Effekt in einem anderen Element (Zauber eines Mitspielers, _mitElement)
+// Gilt auch kurz für einen Effekt in einem anderen Element (Zauber eines Mitspielers, _mitElement)
 function stilFelder(E) {
+  elementJetzt(E);   // neue Körper und Teilchen tragen ab jetzt die Farben dieses Elements (elementfarben.js)
   Object.assign(STIL, { E, blitz: E.art === 'blitz', gift: E.art === 'gift', wasser: E.art === 'wasser', erde: E.art === 'erde', funken: E.funken, glut: E.glut, funkenB: E.funkenB, russ: E.rauchT,
     fleck: E.fleck, welle: E.fleckRing, licht: E.licht, hell: E.lichtHell, funke: E.lichtFunke, mitteL: E.lichtBlitzMitte, grund: E.lichtGrund });
 }
@@ -57,15 +58,7 @@ export function bildBlatt(id) {
   if (!E) { E = { ...E0, art: E0.bild }; BILD.set(E0, E); KENNUNG.set(E, id); }
   return E;
 }
-function stilAus(E) {
-  stilFelder(E);
-  paletteSetzen('element', E.palette); paletteSetzen('elementKoerper', E.paletteKoerper); paletteSetzen('elementMarke', E.paletteMarke);
-  E_RAUCH.value.set(E.rauch); E_RAUCH_TIEF.value.set(E.rauchTief);
-  BALLEN_GLUT.value.setRGB(...E.rauchGlut); BALLEN_HEISS.value.setRGB(...E.glut);
-  FLECK_HEISS.value.setRGB(...E.fleckHeiss); FLECK_WEISS.value.setRGB(...E.fleckWeiss);
-  FLECK_RUSS.value.setRGB(...E.fleckRuss); FLECK_RAND.value.setRGB(...E.fleckRand); FLECK_ASCHE.value.setRGB(...E.fleckAsche);
-}
-stilAus(ELEMENTE.schwarzfeuer);
+stilFelder(ELEMENTE.schwarzfeuer);
 // Punkt am Körper um die Brust m (für Bögen über den Körper)
 const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + zw(-0.22, 0.22));
 
@@ -113,14 +106,14 @@ export class Zauberbild {
     this.flocken = new Flocken(szene, 80);     // Asche in der Luft
     this.ballen = new Ballen(szene, 260);
     this.ballenH = new Ballen(szene, 160);
-    this.feuerballen = new Feuerballen(szene, leicht ? 70 : 130, paletteU('element'), E_RAUCH);
+    this.feuerballen = new Feuerballen(szene, leicht ? 70 : 130);
     this.flecken = new Flecken(szene, 12);
-    this.blitze = new Blitze(szene, 12);       // Held-Zeit (laufen im Einfrieren weiter)
-    this.blitzeW = new Blitze(szene, 24);      // Welt-Zeit: hängen im Einfrieren in der Luft
-    this.blitzeK = new Blitze(szene, 18);      // kurze Bögen über Körper und Boden (Welt-Zeit)
+    this.blitze = new Blitze(szene, 12, { element: true });       // Held-Zeit (laufen im Einfrieren weiter)
+    this.blitzeW = new Blitze(szene, 24, { element: true });      // Welt-Zeit: hängen im Einfrieren in der Luft
+    this.blitzeK = new Blitze(szene, 18, { element: true });      // kurze Bögen über Körper und Boden (Welt-Zeit)
     this.figuren = new Blitzfiguren(szene, 14);
     // Schwarzes Feuer (E1): Kette als glühender Faden, Feuerball als Glutbrocken mit Splittern
-    this.faeden = new Faeden(szene, 6);
+    this.faeden = new Faeden(szene, 6, { element: true });
     this.glutB = new GlutBrocken(szene, 12);
     this.truemmer = new Truemmer(szene, 60);
     { // Aufprall-Rückruf der Trümmer läuft mit dem Element vom Wurf und ohne das Bild mitzureißen
@@ -133,26 +126,26 @@ export class Zauberbild {
     const pool = (name, art, n, o) => {
       this.POOL[name] = Array.from({ length: Math.max(1, Math.round(n * Q.anzahl)) }, () => { const k = feuerKoerper(art, { ...o, schritte: sparen && leicht && o.klein ? 10 : S(o.schritte ?? 40) }); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; });
     };
-    pool('kugel', 'ball', 5, { klein: true, radius: 0.2, schweif: 1, tempo: 1.6, palette: 'element', rauchFarbe: E_RAUCH });
-    pool('marke', 'ball', 8, { klein: true, radius: 0.12, schweif: 0, tempo: 2.2, palette: 'elementMarke', rauch: 0 });
-    pool('expl', 'explosion', 8, { radius: 1, schritte: 44, palette: 'element', rauchFarbe: E_RAUCH });
-    pool('luft', 'explosion', 8, { luft: true, radius: 1, palette: 'element', rauchFarbe: E_RAUCH });
-    pool('gross', 'explosion', 1, { radius: 1, schritte: 48, palette: 'element', rauchFarbe: E_RAUCH_TIEF });
-    pool('saeule', 'flamme', 1, { radius: 0.9, hoehe: 4, tempo: 1.5, palette: 'element', rauchFarbe: E_RAUCH_TIEF, schritte: 48 });
-    pool('flamme', 'flamme', 20, { klein: true, radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
-    pool('brand', 'flamme', 6, { klein: true, radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 26 });
-    pool('strahl', 'strahl', 3, { radius: 0.5, schweif: 4, tempo: 1.5, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
-    pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, palette: 'elementKoerper', rauchFarbe: E_RAUCH });
+    pool('kugel', 'ball', 5, { klein: true, radius: 0.2, schweif: 1, tempo: 1.6, element: 'palette' });
+    pool('marke', 'ball', 8, { klein: true, radius: 0.12, schweif: 0, tempo: 2.2, element: 'paletteMarke', rauch: 0 });
+    pool('expl', 'explosion', 8, { radius: 1, schritte: 44, element: 'palette' });
+    pool('luft', 'explosion', 8, { luft: true, radius: 1, element: 'palette' });
+    pool('gross', 'explosion', 1, { radius: 1, schritte: 48, element: 'palette', russ: 'rauchTief' });
+    pool('saeule', 'flamme', 1, { radius: 0.9, hoehe: 4, tempo: 1.5, element: 'palette', russ: 'rauchTief', schritte: 48 });
+    pool('flamme', 'flamme', 20, { klein: true, radius: 0.25, hoehe: 0.7, tempo: 1.3, element: 'paletteKoerper' });
+    pool('brand', 'flamme', 6, { klein: true, radius: 0.14, hoehe: 0.5, tempo: 1.6, element: 'paletteKoerper', schritte: 26 });
+    pool('strahl', 'strahl', 3, { radius: 0.5, schweif: 4, tempo: 1.5, element: 'paletteKoerper' });
+    pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, element: 'paletteKoerper' });
     // Dunkle Blitze: statt der Flammenkugel eine Blitzkugel (nimm tauscht 'kugel' und 'marke' aus)
     this.POOL.plasma = Array.from({ length: 8 }, () => { const k = plasmaKoerper(); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; });
     // Spar-Volumen (Review 3.3: nie unsichtbar, wenn es Schaden macht): gleiche Form, 8–10 Strahlschritte, feste kleine Anzahl.
     // nimm() greift darauf zurück, wenn der volle Pool belegt ist, statt einem laufenden Effekt das Volumen zu stehlen.
     const spar = (name, art, n, o) => { if (!sparen) return; this.POOL[name] = Array.from({ length: n }, () => { const k = feuerKoerper(art, o); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; }); };
-    spar('kugelS', 'ball', 4, { radius: 0.2, schweif: 1, tempo: 1.6, palette: 'element', rauchFarbe: E_RAUCH, schritte: 8 });
-    spar('markeS', 'ball', 4, { radius: 0.12, schweif: 0, tempo: 2.2, palette: 'elementMarke', rauch: 0, schritte: 8 });
-    spar('explS', 'explosion', 4, { radius: 1, palette: 'element', rauchFarbe: E_RAUCH, schritte: 10 });
-    spar('flammeS', 'flamme', 6, { radius: 0.25, hoehe: 0.7, tempo: 1.3, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
-    spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
+    spar('kugelS', 'ball', 4, { radius: 0.2, schweif: 1, tempo: 1.6, element: 'palette', schritte: 8 });
+    spar('markeS', 'ball', 4, { radius: 0.12, schweif: 0, tempo: 2.2, element: 'paletteMarke', rauch: 0, schritte: 8 });
+    spar('explS', 'explosion', 4, { radius: 1, element: 'palette', schritte: 10 });
+    spar('flammeS', 'flamme', 6, { radius: 0.25, hoehe: 0.7, tempo: 1.3, element: 'paletteKoerper', schritte: 8 });
+    spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, element: 'paletteKoerper', schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
     // Rückmeldung 09.12.: bei normalen Hieben weniger (blasser, etwas kürzer), damit man den Weg der Klinge sieht; weiche Enden, nichts abgeschnitten
     this.schweifR = new Schweif(szene, { leben: 0.42, farbe: STIL.E.schweif, nach: 0.14 });
@@ -184,16 +177,12 @@ export class Zauberbild {
     this.elementSetzen('schwarzfeuer');
   }
 
-  // Element tauschen: Paletten, Rauch, Brandflecken, Blitze, Figuren, Schweif, Bildrand und Frost-Akzent (nur Uniforms)
+  // Element tauschen: Farben neuer Körper und Teilchen, Schweif, Bildrand und Frost-Akzent. Was schon fliegt, behält sein Element
   elementSetzen(id) {
     // Bild-Art: Blut zeigt die Flüssig-Bilder (bild: 'wasser'); die Mechanik (waffen.js) behält ihre eigene Art
     const E = bildBlatt(id);
-    stilAus(E);
-    for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.blitzeL, this.faeden]) { B.U.kern.value.setRGB(...E.blitzKern); B.U.huelle.value.set(E.blitzHuelle); B.U.mitte.value.set(E.blitzMitte); B.U.deck.value = E.blitzHuelleDeck ?? 0.85; B.U.weich.value = E.blitzHuelleWeich ?? 5; }
-    BROCKEN.farbe.value.setRGB(...E.koerperGlut);
+    stilFelder(E);
     VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen ?? 0.5; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0;
-    BALL_AUF.value = E.art === 'gift' ? -1 : 1; PLASMA.farbe.value.set(E.licht); PLASMA.kern.value.setRGB(...E.blitzKern);
-    this.figuren.U.farbe.value.set(E.licht); this.figuren.U.kern.value.setRGB(...E.blitzKern);
     this._schwungElement(this.schweifR, E); this.schweifR.U.deck.value = E.art === 'wasser' ? 0 : E.schweifDeck ?? 0.8; this.schweifR.U.glut.value = { feuer: 0.5, blitz: 0.5, gift: 0.35 }[E.art] ?? 0;   // Wasser und Blut: flüssiges Band (blutbild.js)
     if (this.puls?.farbe) this.puls.farbe.value.set(E.bildrand);
     this.nachbild?.akzent?.(E.einfrieren.akzent, E.einfrieren.weite);
@@ -204,7 +193,7 @@ export class Zauberbild {
   // Während ein Effekt läuft, gilt sein eigenes Element (beim Start gemerkt): wechselt man das Element, während ein Erd-Stein
   // noch fliegt, sucht der sonst Staubfarben im Wasser-Blatt (Fehler, Seite lud neu, Rückmeldung 09.12.)
   // Auch die STIL-Werte folgen dem Element des Effekts (Mehrspieler 11.12.: ein Erd-Stein des Mitspielers kam beim Wasser-Magier
-  // als Wasser an). Paletten und Uniforms bleiben die des eigenen Elements.
+  // als Wasser an). Körper und Teilchen, die dabei entstehen, behalten die Farben seines Elements (elementfarben.js).
   get element() { return this._elementJetzt || STIL.E; }
   elementKennung() { return KENNUNG.get(this.element) ?? 'schwarzfeuer'; }
   elementBlatt(id) { return bildBlatt(id); }
@@ -212,7 +201,7 @@ export class Zauberbild {
     const alt = this._elementJetzt, stil = E && E !== STIL.E ? { ...STIL } : null;
     this._elementJetzt = E;
     if (stil) { stilFelder(E); if (E.art === 'wasser') this._wasserBis = Math.max(this._wasserBis ?? 0, this.uhr + 4); }
-    try { return fn(); } finally { this._elementJetzt = alt; if (stil) Object.assign(STIL, stil); }
+    try { return fn(); } finally { this._elementJetzt = alt; if (stil) { Object.assign(STIL, stil); elementJetzt(STIL.E); } }
   }
 
   // Nach dem Vorab-Bauen (compileAsync): alles verstecken
@@ -237,7 +226,7 @@ export class Zauberbild {
     if (STIL.blitz && (name === 'kugel' || name === 'marke')) name = 'plasma';
     const L = this.POOL[name], S = this.POOL[name + 'S'];
     const k = L.find(x => x.frei) || S?.find(x => x.frei) || L.reduce((a, b) => (a.seit < b.seit ? a : b));
-    k.frei = false; k.seit = this.uhr; k.gruppe.visible = true;
+    k.frei = false; k.seit = this.uhr; k.gruppe.visible = true; k.faerben?.(STIL.E);
     k.U.deck.value = 1; k.U.kraft.value = 1; k.U.alter.value = 0; k.U.saat.value = zuf() * 7; k.U.rauch.value = 1;
     k.gruppe.rotation.set(0, 0, 0); k.gruppe.scale.setScalar(1);
     return k;
@@ -670,12 +659,11 @@ export class Zauberbild {
     return h;
   }
 
-  // Flammenpeitsche: brennende Ballen auf einem leicht durchhängenden Bogen von a nach b, der Kopf läuft in 0,07 s durch;
-  // ein dünner Glutfaden hält sie zusammen, Funken bleiben zurück
+  // Flammenpeitsche: brennende Ballen auf einem leicht durchhängenden Bogen von a nach b, der Kopf läuft in 0,07 s durch,
+  // Funken bleiben zurück (ohne Glutfaden: die gerade helle Linie mitten im Feuer sah nach Laser aus)
   _feuerPeitsche(a, b, st = 1) {
     const len = a.distanceTo(b), ri = b.clone().sub(a).normalize(), quer = v3().crossVectors(ri, v3(0, 1, 0)).normalize();
-    const durch = 0.06 + len * 0.02, seite = zw(-1, 1) * len * 0.035, n = Math.min(26, Math.max(6, Math.round(len / 0.24)));
-    this.faeden.setzen(a, b, { leben: 0.26, breite: 0.16 * st, durch });
+    const durch = 0.06 + len * 0.02, seite = zw(-1, 1) * len * 0.035, n = Math.min(28, Math.max(7, Math.round(len / 0.2)));
     for (let i = 0; i < n; i++) {
       const u = (i + zuf()) / n, w = u * (1 - u) * 4;
       const p = a.clone().lerp(b, u).addScaledVector(quer, Math.sin(u * 7) * seite * w + zw(-0.03, 0.03)); p.y -= durch * w * 0.8;

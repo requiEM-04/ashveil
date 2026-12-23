@@ -2,64 +2,62 @@
 // Szenentiefe auf den Boden gelegt), Kugeln (wabernde Flutkugel), Spritzer (gerechnete Bildfolgen: Krone und Aufschlag).
 // Fast schwarzes, durchscheinendes Wasser: Himmel spiegelt sich nach Fresnel, Mond oder Sonne glitzert auf den Wellen,
 // Schaum ist ein echtes Netz (schaum.webp), das mit der Menge zuwächst und beim Vergehen zu Fäden zerfällt.
-// Feste Pools, Shader beim Start gebaut. Farben über WASSER.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
+// Feste Pools, Shader beim Start gebaut. Farben je Sorte (wasserFarben), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
 import { zuf } from './teilchen.js?v=n0.118';
+import { JETZT } from './elementfarben.js?v=n0.118';
 import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip } from './bilderbuch.js?v=n0.118';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, reflect, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin, abs,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal, positionView } = T.TSL;
 
+const farbe = h => uniform(new T.Color(h));
 export const WASSER = {
-  tief: uniform(new T.Color('#020507')), mitte: uniform(new T.Color('#142530')), gischt: uniform(new T.Color('#c6d0d5')),
-  himmel: uniform(new T.Color('#1a232c')), himmelTag: uniform(new T.Color('#56626a')), licht: uniform(new T.Color('#cfe0ee')),
   lichtDir: uniform(new T.Vector3(-5.5, 10, 2.5).normalize()), zeit: uniform(0),
-  // kaltes Streulicht im dünnen Wasser (Kämme, Ränder); nachts stärker
-  kalt: uniform(new T.Color('#a8c4e0')), kaltSt: uniform(0.12),
-  // dicht (0..1): 0 = Wasser (glasig, Himmel spiegelt), 1 = dickflüssig und deckend (Blut, Rückmeldung 10.12.)
-  dicht: uniform(0),
+  kaltSt: uniform(0.12),   // Stärke des Streulichts im dünnen Wasser (Kämme, Ränder); nachts stärker
 };
-// licht (Glanzpunkt) und kalt (Streulicht) sind optional: fehlen sie im Blatt, gelten die Wasser-Werte (Blut färbt beide rot)
-const GRUND = { licht: '#cfe0ee', kalt: '#a8c4e0' };
-export function wasserFarben(o = {}) {
-  for (const k of ['tief', 'mitte', 'gischt', 'himmel', 'himmelTag']) if (o[k]) WASSER[k].value.set(o[k]);
-  for (const k in GRUND) WASSER[k].value.set(o[k] || GRUND[k]);
-  WASSER.dicht.value = o.dicht ?? 0;
-}
+// Zwei Flüssigkeiten nebeneinander, damit im Mehrspieler Wasser und Blut zugleich stimmen: 0 = Schwarzwasser (glasig, Himmel spiegelt),
+// 1 = Blut (dickflüssig und deckend, Rückmeldung 10.12.). licht = Glanzpunkt, kalt = Streulicht im dünnen Wasser
+const SORTEN = [0, 1].map(() => ({ tief: farbe('#020507'), mitte: farbe('#142530'), gischt: farbe('#c6d0d5'), himmel: farbe('#1a232c'), himmelTag: farbe('#56626a'), licht: farbe('#cfe0ee'), kalt: farbe('#a8c4e0') }));
+export function wasserFarben(nr, o = {}) { for (const k in SORTEN[nr]) if (o[k]) SORTEN[nr][k].value.set(o[k]); }
+// Farben einer Oberfläche: b = Sorte (Uniform je Körper oder Wert je Instanz), dicht 0..1
+const sorte = b => { const F = { dicht: b }; for (const k in SORTEN[0]) F[k] = mix(SORTEN[0][k], SORTEN[1][k], b); return F; };
+const blutJetzt = () => (JETZT.E.blut ? 1 : 0);
 
 const ZWEIPI = 6.283185;
 const TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1), HELL = mix(float(0.24), float(1.0), TAG);   // Mondlicht bis Mittag
 
 // Oberfläche: q = Lage auf dem Schaumnetz (läuft mit der Strömung), menge = Schaum 0..1, dicke = Wasserkörper 0..1 (dünn scheint durch).
+// Sorte (Wasser oder Blut) aus U.blut oder o.sorte
 // Ergebnis vormultipliziert: Spiegelung und Glitzern liegen auch auf dünnem Wasser voll auf
 function oberflaeche(N0, q, menge, dicke, U, o = {}) {
-  const { t: S } = blatt('schaum');
+  const { t: S } = blatt('schaum'), F = o.sorte ?? sorte(U.blut);
   const V = normalize(cameraPosition.sub(o.ort ?? positionWorld)).toVar();
   // Normale immer zur Kamera drehen: faceDirection ist hinter der Nachbearbeitung (WebGL-Ziel) nicht verlässlich
   const N1 = normalize(select(dot(N0, V).lessThan(0), N0.negate(), N0)).toVar();
   const a = texture(S, q).toVar(), b = texture(S, q.mul(2.3).add(vec2(0.37, WASSER.zeit.mul(0.05)))).toVar();
-  const w = vec2(a.y, a.z).sub(0.5).add(vec2(b.y, b.z).sub(0.5).mul(0.6)).mul(o.wellig ?? 1.7).mul(float(1).sub(WASSER.dicht.mul(0.45)));
+  const w = vec2(a.y, a.z).sub(0.5).add(vec2(b.y, b.z).sub(0.5).mul(0.6)).mul(o.wellig ?? 1.7).mul(float(1).sub(F.dicht.mul(0.45)));
   const tx = normalize(cross(vec3(0.13, 1, 0.21), N1)), ty = cross(N1, tx);
   const N = normalize(N1.add(tx.mul(w.x)).add(ty.mul(w.y))).toVar();
   const ndv = clamp(dot(N, V), 0, 1), fres = pow(float(1).sub(ndv), 5).mul(0.9).add(0.035);
   const R = reflect(V.negate(), N), rl = max(dot(R, WASSER.lichtDir), 0);
-  const himmel = mix(WASSER.himmel.mul(2.2), WASSER.himmelTag.mul(1.5), TAG), hoch = smoothstep(-0.2, 0.75, R.y);
-  const matt = float(1).sub(WASSER.dicht.mul(0.5));
+  const himmel = mix(F.himmel.mul(2.2), F.himmelTag.mul(1.5), TAG), hoch = smoothstep(-0.2, 0.75, R.y);
+  const matt = float(1).sub(F.dicht.mul(0.5));
   const refl = himmel.mul(hoch.mul(0.85).add(0.15)).mul(fres).mul(matt);
-  const glanz = WASSER.licht.mul(pow(rl, 140).mul(3.2).add(pow(rl, 14).mul(0.16))).mul(mix(float(0.55), float(1.1), TAG)).mul(matt);
+  const glanz = F.licht.mul(pow(rl, 140).mul(3.2).add(pow(rl, 14).mul(0.16))).mul(mix(float(0.55), float(1.1), TAG)).mul(matt);
   const seite = dot(N, WASSER.lichtDir).mul(0.5).add(0.5);
   // dünnes Wasser am Kamm lässt Licht durch, dickes ist fast schwarz
-  const duenn = float(1).sub(dicke), durch = WASSER.kalt.mul(WASSER.kaltSt.mul(0.1).add(0.13)).mul(duenn.mul(duenn).mul(0.85).add(0.12)).mul(seite).mul(mix(float(0.62), float(1.3), TAG)).mul(float(1).sub(WASSER.dicht.mul(0.6)));
-  const koerper = mix(WASSER.tief, WASSER.mitte, duenn.mul(0.7).add(seite.mul(0.3))).mul(HELL.mul(0.8).add(0.2)).mul(mix(float(1), seite.mul(1.3).add(0.2), WASSER.dicht)).add(durch);
+  const duenn = float(1).sub(dicke), durch = F.kalt.mul(WASSER.kaltSt.mul(0.1).add(0.13)).mul(duenn.mul(duenn).mul(0.85).add(0.12)).mul(seite).mul(mix(float(0.62), float(1.3), TAG)).mul(float(1).sub(F.dicht.mul(0.6)));
+  const koerper = mix(F.tief, F.mitte, duenn.mul(0.7).add(seite.mul(0.3))).mul(HELL.mul(0.8).add(0.2)).mul(mix(float(1), seite.mul(1.3).add(0.2), F.dicht)).add(durch);
   let weich = float(1), kontakt = float(0);
   if (!o.boden) {   // Berührung mit Boden oder Figur: weich auslaufen, dort sammelt sich Schaum
     const abst = szeneTiefe().sub(positionView.z.negate());
     weich = smoothstep(0.0, 0.12, abst); kontakt = float(1).sub(smoothstep(0.05, 0.5, abst));
   }
-  const m = clamp(menge.add(kontakt.mul(0.35)).mul(U?.gischt ?? 1).mul(float(1).sub(WASSER.dicht.mul(0.55))), 0, 1.15);
+  const m = clamp(menge.add(kontakt.mul(0.35)).mul(U?.gischt ?? 1).mul(float(1).sub(F.dicht.mul(0.55))), 0, 1.15);
   const netz = a.x.mul(0.72).add(b.x.mul(0.28)).toVar(), g = smoothstep(float(1).sub(m), float(1.42).sub(m), netz).toVar();
-  const schaum = WASSER.gischt.mul(HELL).mul(seite.mul(0.75).add(0.3)).mul(b.x.mul(0.55).add(0.55)).mul(g.mul(0.5).add(0.5));
-  const deck = mix(mix(float(0.5), float(0.95), dicke), float(1), WASSER.dicht);
+  const schaum = F.gischt.mul(HELL).mul(seite.mul(0.75).add(0.3)).mul(b.x.mul(0.55).add(0.55)).mul(g.mul(0.5).add(0.5));
+  const deck = mix(mix(float(0.5), float(0.95), dicke), float(1), F.dicht);
   const farbe = koerper.mul(deck).add(refl).add(glanz).mul(float(1).sub(g.mul(0.92))).add(schaum.mul(g));
   return { farbe, deck: max(deck, g), netz, g, weich, a, b };
 }
@@ -69,9 +67,9 @@ function material(seite) {
   return m;
 }
 function uniforms() {
-  return { alpha: uniform(1), gischt: uniform(1), kante: uniform(0), fluss: uniform(1), von: uniform(0), bis: uniform(1), saat: uniform(0), laenge: uniform(4), enden: uniform(1), wackel: uniform(1), tiefe: uniform(1), kopf: uniform(0.75), schaum: uniform(0.5), hoehe: uniform(1), dick: uniform(0.1), mitte: uniform(new T.Vector3()), radius: uniform(1) };
+  return { blut: uniform(0), alpha: uniform(1), gischt: uniform(1), kante: uniform(0), fluss: uniform(1), von: uniform(0), bis: uniform(1), saat: uniform(0), laenge: uniform(4), enden: uniform(1), wackel: uniform(1), tiefe: uniform(1), kopf: uniform(0.75), schaum: uniform(0.5), hoehe: uniform(1), dick: uniform(0.1), mitte: uniform(new T.Vector3()), radius: uniform(1) };
 }
-const standard = (U) => { U.alpha.value = 1; U.gischt.value = 1; U.kante.value = 0; U.fluss.value = 1; U.von.value = 0; U.bis.value = 1; U.saat.value = zuf() * 7; U.enden.value = 1; U.wackel.value = 1; U.tiefe.value = 1; U.kopf.value = 0.75; U.schaum.value = 0.5; };
+const standard = (U) => { U.blut.value = blutJetzt(); U.alpha.value = 1; U.gischt.value = 1; U.kante.value = 0; U.fluss.value = 1; U.von.value = 0; U.bis.value = 1; U.saat.value = zuf() * 7; U.enden.value = 1; U.wackel.value = 1; U.tiefe.value = 1; U.kopf.value = 0.75; U.schaum.value = 0.5; };
 // glattes Rauschen um den Ring (ganze Zahlen, damit es sich schließt), etwa −1..1
 const ringRausch = (w, t, s) => (Math.sin(3 * w + s + t * 0.9) + 0.7 * Math.sin(7 * w - t * 1.7 + s * 2.3) + 0.5 * Math.sin(13 * w + t * 2.6 + s * 3.1) + 0.35 * Math.sin(29 * w - t * 3.9 + s * 1.3)) / 1.7;
 
@@ -207,16 +205,17 @@ class Naesse {
     const ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), welt = ort.xyz.add(positionLocal.mul(vec3(ort.w, 1, ort.w))), flaeche = varying(welt), o = varying(ort), d = varying(dat);
     m.vertexNode = clip(welt);
     m.colorNode = Fn(() => {
-      // d: nass, Schaum, Ring, Saat
+      // d: nass, Schaum, Ring, Saat (negativ = Blut)
+      const F = sorte(select(d.w.lessThan(0), float(1), float(0)));
       const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(o.xyz), r = length(lp.xz).div(o.w).toVar();
       const boden = smoothstep(0.35, 0.65, szeneNormale(wp).y).mul(float(1).sub(smoothstep(0.2, 0.6, abs(lp.y))));
       const { t: S } = blatt('schaum'), gross = texture(S, lp.xz.mul(0.09).add(d.w)).w;
       const band = smoothstep(0.35, 0.95, r).mul(float(1).sub(smoothstep(0.96, 1.0, r)));
-      const menge = d.y.mul(mix(float(1).sub(r.mul(0.35)), band, d.z)), nass = d.x.mul(mix(float(1), band.mul(0.75).add(0.25), d.z.mul(WASSER.dicht)));
-      const s = oberflaeche(vec3(0, 1, 0), lp.xz.mul(0.21).add(d.w), menge, float(0.75), null, { boden: true, ort: wp, wellig: 0.5 });
+      const menge = d.y.mul(mix(float(1).sub(r.mul(0.35)), band, d.z)), nass = d.x.mul(mix(float(1), band.mul(0.75).add(0.25), d.z.mul(F.dicht)));
+      const s = oberflaeche(vec3(0, 1, 0), lp.xz.mul(0.21).add(d.w), menge, float(0.75), null, { boden: true, ort: wp, wellig: 0.5, sorte: F });
       const form = float(1).sub(smoothstep(0.72, 1.0, r.add(gross.sub(0.5).mul(0.7)).add(s.netz.sub(0.5).mul(0.12)))).mul(boden);
       // nasser Boden bleibt sichtbar (nur dunkler), dicke Lachen decken; Schaum liegt voll auf
-      const da = form.mul(max(nass.mul(mix(float(0.62), float(1), WASSER.dicht)), s.g));
+      const da = form.mul(max(nass.mul(mix(float(0.62), float(1), F.dicht)), s.g));
       return vec4(s.farbe, s.deck).mul(da);
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; szene.add(this.mesh);
@@ -224,7 +223,7 @@ class Naesse {
   // o: p, radius (Zahl oder fn(t)), dauer, nass 0..1, schaum 0..1, schaumDauer, ring, wachsen (s)
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.splice(this.liste.reduce((b, f, i, L) => (f.t / f.dauer > L[b].t / L[b].dauer ? i : b), 0), 1);
-    this.liste.push({ t: 0, radius: 1, dauer: 10, nass: 0.9, schaum: 0.4, schaumDauer: 2.5, ring: 0, wachsen: 0.25, saat: zuf() * 5, ...o, p: o.p.clone() });
+    this.liste.push({ t: 0, radius: 1, dauer: 10, nass: 0.9, schaum: 0.4, schaumDauer: 2.5, ring: 0, wachsen: 0.25, saat: (0.01 + zuf() * 5) * (blutJetzt() ? -1 : 1), ...o, p: o.p.clone() });
   }
   schritt(dt) {
     let i = 0;
@@ -248,30 +247,32 @@ class Spritzer {
     const attr = (name) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
     this.ort = attr('ort'); this.dat = attr('dat'); g.instanceCount = 0;
     const m = material(T.DoubleSide), ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), d = varying(dat), groesse = varying(ort.w);
-    // d: Deckung, Fortschritt 0..1, Breite/Höhe (Vorzeichen spiegelt), Neigung (krone) oder Drehung (schlag)
+    // Kronen laufen nur bis Bild 53: danach ist die Folge so dünn, dass die Bildverdichtung als Raster durchkommt; sie blenden vorher aus
+    // d: Deckung, Fortschritt 0..1 (+ 2 = Blut), Breite/Höhe (Vorzeichen spiegelt), Neigung (krone) oder Drehung (schlag)
     const p = positionLocal.xy, hoch = krone ? normalize(vec3(0, 1, 0).add(kameraHoch().mul(0.25))) : kameraHoch();
     const c = sin(dat.w.add(1.5708)), s = sin(dat.w), pd = krone ? vec2(p.x, p.y.add(0.5)) : vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c)));
     const welt = tafel(ort.xyz, hoch, pd, vec2(ort.w.mul(abs(dat.z)), ort.w), float(krone ? 0.15 : 0.1)), vw = varying(welt);
     m.vertexNode = clip(welt);
     m.colorNode = Fn(() => {
+      const blut = select(d.y.greaterThan(1.5), float(1), float(0)), F = sorte(blut), lauf = d.y.sub(blut.mul(2));
       const f = vec2(select(d.z.lessThan(0), float(1).sub(uv().x), uv().x), uv().y);
-      const b = krone ? bildFolge('krone', f, d.y.mul(bilder - 1)) : bildFolge('spritzer', f, d.y.mul(bilder - 1), { ab: select(sin(d.w.mul(17)).greaterThan(0), float(32), float(0)), n: 32 });
+      const b = krone ? bildFolge('krone', f, lauf.mul(53)) : bildFolge('spritzer', f, lauf.mul(bilder - 1), { ab: select(sin(d.w.mul(17)).greaterThan(0), float(32), float(0)), n: 32 });
       const zu = length(vw.sub(cameraPosition)), nah = smoothstep(0.5, 1.8, zu), weich = krone ? float(1) : smoothstep(0, 0.35, szeneTiefe().sub(positionView.z.negate()).add(0.15));
       const duenn = smoothstep(0.03, 0.42, b.x), dick = clamp(b.y.mul(0.8), 0, 1);
       // Gischt hell im Licht, der Wasserkörper darin dunkel und durchscheinend
-      const farbe = WASSER.gischt.mul(HELL).mul(b.z).mul(mix(float(0.95), float(0.62), dick)).add(mix(WASSER.tief, WASSER.mitte, 0.6).mul(HELL).mul(b.x))
-        .add(WASSER.licht.mul(b.w).mul(HELL).mul(1.6).mul(float(1).sub(WASSER.dicht.mul(0.6)))).add(WASSER.kalt.mul(WASSER.kaltSt).mul(b.z).mul(0.06));
+      const farbe = F.gischt.mul(HELL).mul(b.z).mul(mix(float(0.95), float(0.62), dick)).add(mix(F.tief, F.mitte, 0.6).mul(HELL).mul(b.x))
+        .add(F.licht.mul(b.w).mul(HELL).mul(1.6).mul(float(1).sub(F.dicht.mul(0.6)))).add(F.kalt.mul(WASSER.kaltSt).mul(b.z).mul(0.06));
       // frei fliegende Gischt (Deckung + 2) hat keinen geraden Fuß
       const frei = select(d.x.greaterThan(1.5), float(1), float(0)), fuss = mix(float(1), smoothstep(0.02, 0.4, uv().y), frei);
       const k = d.x.sub(frei.mul(2)).mul(nah).mul(weich).mul(duenn).mul(fuss);
-      return vec4(farbe, b.x.mul(mix(float(0.86), float(1), WASSER.dicht))).mul(k);
+      return vec4(farbe, b.x.mul(mix(float(0.86), float(1), F.dicht))).mul(k);
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = krone ? 22.5 : 24; szene.add(this.mesh);   // Kronen vor den Wellen: der Kamm verdeckt ihren Fuß
   }
   // o: p, groesse (Höhe m), breit (Breite / Höhe), dauer, deck, v, fall, held, warte, ab (Startbild 0..1)
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.shift();
-    this.liste.push({ t: -(o.warte ?? 0), g: o.groesse ?? 1.5, breit: (o.breit ?? 1) * (zuf() < 0.5 ? -1 : 1), dauer: o.dauer ?? (this.krone ? 1 : 0.55), deck: o.deck ?? 1, frei: o.frei ? 2 : 0, v: (o.v ?? new T.Vector3()).clone(), fall: o.fall ?? 0, held: !!o.held, ab: o.ab ?? 0, dreh: this.krone ? 0 : (zuf() - 0.5) * (o.dreh ?? 1.2), wuchs: o.wuchs ?? 0, p: o.p.clone() });
+    this.liste.push({ blut: blutJetzt(), t: -(o.warte ?? 0), g: o.groesse ?? 1.5, breit: (o.breit ?? 1) * (zuf() < 0.5 ? -1 : 1), dauer: o.dauer ?? (this.krone ? 1 : 0.55), deck: o.deck ?? 1, frei: o.frei ? 2 : 0, v: (o.v ?? new T.Vector3()).clone(), fall: o.fall ?? 0, held: !!o.held, ab: o.ab ?? 0, dreh: this.krone ? 0 : (zuf() - 0.5) * (o.dreh ?? 1.2), wuchs: o.wuchs ?? 0, p: o.p.clone() });
   }
   schritt(welt, held) {
     let i = 0;
@@ -279,7 +280,7 @@ class Spritzer {
       const dt = f.held ? held : welt; f.t += dt; if (f.t < 0) continue;
       f.v.y -= f.fall * dt; f.p.addScaledVector(f.v, dt); const u = Math.min(1, f.t / f.dauer);
       this.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.g * (1 + f.wuchs * u));
-      this.dat.setXYZW(i++, f.frei + f.deck * (1 - Math.max(0, (u - (this.krone ? 0.8 : 0.5)) / (this.krone ? 0.2 : 0.5)) ** (this.krone ? 1 : 1.3)), f.ab + (1 - f.ab) * u, f.breit, f.dreh);
+      this.dat.setXYZW(i++, f.frei + f.deck * (1 - Math.max(0, (u - 0.5) / 0.5) ** (this.krone ? 1.6 : 1.3)), f.blut * 2 + f.ab + (1 - f.ab) * u, f.breit, f.dreh);
     }
     this.liste = this.liste.filter(f => f.t < f.dauer);
     this.mesh.geometry.instanceCount = i; this.mesh.visible = i > 0; this.ort.needsUpdate = true; this.dat.needsUpdate = true;

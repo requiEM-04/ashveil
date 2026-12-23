@@ -41,8 +41,9 @@ export class Aufstieg {
   vorwaermen(p) { this.saeule.position.copy(p); this.mat.u.staerke.value = 0; this.saeule.visible = true; }
   vorwaermenEnde() { if (this.t < 0) this.saeule.visible = false; }
 
-  los(p) {
-    this.t = 0; this.funkenUhr = 0;
+  // folgen: Fuß-Punkt eines Mitspielers (Funktion), wenn nicht der eigene Held aufsteigt
+  los(p, folgen = null) {
+    this.t = 0; this.funkenUhr = 0; this.folgen = folgen;
     this.saeule.position.copy(p); this.saeule.visible = true;
     const e = this.effekte, boden = p.clone().setY(p.y + 0.05);
     // zwei Wellen laufen über den Boden, erst ab Schulterbreite (sonst malen sie auf Beine und Umhang)
@@ -56,7 +57,7 @@ export class Aufstieg {
     this.t += dt;
     const t = this.t, D = AUFSTIEG.dauer;
     if (t >= D) { this.t = -1; this.saeule.visible = false; this.mat.u.staerke.value = 0; return; }
-    if (p) this.saeule.position.copy(p);
+    p = this.folgen?.() || p; if (p) this.saeule.position.copy(p);
     // schnell auf, kurz stehen, langsam aus; dabei weitet sich die Säule ein wenig
     const auf = Math.min(1, t / 0.12), aus = 1 - Math.max(0, (t - 0.45) / (D - 0.45));
     this.mat.u.staerke.value = auf * aus * aus * aus;

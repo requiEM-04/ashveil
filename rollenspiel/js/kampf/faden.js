@@ -2,6 +2,7 @@
 // Kopf schießt von a nach b, der Faden hängt leicht durch und peitscht nach, dann brennt er vom Anfang her ab.
 // Nutzt Material und Bandbau der Blitze (heller Kern, dunkle Hülle), aber ohne Äste und ohne Neueinschläge.
 import * as T from 'drei';
+import { JETZT } from './elementfarben.js?v=n0.118';
 import { Blitze, zw } from './teilchen.js?v=n0.118';
 
 const glatt = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -10,7 +11,7 @@ export class Faeden extends Blitze {
   // o: leben (0.5), kopf (s bis b erreicht, 0.07), durch (m Durchhang, 0.12), peitsche (m, 0.08), breite (0.32)
   setzen(a, b, o = {}) {
     const f = this.liste.find(x => x.frei) || this.liste[0];
-    f.frei = false; f.t = 0; f.a = a.clone(); f.b = b.clone(); f.leben = o.leben ?? 0.5; f.breite = o.breite ?? 0.32;
+    f.frei = false; f.t = 0; f.nr = JETZT.nr; f.a = a.clone(); f.b = b.clone(); f.leben = o.leben ?? 0.5; f.breite = o.breite ?? 0.32;
     f.kopf = o.kopf ?? 0.07; f.durch = o.durch ?? 0.12; f.peitsche = o.peitsche ?? 0.08; f.saat = zw(0, 6.28);
     f.quer = new T.Vector3().subVectors(b, a).cross(new T.Vector3(0, 1, 0)).normalize();
     f.nach = 0;

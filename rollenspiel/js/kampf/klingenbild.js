@@ -57,7 +57,7 @@ export const KLINGENBILD = {
     const P = this.sicheln, S = P.find(x => x.frei) || P.reduce((a, b) => (a.seit < b.seit ? a : b));
     const nr = ++S.nr;
     S.frei = false; S.seit = this.uhr; S.leben = leben; S.leeren(); S.fest = false;
-    S.U.glut.value = glut * glutAnteil(this.element); S.U.saat.value = zuf(); S.U.deck.value = deck; S.U.enden.value = enden; S.U.reif.value = reif; S.U.kante.value = kante;
+    this._schwungElement(S, this.element); S.U.glut.value = glut * glutAnteil(this.element); S.U.saat.value = zuf(); S.U.deck.value = deck; S.U.enden.value = enden; S.U.reif.value = reif; S.U.kante.value = kante;
     const mein = () => S.nr === nr;
     // Blut: flüssiger Bogen (blutbild._blutSichel) statt Rauch; die Sichel rechnet weiter ihre Proben, zeigt sich aber nicht
     const blut = this.element.art === 'wasser' && this._blutSichel ? this._blutSichel(leben) : null;   // Wasser und Blut
@@ -376,6 +376,18 @@ export const KLINGENBILD = {
 
   // ---------- Werkzeug: Rauchring um m (Raserei-Puls, Ausbruch) ----------
   // stehender Ring aus dem Schweif-Stoff: untere Kante h0, obere h1 über dem Boden, oben etwas weiter (öffnet sich nach außen)
+  // Windung: ein Rauchfaden schraubt sich um m hoch und zieht sich zusammen. u 0..1 Fortschritt, w0 Startwinkel; der Kopf läuft vorn, das Ende zerfasert
+  _windung(B, t, m, u, w0, { r0 = 1.25, r1 = 0.32, hoch = 1.55, weit = 5, lang = 2.8, breit = 0.42, N = 24 } = {}) {
+    if (!B.mein()) return;
+    const L = [], g = aus(u), weg = glatt((u - 0.4) / 0.6);
+    for (let i = 0; i < N; i++) {
+      const k = i / (N - 1), gk = aus(klemm(u - (1 - k) * 0.22, 0, 1)), w = w0 + weit * g - (1 - k) * lang * Math.min(1, u * 5), r = r0 + (r1 - r0) * gk;
+      const y = m.y + 0.12 + hoch * gk * (0.35 + 0.65 * k), b = breit * (0.35 + 0.65 * Math.sin(Math.PI * (0.15 + 0.7 * k)));
+      const f = v3(m.x + Math.cos(w) * r, y, m.z + Math.sin(w) * r), s = v3(m.x + Math.cos(w) * (r + 0.05), y + b, m.z + Math.sin(w) * (r + 0.05));
+      L.push({ t: t - klemm((1 - k) * 0.55 + weg, 0.03, 0.985), f, s });
+    }
+    B.setzen(L); B.bild(t);
+  },
   _ringBand(B, t, m, r, h0, h1, alter, N = 36, weit = 0.18) {
     if (!B.mein()) return;
     const L = [], ro = r + weit * (h1 - h0), a0 = (m.x * 7.3 + m.z * 3.1) % 6.283;
@@ -596,7 +608,7 @@ export const KLINGENBILD = {
     this.lauf((e, dt) => {
       const t = e.t, u = klemm(t / dauer, 0, 1);
       // Ring am Start läuft flach weg
-      if (t < 0.45) this._ringBand(RA, t, A, 0.3 + 1.0 * aus(t / 0.2), 0.03, 0.7 - 0.35 * aus(t / 0.2), 0.08 + 0.9 * glatt(t / 0.4), 28, 0.6);
+      if (t < 0.45) this._ringBand(RA, t, A, 0.3 + 1.0 * aus(t / 0.2), 0.03, 0.42 - 0.22 * aus(t / 0.2), 0.08 + 0.9 * glatt(t / 0.4), 28, 0.9);
       else RA.weg();
       if (dt > 0 && gezogen < 1) {
         const bis = u, n = Math.max(1, Math.ceil((bis - gezogen) * L / 0.3));
@@ -608,7 +620,7 @@ export const KLINGENBILD = {
       }
       if (tZ < 0 && t >= dauer) {
         tZ = t;
-        RZ = this._sichel({ leben: 1, glut: 0.7, deck: 0.85, enden: 0, reif: 1, kante: 0.5 });
+        RZ = [0, 1].map(() => this._sichel({ leben: 1, glut: 1.3, deck: 1, enden: 0.3, reif: 0.6, kante: 0.3 }));
         // am Ziel zieht sich der Rauch zusammen (von außen zur Brust)
         for (let i = 0; i < 12; i++) {
           const a = zuf() * 6.28, rr = zw(0.8, 1.2), p = Z.clone().add(v3(Math.cos(a) * rr, zw(0.3, 1.6), Math.sin(a) * rr)), ziel = Z.clone().setY(Z.y + 1.0);
@@ -617,14 +629,13 @@ export const KLINGENBILD = {
         this.funkenRegen(Z.clone().setY(Z.y + 0.4), Math.round(12 * fa), { richtung: v3(0, 1, 0), buendel: 0.5, v0: 1.5, v1: 4, l1: 0.7, boden: Z.y, breite: 0.016 });
         this.flecken.setzen({ p: Z, radius: 0.6, dauer: 5, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
       }
-      // Ring am Ziel schließt sich um ihn (oben nach innen geneigt)
+      // am Ziel winden sich zwei Rauchfäden um ihn hoch und ziehen sich zusammen
       if (RZ) {
-        const tp = t - tZ;
-        if (tp < 0.4) this._ringBand(RZ, t, Z, 1.4 - 1.0 * aus(tp / 0.16), 0.03, 0.9 - 0.3 * aus(tp / 0.16), 0.06 + 0.92 * glatt(tp / 0.38), 28, -0.35);
-        else { RZ.weg(); RZ = null; }
+        const u2 = (t - tZ) / 0.6;
+        if (u2 < 1) RZ.forEach((R, i) => this._windung(R, t, Z, u2, i * Math.PI)); else { RZ.forEach(R => R.weg()); RZ = null; }
       }
       B.bild(t);
-      if (t > dauer + 0.05 + B.S.leben && t > 0.5) { B.weg(); RA.weg(); RZ?.weg(); return false; }
+      if (t > dauer + 0.05 + B.S.leben && t > 0.5) { B.weg(); RA.weg(); RZ?.forEach(R => R.weg()); return false; }
     }, true);
   },
 

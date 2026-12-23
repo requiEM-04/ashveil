@@ -18,6 +18,7 @@ const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 const punkt = q => (q && q.folgen ? q.folgen() : q)?.clone?.() ?? v3();
 
+const DUNST = [0.16, 0.008, 0.012];   // roter Bodendunst beim Blutmond
 // Blutmond: Scheibe am Himmel über dem Helden; dunkel, Flecken aus dem Rauschen, Rand und Hof in den Marke-Farben
 class Mond {
   constructor(szene, TEX) {
@@ -167,14 +168,20 @@ export const BLUTBILD = {
     const E = this.element, M = this.blutMond, K = E.paletteMarke, U = M.U;
     U.p0.value.set(K[0]); U.p1.value.set(K[1]); U.p2.value.set(K[2]);
     // Mond geht weit hinter den Bäumen auf (90 m, aus der Schulterkamera ~14° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
-    const himmel = m.clone().add(v3(0, 27, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.licht, 18);
+    const himmel = m.clone().add(v3(0, 27, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.lichtHell, 30);
     M.mesh.visible = true; M.mesh.scale.setScalar(46);
     if (!this.datei('blut_ulti', { p: m })) { this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m); }
     this.lauf((e, dt) => {
       const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - 1.9) / 0.5));
       if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -90); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
       U.deck.value = k; U.zeit.value += dt;
-      L.setzen(vorn, 6 * k * this.nachtF());
+      L.setzen(vorn, 34 * k * this.nachtF());
+      // Der Mond zieht das Blut aus dem Boden: roter Dunst kriecht hervor, Tropfen steigen langsam auf statt zu fallen
+      if (dt > 0 && t < 1.5) {
+        const um = (a, b) => { const w = zuf() * 6.28, r = zw(a, b), x = m.x + Math.cos(w) * r, z = m.z + Math.sin(w) * r; return v3(x, this._bodenY(x, z, m.y + 1), z); };
+        for (let i = this.anzahl(e, 'tr', 190, dt); i > 0; i--) { const q = um(1.4, 9), dick = zuf() < 0.35; this.tropfen.setzen({ p: q.clone().setY(q.y + 0.03), v: v3(zw(-0.12, 0.12), zw(0.6, 1.8), zw(-0.12, 0.12)), leben: zw(1, 1.9), farbe: E.ausbruchFunken, breite: dick ? zw(0.035, 0.06) : zw(0.014, 0.026), schwer: -0.18, luft: 0.4, streck: dick ? 0.05 : 0.14 }); }
+        for (let i = this.anzahl(e, 'du', 30, dt); i > 0; i--) { const q = um(2.5, 12); this.ballen.setzen({ p: q.clone().setY(q.y + zw(-0.1, 0.15)), v: v3(zw(-0.5, 0.5), 0, zw(-0.5, 0.5)), leben: zw(1.4, 2.2), groesse: [zw(0.8, 1.1), zw(1.5, 2.3)], deck: 0.3, farbe: DUNST, glut: 0.5, glutAb: 0.4, auftrieb: 0, luft: 0.8, ein: 0.5, boden: q.y, gas: 1 }); }
+      }
       if (t > 2.4) { M.mesh.visible = false; U.deck.value = 0; L.aus(); return false; }
     });
     ziele.forEach((p, i) => this.bei(0.12 + i * 0.05, () => {
@@ -198,7 +205,7 @@ export const BLUTBILD = {
   // Magier E (Ring): Ringwelle aus Blut läuft bis radius, Spritzkrone in der Mitte, Lache
   _blutRing(mitte, { radius = 6 } = {}) {
     const m = mitte.clone();
-    this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5 });   // Krone außerhalb des Helden (sonst roter Fleck vor seinem Rücken)
+    this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5, um: 0.9 });
     this._ringWelle(m, 0.9, radius, 0.62, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
     this._pfuetze(m, Math.min(1.5, radius * 0.25), 12);
     this.wackeln(4, m); if (!this.datei('blut_ring', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m); }
