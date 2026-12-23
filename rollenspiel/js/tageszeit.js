@@ -2,25 +2,36 @@
 // Mit „Wechsel an“ läuft die Uhr von selbst (ein ganzer Tag in DAUER Sekunden), sonst bleibt es bei der gewählten Zeit.
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
+import { LUFT, GEGENLICHT } from './himmel.js?v=n0.116';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
 const DAUER = 20 * 60;            // Sekunden für 24 Stunden
 const RAFFER = 9;                 // Stunden je Sekunde beim Umstellen
 
-// Stimmungen nach Sonnenhöhe (-1 Mitternacht, 1 Mittag). Himmel als Verlauf: Horizont (= Nebel) unten, Zenit oben.
-// Nacht in Nachtgotik: schwarzgrüner Nebel am Horizont, fast schwarzer Zenit, kaltes schwaches Mondlicht.
-const STIMMUNG = [
-  { h: -1.0, horizont: '#121d22', zenit: '#04070a', nebel: [18, 130], oben: '#2a3a4c', unten: '#08090a', hemi: 0.38, licht: '#9cb4d6', staerke: 0.55 },
-  { h: -0.3, horizont: '#131e24', zenit: '#05080b', nebel: [20, 140], oben: '#2b3b4e', unten: '#08090b', hemi: 0.38, licht: '#9cb4d6', staerke: 0.55 },
-  { h: -0.1, horizont: '#3b3548', zenit: '#0f1522', nebel: [34, 200], oben: '#46526e', unten: '#131417', hemi: 0.5, licht: '#8ea4c8', staerke: 0.3 },
-  { h: 0.06, horizont: '#c9875c', zenit: '#3b4157', nebel: [55, 250], oben: '#d4ab90', unten: '#4b3f3a', hemi: 0.9, licht: '#ffaa66', staerke: 1.7 },
-  { h: 0.35, horizont: '#cdd6de', zenit: '#b3c2cf', nebel: [90, 320], oben: '#eef3f8', unten: '#8d8c86', hemi: 1.35, licht: '#fff4e4', staerke: 2.6 },
-  { h: 1.0, horizont: '#cdd6de', zenit: '#b3c2cf', nebel: [90, 320], oben: '#eef3f8', unten: '#8d8c86', hemi: 1.35, licht: '#fff4e4', staerke: 2.6 },
+// Stimmungen nach Sonnenhöhe (-1 Mitternacht, 1 Mittag). Später Herbst in Nachtgotik: tiefe Sonne, bewölkter Himmel, Dunst.
+// Himmel: horizont (= Farbe der Ferne) und zenit, schein = Leuchten im Dunst um Sonne oder Mond, wolkeHell/wolkeDunkel = Rand und Bauch
+// der Wolken, bedeckt = Anteil. Licht: oben/unten/hemi = Himmelslicht, seite = Licht aus dem hellen Dunst, licht/staerke = Sonne, Mond.
+// sicht = Meter, nach denen gut 60 % Dunst sind. belichtung = Blende. Die Nacht ist hell genug zum Kämpfen: kaltes Mondlicht, blaue Schatten.
+const NACHT = { horizont: '#40545e', zenit: '#0a121a', schein: '#7f9cc0', wolkeHell: '#64798f', wolkeDunkel: '#1a2532', bedeckt: 0.5,
+  oben: '#8b9db2', unten: '#2c2f32', seite: '#46545f', hemi: 1.35, licht: '#bed0e6', staerke: 2.8, sicht: 160, belichtung: 1.0 };
+const MITTAG = { horizont: '#b8c0c4', zenit: '#46607c', schein: '#ffcf90', wolkeHell: '#efe6d6', wolkeDunkel: '#6f7a84', bedeckt: 0.6,
+  oben: '#bcd0ea', unten: '#5a554e', seite: '#7a6a50', hemi: 1.7, licht: '#ffe0b2', staerke: 5.6, sicht: 260, belichtung: 0.95 };
+export const STIMMUNG = [
+  { ...NACHT, h: -1.0 },
+  { ...NACHT, h: -0.3 },
+  { h: -0.1, horizont: '#7a6272', zenit: '#1b2338', schein: '#c06a4a', wolkeHell: '#a8706a', wolkeDunkel: '#2c2c3c', bedeckt: 0.55,
+    oben: '#8d92b4', unten: '#3a3236', seite: '#6a4038', hemi: 1.15, licht: '#b8b4d8', staerke: 1.2, sicht: 160, belichtung: 1.0 },
+  { h: 0.06, horizont: '#d8a07a', zenit: '#45506c', schein: '#ff8f4a', wolkeHell: '#ffb488', wolkeDunkel: '#54485a', bedeckt: 0.55,
+    oben: '#b8a8b4', unten: '#5a4638', seite: '#a8603c', hemi: 1.2, licht: '#ffa860', staerke: 4.4, sicht: 190, belichtung: 0.95 },
+  { ...MITTAG, h: 0.4 },
+  { ...MITTAG, h: 1.0 },
 ];
+const FARBEN = ['horizont', 'zenit', 'schein', 'wolkeHell', 'wolkeDunkel', 'oben', 'unten', 'seite', 'licht'];
 const F = {};
 const farbe = hex => F[hex] || (F[hex] = new T.Color(hex));
 const glatt = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const _z = new T.Color(), _f = new T.Color();
+const _z = new T.Color(), _f = new T.Color(), _s = new T.Vector3();
+const MOND = new T.Vector3(-0.62, 0.5, -0.6).normalize();
 const hell = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // Farbe c in Richtung der Gebietsfarbe f ziehen (Anteil k), die Helligkeit bleibt; kein Kanal über 1 (Nebel und Himmel)
 function toenen(c, f, k) {
@@ -48,11 +59,7 @@ export class Tageszeit {
     this.hell = null;
     this.nachtHell = 1;               // je Karte: dunkle Karten (dunkler Boden, Wald) brauchen nachts mehr Mond- und Himmelslicht
     this.stimmung = null;             // je Insel: { farbe, nachtFarbe?, tag, nacht, nah, fern, himmel, boden, licht } (Grafik-Ziel)
-    this.c = { horizont: new T.Color(), zenit: new T.Color(), oben: new T.Color(), unten: new T.Color(), licht: new T.Color() };
-    // Himmel: Verlauf vom Horizont (gleich dem Nebel, damit die Ferne nahtlos verschwimmt) zum Zenit
-    const { uniform, mix, smoothstep, positionWorldDirection } = T.TSL;
-    this.uHorizont = uniform(new T.Color('#cdd6de')); this.uZenit = uniform(new T.Color('#b3c2cf'));
-    grafik.szene.backgroundNode = mix(this.uHorizont, this.uZenit, smoothstep(0.0, 0.5, positionWorldDirection.y));
+    this.c = Object.fromEntries(FARBEN.map(k => [k, new T.Color()]));
     this.anwenden();
   }
 
@@ -98,37 +105,36 @@ export class Tageszeit {
     const h = Math.sin(w);                       // Sonnenhöhe
     // Stimmung zwischen den Stützpunkten mischen
     let i = 0; while (i < STIMMUNG.length - 2 && h > STIMMUNG[i + 1].h) i++;
-    const a = STIMMUNG[i], b = STIMMUNG[i + 1], t = glatt(a.h, b.h, h);
+    const a = STIMMUNG[i], b = STIMMUNG[i + 1], t = glatt(a.h, b.h, h), zahl = k => a[k] + (b[k] - a[k]) * t;
     const c = this.c;
-    c.horizont.copy(farbe(a.horizont)).lerp(farbe(b.horizont), t);
-    c.zenit.copy(farbe(a.zenit)).lerp(farbe(b.zenit), t);
-    c.oben.copy(farbe(a.oben)).lerp(farbe(b.oben), t);
-    c.unten.copy(farbe(a.unten)).lerp(farbe(b.unten), t);
-    c.licht.copy(farbe(a.licht)).lerp(farbe(b.licht), t);
+    for (const k of FARBEN) c[k].copy(farbe(a[k])).lerp(farbe(b[k]), t);
     // Stimmung der Insel: nachts stärker (dann trägt die Farbe die Szene), am Tag dezenter
     const st = this.stimmung;
     if (st) {
       const n = 1 - glatt(-0.3, 0.35, h), k = st.tag + (st.nacht - st.tag) * n;
       const f = st.nachtFarbe ? _f.copy(farbe(st.farbe)).lerp(farbe(st.nachtFarbe), n) : farbe(st.farbe);
       this.tonFarbe = (this.tonFarbe || new T.Color()).copy(f);   // aktuelle Grundfarbe (Nachbild: Schatten und Mitten)
-      toenen(c.horizont, f, k); toenen(c.zenit, f, k * 0.55); toenen(c.oben, f, k * (st.himmel ?? 0.45)); toenen(c.unten, f, k * (st.boden ?? 0.3)); toenen(c.licht, f, k * (st.licht ?? 0.3));
+      toenen(c.horizont, f, k); toenen(c.zenit, f, k * 0.55); toenen(c.schein, f, k * 0.35);
+      toenen(c.wolkeHell, f, k * 0.4); toenen(c.wolkeDunkel, f, k * 0.6);
+      toenen(c.oben, f, k * (st.himmel ?? 0.45)); toenen(c.unten, f, k * (st.boden ?? 0.3)); toenen(c.seite, f, k * 0.4); toenen(c.licht, f, k * (st.licht ?? 0.3));
     }
-    g.szene.background.copy(c.horizont);
-    this.uHorizont.value.copy(c.horizont); this.uZenit.value.copy(c.zenit);
-    g.szene.fog.color.copy(c.horizont);
-    g.szene.fog.near = (a.nebel[0] + (b.nebel[0] - a.nebel[0]) * t) * (st?.nah ?? 1);
-    g.szene.fog.far = (a.nebel[1] + (b.nebel[1] - a.nebel[1]) * t) * (st?.fern ?? 1);
-    g.himmel.color.copy(c.oben); g.himmel.groundColor.copy(c.unten);
-    const nacht = 1 + (this.nachtHell - 1) * (1 - glatt(-0.3, 0.06, h));
-    g.himmel.intensity = (a.hemi + (b.hemi - a.hemi) * t) * nacht;
-    g.sonne.color.copy(c.licht);
-    g.sonne.intensity = (a.staerke + (b.staerke - a.staerke) * t) * nacht;
-    // Licht kommt von der Sonne, nachts vom Mond (gegenüber, fest hoch); dazwischen weich überblenden.
-    // Sonne nie flacher als 10°, sonst werden die Schatten endlos lang.
-    const az = w - 1.0, hs = Math.max(0.17, h * 0.82);   // mittags wie bisher: schräg von vorn rechts
-    const sonne = new T.Vector3(Math.cos(az) * Math.cos(Math.asin(hs)), hs, Math.sin(az) * Math.cos(Math.asin(hs)));
-    const mond = new T.Vector3(-0.45, 1, -0.3).normalize();
-    g.sonnenRichtung.copy(mond).lerp(sonne, glatt(-0.14, 0.0, h)).normalize();
+    const nachts = 1 - glatt(-0.22, 0.02, h), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts), staerke = zahl('staerke');
+    LUFT.horizont.value.copy(c.horizont); LUFT.zenit.value.copy(c.zenit);
+    LUFT.wolkeHell.value.copy(c.wolkeHell); LUFT.wolkeDunkel.value.copy(c.wolkeDunkel);
+    LUFT.schein.value.copy(c.schein).multiplyScalar(1 - 0.72 * nachts);
+    LUFT.bedeckt.value = zahl('bedeckt') + (st?.wolken ?? 0); LUFT.sterne.value = nachts; LUFT.mond.value = nachts;
+    LUFT.sicht.value = zahl('sicht') * (st?.sicht ?? 1);
+    if (g.nachbild) g.nachbild.U.BELICHTUNG.value = zahl('belichtung') * (st?.belichtung ?? 1);
+    g.himmel.color.copy(c.oben); g.himmel.groundColor.copy(c.unten); g.himmel.seite.copy(c.seite);
+    g.himmel.intensity = g.himmel.voll = hemi;
+    g.sonne.color.copy(c.licht); g.sonne.intensity = staerke;
+    // Licht kommt von der Sonne, nachts vom Mond; dazwischen weich überblenden. Die Sonne steht mittags nur gut 35° hoch und eher vor
+    // dem Helden als hinter ihm (der Feldzug läuft nach Norden): Streiflicht zeigt Formen, der Dunst leuchtet. Nie flacher als 10°.
+    const az = w - 2.35, hs = Math.max(0.17, h * 0.6), q = Math.sqrt(1 - hs * hs);
+    _s.set(Math.cos(az) * q, hs, Math.sin(az) * q);
+    g.sonnenRichtung.copy(MOND).lerp(_s, glatt(-0.14, 0.0, h)).normalize();
+    LUFT.gestirn.value.copy(g.sonnenRichtung);
+    GEGENLICHT.value.copy(c.licht).multiplyScalar(staerke * (1 - 0.7 * nachts));
     // Effekte: am hellen Tag deckend, in Dämmerung und Nacht leuchtend (additiv)
     const hell = this.hell == null ? h > -0.05 : this.hell ? h > -0.08 : h > -0.02;
     if (hell !== this.hell) { this.hell = hell; this.beiHell?.(hell); }

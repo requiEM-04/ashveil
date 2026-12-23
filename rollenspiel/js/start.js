@@ -255,7 +255,8 @@ async function start() {
   const tageszeit = new Tageszeit(grafik, { beiHell: h => effekte.hellSetzen(h) });
   tageszeit.nachtHell = KARTE.NACHT_HELL || 1;
   // Grafik-Ziel: Grundfarbe und Dunst je Insel (nur Karten, die eine Stimmung haben; ?stimmung=aus wie vorher)
-  if (KARTE.STIMMUNG) { tageszeit.stimmung = KARTE.STIMMUNG; if (KARTE.STIMMUNG.tal) grafik.talnebel(KARTE.STIMMUNG.tal); else if (grafik.uNebel) grafik.uNebel.staerke.value = 0; }
+  if (KARTE.STIMMUNG) { tageszeit.stimmung = KARTE.STIMMUNG; }
+  grafik.talnebel(KARTE.STIMMUNG?.tal);
   tageszeit.anwenden();
   const zahlen = new Zahlen(grafik.kamera);
   // Arena hinter dem Krypta-Riss (arena.js) mit eigenen Strohmännern; Leisten in derselben Ebene wie die der Lichtung
@@ -296,7 +297,8 @@ async function start() {
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
   const nachbild = grafik.nachbild || new Nachbild(grafik);   // bleibt über die Durchgänge (seine Shader sind gebaut)
   if (KARTE.STIMMUNG) nachbild.toenung(KARTE.STIMMUNG.farbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
-  grafik.nachbild = nachbild; zauberbild.nachbild = nachbild;
+  if (!grafik.nachbild) grafik.nachbildSetzen(nachbild);
+  zauberbild.nachbild = nachbild;
   grafik.szene.add(grafik.kamera);
   zauberbild.puls = randPuls(grafik.kamera);
   const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen, zauberbild });
@@ -516,7 +518,7 @@ async function start() {
   if (grafik.r.compileAsync) {
     const be = grafik.r.backend, kopie = be?.copyFramebufferToTexture;
     if (kopie) be.copyFramebufferToTexture = () => {};
-    try { await grafik.r.compileAsync(grafik.szene, grafik.kamera); } catch (e) { /* zeichnet dann beim ersten Bild */ }
+    try { await grafik.vorwaermen(); } catch (e) { /* zeichnet dann beim ersten Bild */ }
     finally { if (kopie) be.copyFramebufferToTexture = kopie; }
   }
   grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
@@ -927,6 +929,7 @@ async function start() {
     zauberbild.gefroren = waffen.gefroren;
     zauberbild.ascheMitte = fz;
     zauberbild.bild(dt);
+    grafik.kuppel.bild(dt);
     tageszeit.bild(dt, eingabe.gefangen);
     // Rauch im Feuer: am Tag vom Himmel beleuchtet, nachts fast nur von der Glut; der Schlund dämpft das Licht, Blitze hellen auf
     const tagAnteil = Math.max(0, Math.min(1, (tageszeit.hoehe + 0.1) / 0.3));
@@ -937,10 +940,6 @@ async function start() {
     nachbild.frost = waffen.frost;
     if (KARTE.STIMMUNG && tageszeit.tonFarbe) nachbild.toenung(tageszeit.tonFarbe, KARTE.STIMMUNG.schatten, KARTE.STIMMUNG.saett);
     nachbild.bild(dt, tagAnteil);
-    // ohne Nachbild (Stufe leicht) färbt ein Filter auf der Leinwand beim Einfrieren grau
-    // höchstens halb grau (Video 16.12.: auf „leicht“ war die ganze Welt gut 2 s völlig grau)
-    const grau = nachbild.an ? 0 : Math.round(waffen.frost * 0.5 * 20) / 20;
-    if (grau !== grauAlt) { grauAlt = grau; grafik.r.domElement.style.filter = grau > 0 ? `grayscale(${grau}) brightness(${1 - 0.12 * grau})` : ''; }
     // Blitze gedämpft: Himmel hellt höchstens 0,15 auf und folgt weich (kein Zucken bei schnellen Blitzfolgen)
     himmelBlitz = RUHE.sanft ? himmelBlitz + (Math.min(0.15, zauberbild.blitzHell) - himmelBlitz) * (1 - Math.exp(-dt / 0.3)) : zauberbild.blitzHell;
     if (zauberbild.dunkel < 1 || himmelBlitz > 0.002) {

@@ -12,7 +12,6 @@ import { rauschTextur } from './rauschen.js?v=n0.116';
 export const START = new T.Vector3(0, 0, 6);
 export const TITEL = 'Lichtung', UNTER = 'Hügel und dunkler Wald, Abgang zur Krypta, Übungsplatz und Kampfplatz';
 export const BODEN_TON = 'erde';            // Schritte und Einschläge: Waldboden
-export const NACHT_HELL = 3.4;              // Waldboden ist dunkel: nachts mehr Mondlicht, sonst sieht man nichts
 export const START_BLICK = 0;              // Kamera schaut nach -Z
 
 const MITTE = { x: 6, z: 28 };              // Mitte der begehbaren Fläche

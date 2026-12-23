@@ -1,11 +1,13 @@
 // Renderer mit WebGPU, Rückfall auf WebGL 2 (automatisch durch three.js). ?webgl in der Adresse erzwingt WebGL 2.
 // Grafikstufen: leicht, mittel, hoch. Ohne eigene Wahl startet "mittel" und geht bei zu wenig Bildern auf "leicht".
 import * as T from 'drei';
+import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.116';
 
+// leinwand: Bildpunkte je CSS-Pixel höchstens; szene: Anteil davon, mit dem die Szene rechnet (nachbild.js vergrößert und schärft)
 export const STUFEN = {
-  leicht: { pixel: 0.75, schatten: 1024, kanten: false, schattenTakt: 2 },
-  mittel: { pixel: 1, schatten: 2048, kanten: true },
-  hoch: { pixel: 2, schatten: 4096, kanten: true },
+  leicht: { leinwand: 1, szene: 0.75, schatten: 1024, kanten: false, schattenTakt: 2 },
+  mittel: { leinwand: 1, szene: 1, schatten: 2048, kanten: true },
+  hoch: { leinwand: 2, szene: 1, schatten: 4096, kanten: true },
 };
 const SCHLUESSEL = 'ashveil.grafik';
 
@@ -25,7 +27,8 @@ export class Grafik {
     const webgl = new URLSearchParams(location.search).has('webgl');
     // Grafikkarten-Zeit (Zeitstempel) nur im Messlauf (?messen): dann misst der Bericht, wie lange die Grafikkarte je Bild rechnet
     const messen = new URLSearchParams(location.search).has('messen');
-    this.r = new T.WebGPURenderer({ canvas, antialias: STUFEN[stufe].kanten, forceWebGL: webgl, powerPreference: 'high-performance', trackTimestamp: messen && !webgl });
+    this.r = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL: webgl, powerPreference: 'high-performance', trackTimestamp: messen && !webgl });
+    this.proben = STUFEN[stufe].kanten ? 4 : 0;   // MSAA nur fürs Szenenbild (nachbild.js); gilt bis zum nächsten Laden
     this.gpuZeiten = [];
     await this.r.init();
     // Grafikfehler zählen: Gerät verloren oder viele Prüffehler hintereinander = das Bild steht, obwohl das Spiel läuft.
@@ -47,12 +50,12 @@ export class Grafik {
 
     this.szene = new T.Scene();
     this.lagenSparen();
-    this.szene.background = new T.Color('#cdd6de');
-    this.szene.fog = new T.Fog('#cdd6de', 90, 320);
+    this.szene.fogNode = nebelKnoten();
     this.kamera = new T.PerspectiveCamera(64, 1, 0.05, 600);
+    this.kuppel = new Himmel(this.szene);
 
-    // Helles Arbeitslicht: Himmel von oben, Sonne schräg für klare Schatten (Tageszeit ändert Farben und Richtung)
-    this.himmel = new T.HemisphereLight('#eef3f8', '#8d8c86', 1.35);
+    // Himmelslicht von oben und Sonne oder Mond schräg: Farben, Stärke und Richtung setzt die Tageszeit
+    this.himmel = new Himmelslicht('#eef3f8', '#8d8c86', 1.35);
     this.szene.add(this.himmel);
     this.sonne = new T.DirectionalLight('#fff4e4', 2.6);
     this.sonne.castShadow = true;
@@ -74,7 +77,7 @@ export class Grafik {
     this.stufe = stufe;
     const s = STUFEN[stufe];
     this.skala = 1;
-    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.pixel));
+    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.leinwand));
     // Nur die Größe setzen: der Schatten-Knoten passt sein Ziel beim nächsten Bild selbst an. Früher wurde das Ziel hier
     // weggeworfen (Weg aus dem alten Renderer): mit WebGPU zeigten die Materialien danach auf zerstörte Texturen, jedes Bild
     // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Rückmeldung 09.12.)
@@ -84,17 +87,16 @@ export class Grafik {
     // between texture format and sampler type“, der Schatten fehlte. Die neue Größe gilt ab dem nächsten Laden.
     if (!this.schattenFest) this.sonne.shadow.mapSize.set(s.schatten, s.schatten);
     this.schattenFest = true;
-    this.nachbild?.stufeSetzen(stufe);
+    if (this.nachbild) this.nachbild.stufe = stufe;
     this.groesse();
   }
 
-  // Auflösung passt sich an (auch auf „hoch“): unter etwa 40 Bildern/s rechnet das Bild mit weniger Pixeln (bis 55 %),
+  // Auflösung passt sich an (auch auf „hoch“): unter etwa 40 Bildern/s rechnet die Szene mit weniger Pixeln (bis 55 %),
   // mit Luft wieder mehr. Schatten, Effekte und Sichtweite bleiben, nur die Pixelzahl sinkt. f = Anteil 0,55 … 1.
   aufloesung(f) {
     f = Math.max(0.55, Math.min(1, f));
     if (Math.abs(f - (this.skala ?? 1)) < 0.01) return;
     this.skala = f;
-    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, STUFEN[this.stufe].pixel) * f);
     this.groesse();
   }
 
@@ -103,7 +105,10 @@ export class Grafik {
     this.r.setSize(b, h, false);
     this.kamera.aspect = b / Math.max(1, h);
     this.kamera.updateProjectionMatrix();
+    if (this.nachbild) { this.nachbild.skala = STUFEN[this.stufe].szene * this.skala; this.nachbild.groesse(); }
   }
+
+  nachbildSetzen(n) { this.nachbild = n; this.groesse(); }
 
   // Sonne und Schattenbereich wandern mit dem Helden mit (auf ganze Schattenpixel gerastert gegen Flimmern)
   sonneFolgen(p) {
@@ -113,29 +118,12 @@ export class Grafik {
     this.sonne.position.set(x, 0, z).addScaledVector(this.sonnenRichtung, 80);
   }
 
-  // Nebel als Knoten: Weitennebel wie bisher (nah … fern, Farbe und Abstände setzt die Tageszeit) und Talnebel: unter
-  // boden + hoehe wird der Dunst dichter, je weiter weg (1 − e^(−Abstand·dichte)), höchstens staerke. Kostet nur ein paar
-  // Rechenschritte je Pixel, darum auf allen Stufen. Ohne Aufruf bleibt der eingebaute Weitennebel.
-  talnebel({ boden = -2, hoehe = 7, dichte = 0.02, staerke = 0.6 } = {}) {
-    // schon gebaut (Inselwechsel ohne Neuladen): nur die Werte; ein neuer Nebel-Knoten baute alle Shader neu
-    if (this.uNebel && this.szene.fogNode) { const U = this.uNebel; U.boden.value = boden; U.hoehe.value = hoehe; U.dichte.value = dichte; U.staerke.value = staerke; return; }
-    const { uniform: u0, renderGroup, fog, smoothstep, positionView, positionWorld, max, exp } = T.TSL, f = this.szene.fog;
-    // Werte je Bild (renderGroup): in der Objekt-Gruppe bekämen unbewegte Teile (Kulisse) neue Werte nur bei eigener Änderung,
-    // dann leuchtete nachts die ferne Stadt in der Nebelfarbe des Tages (WebGPU, 15.12.)
-    const uniform = v => u0(v).setGroup(renderGroup);
-    const U = this.uNebel = { farbe: uniform(new T.Color().copy(f.color)), nah: uniform(f.near), fern: uniform(f.far),
-      boden: uniform(boden), hoehe: uniform(hoehe), dichte: uniform(dichte), staerke: uniform(staerke) };
-    const tiefe = positionView.z.negate();
-    const weit = smoothstep(U.nah, U.fern, tiefe);
-    const unter = U.boden.add(U.hoehe).sub(positionWorld.y).div(U.hoehe).clamp(0, 1);
-    const tal = unter.mul(unter).mul(exp(tiefe.mul(U.dichte).negate()).oneMinus()).mul(U.staerke);
-    this.szene.fogNode = fog(U.farbe, max(weit, tal));
-  }
+  // Taldunst der Karte (himmel.js): unter boden + hoehe wird die Luft dichter und zieht in Schwaden. Ohne Angabe: keiner
+  talnebel({ boden = -2, hoehe = 4, dichte = 0 } = {}) { LUFT.talBoden.value = boden; LUFT.talHoehe.value = hoehe; LUFT.talDichte.value = dichte; }
 
-  // Mit Nachbild (Leuchten, Hitzeflimmern, Frost) über die Pipeline, sonst direkt
+  // Über das Nachbild (Filmkurve, Leuchten, Farbstimmung); schlägt es fehl (Treiber), ohne es direkt auf die Leinwand
   bild() {
     const t0 = performance.now();
-    if (this.uNebel) { const f = this.szene.fog, U = this.uNebel; U.farbe.value.copy(f.color); U.nah.value = f.near; U.fern.value = f.far; }
     this.leereAus();
     // Sonnenschatten auf „leicht“ nur jedes zweite Bild neu (der Schattenpass kostet Zeichen-Aufrufe und Grafikkarte; dazwischen
     // gilt das letzte Schattenbild mit seiner Lage weiter, nur Figuren-Schatten folgen mit 30 statt 60 Bildern/s)
@@ -143,10 +131,16 @@ export class Grafik {
     sh.autoUpdate = takt <= 1;
     if (takt > 1) sh.needsUpdate = (this._schattenN = ((this._schattenN || 0) + 1) % takt) === 0;
     this._lagenFrisch = false; this._imBild = true;
-    try { if (this.nachbild?.an) this.nachbild.render(); else this.r.render(this.szene, this.kamera); } finally { this._imBild = false; }
+    try {
+      if (this.nachbild?.an) try { this.nachbild.render(); } catch (e) { console.warn('Nachbild aus', e); this.nachbild.an = false; }
+      if (!this.nachbild?.an) this.r.render(this.szene, this.kamera);
+    } finally { this._imBild = false; }
     this.zeitBild = performance.now() - t0;   // Zeichen-Befehle dieses Bildes (Messlauf)
     if (this.r.backend?.trackTimestamp && (this._tsTakt = ((this._tsTakt || 0) + 1) % 8) === 0) this.gpuHolen();
   }
+
+  // Shader vor dem ersten Bild übersetzen (Ladebild), für dasselbe Bildziel, in das später gezeichnet wird
+  async vorwaermen() { if (this.nachbild?.an) await this.nachbild.vorwaermen(); else await this.r.compileAsync(this.szene, this.kamera); }
 
   // Grafikkarten-Zeit je Bild aus den Zeitstempeln (nur WebGPU mit ?messen): alle Pässe eines Bildes (Schatten, Szene, Nachbild)
   // zusammen, in gpuZeiten (der Messlauf holt sie ab). Regelmäßig auslesen, sonst läuft der Vorrat an Abfragen voll.

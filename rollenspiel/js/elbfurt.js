@@ -21,6 +21,7 @@ import { verlassenErlauben } from './browser_tasten.js?v=n0.116';
 import { rauschTextur } from './rauschen.js?v=n0.116';
 import { Bildfiguren } from './bildfiguren.js?v=n0.116';
 import { SICHT } from './sicht.js?v=n0.116';
+import { LUFT } from './himmel.js?v=n0.116';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -34,29 +35,28 @@ const ankunftVon = (M) => (AN && M.ankunft?.[AN]) || (VON && M.ankunft?.[VON]) |
 // Titel, Start und Blick kommen aus insel<N>.json (start.js liest sie nach laden())
 export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
 export const BODEN_TON = 'erde';
-export const NACHT_HELL = 3.0;
 export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // Stimmung je Insel (Grafik-Ziel 15.12.: eine Grundfarbe je Gebiet, farbiger Dunst in der Tiefe, kräftige Farben).
 // farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
-// himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; nah/fern skaliert den Weitennebel.
-// schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (beides nur mit Nachbearbeitung, also nicht auf „leicht“).
+// himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; sicht skaliert die Sichtweite im Dunst, wolken die Bedeckung.
+// schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
 // Talnebel: Dunst über dem Fluss (alle Inseln teilen sich das Tal, Wasser bei y −2), dichter mit dem Abstand.
 // Alle neun Inseln freigegeben (15.12.), Werkstatthof und Apsis mit halber Stärke (sonst rosa Himmel, rote Steine).
 // Mit ?stimmung=aus wie vorher.
-const S0 = { tag: 0.5, nacht: 0.42, nah: 0.8, fern: 0.8, himmel: 0.5, boden: 0.35, licht: 0.45, schatten: 0.07, saett: 1.22 };
+const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 const STIMMUNGEN = {
-  1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6', tag: 0.55, nacht: 0.45 },   // Lager: warmer Dunst, nachts blau gegen die Feuer
+  1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6' },   // Lager: warmer Dunst, nachts blau gegen die Feuer
   2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a' },                          // Furt: kalt grau-türkis
   3: { farbe: '#7287ad', nachtFarbe: '#56679f' },                          // Friedhof: blaugrau
   4: { farbe: '#6d9479', nachtFarbe: '#3f7a66' },                          // Kreuzgang: schwarzgrün
   5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
-  6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.25 },              // Werkstatthof: Rost (Tag halb)
-  7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.25, nacht: 0.21 }, // Apsis: Karmesin (halb)
+  6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
+  7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
   8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0' },                          // Brücke: Stahlblau
   9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6' },                          // Vorstadt: fahles Gold
 };
 export const STIMMUNG = Q.get('stimmung') === 'aus' || !STIMMUNGEN[INSEL] ? null
-  : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.015, staerke: 0.5 } };
+  : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.008 } };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null;
@@ -105,69 +105,118 @@ export function hoehe(x, z) {
   return HQ[j * n + i] * (1 - u) * (1 - v) + HQ[j * n + i + 1] * u * (1 - v) + HQ[(j + 1) * n + i] * (1 - u) * v + HQ[(j + 1) * n + i + 1] * u * v;
 }
 
-// ---------- Boden-Material: Masken mischen Waldboden, Gras, Schlamm, Kies; steil = Fels ----------
+// ---------- Boden-Material: Masken mischen Laub, Gras, Schlamm und Kies; steil = Fels ----------
+// Je Boden zwei Bilder (texturen/boden): <name>_f = Farbe mit Höhe im Alpha, <name>_n = Normale XY und Rauheit im Blau. Die Höhe
+// entscheidet am Übergang, wer oben liegt (Laub sammelt sich in den Mulden, Steine schauen heraus) und wo Pfützen stehen.
+// Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
+// Ableitungen für die Mipmaps ausdrücklich mit.
+const BODEN = { wald: INSEL === '9' ? ['asche', 2.6] : ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
 function bodenMaterial(stufe) {
-  const { positionWorld, normalWorld, mix, color, smoothstep, vec2, float, texture, bumpMap, max } = T.TSL;
-  // Anisotrope Filterung je Stufe: sie ist der teuerste Teil des Boden-Shaders (Messung 13.12., Software-Grafik: 8 → 1 = +30 % Bilder/s);
-  // Maske und Rauschen sind weich genug für Mipmaps allein
+  const { positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView } = T.TSL;
   const aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 2;
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
-    const t = new T.TextureLoader().load(TEXTUREN + name);
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso;
+    const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; t.flipY = false;
     if (farbe) t.colorSpace = T.SRGBColorSpace;
     return t;
   };
-  const laubT = lade('waldboden_farbe.jpg', true), hoeheT = lade('waldboden_hoehe.jpg', false);
   const M = D.maske, nxm = (D.hoehe.nx - 1) * (D.hoehe.raster / M.raster) + 1, nzm = (D.hoehe.nz - 1) * (D.hoehe.raster / M.raster) + 1;
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
-  const p = positionWorld.xz;
-  // Maske: Texelmitte i liegt bei x0 + i·raster
-  const uvM = vec2(p.x.sub(M.x0).div(M.raster).add(0.5).div(nxm), p.y.sub(M.z0).div(M.raster).add(0.5).div(nzm));
-  const mk = texture(MASKE, uvM);
-  const KACHEL = 2.6;
-  const uv1 = p.div(KACHEL);
-  const uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(KACHEL * 1.73).add(0.37);
-  // Rauschen aus der gebackenen Textur, gleiche Frequenzen wie vorher (Kachel = Periode / Frequenz: 178 m, 100 m, 23 m, 2,9 m)
-  const rausch = (frequenz, periode, kanal) => texture(rauschTextur(), p.mul(frequenz / periode))[kanal].sub(0.5).mul(2);
-  const gross = rausch(0.045, 8, 'r'), mittel = rausch(0.16, 16, 'g'), fein = rausch(0.7, 16, 'b'), korn = rausch(5.5, 16, 'a');
-  const steil = float(1).sub(normalWorld.y);
-  // Waldboden (wie Lichtung): Laub in zwei Lagen, Moos, feucht/dunkel
-  const laub = mix(texture(laubT, uv1).rgb, texture(laubT, uv2).rgb, smoothstep(-0.12, 0.12, mittel));
-  let wald = laub.mul(mix(float(0.78), float(1.05), smoothstep(-0.3, 0.35, gross)));
-  const moos = smoothstep(0.08, 0.38, gross.negate()).mul(smoothstep(-0.2, 0.3, fein).mul(0.5).add(0.45));
-  wald = mix(wald, color('#1c2619').mul(fein.mul(0.3).add(0.9)), moos.mul(0.8));
-  // Gras der Aue im Spätherbst: trocken, oliv bis strohig, dunkle Büschel
-  const gras = mix(color('#2d3320'), color('#4f4c31'), smoothstep(-0.35, 0.45, mittel.add(fein.mul(0.5)))).mul(korn.mul(0.25).add(0.92));
-  // Schlamm und Weg: zertrampelt, Pfützen dunkel und glatt
-  const nass = smoothstep(0.18, 0.34, mittel.add(fein.mul(0.35)));
-  const schlamm = mix(color('#3a2e22'), color('#271d15'), smoothstep(-0.3, 0.4, gross.add(korn.mul(0.2)))).mul(mix(float(1), float(0.55), nass));
-  // Ufer und Kies: graubraune Kiesel, am Wasser nass. Video 16.12.: helle und dunkle Flecken von 1–2 m (Rauschen „korn“ mit harter
-  // Kante) lasen sich als Tarnmuster; jetzt weicher Übergang, wenig Kontrast im Großen, dafür feines Korn (Periode unter 0,5 m)
-  const kiesel = texture(rauschTextur(), p.mul(2.3)).a.sub(0.5).mul(2), kiesel2 = texture(rauschTextur(), p.mul(0.9).add(0.31)).b.sub(0.5).mul(2);
-  const kies = mix(color('#47423b'), color('#3a3630'), smoothstep(-0.7, 0.7, korn.mul(0.6).add(mittel.mul(0.4))))
-    .mul(kiesel.mul(0.12).add(kiesel2.mul(0.07)).add(1)).mul(fein.mul(0.08).add(0.96));
-  const amWasser = float(1).sub(smoothstep(D.marker.wasser.y + 0.15, D.marker.wasser.y + 1.1, positionWorld.y));
-  const kiesNass = mix(kies, kies.mul(0.55), amWasser);
-  let c = mix(wald, gras, mk.g);
-  c = mix(c, schlamm, mk.r);
-  c = mix(c, kiesNass, mk.a);
-  c = mix(c, color('#34342f').mul(fein.mul(0.22).add(0.92)), smoothstep(0.12, 0.34, steil));
-  m.colorNode = c;
-  m.roughnessNode = mix(float(0.92).add(fein.mul(0.05)), float(0.42), max(mk.r.mul(nass), mk.a.mul(amWasser)).mul(0.9));
-  if (stufe !== 'leicht') m.normalNode = bumpMap(texture(hoeheT, uv1), float(0.03).mul(mk.b.mul(0.8).add(0.2)).mul(float(1).sub(moos.mul(0.6))));
+  const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
+  const normale = property('vec3', 'bodenNormale'), rauheit = property('float', 'bodenRauheit');
+
+  m.colorNode = Fn(() => {
+    const p = positionWorld.xz.toVar(), px = dFdx(p).toVar(), py = dFdy(p).toVar();
+    // Maske: Texelmitte i liegt bei x0 + i·raster
+    const mk = texture(MASKE, vec2(p.x.sub(M.x0).div(M.raster).add(0.5).div(nxm), p.y.sub(M.z0).div(M.raster).add(0.5).div(nzm))).toVar();
+    const g1 = texture(rauschTextur(), p.div(178)).sub(0.5).mul(2).toVar(), g2 = texture(rauschTextur(), p.div(31).add(0.37)).sub(0.5).mul(2).toVar();   // 178 m und 31 m je Kachel
+    const steil = smoothstep(0.14, 0.36, normalWorldGeometry.y.oneMinus().add(g2.a.mul(0.05)));
+    // Anteile: spätere Böden liegen über den früheren, wie die Maske gemalt ist
+    const ohneFels = steil.oneMinus(), ohneKies = mk.a.oneMinus().mul(ohneFels), ohneSchlamm = mk.r.oneMinus().mul(ohneKies);
+    const anteil = { wald: mk.g.oneMinus().mul(ohneSchlamm), gras: mk.g.mul(ohneSchlamm), schlamm: mk.r.mul(ohneKies), kies: mk.a.mul(ohneFels), fels: steil };
+
+    const summe = vec4(0).toVar(), quer = vec3(0).toVar(), gewicht = float(0).toVar(), schlammHoehe = float(1).toVar();
+    for (const [art, [name, kachel]] of Object.entries(BODEN)) {
+      const F = texture(lade(name + '_f', true)), N = texture(lade(name + '_n', false)), w = anteil[art].toVar();
+      If(w.greaterThan(0.02), () => {
+        // leicht verzogen, damit sich die Kachel nicht als Raster zeigt
+        const u = p.add(g2.xy.mul(0.35)).div(kachel), dx = px.div(kachel), dy = py.div(kachel);
+        const f = F.sample(u).grad(dx, dy).toVar(), n = N.sample(u).grad(dx, dy).xyz;
+        const oben = w.mul(f.a.mul(f.a).mul(3).add(0.06)).toVar();
+        const c = f.rgb.toVar();
+        if (art === 'wald') {
+          c.assign(mix(vec3(dot(c, vec3(0.33))), c, 0.72).mul(vec3(0.98, 0.86, 0.78)));   // welkes Laub: weniger Gelb
+          const moos = smoothstep(0.02, 0.34, g1.r.negate()).mul(smoothstep(-0.25, 0.3, g2.b)).mul(0.75);
+          c.assign(mix(c, vec3(0.062, 0.078, 0.028).mul(f.a.mul(1.1).add(0.35)), moos));
+        }
+        if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
+        if (art === 'schlamm') schlammHoehe.assign(f.a);
+        summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
+      });
+    }
+    summe.divAssign(gewicht); quer.divAssign(gewicht);
+    // Nässe: Pfützen in den Mulden des Schlamms, feuchter Rand; am Fluss sind Kies und Schlamm nass
+    const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm);
+    const pfuetze = smoothstep(0.02, -0.05, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).toVar();
+    const amWasser = smoothstep(D.marker.wasser.y + 1.0, D.marker.wasser.y + 0.1, positionWorld.y);
+    const feucht = max(max(pfuetze, smoothstep(0.22, 0.0, schlammHoehe.sub(stand)).mul(anteil.schlamm)), amWasser.mul(anteil.kies.add(anteil.schlamm))).toVar();
+    const nq = quer.xy.mul(2).sub(1).mul(pfuetze.oneMinus()).mul(1.25);
+    normale.assign(vec3(nq.x, 1, nq.y.negate()));
+    // fern rauer und flacher: die feine Zeichnung mittelt sich weg, ohne das glitzerte der nasse Schlamm
+    const fern = smoothstep(6, 45, positionView.z.negate());
+    normale.xz.mulAssign(fern.mul(0.6).oneMinus());
+    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.06, pfuetze));
+    const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
+    return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.4), pfuetze));
+  })();
+  m.roughnessNode = rauheit;
+  // Textur liegt in x/z: Kartennormale auf die Geländeneigung setzen
+  m.normalNode = transformNormalToView(vec3(normale.x, 0, normale.z).mul(0.9).add(normalWorldGeometry).normalize());
   return m;
 }
 
-// Wasser der Elbe: dunkel, leicht spiegelnd, träge Wellen
+// Wasser der Elbe: spiegelt den Himmel (Himmelslicht, himmel.js), kleine Wellen ziehen stromab. Am Ufer wird es seicht und schlammig,
+// an der Wasserkante liegt ein Schaumsaum. Die Tiefe kommt aus der Höhenkarte der Insel.
 function wasserMaterial() {
-  const { positionWorld, mix, color, mx_fractal_noise_float, vec3, time, float } = T.TSL;
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.1, metalness: 0 });
-  const p = positionWorld.xz;
-  const w = mx_fractal_noise_float(vec3(p.x.mul(0.08).add(time.mul(0.05)), p.y.mul(0.35), time.mul(0.03)), 3, 2.0, 0.5);
-  m.colorNode = mix(color('#071214'), color('#10272a'), w.mul(0.5).add(0.5));
-  m.roughnessNode = float(0.08).add(w.abs().mul(0.12));
+  const { positionWorld, cameraPosition, mix, color, vec2, vec3, float, texture, smoothstep, length, transformNormalToView } = T.TSL;
+  const h = D.hoehe, spiegel = D.marker.wasser.y, SPANNE = 4;      // Textur: 0 = 3 m unter dem Spiegel, 1 = 1 m darüber
+  const roh = new Uint8Array(h.nx * h.nz);
+  for (let i = 0; i < roh.length; i++) roh[i] = Math.max(0, Math.min(255, Math.round((HQ[i] - spiegel + 3) / SPANNE * 255)));
+  const grundT = new T.DataTexture(roh, h.nx, h.nz, T.RedFormat);
+  grundT.magFilter = grundT.minFilter = T.LinearFilter; grundT.unpackAlignment = 1; grundT.needsUpdate = true;
+
+  const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
+  const p = positionWorld.xz, zeit = LUFT.zeit;
+  const uvG = vec2(p.x.sub(h.x0).div(h.raster).add(0.5).div(h.nx), p.y.sub(h.z0).div(h.raster).add(0.5).div(h.nz));
+  // jenseits der Höhenkarte ist überall tiefer Fluss
+  const innen = smoothstep(0.5, 0.49, uvG.x.sub(0.5).abs()).mul(smoothstep(0.5, 0.49, uvG.y.sub(0.5).abs()));
+  const tiefe = mix(float(3), float(3).sub(texture(grundT, uvG).r.mul(SPANNE)), innen);
+  const W = wellenTextur();
+  const w1 = texture(W, p.mul(0.115).add(vec2(zeit.mul(0.021), zeit.mul(0.006)))).xy, w2 = texture(W, vec2(p.y, p.x).mul(0.041).add(vec2(zeit.mul(-0.004), zeit.mul(0.011)))).xy;
+  const welle = w1.add(w2).sub(1);
+  const fern = length(positionWorld.sub(cameraPosition)).mul(0.02).add(1);
+  m.normalNode = transformNormalToView(vec3(welle.x, fern.mul(4.2), welle.y).normalize());
+  const seicht = smoothstep(0.9, 0.0, tiefe);
+  // Schaumsaum: zerfranst, atmet mit den Wellen
+  const saum = smoothstep(0.13, 0.02, tiefe.add(welle.x.mul(0.16)).add(zeit.mul(0.7).add(p.x.mul(0.3)).sin().mul(0.02))).mul(smoothstep(0.42, 0.6, texture(W, p.mul(0.31)).z)).mul(innen);
+  m.colorNode = mix(mix(color('#0b1718'), color('#2c2a1f'), seicht), color('#8f8f86'), saum.mul(0.7));
+  m.roughnessNode = mix(float(0.09), float(0.8), saum).add(fern.sub(1).mul(0.05).min(0.12));
   return m;
+}
+// Kleine Wellen als Normalen (rg) und ihre Höhe (b), einmal aus dem Bodenrauschen gerechnet
+let WELLEN = null;
+function wellenTextur() {
+  if (WELLEN) return WELLEN;
+  const R0 = rauschTextur().image, n = R0.width, q = R0.data, aus = new Uint8Array(n * n * 4);
+  const H = (i, j) => { const k = (((j + n) % n) * n + ((i + n) % n)) * 4; return q[k + 3] * 0.55 + q[k + 2] * 0.45; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = (j * n + i) * 4, wert = x => Math.max(0, Math.min(255, Math.round(127.5 + x * 14)));
+    aus[k] = wert(H(i - 1, j) - H(i + 1, j)); aus[k + 1] = wert(H(i, j - 1) - H(i, j + 1)); aus[k + 2] = H(i, j); aus[k + 3] = 255;
+  }
+  WELLEN = new T.DataTexture(aus, n, n);
+  WELLEN.wrapS = WELLEN.wrapT = T.RepeatWrapping; WELLEN.magFilter = T.LinearFilter; WELLEN.minFilter = T.LinearMipmapLinearFilter;
+  WELLEN.generateMipmaps = true; WELLEN.needsUpdate = true;
+  return WELLEN;
 }
 
 // ---------- Gelände-Kacheln (höchstens 256 × 256 Felder) aus der Höhenkarte, Normalen aus der Höhe ----------
@@ -534,43 +583,6 @@ function glutBauen(gruppe, p, gr = 7) {
   return m;
 }
 
-// Kachelbares Rauschen für den Flussnebel (Gitterwerte mit Umlauf, drei Oktaven)
-function nebelTextur(n = 256) {
-  const c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d'), bild = g.createImageData(n, n);
-  let saat = 1574;
-  const zufall = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
-  const okt = [8, 16, 32].map(k => ({ k, w: Array.from({ length: k * k }, zufall) }));
-  const weich = t => t * t * (3 - 2 * t);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let v = 0, s = 0, amp = 1;
-    for (const { k, w } of okt) {
-      const fx = x / n * k, fy = y / n * k, ix = Math.floor(fx), iy = Math.floor(fy), tx = weich(fx - ix), ty = weich(fy - iy);
-      const a = w[(iy % k) * k + ix % k], b = w[(iy % k) * k + (ix + 1) % k], cc = w[((iy + 1) % k) * k + ix % k], d = w[((iy + 1) % k) * k + (ix + 1) % k];
-      v += amp * ((a * (1 - tx) + b * tx) * (1 - ty) + (cc * (1 - tx) + d * tx) * ty); s += amp; amp *= 0.5;
-    }
-    const a = Math.max(0, Math.min(1, (v / s - 0.38) * 2.4)) * 255, i = (y * n + x) * 4;
-    bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = a; bild.data[i + 3] = 255;
-  }
-  g.putImageData(bild, 0, 0);
-  const t = new T.CanvasTexture(c);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  return t;
-}
-function nebelBauen(gruppe, N, lagen = 3) {
-  const basis = nebelTextur(), breit = N.x[1] - N.x[0], tief = N.z[1] - N.z[0];
-  return N.lagen.slice(0, lagen).map((dy, k) => {
-    const tex = basis.clone(); tex.needsUpdate = true;
-    tex.repeat.set(breit / (90 + k * 30), tief / (70 + k * 20));
-    const m = new T.Mesh(new T.PlaneGeometry(breit, tief).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ color: '#7d8b8a', transparent: true, opacity: [0.32, 0.22, 0.13][k] ?? 0.12, alphaMap: tex, depthWrite: false }));
-    m.position.set((N.x[0] + N.x[1]) / 2, N.y + dy, (N.z[0] + N.z[1]) / 2);
-    m.renderOrder = 4; m.frustumCulled = false;
-    gruppe.add(m);
-    return { tex, vx: 0.004 + k * 0.003, vz: 0.0015 * (k % 2 ? -1 : 1) };
-  });
-}
-
 // ---------- Ferne Bäume (Stufe 2): ab „fernAb“ Metern zeichnet die Karte die Waldbäume selbst, mit stark vereinfachtem Holz
 // (modelle/elbfurt/wald_fern.glb, ohne Bilder: Materialien kommen von den geladenen Wald-Bäumen, gleicher Name). Die Wald-Klasse
 // bekommt dafür nur die nahen Bäume in ihre Liste. Messung 13.12.: Wald ~30 % der Bildzeit; Holz der Stufe 1 hat 2,4–2,9k Dreiecke
@@ -874,11 +886,11 @@ function lichtungBauen(gruppe, L, stufe) {
     },
     bild(dt) {
       zeit += dt;
-      // Farbe folgt dem Dunst der Tageszeit (Nebelfarbe der Szene), sonst leuchtet der Nebel nachts
-      const fog = gruppe.parent?.fog?.color;
+      // Farbe folgt dem Dunst der Tageszeit, sonst leuchtet der Nebel nachts
+      const fog = LUFT.horizont.value;
       for (const c of karten) {
         c.k.position.x = c.x + Math.sin(zeit * 0.07 + c.saat) * 0.8; c.k.position.z = c.z + Math.cos(zeit * 0.05 + c.saat) * 0.6;
-        if (fog) c.k.material.color.copy(fog).multiplyScalar(1.12);
+        c.k.material.color.copy(fog).multiplyScalar(1.12);
       }
     },
   };
@@ -1215,16 +1227,15 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const saeule = D.marker.saeule ? saeuleBauen(gruppe, D.marker.saeule, stufe === 'hoch') : null;
   const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => glutBauen(gruppe, f.p));
   let deko = null;   // Lichtung (Bodennebel-Karten drehen sich mit)
+  const uhrKamera = new T.Vector3();   // letzter Ort der Kamera (Irrlicht: nah daran blasser)
   const ausrichten = (kp) => {
+    uhrKamera.copy(kp);
     deko?.ausrichten(kp);
     if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
     for (const g of gluten) g.lookAt(kp);
     BEUTE?.ausrichten(kp);
     SPRENG?.ausrichten(kp);
   };
-  // Flussnebel: „hoch“ drei Lagen, „mittel“ zwei, „leicht“ keine (große durchsichtige Flächen kosten Füllrate)
-  const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel, stufe === 'hoch' ? 3 : 2) : [];
-
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
   const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick }));
@@ -1379,7 +1390,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
     }
     if (bilder && menge.length && hp) mengeBild(dt, hp);
-    irrlicht?.bild(dt, hp || null);
+    irrlicht?.bild(dt, hp || null, uhrKamera);
     uebergaenge?.bild(dt, hp || null);
     beute?.bild(dt, hp || null);
     spreng?.bild(dt, hp || null);
@@ -1392,7 +1403,6 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     deko?.bild(dt);
     for (const K of flammen) K.U.zeit.value += dt;
     for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
-    for (const n of nebel) { n.tex.offset.x += n.vx * dt; n.tex.offset.y += n.vz * dt; }
     if (saeule) {
       // marker.saeule.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
       const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1), an = D.marker.saeule.an ?? 1;

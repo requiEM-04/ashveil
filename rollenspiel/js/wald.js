@@ -5,6 +5,7 @@
 import * as T from 'drei';
 import { SICHT } from './sicht.js?v=n0.116';
 import { durchsicht } from './durchsicht.js?v=n0.116';
+import { laubLicht } from './himmel.js?v=n0.116';
 
 const WALD = new URL('../../modelle/wald/', import.meta.url).href;
 const SORTEN = ['eiche', 'buche', 'tanne', 'tot'];
@@ -26,6 +27,7 @@ function karte(alt, schwelle) {
   const m = new T.MeshStandardNodeMaterial({ map: alt.map, alphaTest: schwelle, side: T.DoubleSide, roughness: alt.roughness ?? 0.85, metalness: 0 });
   m.normalNode = T.TSL.normalViewGeometry;
   m.name = alt.name;
+  laubLicht(m);
   KARTEN.set(alt, m);
   return m;
 }
