@@ -115,8 +115,9 @@ export function hoehe(x, z) {
 // Ableitungen für die Mipmaps ausdrücklich mit.
 const BODEN = { wald: INSEL === '9' ? ['asche', 2.6] : ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
 function bodenMaterial(stufe) {
-  const { positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView } = T.TSL;
-  const aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 2;
+  const { positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2 } = T.TSL;
+  // „leicht“: Mip-Stufe einmal je Bildpunkt gerechnet statt Ableitungen je Abfrage (Software-Grafik, Insel 4: 530 → 405 ms je Bild), Relief nur in der Nähe
+  const leicht = stufe === 'leicht', aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 1;
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
     const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
@@ -133,6 +134,7 @@ function bodenMaterial(stufe) {
     // Maske: Texelmitte i liegt bei x0 + i·raster
     const mk = texture(MASKE, vec2(p.x.sub(M.x0).div(M.raster).add(0.5).div(nxm), p.y.sub(M.z0).div(M.raster).add(0.5).div(nzm))).toVar();
     const g1 = texture(rauschTextur(), p.div(178)).sub(0.5).mul(2).toVar(), g2 = texture(rauschTextur(), p.div(31).add(0.37)).sub(0.5).mul(2).toVar();   // 178 m und 31 m je Kachel
+    const mip = leicht ? log2(px.length().mul(py.length()).sqrt().mul(1024).max(1e-4)).toVar() : null, weit = positionView.z.negate().toVar();
     const steil = smoothstep(0.14, 0.36, normalWorldGeometry.y.oneMinus().add(g2.a.mul(0.05)));
     // Anteile: spätere Böden liegen über den früheren, wie die Maske gemalt ist
     const ohneFels = steil.oneMinus(), ohneKies = mk.a.oneMinus().mul(ohneFels), ohneSchlamm = mk.r.oneMinus().mul(ohneKies);
@@ -144,7 +146,8 @@ function bodenMaterial(stufe) {
       If(w.greaterThan(0.02), () => {
         // leicht verzogen, damit sich die Kachel nicht als Raster zeigt
         const u = p.add(g2.xy.mul(0.12)).div(kachel), dx = px.div(kachel), dy = py.div(kachel);
-        const f = F.sample(u).grad(dx, dy).toVar(), n = N.sample(u).grad(dx, dy).xyz;
+        const f = (leicht ? F.sample(u).level(mip.sub(Math.log2(kachel))) : F.sample(u).grad(dx, dy)).toVar(), n = vec3(0.5, 0.5, 0.75).toVar();
+        if (leicht) If(weit.lessThan(26), () => { n.assign(N.sample(u).level(mip.sub(Math.log2(kachel))).xyz); }); else n.assign(N.sample(u).grad(dx, dy).xyz);
         const oben = w.mul(f.a.mul(f.a).mul(3).add(0.06)).toVar();
         const c = f.rgb.toVar();
         if (art === 'wald') {
@@ -167,8 +170,8 @@ function bodenMaterial(stufe) {
     const nq = quer.xy.mul(2).sub(1).mul(pfuetze.oneMinus()).mul(1.25);
     normale.assign(vec3(nq.x, 1, nq.y.negate()));
     // fern rauer und flacher: die feine Zeichnung mittelt sich weg, ohne das glitzerte der nasse Schlamm
-    const fern = smoothstep(6, 45, positionView.z.negate());
-    normale.xz.mulAssign(fern.mul(0.6).oneMinus());
+    const fern = leicht ? smoothstep(6, 26, weit) : smoothstep(6, 45, weit);
+    normale.xz.mulAssign(fern.mul(leicht ? 1 : 0.6).oneMinus());
     rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.06, pfuetze));
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
     return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.4), pfuetze));
