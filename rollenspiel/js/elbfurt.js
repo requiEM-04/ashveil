@@ -918,8 +918,7 @@ function uebergaengeBauen(M) {
     schleier = document.createElement('div');
     schleier.style.cssText = 'position:fixed;inset:0;background:#050607;opacity:0;pointer-events:none;transition:opacity .7s ease;z-index:60';
     hinweis = document.createElement('div');
-    hinweis.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);color:#cfc4ab;font:500 16px/1.4 Georgia,"Times New Roman",serif;letter-spacing:.08em;'
-      + 'text-shadow:0 1px 8px #000;opacity:0;transition:opacity .5s ease;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:61;white-space:nowrap';
+    hinweis.className = 'wegHinweis';
     document.body.append(schleier, hinweis);
   };
   const B = {
