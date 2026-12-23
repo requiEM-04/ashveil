@@ -1,23 +1,11 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
 import { JETZT, elementFarbe, farbeSetzen } from './elementfarben.js?v=n0.118';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.118';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.118';
 
-// Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
-function puffer(g, name, daten, n, mindest) {
-  const idx = name === 'index';
-  let a = idx ? g.index : g.getAttribute(name);
-  if (!a || a.array.length < daten.length) {
-    const cap = Math.max(mindest, Math.ceil(daten.length * 1.5));
-    a = new T.BufferAttribute(idx ? new Uint32Array(cap) : new Float32Array(cap), n); a.setUsage(T.DynamicDrawUsage);
-    if (idx) g.setIndex(a); else g.setAttribute(name, a);
-  }
-  a.array.set(daten); a.needsUpdate = true;
-}
-
-const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, normalize, positionLocal, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
+const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, positionLocal, attribute, length, smoothstep, mix, clamp, pow, abs, max, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
 // ---------- Zufall mit Saat (gleiche Bilder bei jedem Lauf) ----------
 let SAAT = 1;

@@ -1516,7 +1516,7 @@ export class Gegner {
         }
         g.bindung = a;
         if (!a || !neu) continue;
-        const A = this._fa || (this._fa = V()), B = this._fb || (this._fb = V()), quer = this._fq || (this._fq = V());
+        const A = this._fa || (this._fa = V()), quer = this._fq || (this._fq = V());
         A.copy(a.rumpf); A.y += 0.12;
         quer.set(g.rumpf.z - A.z, 0, A.x - g.rumpf.x).normalize();
         const L = A.distanceTo(g.rumpf), n = 7, w = G.fadenW * 2.2 + k * 1.7;

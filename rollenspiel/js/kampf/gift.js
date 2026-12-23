@@ -140,7 +140,7 @@ export const GIFT = {
   },
   // Klumpen fliegt von a nach b (Welt-Zeit, leichter Bogen), zieht Tropfen und Dunst nach; an(p, d) beim Aufprall
   _klumpen(a, b, tempo, { radius = 0.11, bogen = 0.35, an = null } = {}) {
-    const E = this.element, k = this.nimm('kugel'); k.U.tempo.value = 3;
+    const k = this.nimm('kugel'); k.U.tempo.value = 3;
     const flug = Math.max(0.05, a.distanceTo(b) / tempo), p = v3(), blick = b.clone().add(b.clone().sub(a));
     this.ton('wusch', { schwer: 0.2, dauer: 0.2 }, a);
     this.lauf((e, dt) => {

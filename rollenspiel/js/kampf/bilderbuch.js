@@ -5,8 +5,8 @@
 // RGBA-Textur gepackt. Alles vormultipliziert, damit Kanten sauber filtern. Farben kommen je Element aus den Paletten.
 import * as T from 'drei';
 
-const { Fn, If, float, vec2, vec3, vec4, uv, texture, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, floor, dot, cross, normalize, sin, abs, pow, select,
-  cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix, modelWorldMatrix } = T.TSL;
+const { float, vec2, vec3, vec4, texture, smoothstep, mix, clamp, min, fract, floor, dot, cross, normalize, pow,
+  cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix } = T.TSL;
 
 const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
 // sp × ze Bilder zu b × h Bildpunkten; schleife: läuft endlos (Anfang und Ende gehen ineinander über)

@@ -6,7 +6,7 @@ import * as T from 'drei';
 import { fuenf, farbeSetzen } from './elementfarben.js?v=n0.118';
 import { arbeit, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.118';
 
-const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, sin, cos, normalize, cross, dot, abs, pow,
+const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, sin, cos, normalize, cross, dot, pow,
   cameraPosition, modelWorldMatrix, viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar } = T.TSL;
 
 // ---------- kachelbares 3D-Rauschen (R: Perlin grob, G: Ballen (Worley), B: Perlin fein, A: Ballen fein) ----------

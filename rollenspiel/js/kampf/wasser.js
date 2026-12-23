@@ -246,7 +246,7 @@ class Spritzer {
     const g = new T.InstancedBufferGeometry(); g.index = new T.PlaneGeometry(1, 1).index; const E = new T.PlaneGeometry(1, 1); g.setAttribute('position', E.getAttribute('position')); g.setAttribute('uv', E.getAttribute('uv'));
     const attr = (name) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
     this.ort = attr('ort'); this.dat = attr('dat'); g.instanceCount = 0;
-    const m = material(T.DoubleSide), ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), d = varying(dat), groesse = varying(ort.w);
+    const m = material(T.DoubleSide), ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), d = varying(dat);
     // Kronen laufen nur bis Bild 53: danach ist die Folge so dünn, dass die Bildverdichtung als Raster durchkommt; sie blenden vorher aus
     // d: Deckung, Fortschritt 0..1 (+ 2 = Blut), Breite/Höhe (Vorzeichen spiegelt), Neigung (krone) oder Drehung (schlag)
     const p = positionLocal.xy, hoch = krone ? normalize(vec3(0, 1, 0).add(kameraHoch().mul(0.25))) : kameraHoch();

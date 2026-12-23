@@ -565,7 +565,7 @@ function fernBaeumeLesen(mesh) {
 function bildBaeumeBauen(mesh, bild) {
   const baeume = fernBaeumeLesen(mesh);
   if (!baeume.length) return null;
-  const { texture, uv, attribute, vec2, vec3, float, mix } = T.TSL;
+  const { texture, uv, attribute, vec2 } = T.TSL;
   bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = 4;
   // zwei gekreuzte Flächen, Fuß bei 0, 1 × 1
   const a = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), b = a.clone().rotateY(Math.PI / 2);

@@ -424,7 +424,6 @@ export class Faehigkeiten {
     // Flugzeit ≈ treff: hoch mit Schwerkraft, runter 1,3-mal so stark (werte.js) → vy ≈ treff / 0,11
     s.dashStart(dir, weite, treff * 0.92, true);
     s.vy = Math.max(s.vy || 0, Math.min(9, treff / 0.11));
-    const b0 = this.aufBoden(von.clone().addScaledVector(dir, weite));
     this.tonBass('wusch', { schwer: 0.8, dauer: 0.4 }, this.brust());
     this.zb.elementAura(this.brustF(), treff, 1.2, { n: 5 });
     // Explosion erst beim Aufprall (Rückmeldung 11.12.): kommt der Held später auf als der Schlag im Clip (tiefer Boden,
@@ -781,7 +780,7 @@ export class Faehigkeiten {
     this.zb.elementSammeln(this.handF(true), 1.6, 0.8);
   }
   feuerleitung(n, d) {
-    const w = this.w, fk = this.fadenkreuz(30);
+    const fk = this.fadenkreuz(30);
     const b = this.aufBoden(fk.punkt, 6);
     this.zb.elementZone(b, d.r, d.dauer);
     this.zb.befehl(this.heldF(), 1.0);

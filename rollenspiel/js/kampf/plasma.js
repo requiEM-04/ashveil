@@ -4,7 +4,7 @@ import * as T from 'drei';
 import { blatt, vormult, tafel, kameraHoch, clip, sichtTiefe } from './bilderbuch.js?v=n0.118';
 import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.118';
 import { farbeSetzen } from './elementfarben.js?v=n0.118';
-const { Fn, uniform, uv, texture, varying, modelWorldMatrix, vec2, vec3, vec4, float, abs, clamp, mix, max, exp, length, smoothstep, pow, sqrt, sin, cos, normalize } = T.TSL;
+const { Fn, uniform, uv, texture, varying, modelWorldMatrix, vec2, vec3, vec4, float, clamp, max, exp, length, smoothstep, pow, sqrt, sin, cos } = T.TSL;
 
 export const PLASMA = { zeit: uniform(0) };
 const GEO = new T.PlaneGeometry(1, 1), RAND = 3.1;   // Tafel reicht bis 3,1 Radien (Hof und Rauch)
