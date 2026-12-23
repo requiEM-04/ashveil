@@ -1,80 +1,58 @@
-// Blitzfiguren am Boden: verästelte Brandspuren wie nach echtem Blitzeinschlag (Lichtenberg-Muster).
-// Rot-Kanal der Textur = Ruß (dunkle Spur, bleibt), Grün = glühender Kern (leuchtet in der Element-Farbe und klingt ab).
-// Muster werden einmal auf Canvas gemalt (6 Varianten) und wiederverwendet; je Fleck nur Uniforms.
+// Blitzfiguren am Boden: verästelte Brandspuren wie nach echtem Blitzeinschlag (Lichtenberg-Muster), vorab gerechnet
+// (Werkzeug sim/lichtenberg.py: kürzeste Wege durch ein zufälliges Widerstandsfeld, Breite nach Durchfluss).
+// Liegen wie die Brandflecken über der Szenentiefe auf dem Gelände. Die Entladung läuft in 0,12 s von der Mitte nach außen,
+// glüht weiß auf und kühlt an den dünnen Enden zuerst ab; die verkohlte Spur bleibt.
 import * as T from 'drei';
-const { Fn, uniform, texture, uv, vec4, vec3, float, clamp, smoothstep, pow } = T.TSL;
+import { blatt, vormult, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.117';
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.117';
+const { Fn, uniform, texture, varying, positionWorld, vec2, vec3, vec4, float, abs, clamp, mix, max, smoothstep, pow, sin, cos } = T.TSL;
 
-function malen(N, saat) {
-  let s = saat * 9301 + 49297; const zuf = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  const c = document.createElement('canvas'); c.width = c.height = N;
-  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
-  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
-  const M = N / 2, R = N * 0.47;
-  // Brandkern in der Mitte
-  const rg = g.createRadialGradient(M, M, 0, M, M, N * 0.13); rg.addColorStop(0, 'rgba(255,150,0,1)'); rg.addColorStop(0.5, 'rgba(200,40,0,0.7)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = rg; g.fillRect(0, 0, N, N);
-  const aeste = [];
-  const ast = (x, y, w, br, laenge, tiefe) => {
-    const pts = [[x, y]]; let a = w, l = 0;
-    while (l < laenge) {
-      const sch = N * (0.008 + zuf() * 0.012);
-      a += (zuf() - 0.5) * 1.1; x += Math.cos(a) * sch; y += Math.sin(a) * sch; l += sch; pts.push([x, y]);
-      if (Math.hypot(x - M, y - M) > R) break;
-      if (tiefe < 4 && zuf() < 0.07) ast(x, y, a + (zuf() < 0.5 ? -1 : 1) * (0.4 + zuf() * 0.6), br * 0.6, (laenge - l) * (0.4 + zuf() * 0.4), tiefe + 1);
-    }
-    aeste.push({ pts, br });
-  };
-  const n = 6 + Math.floor(zuf() * 4);
-  for (let i = 0; i < n; i++) { const w = (i / n) * Math.PI * 2 + zuf() * 0.6; ast(M + Math.cos(w) * N * 0.03, M + Math.sin(w) * N * 0.03, w, N * (0.012 + zuf() * 0.008), R * (0.55 + zuf() * 0.45), 0); }
-  const zeichne = (farbe, faktor, blur) => {
-    g.shadowColor = farbe; g.shadowBlur = blur; g.strokeStyle = farbe;
-    for (const A of aeste) for (let i = 1; i < A.pts.length; i++) {
-      const u = i / A.pts.length; g.lineWidth = Math.max(0.6, A.br * faktor * (1 - u * 0.75));
-      g.beginPath(); g.moveTo(...A.pts[i - 1]); g.lineTo(...A.pts[i]); g.stroke();
-    }
-  };
-  zeichne('rgba(255,0,0,0.55)', 3.2, N * 0.012);   // Ruß: breit und weich
-  zeichne('rgba(0,255,0,0.9)', 0.8, N * 0.004);    // Kern: schmal, hell
-  const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
-}
-
+const KASTEN = new T.BoxGeometry(2, 1.2, 2);
 export class Blitzfiguren {
-  constructor(szene, n = 10, N = 512) {
-    this.texturen = Array.from({ length: 6 }, (_, i) => malen(N, i + 1));
+  constructor(szene, n = 10) {
+    const { t, D } = blatt('blitzfigur');
     this.U = { farbe: uniform(new T.Color('#7a2cff')), kern: uniform(new T.Color(3.2, 2.2, 6)) };
     this.liste = Array.from({ length: n }, () => {
-      const U = { glut: uniform(0), deck: uniform(0), map: texture(this.texturen[0]) };
-      const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 });
-      m.toneMapped = false; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
+      const U = { t: uniform(0), glut: uniform(0), deck: uniform(0), nr: uniform(new T.Vector2()), mitte: uniform(new T.Vector3()), radius: uniform(1), dreh: uniform(0) };
+      const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.BackSide; m.depthTest = false; m.toneMapped = false;
+      const flaeche = varying(positionWorld);
       m.colorNode = Fn(() => {
-        const t = U.map.sample(uv());
-        const russ = clamp(t.r, 0, 1), kern = clamp(t.g, 0, 1);
-        // Glut: Kern in Element-Farbe, die hellsten Linien fast weiß; Ruß deckt den Boden ab
-        const g = vec3(this.U.farbe).mul(kern.mul(1.6).add(russ.mul(0.25))).add(vec3(this.U.kern).mul(pow(kern, 3.0).mul(0.5))).mul(U.glut);
-        const a = russ.mul(0.8).add(kern.mul(0.2)).mul(U.deck);
-        return vec4(g.add(vec3(0.0)), a);
+        const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(U.mitte), q = lp.xz.div(U.radius);
+        const steil = smoothstep(0.35, 0.65, szeneNormale(wp).y), hoch = float(1).sub(smoothstep(0.16, 0.5, abs(lp.y).sub(U.radius.mul(0.05))));
+        const c = cos(U.dreh), s = sin(U.dreh), p = vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c)));
+        const innen = smoothstep(1.0, 0.96, max(abs(p.x), abs(p.y)));
+        // k: Ruß, Kern, Weg vom Ursprung (0..1), Hof
+        const k = texture(t, clamp(p.mul(0.5).add(0.5), 0.004, 0.996).add(U.nr).div(vec2(D.sp, D.ze))).mul(innen).mul(steil).mul(hoch);
+        const da = smoothstep(0, 0.12, U.t.mul(9).sub(k.z)), front = smoothstep(0.28, 0, abs(U.t.mul(9).sub(k.z)));
+        // dünne, ferne Enden kühlen zuerst ab
+        const heiss = U.glut.mul(mix(float(1.25), float(0.35), k.z)).mul(da).add(front.mul(U.glut).mul(1.5));
+        const linie = pow(k.y, 1.4), kmax = max(this.U.kern.r, max(this.U.kern.g, this.U.kern.b));
+        const g = vec3(this.U.farbe).mul(k.w.mul(k.w).mul(0.5).add(linie.mul(1.2))).mul(heiss.min(1.6))
+          .add(vec3(this.U.kern).mul(0.5).add(kmax.mul(0.22)).mul(linie).mul(pow(heiss.min(1.8), 2)).mul(0.55));
+        const a = clamp(k.x.mul(0.82).add(k.y.mul(0.3)), 0, 0.9).mul(da).mul(U.deck);
+        return vec4(g.mul(UMGEBUNG.mul(0.5).add(0.9)).add(vec3(0.012, 0.01, 0.014).mul(UMGEBUNG).mul(a)), a);
       })();
-      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); mesh.rotation.x = -Math.PI / 2; mesh.visible = false; mesh.renderOrder = 5; szene.add(mesh);
-      return { mesh, U, frei: true };
+      const mesh = new T.Mesh(KASTEN, m); mesh.visible = false; mesh.renderOrder = 5; mesh.frustumCulled = false; szene.add(mesh);
+      return { mesh, U, frei: true, t: 0 };
     });
   }
   // p: Mitte am Boden, radius in m, dauer: wie lange die Spur bleibt, glut/glutDauer: Nachglühen
   setzen(o) {
     const f = this.liste.find(x => x.frei) || this.liste.reduce((a, b) => (a.t > b.t ? a : b));
     f.frei = false; f.t = 0; f.o = { radius: 1.5, dauer: 8, glut: 1, glutDauer: 1.6, ...o };
-    f.U.map.value = this.texturen[Math.floor(Math.random() * this.texturen.length)];
-    f.mesh.position.set(o.p.x, (o.p.y ?? 0) + 0.015, o.p.z); f.mesh.rotation.z = Math.random() * Math.PI * 2;
-    f.mesh.scale.setScalar(f.o.radius * 2); f.mesh.visible = true;
+    const n = Math.floor(Math.random() * 6), R = f.o.radius * 1.12;
+    f.U.nr.value.set(n % 3, Math.floor(n / 3)); f.U.dreh.value = Math.random() * 6.28; f.U.radius.value = R;
+    f.mesh.position.set(o.p.x, o.p.y ?? 0, o.p.z); f.U.mitte.value.copy(f.mesh.position); f.mesh.scale.set(R, 1 + R * 0.12, R); f.mesh.visible = true;
+    f.U.t.value = 0; f.U.glut.value = 0; f.U.deck.value = 0;
     return f;
   }
   schritt(dt) {
     for (const f of this.liste) {
       if (f.frei) continue;
       f.t += dt; const o = f.o;
-      const ein = Math.min(1, f.t / 0.05);
-      f.U.glut.value = o.glut * ein * Math.exp(-f.t / Math.max(0.05, o.glutDauer) * 2.2) * (0.85 + 0.15 * Math.sin(f.t * 60));
-      f.U.deck.value = ein * (1 - Math.max(0, (f.t - o.dauer + 1.5) / 1.5));
+      f.U.t.value = f.t;
+      f.U.glut.value = o.glut * Math.exp(-f.t / Math.max(0.05, o.glutDauer) * 2.2) * (0.88 + 0.12 * Math.sin(f.t * 47));
+      f.U.deck.value = Math.min(1, f.t / 0.05) * (1 - Math.max(0, (f.t - o.dauer + 1.5) / 1.5));
       if (f.t > o.dauer) { f.frei = true; f.mesh.visible = false; }
     }
   }

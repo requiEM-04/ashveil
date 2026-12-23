@@ -63,7 +63,7 @@ export class Druckwelle {
   _hole(art) {
     let m = this.frei[art].pop();
     if (!m) {
-      m = new T.Mesh(this.geo, new T.MeshBasicMaterial({ map: this.tex[art], color: this.farbe, transparent: true, depthWrite: false, side: T.DoubleSide, opacity: 0 }));
+      m = new T.Mesh(this.geo, new T.MeshBasicMaterial({ map: this.tex[art], color: this.farbe, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, opacity: 0 }));
       m.userData.art = art; m.frustumCulled = false; m.renderOrder = 2;
       this.szene.add(m);
     }

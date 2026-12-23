@@ -117,7 +117,7 @@ const MAGIER = new Set(['jagen', 'wirken', 'rufen', 'erholen']);
 function schildMaterial() {
   const { uniform, normalView, positionViewDirection, dot, abs, float } = T.TSL;
   const u = { staerke: uniform(0.6), farbe: uniform(new T.Color('#c0202c')) };
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
   const rand = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(2.2);
   m.colorNode = u.farbe;
   m.opacityNode = rand.mul(u.staerke).add(u.staerke.mul(0.05));
@@ -1236,7 +1236,7 @@ export class Gegner {
       g.schildAnteil = g.schild > 0 ? g.schild / M.schild.leben : 0;
       // Bannkreis: Rand und Fläche, die von innen zuwächst; kurz vor dem Aufbrechen pulsiert er
       if (!g.bannM) {
-        const mat = (o) => new T.MeshBasicMaterial({ color: '#c0202c', transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+        const mat = (o) => new T.MeshBasicMaterial({ color: '#c0202c', transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
         g.bannM = new T.Group();
         const rand = new T.Mesh(new T.RingGeometry(M.bann.radius - 0.09, M.bann.radius, 64), mat(0.9));
         const fl = new T.Mesh(new T.CircleGeometry(1, 48), mat(0.22));

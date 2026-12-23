@@ -64,7 +64,7 @@ function flammenMaterial() {
     const G = F.sub(n.mul(hg.mul(0.18).add(0.04)));
     return G.mul(float(1).sub(smoothstep(0.84, 0.95, y))).mul(float(1).sub(smoothstep(0.24, 0.29, abs(p.x)))).mul(smoothstep(0.0, 0.03, y)).mul(kraft.mul(0.2).add(0.8));
   };
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false });
   m.colorNode = Fn(() => {
     const q = uv(), p = vec2(q.x.sub(0.5).mul(0.6), q.y);
     const s = stufen(feld(p), feld(p.sub(vec2(0.009, -0.012))), art);
@@ -88,7 +88,7 @@ function scheibenMaterial() {
     const G = float(0.92).sub(r).add(rand).mul(mix(float(0.95), float(1.25), hitze)).add(licht);
     return G.mul(float(1).sub(smoothstep(0.86, 0.98, r)));
   };
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false });
   m.colorNode = Fn(() => {
     const q = uv();
     const s = stufen(feld(q), feld(q.sub(vec2(0.018, -0.024))), art);
@@ -112,7 +112,7 @@ function ringMaterial() {
     const G = float(1).sub(abs(d).div(breit.add(1e-3))).mul(0.95).add(zunge.mul(0.08));
     return G.mul(float(1).sub(smoothstep(0.93, 0.99, r)));
   };
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.colorNode = Fn(() => {
     const q = uv();
     const s = stufen(feld(q), feld(q.sub(vec2(0.006, -0.008))), art);
@@ -125,7 +125,7 @@ function ringMaterial() {
 // ---------- Blitz-Band (Irrlicht-Kette): quer gestuft, Kern weiß ----------
 function bandMaterial() {
   const deck = attribute('deck', 'float');
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false });
   m.colorNode = Fn(() => {
     const q = uv();
     const n = mx_noise_float(vec3(q.x.mul(14.0), ZEIT.mul(3.0), 0.5)).mul(0.12);
@@ -139,7 +139,7 @@ function bandMaterial() {
 
 // ---------- Schlund: schwarze Kugel mit Karmesin-Korona, grüner Riss wie ein Auge ----------
 function schlundMaterial(U) {
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false });
   const feld = q => {
     const p = q.mul(2).sub(1), r = length(p), w = atan(p.y, p.x);
     const t = ZEIT;
@@ -167,7 +167,7 @@ function schlundMaterial(U) {
   return m;
 }
 function reifMaterial(U, farbe, luecken) {
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false });
   const c = lin(farbe);
   m.colorNode = Fn(() => {
     const q = uv();

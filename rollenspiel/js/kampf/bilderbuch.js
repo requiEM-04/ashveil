@@ -1,0 +1,90 @@
+// Bilderbuch: Feuer, Rauch und Staub aus einer eigenen 3D-Strömungs-Simulation (Werkzeug: ueberarbeitung-56/effekte/werkzeug/sim),
+// vorab gerechnet und als Bildfolge abgespielt. Ersetzt den Strahlmarsch durch gerechnete Verwirbelung: echte Ballen, Glut in
+// Rissen, Ruß, der davor zieht. Kostet je Bildpunkt nur zwei Bildabfragen statt 10 bis 48 Rauschschritten.
+// Datei: Graustufen-WebP mit vier Vierteln (Deckung, Glut, Licht von oben, Streulicht der Glut), beim Laden zu einer
+// RGBA-Textur gepackt. Alles vormultipliziert, damit Kanten sauber filtern. Farben kommen je Element aus den Paletten.
+import * as T from 'drei';
+
+const { Fn, If, float, vec2, vec3, vec4, uv, texture, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, floor, dot, cross, normalize, sin, abs, pow, select,
+  cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix, modelWorldMatrix } = T.TSL;
+
+const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
+// sp × ze Bilder zu b × h Bildpunkten; schleife: läuft endlos (Anfang und Ende gehen ineinander über)
+export const BLAETTER = {
+  explosion: { datei: 'explosion.webp', sp: 8, ze: 8, b: 192, h: 192 },
+  luft: { datei: 'luft.webp', sp: 8, ze: 6, b: 192, h: 192 },
+  flamme: { datei: 'flamme.webp', sp: 8, ze: 4, b: 128, h: 256, schleife: true },
+  komet: { datei: 'komet.webp', sp: 4, ze: 8, b: 256, h: 128, schleife: true },
+  strahl: { datei: 'strahl.webp', sp: 4, ze: 8, b: 256, h: 128, schleife: true },
+  // Rauch, Staub, Gas: zwei quellende Schwaden zu je 32 Bildern, jede läuft endlos
+  schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, schleife: true },
+  // Lichtenberg-Figuren (sechs Varianten): Ruß, Kern, Weg vom Ursprung, Hof
+  blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512 },
+  // Bodentexturen, kachelbar: verkohlte Kruste (Riss-Hitze, Relief-Licht, Asche, großes Rauschen)
+  kruste: { datei: 'kruste.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+};
+const GELADEN = {}, WARTEN = [];
+
+function packen(bild, t, B, H) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(2 * B, 2 * H) : Object.assign(document.createElement('canvas'), { width: 2 * B, height: 2 * H });
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bild, 0, 0);
+  const q = new Uint32Array(g.getImageData(0, 0, 2 * B, 2 * H).data.buffer), z = new Uint32Array(t.image.data.buffer), W = 2 * B, U = H * W;
+  for (let y = 0; y < H; y++) for (let x = 0, a = y * W, o = y * B; x < B; x++, a++, o++)
+    z[o] = (q[a] & 255) | (q[a + B] & 255) << 8 | (q[a + U] & 255) << 16 | (q[a + U + B] & 255) << 24;
+  t.needsUpdate = true;
+}
+// Textur sofort (leer), Inhalt kommt nach; so hängt kein Shader-Bau am Netz
+export function blatt(name) {
+  if (GELADEN[name]) return GELADEN[name];
+  const D = BLAETTER[name], B = D.sp * D.b, H = D.ze * D.h;
+  const t = new T.DataTexture(new Uint8Array(B * H * 4), B, H, T.RGBAFormat, T.UnsignedByteType);
+  t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = D.kachel ? 4 : 1; t.needsUpdate = true;
+  if (D.kachel) t.wrapS = t.wrapT = T.RepeatWrapping;
+  WARTEN.push(fetch(ORDNER + D.datei).then(r => { if (!r.ok) throw new Error(D.datei + ' ' + r.status); return r.blob(); })
+    .then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(b => { packen(b, t, B, H); b.close?.(); })
+    .catch(e => console.warn('Bilderbuch fehlt:', e.message)));
+  return (GELADEN[name] = { t, D });
+}
+export const blaetterFertig = () => Promise.all(WARTEN);
+
+// Zwei Nachbarbilder weich gemischt. p: Lage im Bild (0..1, y nach oben), bild: laufende Bildnummer (nicht ganzzahlig)
+// Ergebnis: Deckung, Glut (0..1,4), Licht, Streulicht (0..1,6), alles vormultipliziert
+// teil { ab, n }: nur n Bilder ab Nummer ab (Varianten hintereinander im selben Blatt)
+export function bildFolge(name, p, bild, teil = null) {
+  const { t, D } = blatt(name), n = teil?.n ?? D.sp * D.ze, ab = teil?.ab ?? float(0), rand = vec2(1.5 / D.b, 1.5 / D.h);
+  const q = clamp(p, rand, vec2(1, 1).sub(rand));
+  const lage = i => vec2(i.mod(D.sp).add(q.x).div(D.sp), floor(i.div(D.sp)).add(float(1).sub(q.y)).div(D.ze));
+  const i0 = D.schleife ? floor(bild).mod(n) : min(floor(bild), n - 1), i1 = D.schleife ? i0.add(1).mod(n) : min(i0.add(1), n - 1);
+  const s = mix(texture(t, lage(i0.add(ab))), texture(t, lage(i1.add(ab))), fract(bild));
+  return vec4(s.x, s.y.mul(s.y).mul(1.4), s.z, s.w.mul(s.w).mul(1.6));
+}
+
+// Glut → Farbe: dunkle Glut, Körper, heiß, Kern; oberhalb leuchtet es über 1 hinaus (Bloom). pal: fünf Farb-Uniforms (feuer.js paletteU)
+export function glutHell(g, pal, kraft) {
+  let c = mix(vec3(pal[1]).mul(0.6), vec3(pal[2]), smoothstep(0.05, 0.4, g));
+  c = mix(c, vec3(pal[3]), smoothstep(0.32, 0.72, g));
+  c = mix(c, vec3(pal[4]), smoothstep(0.66, 1.1, g));
+  return c.mul(pow(g, 1.35)).mul(kraft).mul(mix(1.4, 2.9, smoothstep(0.3, 1.1, g)));
+}
+
+export const vormult = m => {
+  m.transparent = true; m.forceSinglePass = true; m.depthWrite = false; m.fog = false;
+  m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
+  m.blendEquationAlpha = T.AddEquation; m.blendSrcAlpha = T.OneFactor; m.blendDstAlpha = T.OneMinusSrcAlphaFactor;
+  return m;
+};
+
+// Punkt der Szene hinter diesem Bildpunkt (Welt), aus der Szenentiefe: für Flecken und Licht, die sich ans Gelände legen.
+// flaeche: Welt-Lage des gezeichneten Körpers an diesem Bildpunkt (varying)
+export const szenePunkt = (flaeche, tiefe) => cameraPosition.add(flaeche.sub(cameraPosition).mul(tiefe.div(sichtTiefe(flaeche))));
+// Normale der Szene aus den Nachbarpunkten (zeigt zur Kamera)
+export const szeneNormale = p => { const n = normalize(cross(T.TSL.dFdx(p), T.TSL.dFdy(p))); return n.mul(T.TSL.sign(dot(n, cameraPosition.sub(p)))); };
+
+// Tafel, die zur Kamera steht: mitte (Welt), hoch (Welt-Achse), p (−0,5..0,5), masse (Breite, Höhe), vor (m zur Kamera hin)
+export function tafel(mitte, hoch, p, masse, vor = float(0)) {
+  const zu = normalize(cameraPosition.sub(mitte)), re = normalize(cross(hoch, zu));
+  return mitte.add(re.mul(p.x.mul(masse.x))).add(hoch.mul(p.y.mul(masse.y))).add(zu.mul(vor));
+}
+export const kameraHoch = () => cameraWorldMatrix.element(1).xyz;
+export const clip = w => cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(w, 1)));
+export const sichtTiefe = w => cameraViewMatrix.mul(vec4(w, 1)).z.negate();

@@ -5,23 +5,24 @@ export const ELEMENTE = {
   schwarzfeuer: {
     name: 'Schwarzes Feuer',
     // Volumen-Feuer: Temperatur kühl → heiß (Glut, Körper, heiß, Kern)
-    palette: ['#000000', '#1c0304', '#8c0f0c', '#f04a1e'],
-    paletteKoerper: ['#000000', '#240405', '#a81410', '#ff5a26'], // Flammen an Körpern, Wand, Ring
-    paletteMarke: ['#2a0306', '#c4161e', '#ff7a2a', '#ffe7c0'],   // kleine Kerben/Marken an Gegnern
+    palette: ['#000000', '#1c0304', '#8c0f0c', '#f04a1e', '#ffc060'],
+    paletteKoerper: ['#000000', '#240405', '#a81410', '#ff5a1e', '#ffc868'], // Flammen an Körpern, Wand, Ring
+    paletteMarke: ['#1a0204', '#5c0a08', '#d8300e', '#ff7a2c', '#ffc868'],   // kleine Kerben/Marken an Gegnern
     rauch: '#050304', rauchTief: '#030203',                        // Rauch im Volumen-Feuer (normal / große Explosion)
     rauchT: [0.01, 0.008, 0.009],                                  // Rauch-Teilchen (Ballen)
     rauchGlut: [0.38, 0.03, 0.025],                                // Glimmen im Rauch
-    funken: [5.5, 0.55, 0.42], glut: [3.6, 0.2, 0.16], funkenB: 0.026, ausbruchFunken: [6, 1.2, 0.6],
+    funken: [5.2, 1.25, 0.22], glut: [3.6, 0.45, 0.1], funkenB: 0.022, ausbruchFunken: [6, 1.7, 0.35],
     leuchtspur: [6, 0.8, 0.5],                                     // Geschoss-Spur (Muskete, Pistole)
     linie: [4.0, 0.25, 0.2],                                       // Ziellinien im Einfrieren
-    licht: '#d2361e', lichtHell: '#e04a2a', lichtFunke: '#ff6a2a', lichtBlitz: '#e0402a', lichtBlitzMitte: '#ff6a3a', lichtGrund: '#ff8a3a',
+    licht: '#e05a24', lichtHell: '#e04a2a', lichtFunke: '#ff6a2a', lichtBlitz: '#e0402a', lichtBlitzMitte: '#ff6a3a', lichtGrund: '#ff8a3a',
+    trefferFarbe: '#ff5210',
     kante: '#c21a2a', kanteHell: '#ff4030',                         // Kante an Gegnern/Held, harter Treffer
     puppeGlut: '#ff7a2a',
     fleck: '#a3121f', fleckRing: '#c21a2a',                         // Glut im Brandfleck / Ring
     fleckHeiss: [1.0, 0.3, 0.06], fleckWeiss: [1.0, 0.66, 0.34],    // heißeste Stufen der Brandfleck-Glut
     fleckRuss: [0.011, 0.009, 0.008], fleckRand: [0.085, 0.055, 0.032], fleckAsche: [0.3, 0.29, 0.27], // Untergrund: Ruß, versengter Rand, Asche
     schweif: '#b3182a', bildrand: '#3a0208',                        // Waffen-Schweif, Bildrand-Puls
-    blitzKern: [4, 0.55, 0.32], blitzHuelle: '#5a060c', blitzMitte: '#ffffff',
+    blitzKern: [5, 1.5, 0.3], blitzHuelle: '#2a0604', blitzMitte: '#ff5a14',
     koerperGlut: [1.0, 0.22, 0.05], verkohlen: 0.82,                // Glutsprenkel und Verkohlen an getroffenen Körpern
     einfrieren: {
       akzent: '#c21a2a', weite: [0.87, 0.963],                      // diese Farbe bleibt im Einfrieren farbig, Rest wird grau
@@ -94,7 +95,7 @@ export const ELEMENTE = {
     rauch: '#141c05', rauchTief: '#0c1203',
     rauchT: [0.03, 0.045, 0.007],
     rauchGlut: [0.22, 0.34, 0.02],
-    gas: { farbe: [0.07, 0.1, 0.012], tag: [0.22, 0.3, 0.06], deck: 0.5, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
+    gas: { farbe: [0.1, 0.12, 0.018], tag: [0.13, 0.145, 0.032], deck: 0.62, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
     funken: [1.6, 2.6, 0.25], glut: [0.7, 1.3, 0.08], funkenB: 0.018, ausbruchFunken: [1.8, 2.8, 0.3],   // Tropfen und Fäden
     leuchtspur: [1.8, 2.8, 0.4],
     linie: [1.4, 2.4, 0.2],
@@ -309,8 +310,8 @@ const linear = h => { const n = parseInt(h.slice(1), 16), k = c => { c /= 255; r
 export function elementAktiv(id) {
   if (!ELEMENTE[id]) id = 'schwarzfeuer';
   AKTIV.id = id; AKTIV.E = ELEMENTE[id];
-  const c = linear(AKTIV.E.kante), m = Math.max(...c, 1e-3);
-  AKTIV.trefferRGB = c.map(x => 0.7 * Math.max(x / m, 0.13));
+  const c = linear(AKTIV.E.trefferFarbe ?? AKTIV.E.kante), m = Math.max(...c, 1e-3);
+  AKTIV.trefferRGB = c.map(x => 0.55 * Math.max(x / m, 0.05));
   return AKTIV.E;
 }
 elementAktiv('schwarzfeuer');

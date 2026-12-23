@@ -28,7 +28,7 @@ const DAUER = 3.6;     // s Nacheffekt
 const VOLL = 0.35;     // s steht der Strahl voll da
 
 const vormult = (m) => {
-  m.transparent = true; m.depthWrite = false; m.toneMapped = false; m.side = T.DoubleSide;
+  m.transparent = true; m.forceSinglePass = true; m.depthWrite = false; m.toneMapped = false; m.side = T.DoubleSide;
   m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
   m.blendSrcAlpha = T.OneFactor; m.blendDstAlpha = T.OneMinusSrcAlphaFactor;
   return m;

@@ -29,7 +29,7 @@ const R_HAND = { feuer: 0.13, gift: 0.11 }, R_FLUG = [0.07, 0.16];
 
 // Vormultipliziert mischen (wie die Bänder in teilchen.js): dunkle Teile decken, helle leuchten
 const vormult = (m) => {
-  m.transparent = true; m.depthWrite = false; m.toneMapped = false;
+  m.transparent = true; m.forceSinglePass = true; m.depthWrite = false; m.toneMapped = false;
   m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
   m.blendSrcAlpha = T.OneFactor; m.blendDstAlpha = T.OneMinusSrcAlphaFactor;
   return m;
@@ -128,7 +128,7 @@ export const KUGELBILD = {
     const h = { weg: false, u: 0 }, q = p.clone(), rMax = Math.min(R_HAND[art] ?? 0.12, radius * 0.3);
     // Feuer: das alte Volumen-Feuer brennt um die Kugel (dünn, damit die Risse durchscheinen); Pesthauch: der alte helle Kern als Hof
     const fl = art === 'feuer' ? this.nimm('kugel') : art === 'gift' ? this.nimm('marke') : null;
-    if (fl) { fl.U.tempo.value = 2.2; if (art === 'gift') fl.U.kraft.value = 1.0; fl.form({ radius: 0.01, schweif: 0 }); }
+    if (fl) { fl.U.tempo.value = art === 'gift' ? 1.1 : 2.2; if (art === 'gift') fl.U.kraft.value = 0.55; fl.form({ radius: 0.01, schweif: 0 }); }
     // Licht klein: der Held soll nicht angemalt werden
     const L = this.licht(E.licht, 3.5);
     const sp = null;   // Rückmeldung 10.12.: beim Wasser keine Fäden mehr unter der Kugel
@@ -224,9 +224,14 @@ export const KUGELBILD = {
       const weg = q.distanceTo(alt), m = Math.min(12, Math.max(1, Math.round(weg / 0.22)));
       if (art === 'feuer') {
         for (let i = this.anzahl(e, 'f', 70, dt); i > 0; i--) this.funken.setzen({ p: q.clone().addScaledVector(zur, R * 0.9).add(v3(zw(-R, R), zw(-R, R), zw(-R, R)).multiplyScalar(0.5)), v: zur.clone().multiplyScalar(zw(0.5, 2)).add(v3(zw(-0.6, 0.6), zw(0, 0.8), zw(-0.6, 0.6))), leben: zw(0.3, 0.6), farbe: E.funken, breite: 0.014, schwer: 0.3, luft: 2.5 });
-        // lange Rußspur wie beim alten Glutbrocken: dicht, bleibt stehen und quillt auf
-        const mr = Math.min(24, Math.max(2, Math.round(weg / 0.12)));
-        for (let i = 0; i < mr; i++) this.ballen.setzen({ p: alt.clone().lerp(q, (i + zuf()) / mr).addScaledVector(zur, R).add(v3(zw(-0.06, 0.06), zw(-0.06, 0.06), zw(-0.06, 0.06))), v: v3(zw(-0.15, 0.15), zw(0.05, 0.3), zw(-0.15, 0.15)), leben: zw(1.6, 2.6), groesse: [R * 0.8, R * zw(2.8, 4)], deck: 0.8, farbe: E.rauchT, glut: 0.3, glutAb: 5, auftrieb: 0.15, luft: 2.2 });
+        // Flammenschweif aus brennenden Ballen, die zurückbleiben und verrauchen; dazwischen wenig dünner Ruß. Von hinten gesehen liegt
+        // die ganze Spur in einer Linie: dichter Ruß würde dort ein schwarzes Loch vor den Einschlag stanzen
+        const mr = Math.min(7, Math.max(1, Math.round(weg / 0.3)));
+        for (let i = 0; i < mr; i++) {
+          const o = alt.clone().lerp(q, (i + zuf()) / mr).addScaledVector(zur, R).add(v3(zw(-0.07, 0.07), zw(-0.07, 0.07), zw(-0.07, 0.07)));
+          this.feuerballen.setzen({ p: o, v: zur.clone().multiplyScalar(-4).add(v3(zw(-0.4, 0.4), zw(0, 0.7), zw(-0.4, 0.4))), leben: zw(0.32, 0.55), groesse: [R * 1.3, R * zw(2.6, 3.8)], kraft: 1, von: 0.16, auftrieb: 1.2, luft: 3 });
+          if (zuf() < 0.4) this.ballen.setzen({ p: o, v: v3(zw(-0.4, 0.4), zw(0.1, 0.5), zw(-0.4, 0.4)), leben: zw(0.9, 1.5), groesse: [R * 0.9, R * zw(2.4, 3.4)], deck: 0.3, farbe: E.rauchT, glut: 0.3, glutAb: 5, auftrieb: 0.25, luft: 2.2, warte: 0.15 });
+        }
       } else if (art === 'gift') {
         for (let i = this.anzahl(e, 'tr', 30, dt); i > 0; i--) this._tropfen(q.clone().addScaledVector(zur, R * 0.8), v3(zw(-0.3, 0.3), zw(-0.4, 0.2), zw(-0.3, 0.3)), { hell: 1, breite: 0.012, leben: zw(0.35, 0.6) });
         for (let i = 0; i < m; i++) if (zuf() < 0.8) this._gas(alt.clone().lerp(q, (i + zuf()) / m).addScaledVector(zur, R), { v: v3(zw(-0.1, 0.1), zw(0, 0.1), zw(-0.1, 0.1)), leben: zw(0.8, 1.3), groesse: [R * 0.8, R * 3.5], deck: 0.45, glut: 0.5, auftrieb: 0.02, ein: 0.05 });

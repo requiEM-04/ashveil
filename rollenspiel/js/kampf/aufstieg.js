@@ -11,7 +11,7 @@ let MAT = null;
 function material() {
   if (MAT) return MAT;
   const u = { t: uniform(0), staerke: uniform(0) };
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false, toneMapped: false });
+  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false });
   const v = uv().y, w = uv().x, tau = float(6.2832);
   // senkrechte Lichtfäden, leicht gewellt, die nach oben ziehen
   const faeden = sin(w.mul(tau.mul(11)).add(sin(w.mul(tau.mul(3)).add(u.t.mul(1.7))).mul(1.4))).mul(0.5).add(0.5);

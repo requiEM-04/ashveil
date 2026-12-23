@@ -160,7 +160,7 @@ export class Gefaess {
 
   // ---------- Warnzeichen: Kreis (Stoß), Bahn (Peitsche), Ring (Bodenschlag) ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
     const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; o.visible = false; this.A.szene.add(o); return o; };
     const kreis = () => {
       const g = new T.Group();

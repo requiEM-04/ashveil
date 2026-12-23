@@ -209,7 +209,7 @@ export class Glockenleib {
 
   // ---------- Warnzeichen (jeder zeichnet sie selbst aus dem Zustand): Kreis des Hiebs, Ring des Schlags, Linie der Kanone, Bahn des Ansturms ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
     const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; return o; };
     const w = this.warn = {};
     w.kreis = new T.Group();

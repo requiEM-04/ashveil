@@ -169,7 +169,7 @@ export class Apsis {
 
   // ---------- Warnzeichen: Streifen unter dem fallenden Pfeiler, Kreis des Einsturzes, Kreise der Glutstöße ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
     const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; return o; };
     const kreis = (r, farbe) => {
       const g = new T.Group();

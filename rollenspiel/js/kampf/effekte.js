@@ -126,7 +126,7 @@ export class Effekte {
   // Fläche aus gemeinsamer Form mit eigenem (gepooltem) Material
   _flaeche(art, geo, mat) {
     const voll = art + (this.hell ? 'h' : 'a');
-    const m = this._hole(voll, () => new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, ...mat })));
+    const m = this._hole(voll, () => new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, forceSinglePass: true, ...mat })));
     m.material.opacity = 1;
     return m;
   }
@@ -238,8 +238,8 @@ export class Effekte {
   // Bodenformen: Kreis, Kegel, Rechteck (für Ankündigungen und Zauber-Vorschau). Bleiben, bis man sie entfernt.
   bodenKreis(farbe, radius, gefuellt = 0.18, breite = 0.08) {
     const g = new T.Group();
-    const rand = new T.Mesh(new T.RingGeometry(radius - breite, radius, Math.max(64, Math.round(radius * 6))), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, ...this.art }));
-    const flaeche = new T.Mesh(new T.CircleGeometry(radius, 64), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
+    const rand = new T.Mesh(new T.RingGeometry(radius - breite, radius, Math.max(64, Math.round(radius * 6))), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
+    const flaeche = new T.Mesh(new T.CircleGeometry(radius, 64), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
     rand.rotation.x = flaeche.rotation.x = -Math.PI / 2;
     g.add(flaeche, rand); g.userData.flaeche = flaeche; g.userData.rand = rand;
     this.szene.add(g);
@@ -247,8 +247,8 @@ export class Effekte {
   }
   bodenKegel(farbe, laenge, winkel, gefuellt = 0.18) {
     const g = new T.Group();
-    const flaeche = new T.Mesh(new T.CircleGeometry(laenge, 40, Math.PI / 2 - winkel / 2, winkel), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
-    const rand = new T.Mesh(new T.RingGeometry(laenge - 0.1, laenge, 40, 1, Math.PI / 2 - winkel / 2, winkel), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, ...this.art }));
+    const flaeche = new T.Mesh(new T.CircleGeometry(laenge, 40, Math.PI / 2 - winkel / 2, winkel), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
+    const rand = new T.Mesh(new T.RingGeometry(laenge - 0.1, laenge, 40, 1, Math.PI / 2 - winkel / 2, winkel), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
     flaeche.rotation.x = rand.rotation.x = -Math.PI / 2;
     g.add(flaeche, rand); g.userData.flaeche = flaeche; g.userData.rand = rand;
     this.szene.add(g);
@@ -257,7 +257,7 @@ export class Effekte {
   bodenRechteck(farbe, breite, laenge, gefuellt = 0.18) {
     const g = new T.Group();
     const geo = new T.PlaneGeometry(breite, laenge); geo.translate(0, laenge / 2, 0);
-    const flaeche = new T.Mesh(geo, new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
+    const flaeche = new T.Mesh(geo, new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
     const randGeo = new T.EdgesGeometry(geo);
     const rand = new T.LineSegments(randGeo, new T.LineBasicMaterial({ color: farbe, ...this.art }));
     flaeche.rotation.x = rand.rotation.x = -Math.PI / 2;
@@ -288,7 +288,7 @@ export class Effekte {
   // Splitter (nicht leuchtend): Stroh, Sägemehl, Steinstaub fliegen weg und fallen
   splitter(p, { n = 14, farbe = '#c9b27a', tempo = 4, richtung = null, dauer = 0.8, groesse = 0.07 } = {}) {
     for (let i = 0; i < n; i++) {
-      const m = this._hole('splitter', () => new T.Mesh(EBENE, new T.MeshBasicMaterial({ side: T.DoubleSide, transparent: true })));
+      const m = this._hole('splitter', () => new T.Mesh(EBENE, new T.MeshBasicMaterial({ side: T.DoubleSide, forceSinglePass: true, transparent: true })));
       m.material.color.set(farbe); m.material.opacity = 1;
       m.scale.set(groesse * (0.6 + Math.random()), groesse * 0.35, 1);
       m.position.copy(p);
@@ -317,7 +317,7 @@ export class Effekte {
     // Farbe je Ecke über Vertex-Farben mit Alpha (ohne eigenen Shader); die Grundfarbe kommt über material.color
     const col = new Float32Array(n * 2 * 4);
     geo.setAttribute('color', new T.BufferAttribute(col, 4));
-    const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, color: this.f(farbe), ...this.art });
+    const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, forceSinglePass: true, color: this.f(farbe), ...this.art });
     const effekte = this, merk = { mat, farbe };
     this.bleibend.push(merk);
     const m = new T.Mesh(geo, mat);
