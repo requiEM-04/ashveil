@@ -42,14 +42,24 @@ const GELADEN = {}, WARTEN = [];
 // Rohdaten (Felsformen): Inhalt kommt nach, wie bei den Blättern
 export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.arrayBuffer(); }).then(fertig).catch(e => console.warn('Bilderbuch fehlt:', e.message)));
 
-function packen(bild, t, B, H) {
-  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(2 * B, 2 * H) : Object.assign(document.createElement('canvas'), { width: 2 * B, height: 2 * H });
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bild, 0, 0);
-  const q = new Uint32Array(g.getImageData(0, 0, 2 * B, 2 * H).data.buffer), z = new Uint32Array(t.image.data.buffer), W = 2 * B, U = H * W;
-  for (let y = 0; y < H; y++) for (let x = 0, a = y * W, o = y * B; x < B; x++, a++, o++)
-    z[o] = (q[a] & 255) | (q[a + B] & 255) << 8 | (q[a + U] & 255) << 16 | (q[a + U + B] & 255) << 24;
-  t.needsUpdate = true;
+// Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
+let ARBEITER = null, nummer = 0, ruhe = 0;
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.118';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.118'))[art](o);
+function rufen(o) {
+  if (ARBEITER === null) {
+    try {
+      if (typeof OffscreenCanvas === 'undefined') throw 0;
+      ARBEITER = new Worker(new URL(HILFE, import.meta.url), { type: 'module' });
+      ARBEITER.onmessage = ({ data: { nr, d, fehler } }) => { const w = OFFEN.get(nr); OFFEN.delete(nr); if (fehler) w.nein(new Error(fehler)); else w.ja(d); clearTimeout(ruhe); if (!OFFEN.size) ruhe = setTimeout(() => { if (!OFFEN.size && ARBEITER) { ARBEITER.terminate(); ARBEITER = null; } }, 5000); };
+      ARBEITER.onerror = () => { ARBEITER = false; for (const w of OFFEN.values()) selbst(w.o).then(w.ja, w.nein); OFFEN.clear(); };
+    } catch (e) { ARBEITER = false; }
+  }
+  if (!ARBEITER) return selbst(o);
+  return new Promise((ja, nein) => { OFFEN.set(++nummer, { o, ja, nein }); ARBEITER.postMessage({ nr: nummer, ...o }); });
 }
+export const arbeit = (o, fertig) => WARTEN.push(rufen(o).then(fertig).catch(e => console.warn('Bilderbuch fehlt:', e.message)));
+
 // Textur sofort (leer), Inhalt kommt nach; so hängt kein Shader-Bau am Netz
 export function blatt(name) {
   if (GELADEN[name]) return GELADEN[name];
@@ -57,9 +67,7 @@ export function blatt(name) {
   const t = new T.DataTexture(new Uint8Array(B * H * 4), B, H, T.RGBAFormat, T.UnsignedByteType);
   t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = D.kachel ? 4 : 1; t.needsUpdate = true;
   if (D.kachel) t.wrapS = t.wrapT = T.RepeatWrapping;
-  WARTEN.push(fetch(ORDNER + D.datei).then(r => { if (!r.ok) throw new Error(D.datei + ' ' + r.status); return r.blob(); })
-    .then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(b => { packen(b, t, B, H); b.close?.(); })
-    .catch(e => console.warn('Bilderbuch fehlt:', e.message)));
+  arbeit({ art: 'packen', url: new URL(D.datei, ORDNER).href, B, H }, d => { t.image.data.set(d); t.needsUpdate = true; });
   return (GELADEN[name] = { t, D });
 }
 export const blaetterFertig = () => Promise.all(WARTEN);

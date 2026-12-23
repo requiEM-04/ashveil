@@ -3,7 +3,7 @@
 // liest sich das Feuer auch vor hellem Himmel. Weich an Boden und Figuren über die Szenentiefe. Vormultipliziert, HDR (Bloom).
 // Dazu Paletten, Umgebungslicht und das kachelbare 3D-Rauschen für die anderen Bausteine. TSL-Knoten: WebGPU, Rückfall WebGL 2.
 import * as T from 'drei';
-import { bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.118';
+import { arbeit, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.118';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, sin, cos, normalize, cross, dot, abs, pow,
   cameraPosition, modelWorldMatrix, viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar } = T.TSL;
@@ -12,42 +12,8 @@ const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, sm
 let RAUSCH = null;
 export function rauschTextur(n = 64) {
   if (RAUSCH) return RAUSCH;
-  let s = 1234567;
-  const zufall = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-  const perm = new Uint16Array(512); { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) perm[i] = p[i & 255]; }
-  const G = [[1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]];
-  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
-  const perlin = (x, y, z, P) => {
-    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z;
-    const u = fade(fx), v = fade(fy), w = fade(fz);
-    const g = (i, j, k, dx, dy, dz) => { const h = perm[perm[perm[((X + i) % P + P) % P] + ((Y + j) % P + P) % P] + ((Z + k) % P + P) % P] % 12; const q = G[h]; return q[0] * dx + q[1] * dy + q[2] * dz; };
-    const l = (a, b, t) => a + (b - a) * t;
-    return l(l(l(g(0, 0, 0, fx, fy, fz), g(1, 0, 0, fx - 1, fy, fz), u), l(g(0, 1, 0, fx, fy - 1, fz), g(1, 1, 0, fx - 1, fy - 1, fz), u), v),
-      l(l(g(0, 0, 1, fx, fy, fz - 1), g(1, 0, 1, fx - 1, fy, fz - 1), u), l(g(0, 1, 1, fx, fy - 1, fz - 1), g(1, 1, 1, fx - 1, fy - 1, fz - 1), u), v), w);
-  };
-  const punkte = {};
-  const zellen = C => punkte[C] ??= Float32Array.from({ length: C * C * C * 3 }, zufall);
-  const worley = (x, y, z, C) => {
-    const pk = zellen(C), X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); let best = 9;
-    for (let k = -1; k <= 1; k++) { const zk = ((Z + k) % C + C) % C;
-      for (let j = -1; j <= 1; j++) { const yj = ((Y + j) % C + C) % C;
-        for (let i = -1; i <= 1; i++) {
-          const o = ((((X + i) % C + C) % C) + yj * C + zk * C * C) * 3;
-          const dx = X + i + pk[o] - x, dy = Y + j + pk[o + 1] - y, dz = Z + k + pk[o + 2] - z, d = dx * dx + dy * dy + dz * dz;
-          if (d < best) best = d;
-        } } }
-    return 1 - Math.min(1, Math.sqrt(best) * 1.15);
-  };
-  const d = new Uint8Array(n * n * n * 4);
-  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const u = x / n, v = y / n, w = z / n, o = (x + y * n + z * n * n) * 4;
-    let r = 0; for (const [P, a] of [[4, 0.55], [8, 0.3], [16, 0.15]]) r += a * perlin(u * P, v * P, w * P, P);
-    let g = 0; for (const [C, a] of [[4, 0.62], [8, 0.27], [16, 0.11]]) g += a * worley(u * C, v * C, w * C, C);
-    let b = 0; for (const [P, a] of [[8, 0.55], [16, 0.3], [32, 0.15]]) b += a * perlin(u * P, v * P, w * P, P);
-    const a4 = worley(u * 12, v * 12, w * 12, 12);
-    d[o] = Math.max(0, Math.min(255, (r * 0.9 + 0.5) * 255)); d[o + 1] = g * 255; d[o + 2] = Math.max(0, Math.min(255, (b * 0.9 + 0.5) * 255)); d[o + 3] = a4 * 255;
-  }
-  const t = new T.Data3DTexture(d, n, n, n);
+  const t = new T.Data3DTexture(new Uint8Array(n * n * n * 4), n, n, n);   // Inhalt kommt aus dem Nebenprozess nach (bilder_arbeiter.js)
+  arbeit({ art: 'rausch', n }, d => { t.image.data.set(d); t.needsUpdate = true; });
   t.format = T.RGBAFormat; t.type = T.UnsignedByteType;
   t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   return (RAUSCH = t);

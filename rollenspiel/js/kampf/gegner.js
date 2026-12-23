@@ -230,24 +230,24 @@ export class Gegner {
   async laden(loader) {
     try { await MeshoptSimplifier.ready; } catch (e) { /* Umriss je Teil */ }
     let schwert = null;
-    try { schwert = (await loader.loadAsync(MODELLE + 'schwert.glb')).scene; } catch (e) { console.warn('Gegner-Schwert fehlt', e); }
     // eigene Körper je Art (gleiches Skelett wie der Held, Clips geteilt); fehlt die Datei, nimmt die Art den Helden als Vorbild
     this.vorlagen = {};
     const arten = new Set(this.gruppen.flatMap(G => [G.art, ...G.plaetze.map(pl => pl.art || G.art)]));
-    if ([...arten].some(a => ARTEN[a]?.waffe === 'pistole')) {
-      try { this.pistole = (await loader.loadAsync(MODELLE + 'pistole_v3.glb')).scene; } catch (e) { console.warn('Gegner-Pistole fehlt', e); }
-    }
-    for (const art of arten) {
-      const figur = ARTEN[art]?.figur;
-      if (figur) {   // fertige Figur 5.6 (modelle/figuren56/): Netze auf einen Klon des Helden, Skelett und Clips bleiben
-        const v = this.vorlage.klon();
-        if (await figurAnziehen(loader, v, figur)) { v.figur56 = figur; this.vorlagen[art] = v; continue; }
-      }
-      const datei = ARTEN[art]?.modell; if (!datei) continue;
-      try { const gl = await loader.loadAsync(GEGNER_MODELLE + datei); this.vorlagen[art] = new Held().aufbauen(gl.scene, this.vorlage.clips, this.vorlage.skala); }
-      catch (e) { console.warn('Gegner-Körper fehlt:', datei, e); }
-    }
-    for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann', 'krieger', 'krieger', 'krieger']) this.liste.push(this.bauen(art, schwert));
+    const waffe = (datei, was) => loader.loadAsync(MODELLE + datei).then(g => g.scene, e => { console.warn(was + ' fehlt', e); return null; });
+    await Promise.all([waffe('schwert.glb', 'Gegner-Schwert').then(o => { schwert = o; }),
+      [...arten].some(a => ARTEN[a]?.waffe === 'pistole') && waffe('pistole_v3.glb', 'Gegner-Pistole').then(o => { if (o) this.pistole = o; }),
+      ...[...arten].map(async art => {
+        const figur = ARTEN[art]?.figur;
+        if (figur) {   // fertige Figur 5.6 (modelle/figuren56/): Netze auf einen Klon des Helden, Skelett und Clips bleiben
+          const v = this.vorlage.klon();
+          if (await figurAnziehen(loader, v, figur)) { v.figur56 = figur; this.vorlagen[art] = v; return; }
+        }
+        const datei = ARTEN[art]?.modell; if (!datei) return;
+        try { const gl = await loader.loadAsync(GEGNER_MODELLE + datei); this.vorlagen[art] = new Held().aufbauen(gl.scene, this.vorlage.clips, this.vorlage.skala); }
+        catch (e) { console.warn('Gegner-Körper fehlt:', datei, e); }
+      })]);
+    // Wellen gibt es nur auf Karten mit Kampfplatz (Lichtung); auf den Inseln ist sein Radius 0, dort spart das acht Figuren
+    if (this.platz.radius > 0) for (const art of ['krieger', 'krieger', 'krieger', 'krieger', 'hauptmann', 'krieger', 'krieger', 'krieger']) this.liste.push(this.bauen(art, schwert));
     for (const G of this.gruppen) {
       for (const pl of G.plaetze) {
         const g = this.bauen(pl.art || G.art, schwert);

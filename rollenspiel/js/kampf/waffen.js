@@ -222,9 +222,10 @@ export class Waffen {
   brust() { return this._brust.copy(this.steuerung.fuss).setY(this.steuerung.fuss.y + 1.15); }
 
   async laden_(loader) {
-    for (const w of WAFFEN) {
+    const dateien = WAFFEN.map(w => loader.loadAsync(MODELLE + w.modell + '.glb').then(g => ({ g }), e => ({ e })));   // alle zugleich holen
+    for (const [i, w] of WAFFEN.entries()) {
       try {
-        const g = await loader.loadAsync(MODELLE + w.modell + '.glb');
+        const { g, e } = await dateien[i]; if (e) throw e;
         w.obj = g.scene;
         this.held.waffeAn(w.name, w.obj, w.rahmen);
       } catch (e) { console.warn('Waffe fehlt', w.modell, e); }
