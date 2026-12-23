@@ -1084,9 +1084,12 @@ export class Held {
     if (!jetzt || jetzt.lengthSq() < 1e-6) return;
     jetzt.normalize();
     // Rückstoß (z.fest, solange der Schuss läuft): die Korrektur von vor dem Schuss bleibt stehen. Sonst drehte die Brust die
-    // hochschlagende Mündung sofort wieder aufs Ziel, und vom Rückstoß blieb nur ein Zucken im Lauf
+    // hochschlagende Mündung sofort wieder aufs Ziel, und vom Rückstoß blieb nur ein Zucken im Lauf.
+    // Gemessen wird bis 25 ms nach dem Schuss: Beim schnellen Klick ist das Gewehr erst halb oben, der Rückstoß-Clip setzt es sofort
+    // in den Anschlag. Mit der Korrektur der halben Haltung zeigte der Lauf danach steil in den Himmel
     const ry = this.huelle.rotation.y;
-    if (z.fest && this.zielVor) jetzt.copy(this.zielVor.r).applyAxisAngle(OBEN_ACHSE, ry - this.zielVor.ry);
+    this.zielFest = z.fest ? (this.zielFest ?? 0) + dt : 0;
+    if (this.zielFest > 0.025 && this.zielVor) jetzt.copy(this.zielVor.r).applyAxisAngle(OBEN_ACHSE, ry - this.zielVor.ry);
     else this.zielVor = { r: jetzt.clone(), ry };
     const soll = z.richtung.clone().normalize();
     const q = new T.Quaternion().setFromUnitVectors(jetzt, soll);

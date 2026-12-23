@@ -1,6 +1,7 @@
 // Figuren 5.6: je Klasse eine eigene, fertige Figur (Haut, Kleidung, Haar) und ihre eigene Waffe, dazu Gegner und Leute aus demselben Bau.
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
+import { figurDurchsicht } from './durchsicht.js?v=n0.118';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
 // groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
@@ -52,7 +53,7 @@ function haarStufen(m) {
 export async function figurAnziehen(loader, held, datei, groesse = 1) {
   const g = await holen(loader, FIGUREN + datei + '.glb');
   if (!g) return false;
-  if (!g.haarFertig) { g.haarFertig = true; g.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) haarStufen(m); }); }
+  if (!g.haarFertig) { g.haarFertig = true; g.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { haarStufen(m); figurDurchsicht(m); } }); }
   held.kleiden(g);
   held.skala56 ??= held.skala;
   held.skala = held.skala56 * groesse;
@@ -86,7 +87,7 @@ export function waffeTauschen(held, name, szene) {
   const w = held.waffen[name];
   if (!w) return;
   const neu = szene.clone(true);
-  neu.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/^(schwert|saebel)56/.test(o.material.name)) o.material.color.setScalar(KLINGE); } });
+  neu.traverse(o => { if (o.isMesh) { figurDurchsicht(o.material); o.castShadow = true; o.receiveShadow = true; if (/^(schwert|saebel)56/.test(o.material.name)) o.material.color.setScalar(KLINGE); } });
   // Das Buch hängt geschlossen am Gürtel: dort liegt es in einer Hülle, die Lage und Größe trägt. Das offene Buch in der Hand bleibt.
   let ziel = w.obj;
   if (name === 'buch') { if (w.halter.parent?.name !== 'Hips' || !w.obj.children[0]) return; ziel = w.obj.children[0]; }

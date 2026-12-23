@@ -29,7 +29,7 @@ class Figur {
     this.matsSammeln();
     this.kapsel = new Kapsel(welt, V(nr * 3, UNTEN, 0), { radius: 0.3, hoehe: 1.8, gruppen: GRUPPE_GEGNER });
     this.kapsel.collider.setEnabled(false); this.colliderAn = false;
-    this.schweif = effekte.schweif('#ffffff', 14);
+    this.schweif = effekte.schweif('#ffffff');
     const leiste = this.leiste = document.createElement('div');
     leiste.className = 'gleiste mitspieler';
     leiste.innerHTML = '<span></span><b><i class="nach"></i><i class="wert"></i></b>';

@@ -16,7 +16,7 @@ function puffer(g, name, daten, n, mindest) {
   a.array.set(daten); a.needsUpdate = true;
 }
 
-const { Fn, float, vec2, vec3, vec4, uniform, uv, texture, varying, normalize, positionLocal, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int } = T.TSL;
+const { Fn, float, vec2, vec3, vec4, uniform, uv, texture, varying, normalize, positionLocal, texture3D, attribute, length, smoothstep, mix, clamp, pow, abs, max, min, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
 // ---------- Zufall mit Saat (gleiche Bilder bei jedem Lauf) ----------
 let SAAT = 1;
@@ -51,7 +51,7 @@ function wirbel(p, t, v, st) {
 // ---------- Funken: glühende Teilchen mit Spur, taumeln in der heißen Luft, prallen am Boden ab ----------
 export const FUNKEN_DECK = uniform(0);
 // Farbe der Glut, die Rauchballen von unten anleuchtet (Schwarzes Feuer: dunkles Karmesin)
-export const BALLEN_GLUT = uniform(new T.Color(0.38, 0.03, 0.025));
+export const BALLEN_GLUT = uniform(new T.Color(0.38, 0.03, 0.025)), BALLEN_HEISS = uniform(new T.Color(3.6, 0.45, 0.1));
 // Brandfleck je Element: heiße und weißglühende Stufe der Glut, Untergrund (Ruß innen, versengter Rand, Ascheflocken)
 const LINF = (r, g, b) => uniform(new T.Color().setRGB(r, g, b));
 export const FLECK_HEISS = LINF(1.0, 0.3, 0.06), FLECK_WEISS = LINF(1.0, 0.66, 0.34);
@@ -108,7 +108,7 @@ export class Funken {
     for (const s of this.liste) {
       const u = s.t / s.leben;
       const sp = s.v.length();
-      const lang = Math.max(s.breite * 2.5, sp * s.streck);
+      const lang = Math.max(s.breite * 2.5, sp * Math.min(s.streck, s.t));   // nie länger als der bisherige Weg, sonst ragt ein schneller Faden hinter den Schützen
       const x = this._a.copy(s.v).divideScalar(Math.max(sp, 1e-4));
       const zu = this._c.copy(kp).sub(s.p).normalize();
       const y = this._b.crossVectors(x, zu).normalize().multiplyScalar(Math.max(s.breite * s.dick * (1 - u * 0.45), s.p.distanceTo(kp) * 0.0011));
@@ -152,9 +152,11 @@ export class Ballen {
       // Gas: dünne Ränder leuchten durch, der dichte Kern bleibt dunkel
       const duenn = float(1).sub(smoothstep(0.1, 0.8, rest)), gas = ex.y;
       const farbe = f.mul(mix(vec3(1), mix(vec3(0.6, 0.66, 0.55), vec3(1.15, 1.1, 0.95), duenn), gas));
-      // Glut schimmert nur von unten und aus den Falten, die kein Licht von oben haben; im Gas auch in den dünnen Rändern
-      const falte = pow(float(1).sub(hell), 1.5).mul(smoothstep(0.75, 0.1, uv().y).add(0.15));
-      const glut = vec3(BALLEN_GLUT).mul(d.z).mul(mix(falte.mul(1.5), falte.mul(1.1).add(0.12), gas));
+      // Glut sitzt in den Falten zwischen den Ballen (eigener Kanal, werkzeug/sim/falten.py) und kühlt von Orange auf Karmesin ab,
+      // nie als rote Fläche. Im Gas schimmert sie dagegen weich von unten und in den dünnen Rändern
+      const h0 = d.z.mul(s.y).mul(6), hitze = h0.mul(smoothstep(0, 0.9, h0)).toVar(), riss = mix(vec3(BALLEN_GLUT).mul(1.5), vec3(BALLEN_HEISS).mul(0.9), smoothstep(0.15, 0.9, hitze)).mul(hitze.min(1.6));
+      const falte = pow(float(1).sub(hell), 1.5).mul(float(1.15).sub(smoothstep(0.1, 0.75, uv().y)));
+      const glut = mix(riss, vec3(BALLEN_GLUT).mul(d.z).mul(falte.mul(1.1).add(0.12)), gas);
       return vec4(farbe.mul(UMGEBUNG).mul(licht).add(glut).mul(a), a);
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 25;
@@ -201,7 +203,7 @@ export class Ballen {
       this._q.copy(kam.quaternion).multiply(this._r);
       this._m.compose(s.p, this._q, this._s.set(gr * 2, gr * 2, 1));
       this.mesh.setMatrixAt(i, this._m);
-      this.dat.setXYZW(i, deck, s.saat, s.glut * Math.exp(-s.t * s.glutAb), u);
+      this.dat.setXYZW(i, deck, s.saat, s.glut * Math.exp(-s.t * s.glutAb * (s.gas ? 1 : 1.8)), u);   // Ruß kühlt schnell aus: Glut nur im ersten Moment
       this.farbe.setXYZ(i, s.farbe[0], s.farbe[1], s.farbe[2]);
       this.boden.setX(i, Math.max(s.boden, -1e4)); this.ext.setXY(i, s.bild + s.t * s.tempo * (1.4 - 0.7 * u), s.gas);
       i++;
@@ -642,75 +644,70 @@ export function ringMaterial(farbe, luecken, anteil) {
   return { m, U };
 }
 
-// ---------- Schweif an der Klinge: Band aus den letzten Klingenlagen ----------
-// art 'glut' (kurz, heiße Spitze), 'sichel' (gezeichnete Sichel mit Farbstufen), 'rauch' (schwarzer Rauch mit Karmesin-Kante)
+// ---------- Schwung: der Nachlauf einer Klinge ----------
+// Band aus den letzten Klingenlagen (Fuß f, Spitze s). Sein Bild ist gerechnet (schwung.webp, werkzeug/sim/schwung.py): Rauch und
+// Glutfäden hinter einer Klinge in vier Stadien, erst gestreckte Lagen, dann rollen sie sich ein. Mit dem Alter läuft jede Stelle
+// durch die Stadien, wellt sich aus der Ebene und frisst sich an den dünnen Stellen auf. Über Fuß und Spitze hinaus läuft ein
+// Viertel der Breite weich aus, damit das Band nirgends eine gerade Kante hat.
+const QUER = [-0.25, 0.1, 0.45, 0.8, 1.02, 1.25], ZEILEN = QUER.length;
+let BANDINDEX = null;
+const bandIndex = n => {
+  if (BANDINDEX && BANDINDEX.count >= (n - 1) * (ZEILEN - 1) * 6) return BANDINDEX;
+  const I = new Uint32Array((n - 1) * (ZEILEN - 1) * 6); let k = 0;
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < ZEILEN - 1; j++) { const a = i * ZEILEN + j, b = a + ZEILEN; I[k++] = a; I[k++] = a + 1; I[k++] = b; I[k++] = a + 1; I[k++] = b + 1; I[k++] = b; }
+  return (BANDINDEX = new T.BufferAttribute(I, 1));
+};
+export function schwungMaterial(o = {}) {
+  const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
+  // farbe: kühle Glut, glutFarbe: heiße Glut, glut: Stärke, grund: Rauch, staub: wie viel Tageslicht der Körper annimmt (Erde),
+  // enden: weicher Anfang und weiches Ende (Anteil der Länge), wirr: wie weit sich das Band aus der Ebene wellt,
+  // reif: Stadium am Anfang (0 frische Schneide mit gerader Glutkante, 1 schon eingerollt: für Rauchbänder ohne Klinge),
+  // kante: Helligkeit der Außenkante (klein, wo ein Band vom Betrachter wegläuft und die Kante sonst als gerader Strich steht)
+  const U = { deck: uniform(o.deck ?? 1), farbe: uniform(new T.Color(o.farbe ?? '#b3182a')), glut: uniform(o.glut ?? 0.5), glutFarbe: uniform(new T.Color().setRGB(3.6, 0.45, 0.1)),
+    grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)), staub: uniform(0), enden: uniform(o.enden ?? 0), wirr: uniform(o.wirr ?? 1), saat: uniform(0), reif: uniform(o.reif ?? 0), kante: uniform(o.kante ?? 1) };
+  const nq = attribute('quer', 'vec4'), da = attribute('dat', 'vec4');   // quer: Normale × Breite, Lage quer (v); dat: Alter, Kraft, Lage im Stück, Lauf im Bild
+  const wl = da.w.mul(6.2832), wv = nq.w, alt = pow(da.x, 1.2);
+  m.positionNode = positionLocal.add(nq.xyz.mul(alt).mul(U.wirr).mul(sin(wl.mul(2).add(wv.mul(2.6)).add(U.saat)).mul(0.14).add(sin(wl.mul(5).sub(wv.mul(4.1)).add(U.saat.mul(1.7))).mul(0.06))))
+    .add(vec3(0, 1, 0).mul(length(nq.xyz)).mul(alt).mul(U.wirr).mul(0.16));
+  const { t: BILD } = blatt('schwung');
+  m.colorNode = Fn(() => {
+    const d = varying(da), v = varying(nq.w), al = clamp(d.x, 0, 1), q = clamp(v.add(0.25).div(1.5), 0.006, 0.994);
+    const st = clamp(mix(U.reif, 3, pow(al, 0.85)), 0, 2.999), zeile = floor(st), lage = vec2(d.w.add(U.saat), q.negate().div(3));
+    const b = texture(BILD, vec2(lage.x, zeile.add(1).sub(q).div(3))).grad(dFdx(lage), dFdy(lage)).toVar(), m01 = fract(st);
+    const rauch = mix(b.x, b.z, m01).toVar(), faden = mix(b.y, b.w, m01).toVar(); faden.mulAssign(faden.mul(1.5)); faden.mulAssign(mix(1, U.kante, smoothstep(0.62, 0.86, v)));
+    // Auffressen: dünne Stellen reißen zuerst, an der Kante glimmt es noch
+    const grenze = pow(al, 1.3).mul(0.92), rest = smoothstep(grenze, grenze.add(0.42), rauch), kante = exp(pow(rauch.sub(grenze).sub(0.05).mul(18), 2).negate()).mul(smoothstep(0.05, 0.2, al)).mul(smoothstep(0.45, 1, v));
+    // die Glutfäden reißen mit dem Alter in Stücke
+    const wl2 = d.w.add(U.saat).mul(6.2832), stueck = clamp(float(1.35).sub(al.mul(3.4)).add(sin(wl2.mul(3)).mul(0.5)).add(sin(wl2.mul(7).add(v.mul(3))).mul(0.4)).add(sin(wl2.mul(16).sub(v.mul(5))).mul(0.25)), 0, 1);
+    const jung = exp(al.mul(-5)); const h = faden.mul(stueck).mul(jung.mul(1.5).add(pow(float(1).sub(al), 3).mul(0.35))).add(kante.mul(pow(float(1).sub(al), 2.5)).mul(0.22)).toVar(); h.mulAssign(smoothstep(0.03, 0.34, h));
+    const spitze = max(U.glutFarbe.r, max(U.glutFarbe.g, U.glutFarbe.b));
+    const heiss = mix(mix(vec3(U.farbe).mul(1.5), vec3(U.glutFarbe), smoothstep(0.12, 0.6, h)), mix(vec3(U.glutFarbe), vec3(spitze), 0.45), smoothstep(0.7, 1.6, h));
+    const weich = select(U.enden.greaterThan(0), smoothstep(0, U.enden, d.z).mul(smoothstep(0, U.enden, float(1).sub(d.z))), float(1));
+    const nah = smoothstep(0.35, 1.1, length(positionWorld.sub(cameraPosition))), k = weich.mul(d.y).mul(nah).mul(U.deck).toVar();
+    // Rauchbänder ohne Klinge (reif 1) laufen auch quer aus, ausgefranst statt mit gerader Kante; die frische Schneide bleibt scharf
+    const franse = sin(wl2.mul(4)).mul(0.1).add(sin(wl2.mul(11).add(1.7)).mul(0.07)).add(rauch.sub(0.5).mul(0.35));
+    k.mulAssign(mix(1, smoothstep(1.16, 0.62, v.sub(franse)).mul(smoothstep(-0.22, 0.24, v.add(franse))), U.reif));
+    const a = rest.mul(k).mul(0.9);
+    // durch den dünnen Rauch schimmert die junge Glut
+    const schimmer = vec3(U.farbe).mul(pow(rauch, 3)).mul(exp(al.mul(-9))).mul(0.2).mul(U.glut);
+    const koerper = vec3(U.grund).add(vec3(U.farbe).mul(UMGEBUNG).mul(U.staub).mul(rauch.mul(0.7).add(0.3)));
+    return vec4(koerper.add(schimmer).mul(a).add(heiss.mul(h).mul(U.glut).mul(k)), a);
+  })();
+  m.userData.U = U;
+  return m;
+}
+const _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3();
 export class Schweif {
-  constructor(szene, art, o = {}) {
-    this.art = art; this.leben = o.leben ?? 0.12; this.proben = [];
+  constructor(szene, o = {}) {
+    this.leben = o.leben ?? 0.12; this.proben = []; this.fest = false; this.mass = 0; this.wdh = 0;
     // nach: s Nachlauf, wenn der Schweif ausgeht: das Band folgt der Klinge noch kurz und blendet dabei aus (kein harter Abriss)
     this.nach = o.nach ?? 0; this.aus = null; this.warAn = false;
-    const TEX = rauschTextur();
-    const g = new T.BufferGeometry();
-    this.mesh = new T.Mesh(g, this.material(art, TEX, o)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 35; this.mesh.visible = false;
-    szene.add(this.mesh);
-    this.zeit = uniform(0);
-  }
-  material(art, TEX, o) {
-    const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
-    const al = attribute('alter', 'float'), kr = attribute('kraft', 'float');
-    // dichte: Rauschmaß längs (x) und quer (y) für lange Bänder (große Sicheln), glut: heiße Kante in glutFarbe,
-    // enden: weicher Anfang und weiches Ende entlang des Bandes (Anteil der Länge); 0/0/0 = normaler Schweif wie bisher
-    const U = this.U = { deck: uniform(1), farbe: uniform(new T.Color(o.farbe ?? '#c21a2a')), zeit: uniform(0), dichte: uniform(new T.Vector2(1, 1)), glut: uniform(0), glutFarbe: uniform(new T.Color(0, 0, 0)), enden: uniform(0), glatt: uniform(0), tagDeck: uniform(0), grund: uniform(new T.Color().setRGB(0.01, 0.006, 0.008)) };   // grund: Rauch-Grundfarbe (E.schweifGrund)
-    if (art === 'glut') {
-      m.colorNode = Fn(() => {
-        const v = uv().y, u = al;
-        const k = smoothstep(0.35, 1.0, v).mul(pow(float(1).sub(u), 2.0));
-        const kern = smoothstep(0.82, 1.0, v).mul(float(1).sub(u));
-        const c = mix(vec3(1.0, 0.42, 0.12), vec3(1.6, 1.3, 1.0), kern).mul(1.2);
-        const a = k.mul(0.75).mul(U.deck);
-        return vec4(c.mul(a), a.mul(0.85));
-      })();
-    } else if (art === 'sichel') {
-      m.toneMapped = false;
-      m.colorNode = Fn(() => {
-        const v = uv().y, u = al;
-        // Sichel: je älter, desto schmaler (nur noch Spitze)
-        // Sichel: vorn voll, zum Schwanz nur noch die Spitze; harte Stufen weiß / Akzent, innen ausgedünnt
-        const grenze = pow(u, 0.45).mul(0.92);
-        const drin = smoothstep(grenze, grenze.add(0.015), v);
-        const aussen = smoothstep(0.985, 1.0, v);
-        const band = v.sub(grenze).div(float(1).sub(grenze).max(0.01));
-        const weiss = vec3(1.0, 0.97, 0.9), akz = vec3(U.farbe);
-        const c = select(band.greaterThan(0.62), weiss, akz);
-        const innen = select(band.greaterThan(0.25), float(1), float(0.0));
-        const a = drin.mul(innen).mul(float(1).sub(aussen)).mul(U.deck).mul(float(1).sub(smoothstep(0.9, 1.0, u)));
-        return vec4(c.mul(a), a);
-      })();
-    } else {
-      m.colorNode = Fn(() => {
-        const v = uv().y, u = al;
-        // feine Rauchfäden: hohe Rauschfrequenz entlang des Bandes, frisst sich mit dem Alter von innen auf
-        const lx = uv().x.mul(U.dichte.x), ly = v.mul(U.dichte.y);
-        const n = texture3D(TEX, vec3(lx.mul(5.0).add(U.zeit.mul(0.4)), ly.mul(2.6), u.mul(0.9).add(U.zeit.mul(0.15)))).g;
-        const n2 = texture3D(TEX, vec3(ly.mul(4.2).add(U.zeit.mul(0.2)), lx.mul(3.1), u.mul(1.6))).r;
-        // glatt (Nahkampf Runde 2): 1 = sauberer Klingen-Schwung ohne Rauchfasern (fast fester Wert, frisst sich gleichmäßig von innen auf)
-        const w = mix(n.mul(0.65).add(n2.mul(0.5)), float(0.8).add(n.sub(0.5).mul(0.12)), U.glatt);
-        const schwelle = u.mul(0.75).add(0.38).sub(v.mul(0.3));
-        const k = smoothstep(schwelle, schwelle.add(0.07), w).mul(smoothstep(0.0, 0.35, v)).mul(float(1).sub(smoothstep(0.88, 1.0, v).mul(0.7))).mul(float(1).sub(smoothstep(0.9, 1.0, u)));
-        const kante = smoothstep(schwelle, schwelle.add(0.03), w).mul(float(1).sub(smoothstep(schwelle.add(0.03), schwelle.add(0.09), w)));
-        // glatt: helle Schneide am äußeren Rand (jung am hellsten), Körper etwas durchsichtiger: liest sich als Klingen-Schwung, nicht als Rauch
-        const rand = smoothstep(0.8, 0.97, v).mul(float(1).sub(smoothstep(0.0, 0.7, u))).mul(U.glatt);
-        const c = mix(mix(vec3(U.grund), vec3(U.farbe).mul(2.4), kante.mul(float(1).sub(u)).mul(smoothstep(0.55, 1.0, v))), vec3(U.farbe).mul(2.2), rand.mul(0.85));
-        const weich = select(U.enden.greaterThan(0.0), smoothstep(0.0, U.enden, uv().x).mul(smoothstep(0.0, U.enden, float(1).sub(uv().x))), float(1));
-        // tagDeck (große Bänder): am Tag dichter, sonst wird der dunkle Rauch vor hellem Boden grau (Rückmeldung 10.12.)
-        const tagK = smoothstep(0.3, 1.0, UMGEBUNG).mul(U.tagDeck);
-        const a = max(k.mul(mix(0.92, 0.7, U.glatt).add(tagK.mul(0.25))), rand.mul(k.add(0.3)).min(1)).mul(U.deck).mul(weich).mul(kr).min(1);
-        // heiße Kante (nur große Sicheln): die Fresskante glüht jung etwas heißer in glutFarbe, leuchtet ohne zu decken
-        const gl = vec3(U.glutFarbe).mul(U.glut.mul(0.3)).mul(kante).mul(pow(float(1).sub(u), 2.0)).mul(smoothstep(0.3, 0.8, v)).mul(U.deck);
-        return vec4(c.mul(a).add(gl.mul(weich).mul(kr)), a);
-      })();
-    }
-    return m;
+    this.spalten = o.spalten ?? 420;
+    const g = new T.BufferGeometry(), n = this.spalten * ZEILEN;
+    this.A = {}; for (const [k, w] of [['position', 3], ['quer', 4], ['dat', 4]]) { this.A[k] = new T.BufferAttribute(new Float32Array(n * w), w).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
+    g.setIndex(bandIndex(this.spalten)); g.setDrawRange(0, 0);
+    this.mesh = new T.Mesh(g, o.material ?? schwungMaterial(o)); this.U = this.mesh.material.userData.U;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 35; this.mesh.visible = false; szene.add(this.mesh);
   }
   // je Bild: Lage von Klingenfuß und Spitze (Welt), an = ob gerade geschlagen wird
   probe(t, fuss, spitze, an) {
@@ -724,39 +721,57 @@ export class Schweif {
       if (u < 1) this.proben.push({ t, f: fuss.clone(), s: spitze.clone(), k: 1 - u * u * (3 - 2 * u), bruch: !!l && l.f.distanceToSquared(fuss) > 1.44 });
     }
     this.warAn = !!an;
-    this.proben = this.proben.filter(p => t - p.t < this.leben);
-    this.U.zeit.value = t;
-    const R = this.proben;
-    if (R.length < 2) { this.mesh.visible = false; return; }
-    // glätten: Catmull-Rom zwischen den Proben (4 Teilschritte), sonst wird der Bogen eckig
-    const cr = (a, b, c, d, u) => { const u2 = u * u, u3 = u2 * u; return new T.Vector3(
-      0.5 * (2 * b.x + (c.x - a.x) * u + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * u2 + (3 * b.x - a.x - 3 * c.x + d.x) * u3),
-      0.5 * (2 * b.y + (c.y - a.y) * u + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * u2 + (3 * b.y - a.y - 3 * c.y + d.y) * u3),
-      0.5 * (2 * b.z + (c.z - a.z) * u + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * u2 + (3 * b.z - a.z - 3 * c.z + d.z) * u3)); };
-    const P = [];
-    for (let i = 0; i < R.length - 1; i++) {
-      const b = R[i], c = R[i + 1];
-      // Nachbarn nicht über eine Lücke hinweg (sonst biegt sich das Stück zur Pause hin); über der Lücke selbst nur der Punkt
-      const a = i > 0 && !b.bruch ? R[i - 1] : b, d = i + 2 < R.length && !R[i + 2].bruch ? R[i + 2] : c;
-      if (c.bruch) { P.push({ t: b.t, f: b.f, s: b.s, k: b.k }); continue; }
-      for (let k = 0; k < 4; k++) { const u = k / 4; P.push({ t: b.t + (c.t - b.t) * u, f: cr(a.f, b.f, c.f, d.f, u), s: cr(a.s, b.s, c.s, d.s, u), k: (b.k ?? 1) + ((c.k ?? 1) - (b.k ?? 1)) * u, bruch: k === 0 && b.bruch }); }
-    }
-    P.push(R[R.length - 1]);
-    const n = P.length;
-    const pos = [], alt = [], uvs = [], idx = [], kraft = [];
-    // uv.x je Stück 0…1 (weiche Enden an jedem Stück, nicht nur am ganzen Band)
-    const ux = new Array(n); for (let i0 = 0; i0 < n;) { let i1 = i0 + 1; while (i1 < n && !P[i1].bruch) i1++; for (let i = i0; i < i1; i++) ux[i] = i1 - i0 > 1 ? (i - i0) / (i1 - i0 - 1) : 0; i0 = i1; }
-    for (let i = 0; i < n; i++) {
-      const p = P[i], a = (t - p.t) / this.leben;
-      pos.push(p.f.x, p.f.y, p.f.z, p.s.x, p.s.y, p.s.z); alt.push(a, a); uvs.push(ux[i], 0, ux[i], 1); kraft.push(p.k ?? 1, p.k ?? 1);
-      if (i < n - 1 && !P[i + 1].bruch) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    }
-    const g = this.mesh.geometry;
-    puffer(g, 'position', pos, 3, 1800); puffer(g, 'alter', alt, 1, 600); puffer(g, 'kraft', kraft, 1, 600); puffer(g, 'uv', uvs, 2, 1200); puffer(g, 'index', idx, 1, 1800);
-    g.setDrawRange(0, idx.length);
-    this.mesh.visible = true;
+    if (this.proben.length && t - this.proben[0].t >= this.leben) this.proben = this.proben.filter(p => t - p.t < this.leben);
+    this.malen(t);
   }
-  leeren() { this.proben = []; this.mesh.visible = false; }
+  malen(t) {
+    const R = this.proben, nR = R.length;
+    if (nR < 2) { this.mesh.visible = false; if (!nR) this.mass = 0; return; }
+    // Lauf im Bild (1 = eine Wiederholung = vier Bandbreiten). Wachsende Bänder: an der Stelle fest, wo die Klinge war.
+    // Ganze Bänder (setzen, fest): gleich viele Wiederholungen über die Länge, sie dehnen sich mit
+    if (!this.mass) { let b = 0; for (const p of R) b += p.f.distanceTo(p.s); this.mass = Math.max(0.5, b / nR) * 4; this.wdh = 0; }
+    const ab = (p, q) => _a.copy(p.f).add(p.s).distanceTo(_b.copy(q.f).add(q.s)) / 2;
+    if (this.fest) { if (!this.wdh) { let L = 0; for (let i = 1; i < nR; i++) L += ab(R[i], R[i - 1]); this.wdh = Math.max(1, Math.round(L * 1.5 / this.mass)); } for (let i = 0; i < nR; i++) R[i].l = i / (nR - 1) * this.wdh; }
+    else for (let i = 0; i < nR; i++) R[i].l ??= i ? R[i - 1].l + (R[i].bruch ? 0.37 : ab(R[i], R[i - 1]) / this.mass) : 0;
+    const P = this.A.position.array, Q = this.A.quer.array, D = this.A.dat.array, teile = nR > 110 ? 1 : nR > 55 ? 2 : 4;
+    let n = 0, von = 0; const max = this.spalten - 3;
+    const spalte = (fx, fy, fz, sx, sy, sz, tt, k, lauf) => {
+      const al = (t - tt) / this.leben;
+      for (let j = 0, i = n * ZEILEN; j < ZEILEN; j++, i++) { const v = QUER[j]; P[i * 3] = fx + (sx - fx) * v; P[i * 3 + 1] = fy + (sy - fy) * v; P[i * 3 + 2] = fz + (sz - fz) * v; Q[i * 4 + 3] = v; D[i * 4] = al; D[i * 4 + 1] = k; D[i * 4 + 3] = lauf; }
+      n++;
+    };
+    const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+    // Normale (Lauf × Klinge) × Breite je Spalte und Lage im Stück; Stück = von … n
+    const schluss = () => {
+      for (let i = von; i < n; i++) {
+        const a = Math.max(von, i - 1) * ZEILEN * 3, b = Math.min(n - 1, i + 1) * ZEILEN * 3, e = i * ZEILEN * 3, m = 3 * 3;
+        _a.set(P[b + m] - P[a + m], P[b + m + 1] - P[a + m + 1], P[b + m + 2] - P[a + m + 2]); _b.set(P[e + 12] - P[e + 3], P[e + 13] - P[e + 4], P[e + 14] - P[e + 5]);
+        const br = _b.length() / (QUER[4] - QUER[1]); _c.crossVectors(_a, _b); const L = _c.length(); if (L > 1e-9) _c.multiplyScalar(br / L); else _c.set(0, 0, 0);
+        const ux = n - von > 1 ? (i - von) / (n - von - 1) : 0;
+        for (let j = 0, k = i * ZEILEN; j < ZEILEN; j++, k++) { Q[k * 4] = _c.x; Q[k * 4 + 1] = _c.y; Q[k * 4 + 2] = _c.z; D[k * 4 + 2] = ux; }
+      }
+    };
+    // glätten: Catmull-Rom zwischen den Proben, sonst wird der Bogen eckig; nicht über eine Lücke hinweg
+    for (let i = 0; i < nR && n < max; i++) {
+      const b = R[i], c = R[i + 1], kb = b.k ?? 1;
+      if (!c || c.bruch) {
+        spalte(b.f.x, b.f.y, b.f.z, b.s.x, b.s.y, b.s.z, b.t, kb, b.l); schluss();
+        // Brücke über die Lücke: zwei unsichtbare Spalten
+        if (c && n < max - 2) { const q = n; spalte(b.f.x, b.f.y, b.f.z, b.s.x, b.s.y, b.s.z, b.t, 0, b.l); spalte(c.f.x, c.f.y, c.f.z, c.s.x, c.s.y, c.s.z, c.t, 0, c.l); for (let k = q * ZEILEN; k < n * ZEILEN; k++) Q[k * 4] = Q[k * 4 + 1] = Q[k * 4 + 2] = D[k * 4 + 2] = 0; von = n; }
+        else if (c) break;
+        continue;
+      }
+      const a = i > 0 && !b.bruch ? R[i - 1] : b, d = i + 2 < nR && !R[i + 2].bruch ? R[i + 2] : c, kc = c.k ?? 1;
+      for (let k = 0; k < teile && n < max; k++) {
+        const u = k / teile;
+        spalte(cr(a.f.x, b.f.x, c.f.x, d.f.x, u), cr(a.f.y, b.f.y, c.f.y, d.f.y, u), cr(a.f.z, b.f.z, c.f.z, d.f.z, u), cr(a.s.x, b.s.x, c.s.x, d.s.x, u), cr(a.s.y, b.s.y, c.s.y, d.s.y, u), cr(a.s.z, b.s.z, c.s.z, d.s.z, u),
+          b.t + (c.t - b.t) * u, kb + (kc - kb) * u, b.l + (c.l - b.l) * u);
+      }
+    }
+    for (const k in this.A) { const A = this.A[k]; A.clearUpdateRanges(); A.addUpdateRange(0, n * ZEILEN * A.itemSize); A.needsUpdate = true; }
+    this.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * (ZEILEN - 1) * 6); this.mesh.visible = n > 1;
+  }
+  leeren() { this.proben = []; this.mass = this.wdh = 0; this.mesh.visible = false; }
 }
 
 // ---------- Bildrand: dunkler Karmesin-Puls (Schwarzes Feuer) ----------

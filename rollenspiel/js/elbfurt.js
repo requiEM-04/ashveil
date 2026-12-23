@@ -15,6 +15,7 @@ import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.118
 import { durchsicht } from './durchsicht.js?v=n0.118';
 import { Wald } from './wald.js?v=n0.118';
 import { feuerKoerper } from './kampf/feuer.js?v=n0.118';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.118';
 import { Irrlicht } from './irrlicht.js?v=n0.118';
 import { clipDateienDazu, Held } from './held.js?v=n0.118';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
@@ -281,6 +282,15 @@ function ersatzForm(art, formen) {
 // schwarze Kacheln im Raster und sahen wie Bildfehler aus; jetzt liest sich ein Loch als Platte, die fehlt
 let FUGE = null;
 const fugeMat = alt => (FUGE ||= Object.assign(alt.clone(), { name: 'fuge_erde' }, { color: new T.Color('#2e281f'), roughness: 1, metalness: 0 }));
+// Was um die Flamme herum lebt, je Art der Feuerstelle: Schein (nur wo kein Punktlicht steht), Glut auf Asche und Scheiten, Funken und Rauch je s
+const FEUERSTELLE = {
+  lagerfeuer: { glut: 0.85, hoehe: 0.75, funken: 9, rauch: 2.6, schein: { st: 9, weite: 13, hoch: 1.0 } },
+  kochfeuer: { glut: 0.5, hoehe: 0.4, funken: 3.5, rauch: 1.2, schein: { st: 4.2, weite: 6.5, hoch: 0.5 } },
+  kohlenbecken: { funken: 2.5, rauch: 0.8, schein: { st: 3.6, weite: 6, hoch: 0.45 } },
+  fackel: { funken: 1.5, rauch: 0.8, schein: { st: 3.0, weite: 6, hoch: 0.25 } },
+  glut: { glut: 0.6, hoehe: 0.3, funken: 1.2, rauch: 0.9, schein: { st: 2.4, weite: 4.5, hoch: 0.3 } },
+  leuchtfeuer: {},
+};
 // Verkohltes Holz (Material „kohle“ der Bausätze): die Textur ist zur Hälfte hellgrau, zur Hälfte schwarz in groben Flecken und las sich
 // im Video 16.12. als Tarnmuster auf Balken und Blöcken. Jetzt fast gleichmäßig schwarzbraun, nur die hellsten Stellen als Asche
 const KOHLE = new WeakSet();
@@ -298,7 +308,7 @@ function netzeAus(knoten) {
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
     if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && /^linie/.test(o.name))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
-    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : kohleMat(o.material);
+    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?glut/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });
   return out;
@@ -1034,7 +1044,7 @@ function beuteBauen(gruppe, welt, M) {
         gruppe.add(k); b.k = k;
       }
     },
-    ausrichten(kp) { for (const b of liste) if (b.schein.visible) b.schein.lookAt(kp); },
+    ausrichten(kp) { for (const b of liste) if (b.schein.visible) { b.schein.lookAt(kp); b.nah = Math.min(1, Math.max(0, (32 - b.schein.position.distanceTo(kp)) / 14)); } },   // von fern kein Schein, sonst steht er quer übers Lager im Bild
     bild(dt, hp) {
       uhr += dt;
       if (!angesagt && uhr > 1.5) {
@@ -1051,7 +1061,7 @@ function beuteBauen(gruppe, welt, M) {
           b.schein.visible = b.schein.material.opacity > 0.01;
           continue;
         }
-        b.schein.material.opacity = 0.38 + 0.12 * Math.sin((b.t += dt) * 2.2);
+        b.schein.material.opacity = (0.38 + 0.12 * Math.sin((b.t += dt) * 2.2)) * (b.nah ?? 0);
         if (!hp || Math.hypot(hp.x - b.p[0], hp.z - b.p[2]) > (b.r ?? 1.5) || Math.abs(hp.y - b.p[1]) > 1.6) continue;
         b.offen = true; b.t = 0;
         if (b.merke) merken(b.merke);
@@ -1229,20 +1239,24 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
 
   // Feuer: Lagerfeuer und Kochstellen mit Flamme und Licht; Laternen nur Flamme
-  const flammen = [], lichter = [];
+  const flammen = [], lichter = [], stellen = new Feuerstellen(gruppe);
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
     const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : f.art === 'fackel' ? 0.16 : f.art === 'glut' ? 0.14 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
+    // Glutnest: gehört auf seinen Trümmerhaufen (Marker und Haufen liegen auf Insel 9 einmal 1,6 m auseinander)
+    if (f.art === 'glut') { const h = D.teile.find(t => t.art === 'v_glut' && Math.hypot(t.x - f.p[0], t.z - f.p[2]) < 2.5); if (h) f.p = [h.x, h.y + 0.1, h.z]; }
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
     // Kohlenbecken (Insel 4), Fackeln und Glutnester (Insel 9) nie: dort leuchtet ein gemeinsames Licht (marker.lichter)
     const mitLicht = !['kohlenbecken', 'fackel', 'glut'].includes(f.art) && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
+    // Glut, Funken und Rauch überall; der Schein ersetzt das Punktlicht, wo keins steht (kampf/feuerstellen.js)
+    stellen.dazu({ p: new T.Vector3(...f.p), gr, ...FEUERSTELLE[f.art], schein: mitLicht ? null : FEUERSTELLE[f.art]?.schein });
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
-    const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
+    const L = new T.PointLight('#ff9a4a', st, weit, 1.6);
     L.position.set(f.p[0], f.p[1] + 1.2 * gr + 0.3, f.p[2]);
     // Schatten vom Lagerfeuer kostet sechs Durchgänge (Würfel): nur auf „hoch“ (Messung 13.12.: ohne ihn ~20 % mehr Bilder auf „mittel“)
     L.castShadow = stufe === 'hoch' && f.art === 'lagerfeuer';
@@ -1251,7 +1265,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   }
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
-  if (stufe !== 'leicht') for (const l of D.marker.lichter || []) {
+  // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.08 : 0.45), weite: (l.weite ?? 12) * 0.62, farbe: l.farbe || '#ff9a4a', hoch: 0 } });
+  else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);
     gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3, m: l });
@@ -1259,8 +1275,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   for (const l of D.marker.laternen) {
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: 0, tempo: 1.2, saat: flammen.length * 0.7, radius: 0.03, hoehe: 0.09, schritte: 10 });
     K.gruppe.position.fromArray(l.p); gruppe.add(K.gruppe); flammen.push(K);
+    if (l.art === 'laterne') stellen.dazu({ p: new T.Vector3().fromArray(l.p), gr: 0.1, schein: { st: 1.7, weite: 5, hoch: 0 } });
   }
 
+  stellen.fertig();
   const saeule = D.marker.saeule ? saeuleBauen(gruppe, D.marker.saeule, stufe === 'hoch') : null;
   const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => glutBauen(gruppe, f.p));
   let deko = null;   // Lichtung (Bodennebel-Karten drehen sich mit)
@@ -1445,6 +1463,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     bewuchs.schritt(dt, heldRef?.huelle?.position);
     deko?.bild(dt);
     for (const K of flammen) K.U.zeit.value += dt;
+    stellen.schritt(dt, uhrKamera);
     for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
     if (saeule) {
       // marker.saeule.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
@@ -1488,7 +1507,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
-    marker: M, bild, figuren, innen, beute, spreng,
+    marker: M, bild, figuren, innen, beute, spreng, stellen,
     rituale: D.teile.filter(t => t.art === 'ritualkreis').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: 3.4 * (t.gr || 1) })),
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };

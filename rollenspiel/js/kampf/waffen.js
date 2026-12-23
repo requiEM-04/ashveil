@@ -253,7 +253,7 @@ export class Waffen {
       }
     }
     // Klingen-Schweif aus schwarzem Feuer (gleiche Schnittstelle wie effekte.schweif)
-    this.schweif = this.zauberbild.schweif?.() || this.effekte.schweif('#ffffff', 14);
+    this.schweif = this.zauberbild.schweif?.() || this.effekte.schweif('#ffffff');
     this.waehlen(this.erlaubt[0], true);
   }
 
@@ -986,8 +986,6 @@ export class Waffen {
     const hit = this.strahl(m, r, l + 0.5);
     const end = m.clone().addScaledVector(r, hit ? hit.t : l);
     const gross = w.name === 'muskete';
-    // Mündungsfeuer, Pulverrauch, Leuchtspur
-    this.effekte.muendung(m, r, gross ? 1.35 : 0.9);
     // Schuss-Töne v2 aus Dateien (alter Knall als Kern, leiser echter Knall und Ausrollen, Bass schon drin); sonst der gebaute
     // Knall mit Bass (Pistole leicht, Muskete schwer, Ladeschuss am stärksten)
     if (!toene.spiele(element ? 'schuss_ladung' : gross ? 'schuss_muskete' : 'schuss_pistole', { p: m })) {
@@ -1000,16 +998,22 @@ export class Waffen {
     const a0 = m.clone().addScaledVector(r, 0.4), weg = Math.max(0, a0.distanceTo(end));
     // Muskete: die Kugel fliegt (w.flug m/s), Leuchtspur in Stücken hinterher, Treffer bei Ankunft. Pistole trifft sofort.
     const flug = w.flug ? weg / w.flug : 0;
-    if (element) { this.zauberbild.kitMuendung(m, r, 1.0); this.zauberbild.elementGeschoss(a0.clone(), end.clone(), Math.max(20, w.flug || 120), 1.6, { prall: !hit?.info }); this.effekte.wucht({ wackeln: 10 }); }
-    // Geschoss-Spur (Wunsch 09.12.): heller Kopf und ein Band aus dem Schweif-Stoff hinter der Kugel (klingenbild.kugelSpur).
-    // Die Pistole trifft sofort, ihre Spur fliegt trotzdem sichtbar (420 m/s). Ohne kugelSpur die alte Leuchtspur in Stücken.
-    if (this.zauberbild?.kugelSpur) this.zauberbild.kugelSpur(a0.clone(), end.clone(), w.flug || 420, { st: element ? 1.6 : gross ? 1 : 0.75, leben: gross ? 0.55 : 0.35 });
-    else if (!flug) this.effekte.strahl(a0, end, '#ffe2b0', 0.04, 0.07, false);
-    else for (let i = 0; i < 4; i++) {
-      const s0 = a0.clone().lerp(end, i / 4), s1 = a0.clone().lerp(end, (i + 1) / 4);
-      const zeig = () => this.effekte.strahl(s0, s1, '#ffe2b0', 0.045, 0.06, false);
-      if (i === 0) zeig(); else this.spaeter(flug * i / 4, zeig);
-    }
+    if (element) this.effekte.wucht({ wackeln: 10 });
+    // Mündungsfeuer, Pulverrauch und Spur ein Bild später: dann steht das Gewehr im Anschlag, und das Feuer sitzt am Lauf statt daneben
+    this.spaeter(0.001, () => {
+      const m = mu ? mu.getWorldPosition(V()) : a0, r = end.clone().sub(m).normalize(), a = m.clone().addScaledVector(r, 0.4);
+      this.effekte.muendung(m, r, gross ? 1.35 : 0.9);
+      if (element) { this.zauberbild.kitMuendung(m, r, 1.0); this.zauberbild.elementGeschoss(a.clone(), end.clone(), Math.max(20, w.flug || 120), 1.6, { prall: !hit?.info }); }
+      // Geschoss-Spur (Wunsch 09.12.): heller Kopf und ein Band aus dem Schweif-Stoff hinter der Kugel (klingenbild.kugelSpur).
+      // Die Pistole trifft sofort, ihre Spur fliegt trotzdem sichtbar (420 m/s). Ohne kugelSpur die alte Leuchtspur in Stücken.
+      if (this.zauberbild?.kugelSpur) this.zauberbild.kugelSpur(a.clone(), end.clone(), w.flug || 420, { st: element ? 1.6 : gross ? 1 : 0.75, leben: gross ? 0.55 : 0.35 });
+      else if (!flug) this.effekte.strahl(a, end, '#ffe2b0', 0.04, 0.07, false);
+      else for (let i = 0; i < 4; i++) {
+        const s0 = a.clone().lerp(end, i / 4), s1 = a.clone().lerp(end, (i + 1) / 4);
+        const zeig = () => this.effekte.strahl(s0, s1, '#ffe2b0', 0.045, 0.06, false);
+        if (i === 0) zeig(); else this.spaeter(flug * i / 4, zeig);
+      }
+    });
     const ankunft = () => {
       if (hit?.info) {
         const t = hit.info.puppe, krit = hit.info.teil === 'kopf';

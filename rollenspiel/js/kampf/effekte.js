@@ -4,7 +4,7 @@
 // Früher flache Sprites mit Farbverlauf und Plättchen ohne Licht (daher das weiße Dreieck, das bei Treffern durchs Bild flog).
 import * as T from 'drei';
 import { Zeichen } from './zeichen.js?v=n0.118';
-import { Blitze, Feuerballen, Lichtpunkte, zuf, zw } from './teilchen.js?v=n0.118';
+import { Blitze, Feuerballen, Lichtpunkte, Schweif, schwungMaterial, zuf, zw } from './teilchen.js?v=n0.118';
 import { feuerKoerper, paletteU, paletteSetzen } from './feuer.js?v=n0.118';
 
 function leuchtTextur(innen = 1, weich = 0.5) {
@@ -37,7 +37,7 @@ export class Effekte {
     this.hell = hell;
     this.art = hell ? DECKEND : ADD;
     this.liste = [];
-    this.bleibend = [];      // Materialien, die lange leben (Schweif): wechseln mit Tag und Nacht mit
+    this.klingenstoff = new Map();   // Stoff der Klingen-Schweife je Farbe
     this.schweife = [];      // Netze der Schweife (zum Vorwärmen sichtbar, sonst nur beim Schwingen)
     this.glanz = leuchtTextur(1, 0.55);
     this.kern = leuchtTextur(1, 0.3);
@@ -88,7 +88,6 @@ export class Effekte {
   hellSetzen(hell) {
     if (hell === this.hell) return;
     this.hell = hell; this.art = hell ? DECKEND : ADD;
-    for (const b of this.bleibend) { b.mat.blending = this.art.blending; b.mat.color.set(this.f(b.farbe)); b.mat.needsUpdate = true; }
   }
 
   // Farbe für den Untergrund: auf hellem Grund satter und etwas dunkler, Weiß bleibt Weiß
@@ -107,7 +106,7 @@ export class Effekte {
     this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)), '#ffe2b0', 0.04, 0.07, false);
     this._neu(this.sprite('#ffd38a', 0.1, this.kern), 1);
     this.halter = this.liste.splice(n0).map(e => e.obj);
-    for (const sw of this.schweife) if (!sw.m.visible) { sw.warm = true; sw.m.visible = true; }   // Shader beim Laden bauen
+    for (const sw of this.schweife) if (!sw.m.visible) sw.waermen(V);   // Shader beim Laden bauen
     for (const o of this.halter) o.traverse(x => { x.frustumCulled = false; });
     // Pools mit einem Teilchen weit unter der Welt; die Netze bleiben sichtbar, bis vorwaermenEnde sie leert
     this.zeichen.vorwaermen(); this.punkte.setzen({ p: V.clone(), dauer: 0.05 });
@@ -119,7 +118,7 @@ export class Effekte {
   }
   vorwaermenEnde() {
     for (const o of this.halter || []) o.visible = false;
-    for (const sw of this.schweife) if (sw.warm) { sw.warm = false; sw.m.visible = false; }
+    for (const sw of this.schweife) sw.kalt();
     for (const k of this.koerper) if (k.frei) { k.gruppe.visible = false; k.gruppe.position.set(0, -500, 0); }
   }
 
@@ -222,11 +221,13 @@ export class Effekte {
   // Mündungsfeuer: kurze Stichflamme in Schussrichtung, zwei seitliche Zungen, Licht auf Hand und Boden
   muendung(m, r, kraft = 1) {
     const quer = new T.Vector3(-r.z, 0, r.x).normalize(), g = 0.16 * kraft;
-    for (let i = 0; i < 6; i++) this.brand.pulver.setzen({ p: m.clone().addScaledVector(r, 0.06 + i * 0.07 * kraft), v: r.clone().multiplyScalar((5 + i * 1.6) * kraft), groesse: [g * 0.5, g * (1.35 - i * 0.12)], leben: zw(0.09, 0.15), kraft: 1.5, von: 0.02, luft: 9, auftrieb: 0.4 });
+    // Stichflamme: hinten dick, vorn spitz, vordere Ballen schneller
+    for (let i = 0; i < 9; i++) this.brand.pulver.setzen({ p: m.clone().addScaledVector(r, 0.04 + i * 0.085 * kraft), v: r.clone().multiplyScalar((3 + i * 2.2) * kraft).add(new T.Vector3(zw(-0.3, 0.3), zw(-0.2, 0.4), zw(-0.3, 0.3))), groesse: [g * 0.4, g * (1.15 - i * 0.09)], leben: zw(0.09, 0.15), kraft: 1.5, von: 0.02, luft: 9, auftrieb: 0.4 });
     for (const s of [-1, 1]) this.brand.pulver.setzen({ p: m.clone().addScaledVector(quer, s * 0.03), v: quer.clone().multiplyScalar(s * 3 * kraft).addScaledVector(r, 1.4), groesse: [g * 0.3, g * 0.75], leben: 0.1, kraft: 1.3, von: 0.02, luft: 9 });
-    this._eigen('blitz', m.clone().addScaledVector(r, 0.16 * kraft), '#ffc27a', 1.25 * kraft, 0.07);
+    this._eigen('blitz', m.clone().addScaledVector(r, 0.16 * kraft), '#ffc27a', 0.6 * kraft, 0.05);
+    this._licht(m.clone().addScaledVector(r, 0.5), '#ffc27a', 3.5 * kraft, 5 * kraft, 0.13);
     this._eigen('funken', m.clone().addScaledVector(r, 0.12), '#ffb060', Math.round(9 * kraft), 5, 0.22);
-    this._eigen('rauch', m.clone().addScaledVector(r, 0.3), { n: Math.round(7 * kraft), farbe: '#a8a298', groesse: 0.34 * kraft, dauer: 1.7, richtung: r, tempo: 0.9 });
+    this._eigen('rauch', m.clone().addScaledVector(r, 0.3), { n: Math.round(8 * kraft), farbe: '#a8a298', groesse: 0.5 * kraft, dauer: 2.1, richtung: r, tempo: 1.6 });
   }
   // Leuchtspur einer Kugel: ein Faden, der wirklich fliegt (statt eines Strichs, der kurz in der Luft steht)
   leuchtspur(a, b, { farbe = '#ffd9a0', tempo = 240, breite = 0.016 } = {}) {
@@ -293,55 +294,27 @@ export class Effekte {
     if (stoff === 'stein' && n >= 10) this._eigen('rauch', p, { n: 3, farbe, groesse: 0.35 + groesse * 3, dauer: 0.9, tempo: tempo * 0.25 });
   }
 
-  // Schweif hinter einer Klinge: ein schmales Band aus den letzten Lagen von Wurzel und Spitze, die Spitze hell, hinten verblassend
-  schweif(farbe = '#ffe2a8', laenge = 14) {
-    const n = laenge;
-    const pos = new Float32Array(n * 2 * 3);
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-    const idx = [];
-    for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    geo.setIndex(idx);
-    // Farbe je Ecke über Vertex-Farben mit Alpha (ohne eigenen Shader); die Grundfarbe kommt über material.color
-    const col = new Float32Array(n * 2 * 4);
-    geo.setAttribute('color', new T.BufferAttribute(col, 4));
-    const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, forceSinglePass: true, color: this.f(farbe), ...this.art });
-    const effekte = this, merk = { mat, farbe };
-    this.bleibend.push(merk);
-    const m = new T.Mesh(geo, mat);
-    m.frustumCulled = false;
-    m.visible = false;   // von Anfang an aus: Schweife ruhender Gegner aus dem Vorrat bekommen nie ein bild() (11 leere Aufrufe je Bild)
-    this.szene.add(m);
-    const punkte = [];
-    let leer = true;   // nichts zu zeigen: Netz aus, keine Puffer hochladen (Leistung: jede Figur hat einen Schweif)
+  // Schweif hinter einer Klinge (Gegner und Mitspieler): gerechneter Nachlauf wie beim eigenen Hieb (teilchen.js), kürzer und mit
+  // weniger Stützstellen. Gegner gleicher Farbe teilen sich einen Stoff; wer seine Farbe wechselt, bekommt einen eigenen.
+  schweif(farbe = '#ffe2a8', leben = 0.16) {
+    const faerben = (m, c) => { const U = m.userData.U; U.farbe.value.set(c).multiplyScalar(0.55); U.glutFarbe.value.setRGB(...glut(c, 3.2)); };
+    const stoff = c => { const m = schwungMaterial({ glut: 0.6, deck: 0.8 }); faerben(m, c); return m; };
+    let mat = this.klingenstoff.get(farbe); if (!mat) this.klingenstoff.set(farbe, mat = stoff(farbe));
+    let eigen = false, warm = false, t = 0, w0 = null, s0 = null;
+    const S = new Schweif(this.szene, { leben, spalten: 96, material: mat });
     const sw = {
-      m, an: false, warm: false,
-      farbe(c) { merk.farbe = c; mat.color.set(effekte.f(c)); },
-      // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten
-      lage(w, s) { if (!this.an) return; punkte.unshift([w.clone(), s.clone(), 1]); if (punkte.length > n) punkte.pop(); },
+      m: S.mesh, an: false,
+      waermen(p) { warm = true; S.proben = [0, 0.1].map(x => ({ t: 0, f: p.clone().setX(p.x + x), s: p.clone().add(new T.Vector3(x, 1, 0)), k: 1 })); S.malen(0); },
+      kalt() { if (warm) { warm = false; S.leeren(); } },
+      farbe(c) { if (!eigen) { eigen = true; S.mesh.material = stoff(c); } else faerben(S.mesh.material, c); },
+      // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten. Das Band liegt im äußeren Teil der Klinge
+      lage(w, s) { if (this.an) { w0 = w.clone().lerp(s, 0.4); s0 = s.clone(); } },
       bild(dt) {
-        // kurz und angeheftet: läuft der Schweif aus, verlischt er schnell statt als Band hinter der Klinge stehen zu bleiben
-        for (const p of punkte) p[2] -= dt / (this.an ? 0.09 : 0.04);
-        while (punkte.length && punkte[punkte.length - 1][2] <= 0) punkte.pop();
-        if (punkte.length < 2) { if (!leer) { leer = true; m.visible = false; } return; }
-        if (leer) { leer = false; m.visible = true; }
-        for (let i = 0; i < n; i++) {
-          const p = punkte[Math.min(i, punkte.length - 1)];
-          const ok = i < punkte.length && punkte.length > 1;
-          const a = ok ? Math.max(0, p[2]) * (1 - i / n) : 0;
-          // Band nur im äußeren Teil der Klinge: von 45 % bis zur Spitze, nach hinten schmaler
-          const w = p ? p[0] : null, sp = p ? p[1] : null;
-          for (let k = 0; k < 2; k++) {
-            const j = (i * 2 + k) * 3, jc = (i * 2 + k) * 4;
-            if (!ok) { pos[j] = pos[j + 1] = pos[j + 2] = 0; col[jc + 3] = 0; continue; }
-            const f = k === 0 ? 0.45 + 0.4 * (i / n) : 1;
-            pos[j] = w.x + (sp.x - w.x) * f; pos[j + 1] = w.y + (sp.y - w.y) * f; pos[j + 2] = w.z + (sp.z - w.z) * f;
-            const h = a * (k === 1 ? 1 : 0.15);
-            col[jc] = col[jc + 1] = col[jc + 2] = 1; col[jc + 3] = h;
-          }
-        }
-        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
-        geo.computeBoundingSphere();
+        if (warm) return;
+        t += dt;
+        const da = this.an && w0;
+        if (da || S.proben.length) S.probe(t, da ? w0 : null, da ? s0 : null, !!da); else if (S.mesh.visible) S.mesh.visible = false;
+        w0 = null;
       },
     };
     this.schweife.push(sw);

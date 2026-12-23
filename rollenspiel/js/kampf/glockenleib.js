@@ -5,7 +5,7 @@
 //   knie_l/r eigene Werte; beide gebrochen → er kniet, der Kern liegt tief (auch für den Nahkampf), danach wachsen sie nach
 //   pulver   Fass an der Schulter: Feuer oder genug Schaden → Explosion (Schaden an ihm und ringsum), die Kanone fällt ab
 //   siegel_* vier Siegel auf dem Joch: je eines weniger, ein Leib weniger beim Rufen; alle weg, kein Rufen mehr
-// Angriffe: Hammer-Hieb (Kreis vor ihm), Glockenschlag (Ring läuft über den Boden: springen), Kanonenschuss (rote Linie, dann Schuss),
+// Angriffe: Hammer-Hieb (Kreis vor ihm), Glockenschlag (Ring läuft über den Boden: springen), Kanonenschuss (glühende Bahn am Boden, dann Schuss),
 // ab der Hälfte Ansturm (bleibt am Rand des Hofs stecken: Kern tief), Rufen (verscharrte Leiber der Gruppe, gegner.rufenVon).
 // Elemente: Blitz-Überladung lässt ihn taumeln (Kern offen), Wasser macht die Lunte nass (Kanone versagt), Erde hält den Ansturm auf,
 // Feuer zündet das Pulverfass, Gift wirkt kaum (Bronze und Holz).
@@ -190,15 +190,13 @@ export class Glockenleib {
     this.anzeige = 1; this.nach = 1;
   }
 
-  // ---------- Warnzeichen (jeder zeichnet sie selbst aus dem Zustand): Kreis des Hiebs, Ring des Schlags, Linie der Kanone, Bahn des Ansturms ----------
+  // ---------- Warnzeichen (jeder zeichnet sie selbst aus dem Zustand): Kreis des Hiebs, Ring des Schlags, Bahnen von Kanone und Ansturm ----------
   warnBauen() {
     const Z = this.fx.zeichen, w = this.warn = {};
     w.kreis = Z.neu({ art: 'warn', r: W.hieb.radius });
     w.ring = Z.neu({ art: 'welle', farbe: '#e0a050' });
     w.bahn = Z.neu({ art: 'bahn', breite: W.ansturm.breite * 2, laenge: W.ansturm.weite });
-    const lg = new T.BoxGeometry(1, 1, 1); lg.translate(0, 0, 0.5);
-    w.linie = new T.Mesh(lg, new T.MeshBasicMaterial({ color: '#ff3030', transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, fog: false })); w.linie.renderOrder = 3;
-    w.linie.visible = false; this.szene.add(w.linie);
+    w.schuss = Z.neu({ art: 'bahn', breite: W.schuss.breite * 2 });
   }
 
   // ---------- Zurücksetzen (Beginn, alle tot oder weit weg) ----------
@@ -854,13 +852,14 @@ export class Glockenleib {
       w.ring.r = W.schlag.von + (t - W.schlag.warn) * W.schlag.tempo; w.ring.p.copy(this.ring.mitte);
       w.ring.kraft = 1.3 * (1 - glatt((w.ring.r - W.schlag.bis + 3) / 3));
     }
-    // Kanone: rote Linie von der Mündung zum Ziel. Steht das Ziel fest, wird sie stetig dicker und heller (kein Blinken)
-    w.linie.visible = Z === 'schuss' && !!this.schuss && this.kanoneDa && t < W.schuss.zielen + W.schuss.sperre;
-    if (w.linie.visible) {
-      const m = this.N.muendung.getWorldPosition(V()), a = this.schuss.a;
-      const l = Math.min(W.schuss.weite, m.distanceTo(a) + 6);
-      w.linie.position.copy(m); w.linie.lookAt(a); const fest = klemm((t - W.schuss.zielen) / W.schuss.sperre, 0, 1);
-      w.linie.scale.set(0.022 + 0.05 * fest, 0.022 + 0.05 * fest, l); w.linie.material.opacity = 0.4 + 0.6 * fest;
+    // Kanone: glühende Bahn am Boden dort, wo die Kugel tief genug fliegt, um zu treffen. Dazu sprüht die Lunte an der Mündung
+    w.schuss.an = Z === 'schuss' && !!this.schuss && this.kanoneDa && t < W.schuss.zielen + W.schuss.sperre;
+    if (w.schuss.an) {
+      const m = this.N.muendung.getWorldPosition(V()), a = this.schuss.a, boden = a.y - 1.15, dx = a.x - m.x, dz = a.z - m.z, weg = Math.hypot(dx, dz) || 1;
+      const fall = Math.max(0.05, (m.y - a.y) / weg), vor = Math.min(8, weg - 0.5, Math.max(1.5, (W.schuss.breite + 1 - 1.15) / fall)), nach = klemm(1.15 / fall, 1.5, 5);
+      w.schuss.p.set(a.x - dx / weg * vor, boden, a.z - dz / weg * vor); w.schuss.blick = Math.atan2(dx, dz); w.schuss.laenge = vor + nach;
+      w.schuss.u = klemm(t / (W.schuss.zielen + W.schuss.sperre), 0, 1);
+      if (this.nassBis <= (this.uhr || 0) && Math.random() < dt * (10 + 30 * w.schuss.u)) this.fx.funken?.(m, '#ffb15a', 2, 1.6, 0.5);
     }
     // Ansturm: Bahn auf dem Boden während des Ausholens
     w.bahn.an = Z === 'ansturm' && !!this.sturm && t < W.ansturm.warn;

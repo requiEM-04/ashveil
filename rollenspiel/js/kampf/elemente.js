@@ -157,6 +157,7 @@ export const ELEMENTE = {
     gischtDunst: [0.26, 0.3, 0.32],                                 // feiner Sprühnebel (sparsam)
     funken: [0.75, 0.86, 0.92], glut: [0.5, 0.6, 0.66], funkenB: 0.014, ausbruchFunken: [0.8, 0.9, 0.95],   // Tropfen, Klumpen
     leuchtspur: [0.8, 0.95, 1.05],
+    railDicht: 0.7,                                                // Railgun als dichter Wasserstrahl statt Lichtstrahl
     linie: [0.7, 0.85, 0.95],
     licht: '#9fb8c8', lichtHell: '#c8dae4', lichtFunke: '#c8dae4', lichtBlitz: '#b4cad6', lichtBlitzMitte: '#dfeaf0', lichtGrund: '#8aa4b4',
     // Wasser leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch)
@@ -208,6 +209,7 @@ export const ELEMENTE = {
     funken: [0.11, 0.08, 0.055], glut: [0.2, 0.15, 0.1], funkenB: 0.016, ausbruchFunken: [0.2, 0.15, 0.1],   // Krumen (Erde, Kies)
     kern: [2.2, 1.6, 1.0],                                          // Kontakt-Kern der Kit-Treffer (2–3 Bilder)
     leuchtspur: [0.5, 0.4, 0.3],
+    railDicht: 0.8,                                                // Railgun als dichter Sandstrahl statt Lichtstrahl
     linie: [0.9, 0.7, 0.45],
     licht: '#a08060', lichtHell: '#c0a080', lichtFunke: '#c0a080', lichtBlitz: '#a08060', lichtBlitzMitte: '#d8c4a0', lichtGrund: '#8a6a48',
     // Erde leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch und Schwarzwasser)
@@ -256,6 +258,8 @@ export const ELEMENTE = {
     rauchT: [0.03, 0.004, 0.006],                                  // Blutdunst (dunkelrot, nie grau)
     rauchGlut: [0.06, 0.004, 0.008],
     railRauch: [0.08, 0.005, 0.01],                                // Railgun-Nachdunst: dunkler Blutnebel statt glühender Rauch
+    railKern: '#ff5058',                                           // Railgun-Kern: rot statt rosa
+    blutBand: true,                                                // Durchschuss als Band wie beim Feuer statt Tropfenkette
     railDicht: 1,                                                  // Railgun-Strahl und Druckringe deckend und dunkel (Blut-Stil)
     // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
     bild: 'wasser', blut: true,

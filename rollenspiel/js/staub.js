@@ -1,34 +1,22 @@
-// Kleiner Bodenring aus Staub bei harter Landung und beim Doppelsprung (dort heller und mit einem Lichtschimmer).
+// Staub an den Füßen: harte Landung wirbelt einen flachen Kranz auf, der Doppelsprung stößt einen Hauch nach unten weg.
+// Gerechnete Schwaden (kampf/bilderbuch.js) aus dem Teilchen-Vorrat des Zauberbilds statt eines flachen Rings.
 import * as T from 'drei';
 
+const zw = (a, b) => a + Math.random() * (b - a);
+export const STAUB = [0.105, 0.088, 0.072];   // trockenes Laub und Erde, linear
+
 export class Staub {
-  constructor(szene) {
-    this.szene = szene;
-    this.liste = [];
-    this.geo = new T.RingGeometry(0.55, 1, 48);
-    // Ein Ring bleibt immer (unsichtbar) da: sonst wirft das Freigeben des letzten Rings den Shader weg und jede Landung baut ihn neu
-    this.halter = new T.Mesh(this.geo, new T.MeshBasicMaterial({ color: '#d8d2c6', transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
-    this.halter.position.set(0, -60, 0); this.halter.frustumCulled = false;
-    szene.add(this.halter);
-  }
-  vorwaermenEnde() { this.halter.visible = false; }
-  ring(p, { radius = 1.2, farbe = '#d8d2c6', dauer = 0.45, staerke = 0.55 } = {}) {
-    const mat = new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: staerke, depthWrite: false, side: T.DoubleSide });
-    const m = new T.Mesh(this.geo, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(p.x, p.y + 0.04, p.z);
-    m.scale.setScalar(0.2);
-    this.szene.add(m);
-    this.liste.push({ m, t: 0, dauer, radius, staerke });
-  }
-  bild(dt) {
-    for (const e of this.liste) {
-      e.t += dt;
-      const u = Math.min(1, e.t / e.dauer);
-      e.m.scale.setScalar(0.2 + e.radius * (1 - (1 - u) ** 3));
-      e.m.material.opacity = e.staerke * (1 - u) ** 1.5;
-      if (u >= 1) { this.szene.remove(e.m); e.m.material.dispose(); e.weg = true; }
+  constructor() { this.bilder = null; }   // bilder: Zauberbild (start.js), solange es fehlt, staubt nichts
+  vorwaermenEnde() {}
+  // p: Boden unter den Füßen, radius: so weit läuft der Kranz (m), staerke: Dichte
+  ring(p, { radius = 1.2, dauer = 0.45, staerke = 0.55 } = {}) {
+    const B = this.bilder?.ballen; if (!B) return;
+    const n = Math.round(5 + 7 * radius);
+    for (let i = 0; i < n; i++) {
+      const a = (i + Math.random()) / n * 6.283, x = Math.cos(a), z = Math.sin(a), v = radius * zw(1.6, 2.6) / Math.max(0.3, dauer);
+      B.setzen({ p: new T.Vector3(p.x + x * 0.18, p.y + 0.1, p.z + z * 0.18), v: new T.Vector3(x * v, zw(0.1, 0.5), z * v), leben: dauer * zw(1.3, 2.2), groesse: [0.1, zw(0.22, 0.34) * (0.6 + 0.4 * radius)],
+        deck: Math.min(0.55, 0.1 + staerke * 0.6), farbe: STAUB, auftrieb: 0.15, luft: 4.5, ein: 0.05, boden: p.y });
     }
-    if (this.liste.some(e => e.weg)) this.liste = this.liste.filter(e => !e.weg);
   }
+  bild() {}
 }

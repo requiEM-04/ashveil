@@ -40,19 +40,25 @@ export class Verfolger {
 
   // punkte wie oben; rahmen() liefert { p: Fußpunkt, blick: Blickwinkel des Helden }
   kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte: this.freieBahn(punkte, rahmen()), rahmen }; this.kinoAus = null; }
-  // Steht ein Gegner zwischen Held und Kamera (imWeg liefert die Fußpunkte), läuft die Bahn gespiegelt auf der freieren Seite;
-  // ist es dort auch eng, hebt sie sich über die Köpfe und schaut herab
+  // Vier Bahnen stehen zur Wahl: wie vorgegeben oder gespiegelt, auf Brusthöhe oder über die Köpfe gehoben. Es gilt die, auf der am
+  // wenigsten Gegner (imWeg liefert ihre Fußpunkte) und Wände zwischen Held und Kamera stehen.
   freieBahn(punkte, { p, blick }) {
     const leute = (this.imWeg?.() || []).filter(g => Math.hypot(g.x - p.x, g.z - p.z) < 6);
-    if (!leute.length) return punkte;
-    const c = Math.cos(blick), s = Math.sin(blick);
-    const deckt = (qx, qz) => {   // 0 frei … 1 ganz verdeckt
+    const c = Math.cos(blick), s = Math.sin(blick), brust = new T.Vector3(p.x, p.y + 1.3, p.z), r = new T.Vector3();
+    const enge = (qx, qy, qz) => {   // 0 frei; bis 1 für einen Gegner im Bild, bis 1,5 für eine Wand dicht am Helden
       const x = qx * c + qz * s, z = qz * c - qx * s, l = Math.hypot(x, z) || 1;
-      return leute.reduce((n, g) => { const gx = g.x - p.x, gz = g.z - p.z, vor = (gx * x + gz * z) / l; return vor > 0.3 && vor < l + 0.7 ? Math.max(n, 1 - Math.abs(gx * z - gz * x) / l / 1.1) : n; }, 0);
+      const g = leute.reduce((n, g) => { const gx = g.x - p.x, gz = g.z - p.z, vor = (gx * x + gz * z) / l; return vor > 0.3 && vor < l + 0.7 ? Math.max(n, 1 - Math.abs(gx * z - gz * x) / l / 1.1) : n; }, 0);
+      r.set(x, qy - 1.3, z); const weit = r.length();
+      return Math.max(0, g) * (qy > 2.5 ? 0.3 : 1) + Math.max(0, 1.7 - this.frei(brust, r.divideScalar(weit), weit)) / 1.7 * 1.5;
     };
-    const enge = m => punkte.map(([, a, , art], i) => { const b = art === 'halten' ? a : (punkte[i + 1] || punkte[i])[1]; return Math.max(deckt(a[0] * m, a[2]), deckt((a[0] + b[0]) / 2 * m, (a[2] + b[2]) / 2), deckt(b[0] * m, b[2])); });
-    const summe = l => l.reduce((a, b) => a + b, 0), hier = enge(1), dort = enge(-1), m = summe(dort) < summe(hier) - 0.2 ? -1 : 1, eng = m < 0 ? dort : hier;
-    return punkte.map(([t, [x, y, z], [bx, by, bz], ...rest], i) => [t, [x * m, Math.max(eng[i], eng[i - 1] && punkte[i - 1][3] !== 'halten' ? eng[i - 1] : 0) > 0.25 ? Math.max(y, 2.6) : y, z], [bx * m, by, bz], ...rest]);
+    const lage = ([x, y, z], m, h) => [x * m, h && z > 0 ? Math.max(y, 2.6) : y, z];
+    let beste = null;
+    for (const [m, h] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) {
+      let n = h * 0.3 + (m < 0 ? 0.05 : 0);
+      punkte.forEach(([, a, , art], i) => { const q = lage(a, m, h), w = art !== 'halten' && punkte[i + 1] && lage(punkte[i + 1][1], m, h); n += enge(...q); if (w) n += enge(...q.map((v, k) => (v + w[k]) / 2)); });
+      if (!beste || n < beste.n) beste = { n, m, h };
+    }
+    return punkte.map(([t, a, [bx, by, bz], ...rest]) => [t, lage(a, beste.m, beste.h), [bx * beste.m, by, bz], ...rest]);
   }
   kinoEnde() { if (!this.kino) return; this.kino = null; this.kinoAus = { t: 0, p: this.k.position.clone(), q: this.k.quaternion.clone() }; }
   kinoBild(dt) {

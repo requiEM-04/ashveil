@@ -205,7 +205,7 @@ async function start() {
   }
   const { START, START_BLICK } = KARTE;
   if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = (KARTE.UNTER || '').replace(' (Entwurf)', ''); }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null, spreng = null, rituale = [] } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null, spreng = null, rituale = [], stellen = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick, bahn] of puppenPlaetze) { const p = puppen.setzen(x, z, blick); if (bahn) p.bahn = { ...bahn, u: bahn.start ?? 0, r: 1 }; }
@@ -246,9 +246,9 @@ async function start() {
   // HUD wächst mit dem Fenster: 1280×720 = 1, 1920×1080 = 1,35 (über CSS zoom an den HUD-Teilen)
   const hudGroesse = () => document.documentElement.style.setProperty('--hud', Math.min(1.35, Math.max(1, Math.min(innerHeight / 800, innerWidth / 1422))).toFixed(3));
   hudGroesse(); addEventListener('resize', hudGroesse);
-  const staub = new Staub(grafik.szene);
-  // Druckring bei harter Landung, Wind-Ring beim Luft-Dash: auf dem hellen Testboden Ruß, im Wald helle Asche
-  const druck = new Druckwelle(grafik.szene, KARTE === testKarte ? { farbe: '#4a4038', staerke: 1.5 } : { farbe: '#7f776d', staerke: 0.8 });
+  const staub = new Staub();
+  // Staub, Laub und Erde bei harter Landung, Aschekranz beim Luft-Dash
+  const druck = new Druckwelle();
   // Wind-Schweife an Händen und Füßen im schnellen Flug und beim Luft-Dash
   const windSchweif = new Windschweif(grafik.szene, held, KARTE === testKarte ? { farbe: '#4a4038', staerke: 1.4 } : { farbe: '#b3a89a' });
   const lauf = parkour ? new Parkour(parkour, $('#parkour')) : null;
@@ -298,6 +298,8 @@ async function start() {
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
   // Zauber mit echtem Feuer (Volumen), Funken, Rauch, Blitz und Schlund; auf „leicht“ mit weniger Schritten im Feuer
   const zauberbild = new Zauberbild(grafik.szene, { kamera: grafik.kamera, effekte, stufe: grafik.stufe });
+  staub.bilder = druck.bilder = zauberbild;   // Staub der Bewegung kommt aus demselben Teilchen-Vorrat
+  for (const S of [stellen, arena?.stellen]) if (S) S.bilder = zauberbild;   // Funken und Rauch der Feuerstellen ebenso
   strohmaenner.zb = zauberbild; heldFuss = () => steuerung.fuss;
   if (arenaStroh) arenaStroh.zb = zauberbild;
   // Nachbild (Leuchten, Hitzeflimmern, Frost, Blitz) und Bildrand-Puls bei Treffern (hängt an der Kamera)
@@ -509,7 +511,7 @@ async function start() {
   };
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
   // ?tg: Prüf-Zugriff wie bei ?ohnefang, aber sonst wie im echten Spiel (Pause, Maus, Konto)
-  if (kq.has('ohnefang') || kq.has('tg')) window.__tg = { klasseAnziehen: k => klasseAnziehen(loader, held, k), steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, strohmaenner, ziele, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, boss, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler, krypta, innen, druck, windSchweif, kamWaende };
+  if (kq.has('ohnefang') || kq.has('tg')) window.__tg = { klasseAnziehen: k => klasseAnziehen(loader, held, k), steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, strohmaenner, ziele, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, boss, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler, krypta, innen, druck, windSchweif, aufstieg, kamWaende };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -1004,7 +1006,7 @@ async function start() {
     kam.folgen(dt, fz);
     wind.bild(dt, eingabe.gefangen && !kam.kino ? Math.min(1, ((kam.tempoSicht || 0) + (kam.stossSicht || 0)) / 8) : 0);
     held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino) && !(kam.kopfNah && !kam.kino));
-    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot);
+    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot, kam.egoIst > 0.05);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
     karteBild?.(dt, !!waffen.imKampf?.());                       // Karten mit eigenem Takt (Elbfurt: Flammen, Lichtflackern, Nebel)

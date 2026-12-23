@@ -36,6 +36,8 @@ export const BLAETTER = {
   aufbruch: { datei: 'aufbruch.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
   // Erdstoß vom Boden (Fuß am unteren Rand), zwei Varianten zu 32 Bildern: Deckung, Anteil Dreck (Rest Staub), Licht, helle Krumen
   erdstoss: { datei: 'erdstoss.webp', sp: 8, ze: 8, b: 192, h: 192 },
+  // Nachlauf einer Klinge, längs endlos, drei Zeilen: Rauch und Glut eines Stadiums, dann Rauch und Glut des nächsten
+  schwung: { datei: 'schwung.webp', sp: 1, ze: 1, b: 1024, h: 1023, kachel: true },
   kruste: { datei: 'kruste.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
 };
 const GELADEN = {}, WARTEN = [];

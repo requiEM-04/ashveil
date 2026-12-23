@@ -1,28 +1,32 @@
 // Wind-Schweife an Händen und Füßen (Reel 192): im schnellen Flug und beim Luft-Dash ziehen Hände und Füße kurze, blasse
 // Luftfahnen hinter sich her. Bänder zur Kamera gedreht, vorn schmal und deutlich, hinten breit und verweht; Asche statt Weiß.
 import * as T from 'drei';
+import { blatt, vormult } from './kampf/bilderbuch.js?v=n0.118';
+import { UMGEBUNG } from './kampf/feuer.js?v=n0.118';
+
+const { Fn, float, vec2, vec3, vec4, uv, uniform, texture, abs, pow, smoothstep } = T.TSL;
 
 const N = 10;          // Punkte je Fahne
 const ALTER = 0.1;     // s, so lang reicht eine Fahne zurück (kurze Fetzen, keine Schnüre)
 const KNOCHEN = ['WristL', 'WristR', 'FootL', 'FootR'];
 
-function verlauf() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
-  const g = c.getContext('2d'), d = g.createImageData(128, 32);
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 128; x++) {
-    const u = x / 127, v = Math.abs(y / 31 * 2 - 1);
-    const a = (1 - u) ** 1.6 * (1 - v * v) * Math.min(1, u * 12 + 0.25);
-    const i = (y * 128 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = Math.round(a * 255);
-  }
-  g.putImageData(d, 0, 0);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
-  return t;
+// Fäden aus dem gerechneten Nachlauf (kampf/bilderbuch.js), längs verweht; nimmt nur das Licht der Umgebung an, leuchtet nachts nicht
+function stoff(farbe) {
+  const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
+  const U = { deck: uniform(0), lauf: uniform(0) }, { t } = blatt('schwung');
+  m.colorNode = Fn(() => {
+    const u = uv().x, v = uv().y, quer = abs(v.sub(0.5)).mul(2);
+    const b = texture(t, vec2(u.mul(0.16).add(U.lauf), v.mul(0.8).add(0.1).add(1).div(3)));
+    const a = pow(float(1).sub(u), 1.5).mul(float(1).sub(quer.mul(quer))).mul(smoothstep(0, 0.12, u)).mul(b.x.mul(0.5).add(b.y.mul(0.9))).mul(U.deck);
+    return vec4(vec3(farbe).mul(UMGEBUNG.mul(0.9).add(0.03)).mul(a), a);
+  })();
+  return { m, U };
 }
 
 export class Windschweif {
   constructor(szene, held, { farbe = '#cbbfae', staerke = 1 } = {}) {
     this.held = held; this.staerke = staerke;
-    this.mat = new T.MeshBasicMaterial({ map: verlauf(), color: farbe, transparent: true, depthWrite: false, side: T.DoubleSide, opacity: 0 });
+    const S = stoff(uniform(new T.Color(farbe))); this.mat = S.m; this.U = S.U;
     this.fahnen = KNOCHEN.map(name => {
       const geo = new T.BufferGeometry();
       const pos = new Float32Array(N * 2 * 3), uv = new Float32Array(N * 2 * 2), idx = [];
@@ -42,7 +46,7 @@ export class Windschweif {
     this.zeit += dt;
     this.st += (ziel - this.st) * Math.min(1, dt * (ziel > this.st ? 14 : 5));
     const an = this.st > 0.02;
-    this.mat.opacity = Math.min(1, 0.24 * this.staerke * this.st);
+    this.U.deck.value = 0.6 * this.staerke * this.st; this.U.lauf.value = (this.zeit * 1.4) % 1;
     const kp = kamera.getWorldPosition(this._k);
     for (const F of this.fahnen) {
       if (!an) { F.m.visible = false; F.punkte.length = 0; continue; }
@@ -59,7 +63,7 @@ export class Windschweif {
         const ax = A.x + (B.x - A.x) * f, ay = A.y + (B.y - A.y) * f + fussY, az = A.z + (B.z - A.z) * f;
         const t = this._t.set(A.x - B.x, A.y - B.y, A.z - B.z);
         const s = this._s.set(ax - kp.x, ay - kp.y, az - kp.z).cross(t);
-        const l = s.length() || 1, w = (0.03 + 0.08 * u) * this.st;
+        const l = s.length() || 1, w = (0.04 + 0.1 * u) * this.st;
         s.multiplyScalar(w / l);
         F.pos.set([ax + s.x, ay + s.y, az + s.z, ax - s.x, ay - s.y, az - s.z], i * 6);
       }

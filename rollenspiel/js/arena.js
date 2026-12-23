@@ -10,6 +10,7 @@ import * as T from 'drei';
 import { festerQuader, festesNetz, festeSaeule } from './physik.js?v=n0.118';
 import { schachMaterial } from './grafik.js?v=n0.118';
 import { feuerKoerper } from './kampf/feuer.js?v=n0.118';
+import { Feuerstellen } from './kampf/feuerstellen.js?v=n0.118';
 import * as toene from './kampf/toene_datei.js?v=n0.118';
 
 export const ARENA = { x: 0, y: 0, z: -1100 };
@@ -101,6 +102,7 @@ export class Arena {
 
     // Feuerschalen auf dem obersten Rang: Säule, Schale, Flamme (zünden bei der Ankunft der Reihe nach, vom Tor aus)
     const klein = stufe === 'leicht', oben = RAENGE.at(-1)[2], rs = 42.9;
+    this.stellen = new Feuerstellen(this.szene);
     for (let i = 0; i < 8; i++) {
       const w = (i + 0.5) / 8 * Math.PI * 2, x = Math.cos(w) * rs, z = Math.sin(w) * rs;
       const saeule = netz(new T.CylinderGeometry(0.32, 0.4, 1.7, 10), steinHell); saeule.position.set(x, oben + 0.85, z);
@@ -110,8 +112,11 @@ export class Arena {
       K.gruppe.position.set(x, oben + 1.95, z); K.gruppe.scale.setScalar(0.001); g.add(K.gruppe);
       // Reihenfolge: Winkelabstand zum Tor (0 rad)
       const ab = Math.abs(Math.atan2(Math.sin(w), Math.cos(w)));
-      this.feuer.push({ K, warte: 0.25 + ab / Math.PI * 0.75, an: false, p: V(M.x + x, M.y + oben + 2.2, M.z + z) });
+      const m = { an: 0 };
+      this.stellen.dazu({ p: V(M.x + x, M.y + oben + 1.95, M.z + z), gr: 0.8, m, funken: 5, rauch: 1.4, schein: { st: 8, weite: 11, hoch: 0.7 } });
+      this.feuer.push({ K, m, warte: 0.25 + ab / Math.PI * 0.75, an: false, p: V(M.x + x, M.y + oben + 2.2, M.z + z) });
     }
+    this.stellen.fertig();
     // Plätze der Strohmänner: Ringe in der Osthälfte (vom Tor aus vorn), Blick zur Mitte, nicht direkt vor dem Tor
     this.plaetze = [];
     for (const [r, ab] of [[8, 0.3], [14, 0], [20, 0.5], [26, 0.2]]) {
@@ -245,15 +250,17 @@ export class Arena {
     const r = Math.max(0.8 * Math.pow(this.naeh, 1.4), b * 0.9);
     this.rand.style.opacity = r > 0.002 ? r.toFixed(3) : '0';
     // Feuerschalen: zünden der Reihe nach, flackern dann; nur in der Arena sichtbar
+    if (this.stellen.schein) this.stellen.schein.visible = this._drin;
     for (const f of this.feuer) {
       f.K.gruppe.visible = this._drin;
-      if (!this._drin) continue;
+      if (!this._drin) { f.m.an = 0; continue; }
       f.K.U.zeit.value += dt;
       const u = this.zuendT - f.warte;
       if (u > 0 && !f.an) { f.an = true; this.effekte?.funken(f.p, '#ffb15a', 22, 5, 0.8); this.effekte?.blitz(f.p, '#ffcf8a', 2.2, 0.25); }
       const s = u <= 0 ? 0.001 : glatt(u / 0.3) * (1 + 0.5 * Math.exp(-u * 5) * Math.sin(u * 20));
-      f.K.gruppe.scale.setScalar(Math.max(0.001, s));
+      f.K.gruppe.scale.setScalar(Math.max(0.001, s)); f.m.an = s < 0.01 ? 0 : s;
     }
+    if (this._drin) this.stellen.schritt(dt, fuss);
   }
 
   // Prüfhilfe / ?arena: Lage am Tor (Blick zur Mitte)

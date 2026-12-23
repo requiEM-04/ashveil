@@ -12,7 +12,7 @@
 import * as T from 'drei';
 import { BALL_AUF, feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen, paletteU } from './feuer.js?v=n0.118';
 import { RUHE } from '../ruhe.js?v=n0.118';
-import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
+import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, BALLEN_HEISS, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
 import { Blitzfiguren } from './blitzfiguren.js?v=n0.118';
 import { Faeden } from './faden.js?v=n0.118';
 import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.118';
@@ -61,7 +61,7 @@ function stilAus(E) {
   stilFelder(E);
   paletteSetzen('element', E.palette); paletteSetzen('elementKoerper', E.paletteKoerper); paletteSetzen('elementMarke', E.paletteMarke);
   E_RAUCH.value.set(E.rauch); E_RAUCH_TIEF.value.set(E.rauchTief);
-  BALLEN_GLUT.value.setRGB(...E.rauchGlut);
+  BALLEN_GLUT.value.setRGB(...E.rauchGlut); BALLEN_HEISS.value.setRGB(...E.glut);
   FLECK_HEISS.value.setRGB(...E.fleckHeiss); FLECK_WEISS.value.setRGB(...E.fleckWeiss);
   FLECK_RUSS.value.setRGB(...E.fleckRuss); FLECK_RAND.value.setRGB(...E.fleckRand); FLECK_ASCHE.value.setRGB(...E.fleckAsche);
 }
@@ -155,8 +155,8 @@ export class Zauberbild {
     spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, palette: 'elementKoerper', rauchFarbe: E_RAUCH, schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
     // Rückmeldung 09.12.: bei normalen Hieben weniger (blasser, etwas kürzer), damit man den Weg der Klinge sieht; weiche Enden, nichts abgeschnitten
-    this.schweifR = new Schweif(szene, 'rauch', { leben: 0.42, farbe: STIL.E.schweif, nach: 0.14 });
-    this.schweifR.U.deck.value = 0.7; this.schweifR.U.enden.value = 0.12;
+    this.schweifR = new Schweif(szene, { leben: 0.42, farbe: STIL.E.schweif, nach: 0.14 });
+    this.schweifR.U.enden.value = 0.12;
     this._klingenPools(szene);  // große Krieger-Hiebe: Rauch-Sicheln aus dem gleichen Stoff (klingenbild.js)
     this._blutPools(szene);    // Blut: Blutmond-Scheibe (blutbild.js)
     this._railPools(szene);    // Railgun-Strahl (Schütze Ulti): Kern mit Wendeln, Nachglühen, Rauchband (railbild.js)
@@ -194,7 +194,7 @@ export class Zauberbild {
     VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen ?? 0.5; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0;
     BALL_AUF.value = E.art === 'gift' ? -1 : 1; PLASMA.farbe.value.set(E.licht); PLASMA.kern.value.setRGB(...E.blitzKern);
     this.figuren.U.farbe.value.set(E.licht); this.figuren.U.kern.value.setRGB(...E.blitzKern);
-    this.schweifR.U.farbe.value.set(E.schweif); this.schweifR.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); this.schweifR.U.deck.value = E.art === 'wasser' ? 0 : E.schweifDeck ?? 0.7; this.schweifR.U.glatt.value = E.schweifGlatt ?? 1;   // Wasser und Blut: flüssiges Band; sonst glatter Schwung   // Blut: dunkles Blut statt schwarzer Rauch
+    this._schwungElement(this.schweifR, E); this.schweifR.U.deck.value = E.art === 'wasser' ? 0 : E.schweifDeck ?? 0.8; this.schweifR.U.glut.value = { feuer: 0.5, blitz: 0.5, gift: 0.35 }[E.art] ?? 0;   // Wasser und Blut: flüssiges Band (blutbild.js)
     if (this.puls?.farbe) this.puls.farbe.value.set(E.bildrand);
     this.nachbild?.akzent?.(E.einfrieren.akzent, E.einfrieren.weite);
     this._wasserElement?.(E);
@@ -376,7 +376,7 @@ export class Zauberbild {
   }
 
   // ---------- Treffer (Nahkampf und Zauber am Ziel) ----------
-  // Tintenstoß aus schwarzem Rauch, Glutfunken in Schlagrichtung, kurzes Licht. staerke ~0,5 … 1,5
+  // Flammen und schwarzer Rauch schlagen in Schlagrichtung heraus, Glutfunken, kurzes Licht. staerke ~0,5 … 1,5
   treffer(p, richtung = v3(0, 0, 1), staerke = 1) {
     const st = klemm(staerke, 0.3, 1.8), r = richtung.clone().normalize();
     if (STIL.gift) { this._giftTreffer(p, r, st); return; }
@@ -390,10 +390,7 @@ export class Zauberbild {
       return;
     }
     this.blitzLicht(p, STIL.licht, 5 * st, 12, 3.5);
-    for (let i = 0; i < 5 * st; i++) {
-      const d = r.clone().add(v3(zw(-0.8, 0.8), zw(-0.6, 0.8), zw(-0.8, 0.8))).normalize();
-      this.ballen.setzen({ p: p.clone().addScaledVector(d, 0.15), v: d.multiplyScalar(zw(1.5, 5)), leben: zw(0.6, 1.4), groesse: [0.08, zw(0.25, 0.5)], deck: 0.6, farbe: STIL.russ, glut: 0.12, glutAb: 3, luft: 3.5, auftrieb: 0.4, ein: 0.02 });
-    }
+    this._stichflamme(p, r, st);
     this.funkenRegen(p, Math.round(30 * st), { richtung: r, buendel: 0.4, v0: 2, v1: 8, l0: 0.3, l1: 1.0, breite: 0.035, schwer: 0.5 });
   }
   // Wuchtschlag am Boden (Hammer geladen): Glutring läuft flach nach außen, Brandfleck, Staubring, Funken, kurzer Stoß im Bild

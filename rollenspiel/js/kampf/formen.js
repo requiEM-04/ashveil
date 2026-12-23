@@ -60,13 +60,23 @@ export const FORMEN = {
       return;
     }
     if (zuf() < 0.8 * st) this.funkenH.setzen({ p: p.clone().add(v3(zw(-0.05, 0.05), 0, zw(-0.05, 0.05))), v: v3(zw(-0.2, 0.2), zw(0.6, 1.4), zw(-0.2, 0.2)), leben: zw(0.3, 0.6), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.014, schwer: -0.1, luft: 1.2 });
-    if (zuf() < 0.35 * st) this.ballenH.setzen({ p: p.clone(), v: v3(0, zw(0.4, 0.8), 0), leben: zw(0.5, 0.9), groesse: [0.04, 0.18], deck: 0.7, farbe: E.rauchT, glut: 0.6, glutAb: 3, auftrieb: 0.4, luft: 1.2 });
+    // selten, dafür größer und dünn: viele kleine Ballen sehen aus wie Kügelchen am Körper
+    if (zuf() < 0.1 * st) this.ballenH.setzen({ p: p.clone(), v: v3(zw(-0.1, 0.1), zw(0.4, 0.8), zw(-0.1, 0.1)), leben: zw(0.8, 1.3), groesse: [0.05, zw(0.3, 0.45)], deck: 0.4, farbe: E.rauchT, glut: 1, glutAb: 3, auftrieb: 0.4, luft: 1.2 });
   },
   // Kontakt: 2–3 Bilder heller Kern (kurze, breite Funken, die sofort vergehen)
   _kern(p, st = 1) {
     const E = this.element, f = E.kern ?? E.glut.map(x => x * 1.8);
     for (let i = 0; i < 5; i++) this.funkenH.setzen({ p: p.clone(), v: v3(zw(-1, 1), zw(-0.6, 1), zw(-1, 1)).normalize().multiplyScalar(zw(4, 9) * st), leben: zw(0.05, 0.09), farbe: f, breite: 0.05 * st, schwer: 0, luft: 0, streck: 0.03 });
     if (E.art === 'blitz') this._bogen(p.clone(), p.clone().add(v3(zw(-0.3, 0.3), zw(-0.2, 0.3), zw(-0.3, 0.3))), { leben: 0.07, breite: 0.35, held: true });
+  },
+  // Feuer schlägt aus einer Trefferstelle in Richtung r: kleine Flammen als Fächer, zwei Rußwolken ziehen nach (Welt-Zeit)
+  _stichflamme(p, r, st = 1) {
+    const E = this.element;
+    for (let i = 0; i < 3 + Math.round(2 * st); i++) {
+      const d = r.clone().add(v3(zw(-0.7, 0.7), zw(-0.4, 0.8), zw(-0.7, 0.7))).normalize();
+      this.feuerballen.setzen({ p: p.clone().addScaledVector(d, 0.05), v: d.multiplyScalar(zw(2, 5) * (0.6 + 0.4 * st)), groesse: [0.07, zw(0.22, 0.38) * (0.5 + 0.5 * st)], leben: zw(0.22, 0.42), kraft: 1.2, von: 0.04, luft: 5, auftrieb: 1.6 });
+    }
+    for (let i = 0; i < 2; i++) this.ballen.setzen({ p: p.clone(), v: r.clone().multiplyScalar(zw(0.6, 1.6)).add(v3(zw(-0.3, 0.3), zw(0.3, 0.8), zw(-0.3, 0.3))), leben: zw(0.8, 1.3), groesse: [0.1, zw(0.35, 0.55) * (0.5 + 0.5 * st)], deck: 0.55, farbe: E.rauchT, glut: 1, glutAb: 3, auftrieb: 0.5, luft: 2.2, warte: 0.05 });
   },
   // Flamme aus dem Pool, die kurz aufsteht und vergeht (Welt-Zeit); ohne freie Flamme nur Funken
   _flammeKurz(p, r, h, dauer = 0.68) {
@@ -165,10 +175,10 @@ export const FORMEN = {
       this._giftTreffer(p, r, 0.7 * st);
       if (ziel?.folgen) this._giftDampf(ziel.folgen, 1.2 + 0.8 * st);
     } else {
-      // Feuer: Funken in Schlagrichtung, zwei kleine Rußballen, der Mantel fängt Feuer. Kein Explosionsball, kein Aufleuchten
+      // Feuer: Flammen schlagen in Schlagrichtung heraus, dazu Funken und Ruß, der Mantel fängt Feuer. Kein Explosionsball, kein Aufleuchten
+      this._stichflamme(p, r, 0.7 * st);
       this.blitzLicht(p.clone().addScaledVector(r, -0.4), E.licht, 2.5 * st, 12, 3);
       this.funkenRegen(p, Math.round(20 * st), { richtung: r, buendel: 0.4, v0: 2, v1: 8, l0: 0.3, l1: 0.9, breite: 0.03, schwer: 0.5 });
-      for (let i = 0; i < 2 * st; i++) this.ballen.setzen({ p: p.clone().add(v3(zw(-0.12, 0.12), zw(-0.15, 0.15), zw(-0.12, 0.12))), v: r.clone().multiplyScalar(zw(0.4, 1.4)).add(v3(0, zw(0.4, 0.9), 0)), leben: zw(0.7, 1.2), groesse: [0.08, zw(0.25, 0.42) * st], deck: 0.8, farbe: E.rauchT, glut: 0.5, glutAb: 3, auftrieb: 0.5, luft: 1.8 });
       if (ziel?.folgen) this.brennen({ folgen: ziel.folgen }, 1.6 + 1.0 * st);
     }
     this._kern(p.clone().addScaledVector(r, -0.15), schwer ? st * 1.25 : st);
@@ -201,7 +211,7 @@ export const FORMEN = {
       return;
     }
     this.funkenRegen(p, Math.round(28 * st), { richtung: gegen, buendel: 0.45, v0: 2, v1: 7, l0: 0.2, l1: 0.6, breite: 0.022, schwer: 0.5 });
-    for (let i = 0; i < 4 * st; i++) this.ballen.setzen({ p: p.clone(), v: gegen.clone().add(v3(zw(-0.6, 0.6), zw(0, 0.8), zw(-0.6, 0.6))).multiplyScalar(zw(0.8, 2)), leben: zw(0.5, 1), groesse: [0.06, 0.28], deck: 0.8, farbe: E.rauchT, glut: 0.5, glutAb: 3, auftrieb: 0.3, luft: 2.2 });
+    this._stichflamme(p, gegen, 0.8 * st);
     this.blitzLicht(p, E.lichtFunke, 4 * st, 10, 3);
   },
 
@@ -228,7 +238,8 @@ export const FORMEN = {
     for (let i = 0; i < 2; i++) this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(tempo), leben: flug, farbe: E.leuchtspur, breite: (nadel ? 0.011 : 0.016) * st + 0.006, schwer: 0, luft: 0, streck: 0.05 });
     this.lauf(e => {
       const u = Math.min(1, e.t / flug), p = a.clone().lerp(b, u);
-      if (zuf() < (nadel ? 0.35 : 0.6)) this.ballen.setzen({ p, v: v3(zw(-0.1, 0.1), zw(0.1, 0.3), zw(-0.1, 0.1)), leben: zw(0.5, 0.9), groesse: [0.04, (nadel ? 0.1 : 0.16) * st], deck: 0.55, farbe: E.rauchT, glut: 0.3, glutAb: 3, auftrieb: 0.2, luft: 1.5 });
+      if (zuf() < (nadel ? 0.2 : 0.5)) this.ballen.setzen({ p, v: v3(zw(-0.1, 0.1), zw(0.1, 0.3), zw(-0.1, 0.1)).addScaledVector(d, 1.5), leben: zw(0.6, 1), groesse: [0.05, zw(0.2, 0.3) * st], deck: nadel ? 0.22 : 0.4, farbe: E.rauchT, glut: 1, glutAb: 4, auftrieb: 0.2, luft: 1.5 });
+      if (!nadel && E.art === 'feuer' && e.t > 0) this.feuerballen.setzen({ p, v: d.clone().multiplyScalar(tempo * 0.12), groesse: [0.06 * st, 0.13 * st], leben: zw(0.12, 0.22), kraft: 1.2, von: 0.05, luft: 4, auftrieb: 0.6 });
       if (u >= 1) { if (prall) this.funkenRegen(b, Math.round(10 * st), { richtung: d.clone().negate(), buendel: 0.45, v0: 1.5, v1: 5, l1: 0.5, breite: 0.018 }); return false; }
     }, true);
     return flug;
@@ -422,14 +433,29 @@ export const FORMEN = {
     if (E.art === 'blitz') for (let i = 0; i < 2; i++) this._bogen(s.clone(), s.clone().addScaledVector(d, zw(0.3, 0.6)).add(v3(zw(-0.15, 0.15), zw(-0.15, 0.15), zw(-0.15, 0.15))), { leben: 0.08, breite: 0.3, held: true });
     else if (E.art === 'wasser') { this._tropfenRegen(s.clone().addScaledVector(d, 0.1), Math.round(24 * st), { f: this.tropfenH, richtung: d, buendel: 0.7, v0: 3, v1: 9, l0: 0.25, l1: 0.5 }); this._schaum(s.clone().addScaledVector(d, 0.2), 2, { b: this.ballenH, richtung: d, buendel: 0.7, v0: 1, v1: 3, g: 0.5 * st }); }
     else if (E.art === 'gift') for (let i = 0; i < 4 * st; i++) this._gas(s.clone().addScaledVector(d, zw(0.15, 0.5)), { b: this.ballenH, v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.5, glut: 0.6, auftrieb: 0.1, luft: 2, ein: 0.03 });
-    else for (let i = 0; i < 4 * st; i++) this.ballenH.setzen({ p: s.clone().addScaledVector(d, zw(0.15, 0.5)), v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.7, farbe: E.rauchT, glut: 0.4, glutAb: 4, auftrieb: 0.3, luft: 2 });
+    else if (E.art === 'feuer') {   // Stichflamme: hinten dick, vorn spitz, danach zwei Rußwolken
+      for (let i = 0; i < 4 + 4 * st; i++) this.feuerballen.setzen({ p: s.clone().addScaledVector(d, 0.05 + i * 0.07), v: d.clone().multiplyScalar(3 + i * 1.6).add(v3(zw(-0.5, 0.5), zw(-0.3, 0.6), zw(-0.5, 0.5))), groesse: [0.07, zw(0.2, 0.3) * (0.5 + 0.6 * st)], leben: zw(0.14, 0.26), kraft: 1.3, von: 0.04, luft: 7, auftrieb: 0.8 });
+      for (let i = 0; i < 2; i++) this.ballenH.setzen({ p: s.clone().addScaledVector(d, 0.3 + i * 0.3), v: d.clone().multiplyScalar(zw(1, 2)).add(v3(0, 0.3, 0)), leben: zw(0.9, 1.4), groesse: [0.1, zw(0.35, 0.5) * (0.5 + 0.5 * st)], deck: 0.5, farbe: E.rauchT, glut: 1, glutAb: 3, auftrieb: 0.35, luft: 2, warte: 0.05 });
+    } else for (let i = 0; i < 4 * st; i++) this.ballenH.setzen({ p: s.clone().addScaledVector(d, zw(0.15, 0.5)), v: d.clone().multiplyScalar(zw(1, 3)).add(v3(zw(-0.3, 0.3), zw(0, 0.4), zw(-0.3, 0.3))), leben: zw(0.8, 1.4), groesse: [0.05, zw(0.18, 0.32) * st], deck: 0.7, farbe: E.rauchT, glut: 0.4, glutAb: 4, auftrieb: 0.3, luft: 2 });
     for (let i = 0; i < 3; i++) this._hauch(s.clone().addScaledVector(d, 0.1), 1.2);
   },
 
   // Durchschuss (Schütze Q): Spur läuft mit 90 m/s die ganze Linie entlang und bleibt als Element-Faden kurz stehen. Welt-Zeit
   durchschuss(a, b, st = 1) {
     const E = this.element, d = b.clone().sub(a), L = d.length(); d.normalize();
-    if (E.art === 'blitz') { this._strahl(a, b, { breite: 1.0 * st, leben: 0.32, wild: 0.18, neu: [0, 0.06, 0.14] }); this.blitzLicht(a, E.lichtFunke, 14, 8, 4); return; }
+    // Feuer und Blut: brennendes Band aus dem Klingen-Nachlauf, das hinter der Kugel aufreißt, dazu kleine Flammen und Glut
+    // Wasser und Erde ziehen dasselbe Band in ihrem Stoff, dazu Tropfen oder Krumen (unten)
+    if (E.art !== 'blitz' && E.art !== 'gift') this._kugelBand?.(a, b, 90, { st: 4.2 * st, leben: 0.85, glut: 1.1, doppel: true });
+    if (E.art === 'feuer' || E.blutBand) {
+      for (let x = 0.5; x < Math.min(L, 24); x += zw(0.7, 1.3)) {
+        const p = a.clone().addScaledVector(d, x), w = x / 90;
+        if (E.art === 'feuer') this.feuerballen.setzen({ p, v: v3(zw(-0.3, 0.3), zw(-0.2, 0.3), zw(-0.3, 0.3)).addScaledVector(d, zw(3, 7)), groesse: [0.04, zw(0.1, 0.18) * st], leben: zw(0.16, 0.3), kraft: 1.2, von: 0.05, luft: 4, auftrieb: 0.5, warte: w });
+        this.bei(w, () => this.funken.setzen({ p: p.clone(), v: v3(zw(-0.6, 0.6), zw(0, 1), zw(-0.6, 0.6)).addScaledVector(d, zw(0, 3)), leben: zw(0.4, 0.9), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.016, schwer: 0.25, luft: 1.4 }));
+      }
+      return;
+    }
+    // wild: auf langen Bahnen flacher, sonst schlägt der Blitz meterhoch aus
+    if (E.art === 'blitz') { this._strahl(a, b, { breite: 1.0 * st, leben: 0.32, wild: Math.min(0.18, 1.6 / L), neu: [0, 0.06, 0.14] }); this.blitzLicht(a, E.lichtFunke, 14, 8, 4); return; }
     for (let i = 0; i < 3; i++) this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(90), leben: L / 90, farbe: E.leuchtspur, breite: 0.022, schwer: 0, luft: 0, streck: 0.06 });
     let w0 = 0;
     this.lauf(e => {

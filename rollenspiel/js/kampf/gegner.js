@@ -203,7 +203,7 @@ const WELLEN = (n, spieler = 1) => {
   if (n >= 2) liste[0] = 'hauptmann';
   return liste;
 };
-const KLINGE = [0.35, 0.88];
+const KLINGE = [0.35, 0.88], HAND = [-0.12, 0.22];
 const UNTEN = new T.Vector3(0, -1, 0);
 
 export class Gegner {
@@ -330,7 +330,7 @@ export class Gegner {
       aktiv: false, tot: true, leben: 0, anzeige: 0, nach: 0, zeigen: 0,
       blick: 0, v: V(), vy: 0, stoss: V(), tempo: 0, zustand: 'aus', t: 0, angriff: null, pause: 0, token: false,
       winkel: 0, kreis: 1, folge: 0, leuchten: 0, samen: Math.random(),
-      schweif: this.effekte.schweif('#ff5a4a', 12),
+      schweif: this.effekte.schweif('#ff5a4a'),
     };
     this.handles.set(kapsel.collider.handle, { puppe: g, teil: 'rumpf' });
     return g;
@@ -1415,7 +1415,9 @@ export class Gegner {
       // Schweif an der Klinge
       if (g.schweif.an) {
         const ws = g.held.waffen.schwert;
-        if (ws) { ws.obj.updateWorldMatrix(true, false); g.schweif.lage(ws.obj.localToWorld(V(0, 0, KLINGE[0])), ws.obj.localToWorld(V(0, 0, KLINGE[1]))); }
+        // ohne sichtbare Klinge (Besessener schlägt mit der Hand) hängt der Schweif an der Hand statt an einem unsichtbaren Schwert
+        const K = ws && !ws.halter.visible ? HAND : KLINGE;
+        if (ws) { ws.obj.updateWorldMatrix(true, false); g.schweif.lage(ws.obj.localToWorld(V(0, 0, K[0])), ws.obj.localToWorld(V(0, 0, K[1]))); }
       }
       g.schweif.bild(dt);
       if (g.laterne) this.laterneBild(g, dt);

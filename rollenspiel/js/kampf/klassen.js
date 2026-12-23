@@ -948,7 +948,7 @@ export class Faehigkeiten {
     const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
     const n = S[0] + (S[1] - S[0]) * l;
     const reihe = this.linieRaum(a, r, L, RAIL.breite);
-    // Strahl mit Nacheffekt (railbild.js): Kern mit Wendeln, Nachglühen, Ionenspur, Rauchband, Austritt an jedem Gegner
+    // Strahl mit Nacheffekt (railbild.js): Kern, Glutlagen, Ionenspur, Rauchband, Austritt an jedem Gegner
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
     this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()), breite: RAIL.breite });
     ww.effekte.wucht?.({ wackeln: 10 + 10 * l });
