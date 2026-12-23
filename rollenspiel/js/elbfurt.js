@@ -307,7 +307,7 @@ function netzeAus(knoten) {
   knoten.updateMatrixWorld(true);
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
-    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && /^linie/.test(o.name))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
+    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && (/^linie/.test(o.name) || /^ritualkreis/.test(o.parent?.name || o.name)))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
     const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?glut/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });

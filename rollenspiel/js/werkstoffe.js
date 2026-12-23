@@ -11,6 +11,7 @@ const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
 // tex: Bildpaar · uv: Meter je UV-Einheit im Bausatz · gross: Kachel in Metern (Zahl oder [quer, hoch]) · ton: Farbfaktor (linear)
 // norm: Stärke der Normale · moos: 0…1 · oben: Zuschlag auf waagerechten Flächen · fuss: Nässe/Schmutz am Fuß 0…1 · flecken: grobe Farbflecken · fahnen: Regenfahnen · metall
+// leuchte: Anteil der eigenen Farbe, der von selbst leuchtet (Kirchenglas)
 // wind: weht (UV.y = Abstand von der festen Kante) · durch: so viel Sonne scheint durch Tuch · licht: Farbe, mit der ein Stoff von innen leuchtet · dreck: Schlamm, der die Fugen füllt und in Lachen darüber steht (Straßen)
 const W0 = { uv: 1, gross: 2, ton: [1, 1, 1], norm: 1.1, moos: 0.35, fuss: 0.6, flecken: 0.5, fahnen: 0.35, metall: 0, rauh: 1, oben: 0.24, dreck: 0 };
 const STOFFE = {
@@ -51,6 +52,11 @@ const STOFFE = {
   totholz_rinde:{ tex: 'rinde', gross: [1.2, 2.2], norm: 1.4, moos: 0.46, oben: 0.2, fuss: 0.25, fahnen: 0, ton: [0.92, 0.88, 0.82] },
   tot_rinde:    { tex: 'holz', gross: [1.2, 1.2], norm: 1.4, moos: 0.3, fuss: 0.5, fahnen: 0.4, ton: [1.05, 1.08, 1.1] },
   erde:         { tex: 'erde', gross: 2.4, norm: 1.2, moos: 0.3, fuss: 0, fahnen: 0 },
+  // Reste von Bleiglas in den Kirchenfenstern: Farbe je Scheibe aus der Geometrie, dahinter glimmt es schwach (leuchte: Anteil der eigenen Farbe)
+  kirchenglas:  { tex: 'eisen', gross: 0.9, norm: 0.35, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0.2, rauh: 0.45, ton: [5.5, 5.8, 6.2], leuchte: 0.42 },
+  // Bücher: Leder und Pergament bekommen ihre Farbe aus der Geometrie
+  leder:        { tex: 'lehm', gross: 0.42, norm: 0.55, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0, rauh: 0.8, oben: 0, ton: [1.15, 1.2, 1.3] },
+  pergament:    { tex: 'leinen', gross: 0.5, norm: 0.12, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, ton: [0.95, 0.95, 0.95] },
   sack:         { tex: 'leinen', gross: 0.34, norm: 0.8, moos: 0, fuss: 0.5, fahnen: 0, ton: [0.62, 0.52, 0.4] },
 };
 // Klosterbauten haben Quader statt Bruchstein
@@ -118,6 +124,7 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   let schein = null;
   if (s.durch) schein = c.mul(vec3(1.1, 0.95, 0.72)).mul(GEGENLICHT).mul(max(dot(normalWorldGeometry, LUFT.gestirn).mul(faceDirection).negate(), 0)).mul(faceDirection.mul(-0.3).add(0.7)).mul(s.durch / Math.PI);
   if (s.licht) schein = c.mul(vec3(...s.licht)).mul(smoothstep(4.0, 0.9, hoch).pow(1.7).mul(0.95).add(0.05)).mul(smoothstep(-0.4, 0.9, hoch)).mul(r1.g.mul(1.1).add(0.45)).mul(2.6).add(schein || 0);
+  if (s.leuchte) schein = (bunt ? vertexColor().rgb : c).mul(s.leuchte).mul(r1.g.mul(1.4).add(0.3)).add(schein || 0);
   if (schein) m.emissiveNode = schein;
   if (s.wind) {   // Lage nach dem Instancing, also in Weltmetern: jedes Banner weht für sich
     const v = uv().y.max(0), phase = positionLocal.x.mul(0.43).add(positionLocal.z.mul(0.29)), welle = sin(time.mul(2.1).add(phase).sub(v.mul(1.5))).mul(0.035).add(sin(time.mul(0.7).add(phase.mul(0.31))).mul(0.045)).add(0.03);
