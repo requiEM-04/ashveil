@@ -22,6 +22,7 @@ import { rauschTextur } from './rauschen.js?v=n0.116';
 import { Bildfiguren } from './bildfiguren.js?v=n0.116';
 import { SICHT } from './sicht.js?v=n0.116';
 import { LUFT } from './himmel.js?v=n0.116';
+import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.116';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
@@ -59,7 +60,7 @@ export const STIMMUNG = Q.get('stimmung') === 'aus' || !STIMMUNGEN[INSEL] ? null
   : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.008 } };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
-let D = null, HQ = null, MASKE = null;
+let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
 const holen = (name, art) => fetch(ORDNER + name).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r[art](); });
 
 // ---------- Laden (vor gelaendeBauen) ----------
@@ -315,7 +316,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   const fehlen = [];
   // D.bausatz: eine Datei oder eine Liste (Insel 6: werkhof.glb + kreuzgang.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
   const dateien = [].concat(D.bausatz || 'lager.glb');
-  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
+  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => werkstoffe(g.scene, d, { stufe: STUFE }), e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   // Erst die oberste Ebene der Dateien, dann Blenders Doppelnamen (balken.004 heißt im Loader balken004), erst zuletzt tiefer liegende
   // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
   // 16.12. „schwebende Blöcke“) und in der Apsis die Balken der Schuttwand, 17 m neben dem Platz
@@ -447,7 +448,7 @@ async function kulisseLaden(gruppe, loader) {
   if (!K) return;
   try {
     const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), new T.TextureLoader().loadAsync(ORDNER + 'baeume_fern.webp').catch(() => null)]);
-    const s = gltf.scene;
+    const s = werkstoffe(gltf.scene, K.datei, { stufe: STUFE, kulisse: true });
     // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
     s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); kohleMat(o.material); } });
     s.updateMatrixWorld(true);
@@ -1131,6 +1132,7 @@ function sprengBauen(gruppe, welt, M) {
 // ---------- Aufbau ----------
 export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   if (!D) throw new Error('elbfurt.js: erst await laden()');
+  STUFE = stufe;
   const gruppe = new T.Group();
   gruppe.name = 'elbfurt_insel' + INSEL;
   LAGER.length = 0;
@@ -1171,6 +1173,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   wald.laden = async loader => {
     const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
     await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]);
+    await werkstoffeBereit();
     fern = fernBauen(wald, gruppe, await fernGltf);
     fernAlt.set(1e9, 0, 0);   // beim nächsten Bild verteilen
   };

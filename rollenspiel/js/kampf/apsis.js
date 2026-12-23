@@ -12,6 +12,7 @@
 // Pfeiler fallen auf das Gefäß, Fässer reißen es um; stirbt es, brechen die übrigen Pfeiler; stürzt das Gewölbe vorher, fällt es mit.
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.116';
 import * as T from 'drei';
 import { R } from '../physik.js?v=n0.116';
 import * as toene from './toene_datei.js?v=n0.116';
@@ -55,7 +56,8 @@ export class Apsis {
   }
 
   async laden(loader) {
-    const s = (await loader.loadAsync(ORDNER + (this.M.datei || 'apsis_teile.glb'))).scene;
+    const s = werkstoffe((await loader.loadAsync(ORDNER + (this.M.datei || 'apsis_teile.glb'))).scene, 'apsis_teile.glb');
+    await werkstoffeBereit();
     const vorlage = n => { const k = s.getObjectByName(n); if (!k) throw new Error('apsis_teile.glb: ' + n + ' fehlt'); return k; };
     const kopie = (n, schatten = true) => {
       const k = vorlage(n).clone(true);

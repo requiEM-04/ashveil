@@ -1,0 +1,136 @@
+// Werkstoffe der Elbfurt: eine gemeinsame Bibliothek für alle Bausätze und Kulissen statt eingebetteter Texturen je GLB
+// (vorher steckten dieselben sechs Texturen 20-fach in den Dateien, 28 MB). Zugeordnet wird über den Materialnamen der GLB.
+// Je Stoff zwei Bilder in modelle/elbfurt/stoffe/: <name>_f.webp Farbe + Höhe (Alpha), <name>_n.webp Normale XY + Rauheit (Blau).
+// Der Shader ist für alle gleich (ein Programm, nur andere Werte und Bilder): grobe Farbflecken und Regenfahnen in Weltlage brechen die
+// Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
+import * as T from 'drei';
+import { rauschTextur } from './rauschen.js?v=n0.116';
+
+const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
+
+// tex: Bildpaar · uv: Meter je UV-Einheit im Bausatz · gross: Kachel in Metern (Zahl oder [quer, hoch]) · ton: Farbfaktor (linear)
+// norm: Stärke der Normale · moos: 0…1 · oben: Zuschlag auf waagerechten Flächen · fuss: Nässe/Schmutz am Fuß 0…1 · flecken: grobe Farbflecken · fahnen: Regenfahnen · metall
+const W0 = { uv: 1, gross: 2, ton: [1, 1, 1], norm: 1.1, moos: 0.35, fuss: 0.6, flecken: 0.5, fahnen: 0.35, metall: 0, rauh: 1, oben: 0.24 };
+const STOFFE = {
+  mauer:        { tex: 'mauer', uv: 2, gross: 3.1, norm: 1.35, moos: 0.55, fuss: 0.7 },
+  mauer_kloster:{ tex: 'quader', uv: 2, gross: 2.9, norm: 1.3, moos: 0.4, ton: [1.08, 1.04, 0.98] },
+  mauer_k:      { tex: 'quader', uv: 2, gross: 2.9, norm: 1.3, moos: 0.25 },
+  bossen:       { tex: 'bossen', uv: 1, gross: 3.4, norm: 1.3, moos: 0.4 },
+  bruch:        { tex: 'bruch', uv: 1, gross: 3.2, norm: 1.4, moos: 0.6, fuss: 0.5 },
+  stein:        { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.36, oben: 0.2 },
+  brocken:      { tex: 'stein', uv: 2, gross: 1.7, norm: 1.4, moos: 0.45, fuss: 0.3 },
+  stein_k:      { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.2, ton: [0.95, 0.93, 0.92] },
+  boden_k:      { tex: 'stein', uv: 1.2, gross: 1.9, norm: 1.3, moos: 0.3, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.92, 0.89, 0.85], flecken: 0.7 },
+  platten:      { tex: 'platten', uv: 1, gross: 2.6, norm: 1.2, moos: 0.35, fuss: 0, fahnen: 0 },
+  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.35, fuss: 0, fahnen: 0 },
+  putz:         { tex: 'putz', gross: 3.4, norm: 0.9, moos: 0.15, fuss: 0.8, fahnen: 0.6 },
+  lehm:         { tex: 'lehm', gross: 2.6, norm: 1, moos: 0.1, fuss: 0.7, fahnen: 0.4 },
+  holz:         { tex: 'holz', gross: 0.95, norm: 1.1, moos: 0.18, fuss: 0.4, flecken: 0.35 },
+  holz_geruest: { tex: 'holz', uv: 1.5, gross: 0.95, norm: 1, moos: 0.05, fuss: 0.2, ton: [1.35, 1.25, 1.1] },
+  treibholz:    { tex: 'holz', gross: 0.8, norm: 1.2, moos: 0.3, ton: [1.15, 1.25, 1.35] },
+  eiche_truhe:  { tex: 'bretter', uv: 0.6, gross: 1.1, norm: 1, moos: 0, fuss: 0.2, fahnen: 0, ton: [1.05, 0.88, 0.7] },
+  bretter:      { tex: 'bretter', gross: 1.7, norm: 1.1, moos: 0.12, fuss: 0.5 },
+  kohle:        { tex: 'kohle', gross: 1.15, norm: 1.3, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0 },
+  eisen:        { tex: 'eisen', gross: 1.4, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, metall: 0.55 },
+  schiefer:     { tex: 'schiefer', uv: 1.5, gross: 5.2, norm: 1.5, moos: 0.38, oben: 0, fuss: 0, flecken: 0.6 },
+  schindel:     { tex: 'schindel', gross: 3.6, norm: 1.4, moos: 0.45, oben: 0, fuss: 0, flecken: 0.6 },
+  ziegel:       { tex: 'ziegel', uv: 1.2, gross: 2.9, norm: 1.2, moos: 0.38, oben: 0, fuss: 0, flecken: 0.6 },
+  stroh:        { tex: 'stroh', gross: 1.1, norm: 1.2, moos: 0.3, oben: 0.05, fuss: 0.4 },
+  leinen:       { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0.05, fuss: 0.8, flecken: 0.45, fahnen: 0.6 },
+  rinde:        { tex: 'rinde', gross: [1.2, 2.4], norm: 1.3, moos: 0.35, fuss: 0.3 },
+  erde:         { tex: 'erde', gross: 2.4, norm: 1.2, moos: 0.3, fuss: 0, fahnen: 0 },
+  sack:         { tex: 'leinen', gross: 0.34, norm: 0.8, moos: 0, fuss: 0.5, fahnen: 0, ton: [0.62, 0.52, 0.4] },
+};
+// Klosterbauten haben Quader statt Bruchstein
+const KLOSTER = /^(kreuzgang|kirchdach|apsis|krypta)/;
+
+let STUFE = 'mittel';
+const BILDER = new Map(), MATERIAL = new Map(), warten = [];
+
+function bild(datei, farbe) {
+  let t = BILDER.get(datei);
+  if (t) return t;
+  t = new T.Texture();
+  t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.colorSpace = farbe ? T.SRGBColorSpace : T.NoColorSpace;
+  t.anisotropy = STUFE === 'leicht' ? 2 : STUFE === 'hoch' ? 8 : 4;
+  t.name = datei;
+  BILDER.set(datei, t);
+  const wahl = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' };
+  // „leicht“: halbe Kante (ein Viertel Speicher), dort zählt die Bandbreite
+  if (STUFE === 'leicht') Object.assign(wahl, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' });
+  warten.push(fetch(ORDNER + datei).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.blob(); })
+    .then(b => createImageBitmap(b, wahl)).then(b => { t.image = b; t.needsUpdate = true; })
+    .catch(e => console.warn('Werkstoff fehlt:', e.message)));
+  return t;
+}
+
+let RAUSCH = null;
+function bauen(name, s, { bunt, kulisse, seite }) {
+  const { texture, uniform, uv, vec2, vec3, float, mix, smoothstep, max, sqrt, dot, normalMap, positionWorld, positionGeometry, normalWorldGeometry, varying, vertexColor, clamp } = T.TSL;
+  RAUSCH ||= rauschTextur();
+  const m = new T.MeshStandardNodeMaterial({ name, side: seite });
+  const g = Array.isArray(s.gross) ? s.gross : [s.gross, s.gross];
+  const U = {
+    mal: uniform(new T.Vector2(s.uv / g[0], s.uv / g[1])), ton: uniform(new T.Vector3(...s.ton)),
+    moos: uniform(s.moos), fuss: uniform(kulisse ? 0 : s.fuss), flecken: uniform(s.flecken), fahnen: uniform(s.fahnen), rauh: uniform(s.rauh), oben: uniform(s.oben),
+  };
+  const q = uv().mul(U.mal);
+  const f = texture(bild(s.tex + '_f.webp', true), q), n = texture(bild(s.tex + '_n.webp', false), q);
+  const h = f.a.sub(0.2).mul(1.25);
+  // grobe Flecken und Fahnen aus dem gebackenen Rauschen, in Weltlage: benachbarte gleiche Teile sehen verschieden aus
+  const p = positionWorld, quer = p.x.add(p.z);
+  const r1 = texture(RAUSCH, vec2(quer.add(p.y.mul(0.6)), p.z.sub(p.x).mul(0.5).add(p.y)).mul(0.045));
+  const r2 = texture(RAUSCH, vec2(quer.mul(0.31), p.y.mul(0.028)));
+  const oben = smoothstep(0.45, 0.85, normalWorldGeometry.y);
+  const hoch = varying(positionGeometry.y);
+  const fuss = float(1).sub(smoothstep(0.05, 1.5, hoch.add(r1.g.sub(0.5).mul(1.6)))).mul(U.fuss).mul(float(1).sub(oben));
+  const fleck = r1.r.sub(0.5).mul(2.6).mul(U.flecken);
+  const fahne = smoothstep(0.5, 0.72, r2.b).mul(U.fahnen).mul(float(1).sub(oben));
+  let c = f.rgb.mul(U.ton).mul(fleck.mul(0.55).add(1));
+  c = mix(c, c.mul(vec3(1.1, 1.0, 0.84)), clamp(r1.b.sub(0.45).mul(3), 0, 1).mul(U.flecken));   // warme Stellen
+  c = c.mul(float(1).sub(fahne.mul(0.5))).mul(float(1).sub(fuss.mul(0.45)));
+  if (bunt) c = c.mul(vertexColor().rgb);
+  // Moos: auf Oberseiten, am Fuß und zuerst in den Fugen
+  const mo = smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos));
+  const moosTon = mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5)));
+  c = mix(c, moosTon, mo.mul(0.85));
+  m.colorNode = c;
+  m.roughnessNode = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo.mul(0.2)), 0.05, 1);
+  m.metalnessNode = float(s.metall);
+  m.aoNode = mix(float(0.55), float(1), smoothstep(0.02, 0.5, h));
+  if (!kulisse || STUFE !== 'leicht') {   // „leicht“: nur die ferne Kulisse ohne Normale
+    const xy = n.rg.mul(2).sub(1), z = sqrt(max(float(1).sub(dot(xy, xy)), 0.05));
+    m.normalNode = normalMap(vec3(xy, z).mul(0.5).add(0.5), vec2(s.norm, -s.norm));
+  }
+  m.userData.werkstoff = name;
+  return m;
+}
+
+// Ein Material der GLB gegen den Werkstoff gleichen Namens tauschen; unbekannte Namen bleiben, wie sie sind
+export function werkstoff(alt, { datei = '', kulisse = false, bunt = alt?.vertexColors, als = null, stein = false } = {}) {
+  if (!alt) return alt;
+  let name = als || alt.name.replace(/\.\d+$/, '');
+  if (stein && /^mauer/.test(name)) name = 'brocken';
+  if (name === 'mauer' && KLOSTER.test(datei)) name = 'mauer_kloster';
+  const s = STOFFE[name];
+  if (!s) return alt;
+  const key = [name, bunt ? 1 : 0, kulisse ? 1 : 0, alt.side].join('|');
+  let m = MATERIAL.get(key);
+  if (!m) MATERIAL.set(key, m = bauen(name, { ...W0, ...s }, { bunt, kulisse, seite: alt.side }));
+  return m;
+}
+// Alle Netze einer geladenen Szene umhängen (Bausatz oder Kulisse); gibt die Szene zurück, passt also in .then()
+export function werkstoffe(szene, datei = '', { stufe, kulisse = false } = {}) {
+  if (stufe) STUFE = stufe;
+  szene.traverse(o => {
+    if (!o.isMesh || /^koll|^marker/i.test(o.name)) return;
+    const wahl = { datei, kulisse, bunt: !!o.geometry.attributes.color };
+    if (/^pflaster_fuge/.test(o.name)) wahl.als = 'erde';                            // fehlt eine Platte, liegt Erde darunter
+    else if (/^(brocken|schutt|truemmer)/.test(o.name)) wahl.stein = true;             // einzelne Steine ohne Fugenmuster
+    o.material = Array.isArray(o.material) ? o.material.map(m => werkstoff(m, wahl)) : werkstoff(o.material, wahl);
+  });
+  return szene;
+}
+// Wartet, bis alle bis jetzt angeforderten Bilder da sind (sonst blitzen graue Flächen auf)
+export async function werkstoffeBereit() { while (warten.length) await Promise.all(warten.splice(0)); }
