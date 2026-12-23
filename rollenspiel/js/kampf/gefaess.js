@@ -17,6 +17,7 @@ import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.118';
 import { Held } from '../held.js?v=n0.118';
 import { FallWaffe } from './fallwaffe.js?v=n0.118';
 import * as toene from './toene_datei.js?v=n0.118';
+import { trefferGlut } from './verkohlen.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -79,7 +80,7 @@ export class Gefaess {
         const n = m.name || '';
         if (/teint/.test(n)) { if (!this.teint.includes(m)) this.teint.push(m); }
         else if (/^(auge|pupille|knochen)/.test(n)) { if (!this.augen.includes(m)) this.augen.push(m); }
-        else if (!/blut|glas|glut/.test(n) && !this.huelle.includes(m)) { m.emissive ||= new T.Color(); this.huelle.push(m); }
+        else if (!/blut|glas|glut/.test(n) && !this.huelle.includes(m)) { m.emissive ||= new T.Color(); this.huelle.push(trefferGlut(m)); }
       }
     });
     this.teintSt = this.teint.map(m => m.emissiveIntensity ?? 1);

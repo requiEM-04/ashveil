@@ -16,6 +16,7 @@ import * as T from 'drei';
 import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.118';
 import { rauschTextur } from '../rauschen.js?v=n0.118';
 import * as toene from './toene_datei.js?v=n0.118';
+import { trefferGlut } from './verkohlen.js?v=n0.118';
 import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -107,7 +108,7 @@ export class Glockenleib {
     const gesehen = new Set();
     s.traverse(o => {
       if (!o.isMesh || gesehen.has(o.material) || !/bronze|holz|kohle|eisen/.test(o.material.name)) return;
-      gesehen.add(o.material); o.material.emissive = o.material.emissive || new T.Color(); this.huelle.push(o.material);
+      gesehen.add(o.material); o.material.emissive = o.material.emissive || new T.Color(); this.huelle.push(trefferGlut(o.material));
     });
     // Ruhelage zum Zurücksetzen (Scherbe und Kanone fallen ab)
     this.ruhe = {};

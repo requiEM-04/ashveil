@@ -44,6 +44,8 @@ function karte(alt, schwelle) {
     // Jeder Baum in etwas anderem Ton (nach dem Ort, ohne eigene Daten je Baum): mal grüner, mal rostiger
     const p = positionWorld, w = varying(sin(p.x.mul(0.19).add(p.z.mul(0.07))).mul(sin(p.z.mul(0.17).sub(p.x.mul(0.05)).add(1.7))).mul(0.5).add(0.5));
     m.colorNode = (m.colorNode ?? T.TSL.materialColor).mul(T.TSL.vec4(mix(vec3(0.70, 0.80, 0.74), vec3(0.94, 0.78, 0.68), w), 1));
+    // Tiefe in der Krone (Eckfarben: innen dunkel, Spitzen hell) stärker werten, sonst stehen ferne Tannen als gleichmäßig grüne Wand da
+    m.colorNode = m.colorNode.mul(T.TSL.vec4(vec3(T.TSL.vertexColor().r.mul(1.25).add(0.12)), 1));
     m.positionNode = windNode();
   }
   KARTEN.set(alt, m);
