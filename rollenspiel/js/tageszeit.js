@@ -41,6 +41,9 @@ function toenen(c, f, k) {
   const m = Math.max(c.r, c.g, c.b); if (m > 1) c.multiplyScalar(1 / m);
 }
 
+// Farbe c zu Anteil k in ein warmes Grau gleicher Helligkeit ziehen
+function vergrauen(c, k) { const l = hell(c); _z.setRGB(l * 1.06, l * 0.985, l * 0.97); c.lerp(_z, k); }
+
 export function tageszeitLesen() {
   try { const d = JSON.parse(localStorage.getItem(SCHLUESSEL)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* ohne Speicher */ }
   return { stand: 'tag', lauf: true };
@@ -118,6 +121,9 @@ export class Tageszeit {
       toenen(c.wolkeHell, f, k * 0.4); toenen(c.wolkeDunkel, f, k * 0.6);
       toenen(c.oben, f, k * (st.himmel ?? 0.45)); toenen(c.unten, f, k * (st.boden ?? 0.3)); toenen(c.seite, f, k * 0.4); toenen(c.licht, f, k * (st.licht ?? 0.3));
     }
+    // Zwischen Abendrot und Nachtblau mischt sich sonst grelles Violett in den Dunst: in der Dämmerung Dunst und Himmelslicht vergrauen
+    const daemmer = glatt(-0.3, -0.12, h) * (1 - glatt(-0.02, 0.14, h));
+    if (daemmer > 0) { vergrauen(c.horizont, 0.62 * daemmer); vergrauen(c.oben, 0.45 * daemmer); vergrauen(c.zenit, 0.25 * daemmer); vergrauen(c.wolkeDunkel, 0.3 * daemmer); }
     const nachts = 1 - glatt(-0.22, 0.02, h), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts), staerke = zahl('staerke');
     LUFT.horizont.value.copy(c.horizont); LUFT.zenit.value.copy(c.zenit);
     LUFT.wolkeHell.value.copy(c.wolkeHell); LUFT.wolkeDunkel.value.copy(c.wolkeDunkel);
