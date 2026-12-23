@@ -22,6 +22,7 @@ import { rauschTextur } from './rauschen.js?v=n0.117';
 import { Bildfiguren } from './bildfiguren.js?v=n0.117';
 import { SICHT } from './sicht.js?v=n0.117';
 import { SCHATTEN_EBENE } from './grafik.js?v=n0.117';
+import { Bewuchs } from './bewuchs.js?v=n0.117';
 import { LUFT } from './himmel.js?v=n0.117';
 import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.117';
 
@@ -1174,7 +1175,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   waldKollision(welt);
 
   // Wald über die Wald-Klasse (lädt in start.js mit wald.laden), Bausatz-Teile laden wir mit
-  const wald = new Wald(gruppe, welt, D.wald, { stufe });
+  // Bodenbewuchs (bewuchs.js) statt der alten Bodendecker-Karten aus dem Wald-Bausatz
+  const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe });
+  const wald = new Wald(gruppe, welt, { ...D.wald, boden: [] }, { stufe });
   const waldLaden = wald.laden.bind(wald);
   let teileLaden = null;
   const teile = loader => (teileLaden ??= teileBauen(gruppe, welt, loader, stufe !== 'leicht'));
@@ -1184,7 +1187,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
   wald.laden = async loader => {
     const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
-    await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]);
+    await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader), bewuchs.laden(loader).catch(e => console.warn('Elbfurt: Bewuchs fehlt', e))]);
     await werkstoffeBereit();
     fern = fernBauen(wald, gruppe, await fernGltf);
     fernAlt.set(1e9, 0, 0);   // beim nächsten Bild verteilen
@@ -1201,6 +1204,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       fernAlt.copy(kp); fernStand = SICHT.stand; fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
     } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
+    bewuchs.bild(kp, sofort);
     ausrichten(kp);
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - uhrAlt) / 1000);
     uhrAlt = jetzt;
@@ -1416,6 +1420,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const schritt = (dt) => {
     zeit += dt;
     figurenBild(dt);
+    bewuchs.schritt(dt, heldRef?.huelle?.position);
     deko?.bild(dt);
     for (const K of flammen) K.U.zeit.value += dt;
     for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
