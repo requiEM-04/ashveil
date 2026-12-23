@@ -113,6 +113,8 @@ export const ULTI_FORM = {
   muskete: { titel: 'Strahl', zeichen: 'durchschuss', clip: 'Muskete_Zielen', treff: 0 },
   buch: { titel: 'Siegel', zeichen: 'siegel', clip: 'Zauber_Glutring', treff: 23 / 30 },
 };
+// Eigene Ulti-Bewegung je Klasse (treff = Bild der Entladung ÷ 30)
+const ULTI_CLIP = { krieger: { waffe: 'schwert', clip: 'Krieger_Ulti', treff: 35 / 30 } };
 const U = { frost: 0.12, los: 1.15 };   // Ulti der Klassen: Einfrieren ab frost, Entladung bei los (s ab F)
 const AUFLADEN = new Set(['krieger', 'berserker', 'schurke']);   // Ulti-Aufladen aus Rauchbändern (klingenbild.js) statt Ring in der Klassenfarbe
 
@@ -360,19 +362,23 @@ export class Faehigkeiten {
     });
   }
   // Sturmschritt: ohne roten Kasten und ohne Ausholpause, sofort nach vorn (Rückmeldung 09.12.)
-  sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true, warn: false, vor: 0 }); }
+  // Mit krieger_kampf.glb eigener Clip: Ausfall mit Hieb quer, Kontakt Bild 7 = Ende des Wegs
+  sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true, warn: false, vor: 0, anim: this.eigen('Krieger_Sturm') ? { name: 'Krieger_Sturm', tempo: 7 / 30 / d.dauer, ein: 0.05 } : null }); }
   // Ansturm: wie der Sturmschritt ohne roten Kasten und ohne Ausholpause, schwereres Rauchband; am Ende Aufschlag und Welle (Rückmeldung 09.12.)
   // Ton aus Datei (ansturm: Knurren, Antritt, Aufprall bei 0,3 s), sonst Knurren vorn und Sturm-Ton
   ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, spur: true, spurSt: 1.3, warn: false, vor: 0, datei: 'ansturm' }); }
 
   // Konter: Parade-Haltung (Schwert erhoben, Hammer hoch), wer in dem Fenster trifft, macht keinen Schaden und kriegt
   // sofort den Rest des Schlags von oben ab (konterLos). Ohne Treffer endet die Haltung einfach.
-  konterPose() { return this.w.waffe.name === 'hammer' ? { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30 } : { clip: 'Schwert_Hieb3_1', halt: 6 / 30, kontakt: 13 / 30 }; }
+  // Eigener Clip der Klasse? (nur mit dem Schwert in der Hand)
+  eigen(name) { return this.w.waffe.name === 'schwert' && this.w.held.hat(name); }
+  // hieb: eigener Clip für den Gegenhieb (sonst läuft der Clip der Parade ab halt weiter)
+  konterPose() { if (this.eigen('Krieger_Konter') && this.w.held.hat('Krieger_Konterhieb')) return { clip: 'Krieger_Konter', halt: 1, tempo: 1.25, hieb: 'Krieger_Konterhieb', kontakt: 1 + 7 / 30 }; return this.w.waffe.name === 'hammer' ? { clip: 'Hammer_Hieb3', halt: 17 / 30, kontakt: 25 / 30 } : { clip: 'Schwert_Hieb3_1', halt: 6 / 30, kontakt: 13 / 30 }; }
   konter(n, d) {
     const w = this.w, h = w.held, P = this.konterPose();
     n.dauer = d.fenster; n.tempo = 0.3; n.blick = this.blick();
     this.buff.konter = d.fenster;
-    if (h.hat(P.clip)) h.spiele(P.clip, { von: 0, bis: P.halt, tempo: 1.4, halten: true, ein: 0.08 });
+    if (h.hat(P.clip)) h.spiele(P.clip, { von: 0, bis: P.halt, tempo: P.tempo ?? 1.4, halten: true, ein: 0.08 });
     this.zb.elementAura(this.brustF(), d.fenster, 0.9, { n: 3 });
     this.tonBass('wusch', { schwer: 0.3, dauer: 0.2 }, this.brust());
     n.schritt = (n2, dt) => { if (!n2.aus && n2.t + dt >= n2.dauer) { n2.aus = true; this.buff.konter = 0; h.einmalStop(); } };
@@ -385,7 +391,7 @@ export class Faehigkeiten {
     const n = { id: 'konterHieb', t: 0, dauer: treff + 0.3, d, blick, tempo: 0 };
     this.nun = n;
     w.steuerung.blick = blick;
-    if (h.hat(P.clip)) h.spiele(P.clip, { von: P.halt, tempo, ein: 0.04, aus: 0.2 });
+    if (P.hieb) h.spiele(P.hieb, { von: 0, tempo, ein: 0.04, aus: 0.25 }); else if (h.hat(P.clip)) h.spiele(P.clip, { von: P.halt, tempo, ein: 0.04, aus: 0.2 });
     // Klirren der Parade, Funken zwischen den Klingen, dann der Gegenhieb
     // Datei konter: Parade und Gegenhieb in einem (Zeit 0 = Parade); ohne Datei wie bisher block + krieger_treffer
     const kf = toene.spiele('konter', { p: this.brust() });
@@ -410,9 +416,10 @@ export class Faehigkeiten {
     if (fk.ziel) weite -= 1.1;
     weite = Math.max(1.5, Math.min(d.weite, weite));
     weite = Math.max(0, Math.min(weite, w.weltWeg(von.clone().setY(von.y + 1.2), dir, weite, 0.3) - 0.4));
-    const blick = Math.atan2(dir.x, dir.z), tempo = 1.4;
-    const c = this.clip('boden', { tempo });
-    const treff = (c.name === 'Schwert_Sprung' ? 35 / 30 : c.name === 'Hammer_Hieb3' ? 25 / 30 : 23 / 30) / tempo;
+    // Eigener Clip (krieger_kampf.glb): bleibt am Boden, den Flug macht die Steuerung; Aufschlag Bild 28. Der alte sprang im Clip noch einmal
+    const eigen = this.eigen('Krieger_Sprungschlag'), blick = Math.atan2(dir.x, dir.z), tempo = eigen ? 1.12 : 1.4;
+    const c = eigen ? { name: 'Krieger_Sprungschlag', dauer: w.held.spiele('Krieger_Sprungschlag', { voll: true, ein: 0.05, aus: 0.25, tempo }) } : this.clip('boden', { tempo });
+    const treff = (eigen ? 28 / 30 : c.name === 'Schwert_Sprung' ? 35 / 30 : c.name === 'Hammer_Hieb3' ? 25 / 30 : 23 / 30) / tempo;
     n.blick = blick; n.tempo = 0; n.dauer = treff + 3;   // endet 0,35 s nach dem Aufprall (unten)
     // Flugzeit ≈ treff: hoch mit Schwerkraft, runter 1,3-mal so stark (werte.js) → vy ≈ treff / 0,11
     s.dashStart(dir, weite, treff * 0.92, true);
@@ -833,7 +840,7 @@ export class Faehigkeiten {
     if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
       liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 14)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 15, { reichweite: 2.9, bogen: 1.3 })], [K('Schurke_K3', null, 1.55, 13, 24, { wucht: 0.9, reichweite: 3.0, bogen: 1.6, ziele: 6 })]];
     else if (k === 'krieger' && w.name === 'schwert' && hat('Krieger'))
-      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 20, { reichweite: 2.8, bogen: 1.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 23, { reichweite: 2.8, bogen: 1.4 })], [K('Krieger_K3', null, 1.15, 13, 33, { wucht: 0.9, reichweite: 3.0, bogen: 1.7, ziele: 6 })]];
+      liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 20, { reichweite: 2.8, bogen: 1.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 23, { reichweite: 2.8, bogen: 1.4 })], [K('Krieger_K3', null, this.w.held.hat('Krieger_Sturm') ? 1.25 : 1.15, this.w.held.hat('Krieger_Sturm') ? 17 : 13, 33, { wucht: 0.9, reichweite: 3.0, bogen: 1.7, ziele: 6 })]];
     else if (k === 'schurke' && w.name === 'schwert' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.55, 0.7);
     if (k === 'berserker' && w.name === 'hammer' && A.length >= 2) liste = umbau([A[0], A[1], A[0], A[1]], 1.0, 1.3);
     return (this._hiebe[schluessel] = liste);
@@ -1109,7 +1116,8 @@ export class Faehigkeiten {
   // ---------- Ulti der Klassen ----------
   ultiTitel() { const W = ULTI_WIRKUNG[this.K?.ulti], F = ULTI_FORM[this.w.waffe.name]; return W ? W.titel + ' · ' + (F?.titel || '') : ''; }
   ultiStart() {
-    const w = this.w, h = w.held, F = ULTI_FORM[w.waffe.name];
+    const w = this.w, h = w.held, F0 = ULTI_FORM[w.waffe.name], eigen = ULTI_CLIP[w.klasse];
+    const F = F0 && eigen && w.waffe.name === eigen.waffe && h.hat(eigen.clip) ? { ...F0, clip: eigen.clip, treff: eigen.treff } : F0;
     const fk = this.fadenkreuz(32), dir = this.vorne();
     const blick = Math.atan2(dir.x, dir.z);
     // Nachladen sauber abbrechen (Rückmeldung 10.12.: F im Nachladen ließ den Schützen in der Ladepose hängen)

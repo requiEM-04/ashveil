@@ -133,6 +133,9 @@ LADEN.schwert.neu = { ...LADEN.schwert, clip: 'Krieger_Laden', von: 0, halt: nul
 const AUS_FENSTER = 0.5;
 // Aufgeladenes Schwert, in der Luft losgelassen: Schlag von oben (Kontakt Bild 13)
 const LUFT_SCHLAG = { clip: 'Schwert_Hieb3_1', von: 5 / 30, kontakt: 13 / 30, bis: null };
+// Mit krieger_kampf.glb: eigener Schlag von oben aus dem Sprung (Kontakt Bild 8)
+const LUFT_SCHLAG_NEU = { clip: 'Schwert_Luft', von: 0, kontakt: 8 / 30, bis: null };
+const LUFT_HIEB = H('Schwert_Luft', null, 1.1, 8, 16, { wucht: 0.9, reichweite: 2.4, bogen: 1.4 });
 
 export class Waffen {
   constructor({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen, zauberbild }) {
@@ -529,6 +532,7 @@ export class Waffen {
   // Schlag von oben in der Luft: der dritte Schritt der Waffe (Schwert_Hieb3, Hammer_Hieb3), ohne Folge, zurück in die Garde
   luftHieb(w) {
     const alle = (ANGRIFFE[w.name]?.[2] || []).filter(d => this.held.hat(d.clip));
+    if (w.name === 'schwert' && this.held.hat(LUFT_HIEB.clip)) { this.nahStart(LUFT_HIEB, { lauf: 0.8, folge: null, ein: 0.06 }); return true; }
     if (!alle.length) return false;
     this.nahStart(alle[Math.floor(Math.random() * alle.length)], { lauf: 0.8, folge: null, ein: 0.06 });
     return true;
@@ -642,8 +646,9 @@ export class Waffen {
     // Eigener Abschluss der Klasse (Schurke: Ausfall als Ansturm): Waffe zurück auf normale Größe, die Fähigkeit übernimmt
     if (def.los) { this.angriff = null; this.groesse(w, 1, 0.25); this.ladung = 0; def.los(l); return; }
     // Schwert in der Luft losgelassen: Schlag von oben (Schwert_Hieb3_1 ab Bild 5) statt Rundschlag, Schaden nach Ladung, keine Fläche
-    const luft = !!def.rund && !this.steuerung.amBoden && h.hat(LUFT_SCHLAG.clip);
-    const tempo = def.tempo, S = luft ? LUFT_SCHLAG : def.schlag;
+    const luftClip = h.hat(LUFT_SCHLAG_NEU.clip) ? LUFT_SCHLAG_NEU : LUFT_SCHLAG;
+    const luft = !!def.rund && !this.steuerung.amBoden && h.hat(luftClip.clip);
+    const tempo = def.tempo, S = luft ? luftClip : def.schlag;
     const jetzt = S ? S.von : (h.clipZeit(def.clip) ?? def.halt);
     const kontakt = S ? S.kontakt : def.kontakt;
     // Clip läuft ab der jetzigen Stelle weiter (Schwert: Rundschlag, Hammer: Hieb3); mit schlag: anderer Clip ab schlag.von
