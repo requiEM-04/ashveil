@@ -12,8 +12,8 @@ import * as HIMMEL from './himmel.js?v=n0.117';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
-// Umkreis in m, Grenze nah/fern, Mengen-Faktor
-const STUFEN = { leicht: { R: 17, nah: 0, menge: 0.42 }, mittel: { R: 32, nah: 9, menge: 1 }, hoch: { R: 46, nah: 15, menge: 1.3 } };
+// Umkreis in m, Grenze nah/fern, Mengen-Faktor, gross: auf „leicht“ weniger, dafür größere Büschel (deckt gleich viel Boden)
+const STUFEN = { leicht: { R: 25, nah: 0, menge: 0.62, gross: 1.4 }, mittel: { R: 32, nah: 9, menge: 1, gross: 1.1 }, hoch: { R: 46, nah: 15, menge: 1.3, gross: 1.05 } };
 const klemm = x => Math.max(0, Math.min(1, x)), stufig = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // je Art: d Plätze je m², gr Größe von … bis, wo(g, w, s, n1, n2, h, k) Anteil 0 … 1 (g Gras, w Waldboden, s Steine, n weiches Rauschen −1 … 1, h Stroh, k kurzes Gras)
@@ -58,7 +58,7 @@ export class Bewuchs {
     this.letzt = new T.Vector3(1e9, 0, 0); this.stand = -1;
     const { uniform } = T.TSL;
     this.U = { zeit: uniform(0), held: uniform(new T.Vector3(1e6, 0, 0)), wind: uniform(1), R: uniform(this.S.R), voll: uniform(Math.max(4, this.S.R * 0.22)), a: uniform(new T.Vector3(1, 1, 1)), b: uniform(new T.Vector3(1, 1, 1)) };
-    const F = FARBEN[this.insel] || FARBEN[1]; this.U.a.value.set(...F.a); this.U.b.value.set(...F.b);
+    const F = FARBEN[this.insel] || FARBEN[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7);
   }
 
   async laden(loader) {
@@ -132,7 +132,7 @@ export class Bewuchs {
     m.colorNode = vec4(mix(vec3(grau), f.rgb, 0.78).mul(varying(ton.mul(licht))), f.a);
     m.alphaTestNode = varying(mix(float(0.45), float(0.16), smoothstep(3, 24, ab)));
     m.alphaTest = 0.4;
-    if (!lose && HIMMEL.laubLicht) { m.map = tex; HIMMEL.laubLicht(m, { durch: 0.55 }); }
+    if (!lose && HIMMEL.laubLicht) { m.map = tex; HIMMEL.laubLicht(m, { durch: 0.35 }); }
     return m;
   }
 
@@ -158,7 +158,7 @@ export class Bewuchs {
         if (los > w) continue;
         const y = this.hoehe(x, z), sx = (this.hoehe(x + 0.3, z) - this.hoehe(x - 0.3, z)) / 0.6, sz = (this.hoehe(x, z + 0.3) - this.hoehe(x, z - 0.3)) / 0.6;
         // Am Rand einer Fläche kleiner, in der Mitte groß: weiche Übergänge ohne Kante
-        const g = (A.gr[0] + (A.gr[1] - A.gr[0]) * wuerfel(wx, wz, nr * 7 + 6)) * (0.62 + 0.38 * klemm((w - los) * 2.5));
+        const g = (A.gr[0] + (A.gr[1] - A.gr[0]) * wuerfel(wx, wz, nr * 7 + 6)) * (0.62 + 0.38 * klemm((w - los) * 2.5)) * (A.lose ? 1 : this.S.gross);
         liste.push([rang, x, y - 0.012, z, g, wuerfel(wx, wz, nr * 7) * 6.283, sx, sz]);
       }
       if (!liste.length) continue;
