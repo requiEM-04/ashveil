@@ -11,7 +11,7 @@ const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
 import { Eingabe } from './eingabe.js?v=n0.118';
 import { Verfolger } from './kamera.js?v=n0.118';
 import { Held, FIGURSICHT } from './held.js?v=n0.118';
-import { klasseAnziehen } from './figuren56.js?v=n0.118';
+import { klasseAnziehen, figurenStufe } from './figuren56.js?v=n0.118';
 import { Steuerung } from './steuerung.js?v=n0.118';
 import { Pruefstand } from './pruefstand.js?v=n0.118';
 import { Regler } from './regler.js?v=n0.118';
@@ -181,7 +181,7 @@ async function start() {
   }
   const grafik = DAUER.grafik;
   // beim Inselwechsel die Stufe, die gerade gilt (auch wenn sie im ersten Durchgang automatisch auf „leicht“ ging)
-  const stufe = grafik.stufe;
+  const stufe = grafik.stufe; figurenStufe(stufe);
   grafik.beiStoerung = grund => fehler(new Error('Grafik gestört (' + grund + ')'), { grafikStoerung: true });
   fortschritt(0.2, 'Physik …');
   const welt = await physikStart();

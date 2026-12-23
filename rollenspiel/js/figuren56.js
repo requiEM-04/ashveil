@@ -49,10 +49,29 @@ function haarStufen(m) {
   } catch (e) { console.warn('Haarstufen:', e); }
 }
 
+// Stufe „leicht“: kleinere Bilder für Kleidung, Haut und Waffen. Bei 810 Bildzeilen ist der Held rund 400 Punkte hoch, die vollen 2048 sieht
+// dort niemand, sie kosten nur Grafikspeicher (je Figur bis 70 MB). Haare behalten ihre Bilder (eigene Stufen, siehe oben).
+let LEICHT = false;
+export const figurenStufe = stufe => { LEICHT = stufe === 'leicht'; };
+async function verkleinern(szene, kante) {
+  const bilder = new Map();
+  szene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.alphaTest) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]?.image?.width) bilder.set(m[k], m[k].image); });
+  await Promise.all([...bilder].map(async ([t, bild]) => {
+    const f = kante(bild.width) / bild.width;
+    if (f >= 1) return;
+    try {
+      const klein = await createImageBitmap(bild, { resizeWidth: Math.round(bild.width * f), resizeHeight: Math.round(bild.height * f), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      t.image = klein; t.needsUpdate = true;
+    } catch (e) { /* bleibt groß */ }
+  }));
+}
+const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => Math.min(w, w > 1024 ? 768 : 512);
+
 /** Figur aus modelle/figuren56/ auf einen Helden oder Klon setzen; false, wenn die Datei fehlt */
-export async function figurAnziehen(loader, held, datei, groesse = 1) {
+export async function figurAnziehen(loader, held, datei, groesse = 1, kante = GEGNER_KANTE) {
   const g = await holen(loader, FIGUREN + datei + '.glb');
   if (!g) return false;
+  if (LEICHT) await (g.klein ??= verkleinern(g.scene, kante));
   if (!g.haarFertig) { g.haarFertig = true; g.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { haarStufen(m); figurDurchsicht(m); } }); }
   held.kleiden(g);
   held.skala56 ??= held.skala;
@@ -68,7 +87,7 @@ export async function klasseAnziehen(loader, held, klasse) {
   held.klasse56 = klasse;
   await Promise.all([holen(loader, FIGUREN + f.datei + '.glb'), ...Object.values(f.waffen).map(m => holen(loader, WAFFEN + m + '.glb'))]);
   if (held.klasse56 !== klasse) return false;
-  const neu = await figurAnziehen(loader, held, f.datei, f.groesse);
+  const neu = await figurAnziehen(loader, held, f.datei, f.groesse, HELD_KANTE);
   await waffenAnziehen(loader, held);
   return neu;
 }
