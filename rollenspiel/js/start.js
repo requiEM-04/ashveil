@@ -271,6 +271,7 @@ async function start() {
   fortschritt(0.65, 'Gegner …');
   const gegner = new Gegner({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, platz: kampfplatz, gruppen: gegnerGruppen });
   await gegner.laden(loader);
+  kam.imWeg = () => gegner.liste.filter(g => g.aktiv && !g.tot).map(g => g.p);   // Ulti-Kamera weicht ihnen aus
   for (const r of rituale) effekte.zeichen.neu({ art: 'bann', an: true, farbe: '#9e1c26', u: 0.58, kraft: 0.42, dreh: 0, ...r });   // eingebranntes Zeichen des Schwarzen Zirkels, glimmt dauernd
   fortschritt(0.68, 'Leute …');
   // Figuren der Karte (Elbfurt: Leute im Lager, der Verwundete) nach dem Vorbild des Helden; Takt über karteBild

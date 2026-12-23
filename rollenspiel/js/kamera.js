@@ -39,7 +39,21 @@ export class Verfolger {
   frei(a, r, max) { return freieKugel(this.welt, a, r, max, KUGEL, this.ohne, this.zweite); }
 
   // punkte wie oben; rahmen() liefert { p: Fußpunkt, blick: Blickwinkel des Helden }
-  kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte, rahmen }; this.kinoAus = null; }
+  kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte: this.freieBahn(punkte, rahmen()), rahmen }; this.kinoAus = null; }
+  // Steht ein Gegner zwischen Held und Kamera (imWeg liefert die Fußpunkte), läuft die Bahn gespiegelt auf der freieren Seite;
+  // ist es dort auch eng, hebt sie sich über die Köpfe und schaut herab
+  freieBahn(punkte, { p, blick }) {
+    const leute = (this.imWeg?.() || []).filter(g => Math.hypot(g.x - p.x, g.z - p.z) < 6);
+    if (!leute.length) return punkte;
+    const c = Math.cos(blick), s = Math.sin(blick);
+    const deckt = (qx, qz) => {   // 0 frei … 1 ganz verdeckt
+      const x = qx * c + qz * s, z = qz * c - qx * s, l = Math.hypot(x, z) || 1;
+      return leute.reduce((n, g) => { const gx = g.x - p.x, gz = g.z - p.z, vor = (gx * x + gz * z) / l; return vor > 0.3 && vor < l + 0.7 ? Math.max(n, 1 - Math.abs(gx * z - gz * x) / l / 1.1) : n; }, 0);
+    };
+    const enge = m => punkte.map(([, a, , art], i) => { const b = art === 'halten' ? a : (punkte[i + 1] || punkte[i])[1]; return Math.max(deckt(a[0] * m, a[2]), deckt((a[0] + b[0]) / 2 * m, (a[2] + b[2]) / 2), deckt(b[0] * m, b[2])); });
+    const summe = l => l.reduce((a, b) => a + b, 0), hier = enge(1), dort = enge(-1), m = summe(dort) < summe(hier) - 0.2 ? -1 : 1, eng = m < 0 ? dort : hier;
+    return punkte.map(([t, [x, y, z], [bx, by, bz], ...rest], i) => [t, [x * m, Math.max(eng[i], eng[i - 1] && punkte[i - 1][3] !== 'halten' ? eng[i - 1] : 0) > 0.25 ? Math.max(y, 2.6) : y, z], [bx * m, by, bz], ...rest]);
+  }
   kinoEnde() { if (!this.kino) return; this.kino = null; this.kinoAus = { t: 0, p: this.k.position.clone(), q: this.k.quaternion.clone() }; }
   kinoBild(dt) {
     const K = this.kino; K.t += dt;
