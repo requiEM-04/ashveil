@@ -35,6 +35,8 @@ const STOFFE = {
   bretter:      { tex: 'bretter', gross: 1.7, norm: 1.1, moos: 0.12, fuss: 0.5 },
   kohle:        { tex: 'kohle', gross: 1.15, norm: 1.3, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0 },
   eisen:        { tex: 'eisen', gross: 1.4, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, metall: 0.55 },
+  // Glocken und Geschütze: Grünspan in den Mulden kommt aus der Geometrie
+  bronze:       { tex: 'eisen', gross: 1.1, norm: 0.55, moos: 0, fuss: 0.15, flecken: 0.5, fahnen: 0.5, metall: 0.6, rauh: 0.78, oben: 0, ton: [2.1, 1.5, 0.76] },
   schiefer:     { tex: 'schiefer', uv: 1.5, gross: 5.2, norm: 1.5, moos: 0.38, oben: 0, fuss: 0, flecken: 0.6 },
   schindel:     { tex: 'schindel', gross: 3.6, norm: 1.4, moos: 0.45, oben: 0, fuss: 0, flecken: 0.6 },
   ziegel:       { tex: 'ziegel', uv: 1.2, gross: 2.9, norm: 1.2, moos: 0.38, oben: 0, fuss: 0, flecken: 0.6 },

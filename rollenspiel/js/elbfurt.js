@@ -318,7 +318,7 @@ function netzeAus(knoten) {
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
     if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && (/^linie/.test(o.name) || /^(k_ritual|ritualkreis)/.test(o.parent?.name || o.name) || /^k_ritual/.test(o.name)))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
-    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?glut/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
+    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?(glut|schmiede|gussofen)/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });
   return out;
@@ -342,7 +342,7 @@ function instanzen(netze, anzahl, gruppe, schatten) {
 async function teileBauen(gruppe, welt, loader, schatten) {
   const arten = [...new Set(D.teile.map(t => t.art))];
   const fehlen = [];
-  // D.bausatz: eine Datei oder eine Liste (Insel 6: werkhof.glb + kreuzgang.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
+  // D.bausatz: eine Datei oder eine Liste (Insel 6: hof_neu.glb + kreuzgang_neu.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
   const dateien = [].concat(D.bausatz || 'lager.glb');
   const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => werkstoffe(g.scene, d, { stufe: STUFE }), e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   // Erst die oberste Ebene der Dateien, dann Blenders Doppelnamen (balken.004 heißt im Loader balken004), erst zuletzt tiefer liegende
