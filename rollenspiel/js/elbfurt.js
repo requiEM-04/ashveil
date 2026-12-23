@@ -175,7 +175,7 @@ function bodenMaterial(stufe) {
     // fern rauer und flacher: die feine Zeichnung mittelt sich weg, ohne das glitzerte der nasse Schlamm
     const fern = leicht ? smoothstep(6, 26, weit) : smoothstep(6, 45, weit);
     normale.xz.mulAssign(fern.mul(leicht ? 1 : 0.6).oneMinus());
-    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.12, pfuetze));   // spiegelglatt (0,06) brannte die Sonne weiße Flecken hinein
+    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.19, pfuetze));   // glatter (0,06) brannten Sonne und Lagerfeuer grelle Flecken hinein
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
     return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.4), pfuetze));
   })();
