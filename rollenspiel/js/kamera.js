@@ -54,6 +54,7 @@ export class Verfolger {
     const lage = ([x, y, z], m, h) => [x * m, h && z > 0 ? Math.max(y, 2.6) : y, z];
     let beste = null;
     for (const [m, h] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) {
+      if (h && this.egoIst > 0.5) continue;   // enge Räume: unter der Decke bleiben
       let n = h * 0.3 + (m < 0 ? 0.05 : 0);
       punkte.forEach(([, a, , art], i) => { const q = lage(a, m, h), w = art !== 'halten' && punkte[i + 1] && lage(punkte[i + 1][1], m, h); n += enge(...q); if (w) n += enge(...q.map((v, k) => (v + w[k]) / 2)); });
       if (!beste || n < beste.n) beste = { n, m, h };

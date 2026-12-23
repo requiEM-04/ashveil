@@ -8,11 +8,13 @@ import * as T from 'drei';
 import { blatt, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.118';
 import { szeneTiefe } from './feuer.js?v=n0.118';
 import { LICHT_GRUND } from './teilchen.js?v=n0.118';
+import * as toene from './toene_datei.js?v=n0.118';
 
 const { Fn, float, vec2, vec3, vec4, uniform, attribute, varying, positionGeometry, positionWorld, texture, length, smoothstep, mix, clamp, max, sin, pow, dot, exp, instanceIndex, cameraPosition } = T.TSL;
 const zuf = Math.random, zw = (a, b) => a + zuf() * (b - a), v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
 export const FEUER_ZEIT = uniform(0);
+const TON_WEIT = 16;
 const SICHT = 70, TEILCHEN_WEIT = 26;   // m: weiter weg kein Schein bzw. keine Funken
 const HEISS = vec3(6.0, 2.1, 0.42), ROT = vec3(1.5, 0.16, 0.02);
 
@@ -51,6 +53,8 @@ export function hornMat(m) {
   return m;
 }
 
+// Hülle um den Umkreis eines Feuers (20 Flächen, umschreibt die Einheitskugel): weniger Bildpunkte als ein Würfel
+const kugel = () => { const e = new T.IcosahedronGeometry(1.26, 0), g = new T.InstancedBufferGeometry(); g.setAttribute('position', e.attributes.position); return g; };
 const kasten = () => { const e = new T.BoxGeometry(1, 1, 1), g = new T.InstancedBufferGeometry(); g.index = e.index; g.setAttribute('position', e.attributes.position); return g; };
 
 export class Feuerstellen {
@@ -64,7 +68,7 @@ export class Feuerstellen {
     return this;
   }
   scheinBauen(S) {
-    const g = kasten(), ort = new Float32Array(S.length * 4), ton = new Float32Array(S.length * 4), an = new Float32Array(S.length * 2), c = new T.Color();
+    const g = kugel(), ort = new Float32Array(S.length * 4), ton = new Float32Array(S.length * 4), an = new Float32Array(S.length * 2), c = new T.Color();
     S.forEach((f, i) => {
       const l = f.schein; ort.set([f.p.x, f.p.y + (l.hoch ?? 0.5 * f.gr), f.p.z, l.weite], i * 4);
       c.set(l.farbe ?? '#ff9a4a'); ton.set([c.r * l.st, c.g * l.st, c.b * l.st, f.saat], i * 4); an[i * 2] = 1; f.platz = i;
@@ -72,12 +76,13 @@ export class Feuerstellen {
     g.setAttribute('ort', new T.InstancedBufferAttribute(ort, 4)); g.setAttribute('ton', new T.InstancedBufferAttribute(ton, 4));
     this.an = new T.InstancedBufferAttribute(an, 2); this.an.setUsage(T.DynamicDrawUsage); g.setAttribute('an', this.an);
     g.instanceCount = S.length;
-    const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, side: T.BackSide });
+    const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: T.BackSide });
+    m.depthFunc = T.GreaterDepth;   // nur wo die Szene vor der Rückseite der Hülle liegt: Himmel und Ferne kosten nichts
     m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.DstColorFactor; m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor;
     m.toneMapped = false;
     const aOrt = attribute('ort', 'vec4'), aTon = attribute('ton', 'vec4'), aAn = attribute('an', 'vec2');
     const nah = smoothstep(SICHT, SICHT - 15, length(cameraPosition.sub(aOrt.xyz)));
-    m.positionNode = aOrt.xyz.add(positionGeometry.mul(2).mul(aOrt.w).mul(max(nah, 0).greaterThan(0.002).select(float(1), float(0))));
+    m.positionNode = aOrt.xyz.add(positionGeometry.mul(aOrt.w).mul(max(nah, 0).greaterThan(0.002).select(float(1), float(0))));
     // Flackern: ruhiges Atmen, schnelles Zittern, dazu der Schlag beim Knacken; das Licht wandert mit der Flamme ein Stück hin und her
     const z = FEUER_ZEIT.add(aTon.w), flack = sin(z.mul(7.3)).mul(0.09).add(sin(z.mul(17.1).add(1.3)).mul(0.06)).add(sin(z.mul(2.1).add(aTon.w)).mul(0.07)).add(0.86).add(aAn.y);
     const vOrt = varying(aOrt.xyz.add(vec3(sin(z.mul(5.9)), sin(z.mul(8.3).add(2)).mul(0.6), sin(z.mul(6.7).add(4))).mul(aOrt.w.mul(0.008)))), vWeit = varying(aOrt.w);
@@ -120,6 +125,14 @@ export class Feuerstellen {
       if (f.platz !== undefined && a) { const i = f.platz * 2; if (Math.abs(a[i] - an) + Math.abs(a[i + 1] - f.stoss) > 0.004) { a[i] = an; a[i + 1] = f.stoss; neu = true; } }
     }
     if (neu) this.an.needsUpdate = true;
+    if (toene.FEUER_TON.an) this.klingen(kam);
+  }
+  // das nächste brennende Feuer knistert; leise ab dem Rand, größere lauter
+  klingen(kam) {
+    let bestes = null, laut = 0;
+    for (const f of this.liste) { if (!f.funken) continue; const u = 1 - f.p.distanceTo(kam) / (TON_WEIT * (0.45 + 0.55 * f.gr)), l = u > 0 ? u * u * (0.45 + 0.55 * f.gr) * Math.min(1, f.m?.an ?? 1) : 0; if (l > laut) { laut = l; bestes = f; } }
+    this.tonOrt = bestes?.p ?? this.tonOrt; if (this.tonOrt) toene.schleife('lagerfeuer', this.tonOrt, laut);
+    this.tonLaut = laut; this.tonFeuer = bestes;
   }
   teilchen(f, dt, B, an) {
     const g = f.gr, funke = (kraft, schnell) => {
@@ -129,7 +142,7 @@ export class Feuerstellen {
     };
     f.nF += f.funken * an * dt; while (f.nF > 1) { f.nF--; funke(1, 1); }
     // ein Scheit knackt: Funkenstoß, der Schein schlägt kurz aus
-    if ((f.knack -= dt) < 0) { f.knack = zw(2.5, 8); f.stoss = zw(0.15, 0.32); for (let i = Math.round(zw(5, 14) * (0.4 + 0.6 * g)); i > 0; i--) funke(1.4, zw(1, 1.7)); }
+    if ((f.knack -= dt) < 0) { f.knack = zw(2.5, 8); f.stoss = zw(0.15, 0.32); if (toene.FEUER_TON.an && f === this.tonFeuer) toene.spiele('scheit', { p: f.p, pegel: this.tonLaut * zw(0.7, 1.2) }); for (let i = Math.round(zw(5, 14) * (0.4 + 0.6 * g)); i > 0; i--) funke(1.4, zw(1, 1.7)); }
     f.nR += f.rauch * an * dt; while (f.nR > 1) {
       f.nR--;
       B.ballen.setzen({ p: v3(f.p.x + zw(-0.12, 0.12) * g, f.p.y + zw(1.0, 1.3) * g, f.p.z + zw(-0.12, 0.12) * g), v: v3(zw(-0.1, 0.16), zw(0.7, 1.1) * Math.sqrt(g), zw(-0.1, 0.1)), leben: zw(2.8, 4.2), groesse: [0.18 * g, zw(0.8, 1.25) * (0.35 + 0.65 * g)],

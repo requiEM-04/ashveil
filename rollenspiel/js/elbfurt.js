@@ -286,7 +286,7 @@ const fugeMat = alt => (FUGE ||= Object.assign(alt.clone(), { name: 'fuge_erde' 
 const FEUERSTELLE = {
   lagerfeuer: { glut: 0.85, hoehe: 0.75, funken: 9, rauch: 2.6, schein: { st: 9, weite: 13, hoch: 1.0 } },
   kochfeuer: { glut: 0.5, hoehe: 0.4, funken: 3.5, rauch: 1.2, schein: { st: 4.2, weite: 6.5, hoch: 0.5 } },
-  kohlenbecken: { funken: 2.5, rauch: 0.8, schein: { st: 3.6, weite: 6, hoch: 0.45 } },
+  kohlenbecken: { funken: 2.5, rauch: 0.8, schein: { st: 3.6, weite: 5, hoch: 0.45 } },
   fackel: { funken: 1.5, rauch: 0.8, schein: { st: 3.0, weite: 6, hoch: 0.25 } },
   glut: { glut: 0.6, hoehe: 0.3, funken: 1.2, rauch: 0.9, schein: { st: 2.4, weite: 4.5, hoch: 0.3 } },
   leuchtfeuer: {},
@@ -1266,7 +1266,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
   // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
-  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.08 : 0.45), weite: (l.weite ?? 12) * 0.62, farbe: l.farbe || '#ff9a4a', hoch: 0 } });
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.08 : 0.45), weite: (l.weite ?? 12) * 0.55, farbe: l.farbe || '#ff9a4a', hoch: 0 } });
   else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);

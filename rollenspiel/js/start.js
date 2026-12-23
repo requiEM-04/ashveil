@@ -22,7 +22,7 @@ import { Windschweif } from './windschweif.js?v=n0.118';
 import * as toene from './kampf/toene_datei.js?v=n0.118';
 import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.118';
 import { RUHE, ruheLesen, ruheSetzen } from './ruhe.js?v=n0.118';
-import { hieb as klangHieb } from '../../js/klang.js?v=n0.118';
+import { hieb as klangHieb, raumSetzen } from '../../js/klang.js?v=n0.118';
 import { Parkour } from './parkour.js?v=n0.118';
 import { Effekte } from './kampf/effekte.js?v=n0.118';
 import { Aufstieg } from './kampf/aufstieg.js?v=n0.118';
@@ -869,6 +869,7 @@ async function start() {
       const v = steuerung.luftDash; druck.dash(steuerung.fuss, { x: v.x, z: v.z }); kam.stoss({ sicht: 6 }); held.ruck = 0.24; if (!toene.spiele('dash') && !toene.spiele('luft_dash')) bewTon.dash();
     }
     // Töne: Absprung, Landung (hart ab 12 m/s), Schritte am Fußaufsatz (lauter beim Laufen)
+    raumSetzen(Math.max(krypta?.drinnen || 0, innen?.drinnen || 0));   // Krypta, Kirche: langer Nachhall
     const bodenArt = waffen.bodenTon === 'erde' && !(krypta?.drinnen > 0.5) && !(innen?.drinnen > 0.3) && !arena?.drin ? 'erde' : 'stein';
     bewTon.bild(dt, { tempo: Math.hypot(steuerung.v.x, steuerung.v.z), vy: steuerung.vy || 0, luft: !steuerung.amBoden, slide: !!steuerung.slide, boden: bodenArt, laufen: W.laufen, rennen: W.rennen, an: eingabe.gefangen && !zustand.tot });
     if (steuerung.ereignis === 'slide') toene.spiele('rutschen');   // Datei nur zum Start, das Schleifen läuft gebaut weiter (bewTon)
