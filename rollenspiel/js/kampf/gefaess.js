@@ -5,7 +5,7 @@
 //   gf_leib       Körper ×0,75 (Kopf zählt als Kopftreffer)
 //   gf_herz       Siegel über dem Herzen ×1,6, taumelt er ×2,5 (dann auch im Nahkampf erreichbar)
 //   gf_flasche_*  je 45: bricht eine, taumelt er und verliert Blut (80); ohne Blut keine Glutsäulen mehr
-// Angriffe (Bändigen-Gesten des Magiers, langsamer gespielt, jeder Angriff warnt am Boden):
+// Angriffe (eigene Clips mit dem schweren Stab, gefaess_clips.glb; fehlen sie, die Gesten des Magiers; jeder Angriff warnt am Boden):
 //   Stoß nah (Kreis vor ihm), Peitsche (Glutlinie zum Ziel), Glutsäulen (Kreise unter den Helden, Blut nötig),
 //   Bodenschlag (Ring läuft über den Boden: springen). Ab der Hälfte stößt das Tor wieder Glut, er wird schneller.
 // Pfeiler fällt auf ihn: 220 und Taumeln, Pulverfass: 90. Stirbt er, reißt der Dämon sich ins Tor zurück und die übrigen Pfeiler brechen
@@ -15,6 +15,7 @@
 import * as T from 'drei';
 import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.118';
 import { Held } from '../held.js?v=n0.118';
+import { FallWaffe } from './fallwaffe.js?v=n0.118';
 import * as toene from './toene_datei.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -22,22 +23,24 @@ const r2 = x => +(+x).toFixed(2);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
-const ORDNER = new URL('../../../modelle/gegner/', import.meta.url).href;
+const ORDNER = new URL('../../../modelle/gegner/', import.meta.url).href, CLIPS = new URL('../../../modelle/clips/gefaess_clips.glb', import.meta.url).href;
+// Stab (gefaess_stab.glb): Richtung zur Glut und Enden im Maß der Datei. Er liegt wie ein Griff in der Faust, 0,22 m durchgeschoben
+const STAB = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
 
 export const GW = {
   titel: 'Das Gefäß', leben: 1200, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
   leib: 0.75, herz: 1.6, herzOffen: 2.5, gift: 0.5, feuerFlasche: 1.5,
   flasche: 45, flascheSchaden: 80, pfeiler: 220, fass: 90,
   gehen: 1.8, gehen2: 2.5, drehen: 3.2, atem: 1.5,
-  // Clip, ab Bild, Kontakt-Bild (30/s), Tempo bis zum Kontakt, danach
-  stoss: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0, weite: 3.2, vor: 1.7, r: 2.3, schaden: 26, wucht: 2.4, pause: 2.2 },
-  peitsche: { clip: 'Geste_Peitsche', kontakt: 15, tempo: 0.55, nach: 0.9, min: 5, weite: 11, breite: 0.95, schaden: 24, wucht: 1.6, pause: 4.2 },
-  saeulen: { clip: 'Geste_Erdblock', kontakt: 19, tempo: 0.58, nach: 0.9, min: 4.5, schaden: 22, pause: 7.5, erst: 5 },
-  schlag: { clip: 'Geste_Bodenschlag', kontakt: 23, tempo: 0.7, nach: 0.85, warnR: 2.4, von: 1.4, tempoRing: 9, bis: 15, breite: 1.0, schaden: 20, wucht: 2.2, pause: 10, erst: 7 },
-  taumeln: { clip: 'Treffer_Schwer_Vorn', tempo: 0.5, dauer: 2.8, pause: 7 },
-  erwachen: { clip: 'Zauber_Ulti', tempo: 1.25, ruck: 88 },
-  phase: { clip: 'Zauber_Ulti', tempo: 1.3, ruck: 88, r: 5.5, schaden: 15, wucht: 2.6 },
-  tod: { clip: 'Tod_Vorwaerts', pfeiler: 1.3, abstand: 0.8 },
+  // Clip, Kontakt-Bild (30/s), Tempo bis zum Kontakt, danach; alt: dieselben Angaben für die Ersatz-Clips (gleich lange Vorwarnung)
+  stoss: { clip: 'Gefaess_Stoss', kontakt: 31, tempo: 1, nach: 1, alt: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0 }, weite: 3.2, vor: 1.7, r: 2.3, schaden: 26, wucht: 2.4, pause: 2.2 },
+  peitsche: { clip: 'Gefaess_Peitsche', kontakt: 27, tempo: 1, nach: 1, alt: { clip: 'Geste_Peitsche', kontakt: 15, tempo: 0.55, nach: 0.9 }, min: 5, weite: 11, breite: 0.95, schaden: 24, wucht: 1.6, pause: 4.2 },
+  saeulen: { clip: 'Gefaess_Saeulen', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Erdblock', kontakt: 19, tempo: 0.58, nach: 0.9 }, min: 4.5, schaden: 22, pause: 7.5, erst: 5 },
+  schlag: { clip: 'Gefaess_Schlag', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Bodenschlag', kontakt: 23, tempo: 0.7, nach: 0.85 }, warnR: 2.4, von: 1.4, tempoRing: 9, bis: 15, breite: 1.0, schaden: 20, wucht: 2.2, pause: 10, erst: 7 },
+  taumeln: { clip: 'Gefaess_Taumeln', tempo: 1, alt: { clip: 'Treffer_Schwer_Vorn', tempo: 0.5 }, dauer: 2.8, pause: 7 },
+  erwachen: { clip: 'Gefaess_Erwachen', tempo: 1, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.25, ruck: 88 } },
+  phase: { clip: 'Gefaess_Erwachen', tempo: 1.03, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.3, ruck: 88 }, r: 5.5, schaden: 15, wucht: 2.6 },
+  tod: { clip: 'Gefaess_Tod', ton: 2.2, alt: { clip: 'Tod_Vorwaerts', ton: 1.2 }, pfeiler: 1.3, abstand: 0.8 },
 };
 const ZUSTAND = ['ruht', 'erwacht', 'gehen', 'stoss', 'peitsche', 'saeulen', 'schlag', 'taumeln', 'phase', 'tot'];
 const ANGRIFF = ['stoss', 'peitsche', 'saeulen', 'schlag'];
@@ -57,12 +60,14 @@ export class Gefaess {
 
   async laden(loader) {
     const A = this.A, v = A.gegner.vorlage;
-    const [gl, st] = await Promise.all([loader.loadAsync(ORDNER + this.M.modell), this.M.stab ? loader.loadAsync(ORDNER + this.M.stab).catch(() => null) : null]);
-    const h = this.held = new Held().aufbauen(gl.scene, v.clips, v.skala);
+    const [gl, st, cl] = await Promise.all([loader.loadAsync(ORDNER + this.M.modell), this.M.stab ? loader.loadAsync(ORDNER + this.M.stab).catch(() => null) : null, loader.loadAsync(CLIPS).catch(() => null)]);
+    const h = this.held = new Held().aufbauen(gl.scene, new Map([...v.clips, ...(cl?.animations || []).map(c => [c.name, c])]), v.skala);
+    const neu = this.neu = h.hat('Gefaess_Stoss');
+    if (!neu) for (const G of Object.values(GW)) if (G?.alt) Object.assign(G, G.alt);
     h._fp = v._fp; h._dt = v._dt;
-    h.gangSetzen({ stand: 'Idle', gehen: 'Walk', laufen: 'Run' });
+    h.gangSetzen(neu ? { stand: 'Gefaess_Stand', gehen: 'Gefaess_Gang', laufen: 'Run' } : { stand: 'Idle', gehen: 'Walk', laufen: 'Run' });
     // Stab an die linke Hand (wie der Zirkelmeister): erst anhängen, dann die Hülle vergrößern, so wächst der Stab mit
-    if (st) { const s = st.scene; s.scale.setScalar(v.skala); h.waffeAn('stab', s, 'L'); h.waffeZeigen(['stab']); this.stabGlut = s.getObjectByName('gf_stab_glut_ort') || s; }
+    if (st) { const s = st.scene; s.scale.setScalar(v.skala); if (neu) { s.quaternion.setFromUnitVectors(STAB.achse, V(0, 0, 1)); s.position.set(0, 0, STAB.griff); } h.waffeAn('stab', s, 'L'); h.waffeZeigen(['stab']); this.stabGlut = s.getObjectByName('gf_stab_glut_ort') || s; }
     h.huelle.scale.setScalar(GW.groesse);
     A.szene.add(h.huelle);
     // Materialien: Haut (Risse und Siegel leuchten aus der Karte), Augen, Blut in den Fläschchen; Kleidung leuchtet bei Treffern auf
@@ -189,11 +194,15 @@ export class Gefaess {
     for (const F of this.fl) { F.z.wert = F.z.voll = GW.flasche; F.weg = false; for (const o of F.teile) o.visible = true; if (F.punkt) F.punkt.visible = true; }
     if (this.herzPunkt) this.herzPunkt.visible = true;
     const h = this.held;
+    this.fall?.zurueck(); this.fall = null;
     h.einmalStop();
-    h.halte('Zauber_Ulti_Halten', { schleife: true, voll: true, tempo: 0.6 });   // am Tor: die Hand im Riss, er trinkt die Glut
+    this.trinken();
     h.huelle.visible = true;
     this.colliderNachfuehren();
   }
+
+  // am Tor: die Hand im Riss, er trinkt die Glut
+  trinken() { this.held.halte(this.neu ? 'Gefaess_Trinken' : 'Zauber_Ulti_Halten', { schleife: true, voll: true, tempo: this.neu ? 1 : 0.6 }); }
 
   // ---------- Hilfen ----------
   get gast() { return this.A.gast; }
@@ -444,6 +453,7 @@ export class Gefaess {
   endzustand() {
     this.tot = true; this.zustand = 'tot'; this.todT = -1;
     for (const z of Object.values(this.ziel)) z.tot = true;
+    this.fall?.zurueck(); this.fall = null;
     this.held.huelle.visible = false;
     this.colliderNachfuehren();
   }
@@ -463,18 +473,20 @@ export class Gefaess {
       this.ton(z === 'phase' ? 'blut_strahl' : 'glutring', { pegel: 0.9, tief: 4 });
     } else if (z === 'taumeln') {
       this.ang = null; this.ringM = null;
-      this.dauer = h.spiele(GW.taumeln.clip, { tempo: GW.taumeln.tempo, voll: true, ein: 0.1, aus: 0.3 });
+      // taumelt er länger (Pfeiler), kniet er auch länger
+      this.dauer = h.spiele(GW.taumeln.clip, { tempo: this.neu ? GW.taumeln.dauer / this.dauerTaumeln : GW.taumeln.tempo, voll: true, ein: 0.1, aus: 0.3 });
     } else if (z === 'tot') {
       h.spiele(GW.tod.clip, { voll: true, halten: true, ein: 0.12 });
+      this.fall?.zurueck(); this.fall = h.waffen.stab ? new FallWaffe(this.A.szene, h.waffen.stab, this.A.welt, STAB.enden, { fuss: this.p.y, nach: 0.55 }) : null;
     } else if (z === 'ruht') {
       h.einmalStop();
-      h.halte('Zauber_Ulti_Halten', { schleife: true, voll: true, tempo: 0.6 });
+      this.trinken();
     }
   }
   taumeln(dauer = GW.taumeln.dauer, text = 'Er taumelt') {
     if (this.tot || this.zustand === 'phase' || this.zustand === 'erwacht' || this.zustand === 'ruht') return;
-    this.zustandBeginnen('taumeln');
     this.dauerTaumeln = dauer;
+    this.zustandBeginnen('taumeln');
     this.taumelT = GW.taumeln.pause;
     if (!this.gast) this.A.gegner.meldung = { text, unter: 'Das Herz liegt offen' };
   }
@@ -495,7 +507,7 @@ export class Gefaess {
     const A = this.A, fx = A.fx, p = (this.N.herz?.getWorldPosition(V())) || this.p.clone().setY(this.p.y + 2);
     fx.blitz?.(p.clone(), '#ff2a20', 4, 0.4);
     fx.rauch?.(p.clone(), { n: 18, farbe: '#1e0e10', groesse: 2.0, dauer: 2.6, tempo: 1.6 });
-    toene.spiele('blut_explosion', { p, pegel: 1.1, tief: 4 }); toene.spiele('koerper_faellt', { p: this.p, pegel: 1.2, tief: 6, nach: 1.6 });
+    toene.spiele('blut_explosion', { p, pegel: 1.1, tief: 4 }); toene.spiele('koerper_faellt', { p: this.p, pegel: 1.2, tief: 6, nach: GW.tod.ton });
     if (!this.gast && wie === 'fallen') A.gegner.meldung = { text: 'Das Gefäß bricht', unter: 'Der Dämon reißt sich ins Tor zurück' };
   }
   // nach dem Tod: rote Spur vom Herzen ins Tor, dann brechen die übrigen Pfeiler (die Apsis stürzt ein)
@@ -638,6 +650,7 @@ export class Gefaess {
     h.huelle.position.copy(this.p);
     h.huelle.rotation.y = this.blick;
     const lauf = ['gehen'].includes(this.zustand) ? this.tempo / GW.groesse : 0;
+    if (this.tot) this.fall?.bild(dt);
     h.bild(dt * (this.langsamBis > this.uhr ? 0.6 : 1), { tempo: lauf, amBoden: true, steigt: false });
   }
   zieleNachfuehren() {

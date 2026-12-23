@@ -27,7 +27,9 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   // Überarbeitung 12/26: eigener Gang des Schurken (Säbel schleppt tief hinten) und Kampfgang (Beine in 8 Richtungen bei festem Blick)
   'clips/schurke_gang.glb', 'clips/kampfgang.glb',
   // Eigene Bewegungen je Fähigkeit (Sturmschritt, Konter, Sprungschlag, Hieb in der Luft, Ulti) statt immer desselben Hiebs
-  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb', 'clips/schuetze_kampf.glb', 'clips/magier_kampf.glb'];
+  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb', 'clips/schuetze_kampf.glb', 'clips/magier_kampf.glb',
+  // Eigene Hiebe, Drohen und Schrei der Schwertkämpfer, Gesten des Zirkelmagisters
+  'clips/gegner_kampf.glb'];
 // Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };
@@ -383,7 +385,7 @@ export class Held {
   gangSetzen(g) {
     const alt = this.gang;
     // rennen gilt nur, wenn mitgegeben (sonst bliebe nach einem Waffenwechsel der Sprint der alten Waffe)
-    this.gangNamen = { ...(this.gangNamen || {}), rennen: undefined, ...g };
+    this.gangNamen = { ...(this.gangNamen || {}), rennen: undefined, stufen: undefined, ...g };
     const n = this.gangNamen;
     const paar = (name, kanal = '') => ({ o: this.aktion(name, 'oben', kanal), u: this.aktion(name, 'unten', kanal) });
     this.gang = { stand: paar(this.hat(n.stand) ? n.stand : 'Idle'), gehen: paar(this.hat(n.gehen) ? n.gehen : 'Walk'), laufen: paar(this.hat(n.laufen) ? n.laufen : 'Run') };
@@ -544,6 +546,13 @@ export class Held {
   clipZeit(name) { const e = this.einmal; return e && e.name === name ? this.einmalZeit(e) : null; }
   // schleife: läuft von..ende immer wieder (z. B. Laden_Voll), sonst bleibt die Zeit am Ende stehen
   einmalZeit(e) { const lauf = e.t * e.tempo, d = e.ende - e.von; return e.schleife && d > 0 ? e.von + lauf % d : Math.min(e.ende, e.von + lauf); }
+  // Weg der Figur im Clip (Wurzel-Spur, m: x = links, z = vorn) an der jetzigen Stelle, sonst null
+  wurzelLage(name = this.einmal?.name) {
+    const z = this.clipZeit(name), w = this.clips.get(name)?.userData?.wurzel;
+    if (z == null || !w?.length) return null;
+    const f = Math.min(w.length - 1, z * 30), i = Math.floor(f), j = Math.min(w.length - 1, i + 1), u = f - i;
+    return { x: w[i][0] + (w[j][0] - w[i][0]) * u, z: w[i][2] + (w[j][2] - w[i][2]) * u };
+  }
   laeuft(name) { return !!this.einmal && (!name || this.einmal.name === name) && !this.einmal.fertig; }
   // Die gehaltene Bewegung weiterspielen lassen (z. B. nach dem Aufladen): neues Ende und Tempo
   weiter({ bis = null, tempo = 1, halten = false } = {}) {
@@ -669,7 +678,8 @@ export class Held {
 
     // Gang-Mischung nach Tempo: Stand, Gehen, Laufen, Sprint; rückwärts statt vorwärts
     const zielStand = 1 - Math.min(1, tempo / 0.9);
-    const t = klemm((tempo - W.gehen) / Math.max(0.1, W.laufen - W.gehen), 0, 1);
+    // stufen [m/s]: bis dahin nur Gehen, ab da nur Laufen (langsame Gegner); sonst wie beim Helden
+    const [vG, vL] = this.gangNamen.stufen || [W.gehen, W.laufen], t = klemm((tempo - vG) / Math.max(0.1, vL - vG), 0, 1);
     const s = g.rennen.u ? klemm((tempo - W.laufen) / Math.max(0.1, W.rennen - W.laufen), 0, 1) : 0;
     // Kampfgang bei festem Blick; geradeaus im vollen Sprint bleibt der Sprint
     const kf = this.kampf && /^(Walk|Run)/.test(this.gangNamen.gehen) && richtung != null && !(Math.abs(richtung) < 0.45 && tempo > W.laufen * 1.15) ? 1 : 0;

@@ -358,6 +358,7 @@ async function start() {
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
   waffen.beiTreffer = (ziel, folge) => anzeige.treffer(!!folge?.besiegt);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
+  let schlagVon = null;   // letzter Schlag auf den Helden (Richtung, Zeit): bestimmt, wohin er fällt
   gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
     if (zustand.schutz > 0 || zustand.tot) return;   // Schutz nach der Wiederkehr
     const roh = schaden;
@@ -375,12 +376,13 @@ async function start() {
       kam.ruck({ gier: -quer * s * 0.6, nick: -vor * s * 0.7, neig: -quer * s }); }
     zauberbild.trefferStoff(brust.addScaledVector(richtung, -0.2), richtung, 0.5, { puppe: false });
     steuerung.v.addScaledVector(richtung, wucht * 3.2);
+    schlagVon = { r: richtung.clone(), t: performance.now() };
     held.zucken(richtung, schwer ? 1.1 : 0.7);   // Stoß im Rumpf auch mitten im Hieb oder Zauber
     if (!zustand.tot && !waffen.beschaeftigt) {
       // leichter Treffer je Richtung (woher der Schlag kommt), schwerer wie bisher
       const fx = Math.sin(steuerung.blick), fz = Math.cos(steuerung.blick), vorn = -(fx * richtung.x + fz * richtung.z), rechts = -(-fz * richtung.x + fx * richtung.z);
       const seite = vorn > 0.707 ? 'Vorn' : vorn < -0.707 ? 'Hinten' : rechts > 0 ? 'Rechts' : 'Links';
-      const name = schwer ? 'Treffer_Schwer' : held.hat('Treffer_Leicht_' + seite) ? 'Treffer_Leicht_' + seite : 'Treffer_Leicht';
+      const name = schwer ? (held.hat('Treffer_Schwer_' + seite) ? 'Treffer_Schwer_' + seite : 'Treffer_Schwer') : held.hat('Treffer_Leicht_' + seite) ? 'Treffer_Leicht_' + seite : 'Treffer_Leicht';
       held.spiele(name, { voll: false, ein: 0.04, aus: 0.2, tempo: 1.3 });
     }
   };
@@ -469,6 +471,13 @@ async function start() {
     if (k.weckt) weckenT = 1.6;   // erst die Meldung der Mauer, dann hört ihn der große Gegner
   };
   let fallZeit = 0;
+  // Tod je Richtung des letzten Schlags (treffer_varianten.glb); ohne Schlag (Sturz) nach vorn. Ton, wenn die Hüfte am Boden ist
+  const todClip = () => {
+    const s = schlagVon && performance.now() - schlagVon.t < 600 ? schlagVon.r : null, fx = Math.sin(steuerung.blick), fz = Math.cos(steuerung.blick);
+    const l = s ? Math.hypot(s.x, s.z) || 1 : 1, vorn = s ? -(fx * s.x + fz * s.z) / l : -1, rechts = s ? (fz * s.x - fx * s.z) / l : 0;
+    const [name, ton] = vorn > 0.707 ? ['Tod_Rueckwaerts', 0.85] : vorn < -0.707 ? ['Tod_Vorwaerts', 1.2] : rechts > 0 ? ['Tod_Links', 0.8] : ['Tod_Rechts', 1.1];
+    return held.hat(name) ? { name, ton } : { name: held.hat('Tod') ? 'Tod' : 'Treffer_Umgeworfen', ton: 0.8 };
+  };
   // Wiederkehr: zufälliger Punkt (nicht derselbe wie zuletzt, möglichst weit weg von den Mitspielern)
   const SCHUTZ = 3;
   let letzterPunkt = -1, schutzT = 0;
@@ -810,7 +819,7 @@ async function start() {
     zustand.bild(uhr.spieler);
     for (const ev of zustand.abholen()) {
       werte?.ereignis(ev);
-      if (ev === 'tod') { toene.spiele('koerper_faellt', { nach: 0.8 }); waffen.waehlen(waffen.wahl, true); held.spiele(held.hat('Tod') ? 'Tod' : 'Treffer_Umgeworfen', { voll: true, halten: true, ein: 0.08 }); fallZeit = 0; }
+      if (ev === 'tod') { const tc = todClip(); toene.spiele('koerper_faellt', { nach: tc.ton }); waffen.waehlen(waffen.wahl, true); held.spiele(tc.name, { voll: true, halten: true, ein: 0.08 }); fallZeit = 0; }
       // Stufenaufstieg (16.12.: sichtbar und hörbar): Lichtsäule, Ton, Tafel in der Mitte, Raute der Stufe leuchtet (anzeige.js).
       // Mehrere Stufen in einem Bild zeigen nur einen Aufstieg.
       if (ev === 'stufe' && STUFE_ZEIGEN && aufstieg.t < 0) {
@@ -915,6 +924,9 @@ async function start() {
     if (steuerung.amBoden && !steuerung.traeger && dy > 0 && dy < 0.5 && !steuerung.klettern && steuerung.senke < 0.01) figurY = fz.y - dy * Math.max(0, 1 - dt * 16);
     held.huelle.position.set(fz.x, figurY - steuerung.senke, fz.z);   // beim Rutschen liegt der Hang unter der Kapselmitte tiefer als ihr Fußpunkt
     const steht = steuerung.amBoden && !steuerung.klettern && steuerung.tempoEcht < 0.3;
+    // gefallen: der Clip trägt die Figur ein Stück weiter, sonst rutschten die Füße unter ihr weg
+    const wl = zustand.tot && held.wurzelLage();
+    if (wl) { const c = Math.cos(steuerung.blick), s = Math.sin(steuerung.blick); held.huelle.position.x += wl.x * c + wl.z * s; held.huelle.position.z += -wl.x * s + wl.z * c; }
     held.huelle.rotation.y = held.blickFuer(dtHeld, steuerung.blick, steht);
     // Kopf schaut dorthin, wohin die Kamera schaut (held.kopfBlick: bis 40° zur Seite, 20° hoch und runter)
     held.kopfZiel = grafik.kamera.getWorldDirection(held.kopfZiel || new T.Vector3());

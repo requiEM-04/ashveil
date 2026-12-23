@@ -36,6 +36,7 @@ import * as toene from './toene_datei.js?v=n0.118';
 import { AKTIV } from './elemente.js?v=n0.118';
 import { Verkohlen } from './verkohlen.js?v=n0.118';
 import { Held } from '../held.js?v=n0.118';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.118';
 import { setzStil, schalt } from './anzeige.js?v=n0.118';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
 import { SCHATTEN_EBENE } from '../grafik.js?v=n0.118';
@@ -66,19 +67,23 @@ const FARBEN = {
 // einem Hieb des Helden zurückzutreten (Abklingzeit WEICHEN_PAUSE); hast: so schnell holt ein langsamer Gegner auf, wenn der Held weit weg ist.
 // Vorbereitung bis zum Kontakt (Review 4): kurzer Hieb 0,4–0,5 s, schwerer 0,7–0,9 s. Der schwere Hieb hält dafür am höchsten
 // Punkt des Ausholens kurz an (apex in Clip-Sekunden, halt in s) statt in Zeitlupe zu laufen; Spitze der Klinge dort am langsamsten.
+// clips: eigene Fassungen des Hiebs aus gegner_kampf.glb [Clip, Kontakt-Bild], zufällig gewählt. Die Zeiten bis Kontakt und Ende gelten
+// weiter aus den alten Angaben (alle Fassungen gleich lang zu lesen); fehlt die Datei, spielt der alte Clip.
 const ARTEN = {
   krieger: { titel: 'Kämpfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
-    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.8, kontakt: 0.32 }] },
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
+      { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.8, kontakt: 0.32, clips: [['Feind_Quer', 12], ['Feind_Rueckhand', 12]] }] },
   hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
-    kette: 0.35, weichen: 0.35,
-    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.15 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32 }] },
+    kette: 0.35, weichen: 0.35, schrei: true,
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.15, clips: [['Feind_Wucht', 23]] },
+      { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32, clips: [['Feind_Breit', 13], ['Feind_Rueckhand', 12]] }] },
   // Bewegter Leib (Lore: Tote, von niederen Dämonen bewegt wie Marionetten): langsam, zäh, ohne Waffe. Packt mit beiden Armen,
   // lange Vorwarnung. Eigene Clips (leib_clips.glb), solange sie fehlen: ersatz (Gehen, Idle, Hieb-Bewegung ohne Schwert).
   leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.35, hast: 2.3, schaden: 13, groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
     waffe: false, dreh: 3.2, lauerAbstand: 2.6, augen: '#c4222e', ton: 'wusch', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
     // gehen und laufen brauchen verschiedene Clips (eine Aktion je Clip: sonst setzt laufen das Gewicht von gehen auf 0, T-Pose)
-    gang: { stand: 'Leib_Stand', gehen: 'Leib_Gang', laufen: 'Leib_Hast' },
+    gang: { stand: 'Leib_Stand', gehen: 'Leib_Gang', laufen: 'Leib_Hast', stufen: [1.5, 2.2] },
     // leib_clips.glb (13.12.): Angriff 54 Bilder, Kontakt Bild 24, endet in Leib_Stand; Gang für 1,3 m/s mit schleifendem rechten Fuß
     angriffe: [{ clip: 'Leib_Angriff', von: 0, bis: 1.8, tempo: 1, kontakt: 0.8, schwer: true }],
     ersatz: { gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Walk_1' }, angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.55, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.25 }] } },
@@ -95,13 +100,14 @@ const ARTEN = {
   // Höllengefäß (Brücke, Gruppe 3): Männerkörper (wie der Held) in zerrissener Wachen-Kleidung, Augen glimmen; schneller und zäher als ein
   // Kämpfer, leichte Treffer bringen ihn nicht aus dem Tritt (standhaft), den ersten tödlichen Treffer übersteht er (zaeh).
   besessener: { titel: 'Höllengefäß', leben: 280, lauf: 4.3, schaden: 22, groesse: 1.06, wucht: 1.0, xp: 180, standhaft: true, reichweite: 2.3,
-    augen: '#c4222e', zaeh: 0.45, gross: true, dreh: 4.2, kette: 0.45, ketteMax: 3, weichen: 0.3,
-    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.8, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.1 }, { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.9, kontakt: 0.32 }] },
+    augen: '#c4222e', zaeh: 0.45, gross: true, dreh: 4.2, kette: 0.45, ketteMax: 3, weichen: 0.3, schrei: true,
+    angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.8, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.1, clips: [['Feind_Wild', 18], ['Feind_Wucht', 23]] },
+      { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.9, kontakt: 0.32, clips: [['Feind_Satz', 11], ['Feind_Quer', 12]] }] },
   magister: { titel: 'Zirkelmagister', leben: 240, lauf: 2.6, schaden: 18, groesse: 1.04, wucht: 0.8, xp: 160, standhaft: true, reichweite: 2.0,
-    waffe: false, dreh: 3.2, ton: 'wusch', modell: 'magister.glb', gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
-    magier: { abstand: 9, leine: 7, bann: { weite: 22, radius: 2.2, warn: 1.3, schaden: 18, pause: [3.4, 5.0], clip: 'Zauber_Glutring' },
-      schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf' },
-      ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti' } } },
+    waffe: false, dreh: 3.2, ton: 'wusch', modell: 'magister.glb', gang: { stand: 'Magier_Bereit', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
+    magier: { abstand: 9, leine: 7, bann: { weite: 22, radius: 2.2, warn: 1.3, schaden: 18, pause: [3.4, 5.0], clip: 'Zauber_Glutring', neu: ['Magister_Bann', 38] },
+      schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf', neu: ['Magister_Stoss', 14] },
+      ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti', neu: ['Magister_Ruf', 24] } } },
 };
 // Zustände der Fernkämpfer (übrige wie bei allen)
 const FERN = new Set(['jagen', 'zielen', 'laden', 'erholen']);
@@ -266,9 +272,10 @@ export class Gegner {
     const held = (this.vorlagen?.[art] || this.vorlage).klon(FARBEN[art]);
     // fehlen die eigenen Clips der Art (z. B. leib_clips.glb noch nicht geladen), nimmt sie die Ersatz-Clips
     if (w.ersatz && !held.hat(w.angriffe[0].clip)) w = { ...w, ...w.ersatz };
-    held.gangSetzen(w.gang || { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' });
+    const garde = held.hat('Schwert_Garde');   // Stand mit Klinge in Bereitschaft; die Hiebe beginnen und enden darin
+    held.gangSetzen(w.gang || { stand: garde ? 'Schwert_Garde' : 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' });
     const mitSchwert = w.waffe === undefined;
-    if (mitSchwert) held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
+    if (mitSchwert && !garde) held.halte('Schwert_Hieb', { zeit: 0, lauf: 0 });
     held.huelle.scale.setScalar(w.groesse);
     if (schwert && mitSchwert) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
     if (w.waffe === 'pistole' && this.pistole) { held.waffeAn('pistole', this.pistole.clone(true), 'Griff_Pistole'); held.waffeZeigen(['pistole']); }
@@ -343,6 +350,7 @@ export class Gegner {
   wecken(g, p, blick, leise = false) {
     g.verkohlen?.zuruecksetzen();
     g.zaehWeg = false;
+    g.fall?.zurueck(); g.fall = null; g.schrei = !!g.w.schrei; g.drohT = 2 + Math.random() * 6;
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
     g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
     if (g.w.magier) { const M = g.w.magier; g.schild = M.schild.leben; g.schildT = 0; g.bann = null; g.bannT = 2.0; g.rufT = M.ruf.erst; g.stossT = 0; g.mfx = null; }
@@ -497,6 +505,7 @@ export class Gegner {
     g.kapsel.setzen(V(0, -50, 0));
     g.held.huelle.visible = false;
     g.held.huelle.position.y = -50;
+    g.fall?.zurueck(); g.fall = null;
     g.schweif.an = false;
     g.leiste.classList.remove('an');
   }
@@ -619,7 +628,7 @@ export class Gegner {
     g.zaehWeg = true; g.leben = g.w.leben * g.w.zaeh; g.anzeige = Math.max(g.anzeige, 0); g.zeigen = Math.max(g.zeigen, 4);
     this.abbrechen(g);
     if (g.held.hat('Treffer_Umgeworfen')) { g.held.spiele('Treffer_Umgeworfen', { voll: true, ein: 0.04, aus: 0.3, tempo: 0.9 }); g.wurzel = null; }
-    g.zustand = 'taumeln'; g.t = 2.2; g.token = false; g.pause = Math.max(g.pause, 2.6);
+    g.zustand = 'taumeln'; g.t = 2.2; g.token = false; g.pause = Math.max(g.pause, 2.6); g.schrei = true;
     this.effekte.rauch(g.p.clone().setY(g.p.y + 0.5), { n: 10, farbe: '#2b1416', groesse: 1.1, dauer: 1.6, tempo: 1.2 });
     this.effekte.ring(g.p.clone().setY(g.p.y + 0.03), '#9e1c26', 1.8, 0.7);
     for (const m of g.augen) m.emissiveIntensity = 3.2;
@@ -637,7 +646,9 @@ export class Gegner {
     const clip = g.held.hat(TOD[seite]) ? TOD[seite] : vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod';
     g.held.spiele(clip, { voll: true, halten: true, ein: 0.06 });
     g.wurzel = g.held.clips.get(clip)?.userData?.wurzel ? { clip, alt: null } : null;
-    toene.spiele('koerper_faellt', { p: g.p, nach: { Tod_Links: 1.4, Tod_Rechts: 1.5, Tod_Rueckwaerts: 2.0, Tod_Vorwaerts: 1.2 }[clip] ?? 0.8 });   // wenn die Hüfte am Boden ist
+    toene.spiele('koerper_faellt', { p: g.p, nach: { Tod_Links: 0.8, Tod_Rechts: 1.1, Tod_Rueckwaerts: 0.85, Tod_Vorwaerts: 1.2 }[clip] ?? 0.8 });   // wenn die Hüfte am Boden ist
+    const wn = g.held.waffen.schwert ? 'schwert' : g.held.waffen.pistole ? 'pistole' : null;
+    g.fall?.zurueck(); g.fall = wn ? new FallWaffe(this.szene, g.held.waffen[wn], this.welt, ENDEN[wn], { fuss: g.p.y, nach: 0.16 + Math.random() * 0.12 }) : null;
     g.zeigen = 0.6;
   }
 
@@ -892,6 +903,7 @@ export class Gegner {
       if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = 1.1 + Math.random() * 1.6; }
     } else {
       // jagen: mit Angriffsrecht auf den Helden zu, sonst auf einem Kreis um ihn herum lauern
+      if (!heldTot && !blind) this.gebaerde(g, d, dt);
       if (heldTot || blind) {
         g.token = false;
         g.winkel += dt * 0.15 * g.kreis;
@@ -1105,24 +1117,29 @@ export class Gegner {
   wirken(g, art, x) {
     const M = g.w.magier;
     g.zustand = art === 'rufen' ? 'rufen' : 'wirken'; g.t = 0; g.wirk = art;
-    const clip = (n, o) => g.held.hat(n) ? g.held.spiele(n, o) || 1 : 1;
+    // eigene Geste (neu: [Clip, Bild der Wirkung]) so schnell, dass sie nach zeit s wirkt; fehlt sie, der alte Zauber-Clip
+    const clip = (Z, zeit, ein, tempo = 1) => {
+      const [n, b] = Z.neu || [];
+      if (n && g.held.hat(n)) g.held.spiele(n, { voll: true, ein, aus: 0.35, tempo: b / 30 / zeit });
+      else if (g.held.hat(Z.clip)) g.held.spiele(Z.clip, { voll: true, ein, aus: 0.3, tempo });
+    };
     if (art === 'bann') {
       // Kreis dort, wo der Held jetzt steht; bricht nach warn s auf (magierBild), auch wenn der Magier gestört wird
       g.bann = { p: V(x.x, x.y, x.z), t: 0, dauer: M.bann.warn };
       g.bannT = M.bann.pause[0] + Math.random() * (M.bann.pause[1] - M.bann.pause[0]);
-      const dauer = clip(M.bann.clip, { voll: true, ein: 0.12, aus: 0.3, tempo: 1.1 });
-      g.wirkDef = { nach: 99, ende: Math.min(1.3, Math.max(0.7, dauer * 0.8)) };
+      clip(M.bann, M.bann.warn, 0.12, 1.1);
+      g.wirkDef = { nach: 99, ende: 1.3 };
       this.effekte.funken(g.kopf.clone(), '#c0202c', 10, 2.2, 0.5);
       this.beiTon?.(g, 'glutring'); toene.spiele('glutring', { p: g.p, pegel: 0.6 });
     } else if (art === 'stoss') {
       g.stossT = M.stoss.pause;
-      clip(M.stoss.clip, { voll: true, ein: 0.08, aus: 0.3, tempo: 1.2 });
+      clip(M.stoss, M.stoss.warn, 0.08, 1.2);
       this.effekte.blitz(g.rumpf.clone(), '#ff3b2f', 1.5, M.stoss.warn);   // Vorwarnung: rotes Aufleuchten am Magier
       this.effekte.funken(g.rumpf.clone(), '#ff6a4a', 8, 1.6, M.stoss.warn);
       g.wirkDef = { nach: M.stoss.warn, ende: M.stoss.warn + 0.55, fn: () => this.stossWirken(g) };
     } else {
       g.rufT = M.ruf.pause;
-      clip(M.ruf.clip, { voll: true, ein: 0.12, aus: 0.3 });
+      clip(M.ruf, 0.8, 0.12);
       this.effekte.blitz(g.kopf.clone().setY(g.p.y + 2.1), '#9e1c26', 1.8, 0.7);
       g.wirkDef = { nach: 0.8, ende: 1.8, fn: () => this.rufWirken(g, x) };
     }
@@ -1315,8 +1332,27 @@ export class Gegner {
     L.halter.updateWorldMatrix(true, false);
     L.halter.getWorldQuaternion(L.obj.quaternion).invert();
   }
+  // Drohen und Schreien (nur Bild): wer auf dem Lauerring steht, droht ab und zu mit der Klinge, nie zwei zugleich; Hauptmann und
+  // Höllengefäß brüllen, wenn sie losstürmen (und nach dem Wiederaufstehen). Im Laufen bewegt sich nur der Oberkörper.
+  gebaerde(g, d, dt) {
+    if (g.w.waffe !== undefined || g.held.laeuft()) return;
+    if (g.schrei && d > 4 && d < 26 && g.held.hat('Feind_Schrei')) { g.schrei = false; g.held.spiele('Feind_Schrei', { ein: 0.18, aus: 0.35 }); return; }
+    g.drohT = (g.drohT ?? 3) - dt;
+    if (g.token || g.drohT > 0 || d < 2.8 || d > 8 || g.tempo > 0.5 || this.uhr - (this._droh ?? -9) < 2.2 || !g.held.hat('Feind_Drohen')) return;
+    this._droh = this.uhr; g.drohT = 7 + Math.random() * 8;
+    g.held.spiele('Feind_Drohen', { ein: 0.2, aus: 0.35 });
+  }
   angreifen(g) {
     const def = g.w.angriffe[g.folge++ % g.w.angriffe.length];
+    const neu = (def.clips || []).filter(([n]) => g.held.hat(n));
+    if (neu.length) {
+      const h = def.halt && def.apex != null ? def.halt : 0, zeit = x => (x - def.von) / def.tempo + h, kontakt = zeit(def.kontakt);
+      const [clip, bild] = neu[Math.floor(Math.random() * neu.length)];
+      g.held.spiele(clip, { tempo: bild / 30 / kontakt, ein: 0.12, aus: 0.3 });   // schwingt nach dem Ende des Angriffs noch aus
+      g.angriff = { def, t: 0, ende: zeit(def.bis), kontakt, warn: false, erledigt: false };
+      g.zustand = 'angriff';
+      return;
+    }
     if (def.halt && def.apex != null) {
       // bis zum höchsten Punkt des Ausholens, dort halten, dann weiter (siehe Bild-Schleife)
       const bisApex = g.held.spiele(def.clip, { von: def.von, bis: def.apex, tempo: def.tempo, ein: 0.12, aus: 0.3, halten: true });
@@ -1346,6 +1382,7 @@ export class Gegner {
     g.v.set(0, 0, 0);
     const w = this.wurzelSchritt(g); if (w) { g.p.x += w.x; g.p.z += w.z; g.held.huelle.position.x += w.x; g.held.huelle.position.z += w.z; }
     if (g.t > 3.2) g.held.huelle.position.y -= dt * 0.7;      // versinken
+    g.fall?.bild(dt, g.t > 3.2 ? 0.7 : 0);
     if (g.t > 5) this.schlafen(g);
   }
 
@@ -1388,7 +1425,7 @@ export class Gegner {
       if (g.nass > 0) g.nass -= dt;
       // rückwärts (gegen die Blickrichtung, etwa beim Zurückweichen): Rückwärts-Gang, wo die Art ihn hat
       const vl = Math.hypot(g.v.x, g.v.z), rueck = vl > 0.4 ? klemm(-(g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) / vl, 0, 1) : 0;
-      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false, rueck,
+      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' && g.tempo < 0.9 ? 0 : g.tempo, amBoden: true, steigt: false, rueck,
         richtung: vl > 0.25 && !g.tot && !(rueck < 0.02 && Math.abs(g.v.x * Math.cos(g.blick) - g.v.z * Math.sin(g.blick)) < 0.25 * vl) ? Math.atan2(g.v.x * Math.cos(g.blick) - g.v.z * Math.sin(g.blick), g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) : null });
       // Schweif an der Klinge
       if (g.schweif.an) {
