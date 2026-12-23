@@ -12,6 +12,7 @@ const { uniform, float, vec3, smoothstep, abs, max, texture3D, positionLocal, ma
 // Aufleuchten beim Treffer: Glut läuft an den Kanten entlang, die Fläche bleibt Stoff und Fleisch. Vorher stand der ganze Körper einen Augenblick
 // als flache rote Schablone da. Gerechnet wird mit m.emissive (Farbe × Stärke je Bild)
 const trefferKante = () => { const f = float(1).sub(abs(normalView.dot(positionViewDirection))); return f.mul(f).mul(f).mul(2.4).add(0.015); };
+const randLicht = () => { const f = float(1).sub(abs(normalView.dot(positionViewDirection))); return f.mul(f).mul(f); };
 export function trefferGlut(mat) { if (!mat.emissiveNode) { mat.emissiveNode = materialEmissive.mul(trefferKante()); mat.needsUpdate = true; } return mat; }
 
 // gemeinsam für alle Körper, je Element setzen: VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0
@@ -23,6 +24,7 @@ export class Verkohlen {
   // o.massstab: Rauschen je Meter im Mesh-Raum (1 = wie in der Ansicht; bei Modellen in cm 0,01)
   constructor(wurzel, o = {}) {
     this.kohle = uniform(0); this.hitze = uniform(0); this.brennt = 0; this.mats = [];
+    this.rand = uniform(new T.Color(0, 0, 0));   // Randlicht im Dunkeln in der Farbe des Elements (gegner.js setzt es je Bild)
     const TEX = rauschTextur(), s = o.massstab ?? 1, P = positionLocal.mul(s);
     const krN = texture3D(TEX, P.mul(1.7)).r, krN2 = texture3D(TEX, P.mul(3.6).add(vec3(3.1, 0, 1.7))).g;
     const riss = max(float(1).sub(smoothstep(0.0, 0.016, abs(krN.sub(0.5)))), float(1).sub(smoothstep(0.0, 0.01, abs(krN2.sub(0.5)))).mul(0.35));
@@ -34,7 +36,7 @@ export class Verkohlen {
     const glimm = this.hitze.mul(0.85).add(0.15);
     const glut = vec3(VERKOHLEN.glut).mul(riss.mul(kruste).mul(1.4).add(saum.mul(0.45))).mul(flack.mul(1.6).add(0.35)).mul(VERKOHLEN.hell).mul(glimm);
     this.colorNode = materialColor.mul(float(1).sub(this.kohle.mul(VERKOHLEN.dunkel))).mul(float(1).sub(kruste.mul(0.8)));
-    this.emissiveNode = materialEmissive.mul(trefferKante().add(riss.mul(0.9))).add(glut);   // beim Treffer glühen auch die Risse kurz auf
+    this.emissiveNode = materialEmissive.mul(trefferKante().add(riss.mul(0.9))).add(glut).add(vec3(this.rand).mul(randLicht()));   // beim Treffer glühen auch die Risse kurz auf
     const kopien = new Map();
     wurzel.traverse(m => {
       if (!m.isMesh) return;

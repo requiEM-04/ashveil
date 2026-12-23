@@ -125,7 +125,8 @@ const NAH_WEICH = 1.8, NAH_KRAFT = 2.2;   // ab hier schieben sich Gegner sanft 
 const MAGIER = new Set(['jagen', 'wirken', 'rufen', 'erholen']);
 // Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
 // Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
-const UMRISS_BREITE = 0.0026;    // Weltmaß je Meter Abstand zur Kamera
+const UMRISS_BREITE = 0.0012;    // Weltmaß je Meter Abstand zur Kamera: nur ein feiner Saum, das meiste macht das Randlicht auf dem Körper
+const UMRISS_KRAFT = 0.16, RAND_KRAFT = 0.34;   // aus der Nähe schwächer, dort sieht man den Gegner selbst
 function umrissMaterial() {
   const { positionLocal, normalLocal, uniform, cameraPosition, modelWorldMatrixInverse, vec4, normalize } = T.TSL;
   const u = { dicke: uniform(0.01), farbe: uniform(new T.Color('#c21a2a')), staerke: uniform(0) };
@@ -1430,12 +1431,13 @@ export class Gegner {
       // Lauernde Leiber verraten sich nicht: kein Umriss, Augen dunkel (liegend) oder nur ein Glimmen (stehend); beim Erwachen glühen sie auf
       g.wach += ((g.zustand === 'lauern' ? (g.liegt ? 0 : 0.3) : 1) - g.wach) * Math.min(1, dt * 1.5);
       for (const m of g.augen) m.emissiveIntensity = 1.6 * g.wach * (1 + 0.25 * (g.gr?.stufe || 0));   // wachsen: heller je Stufe
-      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.42 * (g.zustand === 'lauern' ? 0 : g.wach);
-      um.visible = st > 0.01;
+      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * (g.zustand === 'lauern' ? 0 : g.wach);
+      const ab = this.kamera.position.distanceTo(g.held.huelle.position), fern = 0.4 + 0.6 * klemm((ab - 4) / 14, 0, 1);
+      um.visible = st > 0.02;
+      if (g.verkohlen) g.verkohlen.rand.value.set(AKTIV.E.kante).multiplyScalar(st * RAND_KRAFT * fern);
       if (um.visible) {
-        um.u.staerke.value = st;
+        um.u.staerke.value = st * UMRISS_KRAFT * fern;
         um.u.farbe.value.set(AKTIV.E.kante);
-        const ab = this.kamera.position.distanceTo(g.held.huelle.position);
         um.u.dicke.value = UMRISS_BREITE * Math.max(3, ab) / Math.max(0.05, g.held.innen.getWorldScale(this._v).x);
       }
       // Lebensleiste über dem Kopf
