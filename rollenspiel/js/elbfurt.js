@@ -53,7 +53,7 @@ const STIMMUNGEN = {
   6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
   7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
   8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0' },                          // Brücke: Stahlblau
-  9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6' },                          // Vorstadt: fahles Gold
+  9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
 };
 export const STIMMUNG = Q.get('stimmung') === 'aus' || !STIMMUNGEN[INSEL] ? null
   : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.008 } };
@@ -140,7 +140,7 @@ function bodenMaterial(stufe) {
       const F = texture(lade(name + '_f', true)), N = texture(lade(name + '_n', false)), w = anteil[art].toVar();
       If(w.greaterThan(0.02), () => {
         // leicht verzogen, damit sich die Kachel nicht als Raster zeigt
-        const u = p.add(g2.xy.mul(0.35)).div(kachel), dx = px.div(kachel), dy = py.div(kachel);
+        const u = p.add(g2.xy.mul(0.12)).div(kachel), dx = px.div(kachel), dy = py.div(kachel);
         const f = F.sample(u).grad(dx, dy).toVar(), n = N.sample(u).grad(dx, dy).xyz;
         const oben = w.mul(f.a.mul(f.a).mul(3).add(0.06)).toVar();
         const c = f.rgb.toVar();
@@ -150,7 +150,8 @@ function bodenMaterial(stufe) {
           c.assign(mix(c, vec3(0.062, 0.078, 0.028).mul(f.a.mul(1.1).add(0.35)), moos));
         }
         if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
-        if (art === 'schlamm') schlammHoehe.assign(f.a);
+        if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
+        if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
         summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
       });
     }

@@ -13,9 +13,9 @@ const RAFFER = 9;                 // Stunden je Sekunde beim Umstellen
 // der Wolken, bedeckt = Anteil. Licht: oben/unten/hemi = Himmelslicht, seite = Licht aus dem hellen Dunst, licht/staerke = Sonne, Mond.
 // sicht = Meter, nach denen gut 60 % Dunst sind. belichtung = Blende. Die Nacht ist hell genug zum Kämpfen: kaltes Mondlicht, blaue Schatten.
 const NACHT = { horizont: '#40545e', zenit: '#0a121a', schein: '#7f9cc0', wolkeHell: '#64798f', wolkeDunkel: '#1a2532', bedeckt: 0.5,
-  oben: '#8b9db2', unten: '#2c2f32', seite: '#46545f', hemi: 1.35, licht: '#bed0e6', staerke: 2.8, sicht: 160, belichtung: 1.0 };
+  oben: '#8b9db2', unten: '#2c2f32', seite: '#46545f', hemi: 1.6, licht: '#bed0e6', staerke: 2.8, sicht: 160, belichtung: 1.0 };
 const MITTAG = { horizont: '#b8c0c4', zenit: '#46607c', schein: '#ffcf90', wolkeHell: '#efe6d6', wolkeDunkel: '#6f7a84', bedeckt: 0.6,
-  oben: '#bcd0ea', unten: '#5a554e', seite: '#7a6a50', hemi: 1.7, licht: '#ffe0b2', staerke: 5.6, sicht: 260, belichtung: 0.95 };
+  oben: '#bcd0ea', unten: '#5a554e', seite: '#7a6a50', hemi: 2.0, licht: '#ffe0b2', staerke: 5.6, sicht: 260, belichtung: 0.95 };
 export const STIMMUNG = [
   { ...NACHT, h: -1.0 },
   { ...NACHT, h: -0.3 },
