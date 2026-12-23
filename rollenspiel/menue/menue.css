@@ -271,6 +271,12 @@ body.menue-da #hauptmenue .menue .paar .punkt:hover { transition-delay: 0s; }
 #hauptmenue .held-bild .held-3d { z-index: 1; }
 /* wenig Höhe: kleiner, damit die Tafel nicht weiter über das Zeichen rückt */
 @media (max-height: 820px) { #hauptmenue .held-bild { width: 100px; height: 125px; } }
+/* Zweispaltige Tafel: der Held steht groß in der linken Spalte, Name und Klasse liegen unten im Bild */
+@media (min-aspect-ratio: 17/20) and (min-height: 561px) and (min-width: 1000px) {
+  #hauptmenue .held-karte { position: relative; display: block; padding: 0; overflow: hidden; }
+  #hauptmenue .held-karte .held-bild { width: 100%; height: clamp(240px, 43vh, 440px); box-shadow: none; }
+  #hauptmenue .held-karte .held-text { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 2.6rem 1rem .75rem; background: linear-gradient(0deg, rgba(6, 5, 5, .94), rgba(6, 5, 5, .72) 45%, transparent); }
+}
 @media (max-aspect-ratio: 17/20) { #hauptmenue .held-bild { width: 104px; height: 130px; } }
 @media (orientation: landscape) and (max-height: 560px) { #hauptmenue .held-bild { width: 84px; height: 105px; } }
 
