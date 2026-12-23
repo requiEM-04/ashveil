@@ -302,13 +302,13 @@ export class Held {
     if (!FIGURSICHT.kamera) return;
     const d = this.huelle.position.distanceTo(FIGURSICHT.kamera.position), j = this.lod;
     let k = 0;
-    while (k < FIGURSICHT.stufen.length && d > FIGURSICHT.stufen[k] - (j > k ? FIGURSICHT.luft : 0)) k++;
+    while (k < FIGURSICHT.stufen.length && d > FIGURSICHT.stufen[k] * (this.stufenMass ?? 1) - (j > k ? FIGURSICHT.luft : 0)) k++;
     this.stufe(k);
   }
 
   // Umhang, Mantel und Zopf schwingen (tuch.js); nach allen Körperbewegungen des Bildes. In der Ferne (Stufe 2) hängen sie still am Körper.
   tuchBild(dt) {
-    if (!this.tuecher?.length || !this.huelle.visible || this.lod > 1) return;
+    if (!this.tuecher?.length || !this.huelle.visible || this.lod > (this.tuchBis ?? 1)) return;
     this.huelle.updateMatrixWorld(true);
     for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, this.wind);
   }

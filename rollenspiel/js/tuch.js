@@ -103,6 +103,21 @@ export class Tuch {
     }
   }
 
+  // Umhang: hängt außen über dem Rock, der Rock sticht nicht hindurch
+  ueberRock() {
+    const { n, C, p, alt } = this, U = this.unter, q = U.p, z = U.ziel, UC = U.C, UR = U.R, s = this.mass, luft = 0.035 * s;
+    let mx = 0, mz = 0; for (let c = 0; c < UC; c++) { mx += z[c * 3] / UC; mz += z[c * 3 + 2] / UC; }
+    for (let i = C; i < n; i++) {
+      const a = i * 3, x = p[a] - mx, y = p[a + 2] - mz; let b = 0, bd = -1e9;
+      for (let c = 0; c < UC; c++) { const d = x * U.aussen[c * 2] + y * U.aussen[c * 2 + 1]; if (d > bd) { bd = d; b = c; } }
+      const saum = q[((UR - 1) * UC + b) * 3 + 1]; if (p[a + 1] > z[b * 3 + 1] || p[a + 1] < saum - 0.12 * s) continue;
+      const ox = U.aussen[b * 2], oz = U.aussen[b * 2 + 1]; let r = 0;
+      for (let k = 0; k < UR; k++) { const j = (k * UC + b) * 3; if (Math.abs(q[j + 1] - p[a + 1]) < 0.16 * s) r = Math.max(r, (q[j] - mx) * ox + (q[j + 2] - mz) * oz); }
+      const f = Math.min(0.04 * s, r + luft - bd); if (f <= 0) continue;
+      p[a] += ox * f; p[a + 2] += oz * f; alt[a] += ox * f; alt[a + 2] += oz * f;
+    }
+  }
+
   // dt in s, boden = Höhe des Bodens, wind = {x, z} in m/s
   bild(dt, boden = -1e9, wind = null) {
     const { C, p } = this;
@@ -153,7 +168,7 @@ export class Tuch {
         f /= d; const fa = a < C ? 0 : b < C ? 1 : 0.5, fb = b < C ? 0 : a < C ? 1 : 0.5;
         p[i] += x * f * fa; p[i + 1] += y * f * fa; p[i + 2] += z * f * fa; p[j] -= x * f * fb; p[j + 1] -= y * f * fb; p[j + 2] -= z * f * fb;
       }
-      if (k & 1) { if (this.rock) this.beineInnen(); this.kollision(boden); }
+      if (k & 1) { if (this.rock) this.beineInnen(); this.kollision(boden); if (this.unter?.start) this.ueberRock(); }
     }
   }
 
@@ -205,5 +220,7 @@ export function tuchKnochen(bones, inv, ziel) {
 export function tuecherFinden(wurzel) {
   const gruppen = {}, koerper = {};
   wurzel.traverse(o => { if (!o.isBone) return; if (o.userData.tuch) (gruppen[o.userData.tuch] ||= []).push(o); else koerper[o.name] ||= o; });
-  return Object.values(gruppen).map(k => { k.sort((a, b) => a.userData.r - b.userData.r || a.userData.c - b.userData.c); return new Tuch(wurzel, k[0].userData.info, k, koerper); });
+  const l = Object.values(gruppen).map(k => { k.sort((a, b) => a.userData.r - b.userData.r || a.userData.c - b.userData.c); return new Tuch(wurzel, k[0].userData.info, k, koerper); });
+  const rock = l.find(t => t.rock); if (rock) for (const t of l) if (t.i.name === 'umhang') t.unter = rock;
+  return l.sort((a, b) => b.rock - a.rock);   // erst der Rock, dann der Umhang, der darüber hängt
 }

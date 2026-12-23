@@ -36,6 +36,7 @@ import * as toene from './toene_datei.js?v=n0.118';
 import { AKTIV } from './elemente.js?v=n0.118';
 import { Verkohlen } from './verkohlen.js?v=n0.118';
 import { Held } from '../held.js?v=n0.118';
+import { figurAnziehen } from '../figuren56.js?v=n0.118';
 import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.118';
 import { setzStil, schalt } from './anzeige.js?v=n0.118';
 import { feuerKoerper } from './feuer.js?v=n0.118';
@@ -82,7 +83,7 @@ const ARTEN = {
   // Bewegter Leib (Lore: Tote, von niederen Dämonen bewegt wie Marionetten): langsam, zäh, ohne Waffe. Packt mit beiden Armen,
   // lange Vorwarnung. Eigene Clips (leib_clips.glb), solange sie fehlen: ersatz (Gehen, Idle, Hieb-Bewegung ohne Schwert).
   leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.35, hast: 2.3, schaden: 13, groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
-    waffe: false, dreh: 3.2, lauerAbstand: 2.6, augen: '#c4222e', ton: 'wusch', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
+    waffe: false, dreh: 3.2, lauerAbstand: 2.6, augen: '#c4222e', ton: 'wusch', figur: 'leib', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
     // gehen und laufen brauchen verschiedene Clips (eine Aktion je Clip: sonst setzt laufen das Gewicht von gehen auf 0, T-Pose)
     gang: { stand: 'Leib_Stand', gehen: 'Leib_Gang', laufen: 'Leib_Hast', stufen: [1.5, 2.2] },
     // leib_clips.glb (13.12.): Angriff 54 Bilder, Kontakt Bild 24, endet in Leib_Stand; Gang für 1,3 m/s mit schleifendem rechten Fuß
@@ -92,7 +93,7 @@ const ARTEN = {
   // Schuss steht der Lauf fest), laden (s), nah (m: darunter weicht er zur fernsten Deckung aus), treffer (m: so nah muss die Brust des
   // Helden am Schuss liegen), wechsel (Schüsse je Deckung). Clips wie beim Helden (pistole_clips_v3.glb), Modell pistole_v3.glb.
   adept: { titel: 'Adept', leben: 55, lauf: 3.6, schaden: 14, groesse: 1.0, wucht: 0.55, xp: 45, standhaft: false, reichweite: 1.6,
-    waffe: 'pistole', dreh: 4.5, ton: 'schuss_pistole', modell: 'adept.glb',   // langer Mantel, Kapuze hochgeschlagen (adept_bau.py)
+    waffe: 'pistole', dreh: 4.5, ton: 'schuss_pistole', figur: 'adept', modell: 'adept.glb',   // langer Mantel, Kapuze hochgeschlagen (adept_bau.py)
     fern: { weite: 30, zielen: 1.05, sperre: 0.3, laden: 2.6, nah: 5.5, treffer: 0.55, wechsel: 2 },
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, angriffe: [] },
   // Zirkelmagister (kleiner Boss, Kreuzgang): magier.abstand (m zum Helden), leine (m um den Platz); bann: Kreis unter dem Helden,
@@ -110,6 +111,8 @@ const ARTEN = {
       schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf', neu: ['Magister_Stoss', 14] },
       ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti', neu: ['Magister_Ruf', 24] } } },
 };
+// Figuren 5.6: Farbfaktor für Kleidung (rot, grün, blau) und Helligkeit der Haut, reihum
+const TOENE = [[[1, 1, 1], 1], [[0.78, 0.79, 0.84], 0.86], [[1.12, 1.04, 0.92], 1.06], [[0.88, 0.95, 0.86], 0.94], [[1.02, 0.9, 0.84], 0.9]];
 // Zustände der Fernkämpfer (übrige wie bei allen)
 const FERN = new Set(['jagen', 'zielen', 'laden', 'erholen']);
 // Lauerring: wer in diesen Zuständen ist, bekommt einen Platz auf dem Ring um seinen Helden (ringVerteilen)
@@ -235,6 +238,11 @@ export class Gegner {
       try { this.pistole = (await loader.loadAsync(MODELLE + 'pistole_v3.glb')).scene; } catch (e) { console.warn('Gegner-Pistole fehlt', e); }
     }
     for (const art of arten) {
+      const figur = ARTEN[art]?.figur;
+      if (figur) {   // fertige Figur 5.6 (modelle/figuren56/): Netze auf einen Klon des Helden, Skelett und Clips bleiben
+        const v = this.vorlage.klon();
+        if (await figurAnziehen(loader, v, figur)) { v.figur56 = figur; this.vorlagen[art] = v; continue; }
+      }
       const datei = ARTEN[art]?.modell; if (!datei) continue;
       try { const gl = await loader.loadAsync(GEGNER_MODELLE + datei); this.vorlagen[art] = new Held().aufbauen(gl.scene, this.vorlage.clips, this.vorlage.skala); }
       catch (e) { console.warn('Gegner-Körper fehlt:', datei, e); }
@@ -259,7 +267,12 @@ export class Gegner {
 
   bauen(art, schwert) {
     let w = ARTEN[art];
-    const held = (this.vorlagen?.[art] || this.vorlage).klon(FARBEN[art]);
+    const vorbild = this.vorlagen?.[art] || this.vorlage, held = vorbild.klon(vorbild.figur56 ? {} : FARBEN[art]);
+    if (vorbild.figur56) {   // Kleidung und Haut sind fertig gemalt: nur leicht verschiedene Töne, damit eine Gruppe nicht aus Zwillingen besteht
+      const [stoff, haut] = TOENE[this.liste.length % TOENE.length];
+      held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(...stoff); else if (/^Haut/.test(m.name)) m.color.setScalar(haut); } });
+      held.stufenMass = 0.8; held.tuchBis = 0;   // zu mehreren im Bild: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
+    }
     // fehlen die eigenen Clips der Art (z. B. leib_clips.glb noch nicht geladen), nimmt sie die Ersatz-Clips
     if (w.ersatz && !held.hat(w.angriffe[0].clip)) w = { ...w, ...w.ersatz };
     const garde = held.hat('Schwert_Garde');   // Stand mit Klinge in Bereitschaft; die Hiebe beginnen und enden darin
@@ -269,13 +282,14 @@ export class Gegner {
     held.huelle.scale.setScalar(w.groesse);
     if (schwert && mitSchwert) { held.waffeAn('schwert', schwert.clone(true), 'R'); held.waffeZeigen(['schwert']); }
     if (w.waffe === 'pistole' && this.pistole) { held.waffeAn('pistole', this.pistole.clone(true), 'Griff_Pistole'); held.waffeZeigen(['pistole']); }
-    // glimmende Augen (Leib): eigenes Leuchten, nicht im Treffer-Aufleuchten (das setzt emissive je Bild)
-    const augen = [];
-    if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^(auge|pupille)/i.test(m.name || '') && m.emissive) { m.color.set('#140406'); m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });
     held.huelle.visible = false;
     this.szene.add(held.huelle);
     // Brand-Spuren (E1): tauscht die Materialien gegen eigene Kopien, darum vor dem Sammeln (und vor der Umriss-Hülle)
     const verkohlen = new Verkohlen(held.innen, { massstab: VERKOHLEN_MASS });
+    // glimmende Augen (Leib): eigenes Leuchten, nicht im Treffer-Aufleuchten (das setzt emissive je Bild). Erst hier:
+    // Verkohlen hat die Materialien gerade gegen Kopien getauscht, die alten zu merken ließe die Augen dunkel
+    const augen = [];
+    if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^(auge|pupille)/i.test(m.name || '') && m.emissive) { m.color.set('#140406'); m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });
     const mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !augen.includes(m)) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];
