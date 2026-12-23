@@ -10,7 +10,8 @@ const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
 // tex: Bildpaar · uv: Meter je UV-Einheit im Bausatz · gross: Kachel in Metern (Zahl oder [quer, hoch]) · ton: Farbfaktor (linear)
 // norm: Stärke der Normale · moos: 0…1 · oben: Zuschlag auf waagerechten Flächen · fuss: Nässe/Schmutz am Fuß 0…1 · flecken: grobe Farbflecken · fahnen: Regenfahnen · metall
-const W0 = { uv: 1, gross: 2, ton: [1, 1, 1], norm: 1.1, moos: 0.35, fuss: 0.6, flecken: 0.5, fahnen: 0.35, metall: 0, rauh: 1, oben: 0.24 };
+// dreck: Schlamm, der die Fugen füllt und in Lachen darüber steht (Straßen)
+const W0 = { uv: 1, gross: 2, ton: [1, 1, 1], norm: 1.1, moos: 0.35, fuss: 0.6, flecken: 0.5, fahnen: 0.35, metall: 0, rauh: 1, oben: 0.24, dreck: 0 };
 const STOFFE = {
   mauer:        { tex: 'mauer', uv: 2, gross: 3.1, norm: 1.35, moos: 0.55, fuss: 0.7 },
   mauer_kloster:{ tex: 'quader', uv: 2, gross: 2.9, norm: 1.3, moos: 0.4, ton: [1.08, 1.04, 0.98] },
@@ -18,13 +19,13 @@ const STOFFE = {
   bossen:       { tex: 'bossen', uv: 1, gross: 3.4, norm: 1.3, moos: 0.4 },
   bruch:        { tex: 'bruch', uv: 1, gross: 3.2, norm: 1.4, moos: 0.6, fuss: 0.5 },
   stein:        { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.36, oben: 0.2 },
-  brocken:      { tex: 'stein', uv: 2, gross: 1.7, norm: 1.4, moos: 0.45, fuss: 0.3 },
+  brocken:      { tex: 'stein', uv: 2, gross: 1.7, norm: 1.4, moos: 0.24, fuss: 0.3 },
   stein_k:      { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.2, ton: [0.95, 0.93, 0.92] },
   boden_k:      { tex: 'stein', uv: 1.2, gross: 1.9, norm: 1.3, moos: 0.3, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.92, 0.89, 0.85], flecken: 0.7 },
   platten:      { tex: 'platten', uv: 1, gross: 2.6, norm: 1.2, moos: 0.35, fuss: 0, fahnen: 0 },
-  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.35, fuss: 0, fahnen: 0 },
-  putz:         { tex: 'putz', gross: 3.4, norm: 0.9, moos: 0.15, fuss: 0.8, fahnen: 0.6 },
-  lehm:         { tex: 'lehm', gross: 2.6, norm: 1, moos: 0.1, fuss: 0.7, fahnen: 0.4 },
+  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75 },
+  putz:         { tex: 'putz', gross: 3.4, norm: 0.9, moos: 0.12, fuss: 0.8, flecken: 0.35, fahnen: 0.5, ton: [1.4, 1.34, 1.24] },
+  lehm:         { tex: 'lehm', gross: 2.6, norm: 1, moos: 0.1, fuss: 0.7, fahnen: 0.4, ton: [1.1, 1.04, 0.98] },
   holz:         { tex: 'holz', gross: 0.95, norm: 1.1, moos: 0.18, fuss: 0.4, flecken: 0.35 },
   holz_geruest: { tex: 'holz', uv: 1.5, gross: 0.95, norm: 1, moos: 0.05, fuss: 0.2, ton: [1.35, 1.25, 1.1] },
   treibholz:    { tex: 'holz', gross: 0.8, norm: 1.2, moos: 0.3, ton: [1.15, 1.25, 1.35] },
@@ -73,7 +74,7 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   const g = Array.isArray(s.gross) ? s.gross : [s.gross, s.gross];
   const U = {
     mal: uniform(new T.Vector2(s.uv / g[0], s.uv / g[1])), ton: uniform(new T.Vector3(...s.ton)),
-    moos: uniform(s.moos), fuss: uniform(kulisse ? 0 : s.fuss), flecken: uniform(s.flecken), fahnen: uniform(s.fahnen), rauh: uniform(s.rauh), oben: uniform(s.oben),
+    moos: uniform(s.moos), fuss: uniform(kulisse ? 0 : s.fuss), flecken: uniform(s.flecken), fahnen: uniform(s.fahnen), rauh: uniform(s.rauh), oben: uniform(s.oben), dreck: uniform(s.dreck),
   };
   const q = uv().mul(U.mal);
   const f = texture(bild(s.tex + '_f.webp', true), q), n = texture(bild(s.tex + '_n.webp', false), q);
@@ -91,15 +92,17 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   c = mix(c, c.mul(vec3(1.1, 1.0, 0.84)), clamp(r1.b.sub(0.45).mul(3), 0, 1).mul(U.flecken));   // warme Stellen
   c = c.mul(float(1).sub(fahne.mul(0.5))).mul(float(1).sub(fuss.mul(0.45)));
   if (bunt) c = c.mul(vertexColor().rgb);
+  const dr = smoothstep(0.38, 0.62, r1.g.mul(0.55).add(r1.r.mul(0.35)).add(float(1).sub(h).mul(0.42)).add(U.dreck.mul(0.3)).sub(0.4)).mul(smoothstep(0, 0.1, U.dreck));
+  if (s.dreck) c = mix(c, mix(vec3(0.020, 0.0145, 0.0095), vec3(0.046, 0.034, 0.023), r1.a), dr.mul(0.92));
   // Moos: auf Oberseiten, am Fuß und zuerst in den Fugen
   const mo = smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos));
   const moosTon = mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5)));
   c = mix(c, moosTon, mo.mul(0.85));
   m.colorNode = c;
-  m.roughnessNode = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo.mul(0.2)), 0.05, 1);
+  m.roughnessNode = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo.mul(0.2)).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass
   m.metalnessNode = float(s.metall);
   m.aoNode = mix(float(0.55), float(1), smoothstep(0.02, 0.5, h));
-  if (!kulisse || STUFE !== 'leicht') {   // „leicht“: nur die ferne Kulisse ohne Normale
+  if (!kulisse || STUFE !== 'leicht') {
     const xy = n.rg.mul(2).sub(1), z = sqrt(max(float(1).sub(dot(xy, xy)), 0.05));
     m.normalNode = normalMap(vec3(xy, z).mul(0.5).add(0.5), vec2(s.norm, -s.norm));
   }
@@ -120,9 +123,30 @@ export function werkstoff(alt, { datei = '', kulisse = false, bunt = alt?.vertex
   if (!m) MATERIAL.set(key, m = bauen(name, { ...W0, ...s }, { bunt, kulisse, seite: alt.side }));
   return m;
 }
+// Gepackte Bausätze (Lage und UV als Int16, Knoten mit extras.q): beim Laden auspacken, damit Fußhöhe, Kamera-Wände und
+// Instanz-Matrizen mit echten Metern rechnen; in der Datei halbiert das die Größe
+const auspacken = (attr, mal = 1) => { const n = attr.count, k = attr.itemSize, f = new Float32Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) f[i * k + j] = attr.getComponent(i, j) * mal; return new T.BufferAttribute(f, k); };
+function entpacken(szene) {
+  for (const k of [...szene.children]) {
+    if (!k.userData.q) continue;
+    k.updateMatrix();
+    k.traverse(o => {
+      if (!o.isMesh) return;
+      const g = o.geometry, a = g.attributes;
+      g.setAttribute('position', auspacken(a.position));
+      if (a.normal) g.setAttribute('normal', auspacken(a.normal));
+      if (a.uv) g.setAttribute('uv', auspacken(a.uv, k.userData.uv || 1));
+      const p = g.attributes.position, s = k.scale.x, t = k.position;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * s + t.x, p.getY(i) * s + t.y, p.getZ(i) * s + t.z);
+      g.boundingBox = g.boundingSphere = null; g.computeBoundingSphere();
+    });
+    k.scale.setScalar(1); k.position.set(0, 0, 0); k.updateMatrix(); k.userData.q = 0;
+  }
+}
 // Alle Netze einer geladenen Szene umhängen (Bausatz oder Kulisse); gibt die Szene zurück, passt also in .then()
 export function werkstoffe(szene, datei = '', { stufe, kulisse = false } = {}) {
   if (stufe) STUFE = stufe;
+  entpacken(szene);
   szene.traverse(o => {
     if (!o.isMesh || /^koll|^marker/i.test(o.name)) return;
     const wahl = { datei, kulisse, bunt: !!o.geometry.attributes.color };

@@ -21,6 +21,7 @@ import { verlassenErlauben } from './browser_tasten.js?v=n0.116';
 import { rauschTextur } from './rauschen.js?v=n0.116';
 import { Bildfiguren } from './bildfiguren.js?v=n0.116';
 import { SICHT } from './sicht.js?v=n0.116';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.116';
 import { LUFT } from './himmel.js?v=n0.116';
 import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.116';
 
@@ -335,12 +336,16 @@ async function teileBauen(gruppe, welt, loader, schatten) {
     let n0, n1 = null;
     if (k0) { n0 = netzeAus(k0); if (k1) n1 = netzeAus(k1); }
     else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
-    const stufen = [instanzen(n0, liste.length, gruppe, schatten)];
+    // <art>_SCHATTEN: einfache Form in einem Netz, die nur Schatten wirft (Ebene SCHATTEN_EBENE, die Kamera zeichnet sie nicht mit)
+    const ks = schatten && knoten(art + '_SCHATTEN'), ns = ks ? netzeAus(ks) : null;
+    const stufen = [instanzen(n0, liste.length, gruppe, schatten && !ns)];
     stufen.push(n1 ? instanzen(n1, liste.length, gruppe, false) : stufen[0]);
+    const wurf = ns ? instanzen(ns, liste.length, gruppe, true) : null;
+    if (wurf) for (const im of wurf) { im.layers.set(SCHATTEN_EBENE); im.receiveShadow = false; }
     // Hülle des Teils für die Sichtprüfung (Mitte über dem Platz, Halbmesser), aus der vollen Stufe
     let r = 1, hy = 0.5;
     for (const n of n0) { if (!n.geo.boundingSphere) n.geo.computeBoundingSphere(); const c = n.geo.boundingSphere.center.clone().applyMatrix4(n.m); r = Math.max(r, Math.hypot(c.x, c.z) + n.geo.boundingSphere.radius * n.m.getMaxScaleOnAxis()); hy = Math.max(hy, c.y); }
-    LAGER.push({ liste, stufen, r, hy });
+    LAGER.push({ liste, stufen, wurf, r, hy });
   }
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
@@ -361,17 +366,24 @@ function lagerLod(kp, sofort = false) {
   if (!sofort && (lodMal += 1) % 15 && lodLetzt.distanceToSquared(kp) < 25 && lodStand === SICHT.stand) return;
   lodLetzt.copy(kp); lodStand = SICHT.stand;
   const N2 = lodNah * lodNah, S2 = LAGER_SCHATTEN * LAGER_SCHATTEN;
-  for (const { liste, stufen, r, hy } of LAGER) {
-    const gleich = stufen[0] === stufen[1], n = [0, 0];
+  for (const { liste, stufen, wurf, r, hy } of LAGER) {
+    const gleich = stufen[0] === stufen[1], n = [0, 0], H2 = (lodNah * 0.6 + r) ** 2;   // Häuser: volle Stufe ab dem eigenen Rand gerechnet
+    let nw = 0;
     for (const t of liste) {
       const d2 = (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2;
-      const k = gleich ? 0 : (d2 < N2 ? 0 : 1);
-      if ((k === 1 || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
+      const k = gleich ? 0 : (d2 < (wurf ? H2 : N2) ? 0 : 1);
+      if (wurf && Math.sqrt(d2) < LAGER_SCHATTEN + r * t.gr) {
+        _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.dreh), _s.setScalar(t.gr));
+        for (const im of wurf) im.setMatrixAt(nw, _m2.multiplyMatrices(_m, im.userData.m));
+        nw++;
+      }
+      if ((k === 1 || wurf || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
       _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.dreh), _s.setScalar(t.gr));
       for (const im of stufen[k]) im.setMatrixAt(n[k], _m2.multiplyMatrices(_m, im.userData.m));
       n[k]++;
     }
     stufen.forEach((ims, k) => { if (gleich && k) return; for (const im of ims) { im.count = n[k]; im.instanceMatrix.needsUpdate = true; } });
+    if (wurf) for (const im of wurf) { im.count = nw; im.visible = nw > 0; im.instanceMatrix.needsUpdate = true; }
   }
 }
 

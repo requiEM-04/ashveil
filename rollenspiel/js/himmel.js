@@ -73,6 +73,9 @@ class HimmelslichtKnoten extends T.HemisphereLightNode {
     super.setup(builder);
     const zu = dot(normalWorld, normalize(vec3(LUFT.gestirn.x, 0.25, LUFT.gestirn.z))).mul(0.5).add(0.5);
     builder.context.irradiance.addAssign(this.seite.mul(zu.mul(zu)));
+    // Schattenseiten: ein Streif Himmelslicht quer zur Sonne, sonst verlieren Pfeiler, Laibungen und Fugen dort jede Form
+    const quer = dot(normalWorld, normalize(vec3(LUFT.gestirn.z.negate(), 0.45, LUFT.gestirn.x))).mul(0.5).add(0.5);
+    builder.context.irradiance.mulAssign(mix(0.5, 1.4, quer));
     // Spiegelung: Boden unten, Himmel oben, je rauer desto weicher der Übergang
     const R = reflectVector, weich = roughness.mul(0.75).add(0.04);
     const oben = smoothstep(weich.negate(), weich, R.y);
