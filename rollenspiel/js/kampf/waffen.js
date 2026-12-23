@@ -56,6 +56,11 @@ export const WAFFEN = [
     hinweisErde: 'Linke Maus: Dreckwurf · halten: Felsbrocken · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Spitzen · E Erdwall · F Ulti (Grabeinsturz, am Fadenkreuz)',
     hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Blutfaden · E Aderlass · F Ulti (Blutmond, alle Blutenden um dich)' },
 ];
+// Eigene Bewegung je Klasse bei gleicher Waffe: der Schurke läuft tief, der Säbel schleppt hinten rechts, und steht in eigener Garde.
+// Gilt nur, wenn die Clips geladen sind (schurke_gang.glb, schurke_kampf.glb), sonst bleibt es bei Gang und Garde der Waffe.
+const KLASSEN_BEWEGUNG = { schurke: { schwert: {
+  gang: { stand: 'Idle_Sword', gehen: 'Walk_Schurke', laufen: 'Run_Schurke', rennen: 'Sprint_Schurke' },
+  haltung: { name: 'Schurke_Garde', schleife: true, lauf: 0, voll: true } } } };
 // Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
 // (so viel Schaden für eine volle Ladung)
 const ULTI_SCHADEN = 1000;
@@ -263,6 +268,11 @@ export class Waffen {
     for (const ws of Object.values(this.held.waffen || {})) ws.obj?.scale.setScalar(1);
     this.gross = null;
     const w = this.waffe;
+    if (Object.values(KLASSEN_BEWEGUNG).some(k => k[w.name])) {
+      const std = w.std ||= { gang: w.gang, haltung: w.haltung }, k = KLASSEN_BEWEGUNG[this.klasse]?.[w.name];
+      w.gang = k && this.held.hat(k.gang.laufen) ? k.gang : std.gang;
+      w.haltung = k && this.held.hat(k.haltung.name) ? k.haltung : std.haltung;
+    }
     this.held.waffeZeigen([w.name]);
     this.held.gangSetzen(w.gang);
     this.held.halte(w.haltung?.name || null, w.haltung || {});

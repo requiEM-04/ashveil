@@ -554,6 +554,7 @@ export class Gegner {
     g.leben -= n;
     g.zeigen = Math.max(g.zeigen, 3.5);
     g.leuchten = Math.max(g.leuchten, leuchten);
+    if (reaktion !== 'keine') g.held.zucken(richtung, Math.min(1.2, 0.45 + wucht * 0.6));   // Stoß im Rumpf, auch wenn er standhält oder gerade zuschlägt
     if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
     else if (this.phase === 'ruhe' && !g.gr) this.phase = 'kampf';   // nur Wellen-Gegner starten den Testkampf (sonst „Kampf abgebrochen“ auf den Inseln)
     if (g.leben <= 0 && g.w.zaeh && !g.zaehWeg) return this.wiederAuf(g, richtung, echt);
@@ -1387,7 +1388,8 @@ export class Gegner {
       if (g.nass > 0) g.nass -= dt;
       // rückwärts (gegen die Blickrichtung, etwa beim Zurückweichen): Rückwärts-Gang, wo die Art ihn hat
       const vl = Math.hypot(g.v.x, g.v.z), rueck = vl > 0.4 ? klemm(-(g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) / vl, 0, 1) : 0;
-      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false, rueck });
+      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' ? 0 : g.tempo, amBoden: true, steigt: false, rueck,
+        richtung: vl > 0.25 && !g.tot && !(rueck < 0.02 && Math.abs(g.v.x * Math.cos(g.blick) - g.v.z * Math.sin(g.blick)) < 0.25 * vl) ? Math.atan2(g.v.x * Math.cos(g.blick) - g.v.z * Math.sin(g.blick), g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) : null });
       // Schweif an der Klinge
       if (g.schweif.an) {
         const ws = g.held.waffen.schwert;

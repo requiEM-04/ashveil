@@ -158,7 +158,11 @@ class Figur {
     } else if (h.zielKorrektur) h.zielKorrektur.an = false;
     const ereignis = this.ereignisOffen || null; this.ereignisOffen = null;
     // Ohne Fuß-IK (wie bei den Gegnern): die IK verschiebt Fußknochen relativ und lief beim Klon weg (Stiefel bis in den Himmel)
-    h.bild(dt, { tempo: neu.tp, amBoden: !!neu.ab, steigt: !!neu.st, ereignis, fall: neu.fa, rueck: neu.rk, klettert: !!neu.kl });
+    // Laufrichtung gegen den Blick aus den letzten beiden Ständen (Kampfgang: Beine laufen beim Zielen seitlich statt zu rutschen)
+    const v0 = b[b.length - 2], v1 = b[b.length - 1], lx = v0 ? v1.p.x - v0.p.x : 0, lz = v0 ? v1.p.z - v0.p.z : 0;
+    let richtung = Math.hypot(lx, lz) > 0.01 && neu.tp > 0.3 ? Math.atan2(lx, lz) - r : null;
+    if (richtung != null) { richtung = Math.atan2(Math.sin(richtung), Math.cos(richtung)); if (Math.abs(richtung) < 0.5) richtung = null; }
+    h.bild(dt, { tempo: neu.tp, richtung, amBoden: !!neu.ab, steigt: !!neu.st, ereignis, fall: neu.fa, rueck: neu.rk, klettert: !!neu.kl });
     // Schweif an der Klinge
     this.schweif.an = !!this.klinge;
     if (this.klinge) {

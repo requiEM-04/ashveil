@@ -372,6 +372,7 @@ async function start() {
     effekte.wucht({ wackeln: schwer ? 14 : 8 });
     zauberbild.trefferStoff(brust.addScaledVector(richtung, -0.2), richtung, 0.5, { puppe: false });
     steuerung.v.addScaledVector(richtung, wucht * 3.2);
+    held.zucken(richtung, schwer ? 1.1 : 0.7);   // Stoß im Rumpf auch mitten im Hieb oder Zauber
     if (!zustand.tot && !waffen.beschaeftigt) {
       // leichter Treffer je Richtung (woher der Schlag kommt), schwerer wie bisher
       const fx = Math.sin(steuerung.blick), fz = Math.cos(steuerung.blick), vorn = -(fx * richtung.x + fz * richtung.z), rechts = -(-fz * richtung.x + fx * richtung.z);
@@ -909,7 +910,10 @@ async function start() {
     held.kopfZiel = grafik.kamera.getWorldDirection(held.kopfZiel || new T.Vector3());
     // Wassertiefe an den Füßen (Waten im Fluss); die Steuerung liest sie im nächsten Schritt (langsamer, kein Rennen, nicht zu tief)
     { const ws = KARTE.wasserSpiegel?.(fz.x, fz.z); steuerung.wasser = ws == null || steuerung.klettern ? 0 : Math.max(0, ws - fz.y); }
-    held.bild(dtHeld, { tempo: steuerung.tempoEcht, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
+    // Fester Blick (Zielen, Zuschlagen, Ich-Sicht): Laufrichtung gegen den Blick, damit die Beine in diese Richtung laufen (Kampfgang)
+    const festBlick = steuerung.mod.blick != null && steuerung.tempoEcht > 0.3, sbl = Math.sin(steuerung.blick), cbl = Math.cos(steuerung.blick);
+    const richtung = festBlick ? Math.atan2(steuerung.v.x * cbl - steuerung.v.z * sbl, steuerung.v.x * sbl + steuerung.v.z * cbl) : null;
+    held.bild(dtHeld, { tempo: steuerung.tempoEcht, richtung, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
       dash: !!steuerung.luftDash, wasser: steuerung.wasser,
       grund: { welt, ohne: kapsel.collider, fuss: fz }, klettert: !!steuerung.klettern });
     staub.bild(dt); druck.bild(dt);
