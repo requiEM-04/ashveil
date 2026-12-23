@@ -12,8 +12,8 @@ import * as HIMMEL from './himmel.js?v=n0.117';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
-// Umkreis in m, Grenze nah/fern, Mengen-Faktor, gross: auf „leicht“ weniger, dafür größere Büschel (deckt gleich viel Boden)
-const STUFEN = { leicht: { R: 25, nah: 0, menge: 0.62, gross: 1.4 }, mittel: { R: 32, nah: 9, menge: 1, gross: 1.1 }, hoch: { R: 46, nah: 15, menge: 1.3, gross: 1.05 } };
+// Umkreis in m, Grenze nah/fern, Mengen-Faktor, gross: auf „leicht“ weniger, dafür größere Büschel (deckt gleich viel Boden), ohne: Arten weglassen (je Art ein Zeichenaufruf)
+const STUFEN = { leicht: { R: 25, nah: 0, menge: 0.62, gross: 1.4, ohne: ['laub_b', 'farn_b', 'zweige', 'kraut'] }, mittel: { R: 32, nah: 9, menge: 1, gross: 1.1 }, hoch: { R: 46, nah: 15, menge: 1.3, gross: 1.05 } };
 const klemm = x => Math.max(0, Math.min(1, x)), stufig = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // je Art: d Plätze je m², gr Größe von … bis, wo(g, w, s, n1, n2, h, k) Anteil 0 … 1 (g Gras, w Waldboden, s Steine, n weiches Rauschen −1 … 1, h Stroh, k kurzes Gras)
@@ -72,6 +72,7 @@ export class Bewuchs {
     const t = new T.Texture(bild); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = this.stufe === 'leicht' ? 1 : 4; t.name = 'bewuchs'; t.needsUpdate = true;
     const gruen = this.material(t, false), lose = this.material(t, true);
     for (const [name, A] of Object.entries(ARTEN)) {
+      if (this.S.ohne?.includes(name)) continue;
       const nah = gltf.scene.getObjectByName(name), fern = gltf.scene.getObjectByName(name + '_fern'), mat = A.lose ? lose : gruen;
       if (!nah) continue;
       const flaeche = r => Math.PI * r * r, M = A.d * this.S.menge, R = this.reichweite(A);

@@ -1,12 +1,15 @@
 /* Das Niemandsland (karte.html): Chronik als Scrollytelling über dem Kartenblock. Nachtgotik, eckig, Text nicht markierbar. */
 @font-face { font-family: 'Fell'; src: url('../schrift/im-fell-english-latin-400-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Fell'; src: url('../schrift/im-fell-english-latin-400-italic.woff2') format('woff2'); font-style: italic; font-display: swap; }
+@font-face { font-family: 'Fell SC'; src: url('../schrift/im-fell-english-sc-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'EB Garamond'; src: url('../schrift/eb-garamond-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'EB Garamond'; src: url('../schrift/eb-garamond-latin-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
 :root {
   --grund: #070a09; --tafel: rgba(14, 17, 16, .78); --rand: rgba(139, 150, 112, .28);
   --knochen: #e8dcc8; --text: #b9b5a6; --leise: #6f706a; --gold: #b08d3c; --gruen: #c5d8a0;
   --karmesin: #9e1c26; --karmesin-hell: #e6b0aa;
   --serif: "EB Garamond", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-  --fell: 'Fell', var(--serif);
+  --fell: 'Fell', var(--serif); --kapital: 'Fell SC', var(--serif);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--grund); color: var(--text); font-family: var(--serif);
@@ -21,7 +24,7 @@ body { background: radial-gradient(120% 90% at 50% 45%, #121917 0%, #0a0e0d 45%,
   background: radial-gradient(110% 85% at 50% 48%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 88%, rgba(0,0,0,.8) 100%); }
 #schilder { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 .marke { position: absolute; left: 0; top: 0; white-space: nowrap; transform: translate(-50%, -150%);
-  font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: rgba(232, 220, 200, .55);
+  font: 400 14px/1 var(--kapital); letter-spacing: .14em; color: rgba(232, 220, 200, .55);
   text-shadow: 0 0 6px #000, 0 1px 3px #000; transition: color .5s, opacity .6s; opacity: 0; }
 .marke::after { content: ""; position: absolute; left: 50%; top: calc(100% + 7px); width: 5px; height: 5px; margin-left: -3px;
   transform: rotate(45deg); border: 1px solid rgba(176, 141, 60, .7); background: rgba(176,141,60,.18); }
@@ -36,7 +39,7 @@ body { background: radial-gradient(120% 90% at 50% 45%, #121917 0%, #0a0e0d 45%,
 /* Einleitung */
 #intro { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
   pointer-events: none; text-align: center; transition: opacity 1.4s ease; }
-#intro .vorzeile { font: 400 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .5em; color: var(--gold); opacity: .8; margin-bottom: 1.4rem; }
+#intro .vorzeile { font: 400 13px/1 var(--kapital); letter-spacing: .5em; color: var(--gold); opacity: .8; margin-bottom: 1.4rem; }
 #intro h1 { font: 400 clamp(40px, 6vw, 92px)/1 var(--fell); color: var(--knochen); margin: 0; letter-spacing: .02em; text-shadow: 0 2px 30px rgba(0,0,0,.9); }
 #intro .unter { margin-top: 1.1rem; font: italic 400 clamp(16px, 1.4vw, 22px)/1.3 var(--fell); color: var(--text); }
 #intro .linie { margin-top: 1.6rem; width: 220px; height: 1px; background: linear-gradient(90deg, transparent, var(--karmesin) 30%, #ffd9cf 50%, var(--karmesin) 70%, transparent);
@@ -57,13 +60,13 @@ body.weg-intro #leiste { opacity: 1; }
   background: #0b0e0d; cursor: pointer; pointer-events: auto; padding: 0; transition: background .3s, border-color .3s; }
 #leiste .kap:hover, #leiste .kap.durch { background: rgba(176,141,60,.45); }
 #leiste .kap .name { position: absolute; left: 16px; top: -6px; transform: rotate(-45deg); transform-origin: 0 0; white-space: nowrap; pointer-events: none;
-  font: 400 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: var(--knochen); opacity: 0; transition: opacity .25s; }
+  font: 400 13px/1 var(--kapital); letter-spacing: .14em; color: var(--knochen); opacity: 0; transition: opacity .25s; }
 #leiste .kap:hover .name { opacity: .9; }
 #leiste .zeiger { position: absolute; left: 1px; width: 11px; height: 11px; margin-top: -6px; transform: rotate(45deg); background: var(--karmesin);
   box-shadow: 0 0 10px 2px rgba(158,28,38,.7); pointer-events: none; }
 #leiste .jahr { font: 400 clamp(28px, 2.6vw, 44px)/1 var(--fell); color: var(--knochen); text-shadow: 0 2px 18px #000; min-width: 3.2em;
   writing-mode: horizontal-tb; transition: opacity .4s; }
-#leiste .jahr small { display: block; margin-top: .35rem; font: 400 11px/1.2 var(--serif); font-variant: small-caps; letter-spacing: .18em; color: var(--gold); opacity: .8; }
+#leiste .jahr small { display: block; margin-top: .35rem; font: 400 12px/1.2 var(--kapital); letter-spacing: .18em; color: var(--gold); opacity: .8; }
 
 /* Texttafel der Station */
 #tafel { position: fixed; z-index: 4; right: clamp(16px, 4vw, 72px); bottom: clamp(18px, 7vh, 80px); width: min(30rem, 88vw);
@@ -71,14 +74,14 @@ body.weg-intro #leiste { opacity: 1; }
   border: 1px solid var(--rand); box-shadow: 0 10px 40px rgba(0,0,0,.6), inset 0 0 24px rgba(0,0,0,.5);
   opacity: 0; transform: translateY(12px); transition: opacity .55s ease, transform .55s ease; pointer-events: none; }
 #tafel.da { opacity: 1; transform: none; pointer-events: auto; }
-#tafel .kapitel { font: 400 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .22em; color: var(--gold); }
+#tafel .kapitel { font: 400 13px/1 var(--kapital); letter-spacing: .22em; color: var(--gold); }
 #tafel h2 { margin: .6rem 0 .5rem; font: 400 clamp(22px, 1.9vw, 30px)/1.15 var(--fell); color: var(--knochen); }
-#tafel .jahrzeile { display: flex; align-items: center; gap: .7rem; font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: var(--karmesin-hell); }
+#tafel .jahrzeile { display: flex; align-items: center; gap: .7rem; font: 400 15px/1 var(--kapital); letter-spacing: .16em; color: var(--karmesin-hell); }
 #tafel .jahrzeile::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(158,28,38,.7), transparent); }
 #tafel p { margin: .9rem 0 0; font: 400 clamp(15px, 1.05vw, 17px)/1.55 var(--serif); color: var(--text); max-height: 32vh; overflow: hidden;
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
 #tafel .mehr { margin-top: .9rem; display: inline-flex; align-items: center; gap: .6rem; background: none; border: 1px solid rgba(139,150,112,0);
-  color: var(--gruen); font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .18em; padding: .55rem .8rem .55rem 0; cursor: pointer; }
+  color: var(--gruen); font: 400 14px/1 var(--kapital); letter-spacing: .18em; padding: .55rem .8rem .55rem 0; cursor: pointer; }
 #tafel .mehr::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid var(--gold); background: rgba(176,141,60,.25); }
 #tafel .mehr:hover { color: #e3f0c8; }
 body.in-szene #tafel { right: auto; left: 50%; transform: translateX(-50%); bottom: clamp(14px, 4vh, 40px); width: min(44rem, 92vw);
@@ -99,7 +102,7 @@ body.in-szene.tafel-rechts #tafel .jahrzeile::before { display: none; }
 #kapitel { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none;
   text-align: center; opacity: 0; transition: opacity .7s ease; background: radial-gradient(60% 45% at 50% 50%, rgba(5,7,7,.55), rgba(5,7,7,0)); }
 #kapitel.da { opacity: 1; }
-#kapitel .nr { font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .5em; color: var(--gold); }
+#kapitel .nr { font: 400 14px/1 var(--kapital); letter-spacing: .5em; color: var(--gold); }
 #kapitel h3 { margin: 1rem 0 .7rem; font: 400 clamp(34px, 4.6vw, 70px)/1.05 var(--fell); color: var(--knochen); text-shadow: 0 2px 30px #000; }
 #kapitel .zeit { font: italic 400 clamp(16px, 1.5vw, 24px)/1 var(--fell); color: var(--text); }
 #kapitel .linie { margin-top: 1.4rem; width: 160px; height: 1px; background: linear-gradient(90deg, transparent, rgba(197,216,160,.6), transparent); }
@@ -109,13 +112,13 @@ body.in-szene.tafel-rechts #tafel .jahrzeile::before { display: none; }
   border-left: 1px solid var(--rand); box-shadow: -20px 0 60px rgba(0,0,0,.6); padding: 2.2rem 2.2rem 3rem; overflow-y: auto; transform: translateX(102%);
   transition: transform .5s cubic-bezier(.2,.8,.2,1); overscroll-behavior: contain; touch-action: pan-y; }
 #lesen.da { transform: none; }
-#lesen .kapitel { font: 400 12px/1 var(--serif); font-variant: small-caps; letter-spacing: .22em; color: var(--gold); }
+#lesen .kapitel { font: 400 13px/1 var(--kapital); letter-spacing: .22em; color: var(--gold); }
 #lesen h2 { margin: .7rem 0 .6rem; font: 400 30px/1.15 var(--fell); color: var(--knochen); }
-#lesen .jahrzeile { font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: var(--karmesin-hell); margin-bottom: 1.4rem; }
+#lesen .jahrzeile { font: 400 15px/1 var(--kapital); letter-spacing: .16em; color: var(--karmesin-hell); margin-bottom: 1.4rem; }
 #lesen p { font: 400 17px/1.62 var(--serif); color: var(--text); margin: 0 0 1rem; }
 #lesen p strong { color: var(--knochen); font-weight: 400; }
 #lesen .zu { position: sticky; top: -1.2rem; float: right; margin: -1rem -1rem 0 0; background: rgba(10,12,12,.9); border: 1px solid var(--rand); color: var(--knochen);
-  font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; padding: .55rem .9rem; cursor: pointer; }
+  font: 400 14px/1 var(--kapital); letter-spacing: .16em; padding: .55rem .9rem; cursor: pointer; }
 #lesen .zu:hover { border-color: rgba(139,150,112,.7); color: var(--gruen); }
 #lesen .quelle { margin-top: 2rem; font: 400 12px/1.4 var(--serif); color: var(--leise); }
 
@@ -133,7 +136,7 @@ body.in-szene.tafel-rechts #tafel .jahrzeile::before { display: none; }
 #laden.warten .lade-balken i { width: 28%; transition: none; animation: ladeWandern 1.6s ease-in-out infinite; background: linear-gradient(90deg, transparent, var(--gruen) 50%, transparent); }
 @keyframes ladeWandern { 0% { left: 0; opacity: .3; } 50% { opacity: 1; } 100% { left: 72%; opacity: .3; } }
 #laden .lade-text { margin: 0; font: italic 400 17px/1.35 var(--serif); color: var(--text); }
-#laden .lade-menge { margin: 8px 0 0; min-height: 1em; font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: var(--leise); }
+#laden .lade-menge { margin: 8px 0 0; min-height: 1em; font: 400 15px/1 var(--kapital); letter-spacing: .14em; color: var(--leise); }
 #laden .lade-neu { margin-top: 18px; }
 #laden.fehler .lade-balken i { width: 100%; animation: none; background: var(--karmesin); box-shadow: 0 0 12px 1px rgba(158, 28, 38, .7); }
 
@@ -141,14 +144,14 @@ body.in-szene.tafel-rechts #tafel .jahrzeile::before { display: none; }
 #kopf { position: fixed; z-index: 6; top: clamp(10px, 2vh, 22px); left: clamp(12px, 2.2vw, 36px); right: clamp(12px, 2.2vw, 36px);
   display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 .knopf { pointer-events: auto; display: inline-flex; align-items: center; gap: .55rem; background: rgba(10, 12, 12, .62); border: 1px solid var(--rand);
-  color: var(--knochen); font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .18em; padding: .6rem .95rem; cursor: pointer;
+  color: var(--knochen); font: 400 14px/1 var(--kapital); letter-spacing: .18em; padding: .6rem .95rem; cursor: pointer;
   transition: border-color .25s, color .25s, background .25s; }
 .knopf:hover, .knopf:focus-visible { border-color: rgba(139, 150, 112, .7); color: var(--gruen); background: rgba(10, 12, 12, .82); outline: none; }
 .knopf svg { width: 14px; height: 14px; }
 /* Seitenblatt offen: Knopf Weltgeschichte nicht durchscheinen lassen */
 body:has(#lesen.da) #geschichte { opacity: 0; pointer-events: none; }
 #lesen h3 { margin: 1.8rem 0 .7rem; font: 400 22px/1.2 var(--fell); color: var(--knochen); }
-#lesen h4 { margin: 1.4rem 0 .5rem; font: 400 14px/1.2 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: var(--gold); }
+#lesen h4 { margin: 1.4rem 0 .5rem; font: 400 15px/1.2 var(--kapital); letter-spacing: .16em; color: var(--gold); }
 #lesen ul { margin: 0 0 1rem; padding-left: 1.2rem; }
 #lesen li { font: 400 17px/1.55 var(--serif); color: var(--text); margin-bottom: .45rem; }
 #lesen li strong { color: var(--knochen); font-weight: 400; }
