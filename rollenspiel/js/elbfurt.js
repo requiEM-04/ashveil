@@ -465,6 +465,12 @@ async function kulisseLaden(gruppe, loader) {
     // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
     s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); kohleMat(o.material); } });
     s.updateMatrixWorld(true);
+    // Unter der Erde (Krypta) lag das ferne Gelände wie ein grauer Deckel über der Treppe: dort ausschneiden
+    if (D.marker.drinnen?.length) {
+      const { positionWorld: P } = T.TSL;
+      const drin = D.marker.drinnen.map(r => P.x.greaterThan(r.x0).and(P.x.lessThan(r.x1)).and(P.z.greaterThan(r.z0)).and(P.z.lessThan(r.z1))).reduce((a, b) => a.or(b));
+      s.traverse(o => { if (o.isMesh && /^fernland/.test(o.name)) o.material.maskNode = drin.not(); });
+    }
     // Ferne Bäume der Kulisse (Kegel, Würfel, Kugeln auf Stäben) gegen Bild-Bäume tauschen
     const fern = s.getObjectByName('wald_fern');
     if (fern?.isMesh && bildBaeume) { const b = bildBaeumeBauen(fern, bildBaeume); if (b) { fern.parent.remove(fern); gruppe.add(b); } }
