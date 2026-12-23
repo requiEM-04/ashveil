@@ -28,7 +28,7 @@ export const NAHKAMPF = {
     this.krumenHell = T.TSL.uniform(0.1); this.faserHell = T.TSL.uniform(0.3);
     this.nah = {
       risse: new Risse(szene, 8),
-      splitter: new Fels(szene, 'splitter', Math.round(220 * Math.max(0.5, n)), { schatten: false, erde: 0.6, massstab: 2.2 }),
+      splitter: new Fels(szene, 'splitter', Math.round(220 * Math.max(0.5, n)), { schatten: false, erde: 0.3 }),
       brocken: new Fels(szene, 'brocken', 16),
       krumen: new Funken(szene, Math.round(500 * Math.max(0.5, n)), { deck: T.TSL.uniform(1), hell: this.krumenHell }),
       fasern: new Funken(szene, 240, { deck: T.TSL.uniform(1), hell: this.faserHell }),
@@ -66,7 +66,8 @@ export const NAHKAMPF = {
   // licht: Anteil des Blitzlichts (0 bei Schlägen direkt am Helden: das Licht färbte Held und Boden rot)
   bodenSchlag(b, { st = 1, r = 2, licht = 1 } = {}) {
     const E = this.element, N = this.nah, m = b.clone();
-    N.risse.setzen({ p: m, radius: 0.5 + r * 0.55, dauer: 7, auf: 0.1, flaeche: 0.5 });
+    N.risse.setzen({ p: m, radius: 0.8 + r * 0.7, dauer: 7, auf: 0.1, flaeche: 0.65 });
+    this.erd?.stoss.setzen({ p: m, groesse: 0.8 + 0.75 * st, breit: 1.25, dauer: 0.62 + 0.14 * st, staub: 0.8 });
     this._splitter(m.clone().setY(m.y + 0.12), Math.round(8 + 8 * st), { v0: 2, v1: 4 + 3 * st, g: 0.85, boden: m.y });
     if (st >= 1) for (let i = 0; i < 2; i++) N.brocken.setzen({ p: m.clone().add(v3(zw(-0.3, 0.3), 0.15, zw(-0.3, 0.3))), v: v3(zw(-2, 2), zw(2.5, 4), zw(-2, 2)), groesse: zw(0.06, 0.1), leben: zw(2.5, 3.5), sinken: 0.6, prall: 0.3, boden: m.y });
     this._krumen(m.clone().setY(m.y + 0.08), Math.round(40 * st), { richtung: v3(0, 1, 0), buendel: 0.3, v0: 2, v1: 4 + 3 * st, boden: m.y });

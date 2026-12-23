@@ -212,6 +212,74 @@ export class Ballen {
   leeren() { this.liste = []; this.mesh.count = 0; }
 }
 
+// ---------- Ascheflocken: taumelnde, zerfranste Blättchen, vom Himmel beleuchtet (früher als weiße Stäbchen aus dem Funken-Vorrat) ----------
+export class Flocken {
+  constructor(szene, n = 80) {
+    this.n = n; this.liste = []; const { g, dat } = instanzEbene(n); this.dat = dat;
+    const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })), d = attribute('dat', 'vec4'), { t: KRUSTE } = blatt('kruste'); m.side = T.DoubleSide;
+    m.colorNode = Fn(() => {
+      // d: Deckung, Saat, Helligkeit
+      const q = uv().sub(0.5).mul(2), k = texture(KRUSTE, uv().mul(0.11).add(vec2(d.y, d.y.mul(3.7))));
+      const form = float(1).sub(smoothstep(0.62, 0.74, length(q.mul(vec2(1, 1.35))).add(k.w.sub(0.5).mul(0.9)).add(k.y.sub(0.5).mul(0.5))));
+      const a = form.mul(d.x).mul(smoothstep(0.7, 1.8, length(positionWorld.sub(cameraPosition))));
+      return vec4(vec3(0.30, 0.285, 0.27).mul(k.y.mul(0.7).add(0.5)).mul(d.z).mul(UMGEBUNG).mul(a), a);
+    })();
+    this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 24; szene.add(this.mesh);
+    this._m = new T.Matrix4(); this._q = new T.Quaternion(); this._e = new T.Euler(); this._s = new T.Vector3();
+  }
+  // o: p, v, leben, groesse (m)
+  setzen(o) { if (this.liste.length >= this.n) this.liste.shift(); this.liste.push({ t: 0, saat: zuf(), hell: zw(0.5, 1.1), a: zuf() * 6.28, b: zuf() * 6.28, wa: zw(-2.2, 2.2), wb: zw(-1.6, 1.6), ...o }); }
+  schritt(dt) {
+    if (!this.liste.length && !this.mesh.count) return;
+    let i = 0;
+    for (const s of this.liste) {
+      s.t += dt; if (s.t >= s.leben) continue;
+      s.a += s.wa * dt; s.b += s.wb * dt;
+      // schaukelt beim Fallen: Auftrieb und Seitendrift hängen an der Neigung
+      s.p.x += (s.v.x + Math.sin(s.a) * 0.22) * dt; s.p.y += (s.v.y + Math.cos(s.a * 2) * 0.07) * dt; s.p.z += (s.v.z + Math.cos(s.b) * 0.18) * dt;
+      this._m.compose(s.p, this._q.setFromEuler(this._e.set(s.a, s.b, s.a * 0.4)), this._s.set(s.groesse, s.groesse, 1)); this.mesh.setMatrixAt(i, this._m);
+      this.dat.setXYZW(i++, Math.min(1, s.t / 0.6, (s.leben - s.t) / 0.8) * 0.85, s.saat, s.hell, 0);
+    }
+    this.liste = this.liste.filter(s => s.t < s.leben); this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = this.dat.needsUpdate = true;
+  }
+  leeren() { this.liste = []; this.mesh.count = 0; }
+}
+
+// ---------- Lichtpunkte: kleiner heißer Kern mit weit auslaufendem Hof (Mündungslicht, Vorwarnung an der Klinge, Glimmer) ----------
+// Ein Aufruf für alle. Sitzt ein Stück vor seinem Ort zur Kamera hin, damit er nicht im Körper steckt; weich an Wänden und Boden.
+export class Lichtpunkte {
+  constructor(szene, n = 48) {
+    this.n = n; this.liste = [];
+    const { g, dat, farbe } = instanzEbene(n); this.dat = dat; this.farbe = farbe;
+    const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })), d = attribute('dat', 'vec4'), f = attribute('farbe', 'vec3');
+    m.colorNode = Fn(() => {
+      // d: Helligkeit, Hof, halbe Größe (m)
+      const r = length(uv().sub(0.5)).mul(2).toVar(), rand = pow(clamp(float(1).sub(r.mul(r)), 0, 1), 2);
+      const kern = exp(r.mul(r).mul(-90)), hof = float(1).div(r.mul(r).mul(70).add(1)).mul(rand).mul(d.y);
+      const frei = smoothstep(d.z.mul(-0.35), d.z.mul(0.25), szeneTiefe().sub(positionView.z.negate()));
+      const l = f.mul(hof).add(f.add(vec3(max(f.x, max(f.y, f.z)).mul(0.55))).mul(kern)).mul(d.x).mul(frei);
+      return vec4(l, clamp(kern.add(hof.mul(0.5)).mul(d.x).mul(frei), 0, 1).mul(FUNKEN_DECK).mul(0.7));
+    })();
+    this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 31; szene.add(this.mesh);
+    this._m = new T.Matrix4(); this._s = new T.Vector3(); this._p = new T.Vector3();
+  }
+  // o: p (folgt dem Vektor), groesse (m), dauer, farbe [r,g,b] (HDR), hof, an (s bis volle Helligkeit), waechst (Anteil)
+  setzen(o) { if (this.liste.length >= this.n) this.liste.shift(); this.liste.push({ groesse: 1, dauer: 0.2, farbe: [4, 2, 0.8], hof: 0.35, an: 0.03, waechst: 0.4, t: 0, ...o }); }
+  schritt(dt, kam) {
+    if (!this.liste.length && !this.mesh.count) return;
+    for (const s of this.liste) s.t += dt;
+    this.liste = this.liste.filter(s => s.t < s.dauer);
+    let i = 0;
+    for (const s of this.liste) {
+      const u = s.t / s.dauer, zu = this._p.copy(kam.position).sub(s.p), weit = zu.length() || 1;
+      const gr = Math.max(s.groesse * (0.8 + s.waechst * u), weit * 0.014) * 1.5;   // auf 25 m noch gut zu sehen
+      this._m.compose(zu.multiplyScalar(Math.min(0.3, weit * 0.1) / weit).add(s.p), kam.quaternion, this._s.set(gr, gr, 1)); this.mesh.setMatrixAt(i, this._m);
+      this.dat.setXYZW(i, Math.min(1, s.t / s.an + 0.2) * Math.pow(1 - u, 1.6), s.hof, gr * 0.5, 0); this.farbe.setXYZ(i++, s.farbe[0], s.farbe[1], s.farbe[2]);
+    }
+    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = this.dat.needsUpdate = this.farbe.needsUpdate = true;
+  }
+}
+
 // ---------- Feuerballen: kleine brennende Ballen, die fliegen, aufquellen und verrauchen (Flammenstrahl, Schweife, Stichflammen) ----------
 // Bildfolge „luft“ (freie Explosion). pal: vier Farb-Uniforms (Glut kühl → heiß), rauch: Rußfarbe (Uniform)
 export class Feuerballen {

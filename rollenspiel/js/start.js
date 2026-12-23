@@ -205,7 +205,7 @@ async function start() {
   }
   const { START, START_BLICK } = KARTE;
   if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = (KARTE.UNTER || '').replace(' (Entwurf)', ''); }
-  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null, spreng = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
+  const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null, spreng = null, rituale = [] } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
   for (const [x, z, blick, bahn] of puppenPlaetze) { const p = puppen.setzen(x, z, blick); if (bahn) p.bahn = { ...bahn, u: bahn.start ?? 0, r: 1 }; }
@@ -270,6 +270,7 @@ async function start() {
   fortschritt(0.65, 'Gegner …');
   const gegner = new Gegner({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, platz: kampfplatz, gruppen: gegnerGruppen });
   await gegner.laden(loader);
+  for (const r of rituale) effekte.zeichen.neu({ art: 'bann', an: true, farbe: '#9e1c26', u: 0.58, kraft: 0.42, dreh: 0, ...r });   // eingebranntes Zeichen des Schwarzen Zirkels, glimmt dauernd
   fortschritt(0.68, 'Leute …');
   // Figuren der Karte (Elbfurt: Leute im Lager, der Verwundete) nach dem Vorbild des Helden; Takt über karteBild
   try { await figuren?.(held, loader, grafik.r); } catch (e) { console.warn('Figuren der Karte:', e); }
@@ -399,7 +400,7 @@ async function start() {
   // Glockenleib: Schritte, Staub und Wackeln zeichnet jeder selbst (ohne Spiegel); rechnet allein oder als Gastgeber, Stand über gegnerNetz
   if (boss) {
     const o = netz.abtaster.original.e;
-    boss.fx = Object.fromEntries(['strahl', 'ring', 'rauch', 'funken', 'splitter', 'blitz', 'wucht'].map(n => [n, o[n] || effekte[n].bind(effekte)]));
+    boss.fx = Object.fromEntries(['strahl', 'ring', 'rauch', 'funken', 'splitter', 'blitz', 'feuer', 'feuerspur', 'muendung', 'leuchtspur', 'wucht'].map(n => [n, o[n] || effekte[n].bind(effekte)]));
     boss.element = () => waffen.E?.art || null;
     boss.netz = netz.gegnerNetz;
     if (netz.gegnerNetz) netz.gegnerNetz.boss = boss;
@@ -458,9 +459,8 @@ async function start() {
   const lokalFx = n => netz.abtaster?.original?.e?.[n] || effekte[n].bind(effekte);
   const sprengKnall = (k) => {
     const p = new T.Vector3(...k.p), m = new T.Vector3(...(k.mauer || k.p));
-    lokalFx('blitz')(p.clone(), '#ffb15a', 7, 0.35);
-    lokalFx('funken')(p.clone(), '#ff8a3c', 40, 9, 0.9);
-    lokalFx('rauch')(p.clone(), { n: 18, farbe: '#3b3631', groesse: 2.2, dauer: 2.6, tempo: 2.8 });
+    lokalFx('feuer')(p.clone(), 3, { dauer: 2.4, welle: 0 });
+    lokalFx('rauch')(p.clone(), { n: 14, farbe: '#3b3631', groesse: 2.2, dauer: 2.6, tempo: 2.8 });
     for (let j = -2; j <= 2; j++) {
       const q = m.clone(); q.x += j * 1.6 * Math.cos(k.dreh || 0); q.z -= j * 1.6 * Math.sin(k.dreh || 0); q.y += (j % 2) * 1.2;
       lokalFx('rauch')(q, { n: 6, farbe: '#5f574e', groesse: 2.6, dauer: 3.2, tempo: 2.2 });

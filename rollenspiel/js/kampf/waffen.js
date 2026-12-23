@@ -986,10 +986,7 @@ export class Waffen {
     const end = m.clone().addScaledVector(r, hit ? hit.t : l);
     const gross = w.name === 'muskete';
     // Mündungsfeuer, Pulverrauch, Leuchtspur
-    this.effekte.blitz(m.clone().addScaledVector(r, 0.12), '#ffd08a', gross ? 1.4 : 0.9, 0.08);
-    this.effekte.blitz(m.clone().addScaledVector(r, 0.35), '#ff9a4a', gross ? 0.9 : 0.6, 0.06);
-    this.effekte.funken(m, '#ffc06a', gross ? 10 : 6, 6, 0.25);
-    this.effekte.rauch(m.clone().addScaledVector(r, 0.3), { n: gross ? 12 : 7, farbe: '#b3ada3', groesse: gross ? 0.6 : 0.45, dauer: 1.8, richtung: r, tempo: 0.8 });
+    this.effekte.muendung(m, r, gross ? 1.35 : 0.9);
     // Schuss-Töne v2 aus Dateien (alter Knall als Kern, leiser echter Knall und Ausrollen, Bass schon drin); sonst der gebaute
     // Knall mit Bass (Pistole leicht, Muskete schwer, Ladeschuss am stärksten)
     if (!toene.spiele(element ? 'schuss_ladung' : gross ? 'schuss_muskete' : 'schuss_pistole', { p: m })) {
@@ -1024,7 +1021,8 @@ export class Waffen {
         else if (flug) klang.einschlag({ krit }); else setTimeout(() => klang.einschlag({ krit }), 30 + weg * 3);
         this.stopp = krit ? 0.08 : 0.04;
       } else if (hit) {
-        this.effekte.funken(end, '#d8c8a8', 8, 3, 0.35);
+        this.effekte.funken(end, '#ffc890', 6, 3, 0.3);
+        this.effekte.splitter(end, { n: gross ? 9 : 5, tempo: 2.8, richtung: r.clone().negate(), groesse: 0.035 });
         this.effekte.rauch(end, { n: 4, farbe: '#b8b2a6', groesse: 0.35, dauer: 0.9 });
         // senkrechte Fläche auf der Lichtung = Baum oder Totholz, sonst Stein und Boden
         const holz = this.bodenTon === 'erde' && Math.abs(hit.normal?.y ?? 1) < 0.5;

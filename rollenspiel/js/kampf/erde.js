@@ -1,187 +1,134 @@
 // Grabeserde: Fels und Erde als Körper. Brocken (geworfen, prallen, rollen, liegen, sinken ein), Spitzen und Platten
-// (brechen aus dem Boden, kippen, sinken zurück), Splitter (kleine Bruchstücke), Risse (Boden reißt auf, Spalt, Grube).
-// Stein mit flachen Bruchflächen und anhaftender nasser Erde, keine grauen Wolken: Staub ist erdbraun und schwer.
+// (brechen aus dem Boden, kippen, sinken zurück), Splitter (kleine Bruchstücke), Risse (Boden bricht in Schollen, Gruben mit
+// echter Tiefe, über die Szenentiefe ans Gelände gelegt), Erdstoß (hochgeschleuderter Dreck als gerechnete Bildfolge).
+// Formen und Texturen sind selbst gerechnet (Werkzeug: ueberarbeitung-56/effekte/werkzeug/sim, fels.py, gestein.py, aufbruch.py,
+// dreck.py). Stein zeigt sich über Licht und Schatten auf Bruchflächen, nie über Umrisse oder leuchtende Kanten.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG } from './feuer.js?v=n0.118';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
 import { zuf, zw } from './teilchen.js?v=n0.118';
-const { mergeVertices } = T;   // drei-gpu.js exportiert mergeVertices
-const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, texture3D, normalize, pow, max, mix, smoothstep, clamp, length, abs, attribute, positionGeometry, normalGeometry, normalView, positionViewDirection, dot } = T.TSL;
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.118';
+const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, min, mix, smoothstep, clamp, length, abs, sin, cos, floor, fract,
+  positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 
 export const ERDE = {
   stein: uniform(new T.Color('#3a332b')), steinDunkel: uniform(new T.Color('#16120e')), erde: uniform(new T.Color('#2a1d12')),
-  krume: uniform(new T.Color('#5a4632')), spalt: uniform(new T.Color('#050302')), nass: uniform(0.55),
-  // Review 3.3 (nachts lesbar): Bruchkanten fangen kaltes Mondlicht; kaltSt = Stärke bei voller Nacht, folgt UMGEBUNG (Tag 0)
-  kalt: uniform(new T.Color('#a8c4e0')), kaltSt: uniform(0.22),
-  // Magier-Brocken (geladener Wurf): ganz leichtes Leuchten in feinen Adern, Farbe aus dem Element-Blatt (Rückmeldung 09.12.)
+  krume: uniform(new T.Color('#5a4632')), spalt: uniform(new T.Color('#050302')), staub: uniform(new T.Color(0.2, 0.15, 0.1)), nass: uniform(0.55),
+  lichtDir: uniform(new T.Vector3(-5.5, 10, 2.5).normalize()),
+  // Magier-Brocken (geladener Wurf): ganz leichtes Leuchten in den Rissen, Farbe aus dem Element-Blatt (Rückmeldung 09.12.)
   leucht: uniform(new T.Color('#8a6a48')),
-  // Ulti-Steine (leucht über 1): die Adern gehen in Glut über (Video 16.12.: Grabeinsturz-Steine waren dunkle Klumpen ohne Leuchtakzent)
+  // Ulti-Steine (leucht über 1): in den Rissen steht Glut (Video 16.12.: Grabeinsturz-Steine waren dunkle Klumpen ohne Leuchtakzent)
   glut: uniform(new T.Color('#ff6a22')),
 };
 export function erdeFarben(o = {}) { for (const k of ['stein', 'steinDunkel', 'erde', 'krume', 'spalt']) if (o[k]) ERDE[k].value.set(o[k]); if (o.nass !== undefined) ERDE.nass.value = o.nass; }
 
-const TEX = rauschTextur();
+const TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1);
+const LICHT = mix(float(0.42), float(1.05), TAG);              // Bodenlicht für Flecken und Staub (Nacht bis Mittag)
 
-// ---------- Rissbilder: vier Varianten in einem Atlas (2×2). R = Spalt (scharf), G = Wulst (weich), B = Krumen ----------
-let RISS = null;
-function rissAtlas() {
-  if (RISS) return RISS;
-  const N = 512, A = N * 2;
-  const lagen = ['spalt', 'wulst', 'krumen'].map(() => { const c = document.createElement('canvas'); c.width = c.height = A; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, A, A); return { c, g }; });
-  let sa = 7;
-  const z = () => { sa = (sa * 16807) % 2147483647; return sa / 2147483647; };
-  for (let v = 0; v < 4; v++) {
-    const ox = (v % 2) * N, oy = Math.floor(v / 2) * N, M = N / 2;
-    const striche = [];
-    // Bruch statt Wurzeln: wenige breite, gezackte Hauptrisse (gerade Stücke, harte Knicke, kaum Verzweigung),
-    // dazu Querrisse zwischen Nachbarn, die den Boden in Schollen zerlegen. Keine Haarlinien.
-    const n = 5 + Math.floor(z() * 3), haupt = [];
-    for (let k = 0; k < n; k++) {
-      let w = (k / n) * 6.283 + (z() - 0.5) * 0.7, x = M + Math.cos(w) * N * 0.015, y = M + Math.sin(w) * N * 0.015;
-      const b0 = 7 + 5 * z(), teile = 4 + Math.floor(z() * 4), pfad = [[x, y]];
-      for (let i = 0; i < teile; i++) {
-        const schritt = N * (0.045 + 0.05 * z()); w += (z() - 0.5) * 0.75;
-        const nx = x + Math.cos(w) * schritt, ny = y + Math.sin(w) * schritt, b = Math.max(1.8, b0 * (1 - i / (teile + 1)));
-        striche.push([x, y, nx, ny, b]); x = nx; y = ny; pfad.push([x, y]);
-        if (Math.hypot(x - M, y - M) > N * 0.46) break;
-        if (i > 0 && z() < 0.18) { let bw = w + (z() < 0.5 ? -1 : 1) * (0.6 + 0.4 * z()), bx = x, by = y; for (let j = 0; j < 2 + Math.floor(z() * 2); j++) { const st = N * (0.03 + 0.03 * z()); bw += (z() - 0.5) * 0.6; const ex = bx + Math.cos(bw) * st, ey = by + Math.sin(bw) * st; striche.push([bx, by, ex, ey, Math.max(1.6, b * 0.55 * (1 - j * 0.25))]); bx = ex; by = ey; } }
-      }
-      haupt.push(pfad);
+// ---------- Formen: aus Kluftflächen gebrochen (fels.py). Eckenzahlen stehen fest, die Lage kommt aus fels.bin nach ----------
+const FORMEN = { brocken: [1260, 1260], splitter: [138], spitze: [1857, 1857, 1854], platte: [1665, 1623, 1647] };
+const ECKEN = {};
+{
+  for (const k in FORMEN) ECKEN[k] = FORMEN[k].map(n => ({ position: new T.BufferAttribute(new Float32Array(n * 3), 3), normal: new T.BufferAttribute(new Float32Array(n * 3).fill(0.577), 3), rand: new T.BufferAttribute(new Float32Array(n * 2).fill(1), 2) }));
+  rohdaten('fels.bin', b => {
+    let o = 0; const auf4 = () => { o += (4 - o % 4) % 4; };
+    for (const k in FORMEN) for (const e of ECKEN[k]) {
+      const n = e.position.count, p = new Int16Array(b, o, n * 3); o += n * 6; auf4();
+      const m = new Int8Array(b, o, n * 3); o += n * 3; auf4(); const r = new Uint8Array(b, o, n * 2); o += n * 2; auf4();
+      for (let i = 0; i < n * 3; i++) { e.position.array[i] = p[i] / 16383.5; e.normal.array[i] = m[i] / 127; }
+      for (let i = 0; i < n * 2; i++) e.rand.array[i] = r[i] / 255;
+      for (const a of [e.position, e.normal, e.rand]) a.needsUpdate = true;
     }
-    // Querrisse: verbinden Nachbar-Risse in 1–2 Ringen (Schollen)
-    for (const ring of [1, 2]) for (let k = 0; k < n; k++) {
-      if (z() < 0.3) continue;
-      const A = haupt[k], B = haupt[(k + 1) % n], ia = Math.min(A.length - 1, ring + Math.floor(z() * 2)), ib = Math.min(B.length - 1, ring + Math.floor(z() * 2));
-      let [x, y] = A[ia]; const [ex, ey] = B[ib], teile = 2 + Math.floor(z() * 2);
-      for (let i = 1; i <= teile; i++) { const u = i / teile, j = i < teile ? (z() - 0.5) * N * 0.05 : 0; const nx = x + (ex - x) / (teile - i + 1) + j, ny = y + (ey - y) / (teile - i + 1) + j; striche.push([x, y, nx, ny, 2.6 + 1.6 * z() - ring * 0.5]); x = nx; y = ny; }
-    }
-    for (const [x0, y0, x1, y1, b] of striche) for (const [L, f, wb] of [[lagen[0], 1, 1], [lagen[1], 0.55, 4.5]]) {
-      L.g.strokeStyle = `rgba(255,255,255,${f})`; L.g.lineWidth = b * wb; L.g.lineCap = 'round'; L.g.lineJoin = 'miter';
-      L.g.beginPath(); L.g.moveTo(ox + x0, oy + y0); L.g.lineTo(ox + x1, oy + y1); L.g.stroke();
-    }
-    // Krumen: aufgeworfene Erde, dichter nahe der Mitte und an den Rissen
-    for (let i = 0; i < 900; i++) { const w = z() * 6.283, r = Math.pow(z(), 1.6) * N * 0.46, x = M + Math.cos(w) * r, y = M + Math.sin(w) * r; lagen[2].g.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * z()})`; lagen[2].g.beginPath(); lagen[2].g.arc(ox + x, oy + y, 0.6 + 2.2 * z() * (1 - r / N), 0, 6.283); lagen[2].g.fill(); }
-  }
-  // Wulst weich zeichnen
-  const w2 = document.createElement('canvas'); w2.width = w2.height = A; const g2 = w2.getContext('2d'); g2.filter = 'blur(5px)'; g2.drawImage(lagen[1].c, 0, 0);
-  const d0 = lagen[0].g.getImageData(0, 0, A, A).data, d1 = g2.getImageData(0, 0, A, A).data, d2 = lagen[2].g.getImageData(0, 0, A, A).data;
-  const c = document.createElement('canvas'); c.width = c.height = A; const g = c.getContext('2d'); const bild = g.createImageData(A, A), d = bild.data;
-  for (let i = 0; i < d.length; i += 4) { d[i] = d0[i]; d[i + 1] = Math.min(255, d1[i] * 1.4); d[i + 2] = d2[i]; d[i + 3] = 255; }
-  g.putImageData(bild, 0, 0);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4;
-  return (RISS = t);
+  });
+}
+// eigene Geometrie über gemeinsamen Ecken (auch für die Glutbrocken); rand = Verdeckung, abgestoßene Kante
+export function felsForm(art, saat = 1, ziel = new T.BufferGeometry()) {
+  const L = ECKEN[art], e = L[Math.floor(Math.abs(saat)) % L.length];
+  for (const k in e) ziel.setAttribute(k, e[k]);
+  ziel.boundingSphere = new T.Sphere(new T.Vector3(), 2);
+  return ziel;
 }
 
-// ---------- Formen: Kugel/Kegel/Quader, durch zufällige Ebenen geschnitten (flache Bruchflächen), dazu Rauschen ----------
-function hash3(x, y, z) { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }
-function wert(x, y, z) {
-  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z;
-  const s = (t) => t * t * (3 - 2 * t), u = s(fx), v = s(fy), w = s(fz), l = (a, b, t) => a + (b - a) * t;
-  const c = (i, j, k) => hash3(X + i, Y + j, Z + k);
-  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w) * 2 - 1;
-}
-export function felsForm(art, saat = 1) {
-  let g;
-  if (art === 'spitze') g = new T.ConeGeometry(1, 1, 6, 6, false).translate(0, 0.5, 0);
-  else if (art === 'platte') g = new T.BoxGeometry(1, 1, 1, 5, 7, 2).translate(0, 0.5, 0);
-  else g = new T.IcosahedronGeometry(1, art === 'splitter' ? 1 : 3);
-  g.deleteAttribute('uv'); g.deleteAttribute('normal');
-  g = mergeVertices(g, 1e-4);
-  const P = g.attributes.position, v = new T.Vector3();
-  let s = saat * 13.7;
-  const zz = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  // Schnittebenen: Normalen und Abstand je Form
-  const ebenen = [];
-  const nE = art === 'splitter' ? 7 : art === 'brocken' ? 9 : art === 'spitze' ? 8 : 7;
-  for (let i = 0; i < nE; i++) {
-    let n;
-    if (art === 'spitze') { const w = zz() * 6.28; n = new T.Vector3(Math.cos(w), 0.25 + zz() * 0.3, Math.sin(w)).normalize(); }
-    else if (art === 'platte') { const w = zz() * 6.28, st = 0.25 + zz() * 0.9; n = new T.Vector3(Math.cos(w) * st, 1, Math.sin(w) * st * 0.5).normalize(); }
-    else n = new T.Vector3(zz() * 2 - 1, zz() * 2 - 1, zz() * 2 - 1).normalize();
-    ebenen.push({ n, d: art === 'spitze' ? 0.36 + zz() * 0.2 : art === 'platte' ? 0.55 + zz() * 0.35 : 0.62 + zz() * 0.25 });
-  }
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i);
-    if (art === 'spitze') {
-      // Kegel: Rand rau, leicht gebogen, Spitze schief
-      const h = v.y, r = Math.hypot(v.x, v.z);
-      const k = 1 + 0.42 * wert(v.x * 1.6 + saat, v.y * 2.4, v.z * 1.6) + 0.18 * wert(v.x * 5, v.y * 6, v.z * 5 + saat);
-      v.x *= k; v.z *= k * 0.8; v.x += 0.16 * h * h + 0.05 * wert(h * 3, saat, 0); v.z += 0.08 * wert(saat, h * 2.5, 1);
-      // abgebrochen: oben eine schräge Bruchfläche statt Nadelspitze
-      const kappe = 0.8 + 0.1 * wert(v.x * 3 + saat, 0.5, v.z * 3) + 0.12 * v.x; if (v.y > kappe) { const f = (1 - kappe) / Math.max(0.05, 1 - kappe * 0.9); v.y = kappe; v.x *= 1 + f * 0.5; v.z *= 1 + f * 0.5; }
-      for (const e of ebenen) { const c = (v.x * e.n.x + (v.y - 0.3) * e.n.y * 0.4 + v.z * e.n.z) - e.d * (1 - h * 0.9) * (r > 0.01 ? 1 : 0); if (c > 0 && h < 0.97) { v.x -= e.n.x * c; v.z -= e.n.z * c; } }
-    } else if (art === 'platte') {
-      const k = 0.11 * wert(v.x * 2.2 + saat, v.y * 2.2, v.z * 2.2) + 0.04 * wert(v.x * 8, v.y * 8 + saat, v.z * 8);
-      v.x += k; v.z += k * 0.6; v.y += k * 0.5;
-      for (const e of ebenen) { const c = v.x * e.n.x + (v.y - 0.5) * e.n.y + v.z * e.n.z - e.d * 0.5 - 0.1; if (c > 0) v.addScaledVector(e.n, -c); }
-    } else {
-      for (const e of ebenen) { const c = v.dot(e.n) - e.d; if (c > 0) v.addScaledVector(e.n, -c); }
-      const k = 1 + 0.1 * wert(v.x * 2.5 + saat, v.y * 2.5, v.z * 2.5) + 0.035 * wert(v.x * 8, v.y * 8 + saat, v.z * 8);
-      v.multiplyScalar(k);
-    }
-    P.setXYZ(i, v.x, v.y, v.z);
-  }
-  if (art === 'spitze' || art === 'splitter') { const f = g.toNonIndexed(); f.computeVertexNormals(); f.computeBoundingSphere(); return f; }
-  g.computeVertexNormals(); g.computeBoundingSphere();
-  return g;
-}
-
-// ---------- Stein-Schattierung: Bruchflächen heller und rau, Erde haftet in Mulden, nass glänzt sie dunkel ----------
+// ---------- Stein: drei Projektionen je Achse, Bruchrelief, an Kanten heller gestoßen, Erde haftet auf flachen Stellen und am Fuß ----------
+const drehen = (q, v) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+const schraeg = t => vec2(t.x.sub(0.5), float(0.5).sub(t.y)).mul(2);
 function felsMaterial(o = {}) {
   const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
-  const sa = attribute('saat', 'float'), lu = attribute('leucht', 'float');
-  const q = positionGeometry.mul(o.massstab ?? 0.9).add(vec3(sa.mul(3.1), sa.mul(1.7), sa.mul(2.3)));
-  const a = texture3D(TEX, q.mul(0.45)).r, b = texture3D(TEX, q.mul(1.3)).b, c = texture3D(TEX, q.mul(2.6)).g, d = texture3D(TEX, q.mul(5.2)).r;
-  // Erde haftet dort, wo die Fläche flach und das Rauschen hoch ist; an Bruchflächen liegt der Stein offen
-  const fuss = o.fuss ? smoothstep(0.32, 0.02, positionGeometry.y.add(d.sub(0.5).mul(0.12))) : float(0);
-  const erdeMaske = max(smoothstep(0.48, 0.7, a.mul(0.7).add(b.mul(0.45)).sub(0.1)), fuss).mul(o.erde ?? 1);
-  const stein = mix(ERDE.steinDunkel, ERDE.stein, clamp(b.mul(1.1).add(d.mul(0.5)).sub(0.2), 0, 1)).mul(mix(0.85, 1.25, smoothstep(0.3, 0.9, normalGeometry.y.mul(0.5).add(0.5))));
-  const koernig = mix(0.82, 1.12, c);
-  const farbe = mix(stein.mul(koernig), ERDE.erde.mul(mix(0.75, 1.15, d)), erdeMaske);
-  // Mulden dunkler (Schatten in Ritzen)
-  const ritze = smoothstep(0.25, 0.05, c).mul(0.55);
-  m.colorNode = farbe.mul(float(1).sub(ritze));
-  m.roughnessNode = mix(0.92, mix(0.92, 0.38, ERDE.nass), erdeMaske.mul(0.8).add(ritze.mul(0.4)));
-  m.envMapIntensity = 0.6;
-  const rand = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 2.5);
-  const nacht = clamp(float(1).sub(UMGEBUNG).div(0.7), 0, 1);
-  // leucht (je Brocken, sonst 0): feine Adern entlang einer Rausch-Linie glimmen, unter anhaftender Erde schwächer
-  const adern = float(1).sub(smoothstep(0.0, 0.022, abs(a.sub(0.5)))).mul(float(1).sub(erdeMaske.mul(0.75)));
-  m.emissiveNode = vec3(ERDE.kalt).mul(rand.mul(0.8).add(smoothstep(0.55, 0.95, b).mul(0.12))).mul(ERDE.kaltSt.mul(nacht)).mul(float(1).sub(erdeMaske.mul(0.7)))
-    .add(mix(vec3(ERDE.leucht), vec3(ERDE.glut), clamp(lu.sub(1), 0, 1)).mul(lu).mul(adern.mul(0.7).add(rand.mul(0.12))));
+  const ort = attribute('ort', 'vec4'), dreh = attribute('dreh', 'vec4'), mass = attribute('mass', 'vec4'), rand = varying(attribute('rand', 'vec2'));
+  const vq = varying(dreh), vs = varying(vec2(ort.w, mass.w)), form = positionGeometry.mul(mass.xyz), vp = varying(form), vn = varying(normalGeometry.div(mass.xyz)), vh = varying(positionGeometry.y);
+  const fein = varying(pow(max(max(mass.x, mass.y), mass.z), -0.6).mul(o.massstab ?? 0.62));   // kleine Steine zeigen einen größeren Ausschnitt
+  m.positionNode = Fn(() => { normalLocal.assign(drehen(dreh, normalize(normalGeometry.div(mass.xyz)))); return drehen(dreh, form).add(ort.xyz); })();
+  const { t: FELS } = blatt('fels'), { t: REICH } = blatt('erdreich');
+  const bild = () => {
+    const N = normalize(vn).toVar(), p = vp.mul(fein).add(vec3(vs.x.mul(3.1), vs.x.mul(1.7), vs.x.mul(2.3))).toVar();
+    const w = pow(abs(N), vec3(5)).toVar(); w.divAssign(w.x.add(w.y).add(w.z));
+    let f, n;
+    if (o.klein) {
+      f = texture(FELS, select(w.y.greaterThan(max(w.x, w.z)), p.xz, select(w.x.greaterThan(w.z), p.zy, p.xy))).toVar(); n = N;
+    } else {
+      const a = texture(FELS, p.zy), b = texture(FELS, p.xz), c = texture(FELS, p.xy), x = schraeg(a), y = schraeg(b), z = schraeg(c);
+      f = a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z)).toVar();
+      n = N.add(vec3(0, x.y, x.x).mul(w.x).add(vec3(y.x, 0, y.y).mul(w.y)).add(vec3(z.x, z.y, 0).mul(w.z)).mul(o.relief ?? 1.1));
+    }
+    return { f, n: normalize(n), N, p, w };
+  };
+  // Ein Ergebnis für Farbe, Rauheit, Normale und Glut: einmal rechnen, als Eigenschaft ablegen
+  const F = T.TSL.property('vec4', 'felsBild'), NO = T.TSL.property('vec3', 'felsNormale'), ED = T.TSL.property('float', 'felsErde'), ER = T.TSL.property('vec4', 'felsReich');
+  m.colorNode = Fn(() => {
+    const b = bild(); F.assign(b.f);
+    const oben = drehen(vq, b.N).y, uvE = select(b.w.y.greaterThan(max(b.w.x, b.w.z)), b.p.xz, select(b.w.x.greaterThan(b.w.z), b.p.zy, b.p.xy)).mul(0.9);
+    ER.assign(o.klein ? vec4(0.5, 0.5, 0.5, 0.5) : texture(REICH, uvE));
+    const fuss = o.fuss ? smoothstep(0.42, 0.02, vh.add(F.z.sub(0.5).mul(0.55))) : float(0);
+    const flach = smoothstep(0.35, 0.95, oben.add(ER.w.sub(0.5).mul(0.9)).sub(F.z.sub(0.5)));
+    ED.assign(clamp(max(fuss, flach.mul(0.8)), 0, 1).mul(o.erde ?? 1).mul(float(1).sub(rand.y.mul(0.45))));
+    const e2 = schraeg(ER).mul(0.9), er = b.N.add(select(b.w.y.greaterThan(max(b.w.x, b.w.z)), vec3(e2.x, 0, e2.y), select(b.w.x.greaterThan(b.w.z), vec3(0, e2.y, e2.x), vec3(e2.x, e2.y, 0))));
+    NO.assign(normalize(mix(b.n, er, ED)));
+    // Stein: Ton je Stück leicht anders, Kanten hell abgestoßen, Fugen dunkel
+    const ton = float(0.86).add(fract(vs.x.mul(7.31)).mul(0.3)), kante = smoothstep(0.55, 1.0, rand.y.add(F.z.sub(0.5).mul(0.9))).mul(0.55);
+    const stein = mix(ERDE.steinDunkel, ERDE.stein, smoothstep(0.12, 0.62, F.z)).mul(ton).mul(kante.add(1)).mul(o.hell ?? 0.95);
+    const erde = mix(ERDE.erde, ERDE.krume, smoothstep(0.25, 0.75, ER.z)).mul(ER.z.add(0.45));
+    return vec4(mix(stein, erde, ED).mul(mix(float(0.35), float(1), rand.x)), 1);
+  })();
+  m.normalNode = transformNormalToView(drehen(vq, NO));
+  m.roughnessNode = mix(mix(float(0.92), float(0.62), smoothstep(0.35, 0.7, F.z)), mix(float(0.95), float(0.5), ERDE.nass.mul(smoothstep(0.7, 0.3, ER.w))), ED);
+  m.envMapIntensity = 0.7;
+  // leucht (je Brocken, sonst 0): Glut steht tief in den Rissen, der Stein daneben fängt etwas davon; unter Erde schwächer
+  const lu = vs.y, nah = F.w, kern = smoothstep(0.55, 0.95, nah), hof = pow(nah, 2.2);
+  m.emissiveNode = mix(vec3(ERDE.leucht).mul(0.8), vec3(ERDE.glut), clamp(lu.sub(1), 0, 1)).mul(lu).mul(kern.mul(kern).mul(2.2).add(hof.mul(0.22))).mul(float(1).sub(ED.mul(0.8)));
   return m;
 }
 
 // ---------- Pool aus Fels-Teilen ----------
 // Brocken/Splitter fliegen mit Schwerkraft, prallen ab, rollen aus, liegen und sinken am Ende in den Boden.
-// Spitzen/Platten wachsen aus dem Boden (Fuß bei p, Achse aus q), stehen, sinken zurück.
+// Spitzen/Platten wachsen aus dem Boden (Fuß bei p, Achse aus q), stehen, sinken zurück. Je Form mehrere Varianten (eigene Netze).
 export class Fels {
   constructor(szene, art, n, o = {}) {
-    this.art = art; this.n = n; this.liste = [];
-    const g = felsForm(art, o.saat ?? (art.length * 3.3));
-    this.saatA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.saatA.setUsage(T.DynamicDrawUsage);
-    g.setAttribute('saat', this.saatA);
-    this.leuchtA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.leuchtA.setUsage(T.DynamicDrawUsage);
-    g.setAttribute('leucht', this.leuchtA);
-    this.mesh = new T.InstancedMesh(g, felsMaterial({ fuss: art === 'spitze' || art === 'platte', ...o }), n); this.mesh.count = 0; this.mesh.frustumCulled = false;
-    this.mesh.castShadow = o.schatten ?? true; this.mesh.receiveShadow = true;
-    szene.add(this.mesh);
-    this._m = new T.Matrix4(); this._q = new T.Quaternion(); this._d = new T.Quaternion(); this._a = new T.Vector3(); this._u = new T.Vector3(); this._p = new T.Vector3(); this._s = new T.Vector3();
+    this.art = art; this.n = n; this.liste = []; this.zahl = 0;
+    const mat = felsMaterial({ fuss: art === 'spitze' || art === 'platte', klein: art === 'splitter', ...o });
+    this.netze = FORMEN[art].map((_, v) => {
+      const g = felsForm(art, v, new T.InstancedBufferGeometry()), A = {};
+      for (const k of ['ort', 'dreh', 'mass']) { A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, A[k]); }
+      g.instanceCount = 0;
+      const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.castShadow = o.schatten ?? true; mesh.receiveShadow = true;
+      szene.add(mesh); return { mesh, g, A, i: 0 };
+    });
+    this._d = new T.Quaternion(); this._a = new T.Vector3(); this._u = new T.Vector3(); this._p = new T.Vector3();
   }
   // o: p, v, q (Quaternion) oder zufällig, w (Drehgeschwindigkeit), groesse (Zahl oder [x,y,z]), leben, warte, schwer, luft, prall, reib,
   //    sinken (s, am Ende), halt (true: Lage setzt der Aufrufer), steig { an, halt, ab } (Spitze/Platte wächst), auf(s, tempo) beim Aufprall
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.shift();
-    const gr = o.groesse ?? 0.2, g = Array.isArray(gr) ? new T.Vector3(...gr) : new T.Vector3(gr, gr * zw(0.7, 0.95), gr * zw(0.8, 1.05));
+    const gr = o.groesse ?? 0.2, g = Array.isArray(gr) ? new T.Vector3(...gr) : new T.Vector3(gr, gr * zw(0.75, 1), gr * zw(0.8, 1.1));
     const q = o.q ? o.q.clone() : new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28));
     const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
       leben: o.leben ?? 3, schwer: o.schwer ?? 1, luft: o.luft ?? 0.15, prall: o.prall ?? 0.3, reib: o.reib ?? 2.5, sinken: o.sinken ?? 0.6, halt: !!o.halt,
       steig: o.steig ?? null, auf: o.auf ?? null, boden: o.boden ?? 0, rad: Math.max(g.x, g.y, g.z) * 0.85, liegt: false, saat: zuf() * 9, tief: 0, zitter: o.zitter ?? 0,
-      leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0 };
+      leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, form: o.form ?? Math.floor(zuf() * this.netze.length) % this.netze.length };
     this.liste.push(s);
     return s;
   }
   schritt(dt) {
+    if (!this.liste.length && !this.zahl) return;
     if (dt > 0) for (const s of this.liste) {
       s.t += dt;
       if (s.kuehl > 0 && s.leucht > 0 && s.t > 0) s.leucht *= Math.exp(-dt / s.kuehl);   // Glut kühlt ab
@@ -206,100 +153,146 @@ export class Fels {
       if (wl > 1e-4) { this._d.setFromAxisAngle(this._a.copy(s.w).divideScalar(wl), wl * dt); s.q.premultiply(this._d); }
     }
     this.liste = this.liste.filter(s => s.t < s.leben);
-    let i = 0;
+    for (const N of this.netze) N.i = 0;
+    this.zahl = 0;
     for (const s of this.liste) {
       if (s.t < 0) continue;
       const p = this._p.copy(s.p);
       if (s.steig) {
         // Fuß bleibt bei p, Körper fährt entlang der eigenen Achse aus dem Boden und wieder hinein
         const St = s.steig, t = s.t, an = St.an ?? 0.12, ab = St.ab ?? 0.5, halt = St.halt ?? (s.leben - an - ab);
-        let k = t < an ? 1 - Math.pow(1 - t / an, 3) : t < an + halt ? 1 : 1 - Math.min(1, (t - an - halt) / ab);
+        let k = t < an ? 1 - Math.pow(1 - t / an, 3) : t < an + halt ? 1 : 1 - Math.pow(Math.min(1, (t - an - halt) / ab), 1.6);
         if (t < an * 1.6 && t >= an) k = 1 + 0.06 * Math.sin((t - an) / (an * 0.6) * Math.PI);
         const up = this._u.set(0, 1, 0).applyQuaternion(s.q);
-        p.addScaledVector(up, -(1 - k) * s.g.y * 1.02);
+        p.addScaledVector(up, -(1 - k) * s.g.y * 1.08);
         if (t > an + halt) { const z = s.zitter || 0.03; p.x += zw(-z, z); p.z += zw(-z, z); }
       } else {
         const ab = s.leben - s.sinken;
         if (s.t > ab) p.y -= s.rad * 2.1 * Math.min(1, (s.t - ab) / s.sinken);
       }
-      this._m.compose(p, s.q, s.g);
-      this.mesh.setMatrixAt(i, this._m); this.saatA.setX(i, s.saat); this.leuchtA.setX(i, s.leucht);
-      i++;
+      const N = this.netze[s.form], i = N.i++; this.zahl++;
+      N.A.ort.setXYZW(i, p.x, p.y, p.z, s.saat); N.A.dreh.setXYZW(i, s.q.x, s.q.y, s.q.z, s.q.w); N.A.mass.setXYZW(i, s.g.x, s.g.y, s.g.z, s.leucht);
     }
-    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.saatA.needsUpdate = true; this.leuchtA.needsUpdate = true;
+    for (const N of this.netze) { N.g.instanceCount = N.i; N.mesh.visible = N.i > 0; if (N.i) for (const k in N.A) N.A[k].needsUpdate = true; }
   }
-  leeren() { this.liste = []; this.mesh.count = 0; }
-  vorwaermen() { this.setzen({ p: new T.Vector3(0, -40, 0), leben: 5, halt: true }); this.schritt(0.001); }
+  leeren() { this.liste = []; this.zahl = 0; for (const N of this.netze) { N.g.instanceCount = 0; N.mesh.visible = false; } }
+  vorwaermen() { for (let f = 0; f < this.netze.length; f++) this.setzen({ p: new T.Vector3(0, -40, 0), leben: 0.5, halt: true, form: f }); this.schritt(0.001); }
 }
 
-// ---------- Risse am Boden: Erde reißt sternförmig auf, Spalten dunkel, aufgeworfener Rand heller; mit grube > 0 öffnet sich ein Loch ----------
+// ---------- Risse am Boden: Schollen brechen von der Mitte aus auf und kippen hoch, lockere Erde liegt darüber; mit grube > 0 sackt ein Loch
+// ein, dessen Wände und Sohle man beim Umhergehen sieht (Strahl läuft in die Tiefe). Ein Aufruf für alle Risse des Pools ----------
+const KASTEN = new T.BoxGeometry(2, 2.4, 2);
 export class Risse {
   constructor(szene, n = 10) {
-    this.liste = [];
-    for (let i = 0; i < n; i++) {
-      const U = { deck: uniform(0), saat: uniform(i * 3.7), offen: uniform(0), grube: uniform(0), flaeche: uniform(0.6), fein: uniform(1), atlas: uniform(new T.Vector2(0, 0)) };
-      const RT = rissAtlas();
-      const m = new T.MeshBasicNodeMaterial({ fog: false });
-      m.transparent = true; m.depthWrite = false; m.toneMapped = false;
-      m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
-      m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -3;
-      m.colorNode = Fn(() => {
-        const p = uv().sub(0.5).mul(2), r = length(p), dirv = p.div(max(r, 1e-3));
-        const n1 = texture3D(TEX, vec3(p.mul(0.4).add(U.saat), U.saat.mul(0.13))).r;
-        const n2 = texture3D(TEX, vec3(p.mul(1.4).add(U.saat), 0.31)).b;
-        // Hauptrisse laufen nach außen: Rauschen schnell über den Winkel, langsam über den Radius
-        const rt = texture(RT, uv().mul(0.5).add(U.atlas));
-        const reich = float(1).sub(smoothstep(U.offen.sub(0.12), U.offen, r.add(n1.sub(0.5).mul(0.12))));
-        const spalt = smoothstep(0.25, 0.85, rt.r).mul(reich);
-        // Kante: eine Seite des Spalts fängt Licht (Bruchkante steht leicht hoch), die andere liegt im Schatten
-        const rtv = texture(RT, uv().add(vec2(0.0035, 0.0035)).mul(0.5).add(U.atlas)).r;
-        const kanteHell = clamp(rtv.sub(rt.r).mul(3.0), 0, 1).mul(reich), kanteDunkel = clamp(rt.r.sub(rtv).mul(2.0), 0, 1).mul(reich);
-        const wulst = rt.g.mul(reich).mul(float(1).sub(spalt)).mul(0.3);
-        // aufgewühlte Erde darunter
-        const flaeche = float(1).sub(smoothstep(0.3, 0.98, r.add(n1.sub(0.5).mul(0.5)).add(n2.sub(0.5).mul(0.2)))).mul(U.flaeche).mul(smoothstep(0.0, 0.25, U.offen));
-        const krumen = rt.b.mul(smoothstep(0.0, 0.3, U.offen)).mul(smoothstep(0.98, 0.6, r));
-        // Grube: dunkles Loch mit ausgefranstem Rand, zur Mitte hin tiefer
-        const gr = U.grube.mul(0.92), rg = r.add(n1.sub(0.5).mul(0.22)).add(n2.sub(0.5).mul(0.1));
-        const loch = float(1).sub(smoothstep(gr.sub(0.04), gr.add(0.01), rg)).mul(smoothstep(0.0, 0.05, U.grube));
-        const lochRand = smoothstep(gr.sub(0.02), gr.add(0.06), rg).mul(float(1).sub(smoothstep(gr.add(0.06), gr.add(0.2), rg))).mul(smoothstep(0.0, 0.05, U.grube));
-        const licht = UMGEBUNG.mul(0.75).add(0.3);
-        const erde = mix(ERDE.erde.mul(0.8), ERDE.krume, krumen.mul(0.7)).mul(licht);
-        const tiefe = mix(ERDE.spalt, ERDE.spalt.mul(0.2), smoothstep(gr, 0.0, rg));
-        let farbe = mix(erde, ERDE.krume.mul(licht).mul(1.15), wulst.mul(0.8));
-        farbe = mix(farbe, ERDE.krume.mul(licht).mul(1.3), kanteHell.mul(0.5));
-        farbe = mix(farbe, ERDE.spalt, max(spalt, kanteDunkel.mul(0.6)));
-        farbe = mix(farbe, ERDE.krume.mul(licht), lochRand.mul(0.7));
-        farbe = mix(farbe, tiefe, loch);
-        const a = clamp(max(max(flaeche.mul(0.55).add(krumen.mul(0.55)), max(max(spalt, kanteHell.mul(0.45)), wulst.mul(0.5))), max(loch, lochRand.mul(0.85))), 0, 1).mul(U.deck);
-        return vec4(farbe.mul(a), a);
-      })();
-      const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), m);
-      mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.012; mesh.visible = false; mesh.renderOrder = 3;
-      // nicht nach Sichtfeld aussortieren: das Vorwärmen legt den Riss weit unter die Welt, sonst entsteht sein Shader erst beim ersten
-      // Zauber im Spiel (Hängermessung 17.12.: einzige Pipeline, die nach dem Laden noch gebaut wurde)
-      mesh.frustumCulled = false;
-      szene.add(mesh);
-      this.liste.push({ mesh, U, frei: true, t: 0 });
-    }
+    this.n = n; this.liste = []; this.zahl = 0;
+    const g = new T.InstancedBufferGeometry(); g.index = KASTEN.index; g.setAttribute('position', KASTEN.getAttribute('position'));
+    this.A = {}; for (const k of ['ort', 'dat', 'art']) { this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
+    g.instanceCount = 0;
+    const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.BackSide; m.depthTest = false; m.toneMapped = false;
+    const ort = attribute('ort', 'vec4'), welt = ort.xyz.add(positionLocal.mul(vec3(ort.w, 1, ort.w))), flaeche = varying(welt), o = varying(ort), d = varying(attribute('dat', 'vec4')), k = varying(attribute('art', 'vec4'));
+    m.vertexNode = clip(welt);
+    const { t: AUF } = blatt('aufbruch'), { t: REICH } = blatt('erdreich');
+    m.colorNode = Fn(() => {
+      // o: Mitte, Radius; d: offen, Deckung, Grube (Anteil am Radius), Fläche; k: Kosinus, Sinus, Bild (x, y im Atlas)
+      const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(o.xyz).toVar(), r = length(lp.xz).div(o.w).toVar();
+      const lage = smoothstep(0.58, 0.78, szeneNormale(wp).y).mul(float(1).sub(smoothstep(0.22, 0.6, abs(lp.y).sub(o.w.mul(0.06)))));
+      const q = lp.xz.div(o.w), p = vec2(q.x.mul(k.x).sub(q.y.mul(k.y)), q.x.mul(k.y).add(q.y.mul(k.x)));
+      const t = texture(AUF, clamp(p.mul(0.25).add(0.25), 0.004, 0.496).add(k.zw)).toVar(), e = texture(REICH, wp.xz.mul(0.62)).toVar();
+      const reich = float(1).sub(smoothstep(d.x.mul(1.12).sub(0.14), d.x.mul(1.12), r.add(t.w.sub(0.5).mul(0.1)))).toVar();
+      // Spalt wird breiter, je weiter der Boden offen ist
+      const schwelle = mix(float(0.98), float(0.34), d.x), spalt = smoothstep(schwelle, schwelle.add(0.22), t.z.add(e.z.sub(0.5).mul(0.12))).mul(reich);
+      const locker = smoothstep(0.34, 0.62, t.w.mul(d.w.mul(0.45).add(0.62)).add(e.w.sub(0.5).mul(0.5))).mul(reich).mul(clamp(d.w.mul(1.3), 0, 1));
+      // Neigung der Schollen zurückgedreht in die Welt, dazu die Krumen
+      const s0 = schraeg(t).mul(reich), s = vec2(s0.x.mul(k.x).add(s0.y.mul(k.y)), s0.y.mul(k.x).sub(s0.x.mul(k.y))), n = normalize(vec3(s.x.mul(1.5).add(e.x.sub(0.5).mul(1.5)), 0.85, s.y.mul(1.5).add(float(0.5).sub(e.y).mul(1.5))));
+      const li = clamp(dot(n, ERDE.lichtDir), 0, 1), kipp = clamp(length(s).mul(1.4), 0, 1);
+      const hell = li.mul(1.05).add(0.12).mul(LICHT);
+      const boden = mix(ERDE.erde, ERDE.krume, smoothstep(0.2, 0.85, e.z.add(li.mul(0.25)))).mul(1.15).mul(hell).toVar();
+      const a = max(locker.mul(0.9), kipp.mul(0.75).mul(reich)).toVar(), farbe = boden.toVar();
+      farbe.assign(mix(farbe, ERDE.spalt.mul(LICHT), spalt)); a.assign(max(a, spalt.mul(0.97)));
+      // Grube: vom Boden aus dem Blick folgen, bis er auf Wand oder Sohle trifft
+      If(d.z.greaterThan(0.02).and(r.lessThan(d.z.mul(1.25))), () => {
+        const g = d.z.mul(o.w), v = normalize(wp.sub(cameraPosition)), T0 = g.mul(1.15), stufe = v.div(max(v.y.negate(), 0.12)).mul(T0.div(14)), x = lp.toVar(), ein = float(0).toVar(), tiefe = float(0).toVar(), rn = float(0).toVar();
+        const rau = y => texture(REICH, y.mul(0.11).add(k.zw)).level(2).w.sub(0.5).mul(1.1);
+        const rand0 = r.div(d.z).add(rau(wp.xz)).toVar();
+        Loop({ start: int(0), end: int(14), type: 'int', condition: '<' }, () => {
+          rn.assign(length(x.xz).div(g).add(rau(x.xz.add(o.xz)))); const grund = T0.mul(smoothstep(1.0, 0.72, rn)).negate();
+          ein.assign(select(x.y.sub(lp.y).greaterThan(grund), float(1), float(0)));
+          If(ein.greaterThan(0.5), () => { x.addAssign(stufe); });
+        });
+        tiefe.assign(clamp(lp.y.sub(x.y).div(T0), 0, 1));
+        const wand = smoothstep(0.72, 0.86, rn), we = texture(REICH, mix(x.xz, vec2(x.x.add(x.z), x.y.mul(1.4)), wand).mul(0.8)), innen = normalize(vec3(x.x.negate(), 0.001, x.z.negate()));
+        const nw = normalize(mix(vec3(0, 1, 0), innen.add(vec3(0, 0.3, 0)), wand).add(vec3(we.x.sub(0.5), 0, we.y.sub(0.5)).mul(1.4))), lw = clamp(dot(nw, ERDE.lichtDir), 0, 1).mul(0.95).add(0.1);
+        const loch = float(1).sub(smoothstep(0.98, 1.02, rand0)).mul(smoothstep(0.02, 0.08, d.z));
+        const lf = mix(ERDE.erde, ERDE.krume, we.z).mul(lw).mul(LICHT).mul(pow(float(1).sub(tiefe), 1.6).mul(0.95).add(0.05));
+        farbe.assign(mix(farbe, lf, loch)); a.assign(max(a, loch));
+      });
+      const da = clamp(a, 0, 1).mul(d.y).mul(lage).mul(float(1).sub(smoothstep(0.94, 1, r)));
+      return vec4(farbe.mul(da), da);
+    })();
+    this.mesh = new T.Mesh(g, m); this.mesh.visible = false; this.mesh.renderOrder = 1.8;
+    // nicht nach Sichtfeld aussortieren: das Vorwärmen legt den Riss weit unter die Welt, sonst entsteht sein Shader erst beim ersten Zauber
+    this.mesh.frustumCulled = false; szene.add(this.mesh);
   }
   // o: p, radius, dauer, auf (s bis ganz offen), grube (0..1, Anteil des Radius), grubeAuf, grubeZu (Zeitpunkt, ab dem sie sich schließt), flaeche, drehung
   setzen(o) {
-    const f = this.liste.find(x => x.frei) || this.liste.reduce((a, b) => (a.t > b.t ? a : b));
-    f.frei = false; f.t = 0; f.o = { radius: 2, dauer: 8, auf: 0.18, grube: 0, grubeAuf: 0.25, grubeZu: 99, flaeche: 0.6, fein: 1, ...o };
-    f.mesh.position.set(o.p.x, o.p.y + 0.012 + this.liste.indexOf(f) * 0.0007, o.p.z); f.mesh.rotation.z = o.drehung ?? zuf() * 6.28; f.mesh.scale.set(f.o.radius, f.o.radius, 1);
-    f.U.saat.value = zuf() * 9; f.U.atlas.value.set(zuf() < 0.5 ? 0 : 0.5, zuf() < 0.5 ? 0 : 0.5); f.U.flaeche.value = f.o.flaeche; f.U.fein.value = f.o.fein; f.mesh.visible = true;
-    return f;
+    if (this.liste.length >= this.n) this.liste.splice(this.liste.reduce((b, f, i, L) => (f.t / f.dauer > L[b].t / L[b].dauer ? i : b), 0), 1);
+    const w = o.drehung ?? zuf() * 6.28;
+    const f = { t: 0, radius: 2, dauer: 8, auf: 0.18, grube: 0, grubeAuf: 0.25, grubeZu: 99, flaeche: 0.6, ...o, p: o.p.clone(), c: Math.cos(w), s: Math.sin(w), u: zuf() < 0.5 ? 0 : 0.5, v: zuf() < 0.5 ? 0 : 0.5 };
+    this.liste.push(f); return f;
   }
   schritt(dt) {
+    if (!this.liste.length && !this.zahl) return;
+    const A = this.A; let i = 0;
     for (const f of this.liste) {
-      if (f.frei) continue;
-      f.t += dt; const o = f.o;
-      f.U.offen.value = 1 - Math.pow(1 - Math.min(1, f.t / o.auf), 2.5);
-      f.U.deck.value = Math.min(1, f.t / 0.03) * (1 - Math.max(0, Math.min(1, (f.t - o.dauer * 0.75) / (o.dauer * 0.25))));
-      const g = o.grube * Math.min(1, f.t / o.grubeAuf) * (1 - Math.max(0, Math.min(1, (f.t - o.grubeZu) / 0.35)));
-      f.U.grube.value = g;
-      if (f.t > o.dauer) { f.frei = true; f.mesh.visible = false; }
+      f.t += dt; const auf = 1 - Math.pow(1 - Math.min(1, f.t / f.auf), 2.5);
+      const deck = Math.min(1, f.t / 0.03) * (1 - Math.max(0, Math.min(1, (f.t - f.dauer * 0.72) / (f.dauer * 0.28))));
+      const gr = f.grube * Math.min(1, f.t / f.grubeAuf) * (1 - Math.max(0, Math.min(1, (f.t - f.grubeZu) / 0.35)));
+      A.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.radius); A.dat.setXYZW(i, auf, deck, gr, f.flaeche); A.art.setXYZW(i++, f.c, f.s, f.u, f.v);
     }
+    this.liste = this.liste.filter(f => f.t <= f.dauer); this.zahl = i;
+    this.mesh.geometry.instanceCount = i; this.mesh.visible = i > 0; for (const k in A) A[k].needsUpdate = true;
   }
-  leeren() { for (const f of this.liste) { f.frei = true; f.mesh.visible = false; } }
+  leeren() { this.liste = []; this.zahl = 0; this.mesh.geometry.instanceCount = 0; this.mesh.visible = false; }
+}
+
+// ---------- Erdstoß: Dreck und Klumpen fliegen hoch, Staub quillt nach (Bildfolge dreck.py). Steht mit dem Fuß bei p, wirft entlang achse ----------
+export class Erdstoss {
+  constructor(szene, n = 40) {
+    this.n = n; this.liste = []; this.zahl = 0; const E = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry();
+    g.index = E.index; g.setAttribute('position', E.getAttribute('position')); g.setAttribute('uv', E.getAttribute('uv'));
+    this.A = {}; for (const k of ['ort', 'dat', 'achse']) { this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
+    g.instanceCount = 0;
+    const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide; m.toneMapped = false;
+    const ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), achse = attribute('achse', 'vec4'), d = varying(dat), x = varying(achse);
+    // d: Deckung, Fortschritt 0..1, Breite/Höhe (Vorzeichen spiegelt), Variante; achse.w: Anteil Staub
+    const p = positionLocal.xy, hoch = normalize(achse.xyz.add(kameraHoch().mul(0.3))), welt = tafel(ort.xyz, hoch, vec2(p.x, p.y.add(0.47)), vec2(ort.w.mul(abs(dat.z)), ort.w), float(0.12)), vw = varying(welt);
+    m.vertexNode = clip(welt);
+    m.colorNode = Fn(() => {
+      const f = vec2(select(d.z.lessThan(0), float(1).sub(uv().x), uv().x), uv().y);
+      const b = bildFolge('erdstoss', f, d.y.mul(31), { ab: d.w.mul(32), n: 32 }), zu = length(vw.sub(cameraPosition)), nah = smoothstep(0.5, 1.8, zu);
+      const frei = float(1).sub(clamp(x.y.mul(1.5), 0, 1)), weich = mix(float(1), smoothstep(0, 0.35, szeneTiefe().sub(positionView.z.negate()).add(0.2)), frei);
+      const deck = max(b.x, 1e-3), dreck = clamp(b.y.div(deck), 0, 1), licht = b.z.div(deck), staub = float(1).sub(dreck);
+      const da = b.x.mul(mix(float(1), x.w, staub)).mul(d.x).mul(nah).mul(weich);
+      const c = mix(vec3(ERDE.staub), mix(ERDE.erde, ERDE.krume, 0.72).mul(1.9), dreck).mul(licht.mul(1.15).add(0.06)).add(ERDE.krume.mul(b.w).mul(0.9));
+      return vec4(c.mul(LICHT), 1).mul(da);
+    })();
+    this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 23; szene.add(this.mesh);
+  }
+  // o: p, groesse (Höhe m), breit, dauer, deck, staub 0..1, achse (Richtung), warte, held
+  setzen(o) {
+    if (this.liste.length >= this.n) this.liste.shift();
+    this.liste.push({ t: -(o.warte ?? 0), p: o.p.clone(), a: o.achse ?? new T.Vector3(0, 1, 0), g: o.groesse ?? 1.6, b: (o.breit ?? 1) * (zuf() < 0.5 ? -1 : 1), dauer: o.dauer ?? 0.9, deck: o.deck ?? 1, staub: o.staub ?? 0.8, held: !!o.held, f: zuf() < 0.5 ? 0 : 1 });
+  }
+  schritt(welt, held) {
+    if (!this.liste.length && !this.zahl) return;
+    let i = 0; const A = this.A;
+    for (const s of this.liste) {
+      s.t += s.held ? held : welt; if (s.t < 0) continue;
+      const u = Math.min(1, s.t / s.dauer);
+      A.ort.setXYZW(i, s.p.x, s.p.y, s.p.z, s.g * (0.92 + 0.14 * u)); A.dat.setXYZW(i, s.deck * (1 - Math.max(0, (u - 0.72) / 0.28)), Math.pow(u, 0.85), s.b, s.f); A.achse.setXYZW(i++, s.a.x, s.a.y, s.a.z, s.staub);
+    }
+    this.liste = this.liste.filter(s => s.t < s.dauer); this.zahl = i;
+    this.mesh.geometry.instanceCount = i; this.mesh.visible = i > 0; for (const k in A) A[k].needsUpdate = true;
+  }
+  leeren() { this.liste = []; this.zahl = 0; this.mesh.geometry.instanceCount = 0; this.mesh.visible = false; }
 }

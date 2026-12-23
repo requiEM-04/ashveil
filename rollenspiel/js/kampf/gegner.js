@@ -38,6 +38,7 @@ import { Verkohlen } from './verkohlen.js?v=n0.118';
 import { Held } from '../held.js?v=n0.118';
 import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.118';
 import { setzStil, schalt } from './anzeige.js?v=n0.118';
+import { feuerKoerper } from './feuer.js?v=n0.118';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
 import { SCHATTEN_EBENE } from '../grafik.js?v=n0.118';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
@@ -119,17 +120,6 @@ const WEICHEN_PAUSE = 3.2;     // s bis ein Gegner wieder zurücktreten kann
 const NAH_WEICH = 1.8, NAH_KRAFT = 2.2;   // ab hier schieben sich Gegner sanft auseinander (m, m/s je m)
 // Zustände des Magiers (wirken: Bannkreis oder Stoß, rufen: Leiber wecken)
 const MAGIER = new Set(['jagen', 'wirken', 'rufen', 'erholen']);
-// Schild des Magiers: karmesinrote Hülle, am Rand dichter (Fresnel), leuchtet bei Treffern auf
-function schildMaterial() {
-  const { uniform, normalView, positionViewDirection, dot, abs, float } = T.TSL;
-  const u = { staerke: uniform(0.6), farbe: uniform(new T.Color('#c0202c')) };
-  const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
-  const rand = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(2.2);
-  m.colorNode = u.farbe;
-  m.opacityNode = rand.mul(u.staerke).add(u.staerke.mul(0.05));
-  m.u = u;
-  return m;
-}
 // Umriss im Dunkeln: Rückseiten-Hülle in der Kantenfarbe des Elements, unbeleuchtet und ohne Nebel. Die Hülle wird mit der
 // Entfernung dicker (im Bild etwa gleich breit). Stärke kommt von außen (Nacht und Dämmerung), am Tag aus.
 const UMRISS_BREITE = 0.0026;    // Weltmaß je Meter Abstand zur Kamera
@@ -833,15 +823,13 @@ export class Gegner {
         g.auf = true; g.held.halte(null); g.t = Math.max(0.5, (g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 }) || 2) - 0.25);
         if (g.platz?.wasser) {   // bricht aus dem Kolk: Gischt und Wellenring auf der Wasserfläche
           const ob = V(g.p.x - Math.sin(g.blick) * 0.9, g.p.y + 0.9, g.p.z - Math.cos(g.blick) * 0.9);
-          this.effekte.splitter(ob, { n: 18, farbe: '#8fa3a0', tempo: 3.2, richtung: V(0, 1, 0), dauer: 0.9, groesse: 0.06 });
-          this.effekte.rauch(ob, { n: 6, farbe: '#9aa9a6', groesse: 0.8, dauer: 1.1, tempo: 1.2 });
-          this.effekte.ring(ob.clone().setY(g.p.y + 0.85), '#5f7473', 2.2, 0.8);
+          this.effekte.splitter(ob, { n: 46, farbe: '#8fa3a0', tempo: 3.2, richtung: V(0, 1, 0), dauer: 0.8, groesse: 0.07, stoff: 'wasser' });
+          this.effekte.rauch(ob, { n: 9, farbe: '#9aa9a6', groesse: 0.8, dauer: 1.1, tempo: 1.4 });
           toene.spiele('wusch', { p: ob, tief: 1, pegel: 0.6 });
         } else if (g.platz?.grab) {   // bricht aus dem Grab: Erdbrocken und Staub
           const ob = V(g.p.x - Math.sin(g.blick) * 0.9, g.p.y + 0.15, g.p.z - Math.cos(g.blick) * 0.9);
           this.effekte.splitter(ob, { n: 16, farbe: '#3a2e24', tempo: 2.6, richtung: V(0, 1, 0), dauer: 0.8, groesse: 0.07 });
           this.effekte.rauch(ob, { n: 6, farbe: '#2f2924', groesse: 0.9, dauer: 1.3, tempo: 0.9 });
-          this.effekte.ring(ob.clone().setY(g.p.y + 0.04), '#3a2c22', 1.6, 0.6);
           toene.spiele('wusch', { p: ob, tief: 1, pegel: 0.45 });
         }
       }
@@ -853,8 +841,9 @@ export class Gegner {
       if (dt > 0 && g.zuck <= 0) {
         g.zuck = 0.06 + Math.random() * 0.09;
         if (Math.random() < 0.5) g.held.spiele('Treffer_Leicht', { von: Math.random() * 0.06, voll: true, ein: 0.02, aus: 0.15, tempo: 1.7 });
+        this.effekte.funken(V(g.rumpf.x + (Math.random() - 0.5) * 0.5, g.p.y + 0.4 + Math.random() * 1.2, g.rumpf.z + (Math.random() - 0.5) * 0.5), AKTIV.E.kante, 2, 1.4, 0.35);
       }
-      g.leuchten = Math.max(g.leuchten, 0.5 + 0.2 * Math.sin(this.phaseT * 40));
+      g.leuchten = Math.max(g.leuchten, 0.24);   // schwaches Glimmen ohne Flackern (vorher eine flache, blinkende Farbfläche)
       if (g.betaeubt <= 0) { g.betaeubt = 0; g.zustand = 'jagen'; }
     } else if (g.zustand === 'weichen') {
       // Zurücktreten vor dem Hieb des Helden (weichenPruefen): schräg nach hinten, Blick bleibt beim Helden
@@ -1061,18 +1050,16 @@ export class Gegner {
     const abLinie = brust.distanceTo(m.clone().addScaledVector(r, t));
     const trifft = abLinie < F.treffer && brust.distanceTo(m) <= frei + 0.8;
     const end = trifft ? m.clone().addScaledVector(r, t) : m.clone().addScaledVector(r, frei);
-    this.effekte.blitz(m.clone().addScaledVector(r, 0.12), '#ffd08a', 0.9, 0.08);
-    this.effekte.blitz(m.clone().addScaledVector(r, 0.35), '#ff9a4a', 0.6, 0.06);
-    this.effekte.funken(m, '#ffc06a', 6, 6, 0.25);
-    this.effekte.rauch(m.clone().addScaledVector(r, 0.3), { n: 7, farbe: '#b3ada3', groesse: 0.45, dauer: 1.8, richtung: r, tempo: 0.8 });
-    this.effekte.strahl(m.clone().addScaledVector(r, 0.4), end, '#ffe2b0', 0.035, 0.07, false);
+    this.effekte.muendung(m, r, 0.85);
+    this.effekte.leuchtspur(m.clone().addScaledVector(r, 0.4), end);
     this.beiTon?.(g, 'schuss_pistole');
     if (!toene.spiele('schuss_pistole', { p: m })) klang.daneben();
     if (trifft) {
       this.beiTreffer?.({ schaden: Math.round(g.w.schaden * (0.9 + Math.random() * 0.2) * (1 - (g.schwaechung || 0))), richtung: r.clone().setY(0).normalize(),
         wucht: g.w.wucht, schwer: false, von: g, ziel: g.zielId ?? null });
     } else if (frei < l + 6 - 0.01) {
-      this.effekte.funken(end, '#d8c8a8', 8, 3, 0.35);
+      this.effekte.funken(end, '#ffc890', 6, 3, 0.3);
+      this.effekte.splitter(end, { n: 5, tempo: 2.4, richtung: r.clone().negate(), groesse: 0.03 });
       this.effekte.rauch(end, { n: 4, farbe: '#b8b2a6', groesse: 0.35, dauer: 0.9 });
     }
   }
@@ -1147,8 +1134,8 @@ export class Gegner {
   stossWirken(g) {
     const S = g.w.magier.stoss;
     this.effekte.ring(g.p.clone().setY(g.p.y + 0.05), '#b01e2a', S.weite, 0.5);
-    this.effekte.ring(g.p.clone().setY(g.p.y + 0.95), '#ff6a4a', S.weite * 0.8, 0.35);
-    this.effekte.rauch(g.rumpf.clone(), { n: 6, farbe: '#3a0f12', groesse: 0.9, dauer: 0.9, tempo: 2.2 });
+    this.effekte.rauch(g.p.clone().setY(g.p.y + 0.35), { n: 14, farbe: '#3a0f12', groesse: 0.9, dauer: 0.9, tempo: 3.6 });
+    this.effekte.funken(g.p.clone().setY(g.p.y + 0.3), '#ff6a4a', 22, 6, 0.4);
     this.beiTon?.(g, 'erdstoss'); toene.spiele('erdstoss', { p: g.p, pegel: 0.8 });
     for (const h of this._helden || []) {
       if (h.tot) continue;
@@ -1199,7 +1186,8 @@ export class Gegner {
     if (g.schild > 0) return { xp: 0 };
     // Schild bricht: Splitter, Ring, er steht betäubt (taumel s), nach wieder s baut er ihn neu auf
     g.schild = 0; g.schildT = S.wieder;
-    this.effekte.splitter(g.rumpf.clone(), { n: 22, farbe: '#c0202c', tempo: 4.5, dauer: 0.9, groesse: 0.08 });
+    this.effekte.splitter(g.rumpf.clone(), { n: 34, farbe: '#ff3a2c', tempo: 4.5, dauer: 0.9, groesse: 0.06, stoff: 'glut' });
+    this.effekte.rauch(g.rumpf.clone(), { n: 7, farbe: '#3a0f12', groesse: 0.9, dauer: 1.1, tempo: 1.6 });
     this.effekte.ring(g.p.clone().setY(g.p.y + 0.06), '#b01e2a', 2.6, 0.6);
     this.effekte.blitz(g.rumpf.clone(), '#ff5a5a', 2.2, 0.2);
     this.beiTon?.(g, 'block'); toene.spiele('block', { p: g.p, pegel: 1 });
@@ -1221,11 +1209,7 @@ export class Gegner {
       if (!b || (b.t += dt) < b.dauer) continue;
       g.bann = null;
       const B = M.bann, p = b.p;
-      this.effekte.ring(p.clone().setY(p.y + 0.05), '#ff3b2f', B.radius + 0.5, 0.45);
-      this.effekte.blitz(p.clone().setY(p.y + 0.7), '#ff4a3a', 2.6, 0.25);
-      this.effekte.funken(p.clone().setY(p.y + 0.3), '#ff6a4a', 18, 5, 0.6);
-      this.effekte.splitter(p.clone().setY(p.y + 0.1), { n: 14, farbe: '#3a2e24', tempo: 3.2, richtung: V(0, 1, 0), dauer: 0.8, groesse: 0.07 });
-      this.effekte.rauch(p.clone().setY(p.y + 0.5), { n: 7, farbe: '#3a0f12', groesse: 1.1, dauer: 1.2, tempo: 1.4 });
+      this.effekte.feuer(p.clone().setY(p.y + 0.3), B.radius * 0.6, { stoff: 'zirkel', welle: B.radius + 0.5 });
       this.beiTon?.(g, 'blut_explosion'); toene.spiele('blut_explosion', { p, pegel: 0.9 });
       for (const h of H) {
         if (h.tot) continue;
@@ -1251,42 +1235,28 @@ export class Gegner {
         } else if (g.bann) g.bann.t += dt;
       }
       g.schildAnteil = g.schild > 0 ? g.schild / M.schild.leben : 0;
-      // Bannkreis: Rand und Fläche, die von innen zuwächst; kurz vor dem Aufbrechen pulsiert er
-      if (!g.bannM) {
-        const mat = (o) => new T.MeshBasicMaterial({ color: '#c0202c', transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
-        g.bannM = new T.Group();
-        const rand = new T.Mesh(new T.RingGeometry(M.bann.radius - 0.09, M.bann.radius, 64), mat(0.9));
-        const fl = new T.Mesh(new T.CircleGeometry(1, 48), mat(0.22));
-        const innen = new T.Mesh(new T.RingGeometry(M.bann.radius * 0.55, M.bann.radius * 0.58, 48), mat(0.5));
-        for (const o of [rand, fl, innen]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; g.bannM.add(o); }
-        g.bannM.userData = { rand, fl, innen };
-        g.bannM.visible = false; this.szene.add(g.bannM);
-      }
-      const b = g.aktiv ? g.bann : null;
-      g.bannM.visible = !!b;
-      if (b) {
-        const u = Math.min(1, b.t / b.dauer), { rand, fl, innen } = g.bannM.userData;
-        g.bannM.position.set(b.p.x, b.p.y + 0.07, b.p.z);
-        fl.scale.setScalar(Math.max(0.05, u * M.bann.radius));
-        const puls = u > 0.7 ? 0.5 + 0.5 * Math.sin(b.t * 38) : 1;
-        rand.material.opacity = (0.55 + 0.4 * u) * puls; fl.material.opacity = 0.12 + 0.2 * u; innen.material.opacity = 0.35 * (1 - u);
-        innen.rotation.z = b.t * 1.6;
-      }
-      // Schild: Hülle um den Magier, solange er hält; Treffer lassen sie aufleuchten
+      // Bannkreis: das Zeichen des Zirkels brennt sich in den Boden (zeichen.js), nach dem Aufbrechen glimmt es kurz nach
+      const b = g.aktiv ? g.bann : null, z = g.bannZ ??= this.effekte.zeichen?.neu({ art: 'bann', farbe: '#c0202c', r: M.bann.radius });
+      if (z && b) { if (!z.an) z.dreh = Math.random() * 6.28; z.an = true; z.kraft = 1; z.p.copy(b.p); z.u = Math.min(1, b.t / b.dauer); } else if (z?.an && (z.kraft -= dt * 1.8) <= 0) z.an = false;
+      // Schild: ein Mantel aus schwarzem Feuer, der in einem Zeichen unter ihm brennt. Je weniger er hält, desto niedriger brennt er;
+      // Treffer lassen ihn auflodern, neu aufgebaut wächst er aus dem Boden
       if (!g.schildM) {
-        g.schildM = new T.Mesh(new T.SphereGeometry(1, 28, 18), schildMaterial());
-        g.schildM.scale.set(0.78, 1.12, 0.78); g.schildM.renderOrder = 3; g.schildM.visible = false;
-        this.szene.add(g.schildM);
+        g.schildM = feuerKoerper('ring', { palette: 'zirkel', radius: 0.6, hoehe: 1.5, breite: 0.3, tempo: 1.15, rauchFarbe: '#120b0d', renderOrder: 3 });
+        g.schildM.gruppe.visible = false; this.szene.add(g.schildM.gruppe);
+        g.schildZ = this.effekte.zeichen?.neu({ art: 'bann', farbe: '#c0202c', r: 1.25, u: 0.5 });
       }
-      const an = g.aktiv && !g.tot && g.schild > 0 && g.held.huelle.visible;
-      g.schildM.visible = an;
-      if (an) {
-        g.schildBlitz = Math.max(0, (g.schildBlitz || 0) - dt * 3);
-        const k = g.w.groesse;
-        g.schildM.position.set(g.held.huelle.position.x, g.held.huelle.position.y + 1.0 * k, g.held.huelle.position.z);
-        g.schildM.scale.set(0.8 * k, 1.12 * k, 0.8 * k);
-        g.schildM.material.u.staerke.value = (0.35 + 0.25 * g.schildAnteil) * (1 + 0.08 * Math.sin(this.phaseT * 3.1)) + g.schildBlitz * 0.9;
+      const an = g.aktiv && !g.tot && g.schild > 0 && g.held.huelle.visible, S = g.schildM, U = S.U;
+      const steht = g.schildSteht = klemm((g.schildSteht || 0) + (an ? dt * 1.8 : -dt * 5), 0, 1), k = g.w.groesse, hp = g.held.huelle.position;
+      S.gruppe.visible = steht > 0;
+      g.schildBlitz = Math.max(0, (g.schildBlitz || 0) - dt * 3);
+      if (steht > 0) {
+        if (an) g.schildH = (g.schildH ?? 1) + (g.schildAnteil - (g.schildH ?? 1)) * Math.min(1, dt * 6);
+        const auf = steht * steht * (3 - 2 * steht), hoch = (0.42 + 0.62 * g.schildH + 0.6 * g.schildBlitz) * k * auf;
+        S.gruppe.position.set(hp.x, hp.y - 0.02, hp.z); S.form({ radius: (0.58 + 0.06 * g.schildBlitz) * k, hoehe: Math.max(0.05, hoch) });
+        U.zeit.value += dt; U.deck.value = auf; U.kraft.value = 0.55 + 0.7 * g.schildBlitz;
       }
+      const sz = g.schildZ;
+      if (sz) { sz.an = steht > 0; sz.p.copy(hp); sz.kraft = steht * (0.5 + 0.8 * g.schildBlitz); }
     }
   }
 

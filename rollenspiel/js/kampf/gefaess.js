@@ -165,21 +165,8 @@ export class Gefaess {
 
   // ---------- Warnzeichen: Kreis (Stoß), Bahn (Peitsche), Ring (Bodenschlag) ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, fog: false });
-    const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; o.visible = false; this.A.szene.add(o); return o; };
-    const kreis = () => {
-      const g = new T.Group();
-      const rand = new T.Mesh(new T.RingGeometry(0.955, 1, 64), mat('#ff3a2a', 0.9)), fl = new T.Mesh(new T.CircleGeometry(1, 48), mat('#ff3a2a', 0.2));
-      for (const o of [rand, fl]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; }
-      g.add(rand, fl); g.visible = false; this.A.szene.add(g); return g;
-    };
-    const bg = new T.PlaneGeometry(1, 1); bg.translate(0, 0.5, 0);
-    this.warn = {
-      kreis: kreis(),
-      bahn: flach(new T.Mesh(bg, mat('#ff3a2a', 0.22))),
-      ring: flach(new T.Mesh(new T.RingGeometry(0.93, 1, 96), mat('#ff4a2a', 0.85))),
-      ringIn: flach(new T.Mesh(new T.RingGeometry(0.75, 0.93, 96), mat('#a0141c', 0.4))),
-    };
+    const Z = this.A.fx.zeichen;
+    this.warn = { kreis: Z.neu({ art: 'warn', farbe: '#d2222a' }), bahn: Z.neu({ art: 'bahn', farbe: '#d2222a', breite: GW.peitsche.breite * 2 }), ring: Z.neu({ art: 'welle', farbe: '#e8361f' }) };
   }
 
   // ---------- Zurücksetzen (Beginn, alle Helden gefallen, Tests) ----------
@@ -373,10 +360,7 @@ export class Gefaess {
     const A = this.A, fx = A.fx;
     if (a.art === 'stoss') {
       const o = a.o, p = o.clone().setY(o.y + 0.4);
-      fx.blitz?.(p.clone(), '#ff6a3a', 3.2, 0.25);
-      fx.funken?.(p.clone(), '#ff5a2a', 26, 7, 0.7);
-      fx.ring?.(o.clone(), '#c41e2a', GW.stoss.r, 0.35);
-      fx.rauch?.(p.clone(), { n: 8, farbe: '#2a1416', groesse: 1.3, dauer: 1.4, tempo: 2.2 });
+      fx.feuer?.(p.clone(), 1.3, { stoff: 'zirkel', welle: GW.stoss.r });
       fx.wucht?.({ wackeln: 7 });
       toene.spiele('feuerball_einschlag', { p, pegel: 1.1, tief: 4 }); toene.spiele('erdstoss', { p, pegel: 0.7, tief: 6, nach: 0.04 });
       for (const h of lebend) {
@@ -384,15 +368,7 @@ export class Gefaess {
         if (d.length() < GW.stoss.r + 0.3 && h.fuss.y - o.y < 1.8 && h.fuss.y - o.y > -1) A.treffen(h, GW.stoss.schaden, V(h.fuss.x - this.p.x, 0, h.fuss.z - this.p.z + 0.01), GW.stoss.wucht);
       }
     } else if (a.art === 'peitsche') {
-      const von = this.stabGlut ? this.stabGlut.getWorldPosition(V()) : this.p.clone().setY(this.p.y + 2);
-      const ende = this.p.clone().addScaledVector(a.r, a.l); ende.y = this.boden(ende.x, ende.z) + 0.15;
-      fx.strahl?.(von, ende.clone(), '#ff3a20', 0.32, 0.4, true);
-      for (let k = 1; k <= 5; k++) {
-        const q = this.p.clone().addScaledVector(a.r, a.l * k / 5); q.y = this.boden(q.x, q.z) + 0.2;
-        fx.funken?.(q, '#ff5a2a', 8, 4, 0.5);
-        if (k % 2) fx.rauch?.(q.clone(), { n: 2, farbe: '#2a1416', groesse: 0.8, dauer: 1.0, tempo: 1.2 });
-      }
-      fx.blitz?.(ende, '#ff4a2a', 2.2, 0.2);
+      fx.feuerspur?.(this.p.clone().addScaledVector(a.r, 0.8), this.p.clone().addScaledVector(a.r, a.l), {});
       toene.spiele('feuer_strahl', { p: this.p, pegel: 1.0, tief: 3 });
       for (const h of lebend) {
         const d = V(h.fuss.x - this.p.x, 0, h.fuss.z - this.p.z), entlang = d.dot(a.r), quer = d.x * a.r.z - d.z * a.r.x;
@@ -404,9 +380,8 @@ export class Gefaess {
       toene.spiele('blut_ring', { p, pegel: 0.6, tief: 3 });
     } else if (a.art === 'schlag') {
       const o = a.o;
-      fx.blitz?.(o.clone().setY(o.y + 0.3), '#ff5a2a', 4, 0.3);
-      fx.ring?.(o.clone(), '#ff4a2a', 4, 0.5);
-      fx.rauch?.(o.clone().setY(o.y + 0.3), { n: 12, farbe: '#3b2a26', groesse: 1.6, dauer: 1.8, tempo: 2.6 });
+      fx.feuer?.(o.clone().setY(o.y + 0.3), 1.9, { stoff: 'zirkel', welle: 0 });
+      fx.rauch?.(o.clone().setY(o.y + 0.3), { n: 12, farbe: '#3b2a26', groesse: 1.6, dauer: 1.8, tempo: 3.2 });
       fx.splitter?.(o.clone().setY(o.y + 0.2), { n: 20, farbe: '#6b5f52', tempo: 5, dauer: 1, groesse: 0.1 });
       fx.wucht?.({ wackeln: 12 });
       toene.spiele('hammer_boden', { p: o, pegel: 1.3, tief: 5 }); toene.spiele('erdstoss', { p: o, pegel: 1.2, tief: 8, nach: 0.05 });
@@ -572,8 +547,8 @@ export class Gefaess {
     for (const o of F.teile) o.visible = false;
     if (F.punkt) F.punkt.visible = false;
     const fx = this.A.fx;
-    fx.splitter?.(p.clone(), { n: 14, farbe: '#d9c9c0', tempo: 3, dauer: 0.6, groesse: 0.04 });
-    fx.funken?.(p.clone(), '#ff1e1e', 16, 4, 0.6);
+    fx.splitter?.(p.clone(), { n: 22, farbe: '#9c8f88', tempo: 3, dauer: 0.7, groesse: 0.035, stoff: 'wasser' });
+    fx.splitter?.(p.clone(), { n: 30, farbe: '#ff2a1e', tempo: 3.4, dauer: 0.7, groesse: 0.05, stoff: 'glut' });
     fx.blitz?.(p.clone(), '#ff2020', 1.6, 0.2);
     toene.spiele('blut_einschlag', { p, pegel: 1.0, tief: 2 });
     if (this.gast) return;
@@ -666,39 +641,16 @@ export class Gefaess {
   zeichnen(dt) {
     const Z = this.zustand, t = this.zt, w = this.warn, a = this.ang;
     const puls = 0.75 + 0.25 * Math.sin(this.uhr * 3.4), aus = this.tot ? Math.max(0, 1 - (this.todT || 0) / 2.5) : 1;
-    // Stoß: Kreis am Aufschlagort wächst bis zum Kontakt
-    w.kreis.visible = Z === 'stoss' && !!a?.o && t < a.kontakt + 0.1;
-    if (w.kreis.visible) {
-      const u = klemm(t / a.kontakt, 0, 1);
-      w.kreis.position.set(a.o.x, a.o.y + 0.07, a.o.z);
-      w.kreis.scale.setScalar(GW.stoss.r);
-      w.kreis.children[1].scale.setScalar(Math.max(0.05, u));
-      w.kreis.children[0].material.opacity = u > 0.75 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.85;
-    }
-    // Bodenschlag: Kreis um ihn beim Ausholen, dann der laufende Ring
-    if (Z === 'schlag' && a && !a.los) {
-      const u = klemm(t / a.kontakt, 0, 1);
-      w.kreis.visible = true;
-      w.kreis.position.set(this.p.x, this.p.y + 0.07, this.p.z);
-      w.kreis.scale.setScalar(GW.schlag.warnR);
-      w.kreis.children[1].scale.setScalar(Math.max(0.05, u));
-      w.kreis.children[0].material.opacity = u > 0.75 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.85;
-    }
+    // Stoß: Kreis am Aufschlagort; Bodenschlag: Kreis um ihn beim Ausholen, dann der laufende Ring
+    const stoss = Z === 'stoss' && !!a?.o && t < a.kontakt + 0.1, schlag = Z === 'schlag' && !!a && !a.los;
+    w.kreis.an = stoss || schlag;
+    if (w.kreis.an) { w.kreis.p.copy(stoss ? a.o : this.p); w.kreis.r = stoss ? GW.stoss.r : GW.schlag.warnR; w.kreis.u = klemm(t / a.kontakt, 0, 1); }
     const Rg = this.ringM;
-    w.ring.visible = w.ringIn.visible = !!Rg;
-    if (Rg) {
-      for (const o of [w.ring, w.ringIn]) { o.position.set(Rg.mitte.x, Rg.mitte.y + 0.12, Rg.mitte.z); o.scale.setScalar(Rg.r); }
-      const ende = 1 - glatt((Rg.r - GW.schlag.bis + 3) / 3);
-      w.ring.material.opacity = 0.85 * ende; w.ringIn.material.opacity = 0.45 * ende;
-    }
+    w.ring.an = !!Rg;
+    if (Rg) { w.ring.p.copy(Rg.mitte); w.ring.r = Rg.r; w.ring.kraft = 1.4 * (1 - glatt((Rg.r - GW.schlag.bis + 3) / 3)); }
     // Peitsche: Bahn bis zum Kontakt
-    w.bahn.visible = Z === 'peitsche' && !!a?.r && t < a.kontakt + 0.05;
-    if (w.bahn.visible) {
-      w.bahn.position.set(this.p.x, this.p.y + 0.08, this.p.z);
-      w.bahn.rotation.set(-Math.PI / 2, Math.atan2(a.r.x, a.r.z) + Math.PI, 0, 'YXZ');
-      w.bahn.scale.set(GW.peitsche.breite * 2, a.l, 1);
-      w.bahn.material.opacity = t > a.kontakt * 0.7 ? 0.2 + 0.15 * Math.sin(t * 40) : 0.2;
-    }
+    w.bahn.an = Z === 'peitsche' && !!a?.r && t < a.kontakt + 0.05;
+    if (w.bahn.an) { w.bahn.p.copy(this.p); w.bahn.blick = Math.atan2(a.r.x, a.r.z); w.bahn.laenge = a.l; w.bahn.u = klemm(t / a.kontakt, 0, 1); }
     // Leuchten: Risse und Siegel (Haut), Augen, Herz, Fläschchen, Stab; Phase zwei heller, taumelnd das Herz hell
     for (const z of Object.values(this.ziel)) z.leuchten = Math.max(0, z.leuchten - dt * 4);
     const st = (this.phase2 ? 1.35 : 1) * aus * (this.zustand === 'ruht' ? 0.85 : 1);

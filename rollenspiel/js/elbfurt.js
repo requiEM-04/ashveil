@@ -295,7 +295,7 @@ function netzeAus(knoten) {
   knoten.updateMatrixWorld(true);
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
-    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name)) return;
+    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && /^linie/.test(o.name))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
     const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });
@@ -1460,6 +1460,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
     marker: M, bild, figuren, innen, beute, spreng,
+    rituale: D.teile.filter(t => t.art === 'ritualkreis').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: 3.4 * (t.gr || 1) })),
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

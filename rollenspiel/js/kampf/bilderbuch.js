@@ -27,9 +27,20 @@ export const BLAETTER = {
   // Schaumnetz (gleichverteilt: Wert über 1 − Menge ist Schaum), Wellen-Neigung x und y, großes Rauschen
   schaum: { datei: 'schaum.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
   // Bodentexturen, kachelbar: verkohlte Kruste (Riss-Hitze, Relief-Licht, Asche, großes Rauschen)
+  // Bruchstein (Neigung x, y, Helligkeit, Nähe zum nächsten Riss) und Erdreich aus Krumen (Neigung x, y, Helligkeit, Höhe)
+  fels: { datei: 'fels.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  erdreich: { datei: 'erdreich.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  // Bannkreis des Schwarzen Zirkels (Strich, Reihenfolge, Hof, Brandfleck)
+  zeichen: { datei: 'zeichen.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  // aufgebrochener Boden, vier Bilder: Neigung x, y der Schollen, Spalt (Mitte = 1), lockere Erde
+  aufbruch: { datei: 'aufbruch.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  // Erdstoß vom Boden (Fuß am unteren Rand), zwei Varianten zu 32 Bildern: Deckung, Anteil Dreck (Rest Staub), Licht, helle Krumen
+  erdstoss: { datei: 'erdstoss.webp', sp: 8, ze: 8, b: 192, h: 192 },
   kruste: { datei: 'kruste.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
 };
 const GELADEN = {}, WARTEN = [];
+// Rohdaten (Felsformen): Inhalt kommt nach, wie bei den Blättern
+export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.arrayBuffer(); }).then(fertig).catch(e => console.warn('Bilderbuch fehlt:', e.message)));
 
 function packen(bild, t, B, H) {
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(2 * B, 2 * H) : Object.assign(document.createElement('canvas'), { width: 2 * B, height: 2 * H });

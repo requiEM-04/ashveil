@@ -12,7 +12,7 @@
 import * as T from 'drei';
 import { BALL_AUF, feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen, paletteU } from './feuer.js?v=n0.118';
 import { RUHE } from '../ruhe.js?v=n0.118';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
+import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
 import { Blitzfiguren } from './blitzfiguren.js?v=n0.118';
 import { Faeden } from './faden.js?v=n0.118';
 import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.118';
@@ -97,6 +97,7 @@ export class Zauberbild {
     const Q = { leicht: { schritte: 0.5, anzahl: 0.35, lichter: 2, weit: 45, brand: false }, mittel: { schritte: 0.7, anzahl: 0.6, lichter: 3, weit: 60, brand: true }, hoch: { schritte: 1, anzahl: 1, lichter: 5, weit: 100, brand: true } }[stufe] || { schritte: 0.7, anzahl: 0.6, lichter: 3, weit: 50, brand: true };
     this.Q = Q;
     this.szene = szene; this.kam = kamera; this.effekte = effekte;
+    if (effekte) effekte.bilder = this;   // Effekte der Gegner und der Welt leihen sich Teilchen, Gestein und Lichter (effekte.js)
     this.uhr = 0;
     this.laufend = []; this.ereignisse = [];
     this.dunkel = 1;          // dämpft das Umgebungslicht (start.js rechnet es auf Himmel und Sonne)
@@ -107,8 +108,9 @@ export class Zauberbild {
     this.puls = null;         // Bildrand-Puls (nur eigene Kamera)
     this.ascheMitte = null;   // Asche schwebt um diesen Punkt (Held)
     rauschTextur();
-    this.funken = new Funken(szene, 900);
-    this.funkenH = new Funken(szene, 500);
+    this.funken = new Funken(szene, 900, { nah: 1.2 });
+    this.funkenH = new Funken(szene, 500, { nah: 1.2 });
+    this.flocken = new Flocken(szene, 80);     // Asche in der Luft
     this.ballen = new Ballen(szene, 260);
     this.ballenH = new Ballen(szene, 160);
     this.feuerballen = new Feuerballen(szene, leicht ? 70 : 130, paletteU('element'), E_RAUCH);
@@ -163,7 +165,7 @@ export class Zauberbild {
     const tief = v3(0, -480, 0);
     for (const F of [this.funken, this.funkenH]) F.setzen({ p: tief, v: v3(), leben: 0.01 });
     for (const B of [this.ballen, this.ballenH]) B.setzen({ p: tief, leben: 0.01 });
-    this.feuerballen.setzen({ p: tief, leben: 0.01 });
+    this.feuerballen.setzen({ p: tief, leben: 0.01 }); this.flocken.setzen({ p: tief.clone(), v: v3(), leben: 0.01, groesse: 0.01 });
     this.flecken.setzen({ p: tief, dauer: 0.01 });
     this.truemmer.setzen({ p: tief, leben: 0.01 });
     this._rueckPools(szene);   // Blitz-Ulti Rückschlag: Leitpfade in Held-Zeit
@@ -1037,11 +1039,11 @@ export class Zauberbild {
   // ---------- Asche in der Luft (zeigt das Einfrieren: alles bleibt hängen) ----------
   asche(dt) {
     const m = this.ascheMitte; if (!m || dt <= 0) return;
-    const n = dt * 10, tag = UMGEBUNG.value > 0.6;
+    const n = dt * 10;
     for (let i = 0; i < n || zuf() < n - i; i++) {
       const p = m.clone().add(v3(zw(-7, 7), zw(0.2, 4.5), zw(-7, 7)));
-      const glut = zuf() < 0.25;
-      this.funken.setzen({ p, v: v3(zw(-0.25, 0.25), glut ? zw(0.2, 0.6) : zw(-0.35, -0.1), zw(-0.25, 0.25)), leben: zw(3, 6), farbe: glut ? STIL.glut : (tag ? [0.35, 0.33, 0.31] : [0.55, 0.52, 0.5]), breite: glut ? 0.012 : 0.016, schwer: 0, luft: 0.2, streck: 0.02, boden: m.y - 2 });
+      if (zuf() < 0.25) this.funken.setzen({ p, v: v3(zw(-0.25, 0.25), zw(0.2, 0.6), zw(-0.25, 0.25)), leben: zw(3, 6), farbe: STIL.glut, breite: 0.012, schwer: 0, luft: 0.2, streck: 0.02 });
+      else this.flocken.setzen({ p, v: v3(zw(-0.25, 0.25), zw(-0.35, -0.1), zw(-0.25, 0.25)), leben: zw(3, 6), groesse: zw(0.014, 0.034) });
       if (i > 3) break;
     }
   }
@@ -1062,7 +1064,7 @@ export class Zauberbild {
     const kam = this.kam;
     this.asche(welt);
     PLASMA.zeit.value = (PLASMA.zeit.value + dt) % 600;
-    this.funken.schritt(welt, kam); this.ballen.schritt(welt, kam); this.feuerballen.schritt(welt, kam); this.truemmer.schritt(welt); this.blitze.schritt(dt, kam);
+    this.funken.schritt(welt, kam); this.flocken.schritt(welt); this.ballen.schritt(welt, kam); this.feuerballen.schritt(welt, kam); this.truemmer.schritt(welt); this.blitze.schritt(dt, kam);
     this.blitzeW.schritt(welt, kam); this.blitzeK.schritt(welt, kam); this.blitzeL.schritt(dt, kam); this.figuren.schritt(welt);
     this.faeden.schritt(welt, kam); this.glutB.schritt(welt);
     this._nahSchritt(welt, kam);
