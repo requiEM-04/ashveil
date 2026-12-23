@@ -340,6 +340,27 @@ export class Waffen {
     if (d < min) ziel.punkt.addScaledVector(ziel.richtung, min - d);
     return ziel;
   }
+  // Schuss aus nächster Nähe (Mündung m, ziel = zielpunkt()): Liegt der Gegner unter dem Fadenkreuz näher als min vor der Mündung,
+  // zielt vorAb an ihm vorbei; dann trifft der Schuss genau die Stelle unter dem Fadenkreuz. Sonst zählt ein Gegner zwischen Körper
+  // und Mündung (Strahl von der Achse des Helden auf Höhe der Mündung). null = normaler Schuss ab der Mündung
+  naherTreffer(ziel, m, min = 4) {
+    const a = this.steuerung.fuss.clone().setY(m.y);
+    if (ziel.info && ziel.punkt.clone().sub(m).dot(ziel.richtung) < min) {
+      const d = ziel.punkt.clone().sub(a), l = d.length();
+      if (l < 0.3 || !this.strahl(a, d.divideScalar(l), l - 0.2, true)) return { info: ziel.info, punkt: ziel.punkt.clone(), t: l };
+    }
+    const d = m.clone().sub(a), l = d.length();
+    if (l < 0.3) return null;
+    const h = this.strahl(a, d.divideScalar(l), l);
+    return h?.info ? { info: h.info, punkt: a.addScaledVector(d, h.t), t: h.t } : null;
+  }
+  // Zauber auf einen Gegner, an dem die Hand p schon vorbei oder in dem sie schon drin ist: Start am Körper statt an der Hand
+  ausDerBrust(p, ziel) {
+    const f = this.steuerung.fuss, r = ziel.punkt.clone().sub(f).setY(0), l = r.length();
+    if (l < 0.05) return;
+    r.divideScalar(l);
+    if ((p.x - f.x) * r.x + (p.z - f.z) * r.z > l - 0.3) p.set(f.x + r.x * Math.min(0.2, l), p.y, f.z + r.z * Math.min(0.2, l));
+  }
   // Fadenkreuz blockiert: liegt zwischen Abschuss (Mündung oder Hand) und Fadenkreuz-Punkt eine Wand, endet der Schuss dort.
   // Gibt die Bildschirm-Stelle (px) dieses Endpunkts zurück, sonst null. Je Bild ein Strahl, nur Fernkampf und Zauber.
   blockPunkt(breite, hoehe) {
@@ -983,10 +1004,11 @@ export class Waffen {
     this.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     this.ladeGesamt[w.name] = this.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const m = mu ? mu.getWorldPosition(V()) : this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4);
-    const ziel = this.vorAb(this.zielpunkt(), m);
+    const ziel = this.zielpunkt(), nah = mu ? this.naherTreffer(ziel, m) : null;
+    this.vorAb(ziel, m);
     const r = ziel.punkt.clone().sub(m); const l = r.length(); r.normalize();
-    const hit = this.strahl(m, r, l + 0.5);
-    const end = m.clone().addScaledVector(r, hit ? hit.t : l);
+    const hit = nah || this.strahl(m, r, l + 0.5);
+    const end = nah ? nah.punkt : m.clone().addScaledVector(r, hit ? hit.t : l);
     const gross = w.name === 'muskete';
     // Schuss-Töne v2 aus Dateien (alter Knall als Kern, leiser echter Knall und Ausrollen, Bass schon drin); sonst der gebaute
     // Knall mit Bass (Pistole leicht, Muskete schwer, Ladeschuss am stärksten)
@@ -1003,11 +1025,12 @@ export class Waffen {
     if (element) this.effekte.wucht({ wackeln: 10 });
     // Mündungsfeuer, Pulverrauch und Spur ein Bild später: dann steht das Gewehr im Anschlag, und das Feuer sitzt am Lauf statt daneben
     this.spaeter(0.001, () => {
-      const m = mu ? mu.getWorldPosition(V()) : a0, r = end.clone().sub(m).normalize(), a = m.clone().addScaledVector(r, 0.4);
-      this.effekte.muendung(m, r, gross ? 1.35 : 0.9);
-      if (element) { this.zauberbild.kitMuendung(m, r, 1.0); this.zauberbild.elementGeschoss(a.clone(), end.clone(), Math.max(20, w.flug || 120), 1.6, { prall: !hit?.info }); }
+      const m = mu ? mu.getWorldPosition(V()) : a0, rf = nah ? r : end.clone().sub(m).normalize(), a = nah ? m.clone() : m.clone().addScaledVector(rf, 0.4);
+      this.effekte.muendung(m, rf, gross ? 1.35 : 0.9);
+      if (element) { this.zauberbild.kitMuendung(m, rf, 1.0); this.zauberbild.elementGeschoss(a.clone(), end.clone(), Math.max(20, w.flug || 120), 1.6, { prall: !hit?.info }); }
       // Geschoss-Spur (Wunsch 09.12.): heller Kopf und ein Band aus dem Schweif-Stoff hinter der Kugel (klingenbild.kugelSpur).
       // Die Pistole trifft sofort, ihre Spur fliegt trotzdem sichtbar (420 m/s). Ohne kugelSpur die alte Leuchtspur in Stücken.
+      if (nah && a.distanceTo(end) < 1) return;   // der Lauf berührt ihn fast: keine Flugspur
       if (this.zauberbild?.kugelSpur) this.zauberbild.kugelSpur(a.clone(), end.clone(), w.flug || 420, { st: element ? 1.6 : gross ? 1 : 0.75, leben: gross ? 0.55 : 0.35 });
       else if (!flug) this.effekte.strahl(a, end, '#ffe2b0', 0.04, 0.07, false);
       else for (let i = 0; i < 4; i++) {
@@ -1111,7 +1134,8 @@ export class Waffen {
       if (!z.fertig && z.t >= z.frei) {
         z.fertig = true;
         if (z.hand) { z.hand.weg = true; z.hand = null; }
-        const p = z.art === 'kurz' || z.art === 'lang' ? vorHand() : hand(), ziel = this.vorAb(this.zielpunkt(), p, 2.5);
+        const p = z.art === 'kurz' || z.art === 'lang' ? vorHand() : hand(), ziel = this.zielpunkt(), nah = this.naherTreffer(ziel, p, 2.5);
+        if (nah) this.ausDerBrust(p, Object.assign(ziel, { punkt: nah.punkt, info: nah.info })); else this.vorAb(ziel, p, 2.5);
         const r = ziel.punkt.clone().sub(p).normalize();
         const lock = this.zielFuer(ziel);
         if (z.art === 'kurz' && B) this.blitzFunke(p, ziel);

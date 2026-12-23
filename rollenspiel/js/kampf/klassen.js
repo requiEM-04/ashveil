@@ -923,13 +923,14 @@ export class Faehigkeiten {
   }
   // Ziele entlang eines Strahls im Raum (a, Einheitsrichtung r, Länge L): seitlich bis breite neben dem Strahl, der Körper zählt
   // als Säule von den Füßen bis 1,9 m. entlang = Weg auf dem Strahl bis zum Ziel
-  linieRaum(a, r, L, breite) {
+  // zurueck: so weit hinter a zählt noch (Gegner zwischen Körper und Mündung)
+  linieRaum(a, r, L, breite, zurueck = 0.3) {
     const out = [], hl = Math.hypot(r.x, r.z);
     if (hl < 1e-3) return out;
     const hx = r.x / hl, hz = r.z / hl;
     for (const t of this.w.puppen.liste) {
       const rx = t.p.x - a.x, rz = t.p.z - a.z, s = (rx * hx + rz * hz) / hl, quer = Math.abs(rx * hz - rz * hx);
-      if (s < -0.3 || s > L + 0.5 || quer > breite + (t.radius ?? 0.3)) continue;
+      if (s < -zurueck || s > L + 0.5 || quer > breite + (t.radius ?? 0.3)) continue;
       const y = a.y + r.y * s;
       if (y < t.p.y - 0.3 - breite || y > t.p.y + 1.9 + breite) continue;
       out.push({ t, entlang: s, quer });
@@ -947,7 +948,7 @@ export class Faehigkeiten {
     ww.ladeGesamt[w.name] = ww.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const E = RAIL.element[ww.blutArt ? 'blut' : ww.E.art] || {}, S = E.schaden || RAIL.schaden;
     const n = S[0] + (S[1] - S[0]) * l;
-    const reihe = this.linieRaum(a, r, L, RAIL.breite);
+    const f = ww.steuerung.fuss, reihe = this.linieRaum(a, r, L, RAIL.breite, Math.max(0.3, Math.hypot(a.x - f.x, a.z - f.z)));
     // Strahl mit Nacheffekt (railbild.js): Kern, Glutlagen, Ionenspur, Rauchband, Austritt an jedem Gegner
     this.zb.kitMuendung(a.clone(), r, 1); this.zb.durchschuss(a.clone(), b, 1.6 + l);
     this.zb.railStrahl(a.clone(), b, l, { treffer: reihe.map(({ t }) => (t.rumpf ?? t.p).clone()), breite: RAIL.breite });
