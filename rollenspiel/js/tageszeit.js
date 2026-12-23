@@ -123,7 +123,9 @@ export class Tageszeit {
     }
     // Zwischen Abendrot und Nachtblau mischt sich sonst grelles Violett in den Dunst: in der Dämmerung Dunst und Himmelslicht vergrauen
     const daemmer = glatt(-0.3, -0.12, h) * (1 - glatt(-0.02, 0.14, h));
-    if (daemmer > 0) { vergrauen(c.horizont, 0.62 * daemmer); vergrauen(c.oben, 0.45 * daemmer); vergrauen(c.zenit, 0.25 * daemmer); vergrauen(c.wolkeDunkel, 0.3 * daemmer); }
+    if (daemmer > 0) { vergrauen(c.horizont, 0.62 * daemmer); vergrauen(c.oben, 0.45 * daemmer); vergrauen(c.zenit, 0.25 * daemmer); vergrauen(c.wolkeDunkel, 0.3 * daemmer);
+      // danach in die Abendfarbe der Insel (abend), sonst stand die Furt in der Dämmerung grau wie Beton
+      if (st?.abend) { const f = farbe(st.abend); toenen(c.horizont, f, 0.4 * daemmer); toenen(c.oben, f, 0.25 * daemmer); } }
     const nachts = 1 - glatt(-0.22, 0.02, h), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts), staerke = zahl('staerke');
     LUFT.horizont.value.copy(c.horizont); LUFT.zenit.value.copy(c.zenit);
     LUFT.wolkeHell.value.copy(c.wolkeHell); LUFT.wolkeDunkel.value.copy(c.wolkeDunkel);
@@ -141,7 +143,7 @@ export class Tageszeit {
     g.sonnenRichtung.copy(MOND).lerp(_s, glatt(-0.14, 0.0, h)).normalize();
     LUFT.gestirn.value.copy(g.sonnenRichtung);
     GEGENLICHT.value.copy(c.licht).multiplyScalar(staerke * (1 - 0.7 * nachts));
-    LAUBTON.value.setRGB(0.86, 0.9, 0.94).multiplyScalar(1 - 0.16 * nachts);
+    LAUBTON.value.setRGB(0.86, 0.9, 0.94).multiplyScalar(1 - 0.42 * nachts);
     // Effekte: am hellen Tag deckend, in Dämmerung und Nacht leuchtend (additiv)
     const hell = this.hell == null ? h > -0.05 : this.hell ? h > -0.08 : h > -0.02;
     if (hell !== this.hell) { this.hell = hell; this.beiHell?.(hell); }

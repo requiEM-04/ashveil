@@ -47,20 +47,20 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // Stimmung je Insel (Grafik-Ziel 15.12.: eine Grundfarbe je Gebiet, farbiger Dunst in der Tiefe, kräftige Farben).
 // farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
 // himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; sicht skaliert die Sichtweite im Dunst, wolken die Bedeckung.
-// schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
+// abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
 // Talnebel: Dunst über dem Fluss (alle Inseln teilen sich das Tal, Wasser bei y −2), dichter mit dem Abstand.
 // Alle neun Inseln freigegeben (15.12.), Werkstatthof und Apsis mit halber Stärke (sonst rosa Himmel, rote Steine).
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 const STIMMUNGEN = {
   1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6' },   // Lager: warmer Dunst, nachts blau gegen die Feuer
-  2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a' },                          // Furt: kalt grau-türkis
-  3: { farbe: '#7287ad', nachtFarbe: '#56679f' },                          // Friedhof: blaugrau
-  4: { farbe: '#6d9479', nachtFarbe: '#3f7a66' },                          // Kreuzgang: schwarzgrün
+  2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a', abend: '#5f9a98' },                          // Furt: kalt grau-türkis
+  3: { farbe: '#7287ad', nachtFarbe: '#56679f', abend: '#6f7f9a' },                          // Friedhof: blaugrau
+  4: { farbe: '#6d9479', nachtFarbe: '#3f7a66', abend: '#5f8a72' },                          // Kreuzgang: schwarzgrün
   5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
   6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
   7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
-  8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0' },                          // Brücke: Stahlblau
+  8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
   9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
 };
 export const STIMMUNG = Q.get('stimmung') === 'aus' || !STIMMUNGEN[INSEL] ? null
