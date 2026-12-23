@@ -39,7 +39,7 @@ export class Irrlicht {
     // Tabelle für „wo auf dem Weg steht der Held“: Punkte im Abstand von ~1 m
     const n = Math.max(32, Math.ceil(this.laenge));
     this.tab = this.kurve.getSpacedPoints(n);
-    Object.assign(this, { vorlauf, warteAb, s: 0, zeit: 0, sAusHeld: 0, staubT: 0 });
+    Object.assign(this, { vorlauf, warteAb, s: 0, zeit: 0, still: 0, sAusHeld: 0, staubT: 0 });
     const tex = scheinTextur();
     const sprite = (farbe, gr, op) => {
       const m = new T.Sprite(new T.SpriteMaterial({ map: tex, color: farbe, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false }));
@@ -66,9 +66,10 @@ export class Irrlicht {
     return { s: best / (this.tab.length - 1) * this.laenge, d: Math.sqrt(bd) };
   }
 
-  // kamera: ganz nah davor wird die Flamme blasser, sonst füllte ihr Schein das halbe Bild
-  bild(dt, held, kamera = null) {
-    this.zeit += dt;
+  // kamera: nah davor wird die Flamme kleiner und blasser, sonst füllte ihr Schein das halbe Bild. kampf: sie duckt sich weg (klein,
+  // matt, höher über dem Weg), damit Gegner und Vorwarnungen frei zu sehen sind
+  bild(dt, held, kamera = null, kampf = false) {
+    this.zeit += dt; this.still += ((kampf ? 1 : 0) - this.still) * Math.min(1, dt * 2.5);
     if (held) {
       const w = this.aufWeg(held);
       // abseits des Wegs: wartet dort, wo es ist; sonst ein Stück vor dem Helden (nie zurück hinter ihn, wenn er wiederkommt)
@@ -79,12 +80,13 @@ export class Irrlicht {
     const ds = ziel - this.s;
     if (ds > 0) this.s += Math.min(ds, (1.2 + ds * 0.9) * dt);
     const p = this.kurve.getPointAt(Math.min(1, this.s / this.laenge)), t = this.zeit;
-    this.obj.position.set(p.x + Math.sin(t * 0.9) * 0.5, p.y + 0.35 + Math.sin(t * 1.7) * 0.22, p.z + Math.cos(t * 0.7) * 0.4);
+    this.obj.position.set(p.x + Math.sin(t * 0.9) * 0.5, p.y + 0.35 + this.still * 0.9 + Math.sin(t * 1.7) * 0.22, p.z + Math.cos(t * 0.7) * 0.4);
     // Flackern
     const f = 0.85 + 0.1 * Math.sin(t * 9.1) + 0.05 * Math.sin(t * 23.7);
-    const nah = kamera ? Math.min(1, Math.max(0, (kamera.distanceTo(this.obj.position) - 0.6) / 3)) : 1;
-    this.u.zeit.value = t; this.u.kraft.value = f * (0.12 + 0.88 * nah);
-    if (this.licht) this.licht.intensity = 5 * f;
+    const nah = kamera ? Math.min(1, Math.max(0, (kamera.distanceTo(this.obj.position) - 1) / 9)) : 1;
+    this.u.zeit.value = t; this.u.kraft.value = f * (0.14 + 0.86 * nah) * (1 - 0.6 * this.still);
+    this.flamme.scale.setScalar(1.5 * (0.5 + 0.5 * nah) * (1 - 0.4 * this.still));
+    if (this.licht) this.licht.intensity = 5 * f * (1 - 0.6 * this.still);
     // Staub ausstoßen und bewegen
     this.staubT -= dt;
     if (this.staubT <= 0) {

@@ -998,7 +998,7 @@ async function start() {
     durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
-    karteBild?.(dt);                       // Karten mit eigenem Takt (Elbfurt: Flammen, Lichtflackern, Nebel)
+    karteBild?.(dt, !!waffen.imKampf?.());                       // Karten mit eigenem Takt (Elbfurt: Flammen, Lichtflackern, Nebel)
     SICHT.bild(grafik.kamera);              // Sichtfeld für die Verteiler von Bäumen und Lager-Teilen
     wald?.bild?.(grafik.kamera.position);
     grafik.bild();

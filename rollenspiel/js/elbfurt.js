@@ -1190,7 +1190,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // start.js ruft je Bild wald.bild(kamera.position): dort hängen Detailstufe der Lager-Teile und, solange start.js
   // result.bild(dt) nicht selbst aufruft, auch Flammen und Licht mit dran
   const waldBild = wald.bild.bind(wald);
-  let uhrAlt = performance.now(), bildExtern = false;
+  let uhrAlt = performance.now(), bildExtern = false, imKampf = false;
   wald.bild = (kp, sofort) => {
     // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
     if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25 || fernStand !== SICHT.stand)) {
@@ -1403,7 +1403,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
     }
     if (bilder && menge.length && hp) mengeBild(dt, hp);
-    irrlicht?.bild(dt, hp || null, uhrKamera);
+    irrlicht?.bild(dt, hp || null, uhrKamera, imKampf);
     uebergaenge?.bild(dt, hp || null);
     beute?.bild(dt, hp || null);
     spreng?.bild(dt, hp || null);
@@ -1425,7 +1425,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     }
     for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
   };
-  const bild = (dt) => { bildExtern = true; schritt(dt); };
+  const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };
 
   // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
