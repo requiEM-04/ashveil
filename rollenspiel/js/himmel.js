@@ -122,7 +122,7 @@ export function laubLicht(material, { durch = 0.5 } = {}) {
   const gegen = max(dot(blick, LUFT.gestirn), 0), g2 = gegen.mul(gegen);
   const blatt = texture(material.map).rgb.mul(vec3(1.15, 1.05, 0.6));   // durchs Blatt wird das Licht wärmer
   material.setupSpecular = mattesLaub;
-  material.colorNode = T.TSL.materialColor.mul(vec4(LAUBTON, 1));
+  material.colorNode = vec4(material.colorNode ?? T.TSL.materialColor).mul(vec4(LAUBTON, 1));
   material.emissiveNode = blatt.mul(GEGENLICHT).mul(g2.mul(g2).mul(0.5).add(g2.mul(0.1)).add(0.03)).mul(durch);
   return material;
 }
