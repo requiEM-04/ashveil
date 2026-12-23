@@ -26,15 +26,16 @@ class Mond {
     m.transparent = true; m.depthWrite = false; m.toneMapped = false;
     m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor;
     m.colorNode = Fn(() => {
-      const p = uv().sub(0.5).mul(2.6), r = length(p), z = sqrt(max(float(1).sub(r.mul(r)), 0.0));
-      const n = texture3D(TEX, vec3(p.mul(0.6), U.zeit.mul(0.03))).r, f = texture3D(TEX, vec3(p.mul(1.7).add(vec2(3.1, 1.7)), 0.4)).g;
-      const scheibe = float(1).sub(smoothstep(0.97, 1.0, r));
-      // Rand dunkler (Randverdunklung), eine Seite heller; Hof läuft vor dem Sprite-Rand sicher auf 0 aus (sonst eckige Kante)
-      const seite = smoothstep(-0.6, 0.9, p.x.mul(-0.6).add(p.y.mul(0.8)));
-      const c = mix(vec3(U.p0), vec3(U.p1), smoothstep(0.35, 0.75, n).mul(0.7).add(f.mul(0.3))).mul(mix(0.3, 1.0, z)).mul(seite.mul(0.6).add(0.5));
-      const rand = vec3(U.p2).mul(smoothstep(0.93, 1.0, r).mul(scheibe).mul(0.35));
-      const aus = float(1).sub(smoothstep(1.0, 1.28, r)), hof = vec3(U.p1).mul(aus.mul(aus)).mul(float(1).sub(scheibe)).mul(0.3);
-      return vec4(c.mul(scheibe).add(rand).add(hof).mul(U.deck), scheibe.mul(U.deck).mul(0.95));
+      const p = uv().sub(0.5).mul(5.2), r = length(p), z = sqrt(max(float(1).sub(r.mul(r)), 0.0));
+      const kugel = vec2(p.x, p.y).div(z.mul(0.5).add(0.5)), n = texture3D(TEX, vec3(kugel.mul(0.21).add(vec2(0.13, 0.4)), 0.2)).r, f = texture3D(TEX, vec3(kugel.mul(0.9).add(vec2(3.1, 1.7)), 0.4)).g, f2 = texture3D(TEX, vec3(kugel.mul(2.6), 0.7)).r;
+      const scheibe = float(1).sub(smoothstep(0.985, 1.0, r));
+      // dunkle Meere, feine Krater, Rand nur leicht dunkler; Dunstschleier zieht davor durch
+      const meer = smoothstep(0.42, 0.6, n), boden = mix(vec3(U.p1), vec3(U.p2), f.mul(0.6)).mul(f2.mul(0.5).add(0.62)).mul(mix(float(1), float(0.3), meer));
+      const schleier = texture3D(TEX, vec3(p.x.mul(0.16).add(U.zeit.mul(0.03)), p.y.mul(0.6), U.zeit.mul(0.02))).r, dunst = smoothstep(0.42, 0.75, schleier).mul(0.65);
+      const c = boden.mul(mix(0.55, 1.0, z)).mul(1.5).mul(float(1).sub(dunst.mul(0.7)));
+      // Hof läuft vor dem Sprite-Rand sicher auf 0 aus (sonst eckige Kante)
+      const aus = float(1).sub(smoothstep(0.9, 2.55, r)), hof = vec3(U.p1).mul(exp(max(r.sub(1), 0).mul(-2.6)).mul(0.5).add(0.08)).mul(aus).mul(float(1).sub(scheibe)).mul(0.6);
+      return vec4(c.mul(scheibe).add(hof).mul(U.deck), scheibe.mul(U.deck).mul(0.97));
     })();
     this.mesh = new T.Sprite(m); this.mesh.renderOrder = 20; this.mesh.frustumCulled = false;
     this.mesh.position.set(0, -480, 0); szene.add(this.mesh);   // bis bereit() sichtbar, damit der Shader mit gebaut wird
@@ -165,13 +166,13 @@ export const BLUTBILD = {
   blutmond(m, ziele = [], zu = null) {
     const E = this.element, M = this.blutMond, K = E.paletteMarke, U = M.U;
     U.p0.value.set(K[0]); U.p1.value.set(K[1]); U.p2.value.set(K[2]);
-    // Mond weit vorn über dem Feld (aus der Schulterkamera ~11° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
-    const himmel = m.clone().add(v3(0, 8, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.licht, 18);
-    M.mesh.visible = true; M.mesh.scale.setScalar(8);
+    // Mond geht weit hinter den Bäumen auf (90 m, aus der Schulterkamera ~14° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
+    const himmel = m.clone().add(v3(0, 27, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.licht, 18);
+    M.mesh.visible = true; M.mesh.scale.setScalar(46);
     if (!this.datei('blut_ulti', { p: m })) { this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m); }
     this.lauf((e, dt) => {
       const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - 1.9) / 0.5));
-      if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -24); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
+      if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -90); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
       U.deck.value = k; U.zeit.value += dt;
       L.setzen(vorn, 6 * k * this.nachtF());
       if (t > 2.4) { M.mesh.visible = false; U.deck.value = 0; L.aus(); return false; }
@@ -198,7 +199,7 @@ export const BLUTBILD = {
   _blutRing(mitte, { radius = 6 } = {}) {
     const m = mitte.clone();
     this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5 });   // Krone außerhalb des Helden (sonst roter Fleck vor seinem Rücken)
-    this._ringWelle(m, 0.9, radius, 0.9, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
+    this._ringWelle(m, 0.9, radius, 0.62, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
     this._pfuetze(m, Math.min(1.5, radius * 0.25), 12);
     this.wackeln(4, m); if (!this.datei('blut_ring', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m); }
   },

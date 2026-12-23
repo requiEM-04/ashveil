@@ -27,7 +27,7 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   // Überarbeitung 12/26: eigener Gang des Schurken (Säbel schleppt tief hinten) und Kampfgang (Beine in 8 Richtungen bei festem Blick)
   'clips/schurke_gang.glb', 'clips/kampfgang.glb',
   // Eigene Bewegungen je Fähigkeit (Sturmschritt, Konter, Sprungschlag, Hieb in der Luft, Ulti) statt immer desselben Hiebs
-  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb', 'clips/schuetze_kampf.glb'];
+  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb', 'clips/schuetze_kampf.glb', 'clips/magier_kampf.glb'];
 // Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };

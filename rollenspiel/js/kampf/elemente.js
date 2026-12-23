@@ -152,7 +152,7 @@ export const ELEMENTE = {
     rauch: '#0a1014', rauchTief: '#05080a',                         // kaum Dunst, nie grau
     rauchT: [0.02, 0.03, 0.035],
     rauchGlut: [0.04, 0.06, 0.07],
-    wasser: { tief: '#010304', mitte: '#0c1a22', gischt: '#e4ecef', himmel: '#1a232c', himmelTag: '#56626a' },   // wasser.js (wasserFarben)
+    wasser: { tief: '#010304', mitte: '#0c1a22', gischt: '#e4ecef', himmel: '#1a232c', himmelTag: '#56626a', kalt: '#5fa3ad' },   // kalt: Licht im dünnen Wasser am Kamm; wasser.js (wasserFarben)
     schaum: [0.86, 0.9, 0.92],                                      // weiße Schaumballen (fallen, kurz, nachts heller, nie grau)
     gischtDunst: [0.26, 0.3, 0.32],                                 // feiner Sprühnebel (sparsam)
     funken: [0.75, 0.86, 0.92], glut: [0.5, 0.6, 0.66], funkenB: 0.014, ausbruchFunken: [0.8, 0.9, 0.95],   // Tropfen, Klumpen
@@ -259,7 +259,7 @@ export const ELEMENTE = {
     railDicht: 1,                                                  // Railgun-Strahl und Druckringe deckend und dunkel (Blut-Stil)
     // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
     bild: 'wasser', blut: true,
-    wasser: { tief: '#070001', mitte: '#32040a', gischt: '#a81e2c', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
+    wasser: { tief: '#070001', mitte: '#32040a', gischt: '#8e1622', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
     schaum: [0.22, 0.012, 0.025],                                   // Klumpen statt Schaum (dunkel, zäh)
     gischtDunst: [0.1, 0.006, 0.012],
     funken: [0.3, 0.01, 0.025], glut: [0.16, 0.005, 0.014], funkenB: 0.02, ausbruchFunken: [0.5, 0.02, 0.05],   // Tropfen, Klumpen

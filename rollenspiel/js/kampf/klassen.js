@@ -652,10 +652,13 @@ export class Faehigkeiten {
   // Magier R: Strahl 2 s aus der Hand zum Fadenkreuz, schwenkt mit der Kamera, trifft jedes Ziel höchstens alle 0,4 s
   strahl(n, d) {
     const w = this.w, h = w.held;
+    w.handSeite = null;
+    const neu = w.magierNeu;   // eigene Bewegungen (magier_kampf.glb)
     // Grabeserde: statt des Strahls Steinhagel auf die Fläche am Fadenkreuz (waffen.steinhagel)
     if (w.E.zauber?.r?.form === 'steinhagel') {
       n.blick = this.blick(); n.tempo = 0.6; n.dauer = 0.55;
       // Bändigen-Gesten: Erdblock (Kontakt Bild 19), sonst der Wurf aus dem Buch
+      if (neu) { h.spiele('Magier_Hagel', { voll: true, ein: 0.06, aus: 0.25, tempo: 1 }); this.warte(n, 10 / 30, () => w.steinhagel()); return; }
       if (w.gesten) { h.spiele('Geste_Erdblock', { von: 6 / 30, voll: true, ein: 0.05, aus: 0.2, tempo: 1.3 }); this.warte(n, 13 / 30 / 1.3, () => w.steinhagel()); return; }
       if (h.hat('Zauber_Feuerkugel')) h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo: 1.3 });
       this.warte(n, 9 / 30 / 1.3, () => w.steinhagel());
@@ -663,7 +666,9 @@ export class Faehigkeiten {
     }
     n.blick = this.blick(); n.tempo = 0.3; n.dauer = 0.18 + d.dauer + 0.15;
     // Bändigen-Gesten: Doppel-Stoß nach vorn und halten, solange der Strahl läuft
-    if (w.gesten) h.spiele('Geste_Stoss', { von: 6 / 30, bis: 19 / 30, voll: true, halten: true, ein: 0.06, tempo: 1.3 });
+    // neue Clips: Stoß, dann stemmt er sich zitternd gegen den Rückstoß des Strahls
+    if (neu) { h.spiele('Magier_Strahl', { voll: true, ein: 0.05, aus: 0.08 }); h.halte('Magier_Strahl_Halten', { schleife: true, voll: true, ein: 0.1 }); }
+    else if (w.gesten) h.spiele('Geste_Stoss', { von: 6 / 30, bis: 19 / 30, voll: true, halten: true, ein: 0.06, tempo: 1.3 });
     else if (h.hat('Zauber_Feuerball_Start')) { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.08, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
     const ende = V(), getroffen = new Map();
     const zielEnde = () => { const a = this.hand(), fk = this.fadenkreuz(d.weite), r = fk.punkt.clone().sub(a).normalize(), wand = w.strahl(a, r, d.weite, true); return a.clone().addScaledVector(r, wand ? wand.t : d.weite); };
@@ -677,7 +682,7 @@ export class Faehigkeiten {
     let haft = null;
     n.weiter = (n2, dt = 0) => {
       n2.blick = this.blick();
-      if (!n2.los || n2.t > 0.18 + d.dauer) { if (n2.t > 0.18 + d.dauer && !n2.aus) { n2.aus = true; h.halte(w.waffe.haltung.name, w.waffe.haltung); if (w.gesten) h.weiter({ tempo: 1.2 }); } return; }
+      if (!n2.los || n2.t > 0.18 + d.dauer) { if (n2.t > 0.18 + d.dauer && !n2.aus) { n2.aus = true; h.halte(w.waffe.haltung.name, w.waffe.haltung); if (neu) h.spiele('Magier_Strahl_Ende', { voll: true, ein: 0.05, aus: 0.2 }); else if (w.gesten) h.weiter({ tempo: 1.2 }); } return; }
       if (haft && (haft.tot || haft.rumpf.distanceTo(this.hand()) > d.weite + 2)) haft = null;
       ende.copy(haft ? haft.rumpf : zielEnde());
       const a = this.hand(), r = ende.clone().sub(a), L = r.length(); r.normalize();

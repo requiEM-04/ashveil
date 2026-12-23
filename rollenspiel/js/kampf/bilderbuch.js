@@ -20,6 +20,12 @@ export const BLAETTER = {
   schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, schleife: true },
   // Lichtenberg-Figuren (sechs Varianten): Ruß, Kern, Weg vom Ursprung, Hof
   blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512 },
+  // Wasser: Spritzkrone vom Boden (Fuß am unteren Rand), Aufschlag nach allen Seiten (zwei Varianten zu 32 Bildern);
+  // Viertel: Deckung, Dicke (Wasserkörper), Licht, Glanz
+  krone: { datei: 'krone.webp', sp: 8, ze: 8, b: 192, h: 192 },
+  spritzer: { datei: 'spritzer.webp', sp: 8, ze: 8, b: 160, h: 160 },
+  // Schaumnetz (gleichverteilt: Wert über 1 − Menge ist Schaum), Wellen-Neigung x und y, großes Rauschen
+  schaum: { datei: 'schaum.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
   // Bodentexturen, kachelbar: verkohlte Kruste (Riss-Hitze, Relief-Licht, Asche, großes Rauschen)
   kruste: { datei: 'kruste.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
 };

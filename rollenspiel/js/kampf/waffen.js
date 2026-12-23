@@ -85,6 +85,21 @@ export const GESTE = {
   ulti: { clip: 'Geste_Bodenschlag', von: 0, bis: 12, kontakt: 23 },     // Arm über dem Kopf halten, beim Ruck auf den Boden
   blutmond: { clip: 'Geste_Bodenschlag', von: 6, kontakt: 23, tempo: 1.3 },
 };
+// Eigene Zauber-Bewegungen des Magiers (magier_kampf.glb), gleiche Zeiten bis zum Auslösen wie bei den Gesten darüber.
+// folge: linke Maus je Element, wechselnd rechte Hand (R), linke Hand (L), beide; der nächste Zauber schließt ab Bild 18 an
+const MAGIER = {
+  folge: { sonst: [['Magier_K1', 'R'], ['Magier_K2', 'L'], ['Magier_K3', null]], blitz: [['Magier_Funke1', 'R'], ['Magier_Funke2', 'L'], ['Magier_K3', null]],
+    wasser: [['Magier_Peitsche1', 'R'], ['Magier_Peitsche2', 'L']], erde: [['Magier_Faust1', 'R'], ['Magier_Faust2', 'L'], ['Magier_Schaufel', 'R']] },
+  wurf: { clip: 'Magier_Wurf', von: 0, kontakt: 4, tempo: 1.5 },                             // Kugel zwischen den Händen loslassen
+  q: { clip: 'Magier_Ruf', von: 0, kontakt: 10, tempo: 1.08, erholt: 6 },                    // Kette, Gabelblitz, Seuche, Sog: Arme hoch, dann aufs Ziel
+  heben: { clip: 'Magier_Heben', von: 0, kontakt: 10, tempo: 1, erholt: 6 },                 // Spitzen, Erdwall: aus dem Boden reißen
+  e: { clip: 'Magier_Ring', von: 0, kontakt: 10, tempo: 1, erholt: 7 },                      // Glutring, Faulnebel: sammeln, Arme aufreißen
+  welle: { clip: 'Magier_Welle', von: 0, kontakt: 10, tempo: 1, erholt: 7 },
+  sprung: { clip: 'Magier_Sprung', von: 0, bis: 20 },
+  landung: { clip: 'Magier_Landung', von: 0, kontakt: 6, tempo: 1.1 },
+  ulti: { clip: 'Magier_Ulti', kontakt: 80 },                                                // läuft durch: Boden, Himmel, Schlag beim Ruck
+  blutmond: { clip: 'Magier_Blutmond', von: 0, kontakt: 4, tempo: 1 },
+};
 const ERHOLT = 8;   // Bilder nach dem Kontakt, ab denen die Geste abgebrochen werden darf
 // Buch am Gürtel: geschlossenes Buch (Blender 03.12.) links an der Hüfte unter dem Gürtel, Deckel nach außen, Rücken nach hinten,
 // unten 10° nach hinten und 6° vom Körper weg. Lage/Drehung im Halter des Rahmens Hips (aus dem Bereit-Stand ausgerechnet).
@@ -232,7 +247,8 @@ export class Waffen {
         halter.add(huelle); halter.visible = false;
         this.held.waffen.buch = { obj: huelle, halter, neben: {} };
         buch.obj = huelle;
-        Object.assign(buch, { haltung: { name: 'Baendigen_Bereit', schleife: true, nurStand: true }, ziel: 'Baendigen_Bereit', buchArm: false, guertel: true });
+        const bereit = this.held.hat('Magier_Bereit') ? 'Magier_Bereit' : 'Baendigen_Bereit';
+        Object.assign(buch, { haltung: { name: bereit, schleife: true, nurStand: true, voll: bereit === 'Magier_Bereit' }, ziel: bereit, buchArm: false, guertel: true });
       }
     }
     // Klingen-Schweif aus schwarzem Feuer (gleiche Schnittstelle wie effekte.schweif)
@@ -257,9 +273,23 @@ export class Waffen {
   get waffe() { return WAFFEN[this.wahl]; }
   // Buch mit Bändigen-Gesten (gesten_magier.glb geladen): Zauber mit beiden Händen statt der Buch-Clips
   get gesten() { return !!this.waffe?.guertel; }
-  // Zauberhand: mit Gesten die Mitte zwischen beiden Händen, sonst die rechte Hand
+  // Eigene Zauber-Bewegungen (magier_kampf.glb geladen)
+  get magierNeu() { return this.gesten && this.held.hat('Magier_Bereit'); }
+  // Bewegung zu einem Zauber: neue Clips, sonst die Gesten, ohne Gürtelbuch null
+  geste(k) { return !this.gesten ? null : (this.magierNeu && MAGIER[k]) || GESTE[k] || null; }
+  // Linke Maus: rechte Hand, linke Hand, beide (je Element eigene); nach einer Pause beginnt die Folge von vorn
+  kurzGeste() {
+    this.handSeite = null;
+    if (!this.magierNeu) return this.gesten ? GESTE.kurz : null;
+    const F = MAGIER.folge[this.E.art] || MAGIER.folge.sonst, seit = this.weltZeit - (this.zauberFolgeAb ?? -9);
+    this.zauberFolge = seit < 1.1 ? ((this.zauberFolge ?? -1) + 1) % F.length : 0; this.zauberFolgeAb = this.weltZeit;
+    const [clip, seite] = F[this.zauberFolge]; this.handSeite = seite;
+    return { clip, von: 0, kontakt: 10, tempo: 1, ein: this.zauberFolge && seit < 0.75 ? 0.05 : 0.1 };
+  }
+  // Zauberhand: mit Gesten die Mitte zwischen beiden Händen (oder die Hand, die gerade zaubert), sonst die rechte Hand
   zauberHand() {
     const h = this.held;
+    if (this.gesten && this.handSeite) { const p = h.punkt('Middle1' + this.handSeite); if (p) return p; }
     if (this.gesten) { const l = h.punkt('Middle1L'), r = h.punkt('Middle1R'); if (l && r) return l.add(r).multiplyScalar(0.5); }
     return h.punkt('Middle1R') || this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4);
   }
@@ -1014,7 +1044,9 @@ export class Waffen {
     const h = this.held;
     const hand = () => this.zauberHand();
     // Ladekugel vor der Hand (in Blickrichtung), damit man sie von hinten sieht
-    const vorHand = () => { const v = 0.3 + 0.35 * this.ladung; return hand().add(V(Math.sin(this.steuerung.blick) * v, 0.12 + 0.2 * this.ladung, Math.cos(this.steuerung.blick) * v)); };
+    // neue Clips: die Kugel schwebt zwischen den Händen, die mit ihr aufgehen
+    const neu = this.magierNeu;
+    const vorHand = () => { const v = neu ? 0.16 + 0.1 * this.ladung : 0.3 + 0.35 * this.ladung; return hand().add(V(Math.sin(this.steuerung.blick) * v, neu ? 0.03 : 0.12 + 0.2 * this.ladung, Math.cos(this.steuerung.blick) * v)); };
     const zb = this.zauberbild;
     const z = this.zauberNun;
     const B = this.blitzArt, G = this.giftArt, W = this.wasserArt, Er = this.erdArt, ZE = this.E.zauber;
@@ -1063,7 +1095,7 @@ export class Waffen {
           this.bassKit('schwung', 0.5 + 0.7 * this.ladung);
           // Rückmeldung 11.12.: Loslassen muss sofort werfen. Der Wurf beginnt kurz vor dem Abwurf (Bild 7 statt 0), schneller:
           // die Kugel fliegt nach 0,09 s (vorher 0,33 s)
-          const g = this.gesten && GESTE.wurf;
+          const g = this.geste('wurf');
           const d = g ? h.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.05, aus: 0.25, tempo: g.tempo })
             : h.spiele('Zauber_Feuerball_Wurf', { von: 7 / 30, voll: true, ein: 0.05, aus: 0.25, tempo: 1.5 });
           z.frei = g ? (g.kontakt - g.von) / 30 / g.tempo : 4 / 30 / 1.5; z.dauer = g ? (g.kontakt - g.von + ERHOLT) / 30 / g.tempo : d * 0.8; z.ladung = this.ladung;
@@ -1133,7 +1165,10 @@ export class Waffen {
       return;
     }
     if (links && this.druck >= HALTEN) {
-      if (this.gesten) { const g = GESTE.laden; h.spiele(g.clip, { von: g.von / 30, bis: g.bis / 30, voll: true, halten: true, ein: 0.08 }); }
+      this.handSeite = null;
+      // Kugel zwischen den Händen: sie gehen auf, während sie wächst (2 s), danach halten sie zitternd
+      if (neu) { h.spiele('Magier_Laden', { voll: true, ein: 0.08, aus: 0.1 }); h.halte('Magier_Laden_Voll', { schleife: true, voll: true, ein: 0.12 }); }
+      else if (this.gesten) { const g = GESTE.laden; h.spiele(g.clip, { von: g.von / 30, bis: g.bis / 30, voll: true, halten: true, ein: 0.08 }); }
       else { h.spiele('Zauber_Feuerball_Start', { voll: true, ein: 0.06, aus: 0.15 }); h.halte('Zauber_Feuerball_Halten', { schleife: true, voll: true, ein: 0.12 }); }
       this.ladung = 0;
       if (B) {
@@ -1144,8 +1179,8 @@ export class Waffen {
       this.druck = null;
     } else if (losgelassen && this.druck < HALTEN) {
       // Feuerkugel ab Bild 5 (Ausholen schon drin), Freigabe bei Bild 14 (Funke: gleicher Clip, etwas schneller)
-      const g = this.gesten && GESTE.kurz, tempo = g ? g.tempo : B ? 1.35 : 1.3;
-      const dauer = g ? h.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.05, aus: 0.2, tempo }) : h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo });
+      const g = this.kurzGeste(), tempo = g ? g.tempo : B ? 1.35 : 1.3;
+      const dauer = g ? h.spiele(g.clip, { von: g.von / 30, voll: true, ein: g.ein ?? 0.05, aus: 0.2, tempo }) : h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.05, aus: 0.2, tempo });
       const frei = g ? (g.kontakt - g.von) / 30 / tempo : 9 / 30 / tempo;
       this.zauberNun = { art: 'kurz', t: 0, frei, dauer: g ? frei + ERHOLT / 30 / tempo : dauer * 0.75, hand: zb.handFeuer(vorHand(), { folgen: vorHand, radius: B ? 0.12 : 0.19, wachsen: 0.22 }) };
       this.abklingen = ZE.kurz.abkling ?? 0.32;
@@ -1154,25 +1189,26 @@ export class Waffen {
 
   zauberStart(art) {
     const h = this.held, zb = this.zauberbild, ZE = this.E.zauber;
+    this.handSeite = null;
     const hand = () => this.zauberHand().add(V(Math.sin(this.steuerung.blick) * 0.2, 0.08, Math.cos(this.steuerung.blick) * 0.2));
     if (art === 'kette' || art === 'gabel' || art === 'seuche' || art === 'sog') {
       // schneller Wurf aus dem Feuerkugel-Clip (Freigabe Bild 14)
-      const g = this.gesten && GESTE.q;
-      if (g) { h.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.03, aus: 0.15, tempo: g.tempo }); this.zauberNun = { art, t: 0, frei: (g.kontakt - g.von) / 30 / g.tempo, dauer: (g.kontakt - g.von + ERHOLT) / 30 / g.tempo }; }
+      const g = this.geste('q');
+      if (g) { h.spiele(g.clip, { von: g.von / 30, voll: true, ein: g.erholt ? 0.06 : 0.03, aus: g.erholt ? 0.25 : 0.15, tempo: g.tempo }); this.zauberNun = { art, t: 0, frei: (g.kontakt - g.von) / 30 / g.tempo, dauer: (g.kontakt - g.von + (g.erholt ?? ERHOLT)) / 30 / g.tempo }; }
       else { const dauer = h.spiele('Zauber_Feuerkugel', { von: 5 / 30, voll: true, ein: 0.03, aus: 0.15, tempo: 1.4 }); this.zauberNun = { art, t: 0, frei: 9 / 30 / 1.4, dauer: dauer * 0.7 }; }
       zb.handFeuer(hand(), { folgen: hand, art: 'irr', radius: 0.11, wachsen: 0.1, dauer: 0.25 });
       this.cd.q = ZE.q.abkling;
     } else if (art === 'glut' || art === 'faul' || art === 'welle' || art === 'spitzen' || art === 'erdwall') {
       // Glutring (Faulnebel, Welle, Spitzen und Erdwall ebenso): Buch hoch, Hand in den Boden (Bild 23), dann läuft der Ring los
       // mit Gesten: Spitzen (Q der Erde) als Erdblock, die übrigen als Peitschen-Schwung, der den Ring auslöst
-      const g = this.gesten && (art === 'spitzen' ? GESTE.q : GESTE.e);
-      if (g) { h.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.05, aus: 0.25, tempo: g.tempo }); this.zauberNun = { art, t: 0, frei: (g.kontakt - g.von) / 30 / g.tempo, dauer: (g.kontakt - g.von + ERHOLT) / 30 / g.tempo }; }
+      const g = this.geste(this.magierNeu ? (art === 'spitzen' || art === 'erdwall' ? 'heben' : art === 'welle' ? 'welle' : 'e') : art === 'spitzen' ? 'q' : 'e');
+      if (g) { h.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.05, aus: 0.25, tempo: g.tempo }); this.zauberNun = { art, t: 0, frei: (g.kontakt - g.von) / 30 / g.tempo, dauer: (g.kontakt - g.von + (g.erholt ?? ERHOLT)) / 30 / g.tempo }; }
       else { const dauer = h.spiele('Zauber_Glutring', { voll: true, ein: 0.05, aus: 0.25, tempo: 1.25 }); this.zauberNun = { art, t: 0, frei: 23 / 30 / 1.25, dauer: dauer * 0.62 }; }
       if (art === 'spitzen') this.cd.q = ZE.q.abkling; else this.cd.e = ZE.e.abkling;
       zb.handFeuer(hand(), { folgen: hand, radius: 0.14, wachsen: 0.45, dauer: 0.6 });
     } else if (art === 'sprung') {
       // Blitzsprung: Glutring-Clip bis Bild 12 (laden, Bögen über den Helden), dann fährt er als Blitz los
-      const g = this.gesten && GESTE.sprung;
+      const g = this.geste('sprung');
       if (g) h.spiele(g.clip, { von: g.von / 30, bis: g.bis / 30, tempo: 1.1, voll: true, halten: true, ein: 0.1 });
       else h.spiele('Zauber_Glutring', { von: 2 / 30, bis: 12 / 30, tempo: 1.1, voll: true, halten: true, ein: 0.1 });
       this.zauberNun = { art, t: 0, phase: 'laden', T0: 0.45, blick: this.kam.gier + Math.PI };
@@ -1677,7 +1713,7 @@ export class Waffen {
   blutmond() {
     const F = this.E.zauber.f, f = this.steuerung.fuss.clone();
     this.ulti = 0;
-    const g = this.gesten && GESTE.blutmond;
+    const g = this.geste('blutmond');
     if (g) this.held.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.06, aus: 0.35, tempo: g.tempo });
     else this.held.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: 1.6 });
     this.effekte.wucht?.({ wackeln: 10 }); this.bassKit('schlag', 1.4);
@@ -2100,8 +2136,8 @@ export class Waffen {
       z.phase = 'landung'; z.t = 0;
       s.zurueck(z.land, z.blick);
       h.huelle.visible = true;
-      const g = this.gesten && GESTE.landung;
-      const dauer = h.spiele(g ? g.clip : 'Zauber_Glutring', { von: 17 / 30, tempo: 1.1, voll: true, ein: 0.02, aus: 0.25 });
+      const g = this.geste('landung');
+      const dauer = h.spiele(g ? g.clip : 'Zauber_Glutring', { von: (g ? g.von : 17) / 30, tempo: 1.1, voll: true, ein: 0.02, aus: 0.25 });
       z.frei = (23 - 17) / 30 / 1.1; z.dauer = Math.min(dauer, 0.6);
     } else if (z.phase === 'landung') {
       if (!z.fertig && z.t >= z.frei) {
@@ -2148,10 +2184,10 @@ export class Waffen {
     // viele Ziele: Kerben enger setzen, damit alle vor der Entladung glühen
     const kerbeAb = Math.min(U.kerbeAb, (U.los - 0.3 - U.kerbe) / Math.max(1, ziele.length - 1));
     // mit Gesten: Arm über dem Kopf halten (Bodenschlag bis Bild 12), der Rest startet so, dass die Hände beim Ruck (los) den Boden treffen
-    const g = this.gesten && GESTE.ulti;
-    const dauer = g ? h.spiele(g.clip, { von: g.von / 30, bis: g.bis / 30, voll: true, halten: true, ein: 0.1 }) : h.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: U.tempo });
+    const g = this.geste('ulti'), ganz = !!g && g.bis == null;   // ganz: der neue Clip läuft durch, Kontakt genau beim Ruck
+    const dauer = ganz ? h.spiele(g.clip, { voll: true, ein: 0.08, aus: 0.35, tempo: g.kontakt / 30 / U.los }) : g ? h.spiele(g.clip, { von: g.von / 30, bis: g.bis / 30, voll: true, halten: true, ein: 0.1 }) : h.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: U.tempo });
     this.zauberNun = { art: 'ulti', t: 0, dauer: g ? U.los + 0.4 : Math.max(U.los + 0.4, dauer - 0.3), clip: g ? g.clip : 'Zauber_Ulti', blick, wz: null,
-      schlag: g ? U.los - (g.kontakt - g.bis) / 30 : null };
+      schlag: g && !ganz ? U.los - (g.kontakt - g.bis) / 30 : null };
     const blitz = this.blitzArt, gift = this.giftArt, wasser = this.wasserArt, erde = this.erdArt, F = this.E.zauber.f;
     // Pesthauch: Gas wird im Einfrieren in die Hand gesogen, die Wolke liegt danach an griff.wolke
     // Schwarzwasser: Wasser steigt in die Hand, hinter der Mitte wächst die Wand (griff.flut)
