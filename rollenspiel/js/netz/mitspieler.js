@@ -10,6 +10,7 @@ import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.118';
 import { AKTIV } from '../kampf/elemente.js?v=n0.118';
 import { clipAnwenden } from './spiegel.js?v=n0.118';
 import { SILHOUETTE } from './profilbild.js?v=n0.118';
+import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.118';
 import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -25,8 +26,7 @@ class Figur {
     const held = this.held = vorlage.klon({});
     held.huelle.visible = false;
     szene.add(held.huelle);
-    this.mats = [];
-    held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive) this.mats.push(m); });
+    this.matsSammeln();
     this.kapsel = new Kapsel(welt, V(nr * 3, UNTEN, 0), { radius: 0.3, hoehe: 1.8, gruppen: GRUPPE_GEGNER });
     this.kapsel.collider.setEnabled(false); this.colliderAn = false;
     this.schweif = effekte.schweif('#ffffff', 14);
@@ -46,6 +46,18 @@ class Figur {
     this.leben = 100; this.max = 100; this.nach = 1; this.leuchten = 0; this.name = '';
   }
 
+  matsSammeln() {
+    this.mats = [];
+    this.held.innen.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m.emissive) this.mats.push(m); });
+  }
+  // Figur und Waffe der Klasse dieses Spielers. Eigene Materialien, sonst leuchten bei einem Treffer alle Figuren derselben Datei auf
+  async klasseZeigen(klasse) {
+    const { loader } = this.gruppe;
+    if (!loader || !await klasseAnziehen(loader, this.held, klasse)) return;
+    this.held.innen.traverse(o => { if (o.isSkinnedMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+    this.matsSammeln();
+  }
+
   // Waffen des eigenen Helden als Kopien an dieselben Griffe (nach waffen.laden_)
   waffenVon(vorlage) {
     for (const [name, w] of Object.entries(vorlage.waffen)) {
@@ -54,6 +66,7 @@ class Figur {
       const rahmen = g === 'Griff_R' ? 'R' : g === 'Griff_L' ? 'L' : g;
       if (rahmen) this.held.waffeAn(name, w.obj.clone(true), rahmen);
     }
+    if (this.gruppe.loader) waffenAnziehen(this.gruppe.loader, this.held);
   }
 
   // ---------- Kommen und Gehen ----------
@@ -66,6 +79,7 @@ class Figur {
   }
   profil(p) {
     this.name = p?.name || 'Mitspieler';
+    if (p?.klasse) this.klasseZeigen(p.klasse);
     this.leiste.querySelector('span').textContent = this.name;
     this.zeile.querySelector('b').textContent = this.name;
     const bild = p?.bild || SILHOUETTE;
@@ -200,8 +214,8 @@ class Figur {
 
 // Die Gruppe: bis zu drei Plätze. Für Ziele sieht sie aus wie eine Gruppe (handles, liste), getroffen wird die einzelne Figur.
 export class Mitspieler {
-  constructor({ szene, welt, kamera, vorlage, effekte, plaetze = 3 }) {
-    Object.assign(this, { szene, welt, kamera, vorlage, effekte });
+  constructor({ szene, welt, kamera, vorlage, effekte, loader = null, plaetze = 3 }) {
+    Object.assign(this, { szene, welt, kamera, vorlage, effekte, loader });
     this.senden = null;
     this.friedlich = false;   // Welle läuft: Spieler treffen sich nicht
     this.leisten = document.createElement('div');

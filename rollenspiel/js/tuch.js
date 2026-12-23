@@ -1,0 +1,176 @@
+// Stoff an der Figur: Umhang, Mantelschoß, Zopf. Die Figur bringt ein grobes Gitter aus Zusatzknochen mit (Tuch_<Name>_<Reihe>_<Spalte>,
+// aus Blender, Daten in userData.info der ersten Knochen). Hier schwingen die Gitterpunkte: Schwerkraft, Fahrtwind, Trägheit,
+// Kapseln an Beinen, Rumpf und Armen halten den Stoff vom Körper weg. Die oberste Reihe hängt am Körper.
+// Ohne diese Datei bleiben die Knochen starr an Brust und Hüfte, die Figur bleibt also auch dann heil.
+import * as T from 'drei';
+
+const SCHRITT = 1 / 60, G = 9.81, RAND = 0.012;
+const M = new T.Matrix4(), V = new T.Vector3();
+const rein = n => n.replace(/[\[\].:/]/g, '');
+
+export class Tuch {
+  constructor(wurzel, info, knochen, koerper) {
+    this.i = info; this.R = info.R; this.C = info.C; this.n = this.R * this.C; this.knochen = knochen; this.wurzel = wurzel;
+    this.p = new Float32Array(this.n * 3); this.alt = new Float32Array(this.n * 3); this.zeigt = new Float32Array(this.n * 3);
+    // Halterung der obersten Reihe: Orte in den Körperknochen (Ruhelage)
+    const ruhe = knochen.map(b => new T.Vector3().fromArray(b.userData.ruhe)), inv = k => new T.Matrix4().fromArray(k.userData.ruheInv);
+    this.ort = knochen.map(b => new T.Vector3().fromArray(b.userData.ort));
+    this.halt = info.halt.map((h, c) => h.map(([n, w]) => ({ b: koerper[rein(n)], w, v: ruhe[c].clone().applyMatrix4(inv(koerper[rein(n)])) })));
+    this.kapseln = info.kapseln.map(k => ({ a: koerper[rein(k[0])], b: koerper[rein(k[4])],
+      va: new T.Vector3(k[1], k[2], k[3]).applyMatrix4(inv(koerper[rein(k[0])])), vb: new T.Vector3(k[5], k[6], k[7]).applyMatrix4(inv(koerper[rein(k[4])])),
+      ra: k[8], rb: k[9], A: new T.Vector3(), B: new T.Vector3() }));
+    // Verbindungen: längs steif, quer weich (Falten gehen auf und zu), Diagonalen und Biegung
+    const L = [], R = this.R, C = this.C, q = (r, c) => r * C + c, d = (a, b) => ruhe[a].distanceTo(ruhe[b]);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (r + 1 < R) L.push([q(r, c), q(r + 1, c), info.laengs[r][c], 1, 1.02, 0.9]);
+      if (c + 1 < C) L.push([q(r, c), q(r, c + 1), info.quer[r][c], 0.8, 1 + (info.dehn - 1) * r / (R - 1), 0.3]);
+      if (r + 1 < R && c + 1 < C) { L.push([q(r, c), q(r + 1, c + 1), d(q(r, c), q(r + 1, c + 1)), 0.8, 1.25, 0.05], [q(r, c + 1), q(r + 1, c), d(q(r, c + 1), q(r + 1, c)), 0.8, 1.25, 0.05]); }
+      if (r + 2 < R) L.push([q(r, c), q(r + 2, c), info.laengs[r][c] + info.laengs[r + 1][c], 0.8, 1.02, 0.03]);
+    }
+    if (info.zu) for (let r = 0; r < R; r++) L.push([q(r, C - 1), q(r, 0), d(q(r, C - 1), q(r, 0)), 0.62, 1 + (info.dehn - 1) * r / (R - 1), 0.12]);
+    this.L = L; this.rest = 0; this.lauf = 0; this.ruhe = ruhe;
+    this.rahmenRuhe = knochen.map((_, i) => this.rahmen(i, j => ruhe[j], new T.Matrix4()).transpose());
+    this.eltern = [...new Set(knochen.map(b => b.parent))].map(o => ({ o, inv: new T.Matrix4() }));
+    for (const b of knochen) { b.matrixAutoUpdate = false; b.userData.elternNr = this.eltern.findIndex(e => e.o === b.parent); }
+    this.start = false;
+  }
+
+  // Achsenkreuz eines Gitterpunkts aus seinen Nachbarn (nur Drehung)
+  rahmen(i, ort, ziel) {
+    const { R, C } = this, r = (i / C) | 0, c = i % C, X = Tuch.x, Y = Tuch.y, Z = Tuch.z;
+    Y.copy(ort(Math.min(R - 1, r + 1) * C + c)).sub(V.copy(ort(Math.max(0, r - 1) * C + c))).normalize();
+    if (C > 1) {
+      const li = this.i.zu ? (c + C - 1) % C : Math.max(0, c - 1), re = this.i.zu ? (c + 1) % C : Math.min(C - 1, c + 1);
+      X.copy(ort(r * C + re)).sub(V.copy(ort(r * C + li)));
+    } else X.copy(this.quer || Tuch.ex);
+    X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y);
+    return ziel.makeBasis(X, Y, Z);
+  }
+
+  // Weltorte von Halterung und Kapseln
+  koerper() {
+    const p = this.p;
+    this.halt.forEach((h, c) => {
+      let x = 0, y = 0, z = 0;
+      for (const q of h) { V.copy(q.v).applyMatrix4(q.b.matrixWorld); x += V.x * q.w; y += V.y * q.w; z += V.z * q.w; }
+      this.ziel[c * 3] = x; this.ziel[c * 3 + 1] = y; this.ziel[c * 3 + 2] = z;
+    });
+    for (const k of this.kapseln) { k.A.copy(k.va).applyMatrix4(k.a.matrixWorld); k.B.copy(k.vb).applyMatrix4(k.b.matrixWorld); }
+    return p;
+  }
+
+  stossen(x, y, z) {   // schiebt einen Punkt aus allen Kapseln; Ergebnis in Tuch.aus
+    const s = this.mass, o = Tuch.aus; o[0] = x; o[1] = y; o[2] = z; let traf = false;
+    for (const k of this.kapseln) {
+      const A = k.A, B = k.B, dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = dx * dx + dy * dy + dz * dz;
+      const t = l > 1e-8 ? Math.min(1, Math.max(0, ((o[0] - A.x) * dx + (o[1] - A.y) * dy + (o[2] - A.z) * dz) / l)) : 0;
+      const ex = o[0] - A.x - dx * t, ey = o[1] - A.y - dy * t, ez = o[2] - A.z - dz * t, r = (k.ra + (k.rb - k.ra) * t + RAND) * s, e = ex * ex + ey * ey + ez * ez;
+      if (e < r * r && e > 1e-10) { const f = r / Math.sqrt(e) - 1; o[0] += ex * f; o[1] += ey * f; o[2] += ez * f; traf = true; }
+    }
+    return traf;
+  }
+
+  // dt in s, boden = Höhe des Bodens, wind = {x, z} in m/s
+  bild(dt, boden = -1e9, wind = null) {
+    const { C, p } = this;
+    this.mass = this.wurzel.matrixWorld.getMaxScaleOnAxis(); this.ziel ||= new Float32Array(C * 3); this.quer ||= new T.Vector3();
+    this.quer.setFromMatrixColumn(this.knochen[0].parent.matrixWorld, 0);
+    this.koerper();
+    // Zielform: so hängt der Stoff in der Ruhelage der Vorlage; eine schwache Feder zieht dahin zurück (kein Zusammenfallen im Stand)
+    this.form ||= new Float32Array(this.n * 3);
+    for (let i = C; i < this.n; i++) { V.copy(this.ort[i]).applyMatrix4(this.knochen[i].parent.matrixWorld); this.form[i * 3] = V.x; this.form[i * 3 + 1] = V.y; this.form[i * 3 + 2] = V.z; }
+    const weit = this.start ? Math.hypot(this.ziel[0] - p[0], this.ziel[1] - p[1], this.ziel[2] - p[2]) : 9;
+    if (weit > 1.2 * this.mass) { this.stellen(); }          // erster Aufruf, Sprung über eine Tür, Neustart: Stoff in Ruhelage mitnehmen
+    this.rest = Math.min(this.rest + dt, SCHRITT * 3);
+    const m = Math.floor(this.rest / SCHRITT + 1e-6);
+    if (m > 0) {
+      this.vor ||= new Float32Array(C * 3); this.vor.set(p.subarray(0, C * 3)); this.rest -= m * SCHRITT;
+      for (let s = 1; s <= m; s++) this.schritt(s / m, boden, wind);
+    }
+    this.zeigen();
+  }
+
+  stellen() {
+    const { n, p, alt } = this;
+    // Ruhelage über den Elternknochen
+    for (let i = 0; i < n; i++) { const b = this.knochen[i]; V.copy(this.ort[i]).applyMatrix4(b.parent.matrixWorld); p[i * 3] = V.x; p[i * 3 + 1] = V.y; p[i * 3 + 2] = V.z; }
+    p.set(this.ziel, 0); alt.set(p); this.start = true; this.rest = 0;
+    for (let k = 0; k < 20; k++) this.schritt(1, -1e9, null);
+    alt.set(p);
+  }
+
+  schritt(t, boden, wind) {
+    const { n, C, R, p, alt, L } = this, s = this.mass, h2 = SCHRITT * SCHRITT, zug = Math.exp(-this.i.luft * 1.6 * SCHRITT * 1.5);
+    this.lauf += SCHRITT;
+    const fe = this.i.feder ?? 0.007;
+    const boe = 0.6 + 0.4 * Math.sin(this.lauf * 1.7) + 0.25 * Math.sin(this.lauf * 4.3), wx = (wind?.x || 0) * boe, wz = (wind?.z || 0) * boe;
+    for (let c = 0; c < C * 3; c++) p[c] = alt[c] = this.vor ? this.vor[c] + (this.ziel[c] - this.vor[c]) * t : this.ziel[c];
+    for (let i = C; i < n; i++) {
+      const a = i * 3, u = 1 + 0.12 * Math.sin(this.lauf * 5.1 + i * 1.9);
+      let vx = (p[a] - alt[a]) * zug, vy = (p[a + 1] - alt[a + 1]) * zug, vz = (p[a + 2] - alt[a + 2]) * zug;
+      const v = Math.hypot(vx, vy, vz), gr = 0.16 * s; if (v > gr) { const f = gr / v; vx *= f; vy *= f; vz *= f; }
+      alt[a] = p[a]; alt[a + 1] = p[a + 1]; alt[a + 2] = p[a + 2];
+      vx += (this.form[a] - p[a]) * fe; vy += (this.form[a + 1] - p[a + 1]) * fe; vz += (this.form[a + 2] - p[a + 2]) * fe;
+      p[a] += vx + wx * u * this.i.luft * h2 * 3; p[a + 1] += vy - G * this.i.schwer * h2 * s; p[a + 2] += vz + wz * u * this.i.luft * h2 * 3;
+    }
+    for (let k = 0; k < 4; k++) {
+      for (const [a, b, l, min, max, w] of L) {
+        const i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], d = Math.hypot(x, y, z) || 1e-6, r = l * s;
+        let f = (d - r) * w; if (d > r * max) f = d - r * max * (1 - w) - r * w; else if (d < r * min) f = (d - r * min) * 0.6;
+        f /= d; const fa = a < C ? 0 : b < C ? 1 : 0.5, fb = b < C ? 0 : a < C ? 1 : 0.5;
+        p[i] += x * f * fa; p[i + 1] += y * f * fa; p[i + 2] += z * f * fa; p[j] -= x * f * fb; p[j + 1] -= y * f * fb; p[j + 2] -= z * f * fb;
+      }
+      if (k & 1) this.kollision(boden);
+    }
+  }
+
+  kollision(boden) {
+    const { n, C, R, p, alt } = this, o = Tuch.aus, s = this.mass, u = boden + 0.03 * s;
+    for (let i = C; i < n; i++) {
+      const a = i * 3;
+      if (this.stossen(p[a], p[a + 1], p[a + 2])) { p[a] = o[0]; p[a + 1] = o[1]; p[a + 2] = o[2]; for (let k = 0; k < 3; k++) alt[a + k] += (p[a + k] - alt[a + k]) * 0.35; }
+      if (p[a + 1] < u) { p[a + 1] = u; alt[a] += (p[a] - alt[a]) * 0.4; alt[a + 2] += (p[a + 2] - alt[a + 2]) * 0.4; }
+    }
+    // Feldmitten und Kantenmitten: dünne Waden zwischen zwei Gitterpunkten
+    const cn = this.i.zu ? C : C - 1;
+    for (let r = 0; r + 1 < R; r++) for (let c = 0; c < Math.max(cn, 1); c++) {
+      const e = C === 1 ? c : (c + 1) % C, q = [r * C + c, r * C + e, (r + 1) * C + c, (r + 1) * C + e];
+      for (let m = 0; m < 3; m++) {
+        const ids = m === 0 ? q : m === 1 ? [q[0], q[2]] : [q[2], q[3]]; let x = 0, y = 0, z = 0;
+        for (const i of ids) { x += p[i * 3]; y += p[i * 3 + 1]; z += p[i * 3 + 2]; }
+        const k = 1 / ids.length; x *= k; y *= k; z *= k;
+        if (this.stossen(x, y, z)) { const dx = o[0] - x, dy = o[1] - y, dz = o[2] - z; for (const i of ids) if (i >= C) { const a = i * 3; p[a] += dx; p[a + 1] += dy; p[a + 2] += dz; alt[a] += dx * 0.8; alt[a + 1] += dy * 0.8; alt[a + 2] += dz * 0.8; } }
+      }
+    }
+  }
+
+  // Gitterpunkte auf die Knochen legen (im Raum des Elternknochens, damit nichts nachhinkt)
+  zeigen() {
+    const p = this.p, s = this.mass, ort = j => Tuch.o.set(p[j * 3], p[j * 3 + 1], p[j * 3 + 2]);
+    for (const e of this.eltern) e.inv.copy(e.o.matrixWorld).invert();
+    for (let i = 0; i < this.n; i++) {
+      const b = this.knochen[i]; this.rahmen(i, ort, M).multiply(this.rahmenRuhe[i]); M.scale(Tuch.s.set(s, s, s)); M.setPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+      b.matrix.multiplyMatrices(this.eltern[b.userData.elternNr].inv, M); b.matrixWorldNeedsUpdate = true;
+    }
+  }
+}
+Tuch.x = new T.Vector3(); Tuch.y = new T.Vector3(); Tuch.z = new T.Vector3(); Tuch.o = new T.Vector3(); Tuch.s = new T.Vector3(); Tuch.ex = new T.Vector3(1, 0, 0); Tuch.aus = new Float32Array(3);
+
+// Zusatzknochen aus einer Figuren-Datei an ein laufendes Skelett hängen. bones/inv = Skelett der Datei; ziel = {Name: Knochen der Figur}
+export function tuchKnochen(bones, inv, ziel) {
+  const I = new T.Matrix4();
+  bones.forEach((b, i) => { if (ziel[b.name] && !b.userData.tuch) ziel[b.name].userData.ruheInv = inv[i].toArray(); });
+  bones.forEach((b, i) => {
+    if (!b.userData.tuch) return;
+    const n = new T.Bone(); n.name = b.name; n.position.copy(b.position); n.quaternion.copy(b.quaternion); n.scale.copy(b.scale); n.updateMatrix();
+    n.userData = { ...b.userData, ruhe: new T.Vector3().setFromMatrixPosition(I.copy(inv[i]).invert()).toArray(), ort: b.position.toArray() };
+    ziel[b.parent.name].add(n); ziel[b.name] = n;
+  });
+}
+
+// Alle Tücher einer Figur (auch eines Klons) aus ihren Knochen aufbauen
+export function tuecherFinden(wurzel) {
+  const gruppen = {}, koerper = {};
+  wurzel.traverse(o => { if (!o.isBone) return; if (o.userData.tuch) (gruppen[o.userData.tuch] ||= []).push(o); else koerper[o.name] ||= o; });
+  return Object.values(gruppen).map(k => { k.sort((a, b) => a.userData.r - b.userData.r || a.userData.c - b.userData.c); return new Tuch(wurzel, k[0].userData.info, k, koerper); });
+}

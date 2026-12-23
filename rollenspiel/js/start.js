@@ -10,7 +10,8 @@ import * as lichtung from './lichtung.js?v=n0.118';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
 import { Eingabe } from './eingabe.js?v=n0.118';
 import { Verfolger } from './kamera.js?v=n0.118';
-import { Held } from './held.js?v=n0.118';
+import { Held, FIGURSICHT } from './held.js?v=n0.118';
+import { klasseAnziehen } from './figuren56.js?v=n0.118';
 import { Steuerung } from './steuerung.js?v=n0.118';
 import { Pruefstand } from './pruefstand.js?v=n0.118';
 import { Regler } from './regler.js?v=n0.118';
@@ -214,6 +215,7 @@ async function start() {
 
   fortschritt(0.45, 'Figur …');
   const held = await new Held().laden(loader, 'mann');
+  FIGURSICHT.kamera = grafik.kamera;   // Netzstufen der Figuren nach Abstand
   grafik.szene.add(held.huelle);
   if (wald) {
     fortschritt(0.52, 'Wald …');
@@ -273,7 +275,7 @@ async function start() {
   try { await figuren?.(held, loader, grafik.r); } catch (e) { console.warn('Figuren der Karte:', e); }
   fortschritt(0.7, 'Rüstzeug …');
   // Zu zweit: der andere Held, gebaut wie die Gegner vor dem Anhängen der Waffen; ist ein Ziel wie Puppen und Gegner
-  const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte });
+  const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, loader });
   // Großer Gegner der Insel (marker.boss): eigene Ziele-Gruppe mit Schwachstellen. Insel 6: der Glockenleib (kampf/glockenleib.js),
   // Insel 7: das Tor mit den drei Pfeilern (kampf/apsis.js)
   let boss = null;
@@ -333,6 +335,8 @@ async function start() {
   // Konto im Hintergrund prüfen (angemeldet: eine Heldenerschaffung hier im Spiel landet im Konto, Werte gehen ans Konto)
   const kontoModul = import('./konto/konto.js?v=n0.118').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
   await waffen.laden_(loader);
+  // Figur und Waffe der Klasse (figuren56.js), nachdem Gegner, Leute und Mitspieler ihre Klone haben
+  await klasseAnziehen(loader, held, klasse);
   waffen.imKampf = () => gegner.gruppen.some(G => G.zustand === 'kampf') || (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand));
   fortschritt(0.74, 'Welt …');
   mitspieler.waffenVon(held);
@@ -503,7 +507,7 @@ async function start() {
   };
   // Für automatische Prüfungen (nur mit ?ohnefang): Zugriff auf Figur und Steuerung
   // ?tg: Prüf-Zugriff wie bei ?ohnefang, aber sonst wie im echten Spiel (Pause, Maus, Konto)
-  if (kq.has('ohnefang') || kq.has('tg')) window.__tg = { steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, strohmaenner, ziele, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, boss, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler, krypta, innen, druck, windSchweif, kamWaende };
+  if (kq.has('ohnefang') || kq.has('tg')) window.__tg = { klasseAnziehen: k => klasseAnziehen(loader, held, k), steuerung, kapsel, held, kam, welt, plattformen, waffen, puppen, strohmaenner, ziele, effekte, gezeichnet, zauberbild, zahlen, eingabe, gegner, boss, zustand, kampfplatz, tageszeit, grafik, netz, mitspieler, krypta, innen, druck, windSchweif, kamWaende };
 
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
@@ -626,6 +630,7 @@ async function start() {
   };
   const wahl = new Heldenwahl(h => {
     waffen.klasseSetzen(h.klasse, h.waffe);
+    klasseAnziehen(loader, held, h.klasse);
     waffen.elementSetzen(h.element);
     if (wahl.test) testMerken({ klasse: h.klasse, waffe: h.waffe, element: h.element });
     else { heldJetzt = h; zustand.stufe = Math.max(1, h.stufe || 1); zustand.xp = h.xp || 0; }   // neu erschaffen (Einladelink ohne Helden)

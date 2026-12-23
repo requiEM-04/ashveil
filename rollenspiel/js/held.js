@@ -6,6 +6,7 @@
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.118';
 import { FussIK } from './fuss_ik.js?v=n0.118';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.118';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -34,6 +35,10 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };
 const OBEN_ACHSE = new T.Vector3(0, 1, 0);
+// Figuren 5.6: Geometrie jeder Stufe -> [nah, mittel, fern] (Klone teilen sich die Geometrie und finden so ihre Stufen wieder)
+const NETZSTUFEN = new WeakMap();
+// Kamera für die Netzstufen (start.js setzt sie) und Abstände (m), ab denen die mittlere und die ferne Stufe gilt; zurück mit etwas Luft, damit nichts flackert
+export const FIGURSICHT = { kamera: null, stufen: [9, 22], luft: 1 };
 // Weitere Clip-Dateien, die nur eine Karte braucht (Elbfurt: leib_clips.glb). Die Karte meldet sie in laden(), vor dem Helden.
 export const clipDateienDazu = (...l) => { for (const p of l) if (!CLIP_DATEIEN.includes(p)) CLIP_DATEIEN.push(p); };
 // Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)
@@ -242,6 +247,72 @@ export class Held {
     return this.aufbauen(innen, clips);
   }
 
+  // Figuren 5.6: ganze Figur (Haut, Kleidung, Haar) einer Datei auf dieses Skelett setzen. Skelett, Clips, Griffe und Waffen bleiben,
+  // die bisherigen Haut- und Kleidungsnetze gehen raus. So wechselt auch die Klasse mitten im Spiel nur die Netze.
+  // Netze …_LOD1/_LOD2 teilen sich die Punkte mit dem Hauptnetz (nur eigene Indizes): stufe(0…2) schaltet um.
+  kleiden(gltf) {
+    const knochen = {}, alt = [], neu = [];
+    let ziel = null;
+    this.innen.traverse(o => {
+      if (o.isBone && !o.userData.tuch) knochen[o.name] ||= o;
+      if (o.isSkinnedMesh) { ziel ||= o.parent; alt.push(o); }
+      if (o.isBone && o.userData.tuch) alt.push(o);
+    });
+    gltf.scene.traverse(o => { if (o.isSkinnedMesh) neu.push(o); });
+    if (!neu.length) return this;
+    ziel ||= this.innen;
+    for (const o of alt) o.parent?.remove(o);
+    const q = neu[0].skeleton;
+    tuchKnochen(q.bones, q.boneInverses, knochen);
+    const sk = new T.Skeleton(q.bones.map(b => knochen[b.name]), q.boneInverses.map(m => m.clone()));
+    for (const o of neu) {
+      if (/_LOD\d$/.test(o.name)) continue;
+      const n = new T.SkinnedMesh(o.geometry, o.material);
+      n.name = o.name; n.userData.wirft = !/^(Haar|Haut)/.test(o.name);
+      n.castShadow = n.userData.wirft; n.receiveShadow = true; n.frustumCulled = false;
+      n.bind(sk, o.bindMatrix.clone());
+      ziel.add(n);
+      const stufen = [o.geometry, ...[1, 2].map(k => neu.find(x => x.name === o.name + '_LOD' + k)?.geometry).filter(Boolean)];
+      for (const g of stufen) NETZSTUFEN.set(g, stufen);
+    }
+    this.stoffFinden();
+    return this;
+  }
+
+  // Netzstufen und schwingenden Stoff dieser Figur einsammeln (nach dem Ankleiden, auch bei Klonen); alte Figuren haben beides nicht
+  stoffFinden() {
+    this.netze56 = [];
+    this.innen.traverse(o => { const stufen = o.isSkinnedMesh && NETZSTUFEN.get(o.geometry); if (stufen) { o.geometry = stufen[0]; o.visible = true; this.netze56.push({ n: o, stufen }); } });
+    if (!this.netze56.length) this.netze56 = null;
+    this.lod = 0;
+    this.tuecher = this.netze56 ? tuecherFinden(this.innen) : [];
+  }
+
+  // Netzstufe nach Abstand: 0 nah, 1 mittel, 2 fern; kleine Haarnetze ohne eigene Stufen fallen in der Ferne weg
+  stufe(k) {
+    if (!this.netze56 || k === this.lod) return;
+    this.lod = k;
+    for (const { n, stufen } of this.netze56) { n.geometry = stufen[Math.min(k, stufen.length - 1)]; if (/^Haar/.test(n.name) && stufen.length === 1) n.visible = k < 2 || n.name === 'HaarKopf'; }
+  }
+
+  // Einmal je Bild: Stufe nach dem Abstand zur Kamera. stufeFest (Zahl): feste Stufe, z. B. fürs Profilbild
+  stufeWaehlen() {
+    if (!this.netze56) return;
+    if (this.stufeFest != null) { this.stufe(this.stufeFest); return; }
+    if (!FIGURSICHT.kamera) return;
+    const d = this.huelle.position.distanceTo(FIGURSICHT.kamera.position), j = this.lod;
+    let k = 0;
+    while (k < FIGURSICHT.stufen.length && d > FIGURSICHT.stufen[k] - (j > k ? FIGURSICHT.luft : 0)) k++;
+    this.stufe(k);
+  }
+
+  // Umhang, Mantel und Zopf schwingen (tuch.js); nach allen Körperbewegungen des Bildes. In der Ferne (Stufe 2) hängen sie still am Körper.
+  tuchBild(dt) {
+    if (!this.tuecher?.length || !this.huelle.visible || this.lod > 1) return;
+    this.huelle.updateMatrixWorld(true);
+    for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, this.wind);
+  }
+
   // Zweite Figur aus derselben Vorlage (Gegner): Skelett und Kleidung geklont, Clips geteilt, Kleidung nach eigenen Rollenfarben.
   // Vor dem Anhängen der Waffen aufrufen, sonst wandern die Waffen mit in den Klon.
   klon(rollen = {}) {
@@ -308,6 +379,7 @@ export class Held {
     this.zuck = { x: 0, z: 0, vx: 0, vz: 0 };   // kurzer Stoß in Rumpf und Kopf (zucken)
     this.lehne = 0;                             // Vorlehnen beim Anlaufen, Zurücklehnen beim Bremsen
     this.hals = innen.getObjectByName('Neck') || this.kopf;   // Ego-Sicht: Hals mit Kopf, Kapuze und Kragen ausblenden (Knochen fast auf null)
+    this.stoffFinden();
     this.breiteSetzen(W.breite);
 
     // Animation in zwei Hälften
@@ -876,6 +948,8 @@ export class Held {
     this.ruck = Math.max(0, this.ruck - dt * 0.9);
     this.neiger.rotation.z = 0;
     this.neiger.rotation.x = this.neigung + this.ruck + this.lehne;
+    this.stufeWaehlen();
+    this.tuchBild(dt);
   }
 
   // Kampfgang: Gewichte der Richtungs-Clips für this.gehWinkel; liefert den Takt (Doppelschritte/s), bei dem die Füße stehen

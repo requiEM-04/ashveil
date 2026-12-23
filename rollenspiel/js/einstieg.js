@@ -35,8 +35,12 @@ const VORAUS = [
   '../../modelle/waffen/schwert.glb', '../../modelle/waffen/dampfhammer.glb', '../../modelle/waffen/pistole_v3.glb', '../../modelle/waffen/muskete.glb', '../../modelle/waffen/zauberbuch_v2.glb',
   '../../modelle/wald/baum_eiche.glb', '../../modelle/wald/baum_buche.glb', '../../modelle/wald/baum_tanne.glb', '../../modelle/wald/baum_tot.glb', '../../modelle/wald/wald_felsen.glb', '../../modelle/wald/wald_totholz.glb', '../../modelle/wald/laub.webp',
 ];
+// Figur und Waffe der eigenen Klasse (figuren56.js: FIGUR56)
+const VORAUS_KLASSE = { krieger: ['krieger', 'schwert56'], schurke: ['schurkin', 'saebel56'], schuetze: ['schuetze', 'muskete56'], magier: ['magier', 'buch56'] };
 function vorausLaden() {
-  for (const u of VORAUS) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = new URL(u, import.meta.url).href; document.head.appendChild(l); }
+  let klasse = 'krieger'; try { klasse = JSON.parse(localStorage.getItem('ashveil.held'))?.klasse || klasse; } catch (e) { /* ohne Speicher */ }
+  const [figur, waffe] = VORAUS_KLASSE[klasse] || VORAUS_KLASSE.krieger;
+  for (const u of [...VORAUS, `../../modelle/figuren56/${figur}.glb`, `../../modelle/waffen/${waffe}.glb`]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = new URL(u, import.meta.url).href; document.head.appendChild(l); }
 }
 
 // Zurück ins Hauptmenü ohne Neuladen (n0.116, das Vollbild bleibt): start.js baut das Spiel ab und ruft hauptmenueZeigen.

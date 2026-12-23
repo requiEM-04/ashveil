@@ -49,7 +49,7 @@ export class FallWaffe {
   }
   loesen() {
     this.los = true;
-    this.va.clampLength(0, this.tempo); this.vb.clampLength(0, this.tempo * 1.4);
+    this.va.clampLength(0, this.tempo); this.vb.clampLength(0, this.tempo * 1.4); this.va.y = Math.min(this.va.y, 0.8); this.vb.y = Math.min(this.vb.y, 1.2);   // fällt, fliegt nicht hoch
     this.lang = this.A.distanceTo(this.B); this.d = this.B.clone().sub(this.A).normalize();
     this.szene.attach(this.w.obj);
     this.q = this.w.obj.quaternion.clone();
