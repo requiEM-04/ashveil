@@ -42,11 +42,11 @@ export function glutMat(m) {
 }
 
 // Hornscheiben der Laternen: vorher ringsum gleich hell (ein weißer Kasten), jetzt brennt innen eine Flamme, der Rand bleibt dunkles Horn.
-// Lage im Bauteil: Mitte der Laterne bei z = −0,085 m, Flamme etwas unter der Mitte
+// Lage im Bauteil: Hornmantel 1,95 bis 2,25 m hoch, Flamme etwas unter der Mitte
 export function hornMat(m) {
   if (!m || GEMACHT.has(m)) return m;
   GEMACHT.add(m);
-  const q = positionGeometry.sub(vec3(0, -0.045, -0.085)), saat = float(instanceIndex).mul(2.31);
+  const q = positionGeometry.sub(vec3(0, 2.07, 0)), saat = float(instanceIndex).mul(2.31);
   const flack = sin(FEUER_ZEIT.mul(8.7).add(saat)).mul(0.07).add(sin(FEUER_ZEIT.mul(19.3).add(saat.mul(3))).mul(0.05)).add(0.88);
   const d = length(q.mul(vec3(1, 0.72, 1))), hell = exp(pow(max(d.sub(0.078), 0).mul(17), 2).negate()), horn = sin(q.y.mul(140).add(sin(q.x.add(q.z).mul(60)).mul(2))).mul(0.05).add(0.95);
   m.emissiveNode = mix(vec3(0.34, 0.075, 0.012), vec3(2.6, 1.15, 0.32), hell).mul(horn).mul(flack);

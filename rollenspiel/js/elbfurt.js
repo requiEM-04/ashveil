@@ -278,7 +278,7 @@ function bodenKollision(welt) {
   return welt.createCollider(desc.setFriction(0.8));
 }
 
-// ---------- Bausatz-Teile: eine oder mehrere GLB (D.bausatz, Insel 1 lager.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
+// ---------- Bausatz-Teile: eine oder mehrere GLB (D.bausatz, Insel 1 lager_neu.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
 const ERSATZ_FARBE = { zelt: '#6b6253', holz: '#3b2d22', eisen: '#2b2b2a', erde: '#3a3026', stroh: '#7a6a45', tuch: '#5e1a1f' };
 function ersatzForm(art, formen) {
   const f = formen[0];
@@ -344,7 +344,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   const arten = [...new Set(D.teile.map(t => t.art))];
   const fehlen = [];
   // D.bausatz: eine Datei oder eine Liste (Insel 6: hof_neu.glb + kreuzgang_neu.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
-  const dateien = [].concat(D.bausatz || 'lager.glb');
+  const dateien = [].concat(D.bausatz || 'lager_neu.glb');
   const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => werkstoffe(g.scene, d, { stufe: STUFE }), e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   // Erst die oberste Ebene der Dateien, dann Blenders Doppelnamen (balken.004 heißt im Loader balken004), erst zuletzt tiefer liegende
   // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
