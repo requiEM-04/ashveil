@@ -27,7 +27,10 @@ export class Zeichen {
     m.colorNode = Fn(() => {
       // d: Art, Fortschritt, Kraft, Zeit; f: Farbe, Drehung; b: Richtung (x, z), halbe Breite, Länge
       const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(o.xyz).toVar(), r = length(lp.xz).div(o.w).toVar();
-      const lage = smoothstep(0.25, 0.55, szeneNormale(wp).y).mul(float(1).sub(smoothstep(0.55, 1.1, abs(lp.y).sub(o.w.mul(0.05))))).mul(d.z);
+      // nach oben enger als nach unten, sonst glühen Rock und Beine mit, wer darin steht; weiter außen darf der Boden mehr steigen
+      const steigt = min(length(lp.xz).mul(0.16), max(o.w.mul(0.05), 0.45));
+      const eben = float(1).sub(select(lp.y.greaterThan(0), smoothstep(0.26, 0.5, lp.y.sub(steigt)), smoothstep(0.55, 1.1, lp.y.negate().sub(o.w.mul(0.05)))));
+      const lage = smoothstep(0.25, 0.55, szeneNormale(wp).y).mul(eben).mul(d.z);
       const u = d.y, farbe = vec3(f.xyz), heiss = mix(farbe, vec3(1, 0.62, 0.34), 0.72);
       const k = texture(KRUSTE, wp.xz.mul(0.36)).toVar(), glut = vec3(0).toVar(), dunkel = float(0).toVar();
       If(d.x.lessThan(0.5), () => {

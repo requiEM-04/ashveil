@@ -198,7 +198,6 @@ export class Gefaess {
 
   // ---------- Zurücksetzen (Beginn, alle Helden gefallen, Tests) ----------
   zuruecksetzen() {
-    const A = this.A;
     this.leben = this.lebenMax = GW.leben * (1 + GW.mehrSpieler * Math.max(0, this.spieler - 1));
     this.zustand = 'ruht'; this.zt = 0; this.tot = false; this.phase2 = false; this.kampf = false;
     this.p.copy(this.start); this.pAlt.copy(this.p); this.blick = this.startBlick; this.tempo = 0; this.yAuf = 0;
@@ -262,7 +261,7 @@ export class Gefaess {
     this.atemT -= dt * takt;
     const ziele = lebend.filter(h => this.erreichbar(h));
     if (!ziele.length) { this.heim(dt); return; }
-    let ziel = this.zielH && ziele.find(h => h.id === this.zielH.id && h === this.zielH) || null;
+    let ziel = this.zielH && ziele.find(h => h.id === this.zielH.id) || null;
     const d = h => Math.hypot(h.fuss.x - this.p.x, h.fuss.z - this.p.z);
     const naechster = ziele.reduce((a, b) => (d(a) <= d(b) ? a : b));
     if (!ziel || d(naechster) < d(ziel) - 3) ziel = naechster;
@@ -420,9 +419,9 @@ export class Gefaess {
     const Rg = this.ringM; if (!Rg) return;
     const alt = Rg.r; Rg.r += GW.schlag.tempoRing * dt;
     if (!this.gast) for (const h of lebend) {
-      if (Rg.getroffen.has(h)) continue;
+      if (Rg.getroffen.has(h.id ?? 'ich')) continue;   // die Helden kommen je Bild als neue Objekte
       const d = Math.hypot(h.fuss.x - Rg.mitte.x, h.fuss.z - Rg.mitte.z);
-      if (d > alt - GW.schlag.breite && d < Rg.r + 0.2 && this.amBoden(h)) { Rg.getroffen.add(h); this.A.treffen(h, GW.schlag.schaden, V(h.fuss.x - Rg.mitte.x, 0, h.fuss.z - Rg.mitte.z + 0.01), GW.schlag.wucht); }
+      if (d > alt - GW.schlag.breite && d < Rg.r + 0.2 && this.amBoden(h)) { Rg.getroffen.add(h.id ?? 'ich'); this.A.treffen(h, GW.schlag.schaden, V(h.fuss.x - Rg.mitte.x, 0, h.fuss.z - Rg.mitte.z + 0.01), GW.schlag.wucht); }
     }
     if (Rg.r > GW.schlag.bis) this.ringM = null;
   }
@@ -659,9 +658,10 @@ export class Gefaess {
     const z = this.ziel, G = GW.groesse, wp = (k, out) => k.getWorldPosition(out);
     const L = z.gf_leib; L.p.copy(this.p); L.rumpf.copy(this.p).setY(this.p.y + 1.25 * G); if (this.N.kopf) wp(this.N.kopf, L.kopf); else L.kopf.copy(this.p).setY(this.p.y + 1.6 * G);
     const Hz = z.gf_herz; if (this.N.herz) wp(this.N.herz, Hz.rumpf); Hz.kopf.copy(Hz.rumpf);
-    // offen (taumelt): auch der Nahkampf erreicht das Herz; sonst liegt es zu hoch für Hiebe vom Boden
+    // offen (taumelt): auch der Nahkampf erreicht das Herz; sonst liegt es zu hoch für Hiebe vom Boden (auch wenn er sich beim
+    // Angriff vorbeugt), nur ein Hieb im Sprung kommt heran
     if (this.offen) { const v = this.vorn(); Hz.p.set(this.p.x + v.x * 0.6, this.p.y, this.p.z + v.z * 0.6); }
-    else Hz.p.copy(Hz.rumpf);
+    else Hz.p.copy(Hz.rumpf).setY(Math.max(Hz.rumpf.y, this.p.y + 1.8));
     for (const F of this.fl) { wp(F.ort, F.z.rumpf); F.z.kopf.copy(F.z.rumpf); F.z.p.copy(F.z.rumpf); }
     if (this.tot) for (const t of Object.values(z)) t.tot = true;
   }
