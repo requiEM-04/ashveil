@@ -52,8 +52,16 @@ export function nebelKnoten() {
     .add(p.x.mul(0.023).sub(p.y.mul(0.031)).add(t.mul(0.05)).sin().mul(0.6)).mul(0.45).add(1);
   const tal = exp(max(mitte, 0).div(LUFT.talHoehe).negate()).mul(d).mul(LUFT.talDichte).mul(schwaden);
   const f = min(exp(weit.add(tal).negate()).oneMinus(), LUFT.deckel);
+  nebelAnteil = f;
   return TSL.fog(himmelGrund(vec3(dir.x, max(dir.y, 0), dir.z)), f);
 }
+// Leuchtendes (additiv) wird im Nebel nur schwächer. Die Nebelfarbe obendrauf zeichnete ein helles Rechteck um jede Bildkarte.
+let nebelAnteil = null;
+const nebelNormal = T.NodeMaterial.prototype.setupFog;
+T.NodeMaterial.prototype.setupFog = function (builder, aus) {
+  if (this.blending !== T.AdditiveBlending || !nebelAnteil || !builder.fogNode) return nebelNormal.call(this, builder, aus);
+  const v = vec4(aus).toVar(); return vec4(v.rgb.mul(nebelAnteil.oneMinus()), v.a);
+};
 
 // ---------- Himmelslicht ----------
 // Wie HemisphereLight, dazu zwei Dinge, die ohne Umgebungsbild fehlten: Flächen zum Gestirn hin bekommen Licht aus dem hellen Dunst

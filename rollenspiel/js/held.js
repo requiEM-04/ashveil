@@ -27,7 +27,7 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   // Überarbeitung 12/26: eigener Gang des Schurken (Säbel schleppt tief hinten) und Kampfgang (Beine in 8 Richtungen bei festem Blick)
   'clips/schurke_gang.glb', 'clips/kampfgang.glb',
   // Eigene Bewegungen je Fähigkeit (Sturmschritt, Konter, Sprungschlag, Hieb in der Luft, Ulti) statt immer desselben Hiebs
-  'clips/krieger_kampf.glb'];
+  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb'];
 // Weitere Clip-Dateien, die nur eine Karte braucht (Elbfurt: leib_clips.glb). Die Karte meldet sie in laden(), vor dem Helden.
 export const clipDateienDazu = (...l) => { for (const p of l) if (!CLIP_DATEIEN.includes(p)) CLIP_DATEIEN.push(p); };
 // Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)

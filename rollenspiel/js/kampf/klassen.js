@@ -114,7 +114,7 @@ export const ULTI_FORM = {
   buch: { titel: 'Siegel', zeichen: 'siegel', clip: 'Zauber_Glutring', treff: 23 / 30 },
 };
 // Eigene Ulti-Bewegung je Klasse (treff = Bild der Entladung ÷ 30)
-const ULTI_CLIP = { krieger: { waffe: 'schwert', clip: 'Krieger_Ulti', treff: 35 / 30 } };
+const ULTI_CLIP = { krieger: { waffe: 'schwert', clip: 'Krieger_Ulti', treff: 35 / 30 }, schurke: { waffe: 'schwert', clip: 'Schurke_Ulti', treff: 35 / 30 } };
 const U = { frost: 0.12, los: 1.15 };   // Ulti der Klassen: Einfrieren ab frost, Entladung bei los (s ab F)
 const AUFLADEN = new Set(['krieger', 'berserker', 'schurke']);   // Ulti-Aufladen aus Rauchbändern (klingenbild.js) statt Ring in der Klassenfarbe
 
@@ -530,7 +530,8 @@ export class Faehigkeiten {
       // gleich zustechen, wenn ein Ziel da ist
       if (fk.ziel) {
         const t = fk.ziel;
-        this.clip('hieb', { tempo: 1.3 });
+        // Eigener Clip: von oben zustechen, Kontakt Bild 7
+        if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / 0.22 }); else this.clip('hieb', { tempo: 1.3 });
         w.spaeter(0.22, () => { if (!t.tot && t.p.distanceTo(this.fuss()) < 2.6) this.hieb(t, d.schaden, { richtung: V(Math.sin(blick), 0, Math.cos(blick)), wucht: 1.0, reaktion: 'schwer' }); });
       }
     });
@@ -538,7 +539,8 @@ export class Faehigkeiten {
   tieferSchnitt(n, d) {
     const w = this.w, dir = this.vorne(), p = this.fuss();
     n.blick = Math.atan2(dir.x, dir.z); n.tempo = 0.4; n.dauer = 0.4;
-    this.clip('hieb', { tempo: 1.6 });
+    // Eigener Clip: aus der Hocke auf Kniehöhe durchziehen, Kontakt Bild 7
+    if (this.eigen('Schurke_Schnitt')) w.held.spiele('Schurke_Schnitt', { voll: true, ein: 0.05, aus: 0.2, tempo: 7 / 30 / 0.2 }); else this.clip('hieb', { tempo: 1.6 });
     w.spaeter(0.2, () => {
       toene.spiele('tiefer_schnitt', { p: this.brust() });
       for (const { puppe: t } of w.puppen.imBogen(p, n.blick, 2.6, 1.0)) {
@@ -837,7 +839,10 @@ export class Faehigkeiten {
     // breiterer Bogen, und jeder Hieb trifft mehrere (ziele: K1/K2 die zwei nächsten, der dritte alle im Bogen).
     const K = (clip, ende, tempo, bild, schaden, mehr = {}) => ({ clip, ende, tempo, direkt: true, kontakte: [{ t: bild / 30, schaden, wucht: mehr.wucht, ziele: mehr.ziele ?? 2 }], reichweite: mehr.reichweite ?? 2.7, bogen: mehr.bogen ?? 1.25 });
     const hat = n => this.w.held.hat(n + '_K1') && this.w.held.hat(n + '_K2') && this.w.held.hat(n + '_K3');
-    if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
+    // Neue Folge (schurke_kampf.glb): flacher Hieb, Rückhand im Nachsetzen, Drehung mit weitem Fegen; Kontakte früher als vorher
+    if (k === 'schurke' && w.name === 'schwert' && hat('Schurke') && this.w.held.hat('Schurke_Garde'))
+      liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.25, 9, 14)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.25, 7, 15, { reichweite: 2.9, bogen: 1.3 })], [K('Schurke_K3', null, 1.4, 15, 24, { wucht: 0.9, reichweite: 3.0, bogen: 1.6, ziele: 6 })]];
+    else if (k === 'schurke' && w.name === 'schwert' && hat('Schurke'))
       liste = [[K('Schurke_K1', 'Schurke_K1_Ende', 1.55, 16, 14)], [K('Schurke_K2', 'Schurke_K2_Ende', 1.55, 11, 15, { reichweite: 2.9, bogen: 1.3 })], [K('Schurke_K3', null, 1.55, 13, 24, { wucht: 0.9, reichweite: 3.0, bogen: 1.6, ziele: 6 })]];
     else if (k === 'krieger' && w.name === 'schwert' && hat('Krieger'))
       liste = [[K('Krieger_K1', 'Krieger_K1_Ende', 1.15, 12, 20, { reichweite: 2.8, bogen: 1.3 })], [K('Krieger_K2', 'Krieger_K2_Ende', 1.15, 6, 23, { reichweite: 2.8, bogen: 1.4 })], [K('Krieger_K3', null, this.w.held.hat('Krieger_Sturm') ? 1.25 : 1.15, this.w.held.hat('Krieger_Sturm') ? 17 : 13, 33, { wucht: 0.9, reichweite: 3.0, bogen: 1.7, ziele: 6 })]];
