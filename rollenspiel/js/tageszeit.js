@@ -2,7 +2,7 @@
 // Mit „Wechsel an“ läuft die Uhr von selbst (ein ganzer Tag in DAUER Sekunden), sonst bleibt es bei der gewählten Zeit.
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
-import { LUFT, GEGENLICHT } from './himmel.js?v=n0.116';
+import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.116';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
 const DAUER = 20 * 60;            // Sekunden für 24 Stunden
@@ -135,6 +135,7 @@ export class Tageszeit {
     g.sonnenRichtung.copy(MOND).lerp(_s, glatt(-0.14, 0.0, h)).normalize();
     LUFT.gestirn.value.copy(g.sonnenRichtung);
     GEGENLICHT.value.copy(c.licht).multiplyScalar(staerke * (1 - 0.7 * nachts));
+    LAUBTON.value.setScalar(1 - 0.25 * nachts);
     // Effekte: am hellen Tag deckend, in Dämmerung und Nacht leuchtend (additiv)
     const hell = this.hell == null ? h > -0.05 : this.hell ? h > -0.08 : h > -0.02;
     if (hell !== this.hell) { this.hell = hell; this.beiHell?.(hell); }

@@ -93,14 +93,25 @@ Himmelslicht.registerNode(HimmelslichtKnoten);
 
 // ---------- Laub, Gras, Farn: Gegenlicht scheint durch ----------
 // material: MeshStandardNodeMaterial mit map. Sonst bleibt alles, wie es ist; mehrfacher Aufruf schadet nicht.
+export const LAUBTON = uniform(new T.Color(1, 1, 1));       // Eigenfarbe des Laubs: nachts gedämpft, sonst steht es im Mondlicht wie beschneit
 export const GEGENLICHT = uniform(new T.Color(0, 0, 0));   // Farbe × Stärke der Sonne (nachts des Monds), dunkelt drinnen mit ab
 const DURCHSCHEINEND = new WeakSet();
+// Der Randglanz glatter Flächen gilt für raue nicht: Stein, Erde und Holz glänzten bei flachem Blick gegen das Licht weiß wie Schnee
+const rauerRand = rau => mix(float(1), float(0.22), smoothstep(0.45, 0.85, rau));
+T.MeshStandardNodeMaterial.prototype.setupSpecular = function () {
+  const { specularColor, specularColorBlended, specularF90, diffuseColor, metalness, roughness } = T.TSL, grund = vec3(0.04);
+  specularColor.assign(grund); specularColorBlended.assign(mix(grund, diffuseColor.rgb, metalness)); specularF90.assign(mix(rauerRand(roughness), 1, metalness));
+};
+// Laub und Halme noch matter: ihre Normalen zeigen alle nach oben, der Glanz träfe jede Fläche gleich
+function mattesLaub() { const { specularColor, specularColorBlended, specularF90 } = T.TSL; specularColor.assign(vec3(0.02)); specularColorBlended.assign(vec3(0.02)); specularF90.assign(0.12); }
 export function laubLicht(material, { durch = 0.5 } = {}) {
   if (!material?.map || DURCHSCHEINEND.has(material)) return material;
   DURCHSCHEINEND.add(material);
   const blick = normalize(positionWorld.sub(cameraPosition));
   const gegen = max(dot(blick, LUFT.gestirn), 0), g2 = gegen.mul(gegen);
   const blatt = texture(material.map).rgb.mul(vec3(1.15, 1.05, 0.6));   // durchs Blatt wird das Licht wärmer
+  material.setupSpecular = mattesLaub;
+  material.colorNode = T.TSL.materialColor.mul(vec4(LAUBTON, 1));
   material.emissiveNode = blatt.mul(GEGENLICHT).mul(g2.mul(g2).mul(0.5).add(g2.mul(0.1)).add(0.03)).mul(durch);
   return material;
 }
