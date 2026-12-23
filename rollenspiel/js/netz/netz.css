@@ -67,6 +67,7 @@ body.netz-offen #pause { visibility: hidden; }
   background: rgba(24, 26, 24, .78); border: 1px solid var(--kante); padding: 5px 10px; }
 #netzStatus[hidden] { display: none; }
 body:has(#parkour:not([hidden])) #netzStatus { top: 54px; }
+body:has(#bossleiste.an) #netzStatus { left: auto; right: 16px; transform: none; }   /* oben in der Mitte steht das Leben des großen Gegners */
 #netzStatus b { font: 600 12px ui-monospace, Consolas, monospace; letter-spacing: .08em; color: var(--asche); }
 #netzStatus.da { border-color: rgba(127, 191, 106, .45); }
 
@@ -82,7 +83,7 @@ body:has(#parkour:not([hidden])) #netzStatus { top: 54px; }
 #mitspielerleisten .gleiste.tot span::after { content: ' · besiegt'; color: #e0414b; }
 
 /* Gruppe (Raum bis vier): die anderen links über dem eigenen Leben, mit Bild, Name, Verbindung und Leben */
-#gruppe { position: fixed; left: 18px; bottom: 76px; z-index: 2; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+#gruppe { position: fixed; left: 20px; bottom: 176px; zoom: var(--hud, 1); z-index: 2; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
 #gruppe[hidden] { display: none; }
 #gruppe .mitglied { display: grid; grid-template-columns: 30px 156px; grid-template-rows: auto 7px; column-gap: 8px; row-gap: 4px; align-items: center;
   padding: 4px 8px 5px 4px; background: rgba(18, 19, 18, .72); border: 1px solid var(--kante); }
