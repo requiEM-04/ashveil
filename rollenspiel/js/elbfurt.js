@@ -23,6 +23,7 @@ import { rauschTextur } from './rauschen.js?v=n0.118';
 import { Bildfiguren } from './bildfiguren.js?v=n0.118';
 import { SICHT } from './sicht.js?v=n0.118';
 import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
+import { Schattenwurf } from './schattenwurf.js?v=n0.118';
 import { Bewuchs } from './bewuchs.js?v=n0.118';
 import { LUFT } from './himmel.js?v=n0.118';
 import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.118';
@@ -168,6 +169,8 @@ function bodenMaterial(stufe) {
     // Nässe: Pfützen in den Mulden des Schlamms, feuchter Rand; am Fluss sind Kies und Schlamm nass
     const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm);
     const pfuetze = smoothstep(0.02, -0.05, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).mul(smoothstep(0.978, 0.993, normalWorldGeometry.y)).toVar();   // Wasser steht nur auf ebenem Grund
+    // Um Lager- und Kochfeuer ist die Erde trocken: dort stand die Flamme als gelber Fleck in der Pfütze
+    for (const f of D.marker.feuer) if (f.art === 'lagerfeuer' || f.art === 'kochfeuer') pfuetze.mulAssign(smoothstep(f.art === 'lagerfeuer' ? 7 : 3.5, f.art === 'lagerfeuer' ? 12 : 7, positionWorld.xz.sub(vec2(f.p[0], f.p[2])).length()));
     const amWasser = smoothstep(D.marker.wasser.y + 1.0, D.marker.wasser.y + 0.1, positionWorld.y);
     const feucht = max(max(pfuetze, smoothstep(0.22, 0.0, schlammHoehe.sub(stand)).mul(anteil.schlamm)), amWasser.mul(anteil.kies.add(anteil.schlamm))).toVar();
     const nq = quer.xy.mul(2).sub(1).mul(pfuetze.oneMinus()).mul(1.25);
@@ -344,8 +347,11 @@ async function teileBauen(gruppe, welt, loader, schatten) {
     for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; }
     return null;
   };
+  // Auf „leicht“ werfen alle festen Teile zusammen einen Schatten (schattenwurf.js) statt jedes für sich
+  const sammel = schatten ? null : new Schattenwurf();
   BEUTE?.modelle(knoten, schatten);
-  SPRENG?.modelle(knoten, schatten);
+  if (sammel) for (const b of BEUTE?.liste || []) if (b.k) sammel.objekt(b.k);
+  SPRENG?.modelle(knoten, true);   // die Mauer der Bresche fällt, ihr Schatten mit ihr
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
     const k0 = knoten(art), k1 = knoten(art + '_LOD1');
@@ -353,16 +359,18 @@ async function teileBauen(gruppe, welt, loader, schatten) {
     if (k0) { n0 = netzeAus(k0); if (k1) n1 = netzeAus(k1); }
     else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
     // <art>_SCHATTEN: einfache Form in einem Netz, die nur Schatten wirft (Ebene SCHATTEN_EBENE, die Kamera zeichnet sie nicht mit)
-    const ks = schatten && knoten(art + '_SCHATTEN'), ns = ks ? netzeAus(ks) : null;
+    const ks = knoten(art + '_SCHATTEN'), form = ks ? netzeAus(ks) : null, ns = schatten ? form : null;
     const stufen = [instanzen(n0, liste.length, gruppe, schatten && !ns)];
     stufen.push(n1 ? instanzen(n1, liste.length, gruppe, false) : stufen[0]);
     const wurf = ns ? instanzen(ns, liste.length, gruppe, true) : null;
+    sammel?.dazu(liste, { wurf: form, voll: n0, grob: n1 });
     if (wurf) for (const im of wurf) { im.layers.set(SCHATTEN_EBENE); im.receiveShadow = false; }
     // Hülle des Teils für die Sichtprüfung (Mitte über dem Platz, Halbmesser), aus der vollen Stufe
     let r = 1, hy = 0.5;
     for (const n of n0) { if (!n.geo.boundingSphere) n.geo.computeBoundingSphere(); const c = n.geo.boundingSphere.center.clone().applyMatrix4(n.m); r = Math.max(r, Math.hypot(c.x, c.z) + n.geo.boundingSphere.radius * n.m.getMaxScaleOnAxis()); hy = Math.max(hy, c.y); }
     LAGER.push({ liste, stufen, wurf, r, hy });
   }
+  sammel?.bauen(gruppe);
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
 }
@@ -1266,7 +1274,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
   // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
-  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.08 : 0.45), weite: (l.weite ?? 12) * 0.55, farbe: l.farbe || '#ff9a4a', hoch: 0 } });
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
   else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);

@@ -71,7 +71,7 @@ export class Feuerstellen {
     const g = kugel(), ort = new Float32Array(S.length * 4), ton = new Float32Array(S.length * 4), an = new Float32Array(S.length * 2), c = new T.Color();
     S.forEach((f, i) => {
       const l = f.schein; ort.set([f.p.x, f.p.y + (l.hoch ?? 0.5 * f.gr), f.p.z, l.weite], i * 4);
-      c.set(l.farbe ?? '#ff9a4a'); ton.set([c.r * l.st, c.g * l.st, c.b * l.st, f.saat], i * 4); an[i * 2] = 1; f.platz = i;
+      c.set(l.farbe ?? '#ff9a4a'); ton.set([c.r * l.st, c.g * l.st, c.b * l.st, f.saat], i * 4); an[i * 2] = 1; f.platz = i;   // innen: unter Dach blendet kein Tageslicht das Kerzenlicht aus (schritt)
     });
     g.setAttribute('ort', new T.InstancedBufferAttribute(ort, 4)); g.setAttribute('ton', new T.InstancedBufferAttribute(ton, 4));
     this.an = new T.InstancedBufferAttribute(an, 2); this.an.setUsage(T.DynamicDrawUsage); g.setAttribute('an', this.an);
@@ -119,7 +119,7 @@ export class Feuerstellen {
     FEUER_ZEIT.value = (FEUER_ZEIT.value + dt) % 3600;
     const B = this.bilder, a = this.an?.array; let neu = false;
     for (const f of this.liste) {
-      const an = f.m?.an ?? 1, weit = f.p.distanceTo(kam);
+      const an = (f.m?.an ?? 1) * (f.schein?.innen ? Math.max(1, LICHT_GRUND.value) : 1), weit = f.p.distanceTo(kam);
       if (f.funken && B && dt > 0 && an > 0.1 && weit < TEILCHEN_WEIT) this.teilchen(f, dt, B, an);
       f.stoss *= Math.exp(-dt * 6);
       if (f.platz !== undefined && a) { const i = f.platz * 2; if (Math.abs(a[i] - an) + Math.abs(a[i + 1] - f.stoss) > 0.004) { a[i] = an; a[i + 1] = f.stoss; neu = true; } }
