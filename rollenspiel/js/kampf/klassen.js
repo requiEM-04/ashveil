@@ -1242,10 +1242,10 @@ export class Faehigkeiten {
     for (const k of ['q', 'e', 'r']) {
       const d = this.def(k); if (!d) continue;
       const hagel = d.id === 'strahl' && w.E.zauber?.r?.form === 'steinhagel';   // Magier R bei Grabeserde
-      out.push({ k, taste: k.toUpperCase(), titel: hagel ? 'Steinhagel' : d.titel, rest: this.buff.pakt > 0 ? 0 : this.cd[k], max: d.abkling, zeichen: hagel ? 'steinhagel' : d.zeichen });
+      out.push({ k, taste: k.toUpperCase(), titel: hagel ? 'Steinhagel' : d.titel, rest: this.buff.pakt > 0 ? 0 : this.cd[k], max: d.abkling, zeichen: hagel ? 'steinhagel' : d.zeichen, text: hagel ? '' : d.text });
     }
     const F = ULTI_FORM[w.waffe.name];
-    out.push({ k: 'f', taste: 'F', titel: this.ultiTitel(), ladung: w.ulti, zeichen: F?.zeichen || 'siegel', ulti: true, farbe: w.E.kante });
+    out.push({ k: 'f', taste: 'F', titel: this.ultiTitel(), ladung: w.ulti, zeichen: F?.zeichen || 'siegel', ulti: true, farbe: w.E.kante, text: ULTI_WIRKUNG[K.ulti]?.text || '' });
     return out;
   }
 }

@@ -181,8 +181,13 @@
       <section data-reiter-inhalt="held">
         <h2>Held</h2>
         <div id="heldKasten">
-          <span class="titel">Held</span>
-          <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span><button id="heldNeu" class="knopf">Neuen Helden erschaffen</button></div>
+          <div class="held-bild-gross" aria-hidden="true"></div>
+          <div class="held-mitte">
+            <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span></div>
+            <div class="held-stufe"><span></span><i><b></b></i><small></small></div>
+            <ul class="held-kit"></ul>
+            <button id="heldNeu" class="knopf">Neuen Helden erschaffen</button>
+          </div>
         </div>
         <div id="elemente">
           <span class="titel">Element</span>
@@ -241,22 +246,26 @@
       </section>
       <section data-reiter-inhalt="steuerung" hidden>
         <h2>Steuerung</h2>
-        <dl class="liste">
-          <dt>WASD</dt><dd>laufen</dd>
-          <dt>Umschalt</dt><dd>rennen (halten), in der Luft drücken: Luft-Dash nach vorn, einmal je Sprung</dd>
-          <dt>C</dt><dd>Slide nach vorn (aus dem Lauf)</dd>
-          <dt>X</dt><dd>gehen ein und aus</dd>
-          <dt>Leertaste</dt><dd>springen (kurz tippen: kleiner Sprung), in der Luft noch einmal: Doppelsprung</dd>
-          <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
-          <dt>Q, E, R</dt><dd>Fähigkeiten der Klasse (Kreise rechts unten zeigen die Abklingzeit)</dd>
-          <dt>F</dt><dd>Ulti am Fadenkreuz, lädt sich durch Schaden auf: die Welt hält kurz inne, dann entlädt sie sich</dd>
-          <dt>Linke Maus</dt><dd>angreifen, halten: aufladen, loslassen: starker Schlag (Schwert: Rundschlag, in der Luft von oben)</dd>
-          <dt>Rechte Maus</dt><dd>zielen</dd>
-          <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
-          <dt>T</dt><dd>zum letzten Kontrollpunkt, sonst zum Start (danach 10 s warten)</dd>
-          <dt>Esc</dt><dd>Maus wieder frei</dd>
-          <dt>F3</dt><dd>Messwerte ein und aus</dd>
-        </dl>
+        <div class="tastenliste">
+          <div><h3>Bewegung</h3><dl>
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>laufen</dd>
+            <dt><kbd>Umschalt</kbd></dt><dd>rennen, in der Luft: Dash nach vorn</dd>
+            <dt><kbd>Leertaste</kbd></dt><dd>springen, in der Luft noch einmal</dd>
+            <dt><kbd>C</kbd></dt><dd>rutschen aus dem Lauf</dd>
+            <dt><kbd>X</kbd></dt><dd>gehen ein und aus</dd></dl></div>
+          <div><h3>Kampf</h3><dl>
+            <dt><kbd>Linke Maus</kbd></dt><dd>angreifen, halten und loslassen: starker Schlag</dd>
+            <dt><kbd>Rechte Maus</kbd></dt><dd>zielen</dd>
+            <dt><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd></dt><dd>Fähigkeiten</dd>
+            <dt><kbd>F</kbd></dt><dd>Ulti, lädt sich durch Schaden</dd></dl></div>
+          <div><h3>Sonst</h3><dl>
+            <dt><kbd>Mausrad</kbd></dt><dd>Kamera näher oder weiter weg</dd>
+            <dt><kbd>T</kbd></dt><dd>zurück zum Start, danach 10 s warten</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Pause, Maus frei</dd>
+            <dt><kbd>F11</kbd></dt><dd>Vollbild</dd>
+            <dt><kbd>Tab</kbd></dt><dd>Regler für Tempo, Sprung und Kamera</dd>
+            <dt><kbd>F3</kbd></dt><dd>Messwerte</dd></dl></div>
+        </div>
       </section>
     </div>
   </div>

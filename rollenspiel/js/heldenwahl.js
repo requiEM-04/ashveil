@@ -8,6 +8,7 @@ import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.116';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
+const EINE_WAFFE = Object.values(KLASSEN).every(K => K.test || K.waffen.length === 1);   // dann gibt es keinen Schritt „Waffe“
 export const ELEMENT_ZEICHEN = {
   schwarzfeuer: '<path d="M16 29c-5.5 0-9-3.6-9-8.4 0-5.6 5.2-8 5.6-14.1 3 2.2 4.4 5.2 4 8.6 1.6-1 2.6-2.8 2.6-4.9 3.4 2.6 5.8 6.2 5.8 10.4 0 4.8-3.5 8.4-9 8.4z"/>',
   dunkelblitz: '<path d="M19 3L8 18h7l-3 11 12-16h-7z"/>',
@@ -16,6 +17,8 @@ export const ELEMENT_ZEICHEN = {
   grabeserde: '<path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/>',
   blut: '<path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/>',
 };
+// Bild je Klasse aus dem Spiel (menue/helden/, neu aufnehmen, wenn sich die Figuren ändern)
+export const heldBild = klasse => new URL(`../menue/helden/${klasse}.webp?v=n0.116`, import.meta.url).href;
 const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -34,10 +37,11 @@ export class Heldenwahl {
     el.innerHTML = `
       <div class="rahmen">
         <h2 class="titel">Heldenerschaffung</h2>
-        <ol class="schritte"><li data-s="1">Klasse</li><li data-s="2">Waffe</li><li data-s="3">Element</li></ol>
+        <ol class="schritte"><li data-s="1">Klasse</li>${EINE_WAFFE ? '' : '<li data-s="2">Waffe</li>'}<li data-s="3">Element</li></ol>
         <section data-seite="1"><div class="karten klassen"></div></section>
         <section data-seite="2" hidden><div class="karten waffen"></div></section>
         <section data-seite="3" hidden>
+          <div class="held-gross" aria-hidden="true"></div>
           <div class="wurf"><div class="wuerfel"></div><b class="name"></b><p class="hinweis"></p></div>
         </section>
         <div class="leiste"><button class="zurueck">Zurück</button><span class="mitte"></span><button class="weiter haupt" disabled>Weiter</button></div>
@@ -62,7 +66,7 @@ export class Heldenwahl {
         return `<li><kbd>${'QER'[i]}</kbd>${esc(name)}</li>`;
       }).join('');
       const ulti = K.ulti === 'element' ? 'Ulti des Elements' : ULTI_WIRKUNG[K.ulti]?.titel || '';
-      b.innerHTML = `${svg(K.zeichen)}<b>${esc(K.titel)}</b><small>${esc(K.rolle)}</small><ul>${kit}<li class="ulti"><kbd>F</kbd>${esc(ulti)}</li></ul><span class="pool">${K.waffen.map(w => esc(waffeTitel(id, w))).join(' · ')}</span>`;
+      b.innerHTML = `<i class="bild" style="background-image:url(${heldBild(id)})"></i><span class="text">${svg(K.zeichen)}<b>${esc(K.titel)}</b><small>${esc(K.rolle)}</small><span class="pool">${K.waffen.map(w => esc(waffeTitel(id, w))).join(' · ')}</span><ul>${kit}<li class="ulti"><kbd>F</kbd>${esc(ulti)}</li></ul></span>`;
       b.onclick = () => { this.wahl.klasse = id; this.wahl.waffe = K.waffen.length === 1 ? K.waffen[0] : null; this.markieren(); };
       b.ondblclick = () => { this.wahl.klasse = id; this.weiter(); };
       kl.appendChild(b);
@@ -88,6 +92,8 @@ export class Heldenwahl {
     this.el.querySelectorAll('.schritte li').forEach(li => { li.classList.toggle('an', +li.dataset.s === n); li.classList.toggle('fertig', +li.dataset.s < n); });
     this.el.querySelector('.zurueck').style.visibility = (n > 1 || this.abbrechbar) && !this.fest ? 'visible' : 'hidden';
     this.el.querySelector('.zurueck').textContent = n === 1 ? 'Abbrechen' : 'Zurück';
+    this.el.dataset.seiteJetzt = n;
+    if (n === 3) { const g = this.el.querySelector('.held-gross'); g.style.backgroundImage = `url(${heldBild(this.wahl.klasse)})`; }
     if (n === 2) this.waffenZeigen();
     if (n === 3 && !bleiben) { if (this.test) this.wuerfeln(); else this.wurfVorbereiten(); }
     this.markieren();
@@ -113,7 +119,7 @@ export class Heldenwahl {
   wurfVorbereiten() {
     clearTimeout(this.uhr); this.rollt = false; this.wahl.element = null;
     const w = this.el.querySelector('.wuerfel');
-    w.innerHTML = ''; w.classList.remove('steht', 'dreh'); w.style.setProperty('--k', KLASSEN[this.wahl.klasse]?.farbe || '#c5d8a0');
+    w.innerHTML = ''; w.classList.remove('steht', 'dreh'); this.el.style.setProperty('--el', 'transparent'); w.style.setProperty('--k', KLASSEN[this.wahl.klasse]?.farbe || '#c5d8a0');
     this.el.querySelector('.wurf .name').textContent = '?';
     this.el.querySelector('.wurf .hinweis').textContent = 'Das Element wird einmal gewürfelt. Danach steht dein Held fest: Klasse, Waffe und Element bleiben.';
   }
@@ -127,7 +133,7 @@ export class Heldenwahl {
     let i = 0, warte = 55;
     const schritt = () => {
       const id = i >= 11 ? ziel : ids[i % ids.length];
-      w.innerHTML = svg(ELEMENT_ZEICHEN[id] || ''); w.style.setProperty('--k', ELEMENTE[id].kante || '#c5d8a0');
+      w.innerHTML = svg(ELEMENT_ZEICHEN[id] || ''); this.el.style.setProperty('--el', ELEMENTE[id].kante || '#c5d8a0'); w.style.setProperty('--k', ELEMENTE[id].kante || '#c5d8a0');
       name.textContent = ELEMENTE[id].name;
       w.classList.remove('dreh'); void w.offsetWidth; w.classList.add('dreh');
       if (i >= 11) {
@@ -154,7 +160,7 @@ export class Heldenwahl {
     if (fest.klasse !== h.klasse || fest.element !== h.element) {
       this.el.querySelector('.wurf .hinweis').textContent = 'Dein Konto hat schon einen Helden: ' + (KLASSEN[fest.klasse]?.titel || fest.klasse) + ' · ' + (ELEMENTE[fest.element]?.name || fest.element) + '. Er bleibt.';
       const w = this.el.querySelector('.wuerfel');
-      w.innerHTML = svg(ELEMENT_ZEICHEN[fest.element] || ''); w.style.setProperty('--k', ELEMENTE[fest.element]?.kante || '#c5d8a0');
+      w.innerHTML = svg(ELEMENT_ZEICHEN[fest.element] || ''); this.el.style.setProperty('--el', ELEMENTE[fest.element]?.kante || 'transparent'); w.style.setProperty('--k', ELEMENTE[fest.element]?.kante || '#c5d8a0');
       this.el.querySelector('.wurf .name').textContent = ELEMENTE[fest.element]?.name || fest.element;
     }
     this.wahl = { klasse: fest.klasse, waffe: fest.waffe, element: fest.element };

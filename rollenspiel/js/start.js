@@ -29,7 +29,7 @@ import { Puppen } from './kampf/puppen.js?v=n0.116';
 import { Strohmaenner } from './kampf/strohmann.js?v=n0.116';
 import { Zahlen } from './kampf/zahlen.js?v=n0.116';
 import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.116';
-import { Kampfanzeige } from './kampf/anzeige.js?v=n0.116';
+import { Kampfanzeige, ZEICHEN } from './kampf/anzeige.js?v=n0.116';
 import { Gegner } from './kampf/gegner.js?v=n0.116';
 import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.116';
 import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.116';
@@ -39,7 +39,7 @@ import { Tageszeit } from './tageszeit.js?v=n0.116';
 import { Netz, Mitspieler } from './netz/netz.js?v=n0.116';
 import { Ziele } from './kampf/ziele.js?v=n0.116';
 import { Zustand } from './kampf/zustand.js?v=n0.116';
-import { Heldenwahl, heldLesen, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.116';
+import { Heldenwahl, heldLesen, heldBild, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.116';
 import { ELEMENTE } from './kampf/elemente.js?v=n0.116';
 import { Messlauf } from './messlauf.js?v=n0.116';
 import { Krypta } from './krypta.js?v=n0.116';
@@ -203,7 +203,7 @@ async function start() {
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   const { START, START_BLICK } = KARTE;
-  if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = KARTE.UNTER; }
+  if (KARTE.TITEL) { document.querySelector('#pause h1').textContent = KARTE.TITEL; document.querySelector('#pause .unter').textContent = (KARTE.UNTER || '').replace(' (Entwurf)', ''); }
   const { plattformen, parkour, puppen: puppenPlaetze, kampfplatz, spawns = [], wald = null, boden = null, strohmaenner: strohPlan = null, bild: karteBild = null, marker = null, gegnerGruppen = [], figuren = null, uebergang = null, innen = null, beute = null, spreng = null } = KARTE.gelaendeBauen(grafik.szene, welt, { stufe });
   if (!spawns.length) spawns.push({ p: START.clone(), blick: START_BLICK + Math.PI });
   const puppen = new Puppen(grafik.szene, welt);
@@ -599,11 +599,18 @@ async function start() {
   if (arena && new URLSearchParams(location.search).has('arena')) { steuerung.zurueck(arena.torPunkt(), Math.PI * 1.5); kam.gier = Math.PI / 2; kam.nick = -0.1; arena.zuendT = 0; arena.pruefen(steuerung.fuss); }
   // Held (Pause): Klasse, Waffe, Element; „Neuen Helden erschaffen“ öffnet die Heldenwahl
   const heldZeigen = () => {
-    const K = KLASSEN[waffen.klasse];
+    const K = KLASSEN[waffen.klasse], kasten = $('#heldKasten'), gilt = heldGilt();
     $('#heldKasten .wer').textContent = K ? K.titel : '';
-    $('#heldKasten .was').textContent = [waffen.waffe?.titel, waffen.E?.name, heldGilt() ? 'Stufe ' + zustand.stufe : TESTKARTE && test ? 'zum Testen' : ''].filter(Boolean).join(' · ');
-    $('#heldKasten').style.setProperty('--k', K?.farbe || '#a49d8e');
+    $('#heldKasten .was').textContent = [waffen.stand().waffen[0]?.titel, waffen.E?.name, !gilt && TESTKARTE && test ? 'zum Testen' : ''].filter(Boolean).join(' · ');
+    kasten.style.setProperty('--k', K?.farbe || '#a49d8e');
     $('#heldKasten svg').innerHTML = K?.zeichen || '';
+    $('#heldKasten .held-bild-gross').style.backgroundImage = K && !K.test ? `url(${heldBild(waffen.klasse)})` : '';
+    // Stufe mit Erfahrung bis zur nächsten, darunter die Fähigkeiten mit Wirkung und Abklingzeit
+    const st = $('#heldKasten .held-stufe'); st.hidden = !gilt;
+    st.firstElementChild.textContent = 'Stufe ' + zustand.stufe;
+    st.querySelector('i b').style.transform = `scaleX(${Math.min(1, zustand.xp / zustand.noetig()).toFixed(3)})`;
+    st.querySelector('small').textContent = Math.floor(zustand.xp) + ' / ' + zustand.noetig();
+    $('#heldKasten .held-kit').innerHTML = (waffen.stand().faehig || []).map(f => `<li${f.ulti ? ' class="ulti"' : ''}>${ZEICHEN[f.zeichen] || ''}<span><b>${f.titel}</b>${f.text ? `<small>${f.text}</small>` : ''}</span><kbd>${f.taste}</kbd><em>${f.ulti ? 'lädt durch Schaden' : f.max ? f.max + ' s' : ''}</em></li>`).join('');
   };
   const wahl = new Heldenwahl(h => {
     waffen.klasseSetzen(h.klasse, h.waffe);

@@ -2,7 +2,7 @@
 
 #hauptmenue {
   --grund: #121313; --tafel: #1d201e; --rand: #3a3d39; --rand-hell: #8b9670;
-  --gruen: #c5d8a0; --gruen-tief: #8e9b6c; --knochen: #e8dcc8; --text: #b9b5a6; --leise: #6f706a;
+  --gruen: #c5d8a0; --gruen-tief: #8e9b6c; --knochen: #e8dcc8; --text: #b9b5a6; --leise: #928f82;
   --karmesin: #9e1c26; --karmesin-hell: #e6b0aa; --gold: #b08d3c;
   --serif: "EB Garamond", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -22,7 +22,7 @@ html:has(#hauptmenue:not([hidden])), html:has(#hauptmenue:not([hidden])) body { 
 /* Menü: Look der Lore-Landkarte (eckig, weiche Kanten, Kapitälchen, Grün aktiv, Raute als Marke) */
 #hauptmenue .menue { position: fixed; left: 21.5vw; top: 62vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: stretch; gap: .5rem; z-index: 2; min-width: 15.5rem; }
 #hauptmenue .menue .punkt {
-  position: relative; font: 400 clamp(15px, 1.32vw, 23px)/1 var(--serif); font-variant: small-caps; letter-spacing: .16em;
+  position: relative; font: 400 clamp(15px, 1.32vw, 23px)/1 var(--display); letter-spacing: .072em;
   color: rgba(232, 220, 200, .80); background: transparent; border: 0; padding: .78rem 2.4rem; cursor: pointer; text-align: center;
   text-shadow: 0 1px 8px rgba(0, 0, 0, .9);
   opacity: 0; transform: translateY(6px); transition: opacity .6s ease, transform .6s ease, color .25s ease;
@@ -102,8 +102,8 @@ body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh 
 /* Tafeln (Einstellungen, Profil, Raum, Beitreten): Glas über der Szene wie die Lore-Karte. Eckig mit weichen Kanten, durchsichtig
    mit Weichzeichner, Altgold als Lichtlinie oben und als Winkel in den Ecken, gedämpft (Rückmeldung 09.12.: Warteraum passte nicht) */
 #hauptmenue .einstellungen { position: fixed; transform: translateX(-50%); z-index: 2; min-width: 19rem; padding: 1.25rem 1.5rem 1.05rem;
-  background: radial-gradient(ellipse 130% 85% at 50% 0%, rgba(24, 25, 22, .46), rgba(9, 10, 10, .34) 72%);
-  -webkit-backdrop-filter: blur(9px) saturate(1.06); backdrop-filter: blur(9px) saturate(1.06);
+  background: radial-gradient(ellipse 130% 85% at 50% 0%, rgba(26, 27, 23, .84), rgba(9, 10, 10, .86) 72%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.06); backdrop-filter: blur(14px) saturate(1.06);
   border: 1px solid rgba(176, 141, 60, .2);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 26px 60px -26px rgba(0, 0, 0, .85), inset 0 0 26px rgba(0, 0, 0, .3); }
 /* Lichtlinie oben in Altgold, klingt zu den Ecken aus */
@@ -121,27 +121,38 @@ body.ohne-webgl #hauptmenue .bald { top: calc(var(--lt) + var(--lb) * .75 + 2vh 
 #hauptmenue .einstellungen[hidden] { display: none; }
 /* sehr kleine Fenster: lieber scrollen als „Zurück“ abschneiden (einstieg.js rückt die Tafel zuerst nach oben) */
 #hauptmenue .einstellungen { max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }
-#hauptmenue .einstellungen h2 { display: flex; align-items: center; justify-content: center; gap: .75rem; margin: 0 0 .85rem; font: 400 clamp(15px, 1.3vw, 22px)/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: var(--knochen); text-align: center;
+#hauptmenue .einstellungen h2 { display: flex; align-items: center; justify-content: center; gap: .75rem; margin: 0 0 .85rem; font: 400 clamp(15px, 1.3vw, 22px)/1 var(--display); letter-spacing: .072em; color: var(--knochen); text-align: center;
   text-shadow: 0 1px 10px rgba(0, 0, 0, .8); }
 /* Titel zwischen zwei feinen Altgold-Strichen, die nach außen ausklingen */
 #hauptmenue .einstellungen h2::before, #hauptmenue .einstellungen h2::after { content: ""; flex: 0 1 3.4rem; height: 1px; background: linear-gradient(90deg, transparent, rgba(191, 161, 104, .6)); }
 #hauptmenue .einstellungen h2::after { transform: scaleX(-1); }
-#hauptmenue .einstellungen .zeile { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .55rem 0; font: 400 15px/1.2 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--text); }
+#hauptmenue .einstellungen .zeile { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .55rem 0; font: 400 15px/1.2 var(--display); letter-spacing: .045em; color: var(--text); }
 #hauptmenue .einstellungen .wahl { display: flex; gap: 4px; }
-#hauptmenue .einstellungen .wahl button { font: 400 14px/1 var(--serif); font-variant: small-caps; letter-spacing: .08em; color: rgba(232, 220, 200, .7);
+#hauptmenue .einstellungen .wahl button { font: 400 14px/1 var(--display); letter-spacing: .036em; color: rgba(232, 220, 200, .7);
   background: rgba(12, 13, 13, .32); border: 1px solid rgba(139, 150, 112, .26); padding: .45rem .7rem; cursor: pointer; }
 #hauptmenue .einstellungen .wahl button:hover, #hauptmenue .einstellungen .wahl button:focus-visible { color: var(--gruen); border-color: var(--rand-hell); outline: none; }
 #hauptmenue .einstellungen .wahl button.an { color: var(--gruen); border-color: var(--gruen-tief); background: rgba(142, 155, 108, .16); }
 #hauptmenue .einstellungen .name { width: 11.5rem; box-sizing: border-box; font: 400 15px/1 var(--serif); letter-spacing: .04em; color: var(--knochen);
   background: rgba(12, 13, 13, .32); border: 1px solid rgba(139, 150, 112, .26); padding: .45rem .6rem; outline: none; }
-#hauptmenue .einstellungen .name::placeholder { color: rgba(232, 220, 200, .35); font-variant: small-caps; }
+#hauptmenue .einstellungen .name::placeholder { color: rgba(232, 220, 200, .35); font-family: var(--display); }
 #hauptmenue .einstellungen .name:focus { border-color: var(--rand-hell); }
 #hauptmenue .einstellungen .name.falsch { border-color: #9e1c26; }
 #hauptmenue .einstellungen .name.gemerkt { border-color: var(--gruen-tief); }
-#hauptmenue .einstellungen .zurueck { display: block; margin: .9rem auto 0; font: 400 15px/1 var(--serif); font-variant: small-caps; letter-spacing: .14em; color: rgba(232, 220, 200, .8);
+#hauptmenue .einstellungen .zurueck { display: block; margin: .9rem auto 0; font: 400 15px/1 var(--display); letter-spacing: .063em; color: rgba(232, 220, 200, .8);
   background: transparent; border: 1px solid transparent; padding: .55rem 1.6rem; cursor: pointer; }
 #hauptmenue .einstellungen .zurueck:hover, #hauptmenue .einstellungen .zurueck:focus-visible { color: var(--gruen); border-color: rgba(139, 150, 112, .55); outline: none; }
 body.einstellungen-offen #hauptmenue .menue { visibility: hidden; }
+/* Querformat: Tafeln stehen rechts neben dem Logo, Zeichen und Schriftzug bleiben frei. Einstellungen und Profil lassen das Menü links
+   stehen (wie in der Pause), der offene Punkt bleibt markiert */
+@media (min-aspect-ratio: 17/20) and (min-height: 561px) {
+  #hauptmenue .einstellungen { left: 42vw !important; top: 50% !important; transform: translateY(-50%); width: 25rem; }
+  #hauptmenue .einstellungen.profil { left: 38vw !important; width: min(56rem, 60vw); }
+  #hauptmenue .einstellungen:not([hidden]) { animation: hmTafel .35s cubic-bezier(.2, .8, .2, 1); }
+  body.einstellungen-offen #hauptmenue:has([data-tafel="einstellungen"]:not([hidden]), [data-tafel="profil"]:not([hidden])) .menue { visibility: visible; }
+  #hauptmenue:has([data-tafel="einstellungen"]:not([hidden])) .punkt[data-einstellungen], #hauptmenue:has([data-tafel="profil"]:not([hidden])) .punkt[data-profil] { color: var(--gruen); }
+  #hauptmenue:has([data-tafel="einstellungen"]:not([hidden])) .punkt[data-einstellungen]::before, #hauptmenue:has([data-tafel="profil"]:not([hidden])) .punkt[data-profil]::before { opacity: 1; }
+}
+@keyframes hmTafel { from { opacity: 0; transform: translate(-14px, -50%); } }
 /* Handy: hochkant größere Schrift, quer (wenig Höhe) dichteres Menü */
 @media (max-aspect-ratio: 17/20) {
   #hauptmenue .menue .punkt { font-size: 17px; padding: .7rem 1.6rem; }
@@ -176,7 +187,7 @@ body.menue-da #hauptmenue .menue .paar .punkt:hover { transition-delay: 0s; }
 
 /* Gemeinsame Teile der Tafeln */
 #hauptmenue .einstellungen .tafel-hinweis { margin: .2rem 0 .7rem; font: italic 400 14.5px/1.4 var(--serif); color: var(--text); text-align: center; }
-#hauptmenue .einstellungen .los { display: block; width: 100%; margin: .9rem 0 0; font: 400 17px/1 var(--serif); font-variant: small-caps; letter-spacing: .16em; color: rgba(240, 226, 208, .95);
+#hauptmenue .einstellungen .los { display: block; width: 100%; margin: .9rem 0 0; font: 400 17px/1 var(--display); letter-spacing: .072em; color: rgba(240, 226, 208, .95);
   background: linear-gradient(90deg, rgba(60, 10, 14, .25), rgba(60, 10, 14, .6) 20%, rgba(60, 10, 14, .6) 80%, rgba(60, 10, 14, .25)); border: 1px solid rgba(158, 28, 38, .6); padding: .75rem 1.2rem; cursor: pointer;
   transition: color .25s, border-color .25s, box-shadow .25s, opacity .25s; }
 #hauptmenue .einstellungen .los:hover:not(:disabled), #hauptmenue .einstellungen .los:focus-visible { color: var(--karmesin-hell); border-color: #c4303b; box-shadow: 0 0 22px rgba(158, 28, 38, .3); outline: none; }
@@ -198,9 +209,9 @@ body.menue-da #hauptmenue .menue .paar .punkt:hover { transition-delay: 0s; }
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--k) 70%, transparent)); }
 #hauptmenue .held-bild.mit-bild .umriss, #hauptmenue .held-bild.mit-bild .zeichen { display: none; }
 #hauptmenue .held-text { display: grid; gap: 4px; min-width: 0; }
-#hauptmenue .held-text .ueber { display: flex; align-items: center; gap: 8px; font: 400 13px/1 var(--serif); font-variant: small-caps; letter-spacing: .2em; color: var(--leise); }
+#hauptmenue .held-text .ueber { display: flex; align-items: center; gap: 8px; font: 400 13px/1 var(--display); letter-spacing: .09em; color: var(--leise); }
 #hauptmenue .held-text .ueber::before { content: ""; width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid var(--gold); opacity: .75; }
-#hauptmenue .held-text b { font: 400 21px/1.1 var(--serif); font-variant: small-caps; letter-spacing: .12em; color: var(--knochen); }
+#hauptmenue .held-text b { font: 400 21px/1.1 var(--display); letter-spacing: .054em; color: var(--knochen); }
 #hauptmenue .held-text small { font: italic 400 14.5px/1.3 var(--serif); color: var(--text); }
 #hauptmenue .freundescode { font: 400 16px/1 var(--serif); letter-spacing: .18em; color: var(--knochen); }
 #hauptmenue .profil .tafel-hinweis { margin: .6rem 0 0; font-size: 13px; color: var(--leise); }
@@ -214,7 +225,7 @@ body.menue-da #hauptmenue .menue .paar .punkt:hover { transition-delay: 0s; }
 #hauptmenue .raum-liste li { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; padding: .55rem .8rem; border: 1px solid rgba(139, 150, 112, .18);
   background: linear-gradient(90deg, rgba(20, 21, 19, .42), rgba(10, 11, 11, .22)); }
 #hauptmenue .raum-liste li .raute { grid-row: span 2; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--gold); background: rgba(176, 141, 60, .35); }
-#hauptmenue .raum-liste li b { font: 400 17px/1.15 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--knochen); }
+#hauptmenue .raum-liste li b { font: 400 17px/1.15 var(--display); letter-spacing: .045em; color: var(--knochen); }
 #hauptmenue .raum-liste li small { font: italic 400 13.5px/1.25 var(--serif); color: var(--text); }
 #hauptmenue .raum-liste li.ich { border-color: rgba(176, 141, 60, .34); box-shadow: inset 0 -1px 0 rgba(201, 169, 106, .5); }
 #hauptmenue .raum-liste li.leer { border-style: dashed; border-color: rgba(139, 150, 112, .16); background: transparent; }
