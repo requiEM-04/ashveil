@@ -20,15 +20,24 @@ export class Tuch {
       va: new T.Vector3(k[1], k[2], k[3]).applyMatrix4(inv(koerper[rein(k[0])])), vb: new T.Vector3(k[5], k[6], k[7]).applyMatrix4(inv(koerper[rein(k[4])])),
       ra: k[8], rb: k[9], A: new T.Vector3(), B: new T.Vector3(), bein: /Leg/.test(k[0]) }));
     this.rock = info.name === 'rock'; this.aussen = new Float32Array(this.C * 2);   // Rock: je Spalte die Richtung nach außen (x, z)
+    // Geschlitzter Rock (vorn und hinten offen, jede Hälfte fällt über ihr Bein): zwei Bahnen mit doppelter Spalte an den Schlitzen,
+    // die Reihen darüber sind zusammengenäht. naht = Partnerspalte, li/re = Nachbarn (an der Naht jenseits des Partners)
+    const S = this.S = info.schlitz || 0, H = info.C / 2; this.naht = new Int8Array(info.C).fill(-1);
+    if (S) { this.naht[0] = info.C - 1; this.naht[info.C - 1] = 0; this.naht[H - 1] = H; this.naht[H] = H - 1; }
+    const nb = (c, d) => { let e = (c + d + info.C) % info.C; if (e === this.naht[c]) e = (e + d + info.C) % info.C; return e; };
+    this.li = Array.from({ length: info.C }, (_, c) => nb(c, -1)); this.re = Array.from({ length: info.C }, (_, c) => nb(c, 1));
     // Verbindungen: längs steif, quer weich (Falten gehen auf und zu), Diagonalen und Biegung
     const saum = r => this.rock ? 1 + 0.12 * r / (info.R - 1) : 1;   // Rock: zum Saum etwas mehr Weite, fällt in Falten statt sich zusammenzuziehen
     const L = [], R = this.R, C = this.C, q = (r, c) => r * C + c, d = (a, b) => ruhe[a].distanceTo(ruhe[b]);
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
       if (r + 1 < R) L.push([q(r, c), q(r + 1, c), info.laengs[r][c], 1, 1.02, 0.9]);
-      if (c + 1 < C) L.push([q(r, c), q(r, c + 1), info.quer[r][c] * saum(r), 0.8, 1 + (info.dehn - 1) * r / (R - 1), 0.3]);
-      if (r + 1 < R && c + 1 < C) { L.push([q(r, c), q(r + 1, c + 1), d(q(r, c), q(r + 1, c + 1)), 0.8, 1.25, 0.05], [q(r, c + 1), q(r + 1, c), d(q(r, c + 1), q(r + 1, c)), 0.8, 1.25, 0.05]); }
+      const spalt = S && this.naht[c] === c + 1;   // zwischen den Hälften: oben zusammengenäht, darunter offen
+      if (spalt) { if (r < S) L.push([q(r, c), q(r, c + 1), 0, 1, 1, 0.5]); }
+      else if (c + 1 < C) L.push([q(r, c), q(r, c + 1), info.quer[r][c] * saum(r), 0.8, 1 + (info.dehn - 1) * r / (R - 1), 0.3]);
+      if (r + 1 < R && c + 1 < C && !spalt) { L.push([q(r, c), q(r + 1, c + 1), d(q(r, c), q(r + 1, c + 1)), 0.8, 1.25, 0.05], [q(r, c + 1), q(r + 1, c), d(q(r, c + 1), q(r + 1, c)), 0.8, 1.25, 0.05]); }
       if (r + 2 < R) L.push([q(r, c), q(r + 2, c), info.laengs[r][c] + info.laengs[r + 1][c], 0.8, 1.02, 0.03]);
     }
+    if (S) for (let r = 0; r < S; r++) L.push([q(r, C - 1), q(r, 0), 0, 1, 1, 0.5]);
     if (info.zu) for (let r = 0; r < R; r++) L.push([q(r, C - 1), q(r, 0), d(q(r, C - 1), q(r, 0)) * saum(r), 0.62, 1 + (info.dehn - 1) * r / (R - 1), 0.12]);
     this.L = L; this.rest = 0; this.lauf = 0; this.ruhe = ruhe;
     this.rahmenRuhe = knochen.map((_, i) => this.rahmen(i, j => ruhe[j], new T.Matrix4()).transpose());
@@ -42,7 +51,9 @@ export class Tuch {
     const { R, C } = this, r = (i / C) | 0, c = i % C, X = Tuch.x, Y = Tuch.y, Z = Tuch.z;
     Y.copy(ort(Math.min(R - 1, r + 1) * C + c)).sub(V.copy(ort(Math.max(0, r - 1) * C + c))).normalize();
     if (C > 1) {
-      const li = this.i.zu ? (c + C - 1) % C : Math.max(0, c - 1), re = this.i.zu ? (c + 1) % C : Math.min(C - 1, c + 1);
+      const S = this.S, n = this.naht[c], vor = S && r < S;   // über dem Schlitz läuft die Bahn durch
+      const li = vor ? this.li[c] : S && n === (c + C - 1) % C ? c : this.i.zu ? (c + C - 1) % C : Math.max(0, c - 1);
+      const re = vor ? this.re[c] : S && n === (c + 1) % C ? c : this.i.zu ? (c + 1) % C : Math.min(C - 1, c + 1);
       X.copy(ort(r * C + re)).sub(V.copy(ort(r * C + li)));
     } else X.copy(this.quer || Tuch.ex);
     X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y);
@@ -108,19 +119,39 @@ export class Tuch {
   rockWeite(x, y, z) {   // Weite des Rocks in Richtung (x, z) auf Höhe y, -1 = dort ist kein Rock
     const U = this.unter, q = U.p, au = U.aussen, h = U.ziel, C = U.C, R = U.R, s = this.mass; let b = 0, bd = -1e9;
     for (let c = 0; c < C; c++) { const d = x * au[c * 2] + z * au[c * 2 + 1]; if (d > bd) { bd = d; b = c; } }
-    const li = (b + C - 1) % C, re = (b + 1) % C, dl = x * au[li * 2] + z * au[li * 2 + 1], dr = x * au[re * 2] + z * au[re * 2 + 1];
+    const li = U.li[b], re = U.re[b], dl = x * au[li * 2] + z * au[li * 2 + 1], dr = x * au[re * 2] + z * au[re * 2 + 1];
     const n = dl > dr ? li : re, l = Math.hypot(x, z) || 1, wb = Math.acos(Math.min(1, bd / l)), wn = Math.acos(Math.max(-1, Math.min(1, Math.max(dl, dr) / l))), t = wb / (wb + wn || 1);
     let r = -1;
-    for (const [c, w] of [[b, 1 - t], [n, t]]) {
+    for (const [c0, w] of [[b, 1 - t], [n, t]]) {
+      let g = -1;
+      for (const c of U.naht[c0] >= 0 ? [c0, U.naht[c0]] : [c0]) {
       const ox = au[c * 2], oz = au[c * 2 + 1], saum = q[((R - 1) * C + c) * 3 + 1]; if (y > h[c * 3 + 1] + 0.02 * s || y < saum - 0.12 * s) return -1;
       let m = 0;
       for (let k = 0; k < R; k++) {
         const j = (k * C + c) * 3, e = (q[j] - this.mx) * ox + (q[j + 2] - this.mz) * oz; if (Math.abs(q[j + 1] - y) < 0.07 * s || (k === R - 1 && y < q[j + 1])) m = Math.max(m, e);
         if (k + 1 < R) { const i = j + C * 3, f = (y - q[j + 1]) / (q[i + 1] - q[j + 1] || 1e-6); if (f >= 0 && f <= 1) m = Math.max(m, e + ((q[i] - this.mx) * ox + (q[i + 2] - this.mz) * oz - e) * f); }
       }
-      r = Math.max(r, 0) + m * w;
+      g = Math.max(g, m);
+      }
+      r = Math.max(r, 0) + g * w;
     }
     return r;
+  }
+
+  // Bein, das nach hinten ausholt (Drehung, Ausfallschritt): der Umhang liegt außen darüber. Weite des Beins in Richtung (x, z) auf Höhe y
+  beinWeite(x, y, z) {
+    const l = Math.hypot(x, z) || 1, ux = x / l, uz = z / l, au = this.unter.aussen, h = this.unter.C - 1, a = Math.floor(h / 2) * 2, b = Math.ceil(h / 2) * 2, s = this.mass;
+    if (ux * (au[a] + au[b]) + uz * (au[a + 1] + au[b + 1]) < 0.7) return -1;   // nur im Rücken
+    let w = -1;
+    for (const k of this.kapseln) {
+      if (!k.bein) continue;
+      for (let i = 0; i < 4; i++) {
+        const t = i / 3, dy = k.A.y + (k.B.y - k.A.y) * t - y, r = (k.ra + (k.rb - k.ra) * t) * s, q = r * r - dy * dy; if (q <= 0) continue;
+        const cx = k.A.x + (k.B.x - k.A.x) * t - this.mx, cz = k.A.z + (k.B.z - k.A.z) * t - this.mz, n = cx * uz - cz * ux, e = q - n * n; if (e <= 0) continue;
+        w = Math.max(w, cx * ux + cz * uz + Math.sqrt(e));
+      }
+    }
+    return w;
   }
 
   ueberRock() {
@@ -128,7 +159,7 @@ export class Tuch {
     this.mx = 0; this.mz = 0; for (let c = 0; c < UC; c++) { this.mx += z[c * 3] / UC; this.mz += z[c * 3 + 2] / UC; }
     const pruefen = (n, hoch) => {
       let x = 0, y = 0, w = 0; for (let k = 0; k < n; k++) { const a = M_[k] * 3; x += p[a]; y += p[a + 1]; w += p[a + 2]; }
-      x = x / n - this.mx; y /= n; w = w / n - this.mz; const r = this.rockWeite(x, y, w); if (r < 0) return;
+      x = x / n - this.mx; y /= n; w = w / n - this.mz; const r = Math.max(this.rockWeite(x, y, w), n === 1 ? this.beinWeite(x, y, w) : -1); if (r < 0) return;
       const l = Math.hypot(x, w) || 1e-6, f = Math.min(hoch * s, r + luft - l); if (f <= 0) return; const dx = x / l * f, dz = w / l * f;
       for (let k = 0; k < n; k++) { const i = M_[k]; if (i < C) continue; const a = i * 3; p[a] += dx; p[a + 2] += dz; alt[a] += dx; alt[a + 2] += dz; }
     };
@@ -155,6 +186,7 @@ export class Tuch {
     const m = Math.floor(this.rest / SCHRITT + 1e-6);
     if (m > 0) {
       this.vor ||= new Float32Array(C * 3); this.vor.set(p.subarray(0, C * 3)); this.rest -= m * SCHRITT;
+      if (this.i.daempf) { const g = this.gang ||= new Float32Array(3); g.fill(0); for (let c = 0; c < C * 3; c++) g[c % 3] += (this.ziel[c] - this.vor[c]) / (C * m); }   // Weg des Gürtels je Schritt
       for (let s = 1; s <= m; s++) this.schritt(s / m, boden, wind);
     }
     this.zeigen();
@@ -164,7 +196,7 @@ export class Tuch {
     const { n, p, alt } = this;
     // Ruhelage über den Elternknochen
     for (let i = 0; i < n; i++) { const b = this.knochen[i]; V.copy(this.ort[i]).applyMatrix4(b.parent.matrixWorld); p[i * 3] = V.x; p[i * 3 + 1] = V.y; p[i * 3 + 2] = V.z; }
-    p.set(this.ziel, 0); alt.set(p); this.start = true; this.rest = 0;
+    p.set(this.ziel, 0); alt.set(p); this.start = true; this.gang = null; this.rest = 0;
     for (let k = 0; k < 20; k++) this.schritt(1, -1e9, null);
     alt.set(p);
   }
@@ -175,10 +207,13 @@ export class Tuch {
     const fe = this.i.feder ?? 0.007;
     const boe = 0.6 + 0.4 * Math.sin(this.lauf * 1.7) + 0.25 * Math.sin(this.lauf * 4.3), wx = (wind?.x || 0) * boe, wz = (wind?.z || 0) * boe;
     for (let c = 0; c < C * 3; c++) p[c] = alt[c] = this.vor ? this.vor[c] + (this.ziel[c] - this.vor[c]) * t : this.ziel[c];
+    // Innere Reibung (schweres Geflecht): bremst gegen den mitgehenden Gürtel, nicht gegen die Luft, sonst wirbelt der Rock beim Drehen waagrecht auf
+    const br = this.i.daempf || 0, gx = br && this.gang ? this.gang[0] : 0, gy = br && this.gang ? this.gang[1] : 0, gz = br && this.gang ? this.gang[2] : 0;
     for (let i = C; i < n; i++) {
       const a = i * 3, u = 1 + 0.12 * Math.sin(this.lauf * 5.1 + i * 1.9);
       let vx = (p[a] - alt[a]) * zug, vy = (p[a + 1] - alt[a + 1]) * zug, vz = (p[a + 2] - alt[a + 2]) * zug;
       const v = Math.hypot(vx, vy, vz), gr = 0.16 * s; if (v > gr) { const f = gr / v; vx *= f; vy *= f; vz *= f; }
+      if (br) { vx += (gx - vx) * br; vy += (gy - vy) * br; vz += (gz - vz) * br; }
       alt[a] = p[a]; alt[a + 1] = p[a + 1]; alt[a + 2] = p[a + 2];
       vx += (this.form[a] - p[a]) * fe; vy += (this.form[a + 1] - p[a + 1]) * fe; vz += (this.form[a + 2] - p[a + 2]) * fe;
       p[a] += vx + wx * u * this.i.luft * h2 * 3; p[a + 1] += vy - G * this.i.schwer * h2 * s; p[a + 2] += vz + wz * u * this.i.luft * h2 * 3;
@@ -204,6 +239,7 @@ export class Tuch {
     // Feldmitten und Kantenmitten: dünne Waden zwischen zwei Gitterpunkten
     const cn = this.i.zu ? C : C - 1;
     for (let r = 0; r + 1 < R; r++) for (let c = 0; c < Math.max(cn, 1); c++) {
+      if (this.S && r >= this.S - 1 && this.naht[c] === c + 1) continue;   // offener Schlitz
       const e = C === 1 ? c : (c + 1) % C, q = [r * C + c, r * C + e, (r + 1) * C + c, (r + 1) * C + e];
       for (let m = 0; m < 3; m++) {
         const ids = m === 0 ? q : m === 1 ? [q[0], q[2]] : [q[2], q[3]]; let x = 0, y = 0, z = 0;
