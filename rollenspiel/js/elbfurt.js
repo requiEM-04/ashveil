@@ -1318,6 +1318,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // 2D-Figuren: Bildkarten für ferne Leute (benannte Figuren ab NAH, die Menge im Lager), dazu ein kleiner Vorrat echter 3D-Figuren,
   // der die nächsten aus der Menge übernimmt
   const NAH = stufe === 'hoch' ? 30 : stufe === 'mittel' ? 22 : 16, VORRAT = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 5 : 3;
+  // aus der Nähe nie eine Bildkarte: wer näher als IMMER steht, ist auf jeder Stufe eine 3D-Figur (am Feuer sitzen bis zu sechs beisammen)
+  const IMMER = 9, HOECHSTENS = 8;
   let bilder = null, klinge = null;
   const menge = [], vorrat = [];
   gruppe.userData.menge = menge; gruppe.userData.vorrat = vorrat;
@@ -1351,7 +1353,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       if (!vb) { (vorrat.length < VORRAT ? vorrat : weg).push({ k, art, f: null }); continue; }
       // Figuren 5.6 lassen sich nicht umfärben: je Art ein paar eigene Klone (teilen Geometrie, Bilder und Clips), höchstens VORRAT zugleich zu sehen
       vorrat.push({ k, art, f: null, neu: true });
-      for (let n = Math.min(plaetze.filter(p => p.art === art).length, Math.ceil(VORRAT * 0.6)); n > 1; n--) {
+      // genug für die größte Runde, in der dieselbe Art beieinander sitzt oder steht
+      const P = plaetze.filter(p => p.art === art), runde = Math.max(...P.map(a => P.filter(b => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < IMMER * 1.5).length));
+      for (let n = Math.min(P.length, Math.max(Math.ceil(VORRAT * 0.6), Math.min(4, runde))); n > 1; n--) {
         const z = figurKlonen(vb, def); z.gangSetzen({ stand: standVon(z, MENGE[art].stand), gehen: 'Walk', laufen: 'Run' });
         if (MENGE[art].waffe) { waffeGeben(z, klinge); z.waffeZeigen([MENGE[art].waffe]); }
         vorrat.push({ k: z, art, f: null, neu: true });
@@ -1425,7 +1429,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (mengeTakt <= 0) {
       mengeTakt = 0.25;
       for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
-      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).slice(0, VORRAT);
+      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).filter((m, i) => i < VORRAT || (i < HOECHSTENS && m.ab < IMMER));
       for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
       for (const m of nahe) {
         if (m.v) continue;
@@ -1446,7 +1450,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         m.blick += Math.max(-1.6 * dt, Math.min(1.6 * dt, wd));
         v.k.huelle.rotation.y = m.blick;
       }
-      v.k.bild(dt * (v.takt || 1), { tempo: 0, amBoden: true, steigt: false });
+      // ab 8 m bewegt sich die Figur nur jedes zweite Bild, das spart die Rechenzeit für die zusätzlichen Figuren wieder ein
+      v.acc = (v.acc || 0) + dt;
+      if (m.ab > 8 && v.acc < 0.03) continue;
+      v.k.bild(v.acc * (v.takt || 1), { tempo: 0, amBoden: true, steigt: false }); v.acc = 0;
     }
   };
   const figurenBild = (dt) => {
