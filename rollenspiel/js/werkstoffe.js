@@ -72,6 +72,8 @@ const STOFFE = {
 const KLOSTER = /^(kreuzgang|kirchdach|apsis|krypta)/;
 
 let STUFE = 'mittel';
+// start.js meldet die Stufe vor dem ersten Laden: der Wald kam sonst vor der Insel und holte Holz, Stein und Rinde in voller Größe
+export const stoffStufe = stufe => { STUFE = stufe; };
 const BILDER = new Map(), MATERIAL = new Map(), warten = [];
 
 function bild(datei, farbe, voll = false) {
@@ -80,7 +82,7 @@ function bild(datei, farbe, voll = false) {
   t = new T.Texture();
   t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping;
   t.colorSpace = farbe ? T.SRGBColorSpace : T.NoColorSpace;
-  t.anisotropy = STUFE === 'leicht' ? 2 : STUFE === 'hoch' ? 8 : 4;
+  t.anisotropy = STUFE === 'leicht' ? (farbe ? 2 : 1) : STUFE === 'hoch' ? 8 : 4;
   t.name = datei;
   BILDER.set(datei, t);
   const wahl = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' };
@@ -128,24 +130,26 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   const p = positionWorld, quer = p.x.add(p.z);
   // Rampen, Dächer und Böden von oben, Wände von der Seite (eine Abbildung für alles zog auf Schrägen Streifen)
   const r1 = texture(RAUSCH, select(normalWorldGeometry.y.greaterThan(0.6), p.xz, vec2(quer.add(p.y.mul(0.6)), p.z.sub(p.x).mul(0.5).add(p.y))).mul(0.045));
-  const r2 = texture(RAUSCH, vec2(quer.mul(0.31), p.y.mul(0.028)));
+  // „leicht“: Stoffe ohne Regenfahnen oder ohne Moos rechnen beides gar nicht erst (sonst zählt ein Programm für alle mehr)
+  const spar = STUFE === 'leicht', mitFahnen = !spar || s.fahnen > 0 && !kulisse, mitMoos = !spar || s.moos > 0;
+  const r2 = mitFahnen ? texture(RAUSCH, vec2(quer.mul(0.31), p.y.mul(0.028))) : null;
   const oben = smoothstep(0.45, 0.85, normalWorldGeometry.y);
   const hoch = varying(positionGeometry.y);
   const fuss = float(1).sub(smoothstep(0.05, 1.5, hoch.add(r1.g.sub(0.5).mul(1.6)))).mul(U.fuss).mul(float(1).sub(oben));
   const fleck = r1.r.sub(0.5).mul(2.6).mul(U.flecken);
-  const fahne = smoothstep(0.5, 0.72, r2.b).mul(U.fahnen).mul(float(1).sub(oben));
+  const fahne = r2 ? smoothstep(0.5, 0.72, r2.b).mul(U.fahnen).mul(float(1).sub(oben)) : null;
   let c = f.rgb.mul(U.ton).mul(fleck.mul(0.55).add(1));
   c = mix(c, c.mul(vec3(1.1, 1.0, 0.84)), clamp(r1.b.sub(0.45).mul(3), 0, 1).mul(U.flecken));   // warme Stellen
-  c = c.mul(float(1).sub(fahne.mul(0.5))).mul(float(1).sub(fuss.mul(0.45)));
+  if (fahne) c = c.mul(float(1).sub(fahne.mul(0.5)));
+  c = c.mul(float(1).sub(fuss.mul(0.45)));
   if (bunt) c = c.mul(vertexColor().rgb);
   const dr = smoothstep(0.38, 0.62, r1.g.mul(0.55).add(r1.r.mul(0.35)).add(float(1).sub(h).mul(0.42)).add(U.dreck.mul(0.3)).sub(0.4)).mul(smoothstep(0, 0.1, U.dreck));
   if (s.dreck) c = mix(c, mix(vec3(0.020, 0.0145, 0.0095), vec3(0.046, 0.034, 0.023), r1.a), dr.mul(0.92));
   // Moos: auf Oberseiten, am Fuß und zuerst in den Fugen
-  const mo = smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos));
-  const moosTon = mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5)));
-  c = mix(c, moosTon, mo.mul(0.85));
+  const mo = mitMoos ? smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos)) : null;
+  if (mo) c = mix(c, mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5))), mo.mul(0.85));
   m.colorNode = c;
-  m.roughnessNode = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo.mul(0.2)).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass
+  m.roughnessNode = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo ? mo.mul(0.2) : 0).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass
   m.metalnessNode = float(s.metall);
   m.aoNode = mix(float(0.55), float(1), smoothstep(0.02, 0.5, h));
   // Tuch: die Sonne scheint hindurch (von innen deutlich, durch das ganze Zelt schwach), im Zelt brennt vielleicht ein Licht

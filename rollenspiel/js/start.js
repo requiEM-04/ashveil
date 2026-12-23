@@ -38,7 +38,7 @@ import { blattStufe } from './kampf/bilderbuch.js?v=n0.118';
 import { Nachbild } from './kampf/nachbild.js?v=n0.118';
 import { randPuls } from './kampf/teilchen.js?v=n0.118';
 import { Tageszeit } from './tageszeit.js?v=n0.118';
-import { INSEL_BILDER } from './werkstoffe.js?v=n0.118';
+import { INSEL_BILDER, stoffStufe } from './werkstoffe.js?v=n0.118';
 import { Netz, Mitspieler } from './netz/netz.js?v=n0.118';
 import { Ziele } from './kampf/ziele.js?v=n0.118';
 import { Zustand } from './kampf/zustand.js?v=n0.118';
@@ -182,7 +182,7 @@ async function start() {
   }
   const grafik = DAUER.grafik;
   // beim Inselwechsel die Stufe, die gerade gilt (auch wenn sie im ersten Durchgang automatisch auf „leicht“ ging)
-  const stufe = grafik.stufe; figurenStufe(stufe);
+  const stufe = grafik.stufe; figurenStufe(stufe); stoffStufe(stufe);
   blattStufe(stufe);   // vor den ersten Zaubern: auf „leicht“ kleinere Bildblätter
   grafik.beiStoerung = grund => fehler(new Error('Grafik gestört (' + grund + ')'), { grafikStoerung: true });
   fortschritt(0.2, 'Physik …');

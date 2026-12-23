@@ -520,7 +520,7 @@ async function kulisseLaden(gruppe, loader) {
 // nebeneinander, zwei Ansichten übereinander, aus den Wald-Modellen gezeichnet.
 function bildBaeumeBauen(liste, [bild, richtung]) {
   const { texture, attribute, positionGeometry, varying, vec2, vec3, vec4, float, mix, smoothstep, normalize, cameraPosition, cameraViewMatrix, positionView, positionWorld, max, dot } = T.TSL;
-  bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = 4; richtung.anisotropy = 2;
+  bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = STUFE === 'leicht' ? 1 : 4; richtung.anisotropy = STUFE === 'leicht' ? 1 : 2;
   // eine Fläche je Baum, Fuß bei 0, 1 × 1; sie dreht sich im Shader um die Hochachse zur Kamera. Das zweite Bild trägt die Richtung der
   // Zweige: so bekommt jede Krone vom Stand der Sonne eine helle und eine dunkle Seite statt einer gleichmäßig grauen Fläche
   const flaeche = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), geo = new T.InstancedBufferGeometry(), n = liste.length / 6;

@@ -44,7 +44,7 @@ function haarStufen(m) {
     }
     const neu = new T.DataTexture(stufen[0].data, bild.width, bild.height, T.RGBAFormat);
     neu.mipmaps = stufen; neu.generateMipmaps = false; neu.colorSpace = t.colorSpace; neu.flipY = false;
-    neu.wrapS = t.wrapS; neu.wrapT = t.wrapT; neu.channel = t.channel; neu.magFilter = T.LinearFilter; neu.minFilter = T.LinearMipmapLinearFilter; neu.anisotropy = 4; neu.needsUpdate = true;
+    neu.wrapS = t.wrapS; neu.wrapT = t.wrapT; neu.channel = t.channel; neu.magFilter = T.LinearFilter; neu.minFilter = T.LinearMipmapLinearFilter; neu.anisotropy = LEICHT ? 1 : 4; neu.needsUpdate = true;
     m.map = neu; t.dispose();
   } catch (e) { console.warn('Haarstufen:', e); }
 }
