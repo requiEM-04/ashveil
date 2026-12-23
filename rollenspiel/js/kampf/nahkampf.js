@@ -133,9 +133,9 @@ export const NAHKAMPF = {
   },
   // Treffer an Stoff (Übungspuppe: Leinenstaub + Strohfasern; Gegner: nur Staub aus der Kleidung). Element nur als Hauch
   trefferStoff(p, richtung = v3(0, 0, 1), st = 1, { puppe = true } = {}) {
-    const d = richtung.clone().normalize(), farbe = leinen();   // kein Licht: ein Punktlicht direkt an der Puppe färbt sie orange
-    for (let i = 0; i < 4; i++) this.ballen.setzen({ p: p.clone().addScaledVector(d, 0.05), v: d.clone().multiplyScalar(zw(0.4, 1.0)).add(v3(zw(-0.3, 0.3), zw(0, 0.3), zw(-0.3, 0.3))), leben: zw(0.6, 1.0), groesse: [0.12, zw(0.35, 0.5) * st], deck: puppe ? 0.7 : 0.4, farbe, auftrieb: 0.08, luft: 4, ein: 0.01 });
-    for (let i = 0; i < Math.round((puppe ? 9 : 4) * st); i++) { const q = d.clone().add(v3(zw(-0.7, 0.7), zw(-0.3, 0.6), zw(-0.7, 0.7))).normalize(); this.ballen.setzen({ p: p.clone(), v: q.multiplyScalar(zw(2, 4.5)), leben: zw(0.9, 1.7), groesse: [0.05, zw(0.3, 0.55)], deck: puppe ? 0.5 : 0.3, farbe, auftrieb: 0.06, luft: 3.6, ein: 0.02 }); }
+    const d = richtung.clone().normalize(), farbe = puppe ? leinen() : leinen().map(x => x * 0.45);   // aus dunkler Kleidung kommt kein heller Leinenstaub (stand am Tag als weißes Wölkchen neben dem Helden). Kein Licht: ein Punktlicht direkt an der Puppe färbt sie orange
+    for (let i = 0; i < 4; i++) this.ballen.setzen({ p: p.clone().addScaledVector(d, 0.05), v: d.clone().multiplyScalar(zw(0.4, 1.0)).add(v3(zw(-0.3, 0.3), zw(0, 0.3), zw(-0.3, 0.3))), leben: zw(0.6, 1.0), groesse: [0.12, zw(0.35, 0.5) * st], deck: puppe ? 0.7 : 0.26, farbe, auftrieb: 0.08, luft: 4, ein: 0.01 });
+    for (let i = 0; i < Math.round((puppe ? 9 : 4) * st); i++) { const q = d.clone().add(v3(zw(-0.7, 0.7), zw(-0.3, 0.6), zw(-0.7, 0.7))).normalize(); this.ballen.setzen({ p: p.clone(), v: q.multiplyScalar(zw(2, 4.5)), leben: zw(0.9, 1.7), groesse: [0.05, zw(0.3, 0.55)], deck: puppe ? 0.5 : 0.18, farbe, auftrieb: 0.06, luft: 3.6, ein: 0.02 }); }
     if (puppe) for (let i = 0; i < Math.round(26 * st); i++) { const q = d.clone().add(v3(zw(-0.9, 0.9), zw(-0.2, 1.0), zw(-0.9, 0.9))).normalize(); this.nah.fasern.setzen({ p: p.clone().addScaledVector(q, 0.05), v: q.multiplyScalar(zw(1.5, 5.5)), leben: zw(1.0, 2.0), farbe: STROH[zuf() < 0.5 ? 0 : 1], breite: zw(0.012, 0.02), schwer: 0.3, luft: 2.4, streck: zw(0.06, 0.1), boden: p.y - 1.4 }); }
     this.ton('puff', { gain: 0.25, dauer: 0.3 }, p);
   },

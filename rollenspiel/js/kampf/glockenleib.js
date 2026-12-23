@@ -310,7 +310,11 @@ export class Glockenleib {
       if (d > W.nah) {
         const tempo = (hinkt ? W.hinken : W.gehen) * glatt((Math.PI / 2 - Math.abs(winkel)) / 0.8);
         const vor = this.vorn().multiplyScalar(tempo * dt);
-        if (this.imFeld(this.p.x + vor.x, this.p.z + vor.z, 1.2)) this.p.add(vor);
+        // Rand des Hofs je Achse: er gleitet daran entlang, und nach innen geht es immer. Vorher blieb er nach einem Ansturm (der endet
+        // 1,0 m vor dem Rand, gehen durfte er erst ab 1,2 m) für den Rest des Kampfs dort stehen.
+        const F = this.feld, gut = (neu, alt, von, bis) => (neu > von && neu < bis) || Math.abs(neu - (von + bis) / 2) < Math.abs(alt - (von + bis) / 2);
+        if (gut(this.p.x + vor.x, this.p.x, F.x0 + 1.2, F.x1 - 1.2)) this.p.x += vor.x;
+        if (gut(this.p.z + vor.z, this.p.z, F.z0 + 1.2, F.z1 - 1.2)) this.p.z += vor.z;
       }
       const hiebOk = this.hiebT <= 0 && d < W.hieb.weite && Math.abs(winkel) < W.hieb.winkel;
       const naheAlle = lebend.some(h => ab(h) < W.schlag.weite && this.amBoden(h));

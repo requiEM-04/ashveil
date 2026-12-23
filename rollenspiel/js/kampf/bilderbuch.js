@@ -11,38 +11,42 @@ const { Fn, If, float, vec2, vec3, vec4, uv, texture, attribute, varying, length
 const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
 // sp × ze Bilder zu b × h Bildpunkten; schleife: läuft endlos (Anfang und Ende gehen ineinander über)
 export const BLAETTER = {
-  explosion: { datei: 'explosion.webp', sp: 8, ze: 8, b: 192, h: 192 },
-  luft: { datei: 'luft.webp', sp: 8, ze: 6, b: 192, h: 192 },
-  flamme: { datei: 'flamme.webp', sp: 8, ze: 4, b: 128, h: 256, schleife: true },
-  komet: { datei: 'komet.webp', sp: 4, ze: 8, b: 256, h: 128, schleife: true },
-  strahl: { datei: 'strahl.webp', sp: 4, ze: 8, b: 256, h: 128, schleife: true },
+  explosion: { datei: 'explosion.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.75 },
+  luft: { datei: 'luft.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.5 },
+  flamme: { datei: 'flamme.webp', sp: 8, ze: 4, b: 128, h: 256, klein: 0.75, schleife: true },
+  komet: { datei: 'komet.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
+  strahl: { datei: 'strahl.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
   // Rauch, Staub, Gas: zwei quellende Schwaden zu je 32 Bildern, jede läuft endlos
-  schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, schleife: true },
+  schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, klein: 0.5, schleife: true },
   // Lichtenberg-Figuren (sechs Varianten): Ruß, Kern, Weg vom Ursprung, Hof
-  blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512 },
+  blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512, klein: 0.5 },
   // Wasser: Spritzkrone vom Boden (Fuß am unteren Rand), Aufschlag nach allen Seiten (zwei Varianten zu 32 Bildern);
   // Viertel: Deckung, Dicke (Wasserkörper), Licht, Glanz
-  krone: { datei: 'krone.webp', sp: 8, ze: 8, b: 192, h: 192 },
-  spritzer: { datei: 'spritzer.webp', sp: 8, ze: 8, b: 160, h: 160 },
+  krone: { datei: 'krone.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.75 },
+  spritzer: { datei: 'spritzer.webp', sp: 8, ze: 8, b: 160, h: 160, klein: 0.5 },
   // Schaumnetz (gleichverteilt: Wert über 1 − Menge ist Schaum), Wellen-Neigung x und y, großes Rauschen
-  schaum: { datei: 'schaum.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  schaum: { datei: 'schaum.webp', sp: 1, ze: 1, b: 1024, h: 1024, klein: 0.75, kachel: true },
   // Bodentexturen, kachelbar: verkohlte Kruste (Riss-Hitze, Relief-Licht, Asche, großes Rauschen)
   // Bruchstein (Neigung x, y, Helligkeit, Nähe zum nächsten Riss) und Erdreich aus Krumen (Neigung x, y, Helligkeit, Höhe)
-  fels: { datei: 'fels.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
-  erdreich: { datei: 'erdreich.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  fels: { datei: 'fels.webp', sp: 1, ze: 1, b: 1024, h: 1024, klein: 0.5, kachel: true },
+  erdreich: { datei: 'erdreich.webp', sp: 1, ze: 1, b: 1024, h: 1024, klein: 0.5, kachel: true },
   // Bannkreis des Schwarzen Zirkels (Strich, Reihenfolge, Hof, Brandfleck)
-  zeichen: { datei: 'zeichen.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  zeichen: { datei: 'zeichen.webp', sp: 1, ze: 1, b: 1024, h: 1024, klein: 0.5, kachel: true },
   // aufgebrochener Boden, vier Bilder: Neigung x, y der Schollen, Spalt (Mitte = 1), lockere Erde
-  aufbruch: { datei: 'aufbruch.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  aufbruch: { datei: 'aufbruch.webp', sp: 1, ze: 1, b: 1024, h: 1024, klein: 0.5, kachel: true },
   // Erdstoß vom Boden (Fuß am unteren Rand), zwei Varianten zu 32 Bildern: Deckung, Anteil Dreck (Rest Staub), Licht, helle Krumen
-  erdstoss: { datei: 'erdstoss.webp', sp: 8, ze: 8, b: 192, h: 192 },
+  erdstoss: { datei: 'erdstoss.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.5 },
   // Nachlauf einer Klinge, längs endlos, drei Zeilen: Rauch und Glut eines Stadiums, dann Rauch und Glut des nächsten
-  schwung: { datei: 'schwung.webp', sp: 1, ze: 1, b: 1024, h: 1023, kachel: true },
+  schwung: { datei: 'schwung.webp', sp: 1, ze: 1, b: 1024, h: 1023, klein: 0.5, kachel: true },
   // Feuersäule (Höllentor), Aufbau wie schwung: heißer Strahl reißt durch Rauch, die Mitte jeder Zeile ist die Achse
   saeule: { datei: 'saeule.webp', sp: 1, ze: 1, b: 768, h: 768, kachel: true },
-  kruste: { datei: 'kruste.webp', sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
+  kruste: { datei: 'kruste.webp', sp: 1, ze: 1, b: 1024, h: 1024, klein: 0.5, kachel: true },
 };
 const GELADEN = {}, WARTEN = [];
+// Auf „leicht“ liegen die Blätter kleiner auf der Grafikkarte (Speicher). start.js meldet die Stufe vor dem ersten Blatt, sie gilt bis zum
+// nächsten Laden. klein: Anteil der Kantenlänge, je Blatt so gewählt, dass man es im halb so feinen Szenenbild nicht sieht.
+let KLEIN = false;
+export const blattStufe = stufe => { KLEIN = stufe === 'leicht'; };
 // Rohdaten (Felsformen): Inhalt kommt nach, wie bei den Blättern
 export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.arrayBuffer(); }).then(fertig).catch(e => console.warn('Bilderbuch fehlt:', e.message)));
 
@@ -67,7 +71,7 @@ export const arbeit = (o, fertig) => WARTEN.push(rufen(o).then(fertig).catch(e =
 // Textur sofort (leer), Inhalt kommt nach; so hängt kein Shader-Bau am Netz
 export function blatt(name) {
   if (GELADEN[name]) return GELADEN[name];
-  const D = BLAETTER[name], B = D.sp * D.b, H = D.ze * D.h;
+  const V = BLAETTER[name], m = KLEIN ? V.klein ?? 1 : 1, D = { ...V, b: Math.round(V.b * m), h: Math.round(V.h * m) }, B = D.sp * D.b, H = D.ze * D.h;
   const t = new T.DataTexture(new Uint8Array(B * H * 4), B, H, T.RGBAFormat, T.UnsignedByteType);
   t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = D.kachel ? 4 : 1; t.needsUpdate = true;
   if (D.kachel) t.wrapS = t.wrapT = T.RepeatWrapping;

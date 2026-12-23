@@ -1,16 +1,40 @@
 // Nebenprozess fürs Laden: entpackt die Bildblätter der Zauber und rechnet das 3D-Rauschen, damit das Ladebild nicht stockt.
 // Läuft als Worker (bilderbuch.js: arbeit); wo es keinen gibt, ruft bilderbuch.js dieselben Funktionen direkt auf.
 
-// Vier Kanäle liegen als vier Graubilder nebeneinander im Blatt (2 × 2), hier wieder zu RGBA zusammengesetzt
+// Vier Kanäle liegen als vier Graubilder nebeneinander im Blatt (2 × 2), hier wieder zu RGBA zusammengesetzt.
+// B, H: gewünschte Größe; ist die Datei größer, wird flächentreu verkleinert (jeder Kanal für sich, nichts läuft über den Rand)
 export async function packen({ url, B, H }) {
   const r = await fetch(url); if (!r.ok) throw new Error(url.replace(/.*\//, '') + ' ' + r.status);
   const bild = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(2 * B, 2 * H) : Object.assign(document.createElement('canvas'), { width: 2 * B, height: 2 * H });
+  const W = bild.width, Z = bild.height, b = W >> 1, h = Z >> 1;
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, Z) : Object.assign(document.createElement('canvas'), { width: W, height: Z });
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bild, 0, 0); bild.close?.();
-  const q = new Uint32Array(g.getImageData(0, 0, 2 * B, 2 * H).data.buffer), z = new Uint32Array(B * H), W = 2 * B, U = H * W;
-  for (let y = 0; y < H; y++) for (let x = 0, a = y * W, o = y * B; x < B; x++, a++, o++)
-    z[o] = (q[a] & 255) | (q[a + B] & 255) << 8 | (q[a + U] & 255) << 16 | (q[a + U + B] & 255) << 24;
-  return new Uint8Array(z.buffer);
+  const q = new Uint32Array(g.getImageData(0, 0, W, Z).data.buffer), z = new Uint32Array(b * h), U = h * W;
+  for (let y = 0; y < h; y++) for (let x = 0, a = y * W, o = y * b; x < b; x++, a++, o++)
+    z[o] = (q[a] & 255) | (q[a + b] & 255) << 8 | (q[a + U] & 255) << 16 | (q[a + U + b] & 255) << 24;
+  const d = new Uint8Array(z.buffer);
+  return b === B && h === H ? d : verkleinern(d, b, h, B, H);
+}
+
+// RGBA flächentreu von b × h auf B × H (erst längs, dann quer)
+function verkleinern(d, b, h, B, H) {
+  const anteile = (n, m) => {
+    const s = n / m, k = Math.ceil(s) + 1, von = new Uint32Array(m), w = new Float32Array(m * k);
+    for (let i = 0; i < m; i++) { const a = i * s, e = a + s; von[i] = Math.min(Math.floor(a), n - k); for (let j = 0; j < k; j++) { const p = von[i] + j; w[i * k + j] = Math.max(0, Math.min(e, p + 1) - Math.max(a, p)) / s; } }
+    return { k, von, w };
+  };
+  const X = anteile(b, B), Y = anteile(h, H), t = new Float32Array(B * h * 4), z = new Uint8Array(B * H * 4);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < B; x++, o += 4) for (let j = 0, a = (y * b + X.von[x]) * 4; j < X.k; j++, a += 4) {
+    const w = X.w[x * X.k + j]; if (!w) continue;
+    t[o] += d[a] * w; t[o + 1] += d[a + 1] * w; t[o + 2] += d[a + 2] * w; t[o + 3] += d[a + 3] * w;
+  }
+  const n = B * 4, zeile = new Float32Array(n);
+  for (let y = 0; y < H; y++) {
+    zeile.fill(0.5);
+    for (let j = 0; j < Y.k; j++) { const w = Y.w[y * Y.k + j]; if (!w) continue; for (let i = 0, a = (Y.von[y] + j) * n; i < n; i++, a++) zeile[i] += t[a] * w; }
+    z.set(zeile, y * n);
+  }
+  return z;
 }
 
 // kachelbares 3D-Rauschen (R: Perlin grob, G: Ballen (Worley), B: Perlin fein, A: Ballen fein)

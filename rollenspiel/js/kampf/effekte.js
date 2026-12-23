@@ -50,7 +50,7 @@ export class Effekte {
     this.brand = { pulver: new Feuerballen(szene, 40, paletteU('pulver'), russ), zirkel: new Feuerballen(szene, 110, paletteU('zirkel'), russ) };
     this.koerper = [];
     for (const palette of ['pulver', 'zirkel']) for (let i = 0; i < 2; i++) {
-      const k = feuerKoerper('explosion', { palette, rauchFarbe: palette === 'pulver' ? '#2e2a26' : '#191012' }); k.palette = palette; k.frei = true; k.seit = 0;
+      const k = feuerKoerper('explosion', { palette, rauchFarbe: palette === 'pulver' ? '#2e2a26' : '#191012', schimmer: palette === 'pulver' ? 1 : 0.55 }); k.palette = palette; k.frei = true; k.seit = 0;
       k.gruppe.position.set(0, -500, 0); k.gruppe.visible = false; szene.add(k.gruppe); this.koerper.push(k);
     }
     this.uhr = 0;
@@ -186,6 +186,7 @@ export class Effekte {
     B.lauf(e => {
       if (k.griff !== griff) return false;
       const a = Math.min(1, e.t / dauer); k.U.alter.value = 0.04 + 0.96 * a ** 0.82; k.U.deck.value = 1 - Math.max(0, (a - 0.8) / 0.2);
+      k.U.rauch.value = 1.3 - (stoff === 'pulver' ? 0.3 : 0.5) * Math.min(1, a * 1.8);   // der Ruß wird dünner, sonst steht der Held im Dunkeln
       if (a >= 1) { k.frei = true; k.gruppe.visible = false; k.gruppe.position.set(0, -500, 0); return false; }
     }, true);
     this._licht(p.clone().setY(Math.max(p.y, by + 0.6)), farbe, 5 + r * 3, 4 + r * 3.4, 0.7);
@@ -279,7 +280,7 @@ export class Effekte {
   }
 
   // Splitter. stoff: 'stein' (echte Bruchstücke, beleuchtet), 'holz' (Späne und Stroh), 'glut' (glühende Scherben), 'wasser' (Tropfen)
-  splitter(p, { n = 14, farbe = '#c9b27a', tempo = 4, richtung = null, dauer = 0.8, groesse = 0.07, stoff = 'stein' } = {}) {
+  splitter(p, { n = 14, farbe = '#6d6457', tempo = 4, richtung = null, dauer = 0.8, groesse = 0.07, stoff = 'stein' } = {}) {
     const B = this.bilder; if (!B?.nah) return;
     const boden = this._boden(p), f = linear(farbe, stoff === 'wasser' ? 0.8 : 1), g = glut(farbe, 4.5);
     for (let i = 0; i < n; i++) {

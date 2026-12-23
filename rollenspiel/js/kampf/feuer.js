@@ -144,7 +144,10 @@ export function feuerMaterial(art, o = {}) {
     const a = min(s.x, heiss.mul(s.x).add(s.x.mul(float(1).sub(heiss)).mul(russ)));
     const anteil = a.div(max(s.x, 1e-3));
     const glut = glutHell(s.y, pal, kraft);
-    const rauch = rauchFarbe.mul(UMGEBUNG).mul(s.z.mul(2.4).add(s.x.mul(0.25))).add(vec3(pal[2]).mul(s.w).mul(0.16).mul(kraft)).mul(anteil);
+    let rauch = rauchFarbe.mul(UMGEBUNG).mul(s.z.mul(2.4).add(s.x.mul(0.25))).add(vec3(pal[2]).mul(s.w).mul(0.16).mul(kraft)).mul(anteil);
+    // Erkalteter Ruß einer Explosion: tiefschwarz, aber der Himmel streift die Kuppen kühl. Ohne das stand nach dem Feuerball ein
+    // flaches schwarzes Loch im Bild, jetzt bleiben die Ballen als Körper lesbar. o.schimmer: wie viel (Schwarzes Feuer der Zauber wenig, es soll schwarz sein)
+    if (folge === 'explosion') rauch = rauch.add(vec3(0.037, 0.037, 0.038).mul(o.schimmer ?? 0.3).mul(UMGEBUNG.mul(0.4).add(0.9)).mul(pow(clamp(s.z.div(max(s.x, 0.02)), 0, 1), 3.2)).mul(a).mul(float(1).sub(heiss)));
     // Kern: weiches, helles Leuchten ohne Kante (nur Licht, deckt nichts)
     const r = length(q.sub(0.5)).mul(2), hof = exp(r.mul(r).mul(-7)).sub(0.0009).max(0);
     const kernSt = art === 'explosion' ? exp(U.alter.mul(-9)).mul(1.5) : art === 'ball' ? float(0.3) : art === 'strahl' ? float(0.5) : float(0.1).add(sin(U.zeit.mul(9).add(U.saat)).mul(0.015)).add(sin(U.zeit.mul(23.7)).mul(0.01));

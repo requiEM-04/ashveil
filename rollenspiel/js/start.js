@@ -34,6 +34,7 @@ import { Kampfanzeige, ZEICHEN } from './kampf/anzeige.js?v=n0.118';
 import { Gegner } from './kampf/gegner.js?v=n0.118';
 import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.118';
 import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.118';
+import { blattStufe } from './kampf/bilderbuch.js?v=n0.118';
 import { Nachbild } from './kampf/nachbild.js?v=n0.118';
 import { randPuls } from './kampf/teilchen.js?v=n0.118';
 import { Tageszeit } from './tageszeit.js?v=n0.118';
@@ -182,6 +183,7 @@ async function start() {
   const grafik = DAUER.grafik;
   // beim Inselwechsel die Stufe, die gerade gilt (auch wenn sie im ersten Durchgang automatisch auf „leicht“ ging)
   const stufe = grafik.stufe; figurenStufe(stufe);
+  blattStufe(stufe);   // vor den ersten Zaubern: auf „leicht“ kleinere Bildblätter
   grafik.beiStoerung = grund => fehler(new Error('Grafik gestört (' + grund + ')'), { grafikStoerung: true });
   fortschritt(0.2, 'Physik …');
   const welt = await physikStart();

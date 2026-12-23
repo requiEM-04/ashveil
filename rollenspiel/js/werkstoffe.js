@@ -33,7 +33,7 @@ const STOFFE = {
   treibholz:    { tex: 'holz', gross: 0.8, norm: 1.2, moos: 0.3, ton: [1.15, 1.25, 1.35] },
   eiche_truhe:  { tex: 'bretter', uv: 0.6, gross: 1.1, norm: 1, moos: 0, fuss: 0.2, fahnen: 0, ton: [1.05, 0.88, 0.7] },
   bretter:      { tex: 'bretter', gross: 1.7, norm: 1.1, moos: 0.12, fuss: 0.5 },
-  kohle:        { tex: 'kohle', gross: 1.15, norm: 1.3, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0 },
+  kohle:        { tex: 'kohle', gross: 1.15, norm: 1.3, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0, rauh: 1.45 },
   eisen:        { tex: 'eisen', gross: 1.4, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, metall: 0.55 },
   // Glocken und Geschütze: Grünspan in den Mulden kommt aus der Geometrie
   bronze:       { tex: 'eisen', gross: 1.1, norm: 0.55, moos: 0, fuss: 0.15, flecken: 0.5, fahnen: 0.5, metall: 0.6, rauh: 0.78, oben: 0, ton: [2.1, 1.5, 0.76] },

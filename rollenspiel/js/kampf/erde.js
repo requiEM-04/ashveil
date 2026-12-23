@@ -272,7 +272,9 @@ export class Erdstoss {
       const b = bildFolge('erdstoss', f, d.y.mul(31), { ab: d.w.mul(32), n: 32 }), zu = length(vw.sub(cameraPosition)), nah = smoothstep(0.5, 1.8, zu);
       const frei = float(1).sub(clamp(x.y.mul(1.5), 0, 1)), weich = mix(float(1), smoothstep(0, 0.35, szeneTiefe().sub(positionView.z.negate()).add(0.2)), frei);
       const deck = max(b.x, 1e-3), dreck = clamp(b.y.div(deck), 0, 1), licht = b.z.div(deck), staub = float(1).sub(dreck);
-      const da = b.x.mul(mix(float(1), x.w, staub)).mul(d.x).mul(nah).mul(weich);
+      // Fuß läuft aus: von oben gesehen stand der untere Bildrand sonst als gerade Kante im Bild (je steiler der Blick, desto weiter)
+      const steil = abs(vw.y.sub(cameraPosition.y)).div(max(zu, 0.1)), fuss = smoothstep(0, mix(float(0.05), float(0.42), smoothstep(0.1, 0.75, steil)), f.y);
+      const da = b.x.mul(mix(float(1), x.w, staub)).mul(d.x).mul(nah).mul(weich).mul(fuss);
       const c = mix(vec3(ERDE.staub), mix(ERDE.erde, ERDE.krume, 0.72).mul(1.9), dreck).mul(licht.mul(1.15).add(0.06)).add(ERDE.krume.mul(b.w).mul(0.9));
       return vec4(c.mul(LICHT), 1).mul(da);
     })();
