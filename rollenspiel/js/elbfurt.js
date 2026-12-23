@@ -24,6 +24,7 @@ import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
 import { rauschTextur } from './rauschen.js?v=n0.118';
 import { Bildfiguren } from './bildfiguren.js?v=n0.118';
 import { SICHT } from './sicht.js?v=n0.118';
+import { Sammelzug } from './sammelzug.js?v=n0.118';
 import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
 import { Schattenwurf } from './schattenwurf.js?v=n0.118';
 import { Bewuchs } from './bewuchs.js?v=n0.118';
@@ -329,7 +330,7 @@ function netzeAus(knoten) {
 const _m = new T.Matrix4(), _m2 = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _p = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
 // Je Art zwei Detailstufen (Knoten <art> und <art>_LOD1); welche Instanz in welche Stufe kommt, entscheidet lagerLod() nach Abstand
 const LAGER = [];
-let BEUTE = null, SPRENG = null;
+let BEUTE = null, SPRENG = null, ZUG = null;
 const DRAUSSEN = [];   // Gelände, Fluss, Kulisse: aus, solange der Held in einem Innenraum ohne Blick nach draußen ist (marker.blind)
 function instanzen(netze, anzahl, gruppe, schatten) {
   return netze.map(n => {
@@ -359,6 +360,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   };
   // Auf „leicht“ werfen alle festen Teile zusammen einen Schatten (schattenwurf.js) statt jedes für sich
   const sammel = schatten ? null : new Schattenwurf();
+  ZUG = schatten || new URLSearchParams(location.search).has('ohnezug') ? null : new Sammelzug(gruppe);   // ?ohnezug: zum Vergleichen
   BEUTE?.modelle(knoten, schatten);
   if (sammel) for (const b of BEUTE?.liste || []) if (b.k) sammel.objekt(b.k);
   SPRENG?.modelle(knoten, true);   // die Mauer der Bresche fällt, ihr Schatten mit ihr
@@ -370,29 +372,32 @@ async function teileBauen(gruppe, welt, loader, schatten) {
     else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
     // <art>_SCHATTEN: einfache Form in einem Netz, die nur Schatten wirft (Ebene SCHATTEN_EBENE, die Kamera zeichnet sie nicht mit)
     const ks = knoten(art + '_SCHATTEN'), form = ks ? netzeAus(ks) : null, ns = schatten ? form : null;
-    const stufen = [instanzen(n0, liste.length, gruppe, schatten && !ns)];
-    stufen.push(n1 ? instanzen(n1, liste.length, gruppe, false) : stufen[0]);
+    // „leicht“: Teile mit demselben Werkstoff zusammen in einem Netz (sammelzug.js)
+    const zug = ZUG && Sammelzug.passt(n0) && (!n1 || Sammelzug.passt(n1));
+    const stufen = [zug ? ZUG.dazu(n0, liste) : instanzen(n0, liste.length, gruppe, schatten && !ns)];
+    stufen.push(!n1 ? stufen[0] : zug ? ZUG.dazu(n1, liste) : instanzen(n1, liste.length, gruppe, false));
     const wurf = ns ? instanzen(ns, liste.length, gruppe, true) : null;
     sammel?.dazu(liste, { wurf: form, voll: n0, grob: n1 });
     if (wurf) for (const im of wurf) { im.layers.set(SCHATTEN_EBENE); im.receiveShadow = false; }
     // Hülle des Teils für die Sichtprüfung (Mitte über dem Platz, Halbmesser), aus der vollen Stufe
     let r = 1, hy = 0.5;
     for (const n of n0) { if (!n.geo.boundingSphere) n.geo.computeBoundingSphere(); const c = n.geo.boundingSphere.center.clone().applyMatrix4(n.m); r = Math.max(r, Math.hypot(c.x, c.z) + n.geo.boundingSphere.radius * n.m.getMaxScaleOnAxis()); hy = Math.max(hy, c.y); }
-    LAGER.push({ liste, stufen, wurf, r, hy });
+    LAGER.push({ liste, stufen, wurf, r, hy, wirft: !!schatten, zug, stand: zug ? new Int8Array(liste.length).fill(-1) : null });
   }
   sammel?.bauen(gruppe);
+  ZUG?.bauen();
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
 }
 // Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser
 export function kameraTeile() {
   return LAGER.filter(L => L.liste.length && D.formen[L.liste[0].art]?.length && L.r >= 1)
-    .map(L => ({ liste: L.liste, r: L.r, netze: (L.stufen[1] || L.stufen[0]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
+    .map(L => ({ liste: L.liste, r: L.r, netze: (L.zug ? L.stufen[1].netze : L.stufen[1]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
 // Sichtfeld (sicht.js): außer Sicht bleibt weg, was keinen Schatten ins Bild werfen kann (Stufe 1 ohne Schatten; ohne Stufe 1 alles
-// weiter als LAGER_SCHATTEN vom Helden, der Sonnenschatten reicht 32 m um ihn)
+// weiter als LAGER_SCHATTEN vom Helden, der Sonnenschatten reicht 32 m um ihn). Auf „leicht“ wirft kein Teil selbst (schattenwurf.js)
 const LAGER_SCHATTEN = 42;
 let lodStand = -1;
 function lagerLod(kp, sofort = false) {
@@ -400,7 +405,18 @@ function lagerLod(kp, sofort = false) {
   if (!sofort && (lodMal += 1) % 15 && lodLetzt.distanceToSquared(kp) < 25 && lodStand === SICHT.stand) return;
   lodLetzt.copy(kp); lodStand = SICHT.stand;
   const N2 = lodNah * lodNah, S2 = LAGER_SCHATTEN * LAGER_SCHATTEN;
-  for (const { liste, stufen, wurf, r, hy } of LAGER) {
+  for (const { liste, stufen, wurf, r, hy, wirft, zug, stand } of LAGER) {
+    if (zug) {
+      const eine = stufen[0] === stufen[1];
+      liste.forEach((t, i) => {
+        const k = !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr) || !SICHT.drin(t.x, t.y, t.z, r * t.gr) ? -1 : eine || (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2 < N2 ? 0 : 1;
+        if (k === stand[i]) return;
+        if (stand[i] >= 0) stufen[stand[i]].zeigen(i, false);
+        if (k >= 0) stufen[k].zeigen(i, true);
+        stand[i] = k;
+      });
+      continue;
+    }
     const gleich = stufen[0] === stufen[1], n = [0, 0], H2 = (lodNah * 0.6 + r) ** 2;   // Häuser: volle Stufe ab dem eigenen Rand gerechnet
     let nw = 0;
     for (const t of liste) {
@@ -412,7 +428,7 @@ function lagerLod(kp, sofort = false) {
         for (const im of wurf) im.setMatrixAt(nw, _m2.multiplyMatrices(_m, im.userData.m));
         nw++;
       }
-      if ((k === 1 || wurf || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
+      if ((k === 1 || wurf || !wirft || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
       _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.dreh), _s.setScalar(t.gr));
       for (const im of stufen[k]) im.setMatrixAt(n[k], _m2.multiplyMatrices(_m, im.userData.m));
       n[k]++;
@@ -420,6 +436,7 @@ function lagerLod(kp, sofort = false) {
     stufen.forEach((ims, k) => { if (gleich && k) return; for (const im of ims) { im.count = n[k]; im.instanceMatrix.needsUpdate = true; } });
     if (wurf) for (const im of wurf) { im.count = nw; im.visible = nw > 0; im.instanceMatrix.needsUpdate = true; }
   }
+  ZUG?.leereAus(!SICHT.bereit);
 }
 
 // Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen;
