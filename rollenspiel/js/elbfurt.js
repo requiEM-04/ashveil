@@ -11,20 +11,20 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.117';
-import { durchsicht } from './durchsicht.js?v=n0.117';
-import { Wald } from './wald.js?v=n0.117';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.117';
-import { Irrlicht } from './irrlicht.js?v=n0.117';
-import { clipDateienDazu, Held } from './held.js?v=n0.117';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.117';
-import { rauschTextur } from './rauschen.js?v=n0.117';
-import { Bildfiguren } from './bildfiguren.js?v=n0.117';
-import { SICHT } from './sicht.js?v=n0.117';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.117';
-import { Bewuchs } from './bewuchs.js?v=n0.117';
-import { LUFT } from './himmel.js?v=n0.117';
-import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.117';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.118';
+import { durchsicht } from './durchsicht.js?v=n0.118';
+import { Wald } from './wald.js?v=n0.118';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.118';
+import { Irrlicht } from './irrlicht.js?v=n0.118';
+import { clipDateienDazu, Held } from './held.js?v=n0.118';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
+import { rauschTextur } from './rauschen.js?v=n0.118';
+import { Bildfiguren } from './bildfiguren.js?v=n0.118';
+import { SICHT } from './sicht.js?v=n0.118';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
+import { Bewuchs } from './bewuchs.js?v=n0.118';
+import { LUFT } from './himmel.js?v=n0.118';
+import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.118';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;

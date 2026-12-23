@@ -1,8 +1,8 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.117';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.117';
+import { rauschTextur, UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.118';
 
 // Feste Puffer statt neuer Attribute je Bild (ein neuer Puffer kostet auf der GPU jedes Mal Speicher und Zeit); wächst nur bei Bedarf
 function puffer(g, name, daten, n, mindest) {

@@ -10,27 +10,27 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { BALL_AUF, feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen, paletteU } from './feuer.js?v=n0.117';
-import { RUHE } from '../ruhe.js?v=n0.117';
-import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.117';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.117';
-import { Faeden } from './faden.js?v=n0.117';
-import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.117';
-import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.117';
-import { VERKOHLEN } from './verkohlen.js?v=n0.117';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.117';
-import { NAHKAMPF } from './nahkampf.js?v=n0.117';
-import { FORMEN } from './formen.js?v=n0.117';
-import { GIFT } from './gift.js?v=n0.117';
-import { WASSERBILD } from './wasserbild.js?v=n0.117';
-import { ERDBILD } from './erdbild.js?v=n0.117';
-import { KLINGENBILD } from './klingenbild.js?v=n0.117';
-import { BLUTBILD } from './blutbild.js?v=n0.117';
-import { RAILBILD } from './railbild.js?v=n0.117';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.117';
-import { ELEMENTE } from './elemente.js?v=n0.117';
-import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.117';
-import * as toeneDatei from './toene_datei.js?v=n0.117';
+import { BALL_AUF, feuerKoerper, rauschTextur, UMGEBUNG, paletteSetzen, paletteU } from './feuer.js?v=n0.118';
+import { RUHE } from '../ruhe.js?v=n0.118';
+import { Funken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, BALLEN_GLUT, FLECK_HEISS, FLECK_WEISS, FLECK_RUSS, FLECK_RAND, FLECK_ASCHE, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.118';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.118';
+import { Faeden } from './faden.js?v=n0.118';
+import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.118';
+import { GlutBrocken, BROCKEN } from './glutbrocken.js?v=n0.118';
+import { VERKOHLEN } from './verkohlen.js?v=n0.118';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.118';
+import { NAHKAMPF } from './nahkampf.js?v=n0.118';
+import { FORMEN } from './formen.js?v=n0.118';
+import { GIFT } from './gift.js?v=n0.118';
+import { WASSERBILD } from './wasserbild.js?v=n0.118';
+import { ERDBILD } from './erdbild.js?v=n0.118';
+import { KLINGENBILD } from './klingenbild.js?v=n0.118';
+import { BLUTBILD } from './blutbild.js?v=n0.118';
+import { RAILBILD } from './railbild.js?v=n0.118';
+import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.118';
+import { ELEMENTE } from './elemente.js?v=n0.118';
+import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.118';
+import * as toeneDatei from './toene_datei.js?v=n0.118';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
