@@ -56,6 +56,8 @@ const STOFFE = {
   erde:         { tex: 'erde', gross: 2.4, norm: 1.2, moos: 0.3, fuss: 0, fahnen: 0 },
   // Reste von Bleiglas in den Kirchenfenstern: Farbe je Scheibe aus der Geometrie, dahinter glimmt es schwach (leuchte: Anteil der eigenen Farbe)
   kirchenglas:  { tex: 'eisen', gross: 0.9, norm: 0.35, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0.2, rauh: 0.45, ton: [5.5, 5.8, 6.2], leuchte: 0.42 },
+  // Erleuchtete Fenster der fernen Stadt (Kulisse): Scheibe dunkel, dahinter Kerzenlicht in der Eckfarbe
+  fensterlicht: { tex: 'eisen', gross: 0.9, norm: 0.2, moos: 0, fuss: 0, flecken: 0, fahnen: 0, rauh: 0.5, oben: 0, ton: [0.4, 0.4, 0.4], leuchte: 0.55 },
   // Bücher: Leder und Pergament bekommen ihre Farbe aus der Geometrie
   leder:        { tex: 'lehm', gross: 0.42, norm: 0.55, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0, rauh: 0.8, oben: 0, ton: [1.15, 1.2, 1.3] },
   pergament:    { tex: 'leinen', gross: 0.5, norm: 0.12, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, ton: [0.95, 0.95, 0.95] },
