@@ -1495,7 +1495,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         this.blind = blind;
         SICHT.nurIn(blind && { x0: blind.x0 - 2, x1: blind.x1 + 2, z0: blind.z0 - 2, z1: blind.z1 + blind.rand, y1: blind.y1 });
         for (const o of DRAUSSEN) o.visible = !blind;
-        if (saeule) for (const f of saeule.flaechen) f.visible = !blind;
+        if (saeule) saeule.blind = !!blind;
       }
       this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;

@@ -12,7 +12,7 @@ const { Fn, float, vec2, vec3, vec4, uniform, uv, texture, positionView, smooths
 export class Hoellentor {
   // S (marker.saeule): p Fuß, hoehe, breiten [Kern, Schein] (Insel 7 steht direkt am Tor: schmal, sonst füllt die Säule das Bild), an 0 … 1
   constructor(gruppe, S, mitLicht) {
-    this.S = S; this.zeit = 0;
+    this.S = S; this.zeit = 0; this.blind = false;   // blind: der Held ist unter der Erde (Krypta), die Säule zeichnet nicht
     const nah = !!S.breiten, [kern, schein] = nah ? [S.breiten[0] * 1.35, S.breiten[1] * 1.35] : [10, 38], H = S.hoehe, U = this.U = { zeit: uniform(0), an: uniform(1), puls: uniform(1) }, { t: BILD } = blatt('saeule');
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
     m.colorNode = Fn(() => {
@@ -44,7 +44,7 @@ export class Hoellentor {
   // S.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
   schritt(dt) {
     const t = this.zeit += dt, an = this.S.an ?? 1, U = this.U;
-    U.zeit.value = t; U.an.value = an; U.puls.value = 0.9 + 0.1 * Math.sin(t * 1.1) + 0.06 * Math.sin(t * 2.7 + 1); this.flaeche.visible = an > 0.005;
+    U.zeit.value = t; U.an.value = an; U.puls.value = 0.9 + 0.1 * Math.sin(t * 1.1) + 0.06 * Math.sin(t * 2.7 + 1); this.flaeche.visible = an > 0.005 && !this.blind;
     if (this.licht) this.licht.intensity = 40 * (0.95 + 0.15 * Math.sin(t * 1.1)) * an;
   }
 }
