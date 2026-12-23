@@ -129,6 +129,7 @@ export class Wald {
     for (const { liste, stufen, wurf, r, hy } of Object.values(this.sorten)) {
       const n = [0, 0]; let w = 0;
       for (const b of liste) {
+        if (!SICHT.drin(b.x, b.y, b.z, r * b.gr)) continue;
         const d2 = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2, k = d2 < N2 ? 0 : 1, sicht = SICHT.sieht(b.x, b.y + hy * b.gr, b.z, r * b.gr);
         if (d2 >= W2 && !sicht) continue;
         if (!b._mat) { matrix(b.x, b.y, b.z, b.dreh, b.gr); b._mat = m4.toArray(new Float32Array(16)); }
@@ -145,6 +146,7 @@ export class Wald {
     for (const { ms, l, r, hy, schatten } of this.teile || []) {
       let n = 0;
       for (const t of l) {
+        if (!SICHT.drin(t.x, t.y, t.z, r * t.gr)) continue;
         if (!(schatten && (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2 < S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
         for (const m of ms) m.instanceMatrix.array.set(t._mat, n * 16);
         n++;

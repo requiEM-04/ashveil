@@ -314,7 +314,7 @@ function netzeAus(knoten) {
   knoten.updateMatrixWorld(true);
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
-    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && (/^linie/.test(o.name) || /^ritualkreis/.test(o.parent?.name || o.name)))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
+    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && (/^linie/.test(o.name) || /^(k_ritual|ritualkreis)/.test(o.parent?.name || o.name) || /^k_ritual/.test(o.name)))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
     const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?glut/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });
@@ -325,6 +325,7 @@ const _m = new T.Matrix4(), _m2 = new T.Matrix4(), _q = new T.Quaternion(), _s =
 // Je Art zwei Detailstufen (Knoten <art> und <art>_LOD1); welche Instanz in welche Stufe kommt, entscheidet lagerLod() nach Abstand
 const LAGER = [];
 let BEUTE = null, SPRENG = null;
+const DRAUSSEN = [];   // Gelände, Fluss, Kulisse: aus, solange der Held in einem Innenraum ohne Blick nach draußen ist (marker.blind)
 function instanzen(netze, anzahl, gruppe, schatten) {
   return netze.map(n => {
     const im = new T.InstancedMesh(n.geo, n.mat, anzahl);
@@ -398,6 +399,7 @@ function lagerLod(kp, sofort = false) {
     const gleich = stufen[0] === stufen[1], n = [0, 0], H2 = (lodNah * 0.6 + r) ** 2;   // Häuser: volle Stufe ab dem eigenen Rand gerechnet
     let nw = 0;
     for (const t of liste) {
+      if (!SICHT.drin(t.x, t.y, t.z, r * t.gr)) continue;
       const d2 = (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2;
       const k = gleich ? 0 : (d2 < (wurf ? H2 : N2) ? 0 : 1);
       if (wurf && Math.sqrt(d2) < LAGER_SCHATTEN + r * t.gr) {
@@ -500,9 +502,9 @@ async function kulisseLaden(gruppe, loader) {
     }
     // Ferne Bäume der Kulisse (Kegel, Würfel, Kugeln auf Stäben) gegen Bild-Bäume tauschen
     const fern = s.getObjectByName('wald_fern');
-    if (fern?.isMesh && bildBaeume) { const b = bildBaeumeBauen(fern, bildBaeume); if (b) { fern.parent.remove(fern); gruppe.add(b); } }
+    if (fern?.isMesh && bildBaeume) { const b = bildBaeumeBauen(fern, bildBaeume); if (b) { fern.parent.remove(fern); gruppe.add(b); DRAUSSEN.push(b); } }
     s.matrixAutoUpdate = false;
-    gruppe.add(s);
+    gruppe.add(s); DRAUSSEN.push(s);
   } catch (e) { console.warn('Elbfurt: ' + K.datei + ' fehlt', e); }
 }
 
@@ -1174,21 +1176,22 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   STUFE = stufe;
   const gruppe = new T.Group();
   gruppe.name = 'elbfurt_insel' + INSEL;
-  LAGER.length = 0;
+  LAGER.length = DRAUSSEN.length = 0;
   szene.add(gruppe);
+  for (const o of szene.children) if (o.name === 'himmel') { o.visible = true; DRAUSSEN.push(o); }
 
   // Boden in Kacheln (höchstens 256 × 256 Felder)
   const h = D.hoehe, boden = bodenMaterial(stufe), KANTE = 160;
   for (let i0 = 0; i0 < h.nx - 1; i0 += KANTE) for (let j0 = 0; j0 < h.nz - 1; j0 += KANTE) {
     const netz = new T.Mesh(kachel(i0, Math.min(h.nx - 1, i0 + KANTE), j0, Math.min(h.nz - 1, j0 + KANTE)), boden);
-    netz.receiveShadow = true; gruppe.add(netz);
+    netz.receiveShadow = true; gruppe.add(netz); DRAUSSEN.push(netz);
   }
   bodenKollision(welt);
 
   // Fluss
   const wasser = new T.Mesh(new T.PlaneGeometry(1100, 120).rotateX(-Math.PI / 2), wasserMaterial());
   wasser.position.set(-10, D.marker.wasser.y, 14);
-  wasser.receiveShadow = true; gruppe.add(wasser);
+  wasser.receiveShadow = true; gruppe.add(wasser); DRAUSSEN.push(wasser);
 
   grenzWaende(welt);
   // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision; p.sitz: sitzt schon auf einem Teil)
@@ -1216,6 +1219,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // Wald über die Wald-Klasse (lädt in start.js mit wald.laden), Bausatz-Teile laden wir mit
   // Bodenbewuchs (bewuchs.js) statt der alten Bodendecker-Karten aus dem Wald-Bausatz
   const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe });
+  DRAUSSEN.push(bewuchs.gruppe);
   const wald = new Wald(gruppe, welt, { ...D.wald, boden: [] }, { stufe });
   const waldLaden = wald.laden.bind(wald);
   let teileLaden = null;
@@ -1278,7 +1282,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
   // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
-  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: l.schein ?? (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 1.7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
   else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);
@@ -1496,7 +1500,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const HANDLICHT = stufe === 'leicht' ? 7 : 4;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, drin: false, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
+    drinnen: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
     bild(dt, fuss) {
       let ziel = 0, drin = false;
       for (const r of M.drinnen) {
@@ -1504,6 +1508,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         drin = true; ziel = Math.max(ziel, Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)));
       }
       this.drin = drin;
+      // marker.blind [{ x0, x1, z0, z1, oben, rand, y1 }]: von hier sieht man nicht hinaus, also Gelände, Wald und Friedhof gar nicht erst zeichnen
+      const blind = (M.blind || []).find(r => fuss.x > r.x0 && fuss.x < r.x1 && fuss.z > r.z0 && fuss.z < r.z1 && fuss.y < r.oben) || null;
+      if (blind !== this.blind) {
+        this.blind = blind;
+        SICHT.nurIn(blind && { x0: blind.x0 - 2, x1: blind.x1 + 2, z0: blind.z0 - 2, z1: blind.z1 + blind.rand, y1: blind.y1 });
+        for (const o of DRAUSSEN) o.visible = !blind;
+        if (saeule) for (const f of saeule.flaechen) f.visible = !blind;
+      }
       this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;
       handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
@@ -1520,7 +1532,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
     marker: M, bild, figuren, innen, beute, spreng, stellen,
-    rituale: D.teile.filter(t => t.art === 'ritualkreis').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: 3.4 * (t.gr || 1) })),
+    rituale: D.teile.filter(t => t.art === 'ritualkreis' || t.art === 'k_ritual').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: (t.art === 'k_ritual' ? 2.1 : 3.4) * (t.gr || 1) })),
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

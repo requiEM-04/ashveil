@@ -57,6 +57,11 @@ const STOFFE = {
   // Bücher: Leder und Pergament bekommen ihre Farbe aus der Geometrie
   leder:        { tex: 'lehm', gross: 0.42, norm: 0.55, moos: 0, fuss: 0, flecken: 0.4, fahnen: 0, rauh: 0.8, oben: 0, ton: [1.15, 1.2, 1.3] },
   pergament:    { tex: 'leinen', gross: 0.5, norm: 0.12, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, ton: [0.95, 0.95, 0.95] },
+  // Gebeine der Krypta: vergilbt und fleckig, die Farbe je Knochen kommt aus der Geometrie
+  knochen:      { tex: 'putz', gross: 0.42, norm: 0.55, moos: 0, fuss: 0.25, flecken: 0.55, fahnen: 0, rauh: 0.72, oben: 0, ton: [1.42, 1.36, 1.22] },
+  schaedel:     { tex: 'schaedel', gross: 1, norm: 1, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, ton: [1.12, 1.1, 1.04] },
+  altartuch:    { tex: 'leinen', gross: 0.4, norm: 0.35, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, ton: [0.72, 1.05, 1.15] },
+  blut:         { tex: 'putz', gross: 0.8, norm: 0.05, moos: 0, fuss: 0, flecken: 0.2, fahnen: 0, rauh: 0.18, oben: 0, ton: [0.22, 0.012, 0.012] },
   sack:         { tex: 'leinen', gross: 0.34, norm: 0.8, moos: 0, fuss: 0.5, fahnen: 0, ton: [0.62, 0.52, 0.4] },
 };
 // Klosterbauten haben Quader statt Bruchstein
