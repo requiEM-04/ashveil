@@ -221,9 +221,11 @@ export class Waffen {
   get erdArt() { return this.E.art === 'erde'; }
   brust() { return this._brust.copy(this.steuerung.fuss).setY(this.steuerung.fuss.y + 1.15); }
 
-  async laden_(loader) {
-    const dateien = WAFFEN.map(w => loader.loadAsync(MODELLE + w.modell + '.glb').then(g => ({ g }), e => ({ e })));   // alle zugleich holen
-    for (const [i, w] of WAFFEN.entries()) {
+  // alle: auch Waffen, die keine Klasse mehr trägt (nur zum Testen auf der Lichtung)
+  async laden_(loader, alle = false) {
+    const liste = WAFFEN.filter(w => alle || Object.values(KLASSEN).some(K => !K.test && K.waffen.includes(w.name)));
+    const dateien = liste.map(w => loader.loadAsync(MODELLE + w.modell + '.glb').then(g => ({ g }), e => ({ e })));   // alle zugleich holen
+    for (const [i, w] of liste.entries()) {
       try {
         const { g, e } = await dateien[i]; if (e) throw e;
         w.obj = g.scene;

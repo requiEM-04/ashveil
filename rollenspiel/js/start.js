@@ -11,7 +11,7 @@ const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
 import { Eingabe } from './eingabe.js?v=n0.118';
 import { Verfolger } from './kamera.js?v=n0.118';
 import { Held, FIGURSICHT } from './held.js?v=n0.118';
-import { klasseAnziehen, figurenStufe } from './figuren56.js?v=n0.118';
+import { klasseAnziehen, figurDa, figurenStufe } from './figuren56.js?v=n0.118';
 import { Steuerung } from './steuerung.js?v=n0.118';
 import { Pruefstand } from './pruefstand.js?v=n0.118';
 import { Regler } from './regler.js?v=n0.118';
@@ -215,7 +215,8 @@ async function start() {
   const strohmaenner = new Strohmaenner(grafik.szene, welt, { ...(strohPlan || { plaetze: [], anzahl: 0 }), held: () => heldFuss(), kamera: grafik.kamera });
 
   fortschritt(0.45, 'Figur …');
-  const held = await new Held().laden(loader, 'mann');
+  const TESTKARTE = KARTE === testKarte || KARTE === lichtung;
+  const held = await new Held().laden(loader, 'mann', !TESTKARTE && await figurDa(loader, heldLesen()?.klasse) ? { kleidung: [] } : {});
   FIGURSICHT.kamera = grafik.kamera;   // Netzstufen der Figuren nach Abstand
   grafik.szene.add(held.huelle);
   if (wald) {
@@ -325,7 +326,6 @@ async function start() {
   // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element). Er steht fest (Wunsch 15.12., im Konto oder als Gast
   // im Browser); ohne Helden öffnet sich die Wahl. Nur auf dem Testgelände (?karte=lichtung, test) lassen sich Klasse und
   // Element ausprobieren: das gilt bis zum Neuladen des Tabs (sessionStorage ashveil.test) und ändert den Helden nicht.
-  const TESTKARTE = KARTE === testKarte || KARTE === lichtung;
   const held0 = heldLesen();
   let heldJetzt = held0;
   let test = null;
@@ -340,7 +340,7 @@ async function start() {
   const testMerken = t => { test = { ...(test || {}), ...t }; try { sessionStorage.setItem('ashveil.test', JSON.stringify(test)); } catch (e) { /* ohne Speicher */ } };
   // Konto im Hintergrund prüfen (angemeldet: eine Heldenerschaffung hier im Spiel landet im Konto, Werte gehen ans Konto)
   const kontoModul = import('./konto/konto.js?v=n0.118').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
-  await waffen.laden_(loader);
+  await waffen.laden_(loader, TESTKARTE);
   // Figur und Waffe der Klasse (figuren56.js), nachdem Gegner, Leute und Mitspieler ihre Klone haben
   await klasseAnziehen(loader, held, klasse);
   waffen.imKampf = () => gegner.gruppen.some(G => G.zustand === 'kampf') || (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand));

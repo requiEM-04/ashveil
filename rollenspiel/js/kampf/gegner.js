@@ -45,6 +45,7 @@ import { SCHATTEN_EBENE } from '../grafik.js?v=n0.118';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
+const ROSTIG = [0.46, 0.39, 0.34];   // Klingen der Gegner: stumpf und angelaufen, sonst steht der Stahl als weißer Strich im Bild
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
 const GEGNER_MODELLE = new URL('../../../modelle/gegner/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -72,11 +73,11 @@ const FARBEN = {
 // clips: eigene Fassungen des Hiebs aus gegner_kampf.glb [Clip, Kontakt-Bild], zufällig gewählt. Die Zeiten bis Kontakt und Ende gelten
 // weiter aus den alten Angaben (alle Fassungen gleich lang zu lesen); fehlt die Datei, spielt der alte Clip.
 const ARTEN = {
-  krieger: { titel: 'Kämpfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
+  krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
       { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.8, kontakt: 0.32, clips: [['Feind_Quer', 12], ['Feind_Rueckhand', 12]] }] },
-  hauptmann: { titel: 'Hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
+  hauptmann: { titel: 'Hauptmann', figur: 'hauptmann', leben: 190, lauf: 3.3, schaden: 21, groesse: 1.1, wucht: 0.9, xp: 90, standhaft: true, reichweite: 2.3,
     kette: 0.35, weichen: 0.35, schrei: true,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.66, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.15, clips: [['Feind_Wucht', 23]] },
       { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32, clips: [['Feind_Breit', 13], ['Feind_Rueckhand', 12]] }] },
@@ -102,11 +103,11 @@ const ARTEN = {
   // Höllengefäß (Brücke, Gruppe 3): Männerkörper (wie der Held) in zerrissener Wachen-Kleidung, Augen glimmen; schneller und zäher als ein
   // Kämpfer, leichte Treffer bringen ihn nicht aus dem Tritt (standhaft), den ersten tödlichen Treffer übersteht er (zaeh).
   besessener: { titel: 'Höllengefäß', leben: 280, lauf: 4.3, schaden: 22, groesse: 1.06, wucht: 1.0, xp: 180, standhaft: true, reichweite: 2.3,
-    augen: '#c4222e', zaeh: 0.45, gross: true, dreh: 4.2, kette: 0.45, ketteMax: 3, weichen: 0.3, schrei: true,
+    figur: 'besessener', augen: '#e0301a', zaeh: 0.45, gross: true, dreh: 4.2, kette: 0.45, ketteMax: 3, weichen: 0.3, schrei: true,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.8, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.1, clips: [['Feind_Wild', 18], ['Feind_Wucht', 23]] },
       { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.9, kontakt: 0.32, clips: [['Feind_Satz', 11], ['Feind_Quer', 12]] }] },
   magister: { titel: 'Zirkelmagister', leben: 240, lauf: 2.6, schaden: 18, groesse: 1.04, wucht: 0.8, xp: 160, standhaft: true, reichweite: 2.0,
-    waffe: false, dreh: 3.2, ton: 'wusch', modell: 'magister.glb', gang: { stand: 'Magier_Bereit', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
+    waffe: false, dreh: 3.2, ton: 'wusch', figur: 'magister', augen: '#d8201a', modell: 'magister.glb', gang: { stand: 'Magier_Bereit', gehen: 'Walk', laufen: 'Run' }, angriffe: [],
     magier: { abstand: 9, leine: 7, bann: { weite: 22, radius: 2.2, warn: 1.3, schaden: 18, pause: [3.4, 5.0], clip: 'Zauber_Glutring', neu: ['Magister_Bann', 38] },
       schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf', neu: ['Magister_Stoss', 14] },
       ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti', neu: ['Magister_Ruf', 24] } } },
@@ -234,8 +235,9 @@ export class Gegner {
     // eigene Körper je Art (gleiches Skelett wie der Held, Clips geteilt); fehlt die Datei, nimmt die Art den Helden als Vorbild
     this.vorlagen = {};
     const arten = new Set(this.gruppen.flatMap(G => [G.art, ...G.plaetze.map(pl => pl.art || G.art)]));
+    if (this.platz.radius > 0) arten.add('krieger').add('hauptmann');   // Wellen der Lichtung
     const waffe = (datei, was) => loader.loadAsync(MODELLE + datei).then(g => g.scene, e => { console.warn(was + ' fehlt', e); return null; });
-    await Promise.all([waffe('schwert.glb', 'Gegner-Schwert').then(o => { schwert = o; }),
+    await Promise.all([waffe('schwert56.glb', 'Gegner-Schwert').then(o => { schwert = o; o?.traverse(q => { if (q.isMesh) q.material.color.setRGB(...ROSTIG); }); }),
       [...arten].some(a => ARTEN[a]?.waffe === 'pistole') && waffe('pistole_v3.glb', 'Gegner-Pistole').then(o => { if (o) this.pistole = o; }),
       ...[...arten].map(async art => {
         const figur = ARTEN[art]?.figur;
@@ -291,6 +293,7 @@ export class Gegner {
     // Verkohlen hat die Materialien gerade gegen Kopien getauscht, die alten zu merken ließe die Augen dunkel
     const augen = [];
     if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^(auge|pupille)/i.test(m.name || '') && m.emissive) { m.color.set('#140406'); m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });
+    if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^Haut/.test(m.name) && m.emissiveMap) { m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });   // glühende Adern (Leuchtbild in der Haut) gehen mit den Augen
     const mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !augen.includes(m)) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];

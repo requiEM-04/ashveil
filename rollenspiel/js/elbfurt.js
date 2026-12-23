@@ -19,6 +19,7 @@ import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.118
 import { Hoellentor } from './kampf/hoellentor.js?v=n0.118';
 import { Irrlicht } from './irrlicht.js?v=n0.118';
 import { clipDateienDazu, Held } from './held.js?v=n0.118';
+import { figurAnziehen } from './figuren56.js?v=n0.118';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
 import { rauschTextur } from './rauschen.js?v=n0.118';
 import { Bildfiguren } from './bildfiguren.js?v=n0.118';
@@ -666,7 +667,7 @@ function fernVerteilen(fern, kp, fernAb) {
 // Nach dem Vorbild des Helden (held.klon mit eigenen Farben je Rolle, gleiche Clips). Kleidung 16. Jh. in gedeckten Farben;
 // Rollen aus dem Akt-1-Entwurf (Namen Platzhalter). Wer in der Nähe ist, dreht langsam den Kopf, die Figur dreht sich mit.
 const NPC = {
-  feldherr: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8a7a55', leinen: '#b7ad98' }, stand: ['Leute_Feldherr', 'Idle_1'] },
+  feldherr: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8a7a55', leinen: '#b7ad98' }, stand: ['Leute_Verschraenkt', 'Leute_Feldherr', 'Idle_1'] },
   konrad: { farben: { stoff_wams: '#2b2d31', stoff_hose: '#1e1f22', strumpf: '#26272a', leder: '#1a1410', metall: '#8d8f91', leinen: '#a8a293' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   jost: { farben: { stoff_wams: '#4a3524', stoff_hose: '#2a2620', strumpf: '#3a342b', leder: '#2a1d14', metall: '#4a4843', leinen: '#9c917c' }, stand: ['Leute_Hueften', 'Idle_2'] },
   haendler: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Leute_Haendler', 'Idle_3'] },
@@ -681,6 +682,43 @@ const NPC = {
     farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: ['Leute_Predigt', 'Idle'] },
   stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
 };
+// Figuren 5.6 (modelle/figuren56/): fertige Figur je Rolle. ton = Farbfaktor der Kleidung (rot, grün, blau), haut = Helligkeit der Haut,
+// groesse = Anteil der Heldengröße. Fehlt die Datei, bleibt der umgefärbte Klon des Helden.
+const FIGUR = {
+  feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
+  heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
+  margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
+  posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
+  sitzt_a: { datei: 'knecht' }, sitzt_b: { datei: 'kanonier', ton: [0.86, 0.90, 0.80], haut: 0.9, groesse: 0.98 },
+  steht_a: { datei: 'kanonier', ton: [0.98, 0.86, 0.78], haut: 1.04 }, steht_b: { datei: 'soeldner', ton: [0.80, 0.86, 0.94], haut: 1.05, groesse: 1.02 },
+  tross: { datei: 'knecht', ton: [1.0, 0.86, 0.72], haut: 0.92, groesse: 0.96 },
+};
+const figurDef = (art) => FIGUR[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art.replace('_tisch', '')];   // am Tisch sitzen dieselben Leute
+// Vorbild je Datei: Klon des Helden mit den neuen Netzen; die Leute sind Klone davon (Geometrie und Bilder geteilt)
+async function vorbildHolen(vorbilder, vorlage, loader, datei) {
+  if (!vorbilder.has(datei)) { const v = vorlage.klon(); vorbilder.set(datei, await figurAnziehen(loader, v, datei) ? v : null); }
+  return vorbilder.get(datei);
+}
+function figurKlonen(vorbild, def) {
+  const k = vorbild.klon({}), [r, g, b] = def.ton || [1, 1, 1];
+  k.skala = vorbild.skala * (def.groesse || 1); k.breiteSetzen(1);
+  k.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(r, g, b); else if (/^Haut/.test(m.name)) m.color.setScalar(def.haut || 1); } });
+  k.stufenMass = 0.7; k.tuchBis = 0;   // viele auf einmal: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
+  return k;
+}
+// Stoff vor dem ersten Bild fallen lassen: Umhang und Schöße kommen aus der Haltung der Vorlage (Arme halb seitlich) und hingen sonst einen
+// Augenblick lang wie Flügel. langsam: erst im ruhigen Stand, dann in die eigene Haltung überblenden, so liegen Hände hinter dem Rücken unter dem Umhang
+function stoffSetzen(k, stand = null, schritte = 45) {
+  if (!k.tuecher?.length) return;
+  const fallen = (n) => { k.huelle.updateMatrixWorld(true); for (let i = 0; i < n; i++) for (const t of k.tuecher) t.bild(1 / 60, k.huelle.position.y, null); };
+  if (stand && k.tuecher.some(t => t.name === 'umhang') && k.hat('Idle')) {
+    const lage = { tempo: 0, amBoden: true, steigt: false };
+    k.gangSetzen({ stand: 'Idle', gehen: 'Walk', laufen: 'Run' }); for (let i = 0; i < 6; i++) k.bild(0.1, lage);
+    fallen(60);
+    k.gangSetzen({ stand, gehen: 'Walk', laufen: 'Run' }); for (let i = 0; i < 70; i++) { k.bild(1 / 60, lage); fallen(1); }
+  }
+  fallen(schritte);
+}
 const npcDef = (art) => NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
 const standVon = (k, l) => l.find(n => k.hat(n)) || 'Idle';
 // Klinge der Wachen: ein Klon des Helden kommt ohne Waffen, jede Wache bekommt ihr eigenes Schwert an die rechte Hand
@@ -1313,13 +1351,16 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   gruppe.userData.figuren = figurenListe; gruppe.userData.irrlicht = irrlicht;   // für Prüfskripte
   // 2D-Figuren: Bildkarten für ferne Leute (benannte Figuren ab NAH, die Menge im Lager), dazu ein kleiner Vorrat echter 3D-Figuren,
   // der die nächsten aus der Menge übernimmt
-  const NAH = stufe === 'hoch' ? 30 : stufe === 'mittel' ? 22 : 16, VORRAT = stufe === 'hoch' ? 5 : stufe === 'mittel' ? 3 : 2;
+  const NAH = stufe === 'hoch' ? 30 : stufe === 'mittel' ? 22 : 16, VORRAT = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 5 : 3;
   let bilder = null, klinge = null;
   const menge = [], vorrat = [];
   gruppe.userData.menge = menge; gruppe.userData.vorrat = vorrat;
   const posieren = (k) => { for (let i = 0; i < 14; i++) k.bild(0.1, { tempo: 0, amBoden: true, steigt: false }); };
   const umfaerben = (v, art) => {
     const def = MENGE[art];
+    v.k.gangSetzen({ stand: standVon(v.k, def.stand), gehen: 'Walk', laufen: 'Run' });
+    v.art = art;
+    if (v.neu) return;   // Figur 5.6: Kleidung ist fertig gemalt
     v.k.innen.traverse(o => {
       if (!o.isMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -1327,22 +1368,28 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         if (rolle) m.color?.set(def.farben[rolle]);
       }
     });
-    v.k.gangSetzen({ stand: standVon(v.k, def.stand), gehen: 'Walk', laufen: 'Run' });
     if (def.waffe) waffeGeben(v.k, klinge);
     v.k.waffeZeigen(def.waffe ? [def.waffe] : []);
-    v.art = art;
   };
-  const bildfigurenBauen = (vorlage, renderer) => {
+  const bildfigurenBauen = async (vorlage, renderer, loader, vorbilder) => {
     const plaetze = mengePlan;
     const arten = [], weg = [];
     for (const f of figurenListe) if (!f.liegt) { posieren(f.k); arten.push({ name: 'npc:' + f.art, k: f.k }); }
     for (const art of [...new Set(plaetze.map(p => p.art))].filter(a => MENGE[a])) {
-      const k = vorlage.klon(MENGE[art].farben);
+      const def = figurDef(art), vb = def && loader ? await vorbildHolen(vorbilder, vorlage, loader, def.datei) : null;
+      const k = vb ? figurKlonen(vb, def) : vorlage.klon(MENGE[art].farben);
       k.gangSetzen({ stand: standVon(k, MENGE[art].stand), gehen: 'Walk', laufen: 'Run' });
       if (MENGE[art].waffe) { waffeGeben(k, klinge); k.waffeZeigen([MENGE[art].waffe]); }
       posieren(k);
       arten.push({ name: art, k });
-      (vorrat.length < VORRAT ? vorrat : weg).push({ k, art, f: null });
+      if (!vb) { (vorrat.length < VORRAT ? vorrat : weg).push({ k, art, f: null }); continue; }
+      // Figuren 5.6 lassen sich nicht umfärben: je Art ein paar eigene Klone (teilen Geometrie, Bilder und Clips), höchstens VORRAT zugleich zu sehen
+      vorrat.push({ k, art, f: null, neu: true });
+      for (let n = Math.min(plaetze.filter(p => p.art === art).length, Math.ceil(VORRAT * 0.6)); n > 1; n--) {
+        const z = figurKlonen(vb, def); z.gangSetzen({ stand: standVon(z, MENGE[art].stand), gehen: 'Walk', laufen: 'Run' });
+        if (MENGE[art].waffe) { waffeGeben(z, klinge); z.waffeZeigen([MENGE[art].waffe]); }
+        vorrat.push({ k: z, art, f: null, neu: true });
+      }
     }
     if (!arten.length) return;
     // auf „leicht“ werfen die Figuren keinen echten Schatten: dort bleibt der weiche Fleck auch unter den 3D-Figuren
@@ -1371,29 +1418,36 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const figuren = async (vorlage, loader, renderer = null) => {
     heldRef = vorlage;
     if (M.npc && loader) klinge = await loader.loadAsync(KLINGE).then(g => g.scene, () => null);
+    const vorbilder = new Map();   // Figuren 5.6 je Datei; alle zugleich laden
+    const dateien = new Set([...Object.keys(M.npc || {}), ...(M.verwundeter ? ['verwundeter'] : []), ...(renderer ? mengePlan.map(p => p.art) : [])].map(a => figurDef(a)?.datei).filter(Boolean));
+    if (loader) await Promise.all([...dateien].map(d => vorbildHolen(vorbilder, vorlage, loader, d)));
     for (const [name, n] of Object.entries(M.npc || {})) {
       // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
       const def = npcDef(name);
       let eigene = null;
-      if (def?.koerper && loader) {
+      const fd = figurDef(name), vb = fd && vorbilder.get(fd.datei);
+      if (vb) eigene = figurKlonen(vb, fd);
+      else if (def?.koerper && loader) {
         try {
           eigene = await new Held().laden(loader, def.koerper, { kleidung: def.kleidung, rollen: def.farben, clips: vorlage.clips, groesse: def.groesse });
           eigene._fp = vorlage._fp; eigene._dt = vorlage._dt;
         } catch (e) { console.warn('Figur ' + name + ': eigener Körper fehlt, Klon des Helden', e); eigene = null; }
       }
-      figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene, klinge));
+      const f = figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene, klinge);
+      if (vb) stoffSetzen(f.k, standVon(f.k, def.stand || []));
+      figurenListe.push(f);
       // stehende Leute (Wachen, Margarete): schmale Säule, sonst lief der Held in sie hinein (Video 16.12.); Boden-Suche und Kamera übergehen sie
       festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28).setCollisionGroups(GRUPPE_FIGUR);
     }
     if (M.verwundeter) {
-      const V0 = M.verwundeter, f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe);
+      const V0 = M.verwundeter, vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
       else f.k.halte('Tod_Rueckwaerts', { zeit: f.k.dauer('Tod_Rueckwaerts'), voll: true, ein: 0 });
-      f.liegt = true;
+      f.liegt = true; if (vb) { posieren(f.k); stoffSetzen(f.k); }
       figurenListe.push(f);
       if (V0.phiole) gruppe.add(phioleBauen(V0.phiole));
     }
-    if (renderer) try { bildfigurenBauen(vorlage, renderer); } catch (e) { console.warn('2D-Figuren:', e); bilder = null; }
+    if (renderer) try { await bildfigurenBauen(vorlage, renderer, loader, vorbilder); } catch (e) { console.warn('2D-Figuren:', e); bilder = null; }
     for (const f of figurenListe) if (!f.liegt) f.takt = eigenerTakt(f.k);
   };
   const _hv = new T.Vector3();
@@ -1405,15 +1459,15 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (mengeTakt <= 0) {
       mengeTakt = 0.25;
       for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
-      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).slice(0, vorrat.length);
+      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).slice(0, VORRAT);
       for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
       for (const m of nahe) {
         if (m.v) continue;
-        const v = vorrat.find(x => !x.f);
-        if (!v) break;
+        const v = vorrat.find(x => !x.f && x.art === m.art) || vorrat.find(x => !x.f && !x.neu);
+        if (!v) continue;
         if (v.art !== m.art) umfaerben(v, m.art);
         v.f = m; m.v = v; m.blick = m.blick0;
-        v.k.huelle.position.fromArray(m.p); v.k.huelle.rotation.y = m.blick; v.k.huelle.visible = true; v.takt = eigenerTakt(v.k);
+        v.k.huelle.position.fromArray(m.p); v.k.huelle.rotation.y = m.blick; v.k.huelle.visible = true; v.takt = eigenerTakt(v.k); stoffSetzen(v.k);
         bilder.zeigen(m.karte, false);
       }
     }

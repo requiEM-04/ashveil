@@ -29,11 +29,13 @@ const ruheModul = () => import('./ruhe.js?v=n0.118');
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
   '../../vendor/gpu/drei-gpu.js?v=r187', '../../vendor/gpu/rapier.js?v=0.21.0',
-  '../../modelle/schmal/koerper/mann.glb', '../../modelle/schmal/kleidung/mann/wams2_m.glb', '../../modelle/schmal/kleidung/mann/hose2_m.glb', '../../modelle/schmal/kleidung/mann/stiefel2_m.glb', '../../modelle/schmal/kleidung/mann/guertel2_m.glb',
+  '../../modelle/schmal/koerper/mann.glb',
   '../../modelle/clips/angriffe_clips.glb', '../../modelle/clips/zauber_clips_v3.glb', '../../modelle/clips/fernkampf_clips.glb', '../../modelle/clips/nahkampf_clips.glb', '../../modelle/clips/nahkampf_clips_v2.glb', '../../modelle/clips/nahkampf_varianten.glb', '../../modelle/clips/bewegung_clips_v2.glb', '../../modelle/clips/bewegung_varianten.glb', '../../modelle/clips/buch_schicht.glb', '../../modelle/clips/pistole_clips_v3.glb', '../../modelle/clips/treffer_varianten.glb', '../../modelle/clips/nahkampf_kombo.glb', '../../modelle/clips/aufladen_v2.glb',
   '../../modelle/clips/sprint7.glb', '../../modelle/clips/gesten_magier.glb', '../../modelle/clips/schwert_gang.glb', '../../modelle/clips/muskete_gang.glb', '../../modelle/clips/schurke_gang.glb', '../../modelle/clips/krieger_kampf.glb', '../../modelle/clips/schurke_kampf.glb', '../../modelle/clips/schuetze_kampf.glb', '../../modelle/clips/magier_kampf.glb', '../../modelle/clips/gegner_kampf.glb', '../../modelle/clips/kampfgang.glb',
-  '../../modelle/waffen/schwert.glb', '../../modelle/waffen/dampfhammer.glb', '../../modelle/waffen/pistole_v3.glb', '../../modelle/waffen/muskete.glb', '../../modelle/waffen/zauberbuch_v2.glb',
+  '../../modelle/waffen/schwert.glb', '../../modelle/waffen/muskete.glb', '../../modelle/waffen/zauberbuch_v2.glb',
   '../../modelle/wald/baum_eiche.glb', '../../modelle/wald/baum_buche.glb', '../../modelle/wald/baum_tanne.glb', '../../modelle/wald/baum_tot.glb', '../../modelle/wald/wald_felsen.glb', '../../modelle/wald/wald_totholz.glb', '../../modelle/wald/laub.webp',
+  // das Lager, in dem jeder Feldzug beginnt
+  '../../modelle/elbfurt/lager.glb', '../../modelle/elbfurt/feldlager.glb', '../../modelle/elbfurt/kulisse.glb', '../../modelle/figuren56/leib.glb', '../../modelle/figuren56/feldherr.glb', '../../modelle/figuren56/konrad.glb', '../../modelle/figuren56/kanonier.glb', '../../modelle/figuren56/soeldner.glb', '../../modelle/figuren56/knecht.glb', '../../modelle/figuren56/haendler.glb', '../../modelle/figuren56/heiler.glb', '../../modelle/figuren56/verwundeter.glb', '../../modelle/clips/waten.glb', '../../modelle/clips/leute.glb', '../../modelle/clips/leib_clips.glb', '../../modelle/elbfurt/insel1.json',
 ];
 // Figur und Waffe der eigenen Klasse (figuren56.js: FIGUR56)
 const VORAUS_KLASSE = { krieger: ['krieger', 'schwert56'], schurke: ['schurkin', 'saebel56'], schuetze: ['schuetze', 'muskete56'], magier: ['magier', 'buch56'] };

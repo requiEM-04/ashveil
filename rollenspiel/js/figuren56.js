@@ -80,6 +80,9 @@ export async function figurAnziehen(loader, held, datei, groesse = 1, kante = GE
   return true;
 }
 
+/** Liegt die Figur dieser Klasse vor? Dann braucht der alte Körper keine Kleidung: sie würde vor dem ersten Bild wieder ausgezogen. */
+export const figurDa = async (loader, klasse) => !!await holen(loader, FIGUREN + (FIGUR56[klasse] || FIGUR56.krieger).datei + '.glb');
+
 /** Figur und Waffe einer Klasse anziehen. Mehrfach hintereinander gerufen gilt der letzte Aufruf. */
 export async function klasseAnziehen(loader, held, klasse) {
   const f = FIGUR56[klasse];
