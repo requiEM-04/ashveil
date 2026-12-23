@@ -25,7 +25,7 @@ import { SICHT } from './sicht.js?v=n0.118';
 import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
 import { Schattenwurf } from './schattenwurf.js?v=n0.118';
 import { Bewuchs } from './bewuchs.js?v=n0.118';
-import { LUFT } from './himmel.js?v=n0.118';
+import { LUFT, himmelGrund } from './himmel.js?v=n0.118';
 import { werkstoffe, werkstoffeBereit } from './werkstoffe.js?v=n0.118';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
@@ -119,7 +119,7 @@ export function hoehe(x, z) {
 // Ableitungen für die Mipmaps ausdrücklich mit.
 const BODEN = { wald: INSEL === '9' ? ['asche', 2.6] : ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
 function bodenMaterial(stufe) {
-  const { positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2 } = T.TSL;
+  const { positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
   // „leicht“: Mip-Stufe einmal je Bildpunkt gerechnet statt Ableitungen je Abfrage (Software-Grafik, Insel 4: 530 → 405 ms je Bild), Relief nur in der Nähe
   const leicht = stufe === 'leicht', aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 1;
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
@@ -131,7 +131,7 @@ function bodenMaterial(stufe) {
   };
   const M = D.maske, nxm = (D.hoehe.nx - 1) * (D.hoehe.raster / M.raster) + 1, nzm = (D.hoehe.nz - 1) * (D.hoehe.raster / M.raster) + 1;
   const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
-  const normale = property('vec3', 'bodenNormale'), rauheit = property('float', 'bodenRauheit');
+  const normale = property('vec3', 'bodenNormale'), rauheit = property('float', 'bodenRauheit'), spiegelung = property('vec3', 'bodenSpiegelung');
 
   m.colorNode = Fn(() => {
     const p = positionWorld.xz.toVar(), px = dFdx(p).toVar(), py = dFdy(p).toVar();
@@ -167,10 +167,10 @@ function bodenMaterial(stufe) {
     }
     summe.divAssign(gewicht); quer.divAssign(gewicht);
     // Nässe: Pfützen in den Mulden des Schlamms, feuchter Rand; am Fluss sind Kies und Schlamm nass
-    const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm);
-    const pfuetze = smoothstep(0.02, -0.05, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).mul(smoothstep(0.978, 0.993, normalWorldGeometry.y)).toVar();   // Wasser steht nur auf ebenem Grund
+    const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm).toVar();
     // Um Lager- und Kochfeuer ist die Erde trocken: dort stand die Flamme als gelber Fleck in der Pfütze
-    for (const f of D.marker.feuer) if (f.art === 'lagerfeuer' || f.art === 'kochfeuer') pfuetze.mulAssign(smoothstep(f.art === 'lagerfeuer' ? 7 : 3.5, f.art === 'lagerfeuer' ? 12 : 7, positionWorld.xz.sub(vec2(f.p[0], f.p[2])).length()));
+    for (const f of D.marker.feuer) if (f.art === 'lagerfeuer' || f.art === 'kochfeuer') stand.subAssign(smoothstep(f.art === 'lagerfeuer' ? 12 : 7, f.art === 'lagerfeuer' ? 7 : 3.5, positionWorld.xz.sub(vec2(f.p[0], f.p[2])).length()));
+    const pfuetze = smoothstep(0.03, -0.07, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).mul(smoothstep(0.978, 0.993, normalWorldGeometry.y)).toVar();   // Wasser steht nur auf ebenem Grund
     const amWasser = smoothstep(D.marker.wasser.y + 1.0, D.marker.wasser.y + 0.1, positionWorld.y);
     const feucht = max(max(pfuetze, smoothstep(0.22, 0.0, schlammHoehe.sub(stand)).mul(anteil.schlamm)), amWasser.mul(anteil.kies.add(anteil.schlamm))).toVar();
     const nq = quer.xy.mul(2).sub(1).mul(pfuetze.oneMinus()).mul(1.25);
@@ -178,11 +178,15 @@ function bodenMaterial(stufe) {
     // fern rauer und flacher: die feine Zeichnung mittelt sich weg, ohne das glitzerte der nasse Schlamm
     const fern = leicht ? smoothstep(6, 26, weit) : smoothstep(6, 45, weit);
     normale.xz.mulAssign(fern.mul(leicht ? 1 : 0.6).oneMinus());
-    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.19, pfuetze));   // glatter (0,06) brannten Sonne und Lagerfeuer grelle Flecken hinein
+    // Pfützen: für Sonne und Feuer rau (glatt gerechnet standen sie als kalkweiße Flecken im Schlamm), dafür spiegelt sich der Himmel darin
+    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.6, feucht.mul(0.7)).add(fern.mul(0.2)), 0.95, pfuetze));
+    const blick = normalize(positionWorld.sub(cameraPosition)).toVar(), flach = blick.y.abs().oneMinus().toVar();
+    spiegelung.assign(himmelGrund(vec3(blick.x, blick.y.abs(), blick.z)).mul(flach.mul(flach).mul(flach).mul(flach).mul(0.6).add(0.09)).mul(pfuetze));
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
-    return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.4), pfuetze));
+    return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
   })();
   m.roughnessNode = rauheit;
+  m.emissiveNode = spiegelung;
   // Textur liegt in x/z: Kartennormale auf die Geländeneigung setzen
   m.normalNode = transformNormalToView(vec3(normale.x, 0, normale.z).mul(0.9).add(normalWorldGeometry).normalize());
   return m;
