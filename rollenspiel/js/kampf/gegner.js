@@ -92,7 +92,7 @@ const ARTEN = {
     ersatz: { gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Walk_1' }, angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.55, kontakt: 0.4, schwer: true, apex: 0.2, halt: 0.25 }] } },
   // Adept mit Radschlosspistole: hält Abstand, schießt aus der Deckung. fern: weite (m), zielen (s bis zum Schuss), sperre (s vor dem
   // Schuss steht der Lauf fest), laden (s), nah (m: darunter weicht er zur fernsten Deckung aus), treffer (m: so nah muss die Brust des
-  // Helden am Schuss liegen), wechsel (Schüsse je Deckung). Clips wie beim Helden (pistole_clips_v3.glb), Modell pistole_v3.glb.
+  // Helden am Schuss liegen), wechsel (Schüsse je Deckung). Clips wie beim Helden (pistole_clips_v3.glb), Modell pistole56.glb.
   adept: { titel: 'Adept', leben: 55, lauf: 3.6, schaden: 14, groesse: 1.0, wucht: 0.55, xp: 45, standhaft: false, reichweite: 1.6,
     waffe: 'pistole', dreh: 4.5, ton: 'schuss_pistole', figur: 'adept', modell: 'adept.glb',   // langer Mantel, Kapuze hochgeschlagen (adept_bau.py)
     fern: { weite: 30, zielen: 1.05, sperre: 0.3, laden: 2.6, nah: 5.5, treffer: 0.55, wechsel: 2 },
@@ -238,7 +238,7 @@ export class Gegner {
     if (this.platz.radius > 0) arten.add('krieger').add('hauptmann');   // Wellen der Lichtung
     const waffe = (datei, was) => loader.loadAsync(MODELLE + datei).then(g => g.scene, e => { console.warn(was + ' fehlt', e); return null; });
     await Promise.all([waffe('schwert56.glb', 'Gegner-Schwert').then(o => { schwert = o; o?.traverse(q => { if (q.isMesh) q.material.color.setRGB(...ROSTIG); }); }),
-      [...arten].some(a => ARTEN[a]?.waffe === 'pistole') && waffe('pistole_v3.glb', 'Gegner-Pistole').then(o => { if (o) this.pistole = o; }),
+      [...arten].some(a => ARTEN[a]?.waffe === 'pistole') && waffe('pistole56.glb', 'Gegner-Pistole').then(o => { if (o) this.pistole = o; }),
       ...[...arten].map(async art => {
         const figur = ARTEN[art]?.figur;
         if (figur) {   // fertige Figur 5.6 (modelle/figuren56/): Netze auf einen Klon des Helden, Skelett und Clips bleiben

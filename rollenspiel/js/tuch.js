@@ -103,18 +103,40 @@ export class Tuch {
     }
   }
 
-  // Umhang: hängt außen über dem Rock, der Rock sticht nicht hindurch
+  // Umhang: hängt außen über dem Rock, der Rock sticht nicht hindurch. Der Rock gilt als Mantelfläche um die Hüfte (je Spalte ein Umriss
+  // über die Höhe, dazwischen gemittelt); geprüft werden Gitterpunkte und die Mitten dazwischen
+  rockWeite(x, y, z) {   // Weite des Rocks in Richtung (x, z) auf Höhe y, -1 = dort ist kein Rock
+    const U = this.unter, q = U.p, au = U.aussen, h = U.ziel, C = U.C, R = U.R, s = this.mass; let b = 0, bd = -1e9;
+    for (let c = 0; c < C; c++) { const d = x * au[c * 2] + z * au[c * 2 + 1]; if (d > bd) { bd = d; b = c; } }
+    const li = (b + C - 1) % C, re = (b + 1) % C, dl = x * au[li * 2] + z * au[li * 2 + 1], dr = x * au[re * 2] + z * au[re * 2 + 1];
+    const n = dl > dr ? li : re, l = Math.hypot(x, z) || 1, wb = Math.acos(Math.min(1, bd / l)), wn = Math.acos(Math.max(-1, Math.min(1, Math.max(dl, dr) / l))), t = wb / (wb + wn || 1);
+    let r = -1;
+    for (const [c, w] of [[b, 1 - t], [n, t]]) {
+      const ox = au[c * 2], oz = au[c * 2 + 1], saum = q[((R - 1) * C + c) * 3 + 1]; if (y > h[c * 3 + 1] + 0.02 * s || y < saum - 0.12 * s) return -1;
+      let m = 0;
+      for (let k = 0; k < R; k++) {
+        const j = (k * C + c) * 3, e = (q[j] - this.mx) * ox + (q[j + 2] - this.mz) * oz; if (Math.abs(q[j + 1] - y) < 0.07 * s || (k === R - 1 && y < q[j + 1])) m = Math.max(m, e);
+        if (k + 1 < R) { const i = j + C * 3, f = (y - q[j + 1]) / (q[i + 1] - q[j + 1] || 1e-6); if (f >= 0 && f <= 1) m = Math.max(m, e + ((q[i] - this.mx) * ox + (q[i + 2] - this.mz) * oz - e) * f); }
+      }
+      r = Math.max(r, 0) + m * w;
+    }
+    return r;
+  }
+
   ueberRock() {
-    const { n, C, p, alt } = this, U = this.unter, q = U.p, z = U.ziel, UC = U.C, UR = U.R, s = this.mass, luft = 0.035 * s;
-    let mx = 0, mz = 0; for (let c = 0; c < UC; c++) { mx += z[c * 3] / UC; mz += z[c * 3 + 2] / UC; }
-    for (let i = C; i < n; i++) {
-      const a = i * 3, x = p[a] - mx, y = p[a + 2] - mz; let b = 0, bd = -1e9;
-      for (let c = 0; c < UC; c++) { const d = x * U.aussen[c * 2] + y * U.aussen[c * 2 + 1]; if (d > bd) { bd = d; b = c; } }
-      const saum = q[((UR - 1) * UC + b) * 3 + 1]; if (p[a + 1] > z[b * 3 + 1] || p[a + 1] < saum - 0.12 * s) continue;
-      const ox = U.aussen[b * 2], oz = U.aussen[b * 2 + 1]; let r = 0;
-      for (let k = 0; k < UR; k++) { const j = (k * UC + b) * 3; if (Math.abs(q[j + 1] - p[a + 1]) < 0.16 * s) r = Math.max(r, (q[j] - mx) * ox + (q[j + 2] - mz) * oz); }
-      const f = Math.min(0.04 * s, r + luft - bd); if (f <= 0) continue;
-      p[a] += ox * f; p[a + 2] += oz * f; alt[a] += ox * f; alt[a + 2] += oz * f;
+    const { C, R, p, alt } = this, U = this.unter, z = U.ziel, UC = U.C, s = this.mass, luft = 0.035 * s, M_ = Tuch.vier;
+    this.mx = 0; this.mz = 0; for (let c = 0; c < UC; c++) { this.mx += z[c * 3] / UC; this.mz += z[c * 3 + 2] / UC; }
+    const pruefen = (n, hoch) => {
+      let x = 0, y = 0, w = 0; for (let k = 0; k < n; k++) { const a = M_[k] * 3; x += p[a]; y += p[a + 1]; w += p[a + 2]; }
+      x = x / n - this.mx; y /= n; w = w / n - this.mz; const r = this.rockWeite(x, y, w); if (r < 0) return;
+      const l = Math.hypot(x, w) || 1e-6, f = Math.min(hoch * s, r + luft - l); if (f <= 0) return; const dx = x / l * f, dz = w / l * f;
+      for (let k = 0; k < n; k++) { const i = M_[k]; if (i < C) continue; const a = i * 3; p[a] += dx; p[a + 2] += dz; alt[a] += dx; alt[a + 2] += dz; }
+    };
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = r * C + c; M_[0] = i;
+      if (r) pruefen(1, 0.05);
+      if (r + 1 < R) { M_[1] = i + C; pruefen(2, 0.03); if (c + 1 < C) { M_[2] = i + 1; M_[3] = i + C + 1; pruefen(4, 0.03); } }
+      if (r && c + 1 < C) { M_[1] = i + 1; pruefen(2, 0.03); }
     }
   }
 
@@ -202,7 +224,7 @@ export class Tuch {
     }
   }
 }
-Tuch.x = new T.Vector3(); Tuch.y = new T.Vector3(); Tuch.z = new T.Vector3(); Tuch.o = new T.Vector3(); Tuch.s = new T.Vector3(); Tuch.ex = new T.Vector3(1, 0, 0); Tuch.aus = new Float32Array(3);
+Tuch.x = new T.Vector3(); Tuch.y = new T.Vector3(); Tuch.z = new T.Vector3(); Tuch.o = new T.Vector3(); Tuch.s = new T.Vector3(); Tuch.ex = new T.Vector3(1, 0, 0); Tuch.aus = new Float32Array(3); Tuch.vier = new Int32Array(4);
 
 // Zusatzknochen aus einer Figuren-Datei an ein laufendes Skelett hängen. bones/inv = Skelett der Datei; ziel = {Name: Knochen der Figur}
 export function tuchKnochen(bones, inv, ziel) {

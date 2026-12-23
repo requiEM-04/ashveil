@@ -21,7 +21,7 @@ const OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Mid
 export const PROFIL_WAFFEN = {
   schwert: { modell: 'waffen/schwert56.glb', rahmen: 'Griff_R', je: { schurke: 'waffen/saebel56.glb' } },
   hammer: { modell: 'waffen/dampfhammer.glb', rahmen: 'Griff_R' },
-  pistole: { modell: 'waffen/pistole_v3.glb', rahmen: 'Griff_Pistole' },
+  pistole: { modell: 'waffen/pistole56.glb', rahmen: 'Griff_Pistole' },
   muskete: { modell: 'waffen/muskete56.glb', rahmen: 'Griff_Gewehr' },
   buch: { modell: 'waffen/zauberbuch_v2.glb', rahmen: 'Griff_L' },
 };
