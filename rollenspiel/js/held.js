@@ -27,7 +27,11 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   // Überarbeitung 12/26: eigener Gang des Schurken (Säbel schleppt tief hinten) und Kampfgang (Beine in 8 Richtungen bei festem Blick)
   'clips/schurke_gang.glb', 'clips/kampfgang.glb',
   // Eigene Bewegungen je Fähigkeit (Sturmschritt, Konter, Sprungschlag, Hieb in der Luft, Ulti) statt immer desselben Hiebs
-  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb'];
+  'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb', 'clips/schuetze_kampf.glb'];
+// Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
+const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
+  hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };
+const OBEN_ACHSE = new T.Vector3(0, 1, 0);
 // Weitere Clip-Dateien, die nur eine Karte braucht (Elbfurt: leib_clips.glb). Die Karte meldet sie in laden(), vor dem Helden.
 export const clipDateienDazu = (...l) => { for (const p of l) if (!CLIP_DATEIEN.includes(p)) CLIP_DATEIEN.push(p); };
 // Aus manchen Dateien nur bestimmte Clips (nahkampf_kombo.glb: nur die Kombo-Hiebe, das Aufladen kommt aus aufladen_v2.glb)
@@ -850,6 +854,7 @@ export class Held {
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
     this.zielen(dt);
     this.kopfBlick(dt);
+    this.ladestockBild();
 
     // Leicht vorlehnen beim Rennen, in der Luft beim Steigen etwas zurück; Ruck klingt schnell ab. Keine Seitenneigung.
     const zielNeig = klettert ? 0.3 : rutscht ? -0.12 : amBoden ? Math.max(0, tempo - W.laufen) / Math.max(1, W.rennen - W.laufen) * 0.07 : (steigt ? -0.05 : 0.03);
@@ -993,6 +998,11 @@ export class Held {
     const jetzt = z.vorwaerts(new T.Vector3());
     if (!jetzt || jetzt.lengthSq() < 1e-6) return;
     jetzt.normalize();
+    // Rückstoß (z.fest, solange der Schuss läuft): die Korrektur von vor dem Schuss bleibt stehen. Sonst drehte die Brust die
+    // hochschlagende Mündung sofort wieder aufs Ziel, und vom Rückstoß blieb nur ein Zucken im Lauf
+    const ry = this.huelle.rotation.y;
+    if (z.fest && this.zielVor) jetzt.copy(this.zielVor.r).applyAxisAngle(OBEN_ACHSE, ry - this.zielVor.ry);
+    else this.zielVor = { r: jetzt.clone(), ry };
     const soll = z.richtung.clone().normalize();
     const q = new T.Quaternion().setFromUnitVectors(jetzt, soll);
     const winkel = 2 * Math.acos(klemm(Math.abs(q.w), 0, 1));
@@ -1004,6 +1014,30 @@ export class Held {
     const pw = this.brust.parent.getWorldQuaternion(new T.Quaternion());
     this.brust.quaternion.copy(pw.invert().multiply(q).multiply(bw));
     this.brust.updateMatrixWorld(true);
+  }
+
+  // Ladestock beim Nachladen der Muskete: steckt im Lauf, die rechte Hand zieht ihn und stößt zweimal (Höhe über der Mündung aus dem
+  // Clip). Hängt an der Waffe, läuft darum auch bei Mitspielern. Gleicher Stoff wie die Muskete, also kein neuer Shader.
+  ladestockBild() {
+    const w = this.waffen?.muskete, t = this.clipZeit(LADESTOCK.clip), k = LADESTOCK.hoch, b = t == null ? -1 : t * 30;
+    const an = !!w && b > k[0][0] && b < k[k.length - 1][0] && this.hat('Schuetze_Bereit');
+    if (!an) { if (this.ladestock) this.ladestock.visible = false; return; }
+    if (!this.ladestock || this.ladestock.parent !== w.obj) {
+      let lauf = null; w.obj.traverse(o => { if (o.isMesh && !lauf) lauf = o; });
+      if (!lauf) return;
+      // Farbe des Laufs: der Punkt der Textur oben auf dem Lauf bei z = 0,75 m
+      const p = lauf.geometry.attributes.position, uv = lauf.geometry.attributes.uv; let best = 0, ab = Infinity;
+      for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getY(i) - 0.04, p.getZ(i) - 0.75); if (d < ab) { ab = d; best = i; } }
+      const g = new T.CylinderGeometry(0.0045, 0.0045, LADESTOCK.lang, 6).rotateX(Math.PI / 2).translate(0, 0, 0.06 - LADESTOCK.lang / 2).toNonIndexed();
+      for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, uv.getX(best), uv.getY(best));
+      this.ladestock = new T.Mesh(g, lauf.material); this.ladestock.castShadow = false; this.ladestock.name = 'ladestock';
+      w.obj.add(this.ladestock);
+    }
+    let i = 0; while (i < k.length - 2 && b > k[i + 1][0]) i++;
+    const u = klemm((b - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1), mu = w.obj.getObjectByName('muendung');
+    const h = k[i][1] + (k[i + 1][1] - k[i][1]) * u * u * (3 - 2 * u);
+    this.ladestock.position.copy(mu ? mu.position : LADESTOCK.muendung); this.ladestock.position.z += h;
+    this.ladestock.visible = true;
   }
 
   // Kopf schaut zum Ziel und Atmen im Stand (Vorschlag Animation 16.12.), nur beim Spieler-Helden (kopfZiel gesetzt, start.js):

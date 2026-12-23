@@ -1406,7 +1406,7 @@ export class Gegner {
       // Lauernde Leiber verraten sich nicht: kein Umriss, Augen dunkel (liegend) oder nur ein Glimmen (stehend); beim Erwachen glühen sie auf
       g.wach += ((g.zustand === 'lauern' ? (g.liegt ? 0 : 0.3) : 1) - g.wach) * Math.min(1, dt * 1.5);
       for (const m of g.augen) m.emissiveIntensity = 1.6 * g.wach * (1 + 0.25 * (g.gr?.stufe || 0));   // wachsen: heller je Stufe
-      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.85 * (g.zustand === 'lauern' ? 0 : g.wach);
+      const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * 0.42 * (g.zustand === 'lauern' ? 0 : g.wach);
       um.visible = st > 0.01;
       if (um.visible) {
         um.u.staerke.value = st;

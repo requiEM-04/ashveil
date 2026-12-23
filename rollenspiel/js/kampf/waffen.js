@@ -60,7 +60,10 @@ export const WAFFEN = [
 // Gilt nur, wenn die Clips geladen sind (schurke_gang.glb, schurke_kampf.glb), sonst bleibt es bei Gang und Garde der Waffe.
 const KLASSEN_BEWEGUNG = { schurke: { schwert: {
   gang: { stand: 'Idle_Sword', gehen: 'Walk_Schurke', laufen: 'Run_Schurke', rennen: 'Sprint_Schurke' },
-  haltung: { name: 'Schurke_Garde', schleife: true, lauf: 0, voll: true } } } };
+  haltung: { name: 'Schurke_Garde', schleife: true, lauf: 0, voll: true } } },
+  // Schütze: Muskete quer vor der Brust, beide Beine im Kampfstand (schuetze_kampf.glb)
+  schuetze: { muskete: { gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' },
+    haltung: { name: 'Schuetze_Bereit', schleife: true, lauf: 0, voll: true } } } };
 // Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
 // (so viel Schaden für eine volle Ladung)
 const ULTI_SCHADEN = 1000;
@@ -819,7 +822,7 @@ export class Waffen {
     if (an) {
       an.t += dt;
       if (an.art === 'schuss' && an.t >= an.ende) {
-        const dauer = h.spiele(w.nachladen, { voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
+        const dauer = h.spiele(w.nachladen, { voll: this.beineMit(w), ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
         an = this.angriff = { art: 'laden', t: 0, ende: dauer };   // kein Hahn-Ton am Ende mehr (Rückmeldung 09.12.)
       } else if (an.art === 'laden') {
         const hw = w.handwechsel, ct = h.clipZeit(w.nachladen);
@@ -831,7 +834,7 @@ export class Waffen {
     // Nachladen fortsetzen, wenn eine Fähigkeit oder ein Waffenwechsel es unterbrochen hat (Ladezeit lief weiter)
     if (!an && this.laden[w.name] > 0.2 && h.hat(w.nachladen)) {
       const rest = this.laden[w.name], ganz = h.dauer(w.nachladen) / w.ladeTempo;
-      const dauer = h.spiele(w.nachladen, { von: Math.max(0, ganz - rest) * w.ladeTempo, voll: false, ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
+      const dauer = h.spiele(w.nachladen, { von: Math.max(0, ganz - rest) * w.ladeTempo, voll: this.beineMit(w), ein: 0.15, aus: 0.25, tempo: w.ladeTempo });
       an = this.angriff = { art: 'laden', t: 0, ende: dauer };
     }
     const bereit = !an && !this.laden[w.name];
@@ -868,7 +871,7 @@ export class Waffen {
     if (zielt) {
       const ziel = mu ? this.vorAb(this.zielpunkt(), mu.getWorldPosition(V())) : this.zielpunkt();
       h.zielKorrektur = {
-        an: true,
+        an: true, fest: an?.art === 'schuss',
         richtung: mu ? ziel.punkt.clone().sub(mu.getWorldPosition(V())) : ziel.richtung,
         vorwaerts: v => mu ? mu.getWorldPosition(v).sub(ws.obj.getWorldPosition(V())) : null,
       };
@@ -919,10 +922,19 @@ export class Waffen {
     k.bremse = 1 - 0.3 * s;
   }
 
-  anschlag(w) {
+  // Neue Schützen-Clips (schuetze_kampf.glb): Schuss und Nachladen nehmen im Stand die Beine mit
+  beineMit(w) { return w.name === 'muskete' && this.held.hat('Schuetze_Bereit'); }
+  // Brust zum Fadenkreuz, während ein eigener Clip das Gewehr führt; fest: Rückstoß läuft, Korrektur bleibt stehen (held.zielen)
+  zielAuf(w, fest = false) {
+    const h = this.held, ws = h.waffen[w.name], mu = ws?.obj.getObjectByName('muendung'); if (!mu) return;
+    const ziel = this.vorAb(this.zielpunkt(), mu.getWorldPosition(V()));
+    h.zielKorrektur = { an: true, fest, richtung: ziel.punkt.clone().sub(mu.getWorldPosition(V())), vorwaerts: v => mu.getWorldPosition(v).sub(ws.obj.getWorldPosition(V())) };
+  }
+  // spannen: Ladeschuss und Railgun, tiefer Stand mit zitternden Armen
+  anschlag(w, spannen = false) {
     const h = this.held, ws = h.waffen[w.name], mu = ws?.obj.getObjectByName('muendung');
     this.blickNachKamera(true); this.kam.ziel = 1;
-    h.halte(w.ziel, { schleife: true, voll: true, ein: 0.17 });
+    h.halte(spannen && w.name === 'muskete' && h.hat('Schuetze_Spannen') ? 'Schuetze_Spannen' : w.ziel, { schleife: true, voll: true, ein: 0.17 });
     const ziel = mu ? this.vorAb(this.zielpunkt(), mu.getWorldPosition(V())) : this.zielpunkt();
     h.zielKorrektur = { an: true, richtung: mu ? ziel.punkt.clone().sub(mu.getWorldPosition(V())) : ziel.richtung, vorwaerts: v => mu ? mu.getWorldPosition(v).sub(ws.obj.getWorldPosition(V())) : null };
     return mu;
@@ -932,7 +944,9 @@ export class Waffen {
   // fliegt mit, stapel: Gift-Stapel, wirkung(t, richtung): Wirkung des Elements am Getroffenen
   schiessen(w, mu, { schaden = null, kopf = null, um = false, element = false, stapel = null, wirkung = null } = {}) {
     const h = this.held;
-    h.spiele(w.schuss, { voll: false, ein: 0.02, aus: 0.15, tempo: 1 });
+    // voll geladen: schwerer Rückstoß mit eigenem Clip
+    h.spiele(element && this.beineMit(w) ? 'Schuetze_Wucht' : w.schuss, { voll: this.beineMit(w), ein: 0.02, aus: 0.15, tempo: 1 });
+    if (h.zielKorrektur) h.zielKorrektur.fest = true;
     this.angriff = { art: 'schuss', t: 0, ende: w.schussEnde };
     this.ladeGesamt[w.name] = this.laden[w.name] = w.schussEnde + h.dauer(w.nachladen) / w.ladeTempo;
     const m = mu ? mu.getWorldPosition(V()) : this.steuerung.fuss.clone().setY(this.steuerung.fuss.y + 1.4);
