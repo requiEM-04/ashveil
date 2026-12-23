@@ -45,9 +45,9 @@ const STOFFE = {
   // Banner und Wäsche: wie Leinen, weht im Wind; UV.y ist der Abstand von der oberen Kante in Metern
   tuch:         { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0, fuss: 0, flecken: 0.45, fahnen: 0.2, durch: 0.42, wind: 1 },
   // Bäume (baum_*.glb, wald_fern.glb): UV in Metern, längs des Stamms
-  eiche_rinde:  { tex: 'rinde', gross: [1.2, 2.2], norm: 1.5, moos: 0.42, fuss: 0.35, fahnen: 0.15 },
-  buche_rinde:  { tex: 'rinde_buche', gross: [1.2, 2.0], norm: 0.9, moos: 0.3, fuss: 0.4, fahnen: 0.3 },
-  tanne_rinde:  { tex: 'rinde_tanne', gross: [1.2, 1.8], norm: 1.4, moos: 0.28, fuss: 0.3, fahnen: 0.1 },
+  eiche_rinde:  { tex: 'rinde', gross: [1.2, 2.2], norm: 1.7, moos: 0.5, fuss: 0.6, fahnen: 0.3, flecken: 0.8, ton: [0.62, 0.6, 0.58] },
+  buche_rinde:  { tex: 'rinde_buche', gross: [1.2, 2.0], norm: 1.3, moos: 0.42, fuss: 0.7, fahnen: 0.6, flecken: 0.9, ton: [0.46, 0.47, 0.47] },
+  tanne_rinde:  { tex: 'rinde_tanne', gross: [1.2, 1.8], norm: 1.5, moos: 0.36, fuss: 0.5, fahnen: 0.2, flecken: 0.7, ton: [0.7, 0.68, 0.66] },
   totholz_rinde:{ tex: 'rinde', gross: [1.2, 2.2], norm: 1.4, moos: 0.46, oben: 0.2, fuss: 0.25, fahnen: 0, ton: [0.92, 0.88, 0.82] },
   tot_rinde:    { tex: 'holz', gross: [1.2, 1.2], norm: 1.4, moos: 0.3, fuss: 0.5, fahnen: 0.4, ton: [1.05, 1.08, 1.1] },
   erde:         { tex: 'erde', gross: 2.4, norm: 1.2, moos: 0.3, fuss: 0, fahnen: 0 },
@@ -79,7 +79,7 @@ function bild(datei, farbe) {
 
 let RAUSCH = null;
 function bauen(name, s, { bunt, kulisse, seite }) {
-  const { texture, uniform, uv, vec2, vec3, float, mix, smoothstep, max, sqrt, dot, normalMap, positionWorld, positionGeometry, normalWorldGeometry, varying, vertexColor, clamp, faceDirection, positionLocal, sin, time } = T.TSL;
+  const { texture, uniform, uv, vec2, vec3, float, mix, smoothstep, max, sqrt, dot, normalMap, positionWorld, positionGeometry, normalWorldGeometry, varying, vertexColor, clamp, select, faceDirection, positionLocal, sin, time } = T.TSL;
   RAUSCH ||= rauschTextur();
   const m = new T.MeshStandardNodeMaterial({ name, side: seite });
   const g = Array.isArray(s.gross) ? s.gross : [s.gross, s.gross];
@@ -92,7 +92,8 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   const h = f.a.sub(0.2).mul(1.25);
   // grobe Flecken und Fahnen aus dem gebackenen Rauschen, in Weltlage: benachbarte gleiche Teile sehen verschieden aus
   const p = positionWorld, quer = p.x.add(p.z);
-  const r1 = texture(RAUSCH, vec2(quer.add(p.y.mul(0.6)), p.z.sub(p.x).mul(0.5).add(p.y)).mul(0.045));
+  // Rampen, Dächer und Böden von oben, Wände von der Seite (eine Abbildung für alles zog auf Schrägen Streifen)
+  const r1 = texture(RAUSCH, select(normalWorldGeometry.y.greaterThan(0.6), p.xz, vec2(quer.add(p.y.mul(0.6)), p.z.sub(p.x).mul(0.5).add(p.y))).mul(0.045));
   const r2 = texture(RAUSCH, vec2(quer.mul(0.31), p.y.mul(0.028)));
   const oben = smoothstep(0.45, 0.85, normalWorldGeometry.y);
   const hoch = varying(positionGeometry.y);

@@ -191,7 +191,7 @@ body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 #strohleisten .gleiste .schild .wert { background: linear-gradient(180deg, #d9d2c2, #8d8676); }
 #strohleisten .gleiste.bruch b.schild { box-shadow: 0 0 0 1px #e9dcc6, 0 0 6px rgba(233, 220, 198, .8); }
 
-@media (max-width: 1180px) { #tasten { display: none !important; } }
+@media (max-width: 1180px) { #tasten { display: none !important; } #waffenhinweis { bottom: 172px; } }
 @media (max-width: 760px) { #lebenslage .medaillon { width: 100px; height: 100px; } #lebenslage .wappen { inset: 26px; width: 48px; height: 48px; } #meldung b { font-size: 30px; } #waffenhinweis { white-space: normal; width: calc(100% - 32px); text-align: center; } }
 @media (prefers-reduced-motion: reduce) { #faehig .kreis.gross .feuer i::before, #faehig .kreis.gross.bereit::before { animation: none; } }
 

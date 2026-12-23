@@ -11,6 +11,7 @@ export const FIGUR56 = {
   magier: { datei: 'magier', groesse: 1, waffen: { buch: 'buch56' } },
 };
 
+const KLINGE = 0.55;   // blanker Stahl spiegelt den hellen Himmel und stand als weißer Strich im Bild
 const lager = new Map();
 const holen = (loader, url) => { if (!lager.has(url)) lager.set(url, loader.loadAsync(url).catch(e => { lager.delete(url); console.warn('Figur 5.6 fehlt:', url, e); return null; })); return lager.get(url); };
 
@@ -85,7 +86,7 @@ export function waffeTauschen(held, name, szene) {
   const w = held.waffen[name];
   if (!w) return;
   const neu = szene.clone(true);
-  neu.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  neu.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/^(schwert|saebel)56/.test(o.material.name)) o.material.color.setScalar(KLINGE); } });
   // Das Buch hängt geschlossen am Gürtel: dort liegt es in einer Hülle, die Lage und Größe trägt. Das offene Buch in der Hand bleibt.
   let ziel = w.obj;
   if (name === 'buch') { if (w.halter.parent?.name !== 'Hips' || !w.obj.children[0]) return; ziel = w.obj.children[0]; }

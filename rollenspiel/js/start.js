@@ -242,6 +242,7 @@ async function start() {
   const pruef = new Pruefstand($('#messwerte'));
   let tastenRest = 25; document.body.classList.add('anfang');
   let ankunft = KARTE.TITEL ? { ort: true, text: KARTE.TITEL, unter: (KARTE.UNTER || '').split(' · ').pop().replace(/\s*\(.*\)/, '') } : null;
+  if (ankunft && ankunft.unter === ankunft.text) ankunft.unter = '';
   // HUD wächst mit dem Fenster: 1280×720 = 1, 1920×1080 = 1,35 (über CSS zoom an den HUD-Teilen)
   const hudGroesse = () => document.documentElement.style.setProperty('--hud', Math.min(1.35, Math.max(1, Math.min(innerHeight / 800, innerWidth / 1422))).toFixed(3));
   hudGroesse(); addEventListener('resize', hudGroesse);

@@ -166,7 +166,7 @@ function bodenMaterial(stufe) {
     summe.divAssign(gewicht); quer.divAssign(gewicht);
     // Nässe: Pfützen in den Mulden des Schlamms, feuchter Rand; am Fluss sind Kies und Schlamm nass
     const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm);
-    const pfuetze = smoothstep(0.02, -0.05, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).toVar();
+    const pfuetze = smoothstep(0.02, -0.05, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).mul(smoothstep(0.978, 0.993, normalWorldGeometry.y)).toVar();   // Wasser steht nur auf ebenem Grund
     const amWasser = smoothstep(D.marker.wasser.y + 1.0, D.marker.wasser.y + 0.1, positionWorld.y);
     const feucht = max(max(pfuetze, smoothstep(0.22, 0.0, schlammHoehe.sub(stand)).mul(anteil.schlamm)), amWasser.mul(anteil.kies.add(anteil.schlamm))).toVar();
     const nq = quer.xy.mul(2).sub(1).mul(pfuetze.oneMinus()).mul(1.25);
@@ -174,7 +174,7 @@ function bodenMaterial(stufe) {
     // fern rauer und flacher: die feine Zeichnung mittelt sich weg, ohne das glitzerte der nasse Schlamm
     const fern = leicht ? smoothstep(6, 26, weit) : smoothstep(6, 45, weit);
     normale.xz.mulAssign(fern.mul(leicht ? 1 : 0.6).oneMinus());
-    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.06, pfuetze));
+    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.46, feucht.mul(0.7)).add(fern.mul(0.2)), 0.12, pfuetze));   // spiegelglatt (0,06) brannte die Sonne weiße Flecken hinein
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
     return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.4), pfuetze));
   })();
