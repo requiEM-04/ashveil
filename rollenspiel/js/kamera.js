@@ -85,7 +85,7 @@ export class Verfolger {
   }
 
   folgen(dt, fuss, sofort = false) {
-    if (this.kino && this.kinoBild(dt)) { this.wackelnBild(); return; }
+    if (this.kino && this.kinoBild(dt)) { this.wackelnBild(dt); return; }
     this.zielIst += (this.ziel - this.zielIst) * Math.min(1, dt * 11);
     // Tempo-Sicht (Reel 192, Rückmeldung 10.12.): ab Lauftempo wird das Sichtfeld beim Rennen bis 8° weiter, im Flug 3° mehr;
     // beim Zielen nicht; folgt dem Wackel-Regler (Halb = halb, Aus = ohne). tempo/inLuft setzt start.js je Bild
@@ -187,15 +187,28 @@ export class Verfolger {
       this.k.quaternion.slerpQuaternions(A.q, this._q.copy(this.k.quaternion), u);
       if (u0 >= 1) this.kinoAus = null;
     }
-    this.wackelnBild();
+    this.wackelnBild(dt);
   }
 
-  wackelnBild() {
-    // Wackeln: kleiner Versatz und etwas Drehung, klingt außen ab
-    if (this.wackeln > 0.01 && RUHE.wackelF > 0) {
-      const w = this.wackeln * 0.0025 * RUHE.wackelF;   // Einstellung Wackeln: Voll, Halb, Aus
-      this.k.position.x += (Math.random() - 0.5) * w; this.k.position.y += (Math.random() - 0.5) * w; this.k.position.z += (Math.random() - 0.5) * w;
-      this.k.rotation.z += (Math.random() - 0.5) * w * 0.35;
+  // Kurzer Stoß gegen die Blickrichtung (Hieb sitzt, Schuss, Treffer am Helden): federt in gut 0,2 s zurück. Werte in Grad
+  ruck({ gier = 0, nick = 0, neig = 0 } = {}) {
+    const f = Math.PI / 180 * 28 * Math.min(1, RUHE.wackelF) * (1 - 0.6 * this.zielIst), R = this.feder ??= { g: 0, n: 0, r: 0, vg: 0, vn: 0, vr: 0 };
+    R.vg += gier * f; R.vn += nick * f; R.vr += neig * f;
+  }
+
+  // Wackeln und Stoß obendrauf: weiches Rauschen aus drei Schwingungen je Achse (vorher Zufall je Bild, das zitterte), vor allem Drehung;
+  // so bleibt es bei jeder Bildrate gleich und nahe Dinge springen nicht
+  wackelnBild(dt = 0) {
+    const R = this.feder;
+    if (R) {
+      const n = Math.max(1, Math.ceil(dt / 0.008)), h = Math.min(dt, 0.1) / n;
+      for (let i = 0; i < n; i++) for (const [x, v] of [['g', 'vg'], ['n', 'vn'], ['r', 'vr']]) { R[v] += (-520 * R[x] - 30 * R[v]) * h; R[x] += R[v] * h; }
+      this.k.rotation.y += R.g; this.k.rotation.x += R.n; this.k.rotation.z += R.r;
     }
+    if (!(this.wackeln > 0.01) || !(RUHE.wackelF > 0)) return;
+    const t = this._wackelT = (this._wackelT || 0) + dt, w = this.wackeln * RUHE.wackelF;   // Einstellung Wackeln: Voll, Halb, Aus
+    const rausch = p => (Math.sin(t * 71 + p) + Math.sin(t * 113 + p * 2.3) * 0.7 + Math.sin(t * 47 + p * 4.1) * 0.8) / 2.5;
+    this.k.rotation.x += rausch(0.3) * w * 0.00042; this.k.rotation.y += rausch(1.9) * w * 0.00036; this.k.rotation.z += rausch(4.4) * w * 0.0006;
+    this.k.position.y += rausch(2.7) * w * 0.0007;
   }
 }

@@ -798,6 +798,9 @@ export class Waffen {
     this.stopp = k.krit ? 0.105 : schwer ? 0.095 : 0.055;
     this.zauberbild.pulsen(st);
     this.effekte.wucht({ wackeln: k.krit ? 16 : schwer ? 9 : 5 });
+    // Die Kamera geht mit dem Hieb mit: quer zur Seite, bei schweren nach unten
+    const q = (this.hiebSeite = -(this.hiebSeite || 1)) * st;
+    this.kam.ruck(flaeche || schwer ? { nick: -0.7 * st, neig: 0.25 * q } : { gier: 0.35 * q, neig: -0.4 * q });
   }
 
   // ---------- Fernkampf ----------
@@ -946,6 +949,7 @@ export class Waffen {
     }
     this.kam.nick = Math.min(0.85, this.kam.nick + w.rueck);
     this.effekte.wucht({ wackeln: gross ? 8 : 4 });
+    this.kam.ruck({ nick: gross ? 1.3 : 0.6, neig: gross ? 0.4 : 0.2 }); if (gross) this.kam.stoss({ sicht: 2.5 });
     const a0 = m.clone().addScaledVector(r, 0.4), weg = Math.max(0, a0.distanceTo(end));
     // Muskete: die Kugel fliegt (w.flug m/s), Leuchtspur in Stücken hinterher, Treffer bei Ankunft. Pistole trifft sofort.
     const flug = w.flug ? weg / w.flug : 0;

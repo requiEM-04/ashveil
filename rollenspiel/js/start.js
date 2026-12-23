@@ -3,7 +3,7 @@
 import { DURCHGANG } from './durchgang.js?v=n0.116';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
 import { SICHT } from './sicht.js?v=n0.116';
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken } from './grafik.js?v=n0.116';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken, autoStufeMerken } from './grafik.js?v=n0.116';
 import { physikStart, Kapsel } from './physik.js?v=n0.116';
 import * as testKarte from './testgelaende.js?v=n0.116';
 import * as lichtung from './lichtung.js?v=n0.116';
@@ -168,7 +168,7 @@ async function start() {
     wechselFehlerZeigen();
     fortschritt(0.05, 'Grafik …');
     const g = new Grafik();
-    await g.start(canvas, gewaehlt.stufe);
+    await g.start(canvas, gewaehlt.stufe, eigen);
     DAUER = { grafik: g, basis: new Set(g.szene.children), kameraBasis: new Set(g.kamera.children) };
     // Inselwechsel im Tab: Shader-Programme und Pipelines nicht freigeben, wenn die Teile der alten Insel gehen. three.js gab sie
     // frei, sobald keine Figur sie mehr nutzte, und die nächste Insel übersetzte dieselben Shader noch einmal (im Spielvideo
@@ -370,6 +370,9 @@ async function start() {
     zahlen.zeige(brust, schaden, { eigen: true });
     anzeige.schmerz(0.55 + wucht * 0.4);
     effekte.wucht({ wackeln: schwer ? 14 : 8 });
+    // Kopf und Kamera geben in Schlagrichtung nach
+    { const quer = richtung.x * Math.cos(kam.gier) - richtung.z * Math.sin(kam.gier), vor = -richtung.x * Math.sin(kam.gier) - richtung.z * Math.cos(kam.gier), s = schwer ? 1.6 : 0.9;
+      kam.ruck({ gier: -quer * s * 0.6, nick: -vor * s * 0.7, neig: -quer * s }); }
     zauberbild.trefferStoff(brust.addScaledVector(richtung, -0.2), richtung, 0.5, { puppe: false });
     steuerung.v.addScaledVector(richtung, wucht * 3.2);
     held.zucken(richtung, schwer ? 1.1 : 0.7);   // Stoß im Rumpf auch mitten im Hieb oder Zauber
@@ -1013,8 +1016,8 @@ async function start() {
         aufLetzt = null;
         if (war === 'ab' && fps < aufVor * 1.08) { grafik.aufloesung(Math.min(1, s + aufSchritt)); aufSperre = 20; aufRuhe = 4; }
         else if (war === 'auf' && fps < 44) { grafik.aufloesung(s - 0.05); aufDeckel = s - 0.05; aufDeckelT = 30; aufRuhe = 4; }
-        else if (fps < 40 && s > 0.6 && aufSperre <= 0) {
-          aufVor = fps; aufSchritt = Math.min(s - 0.6, fps < 28 ? 0.15 : 0.08);
+        else if (fps < 40 && s > grafik.skalaMin + 0.02 && aufSperre <= 0) {
+          aufVor = fps; aufSchritt = Math.min(s - grafik.skalaMin, fps < 28 ? 0.15 : 0.08);
           grafik.aufloesung(s - aufSchritt); aufLetzt = 'ab'; aufRuhe = 4;
         } else if (fps > 50 && s < 1 && aufRuhe <= 0 && (aufDeckelT <= 0 || s + 0.05 <= aufDeckel + 0.001)) {
           grafik.aufloesung(Math.min(1, s + 0.05)); aufLetzt = 'auf';
@@ -1029,7 +1032,7 @@ async function start() {
         messBilder++; messDauer += dtEcht;
         if (messDauer > 3) {
           const fps = messBilder / messDauer;
-          if (fps < 42 && grafik.stufe !== 'leicht') { grafik.stufeSetzen('leicht'); stufeZeigen(); }
+          if (fps < 42 && grafik.stufe !== 'leicht') { grafik.stufeSetzen('leicht'); stufeZeigen(); autoStufeMerken('leicht'); }
           eigeneStufe = true;
         }
       }

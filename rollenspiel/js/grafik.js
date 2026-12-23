@@ -9,28 +9,42 @@ export const STUFEN = {
   mittel: { leinwand: 1, szene: 1, schatten: 2048, kanten: true },
   hoch: { leinwand: 2, szene: 1, schatten: 4096, kanten: true },
 };
-const SCHLUESSEL = 'ashveil.grafik';
+const SCHLUESSEL = 'ashveil.grafik', AUTO = 'ashveil.grafik.auto';
 
 export function gewaehlteStufe() {
   try { const s = localStorage.getItem(SCHLUESSEL); if (STUFEN[s]) return { stufe: s, eigen: true }; } catch (e) { /* ohne Speicher */ }
+  // einmal automatisch auf „leicht“ gegangen: gleich so starten (ohne Kantenglättung und große Schattenkarte, die sonst bis zum Neuladen blieben)
+  try { if (localStorage.getItem(AUTO) === 'leicht') return { stufe: 'leicht', eigen: false }; } catch (e) { /* ohne Speicher */ }
   return { stufe: 'mittel', eigen: false };
 }
+export function autoStufeMerken(s) { try { localStorage.setItem(AUTO, s); } catch (e) { /* ohne Speicher */ } }
 export function stufeMerken(s) { try { localStorage.setItem(SCHLUESSEL, s); } catch (e) { /* ohne Speicher */ } }
+
+// Grafik im Prozessor (Intel Iris/UHD, kleine Radeon, Handy): dort startet das Spiel ohne eigene Wahl gleich auf „leicht“
+function schwacheKarte(r) {
+  try {
+    const b = r.backend, i = b.device?.adapterInfo;
+    if (i?.vendor) return (/intel/i.test(i.vendor) && !/xe-(hpg|2hpg)/i.test(i.architecture || '')) || /arm|qualcomm|img/i.test(i.vendor);
+    const g = b.gl, e = g?.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '';
+    return /intel(?!.*arc)|radeon\(tm\) graphics|mali|adreno|powervr/i.test(n);
+  } catch (e) { return false; }
+}
 
 // Nur im Sonnenschatten sichtbar (Ebene der Schatten-Netze; die Kamera zeichnet nur Ebene 0)
 export const SCHATTEN_EBENE = 5;
 
 export class Grafik {
-  async start(canvas, stufe) {
+  async start(canvas, stufe, eigen = true) {
     this.canvas = canvas;
     this.stufe = stufe;
     const webgl = new URLSearchParams(location.search).has('webgl');
     // Grafikkarten-Zeit (Zeitstempel) nur im Messlauf (?messen): dann misst der Bericht, wie lange die Grafikkarte je Bild rechnet
     const messen = new URLSearchParams(location.search).has('messen');
     this.r = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL: webgl, powerPreference: 'high-performance', trackTimestamp: messen && !webgl });
-    this.proben = STUFEN[stufe].kanten ? 4 : 0;   // MSAA nur fürs Szenenbild (nachbild.js); gilt bis zum nächsten Laden
     this.gpuZeiten = [];
     await this.r.init();
+    if (!eigen && stufe !== 'leicht' && schwacheKarte(this.r)) this.stufe = stufe = 'leicht';
+    this.proben = STUFEN[stufe].kanten ? 4 : 0;   // MSAA nur fürs Szenenbild (nachbild.js); gilt bis zum nächsten Laden
     // Grafikfehler zählen: Gerät verloren oder viele Prüffehler hintereinander = das Bild steht, obwohl das Spiel läuft.
     // Dann meldet beiStoerung (start.js lädt einmal mit WebGL 2 neu), statt ein Standbild zu lassen.
     this.gpuFehler = [];
@@ -91,10 +105,12 @@ export class Grafik {
     this.groesse();
   }
 
-  // Auflösung passt sich an (auch auf „hoch“): unter etwa 40 Bildern/s rechnet die Szene mit weniger Pixeln (bis 55 %),
-  // mit Luft wieder mehr. Schatten, Effekte und Sichtweite bleiben, nur die Pixelzahl sinkt. f = Anteil 0,55 … 1.
+  // Auflösung passt sich an (auch auf „hoch“): unter etwa 40 Bildern/s rechnet die Szene mit weniger Pixeln,
+  // mit Luft wieder mehr. Schatten, Effekte und Sichtweite bleiben, nur die Pixelzahl sinkt. f = Anteil skalaMin … 1
+  // (die Szene rechnet nie mit weniger als der halben Kantenlänge, sonst wird das Bild matschig).
+  get skalaMin() { return 0.5 / STUFEN[this.stufe].szene; }
   aufloesung(f) {
-    f = Math.max(0.55, Math.min(1, f));
+    f = Math.max(this.skalaMin, Math.min(1, f));
     if (Math.abs(f - (this.skala ?? 1)) < 0.01) return;
     this.skala = f;
     this.groesse();
