@@ -5,12 +5,13 @@
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
 import { rauschTextur } from './rauschen.js?v=n0.118';
+import { LUFT, GEGENLICHT } from './himmel.js?v=n0.118';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
 // tex: Bildpaar · uv: Meter je UV-Einheit im Bausatz · gross: Kachel in Metern (Zahl oder [quer, hoch]) · ton: Farbfaktor (linear)
 // norm: Stärke der Normale · moos: 0…1 · oben: Zuschlag auf waagerechten Flächen · fuss: Nässe/Schmutz am Fuß 0…1 · flecken: grobe Farbflecken · fahnen: Regenfahnen · metall
-// dreck: Schlamm, der die Fugen füllt und in Lachen darüber steht (Straßen)
+// wind: weht (UV.y = Abstand von der festen Kante) · durch: so viel Sonne scheint durch Tuch · licht: Farbe, mit der ein Stoff von innen leuchtet · dreck: Schlamm, der die Fugen füllt und in Lachen darüber steht (Straßen)
 const W0 = { uv: 1, gross: 2, ton: [1, 1, 1], norm: 1.1, moos: 0.35, fuss: 0.6, flecken: 0.5, fahnen: 0.35, metall: 0, rauh: 1, oben: 0.24, dreck: 0 };
 const STOFFE = {
   mauer:        { tex: 'mauer', uv: 2, gross: 3.1, norm: 1.35, moos: 0.55, fuss: 0.7 },
@@ -37,8 +38,12 @@ const STOFFE = {
   schindel:     { tex: 'schindel', gross: 3.6, norm: 1.4, moos: 0.45, oben: 0, fuss: 0, flecken: 0.6 },
   ziegel:       { tex: 'ziegel', uv: 1.2, gross: 2.9, norm: 1.2, moos: 0.38, oben: 0, fuss: 0, flecken: 0.6 },
   stroh:        { tex: 'stroh', gross: 1.1, norm: 1.2, moos: 0.3, oben: 0.05, fuss: 0.4 },
-  leinen:       { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0.05, fuss: 0.8, flecken: 0.45, fahnen: 0.6 },
+  leinen:       { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0.05, fuss: 0.6, flecken: 0.45, fahnen: 0.15, durch: 0.34 },
   rinde:        { tex: 'rinde', gross: [1.2, 2.4], norm: 1.3, moos: 0.35, fuss: 0.3 },
+  // Zelt mit Licht darin: leuchtet warm durch den Stoff, unten stärker
+  leinen_licht: { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0.05, fuss: 0.6, flecken: 0.45, fahnen: 0.15, durch: 0.34, licht: [0.32, 0.115, 0.024] },
+  // Banner und Wäsche: wie Leinen, weht im Wind; UV.y ist der Abstand von der oberen Kante in Metern
+  tuch:         { tex: 'leinen', gross: 0.3, norm: 0.3, ton: [0.94, 0.96, 1.0], moos: 0, fuss: 0, flecken: 0.45, fahnen: 0.2, durch: 0.42, wind: 1 },
   // Bäume (baum_*.glb, wald_fern.glb): UV in Metern, längs des Stamms
   eiche_rinde:  { tex: 'rinde', gross: [1.2, 2.2], norm: 1.5, moos: 0.42, fuss: 0.35, fahnen: 0.15 },
   buche_rinde:  { tex: 'rinde_buche', gross: [1.2, 2.0], norm: 0.9, moos: 0.3, fuss: 0.4, fahnen: 0.3 },
@@ -74,7 +79,7 @@ function bild(datei, farbe) {
 
 let RAUSCH = null;
 function bauen(name, s, { bunt, kulisse, seite }) {
-  const { texture, uniform, uv, vec2, vec3, float, mix, smoothstep, max, sqrt, dot, normalMap, positionWorld, positionGeometry, normalWorldGeometry, varying, vertexColor, clamp } = T.TSL;
+  const { texture, uniform, uv, vec2, vec3, float, mix, smoothstep, max, sqrt, dot, normalMap, positionWorld, positionGeometry, normalWorldGeometry, varying, vertexColor, clamp, faceDirection, positionLocal, sin, time } = T.TSL;
   RAUSCH ||= rauschTextur();
   const m = new T.MeshStandardNodeMaterial({ name, side: seite });
   const g = Array.isArray(s.gross) ? s.gross : [s.gross, s.gross];
@@ -108,6 +113,15 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   m.roughnessNode = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo.mul(0.2)).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass
   m.metalnessNode = float(s.metall);
   m.aoNode = mix(float(0.55), float(1), smoothstep(0.02, 0.5, h));
+  // Tuch: die Sonne scheint hindurch (von innen deutlich, durch das ganze Zelt schwach), im Zelt brennt vielleicht ein Licht
+  let schein = null;
+  if (s.durch) schein = c.mul(vec3(1.1, 0.95, 0.72)).mul(GEGENLICHT).mul(max(dot(normalWorldGeometry, LUFT.gestirn).mul(faceDirection).negate(), 0)).mul(faceDirection.mul(-0.3).add(0.7)).mul(s.durch / Math.PI);
+  if (s.licht) schein = c.mul(vec3(...s.licht)).mul(smoothstep(4.0, 0.9, hoch).pow(1.7).mul(0.95).add(0.05)).mul(smoothstep(-0.4, 0.9, hoch)).mul(r1.g.mul(1.1).add(0.45)).mul(2.6).add(schein || 0);
+  if (schein) m.emissiveNode = schein;
+  if (s.wind) {   // Lage nach dem Instancing, also in Weltmetern: jedes Banner weht für sich
+    const v = uv().y.max(0), phase = positionLocal.x.mul(0.43).add(positionLocal.z.mul(0.29)), welle = sin(time.mul(2.1).add(phase).sub(v.mul(1.5))).mul(0.035).add(sin(time.mul(0.7).add(phase.mul(0.31))).mul(0.045)).add(0.03);
+    m.positionNode = positionLocal.add(vec3(0.35, 0.05, 1).mul(welle.mul(v).mul(s.wind)));
+  }
   if (!kulisse || STUFE !== 'leicht') {
     const xy = n.rg.mul(2).sub(1), z = sqrt(max(float(1).sub(dot(xy, xy)), 0.05));
     m.normalNode = normalMap(vec3(xy, z).mul(0.5).add(0.5), vec2(s.norm, -s.norm));

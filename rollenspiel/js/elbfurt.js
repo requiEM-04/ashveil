@@ -1158,11 +1158,11 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   wasser.receiveShadow = true; gruppe.add(wasser);
 
   grenzWaende(welt);
-  // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision)
+  // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision; p.sitz: sitzt schon auf einem Teil)
   const mengePlan = (D.marker.menge || (INSEL === '1' ? mengePlaetze(D.marker, D.teile) : [])).filter(p => MENGE[p.art]);
   if (!D.hockerDa) {
     D.hockerDa = true;
-    for (const p of mengePlan) if (p.art.startsWith('sitzt')) D.teile.push({ art: 'kiste', x: p.p[0], y: p.p[1], z: p.p[2], dreh: p.blick, gr: 0.6, halb: [0.28, 0.19] });
+    for (const p of mengePlan) if (p.art.startsWith('sitzt') && !p.sitz) D.teile.push({ art: 'kiste', x: p.p[0], y: p.p[1], z: p.p[2], dreh: p.blick, gr: 0.6, halb: [0.28, 0.19] });
   }
   teileKollision(welt);
   waldKollision(welt);
