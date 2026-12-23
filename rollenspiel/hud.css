@@ -151,6 +151,10 @@ body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s
 #meldung span::after { transform: scaleX(-1); }
 #meldung.an { animation: meldung 2.8s ease both; }
 #meldung.ort.an { animation-duration: 5.4s; }
+#meldung:not(.ort) { top: 5%; padding-top: 14px; }   /* im Kampf ganz oben, damit Namen und Leisten der Gegner frei bleiben */
+#meldung:not(.ort) b { font-size: 34px; }
+#meldung:not(.ort) span { margin-top: 7px; font-size: 16px; }
+body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 @keyframes meldung { 0% { opacity: 0; letter-spacing: .1em; } 14% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 #schmerz { position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
   background: radial-gradient(ellipse at center, rgba(120, 8, 18, 0) 48%, rgba(140, 12, 24, .45) 80%, rgba(60, 2, 8, .85) 100%); }
@@ -173,7 +177,7 @@ body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s
 
 /* ---------- Leisten über den Gegnern ---------- */
 #gegnerleisten, #strohleisten { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
-:is(#gegnerleisten, #strohleisten) .gleiste { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 4px; }
+:is(#gegnerleisten, #strohleisten) .gleiste { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; transform-origin: 50% 100%; }
 :is(#gegnerleisten, #strohleisten) .gleiste.an { display: flex; }
 :is(#gegnerleisten, #strohleisten) .gleiste span { font: 400 calc(15px * var(--hud, 1))/1 var(--display); letter-spacing: .05em; color: #eadcc2; text-shadow: 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, .9); }
 :is(#gegnerleisten, #strohleisten) .gleiste b { position: relative; display: block; width: calc(84px * var(--hud, 1)); height: 5px; background: rgba(5, 5, 5, .8); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(201, 169, 106, .22); overflow: hidden; }

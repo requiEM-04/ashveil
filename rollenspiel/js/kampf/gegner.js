@@ -1392,6 +1392,7 @@ export class Gegner {
   nachher(dt, breite, hoehe, alpha = 1) {
     this.faedenBild(dt);
     this.magierZeichnen(dt);
+    const zuSehen = [];
     for (const g of this.liste) {
       if (!g.aktiv) continue;
       g.verkohlen?.schritt(dt);
@@ -1454,11 +1455,34 @@ export class Gegner {
       const sichtbar = g.zeigen > 0 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       schalt(g.leiste, 'an', sichtbar);
       if (sichtbar) {
-        setzStil(g.leiste, 'transform', `translate(${((v.x + 1) / 2 * breite).toFixed(1)}px, ${((1 - v.y) / 2 * hoehe).toFixed(1)}px) translate(-50%, -100%)`);
+        g.lx = (v.x + 1) / 2 * breite; g.ly = (1 - v.y) / 2 * hoehe; g.lw = this.kamera.position.distanceTo(g.held.huelle.position);
+        zuSehen.push(g);
         setzStil(g.leisteWert ??= g.leiste.querySelector('.wert'), 'transform', `scaleX(${g.anzeige.toFixed(3)})`);
         setzStil(g.leisteNach ??= g.leiste.querySelector('.nach'), 'transform', `scaleX(${g.nach.toFixed(3)})`);
-      }
+      } else g.hub = 0;
     }
+    this.leistenOrdnen(zuSehen, dt, breite);
+  }
+
+  // Leisten im Getümmel: der nächste Gegner behält seinen Platz, dahinter stehende rücken weich nach oben, bis sich keine Namen
+  // mehr überdecken; ferne werden kleiner und blasser.
+  leistenOrdnen(zuSehen, dt, breite) {
+    zuSehen.sort((a, b) => a.lw - b.lw);
+    zuSehen.forEach((g, i) => {
+      const text = g.leiste.textContent + breite;
+      if (g.mass?.text !== text) g.mass = { text, b: g.leiste.offsetWidth / 2, h: g.leiste.offsetHeight };   // misst nur nach einer Änderung
+      const s = klemm(1.12 - g.lw * 0.018, 0.66, 1), b = g.mass.b * s + 4, h = g.mass.h * s + 5;
+      let ziel = 0;
+      for (let n = 0; n < 6; n++) {
+        const im = zuSehen.find((o, j) => j < i && Math.abs(o.lx - g.lx) < o.lb + b && g.ly - ziel > o.lo && g.ly - ziel - h < o.lu);
+        if (!im) break;
+        ziel = g.ly - im.lo;
+      }
+      g.lb = b; g.lu = g.ly - ziel; g.lo = g.lu - h;
+      g.hub = (g.hub || 0) + (ziel - (g.hub || 0)) * Math.min(1, dt * 12);
+      setzStil(g.leiste, 'transform', `translate(${g.lx.toFixed(1)}px, ${(g.ly - g.hub).toFixed(1)}px) translate(-50%, -100%) scale(${s.toFixed(2)})`);
+      setzStil(g.leiste, 'opacity', klemm(1.35 - g.lw * 0.028, 0.55, 1).toFixed(2));
+    });
   }
 
   // staerken: Fäden vom Stärker (Brust) zum gebundenen Glied, durchhängend und wehend, alle 0,12 s neu gezogen (läuft bei allen

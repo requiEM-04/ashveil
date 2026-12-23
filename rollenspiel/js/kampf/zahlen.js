@@ -29,7 +29,7 @@ export class Zahlen {
     d.style.color = farbe || (eigen ? '#e0414b' : zahlFarbe(betrag, krit));
     this.el.appendChild(d);
     // leicht seitlich versetzt und bei mehreren Treffern zugleich gestaffelt, damit die Zahlen nicht übereinander stehen
-    const seite = (Math.random() - 0.5) * 0.5;
+    const seite = (this.links = !this.links) ? -0.5 - Math.random() * 0.4 : 0.5 + Math.random() * 0.4;   // abwechselnd links und rechts, der Name über dem Kopf bleibt frei
     const zugleich = this.liste.filter(z => z.t < 0.12).length;
     const q = p.clone(); q.y += zugleich * 0.38;
     this.liste.push({ d, p: q, t: 0, dauer: text ? 1.8 : krit ? 1.3 : 1.0, seite: text ? 0 : seite, krit, groesse: text || eigen || krit || betrag >= 70 ? 1 : Math.min(1, 0.72 + betrag / 180) });
@@ -48,7 +48,7 @@ export class Zahlen {
       const sprung = u < 0.12 ? 0.4 + (u / 0.12) * 1.0 : u < 0.22 ? 1.4 - ((u - 0.12) / 0.1) * 0.4 : 1;
       const s = z.groesse * sprung;
       const wackel = z.krit && u < 0.3 ? Math.sin(z.t * 70) * 3 * (1 - u / 0.3) : 0;
-      z.d.style.transform = `translate(${x + z.seite * 60 * u + wackel}px, ${y}px) translate(-50%, -50%) scale(${s.toFixed(3)})`;
+      z.d.style.transform = `translate(${x + z.seite * (44 + 40 * u) + wackel}px, ${y}px) translate(-50%, -50%) scale(${s.toFixed(3)})`;
       z.d.style.opacity = u < 0.7 ? 1 : (1 - u) / 0.3;
     }
     this.liste = this.liste.filter(z => !z.weg);
