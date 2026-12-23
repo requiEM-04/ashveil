@@ -190,3 +190,21 @@ body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s
 @media (max-width: 1180px) { #tasten { display: none !important; } }
 @media (max-width: 760px) { #lebenslage .medaillon { width: 100px; height: 100px; } #lebenslage .wappen { inset: 26px; width: 48px; height: 48px; } #meldung b { font-size: 30px; } #waffenhinweis { white-space: normal; width: calc(100% - 32px); text-align: center; } }
 @media (prefers-reduced-motion: reduce) { #faehig .kreis.gross .feuer i::before, #faehig .kreis.gross.bereit::before { animation: none; } }
+
+/* Große Gegner: Name, Leben, Schwachstellen oben in der Mitte (glockenleib.js, apsis.js) */
+#bossleiste { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; user-select: none; z-index: 5; }
+#bossleiste.an { display: flex; }
+#bossleiste span { font: 400 22px/1 'Fell SC', serif; letter-spacing: .1em; color: #ece2cf; text-shadow: 0 1px 2px #000, 0 0 16px rgba(0, 0, 0, .95); }
+#bossleiste b { position: relative; display: block; width: min(500px, 60vw); height: 8px; background: rgba(8, 5, 5, .82); box-shadow: 0 0 0 1px #0a0706, 0 0 0 2px rgba(176, 141, 60, .5), 0 4px 16px rgba(0, 0, 0, .7); }
+#bossleiste b::before, #bossleiste b::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -5px; background: #14100c; border: 1px solid #b08d3c; transform: rotate(45deg); }
+#bossleiste b::before { left: -7px; }
+#bossleiste b::after { right: -7px; }
+#bossleiste b i { position: absolute; inset: 0; transform-origin: left; }
+#bossleiste b .nach { background: #e9dcc6; opacity: .7; }
+#bossleiste b .wert { background: linear-gradient(180deg, #cf3540, #9e1c26 45%, #64101a); }
+#bossleiste b em { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(233, 220, 198, .6); }
+#bossleiste .punkte { display: flex; gap: 18px; font: 400 14px/1 'Fell SC', serif; letter-spacing: .06em; color: #ddd0b4; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
+#bossleiste .punkte u { text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+#bossleiste .punkte q { quotes: none; display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: #c9a46a; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7), 0 0 5px rgba(201, 164, 106, .7); }
+#bossleiste .punkte q.weg { background: #2a2622; box-shadow: 0 0 0 1px rgba(201, 164, 106, .35); }
+#bossleiste .punkte q.halb { background: #7a5a2e; }

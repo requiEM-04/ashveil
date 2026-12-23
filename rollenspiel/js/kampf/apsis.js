@@ -139,23 +139,6 @@ export class Apsis {
 
   // ---------- Leiste oben in der Mitte (Name, tragende Last, Pfeiler und Fässer) ----------
   leisteBauen() {
-    if (!document.getElementById('bossstil')) {
-      const st = document.createElement('style'); st.id = 'bossstil';
-      st.textContent = `#bossleiste { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; user-select: none; z-index: 5; }
-#bossleiste.an { display: flex; }
-#bossleiste span { font: 400 17px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .16em; color: #e0414b; text-shadow: 0 1px 3px rgba(0, 0, 0, .95); }
-#bossleiste b { position: relative; display: block; width: min(460px, 60vw); height: 10px; background: rgba(6, 6, 6, .78); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(176, 141, 60, .22); overflow: hidden; }
-#bossleiste b i { position: absolute; inset: 0; transform-origin: left; }
-#bossleiste b .nach { background: #e9dcc6; opacity: .7; }
-#bossleiste b .wert { background: linear-gradient(180deg, #c4303b, #7a141c); }
-#bossleiste b em { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(233, 220, 198, .55); }
-#bossleiste .punkte { display: flex; gap: 14px; font: 400 11px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .12em; color: #cfc3aa; text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
-#bossleiste .punkte u { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
-#bossleiste .punkte q { quotes: none; display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: #c9a46a; box-shadow: 0 0 4px rgba(201, 164, 106, .7); }
-#bossleiste .punkte q.weg { background: #2a2622; box-shadow: none; }
-#bossleiste .punkte q.halb { background: #7a5a2e; }`;
-      document.head.appendChild(st);
-    }
     const d = document.createElement('div'); d.id = 'bossleiste';
     const pq = this.pf.map(P => `<q data-t="pfeiler_${P.i}"></q>`).join(''), fq = this.fa.map(F => `<q data-t="fass_${F.i}"></q>`).join('');
     const gq = this.gf ? this.gf.fl.map(F => `<q data-t="${F.z.name}"></q>`).join('') : '';

@@ -14,6 +14,7 @@
 // (gb im Gegner-Stand, netz/gegnernetz.js) und schicken ihre Treffer als Aktion mit gb.
 import * as T from 'drei';
 import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.118';
+import { rauschTextur } from '../rauschen.js?v=n0.118';
 import * as toene from './toene_datei.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -22,6 +23,21 @@ const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const MODELL = new URL('../../../modelle/gegner/glockenleib.glb', import.meta.url).href;
+
+// Alte Glocke: Grünspan in Läufen von oben und in den Mulden, dort matt; dazwischen bleibt blanke Bronze
+function patina(alt) {
+  const { texture, positionGeometry: p, vec2, vec3, mix, smoothstep, materialColor, materialRoughness, materialMetalness, atan } = T.TSL;
+  const m = new T.MeshStandardNodeMaterial(); m.name = alt.name;
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'roughness', 'metalness', 'side', 'vertexColors', 'emissiveIntensity']) m[k] = alt[k];
+  m.color.copy(alt.color); m.emissive.copy(alt.emissive); if (alt.normalScale) m.normalScale.copy(alt.normalScale);
+  const um = atan(p.x, p.z).div(2 * Math.PI), R = rauschTextur();
+  const laeufe = texture(R, vec2(um.mul(3), p.y.mul(0.05))).b, flecken = texture(R, vec2(um.mul(2), p.y.mul(0.32))).r;
+  const g = smoothstep(0.52, 0.74, laeufe.mul(0.55).add(flecken.mul(0.55)));
+  m.colorNode = mix(materialColor.mul(0.62), vec3(0.040, 0.064, 0.054).mul(flecken.mul(0.8).add(0.6)), g.mul(0.82));
+  m.roughnessNode = mix(materialRoughness.add(0.08), 0.86, g);
+  m.metalnessNode = materialMetalness.mul(g.mul(0.9).oneMinus());
+  return m;
+}
 
 export const W = {
   titel: 'Der Glockenleib', leben: 1600, mehrSpieler: 0.6,       // je weiterer Spieler +60 % Leben
@@ -87,6 +103,8 @@ export class Glockenleib {
     const N = this.N = {};
     s.traverse(o => { if (/^gl_/.test(o.name)) N[o.name.slice(3)] = o; });
     s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    let bronze = null;
+    s.traverse(o => { if (o.isMesh && o.material.name === 'gl_bronze') o.material = bronze ||= patina(o.material); else if (o.isMesh && o.material.name === 'gl_holz') o.material.color.setRGB(0.5, 0.52, 0.55); });
     this.szene.add(s);
     // Leuchtende Materialien je Teil eigen (Knie, Kern, Siegel, Lunte dimmen einzeln), Hüllenmaterialien für das Aufleuchten bei Treffern
     this.glanz = {};
@@ -181,23 +199,6 @@ export class Glockenleib {
 
   // ---------- Leiste oben in der Mitte (Name, Leben, Schwachstellen) ----------
   leisteBauen() {
-    if (!document.getElementById('bossstil')) {
-      const st = document.createElement('style'); st.id = 'bossstil';
-      st.textContent = `#bossleiste { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; user-select: none; z-index: 5; }
-#bossleiste.an { display: flex; }
-#bossleiste span { font: 400 17px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .16em; color: #e0414b; text-shadow: 0 1px 3px rgba(0, 0, 0, .95); }
-#bossleiste b { position: relative; display: block; width: min(460px, 60vw); height: 10px; background: rgba(6, 6, 6, .78); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(176, 141, 60, .22); overflow: hidden; }
-#bossleiste b i { position: absolute; inset: 0; transform-origin: left; }
-#bossleiste b .nach { background: #e9dcc6; opacity: .7; }
-#bossleiste b .wert { background: linear-gradient(180deg, #c4303b, #7a141c); }
-#bossleiste b em { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(233, 220, 198, .55); }
-#bossleiste .punkte { display: flex; gap: 14px; font: 400 11px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .12em; color: #cfc3aa; text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
-#bossleiste .punkte u { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
-#bossleiste .punkte q { quotes: none; display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: #c9a46a; box-shadow: 0 0 4px rgba(201, 164, 106, .7); }
-#bossleiste .punkte q.weg { background: #2a2622; box-shadow: none; }
-#bossleiste .punkte q.halb { background: #7a5a2e; }`;
-      document.head.appendChild(st);
-    }
     const d = document.createElement('div'); d.id = 'bossleiste';
     d.innerHTML = `<span>${W.titel}</span><b><i class="nach"></i><i class="wert"></i><em></em></b>
       <div class="punkte"><u>Knie <q data-t="knie_l"></q><q data-t="knie_r"></q></u><u>Pulver <q data-t="pulver"></q></u><u>Siegel <q data-t="siegel_0"></q><q data-t="siegel_1"></q><q data-t="siegel_2"></q><q data-t="siegel_3"></q></u></div>`;

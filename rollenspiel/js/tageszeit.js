@@ -135,7 +135,7 @@ export class Tageszeit {
     g.sonnenRichtung.copy(MOND).lerp(_s, glatt(-0.14, 0.0, h)).normalize();
     LUFT.gestirn.value.copy(g.sonnenRichtung);
     GEGENLICHT.value.copy(c.licht).multiplyScalar(staerke * (1 - 0.7 * nachts));
-    LAUBTON.value.setScalar(1 - 0.25 * nachts);
+    LAUBTON.value.setRGB(0.86, 0.9, 0.94).multiplyScalar(1 - 0.16 * nachts);
     // Effekte: am hellen Tag deckend, in Dämmerung und Nacht leuchtend (additiv)
     const hell = this.hell == null ? h > -0.05 : this.hell ? h > -0.08 : h > -0.02;
     if (hell !== this.hell) { this.hell = hell; this.beiHell?.(hell); }
