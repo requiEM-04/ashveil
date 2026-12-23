@@ -348,6 +348,7 @@ export class Waffen {
     this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
     const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten, liegen });
     this.beiSchaden?.(puppe, schaden, folge);
+    if (art !== 'brand' && art !== 'gift') this.beiTreffer?.(puppe, folge);
     if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN * (this.fk.K?.ultiLaden ?? 1));
     this.fk.nachTreffer(puppe, schaden);
     if (this.blutArt && art !== 'blut' && art !== 'brand') this.blutTreffer(puppe, schaden);

@@ -1,0 +1,190 @@
+/* Anzeigen im Spiel. Unten links das Medaillon: Wappen der Klasse, darum der Lebensring (270°, Kerbe alle 25), außen der Schild, innen die
+   Erfahrung, unten die Stufe in der Raute. Unten rechts die Fähigkeiten: Uhr-Wisch mit Sekunden, die Ulti füllt sich mit Schwarzem Feuer.
+   Alles wächst mit dem Fenster (--hud, start.js). Bewegtes nur über transform und opacity; geschrieben wird nur, was sich ändert (anzeige.js). */
+
+:is(#lebenslage, #waffenleiste, #waffenhinweis, #faehig, #meldung, #tasten) { zoom: var(--hud, 1); }
+
+#faehig { --flamme: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff5a3a%22/%3E%3Cstop offset=%22.22%22 stop-color=%22%239e1c26%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%233a070d%22/%3E%3Cstop offset=%221%22 stop-color=%22%23120305%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M0 120V16.5C2.0 8.5 6.8 17.7 11.2 3.7C11.6 19.7 19.2 7.9 20.0 21.9C22.0 13.9 25.0 21.2 29.4 7.2C29.8 23.2 39.2 4.1 40.0 18.1C42.0 10.1 45.8 19.2 50.2 5.2C50.6 21.2 59.2 3.9 60.0 17.9C62.0 9.9 63.4 21.9 67.8 7.9C68.2 23.9 79.2 9.0 80.0 23.0C82.0 15.0 85.8 22.1 90.2 8.1C90.6 24.1 99.2 5.5 100.0 19.5C102.0 11.5 106.9 15.7 111.3 1.7C111.7 17.7 119.2 2.5 120.0 16.5V120Z%22 fill=%22url(%23a)%22/%3E%3Cpath d=%22M0 120V30.7C2.4 22.7 5.8 26.5 11.1 12.5C11.6 28.5 23.0 25.1 24.0 39.1C26.4 31.1 30.1 34.7 35.4 20.7C35.8 36.7 47.0 16.2 48.0 30.2C50.4 22.2 52.3 25.4 57.6 11.4C58.0 27.4 71.0 21.1 72.0 35.1C74.4 27.1 80.1 31.8 85.4 17.8C85.9 33.8 95.0 19.0 96.0 33.0C98.4 25.0 99.7 24.9 104.9 10.9C105.4 26.9 119.0 16.7 120.0 30.7V120Z%22 fill=%22%230a0506%22 opacity=%22.88%22/%3E%3C/svg%3E"); }
+
+/* ---------- Fadenkreuz: vier Striche und ein Punkt mit dunklem Saum; Ring = Nachladen, Kreuz = getroffen ---------- */
+#fadenkreuz { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; display: none; --weit: 0px; }
+body.gefangen #fadenkreuz { display: block; }
+body.kino #fadenkreuz { display: none; }
+#fadenkreuz i, #fadenkreuz b { position: absolute; background: rgba(250, 246, 236, .92); box-shadow: 0 0 0 1px rgba(8, 8, 8, .5); transition: opacity .15s; }
+#fadenkreuz i:nth-child(1) { left: -1px; top: -14px; width: 2px; height: 7px; }
+#fadenkreuz i:nth-child(2) { left: -1px; top: 7px; width: 2px; height: 7px; }
+#fadenkreuz i:nth-child(3) { left: -14px; top: -1px; width: 7px; height: 2px; }
+#fadenkreuz i:nth-child(4) { left: 7px; top: -1px; width: 7px; height: 2px; }
+#fadenkreuz b { left: -1.5px; top: -1.5px; width: 3px; height: 3px; transform: rotate(45deg); background: #d8323f; }
+#fadenkreuz svg { position: absolute; fill: none; pointer-events: none; }
+#fadenkreuz .nachladen { left: -30px; top: -30px; width: 60px; height: 60px; transform: rotate(-90deg); opacity: 0; transition: opacity .2s; }
+#fadenkreuz .nachladen.an { opacity: 1; }
+#fadenkreuz .nachladen circle { stroke: #c9a96a; stroke-width: 2.4; stroke-dasharray: 0 100; filter: drop-shadow(0 0 1px #000); }
+#fadenkreuz .treffer { left: -20px; top: -20px; width: 40px; height: 40px; opacity: 0; }
+#fadenkreuz .treffer path { stroke: #fff6e4; stroke-width: 2.4; stroke-linecap: square; filter: drop-shadow(0 0 1px #000); }
+#fadenkreuz .treffer.an { animation: treffer .22s ease-out; }
+#fadenkreuz .treffer.faellt path { stroke: #ff4a3c; stroke-width: 3.2; }
+#fadenkreuz .treffer.faellt.an { animation-duration: .34s; }
+@keyframes treffer { 0% { opacity: 1; transform: scale(1.35); } 45% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.94); } }
+body.zielt #fadenkreuz i { opacity: .55; }
+/* Schusslinie blockiert: Fadenkreuz gedämpft, graues Kreuz an der Wand, wo der Schuss endet */
+body.blockiert #fadenkreuz i { opacity: .35; }
+body.blockiert #fadenkreuz b { background: #8c8a84; }
+#blockpunkt { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; display: none; z-index: 1; }
+body.gefangen.blockiert:not(.kino) #blockpunkt { display: block; }
+#blockpunkt::before, #blockpunkt::after { content: ""; position: absolute; left: -7px; top: -1px; width: 14px; height: 2px; background: rgba(230, 226, 214, .9); box-shadow: 0 0 0 1px rgba(10, 10, 10, .6); transform: rotate(45deg); }
+#blockpunkt::after { transform: rotate(-45deg); }
+/* Aufladen eines Zaubers: Lichtlinie unter dem Fadenkreuz */
+#ladung { position: fixed; left: 50%; top: calc(50% + 30px); width: 92px; height: 2px; margin-left: -46px; background: rgba(8, 8, 8, .6); box-shadow: 0 0 0 1px rgba(8, 8, 8, .5); display: none; pointer-events: none; z-index: 2; }
+#ladung.an { display: block; }
+#ladung i { position: absolute; inset: 0; background: linear-gradient(90deg, #b08d3c, #f0dfb4); transform: scaleX(0); }
+#ladung.voll i { background: #ff5a3c; box-shadow: 0 0 10px 1px rgba(255, 80, 44, .9); }
+
+/* ---------- Medaillon ---------- */
+#lebenslage { --k: #c4303b; position: fixed; left: 20px; bottom: 16px; display: none; align-items: center; z-index: 2; pointer-events: none; font-family: var(--serif); }
+body.gefangen #lebenslage { display: flex; }
+#lebenslage .medaillon { position: relative; width: 138px; height: 138px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55)); }
+#lebenslage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#lebenslage .ring { fill: none; transform: rotate(135deg); transform-origin: 70px 70px; }
+#lebenslage .grund { fill: url(#mdGrund); stroke: rgba(201, 169, 106, .5); stroke-width: 1; }
+#lebenslage .bahn { stroke: rgba(4, 4, 4, .82); }
+#lebenslage .rand { stroke: rgba(201, 169, 106, .55); stroke-width: .8; }
+#lebenslage .leben-nach { stroke: #efe0c4; opacity: .8; }
+#lebenslage .leben-wert { stroke: url(#mdLeben); }
+#lebenslage .schild-wert { stroke: #dcd8cc; filter: drop-shadow(0 0 2px rgba(226, 232, 236, .6)); }
+#lebenslage .xp-wert { stroke: #d9b66a; }
+#lebenslage .kerben { stroke: rgba(4, 4, 4, .85); stroke-width: 1.6; }
+#lebenslage .zier { fill: #1a1710; stroke: rgba(201, 169, 106, .8); stroke-width: .9; }
+#lebenslage .wappen { inset: 36px; width: 66px; height: 66px; fill: none; stroke: color-mix(in srgb, var(--k) 45%, #f0e2c8); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--k) 80%, transparent)); }
+#lebenslage .stufe { position: absolute; left: 50%; bottom: -3px; width: 34px; height: 34px; margin-left: -17px; display: grid; place-items: center; }
+#lebenslage .stufe::before { content: ""; position: absolute; inset: 4px; transform: rotate(45deg); background: radial-gradient(circle at 50% 35%, #2b261a, #0b0b0a 75%);
+  border: 1px solid rgba(201, 169, 106, .9); box-shadow: 0 0 0 2px rgba(6, 6, 6, .8), 0 0 10px rgba(176, 141, 60, .3); }
+#lebenslage .stufe b { position: relative; font: 500 17px/1 var(--serif); font-variant-numeric: lining-nums; color: var(--knochen); text-shadow: 0 1px 2px #000; }
+body.ohneStufe #lebenslage .stufe { display: none; }
+#lebenslage .zahlen { margin-left: 6px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .85); }
+#lebenslage .zahlen b { display: block; font: 400 40px/.9 var(--display); font-variant-numeric: lining-nums; color: #f4e9d6; }
+#lebenslage .zahlen span { display: flex; align-items: center; gap: 6px; margin-top: 7px; font: 500 17px/1 var(--serif); font-variant-numeric: lining-nums; color: #d5d3ca; }
+#lebenslage .zahlen span svg { position: static; width: 13px; height: 14px; fill: rgba(220, 216, 204, .25); stroke: #dcd8cc; stroke-width: 2.4; }
+#lebenslage .zahlen span.leer { opacity: .4; }
+#lebenslage.knapp .medaillon::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; box-shadow: 0 0 26px 6px rgba(216, 40, 50, .9); animation: knapp .9s ease-in-out infinite; }
+#lebenslage.knapp .zahlen b { color: #ff6a62; }
+@keyframes knapp { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+#lebenslage.aufstieg .stufe { animation: stufeAuf 1.6s cubic-bezier(.2, .8, .2, 1); }
+@keyframes stufeAuf { 0% { transform: scale(1); filter: brightness(1); } 14% { transform: scale(1.9); filter: brightness(2.2) drop-shadow(0 0 12px #f0cf8a); } 100% { transform: scale(1); filter: brightness(1); } }
+
+/* ---------- Fähigkeiten ---------- */
+#faehig { position: fixed; right: 24px; bottom: 24px; display: none; align-items: flex-end; gap: 14px; z-index: 2; pointer-events: none; font-family: var(--serif); }
+body.gefangen #faehig.an { display: flex; }
+#faehig .kreis { --g: 58px; --f: #2fb39a; position: relative; width: var(--g); height: var(--g); border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 30%, rgba(46, 44, 36, .94), rgba(10, 10, 9, .95) 68%);
+  box-shadow: 0 0 0 1px rgba(201, 169, 106, .38), 0 0 0 4px rgba(6, 6, 6, .62), 0 0 0 5px rgba(201, 169, 106, .16), 0 8px 18px -4px rgba(0, 0, 0, .8); }
+#faehig .kreis[hidden] { display: none; }
+#faehig .kreis svg { position: relative; width: 54%; height: 54%; fill: none; stroke: #a59c88; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .4; transition: opacity .2s; }
+#faehig .kreis.bereit svg { opacity: 1; stroke: color-mix(in srgb, var(--f) 38%, #f6ead2); filter: drop-shadow(0 0 5px var(--f)); }
+#faehig .kreis.bereit { box-shadow: 0 0 0 1px rgba(224, 196, 134, .85), 0 0 0 4px rgba(6, 6, 6, .62), 0 0 0 5px color-mix(in srgb, var(--f) 45%, transparent), 0 0 18px -4px var(--f), inset 0 0 14px -4px var(--f); }
+/* Uhr-Wisch: der dunkle Teil läuft im Uhrzeigersinn ab, an seiner Kante ein heller Strich */
+#faehig .kreis .abkl { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from calc((1 - var(--r, 0)) * 1turn), rgba(4, 4, 4, .74) calc(var(--r, 0) * 1turn), transparent 0); }
+#faehig .kreis .sek { position: absolute; inset: 0; display: grid; place-items: center; font: 500 24px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: #f6ead2; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+#faehig .kreis kbd { position: absolute; left: 50%; bottom: -13px; width: 20px; height: 20px; margin-left: -10px; display: grid; place-items: center; font: 500 13px/1 var(--serif); color: #ecd9ae;
+  background: #0d0d0c; box-shadow: 0 0 0 1px rgba(201, 169, 106, .6); }
+#faehig .kreis.frisch { animation: frisch .5s cubic-bezier(.2, .8, .2, 1); }
+#faehig .kreis.frisch::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--f), 0 0 20px var(--f); animation: welle .6s ease-out both; }
+@keyframes frisch { 0% { transform: scale(1.16); } 100% { transform: scale(1); } }
+@keyframes welle { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+#faehig .kreis.nein { animation: nein .3s ease; }
+@keyframes nein { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+/* Ulti: Schwarzes Feuer steigt im Kreis, außen zwölf Kerben, die mit der Ladung aufglühen */
+#faehig .kreis.gross { --g: 92px; --f: #c4303b; }
+#faehig .kreis.gross .feuer { position: absolute; inset: 3px; border-radius: 50%; overflow: hidden; }
+#faehig .kreis.gross .feuer i { position: absolute; left: 0; top: 0; width: 300%; height: 100%; transform: translate3d(0, calc((1 - var(--l, 0)) * 100% - 6%), 0); }
+#faehig .kreis.gross .feuer i::before { content: ""; position: absolute; inset: 0; background: var(--flamme) left top / 33.333% 116% repeat-x; animation: zuengeln 3.4s linear infinite; }
+#faehig .kreis.gross .feuer i + i::before { animation-duration: 5.3s; animation-direction: reverse; opacity: .7; }
+@keyframes zuengeln { to { transform: translate3d(-33.333%, 0, 0); } }
+#faehig .kreis.gross .kerben { position: absolute; inset: -8px; border-radius: 50%; background: conic-gradient(var(--f) calc(var(--l, 0) * 1turn), rgba(201, 169, 106, .22) 0);
+  -webkit-mask: repeating-conic-gradient(from 2deg, #000 0 26deg, transparent 26deg 30deg), radial-gradient(circle, transparent 65.5%, #000 66.5%); -webkit-mask-composite: source-in;
+  mask: repeating-conic-gradient(from 2deg, #000 0 26deg, transparent 26deg 30deg), radial-gradient(circle, transparent 65.5%, #000 66.5%); mask-composite: intersect; }
+#faehig .kreis.gross { box-shadow: 0 0 0 1px rgba(201, 169, 106, .38), 0 8px 22px -4px rgba(0, 0, 0, .85); }
+#faehig .kreis.gross .sek { align-items: end; padding-bottom: 15px; font-size: 16px; opacity: .85; }
+#faehig .kreis.gross.bereit { box-shadow: 0 0 0 1px rgba(255, 220, 170, .9), 0 0 26px 0 var(--f), inset 0 0 20px -2px var(--f); }
+#faehig .kreis.gross.bereit::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; box-shadow: 0 0 34px 8px var(--f); animation: ultiBereit 1.5s ease-in-out infinite; }
+@keyframes ultiBereit { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+#faehig .kreis.gross.setzt { box-shadow: 0 0 0 2px #f4eee2, 0 0 26px 0 var(--f); }
+#faehig .kreis.gross .titel { position: absolute; right: 0; bottom: calc(100% + 16px); font: 400 19px/1 var(--display); letter-spacing: .06em; color: #f6e6cc; white-space: nowrap; text-shadow: 0 0 12px var(--f), 0 1px 3px #000; opacity: 0; }
+#faehig .kreis.gross.frisch .titel { animation: titelKurz 3.4s ease both; }
+@keyframes titelKurz { 0% { opacity: 0; transform: translateY(6px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+#faehig .grund { position: absolute; right: 0; bottom: calc(100% + 18px); padding: 5px 0 5px 40px; font: italic 400 17px/1.2 var(--serif); color: #f0e2c8; white-space: nowrap;
+  background: linear-gradient(270deg, rgba(8, 8, 8, .78), transparent); text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .15s; }
+#faehig .grund.an { opacity: 1; }
+
+/* ---------- Waffenleiste: nur, wenn es etwas zu wählen gibt (Testgelände) ---------- */
+#waffenleiste { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; gap: 6px; z-index: 2; pointer-events: none; }
+body.gefangen #waffenleiste:not([hidden]) { display: flex; }
+#waffenleiste .feld { display: flex; align-items: center; gap: 8px; padding: 7px 13px; font: 400 16px/1.1 var(--serif); color: #a9a597; background: rgba(10, 11, 10, .72); box-shadow: inset 0 0 0 1px rgba(139, 150, 112, .22); }
+#waffenleiste .feld[hidden] { display: none; }
+#waffenleiste .feld kbd { font: 500 13px/1 var(--serif); color: #8a8678; }
+#waffenleiste .feld.an { color: #f0e2c8; box-shadow: inset 0 0 0 1px rgba(201, 169, 106, .7), inset 0 -2px 0 rgba(201, 169, 106, .8); }
+#waffenleiste .feld.an kbd { color: #e4cf98; }
+/* Kurze Lernhilfe zur Waffe und die Tasten der ersten Sekunden */
+#waffenhinweis { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); display: none; z-index: 2; pointer-events: none; padding: 6px 44px; white-space: nowrap;
+  font: italic 400 17px/1.3 var(--serif); color: #e6dac4; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, transparent, rgba(8, 9, 9, .66) 16%, rgba(8, 9, 9, .66) 84%, transparent); transition: opacity .8s ease; }
+body.gefangen #waffenhinweis { display: block; }
+#waffenhinweis:empty { visibility: hidden; }
+#waffenhinweis.still { opacity: 0; }
+#waffenhinweis.neu { animation: hinweisNeu .5s ease-out; }
+#waffenhinweis.setzen { color: #ffe9dc; background: linear-gradient(90deg, transparent, rgba(70, 8, 14, .82) 16%, rgba(70, 8, 14, .82) 84%, transparent); }
+@keyframes hinweisNeu { from { opacity: 0; } }
+#tasten { position: fixed; left: 45%; bottom: 26px; transform: translateX(-50%); display: none; gap: 22px; z-index: 2; pointer-events: none; font: italic 400 16px/1 var(--serif); color: #d9cfbb; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .7); }
+body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s both; }
+#tasten span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+#tasten kbd { min-width: 22px; padding: 4px 6px; text-align: center; font: 500 13px/1 var(--serif); color: #ecd9ae; background: rgba(10, 10, 9, .8); box-shadow: 0 0 0 1px rgba(201, 169, 106, .45); }
+#tasten kbd:last-of-type { margin-right: 6px; }
+
+/* ---------- Meldungen, Treffer am Helden, Gefallen ---------- */
+#meldung { position: fixed; left: 50%; top: 15%; transform: translateX(-50%); padding: 22px 110px 24px; text-align: center; pointer-events: none; z-index: 3; opacity: 0;
+  background: radial-gradient(closest-side, rgba(6, 7, 7, .62), rgba(6, 7, 7, .36) 55%, transparent); }
+#meldung b { display: block; font: 400 46px/1 var(--display); letter-spacing: .05em; color: #f4e9d6; text-shadow: 0 2px 16px rgba(0, 0, 0, .9); white-space: nowrap; }
+#meldung span { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; font: italic 400 18px/1.2 var(--serif); color: #dcc088; white-space: nowrap; text-shadow: 0 1px 6px #000; }
+#meldung span:empty { display: none; }
+#meldung span::before, #meldung span::after { content: ""; width: 4rem; height: 1px; background: linear-gradient(90deg, transparent, rgba(201, 169, 106, .85)); }
+#meldung span::after { transform: scaleX(-1); }
+#meldung.an { animation: meldung 2.8s ease both; }
+#meldung.ort.an { animation-duration: 5.4s; }
+@keyframes meldung { 0% { opacity: 0; letter-spacing: .1em; } 14% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+#schmerz { position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(120, 8, 18, 0) 48%, rgba(140, 12, 24, .45) 80%, rgba(60, 2, 8, .85) 100%); }
+#gefallen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 3;
+  background: radial-gradient(ellipse at center, rgba(20, 3, 6, .4), rgba(4, 1, 2, .92)); opacity: 0; transition: opacity .8s ease; }
+#gefallen.an { opacity: 1; transition-delay: .6s; }
+#gefallen b { font: 400 88px/1 var(--display); letter-spacing: .08em; color: #c4303b; text-shadow: 0 0 40px rgba(158, 28, 38, .65), 0 3px 0 rgba(0, 0, 0, .6); }
+#gefallen span { font: italic 400 19px/1.3 var(--serif); color: #cfc6b2; }
+#gefallen span::before { content: ""; display: block; width: 13rem; height: 1px; margin: 14px auto 16px; background: linear-gradient(90deg, transparent, rgba(196, 48, 59, .9), transparent); }
+
+/* ---------- Schadenszahlen ---------- */
+#zahlen { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+#zahlen .zahl { position: absolute; left: 0; top: 0; font: 400 calc(30px * var(--hud, 1))/1 var(--display); font-variant-numeric: lining-nums; white-space: nowrap; -webkit-text-stroke: 3px rgba(10, 6, 5, .85); paint-order: stroke fill;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .6); will-change: transform, opacity; }
+#zahlen .zahl.hoch { font-size: calc(35px * var(--hud, 1)); }
+#zahlen .zahl.krit { font-size: calc(40px * var(--hud, 1)); text-shadow: 0 0 18px rgba(255, 60, 30, .7); }
+#zahlen .zahl.eigen { font-size: calc(25px * var(--hud, 1)); }
+#zahlen .zahl.text { font-size: calc(32px * var(--hud, 1)); letter-spacing: .04em; }
+#zahlen .zahl small { margin-left: .3em; font: italic 400 .55em/1 var(--serif); }
+
+/* ---------- Leisten über den Gegnern ---------- */
+#gegnerleisten, #strohleisten { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+:is(#gegnerleisten, #strohleisten) .gleiste { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 4px; }
+:is(#gegnerleisten, #strohleisten) .gleiste.an { display: flex; }
+:is(#gegnerleisten, #strohleisten) .gleiste span { font: 400 calc(15px * var(--hud, 1))/1 var(--display); letter-spacing: .05em; color: #eadcc2; text-shadow: 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, .9); }
+:is(#gegnerleisten, #strohleisten) .gleiste b { position: relative; display: block; width: calc(84px * var(--hud, 1)); height: 5px; background: rgba(5, 5, 5, .8); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(201, 169, 106, .22); overflow: hidden; }
+:is(#gegnerleisten, #strohleisten) .gleiste.gross b { width: calc(150px * var(--hud, 1)); height: 7px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(201, 169, 106, .6); }
+:is(#gegnerleisten, #strohleisten) .gleiste.gross span { font-size: calc(19px * var(--hud, 1)); color: #ff8078; }
+:is(#gegnerleisten, #strohleisten) .gleiste i { position: absolute; inset: 0; transform-origin: left; }
+:is(#gegnerleisten, #strohleisten) .gleiste .nach { background: #efe0c4; opacity: .75; }
+:is(#gegnerleisten, #strohleisten) .gleiste .wert { background: linear-gradient(180deg, #e0434d, #8a1620); }
+#strohleisten .gleiste span { color: #cfc3aa; }
+#strohleisten .gleiste b.schild { height: 4px; }
+#strohleisten .gleiste .schild .wert { background: linear-gradient(180deg, #d9d2c2, #8d8676); }
+#strohleisten .gleiste.bruch b.schild { box-shadow: 0 0 0 1px #e9dcc6, 0 0 6px rgba(233, 220, 198, .8); }
+
+@media (max-width: 760px) { #lebenslage .medaillon { width: 100px; height: 100px; } #lebenslage .wappen { inset: 26px; width: 48px; height: 48px; } #meldung b { font-size: 30px; } #tasten { display: none !important; } #waffenhinweis { white-space: normal; width: calc(100% - 32px); text-align: center; } }
+@media (prefers-reduced-motion: reduce) { #faehig .kreis.gross .feuer i::before, #faehig .kreis.gross.bereit::before { animation: none; } }

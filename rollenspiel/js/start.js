@@ -239,6 +239,7 @@ async function start() {
   if (KARTE.kameraTeile) try { kamWaende = new KameraWaende(KARTE.kameraTeile()); kam.zweite = kamWaende.welt; DAUER.kamWelt = kamWaende.welt; } catch (e) { console.warn('Kamera-Wände fehlen', e); }
   const pruef = new Pruefstand($('#messwerte'));
   let tastenRest = 25; document.body.classList.add('anfang');
+  let ankunft = KARTE.TITEL ? { ort: true, text: KARTE.TITEL, unter: (KARTE.UNTER || '').split(' · ').pop().replace(/\s*\(.*\)/, '') } : null;
   // HUD wächst mit dem Fenster: 1280×720 = 1, 1920×1080 = 1,35 (über CSS zoom an den HUD-Teilen)
   const hudGroesse = () => document.documentElement.style.setProperty('--hud', Math.min(1.35, Math.max(1, Math.min(innerHeight / 800, innerWidth / 1422))).toFixed(3));
   hudGroesse(); addEventListener('resize', hudGroesse);
@@ -355,6 +356,7 @@ async function start() {
   let werte = null, werteSichern = null;   // Werte fürs Profil (konto/spiel_werte.js), angeschlossen vor der Schleife
   // Erfahrung: Schaden an Gegnern zählt voll (Sieg gibt mehr), an Puppen ein Viertel
   waffen.beiSchaden = (ziel, n, folge) => zustand.erfahrung(folge ? folge.xp : n * 0.25);
+  waffen.beiTreffer = (ziel, folge) => anzeige.treffer(!!folge?.besiegt);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
   gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
     if (zustand.schutz > 0 || zustand.tot) return;   // Schutz nach der Wiederkehr
@@ -743,7 +745,6 @@ async function start() {
   let aufT = 0, aufN = 0, aufRuhe = 0, aufSperre = 0, aufDeckel = 1, aufDeckelT = 0, aufLetzt = null, aufVor = 0, aufSchritt = 0;
   const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
   let figurY = steuerung.fuss.y;
-  let grauAlt = 0;
   let kinoKlasse = false;   // body.kino während der Kamerafahrt (Fadenkreuz aus)
   for (const pl of plattformen) pl.pAlt = pl.p;
 
@@ -978,6 +979,8 @@ async function start() {
     zahlen.bild(dt, innerWidth, innerHeight);
     const fangen = document.body.classList.contains('gefangen');
     // Tastenliste: die ersten 25 s im Spiel, danach nur mit F3
+    // Ankommen auf einer Insel: Name des Orts, sobald man spielt
+    if (fangen && ankunft) { anzeige.meldung(ankunft); ankunft = null; }
     if (fangen && tastenRest > 0) { tastenRest -= dtEcht; if (tastenRest <= 0) document.body.classList.remove('anfang'); }
     anzeige.bild(waffen.stand(), kam.zielIst > 0.5, fangen ? waffen.blockPunkt(innerWidth, innerHeight) : null);
     anzeige.zustand(zustand, dt);

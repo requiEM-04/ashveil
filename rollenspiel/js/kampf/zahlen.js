@@ -32,7 +32,7 @@ export class Zahlen {
     const seite = (Math.random() - 0.5) * 0.5;
     const zugleich = this.liste.filter(z => z.t < 0.12).length;
     const q = p.clone(); q.y += zugleich * 0.38;
-    this.liste.push({ d, p: q, t: 0, dauer: text ? 1.8 : krit ? 1.3 : 1.0, seite: text ? 0 : seite, krit, groesse: text ? 1 : eigen ? 0.85 : krit ? 1.5 : betrag >= 70 ? 1.25 : Math.min(1.1, 0.85 + betrag / 200) });
+    this.liste.push({ d, p: q, t: 0, dauer: text ? 1.8 : krit ? 1.3 : 1.0, seite: text ? 0 : seite, krit, groesse: text || eigen || krit || betrag >= 70 ? 1 : Math.min(1, 0.72 + betrag / 180) });
   }
 
   bild(dt, breite, hoehe) {

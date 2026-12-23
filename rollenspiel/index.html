@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="stil.css?v=n0.116">
   <link rel="stylesheet" href="menue/menue.css?v=n0.116">
   <link rel="stylesheet" href="ui.css?v=n0.116">
+  <link rel="stylesheet" href="hud.css?v=n0.116">
   <link rel="stylesheet" href="konto.css?v=n0.116">
   <script type="importmap">
     { "imports": {
@@ -107,11 +108,12 @@
     <i class="kante oben" aria-hidden="true"></i><i class="kante unten" aria-hidden="true"></i>
   </div>
   <canvas id="welt" aria-label="Spielwelt"></canvas>
-  <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><svg class="nachladen" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" pathLength="100"/></svg><svg class="treffer" viewBox="0 0 40 40"><path d="M9 9l7 7M31 9l-7 7M9 31l7-7M31 31l-7-7"/></svg></div>
   <div id="blockpunkt" aria-hidden="true"></div>
   <div id="messwerte" aria-live="off"></div>
   <div id="parkour" hidden></div>
-  <div id="tasten">WASD laufen · Umschalt rennen, in der Luft Dash · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte · F4 Trefferzonen</div>
+  <!-- Tasten: nur die ersten 25 s im Spiel (alles Weitere steht unter Pause, Steuerung) -->
+  <div id="tasten" aria-hidden="true"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Laufen</span><span><kbd>Umschalt</kbd>Rennen</span><span><kbd>Leertaste</kbd>Springen</span><span><kbd>C</kbd>Rutschen</span><span><kbd>Esc</kbd>Pause</span></div>
 
   <!-- Laden (n0.116): Standbild des Zielorts mit Fahrt, Nebel und Glut; unten links Ort, Lichtlinie und Ladeschritt, unten rechts
        Tipp und Siegel. js/ladebild.js setzt Bild, Ort und Tipp; alles Bewegte läuft im Compositor (ui.css) -->

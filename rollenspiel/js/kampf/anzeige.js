@@ -1,3 +1,5 @@
+import { KLASSEN } from './klassen_daten.js?v=n0.116';
+
 // Zeichen der Fähigkeiten (einfache Linien). Feuer: Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen).
 // Dunkle Blitze: Gabelblitz (Blitz teilt sich), Blitzsprung (Blitz mit Pfeil), Gewitter (Wolke mit Blitz)
 const ZEICHEN = {
@@ -58,16 +60,31 @@ export { ZEICHEN };
 export const setzText = (el, t) => { t = String(t); if (el._wt !== t) { el._wt = t; el.textContent = t; } };
 export const setzStil = (el, k, v) => { const m = el._ws ??= {}; if (m[k] !== v) { m[k] = v; if (k.charCodeAt(0) === 45) el.style.setProperty(k, v); else el.style[k] = v; } };
 export const schalt = (el, cls, an) => { an = !!an; if (el.classList.contains(cls) !== an) el.classList.toggle(cls, an); };
-// Anzeige für den Kampf: Waffenleiste unten (Taste, Name, Nachladen), Hinweis zur gewählten Waffe, Ladebalken unter dem Fadenkreuz.
+// Ringe im Medaillon (Leben, Schild, Erfahrung): 270° von unten links über oben nach unten rechts, unten sitzt die Stufe
+const BOGEN = 270;
+const ring = (cls, r, breite) => `<circle class="ring ${cls}" cx="70" cy="70" r="${r}" stroke-width="${breite}" pathLength="360" stroke-dasharray="${BOGEN} 360"/>`;
+const MEDAILLON = '<div class="medaillon"><svg viewBox="0 0 140 140" aria-hidden="true"><defs>'
+  + '<radialGradient id="mdGrund" cx=".5" cy=".36" r=".62"><stop offset="0" stop-color="#2c2920"/><stop offset="1" stop-color="#090908"/></radialGradient>'
+  + '<linearGradient id="mdLeben" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d121c"/><stop offset=".5" stop-color="#e8434e"/><stop offset="1" stop-color="#a81d29"/></linearGradient></defs>'
+  + '<circle class="grund" cx="70" cy="70" r="44"/>' + ring('rand', 66.5, 0.8)
+  + ring('bahn', 62.5, 4) + ring('schild-wert', 62.5, 3) + ring('bahn', 53.5, 11) + ring('leben-nach', 53.5, 8.5) + ring('leben-wert', 53.5, 8.5)
+  + ring('bahn', 45.6, 2.6) + ring('xp-wert', 45.6, 1.8) + '<g class="kerben"></g>'
+  + '<path class="zier" d="M70 0l4.5 4.5L70 9l-4.5-4.5zM131 70l4.5-4.5L140 70l-4.5 4.5zM0 70l4.5-4.5L9 70l-4.5 4.5z"/></svg>'
+  + '<svg class="wappen" viewBox="0 0 32 32" aria-hidden="true"></svg><div class="stufe"><b>1</b></div></div>'
+  + '<div class="zahlen"><b></b><span><svg viewBox="0 0 26 28" aria-hidden="true"><path d="M13 2l10 4v8c0 6.500-5 10.500-10 12.500C8 24.500 3 20.500 3 14V6z"/></svg><em></em></span></div>';
+const bogen = anteil => (Math.max(0, Math.min(1, anteil)) * BOGEN).toFixed(1) + ' 360';
+
+// Anzeige für den Kampf (Aussehen in hud.css): Medaillon, Fähigkeiten, Meldungen, Hinweis zur Waffe, Ladung und Nachladen am Fadenkreuz.
 export class Kampfanzeige {
   constructor() {
     const leiste = document.createElement('div');
     leiste.id = 'waffenleiste';
+    this.leiste = leiste;
     this.felder = [];
     for (let i = 0; i < 5; i++) {
       const f = document.createElement('div');
       f.className = 'feld';
-      f.innerHTML = `<kbd>${i + 1}</kbd><span></span><i></i>`;
+      f.innerHTML = `<kbd>${i + 1}</kbd><span></span>`;
       leiste.appendChild(f);
       this.felder.push(f);
     }
@@ -79,8 +96,7 @@ export class Kampfanzeige {
     // Leben und Stufe unten links, Meldungen oben, roter Rand bei Treffern, Tafel beim Fallen
     this.lage = document.createElement('div');
     this.lage.id = 'lebenslage';
-    this.lage.innerHTML = '<div class="stufe"><small>Stufe</small><b>1</b></div>'
-      + '<div class="leisten"><div class="schild"><i class="wert"></i></div><div class="leben"><i class="nach"></i><i class="wert"></i><span></span></div><div class="xp"><i class="wert"></i></div></div>';
+    this.lage.innerHTML = MEDAILLON;
     this.meldungEl = document.createElement('div');
     this.meldungEl.id = 'meldung';
     this.meldungEl.innerHTML = '<b></b><span></span>';
@@ -96,7 +112,7 @@ export class Kampfanzeige {
     for (const [k, taste, gross] of [['q', 'Q', false], ['e', 'E', false], ['r', 'R', false], ['f', 'F', true]]) {
       const c = document.createElement('div');
       c.className = 'kreis' + (gross ? ' gross' : '');
-      c.innerHTML = (gross ? '<span class="titel"></span><i class="fuell"></i>' : '') + ZEICHEN[START[k]] + '<i class="abkl"></i><span class="sek"></span><kbd>' + taste + '</kbd>';
+      c.innerHTML = (gross ? '<span class="titel"></span><i class="kerben"></i><span class="feuer"><i></i><i></i></span>' : '') + ZEICHEN[START[k]] + '<i class="abkl"></i><span class="sek"></span><kbd>' + taste + '</kbd>';
       c.dataset.zeichen = START[k];
       this.faehig.appendChild(c);
       this.kreise[k] = c;
@@ -118,13 +134,21 @@ export class Kampfanzeige {
     this.nach += (anteil - this.nach) * Math.min(1, dt * (this.nach > anteil ? 1.8 : 30));
     if (this.nach < anteil) this.nach = anteil;
     const q = this.lage, e = this.lageEl ??= {
-      wert: q.querySelector('.leben .wert'), nach: q.querySelector('.leben .nach'), text: q.querySelector('.leben span'),
-      schild: q.querySelector('.schild .wert'), xp: q.querySelector('.xp .wert'), stufe: q.querySelector('.stufe b') };
-    setzStil(e.wert, 'transform', `scaleX(${anteil.toFixed(4)})`);
-    setzStil(e.nach, 'transform', `scaleX(${this.nach.toFixed(4)})`);
-    setzText(e.text, Math.ceil(z.leben) + ' / ' + z.max + (z.schildMax ? ' · Schild ' + Math.ceil(z.schild) : ''));   // Video 16.12.: „· 50“ ohne Wort
-    if (z.schildMax) setzStil(e.schild, 'transform', `scaleX(${Math.max(0, z.schild / z.schildMax).toFixed(4)})`);
-    setzStil(e.xp, 'transform', `scaleX(${Math.min(1, z.xp / z.noetig()).toFixed(4)})`);
+      wert: q.querySelector('.leben-wert'), nach: q.querySelector('.leben-nach'), schild: q.querySelector('.schild-wert'), xp: q.querySelector('.xp-wert'),
+      zahl: q.querySelector('.zahlen b'), schildZeile: q.querySelector('.zahlen span'), schildZahl: q.querySelector('.zahlen em'), kerben: q.querySelector('.kerben'), stufe: q.querySelector('.stufe b') };
+    setzStil(e.wert, 'strokeDasharray', bogen(anteil));
+    setzStil(e.nach, 'strokeDasharray', bogen(this.nach));
+    setzStil(e.schild, 'strokeDasharray', bogen(z.schildMax ? z.schild / z.schildMax : 0));
+    setzStil(e.xp, 'strokeDasharray', bogen(z.xp / z.noetig()));
+    setzText(e.zahl, Math.ceil(z.leben));
+    setzText(e.schildZahl, Math.ceil(z.schild || 0));
+    setzStil(e.schildZeile, 'display', z.schildMax ? '' : 'none');
+    schalt(e.schildZeile, 'leer', !(z.schild > 0));
+    if (z.max !== this.maxAlt) {   // eine Kerbe je 25 Leben
+      this.maxAlt = z.max; let k = '';
+      for (let v = 25; v < z.max; v += 25) { const w = (135 + BOGEN * v / z.max) * Math.PI / 180, c = Math.cos(w), d = Math.sin(w); k += `<path d="M${(70 + c * 48.5).toFixed(2)} ${(70 + d * 48.5).toFixed(2)}L${(70 + c * 58.5).toFixed(2)} ${(70 + d * 58.5).toFixed(2)}"/>`; }
+      e.kerben.innerHTML = k;
+    }
     schalt(q, 'knapp', anteil < 0.3 && !z.tot);
     if (z.stufe !== this.stufe) {
       const hoch = this.stufe > 0;
@@ -137,8 +161,15 @@ export class Kampfanzeige {
     schalt(this.gefallen, 'an', z.tot);
   }
   schmerz(staerke) { this.weh = Math.min(1, Math.max(this.weh, staerke)); }
+  // Kreuz am Fadenkreuz: der Schlag oder Schuss hat gesessen, rot: der Gegner fällt
+  treffer(faellt = false) {
+    const t = this.trefferEl ??= document.querySelector('#fadenkreuz .treffer'); if (!t) return;
+    t.classList.toggle('faellt', faellt); t.classList.remove('an'); void t.getBoundingClientRect(); t.classList.add('an');
+  }
+  // { text, unter, ort }: ort = Name der Insel beim Ankommen, bleibt länger stehen
   meldung(m) {
     if (!m) return;
+    this.meldungEl.classList.toggle('ort', !!m.ort);
     this.meldungEl.querySelector('b').textContent = m.text;
     this.meldungEl.querySelector('span').textContent = m.unter || '';
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
@@ -147,6 +178,9 @@ export class Kampfanzeige {
   bild(stand, zielt, block = null) {
     if (stand.wahl !== this.wahl || stand.klasse !== this.klasse || stand.element !== this.element) {
       this.wahl = stand.wahl; this.klasse = stand.klasse; this.element = stand.element;
+      const K = KLASSEN[stand.klasse];
+      this.lage.querySelector('.wappen').innerHTML = K?.zeichen || ''; this.lage.style.setProperty('--k', K?.farbe || '#c9a96a');
+      this.leiste.hidden = stand.waffen.length < 2;   // eine Waffe: nichts zu wählen
       this.felder.forEach((f, i) => { f.hidden = i >= stand.waffen.length; });
       stand.waffen.forEach((w, i) => { this.felder[i].querySelector('span').textContent = w.titel; this.felder[i].classList.toggle('an', i === stand.wahl); });
       this.platz = null;
@@ -201,11 +235,10 @@ export class Kampfanzeige {
         }
       }
     }
-    stand.waffen.forEach((w, i) => {
-      const f = this.felder[i];
-      setzStil(f._i ??= f.querySelector('i'), 'transform', `scaleX(${w.laden.toFixed(3)})`);
-      schalt(f, 'laedt', w.laden > 0);
-    });
+    // Nachladen (Muskete, Pistole): Ring ums Fadenkreuz, der sich schließt
+    const w = stand.waffen[stand.wahl], N = this.nachladen ??= document.querySelector('#fadenkreuz .nachladen'), laedt = !!w?.schuss && w.laden > 0;
+    schalt(N, 'an', laedt);
+    if (laedt) setzStil(N.firstElementChild, 'strokeDasharray', ((1 - w.laden) * 100).toFixed(1) + ' 100');
     const l = stand.ladung;
     schalt(this.ladung, 'an', l > 0.01);
     schalt(this.ladung, 'voll', l >= 1);
