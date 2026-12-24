@@ -78,6 +78,14 @@ export function geschichte(k) {
     vonVorn: () => { L.neuBeginnen(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
   });
   k.dienste.auftrag = () => liste(L);
+  // Für Bausteine nach diesem (eine weitere Region, ein eigener Auftrag): Gespräche, Untertitel und Folgen mitbenutzen. Personen wie in texte/,
+  // eigene Aufträge kommen in AUFTRAEGE (auftraege.js), Leute und Mächte in FIGUREN und MAECHTE (lage.js)
+  k.dienste.erzaehlen = {
+    lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => U.sagen(text, wer), folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
+    beiEnde: (id, f) => { beiEnde[id] = f; }, aktion: (name, f) => { G.aktionen[name] = f; },
+    // f aus k.figuren, wen: „Mit … reden“
+    person: (f, P, wen, mehr = {}) => k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + wen + ' reden', wenn: () => !G.offen, los: () => G.starten(f.art, P, { rollen: { [f.art]: f }, wer: f.art }), ...mehr }),
+  };
 
   // ---------- Ziel des wichtigsten offenen Auftrags: am Rand, sobald es sich ändert ----------
   let zielWar = null;

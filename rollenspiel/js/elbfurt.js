@@ -33,8 +33,9 @@ import { Bewuchs } from './bewuchs.js?v=n0.119';
 import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.119';
 import { truhenDazu } from './feldzug/truhen.js?v=n0.119';
 import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.119';
+import { regionVon, datei } from './regionen.js?v=n0.119';
 
-const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
+const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 
@@ -48,31 +49,19 @@ const ankunftVon = (M) => (AN && M.ankunft?.[AN]) || (VON && M.ankunft?.[VON]) |
 export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
 export const BODEN_TON = 'erde';
 export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
-// Stimmung je Insel (Grafik-Ziel 15.12.: eine Grundfarbe je Gebiet, farbiger Dunst in der Tiefe, kräftige Farben).
+// Stimmung je Insel (Grafik-Ziel 15.12.: eine Grundfarbe je Gebiet, farbiger Dunst in der Tiefe, kräftige Farben), Farben in regionen.js.
 // farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
 // himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; sicht skaliert die Sichtweite im Dunst, wolken die Bedeckung.
 // abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
-// Talnebel: Dunst über dem Fluss (alle Inseln teilen sich das Tal, Wasser bei y −2), dichter mit dem Abstand.
-// Alle neun Inseln freigegeben (15.12.), Werkstatthof und Apsis mit halber Stärke (sonst rosa Himmel, rote Steine).
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
-const STIMMUNGEN = {
-  1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6' },   // Lager: warmer Dunst, nachts blau gegen die Feuer
-  2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a', abend: '#5f9a98' },                          // Furt: kalt grau-türkis
-  3: { farbe: '#7287ad', nachtFarbe: '#56679f', abend: '#6f7f9a' },                          // Friedhof: blaugrau
-  4: { farbe: '#6d9479', nachtFarbe: '#3f7a66', abend: '#5f8a72' },                          // Kreuzgang: schwarzgrün
-  5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
-  6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
-  7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
-  8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
-  9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
-};
-export const STIMMUNG = Q.get('stimmung') === 'aus' || !STIMMUNGEN[INSEL] ? null
-  : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.008 } };
+export const REGION = regionVon(INSEL);
+export const STIMMUNG = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
-const holen = (name, art) => fetch(ORDNER + name).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r[art](); });
+const pfad = name => datei(INSEL, name);
+const holen = (name, art) => fetch(pfad(name)).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r[art](); });
 
 // ---------- Laden (vor gelaendeBauen) ----------
 export async function laden() {
@@ -80,7 +69,7 @@ export async function laden() {
   D = truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL);
   leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
-  const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(ORDNER + (D.maske.datei || 'boden_maske.png'))]);
+  const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(pfad(D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
   if (u.length !== h.nx * h.nz) throw new Error((h.datei || 'hoehe.r16') + ' hat ' + u.length + ' statt ' + h.nx * h.nz + ' Werte');
   HQ = new Float32Array(u.length);
@@ -100,7 +89,7 @@ export async function laden() {
   // (bereit: false in den Daten spart die Nachfrage, solange die Insel noch nicht gebaut ist)
   await Promise.all((D.marker.ausgaenge || []).map(async a => {
     if (a.bereit === false) return;
-    a.bereit = await fetch(ORDNER + 'insel' + a.ziel + '.json', { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+    a.bereit = await fetch(datei(a.ziel, 'insel' + a.ziel + '.json'), { method: 'HEAD' }).then(r => r.ok).catch(() => false);
   }));
 }
 
@@ -124,7 +113,7 @@ export function hoehe(x, z) {
 // entscheidet am Übergang, wer oben liegt (Laub sammelt sich in den Mulden, Steine schauen heraus) und wo Pfützen stehen.
 // Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
 // Ableitungen für die Mipmaps ausdrücklich mit.
-const BODEN = { wald: INSEL === '9' ? ['asche', 2.6] : ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
+const BODEN = { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
 // land: das Land jenseits der Insel (Kulisse); die Bodenanteile stehen dort je Ecke in der Eckfarbe statt im Bild der Maske
 function bodenMaterial(stufe, land = false) {
   const { attribute, positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
@@ -351,7 +340,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   const fehlen = [];
   // D.bausatz: eine Datei oder eine Liste (Insel 6: hof_neu.glb + kreuzgang_neu.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
   const dateien = [].concat(D.bausatz || 'lager_neu.glb');
-  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => werkstoffe(g.scene, d, { stufe: STUFE }), e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
+  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(pfad(d)).then(g => werkstoffe(g.scene, d.split('/').pop(), { stufe: STUFE }), e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   // Erst die oberste Ebene der Dateien, dann Blenders Doppelnamen (balken.004 heißt im Loader balken004), erst zuletzt tiefer liegende
   // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
   // 16.12. „schwebende Blöcke“) und in der Apsis die Balken der Schuttwand, 17 m neben dem Platz
@@ -532,7 +521,7 @@ async function kulisseLaden(gruppe, loader) {
   const K = D.marker.kulisse;
   if (!K) return;
   try {
-    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), Promise.all(['baeume_fern', 'baeume_fern_n'].map(b => dauerBild(b, () => new T.TextureLoader().loadAsync(ORDNER + b + '.webp')))).catch(() => null)]);
+    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(pfad(K.datei)), Promise.all(['baeume_fern', 'baeume_fern_n'].map(b => dauerBild(b, () => new T.TextureLoader().loadAsync(ORDNER + b + '.webp')))).catch(() => null)]);
     const s = werkstoffe(gltf.scene, K.datei, { stufe: STUFE, kulisse: true });
     const land = bodenMaterial(STUFE, true);
     // nur das feine Gelände nah an der Insel (dort stehen echte Teile und Bäume) nimmt Schatten an

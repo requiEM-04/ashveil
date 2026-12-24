@@ -231,6 +231,7 @@ export class Glockenleib {
   }
 
   // ---------- Hilfen ----------
+  get besiegt() { return this.tot; }
   get kernOffen() { return !this.tot && (this.phase2 || this.kernTief); }
   get kernTief() { return ['knien', 'stecken', 'taumeln'].includes(this.zustand) || this.offenBis > this.uhr; }
   get siegelHeil() { let n = 0; for (let i = 0; i < 4; i++) if (!this.ziel['siegel_' + i].tot) n++; return n; }

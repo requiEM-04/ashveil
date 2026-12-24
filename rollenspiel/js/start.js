@@ -41,6 +41,7 @@ import { Tageszeit } from './tageszeit.js?v=n0.119';
 import { INSEL_BILDER, stoffStufe } from './werkstoffe.js?v=n0.119';
 import { Netz, Mitspieler } from './netz/netz.js?v=n0.119';
 import { Ziele } from './kampf/ziele.js?v=n0.119';
+import { grosserGegner } from './kampf/grosse.js?v=n0.119';
 import { Zustand } from './kampf/zustand.js?v=n0.119';
 import { Heldenwahl, heldLesen, heldBild, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.119';
 import { ELEMENTE } from './kampf/elemente.js?v=n0.119';
@@ -286,21 +287,8 @@ async function start() {
   fortschritt(0.7, 'Rüstzeug …');
   // Zu zweit: der andere Held, gebaut wie die Gegner vor dem Anhängen der Waffen; ist ein Ziel wie Puppen und Gegner
   const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, loader });
-  // Großer Gegner der Insel (marker.boss): eigene Ziele-Gruppe mit Schwachstellen. Insel 6: der Glockenleib (kampf/glockenleib.js),
-  // Insel 7: das Tor mit den drei Pfeilern (kampf/apsis.js)
-  let boss = null;
-  if (marker?.boss?.art === 'glockenleib' || marker?.boss?.art === 'apsis') {
-    // nur auf Karten mit Boss nachladen (wie ?karte=), sonst bleibt das Modul ungeladen
-    const A = { szene: grafik.szene, welt, gegner, effekte, marker: marker.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) };
-    try {
-      if (marker.boss.art === 'apsis') {
-        const { Apsis } = await import('./kampf/apsis.js?v=n0.119'); boss = await new Apsis(A).laden(loader);
-        if (KARTE.gemerkt?.('torZu')) boss.endzustand();   // schon eingestürzt (Ablauf 8): beim Wiederkommen liegt alles, die Pforte führt ins Lager
-      }
-      else { const { Glockenleib } = await import('./kampf/glockenleib.js?v=n0.119'); boss = await new Glockenleib(A).laden(loader); }
-    }
-    catch (e) { console.warn('Großer Gegner fehlt', e); boss = null; }
-  }
+  // Großer Gegner der Insel (marker.boss, kampf/grosse.js): eigene Ziele-Gruppe mit Schwachstellen
+  const boss = await grosserGegner({ szene: grafik.szene, welt, gegner, effekte, marker: marker?.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) }, loader, KARTE.gemerkt);
   const ziele = new Ziele(...[puppen, strohmaenner, arenaStroh, gegner, boss, mitspieler].filter(Boolean));
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
   // Zauber mit echtem Feuer (Volumen), Funken, Rauch, Blitz und Schlund; auf „leicht“ mit weniger Schritten im Feuer

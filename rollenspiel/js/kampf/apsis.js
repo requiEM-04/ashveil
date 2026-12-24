@@ -194,6 +194,7 @@ export class Apsis {
   }
   ton(n, o = {}) { toene.spiele(n, { p: this.tor, ...o }); }
   setze(z) { if (this.zustand !== z) { this.zustand = z; this.zt = 0; } }
+  get besiegt() { return !!this.gf?.tot; }   // das Gefäß; der Einsturz ist torZu
   get stehend() { return this.pf.filter(P => !P.fall).length; }
   // Glut und rote Säule (elbfurt.js multipliziert mit an)
   helligkeit(f) {

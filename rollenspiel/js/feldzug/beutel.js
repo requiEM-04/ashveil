@@ -42,8 +42,8 @@ export function beutel(k) {
   D.nehmen = id => { const b = beutelStand(), i = b.sachen.indexOf(id); if (i < 0) return false; b.sachen.splice(i, 1); b.neu = b.neu.filter(x => x !== id); const a = angelegt(); for (const p in a) if (a[p] === id) a[p] = null; sichern('ausruestung'); sichern('beutel'); neu(); return true; };
   D.taler = () => beutelStand().taler;
   D.zahlen = n => { const b = beutelStand(); n = Math.max(0, Math.round(n)); if (b.taler < n) return false; b.taler -= n; sichern('beutel'); neu(); return true; };
-  // Zahl für Proben in Gesprächen: Grundwert der Klasse, dazu höchstens 1 aus der Ausrüstung
-  D.bonus = probe => (PROBEN[kl()]?.[probe] ?? 0) + (Object.values(angelegt()).some(id => SACHEN[id]?.probe?.[probe]) ? 1 : 0);
+  // Zahl für Proben in Gesprächen: Wert des Helden (Bereich „held“, sonst der Grundwert der Klasse), dazu höchstens 1 aus der Ausrüstung
+  D.bonus = probe => (bereich('held', { werte: null }).werte?.[probe] ?? PROBEN[kl()]?.[probe] ?? 0) + (Object.values(angelegt()).some(id => SACHEN[id]?.probe?.[probe]) ? 1 : 0);
 
   // ---------- Heiltrank ----------
   const el = document.createElement('div'); el.className = 'kreis trank'; el.innerHTML = BILDER.trank + '<i class="abkl"></i><span class="sek"></span><b class="menge"></b><kbd>1</kbd>'; document.querySelector('#faehig')?.prepend(el);
@@ -75,7 +75,7 @@ export function beutel(k) {
   // Truhen und Beute der Karte: jede einmal je Held
   const truhe = b => { const T = TRUHENBEUTE[b.merke], s = beutelStand(); if (!T || s.geholt[b.merke]) return; s.geholt[b.merke] = 1; sichern('beutel'); setTimeout(() => D.geben({ ...T, taler: talerMal(T.taler || 0) }), 900); };
   // Großer Gegner: wer dabei war, wenn er fällt, bekommt seinen Teil (auch wenn ein Mitspieler den letzten Treffer hatte)
-  const bossTot = () => !!(k.boss && (k.boss.gf ? k.boss.gf.tot : k.marker?.boss?.art === 'glockenleib' && k.boss.tot));
+  const bossTot = () => !!k.boss?.besiegt;
   let bossAlt = null, bossUhr = 0;
   const bossSchritt = dt => {
     const B = BOSSBEUTE[k.marker?.boss?.art]; if (!B) return;

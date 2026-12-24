@@ -19,7 +19,7 @@ export function truhenDazu(D, insel) {
   for (const b of D.marker.beute || []) if (b.art === 'truhe_dach' && geholt[b.merke]) b.auf = true;
   if (!liste.length) return D;
   D.formen = { ...D.formen, truhe_dach: D.formen?.truhe_dach || FORM };
-  const b = [].concat(D.bausatz || 'lager_neu.glb'); if (!b.includes('kirchdach.glb')) D.bausatz = [...b, 'truhe.glb'];
+  const b = [].concat(D.bausatz || 'lager_neu.glb'); if (!b.includes('kirchdach.glb')) D.bausatz = [...b, 'elbfurt/truhe.glb'];
   D.marker.beute = [...(D.marker.beute || []), ...liste.map(t => ({ art: 'truhe_dach', angel: [0, 0.5, -0.28], text: 'Truhe', r: 1.5, ...t, auf: !!geholt[t.merke] }))];
   return D;
 }

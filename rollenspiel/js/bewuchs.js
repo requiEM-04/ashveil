@@ -9,6 +9,7 @@ import * as T from 'drei';
 import { SICHT } from './sicht.js?v=n0.119';
 import { RUHE } from './ruhe.js?v=n0.119';
 import * as HIMMEL from './himmel.js?v=n0.119';
+import { REGIONEN, regionVon, datei } from './regionen.js?v=n0.119';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
@@ -33,13 +34,6 @@ const ARTEN = {
   zweige:    { d: 0.4, gr: [0.7, 1.4], lose: true, wo: (g, w, s) => w * 0.8 + s * 0.08 },
 };
 // Färbung je Insel: zwei Töne (Faktoren auf die Atlas-Farbe), dazwischen mischt weiches Rauschen; trocken: Zuschlag für hohes dürres Gras
-const FARBEN = {
-  1: { a: [1.0, 1.0, 0.92], b: [1.22, 1.06, 0.74] }, 2: { a: [0.92, 1.04, 0.92], b: [1.12, 1.06, 0.8] },
-  3: { a: [0.88, 0.96, 0.94], b: [1.1, 1.0, 0.82] }, 4: { a: [0.94, 1.04, 0.94], b: [1.1, 1.0, 0.76] },
-  5: { a: [0.86, 0.96, 0.98], b: [1.02, 0.98, 0.86] }, 6: { a: [1.0, 0.98, 0.88], b: [1.16, 1.0, 0.76] },
-  7: { a: [0.9, 0.96, 0.96], b: [1.06, 0.98, 0.84] }, 8: { a: [0.96, 1.02, 0.9], b: [1.18, 1.06, 0.8] },
-  9: { a: [0.9, 0.9, 0.84], b: [1.12, 0.96, 0.72] },
-};
 
 // kleiner Zufall aus ganzen Zahlen (gleich auf jedem Gerät) und weiches Rauschen auf einem 1er-Gitter
 const wuerfel = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -58,14 +52,14 @@ export class Bewuchs {
     this.letzt = new T.Vector3(1e9, 0, 0); this.stand = -1;
     const { uniform } = T.TSL;
     this.U = { zeit: uniform(0), held: uniform(new T.Vector3(1e6, 0, 0)), wind: uniform(1), R: uniform(this.S.R), voll: uniform(Math.max(4, this.S.R * 0.22)), a: uniform(new T.Vector3(1, 1, 1)), b: uniform(new T.Vector3(1, 1, 1)) };
-    const F = FARBEN[this.insel] || FARBEN[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7);
+    const F = regionVon(this.insel).gras[this.insel] || REGIONEN[0].gras[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7);
   }
 
   async laden(loader) {
     const [gltf, bild, karte] = await Promise.all([
       loader.loadAsync(ORDNER + 'bewuchs.glb'),
       fetch(ORDNER + 'bewuchs.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
-      fetch(ORDNER + 'insel' + this.insel + '_bewuchs.webp').then(r => { if (!r.ok) throw new Error('Bewuchs-Karte ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })),
+      fetch(datei(this.insel, 'insel' + this.insel + '_bewuchs.webp')).then(r => { if (!r.ok) throw new Error('Bewuchs-Karte ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })),
     ]);
     const c = new OffscreenCanvas(karte.width, karte.height), x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(karte, 0, 0); this.K = x.getImageData(0, 0, karte.width, karte.height); karte.close?.();

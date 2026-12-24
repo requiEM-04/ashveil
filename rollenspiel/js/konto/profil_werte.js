@@ -1,5 +1,7 @@
 // Werte im Profil: Kacheln wie bei narrow.one (Zeichen, Wort, Zahl), in drei Gruppen, dazu die letzten Feldzüge.
 // Daten aus zaehler.anzeige(). Nichts zum Anklicken außer den beiden Reitern, kein Ton, Text nicht markierbar (CSS).
+import { INSELN_GESAMT } from '../regionen.js?v=n0.119';
+
 const ZEICHEN = {
   besiegt: '<path d="M16 5c-6 0-10 4.2-10 9.6 0 3.2 1.5 5.6 3.8 7V26h12.4v-4.4c2.3-1.4 3.8-3.8 3.8-7C26 9.2 22 5 16 5z"/><circle cx="12" cy="15" r="2.1"/><circle cx="20" cy="15" r="2.1"/><path d="M14 26v-3M18 26v-3"/>',
   gross: '<path d="M5 23h22l-2-12-5 5-4-9-4 9-5-5z"/><path d="M5 27h22"/>',
@@ -20,7 +22,6 @@ const ZEICHEN = {
   raeume: '<path d="M7 28V12a9 9 0 0118 0v16"/><path d="M4 28h24M16 28V17"/>',
   gemeinsam: '<circle cx="11" cy="10" r="4"/><circle cx="22" cy="12" r="3.4"/><path d="M3 27c0-6 3.6-9 8-9s8 3 8 9"/><path d="M19.5 19.4c.8-.6 1.6-.9 2.5-.9 3.8 0 7 2.8 7 8.5"/>',
 };
-export const INSELN_GESAMT = 9;   // Region Elbfurt (Akt I)
 
 const zahl = n => Math.round(n || 0).toLocaleString('de-DE');
 const dauer = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };

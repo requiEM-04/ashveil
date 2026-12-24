@@ -1,0 +1,37 @@
+// Regionen der Welt. Eine Region ist ein Ordner unter modelle/ mit ihren Inseln (inselN.json, Höhen, Masken, Bausätze); gebaut werden alle
+// von elbfurt.js (?karte=elbfurt&insel=N). Die Nummer einer Insel gibt es nur einmal: Region 1 hat 1–9, Region 2 11–19, Region 3 21–29.
+// Eine neue Region braucht hier einen Eintrag, in ladebild.js die Ortsnamen und in menue/laden/ je Insel ein Bild.
+// Dateinamen in inselN.json gelten im Ordner der Region; mit Ordner davor (elbfurt/lager_neu.glb) kommen sie aus einer anderen.
+const MODELLE = new URL('../../modelle/', import.meta.url).href;
+
+// stimmung je Insel: farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (elbfurt.js S0 erklärt die übrigen Werte)
+export const REGIONEN = [
+  {
+    id: 'elbfurt', titel: 'Elbfurt 1574', akt: 'Akt I', inseln: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    tal: { boden: -2, hoehe: 4, dichte: 0.008 },   // Dunst über dem Fluss: alle Inseln teilen sich das Tal, Wasser bei y −2
+    stimmung: {
+      1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6' },   // Lager: warmer Dunst, nachts blau gegen die Feuer
+      2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a', abend: '#5f9a98' },                          // Furt: kalt grau-türkis
+      3: { farbe: '#7287ad', nachtFarbe: '#56679f', abend: '#6f7f9a' },                          // Friedhof: blaugrau
+      4: { farbe: '#6d9479', nachtFarbe: '#3f7a66', abend: '#5f8a72' },                          // Kreuzgang: schwarzgrün
+      5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
+      6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
+      7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
+      8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
+      9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
+    },
+    gras: {   // Farbe des Bewuchses (bewuchs.js): a frische, b trockene Halme, Faktor je Kanal
+      1: { a: [1.0, 1.0, 0.92], b: [1.22, 1.06, 0.74] }, 2: { a: [0.92, 1.04, 0.92], b: [1.12, 1.06, 0.8] },
+      3: { a: [0.88, 0.96, 0.94], b: [1.1, 1.0, 0.82] }, 4: { a: [0.94, 1.04, 0.94], b: [1.1, 1.0, 0.76] },
+      5: { a: [0.86, 0.96, 0.98], b: [1.02, 0.98, 0.86] }, 6: { a: [1.0, 0.98, 0.88], b: [1.16, 1.0, 0.76] },
+      7: { a: [0.9, 0.96, 0.96], b: [1.06, 0.98, 0.84] }, 8: { a: [0.96, 1.02, 0.9], b: [1.18, 1.06, 0.8] },
+      9: { a: [0.9, 0.9, 0.84], b: [1.12, 0.96, 0.72] },
+    },
+    waldboden: { 9: ['asche', 2.6] },   // sonst Laub: [Bild in texturen/boden, Meter je Kachel]
+  },
+];
+
+export const regionVon = insel => REGIONEN.find(r => r.inseln.includes(String(insel))) || REGIONEN[0];
+// Adresse einer Datei der Region, zu der die Insel gehört
+export const datei = (insel, name) => MODELLE + (name.includes('/') ? name : regionVon(insel).id + '/' + name);
+export const INSELN_GESAMT = REGIONEN.reduce((n, r) => n + r.inseln.length, 0);
