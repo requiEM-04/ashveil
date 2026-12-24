@@ -15,6 +15,7 @@
 // Ein Platz mit wache { weg: [[x, y, z], …], tempo, halt, sicht, kegel, hoeren } geht lauernd seine Runde (ohne weg: steht und schaut
 // umher), sieht Helden im Kegel (frei, nicht hinter Säulen), wird misstrauisch (dreht sich hin) und weckt nach kurzer Zeit die Gruppe;
 // rennende Helden hört er schon in hoeren m. laterne: true hängt eine Laterne mit Licht an die linke Hand.
+// trank: true: dieses Glied lässt sicher einen Heiltrank fallen (feldzug/beutel.js).
 // Wellen (Brücke): nach: i wartet, bis Gruppe i besiegt ist, und kommt dann nach pause s von selbst (wenn ein Held näher als radius
 // ist); ihr ausloeser weckt sie immer. welle { text, unter } erscheint beim Wecken. vorsicht: Glieder laufen nicht über Kanten
 // (darunter mehr als 1,6 m frei) und fallen sie doch hinab (weggestoßen), ist der Leib verloren (Fluss).
@@ -261,7 +262,7 @@ export class Gegner {
     for (const G of this.gruppen) {
       for (const pl of G.plaetze) {
         const g = this.bauen(pl.art || G.art, schwert);
-        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, deckung: (pl.deckung || []).map(q => V(...q)),
+        g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, trank: !!pl.trank, deckung: (pl.deckung || []).map(q => V(...q)),
           wache: pl.wache ? { tempo: 1.1, halt: 1.6, sicht: 9, kegel: 0.75, hoeren: 5, ...pl.wache, weg: (pl.wache.weg || []).map(q => V(...q)) } : null };
         if (pl.laterne) this.laterneAn(g);
         if (G.wachsen || G.zaeh === false || G.titel) {   // eigene Werte je Glied (wachsen ändert sie im Kampf)

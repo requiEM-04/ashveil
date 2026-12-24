@@ -70,7 +70,7 @@ export function beutel(k) {
     const B = BEUTE[ziel.art] || (ziel.w?.magier && BEUTE.magister); if (!B || !ziel.p) return;
     const b = beutelStand(), n = talerMal(wuerfel(B.taler)); let i = 0;
     fallen(ziel.p, 'taler', () => D.geben({ taler: n }), i++);
-    if (Math.random() < (B.trank || 0)) fallen(ziel.p, 'trank', () => D.geben({ trank: 1 }), i++);
+    if (ziel.platz?.trank || Math.random() < (B.trank || 0)) fallen(ziel.p, 'trank', () => D.geben({ trank: 1 }), i++);
     const frei = (B.aus || []).filter(id => !b.sachen.includes(id)), sicher = B.sicher && !b.geholt[ziel.art] && !b.sachen.includes(B.sicher) ? B.sicher : null;
     if (sicher) { b.geholt[ziel.art] = 1; sichern('beutel'); }
     const s = sicher || (frei.length && Math.random() < (B.sache || 0) * (1 + gaben.wert('fund')) ? frei[Math.floor(Math.random() * frei.length)] : null);
