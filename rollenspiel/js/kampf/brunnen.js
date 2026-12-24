@@ -7,7 +7,7 @@
 // Ist sie besiegt, wird das Becken von der Mitte her klar, das schweflige Licht geht aus und das helle an.
 // Eine eigene Ziele-Gruppe (kampf/ziele.js) wie die Apsis. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand (gb im Gegner-Stand,
 // netz/gegnernetz.js) und schicken Treffer als Aktion mit gb. Modell: modelle/wadi/siegel.glb (region2/werkzeug/wadi_bau.py).
-// marker.boss: { art: 'brunnen', datei, titel, mitte, wasser (Höhe des Beckens), endwelle, merke, nahe (m), siegel: [{ p, blick, liegt, gr,
+// marker.boss: { art: 'brunnen', datei, titel, mitte, wasser (Höhe des Beckens), endwelle, auftauchen ([[x, y, z], …] für ihren Ersten), merke, nahe (m), siegel: [{ p, blick, liegt, gr,
 //   gruppe (Wache, wacht mit auf), name, leben, herz, lauf: [[x, y | null, z, breite?], …] (null: Boden suchen) }] }
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.122';
 import * as T from 'drei';
@@ -24,7 +24,7 @@ const ORDNER = new URL('../../../modelle/', import.meta.url).href;
 export const W = {
   titel: 'Die faulen Siegel', leben: 240, mehrSpieler: 0.5, herzSchutz: 0.1, nahe: 17, loslassen: 30,
   schwarm: { erst: 2.5, pause: 6.0, herzPause: 4.8, warn: 1.3, r: 2.0, dauer: 2.6, takt: 0.8, schaden: 5 },
-  bruch: 1.7, klar: 6.5, tempo: 7,
+  bruch: 1.7, klar: 6.5, tempo: 7, warten: 60, atem: 6,
 };
 const ZUSTAND = ['ruht', 'wach', 'bruch', 'welle', 'klar', 'fertig'];
 const FLIEGEN = 44, WOLKEN = 4, SCHWEFEL = '#c8d43a', DUNST = '#4a4a1c';
@@ -200,7 +200,7 @@ export class Brunnen {
   }
 
   zuruecksetzen(erst = false) {
-    this.zustand = 'ruht'; this.zt = 0; this.kampf = false; this.wolken = []; this.fernT = 0; this.geruht = false;
+    this.zustand = 'ruht'; this.zt = 0; this.kampf = false; this.wolken = []; this.fernT = 0; this.warteT = 0; this.gewartet = false; this.geruht = false;
     const mal = this.mal();
     for (const S of this.S) {
       const z = S.z; z.tot = false; z.voll = z.wert = (S.m.leben ?? W.leben) * mal; z.leuchten = 0; S.riss = false; S.schwarmT = W.schwarm.erst + S.i * 0.7;
@@ -224,6 +224,32 @@ export class Brunnen {
   mal() { return 1 + W.mehrSpieler * Math.max(0, this.spieler - 1); }
   setze(z) { if (this.zustand !== z) { this.zustand = z; this.zt = 0; } }
   welle() { return this.gegner.gruppen?.[this.M.endwelle] || null; }
+  // Flächenschläge brechen das letzte Siegel oft nebenbei. Die Welle wartet, bis die Wache davor besiegt ist, sonst stehen acht Gegner zugleich
+  // um den Helden. Nach W.warten Sekunden Kampf kommt sie trotzdem, falls einer der Wache irgendwo feststeckt.
+  wacheSteht(dt) {
+    const G = this.gegner.gruppen?.[this.S.find(S => S.m.herz)?.m.gruppe];
+    if (!G || G.zustand === 'besiegt') return false;
+    this.gewartet = true;   // danach W.atem Sekunden zum Durchatmen: der Schild beginnt nach 6 s ohne Treffer zu laden
+    this.warteT = G.zustand === 'kampf' ? this.warteT + dt : 0;
+    return this.warteT < W.warten;
+  }
+  // Bis das Wasser bricht, schläft die Welle: unsichtbar und nicht zu treffen. Sonst weckt sie ein Flächenschlag mitten im Kampf mit der Wache.
+  welleRuht() { const G = this.welle(); if (G?.glieder.some(g => g.aktiv)) { for (const g of G.glieder) this.gegner.schlafen(g); G.zustand = 'lauern'; } }
+  // Die Leiber stehen aus dem Becken auf (liegt, wasser), wer nicht liegt, kommt im Schwall
+  welleKommt(G) {
+    this.gegner.meldung = { text: G.titel || 'Was im Wasser lag', unter: 'Es kommt mit dem Wasser heraus' };
+    // Der Erste kommt dort heraus, wo gerade kein Held steht (M.auftauchen): nach dem letzten Siegel steht man sonst genau auf seinem Platz
+    const H = this.H.filter(h => !h.tot), weit = ([x, , z]) => Math.min(...H.map(h => Math.hypot(h.fuss.x - x, h.fuss.z - z)));
+    if (this.M.auftauchen && H.length) G.glieder[0].platz.p.set(...this.M.auftauchen.reduce((a, b) => (weit(b) > weit(a) ? b : a)));
+    this.gegner.lauern(G);
+    for (const g of G.glieder) if (!g.liegt) {
+      const p = g.p.clone(); p.y += 0.9;
+      this.fx.splitter?.(p, { n: 60, farbe: '#8fa3a0', tempo: 4.2, richtung: V(0, 1, 0), dauer: 0.9, groesse: 0.09, stoff: 'wasser' });
+      this.fx.rauch?.(p, { n: 14, farbe: '#9aa9a6', groesse: 1.3, dauer: 1.3, tempo: 1.6 });
+      toene.spiele('wasser_explosion', { p, pegel: 0.8, tief: 3 });
+    }
+    this.gegner.gruppeWecken(G);
+  }
   // u: 0 faul … 1 klar. Lichter der Karte (elbfurt.js multipliziert mit an): becken → becken_klar, je Siegel eines mit seinem Namen
   lichtStellen(u) {
     const L = this.lichter; if (L.becken) L.becken.an = 1 - u; if (L.becken_klar) L.becken_klar.an = u;
@@ -248,6 +274,7 @@ export class Brunnen {
     const lebend = this.H.filter(h => !h.tot);
     if (this.H.length !== this.spieler) { const alt = this.mal(); this.spieler = this.H.length; const f = this.mal() / alt; for (const S of this.S) { S.z.voll *= f; S.z.wert *= f; } }
     this.zt += dt;
+    if (this.zustand === 'ruht' || this.zustand === 'wach' || this.zustand === 'bruch') this.welleRuht();
     const nah = (S, r) => lebend.some(h => Math.hypot(h.fuss.x - S.p.x, h.fuss.z - S.p.z) < r && Math.abs(h.fuss.y - S.p.y) < 12);
     if (this.zustand === 'ruht') {
       if (this.S.some(S => !S.z.tot && nah(S, S.m.nahe ?? this.M.nahe ?? W.nahe))) this.erwachen();
@@ -263,7 +290,7 @@ export class Brunnen {
         this.ruheBis = this.uhr + 3 / ziele.length;   // hängen zwei Siegel in Reichweite, wechseln sie sich ab
         this.schicken(++this.nr, S.i, h.fuss.clone().setY(h.fuss.y + 0.03));
       }
-    } else if (this.zustand === 'bruch') { if (this.zt > W.bruch) { this.setze('welle'); const G = this.welle(); if (G) { this.gegner.meldung = { text: G.titel || 'Was im Wasser lag', unter: 'Es kommt mit dem Wasser heraus' }; this.gegner.gruppeWecken(G); } } } else if (this.zustand === 'welle') {
+    } else if (this.zustand === 'bruch') { if (this.wacheSteht(dt)) this.zt = 0; else if (this.zt > (this.gewartet ? W.atem : W.bruch)) { this.setze('welle'); const G = this.welle(); if (G) this.welleKommt(G); } } else if (this.zustand === 'welle') {
       const G = this.welle();
       if (!G || G.zustand === 'besiegt') this.klaren();
       else if (G.zustand === 'lauern' && lebend.some(h => Math.hypot(h.fuss.x - this.mitte.x, h.fuss.z - this.mitte.z) < 15)) this.gegner.gruppeWecken(G);   // nach einer Niederlage geht es am Becken weiter
