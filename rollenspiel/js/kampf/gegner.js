@@ -681,7 +681,7 @@ export class Gegner {
     return { xp: echt };
   }
   sterben(g, r) {
-    this.abbrechen(g); g.w.eigen?.sterben(this, g);
+    this.abbrechen(g); g.w.eigen?.sterben(this, g, r);
     g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0; g.langsam = 0; g.nass = 0;
     g.kapsel.collider.setEnabled(false);
     // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
@@ -1008,7 +1008,7 @@ export class Gegner {
     g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0) + ux, zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0) + uz; g.zug = null;
-    if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
+    if ((g.gr?.vorsicht || w.eigen?.vorsichtig) && g.kapsel.amBoden) this.kanteHalten(g);
     if (g.seitT > 0 && g.zustand === 'jagen') { g.seitT -= dt; g.v.set(g.seitR.x * STEIGEN.tempo, 0, g.seitR.z * STEIGEN.tempo); if (g.seitT <= 0) this.absprung(g); }
     else if (g.steigT > 0) { g.steigT -= dt; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
     const m = g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, g.bauchC ?? null, null, dt);   // der eigene Bauch (Siecher) hält ihn nicht auf

@@ -32,12 +32,14 @@ const LAUT = {}, STAUB = '#ecd8b0', STEIN = '#d6bf92';
 function ton(G, g, name) { G.beiTon?.(g, name); toene.spiele(name, { p: g.p, pegel: LAUT[name] ?? 1 }); }
 
 const eigen = {
+  vorsichtig: true,   // bleibt vor Kanten stehen, auch ohne vorsicht in der Gruppe (gegner.js kanteHalten)
   async laden(G, loader) {
     if (!G.sichel) try { G.sichel = (await loader.loadAsync(new URL('../../../modelle/waffen/sichel56.glb', import.meta.url).href)).scene; } catch (e) { console.warn('Klinge fehlt', e); }
   },
   bauen(G, g) {
     g.klingen = [];
     if (G.sichel) { for (const s of ['R', 'L']) { g.held.waffeAn('sichel' + s, G.sichel.clone(true), s); if (g.held.waffen['sichel' + s]) g.klingen.push(g.held.waffen['sichel' + s]); } g.held.waffeZeigen(['sichelR', 'sichelL']); }
+    for (const t of g.held.tuecher || []) if (/^schal/.test(t.i.name)) t.hinten = true;   // die Tuchenden bleiben im Rücken
     g.schweife = [0, 1].map(() => G.effekte.schweif('#ff5a4a', 0.24)); g.kopfK = g.held.innen.getObjectByName('Head') || g.held.innen;
     for (const m of g.augen) { m.color.set('#7a1219'); m.emissiveMap = null; m.emissive.set('#a3141d'); m.roughness = 0.16; m.needsUpdate = true; }   // große Glasaugen: ganz rot
     g.bahn = G.effekte.zeichen?.neu({ art: 'bahn', farbe: '#c0202c', breite: WERTE.sturm.halb * 2 });
@@ -54,9 +56,11 @@ const eigen = {
   // Leichte Treffer: kurz vor dem Start, im Sturm und außer Atem werfen sie ihn nicht aus dem Tritt (schwere immer)
   steht(g) { return g.ph === STURM || g.ph === BREMSEN || g.ph === KEUCHEN || g.ph === SATZ || (g.ph === ANSAGE && g.pt > 0.4); },
   treffer(G, g, n, info) { if (info.reaktion !== 'keine' && g.ph === RUHE) g.willSatz = true; return false; },
-  sterben(G, g) {
+  sterben(G, g, r) {
     this.ruhe(g); g.matt = 0; g.held.kopfZiel = null; ton(G, g, 'laeufer_atem');
-    this.klingenHeim(g); g.gefallen = g.klingen.map((k, i) => new FallWaffe(G.szene, k, G.welt, ENDEN, { fuss: g.p.y, nach: 0.14 + 0.13 * i + Math.random() * 0.08 }));
+    // Die Klingen fliegen zu den Seiten weg; fällt er nach links, die linke nach vorn: so liegt keine unter ihm (gemessen)
+    const vorn = V(Math.sin(g.blick), 0, Math.cos(g.blick)), wurf = i => { const q = V(vorn.z, 0, -vorn.x).multiplyScalar(i ? 1 : -1); if (i && r && q.dot(r) > 0.6 * Math.hypot(r.x, r.z)) q.multiplyScalar(-0.15).add(vorn); return q.multiplyScalar(zw(2.1, 2.7)); };
+    this.klingenHeim(g); g.gefallen = g.klingen.map((k, i) => new FallWaffe(G.szene, k, G.welt, ENDEN, { fuss: g.p.y, nach: 0.1 + 0.1 * i + Math.random() * 0.06, wurf: wurf(i) }));
   },
 
   // ---------- Abschnitte ----------
@@ -87,10 +91,10 @@ const eigen = {
     }
     return Math.max(0, l);
   },
-  // Weg frei und dahinter Boden auf etwa gleicher Höhe (je Richtung höchstens alle 0,12 s neu geprüft)
+  // Weg frei und dahinter Boden, höchstens 1,5 m tiefer (von der Brüstung kommt er wieder herunter); je Richtung höchstens alle 0,12 s neu geprüft
   gehbar(G, g, a, l = 1.3) {
     const C = g.gehC ||= new Map(), k = Math.round(a * 5) + '/' + l, c = C.get(k); if (c && G.uhr - c.u < 0.12) return c.ja; if (C.size > 80) C.clear();
-    const q = V(g.p.x + Math.sin(a) * l, g.p.y, g.p.z + Math.cos(a) * l), y = this.boden(G, q.x, g.p.y, q.z), ja = y != null && Math.abs(y - g.p.y) < 0.6 && G.gangFrei(g.p, q, g); C.set(k, { u: G.uhr, ja }); return ja;
+    const q = V(g.p.x + Math.sin(a) * l, g.p.y, g.p.z + Math.cos(a) * l), y = this.boden(G, q.x, g.p.y, q.z), ja = y != null && y - g.p.y < 0.6 && y - g.p.y > -1.5 && G.gangFrei(g.p, q, g); C.set(k, { u: G.uhr, ja }); return ja;
   },
 
   // ---------- Denken (nur beim Gastgeber) ----------
@@ -126,6 +130,7 @@ const eigen = {
       dreh = 3; if (g.pt > Z.ab && g.pt < Z.bis && this.gehbar(G, g, g.fluchtA, 0.9)) vor(g.fluchtA, Z.tempo * (1 - 0.35 * (g.pt - Z.ab) / (Z.bis - Z.ab))); else g.v.multiplyScalar(Math.max(0, 1 - 14 * dt));
       if (g.pt >= Z.dauer) this.phase(G, g, RUHE);
     } else ({ ziel, tempo, blick, dreh } = this.jagd(G, g, dt, H, d, zuHeld, verloren));
+    const raus = g.kapsel.durch && g.ph !== STURM ? this.imHelden(G, g) : null; if (raus) vor(Math.atan2(raus.x, raus.z), 2.6);   // steht er noch in jemandem, rückt er zur Seite, bis beide frei sind
     return { ziel, tempo, blick, dreh };
   },
   jagd(G, g, dt, H, d, zuHeld, verloren) {
@@ -165,6 +170,11 @@ const eigen = {
     }
     return q;
   },
+  imHelden(G, g) {
+    for (const h of G._helden || []) { const x = g.p.x - h.fuss.x, z = g.p.z - h.fuss.z, l = Math.hypot(x, z); if (h.tot || l > 0.68 || Math.abs(h.fuss.y - g.p.y) > 1.9) continue;
+      const a = l > 0.02 ? Math.atan2(x, z) : g.sw + Math.PI, b = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI].map(k => a + k).find(k => this.gehbar(G, g, k, 0.8)) ?? a; return { x: Math.sin(b), z: Math.cos(b) }; }
+    return null;
+  },
   platzNeben(G, g, h, s) { const x = Math.cos(g.sw) * s, z = -Math.sin(g.sw) * s, f = h.fuss, y = this.boden(G, f.x + x * 1.05, g.p.y, f.z + z * 1.05); return y != null && Math.abs(y - g.p.y) < 0.5 && this.frei(G, { x: f.x, y: f.y + 0.9, z: f.z }, { x, y: 0, z }, 1.1) >= 1.1; },
   // Im Sturm trifft er jeden Helden auf der Bahn einmal
   sturmTrifft(G, g) {
@@ -183,7 +193,7 @@ const eigen = {
   // ---------- je Bild (alle im Raum) ----------
   bild(G, g, dt) {
     if (g.gast_ && g.ph !== RUHE) g.pt += dt; g.matt = Math.max(0, g.matt - dt);
-    if (g.ph !== RUHE && (g.tot || !EIGENE.has(g.zustand))) { this.ruhe(g); g.fest = false; } g.kapsel.durch = g.ph === STURM || g.ph === BREMSEN;   // rennt an Helden vorbei, statt sie vor sich her zu schieben
+    if (g.ph !== RUHE && (g.tot || !EIGENE.has(g.zustand))) { this.ruhe(g); g.fest = false; } if (!g.gast_) g.kapsel.durch = !g.tot && (g.ph === STURM || g.ph === BREMSEN || g.kapsel.durch && !!this.imHelden(G, g));   // rennt an Helden vorbei, statt sie vor sich her zu schieben
     g.ganz = g.ph !== RUHE;   // auch die Beine folgen dem eigenen Clip, sonst liefen sie beim Rutschen und im Satz weiter
     if (g.gefallen) for (const f of g.gefallen) f.bild(dt, g.t > 3.2 ? 0.7 : 0);
     const A = WERTE.ansage, N = WERTE.schnitte, neu = g.ph !== g.phAlt, b = g.bahn, fx = G.effekte, x = Math.sin(g.sw), z = Math.cos(g.sw), P = g.held.huelle.position; g.phAlt = g.ph;
@@ -191,7 +201,7 @@ const eigen = {
     // Augen: glühen in der Ansage auf und verlöschen, wenn er außer Atem ist (stetig, kein Blinken)
     const hell = g.tot ? 0 : g.ph === ANSAGE ? 1 + 4.5 * klemm(g.pt / 0.4, 0, 1) : g.ph === STURM ? 5.5 : g.matt > 0 || g.ph === BREMSEN ? 0.08 : 1; g.hell += (hell - g.hell) * Math.min(1, dt * 11); for (const m of g.augen) m.emissive.setRGB(0.37 * g.hell, 0.007 * g.hell, 0.012 * g.hell);
     // Kopf folgt dem Helden, während der Körper läuft
-    let nah = null, nd = 14; if (!g.tot && g.ph === RUHE && g.zustand === 'jagen') for (const h of G._helden || []) { const l = Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z); if (!h.tot && l < nd) { nd = l; nah = h; } }
+    let nah = null, nd = 14; if (!g.tot && g.ph === RUHE && g.zustand === 'jagen') for (const h of (g.gast_ ? G.sehen : G._helden) || []) { const l = Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z); if (!h.tot && l < nd) { nd = l; nah = h; } }
     g.held.kopfZiel = nah ? (g.kz ||= V()).set(nah.fuss.x - g.p.x, nah.fuss.y - g.p.y, nah.fuss.z - g.p.z) : null;
     // Schweife an beiden Klingen
     const an = !g.tot && (g.ph === STURM || g.ph === BREMSEN && g.pt < 0.16 || g.ph === SCHNITTE && N.hiebe.some(h => g.pt > h - 0.16 && g.pt < h + 0.08));
@@ -210,13 +220,13 @@ const eigen = {
   },
   warnOrt(G, g) { const k = g.klingen?.[0]; if (!k) return V(g.p.x, g.p.y + 1.2, g.p.z); k.obj.updateWorldMatrix(true, false); return k.obj.localToWorld(SCHNEIDE[1].clone()); },
 
-  stand(g) { return g.ph === RUHE ? g.matt > 0 ? { m: r2(g.matt) } : {} : { k: g.ph, t: r2(g.pt), ...(g.ph <= BREMSEN ? { w: [r2(g.sw), r2(g.sl), r2(g.sx), r2(g.sz)] } : {}), ...(g.matt > 0 ? { m: r2(g.matt) } : {}) }; },
+  stand(g) { const d = g.kapsel.durch ? { d: 1 } : null; return g.ph === RUHE ? { ...d, ...(g.matt > 0 ? { m: r2(g.matt) } : {}) } : { ...d, k: g.ph, t: r2(g.pt), ...(g.ph <= BREMSEN ? { w: [r2(g.sw), r2(g.sl), r2(g.sx), r2(g.sz)] } : {}), ...(g.matt > 0 ? { m: r2(g.matt) } : {}) }; },
   standNehmen(g, o) {
-    g.gast_ = true; const k = o.k || RUHE; if (g.ph !== k) { g.ph = k; g.pt = o.t || 0; } else if (Math.abs(g.pt - (o.t || 0)) > 0.25) g.pt = o.t || 0; if (o.w) [g.sw, g.sl, g.sx, g.sz] = o.w; if (Math.abs(g.matt - (o.m || 0)) > 0.25) g.matt = o.m || 0;
+    g.gast_ = true; g.kapsel.durch = !!o.d; const k = o.k || RUHE; if (g.ph !== k) { g.ph = k; g.pt = o.t || 0; } else if (Math.abs(g.pt - (o.t || 0)) > 0.25) g.pt = o.t || 0; if (o.w) [g.sw, g.sl, g.sx, g.sz] = o.w; if (Math.abs(g.matt - (o.m || 0)) > 0.25) g.matt = o.m || 0;
   },
 };
 export const LAEUFER = {
-  titel: 'Maskierter Läufer', figur: 'laeufer', eigen, leben: 82, lauf: WERTE.tempo, schaden: 15, groesse: 1.0, wucht: 0.5, xp: 55, standhaft: false, wehr: 2, reichweite: 2.0,
+  titel: 'Maskierter Läufer', figur: 'laeufer', eigen, leben: 95, lauf: WERTE.tempo, schaden: 17, groesse: 1.0, wucht: 0.5, xp: 55, standhaft: false, wehr: 2, reichweite: 2.0,
   waffe: false, dreh: 10, augen: '#c4222e', ton: 'wusch', pause: [1.0, 1.0],
   gang: { stand: 'Laeufer_Stand', gehen: 'Laeufer_Gang', laufen: 'Laeufer_Lauf', stufen: [1.6, 2.8] },
   hinweis: { text: 'Maskierter Läufer', unter: 'Geh aus der Bahn und schlag zu, wenn er außer Atem ist' },
