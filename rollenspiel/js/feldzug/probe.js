@@ -1,5 +1,6 @@
 // Proben im Gespräch und an Spuren: 2W6 + Wert gegen ein Ziel, mit den 3D-Würfeln des Kartenspiels (js/wuerfel.js, dort stumm; Töne: wurfTon). Im Kampf wird nie gewürfelt.
 import { spiele } from '../kampf/toene_datei.js?v=n0.121';
+import { bereich } from './stand.js?v=n0.121';
 let laden = null;
 // Die Würfel samt eigenem three.js kommen erst, wenn ein Gespräch eine Probe anbietet; ohne sie bleiben die Zahlen
 export const vorladen = () => laden ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); laden = null; return null; });
@@ -40,7 +41,7 @@ export class ProbeBild {
       try {
         this.brett ||= new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen'));
         await new Promise(r => {
-          const z = this.brett.werfen({ werte: p.w, design: M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer }); wurfTon(this.brett.wuerfel.slice(0, p.w.length));
+          const z = this.brett.werfen({ werte: p.w, design: bereich('held').wuerfel || M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer }); wurfTon(this.brett.wuerfel.slice(0, p.w.length));
           setTimeout(r, z.markiert * 1000 + 120);
         });
       } catch (e) { console.warn('Würfel', e); brett.hidden = true; }

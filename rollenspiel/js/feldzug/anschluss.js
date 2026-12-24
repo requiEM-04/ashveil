@@ -11,9 +11,10 @@
 import { talente } from './talente.js?v=n0.121';
 import { beutel } from './beutel.js?v=n0.121';
 import { markt } from './markt.js?v=n0.121';
+import { vergangenheit } from './vergangenheit.js?v=n0.121';
 import { geschichte } from './geschichte.js?v=n0.121';
 
-const BAUSTEINE = [talente, beutel, markt, geschichte];   // geschichte zuletzt: sie nutzt die Dienste der anderen
+const BAUSTEINE = [talente, beutel, markt, vergangenheit, geschichte];   // geschichte zuletzt: sie nutzt die Dienste der anderen
 
 export function anschliessen(k) {
   k.dienste = {};
