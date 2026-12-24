@@ -36,7 +36,7 @@ const GRUEN = '#c8d43a', BLUT = '#c8281e', STEIN = '#8a8072', OA = 2.7, UA = 2.6
 // Zusätzliche Kanäle: bn bg br Nicken, Drehen, Rollen der Brust über dem Becken; hu Hand auf ihrem Weg zum Ort des Schlags, sw Lauf des Fegens 0…1;
 // fs gehobener Fuß beim Stampfen, kn kg Nicken und Drehen des Kopfs, fi Finger geschlossen, kni Knien (Füße hinter ihm), sl schlaffe Arme fliegen mit
 // Alle Schläge sind für die linke Hand geschrieben, seite −1 spiegelt sie (poseAendern).
-const STAND = { x: 0, h: 3.7, z: 0, n: 0.05, r: 0, g: 0, bn: 0.2, bg: 0, br: 0, lf: 0, lx: 2.6, ly: 1.6, lz: 0.9, rf: 0, rx: -2.6, ry: 1.6, rz: 0.9, hu: 0, sw: 0, fs: 0, kn: 0.12, kg: 0, fi: 0.15, kni: 0, sl: 0 };
+const STAND = { x: 0, h: 3.7, z: 0, n: 0.05, r: 0, g: 0, bn: 0.2, bg: 0, br: 0, lf: 0, lx: 2.8, ly: 1.6, lz: 0.9, rf: 0, rx: -2.8, ry: 1.6, rz: 0.9, hu: 0, sw: 0, fs: 0, kn: 0.12, kg: 0, fi: 0.15, kni: 0, sl: 0 };
 const L = (x, y, z, f = 1) => ({ lf: f, lx: x, ly: y, lz: z }), R_ = (x, y, z, f = 1) => ({ rf: f, rx: -x, ry: y, rz: z }), beide = (x, y, z, f = 1) => ({ ...L(x, y, z, f), ...R_(x, y, z, f) });
 const HAUFEN = { h: 2.15, n: 0.34, bn: 0.72, kni: 1, kn: 0.6, fi: 0.4, ...beide(1.75, 1.0, 2.3) }, TIEF = { h: 2.0, n: 0.42, bn: 0.62, z: -0.15 };
 export const KURVEN = kurvenFuellen({
@@ -86,7 +86,7 @@ export class Siegelkoloss extends Riese {
   gliederBauen() {
     const G = (n, fuss, o) => this.glied({ n, fuss, ...o });
     return [G('bein_l', 'fuss_l', { l1: 1.78, l2: 1.68, heim: [1.14, 0], sohle: 0.39, pol: [0.35, 0, 1], vorn: false }), G('bein_r', 'fuss_r', { l1: 1.78, l2: 1.68, heim: [-1.14, 0], sohle: 0.39, pol: [-0.35, 0, 1], vorn: false }),
-      G('arm_l', 'hand_l', { l1: OA, l2: UA, heim: [2.6, 1.0], sohle: HAND, pol: [0.9, 0.2, -0.7], vorn: true, hand: 'l' }), G('arm_r', 'hand_r', { l1: OA, l2: UA, heim: [-2.6, 1.0], sohle: HAND, pol: [-0.9, 0.2, -0.7], vorn: true, hand: 'r' })];
+      G('arm_l', 'hand_l', { l1: OA, l2: UA, heim: [2.8, 1.0], sohle: HAND, pol: [0.9, 0.2, -0.7], vorn: true, hand: 'l' }), G('arm_r', 'hand_r', { l1: OA, l2: UA, heim: [-2.8, 1.0], sohle: HAND, pol: [-0.9, 0.2, -0.7], vorn: true, hand: 'r' })];
   }
   colliderBauen() {
     const N = this.N, wach = () => this.zustand !== 'ruht', F = (z, k, r, a, b, wenn) => this.form(z, k, r, a, b, wenn ? () => wach() && wenn() : wach);
@@ -320,7 +320,7 @@ export class Siegelkoloss extends Riese {
       }
       // nicht durch Rumpf und Beine: kommt der Arm von der falschen Seite, geht er vorn herum zurück
       const l = this.obj.worldToLocal(S.p.clone()), w0 = Q.bg + Q.g, ab = wd(Math.atan2(l.x, l.z) - w0, seite * 1.57), weit = Math.max(1.95, Math.hypot(l.x, l.z)), um = Math.abs(ab) - 0.8;
-      if (um > 0) { const w = w0 + seite * 1.57 + Math.sign(ab) * (Math.abs(ab) - Math.min(um, 3.2 * h)), f = Math.max(weit, Math.min(3.2, weit + 3 * h)); l.x = Math.sin(w) * f; l.z = Math.cos(w) * f; } if (Math.abs(ab) < 1.15 && l.x * seite < 2.3) l.x += (2.3 * seite - l.x) * Math.min(1, h * 20);
+      if (um > 0) { const w = w0 + seite * 1.57 + Math.sign(ab) * (Math.abs(ab) - Math.min(um, 3.2 * h)), f = Math.max(weit, Math.min(3.2, weit + 3 * h)); l.x = Math.sin(w) * f; l.z = Math.cos(w) * f; } if (Math.abs(ab) < 1.15 && l.x * seite < 2.4) l.x += (2.4 * seite - l.x) * Math.min(1, h * 20);
       { const w = this.obj.localToWorld(l); S.p.x = w.x; S.p.z = w.z; }
       const d = S.p.clone().sub(s), q = d.length(); if (q > L1) { d.divideScalar(q); S.p.copy(s).addScaledVector(d, L1); const aus = S.v.dot(d); if (aus > 0) S.v.addScaledVector(d, -aus); }
     }
@@ -365,12 +365,15 @@ export class Siegelkoloss extends Riese {
     this.fx.funken?.(p.clone().addScaledVector(v, 0.8), '#ffb060', 26, 6, 0.6); this.fx.blitz?.(p.clone().addScaledVector(v, 0.6), BLUT, 4, 0.5); this.fx.rauch?.(p.clone().addScaledVector(v, 0.7), { n: 12, farbe: '#5a2420', groesse: 1.3, dauer: 2, richtung: v, tempo: 1.6 }); this.wackeln(p, 8, 30);
   }
   // Blut, das die Glieder nach dem letzten Bruch wieder hält: Stränge vom Gefäß zu Schultern und Hüften und weiter bis Ellbogen und Knie
-  adernBauen() { const g = new T.CylinderGeometry(1, 1, 1, 7, 1, true); g.translate(0, 0.5, 0); this.adern = new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: '#2a0506', emissive: BLUT, emissiveIntensity: 1.1, roughness: 0.3 }), 12); this.adern.frustumCulled = false; this.adern.visible = false; this.szene.add(this.adern); }
+  adernBauen() { const g = new T.CylinderGeometry(1, 1, 1, 7, 1, true); g.translate(0, 0.5, 0); this.adern = new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: '#5c0a0f', emissive: '#7a0f12', emissiveIntensity: 0.5, roughness: 0.22 }), 60); this.adern.frustumCulled = false; this.adern.visible = false; this.szene.add(this.adern); }
   adernBild() {
     const M = this.adern, an = this.blut && !this.tot || (this.offen && this.zustand === 'hoch'); if (!M) return; M.visible = an; if (!an) return; const N = this.N, u = this.zustand === 'hoch' ? glatt(this.zt / W.hoch.zieht) : 1, k = N.kern.getWorldPosition(V()), m = new T.Matrix4(), q = new T.Quaternion(); let i = 0;
-    const strang = (a, b, r) => { const d = b.clone().sub(a), l = d.length(); q.setFromUnitVectors(HOCH, d.divideScalar(l || 1)); M.setMatrixAt(i++, m.compose(a, q, V(r, l * u, r))); };
+    const strang = (a, b, r) => {   // fünf Stücke je Strang: leicht geschwungen, ungleich dick, das Blut schiebt sich in Wellen hindurch
+      const d = b.clone().sub(a), l = d.length(), s = V().crossVectors(d, HOCH).normalize(), k = i, pkt = j => { const v = j / 5, w = Math.sin(v * Math.PI) * l * 0.045; return a.clone().addScaledVector(d, v * u).addScaledVector(s, Math.sin(v * 7 + k * 1.7 + this.uhr * 0.8) * w).addScaledVector(HOCH, Math.cos(v * 5 + k * 2.3) * w); };
+      for (let j = 0, p = pkt(0); j < 5; j++) { const n = pkt(j + 1), e = n.clone().sub(p), h = e.length(), f = r * (0.8 + 0.35 * Math.sin(j * 2.1 + k) ** 2 + 0.3 * Math.max(0, Math.sin(this.uhr * 4 - (k + j) * 0.55))); q.setFromUnitVectors(HOCH, e.divideScalar(h || 1)); M.setMatrixAt(i++, m.compose(p, q, V(f, h * 1.04, f))); p = n; }
+    };
     for (const g of this.glieder) { const w = 0.05 * (1 + 0.18 * Math.sin(this.uhr * 3 + i)), a = g.o.localToWorld(V(-0.1 * g.seite, 0, 0.28)), b = g.o.localToWorld(V(0.02, -g.l1 * 0.5, 0.36)), c = g.u.localToWorld(V(0, -0.1, 0.3)); strang(k, a, w * 1.2); strang(a, b, w); strang(b, c, w * 0.9); }
-    M.instanceMatrix.needsUpdate = true; M.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(this.uhr * 2.4);
+    M.instanceMatrix.needsUpdate = true; M.material.emissiveIntensity = 0.55 + 0.2 * Math.sin(this.uhr * 2.4);
   }
   // Glühender Riss: einmal gezeichnet (dunkler Spalt mit Seitenrissen, darin die Glut), auf Streifen gelegt, die dem Boden folgen.
   // Er wächst über den Zeichenbereich; an einem Pfeiler ist Schluss
@@ -396,7 +399,7 @@ export class Siegelkoloss extends Riese {
     const S = W.riss, K = this.rissNetz, D = this.rissDunkel; if (!K) return; const Z = this.zustand, t = this.zt;
     if (Z === 'riss' && t >= S.warn && t < S.warn + 0.4 && !this.rissDa && this.risse) { this.rissDa = true; this.rissLegen(); K.visible = D.visible = true; } if (Z !== 'riss' || t < S.warn) this.rissDa = false;
     if (!K.visible) return; this.rissSeit += dt; const lang = Math.max(...(this.risse || [{ l: S.laenge }]).map(q => q.l)), i = klemm(Math.floor(this.rissSeit * S.tempo / lang * this.rissN), 0, this.rissN); this.rissForm.setDrawRange(0, i * 36);
-    const aus = klemm((this.rissSeit - 1) / S.glut, 0, 1); K.material.color.setScalar(1.6 * (1 - aus) ** 1.4); D.material.opacity = 0.95 * (1 - klemm((this.rissSeit - S.glut - 1.5) / 2, 0, 1)); if (D.material.opacity <= 0.01) K.visible = D.visible = false;
+    const aus = klemm((this.rissSeit - 1) / S.glut, 0, 1); K.material.color.setScalar(1.35 * (1 - aus) ** 1.4); D.material.opacity = 0.95 * (1 - klemm((this.rissSeit - S.glut - 1.5) / 2, 0, 1)); if (D.material.opacity <= 0.01) K.visible = D.visible = false;
     if (dt > 0 && this.risse) while (this.rissVorn < i) { const j = ++this.rissVorn; if (j % 5) continue; for (const q of this.risse) { const l = q.l * j / this.rissN, p = V(q.a.x + Math.sin(q.w) * l, 0, q.a.z + Math.cos(q.w) * l); p.y = this.boden(p.x, p.z) + 0.15; this.fx.splitter?.(p, { n: 9, farbe: STEIN, tempo: 4.2, dauer: 0.9, groesse: 0.1, stoff: 'stein' }); this.fx.funken?.(p, GRUEN, 7, 4.5, 0.45); if (j % 10 === 0) this.fx.rauch?.(p, { n: 2, farbe: '#6d6f45', groesse: 0.9, dauer: 1.3, tempo: 1.6 }); } }
   }
   // Fliegen: ein Teil kreist immer um den Kopf, der Rest fliegt mit dem Schwarm
