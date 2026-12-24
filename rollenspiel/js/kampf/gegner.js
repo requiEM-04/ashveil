@@ -493,6 +493,7 @@ export class Gegner {
       const mitte = G.glieder[0]?.platz.p;
       const fern = (r) => !mitte || H.every(h => h.tot || Math.hypot(h.fuss.x - mitte.x, h.fuss.z - mitte.z) > r);
       const am = G.ausloeser && H.some(h => !h.tot && Math.hypot(h.fuss.x - G.ausloeser.p[0], h.fuss.z - G.ausloeser.p[2]) < G.ausloeser.r && Math.abs(h.fuss.y - G.ausloeser.p[1]) < 6);
+      if (G.zustand === 'lauern' && G.sperre?.()) continue;   // wartet auf den großen Gegner (riese.js)
       if (G.zustand === 'lauern' && G.nach != null) {
         // Welle: wartet auf die vorige Gruppe, kommt nach pause s von selbst; der eigene Auslöser weckt sie immer
         if (am) this.gruppeWecken(G);
