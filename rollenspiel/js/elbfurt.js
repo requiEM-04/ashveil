@@ -669,6 +669,9 @@ const NPC = {
   gefangener: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Idle_2'] },
   // Insel 14: Vorsteherin des Hospizes
   vorsteherin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#2c3a63', leder: '#2a2119', messing: '#8a7a55', haar: '#1b1512' }, stand: ['Leute_Heiler', 'Idle'] },
+  // Insel 15: zwei Geheilte aus dem Hospiz, wenn das Bruchstück dort geblieben ist
+  geheilt_a: { farben: { stoff_wams: '#8a7d62', stoff_hose: '#4a4032', strumpf: '#5b5140', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Reden', 'Idle_2'] },
+  geheilt_b: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.93, farben: { stoff: '#6a4a2c', leder: '#2a2119', messing: '#8a7a55', haar: '#1b1512' }, stand: ['Leute_Heiler', 'Idle'] },
   ilka: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#3a1216', leder: '#1b1511', messing: '#5a4a35', haar: '#120e0c' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -691,6 +694,7 @@ const FIGUR = {
   gaertner_west: { datei: 'haendler', groesse: 0.97, ton: [0.78, 0.92, 0.62], haut: 0.86 }, gaertner_ost: { datei: 'yahya', groesse: 1.0, ton: [1.15, 0.66, 0.5], haut: 0.74 },
   ritter: { datei: 'yahya', groesse: 1.03, ton: [1.2, 0.5, 0.4], haut: 0.8 }, ritter_wund: { datei: 'yahya', groesse: 1.0, ton: [1.0, 0.46, 0.4], haut: 0.7 }, gefangener: { datei: 'kaempfer', groesse: 0.98, ton: [0.95, 0.72, 0.55], haut: 0.85 },   // Insel 13
   vorsteherin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 2.0, 2.7], haut: 0.8 },   // Insel 14
+  geheilt_a: { datei: 'heiler', groesse: 0.97, ton: [1.1, 0.95, 0.72], haut: 0.82 }, geheilt_b: { datei: 'margarete', groesse: 0.91, ton: [4.6, 3.7, 2.5], haut: 0.76 },   // Insel 15
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },

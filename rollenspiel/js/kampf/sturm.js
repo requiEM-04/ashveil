@@ -53,12 +53,12 @@ export class Sturm {
     m.colorNode = U.luft.mul(mix(float(0.72), float(1.16), n2.b)); m.opacityNode = dicht.mul(rund).mul(da).mul(U.eile.mul(0.35).add(0.5)).mul(smoothstep(0, 1.6, szeneTiefe().sub(positionView.z.negate())));
     const o = new T.Mesh(karten(n, 1213), m); o.frustumCulled = false; o.renderOrder = 26; return this.schwade = o;
   }
-  // Die Wand: ein Zylinder um die Insel, anfangs nur im Süden zu sehen, im Auge des Sturms ringsum. Oben reißt sie in Türmen ab
+  // Die Wand: ein Zylinder um die Insel, anfangs nur im Südosten zu sehen (vom Westufer aus hinter der Brücke), im Auge des Sturms ringsum. Oben reißt sie in Türmen ab
   wandBauen(mitte) {
     const { uv, positionLocal, texture, vec2, float, smoothstep, mix, max } = T.TSL, U = this.U, N = rauschen(), B = bildLaden(), g = new T.CylinderGeometry(WAND.radius, WAND.radius * 0.94, WAND.hoch, 72, 1, true), q = uv(), t = U.zeit;
     const m = new T.MeshBasicNodeMaterial({ name: 'sturmwand', transparent: true, depthWrite: false, fog: false, side: T.DoubleSide });
     // Bild der Wand (texturen/sandwand.webp: Licht, Deckung, Tiefe), zwei Lagen gegeneinander: hinten die hohe, davor eine niedrige, schnellere. Rauschen lässt die Ballen quellen
-    const n1 = texture(N, vec2(q.x.mul(9).add(t.mul(0.010)), q.y.mul(1.0).sub(t.mul(0.028)))), quell = vec2(n1.r.sub(0.5).mul(0.010), n1.g.sub(0.5).mul(0.075)), sued = mix(smoothstep(0.05, 0.6, positionLocal.z.div(WAND.radius)), float(1), U.auge), senken = sued.oneMinus().mul(0.55);
+    const n1 = texture(N, vec2(q.x.mul(9).add(t.mul(0.010)), q.y.mul(1.0).sub(t.mul(0.028)))), quell = vec2(n1.r.sub(0.5).mul(0.010), n1.g.sub(0.5).mul(0.075)), sued = mix(smoothstep(0.05, 0.6, positionLocal.z.mul(0.70).add(positionLocal.x.mul(0.72)).div(WAND.radius)), float(1), U.auge), senken = sued.oneMinus().mul(0.55);
     const hinten = texture(B, vec2(q.x.mul(2).add(t.mul(0.0011)), q.y.add(senken)).add(quell)), vorn = texture(B, vec2(q.x.mul(3).sub(t.mul(0.0021)).add(0.37), q.y.mul(1.65).add(senken)).add(quell.mul(1.4)));
     const oben = q.y.mul(1.65).add(senken), vda = vorn.g.mul(smoothstep(0.99, 0.94, oben)), hda = hinten.g.mul(smoothstep(0.995, 0.96, q.y.add(senken))), licht = mix(hinten.r.mul(0.92), vorn.r.mul(0.80), vda), fern = mix(float(0.24), float(0.10), vda);
     m.colorNode = mix(mix(U.tief, U.hell, licht), U.luft, smoothstep(0.24, 0.05, q.y).mul(0.6).add(fern)); m.opacityNode = vda.add(hda.mul(vda.oneMinus())).mul(max(U.wand, 0)).mul(smoothstep(0, 0.15, sued));

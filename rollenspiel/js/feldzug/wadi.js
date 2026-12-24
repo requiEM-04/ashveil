@@ -1,5 +1,5 @@
-// Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf den Inseln 11 bis 14. Texte in
-// texte/wadi.js und wadi12.js bis wadi14.js.
+// Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf den Inseln 11 bis 15. Texte in
+// texte/wadi.js und wadi12.js bis wadi15.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { REGIONEN, regionVon } from '../regionen.js?v=n0.122';
@@ -9,6 +9,7 @@ import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './tex
 import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.122';
 import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.122';
 import { vorsteherin, yahya_hospiz, schrein, GEDANKEN14 } from './texte/wadi14.js?v=n0.122';
+import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.122';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const LEUTE12 = { yahya_wadi: [yahya_garten, 'Yahya'], gaertner_west: [gaertner_west, 'dem Gärtner aus dem Westen'], gaertner_ost: [gaertner_ost, 'dem Gärtner aus dem Osten'] };
@@ -42,6 +43,7 @@ export function wadi(k) {
   if (I === '12') return gaerten({ k, E, L, B, M, H, licht, F, denken: denker(12, GEDANKEN12) });
   if (I === '13') return schluchten({ k, E, L, B, M, H, licht, F, denken: denker(13, GEDANKEN13) });
   if (I === '14') return hospiz({ k, E, L, B, M, H, licht, F, denken: denker(14, GEDANKEN14) });
+  if (I === '15') return bruecke({ k, E, L, B, M, H, licht, F, denken: denker(15, GEDANKEN15) });
   if (I !== '11') return H;
 
   // ---------- Insel 11: der erste Brunnen ----------
@@ -205,6 +207,52 @@ function hospiz({ k, E, L, B, M, H, licht, F, denken }) {
     if (n === 4 && !L.merke('w14_hospiz_saal')) merken('w14_hospiz_saal');
     if (B.hofFrei && !L.merke('w14_hospiz_hof')) { merken('w14_hospiz_hof'); denken('traeger'); }
     if (klar() && !L.merke('w14_hospiz')) { merken('w14_hospiz'); denken('klar'); }
+  };
+  return H;
+}
+
+// ---------- Insel 15: die Brücke von Safra ----------
+function bruecke({ k, E, L, B, M, H, licht, F, denken }) {
+  const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), fertig = () => L.merke('w15_bericht'), klar = () => !!B?.besiegt, O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder);
+  // Am versperrten Tor, nach dem Sturm auf dem Platz der Brücke. Die zwei Geheilten kommen nur, wenn das Bruchstück im Hospiz geblieben ist
+  if (!L.merke('w14_geblieben')) { stellen(fig.geheilt_a, null); stellen(fig.geheilt_b, null); }
+  let lage = '';
+  const ordnen = () => { const n = klar() ? 'platz' : 'ufer'; if (n === lage || E.offen()) return; const erst = !lage; lage = n; if (n === 'platz' || !erst) { stellen(fig.yahya_wadi, n === 'platz' ? O.platz_a : O.lager_b); stellen(fig.waechter, n === 'platz' ? O.platz_b : O.lager); } };
+  ordnen();
+  // Was von der Maske zu sehen ist: erst liegt sie auf dem Platz, danach hängt sie am Tor oder ist fort
+  let maskeWo = ''; const maskeOrdnen = gleich => { const n = !klar() ? '' : !fertig() ? 'boden' : L.merke('w15_ans_tor') ? 'tor' : 'fort'; if (n === maskeWo || E.offen()) return; maskeWo = n; if (n) B.maskeZeigen(n === 'fort' ? null : n, !gleich && n !== 'boden'); };
+  maskeOrdnen(true);
+  const nicht = () => !E.offen() && (!klar() || fertig());
+  if (fig.yahya_wadi) E.person(fig.yahya_wadi, yahya_bruecke, 'Yahya', { wenn: nicht }); if (fig.waechter) E.person(fig.waechter, waechter_bruecke, 'dem Wächter', { wenn: nicht });
+  if (fig.geheilt_a && L.merke('w14_geblieben')) k.ansprechen.neu({ p: () => fig.geheilt_a.k.huelle.position, r: 3.4, hoch: 1.4, text: 'Mit den Geheilten reden', wenn: () => !E.offen(), los: () => E.starten('geheilte', geheilte, { rollen: { geheilt_a: fig.geheilt_a, geheilt_b: fig.geheilt_b }, wer: 'geheilt_a' }) });
+  k.ansprechen.neu({ p: () => B?.maskeOrt || B?.mitte, r: 6.5, hoch: 0.6, text: 'Über die Maske entscheiden', wenn: () => !E.offen() && klar() && !fertig() && lage === 'platz', los: () => E.starten('maske', maske, { rollen: { yahya_wadi: fig.yahya_wadi, waechter: fig.waechter }, wer: 'waechter' }) });
+
+  // Das Irrlicht führt durch den Hohlweg ins Bett, unter den Bögen durch, am Pfeiler hinauf und von Horn zu Horn. Tönt ein Horn, eilt es in den nächsten Windschatten
+  const nah = (x, z, r) => Math.hypot(F().x - x, F().z - z) < r;
+  let ziel = 'hin', da = 0, t = 0, schutz = null, boen = 0, war = B ? 3 - B.stehen : 0;
+  const naechstes = () => {
+    const p = F(), oben = B?.aufBruecke(p); if (klar()) return fertig() ? 'fort' : 'mitte';
+    if (oben) { if (B.eigen === 'auge') return 'mitte'; const h = B.H_.filter(h => !h.z.tot).sort((a, b) => Math.abs(a.z.p.x - p.x) - Math.abs(b.z.p.x - p.x))[0]; return h ? 'horn_' + h.i : 'mitte'; }
+    if (p.x < -38 && p.y > 6.5) return ziel === 'hohl' || L.gesagt('waechter_bruecke.erst') || L.gesagt('yahya_bruecke.erst') || p.z > 12 ? 'hohl' : 'hin';
+    if (p.x < -20 && p.z > 24) return 'hohl'; if (p.z > 2 && p.x > 12) return 'auf_ost'; if (p.z < -4 && p.x < 2 || p.x < -12 && p.y > .9) return 'auf'; return 'bett';
+  };
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+  const schuetzen = () => {   // jede Böe: hin, warten, danach weiter
+    const an = !!B?.boe && B.aufBruecke(F()); if (an && !schutz) { const l = schutz = B.schutzOrt(F()); if (licht) { licht.ruft = true; licht.weg([[l.p[0], l.p[1] + 1.2, l.p[2]], [l.p[0], l.p[1] + 1.4, l.p[2]]]); } boen++; } else if (!an && schutz) { schutz = null; ziel = ''; if (licht) licht.ruft = false; if (boen === 1) denken('boe'); }
+  };
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; da += dt; schuetzen();
+    if (da > 3.5 && !klar()) denken('ankunft');
+    if (da > 8.5 && !L.stufe('safra') && !klar()) E.folgen({ stufe: { safra: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; if (!schutz) fuehren(); ordnen(); if (!B) return; maskeOrdnen();
+    const p = F(), oben = B.aufBruecke(p), n = 3 - B.stehen;
+    if (!klar()) {
+      if (p.y < 1.6 && p.z > 30 && p.x > -24) denken('bett'); if (B.gestockt0) denken('stocken'); if (p.y < 3 && p.z < -8 && nah(-6, -14, 9)) denken('lager'); if (p.y < 3 && nah(-15.4, -9.4, 4) && L.merke('gedanke_w15_lager')) denken('aufstieg');
+      if (n !== war) { war = n; if (n === 1) denken('eins'); if (n === 2) denken('zwei'); } if (B.weniger && oben && nah(0, 0, 9) && B.eigen === 'sturm') denken('weniger'); if (B.eigen === 'auge' && B.zt > 2 && B.zustand === 'auge') denken('auge');
+    }
+    if (B.eigen !== 'ruht' && B.eigen !== 'sturm' && !L.merke('w15_bruecke_hoerner')) merken('w15_bruecke_hoerner');
+    if (klar() && !L.merke('w15_bruecke')) { merken('w15_bruecke'); denken('klar'); }
   };
   return H;
 }

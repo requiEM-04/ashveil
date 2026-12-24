@@ -7,8 +7,10 @@
 //           sie läuft ganz für sich. Ist sie besiegt, zieht der Sturm ab, die Fallgatter gehen auf, marker.boss.merke ist gemerkt.
 // Nach außen ein großer Gegner: Ziele sind die Hörner und im Auge die der Maske. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand. Den eigenen
 // Helden schiebt jeder selbst (steuerung.wind), Schaden verteilt der Gastgeber.
+//   Folgen der Entscheidung im Hospiz (gemerkt, beim Gastgeber): w14_mitgenommen lässt die Leiber im Bett je einmal erstarren, damit oder mit
+//   w14_splitter fällt auch die Maske einmal von selbst; w14_versteckt: ein Maskierter auf dem Platz fehlt, er sucht noch.
 // marker.boss: { art: 'sturmbruecke', datei (glb mit sturmhorn, hornrest, fallgatter), titel, mitte, merke, feld: { x, z, platz, platzZ, y }, hoerner: [{ p, dreh, gruppe }],
-//   lee: [{ p, r }], gatter: [{ p, dreh }], maske: { … wie marker.boss der Fliegenmaske }, wachen: [Gruppen, die fort sind, wenn alles gemerkt ist] }
+//   lee: [{ p, r }], amTor: { p, dreh, gr }, stocken: Gruppe der Leiber im Flussbett, weniger: [Gruppe, Glied, das fehlen kann], gatter: [{ p, dreh }], maske: { … wie marker.boss der Fliegenmaske }, wachen: [Gruppen, die fort sind, wenn alles gemerkt ist] }
 import * as T from 'drei';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.122';
 import { R } from '../physik.js?v=n0.122';
@@ -21,7 +23,7 @@ const ORDNER = new URL('../../../modelle/', import.meta.url).href;
 export const S = {
   horn: 110, mehrSpieler: 0.5, xp: 40, auf: 2.6, hub: 2.2,
   boe: { erst: 3.5, pause: [15, 12, 9], warn: 2.3, dauer: 1.7, tempo: 5.4, takt: 0.55, schaden: 5, taumeln: 1.1 },   // pause nach Zahl der Hörner, die noch stehen: 1, 2, 3
-  luft: { ruht: 0.16, sturm: 0.60, jeHorn: 0.09, auge: 0.30 }, still: 3.2, klar: 7, stocken: 0.8, fern: 2.5,
+  luft: { ruht: 0.27, sturm: 0.60, jeHorn: 0.09, auge: 0.30 }, still: 3.2, klar: 7, stocken: 0.8, starr: 3.6, fern: 2.5,
 };
 const ZUSTAND = ['ruht', 'sturm', 'auge', 'klar', 'fertig'];
 const WORTE = {
@@ -72,12 +74,12 @@ export class Sturmbruecke {
   }
 
   zuruecksetzen(erst = false) {
-    Object.assign(this, { eigen: 'ruht', zt: 0, boe: null, boeT: S.boe.erst, fernT: 0, gesagt: new Set(), gestockt: false, oben: [] });
+    if (this.mBild) this.gruppe.remove(this.mBild); Object.assign(this, { eigen: 'ruht', mWo: undefined, mBild: null, zt: 0, boe: null, boeT: S.boe.erst, fernT: 0, gesagt: new Set(), gestockt: false, oben: [] });
     for (const h of this.H_) { h.z.tot = false; h.z.voll = h.z.wert = S.horn * this.mal(); h.z.leuchten = 0; h.ganz.visible = true; h.rest.visible = false; h.c.setEnabled(true); }
     if (!erst) this.maske.zuruecksetzen(); this.gatterOrdnen(true); if (this.karte) this.karte[this.M.merke] = false; this.leiste.classList.remove('an'); this.anzeige = this.nach = 1;
   }
   endzustand() {
-    this.eigen = 'fertig'; this.zt = 99; this.boe = null; for (const h of this.H_) this.brechen(h, true); this.maske.endzustand(); this.gatterOrdnen(true);
+    this.eigen = 'fertig'; this.zt = 99; this.boe = null; for (const h of this.H_) this.brechen(h, true); this.maske.endzustand(); this.maske.leib?.bild(0, 0, { mitte: this.mitte, boden: () => 0, sicht: false }); this.gatterOrdnen(true);
     if (!this.gast) for (const i of this.M.wachen || []) { const G = this.gegner.gruppen?.[i]; if (G) { for (const g of G.glieder) this.gegner.schlafen?.(g); G.zustand = 'besiegt'; } }
     if (this.karte) this.karte[this.M.merke] = true; this.leiste.classList.remove('an'); this.anzeige = this.nach = 0; this.zieleNachfuehren();
   }
@@ -104,7 +106,7 @@ export class Sturmbruecke {
     this.windBild(dt); this.zieleNachfuehren(); this.bild(dt);
   }
   rechnen(dt) {
-    if (this.H.length !== this.spieler) { const alt = this.mal(); this.spieler = this.H.length; const f = this.mal() / alt; for (const h of this.H_) { h.z.voll *= f; h.z.wert *= f; } }
+    this.folgenRechnen(); if (this.H.length !== this.spieler) { const alt = this.mal(); this.spieler = this.H.length; const f = this.mal() / alt; for (const h of this.H_) { h.z.voll *= f; h.z.wert *= f; } }
     this.zt += dt; const B = S.boe;
     if (this.eigen === 'ruht') { if (this.oben.length) { this.setze('sturm'); this.boeT = B.erst; this.einmal('sturm'); } }
     else if (this.eigen === 'sturm') {
@@ -116,6 +118,26 @@ export class Sturmbruecke {
     } else if (this.eigen === 'klar' && this.zt > S.klar) this.setze('fertig');
     if (this.boe) this.boeRechnen(dt);
   }
+  folgenRechnen() {
+    const M = this.M, G = this.gegner.gruppen; if (!G || !this.gemerkt || this.besiegt) return;
+    if (M.stocken != null && this.gemerkt('w14_mitgenommen')) for (const g of G[M.stocken]?.glieder || []) {
+      if (g.zustand === 'lauern') g.starrWar = false; else if (g.aktiv && !g.tot && !g.starrWar && g.zustand === 'jagen' && this.H.some(h => !h.tot && Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < 6)) { g.starrWar = true; this.gestockt0 = true; this.gegner.halten?.(g, S.starr); this.fx.funken?.(g.rumpf, '#2fc9b4', 9, 2.4, 0.5); }
+    }
+    if (M.weniger && this.gemerkt('w14_versteckt')) { const Q = G[M.weniger[0]], g = Q?.glieder[M.weniger[1]]; this.weniger = true; if (g?.aktiv && g.zustand === 'lauern') this.gegner.schlafen?.(g); }
+  }
+  // Die zerbrochene Maske nach dem Kampf (feldzug/wadi.js). 'boden': zwei Hälften auf dem Platz, wenn man wiederkommt und noch nichts entschieden
+  // ist; 'tor': sie hängt innen über dem Osttor; null: fort. Nach dem Kampf liegen erst die echten Stücke da (riese.js abfallen)
+  maskeZeigen(wo, rauch = false) {
+    const N = this.maske.N, O = this.maske.ruheLage; if (this.mWo === wo) return; this.mWo = wo; if (wo !== 'boden' || this.maske.zustand === 'fertig') for (const n in O) N[n].visible = false; if (wo !== 'boden') N.nest.visible = false;
+    if (rauch) this.fx.rauch?.(V(...this.M.maske.p).setY(this.M.maske.p[1] + 0.6), { n: 14, farbe: '#4a3a34', groesse: 1.5, dauer: 2, tempo: 1.6 });
+    if (this.mBild) { this.gruppe.remove(this.mBild); this.mBild = null; } if (!wo || wo === 'boden' && this.maske.zustand !== 'fertig') return;
+    const G = this.mBild = new T.Group(); for (const [n, s] of [['schale_l', 1], ['schale_r', -1]]) {
+      const k = N[n].clone(true), H = new T.Group(); k.visible = true; k.position.copy(O[n].p); k.quaternion.copy(O[n].q); k.traverse(o => { if (o.name.includes('auge_')) o.visible = false; if (o.name.includes('rest_')) o.visible = true; });
+      H.add(k); if (wo === 'boden') { H.rotation.set(-1.42, 0, s * 0.35); H.updateMatrixWorld(true); const b = new T.Box3().setFromObject(H); H.position.set(s * 1.5 - (b.min.x + b.max.x) / 2, -b.min.y - 0.12, s * 0.5 - (b.min.z + b.max.z) / 2); } else { H.position.x = s * 0.07; H.rotation.z = -s * 0.05; } G.add(H);
+    }
+    if (wo === 'boden') G.position.set(...this.M.maske.p); else { G.position.set(...this.M.amTor.p); G.rotation.y = this.M.amTor.dreh; G.scale.setScalar(this.M.amTor.gr); } this.gruppe.add(G);
+  }
+  get maskeOrt() { return this.besiegt ? (this.mOrt ||= V(...this.M.maske.p)) : null; }
   erwachen() { if (this.eigen === 'auge' && this.zt > S.still) this.maske.erwachen(); }
   augeAuf() { this.setze('auge'); this.melden('auge'); if (this.karte) this.karte[this.M.merke + '_hoerner'] = true; }
   klaren() { this.setze('klar'); this.melden('klar'); this.gatterOrdnen(); if (this.karte) this.karte[this.M.merke] = true; }
@@ -127,7 +149,7 @@ export class Sturmbruecke {
   }
   boeRechnen(dt) {
     const B = S.boe, b = this.boe; b.t += dt; const t = b.t - B.warn; if (t < 0) return;
-    if (!b.taumel) { b.taumel = true; for (const g of this.gegner.liste || []) if (g.aktiv && !g.tot && !g.gr?.sperre && this.aufBruecke(g.p) && !this.imLee(g.p)) { this.gegner.halten?.(g, B.taumeln); if (g.p.z > -1.5) this.gegner.schub?.(g, V(0, 0, -1), 0.8); } }
+    if (!b.taumel) { b.taumel = true; for (const g of this.gegner.liste || []) if (g.aktiv && !g.tot && g.gr?.zustand === 'kampf' && !['lauern', 'aufstehen'].includes(g.zustand) && this.aufBruecke(g.p) && !this.imLee(g.p)) { this.gegner.halten?.(g, B.taumeln); if (g.p.z > -1.5) this.gegner.schub?.(g, V(0, 0, -1), 0.8); } }
     if (t < B.dauer && t >= b.takte * B.takt) { b.takte++; for (const h of this.oben) if (!this.imLee(h.fuss)) this.treffen(h, B.schaden); }
     if (t > B.dauer) this.boeEnde();
   }
