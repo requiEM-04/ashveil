@@ -21,7 +21,7 @@ export class Verbindung {
 
   pcBauen() {
     const pc = this.pc = new RTCPeerConnection({ iceServers: ICE });
-    this.macht = false; this.ignorieren = false;
+    this.macht = false; this.ignorieren = false; this.eisWarte = [];   // ICE-Kandidaten, die vor der Beschreibung ankommen
     this.kStand = pc.createDataChannel('stand', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     this.kEreignis = pc.createDataChannel('ereignis', { negotiated: true, id: 1, ordered: true });
     for (const k of [this.kStand, this.kEreignis]) {
@@ -48,8 +48,10 @@ export class Verbindung {
         this.ignorieren = !this.hoeflich && zusammen;
         if (this.ignorieren) return;
         await pc.setRemoteDescription(m.sdp);
+        for (const ice of this.eisWarte.splice(0)) await pc.addIceCandidate(ice).catch(() => {});   // von einem verworfenen Angebot: darf scheitern
         if (m.sdp.type === 'offer') { await pc.setLocalDescription(); this.signal({ sdp: pc.localDescription.toJSON() }); }
       } else if (m.ice) {
+        if (!pc.remoteDescription) { this.eisWarte.push(m.ice); return; }
         try { await pc.addIceCandidate(m.ice); } catch (e) { if (!this.ignorieren) console.warn('Netz: ICE', e); }
       }
     } catch (e) { console.warn('Netz: Aushandlung', e); }

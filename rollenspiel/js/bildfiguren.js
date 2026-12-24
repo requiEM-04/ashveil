@@ -8,7 +8,7 @@
 // Atlas: Spalte = Art, Zeile = Richtung. Richtung w zeigt die Figur, wie die Kamera sie aus dem Winkel w·30° (in Blickrichtung der
 // Figur gemessen, gegen den Uhrzeigersinn von oben) sieht.
 import * as T from 'drei';
-import { LUFT } from './himmel.js?v=n0.118';
+import { LUFT } from './himmel.js?v=n0.119';
 
 export const WINKEL = 12;
 const ZB = 96, ZH = 170;          // Pixel je Zelle; die Karten zeigen sich erst ab etwa 18 m, dort ist eine Figur höchstens ~90 px hoch

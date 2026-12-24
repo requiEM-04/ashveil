@@ -300,8 +300,8 @@ export const ELEMENTE = {
       lang: { form: 'feuerball', tempo: 26, schaden: [10, 26], flaeche: { r: [3, 6], schaden: [8, 21] }, brand: [2.4, 3.6], lache: true },
       q: { form: 'kette', schaden: 18, faktor: 0.7, ziele: 3, sprung: 5.5, weite: 120, abkling: 14, blut: 2 },
       e: { form: 'ring', r: 4.5, schaden: 20, abfall: 0.4, abkling: 16, heilJe: 4 },
-      // F Blutmond: alle Blutenden in r m platzen (platzen + jeStapel je Stapel), der Held saugt saugen davon als Leben auf
-      f: { form: 'blutmond', weite: 32, r: 15, platzen: 20, jeStapel: 8, saugen: 0.5 },
+      // F Blutmond: alle in r m verlieren platzen Leben, Blutende dazu jeStapel je Stapel, der Held saugt saugen davon als Leben auf
+      f: { form: 'blutmond', weite: 32, r: 15, platzen: 40, jeStapel: 9, saugen: 0.3 },
     },
   },
 };

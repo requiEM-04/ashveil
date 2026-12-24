@@ -5,10 +5,10 @@
 // dreck.py). Stein zeigt sich über Licht und Schatten auf Bruchflächen, nie über Umrisse oder leuchtende Kanten.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
-import { zuf, zw } from './teilchen.js?v=n0.118';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.118';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.118';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.119';
+import { zuf, zw } from './teilchen.js?v=n0.119';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.119';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.119';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, mix, smoothstep, clamp, length, abs, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 

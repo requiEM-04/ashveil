@@ -5,10 +5,10 @@
 //  · Funken und dünner Rauch aus dem Teilchen-Vorrat des Zauberbilds (bilder, setzt start.js), nur in Kameranähe.
 // Je Szene zwei Aufrufe (Schein, Glut), egal wie viele Feuer.
 import * as T from 'drei';
-import { blatt, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.118';
-import { szeneTiefe } from './feuer.js?v=n0.118';
-import { LICHT_GRUND } from './teilchen.js?v=n0.118';
-import * as toene from './toene_datei.js?v=n0.118';
+import { blatt, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.119';
+import { szeneTiefe } from './feuer.js?v=n0.119';
+import { LICHT_GRUND } from './teilchen.js?v=n0.119';
+import * as toene from './toene_datei.js?v=n0.119';
 
 const { Fn, float, vec2, vec3, vec4, uniform, attribute, varying, positionGeometry, positionWorld, texture, length, smoothstep, mix, clamp, max, sin, pow, dot, exp, instanceIndex, cameraPosition } = T.TSL;
 const zuf = Math.random, zw = (a, b) => a + zuf() * (b - a), v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -127,10 +127,10 @@ export class Feuerstellen {
     if (neu) this.an.needsUpdate = true;
     if (toene.FEUER_TON.an) this.klingen(kam);
   }
-  // das nächste brennende Feuer knistert; leise ab dem Rand, größere lauter
+  // das nächste brennende Feuer knistert; leise ab dem Rand, größere lauter. Das Höllentor (schein.innen) ist kein Holzfeuer und bleibt stumm
   klingen(kam) {
     let bestes = null, laut = 0;
-    for (const f of this.liste) { if (!f.funken) continue; const u = 1 - f.p.distanceTo(kam) / (TON_WEIT * (0.45 + 0.55 * f.gr)), l = u > 0 ? u * u * (0.45 + 0.55 * f.gr) * Math.min(1, f.m?.an ?? 1) : 0; if (l > laut) { laut = l; bestes = f; } }
+    for (const f of this.liste) { if (!f.funken || f.schein?.innen) continue; const u = 1 - f.p.distanceTo(kam) / (TON_WEIT * (0.45 + 0.55 * f.gr)), l = u > 0 ? u * u * (0.45 + 0.55 * f.gr) * Math.min(1, f.m?.an ?? 1) : 0; if (l > laut) { laut = l; bestes = f; } }
     this.tonOrt = bestes?.p ?? this.tonOrt; if (this.tonOrt) toene.schleife('lagerfeuer', this.tonOrt, laut);
     this.tonLaut = laut; this.tonFeuer = bestes;
   }

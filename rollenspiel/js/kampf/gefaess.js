@@ -14,12 +14,12 @@
 // Stab: modelle/gegner/gefaess_stab.glb.
 // Rechnen: allein oder Gastgeber; Gäste folgen dem Stand (Apsis.stand().g) und zeichnen die Angriffe selbst.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.118';
-import { Held } from '../held.js?v=n0.118';
-import { FallWaffe } from './fallwaffe.js?v=n0.118';
-import * as toene from './toene_datei.js?v=n0.118';
-import { trefferGlut } from './verkohlen.js?v=n0.118';
-import { figurAnziehen } from '../figuren56.js?v=n0.118';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.119';
+import { Held } from '../held.js?v=n0.119';
+import { FallWaffe } from './fallwaffe.js?v=n0.119';
+import * as toene from './toene_datei.js?v=n0.119';
+import { trefferGlut } from './verkohlen.js?v=n0.119';
+import { figurAnziehen } from '../figuren56.js?v=n0.119';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
