@@ -113,7 +113,7 @@ export function geschichte(k) {
   }
 
   // ---------- Insel 8: Streit auf der Brücke, danach kämpfen die Bleibenden mit ----------
-  const HEER = ['rottmeister', 'wache_rott'], STADT = ['wachtmeister', 'stadtwache_3'];
+  const HEER = ['rottmeister', 'wache_rott'];   // die anderen gehören zur Stadt
   const auf = I === '8' ? Object.fromEntries(k.figuren.map(f => [f.art, f])) : {}, mann = I === '8' && k.figuren.length ? new Mannschaft(k, k.figuren) : null;
   const bleibt = f => !L.merke('bruecke_auf') && (HEER.includes(f.art) ? !L.merke('bruecke_stadt') : !L.merke('bruecke_heer'));
   const rufer = () => L.merke('bruecke_stadt') ? 'Wachtmeister' : 'Rottmeister';
