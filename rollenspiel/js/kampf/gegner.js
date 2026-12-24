@@ -826,9 +826,11 @@ export class Gegner {
     } else if (g.zustand === 'lauern') {
       // steht und schwankt; ab und zu ein paar schlurfende Schritte um den Platz; kommt ein Held näher, dreht er sich zu ihm
       // (leise Gruppen nicht: sie verraten nicht, dass sie wach sind)
-      g.t -= dt; dreh = g.liegt ? 0 : 1.2;
-      if (g.liegt) g.t = 99;
-      blickZiel = d < (g.gr?.radius ?? 14) + (g.gr?.leise ? 0 : 10) ? zuHeld : g.wander ? Math.atan2(g.wander.x - g.p.x, g.wander.z - g.p.z) : g.blick;
+      // im Gespräch (g.redet, geschichte.js) bleibt er stehen und sieht den Helden an
+      g.t -= dt; dreh = g.liegt ? 0 : g.redet ? 3.2 : 1.2;
+      if (g.liegt || g.redet) g.t = Math.max(g.t, g.liegt ? 99 : 1.5);
+      if (g.redet) g.wander = null;
+      blickZiel = g.redet || d < (g.gr?.radius ?? 14) + (g.gr?.leise ? 0 : 10) ? zuHeld : g.wander ? Math.atan2(g.wander.x - g.p.x, g.wander.z - g.p.z) : g.blick;
       if (g.t <= 0) {
         g.t = 4 + Math.random() * 5;
         const a = Math.random() * Math.PI * 2, r = Math.random() * 2.5, P = g.platz.p;

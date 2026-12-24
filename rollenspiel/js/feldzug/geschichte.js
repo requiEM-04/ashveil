@@ -184,6 +184,7 @@ export function geschichte(k) {
   return {
     schritt(dt, spielt) {
       G.schritt(dt); brueckeSchritt(dt);
+      if (I === '4') { const m = magier(); if (m) m.g.redet = G.an?.id === 'magister'; }   // solange er spricht, steht er still und sieht den Helden an (gegner.js)
       if (spielt && !k.kam.kino) {
         da += dt;
         if (!gedacht && da > 3.5) {
