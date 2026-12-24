@@ -33,6 +33,8 @@ export const REGIONEN = [
     // Das Wadi Zahir (zweite Region): eine Schlucht aus rotem Sandstein, Palmengärten, Stufenbrunnen. trocken: kein Fluss, keine Pfützen, kein Moos
     // offen: nach dem ersten Akt führt der Reisewagen im Lager hierher (feldzug/wadi.js); false: die Region ist nur über die Adresse zu erreichen
     id: 'wadi', titel: 'Wadi Zahir', akt: 'Akt II', inseln: ['11', '12'], trocken: true, offen: true,
+    // Faktoren je Insel für alle Gruppen: der Held kommt mit Talenten, Ausrüstung und Tränken aus dem ersten Akt (staerke an einer Gruppe geht vor)
+    gegner: { 11: { leben: 1.1, schaden: 1.1 }, 12: { leben: 1.25, schaden: 1.25 } },
     tal: { boden: -5, hoehe: 6, dichte: 0.003 },   // Staub steht im Tal
     stimmung: {
       11: { farbe: '#dba45c', nachtFarbe: '#3d4fa6', abend: '#c9743f', tag: 0.4, nacht: 0.34, wolken: -0.3 },   // Der erste Brunnen: Ocker und Gold, nachts Indigo

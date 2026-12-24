@@ -91,7 +91,7 @@ export class Schwarmleib {
       else {
         if ((q.t -= dt) < 0 || !this.S[q.k]) { q.t = zw(1.2, 3.5); let w = Math.random() * summe, k = 0; while (k < this.n - 1 && (w -= G[k]) > 0) k++; if (summe > 0.01) q.k = k; }
         const c = this.S[q.k]; q.w += q.dw * dt * (1 + Math.min(4, c.dreh * 2)); q.u += q.hoch * dt * 0.5; if (q.u < 0 || q.u > 1) { q.hoch *= -1; q.u = Math.max(0, Math.min(1, q.u)); }
-        const frei = c.dicht < 0.08 || summe < 0.02, r = (frei ? 0.9 + q.r * 0.6 : (c.ra + (c.rb - c.ra) * q.u) * q.r) * (1 + wirr * 2.4 * q.r); 
+        const frei = c.dicht < 0.08 || summe < 0.02, r = (frei ? 0.9 + q.r * 0.6 : (c.ra + (c.rb - c.ra) * q.u) * q.r) * (1 + wirr * 2.4 * q.r);
         if (frei && mitte) { z.set(mitte.x + Math.cos(q.w) * r, mitte.y + 0.35 * Math.sin(q.w * 1.7 + i) * r + wirr * 1.2, mitte.z + Math.sin(q.w) * r); }
         else { x.copy(c.b).sub(c.a); if (x.lengthSq() < 1e-6) x.set(0, 1, 0); x.normalize(); y.set(0.28, 0.17, 0.94).cross(x).normalize(); s.copy(x).cross(y); z.copy(c.a).lerp(c.b, q.u).addScaledVector(y, Math.cos(q.w) * r).addScaledVector(s, Math.sin(q.w) * r).addScaledVector(x, Math.sin(q.w * 0.7 + i) * 0.3 * r); z.y += wirr * 1.4 * q.r; }
         const b = boden(z.x, z.z) + 0.08; if (z.y < b) z.y = b; if (!q.da) { q.da = true; q.p.copy(z); } const k = dt > 0 ? 1 - Math.exp(-dt * q.zieh) : 0; s.copy(z).sub(q.p).multiplyScalar(k); q.p.add(s); if (dt > 0) q.v.copy(s).divideScalar(dt).clampLength(0, 9);

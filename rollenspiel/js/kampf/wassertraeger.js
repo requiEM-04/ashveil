@@ -60,7 +60,7 @@ const ART = {
 };
 // Vorderseite des Bauchs, vom Bauchknoten aus: Tiefe z an der Stelle x, y
 const bauchTiefe = (x, y) => { const q = 1 - (x / 0.62) ** 2 - ((y + 0.08) / (y > -0.08 ? 0.68 : 0.7)) ** 2; return q > 0 ? 0.02 + 0.68 * Math.sqrt(q) : null; };
-const X = V(1, 0, 0), HOCH = V(0, 1, 0), UNTEN = V(0, -1, 0);
+const HOCH = V(0, 1, 0), UNTEN = V(0, -1, 0);
 const FINGER = V(0, 0, -1).applyEuler(new T.Euler(0, -0.28, 0)).applyAxisAngle(V(0, 0, 1), -0.99).applyAxisAngle(HOCH, -0.21);   // Achse, um die sich die Finger der linken Hand schließen
 
 export class Wassertraeger extends Riese {
