@@ -11,9 +11,9 @@ import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.121';
 
 export const W = {
   titel: 'Der Brückenbrecher', ruht: 'sinkt zurück in die Lücke', leben: 1100, mehrSpieler: 0.6, zweite: 0.5, xp: 420,
-  panzer: 0.3, panzerOffen: 0.75, giftPanzer: 0.7, brandPanzer: 0.5,               // Holz: Gift zieht ein, Feuer frisst
+  panzer: 0.3, panzerOffen: 0.75, giftPanzer: 0.7, brandPanzer: 0.9,               // Holz: Gift zieht ein, Feuer frisst
   gefaess: 1.0, gefaessTief: 1.5, kette: 95, ketteAnteil: 0.5,
-  gift: 0.85, kugel: 1.25, zauber: 1.0,
+  gift: 0.9, kugel: 1.25, zauber: 1.1,
   gehen: 2.1, drehen: 1.25, nah: 3.4, trittTon: 'brecher_tritt', trittTief: 0,
   steigt: { dauer: 4.5, schlag: 0.95, radius: 2.8, schaden: 15, wucht: 2.4 },
   hieb: { weite: 5.0, winkel: 0.42, warn: 1.12, breite: 1.75, laenge: 3.7, vor: 1.3, schaden: 28, wucht: 2.6, dauer: 2.1, pause: 2.6, schief: 22 },
