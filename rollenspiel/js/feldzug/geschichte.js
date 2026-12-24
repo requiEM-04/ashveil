@@ -179,7 +179,7 @@ export function geschichte(k) {
       if (L.merke('archiv_feuer')) buecher?.weg();
       const ph = k.gruppe?.getObjectByName('phiole'); if (ph) ph.visible = !L.merke('phiole_gefunden');
     }
-    if (pforte && L.merke('kryptaWeg')) { stein?.oeffnen(); if (!stein || stein.t > 1.6) k.marker.kryptaWeg = true; }   // der Ausgang (elbfurt.js) geht mit der Platte auf
+    if (pforte && L.merke('kryptaWeg')) { stein?.oeffnen(L.gesagt('pforte.zeichen') ? 0 : L.merke('kryptaLaut') ? 1.5 : 1); if (!stein || stein.t > 1.6) k.marker.kryptaWeg = true; }   // der Ausgang (elbfurt.js) geht mit der Platte auf
   };
 
   // ---------- Ankommen ----------

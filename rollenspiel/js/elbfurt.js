@@ -17,6 +17,7 @@ import { Wald } from './wald.js?v=n0.120';
 import { feuerKoerper } from './kampf/feuer.js?v=n0.120';
 import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.120';
 import { Hoellentor } from './kampf/hoellentor.js?v=n0.120';
+import { spiele } from './kampf/toene_datei.js?v=n0.120';
 import { Irrlicht } from './irrlicht.js?v=n0.120';
 import { gemerkt, merken } from './feldzug/lage.js?v=n0.120';
 import { leuteSetzen } from './feldzug/leute.js?v=n0.120';
@@ -1036,7 +1037,7 @@ function beuteBauen(gruppe, welt, M) {
   for (const b of liste) {
     if (b.art) teilKollision(welt, { art: b.art, x: b.p[0], y: b.p[1], z: b.p[2], dreh: b.dreh || 0, gr: 1 });
     b.schein = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), leuchtMat(tex, '#e8b860', 0.5));
-    b.schein.position.set(b.p[0], b.p[1] + (b.schein_hoch ?? 0.75), b.p[2]); b.schein.renderOrder = 5;
+    b.mitte = new T.Vector3(b.p[0], b.p[1] + (b.schein_hoch ?? 0.75), b.p[2]); b.schein.position.copy(b.mitte); b.schein.renderOrder = 5;
     gruppe.add(b.schein);
     if (b.auf || (b.merke && gemerkt(b.merke))) { b.offen = true; b.t = 99; b.schein.visible = false; }
   }
@@ -1062,7 +1063,8 @@ function beuteBauen(gruppe, welt, M) {
         gruppe.add(k); b.k = k;
       }
     },
-    ausrichten(kp) { for (const b of liste) if (b.schein.visible) { b.schein.lookAt(kp); b.nah = Math.min(1, Math.max(0, (32 - b.schein.position.distanceTo(kp)) / 14)); } },   // von fern kein Schein, sonst steht er quer übers Lager im Bild
+    ausrichten(kp) { for (const b of liste) if (b.schein.visible) { b.schein.position.copy(b.mitte); b.schein.lookAt(kp); b.schein.translateZ(Math.min(0.5, b.mitte.distanceTo(kp) * 0.4));   // vor die Truhe gerückt, sonst schneidet der Deckel den Schein schräg ab
+      b.nah = Math.min(1, Math.max(0, (32 - b.schein.position.distanceTo(kp)) / 14)); } },   // von fern kein Schein, sonst steht er quer übers Lager im Bild
     bild(dt, hp) {
       uhr += dt;
       if (!angesagt && uhr > 1.5) {
@@ -1082,6 +1084,7 @@ function beuteBauen(gruppe, welt, M) {
         b.schein.material.opacity = (0.38 + 0.12 * Math.sin((b.t += dt) * 2.2)) * (b.nah ?? 0);
         if (!hp || Math.hypot(hp.x - b.p[0], hp.z - b.p[2]) > (b.r ?? 1.5) || Math.abs(hp.y - b.p[1]) > 1.6) continue;
         b.offen = true; b.t = 0;
+        spiele(b.art ? 'truhe' : 'sache', { p: new T.Vector3(...b.p) });   // Truhe: Riegel, Scharnier, Deckel schlägt mit dem Bild an (0,63 s)
         if (b.merke) merken(b.merke);
         neu.push({ text: b.text || 'Beute', unter: b.unter, xp: b.xp || 0, p: b.p, merke: b.merke });
       }

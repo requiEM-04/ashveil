@@ -2,6 +2,7 @@
 // Jeder Spieler hat seine eigene Platte. Maße aus marker.pforteStein { p: [x, Fußhöhe, z], b, h, blick }, sonst die der jetzigen Pforte.
 import * as T from 'drei';
 import { festerQuader } from '../physik.js?v=n0.120';
+import { spiele } from '../kampf/toene_datei.js?v=n0.120';
 
 const MASSE = { p: [-107.5, 13.95, -67.86], b: 1.9, h: 2.8, blick: 0 }, DICKE = 0.3, SINKEN = 2.4;
 
@@ -32,7 +33,8 @@ export class Pforte {
     this.y = m.p[1]; this.fest = festerQuader(k.welt, { x: m.p[0], y: m.p[1] + m.h / 2, z: m.p[2] }, { x: m.b / 2, y: m.h / 2, z: DICKE / 2 }, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), m.blick));
   }
   mitte() { const p = this.g.position; return new T.Vector3(p.x, this.y + 1.55, p.z); }
-  oeffnen(sofort = false) { if (this.t >= 0) return; this.t = sofort ? SINKEN : 0; this.fest.setEnabled(false); }
+  // ton: 1 normal, 0 lautlos (mit Ilkas Zeichen), darüber lauter (falsches Zeichen: alle darin hören es)
+  oeffnen(ton = 1, sofort = false) { if (this.t >= 0) return; this.t = sofort ? SINKEN : 0; this.fest.setEnabled(false); if (ton && !sofort) spiele('steinplatte', { p: this.mitte(), pegel: ton }); }
   bild(dt) {
     if (this.t < 0 || !this.g.visible) return;
     this.t += dt; const u = Math.min(1, this.t / SINKEN), w = u * u * (3 - 2 * u); this.g.position.y = this.y - w * (this.h + 0.1);

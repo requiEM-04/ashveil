@@ -4,6 +4,7 @@
 import { bereich, sichern } from './stand.js?v=n0.120';
 import { heldtafel } from './heldtafel.js?v=n0.120';
 import { Beutebild } from './beutebild.js?v=n0.120';
+import { spiele } from '../kampf/toene_datei.js?v=n0.120';
 import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.120';
 
 const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten Talentwahl (Stufe 7)
@@ -18,6 +19,9 @@ export function beutel(k) {
   const werte = () => { const w = {}; for (const id of Object.values(angelegt())) for (const [n, x] of Object.entries(SACHEN[id]?.werte || {})) w[n] = (w[n] || 0) + x; return w; };
   const neu = () => { gaben.ausruestungSetzen(werte()); trankZeigen(); tafel.neu(); D.markt?.neu?.(); };
   const anlegen = (id, an = true) => { const a = angelegt(), p = SACHEN[id]?.platz; if (!(p in a) || (an && !beutelStand().sachen.includes(id))) return; a[p] = an ? id : null; sichern('ausruestung'); neu(); };
+
+  // Einsammeln klingt nach Leder und Münzen; mehrere Beutel im selben Augenblick nur einmal. Im Gespräch und beim Händler bleibt es still
+  const klingen = (sache, taler) => { if (sache) spiele('sache', { abstand: 0.12 }); if (taler) spiele('taler', { nach: sache ? 0.16 : 0, pegel: Math.min(1.25, 0.8 + taler / 100), abstand: 0.09 }); };
 
   // ---------- Dienste ----------
   // geben({ taler, sache: Kennung oder Liste, trank, xp, still }): legt alles in den Beutel. Doppeltes wird zu Talern. Gibt zurück, was ankam
@@ -34,7 +38,7 @@ export function beutel(k) {
     sichern('beutel'); if (xp) zustand.erfahrung(xp); neu();
     if (!still && !document.body.classList.contains('im-gespraech')) {   // im Gespräch steht der Lohn als Randnotiz (geschichte.js)
       if (da.length) anzeige.meldung({ text: da.map(name).join(', '), unter: SACHEN[da[0]].platz === 'auftrag' ? 'Im Beutel' : wirkung(da[0]) });
-      if (t) zahl(`+${t} Taler`); if (kam) zahl(kam > 1 ? `+${kam} Heiltränke` : '+1 Heiltrank', '#9be07a');
+      klingen(da.length || kam, t); if (t) zahl(`+${t} Taler`); if (kam) zahl(kam > 1 ? `+${kam} Heiltränke` : '+1 Heiltrank', '#9be07a');
     }
     return { taler: t, sachen: da, traenke: kam };
   };
@@ -52,7 +56,7 @@ export function beutel(k) {
   const trinken = () => {
     const b = beutelStand();
     if (warte > 0 || b.traenke < 1 || zustand.leben >= zustand.max) { el.classList.remove('nein'); void el.offsetWidth; el.classList.add('nein'); return; }
-    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); trankZeigen();
+    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
   };
 
   // ---------- Beute ----------
