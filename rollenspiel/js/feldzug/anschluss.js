@@ -6,14 +6,15 @@
 //   ereignis(ev)         'treffer' | 'tod' | 'stufe'       beute(b)        eingesammelte Beute der Karte (marker.beute)
 //   besiegt(ziel, folge) Gegner oder großer Gegner fällt durch den eigenen Treffer (keine Puppen, keine Pfeiler)
 // k: karte, insel, von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
-//    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln
+//    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang (Inselwechsel, elbfurt.js)
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
 import { talente } from './talente.js?v=n0.121';
 import { beutel } from './beutel.js?v=n0.121';
 import { markt } from './markt.js?v=n0.121';
 import { geschichte } from './geschichte.js?v=n0.121';
+import { wadi } from './wadi.js?v=n0.121';
 
-const BAUSTEINE = [talente, beutel, markt, geschichte];   // geschichte zuletzt: sie nutzt die Dienste der anderen
+const BAUSTEINE = [talente, beutel, markt, geschichte, wadi];   // geschichte nach den ersten drei: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
   k.dienste = {};
