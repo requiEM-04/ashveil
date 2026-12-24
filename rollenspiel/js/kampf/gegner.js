@@ -30,18 +30,18 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.119';
-import * as klang from '../../../js/klang.js?v=n0.119';
-import * as toene from './toene_datei.js?v=n0.119';
-import { AKTIV } from './elemente.js?v=n0.119';
-import { Verkohlen } from './verkohlen.js?v=n0.119';
-import { Held } from '../held.js?v=n0.119';
-import { figurAnziehen } from '../figuren56.js?v=n0.119';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.119';
-import { setzStil, schalt } from './anzeige.js?v=n0.119';
-import { feuerKoerper } from './feuer.js?v=n0.119';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.120';
+import * as klang from '../../../js/klang.js?v=n0.120';
+import * as toene from './toene_datei.js?v=n0.120';
+import { AKTIV } from './elemente.js?v=n0.120';
+import { Verkohlen } from './verkohlen.js?v=n0.120';
+import { Held } from '../held.js?v=n0.120';
+import { figurAnziehen } from '../figuren56.js?v=n0.120';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.120';
+import { setzStil, schalt } from './anzeige.js?v=n0.120';
+import { feuerKoerper } from './feuer.js?v=n0.120';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.119';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.120';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -72,6 +72,9 @@ const FARBEN = {
 // Punkt des Ausholens kurz an (apex in Clip-Sekunden, halt in s) statt in Zeitlupe zu laufen; Spitze der Klinge dort am langsamsten.
 // clips: eigene Fassungen des Hiebs aus gegner_kampf.glb [Clip, Kontakt-Bild], zufällig gewählt. Die Zeiten bis Kontakt und Ende gelten
 // weiter aus den alten Angaben (alle Fassungen gleich lang zu lesen); fehlt die Datei, spielt der alte Clip.
+// fest: so viele s vor dem Kontakt halten leichte Treffer den Hieb nicht mehr auf (sonst 0,22); pause: [mindestens, dazu bis zu] s
+// nach einem Hieb bis zum nächsten Angriffsrecht (sonst 1,1 + bis 1,6); wehr: siehe wehrtSich.
+const WEHR_DAUER = 1.4;
 const ARTEN = {
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
@@ -83,7 +86,7 @@ const ARTEN = {
       { clip: 'Sword_Slash', von: 0, bis: 0.8, tempo: 0.74, kontakt: 0.32, clips: [['Feind_Breit', 13], ['Feind_Rueckhand', 12]] }] },
   // Bewegter Leib (Lore: Tote, von niederen Dämonen bewegt wie Marionetten): langsam, zäh, ohne Waffe. Packt mit beiden Armen,
   // lange Vorwarnung. Eigene Clips (leib_clips.glb), solange sie fehlen: ersatz (Gehen, Idle, Hieb-Bewegung ohne Schwert).
-  leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.35, hast: 2.3, schaden: 13, groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
+  leib: { titel: 'Bewegter Leib', leben: 95, lauf: 1.5, hast: 2.9, schaden: 13, fest: 0.5, wehr: 2, pause: [0.7, 1.1], groesse: 1.0, wucht: 0.45, xp: 35, standhaft: false, reichweite: 1.6,
     waffe: false, dreh: 3.2, lauerAbstand: 2.6, augen: '#c4222e', ton: 'wusch', figur: 'leib', modell: 'leib.glb',   // eigener Körper: zerrissene Kleidung, verfallene Haut
     // gehen und laufen brauchen verschiedene Clips (eine Aktion je Clip: sonst setzt laufen das Gewicht von gehen auf 0, T-Pose)
     gang: { stand: 'Leib_Stand', gehen: 'Leib_Gang', laufen: 'Leib_Hast', stufen: [1.5, 2.2] },
@@ -587,12 +590,23 @@ export class Gegner {
       this.abbrechen(g);
       const d = this.reaktionClip(g, 'Treffer_Schwer', seite, { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
       g.zustand = 'taumeln'; g.t = d ? Math.min(1.1, Math.max(0.8, d * 0.8)) : 0.8;   // mit Richtung: Taumelschritte ausspielen
-    } else if (!g.w.standhaft && !(g.zustand === 'angriff' && g.angriff.t > g.angriff.kontakt - 0.22)) {
+    } else if (!g.w.standhaft && !(g.zustand === 'angriff' && g.angriff.t > g.angriff.kontakt - (g.w.fest ?? 0.22)) && !this.wehrtSich(g)) {
       this.abbrechen(g);
       this.reaktionClip(g, 'Treffer_Leicht', seite, { voll: true, ein: 0.04, aus: 0.18, tempo: 1.2 });
       g.zustand = 'taumeln'; g.t = 0.38;
     }
     return { xp: echt };
+  }
+  // wehr (je Art): so viele leichte Treffer in Folge (Abstand unter 1,6 s) lassen ihn zucken, danach hält er WEHR_DAUER s lang leichten
+  // Treffern stand und schlägt zurück. Schwere Treffer (dritter Hieb, Rundschlag, Umwerfen) stoßen ihn weiter aus dem Tritt.
+  wehrtSich(g) {
+    if (!g.w.wehr) return false;
+    const u = this.uhr || 0;
+    if (u < (g.wehrBis ?? -9)) return true;
+    g.wehrN = u - (g.wehrT ?? -9) < 1.6 ? (g.wehrN || 0) + 1 : 1; g.wehrT = u;
+    if (g.wehrN <= g.w.wehr) return false;
+    g.wehrN = 0; g.wehrBis = u + WEHR_DAUER; g.pause = 0;
+    return true;
   }
   // Gruppe mit staerken: nächstes lebendes, waches Glied der Art „von“ in Reichweite (der Stärker), sonst null
   staerker(g) {
@@ -910,7 +924,7 @@ export class Gegner {
       }
     } else if (g.zustand === 'erholen') {
       g.t -= dt;
-      if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = 1.1 + Math.random() * 1.6; }
+      if (g.t <= 0) { g.zustand = 'jagen'; g.token = false; g.pause = w.pause ? w.pause[0] + Math.random() * w.pause[1] : 1.1 + Math.random() * 1.6; }
     } else {
       // jagen: mit Angriffsrecht auf den Helden zu, sonst auf einem Kreis um ihn herum lauern
       if (!heldTot && !blind) this.gebaerde(g, d, dt);

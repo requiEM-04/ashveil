@@ -1,7 +1,7 @@
 // Der Händler im Lager (Insel 1): Waren kaufen, Beute verkaufen. dienste.markt({ preis }) öffnet die Tafel und gibt ein Promise zurück, das
 // beim Schließen fertig wird; preis = Faktor aus dem Gespräch (0,85 bis 1,1). geschichte.js öffnet sie nach „Zeigt mir Eure Ware“.
-import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.119';
-import { beutelStand, angelegt } from './beutel.js?v=n0.119';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.120';
+import { beutelStand, angelegt } from './beutel.js?v=n0.120';
 
 const REIHE = PLAETZE.map(p => p[0]);
 export function markt(k) {

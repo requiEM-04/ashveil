@@ -1,7 +1,8 @@
 // Renderer mit WebGPU, Rückfall auf WebGL 2 (automatisch durch three.js). ?webgl in der Adresse erzwingt WebGL 2.
 // Grafikstufen: leicht, mittel, hoch. Ohne eigene Wahl startet "mittel" und geht bei zu wenig Bildern auf "leicht".
 import * as T from 'drei';
-import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.119';
+import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.120';
+import { bilderFreigeben } from './handy_bilder.js?v=n0.120';
 
 // leinwand: Bildpunkte je CSS-Pixel höchstens; szene: Anteil davon, mit dem die Szene rechnet (nachbild.js vergrößert und schärft)
 export const STUFEN = {
@@ -11,7 +12,10 @@ export const STUFEN = {
 };
 const SCHLUESSEL = 'ashveil.grafik', AUTO = 'ashveil.grafik.auto';
 
+// Handy (handy.js): immer „leicht“, die anderen Stufen sprengen dort den Speicher
+const HANDY = globalThis.HANDY;
 export function gewaehlteStufe() {
+  if (HANDY?.an) return { stufe: 'leicht', eigen: true };
   try { const s = localStorage.getItem(SCHLUESSEL); if (STUFEN[s]) return { stufe: s, eigen: true }; } catch (e) { /* ohne Speicher */ }
   // einmal automatisch auf „leicht“ gegangen: gleich so starten (ohne Kantenglättung und große Schattenkarte, die sonst bis zum Neuladen blieben)
   try { if (localStorage.getItem(AUTO) === 'leicht') return { stufe: 'leicht', eigen: false }; } catch (e) { /* ohne Speicher */ }
@@ -37,12 +41,14 @@ export class Grafik {
   async start(canvas, stufe, eigen = true) {
     this.canvas = canvas;
     this.stufe = stufe;
-    const webgl = new URLSearchParams(location.search).has('webgl');
+    // Handy: WebGL 2, das ist mit dem Safari-Motor geprüft und spart den zweiten Anlauf (?webgpu probiert WebGPU)
+    const q = new URLSearchParams(location.search), webgl = q.has('webgl') || (!!HANDY?.an && !q.has('webgpu'));
     // Grafikkarten-Zeit (Zeitstempel) nur im Messlauf (?messen): dann misst der Bericht, wie lange die Grafikkarte je Bild rechnet
     const messen = new URLSearchParams(location.search).has('messen');
     this.r = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL: webgl, powerPreference: 'high-performance', trackTimestamp: messen && !webgl });
     this.gpuZeiten = [];
     await this.r.init();
+    bilderFreigeben(this.r);
     if (!eigen && stufe !== 'leicht' && schwacheKarte(this.r)) this.stufe = stufe = 'leicht';
     this.proben = STUFEN[stufe].kanten ? 4 : 0;   // MSAA nur fürs Szenenbild (nachbild.js); gilt bis zum nächsten Laden
     // Grafikfehler zählen: Gerät verloren oder viele Prüffehler hintereinander = das Bild steht, obwohl das Spiel läuft.
@@ -91,7 +97,7 @@ export class Grafik {
     this.stufe = stufe;
     const s = STUFEN[stufe];
     this.skala = 1;
-    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, s.leinwand));
+    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, HANDY?.an ? HANDY.werte.leinwand : s.leinwand));
     // Nur die Größe setzen: der Schatten-Knoten passt sein Ziel beim nächsten Bild selbst an. Früher wurde das Ziel hier
     // weggeworfen (Weg aus dem alten Renderer): mit WebGPU zeigten die Materialien danach auf zerstörte Texturen, jedes Bild
     // scheiterte an der Prüfung und das Bild blieb stehen (Standbild nach Grafikwechsel, Rückmeldung 09.12.)

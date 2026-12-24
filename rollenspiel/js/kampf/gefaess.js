@@ -4,7 +4,7 @@
 // Teil der Apsis (kampf/apsis.js): die Apsis ist die Ziele-Gruppe, das Gefäß bringt seine Ziele, Collider und den Ablauf mit.
 //   gf_leib       Körper ×0,75 (Kopf zählt als Kopftreffer)
 //   gf_herz       Siegel über dem Herzen ×1,6, taumelt er ×2,5 (dann auch im Nahkampf erreichbar)
-//   gf_flasche_*  je 45: bricht eine, taumelt er und verliert Blut (80); ohne Blut keine Glutsäulen mehr
+//   gf_flasche_*  je 45: bricht eine, taumelt er und verliert Blut (100), höchstens alle 3,5 s; ohne Blut keine Glutsäulen mehr
 // Angriffe (eigene Clips mit dem schweren Stab, gefaess_clips.glb; fehlen sie, die Gesten des Magiers; jeder Angriff warnt am Boden):
 //   Stoß nah (Kreis vor ihm), Peitsche (Glutlinie zum Ziel), Glutsäulen (Kreise unter den Helden, Blut nötig),
 //   Bodenschlag (Ring läuft über den Boden: springen). Ab der Hälfte stößt das Tor wieder Glut, er wird schneller.
@@ -14,12 +14,13 @@
 // Stab: modelle/gegner/gefaess_stab.glb.
 // Rechnen: allein oder Gastgeber; Gäste folgen dem Stand (Apsis.stand().g) und zeichnen die Angriffe selbst.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.119';
-import { Held } from '../held.js?v=n0.119';
-import { FallWaffe } from './fallwaffe.js?v=n0.119';
-import * as toene from './toene_datei.js?v=n0.119';
-import { trefferGlut } from './verkohlen.js?v=n0.119';
-import { figurAnziehen } from '../figuren56.js?v=n0.119';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.120';
+import { Held } from '../held.js?v=n0.120';
+import { FallWaffe } from './fallwaffe.js?v=n0.120';
+import * as toene from './toene_datei.js?v=n0.120';
+import { trefferGlut } from './verkohlen.js?v=n0.120';
+import { lebenEinmal } from './teiltreffer.js?v=n0.120';
+import { figurAnziehen } from '../figuren56.js?v=n0.120';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -33,15 +34,17 @@ const STAB56 = { datei: 'gefaess_stab56.glb', achse: V(0, 1, 0), griff: -0.22, e
 const STAB_ALT = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
 
 export const GW = {
-  titel: 'Das Gefäß', leben: 1200, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
-  leib: 0.75, herz: 1.6, herzOffen: 2.5, gift: 0.5, feuerFlasche: 1.5,
-  flasche: 45, flascheSchaden: 80, pfeiler: 220, fass: 90,
-  gehen: 1.8, gehen2: 2.5, drehen: 3.2, atem: 1.5,
+  titel: 'Das Gefäß', leben: 1900, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
+  leib: 0.75, herz: 1.6, herzOffen: 2.5, gift: 0.9, feuerFlasche: 1.5,
+  kugel: 1.35, zauber: 1.3,                                      // Fernkampf trifft selten das offene Herz, dafür schlägt er härter durch (Kugeln wie beim Glockenleib)
+  flasche: 45, flascheSchaden: 100, flaschePause: 3.5,           // je Taumeln bricht nur ein Fläschchen, sonst nahm ein Flächenzauber alle drei auf einmal
+  pfeiler: 280, fass: 110,
+  gehen: 1.8, gehen2: 2.5, drehen: 3.2, atem: 1.9,
   // Clip, Kontakt-Bild (30/s), Tempo bis zum Kontakt, danach; alt: dieselben Angaben für die Ersatz-Clips (gleich lange Vorwarnung)
-  stoss: { clip: 'Gefaess_Stoss', kontakt: 31, tempo: 1, nach: 1, alt: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0 }, weite: 3.2, vor: 1.7, r: 2.3, schaden: 26, wucht: 2.4, pause: 2.2 },
-  peitsche: { clip: 'Gefaess_Peitsche', kontakt: 27, tempo: 1, nach: 1, alt: { clip: 'Geste_Peitsche', kontakt: 15, tempo: 0.55, nach: 0.9 }, min: 5, weite: 11, breite: 0.95, schaden: 24, wucht: 1.6, pause: 4.2 },
-  saeulen: { clip: 'Gefaess_Saeulen', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Erdblock', kontakt: 19, tempo: 0.58, nach: 0.9 }, min: 4.5, schaden: 22, pause: 7.5, erst: 5 },
-  schlag: { clip: 'Gefaess_Schlag', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Bodenschlag', kontakt: 23, tempo: 0.7, nach: 0.85 }, warnR: 2.4, von: 1.4, tempoRing: 9, bis: 15, breite: 1.0, schaden: 20, wucht: 2.2, pause: 10, erst: 7 },
+  stoss: { clip: 'Gefaess_Stoss', kontakt: 31, tempo: 1, nach: 1, alt: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0 }, weite: 3.2, vor: 1.7, r: 2.3, schaden: 22, wucht: 2.4, pause: 2.6 },
+  peitsche: { clip: 'Gefaess_Peitsche', kontakt: 27, tempo: 1, nach: 1, alt: { clip: 'Geste_Peitsche', kontakt: 15, tempo: 0.55, nach: 0.9 }, min: 5, weite: 11, breite: 0.95, schaden: 18, wucht: 1.6, pause: 4.2 },
+  saeulen: { clip: 'Gefaess_Saeulen', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Erdblock', kontakt: 19, tempo: 0.58, nach: 0.9 }, min: 4.5, schaden: 19, pause: 7.5, erst: 5 },
+  schlag: { clip: 'Gefaess_Schlag', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Bodenschlag', kontakt: 23, tempo: 0.7, nach: 0.85 }, warnR: 2.4, von: 1.4, tempoRing: 9, bis: 15, breite: 1.0, schaden: 18, wucht: 2.2, pause: 10, erst: 7 },
   taumeln: { clip: 'Gefaess_Taumeln', tempo: 1, alt: { clip: 'Treffer_Schwer_Vorn', tempo: 0.5 }, dauer: 2.8, pause: 7 },
   erwachen: { clip: 'Gefaess_Erwachen', tempo: 1, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.25, ruck: 88 } },
   phase: { clip: 'Gefaess_Erwachen', tempo: 1.03, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.3, ruck: 88 }, r: 5.5, schaden: 15, wucht: 2.6 },
@@ -60,7 +63,7 @@ export class Gefaess {
     this.start = V(...this.M.p);
     this.startBlick = this.M.blick ?? -Math.PI / 2;      // zum Chor (Westen)
     this.p = this.start.clone(); this.pAlt = this.p.clone(); this.blick = this.startBlick;
-    this.uhr = 0; this.zt = 0; this.zustand = 'ruht';
+    this.uhr = 0; this.gruppen = {}; this.zt = 0; this.zustand = 'ruht';
     this.spieler = 1;
     this.W = GW;
     this.feld = apsis.weckFeld;                           // er geht nur im Chor (das Seitenschiff erreicht er mit Peitsche und Säulen)
@@ -202,7 +205,7 @@ export class Gefaess {
     this.zustand = 'ruht'; this.zt = 0; this.tot = false; this.phase2 = false; this.kampf = false;
     this.p.copy(this.start); this.pAlt.copy(this.p); this.blick = this.startBlick; this.tempo = 0; this.yAuf = 0;
     this.stossT = 1; this.peitscheT = 2; this.saeulenT = GW.saeulen.erst; this.schlagT = GW.schlag.erst; this.taumelT = 0;
-    this.festBis = 0; this.langsamBis = 0; this.ang = null; this.ringM = null; this.todT = -1; this.zielH = null; this.pfeilerZug = 0; this.dauerTaumeln = GW.taumeln.dauer; this.atemT = 0;
+    this.festBis = 0; this.langsamBis = 0; this.flascheFrei = 0; this.ang = null; this.ringM = null; this.todT = -1; this.zielH = null; this.pfeilerZug = 0; this.dauerTaumeln = GW.taumeln.dauer; this.atemT = 0;
     for (const z of Object.values(this.ziel)) { z.tot = false; z.leuchten = 0; }
     for (const F of this.fl) { F.z.wert = F.z.voll = GW.flasche; F.weg = false; for (const o of F.teile) o.visible = true; if (F.punkt) F.punkt.visible = true; }
     if (this.herzPunkt) this.herzPunkt.visible = true;
@@ -529,15 +532,13 @@ export class Gefaess {
   // liefert, was vom Leben abgeht; vorher = nur rechnen (Vorhersage des Gastes)
   teilSchaden(z, n, info, element, vorher = false) {
     if (info.art === 'gift' || (info.art === 'brand' && element === 'gift')) n *= GW.gift;
+    if (info.art === 'schuss') n *= GW.kugel;
+    else if (info.art === 'zauber') n *= GW.zauber;
     let leben = 0;
     if (z.name === 'gf_leib') leben = n * GW.leib;
     else if (z.name === 'gf_herz') leben = n * (this.offen ? GW.herzOffen : GW.herz);
-    else if (z.name.startsWith('gf_flasche')) { leben = n * GW.leib; if (!vorher) z.wert -= n * (element === 'feuer' ? GW.feuerFlasche : 1); }
-    // Fläche trifft mehrere Teile im selben Bild (gleiche Art, gleicher Betrag, anderes Teil): das Leben nur einmal, der höchste Anteil
-    // zählt. Mehrere Treffer am selben Teil (zwei Kugeln) zählen alle.
-    const k = (info.art || '') + ':' + Math.round(n) + ':' + this.A.bild_, D = this._doppelt;
-    if (D?.k === k && !D.teile.has(z.name)) { const mehr = Math.max(0, leben - D.l); D.l = Math.max(D.l, leben); D.teile.add(z.name); leben = mehr; }
-    else this._doppelt = { k, l: leben, teile: new Set([z.name]) };
+    else if (z.name.startsWith('gf_flasche')) { leben = n * GW.leib; if (!vorher && this.uhr >= this.flascheFrei) z.wert -= n * (element === 'feuer' ? GW.feuerFlasche : 1); }
+    leben = lebenEinmal(this.gruppen, z.name, n, info.art, leben, this.uhr);   // Fläche trifft mehrere Teile: das Leben nur einmal
     if (vorher) { this.leben -= leben; this.vorhersage = { leben: this.leben, bis: performance.now() + 900 }; }
     return leben;
   }
@@ -568,7 +569,7 @@ export class Gefaess {
   }
   flascheBricht(F) {
     if (!F || F.weg) return;
-    F.weg = true; F.z.tot = true; F.z.wert = 0;
+    F.weg = true; F.z.tot = true; F.z.wert = 0; this.flascheFrei = this.uhr + GW.flaschePause;
     const p = F.ort.getWorldPosition(V());
     for (const o of F.teile) o.visible = false;
     if (F.punkt) F.punkt.visible = false;

@@ -2,9 +2,9 @@
 // (Wunsch 15.12.): konto/konto.js legt ihn im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
 // Mit { test: true } (nur Testgelände) wird nichts gespeichert: Klasse ausprobieren bis zum Neuladen.
 // Eigenes Menü im Stil des Hauptmenüs, läuft im Hauptmenü (nach der Anmeldung) und im Spiel (Einladelink ohne Held).
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.119';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.119';
-import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.119';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.120';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.120';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.120';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -18,7 +18,7 @@ export const ELEMENT_ZEICHEN = {
   blut: '<path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/>',
 };
 // Bild je Klasse aus dem Spiel (menue/helden/, neu aufnehmen, wenn sich die Figuren ändern)
-export const heldBild = klasse => new URL(`../menue/helden/${klasse}.webp?v=n0.119`, import.meta.url).href;
+export const heldBild = klasse => new URL(`../menue/helden/${klasse}.webp?v=n0.120`, import.meta.url).href;
 const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -155,7 +155,7 @@ export class Heldenwahl {
     const h = { ...this.wahl };
     this.fest = 'laeuft'; this.markieren();
     let fest = h;
-    try { const K = await import('./konto/konto.js?v=n0.119'); fest = await K.heldFestlegen(h); }
+    try { const K = await import('./konto/konto.js?v=n0.120'); fest = await K.heldFestlegen(h); }
     catch (e) { console.warn('Held nicht gespeichert', e); try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...h, stufe: 1, xp: 0 })); } catch (x) { /* ohne Speicher */ } }
     if (fest.klasse !== h.klasse || fest.element !== h.element) {
       this.el.querySelector('.wurf .hinweis').textContent = 'Dein Konto hat schon einen Helden: ' + (KLASSEN[fest.klasse]?.titel || fest.klasse) + ' · ' + (ELEMENTE[fest.element]?.name || fest.element) + '. Er bleibt.';

@@ -1,4 +1,5 @@
-// Proben im Gespräch und an Spuren: 2W6 + Wert gegen ein Ziel, mit den 3D-Würfeln des Kartenspiels (js/wuerfel.js, stumm). Im Kampf wird nie gewürfelt.
+// Proben im Gespräch und an Spuren: 2W6 + Wert gegen ein Ziel, mit den 3D-Würfeln des Kartenspiels (js/wuerfel.js, dort stumm; Töne: wurfTon). Im Kampf wird nie gewürfelt.
+import { spiele } from '../kampf/toene_datei.js?v=n0.120';
 let laden = null;
 // Die Würfel samt eigenem three.js kommen erst, wenn ein Gespräch eine Probe anbietet; ohne sie bleiben die Zahlen
 export const vorladen = () => laden ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); laden = null; return null; });
@@ -14,6 +15,12 @@ export function wuerfeln(teile, ziel, fest = null) {
   const w = fest || [w6(), w6()], plus = teile.reduce((s, t) => s + t.n, 0), summe = w[0] + w[1] + plus;
   const krit = w[0] + w[1] === 12, patzer = w[0] + w[1] === 2;
   return { w, plus, summe, ziel, teile, krit, patzer, gut: krit || (!patzer && summe >= ziel) };
+}
+
+// Aufschläge der Würfel wie im Bild (wuerfel.js: BOGEN, w.D = Flugzeit in s, Stärke 1 · 0,5 · 0,22)
+function wurfTon(wuerfel) {
+  const l = wuerfel.flatMap(w => [[w.D * 0.36, 1], [w.D * 0.64, 0.5], [w.D * 0.83, 0.22]]).sort((a, b) => a[0] - b[0]);
+  for (const [nach, pegel] of l) spiele('wuerfel', { nach, pegel });
 }
 
 export class ProbeBild {
@@ -33,7 +40,7 @@ export class ProbeBild {
       try {
         this.brett ||= new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen'));
         await new Promise(r => {
-          const z = this.brett.werfen({ werte: p.w, design: M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer });
+          const z = this.brett.werfen({ werte: p.w, design: M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer }); wurfTon(this.brett.wuerfel.slice(0, p.w.length));
           setTimeout(r, z.markiert * 1000 + 120);
         });
       } catch (e) { console.warn('Würfel', e); brett.hidden = true; }
@@ -43,6 +50,7 @@ export class ProbeBild {
     R.append(zahl(p.w[0]), ' + ', zahl(p.w[1])); for (const t of p.teile) if (t.n) R.append((t.n < 0 ? ' − ' : ' + ') + Math.abs(t.n) + ' ' + t.name);
     R.append(' = ', zahl(p.summe), '  gegen ' + p.ziel);
     U.textContent = p.krit ? 'Meisterhaft' : p.patzer ? 'Gründlich misslungen' : p.gut ? 'Geschafft' : 'Misslungen'; el.dataset.stand = p.gut ? 'gut' : 'schlecht';
+    spiele(p.gut ? 'gelungen' : 'misslungen', { pegel: p.krit || p.patzer ? 1.3 : 1, tief: p.patzer ? 2 : 0 });
     await new Promise(r => setTimeout(r, 250));
     return nr === this.nr;
   }

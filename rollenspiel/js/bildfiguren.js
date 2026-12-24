@@ -8,10 +8,11 @@
 // Atlas: Spalte = Art, Zeile = Richtung. Richtung w zeigt die Figur, wie die Kamera sie aus dem Winkel w·30° (in Blickrichtung der
 // Figur gemessen, gegen den Uhrzeigersinn von oben) sieht.
 import * as T from 'drei';
-import { LUFT } from './himmel.js?v=n0.119';
+import { LUFT } from './himmel.js?v=n0.120';
 
 export const WINKEL = 12;
-const ZB = 96, ZH = 170;          // Pixel je Zelle; die Karten zeigen sich erst ab etwa 18 m, dort ist eine Figur höchstens ~90 px hoch
+const KLEIN = globalThis.HANDY?.an ? HANDY.werte.karte : 1;   // Handy: der Bildschirm hat halb so viele Zeilen
+const ZB = Math.round(96 * KLEIN), ZH = Math.round(170 * KLEIN);          // Pixel je Zelle; die Karten zeigen sich erst ab etwa 18 m, dort ist eine Figur höchstens ~90 px hoch
 export const KB = 1.3, KH = 2.3;  // Kartengröße in m (Figur 1,78 m, Rand für Arme und Waffen)
 const TIEF = 2.4;                 // m, Spanne der gespeicherten Tiefe um die Figurmitte
 const TAU = Math.PI * 2;

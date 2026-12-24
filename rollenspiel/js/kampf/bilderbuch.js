@@ -52,8 +52,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.119';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.119'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.120';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.120'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {
@@ -71,7 +71,7 @@ export const arbeit = (o, fertig) => WARTEN.push(rufen(o).then(fertig).catch(e =
 // Textur sofort (leer), Inhalt kommt nach; so hängt kein Shader-Bau am Netz
 export function blatt(name) {
   if (GELADEN[name]) return GELADEN[name];
-  const V = BLAETTER[name], m = KLEIN ? V.klein ?? 1 : 1, D = { ...V, b: Math.round(V.b * m), h: Math.round(V.h * m) }, B = D.sp * D.b, H = D.ze * D.h;
+  const V = BLAETTER[name], m = (KLEIN ? V.klein ?? 1 : 1) * (globalThis.HANDY?.an ? HANDY.werte.blatt : 1), D = { ...V, b: Math.round(V.b * m), h: Math.round(V.h * m) }, B = D.sp * D.b, H = D.ze * D.h;
   const t = new T.DataTexture(new Uint8Array(B * H * 4), B, H, T.RGBAFormat, T.UnsignedByteType);
   t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = D.kachel ? 4 : 1; t.needsUpdate = true;
   if (D.kachel) t.wrapS = t.wrapT = T.RepeatWrapping;

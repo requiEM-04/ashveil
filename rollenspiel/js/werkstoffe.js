@@ -4,8 +4,9 @@
 // Der Shader ist für alle gleich (ein Programm, nur andere Werte und Bilder): grobe Farbflecken und Regenfahnen in Weltlage brechen die
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.119';
-import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.119';
+import { rauschTextur } from './rauschen.js?v=n0.120';
+import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.120';
+import { bildHolen } from './handy_bilder.js?v=n0.120';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
@@ -85,6 +86,10 @@ function bild(datei, farbe, voll = false) {
   t.anisotropy = STUFE === 'leicht' ? (farbe ? 2 : 1) : STUFE === 'hoch' ? 8 : 4;
   t.name = datei;
   BILDER.set(datei, t);
+  if (globalThis.HANDY?.an) {   // Handy: Kante der Sparstufe, Normalen halb so fein
+    warten.push(bildHolen(ORDNER + datei, voll || farbe ? undefined : HANDY.werte.bild / 2).then(b => { t.image = b; t.needsUpdate = true; }).catch(e => console.warn('Werkstoff fehlt:', e.message)));
+    return t;
+  }
   const wahl = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' };
   // „leicht“: halbe Kante (ein Viertel Speicher), dort zählt die Bandbreite
   if (STUFE === 'leicht' && !voll) Object.assign(wahl, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' });

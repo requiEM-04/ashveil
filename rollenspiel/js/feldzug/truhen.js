@@ -1,6 +1,6 @@
 // Truhen der Inseln: Platz [x, y, z], dreh, merke = Schlüssel für den Inhalt (sachen.js TRUHENBEUTE). elbfurt.js baut sie wie die Truhe im
 // Dachstuhl (marker.beute mit art). Jeder Held öffnet jede nur einmal: beutel.js merkt sich das im Bereich „beutel“ (geholt).
-import { bereich } from './stand.js?v=n0.119';
+import { bereich } from './stand.js?v=n0.120';
 
 export const TRUHEN = {
   1: [{ p: [-97.0, 4.2, 117.0], dreh: 2.4, merke: 'truhe_waldweg' }],
@@ -19,7 +19,7 @@ export function truhenDazu(D, insel) {
   for (const b of D.marker.beute || []) if (b.art === 'truhe_dach' && geholt[b.merke]) b.auf = true;
   if (!liste.length) return D;
   D.formen = { ...D.formen, truhe_dach: D.formen?.truhe_dach || FORM };
-  const b = [].concat(D.bausatz || 'lager_neu.glb'); if (!b.includes('kirchdach.glb')) D.bausatz = [...b, 'truhe.glb'];
+  const b = [].concat(D.bausatz || 'lager_neu.glb'); if (!b.includes('kirchdach.glb')) D.bausatz = [...b, 'elbfurt/truhe.glb'];
   D.marker.beute = [...(D.marker.beute || []), ...liste.map(t => ({ art: 'truhe_dach', angel: [0, 0.5, -0.28], text: 'Truhe', r: 1.5, ...t, auf: !!geholt[t.merke] }))];
   return D;
 }

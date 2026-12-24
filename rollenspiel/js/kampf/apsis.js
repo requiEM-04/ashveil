@@ -1,7 +1,7 @@
 // Das Tor in der Apsis (Akt I, Insel 7): kein Gegner zum Besiegen. Drei Bündelpfeiler tragen den Rest des Apsis-Gewölbes über dem
 // Höllentor; wer sie einreißt (Schaden, Pulverfässer, Erde doppelt), lässt das Gewölbe aufs Tor stürzen und verschüttet den Zugang
 // (konzept/akt1_level/akt1_levelplan.md, Ablauf 7). Eine eigene Ziele-Gruppe (kampf/ziele.js) wie der Glockenleib:
-//   pfeiler_0…2  je W.leben (mehr Spieler: mehr), Erde ×2, Gift ×0,5; ab der Hälfte gerissen; bei 0 wankt er (Streifen am Boden warnt)
+//   pfeiler_0…2  je W.leben (mehr Spieler: mehr), Erde ×1,25, Gift ×0,5; ab der Hälfte gerissen; bei 0 wankt er (Streifen am Boden warnt)
 //                und fällt nach marker.fallen (Westen, in den Chor): wer im Streifen steht, wird getroffen
 //   fass_0…2     Pulverfässer: jeder Treffer zündet; reißen nahe Pfeiler mit, nahe Fässer gehen nach kurzer Zeit mit hoch
 // Liegt der dritte Pfeiler: Staub rieselt, ein Kreis warnt, dann stürzt das Gewölbe, Brocken fallen, ein Schuttberg deckt den Riss,
@@ -12,10 +12,10 @@
 // Pfeiler fallen auf das Gefäß, Fässer reißen es um; stirbt es, brechen die übrigen Pfeiler; stürzt das Gewölbe vorher, fällt es mit.
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.119';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.120';
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.119';
-import * as toene from './toene_datei.js?v=n0.119';
+import { R } from '../physik.js?v=n0.120';
+import * as toene from './toene_datei.js?v=n0.120';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -24,11 +24,11 @@ const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const ORDNER = new URL('../../../modelle/elbfurt/', import.meta.url).href;
 
 export const W = {
-  titel: 'Das Tor', leben: 220, mehrSpieler: 0.5, erde: 2.0, gift: 0.5, riss: 0.5,
-  wanken: 1.3, fallen: 1.35, laenge: 9.4, breite: 1.4, fallSchaden: 45, fallWucht: 2.2,
-  fass: { schaden: 130, r: 3.6, held: 35, heldR: 3.2, kette: 0.3 },
-  einsturz: { warn: 2.4, fall: 1.15, r: 4.4, schaden: 40, wucht: 2.6 },
-  druck: { erst: 5, pause: 5.0, warn: 1.15, r: 1.7, schaden: 16, wucht: 1.6 },
+  titel: 'Das Tor', leben: 420, mehrSpieler: 0.5, erde: 1.25, gift: 0.5, riss: 0.5,
+  wanken: 1.3, fallen: 1.35, laenge: 9.4, breite: 1.4, fallSchaden: 34, fallWucht: 2.2,
+  fass: { schaden: 130, r: 3.6, held: 28, heldR: 3.2, kette: 0.3 },
+  einsturz: { warn: 2.4, fall: 1.15, r: 4.4, schaden: 32, wucht: 2.6 },
+  druck: { erst: 5, pause: 5.0, warn: 1.15, r: 1.7, schaden: 14, wucht: 1.6 },
   pfeilerR: 0.62, pfeilerH: 9.0,
 };
 const ZUSTAND = ['ruht', 'wach', 'einsturz', 'fertig'];
@@ -39,8 +39,7 @@ export class Apsis {
     Object.assign(this, { szene, welt, gegner, effekte, hoehe });
     this.fx = effekte;               // start.js: Effekte ohne Netz-Spiegel (jeder zeichnet Fall, Explosion und Einsturz selbst)
     this.M = marker; this.karte = karte;
-    this.W = { ...W, leben: marker.leben ?? W.leben, mehrSpieler: marker.mehrSpieler ?? W.mehrSpieler, erde: marker.erde ?? W.erde, riss: marker.riss ?? W.riss,
-      fass: { ...W.fass, ...(marker.fass || {}) } };
+    this.W = W;                      // Kampfwerte stehen nur hier, die Inseldatei gibt die Plätze vor
     this.feld = marker.feld;
     this.weckFeld = marker.weckFeld || marker.feld;   // geweckt wird im Chor; gekämpft im ganzen Feld (mit dem Seitenschiff)
     this.ausloeser = marker.ausloeser || [];
@@ -98,7 +97,7 @@ export class Apsis {
     this.torLicht = this.karte?.lichter?.find(l => l.name === 'tor') || null;
     this.zieleBauen();
     if (this.M.daemon?.modell) {
-      try { const { Gefaess } = await import('./gefaess.js?v=n0.119'); this.gf = await new Gefaess(this).laden(loader); }
+      try { const { Gefaess } = await import('./gefaess.js?v=n0.120'); this.gf = await new Gefaess(this).laden(loader); }
       catch (e) { console.warn('Gefäß fehlt', e); this.gf = null; }
     }
     this.leisteBauen();
@@ -194,6 +193,7 @@ export class Apsis {
   }
   ton(n, o = {}) { toene.spiele(n, { p: this.tor, ...o }); }
   setze(z) { if (this.zustand !== z) { this.zustand = z; this.zt = 0; } }
+  get besiegt() { return !!this.gf?.tot; }   // das Gefäß; der Einsturz ist torZu
   get stehend() { return this.pf.filter(P => !P.fall).length; }
   // Glut und rote Säule (elbfurt.js multipliziert mit an)
   helligkeit(f) {

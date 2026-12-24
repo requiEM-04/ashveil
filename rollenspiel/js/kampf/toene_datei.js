@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.119';
+import { ausgang } from '../../../js/klang.js?v=n0.120';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -65,6 +65,21 @@ const LISTE = {
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
   lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };
+// Ruhige Momente (sound/werkzeug/momente/), je zwei Fassungen: [links, rechts] wie in der Hörprobe. Lautheit: Beute −23, Truhe −19,5,
+// Trank −20, Würfel −24, Probe −20,5, Steinplatte an der Pforte −17,5. truhe schlägt nach 0,63 s an, steinplatte setzt nach 2,36 s auf
+const MOMENTE = {
+  taler: [['taler', 3, 0.81], ['taler_b', 3, 1.21]],
+  sache: [['sache', 2, 0.57], ['sache_b', 2, 0.69]],
+  truhe: [['truhe', 1, 0.82], ['truhe_b', 1, 0.68]],
+  trank: [['trank', 1, 0.53], ['trank_b', 1, 0.52]],
+  wuerfel: [['wuerfel', 4, 0.89], ['wuerfel_b', 4, 0.90]],
+  gelungen: [['gelungen', 1, 0.48], ['gelungen_b', 1, 0.82]],
+  misslungen: [['misslungen', 1, 0.42], ['misslungen_b', 1, 0.62]],
+  steinplatte: [['steinplatte', 1, 0.62], ['steinplatte_b', 1, 0.63]],
+};
+// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen). Die Würfel bleiben stumm, bis es einen Klang aus echten Würfel-Aufnahmen gibt
+export const MOMENT_WAHL = { taler: 1, sache: 1, truhe: 1, trank: 1, wuerfel: 0, gelungen: 1, misslungen: 1, steinplatte: 1 };
+for (const [n, f] of Object.entries(MOMENTE)) if (MOMENT_WAHL[n]) LISTE[n] = f[MOMENT_WAHL[n] - 1];
 // Unterton (15.12., Vorbild-Videos: dort liegen 38–58 % der Energie unter 60 Hz, bei unseren Dateien im Mittel 14 %):
 // Tiefbass-Schicht unter Treffern und allem, was größer ist, genau die Formel der Hörprobe (sound/werkzeug/unterton.py).
 // Sinus fällt von f0 auf f1 (Gleitzeit tg), 8 ms weich an, Abfall Dauer/3,2, am Ende sauber auf 0; leise die Oktave dazu

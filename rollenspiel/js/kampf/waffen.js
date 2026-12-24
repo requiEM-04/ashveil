@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.119';
-import * as klang from '../../../js/klang.js?v=n0.119';
-import { Zeitvertrag } from './zeit.js?v=n0.119';
-import * as toene from './toene_datei.js?v=n0.119';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.119';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.119';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.119';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.119';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.120';
+import * as klang from '../../../js/klang.js?v=n0.120';
+import { Zeitvertrag } from './zeit.js?v=n0.120';
+import * as toene from './toene_datei.js?v=n0.120';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.120';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.120';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.120';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.120';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -44,7 +44,7 @@ export const WAFFEN = [
   { name: 'muskete', titel: 'Muskete', modell: 'muskete56', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 55, kopf: 1.75, rueck: 0.06, flug: 170,   // Balance 11.12.: Körper 55, Kopf 96 (vorher 49/90)
     // Laufen mit der Muskete (16.12.): eigene Gang-Clips halten sie in beiden Händen, die Bereit-Haltung gilt nur im Stand
     gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' }, haltung: { name: 'Gewehr_Bereit', schleife: true, lauf: 0 },
-    ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.0,
+    ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.3,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er lange nach · Kopf fast doppelter Schaden' },
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
@@ -160,7 +160,7 @@ export class Waffen {
   constructor({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen, zauberbild }) {
     Object.assign(this, { held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen, zauberbild });
     this.cd = { q: 0, e: 0 };
-    this.ulti = 1;            // zum Ausprobieren voll; danach durch Schaden
+    this.ulti = /[?&]karte=(?!elbfurt)/.test(location.search) ? 1 : 0;   // lädt durch Schaden; nur auf dem Testgelände gleich voll
     this.braende = [];
     this.wartet = null;       // Taste zu früh gedrückt (Kreis blinkt kurz)
     this.erlaubt = WAFFEN.map((_, i) => i);
