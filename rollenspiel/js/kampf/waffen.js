@@ -415,11 +415,11 @@ export class Waffen {
         erdUm = true; reaktion = 'um'; liegen = Z.umwerfen * (puppe.w?.standhaft ? Z.boss : 1); puppe.umSchutz = this.weltZeit + liegen + 1.5;
       }
     }
-    this.zahlen.zeige(p, schaden, { krit });
+    this.zahlen.zeige(p, Math.round(schaden * (puppe.w?.eigen?.faktor(puppe.gruppe, puppe, { richtung, punkt, krit, reaktion }) ?? 1)), { krit });
     // Wasser leuchtet nicht: getroffene Körper nur schwach (die Kante ist hellgrau, voll wirkte es angemalt); Erde gar nicht
     const blitz = this.E.art === 'blitz', leuchten = art === 'gift' ? 0.2 : bild === 'kit' ? (blitz ? 0.35 : 0) : this.wasserArt || this.blutArt ? 0.25 : this.erdArt ? 0 : 1;
     this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
-    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten, liegen });
+    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, punkt, wucht, krit, art, reaktion, leuchten, liegen });
     this.beiSchaden?.(puppe, schaden, folge);
     if (art !== 'brand' && art !== 'gift') this.beiTreffer?.(puppe, folge);
     if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN * (this.fk.K?.ultiLaden ?? 1) * (1 + this.fk.gaben.wert('ulti')));
