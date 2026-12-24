@@ -4,6 +4,11 @@ const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
+  hospiz: {
+    name: 'Das Hospiz von Safra', haupt: true,
+    ziel: L => L.merke('w14_bericht') ? null : L.merke('w14_hospiz') ? 'Geh in die Kammer unter der großen Kuppel' : L.merke('w14_hospiz_saal') ? 'Besiege den Wasserträger im Hof' : L.merke('besucht_14') ? 'Finde einen Weg in den Krankensaal und zünde die vier Leuchter an' : 'Geh hinter den Schluchten zum Hospiz',
+    schritte: [['Zum Hospiz gehen', war(14)], ['Die vier Leuchter im Krankensaal anzünden', ist('w14_hospiz_saal')], ['Den Wasserträger im Hof besiegen', ist('w14_hospiz_hof')], ['Über das Bruchstück des Schreins entscheiden', ist('w14_bericht')]],
+  },
   schluchten: {
     name: 'Die trockenen Schluchten', haupt: true,
     ziel: L => L.merke('w13_bericht') ? null : L.merke('w13_schluchten') ? 'Entscheide im Talkessel über den Maskierten' : L.merke('besucht_13') ? 'Folge dem Maskierten durch die Schluchten' : 'Geh hinter der Speicherburg in die Schluchten',

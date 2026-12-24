@@ -167,7 +167,7 @@ export class Hospiz extends Brunnen {
   }
 
   // ---------- Bild ----------
-  lichtStellen() { let n = 0; for (const S of this.S) { const l = this.lichter[S.m.name]; if (l) l.an = S.schein; n += S.schein; } if (this.karte) this.karte.hell = n / this.S.length; }
+  lichtStellen() { let n = 0; for (const S of this.S) { const l = this.lichter[S.m.name]; if (l) l.an = S.schein; n += S.schein; } if (this.karte) this.karte.hell = n / this.S.length; for (let i = 0; i < 4; i++) { const l = this.lichter['hof_' + i]; if (l) l.an = glatt(this.klar.value); } }   // im Hof brennt wieder Licht, wenn das Wasser klar ist
   bild(dt) {
     this.zeit.value = this.uhr; let neu = false;
     for (const S of this.S) {
@@ -175,9 +175,9 @@ export class Hospiz extends Brunnen {
       if (S.z.tot) S.flammen.scale.set(1, 1 + 0.10 * Math.sin(this.uhr * 9 + S.i * 2) + 0.06 * Math.sin(this.uhr * 21 + S.i), 1);
       const k = this.plaetze[S.i]; k.an = this.eigen === 'wach' && !S.z.tot; if (k.an) { k.u = S.f; k.kraft = S.da ? 1 : 0.45; }
     }
-    if (neu) this.lichtStellen();
     for (const t of Object.values(this.tore)) { const s = t.auf ? 1 : 0; if (t.u !== s) { t.u = klemm(t.u + Math.sign(s - t.u) * dt / H.auf, 0, 1); t.stellen(); } }
-    if (this.hofFrei && this.klar.value < 1) { this.klarT += dt; this.klar.value = Math.min(1, Math.max(this.klar.value, (this.klarT - 2) / H.klar)); }
+    if (this.hofFrei && this.klar.value < 1) { this.klarT += dt; this.klar.value = Math.min(1, Math.max(this.klar.value, (this.klarT - 2) / H.klar)); neu = true; }
+    if (neu) this.lichtStellen();
     this.kreise.forEach((k, i) => { const C = this.wolken[i], A = W.schwarm; k.an = !!C && C.t < A.warn + A.dauer; if (k.an) { k.p.copy(C.p); k.u = klemm(C.t / A.warn, 0, 1); k.kraft = C.t < A.warn ? 1 : 0.55; } });
     this.fliegenBild();
     const an = this.saalKampf && this.eigen === 'wach'; if (an !== this.leiste.classList.contains('an')) this.leiste.classList.toggle('an', an);
