@@ -82,9 +82,9 @@ export const FAEHIG = {
   schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 12, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
   tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 11, schaden: 14, blutung: 4, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
   verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 16, dauer: 3, lauf: 1.3, text: '3 s unsichtbar und schneller, erster Treffer doppelt' },
-  gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 16, weite: 22, schaden: 36, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
-  streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 12, weite: 9, winkel: 0.74, schaden: 20, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
-  festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 20, schaden: 15, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
+  gezielt: { titel: 'Gezielter Schuss', zeichen: 'zielen', abkling: 16, weite: 22, schaden: 45, text: 'Ziellinie, dann ein Schuss durch alle auf 22 m' },
+  streuladung: { titel: 'Streuladung', zeichen: 'streu', abkling: 12, weite: 9, winkel: 0.74, schaden: 32, text: 'Sieben Geschosse im Kegel 9 m, stößt zurück' },
+  festnageln: { titel: 'Festnageln', zeichen: 'nagel', abkling: 20, schaden: 22, betaeubung: 2.5, text: 'Schuss am Fadenkreuz hält das Ziel 2,5 s fest' },
   wundnaht: { titel: 'Wundnaht', zeichen: 'heil', abkling: 14, heil: 30, text: 'Heilt 30 Leben' },
   segen: { titel: 'Segen', zeichen: 'segen', abkling: 26, dauer: 5, r: 3.2, heil: 3, text: 'Kreis 3,2 m für 5 s: darin schneller, stärker, heilt' },
   schutzwort: { titel: 'Schutzwort', zeichen: 'huelle', abkling: 22, dauer: 6, huelle: 45, text: 'Hülle fängt 45 Schaden ab' },
@@ -202,7 +202,7 @@ export class Faehigkeiten {
   // richtung: woher der Schlag kommt (zeigt vom Angreifer zum Helden); Konter fängt ganz ab und schlägt zurück
   abfangen(n, { richtung = null } = {}) {
     if (this.buff.konter > 0) { this.konterLos(richtung); return 0; }
-    n *= 1 - this.gaben.wert('schutz');
+    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0));
     if (this.buff.bann > 0 || (this.w.angriff?.laden && this.gaben.hat('kr_standfest'))) n *= 0.5;
     if (this.buff.unbeugsam > 0) n *= 0.4;
     if (this.buff.schildwall > 0) { n *= 0.5; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.95), this.vorne().negate(), 0.9); }
@@ -743,7 +743,7 @@ export class Faehigkeiten {
         if (auf && schub && dt > 0 && !w.gefroren) w.puppen.zug?.(t, eben.clone().multiplyScalar(schub * dt));
         if (auf && (w.weltZeit - (getroffen.get(t) ?? -9)) > 0.4) {
           getroffen.set(t, w.weltZeit);
-          this.hieb(t, d.schaden, { art: 'zauber', wucht: 0.4, richtung: V(r.x, 0, r.z).normalize(), reaktion: 'leicht', stopp: false });
+          this.hieb(t, w.E.zauber?.r?.tick ?? d.schaden, { art: 'zauber', wucht: 0.4, richtung: V(r.x, 0, r.z).normalize(), reaktion: 'leicht', stopp: false });
           if (d.langsam) w.puppen.langsam?.(t, d.langsam, 0.5);
         }
       }

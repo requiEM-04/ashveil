@@ -967,15 +967,15 @@ function uebergaengeBauen(M) {
       if (!hp || fort) return;
       if (hinweisT > 0 && (hinweisT -= dt) <= 0) hinweis.style.opacity = 0;
       for (const a of liste) {
+        const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]), war = a.scharf;
+        if (d > a.r + 1) a.scharf = true;   // auch solange er noch zu ist: wer davor wartet, geht durch, sobald er aufgeht
         // wenn: erst offen, sobald M[wenn] gesetzt ist (Insel 7: torZu nach dem Einsturz, kampf/apsis.js); dann einmal ruf zeigen
         if (a.wenn && !M[a.wenn] && !a.offen) continue;
         if (a.wenn && !a.offen) {
           a.offen = true; merken(a.wenn);
           if (a.ruf) { dom(); hinweis.textContent = a.ruf; hinweis.style.opacity = 1; hinweisT = 4.5; }
         }
-        const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]);
-        if (!a.scharf) { if (d > a.r + 1) a.scharf = true; continue; }
-        if (d > a.r || Math.abs(hp.y - a.p[1]) > (a.dy ?? 5)) continue;
+        if (!war || d > a.r || Math.abs(hp.y - a.p[1]) > (a.dy ?? 5)) continue;
         const an = kampf && kp && M.ankunft?.[a.ziel]?.p;
         if (an && (hp.x - kp.x) * (a.p[0] - an[0]) + (hp.z - kp.z) * (a.p[2] - an[2]) <= 0) continue;
         dom();

@@ -1,7 +1,7 @@
 // Das Tor in der Apsis (Akt I, Insel 7): kein Gegner zum Besiegen. Drei Bündelpfeiler tragen den Rest des Apsis-Gewölbes über dem
 // Höllentor; wer sie einreißt (Schaden, Pulverfässer, Erde doppelt), lässt das Gewölbe aufs Tor stürzen und verschüttet den Zugang
 // (konzept/akt1_level/akt1_levelplan.md, Ablauf 7). Eine eigene Ziele-Gruppe (kampf/ziele.js) wie der Glockenleib:
-//   pfeiler_0…2  je W.leben (mehr Spieler: mehr), Erde ×2, Gift ×0,5; ab der Hälfte gerissen; bei 0 wankt er (Streifen am Boden warnt)
+//   pfeiler_0…2  je W.leben (mehr Spieler: mehr), Erde ×1,25, Gift ×0,5; ab der Hälfte gerissen; bei 0 wankt er (Streifen am Boden warnt)
 //                und fällt nach marker.fallen (Westen, in den Chor): wer im Streifen steht, wird getroffen
 //   fass_0…2     Pulverfässer: jeder Treffer zündet; reißen nahe Pfeiler mit, nahe Fässer gehen nach kurzer Zeit mit hoch
 // Liegt der dritte Pfeiler: Staub rieselt, ein Kreis warnt, dann stürzt das Gewölbe, Brocken fallen, ein Schuttberg deckt den Riss,
@@ -24,11 +24,11 @@ const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const ORDNER = new URL('../../../modelle/elbfurt/', import.meta.url).href;
 
 export const W = {
-  titel: 'Das Tor', leben: 220, mehrSpieler: 0.5, erde: 2.0, gift: 0.5, riss: 0.5,
-  wanken: 1.3, fallen: 1.35, laenge: 9.4, breite: 1.4, fallSchaden: 45, fallWucht: 2.2,
-  fass: { schaden: 130, r: 3.6, held: 35, heldR: 3.2, kette: 0.3 },
-  einsturz: { warn: 2.4, fall: 1.15, r: 4.4, schaden: 40, wucht: 2.6 },
-  druck: { erst: 5, pause: 5.0, warn: 1.15, r: 1.7, schaden: 16, wucht: 1.6 },
+  titel: 'Das Tor', leben: 420, mehrSpieler: 0.5, erde: 1.25, gift: 0.5, riss: 0.5,
+  wanken: 1.3, fallen: 1.35, laenge: 9.4, breite: 1.4, fallSchaden: 34, fallWucht: 2.2,
+  fass: { schaden: 130, r: 3.6, held: 28, heldR: 3.2, kette: 0.3 },
+  einsturz: { warn: 2.4, fall: 1.15, r: 4.4, schaden: 32, wucht: 2.6 },
+  druck: { erst: 5, pause: 5.0, warn: 1.15, r: 1.7, schaden: 14, wucht: 1.6 },
   pfeilerR: 0.62, pfeilerH: 9.0,
 };
 const ZUSTAND = ['ruht', 'wach', 'einsturz', 'fertig'];
@@ -39,8 +39,7 @@ export class Apsis {
     Object.assign(this, { szene, welt, gegner, effekte, hoehe });
     this.fx = effekte;               // start.js: Effekte ohne Netz-Spiegel (jeder zeichnet Fall, Explosion und Einsturz selbst)
     this.M = marker; this.karte = karte;
-    this.W = { ...W, leben: marker.leben ?? W.leben, mehrSpieler: marker.mehrSpieler ?? W.mehrSpieler, erde: marker.erde ?? W.erde, riss: marker.riss ?? W.riss,
-      fass: { ...W.fass, ...(marker.fass || {}) } };
+    this.W = W;                      // Kampfwerte stehen nur hier, die Inseldatei gibt die Plätze vor
     this.feld = marker.feld;
     this.weckFeld = marker.weckFeld || marker.feld;   // geweckt wird im Chor; gekämpft im ganzen Feld (mit dem Seitenschiff)
     this.ausloeser = marker.ausloeser || [];

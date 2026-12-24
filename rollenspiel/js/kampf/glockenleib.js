@@ -17,6 +17,7 @@ import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.119';
 import { rauschTextur } from '../rauschen.js?v=n0.119';
 import * as toene from './toene_datei.js?v=n0.119';
 import { trefferGlut } from './verkohlen.js?v=n0.119';
+import { lebenEinmal } from './teiltreffer.js?v=n0.119';
 import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.119';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -44,14 +45,17 @@ function patina(alt) {
 
 export const W = {
   titel: 'Der Glockenleib', leben: 1600, mehrSpieler: 0.6,       // je weiterer Spieler +60 % Leben
-  panzer: 0.25, kern: 1.5, knieAnteil: 0.5, gift: 0.35, xp: 500,
+  panzer: 0.25, kern: 1.5, knieAnteil: 0.5, xp: 500,
+  gift: 0.85, giftPanzer: 1.0,                                   // Gift frisst sich durch den Panzer (sonst über vier Minuten)
+  kernWasser: 1.35,                                             // Wasser schreckt den glühenden Kern ab, dafür zündet es kein Pulver
+  kugel: 1.4,                                                   // Musketenkugeln schlagen an Knien und Kern härter durch (Schütze schoss sonst über drei Minuten)
   knie: 110, knieWieder: 0.75, knien: 6.0,
   pulver: 70, pulverSchaden: 160, pulverRadius: 5.5, pulverHeld: 30,
   siegel: 45, siegelSchaden: 80,
   gehen: 1.5, hinken: 0.95, drehen: 0.95, nah: 5.0,
-  hieb: { weite: 6.4, winkel: 0.9, warn: 1.0, schaden: 32, radius: 2.5, pause: 2.4, wucht: 1.8, ort: [-1.4, 4.3] },
+  hieb: { weite: 6.4, winkel: 0.9, warn: 1.0, schaden: 30, radius: 2.5, pause: 2.4, wucht: 1.8, ort: [-1.4, 4.3] },
   schlag: { weite: 8.5, warn: 0.95, schaden: 22, tempo: 10, von: 1.6, bis: 17, breite: 1.0, pause: 9, wucht: 2.2 },
-  schuss: { min: 8, weite: 32, zielen: 1.7, sperre: 0.45, breite: 1.1, schaden: 38, pause: 6.5, wucht: 1.4 },
+  schuss: { min: 8, weite: 32, zielen: 1.7, sperre: 0.45, breite: 1.1, schaden: 32, pause: 6.5, wucht: 1.4 },
   ansturm: { warn: 1.0, tempo: 9.5, weite: 26, breite: 2.4, schaden: 30, stecken: 3.5, pause: 10, wucht: 3.0 },
   rufen: { erst: 9, pause: 16, zahl: 2, dauer: 1.7 },
   taumeln: 3.0, nass: 8,
@@ -75,7 +79,7 @@ export class Glockenleib {
     this.handles = new Map();
     this.liste = []; this.alle = [];
     this.ev = [];                    // Töne für die Gäste (reisen im Stand)
-    this.bild_ = 0;
+    this.bild_ = 0; this.gruppen = {};
     this.p = this.start.clone(); this.pAlt = this.p.clone(); this.blick = this.startBlick;
     this.v = V(); this.vGlatt = V();
     this.uhr = 0;
@@ -513,17 +517,16 @@ export class Glockenleib {
   }
   // Schaden je Teil: liefert, was vom Leben abgeht (vorher = nur rechnen, nichts brechen: Vorhersage des Gastes)
   teilSchaden(z, n, info, element, vorher = false) {
-    if (info.art === 'gift' || info.art === 'brand' && element === 'gift') n *= W.gift;
+    const gift = info.art === 'gift' || info.art === 'brand' && element === 'gift';
+    if (gift) n *= W.gift;
+    if (info.art === 'schuss' && z.name !== 'leib') n *= W.kugel;
     let leben = 0;
-    if (z.name === 'leib') leben = n * W.panzer;
-    else if (z.name === 'kern') leben = n * W.kern;
+    if (z.name === 'leib') leben = n * (gift ? W.giftPanzer : W.panzer);
+    else if (z.name === 'kern') leben = n * W.kern * (element === 'wasser' ? W.kernWasser : 1);
     else if (z.name.startsWith('knie')) { leben = n * W.knieAnteil; if (!vorher) z.wert -= n; }
     else if (z.name === 'pulver') { if (!vorher) z.wert -= n; }
     else if (z.name.startsWith('siegel')) { if (!vorher) z.wert -= n; }
-    // Fläche trifft mehrere Teile im selben Bild (gleiche Art, gleicher Betrag, anderes Teil): das Leben nur einmal
-    const k = (info.art || '') + ':' + Math.round(n) + ':' + this.bild_;
-    if (z.name !== 'kern' && this._doppelt?.k === k && this._doppelt.z !== z) leben = 0;
-    this._doppelt = { k, z };
+    leben = lebenEinmal(this.gruppen, z.name, n, info.art, leben, this.uhr || 0);   // Fläche trifft mehrere Teile: das Leben nur einmal
     if (vorher) { this.leben -= leben; this.vorhersage = { leben: this.leben, bis: performance.now() + 900 }; }
     return leben;
   }
