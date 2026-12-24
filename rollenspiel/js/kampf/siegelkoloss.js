@@ -436,7 +436,7 @@ export class Siegelkoloss extends Riese {
   // Ton, den jeder selbst aus der Bewegung auslöst (reist nicht im Stand)
   ton2(n, o) { const e = this.ev; this.ev = []; const N = this.netz; this.netz = null; this.ton(n, o); this.netz = N; this.ev = e; }
   zieleNachfuehren() {
-    const N = this.N, z = this.ziel, b = this.p.y, ruht = this.zustand === 'ruht'; for (const q of this.alle) q.zu = ruht; z.kern.zu ||= !this.offen; z.schwarm.zu ||= !this.schwarm_;
+    const N = this.N, z = this.ziel, ruht = this.zustand === 'ruht'; for (const q of this.alle) q.zu = ruht; z.kern.zu ||= !this.offen; z.schwarm.zu ||= !this.schwarm_;
     z.leib.p.copy(this.p); N.koerper.localToWorld(z.leib.rumpf.set(0, 0.2, 0)); N.brust.localToWorld(z.leib.kopf.set(0, 1.5, 0));
     const stelle = (q, k, vor) => { k.localToWorld(q.rumpf.set(0, 0, vor)); q.kopf.copy(q.rumpf); const y = this.boden(q.rumpf.x, q.rumpf.z); if (q.rumpf.y - y < W.reicht) { q.p.set(q.rumpf.x, y, q.rumpf.z); } else q.p.copy(q.rumpf); };
     for (const n of SIEGEL) stelle(z[n], N[n], 0.05); stelle(z.kern, N.kern, 0.2); if (this.schwarm_) { const q = z.schwarm; q.rumpf.copy(this.schwarm_.p); q.kopf.copy(q.rumpf); q.p.copy(q.rumpf); q.p.y -= 1.1; }
