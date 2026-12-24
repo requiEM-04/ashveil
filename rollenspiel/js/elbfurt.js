@@ -117,7 +117,7 @@ export function hoehe(x, z) {
 // entscheidet am Übergang, wer oben liegt (Laub sammelt sich in den Mulden, Steine schauen heraus) und wo Pfützen stehen.
 // Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
 // Ableitungen für die Mipmaps ausdrücklich mit.
-const BODEN = REGION.boden || { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
+const BODEN = REGION.boden ? { ...REGION.boden, ...REGION.bodenJe?.[INSEL] } : { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
 // land: das Land jenseits der Insel (Kulisse); die Bodenanteile stehen dort je Ecke in der Eckfarbe statt im Bild der Maske
 function bodenMaterial(stufe, land = false) {
   const { attribute, positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
@@ -658,6 +658,8 @@ const NPC = {
   yahya_wadi: { farben: { stoff_wams: '#6f6148', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#2f4a63' }, stand: ['Leute_Heiler', 'Idle_2'] },
   waechter: { farben: { stoff_wams: '#2c3a63', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Lager_Wache', 'Idle_2'] },
   karawane: { farben: { stoff_wams: '#7a4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#c9b48a' }, stand: ['Leute_Haendler', 'Idle_3'] },
+  gaertner_west: { farben: { stoff_wams: '#5f6a3c', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },   // Insel 12
+  gaertner_ost: { farben: { stoff_wams: '#7a3f2a', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Hueften', 'Idle_2'] },
   ilka: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#3a1216', leder: '#1b1511', messing: '#5a4a35', haar: '#120e0c' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -677,6 +679,7 @@ const FIGUR = {
   feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
   heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
   yahya: { datei: 'yahya', groesse: 0.99 }, yahya_wadi: { datei: 'yahya', groesse: 0.99 }, waechter: { datei: 'yahya', groesse: 1.04, ton: [0.62, 0.66, 0.95], haut: 0.8 }, karawane: { datei: 'haendler', groesse: 0.99, ton: [1.05, 0.8, 0.62] }, ilka: { datei: 'ilka', groesse: 0.9 },
+  gaertner_west: { datei: 'haendler', groesse: 0.97, ton: [0.78, 0.92, 0.62], haut: 0.86 }, gaertner_ost: { datei: 'yahya', groesse: 1.0, ton: [1.15, 0.66, 0.5], haut: 0.74 },
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
