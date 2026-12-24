@@ -14,7 +14,7 @@ import { Wasser, wasserSorte } from './wasser.js?v=n0.122';
 import { Lachen, GISCHT, DUNST, BRUEHE } from './faulwasser.js?v=n0.122';
 
 export const W = {
-  titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 1800, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9,
+  titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 2200, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9, greift: 3.4,   // greift: so hoch über dem Hof (Schutttreppe, Beckenrand) erreicht er einen, der dort steht
   schlauch: 250, schlauchTeil: 0.05, leib: 0.5, kern: 1.2, kernTief: 1.5, gift: 0.75, kugel: 1.25, zauber: 1.3, brand: 0.9,
   reicht: 3.0, gehen: 1.75, leichter: 0.14, drehen: 1.15, nah: 3.0, trittTon: 'wtraeger_tritt', trittTief: 0,
   steigt: { dauer: 3.8, schrei: 2.0 },
@@ -158,7 +158,7 @@ export class Wassertraeger extends Riese {
       }
       case 'regen': {
         const S = W.regen; if (t < S.warn - 0.3) this.drehen(dt, this.zu(ziel.fuss), 0.6); const n = S.tropfen + this.spieler - 1 + (this.phase2 ? 1 : 0), i = this.regenO.length;
-        if (i < n && t > S.warn + i * S.takt) { const h = lebend[i % lebend.length], weit = i < lebend.length ? 0 : 4.2, a = Math.random() * 6.28, q = h.fuss.clone().add(V(Math.sin(a), 0, Math.cos(a)).multiplyScalar(weit * (0.55 + 0.45 * Math.random()))); q.y = this.boden(q.x, q.z); this.regenO.push({ p: q, t: t + S.fall, da: false }); }
+        if (i < n && t > S.warn + i * S.takt) { const h = lebend[i % lebend.length], weit = i < lebend.length ? 0 : 4.2, a = Math.random() * 6.28, q = h.fuss.clone().add(V(Math.sin(a), 0, Math.cos(a)).multiplyScalar(weit * (0.55 + 0.45 * Math.random()))); q.y = !weit && this.stehtErhoeht(h) ? h.fuss.y : this.boden(q.x, q.z); this.regenO.push({ p: q, t: t + S.fall, da: false }); }
         for (const q of this.regenO) if (!q.da && t >= q.t) { q.da = true; this.kreis(q.p, S.r, S.schaden, S.wucht, lebend); this.lache(q.p, ...S.lache); }
         if (t > S.dauer) { this.regenO = []; this.setze('gehen'); } break;
       }

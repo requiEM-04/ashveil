@@ -77,6 +77,9 @@ const STOFFE = {
     lehmbau:     { gross: 2.2, norm: 1.0, flecken: 0.7, fahnen: 0.12, ton: [1.02, 0.98, 0.92] },
     kalk:        { gross: 3.2, norm: 0.8, flecken: 0.4, fahnen: 0.6, ton: [1.08, 1.02, 0.92] },
     palmrinde:   { gross: [1.0, 1.0], norm: 1.4, flecken: 0.5 },
+    // Insel 14, das Hospiz: geweißte Wand und Fliesen aus Sternen und Kreuzen, beide selbst gerechnet (region2/werkzeug/stoffe14.py)
+    kalkwand:    { gross: 4.0, norm: 0.9, flecken: 0.35, fahnen: 0.32, ton: [1.0, 0.97, 0.91] },
+    mosaik:      { gross: 1.2, norm: 0.9, flecken: 0.3, fahnen: 0.12, fuss: 0.08 },
   }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, sand: n.startsWith('sand'), moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
   haartuch:     { tex: 'leinen', gross: 0.42, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, fahnen: 0, oben: 0, durch: 0.2, ton: [0.2, 0.155, 0.12] },
   tuch_bunt:    { tex: 'leinen', gross: 0.34, norm: 0.4, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, durch: 0.3 },
