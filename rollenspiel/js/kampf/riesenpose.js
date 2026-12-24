@@ -1,10 +1,10 @@
 // Bewegung der großen Gegner, die auf riese.js bauen: Kurven je Zustand, Trägheit beim Wechsel, Federn für Tritte, Aufprall und Treffer.
 // Nur Bild: Zeiten, Schaden und Orte rechnet der Gegner selbst. Kurven: { zustand: [[Zeit s, { Kanal: Wert }, Weg], …] }, jeder Schlüssel
-// trägt die Werte des vorigen weiter; Weg: 's' weich, 'in' beschleunigt (Schlag, Fall), 'aus' bremst (Rückstoß).
+// trägt die Werte des vorigen weiter; Weg: 's' weich, 'in' beschleunigt (Schlag, Fall), 'aus' bremst (Rückstoß), 'lin' hält das Tempo.
 // Kanäle, die riese.js kennt: Körper x (seitlich), h (Höhe der Mitte), z (vor), n (Nicken, vor +), r (Rollen), g (Gieren);
 // je Hand lf/rf (0 steht, 1 frei) mit lx ly lz und rx ry rz (Ort im Raum des Gegners). Weitere Kanäle liest der Gegner selbst.
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
-const WEG = { s: u => u * u * (3 - 2 * u), in: u => u * u * (0.6 + 0.4 * u), aus: u => 1 - (1 - u) ** 2.4 };
+const WEG = { s: u => u * u * (3 - 2 * u), in: u => u * u * (0.6 + 0.4 * u), aus: u => 1 - (1 - u) ** 2.4, lin: u => u };
 
 // Gedämpfte Schwingung um 0 (w rad/s, d Dämpfung); s = [Ausschlag, Tempo]
 export const feder = (s, w, d, dt, kraft = 0) => { const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { s[1] += (kraft - w * w * s[0] - 2 * d * w * s[1]) * h; s[0] += s[1] * h; } return s[0]; };

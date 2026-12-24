@@ -14,6 +14,7 @@ export const GROSSE = {
   kanonentraeger: async () => (await import('./kanonentraeger.js?v=n0.122')).Kanonentraeger,   // Insel 9, nach dem Besessenen
   brunnen: async () => (await import('./brunnen.js?v=n0.122')).Brunnen,               // Insel 11: drei Siegel halten das Wasser
   gaerten: async () => (await import('./gaerten.js?v=n0.122')).Gaerten,               // Insel 12: drei Schieber, zwei Gärten, ein Kanal
+  siegelkoloss: async () => (await import('./siegelkoloss.js?v=n0.122')).Siegelkoloss,   // Insel 16, Die Quelle
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
 const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten' };
