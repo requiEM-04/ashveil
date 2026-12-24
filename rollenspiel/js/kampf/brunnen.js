@@ -422,7 +422,8 @@ export class Brunnen {
     const e = this.letzterStand; if (!e || e._neu === this.standZeit) return; e._neu = this.standZeit;
     const s = ZUSTAND[e.s] || 'ruht';
     if (s === 'fertig' && this.zustand !== 'fertig' && this.S.some(S => !S.z.tot)) { this.endzustand(); return; }
-    if (this.zustand === 'fertig' && s !== 'fertig' && s !== 'klar') this.zuruecksetzen();   // der Gast hatte ihn schon frei, beim Gastgeber steht er noch
+    // der Gast war weiter als der Gastgeber (früher schon frei, oder ein Siegel gebrochen, bevor er im Raum war): es gilt dessen Stand
+    if ((this.zustand === 'fertig' && s !== 'fertig' && s !== 'klar') || this.S.some((S, i) => S.z.tot && e.l[i] > 0)) this.zuruecksetzen();
     this.S.forEach((S, i) => {
       S.z.voll = (S.m.leben ?? W.leben) * e.v / 100;
       if (e.l[i] < 0) this.brechen(S); else { S.z.wert = e.l[i]; if (e.l[i] <= S.z.voll * 0.5 && !S.riss) this.reissen(S); }

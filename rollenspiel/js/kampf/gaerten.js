@@ -146,6 +146,6 @@ export class Gaerten extends Brunnen {
   stand() { return { ...super.stand(), o: this.S.map(S => S.offen ? 2 : Math.round(S.auf * 100) / 100 * (S.zieht ? 1 : -1)) }; }
   folgen() {
     const e = this.letzterStand, neu = e && e._neu !== this.standZeit; super.folgen(); if (!neu || !e.o) return;
-    this.S.forEach((S, i) => { const o = e.o[i]; if (o === 2) this.oeffnen(S); else { S.auf = Math.abs(o); S.zieht = o > 0; } });
+    this.S.forEach((S, i) => { const o = e.o[i]; if (o === 2) { this.oeffnen(S); return; } if (S.offen) { S.offen = false; this.laufStellen(S, 0); } S.auf = Math.abs(o); S.zieht = o > 0; });
   }
 }
