@@ -510,7 +510,8 @@ async function start() {
   const wiederkehrPunkt = () => {
     const mp = mitspieler.punkte;
     const fern = s => mp.length ? Math.min(1, Math.min(...mp.map(p => s.p.distanceTo(p))) / 40) : 0;
-    let wahl = spawns.map((s, i) => ({ s, i, w: Math.random() + fern(s) })).filter(x => x.i !== letzterPunkt || spawns.length === 1);
+    const rang = s => s.ab == null ? 0 : gegner.gruppen?.[s.ab]?.zustand === 'besiegt' ? s.ab + 1 : -1, hoch = Math.max(...spawns.map(rang)), da = spawns.map((s, i) => ({ s, i })).filter(x => rang(x.s) === hoch);   // ab: erst, wenn diese Gruppe besiegt ist, dann statt der früheren
+    let wahl = da.map(({ s, i }) => ({ s, i, w: Math.random() + fern(s) })).filter(x => x.i !== letzterPunkt || da.length === 1);
     wahl.sort((a, b) => b.w - a.w);
     const { s, i } = wahl[0];
     letzterPunkt = i;

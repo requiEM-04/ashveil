@@ -77,7 +77,7 @@ const STOFFE = {
     lehmbau:     { gross: 2.2, norm: 1.0, flecken: 0.7, fahnen: 0.12, ton: [1.02, 0.98, 0.92] },
     kalk:        { gross: 3.2, norm: 0.8, flecken: 0.4, fahnen: 0.6, ton: [1.08, 1.02, 0.92] },
     palmrinde:   { gross: [1.0, 1.0], norm: 1.4, flecken: 0.5 },
-  }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
+  }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, sand: n.startsWith('sand'), moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
   haartuch:     { tex: 'leinen', gross: 0.42, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, fahnen: 0, oben: 0, durch: 0.2, ton: [0.2, 0.155, 0.12] },
   tuch_bunt:    { tex: 'leinen', gross: 0.34, norm: 0.4, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, durch: 0.3 },
   fliesen:      { tex: 'eisen', gross: 0.9, norm: 0.2, moos: 0, fuss: 0.1, flecken: 0.35, fahnen: 0.2, oben: 0, rauh: 0.42, ton: [9, 9.6, 10.4] },
@@ -88,6 +88,8 @@ const STOFFE = {
   // faules Wachs der Siegel: speckig, glimmt in den Mulden
   faulwachs:    { tex: 'putz', gross: 1.1, norm: 1.1, moos: 0, fuss: 0, flecken: 0.7, fahnen: 0, oben: 0, rauh: 0.42, ton: [0.62, 0.52, 0.2] },
 };
+// Farbton von Fels und Sand auf der Insel (regionen.js sand), elbfurt.js setzt ihn beim Laden: ein Stoff, je Schlucht eine andere Farbe
+export const SANDTON = T.TSL.uniform(new T.Vector3(1, 1, 1));
 // Klosterbauten haben Quader statt Bruchstein
 const KLOSTER = /^(kreuzgang|kirchdach|apsis|krypta)/;
 
@@ -165,6 +167,7 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   let c = f.rgb.mul(U.ton).mul(fleck.mul(0.55).add(1));
   c = mix(c, c.mul(vec3(1.1, 1.0, 0.84)), clamp(r1.b.sub(0.45).mul(3), 0, 1).mul(U.flecken));   // warme Stellen
   if (fahne) c = c.mul(float(1).sub(fahne.mul(0.5)));
+  if (s.sand) c = c.mul(SANDTON);
   c = c.mul(float(1).sub(fuss.mul(0.45)));
   if (bunt) c = c.mul(vertexColor().rgb);
   const dr = smoothstep(0.38, 0.62, r1.g.mul(0.55).add(r1.r.mul(0.35)).add(float(1).sub(h).mul(0.42)).add(U.dreck.mul(0.3)).sub(0.4)).mul(smoothstep(0, 0.1, U.dreck));

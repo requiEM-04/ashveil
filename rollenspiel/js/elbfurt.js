@@ -19,6 +19,7 @@ import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.122
 import { Hoellentor } from './kampf/hoellentor.js?v=n0.122';
 import { spiele } from './kampf/toene_datei.js?v=n0.122';
 import { Irrlicht } from './irrlicht.js?v=n0.122';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.122';
 import { gemerkt, merken } from './feldzug/lage.js?v=n0.122';
 import { leuteSetzen } from './feldzug/leute.js?v=n0.122';
 import { clipDateienDazu, Held } from './held.js?v=n0.122';
@@ -34,7 +35,7 @@ import { Bewuchs } from './bewuchs.js?v=n0.122';
 import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.122';
 import { truhenDazu } from './feldzug/truhen.js?v=n0.122';
 import { wagenDazu } from './feldzug/reise.js?v=n0.122';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.122';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON } from './werkstoffe.js?v=n0.122';
 import { regionVon, datei } from './regionen.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
@@ -69,6 +70,7 @@ const holen = (name, art) => fetch(pfad(name)).then(r => { if (!r.ok) throw new 
 export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
+  SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
   leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
   if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
@@ -189,7 +191,7 @@ function bodenMaterial(stufe, land = false) {
     const blick = normalize(positionWorld.sub(cameraPosition)).toVar(), flach = blick.y.abs().oneMinus().toVar();
     spiegelung.assign(himmelGrund(vec3(blick.x, blick.y.abs(), blick.z)).mul(flach.mul(flach).mul(flach).mul(flach).mul(0.6).add(0.09)).mul(pfuetze));
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
-    return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
+    return (REGION.trocken ? summe.rgb.mul(mix(vec3(1), SANDTON, 0.8)) : summe.rgb).mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
   })();
   m.roughnessNode = rauheit;
   m.emissiveNode = spiegelung;
@@ -660,6 +662,10 @@ const NPC = {
   karawane: { farben: { stoff_wams: '#7a4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#c9b48a' }, stand: ['Leute_Haendler', 'Idle_3'] },
   gaertner_west: { farben: { stoff_wams: '#5f6a3c', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },   // Insel 12
   gaertner_ost: { farben: { stoff_wams: '#7a3f2a', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  // Insel 13: zwei Grenzritter des Kaliphats und der Maskierte, der aufgibt
+  ritter: { farben: { stoff_wams: '#6a2a22', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2a2119', metall: '#8d8f91', leinen: '#c9b48a' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  ritter_wund: { farben: { stoff_wams: '#6a2a22', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2a2119', metall: '#8d8f91', leinen: '#c9b48a' }, stand: ['Idle_2'] },
+  gefangener: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Idle_2'] },
   ilka: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#3a1216', leder: '#1b1511', messing: '#5a4a35', haar: '#120e0c' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -680,6 +686,7 @@ const FIGUR = {
   heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
   yahya: { datei: 'yahya', groesse: 0.99 }, yahya_wadi: { datei: 'yahya', groesse: 0.99 }, waechter: { datei: 'yahya', groesse: 1.04, ton: [0.62, 0.66, 0.95], haut: 0.8 }, karawane: { datei: 'haendler', groesse: 0.99, ton: [1.05, 0.8, 0.62] }, ilka: { datei: 'ilka', groesse: 0.9 },
   gaertner_west: { datei: 'haendler', groesse: 0.97, ton: [0.78, 0.92, 0.62], haut: 0.86 }, gaertner_ost: { datei: 'yahya', groesse: 1.0, ton: [1.15, 0.66, 0.5], haut: 0.74 },
+  ritter: { datei: 'yahya', groesse: 1.03, ton: [1.2, 0.5, 0.4], haut: 0.8 }, ritter_wund: { datei: 'yahya', groesse: 1.0, ton: [1.0, 0.46, 0.4], haut: 0.7 }, gefangener: { datei: 'kaempfer', groesse: 0.98, ton: [0.95, 0.72, 0.55], haut: 0.85 },   // Insel 13
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
@@ -1331,7 +1338,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
-  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick }));
+  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab }));
   // Testkampf (Wellen) gibt es auf der Story-Insel nicht: Radius 0, die Lichtung gehört dem Verwundeten. zumKampf landet dort.
   const kp = M.kampfplatz, kampfplatz = { mitte: new T.Vector3(...kp.mitte), radius: 0 };
   kampfplatz.eingang = new T.Vector3(kampfplatz.mitte.x, kampfplatz.mitte.y, kampfplatz.mitte.z - kp.radius - 2.6);
@@ -1343,6 +1350,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   gruppe.userData.beute = beute;
   const spreng = SPRENG = sprengBauen(gruppe, welt, M);
   gruppe.userData.spreng = spreng;
+  const streifen = M.strahlen ? new Lichtstreifen(gruppe, M.strahlen, hoehe) : null;   // Insel 13
   const irrlicht = M.irrlicht?.length > 1 ? new Irrlicht(gruppe, M.irrlicht, { stufe }) : null;
   let heldRef = null;
   const figurenListe = [];
@@ -1515,6 +1523,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     uebergaenge?.bild(dt, hp || null, imKampf, uhrKamera);
     beute?.bild(dt, hp || null);
     spreng?.bild(dt, hp || null);
+    streifen?.bild(dt);
   };
 
   let zeit = 0;

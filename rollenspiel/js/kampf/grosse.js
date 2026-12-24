@@ -14,12 +14,13 @@ export const GROSSE = {
   kanonentraeger: async () => (await import('./kanonentraeger.js?v=n0.122')).Kanonentraeger,   // Insel 9, nach dem Besessenen
   brunnen: async () => (await import('./brunnen.js?v=n0.122')).Brunnen,               // Insel 11: drei Siegel halten das Wasser
   gaerten: async () => (await import('./gaerten.js?v=n0.122')).Gaerten,               // Insel 12: drei Schieber, zwei Gärten, ein Kanal
+  schluchten: async () => (await import('./schluchten.js?v=n0.122')).Schluchten,       // Insel 13: Steinschlag, Verfolgung, vier Wachskessel und der Wachsgießer
   siegelkoloss: async () => (await import('./siegelkoloss.js?v=n0.122')).Siegelkoloss,   // Insel 16, Die Quelle
   wassertraeger: async () => (await import('./wassertraeger.js?v=n0.122')).Wassertraeger,   // Insel 14, Das Hospiz
   fliegenmaske: async () => (await import('./fliegenmaske.js?v=n0.122')).Fliegenmaske,   // Insel 15, Die Brücke von Safra
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;

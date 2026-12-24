@@ -18,6 +18,7 @@
     9: ['Die Vorstadt', 'Vorstadt und Stadttor'],
     11: ['Der erste Brunnen', 'Lager, Schlucht und Stufenbrunnen'],
     12: ['Die Palmengärten', 'Zwei Gärten, ein Kanal, eine Speicherburg'],
+    13: ['Die trockenen Schluchten', 'Klamm, Felsbogen und Talkessel'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [
