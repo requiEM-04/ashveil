@@ -59,6 +59,12 @@ export class Irrlicht {
     gruppe.add(this.obj);
   }
 
+  // Neuer Weg ab der Stelle, wo es gerade schwebt (Insel 11: von Siegel zu Siegel)
+  weg(punkte) {
+    const o = this.obj.position; this.kurve = new T.CatmullRomCurve3([new T.Vector3(o.x, o.y - 0.35, o.z), ...punkte.map(p => new T.Vector3(...p))], false, 'centripetal');
+    this.laenge = this.kurve.getLength(); this.tab = this.kurve.getSpacedPoints(Math.max(32, Math.ceil(this.laenge))); this.s = this.sAusHeld = 0;
+  }
+
   // Weg-Meter des nächsten Wegpunkts zum Helden und Abstand dorthin
   aufWeg(p) {
     let best = 0, bd = Infinity;

@@ -68,6 +68,25 @@ const STOFFE = {
   altartuch:    { tex: 'leinen', gross: 0.4, norm: 0.35, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, ton: [0.72, 1.05, 1.15] },
   blut:         { tex: 'putz', gross: 0.8, norm: 0.05, moos: 0, fuss: 0, flecken: 0.2, fahnen: 0, rauh: 0.18, oben: 0, ton: [0.22, 0.012, 0.012] },
   sack:         { tex: 'leinen', gross: 0.34, norm: 0.8, moos: 0, fuss: 0.5, fahnen: 0, ton: [0.62, 0.52, 0.4] },
+  // Region 2, Wadi Zahir: alles trocken, kein Moos; unten zieht Staub statt Nässe hoch (Bilder in modelle/wadi/stoffe/)
+  ...Object.fromEntries(Object.entries({
+    sandfels:    { gross: [6.4, 5.2], norm: 1.5, flecken: 0.55, fahnen: 0.25 },
+    sandquader:  { gross: 3.0, norm: 1.3, flecken: 0.6, fahnen: 0.4 },
+    sandplatten: { gross: 2.6, norm: 1.1, flecken: 0.6 },
+    sandstein:   { gross: 2.4, norm: 1.1, flecken: 0.5, fahnen: 0.2 },
+    lehmbau:     { gross: 2.2, norm: 1.0, flecken: 0.7, fahnen: 0.12, ton: [1.02, 0.98, 0.92] },
+    kalk:        { gross: 3.2, norm: 0.8, flecken: 0.4, fahnen: 0.6, ton: [1.08, 1.02, 0.92] },
+    palmrinde:   { gross: [1.0, 1.0], norm: 1.4, flecken: 0.5 },
+  }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
+  haartuch:     { tex: 'leinen', gross: 0.42, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, fahnen: 0, oben: 0, durch: 0.2, ton: [0.2, 0.155, 0.12] },
+  tuch_bunt:    { tex: 'leinen', gross: 0.34, norm: 0.4, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, durch: 0.3 },
+  fliesen:      { tex: 'eisen', gross: 0.9, norm: 0.2, moos: 0, fuss: 0.1, flecken: 0.35, fahnen: 0.2, oben: 0, rauh: 0.42, ton: [9, 9.6, 10.4] },
+  // Palmwedel und Schilf: Farbe aus der Geometrie, UV.y = Abstand von der Krone (weht)
+  palmblatt:    { tex: 'stroh', gross: 0.7, norm: 0.35, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, durch: 0.5, wind: 0.35, ton: [1.5, 1.6, 1.9] },
+  brunnenschilf: { tex: 'stroh', gross: 0.7, norm: 0.3, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, durch: 0.4, wind: 0.5, ton: [1.3, 1.25, 1.2] },
+  tonkrug:      { tex: 'lehm', gross: 0.6, norm: 0.4, moos: 0, fuss: 0.1, flecken: 0.5, fahnen: 0.1, oben: 0, ton: [1.9, 1.35, 0.95] },
+  // faules Wachs der Siegel: speckig, glimmt in den Mulden
+  faulwachs:    { tex: 'putz', gross: 1.1, norm: 1.1, moos: 0, fuss: 0, flecken: 0.7, fahnen: 0, oben: 0, rauh: 0.42, ton: [0.62, 0.52, 0.2] },
 };
 // Klosterbauten haben Quader statt Bruchstein
 const KLOSTER = /^(kreuzgang|kirchdach|apsis|krypta)/;

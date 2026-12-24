@@ -6,7 +6,7 @@ import { beutelStand, angelegt } from './beutel.js?v=n0.121';
 const REIHE = PLAETZE.map(p => p[0]);
 export function markt(k) {
   const D = k.dienste, el = document.createElement('div'); el.id = 'markt'; el.className = 'tafel'; el.hidden = true; document.body.append(el);
-  let offen = null, faktor = 1;
+  let offen = null, faktor = 1, wer = 'Marketender';
   const kl = () => k.waffen.klasse, mal = () => faktor * (1 - k.waffen.fk.gaben.wert('rabatt'));
   const kosten = p => Math.max(1, Math.round(p * mal())), erloes = id => Math.max(1, Math.round((SACHEN[id].preis || 0) * VERKAUF));
   const nach = (x, y) => REIHE.indexOf(SACHEN[x].platz) - REIHE.indexOf(SACHEN[y].platz) || SACHEN[x].preis - SACHEN[y].preis;
@@ -15,7 +15,7 @@ export function markt(k) {
     const b = beutelStand(), a = angelegt(), st = k.zustand.stufe;
     const waren = Object.keys(SACHEN).filter(id => SACHEN[id].stufe && !b.sachen.includes(id)).sort(nach), eigen = b.sachen.filter(id => SACHEN[id] && !SACHEN[id].fest).sort(nach);
     const T = kosten(TRANK.preis);
-    el.innerHTML = `<h1>Marketender</h1><p class="mk-geld">${BILDER.taler}<b>${b.taler}</b> Taler</p><div class="mk-spalten"><section><h3>Waren</h3>`
+    el.innerHTML = `<h1>${wer}</h1><p class="mk-geld">${BILDER.taler}<b>${b.taler}</b> Taler</p><div class="mk-spalten"><section><h3>Waren</h3>`
       + zeile('trank', BILDER.trank, 'Heiltrank', b.traenke >= TRANK.max ? `Du hast schon ${TRANK.max}` : `${globalThis.HANDY?.an ? 'Heilt' : 'Taste 1, heilt'} ${TRANK.heil} Leben. Du hast ${b.traenke} von ${TRANK.max}`, T, { art: 'kauf', zu: b.traenke >= TRANK.max || b.taler < T })
       + waren.map(id => { const s = SACHEN[id], p = kosten(s.preis), zu = st < s.stufe; return zeile(id, BILDER[s.platz], titel(id, kl()), wirkung(id), zu ? `Stufe ${s.stufe}` : p, { art: 'kauf', zu: zu || b.taler < p }); }).join('')
       + `</section><section><h3>Dein Beutel</h3>${eigen.map(id => zeile(id, BILDER[SACHEN[id].platz], titel(id, kl()), a[SACHEN[id].platz] === id ? 'Angelegt' : wirkung(id), '+' + erloes(id), { art: 'verkauf', an: a[SACHEN[id].platz] === id })).join('') || '<p class="bt-leer">Nichts zu verkaufen</p>'}</section></div><p class="ht-fuss"><kbd>Esc</kbd> weiterspielen</p>`;
@@ -28,9 +28,9 @@ export function markt(k) {
     if (D.zahlen(kosten(id === 'trank' ? TRANK.preis : s.preis))) D.geben(id === 'trank' ? { trank: 1, still: true } : { sache: id, still: true });
   };
   const verkaufen = id => { if (SACHEN[id]?.fest || !D.hat(id)) return; const n = erloes(id); if (D.nehmen(id)) D.geben({ taler: n, still: true }); };
-  D.markt = ({ preis = 1 } = {}) => new Promise(fertig => {
+  D.markt = ({ preis = 1, name = 'Marketender' } = {}) => new Promise(fertig => {
     if (offen) { fertig(); return; }
-    faktor = preis; offen = k.tafeln.auf({ el, beiZu: () => { offen = null; fertig(); } }); zeigen(); el.scrollTop = 0;
+    faktor = preis; wer = name; offen = k.tafeln.auf({ el, beiZu: () => { offen = null; fertig(); } }); zeigen(); el.scrollTop = 0;
   });
   D.markt.neu = () => { if (offen) { const y = el.scrollTop; zeigen(); el.scrollTop = y; } };
   return {};
