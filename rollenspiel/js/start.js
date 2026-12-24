@@ -271,7 +271,8 @@ async function start() {
   let ankunft = KARTE.TITEL ? { ort: true, text: KARTE.TITEL, unter: (KARTE.UNTER || '').split(' · ').pop().replace(/\s*\(.*\)/, '') } : null;
   if (ankunft && ankunft.unter === ankunft.text) ankunft.unter = '';
   // HUD wächst mit dem Fenster: 1280×720 = 1, 1920×1080 = 1,35 (über CSS zoom an den HUD-Teilen)
-  const hudGroesse = () => document.documentElement.style.setProperty('--hud', Math.min(1.35, Math.max(1, Math.min(innerHeight / 800, innerWidth / 1422))).toFixed(3));
+  // auf dem Handy fest: dort legt handy.css die Größen fest
+  const hudGroesse = () => globalThis.HANDY?.an ? document.documentElement.style.setProperty('--hud', '0.8') : document.documentElement.style.setProperty('--hud', Math.min(1.35, Math.max(1, Math.min(innerHeight / 800, innerWidth / 1422))).toFixed(3));
   hudGroesse(); addEventListener('resize', hudGroesse);
   const staub = new Staub();
   // Staub, Laub und Erde bei harter Landung, Aschekranz beim Luft-Dash
@@ -920,6 +921,9 @@ async function start() {
     held, steuerung, waffen, zustand, gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln,
   });
   if (window.__tg) Object.assign(window.__tg, { feldzug, ansprechen, tafeln });
+  // Handy: Stick, Knöpfe und Blick mit den Fingern (nach dem Feldzug, der Heiltrank gehört zu den Knöpfen)
+  const finger = globalThis.HANDY?.an ? new (await import('./touch.js?v=n0.120')).Finger({ eingabe, kam, waffen, steuerung, tafeln, anzeige }) : null;
+  if (window.__tg) window.__tg.finger = finger;
 
   grafik.r.setAnimationLoop(() => {
     const jetzt = performance.now();
@@ -934,7 +938,7 @@ async function start() {
 
     // Messlauf: steuert Held und Kamera selbst, die Maus ruht
     if (messlauf.aktiv) { if (eingabe.gefangen) messlauf.steuern(dt); }
-    else if (eingabe.gefangen) { eingabe.rand(dtEcht); kam.maus(eingabe.dx, eingabe.dy, eingabe.rad); }
+    else if (eingabe.gefangen) { finger?.bild(dtEcht); eingabe.rand(dtEcht); kam.maus(eingabe.dx, eingabe.dy, eingabe.rad); }
     // Feste Schritte nachholen; neue Tasten gelten nur im ersten Schritt (und bleiben stehen, wenn dieses Bild keinen hat)
     rest += dt;
     let ereignis = null;
@@ -1065,6 +1069,7 @@ async function start() {
       tempo, amBoden: steuerung.amBoden, sprung: steuerung.letzterSprung, hoehe: steuerung.fuss.y,
     });
     messlauf.bild(dtEcht, performance.now() - jetzt, eingabe.gefangen);
+    if (!eingabe.gefangen) finger?.bild(dtEcht);
     eingabe.bildEnde();
 
     if (eingabe.gefangen && dtEcht < 0.25) {

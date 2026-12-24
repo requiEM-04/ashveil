@@ -37,13 +37,14 @@ export class GespraechKamera {
     S.t += dt;
     const nah = 1 - 0.05 * Math.min(1, S.t / 9);   // ganz langsam heran
     this.p.copy(S.wen).addScaledVector(S.r, S.l * nah); this.p.y -= 0.05;
-    // Gesicht ins obere Drittel und etwas aus der Mitte
-    _r.crossVectors(OBEN, S.r).normalize(); _z.copy(S.wen).addScaledVector(_r, S.versatz); _z.y -= 0.19;
+    // Gesicht ins obere Drittel und etwas aus der Mitte; hochkant (Handy) mittiger und mit weiterem Blick, sonst bleibt ein halbes Gesicht
+    const hoch = this.k.aspect < 0.85;
+    _r.crossVectors(OBEN, S.r).normalize(); _z.copy(S.wen).addScaledVector(_r, S.versatz * (hoch ? 0.35 : 1)); _z.y -= 0.19;
     if (S.punkt) { _z.copy(S.punkt); _z.y -= 0.12 * S.punkt.distanceTo(this.p); }
     this.q.setFromRotationMatrix(_m.lookAt(this.p, _z, OBEN));
     const u = weich(this.w), k = this.k;
     k.position.lerp(this.p, u); k.quaternion.slerp(this.q, u);
-    const f = k.fov + (S.fov - k.fov) * u; if (Math.abs(f - k.fov) > 0.01) { k.fov = f; k.updateProjectionMatrix(); }
+    const f = k.fov + (S.fov * (hoch ? 1.5 : 1) - k.fov) * u; if (Math.abs(f - k.fov) > 0.01) { k.fov = f; k.updateProjectionMatrix(); }
     k.updateMatrixWorld();
   }
 }
