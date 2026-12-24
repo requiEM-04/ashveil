@@ -184,7 +184,8 @@ export class Faehigkeiten {
   // nach einem Treffer: Raserei heilt; Talente, die auf einen Treffer oder einen besiegten Gegner warten
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
     if (this.buff.raserei > 0) this.heilen(n * 0.2, false);
-    const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if (!G.talente.size) return;
+    const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if ((folge?.besiegt || ziel.tot) && G.wert('sieg')) this.heilen(G.wert('sieg'));
+    if (!G.talente.size) return;
     if (G.hat('sc_blutbad') && this.buff.schatten > 0 && art !== 'dot' && !ziel.tot && !this.dots.some(x => x.t === ziel)) this.dot(ziel, 4, 5, { bild: true });
     if (zauber && G.hat('ma_nachhall') && this.bis.kurz > jetzt && !(this.bis.nachhall > jetzt)) {   // höchstens alle 0,25 s
       this.bis.nachhall = jetzt + 0.25; const cd = this.w.cd;
@@ -1321,7 +1322,7 @@ export class Faehigkeiten {
   // ---------- Talente des Magiers (Q, E und linke Maus laufen in waffen.js) ----------
   // Abklingzeit nach Q oder E: s = Wert aus dem Element-Blatt
   zauberAb(k, s) {
-    const G = this.gaben, jetzt = this.w.weltZeit;
+    const G = this.gaben, jetzt = this.w.weltZeit; s *= 1 - G.wert('abkling');
     if (k === 'e') {
       if (G.hat('ma_vorrat')) this.bis.vorrat = jetzt + 10;
       if (G.hat('ma_huelle')) { this.buff.schutzwort = 5; this.huelle = Math.max(this.huelle, 25); this.zb.huelle(this.heldF(), 5); }

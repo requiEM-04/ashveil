@@ -31,6 +31,7 @@ import { SCHATTEN_EBENE } from './grafik.js?v=n0.119';
 import { Schattenwurf } from './schattenwurf.js?v=n0.119';
 import { Bewuchs } from './bewuchs.js?v=n0.119';
 import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.119';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.119';
 import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.119';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
@@ -76,7 +77,7 @@ const holen = (name, art) => fetch(ORDNER + name).then(r => { if (!r.ok) throw n
 // ---------- Laden (vor gelaendeBauen) ----------
 export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
-  D = await holen('insel' + INSEL + '.json', 'json');
+  D = truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL);
   leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(ORDNER + (D.maske.datei || 'boden_maske.png'))]);
@@ -1031,7 +1032,7 @@ function beuteBauen(gruppe, welt, M) {
     b.schein = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), leuchtMat(tex, '#e8b860', 0.5));
     b.schein.position.set(b.p[0], b.p[1] + (b.schein_hoch ?? 0.75), b.p[2]); b.schein.renderOrder = 5;
     gruppe.add(b.schein);
-    if (b.merke && gemerkt(b.merke)) { b.offen = true; b.t = 99; b.schein.visible = false; }
+    if (b.auf || (b.merke && gemerkt(b.merke))) { b.offen = true; b.t = 99; b.schein.visible = false; }
   }
   const deckelStellen = (b) => {
     // Deckel klappt in 0,7 s auf (leicht über das Ziel, dann zurück)
@@ -1076,7 +1077,7 @@ function beuteBauen(gruppe, welt, M) {
         if (!hp || Math.hypot(hp.x - b.p[0], hp.z - b.p[2]) > (b.r ?? 1.5) || Math.abs(hp.y - b.p[1]) > 1.6) continue;
         b.offen = true; b.t = 0;
         if (b.merke) merken(b.merke);
-        neu.push({ text: b.text || 'Beute', unter: b.unter, xp: b.xp || 0, p: b.p });
+        neu.push({ text: b.text || 'Beute', unter: b.unter, xp: b.xp || 0, p: b.p, merke: b.merke });
       }
     },
     abholen() { return neu.length ? neu.splice(0) : null; },

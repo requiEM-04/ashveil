@@ -422,7 +422,7 @@ export class Waffen {
     const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten, liegen });
     this.beiSchaden?.(puppe, schaden, folge);
     if (art !== 'brand' && art !== 'gift') this.beiTreffer?.(puppe, folge);
-    if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN * (this.fk.K?.ultiLaden ?? 1));
+    if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN * (this.fk.K?.ultiLaden ?? 1) * (1 + this.fk.gaben.wert('ulti')));
     this.fk.nachTreffer(puppe, schaden, art, folge);
     if (this.blutArt && art !== 'blut' && art !== 'brand') this.blutTreffer(puppe, schaden);
     if (this.giftArt && art !== 'gift') {
@@ -455,7 +455,7 @@ export class Waffen {
     this.abklingen = Math.max(0, this.abklingen - dt);
     this.puffer = Math.max(0, this.puffer - dt);
     this.folgeZeit = Math.max(0, this.folgeZeit - dt);
-    for (let i = 0; i < this.erlaubt.length; i++) if (e.neu('Digit' + (i + 1))) this.waehlen(this.erlaubt[i]);
+    if (this.erlaubt.length > 1) for (let i = 0; i < this.erlaubt.length; i++) if (e.neu('Digit' + (i + 1))) this.waehlen(this.erlaubt[i]);
     this.cd.q = Math.max(0, this.cd.q - dt); this.cd.e = Math.max(0, this.cd.e - dt);
     // Welt-Zeit (steht im Einfrieren): verzögerte Treffer, Kugelblitze, Ladung und Betäubung
     const dW = this.gefroren ? 0 : dt;

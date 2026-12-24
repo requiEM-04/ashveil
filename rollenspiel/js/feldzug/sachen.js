@@ -1,0 +1,68 @@
+// Ausrüstung, Beute und Preise (reine Daten). Drei Plätze: Waffe, Rüstung, Talisman. Die Sachen ändern nur Werte, das Aussehen bleibt
+// je Klasse fest. werte: Anteile, die gaben.js an den Kampf gibt (schaden 0.04 = +4 %), Schaden zählt nicht gegen Mitspieler.
+// Namen, Preise und Zahlen sind Vorschläge. Währung: Taler.
+export const PLAETZE = [['waffe', 'Waffe'], ['ruestung', 'Rüstung'], ['talisman', 'Talisman']];
+export const TRANK = { max: 3, heil: 40, warte: 8, preis: 15 };
+export const VERKAUF = 0.4;   // Anteil des Preises beim Verkaufen und für doppelt Gefundenes
+
+const je = (klinge, schuetze, magier) => ({ krieger: klinge, schurke: klinge, schuetze, magier });
+// stufe: ab dieser Heldenstufe beim Händler; ohne stufe nur als Beute oder Belohnung. fest: nicht verkäuflich
+export const SACHEN = {
+  schliff: { platz: 'waffe', titel: je('Neuer Schliff', 'Feines Pulver', 'Frische Tinte'), werte: { schaden: 0.04 }, preis: 40, stufe: 1 },
+  band: { platz: 'waffe', titel: 'Karmesinband', werte: { ulti: 0.15 }, preis: 80, stufe: 2 },
+  meister: { platz: 'waffe', titel: je('Meisterklinge', 'Gezogener Lauf', 'Silberbeschlag'), werte: { schaden: 0.08 }, preis: 130, stufe: 4 },
+  glocke: { platz: 'waffe', titel: 'Glockenbronze', werte: { schaden: 0.12 }, preis: 200, herkunft: 'Aus dem Glockenleib gebrochen' },
+  filz: { platz: 'ruestung', titel: 'Filzfutter', werte: { schutz: 0.04 }, preis: 40, stufe: 1 },
+  leicht: { platz: 'ruestung', titel: 'Leichtes Futter', werte: { lauf: 0.05 }, preis: 70, stufe: 2 },
+  kette: { platz: 'ruestung', titel: 'Kettenfutter', werte: { schutz: 0.1, lauf: -0.03 }, preis: 130, stufe: 4 },
+  harnisch: { platz: 'ruestung', titel: 'Zirkelharnisch', werte: { schutz: 0.12 }, preis: 200, herkunft: 'Vom Gefäß in der Apsis' },
+  pfote: { platz: 'talisman', titel: 'Hasenpfote', werte: { lauf: 0.03 }, probe: { bew: 1 }, preis: 35, stufe: 1 },
+  ring: { platz: 'talisman', titel: 'Eisenring', werte: { sieg: 4 }, preis: 80, stufe: 2 },
+  muenze: { platz: 'talisman', titel: 'Alte Münze', werte: { taler: 0.25 }, preis: 60 },
+  sanduhr: { platz: 'talisman', titel: 'Kleine Sanduhr', werte: { abkling: 0.08 }, preis: 130, stufe: 4 },
+  // Belohnungen fürs Archiv (Aufträge): vier Parteien, vier Talismane
+  reliquie: { platz: 'talisman', titel: 'Reliquie', werte: { sieg: 7 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank aus Rom' },
+  schutzzeichen: { platz: 'talisman', titel: 'Schutzzeichen', werte: { schutz: 0.06 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank der Häuser der Weisheit' },
+  geschuetzplaene: { platz: 'talisman', titel: 'Geschützpläne', werte: { ulti: 0.15 }, probe: { fern: 1 }, fest: true, herkunft: 'Dank des Collegiums' },
+  stadtbrief: { platz: 'talisman', titel: 'Schutzbrief der Stadt', werte: { rabatt: 0.15, taler: 0.1 }, probe: { bew: 1 }, fest: true, herkunft: 'Dank der Stadt' },
+  // Auftragsgegenstände: liegen nur im Beutel
+  phiole: { platz: 'auftrag', titel: 'Phiole mit Dämonenblut', werte: {}, fest: true },
+};
+// Grundwerte der Klassen für Proben in Gesprächen (Ausrüstung gibt zusammen höchstens +1)
+export const PROBEN = { krieger: { nah: 2, fern: 1, bew: 1, wille: 1 }, schurke: { nah: 1, fern: 1, bew: 2, wille: 0 }, schuetze: { nah: 0, fern: 2, bew: 1, wille: 1 }, magier: { nah: 0, fern: 1, bew: 1, wille: 2 } };
+
+// Beute je Gegner: taler [von, bis], trank und sache als Anteil der Fälle, aus = Auswahl. sicher: gibt es beim ersten Mal immer
+export const BEUTE = {
+  leib: { taler: [4, 9], trank: 0.08, sache: 0.03, aus: ['filz', 'pfote'] },
+  adept: { taler: [7, 13], trank: 0.12, sache: 0.08, aus: ['schliff', 'pfote', 'muenze'] },
+  krieger: { taler: [5, 10], trank: 0.08, sache: 0.03, aus: ['filz', 'schliff'] },
+  hauptmann: { taler: [18, 28], trank: 0.25, sache: 0.2, aus: ['ring', 'leicht'] },
+  magister: { taler: [30, 40], trank: 0.4, sicher: 'sanduhr' },
+  besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
+};
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' } };
+// Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
+export const TRUHENBEUTE = {
+  truhe_dach: { taler: 40, sache: 'kette' },
+  truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
+  truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
+};
+
+const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');
+const WORT = {
+  schaden: n => `${vz(n)}${P(n)} Schaden`, schutz: n => `${P(n)} weniger Schaden`, lauf: n => `${vz(n)}${P(n)} Lauftempo`, ulti: n => `Ulti lädt ${P(n)} schneller`,
+  sieg: n => `Jeder besiegte Gegner heilt ${n}`, taler: n => `${P(n)} mehr Taler`, abkling: n => `Q, E und R ${P(n)} schneller bereit`, rabatt: n => `Waren ${P(n)} billiger`,
+};
+const PROBENWORT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Geschick', wille: 'Wille' };
+export const titel = (id, klasse) => { const t = SACHEN[id]?.titel; return typeof t === 'string' ? t : t?.[klasse] || t?.krieger || id; };
+export const wirkung = id => { const s = SACHEN[id]; return [...Object.entries(s.werte || {}).map(([k, n]) => WORT[k]?.(n)), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].filter(Boolean).join(', '); };
+
+const svg = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
+export const BILDER = {
+  waffe: svg('<path d="M24 4l4 4-15 15-4-4zM9 19l4 4M7 17l8 8M10 22l-5 5"/>'),
+  ruestung: svg('<path d="M10 5l-6 5 3 5 3-2v14h12V13l3 2 3-5-6-5c-1 3-3 4-6 4s-5-1-6-4z"/><path d="M16 13v10"/>'),
+  talisman: svg('<path d="M8 4c0 7 3 9 8 12 5-3 8-5 8-12"/><path d="M16 16l6 5.500-6 7-6-7z"/>'),
+  auftrag: svg('<path d="M13 4h6M14 4v7l-5 11a4 4 0 0 0 4 6h6a4 4 0 0 0 4-6l-5-11V4"/><path d="M11 20h10"/>'),
+  trank: svg('<path d="M13 4h6M14 4v6c-4 1.500-7 5-7 9.500A8.500 8.500 0 0 0 16 28a8.500 8.500 0 0 0 9-8.500c0-4.500-3-8-7-9.500V4"/><path class="voll" d="M9 19c2-1.500 4 1.500 7 0s5-1 7 0c0 4-3 7-7 7s-7-3-7-7z"/>'),
+  taler: svg('<circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="7.500"/><path d="M16 11v10M12.500 14h7"/>'),
+};
