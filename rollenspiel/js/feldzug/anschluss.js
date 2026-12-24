@@ -9,8 +9,9 @@
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
 import { talente } from './talente.js?v=n0.119';
+import { geschichte } from './geschichte.js?v=n0.119';
 
-const BAUSTEINE = [talente];
+const BAUSTEINE = [talente, geschichte];
 
 export function anschliessen(k) {
   k.dienste = {};
@@ -22,6 +23,6 @@ export function anschliessen(k) {
     vorher?.(ziel, n, folge);
     if (folge?.besiegt && (ziel.gruppe === k.gegner || (ziel.gruppe === k.boss && !apsis))) H.besiegt(ziel, folge);
   };
-  H.dienste = k.dienste;
+  H.dienste = k.dienste; H.pruef = Object.assign({}, ...haken.map(h => h.pruef || {}));   // pruef: nur für Prüfskripte (__tg.feldzug.pruef)
   return H;
 }

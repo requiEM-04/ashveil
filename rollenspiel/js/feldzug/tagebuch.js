@@ -1,0 +1,58 @@
+// Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
+import { FIGUREN, MAECHTE, gunstWort, rufWort } from './lage.js?v=n0.119';
+import { liste } from './auftraege.js?v=n0.119';
+
+const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
+
+export class Tagebuch {
+  constructor(k, lage, { trinken, vonVorn }) {
+    Object.assign(this, { k, lage, trinken, vonVorn }); this.ort = document.querySelector('[data-reiter-inhalt="tagebuch"] .tagebuch'); this.pause = document.getElementById('pause'); this.war = false; this.sicher = false;
+    if (!this.ort) return;
+    // J öffnet und schließt; nimmt J gerade eine Einladung an (netz/tafel.js), hat die Vorrang
+    addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.target.matches?.('input, textarea')) setTimeout(() => { if (!e.defaultPrevented) this.umschalten(); }); });
+    this.ort.addEventListener('click', e => { const t = e.target.closest('[data-tat]')?.dataset.tat; if (t) this.tat(t); });
+  }
+  umschalten() {
+    const { eingabe, tafeln } = this.k, knopf = this.pause.querySelector('[data-reiter="tagebuch"]');
+    if (tafeln.offen) return;
+    if (!this.pause.hidden) { if (knopf.classList.contains('an')) eingabe.fangen(); else knopf.click(); return; }
+    if (!eingabe.gefangen) return;
+    knopf.click(); eingabe.loesen();
+    if (new URLSearchParams(location.search).has('ohnefang')) { eingabe.gefangen = false; document.body.classList.remove('gefangen'); this.pause.hidden = false; }
+  }
+  tat(t) {
+    if (t === 'trinken') this.trinken();
+    if (t === 'vorn') { if (!this.sicher) this.sicher = true; else { this.sicher = false; this.vonVorn(); return; } }
+    this.fuellen();
+  }
+  // je Bild: beim Öffnen der Pause frisch füllen
+  bild() { const auf = !this.pause.hidden; if (auf && !this.war) { this.sicher = false; this.fuellen(); } this.war = auf; }
+  fuellen() {
+    if (!this.ort) return;
+    const L = this.lage, teile = [], A = liste(L);
+    const auftraege = el('div', 'tb-auftraege');
+    if (!A.length) auftraege.append(el('p', 'tb-leer', 'Noch kein Auftrag. Sprich im Lager mit dem Feldherrn.'));
+    for (const a of A) {
+      const b = el('article', 'tb-auftrag' + (a.fertig ? ' fertig' : '')); b.append(el('h3', '', a.name), el('p', 'tb-ziel', a.fertig ? 'Abgeschlossen' : a.ziel));
+      const u = el('ul'); for (const s of a.schritte) u.append(el('li', s.da ? 'da' : '', s.t)); b.append(u); auftraege.append(b);
+    }
+    teile.push(auftraege);
+    const leute = el('div', 'tb-leute');
+    const reihe = (titel, l) => { if (!l.length) return; const d = el('div'); d.append(el('h3', '', titel)); for (const [name, wort, n] of l) { const p = el('p', n > 0 ? 'gut' : n < 0 ? 'schlecht' : ''); p.append(el('span', '', name), el('i', '', wort), el('b', '', (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n))); d.append(p); } leute.append(d); };
+    reihe('Gunst', Object.entries(FIGUREN).filter(([f]) => L.merke('kennt_' + f)).map(([f, F]) => [F.name, gunstWort(L.gunst(f)), L.gunst(f)]));
+    reihe('Ruf', Object.entries(MAECHTE).filter(([m]) => L.ruf(m)).map(([m, M]) => [M.name, rufWort(L.ruf(m)), L.ruf(m)]));
+    if (leute.children.length) teile.push(leute);
+    if (L.hat('phiole') || L.verderbnis) {
+      const d = el('div', 'tb-phiole'); d.append(el('h3', '', L.hat('phiole') ? 'Phiole mit Dämonenblut' : 'Verderbnis'));
+      d.append(el('p', '', L.hat('phiole') ? 'Heilt ganz. Bindet dich an die Hölle: Verderbnis +1.' : 'Das Blut in dir hört zu. Stufe ' + L.verderbnis + '.'));
+      if (L.hat('phiole')) { const b = el('button', 'klein-knopf', 'Trinken'); b.type = 'button'; b.dataset.tat = 'trinken'; d.append(b); }
+      teile.push(d);
+    }
+    if (L.chronik.length) { const d = el('div', 'tb-chronik'); d.append(el('h3', '', 'Was bisher geschah')); const o = el('ol'); for (const c of L.chronik) o.append(el('li', '', c)); d.append(o); teile.push(d); }
+    if (A.length) {
+      const d = el('div', 'tb-vorn'), b = el('button', 'klein-knopf', this.sicher ? 'Wirklich von vorn?' : 'Feldzug von vorn'); b.type = 'button'; b.dataset.tat = 'vorn';
+      d.append(b, el('p', '', 'Entscheidungen, Ruf und Gunst beginnen neu. Dein Held behält Stufe und Ausrüstung.')); teile.push(d);
+    }
+    this.ort.replaceChildren(...teile);
+  }
+}

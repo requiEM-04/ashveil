@@ -1,0 +1,41 @@
+// Kamera im Gespräch: Brustbild dessen, der spricht, leicht seitlich an der Blicklinie vorbei. Sitzt nach kam.folgen() im Haken kamera(dt)
+// und gibt die Kamera am Ende weich an den Verfolger zurück. Zwischen Sprechern wird geschnitten, nur Anfang und Ende gleiten.
+import * as T from 'drei';
+
+const ABSTAND = 1.75, SEITE = 0.36, FOV = 33;   // m, Winkel neben der Blicklinie, Sichtfeld
+const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const _d = new T.Vector3(), _z = new T.Vector3(), _r = new T.Vector3(), _m = new T.Matrix4(), OBEN = new T.Vector3(0, 1, 0);
+
+export class GespraechKamera {
+  constructor(kam) { this.kam = kam; this.k = kam.k; this.w = 0; this.an = false; this.schuss = null; this.p = new T.Vector3(); this.q = new T.Quaternion(); }
+  // wen: Kopf-Lage dessen, der im Bild ist; zu: Kopf-Lage dessen, zu dem er spricht. seite: null = die freiere Seite
+  // versatz: so weit (m) sieht die Kamera an ihm vorbei; negativ rückt ihn nach rechts ins Bild
+  schneiden(wen, zu, { abstand = ABSTAND, seite = null, fov = FOV, versatz = null } = {}) {
+    _d.copy(zu).sub(wen); _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
+    const lage = s => {
+      const w = SEITE * s, r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.03, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize();
+      return { s, r, frei: Math.min(abstand, this.kam.frei(wen, r, abstand)) };
+    };
+    // Dieselbe Seite behalten, solange sie frei ist: sonst springen die Blickrichtungen beim Hin und Her
+    const alt = seite ?? this.schuss?.s ?? 1, a = lage(alt), L = a.frei > abstand * 0.85 ? a : [a, lage(-alt)].sort((x, y) => y.frei - x.frei)[0];
+    this.schuss = { s: L.s, wen: wen.clone(), r: L.r, l: Math.max(0.7, L.frei - 0.05), fov, versatz: versatz ?? 0.1 * L.s, t: 0 };
+    this.an = true;
+  }
+  // wen folgt dem Kopf nur träge, damit das Bild bei Gesten ruhig bleibt
+  folgen(wen, dt) { if (this.schuss && wen) this.schuss.wen.lerp(wen, Math.min(1, dt * 1.6)); }
+  loesen() { this.an = false; }
+  bild(dt) {
+    this.w = Math.max(0, Math.min(1, this.w + (this.an ? dt / 0.7 : -dt / 0.55)));
+    const S = this.schuss; if (!S || this.w <= 0) { if (!this.an) this.schuss = null; return; }
+    S.t += dt;
+    const nah = 1 - 0.05 * Math.min(1, S.t / 9);   // ganz langsam heran
+    this.p.copy(S.wen).addScaledVector(S.r, S.l * nah); this.p.y -= 0.05;
+    // Gesicht ins obere Drittel und etwas aus der Mitte
+    _r.crossVectors(OBEN, S.r).normalize(); _z.copy(S.wen).addScaledVector(_r, S.versatz); _z.y -= 0.19;
+    this.q.setFromRotationMatrix(_m.lookAt(this.p, _z, OBEN));
+    const u = weich(this.w), k = this.k;
+    k.position.lerp(this.p, u); k.quaternion.slerp(this.q, u);
+    const f = k.fov + (S.fov - k.fov) * u; if (Math.abs(f - k.fov) > 0.01) { k.fov = f; k.updateProjectionMatrix(); }
+    k.updateMatrixWorld();
+  }
+}

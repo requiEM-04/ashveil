@@ -18,6 +18,8 @@ import { feuerKoerper } from './kampf/feuer.js?v=n0.119';
 import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.119';
 import { Hoellentor } from './kampf/hoellentor.js?v=n0.119';
 import { Irrlicht } from './irrlicht.js?v=n0.119';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.119';
+import { leuteSetzen } from './feldzug/leute.js?v=n0.119';
 import { clipDateienDazu, Held } from './held.js?v=n0.119';
 import { figurAnziehen } from './figuren56.js?v=n0.119';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.119';
@@ -75,6 +77,7 @@ const holen = (name, art) => fetch(ORDNER + name).then(r => { if (!r.ok) throw n
 export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
   D = await holen('insel' + INSEL + '.json', 'json');
+  leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(ORDNER + (D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
@@ -639,6 +642,8 @@ const NPC = {
   haendler: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Leute_Haendler', 'Idle_3'] },
   heiler: { farben: { stoff_wams: '#6f685a', stoff_hose: '#34312c', strumpf: '#4b463e', leder: '#2a2119', metall: '#55534e', leinen: '#c2b9a5' }, stand: ['Leute_Heiler', 'Idle'] },
   wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
+  // Yahya, Übersetzer der Häuser der Weisheit
+  yahya: { farben: { stoff_wams: '#6f6148', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#2f4a63' }, stand: ['Leute_Heiler', 'Idle_2'] },
   // Verwundeter: Kleidung verdreckt, Blut am Wams; liegt an der großen Eiche (bis Verwundet_Sitzen da ist: Rückenlage aus Tod_Rueckwaerts)
   verwundeter: { farben: { stoff_wams: '#3a2d26', stoff_hose: '#2a2722', strumpf: '#36312a', leder: '#21190f', metall: '#4d4b46', leinen: '#7c3a34', haut: '#b39580' } },
   // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün.
@@ -653,6 +658,7 @@ const NPC = {
 const FIGUR = {
   feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
   heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
+  yahya: { datei: 'haendler', ton: [0.72, 0.84, 1.0], haut: 0.82, groesse: 0.99 },   // Ersatz, bis modelle/figuren56/yahya.glb da ist
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
   sitzt_a: { datei: 'knecht' }, sitzt_b: { datei: 'kanonier', ton: [0.86, 0.90, 0.80], haut: 0.9, groesse: 0.98 },
@@ -795,7 +801,7 @@ function mengePlaetze(M, teile) {
 
 // Phiole des Verwundeten: Glas mit dunklem Inhalt (Dämonenblut, Akt-1-Entwurf), Korken; glimmt schwach karmesin
 function phioleBauen(p) {
-  const g = new T.Group();
+  const g = new T.Group(); g.name = 'phiole';
   const prof = [[0, 0], [0.016, 0], [0.019, 0.006], [0.019, 0.052], [0.012, 0.064], [0.007, 0.07], [0.007, 0.086], [0.009, 0.09]].map(([x, y]) => new T.Vector2(x, y));
   const glas = new T.Mesh(new T.LatheGeometry(prof, 14), new T.MeshStandardMaterial({ color: '#9fb3ad', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.35, depthWrite: false }));
   const inhalt = new T.Mesh(new T.CylinderGeometry(0.016, 0.0155, 0.042, 12).translate(0, 0.025, 0), new T.MeshStandardMaterial({ color: '#2a0508', emissive: '#9e1c26', emissiveIntensity: 0.55, roughness: 0.3 }));
@@ -995,13 +1001,10 @@ function uebergaengeBauen(M) {
   return Object.assign(U, { liste, bild: B.bild });
 }
 
-// ---------- Fortschritt der Region (über die Inselwechsel, sessionStorage ashveil.elbfurt) ----------
+// ---------- Fortschritt der Region (im Feldzug-Stand des Helden, feldzug/lage.js) ----------
 // Schlüssel: archiv (Bücher und Pläne aus dem Archiv gesichert, Insel 4), truhe_dach (Truhe im Dachstuhl offen, Insel 7),
-// torZu (Tor in der Apsis verschüttet, Insel 7). Gilt je Browser-Tab; die Archiv-Wahl im Lager (Ablauf 8) liest ihn später.
-const MERK = 'ashveil.elbfurt';
-const merkStand = () => { try { return JSON.parse(sessionStorage.getItem(MERK) || '{}') || {}; } catch (e) { return {}; } };
-export function gemerkt(k) { return !!merkStand()[k]; }
-export function merken(k) { try { const o = merkStand(); o[k] = 1; sessionStorage.setItem(MERK, JSON.stringify(o)); } catch (e) { /* ohne Speicher */ } }
+// torZu (Tor in der Apsis verschüttet, Insel 7), dazu alles, was in Gesprächen entschieden wird. Bleibt je Held, auch nach dem Neuladen.
+export { gemerkt, merken };
 
 // ---------- Beute und Ankunfts-Meldung ----------
 // marker.beute [{ p, art, dreh, angel, text, unter, xp, merke, r, schein }] (Insel 7: Truhe im Dachstuhl, Insel 4: Bücher und Pläne).
@@ -1476,7 +1479,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         f.k.huelle.visible = nah; bilder.zeigen(f.karte, !nah);
       } else f.k.huelle.visible = ab < SICHT_AB;
       f.acc = (f.acc || 0) + dt;
-      if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc * f.takt, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
+      if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc * f.takt, { tempo: 0, amBoden: true, steigt: false }); f.nach?.(f.acc); f.acc = 0; }   // nach: Gesten im Gespräch (feldzug/)
     }
     if (bilder && menge.length && hp) mengeBild(dt, hp);
     irrlicht?.bild(dt, hp || null, uhrKamera, imKampf);
