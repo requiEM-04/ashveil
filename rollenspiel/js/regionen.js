@@ -32,16 +32,21 @@ export const REGIONEN = [
   {
     // Das Wadi Zahir (zweite Region): eine Schlucht aus rotem Sandstein, Palmengärten, Stufenbrunnen. trocken: kein Fluss, keine Pfützen, kein Moos
     // offen: nach dem ersten Akt führt der Reisewagen im Lager hierher (feldzug/wadi.js); false: die Region ist nur über die Adresse zu erreichen
-    id: 'wadi', titel: 'Wadi Zahir', akt: 'Akt II', inseln: ['11'], trocken: true, offen: true,
+    id: 'wadi', titel: 'Wadi Zahir', akt: 'Akt II', inseln: ['11', '12'], trocken: true, offen: true,
     // Faktoren je Insel für alle Gruppen: der Held kommt mit Talenten, Ausrüstung und Tränken aus dem ersten Akt (staerke an einer Gruppe geht vor)
     gegner: { 11: { leben: 1.1, schaden: 1.1 }, 12: { leben: 1.25, schaden: 1.25 } },
     tal: { boden: -5, hoehe: 6, dichte: 0.003 },   // Staub steht im Tal
     stimmung: {
       11: { farbe: '#dba45c', nachtFarbe: '#3d4fa6', abend: '#c9743f', tag: 0.4, nacht: 0.34, wolken: -0.3 },   // Der erste Brunnen: Ocker und Gold, nachts Indigo
+      12: { farbe: '#c3b35e', nachtFarbe: '#2f6a86', abend: '#cf8a3f', tag: 0.36, nacht: 0.34, wolken: -0.25 },   // Die Palmengärten: Grün und Gold, nachts Petrol
     },
-    gras: { 11: { a: [2.1, 1.5, 0.78], b: [2.5, 1.7, 0.86], lose: [1.75, 1.2, 0.72] } },   // dürre Halme; lose: Steine in der Farbe des Sandfelses
+    gras: {
+      11: { a: [2.1, 1.5, 0.78], b: [2.5, 1.7, 0.86], lose: [1.75, 1.2, 0.72] },    // dürre Halme; lose: Steine in der Farbe des Sandfelses
+      12: { a: [1.3, 1.62, 0.7], b: [2.1, 1.75, 0.8], lose: [1.75, 1.2, 0.72] },    // bewässertes Grün
+    },
     // Böden in den Rollen der Maske: wald = Grund, gras = rissiger Ton, schlamm = Flugsand auf den Wegen, kies = Geröll am Fuß der Wände, fels = Hänge
     boden: { wald: ['wadi_sandboden', 2.8], gras: ['wadi_rissig', 2.4], schlamm: ['wadi_flugsand', 2.6], kies: ['wadi_geroell', 2.6], fels: ['wadi_sandfelsboden', 3.4] },
+    bodenJe: { 12: { gras: ['gras', 2.4] } },   // was auf einer Insel anders ist: hier Gartenerde mit Gras statt rissigem Ton
   },
 ];
 

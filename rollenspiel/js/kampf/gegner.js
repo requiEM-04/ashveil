@@ -19,6 +19,7 @@
 // Wellen (Brücke): nach: i wartet, bis Gruppe i besiegt ist, und kommt dann nach pause s von selbst (wenn ein Held näher als radius
 // ist); ihr ausloeser weckt sie immer. welle { text, unter } erscheint beim Wecken. vorsicht: Glieder laufen nicht über Kanten
 // (darunter mehr als 1,6 m frei) und fallen sie doch hinab (weggestoßen), ist der Leib verloren (Fluss).
+// tief: so viele m tiefer darf der Boden hinter einer hüfthohen Mauer liegen, über die sie dem Helden nachsteigen (sonst 0,9).
 // Höllengefäß (Art mit zaeh, Lore: seltene starke Besessene): standhaft, schnell, mit Schwert; übersteht den ersten tödlichen
 // Treffer (steht mit zaeh × Leben wieder auf, der Dämon zwingt den Körper weiter).
 // Vorstadt (Gruppe 6): wachsen { je, schaden, tempo, max }: alle je s im Kampf eine Stufe stärker (Schaden × (1 + schaden·Stufe),
@@ -1015,8 +1016,8 @@ export class Gegner {
     const h = STEIGEN.hoch + 0.3, frei = s => [-0.3, 0, 0.3].every(k => strecke(h, 0, s + k, r, STEIGEN.weit) > STEIGEN.weit - 0.05);
     for (const s of STEIGEN.seite) {
       if (!frei(s) || s && strecke(0.5, 0, 0, V(-r.z * Math.sign(s), 0, r.x * Math.sign(s)), Math.abs(s) + 0.3) < Math.abs(s) + 0.25) continue;
-      const boden = strecke(h, STEIGEN.weit, s, V(0, -1, 0), 2.4) - h;   // so viel tiefer als hier liegt der Boden dahinter
-      if (boden > 0.9 || boden < -0.5) continue;
+      const tief = g.gr?.tief ?? 0.9, boden = strecke(h, STEIGEN.weit, s, V(0, -1, 0), tief + 1.5) - h;   // so viel tiefer als hier liegt der Boden dahinter
+      if (boden > tief || boden < -0.5) continue;
       g.steigR = r;
       if (s) { g.seitR = V(-r.z * Math.sign(s), 0, r.x * Math.sign(s)); g.seitT = Math.abs(s) / STEIGEN.tempo; } else this.absprung(g);
       return;
@@ -1028,6 +1029,10 @@ export class Gegner {
   // ist der Held gelaufen, also ist Platz). Sieht er keinen Punkt der Spur, sucht er rundum eine Stelle, von der aus es weitergeht.
   // Alle 0,3 s neu, solange der Weg versperrt ist
   umweg(g, H, ziel) {
+    // Der Held ist von der Terrasse gesprungen (tief): führt drei Sekunden lang kein Umweg hinunter, gehen sie geradewegs über die Brüstung
+    if (g.gr?.tief && H.y < g.p.y - 1) {
+      if (!g.irrSeit || this.uhr - g.irrSeit > 6 || this.gangFrei(g.p, H, g)) g.irrSeit = this.uhr; else if (this.uhr - g.irrSeit > 3) { g.umweg = null; return ziel; }
+    }
     if (!(g.umwegT > this.uhr)) {
       g.umwegT = this.uhr + 0.3;
       const da = g.umweg && Math.hypot(g.umweg.x - g.p.x, g.umweg.z - g.p.z) < 0.5;
@@ -1055,6 +1060,7 @@ export class Gegner {
   gangFrei(a, b, g) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz), e = Math.hypot(dx, dz);
     if (e < 0.4) return Math.abs(dy) < 1.2;
+    if (g.gr?.tief && dy > 0.9 && dy > e) return false;   // so steil hinauf führt auf Terrassen kein Weg
     const o = this._go || (this._go = V()), r = this._gr || (this._gr = V());
     r.set(dx / l, dy / l, dz / l);
     for (const s of [-0.3, 0.3]) for (const h of g.tiefBis > this.uhr ? [0.75, 0.5] : [0.75]) {
