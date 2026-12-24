@@ -1,8 +1,14 @@
-// Die drei Aufträge der Elbfurt: Name, was gerade zu tun ist und die Schritte fürs Tagebuch. Der Stand steckt in den Merkern der Lage,
+// Die Aufträge (drei an der Elbfurt, danach je Akt weitere): Name, was gerade zu tun ist und die Schritte fürs Tagebuch. Der Stand steckt in den Merkern der Lage,
 // hier wird er nur gelesen. Kein Auftrag ist Pflicht: wer am Feldherrn vorbei ins Kloster läuft, bekommt den Auftrag beim Ankommen.
 const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
+  // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
+  brunnen: {
+    name: 'Der erste Brunnen', haupt: true,
+    ziel: L => L.merke('w11_bericht') ? null : L.merke('w11_brunnen') ? 'Sprich mit dem Wächter am Brunnen' : L.merke('besucht_11') ? 'Brich die drei Siegel am Brunnen' : L.merke('wadi_zusage') ? 'Brich am Reisewagen nach Süden auf' : 'Yahya hat einen Brief aus dem Süden',
+    schritte: [['Mit Yahya in den Süden reisen', war(11)], ['Die drei Siegel brechen', ist('w11_brunnen')], ['Dem Wächter Bescheid geben', ist('w11_bericht')]],
+  },
   tor: {
     name: 'Das Tor im Kloster', haupt: true,
     ziel: L => L.merke('tor_bericht') ? null : L.merke('torZu') ? 'Berichte dem Feldherrn im Lager' : L.eins('besucht_7') ? 'Bringe die drei Pfeiler zum Einsturz'

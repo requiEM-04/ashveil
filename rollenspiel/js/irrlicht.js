@@ -3,7 +3,7 @@
 // vorausläuft. Eine kleine mintgrüne Flamme mit weißem Kern, die im Zug flackert, dahinter feiner Staub; den Schein macht das Leuchten
 // des Nachbilds. Kein Ton. Licht nur auf mittel/hoch (ein Punktlicht, das mitwandert).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.121';
+import { rauschTextur } from './rauschen.js?v=n0.122';
 
 const FARBE = { mitte: '#7dffd8', koerper: '#2fbf9f', licht: '#5fffd0' };
 
@@ -57,6 +57,12 @@ export class Irrlicht {
     });
     this.obj.position.copy(this.kurve.getPointAt(0));
     gruppe.add(this.obj);
+  }
+
+  // Neuer Weg ab der Stelle, wo es gerade schwebt (Insel 11: von Siegel zu Siegel)
+  weg(punkte) {
+    const o = this.obj.position; this.kurve = new T.CatmullRomCurve3([new T.Vector3(o.x, o.y - 0.35, o.z), ...punkte.map(p => new T.Vector3(...p))], false, 'centripetal');
+    this.laenge = this.kurve.getLength(); this.tab = this.kurve.getSpacedPoints(Math.max(32, Math.ceil(this.laenge))); this.s = this.sAusHeld = 0;
   }
 
   // Weg-Meter des nächsten Wegpunkts zum Helden und Abstand dorthin

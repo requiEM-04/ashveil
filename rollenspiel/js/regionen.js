@@ -20,7 +20,7 @@ export const REGIONEN = [
       8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
       9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
     },
-    gras: {   // Farbe des Bewuchses (bewuchs.js): a frische, b trockene Halme, Faktor je Kanal
+    gras: {   // Farbe des Bewuchses (bewuchs.js): a frische, b trockene Halme, lose Laub und Steine (sonst 1), Faktor je Kanal
       1: { a: [1.0, 1.0, 0.92], b: [1.22, 1.06, 0.74] }, 2: { a: [0.92, 1.04, 0.92], b: [1.12, 1.06, 0.8] },
       3: { a: [0.88, 0.96, 0.94], b: [1.1, 1.0, 0.82] }, 4: { a: [0.94, 1.04, 0.94], b: [1.1, 1.0, 0.76] },
       5: { a: [0.86, 0.96, 0.98], b: [1.02, 0.98, 0.86] }, 6: { a: [1.0, 0.98, 0.88], b: [1.16, 1.0, 0.76] },
@@ -28,6 +28,18 @@ export const REGIONEN = [
       9: { a: [0.9, 0.9, 0.84], b: [1.12, 0.96, 0.72] },
     },
     waldboden: { 9: ['asche', 2.6] },   // sonst Laub: [Bild in texturen/boden, Meter je Kachel]
+  },
+  {
+    // Das Wadi Zahir (zweite Region): eine Schlucht aus rotem Sandstein, Palmengärten, Stufenbrunnen. trocken: kein Fluss, keine Pfützen, kein Moos
+    // offen: nach dem ersten Akt führt der Reisewagen im Lager hierher (feldzug/wadi.js); false: die Region ist nur über die Adresse zu erreichen
+    id: 'wadi', titel: 'Wadi Zahir', akt: 'Akt II', inseln: ['11'], trocken: true, offen: true,
+    tal: { boden: -5, hoehe: 6, dichte: 0.003 },   // Staub steht im Tal
+    stimmung: {
+      11: { farbe: '#dba45c', nachtFarbe: '#3d4fa6', abend: '#c9743f', tag: 0.4, nacht: 0.34, wolken: -0.3 },   // Der erste Brunnen: Ocker und Gold, nachts Indigo
+    },
+    gras: { 11: { a: [2.1, 1.5, 0.78], b: [2.5, 1.7, 0.86], lose: [1.75, 1.2, 0.72] } },   // dürre Halme; lose: Steine in der Farbe des Sandfelses
+    // Böden in den Rollen der Maske: wald = Grund, gras = rissiger Ton, schlamm = Flugsand auf den Wegen, kies = Geröll am Fuß der Wände, fels = Hänge
+    boden: { wald: ['wadi_sandboden', 2.8], gras: ['wadi_rissig', 2.4], schlamm: ['wadi_flugsand', 2.6], kies: ['wadi_geroell', 2.6], fels: ['wadi_sandfelsboden', 3.4] },
   },
 ];
 

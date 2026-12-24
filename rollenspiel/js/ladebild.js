@@ -16,6 +16,7 @@
     7: ['Die Apsis', 'Das Tor'],
     8: ['Die Brücke', 'Elbbrücke und Brückenturm'],
     9: ['Die Vorstadt', 'Vorstadt und Stadttor'],
+    11: ['Der erste Brunnen', 'Lager, Schlucht und Stufenbrunnen'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [
@@ -71,7 +72,7 @@
     alt?.classList.remove('an');
     const o = $('#ladeOrt'), z = $('#ladeZeile');
     const test = karte === 'lichtung' || karte === 'test';
-    const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? 'Akt I · Elbfurt 1574' : 'Ashveil';
+    const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? (+nr > 10 ? 'Akt II · Wadi Zahir' : 'Akt I · Elbfurt 1574') : 'Ashveil';
     if (o) { o.classList.remove('an'); o.textContent = ort ? ort[0] : test ? 'Testgelände' : 'Ashveil'; void o.offsetWidth; o.classList.add('an'); }
     if (z) z.textContent = ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
     tipp = (tipp + 1) % TIPPS.length;

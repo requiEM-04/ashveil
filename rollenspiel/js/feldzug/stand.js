@@ -2,8 +2,8 @@
 // Ein Speicher für alle Bereiche, je Konto (oder Gast) und je Held. Bleibt vorerst im Browser; alles() ist das Paket für ein späteres
 // Speichern im Konto. Stufe und Erfahrung gehören nicht hierher, die liegen am Helden (konto.js).
 // Gebrauch: const S = bereich('auftraege', { offen: [] });  S.offen.push('archiv');  sichern('auftraege');
-import { DURCHGANG } from '../durchgang.js?v=n0.121';
-import { SPEICHER, lies, schreib, heldImBrowser } from '../konto/konto.js?v=n0.121';
+import { DURCHGANG } from '../durchgang.js?v=n0.122';
+import { SPEICHER, lies, schreib, heldImBrowser } from '../konto/konto.js?v=n0.122';
 
 const P = new URLSearchParams(location.search), VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '') + 'feldzug.';
 const werBin = () => lies(SPEICHER.konto)?.id || 'gast';

@@ -1,6 +1,6 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
-import { FIGUREN, MAECHTE, gunstWort, rufWort } from './lage.js?v=n0.121';
-import { liste } from './auftraege.js?v=n0.121';
+import { FIGUREN, MAECHTE, gunstWort, rufWort } from './lage.js?v=n0.122';
+import { liste } from './auftraege.js?v=n0.122';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 
@@ -44,8 +44,8 @@ export class Tagebuch {
     if (leute.children.length) teile.push(leute);
     if (L.hat('phiole') || L.verderbnis) {
       const d = el('div', 'tb-phiole'); d.append(el('h3', '', L.hat('phiole') ? 'Phiole mit Dämonenblut' : 'Verderbnis'));
-      d.append(el('p', '', L.hat('phiole') ? 'Heilt ganz. Bindet dich an die Hölle: Verderbnis +1.' : 'Das Blut in dir hört zu. Stufe ' + L.verderbnis + '.'));
-      if (L.hat('phiole')) { const b = el('button', 'klein-knopf', 'Trinken'); b.type = 'button'; b.dataset.tat = 'trinken'; d.append(b); }
+      d.append(el('p', '', L.hat('phiole') ? (L.schwur('wacht') ? 'Dein Schwur verbietet dir, davon zu trinken.' : 'Heilt ganz. Bindet dich an die Hölle: Verderbnis +1.') : 'Das Blut in dir hört zu. Stufe ' + L.verderbnis + '.'));
+      if (L.hat('phiole') && !L.schwur('wacht')) { const b = el('button', 'klein-knopf', 'Trinken'); b.type = 'button'; b.dataset.tat = 'trinken'; d.append(b); }
       teile.push(d);
     }
     if (L.chronik.length) { const d = el('div', 'tb-chronik'); d.append(el('h3', '', 'Was bisher geschah')); const o = el('ol'); for (const c of L.chronik) o.append(el('li', '', c)); d.append(o); teile.push(d); }

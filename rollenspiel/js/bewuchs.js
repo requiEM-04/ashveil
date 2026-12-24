@@ -6,11 +6,11 @@
 // (Shader), darum springt beim Laufen nichts auf. Je Art zwei Netze (nah, fern), ein Zeichenaufruf je Netz.
 // Kein Schattenwurf (nur Empfang), keine Kollision. Wind und Ausweichen vor dem Helden rechnet der Eckpunkt-Shader.
 import * as T from 'drei';
-import { SICHT } from './sicht.js?v=n0.121';
-import { RUHE } from './ruhe.js?v=n0.121';
-import * as HIMMEL from './himmel.js?v=n0.121';
-import { REGIONEN, regionVon, datei } from './regionen.js?v=n0.121';
-import { bildHolen } from './handy_bilder.js?v=n0.121';
+import { SICHT } from './sicht.js?v=n0.122';
+import { RUHE } from './ruhe.js?v=n0.122';
+import * as HIMMEL from './himmel.js?v=n0.122';
+import { REGIONEN, regionVon, datei } from './regionen.js?v=n0.122';
+import { bildHolen } from './handy_bilder.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
@@ -52,8 +52,8 @@ export class Bewuchs {
     this.felder = new Map(); this.netze = {};
     this.letzt = new T.Vector3(1e9, 0, 0); this.stand = -1;
     const { uniform } = T.TSL;
-    this.U = { zeit: uniform(0), held: uniform(new T.Vector3(1e6, 0, 0)), wind: uniform(1), R: uniform(this.S.R), voll: uniform(Math.max(4, this.S.R * 0.22)), a: uniform(new T.Vector3(1, 1, 1)), b: uniform(new T.Vector3(1, 1, 1)) };
-    const F = regionVon(this.insel).gras[this.insel] || REGIONEN[0].gras[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7);
+    this.U = { zeit: uniform(0), held: uniform(new T.Vector3(1e6, 0, 0)), wind: uniform(1), R: uniform(this.S.R), voll: uniform(Math.max(4, this.S.R * 0.22)), a: uniform(new T.Vector3(1, 1, 1)), b: uniform(new T.Vector3(1, 1, 1)), lose: uniform(new T.Vector3(1, 1, 1)) };
+    const F = regionVon(this.insel).gras[this.insel] || REGIONEN[0].gras[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7); if (F.lose) this.U.lose.value.set(...F.lose);
   }
 
   async laden(loader) {
@@ -121,7 +121,7 @@ export class Bewuchs {
     // Töne: große Flächen wechseln zwischen zwei Farben der Insel, dazu jede Pflanze etwas heller oder dunkler
     const flaeche = sin(a.x.mul(0.19).add(sin(a.z.mul(0.13)).mul(1.7))).mul(sin(a.z.mul(0.23).add(sin(a.x.mul(0.11)).mul(1.9)))).mul(0.5).add(0.5);
     const eigen = fract(b.y.mul(17.13).add(b.x)).mul(0.36).add(0.8);
-    const ton = lose ? vec3(eigen) : mix(U.a, U.b, clamp(flaeche.add(fract(b.y.mul(7.7)).mul(0.5)).sub(0.25), 0, 1)).mul(eigen);
+    const ton = lose ? U.lose.mul(eigen) : mix(U.a, U.b, clamp(flaeche.add(fract(b.y.mul(7.7)).mul(0.5)).sub(0.25), 0, 1)).mul(eigen);
     // Fuß dunkel (die Pflanze verdeckt sich selbst), in der Ferne schwächer, damit die Fläche zum Boden passt
     const licht = mix(F.r, float(0.86), smoothstep(8, 28, ab).mul(0.6));
     const grau = f.r.mul(0.25).add(f.g.mul(0.65)).add(f.b.mul(0.1));   // etwas entsättigt: Spätherbst, Nachtgotik

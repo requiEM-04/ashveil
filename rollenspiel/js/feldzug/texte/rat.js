@@ -1,8 +1,8 @@
 // Der Rat am Kartentisch des Feldherrn, wenn das Tor zu ist: wer bekommt die Bücher aus dem Kloster? Danach, was die Leute dazu sagen, und die
-// Schlussworte des ersten Akts. ENTWURF, noch nicht von Toto geprüft. Aufbau: siehe gespraech.js
+// Schlussworte des ersten Akts. ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js
 const da = L => L.merke('kennt_ilka') && !L.merke('ilka_weg');
-// Ein gebrochenes Wort wiegt schwerer als eine Absage
-const wort = (L, wer) => L.merke('versprochen_' + wer) ? -2 : 0;
+// Ein gebrochenes Wort wiegt schwerer als eine Absage, und doppelt bei einem, der auf sein Wort geschworen hat
+const wort = (L, wer) => L.merke('versprochen_' + wer) ? (L.schwur('wort') ? -4 : -2) : 0;
 const gunst = o => Object.fromEntries(Object.entries(o).filter(([, n]) => n));
 const fertig = (wie, mehr) => ({ stufe: { archiv: wie }, ...mehr, merke: ['archiv_fertig', 'archiv_' + wie] });
 const enttaeuscht = (L, z) => [
@@ -64,7 +64,7 @@ export const rat = {
       z: L => [['offen', 'Ernsthaft? Schnell, bevor es sich einer überlegt!', 'jost'], ['haende', 'Hier, seht. Das ist kein Gebet. Das ist ein Geschütz.', 'jost'], ...enttaeuscht(L), ['arme', 'Und auf wen zielt es zuerst?', 'margarete']], zu: 'morgen',
     },
     feuer: {
-      tu: L => fertig('feuer', { geben: { xp: 250 }, ruf: { nacht: 2, weisheit: -2, collegium: -1 }, gunst: gunst({ ilka: 2, konrad: 1, yahya: -3 + (wort(L, 'yahya') ? -1 : 0), jost: -2, margarete: -1 + wort(L, 'margarete') }), chronik: 'Du hast die Bücher des Klosters verbrannt.' }),
+      tu: L => fertig('feuer', { geben: { xp: 250 }, ruf: { nacht: 2, weisheit: -2, collegium: -1 }, gunst: gunst({ ilka: 2, konrad: 1, yahya: -3 + wort(L, 'yahya') / 2, jost: -2, margarete: -1 + wort(L, 'margarete') }), chronik: 'Du hast die Bücher des Klosters verbrannt.' }),
       z: L => [['', 'Trocken sind sie. Das geht schnell.', 'du', 'feuer'], ['senken', 'Fragt mich nie wieder, was darin stand.', 'yahya'], ['weg', 'Wisst Ihr, was Papier kostet?', 'jost'], ...(da(L) ? [['nicken', 'Endlich gibt einer etwas her.', 'ilka']] : [['feierlich', 'Amen.', 'konrad']])], zu: 'morgen',
     },
     geteilt: {
