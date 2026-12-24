@@ -76,6 +76,8 @@ const FARBEN = {
 // fest: so viele s vor dem Kontakt halten leichte Treffer den Hieb nicht mehr auf (sonst 0,22); pause: [mindestens, dazu bis zu] s
 // nach einem Hieb bis zum nächsten Angriffsrecht (sonst 1,1 + bis 1,6); wehr: siehe wehrtSich.
 const WEHR_DAUER = 1.4;
+// hüfthohe Mauern: Sprunghöhe, so weit dahinter muss Boden sein, m/s, s davor, so weit daneben sucht er eine Lücke
+const STEIGEN = { hoch: 0.8, weit: 1.4, tempo: 2.4, warten: 0.4, seite: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1] };
 const ARTEN = {
   konstrukt: KONSTRUKT,   // eigene Datei: Hammerarm, Blutflaschen am Rücken als Schwachstelle
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
@@ -992,8 +994,35 @@ export class Gegner {
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0) + ux, zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0) + uz; g.zug = null;
     if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
-    g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+    if (g.seitT > 0 && g.zustand === 'jagen') { g.seitT -= dt; g.v.set(g.seitR.x * STEIGEN.tempo, 0, g.seitR.z * STEIGEN.tempo); if (g.seitT <= 0) this.absprung(g); }
+    else if (g.steigT > 0) { g.steigT -= dt; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
+    const m = g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+    if (dt > 0 && !w.fern && !w.magier) this.mauerSteigen(g, m, dt);
   }
+  // Hüfthohe Mauer im Weg (Brüstung im Kreuzgang, Beet, Bank): gangFrei blickt darüber hinweg, die Kapsel steigt aber nur 42 cm. Wer eine
+  // Weile dagegenläuft, steigt hinüber, wenn darüber Platz und dahinter Boden ist, notfalls ein Stück daneben (zwischen zwei Säulen).
+  // Sonst stand er dort für immer und der Held war sicher
+  mauerSteigen(g, m, dt) {
+    const v = Math.hypot(g.v.x, g.v.z);
+    if (g.zustand !== 'jagen' || g.seitT > 0 || !g.kapsel.amBoden || v < 0.5 || Math.hypot(m.x, m.z) > v * dt * 0.4) { g.klemmT = Math.max(0, (g.klemmT || 0) - dt); return; }
+    if ((g.klemmT = (g.klemmT || 0) + dt) < STEIGEN.warten) return;
+    g.klemmT = 0;
+    let r = V(g.v.x / v, 0, g.v.z / v), best = -0.5;   // gerade auf die Wand zu, die am meisten im Weg steht
+    for (const n of g.kapsel.waende) { const k = (g.v.x * n.x + g.v.z * n.z) / v; if (k < best) { best = k; r = V(-n.x, 0, -n.z); } }
+    const o = V(), strecke = (hoch, vor, seit, dir, l) => freieStrecke(this.welt, o.set(g.p.x + r.x * vor - r.z * seit, g.p.y + hoch, g.p.z + r.z * vor + r.x * seit), dir, l, g.kapsel.collider);
+    if (strecke(0.5, 0, 0, r, 1) > 0.95) return;   // nichts Niedriges davor
+    const h = STEIGEN.hoch + 0.3, frei = s => [-0.3, 0, 0.3].every(k => strecke(h, 0, s + k, r, STEIGEN.weit) > STEIGEN.weit - 0.05);
+    for (const s of STEIGEN.seite) {
+      if (!frei(s) || s && strecke(0.5, 0, 0, V(-r.z * Math.sign(s), 0, r.x * Math.sign(s)), Math.abs(s) + 0.3) < Math.abs(s) + 0.25) continue;
+      const boden = strecke(h, STEIGEN.weit, s, V(0, -1, 0), 2.4) - h;   // so viel tiefer als hier liegt der Boden dahinter
+      if (boden > 0.9 || boden < -0.5) continue;
+      g.steigR = r;
+      if (s) { g.seitR = V(-r.z * Math.sign(s), 0, r.x * Math.sign(s)); g.seitT = Math.abs(s) / STEIGEN.tempo; } else this.absprung(g);
+      return;
+    }
+    g.tiefBis = this.uhr + 4; g.umweg = null; g.umwegT = 0;   // hier geht es nicht hinüber: eine Weile auch niedrige Mauern als Hindernis sehen und außen herum
+  }
+  absprung(g) { g.hochV = Math.sqrt(2 * 22 * STEIGEN.hoch); g.steigT = 0.5; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
   // Umweg: Ist der gerade Weg zum Helden versperrt, geht der Gegner dessen Spur nach (jüngster Punkt, den er geradeaus erreicht; dort
   // ist der Held gelaufen, also ist Platz). Sieht er keinen Punkt der Spur, sucht er rundum eine Stelle, von der aus es weitergeht.
   // Alle 0,3 s neu, solange der Weg versperrt ist
@@ -1027,8 +1056,8 @@ export class Gegner {
     if (e < 0.4) return Math.abs(dy) < 1.2;
     const o = this._go || (this._go = V()), r = this._gr || (this._gr = V());
     r.set(dx / l, dy / l, dz / l);
-    for (const s of [-0.3, 0.3]) {
-      o.set(a.x - dz / e * s, a.y + 0.75, a.z + dx / e * s);
+    for (const s of [-0.3, 0.3]) for (const h of g.tiefBis > this.uhr ? [0.75, 0.5] : [0.75]) {
+      o.set(a.x - dz / e * s, a.y + h, a.z + dx / e * s);
       if (freieStrecke(this.welt, o, r, l, g.kapsel.collider) < l - 0.55) return false;
     }
     return true;
