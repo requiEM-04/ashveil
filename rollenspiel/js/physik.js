@@ -51,6 +51,7 @@ export const NUR_WELT = (0xffff << 16) | (0xffff & ~0x0006);
 // Die Kapsel des Helden. Füße auf der Höhe von p.y; die Physik bewegt nur, gerechnet wird in steuerung.js.
 export const STEIG_MAX = 46 * Math.PI / 180;   // steilster begehbarer Hang
 
+const DURCH = new Set();   // Kapseln, die gerade durch andere hindurchlaufen (Sturm des Läufers)
 export class Kapsel {
   constructor(welt, p, { radius = 0.28, hoehe = 1.8, gruppen = null } = {}) {
     this.welt = welt;
@@ -58,6 +59,7 @@ export class Kapsel {
     this.halb = hoehe / 2 - radius;
     this.mitte = hoehe / 2;
     this.koerper = welt.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + this.mitte, p.z));
+    this.koerper.userData = { kapsel: true };
     const form = R.ColliderDesc.capsule(this.halb, radius);
     if (gruppen != null) form.setCollisionGroups(gruppen);
     this.collider = welt.createCollider(form, this.koerper);
@@ -74,6 +76,10 @@ export class Kapsel {
     this.waende = [];
   }
 
+  // durch: läuft durch Helden und Gegner hindurch und stößt niemanden an; die feste Welt hält ihn weiter auf
+  get durch() { return !!this.koerper.userData.durch; }
+  set durch(an) { if (!!an === this.durch) return; this.koerper.userData.durch = !!an; if (an) DURCH.add(this); else DURCH.delete(this); }
+
   // Fängt die Figur am Boden (Treppen abwärts, Hügelkuppen). Beim Springen aus.
   bodenfang(an) {
     if (an === this.fang) return;
@@ -87,7 +93,8 @@ export class Kapsel {
     // Ohne Zeit (Welt steht im Einfrieren der Ulti): nichts rechnen. Der Controller hob die Kapsel sonst bei jedem Aufruf ohne Weg
     // um eine halbe Körperhöhe an (Gegner stiegen in 2,4 s gut 60 m hoch und fielen nach dem Ruck herunter)
     if (dt <= 0) { const p = this.koerper.translation(); this.koerper.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); this.waende = []; this.steil = null; return { x: 0, y: 0, z: 0 }; }
-    const filter = ohne ? (c => c.handle !== ohne.handle) : undefined;
+    // Im Filter nur JS-Felder lesen (Rapier ist währenddessen gesperrt, jeder Aufruf dorthin wirft und zählt als „ja“)
+    const filter = ohne || DURCH.size ? (c => { const u = c.parent()?.userData; return c.handle !== ohne?.handle && !u?.durch && !(this.durch && u?.kapsel); }) : undefined;
     this.cc.computeColliderMovement(this.collider, d, undefined, undefined, filter);
     const m = this.cc.computedMovement();
     const p = this.koerper.translation();
