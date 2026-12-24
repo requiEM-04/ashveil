@@ -1,7 +1,7 @@
 // Gerüst für große Gegner auf mehreren Beinen: alles, was sie gemeinsam haben. Der einzelne Gegner (brueckenbrecher.js, kanonentraeger.js)
 // bringt Werte, Zustände, Schwachstellen, Angriffe und Kurven mit. Hier liegen:
 //   Ziele je Schwachstelle (kampf/ziele.js), Collider an den Knoten, Leiste oben, Treffer mit Gast-Vorhersage, abreißende Teile,
-//   Gang mit gesetzten Füßen (Zwei-Glieder-IK, zwei oder vier Beine, Hände können frei greifen), Stand für die Gäste.
+//   Gang mit gesetzten Füßen (Zwei-Glieder-IK, zwei oder vier Beine, Hände können frei greifen; W.gross streckt die Schritte, W.trab: ab welchem Tempo je zwei Glieder zusammen gehen), Stand für die Gäste.
 // Rechnen: allein oder Gastgeber; Gäste zeigen den Stand (gb, netz/gegnernetz.js) und schicken ihre Treffer als Aktion mit gb.
 // Modell: starre Teile in einem Knotenbaum, Namen mit Vorsatz (bb_, kt_); Blick nach +z, Wurzel am Boden, <vorsatz>koerper bewegt sich.
 // marker.boss: { art, p, blick, feld: { x0, x1, z0, z1 }, wach (m), rand (m um das Feld, in dem er wach wird), boden (feste Höhe, z. B. auf einer Brücke; sonst karte.hoehe),
@@ -213,7 +213,7 @@ export class Riese {
     const k = this.N[n]; if (k.userData.fall) return; this.szene.attach(k);
     const von = k.position.clone(), q0 = k.quaternion.clone(), nach = von.clone().addScaledVector(r, weite); nach.y = this.boden(nach.x, nach.z) + hoch;
     const q1 = new T.Quaternion().setFromAxisAngle(HOCH, dreh).multiply(new T.Quaternion().setFromAxisAngle(V(r.z, 0, -r.x).normalize(), kipp)).multiply(q0);
-    if (flach) { const a = X.clone().applyQuaternion(q1), b = a.clone().setY(0).normalize(); q1.premultiply(new T.Quaternion().setFromUnitVectors(a, b)); }   // langes Teil (Achse x) liegt am Ende waagrecht
+    if (flach) { const a = (flach.isVector3 ? flach : X).clone().applyQuaternion(q1), b = a.clone().setY(0).normalize(); q1.premultiply(new T.Quaternion().setFromUnitVectors(a, b)); }   // langes Teil (Achse x oder die genannte) liegt am Ende waagrecht
     k.userData.fall = { von, nach, q0, q1, t: 0, dauer: klemm(Math.sqrt(Math.max(0.1, von.y - nach.y) / 4.9), 0.3, 1.1), ton, bogen, fort };
   }
   fallen(dt) {
@@ -259,12 +259,12 @@ export class Riese {
   heim(g, aus = V(), vor = null) { const q = this.welt2(...g.heim); if (vor) q.add(vor); return aus.set(q.x, this.boden(q.x, q.z), q.z); }
   schritte(dt) { this.gang(dt, true); }
   gang(dt, neu, schnell = 1) {
-    const tempo = this.vGlatt.length(), G = this.glieder, dauer = klemm(0.95 / (0.8 + tempo * 0.75), 0.2, 0.75) / schnell; let hub = 0, schwer = 0;
+    const gr = this.W.gross ?? 1, tempo = this.vGlatt.length() / gr, G = this.glieder, dauer = klemm(0.95 / (0.8 + tempo * 0.75), 0.2, 0.75) * Math.sqrt(gr) / schnell; let hub = 0, schwer = 0;
     for (const g of G) {
       if (g.frei > 0.95) { this.heim(g, g.p); g.t = 1; continue; }   // die freie Hand setzt danach wieder an ihrem Platz auf
-      const q = this.heim(g, V()); if (Math.hypot(q.x - g.p.x, q.z - g.p.z) > 2.8) { g.p.copy(q); g.t = 1; }   // versetzt (Gast, neuer Anlauf): Fuß gleich an seinen Platz
+      const q = this.heim(g, V()); if (Math.hypot(q.x - g.p.x, q.z - g.p.z) > 2.8 * gr) { g.p.copy(q); g.t = 1; }   // versetzt (Gast, neuer Anlauf): Fuß gleich an seinen Platz
       if (g.t >= 1) continue;
-      g.t = Math.min(1, g.t + dt / g.dauer); if (g.t < 0) continue; g.p.lerpVectors(g.von, g.nach, glatt(g.t)); g.p.y += fussHoch(g.t) * (0.26 + Math.min(0.5, tempo * 0.07)); hub += Math.sin(Math.PI * g.t) / 2; schwer -= g.seite * Math.sin(Math.PI * g.t) / 2;
+      g.t = Math.min(1, g.t + dt / g.dauer); if (g.t < 0) continue; g.p.lerpVectors(g.von, g.nach, glatt(g.t)); g.p.y += fussHoch(g.t) * (0.26 + Math.min(0.5, tempo * 0.07)) * gr; hub += Math.sin(Math.PI * g.t) / 2; schwer -= g.seite * Math.sin(Math.PI * g.t) / 2;
       if (g.t >= 1) { g.p.copy(g.nach); this.haltung.tritt(g.seite, 0.4 + Math.min(0.7, tempo * 0.1), g.vorn); this.tritt(g, tempo); }
     }
     this.hub = hub; this.schwer = schwer;
@@ -272,7 +272,7 @@ export class Riese {
     // nächster Schritt: wer am weitesten von seinem (vorausgesagten) Platz steht. Auf vier Beinen gehen im Trab je zwei schräg gegenüber
     // zusammen, das hintere etwas später; langsam setzt er ein Glied nach dem anderen
     if (G.some(g => g.t < 1)) return;
-    const vor = this.vGlatt.clone().multiplyScalar(dauer * 1.45), vorH = vor.clone().multiplyScalar(1.35), trab = G.length > 2 && tempo > 0.9, weit = 0.34 + Math.min(0.16, tempo * 0.03); let best = null, max = weit;
+    const vor = this.vGlatt.clone().multiplyScalar(dauer * 1.45), vorH = vor.clone().multiplyScalar(1.35), trab = G.length > 2 && tempo > (this.W.trab ?? 0.9), weit = (0.34 + Math.min(0.16, tempo * 0.03)) * gr; let best = null, max = weit;
     for (const g of G) { if (g.frei) continue; const h = this.heim(g, V(), g.vorn ? vor : vorH), d = g.fern = Math.hypot(h.x - g.p.x, h.z - g.p.z) * (g === this.letztes ? 0.6 : 1); if (d > max) { max = d; best = g; } }
     if (!best) return;
     for (const g of trab ? G.filter(g => g === best || (g.seite !== best.seite && !!g.vorn !== !!best.vorn && !g.frei && g.fern > 0.15)) : [best]) { g.von.copy(g.p); this.heim(g, g.nach, g.vorn ? vor : vorH); g.t = trab && !g.vorn ? -0.14 : 0; g.dauer = dauer; this.letztes = g; }
@@ -283,7 +283,7 @@ export class Riese {
   }
   // Zwei-Glieder-IK im Raum des Körpers. Ziel ist der Fuß am Boden oder die freie Hand (Q[hand + 'f'] = 0…1 mit Ort x y z im Raum des Gegners)
   beugen(g, Q) {
-    const K = this.N.koerper, ziel = g.p.clone(); ziel.y += g.sohle; let frei = 0;
+    const K = g.o.parent, ziel = g.p.clone(); ziel.y += g.sohle; let frei = 0;
     if (g.hand && (frei = g.frei = klemm(Q[g.hand + 'f'], 0, 1)) > 0.001) ziel.lerp(this.obj.localToWorld(V(Q[g.hand + 'x'], Q[g.hand + 'y'], Q[g.hand + 'z'])), frei); else g.frei = 0;
     K.worldToLocal(ziel).sub(g.sitz); const d = klemm(ziel.length(), 0.45, g.l1 + g.l2 - 0.004), r = ziel.normalize(), c = klemm((g.l1 * g.l1 + d * d - g.l2 * g.l2) / (2 * g.l1 * d), -1, 1);
     const P = g.pol.clone().addScaledVector(r, -g.pol.dot(r)); if (P.lengthSq() < 1e-6) P.set(0, 0, 1); P.normalize();
@@ -300,7 +300,7 @@ export class Riese {
     if (dt > 0) { this.schritte(dt); let s = 0; for (const z of this.alle) s = Math.max(s, z.leuchten); if (s > (this.leuchtVor || 0) + 0.15) this.haltung.ruck(klemm(s, 0.3, 1) * 0.7); this.leuchtVor = s; }
     const dreh = dt > 0 && this.blickVor != null ? wd(this.blick, this.blickVor) / dt : 0; this.blickVor = this.blick; this.dreh = (this.dreh || 0) + (dreh - (this.dreh || 0)) * Math.min(1, dt * 5);
     const Q = this.Q = this.haltung.rechnen(dt, { Z: this.zustand, t: this.zt, uhr: this.uhr, tempo: this.vGlatt.length(), dreh: this.dreh, schwer: this.schwer, hub: this.hub, aendern: P => this.poseAendern?.(P) });
-    N.koerper.position.set(Q.x, Q.h, Q.z); N.koerper.rotation.set(Q.n, Q.g, Q.r, 'YXZ'); N.koerper.updateMatrixWorld(true);
+    N.koerper.position.set(Q.x, Q.h, Q.z); N.koerper.rotation.set(Q.n, Q.g, Q.r, 'YXZ'); this.vorGliedern?.(dt, Q); N.koerper.updateMatrixWorld(true);
     for (const g of this.glieder) this.beugen(g, Q);
     this.teilePosieren?.(dt, Q); this.fallen(dt); this.zeichnen(dt);
   }
