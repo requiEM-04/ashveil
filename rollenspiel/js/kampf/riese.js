@@ -19,6 +19,8 @@ export const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 export const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const X = V(1, 0, 0), HOCH = V(0, 1, 0);
+// Drehung, bei der −y entlang v zeigt
+const entlang = v => { const y = v.clone().normalize().negate(), z = V().crossVectors(X, y); if (z.lengthSq() < 0.02) z.set(0, 0, 1).addScaledVector(y, -y.z); z.normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(y, z), y, z)); };
 
 export class Riese {
   // art: { W (Werte), zustaende, teile, vorsatz, modell, glanz: { schluessel: Knoten }, huelle: RegExp der Werkstoffe, punkte: HTML der Leiste }
@@ -254,8 +256,11 @@ export class Riese {
   }
 
   // ---------- Glieder: Füße setzen Schritte, Hände können frei greifen ----------
-  // { n (Name), o, u, f (Knoten), l1, l2, heim [x, z], sohle (Gelenk über dem Boden), pol [x, y, z] (wohin Knie oder Ellbogen zeigt), vorn, hand ('l' | 'r') }
-  glied(o) { const N = this.N; return { ...o, o: N[o.n + '_o'], u: N[o.n + '_u'], f: N[o.fuss], sitz: N[o.n + '_o'].position.clone(), pol: V(...o.pol), p: V(), von: V(), nach: V(), t: 1, dauer: 0.5, seite: Math.sign(o.heim[0]) }; }
+  // { n (Name), o, u, f (Knoten), l1, l2 (fehlen sie, gilt die Ruhelage des Modells, auch wenn das Glied dort schräg liegt), heim [x, z], sohle (Gelenk über dem Boden), pol [x, y, z] (wohin Knie oder Ellbogen zeigt), vorn, hand ('l' | 'r') }
+  glied(o) {
+    const N = this.N, U = N[o.n + '_u'].position, F = N[o.fuss].position; if (!o.l1) o = { ...o, l1: U.length(), l2: F.length(), ruheO: entlang(U).invert(), ruheU: entlang(F).invert() };
+    return { ...o, o: N[o.n + '_o'], u: N[o.n + '_u'], f: N[o.fuss], sitz: N[o.n + '_o'].position.clone(), pol: V(...o.pol), p: V(), von: V(), nach: V(), t: 1, dauer: 0.5, seite: Math.sign(o.heim[0]) };
+  }
   heim(g, aus = V(), vor = null) { const q = this.welt2(...g.heim); if (vor) q.add(vor); return aus.set(q.x, this.boden(q.x, q.z), q.z); }
   schritte(dt) { this.gang(dt, true); }
   gang(dt, neu, schnell = 1) {
@@ -287,8 +292,8 @@ export class Riese {
     if (g.hand && (frei = g.frei = klemm(Q[g.hand + 'f'], 0, 1)) > 0.001) ziel.lerp(this.obj.localToWorld(V(Q[g.hand + 'x'], Q[g.hand + 'y'], Q[g.hand + 'z'])), frei); else g.frei = 0;
     K.worldToLocal(ziel).sub(g.sitz); const d = klemm(ziel.length(), 0.45, g.l1 + g.l2 - 0.004), r = ziel.normalize(), c = klemm((g.l1 * g.l1 + d * d - g.l2 * g.l2) / (2 * g.l1 * d), -1, 1);
     const P = g.pol.clone().addScaledVector(r, -g.pol.dot(r)); if (P.lengthSq() < 1e-6) P.set(0, 0, 1); P.normalize();
-    const knie = r.clone().multiplyScalar(c * g.l1).addScaledVector(P, Math.sqrt(1 - c * c) * g.l1), basis = v => { const y = v.clone().normalize().negate(), z = V().crossVectors(X, y); if (z.lengthSq() < 0.02) z.set(0, 0, 1).addScaledVector(y, -y.z); z.normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(y, z), y, z)); };
-    const qo = basis(knie), qu = basis(r.multiplyScalar(d).sub(knie)); g.o.quaternion.copy(qo); g.u.quaternion.copy(qo.clone().invert().multiply(qu)); g.o.updateMatrixWorld(true);
+    const knie = r.clone().multiplyScalar(c * g.l1).addScaledVector(P, Math.sqrt(1 - c * c) * g.l1);
+    const qo = entlang(knie), qu = entlang(r.multiplyScalar(d).sub(knie)); if (g.ruheO) { qo.multiply(g.ruheO); qu.multiply(g.ruheU); } g.o.quaternion.copy(qo); g.u.quaternion.copy(qo.clone().invert().multiply(qu)); g.o.updateMatrixWorld(true);
     // Fuß flach in Blickrichtung, im Schritt nickt er; die freie Hand folgt dem Unterarm
     const flach = g.u.getWorldQuaternion(new T.Quaternion()).invert().multiply(new T.Quaternion().setFromEuler(new T.Euler(fussNick(g.t) + (Q[g.vorn ? 'fv' : 'fh'] || 0), this.blick, 0, 'YXZ'))); g.f.quaternion.copy(flach); if (frei) g.f.quaternion.slerp(new T.Quaternion(), frei * 0.85); g.f.updateMatrixWorld(true);
   }
