@@ -669,6 +669,7 @@ export class Gegner {
     const H = helden || [{ id: null, fuss, tot: heldTot, blick, angriff }];
     this.uhr = (this.uhr || 0) + dt;
     this.heldLauf(dt, H);
+    this.spurBild(H);
     this.spieler = H.length;
     const ab = h => Math.hypot(h.fuss.x - m.x, h.fuss.z - m.z);
     const lebendH = H.filter(h => !h.tot);
@@ -928,11 +929,13 @@ export class Gegner {
         ziel = V(H.x + Math.sin(a) * r, H.y, H.z + Math.cos(a) * r);
       }
     }
+    // Mauer oder Karren zwischen ihm und dem Helden: außen herum (umweg)
+    if (ziel && !blind && !heldTot && g.zustand === 'jagen' && !w.fern && !w.magier) { const um = this.umweg(g, H, ziel); if (um !== ziel) { ziel = um; tempo = w.hast && d > 4 ? w.hast : w.lauf; } }
     // Wunschbewegung
     const wunsch = V();
     if (ziel) {
       const zx = ziel.x - g.p.x, zz = ziel.z - g.p.z, l = Math.hypot(zx, zz);
-      const halt = g.token && g.zustand === 'jagen' ? w.reichweite - 0.35 : 0.25;
+      const halt = g.token && g.zustand === 'jagen' && ziel === H ? w.reichweite - 0.35 : 0.25;
       if (!tempo) tempo = l > 5 ? (w.hast && d > 6 ? w.hast : w.lauf) : Math.min(w.lauf, l > 1.4 ? 2.2 : 1.4);
       if (l > halt) wunsch.set(zx / l, 0, zz / l).multiplyScalar(Math.min(tempo, (l - halt) * 4));
     }
@@ -962,6 +965,57 @@ export class Gegner {
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0) + ux, zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0) + uz; g.zug = null;
     if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
     g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+  }
+  // Umweg: Ist der gerade Weg zum Helden versperrt, geht der Gegner dessen Spur nach (jüngster Punkt, den er geradeaus erreicht; dort
+  // ist der Held gelaufen, also ist Platz). Sieht er keinen Punkt der Spur, sucht er rundum eine Stelle, von der aus es weitergeht.
+  // Alle 0,3 s neu, solange der Weg versperrt ist
+  umweg(g, H, ziel) {
+    if (!(g.umwegT > this.uhr)) {
+      g.umwegT = this.uhr + 0.3;
+      const da = g.umweg && Math.hypot(g.umweg.x - g.p.x, g.umweg.z - g.p.z) < 0.5;
+      if (this.gangFrei(g.p, H, g)) g.umweg = null;
+      else {
+        const S = this._spur?.get(g.zielId) || [];
+        let neu = null;
+        for (let i = S.length - 1, n = 0; i >= 0 && n < 26 && !neu; i -= i > S.length - 12 ? 1 : 2, n++) if (Math.hypot(S[i].x - g.p.x, S[i].z - g.p.z) > 0.6 && this.gangFrei(g.p, S[i], g)) neu = S[i];
+        if (!neu && (!g.umweg || da)) {
+          let bw = Infinity; const o = this._uo || (this._uo = V());
+          for (let i = 0; i < 24; i++) {
+            const a = i * Math.PI / 6, l = i < 12 ? 2.5 : 5;
+            o.set(g.p.x + Math.sin(a) * l, g.p.y, g.p.z + Math.cos(a) * l);
+            const w = l + Math.hypot(H.x - o.x, H.z - o.z);
+            if (w >= bw || !this.gangFrei(g.p, o, g)) continue;
+            if (this.gangFrei(o, H, g) || S.slice(-24).some(q => this.gangFrei(o, q, g))) { bw = w; neu = o.clone(); }
+          }
+        }
+        if (neu || da) g.umweg = neu;
+      }
+    }
+    return g.umweg || ziel;
+  }
+  // Freie Bahn für einen Körper von a nach b (Fußpunkte): zwei Strahlen in Hüfthöhe, je 0,3 m neben der Mitte
+  gangFrei(a, b, g) {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz), e = Math.hypot(dx, dz);
+    if (e < 0.4) return Math.abs(dy) < 1.2;
+    const o = this._go || (this._go = V()), r = this._gr || (this._gr = V());
+    r.set(dx / l, dy / l, dz / l);
+    for (const s of [-0.3, 0.3]) {
+      o.set(a.x - dz / e * s, a.y + 0.75, a.z + dx / e * s);
+      if (freieStrecke(this.welt, o, r, l, g.kapsel.collider) < l - 0.55) return false;
+    }
+    return true;
+  }
+  // Spur je Held: alle 0,7 m ein Punkt, höchstens 70; nach einem Sprung über 6 m (Übergang, Wiederkehr) von vorn
+  spurBild(H) {
+    const M = this._spur || (this._spur = new Map());
+    for (const h of H) {
+      let S = M.get(h.id); if (!S) M.set(h.id, S = []);
+      const l = S[S.length - 1], d = l ? Math.hypot(h.fuss.x - l.x, h.fuss.y - l.y, h.fuss.z - l.z) : 9;
+      if (d < 0.7) continue;
+      if (d > 6) S.length = 0;
+      S.push({ x: h.fuss.x, y: h.fuss.y, z: h.fuss.z });
+      if (S.length > 70) S.shift();
+    }
   }
   // vorsicht: vor der Figur (Laufrichtung) nach unten tasten; geht es dort tiefer als 1,6 m hinab, bleibt sie stehen
   kanteHalten(g) {

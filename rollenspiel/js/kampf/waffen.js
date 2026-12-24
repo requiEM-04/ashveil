@@ -55,7 +55,7 @@ export const WAFFEN = [
     hinweisGift: 'Linke Maus: Giftspritzer · halten: Gasbombe · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Seuche · E Faulnebel · F Ulti (Pestwolke, am Fadenkreuz)',
     hinweisWasser: 'Linke Maus: Peitsche · halten: Flutkugel · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Sog · E Welle · F Ulti (Sturzflut, am Fadenkreuz)',
     hinweisErde: 'Linke Maus: Dreckwurf · halten: Felsbrocken · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Spitzen · E Erdwall · F Ulti (Grabeinsturz, am Fadenkreuz)',
-    hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Blutfaden · E Aderlass · F Ulti (Blutmond, alle Blutenden um dich)' },
+    hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Blutfaden · E Aderlass · F Ulti (Blutmond, trifft alle um dich, Blutende härter)' },
 ];
 // Eigene Bewegung je Klasse bei gleicher Waffe: der Schurke läuft tief, der Säbel schleppt hinten rechts, und steht in eigener Garde.
 // Gilt nur, wenn die Clips geladen sind (schurke_gang.glb, schurke_kampf.glb), sonst bleibt es bei Gang und Garde der Waffe.
@@ -1755,7 +1755,7 @@ export class Waffen {
       alt[id] = cd[k];
     }
   }
-  // Ulti Blutmond: alle Blutenden in r m platzen, je Stapel mehr; der Held saugt einen Teil als Leben auf
+  // Ulti Blutmond: trifft alle in r m, Blutende je Stapel mehr; der Held saugt einen Teil als Leben auf
   blutmond() {
     const F = this.E.zauber.f, f = this.steuerung.fuss.clone();
     this.ulti = 0;
@@ -1765,8 +1765,8 @@ export class Waffen {
     this.effekte.wucht?.({ wackeln: 10 }); this.bassKit('schlag', 1.4);
     let summe = 0; const ziele = [];
     for (const t of this.puppen.liste) {
-      if (t.tot || !(t.blut?.n > 0) || Math.hypot(t.p.x - f.x, t.p.z - f.z) > F.r) continue;
-      const s = F.platzen + F.jeStapel * t.blut.n; t.blut = null;
+      if (t.tot || Math.hypot(t.p.x - f.x, t.p.z - f.z) > F.r) continue;
+      const s = F.platzen + F.jeStapel * (t.blut?.n || 0); t.blut = null;
       ziele.push(t.rumpf.clone());
       this.treffer(t, s, { punkt: t.rumpf.clone(), wucht: 1.0, art: 'blut', krit: true });
       summe += s;
