@@ -21,7 +21,7 @@ export const waechter_bruecke = {
       ],
     },
     sturm: { z: [['zeigen', 'Drei Hörner haben sie auf die Brücke gestellt, so groß wie Ochsen.'], ['mahnen', 'Fährt der Wind hinein, heulen sie. Und dann kommt mehr Wind.'], ['senken', 'Einer von uns wollte eins umwerfen. Er liegt jetzt unten im Bett.']], zu: 'nabe' },
-    weg: { z: [['nein', 'Durch dieses Tor nicht. Wir haben es selbst verrammelt, mit allem, was Räder hat.'], ['zeigen', 'Hinter Euch führt ein Hohlweg ins Flussbett. Am vorderen Pfeiler liegt Schutt.'], ['reden', 'Vom Schutt auf den Pfeiler, vom Pfeiler auf die Brücke. Der Pfeiler ist breit.']], zu: 'nabe' },
+    weg: { z: [['nein', 'Durch dieses Tor nicht. Wir haben es selbst verrammelt, mit allem, was Räder hat.'], ['weg', 'Und außen vorbei? Das hat einer versucht. Der Wind warf ihn zurück.'], ['zeigen', 'Hinter Euch führt ein Hohlweg ins Flussbett. Am vorderen Pfeiler liegt Schutt.'], ['reden', 'Vom Schutt auf den Pfeiler, vom Pfeiler auf die Brücke. Der Pfeiler ist breit.']], zu: 'nabe' },
     boe: { z: [['mahnen', 'Erst tönt ein Horn. Dann zählt Ihr bis zwei.'], ['zeigen', 'Bei zwei steht Ihr hinter einer Windwand. Es gibt fünf davon, alle auf der Südseite.'], ['weg', 'Wer bei drei noch zählt, fliegt.']], zu: 'nabe' },
     ende: { z: [['nicken', 'Dann mache ich das Tor frei, solange Ihr dort oben seid.'], ['ruhig', 'Eine Sache noch. In der Mitte der Brücke ist etwas Rotes. Es bewegt sich nicht.']] },
     auge: { z: [['ruhig', 'Hört Ihr das? Nichts. Zum ersten Mal seit drei Tagen.'], ['mahnen', 'Ich traue dem nicht.']] },

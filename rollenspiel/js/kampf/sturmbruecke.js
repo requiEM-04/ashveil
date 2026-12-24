@@ -24,12 +24,14 @@ export const S = {
   horn: 110, mehrSpieler: 0.5, xp: 40, auf: 2.6, hub: 2.2,
   boe: { erst: 3.5, pause: [15, 12, 9], warn: 2.3, dauer: 1.7, tempo: 5.4, takt: 0.55, schaden: 5, taumeln: 1.1 },   // pause nach Zahl der Hörner, die noch stehen: 1, 2, 3
   luft: { ruht: 0.27, sturm: 0.60, jeHorn: 0.09, auge: 0.30 }, still: 3.2, klar: 7, stocken: 0.8, starr: 3.6, fern: 2.5,
+  wurf: { innen: 24.9, aussen: 32.4, weit: 14, hoch: 13.3, tempo: 8, fall: 9 },   // Abwind am Torhaus: x der Brücke, wie weit daneben, ab welcher Höhe auch darüber
 };
 const ZUSTAND = ['ruht', 'sturm', 'auge', 'klar', 'fertig'];
 const WORTE = {
   sturm: ['Der Sturm kommt', 'Drei Hörner rufen ihn. Zerschlag sie'], boe: ['Eine Böe', 'In den Windschatten! Das Irrlicht zeigt ihn dir'],
   horn: ['Ein Horn schweigt', n => n > 1 ? 'Noch zwei' : 'Noch eins'], wachen: ['Die Hörner schweigen', 'Aber noch stehen Wachen auf der Brücke'],
   auge: ['Das Auge des Sturms', 'Auf dem Platz bewegt sich etwas'], klar: ['Der Sturm zieht ab', 'Die Tore der Brücke sind offen'], stocken: ['Das Bruchstück wird warm', 'Die Fliegen vergessen ihre Gestalt'],
+  wurf: ['Der Sturm wirft dich zurück', 'Außen am Tor kommt keiner vorbei. Der Weg führt durchs Flussbett'],
 };
 
 export class Sturmbruecke {
@@ -103,7 +105,14 @@ export class Sturmbruecke {
     this.uhr += dt; this.ich = ctx.fuss; this.ichTot = ctx.heldTot; this.H = this.gegner._helden || [{ id: null, fuss: ctx.fuss, tot: ctx.heldTot }]; this.oben = this.H.filter(h => !h.tot && this.aufBruecke(h.fuss));
     if (this.gast) this.folgen(dt); else this.rechnen(dt);
     if (this.imAuge && this.zt > S.still || this.eigen === 'klar') this.maske.bewegen(dt, ctx); else if (this.eigen !== 'fertig') { this.maske.uhr += dt; this.maske.posieren(dt); }   // vorher liegt sie reglos auf dem Platz
-    this.windBild(dt); this.zieleNachfuehren(); this.bild(dt);
+    this.windBild(dt); this.abwind(dt); this.zieleNachfuehren(); this.bild(dt);
+  }
+  // Solange der Sturm steht, führt kein Sprung vom Ufer am Torhaus vorbei auf die Brücke: neben dem Geländer schlägt der Wind jeden hinunter
+  abwind(dt) {
+    const p = this.ich, St = this.steuerung, W = S.wurf; this.wurfT = Math.max(0, (this.wurfT || 0) - dt); if (!St || !p || this.ichTot || this.besiegt || St.amBoden && !St.klettern) return;
+    const x = Math.abs(p.x), z = Math.abs(p.z), seite = z > this.M.feld.z - 0.25 && z < (x < 31 ? W.weit : 6.6) && p.y > 6.4; if (x < W.innen || x > W.aussen || !seite && p.y < W.hoch) return;
+    St.klettern = St.dash = St.luftDash = null; St.luftSprung = St.luftDashFrei = St.steigt = false; St.v.set(seite ? 0 : Math.sign(p.x) * W.tempo, 0, seite ? Math.sign(p.z) * W.tempo : 0); St.vy = Math.min(St.vy, -W.fall);
+    if (this.wurfT > 0) return; this.wurfT = 2.5; toene.spiele('sturm_boe', { p: V(p.x, p.y + 1, p.z), pegel: 0.9, ab: 2 }); this.fx.rauch?.(V(p.x, p.y + 0.8, p.z), { n: 14, farbe: '#d2b07c', groesse: 1.5, dauer: 1.2, tempo: 4 }); this.fx.wucht?.({ wackeln: 8 }); this.melden('wurf');
   }
   rechnen(dt) {
     this.folgenRechnen(); if (this.H.length !== this.spieler) { const alt = this.mal(); this.spieler = this.H.length; const f = this.mal() / alt; for (const h of this.H_) { h.z.voll *= f; h.z.wert *= f; } }
