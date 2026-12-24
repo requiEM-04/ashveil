@@ -37,15 +37,16 @@ export const REGIONEN = [
     stimmung: {
       11: { farbe: '#dba45c', nachtFarbe: '#3d4fa6', abend: '#c9743f', tag: 0.4, nacht: 0.34, wolken: -0.3 },   // Der erste Brunnen: Ocker und Gold, nachts Indigo
       12: { farbe: '#c3b35e', nachtFarbe: '#2f6a86', abend: '#cf8a3f', tag: 0.36, nacht: 0.34, wolken: -0.25 },   // Die Palmengärten: Grün und Gold, nachts Petrol
-      13: { farbe: '#c4623c', nachtFarbe: '#4a3f8f', abend: '#b8432c', tag: 0.4, nacht: 0.34, wolken: -0.35 },   // Die trockenen Schluchten: tiefes Rot und Glut, nachts Violett
+      13: { farbe: '#d47c36', nachtFarbe: '#4a3f8f', abend: '#b8432c', tag: 0.66, nacht: 0.36, wolken: -0.35, licht: 0.34, himmel: 0.5 },   // Die trockenen Schluchten: tiefes Rot und Glut, nachts Violett
     },
     gras: {
       11: { a: [2.1, 1.5, 0.78], b: [2.5, 1.7, 0.86], lose: [1.75, 1.2, 0.72] },    // dürre Halme; lose: Steine in der Farbe des Sandfelses
       12: { a: [1.3, 1.62, 0.7], b: [2.1, 1.75, 0.8], lose: [1.75, 1.2, 0.72] },    // bewässertes Grün
-      13: { a: [2.0, 1.3, 0.7], b: [2.4, 1.5, 0.8], lose: [1.8, 1.05, 0.66] },
+      13: { a: [2.0, 1.15, 0.6], b: [2.4, 1.3, 0.66], lose: [1.75, 0.8, 0.44] },
     },
     // Böden in den Rollen der Maske: wald = Grund, gras = rissiger Ton, schlamm = Flugsand auf den Wegen, kies = Geröll am Fuß der Wände, fels = Hänge
     boden: { wald: ['wadi_sandboden', 2.8], gras: ['wadi_rissig', 2.4], schlamm: ['wadi_flugsand', 2.6], kies: ['wadi_geroell', 2.6], fels: ['wadi_sandfelsboden', 3.4] },
+    sand: { 13: [1.0, 0.66, 0.50] },            // Fels und Boden einer Insel umfärben (werkstoffe.js SANDTON): hier rot
     bodenJe: { 12: { gras: ['gras', 2.4] } },   // was auf einer Insel anders ist: hier Gartenerde mit Gras statt rissigem Ton
   },
 ];

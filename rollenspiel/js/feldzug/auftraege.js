@@ -4,6 +4,11 @@ const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
+  schluchten: {
+    name: 'Die trockenen Schluchten', haupt: true,
+    ziel: L => L.merke('w13_bericht') ? null : L.merke('w13_schluchten') ? 'Entscheide im Talkessel über den Maskierten' : L.merke('besucht_13') ? 'Folge dem Maskierten durch die Schluchten' : 'Geh hinter der Speicherburg in die Schluchten',
+    schritte: [['In die Schluchten gehen', war(13)], ['Den Wachsgießer im Talkessel besiegen', ist('w13_schluchten')], ['Über den Maskierten entscheiden', ist('w13_bericht')]],
+  },
   gaerten: {
     name: 'Zwei Gärten, ein Kanal', haupt: true,
     ziel: L => L.merke('w12_bericht') ? null : L.merke('w12_gaerten') ? 'Schlichte den Streit am Wasserteiler' : L.merke('besucht_12') ? 'Öffne die drei Schieber' : 'Geh hinter dem Brunnen in die Palmengärten',
