@@ -11,25 +11,25 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.118';
-import { durchsicht } from './durchsicht.js?v=n0.118';
-import { Wald } from './wald.js?v=n0.118';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.118';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.118';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.118';
-import { Irrlicht } from './irrlicht.js?v=n0.118';
-import { clipDateienDazu, Held } from './held.js?v=n0.118';
-import { figurAnziehen } from './figuren56.js?v=n0.118';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
-import { rauschTextur } from './rauschen.js?v=n0.118';
-import { Bildfiguren } from './bildfiguren.js?v=n0.118';
-import { SICHT } from './sicht.js?v=n0.118';
-import { Sammelzug } from './sammelzug.js?v=n0.118';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
-import { Schattenwurf } from './schattenwurf.js?v=n0.118';
-import { Bewuchs } from './bewuchs.js?v=n0.118';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.118';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.118';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.119';
+import { durchsicht } from './durchsicht.js?v=n0.119';
+import { Wald } from './wald.js?v=n0.119';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.119';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.119';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.119';
+import { Irrlicht } from './irrlicht.js?v=n0.119';
+import { clipDateienDazu, Held } from './held.js?v=n0.119';
+import { figurAnziehen } from './figuren56.js?v=n0.119';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.119';
+import { rauschTextur } from './rauschen.js?v=n0.119';
+import { Bildfiguren } from './bildfiguren.js?v=n0.119';
+import { SICHT } from './sicht.js?v=n0.119';
+import { Sammelzug } from './sammelzug.js?v=n0.119';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.119';
+import { Schattenwurf } from './schattenwurf.js?v=n0.119';
+import { Bewuchs } from './bewuchs.js?v=n0.119';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.119';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.119';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
