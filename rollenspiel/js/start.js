@@ -486,7 +486,7 @@ async function start() {
     if (d < (k.r || 5) && Math.abs(f.y - p.y) < 4) gegner.beiTreffer({ schaden: Math.round((k.schaden ?? 40) * (1 - 0.5 * d / (k.r || 5))), richtung: new T.Vector3(f.x - p.x, 0, f.z - p.z + 0.01).normalize(), wucht: k.wucht ?? 2.2, schwer: true });
     if (k.weckt) weckenT = 1.6;   // erst die Meldung der Mauer, dann hört ihn der große Gegner
   };
-  let fallZeit = 0;
+  let fallZeit = 0, irrZeit = 0;
   // Tod je Richtung des letzten Schlags (treffer_varianten.glb); ohne Schlag (Sturz) nach vorn. Ton, wenn die Hüfte am Boden ist
   const todClip = () => {
     const s = schlagVon && performance.now() - schlagVon.t < 600 ? schlagVon.r : null, fx = Math.sin(steuerung.blick), fz = Math.cos(steuerung.blick);
@@ -838,7 +838,8 @@ async function start() {
     welt.step();
     if (uhr.spieler > 0) steuerung.nachher();
     gegner.lesen(dtTreffer);
-    if (steuerung.fuss.y < -30) wiederkehrPunkt();
+    irrZeit = KARTE.verirrt?.(steuerung.fuss) ? irrZeit + dt : 0;   // jenseits der Grenze gelandet: zurück auf die Insel
+    if (steuerung.fuss.y < -30 || irrZeit > 1.2) { irrZeit = 0; wiederkehrPunkt(); }
     // Harte Landung kostet Leben (ab etwa 6 m freiem Fall)
     // Im vollen Lauf federt die Figur ab und rollt weiter (Reel 192): Schaden erst ab 20 m/s statt 16
     const abfedern = Math.hypot(steuerung.v.x, steuerung.v.z) >= W.laufen * 0.8;

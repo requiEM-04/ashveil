@@ -477,16 +477,31 @@ function teilKollision(welt, t) {
   return out;   // Sprengstellen nehmen ihre Collider wieder weg
 }
 
-// Unsichtbare Wände entlang der Grenze (dazu Fluss, Waldhang, Palisade und Schlagbäume als sichtbare Gründe)
+// Unsichtbare Wände entlang der Grenze (dazu Fluss, Waldhang, Palisade und Schlagbäume als sichtbare Gründe), in Stücken bis 8 m, die
+// jede für sich der Höhe des Bodens folgen (eine Wand je Kante steckte am Westhang von Insel 1 ganz im Boden)
 function grenzWaende(welt) {
   const g = D.marker.grenze;
   for (let k = 0; k < g.length; k++) {
-    const [ax, az] = g[k], [bx, bz] = g[(k + 1) % g.length];
-    const lang = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2;
-    const y = Math.min(hoehe(ax, az), hoehe(bx, bz), hoehe(mx, mz));
-    _q.setFromAxisAngle(Y, Math.atan2(-(bz - az), bx - ax));
-    festerQuader(welt, { x: mx, y: y + 4, z: mz }, { x: lang / 2 + 0.3, y: 6, z: 0.3 }, _q);
+    const [ax, az] = g[k], [bx, bz] = g[(k + 1) % g.length], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 8)), dx = (bx - ax) / n, dz = (bz - az) / n, lang = Math.hypot(dx, dz);
+    _q.setFromAxisAngle(Y, Math.atan2(-dz, dx));
+    for (let i = 0; i < n; i++) {
+      const x = ax + dx * i, z = az + dz * i, h = [0, 0.25, 0.5, 0.75, 1].map(u => hoehe(x + dx * u, z + dz * u)), unten = Math.min(...h) - 2, oben = Math.max(...h) + 10;
+      festerQuader(welt, { x: x + dx / 2, y: (unten + oben) / 2, z: z + dz / 2 }, { x: lang / 2 + 0.3, y: (oben - unten) / 2, z: 0.3 }, _q);
+    }
   }
+}
+
+// Steht der Held draußen am Boden, mehr als 1 m jenseits der Grenze (vom Kirchendach über die Wände gesprungen)? Hoch oben auf Dach und Steg gilt nicht
+export function verirrt(f) {
+  const g = D?.marker.grenze; if (!g || f.y > hoehe(f.x, f.z) + 9) return false;
+  let drin = false, ab = Infinity;
+  for (let i = 0, j = g.length - 1; i < g.length; j = i++) {
+    const [ax, az] = g[i], [bx, bz] = g[j], dx = bx - ax, dz = bz - az;
+    if ((az > f.z) !== (bz > f.z) && f.x < dx * (f.z - az) / dz + ax) drin = !drin;
+    const u = Math.max(0, Math.min(1, ((f.x - ax) * dx + (f.z - az) * dz) / (dx * dx + dz * dz || 1)));
+    ab = Math.min(ab, Math.hypot(ax + dx * u - f.x, az + dz * u - f.z));
+  }
+  return !drin && ab > 1 && ab < 60;
 }
 
 function waldKollision(welt) {
@@ -958,7 +973,8 @@ function uebergaengeBauen(M) {
   };
   const B = {
     liste,
-    bild(dt, hp) {
+    // kampf, kp (Kamera): im Kampf rückwärts in den Ausgang gewichen ist kein Wechsel, erst wenn der Held dorthin schaut
+    bild(dt, hp, kampf = false, kp = null) {
       if (!hp || fort) return;
       if (hinweisT > 0 && (hinweisT -= dt) <= 0) hinweis.style.opacity = 0;
       for (const a of liste) {
@@ -971,6 +987,8 @@ function uebergaengeBauen(M) {
         const d = Math.hypot(hp.x - a.p[0], hp.z - a.p[2]);
         if (!a.scharf) { if (d > a.r + 1) a.scharf = true; continue; }
         if (d > a.r || Math.abs(hp.y - a.p[1]) > (a.dy ?? 5)) continue;
+        const an = kampf && kp && M.ankunft?.[a.ziel]?.p;
+        if (an && (hp.x - kp.x) * (a.p[0] - an[0]) + (hp.z - kp.z) * (a.p[2] - an[2]) <= 0) continue;
         dom();
         a.scharf = false;
         if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
@@ -1489,7 +1507,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     }
     if (bilder && menge.length && hp) mengeBild(dt, hp);
     irrlicht?.bild(dt, hp || null, uhrKamera, imKampf);
-    uebergaenge?.bild(dt, hp || null);
+    uebergaenge?.bild(dt, hp || null, imKampf, uhrKamera);
     beute?.bild(dt, hp || null);
     spreng?.bild(dt, hp || null);
   };
