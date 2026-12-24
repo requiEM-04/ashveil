@@ -5,6 +5,7 @@ import { bereich } from './stand.js?v=n0.119';
 export const TRUHEN = {
   1: [{ p: [-97.0, 4.2, 117.0], dreh: 2.4, merke: 'truhe_waldweg' }],
   2: [{ p: [-102.7, 1.1, -9.4], dreh: -0.03, merke: 'truhe_furt' }],
+  3: [{ p: [-63.36, 11.56, -59.37], dreh: 1.52, merke: 'truhe_friedhof' }],
   4: [{ p: [-93.5, 13.75, -109.0], dreh: 2.57, merke: 'truhe_kreuzgang' }],
   5: [{ p: [-101.0, 8.0, -137.4], dreh: 1.45, merke: 'truhe_krypta' }],
   6: [{ p: [-42.6, 13.88, -116.6], dreh: -1.9, merke: 'truhe_hof' }],
