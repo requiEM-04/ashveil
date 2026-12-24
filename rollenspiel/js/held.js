@@ -254,9 +254,9 @@ export class Held {
     const knochen = {}, alt = [], neu = [];
     let ziel = null;
     this.innen.traverse(o => {
-      if (o.isBone && !o.userData.tuch) knochen[o.name] ||= o;
+      if (o.isBone && !o.userData.tuch && !o.userData.zusatz) knochen[o.name] ||= o;
       if (o.isSkinnedMesh) { ziel ||= o.parent; alt.push(o); }
-      if (o.isBone && o.userData.tuch) alt.push(o);
+      if (o.isBone && (o.userData.tuch || o.userData.zusatz)) alt.push(o);
     });
     gltf.scene.traverse(o => { if (o.isSkinnedMesh) neu.push(o); });
     if (!neu.length) return this;

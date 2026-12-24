@@ -79,6 +79,8 @@ const LISTE = {
   fmaske_ring: ['fmaske_ring', 2, 0.74], fmaske_speer: ['fmaske_speer', 3, 1.30], fmaske_knackt: ['fmaske_knackt', 2, 1.68], fmaske_splittert: ['fmaske_splittert', 2, 1.60], fmaske_sturz: ['fmaske_sturz', 2, 1.64], fmaske_stille: ['fmaske_stille', 1, 0.98],
   // neu: Krugwerfer: Tonkrug, faules Wasser, Atem hinter einer Maske mit Rüssel
   krug_heben: ['krug_heben', 2, 0.66], krug_wurf: ['krug_wurf', 2, 0.76], krug_bricht: ['krug_bricht', 2, 1.93], krug_spritzt: ['krug_spritzt', 3, 0.72], pfleger_atem: ['pfleger_atem', 3, 0.70],
+  // neu: Siecher: nasse Kehle, praller Bauch
+  siech_atem: ['siech_atem', 3, 0.50], siech_stoss: ['siech_stoss', 2, 0.61], siech_wuergt: ['siech_wuergt', 2, 0.79], siech_speit: ['siech_speit', 2, 0.62], siech_prall: ['siech_prall', 2, 0.64], siech_blaeht: ['siech_blaeht', 2, 1.02], siech_platzt: ['siech_platzt', 2, 1.13],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
@@ -115,7 +117,7 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
     'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz',

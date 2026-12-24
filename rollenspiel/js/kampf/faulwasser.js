@@ -1,13 +1,15 @@
-// Faules Wasser, das liegen bleibt oder fliegt: die Lachen (Wasserträger, Krugwerfer) und die geworfenen Tonkrüge.
+// Faules Wasser, das liegen bleibt oder fliegt: die Lachen (Wasserträger, Krugwerfer, Siecher) und die geworfenen Tonkrüge.
 //   Lachen – zeichnet eine Liste { x, z, r, t, dauer }; die Scheiben schmiegen sich dem Boden an, wachsen auf und trocknen weg.
 //   Kruege – Krüge im Flug, Scherben, die Lachen danach und der Schaden. Eine je Insel (gegner.kruege), alle Werfer teilen sie sich:
 //            wer in zwei Lachen zugleich steht, zahlt nur einmal. Schaden macht nur der Gastgeber (echt), Gäste sehen denselben Flug.
 import * as T from 'drei';
 import { R, OHNE_GEGNER } from '../physik.js?v=n0.122';
 import * as toene from './toene_datei.js?v=n0.122';
+import { Wasser, wasserSorte } from './wasser.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), HOCH = V(0, 1, 0), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), r2 = x => Math.round(x * 100) / 100;
 export const GISCHT = '#9aa04a', DUNST = '#8f8a58';
+export const BRUEHE = { tief: '#0d0e04', mitte: '#3f3f16', gischt: '#a39c70', himmelTag: '#5f6054', licht: '#efeccb', kalt: '#a39a4a' };   // Farben für wasser.js
 
 export class Lachen {
   constructor(szene, boden, fx, { zahl = 10, spiegel = 0.5 } = {}) { Object.assign(this, { szene, boden, fx, zahl, spiegel, bilder: null }); }
@@ -22,7 +24,7 @@ export class Lachen {
     x.filter = 'none'; for (let i = 0; i < 1100; i++) { const nest = i > 620, g = i % 7, a = nest ? g * 0.95 + 0.4 + (z() + z() - 1) * 0.34 : z() * 6.28, r = nest ? m * (0.24 + 0.08 * g + (z() + z() - 1) * 0.10) : m * (0.845 + 0.035 * Math.sin(a * 5 + 2.2) + 0.05 * Math.sin(a * 3 + 1) - 0.07 * z() ** 2), w = (0.0016 + 0.0052 * z() ** 3) * B; x.fillStyle = `rgba(196,190,140,${0.18 + 0.35 * z()})`; x.beginPath(); x.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, w, 0, 7); x.fill(); x.fillStyle = 'rgba(40,40,16,.4)'; x.beginPath(); x.arc(m + Math.cos(a) * r + w * 0.25, m + Math.sin(a) * r + w * 0.25, w * 0.6, 0, 7); x.fill(); } x.restore();
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const n = this.netz = [6, 26]; this.bilder = Array.from({ length: this.zahl }, (_, k) => {
       const g = new T.BufferGeometry(), P = new Float32Array((n[0] * n[1] + 1) * 3), U = new Float32Array((n[0] * n[1] + 1) * 2), N = new Float32Array(P.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), I = []; U[0] = U[1] = 0.5; const w0 = k * 2.4; for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) { const a = j / n[1] * 6.2832, r = (i + 1) / n[0], q = 1 + i * n[1] + j; U[q * 2] = 0.5 + Math.cos(a + w0) * r * 0.5; U[q * 2 + 1] = 0.5 + Math.sin(a + w0) * r * 0.5; const j2 = 1 + i * n[1] + (j + 1) % n[1]; if (!i) I.push(0, j2, q); else { const u = q - n[1], v = j2 - n[1]; I.push(u, v, q, v, j2, q); } }
-      g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(I); const o = new T.Mesh(g, new T.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.3, envMapIntensity: this.spiegel, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide })); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 2; o.visible = false; this.szene.add(o); return { m: o, k: '' };
+      g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(I); const o = new T.Mesh(g, new T.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.58, envMapIntensity: this.spiegel, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide })); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 2; o.visible = false; this.szene.add(o); return { m: o, k: '' };
     });
   }
   zeichnen(da, dt) {
@@ -40,6 +42,8 @@ export class Lachen {
 // Wurf und Lache: Wirkradius (m), Schaden der Lache als Anteil am Schaden des Wurfs je takt s, Fallhöhe über der Wurflinie
 export const WURF = { r: 1.4, lache: { r: 1.25, dauer: 5.5, takt: 0.5, anteil: 0.2 }, gross: 1.3, hoehen: [2.3, 1.5, 0.8, 0.35] };
 const HOECHSTENS = 8, STUECKE = 7;
+// Eine Fassung je Insel, egal welche Art sie zuerst braucht
+export const kruegeLaden = (G, loader) => G._kruege ??= loader.loadAsync(new URL('../../../modelle/figuren56/krug.glb', import.meta.url).href).then(g => { G.kruege = new Kruege(G, g.scene); });
 const KEINE_FIGUR = c => c.shapeType() !== R.ShapeType.Capsule;   // Helden, Gegner und Leute sind Kapseln: Flugbahn und Boden zählen nur die Welt
 
 export class Kruege {
@@ -123,7 +127,7 @@ export class Kruege {
     }
     this.flug = da;
     if (this.krug) { this.krug.count = n; this.krug.instanceMatrix.needsUpdate = n > 0; }
-    this.scherbenBild(dt);
+    this.scherbenBild(dt); this.G.guss?.schritt(dt);
     this.zeichen.forEach((z, i) => { if (!z) return; const k = this.marken[i]; if (k) { z.an = true; z.kraft = 1; z.p.set(k[0], k[1], k[2]); z.u = k[3]; } else if (z.an && (z.kraft -= dt * 6) <= 0) z.an = false; });
     this.hand.length = 0; this.marken.length = 0;
     for (const l of this.lachen) l.t += dt; this.lachen = this.lachen.filter(l => l.t < l.dauer); this.bild.zeichnen(this.lachen, dt);
@@ -144,4 +148,24 @@ export class Kruege {
   }
   vorwaermen(p) { this.bild.zeichnen([{ x: p.x, y: p.y, z: p.z, r: 0.5, t: 1, dauer: 9 }], 0); }
   vorwaermenEnde() { this.bild.verstecken(); }
+}
+
+// Faules Wasser in Bewegung (Wasser des Spiels in eigener Farbe): Strahlen, Kronen und Gischt. Einer je Insel (gegner.guss)
+const zw = (a, b) => a + Math.random() * (b - a);
+export class Guss {
+  constructor(G, strahlen = 2) {
+    this.G = G; const B = this.wa = new Wasser(G.szene, { eigen: wasserSorte(BRUEHE, 0.45), straenge: strahlen, wellen: 0, strudel: 0, kugeln: 0, naesse: 1, kronen: 14, schlaege: globalThis.HANDY ? 36 : 64 }), tief = V(0, -40, 0);
+    // einmal tief unter der Welt zeigen, damit die Shader beim Laden gebaut werden
+    B.straenge[0].frei = false; B.straenge[0].form([tief, V(0, -39, 0), V(0, -38, 0)], 0.1); B.kronen.setzen({ p: tief, dauer: 0.01 }); B.schlaege.setzen({ p: tief, dauer: 0.01 }); B.kronen.schritt(0, 0); B.schlaege.schritt(0, 0); this.warm = B.straenge[0];
+  }
+  nimm() { const s = this.wa.straenge.find(k => k.frei); if (!s) return null; s.frei = false; s.mesh.visible = false; Object.assign(s.U.fluss, { value: 7 }); s.U.kante.value = 0.35; s.U.kopf.value = 0.8; s.U.schaum.value = 1; s.U.saat.value = Math.random() * 7; s.U.alpha.value = 1; s.U.von.value = 0; s.U.bis.value = 1; return s; }
+  gib(s) { this.wa.gib(s); }
+  // krone: Höhe der Krone am Boden (m); n Ballen Gischt der Größe gross, tropfen: Spritzer
+  spritzen(p, { krone = 0, n = 8, gross = 1, tempo = 3, richtung = null, tropfen = 16, streu = 0.2, boden = null } = {}) {
+    const B = this.wa, wenig = globalThis.HANDY ? 0.6 : 1;
+    if (krone) B.kronen.setzen({ p: V(p.x, boden ?? p.y, p.z), groesse: krone, breit: 1.5, dauer: 0.7 + 0.12 * krone, deck: 1 });
+    for (let i = 0; i < n * wenig; i++) { const v = V(zw(-1, 1), zw(0.1, 1.2), zw(-1, 1)).normalize().multiplyScalar(tempo * zw(0.5, 1.2)); if (richtung) v.addScaledVector(richtung, tempo * 0.9); B.schlaege.setzen({ p: p.clone().add(V(zw(-streu, streu), zw(-streu, streu), zw(-streu, streu))), v, groesse: gross * zw(0.7, 1.25), dauer: zw(0.35, 0.65), fall: 7, ab: 0.05, deck: 0.95, dreh: 6, frei: true }); }
+    if (tropfen) this.G.effekte.splitter?.(p, { n: tropfen * wenig | 0, farbe: GISCHT, tempo: tempo * 1.6, dauer: 0.85, groesse: 0.10, stoff: 'wasser', richtung });
+  }
+  schritt(dt) { if (this.warm && dt > 0) { this.gib(this.warm); this.warm = null; } this.wa.kronen.schritt(dt, dt); this.wa.schlaege.schritt(dt, dt); }
 }

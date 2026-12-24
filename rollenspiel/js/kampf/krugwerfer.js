@@ -8,7 +8,7 @@
 import * as T from 'drei';
 import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.122';
 import * as toene from './toene_datei.js?v=n0.122';
-import { Kruege } from './faulwasser.js?v=n0.122';
+import { kruegeLaden } from './faulwasser.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), HOCH = V(0, 1, 0), r2 = x => Math.round(x * 100) / 100;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); }, wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -29,7 +29,7 @@ const hebt = g => g.zustand === 'zielen' && g.kt >= WERTE.greifen;
 
 const eigen = {
   async laden(G, loader) {
-    try { G.kruege ||= new Kruege(G, (await loader.loadAsync(new URL('../../../modelle/figuren56/krug.glb', import.meta.url).href)).scene); }
+    try { await kruegeLaden(G, loader); }
     catch (e) { console.warn('Krug fehlt', e); }
   },
   bauen(G, g) {
