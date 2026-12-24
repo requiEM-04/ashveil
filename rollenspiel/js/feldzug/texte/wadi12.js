@@ -1,7 +1,7 @@
 // Das Wadi Zahir, Insel 12: die Palmengärten. Zwei Oasen teilen sich einen Kanal und geben einander die Schuld; Maskierte haben die Schieber
 // versiegelt. ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: die Legion Beelzebubs verdirbt Wasserstellen und sät
 // Misstrauen zwischen den Oasen. Die Oasen haben hier absichtlich keine Namen.
-const offen = L => L.merke('w12_gaerten'), fertig = L => L.merke('w12_bericht');
+const fertig = L => L.merke('w12_bericht');
 // Wie der Streit am ersten Brunnen ausging (Insel 11, der Wächter)
 const brunnen = (L, o) => o[['wachs', 'zweifel', 'alle', 'messer'].find(k => L.merke('wadi_' + k)) || 'ohne'];
 

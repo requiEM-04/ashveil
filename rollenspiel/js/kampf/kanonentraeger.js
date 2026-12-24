@@ -22,10 +22,10 @@ export const W = {
   kartaetsche: { min: 1.6, max: 8, warn: 1.2, ziel: 0.55, laenge: 8.5, breite: 2.1, schaden: 20, wucht: 2.2, dauer: 1.65, pause: 7 },
   laden: { dauer: 3.5, auf: 0.55, zu: 3.0 },
   greifen: { weite: 5.4, warn: 1.0, ziel: 0.45, r: 1.45, vor: 1.1, schaden: 20, wucht: 1.8, dauer: 1.9, pause: 5 }, haken: 2.7,
-  fegen: { weite: 4.4, warn: 1.0, zweiter: 0.75, r: 2.7, mitte: 1.8, schaden: 17, wucht: 2.2, dauer: 1.9, doppelt: 2.6, pause: 5.5 },
-  stampf: { weite: 4.6, warn: 1.05, r: 1.8, schaden: 16, welle: 11, tempo: 9, von: 1.2, bis: 13, breite: 0.9, wucht: 2.0, dauer: 1.9, pause: 10 },
+  fegen: { weite: 4.4, warn: 1.0, zweiter: 0.75, r: 2.7, mitte: 1.8, schaden: 14, wucht: 2.2, dauer: 1.9, doppelt: 2.6, pause: 5.5 },
+  stampf: { weite: 4.6, warn: 1.05, r: 1.8, schaden: 13, welle: 11, tempo: 9, von: 1.2, bis: 13, breite: 0.9, wucht: 2.0, dauer: 1.9, pause: 10 },
   wurf: { min: 5, warn: 1.25, flug: 0.8, r: 2.2, schaden: 19, wucht: 1.8, dauer: 2.3, pause: 6.5 },
-  zuendet: { dauer: 1.7, r: 4.0, schaden: 30, wucht: 3.4, anteil: 0.1 },
+  zuendet: { dauer: 1.7, r: 4.0, schaden: 25, wucht: 3.4, anteil: 0.1 },
   taumeln: 4.2, taumelPause: 16, phase: 2.6, nass: 9, nassPause: 24,
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'schuss', 'kartaetsche', 'laden', 'greifen', 'haken', 'fegen', 'doppel', 'stampf', 'wurf', 'zuendet', 'taumeln', 'phase', 'tot'];
