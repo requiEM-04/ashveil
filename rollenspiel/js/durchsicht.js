@@ -13,6 +13,8 @@ const U = {
   fussY: uniform(-1e4),
   aspekt: uniform(1),
   an: uniform(0),
+  figur: uniform(0),                      // Figuren dicht vor der Linse auflösen: an
+  figurNah: uniform(new T.Vector2(0.45, 0.95)),   // bis hier ganz weg, ab hier ganz da (m)
 };
 const RADIUS = 0.3;          // Halbmesser des Kreises in Bildhöhe (−1..1 = 2)
 let maske = null;
@@ -42,10 +44,25 @@ export function durchsicht(mat) {
   mat.needsUpdate = true;
 }
 
+// Figuren: drückt eine Wand die Kamera bis an den Helden (Krypta, Hausecken) oder steht bei der Ulti ein Gegner vor der Linse, löst sich auf,
+// was näher als gut ein halber Meter ist, statt als dunkle Stofffläche das Bild zu füllen
+let figurMaske = null;
+export function figurDurchsicht(mat) {
+  if (!mat || GESEHEN.has(mat) || mat.maskNode) return;
+  if (!figurMaske) {
+    const n = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
+    figurMaske = n.greaterThanEqual(float(1).sub(smoothstep(U.figurNah.x, U.figurNah.y, positionView.z.negate())).mul(U.figur).mul(1.02));
+  }
+  GESEHEN.add(mat);
+  mat.maskNode = figurMaske; mat.maskShadowNode = OHNE; mat.needsUpdate = true;
+}
+
 export const DURCHSICHT = { aus: false };   // für Prüfungen (Vergleich mit und ohne)
 const _v = new T.Vector3();
 // je Bild: wo der Held steht; aus in der Ego-Sicht, bei Kamerafahrten und ohne Held
-export function durchsichtBild(kamera, fuss, an) {
+export function durchsichtBild(kamera, fuss, an, ego = false) {
+  U.figur.value = 1;
+  if (ego) U.figurNah.value.set(0.34, 0.46); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben
   if (DURCHSICHT.aus) an = false;
   U.an.value = an ? 1 : 0;
   if (!an) return;

@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.116';
-import { freieKugel } from './physik.js?v=n0.116';
-import { RUHE } from './ruhe.js?v=n0.116';
+import { W } from './werte.js?v=n0.118';
+import { freieKugel } from './physik.js?v=n0.118';
+import { RUHE } from './ruhe.js?v=n0.118';
 
 const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0);
 
@@ -39,7 +39,28 @@ export class Verfolger {
   frei(a, r, max) { return freieKugel(this.welt, a, r, max, KUGEL, this.ohne, this.zweite); }
 
   // punkte wie oben; rahmen() liefert { p: Fußpunkt, blick: Blickwinkel des Helden }
-  kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte, rahmen }; this.kinoAus = null; }
+  kinoStart(punkte, rahmen) { this.kino = { t: 0, punkte: this.freieBahn(punkte, rahmen()), rahmen }; this.kinoAus = null; }
+  // Vier Bahnen stehen zur Wahl: wie vorgegeben oder gespiegelt, auf Brusthöhe oder über die Köpfe gehoben. Es gilt die, auf der am
+  // wenigsten Gegner (imWeg liefert ihre Fußpunkte) und Wände zwischen Held und Kamera stehen.
+  freieBahn(punkte, { p, blick }) {
+    const leute = (this.imWeg?.() || []).filter(g => Math.hypot(g.x - p.x, g.z - p.z) < 6);
+    const c = Math.cos(blick), s = Math.sin(blick), brust = new T.Vector3(p.x, p.y + 1.3, p.z), r = new T.Vector3();
+    const enge = (qx, qy, qz) => {   // 0 frei; bis 1 für einen Gegner im Bild, bis 1,5 für eine Wand dicht am Helden
+      const x = qx * c + qz * s, z = qz * c - qx * s, l = Math.hypot(x, z) || 1;
+      const g = leute.reduce((n, g) => { const gx = g.x - p.x, gz = g.z - p.z, vor = (gx * x + gz * z) / l; return vor > 0.3 && vor < l + 0.7 ? Math.max(n, 1 - Math.abs(gx * z - gz * x) / l / 1.1) : n; }, 0);
+      r.set(x, qy - 1.3, z); const weit = r.length();
+      return Math.max(0, g) * (qy > 2.5 ? 0.3 : 1) + Math.max(0, 1.7 - this.frei(brust, r.divideScalar(weit), weit)) / 1.7 * 1.5;
+    };
+    const lage = ([x, y, z], m, h) => [x * m, h && z > 0 ? Math.max(y, 2.6) : y, z];
+    let beste = null;
+    for (const [m, h] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) {
+      if (h && this.egoIst > 0.5) continue;   // enge Räume: unter der Decke bleiben
+      let n = h * 0.3 + (m < 0 ? 0.05 : 0);
+      punkte.forEach(([, a, , art], i) => { const q = lage(a, m, h), w = art !== 'halten' && punkte[i + 1] && lage(punkte[i + 1][1], m, h); n += enge(...q); if (w) n += enge(...q.map((v, k) => (v + w[k]) / 2)); });
+      if (!beste || n < beste.n) beste = { n, m, h };
+    }
+    return punkte.map(([t, a, [bx, by, bz], ...rest]) => [t, lage(a, beste.m, beste.h), [bx * beste.m, by, bz], ...rest]);
+  }
   kinoEnde() { if (!this.kino) return; this.kino = null; this.kinoAus = { t: 0, p: this.k.position.clone(), q: this.k.quaternion.clone() }; }
   kinoBild(dt) {
     const K = this.kino; K.t += dt;
@@ -85,7 +106,7 @@ export class Verfolger {
   }
 
   folgen(dt, fuss, sofort = false) {
-    if (this.kino && this.kinoBild(dt)) { this.wackelnBild(); return; }
+    if (this.kino && this.kinoBild(dt)) { this.wackelnBild(dt); return; }
     this.zielIst += (this.ziel - this.zielIst) * Math.min(1, dt * 11);
     // Tempo-Sicht (Reel 192, Rückmeldung 10.12.): ab Lauftempo wird das Sichtfeld beim Rennen bis 8° weiter, im Flug 3° mehr;
     // beim Zielen nicht; folgt dem Wackel-Regler (Halb = halb, Aus = ohne). tempo/inLuft setzt start.js je Bild
@@ -187,15 +208,28 @@ export class Verfolger {
       this.k.quaternion.slerpQuaternions(A.q, this._q.copy(this.k.quaternion), u);
       if (u0 >= 1) this.kinoAus = null;
     }
-    this.wackelnBild();
+    this.wackelnBild(dt);
   }
 
-  wackelnBild() {
-    // Wackeln: kleiner Versatz und etwas Drehung, klingt außen ab
-    if (this.wackeln > 0.01 && RUHE.wackelF > 0) {
-      const w = this.wackeln * 0.0025 * RUHE.wackelF;   // Einstellung Wackeln: Voll, Halb, Aus
-      this.k.position.x += (Math.random() - 0.5) * w; this.k.position.y += (Math.random() - 0.5) * w; this.k.position.z += (Math.random() - 0.5) * w;
-      this.k.rotation.z += (Math.random() - 0.5) * w * 0.35;
+  // Kurzer Stoß gegen die Blickrichtung (Hieb sitzt, Schuss, Treffer am Helden): federt in gut 0,2 s zurück. Werte in Grad
+  ruck({ gier = 0, nick = 0, neig = 0 } = {}) {
+    const f = Math.PI / 180 * 28 * Math.min(1, RUHE.wackelF) * (1 - 0.6 * this.zielIst), R = this.feder ??= { g: 0, n: 0, r: 0, vg: 0, vn: 0, vr: 0 };
+    R.vg += gier * f; R.vn += nick * f; R.vr += neig * f;
+  }
+
+  // Wackeln und Stoß obendrauf: weiches Rauschen aus drei Schwingungen je Achse (vorher Zufall je Bild, das zitterte), vor allem Drehung;
+  // so bleibt es bei jeder Bildrate gleich und nahe Dinge springen nicht
+  wackelnBild(dt = 0) {
+    const R = this.feder;
+    if (R) {
+      const n = Math.max(1, Math.ceil(dt / 0.008)), h = Math.min(dt, 0.1) / n;
+      for (let i = 0; i < n; i++) for (const [x, v] of [['g', 'vg'], ['n', 'vn'], ['r', 'vr']]) { R[v] += (-520 * R[x] - 30 * R[v]) * h; R[x] += R[v] * h; }
+      this.k.rotation.y += R.g; this.k.rotation.x += R.n; this.k.rotation.z += R.r;
     }
+    if (!(this.wackeln > 0.01) || !(RUHE.wackelF > 0)) return;
+    const t = this._wackelT = (this._wackelT || 0) + dt, w = this.wackeln * RUHE.wackelF;   // Einstellung Wackeln: Voll, Halb, Aus
+    const rausch = p => (Math.sin(t * 71 + p) + Math.sin(t * 113 + p * 2.3) * 0.7 + Math.sin(t * 47 + p * 4.1) * 0.8) / 2.5;
+    this.k.rotation.x += rausch(0.3) * w * 0.00042; this.k.rotation.y += rausch(1.9) * w * 0.00036; this.k.rotation.z += rausch(4.4) * w * 0.0006;
+    this.k.position.y += rausch(2.7) * w * 0.0007;
   }
 }

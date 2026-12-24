@@ -12,9 +12,10 @@
 // Pfeiler fallen auf das Gefäß, Fässer reißen es um; stirbt es, brechen die übrigen Pfeiler; stürzt das Gewölbe vorher, fällt es mit.
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.118';
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.116';
-import * as toene from './toene_datei.js?v=n0.116';
+import { R } from '../physik.js?v=n0.118';
+import * as toene from './toene_datei.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -55,7 +56,8 @@ export class Apsis {
   }
 
   async laden(loader) {
-    const s = (await loader.loadAsync(ORDNER + (this.M.datei || 'apsis_teile.glb'))).scene;
+    const s = werkstoffe((await loader.loadAsync(ORDNER + (this.M.datei || 'apsis_teile.glb'))).scene, 'apsis_teile.glb');
+    await werkstoffeBereit();
     const vorlage = n => { const k = s.getObjectByName(n); if (!k) throw new Error('apsis_teile.glb: ' + n + ' fehlt'); return k; };
     const kopie = (n, schatten = true) => {
       const k = vorlage(n).clone(true);
@@ -96,7 +98,7 @@ export class Apsis {
     this.torLicht = this.karte?.lichter?.find(l => l.name === 'tor') || null;
     this.zieleBauen();
     if (this.M.daemon?.modell) {
-      try { const { Gefaess } = await import('./gefaess.js?v=n0.116'); this.gf = await new Gefaess(this).laden(loader); }
+      try { const { Gefaess } = await import('./gefaess.js?v=n0.118'); this.gf = await new Gefaess(this).laden(loader); }
       catch (e) { console.warn('Gefäß fehlt', e); this.gf = null; }
     }
     this.leisteBauen();
@@ -137,23 +139,6 @@ export class Apsis {
 
   // ---------- Leiste oben in der Mitte (Name, tragende Last, Pfeiler und Fässer) ----------
   leisteBauen() {
-    if (!document.getElementById('bossstil')) {
-      const st = document.createElement('style'); st.id = 'bossstil';
-      st.textContent = `#bossleiste { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; user-select: none; z-index: 5; }
-#bossleiste.an { display: flex; }
-#bossleiste span { font: 400 17px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .16em; color: #e0414b; text-shadow: 0 1px 3px rgba(0, 0, 0, .95); }
-#bossleiste b { position: relative; display: block; width: min(460px, 60vw); height: 10px; background: rgba(6, 6, 6, .78); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(176, 141, 60, .22); overflow: hidden; }
-#bossleiste b i { position: absolute; inset: 0; transform-origin: left; }
-#bossleiste b .nach { background: #e9dcc6; opacity: .7; }
-#bossleiste b .wert { background: linear-gradient(180deg, #c4303b, #7a141c); }
-#bossleiste b em { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(233, 220, 198, .55); }
-#bossleiste .punkte { display: flex; gap: 14px; font: 400 11px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .12em; color: #cfc3aa; text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
-#bossleiste .punkte u { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
-#bossleiste .punkte q { quotes: none; display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: #c9a46a; box-shadow: 0 0 4px rgba(201, 164, 106, .7); }
-#bossleiste .punkte q.weg { background: #2a2622; box-shadow: none; }
-#bossleiste .punkte q.halb { background: #7a5a2e; }`;
-      document.head.appendChild(st);
-    }
     const d = document.createElement('div'); d.id = 'bossleiste';
     const pq = this.pf.map(P => `<q data-t="pfeiler_${P.i}"></q>`).join(''), fq = this.fa.map(F => `<q data-t="fass_${F.i}"></q>`).join('');
     const gq = this.gf ? this.gf.fl.map(F => `<q data-t="${F.z.name}"></q>`).join('') : '';
@@ -167,17 +152,10 @@ export class Apsis {
 
   // ---------- Warnzeichen: Streifen unter dem fallenden Pfeiler, Kreis des Einsturzes, Kreise der Glutstöße ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
-    const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; return o; };
-    const kreis = (r, farbe) => {
-      const g = new T.Group();
-      g.add(flach(new T.Mesh(new T.RingGeometry(r - 0.1, r, 64), mat(farbe, 0.9))), flach(new T.Mesh(new T.CircleGeometry(1, 48), mat(farbe, 0.2))));
-      g.visible = false; this.szene.add(g); return g;
-    };
-    const bg = new T.PlaneGeometry(1, 1); bg.translate(0, 0.5, 0);
-    this.streifen = this.pf.map(() => { const o = flach(new T.Mesh(bg, mat('#c0202c', 0.16))); o.visible = false; this.szene.add(o); return o; });
-    this.einsturzKreis = kreis(W.einsturz.r, '#c0202c');
-    this.druckKreise = [0, 1, 2, 3].map(() => kreis(W.druck.r, '#ff3a2a'));
+    const Z = this.fx.zeichen;
+    this.streifen = this.pf.map(() => Z.neu({ art: 'bahn', breite: W.breite * 2, laenge: W.laenge }));
+    this.einsturzKreis = Z.neu({ art: 'warn', r: W.einsturz.r });
+    this.druckKreise = [0, 1, 2, 3].map(() => Z.neu({ art: 'bann', r: W.druck.r }));
   }
 
   // ---------- Zurücksetzen (Beginn; Tests) ----------
@@ -362,10 +340,8 @@ export class Apsis {
     F.tot = true; F.z.tot = true; F.zuend = -1; F.k.visible = false;
     F.c = this.colliderWeg(F.c);
     const p = F.p.clone().setY(F.p.y + 0.5), A = this.W.fass;
-    this.fx.blitz?.(p.clone(), '#ffb15a', 5, 0.3);
-    this.fx.funken?.(p.clone(), '#ff8a3c', 30, 8, 0.8);
-    this.fx.rauch?.(p.clone(), { n: 16, farbe: '#3b3631', groesse: 1.8, dauer: 2.2, tempo: 2.6 });
-    this.fx.ring?.(F.p.clone().setY(F.p.y + 0.1), '#ff8a3c', A.r, 0.5);
+    this.fx.feuer?.(p.clone(), 2.2, { dauer: 2, welle: A.r });
+    this.fx.splitter?.(p.clone(), { n: 24, farbe: '#5a4028', tempo: 7, dauer: 1, groesse: 0.1, stoff: 'holz' });
     this.fx.wucht?.({ wackeln: 14 });
     toene.spiele('feuerball_einschlag', { p, pegel: 1.5, tief: 3 }); toene.spiele('erde_explosion', { p, pegel: 0.9, tief: 4 });
     if (this.gast) return;
@@ -550,10 +526,7 @@ export class Apsis {
       if (!w.aus && w.t >= D.warn) {
         w.aus = true;
         const p = w.p.clone().setY(w.p.y + 0.3);
-        this.fx.funken?.(p.clone(), '#ff3a2a', 22, 7, 0.7);
-        this.fx.blitz?.(p.clone(), '#ff3030', 2.6, 0.22);
-        this.fx.rauch?.(p.clone(), { n: 7, farbe: '#2a1416', groesse: 1.2, dauer: 1.4, tempo: 2.4, richtung: V(0, 1, 0) });
-        this.fx.ring?.(w.p.clone().setY(w.p.y + 0.06), '#c41e2a', D.r, 0.35);
+        this.fx.feuer?.(p.clone(), D.r * 0.7, { stoff: 'zirkel', dauer: 1.4, welle: D.r });
         toene.spiele('glutring', { p, pegel: 0.9, tief: 2 });
         if (!this.gast) for (const h of (this.H || [])) {
           if (h.tot) continue;
@@ -614,33 +587,19 @@ export class Apsis {
   zeichnen(dt) {
     // Streifen unter wankenden Pfeilern (zeigt, wohin er fällt)
     this.pf.forEach((P, i) => {
-      const o = this.streifen[i], an = P.fall && (P.fall.art === 'wanken' || (P.fall.art === 'fallen' && P.fall.t < W.fallen * 0.8));
-      o.visible = !!an;
-      if (!an) return;
-      const r = this.richtung;
-      o.position.set(P.fuss.x, P.fuss.y + 0.08, P.fuss.z);
-      o.rotation.set(-Math.PI / 2, Math.atan2(r.x, r.z) + Math.PI, 0, 'YXZ');
-      o.scale.set(W.breite * 2, W.laenge, 1);
-      o.material.opacity = 0.12 + 0.1 * (0.5 + 0.5 * Math.sin(this.uhr * 18));
+      const z = this.streifen[i], F = P.fall;
+      z.an = !!F && (F.art === 'wanken' || (F.art === 'fallen' && F.t < W.fallen * 0.8));
+      if (z.an) { z.p.copy(P.fuss); z.blick = Math.atan2(this.richtung.x, this.richtung.z); z.u = F.art === 'wanken' ? klemm(F.t / W.wanken, 0, 1) * 0.85 : 1; }
     });
     // Einsturz: Kreis um das Tor während der Warnzeit
     const E = this.ein, k = this.einsturzKreis;
-    k.visible = !!E && E.t < W.einsturz.warn + W.einsturz.fall;
-    if (k.visible) {
-      const u = klemm(E.t / W.einsturz.warn, 0, 1);
-      k.position.set(this.tor.x, this.tor.y + 0.1, this.tor.z);
-      k.children[1].scale.setScalar(Math.max(0.05, u * W.einsturz.r));
-      k.children[0].material.opacity = u > 0.75 ? 0.5 + 0.5 * Math.sin(E.t * 40) : 0.85;
-    }
+    k.an = !!E && E.t < W.einsturz.warn + W.einsturz.fall;
+    if (k.an) { k.p.copy(this.tor); k.u = klemm(E.t / W.einsturz.warn, 0, 1); }
     // Glutstöße
-    this.druckKreise.forEach((g, i) => {
+    this.druckKreise.forEach((z, i) => {
       const w = this.druck[i];
-      g.visible = !!w && w.t < W.druck.warn;
-      if (!g.visible) return;
-      const u = klemm(w.t / W.druck.warn, 0, 1);
-      g.position.set(w.p.x, w.p.y + 0.07, w.p.z);
-      g.children[1].scale.setScalar(Math.max(0.05, u * W.druck.r));
-      g.children[0].material.opacity = u > 0.7 ? 0.5 + 0.5 * Math.sin(w.t * 40) : 0.85;
+      z.an = !!w && w.t < W.druck.warn;
+      if (z.an) { z.p.copy(w.p); z.u = klemm(w.t / W.druck.warn, 0, 1); }
     });
     // Aufleuchten bei Treffern (Stein: schwach, warm)
     for (const P of this.pf) {

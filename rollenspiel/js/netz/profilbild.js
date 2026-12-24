@@ -19,6 +19,7 @@ export async function profilbildMachen(grafik, held) {
   const licht = new T.DirectionalLight(0xffe2c0, 2.6); licht.position.set(1.6, 2.6, 2.2); szene.add(licht);
   const kante = new T.DirectionalLight(0x9fc4c0, 1.4); kante.position.set(-2, 2.2, -1.6); szene.add(kante);
   const k = held.klon({});
+  k.stufeFest = 0;                  // nahes Netz, egal wo die Spielkamera steht
   k.huelle.rotation.y = 0.38;
   for (let i = 0; i < 4; i++) k.bild(0.05, { tempo: 0, amBoden: true, steigt: false });
   szene.add(k.huelle);

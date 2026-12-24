@@ -1,3 +1,4 @@
-IM Fell English: Igino Marini (www.iginomarini.com), SIL Open Font License 1.1.
+IM Fell English und IM Fell English SC: Igino Marini (www.iginomarini.com), SIL Open Font License 1.1.
 Figtree: Erik Kennedy, SIL Open Font License 1.1.
-Beide aus den Fontsource-Paketen, nur die lateinischen Zeichen.
+EB Garamond: Georg Duffner, Octavio Pardo, SIL Open Font License 1.1.
+Alle aus den Fontsource-Paketen, nur die lateinischen Zeichen.

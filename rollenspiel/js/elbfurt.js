@@ -11,18 +11,28 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.116';
-import { durchsicht } from './durchsicht.js?v=n0.116';
-import { Wald } from './wald.js?v=n0.116';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.116';
-import { Irrlicht } from './irrlicht.js?v=n0.116';
-import { clipDateienDazu, Held } from './held.js?v=n0.116';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.116';
-import { rauschTextur } from './rauschen.js?v=n0.116';
-import { Bildfiguren } from './bildfiguren.js?v=n0.116';
-import { SICHT } from './sicht.js?v=n0.116';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.118';
+import { durchsicht } from './durchsicht.js?v=n0.118';
+import { Wald } from './wald.js?v=n0.118';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.118';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.118';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.118';
+import { Irrlicht } from './irrlicht.js?v=n0.118';
+import { clipDateienDazu, Held } from './held.js?v=n0.118';
+import { figurAnziehen } from './figuren56.js?v=n0.118';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.118';
+import { rauschTextur } from './rauschen.js?v=n0.118';
+import { Bildfiguren } from './bildfiguren.js?v=n0.118';
+import { SICHT } from './sicht.js?v=n0.118';
+import { Sammelzug } from './sammelzug.js?v=n0.118';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.118';
+import { Schattenwurf } from './schattenwurf.js?v=n0.118';
+import { Bewuchs } from './bewuchs.js?v=n0.118';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.118';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.118';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
+const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
 const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 
 const Q = new URLSearchParams(location.search);
@@ -34,38 +44,38 @@ const ankunftVon = (M) => (AN && M.ankunft?.[AN]) || (VON && M.ankunft?.[VON]) |
 // Titel, Start und Blick kommen aus insel<N>.json (start.js liest sie nach laden())
 export let TITEL = 'Belagerungslager', UNTER = 'Akt I · Elbfurt 1574 · Lager und Waldweg (Entwurf)';
 export const BODEN_TON = 'erde';
-export const NACHT_HELL = 3.0;
 export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // Stimmung je Insel (Grafik-Ziel 15.12.: eine Grundfarbe je Gebiet, farbiger Dunst in der Tiefe, kräftige Farben).
 // farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
-// himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; nah/fern skaliert den Weitennebel.
-// schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (beides nur mit Nachbearbeitung, also nicht auf „leicht“).
+// himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; sicht skaliert die Sichtweite im Dunst, wolken die Bedeckung.
+// abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
 // Talnebel: Dunst über dem Fluss (alle Inseln teilen sich das Tal, Wasser bei y −2), dichter mit dem Abstand.
 // Alle neun Inseln freigegeben (15.12.), Werkstatthof und Apsis mit halber Stärke (sonst rosa Himmel, rote Steine).
 // Mit ?stimmung=aus wie vorher.
-const S0 = { tag: 0.5, nacht: 0.42, nah: 0.8, fern: 0.8, himmel: 0.5, boden: 0.35, licht: 0.45, schatten: 0.07, saett: 1.22 };
+const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 const STIMMUNGEN = {
-  1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6', tag: 0.55, nacht: 0.45 },   // Lager: warmer Dunst, nachts blau gegen die Feuer
-  2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a' },                          // Furt: kalt grau-türkis
-  3: { farbe: '#7287ad', nachtFarbe: '#56679f' },                          // Friedhof: blaugrau
-  4: { farbe: '#6d9479', nachtFarbe: '#3f7a66' },                          // Kreuzgang: schwarzgrün
+  1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6' },   // Lager: warmer Dunst, nachts blau gegen die Feuer
+  2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a', abend: '#5f9a98' },                          // Furt: kalt grau-türkis
+  3: { farbe: '#7287ad', nachtFarbe: '#56679f', abend: '#6f7f9a' },                          // Friedhof: blaugrau
+  4: { farbe: '#6d9479', nachtFarbe: '#3f7a66', abend: '#5f8a72' },                          // Kreuzgang: schwarzgrün
   5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
-  6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.25 },              // Werkstatthof: Rost (Tag halb)
-  7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.25, nacht: 0.21 }, // Apsis: Karmesin (halb)
-  8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0' },                          // Brücke: Stahlblau
-  9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6' },                          // Vorstadt: fahles Gold
+  6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
+  7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
+  8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
+  9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
 };
 export const STIMMUNG = Q.get('stimmung') === 'aus' || !STIMMUNGEN[INSEL] ? null
-  : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.015, staerke: 0.5 } };
+  : { ...S0, ...STIMMUNGEN[INSEL], tal: { boden: -2, hoehe: 4, dichte: 0.008 } };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
-let D = null, HQ = null, MASKE = null;
+let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
 const holen = (name, art) => fetch(ORDNER + name).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r[art](); });
 
 // ---------- Laden (vor gelaendeBauen) ----------
 export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
   D = await holen('insel' + INSEL + '.json', 'json');
+  if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(ORDNER + (D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
   if (u.length !== h.nx * h.nz) throw new Error((h.datei || 'hoehe.r16') + ' hat ' + u.length + ' statt ' + h.nx * h.nz + ' Werte');
@@ -74,7 +84,7 @@ export async function laden() {
   for (let i = 0; i < u.length; i++) HQ[i] = h.hmin + u[i] * k;
   maske.flipY = false; maske.colorSpace = T.NoColorSpace; maske.generateMipmaps = true;
   maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping;
-  MASKE = maske;
+  MASKE = maske; INSEL_BILDER.add(maske);
   if (D.titel) { TITEL = D.titel; UNTER = D.unter || ''; }
   // Ankunft von der Nachbarinsel (&von=N), sonst der Start der Insel
   const an = ankunftVon(D.marker) || D.marker.start;
@@ -105,70 +115,132 @@ export function hoehe(x, z) {
   return HQ[j * n + i] * (1 - u) * (1 - v) + HQ[j * n + i + 1] * u * (1 - v) + HQ[(j + 1) * n + i] * (1 - u) * v + HQ[(j + 1) * n + i + 1] * u * v;
 }
 
-// ---------- Boden-Material: Masken mischen Waldboden, Gras, Schlamm, Kies; steil = Fels ----------
-function bodenMaterial(stufe) {
-  const { positionWorld, normalWorld, mix, color, smoothstep, vec2, float, texture, bumpMap, max } = T.TSL;
-  // Anisotrope Filterung je Stufe: sie ist der teuerste Teil des Boden-Shaders (Messung 13.12., Software-Grafik: 8 → 1 = +30 % Bilder/s);
-  // Maske und Rauschen sind weich genug für Mipmaps allein
-  const aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 2;
+// ---------- Boden-Material: Masken mischen Laub, Gras, Schlamm und Kies; steil = Fels ----------
+// Je Boden zwei Bilder (texturen/boden): <name>_f = Farbe mit Höhe im Alpha, <name>_n = Normale XY und Rauheit im Blau. Die Höhe
+// entscheidet am Übergang, wer oben liegt (Laub sammelt sich in den Mulden, Steine schauen heraus) und wo Pfützen stehen.
+// Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
+// Ableitungen für die Mipmaps ausdrücklich mit.
+const BODEN = { wald: INSEL === '9' ? ['asche', 2.6] : ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
+// land: das Land jenseits der Insel (Kulisse); die Bodenanteile stehen dort je Ecke in der Eckfarbe statt im Bild der Maske
+function bodenMaterial(stufe, land = false) {
+  const { attribute, positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
+  // „leicht“: Mip-Stufe einmal je Bildpunkt gerechnet statt Ableitungen je Abfrage (Software-Grafik, Insel 4: 530 → 405 ms je Bild), Relief nur in der Nähe
+  const leicht = stufe === 'leicht', aniso = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 4 : 1;
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
-    const t = new T.TextureLoader().load(TEXTUREN + name);
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso;
-    if (farbe) t.colorSpace = T.SRGBColorSpace;
+    const t = dauerBild('boden/' + name, () => {
+      const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
+      t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; t.flipY = false;
+      if (farbe) t.colorSpace = T.SRGBColorSpace;
+      return t;
+    });
+    if (t.anisotropy !== aniso) { t.anisotropy = aniso; if (t.image) t.needsUpdate = true; }   // andere Grafikstufe
     return t;
   };
-  const laubT = lade('waldboden_farbe.jpg', true), hoeheT = lade('waldboden_hoehe.jpg', false);
   const M = D.maske, nxm = (D.hoehe.nx - 1) * (D.hoehe.raster / M.raster) + 1, nzm = (D.hoehe.nz - 1) * (D.hoehe.raster / M.raster) + 1;
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
-  const p = positionWorld.xz;
-  // Maske: Texelmitte i liegt bei x0 + i·raster
-  const uvM = vec2(p.x.sub(M.x0).div(M.raster).add(0.5).div(nxm), p.y.sub(M.z0).div(M.raster).add(0.5).div(nzm));
-  const mk = texture(MASKE, uvM);
-  const KACHEL = 2.6;
-  const uv1 = p.div(KACHEL);
-  const uv2 = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(KACHEL * 1.73).add(0.37);
-  // Rauschen aus der gebackenen Textur, gleiche Frequenzen wie vorher (Kachel = Periode / Frequenz: 178 m, 100 m, 23 m, 2,9 m)
-  const rausch = (frequenz, periode, kanal) => texture(rauschTextur(), p.mul(frequenz / periode))[kanal].sub(0.5).mul(2);
-  const gross = rausch(0.045, 8, 'r'), mittel = rausch(0.16, 16, 'g'), fein = rausch(0.7, 16, 'b'), korn = rausch(5.5, 16, 'a');
-  const steil = float(1).sub(normalWorld.y);
-  // Waldboden (wie Lichtung): Laub in zwei Lagen, Moos, feucht/dunkel
-  const laub = mix(texture(laubT, uv1).rgb, texture(laubT, uv2).rgb, smoothstep(-0.12, 0.12, mittel));
-  let wald = laub.mul(mix(float(0.78), float(1.05), smoothstep(-0.3, 0.35, gross)));
-  const moos = smoothstep(0.08, 0.38, gross.negate()).mul(smoothstep(-0.2, 0.3, fein).mul(0.5).add(0.45));
-  wald = mix(wald, color('#1c2619').mul(fein.mul(0.3).add(0.9)), moos.mul(0.8));
-  // Gras der Aue im Spätherbst: trocken, oliv bis strohig, dunkle Büschel
-  const gras = mix(color('#2d3320'), color('#4f4c31'), smoothstep(-0.35, 0.45, mittel.add(fein.mul(0.5)))).mul(korn.mul(0.25).add(0.92));
-  // Schlamm und Weg: zertrampelt, Pfützen dunkel und glatt
-  const nass = smoothstep(0.18, 0.34, mittel.add(fein.mul(0.35)));
-  const schlamm = mix(color('#3a2e22'), color('#271d15'), smoothstep(-0.3, 0.4, gross.add(korn.mul(0.2)))).mul(mix(float(1), float(0.55), nass));
-  // Ufer und Kies: graubraune Kiesel, am Wasser nass. Video 16.12.: helle und dunkle Flecken von 1–2 m (Rauschen „korn“ mit harter
-  // Kante) lasen sich als Tarnmuster; jetzt weicher Übergang, wenig Kontrast im Großen, dafür feines Korn (Periode unter 0,5 m)
-  const kiesel = texture(rauschTextur(), p.mul(2.3)).a.sub(0.5).mul(2), kiesel2 = texture(rauschTextur(), p.mul(0.9).add(0.31)).b.sub(0.5).mul(2);
-  const kies = mix(color('#47423b'), color('#3a3630'), smoothstep(-0.7, 0.7, korn.mul(0.6).add(mittel.mul(0.4))))
-    .mul(kiesel.mul(0.12).add(kiesel2.mul(0.07)).add(1)).mul(fein.mul(0.08).add(0.96));
-  const amWasser = float(1).sub(smoothstep(D.marker.wasser.y + 0.15, D.marker.wasser.y + 1.1, positionWorld.y));
-  const kiesNass = mix(kies, kies.mul(0.55), amWasser);
-  let c = mix(wald, gras, mk.g);
-  c = mix(c, schlamm, mk.r);
-  c = mix(c, kiesNass, mk.a);
-  c = mix(c, color('#34342f').mul(fein.mul(0.22).add(0.92)), smoothstep(0.12, 0.34, steil));
-  m.colorNode = c;
-  m.roughnessNode = mix(float(0.92).add(fein.mul(0.05)), float(0.42), max(mk.r.mul(nass), mk.a.mul(amWasser)).mul(0.9));
-  if (stufe !== 'leicht') m.normalNode = bumpMap(texture(hoeheT, uv1), float(0.03).mul(mk.b.mul(0.8).add(0.2)).mul(float(1).sub(moos.mul(0.6))));
+  const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
+  const normale = property('vec3', 'bodenNormale'), rauheit = property('float', 'bodenRauheit'), spiegelung = property('vec3', 'bodenSpiegelung');
+
+  m.colorNode = Fn(() => {
+    const p = positionWorld.xz.toVar(), px = dFdx(p).toVar(), py = dFdy(p).toVar();
+    // Maske: Texelmitte i liegt bei x0 + i·raster
+    const mk = (land ? attribute('color', 'vec4') : texture(MASKE, vec2(p.x.sub(M.x0).div(M.raster).add(0.5).div(nxm), p.y.sub(M.z0).div(M.raster).add(0.5).div(nzm)))).toVar();
+    const g1 = texture(rauschTextur(), p.div(178)).sub(0.5).mul(2).toVar(), g2 = texture(rauschTextur(), p.div(31).add(0.37)).sub(0.5).mul(2).toVar();   // 178 m und 31 m je Kachel
+    const mip = leicht ? log2(px.length().mul(py.length()).sqrt().mul(1024).max(1e-4)).toVar() : null, weit = positionView.z.negate().toVar();
+    const steil = smoothstep(0.14, 0.36, normalWorldGeometry.y.oneMinus().add(g2.a.mul(0.05)));
+    // Anteile: spätere Böden liegen über den früheren, wie die Maske gemalt ist
+    const ohneFels = steil.oneMinus(), ohneKies = mk.a.oneMinus().mul(ohneFels), ohneSchlamm = mk.r.oneMinus().mul(ohneKies);
+    const anteil = { wald: mk.g.oneMinus().mul(ohneSchlamm), gras: mk.g.mul(ohneSchlamm), schlamm: mk.r.mul(ohneKies), kies: mk.a.mul(ohneFels), fels: steil };
+
+    const summe = vec4(0).toVar(), quer = vec3(0).toVar(), gewicht = float(0).toVar(), schlammHoehe = float(1).toVar();
+    for (const [art, [name, kachel]] of Object.entries(BODEN)) {
+      const F = texture(lade(name + '_f', true)), N = texture(lade(name + '_n', false)), w = anteil[art].toVar();
+      If(w.greaterThan(0.02), () => {
+        // leicht verzogen, damit sich die Kachel nicht als Raster zeigt
+        const u = p.add(g2.xy.mul(0.12)).div(kachel), dx = px.div(kachel), dy = py.div(kachel);
+        const f = (leicht ? F.sample(u).level(mip.sub(Math.log2(kachel))) : F.sample(u).grad(dx, dy)).toVar(), n = vec3(0.5, 0.5, 0.75).toVar();
+        if (leicht) If(weit.lessThan(26), () => { n.assign(N.sample(u).level(mip.sub(Math.log2(kachel))).xyz); }); else n.assign(N.sample(u).grad(dx, dy).xyz);
+        const oben = w.mul(f.a.mul(f.a).mul(3).add(0.06)).toVar();
+        const c = f.rgb.toVar();
+        if (art === 'wald') {
+          c.assign(mix(vec3(dot(c, vec3(0.33))), c, 0.72).mul(vec3(0.98, 0.86, 0.78)));   // welkes Laub: weniger Gelb
+          const moos = smoothstep(0.02, 0.34, g1.r.negate()).mul(smoothstep(-0.25, 0.3, g2.b)).mul(0.75);
+          c.assign(mix(c, vec3(0.062, 0.078, 0.028).mul(f.a.mul(1.1).add(0.35)), moos));
+        }
+        if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
+        if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
+        if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
+        summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
+      });
+    }
+    summe.divAssign(gewicht); quer.divAssign(gewicht);
+    // Nässe: Pfützen in den Mulden des Schlamms, feuchter Rand; am Fluss sind Kies und Schlamm nass
+    const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm).toVar();
+    // Um Lager- und Kochfeuer ist die Erde trocken: dort stand die Flamme als gelber Fleck in der Pfütze
+    for (const f of D.marker.feuer) if (f.art === 'lagerfeuer' || f.art === 'kochfeuer') stand.subAssign(smoothstep(f.art === 'lagerfeuer' ? 12 : 7, f.art === 'lagerfeuer' ? 7 : 3.5, positionWorld.xz.sub(vec2(f.p[0], f.p[2])).length()));
+    const pfuetze = smoothstep(0.03, -0.07, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).mul(smoothstep(0.978, 0.993, normalWorldGeometry.y)).toVar();   // Wasser steht nur auf ebenem Grund
+    const amWasser = smoothstep(D.marker.wasser.y + 1.0, D.marker.wasser.y + 0.1, positionWorld.y);
+    const feucht = max(max(pfuetze, smoothstep(0.22, 0.0, schlammHoehe.sub(stand)).mul(anteil.schlamm)), amWasser.mul(anteil.kies.add(anteil.schlamm))).toVar();
+    const nq = quer.xy.mul(2).sub(1).mul(pfuetze.oneMinus()).mul(1.25);
+    normale.assign(vec3(nq.x, 1, nq.y.negate()));
+    // fern rauer und flacher: die feine Zeichnung mittelt sich weg, ohne das glitzerte der nasse Schlamm
+    const fern = leicht ? smoothstep(6, 26, weit) : smoothstep(6, 45, weit);
+    normale.xz.mulAssign(fern.mul(leicht ? 1 : 0.6).oneMinus());
+    // Pfützen: für Sonne und Feuer rau (glatt gerechnet standen sie als kalkweiße Flecken im Schlamm), dafür spiegelt sich der Himmel darin
+    rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.6, feucht.mul(0.7)).add(fern.mul(0.2)), 0.95, pfuetze));
+    const blick = normalize(positionWorld.sub(cameraPosition)).toVar(), flach = blick.y.abs().oneMinus().toVar();
+    spiegelung.assign(himmelGrund(vec3(blick.x, blick.y.abs(), blick.z)).mul(flach.mul(flach).mul(flach).mul(flach).mul(0.6).add(0.09)).mul(pfuetze));
+    const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
+    return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
+  })();
+  m.roughnessNode = rauheit;
+  m.emissiveNode = spiegelung;
+  // Textur liegt in x/z: Kartennormale auf die Geländeneigung setzen
+  m.normalNode = transformNormalToView(vec3(normale.x, 0, normale.z).mul(0.9).add(normalWorldGeometry).normalize());
   return m;
 }
 
-// Wasser der Elbe: dunkel, leicht spiegelnd, träge Wellen
+// Wasser der Elbe: spiegelt den Himmel (Himmelslicht, himmel.js), kleine Wellen ziehen stromab. Am Ufer wird es seicht und schlammig,
+// an der Wasserkante liegt ein Schaumsaum. Die Tiefe kommt aus der Höhenkarte der Insel.
 function wasserMaterial() {
-  const { positionWorld, mix, color, mx_fractal_noise_float, vec3, time, float } = T.TSL;
-  const m = new T.MeshStandardNodeMaterial({ roughness: 0.1, metalness: 0 });
-  const p = positionWorld.xz;
-  const w = mx_fractal_noise_float(vec3(p.x.mul(0.08).add(time.mul(0.05)), p.y.mul(0.35), time.mul(0.03)), 3, 2.0, 0.5);
-  m.colorNode = mix(color('#071214'), color('#10272a'), w.mul(0.5).add(0.5));
-  m.roughnessNode = float(0.08).add(w.abs().mul(0.12));
+  const { positionWorld, cameraPosition, mix, color, vec2, vec3, float, texture, smoothstep, length, transformNormalToView } = T.TSL;
+  const h = D.hoehe, spiegel = D.marker.wasser.y, SPANNE = 4;      // Textur: 0 = 3 m unter dem Spiegel, 1 = 1 m darüber
+  const roh = new Uint8Array(h.nx * h.nz);
+  for (let i = 0; i < roh.length; i++) roh[i] = Math.max(0, Math.min(255, Math.round((HQ[i] - spiegel + 3) / SPANNE * 255)));
+  const grundT = new T.DataTexture(roh, h.nx, h.nz, T.RedFormat);
+  grundT.magFilter = grundT.minFilter = T.LinearFilter; grundT.unpackAlignment = 1; grundT.needsUpdate = true; INSEL_BILDER.add(grundT);
+
+  const m = new T.MeshStandardNodeMaterial({ metalness: 0 });
+  const p = positionWorld.xz, zeit = LUFT.zeit;
+  const uvG = vec2(p.x.sub(h.x0).div(h.raster).add(0.5).div(h.nx), p.y.sub(h.z0).div(h.raster).add(0.5).div(h.nz));
+  // jenseits der Höhenkarte ist überall tiefer Fluss
+  const innen = smoothstep(0.5, 0.49, uvG.x.sub(0.5).abs()).mul(smoothstep(0.5, 0.49, uvG.y.sub(0.5).abs()));
+  const tiefe = mix(float(3), float(3).sub(texture(grundT, uvG).r.mul(SPANNE)), innen);
+  const W = wellenTextur();
+  const w1 = texture(W, p.mul(0.115).add(vec2(zeit.mul(0.021), zeit.mul(0.006)))).xy, w2 = texture(W, vec2(p.y, p.x).mul(0.041).add(vec2(zeit.mul(-0.004), zeit.mul(0.011)))).xy;
+  const welle = w1.add(w2).sub(1);
+  const fern = length(positionWorld.sub(cameraPosition)).mul(0.02).add(1);
+  m.normalNode = transformNormalToView(vec3(welle.x, fern.mul(4.2), welle.y).normalize());
+  const seicht = smoothstep(0.9, 0.0, tiefe);
+  // Schaumsaum: zerfranst, atmet mit den Wellen
+  const saum = smoothstep(0.13, 0.02, tiefe.add(welle.x.mul(0.16)).add(zeit.mul(0.7).add(p.x.mul(0.3)).sin().mul(0.02))).mul(smoothstep(0.42, 0.6, texture(W, p.mul(0.31)).z)).mul(innen);
+  m.colorNode = mix(mix(color('#0b1718'), color('#2c2a1f'), seicht), color('#8f8f86'), saum.mul(0.7));
+  m.roughnessNode = mix(float(0.09), float(0.8), saum).add(fern.sub(1).mul(0.05).min(0.12));
   return m;
 }
+// Kleine Wellen als Normalen (rg) und ihre Höhe (b), einmal aus dem Bodenrauschen gerechnet
+const wellenTextur = () => dauerBild('wellen', () => {
+  const R0 = rauschTextur().image, n = R0.width, q = R0.data, aus = new Uint8Array(n * n * 4);
+  const H = (i, j) => { const k = (((j + n) % n) * n + ((i + n) % n)) * 4; return q[k + 3] * 0.55 + q[k + 2] * 0.45; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = (j * n + i) * 4, wert = x => Math.max(0, Math.min(255, Math.round(127.5 + x * 14)));
+    aus[k] = wert(H(i - 1, j) - H(i + 1, j)); aus[k + 1] = wert(H(i, j - 1) - H(i, j + 1)); aus[k + 2] = H(i, j); aus[k + 3] = 255;
+  }
+  const t = new T.DataTexture(aus, n, n);
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+});
 
 // ---------- Gelände-Kacheln (höchstens 256 × 256 Felder) aus der Höhenkarte, Normalen aus der Höhe ----------
 function kachel(i0, i1, j0, j1) {
@@ -208,7 +280,7 @@ function bodenKollision(welt) {
   return welt.createCollider(desc.setFriction(0.8));
 }
 
-// ---------- Bausatz-Teile: eine oder mehrere GLB (D.bausatz, Insel 1 lager.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
+// ---------- Bausatz-Teile: eine oder mehrere GLB (D.bausatz, Insel 1 lager_neu.glb) mit einem Knoten je Art, alle Plätze als InstancedMesh; fehlt ein Knoten: schlichte Form ----------
 const ERSATZ_FARBE = { zelt: '#6b6253', holz: '#3b2d22', eisen: '#2b2b2a', erde: '#3a3026', stroh: '#7a6a45', tuch: '#5e1a1f' };
 function ersatzForm(art, formen) {
   const f = formen[0];
@@ -223,6 +295,15 @@ function ersatzForm(art, formen) {
 // schwarze Kacheln im Raster und sahen wie Bildfehler aus; jetzt liest sich ein Loch als Platte, die fehlt
 let FUGE = null;
 const fugeMat = alt => (FUGE ||= Object.assign(alt.clone(), { name: 'fuge_erde' }, { color: new T.Color('#2e281f'), roughness: 1, metalness: 0 }));
+// Was um die Flamme herum lebt, je Art der Feuerstelle: Schein (nur wo kein Punktlicht steht), Glut auf Asche und Scheiten, Funken und Rauch je s
+const FEUERSTELLE = {
+  lagerfeuer: { glut: 0.85, hoehe: 0.75, funken: 9, rauch: 2.6, schein: { st: 9, weite: 13, hoch: 1.0 } },
+  kochfeuer: { glut: 0.5, hoehe: 0.4, funken: 3.5, rauch: 1.2, schein: { st: 4.2, weite: 6.5, hoch: 0.5 } },
+  kohlenbecken: { funken: 2.5, rauch: 0.8, schein: { st: 3.6, weite: 5, hoch: 0.45 } },
+  fackel: { funken: 1.5, rauch: 0.8, schein: { st: 3.0, weite: 6, hoch: 0.25 } },
+  glut: { glut: 0.6, hoehe: 0.3, funken: 1.2, rauch: 0.9, schein: { st: 2.4, weite: 4.5, hoch: 0.3 } },
+  leuchtfeuer: {},
+};
 // Verkohltes Holz (Material „kohle“ der Bausätze): die Textur ist zur Hälfte hellgrau, zur Hälfte schwarz in groben Flecken und las sich
 // im Video 16.12. als Tarnmuster auf Balken und Blöcken. Jetzt fast gleichmäßig schwarzbraun, nur die hellsten Stellen als Asche
 const KOHLE = new WeakSet();
@@ -239,8 +320,8 @@ function netzeAus(knoten) {
   knoten.updateMatrixWorld(true);
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
-    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name)) return;
-    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : kohleMat(o.material);
+    if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && (/^linie/.test(o.name) || /^(k_ritual|ritualkreis)/.test(o.parent?.name || o.name) || /^k_ritual/.test(o.name)))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
+    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?(glut|schmiede|gussofen)/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });
   return out;
@@ -249,7 +330,8 @@ function netzeAus(knoten) {
 const _m = new T.Matrix4(), _m2 = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _p = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
 // Je Art zwei Detailstufen (Knoten <art> und <art>_LOD1); welche Instanz in welche Stufe kommt, entscheidet lagerLod() nach Abstand
 const LAGER = [];
-let BEUTE = null, SPRENG = null;
+let BEUTE = null, SPRENG = null, ZUG = null;
+const DRAUSSEN = [];   // Gelände, Fluss, Kulisse: aus, solange der Held in einem Innenraum ohne Blick nach draußen ist (marker.blind)
 function instanzen(netze, anzahl, gruppe, schatten) {
   return netze.map(n => {
     const im = new T.InstancedMesh(n.geo, n.mat, anzahl);
@@ -263,9 +345,9 @@ function instanzen(netze, anzahl, gruppe, schatten) {
 async function teileBauen(gruppe, welt, loader, schatten) {
   const arten = [...new Set(D.teile.map(t => t.art))];
   const fehlen = [];
-  // D.bausatz: eine Datei oder eine Liste (Insel 6: werkhof.glb + kreuzgang.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
-  const dateien = [].concat(D.bausatz || 'lager.glb');
-  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => g.scene, e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
+  // D.bausatz: eine Datei oder eine Liste (Insel 6: hof_neu.glb + kreuzgang_neu.glb); ein Knoten wird in der ersten Datei gesucht, die ihn hat
+  const dateien = [].concat(D.bausatz || 'lager_neu.glb');
+  const lager = (await Promise.all(dateien.map(d => loader.loadAsync(ORDNER + d).then(g => werkstoffe(g.scene, d, { stufe: STUFE }), e => { console.warn('Elbfurt: ' + d + ' fehlt', e); return null; })))).filter(Boolean);
   // Erst die oberste Ebene der Dateien, dann Blenders Doppelnamen (balken.004 heißt im Loader balken004), erst zuletzt tiefer liegende
   // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
   // 16.12. „schwebende Blöcke“) und in der Apsis die Balken der Schuttwand, 17 m neben dem Platz
@@ -276,33 +358,46 @@ async function teileBauen(gruppe, welt, loader, schatten) {
     for (const s of lager) { const k = s.getObjectByName(n); if (k) return k; }
     return null;
   };
+  // Auf „leicht“ werfen alle festen Teile zusammen einen Schatten (schattenwurf.js) statt jedes für sich
+  const sammel = schatten ? null : new Schattenwurf();
+  ZUG = schatten || new URLSearchParams(location.search).has('ohnezug') ? null : new Sammelzug(gruppe);   // ?ohnezug: zum Vergleichen
   BEUTE?.modelle(knoten, schatten);
-  SPRENG?.modelle(knoten, schatten);
+  if (sammel) for (const b of BEUTE?.liste || []) if (b.k) sammel.objekt(b.k);
+  SPRENG?.modelle(knoten, true);   // die Mauer der Bresche fällt, ihr Schatten mit ihr
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
     const k0 = knoten(art), k1 = knoten(art + '_LOD1');
     let n0, n1 = null;
     if (k0) { n0 = netzeAus(k0); if (k1) n1 = netzeAus(k1); }
     else { fehlen.push(art); const [g, farbe] = ersatzForm(art, D.formen[art]?.length ? D.formen[art] : [{ art: 'box', mitte: [0, 0.4, 0], halb: [0.4, 0.4, 0.4] }]); n0 = [{ geo: g, mat: new T.MeshStandardMaterial({ color: farbe, roughness: 0.9 }), m: new T.Matrix4() }]; }
-    const stufen = [instanzen(n0, liste.length, gruppe, schatten)];
-    stufen.push(n1 ? instanzen(n1, liste.length, gruppe, false) : stufen[0]);
+    // <art>_SCHATTEN: einfache Form in einem Netz, die nur Schatten wirft (Ebene SCHATTEN_EBENE, die Kamera zeichnet sie nicht mit)
+    const ks = knoten(art + '_SCHATTEN'), form = ks ? netzeAus(ks) : null, ns = schatten ? form : null;
+    // „leicht“: Teile mit demselben Werkstoff zusammen in einem Netz (sammelzug.js)
+    const zug = ZUG && Sammelzug.passt(n0) && (!n1 || Sammelzug.passt(n1));
+    const stufen = [zug ? ZUG.dazu(n0, liste) : instanzen(n0, liste.length, gruppe, schatten && !ns)];
+    stufen.push(!n1 ? stufen[0] : zug ? ZUG.dazu(n1, liste) : instanzen(n1, liste.length, gruppe, false));
+    const wurf = ns ? instanzen(ns, liste.length, gruppe, true) : null;
+    sammel?.dazu(liste, { wurf: form, voll: n0, grob: n1 });
+    if (wurf) for (const im of wurf) { im.layers.set(SCHATTEN_EBENE); im.receiveShadow = false; }
     // Hülle des Teils für die Sichtprüfung (Mitte über dem Platz, Halbmesser), aus der vollen Stufe
     let r = 1, hy = 0.5;
     for (const n of n0) { if (!n.geo.boundingSphere) n.geo.computeBoundingSphere(); const c = n.geo.boundingSphere.center.clone().applyMatrix4(n.m); r = Math.max(r, Math.hypot(c.x, c.z) + n.geo.boundingSphere.radius * n.m.getMaxScaleOnAxis()); hy = Math.max(hy, c.y); }
-    LAGER.push({ liste, stufen, r, hy });
+    LAGER.push({ liste, stufen, wurf, r, hy, wirft: !!schatten, zug, stand: zug ? new Int8Array(liste.length).fill(-1) : null });
   }
+  sammel?.bauen(gruppe);
+  ZUG?.bauen();
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
 }
 // Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser
 export function kameraTeile() {
   return LAGER.filter(L => L.liste.length && D.formen[L.liste[0].art]?.length && L.r >= 1)
-    .map(L => ({ liste: L.liste, r: L.r, netze: (L.stufen[1] || L.stufen[0]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
+    .map(L => ({ liste: L.liste, r: L.r, netze: (L.zug ? L.stufen[1].netze : L.stufen[1]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
 // Sichtfeld (sicht.js): außer Sicht bleibt weg, was keinen Schatten ins Bild werfen kann (Stufe 1 ohne Schatten; ohne Stufe 1 alles
-// weiter als LAGER_SCHATTEN vom Helden, der Sonnenschatten reicht 32 m um ihn)
+// weiter als LAGER_SCHATTEN vom Helden, der Sonnenschatten reicht 32 m um ihn). Auf „leicht“ wirft kein Teil selbst (schattenwurf.js)
 const LAGER_SCHATTEN = 42;
 let lodStand = -1;
 function lagerLod(kp, sofort = false) {
@@ -310,18 +405,38 @@ function lagerLod(kp, sofort = false) {
   if (!sofort && (lodMal += 1) % 15 && lodLetzt.distanceToSquared(kp) < 25 && lodStand === SICHT.stand) return;
   lodLetzt.copy(kp); lodStand = SICHT.stand;
   const N2 = lodNah * lodNah, S2 = LAGER_SCHATTEN * LAGER_SCHATTEN;
-  for (const { liste, stufen, r, hy } of LAGER) {
-    const gleich = stufen[0] === stufen[1], n = [0, 0];
+  for (const { liste, stufen, wurf, r, hy, wirft, zug, stand } of LAGER) {
+    if (zug) {
+      const eine = stufen[0] === stufen[1];
+      liste.forEach((t, i) => {
+        const k = !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr) || !SICHT.drin(t.x, t.y, t.z, r * t.gr) ? -1 : eine || (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2 < N2 ? 0 : 1;
+        if (k === stand[i]) return;
+        if (stand[i] >= 0) stufen[stand[i]].zeigen(i, false);
+        if (k >= 0) stufen[k].zeigen(i, true);
+        stand[i] = k;
+      });
+      continue;
+    }
+    const gleich = stufen[0] === stufen[1], n = [0, 0], H2 = (lodNah * 0.6 + r) ** 2;   // Häuser: volle Stufe ab dem eigenen Rand gerechnet
+    let nw = 0;
     for (const t of liste) {
+      if (!SICHT.drin(t.x, t.y, t.z, r * t.gr)) continue;
       const d2 = (t.x - kp.x) ** 2 + (t.z - kp.z) ** 2;
-      const k = gleich ? 0 : (d2 < N2 ? 0 : 1);
-      if ((k === 1 || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
+      const k = gleich ? 0 : (d2 < (wurf ? H2 : N2) ? 0 : 1);
+      if (wurf && Math.sqrt(d2) < LAGER_SCHATTEN + r * t.gr) {
+        _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.dreh), _s.setScalar(t.gr));
+        for (const im of wurf) im.setMatrixAt(nw, _m2.multiplyMatrices(_m, im.userData.m));
+        nw++;
+      }
+      if ((k === 1 || wurf || !wirft || d2 > S2) && !SICHT.sieht(t.x, t.y + hy * t.gr, t.z, r * t.gr)) continue;
       _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.dreh), _s.setScalar(t.gr));
       for (const im of stufen[k]) im.setMatrixAt(n[k], _m2.multiplyMatrices(_m, im.userData.m));
       n[k]++;
     }
     stufen.forEach((ims, k) => { if (gleich && k) return; for (const im of ims) { im.count = n[k]; im.instanceMatrix.needsUpdate = true; } });
+    if (wurf) for (const im of wurf) { im.count = nw; im.visible = nw > 0; im.instanceMatrix.needsUpdate = true; }
   }
+  ZUG?.leereAus(!SICHT.bereit);
 }
 
 // Formen: box { mitte, halb } (dreht mit dem Teil um y; kipp/neig: zusätzlich um die eigene x- bzw. z-Achse, für Treppen-Rampen;
@@ -372,7 +487,7 @@ function grenzWaende(welt) {
 
 function waldKollision(welt) {
   const W = D.wald;
-  for (const b of W.baeume) festeSaeule(welt, { x: b.x, y: b.y + 4 * b.gr, z: b.z }, 4 * b.gr, b.koll);
+  for (const b of W.baeume) if (b.koll) festeSaeule(welt, { x: b.x, y: b.y + 4 * b.gr, z: b.z }, 4 * b.gr, b.koll);
   for (const f of W.felsen) welt.createCollider(R.ColliderDesc.ball(f.koll).setTranslation(f.x, f.y + f.koll * 0.35, f.z));
   for (const h of W.holz) {
     if (h.art.startsWith('stumpf')) festeSaeule(welt, { x: h.x, y: h.y + 0.6 * h.gr, z: h.z }, 0.6 * h.gr, 0.55 * h.gr);
@@ -391,184 +506,82 @@ function waldErsatz(gruppe) {
   for (const m of [stamm, krone]) { m.castShadow = m.receiveShadow = true; gruppe.add(m); }
 }
 
-// ---------- Kulisse jenseits der Grenze (kulisse.glb in Weltlage, ohne Kollision und Schatten) ----------
+// ---------- Kulisse jenseits der Grenze (kulisse<N>.glb in Weltlage, ohne Kollision und Schatten; Werkzeug kulisse_bau.py) ----------
+// gelaende_fein und fernland: das Land rundum mit den Höhen aller Inseln, gemalt mit demselben Boden wie die Insel. bau: die Bauten der
+// Nachbarinseln und die ferne Stadt, je Stoff ein Netz. wald_fern: nur eine Liste (x, y, z, Höhe, Breite, Sorte) für die Bild-Bäume.
 async function kulisseLaden(gruppe, loader) {
   const K = D.marker.kulisse;
   if (!K) return;
   try {
-    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), new T.TextureLoader().loadAsync(ORDNER + 'baeume_fern.webp').catch(() => null)]);
-    const s = gltf.scene;
-    // nur das feine Gelände nah an der Insel (Insel 6: gelaende_fein, dort stehen echte Teile und Bäume) nimmt Schatten an
-    s.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); kohleMat(o.material); } });
+    const [gltf, bildBaeume] = await Promise.all([loader.loadAsync(ORDNER + K.datei), Promise.all(['baeume_fern', 'baeume_fern_n'].map(b => dauerBild(b, () => new T.TextureLoader().loadAsync(ORDNER + b + '.webp')))).catch(() => null)]);
+    const s = werkstoffe(gltf.scene, K.datei, { stufe: STUFE, kulisse: true });
+    const land = bodenMaterial(STUFE, true);
+    // nur das feine Gelände nah an der Insel (dort stehen echte Teile und Bäume) nimmt Schatten an
+    s.traverse(o => { if (!o.isMesh) return; if (/^(fernland|gelaende_fein)/.test(o.name)) o.material = land; o.castShadow = false; o.receiveShadow = /^gelaende_fein/.test(o.name); kohleMat(o.material); });
     s.updateMatrixWorld(true);
-    // Ferne Bäume der Kulisse (Kegel, Würfel, Kugeln auf Stäben) gegen Bild-Bäume tauschen
-    const fern = s.getObjectByName('wald_fern');
-    if (fern?.isMesh && bildBaeume) { const b = bildBaeumeBauen(fern, bildBaeume); if (b) { fern.parent.remove(fern); gruppe.add(b); } }
+    // Unter der Erde (Krypta) lag das ferne Gelände wie ein grauer Deckel über der Treppe: dort ausschneiden
+    if (D.marker.drinnen?.length) {
+      const { positionWorld: P } = T.TSL;
+      land.maskNode = D.marker.drinnen.map(r => P.x.greaterThan(r.x0).and(P.x.lessThan(r.x1)).and(P.z.greaterThan(r.z0)).and(P.z.lessThan(r.z1))).reduce((a, b) => a.or(b)).not();
+    }
+    const liste = s.getObjectByName('wald_fern')?.userData.baeume;
+    if (liste && bildBaeume) { const b = bildBaeumeBauen(liste, bildBaeume); gruppe.add(b); DRAUSSEN.push(b); }
     s.matrixAutoUpdate = false;
-    gruppe.add(s);
+    gruppe.add(s); DRAUSSEN.push(s);
   } catch (e) { console.warn('Elbfurt: ' + K.datei + ' fehlt', e); }
 }
 
-// ---------- Bild-Bäume für die Kulisse (Video 16.12.: Kegel-, Würfel- und Lolli-Bäume neben den echten Bäumen) ----------
-// Das Kulissen-Netz wald_fern besteht aus Stamm (Quader, 8 Punkte) und Krone (Kegel 7 Punkte, zwei übereinander = Nadelbaum;
-// Ikosaeder 12 Punkte = Laubbaum). Je Baum Fuß, Höhe, Kronenbreite und Farbe lesen und zwei gekreuzte Bildflächen hinstellen.
-// baeume_fern.webp: Eiche, Buche, Tanne, Totbaum nebeneinander, aus den Wald-Modellen von vorn gezeichnet (ohne Licht).
-function fernBaeumeLesen(mesh) {
-  const g = mesh.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = P.count;
-  const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
-  const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
-  const eins = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
-  if (I) for (let k = 0; k < I.count; k += 3) { eins(I.getX(k), I.getX(k + 1)); eins(I.getX(k), I.getX(k + 2)); }
-  else for (let k = 0; k < n; k += 3) { eins(k, k + 1); eins(k, k + 2); }
-  const v = new T.Vector3(), W = [], lage = new Map();
-  mesh.updateMatrixWorld(true);
-  for (let i = 0; i < n; i++) {
-    v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld); W.push(v.x, v.y, v.z);
-    const key = Math.round(v.x * 200) + ',' + Math.round(v.y * 200) + ',' + Math.round(v.z * 200);   // nicht verschweißte Kanten
-    const j = lage.get(key); if (j === undefined) lage.set(key, i); else eins(j, i);
-  }
-  const teile = new Map();
-  for (let i = 0; i < n; i++) {
-    const r = find(i); let t = teile.get(r);
-    if (!t) { t = { n: 0, x: 0, z: 0, y0: 1e9, y1: -1e9, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, r: 0, g: 0, b: 0 }; teile.set(r, t); }
-    const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
-    t.n++; t.x += x; t.z += z; t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y);
-    t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z);
-    if (C) { t.r += C.getX(i); t.g += C.getY(i); t.b += C.getZ(i); }
-  }
-  const staemme = [], kronen = [];
-  for (const t of teile.values()) {
-    t.x /= t.n; t.z /= t.n; t.breit = Math.max(t.x1 - t.x0, t.z1 - t.z0);
-    (t.n === 8 && t.breit < 1.5 ? staemme : kronen).push(t);
-  }
-  // Kronen über ihren Stamm hängen (Raster 2 m)
-  const raster = new Map(), zelle = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2);
-  for (const k of kronen) { const z = zelle(k.x, k.z); (raster.get(z) || raster.set(z, []).get(z)).push(k); }
-  const baeume = [];
-  const nimm = (stamm, ks) => {
-    const y0 = stamm ? stamm.y0 : Math.min(...ks.map(k => k.y0)) - 1.5, y1 = Math.max(...ks.map(k => k.y1), stamm ? stamm.y1 : -1e9);
-    const breit = Math.max(...ks.map(k => k.breit), 2), nadel = ks.some(k => k.n === 7), f = ks[0];
-    const c = C && f.n ? [f.r / f.n, f.g / f.n, f.b / f.n] : [0.2, 0.25, 0.15];
-    baeume.push({ x: stamm ? stamm.x : f.x, z: stamm ? stamm.z : f.z, y: y0, h: y1 - y0, breit, nadel, c });
-  };
-  for (const s of staemme) {
-    const ks = [];
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const k of raster.get(Math.floor(s.x / 2 + dx) + ',' + Math.floor(s.z / 2 + dz)) || []) if (!k.weg && Math.hypot(k.x - s.x, k.z - s.z) < 0.8) { ks.push(k); k.weg = true; }
-    if (ks.length) nimm(s, ks);
-  }
-  for (const k of kronen) if (!k.weg) nimm(null, [k]);
-  return baeume;
-}
-function bildBaeumeBauen(mesh, bild) {
-  const baeume = fernBaeumeLesen(mesh);
-  if (!baeume.length) return null;
-  const { texture, uv, attribute, vec2, vec3, float, mix } = T.TSL;
-  bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = 4;
-  // zwei gekreuzte Flächen, Fuß bei 0, 1 × 1
-  const a = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), b = a.clone().rotateY(Math.PI / 2);
-  const geo = T.mergeGeometries ? T.mergeGeometries([a, b]) : (() => { const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, new T.BufferAttribute(new Float32Array([...a.attributes[k].array, ...b.attributes[k].array]), a.attributes[k].itemSize)); g.setIndex([...a.index.array, ...Array.from(b.index.array, x => x + a.attributes.position.count)]); return g; })();
-  const n = baeume.length, spalte = new Float32Array(n), ton = new Float32Array(n * 3);
-  const im = new T.InstancedMesh(geo, null, n), m4 = new T.Matrix4(), q = new T.Quaternion(), pp = new T.Vector3(), ss = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
+// ---------- Bild-Bäume für die Kulisse ----------
+// Je Baum eine Bildfläche, die sich um die Hochachse zur Kamera dreht. liste: sechs Zahlen je Baum (x, y, z, Höhe, Breite, Sorte 0 Eiche, 1 Buche, 2 Tanne, 3 Totbaum); auf den
+// Nachbarinseln sind es deren echte Bäume. baeume_fern.webp (Farbe) und baeume_fern_n.webp (Richtung der Zweige): die vier Sorten
+// nebeneinander, zwei Ansichten übereinander, aus den Wald-Modellen gezeichnet.
+function bildBaeumeBauen(liste, [bild, richtung]) {
+  const { texture, attribute, positionGeometry, varying, vec2, vec3, vec4, float, mix, smoothstep, normalize, cameraPosition, cameraViewMatrix, positionView, positionWorld, max, dot } = T.TSL;
+  bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = STUFE === 'leicht' ? 1 : 4; richtung.anisotropy = STUFE === 'leicht' ? 1 : 2;
+  // eine Fläche je Baum, Fuß bei 0, 1 × 1; sie dreht sich im Shader um die Hochachse zur Kamera. Das zweite Bild trägt die Richtung der
+  // Zweige: so bekommt jede Krone vom Stand der Sonne eine helle und eine dunkle Seite statt einer gleichmäßig grauen Fläche
+  const flaeche = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), geo = new T.InstancedBufferGeometry(), n = liste.length / 6;
+  geo.setIndex(flaeche.index); for (const k of ['position', 'normal', 'uv']) geo.setAttribute(k, flaeche.attributes[k]);
+  const ort = new Float32Array(n * 4), art = new Float32Array(n * 4);
   let saat = 7;
   const zuf = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
-  baeume.forEach((t, i) => {
-    // Nadelkrone → Tanne, Laubkrone → Eiche oder Buche, selten ein Totbaum
-    spalte[i] = t.nadel ? 2 : zuf() < 0.06 ? 3 : zuf() < 0.5 ? 0 : 1;
-    const breit = t.breit * (t.nadel ? 1.25 : 1.3);
-    m4.compose(pp.set(t.x, t.y - 0.3, t.z), q.setFromAxisAngle(Y, zuf() * Math.PI), ss.set(breit, t.h * (t.nadel ? 1.06 : 1.12), breit));
-    im.setMatrixAt(i, m4);
-    // Farbe der Kulisse (dunkel, nach Insel abgestimmt) als Tönung: Helligkeit aus der alten Krone, Farbton aus dem Bild
-    const l = Math.max(0.02, 0.2126 * t.c[0] + 0.7152 * t.c[1] + 0.0722 * t.c[2]), h = Math.min(1.25, Math.max(0.45, l / 0.12)) * (0.88 + zuf() * 0.24);
-    ton.set([h, h, h], i * 3);
-  });
-  geo.setAttribute('spalte', new T.InstancedBufferAttribute(spalte, 1));
-  geo.setAttribute('ton', new T.InstancedBufferAttribute(ton, 3));
-  const mat = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, alphaTest: 0.5, roughness: 0.95, metalness: 0 });
-  const tex = texture(bild, vec2(uv().x.add(attribute('spalte', 'float')).mul(0.25), uv().y));
-  mat.colorNode = tex.rgb.mul(attribute('ton', 'vec3'));
-  mat.opacityNode = tex.a;
-  mat.normalNode = T.TSL.normalViewGeometry;
-  im.material = mat;
-  im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false;
-  im.name = 'bild_baeume';
-  im.instanceMatrix.needsUpdate = true;
-  return im;
+  for (let i = 0; i < n; i++) {
+    const [x, y, z, h, breit, sorte] = liste.slice(i * 6, i * 6 + 6);
+    ort.set([x, y, z, h], i * 4); art.set([breit * (zuf() < 0.5 ? -1 : 1), sorte, zuf() < 0.5 ? 0 : 1, 0.86 + zuf() * 0.28], i * 4);   // Breite unter null: gespiegelt
+  }
+  geo.setAttribute('ort', new T.InstancedBufferAttribute(ort, 4)); geo.setAttribute('art', new T.InstancedBufferAttribute(art, 4)); geo.instanceCount = n;
+  const O = attribute('ort', 'vec4'), A = attribute('art', 'vec4'), Q = positionGeometry, zu = normalize(vec3(cameraPosition.x.sub(O.x), 0, cameraPosition.z.sub(O.z))), quer = vec3(zu.z, 0, zu.x.negate());
+  const mat = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, alphaTest: 0.45, roughness: 0.95, metalness: 0 });
+  mat.positionNode = O.xyz.add(quer.mul(Q.x.mul(A.x))).add(vec3(0, Q.y.mul(O.w), 0));
+  const feld = varying(vec2(Q.x.add(0.5).add(A.y).mul(0.25), Q.y.add(A.z).mul(0.5))), seite = varying(vec4(quer.mul(A.x.sign()), A.w)), vorn = varying(zu), tex = texture(bild, feld), r = texture(richtung, feld).xyz.mul(2).sub(1);
+  mat.colorNode = vec4(tex.rgb.mul(seite.w).mul(LAUBTON), tex.a);
+  mat.alphaTestNode = mix(float(0.5), float(0.3), smoothstep(60, 260, positionView.z.negate()));
+  mat.normalNode = normalize(cameraViewMatrix.mul(vec4(seite.xyz.mul(r.x).add(vec3(0, r.y, 0)).add(vorn.mul(r.z)), 0)).xyz);
+  const gegen = max(dot(normalize(positionWorld.sub(cameraPosition)), LUFT.gestirn), 0), g2 = gegen.mul(gegen);
+  mat.emissiveNode = tex.rgb.mul(GEGENLICHT).mul(g2.mul(g2).mul(0.3).add(0.02));
+  const m = new T.Mesh(geo, mat);
+  m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.name = 'bild_baeume';
+  return m;
 }
 
-// Weiche Leuchttextur: quer gaußförmig, längs Verlauf (Säule) oder rund (Glut am Leuchtfeuer)
-function leuchtTextur(art) {
-  const w = 64, h = art === 'rund' ? 64 : 256, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'), bild = g.createImageData(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = (x + 0.5) / w - 0.5, v = (y + 0.5) / h;                    // v = 0 oben … 1 unten
-    let a;
-    if (art === 'rund') { const r = Math.hypot(u, v - 0.5) * 2; a = Math.exp(-r * r * 4.5) * (1 - Math.min(1, r)); }
-    else { const quer = Math.exp(-(u * u) / 0.018), laengs = Math.pow(v, 1.6) * (v > 0.96 ? (1 - v) / 0.04 * 0.6 + 0.4 : 1); a = quer * laengs; }
-    const i = (y * w + x) * 4; bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = Math.round(a * 255); bild.data[i + 3] = 255;
+// Weiche runde Leuchttextur (Glut am Leuchtfeuer)
+function leuchtTextur() {
+  const w = 64, c = document.createElement('canvas'); c.width = c.height = w;
+  const g = c.getContext('2d'), bild = g.createImageData(w, w);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const r = Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / w - 0.5) * 2, a = Math.exp(-r * r * 4.5) * (1 - Math.min(1, r)), i = (y * w + x) * 4;
+    bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = Math.round(a * 255); bild.data[i + 3] = 255;
   }
   g.putImageData(bild, 0, 0);
   return new T.CanvasTexture(c);
 }
 const leuchtMat = (tex, farbe, op) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: op, alphaMap: tex, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
-// Rote Säule über der Apsis (Höllentor): von überall sichtbar, darum ohne Nebel; Flächen drehen sich zur Kamera (um die Hochachse)
-function saeuleBauen(gruppe, S, mitLicht) {
-  const tex = leuchtTextur('saeule');
-  // breiten: Kern und Schein (Insel 7 steht direkt am Tor: schmal, sonst füllt die Säule das Bild)
-  const [kern, schein] = S.breiten || [10, 38];
-  const flaechen = [[kern, '#e8505a', 0.95], [schein, '#9e1c26', 0.65]].map(([breit, farbe, op]) => {
-    const m = new T.Mesh(new T.PlaneGeometry(breit, S.hoehe), leuchtMat(tex, farbe, op));
-    m.position.set(S.p[0], S.p[1] + S.hoehe / 2 - 2, S.p[2]); m.renderOrder = 5; m.frustumCulled = false;
-    gruppe.add(m);
-    return m;
-  });
-  // rotes Licht auf die Klosterruine nur auf „hoch“ (fern vom Lager, die Säule selbst leuchtet ohne Licht)
-  const licht = mitLicht ? new T.PointLight('#c4222e', 40, 75, 1.4) : null;
-  if (licht) { licht.position.set(S.p[0], S.p[1] + 7, S.p[2]); gruppe.add(licht); }
-  return { flaechen, grund: flaechen.map(f => f.material.opacity), licht, lichtGrund: licht?.intensity ?? 0, p: S.p };
-}
 // Glut über einem fernen Feuer (Leuchtfeuer am Brückenturm), durch den Nebel sichtbar
 function glutBauen(gruppe, p, gr = 7) {
-  const m = new T.Mesh(new T.PlaneGeometry(gr, gr), leuchtMat(leuchtTextur('rund'), '#ff9a4a', 0.75));
+  const m = new T.Mesh(new T.PlaneGeometry(gr, gr), leuchtMat(leuchtTextur(), '#ff9a4a', 0.75));
   m.position.set(p[0], p[1] + 0.6, p[2]); m.renderOrder = 5; m.frustumCulled = false;
   gruppe.add(m);
   return m;
-}
-
-// Kachelbares Rauschen für den Flussnebel (Gitterwerte mit Umlauf, drei Oktaven)
-function nebelTextur(n = 256) {
-  const c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d'), bild = g.createImageData(n, n);
-  let saat = 1574;
-  const zufall = () => ((saat = (saat * 16807) % 2147483647) / 2147483647);
-  const okt = [8, 16, 32].map(k => ({ k, w: Array.from({ length: k * k }, zufall) }));
-  const weich = t => t * t * (3 - 2 * t);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let v = 0, s = 0, amp = 1;
-    for (const { k, w } of okt) {
-      const fx = x / n * k, fy = y / n * k, ix = Math.floor(fx), iy = Math.floor(fy), tx = weich(fx - ix), ty = weich(fy - iy);
-      const a = w[(iy % k) * k + ix % k], b = w[(iy % k) * k + (ix + 1) % k], cc = w[((iy + 1) % k) * k + ix % k], d = w[((iy + 1) % k) * k + (ix + 1) % k];
-      v += amp * ((a * (1 - tx) + b * tx) * (1 - ty) + (cc * (1 - tx) + d * tx) * ty); s += amp; amp *= 0.5;
-    }
-    const a = Math.max(0, Math.min(1, (v / s - 0.38) * 2.4)) * 255, i = (y * n + x) * 4;
-    bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = a; bild.data[i + 3] = 255;
-  }
-  g.putImageData(bild, 0, 0);
-  const t = new T.CanvasTexture(c);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  return t;
-}
-function nebelBauen(gruppe, N, lagen = 3) {
-  const basis = nebelTextur(), breit = N.x[1] - N.x[0], tief = N.z[1] - N.z[0];
-  return N.lagen.slice(0, lagen).map((dy, k) => {
-    const tex = basis.clone(); tex.needsUpdate = true;
-    tex.repeat.set(breit / (90 + k * 30), tief / (70 + k * 20));
-    const m = new T.Mesh(new T.PlaneGeometry(breit, tief).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ color: '#7d8b8a', transparent: true, opacity: [0.32, 0.22, 0.13][k] ?? 0.12, alphaMap: tex, depthWrite: false }));
-    m.position.set((N.x[0] + N.x[1]) / 2, N.y + dy, (N.z[0] + N.z[1]) / 2);
-    m.renderOrder = 4; m.frustumCulled = false;
-    gruppe.add(m);
-    return { tex, vx: 0.004 + k * 0.003, vz: 0.0015 * (k % 2 ? -1 : 1) };
-  });
 }
 
 // ---------- Ferne Bäume (Stufe 2): ab „fernAb“ Metern zeichnet die Karte die Waldbäume selbst, mit stark vereinfachtem Holz
@@ -590,44 +603,29 @@ function fernBauen(wald, gruppe, gltf) {
         if (!v) return;
         const im = new T.InstancedMesh(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), v.material, S.liste.length);
         im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+        if (/_laub$/.test(o.material.name)) im.renderOrder = 12;   // nach den nahen Bäumen (wald.js: 10, 11)
         gruppe.add(im); netze.push(im);
       });
     }
-    // volle Stufe ohne Schatten (zwischen schattenAb und wald.nah): gleiche Netze und Materialien, eigener Zeichenaufruf.
-    // Messung 14.12. (Friedhof, swiftshader mittel): Baumschatten kosteten mehr als die Hälfte der Bildzeit (0,78 → 1,67 ohne)
-    const mitte = (S.stufen[0] || []).filter(m => m.castShadow).map(m => {
-      const im = new T.InstancedMesh(m.geometry, m.material, S.liste.length);
-      im.count = 0; im.castShadow = false; im.receiveShadow = m.receiveShadow; im.frustumCulled = false;
-      gruppe.add(im); return im;
-    });
-    if (netze.length || mitte.length) sorten.push({ S, alle: S.liste, netze, mitte });
+    if (netze.length) sorten.push({ S, alle: S.liste, netze });
   }
   return sorten.length ? sorten : null;
 }
-// Verteilen nach Abstand zur Kamera: < schattenAb Wald-Klasse (volle Stufe mit Schatten), bis nahAb volle Stufe ohne Schatten,
-// bis fernAb wieder die Wald-Klasse (ihre Stufe 1), dahinter das ferne Holz
-function fernVerteilen(fern, kp, fernAb, schattenAb = 0, nahAb = 0) {
-  const F2 = fernAb * fernAb, S2 = schattenAb * schattenAb, N2 = nahAb * nahAb;
+// Verteilen nach Abstand zur Kamera: bis fernAb die Wald-Klasse (ihre zwei Stufen und die Schattenformen), dahinter das ferne Holz
+function fernVerteilen(fern, kp, fernAb) {
+  const F2 = fernAb * fernAb;
   for (const f of fern) {
     const nah = [];
-    let k = 0, j = 0;
+    let k = 0;
     for (const b of f.alle) {
-      const d2 = (b.x - kp.x) ** 2 + (b.z - kp.z) ** 2;
-      if (d2 >= F2 && f.netze.length) {
-        if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;   // fern, ohne Schatten: nur im Sichtfeld
-        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
-        for (const m of f.netze) m.setMatrixAt(k, _m);
-        k++;
-      } else if (d2 >= S2 && d2 < N2 && f.mitte.length) {
-        if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;
-        _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
-        for (const m of f.mitte) m.setMatrixAt(j, _m);
-        j++;
-      } else nah.push(b);
+      if ((b.x - kp.x) ** 2 + (b.z - kp.z) ** 2 < F2) { nah.push(b); continue; }
+      if (!SICHT.sieht(b.x, b.y + f.S.hy * b.gr, b.z, f.S.r * b.gr)) continue;   // fern, ohne Schatten: nur im Sichtfeld
+      _m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(Y, b.dreh), _s.set(b.gr, b.gr, b.gr));
+      for (const m of f.netze) m.setMatrixAt(k, _m);
+      k++;
     }
     f.S.liste = nah;
     for (const m of f.netze) { m.count = k; m.instanceMatrix.needsUpdate = true; }
-    for (const m of f.mitte) { m.count = j; m.instanceMatrix.needsUpdate = true; }
   }
 }
 
@@ -635,27 +633,71 @@ function fernVerteilen(fern, kp, fernAb, schattenAb = 0, nahAb = 0) {
 // Nach dem Vorbild des Helden (held.klon mit eigenen Farben je Rolle, gleiche Clips). Kleidung 16. Jh. in gedeckten Farben;
 // Rollen aus dem Akt-1-Entwurf (Namen Platzhalter). Wer in der Nähe ist, dreht langsam den Kopf, die Figur dreht sich mit.
 const NPC = {
-  feldherr: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8a7a55', leinen: '#b7ad98' }, stand: 'Idle_1' },
-  konrad: { farben: { stoff_wams: '#2b2d31', stoff_hose: '#1e1f22', strumpf: '#26272a', leder: '#1a1410', metall: '#8d8f91', leinen: '#a8a293' }, stand: 'Idle_Sword', waffe: 'schwert' },
-  jost: { farben: { stoff_wams: '#4a3524', stoff_hose: '#2a2620', strumpf: '#3a342b', leder: '#2a1d14', metall: '#4a4843', leinen: '#9c917c' }, stand: 'Idle_2' },
-  haendler: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: 'Idle_3' },
-  heiler: { farben: { stoff_wams: '#6f685a', stoff_hose: '#34312c', strumpf: '#4b463e', leder: '#2a2119', metall: '#55534e', leinen: '#c2b9a5' }, stand: 'Idle' },
-  wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: 'Idle_Sword', waffe: 'schwert' },
+  feldherr: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8a7a55', leinen: '#b7ad98' }, stand: ['Leute_Verschraenkt', 'Leute_Feldherr', 'Idle_1'] },
+  konrad: { farben: { stoff_wams: '#2b2d31', stoff_hose: '#1e1f22', strumpf: '#26272a', leder: '#1a1410', metall: '#8d8f91', leinen: '#a8a293' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
+  jost: { farben: { stoff_wams: '#4a3524', stoff_hose: '#2a2620', strumpf: '#3a342b', leder: '#2a1d14', metall: '#4a4843', leinen: '#9c917c' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  haendler: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Leute_Haendler', 'Idle_3'] },
+  heiler: { farben: { stoff_wams: '#6f685a', stoff_hose: '#34312c', strumpf: '#4b463e', leder: '#2a2119', metall: '#55534e', leinen: '#c2b9a5' }, stand: ['Leute_Heiler', 'Idle'] },
+  wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   // Verwundeter: Kleidung verdreckt, Blut am Wams; liegt an der großen Eiche (bis Verwundet_Sitzen da ist: Rückenlage aus Tod_Rueckwaerts)
   verwundeter: { farben: { stoff_wams: '#3a2d26', stoff_hose: '#2a2722', strumpf: '#36312a', leder: '#21190f', metall: '#4d4b46', leinen: '#7c3a34', haut: '#b39580' } },
   // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün.
   // Eigener Körper (frau), Kleidung: langer Rock, Mantel (hoher Kragen, Messingknöpfe), Schuhe, Haar im Dutt. Das lange Hemd
   // bleibt weg: unter dem Mantel sähe man nur seine Manschetten, und die hingen wie weiße Blätter über die Hände.
   margarete: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97,
-    farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: 'Idle' },
-  stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: 'Idle_Sword', waffe: 'schwert' },
+    farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: ['Leute_Predigt', 'Idle'] },
+  stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
 };
+// Figuren 5.6 (modelle/figuren56/): fertige Figur je Rolle. ton = Farbfaktor der Kleidung (rot, grün, blau), haut = Helligkeit der Haut,
+// groesse = Anteil der Heldengröße. Fehlt die Datei, bleibt der umgefärbte Klon des Helden.
+const FIGUR = {
+  feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
+  heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
+  margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
+  posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
+  sitzt_a: { datei: 'knecht' }, sitzt_b: { datei: 'kanonier', ton: [0.86, 0.90, 0.80], haut: 0.9, groesse: 0.98 },
+  steht_a: { datei: 'kanonier', ton: [0.98, 0.86, 0.78], haut: 1.04 }, steht_b: { datei: 'soeldner', ton: [0.80, 0.86, 0.94], haut: 1.05, groesse: 1.02 },
+  tross: { datei: 'knecht', ton: [1.0, 0.86, 0.72], haut: 0.92, groesse: 0.96 },
+};
+const figurDef = (art) => FIGUR[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art.replace('_tisch', '')];   // am Tisch sitzen dieselben Leute
+// Vorbild je Datei: Klon des Helden mit den neuen Netzen; die Leute sind Klone davon (Geometrie und Bilder geteilt)
+async function vorbildHolen(vorbilder, vorlage, loader, datei) {
+  if (!vorbilder.has(datei)) { const v = vorlage.klon(); vorbilder.set(datei, await figurAnziehen(loader, v, datei) ? v : null); }
+  return vorbilder.get(datei);
+}
+function figurKlonen(vorbild, def) {
+  const k = vorbild.klon({}), [r, g, b] = def.ton || [1, 1, 1];
+  k.skala = vorbild.skala * (def.groesse || 1); k.breiteSetzen(1);
+  k.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(r, g, b); else if (/^Haut/.test(m.name)) m.color.setScalar(def.haut || 1); } });
+  k.stufenMass = 0.7; k.tuchBis = 0;   // viele auf einmal: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
+  return k;
+}
+// Stoff vor dem ersten Bild fallen lassen: Umhang und Schöße kommen aus der Haltung der Vorlage (Arme halb seitlich) und hingen sonst einen
+// Augenblick lang wie Flügel. langsam: erst im ruhigen Stand, dann in die eigene Haltung überblenden, so liegen Hände hinter dem Rücken unter dem Umhang
+function stoffSetzen(k, stand = null, schritte = 45) {
+  if (!k.tuecher?.length) return;
+  const fallen = (n) => { k.huelle.updateMatrixWorld(true); for (let i = 0; i < n; i++) for (const t of k.tuecher) t.bild(1 / 60, k.huelle.position.y, null); };
+  if (stand && k.tuecher.some(t => t.name === 'umhang') && k.hat('Idle')) {
+    const lage = { tempo: 0, amBoden: true, steigt: false };
+    k.gangSetzen({ stand: 'Idle', gehen: 'Walk', laufen: 'Run' }); for (let i = 0; i < 6; i++) k.bild(0.1, lage);
+    fallen(60);
+    k.gangSetzen({ stand, gehen: 'Walk', laufen: 'Run' }); for (let i = 0; i < 70; i++) { k.bild(1 / 60, lage); fallen(1); }
+  }
+  fallen(schritte);
+}
 const npcDef = (art) => NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
-function figurBauen(vorlage, art, p, blick, gruppe, eigene = null) {
+const standVon = (k, l) => l.find(n => k.hat(n)) || 'Idle';
+// Klinge der Wachen: ein Klon des Helden kommt ohne Waffen, jede Wache bekommt ihr eigenes Schwert an die rechte Hand
+const waffeGeben = (k, klinge) => { if (klinge && !k.waffen.schwert) k.waffeAn('schwert', klinge.clone(true), 'R'); };
+// Damit Leute mit derselben Haltung nicht im Gleichtakt wippen: jeder beginnt an einer eigenen Stelle nahe dem Anfang der Schleife
+// (die Bildkarte zeigt den Anfang, der Wechsel Karte → Figur fällt so nicht auf) und atmet in eigenem Tempo
+const eigenerTakt = (k) => { k.standZeit = 1.2 + Math.random() * 1.2; return 0.9 + Math.random() * 0.2; };
+function figurBauen(vorlage, art, p, blick, gruppe, eigene = null, klinge = null) {
   const def = npcDef(art);
   const k = eigene || vorlage.klon(def.farben);
+  if (def.waffe) waffeGeben(k, klinge);
   k.waffeZeigen(def.waffe ? [def.waffe] : []);
-  if (def.stand) k.gangSetzen({ stand: k.hat(def.stand) ? def.stand : 'Idle', gehen: 'Walk', laufen: 'Run' });
+  if (def.stand) k.gangSetzen({ stand: standVon(k, def.stand), gehen: 'Walk', laufen: 'Run' });
   k.huelle.position.fromArray(p); k.huelle.rotation.y = blick;
   // Der Held zeichnet sich immer (frustumCulled aus). Für Figuren, die am Platz bleiben, reicht die Ruhe-Hülle, etwas größer
   // (Sitzen, Arme): außer Sicht kosten sie dann nichts, auch nicht im Schattendurchgang. Messung 13.12.: 13 Figuren ~35 % der Bildzeit.
@@ -672,22 +714,24 @@ function figurBauen(vorlage, art, p, blick, gruppe, eigene = null) {
     o.frustumCulled = true;
   });
   gruppe.add(k.huelle);
-  return { k, art, blick0: blick, blick, phase: Math.random() * 10, schatten: true };
+  return { k, art, blick0: blick, blick, takt: 1, schatten: true };
 }
 // ---------- Menge im Lager als 2D-Figuren (bildfiguren.js) ----------
 // Söldner und Tross des Belagerungsheers in gedeckten Farben (wie die Wachen), je Art eine Haltung. Sie stehen um die Feuer, an den
 // Geschützen, bei den Waffenständern und als Posten an der Palisade. Fern als Bildkarte; die nächsten übernimmt eine echte 3D-Figur
 // aus einem kleinen Vorrat (gleiche Clips und Kleidung, umgefärbt).
 const MENGE = {
-  posten: { farben: NPC.wache.farben, stand: ['Lager_Wache', 'Idle_Sword'] },
-  posten_b: { farben: { stoff_wams: '#2a2624', stoff_hose: '#1b1a19', strumpf: '#24211f', leder: '#1a140f', metall: '#7d7f80', leinen: '#8f8774' }, stand: ['Lager_Wache', 'Idle_Sword'] },
+  posten: { farben: NPC.wache.farben, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
+  posten_b: { farben: { stoff_wams: '#2a2624', stoff_hose: '#1b1a19', strumpf: '#24211f', leder: '#1a140f', metall: '#7d7f80', leinen: '#8f8774' }, stand: ['Leute_Verschraenkt', 'Idle_1'] },
   sitzt_a: { farben: NPC.jost.farben, stand: ['Lager_Sitzen', 'Idle_2'] },
-  sitzt_b: { farben: { stoff_wams: '#2f3a2a', stoff_hose: '#22231f', strumpf: '#2a2b26', leder: '#1e1711', metall: '#6f6d66', leinen: '#9b927f' }, stand: ['Lager_Sitzen', 'Idle_1'] },
-  steht_a: { farben: { stoff_wams: '#4d2a20', stoff_hose: '#262220', strumpf: '#332c27', leder: '#22180f', metall: '#5e5b54', leinen: '#a0937c' }, stand: ['Idle_3', 'Idle'] },
-  steht_b: { farben: { stoff_wams: '#3a3d42', stoff_hose: '#1d1e21', strumpf: '#2a2b2e', leder: '#1b1510', metall: '#8a8c8e', leinen: '#a29a88' }, stand: ['Idle_1', 'Idle'] },
-  tross: { farben: { stoff_wams: '#5e5547', stoff_hose: '#3a342c', strumpf: '#4a4339', leder: '#2b2017', metall: '#55524b', leinen: '#b3a993' }, stand: ['Idle_2', 'Idle'] },
+  sitzt_b: { farben: { stoff_wams: '#2f3a2a', stoff_hose: '#22231f', strumpf: '#2a2b26', leder: '#1e1711', metall: '#6f6d66', leinen: '#9b927f' }, stand: ['Lager_Sitzen_B', 'Lager_Sitzen', 'Idle_1'] },
+  steht_a: { farben: { stoff_wams: '#4d2a20', stoff_hose: '#262220', strumpf: '#332c27', leder: '#22180f', metall: '#5e5b54', leinen: '#a0937c' }, stand: ['Leute_Verschraenkt', 'Idle_3'] },
+  steht_b: { farben: { stoff_wams: '#3a3d42', stoff_hose: '#1d1e21', strumpf: '#2a2b2e', leder: '#1b1510', metall: '#8a8c8e', leinen: '#a29a88' }, stand: ['Leute_Reden', 'Idle_1'] },
+  tross: { farben: { stoff_wams: '#5e5547', stoff_hose: '#3a342c', strumpf: '#4a4339', leder: '#2b2017', metall: '#55524b', leinen: '#b3a993' }, stand: ['Leute_Hueften', 'Idle_2'] },
 };
-const standVon = (k, l) => l.find(n => k.hat(n)) || 'Idle';
+// am Tisch unter den Sonnensegeln: dieselben Leute, Unterarme auf der Platte
+MENGE.sitzt_tisch_a = { ...MENGE.sitzt_a, stand: ['Leute_Tisch', 'Lager_Sitzen', 'Idle_2'] };
+MENGE.sitzt_tisch_b = { ...MENGE.sitzt_b, stand: ['Leute_Tisch_B', 'Lager_Sitzen', 'Idle_1'] };
 // Plätze aus den Teilen des Lagers (insel1.json, teile + marker); jede Stelle wird gegen die Grundrisse der Teile, die Wege und die
 // benannten Figuren geprüft, so steht niemand in einem Zelt oder auf dem Weg des Irrlichts
 function mengePlaetze(M, teile) {
@@ -874,11 +918,11 @@ function lichtungBauen(gruppe, L, stufe) {
     },
     bild(dt) {
       zeit += dt;
-      // Farbe folgt dem Dunst der Tageszeit (Nebelfarbe der Szene), sonst leuchtet der Nebel nachts
-      const fog = gruppe.parent?.fog?.color;
+      // Farbe folgt dem Dunst der Tageszeit, sonst leuchtet der Nebel nachts
+      const fog = LUFT.horizont.value;
       for (const c of karten) {
         c.k.position.x = c.x + Math.sin(zeit * 0.07 + c.saat) * 0.8; c.k.position.z = c.z + Math.cos(zeit * 0.05 + c.saat) * 0.6;
-        if (fog) c.k.material.color.copy(fog).multiplyScalar(1.12);
+        c.k.material.color.copy(fog).multiplyScalar(1.12);
       }
     },
   };
@@ -897,8 +941,7 @@ function uebergaengeBauen(M) {
     schleier = document.createElement('div');
     schleier.style.cssText = 'position:fixed;inset:0;background:#050607;opacity:0;pointer-events:none;transition:opacity .7s ease;z-index:60';
     hinweis = document.createElement('div');
-    hinweis.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);color:#cfc4ab;font:500 16px/1.4 Georgia,"Times New Roman",serif;letter-spacing:.08em;'
-      + 'text-shadow:0 1px 8px #000;opacity:0;transition:opacity .5s ease;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:61;white-space:nowrap';
+    hinweis.className = 'wegHinweis';
     document.body.append(schleier, hinweis);
   };
   const B = {
@@ -972,7 +1015,7 @@ function beuteBauen(gruppe, welt, M) {
   const liste = (M.beute || []).map(b => ({ ...b, offen: false, t: 0, k: null, deckel: null, q0: null }));
   const an = ankunftVon(M)?.meldung;
   if (!liste.length && !an) return null;
-  const neu = [], tex = leuchtTextur('rund'), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
+  const neu = [], tex = leuchtTextur(), _qx = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
   let uhr = 0, angesagt = !an;
   for (const b of liste) {
     if (b.art) teilKollision(welt, { art: b.art, x: b.p[0], y: b.p[1], z: b.p[2], dreh: b.dreh || 0, gr: 1 });
@@ -1003,7 +1046,7 @@ function beuteBauen(gruppe, welt, M) {
         gruppe.add(k); b.k = k;
       }
     },
-    ausrichten(kp) { for (const b of liste) if (b.schein.visible) b.schein.lookAt(kp); },
+    ausrichten(kp) { for (const b of liste) if (b.schein.visible) { b.schein.lookAt(kp); b.nah = Math.min(1, Math.max(0, (32 - b.schein.position.distanceTo(kp)) / 14)); } },   // von fern kein Schein, sonst steht er quer übers Lager im Bild
     bild(dt, hp) {
       uhr += dt;
       if (!angesagt && uhr > 1.5) {
@@ -1020,7 +1063,7 @@ function beuteBauen(gruppe, welt, M) {
           b.schein.visible = b.schein.material.opacity > 0.01;
           continue;
         }
-        b.schein.material.opacity = 0.38 + 0.12 * Math.sin((b.t += dt) * 2.2);
+        b.schein.material.opacity = (0.38 + 0.12 * Math.sin((b.t += dt) * 2.2)) * (b.nah ?? 0);
         if (!hp || Math.hypot(hp.x - b.p[0], hp.z - b.p[2]) > (b.r ?? 1.5) || Math.abs(hp.y - b.p[1]) > 1.6) continue;
         b.offen = true; b.t = 0;
         if (b.merke) merken(b.merke);
@@ -1041,7 +1084,7 @@ function beuteBauen(gruppe, welt, M) {
 function sprengBauen(gruppe, welt, M) {
   const liste = (M.sprengen || []).map((s, i) => ({ ...s, i, zustand: s.merke && gemerkt(s.merke) ? 'offen' : 'zu', t: 0, k: null, fass3: null, glut: null, c: [], gesagt: false }));
   if (!liste.length) return null;
-  const neu = [], tex = leuchtTextur('rund');
+  const neu = [], tex = leuchtTextur();
   let fassVorlage = null;
   for (const s of liste) if (s.zustand === 'zu') s.c = teilKollision(welt, { art: s.art, x: s.p[0], y: s.p[1], z: s.p[2], dreh: s.dreh || 0, gr: 1 });
   const aussen = (s, hp) => (hp.x - s.p[0]) * Math.sin(s.dreh || 0) + (hp.z - s.p[2]) * Math.cos(s.dreh || 0);   // Abstand vor der Vorderseite
@@ -1118,46 +1161,65 @@ function sprengBauen(gruppe, welt, M) {
 // ---------- Aufbau ----------
 export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   if (!D) throw new Error('elbfurt.js: erst await laden()');
+  STUFE = stufe;
   const gruppe = new T.Group();
   gruppe.name = 'elbfurt_insel' + INSEL;
-  LAGER.length = 0;
+  LAGER.length = DRAUSSEN.length = 0;
   szene.add(gruppe);
+  for (const o of szene.children) if (o.name === 'himmel') { o.visible = true; DRAUSSEN.push(o); }
 
   // Boden in Kacheln (höchstens 256 × 256 Felder)
   const h = D.hoehe, boden = bodenMaterial(stufe), KANTE = 160;
   for (let i0 = 0; i0 < h.nx - 1; i0 += KANTE) for (let j0 = 0; j0 < h.nz - 1; j0 += KANTE) {
     const netz = new T.Mesh(kachel(i0, Math.min(h.nx - 1, i0 + KANTE), j0, Math.min(h.nz - 1, j0 + KANTE)), boden);
-    netz.receiveShadow = true; gruppe.add(netz);
+    netz.receiveShadow = true; gruppe.add(netz); DRAUSSEN.push(netz);
   }
   bodenKollision(welt);
 
   // Fluss
   const wasser = new T.Mesh(new T.PlaneGeometry(1100, 120).rotateX(-Math.PI / 2), wasserMaterial());
   wasser.position.set(-10, D.marker.wasser.y, 14);
-  wasser.receiveShadow = true; gruppe.add(wasser);
+  wasser.receiveShadow = true; gruppe.add(wasser); DRAUSSEN.push(wasser);
 
   grenzWaende(welt);
-  // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision)
+  // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision; p.sitz: sitzt schon auf einem Teil)
   const mengePlan = (D.marker.menge || (INSEL === '1' ? mengePlaetze(D.marker, D.teile) : [])).filter(p => MENGE[p.art]);
   if (!D.hockerDa) {
     D.hockerDa = true;
-    for (const p of mengePlan) if (p.art.startsWith('sitzt')) D.teile.push({ art: 'kiste', x: p.p[0], y: p.p[1], z: p.p[2], dreh: p.blick, gr: 0.6, halb: [0.28, 0.19] });
+    for (const p of mengePlan) {
+      // Boden unter den Füßen; wer auf einem Stamm oder einer Bank sitzt, richtet sich nach dem Fuß dieses Teils (die Sitzhöhe steckt im Clip)
+      const t = p.sitz && D.teile.filter(t => t.art === p.sitz).sort((a, b) => Math.hypot(a.x - p.p[0], a.z - p.p[2]) - Math.hypot(b.x - p.p[0], b.z - p.p[2]))[0];
+      p.p[1] = t ? t.y : hoehe(p.p[0], p.p[2]);
+      if (t?.art === 'sonnensegel') p.art = p.art.replace('sitzt_', 'sitzt_tisch_');
+      // wer steht, steht nicht im Sitzstamm: einen Schritt dahinter, Blick über die Sitzenden hinweg ins Feuer
+      if (!p.sitz) for (const st of D.teile) if (st.art === 'sitzstamm') {
+        const dx = p.p[0] - st.x, dz = p.p[2] - st.z, c = Math.cos(st.dreh), s = Math.sin(st.dreh), lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) > st.halb[0] + 0.15 || Math.abs(lz) > st.halb[1] + 0.3) continue;
+        const v = -Math.sign(Math.cos(p.blick - st.dreh)) * (st.halb[1] + 0.5) - lz;   // entlang der Querachse des Stamms, weg vom Feuer
+        p.p[0] += s * v; p.p[2] += c * v; p.p[1] = hoehe(p.p[0], p.p[2]);
+      }
+    }
+    for (const p of mengePlan) if (p.art.startsWith('sitzt') && !p.sitz) D.teile.push({ art: 'kiste', x: p.p[0], y: p.p[1], z: p.p[2], dreh: p.blick, gr: 0.6, halb: [0.28, 0.19] });
   }
   teileKollision(welt);
   waldKollision(welt);
 
   // Wald über die Wald-Klasse (lädt in start.js mit wald.laden), Bausatz-Teile laden wir mit
-  const wald = new Wald(gruppe, welt, D.wald, { stufe });
+  // Bodenbewuchs (bewuchs.js) statt der alten Bodendecker-Karten aus dem Wald-Bausatz
+  const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe });
+  DRAUSSEN.push(bewuchs.gruppe);
+  const wald = new Wald(gruppe, welt, { ...D.wald, boden: [] }, { stufe });
   const waldLaden = wald.laden.bind(wald);
   let teileLaden = null;
   const teile = loader => (teileLaden ??= teileBauen(gruppe, welt, loader, stufe !== 'leicht'));
   let fern = null, fernMal = 0, fernStand = -1;
   const fernAlt = new T.Vector3(1e9, 0, 0), fernAb = stufe === 'leicht' ? 55 : stufe === 'hoch' ? 130 : 80;
   // Bäume werfen nur bis hier Schatten (der Schattenbereich der Sonne reicht 32 m um den Helden, dahinter fällt es nachts kaum auf)
-  const schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
+  wald.schattenAb = stufe === 'leicht' ? 18 : stufe === 'hoch' ? 36 : 24;
   wald.laden = async loader => {
-    const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
-    await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader)]);
+    const fernGltf = loader.loadAsync(ORDNER + 'wald_fern.glb').then(g => { werkstoffe(g.scene, 'wald'); return g; }).catch(e => { console.warn('Elbfurt: wald_fern.glb fehlt', e); return null; });
+    await Promise.all([waldLaden(loader), teile(loader), kulisseLaden(gruppe, loader), bewuchs.laden(loader).catch(e => console.warn('Elbfurt: Bewuchs fehlt', e))]);
+    await werkstoffeBereit();
     fern = fernBauen(wald, gruppe, await fernGltf);
     fernAlt.set(1e9, 0, 0);   // beim nächsten Bild verteilen
   };
@@ -1166,13 +1228,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // start.js ruft je Bild wald.bild(kamera.position): dort hängen Detailstufe der Lager-Teile und, solange start.js
   // result.bild(dt) nicht selbst aufruft, auch Flammen und Licht mit dran
   const waldBild = wald.bild.bind(wald);
-  let uhrAlt = performance.now(), bildExtern = false;
+  let uhrAlt = performance.now(), bildExtern = false, imKampf = false;
   wald.bild = (kp, sofort) => {
     // nahe/ferne Bäume neu verteilen (alle 15 Bilder oder nach 5 m), dann die Wald-Klasse sofort mit der neuen Liste
     if (fern && (sofort || ++fernMal % 15 === 0 || fernAlt.distanceToSquared(kp) > 25 || fernStand !== SICHT.stand)) {
-      fernAlt.copy(kp); fernStand = SICHT.stand; fernVerteilen(fern, kp, fernAb, schattenAb, wald.nah); waldBild(kp, true);
+      fernAlt.copy(kp); fernStand = SICHT.stand; fernVerteilen(fern, kp, fernAb); waldBild(kp, true);
     } else waldBild(kp, sofort);
     lagerLod(kp, sofort);
+    bewuchs.bild(kp, sofort);
     ausrichten(kp);
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - uhrAlt) / 1000);
     uhrAlt = jetzt;
@@ -1180,20 +1243,24 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
 
   // Feuer: Lagerfeuer und Kochstellen mit Flamme und Licht; Laternen nur Flamme
-  const flammen = [], lichter = [];
+  const flammen = [], lichter = [], stellen = new Feuerstellen(gruppe);
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
     const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : f.art === 'fackel' ? 0.16 : f.art === 'glut' ? 0.14 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
+    // Glutnest: gehört auf seinen Trümmerhaufen (Marker und Haufen liegen auf Insel 9 einmal 1,6 m auseinander)
+    if (f.art === 'glut') { const h = D.teile.find(t => t.art === 'v_glut' && Math.hypot(t.x - f.p[0], t.z - f.p[2]) < 2.5); if (h) f.p = [h.x, h.y + 0.1, h.z]; }
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
     gruppe.add(K.gruppe); flammen.push(K);
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
     // Kohlenbecken (Insel 4), Fackeln und Glutnester (Insel 9) nie: dort leuchtet ein gemeinsames Licht (marker.lichter)
     const mitLicht = !['kohlenbecken', 'fackel', 'glut'].includes(f.art) && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
+    // Glut, Funken und Rauch überall; der Schein ersetzt das Punktlicht, wo keins steht (kampf/feuerstellen.js)
+    stellen.dazu({ p: new T.Vector3(...f.p), gr, ...FEUERSTELLE[f.art], schein: mitLicht ? null : FEUERSTELLE[f.art]?.schein });
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
-    const L = new T.PointLight('#ff8a3c', st, weit, 1.6);
+    const L = new T.PointLight('#ff9a4a', st, weit, 1.6);
     L.position.set(f.p[0], f.p[1] + 1.2 * gr + 0.3, f.p[2]);
     // Schatten vom Lagerfeuer kostet sechs Durchgänge (Würfel): nur auf „hoch“ (Messung 13.12.: ohne ihn ~20 % mehr Bilder auf „mittel“)
     L.castShadow = stufe === 'hoch' && f.art === 'lagerfeuer';
@@ -1202,7 +1269,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   }
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
-  if (stufe !== 'leicht') for (const l of D.marker.lichter || []) {
+  // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: l.schein ?? (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 1.7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
+  else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);
     gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3, m: l });
@@ -1210,21 +1279,24 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   for (const l of D.marker.laternen) {
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: 0, tempo: 1.2, saat: flammen.length * 0.7, radius: 0.03, hoehe: 0.09, schritte: 10 });
     K.gruppe.position.fromArray(l.p); gruppe.add(K.gruppe); flammen.push(K);
+    if (l.art === 'laterne') stellen.dazu({ p: new T.Vector3().fromArray(l.p), gr: 0.1, schein: { st: 1.7, weite: 5, hoch: 0 } });
   }
 
-  const saeule = D.marker.saeule ? saeuleBauen(gruppe, D.marker.saeule, stufe === 'hoch') : null;
+  // Insel 7 steht direkt am Höllentor: die Säule wirft Schein auf den Chor und Funken (geht mit ihr aus)
+  if (D.marker.saeule?.breiten) { const p = D.marker.saeule.p; stellen.dazu({ p: new T.Vector3(p[0], p[1], p[2]), m: D.marker.saeule, funken: 11, schein: { st: 11, weite: 15, farbe: '#ff4522', hoch: 2.2, innen: true } }); }
+  stellen.fertig();
+  const saeule = D.marker.saeule ? new Hoellentor(gruppe, D.marker.saeule, stufe === 'hoch') : null;
   const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => glutBauen(gruppe, f.p));
   let deko = null;   // Lichtung (Bodennebel-Karten drehen sich mit)
+  const uhrKamera = new T.Vector3();   // letzter Ort der Kamera (Irrlicht: nah daran blasser)
   const ausrichten = (kp) => {
+    uhrKamera.copy(kp);
     deko?.ausrichten(kp);
-    if (saeule) for (const f of saeule.flaechen) f.rotation.y = Math.atan2(kp.x - f.position.x, kp.z - f.position.z);
+    saeule?.ausrichten(kp);
     for (const g of gluten) g.lookAt(kp);
     BEUTE?.ausrichten(kp);
     SPRENG?.ausrichten(kp);
   };
-  // Flussnebel: „hoch“ drei Lagen, „mittel“ zwei, „leicht“ keine (große durchsichtige Flächen kosten Füllrate)
-  const nebel = D.marker.nebel && !klein ? nebelBauen(gruppe, D.marker.nebel, stufe === 'hoch' ? 3 : 2) : [];
-
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
   const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick }));
@@ -1245,13 +1317,18 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   gruppe.userData.figuren = figurenListe; gruppe.userData.irrlicht = irrlicht;   // für Prüfskripte
   // 2D-Figuren: Bildkarten für ferne Leute (benannte Figuren ab NAH, die Menge im Lager), dazu ein kleiner Vorrat echter 3D-Figuren,
   // der die nächsten aus der Menge übernimmt
-  const NAH = stufe === 'hoch' ? 30 : stufe === 'mittel' ? 22 : 16, VORRAT = stufe === 'hoch' ? 5 : stufe === 'mittel' ? 3 : 2;
-  let bilder = null;
+  const NAH = stufe === 'hoch' ? 30 : stufe === 'mittel' ? 22 : 16, VORRAT = stufe === 'hoch' ? 8 : stufe === 'mittel' ? 5 : 3;
+  // aus der Nähe nie eine Bildkarte: wer näher als IMMER steht, ist auf jeder Stufe eine 3D-Figur (am Feuer sitzen bis zu sechs beisammen)
+  const IMMER = 9, HOECHSTENS = 8;
+  let bilder = null, klinge = null;
   const menge = [], vorrat = [];
   gruppe.userData.menge = menge; gruppe.userData.vorrat = vorrat;
   const posieren = (k) => { for (let i = 0; i < 14; i++) k.bild(0.1, { tempo: 0, amBoden: true, steigt: false }); };
   const umfaerben = (v, art) => {
     const def = MENGE[art];
+    v.k.gangSetzen({ stand: standVon(v.k, def.stand), gehen: 'Walk', laufen: 'Run' });
+    v.art = art;
+    if (v.neu) return;   // Figur 5.6: Kleidung ist fertig gemalt
     v.k.innen.traverse(o => {
       if (!o.isMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -1259,19 +1336,30 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         if (rolle) m.color?.set(def.farben[rolle]);
       }
     });
-    v.k.gangSetzen({ stand: standVon(v.k, def.stand), gehen: 'Walk', laufen: 'Run' });
-    v.art = art;
+    if (def.waffe) waffeGeben(v.k, klinge);
+    v.k.waffeZeigen(def.waffe ? [def.waffe] : []);
   };
-  const bildfigurenBauen = (vorlage, renderer) => {
+  const bildfigurenBauen = async (vorlage, renderer, loader, vorbilder) => {
     const plaetze = mengePlan;
     const arten = [], weg = [];
     for (const f of figurenListe) if (!f.liegt) { posieren(f.k); arten.push({ name: 'npc:' + f.art, k: f.k }); }
     for (const art of [...new Set(plaetze.map(p => p.art))].filter(a => MENGE[a])) {
-      const k = vorlage.klon(MENGE[art].farben);
+      const def = figurDef(art), vb = def && loader ? await vorbildHolen(vorbilder, vorlage, loader, def.datei) : null;
+      const k = vb ? figurKlonen(vb, def) : vorlage.klon(MENGE[art].farben);
       k.gangSetzen({ stand: standVon(k, MENGE[art].stand), gehen: 'Walk', laufen: 'Run' });
+      if (MENGE[art].waffe) { waffeGeben(k, klinge); k.waffeZeigen([MENGE[art].waffe]); }
       posieren(k);
       arten.push({ name: art, k });
-      (vorrat.length < VORRAT ? vorrat : weg).push({ k, art, f: null });
+      if (!vb) { (vorrat.length < VORRAT ? vorrat : weg).push({ k, art, f: null }); continue; }
+      // Figuren 5.6 lassen sich nicht umfärben: je Art ein paar eigene Klone (teilen Geometrie, Bilder und Clips), höchstens VORRAT zugleich zu sehen
+      vorrat.push({ k, art, f: null, neu: true });
+      // genug für die größte Runde, in der dieselbe Art beieinander sitzt oder steht
+      const P = plaetze.filter(p => p.art === art), runde = Math.max(...P.map(a => P.filter(b => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < IMMER * 1.5).length));
+      for (let n = Math.min(P.length, Math.max(Math.ceil(VORRAT * 0.6), Math.min(4, runde))); n > 1; n--) {
+        const z = figurKlonen(vb, def); z.gangSetzen({ stand: standVon(z, MENGE[art].stand), gehen: 'Walk', laufen: 'Run' });
+        if (MENGE[art].waffe) { waffeGeben(z, klinge); z.waffeZeigen([MENGE[art].waffe]); }
+        vorrat.push({ k: z, art, f: null, neu: true });
+      }
     }
     if (!arten.length) return;
     // auf „leicht“ werfen die Figuren keinen echten Schatten: dort bleibt der weiche Fleck auch unter den 3D-Figuren
@@ -1299,29 +1387,38 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const figuren = async (vorlage, loader, renderer = null) => {
     heldRef = vorlage;
+    if (M.npc && loader) klinge = await loader.loadAsync(KLINGE).then(g => g.scene, () => null);
+    const vorbilder = new Map();   // Figuren 5.6 je Datei; alle zugleich laden
+    const dateien = new Set([...Object.keys(M.npc || {}), ...(M.verwundeter ? ['verwundeter'] : []), ...(renderer ? mengePlan.map(p => p.art) : [])].map(a => figurDef(a)?.datei).filter(Boolean));
+    if (loader) await Promise.all([...dateien].map(d => vorbildHolen(vorbilder, vorlage, loader, d)));
     for (const [name, n] of Object.entries(M.npc || {})) {
       // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
       const def = npcDef(name);
       let eigene = null;
-      if (def?.koerper && loader) {
+      const fd = figurDef(name), vb = fd && vorbilder.get(fd.datei);
+      if (vb) eigene = figurKlonen(vb, fd);
+      else if (def?.koerper && loader) {
         try {
           eigene = await new Held().laden(loader, def.koerper, { kleidung: def.kleidung, rollen: def.farben, clips: vorlage.clips, groesse: def.groesse });
           eigene._fp = vorlage._fp; eigene._dt = vorlage._dt;
         } catch (e) { console.warn('Figur ' + name + ': eigener Körper fehlt, Klon des Helden', e); eigene = null; }
       }
-      figurenListe.push(figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene));
+      const f = figurBauen(vorlage, name, n.p, n.blick, gruppe, eigene, klinge);
+      if (vb) stoffSetzen(f.k, standVon(f.k, def.stand || []));
+      figurenListe.push(f);
       // stehende Leute (Wachen, Margarete): schmale Säule, sonst lief der Held in sie hinein (Video 16.12.); Boden-Suche und Kamera übergehen sie
       festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28).setCollisionGroups(GRUPPE_FIGUR);
     }
     if (M.verwundeter) {
-      const V0 = M.verwundeter, f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe);
+      const V0 = M.verwundeter, vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
       else f.k.halte('Tod_Rueckwaerts', { zeit: f.k.dauer('Tod_Rueckwaerts'), voll: true, ein: 0 });
-      f.liegt = true;
+      f.liegt = true; if (vb) { posieren(f.k); stoffSetzen(f.k); }
       figurenListe.push(f);
       if (V0.phiole) gruppe.add(phioleBauen(V0.phiole));
     }
-    if (renderer) try { bildfigurenBauen(vorlage, renderer); } catch (e) { console.warn('2D-Figuren:', e); bilder = null; }
+    if (renderer) try { await bildfigurenBauen(vorlage, renderer, loader, vorbilder); } catch (e) { console.warn('2D-Figuren:', e); bilder = null; }
+    for (const f of figurenListe) if (!f.liegt) f.takt = eigenerTakt(f.k);
   };
   const _hv = new T.Vector3();
   const SCHATTEN_AB = stufe === 'hoch' ? 35 : stufe === 'mittel' ? 20 : 0, SICHT_AB = stufe === 'hoch' ? 140 : stufe === 'mittel' ? 100 : 70;
@@ -1332,15 +1429,15 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     if (mengeTakt <= 0) {
       mengeTakt = 0.25;
       for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
-      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).slice(0, vorrat.length);
+      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).filter((m, i) => i < VORRAT || (i < HOECHSTENS && m.ab < IMMER));
       for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
       for (const m of nahe) {
         if (m.v) continue;
-        const v = vorrat.find(x => !x.f);
-        if (!v) break;
+        const v = vorrat.find(x => !x.f && x.art === m.art) || vorrat.find(x => !x.f && !x.neu);
+        if (!v) continue;
         if (v.art !== m.art) umfaerben(v, m.art);
         v.f = m; m.v = v; m.blick = m.blick0;
-        v.k.huelle.position.fromArray(m.p); v.k.huelle.rotation.y = m.blick; v.k.huelle.visible = true;
+        v.k.huelle.position.fromArray(m.p); v.k.huelle.rotation.y = m.blick; v.k.huelle.visible = true; v.takt = eigenerTakt(v.k); stoffSetzen(v.k);
         bilder.zeigen(m.karte, false);
       }
     }
@@ -1353,7 +1450,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         m.blick += Math.max(-1.6 * dt, Math.min(1.6 * dt, wd));
         v.k.huelle.rotation.y = m.blick;
       }
-      v.k.bild(dt, { tempo: 0, amBoden: true, steigt: false });
+      // ab 8 m bewegt sich die Figur nur jedes zweite Bild, das spart die Rechenzeit für die zusätzlichen Figuren wieder ein
+      v.acc = (v.acc || 0) + dt;
+      if (m.ab > 8 && v.acc < 0.03) continue;
+      v.k.bild(v.acc * (v.takt || 1), { tempo: 0, amBoden: true, steigt: false }); v.acc = 0;
     }
   };
   const figurenBild = (dt) => {
@@ -1376,10 +1476,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         f.k.huelle.visible = nah; bilder.zeigen(f.karte, !nah);
       } else f.k.huelle.visible = ab < SICHT_AB;
       f.acc = (f.acc || 0) + dt;
-      if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
+      if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc * f.takt, { tempo: 0, amBoden: true, steigt: false }); f.acc = 0; }
     }
     if (bilder && menge.length && hp) mengeBild(dt, hp);
-    irrlicht?.bild(dt, hp || null);
+    irrlicht?.bild(dt, hp || null, uhrKamera, imKampf);
     uebergaenge?.bild(dt, hp || null);
     beute?.bild(dt, hp || null);
     spreng?.bild(dt, hp || null);
@@ -1389,19 +1489,15 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const schritt = (dt) => {
     zeit += dt;
     figurenBild(dt);
+    bewuchs.schritt(dt, heldRef?.huelle?.position);
     deko?.bild(dt);
     for (const K of flammen) K.U.zeit.value += dt;
+    stellen.schritt(dt, uhrKamera);
     for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
-    for (const n of nebel) { n.tex.offset.x += n.vx * dt; n.tex.offset.y += n.vz * dt; }
-    if (saeule) {
-      // marker.saeule.an (0 … 1): Insel 7 löscht die Säule, wenn das Tor verschüttet ist (kampf/apsis.js)
-      const puls = 0.5 + 0.5 * Math.sin(zeit * 1.1), an = D.marker.saeule.an ?? 1;
-      saeule.flaechen.forEach((f, k) => { f.material.opacity = saeule.grund[k] * (0.82 + 0.18 * puls) * an; f.visible = an > 0.005; });
-      if (saeule.licht) saeule.licht.intensity = saeule.lichtGrund * (0.8 + 0.3 * puls) * an;
-    }
+    saeule?.schritt(dt);
     for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
   };
-  const bild = (dt) => { bildExtern = true; schritt(dt); };
+  const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };
 
   // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
@@ -1412,7 +1508,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const HANDLICHT = stufe === 'leicht' ? 7 : 4;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, drin: false, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
+    drinnen: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
     bild(dt, fuss) {
       let ziel = 0, drin = false;
       for (const r of M.drinnen) {
@@ -1420,6 +1516,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         drin = true; ziel = Math.max(ziel, Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)));
       }
       this.drin = drin;
+      // marker.blind [{ x0, x1, z0, z1, oben, rand, y1 }]: von hier sieht man nicht hinaus, also Gelände, Wald und Friedhof gar nicht erst zeichnen
+      const blind = (M.blind || []).find(r => fuss.x > r.x0 && fuss.x < r.x1 && fuss.z > r.z0 && fuss.z < r.z1 && fuss.y < r.oben) || null;
+      if (blind !== this.blind) {
+        this.blind = blind;
+        SICHT.nurIn(blind && { x0: blind.x0 - 2, x1: blind.x1 + 2, z0: blind.z0 - 2, z1: blind.z1 + blind.rand, y1: blind.y1 });
+        for (const o of DRAUSSEN) o.visible = !blind;
+        if (saeule) saeule.blind = !!blind;
+      }
       this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;
       handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
@@ -1435,7 +1539,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
     gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
-    marker: M, bild, figuren, innen, beute, spreng,
+    marker: M, bild, figuren, innen, beute, spreng, stellen,
+    rituale: D.teile.filter(t => t.art === 'ritualkreis' || t.art === 'k_ritual').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: (t.art === 'k_ritual' ? 2.1 : 3.4) * (t.gr || 1) })),
     uebergang: uebergaenge,   // start.js: gemeinsam führt der Ersteller (darf, beiWechsel, folgen)
   };
 }

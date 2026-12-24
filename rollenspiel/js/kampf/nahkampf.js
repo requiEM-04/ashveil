@@ -1,15 +1,15 @@
 // Nahkampf-Einschläge (Effekte-Paket 08.12., Wunsch: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
 // und sahen zu skizzenhaft aus). Wird in Zauberbild eingehängt (siehe EINBAU.md, Teil „Nahkampf-Treffer“):
-//   import { NAHKAMPF } from './nahkampf.js?v=n0.116';  Object.assign(Zauberbild.prototype, NAHKAMPF);
+//   import { NAHKAMPF } from './nahkampf.js?v=n0.118';  Object.assign(Zauberbild.prototype, NAHKAMPF);
 //   im Konstruktor vor dem Vorab-Bauen: this._nahPools(szene);   in bild(dt): this._nahSchritt(welt, kam);
 // Öffentlich (in spiegel.js ZAUBERBILD eintragen): bodenSchlag, luftSchlag, trefferStoff. Sie rufen keine anderen
 // öffentlichen Methoden auf, nur Werkzeuge (funkenRegen, rauchWolke, staubRing, blitzLicht, ton, wackeln) und _Helfer.
 // Regeln: Bodenbild nur auf echtem Boden (Strahl nach unten). In der Luft: Luftstoß an der Waffe, kein Bodenbild.
 // Statt flacher Farb-Plättchen (effekte.splitter): echte Steinsplitter, Risse im Boden, Krumen, Staub in Bodenfarbe.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.116';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.116';
-import { UMGEBUNG } from './feuer.js?v=n0.116';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.118';
+import { Fels, Risse, erdeFarben } from './erde.js?v=n0.118';
+import { UMGEBUNG } from './feuer.js?v=n0.118';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -28,7 +28,7 @@ export const NAHKAMPF = {
     this.krumenHell = T.TSL.uniform(0.1); this.faserHell = T.TSL.uniform(0.3);
     this.nah = {
       risse: new Risse(szene, 8),
-      splitter: new Fels(szene, 'splitter', Math.round(220 * Math.max(0.5, n)), { schatten: false, erde: 0.6, massstab: 2.2 }),
+      splitter: new Fels(szene, 'splitter', Math.round(220 * Math.max(0.5, n)), { schatten: false, erde: 0.3 }),
       brocken: new Fels(szene, 'brocken', 16),
       krumen: new Funken(szene, Math.round(500 * Math.max(0.5, n)), { deck: T.TSL.uniform(1), hell: this.krumenHell }),
       fasern: new Funken(szene, 240, { deck: T.TSL.uniform(1), hell: this.faserHell }),
@@ -66,7 +66,8 @@ export const NAHKAMPF = {
   // licht: Anteil des Blitzlichts (0 bei Schlägen direkt am Helden: das Licht färbte Held und Boden rot)
   bodenSchlag(b, { st = 1, r = 2, licht = 1 } = {}) {
     const E = this.element, N = this.nah, m = b.clone();
-    N.risse.setzen({ p: m, radius: 0.5 + r * 0.55, dauer: 7, auf: 0.1, flaeche: 0.5 });
+    N.risse.setzen({ p: m, radius: 0.8 + r * 0.7, dauer: 7, auf: 0.1, flaeche: 0.65 });
+    this.erd?.stoss.setzen({ p: m, groesse: 0.8 + 0.75 * st, breit: 1.25, dauer: 0.62 + 0.14 * st, staub: 0.8 });
     this._splitter(m.clone().setY(m.y + 0.12), Math.round(8 + 8 * st), { v0: 2, v1: 4 + 3 * st, g: 0.85, boden: m.y });
     if (st >= 1) for (let i = 0; i < 2; i++) N.brocken.setzen({ p: m.clone().add(v3(zw(-0.3, 0.3), 0.15, zw(-0.3, 0.3))), v: v3(zw(-2, 2), zw(2.5, 4), zw(-2, 2)), groesse: zw(0.06, 0.1), leben: zw(2.5, 3.5), sinken: 0.6, prall: 0.3, boden: m.y });
     this._krumen(m.clone().setY(m.y + 0.08), Math.round(40 * st), { richtung: v3(0, 1, 0), buendel: 0.3, v0: 2, v1: 4 + 3 * st, boden: m.y });
@@ -132,9 +133,9 @@ export const NAHKAMPF = {
   },
   // Treffer an Stoff (Übungspuppe: Leinenstaub + Strohfasern; Gegner: nur Staub aus der Kleidung). Element nur als Hauch
   trefferStoff(p, richtung = v3(0, 0, 1), st = 1, { puppe = true } = {}) {
-    const d = richtung.clone().normalize(), farbe = leinen();   // kein Licht: ein Punktlicht direkt an der Puppe färbt sie orange
-    for (let i = 0; i < 4; i++) this.ballen.setzen({ p: p.clone().addScaledVector(d, 0.05), v: d.clone().multiplyScalar(zw(0.4, 1.0)).add(v3(zw(-0.3, 0.3), zw(0, 0.3), zw(-0.3, 0.3))), leben: zw(0.6, 1.0), groesse: [0.12, zw(0.35, 0.5) * st], deck: puppe ? 0.7 : 0.4, farbe, auftrieb: 0.08, luft: 4, ein: 0.01 });
-    for (let i = 0; i < Math.round((puppe ? 9 : 4) * st); i++) { const q = d.clone().add(v3(zw(-0.7, 0.7), zw(-0.3, 0.6), zw(-0.7, 0.7))).normalize(); this.ballen.setzen({ p: p.clone(), v: q.multiplyScalar(zw(2, 4.5)), leben: zw(0.9, 1.7), groesse: [0.05, zw(0.3, 0.55)], deck: puppe ? 0.5 : 0.3, farbe, auftrieb: 0.06, luft: 3.6, ein: 0.02 }); }
+    const d = richtung.clone().normalize(), farbe = puppe ? leinen() : leinen().map(x => x * 0.45);   // aus dunkler Kleidung kommt kein heller Leinenstaub (stand am Tag als weißes Wölkchen neben dem Helden). Kein Licht: ein Punktlicht direkt an der Puppe färbt sie orange
+    for (let i = 0; i < 4; i++) this.ballen.setzen({ p: p.clone().addScaledVector(d, 0.05), v: d.clone().multiplyScalar(zw(0.4, 1.0)).add(v3(zw(-0.3, 0.3), zw(0, 0.3), zw(-0.3, 0.3))), leben: zw(0.6, 1.0), groesse: [0.12, zw(0.35, 0.5) * st], deck: puppe ? 0.7 : 0.26, farbe, auftrieb: 0.08, luft: 4, ein: 0.01 });
+    for (let i = 0; i < Math.round((puppe ? 9 : 4) * st); i++) { const q = d.clone().add(v3(zw(-0.7, 0.7), zw(-0.3, 0.6), zw(-0.7, 0.7))).normalize(); this.ballen.setzen({ p: p.clone(), v: q.multiplyScalar(zw(2, 4.5)), leben: zw(0.9, 1.7), groesse: [0.05, zw(0.3, 0.55)], deck: puppe ? 0.5 : 0.18, farbe, auftrieb: 0.06, luft: 3.6, ein: 0.02 }); }
     if (puppe) for (let i = 0; i < Math.round(26 * st); i++) { const q = d.clone().add(v3(zw(-0.9, 0.9), zw(-0.2, 1.0), zw(-0.9, 0.9))).normalize(); this.nah.fasern.setzen({ p: p.clone().addScaledVector(q, 0.05), v: q.multiplyScalar(zw(1.5, 5.5)), leben: zw(1.0, 2.0), farbe: STROH[zuf() < 0.5 ? 0 : 1], breite: zw(0.012, 0.02), schwer: 0.3, luft: 2.4, streck: zw(0.06, 0.1), boden: p.y - 1.4 }); }
     this.ton('puff', { gain: 0.25, dauer: 0.3 }, p);
   },

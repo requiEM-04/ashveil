@@ -2,7 +2,8 @@
 // Einmal beim Start laden (fetch + decodeAudioData), abspielen über den Haupt-Regler aus klang.js (gleiche Lautstärke,
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
-import { ausgang } from '../../../js/klang.js?v=n0.116';
+import { Vector3 } from 'drei';
+import { ausgang } from '../../../js/klang.js?v=n0.118';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -61,7 +62,42 @@ const LISTE = {
   glocke: ['glocke', 2, 1.15],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
+  // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
+  lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };
+// Unterton (15.12., Vorbild-Videos: dort liegen 38–58 % der Energie unter 60 Hz, bei unseren Dateien im Mittel 14 %):
+// Tiefbass-Schicht unter Treffern und allem, was größer ist, genau die Formel der Hörprobe (sound/werkzeug/unterton.py).
+// Sinus fällt von f0 auf f1 (Gleitzeit tg), 8 ms weich an, Abfall Dauer/3,2, am Ende sauber auf 0; leise die Oktave dazu
+// (damit kleine Boxen ihn andeuten), bei Ulti/groß ein tiefes Rumpeln 22–70 Hz. Setzt 12 ms vor der lautesten Stelle der Datei ein
+// (höchstens 0,25 s nach dem Anstieg), Spitze = Stärke × Spitze der Datei. Schwünge, Würfe, Schritte, Bewegung bleiben ohne.
+const UT_STUFE = {   // f0, f1, Gleitzeit, Dauer, Oktave, Rumpeln
+  ulti: [62, 30, 0.35, 1.8, 0.2, 0.55], gross: [66, 33, 0.25, 1.1, 0.2, 0.35],
+  faehigkeit: [72, 38, 0.15, 0.7, 0.22, 0], treffer: [85, 48, 0.06, 0.32, 0.25, 0],
+};
+const UT_STAERKE = { aus: 0, mittel: 0.45, stark: 0.75 };
+// Stufe je Ton (wie die Lautstärke-Stufen oben) und Stärke nach der Wahl in der Hörprobe „Unterton wie in den Reels“
+// 'aus' | 'mittel' | 'stark' je Stufe. Solange nicht gewählt ist: aus (die Töne klingen wie gewählt)
+export const UT_WAHL = { ulti: 'aus', gross: 'aus', faehigkeit: 'aus', treffer: 'aus' };
+const UT_GRUPPE = {
+  ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
+  gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke',
+  faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
+    'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden',
+  treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag',
+};
+// Knistern an Feuerstellen (feuerstellen.js): wartet auf dieselbe Wahl. Solange aus, werden die Dateien auch nicht geladen
+export const FEUER_TON = { an: false };
+// UT_EINZELN überschreibt einzelne Töne (z. B. { railgun: 'stark' })
+const UT_EINZELN = {};
+const UNTERTON = {};
+for (const [stufe, namen] of Object.entries(UT_GRUPPE)) for (const n of namen.split(' ')) UNTERTON[n] = stufe;
+const utStaerke = n => UT_STAERKE[UT_EINZELN[n] || UT_WAHL[UNTERTON[n]]] || 0;
+const UT_PUFFER = new Map();   // Stufe → AudioBuffer (einmal je Kontext gebaut)
+const HUELLE = new WeakMap();  // Datei-Puffer → { spitze, h (Hüllkurve je 5 ms) }
+
 const PUFFER = new Map();   // name → [AudioBuffer]
 const letzte = new Map();   // name → zuletzt gespielte Variante (nie zweimal hintereinander dieselbe)
 const zuletzt = new Map();  // name → Zeit des letzten Starts (für abstand)
@@ -73,18 +109,42 @@ export const ohr = { kamera: null };
 // ab 15 m zusätzlich dumpfer (Tiefpass in spiele). Gilt auch für die gebauten Zauber-Töne (zauberbild.ton).
 export const abstandsPegel = d => Math.max(0.15, Math.pow(1 + Math.max(0, d - 6) / 14, -0.85));
 
+// ---------- Mischung ab 23.12. (die Dateien selbst bleiben, wie sie gewählt wurden) ----------
+// 1. Richtung: alle Dateien sind mono und kamen bisher genau aus der Mitte. Jetzt sitzt ein Ton dort, wo er entsteht: links/rechts je nach
+//    Blickrichtung, hinter der Kamera etwas dumpfer. Eigene Hiebe und Schüsse bleiben in der Mitte (nah am Helden kaum Versatz).
+// 2. Staffel: ein Rundschlag auf sechs Gegner startete sechsmal denselben Ton im selben Augenblick, der Begrenzer drückte dann alles zusammen.
+//    Jetzt kurz nacheinander und jeder leiser als der vorige, höchstens vier.
+// 3. Platz für das Große: Ulti und Explosionen drücken die übrigen Töne für einen Moment um 5 dB, statt mit ihnen am Begrenzer zu kleben.
+// 4. Ferne: mehr Nachklang im Verhältnis zum trockenen Ton.
+const GROSS = new Set(('ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun blitz_explosion gift_explosion ' +
+  'wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall wuchtschlag erdstoss glocke').split(' '));
+const STAFFEL = [1, 0.62, 0.42, 0.3], STAFFEL_T = 0.07;
+const staffel = new Map();   // name → { t, n }
+let NEBEN = null;            // Regler für alles außer GROSS (je Audio-Kontext)
+const neben = a => { if (NEBEN?.context !== a.ac) { NEBEN = a.ac.createGain(); NEBEN.connect(a.haupt); } return NEBEN; };
+const _zu = new Vector3(), _re = new Vector3(), _vor = new Vector3();
+// Lage zur Kamera: { d (m), pan (−1 … 1), hinten (0 … 1) }
+function lage(p) {
+  const k = ohr.kamera; if (!p || !k) return { d: 0, pan: 0, hinten: 0 };
+  _zu.copy(p).sub(k.position); const d = _zu.length(); if (d < 0.5) return { d, pan: 0, hinten: 0 };
+  _zu.multiplyScalar(1 / d); _re.setFromMatrixColumn(k.matrixWorld, 0); _vor.setFromMatrixColumn(k.matrixWorld, 2).negate();
+  const weit = Math.max(0, Math.min(1, (d - 2) / 5));
+  return { d, pan: _zu.dot(_re) * 0.75 * weit, hinten: Math.max(0, -_zu.dot(_vor)) * weit };
+}
+
 export function laden() {
   if (laedt) return laedt;
   const a = ausgang(); if (!a) return (laedt = Promise.resolve());
+  for (const st of new Set(Object.keys(UNTERTON).filter(utStaerke).map(n => UNTERTON[n]))) utPuffer(a.ac, st);   // gleich bauen, nicht erst beim ersten Treffer
   const ogg = !!document.createElement('audio').canPlayType?.('audio/ogg; codecs="vorbis"');
   const eins = async datei => {
     try {
       const r = await fetch(PFAD + datei + (ogg ? '.ogg' : '.mp3'));
       if (!r.ok) return null;
-      return await a.ac.decodeAudioData(await r.arrayBuffer());
+      const buf = await a.ac.decodeAudioData(await r.arrayBuffer()); huelleMessen(buf); return buf;
     } catch (e) { return null; }
   };
-  laedt = Promise.all(Object.entries(LISTE).map(async ([name, [stamm, n]]) => {
+  laedt = Promise.all(Object.entries(LISTE).filter(([name]) => FEUER_TON.an || !/^(lagerfeuer|scheit)$/.test(name)).map(async ([name, [stamm, n]]) => {
     const l = (await Promise.all(Array.from({ length: n }, (_, i) => eins(`${stamm}_${i + 1}`)))).filter(Boolean);
     if (l.length) PUFFER.set(name, l);
   }));
@@ -101,24 +161,116 @@ export function spiele(name, { pegel = 1, tief = 0, tempo = 1, nach = 0, p = nul
   if (abstand > 0) { const z = zuletzt.get(name) ?? -1e9; if (a.ac.currentTime - z < abstand) return true; zuletzt.set(name, a.ac.currentTime); }
   if (!a.hoerbar) return true;   // stumm geschaltet oder noch nicht freigegeben: nichts nachholen
   let g = LISTE[name][2] * pegel;
-  let d = 0;
-  if (p && ohr.kamera) { d = p.distanceTo(ohr.kamera.position); g *= abstandsPegel(d); }
+  const { d, pan, hinten } = lage(p);
+  if (d) g *= abstandsPegel(d) * (1 - 0.15 * hinten);
   if (g < 0.01) return true;
+  const jetzt = a.ac.currentTime + Math.max(0, nach);
+  let start = jetzt;
+  { const s = staffel.get(name), n = s && Math.abs(jetzt - s.t) < STAFFEL_T ? s.n + 1 : 0;
+    if (n >= STAFFEL.length) return true;
+    staffel.set(name, { t: n ? s.t : jetzt, n }); g *= STAFFEL[n]; start += n * 0.016; }
   let i = Math.floor(Math.random() * l.length);
   if (l.length > 1 && i === letzte.get(name)) i = (i + 1) % l.length;
   letzte.set(name, i);
   try {
     const q = a.ac.createBufferSource(); q.buffer = l[i];
     q.playbackRate.value = (0.95 + Math.random() * 0.1) * Math.pow(2, -tief / 12) * tempo;
-    const v = a.ac.createGain(); v.gain.value = g;
-    if (d > 15) { const tp = a.ac.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.value = Math.max(900, 14000 / (1 + (d - 15) / 12)); q.connect(tp).connect(v); }
-    else q.connect(v);
-    v.connect(a.haupt);
-    q.start(a.ac.currentTime + Math.max(0, nach), Math.max(0, ab));
+    let aus = q; const v = a.ac.createGain();
+    const hoch = Math.min(d > 15 ? Math.max(900, 14000 / (1 + (d - 15) / 12)) : 20000, hinten > 0.2 ? 11000 - 5000 * hinten : 20000);
+    if (hoch < 20000) { const tp = a.ac.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.value = hoch; aus.connect(tp); aus = tp; }
+    // Der Panner dämpft einen Mono-Ton in der Mitte um 3 dB: hier ausgeglichen, damit die abgestimmten Pegel gelten
+    if (Math.abs(pan) > 0.03) { const x = a.ac.createStereoPanner(); x.pan.value = pan; aus.connect(x); aus = x; g *= Math.SQRT2; }
+    v.gain.value = g; aus.connect(v);
+    const gross = GROSS.has(name); v.connect(gross ? a.haupt : neben(a));
+    if (a.hallEin && d > 10) { const h = a.ac.createGain(); h.gain.value = 1.6 * Math.min(1, (d - 10) / 40); v.connect(h).connect(a.hallEin); }
+    if (gross && g > 0.35) { const n = neben(a).gain; n.cancelScheduledValues(start); n.setTargetAtTime(0.56, start, 0.012); n.setTargetAtTime(1, start + 0.26, 0.2); }
+    q.start(start, Math.max(0, ab));
+    if (UNTERTON[name] && utStaerke(name)) unterton(a.ac, [UNTERTON[name], utStaerke(name)], l[i], v, start, Math.max(0, ab), q.playbackRate.value);
   } catch (e) { /* ohne Ton weiter */ }
   return true;
 }
 export const hat = name => PUFFER.has(name);
+
+// Dauerton an einem Ort (Lagerfeuer): läuft in Schleife, folgt Abstand und Blickrichtung, nur einer je Name.
+// st: 0 … 1 (0 blendet aus und beendet ihn). Je Bild aufrufen; bleibt der Aufruf aus (Pause, Inselwechsel), blendet er von selbst aus
+const SCHLEIFEN = new Map();
+export function schleife(name, p, st = 1) {
+  let q = SCHLEIFEN.get(name); const a = ausgang(), l = PUFFER.get(name);
+  if (!q) {
+    if (st <= 0.004 || !l || !a?.hoerbar) return;
+    try {
+      q = { s: a.ac.createBufferSource(), v: a.ac.createGain(), x: a.ac.createStereoPanner(), stumm: 0, uhr: -1 }; q.s.buffer = l[Math.floor(Math.random() * l.length)]; q.s.loop = true; q.v.gain.value = 0;
+      q.s.connect(q.x).connect(q.v).connect(neben(a)); q.s.start(0, Math.random() * q.s.buffer.duration); SCHLEIFEN.set(name, q);
+    } catch (e) { return; }
+  }
+  const t = a.ac.currentTime; if (t - q.uhr < 0.1) return; q.uhr = t;
+  const { pan } = lage(p), g = q.v.gain;
+  g.cancelScheduledValues(t); g.setTargetAtTime(LISTE[name][2] * Math.SQRT2 * st, t, 0.15); g.setTargetAtTime(0, t + 0.6, 0.2); q.x.pan.setTargetAtTime(pan, t, 0.1);
+  if (st > 0.004) q.stumm = 0; else if (!q.stumm) q.stumm = t; else if (t - q.stumm > 1) { try { q.s.stop(); q.v.disconnect(); } catch (e) { /* schon aus */ } SCHLEIFEN.delete(name); }
+}
+
+// Hüllkurve einer Datei (Betrag, gleitend über 10 ms, je 5 ms ein Wert) und ihre Spitze, für den Einsatz des Untertons
+function huelleMessen(buf) {
+  const sr = buf.sampleRate, n = buf.length, k = buf.numberOfChannels, w = Math.max(1, Math.round(0.01 * sr)), schritt = Math.round(0.005 * sr);
+  const P = new Float64Array(n + 1), ka = Array.from({ length: k }, (_, c) => buf.getChannelData(c)); let spitze = 0;
+  for (let i = 0; i < n; i++) {
+    let x = 0; for (let c = 0; c < k; c++) x += ka[c][i]; x = Math.abs(x / k);
+    if (x > spitze) spitze = x; P[i + 1] = P[i] + x;
+  }
+  const h = new Float32Array(Math.ceil(n / schritt));
+  for (let j = 0; j < h.length; j++) { const i = j * schritt, von = Math.max(0, i - (w >> 1)), bis = Math.min(n, von + w); h[j] = (P[bis] - P[von]) / w; }
+  HUELLE.set(buf, { spitze, h });
+}
+// Unterton-Puffer je Stufe (Formel wie sound/werkzeug/unterton.py), auf Spitze 1 gebracht
+function utPuffer(ac, stufe) {
+  let b = UT_PUFFER.get(stufe); if (b && b.sampleRate === ac.sampleRate) return b;
+  const [f0, f1, tg, dauer, okt, rump] = UT_STUFE[stufe], sr = ac.sampleRate, n = Math.round(dauer * sr), att = Math.round(0.008 * sr);
+  const y = new Float32Array(n); let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; ph += 2 * Math.PI * (f1 + (f0 - f1) * Math.exp(-t / tg)) / sr;
+    let e = Math.exp(-t / (dauer / 3.2)) * Math.min(1, Math.max(0, (dauer - t) / 0.12));
+    if (i < att) e *= 0.5 - 0.5 * Math.cos(Math.PI * i / (att - 1));
+    y[i] = (Math.sin(ph) + okt * Math.sin(2 * ph)) * e;
+  }
+  if (rump) {
+    // tiefes Rumpeln: Rauschen (fester Startwert), Bandpass 22–70 Hz (je 4. Ordnung), eigene Hüllkurve
+    let s = 1; const zufall = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const r = new Float32Array(n);
+    for (let i = 0; i < n; i++) r[i] = Math.sqrt(-2 * Math.log(1 - zufall())) * Math.cos(2 * Math.PI * zufall());
+    for (const q of [0.5412, 1.3066]) { biquad(r, 'hp', 22, q, sr); biquad(r, 'lp', 70, q, sr); }
+    let m = 1e-9; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(r[i]));
+    const an = Math.round(0.03 * sr);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr; let e = Math.exp(-t / (dauer / 2.5)) * Math.min(1, Math.max(0, (dauer - t) / 0.2)); if (i < an) e *= i / an;
+      y[i] += rump * r[i] / m * e;
+    }
+  }
+  let m = 1e-9; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(y[i]));
+  for (let i = 0; i < n; i++) y[i] /= m;
+  b = ac.createBuffer(1, n, sr); b.getChannelData(0).set(y); UT_PUFFER.set(stufe, b);
+  return b;
+}
+function biquad(x, art, f, q, sr) {
+  const w = 2 * Math.PI * f / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+  const b0 = (art === 'hp' ? (1 + c) / 2 : (1 - c) / 2) / a0, b1 = (art === 'hp' ? -(1 + c) : 1 - c) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const v = x[i], o = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; x[i] = o; }
+}
+// Unterton zu einer gespielten Datei: läuft über denselben Regler wie die Datei (gleicher Pegel, gleicher Abstand)
+function unterton(ac, [stufe, k], buf, ziel, t0, ab, rate) {
+  const m = HUELLE.get(buf); if (!m || !m.spitze) return;
+  try {
+    // lauteste Stelle ab dem hörbaren Teil, höchstens 0,25 s nach dem Anstieg (lange Töne: Schlag am Anfang)
+    const h = m.h, von = Math.min(h.length - 1, Math.round(ab / 0.005));
+    let p = von; for (let j = von; j < h.length; j++) if (h[j] > h[p]) p = j;
+    let an = von; while (an < p && h[an] <= 0.5 * h[p]) an++;
+    const tSpitze = Math.min(p, an + 50) * 0.005;
+    const s = ac.createBufferSource(); s.buffer = utPuffer(ac, stufe);
+    const g = ac.createGain(); g.gain.value = k * m.spitze;
+    s.connect(g); g.connect(ziel);
+    s.start(t0 + Math.max(0, (tSpitze - ab) / rate - 0.012));
+  } catch (e) { /* ohne Unterton weiter */ }
+}
 
 // Bass-Unterbau, selbst erzeugt: Druck unter Schwung und Treffer. Tiefer Sinus mit Tonhöhenfall plus leichte Sättigung,
 // damit der Druck auch auf kleinen Lautsprechern als Wucht ankommt (Obertöne von 100–300 Hz).

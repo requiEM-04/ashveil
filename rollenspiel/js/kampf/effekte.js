@@ -1,6 +1,11 @@
-// Gezeichnete, leuchtende Effekte (Funken, Blitz, Ringe, Hiebbogen, Kugeln, Strahlen) und Bodenformen
-// für Ankündigungen und Zauber-Vorschau. Alles additiv, ohne Tiefe zu schreiben, damit es leuchtet und nicht verdeckt.
+// Effekte der Welt und der Gegner: Mündungsfeuer, Pulverrauch, Splitter, Druckwellen, Vorwarnungen, Explosionen, Bannfäden.
+// Gleicher Stoff wie die Zauber des Helden: zauberbild.js hängt sich als `bilder` an und leiht seine Teilchen (Funken, Rauch, Gestein,
+// Lichter); dazu kommen Zeichen am Boden (zeichen.js), Lichtpunkte, rote Bannfäden und zwei Explosionen aus dem Bilderbuch.
+// Früher flache Sprites mit Farbverlauf und Plättchen ohne Licht (daher das weiße Dreieck, das bei Treffern durchs Bild flog).
 import * as T from 'drei';
+import { Zeichen } from './zeichen.js?v=n0.118';
+import { Blitze, Feuerballen, Lichtpunkte, Schweif, schwungMaterial, zuf, zw } from './teilchen.js?v=n0.118';
+import { feuerKoerper, paletteU, paletteSetzen } from './feuer.js?v=n0.118';
 
 function leuchtTextur(innen = 1, weich = 0.5) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -13,27 +18,18 @@ function leuchtTextur(innen = 1, weich = 0.5) {
   g.fillStyle = v; g.fillRect(0, 0, 128, 128);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
-function streifenTextur() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 32;
-  const g = c.getContext('2d');
-  const v = g.createLinearGradient(0, 0, 256, 0);
-  v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(0.75, 'rgba(255,255,255,0.8)'); v.addColorStop(1, 'rgba(255,255,255,1)');
-  g.fillStyle = v; g.fillRect(0, 0, 256, 32);
-  const q = g.createLinearGradient(0, 0, 0, 32);
-  q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.5, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,1)');
-  g.globalCompositeOperation = 'destination-out'; g.fillStyle = q; g.fillRect(0, 0, 256, 32);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
-}
-
 const ADD = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false };
-// Gemeinsame Formen (nie freigegeben): Ebene 1 × 1 (Strahl, Splitter, skaliert), Ring (Druckwelle), Bogen (Hieb, Halbmesser 1)
-const EBENE = new T.PlaneGeometry(1, 1);
-const RING = new T.RingGeometry(0.8, 1, 48);
-const BOGEN = new T.RingGeometry(0.72, 1, 40, 1, -Math.PI * 0.55, Math.PI * 1.1);
-for (const g of [EBENE, RING, BOGEN]) g.userData.fest = true;
+// Gemeinsame Form (nie freigegeben): Ebene 1 × 1 (gerader Strahl, skaliert)
+const EBENE = new T.PlaneGeometry(1, 1); EBENE.userData.fest = true;
 const POOL_MAX = 600;   // je Art höchstens so viele ruhende Objekte
 // Auf hellem Grund (graues Testgelände) verschwindet additives Licht: dort normal mischen und Farben satter machen
 const DECKEND = { transparent: true, depthWrite: false, blending: T.NormalBlending, toneMapped: false };
+// Feuer der Gegner: Pulver brennt gelb und rußig, der Zirkel karmesin mit fast schwarzem Leib
+paletteSetzen('pulver', ['#0c0301', '#4a1003', '#d8420a', '#ff962e', '#ffdc96']);
+paletteSetzen('zirkel', ['#000000', '#160203', '#7c0b10', '#e23a1c', '#ffa468']);
+const _c = new T.Color(), linear = (farbe, k = 1) => { _c.set(farbe); return [_c.r * k, _c.g * k, _c.b * k]; };
+// Farbe als Licht: auf gleiche Helligkeit gebracht, damit dunkles Karmesin genauso glüht wie Gelb
+const glut = (farbe, k) => { _c.set(farbe); const m = Math.max(_c.r, _c.g, _c.b, 0.05); return [_c.r / m * k, _c.g / m * k, _c.b / m * k]; };
 
 export class Effekte {
   constructor(szene, { hell = false } = {}) {
@@ -41,11 +37,23 @@ export class Effekte {
     this.hell = hell;
     this.art = hell ? DECKEND : ADD;
     this.liste = [];
-    this.bleibend = [];      // Materialien, die lange leben (Schweif): wechseln mit Tag und Nacht mit
+    this.klingenstoff = new Map();   // Stoff der Klingen-Schweife je Farbe
     this.schweife = [];      // Netze der Schweife (zum Vorwärmen sichtbar, sonst nur beim Schwingen)
     this.glanz = leuchtTextur(1, 0.55);
     this.kern = leuchtTextur(1, 0.3);
-    this.streifen = streifenTextur();
+    this.bilder = null;      // Zauberbild (hängt sich im Konstruktor an): Kamera, Funken, Ballen, Gestein, Lichter
+    this.zeichen = new Zeichen(szene);
+    this.punkte = new Lichtpunkte(szene, 48);
+    this.faden = new Blitze(szene, 6);
+    this.faden.U.huelle.value.set('#070203'); this.faden.U.kern.value.setRGB(5.2, 1.5, 0.9); this.faden.U.mitte.value.setRGB(2.6, 0.18, 0.14);
+    const russ = T.TSL.uniform(new T.Color('#1c1815'));
+    this.brand = { pulver: new Feuerballen(szene, 40, paletteU('pulver'), russ), zirkel: new Feuerballen(szene, 110, paletteU('zirkel'), russ) };
+    this.koerper = [];
+    for (const palette of ['pulver', 'zirkel']) for (let i = 0; i < 2; i++) {
+      const k = feuerKoerper('explosion', { palette, rauchFarbe: palette === 'pulver' ? '#2e2a26' : '#191012', schimmer: palette === 'pulver' ? 1 : 0.55 }); k.palette = palette; k.frei = true; k.seit = 0;
+      k.gruppe.position.set(0, -500, 0); k.gruppe.visible = false; szene.add(k.gruppe); this.koerper.push(k);
+    }
+    this.uhr = 0;
     this.wackeln = 0;
     this.stopp = 0;
     // Pools (Review Punkt 2): Funke, Blitz, Ring, Strahl, Rauch und Splitter samt eigenem Material werden nach dem Effekt
@@ -80,7 +88,6 @@ export class Effekte {
   hellSetzen(hell) {
     if (hell === this.hell) return;
     this.hell = hell; this.art = hell ? DECKEND : ADD;
-    for (const b of this.bleibend) { b.mat.blending = this.art.blending; b.mat.color.set(this.f(b.farbe)); b.mat.needsUpdate = true; }
   }
 
   // Farbe für den Untergrund: auf hellem Grund satter und etwas dunkler, Weiß bleibt Weiß
@@ -96,17 +103,23 @@ export class Effekte {
   // des letzten Exemplars Shader und Pipeline weg, und der nächste Schuss oder Hieb baut sie neu (Ruckler bis 2 Bilder/s).
   vorwaermen(p) {
     const n0 = this.liste.length, V = p.clone();
-    this.blitz(V, '#ffd08a', 1, 0.1); this.funken(V, '#ffc06a', 4, 2, 0.2);
-    this.rauch(V, { n: 2, farbe: '#b3ada3', groesse: 0.4, dauer: 0.5, richtung: new T.Vector3(0, 0, 1) }); this.rauch(V, { n: 2 });
-    this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)), '#ffe2b0', 0.04, 0.07, false); this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)));
-    this.splitter(V, { n: 3 }); this.splitter(V, { n: 3, richtung: new T.Vector3(0, 1, 0) }); this.ring(V, '#e8cf94', 1, 0.3);
+    this.strahl(V, V.clone().add(new T.Vector3(0, 0, 2)), '#ffe2b0', 0.04, 0.07, false);
+    this._neu(this.sprite('#ffd38a', 0.1, this.kern), 1);
     this.halter = this.liste.splice(n0).map(e => e.obj);
-    for (const sw of this.schweife) if (!sw.m.visible) { sw.warm = true; sw.m.visible = true; }   // Shader beim Laden bauen
+    for (const sw of this.schweife) if (!sw.m.visible) sw.waermen(V);   // Shader beim Laden bauen
     for (const o of this.halter) o.traverse(x => { x.frustumCulled = false; });
+    // Pools mit einem Teilchen weit unter der Welt; die Netze bleiben sichtbar, bis vorwaermenEnde sie leert
+    this.zeichen.vorwaermen(); this.punkte.setzen({ p: V.clone(), dauer: 0.05 });
+    for (const B of Object.values(this.brand)) B.setzen({ p: V.clone(), leben: 0.05 });
+    this.faden.setzen(V.clone(), V.clone().add(new T.Vector3(0, 1, 0)), { leben: 0.05, breite: 0.3 });
+    const kam = this.bilder?.kam;
+    if (kam) { this.punkte.schritt(0.001, kam); this.faden.schritt(0.001, kam); for (const B of Object.values(this.brand)) B.schritt(0.001, kam); }
+    for (const k of this.koerper) { k.gruppe.position.copy(V); k.gruppe.visible = true; }
   }
   vorwaermenEnde() {
     for (const o of this.halter || []) o.visible = false;
-    for (const sw of this.schweife) if (sw.warm) { sw.warm = false; sw.m.visible = false; }
+    for (const sw of this.schweife) sw.kalt();
+    for (const k of this.koerper) if (k.frei) { k.gruppe.visible = false; k.gruppe.position.set(0, -500, 0); }
   }
 
   _neu(obj, dauer, schritt) {
@@ -126,234 +139,183 @@ export class Effekte {
   // Fläche aus gemeinsamer Form mit eigenem (gepooltem) Material
   _flaeche(art, geo, mat) {
     const voll = art + (this.hell ? 'h' : 'a');
-    const m = this._hole(voll, () => new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, ...mat })));
+    const m = this._hole(voll, () => new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, forceSinglePass: true, ...mat })));
     m.material.opacity = 1;
     return m;
   }
 
-  // Lichtblitz an einem Punkt
+  // Lichtblitz an einem Punkt: heißer Kern mit Hof, ab gut 1 m Größe auch Licht auf Boden und Figuren
   blitz(p, farbe = '#ffd9a0', groesse = 2.4, dauer = 0.22) {
-    const s = this.sprite(farbe, groesse, this.kern); s.position.copy(p);
-    this._neu(s, dauer, (e, u) => { s.material.opacity = (1 - u) ** 1.6; s.scale.setScalar(groesse * (0.7 + u * 0.6)); });
+    this.punkte.setzen({ p: p.clone(), farbe: glut(farbe, 3.2), groesse, dauer: dauer * 1.25, hof: 0.3 });
+    if (groesse >= 1.2) this._licht(p, farbe, Math.min(9, groesse * 2.4), Math.min(12, 2 + groesse * 2.2), dauer * 1.6);
+  }
+  // Boden dicht unter p (Strahl ab knapp darüber, damit er nicht auf dem Körper darüber landet); nichts da: weit unten
+  _boden(p) { const h = this.bilder.bodenHoehe?.(p.x, p.z, p.y - 3); return h == null || !isFinite(h) ? p.y - 8 : h; }
+  // Eigener Aufruf am Netz-Spiegel vorbei (spiegel.js umwickelt die öffentlichen Methoden; sonst käme alles doppelt beim Mitspieler an)
+  _eigen(name, ...a) { return Effekte.prototype[name].apply(this, a); }
+  // Licht auf der Umgebung: weich an, stetig aus (kein Flackern)
+  _licht(p, farbe, spitze, weite, dauer) {
+    const B = this.bilder; if (!B) return;
+    const c = glut(farbe, 1), L = B.licht(_c.setRGB(...c).clone(), weite), s = spitze * B.nachtF() * 0.55;
+    B.lauf(e => { const u = e.t / dauer; if (u >= 1) { L.aus(); return false; } L.setzen(p, s * Math.min(1, e.t / 0.05) * (1 - u) ** 2); }, true);
   }
 
-  // Funken fliegen auseinander und fallen
+  // Funken fliegen auseinander, ziehen eine Spur, kühlen ab und prallen am Boden ab
   funken(p, farbe = '#ffb15a', n = 14, tempo = 6, dauer = 0.5) {
+    const B = this.bilder; if (!B) return;
+    const boden = this._boden(p), f = glut(farbe, 5);
     for (let i = 0; i < n; i++) {
-      const s = this.sprite(farbe, 0.16 + Math.random() * 0.12, this.kern);
-      s.position.copy(p);
-      const v = new T.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.1, Math.random() - 0.5).normalize().multiplyScalar(tempo * (0.4 + Math.random() * 0.8));
-      this._neu(s, dauer * (0.6 + Math.random() * 0.6), (e, u, dt) => {
-        v.y -= 14 * dt; s.position.addScaledVector(v, dt);
-        s.material.opacity = 1 - u; s.scale.setScalar((0.2 + 0.1 * (1 - u)) * (1 - u * 0.5));
-      });
+      const v = new T.Vector3(zw(-1, 1), zw(-0.15, 1), zw(-1, 1)).normalize();
+      B.funken.setzen({ p: p.clone().addScaledVector(v, zw(0.02, 0.14)), v: v.multiplyScalar(tempo * zw(0.35, 1.25)), leben: dauer * zw(0.6, 1.6), farbe: f, breite: zw(0.008, 0.017), schwer: 0.85, luft: 1.4, wirr: 3, boden });
     }
   }
 
-  // Ring am Boden, der sich ausbreitet (Druckwelle)
+  // Druckwelle über den Boden. In der Luft (Wasserspiegel, Schild) trägt sie nichts, dort zieht Dunst nach außen
   ring(p, farbe = '#ff8a3c', radius = 3, dauer = 0.45) {
-    const m = this._flaeche('ring', RING, this.art); m.material.color.set(this.f(farbe));
-    m.rotation.x = -Math.PI / 2; m.position.copy(p).y += 0.06;
-    this._neu(m, dauer, (e, u) => { const r = 0.3 + radius * (1 - (1 - u) ** 3); m.scale.setScalar(r); m.material.opacity = (1 - u) ** 1.3; });
+    const R = radius + 0.3;
+    this.zeichen.setzen({ art: 'welle', p, farbe, r: 0.3, dauer: dauer * 1.3, fn: (h, u) => { h.r = 0.3 + (R - 0.3) * (1 - (1 - u) ** 2.6); h.kraft = (1 - u) ** 1.2; } });
   }
 
-  // Hiebbogen: ein leuchtender Halbkreis vor der Figur, entlang der Schlagebene
-  hiebBogen(mitte, blick, farbe = '#ffd08a', radius = 1.6, schwer = false) {
-    const g = new T.Group();
-    const bogen = this._flaeche('bogen', BOGEN, { map: this.streifen, ...this.art }); bogen.material.color.set(this.f(farbe));
-    bogen.scale.setScalar(radius);
-    bogen.rotation.set(-Math.PI / 2 + (schwer ? 1.1 : 0.35), 0, 0);
-    g.add(bogen);
-    g.position.copy(mitte); g.rotation.y = blick;
-    this._neu(g, schwer ? 0.32 : 0.22, (e, u) => { bogen.material.opacity = (1 - u) ** 1.5; bogen.rotation.z = -u * 0.9; g.scale.setScalar(1 + u * 0.15); });
+  // Explosion aus dem Bilderbuch mit Licht, Funken, Druckwelle und aufgeworfenem Boden. stoff: 'pulver' (Fass, Kanone) oder 'zirkel'
+  feuer(p, r = 1.5, { stoff = 'pulver', dauer = 1.6, erde = true, welle = r * 2 } = {}) {
+    const B = this.bilder; if (!B) return;
+    const by = this._boden(p), am = p.y - by < r * 0.9 + 0.3, farbe = stoff === 'pulver' ? '#ff9a3c' : '#ff3a24';
+    const L = this.koerper.filter(k => k.palette === stoff), k = L.find(x => x.frei) || L.reduce((a, b) => (a.seit < b.seit ? a : b)), griff = k.griff = {};
+    k.frei = false; k.seit = this.uhr; k.gruppe.visible = true; k.U.saat.value = zuf() * 7; k.U.kraft.value = stoff === 'pulver' ? 0.8 : 0.7; k.U.rauch.value = 1.3; k.form({ radius: r });
+    k.gruppe.position.set(p.x, am ? by - 0.04 * r : p.y - r * 0.5, p.z);
+    B.lauf(e => {
+      if (k.griff !== griff) return false;
+      const a = Math.min(1, e.t / dauer); k.U.alter.value = 0.04 + 0.96 * a ** 0.82; k.U.deck.value = 1 - Math.max(0, (a - 0.8) / 0.2);
+      k.U.rauch.value = 1.3 - (stoff === 'pulver' ? 0.3 : 0.5) * Math.min(1, a * 1.8);   // der Ruß wird dünner, sonst steht der Held im Dunkeln
+      if (a >= 1) { k.frei = true; k.gruppe.visible = false; k.gruppe.position.set(0, -500, 0); return false; }
+    }, true);
+    this._licht(p.clone().setY(Math.max(p.y, by + 0.6)), farbe, 5 + r * 3, 4 + r * 3.4, 0.7);
+    for (let i = 0, n = Math.round(4 + r * 3); i < n; i++) {
+      const v = new T.Vector3(zw(-1, 1), zw(0.2, 1.1), zw(-1, 1)).normalize();
+      this.brand[stoff].setzen({ p: p.clone().addScaledVector(v, r * 0.3), v: v.multiplyScalar(r * zw(2.2, 5)), groesse: [0.1 * r, zw(0.22, 0.4) * r], leben: zw(0.35, 0.7), kraft: 1, luft: 2.2, auftrieb: 1.6, boden: by });
+    }
+    this._eigen('funken', p, farbe, Math.round(14 + 12 * r), 4 + 3 * r, 0.7);
+    if (welle && p.y - by < r * 2) this._eigen('ring', p.clone().setY(by + 0.04), farbe, welle, 0.5);
+    if (am && erde) {
+      B._stoss?.(p.clone().setY(by), r * 1.15, { staub: 0.3 });
+      this._eigen('splitter', p.clone().setY(by + 0.15), { n: Math.round(6 + 5 * r), tempo: 3 + 1.6 * r, groesse: 0.07 + 0.02 * r });
+    }
   }
 
-  // Leuchtende Kugel (Geschoss); gibt das Objekt zurück, Bewegung macht der Aufrufer
-  kugel(farbe = '#ff7a2a', groesse = 0.7) {
-    const g = new T.Group();
-    const a = this.sprite(farbe, groesse * 1.8); const b = this.sprite('#fff1d6', groesse * 0.6, this.kern);
-    g.add(a, b);
-    this.szene.add(g);
-    return g;
+  // Feuerspur: eine Flammenwand rennt in dauer s von a nach b über den Boden (Peitsche des Gefäßes)
+  feuerspur(a, b, { stoff = 'zirkel', dauer = 0.2, hoehe = 1 } = {}) {
+    const B = this.bilder; if (!B) return;
+    const d = b.clone().sub(a), weit = d.length(), farbe = stoff === 'pulver' ? '#ff9a3c' : '#ff3a24'; d.divideScalar(weit || 1);
+    let bis = 0, stoss = 1;
+    B.lauf(e => {
+      const ziel = Math.min(weit, weit * e.t / dauer);
+      for (; bis < ziel; bis += 0.36) {
+        const p = a.clone().addScaledVector(d, bis); p.y = this._boden(p.setY(p.y + 0.4)) + 0.06;
+        for (let i = 0; i < 3; i++) this.brand[stoff].setzen({ p: p.clone().add(new T.Vector3(zw(-0.3, 0.3), zw(0, 0.2), zw(-0.25, 0.25))), v: new T.Vector3(zw(-0.5, 0.5), zw(1.4, 3.6) * hoehe, zw(-0.5, 0.5)).addScaledVector(d, zw(0.5, 2.4)), groesse: [0.2, zw(0.5, 0.95) * hoehe], leben: zw(0.5, 0.95), kraft: 0.8, von: 0.03, luft: 2.2, auftrieb: 1.2, boden: p.y });
+        if (bis >= stoss) { stoss += 1.5; B._stoss?.(p, zw(0.6, 0.9) * hoehe, { staub: 0.35 }); this._eigen('funken', p, farbe, 6, 4, 0.5); this._eigen('splitter', p, { n: 3, tempo: 3, groesse: 0.06 }); }
+      }
+      return bis >= weit ? false : undefined;
+    }, true);
+    this._licht(a.clone().lerp(b, 0.5).add(new T.Vector3(0, 0.8, 0)), farbe, 7, weit * 0.75, 0.6);
+  }
+
+  // Mündungsfeuer: kurze Stichflamme in Schussrichtung, zwei seitliche Zungen, Licht auf Hand und Boden
+  muendung(m, r, kraft = 1) {
+    const quer = new T.Vector3(-r.z, 0, r.x).normalize(), g = 0.16 * kraft;
+    // Stichflamme: hinten dick, vorn spitz, vordere Ballen schneller
+    for (let i = 0; i < 9; i++) this.brand.pulver.setzen({ p: m.clone().addScaledVector(r, 0.04 + i * 0.085 * kraft), v: r.clone().multiplyScalar((3 + i * 2.2) * kraft).add(new T.Vector3(zw(-0.3, 0.3), zw(-0.2, 0.4), zw(-0.3, 0.3))), groesse: [g * 0.4, g * (1.15 - i * 0.09)], leben: zw(0.09, 0.15), kraft: 1.5, von: 0.02, luft: 9, auftrieb: 0.4 });
+    for (const s of [-1, 1]) this.brand.pulver.setzen({ p: m.clone().addScaledVector(quer, s * 0.03), v: quer.clone().multiplyScalar(s * 3 * kraft).addScaledVector(r, 1.4), groesse: [g * 0.3, g * 0.75], leben: 0.1, kraft: 1.3, von: 0.02, luft: 9 });
+    this._eigen('blitz', m.clone().addScaledVector(r, 0.16 * kraft), '#ffc27a', 0.6 * kraft, 0.05);
+    this._licht(m.clone().addScaledVector(r, 0.5), '#ffc27a', 3.5 * kraft, 5 * kraft, 0.13);
+    this._eigen('funken', m.clone().addScaledVector(r, 0.12), '#ffb060', Math.round(9 * kraft), 5, 0.22);
+    this._eigen('rauch', m.clone().addScaledVector(r, 0.3), { n: Math.round(8 * kraft), farbe: '#a8a298', groesse: 0.5 * kraft, dauer: 2.1, richtung: r, tempo: 1.6 });
+  }
+  // Leuchtspur einer Kugel: ein Faden, der wirklich fliegt (statt eines Strichs, der kurz in der Luft steht)
+  leuchtspur(a, b, { farbe = '#ffd9a0', tempo = 240, breite = 0.016 } = {}) {
+    const B = this.bilder; if (!B) return; const d = b.clone().sub(a), weit = d.length(); if (weit < 0.3) return;
+    B.funken.setzen({ p: a.clone(), v: d.multiplyScalar(tempo / weit), leben: weit / tempo, farbe: glut(farbe, 7), breite, schwer: 0, luft: 0, wirr: 0, streck: 0.02 });
   }
   weg(obj) { this._weg(obj); }
 
-  // Spur hinter einer Kugel
-  spur(p, farbe, groesse = 0.5) {
-    const s = this.sprite(farbe, groesse); s.position.copy(p);
-    this._neu(s, 0.25, (e, u) => { s.material.opacity = (1 - u) * 0.6; s.scale.setScalar(groesse * (1 - u * 0.6)); });
-  }
-
-  // Strahl von a nach b (Blitz, Linie)
+  // Strahl von a nach b: mit zacken ein Bannfaden (verästelt, rot glühend, danach steht kurz ein schwarzer Riss), sonst eine gerade Linie
   strahl(a, b, farbe = '#8fe6ff', breite = 0.5, dauer = 0.28, zacken = true) {
-    const g = new T.Group();
-    const teile = zacken ? 9 : 1;
-    const pkt = [a.clone()];
-    for (let i = 1; i < teile; i++) {
-      const p = a.clone().lerp(b, i / teile);
-      if (zacken) p.add(new T.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6));
-      pkt.push(p);
-    }
-    pkt.push(b.clone());
-    for (let i = 0; i < pkt.length - 1; i++) {
-      const p0 = pkt[i], p1 = pkt[i + 1], l = p0.distanceTo(p1);
-      for (const [br, f] of [[breite, farbe], [breite * 0.35, '#ffffff']]) {
-        // zwei gekreuzte Flächen, jede mit eigenem Pool-Material (beide blenden gleich aus)
-        for (let k = 0; k < 2; k++) {
-          const m = this._flaeche('strahl', EBENE, { map: this.glanz, ...this.art }); m.material.color.set(this.f(f));
-          m.scale.set(l, br, 1);
-          m.position.copy(p0).lerp(p1, 0.5);
-          m.lookAt(p1); m.rotateY(Math.PI / 2); if (k) m.rotateX(Math.PI / 2);
-          g.add(m);
-        }
+    if (zacken) { this.faden.setzen(a, b, { leben: dauer, breite: Math.min(1, breite * 3.4), neu: [0, 0.35], wild: 0.12 }); return; }
+    const g = new T.Group(), l = a.distanceTo(b);
+    for (const [br, f] of [[breite, farbe], [breite * 0.35, '#ffffff']]) {
+      // zwei gekreuzte Flächen, jede mit eigenem Pool-Material (beide blenden gleich aus)
+      for (let k = 0; k < 2; k++) {
+        const m = this._flaeche('strahl', EBENE, { map: this.glanz, ...this.art }); m.material.color.set(this.f(f));
+        m.scale.set(l, br, 1);
+        m.position.copy(a).lerp(b, 0.5);
+        m.lookAt(b); m.rotateY(Math.PI / 2); if (k) m.rotateX(Math.PI / 2);
+        g.add(m);
       }
     }
     this._neu(g, dauer, (e, u) => g.children.forEach(m => { m.material.opacity = (1 - u) ** 1.2; }));
   }
 
-  // Flammenzunge (Kegel): viele Glutpunkte fliegen in den Kegel
-  kegel(p, richtung, laenge = 7, winkel = 0.9, farbe = '#ff7a2a') {
-    for (let i = 0; i < 46; i++) {
-      const w = (Math.random() - 0.5) * winkel;
-      const d = richtung.clone().applyAxisAngle(new T.Vector3(0, 1, 0), w);
-      d.y += (Math.random() - 0.4) * 0.25;
-      const s = this.sprite(i % 3 ? farbe : '#ffd08a', 0.6 + Math.random() * 0.6);
-      s.position.copy(p);
-      const v = d.multiplyScalar(laenge * (0.9 + Math.random() * 0.5) / 0.45);
-      this._neu(s, 0.35 + Math.random() * 0.15, (e, u, dt) => {
-        s.position.addScaledVector(v, dt * (1 - u * 0.7));
-        s.material.opacity = (1 - u) ** 1.4; s.scale.setScalar((0.5 + u * 1.6));
-      });
-    }
-  }
-
-  // Feuer an einer Stelle (für Wand, Aura, Brand): kurz flackernde Flammenpunkte
-  flamme(p, farbe = '#ff7a2a', hoehe = 1.6) {
-    const s = this.sprite(Math.random() < 0.3 ? '#ffd08a' : farbe, 0.5 + Math.random() * 0.5);
-    s.position.copy(p);
-    const v = 0.8 + Math.random() * 1.4;
-    this._neu(s, hoehe / v * 0.7, (e, u, dt) => { s.position.y += v * dt; s.material.opacity = Math.sin(u * Math.PI) * 0.9; s.scale.setScalar(0.4 + (1 - u) * 0.6); });
-  }
-
-  // Bodenformen: Kreis, Kegel, Rechteck (für Ankündigungen und Zauber-Vorschau). Bleiben, bis man sie entfernt.
+  // Kreis am Boden (Segen). Bleibt, bis man ihn entfernt.
   bodenKreis(farbe, radius, gefuellt = 0.18, breite = 0.08) {
     const g = new T.Group();
-    const rand = new T.Mesh(new T.RingGeometry(radius - breite, radius, Math.max(64, Math.round(radius * 6))), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, ...this.art }));
-    const flaeche = new T.Mesh(new T.CircleGeometry(radius, 64), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
+    const rand = new T.Mesh(new T.RingGeometry(radius - breite, radius, Math.max(64, Math.round(radius * 6))), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
+    const flaeche = new T.Mesh(new T.CircleGeometry(radius, 64), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, forceSinglePass: true, ...this.art }));
     rand.rotation.x = flaeche.rotation.x = -Math.PI / 2;
-    g.add(flaeche, rand); g.userData.flaeche = flaeche; g.userData.rand = rand;
-    this.szene.add(g);
-    return g;
-  }
-  bodenKegel(farbe, laenge, winkel, gefuellt = 0.18) {
-    const g = new T.Group();
-    const flaeche = new T.Mesh(new T.CircleGeometry(laenge, 40, Math.PI / 2 - winkel / 2, winkel), new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
-    const rand = new T.Mesh(new T.RingGeometry(laenge - 0.1, laenge, 40, 1, Math.PI / 2 - winkel / 2, winkel), new T.MeshBasicMaterial({ color: farbe, side: T.DoubleSide, ...this.art }));
-    flaeche.rotation.x = rand.rotation.x = -Math.PI / 2;
-    g.add(flaeche, rand); g.userData.flaeche = flaeche; g.userData.rand = rand;
-    this.szene.add(g);
-    return g;
-  }
-  bodenRechteck(farbe, breite, laenge, gefuellt = 0.18) {
-    const g = new T.Group();
-    const geo = new T.PlaneGeometry(breite, laenge); geo.translate(0, laenge / 2, 0);
-    const flaeche = new T.Mesh(geo, new T.MeshBasicMaterial({ color: farbe, opacity: gefuellt, side: T.DoubleSide, ...this.art }));
-    const randGeo = new T.EdgesGeometry(geo);
-    const rand = new T.LineSegments(randGeo, new T.LineBasicMaterial({ color: farbe, ...this.art }));
-    flaeche.rotation.x = rand.rotation.x = -Math.PI / 2;
     g.add(flaeche, rand); g.userData.flaeche = flaeche; g.userData.rand = rand;
     this.szene.add(g);
     return g;
   }
   entfernen(obj) { if (!obj) return; this._weg(obj); }
 
-  // Rauch (nicht leuchtend): graue Wolken steigen auf und vergehen (Pulver, Explosion)
+  // Rauch und Staub: quellende Schwaden, vom Himmel beleuchtet (Pulver, Explosion, Schutt)
   rauch(p, { n = 6, farbe = '#8d8a84', groesse = 0.7, dauer = 1.4, richtung = null, tempo = 0.6 } = {}) {
-    for (let i = 0; i < n; i++) {
-      const s = this._hole('rauch', () => new T.Sprite(new T.SpriteMaterial({ map: this.glanz, transparent: true, depthWrite: false })));
-      s.material.color.set(farbe); s.material.opacity = 0.5;
-      s.position.copy(p).add(new T.Vector3((Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2));
-      const v = new T.Vector3((Math.random() - 0.5) * tempo, 0.25 + Math.random() * 0.35, (Math.random() - 0.5) * tempo);
-      if (richtung) v.addScaledVector(richtung, tempo * (1.5 + Math.random()));
-      const g0 = groesse * (0.6 + Math.random() * 0.5);
-      this._neu(s, dauer * (0.7 + Math.random() * 0.6), (e, u, dt) => {
-        v.multiplyScalar(1 - dt * 1.6); v.y += dt * 0.3;
-        s.position.addScaledVector(v, dt);
-        s.material.opacity = 0.45 * (1 - u) ** 1.3;
-        s.scale.setScalar(g0 * (1 + u * 2.2));
-      });
+    const B = this.bilder; if (!B) return;
+    const f = linear(farbe, 0.42), boden = this._boden(p), rot = f[0] > f[1] * 1.6;   // dunkelroter Rauch des Zirkels glimmt von unten, immer in den Farben des Schwarzen Feuers (nr 0)
+    for (let i = 0, m = Math.max(1, Math.round(n * 0.7)); i < m; i++) {
+      const v = new T.Vector3(zw(-1, 1) * tempo, zw(0.1, 0.5), zw(-1, 1) * tempo);
+      if (richtung) v.addScaledVector(richtung, tempo * zw(1.2, 3.2));
+      const h = zw(0.75, 1.15); 
+      B.ballen.setzen({ p: p.clone().add(new T.Vector3(zw(-0.12, 0.12), zw(-0.1, 0.12), zw(-0.12, 0.12)).multiplyScalar(1 + groesse)), v, leben: dauer * zw(0.8, 1.45),
+        groesse: [groesse * zw(0.28, 0.42), groesse * zw(0.85, 1.25)], deck: zw(0.45, 0.7), farbe: [f[0] * h, f[1] * h, f[2] * h], glut: rot ? 0.5 : 0, nr: 0, glutAb: 2.5, auftrieb: 0.3, luft: 1.7, boden });
     }
   }
 
-  // Splitter (nicht leuchtend): Stroh, Sägemehl, Steinstaub fliegen weg und fallen
-  splitter(p, { n = 14, farbe = '#c9b27a', tempo = 4, richtung = null, dauer = 0.8, groesse = 0.07 } = {}) {
+  // Splitter. stoff: 'stein' (echte Bruchstücke, beleuchtet), 'holz' (Späne und Stroh), 'glut' (glühende Scherben), 'wasser' (Tropfen)
+  splitter(p, { n = 14, farbe = '#6d6457', tempo = 4, richtung = null, dauer = 0.8, groesse = 0.07, stoff = 'stein' } = {}) {
+    const B = this.bilder; if (!B?.nah) return;
+    const boden = this._boden(p), f = linear(farbe, stoff === 'wasser' ? 0.8 : 1), g = glut(farbe, 4.5);
     for (let i = 0; i < n; i++) {
-      const m = this._hole('splitter', () => new T.Mesh(EBENE, new T.MeshBasicMaterial({ side: T.DoubleSide, transparent: true })));
-      m.material.color.set(farbe); m.material.opacity = 1;
-      m.scale.set(groesse * (0.6 + Math.random()), groesse * 0.35, 1);
-      m.position.copy(p);
-      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      const v = new T.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(tempo * (0.4 + Math.random() * 0.8));
+      const v = new T.Vector3(zw(-1, 1), zw(0, 1.7), zw(-1, 1)).normalize().multiplyScalar(tempo * zw(0.4, 1.2));
       if (richtung) v.addScaledVector(richtung, tempo * 0.6);
-      const dreh = new T.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12);
-      this._neu(m, dauer * (0.7 + Math.random() * 0.6), (e, u, dt) => {
-        v.y -= 9 * dt; m.position.addScaledVector(v, dt);
-        if (m.position.y < 0.02) { m.position.y = 0.02; v.set(0, 0, 0); }
-        m.rotation.x += dreh.x * dt; m.rotation.y += dreh.y * dt;
-        m.material.opacity = u < 0.7 ? 1 : (1 - u) / 0.3;
-      });
+      const q = p.clone().add(new T.Vector3(zw(-0.1, 0.1), zw(-0.05, 0.1), zw(-0.1, 0.1)));
+      if (stoff === 'stein' || (stoff === 'holz' && i % 5 < 2)) B.nah.splitter.setzen({ p: q, v, groesse: stoff === 'stein' ? groesse * zw(0.45, 1.25) : [groesse * 0.3, groesse * zw(1, 2.2), groesse * 0.22], leben: dauer * zw(1.6, 2.8), prall: 0.35, boden });
+      else if (stoff === 'glut') B.funken.setzen({ p: q, v, leben: dauer * zw(0.6, 1.2), farbe: g, breite: groesse * zw(0.2, 0.45), schwer: 0.9, luft: 0.8, streck: 0.03, wirr: 0, boden });
+      else B.nah.fasern.setzen({ p: q, v, leben: dauer * zw(0.8, 1.4), farbe: [f[0] * zw(0.7, 1.2), f[1] * zw(0.7, 1.15), f[2] * zw(0.7, 1.1)], breite: groesse * (stoff === 'holz' ? zw(0.2, 0.42) : zw(0.16, 0.34)), schwer: stoff === 'holz' ? 0.8 : 1, luft: stoff === 'holz' ? 1.6 : 0.3, streck: stoff === 'holz' ? 0.012 : 0.03, wirr: 0, boden });
     }
+    // Staub dazu, sonst fliegen nackte Körner
+    if (stoff === 'stein' && n >= 10) this._eigen('rauch', p, { n: 3, farbe, groesse: 0.35 + groesse * 3, dauer: 0.9, tempo: tempo * 0.25 });
   }
 
-  // Schweif hinter einer Klinge: ein schmales Band aus den letzten Lagen von Wurzel und Spitze, die Spitze hell, hinten verblassend
-  schweif(farbe = '#ffe2a8', laenge = 14) {
-    const n = laenge;
-    const pos = new Float32Array(n * 2 * 3);
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-    const idx = [];
-    for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    geo.setIndex(idx);
-    // Farbe je Ecke über Vertex-Farben mit Alpha (ohne eigenen Shader); die Grundfarbe kommt über material.color
-    const col = new Float32Array(n * 2 * 4);
-    geo.setAttribute('color', new T.BufferAttribute(col, 4));
-    const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, color: this.f(farbe), ...this.art });
-    const effekte = this, merk = { mat, farbe };
-    this.bleibend.push(merk);
-    const m = new T.Mesh(geo, mat);
-    m.frustumCulled = false;
-    m.visible = false;   // von Anfang an aus: Schweife ruhender Gegner aus dem Vorrat bekommen nie ein bild() (11 leere Aufrufe je Bild)
-    this.szene.add(m);
-    const punkte = [];
-    let leer = true;   // nichts zu zeigen: Netz aus, keine Puffer hochladen (Leistung: jede Figur hat einen Schweif)
+  // Schweif hinter einer Klinge (Gegner und Mitspieler): gerechneter Nachlauf wie beim eigenen Hieb (teilchen.js), kürzer und mit
+  // weniger Stützstellen. Gegner gleicher Farbe teilen sich einen Stoff; wer seine Farbe wechselt, bekommt einen eigenen.
+  schweif(farbe = '#ffe2a8', leben = 0.16) {
+    const faerben = (m, c) => { const U = m.userData.U; U.farbe.value.set(c).multiplyScalar(0.55); U.glutFarbe.value.setRGB(...glut(c, 3.2)); };
+    const stoff = c => { const m = schwungMaterial({ glut: 0.6, deck: 0.8 }); faerben(m, c); return m; };
+    let mat = this.klingenstoff.get(farbe); if (!mat) this.klingenstoff.set(farbe, mat = stoff(farbe));
+    let eigen = false, warm = false, t = 0, w0 = null, s0 = null;
+    const S = new Schweif(this.szene, { leben, spalten: 96, material: mat });
     const sw = {
-      m, an: false, warm: false,
-      farbe(c) { merk.farbe = c; mat.color.set(effekte.f(c)); },
-      // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten
-      lage(w, s) { if (!this.an) return; punkte.unshift([w.clone(), s.clone(), 1]); if (punkte.length > n) punkte.pop(); },
+      m: S.mesh, an: false,
+      waermen(p) { warm = true; S.proben = [0, 0.1].map(x => ({ t: 0, f: p.clone().setX(p.x + x), s: p.clone().add(new T.Vector3(x, 1, 0)), k: 1 })); S.malen(0); },
+      kalt() { if (warm) { warm = false; S.leeren(); } },
+      farbe(c) { if (!eigen) { eigen = true; S.mesh.material = stoff(c); } else faerben(S.mesh.material, c); },
+      // Neue Lage: Wurzel und Spitze der Klinge in Weltkoordinaten. Das Band liegt im äußeren Teil der Klinge
+      lage(w, s) { if (this.an) { w0 = w.clone().lerp(s, 0.4); s0 = s.clone(); } },
       bild(dt) {
-        // kurz und angeheftet: läuft der Schweif aus, verlischt er schnell statt als Band hinter der Klinge stehen zu bleiben
-        for (const p of punkte) p[2] -= dt / (this.an ? 0.09 : 0.04);
-        while (punkte.length && punkte[punkte.length - 1][2] <= 0) punkte.pop();
-        if (punkte.length < 2) { if (!leer) { leer = true; m.visible = false; } return; }
-        if (leer) { leer = false; m.visible = true; }
-        for (let i = 0; i < n; i++) {
-          const p = punkte[Math.min(i, punkte.length - 1)];
-          const ok = i < punkte.length && punkte.length > 1;
-          const a = ok ? Math.max(0, p[2]) * (1 - i / n) : 0;
-          // Band nur im äußeren Teil der Klinge: von 45 % bis zur Spitze, nach hinten schmaler
-          const w = p ? p[0] : null, sp = p ? p[1] : null;
-          for (let k = 0; k < 2; k++) {
-            const j = (i * 2 + k) * 3, jc = (i * 2 + k) * 4;
-            if (!ok) { pos[j] = pos[j + 1] = pos[j + 2] = 0; col[jc + 3] = 0; continue; }
-            const f = k === 0 ? 0.45 + 0.4 * (i / n) : 1;
-            pos[j] = w.x + (sp.x - w.x) * f; pos[j + 1] = w.y + (sp.y - w.y) * f; pos[j + 2] = w.z + (sp.z - w.z) * f;
-            const h = a * (k === 1 ? 1 : 0.15);
-            col[jc] = col[jc + 1] = col[jc + 2] = 1; col[jc + 3] = h;
-          }
-        }
-        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
-        geo.computeBoundingSphere();
+        if (warm) return;
+        t += dt;
+        const da = this.an && w0;
+        if (da || S.proben.length) S.probe(t, da ? w0 : null, da ? s0 : null, !!da); else if (S.mesh.visible) S.mesh.visible = false;
+        w0 = null;
       },
     };
     this.schweife.push(sw);
@@ -374,6 +336,11 @@ export class Effekte {
   wucht({ wackeln = 0, stopp = 0 } = {}) { this.wackeln = Math.max(this.wackeln, wackeln); this.stopp = Math.max(this.stopp, stopp); }
 
   bild(dt) {
+    this.uhr += dt;
+    this.zeichen.schritt(dt);
+    const kam = this.bilder?.kam;
+    if (kam) { this.punkte.schritt(dt, kam); this.faden.schritt(dt, kam); this.brand.pulver.schritt(dt, kam); this.brand.zirkel.schritt(dt, kam); }
+    for (const k of this.koerper) if (!k.frei) k.U.zeit.value = this.uhr;
     for (const e of this.liste) {
       e.t += dt;
       const u = Math.min(1, e.t / e.dauer);

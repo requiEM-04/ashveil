@@ -1,10 +1,26 @@
 // Irrlicht: führt den Helden einen Weg entlang (Punkte der Karte, z. B. marker.irrlicht in insel1.json).
 // Es schwebt ein Stück vor dem Helden auf dem Weg, wartet, wenn er zurückbleibt oder abseits ist, und eilt nach, wenn er
-// vorausläuft. Look wie im ersten Prototyp (Colini mochte es dort): mintgrüner Kern, weicher Schein, feiner Staub dahinter.
-// Kein Ton. Licht nur auf mittel/hoch (ein Punktlicht, das mitwandert).
+// vorausläuft. Eine kleine mintgrüne Flamme mit weißem Kern, die im Zug flackert, dahinter feiner Staub; den Schein macht das Leuchten
+// des Nachbilds. Kein Ton. Licht nur auf mittel/hoch (ein Punktlicht, das mitwandert).
 import * as T from 'drei';
+import { rauschTextur } from './rauschen.js?v=n0.118';
 
-const FARBE = { kern: '#f4fffb', mitte: '#7dffd8', koerper: '#2fbf9f', licht: '#5fffd0' };
+const FARBE = { mitte: '#7dffd8', koerper: '#2fbf9f', licht: '#5fffd0' };
+
+// Flamme auf einer Bildkarte: unten rund, nach oben spitz, die Spitze schwankt im Rauschen
+function flammenMaterial() {
+  const { uv, vec2, vec3, color, texture, exp, length, max, select, uniform, float } = T.TSL;
+  const m = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+  const U = { zeit: uniform(0), kraft: uniform(1) };
+  const q = uv().sub(0.5).mul(2), hoch = max(q.y.add(0.35), 0);
+  const zug = texture(rauschTextur(), vec2(U.zeit.mul(0.045), q.y.mul(0.05).sub(U.zeit.mul(0.11)))).b.sub(0.5).mul(hoch).mul(1.5);
+  const y = q.y.add(0.25), r = length(vec2(q.x.add(zug), select(y.greaterThan(0), y.mul(0.5), y.mul(1.2)))).mul(3.4), r2 = r.mul(r);
+  const rand = max(float(1).sub(length(q)), 0);
+  m.colorNode = vec3(1, 1, 0.96).mul(exp(r2.mul(-7)).mul(3.6))
+    .add(color(FARBE.mitte).mul(exp(r2.mul(-2.4)).mul(1.5)))
+    .add(color(FARBE.koerper).mul(exp(r2.mul(-0.75)).mul(0.5))).mul(rand.mul(3).min(1)).mul(U.kraft);
+  return { m, U };
+}
 
 function scheinTextur(n = 64) {
   const c = document.createElement('canvas'); c.width = c.height = n;
@@ -23,7 +39,7 @@ export class Irrlicht {
     // Tabelle für „wo auf dem Weg steht der Held“: Punkte im Abstand von ~1 m
     const n = Math.max(32, Math.ceil(this.laenge));
     this.tab = this.kurve.getSpacedPoints(n);
-    Object.assign(this, { vorlauf, warteAb, s: 0, zeit: 0, sAusHeld: 0, staubT: 0 });
+    Object.assign(this, { vorlauf, warteAb, s: 0, zeit: 0, still: 0, sAusHeld: 0, staubT: 0 });
     const tex = scheinTextur();
     const sprite = (farbe, gr, op) => {
       const m = new T.Sprite(new T.SpriteMaterial({ map: tex, color: farbe, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false }));
@@ -31,10 +47,9 @@ export class Irrlicht {
       return m;
     };
     this.obj = new T.Group();
-    this.kern = sprite(FARBE.kern, 0.32, 1);
-    this.mitte = sprite(FARBE.mitte, 0.95, 0.85);
-    this.hof = sprite(FARBE.koerper, 3.4, 0.2);
-    this.obj.add(this.hof, this.mitte, this.kern);
+    const F = flammenMaterial();
+    this.u = F.U; this.flamme = new T.Sprite(F.m); this.flamme.scale.setScalar(1.5); this.flamme.renderOrder = 6;
+    this.obj.add(this.flamme);
     if (stufe !== 'leicht') { this.licht = new T.PointLight(FARBE.licht, 5, 14, 1.6); this.obj.add(this.licht); }
     // Staub: kleine Funken, die zurückbleiben, leicht steigen und verglimmen
     this.staub = Array.from({ length: stufe === 'leicht' ? 8 : 18 }, () => {
@@ -51,8 +66,10 @@ export class Irrlicht {
     return { s: best / (this.tab.length - 1) * this.laenge, d: Math.sqrt(bd) };
   }
 
-  bild(dt, held) {
-    this.zeit += dt;
+  // kamera: nah davor wird die Flamme kleiner und blasser, sonst füllte ihr Schein das halbe Bild. kampf: sie duckt sich weg (klein,
+  // matt, höher über dem Weg), damit Gegner und Vorwarnungen frei zu sehen sind
+  bild(dt, held, kamera = null, kampf = false) {
+    this.zeit += dt; this.still += ((kampf ? 1 : 0) - this.still) * Math.min(1, dt * 2.5);
     if (held) {
       const w = this.aufWeg(held);
       // abseits des Wegs: wartet dort, wo es ist; sonst ein Stück vor dem Helden (nie zurück hinter ihn, wenn er wiederkommt)
@@ -63,11 +80,13 @@ export class Irrlicht {
     const ds = ziel - this.s;
     if (ds > 0) this.s += Math.min(ds, (1.2 + ds * 0.9) * dt);
     const p = this.kurve.getPointAt(Math.min(1, this.s / this.laenge)), t = this.zeit;
-    this.obj.position.set(p.x + Math.sin(t * 0.9) * 0.5, p.y + 0.35 + Math.sin(t * 1.7) * 0.22, p.z + Math.cos(t * 0.7) * 0.4);
+    this.obj.position.set(p.x + Math.sin(t * 0.9) * 0.5, p.y + 0.35 + this.still * 0.9 + Math.sin(t * 1.7) * 0.22, p.z + Math.cos(t * 0.7) * 0.4);
     // Flackern
     const f = 0.85 + 0.1 * Math.sin(t * 9.1) + 0.05 * Math.sin(t * 23.7);
-    this.kern.scale.setScalar(0.32 * f); this.mitte.material.opacity = 0.85 * f; this.hof.material.opacity = 0.2 * (0.9 + 0.1 * Math.sin(t * 2.3));
-    if (this.licht) this.licht.intensity = 5 * f;
+    const nah = kamera ? Math.min(1, Math.max(0, (kamera.distanceTo(this.obj.position) - 1) / 9)) : 1;
+    this.u.zeit.value = t; this.u.kraft.value = f * (0.14 + 0.86 * nah) * (1 - 0.6 * this.still);
+    this.flamme.scale.setScalar(1.5 * (0.5 + 0.5 * nah) * (1 - 0.4 * this.still));
+    if (this.licht) this.licht.intensity = 5 * f * (1 - 0.6 * this.still);
     // Staub ausstoßen und bewegen
     this.staubT -= dt;
     if (this.staubT <= 0) {

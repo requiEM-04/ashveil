@@ -2,7 +2,7 @@
 // anheben; die Beine folgen über eine Zwei-Knochen-IK (Oberschenkel, Unterschenkel). Wirkt am Hang und auf Stufen.
 // Im Skelett hängen die Füße an der Wurzel (Root), nicht am Unterschenkel: darum Fuß verschieben und Bein nachführen.
 import * as T from 'drei';
-import { freieStrecke } from './physik.js?v=n0.116';
+import { freieStrecke } from './physik.js?v=n0.118';
 
 const UNTEN = new T.Vector3(0, -1, 0);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -56,11 +56,12 @@ export class FussIK {
   // Schrittweite (Rückmeldung 10.12.: Animationen ans schnellere Tempo anpassen): die Füße hängen an der Wurzel, also lässt sich
   // der Schritt verlängern, indem jeder Fuß längs der Blickrichtung weiter von der Hüfte weg rückt (k > 1); die Beine folgen über
   // die Zwei-Knochen-IK. Nie weiter, als das Bein reicht (97 % gestreckt), sonst risse der Fuß vom Bein ab.
-  strecken(k) {
+  // w: Laufrichtung gegen den Blick (rad, + = links)
+  strecken(k, w = 0) {
     if (!this.aktiv || k < 1.01) return;
     this.innen.updateMatrixWorld(true);
     const vor = this._v || (this._v = new T.Vector3());
-    vor.set(0, 0, 1).applyQuaternion(this.innen.getWorldQuaternion(this._q)).setY(0).normalize();
+    vor.set(Math.sin(w), 0, Math.cos(w)).applyQuaternion(this.innen.getWorldQuaternion(this._q)).setY(0).normalize();
     const hA = this.beine.map(x => new T.Vector3().setFromMatrixPosition(x.ober.matrixWorld));
     const huefte = hA[0].clone().add(hA[1]).multiplyScalar(0.5);
     this.beine.forEach((x, i) => {

@@ -5,7 +5,7 @@
 //   knie_l/r eigene Werte; beide gebrochen → er kniet, der Kern liegt tief (auch für den Nahkampf), danach wachsen sie nach
 //   pulver   Fass an der Schulter: Feuer oder genug Schaden → Explosion (Schaden an ihm und ringsum), die Kanone fällt ab
 //   siegel_* vier Siegel auf dem Joch: je eines weniger, ein Leib weniger beim Rufen; alle weg, kein Rufen mehr
-// Angriffe: Hammer-Hieb (Kreis vor ihm), Glockenschlag (Ring läuft über den Boden: springen), Kanonenschuss (rote Linie, dann Schuss),
+// Angriffe: Hammer-Hieb (Kreis vor ihm), Glockenschlag (Ring läuft über den Boden: springen), Kanonenschuss (glühende Bahn am Boden, dann Schuss),
 // ab der Hälfte Ansturm (bleibt am Rand des Hofs stecken: Kern tief), Rufen (verscharrte Leiber der Gruppe, gegner.rufenVon).
 // Elemente: Blitz-Überladung lässt ihn taumeln (Kern offen), Wasser macht die Lunte nass (Kanone versagt), Erde hält den Ansturm auf,
 // Feuer zündet das Pulverfass, Gift wirkt kaum (Bronze und Holz).
@@ -13,15 +13,34 @@
 // (IK, Knie vorn, Füße setzen Schritte), Arme in Posen, die Kanone zielt. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js) und schicken ihre Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.116';
-import * as toene from './toene_datei.js?v=n0.116';
+import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.118';
+import { rauschTextur } from '../rauschen.js?v=n0.118';
+import * as toene from './toene_datei.js?v=n0.118';
+import { trefferGlut } from './verkohlen.js?v=n0.118';
+import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
-const MODELL = new URL('../../../modelle/gegner/glockenleib.glb', import.meta.url).href;
+const MODELL = new URL('../../../modelle/figuren56/glockenleib56.glb', import.meta.url).href;
+const MODELL_ALT = new URL('../../../modelle/gegner/glockenleib.glb', import.meta.url).href;   // Rückfall, gleicher Knotenbaum
+
+// Alte Glocke: Grünspan in Läufen von oben und in den Mulden, dort matt; dazwischen bleibt blanke Bronze
+function patina(alt) {
+  const { texture, positionGeometry: p, vec2, vec3, mix, smoothstep, materialColor, materialRoughness, materialMetalness, atan } = T.TSL;
+  const m = new T.MeshStandardNodeMaterial(); m.name = alt.name;
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'roughness', 'metalness', 'side', 'vertexColors', 'emissiveIntensity']) m[k] = alt[k];
+  m.color.copy(alt.color); m.emissive.copy(alt.emissive); if (alt.normalScale) m.normalScale.copy(alt.normalScale);
+  const um = atan(p.x, p.z).div(2 * Math.PI), R = rauschTextur();
+  const laeufe = texture(R, vec2(um.mul(3), p.y.mul(0.05))).b, flecken = texture(R, vec2(um.mul(2), p.y.mul(0.32))).r;
+  const g = smoothstep(0.52, 0.74, laeufe.mul(0.55).add(flecken.mul(0.55)));
+  m.colorNode = mix(materialColor.mul(0.62), vec3(0.040, 0.064, 0.054).mul(flecken.mul(0.8).add(0.6)), g.mul(0.82));
+  m.roughnessNode = mix(materialRoughness.add(0.08), 0.86, g);
+  m.metalnessNode = materialMetalness.mul(g.mul(0.9).oneMinus());
+  return m;
+}
 
 export const W = {
   titel: 'Der Glockenleib', leben: 1600, mehrSpieler: 0.6,       // je weiterer Spieler +60 % Leben
@@ -40,25 +59,6 @@ export const W = {
 const ZUSTAND = ['ruht', 'erwacht', 'gehen', 'hieb', 'schlag', 'schuss', 'ansturm', 'stecken', 'rufen', 'knien', 'aufstehen', 'taumeln', 'phase', 'tot'];
 const TEILE = ['leib', 'kern', 'knie_l', 'knie_r', 'pulver', 'siegel_0', 'siegel_1', 'siegel_2', 'siegel_3'];
 const L1 = 1.85, L2 = 1.85;   // Oberschenkel, Schienbein (glockenleib_bau.py)
-
-// Posen je Zustand: Hüfthöhe, Nicken (vor +), Rollen, Hammerarm oben [x, z] und Ellbogen, Kanonenarm oben [x, z]
-const POSE = {
-  ruht: { h: 3.08, n: 0.06, lo: [0.12, -0.12], lu: -0.25, ro: [0.08, 0.12] },
-  gehen: { h: 3.12, n: 0.1, lo: [0.0, -0.14], lu: -0.3, ro: [-0.1, 0.14] },
-  hiebAuf: { h: 3.35, n: -0.12, lo: [-2.6, -0.22], lu: -0.55, ro: [0.1, 0.2] },
-  hiebAb: { h: 2.5, n: 0.4, lo: [-1.02, -0.05], lu: -0.05, ro: [0.25, 0.25] },
-  schlagAuf: { h: 3.55, n: -0.16, lo: [-0.5, -0.65], lu: -0.4, ro: [-0.5, 0.65] },
-  schlagAb: { h: 2.85, n: 0.12, lo: [0.1, -0.2], lu: -0.2, ro: [0.1, 0.2] },
-  schuss: { h: 3.1, n: 0.04, lo: [0.15, -0.15], lu: -0.3, ro: [-1.25, 0.18] },
-  ansturmAuf: { h: 3.3, n: -0.22, lo: [0.4, -0.3], lu: -0.4, ro: [0.4, 0.3] },
-  ansturm: { h: 2.95, n: 0.38, lo: [-0.7, -0.3], lu: -0.3, ro: [-0.7, 0.3] },
-  stecken: { h: 2.2, n: 0.6, lo: [-0.9, -0.2], lu: -0.1, ro: [-0.9, 0.2] },
-  rufen: { h: 3.3, n: -0.25, lo: [-0.9, -0.75], lu: -0.5, ro: [-0.9, 0.75] },
-  knien: { h: 1.95, n: 0.46, lo: [-0.75, -0.25], lu: -0.15, ro: [-0.55, 0.22] },
-  taumeln: { h: 2.95, n: 0.18, lo: [0.2, -0.3], lu: -0.1, ro: [0.2, 0.3] },
-  phase: { h: 3.45, n: -0.3, lo: [-0.6, -0.5], lu: -0.4, ro: [-0.6, 0.5] },
-  tot: { h: 1.0, n: 1.2, lo: [-0.4, -0.5], lu: 0.0, ro: [-0.4, 0.5] },
-};
 
 export class Glockenleib {
   constructor({ szene, welt, gegner, effekte, marker, hoehe }) {
@@ -82,11 +82,13 @@ export class Glockenleib {
   }
 
   async laden(loader) {
-    const s = (await loader.loadAsync(MODELL)).scene;
+    const s = (await loader.loadAsync(MODELL).catch(() => loader.loadAsync(MODELL_ALT))).scene;
     this.obj = s;
     const N = this.N = {};
     s.traverse(o => { if (/^gl_/.test(o.name)) N[o.name.slice(3)] = o; });
     s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    let bronze = null;
+    s.traverse(o => { if (o.isMesh && o.material.name === 'gl_bronze') o.material = bronze ||= patina(o.material); else if (o.isMesh && o.material.name === 'gl_holz') o.material.color.setRGB(0.5, 0.52, 0.55); });
     this.szene.add(s);
     // Leuchtende Materialien je Teil eigen (Knie, Kern, Siegel, Lunte dimmen einzeln), Hüllenmaterialien für das Aufleuchten bei Treffern
     this.glanz = {};
@@ -104,10 +106,13 @@ export class Glockenleib {
     };
     eigen(N.knie_l, 'knie_l'); eigen(N.knie_r, 'knie_r'); eigen(N.kern, 'kern'); eigen(N.pulver, 'pulver');
     for (let i = 0; i < 4; i++) eigen(N['siegel_' + i], 'siegel_' + i);
+    // Risse in der Glocke glimmen mit dem Kern (ein Material für Glocke und Scherbe)
+    let riss = null; s.traverse(o => { if (o.isMesh && o.material.name === 'gl56_riss') riss = o.material; });
+    this.glanz.riss = riss ? [{ m: riss, basis: riss.emissive.clone(), st: riss.emissiveIntensity ?? 1 }] : [];
     const gesehen = new Set();
     s.traverse(o => {
-      if (!o.isMesh || gesehen.has(o.material) || !/bronze|holz|kohle|eisen/.test(o.material.name)) return;
-      gesehen.add(o.material); o.material.emissive = o.material.emissive || new T.Color(); this.huelle.push(o.material);
+      if (!o.isMesh || gesehen.has(o.material) || !/bronze|holz|kohle|eisen|gl56_(rumpf|glied)/.test(o.material.name)) return;
+      gesehen.add(o.material); o.material.emissive = o.material.emissive || new T.Color(); this.huelle.push(trefferGlut(o.material));
     });
     // Ruhelage zum Zurücksetzen (Scherbe und Kanone fallen ab)
     this.ruhe = {};
@@ -181,23 +186,6 @@ export class Glockenleib {
 
   // ---------- Leiste oben in der Mitte (Name, Leben, Schwachstellen) ----------
   leisteBauen() {
-    if (!document.getElementById('bossstil')) {
-      const st = document.createElement('style'); st.id = 'bossstil';
-      st.textContent = `#bossleiste { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; user-select: none; z-index: 5; }
-#bossleiste.an { display: flex; }
-#bossleiste span { font: 400 17px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .16em; color: #e0414b; text-shadow: 0 1px 3px rgba(0, 0, 0, .95); }
-#bossleiste b { position: relative; display: block; width: min(460px, 60vw); height: 10px; background: rgba(6, 6, 6, .78); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(176, 141, 60, .22); overflow: hidden; }
-#bossleiste b i { position: absolute; inset: 0; transform-origin: left; }
-#bossleiste b .nach { background: #e9dcc6; opacity: .7; }
-#bossleiste b .wert { background: linear-gradient(180deg, #c4303b, #7a141c); }
-#bossleiste b em { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(233, 220, 198, .55); }
-#bossleiste .punkte { display: flex; gap: 14px; font: 400 11px/1 var(--serif, serif); font-variant: small-caps; letter-spacing: .12em; color: #cfc3aa; text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
-#bossleiste .punkte u { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
-#bossleiste .punkte q { quotes: none; display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: #c9a46a; box-shadow: 0 0 4px rgba(201, 164, 106, .7); }
-#bossleiste .punkte q.weg { background: #2a2622; box-shadow: none; }
-#bossleiste .punkte q.halb { background: #7a5a2e; }`;
-      document.head.appendChild(st);
-    }
     const d = document.createElement('div'); d.id = 'bossleiste';
     d.innerHTML = `<span>${W.titel}</span><b><i class="nach"></i><i class="wert"></i><em></em></b>
       <div class="punkte"><u>Knie <q data-t="knie_l"></q><q data-t="knie_r"></q></u><u>Pulver <q data-t="pulver"></q></u><u>Siegel <q data-t="siegel_0"></q><q data-t="siegel_1"></q><q data-t="siegel_2"></q><q data-t="siegel_3"></q></u></div>`;
@@ -207,20 +195,13 @@ export class Glockenleib {
     this.anzeige = 1; this.nach = 1;
   }
 
-  // ---------- Warnzeichen (jeder zeichnet sie selbst aus dem Zustand): Kreis des Hiebs, Ring des Schlags, Linie der Kanone, Bahn des Ansturms ----------
+  // ---------- Warnzeichen (jeder zeichnet sie selbst aus dem Zustand): Kreis des Hiebs, Ring des Schlags, Bahnen von Kanone und Ansturm ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
-    const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; return o; };
-    const w = this.warn = {};
-    w.kreis = new T.Group();
-    w.kreis.add(flach(new T.Mesh(new T.RingGeometry(W.hieb.radius - 0.1, W.hieb.radius, 64), mat('#c0202c', 0.9))), flach(new T.Mesh(new T.CircleGeometry(1, 48), mat('#c0202c', 0.2))));
-    w.ring = flach(new T.Mesh(new T.RingGeometry(0.94, 1, 128), mat('#e8c27a', 0.85)));
-    w.ringIn = flach(new T.Mesh(new T.RingGeometry(0.8, 0.94, 128), mat('#9e1c26', 0.5)));
-    const lg = new T.BoxGeometry(1, 1, 1); lg.translate(0, 0, 0.5);
-    w.linie = new T.Mesh(lg, mat('#ff3030', 0.75)); w.linie.renderOrder = 3;
-    const bg = new T.PlaneGeometry(1, 1); bg.translate(0, 0.5, 0);
-    w.bahn = flach(new T.Mesh(bg, mat('#c0202c', 0.13)));
-    for (const o of Object.values(w)) { o.visible = false; this.szene.add(o); }
+    const Z = this.fx.zeichen, w = this.warn = {};
+    w.kreis = Z.neu({ art: 'warn', r: W.hieb.radius });
+    w.ring = Z.neu({ art: 'welle', farbe: '#e0a050' });
+    w.bahn = Z.neu({ art: 'bahn', breite: W.ansturm.breite * 2, laenge: W.ansturm.weite });
+    w.schuss = Z.neu({ art: 'bahn', breite: W.schuss.breite * 2 });
   }
 
   // ---------- Zurücksetzen (Beginn, alle tot oder weit weg) ----------
@@ -243,7 +224,7 @@ export class Glockenleib {
       k.position.copy(r.p); k.quaternion.copy(r.q); k.userData.fall = null;
     }
     this.fuesse = ['l', 'r'].map((s, i) => ({ s, i, p: this.fussHeim(i, V()), von: V(), nach: V(), t: 1, dauer: 0.6 }));
-    this.pose = { ...POSE.ruht, lo: [...POSE.ruht.lo], ro: [...POSE.ruht.ro] };
+    this.haltung ??= new GlockenPose(this.N, this.beinRuhe); this.haltung.neu();
     this.leiste?.classList.remove('an');
     if (!erst && this.gruppe && this.gegner.lauern) this.gegner.lauern(this.gruppe);
     this.posieren(0);
@@ -333,7 +314,11 @@ export class Glockenleib {
       if (d > W.nah) {
         const tempo = (hinkt ? W.hinken : W.gehen) * glatt((Math.PI / 2 - Math.abs(winkel)) / 0.8);
         const vor = this.vorn().multiplyScalar(tempo * dt);
-        if (this.imFeld(this.p.x + vor.x, this.p.z + vor.z, 1.2)) this.p.add(vor);
+        // Rand des Hofs je Achse: er gleitet daran entlang, und nach innen geht es immer. Vorher blieb er nach einem Ansturm (der endet
+        // 1,0 m vor dem Rand, gehen durfte er erst ab 1,2 m) für den Rest des Kampfs dort stehen.
+        const F = this.feld, gut = (neu, alt, von, bis) => (neu > von && neu < bis) || Math.abs(neu - (von + bis) / 2) < Math.abs(alt - (von + bis) / 2);
+        if (gut(this.p.x + vor.x, this.p.x, F.x0 + 1.2, F.x1 - 1.2)) this.p.x += vor.x;
+        if (gut(this.p.z + vor.z, this.p.z, F.z0 + 1.2, F.z1 - 1.2)) this.p.z += vor.z;
       }
       const hiebOk = this.hiebT <= 0 && d < W.hieb.weite && Math.abs(winkel) < W.hieb.winkel;
       const naheAlle = lebend.some(h => ab(h) < W.schlag.weite && this.amBoden(h));
@@ -483,12 +468,9 @@ export class Glockenleib {
       const u = klemm(brust.clone().sub(m).dot(r), 0, weite);
       if (brust.distanceTo(m.clone().addScaledVector(r, u)) < A.breite) this.treffen(h2, A.schaden, r, A.wucht);
     }
-    this.effekte.blitz(m.clone(), '#ffb15a', 3.0, 0.2);
-    this.effekte.strahl(m.clone(), e.clone(), '#ffb15a', 0.55, 0.3, false);
-    this.effekte.rauch(m.clone(), { n: 10, farbe: '#6e6a63', groesse: 1.0, dauer: 1.6, tempo: 1.5, richtung: r.clone() });
-    this.effekte.funken(e.clone(), '#ffb15a', 18, 6, 0.6);
-    this.effekte.ring(e.clone().setY(this.hoehe(e.x, e.z) + 0.05), '#ff8a3c', 2.2, 0.4);
-    this.effekte.rauch(e.clone(), { n: 8, farbe: '#4a4038', groesse: 1.1, dauer: 1.4, tempo: 2 });
+    this.effekte.muendung(m.clone(), r.clone(), 2.6);
+    this.effekte.leuchtspur(m.clone(), e.clone(), { farbe: '#ffb15a', tempo: 160, breite: 0.09 });
+    this.effekte.feuer(e.clone(), 1.1);
     this.ton('schuss_muskete', { tief: 8, pegel: 1.5 }); toene.spiele('feuerball_einschlag', { p: e, tief: 4, pegel: 1.0 });
     if (this.netz?.rolle === 'wirt') this.ev.push(['feuerball_einschlag', 1, 4, r2(e.x), r2(e.y), r2(e.z)]);
     this.fx.wucht?.({ wackeln: 6 });
@@ -561,7 +543,7 @@ export class Glockenleib {
   knieBricht(z) {
     z.tot = true; z.wert = 0;
     const p = z.rumpf.clone();
-    this.effekte.splitter(p.clone(), { n: 22, farbe: '#6b4a2e', tempo: 5, dauer: 0.9, groesse: 0.1 });
+    this.effekte.splitter(p.clone(), { n: 40, farbe: '#6b4a2e', tempo: 5, dauer: 0.9, groesse: 0.1, stoff: 'holz' });
     this.effekte.funken(p.clone(), '#ffb15a', 12, 4, 0.4);
     this.ton('einschlag_holz', { pegel: 1.2, tief: 3 }); this.ton('block', { tief: 4, pegel: 0.8 });
     if (this.ziel.knie_l.tot && this.ziel.knie_r.tot && !this.tot) {
@@ -576,9 +558,8 @@ export class Glockenleib {
     if (z.tot) return;
     z.tot = true; z.wert = 0;
     const p = this.N.pulver.getWorldPosition(V());
-    this.effekte.blitz(p.clone(), '#ffb15a', 5, 0.3);
-    this.effekte.funken(p.clone(), '#ff8a3c', 30, 8, 0.8);
-    this.effekte.rauch(p.clone(), { n: 16, farbe: '#3b3631', groesse: 1.8, dauer: 2.2, tempo: 2.6 });
+    this.effekte.feuer(p.clone(), 2.6, { dauer: 2.1, erde: false, welle: 0 });
+    this.effekte.rauch(p.clone(), { n: 12, farbe: '#3b3631', groesse: 1.8, dauer: 2.4, tempo: 2.6 });
     this.effekte.ring(this.p.clone().setY(this.p.y + 0.1), '#ff8a3c', W.pulverRadius, 0.5);
     this.ton('feuerball_einschlag', { tief: 3, pegel: 1.5 }); this.ton('glocke', { tief: 4, pegel: 0.9 });
     this.fx.wucht?.({ wackeln: 14 });
@@ -603,7 +584,7 @@ export class Glockenleib {
     z.tot = true; z.wert = 0;
     const k = this.N['siegel_' + z.name.slice(-1)], p = k.getWorldPosition(V());
     k.visible = false;
-    this.effekte.splitter(p.clone(), { n: 16, farbe: '#c0202c', tempo: 4, dauer: 0.8, groesse: 0.07 });
+    this.effekte.splitter(p.clone(), { n: 26, farbe: '#ff3a2c', tempo: 4, dauer: 0.8, groesse: 0.055, stoff: 'glut' });
     this.effekte.blitz(p.clone(), '#ff5a5a', 1.6, 0.2);
     this.ton('block', { tief: -3, pegel: 0.9 });
     this.leben -= W.siegelSchaden;
@@ -625,6 +606,7 @@ export class Glockenleib {
     this.abfallen(this.N.scherbe, this.vorn(), 1.5, 2.4, 0.45);
     const p = this.N.scherbe.getWorldPosition(V());
     this.fx.splitter?.(p, { n: 26, farbe: '#7a5a2e', tempo: 5, dauer: 1.1, groesse: 0.09 });
+    this.fx.funken?.(p, '#ffb15a', 18, 5, 0.5);
   }
   // Teil löst sich und kippt in Richtung r (waagrecht) um kipp rad, landet weite m weiter, Ursprung dann hoch m über dem Boden
   abfallen(k, r, kipp, weite, hoch) {
@@ -659,7 +641,7 @@ export class Glockenleib {
     this.setze('tot');
     for (const n of TEILE) this.ziel[n].tot = true;
     this.scherbeAb();
-    this.ton('glocke', { pegel: 1.4, tief: -4 }); this.ton('koerper_faellt', { pegel: 1.3, tief: 8, nach: 1.2 }); this.ton('erdstoss', { pegel: 1.3, tief: 8, nach: 1.6 });
+    this.ton('glocke', { pegel: 1.4, tief: -4 }); this.ton('koerper_faellt', { pegel: 1.3, tief: 8, nach: 0.8 }); this.ton('erdstoss', { pegel: 1.3, tief: 8, nach: 1.6 });
     this.effekte.rauch(this.p.clone().setY(this.p.y + 2), { n: 20, farbe: '#2b2a28', groesse: 2.2, dauer: 2.6, tempo: 1.6 });
     // die gerufenen Toten fallen mit ihm
     if (this.gruppe) for (const g of this.gruppe.glieder) if (g.aktiv && !g.tot && !(g.platz?.ruf && g.zustand === 'lauern')) this.gegner.sterben?.(g, V(0, 0, 1));
@@ -720,36 +702,23 @@ export class Glockenleib {
   }
 
   // ---------- Bild: Pose, Gang, Kanone, Warnzeichen, Leiste ----------
+  // Die Kurven je Zustand, Trägheit, Federn und Pendel stehen in glockenpose.js
   posieren(dt) {
-    const N = this.N, Z = this.zustand, t = this.zt;
-    // Zielpose
-    let P = POSE[Z] || POSE.gehen, rate = 5;
-    if (Z === 'hieb') { const w = W.hieb.warn; if (t < w) { P = POSE.hiebAuf; rate = 3; } else if (t < w + 0.7) { P = POSE.hiebAb; rate = 22; } else { P = POSE.gehen; rate = 3; } }
-    else if (Z === 'schlag') { if (t < W.schlag.warn) { P = POSE.schlagAuf; rate = 4; } else { P = POSE.schlagAb; rate = 14; } }
-    else if (Z === 'ansturm') { P = t < W.ansturm.warn ? POSE.ansturmAuf : POSE.ansturm; rate = t < W.ansturm.warn ? 4 : 8; }
-    else if (Z === 'erwacht') { P = t < 1.2 ? POSE.phase : POSE.gehen; rate = 3; }
-    else if (Z === 'aufstehen') { P = POSE.gehen; rate = 2; }
-    else if (Z === 'knien' || Z === 'stecken') rate = 6;
-    else if (Z === 'tot') rate = 1.6;
-    const k = Math.min(1, dt * rate), Q = this.pose;
-    Q.h += (P.h - Q.h) * k; Q.n += (P.n - Q.n) * k; Q.lu += (P.lu - Q.lu) * k;
-    for (const i of [0, 1]) { Q.lo[i] += (P.lo[i] - Q.lo[i]) * k; Q.ro[i] += (P.ro[i] - Q.ro[i]) * k; }
-    // Gang: Schritte setzen (Wurzel folgt dem Körper), Hüfte wippt, Körper rollt zum Standbein
+    const N = this.N, Z = this.zustand, t = this.zt, H = this.haltung;
     this.obj.position.copy(this.p); this.obj.rotation.set(0, this.blick, 0);
     const steht = ['knien', 'stecken', 'tot', 'ruht'].includes(Z);
-    let schwung = 0, roll = 0;
-    if (dt > 0) this.gang(dt, !steht);
-    for (const f of this.fuesse) if (f.t < 1) { schwung = Math.sin(Math.PI * f.t); roll += (f.i === 0 ? 1 : -1) * 0.05 * schwung; }
-    if (Z === 'taumeln') roll += Math.sin(t * 5) * 0.12;
-    if (Z === 'phase' || (Z === 'erwacht' && t < 1.2)) roll += Math.sin(t * 23) * 0.025;
-    const ruhig = Z === 'ruht' ? Math.sin((this.uhr || 0) * 0.8) * 0.02 : 0;
-    N.koerper.position.set(0, Q.h - schwung * 0.12 + ruhig, 0);
-    N.koerper.rotation.set(Q.n, 0, roll, 'YXZ');
+    if (dt > 0) { this.gang(dt, !steht); this.knieen(dt); this.zuckt(); }
+    const dreh = dt > 0 && this.blickVor != null ? wd(this.blick, this.blickVor) / dt : 0; this.blickVor = this.blick; this.dreh = (this.dreh || 0) + (dreh - (this.dreh || 0)) * Math.min(1, dt * 5);
+    // Hieb: der Körper dreht sich zum Aufschlagort
+    let zielG = 0; if (Z === 'hieb' && this.hieb) { const o = this.hieb.ort; zielG = klemm(wd(Math.atan2(o.x - this.p.x, o.z - this.p.z), this.blick) - Math.atan2(W.hieb.ort[0], W.hieb.ort[1]), -0.4, 0.4); }
+    const Q = H.rechnen(dt, { Z, t, uhr: this.uhr || 0, fuesse: this.fuesse, tempo: this.vGlatt.length(), dreh: this.dreh, nass: this.nassBis > this.uhr, zielG });
+    N.koerper.position.set(Q.x, Q.h, Q.z);
+    N.koerper.rotation.set(Q.n, Q.g, Q.r, 'YXZ');
+    H.schwingen(dt, N.koerper);
     // Arme
-    const schwingen = (this.vGlatt.length() > 0.3 && !steht) ? Math.sin(this.gangPhase || 0) * 0.22 : 0;
-    N.arm_l_o.rotation.set(Q.lo[0] + schwingen, 0, Q.lo[1]);
+    N.arm_l_o.rotation.set(Q.la, 0, Q.ls);
     N.arm_l_u.rotation.set(Q.lu, 0, 0);
-    N.arm_r_o.rotation.set(Q.ro[0] - (Z === 'schuss' ? 0 : schwingen), 0, Q.ro[1]);
+    N.arm_r_o.rotation.set(Q.ra, 0, Q.rs);
     this.obj.updateMatrixWorld(true);
     // Kanone: zielt beim Schuss auf den Punkt, sonst hängt sie
     if (this.kanoneDa && N.kanone.parent === N.arm_r_o) {
@@ -758,29 +727,63 @@ export class Glockenleib {
         const e = N.kanone.getWorldPosition(V());
         const r = this.schuss.a.clone().sub(e).normalize();
         const q = N.arm_r_o.getWorldQuaternion(new T.Quaternion()).invert();
+        if (H.f.kick[0]) { r.y += H.f.kick[0]; r.normalize(); }   // Rückstoß reißt die Mündung hoch
         soll = r.applyQuaternion(q);
       }
       const qz = new T.Quaternion().setFromUnitVectors(V(0, -1, 0), soll);
-      N.kanone.quaternion.slerp(qz, Math.min(1, dt * (Z === 'schuss' ? 9 : 4)));
+      N.kanone.quaternion.slerp(qz, Math.min(1, dt * (Z === 'schuss' ? (H.f.kick[0] > 0.02 ? 30 : 9) : 4)));
       N.kanone.updateMatrixWorld(true);
+      this.ueberBoden(N.arm_r_o, N.kanone, -2.6);
     }
+    this.ueberBoden(N.arm_l_o, N.arm_l_u, -3.12);
     // Beine
     for (const f of this.fuesse) this.bein(f);
     this.fallen(dt);
     this.zeichnen(dt);
   }
+  // Hammer und Kanone liegen auf, statt im Boden zu stecken: der Arm hebt sich nach vorn, bis das Ende den Boden berührt
+  ueberBoden(arm, glied, ende) {
+    const a = V(), e = V(), boden = this.hoehe(this.p.x, this.p.z);
+    for (let i = 0; i < 4; i++) {
+      glied.localToWorld(e.set(0, ende, 0)); const tief = boden + 0.02 - e.y; if (tief <= 0.005) return;
+      arm.getWorldPosition(a); const weit = Math.max(0.8, Math.hypot(e.x - a.x, e.z - a.z));
+      arm.rotation.x -= Math.min(0.5, tief / weit); arm.updateMatrixWorld(true);
+    }
+  }
+  // Knie brechen: die Füße rutschen nach hinten weg, bis die Knie aufschlagen
+  knieen(dt) {
+    const ab = KNIET[this.zustand]; if (!ab) return;
+    const u = klemm(this.zt / ab, 0, 1), lang = this.zustand === 'tot' ? klemm((this.zt - 1.15) / 0.45, 0, 1) : 0;   // im Tod strecken sich die Beine, wenn er kippt
+    for (const f of this.fuesse) {
+      if (u < 1) f.t = 1;
+      const q = this.welt2(f.i === 0 ? -0.86 : 0.86, -0.92 - (f.i ? 0.12 : 0) - lang * 1.0), k = Math.min(1, dt * (this.zt < 0.12 ? 0 : lang ? 12 : 7));
+      f.p.x += (q.x - f.p.x) * k; f.p.z += (q.z - f.p.z) * k; f.p.y = this.hoehe(f.p.x, f.p.z) + 0.24 * u;
+    }
+    if (this.zt - dt < ab && this.zt >= ab) this.staub(8, 9);
+    if (this.zustand === 'tot' && this.zt - dt < 1.6 && this.zt >= 1.6) this.staub(16, 12, 2.4);
+  }
+  staub(n, wackeln, vor = 0.8) {
+    const p = this.welt2(0, vor); p.y = this.hoehe(p.x, p.z) + 0.25;
+    this.fx.rauch?.(p, { n, farbe: '#4a4038', groesse: 1.4, dauer: 1.5, tempo: 2 });
+    const k = this.gegner._helden?.[0]?.fuss; if (k && k.distanceTo(p) < 18) this.fx.wucht?.({ wackeln });
+  }
+  // Treffer: ein kurzer Ruck, sobald ein Teil aufleuchtet
+  zuckt() {
+    let s = 0; for (const n of TEILE) s = Math.max(s, this.ziel[n].leuchten);
+    if (s > (this.leuchtVor || 0) + 0.15) this.haltung.ruck(klemm(s, 0.3, 1)); this.leuchtVor = s;
+  }
   gang(dt, neu = true) {
     const tempo = this.vGlatt.length();
-    const dauer = klemm(0.95 / (0.7 + tempo * 0.55), 0.32, 0.85) * (this.ziel.knie_l.tot || this.ziel.knie_r.tot ? 1.3 : 1);
-    this.gangPhase = (this.gangPhase || 0) + dt * Math.PI / dauer * (tempo > 0.2 ? 1 : 0);
+    const dauer = this.zustand === 'aufstehen' ? 0.55 : klemm(0.95 / (0.7 + tempo * 0.55), 0.32, 0.85) * (this.ziel.knie_l.tot || this.ziel.knie_r.tot ? 1.3 : 1);
     for (const f of this.fuesse) {
       if (f.t >= 1) continue;
       f.t = Math.min(1, f.t + dt / f.dauer);
       const u = glatt(f.t);
       f.p.lerpVectors(f.von, f.nach, u);
-      f.p.y += Math.sin(Math.PI * f.t) * (0.35 + Math.min(0.5, tempo * 0.08));
+      f.p.y += fussHoch(f.t) * (0.38 + Math.min(0.5, tempo * 0.08));
       if (f.t >= 1) {
         f.p.copy(f.nach);
+        this.haltung.tritt(f.i, 0.55 + Math.min(0.7, tempo * 0.12));
         // Tritt: Staub, dumpfer Schlag, leichtes Wackeln in der Nähe (jeder Spieler selbst)
         this.fx.rauch?.(f.p.clone().setY(f.p.y + 0.15), { n: 3, farbe: '#4a4038', groesse: 0.8, dauer: 1.0, tempo: 0.9 });
         toene.spiele('erdstoss', { p: f.p, pegel: 0.45 + Math.min(0.4, tempo * 0.05), tief: 7, abstand: 0.12 });
@@ -793,7 +796,8 @@ export class Glockenleib {
     const vor = this.vGlatt.clone().multiplyScalar(dauer * 0.9);
     let best = null, weit = 0.45;
     for (const f of this.fuesse) {
-      const heim = this.fussHeim(f.i, V()).add(vor);
+      const heim = this.fussHeim(f.i, V()).add(vor), a = this.haltung.aus;
+      if (this.zustand === 'taumeln' && a.x != null) heim.add(this.welt2(a.x * 1.25, a.z * 1.1).sub(this.p));   // fängt sich mit Schritten
       const d = Math.hypot(heim.x - f.p.x, heim.z - f.p.z);
       if (d > weit && f.i !== this.letzterFuss) { weit = d; best = { f, heim }; }
       else if (d > weit * 1.8) { weit = d; best = { f, heim }; }
@@ -825,7 +829,7 @@ export class Glockenleib {
     u.rotation.set(knick, 0, 0);
     o.updateMatrixWorld(true);
     const q = u.getWorldQuaternion(new T.Quaternion()).invert();
-    fu.quaternion.copy(q.multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), this.blick)));
+    fu.quaternion.copy(q.multiply(new T.Quaternion().setFromEuler(new T.Euler(KNIET[this.zustand] ? 1.15 * klemm(this.zt / KNIET[this.zustand], 0, 1) : fussNick(f.t) + (this.zustand === 'aufstehen' && f.t >= 1 ? 1.15 * klemm((f.p.y - this.hoehe(f.p.x, f.p.z)) / 0.24, 0, 1) : 0), this.blick, 0, 'YXZ'))));
     fu.updateMatrixWorld(true);
   }
   zieleNachfuehren() {
@@ -848,47 +852,37 @@ export class Glockenleib {
   }
   zeichnen(dt) {
     const Z = this.zustand, t = this.zt, w = this.warn;
-    // Hieb: Kreis am Aufschlagort, wächst bis zum Schlag
-    w.kreis.visible = Z === 'hieb' && !!this.hieb && t < W.hieb.warn + 0.15;
-    if (w.kreis.visible) {
-      const o = this.hieb.ort, u = klemm(t / W.hieb.warn, 0, 1);
-      w.kreis.position.set(o.x, o.y + 0.07, o.z);
-      w.kreis.children[1].scale.setScalar(Math.max(0.05, u * W.hieb.radius));
-      w.kreis.children[0].material.opacity = u > 0.75 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.85;
-    }
+    // Hieb: Kreis am Aufschlagort, die Glut wächst bis zum Schlag
+    w.kreis.an = Z === 'hieb' && !!this.hieb && t < W.hieb.warn + 0.15;
+    if (w.kreis.an) { w.kreis.p.copy(this.hieb.ort); w.kreis.u = klemm(t / W.hieb.warn, 0, 1); }
     // Schlag: Ring über den Boden
-    const rOn = Z === 'schlag' && !!this.ring && t >= W.schlag.warn;
-    w.ring.visible = w.ringIn.visible = rOn;
-    if (rOn) {
-      const r = W.schlag.von + (t - W.schlag.warn) * W.schlag.tempo, m = this.ring.mitte;
-      for (const o of [w.ring, w.ringIn]) { o.position.set(m.x, m.y + 0.12, m.z); o.scale.setScalar(r); }
-      const ende = 1 - glatt((r - W.schlag.bis + 3) / 3);
-      w.ring.material.opacity = 0.85 * ende; w.ringIn.material.opacity = 0.45 * ende;
+    w.ring.an = Z === 'schlag' && !!this.ring && t >= W.schlag.warn;
+    if (w.ring.an) {
+      w.ring.r = W.schlag.von + (t - W.schlag.warn) * W.schlag.tempo; w.ring.p.copy(this.ring.mitte);
+      w.ring.kraft = 1.3 * (1 - glatt((w.ring.r - W.schlag.bis + 3) / 3));
     }
-    // Kanone: rote Linie von der Mündung zum Ziel (fest: blinkt)
-    w.linie.visible = Z === 'schuss' && !!this.schuss && this.kanoneDa && t < W.schuss.zielen + W.schuss.sperre;
-    if (w.linie.visible) {
-      const m = this.N.muendung.getWorldPosition(V()), a = this.schuss.a;
-      const l = Math.min(W.schuss.weite, m.distanceTo(a) + 6);
-      w.linie.position.copy(m); w.linie.lookAt(a); w.linie.scale.set(0.05, 0.05, l);
-      w.linie.material.opacity = t > W.schuss.zielen ? 0.5 + 0.5 * Math.sin(t * 45) : 0.55;
+    // Kanone: glühende Bahn am Boden dort, wo die Kugel tief genug fliegt, um zu treffen. Dazu sprüht die Lunte an der Mündung
+    w.schuss.an = Z === 'schuss' && !!this.schuss && this.kanoneDa && t < W.schuss.zielen + W.schuss.sperre;
+    if (w.schuss.an) {
+      const m = this.N.muendung.getWorldPosition(V()), a = this.schuss.a, boden = a.y - 1.15, dx = a.x - m.x, dz = a.z - m.z, weg = Math.hypot(dx, dz) || 1;
+      const fall = Math.max(0.05, (m.y - a.y) / weg), vor = Math.min(8, weg - 0.5, Math.max(1.5, (W.schuss.breite + 1 - 1.15) / fall)), nach = klemm(1.15 / fall, 1.5, 5);
+      w.schuss.p.set(a.x - dx / weg * vor, boden, a.z - dz / weg * vor); w.schuss.blick = Math.atan2(dx, dz); w.schuss.laenge = vor + nach;
+      w.schuss.u = klemm(t / (W.schuss.zielen + W.schuss.sperre), 0, 1);
+      if (this.nassBis <= (this.uhr || 0) && Math.random() < dt * (10 + 30 * w.schuss.u)) this.fx.funken?.(m, '#ffb15a', 2, 1.6, 0.5);
     }
     // Ansturm: Bahn auf dem Boden während des Ausholens
-    w.bahn.visible = Z === 'ansturm' && !!this.sturm && t < W.ansturm.warn;
-    if (w.bahn.visible) {
-      const r = this.sturm.r;
-      w.bahn.position.set(this.p.x, this.p.y + 0.08, this.p.z);
-      w.bahn.rotation.set(-Math.PI / 2, Math.atan2(r.x, r.z) + Math.PI, 0, 'YXZ');   // Länge (+y der Fläche) zeigt in r
-      w.bahn.scale.set(W.ansturm.breite * 2, W.ansturm.weite, 1);
-    }
+    w.bahn.an = Z === 'ansturm' && !!this.sturm && t < W.ansturm.warn;
+    if (w.bahn.an) { w.bahn.p.copy(this.p); w.bahn.blick = Math.atan2(this.sturm.r.x, this.sturm.r.z); w.bahn.u = klemm(t / W.ansturm.warn, 0, 1); }
     // Leuchten: Kern (offen hell), Knie (gebrochen aus), Siegel, Lunte; Treffer lassen Teile aufleuchten
     const puls = 0.75 + 0.25 * Math.sin((this.uhr || 0) * 3.1);
     const setz = (n, st) => { for (const g of this.glanz[n] || []) { g.m.emissive.copy(g.basis); g.m.emissiveIntensity = g.st * st; } };
     for (const n of TEILE) { const z = this.ziel[n]; z.leuchten = Math.max(0, z.leuchten - dt * 4); }
     setz('kern', this.tot ? 0.05 : (this.kernOffen ? 1.6 : 0.8) * puls + this.ziel.kern.leuchten);
+    setz('riss', this.tot ? 0.03 : (this.kernOffen ? 1.3 : 0.7) * puls + this.ziel.kern.leuchten * 0.6);
     for (const s of ['knie_l', 'knie_r']) setz(s, this.ziel[s].tot ? 0.05 : (0.4 + 0.6 * this.ziel[s].wert / W.knie) * puls + this.ziel[s].leuchten);
     for (let i = 0; i < 4; i++) setz('siegel_' + i, (this.tot ? 0.1 : puls) + this.ziel['siegel_' + i].leuchten);
     setz('pulver', this.nassBis > this.uhr ? 0.1 : puls);
+    this.N.pulver.visible = !this.ziel.pulver.tot;   // nach der Explosion sind die Fässer weg
     const l = this.ziel.leib.leuchten ** 2 * 0.35;
     for (const m of this.huelle) m.emissive.setRGB(l, l * 0.55, l * 0.3);
     // Leiste

@@ -1,7 +1,7 @@
 // Effekt-Töne: Hiebe, Schüsse, Einschläge, Stürze, Würfel. Alles wird im Browser erzeugt (Rauschen und Schwingungen),
 // es gibt keine Tondateien und keine Musik. Lautstärke und Aus-Schalter: Einstellungen › Klang.
 // Der Browser gibt Töne erst nach dem ersten Klick oder Tastendruck frei; bis dahin bleibt es still.
-let ac = null, haupt = null, gebaut = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null, hallG = null;
+let ac = null, haupt = null, gebaut = null, rauschen = null, an = true, laut = 0.5, stark = false, komp = null, nach = null, grenze = null, ende = null, hallG = null, hallEin = null, steinG = null, innenIst = 0;
 
 function aufbauen() {
   if (ac) return ac;
@@ -28,6 +28,7 @@ function aufbauen() {
     const vor = ac.createDelay(0.1); vor.delayTime.value = 0.018;
     hallG = ac.createGain(); hallG.gain.value = 0;
     haupt.connect(hp).connect(vor).connect(hall).connect(hallG).connect(komp);
+    hallEin = hp;   // zusätzlicher Weg in den Hall: ferne Töne klingen halliger (toene_datei.js)
   } catch { hallG = null; }
   kette();
   const n = Math.floor(ac.sampleRate * 1.2), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
@@ -82,6 +83,26 @@ const zurueck = () => { if (ac && document.visibilityState === 'visible') entspe
 addEventListener('focus', zurueck);
 document.addEventListener('visibilitychange', zurueck);
 
+// Raum aus Stein (Krypta, Kirche, Treppen): langer, dichter Nachhall statt des kurzen Hofs draußen. innen: 0 draußen … 1 drinnen.
+// Der trockene Ton bleibt gleich laut, nur der Nachklang wechselt; gebaut wird er erst beim ersten Betreten
+export function raumSetzen(innen) {
+  if (!ac || !hallG || !stark || Math.abs(innen - innenIst) < 0.02) return;
+  innenIst = innen;
+  if (!steinG) {
+    const sr = ac.sampleRate, n = Math.floor(sr * 2.6), ir = ac.createBuffer(2, n, sr);
+    // frühe Wandechos (8 … 60 ms), dann dichter Nachhall; Höhen sterben zuerst
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let lp = 0;
+      for (let i = 0; i < n; i++) { const t = i / sr, a = 0.35 + 0.6 * Math.min(1, t / 0.9); lp += (Math.random() * 2 - 1 - lp) * (1 - a); d[i] = lp * Math.exp(-t * 2.7) * Math.min(1, t / 0.03) * (1 + 0.8 * a); }
+      for (let k = 0; k < 7; k++) { const i = Math.floor(sr * (0.008 + 0.052 * Math.pow((k + Math.random() * 0.8) / 7, 1.4))); d[i] += (Math.random() < 0.5 ? -1 : 1) * 2.2 * Math.pow(0.82, k); }
+    }
+    const h = ac.createConvolver(); h.buffer = ir; steinG = ac.createGain(); steinG.gain.value = 0;
+    hallEin.connect(h).connect(steinG).connect(komp);
+  }
+  const t = ac.currentTime;
+  hallG.gain.setTargetAtTime(0.14 * (1 - 0.75 * innen), t, 0.25); steinG.gain.setTargetAtTime(0.3 * innen, t, 0.25);
+}
+
 // stark: kräftige Kette fürs neue Spiel (rollenspiel/js/ton_einstellung.js); das alte Spiel bleibt wie es war
 export function klangEinstellen({ toene = true, lautstaerke = 0.5, stark: s = false } = {}) {
   an = toene !== false; laut = Number(lautstaerke); if (!Number.isFinite(laut)) laut = 0.5;
@@ -97,7 +118,7 @@ const zuf = (a, b) => a + Math.random() * (b - a);
 // Ausgang für Ton-Dateien (rollenspiel/js/kampf/toene_datei.js): gleicher Regler, Aus-Schalter und Begrenzer wie die Synth-Töne
 export function ausgang() {
   const a = aufbauen(); if (!a) return null;
-  return { ac: a, haupt, gebaut, hoerbar: !!bereit() };
+  return { ac: a, haupt, gebaut, hallEin, hoerbar: !!bereit() };
 }
 
 // ---------- Bausteine ----------

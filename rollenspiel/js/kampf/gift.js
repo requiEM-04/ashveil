@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.116';
-import { UMGEBUNG } from './feuer.js?v=n0.116';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.118';
+import { UMGEBUNG } from './feuer.js?v=n0.118';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -83,7 +83,7 @@ export const GIFT = {
     const f = u > 0 ? G.farbe.map((x, i) => x + (G.tag[i] - x) * u) : G.farbe;
     (o.b ?? this.gasW).setzen({ p, v: o.v ?? v3(zw(-0.3, 0.3), zw(0, 0.15), zw(-0.3, 0.3)), leben: o.leben ?? zw(2.5, 4), groesse: o.groesse ?? [zw(0.5, 0.8), zw(1.4, 2.2)],
       deck: o.deck ?? G.deck, farbe: mal(f, k), glut: o.glut ?? G.glut, glutAb: o.glutAb ?? 0.35, auftrieb: o.auftrieb ?? -0.03, luft: o.luft ?? 0.9,
-      ein: o.ein ?? 0.5, ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, warte: o.warte ?? 0, boden: o.boden });
+      ein: o.ein ?? 0.5, ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, warte: o.warte ?? 0, boden: o.boden, gas: 1 });
   },
   // Tropfen: fallen, kein Glühen nach oben
   _tropfen(p, v, o = {}) {
@@ -140,7 +140,7 @@ export const GIFT = {
   },
   // Klumpen fliegt von a nach b (Welt-Zeit, leichter Bogen), zieht Tropfen und Dunst nach; an(p, d) beim Aufprall
   _klumpen(a, b, tempo, { radius = 0.11, bogen = 0.35, an = null } = {}) {
-    const E = this.element, k = this.nimm('kugel'); k.U.tempo.value = 3;
+    const k = this.nimm('kugel'); k.U.tempo.value = 3;
     const flug = Math.max(0.05, a.distanceTo(b) / tempo), p = v3(), blick = b.clone().add(b.clone().sub(a));
     this.ton('wusch', { schwer: 0.2, dauer: 0.2 }, a);
     this.lauf((e, dt) => {
@@ -217,7 +217,9 @@ export const GIFT = {
     if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden, this.datei('gift_einschlag', { p, pegel: 0.6 })); return; }
     const E = this.element, s = klemm(radius / 3.5, 0.9, 1.7), amBoden = boden && p.y - boden.y < 2.5;
     const b = amBoden ? v3(p.x, boden.y, p.z) : p.clone().setY(p.y - 0.45 * s), by = amBoden ? boden.y : -1e9;
-    this.explosion('expl', b.clone().add(v3(0, 0.45 * s, 0)), 1.0 * s, 0.9, { rauch: 2.2, schnell: 10, wachsen: 0.5, steigen: 0.3, kraft: 0.85 });
+    this.explosion('expl', b.clone().add(v3(0, 0.45 * s, 0)), 1.0 * s, 0.7, { rauch: 0.3, wachsen: 0.5, kraft: 0.4, alterMax: 0.5 });
+    // der Ausbruch selbst ist Gas: Ballen schießen kuppelförmig hoch, reißen auf und sinken in die Wolke zurück
+    for (let i = 0; i < 16; i++) { const w = zuf() * 6.28, st = zw(0.3, 1); this._gas(b.clone().add(v3(Math.cos(w) * 0.3 * s, zw(0.2, 0.6) * s, Math.sin(w) * 0.3 * s)), { v: v3(Math.cos(w) * st * 4.5 * s, zw(1.5, 5.5) * s, Math.sin(w) * st * 4.5 * s), luft: 2.6, leben: zw(1.1, 2.0), groesse: [0.25 * s, zw(0.8, 1.35) * s], deck: 0.8, glut: zw(0.8, 1.6), glutAb: 2, auftrieb: -0.9, ein: 0.03, boden: by }); }
     this.funkenRegen(b.clone().add(v3(0, 0.3, 0)), 110, { v0: 2, v1: 8, l1: 1.1, schwer: 1.4, unten: 0.1, glutAnteil: 0.3, breite: 0.018, boden: by });
     if (amBoden) { this.flecken.setzen({ p: b, radius: 3.0 * s, dauer: 14, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round(18 * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
     this.blitzLicht(b.clone().add(v3(0, 1, 0)), E.lichtHell, 60, 2.5, 12);
@@ -346,7 +348,7 @@ export const GIFT = {
   platzen(p, { r = 2.5, dauer = 4, wind = 0.2, richtung = 0 } = {}) {
     const E = this.element, b = p.clone(); b.y = this._bodenY(b.x, b.z, b.y + 0.3);
     const bp = b.clone().add(v3(0, 0.5, 0));
-    this.explosion('expl', bp, 0.7, 0.8, { rauch: 2.2, schnell: 12, wachsen: 0.4, steigen: 0.2, kraft: 0.8 });
+    this.explosion('expl', bp, 0.7, 0.8, { rauch: 0.3, wachsen: 0.4, kraft: 0.4, alterMax: 0.5 });
     const W = this._wolke(b, { r, dauer, wind, richtung, n0: 28 });
     this.funkenRegen(bp, 70, { v0: 2, v1: 7, schwer: 1.4, l1: 0.9, unten: 0.1, glutAnteil: 0.3, boden: b.y });
     this.flecken.setzen({ p: b, radius: 1.8, dauer: 12, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.2 });

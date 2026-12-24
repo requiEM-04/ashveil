@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.116';
-import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.116';
-import { Lobby } from './lobby.js?v=n0.116';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.116';
-import { Tafel } from './tafel.js?v=n0.116';
-import { GegnerNetz } from './gegnernetz.js?v=n0.116';
-import { profilbildMachen } from './profilbild.js?v=n0.116';
+import { Konto } from './konto.js?v=n0.118';
+import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.118';
+import { Lobby } from './lobby.js?v=n0.118';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.118';
+import { Tafel } from './tafel.js?v=n0.118';
+import { GegnerNetz } from './gegnernetz.js?v=n0.118';
+import { profilbildMachen } from './profilbild.js?v=n0.118';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -173,6 +173,7 @@ export class Netz {
     else if (m.a === 'treffer') this.getroffen(m, von);
     else if (m.a === 'ulti') this.waffen.fremdeUlti(m.f, m.l, m.id, m.von);
     else if (m.a === 'zeit') { if (von === this.raum.ersterId && !this.raum.binErsteller) this.tageszeit?.uebernehmen(m); }
+    else if (m.a === 'stufe') { if (f?.gesehen && !f.verborgen) this.beiStufe?.(f); }   // Stufenaufstieg eines Mitspielers (start.js)
     else if (m.a === 'zug') { if (!this.zustand.tot && !this.mitspieler.friedlich) this.zugOffen.add(V(m.v[0], 0, m.v[2])); }
     else if (m.a === 'ort') { if (von === this.raum.ersterId && !this.raum.binErsteller && !this.ortWechselt) this.beiOrt?.(m); }
     else if (m.a === 'kx') this.beiKarte?.(m, von);
@@ -252,4 +253,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.116';
+export { Mitspieler } from './mitspieler.js?v=n0.118';

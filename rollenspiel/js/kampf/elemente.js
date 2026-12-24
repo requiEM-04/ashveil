@@ -5,23 +5,24 @@ export const ELEMENTE = {
   schwarzfeuer: {
     name: 'Schwarzes Feuer',
     // Volumen-Feuer: Temperatur kühl → heiß (Glut, Körper, heiß, Kern)
-    palette: ['#000000', '#1c0304', '#8c0f0c', '#f04a1e'],
-    paletteKoerper: ['#000000', '#240405', '#a81410', '#ff5a26'], // Flammen an Körpern, Wand, Ring
-    paletteMarke: ['#2a0306', '#c4161e', '#ff7a2a', '#ffe7c0'],   // kleine Kerben/Marken an Gegnern
+    palette: ['#000000', '#1c0304', '#8c0f0c', '#f04a1e', '#ffc060'],
+    paletteKoerper: ['#000000', '#240405', '#a81410', '#ff5a1e', '#ffc868'], // Flammen an Körpern, Wand, Ring
+    paletteMarke: ['#1a0204', '#5c0a08', '#d8300e', '#ff7a2c', '#ffc868'],   // kleine Kerben/Marken an Gegnern
     rauch: '#050304', rauchTief: '#030203',                        // Rauch im Volumen-Feuer (normal / große Explosion)
     rauchT: [0.01, 0.008, 0.009],                                  // Rauch-Teilchen (Ballen)
     rauchGlut: [0.38, 0.03, 0.025],                                // Glimmen im Rauch
-    funken: [5.5, 0.55, 0.42], glut: [3.6, 0.2, 0.16], funkenB: 0.026, ausbruchFunken: [6, 1.2, 0.6],
+    funken: [5.2, 1.25, 0.22], glut: [3.6, 0.45, 0.1], funkenB: 0.022, ausbruchFunken: [6, 1.7, 0.35],
     leuchtspur: [6, 0.8, 0.5],                                     // Geschoss-Spur (Muskete, Pistole)
     linie: [4.0, 0.25, 0.2],                                       // Ziellinien im Einfrieren
-    licht: '#d2361e', lichtHell: '#e04a2a', lichtFunke: '#ff6a2a', lichtBlitz: '#e0402a', lichtBlitzMitte: '#ff6a3a', lichtGrund: '#ff8a3a',
+    licht: '#e05a24', lichtHell: '#e04a2a', lichtFunke: '#ff6a2a', lichtBlitz: '#e0402a', lichtBlitzMitte: '#ff6a3a', lichtGrund: '#ff8a3a',
+    trefferFarbe: '#ff5210',
     kante: '#c21a2a', kanteHell: '#ff4030',                         // Kante an Gegnern/Held, harter Treffer
     puppeGlut: '#ff7a2a',
     fleck: '#a3121f', fleckRing: '#c21a2a',                         // Glut im Brandfleck / Ring
     fleckHeiss: [1.0, 0.3, 0.06], fleckWeiss: [1.0, 0.66, 0.34],    // heißeste Stufen der Brandfleck-Glut
     fleckRuss: [0.011, 0.009, 0.008], fleckRand: [0.085, 0.055, 0.032], fleckAsche: [0.3, 0.29, 0.27], // Untergrund: Ruß, versengter Rand, Asche
     schweif: '#b3182a', bildrand: '#3a0208',                        // Waffen-Schweif, Bildrand-Puls
-    blitzKern: [4, 0.55, 0.32], blitzHuelle: '#5a060c', blitzMitte: '#ffffff',
+    blitzKern: [5, 1.5, 0.3], blitzHuelle: '#2a0604', blitzMitte: '#ff5a14',
     koerperGlut: [1.0, 0.22, 0.05], verkohlen: 0.82,                // Glutsprenkel und Verkohlen an getroffenen Körpern
     einfrieren: {
       akzent: '#c21a2a', weite: [0.87, 0.963],                      // diese Farbe bleibt im Einfrieren farbig, Rest wird grau
@@ -94,7 +95,7 @@ export const ELEMENTE = {
     rauch: '#141c05', rauchTief: '#0c1203',
     rauchT: [0.03, 0.045, 0.007],
     rauchGlut: [0.22, 0.34, 0.02],
-    gas: { farbe: [0.07, 0.1, 0.012], tag: [0.22, 0.3, 0.06], deck: 0.5, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
+    gas: { farbe: [0.1, 0.12, 0.018], tag: [0.13, 0.145, 0.032], deck: 0.62, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
     funken: [1.6, 2.6, 0.25], glut: [0.7, 1.3, 0.08], funkenB: 0.018, ausbruchFunken: [1.8, 2.8, 0.3],   // Tropfen und Fäden
     leuchtspur: [1.8, 2.8, 0.4],
     linie: [1.4, 2.4, 0.2],
@@ -151,11 +152,12 @@ export const ELEMENTE = {
     rauch: '#0a1014', rauchTief: '#05080a',                         // kaum Dunst, nie grau
     rauchT: [0.02, 0.03, 0.035],
     rauchGlut: [0.04, 0.06, 0.07],
-    wasser: { tief: '#010304', mitte: '#0c1a22', gischt: '#e4ecef', himmel: '#1a232c', himmelTag: '#56626a' },   // wasser.js (wasserFarben)
+    wasser: { tief: '#010304', mitte: '#0c1a22', gischt: '#e4ecef', himmel: '#1a232c', himmelTag: '#56626a', kalt: '#5fa3ad' },   // kalt: Licht im dünnen Wasser am Kamm; wasser.js (wasserFarben)
     schaum: [0.86, 0.9, 0.92],                                      // weiße Schaumballen (fallen, kurz, nachts heller, nie grau)
     gischtDunst: [0.26, 0.3, 0.32],                                 // feiner Sprühnebel (sparsam)
     funken: [0.75, 0.86, 0.92], glut: [0.5, 0.6, 0.66], funkenB: 0.014, ausbruchFunken: [0.8, 0.9, 0.95],   // Tropfen, Klumpen
     leuchtspur: [0.8, 0.95, 1.05],
+    railDicht: 0.7,                                                // Railgun als dichter Wasserstrahl statt Lichtstrahl
     linie: [0.7, 0.85, 0.95],
     licht: '#9fb8c8', lichtHell: '#c8dae4', lichtFunke: '#c8dae4', lichtBlitz: '#b4cad6', lichtBlitzMitte: '#dfeaf0', lichtGrund: '#8aa4b4',
     // Wasser leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch)
@@ -207,6 +209,7 @@ export const ELEMENTE = {
     funken: [0.11, 0.08, 0.055], glut: [0.2, 0.15, 0.1], funkenB: 0.016, ausbruchFunken: [0.2, 0.15, 0.1],   // Krumen (Erde, Kies)
     kern: [2.2, 1.6, 1.0],                                          // Kontakt-Kern der Kit-Treffer (2–3 Bilder)
     leuchtspur: [0.5, 0.4, 0.3],
+    railDicht: 0.8,                                                // Railgun als dichter Sandstrahl statt Lichtstrahl
     linie: [0.9, 0.7, 0.45],
     licht: '#a08060', lichtHell: '#c0a080', lichtFunke: '#c0a080', lichtBlitz: '#a08060', lichtBlitzMitte: '#d8c4a0', lichtGrund: '#8a6a48',
     // Erde leuchtet nicht: Blitzlichter fahl, kürzer und schwächer (wie Pesthauch und Schwarzwasser)
@@ -255,10 +258,12 @@ export const ELEMENTE = {
     rauchT: [0.03, 0.004, 0.006],                                  // Blutdunst (dunkelrot, nie grau)
     rauchGlut: [0.06, 0.004, 0.008],
     railRauch: [0.08, 0.005, 0.01],                                // Railgun-Nachdunst: dunkler Blutnebel statt glühender Rauch
+    railKern: '#ff5058',                                           // Railgun-Kern: rot statt rosa
+    blutBand: true,                                                // Durchschuss als Band wie beim Feuer statt Tropfenkette
     railDicht: 1,                                                  // Railgun-Strahl und Druckringe deckend und dunkel (Blut-Stil)
     // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
     bild: 'wasser', blut: true,
-    wasser: { tief: '#070001', mitte: '#32040a', gischt: '#a81e2c', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
+    wasser: { tief: '#070001', mitte: '#32040a', gischt: '#8e1622', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
     schaum: [0.22, 0.012, 0.025],                                   // Klumpen statt Schaum (dunkel, zäh)
     gischtDunst: [0.1, 0.006, 0.012],
     funken: [0.3, 0.01, 0.025], glut: [0.16, 0.005, 0.014], funkenB: 0.02, ausbruchFunken: [0.5, 0.02, 0.05],   // Tropfen, Klumpen
@@ -309,8 +314,8 @@ const linear = h => { const n = parseInt(h.slice(1), 16), k = c => { c /= 255; r
 export function elementAktiv(id) {
   if (!ELEMENTE[id]) id = 'schwarzfeuer';
   AKTIV.id = id; AKTIV.E = ELEMENTE[id];
-  const c = linear(AKTIV.E.kante), m = Math.max(...c, 1e-3);
-  AKTIV.trefferRGB = c.map(x => 0.7 * Math.max(x / m, 0.13));
+  const c = linear(AKTIV.E.trefferFarbe ?? AKTIV.E.kante), m = Math.max(...c, 1e-3);
+  AKTIV.trefferRGB = c.map(x => 0.55 * Math.max(x / m, 0.05));
   return AKTIV.E;
 }
 elementAktiv('schwarzfeuer');

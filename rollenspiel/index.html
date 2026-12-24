@@ -6,10 +6,11 @@
   <title>Ashveil</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.116">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.116">
-  <link rel="stylesheet" href="ui.css?v=n0.116">
-  <link rel="stylesheet" href="konto.css?v=n0.116">
+  <link rel="stylesheet" href="stil.css?v=n0.118">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.118">
+  <link rel="stylesheet" href="ui.css?v=n0.118">
+  <link rel="stylesheet" href="hud.css?v=n0.118">
+  <link rel="stylesheet" href="konto.css?v=n0.118">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -107,11 +108,12 @@
     <i class="kante oben" aria-hidden="true"></i><i class="kante unten" aria-hidden="true"></i>
   </div>
   <canvas id="welt" aria-label="Spielwelt"></canvas>
-  <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="fadenkreuz" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><svg class="nachladen" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" pathLength="100"/></svg><svg class="treffer" viewBox="0 0 40 40"><path d="M9 9l7 7M31 9l-7 7M9 31l7-7M31 31l-7-7"/></svg></div>
   <div id="blockpunkt" aria-hidden="true"></div>
   <div id="messwerte" aria-live="off"></div>
   <div id="parkour" hidden></div>
-  <div id="tasten">WASD laufen · Umschalt rennen, in der Luft Dash · Leertaste springen, in der Luft noch einmal · C Slide · X gehen · Linke Maus angreifen · Rechte Maus zielen · Q E R Fähigkeiten · F Ulti · Tab Regler · T zum Kontrollpunkt · Esc Maus frei · F3 Messwerte · F4 Trefferzonen</div>
+  <!-- Tasten: nur die ersten 25 s im Spiel (alles Weitere steht unter Pause, Steuerung) -->
+  <div id="tasten" aria-hidden="true"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Laufen</span><span><kbd>Umschalt</kbd>Rennen</span><span><kbd>Leertaste</kbd>Springen</span><span><kbd>C</kbd>Rutschen</span><span><kbd>Esc</kbd>Pause</span></div>
 
   <!-- Laden (n0.116): Standbild des Zielorts mit Fahrt, Nebel und Glut; unten links Ort, Lichtlinie und Ladeschritt, unten rechts
        Tipp und Siegel. js/ladebild.js setzt Bild, Ort und Tipp; alles Bewegte läuft im Compositor (ui.css) -->
@@ -132,7 +134,7 @@
     </div>
     <div class="lb-tipp"><p><em>Tipp</em><span id="ladeTipp"></span></p><div class="lb-siegel"><i></i><i></i><b></b></div></div>
   </div>
-  <script src="js/ladebild.js?v=n0.116"></script>
+  <script src="js/ladebild.js?v=n0.118"></script>
   <script>
     // Ladewächter (15.12.): der Start bleibt nie mehr stumm stehen. Solange Dateien kommen, zählt der Text mit; tut sich
     // 45 s gar nichts (kein Fortschritt, keine Datei) oder schlägt das Laden fehl (ladeHaengt aus einstieg.js), steht
@@ -179,8 +181,13 @@
       <section data-reiter-inhalt="held">
         <h2>Held</h2>
         <div id="heldKasten">
-          <span class="titel">Held</span>
-          <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span><button id="heldNeu" class="knopf">Neuen Helden erschaffen</button></div>
+          <div class="held-bild-gross" aria-hidden="true"></div>
+          <div class="held-mitte">
+            <div class="zeile-held"><svg viewBox="0 0 32 32" aria-hidden="true"></svg><span><b class="wer"></b><small class="was"></small></span></div>
+            <div class="held-stufe"><span></span><i><b></b></i><small></small></div>
+            <ul class="held-kit"></ul>
+            <button id="heldNeu" class="knopf">Neuen Helden erschaffen</button>
+          </div>
         </div>
         <div id="elemente">
           <span class="titel">Element</span>
@@ -239,22 +246,26 @@
       </section>
       <section data-reiter-inhalt="steuerung" hidden>
         <h2>Steuerung</h2>
-        <dl class="liste">
-          <dt>WASD</dt><dd>laufen</dd>
-          <dt>Umschalt</dt><dd>rennen (halten), in der Luft drücken: Luft-Dash nach vorn, einmal je Sprung</dd>
-          <dt>C</dt><dd>Slide nach vorn (aus dem Lauf)</dd>
-          <dt>X</dt><dd>gehen ein und aus</dd>
-          <dt>Leertaste</dt><dd>springen (kurz tippen: kleiner Sprung), in der Luft noch einmal: Doppelsprung</dd>
-          <dt>Maus</dt><dd>Kamera drehen, Mausrad: näher oder weiter weg</dd>
-          <dt>Q, E, R</dt><dd>Fähigkeiten der Klasse (Kreise rechts unten zeigen die Abklingzeit)</dd>
-          <dt>F</dt><dd>Ulti am Fadenkreuz, lädt sich durch Schaden auf: die Welt hält kurz inne, dann entlädt sie sich</dd>
-          <dt>Linke Maus</dt><dd>angreifen, halten: aufladen, loslassen: starker Schlag (Schwert: Rundschlag, in der Luft von oben)</dd>
-          <dt>Rechte Maus</dt><dd>zielen</dd>
-          <dt>Tab</dt><dd>Regler: Tempo, Sprung, Kamera einstellen</dd>
-          <dt>T</dt><dd>zum letzten Kontrollpunkt, sonst zum Start (danach 10 s warten)</dd>
-          <dt>Esc</dt><dd>Maus wieder frei</dd>
-          <dt>F3</dt><dd>Messwerte ein und aus</dd>
-        </dl>
+        <div class="tastenliste">
+          <div><h3>Bewegung</h3><dl>
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>laufen</dd>
+            <dt><kbd>Umschalt</kbd></dt><dd>rennen, in der Luft: Dash nach vorn</dd>
+            <dt><kbd>Leertaste</kbd></dt><dd>springen, in der Luft noch einmal</dd>
+            <dt><kbd>C</kbd></dt><dd>rutschen aus dem Lauf</dd>
+            <dt><kbd>X</kbd></dt><dd>gehen ein und aus</dd></dl></div>
+          <div><h3>Kampf</h3><dl>
+            <dt><kbd>Linke Maus</kbd></dt><dd>angreifen, halten und loslassen: starker Schlag</dd>
+            <dt><kbd>Rechte Maus</kbd></dt><dd>zielen</dd>
+            <dt><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd></dt><dd>Fähigkeiten</dd>
+            <dt><kbd>F</kbd></dt><dd>Ulti, lädt sich durch Schaden</dd></dl></div>
+          <div><h3>Sonst</h3><dl>
+            <dt><kbd>Mausrad</kbd></dt><dd>Kamera näher oder weiter weg</dd>
+            <dt><kbd>T</kbd></dt><dd>zurück zum Start, danach 10 s warten</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Pause, Maus frei</dd>
+            <dt><kbd>F11</kbd></dt><dd>Vollbild</dd>
+            <dt><kbd>Tab</kbd></dt><dd>Regler für Tempo, Sprung und Kamera</dd>
+            <dt><kbd>F3</kbd></dt><dd>Messwerte</dd></dl></div>
+        </div>
       </section>
     </div>
   </div>
@@ -272,7 +283,7 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.116"></script>
-  <script type="module" src="js/ui_pause.js?v=n0.116"></script>
+  <script type="module" src="js/einstieg.js?v=n0.118"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.118"></script>
 </body>
 </html>

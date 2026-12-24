@@ -1,13 +1,14 @@
 // Glutbrocken (Konzepttafel E1): der Feuerball als schwarzer Stein mit glühenden Rissen, der sich dreht.
 // Beim Einschlag zerbricht er in glühende Splitter, die abkühlen, liegen bleiben und einsinken.
-// Ein InstancedMesh, ein Shader (beim Start gebaut). Glut je Teil über das Attribut „glut“, Farbe über BROCKEN.farbe.
+// Ein InstancedMesh, ein Shader (beim Start gebaut). Glut je Teil über das Attribut „glut“, Farbe aus seinem Element (elementfarben.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.116';
-import { felsForm } from './erde.js?v=n0.116';
-import { zuf, zw } from './teilchen.js?v=n0.116';
-const { uniform, float, vec3, mix, smoothstep, abs, max, texture3D, attribute, positionGeometry, time } = T.TSL;
+import { rauschTextur } from './feuer.js?v=n0.118';
+import { felsForm } from './erde.js?v=n0.118';
+import { zuf, zw } from './teilchen.js?v=n0.118';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.118';
+const { float, vec3, mix, smoothstep, abs, max, texture3D, attribute, positionGeometry, time } = T.TSL;
 
-export const BROCKEN = { farbe: uniform(new T.Color().setRGB(1.0, 0.22, 0.05)), hell: uniform(5) };
+const HELL = 5;
 
 function brockenMaterial() {
   const m = new T.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.8 });
@@ -18,7 +19,7 @@ function brockenMaterial() {
   const riss = max(float(1).sub(smoothstep(0.0, 0.03, abs(a.sub(0.5)))), float(1).sub(smoothstep(0.0, 0.016, abs(b.sub(0.5)))).mul(0.55));
   const flack = texture3D(TEX, q.mul(0.8).add(vec3(time.mul(0.9), 0, 0))).g;
   m.colorNode = mix(vec3(0.016, 0.012, 0.011), vec3(0.055, 0.042, 0.036), korn);
-  m.emissiveNode = vec3(BROCKEN.farbe).mul(riss.mul(flack.mul(1.2).add(0.5)).add(smoothstep(0.5, 0.2, korn).mul(0.05))).mul(BROCKEN.hell).mul(gl);
+  m.emissiveNode = elementFarbe(attribute('nr', 'float'), 'koerperGlut').xyz.mul(riss.mul(flack.mul(1.2).add(0.5)).add(smoothstep(0.5, 0.2, korn).mul(0.05))).mul(HELL).mul(gl);
   return m;
 }
 
@@ -28,7 +29,8 @@ export class GlutBrocken {
     const g = felsForm('brocken', o.saat ?? 4.2);
     this.glutA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.glutA.setUsage(T.DynamicDrawUsage);
     this.saatA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.saatA.setUsage(T.DynamicDrawUsage);
-    g.setAttribute('glut', this.glutA); g.setAttribute('saat', this.saatA);
+    this.nrA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.nrA.setUsage(T.DynamicDrawUsage);
+    g.setAttribute('glut', this.glutA); g.setAttribute('saat', this.saatA); g.setAttribute('nr', this.nrA);
     this.mesh = new T.InstancedMesh(g, brockenMaterial(), n); this.mesh.count = 0; this.mesh.frustumCulled = false;
     this.mesh.castShadow = true; this.mesh.receiveShadow = false;
     szene.add(this.mesh);
@@ -39,7 +41,7 @@ export class GlutBrocken {
     if (this.liste.length >= this.n) this.liste.shift();
     const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), w: (o.w ?? new T.Vector3(zw(-7, 7), zw(-7, 7), zw(-7, 7))).clone(),
       q: new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28)), groesse: o.groesse ?? 0.2, glut: o.glut ?? 1, glut0: o.glut ?? 1,
-      halt: !!o.halt, boden: o.boden ?? 0, t: 0, leben: o.leben ?? 3, abkuehlen: o.abkuehlen ?? 1.1, sinken: o.sinken ?? 0.6, saat: zuf() * 9, liegt: false, form: o.form ?? [1, zw(0.7, 0.9), zw(0.8, 1)] };
+      halt: !!o.halt, boden: o.boden ?? 0, t: 0, leben: o.leben ?? 3, abkuehlen: o.abkuehlen ?? 1.1, sinken: o.sinken ?? 0.6, saat: zuf() * 9, nr: JETZT.nr, liegt: false, form: o.form ?? [1, zw(0.7, 0.9), zw(0.8, 1)] };
     this.liste.push(s); return s;
   }
   gib(s) { s.t = s.leben; }
@@ -62,9 +64,9 @@ export class GlutBrocken {
       if (!s.halt && s.t > ab) p.y -= s.groesse * 1.8 * Math.min(1, (s.t - ab) / s.sinken);
       this._s.set(s.form[0], s.form[1], s.form[2]).multiplyScalar(s.groesse);
       this._m.compose(p, s.q, this._s); this.mesh.setMatrixAt(i, this._m);
-      this.glutA.setX(i, s.glut); this.saatA.setX(i, s.saat); i++;
+      this.glutA.setX(i, s.glut); this.saatA.setX(i, s.saat); this.nrA.setX(i, s.nr); i++;
     }
-    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.glutA.needsUpdate = true; this.saatA.needsUpdate = true;
+    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true; this.glutA.needsUpdate = true; this.saatA.needsUpdate = this.nrA.needsUpdate = true;
   }
   leeren() { this.liste = []; this.mesh.count = 0; }
   vorwaermen() { this.setzen({ p: new T.Vector3(0, -40, 0), leben: 0.5, halt: true }); this.schritt(0.001); }

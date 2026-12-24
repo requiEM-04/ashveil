@@ -24,7 +24,7 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.116';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.118';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -44,19 +44,20 @@ export const KLINGENBILD = {
   _klingenPools(szene) {
     const E = this.element, tief = v3(0, -480, 0);
     // 8 Bänder (Ausfall braucht 6): Klingenwelle braucht 4 (Kern, Nachbild, 2 Spiralen), Aufladen 2, die noch auslaufen, wenn die Welle startet
-    this.sicheln = Array.from({ length: 8 }, () => { const S = new Schweif(szene, 'rauch', { leben: 1, farbe: E.schweif }); S.frei = true; S.seit = -1; S.nr = 0; return S; });
+    this.sicheln = Array.from({ length: 8 }, () => { const S = new Schweif(szene, { leben: 1, farbe: E.schweif }); S.frei = true; S.seit = -1; S.nr = 0; return S; });
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
     this._klingenElement(E);
   },
-  _klingenElement(E) { for (const S of this.sicheln || []) { S.U.farbe.value.set(E.schweif); S.U.glutFarbe.value.setRGB(...E.glut); S.U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); S.U.glatt.value = E.schweifGlatt ?? 1; S.U.tagDeck.value = 1; } },
+  _klingenElement(E) { for (const S of this.sicheln || []) this._schwungElement(S, E); },
+  _schwungElement(S, E) { const U = S.U; U.farbe.value.set(E.schweif); U.glutFarbe.value.setRGB(...E.glut); U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); U.staub.value = E.art === 'erde' ? 0.8 : 0.012; },
   _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
 
   // Band aus dem Pool (freies zuerst, sonst das älteste). Wer es verliert, schreibt nicht mehr hinein (nr).
-  _sichel({ leben = 0.8, glut = 1, dichte = [1, 1], deck = 1, enden = 0.1 } = {}) {
+  _sichel({ leben = 0.8, glut = 1, deck = 1, enden = 0.1, reif = 0, kante = 1 } = {}) {
     const P = this.sicheln, S = P.find(x => x.frei) || P.reduce((a, b) => (a.seit < b.seit ? a : b));
     const nr = ++S.nr;
-    S.frei = false; S.seit = this.uhr; S.leben = leben; S.proben = []; S.mesh.visible = false;
-    S.U.glut.value = glut * glutAnteil(this.element); S.U.dichte.value.set(dichte[0], dichte[1]); S.U.deck.value = deck; S.U.enden.value = enden;
+    S.frei = false; S.seit = this.uhr; S.leben = leben; S.leeren(); S.fest = false;
+    this._schwungElement(S, this.element); S.U.glut.value = glut * glutAnteil(this.element); S.U.saat.value = zuf(); S.U.deck.value = deck; S.U.enden.value = enden; S.U.reif.value = reif; S.U.kante.value = kante;
     const mein = () => S.nr === nr;
     // Blut: flüssiger Bogen (blutbild._blutSichel) statt Rauch; die Sichel rechnet weiter ihre Proben, zeigt sich aber nicht
     const blut = this.element.art === 'wasser' && this._blutSichel ? this._blutSichel(leben) : null;   // Wasser und Blut
@@ -64,7 +65,7 @@ export const KLINGENBILD = {
     return {
       S, mein,
       rein(t, f, s) { if (mein()) S.proben.push({ t, f, s }); },
-      setzen(L) { if (mein()) S.proben = L; },
+      setzen(L) { if (mein()) { S.fest = true; S.proben = L; } },
       deck(x) { if (mein() && !blut) S.U.deck.value = x; },
       bild(t) { if (mein()) { S.probe(t, null, null, false); blut?.bild(t, S.proben); } },
       weg() { if (mein()) { S.leeren(); S.frei = true; S.nr++; } blut?.weg(); },
@@ -83,9 +84,9 @@ export const KLINGENBILD = {
   rundschlag(m, { blick = 0, r = 3, halb = 1.2, seite = 1, hoehe = 1.0, st = 1, ton = true } = {}) {
     const E = this.element, R = Math.max(2.6, r), fa = funkenAnteil(E), ga = glutAnteil(E), y0 = m.y, tag = this._tagAnteil();
     const SW = 0.1, N = 30, R0 = 2.0, T0 = 0.04, FLUG = 0.05 + 0.025 * (R - R0), AUS = 0.34;
-    const A = this._sichel({ leben: 0.4 + 0.1 * st, glut: 1.1, dichte: [1.1, 0.9], enden: 0.12 });
-    const K = this._sichel({ leben: 1, glut: 1.15, dichte: [1.15, 0.9], enden: 0.05 });
-    const K2 = this._sichel({ leben: 1, glut: 0.75, dichte: [1.5, 0.9], deck: 0.65, enden: 0.08 });
+    const A = this._sichel({ leben: 0.4 + 0.1 * st, glut: 1.1, enden: 0.12 });
+    const K = this._sichel({ leben: 1, glut: 1.15, enden: 0.05 });
+    const K2 = this._sichel({ leben: 1, glut: 0.75, deck: 0.65, enden: 0.08 });
     const W = Math.min(2.0, halb * 1.3);   // Bild etwas weiter als die Trefferfläche
     const winkel = u => seite * W * (1 - 2 * u);
     const punkt = (a, rr, y) => v3(m.x + Math.sin(blick + a) * rr, y0 + y, m.z + Math.cos(blick + a) * rr);
@@ -147,7 +148,7 @@ export const KLINGENBILD = {
           for (let j = 0; j < nb; j++) {
             const a = seite * zw(-1, 1) * W, p = punkt(a, Math.max(0.6, rr - 0.4), 0); p.y = this._bodenY(p.x, p.z, y0) + 0.12;
             this.ballen.setzen({ p, v: radial(a).multiplyScalar(zw(0.8, 1.8)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.6, 1.1) * (1 - 0.4 * tag), groesse: [0.1, zw(0.3, 0.5) * st],
-              deck: 0.78, farbe: E.rauchT, glut: 0.15 * ga, glutAb: 3, auftrieb: 0.25, luft: 2.2, boden: y0 });
+              deck: 0.78, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.25, luft: 2.2, boden: y0 });
           }
         }
         // am Rand: Glut springt nach außen weiter
@@ -172,8 +173,8 @@ export const KLINGENBILD = {
   // halb: halber Kegel (Math.PI = Ring: dann ein gleich hoher Saum rundum)
   _wellenFront(m, richtung, halb, weite, st, dauer) {
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), y0 = m.y, ring = halb >= Math.PI - 0.01, N = ring ? 40 : 22, AUS = 0.35;
-    const K = this._sichel({ leben: 1, glut: 1.0, dichte: [ring ? 2.2 : 1.1, 0.9], enden: ring ? 0 : 0.06 });
-    const K2 = this._sichel({ leben: 1, glut: 0.7, dichte: [ring ? 2.6 : 1.4, 0.9], deck: 0.65, enden: ring ? 0 : 0.08 });
+    const K = this._sichel({ leben: 1, glut: 1.0, enden: ring ? 0 : 0.06 });
+    const K2 = this._sichel({ leben: 1, glut: 0.7, deck: 0.65, enden: ring ? 0 : 0.08 });
     const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(d.z, 0, -d.x), H = 0.75 + 0.35 * st, BMIN = 0.6;
     const auf = (x, z) => this._bodenY?.(x, z, y0) ?? y0;
     // Punkt k (−1 … 1) quer über die Front bei Radius r: Bogen im Kegel; ist der Kegel schmal (Linie), gerade quer, halbe Breite BMIN
@@ -225,7 +226,7 @@ export const KLINGENBILD = {
     if (!folgen) return;
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E);
     const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(-d.z, 0, d.x);
-    const B = this._sichel({ leben: 0.4, glut: 0.8, dichte: [2.2, 1.5] });
+    const B = this._sichel({ leben: 0.5, glut: 0.7, deck: 0.8, enden: 0.1, reif: 1, kante: 0.15 });
     const start = folgen().clone();
     let alt = null, ende = false;
     if (ton) this.ton('sturm', { dauer }, start);   // ton: false, wenn das Spiel den Datei-Ton sturmschritt spielt
@@ -250,9 +251,15 @@ export const KLINGENBILD = {
           this.funken.setzen({ p: c.clone().addScaledVector(q, -0.45 + 0.9 * h).setY(c.y + 0.15 + 0.65 * h), v: d.clone().multiplyScalar(-zw(1, 4)).addScaledVector(q, zw(-1, 1.5)).add(v3(0, zw(0.4, 2), 0)),
             leben: zw(0.3, 0.8), farbe: funkeF(E), breite: zw(0.01, E.funkenB), schwer: 0.45, luft: 1.8, boden: c.y });
         }
+        // Flammen schlagen aus der Spur (nur Feuer), dahinter schließt sich der Rauch
+        const nh = E.art === 'feuer' ? this.anzahl(e, 'nh', 110 * st, dt) : 0;
+        for (let i = 0; i < nh; i++) {
+          const c = alt ? alt.clone().lerp(c1, zuf()) : c1;
+          this.feuerballen.setzen({ p: c.clone().addScaledVector(q, zw(-0.35, 0.35)).setY(c.y + zw(0.08, 0.3)), v: d.clone().multiplyScalar(zw(0.5, 2.5)).add(v3(zw(-0.4, 0.4), zw(0.6, 1.6), zw(-0.4, 0.4))), groesse: [zw(0.08, 0.14), zw(0.24, 0.4)], leben: zw(0.3, 0.5), kraft: 0.95, von: zw(0.28, 0.4), luft: 3.5, auftrieb: 2.6, boden: c.y });
+        }
         const nr = this.anzahl(e, 'nr', 40, dt);
         for (let i = 0; i < nr; i++) this.ballen.setzen({ p: c1.clone().addScaledVector(q, zw(-0.4, 0.4)).setY(c1.y + 0.15), v: d.clone().multiplyScalar(-zw(0.3, 1)).add(v3(zw(-0.4, 0.4), zw(0.3, 0.7), zw(-0.4, 0.4))),
-          leben: zw(0.8, 1.4), groesse: [0.12, zw(0.35, 0.55)], deck: 0.8, farbe: E.rauchT, glut: 0.3 * ga, glutAb: 3, auftrieb: 0.35, luft: 2, boden: c1.y });
+          leben: zw(0.8, 1.4), groesse: [0.12, zw(0.4, 0.65)], deck: 0.55, farbe: E.rauchT, glut: 0.6 * ga, glutAb: 3, auftrieb: 0.35, luft: 2, boden: c1.y });
         alt = c1;
       }
       if (!ende && t > dauer) {
@@ -273,8 +280,8 @@ export const KLINGENBILD = {
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), y0 = m.y;
     const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(-d.z, 0, d.x);
     const flug = weite / tempo, AUS = 0.55, N = 24;
-    const K = this._sichel({ leben: 1, glut: 1.2, dichte: [1.3, 1.0], enden: 0.06 }), K2 = this._sichel({ leben: 1, glut: 0.8, dichte: [1.6, 1.0], deck: 0.7, enden: 0.08 });
-    const BD = [0, 1].map(() => this._sichel({ leben: 0.42, glut: 0.8, dichte: [2.4, 1], deck: 0.8 }));
+    const K = this._sichel({ leben: 1, glut: 1.2, enden: 0.06 }), K2 = this._sichel({ leben: 1, glut: 0.8, deck: 0.7, enden: 0.08 });
+    const BD = [0, 1].map(() => this._sichel({ leben: 0.42, glut: 0.8, deck: 0.8 }));
     const zBei = t => (t < flug ? 0.6 + (weite - 0.6) * t / flug : weite + 1.6 * aus((t - flug) / AUS));
     const skBei = t => (t < flug ? 0.72 + 0.28 * aus(t / 0.1) : 1 + 0.15 * glatt((t - flug) / AUS));
     const alterBei = t => (t < flug ? 0.05 + 0.2 * t / flug : 0.25 + 0.74 * glatt((t - flug) / AUS));
@@ -369,6 +376,18 @@ export const KLINGENBILD = {
 
   // ---------- Werkzeug: Rauchring um m (Raserei-Puls, Ausbruch) ----------
   // stehender Ring aus dem Schweif-Stoff: untere Kante h0, obere h1 über dem Boden, oben etwas weiter (öffnet sich nach außen)
+  // Windung: ein Rauchfaden schraubt sich um m hoch und zieht sich zusammen. u 0..1 Fortschritt, w0 Startwinkel; der Kopf läuft vorn, das Ende zerfasert
+  _windung(B, t, m, u, w0, { r0 = 1.25, r1 = 0.32, hoch = 1.55, weit = 5, lang = 2.8, breit = 0.42, N = 24 } = {}) {
+    if (!B.mein()) return;
+    const L = [], g = aus(u), weg = glatt((u - 0.4) / 0.6);
+    for (let i = 0; i < N; i++) {
+      const k = i / (N - 1), gk = aus(klemm(u - (1 - k) * 0.22, 0, 1)), w = w0 + weit * g - (1 - k) * lang * Math.min(1, u * 5), r = r0 + (r1 - r0) * gk;
+      const y = m.y + 0.12 + hoch * gk * (0.35 + 0.65 * k), b = breit * (0.35 + 0.65 * Math.sin(Math.PI * (0.15 + 0.7 * k)));
+      const f = v3(m.x + Math.cos(w) * r, y, m.z + Math.sin(w) * r), s = v3(m.x + Math.cos(w) * (r + 0.05), y + b, m.z + Math.sin(w) * (r + 0.05));
+      L.push({ t: t - klemm((1 - k) * 0.55 + weg, 0.03, 0.985), f, s });
+    }
+    B.setzen(L); B.bild(t);
+  },
   _ringBand(B, t, m, r, h0, h1, alter, N = 36, weit = 0.18) {
     if (!B.mein()) return;
     const L = [], ro = r + weit * (h1 - h0), a0 = (m.x * 7.3 + m.z * 3.1) % 6.283;
@@ -390,13 +409,13 @@ export const KLINGENBILD = {
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), m0 = folgen().clone(), y0 = m0.y;
     if (ton) { this.ton('knurren', { dauer: 1.0, gain: 0.32 }, m0); this.ton('druck', {}, m0); }
     if (stoss) {
-      const R = this._sichel({ leben: 1, glut: 0.7, dichte: [1.4, 0.9], enden: 0 });
+      const R = this._sichel({ leben: 1, glut: 0.7, enden: 0, reif: 1, kante: 0.5 });
       this.flecken.setzen({ p: m0, radius: 1.1, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.15 });
       // Ruß flach nach außen, langsam genug, dass er vor der Kamera liegen bleibt (rote Schlieren im Bild)
       for (let i = 0; i < 22; i++) {
         const a = (i / 22) * Math.PI * 2 + zw(-0.12, 0.12), dd = v3(Math.cos(a), 0, Math.sin(a));
         this.ballen.setzen({ p: m0.clone().addScaledVector(dd, 0.45).setY(y0 + zw(0.1, 0.3)), v: dd.clone().multiplyScalar(zw(2, 3)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.7, 1.0),
-          groesse: [0.14, zw(0.3, 0.45)], deck: 0.8, farbe: E.rauchT, glut: 0.1 * ga, glutAb: 3, auftrieb: 0.15, luft: 3.2, boden: y0 });
+          groesse: [0.14, zw(0.3, 0.45)], deck: 0.8, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.15, luft: 3.2, boden: y0 });
       }
       this.funkenRegen(m0.clone().setY(y0 + 1.0), Math.round(40 * fa * st), { unten: -0.3, v0: 2, v1: 6, l1: 0.9, schwer: 0.5, boden: y0, breite: 0.022 });
       this.wackeln(6 * st, m0);
@@ -412,8 +431,8 @@ export const KLINGENBILD = {
       const t = e.t, f = folgen(), k = glatt(t / 0.3) * (1 - glatt((t - dauer + 0.6) / 0.6));
       // Puls: zwei Ringe kurz nacheinander, flach an den Füßen
       if (dt > 0 && t >= naechster && t < dauer - 0.4) {
-        pulse.push({ B: this._sichel({ leben: 1, glut: 0.6, dichte: [1.3, 0.9], deck: 0.75, enden: 0 }), t0: t, gross: 1 });
-        this.bei(0.17, () => { if (e.t < dauer) pulse.push({ B: this._sichel({ leben: 1, glut: 0.45, dichte: [1.3, 0.9], deck: 0.55, enden: 0 }), t0: e.t, gross: 0.75 }); });
+        pulse.push({ B: this._sichel({ leben: 1, glut: 0.6, deck: 0.75, enden: 0, reif: 1, kante: 0.5 }), t0: t, gross: 1 });
+        this.bei(0.17, () => { if (e.t < dauer) pulse.push({ B: this._sichel({ leben: 1, glut: 0.45, deck: 0.55, enden: 0, reif: 1, kante: 0.5 }), t0: e.t, gross: 0.75 }); });
         naechster += PULS;
       }
       for (let i = pulse.length - 1; i >= 0; i--) {
@@ -454,7 +473,7 @@ export const KLINGENBILD = {
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * Math.PI * 2 + zw(-0.08, 0.08), dd = v3(Math.cos(a), 0, Math.sin(a));
       this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.6).setY(y0 + 0.15), v: dd.clone().multiplyScalar(zw(3.5, 5)).add(v3(0, zw(0.3, 0.7), 0)), leben: zw(0.8, 1.1),
-        groesse: [0.18, zw(0.45, 0.7)], deck: 0.8, farbe: E.rauchT, glut: 0.1 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
+        groesse: [0.18, zw(0.45, 0.7)], deck: 0.8, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
       for (let k = 0; k < Math.round(2 * fa); k++) this.funken.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.1), v: dd.clone().multiplyScalar(zw(6, 12)).add(v3(0, zw(0.5, 2), 0)), leben: zw(0.3, 0.7),
         farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.2, boden: y0 });
     }
@@ -475,9 +494,9 @@ export const KLINGENBILD = {
     if (!folgen) return;
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), oben = v3(0, 1, 0), tag = this._tagAnteil();
     const d = v3(Math.sin(richtung), 0, Math.cos(richtung)), q = v3(-d.z, 0, d.x);
-    const B = this._sichel({ leben: 0.38, glut: 0.8, dichte: [1.3, 1.0], deck: 0.9, enden: 0.12 });
-    const G = this._sichel({ leben: 0.55, glut: 0.5, dichte: [1.6, 1.0], deck: 0.8, enden: 0.15 });
-    const SP = this._sichel({ leben: 0.42, glut: 0.9, dichte: [2.2, 1.0], deck: 0.85, enden: 0.1 });
+    const B = this._sichel({ leben: 0.38, glut: 0.8, deck: 0.9, enden: 0.12, reif: 1, kante: 0.12 });
+    const G = this._sichel({ leben: 0.55, glut: 0.5, deck: 0.8, enden: 0.15, reif: 1, kante: 0.12 });
+    const SP = this._sichel({ leben: 0.42, glut: 0.9, deck: 0.85, enden: 0.1, reif: 1, kante: 0.6 });
     const start = folgen().clone(), ringe = [], LAUF = 0.24;
     let alt = null, ende = null;
     this.lauf((e, dt) => {
@@ -491,7 +510,7 @@ export const KLINGENBILD = {
           G.rein(tt, c.clone().addScaledVector(q, -0.35).setY(by + 0.06), c.clone().addScaledVector(q, 0.45).setY(by + 0.06));
           // Spirale um den Weg in Brusthöhe (von hinten als kreisende Bögen zu sehen)
           const wk = ((c.x - start.x) * d.x + (c.z - start.z) * d.z) * 2.4, rad = q.clone().multiplyScalar(Math.cos(wk)).addScaledVector(oben, Math.sin(wk)), mitte = c.clone().setY(c.y + 1.05);
-          SP.rein(tt, mitte.clone().addScaledVector(rad, 0.5), mitte.clone().addScaledVector(rad, 0.68));
+          SP.rein(tt, mitte.clone().addScaledVector(rad, 0.3), mitte.clone().addScaledVector(rad, 0.78));
         }
         const nf = this.anzahl(e, 'nf', 70 * fa * st, dt);
         for (let i = 0; i < nf; i++) {
@@ -504,7 +523,7 @@ export const KLINGENBILD = {
         for (let i = 0; i < nb; i++) {
           const c = alt ? alt.clone().lerp(c1, zuf()) : c1;
           this.ballen.setzen({ p: c.clone().addScaledVector(q, zw(-0.3, 0.3)).setY(this._bodenY(c.x, c.z, c.y) + 0.12), v: d.clone().multiplyScalar(zw(-0.5, 0.8)).addScaledVector(q, zw(-0.8, 0.8)).add(v3(0, zw(0.2, 0.6), 0)),
-            leben: zw(0.5, 0.9) * (1 - 0.4 * tag), groesse: [0.1, zw(0.25, 0.4)], deck: 0.78, farbe: E.rauchT, glut: 0.12 * ga, glutAb: 3, auftrieb: 0.25, luft: 2.4, boden: c.y });
+            leben: zw(0.5, 0.9) * (1 - 0.4 * tag), groesse: [0.1, zw(0.25, 0.4)], deck: 0.78, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.25, luft: 2.4, boden: c.y });
         }
         alt = c1;
       }
@@ -512,7 +531,7 @@ export const KLINGENBILD = {
         ende = { t0: t, spitze: p.clone().addScaledVector(d, 1.2).addScaledVector(q, 0.2).setY(p.y + 1.15) };
         // [warte, Größe, Anteil des Laufs nach vorn, Glut, Deckung]
         for (const [warte, gross, lauf, glut, deck] of [[0, 1.3, 1, 0.9, 0.9], [0.035, 1.05, 0.7, 0.7, 0.75], [0.07, 0.85, 0.4, 0.55, 0.6]])
-          ringe.push({ B: this._sichel({ leben: 1, glut, dichte: [1.2, 1], deck, enden: 0 }), warte, gross, lauf });
+          ringe.push({ B: this._sichel({ leben: 1, glut, deck, enden: 0, reif: 1, kante: 0.5 }), warte, gross, lauf });
         this.funkenRegen(ende.spitze, Math.round(40 * fa * st), { richtung: d, buendel: 0.35, v0: 4, v1: 12, l1: 0.6, boden: p.y, breite: 0.02 });
         for (let i = 0; i < 8; i++) this.ballen.setzen({ p: ende.spitze.clone().add(v3(zw(-0.1, 0.1), zw(-0.1, 0.1), zw(-0.1, 0.1))), v: d.clone().multiplyScalar(zw(1.5, 3.5)).add(v3(zw(-0.4, 0.4), zw(0, 0.4), zw(-0.4, 0.4))),
           leben: zw(0.4, 0.7) * (1 - 0.3 * tag), groesse: [0.08, zw(0.2, 0.35)], deck: 0.75, farbe: E.rauchT, glut: 0.2 * ga, glutAb: 3, auftrieb: 0.1, luft: 3, boden: p.y });
@@ -523,7 +542,7 @@ export const KLINGENBILD = {
       if (ende) for (const R of ringe) {
         const tp = t - ende.t0 - R.warte;
         if (tp < 0 || !R.B.mein()) continue;
-        const u = aus(tp / LAUF), r = (0.15 + 0.75 * u) * R.gross * st, w = 0.17 * (1 - 0.5 * u) + 0.05, alter = klemm(0.1 + 0.88 * glatt(tp / 0.4), 0, 0.985);
+        const u = aus(tp / LAUF), r = (0.15 + 0.75 * u) * R.gross * st, w = 0.26 * (1 - 0.4 * u) + 0.08, alter = klemm(0.1 + 0.88 * glatt(tp / 0.4), 0, 0.985);
         const c = ende.spitze.clone().addScaledVector(d, (0.3 + weiter) * R.lauf * u), L = [], N = 28;
         for (let i = 0; i < N; i++) {
           const a = (i / (N - 1)) * Math.PI * 2, rad = q.clone().multiplyScalar(Math.cos(a)).addScaledVector(oben, Math.sin(a));
@@ -539,12 +558,14 @@ export const KLINGENBILD = {
   // ---------- Geschoss-Spur (Schütze, Wunsch 09.12.) ----------
   // Kugel von a nach b mit tempo m/s: heller Kopf (Leuchtspur des Elements), dahinter ein dünnes Band aus dem Schweif-Stoff,
   // zur Kamera gedreht, das sich von der Mündung her auffrisst. st: Breite (1 Pistole/Muskete, 1,6 Ladeschuss). Welt-Zeit.
-  kugelSpur(a, b, tempo = 170, { st = 1, leben = 0.5 } = {}) {
+  kugelSpur(a, b, tempo = 170, o = {}) { return this._kugelBand(a, b, tempo, o); },
+  _kugelBand(a, b, tempo, { st = 1, leben = 0.5, glut = 0.9, doppel = false } = {}) {
     const E = this.element, fa = funkenAnteil(E), d = b.clone().sub(a), weit = d.length();
     if (weit < 0.3) return;
     d.normalize();
     const flug = Math.max(0.03, weit / tempo), halb = 0.035 * st, kam = this.kam;
-    const B = this._sichel({ leben, glut: 0.9, dichte: [2.2, 1], deck: 0.9, enden: 0.06 });
+    // doppel: zwei Bänder, die sich in der Mitte treffen. Die helle Schneide liegt dann als Kern in der Bahn, Rauch zu beiden Seiten
+    const B = this._sichel({ leben, glut, deck: 0.9, enden: 0.06 }), B2 = doppel ? this._sichel({ leben, glut, deck: 0.9, enden: 0.06 }) : null;
     this.funken.setzen({ p: a.clone(), v: d.clone().multiplyScalar(tempo), leben: flug, farbe: E.leuchtspur || E.funken, breite: 0.014 * st + 0.006, schwer: 0, luft: 0, streck: 0.05 });
     const seite = c => { const zu = kam ? kam.position.clone().sub(c) : v3(0, 1, 0), q = d.clone().cross(zu); return q.lengthSq() > 1e-6 ? q.normalize() : v3(-d.z, 0, d.x); };
     let gemacht = 0;
@@ -554,11 +575,12 @@ export const KLINGENBILD = {
       while (gemacht < bis) {
         gemacht = Math.min(bis, gemacht + 0.35);
         const c = a.clone().addScaledVector(d, gemacht), q = seite(c);
-        B.rein(gemacht / tempo, c.clone().addScaledVector(q, -halb), c.clone().addScaledVector(q, halb));
+        B.rein(gemacht / tempo, c.clone().addScaledVector(q, -halb), doppel ? c.clone() : c.clone().addScaledVector(q, halb));
+        B2?.rein(gemacht / tempo, c.clone().addScaledVector(q, halb), c.clone());
         if (dt > 0 && zuf() < 0.25 * fa * st) this.funken.setzen({ p: c.clone(), v: d.clone().multiplyScalar(zw(0.3, 1.2)).add(v3(zw(-0.3, 0.3), zw(0, 0.5), zw(-0.3, 0.3))), leben: zw(0.2, 0.45), farbe: funkeF(E), breite: 0.008, schwer: 0.3, luft: 2 });
       }
-      B.bild(t);
-      if (t > flug + leben) { B.weg(); return false; }
+      B.bild(t); B2?.bild(t);
+      if (t > flug + leben) { B.weg(); B2?.weg(); return false; }
     }, true);
     return flug;
   },
@@ -571,14 +593,14 @@ export const KLINGENBILD = {
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), A = von.clone(), Z = nach.clone();
     const d = v3(Z.x - A.x, 0, Z.z - A.z), L = Math.max(0.01, d.length()); d.divideScalar(L);
     const q = v3(-d.z, 0, d.x);
-    const B = this._sichel({ leben: 0.5, glut: 0.55, dichte: [1.5, 1.1], deck: 0.85, enden: 0.12 });
-    const RA = this._sichel({ leben: 1, glut: 0.6, dichte: [1.3, 0.9], deck: 0.8, enden: 0 });
+    const B = this._sichel({ leben: 0.5, glut: 0.55, deck: 0.85, enden: 0.12, reif: 1, kante: 0.12 });
+    const RA = this._sichel({ leben: 1, glut: 0.6, deck: 0.8, enden: 0, reif: 1, kante: 0.5 });
     let RZ = null;
     // Aufbrechen am Start: Rauch aus dem Körper, in den Weg gezogen; wenig Glut, seitlich und nach oben
     for (let i = 0; i < 14; i++) {
       const h = zw(0.3, 1.7), a = zuf() * 6.28;
       this.ballen.setzen({ p: A.clone().add(v3(Math.cos(a) * 0.2, h, Math.sin(a) * 0.2)), v: v3(Math.cos(a) * zw(0.4, 1), zw(-0.2, 0.3), Math.sin(a) * zw(0.4, 1)).addScaledVector(d, zw(1, 3)), leben: zw(0.5, 0.8),
-        groesse: [0.12, zw(0.3, 0.42)], deck: 0.85, farbe: E.rauchT, glut: 0.12 * ga, glutAb: 3, auftrieb: 0.2, luft: 3, boden: A.y });
+        groesse: [0.12, zw(0.3, 0.42)], deck: 0.85, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.2, luft: 3, boden: A.y });
     }
     this.funkenRegen(A.clone().setY(A.y + 1.0), Math.round(10 * fa), { richtung: v3(0, 1, 0).addScaledVector(d, 0.6).normalize(), buendel: 0.6, v0: 1.5, v1: 4, l1: 0.6, boden: A.y, breite: 0.014 });
     this.flecken.setzen({ p: A, radius: 0.5, dauer: 5, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
@@ -586,7 +608,7 @@ export const KLINGENBILD = {
     this.lauf((e, dt) => {
       const t = e.t, u = klemm(t / dauer, 0, 1);
       // Ring am Start läuft flach weg
-      if (t < 0.45) this._ringBand(RA, t, A, 0.3 + 1.0 * aus(t / 0.2), 0.03, 0.7 - 0.35 * aus(t / 0.2), 0.08 + 0.9 * glatt(t / 0.4), 28, 0.6);
+      if (t < 0.45) this._ringBand(RA, t, A, 0.3 + 1.0 * aus(t / 0.2), 0.03, 0.42 - 0.22 * aus(t / 0.2), 0.08 + 0.9 * glatt(t / 0.4), 28, 0.9);
       else RA.weg();
       if (dt > 0 && gezogen < 1) {
         const bis = u, n = Math.max(1, Math.ceil((bis - gezogen) * L / 0.3));
@@ -598,23 +620,22 @@ export const KLINGENBILD = {
       }
       if (tZ < 0 && t >= dauer) {
         tZ = t;
-        RZ = this._sichel({ leben: 1, glut: 0.7, dichte: [1.3, 0.9], deck: 0.85, enden: 0 });
+        RZ = [0, 1].map(() => this._sichel({ leben: 1, glut: 1.3, deck: 1, enden: 0.3, reif: 0.6, kante: 0.3 }));
         // am Ziel zieht sich der Rauch zusammen (von außen zur Brust)
         for (let i = 0; i < 12; i++) {
           const a = zuf() * 6.28, rr = zw(0.8, 1.2), p = Z.clone().add(v3(Math.cos(a) * rr, zw(0.3, 1.6), Math.sin(a) * rr)), ziel = Z.clone().setY(Z.y + 1.0);
-          this.ballen.setzen({ p, v: ziel.sub(p).multiplyScalar(zw(2.2, 3)), leben: zw(0.3, 0.45), groesse: [0.35, zw(0.12, 0.2)], deck: 0.85, farbe: E.rauchT, glut: 0.12 * ga, glutAb: 3, auftrieb: 0, luft: 1, boden: Z.y });
+          this.ballen.setzen({ p, v: ziel.sub(p).multiplyScalar(zw(2.2, 3)), leben: zw(0.3, 0.45), groesse: [0.35, zw(0.12, 0.2)], deck: 0.85, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0, luft: 1, boden: Z.y });
         }
         this.funkenRegen(Z.clone().setY(Z.y + 0.4), Math.round(12 * fa), { richtung: v3(0, 1, 0), buendel: 0.5, v0: 1.5, v1: 4, l1: 0.7, boden: Z.y, breite: 0.016 });
         this.flecken.setzen({ p: Z, radius: 0.6, dauer: 5, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.1 });
       }
-      // Ring am Ziel schließt sich um ihn (oben nach innen geneigt)
+      // am Ziel winden sich zwei Rauchfäden um ihn hoch und ziehen sich zusammen
       if (RZ) {
-        const tp = t - tZ;
-        if (tp < 0.4) this._ringBand(RZ, t, Z, 1.4 - 1.0 * aus(tp / 0.16), 0.03, 0.9 - 0.3 * aus(tp / 0.16), 0.06 + 0.92 * glatt(tp / 0.38), 28, -0.35);
-        else { RZ.weg(); RZ = null; }
+        const u2 = (t - tZ) / 0.6;
+        if (u2 < 1) RZ.forEach((R, i) => this._windung(R, t, Z, u2, i * Math.PI)); else { RZ.forEach(R => R.weg()); RZ = null; }
       }
       B.bild(t);
-      if (t > dauer + 0.05 + B.S.leben && t > 0.5) { B.weg(); RA.weg(); RZ?.weg(); return false; }
+      if (t > dauer + 0.05 + B.S.leben && t > 0.5) { B.weg(); RA.weg(); RZ?.forEach(R => R.weg()); return false; }
     }, true);
   },
 
@@ -643,14 +664,14 @@ export const KLINGENBILD = {
   // flacher Ring an den Füßen, Schattenlache, wenige Funken fallen. Farben aus dem Element-Blatt. p: Fuß
   verschwinden(p) {
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), A = p.clone();
-    for (let i = 0; i < 22; i++) {
-      const h = zw(0.2, 1.8), a = zuf() * 6.28, r = zw(0.1, 0.3);
+    for (let i = 0; i < 15; i++) {
+      const h = zw(0.2, 1.8), a = zuf() * 6.28, r = zw(0.1, 0.35);
       this.ballen.setzen({ p: A.clone().add(v3(Math.cos(a) * r, h, Math.sin(a) * r)), v: v3(Math.cos(a) * zw(0.3, 0.9), -zw(0.6, 1.6) * h * 0.6, Math.sin(a) * zw(0.3, 0.9)), leben: zw(0.6, 1.1),
-        groesse: [0.14, zw(0.32, 0.5)], deck: 0.9, farbe: E.rauchT, glut: 0.1 * ga, glutAb: 3, auftrieb: 0, luft: 2.5, boden: A.y });
+        groesse: [0.16, zw(0.4, 0.65)], deck: 0.6, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0, luft: 2.5, boden: A.y });
     }
     this.funkenRegen(A.clone().setY(A.y + 1.2), Math.round(8 * fa), { richtung: v3(0, -1, 0), buendel: 0.9, v0: 0.5, v1: 2, l1: 0.6, boden: A.y, breite: 0.012 });
     this.flecken.setzen({ p: A, radius: 0.9, dauer: 3, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.2 });
-    const R = this._sichel({ leben: 1, glut: 0.5, dichte: [1.3, 0.9], deck: 0.85, enden: 0 });
+    const R = this._sichel({ leben: 1, glut: 0.5, deck: 0.85, enden: 0, reif: 1, kante: 0.5 });
     this.lauf((e) => { const t = e.t; if (t < 0.6) this._ringBand(R, t, A, 0.25 + 1.3 * aus(t / 0.35), 0.03, 0.5 - 0.3 * aus(t / 0.3), 0.08 + 0.9 * glatt(t / 0.55), 28, 0.6); else { R.weg(); return false; } }, true);
   },
   // Wiederauftauchen: kurzer Ausbruch aus dem Körper nach außen, schneller Ring, Funken nach vorn und oben. Kein Licht am Helden
@@ -662,7 +683,7 @@ export const KLINGENBILD = {
         groesse: [0.1, zw(0.3, 0.45)], deck: 0.85, farbe: E.rauchT, glut: 0.25 * ga, glutAb: 3, auftrieb: 0.2, luft: 4, boden: A.y });
     }
     this.funkenRegen(A.clone().setY(A.y + 1.1), Math.round(22 * fa), { richtung: d.clone().add(v3(0, 0.6, 0)).normalize(), buendel: 0.9, v0: 2, v1: 6, l1: 0.6, boden: A.y, breite: 0.016 });
-    const R = this._sichel({ leben: 0.6, glut: 0.8, dichte: [1.5, 0.9], deck: 0.9, enden: 0 });
+    const R = this._sichel({ leben: 0.6, glut: 0.8, deck: 0.9, enden: 0, reif: 1, kante: 0.5 });
     this.lauf((e) => { const t = e.t; if (t < 0.35) this._ringBand(R, t, A, 0.3 + 1.8 * aus(t / 0.2), 0.05, 0.9 - 0.5 * aus(t / 0.2), 0.1 + 0.9 * glatt(t / 0.3), 28, 0.6); else { R.weg(); return false; } }, true);
     this.wackeln(4, A);
   },
@@ -684,7 +705,7 @@ export const KLINGENBILD = {
       const t = e.t, f = folgen(), k = glatt(t / 0.3) * (1 - glatt((t - dauer + 0.6) / 0.6));
       if (dt > 0 && t >= naechster && t < dauer - 0.3) {
         seite = -seite;
-        schnitte.push({ B: this._sichel({ leben: 0.3, glut: 0.9, dichte: [2.2, 1.2], deck: 0.85 * k + 0.1, enden: 0.16 }), t0: t, a0: zuf() * 6.28, sd: seite, hc: zw(0.7, 1.5), kipp: zw(-0.5, 0.5), r: zw(0.7, 0.85), u: 0 });
+        schnitte.push({ B: this._sichel({ leben: 0.3, glut: 0.9, deck: 0.85 * k + 0.1, enden: 0.16 }), t0: t, a0: zuf() * 6.28, sd: seite, hc: zw(0.7, 1.5), kipp: zw(-0.5, 0.5), r: zw(0.7, 0.85), u: 0 });
         naechster += TAKT * zw(0.8, 1.2);
       }
       for (let i = schnitte.length - 1; i >= 0; i--) {
@@ -706,7 +727,7 @@ export const KLINGENBILD = {
         for (let i = 0; i < nr; i++) {
           const a = zuf() * 6.28, rr = zw(0.1, 0.3);
           this.ballen.setzen({ p: v3(f.x + Math.cos(a) * rr, f.y + zw(0.15, 1.6), f.z + Math.sin(a) * rr), v: v3(Math.cos(a) * 0.2, zw(0.2, 0.5), Math.sin(a) * 0.2), leben: zw(0.6, 1.0), groesse: [0.08, zw(0.2, 0.32)],
-            deck: 0.65, farbe: E.rauchT, glut: 0.15 * ga, glutAb: 3, auftrieb: 0.3, luft: 1.4 });
+            deck: 0.65, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.3, luft: 1.4 });
         }
         const ng = this.anzahl(e, 'ng', 6 * fa * k, dt);
         for (let i = 0; i < ng; i++) {
@@ -724,7 +745,7 @@ export const KLINGENBILD = {
   ultiAufladen({ folgen = null } = {}, dauer = 1.15, { st = 1, ton = true } = {}) {
     if (!folgen) return;
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E);
-    const BD = [0, 1].map(() => this._sichel({ leben: 0.26, glut: 1.0, dichte: [1.0, 1], enden: 0.2 }));
+    const BD = [0, 1].map(() => this._sichel({ leben: 0.26, glut: 1.0, enden: 0.2 }));
     if (ton) this.ton('aufladen', { dauer }, folgen());
     let w = 0;
     this.lauf((e, dt) => {
@@ -769,7 +790,7 @@ export const KLINGENBILD = {
   unbeugsam({ folgen = null } = {}, dauer = 6) {
     if (!folgen) return;
     const E = this.element, fa = funkenAnteil(E), ga = glutAnteil(E), tag = this._tagAnteil();
-    const B = this._sichel({ leben: 0.9, glut: 0.7, dichte: [1.6, 1], deck: 0, enden: 0.25 });
+    const B = this._sichel({ leben: 0.9, glut: 0.7, deck: 0, enden: 0.25, reif: 1 });
     let w = 0;
     this.lauf((e, dt) => {
       const t = e.t, f = folgen(), k = glatt(t / 0.3) * (1 - glatt((t - dauer + 0.6) / 0.6));

@@ -5,40 +5,51 @@
 //   gf_leib       Körper ×0,75 (Kopf zählt als Kopftreffer)
 //   gf_herz       Siegel über dem Herzen ×1,6, taumelt er ×2,5 (dann auch im Nahkampf erreichbar)
 //   gf_flasche_*  je 45: bricht eine, taumelt er und verliert Blut (80); ohne Blut keine Glutsäulen mehr
-// Angriffe (Bändigen-Gesten des Magiers, langsamer gespielt, jeder Angriff warnt am Boden):
+// Angriffe (eigene Clips mit dem schweren Stab, gefaess_clips.glb; fehlen sie, die Gesten des Magiers; jeder Angriff warnt am Boden):
 //   Stoß nah (Kreis vor ihm), Peitsche (Glutlinie zum Ziel), Glutsäulen (Kreise unter den Helden, Blut nötig),
 //   Bodenschlag (Ring läuft über den Boden: springen). Ab der Hälfte stößt das Tor wieder Glut, er wird schneller.
 // Pfeiler fällt auf ihn: 220 und Taumeln, Pulverfass: 90. Stirbt er, reißt der Dämon sich ins Tor zurück und die übrigen Pfeiler brechen
 // (Einsturz wie bisher). Liegen alle Pfeiler vorher, verschüttet das Gewölbe das Tor und das Gefäß fällt mit.
-// Modelle: modelle/gegner/gefaess.glb + gefaess_stab.glb (figuren-bosse/werkzeug/gf_bau.py, Skelett und Clips wie der Held).
+// Modelle: modelle/figuren56/gefaess.glb (Netze auf einem Klon des Helden, Skelett und Clips bleiben), fehlt sie: modelle/gegner/gefaess.glb;
+// Stab: modelle/gegner/gefaess_stab.glb.
 // Rechnen: allein oder Gastgeber; Gäste folgen dem Stand (Apsis.stand().g) und zeichnen die Angriffe selbst.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.116';
-import { Held } from '../held.js?v=n0.116';
-import * as toene from './toene_datei.js?v=n0.116';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.118';
+import { Held } from '../held.js?v=n0.118';
+import { FallWaffe } from './fallwaffe.js?v=n0.118';
+import * as toene from './toene_datei.js?v=n0.118';
+import { trefferGlut } from './verkohlen.js?v=n0.118';
+import { figurAnziehen } from '../figuren56.js?v=n0.118';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
-const ORDNER = new URL('../../../modelle/gegner/', import.meta.url).href;
+const ORDNER = new URL('../../../modelle/gegner/', import.meta.url).href, CLIPS = new URL('../../../modelle/clips/gefaess_clips.glb', import.meta.url).href;
+// Stab: Richtung zur Glut und Enden im Maß der Datei. Er liegt wie ein Griff in der Faust, 0,22 m durchgeschoben. Der neue (gefaess_stab56.glb)
+// steht in der Datei aufrecht; fehlt er, der alte (gefaess_stab.glb, liegt dort schräg)
+const STAB56 = { datei: 'gefaess_stab56.glb', achse: V(0, 1, 0), griff: -0.22, enden: { a: V(0, -0.955, 0), b: V(0, 1.376, 0), flach: null } };
+const STAB_ALT = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
 
 export const GW = {
   titel: 'Das Gefäß', leben: 1200, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
   leib: 0.75, herz: 1.6, herzOffen: 2.5, gift: 0.5, feuerFlasche: 1.5,
   flasche: 45, flascheSchaden: 80, pfeiler: 220, fass: 90,
   gehen: 1.8, gehen2: 2.5, drehen: 3.2, atem: 1.5,
-  // Clip, ab Bild, Kontakt-Bild (30/s), Tempo bis zum Kontakt, danach
-  stoss: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0, weite: 3.2, vor: 1.7, r: 2.3, schaden: 26, wucht: 2.4, pause: 2.2 },
-  peitsche: { clip: 'Geste_Peitsche', kontakt: 15, tempo: 0.55, nach: 0.9, min: 5, weite: 11, breite: 0.95, schaden: 24, wucht: 1.6, pause: 4.2 },
-  saeulen: { clip: 'Geste_Erdblock', kontakt: 19, tempo: 0.58, nach: 0.9, min: 4.5, schaden: 22, pause: 7.5, erst: 5 },
-  schlag: { clip: 'Geste_Bodenschlag', kontakt: 23, tempo: 0.7, nach: 0.85, warnR: 2.4, von: 1.4, tempoRing: 9, bis: 15, breite: 1.0, schaden: 20, wucht: 2.2, pause: 10, erst: 7 },
-  taumeln: { clip: 'Treffer_Schwer_Vorn', tempo: 0.5, dauer: 2.8, pause: 7 },
-  erwachen: { clip: 'Zauber_Ulti', tempo: 1.25, ruck: 88 },
-  phase: { clip: 'Zauber_Ulti', tempo: 1.3, ruck: 88, r: 5.5, schaden: 15, wucht: 2.6 },
-  tod: { clip: 'Tod_Vorwaerts', pfeiler: 1.3, abstand: 0.8 },
+  // Clip, Kontakt-Bild (30/s), Tempo bis zum Kontakt, danach; alt: dieselben Angaben für die Ersatz-Clips (gleich lange Vorwarnung)
+  stoss: { clip: 'Gefaess_Stoss', kontakt: 31, tempo: 1, nach: 1, alt: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0 }, weite: 3.2, vor: 1.7, r: 2.3, schaden: 26, wucht: 2.4, pause: 2.2 },
+  peitsche: { clip: 'Gefaess_Peitsche', kontakt: 27, tempo: 1, nach: 1, alt: { clip: 'Geste_Peitsche', kontakt: 15, tempo: 0.55, nach: 0.9 }, min: 5, weite: 11, breite: 0.95, schaden: 24, wucht: 1.6, pause: 4.2 },
+  saeulen: { clip: 'Gefaess_Saeulen', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Erdblock', kontakt: 19, tempo: 0.58, nach: 0.9 }, min: 4.5, schaden: 22, pause: 7.5, erst: 5 },
+  schlag: { clip: 'Gefaess_Schlag', kontakt: 33, tempo: 1, nach: 1, alt: { clip: 'Geste_Bodenschlag', kontakt: 23, tempo: 0.7, nach: 0.85 }, warnR: 2.4, von: 1.4, tempoRing: 9, bis: 15, breite: 1.0, schaden: 20, wucht: 2.2, pause: 10, erst: 7 },
+  taumeln: { clip: 'Gefaess_Taumeln', tempo: 1, alt: { clip: 'Treffer_Schwer_Vorn', tempo: 0.5 }, dauer: 2.8, pause: 7 },
+  erwachen: { clip: 'Gefaess_Erwachen', tempo: 1, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.25, ruck: 88 } },
+  phase: { clip: 'Gefaess_Erwachen', tempo: 1.03, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.3, ruck: 88 }, r: 5.5, schaden: 15, wucht: 2.6 },
+  tod: { clip: 'Gefaess_Tod', ton: 2.2, alt: { clip: 'Tod_Vorwaerts', ton: 1.2 }, pfeiler: 1.3, abstand: 0.8 },
 };
+// Figur 5.6: Farbe und Stärke der Leuchtbilder (Risse und Siegel der Haut sind schon farbig), Hilfsknoten an den Knochen
+const GLUT56 = { Haut56: { farbe: [1, 1, 1], st: 1.7 }, auge56: { farbe: [1, 0.30, 0.07], st: 4 }, blut56: { farbe: [1, 0.07, 0.05], st: 2.4 }, glut56: { farbe: [1, 1, 1], st: 1.7 } };
+const KNOTEN56 = { gf_herz: ['Chest', [0, -0.018, 0.10]], gf_mund: ['Head', [0, 0.003, 0.155]], gf_augen: ['Head', [0, 0.088, 0.15]] };
 const ZUSTAND = ['ruht', 'erwacht', 'gehen', 'stoss', 'peitsche', 'saeulen', 'schlag', 'taumeln', 'phase', 'tot'];
 const ANGRIFF = ['stoss', 'peitsche', 'saeulen', 'schlag'];
 
@@ -57,24 +68,33 @@ export class Gefaess {
 
   async laden(loader) {
     const A = this.A, v = A.gegner.vorlage;
-    const [gl, st] = await Promise.all([loader.loadAsync(ORDNER + this.M.modell), this.M.stab ? loader.loadAsync(ORDNER + this.M.stab).catch(() => null) : null]);
-    const h = this.held = new Held().aufbauen(gl.scene, v.clips, v.skala);
+    let h = v.klon();
+    const [neu56, st, cl] = await Promise.all([figurAnziehen(loader, h, 'gefaess', 1, w => Math.min(w, 1024)), this.M.stab ? loader.loadAsync(ORDNER + STAB56.datei).catch(() => { this.stabMass = STAB_ALT; return loader.loadAsync(ORDNER + this.M.stab).catch(() => null); }) : null, loader.loadAsync(CLIPS).catch(() => null)]);
+    const clips = new Map([...v.clips, ...(cl?.animations || []).map(c => [c.name, c])]);
+    if (neu56) { h.clips = clips; this.knoten56(h); }
+    else h = new Held().aufbauen((await loader.loadAsync(ORDNER + this.M.modell)).scene, clips, v.skala);
+    this.held = h;
+    const neu = this.neu = h.hat('Gefaess_Stoss');
+    if (!neu) for (const G of Object.values(GW)) if (G?.alt) Object.assign(G, G.alt);
     h._fp = v._fp; h._dt = v._dt;
-    h.gangSetzen({ stand: 'Idle', gehen: 'Walk', laufen: 'Run' });
+    h.gangSetzen(neu ? { stand: 'Gefaess_Stand', gehen: 'Gefaess_Gang', laufen: 'Run' } : { stand: 'Idle', gehen: 'Walk', laufen: 'Run' });
     // Stab an die linke Hand (wie der Zirkelmeister): erst anhängen, dann die Hülle vergrößern, so wächst der Stab mit
-    if (st) { const s = st.scene; s.scale.setScalar(v.skala); h.waffeAn('stab', s, 'L'); h.waffeZeigen(['stab']); this.stabGlut = s.getObjectByName('gf_stab_glut_ort') || s; }
+    const STAB = this.stabMass ||= STAB56;
+    if (st) { const s = st.scene; s.scale.setScalar(v.skala); if (neu) { s.quaternion.setFromUnitVectors(STAB.achse, V(0, 0, 1)); s.position.set(0, 0, STAB.griff); } h.waffeAn('stab', s, 'L'); h.waffeZeigen(['stab']); this.stabGlut = s.getObjectByName('gf_stab_glut_ort') || s; }
     h.huelle.scale.setScalar(GW.groesse);
     A.szene.add(h.huelle);
     // Materialien: Haut (Risse und Siegel leuchten aus der Karte), Augen, Blut in den Fläschchen; Kleidung leuchtet bei Treffern auf
-    this.teint = []; this.augen = []; this.huelle = [];
+    this.teint = []; this.augen = []; this.huelle = []; this.saum = [];
     h.innen.traverse(o => {
       if (!o.isMesh) return;
       o.frustumCulled = false;
       for (const m of [].concat(o.material)) {
-        const n = m.name || '';
-        if (/teint/.test(n)) { if (!this.teint.includes(m)) this.teint.push(m); }
+        const n = m.name || '', g = GLUT56[n];
+        if (g) { m.emissive.setRGB(...g.farbe); m.emissiveIntensity = g.st; if (n === 'auge56') m.color.set('#140406'); }
+        if (/teint|^Haut56/.test(n)) { if (!this.teint.includes(m)) this.teint.push(m); }
         else if (/^(auge|pupille|knochen)/.test(n)) { if (!this.augen.includes(m)) this.augen.push(m); }
-        else if (!/blut|glas|glut/.test(n) && !this.huelle.includes(m)) { m.emissive ||= new T.Color(); this.huelle.push(m); }
+        else if (n === 'glut56') { if (!this.saum.includes(m)) this.saum.push(m); }
+        else if (!/blut|glas|glut/.test(n) && !this.huelle.includes(m)) { m.emissive ||= new T.Color(); this.huelle.push(trefferGlut(m)); }
       }
     });
     this.teintSt = this.teint.map(m => m.emissiveIntensity ?? 1);
@@ -105,6 +125,18 @@ export class Gefaess {
     this.warnBauen();
     this.zuruecksetzen();
     return this;
+  }
+
+  // Hilfsknoten für Ziele und Rauch: Herz, Mund und Augen an festen Stellen, die Fläschchen in der Mitte ihres Netzes
+  knoten56(h) {
+    const neu = (name, knochen, ort) => { const o = new T.Object3D(); o.name = name; o.position.copy(ort); knochen.add(o); };
+    for (const [name, [k, p]] of Object.entries(KNOTEN56)) neu(name, h.innen.getObjectByName(k), V(...p));
+    for (const k of [0, 1, 2]) {
+      const n = h.innen.getObjectByName('gf_fl_blut_' + k); if (!n) continue;
+      const i = n.skeleton.bones.findIndex(b => b.name === 'LowerArmR');
+      n.geometry.computeBoundingBox();
+      neu('gf_flasche_' + k, n.skeleton.bones[i], n.geometry.boundingBox.getCenter(V()).applyMatrix4(n.bindMatrix).applyMatrix4(n.skeleton.boneInverses[i]));
+    }
   }
 
   // ---------- Ziele (in der Ziele-Gruppe der Apsis) ----------
@@ -160,26 +192,12 @@ export class Gefaess {
 
   // ---------- Warnzeichen: Kreis (Stoß), Bahn (Peitsche), Ring (Bodenschlag) ----------
   warnBauen() {
-    const mat = (farbe, o) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
-    const flach = o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; o.visible = false; this.A.szene.add(o); return o; };
-    const kreis = () => {
-      const g = new T.Group();
-      const rand = new T.Mesh(new T.RingGeometry(0.955, 1, 64), mat('#ff3a2a', 0.9)), fl = new T.Mesh(new T.CircleGeometry(1, 48), mat('#ff3a2a', 0.2));
-      for (const o of [rand, fl]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; }
-      g.add(rand, fl); g.visible = false; this.A.szene.add(g); return g;
-    };
-    const bg = new T.PlaneGeometry(1, 1); bg.translate(0, 0.5, 0);
-    this.warn = {
-      kreis: kreis(),
-      bahn: flach(new T.Mesh(bg, mat('#ff3a2a', 0.22))),
-      ring: flach(new T.Mesh(new T.RingGeometry(0.93, 1, 96), mat('#ff4a2a', 0.85))),
-      ringIn: flach(new T.Mesh(new T.RingGeometry(0.75, 0.93, 96), mat('#a0141c', 0.4))),
-    };
+    const Z = this.A.fx.zeichen;
+    this.warn = { kreis: Z.neu({ art: 'warn', farbe: '#d2222a' }), bahn: Z.neu({ art: 'bahn', farbe: '#d2222a', breite: GW.peitsche.breite * 2 }), ring: Z.neu({ art: 'welle', farbe: '#e8361f' }) };
   }
 
   // ---------- Zurücksetzen (Beginn, alle Helden gefallen, Tests) ----------
   zuruecksetzen() {
-    const A = this.A;
     this.leben = this.lebenMax = GW.leben * (1 + GW.mehrSpieler * Math.max(0, this.spieler - 1));
     this.zustand = 'ruht'; this.zt = 0; this.tot = false; this.phase2 = false; this.kampf = false;
     this.p.copy(this.start); this.pAlt.copy(this.p); this.blick = this.startBlick; this.tempo = 0; this.yAuf = 0;
@@ -189,11 +207,15 @@ export class Gefaess {
     for (const F of this.fl) { F.z.wert = F.z.voll = GW.flasche; F.weg = false; for (const o of F.teile) o.visible = true; if (F.punkt) F.punkt.visible = true; }
     if (this.herzPunkt) this.herzPunkt.visible = true;
     const h = this.held;
+    this.fall?.zurueck(); this.fall = null;
     h.einmalStop();
-    h.halte('Zauber_Ulti_Halten', { schleife: true, voll: true, tempo: 0.6 });   // am Tor: die Hand im Riss, er trinkt die Glut
+    this.trinken();
     h.huelle.visible = true;
     this.colliderNachfuehren();
   }
+
+  // am Tor: die Hand im Riss, er trinkt die Glut
+  trinken() { this.held.halte(this.neu ? 'Gefaess_Trinken' : 'Zauber_Ulti_Halten', { schleife: true, voll: true, tempo: this.neu ? 1 : 0.6 }); }
 
   // ---------- Hilfen ----------
   get gast() { return this.A.gast; }
@@ -239,7 +261,7 @@ export class Gefaess {
     this.atemT -= dt * takt;
     const ziele = lebend.filter(h => this.erreichbar(h));
     if (!ziele.length) { this.heim(dt); return; }
-    let ziel = this.zielH && ziele.find(h => h.id === this.zielH.id && h === this.zielH) || null;
+    let ziel = this.zielH && ziele.find(h => h.id === this.zielH.id) || null;
     const d = h => Math.hypot(h.fuss.x - this.p.x, h.fuss.z - this.p.z);
     const naechster = ziele.reduce((a, b) => (d(a) <= d(b) ? a : b));
     if (!ziel || d(naechster) < d(ziel) - 3) ziel = naechster;
@@ -364,10 +386,7 @@ export class Gefaess {
     const A = this.A, fx = A.fx;
     if (a.art === 'stoss') {
       const o = a.o, p = o.clone().setY(o.y + 0.4);
-      fx.blitz?.(p.clone(), '#ff6a3a', 3.2, 0.25);
-      fx.funken?.(p.clone(), '#ff5a2a', 26, 7, 0.7);
-      fx.ring?.(o.clone(), '#c41e2a', GW.stoss.r, 0.35);
-      fx.rauch?.(p.clone(), { n: 8, farbe: '#2a1416', groesse: 1.3, dauer: 1.4, tempo: 2.2 });
+      fx.feuer?.(p.clone(), 1.3, { stoff: 'zirkel', welle: GW.stoss.r });
       fx.wucht?.({ wackeln: 7 });
       toene.spiele('feuerball_einschlag', { p, pegel: 1.1, tief: 4 }); toene.spiele('erdstoss', { p, pegel: 0.7, tief: 6, nach: 0.04 });
       for (const h of lebend) {
@@ -375,15 +394,7 @@ export class Gefaess {
         if (d.length() < GW.stoss.r + 0.3 && h.fuss.y - o.y < 1.8 && h.fuss.y - o.y > -1) A.treffen(h, GW.stoss.schaden, V(h.fuss.x - this.p.x, 0, h.fuss.z - this.p.z + 0.01), GW.stoss.wucht);
       }
     } else if (a.art === 'peitsche') {
-      const von = this.stabGlut ? this.stabGlut.getWorldPosition(V()) : this.p.clone().setY(this.p.y + 2);
-      const ende = this.p.clone().addScaledVector(a.r, a.l); ende.y = this.boden(ende.x, ende.z) + 0.15;
-      fx.strahl?.(von, ende.clone(), '#ff3a20', 0.32, 0.4, true);
-      for (let k = 1; k <= 5; k++) {
-        const q = this.p.clone().addScaledVector(a.r, a.l * k / 5); q.y = this.boden(q.x, q.z) + 0.2;
-        fx.funken?.(q, '#ff5a2a', 8, 4, 0.5);
-        if (k % 2) fx.rauch?.(q.clone(), { n: 2, farbe: '#2a1416', groesse: 0.8, dauer: 1.0, tempo: 1.2 });
-      }
-      fx.blitz?.(ende, '#ff4a2a', 2.2, 0.2);
+      fx.feuerspur?.(this.p.clone().addScaledVector(a.r, 0.8), this.p.clone().addScaledVector(a.r, a.l), {});
       toene.spiele('feuer_strahl', { p: this.p, pegel: 1.0, tief: 3 });
       for (const h of lebend) {
         const d = V(h.fuss.x - this.p.x, 0, h.fuss.z - this.p.z), entlang = d.dot(a.r), quer = d.x * a.r.z - d.z * a.r.x;
@@ -395,9 +406,8 @@ export class Gefaess {
       toene.spiele('blut_ring', { p, pegel: 0.6, tief: 3 });
     } else if (a.art === 'schlag') {
       const o = a.o;
-      fx.blitz?.(o.clone().setY(o.y + 0.3), '#ff5a2a', 4, 0.3);
-      fx.ring?.(o.clone(), '#ff4a2a', 4, 0.5);
-      fx.rauch?.(o.clone().setY(o.y + 0.3), { n: 12, farbe: '#3b2a26', groesse: 1.6, dauer: 1.8, tempo: 2.6 });
+      fx.feuer?.(o.clone().setY(o.y + 0.3), 1.9, { stoff: 'zirkel', welle: 0 });
+      fx.rauch?.(o.clone().setY(o.y + 0.3), { n: 12, farbe: '#3b2a26', groesse: 1.6, dauer: 1.8, tempo: 3.2 });
       fx.splitter?.(o.clone().setY(o.y + 0.2), { n: 20, farbe: '#6b5f52', tempo: 5, dauer: 1, groesse: 0.1 });
       fx.wucht?.({ wackeln: 12 });
       toene.spiele('hammer_boden', { p: o, pegel: 1.3, tief: 5 }); toene.spiele('erdstoss', { p: o, pegel: 1.2, tief: 8, nach: 0.05 });
@@ -409,9 +419,9 @@ export class Gefaess {
     const Rg = this.ringM; if (!Rg) return;
     const alt = Rg.r; Rg.r += GW.schlag.tempoRing * dt;
     if (!this.gast) for (const h of lebend) {
-      if (Rg.getroffen.has(h)) continue;
+      if (Rg.getroffen.has(h.id ?? 'ich')) continue;   // die Helden kommen je Bild als neue Objekte
       const d = Math.hypot(h.fuss.x - Rg.mitte.x, h.fuss.z - Rg.mitte.z);
-      if (d > alt - GW.schlag.breite && d < Rg.r + 0.2 && this.amBoden(h)) { Rg.getroffen.add(h); this.A.treffen(h, GW.schlag.schaden, V(h.fuss.x - Rg.mitte.x, 0, h.fuss.z - Rg.mitte.z + 0.01), GW.schlag.wucht); }
+      if (d > alt - GW.schlag.breite && d < Rg.r + 0.2 && this.amBoden(h)) { Rg.getroffen.add(h.id ?? 'ich'); this.A.treffen(h, GW.schlag.schaden, V(h.fuss.x - Rg.mitte.x, 0, h.fuss.z - Rg.mitte.z + 0.01), GW.schlag.wucht); }
     }
     if (Rg.r > GW.schlag.bis) this.ringM = null;
   }
@@ -444,6 +454,7 @@ export class Gefaess {
   endzustand() {
     this.tot = true; this.zustand = 'tot'; this.todT = -1;
     for (const z of Object.values(this.ziel)) z.tot = true;
+    this.fall?.zurueck(); this.fall = null;
     this.held.huelle.visible = false;
     this.colliderNachfuehren();
   }
@@ -463,18 +474,20 @@ export class Gefaess {
       this.ton(z === 'phase' ? 'blut_strahl' : 'glutring', { pegel: 0.9, tief: 4 });
     } else if (z === 'taumeln') {
       this.ang = null; this.ringM = null;
-      this.dauer = h.spiele(GW.taumeln.clip, { tempo: GW.taumeln.tempo, voll: true, ein: 0.1, aus: 0.3 });
+      // taumelt er länger (Pfeiler), kniet er auch länger
+      this.dauer = h.spiele(GW.taumeln.clip, { tempo: this.neu ? GW.taumeln.dauer / this.dauerTaumeln : GW.taumeln.tempo, voll: true, ein: 0.1, aus: 0.3 });
     } else if (z === 'tot') {
       h.spiele(GW.tod.clip, { voll: true, halten: true, ein: 0.12 });
+      this.fall?.zurueck(); this.fall = h.waffen.stab ? new FallWaffe(this.A.szene, h.waffen.stab, this.A.welt, this.stabMass.enden, { fuss: this.p.y, nach: 0.55 }) : null;
     } else if (z === 'ruht') {
       h.einmalStop();
-      h.halte('Zauber_Ulti_Halten', { schleife: true, voll: true, tempo: 0.6 });
+      this.trinken();
     }
   }
   taumeln(dauer = GW.taumeln.dauer, text = 'Er taumelt') {
     if (this.tot || this.zustand === 'phase' || this.zustand === 'erwacht' || this.zustand === 'ruht') return;
-    this.zustandBeginnen('taumeln');
     this.dauerTaumeln = dauer;
+    this.zustandBeginnen('taumeln');
     this.taumelT = GW.taumeln.pause;
     if (!this.gast) this.A.gegner.meldung = { text, unter: 'Das Herz liegt offen' };
   }
@@ -495,7 +508,7 @@ export class Gefaess {
     const A = this.A, fx = A.fx, p = (this.N.herz?.getWorldPosition(V())) || this.p.clone().setY(this.p.y + 2);
     fx.blitz?.(p.clone(), '#ff2a20', 4, 0.4);
     fx.rauch?.(p.clone(), { n: 18, farbe: '#1e0e10', groesse: 2.0, dauer: 2.6, tempo: 1.6 });
-    toene.spiele('blut_explosion', { p, pegel: 1.1, tief: 4 }); toene.spiele('koerper_faellt', { p: this.p, pegel: 1.2, tief: 6, nach: 1.6 });
+    toene.spiele('blut_explosion', { p, pegel: 1.1, tief: 4 }); toene.spiele('koerper_faellt', { p: this.p, pegel: 1.2, tief: 6, nach: GW.tod.ton });
     if (!this.gast && wie === 'fallen') A.gegner.meldung = { text: 'Das Gefäß bricht', unter: 'Der Dämon reißt sich ins Tor zurück' };
   }
   // nach dem Tod: rote Spur vom Herzen ins Tor, dann brechen die übrigen Pfeiler (die Apsis stürzt ein)
@@ -560,8 +573,8 @@ export class Gefaess {
     for (const o of F.teile) o.visible = false;
     if (F.punkt) F.punkt.visible = false;
     const fx = this.A.fx;
-    fx.splitter?.(p.clone(), { n: 14, farbe: '#d9c9c0', tempo: 3, dauer: 0.6, groesse: 0.04 });
-    fx.funken?.(p.clone(), '#ff1e1e', 16, 4, 0.6);
+    fx.splitter?.(p.clone(), { n: 22, farbe: '#9c8f88', tempo: 3, dauer: 0.7, groesse: 0.035, stoff: 'wasser' });
+    fx.splitter?.(p.clone(), { n: 30, farbe: '#ff2a1e', tempo: 3.4, dauer: 0.7, groesse: 0.05, stoff: 'glut' });
     fx.blitz?.(p.clone(), '#ff2020', 1.6, 0.2);
     toene.spiele('blut_einschlag', { p, pegel: 1.0, tief: 2 });
     if (this.gast) return;
@@ -638,59 +651,39 @@ export class Gefaess {
     h.huelle.position.copy(this.p);
     h.huelle.rotation.y = this.blick;
     const lauf = ['gehen'].includes(this.zustand) ? this.tempo / GW.groesse : 0;
+    if (this.tot) this.fall?.bild(dt);
     h.bild(dt * (this.langsamBis > this.uhr ? 0.6 : 1), { tempo: lauf, amBoden: true, steigt: false });
   }
   zieleNachfuehren() {
     const z = this.ziel, G = GW.groesse, wp = (k, out) => k.getWorldPosition(out);
     const L = z.gf_leib; L.p.copy(this.p); L.rumpf.copy(this.p).setY(this.p.y + 1.25 * G); if (this.N.kopf) wp(this.N.kopf, L.kopf); else L.kopf.copy(this.p).setY(this.p.y + 1.6 * G);
     const Hz = z.gf_herz; if (this.N.herz) wp(this.N.herz, Hz.rumpf); Hz.kopf.copy(Hz.rumpf);
-    // offen (taumelt): auch der Nahkampf erreicht das Herz; sonst liegt es zu hoch für Hiebe vom Boden
+    // offen (taumelt): auch der Nahkampf erreicht das Herz; sonst liegt es zu hoch für Hiebe vom Boden (auch wenn er sich beim
+    // Angriff vorbeugt), nur ein Hieb im Sprung kommt heran
     if (this.offen) { const v = this.vorn(); Hz.p.set(this.p.x + v.x * 0.6, this.p.y, this.p.z + v.z * 0.6); }
-    else Hz.p.copy(Hz.rumpf);
+    else Hz.p.copy(Hz.rumpf).setY(Math.max(Hz.rumpf.y, this.p.y + 1.8));
     for (const F of this.fl) { wp(F.ort, F.z.rumpf); F.z.kopf.copy(F.z.rumpf); F.z.p.copy(F.z.rumpf); }
     if (this.tot) for (const t of Object.values(z)) t.tot = true;
   }
   zeichnen(dt) {
     const Z = this.zustand, t = this.zt, w = this.warn, a = this.ang;
     const puls = 0.75 + 0.25 * Math.sin(this.uhr * 3.4), aus = this.tot ? Math.max(0, 1 - (this.todT || 0) / 2.5) : 1;
-    // Stoß: Kreis am Aufschlagort wächst bis zum Kontakt
-    w.kreis.visible = Z === 'stoss' && !!a?.o && t < a.kontakt + 0.1;
-    if (w.kreis.visible) {
-      const u = klemm(t / a.kontakt, 0, 1);
-      w.kreis.position.set(a.o.x, a.o.y + 0.07, a.o.z);
-      w.kreis.scale.setScalar(GW.stoss.r);
-      w.kreis.children[1].scale.setScalar(Math.max(0.05, u));
-      w.kreis.children[0].material.opacity = u > 0.75 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.85;
-    }
-    // Bodenschlag: Kreis um ihn beim Ausholen, dann der laufende Ring
-    if (Z === 'schlag' && a && !a.los) {
-      const u = klemm(t / a.kontakt, 0, 1);
-      w.kreis.visible = true;
-      w.kreis.position.set(this.p.x, this.p.y + 0.07, this.p.z);
-      w.kreis.scale.setScalar(GW.schlag.warnR);
-      w.kreis.children[1].scale.setScalar(Math.max(0.05, u));
-      w.kreis.children[0].material.opacity = u > 0.75 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.85;
-    }
+    // Stoß: Kreis am Aufschlagort; Bodenschlag: Kreis um ihn beim Ausholen, dann der laufende Ring
+    const stoss = Z === 'stoss' && !!a?.o && t < a.kontakt + 0.1, schlag = Z === 'schlag' && !!a && !a.los;
+    w.kreis.an = stoss || schlag;
+    if (w.kreis.an) { w.kreis.p.copy(stoss ? a.o : this.p); w.kreis.r = stoss ? GW.stoss.r : GW.schlag.warnR; w.kreis.u = klemm(t / a.kontakt, 0, 1); }
     const Rg = this.ringM;
-    w.ring.visible = w.ringIn.visible = !!Rg;
-    if (Rg) {
-      for (const o of [w.ring, w.ringIn]) { o.position.set(Rg.mitte.x, Rg.mitte.y + 0.12, Rg.mitte.z); o.scale.setScalar(Rg.r); }
-      const ende = 1 - glatt((Rg.r - GW.schlag.bis + 3) / 3);
-      w.ring.material.opacity = 0.85 * ende; w.ringIn.material.opacity = 0.45 * ende;
-    }
+    w.ring.an = !!Rg;
+    if (Rg) { w.ring.p.copy(Rg.mitte); w.ring.r = Rg.r; w.ring.kraft = 1.4 * (1 - glatt((Rg.r - GW.schlag.bis + 3) / 3)); }
     // Peitsche: Bahn bis zum Kontakt
-    w.bahn.visible = Z === 'peitsche' && !!a?.r && t < a.kontakt + 0.05;
-    if (w.bahn.visible) {
-      w.bahn.position.set(this.p.x, this.p.y + 0.08, this.p.z);
-      w.bahn.rotation.set(-Math.PI / 2, Math.atan2(a.r.x, a.r.z) + Math.PI, 0, 'YXZ');
-      w.bahn.scale.set(GW.peitsche.breite * 2, a.l, 1);
-      w.bahn.material.opacity = t > a.kontakt * 0.7 ? 0.2 + 0.15 * Math.sin(t * 40) : 0.2;
-    }
+    w.bahn.an = Z === 'peitsche' && !!a?.r && t < a.kontakt + 0.05;
+    if (w.bahn.an) { w.bahn.p.copy(this.p); w.bahn.blick = Math.atan2(a.r.x, a.r.z); w.bahn.laenge = a.l; w.bahn.u = klemm(t / a.kontakt, 0, 1); }
     // Leuchten: Risse und Siegel (Haut), Augen, Herz, Fläschchen, Stab; Phase zwei heller, taumelnd das Herz hell
     for (const z of Object.values(this.ziel)) z.leuchten = Math.max(0, z.leuchten - dt * 4);
     const st = (this.phase2 ? 1.35 : 1) * aus * (this.zustand === 'ruht' ? 0.85 : 1);
     this.teint.forEach((m, i) => { m.emissiveIntensity = this.teintSt[i] * st * (puls + this.ziel.gf_herz.leuchten * 0.8); });
     this.augen.forEach((m, i) => { m.emissiveIntensity = this.augenSt[i] * (this.tot ? aus : this.phase2 ? 1.3 : 1); });
+    for (const m of this.saum) m.emissiveIntensity = GLUT56.glut56.st * st * (0.72 + 0.16 * Math.sin(this.uhr * 5.3) + 0.12 * Math.sin(this.uhr * 13.7 + 1));   // Brandränder glimmen unruhig
     const sp = (s, gr, f) => { if (!s) return; s.visible = f > 0.02; if (!s.visible) return; const ws = s.parent.getWorldScale(V()).x || 1; s.scale.setScalar(gr * (0.8 + 0.4 * f) / ws); s.material.opacity = Math.min(1, f); };
     sp(this.herzPunkt, this.herzPunkt?.userData.gr, ((this.offen ? 1.5 : 0.75) * puls + this.ziel.gf_herz.leuchten) * aus);
     for (const F of this.fl) {
