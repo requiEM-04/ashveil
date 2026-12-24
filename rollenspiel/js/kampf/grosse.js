@@ -11,6 +11,7 @@ export const GROSSE = {
   glockenleib: async () => (await import('./glockenleib.js?v=n0.122')).Glockenleib,   // Insel 6
   apsis: async () => (await import('./apsis.js?v=n0.122')).Apsis,                     // Insel 7: das Tor mit den drei Pfeilern und das Gefäß
   brueckenbrecher: async () => (await import('./brueckenbrecher.js?v=n0.122')).Brueckenbrecher,   // Insel 8, nach der zweiten Welle
+  kanonentraeger: async () => (await import('./kanonentraeger.js?v=n0.122')).Kanonentraeger,   // Insel 9, nach dem Besessenen
   brunnen: async () => (await import('./brunnen.js?v=n0.122')).Brunnen,               // Insel 11: drei Siegel halten das Wasser
   gaerten: async () => (await import('./gaerten.js?v=n0.122')).Gaerten,               // Insel 12: drei Schieber, zwei Gärten, ein Kanal
 };
