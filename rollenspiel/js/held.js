@@ -308,7 +308,10 @@ export class Held {
 
   // Umhang, Mantel und Zopf schwingen (tuch.js); nach allen Körperbewegungen des Bildes. In der Ferne (Stufe 2) hängen sie still am Körper.
   tuchBild(dt) {
-    if (!this.tuecher?.length || !this.huelle.visible || this.lod > (this.tuchBis ?? 1)) return;
+    if (!this.tuecher?.length) return;
+    // Pause (fern oder versteckt): danach neu in Ruhelage hängen. Sonst stand der Rock beim Näherkommen kurz dort, wo die Figur zuletzt nah war
+    if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; } return; }
+    this.tuchLief = true;
     this.huelle.updateMatrixWorld(true);
     for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, this.wind);
   }
@@ -458,14 +461,15 @@ export class Held {
   gangSetzen(g) {
     const alt = this.gang;
     // rennen gilt nur, wenn mitgegeben (sonst bliebe nach einem Waffenwechsel der Sprint der alten Waffe)
-    this.gangNamen = { ...(this.gangNamen || {}), rennen: undefined, stufen: undefined, ...g };
+    this.gangNamen = { ...(this.gangNamen || {}), rennen: undefined, rueck: undefined, stufen: undefined, ...g };
     const n = this.gangNamen;
     const paar = (name, kanal = '') => ({ o: this.aktion(name, 'oben', kanal), u: this.aktion(name, 'unten', kanal) });
     this.gang = { stand: paar(this.hat(n.stand) ? n.stand : 'Idle'), gehen: paar(this.hat(n.gehen) ? n.gehen : 'Walk'), laufen: paar(this.hat(n.laufen) ? n.laufen : 'Run') };
     // Sprint: eigener mit Waffe (Sprint_Schwert, Sprint_Muskete), sonst der allgemeine; ohne eigenen Sprint bleibt oben der Lauf mit Waffe
     const rn = n.rennen && this.hat(n.rennen) ? n.rennen : 'Sprint';
     this.gang.rennen = this.hat(rn) ? paar(rn) : { o: null, u: null };
-    this.gang.rueck = this.hat('Walk_Back') ? paar('Walk_Back') : { o: null, u: null };
+    const rk = n.rueck && this.hat(n.rueck) ? n.rueck : 'Walk_Back';
+    this.gang.rueck = this.hat(rk) ? paar(rk) : { o: null, u: null };
     this.sprintOben = (n.laufen || 'Run') === 'Run' || rn !== 'Sprint';
     // Kampfgang: nur die Beine; der Oberkörper kommt aus Haltung, Bewegung oder dem Gang mit Waffe
     this.kampf ||= this.hat('Kampf_Geh_V') && this.hat('Kampf_Lauf_V') ? [KAMPF_GEH, KAMPF_LAUF].map(l => l.map(([n, w]) => ({ n, w, u: this.aktion(n, 'unten', 'k'), v: this.clips.get(n).userData?.tempo || 1.3, g: 0 }))) : null;

@@ -77,6 +77,8 @@ const LISTE = {
   // neu: Fliegenmaske: tausend Flügel, eine Holzmaske mit gläsernen Augen, ein hohler Ruf durch den Rüssel
   fmaske_formen: ['fmaske_formen', 2, 0.79], fmaske_ruf: ['fmaske_ruf', 2, 0.94], fmaske_summen: ['fmaske_summen', 2, 0.52], fmaske_schlag: ['fmaske_schlag', 2, 1.35], fmaske_fegen: ['fmaske_fegen', 1, 0.82], fmaske_rasen: ['fmaske_rasen', 1, 0.85], fmaske_wirbel: ['fmaske_wirbel', 1, 0.65],
   fmaske_ring: ['fmaske_ring', 2, 0.74], fmaske_speer: ['fmaske_speer', 3, 1.30], fmaske_knackt: ['fmaske_knackt', 2, 1.68], fmaske_splittert: ['fmaske_splittert', 2, 1.60], fmaske_sturz: ['fmaske_sturz', 2, 1.64], fmaske_stille: ['fmaske_stille', 1, 0.98],
+  // neu: Krugwerfer: Tonkrug, faules Wasser, Atem hinter einer Maske mit Rüssel
+  krug_heben: ['krug_heben', 2, 0.66], krug_wurf: ['krug_wurf', 2, 0.76], krug_bricht: ['krug_bricht', 2, 1.93], krug_spritzt: ['krug_spritzt', 3, 0.72], pfleger_atem: ['pfleger_atem', 3, 0.70],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
@@ -118,7 +120,7 @@ const UT_GRUPPE = {
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
     'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas krug_bricht traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };
