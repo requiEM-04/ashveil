@@ -139,7 +139,7 @@ function bodenMaterial(stufe, land = false) {
     // Maske: Texelmitte i liegt bei x0 + i·raster
     const mk = (land ? attribute('color', 'vec4') : texture(MASKE, vec2(p.x.sub(M.x0).div(M.raster).add(0.5).div(nxm), p.y.sub(M.z0).div(M.raster).add(0.5).div(nzm)))).toVar();
     const g1 = texture(rauschTextur(), p.div(178)).sub(0.5).mul(2).toVar(), g2 = texture(rauschTextur(), p.div(31).add(0.37)).sub(0.5).mul(2).toVar();   // 178 m und 31 m je Kachel
-    const mip = leicht ? log2(px.length().mul(py.length()).sqrt().mul(1024).max(1e-4)).toVar() : null, weit = positionView.z.negate().toVar();
+    const mip = leicht ? log2(px.length().mul(py.length()).sqrt().mul(globalThis.HANDY?.an ? HANDY.werte.boden : 1024).max(1e-4)).toVar() : null, weit = positionView.z.negate().toVar();
     const steil = smoothstep(0.14, 0.36, normalWorldGeometry.y.oneMinus().add(g2.a.mul(0.05)));
     // Anteile: spätere Böden liegen über den früheren, wie die Maske gemalt ist
     const ohneFels = steil.oneMinus(), ohneKies = mk.a.oneMinus().mul(ohneFels), ohneSchlamm = mk.r.oneMinus().mul(ohneKies);

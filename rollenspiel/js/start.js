@@ -67,6 +67,7 @@ let ladeT0 = 0, ladePhasen = [];
 const fortschritt = (anteil, text) => {
   const t = performance.now(); if (ladePhasen.length) ladePhasen[ladePhasen.length - 1].ms = Math.round(t - ladeT0);
   ladeT0 = t; ladePhasen.push({ schritt: text, ms: 0 });
+  globalThis.HANDY?.schritt(text.replace(' …', ''));   // Ladezettel (handy.js): so weiß der nächste Start, wo das Handy abgebrochen hat
   $('#ladeBalken').style.width = Math.round(anteil * 100) + '%'; $('#ladeText').textContent = text;
 };
 
@@ -92,6 +93,7 @@ function fehler(e, { grafikStoerung = false } = {}) {
     if (fehlerZeiten.length < 40) return;
   }
   const p = new URLSearchParams(location.search);
+  if (globalThis.HANDY?.an) { handyFehler(e, grafikStoerung); return; }
   if (!p.has('webgl') && !p.has('ohnerueckfall')) {
     p.set('webgl', '');
     verlassenErlauben();
@@ -101,6 +103,23 @@ function fehler(e, { grafikStoerung = false } = {}) {
   $('#laden').hidden = true; $('#pause').hidden = true;
   $('#fehler').hidden = false;
   $('#fehlerText').textContent = (e && (e.stack || e.message)) || String(e);
+}
+// Handy: kein Neustart mit WebGL (läuft dort schon damit). Ging die Grafik verloren, war es fast immer der Speicher: kleiner neu laden.
+// Im Spiel von selbst (der Stand ist gesichert, höchstens einmal in zwei Minuten), beim Laden mit Meldung und Grund.
+let handyGemeldet = false;
+function handyFehler(e, grafikStoerung) {
+  if (handyGemeldet) return; handyGemeldet = true;
+  HANDY.weg();
+  const direkt = () => { const q = new URLSearchParams(location.search); q.set('direkt', ''); verlassenErlauben(); location.replace(location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash); };
+  if (grafikStoerung) {
+    HANDY.sparsamer();
+    let zuletzt = 0; try { zuletzt = +sessionStorage.getItem('ashveil.handyNeu') || 0; sessionStorage.setItem('ashveil.handyNeu', String(Date.now())); } catch (x) { /* ohne Speicher */ }
+    if (spielLaeuft && Date.now() - zuletzt > 120000) { direkt(); return; }
+  }
+  const schritt = ladePhasen.at(-1)?.schritt?.replace(' …', '') || 'Beginn';
+  HANDY.melden(grafikStoerung ? 'Die Grafik ist ausgefallen' : 'Das hat nicht geklappt',
+    (spielLaeuft ? '' : `Beim Schritt „${schritt}“: `) + (grafikStoerung ? 'Dem Handy ging vermutlich der Grafikspeicher aus. Der nächste Versuch lädt kleinere Bilder.' : fehlerKurz(e) + '. Ein Bildschirmfoto hiervon hilft beim Beheben.'),
+    [['Nochmal versuchen', direkt], ['Hauptmenü', () => { verlassenErlauben(); location.href = location.pathname; }]]);
 }
 addEventListener('error', ev => fehler(ev.error || ev.message));
 addEventListener('unhandledrejection', ev => fehler(ev.reason));
@@ -554,7 +573,7 @@ async function start() {
   }
   effekte.vorwaermenEnde(); aufstieg.vorwaermenEnde(); staub.vorwaermenEnde(); druck.vorwaermenEnde(); gegner.vorwaermenEnde();
   zauberbild.bereit();   // Feuer-Shader sind gebaut: Pools verstecken
-  fortschritt(1, 'Fertig');
+  fortschritt(1, 'Fertig'); globalThis.HANDY?.fertig();
   if (window.__tg) window.__tg.ladePhasen = ladePhasen.filter(x => x.ms).map(x => x.schritt + ' ' + x.ms).join(' · ');
   spielLaeuft = true;
 
@@ -568,6 +587,7 @@ async function start() {
   // Nach einem Inselwechsel ohne Neuladen ist die Maus meist noch gefangen: dann gleich weiter, ohne Hinweis
   pause.hidden = ohnePause || eingabe.gefangen;
   const klickHinweis = $('#klickHinweis');
+  if (klickHinweis && globalThis.HANDY?.an) klickHinweis.textContent = 'Tippe ins Bild, um zu spielen';
   if (klickHinweis) klickHinweis.hidden = !ohnePause || eingabe.gefangen;
   $('#technik').textContent = `Technik: ${grafik.backend} · three.js r${T.REVISION} · Rapier`;
   const stufenKnoepfe = [...document.querySelectorAll('#stufen button')];

@@ -10,6 +10,7 @@ import { SICHT } from './sicht.js?v=n0.120';
 import { RUHE } from './ruhe.js?v=n0.120';
 import * as HIMMEL from './himmel.js?v=n0.120';
 import { REGIONEN, regionVon, datei } from './regionen.js?v=n0.120';
+import { bildHolen } from './handy_bilder.js?v=n0.120';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
@@ -58,7 +59,7 @@ export class Bewuchs {
   async laden(loader) {
     const [gltf, bild, karte] = await Promise.all([
       loader.loadAsync(ORDNER + 'bewuchs.glb'),
-      fetch(ORDNER + 'bewuchs.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
+      globalThis.HANDY?.an ? bildHolen(ORDNER + 'bewuchs.webp') : fetch(ORDNER + 'bewuchs.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
       fetch(datei(this.insel, 'insel' + this.insel + '_bewuchs.webp')).then(r => { if (!r.ok) throw new Error('Bewuchs-Karte ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })),
     ]);
     const c = new OffscreenCanvas(karte.width, karte.height), x = c.getContext('2d', { willReadFrequently: true });

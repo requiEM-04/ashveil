@@ -2,6 +2,7 @@
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
 import { figurDurchsicht } from './durchsicht.js?v=n0.120';
+import { bildKleiner } from './handy_bilder.js?v=n0.120';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
 // groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
@@ -70,7 +71,7 @@ function haarStufen(m) {
     const neu = new T.DataTexture(stufen[0].data, bild.width, bild.height, T.RGBAFormat);
     neu.mipmaps = stufen; neu.generateMipmaps = false; neu.colorSpace = t.colorSpace; neu.flipY = false;
     neu.wrapS = t.wrapS; neu.wrapT = t.wrapT; neu.channel = t.channel; neu.magFilter = T.LinearFilter; neu.minFilter = T.LinearMipmapLinearFilter; neu.anisotropy = LEICHT ? 1 : 4; neu.needsUpdate = true;
-    m.map = neu; t.dispose();
+    m.map = neu; t.dispose(); c.width = c.height = 0;
   } catch (e) { console.warn('Haarstufen:', e); }
 }
 
@@ -85,12 +86,14 @@ async function verkleinern(szene, kante) {
     const f = kante(bild.width) / bild.width;
     if (f >= 1) return;
     try {
-      const klein = await createImageBitmap(bild, { resizeWidth: Math.round(bild.width * f), resizeHeight: Math.round(bild.height * f), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-      t.image = klein; t.needsUpdate = true;
+      const klein = HANDY?.an ? await bildKleiner(bild, Math.round(Math.max(bild.width, bild.height) * f)) : await createImageBitmap(bild, { resizeWidth: Math.round(bild.width * f), resizeHeight: Math.round(bild.height * f), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      if (klein) { t.image = klein; t.needsUpdate = true; }
     } catch (e) { /* bleibt groß */ }
   }));
 }
-const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => Math.min(w, w > 1024 ? 768 : 512);
+// auf dem Handy kommen die Bilder schon klein an (handy_bilder.js), Gegner und Leute noch eine Stufe kleiner
+const HANDY = globalThis.HANDY;
+const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => HANDY?.an ? Math.min(w, HANDY.werte.gegner) : Math.min(w, w > 1024 ? 768 : 512);
 
 /** Figur aus modelle/figuren56/ auf einen Helden oder Klon setzen; false, wenn die Datei fehlt */
 export async function figurAnziehen(loader, held, datei, groesse = 1, kante = GEGNER_KANTE) {

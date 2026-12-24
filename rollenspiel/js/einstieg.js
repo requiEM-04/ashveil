@@ -17,6 +17,11 @@ const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* o
 let spielModul = null;
 const spiel = () => spielModul ? spielModul.wiederStarten?.() : import('./start.js?v=n0.120').then(m => { spielModul = m; }).catch(e => {
   console.error('Spiel nicht geladen', e);
+  if (globalThis.HANDY?.an) {   // Handy: gleich sagen, woran es liegt (ein stilles Neuladen sah aus wie ein Abbruch)
+    HANDY.weg();
+    HANDY.melden('Das Spiel lädt hier nicht', HANDY.zuAlt ? 'Dieser Browser ist zu alt dafür. Auf dem iPhone braucht es iOS 16.4 oder neuer (Einstellungen, Allgemein, Softwareupdate).' : 'Eine Datei kam nicht an oder ließ sich nicht lesen: ' + String(e?.message || e).slice(0, 140), [['Nochmal versuchen', () => location.reload()]]);
+    return;
+  }
   let zuletzt = 0; try { zuletzt = +sessionStorage.getItem('ashveil.neuGeladen') || 0; } catch (x) { /* ohne Speicher */ }
   if (Date.now() - zuletzt > 120000) { try { sessionStorage.setItem('ashveil.neuGeladen', String(Date.now())); } catch (x) { /* ohne Speicher */ } location.reload(); return; }
   window.ladeHaengt?.('Das Spiel konnte nicht geladen werden.', true);
@@ -66,7 +71,7 @@ async function menue({ zurueck = false } = {}) {
   const ab = new AbortController(), nurHier = { signal: ab.signal };
   let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
   let wahl = null;         // Heldenerschaffung im Menü (heldenwahl.js), ihr Element geht mit dem Menü
-  const zumSpiel = () => { ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.el?.remove(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; spiel(); };
+  const zumSpiel = () => { ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.el?.remove(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
   let M;
   try { M = await import('../menue/menue.js?v=n0.120' + (lauf > 1 ? '&n=' + lauf : '')); }   // ab dem zweiten Mal frisch
   catch (e) { console.error(e); zumSpiel(); return; }
