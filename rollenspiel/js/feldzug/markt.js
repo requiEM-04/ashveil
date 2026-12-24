@@ -1,7 +1,7 @@
 // Der Händler im Lager (Insel 1): Waren kaufen, Beute verkaufen. dienste.markt({ preis }) öffnet die Tafel und gibt ein Promise zurück, das
 // beim Schließen fertig wird; preis = Faktor aus dem Gespräch (0,85 bis 1,1). geschichte.js öffnet sie nach „Zeigt mir Eure Ware“.
-import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.120';
-import { beutelStand, angelegt } from './beutel.js?v=n0.120';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.121';
+import { beutelStand, angelegt } from './beutel.js?v=n0.121';
 
 const REIHE = PLAETZE.map(p => p[0]);
 export function markt(k) {
@@ -16,7 +16,7 @@ export function markt(k) {
     const waren = Object.keys(SACHEN).filter(id => SACHEN[id].stufe && !b.sachen.includes(id)).sort(nach), eigen = b.sachen.filter(id => SACHEN[id] && !SACHEN[id].fest).sort(nach);
     const T = kosten(TRANK.preis);
     el.innerHTML = `<h1>Marketender</h1><p class="mk-geld">${BILDER.taler}<b>${b.taler}</b> Taler</p><div class="mk-spalten"><section><h3>Waren</h3>`
-      + zeile('trank', BILDER.trank, 'Heiltrank', b.traenke >= TRANK.max ? `Du hast schon ${TRANK.max}` : `Taste 1, heilt ${TRANK.heil} Leben. Du hast ${b.traenke} von ${TRANK.max}`, T, { art: 'kauf', zu: b.traenke >= TRANK.max || b.taler < T })
+      + zeile('trank', BILDER.trank, 'Heiltrank', b.traenke >= TRANK.max ? `Du hast schon ${TRANK.max}` : `${globalThis.HANDY?.an ? 'Heilt' : 'Taste 1, heilt'} ${TRANK.heil} Leben. Du hast ${b.traenke} von ${TRANK.max}`, T, { art: 'kauf', zu: b.traenke >= TRANK.max || b.taler < T })
       + waren.map(id => { const s = SACHEN[id], p = kosten(s.preis), zu = st < s.stufe; return zeile(id, BILDER[s.platz], titel(id, kl()), wirkung(id), zu ? `Stufe ${s.stufe}` : p, { art: 'kauf', zu: zu || b.taler < p }); }).join('')
       + `</section><section><h3>Dein Beutel</h3>${eigen.map(id => zeile(id, BILDER[SACHEN[id].platz], titel(id, kl()), a[SACHEN[id].platz] === id ? 'Angelegt' : wirkung(id), '+' + erloes(id), { art: 'verkauf', an: a[SACHEN[id].platz] === id })).join('') || '<p class="bt-leer">Nichts zu verkaufen</p>'}</section></div><p class="ht-fuss"><kbd>Esc</kbd> weiterspielen</p>`;
     el.querySelectorAll('[data-kauf]').forEach(e => { e.onclick = () => kaufen(e.dataset.kauf); });

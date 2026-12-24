@@ -3,6 +3,10 @@
 // Lehnt der Browser das Fangen ab und hat es auf dieser Seite noch nie geklappt (eingebettete Browser, z. B. in Apps),
 // spielt man mit freier Maus: der Zeiger ist versteckt, die Bewegung dreht die Kamera, am linken/rechten Rand dreht sie weiter,
 // Esc hält an.
+// Auf dem Handy (handy.js) gibt es nichts zu fangen: „gefangen“ heißt dort nur „es wird gespielt“, die Tasten setzt touch.js.
+const FINGER = !!globalThis.HANDY?.an;
+let fingerSpielt = false;   // bleibt über einen Inselwechsel ohne Neuladen
+
 export class Eingabe {
   constructor(canvas) {
     this.canvas = canvas;
@@ -11,7 +15,8 @@ export class Eingabe {
     this.losgelassen = new Set(); // in diesem Bild losgelassen
     this.dx = 0; this.dy = 0; this.rad = 0;
     // Inselwechsel ohne Neuladen: die Maus bleibt gefangen, der neue Durchgang spielt gleich weiter
-    this.gefangen = document.pointerLockElement === canvas;
+    this.gefangen = FINGER ? fingerSpielt : document.pointerLockElement === canvas;
+    this.stick = null;        // Daumenstick (touch.js): { x, y } je −1…1, y nach unten; null = Tasten
     this.beiFang = null;
     this.frei = false;        // freie Maus statt Pointer Lock
     this.jeGefangen = this.gefangen;  // Pointer Lock hat auf dieser Seite schon einmal geklappt
@@ -33,7 +38,7 @@ export class Eingabe {
     // Nirgends Text markieren (auch nicht per Doppelklick oder Ziehen); Eingabefelder und der Messbericht ausgenommen
     document.addEventListener('selectstart', e => { const el = e.target?.nodeType === 1 ? e.target : e.target?.parentElement; if (!el?.closest?.('input, textarea, #messText')) e.preventDefault(); });
     addEventListener('mousedown', e => {
-      if (!this.gefangen) return;
+      if (!this.gefangen || FINGER) return;
       if (this.frei) e.preventDefault();   // freie Maus: Klicks markieren nichts und nehmen keinen Fokus
       const c = 'Maus' + e.button;
       if (!this.unten.has(c)) this.gedrueckt.add(c);
@@ -43,14 +48,14 @@ export class Eingabe {
     addEventListener('contextmenu', e => { if (this.gefangen) e.preventDefault(); });
     addEventListener('blur', () => this.unten.clear());
     addEventListener('mousemove', e => {
-      if (!this.gefangen) return;
+      if (!this.gefangen || FINGER) return;
       this.dx += e.movementX || 0; this.dy += e.movementY || 0;
       if (this.frei) this.mx = e.clientX / Math.max(1, innerWidth);
     });
     document.addEventListener('mouseleave', () => { this.mx = null; });
     addEventListener('wheel', e => { if (this.gefangen) this.rad += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
-      if (this.frei) return;
+      if (this.frei || FINGER) return;
       this.gefangen = document.pointerLockElement === this.canvas;
       if (this.gefangen) this.jeGefangen = true;
       if (!this.gefangen) this.unten.clear();
@@ -62,6 +67,7 @@ export class Eingabe {
   }
 
   async fangen() {
+    if (FINGER) { this.fingerFangen(true); return; }
     // Für automatische Prüfungen: ?ohnefang tut so, als wäre die Maus gefangen
     if (new URLSearchParams(location.search).has('ohnefang')) {
       this.gefangen = true; document.body.classList.add('gefangen'); this.beiFang?.(true); return;
@@ -89,14 +95,24 @@ export class Eingabe {
     this.frei = false; this.gefangen = false; this.mx = null; this.unten.clear();
     document.body.classList.remove('gefangen', 'freieMaus'); this.beiFang?.(false);
   }
+  fingerFangen(an) {
+    if (this.gefangen === an) return;
+    this.gefangen = fingerSpielt = an; this.unten.clear(); this.gedrueckt.clear(); this.losgelassen.clear(); this.stick = null;
+    document.body.classList.toggle('gefangen', an); this.beiFang?.(an);
+  }
   // Maus freigeben (Pause, Regler, Ende eines Messlaufs)
-  loesen() { if (this.frei) this.freiLoesen(); else document.exitPointerLock?.(); }
+  loesen() { if (FINGER) this.fingerFangen(false); else if (this.frei) this.freiLoesen(); else document.exitPointerLock?.(); }
   // Freie Maus: in den äußeren 6 % links/rechts dreht die Kamera weiter, je näher am Rand desto schneller
   rand(dt) {
     if (!this.frei || this.mx == null) return;
     const r = 0.06, x = this.mx;
     if (x < r) this.dx -= (1 - x / r) * 900 * dt; else if (x > 1 - r) this.dx += (1 - (1 - x) / r) * 900 * dt;
   }
+
+  // Knöpfe auf dem Bildschirm (touch.js): drücken und loslassen wie eine Taste, tippen = nur „neu gedrückt“ für den nächsten Schritt
+  druecken(code) { if (this.gefangen && !this.unten.has(code)) { this.gedrueckt.add(code); this.unten.add(code); } }
+  loslassen(code) { if (this.unten.delete(code)) this.losgelassen.add(code); }
+  tippen(code) { if (this.gefangen) this.gedrueckt.add(code); }
 
   taste(code) { return this.unten.has(code); }
   neu(code) { return this.gedrueckt.has(code); }

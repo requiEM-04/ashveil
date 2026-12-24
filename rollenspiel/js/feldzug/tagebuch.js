@@ -1,6 +1,6 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
-import { FIGUREN, MAECHTE, gunstWort, rufWort } from './lage.js?v=n0.120';
-import { liste } from './auftraege.js?v=n0.120';
+import { FIGUREN, MAECHTE, gunstWort, rufWort } from './lage.js?v=n0.121';
+import { liste } from './auftraege.js?v=n0.121';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 

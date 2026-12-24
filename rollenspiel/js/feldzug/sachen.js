@@ -20,6 +20,7 @@ export const SACHEN = {
   ring: { platz: 'talisman', titel: 'Eisenring', werte: { sieg: 4 }, preis: 80, stufe: 2 },
   muenze: { platz: 'talisman', titel: 'Alte Münze', werte: { taler: 0.25 }, preis: 60 },
   sanduhr: { platz: 'talisman', titel: 'Kleine Sanduhr', werte: { abkling: 0.08 }, preis: 130, stufe: 4 },
+  kettenglied: { platz: 'talisman', titel: 'Glied der Rammkette', werte: { abkling: 0.06, ulti: 0.1 }, preis: 200, herkunft: 'Vom Brückenbrecher' },
   // Belohnungen fürs Archiv (Aufträge): vier Parteien, vier Talismane
   reliquie: { platz: 'talisman', titel: 'Reliquie', werte: { sieg: 7 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank aus Rom' },
   schutzzeichen: { platz: 'talisman', titel: 'Schutzzeichen', werte: { schutz: 0.06 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank der Häuser der Weisheit' },
@@ -40,7 +41,7 @@ export const BEUTE = {
   magister: { taler: [30, 40], trank: 0.4, sicher: 'sanduhr' },
   besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },

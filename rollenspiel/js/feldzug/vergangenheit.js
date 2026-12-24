@@ -2,15 +2,15 @@
 // der Rubriken und die Seite „Vergangenheit“ der Heldtafel (Taste I). Gerechnet und gedeckelt wird in erschaffung/wirkung.js.
 // Ein Held von früher hat keine Vergangenheit: für ihn bleibt alles wie es war, bis er sie im Lager erzählt. Klasse, Element, Stufe bleiben.
 // Stand: Bereich „held“ (stand.js), dazu hier lassen: 1 = er will keine erzählen, dann erinnert nichts mehr daran.
-import { bereich, sichern, beobachten } from './stand.js?v=n0.120';
-import { heldtafel } from './heldtafel.js?v=n0.120';
-import { Lage, MAECHTE, FIGUREN } from './lage.js?v=n0.120';
-import { HELD } from '../kampf/zustand.js?v=n0.120';
-import { KLASSEN } from '../kampf/klassen_daten.js?v=n0.120';
-import { heldImBrowser } from '../konto/konto.js?v=n0.120';
-import { RUBRIKEN, BANDEN, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE } from '../erschaffung/daten.js?v=n0.120';
-import { kampf, malWert, herkunftVon, wurfText, probeText } from '../erschaffung/wirkung.js?v=n0.120';
-import { zeichen } from '../erschaffung/zeichen.js?v=n0.120';
+import { bereich, sichern, beobachten } from './stand.js?v=n0.121';
+import { heldtafel } from './heldtafel.js?v=n0.121';
+import { Lage, MAECHTE, FIGUREN } from './lage.js?v=n0.121';
+import { HELD } from '../kampf/zustand.js?v=n0.121';
+import { KLASSEN } from '../kampf/klassen_daten.js?v=n0.121';
+import { heldImBrowser } from '../konto/konto.js?v=n0.121';
+import { RUBRIKEN, BANDEN, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE } from '../erschaffung/daten.js?v=n0.121';
+import { kampf, malWert, herkunftVon, wurfText, probeText } from '../erschaffung/wirkung.js?v=n0.121';
+import { zeichen } from '../erschaffung/zeichen.js?v=n0.121';
 
 const HEILKUNST = { bis: 0.5, ruhe: 5, rate: 1 };   // bis zum halben Leben, nach so vielen s ohne Treffer, Leben je s
 const RETTUNG = 1.2;                                // s Schutz, wenn „Standhaft“ einen tödlichen Treffer abfängt
@@ -39,7 +39,7 @@ export function vergangenheit(k) {
 
   // ---------- Seite der Heldtafel ----------
   const imLager = () => k.test || !k.insel || String(k.insel) === '1';
-  const banner = b => `<i class="vg-banner" style="background-image:url(${new URL(`../../../bilder/banner/${b.replace(/^(ober|unter)_/, '')}.webp?v=n0.120`, import.meta.url).href})"></i>`;
+  const banner = b => `<i class="vg-banner" style="background-image:url(${new URL(`../../../bilder/banner/${b.replace(/^(ober|unter)_/, '')}.webp?v=n0.121`, import.meta.url).href})"></i>`;
   const zeile = (z, titel, text) => `<div class="vg-zeile">${z}<span><b>${esc(titel)}</b><small>${esc(text)}</small></span></div>`;
   const zeigen = el => {
     const h = S(), M = MALE[h.mal], H = herkunftVon(h);
@@ -62,7 +62,7 @@ export function vergangenheit(k) {
     if (tisch) return; tisch = 1;
     const held = { ...heldImBrowser(), stufe: zustand.stufe, xp: zustand.xp };
     try {
-      const [{ Erschaffung }, { ELEMENT_ZEICHEN }] = await Promise.all([import('../erschaffung/erschaffung.js?v=n0.120'), import('../heldenwahl.js?v=n0.120')]);
+      const [{ Erschaffung }, { ELEMENT_ZEICHEN }] = await Promise.all([import('../erschaffung/erschaffung.js?v=n0.121'), import('../heldenwahl.js?v=n0.121')]);
       const E = tisch = new Erschaffung({ elementZeichen: ELEMENT_ZEICHEN }), t = k.tafeln.auf({ el: document.createElement('div'), esc: false, beiZu: () => { E.weg(); if (tisch === E) tisch = null; } });
       await E.oeffnen({
         held, abbruch: () => t.zu(),

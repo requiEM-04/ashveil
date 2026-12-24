@@ -3,7 +3,7 @@
 // vorausläuft. Eine kleine mintgrüne Flamme mit weißem Kern, die im Zug flackert, dahinter feiner Staub; den Schein macht das Leuchten
 // des Nachbilds. Kein Ton. Licht nur auf mittel/hoch (ein Punktlicht, das mitwandert).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.120';
+import { rauschTextur } from './rauschen.js?v=n0.121';
 
 const FARBE = { mitte: '#7dffd8', koerper: '#2fbf9f', licht: '#5fffd0' };
 

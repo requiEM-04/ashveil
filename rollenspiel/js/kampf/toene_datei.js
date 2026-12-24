@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.120';
+import { ausgang } from '../../../js/klang.js?v=n0.121';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -60,6 +60,9 @@ const LISTE = {
   blut_explosion: ['blut_explosion', 1, 1.47], blut_kette: ['blut_kette', 1, 1.41], blut_ulti: ['blut_ulti', 1, 1.57],
   // Insel 6: gesprungene Glocke des Glockenleibs (selbst erzeugt, insel6/werkzeug/glocke_ton.py), Pegel wie große Einschläge
   glocke: ['glocke', 2, 1.15],
+  // Große Gegner, Insel 8 Brückenbrecher (CC0-Schichten über eigenem Körper, inhalt-akt1/grosse-gegner/werkzeug/riesen_ton.py)
+  brecher_ramme: ['brecher_ramme', 2, 1.92], brecher_tritt: ['brecher_tritt', 3, 1.88], brecher_kette: ['brecher_kette', 2, 1.38], brecher_aechzen: ['brecher_aechzen', 3, 0.88],
+  brecher_kettenriss: ['brecher_kettenriss', 1, 2.11], brecher_stein: ['brecher_stein', 2, 0.81], brecher_glas: ['brecher_glas', 1, 1.35], brecher_bruell: ['brecher_bruell', 1, 0.84],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
@@ -77,8 +80,8 @@ const MOMENTE = {
   misslungen: [['misslungen', 1, 0.42], ['misslungen_b', 1, 0.62]],
   steinplatte: [['steinplatte', 1, 0.62], ['steinplatte_b', 1, 0.63]],
 };
-// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen). Die Würfel bleiben stumm, bis es einen Klang aus echten Würfel-Aufnahmen gibt
-export const MOMENT_WAHL = { taler: 1, sache: 1, truhe: 1, trank: 1, wuerfel: 0, gelungen: 1, misslungen: 1, steinplatte: 1 };
+// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen). Alle stumm: schwer zu erkennen, sie werden neu gebaut
+export const MOMENT_WAHL = { taler: 0, sache: 0, truhe: 0, trank: 0, wuerfel: 0, gelungen: 0, misslungen: 0, steinplatte: 0 };
 for (const [n, f] of Object.entries(MOMENTE)) if (MOMENT_WAHL[n]) LISTE[n] = f[MOMENT_WAHL[n] - 1];
 // Unterton (15.12., Vorbild-Videos: dort liegen 38–58 % der Energie unter 60 Hz, bei unseren Dateien im Mittel 14 %):
 // Tiefbass-Schicht unter Treffern und allem, was größer ist, genau die Formel der Hörprobe (sound/werkzeug/unterton.py).
@@ -96,12 +99,12 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
-    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden',
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

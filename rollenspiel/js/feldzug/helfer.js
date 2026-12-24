@@ -2,7 +2,7 @@
 // zu und schlagen mit dem Schwert. Die Gegner zielen weiter nur auf Helden, die Mitkämpfer stehen ihnen aber im Weg. Schaden rechnet nur, wer die
 // Gegner führt (allein oder der Ersteller des Raums); bei den anderen sieht man die Schläge.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_FIGUR } from '../physik.js?v=n0.120';
+import { Kapsel, GRUPPE_FIGUR } from '../physik.js?v=n0.121';
 
 const HIEB = [['Feind_Hieb', 0.5], ['Feind_Schnitt', 0.5]], SCHADEN = 9, PAUSE = [1.5, 2.6];   // Kontakt in s des Clips, Schaden je Treffer, Pause zwischen Hieben
 const LAUF = 3.1, NAH = 1.55, SICHT = 15;
@@ -32,6 +32,8 @@ export class Helfer {
       const d = Math.hypot(g.p.x - this.p.x, g.p.z - this.p.z) + (g === this.letztes ? -1.5 : 0) + (this.vergeben.get(g) || 0) * 1.2;
       if (d < wert) { wert = d; best = g; }
     }
+    // Der Brückenbrecher: heran nur, solange er feststeckt, kniet oder benommen ist und nah genug liegt
+    const B = this.k.boss; if (!best && B?.tief && Math.hypot(B.p.x - this.p.x, B.p.z - this.p.z) < 11) best = B.fuerHelfer(this.nr);
     return this.letztes = best;
   }
   schritt(dt, fuehrt) {
@@ -73,7 +75,7 @@ export class Helfer {
   }
   treffen(g) {
     const r = new T.Vector3(g.p.x - this.p.x, 0, g.p.z - this.p.z).normalize();
-    this.k.gegner.schaden(g, SCHADEN, { richtung: r, wucht: 0.4, leuchten: 0.5 });
+    (g.boss || this.k.gegner).schaden(g, SCHADEN, { richtung: r, wucht: 0.4, leuchten: 0.5 });
   }
   // Nach dem Takt der Karte: Lage zwischen den festen Schritten weich nachziehen
   bild(dt) { if (!this.kapsel || this.modus === 'fort') return; const h = this.f.k.huelle, u = 1 - Math.exp(-dt * 28); h.position.lerp(this.p, h.position.distanceToSquared(this.p) > 4 ? 1 : u); h.rotation.y = this.f.blick = this.blick; }
@@ -92,7 +94,7 @@ export class Mannschaft {
   heim() { for (const h of this.alle) if (h.modus === 'kampf') { h.modus = 'stehen'; h.gangArt('ruhe'); } }
   schritt(dt) {
     const G = this.k.gegner?.gruppen || []; if (!this.alle.some(h => h.kapsel)) return;
-    const st = gefallen(G[1]) ? 2 : gefallen(G[0]) ? 1 : 0;
+    const st = this.k.boss?.kampf && !this.k.boss.besiegt ? 0 : gefallen(G[1]) ? 2 : gefallen(G[0]) ? 1 : 0;   // vor dem großen Gegner zurück hinter die Schanzkörbe
     if (st !== this.stufe) { this.stufe = st; for (const h of this.alle) if (h.modus === 'kampf') { const [x, z] = POSTEN[st][h.nr % 4]; h.post = new T.Vector3(x, 3.22, z); } }
     this.vergeben.clear(); const fuehrt = this.k.netz?.fuehrt !== false;
     for (const h of this.alle) if (h.modus !== 'fort') h.schritt(dt, fuehrt);
