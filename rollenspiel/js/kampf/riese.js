@@ -117,14 +117,18 @@ export class Riese {
   helden(ctx) { return this.gegner._helden || [{ id: null, fuss: ctx.fuss, tot: ctx.heldTot }]; }
   treffen(h, schaden, richtung, wucht) { this.gegner.beiTreffer?.({ schaden: Math.round(schaden * (0.9 + Math.random() * 0.2)), richtung: richtung.clone().setY(0).normalize(), wucht, schwer: true, von: null, ziel: h.id ?? null }); }
   amBoden(h) { return h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < 0.45; }
+  // Wer auf Schutt, Treppe oder Beckenrand steht, ist nicht sicher: bis zur Höhe W.greift treffen ihn Hieb, Strahl und Regen. Ein Sprung (die Höhe ändert sich) weicht weiter aus.
+  stehtStill(h) { return this.uhr - (this.steh?.get(h.id ?? 'ich')?.seit ?? this.uhr) > 0.12; }
+  stehenMerken(H) { this.steh ||= new Map(); for (const h of H) { const k = h.id ?? 'ich', s = this.steh.get(k); if (!s || Math.abs(h.fuss.y - s.y) > 0.02) this.steh.set(k, { y: h.fuss.y, seit: this.uhr }); } }
+  stehtErhoeht(h) { return h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < (this.W.greift ?? 0) && this.stehtStill(h); }
   // alle Helden im Kreis treffen, vom Mittelpunkt weg
   kreis(o, r, schaden, wucht, lebend, schub = null) {
-    let n = 0; for (const h of lebend) if (Math.hypot(h.fuss.x - o.x, h.fuss.z - o.z) < r + 0.3 && this.amBoden(h)) { n++; this.treffen(h, schaden, V(h.fuss.x - o.x, 0, h.fuss.z - o.z).add(schub || V()), wucht); } return n;
+    let n = 0; for (const h of lebend) if (Math.hypot(h.fuss.x - o.x, h.fuss.z - o.z) < r + 0.3 && (this.amBoden(h) || this.stehtErhoeht(h))) { n++; this.treffen(h, schaden, V(h.fuss.x - o.x, 0, h.fuss.z - o.z).add(schub || V()), wucht); } return n;
   }
   // alle Helden in einem Streifen ab a in Richtung r (halbe Breite b); schon Getroffene merkt sich set
   streifen(a, r, laenge, b, schaden, wucht, lebend, set = null, hoch = 2.2) {
     for (const h of lebend) {
-      const k = h.id ?? 'ich', dx = h.fuss.x - a.x, dz = h.fuss.z - a.z, l = dx * r.x + dz * r.z, q = dx * r.z - dz * r.x; if (set?.has(k) || l < -0.3 || l > laenge || Math.abs(q) > b + 0.25 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > hoch) continue;
+      const k = h.id ?? 'ich', dx = h.fuss.x - a.x, dz = h.fuss.z - a.z, l = dx * r.x + dz * r.z, q = dx * r.z - dz * r.x; if (set?.has(k) || l < -0.3 || l > laenge || Math.abs(q) > b + 0.25 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > hoch && !this.stehtErhoeht(h)) continue;
       set?.add(k); this.treffen(h, schaden, r.clone().multiplyScalar(1.2).add(V(r.z * Math.sign(q), 0, -r.x * Math.sign(q))), wucht);
     }
   }
@@ -147,7 +151,7 @@ export class Riese {
     this.posieren(dt); this.colliderNachfuehren(); this.zieleNachfuehren(); this.liste = this.sichtbar ? this.alle.filter(z => !z.tot && !z.zu) : [];
   }
   rechnen(dt, ctx) {
-    const H = this.helden(ctx), lebend = H.filter(h => !h.tot); this.spielerZahl(H.length); this.zt += dt;
+    const H = this.helden(ctx), lebend = H.filter(h => !h.tot); this.spielerZahl(H.length); this.zt += dt; this.stehenMerken(H);
     if (this.zustand === 'tot') return;
     if (this.zustand === 'ruht') {
       const M = this.M, G = M.nach != null ? this.gegner.gruppen[M.nach] : null; if (G && G.zustand !== 'besiegt') { this.wachT = 0; return; }

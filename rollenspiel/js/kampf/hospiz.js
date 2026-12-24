@@ -17,13 +17,13 @@ import { Wassertraeger } from './wassertraeger.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => +(+x).toFixed(2);
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;
-export const H = { bei: 2.5, dauer: 3.0, sinken: 10, licht: 5.6, weit: 17, erst: 2.6, pause: 5.4, auf: 1.9, winkel: 1.72, klar: 6, vomDach: 0.12 };   // Meter, Sekunden
+export const H = { bei: 2.5, dauer: 3.0, sinken: 10, licht: 5.6, weit: 17, erst: 2.6, pause: 5.4, auf: 1.9, winkel: 1.72, klar: 6, vomDach: 0.12, weg: [3, 6, 0.1] };   // Meter, Sekunden
 const ZUSTAND = ['ruht', 'wach', 'licht', 'klar', 'fertig'];
 const WORTE = {
   wach: ['Der dunkle Saal', 'Bleib unter einem Leuchter, bis das Irrlicht ihn anzündet'],
   brennt: ['Der Leuchter brennt', n => n > 1 ? `Im Licht greifen die Fliegen nicht an. Noch ${n} Leuchter` : 'Im Licht greifen die Fliegen nicht an. Noch einer'],
   hell: ['Der Saal ist hell', hof => hof ? 'Die Türen sind offen' : 'Die Tür zum Hof ist offen'], klar: ['Das Hospiz ist frei', 'Die Becken werden klar'], hof: ['Der Hof ist frei', 'Aber im Krankensaal ist es noch dunkel'],
-  dach: ['Zu weit weg', 'Von hier oben erreicht ihn kaum etwas. Geh hinunter in den Hof'],
+  dach: ['Zu weit weg', 'Von hier oben erreicht ihn kaum etwas. Geh hinunter in den Hof'], fort: ['Er wendet sich ab', 'Geh zurück in den Hof, sonst trinkt er sich gesund'],
 };
 
 export class Hospiz extends Brunnen {
@@ -131,9 +131,16 @@ export class Hospiz extends Brunnen {
         this.schwarmT = S && S.d < H.weit ? H.pause * (0.85 + Math.random() * 0.3) / Math.min(2, Math.sqrt(Z.length)) : 0.5; if (S && S.d < H.weit) this.schicken(++this.nr, S.S.i, h.fuss.clone().setY(h.fuss.y + 0.03));
       }
     }
+    this.hofVerlassen(dt);
     const frei = this.hofFrei; if (frei && !this.warFrei && !this.alleAn) this.melden('hof'); this.warFrei = frei;
     if (frei && this.alleAn && !this.besiegt) { this.setze_('klar'); this.saalKampf = false; this.toreOrdnen(); this.melden('klar'); if (this.karte) this.karte[this.M.merke] = true; toene.spiele('wasser_wurf', { p: this.mitte, pegel: 0.9, tief: 3 }); }
     if (this.eigen === 'klar' && this.zt > H.klar) this.setze_('fertig');
+  }
+  // Steht keiner mehr im Hof (Dach, Tür, Tor), hört der Wasserträger nach H.weg[0] Sekunden auf und trinkt sich ab H.weg[1] gesund (Anteil je Sekunde H.weg[2])
+  hofVerlassen(dt) {
+    const w = this.traeger; if (!w.kampf || w.tot || !this.H.some(h => !h.tot) || this.imHof()) { this.wegT = 0; return; }
+    const alt = this.wegT || 0; this.wegT = alt + dt; if (alt < H.weg[0] && this.wegT >= H.weg[0] && w.leben < w.lebenMax) this.melden('fort');
+    if (this.wegT > H.weg[1]) w.leben = Math.min(w.lebenMax, w.leben + w.lebenMax * H.weg[2] * dt);
   }
   setze_(z) { if (this.eigen !== z) { this.eigen = z; this.zt = 0; } }
   betreten() { this.setze_('wach'); this.saalKampf = true; this.fernT = 0; this.schwarmT = Math.max(this.schwarmT, H.erst); if (!this.gezeigt) this.melden('wach'); this.gezeigt = true; }
