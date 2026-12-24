@@ -72,6 +72,7 @@ export class Wassertraeger extends Riese {
   }
   async laden(loader) {
     await super.laden(loader); const N = this.N; N.tuch_v.position.set(0, -0.2, 0.74);   // der Schurz hängt vorn am Seilgurt, vor den Schenkeln
+    N.schlauch_l_leer.position.z = N.schlauch_r_leer.position.z = -0.7; N.schlauch_h_leer.position.z = -0.89;   // leere Häute fallen gegen das Gestell zurück
     // Netze mit Gelenken nicht nach ihrer Ruhelage aussortieren. Haut und Schläuche leuchten bei Treffern je für sich
     this.obj.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; if (o.isMesh && /haut/.test(o.material.name)) { this.haut = o.material; } });
     this.haut.side = T.DoubleSide; this.haut.emissive.set('#ffffff'); this.haut.emissiveIntensity = 0;
@@ -301,7 +302,7 @@ export class Wassertraeger extends Riese {
     this.schleifTon = (this.schleifTon ?? 0) - dt; if (dt > 0 && (S.schleift || 0) > 0.7 && !soll && this.schleifTon < 0) { this.schleifTon = 1.5; this.ton2('wtraeger_schleifen', { p: S.p, pegel: 0.55 }); }
   }
   seilLegen(a, b, straff) {
-    const n = this.seil.count, d = b.clone().sub(a), l = d.length(), los = straff ? 0.05 * l : Math.max(0.05, 0.55 * Math.sqrt(Math.max(0, 2.6 - l))), m = new T.Matrix4(), q = new T.Quaternion(), bo = this.boden((a.x + b.x) / 2, (a.z + b.z) / 2) + 0.05, pkt = i => { const u = i / n, p = a.clone().addScaledVector(d, u); p.y = Math.max(Math.hypot(p.x - b.x, p.z - b.z) < 0.5 ? b.y - 0.04 : bo, p.y - los * 4 * u * (1 - u)); return p; };   // schlaff hängt es durch, aber nie in den Eimer
+    const n = this.seil.count, d = b.clone().sub(a), l = d.length(), los = straff ? 0.05 * l : Math.max(0.05, 0.55 * Math.sqrt(Math.max(0, 2.6 - l))), m = new T.Matrix4(), q = new T.Quaternion(), bo = this.boden((a.x + b.x) / 2, (a.z + b.z) / 2) + 0.05, pkt = i => { const u = i / n, p = a.clone().addScaledVector(d, u); p.y = Math.max(Math.min(p.y, b.y - 0.04 - (b.y - 0.04 - bo) * glatt((Math.hypot(p.x - b.x, p.z - b.z) - 0.42) / 0.8)), p.y - los * 4 * u * (1 - u)); return p; };   // schlaff hängt es durch, aber nie in den Eimer
     for (let i = 0, p = pkt(0); i < n; i++) { const z = pkt(i + 1), e = z.clone().sub(p), h = e.length(); q.setFromUnitVectors(HOCH, e.divideScalar(h || 1)); this.seil.setMatrixAt(i, m.compose(p, q, V(1, h * 1.03, 1))); p = z; } this.seil.instanceMatrix.needsUpdate = true;
   }
 
