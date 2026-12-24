@@ -352,7 +352,7 @@ async function menue({ zurueck = false } = {}) {
     try {
       const { Heldenwahl } = await import('./heldenwahl.js?v=n0.121');
       wahl ||= new Heldenwahl(() => { if (offen === profil) profilZeigen(); heldDaten().then(profilHeldZeigenWennOffen); });
-      wahl.oeffnen({ abbrechbar: false, aufbruch: !offen ? () => hm.querySelector('[data-spiel]').click() : null });
+      wahl.oeffnen({ abbrechbar: false, halten: an => M.menueHalten?.(an), aufbruch: !offen ? () => hm.querySelector('[data-spiel]').click() : null });
     } catch (e) { console.warn('Heldenerschaffung im Menü ging nicht, sie kommt beim Spielstart', e); }
   }
   const profilHeldZeigenWennOffen = h => { if (profilHeld) profilHeldZeigen(h); };

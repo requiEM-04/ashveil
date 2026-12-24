@@ -74,16 +74,19 @@ export class Heldenwahl {
     }
   }
 
-  // Der Spieltisch; bis er da ist, bleibt der Bildschirm, wie er war. aufbruch: im Hauptmenü, „Aufbrechen“ beginnt gleich den Feldzug
-  async oeffnen({ abbrechbar = true, test = false, vorher = null, aufbruch = null } = {}) {
+  // Der Spieltisch; bis er da ist, bleibt der Bildschirm, wie er war. aufbruch: im Hauptmenü, „Aufbrechen“ beginnt gleich den Feldzug.
+  // halten(an): was darunter liegt, steht still, solange der Tisch es ganz verdeckt (schont die Grafikkarte, vor allem am Handy)
+  async oeffnen({ abbrechbar = true, test = false, vorher = null, aufbruch = null, halten = null } = {}) {
     this.abbrechbar = abbrechbar; this.test = test; this.fest = null;
     if (!test) {
+      let uhr = 0; const frei = () => { clearTimeout(uhr); halten?.(false); };
       try {
         const { Erschaffung } = await (this.laedt ||= import('./erschaffung/erschaffung.js?v=n0.121'));
         if (this.vorbei) return;
         this.tisch ||= new Erschaffung({ elementZeichen: ELEMENT_ZEICHEN });
-        return await this.tisch.oeffnen({ fertig: h => { this.fertig(h); aufbruch?.(); }, spaeter: aufbruch && (h => this.fertig(h)), abbruch: abbrechbar ? () => {} : null });
-      } catch (e) { console.warn('Der Spieltisch kam nicht, es gilt die kurze Heldenerschaffung', e); this.laedt = null; this.tisch?.schliessen(); }
+        uhr = setTimeout(() => { if (this.tisch?.offen) halten?.(true); }, 700);
+        return await this.tisch.oeffnen({ fertig: h => { frei(); this.fertig(h); aufbruch?.(); }, spaeter: aufbruch && (h => { frei(); this.fertig(h); }), abbruch: abbrechbar ? frei : null });
+      } catch (e) { frei(); console.warn('Der Spieltisch kam nicht, es gilt die kurze Heldenerschaffung', e); this.laedt = null; this.tisch?.schliessen(); }
     }
     const alt = vorher || heldLesen();
     this.wahl = { klasse: alt?.klasse || null, waffe: alt?.waffe || null, element: null };
