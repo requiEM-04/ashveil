@@ -48,13 +48,13 @@ export const BEUTE = {
   besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
   konstrukt: { taler: [26, 38], trank: 0.35, sache: 0.35, aus: ['ring', 'schliff'] },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, schluchten: { taler: 100, sache: 'wachsrock' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
-  truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 },
+  truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 }, truhe_hospiz: { taler: 70, trank: 1 },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

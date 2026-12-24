@@ -16,15 +16,16 @@ export const GROSSE = {
   gaerten: async () => (await import('./gaerten.js?v=n0.122')).Gaerten,               // Insel 12: drei Schieber, zwei Gärten, ein Kanal
   schluchten: async () => (await import('./schluchten.js?v=n0.122')).Schluchten,       // Insel 13: Steinschlag, Verfolgung, vier Wachskessel und der Wachsgießer
   siegelkoloss: async () => (await import('./siegelkoloss.js?v=n0.122')).Siegelkoloss,   // Insel 16, Die Quelle
-  wassertraeger: async () => (await import('./wassertraeger.js?v=n0.122')).Wassertraeger,   // Insel 14, Das Hospiz
+  wassertraeger: async () => (await import('./wassertraeger.js?v=n0.122')).Wassertraeger,
+  hospiz: async () => (await import('./hospiz.js?v=n0.122')).Hospiz,               // Insel 14: vier Leuchter im Krankensaal, im Hof der Wasserträger
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;
   try {
-    const Art = await holen(), boss = await new Art(A).laden(loader);
+    const Art = await holen(), boss = new Art(A); boss.gemerkt = gemerkt; await boss.laden(loader);
     if (FERTIG[A.marker.art] && gemerkt?.(FERTIG[A.marker.art])) boss.endzustand();
     return boss;
   } catch (e) { console.warn('Großer Gegner fehlt', e); return null; }
