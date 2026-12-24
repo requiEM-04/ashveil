@@ -266,8 +266,8 @@ export class Gegner {
         g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, trank: !!pl.trank, deckung: (pl.deckung || []).map(q => V(...q)),
           wache: pl.wache ? { tempo: 1.1, halt: 1.6, sicht: 9, kegel: 0.75, hoeren: 5, ...pl.wache, weg: (pl.wache.weg || []).map(q => V(...q)) } : null };
         if (pl.laterne) this.laterneAn(g);
-        if (G.wachsen || G.zaeh === false || G.titel) {   // eigene Werte je Glied (wachsen ändert sie im Kampf)
-          g.w = { ...g.w }; g.w0 = { schaden: g.w.schaden, lauf: g.w.lauf };
+        if (G.wachsen || G.zaeh === false || G.titel || G.staerke) {   // eigene Werte je Glied (wachsen ändert sie im Kampf; staerke: Faktoren der Region, regionen.js)
+          g.w = { ...g.w }; if (G.staerke) { g.w.leben = Math.round(g.w.leben * G.staerke.leben); g.w.schaden *= G.staerke.schaden; } g.w0 = { schaden: g.w.schaden, lauf: g.w.lauf };
           if (G.zaeh === false) g.w.zaeh = 0;
           if (G.titel) { g.w.titel = G.titel; g.leiste.querySelector('span').textContent = G.titel; }
         }

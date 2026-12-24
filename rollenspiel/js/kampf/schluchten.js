@@ -90,7 +90,7 @@ export class Schluchten {
     const G = this.gegner.gruppen || [], F = this.fuehrer; this.maskeGlut = [];
     for (const n of this.M.masken || []) for (const g of G[n]?.glieder || []) if (g !== F && !g.maske && g.art !== 'leib') g.maske = this.maskeAn(g.held, 'maske');
     if (!F || F.maske) return;
-    F.w = { ...F.w, titel: this.M.titel, leben: this.M.leben ?? F.w.leben, xp: 220 }; F.leben = F.w.leben; F.leiste.querySelector('span').textContent = this.M.titel;
+    F.w = { ...F.w, titel: this.M.titel, leben: this.M.leben ? Math.round(this.M.leben * (F.gr?.staerke?.leben ?? 1)) : F.w.leben, xp: 220 }; F.leben = F.w.leben; F.leiste.querySelector('span').textContent = this.M.titel;
     F.maske = this.maskeAn(F.held, 'maske_giesser'); F.maske?.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive ||= new T.Color(); this.maskeGlut.push(o.material); } });
     F.held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^Kleidung/.test(m.name)) { m.color.setRGB(1.5, 1.24, 0.62); m.roughness = 0.42; } });
   }

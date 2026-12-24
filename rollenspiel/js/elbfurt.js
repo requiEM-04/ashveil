@@ -1578,7 +1578,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // Gegner-Gruppen der Insel (gegner.js): marker.gruppen [{ art, radius, wiederkehr, ausloeser, plaetze: [{ art?, p, blick, liegt, wasser, deckung }] }].
     // Alte Form Insel 1: gruppe1 = drei bewegte Leiber am Waldweg, lauern bis der Held auf 14 m heran ist, kehren nach 60 s ohne Helden
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
-    gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
+    gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ staerke: REGION.gegner?.[INSEL], ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
     marker: M, bild, figuren, innen, beute, spreng, stellen,
     rituale: D.teile.filter(t => t.art === 'ritualkreis' || t.art === 'k_ritual').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: (t.art === 'k_ritual' ? 2.1 : 3.4) * (t.gr || 1) })),
