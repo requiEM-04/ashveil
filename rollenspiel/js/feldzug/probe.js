@@ -1,6 +1,6 @@
 // Proben im Gespräch und an Spuren: 2W6 + Wert gegen ein Ziel, mit den 3D-Würfeln des Kartenspiels (js/wuerfel.js, dort stumm; Töne: wurfTon). Im Kampf wird nie gewürfelt.
-import { spiele } from '../kampf/toene_datei.js?v=n0.121';
-import { bereich } from './stand.js?v=n0.121';
+import { spiele } from '../kampf/toene_datei.js?v=n0.122';
+import { bereich } from './stand.js?v=n0.122';
 let laden = null;
 // Die Würfel samt eigenem three.js kommen erst, wenn ein Gespräch eine Probe anbietet; ohne sie bleiben die Zahlen
 export const vorladen = () => laden ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); laden = null; return null; });

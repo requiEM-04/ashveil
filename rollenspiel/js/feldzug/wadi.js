@@ -1,10 +1,10 @@
 // Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf Insel 11. Texte in texte/wadi.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.121';
-import { merken } from './lage.js?v=n0.121';
-import { Reise, WAGEN } from './reise.js?v=n0.121';
-import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.121';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.122';
+import { merken } from './lage.js?v=n0.122';
+import { Reise, WAGEN } from './reise.js?v=n0.122';
+import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.122';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const ENDE = ['rom', 'stadt', 'weisheit', 'collegium', 'feuer', 'geteilt', 'ohne'].map(w => 'akt1_ende_' + w);

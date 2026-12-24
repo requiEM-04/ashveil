@@ -2,7 +2,7 @@
 // bleibt flach liegen. Gerechnet als Stab aus zwei Punkten (Enden) mit festem Abstand; nur Bild, keine Kollision.
 // Beim Wecken oder Schlafen kommt sie mit zurueck() wieder an ihren Halter.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.121';
+import { R, NUR_WELT } from '../physik.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const SCHWERE = 13, TAKT = 1 / 120, DICKE = 0.025;
