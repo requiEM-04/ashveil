@@ -80,7 +80,7 @@ export class Schwarmleib {
   // wirr 0…1: Fliegen stieben auseinander; mitte: worum sie kreisen, wenn keine Kapsel da ist; boden(x, z)
   bild(dt, uhr, { wirr = 0, mitte, boden, licht = 1, glut = null, weit = 1.2, sicht = true }) {
     this.U.zeit.value = uhr % 600; this.U.licht.value = licht; this.U.weit.value = weit; if (mitte) this.U.kern.value.copy(mitte); if (glut) this.U.glut.value.copy(glut);
-    for (const [k, H] of [['kern', this.kern], ['huelle', this.huelle]]) {
+    for (const H of [this.kern, this.huelle]) {
       let an = false; const { sa, sb, sc, sd } = H.A; H.lagen.forEach((la, j) => { for (let i = 0; i < this.n; i++) { const s = this.S[i], q = j * this.n + i, d = s.dicht * (1 - wirr); if (d > 0.03) an = true; sa.setXYZW(q, s.a.x, d > 0.03 ? s.a.y : -80, s.a.z, s.ra); sb.setXYZW(q, s.b.x, d > 0.03 ? s.b.y : -79.9, s.b.z, s.rb); sc.setXYZW(q, la * (1 + wirr * 0.5), i * 1.7 + j * 0.9, d, this.dreh[i] * (j % 2 ? -0.7 : 1)); sd.setXYZW(q, s.kappe, s.zug, 0, 0); } });
       H.N.visible = an && sicht; if (H.N.visible) sa.needsUpdate = sb.needsUpdate = sc.needsUpdate = sd.needsUpdate = true;
     }

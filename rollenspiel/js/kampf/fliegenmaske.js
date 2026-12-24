@@ -15,8 +15,8 @@ import { Schwarmleib } from './schwarmleib.js?v=n0.122';
 
 export const W = {
   titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 1700, mehrSpieler: 0.6, zweite: 0.48, xp: 550,
-  auge: 210, kiefer: 190, teilBruch: 0.05, schwarm: 300, holz: 0.45, anteil: 0.12, kern: 1.15, kernTief: 1.4, kugel: 1.25, zauber: 1.25, gift: 0.6, brand: 1.0,
-  frisst: { feuer: 1.8, wasser: 1.7, gift: 0.4 }, reicht: 3.1, gehen: 2.7, fern: 5.2, drehen: 2.6, pause: [1.5, 0.9],
+  auge: 210, kiefer: 190, teilBruch: 0.05, schwarm: 300, holz: 0.45, anteil: 0.12, kern: 1.15, kernTief: 1.4, kugel: 1.25, zauber: 1.25, gift: 0.75, brand: 1.0,
+  frisst: { feuer: 1.8, wasser: 1.7, gift: 0.9 }, reicht: 3.1, gehen: 2.7, fern: 5.2, drehen: 2.6, pause: [1.5, 0.9],
   steigt: { dauer: 4.0, ruf: 2.6 },
   faust: { min: 1.5, weite: 7.8, ziel: 1.15, warn: 1.65, r: 2.1, schaden: 28, wucht: 2.6, dauer: 4.7, pause: 6 },
   fegen: { weite: 6.4, warn: 1.55, schwung: 0.8, bogen: 2.0, innen: 2.3, aussen: 6.4, hoch: 1.0, schaden: 26, wucht: 2.6, dauer: 4.5, pause: 8 },
@@ -32,7 +32,7 @@ const zw = (a, b) => a + (b - a) * Math.random(), HOCH = V(0, 1, 0);
 // ---------- Kurven ----------
 // Kanäle: x h z Ort der Maske (h Höhe ihrer Mitte), n g r Nicken, Drehen, Rollen; ki Rüssel gehoben; l… r… Hände des Riesen (Raum des Gegners)
 const STAND = { x: 0, h: 2.7, z: 0, n: 0.05, r: 0, g: 0, ki: 0, lx: 2.5, ly: 2.2, lz: 1.2, rx: -2.5, ry: 2.2, rz: 1.2 };
-const L = (x, y, z) => ({ lx: x, ly: y, lz: z }), R_ = (x, y, z) => ({ rx: -x, ry: y, rz: z }), LIEGT = { h: 0.66, n: -0.95, r: 0.34, z: 0.2 }, F_ = W.faust, G_ = W.fegen, S_ = W.speere;
+const L = (x, y, z) => ({ lx: x, ly: y, lz: z }), R_ = (x, y, z) => ({ rx: -x, ry: y, rz: z }), LIEGT = { h: 0.72, n: -0.95, r: 0.34, z: 0.2 }, F_ = W.faust, G_ = W.fegen, S_ = W.speere;
 export const KURVEN = kurvenFuellen({
   ruht: [[0, { h: 0.34, n: -1.32, r: 0.2, z: 0 }]],
   steigt: [[0, { h: 0.34, n: -1.32, r: 0.2 }], [0.8, { h: 0.36, r: 0.12 }], [2.2, { h: 3.0, n: 0.25, r: -0.1 }], [2.7, { h: 3.3, n: -0.3, r: 0, ki: 1 }, 'aus'], [3.4, { ki: 0.8 }], [W.steigt.dauer, { ...STAND }]],
@@ -191,7 +191,7 @@ export class Fliegenmaske extends Riese {
   bricht(z) {
     if (z.name === 'schwarm') { z.wert = 0; if (['faellt', 'bricht', 'tot'].includes(this.zustand)) return; this.stuerzen('Der Schwarm reißt', this.weg.maske ? 'Das Nest liegt frei' : 'Die Maske liegt frei'); return; }
     if (z.tot || !STELLEN.includes(z.name)) return; z.tot = true; z.wert = 0; this.leben -= this.lebenMax * W.teilBruch; this.stelleWeg(z.name); if (this.leben <= 0) return;
-    const blind = this.ziel.auge_l.tot && this.ziel.auge_r.tot; T_ = z.name === 'kiefer' ? ['Der Rüssel bricht', 'Keine Speere mehr'] : ['Ein Auge zerspringt', blind ? 'Sie ist blind' : 'Eins ist noch heil'];
+    const blind = this.ziel.auge_l.tot && this.ziel.auge_r.tot, T_ = z.name === 'kiefer' ? ['Der Rüssel bricht', 'Keine Speere mehr'] : ['Ein Auge zerspringt', blind ? 'Sie ist blind' : 'Eins ist noch heil'];
     if (this.zustand === 'faellt') this.melden(...T_); else if (this.zustand !== 'bricht') this.stuerzen(...T_, W.faellt.kurz);   // am Boden zuckt sie nur, sie bleibt nicht länger liegen
   }
   stelleWeg(n) {
@@ -245,7 +245,7 @@ export class Fliegenmaske extends Riese {
     const N = this.N, wohin = this.zielP && !this.tot && !['ruht', 'faellt', 'bricht'].includes(this.zustand) ? klemm(wd(this.zu(this.zielP), this.blick) - Q.g, -0.6, 0.6) : 0; this.kopfG = (this.kopfG || 0) + (wohin - (this.kopfG || 0)) * Math.min(1, dt * 5); N.koerper.rotation.y += this.kopfG;
     if (this.zustand === 'bricht' && this.zt >= W.bricht.auf && !this.weg.maske) this.maskeWeg(false); if (this.zustand === 'tot' && this.zt > 0.9 && !this.leib.tot) { this.leib.sterben(); this.fx.rauch?.(this.maskeP(), { n: 16, farbe: NEBEL, groesse: 1.8, dauer: 2, tempo: 3 }); if (!this.weg.maske) this.maskeWeg(false); }
     if (!this.weg.kiefer && !this.weg.maske) { feder(this.kiS ||= [0, 0], 11, 0.28, dt, (Q.ki * 0.95 - 0.02) * 121); N.kiefer.rotation.set(-klemm(this.kiS[0], -0.3, 1.2), 0, 0.10 * Math.sin(this.uhr * 2.3)); }
-    for (const s of ['l', 'r']) { N['fuehler_' + s].rotation.set(0.12 * Math.sin(this.uhr * 3.1 + (s === 'l' ? 0 : 2)) - 0.15 * Q.ki, 0, 0.10 * Math.sin(this.uhr * 2.3 + (s === 'l' ? 1 : 0))); if (!this.weg.maske) for (const i of [1, 2]) this.wehen(`band_${s}${i}`, dt, { traeg: 0.14, max: 1.3 }); }
+    for (const s of ['l', 'r']) { N['fuehler_' + s].rotation.set(0.12 * Math.sin(this.uhr * 3.1 + (s === 'l' ? 0 : 2)) - 0.15 * Q.ki, 0, 0.10 * Math.sin(this.uhr * 2.3 + (s === 'l' ? 1 : 0))); if (!this.weg.maske) for (const i of [1, 2]) this.wehen(`band_${s}${i}`, dt, { traeg: 0.14, max: ['faellt', 'ruht', 'tot'].includes(this.zustand) && this.N.koerper.position.y < 1.4 ? 0.4 : 1.3 }); }
   }
   maskeWeg(gleich) {
     this.weg.maske = true; for (const n of STELLEN) this.ziel[n].tot = true; const v = this.maskeVorn().setY(0).normalize(), q = V(v.z, 0, -v.x); for (const [n, s] of [['schale_l', 1], ['schale_r', -1]]) this.abfallen(n, q.clone().multiplyScalar(s).addScaledVector(v, 0.5).normalize(), 1.42, 2.6, 0.60, { ton: 'fmaske_sturz', dreh: s * 0.5, bogen: 0.8 }); if (!this.weg.kiefer) { this.weg.kiefer = true; this.abfallen('kiefer', v, 1.2, 2.2, 0.12, { flach: V(0, 1, 0), ton: 'fmaske_sturz' }); }
@@ -276,7 +276,7 @@ export class Fliegenmaske extends Riese {
         setze(k, w(brust.clone().add(V(0.35 * s, 0.3, 0))), w(sch), 0.80, 0.74); setze(k + 1, w(sch), w(ell), 0.62, 0.46, 1, 0.25); setze(k + 2, w(ell), w(h), 0.46, 0.52, 1, 0.3); setze(k + 3, w(h), w(h.clone().addScaledVector(r, 0.35)), 0.66, 0.60, 1, 0.4);
         const quer = r.clone().cross(HOCH); if (quer.lengthSq() < 0.05) quer.set(1, 0, 0); quer.normalize(); const auf = quer.clone().cross(r).normalize(); for (const f of [0, 1]) { const a = h.clone().addScaledVector(r, 0.55).addScaledVector(quer, f ? 0.34 : -0.34), b = a.clone().addScaledVector(r, 0.85).addScaledVector(quer, f ? 0.22 : -0.22).addScaledVector(auf, -0.25); setze(k + 4 + f, w(a), w(b), 0.30, 0.10, 1, 0.5); }
         // Fetzen, die von Schulter, Ellbogen und Rücken abwehen
-        const fz = (n, von, hin, l, d) => { const q = u * 2.3 + n * 1.9, e = von.clone().addScaledVector(hin, l).add(V(0.22 * Math.sin(q), 0.18 * Math.sin(q * 1.3 + 1), 0.2 * Math.cos(q))); setze(n, w(von), w(e), d, 0.05, 0.75, 0.9); }; fz(16 + j, sch.clone().add(V(0.25 * s, 0.35, -0.2)), V(0.5 * s, 0.75, -0.75), 0.95, 0.42); fz(18 + j, ell.clone().add(V(0, -0.1, -0.2)), V(0.35 * s, -0.5, -0.8), 0.9, 0.30); fz(20 + j, brust.clone().add(V(0.5 * s, -0.3, -0.6)), V(0.35 * s, 0.15, -1), 1.25, 0.46); fz(22 + j, bauch.clone().add(V(0.45 * s, 0, -0.2)), V(0.5 * s, -0.75, -0.6), 0.85, 0.34);
+        const fz = (n, von, hin, l, d) => { const q = u * 2.3 + n * 1.9, e = von.clone().addScaledVector(hin, l).add(V(0.22 * Math.sin(q), 0.18 * Math.sin(q * 1.3 + 1), 0.2 * Math.cos(q))); setze(n, w(von), w(e), d, 0.10, 0.44, 0.9); z[n].zug = 1.5; }; fz(16 + j, sch.clone().add(V(0.25 * s, 0.35, -0.2)), V(0.5 * s, 0.75, -0.75), 0.95, 0.42); fz(18 + j, ell.clone().add(V(0, -0.1, -0.2)), V(0.35 * s, -0.5, -0.8), 0.9, 0.30); fz(20 + j, brust.clone().add(V(0.5 * s, -0.3, -0.6)), V(0.35 * s, 0.15, -1), 1.25, 0.46); fz(22 + j, bauch.clone().add(V(0.45 * s, 0, -0.2)), V(0.5 * s, -0.75, -0.6), 0.85, 0.34);
       });
     } else if (art === 'schlange') {
       // hinter dem Kopf her auf der Bahn, davor als Knäuel am Boden
