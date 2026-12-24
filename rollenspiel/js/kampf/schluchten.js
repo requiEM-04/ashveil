@@ -25,7 +25,7 @@ export const W = {
   stuetze: 55, mehrSpieler: 0.5, atem: 3.5, klar: 3,
   schlag: { pause: [1.9, 2.9], warn: 1.25, r: 1.7, schaden: 16, hoch: 17, erst: 1.2 },
   kessel: { kippen: 0.85, vorn: 3.5, r: 3.5, schaden: 120, held: 14, brennt: 5, takt: 0.7, glied: 18, brand: 4 },
-  hart: 0.22, weich: 13, wachsSchaden: 45, folge: 9,
+  hart: 0.22, weich: 15, wachsSchaden: 45, folge: 9,
   schuss: { pause: 5.2, schaden: 30 },
   lauf: 6.3,
 };
