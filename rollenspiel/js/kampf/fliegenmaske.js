@@ -243,7 +243,7 @@ export class Fliegenmaske extends Riese {
   }
   teilePosieren(dt, Q) {
     const N = this.N, wohin = this.zielP && !this.tot && !['ruht', 'faellt', 'bricht'].includes(this.zustand) ? klemm(wd(this.zu(this.zielP), this.blick) - Q.g, -0.6, 0.6) : 0; this.kopfG = (this.kopfG || 0) + (wohin - (this.kopfG || 0)) * Math.min(1, dt * 5); N.koerper.rotation.y += this.kopfG;
-    if (this.zustand === 'bricht' && this.zt >= W.bricht.auf && !this.weg.maske) this.maskeWeg(false); if (this.zustand === 'tot' && this.zt > 0.9 && !this.leib.tot) { this.leib.sterben(); this.fx.rauch?.(this.maskeP(), { n: 16, farbe: NEBEL, groesse: 1.8, dauer: 2, tempo: 3 }); if (!this.weg.maske) this.maskeWeg(false); }
+    if (this.zustand === 'bricht' && this.zt >= W.bricht.auf && !this.weg.maske) this.maskeWeg(false); if (this.zustand === 'tot' && this.zt > 0.9 && !this.leib.tot) { this.leib.sterben(); this.fx.rauch?.(this.maskeP(), { n: 7, farbe: '#57523f', groesse: 1.2, dauer: 1.1, tempo: 3.4 }); if (!this.weg.maske) this.maskeWeg(false); }
     if (!this.weg.kiefer && !this.weg.maske) { feder(this.kiS ||= [0, 0], 11, 0.28, dt, (Q.ki * 0.95 - 0.02) * 121); N.kiefer.rotation.set(-klemm(this.kiS[0], -0.3, 1.2), 0, 0.10 * Math.sin(this.uhr * 2.3)); }
     for (const s of ['l', 'r']) { N['fuehler_' + s].rotation.set(0.12 * Math.sin(this.uhr * 3.1 + (s === 'l' ? 0 : 2)) - 0.15 * Q.ki, 0, 0.10 * Math.sin(this.uhr * 2.3 + (s === 'l' ? 1 : 0))); if (!this.weg.maske) for (const i of [1, 2]) this.wehen(`band_${s}${i}`, dt, { traeg: 0.14, max: ['faellt', 'ruht', 'tot'].includes(this.zustand) && this.N.koerper.position.y < 1.4 ? 0.4 : 1.3 }); }
   }
