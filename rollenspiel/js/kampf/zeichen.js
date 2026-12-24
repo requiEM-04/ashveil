@@ -7,8 +7,8 @@
 // Nichts davon blinkt: am Ende wird es stetig heller (höchstens drei Lichtwechsel je Sekunde, barrierefrei).
 // neu(o) gibt einen festen Griff, den der Besitzer je Bild stellt (an, p, r, u, kraft …); setzen(o) läuft dauer s und vergeht selbst.
 import * as T from 'drei';
-import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.120';
-import { blatt, vormult, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.120';
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.121';
+import { blatt, vormult, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.121';
 const { Fn, If, float, vec2, vec3, vec4, attribute, varying, texture, positionLocal, length, smoothstep, mix, clamp, max, min, exp, pow, abs, sin, cos, select } = T.TSL;
 
 const ART = { bann: 0, warn: 1, bahn: 2, welle: 3 };

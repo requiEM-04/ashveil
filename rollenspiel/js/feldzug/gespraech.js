@@ -8,11 +8,11 @@
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
-import { DURCHSICHT } from '../durchsicht.js?v=n0.120';
-import { PROBEN } from './lage.js?v=n0.120';
-import { Gesten } from './gesten.js?v=n0.120';
-import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.120';
-import { GespraechKamera } from './gespraech_kamera.js?v=n0.120';
+import { DURCHSICHT } from '../durchsicht.js?v=n0.121';
+import { PROBEN } from './lage.js?v=n0.121';
+import { Gesten } from './gesten.js?v=n0.121';
+import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.121';
+import { GespraechKamera } from './gespraech_kamera.js?v=n0.121';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const wert = (x, L) => typeof x === 'function' ? x(L) : x;
