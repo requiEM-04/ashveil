@@ -11,7 +11,7 @@ const rein = n => n.replace(/[\[\].:/]/g, '');
 export class Tuch {
   constructor(wurzel, info, knochen, koerper) {
     this.i = info; this.R = info.R; this.C = info.C; this.n = this.R * this.C; this.knochen = knochen; this.wurzel = wurzel;
-    this.p = new Float32Array(this.n * 3); this.alt = new Float32Array(this.n * 3); this.zeigt = new Float32Array(this.n * 3);
+    this.p = new Float32Array(this.n * 3); this.alt = new Float32Array(this.n * 3); this.zeigt = new Float32Array(this.n * 3); this.heim = new Uint8Array(this.n);
     // Halterung der obersten Reihe: Orte in den Körperknochen (Ruhelage)
     const ruhe = knochen.map(b => new T.Vector3().fromArray(b.userData.ruhe)), inv = k => new T.Matrix4().fromArray(k.userData.ruheInv);
     this.ort = knochen.map(b => new T.Vector3().fromArray(b.userData.ort));
@@ -19,7 +19,9 @@ export class Tuch {
     this.kapseln = info.kapseln.map(k => ({ a: koerper[rein(k[0])], b: koerper[rein(k[4])],
       va: new T.Vector3(k[1], k[2], k[3]).applyMatrix4(inv(koerper[rein(k[0])])), vb: new T.Vector3(k[5], k[6], k[7]).applyMatrix4(inv(koerper[rein(k[4])])),
       ra: k[8], rb: k[9], A: new T.Vector3(), B: new T.Vector3(), bein: /Leg/.test(k[0]) }));
-    this.rock = info.name === 'rock'; this.aussen = new Float32Array(this.C * 2);   // Rock: je Spalte die Richtung nach außen (x, z)
+    this.rock = info.name === 'rock'; this.dreh = new Float32Array(this.C * 3); this.achse = new Float32Array(3); this.sinn = 1;
+    if (this.rock) { let y = 0; for (let c = 0; c < info.C; c++) { const a = ruhe[c], b = ruhe[(c + 1) % info.C]; y += (a.z - b.z) * (a.x + b.x); } this.sinn = Math.sign(y) || 1; }
+    this.aussen = new Float32Array(this.C * 2);   // Rock: je Spalte die Richtung nach außen (x, z)
     // Geschlitzter Rock (vorn und hinten offen, jede Hälfte fällt über ihr Bein): zwei Bahnen mit doppelter Spalte an den Schlitzen,
     // die Reihen darüber sind zusammengenäht. naht = Partnerspalte, li/re = Nachbarn (an der Naht jenseits des Partners)
     const S = this.S = info.schlitz || 0, H = info.C / 2; this.naht = new Int8Array(info.C).fill(-1);
@@ -72,6 +74,17 @@ export class Tuch {
       const z = this.ziel, C = this.C; let mx = 0, mz = 0;
       for (let c = 0; c < C; c++) { mx += z[c * 3] / C; mz += z[c * 3 + 2] / C; }
       for (let c = 0; c < C; c++) { const x = z[c * 3] - mx, y = z[c * 3 + 2] - mz, l = Math.hypot(x, y) || 1; this.aussen[c * 2] = x / l; this.aussen[c * 2 + 1] = y / l; }
+      // Gürtelring im Raum: Achse (zeigt zum Rumpf) und je Spalte die Richtung nach außen. So stimmen die Seiten auch im Fallen und Liegen
+      const D = this.dreh, a = this.achse, m3 = [0, 0, 0]; a[0] = a[1] = a[2] = 0;
+      for (let c = 0; c < C; c++) {
+        const i = c * 3, j = ((c + 1) % C) * 3; for (let q = 0; q < 3; q++) m3[q] += z[i + q] / C;
+        a[0] += (z[i + 1] - z[j + 1]) * (z[i + 2] + z[j + 2]); a[1] += (z[i + 2] - z[j + 2]) * (z[i] + z[j]); a[2] += (z[i] - z[j]) * (z[i + 1] + z[j + 1]);
+      }
+      const al = (Math.hypot(a[0], a[1], a[2]) || 1) * this.sinn; a[0] /= al; a[1] /= al; a[2] /= al; this.liegt = a[1] < 0.4;
+      for (let c = 0; c < C; c++) {
+        const i = c * 3; let x = z[i] - m3[0], y = z[i + 1] - m3[1], w = z[i + 2] - m3[2]; const h = x * a[0] + y * a[1] + w * a[2]; x -= h * a[0]; y -= h * a[1]; w -= h * a[2];
+        const l = Math.hypot(x, y, w) || 1; D[i] = x / l; D[i + 1] = y / l; D[i + 2] = w / l;
+      }
     }
     for (const k of this.kapseln) { k.A.copy(k.va).applyMatrix4(k.a.matrixWorld); k.B.copy(k.vb).applyMatrix4(k.b.matrixWorld); }
     return p;
@@ -89,13 +102,15 @@ export class Tuch {
   }
 
   // Rock: Beine bleiben innen. Liegt ein Punkt auf der falschen Seite eines Beins (durchgerutscht nach Sprung, Tür, weitem Schritt),
-  // wandert er je Durchgang ein Stück zu der Seite, die zu seiner Spalte gehört: vorn über den Schenkel, hinten darunter
+  // wandert er je Durchgang ein Stück zu der Seite, die zu seiner Spalte gehört: vorn über den Schenkel, hinten darunter.
+  // Solange er unterwegs ist (heim), lässt ihn die Kollision durch, sonst drückt sie ihn jedes Mal auf die falsche Seite zurück
   beineInnen() {
-    const { n, C, p, alt } = this, s = this.mass, weit = 0.035 * s;
+    const { n, C, p, alt } = this, s = this.mass, weit = 0.035 * s, heim = this.heim.fill(0);
+    const D = this.dreh, [X, Y, Z] = this.achse, steht = !this.liegt;
     for (let i = C; i < n; i++) {
-      const a = i * 3, c = i % C, ox = this.aussen[c * 2], oz = this.aussen[c * 2 + 1], oben = this.ziel[c * 3 + 1] + 0.02 * s;
-      if (p[a + 1] > oben) { p[a + 1] = oben; alt[a + 1] = oben + 0.002; }   // nie über den Gürtel klappen
-      if (i >= C * 2) {   // unten nicht enger als darüber: schwerer Stoff fällt vom Schenkel gerade herab, der Saum zieht sich nicht zusammen
+      const a = i * 3, c = i % C, ox = this.aussen[c * 2], oz = this.aussen[c * 2 + 1], oben = this.ziel[c * 3 + 1] + 0.02 * s, gx = D[c * 3], gy = D[c * 3 + 1], gz = D[c * 3 + 2];
+      if (steht && p[a + 1] > oben) { p[a + 1] = oben; alt[a + 1] = oben + 0.002; }   // nie über den Gürtel klappen
+      if (steht && i >= C * 2) {   // unten nicht enger als darüber: schwerer Stoff fällt vom Schenkel gerade herab, der Saum zieht sich nicht zusammen
         const v = a - C * 3, f = ((p[v] - p[a]) * ox + (p[v + 2] - p[a + 2]) * oz) * 0.8;
         if (f > 0) { p[a] += ox * f; p[a + 2] += oz * f; alt[a] += ox * f; alt[a + 2] += oz * f; }
       }
@@ -104,12 +119,40 @@ export class Tuch {
         const A = k.A, B = k.B; let dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z; const l = Math.hypot(dx, dy, dz) || 1e-6; dx /= l; dy /= l; dz /= l;
         const t = (p[a] - A.x) * dx + (p[a + 1] - A.y) * dy + (p[a + 2] - A.z) * dz; if (t < 0 || t > l) continue;
         const ex = p[a] - A.x - dx * t, ey = p[a + 1] - A.y - dy * t, ez = p[a + 2] - A.z - dz * t;
-        const vor = ox * dx + oz * dz, hy = 0.3 * vor, w = vor + hy * dy;
-        let nx = ox - w * dx, ny = hy - w * dy, nz = oz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; nx /= nl; ny /= nl; nz /= nl;
+        const vor = 0.3 * (gx * dx + gy * dy + gz * dz), mx = gx + vor * X, my = gy + vor * Y, mz = gz + vor * Z, w = mx * dx + my * dy + mz * dz;
+        let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; nx /= nl; ny /= nl; nz /= nl;
         const h = ex * nx + ey * ny + ez * nz; if (h >= 0) continue;
         const r = (k.ra + (k.rb - k.ra) * t / l + RAND) * s, q = r * r - (ex * ex + ey * ey + ez * ez - h * h); if (q <= 0) continue;
-        const f = Math.min(weit, Math.sqrt(q) - h);
+        const f = Math.min(weit, Math.sqrt(q) - h); heim[i] = 1;
         p[a] += nx * f; p[a + 1] += ny * f; p[a + 2] += nz * f; alt[a] += nx * f; alt[a + 1] += ny * f; alt[a + 2] += nz * f;
+      }
+    }
+    this.bahnenAussen();
+  }
+
+  // Dasselbe für die Bahn zwischen zwei Spalten: Ein Bein, das beim Ausfallschritt zwischen den Gitterpunkten hindurchsticht, trifft keinen
+  // davon. Wo die Bahn das Bein kreuzt, muss sie auf der Seite liegen, die zu ihren Spalten gehört
+  bahnenAussen() {
+    const { R, C, p, alt, heim } = this, s = this.mass, weit = 0.08 * s, cn = this.i.zu || this.S ? C : C - 1, D = this.dreh, [X, Y, Z] = this.achse;
+    for (let c = 0; c < cn; c++) {
+      const e = (c + 1) % C, naht = this.S && this.naht[c] === e;
+      let gx = D[c * 3] + D[e * 3], gy = D[c * 3 + 1] + D[e * 3 + 1], gz = D[c * 3 + 2] + D[e * 3 + 2]; const gl = Math.hypot(gx, gy, gz); if (gl < 0.2) continue; gx /= gl; gy /= gl; gz /= gl;
+      for (const k of this.kapseln) {
+        if (!k.bein) continue;
+        const A = k.A, B = k.B; let dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z; const l = Math.hypot(dx, dy, dz) || 1e-6; dx /= l; dy /= l; dz /= l;
+        const vor = 0.3 * (gx * dx + gy * dy + gz * dz), mx = gx + vor * X, my = gy + vor * Y, mz = gz + vor * Z, w = mx * dx + my * dy + mz * dz; let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; nx /= nl; ny /= nl; nz /= nl;
+        const bx = dy * nz - dz * ny, by = dz * nx - dx * nz, bz = dx * ny - dy * nx;   // quer zum Bein
+        for (let r = 1; r < R; r++) {
+          if (naht && r >= this.S) break;   // offener Schlitz
+          const i = (r * C + c) * 3, j = (r * C + e) * 3, ix = p[i] - A.x, iy = p[i + 1] - A.y, iz = p[i + 2] - A.z, jx = p[j] - A.x, jy = p[j + 1] - A.y, jz = p[j + 2] - A.z;
+          const qi = ix * bx + iy * by + iz * bz, qj = jx * bx + jy * by + jz * bz; if (qi * qj >= 0) continue;
+          const m = qi / (qi - qj), t = (ix * dx + iy * dy + iz * dz) * (1 - m) + (jx * dx + jy * dy + jz * dz) * m; if (t < 0 || t > l) continue;
+          const h = (ix * nx + iy * ny + iz * nz) * (1 - m) + (jx * nx + jy * ny + jz * nz) * m, ra = (k.ra + (k.rb - k.ra) * t / l + RAND) * s; if (h >= ra) continue;
+          const f = Math.min(weit, ra - h) / ((1 - m) * (1 - m) + m * m), fi = f * (1 - m), fj = f * m;
+          p[i] += nx * fi; p[i + 1] += ny * fi; p[i + 2] += nz * fi; alt[i] += nx * fi; alt[i + 1] += ny * fi; alt[i + 2] += nz * fi;
+          p[j] += nx * fj; p[j + 1] += ny * fj; p[j + 2] += nz * fj; alt[j] += nx * fj; alt[j + 1] += ny * fj; alt[j + 2] += nz * fj;
+          const g = h < 0 ? 1 : 2; for (const o of [r * C + c, r * C + e]) if (heim[o] !== 1) heim[o] = g;   // 1 = unterwegs, 2 = liegt an und braucht Weite
+        }
       }
     }
   }
@@ -202,7 +245,7 @@ export class Tuch {
   }
 
   schritt(t, boden, wind) {
-    const { n, C, p, alt, L } = this, s = this.mass, h2 = SCHRITT * SCHRITT, zug = Math.exp(-this.i.luft * 1.6 * SCHRITT * 1.5);
+    const { n, C, p, alt, L, heim } = this, s = this.mass, h2 = SCHRITT * SCHRITT, zug = Math.exp(-this.i.luft * 1.6 * SCHRITT * 1.5);
     this.lauf += SCHRITT;
     const fe = this.i.feder ?? 0.007;
     const boe = 0.6 + 0.4 * Math.sin(this.lauf * 1.7) + 0.25 * Math.sin(this.lauf * 4.3), wx = (wind?.x || 0) * boe, wz = (wind?.z || 0) * boe;
@@ -219,7 +262,8 @@ export class Tuch {
       p[a] += vx + wx * u * this.i.luft * h2 * 3; p[a + 1] += vy - G * this.i.schwer * h2 * s; p[a + 2] += vz + wz * u * this.i.luft * h2 * 3;
     }
     for (let k = 0; k < 4; k++) {
-      for (const [a, b, l, min, max, w] of L) {
+      for (const [a, b, l, min, max0, w0] of L) {
+        const gibt = w0 < 0.5 && (heim[a] || heim[b]), max = gibt ? 1 + (max0 - 1) * 2.5 : max0, w = gibt ? w0 * 0.3 : w0;   // Querfäden geben nach, wo ein Bein den Stoff verdrängt
         const i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], d = Math.hypot(x, y, z) || 1e-6, r = l * s;
         let f = (d - r) * w; if (d > r * max) f = d - r * max * (1 - w) - r * w; else if (d < r * min) f = (d - r * min) * 0.6;
         f /= d; const fa = a < C ? 0 : b < C ? 1 : 0.5, fb = b < C ? 0 : a < C ? 1 : 0.5;
@@ -230,10 +274,10 @@ export class Tuch {
   }
 
   kollision(boden) {
-    const { n, C, R, p, alt } = this, o = Tuch.aus, s = this.mass, u = boden + 0.03 * s;
+    const { n, C, R, p, alt, heim } = this, o = Tuch.aus, s = this.mass, u = boden + 0.03 * s;
     for (let i = C; i < n; i++) {
       const a = i * 3;
-      if (this.stossen(p[a], p[a + 1], p[a + 2])) { p[a] = o[0]; p[a + 1] = o[1]; p[a + 2] = o[2]; for (let k = 0; k < 3; k++) alt[a + k] += (p[a + k] - alt[a + k]) * 0.35; }
+      if (heim[i] !== 1 && this.stossen(p[a], p[a + 1], p[a + 2])) { p[a] = o[0]; p[a + 1] = o[1]; p[a + 2] = o[2]; for (let k = 0; k < 3; k++) alt[a + k] += (p[a + k] - alt[a + k]) * 0.35; }
       if (p[a + 1] < u) { p[a + 1] = u; alt[a] += (p[a] - alt[a]) * 0.4; alt[a + 2] += (p[a + 2] - alt[a + 2]) * 0.4; }
     }
     // Feldmitten und Kantenmitten: dünne Waden zwischen zwei Gitterpunkten
@@ -241,6 +285,7 @@ export class Tuch {
     for (let r = 0; r + 1 < R; r++) for (let c = 0; c < Math.max(cn, 1); c++) {
       if (this.S && r >= this.S - 1 && this.naht[c] === c + 1) continue;   // offener Schlitz
       const e = C === 1 ? c : (c + 1) % C, q = [r * C + c, r * C + e, (r + 1) * C + c, (r + 1) * C + e];
+      if (heim[q[0]] === 1 || heim[q[1]] === 1 || heim[q[2]] === 1 || heim[q[3]] === 1) continue;
       for (let m = 0; m < 3; m++) {
         const ids = m === 0 ? q : m === 1 ? [q[0], q[2]] : [q[2], q[3]]; let x = 0, y = 0, z = 0;
         for (const i of ids) { x += p[i * 3]; y += p[i * 3 + 1]; z += p[i * 3 + 2]; }
