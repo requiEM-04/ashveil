@@ -49,6 +49,7 @@ export const BEUTE = {
   besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
   konstrukt: { taler: [26, 38], trank: 0.35, sache: 0.35, aus: ['ring', 'schliff'] },
   krugwerfer: { taler: [9, 16], trank: 0.12, sache: 0.08, aus: ['pfote', 'muenze', 'leicht'] },
+  siecher: { taler: [8, 14], trank: 0.14, sache: 0.06, aus: ['pfote', 'muenze', 'filz'], nach: 1.5, weit: 2.5 },   // nach: fällt erst, wenn er geplatzt ist (s), weit: neben die Lache (m)
 };
 export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)

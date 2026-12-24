@@ -46,6 +46,7 @@ import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1
 import { SCHATTEN_EBENE } from '../grafik.js?v=n0.122';
 import { KONSTRUKT } from './konstrukt.js?v=n0.122';
 import { KRUGWERFER } from './krugwerfer.js?v=n0.122';
+import { SIECHER } from './siecher.js?v=n0.122';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -84,6 +85,7 @@ const STEIGEN = { hoch: 0.8, weit: 1.4, tempo: 2.4, warten: 0.4, seite: [0, 0.25
 const ARTEN = {
   konstrukt: KONSTRUKT,   // eigene Datei: Hammerarm, Blutflaschen am Rücken als Schwachstelle
   krugwerfer: KRUGWERFER,   // eigene Datei: wirft Krüge mit faulem Wasser im Bogen, denkt selbst (eigen.denken)
+  siecher: SIECHER,   // eigene Datei: aufgedunsen, speit, rennt schwer verletzt los und platzt (eigen.letzter)
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
@@ -555,7 +557,7 @@ export class Gegner {
   // Schwarzwasser: Schub um etwa m Meter in r (klingt wie der Rückstoß ab: Weg = Tempo / 7; der Hauptmann knapp halb so weit)
   schub(g, r, m) { const l = Math.hypot(r.x, r.z); if (!g.tot && l > 1e-4 && m > 0) g.stoss.addScaledVector(V(r.x / l, 0, r.z / l), m * 7 * (g.w.standhaft ? 0.47 : 1)); }
   // festhalten (Sog): steht s lang still (bricht einen Angriff ab), läuft nicht gegen den Zug an
-  halten(g, s) { if (g.tot || g.zustand === 'betaeubt') return; this.abbrechen(g); if (g.zustand !== 'taumeln') g.t = 0; g.zustand = 'taumeln'; g.t = Math.max(g.t, s); }
+  halten(g, s) { if (g.tot || g.zustand === 'betaeubt' || g.w.eigen?.unbeirrt?.(g)) return; this.abbrechen(g); if (g.zustand !== 'taumeln') g.t = 0; g.zustand = 'taumeln'; g.t = Math.max(g.t, s); }
   // hochwerfen: Scheitel etwa m Meter über dem Boden (Schwerkraft 22 m/s²)
   hoch(g, m) { if (!g.tot && m > 0) g.hochV = Math.sqrt(2 * 22 * m); }
   // durchnässt: dauer s lang läuft alles am Gegner mit faktor (wie der Fluch, beides zusammen multipliziert); dauer 0 hebt auf
@@ -570,7 +572,7 @@ export class Gegner {
   }
   // Clip je Richtung (treffer_varianten.glb), sonst der alte ohne Richtung. Die Wurzel-Spur schiebt die Figur mit.
   reaktionClip(g, art, seite, o) {
-    const name = g.held.hat(art + '_' + seite) ? art + '_' + seite : art;
+    const eigener = art + '_' + seite + '_' + g.w.figur, name = g.held.hat(eigener) ? eigener : g.held.hat(art + '_' + seite) ? art + '_' + seite : art;   // eigene Fassung der Figur zuerst
     const dauer = g.held.spiele(name, o) || 0;
     g.wurzel = g.held.clips.get(name)?.userData?.wurzel ? { clip: name, alt: null } : null;
     return name === art ? 0 : dauer;
@@ -593,13 +595,15 @@ export class Gegner {
     if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
     else if (this.phase === 'ruhe' && !g.gr) this.phase = 'kampf';   // nur Wellen-Gegner starten den Testkampf (sonst „Kampf abgebrochen“ auf den Inseln)
     if (g.leben <= 0 && g.w.zaeh && !g.zaehWeg) return this.wiederAuf(g, richtung, echt);
+    // Art, die nach dem tödlichen Treffer noch etwas tut (Siecher: bläht sich auf und platzt): Sieg zählt sofort, sterben() ruft sie selbst
+    if (g.leben <= 0 && g.w.eigen?.letzter) return g.w.eigen.letzter(this, g, info) ? { xp: echt + g.w.xp, besiegt: true } : { xp: 0 };
     const bricht = g.leben > 0 && g.w.eigen?.treffer(this, g, n, info), kniet = g.w.eigen && g.zustand === 'taumeln' && g.t > 1;
     if (g.leben <= 0 || bricht) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
-    if (kniet) return { xp: echt };   // geht gerade in die Knie: kein zweites Taumeln
+    if (kniet || g.w.eigen?.unbeirrt?.(g)) return { xp: echt };   // geht gerade in die Knie: kein zweites Taumeln
     const fest = g.w.standhaft && n < (g.w.haelt ?? 45), seite = this.seite(g, richtung);
     const schwer = reaktion ? reaktion === 'schwer' || reaktion === 'um' : wucht >= 0.85 || n >= 30;
     if (g.zustand === 'betaeubt' || reaktion === 'keine') { /* betäubt: zuckt weiter, kein Taumeln */ }
-    else if (reaktion === 'um' && !fest && g.held.hat('Treffer_Umgeworfen')) {
+    else if (reaktion === 'um' && !fest && g.w.kippt !== false && g.held.hat('Treffer_Umgeworfen')) {
       this.abbrechen(g);
       g.held.spiele('Treffer_Umgeworfen', { voll: true, ein: 0.04, aus: 0.3, tempo: 1.15 }); g.wurzel = null;
       g.zustand = 'taumeln'; g.t = liegen ?? 1.5;
@@ -653,7 +657,7 @@ export class Gegner {
   }
   // Betäubung (Dunkle Blitze): steht und zuckt, greift nicht an; der Hauptmann nur halb so lang (Element-Blatt boss)
   betaeuben(g, s, boss = 0.5) {
-    if (g.tot || s <= 0) return;
+    if (g.tot || s <= 0 || g.w.eigen?.unbeirrt?.(g)) return;
     if (g.w.standhaft) s *= boss;
     this.abbrechen(g);
     g.betaeubt = Math.max(g.betaeubt || 0, s); g.zustand = 'betaeubt'; g.zuck = 0;
@@ -851,6 +855,7 @@ export class Gegner {
     let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = w.dreh ?? 7;
     if (w.fern && FERN.has(g.zustand)) {
       ({ ziel, tempo, blick: blickZiel, dreh } = w.eigen?.denken ? w.eigen.denken(this, g, dt, H, d, zuHeld, heldTot || blind) : this.fernDenken(g, dt, H, d, zuHeld, heldTot || blind));
+      if (g.tot) return;   // der Siecher ist geplatzt
     } else if (w.magier && MAGIER.has(g.zustand)) {
       ({ ziel, tempo, blick: blickZiel, dreh } = this.magierDenken(g, dt, H, d, zuHeld, heldTot || blind));
     } else if (g.zustand === 'lauern' && g.platz?.wache) {
@@ -1004,7 +1009,7 @@ export class Gegner {
     if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
     if (g.seitT > 0 && g.zustand === 'jagen') { g.seitT -= dt; g.v.set(g.seitR.x * STEIGEN.tempo, 0, g.seitR.z * STEIGEN.tempo); if (g.seitT <= 0) this.absprung(g); }
     else if (g.steigT > 0) { g.steigT -= dt; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
-    const m = g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+    const m = g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, g.bauchC ?? null, null, dt);   // der eigene Bauch (Siecher) hält ihn nicht auf
     if (dt > 0 && !w.fern && !w.magier) this.mauerSteigen(g, m, dt);
   }
   // Hüfthohe Mauer im Weg (Brüstung im Kreuzgang, Beet, Bank): gangFrei blickt darüber hinweg, die Kapsel steigt aber nur 42 cm. Wer eine
@@ -1483,6 +1488,7 @@ export class Gegner {
 
   spitze(g) {
     const ws = g.held.waffen.schwert, S = g.w.spitze;
+    if (g.w.eigen?.warnOrt) return g.w.eigen.warnOrt(this, g);
     if (S) { const k = g.arm ??= g.held.innen.getObjectByName(S[0]) || null; if (!k) return null; k.updateWorldMatrix(true, false); return k.localToWorld(V(0, (S[1] + S[2]) / 2, 0)); }
     if (!ws) {   // ohne Waffe (Leib): Warnung an der rechten Hand
       const hand = g.hand ??= g.held.innen.getObjectByName('WristR') || null;

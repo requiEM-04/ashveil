@@ -11,7 +11,7 @@ import { R, OHNE_GEGNER } from '../physik.js?v=n0.122';
 import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.122';
 import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.122';
 import { Wasser, wasserSorte } from './wasser.js?v=n0.122';
-import { Lachen, GISCHT, DUNST } from './faulwasser.js?v=n0.122';
+import { Lachen, GISCHT, DUNST, BRUEHE } from './faulwasser.js?v=n0.122';
 
 export const W = {
   titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 2200, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9, greift: 3.4,   // greift: so hoch über dem Hof (Schutttreppe, Beckenrand) erreicht er einen, der dort steht
@@ -29,7 +29,6 @@ export const W = {
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'hieb', 'kreisel', 'strahl', 'platsch', 'regen', 'holen', 'trinken', 'taumeln', 'bricht', 'tot'];
 const SCHLAEUCHE = ['schlauch_l', 'schlauch_r', 'schlauch_h'], TIEFE = { schlauch_l: 0.78, schlauch_r: 0.73, schlauch_h: 0.85 };
 const zw = (a, b) => a + (b - a) * Math.random();
-const BRUEHE = { tief: '#0d0e04', mitte: '#3f3f16', gischt: '#a39c70', himmelTag: '#5f6054', licht: '#efeccb', kalt: '#a39a4a' };   // faules Wasser, Farben für wasser.js
 const FAUL = '#6f7a22', STEIN = '#8f8878';
 
 // ---------- Kurven ----------
