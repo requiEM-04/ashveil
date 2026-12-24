@@ -22,6 +22,7 @@ export const SACHEN = {
   sanduhr: { platz: 'talisman', titel: 'Kleine Sanduhr', werte: { abkling: 0.08 }, preis: 130, stufe: 4 },
   kettenglied: { platz: 'talisman', titel: 'Glied der Rammkette', werte: { abkling: 0.06, ulti: 0.1 }, preis: 200, herkunft: 'Vom Brückenbrecher' },
   wachs: { platz: 'talisman', titel: 'Gebrochenes Siegel', werte: { sieg: 5, schutz: 0.04 }, preis: 180, herkunft: 'Vom ersten Brunnen im Wadi Zahir' },
+  maske: { platz: 'talisman', titel: 'Staubmaske', werte: { lauf: 0.04, schutz: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
   // Belohnungen fürs Archiv (Aufträge): vier Parteien, vier Talismane
   reliquie: { platz: 'talisman', titel: 'Reliquie', werte: { sieg: 7 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank aus Rom' },
   schutzzeichen: { platz: 'talisman', titel: 'Schutzzeichen', werte: { schutz: 0.06 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank der Häuser der Weisheit' },
@@ -42,13 +43,13 @@ export const BEUTE = {
   magister: { taler: [30, 40], trank: 0.4, sicher: 'sanduhr' },
   besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, gaerten: { taler: 90, sache: 'maske' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
-  truhe_wadi: { taler: 45, trank: 1 },
+  truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

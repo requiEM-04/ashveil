@@ -4,6 +4,11 @@ const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
+  gaerten: {
+    name: 'Zwei Gärten, ein Kanal', haupt: true,
+    ziel: L => L.merke('w12_bericht') ? null : L.merke('w12_gaerten') ? 'Schlichte den Streit am Wasserteiler' : L.merke('besucht_12') ? 'Öffne die drei Schieber' : 'Geh hinter dem Brunnen in die Palmengärten',
+    schritte: [['In die Palmengärten gehen', war(12)], ['Die drei Schieber öffnen', ist('w12_gaerten')], ['Den Streit am Teiler schlichten', ist('w12_bericht')]],
+  },
   brunnen: {
     name: 'Der erste Brunnen', haupt: true,
     ziel: L => L.merke('w11_bericht') ? null : L.merke('w11_brunnen') ? 'Sprich mit dem Wächter am Brunnen' : L.merke('besucht_11') ? 'Brich die drei Siegel am Brunnen' : L.merke('wadi_zusage') ? 'Brich am Reisewagen nach Süden auf' : 'Yahya hat einen Brief aus dem Süden',

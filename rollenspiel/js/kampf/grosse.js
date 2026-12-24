@@ -12,9 +12,10 @@ export const GROSSE = {
   apsis: async () => (await import('./apsis.js?v=n0.121')).Apsis,                     // Insel 7: das Tor mit den drei Pfeilern und das Gefäß
   brueckenbrecher: async () => (await import('./brueckenbrecher.js?v=n0.121')).Brueckenbrecher,   // Insel 8, nach der zweiten Welle
   brunnen: async () => (await import('./brunnen.js?v=n0.121')).Brunnen,               // Insel 11: drei Siegel halten das Wasser
+  gaerten: async () => (await import('./gaerten.js?v=n0.121')).Gaerten,               // Insel 12: drei Schieber, zwei Gärten, ein Kanal
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;
