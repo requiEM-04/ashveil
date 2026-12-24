@@ -45,6 +45,7 @@ import { feuerKoerper } from './feuer.js?v=n0.122';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
 import { SCHATTEN_EBENE } from '../grafik.js?v=n0.122';
 import { KONSTRUKT } from './konstrukt.js?v=n0.122';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.122';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -82,6 +83,7 @@ const WEHR_DAUER = 1.4;
 const STEIGEN = { hoch: 0.8, weit: 1.4, tempo: 2.4, warten: 0.4, seite: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1] };
 const ARTEN = {
   konstrukt: KONSTRUKT,   // eigene Datei: Hammerarm, Blutflaschen am Rücken als Schwachstelle
+  krugwerfer: KRUGWERFER,   // eigene Datei: wirft Krüge mit faulem Wasser im Bogen, denkt selbst (eigen.denken)
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
@@ -247,6 +249,7 @@ export class Gegner {
     if (this.platz.radius > 0) arten.add('krieger').add('hauptmann');   // Wellen der Lichtung
     const waffe = (datei, was) => loader.loadAsync(MODELLE + datei).then(g => g.scene, e => { console.warn(was + ' fehlt', e); return null; });
     await Promise.all([waffe('schwert56.glb', 'Gegner-Schwert').then(o => { schwert = o; o?.traverse(q => { if (q.isMesh) q.material.color.setRGB(...ROSTIG); }); }),
+      ...[...arten].map(a => ARTEN[a]?.eigen?.laden?.(this, loader)),
       [...arten].some(a => ARTEN[a]?.waffe === 'pistole') && waffe('pistole56.glb', 'Gegner-Pistole').then(o => { if (o) this.pistole = o; }),
       ...[...arten].map(async art => {
         const figur = ARTEN[art]?.figur;
@@ -532,6 +535,7 @@ export class Gegner {
   // Shader der Gegner beim Laden bauen (Messlauf 15.12.: sonst stockte das erste Auftauchen einer Art um 0,2 s): je Art eine Figur
   // aus dem Vorrat kurz sichtbar unter dem Boden, solange start.js vorab zeichnet
   vorwaermen(p) {
+    this.kruege?.vorwaermen(p);
     const arten = new Set(); this._warm = [];
     for (const g of this.liste) if (!g.aktiv && !g.held.huelle.visible && !arten.has(g.art)) {
       arten.add(g.art); g.held.huelle.visible = true; g.held.huelle.position.copy(p); this._warm.push(g);
@@ -539,6 +543,7 @@ export class Gegner {
     }
   }
   vorwaermenEnde() {
+    this.kruege?.vorwaermenEnde();
     for (const g of this._warm || []) { if (!g.aktiv) g.held.huelle.visible = false; g.held.innen.traverse(o => { if (o.isMesh) o.frustumCulled = true; }); }
     this._warm = null;
   }
@@ -602,7 +607,7 @@ export class Gegner {
       this.abbrechen(g);
       const d = this.reaktionClip(g, 'Treffer_Schwer', seite, { voll: true, ein: 0.05, aus: 0.25, tempo: 1.35 });
       g.zustand = 'taumeln'; g.t = d ? Math.min(1.1, Math.max(0.8, d * 0.8)) : 0.8;   // mit Richtung: Taumelschritte ausspielen
-    } else if (!g.w.standhaft && !(g.zustand === 'angriff' && g.angriff.t > g.angriff.kontakt - (g.w.fest ?? 0.22)) && !this.wehrtSich(g)) {
+    } else if (!g.w.standhaft && !(g.zustand === 'angriff' && g.angriff.t > g.angriff.kontakt - (g.w.fest ?? 0.22)) && !g.w.eigen?.steht?.(g) && !this.wehrtSich(g)) {
       this.abbrechen(g);
       this.reaktionClip(g, 'Treffer_Leicht', seite, { voll: true, ein: 0.04, aus: 0.18, tempo: 1.2 });
       g.zustand = 'taumeln'; g.t = 0.38;
@@ -677,10 +682,11 @@ export class Gegner {
     // Tod je Richtung (treffer_varianten.glb): von vorn auf den Rücken, von hinten aufs Gesicht, von rechts nach links
     const seite = this.seite(g, r), TOD = { Vorn: 'Tod_Rueckwaerts', Hinten: 'Tod_Vorwaerts', Rechts: 'Tod_Links', Links: 'Tod_Rechts' };
     const vorn = Math.sin(g.blick) * r.x + Math.cos(g.blick) * r.z > 0.2;
-    const clip = g.held.hat(TOD[seite]) ? TOD[seite] : vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod';
+    const eigener = TOD[seite] + '_' + g.w.figur;   // eigene Fassung der Figur (Krugwerfer: die Arme weichen den Krügen aus)
+    const clip = g.held.hat(eigener) ? eigener : g.held.hat(TOD[seite]) ? TOD[seite] : vorn && g.held.hat('Tod_vorn') ? 'Tod_vorn' : 'Tod';
     g.held.spiele(clip, { voll: true, halten: true, ein: 0.06 });
     g.wurzel = g.held.clips.get(clip)?.userData?.wurzel ? { clip, alt: null } : null;
-    toene.spiele('koerper_faellt', { p: g.p, nach: { Tod_Links: 0.8, Tod_Rechts: 1.1, Tod_Rueckwaerts: 0.85, Tod_Vorwaerts: 1.2 }[clip] ?? 0.8 });   // wenn die Hüfte am Boden ist
+    toene.spiele('koerper_faellt', { p: g.p, nach: { Tod_Links: 0.8, Tod_Rechts: 1.1, Tod_Rueckwaerts: 0.85, Tod_Vorwaerts: 1.2 }[clip === eigener ? TOD[seite] : clip] ?? 0.8 });   // wenn die Hüfte am Boden ist
     const wn = g.held.waffen.schwert ? 'schwert' : g.held.waffen.pistole ? 'pistole' : null;
     g.fall?.zurueck(); g.fall = wn ? new FallWaffe(this.szene, g.held.waffen[wn], this.welt, ENDEN[wn], { fuss: g.p.y, nach: 0.16 + Math.random() * 0.12 }) : null;
     g.zeigen = 0.6;
@@ -844,7 +850,7 @@ export class Gegner {
     const w = g.w;
     let ziel = null, tempo = 0, blickZiel = zuHeld, dreh = w.dreh ?? 7;
     if (w.fern && FERN.has(g.zustand)) {
-      ({ ziel, tempo, blick: blickZiel, dreh } = this.fernDenken(g, dt, H, d, zuHeld, heldTot || blind));
+      ({ ziel, tempo, blick: blickZiel, dreh } = w.eigen?.denken ? w.eigen.denken(this, g, dt, H, d, zuHeld, heldTot || blind) : this.fernDenken(g, dt, H, d, zuHeld, heldTot || blind));
     } else if (w.magier && MAGIER.has(g.zustand)) {
       ({ ziel, tempo, blick: blickZiel, dreh } = this.magierDenken(g, dt, H, d, zuHeld, heldTot || blind));
     } else if (g.zustand === 'lauern' && g.platz?.wache) {
@@ -1592,6 +1598,7 @@ export class Gegner {
         setzStil(g.leisteNach ??= g.leiste.querySelector('.nach'), 'transform', `scaleX(${g.nach.toFixed(3)})`);
       } else g.hub = 0;
     }
+    this.kruege?.schritt(dt);   // fliegende Krüge und Lachen (faulwasser.js)
     this.leistenOrdnen(zuSehen, dt, breite);
   }
 

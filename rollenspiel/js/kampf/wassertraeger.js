@@ -11,6 +11,7 @@ import { R, OHNE_GEGNER } from '../physik.js?v=n0.122';
 import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.122';
 import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.122';
 import { Wasser, wasserSorte } from './wasser.js?v=n0.122';
+import { Lachen, GISCHT, DUNST } from './faulwasser.js?v=n0.122';
 
 export const W = {
   titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 1800, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9,
@@ -29,7 +30,7 @@ const ZUSTAND = ['ruht', 'steigt', 'gehen', 'hieb', 'kreisel', 'strahl', 'platsc
 const SCHLAEUCHE = ['schlauch_l', 'schlauch_r', 'schlauch_h'], TIEFE = { schlauch_l: 0.78, schlauch_r: 0.73, schlauch_h: 0.85 };
 const zw = (a, b) => a + (b - a) * Math.random();
 const BRUEHE = { tief: '#0d0e04', mitte: '#3f3f16', gischt: '#a39c70', himmelTag: '#5f6054', licht: '#efeccb', kalt: '#a39a4a' };   // faules Wasser, Farben für wasser.js
-const FAUL = '#6f7a22', GISCHT = '#9aa04a', STEIN = '#8f8878', DUNST = '#8f8a58';
+const FAUL = '#6f7a22', STEIN = '#8f8878';
 
 // ---------- Kurven ----------
 // Zusätzliche Kanäle: bn bg br Nicken, Drehen, Rollen der Brust über dem Becken; kn kg Nicken und Drehen des Kopfs; ki Kiefer offen 0…1;
@@ -90,14 +91,14 @@ export class Wassertraeger extends Riese {
     for (const [n, r, a, b] of [['schlauch_l', 0.4, -0.45, -0.85], ['schlauch_r', 0.42, -0.42, -0.8], ['schlauch_h', 0.55, -0.45, -0.95]]) F(n, N[n], r, [0, a, 0], [0, b, 0]);
   }
   warnBauen() {
-    this.seilBauen(); this.lachenBauen(); this.brueheBauen(); this.wundeBauen(); const Z = this.fx.zeichen;
+    this.seilBauen(); this.lachenBild = new Lachen(this.szene, (x, z) => this.boden(x, z), this.fx); this.lachenBild.bauen(); this.brueheBauen(); this.wundeBauen(); const Z = this.fx.zeichen;
     this.warn = { kreis: Z.neu({ art: 'warn', r: 2 }), innen: Z.neu({ art: 'welle', farbe: '#c9a96a' }), ring: Z.neu({ art: 'welle', farbe: '#a8b04a' }), bahn: Z.neu({ art: 'bahn', breite: W.strahl.breite * 2 + 0.5 }), tropfen: Array.from({ length: 8 }, () => Z.neu({ art: 'warn', r: W.regen.r })) };
   }
   neu() {
     Object.assign(this, { ziel_: null, ring: null, getroffen: null, strahlW: null, strahlT: 0, regenO: [], lachen: [], lacheT: 0, becken_: null, getrunken: 0, gestoert: 0, vGeh: 0, krampfBis: 0, klarBis: 0, eimer: null, sanft: 0 });
     this.T = { hieb: 1.2, kreisel: 4, strahl: 3, platsch: 5, regen: 6, trinken: 10 }; this.weg = {}; this.bauchF = [[0, 0], [0, 0]]; this.hVor = null;
     for (const n of SCHLAEUCHE) { this.ziel[n].wert = this.ziel[n].voll = W.schlauch; this.N[n].visible = true; this.N[n + '_leer'].visible = false; } for (const n of ['leib', 'kern']) this.ziel[n].wert = this.ziel[n].voll = 1;
-    if (this.haut) this.haut.emissiveIntensity = 0; if (this.wunde) this.wunde.visible = false; for (const q of this.lachenBild || []) q.m.visible = false;
+    if (this.haut) this.haut.emissiveIntensity = 0; if (this.wunde) this.wunde.visible = false; this.lachenBild?.verstecken();
   }
   get heil() { return SCHLAEUCHE.filter(n => !this.ziel[n].tot).length; }
   get offen() { return this.phase2 && !this.tot; }
@@ -307,28 +308,8 @@ export class Wassertraeger extends Riese {
   }
 
   // ---------- Bild: Lachen, Strahl, Regen ----------
-  lachenBauen() {
-    const B = globalThis.HANDY ? 256 : 512, c = document.createElement('canvas'); c.width = c.height = B; const x = c.getContext('2d'), m = B / 2; let sd = 7; const z = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    const rand = (k, f) => { x.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * 6.2832, r = m * k * (0.86 + 0.06 * Math.sin(a * 3 + 1) + 0.045 * Math.sin(a * 5 + 2.2) + 0.03 * Math.sin(a * 9 + 0.6) + 0.018 * Math.sin(a * 17)); i ? x.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r) : x.moveTo(m + Math.cos(a) * r, m + Math.sin(a) * r); } x.fillStyle = f; x.fill(); };
-    x.filter = `blur(${B / 90}px)`; rand(1.0, 'rgba(30,30,14,.55)'); x.filter = 'none'; rand(0.955, 'rgba(38,42,16,.94)'); rand(0.90, '#20260d'); x.save(); rand(0.88, '#1b210b'); x.clip();
-    // trübe Schlieren, dünner Algenbelag, Schaum am Rand und in Nestern
-    x.filter = `blur(${B / 42}px)`; for (let i = 0; i < 40; i++) { const a = z() * 6.28, r = m * 0.8 * z() ** 0.5, w = (0.03 + 0.08 * z()) * B; x.fillStyle = z() < 0.5 ? `rgba(84,82,34,${0.25 + 0.3 * z()})` : `rgba(12,14,5,${0.3 + 0.3 * z()})`; x.beginPath(); x.ellipse(m + Math.cos(a) * r, m + Math.sin(a) * r, w, w * (0.25 + 0.4 * z()), a + 1.3 + z(), 0, 7); x.fill(); }
-    x.filter = `blur(${B / 300}px)`; for (let i = 0; i < 900; i++) { const g = i % 9, a = g * 0.7 + (z() - 0.5) * 1.1, r = m * (0.18 + 0.075 * g + (z() - 0.5) * 0.16), w = (0.002 + 0.006 * z()) * B; x.fillStyle = `rgba(${104 + 40 * z() | 0},${110 + 30 * z() | 0},${46 + 20 * z() | 0},${0.25 + 0.4 * z()})`; x.beginPath(); x.ellipse(m + Math.cos(a) * r, m + Math.sin(a) * r, w * 1.6, w, z() * 3, 0, 7); x.fill(); }
-    x.filter = 'none'; for (let i = 0; i < 1100; i++) { const nest = i > 620, g = i % 7, a = nest ? g * 0.95 + 0.4 + (z() + z() - 1) * 0.34 : z() * 6.28, r = nest ? m * (0.24 + 0.08 * g + (z() + z() - 1) * 0.10) : m * (0.845 + 0.035 * Math.sin(a * 5 + 2.2) + 0.05 * Math.sin(a * 3 + 1) - 0.07 * z() ** 2), w = (0.0016 + 0.0052 * z() ** 3) * B; x.fillStyle = `rgba(196,190,140,${0.18 + 0.35 * z()})`; x.beginPath(); x.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, w, 0, 7); x.fill(); x.fillStyle = 'rgba(40,40,16,.4)'; x.beginPath(); x.arc(m + Math.cos(a) * r + w * 0.25, m + Math.sin(a) * r + w * 0.25, w * 0.6, 0, 7); x.fill(); } x.restore();
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const n = this.lacheN = [6, 26]; this.lachenBild = Array.from({ length: 10 }, (_, k) => {
-      const g = new T.BufferGeometry(), P = new Float32Array((n[0] * n[1] + 1) * 3), U = new Float32Array((n[0] * n[1] + 1) * 2), N = new Float32Array(P.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), I = []; U[0] = U[1] = 0.5; const w0 = k * 2.4; for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) { const a = j / n[1] * 6.2832, r = (i + 1) / n[0], q = 1 + i * n[1] + j; U[q * 2] = 0.5 + Math.cos(a + w0) * r * 0.5; U[q * 2 + 1] = 0.5 + Math.sin(a + w0) * r * 0.5; const j2 = 1 + i * n[1] + (j + 1) % n[1]; if (!i) I.push(0, j2, q); else { const u = q - n[1], v = j2 - n[1]; I.push(u, v, q, v, j2, q); } }
-      g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(I); const o = new T.Mesh(g, new T.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.3, envMapIntensity: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide })); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 2; o.visible = false; this.szene.add(o); return { m: o, k: '' };
-    });
-  }
   lachenZeichnen(dt) {
-    const M = this.lachenBild; if (!M) return; const [nr, na] = this.lacheN, da = this.tot && this.zt > 0.95 ? [...this.lachen, { x: this.welt2(0, 1.2).x, z: this.welt2(0, 1.2).z, r: 4.2, t: this.zt - 0.95, dauer: 60 }] : this.lachen, belegt = new Set();
-    for (const q of da) {
-      const k = [r2(q.x), r2(q.z)].join(); let b = M.find(e => e.k === k); if (!b) { b = M.find(e => !e.k); if (!b) continue; b.k = k; b.neu = true; } belegt.add(b);
-      const auf = 1 - (1 - klemm(q.t / 0.55, 0, 1)) ** 3, ab = klemm((q.dauer - q.t) / 1.4, 0, 1), r = q.r * (0.25 + 0.75 * auf) * (0.75 + 0.25 * ab); b.m.visible = true; b.m.material.opacity = Math.min(1, auf * 1.6) * ab;
-      if (b.neu || q.t < 0.7 || ab < 1) { b.neu = false; const p = b.m.geometry.attributes.position; p.setXYZ(0, q.x, this.boden(q.x, q.z) + 0.03, q.z); for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = j / na * 6.2832, x = q.x + Math.cos(a) * r * (i + 1) / nr, z = q.z + Math.sin(a) * r * (i + 1) / nr; p.setXYZ(1 + i * na + j, x, this.boden(x, z) + 0.03, z); } p.needsUpdate = true; }
-      if (dt > 0 && ab >= 1 && Math.random() < dt * 1.6 * q.r) { const a = Math.random() * 6.28, f = q.r * 0.75 * Math.random() ** 0.5, o = V(q.x + Math.cos(a) * f, 0, q.z + Math.sin(a) * f); o.y = this.boden(o.x, o.z) + 0.06; if (Math.random() < 0.6) this.fx.splitter?.(o, { n: 3, farbe: GISCHT, tempo: 1.3, dauer: 0.4, groesse: 0.035, stoff: 'wasser', richtung: HOCH }); else this.fx.rauch?.(o, { n: 1, farbe: DUNST, groesse: 0.55, dauer: 1.8, tempo: 0.25 }); }
-    }
-    for (const b of M) if (!belegt.has(b) && b.k) { b.k = ''; b.m.visible = false; }
+    const da = this.tot && this.zt > 0.95 ? [...this.lachen, { x: this.welt2(0, 1.2).x, z: this.welt2(0, 1.2).z, r: 4.2, t: this.zt - 0.95, dauer: 60 }] : this.lachen; this.lachenBild?.zeichnen(da, dt);
   }
   // Der Riss im Bauch (Phase 2): ein Stück der Bauchhaut als eigenes Netz an denselben Gelenken, darauf die gezeichnete Wunde
   wundeBauen() {
