@@ -153,7 +153,7 @@ async function menue({ zurueck = false } = {}) {
     document.body.classList.toggle('einstellungen-offen', !!offen);
     if (!offen) return;
     einpassen(offen);
-    if (fokus) offen.querySelector('[data-code-feld], button.an, .wahl button, .zurueck')?.focus();
+    if (fokus) offen.querySelector('[data-code-feld], button.an, .wahl button, .zurueck')?.focus({ preventScroll: true });
   };
   // Zurück und Esc schließen; im Raum heißt das: Raum verlassen
   // (die Anmeldung beim ersten Betreten bleibt offen, bis Konto oder Gast gewählt ist)

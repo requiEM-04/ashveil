@@ -120,7 +120,9 @@ export class Verfolger {
     this.delleT = (this.delleT ?? 9) + dt;
     const gl = x => { const u = Math.max(0, Math.min(1, x)); return u * u * (3 - 2 * u); };
     this.delle = -(this.delleA || 0) * (this.delleT < 0.08 ? gl(this.delleT / 0.08) : 1 - gl((this.delleT - 0.08) / 0.35));
-    const fov = W.sichtfeld - 12 * this.zielIst + this.tempoSicht + this.stossSicht * ruhe * (1 - this.zielIst);
+    // Hochkant (Handy): sonst bliebe seitlich nur ein schmaler Streifen
+    const hochkant = globalThis.HANDY?.an && this.k.aspect < 0.85 ? 14 : 0;
+    const fov = W.sichtfeld + hochkant - 12 * this.zielIst + this.tempoSicht + this.stossSicht * ruhe * (1 - this.zielIst);
     if (Math.abs(this.k.fov - fov) > 0.01) { this.k.fov = fov; this.k.updateProjectionMatrix(); }
     // Drehpunkt über dem Kopf: in der Höhe weich (Stufen und Sprünge wackeln nicht), seitlich mit leichtem Nachziehen
     const ziel = this._ziel.set(fuss.x, fuss.y + W.kamHoehe, fuss.z);

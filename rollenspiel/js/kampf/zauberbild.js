@@ -73,6 +73,8 @@ function audio() {
 }
 const entsperren = () => { const a = audio(); if (a && a.state !== 'running' && a.state !== 'closed') a.resume().catch(() => {}); };
 addEventListener('pointerdown', entsperren, { capture: true, passive: true });
+// mit dem Finger zählt erst das Abheben als Nutzer-Geste (iPhone)
+for (const t of ['touchend', 'pointerup']) addEventListener(t, entsperren, { capture: true, passive: true });
 addEventListener('keydown', entsperren, { capture: true, passive: true });
 // nach Alt+Tab sofort wieder an (sonst bleibt es bis zum nächsten Klick still)
 const zurueck = () => { if (ctx && document.visibilityState === 'visible') entsperren(); };

@@ -157,7 +157,7 @@ export class Tafel {
     this.einladungen = this.einladungen.filter(e => e.raum !== raum);
     this.einladungen.push({ von, raum });
     this.meldung(`<b>${esc(von.name)}</b> lädt dich ein (Raum ${esc(raum)})`,
-      `<button class="klein-knopf haupt" data-tun="einladungJa" data-raum="${esc(raum)}">Beitreten (J)</button><button class="klein-knopf" data-tun="einladungNein" data-raum="${esc(raum)}">Später</button>`, 20000);
+      `<button class="klein-knopf haupt" data-tun="einladungJa" data-raum="${esc(raum)}">Beitreten${globalThis.HANDY?.an ? '' : ' (J)'}</button><button class="klein-knopf" data-tun="einladungNein" data-raum="${esc(raum)}">Später</button>`, 20000);
     this.neu();
   }
   anfrage(p) {

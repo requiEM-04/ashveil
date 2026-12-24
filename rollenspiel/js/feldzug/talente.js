@@ -45,6 +45,6 @@ export function talente(k) {
   return {
     schritt: (dt, spielt) => { if (waffen.klasse !== klasse || zustand.stufe !== stufe) neu(); tafel.schritt(spielt); },
     // die Meldung des Aufstiegs nennt das neue Talent (start.js hat „Aufgestiegen“ gerade geschrieben)
-    ereignis: ev => { if (ev === 'stufe') queueMicrotask(() => { if (STUFEN.includes(zustand.stufe) && nOffen()) k.anzeige.meldung({ text: 'Stufe ' + zustand.stufe, unter: 'Neues Talent: Taste I' }); }); },
+    ereignis: ev => { if (ev === 'stufe') queueMicrotask(() => { if (STUFEN.includes(zustand.stufe) && nOffen()) k.anzeige.meldung({ text: 'Stufe ' + zustand.stufe, unter: globalThis.HANDY?.an ? 'Neues Talent: oben links' : 'Neues Talent: Taste I' }); }); },
   };
 }

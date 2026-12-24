@@ -45,8 +45,9 @@ export class Steuerung {
   bild(dt, e, kam, plattformen = []) {
     this.ereignis = null;
     // Wunschrichtung relativ zur Kamera
-    const vor = (e.taste('KeyW') ? 1 : 0) - (e.taste('KeyS') ? 1 : 0);
-    const seit = (e.taste('KeyD') ? 1 : 0) - (e.taste('KeyA') ? 1 : 0);
+    const stick = e.stick;   // Daumenstick (touch.js): stufenlos, halb hinausgeschoben geht er langsamer
+    const vor = stick ? -stick.y : (e.taste('KeyW') ? 1 : 0) - (e.taste('KeyS') ? 1 : 0);
+    const seit = stick ? stick.x : (e.taste('KeyD') ? 1 : 0) - (e.taste('KeyA') ? 1 : 0);
     const f = kam.vorne(this._f), r = this._r.set(-f.z, 0, f.x);
     const wunsch = this._w.set(0, 0, 0).addScaledVector(f, vor).addScaledVector(r, seit);
     if (wunsch.lengthSq() > 1) wunsch.normalize();
