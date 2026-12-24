@@ -65,6 +65,9 @@ const LISTE = {
   brecher_kettenriss: ['brecher_kettenriss', 1, 2.11], brecher_stein: ['brecher_stein', 2, 0.81], brecher_glas: ['brecher_glas', 1, 1.35], brecher_bruell: ['brecher_bruell', 1, 0.84],
   // Konstrukt (gleiches Werkzeug)
   konstrukt_schwung: ['konstrukt_schwung', 2, 0.81], konstrukt_schlag: ['konstrukt_schlag', 2, 2.07], konstrukt_tritt: ['konstrukt_tritt', 3, 1.43], konstrukt_eisen: ['konstrukt_eisen', 3, 1.67], konstrukt_glas: ['konstrukt_glas', 2, 1.69], konstrukt_aechzen: ['konstrukt_aechzen', 2, 0.75], konstrukt_erwacht: ['konstrukt_erwacht', 1, 0.74],
+  // Insel 9 Kanonenträger (gleiches Werkzeug)
+  traeger_tritt: ['traeger_tritt', 3, 1.81], traeger_schuss: ['traeger_schuss', 2, 1.50], traeger_lunte: ['traeger_lunte', 2, 0.79], traeger_laden: ['traeger_laden', 1, 0.97], traeger_gitter: ['traeger_gitter', 2, 0.92], traeger_zange: ['traeger_zange', 2, 1.08],
+  traeger_aechzen: ['traeger_aechzen', 2, 0.60], traeger_kern: ['traeger_kern', 1, 0.69], traeger_bersten: ['traeger_bersten', 1, 1.04], traeger_knall: ['traeger_knall', 1, 1.33], traeger_rohr: ['traeger_rohr', 1, 1.46], traeger_verpufft: ['traeger_verpufft', 1, 0.62],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
@@ -101,12 +104,12 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
-    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein',
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas traeger_tritt traeger_bersten',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

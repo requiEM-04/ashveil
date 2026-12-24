@@ -11,6 +11,7 @@ export const GROSSE = {
   glockenleib: async () => (await import('./glockenleib.js?v=n0.121')).Glockenleib,   // Insel 6
   apsis: async () => (await import('./apsis.js?v=n0.121')).Apsis,                     // Insel 7: das Tor mit den drei Pfeilern und das Gefäß
   brueckenbrecher: async () => (await import('./brueckenbrecher.js?v=n0.121')).Brueckenbrecher,   // Insel 8, nach der zweiten Welle
+  kanonentraeger: async () => (await import('./kanonentraeger.js?v=n0.121')).Kanonentraeger,   // Insel 9, nach dem Besessenen
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
 const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig' };
