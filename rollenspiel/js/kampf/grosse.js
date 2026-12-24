@@ -7,8 +7,8 @@
 //   get besiegt() true, sobald er endgültig gefallen ist: Beute und Fortschritt hängen daran
 //   netz (setzt start.js): stand(), folgen(), gastAktion(), Vorbild glockenleib.js   fx, element() (setzt start.js)
 export const GROSSE = {
-  glockenleib: async () => (await import('./glockenleib.js?v=n0.119')).Glockenleib,   // Insel 6
-  apsis: async () => (await import('./apsis.js?v=n0.119')).Apsis,                     // Insel 7: das Tor mit den drei Pfeilern und das Gefäß
+  glockenleib: async () => (await import('./glockenleib.js?v=n0.120')).Glockenleib,   // Insel 6
+  apsis: async () => (await import('./apsis.js?v=n0.120')).Apsis,                     // Insel 7: das Tor mit den drei Pfeilern und das Gefäß
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
 const FERTIG = { apsis: 'torZu' };

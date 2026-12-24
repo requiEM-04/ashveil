@@ -1,6 +1,6 @@
 // Werte im Profil: Kacheln wie bei narrow.one (Zeichen, Wort, Zahl), in drei Gruppen, dazu die letzten Feldzüge.
 // Daten aus zaehler.anzeige(). Nichts zum Anklicken außer den beiden Reitern, kein Ton, Text nicht markierbar (CSS).
-import { INSELN_GESAMT } from '../regionen.js?v=n0.119';
+import { INSELN_GESAMT } from '../regionen.js?v=n0.120';
 
 const ZEICHEN = {
   besiegt: '<path d="M16 5c-6 0-10 4.2-10 9.6 0 3.2 1.5 5.6 3.8 7V26h12.4v-4.4c2.3-1.4 3.8-3.8 3.8-7C26 9.2 22 5 16 5z"/><circle cx="12" cy="15" r="2.1"/><circle cx="20" cy="15" r="2.1"/><path d="M14 26v-3M18 26v-3"/>',

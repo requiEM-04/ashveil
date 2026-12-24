@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.119';
+import { ausgang } from '../../../js/klang.js?v=n0.120';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]

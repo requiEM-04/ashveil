@@ -1,7 +1,7 @@
 // Werte aus dem laufenden Spiel abgreifen (start.js schließt es einmal an): Besiegte, Schaden, Tode, Ultis, Fähigkeiten,
 // Strecke, Sprünge, Spielzeit, Inseln, Räume. Hängt sich an vorhandene Haken (beiSchaden, beiUlti, erfahrung), ändert nichts am Spiel.
 // Zählt nur echtes Spiel: Übungspuppen und Strohmänner geben Erfahrung, aber keine Besiegten; Treffer am Mitspieler zählen nicht.
-import * as Z from './zaehler.js?v=n0.119';
+import * as Z from './zaehler.js?v=n0.120';
 
 // bossArt: marker.boss.art der Insel ('glockenleib' zählt als großer Gegner; 'apsis' sind Pfeiler, keine Gegner)
 export function werteAnschliessen({ waffen, zustand, steuerung, gegner, boss = null, bossArt = null, mitspieler = null, netz = null, ort = {}, heldGilt = () => true }) {

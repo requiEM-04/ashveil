@@ -7,11 +7,11 @@
 // er auf: Druckwelle und Funken am Tor, die Feuerschalen zünden der Reihe nach. Zurück durch das Riss-Tor der Arena.
 // Gilt nur, solange die Krypta nicht gedreht ist (KRYPTA.dreh = 0): der Riss liegt nach −x, das Tor schaut nach −x.
 import * as T from 'drei';
-import { festerQuader, festesNetz, festeSaeule } from './physik.js?v=n0.119';
-import { schachMaterial } from './grafik.js?v=n0.119';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.119';
-import { Feuerstellen } from './kampf/feuerstellen.js?v=n0.119';
-import * as toene from './kampf/toene_datei.js?v=n0.119';
+import { festerQuader, festesNetz, festeSaeule } from './physik.js?v=n0.120';
+import { schachMaterial } from './grafik.js?v=n0.120';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.120';
+import { Feuerstellen } from './kampf/feuerstellen.js?v=n0.120';
+import * as toene from './kampf/toene_datei.js?v=n0.120';
 
 export const ARENA = { x: 0, y: 0, z: -1100 };
 const R_BODEN = 34;                          // Kampffläche
