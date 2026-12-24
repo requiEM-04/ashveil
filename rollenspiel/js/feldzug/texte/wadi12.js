@@ -89,7 +89,7 @@ export const gaertner_ost = {
 
 // ---------- Am Teiler, wenn das Wasser läuft: der Held entscheidet, wie es geteilt wird ----------
 export const teiler = {
-  name: 'Am Wasserteiler', rolle: 'Zwei Gärten, ein Kanal', 
+  name: 'Am Wasserteiler', rolle: 'Zwei Gärten, ein Kanal',
   leute: { yahya_wadi: { name: 'Yahya ibn Rashid', rolle: 'Übersetzer der Häuser der Weisheit' }, gaertner_west: { name: 'Gärtner aus dem Westen', rolle: 'Palmengärten' }, gaertner_ost: { name: 'Gärtner aus dem Osten', rolle: 'Palmengärten' } },
   anfang: ['anfang'],
   knoten: {
