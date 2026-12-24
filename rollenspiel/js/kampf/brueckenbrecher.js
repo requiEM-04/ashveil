@@ -21,18 +21,31 @@ export const W = {
   ansturm: { min: 6, warn: 1.05, ziel: 0.4, tempo: 10.5, max: 17, breite: 1.9, schaden: 32, wucht: 3.0, stecken: 3.1, pause: 10 },
   pranke: { weite: 4.3, warn: 0.92, ziel: 0.36, r: 1.6, schaden: 14, wucht: 1.4, dauer: 1.85, pause: 4.6 },
   wurf: { min: 6, fern: 14, warn: 1.15, flug: 0.85, r: 2.3, schaden: 23, wucht: 1.8, dauer: 2.45, pause: 7 },
-  sprung: { min: 4.5, max: 14, warn: 0.85, ziel: 0.6, flug: 0.62, r: 2.9, schaden: 28, wucht: 2.6, dauer: 3.5, pause: 11 },
+  sprung: { min: 4.5, dicht: 4, max: 14, warn: 0.85, ziel: 0.6, flug: 0.62, r: 2.9, schaden: 28, wucht: 2.6, dauer: 3.5, pause: 11 },
   knien: 6.0, taumeln: 3.0, taumelPause: 16, phase: 2.6,
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'hieb', 'stampf', 'ansturm', 'stecken', 'pranke', 'wurf', 'sprung', 'knien', 'taumeln', 'phase', 'tot'];
 const LAND = W.sprung.warn + W.sprung.flug;
 const TIEF = { stecken: [0.15, W.ansturm.stecken - 0.4], knien: [0.4, W.knien - 0.7], sprung: [LAND + 0.1, W.sprung.dauer - 0.35], taumeln: [0.3, W.taumeln - 0.4] };   // Gefäß vorn unten: auch der Nahkampf erreicht es
+const HOCH = new T.Vector3(0, 1, 0);
+const GRIFF = 4.9, FORT = 5.09;   // knien: da greift er den abgefallenen Rammbock, da lässt er ihn fliegen
 const FL = 0.898, GH = 0.22;   // Rammbock: Pendellänge, halbe Dicke
+// Vorderseite von Käfig und Fallgitter im Raum des Körpers [y, z], von unten nach oben: davor bleibt der Rammbock in jeder Haltung liegen
+const FRONT = [[-1.17, 0.3], [-0.95, 0.58], [-0.81, 0.75], [-0.35, 0.77], [-0.33, 0.88], [0.02, 0.88], [0.2, 0.77], [1.1, 0.66]];
+// Wie weit ein Punkt (y, z) im Raum des Körpers heraus muss, damit r m Platz zur Vorderseite bleiben: [dy, dz] oder null
+const vorDieFront = (y, z, r) => {
+  let best = 1e9, by = 0, bz = 0, innen = false;
+  for (let i = 1; i < FRONT.length; i++) {
+    const [y0, z0] = FRONT[i - 1], [y1, z1] = FRONT[i], ey = y1 - y0, ez = z1 - z0, u = klemm(((y - y0) * ey + (z - z0) * ez) / (ey * ey + ez * ez), 0, 1), qy = y0 + ey * u, qz = z0 + ez * u, d = Math.hypot(y - qy, z - qz);
+    if (y > y0 && y <= y1) innen = z < z0 + (z1 - z0) * (y - y0) / ey; if (d < best) { best = d; by = qy; bz = qz; }
+  }
+  if (!innen && best >= r) return null; const l = best || 1, s = innen ? -(r + best) / l : (r - best) / l; return best < 1e-6 ? [0, r] : [(y - by) * s, (z - bz) * s];
+};
 
 // ---------- Kurven ----------
 // Zusätzliche Kanäle: ra Winkel des Rammbocks (rad, vor +), rk wie fest er geführt wird (1/s², 0 = hängt frei), hf/hu/hr für die Pranke
-// (frei, ausgeholt → unten, Rolle zur Seite)
-const STAND = { x: 0, h: 2.12, z: 0, n: 0.03, r: 0, g: 0, lf: 0, lx: -1.5, ly: 1.4, lz: 1.6, rf: 0, rx: 1.5, ry: 1.4, rz: 1.6, ra: 0, rk: 0, hf: 0, hu: 0 };
+// (frei, ausgeholt → unten, Rolle zur Seite), wf/wu für die Hand, die den losen Rammbock wegwischt (frei, innen → außen)
+const STAND = { x: 0, h: 2.12, z: 0, n: 0.03, r: 0, g: 0, lf: 0, lx: -1.7, ly: 1.4, lz: 1.6, rf: 0, rx: 1.7, ry: 1.4, rz: 1.6, ra: 0, rk: 0, hf: 0, hu: 0, wf: 0, wu: 0 };
 const beide = (x, y, z, f = 1) => ({ lf: f, lx: -x, ly: y, lz: z, rf: f, rx: x, ry: y, rz: z });
 const TIEFE = { h: 1.07, n: 0.7, z: 0.35 };
 export const KURVEN = kurvenFuellen({
@@ -41,11 +54,11 @@ export const KURVEN = kurvenFuellen({
     [1.12, { ly: 2.1, lz: -2.9, r: 0.12 }], [1.42, { h: -2.0, ly: 0.42, lz: -1.8, r: -0.04 }, 'in'], [1.8, { h: -1.9, n: 0.1, r: 0 }], [2.55, { h: 0.5, z: -3.5, n: 0.34 }], [3.0, { h: 1.35, z: -1.9, n: 0.3 }],
     [3.3, { h: 1.7, z: -0.6, n: 0.12, lf: 0, rf: 0 }], [3.6, { h: 2.0, z: 0, n: 0.15 }], [3.85, { h: 2.42, n: -0.24 }], [4.3, { h: 2.36, n: -0.2 }], [4.5, { h: 2.12, n: 0.03 }]],
   gehen: [[0, {}]],
-  hieb: [[0, {}], [0.35, { h: 1.98, ra: 0.25, rk: 30 }], [0.86, { h: 2.3, n: -0.28, z: -0.5, ra: -0.85, rk: 60 }], [W.hieb.warn, { h: 1.86, n: 0.34, z: 0.8, ra: 1.3, rk: 260 }, 'in'], [1.35, { h: 1.9, n: 0.26, z: 0.7, ra: 0.9, rk: 40 }, 'aus'], [1.75, { h: 2.1, n: 0.05, z: 0.1, ra: 0, rk: 0 }], [2.1, {}]],
-  stampf: [[0, {}], [0.3, { h: 1.92, n: 0.16, z: -0.1 }], [0.72, { h: 2.52, n: -0.6, z: -0.72, ...beide(1.35, 3.5, 1.25) }], [0.88, { h: 2.6, n: -0.64, ly: 3.75, ry: 3.75 }], [W.stampf.warn, { h: 1.72, n: 0.3, z: 0.25, ...beide(1.45, 0.4, 1.5) }, 'in'], [1.45, { h: 1.74, n: 0.28 }], [1.8, { h: 1.95, n: 0.12, z: 0.1, lf: 0, rf: 0 }], [2.2, { h: 2.12, n: 0.03, z: 0 }]],
-  ansturm: [[0, {}], [0.45, { h: 1.86, n: 0.02, z: -0.5, ra: 0.5, rk: 40 }], [0.95, { h: 1.78, n: -0.06, z: -0.66, ra: 0.95, rk: 120 }], [1.25, { h: 1.92, n: 0.24, z: 0.25, ra: 1.12, rk: 160 }], [3.5, {}]],
+  hieb: [[0, {}], [0.35, { h: 1.96, n: 0.1, ra: 0.6, rk: 60 }], [0.86, { h: 2.36, n: -0.36, z: -0.3, ra: -0.3, rk: 40 }], [W.hieb.warn, { h: 1.86, n: 0.34, z: 0.8, ra: 1.3, rk: 260 }, 'in'], [1.35, { h: 1.9, n: 0.26, z: 0.7, ra: 0.9, rk: 40 }, 'aus'], [1.75, { h: 2.1, n: 0.05, z: 0.1, ra: 0, rk: 0 }], [2.1, {}]],
+  stampf: [[0, {}], [0.3, { h: 1.92, n: 0.16, z: -0.1 }], [0.72, { h: 2.52, n: -0.6, z: -0.72, ...beide(1.8, 3.5, 1.25) }], [0.88, { h: 2.6, n: -0.64, ly: 3.75, ry: 3.75 }], [W.stampf.warn, { h: 1.72, n: 0.3, z: 0.25, ra: 0.7, rk: 160, ...beide(1.94, 0.4, 1.5) }, 'in'], [1.45, { h: 1.74, n: 0.28, ra: 0.3, rk: 30 }], [1.8, { h: 1.95, n: 0.12, z: 0.1, lf: 0, rf: 0, ra: 0, rk: 0 }], [2.2, { h: 2.12, n: 0.03, z: 0 }]],
+  ansturm: [[0, {}], [0.45, { h: 1.86, n: 0.02, z: -0.3, ra: 0.6, rk: 60 }], [0.95, { h: 1.78, n: -0.06, z: -0.42, ra: 0.95, rk: 120 }], [1.25, { h: 1.92, n: 0.24, z: 0.25, ra: 1.12, rk: 160 }], [3.5, {}]],
   stecken: [[0, { h: 1.7, n: 0.35, z: 0.4, ra: 1.3, rk: 160 }], [0.16, { ...TIEFE, h: 0.98, n: 0.78, ra: 1.5, rk: 120 }, 'in'], [0.5, { ...TIEFE }], [1.6, { ...TIEFE, n: 0.66, r: 0.03 }], [2.5, { ...TIEFE, r: -0.03 }], [W.ansturm.stecken, { h: 2.0, n: 0.05, z: 0, r: 0, ra: 0, rk: 0 }]],
-  knien: [[0, {}], [0.32, { ...TIEFE, h: 0.96, n: 0.8 }, 'in'], [0.7, { ...TIEFE }], [2.4, { ...TIEFE, r: 0.05, n: 0.66 }], [4.2, { ...TIEFE, r: -0.04 }], [5.2, { ...TIEFE }], [W.knien, { h: 2.0, n: 0.03, z: 0, r: 0 }]],
+  knien: [[0, {}], [0.32, { ...TIEFE, h: 0.96, n: 0.8 }, 'in'], [0.7, { ...TIEFE }], [2.4, { ...TIEFE, r: 0.05, n: 0.66 }], [4.2, { ...TIEFE, r: -0.04 }], [4.75, { ...TIEFE, wf: 1, h: 1.12 }], [4.9, { n: 0.62 }], [5.2, { ...TIEFE, h: 1.2, n: 0.56, wu: 1 }, 'in'], [5.6, { h: 1.7, n: 0.25, wf: 0 }], [W.knien, { h: 2.0, n: 0.03, z: 0, r: 0 }]],
   taumeln: [[0, {}], [0.3, { h: 1.5, n: 0.35, r: 0.12 }], [0.8, { h: 1.2, n: 0.62, z: 0.3, r: -0.08 }], [1.6, { r: 0.08 }], [2.4, { r: -0.04 }], [W.taumeln, { h: 2.05, n: 0.03, z: 0, r: 0 }]],
   phase: [[0, {}], [0.4, { h: 1.7, n: 0.34, r: 0.1, ...beide(0.95, 2.3, 1.7) }], [0.95, { h: 2.55, n: -0.42, z: -0.45, r: -0.08, ...beide(1.95, 3.6, 0.9) }, 'aus'], [1.9, { h: 2.6, n: -0.46, r: 0.03, ...beide(2.0, 3.7, 0.8) }], [2.25, { h: 1.9, n: 0.2, z: 0.1, lf: 0, rf: 0 }, 'in'], [W.phase, { h: 2.12, n: 0.03, z: 0, r: 0 }]],
   pranke: [[0, {}], [0.52, { h: 2.36, n: -0.24, z: -0.25, hf: 1, hu: 0, r: 0.13, g: 0.28 }], [0.74, { h: 2.4, n: -0.27 }], [W.pranke.warn, { h: 1.86, n: 0.24, z: 0.35, hu: 1, r: -0.08, g: -0.2 }, 'in'], [1.3, { h: 1.86, n: 0.26 }], [1.6, { h: 2.05, n: 0.08, z: 0.05, hf: 0, r: 0, g: 0 }], [1.85, { h: 2.12, n: 0.03, z: 0 }]],
@@ -67,12 +80,12 @@ export class Brueckenbrecher extends Riese {
     super(o, ART);
     this.haltung = new RiesenPose({ stand: STAND, kurven: KURVEN, aufprall: AUFPRALL, hart: ['stecken', 'knien', 'tot', 'phase'], atem: { gehen: [1.7, 0.02], knien: [4.2, 0.022], stecken: [4.4, 0.02], taumeln: [5, 0.02], tot: [1, 0] },
       zittern: (Z, t) => (Z === 'taumeln' ? 2.2 * Math.max(0, 1 - t / 2.6) : Z === 'phase' ? (t < 1.9 ? 1 : 0) : Z === 'steigt' ? (t > 1.5 && t < 3 ? 0.7 : 0) : Z === 'tot' ? (t < 0.8 ? 1.6 : 0) : Z === 'ansturm' && t < W.ansturm.warn ? 0.6 : 0) });
-    this.rm = { p: V(), v: V(), da: false, s: 0, gier: 0 };
+    this.rm = { p: V(), v: V(), da: false, s: 0, gier: 0, aus: { x: 0, z: 0, g: 0 } };
   }
   gliederBauen() {
     const L = [];
     for (const [s, v] of [['l', -1], ['r', 1]]) {
-      L.push(this.glied({ n: 'arm_' + s, fuss: 'hand_' + s, l1: 1.5, l2: 1.42, heim: [1.66 * v, 0.84], sohle: 0.384, pol: [0.75 * v, 0, -1], vorn: true, hand: s }),
+      L.push(this.glied({ n: 'arm_' + s, fuss: 'hand_' + s, l1: 1.5, l2: 1.42, heim: [1.88 * v, 0.4], sohle: 0.384, pol: [0.75 * v, 0, -1], vorn: true, hand: s }),
         this.glied({ n: 'bein_' + s, fuss: 'fuss_' + s, l1: 0.86, l2: 0.86, heim: [1.06 * v, -0.95], sohle: 0.326, pol: [0.5 * v, 0, 1], vorn: false }));
     }
     return L;
@@ -85,14 +98,14 @@ export class Brueckenbrecher extends Riese {
       F('leib', N['bein_' + s + '_o'], 0.22, [0, -0.1, 0], [0, -0.8, 0]); F('leib', N['bein_' + s + '_u'], 0.24, [0, 0, 0], [0, -0.85, 0]);
       F('kette_' + s, N['kette_' + s], 0.27, [0, 0, 0.05]); F('kette_' + s, N['kette_' + s], 0.13, [0, -0.2, 0], [0, -0.8, 0]);
     }
-    F('leib', N.ramme, 0.24, [-1.15, 0, 0], [1.15, 0, 0], () => !N.ramme.userData.fall); F('gefaess', N.gefaess, 0.5, [0, 0.40, 0]);
+    F('leib', N.ramme, 0.24, [-1.1, 0, 0], [1.1, 0, 0], () => !N.ramme.userData.fall); F('gefaess', N.gefaess, 0.5, [0, 0.40, 0]);
   }
   warnBauen() {
     const Z = this.fx.zeichen; this.warn = { kreis: Z.neu({ art: 'warn', r: 2 }), ring: Z.neu({ art: 'welle', farbe: '#e0a050' }), hieb: Z.neu({ art: 'bahn' }), bahn: Z.neu({ art: 'bahn', breite: W.ansturm.breite * 2 }) };
   }
   neu() {
     Object.assign(this, { ziel_: null, sturm: null, ring: null, getroffen: null, seite: 1, stein: null, luft: 0, taumelBis: 0, ansage: false, geborsten: false });
-    this.aus = { l: false, r: false, ramme: false, phase: false }; this.T = { hieb: 0.6, stampf: 6, ansturm: 4, pranke: 0.5, wurf: 2.5, sprung: 5 }; this.schrittAus = [0, 0, 0, 0]; this.rm.da = false; this.rm.s = 0; this.rm.gier = 0;
+    this.aus = { l: false, r: false, ramme: false, fort: false, phase: false }; this.T = { hieb: 0.6, stampf: 6, ansturm: 4, pranke: 0.5, wurf: 2.5, sprung: 5 }; this.schrittAus = [0, 0, 0, 0]; this.rm.da = false; this.rm.s = 0; this.rm.gier = 0; this.rm.aus = { x: 0, z: 0, g: 0 };
     for (const z of this.alle) z.wert = z.voll = z.name.startsWith('kette') ? W.kette : 1; this.N.stein.visible = false;
     this.N.gefaess.traverse(o => { if (o.isMesh && /glas|ader/.test(o.material.name)) o.visible = true; });
   }
@@ -119,7 +132,8 @@ export class Brueckenbrecher extends Riese {
       case 'gehen': {
         this.drehen(dt, this.zu(ziel.fuss)); const F = this.T, hinten = w > 1.5;
         if (this.ramme && F.ansturm < 0 && d > W.ansturm.min && w < 0.6 && this.sturmPlanen(ziel)) { bald('ansturm', ['brecher_aechzen', { pegel: 1.1 }]); break; }
-        if (this.phase2 && F.sprung < 0 && d > W.sprung.min && d < W.sprung.max) { bald('sprung', ['brecher_aechzen', { pegel: 1.2 }]); this.von = this.p.clone(); this.ziel_ = this.landeplatz(ziel); break; }
+        if (this.phase2 && F.sprung < 0 && d < W.sprung.max && (d > W.sprung.min || F.sprung < -W.sprung.dicht)) {   // steht der Held dicht an ihm, springt er etwas später trotzdem: danach liegt das Gefäß auch für den Nahkampf offen
+          bald('sprung', ['brecher_aechzen', { pegel: 1.2 }]); this.von = this.p.clone(); this.ziel_ = this.landeplatz(ziel); break; }
         if (F.stampf < 0 && (d < W.stampf.weite || (hinten && d < 6))) { bald('stampf', ['brecher_aechzen', { pegel: 1 }]); this.ring = null; break; }
         if (this.ramme && F.hieb < 0 && d < W.hieb.weite && w < W.hieb.winkel) { bald('hieb', ['brecher_kette', { pegel: 1 }]); break; }
         if (F.wurf < 0 && w < 0.8 && d > W.wurf.min && (!this.ramme || d > W.wurf.fern || !this.imFeld(ziel.fuss.x, ziel.fuss.z, -1))) { bald('wurf', ['brecher_stein', { pegel: 0.9, nach: 0.35 }]); this.ziel_ = ziel.fuss.clone(); break; }
@@ -177,7 +191,11 @@ export class Brueckenbrecher extends Riese {
     if (w < 4) return false; this.sturm = { r: e.divideScalar(w), weite: w, weg: 0 }; return true;
   }
   landeplatz(ziel) { const F = this.feld; const p = V(klemm(ziel.fuss.x, F.x0 + 2.2, F.x1 - 2.2), 0, klemm(ziel.fuss.z, F.z0 + 1.7, F.z1 - 1.7)); p.y = this.boden(p.x, p.z); return p; }
-  greifbar(q) { const dx = q.x - this.p.x, dz = q.z - this.p.z, d = Math.hypot(dx, dz) || 1, w = this.blick + klemm(wd(Math.atan2(dx, dz), this.blick), -1.5, 1.5), l = klemm(d, 1.7, 3.5), p = V(this.p.x + Math.sin(w) * l, 0, this.p.z + Math.cos(w) * l); p.y = this.boden(p.x, p.z); return p; }
+  greifbar(q) {
+    const dx = q.x - this.p.x, dz = q.z - this.p.z, d = Math.hypot(dx, dz) || 1, w = klemm(wd(Math.atan2(dx, dz), this.blick), -1.5, 1.5), l = klemm(d, 1.7, 3.5); let x = Math.sin(w) * l, z = Math.cos(w) * l;
+    if (this.ramme && z < 1.8 && Math.abs(x) < 1.9) { if (1.8 - z < 1.9 - Math.abs(x)) z = 1.8; else x = 1.9 * (Math.sign(x) || 1); }   // nicht auf den eigenen Rammbock
+    const p = this.welt2(x, z); p.y = this.boden(p.x, p.z); return p;
+  }
 
   // Mitkämpfer (feldzug/helfer.js): eine Stelle am Leib je Mann, solange er unten liegt
   fuerHelfer(nr) { const q = (this.helferZiel ||= {})[nr] ||= { boss: this, name: 'leib', p: V(), leuchten: 0, wert: 1 }; q.p.copy(this.welt2(nr % 2 ? 1.3 : -1.3, 1.2 - (nr >> 1) * 1.1)); return q; }
@@ -233,11 +251,21 @@ export class Brueckenbrecher extends Riese {
       if (!this.gelandet && t < w) { this.gelandet = true; for (const g of this.glieder) { this.heim(g, g.p); g.t = 1; } }
     } else { this.luft = 0; this.gelandet = false; }
     if (Z === 'tot') { this.glieder.forEach((g, i) => { const u = glatt((t - 0.7 - i * 0.08) / 0.6); this.welt2(g.heim[0] * (1 + 0.32 * u), g.heim[1] + (g.vorn ? 0.75 : -0.35) * u).setY(g.p.y); const h = this.welt2(g.heim[0] * (1 + 0.32 * u), g.heim[1] + (g.vorn ? 0.75 : -0.35) * u); g.p.x += (h.x - g.p.x) * Math.min(1, dt * 9) * u; g.p.z += (h.z - g.p.z) * Math.min(1, dt * 9) * u; g.p.y += (this.boden(g.p.x, g.p.z) - g.p.y) * Math.min(1, dt * 9); g.t = 1; }); return; }
+    // Rammstoß: er wirft sich nach vorn und fängt sich genau zum Schlag auf beiden Händen ab, die Beine setzen nach
+    if (Z !== 'hieb') this.ausfall = 0;
+    else for (const [i, ab, vorn, weit, dauer] of [[1, W.hieb.warn - 0.3, true, W.hieb.vor + 0.35, 0.3], [2, W.hieb.warn - 0.12, false, 0.75, 0.36]]) if (t >= ab && t < ab + 0.2 && this.ausfall < i) {
+      this.ausfall = i; for (const g of this.glieder) if (g.vorn === vorn) { g.von.copy(g.p); this.heim(g, g.nach, this.vorn().multiplyScalar(weit)); g.t = 0; g.dauer = dauer; }
+    }
     this.gang(dt, Z === 'gehen' || (Z === 'ansturm' && t > W.ansturm.warn - 0.05) || t > 0.25);
   }
   aufsetzen(g, i, u) { if (u >= 1 && !this.schrittAus[i]) { this.schrittAus[i] = 1; this.tritt(g, 2); this.haltung.tritt(g.seite, 1, 0); } }
   // Kanäle, die vom Kampf abhängen: Sprunghöhe, die Faust auf ihren Ort
   poseAendern(P) {
+    if (this.zustand === 'knien' && P.wf > 0) {
+      if (this.zt < 4.6 || !this.wisch) this.wisch = Math.sign(this.hinaus().r.dot(this.vorn(this.blick + Math.PI / 2))) || 1; const s = this.wisch, S = s < 0 ? 'l' : 'r', u = P.wu;
+      P[S + 'f'] = P.wf; if (this.zt < GRIFF) this.griff = this.N.ramme.userData.fall ? this.obj.worldToLocal(this.N.ramme.localToWorld(V(s * 0.45, 0, 0))) : V(s * 0.45, 0.2, 1.5); const G = this.griff || V(s * 0.45, 0.2, 1.5);
+      P[S + 'x'] = G.x + s * 2.1 * u; P[S + 'y'] = G.y + 0.62 + 1.5 * u + 0.5 * (1 - P.wf); P[S + 'z'] = G.z + 0.5 * Math.sin(Math.PI * u); P.r -= s * 0.1 * P.wf * (1 - 2 * u); P.g += s * 0.22 * u * P.wf;
+    }
     P.h += this.luft; if (this.luft) { P.ly += this.luft; P.ry += this.luft; }
     if (this.zustand === 'pranke' && this.ziel_) {
       const s = this.seite, S = s < 0 ? 'l' : 'r', o = this.obj.worldToLocal(this.ziel_.clone()), u = P.hu, w = Math.atan2(o.x, o.z), aus = V(s * 1.55 + Math.sin(w) * 0.5, 3.7, 0.5 + Math.cos(w) * 0.6); P.r *= s; P.g *= s;
@@ -248,12 +276,16 @@ export class Brueckenbrecher extends Riese {
     const N = this.N, z = this.ziel, A = this.aus;
     // Teile fallen, sobald der Stand es sagt (beim Gastgeber wie beim Gast)
     if (dt > 0) {
-      for (const s of ['l', 'r']) if (z['kette_' + s].tot && !A[s] && !(this.zustand === 'phase' && this.zt < 0.86)) { A[s] = true; this.kettenBild(s); }
-      if (A.l && A.r && !A.ramme) { A.ramme = true; this.abfallen('ramme', this.vorn(), 0.4, this.zustand === 'phase' ? 1.8 : 0.55, GH, { ton: 'brecher_ramme', bogen: 0.05 }); }
+      for (const s of ['l', 'r']) if (z['kette_' + s].tot && !A[s] && !(this.zustand === 'phase' && this.zt < 0.86) && !(this.tot && this.zt < 0.1)) { A[s] = true; this.kettenBild(s); }
+      if (A.l && A.r && !A.ramme) { A.ramme = true; this.abfallen('ramme', this.vorn(), 0.4, this.zustand === 'phase' ? 1.8 : 0.55, GH, { ton: 'brecher_ramme', bogen: 0.05, flach: true }); }
+      // der lose Balken liegt ihm sonst im Weg: er wischt ihn beim Aufstehen über die Brüstung, beim Losreißen schleudert er ihn davon
+      if (A.ramme && !A.fort && !this.tot && (this.zustand === 'knien' ? this.zt > FORT : this.zustand !== 'phase' || this.zt > 0.88)) { A.fort = true; this.rammeWerfen(); }
       if (this.phase2 && !A.phase && !this.tot && (this.zustand !== 'phase' || this.zt > 0.9)) { A.phase = true; this.phasenBild(); }
       if (this.tot && !this.geborsten && this.zt > 0.12) { this.geborsten = true; this.berstenBild(); }
     }
-    if (!N.ramme.userData.fall) this.rammePosieren(dt, Q);
+    if (!N.ramme.userData.fall) this.rammePosieren(dt, Q); else if (!A.fort && N.ramme.userData.fall.t > 0.6) {
+      const h = this.zustand === 'knien' && this.zt > GRIFF ? N['hand_' + (this.wisch < 0 ? 'l' : 'r')].getWorldPosition(V()) : null; if (h && this.griffVor) N.ramme.position.add(h).sub(this.griffVor); this.griffVor = h; this.rammeDavor();   // der Balken geht mit der Hand mit
+    } else this.griffVor = null;
     for (const s of ['l', 'r']) { this.wehen('tuch_' + s, dt, { max: 0.8 }); this.wehen('tuch_' + s + '2', dt, { dreh: Math.PI, max: 0.8 }); this.wehen('fetzen_' + s, dt, { dreh: 3.49, max: 0.9, traeg: 0.2 }); }
     // Pflasterstein: erst in den Händen, dann im Flug
     const S = N.stein, t = this.zt, B = W.wurf; S.visible = this.zustand === 'wurf' && t > 0.52 && t < B.warn + B.flug;
@@ -264,13 +296,14 @@ export class Brueckenbrecher extends Riese {
   }
   // Rammbock: Pendel an zwei Ketten. Ein Punkt (Mitte der Ringe) schwingt um die Mitte der Haken, die Führung (ra, rk) zieht ihn beim Schlag
   rammePosieren(dt, Q) {
-    const N = this.N, R_ = this.rm, K = N.koerper, al = this.obj.worldToLocal(K.localToWorld(V(-0.8, -0.18, 0.8))), ar = this.obj.worldToLocal(K.localToWorld(V(0.8, -0.18, 0.8))), am = al.clone().add(ar).multiplyScalar(0.5), M = this.obj.localToWorld(am.clone()), vor = this.vorn();
+    const N = this.N, R_ = this.rm, K = N.koerper, qk = K.getWorldQuaternion(new T.Quaternion()), qi = qk.clone().invert(), al = this.obj.worldToLocal(K.localToWorld(V(-0.8, -0.18, 0.8))), ar = this.obj.worldToLocal(K.localToWorld(V(0.8, -0.18, 0.8))), am = al.clone().add(ar).multiplyScalar(0.5), M = this.obj.localToWorld(am.clone()), vor = this.vorn();
     if (!R_.da) { R_.da = true; R_.p.copy(M).y -= FL; R_.v.set(0, 0, 0); R_.m = M.clone(); }
     if (dt > 0) {
       const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, m0 = R_.m, soll = V(), alt = V(), va = M.clone().sub(m0).divideScalar(dt); if (va.lengthSq() > 900) { R_.p.add(M).sub(m0); m0.copy(M); va.set(0, 0, 0); }   // versetzt
       for (let i = 1; i <= n; i++) {
         const a = m0.clone().lerp(M, i / n); alt.copy(R_.p); R_.v.y -= 9.81 * h * 1.3; if (Q.rk > 0.5) { soll.copy(a).addScaledVector(vor, Math.sin(Q.ra) * FL).setY(a.y - Math.cos(Q.ra) * FL); const d = 2 * 0.7 * Math.sqrt(Q.rk) * h; R_.v.addScaledVector(soll.sub(R_.p), Q.rk * h).sub(va).multiplyScalar(1 / (1 + d)).add(va); } R_.v.sub(va).multiplyScalar(1 - 0.5 * h).add(va);
-        R_.p.addScaledVector(R_.v, h); const d = R_.p.clone().sub(a), l = d.length() || 1; if (l > FL) R_.p.copy(a).addScaledVector(d, FL / l); const b = this.boden(R_.p.x, R_.p.z) + GH + 0.262; if (this.zustand !== 'steigt' && R_.p.y < b) R_.p.y = b; R_.v.copy(R_.p).sub(alt).divideScalar(h).clampLength(0, 16);
+        R_.p.addScaledVector(R_.v, h); for (let k = 0; k < 3; k++) { const d = R_.p.clone().sub(a), l = d.length() || 1; if (l > FL) { R_.p.copy(a).addScaledVector(d, FL / l); d.multiplyScalar(FL / l); } const e = d.applyQuaternion(qi), w = 1 + 0.262 / Math.min(l, FL), f = vorDieFront(-0.18 + e.y * w, 0.8 + e.z * w, GH); if (!f) break; R_.p.add(V(0, f[0], f[1]).applyQuaternion(qk)); }
+        const b = this.boden(R_.p.x, R_.p.z) + GH + 0.262; if (this.zustand !== 'steigt' && R_.p.y < b) R_.p.y = b; R_.v.copy(R_.p).sub(alt).divideScalar(h).clampLength(0, 16);
       }
     }
     R_.m = M.clone(); const dir = this.obj.worldToLocal(R_.p.clone()).sub(am), l = dir.length() || 1; dir.divideScalar(l);
@@ -281,10 +314,48 @@ export class Brueckenbrecher extends Riese {
     y.y = Math.max(y.y, 0.45); const z = V().crossVectors(x, y).normalize(); y.crossVectors(z, x).normalize(); const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
     if (s) q.premultiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), -R_.gier)).multiply(new T.Quaternion().setFromAxisAngle(V(0, 0, 1), s > 0 ? R_.s : -R_.s));
     const ring = s ? (s > 0 ? ar : al).clone().addScaledVector(dir, l) : am.clone().addScaledVector(dir, l), arm = s ? V(s > 0 ? 0.8 : -0.8, 0.262, 0) : V(0, 0.262, 0); N.ramme.quaternion.copy(q); N.ramme.position.copy(ring.sub(arm.applyQuaternion(q))); N.ramme.updateMatrixWorld(true);
+    // zuletzt über die ganze Länge: auch schief hängend, am Boden oder unter dem vorgebeugten Käfig bleibt er davor
+    if (dt > 0) this.rammeWeicht(dt); this.rammeDavor();
     // Ketten zeigen vom Haken zu ihrem Ring
-    const qk = K.getWorldQuaternion(new T.Quaternion()).invert();
-    for (const [c, sx] of [['l', -0.8], ['r', 0.8]]) { const k = N['kette_' + c]; if (k.userData.fall) continue; const e = N.ramme.localToWorld(V(sx, 0.262, 0)).sub(K.localToWorld(V(sx, -0.18, 0.8))), L = e.length(); k.quaternion.setFromUnitVectors(V(0, -1, 0), e.divideScalar(L || 1).applyQuaternion(qk)); }
+    for (const [c, sx] of [['l', -0.8], ['r', 0.8]]) { const k = N['kette_' + c]; if (k.userData.fall) continue; const e = N.ramme.localToWorld(V(sx, 0.262, 0)).sub(K.localToWorld(V(sx, -0.18, 0.8))), L = e.length(); k.quaternion.setFromUnitVectors(V(0, -1, 0), e.divideScalar(L || 1).applyQuaternion(qi)); }
     if (s && dt > 0 && this.vGlatt.lengthSq() > 0.8 && Math.random() < dt * 22) this.fx.funken?.(N.ramme.localToWorld(V(s > 0 ? -1.3 : 1.3, -0.2, 0)), '#ffb060', 2, 1.4, 0.35);
+  }
+  // Er hängt an Ketten: stößt er an Arm, Hand oder Bein, gibt er zur Seite nach (Versatz x, z und Drehung g) und pendelt danach zurück
+  rammeWeicht(dt) {
+    const N = this.N, R = N.ramme, A = this.rm.aus, k = Math.exp(-dt * 5), L = [], c = V(), a = V(), u = V(), n = V(); for (const c in A) A[c] *= k;
+    for (const g of this.glieder) { const p = q => this.obj.worldToLocal(q.getWorldPosition(V())), e = p(g.u), f = p(g.f), u0 = f.clone().setY(f.y - g.sohle + 0.2); L.push([e, f, 0.3], [f, u0, 0.36], [u0, u0.clone().setZ(u0.z + 0.2), 0.32]); }
+    const p0 = R.position.clone(), q0 = R.quaternion.clone(), legen = () => { R.position.set(p0.x + A.x, p0.y, p0.z + A.z); R.quaternion.setFromAxisAngle(HOCH, A.g).multiply(q0); };
+    legen();
+    for (let i = 0; i < 6; i++) {
+      let ruhig = true;
+      for (const [f, t, r] of L) {
+        c.copy(R.position); a.set(1, 0, 0).applyQuaternion(R.quaternion); u.copy(t).sub(f); const w = f.clone().sub(c), uu = u.lengthSq(), au = a.dot(u), wa = w.dot(a), wu = w.dot(u), nen = uu - au * au;
+        let v = nen > 1e-5 ? klemm((au * wa - wu) / nen, 0, 1) : 0.5; const s = klemm(wa + v * au, -1.26, 1.26); v = uu > 1e-6 ? klemm((s * au - wu) / uu, 0, 1) : 0;
+        n.copy(c).addScaledVector(a, s).sub(f).addScaledVector(u, -v); const d = n.length(), tief = r + 0.19 - d; if (tief < 0.004) continue;
+        ruhig = false; n.y = 0; const h = n.length(); if (h < 0.02) n.set(0, 0, 1); else n.divideScalar(h); const m = tief / klemm(h / (d || 1), 0.4, 1) * 0.7, rx = a.x * s, rz = a.z * s, hebel = rz * n.x - rx * n.z;
+        A.x = klemm(A.x + n.x * m, -0.55, 0.55); A.z = klemm(A.z + n.z * m, -0.3, 0.9); A.g = klemm(A.g + hebel * m * 0.55, -0.6, 0.6); legen();
+      }
+      if (ruhig) break;
+    }
+    R.updateMatrixWorld(true);
+  }
+  // Der Rammbock liegt oder hängt nie im Käfig: steckt er über seine Länge irgendwo dahinter, rückt er waagrecht nach vorn
+  rammeDavor() {
+    const R = this.N.ramme, K = this.N.koerper, vor = this.vorn();
+    for (let k = 0; k < 4; k++) {
+      let weit = 0; for (const x of [-1.1, -0.8, -0.4, 0, 0.4, 0.8, 1.1]) { const p = K.worldToLocal(R.localToWorld(V(x, 0, 0))), f = Math.abs(p.x) < 1.05 && vorDieFront(p.y, p.z, GH - 0.015); if (f) weit = Math.max(weit, Math.hypot(...f)); }
+      if (weit < 0.004) return; R.position.add(R.parent === this.szene ? vor.clone().multiplyScalar(weit) : V(0, 0, weit)); R.updateMatrixWorld(true);
+    }
+  }
+  // Wohin er den losen Rammbock wirft: über die Brüstung an der näheren Längsseite des Felds, aber nie hinter sich
+  hinaus() {
+    const F = this.feld, laengs = F.z1 - F.z0 > F.x1 - F.x0, vor = this.vorn(), L = laengs ? [[V(-1, 0, 0), this.p.x - F.x0], [V(1, 0, 0), F.x1 - this.p.x]] : [[V(0, 0, -1), this.p.z - F.z0], [V(0, 0, 1), F.z1 - this.p.z]];
+    L.sort((a, b) => a[1] - 6 * Math.min(0, a[0].dot(vor) + 0.25) - b[1] + 6 * Math.min(0, b[0].dot(vor) + 0.25)); return { r: L[0][0], weit: L[0][1] };
+  }
+  rammeWerfen() {
+    const k = this.N.ramme, { r, weit } = this.hinaus(), vor = this.vorn(); k.userData.fall = null;
+    this.abfallen('ramme', r.clone().multiplyScalar(weit + 4).addScaledVector(vor, (this.zustand === 'phase' ? 4 : 1) * (1 - Math.abs(r.dot(vor)))), 2.2, 1, -7, { ton: 'brecher_ramme', bogen: 2.3, dreh: 1.1 * (Math.sign(r.x * vor.z - r.z * vor.x) || 1), fort: true });
+    const p = k.position.clone(); this.ton2('brecher_stein', { p, pegel: 0.8 }); this.ton2('wasser_einschlag', { p: p.clone().addScaledVector(r, weit + 3), pegel: 0.7, tief: 5, nach: 1.05 }); this.staub(p, 5, 1.1);
   }
   kettenBild(s) {
     const k = this.N['kette_' + s], p = k.getWorldPosition(V()), v = s === 'l' ? -1 : 1; this.fx.splitter?.(p.clone(), { n: 22, farbe: '#ff3a2c', tempo: 4.4, dauer: 0.8, groesse: 0.05, stoff: 'glut' }); this.fx.funken?.(p, '#ffb060', 10, 3, 0.5); this.fx.blitz?.(p, '#ff5a4a', 1.3, 0.2);
