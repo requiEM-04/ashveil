@@ -8,7 +8,9 @@
 // k: karte, insel, von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
-const BAUSTEINE = [];
+import { talente } from './talente.js?v=n0.119';
+
+const BAUSTEINE = [talente];
 
 export function anschliessen(k) {
   k.dienste = {};
