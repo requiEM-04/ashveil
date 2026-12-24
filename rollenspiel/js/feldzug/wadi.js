@@ -2,11 +2,11 @@
 // texte/wadi.js und texte/wadi12.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.121';
-import { merken } from './lage.js?v=n0.121';
-import { Reise, WAGEN } from './reise.js?v=n0.121';
-import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.121';
-import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.121';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.122';
+import { merken } from './lage.js?v=n0.122';
+import { Reise, WAGEN } from './reise.js?v=n0.122';
+import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.122';
+import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.122';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const LEUTE12 = { yahya_wadi: [yahya_garten, 'Yahya'], gaertner_west: [gaertner_west, 'dem Gärtner aus dem Westen'], gaertner_ost: [gaertner_ost, 'dem Gärtner aus dem Osten'] };

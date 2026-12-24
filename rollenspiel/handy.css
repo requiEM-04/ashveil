@@ -65,7 +65,7 @@ html.handy #faehig .kreis.f-trank { --d: 46px; right: auto; left: var(--fl); bot
 html.handy #faehig .grund { position: fixed; right: calc(var(--fr) + 6px); bottom: calc(var(--fb) + 226px); font-size: 15px; }
 @media (max-aspect-ratio: 1/1) {
   #fingerKnoepfe .dash { --x: 187; --y: 151; } #fingerKnoepfe .zielen { --x: 146; --y: 202; }
-  #finger .f-hilfe.rechts { left: 54%; bottom: 60%; } #finger .f-hilfe.links { left: var(--fl); bottom: calc(var(--fb) + 222px); }
+  #finger .f-hilfe.rechts { left: 54%; bottom: 41%; } #finger .f-hilfe.links { left: var(--fl); bottom: calc(var(--fb) + 222px); }
 }
 
 /* ---------- Anzeige klein und oben, unten gehören die Ecken den Daumen ---------- */
@@ -92,7 +92,7 @@ html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none 
 html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #netzMeldungen { top: 62px; right: var(--fr); }
 @media (max-aspect-ratio: 1/1) {
   html.handy #meldung { top: 17%; padding-inline: 20px; } html.handy #meldung:not(.ort) { top: 13%; } html.handy #meldung b { font-size: 25px; white-space: normal; width: 88vw; } html.handy #pause .wahl button { padding-inline: .55rem; } html.handy #bossleiste { top: 100px; } html.handy #bossleiste b { width: 62vw; }
-  html.handy #ansprechen { left: 50%; right: auto; transform: translateX(-50%); max-width: 80vw; bottom: calc(var(--fb) + 250px); } html.handy #untertitel { top: 104px; max-width: 86vw; } html.handy body:has(#bossleiste.an) #meldung:not(.ort) { top: 20%; }
+  html.handy #ansprechen { left: 50%; right: auto; transform: translateX(-50%); max-width: 80vw; bottom: calc(var(--fb) + 250px); } html.handy #untertitel, html.handy body:has(#bossleiste.an) #untertitel { top: 156px; width: max-content; max-width: 92vw; } html.handy #feldzugRand { left: calc(var(--fl) + 4px); top: 214px; } html.handy body:has(#bossleiste.an) #meldung:not(.ort) { top: 20%; }
 }
 
 /* ---------- Tafeln: fingergroß, passen auf 330 px Höhe ---------- */

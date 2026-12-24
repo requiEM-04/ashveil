@@ -42,6 +42,7 @@ export const BEUTE = {
   hauptmann: { taler: [18, 28], trank: 0.25, sache: 0.2, aus: ['ring', 'leicht'] },
   magister: { taler: [30, 40], trank: 0.4, sicher: 'sanduhr' },
   besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
+  konstrukt: { taler: [26, 38], trank: 0.35, sache: 0.35, aus: ['ring', 'schliff'] },
 };
 export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, gaerten: { taler: 90, sache: 'maske' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)

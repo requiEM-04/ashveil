@@ -7,11 +7,11 @@
 // marker.boss: { art, p, blick, feld: { x0, x1, z0, z1 }, wach (m), rand (m um das Feld, in dem er wach wird), boden (feste Höhe, z. B. auf einer Brücke; sonst karte.hoehe),
 //   nach + pause (kommt erst, wenn Gruppe i der Insel besiegt ist), sperrt (Gruppe, die so lange liegen bleibt), ausloeser }
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.121';
-import * as toene from './toene_datei.js?v=n0.121';
-import { trefferGlut } from './verkohlen.js?v=n0.121';
-import { lebenEinmal } from './teiltreffer.js?v=n0.121';
-import { fussNick, fussHoch } from './riesenpose.js?v=n0.121';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
+import { trefferGlut } from './verkohlen.js?v=n0.122';
+import { lebenEinmal } from './teiltreffer.js?v=n0.122';
+import { fussNick, fussHoch } from './riesenpose.js?v=n0.122';
 
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const r2 = x => +(+x).toFixed(2);
@@ -207,18 +207,21 @@ export class Riese {
   }
 
   // ---------- Abreißende Teile ----------
-  // Teil n löst sich, kippt in Richtung r (waagrecht) um kipp rad und landet weite m weiter, sein Ursprung dann hoch m über dem Boden
-  abfallen(n, r, kipp, weite, hoch, { ton = 'einschlag_stein', bogen = 0.25, dreh = 0 } = {}) {
+  // Teil n löst sich, kippt in Richtung r (waagrecht) um kipp rad und landet weite m weiter, sein Ursprung dann hoch m über dem Boden;
+  // fort: er fliegt über den Rand des Felds und ist danach weg
+  abfallen(n, r, kipp, weite, hoch, { ton = 'einschlag_stein', bogen = 0.25, dreh = 0, fort = false, flach = false } = {}) {
     const k = this.N[n]; if (k.userData.fall) return; this.szene.attach(k);
     const von = k.position.clone(), q0 = k.quaternion.clone(), nach = von.clone().addScaledVector(r, weite); nach.y = this.boden(nach.x, nach.z) + hoch;
     const q1 = new T.Quaternion().setFromAxisAngle(HOCH, dreh).multiply(new T.Quaternion().setFromAxisAngle(V(r.z, 0, -r.x).normalize(), kipp)).multiply(q0);
-    k.userData.fall = { von, nach, q0, q1, t: 0, dauer: klemm(Math.sqrt(Math.max(0.1, von.y - nach.y) / 4.9), 0.3, 1.1), ton, bogen };
+    if (flach) { const a = X.clone().applyQuaternion(q1), b = a.clone().setY(0).normalize(); q1.premultiply(new T.Quaternion().setFromUnitVectors(a, b)); }   // langes Teil (Achse x) liegt am Ende waagrecht
+    k.userData.fall = { von, nach, q0, q1, t: 0, dauer: klemm(Math.sqrt(Math.max(0.1, von.y - nach.y) / 4.9), 0.3, 1.1), ton, bogen, fort };
   }
   fallen(dt) {
     for (const n in this.ruheLage) {
       const k = this.N[n], f = k.userData.fall; if (!f || f.liegt) continue;
       f.t += dt / f.dauer; const u = Math.min(1, f.t), w = f.t < 1 ? 0 : f.t - 1, prall = w > 0 ? Math.abs(Math.sin(w * 7)) * 0.12 * Math.exp(-w * 3.4) : 0;
       k.position.lerpVectors(f.von, f.nach, u); k.position.y = f.von.y + (f.nach.y - f.von.y) * u * u + Math.sin(Math.PI * u) * f.bogen + prall; k.quaternion.slerpQuaternions(f.q0, f.q1, u ** 1.4);
+      if (f.fort) { if (f.t >= 1) { f.liegt = true; k.visible = false; } continue; }   // über den Rand des Felds: weg
       if (f.t >= 1 && !f.da) { f.da = true; this.staub(k.position, 8, 1.2); toene.spiele(f.ton, { p: k.position, pegel: 0.9, tief: 3 }); this.wackeln(k.position, 6); }
       if (f.t > 2.2) f.liegt = true;
     }
@@ -258,6 +261,7 @@ export class Riese {
   gang(dt, neu, schnell = 1) {
     const tempo = this.vGlatt.length(), G = this.glieder, dauer = klemm(0.95 / (0.8 + tempo * 0.75), 0.2, 0.75) / schnell; let hub = 0, schwer = 0;
     for (const g of G) {
+      if (g.frei > 0.95) { this.heim(g, g.p); g.t = 1; continue; }   // die freie Hand setzt danach wieder an ihrem Platz auf
       const q = this.heim(g, V()); if (Math.hypot(q.x - g.p.x, q.z - g.p.z) > 2.8) { g.p.copy(q); g.t = 1; }   // versetzt (Gast, neuer Anlauf): Fuß gleich an seinen Platz
       if (g.t >= 1) continue;
       g.t = Math.min(1, g.t + dt / g.dauer); if (g.t < 0) continue; g.p.lerpVectors(g.von, g.nach, glatt(g.t)); g.p.y += fussHoch(g.t) * (0.26 + Math.min(0.5, tempo * 0.07)); hub += Math.sin(Math.PI * g.t) / 2; schwer -= g.seite * Math.sin(Math.PI * g.t) / 2;

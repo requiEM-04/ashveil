@@ -9,10 +9,10 @@
 // netz/gegnernetz.js) und schicken Treffer als Aktion mit gb. Modell: modelle/wadi/siegel.glb (region2/werkzeug/wadi_bau.py).
 // marker.boss: { art: 'brunnen', datei, titel, mitte, wasser (Höhe des Beckens), endwelle, merke, nahe (m), siegel: [{ p, blick, liegt, gr,
 //   gruppe (Wache, wacht mit auf), name, leben, herz, lauf: [[x, y | null, z, breite?], …] (null: Boden suchen) }] }
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.121';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.122';
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.121';
-import * as toene from './toene_datei.js?v=n0.121';
+import { R, NUR_WELT } from '../physik.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -157,12 +157,12 @@ export class Brunnen {
     });
     const o = new T.Mesh(this.netzAus(Z, (i, j) => [-1 + j * 2 / 3, wege[i]], i => Math.max(st[i], st[i + 1] ?? 0)), this.fluss);
     o.name = 'lauf_' + S.i; o.renderOrder = 1; o.receiveShadow = true; this.gruppe.add(o); S.lauf = o; S.wege = wege; S.bahn = P;
-    o.geometry.setDrawRange(0, 0);
+    o.geometry.setDrawRange(0, 0); o.visible = false;
   }
   laufStellen(S, m) {
     S.laufM = m; if (!S.lauf) return;
     let n = 0; while (n < S.wege.length && S.wege[n] < m) n++;
-    S.spitze = Math.min(n, S.wege.length - 1); S.lauf.geometry.setDrawRange(0, Math.max(0, n - 1) * 18);
+    S.spitze = Math.min(n, S.wege.length - 1); S.lauf.geometry.setDrawRange(0, Math.max(0, n - 1) * 18); S.lauf.visible = n > 1;   // leer gar nicht zeichnen
   }
 
   // ---------- Fliegen: eine Instanzwolke, je Siegel ein Teil, dazu die geschickten Schwärme ----------

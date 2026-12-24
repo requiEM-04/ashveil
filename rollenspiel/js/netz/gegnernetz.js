@@ -9,8 +9,8 @@
 //  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.121';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.121';
+import * as toene from '../kampf/toene_datei.js?v=n0.122';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
@@ -179,7 +179,7 @@ export class GegnerNetz {
       // liegender Leib (Gruppe der Karte): beim Gast steht er auf, sobald der Gastgeber ihn weckt
       if (g.liegt && ZUSTAND[zi] !== 'lauern') {
         g.liegt = false; g.held.halte(null);
-        if (ZUSTAND[zi] === 'aufstehen') g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 });
+        if (ZUSTAND[zi] === 'aufstehen') g.held.spiele(g.w.auf || 'Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 });
       }
       g.zustand = ZUSTAND[zi] || 'jagen';
       g.sinkZiel = sink || 0; g.sinkTempo = 3;
@@ -187,6 +187,7 @@ export class GegnerNetz {
       g.schweif.an = !!sw;
       const ob = tx && typeof tx === 'object' ? tx : null;
       if (ob && g.w.magier) { g.mfx = ob; g.mfxT = jetzt; g.mfxNeu = true; }
+      if (ob) g.w.eigen?.standNehmen(g, ob);   // Konstrukt: heile Flaschen
       if (ob?.z && g.w.zaeh) g.zaehWeg = true;   // Höllengefäß ist (auch durch fremde Treffer) schon einmal aufgestanden; zurück nur mit wecken
       // Vorstadt (wachsen): Stufe vom Gastgeber; der Körper dunkelt nach, die Augen glühen heller (Ring und Rauch kommen über den Spiegel)
       if (g.gr?.wachsen) {
@@ -205,8 +206,8 @@ export class GegnerNetz {
     try { this.o.wecken(g, p, b, leise); } finally { G.effekte = e; }
     // Gruppe der Karte zurück an die Plätze: wie beim Gastgeber lauern, liegende Leiber wieder hinlegen
     if (leise && g.platz) {
-      g.zustand = 'lauern'; g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
-      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.zustand = 'lauern'; g.liegt = !!g.platz.liegt && g.held.hat(g.w.auf || 'Leib_Aufstehen');
+      g.held.halte(g.liegt ? g.w.auf || 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
       g.wach = g.liegt ? 0 : 0.3;
     }
     g.pause = 0; g.vorhersage = null;
@@ -238,7 +239,7 @@ export class GegnerNetz {
     this.aktionen.push({ i, m: n, l: packen(args) });
     if (n !== 'schaden') return null;
     const [roh, info = {}] = args;
-    const zahl = roh * (this.gegner.schadenFaktor?.(g) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
+    const zahl = roh * (this.gegner.schadenFaktor?.(g, info) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
     const echt = Math.min(zahl, Math.max(0, g.leben));
     g.leben -= zahl;
     // Höllengefäß (zaeh): der erste tödliche Treffer wirft es nur nieder, wie beim Gastgeber (kein Sieg, keine Sieg-Erfahrung)
@@ -306,9 +307,9 @@ export class GegnerNetz {
       const e = [i, r3(g.p.x), r3(g.p.y), r3(g.p.z), r3(g.blick), Math.round(g.leben), Math.max(0, ZUSTAND.indexOf(g.tot ? 'tot' : g.zustand)), r2(g.sink || 0), r2(f), g.schweif.an ? 1 : 0];
       if (g.tot && g.todR) e.push(...g.todR);
       else if (g.w.magier && !g.tot) e.push({ s: r2(Math.max(0, g.schild) / g.w.magier.schild.leben), b: g.bann ? [r2(g.bann.p.x), r2(g.bann.p.y), r2(g.bann.p.z), r2(g.bann.t), r2(g.bann.dauer)] : 0 });
-      else if (!g.tot && ((g.w.zaeh && g.zaehWeg) || g.gr?.stufe)) {
+      else if (!g.tot && ((g.w.zaeh && g.zaehWeg) || g.gr?.stufe || g.w.eigen)) {
         // Höllengefäß: erster tödlicher Treffer schon verbraucht (Vorhersage der Gäste); Vorstadt: Stufe des Besessenen (wachsen)
-        e.push({ ...(g.w.zaeh && g.zaehWeg ? { z: 1 } : {}), ...(g.gr?.stufe ? { st: g.gr.stufe } : {}) });
+        e.push({ ...(g.w.zaeh && g.zaehWeg ? { z: 1 } : {}), ...(g.gr?.stufe ? { st: g.gr.stufe } : {}), ...g.w.eigen?.stand(g) });
       }
       l.push(e);
     }

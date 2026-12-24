@@ -12,7 +12,7 @@ export class Ziele {
           const i = g.handles.get(h);
           if (!i) continue;
           if (i.puppe.tot) return null;
-          if (punkt && i.puppe.kopfAb != null) return { puppe: i.puppe, teil: punkt.y > i.puppe.p.y + i.puppe.kopfAb ? 'kopf' : 'rumpf' };
+          if (punkt && i.puppe.kopfAb != null && !i.fest) return { puppe: i.puppe, teil: punkt.y > i.puppe.p.y + i.puppe.kopfAb ? 'kopf' : 'rumpf' };
           return i;
         }
         return null;

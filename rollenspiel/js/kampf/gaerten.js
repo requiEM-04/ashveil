@@ -8,9 +8,9 @@
 //   becken: { x, z, leer, voll } halbe Maße und Wasserhöhen, rad: { p, dreh, siegel }, siegel: [{ …, tor: { p, dreh }, stand: [x, y, z],
 //   laeufe: [{ ab (m Weg, ab dem dieser Lauf beginnt), p: [[x, y, z, halbe Breite], …] }] }] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.121';
-import * as toene from './toene_datei.js?v=n0.121';
-import { Brunnen } from './brunnen.js?v=n0.121';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
+import { Brunnen } from './brunnen.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;
@@ -69,7 +69,7 @@ export class Gaerten extends Brunnen {
     S.zweige = S.m.laeufe.map((l, i) => { const Z = { i: S.i + '_' + i, p: S.p, m: { lauf: l.p }, ab: l.ab }; super.laufBauen(Z); return Z; });
     S.ende = Math.max(...S.zweige.map(Z => Z.ab + Z.wege[Z.wege.length - 1]));
   }
-  laufStellen(S, m) { S.laufM = m; for (const Z of S.zweige || []) { super.laufStellen(Z, Math.max(0, m - Z.ab)); Z.lauf.visible = m - Z.ab > 0.3; } }
+  laufStellen(S, m) { S.laufM = m; for (const Z of S.zweige || []) super.laufStellen(Z, Math.max(0, m - Z.ab)); }
 
   zuruecksetzen(erst = false) {
     for (const S of this.S) { S.offen = false; S.zieht = false; S.auf = 0; S.gDort = S.g.position.y; if (!erst) S.g.position.y = S.p.y; }

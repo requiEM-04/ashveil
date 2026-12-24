@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.121';
+import { ausgang } from '../../../js/klang.js?v=n0.122';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -33,7 +33,7 @@ const LISTE = {
   wasser_wurf: ['wasser_wurf', 1, 0.85], wasser_einschlag: ['wasser_einschlag', 1, 1.18], wasser_welle: ['wasser_welle', 1, 0.98],   // *
   erde_wurf: ['erde_wurf', 1, 0.95], erde_einschlag: ['erde_einschlag', 2, 1.05], erdwall: ['erdwall', 1, 0.91],   // *
   blut_wurf: ['blut_wurf', 1, 0.96], blut_ring: ['blut_ring', 1, 1.05],   // *
-  blut_strahl: ['blut_strahl', 1, 1.05],   // Runde 13.12.: Mischung aus Druckstrahl + Matsch-Strom (Colinis Sterne 2 + 3)
+  blut_strahl: ['blut_strahl', 1, 1.05],   // Runde 13.12.: Mischung aus Druckstrahl + Matsch-Strom
   // neu: Bewegung
   luft_dash: ['luft_dash', 3, 0.85], rutschen: ['rutschen', 1, 0.64],
   // neu: Krieger (Schwert)
@@ -63,6 +63,8 @@ const LISTE = {
   // Große Gegner, Insel 8 Brückenbrecher (CC0-Schichten über eigenem Körper, inhalt-akt1/grosse-gegner/werkzeug/riesen_ton.py)
   brecher_ramme: ['brecher_ramme', 2, 1.92], brecher_tritt: ['brecher_tritt', 3, 1.88], brecher_kette: ['brecher_kette', 2, 1.38], brecher_aechzen: ['brecher_aechzen', 3, 0.88],
   brecher_kettenriss: ['brecher_kettenriss', 1, 2.11], brecher_stein: ['brecher_stein', 2, 0.81], brecher_glas: ['brecher_glas', 1, 1.35], brecher_bruell: ['brecher_bruell', 1, 0.84],
+  // Konstrukt (gleiches Werkzeug)
+  konstrukt_schwung: ['konstrukt_schwung', 2, 0.81], konstrukt_schlag: ['konstrukt_schlag', 2, 2.07], konstrukt_tritt: ['konstrukt_tritt', 3, 1.43], konstrukt_eisen: ['konstrukt_eisen', 3, 1.67], konstrukt_glas: ['konstrukt_glas', 2, 1.69], konstrukt_aechzen: ['konstrukt_aechzen', 2, 0.75], konstrukt_erwacht: ['konstrukt_erwacht', 1, 0.74],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
@@ -99,12 +101,12 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
     'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

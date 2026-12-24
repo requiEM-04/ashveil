@@ -4,7 +4,7 @@
 //   Körper mit eigenem Stoff (Feuer, Blitzkugel, Brandfleck): eigene Farb-Uniforms, beim Holen aus dem Vorrat gesetzt.
 //   Instanzen in einem gemeinsamen Netz (Ballen, Blitze, Glutbrocken, Gestein): Kennzahl je Instanz, Farbe aus der Tafel hier.
 import * as T from 'drei';
-import { ELEMENTE } from './elemente.js?v=n0.121';
+import { ELEMENTE } from './elemente.js?v=n0.122';
 const { uniformArray, varying, int } = T.TSL;
 
 // Das Element, das gerade gilt (zauberbild.js stilFelder): der eigene Held oder, während ein fremder Zauber läuft, dessen Blatt

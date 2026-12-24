@@ -1,9 +1,9 @@
 // Blitzkugel (Dunkle Blitze): schwarze Rauchkugel, über deren Haut verästelte Entladungen kriechen, darin ein weißglühender Kern.
 // Gleiche Schnittstelle wie feuerKoerper (gruppe, mesh, U, form), damit alle Zauber sie statt der Flamme nehmen können.
 import * as T from 'drei';
-import { blatt, vormult, tafel, kameraHoch, clip, sichtTiefe } from './bilderbuch.js?v=n0.121';
-import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.121';
-import { farbeSetzen } from './elementfarben.js?v=n0.121';
+import { blatt, vormult, tafel, kameraHoch, clip, sichtTiefe } from './bilderbuch.js?v=n0.122';
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.122';
+import { farbeSetzen } from './elementfarben.js?v=n0.122';
 const { Fn, uniform, uv, texture, varying, modelWorldMatrix, vec2, vec3, vec4, float, clamp, max, exp, length, smoothstep, pow, sqrt, sin, cos } = T.TSL;
 
 export const PLASMA = { zeit: uniform(0) };

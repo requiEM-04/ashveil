@@ -1,11 +1,11 @@
 // Beutel und Ausrüstung des Helden: Taler, Sachen, Heiltränke (Taste 1), Beute von Gegnern, großen Gegnern und Truhen. Daten: sachen.js.
 // Drei Plätze wirken über waffen.fk.gaben auf den Kampf. Speicher (stand.js): Bereiche „beutel“ und „ausruestung“. Jeder Spieler hat seinen eigenen.
 // Dienste für andere Bausteine: geben, hat, nehmen, zahlen, taler, bonus (unten); markt() kommt aus markt.js.
-import { bereich, sichern } from './stand.js?v=n0.121';
-import { heldtafel } from './heldtafel.js?v=n0.121';
-import { Beutebild } from './beutebild.js?v=n0.121';
-import { spiele } from '../kampf/toene_datei.js?v=n0.121';
-import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.121';
+import { bereich, sichern } from './stand.js?v=n0.122';
+import { heldtafel } from './heldtafel.js?v=n0.122';
+import { Beutebild } from './beutebild.js?v=n0.122';
+import { spiele } from '../kampf/toene_datei.js?v=n0.122';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.122';
 
 const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten Talentwahl (Stufe 7)
 export const beutelStand = () => bereich('beutel', { taler: 0, sachen: [], traenke: 1, geholt: {}, neu: [] });
@@ -56,7 +56,7 @@ export function beutel(k) {
   const trinken = () => {
     const b = beutelStand();
     if (warte > 0 || b.traenke < 1 || zustand.leben >= zustand.max) { el.classList.remove('nein'); void el.offsetWidth; el.classList.add('nein'); return; }
-    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
+    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil * (1 + gaben.wert('trank'))); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
   };
 
   // ---------- Beute ----------
@@ -73,7 +73,7 @@ export function beutel(k) {
     if (Math.random() < (B.trank || 0)) fallen(ziel.p, 'trank', () => D.geben({ trank: 1 }), i++);
     const frei = (B.aus || []).filter(id => !b.sachen.includes(id)), sicher = B.sicher && !b.geholt[ziel.art] && !b.sachen.includes(B.sicher) ? B.sicher : null;
     if (sicher) { b.geholt[ziel.art] = 1; sichern('beutel'); }
-    const s = sicher || (frei.length && Math.random() < (B.sache || 0) ? frei[Math.floor(Math.random() * frei.length)] : null);
+    const s = sicher || (frei.length && Math.random() < (B.sache || 0) * (1 + gaben.wert('fund')) ? frei[Math.floor(Math.random() * frei.length)] : null);
     if (s) fallen(ziel.p, 'sache', () => D.geben({ sache: s }), i++);
   };
   // Truhen und Beute der Karte: jede einmal je Held

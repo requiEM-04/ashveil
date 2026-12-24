@@ -30,18 +30,19 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.121';
-import * as klang from '../../../js/klang.js?v=n0.121';
-import * as toene from './toene_datei.js?v=n0.121';
-import { AKTIV } from './elemente.js?v=n0.121';
-import { Verkohlen } from './verkohlen.js?v=n0.121';
-import { Held } from '../held.js?v=n0.121';
-import { figurAnziehen } from '../figuren56.js?v=n0.121';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.121';
-import { setzStil, schalt } from './anzeige.js?v=n0.121';
-import { feuerKoerper } from './feuer.js?v=n0.121';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.122';
+import * as klang from '../../../js/klang.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
+import { AKTIV } from './elemente.js?v=n0.122';
+import { Verkohlen } from './verkohlen.js?v=n0.122';
+import { Held } from '../held.js?v=n0.122';
+import { figurAnziehen } from '../figuren56.js?v=n0.122';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.122';
+import { setzStil, schalt } from './anzeige.js?v=n0.122';
+import { feuerKoerper } from './feuer.js?v=n0.122';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.121';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.122';
+import { KONSTRUKT } from './konstrukt.js?v=n0.122';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -75,7 +76,10 @@ const FARBEN = {
 // fest: so viele s vor dem Kontakt halten leichte Treffer den Hieb nicht mehr auf (sonst 0,22); pause: [mindestens, dazu bis zu] s
 // nach einem Hieb bis zum nächsten Angriffsrecht (sonst 1,1 + bis 1,6); wehr: siehe wehrtSich.
 const WEHR_DAUER = 1.4;
+// hüfthohe Mauern: Sprunghöhe, so weit dahinter muss Boden sein, m/s, s davor, so weit daneben sucht er eine Lücke
+const STEIGEN = { hoch: 0.8, weit: 1.4, tempo: 2.4, warten: 0.4, seite: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1] };
 const ARTEN = {
+  konstrukt: KONSTRUKT,   // eigene Datei: Hammerarm, Blutflaschen am Rücken als Schwachstelle
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
@@ -296,7 +300,7 @@ export class Gegner {
     // Verkohlen hat die Materialien gerade gegen Kopien getauscht, die alten zu merken ließe die Augen dunkel
     const augen = [];
     if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^(auge|pupille)/i.test(m.name || '') && m.emissive) { m.color.set('#140406'); m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });
-    if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^Haut/.test(m.name) && m.emissiveMap) { m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } });   // glühende Adern (Leuchtbild in der Haut) gehen mit den Augen
+    if (w.augen) held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (/^Haut/.test(m.name) && m.emissiveMap) { m.emissive.set(w.augen); m.emissiveIntensity = 1.6; augen.push(m); } else if (/^Blutglas/.test(m.name)) augen.push(m); });   // glühende Adern (Leuchtbild in der Haut) und Blut im Glas gehen mit den Augen
     const mats = [];
     held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && !augen.includes(m)) mats.push(m); });
     const umriss = umrissMaterial(), haut = [];
@@ -340,6 +344,7 @@ export class Gegner {
       schweif: this.effekte.schweif('#ff5a4a'),
     };
     this.handles.set(kapsel.collider.handle, { puppe: g, teil: 'rumpf' });
+    w.eigen?.bauen(this, g);
     return g;
   }
 
@@ -368,7 +373,7 @@ export class Gegner {
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
-    g.held.einmalStop();
+    g.held.einmalStop(); g.w.eigen?.wecken(this, g);
     g.held.huelle.visible = true;
     g.held.huelle.position.copy(p); g.held.huelle.rotation.y = blick;
     // Auftauchen: kurzer dunkler Rauch und ein Glimmen am Boden (Gruppen der Karte stehen schon da: leise)
@@ -385,8 +390,8 @@ export class Gegner {
       if (g.w0) Object.assign(g.w, g.w0);
       g.zustand = 'lauern'; g.t = Math.random() * 3; g.wander = null; g.zeigen = 0;
       // liegt wie ein Toter (erstes Bild von Leib_Aufstehen: auf dem Rücken, Kopf 1,8 m hinter dem Platz) und steht erst beim Wecken auf
-      g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
-      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.liegt = !!g.platz.liegt && g.held.hat(g.w.auf || 'Leib_Aufstehen');
+      g.held.halte(g.liegt ? g.w.auf || 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
       g.wach = g.liegt ? 0 : 0.3;
       g.pose = null; g.deckungI = 0; g.schuesse = 0; g.sperre = null;
       g.wegI = 0; g.halt = 0; g.verdacht = 0;
@@ -397,6 +402,7 @@ export class Gegner {
     if (G.zustand !== 'lauern') return;
     G.zustand = 'kampf'; G.t = 0;
     if (G.glieder.some(g => g.w.magier && !g.tot)) this.meldung = { text: 'Der Zirkelmagister', unter: 'Erst den Schild brechen' };
+    const neu = G.glieder.find(g => g.w.hinweis && !g.tot && !(this._gezeigt ||= new Set()).has(g.art)); if (neu) { this._gezeigt.add(neu.art); this.meldung = neu.w.hinweis; }   // Art mit eigener Schwachstelle: einmal je Besuch
     if (G.welle) this.meldung = { text: G.welle.text, unter: G.welle.unter || '' };
     G.glieder.forEach((g, i) => {
       if (g.tot || g.platz?.ruf) return;   // verscharrte Leiber (ruf) holt erst der Magier aus der Erde
@@ -517,7 +523,7 @@ export class Gegner {
     g.kapsel.setzen(V(0, -50, 0));
     g.held.huelle.visible = false;
     g.held.huelle.position.y = -50;
-    g.fall?.zurueck(); g.fall = null;
+    g.fall?.zurueck(); g.fall = null; g.w.eigen?.schlafen(this, g);
     g.schweif.an = false;
     g.leiste.classList.remove('an');
   }
@@ -563,13 +569,14 @@ export class Gegner {
     return name === art ? 0 : dauer;
   }
   // reaktion (Klassen-Kits): leicht = zuckt und hält Stand, schwer = taumelt, um = wirft um, keine; sonst nach Wucht
-  schaden(g, n, { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1, liegen = null } = {}) {
+  schaden(g, n, info = {}) {
+    const { richtung = V(0, 0, 1), wucht = 0.5, reaktion = null, leuchten = 1, liegen = null } = info;
     if (g.tot) return null;
     const hinterhalt = g.gr?.hinterhalt && g.gr.zustand === 'lauern' ? g.gr.hinterhalt : 0;
     if (g.gr) this.gruppeWecken(g.gr);
     if (hinterhalt) { n *= hinterhalt; this.meldung = { text: 'Hinterhalt', unter: 'Der erste Treffer aus dem Dunkel zählt ' + hinterhalt.toString().replace('.', ',') + '-fach' }; }
     if (g.w.magier && g.schild > 0) return this.schildTreffer(g, n, richtung);   // Magier: erst der Schild
-    if (g.gr) n *= this.schadenFaktor(g);   // gestärkte Glieder (staerken) nehmen weniger
+    if (g.gr || g.w.eigen) n *= this.schadenFaktor(g, info);   // gestärkte Glieder (staerken) nehmen weniger
     if (g.platz?.ruf && g.zustand === 'lauern' && g.liegt) { g.zustand = 'aufstehen'; g.t = 0.1; g.auf = false; }   // verscharrt und getroffen: steht auf
     const echt = Math.min(n, Math.max(0, g.leben));   // Erfahrung nur für Schaden, den das Leben wirklich trägt
     g.leben -= n;
@@ -579,8 +586,10 @@ export class Gegner {
     if (g.liegt && g.zustand !== 'aufstehen') { g.held.halte(null); g.liegt = false; }
     else if (this.phase === 'ruhe' && !g.gr) this.phase = 'kampf';   // nur Wellen-Gegner starten den Testkampf (sonst „Kampf abgebrochen“ auf den Inseln)
     if (g.leben <= 0 && g.w.zaeh && !g.zaehWeg) return this.wiederAuf(g, richtung, echt);
-    if (g.leben <= 0) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
-    const fest = g.w.standhaft && n < 45, seite = this.seite(g, richtung);
+    const bricht = g.leben > 0 && g.w.eigen?.treffer(this, g, n, info), kniet = g.w.eigen && g.zustand === 'taumeln' && g.t > 1;
+    if (g.leben <= 0 || bricht) { this.sterben(g, richtung); return { xp: echt + g.w.xp, besiegt: true }; }
+    if (kniet) return { xp: echt };   // geht gerade in die Knie: kein zweites Taumeln
+    const fest = g.w.standhaft && n < (g.w.haelt ?? 45), seite = this.seite(g, richtung);
     const schwer = reaktion ? reaktion === 'schwer' || reaktion === 'um' : wucht >= 0.85 || n >= 30;
     if (g.zustand === 'betaeubt' || reaktion === 'keine') { /* betäubt: zuckt weiter, kein Taumeln */ }
     else if (reaktion === 'um' && !fest && g.held.hat('Treffer_Umgeworfen')) {
@@ -621,7 +630,7 @@ export class Gegner {
     }
     return best;
   }
-  schadenFaktor(g) { return g.schild > 0 ? 0 : this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1; }   // Schild: nichts (Vorhersage der Gäste)
+  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // Schild: nichts (Vorhersage der Gäste)
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
@@ -659,7 +668,7 @@ export class Gegner {
     return { xp: echt };
   }
   sterben(g, r) {
-    this.abbrechen(g);
+    this.abbrechen(g); g.w.eigen?.sterben(this, g);
     g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0; g.langsam = 0; g.nass = 0;
     g.kapsel.collider.setEnabled(false);
     // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
@@ -856,7 +865,7 @@ export class Gegner {
       // steht nacheinander auf (Leib_Aufstehen), erst danach jagt er
       g.t -= dt; dreh = 0;
       if (!g.auf && g.t <= 0) {
-        g.auf = true; g.held.halte(null); g.t = Math.max(0.5, (g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 }) || 2) - 0.25);
+        g.auf = true; g.held.halte(null); g.t = Math.max(0.5, (g.held.spiele(g.w.auf || 'Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 }) || 2) - 0.25); g.w.eigen?.erwacht(this, g);
         if (g.platz?.wasser) {   // bricht aus dem Kolk: Gischt und Wellenring auf der Wasserfläche
           const ob = V(g.p.x - Math.sin(g.blick) * 0.9, g.p.y + 0.9, g.p.z - Math.cos(g.blick) * 0.9);
           this.effekte.splitter(ob, { n: 46, farbe: '#8fa3a0', tempo: 3.2, richtung: V(0, 1, 0), dauer: 0.8, groesse: 0.07, stoff: 'wasser' });
@@ -894,13 +903,14 @@ export class Gegner {
       const a = g.angriff;
       a.t += dt;
       // bis kurz vor dem Kontakt zum Helden drehen, danach steht der Hieb fest
-      dreh = a.t < a.kontakt - 0.15 ? 5 : 0;
+      dreh = a.t < a.kontakt - (a.def.fest ?? 0.15) ? a.def.dreh ?? 5 : 0;
       // Ausfallschritt, wenn der Held zurückweicht
-      if (a.t > a.kontakt - 0.32 && a.t < a.kontakt - 0.04 && d > w.reichweite - 0.5) { ziel = H; tempo = Math.min(3.2, w.lauf * 2); }
+      if (a.def.ausfall !== false && a.t > a.kontakt - 0.32 && a.t < a.kontakt - 0.04 && d > w.reichweite - 0.5) { ziel = H; tempo = Math.min(3.2, w.lauf * 2); }
+      if (a.def.satz) w.eigen?.satz(this, g, a, H, dt);
       // Gehaltenes Ausholen (schwerer Hieb): nach der Pause weiterspielen
       if (a.halt && !a.halt.weiter && a.t >= a.halt.bis) { a.halt.weiter = true; g.held.weiter({ bis: a.def.bis, tempo: a.def.tempo }); }
       // Warnung an der Klinge: kurz 0,34 s vor dem Kontakt, schwer 0,6 s vorher und länger
-      if (!a.warn && a.t >= a.kontakt - (a.def.schwer ? 0.6 : 0.34)) {
+      if (!a.warn && a.t >= a.kontakt - (a.def.warn ?? (a.def.schwer ? 0.6 : 0.34))) {
         a.warn = true;
         const spitze = this.spitze(g);
         if (spitze) { this.effekte.blitz(spitze, '#ff3b2f', (a.def.schwer ? 0.9 : 0.75) * w.groesse, a.def.schwer ? 0.4 : 0.22); this.effekte.funken(spitze, '#ff6a4a', a.def.schwer ? 8 : 5, 2, 0.3); }
@@ -908,12 +918,14 @@ export class Gegner {
       if (!a.ton && a.t >= a.kontakt - 0.12) { a.ton = true; const ton = w.ton || 'wusch'; this.beiTon?.(g, ton); if (!toene.spiele(ton, { p: g.p, tief: 1, pegel: 0.85 })) klang.daneben(); }
       g.schweif.an = a.t > a.kontakt - 0.2 && a.t < a.kontakt + 0.08;
       if (!a.erledigt && a.t >= a.kontakt) {
-        a.erledigt = true;
-        const vorn = Math.abs(wd(zuHeld, g.blick)) < 0.95;
-        if (!heldTot && vorn && d < w.reichweite + 0.25 && Math.abs(H.y - g.p.y) < 1.0) {
+        a.erledigt = true; w.eigen?.kontakt(this, g, a);
+        // alle: jeder Held davor, sonst nur der, dem der Hieb galt
+        for (const h of a.def.alle && this._helden || [{ id: g.zielId ?? null, fuss: H, tot: heldTot }]) {
+          const mitte = a.mitte || g.p, hx = h.fuss.x - mitte.x, hz = h.fuss.z - mitte.z;   // a.mitte: Einschlag vor ihm (Sprungschlag), trifft rundum
+          if (h.tot || !a.mitte && Math.abs(wd(Math.atan2(hx, hz), g.blick)) >= (a.def.bogen ?? 0.95) || Math.hypot(hx, hz) >= (a.def.weite ?? w.reichweite) + 0.25 || Math.abs(h.fuss.y - g.p.y) >= 1.0) continue;
           // Gift ab 3 Stapeln (Pesthauch): geschwächt, macht weniger Schaden (g.schwaechung aus waffen.js)
           this.beiTreffer?.({ schaden: Math.round(w.schaden * (a.def.schwer ? 1.5 : 1) * (0.9 + Math.random() * 0.2) * (1 - (g.schwaechung || 0))),
-            richtung: V(dx, 0, dz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g, ziel: g.zielId ?? null });
+            richtung: V(hx, 0, hz).normalize(), wucht: a.def.schwer ? 1 : w.wucht, schwer: !!a.def.schwer, von: g, ziel: h.id ?? null });
         }
       }
       if (a.t >= a.ende) {
@@ -936,7 +948,8 @@ export class Gegner {
       } else if (g.token) {
         // zwei Angreifer schlagen nicht im selben Augenblick zu: am selben Helden mindestens 0,5 s zwischen zwei Hieben
         const hieb = this._hieb || (this._hieb = new Map());
-        if (d <= w.reichweite - 0.15 && Math.abs(wd(zuHeld, g.blick)) < 0.45) {
+        if (w.eigen?.weit(this, g, H, d, wd(zuHeld, g.blick), dt)) this.angreifen(g, w.sprung);
+        else if (d <= w.reichweite - 0.15 && Math.abs(wd(zuHeld, g.blick)) < 0.45) {
           if (this.uhr - (hieb.get(g.zielId) ?? -9) > 0.5) { hieb.set(g.zielId, this.uhr); this.angreifen(g); }
         } else ziel = H;
       } else {
@@ -981,8 +994,35 @@ export class Gegner {
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0) + ux, zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0) + uz; g.zug = null;
     if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
-    g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+    if (g.seitT > 0 && g.zustand === 'jagen') { g.seitT -= dt; g.v.set(g.seitR.x * STEIGEN.tempo, 0, g.seitR.z * STEIGEN.tempo); if (g.seitT <= 0) this.absprung(g); }
+    else if (g.steigT > 0) { g.steigT -= dt; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
+    const m = g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, null, null, dt);
+    if (dt > 0 && !w.fern && !w.magier) this.mauerSteigen(g, m, dt);
   }
+  // Hüfthohe Mauer im Weg (Brüstung im Kreuzgang, Beet, Bank): gangFrei blickt darüber hinweg, die Kapsel steigt aber nur 42 cm. Wer eine
+  // Weile dagegenläuft, steigt hinüber, wenn darüber Platz und dahinter Boden ist, notfalls ein Stück daneben (zwischen zwei Säulen).
+  // Sonst stand er dort für immer und der Held war sicher
+  mauerSteigen(g, m, dt) {
+    const v = Math.hypot(g.v.x, g.v.z);
+    if (g.zustand !== 'jagen' || g.seitT > 0 || !g.kapsel.amBoden || v < 0.5 || Math.hypot(m.x, m.z) > v * dt * 0.4) { g.klemmT = Math.max(0, (g.klemmT || 0) - dt); return; }
+    if ((g.klemmT = (g.klemmT || 0) + dt) < STEIGEN.warten) return;
+    g.klemmT = 0;
+    let r = V(g.v.x / v, 0, g.v.z / v), best = -0.5;   // gerade auf die Wand zu, die am meisten im Weg steht
+    for (const n of g.kapsel.waende) { const k = (g.v.x * n.x + g.v.z * n.z) / v; if (k < best) { best = k; r = V(-n.x, 0, -n.z); } }
+    const o = V(), strecke = (hoch, vor, seit, dir, l) => freieStrecke(this.welt, o.set(g.p.x + r.x * vor - r.z * seit, g.p.y + hoch, g.p.z + r.z * vor + r.x * seit), dir, l, g.kapsel.collider);
+    if (strecke(0.5, 0, 0, r, 1) > 0.95) return;   // nichts Niedriges davor
+    const h = STEIGEN.hoch + 0.3, frei = s => [-0.3, 0, 0.3].every(k => strecke(h, 0, s + k, r, STEIGEN.weit) > STEIGEN.weit - 0.05);
+    for (const s of STEIGEN.seite) {
+      if (!frei(s) || s && strecke(0.5, 0, 0, V(-r.z * Math.sign(s), 0, r.x * Math.sign(s)), Math.abs(s) + 0.3) < Math.abs(s) + 0.25) continue;
+      const boden = strecke(h, STEIGEN.weit, s, V(0, -1, 0), 2.4) - h;   // so viel tiefer als hier liegt der Boden dahinter
+      if (boden > 0.9 || boden < -0.5) continue;
+      g.steigR = r;
+      if (s) { g.seitR = V(-r.z * Math.sign(s), 0, r.x * Math.sign(s)); g.seitT = Math.abs(s) / STEIGEN.tempo; } else this.absprung(g);
+      return;
+    }
+    g.tiefBis = this.uhr + 4; g.umweg = null; g.umwegT = 0;   // hier geht es nicht hinüber: eine Weile auch niedrige Mauern als Hindernis sehen und außen herum
+  }
+  absprung(g) { g.hochV = Math.sqrt(2 * 22 * STEIGEN.hoch); g.steigT = 0.5; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
   // Umweg: Ist der gerade Weg zum Helden versperrt, geht der Gegner dessen Spur nach (jüngster Punkt, den er geradeaus erreicht; dort
   // ist der Held gelaufen, also ist Platz). Sieht er keinen Punkt der Spur, sucht er rundum eine Stelle, von der aus es weitergeht.
   // Alle 0,3 s neu, solange der Weg versperrt ist
@@ -1016,8 +1056,8 @@ export class Gegner {
     if (e < 0.4) return Math.abs(dy) < 1.2;
     const o = this._go || (this._go = V()), r = this._gr || (this._gr = V());
     r.set(dx / l, dy / l, dz / l);
-    for (const s of [-0.3, 0.3]) {
-      o.set(a.x - dz / e * s, a.y + 0.75, a.z + dx / e * s);
+    for (const s of [-0.3, 0.3]) for (const h of g.tiefBis > this.uhr ? [0.75, 0.5] : [0.75]) {
+      o.set(a.x - dz / e * s, a.y + h, a.z + dx / e * s);
       if (freieStrecke(this.welt, o, r, l, g.kapsel.collider) < l - 0.55) return false;
     }
     return true;
@@ -1250,8 +1290,8 @@ export class Gegner {
       if (g.aktiv && !g.tot) continue;
       this.wecken(g, g.platz.p.clone(), g.platz.blick, true);
       g.zustand = 'lauern'; g.t = Math.random() * 3; g.wander = null; g.zeigen = 0;
-      g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
-      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.liegt = !!g.platz.liegt && g.held.hat(g.w.auf || 'Leib_Aufstehen');
+      g.held.halte(g.liegt ? g.w.auf || 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
       g.wach = g.liegt ? 0 : 0.3; g.pose = null;
     }
     const wahl = G.glieder.filter(ruht).sort((a, b) => a.p.distanceToSquared(von) - b.p.distanceToSquared(von)).slice(0, frei);
@@ -1406,8 +1446,7 @@ export class Gegner {
     this._droh = this.uhr; g.drohT = 7 + Math.random() * 8;
     g.held.spiele('Feind_Drohen', { ein: 0.2, aus: 0.35 });
   }
-  angreifen(g) {
-    const def = g.w.angriffe[g.folge++ % g.w.angriffe.length];
+  angreifen(g, def = g.w.angriffe[g.folge++ % g.w.angriffe.length]) {
     const neu = (def.clips || []).filter(([n]) => g.held.hat(n));
     if (neu.length) {
       const h = def.halt && def.apex != null ? def.halt : 0, zeit = x => (x - def.von) / def.tempo + h, kontakt = zeit(def.kontakt);
@@ -1430,7 +1469,8 @@ export class Gegner {
   }
 
   spitze(g) {
-    const ws = g.held.waffen.schwert;
+    const ws = g.held.waffen.schwert, S = g.w.spitze;
+    if (S) { const k = g.arm ??= g.held.innen.getObjectByName(S[0]) || null; if (!k) return null; k.updateWorldMatrix(true, false); return k.localToWorld(V(0, (S[1] + S[2]) / 2, 0)); }
     if (!ws) {   // ohne Waffe (Leib): Warnung an der rechten Hand
       const hand = g.hand ??= g.held.innen.getObjectByName('WristR') || null;
       if (!hand) return null;
@@ -1497,9 +1537,10 @@ export class Gegner {
         const ws = g.held.waffen.schwert;
         // ohne sichtbare Klinge (Besessener schlägt mit der Hand) hängt der Schweif an der Hand statt an einem unsichtbaren Schwert
         const K = ws && !ws.halter.visible ? HAND : KLINGE;
-        if (ws) { ws.obj.updateWorldMatrix(true, false); g.schweif.lage(ws.obj.localToWorld(V(0, 0, K[0])), ws.obj.localToWorld(V(0, 0, K[1]))); }
+        if (g.w.spitze && this.spitze(g)) g.schweif.lage(g.arm.localToWorld(V(0, g.w.spitze[1], 0)), g.arm.localToWorld(V(0, g.w.spitze[2], 0)));
+        else if (ws) { ws.obj.updateWorldMatrix(true, false); g.schweif.lage(ws.obj.localToWorld(V(0, 0, K[0])), ws.obj.localToWorld(V(0, 0, K[1]))); }
       }
-      g.schweif.bild(dt);
+      g.schweif.bild(dt); g.w.eigen?.bild(this, g, dt);
       if (g.laterne) this.laterneBild(g, dt);
       // Aufleuchten bei Treffern
       g.leuchten = Math.max(0, g.leuchten - dt * 5);

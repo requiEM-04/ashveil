@@ -11,31 +11,31 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.121';
-import { durchsicht } from './durchsicht.js?v=n0.121';
-import { Wald } from './wald.js?v=n0.121';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.121';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.121';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.121';
-import { spiele } from './kampf/toene_datei.js?v=n0.121';
-import { Irrlicht } from './irrlicht.js?v=n0.121';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.121';
-import { leuteSetzen } from './feldzug/leute.js?v=n0.121';
-import { clipDateienDazu, Held } from './held.js?v=n0.121';
-import { figurAnziehen } from './figuren56.js?v=n0.121';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.121';
-import { rauschTextur } from './rauschen.js?v=n0.121';
-import { Bildfiguren } from './bildfiguren.js?v=n0.121';
-import { SICHT } from './sicht.js?v=n0.121';
-import { Sammelzug } from './sammelzug.js?v=n0.121';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.121';
-import { Schattenwurf } from './schattenwurf.js?v=n0.121';
-import { Bewuchs } from './bewuchs.js?v=n0.121';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.121';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.121';
-import { wagenDazu } from './feldzug/reise.js?v=n0.121';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.121';
-import { regionVon, datei } from './regionen.js?v=n0.121';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.122';
+import { durchsicht } from './durchsicht.js?v=n0.122';
+import { Wald } from './wald.js?v=n0.122';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.122';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.122';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.122';
+import { spiele } from './kampf/toene_datei.js?v=n0.122';
+import { Irrlicht } from './irrlicht.js?v=n0.122';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.122';
+import { leuteSetzen } from './feldzug/leute.js?v=n0.122';
+import { clipDateienDazu, Held } from './held.js?v=n0.122';
+import { figurAnziehen } from './figuren56.js?v=n0.122';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.122';
+import { rauschTextur } from './rauschen.js?v=n0.122';
+import { Bildfiguren } from './bildfiguren.js?v=n0.122';
+import { SICHT } from './sicht.js?v=n0.122';
+import { Sammelzug } from './sammelzug.js?v=n0.122';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.122';
+import { Schattenwurf } from './schattenwurf.js?v=n0.122';
+import { Bewuchs } from './bewuchs.js?v=n0.122';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.122';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.122';
+import { wagenDazu } from './feldzug/reise.js?v=n0.122';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.122';
+import { regionVon, datei } from './regionen.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -70,6 +70,7 @@ export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
   leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
+  if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(pfad(D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
