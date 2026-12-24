@@ -82,6 +82,7 @@ export function geschichte(k) {
   // Für Bausteine nach diesem (eine weitere Region, ein eigener Auftrag): Gespräche, Untertitel und Folgen mitbenutzen. Personen wie in texte/,
   // eigene Aufträge kommen in AUFTRAEGE (auftraege.js), Leute und Mächte in FIGUREN und MAECHTE (lage.js)
   k.dienste.erzaehlen = {
+    statt: {},   // art: L => Person | null, ersetzt das Gespräch einer Figur von Akt 1 (der nächste Akt beginnt bei ihr)
     lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => U.sagen(text, wer), folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
     beiEnde: (id, f) => { beiEnde[id] = f; }, aktion: (name, f) => { G.aktionen[name] = f; },
     // f aus k.figuren, wen: „Mit … reden“
@@ -105,7 +106,7 @@ export function geschichte(k) {
     const P = LEUTE[f.art], wache = LAGER.WACHEN[f.art] || (I === '9' && f.art.startsWith('stadtwache') && BRUECKE.STADTWACHE);
     if (P?.knoten && NAMEN[f.art]) {
       k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + NAMEN[f.art] + ' reden', wenn: () => !G.offen && !(imRat && NACH_RAT[f.art] && !L.merke('archiv_fertig')),
-        los: () => G.starten(f.art, nachRat(f.art, P), { rollen: { [f.art]: f }, wer: f.art }) });
+        los: () => G.starten(f.art, k.dienste.erzaehlen.statt[f.art]?.(L) || nachRat(f.art, P), { rollen: { [f.art]: f }, wer: f.art }) });
     } else if (wache) {
       let nr = 0; const reden = () => { const l = wache(L); U.sofort(l[nr++ % l.length], 'Wache'); };
       k.ansprechen.neu({ p: () => f.k.huelle.position, r: 2.8, text: 'Mit der Wache reden', wenn: () => !G.offen, los: reden });

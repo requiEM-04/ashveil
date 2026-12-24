@@ -821,7 +821,7 @@ async function start() {
     const uhr0 = waffen.zeit.uhren(dt, { gefroren: waffen.gefroren });
     for (const pl of plattformen) { pl.pAlt = pl.p; pl.bild(uhr0.welt); }   // bild() legt eine neue Lage an, die alte bleibt für die Grafik
     // Gefallen: keine Eingabe, nach 3,5 s am Rand des Kampfplatzes weiter
-    const spielt = eingabe.gefangen && !zustand.tot && !waffen.fremdHalt;   // Ulti des Mitspielers: alle halten inne
+    const spielt = eingabe.gefangen && !zustand.tot && !waffen.fremdHalt && !uebergang?.unterwegs;   // Ulti des Mitspielers: alle halten inne
     if (zustand.tot) {
       fallZeit += uhr0.welt;
       // Tod: nach kurzer Zeit an einem zufälligen Wiederkehr-Punkt, 3 s Schutz
@@ -918,7 +918,7 @@ async function start() {
   const kartenGruppe = grafik.szene.children.find(o => /^elbfurt_insel/.test(o.name)) || null;
   feldzug = anschliessen({
     karte: ORT.karte, insel: ORT.insel, von: kq.get('von'), an: kq.get('an'), marker, gruppe: kartenGruppe, figuren: kartenGruppe?.userData.figuren || [], test: TESTKARTE,
-    held, steuerung, waffen, zustand, gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln,
+    held, steuerung, waffen, zustand, gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang,
   });
   if (window.__tg) Object.assign(window.__tg, { feldzug, ansprechen, tafeln });
   // Handy: Stick, Knöpfe und Blick mit den Fingern (nach dem Feldzug, der Heiltrank gehört zu den Knöpfen)
