@@ -24,7 +24,7 @@ export function zurueck() {
   zuletzt = t;
   if (imSpiel()) return;
   // Heldenerschaffung: ihr Zurück-Knopf (Seite zurück, auf Seite 1 schließen, wenn das geht)
-  const hw = document.getElementById('heldenwahl');
+  const hw = document.querySelector('#erschaffung:not([hidden])') || document.getElementById('heldenwahl');
   if (hw && !hw.hidden) { const z = hw.querySelector('.zurueck'); if (z && z.style.visibility !== 'hidden') z.click(); return; }
   // Gemeinsam spielen und die Tafeln im Hauptmenü schließen auf Esc
   const netz = document.getElementById('netzTafel');

@@ -1,6 +1,7 @@
-// Heldenerschaffung in drei Schritten: Klasse → Waffe aus ihrem Pool → Element (einmal gewürfelt). Danach steht der Held fest
-// (Wunsch 15.12.): konto/konto.js legt ihn im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
-// Mit { test: true } (nur Testgelände) wird nichts gespeichert: Klasse ausprobieren bis zum Neuladen.
+// Der Weg zum Helden. Die eigentliche Heldenerschaffung (Spieltisch, zehn Schritte) liegt in erschaffung/ und kommt erst, wenn sie gebraucht wird.
+// Hier: heldLesen(), Bilder, und die kurze Fassung Klasse → Waffe → Element. Sie dient dem Testgelände ({ test: true }, nichts wird gespeichert,
+// gilt bis zum Neuladen) und als Rückfall, wenn der Spieltisch nicht lädt. Der Held steht danach fest (Wunsch 15.12.): konto/konto.js legt ihn
+// im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
 // Eigenes Menü im Stil des Hauptmenüs, läuft im Hauptmenü (nach der Anmeldung) und im Spiel (Einladelink ohne Held).
 import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.120';
 import { ELEMENTE } from './kampf/elemente.js?v=n0.120';
@@ -73,8 +74,17 @@ export class Heldenwahl {
     }
   }
 
-  oeffnen({ abbrechbar = true, test = false, vorher = null } = {}) {
+  // Der Spieltisch; bis er da ist, bleibt der Bildschirm, wie er war. aufbruch: im Hauptmenü, „Aufbrechen“ beginnt gleich den Feldzug
+  async oeffnen({ abbrechbar = true, test = false, vorher = null, aufbruch = null } = {}) {
     this.abbrechbar = abbrechbar; this.test = test; this.fest = null;
+    if (!test) {
+      try {
+        const { Erschaffung } = await (this.laedt ||= import('./erschaffung/erschaffung.js?v=n0.120'));
+        if (this.vorbei) return;
+        this.tisch ||= new Erschaffung({ elementZeichen: ELEMENT_ZEICHEN });
+        return await this.tisch.oeffnen({ fertig: h => { this.fertig(h); aufbruch?.(); }, spaeter: aufbruch && (h => this.fertig(h)), abbruch: abbrechbar ? () => {} : null });
+      } catch (e) { console.warn('Der Spieltisch kam nicht, es gilt die kurze Heldenerschaffung', e); this.laedt = null; this.tisch?.schliessen(); }
+    }
     const alt = vorher || heldLesen();
     this.wahl = { klasse: alt?.klasse || null, waffe: alt?.waffe || null, element: null };
     this.el.querySelector('.titel').textContent = test ? 'Klasse testen' : 'Heldenerschaffung';
@@ -84,7 +94,8 @@ export class Heldenwahl {
     this.zeigen(1);
   }
   schliessen() { this.el.hidden = true; document.body.classList.remove('heldenwahl'); }
-  get offen() { return !this.el.hidden; }
+  weg() { this.vorbei = true; this.tisch?.weg(); this.tisch = null; this.el.remove(); }
+  get offen() { return !this.el.hidden || !!this.tisch?.offen; }
 
   zeigen(n, bleiben = false) {   // bleiben: Seite nur neu beschriften (nach dem Festlegen), nicht neu würfeln
     this.seite = n;

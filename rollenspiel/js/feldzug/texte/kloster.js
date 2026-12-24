@@ -1,5 +1,7 @@
 // Texte auf dem Weg zum Kloster und darin (Inseln 2, 3 und 4). ENTWURF, noch nicht von Toto geprüft. Aufbau: siehe gespraech.js
 const paktiert = L => L.merke('ilka_pakt'), weiss = L => L.merke('kryptaWissen');
+const haeretiker = L => L.herkunft === 'nacht' || L.rubrik === 'haeretiker';
+const ZIRKEL = ['Schwarzer Zirkel', 1, L => L.bande === 'baphomet'];
 
 export const ilka = {
   name: 'Ilka', rolle: 'Überläuferin der Ersten Nacht',
@@ -10,8 +12,8 @@ export const ilka = {
       z: [['arme', 'Ihr seid laut. Selbst die Toten haben Euch gehört.'], ['ruhig', 'Ilka. Von der Ersten Nacht. Ja, von der.'], ['offen', 'Zieht die Waffe, oder hört zu.']],
       a: [
         { t: 'Ich höre.', zu: 'angebot' },
-        { t: 'Dann kennen wir dieselben Leute.', wenn: L => L.herkunft === 'nacht', tu: { gunst: { ilka: 1 } }, zu: 'gleiche' },
-        { t: 'Leute wie Euch hängt man in Rom.', wenn: L => L.herkunft !== 'nacht', tu: { gunst: { ilka: -1 } }, zu: 'haengen' },
+        { t: L => L.bande === 'lilith' ? 'Ich auch. Von der.' : 'Dann kennen wir dieselben Leute.', wenn: haeretiker, tu: L => ({ gunst: { ilka: L.bande === 'lilith' ? 2 : 1 } }), zu: 'gleiche' },
+        { t: 'Leute wie Euch hängt man in Rom.', wenn: L => !haeretiker(L), tu: { gunst: { ilka: -1 } }, zu: 'haengen' },
       ],
     },
     gleiche: { z: [['nicken', 'Dann lügt Ihr besser als ich.']], zu: 'angebot' },
@@ -29,10 +31,12 @@ export const ilka = {
     preis: {
       z: [['ruhig', 'Nichts, was Ihr heute spürt.'], ['mahnen', 'Sagt nur, dass Ihr mit mir geht. Laut.']],
       a: [
-        { t: 'Ich gehe mit Euch.', tu: { merke: ['kryptaWissen', 'ilka_pakt'], gunst: { ilka: 2, konrad: -2, margarete: -1 }, ruf: { nacht: 2 }, chronik: 'Du hast dich mit Ilka von der Ersten Nacht verbündet.' }, zu: 'pakt' },
+        { t: 'Ich gehe mit Euch.', wenn: L => !L.schwur('wacht'), tu: { merke: ['kryptaWissen', 'ilka_pakt'], gunst: { ilka: 2, konrad: -2, margarete: -1 }, ruf: { nacht: 2 }, chronik: 'Du hast dich mit Ilka von der Ersten Nacht verbündet.' }, zu: 'pakt' },
         { t: 'Das ist mir zu teuer.', zu: 'zu_teuer' },
+        { t: 'Das verbietet mir mein Schwur.', eigen: true, wenn: L => L.schwur('wacht'), zu: 'schwur' },
       ],
     },
+    schwur: { z: [['nicken', 'Ein Schwur. Wie viele von Euch haben ihn überlebt?']], zu: 'handel' },
     pakt: { z: [['nicken', 'So schnell geht das.'], ['haende', 'Zwei Striche und ein Kreis. Merkt es Euch.']], zu: 'fragen' },
     zu_teuer: { z: [['arme', 'Dann nehmt die Vordertür. Viel Vergnügen.']], zu: 'handel' },
     ohne_gut: { tu: { merke: 'kryptaWissen', gunst: { ilka: 1 }, chronik: 'Ilka hat dir das Zeichen der Krypta verraten, ohne Preis.' }, z: [['weg', 'Ihr hättet Händler werden sollen.'], ['haende', 'Zwei Striche und ein Kreis. Von mir habt Ihr das nicht.']], zu: 'fragen' },
@@ -52,8 +56,9 @@ export const ilka = {
     danach: {
       z: [['senken', 'Dann hängt Ihr mich als Nächstes. Ich weiß.']],
       a: [
-        { t: 'Nicht, solange ich dabei bin.', tu: { merke: 'ilka_schutz', gunst: { ilka: 1 } }, zu: 'danach_ja' },
+        { t: 'Nicht, solange ich dabei bin.', wenn: L => !L.schwur('gnade'), tu: { merke: 'ilka_schutz', gunst: { ilka: 1 } }, zu: 'danach_ja' },
         { t: 'Das entscheide nicht ich.', zu: 'danach_nein' },
+        { t: 'Ich lasse niemanden hängen. Auch Euch nicht.', eigen: true, wenn: L => L.schwur('gnade'), tu: { merke: 'ilka_schutz', gunst: { ilka: 2 } }, zu: 'danach_ja' },
       ],
     },
     danach_ja: { z: [['weg', 'Sagt so etwas nicht. Ich könnte es glauben.']], zu: 'fragen' },
@@ -78,7 +83,7 @@ export const pforte = {
       z: [['', 'Kein Schloss. Nur Zeichen im Stein.', 'du']],
       a: [
         { t: 'Zwei Striche und einen Kreis ziehen', wenn: weiss, zu: 'zeichen' },
-        { t: 'Die Zeichen lesen', probe: ['wille', 10], dazu: [['Zeichenkunde', 1, L => L.merke('zeichenkunde')], ['Siegel', 1, L => L.merke('siegel_erkannt')]], marke: 'lesen', gut: 'gelesen', schlecht: 'laut' },
+        { t: 'Die Zeichen lesen', probe: ['wille', 10], dazu: [['Zeichenkunde', 1, L => L.merke('zeichenkunde')], ['Siegel', 1, L => L.merke('siegel_erkannt')], ['Schriftkunde', 1, L => L.kann('schrift')]], marke: 'lesen', gut: 'gelesen', schlecht: 'laut' },
         { t: 'Die Hand auf den Stein legen', wenn: L => L.verderbnis > 0, zu: 'blut' },
         { t: 'Zurücktreten', zu: null },
       ],
@@ -95,11 +100,11 @@ export const magister = {
   knoten: {
     erst: {
       tu: { merke: 'magister_gesprochen' },
-      z: [['offen', 'Besuch. Fasst nichts an, das meiste ist unersetzlich.'], ['weg', 'Ihr nicht.']],
+      z: L => L.bande === 'baphomet' ? [['offen', 'Ihr. Wir hatten Euer Bett schon vergeben.'], ['weg', 'Fasst trotzdem nichts an.']] : [['offen', 'Besuch. Fasst nichts an, das meiste ist unersetzlich.'], ['weg', 'Ihr nicht.']],
       a: [
-        { t: 'Warum gerade dieses Kloster?', probe: ['wille', 10], dazu: [['Zeichenkunde', 1, L => L.merke('zeichenkunde')], ['Verderbnis', 1, L => L.verderbnis > 0]], marke: 'warum', gut: 'warum_gut', schlecht: 'warum_schlecht' },
+        { t: 'Warum gerade dieses Kloster?', probe: ['wille', 10], dazu: [['Zeichenkunde', 1, L => L.merke('zeichenkunde')], ['Verderbnis', 1, L => L.verderbnis > 0], ZIRKEL], marke: 'warum', gut: 'warum_gut', schlecht: 'warum_schlecht' },
         { t: 'Lauft. Noch könnt Ihr.', probe: ['nah', 10], marke: 'lauft', gut: 'lauft_gut', schlecht: 'lauft_schlecht' },
-        { t: 'Ich habe Euer Blut getrunken.', wenn: L => L.verderbnis > 0, zu: 'blut' },
+        { t: L => L.schwur('neugier') && !L.merke('phiole_getrunken') ? 'Ich habe Euer Blut gekostet. Früher einmal.' : 'Ich habe Euer Blut getrunken.', wenn: L => L.verderbnis > 0, zu: 'blut' },
         { t: 'Genug geredet.', dann: 'magister_kampf', zu: null },
       ],
     },

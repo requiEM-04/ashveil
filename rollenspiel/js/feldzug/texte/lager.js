@@ -1,10 +1,40 @@
 // Texte im Belagerungslager und auf dem Waldweg (Insel 1). ENTWURF nach dem Akt-1-Entwurf, noch nicht von Toto geprüft.
 // Aufbau einer Person: siehe gespraech.js. Zeilen kurz halten: eine Zeile, ein Gedanke.
 
+// Was aus der Heldenerschaffung kommt (L.bande, L.rubrik, L.kann, L.schwur, L.name), steht als Antwort mit eigen: true am Ende der Liste
+// (gezeigt wird sie zuerst). Neue Antworten nie dazwischen einfügen: die Nummer der alten steht in gespeicherten Ständen.
+import { BANDEN } from '../../erschaffung/daten.js?v=n0.120';
+
 // Hat der Held diese Figur schon getroffen? (Merker kennt_…, gesetzt beim ersten Gespräch)
 const kennt = f => L => L.merke('kennt_' + f);
 const phiole = L => L.hat('phiole');
 const torOffen = L => !L.merke('torZu');
+const kann = k => L => L.kann(k), ohneBande = L => !L.bande;
+const nurGutes = r => Object.fromEntries(Object.entries(r).filter(([, n]) => n > 0));
+
+// Was der Feldherr zu jeder Bande sagt
+const FELDHERR_ZU = {
+  katholisch: [['nicken', 'Rom. Dann wisst Ihr, wem Ihr gehorcht.']],
+  orthodox: [['arme', 'Aus dem Osten kommt immer Hilfe. Nur nie ein Heer.']],
+  protestanten: [['arme', 'Ein Unterhändler. Ausgerechnet heute Nacht.'], ['mahnen', 'Ihr seid mein Gast. Nicht mein Freund.']],
+  grenzritter: [['zeigen', 'Dann seid Ihr hier richtig. Es kommt genug heraus.']],
+  weisheit: [['nicken', 'Noch jemand, der nur zusehen will.'], ['streng', 'Heute Nacht sieht hier keiner nur zu.']],
+  waqf: [['senken', 'Verwundete haben wir. Mehr als Betten.']],
+  corpus: [['weg', 'Meine Toten gehören mir. Auch wenn sie laufen.']],
+  ballisticum: [['arme', 'Noch einer, der rechnet. Bei den Geschützen sitzt schon einer.']],
+  recuperatoren: [['drohen', 'Plünderer. Nehmt meinen Leuten die Stiefel ab, und Ihr hängt.']],
+  beelzebub: [['weg', 'Haltet Abstand. Und nehmt die Fliegen mit.']],
+  lilith: [['drohen', 'Ich weiß, was Ihr seid. Heute zählt nur, wen Ihr trefft.']],
+  baphomet: [['streng', 'Dann wisst Ihr auch, wie man es schließt.']],
+};
+// Der Marketender würfelt mit Spielern, dreimal je Feldzug, jedes Mal um mehr (sache: [] = kein Lohn, den es nur einmal je Held gibt)
+const EINSATZ = [20, 30, 50];
+const spielAntworten = EINSATZ.map((n, i) => ({ t: `Ein Spiel? ${n} Taler.`, eigen: true, wenn: L => L.schwur('spiel') && (!i || L.gesagt('haendler.spiel' + (i - 1))) && L.dienste.taler?.() >= n, probe: ['bew', 8], marke: 'spiel' + i, gut: 'spiel_gut' + i, schlecht: 'spiel_schlecht' + i }));
+const SPIEL_TEXT = [['Anfängerglück. Bestimmt.', 'So fängt es immer an.'], ['Zeigt mir mal Eure Würfel.', 'Der Beutel wird leichter. Merkt Ihr es?'], ['Ich spiele nie wieder mit Euch.', 'Kommt gern wieder. Wirklich gern.']];
+const spielKnoten = Object.fromEntries(EINSATZ.flatMap((n, i) => [
+  ['spiel_gut' + i, { tu: { geben: { taler: n, sache: [] } }, z: [['arme', SPIEL_TEXT[i][0]]], zu: 'nabe' }],
+  ['spiel_schlecht' + i, { tu: { zahlen: n }, z: [['anbieten', SPIEL_TEXT[i][1]]], zu: 'nabe' }],
+]));
 
 export const feldherr = {
   name: 'Der Feldherr', rolle: 'Führt das Belagerungsheer',
@@ -13,13 +43,18 @@ export const feldherr = {
     erst: {
       z: [['streng', 'Halt. Euch kenne ich nicht.'], ['reden', 'Wer schickt Euch?']],
       a: [
-        { t: 'Rom. Ich gehöre zu Eurem Heer.', tu: { herkunft: 'rom', ruf: { rom: 2 } }, zu: 'aus_rom' },
-        { t: 'Die Stadt. Ich soll verhandeln.', tu: { herkunft: 'stadt', ruf: { stadt: 2 } }, zu: 'aus_stadt' },
-        { t: 'Ich trage einen Geleitbrief.', zu: 'brief' },
-        { t: 'Mein Name tut nichts zur Sache.', probe: ['wille', 8], gut: 'namenlos_gut', schlecht: 'namenlos_schlecht' },
+        { t: 'Rom. Ich gehöre zu Eurem Heer.', wenn: ohneBande, tu: { herkunft: 'rom', ruf: { rom: 2 } }, zu: 'aus_rom' },
+        { t: 'Die Stadt. Ich soll verhandeln.', wenn: ohneBande, tu: { herkunft: 'stadt', ruf: { stadt: 2 } }, zu: 'aus_stadt' },
+        { t: 'Ich trage einen Geleitbrief.', wenn: ohneBande, zu: 'brief' },
+        { t: 'Mein Name tut nichts zur Sache.', wenn: L => !L.schwur('wort'), probe: ['wille', 8], gut: 'namenlos_gut', schlecht: 'namenlos_schlecht' },
+        { t: L => BANDEN[L.bande]?.antwort, eigen: true, wenn: L => L.bande, tu: L => ({ herkunft: BANDEN[L.bande].macht, ruf: L.bandenRuf }), zu: 'bande' },
+        { t: 'Rom. Ich gehöre zu Eurem Heer.', eigen: true, wenn: L => L.rubrik === 'haeretiker' && !L.schwur('wort'), marke: 'luege', probe: ['wille', 9], gut: 'luege_gut', schlecht: 'luege_schlecht' },
       ],
     },
     aus_rom: { z: [['nicken', 'Dann wisst Ihr, wem Ihr gehorcht.']], zu: 'lage' },
+    bande: { z: L => [...(FELDHERR_ZU[L.bande] || []), ['reden', 'Und wie nenne ich Euch?'], ['', L.name + '.', 'du']], zu: 'lage' },
+    luege_gut: { tu: { herkunft: 'rom', ruf: { rom: 1 } }, z: [['nicken', 'Dann wisst Ihr, wem Ihr gehorcht.'], ['', 'Er hat es geglaubt.', 'du']], zu: 'lage' },
+    luege_schlecht: { tu: L => ({ herkunft: 'nacht', ruf: { ...L.bandenRuf, rom: -2 } }), z: [['drohen', 'Unsere Leute riechen anders.'], ['streng', 'Ihr dürft kämpfen. Schlafen dürft Ihr hier nicht.']], zu: 'lage' },
     aus_stadt: { z: [['arme', 'Ein Unterhändler. Ausgerechnet heute Nacht.'], ['mahnen', 'Ihr seid mein Gast. Nicht mein Freund.']], zu: 'lage' },
     brief: {
       z: [['anbieten', 'Zeigt her. Wessen Siegel ist das?']],
@@ -29,8 +64,8 @@ export const feldherr = {
       ],
     },
     brief_gut: { z: [['nicken', 'Noch jemand, der nur zusehen will.'], ['streng', 'Heute Nacht sieht hier keiner nur zu.']], zu: 'lage' },
-    namenlos_gut: { tu: { herkunft: 'nacht', ruf: { nacht: 2 } }, z: [['weg', 'Hm. Ich habe schlechtere Antworten gehört.'], ['reden', 'Heute Nacht nehme ich jeden, der eine Waffe trägt.']], zu: 'lage' },
-    namenlos_schlecht: { tu: { herkunft: 'nacht', ruf: { nacht: 2, rom: -1 } }, z: [['drohen', 'Wer keinen Namen nennt, hat etwas zu verbergen.'], ['streng', 'Ich behalte Euch im Auge. Hört trotzdem zu.']], zu: 'lage' },
+    namenlos_gut: { tu: L => (L.bande ? { herkunft: BANDEN[L.bande].macht, ruf: nurGutes(L.bandenRuf) } : { herkunft: 'nacht', ruf: { nacht: 2 } }), z: [['weg', 'Hm. Ich habe schlechtere Antworten gehört.'], ['reden', 'Heute Nacht nehme ich jeden, der eine Waffe trägt.']], zu: 'lage' },
+    namenlos_schlecht: { tu: L => (L.bande ? { herkunft: BANDEN[L.bande].macht, ruf: { ...L.bandenRuf, rom: (L.bandenRuf.rom || 0) - 1 } } : { herkunft: 'nacht', ruf: { nacht: 2, rom: -1 } }), z: [['drohen', 'Wer keinen Namen nennt, hat etwas zu verbergen.'], ['streng', 'Ich behalte Euch im Auge. Hört trotzdem zu.']], zu: 'lage' },
     lage: {
       z: [['zeigen', 'Seht Ihr die rote Säule über dem Wald?'], ['mahnen', 'Im alten Kloster steht seit heute Nacht ein Tor offen.'],
         ['reden', 'Was da herauskommt, trug gestern noch unsere Farben. Und die der Stadt.'], ['streng', 'Eine Mauer lässt sich einreißen. Begrabt das Tor darunter.']],
@@ -49,12 +84,14 @@ export const feldherr = {
         { t: 'Wer steckt dahinter?', zu: 'f_wer' },
         { t: 'Warum geht Ihr nicht selbst?', zu: 'f_selbst' },
         { t: 'Ich breche auf.', zu: 'f_ende' },
+        { t: 'Eure Posten stehen falsch.', eigen: true, wenn: kann('krieg'), einmal: true, tu: { ruf: { rom: 1 }, geben: { xp: 40 } }, zu: 'f_posten' },
       ],
     },
     f_weg: { z: [['zeigen', 'Durch das Westtor und den Waldweg entlang.'], ['reden', 'Dann über die Furt. Am Friedhof seht Ihr die Mauern.']], zu: 'fragen' },
     f_wer: { z: [['streng', 'Sie nennen sich den Schwarzen Zirkel.'], ['mahnen', 'Gelehrte. Sie halten die Hölle für ein Werkzeug.']], zu: 'fragen' },
     f_selbst: { z: [['arme', 'Ziehe ich ab, fällt mir die Stadt in den Rücken.'], ['weg', 'Und die Stadt denkt dasselbe von mir.']], zu: 'fragen' },
-    f_ende: { z: [['nicken', 'Kommt zurück. Dann reden wir über den Rest.']] },
+    f_posten: { z: [['arme', 'Das sagt Ihr mir. In meinem Zelt.'], ['zeigen', 'Hm. Die Lücke am Westtor. Ihr habt recht.']], zu: 'fragen' },
+    f_ende: { z: [['nicken', L => L.name ? `Kommt zurück, ${L.name}. Dann reden wir über den Rest.` : 'Kommt zurück. Dann reden wir über den Rest.']] },
     wieder: { z: [['streng', 'Die Säule steht noch. Was wollt Ihr?']], zu: 'fragen' },
     nach_tor: {
       tu: L => ({ merke: 'tor_bericht', stufe: { tor: 'fertig' }, geben: { xp: 300, taler: 120 }, ruf: L.merke('mit_heer') ? { rom: 2 } : L.merke('mit_stadt') ? { stadt: 2 } : { rom: 1, stadt: 1 }, chronik: 'Der Feldherr weiß, dass das Tor verschlossen ist.' }),
@@ -68,8 +105,8 @@ export const konrad = {
   anfang: [[L => L.merke('torZu'), 'danach'], [kennt('konrad'), 'wieder'], 'erst'],
   knoten: {
     erst: {
-      tu: { merke: 'kennt_konrad' },
-      z: [['streng', L => L.merke('mit_heer') ? 'Ihr geht also für uns ins Kloster.' : L.merke('mit_stadt') ? 'Ihr geht für die Stadt. Das höre ich nicht gern.' : L.merke('allein') ? 'Allein wollt Ihr gehen. Mutig, oder dumm.' : 'Ein neues Gesicht. Meldet Euch beim Feldherrn.'],
+      tu: L => ({ merke: 'kennt_konrad', ...(L.bande === 'katholisch' ? { gunst: { konrad: 1 } } : L.rubrik === 'haeretiker' && L.herkunft === 'nacht' ? { gunst: { konrad: -1 } } : {}) }),
+      z: [['streng', L => L.bande === 'katholisch' ? 'Aus Rom. Endlich jemand, der weiß, wofür er blutet.' : L.rubrik === 'haeretiker' && L.herkunft === 'nacht' ? 'Ich weiß, woher Ihr kommt. Bleibt, wo ich Euch sehe.' : L.merke('mit_heer') ? 'Ihr geht also für uns ins Kloster.' : L.merke('mit_stadt') ? 'Ihr geht für die Stadt. Das höre ich nicht gern.' : L.merke('allein') ? 'Allein wollt Ihr gehen. Mutig, oder dumm.' : 'Ein neues Gesicht. Meldet Euch beim Feldherrn.'],
         ['ruhig', 'Konrad Asch. Drei meiner Brüder liegen vor dieser Stadt.'], ['mahnen', 'Erst das Tor. Dann reden wir über die Mauern.']],
       zu: 'nabe',
     },
@@ -81,9 +118,11 @@ export const konrad = {
         { t: 'Woher kommt so ein Tor?', einmal: true, zu: 'woher' },
         { t: 'Seht Euch diese Phiole an.', wenn: phiole, zu: 'phiole' },
         { t: 'Ich muss weiter.', zu: 'ende' },
+        { t: 'Betet Ihr mit mir?', eigen: true, wenn: kann('gebet'), einmal: true, tu: { gunst: { konrad: 2 }, geben: { xp: 40 } }, zu: 'gebet' },
       ],
     },
     beileid: { z: [['senken', 'Sie waren besser als ich.'], ['ruhig', 'Ich gehe nicht ohne die Stadt. Das schulde ich ihnen.']], zu: 'nabe' },
+    gebet: { z: [['senken', 'Das hat mich seit drei Nächten keiner gefragt.'], ['nicken', 'Kniet Euch hierher. Der Boden ist trocken.']], zu: 'nabe' },
     wald: { z: [['zeigen', 'Leiber. Tote, die nicht liegen bleiben.'], ['mahnen', 'Sie sind langsam. Lasst Euch nur nicht einkreisen.']], zu: 'nabe' },
     woher: {
       z: [['mahnen', 'Wer die Schrift selbst auslegt, legt bald auch die Hölle aus.']],
@@ -106,7 +145,7 @@ export const konrad = {
     phiole_da: { z: [['streng', 'Dann verteilt es jemand hier. Jemand aus dem Lager.'], ['drohen', 'Den finde ich.']], zu: 'nabe' },
     phiole_nein: { z: [['arme', 'Dann werft es weg. Bevor ich es Euch abnehme.']], zu: 'nabe' },
     ende: { z: [['nicken', 'Gott mit Euch.']] },
-    danach: { z: [['nicken', 'Das Tor ist zu. Das vergesse ich Euch nicht.'], ['streng', 'Jetzt reden wir über die Mauern.']] },
+    danach: { z: [['nicken', L => L.name ? `Das Tor ist zu. Das vergesse ich Euch nicht, ${L.name}.` : 'Das Tor ist zu. Das vergesse ich Euch nicht.'], ['streng', 'Jetzt reden wir über die Mauern.']] },
   },
 };
 
@@ -115,8 +154,8 @@ export const yahya = {
   anfang: [[L => L.merke('torZu'), 'danach'], [kennt('yahya'), 'wieder'], 'erst'],
   knoten: {
     erst: {
-      tu: L => ({ merke: 'kennt_yahya', ...(L.herkunft === 'weisheit' ? { gunst: { yahya: 1 } } : {}) }),
-      z: [['feierlich', L => L.herkunft === 'weisheit' ? 'Ihr tragt unser Siegel. Dann bin ich nicht mehr allein hier.' : 'Friede sei mit Euch. Ich bin Yahya, der Übersetzer.'],
+      tu: L => ({ merke: 'kennt_yahya', ...(L.herkunft === 'weisheit' || L.rubrik === 'kalifat' ? { gunst: { yahya: 1 } } : {}) }),
+      z: [['feierlich', L => L.herkunft === 'weisheit' ? 'Ihr tragt unser Siegel. Dann bin ich nicht mehr allein hier.' : L.rubrik === 'kalifat' ? 'Ihr kommt von zu Hause. Setzt Euch. Wie ist das Wetter?' : 'Friede sei mit Euch. Ich bin Yahya, der Übersetzer.'],
         ['reden', 'Ein Tor ist kein Wunder. Es ist eine Wunde.'], ['offen', 'Und Wunden haben Ursachen.']],
       zu: 'nabe',
     },
@@ -124,22 +163,24 @@ export const yahya = {
     nabe: {
       a: [
         { t: 'Kennt Ihr die Ursache?', zu: 'ursache' },
-        { t: 'Könnt Ihr mich die Zeichen lehren?', einmal: true, tu: { merke: 'zeichenkunde' }, zu: 'zeichen' },
+        { t: 'Könnt Ihr mich die Zeichen lehren?', wenn: L => !L.merke('zeichenkunde'), einmal: true, tu: { merke: 'zeichenkunde' }, zu: 'zeichen' },
         { t: 'Was wisst Ihr über diese Phiole?', wenn: phiole, zu: 'phiole' },
         { t: 'Ich muss weiter.', zu: 'ende' },
+        { t: 'In Eurer Abschrift ist ein Fehler.', eigen: true, wenn: kann('schrift'), einmal: true, tu: { merke: 'zeichenkunde', gunst: { yahya: 1 }, geben: { xp: 40 } }, zu: 'fehler' },
       ],
     },
     ursache: {
       tu: { stufe: { archiv: 'gehoert' } },
       z: [['haende', 'Vielleicht steht sie im Archiv des Klosters.'], ['weg', 'Der Zirkel räumt es gerade aus.'], ['anbieten', 'Bringt die Bücher heraus. Nicht für mich. Für alle.']],
       a: [
-        { t: 'Ihr sollt sie bekommen.', wenn: L => !L.gesagt('yahya.buecher_spaeter'), marke: 'buecher_ja', einmal: true, tu: { merke: 'versprochen_yahya', gunst: { yahya: 1 } }, zu: 'buecher_ja' },
+        { t: 'Ihr sollt sie bekommen.', wenn: L => !L.gesagt('yahya.buecher_spaeter'), marke: 'buecher_ja', einmal: true, tu: L => ({ merke: 'versprochen_yahya', gunst: { yahya: L.schwur('wort') ? 2 : 1 } }), zu: 'buecher_ja' },
         { t: 'Das entscheide ich, wenn ich sie habe.', wenn: L => !L.merke('versprochen_yahya'), marke: 'buecher_spaeter', zu: 'buecher_spaeter' },
         { t: 'Ich halte die Augen offen.', wenn: L => L.merke('versprochen_yahya') || L.gesagt('yahya.buecher_spaeter'), zu: 'nabe' },
       ],
     },
     buecher_ja: { z: [['nicken', 'Ein Wort. Ich schreibe es auf.']], zu: 'nabe' },
     buecher_spaeter: { z: [['offen', 'Ehrlich. Das ist mehr, als Rom mir gab.']], zu: 'nabe' },
+    fehler: { z: [['haende', 'Wo? Zeigt es mir.'], ['nicken', 'Drei Nächte lang habe ich das falsch gelesen. Behaltet das Blatt.']], zu: 'nabe' },
     zeichen: { z: [['haende', 'Drei genügen. Auf, zu und fort.'], ['mahnen', 'Lest sie laut, aber glaubt ihnen nicht.']], zu: 'nabe' },
     phiole: {
       z: [['nein', 'Dämonenblut. Es heilt, und es bindet.'], ['reden', 'Wer es trinkt, wird zum Gefäß. Nicht heute. Irgendwann.']],
@@ -160,9 +201,9 @@ export const jost = {
   anfang: [[L => L.merke('torZu'), 'danach'], [kennt('jost'), 'wieder'], 'erst'],
   knoten: {
     erst: {
-      tu: L => ({ merke: 'kennt_jost', ...(L.herkunft === 'collegium' ? { gunst: { jost: 1 } } : {}) }),
-      z: [['hueften', 'Finger weg. Das Rohr ist noch heiß.'], ['reden', L => L.herkunft === 'collegium' ? 'Das Collegium schickt Verstärkung? Endlich jemand, der rechnen kann.' : 'Jost Wendel. Ich bin nur zum Beobachten hier.'],
-        ['weg', L => L.herkunft === 'collegium' ? null : 'Steht jedenfalls in meinem Geleitbrief.']],
+      tu: L => ({ merke: 'kennt_jost', ...(L.herkunft === 'collegium' || L.rubrik === 'freistaat' ? { gunst: { jost: 1 } } : {}) }),
+      z: [['hueften', 'Finger weg. Das Rohr ist noch heiß.'], ['reden', L => L.herkunft === 'collegium' ? 'Das Collegium schickt Verstärkung? Endlich jemand, der rechnen kann.' : L.rubrik === 'freistaat' ? 'Noch jemand aus dem Freistaat. Bitte sagt, Ihr habt Kaffee dabei.' : 'Jost Wendel. Ich bin nur zum Beobachten hier.'],
+        ['weg', L => L.herkunft === 'collegium' || L.rubrik === 'freistaat' ? null : 'Steht jedenfalls in meinem Geleitbrief.']],
       zu: 'nabe',
     },
     wieder: { z: [['hueften', L => L.merke('bresche') ? 'Das war Eure Mauer? Bis hier hat es gewackelt!' : 'Na? Steht das Kloster noch?']], zu: 'nabe' },
@@ -174,11 +215,13 @@ export const jost = {
         { t: 'Was sucht Ihr hier wirklich?', einmal: true, zu: 'wirklich' },
         { t: 'Könnt Ihr diese Phiole prüfen?', wenn: phiole, zu: 'phiole' },
         { t: 'Ich muss weiter.', zu: 'ende' },
+        { t: 'Eure Lunte ist zu kurz.', eigen: true, wenn: kann('handwerk'), einmal: true, tu: { gunst: { jost: 1 }, geben: { taler: 30, xp: 40 } }, zu: 'lunte' },
       ],
     },
     tor: { z: [['offen', 'Ein Dämon ist ein Problem mit Hörnern.'], ['hueften', 'Probleme kann man messen.'], ['weg', 'Der Zirkel will dasselbe wie ich. Das macht mir mehr Angst als das Tor.']], zu: 'nabe' },
     pulver: { z: [['offen', 'Gebt mir drei Fässer Pulver und eine Mauer, und es ist zu.'], ['zeigen', 'Eins steht dort drüben. Ich habe nichts gesehen.'], ['mahnen', 'Vom Friedhof aus ist die Klostermauer dünn. Nur leise ist es nicht.']], zu: 'nabe' },
     pulver_da: { z: [['nicken', 'Gut. Vom Friedhof aus, an der dünnen Mauer.'], ['mahnen', 'Lunte an, und dann lauft. Lauft wirklich.']], zu: 'nabe' },
+    lunte: { z: [['hueften', 'Zu kurz? Die habe ich selbst …'], ['haende', 'Oh.'], ['anbieten', 'Die Hand hier gehört ab heute zur Hälfte Euch. Nehmt.']], zu: 'nabe' },
     wirklich: {
       z: [['weg', 'Die Werkstatt im Kloster. Bevor der Zirkel sie leer räumt.'], ['anbieten', 'Findet Ihr Pläne, denkt an mich.']],
       a: [
@@ -217,9 +260,11 @@ export const heiler = {
         { t: 'Wie steht es um die Leute?', zu: 'leute' },
         { t: 'Ist das hier Arznei?', wenn: phiole, zu: 'phiole' },
         { t: 'Ich halte Euch nicht auf.', zu: 'ende' },
+        { t: 'Gebt mir eine Nadel. Ich helfe Euch.', eigen: true, wenn: kann('wunden'), einmal: true, tu: { geben: { trank: 1, xp: 40 } }, zu: 'nadel' },
       ],
     },
     flicken: { z: [['haende', 'Haltet still.'], ['nicken', 'Das hält. Fragt nicht, wie lange.']], zu: 'nabe' },
+    nadel: { z: [['haende', 'Dann nehmt den da hinten. Er beißt.'], ['nicken', 'Saubere Naht. Hier, mein letzter Heiltrank.']], zu: 'nabe' },
     eiche: { z: [['nicken', 'Ich schicke zwei Mann mit einer Trage.']], zu: 'nabe' },
     leute: { z: [['senken', 'Sechzig seit gestern. Manche stehen wieder auf.'], ['haende', 'Wir binden den Toten jetzt die Hände.']], zu: 'nabe' },
     phiole: {
@@ -244,11 +289,15 @@ export const haendler = {
     nabe: {
       a: [
         { t: 'Zeigt mir Eure Ware.', wenn: L => L.dienste.markt, dann: 'markt' },
-        { t: 'Geht das auch billiger?', wenn: L => L.dienste.markt, probe: ['wille', 8], marke: 'feilschen', gut: 'billiger', schlecht: 'teurer' },
+        { t: 'Geht das auch billiger?', wenn: L => L.dienste.markt && !L.merke('feilschen_gut'), probe: ['wille', 8], marke: 'feilschen', gut: 'billiger', schlecht: 'teurer' },
         { t: 'Was erzählt man sich?', zu: 'neues' },
         { t: 'Ein andermal.', zu: 'ende' },
+        { t: 'Den Sack da kenne ich. Dem fehlt ein Besitzer.', eigen: true, wenn: L => L.dienste.markt && L.kann('strasse') && !L.merke('feilschen_gut'), einmal: true, tu: { merke: 'feilschen_gut' }, zu: 'ertappt' },
+        ...spielAntworten,
       ],
     },
+    ertappt: { z: [['weg', 'Nicht so laut!'], ['anbieten', 'Für alte Freunde mache ich natürlich andere Preise.']], zu: 'nabe' },
+    ...spielKnoten,
     billiger: { tu: { merke: 'feilschen_gut' }, z: [['nein', 'Ihr ruiniert mich.'], ['nicken', 'Also gut. Aber sagt es nicht weiter.']], zu: 'nabe' },
     teurer: { tu: { merke: 'feilschen_schlecht' }, z: [['arme', 'Billiger? Für die Frage zahlt Ihr jetzt mehr.']], zu: 'nabe' },
     neues: { z: L => L.merke('verraeter')
@@ -274,9 +323,11 @@ export const verwundeter = {
         { t: 'Her damit. Sofort.', wenn: L => !L.merke('phiole_gefunden'), probe: ['nah', 8], marke: 'her', gut: 'her_gut', schlecht: 'her_schlecht' },
         { t: 'Ich schicke Euch den Feldscher.', wenn: L => !L.merke('verwundeter_geholt'), zu: 'hilfe' },
         { t: 'Haltet durch.', zu: 'ende' },
+        { t: 'Haltet still. Ich verbinde Euch.', eigen: true, wenn: L => L.kann('wunden') && !L.merke('phiole_gefunden'), einmal: true, tu: { merke: 'phiole_gefunden', geben: { sache: 'phiole', xp: 60 }, chronik: 'Du hast den Verwundeten verbunden. Er hat dir die Phiole überlassen.' }, zu: 'verband' },
       ],
     },
     wer: { z: [['senken', 'Hans. Er ist gestern gefallen.'], ['ruhig', 'Heute stand er vor mir.']], zu: 'nabe' },
+    verband: { z: [['ruhig', 'Ihr habt warme Hände.'], ['weg', 'Nehmt das Fläschchen mit. Ich brauche es wohl nicht mehr.']], zu: 'nabe' },
     siegel_gut: {
       tu: { merke: ['phiole_gefunden', 'siegel_erkannt'], geben: { sache: 'phiole', xp: 60 }, chronik: 'Du hast das Siegel des Zirkels auf der Phiole erkannt.' },
       z: [['', 'Ein gehörnter Kopf im Kreis. Das schickt Euch der Zirkel.', 'du'], ['nein', 'Dann nehmt es weg. Bitte.']], zu: 'nabe',
@@ -299,7 +350,7 @@ export const spuren = {
   knoten: {
     erst: {
       z: [['', 'Viele Füße. Und kaum Schuhe.', 'du']],
-      a: [{ t: 'Spuren lesen', probe: ['fern', 8], marke: 'lesen', gut: 'gut', schlecht: 'schlecht' }, { t: 'Weitergehen', zu: null }],
+      a: [{ t: 'Spuren lesen', probe: ['fern', 8], dazu: [['Straßenwissen', 1, kann('strasse')]], marke: 'lesen', gut: 'gut', schlecht: 'schlecht' }, { t: 'Weitergehen', zu: null }],
     },
     gut: { tu: { merke: 'spuren_gut', geben: { xp: 40 } }, z: [['', 'Drei Leiber, gleich hinter der Biegung.', 'du'], ['', 'Sie haben mich nicht gehört.', 'du']] },
     schlecht: { z: [['', 'Zu zertreten. Ich weiß nur, dass sie nah sind.', 'du']] },

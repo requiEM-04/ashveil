@@ -17,6 +17,7 @@
 .gs-antwort + .gs-antwort { box-shadow: 0 -1px 0 rgba(139, 150, 112, .13); }
 .gs-antwort kbd { font: 500 .8em/1 var(--serif); color: var(--gold-hell); }
 .gs-antwort em { padding-left: 1.2rem; font: italic 400 .84em/1 var(--serif); color: var(--gold-hell); white-space: nowrap; }
+.gs-antwort.eigen { color: #e6bd68; border-left-color: rgba(201, 162, 90, .75); }
 .gs-antwort.alt { color: rgba(185, 181, 166, .56); }
 .gs-antwort:is(.da, :focus-visible) { color: var(--gruen); outline: none; border-left-color: var(--karmesin); background: linear-gradient(90deg, rgba(158, 28, 38, .2), transparent 62%); }
 .gs-weiter { position: absolute; right: 0; bottom: 3.4vh; margin: 0; font: italic 400 15px/1 var(--serif); color: var(--leise); opacity: 0; transition: opacity .3s .5s; }

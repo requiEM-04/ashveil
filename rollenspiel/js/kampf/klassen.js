@@ -169,9 +169,10 @@ export class Faehigkeiten {
       if (this.gaben.hat('sc_dunkel')) this.w.spaeter(0.02, () => { if (!ziel.tot) this.w.puppen.betaeuben(ziel, 1.5, 0.5); }); }
     return { m, krit };
   }
-  // Schaden n durch Talente und Ausrüstung (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
+  // Schaden n durch Talente, Ausrüstung und Heldenwerte (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
   mehr(n, ziel, art) {
-    let f = 1 + this.gaben.wert('schaden');
+    const F = this.w.steuerung.fuss, Z = this.w.zustand;
+    let f = this.gaben.schaden({ art, weite: Math.hypot(F.x - ziel.p.x, F.z - ziel.p.z), gross: !!(ziel.w?.boss || ziel.w?.standhaft), leben: Z ? Z.leben / Z.max : 1 });
     if (this.gaben.hat('sc_ruecken') && art === 'hieb' && ziel.blick != null) {
       const p = this.w.steuerung.fuss, dx = p.x - ziel.p.x, dz = p.z - ziel.p.z;
       if (Math.sin(ziel.blick) * dx + Math.cos(ziel.blick) * dz < -0.5 * Math.hypot(dx, dz)) f *= 1.3;
@@ -179,7 +180,7 @@ export class Faehigkeiten {
     if (this.marken.get(ziel)?.abschuss > this.w.weltZeit) f *= 1.25;
     if (f === 1 || ziel.mitspieler) return n;
     const ulti = this.ultiNun || this.w.ultiNun || this.buff.schatten > 0 || this.nun?.id === 'railgun';
-    return Math.round(ulti ? n * f : Math.max(n, Math.min(n * f, TREFFER_DECKEL)));
+    return Math.round(ulti || f < 1 ? n * f : Math.max(n, Math.min(n * f, TREFFER_DECKEL)));
   }
   // nach einem Treffer: Raserei heilt; Talente, die auf einen Treffer oder einen besiegten Gegner warten
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
@@ -1322,7 +1323,7 @@ export class Faehigkeiten {
   // ---------- Talente des Magiers (Q, E und linke Maus laufen in waffen.js) ----------
   // Abklingzeit nach Q oder E: s = Wert aus dem Element-Blatt
   zauberAb(k, s) {
-    const G = this.gaben, jetzt = this.w.weltZeit; s *= 1 - G.wert('abkling');
+    const G = this.gaben, jetzt = this.w.weltZeit; s *= G.abkling('element_' + k);
     if (k === 'e') {
       if (G.hat('ma_vorrat')) this.bis.vorrat = jetzt + 10;
       if (G.hat('ma_huelle')) { this.buff.schutzwort = 5; this.huelle = Math.max(this.huelle, 25); this.zb.huelle(this.heldF(), 5); }

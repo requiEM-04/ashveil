@@ -5,6 +5,7 @@
 //   zu  nächster Knoten, wenn es keine Antworten gibt; null oder fehlt = Ende
 //   tu  Folgen beim Betreten (Lage.wirken), nur beim ersten Mal
 //   a   Antworten { t, zu, wenn, probe: ['wille', 9], dazu: [[name, n, wenn]], gut, schlecht, tu, einmal, immer, marke, dann }
+//       eigen: gibt es nur wegen der Vergangenheit des Helden, steht oben und in Gold
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
@@ -112,7 +113,8 @@ export class Gespraech {
   antworten() {
     const A = this.an, L = this.lage;
     return (A.K.a || []).map((a, nr) => ({ a, marke: A.id + '.' + (a.marke || A.knoten + '.' + nr) }))
-      .filter(({ a, marke }) => (!a.wenn || a.wenn(L)) && !((a.einmal || a.probe) && L.gesagt(marke)));
+      .filter(({ a, marke }) => (!a.wenn || a.wenn(L)) && !((a.einmal || a.probe) && L.gesagt(marke)))
+      .sort((x, y) => (y.a.eigen ? 1 : 0) - (x.a.eigen ? 1 : 0));
   }
   wahl(sofort = false) {
     const A = this.an, W = A.wahlen = this.antworten();
@@ -120,7 +122,7 @@ export class Gespraech {
     A.stand = 'wahl'; A.seit = performance.now(); A.nr = -1; this.f.dataset.stand = 'wahl';
     this.wahlEl.classList.toggle('spaet', sofort);
     this.wahlEl.replaceChildren(...W.map(({ a, marke }, nr) => {
-      const b = el('button', 'gs-antwort'); b.type = 'button'; b.dataset.nr = nr; b.append(el('kbd', '', nr + 1), el('span', '', wert(a.t, this.lage)));
+      const b = el('button', 'gs-antwort' + (a.eigen ? ' eigen' : '')); b.type = 'button'; b.dataset.nr = nr; b.append(el('kbd', '', nr + 1), el('span', '', wert(a.t, this.lage)));
       if (a.probe) {
         const [art, ziel] = a.probe, plus = this.lage.probeWerte(art, a.dazu).reduce((s, t) => s + t.n, 0);
         b.append(el('em', '', `${PROBEN[art]} gegen ${ziel}, ${aussicht(plus, ziel)} %`));

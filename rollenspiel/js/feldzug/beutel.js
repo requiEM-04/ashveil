@@ -56,7 +56,7 @@ export function beutel(k) {
   const trinken = () => {
     const b = beutelStand();
     if (warte > 0 || b.traenke < 1 || zustand.leben >= zustand.max) { el.classList.remove('nein'); void el.offsetWidth; el.classList.add('nein'); return; }
-    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
+    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil * (1 + gaben.wert('trank'))); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
   };
 
   // ---------- Beute ----------
@@ -73,7 +73,7 @@ export function beutel(k) {
     if (Math.random() < (B.trank || 0)) fallen(ziel.p, 'trank', () => D.geben({ trank: 1 }), i++);
     const frei = (B.aus || []).filter(id => !b.sachen.includes(id)), sicher = B.sicher && !b.geholt[ziel.art] && !b.sachen.includes(B.sicher) ? B.sicher : null;
     if (sicher) { b.geholt[ziel.art] = 1; sichern('beutel'); }
-    const s = sicher || (frei.length && Math.random() < (B.sache || 0) ? frei[Math.floor(Math.random() * frei.length)] : null);
+    const s = sicher || (frei.length && Math.random() < (B.sache || 0) * (1 + gaben.wert('fund')) ? frei[Math.floor(Math.random() * frei.length)] : null);
     if (s) fallen(ziel.p, 'sache', () => D.geben({ sache: s }), i++);
   };
   // Truhen und Beute der Karte: jede einmal je Held

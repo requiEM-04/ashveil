@@ -71,7 +71,7 @@ async function menue({ zurueck = false } = {}) {
   const ab = new AbortController(), nurHier = { signal: ab.signal };
   let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
   let wahl = null;         // Heldenerschaffung im Menü (heldenwahl.js), ihr Element geht mit dem Menü
-  const zumSpiel = () => { ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.el?.remove(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
+  const zumSpiel = () => { ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.weg(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
   let M;
   try { M = await import('../menue/menue.js?v=n0.120' + (lauf > 1 ? '&n=' + lauf : '')); }   // ab dem zweiten Mal frisch
   catch (e) { console.error(e); zumSpiel(); return; }
@@ -218,11 +218,11 @@ async function menue({ zurueck = false } = {}) {
   // Der Held: Klasse, Waffe, Element aus der Heldenerschaffung; Bild aus der Raum-Tafel im Spiel, sonst Umriss als Platzhalter
   async function heldDaten() {
     try {
-      const [{ KLASSEN, waffeTitel }, { ELEMENTE }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.120'), import('./kampf/elemente.js?v=n0.120')]);
+      const [{ KLASSEN, waffeTitel }, { ELEMENTE }, { bereich }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.120'), import('./kampf/elemente.js?v=n0.120'), import('./feldzug/stand.js?v=n0.120')]);
       const h = JSON.parse(lies('ashveil.held') || 'null'), K = KLASSEN[h?.klasse];   // wie heldenwahl.heldLesen
       if (!K || K.test) return null;
       const waffe = K.waffen.includes(h.waffe) ? h.waffe : K.waffen[0];
-      return { klasse: h.klasse, titel: K.titel, farbe: K.farbe, zeichen: K.zeichen, waffeName: waffe, waffe: waffeTitel(h.klasse, waffe), elementName: h.element, element: ELEMENTE[h.element]?.name || h.element, stufe: h.stufe || 1 };
+      return { name: bereich('held').name || '', klasse: h.klasse, titel: K.titel, farbe: K.farbe, zeichen: K.zeichen, waffeName: waffe, waffe: waffeTitel(h.klasse, waffe), elementName: h.element, element: ELEMENTE[h.element]?.name || h.element, stufe: h.stufe || 1 };
     } catch (e) { console.warn('Profil: Held nicht lesbar', e); return null; }
   }
   async function profilZeigen() {
@@ -239,8 +239,8 @@ async function menue({ zurueck = false } = {}) {
     const karte = profil.querySelector('.held-karte');
     karte.style.setProperty('--k', h?.farbe || '#8e9b6c');
     profil.querySelector('.held-bild .zeichen').innerHTML = h?.zeichen || '';
-    profil.querySelector('[data-held-titel]').textContent = h ? h.titel : 'Noch kein Held';
-    profil.querySelector('[data-held-mehr]').textContent = h ? [h.waffe, h.element, 'Stufe ' + (h.stufe || 1)].join(' · ') : 'Wird gleich am Anfang erschaffen.';
+    profil.querySelector('[data-held-titel]').textContent = h ? h.name || h.titel : 'Noch kein Held';
+    profil.querySelector('[data-held-mehr]').textContent = h ? [h.name ? h.titel : h.waffe, h.element, 'Stufe ' + (h.stufe || 1)].join(' · ') : 'Wird gleich am Anfang erschaffen.';
     if (offen === profil) einpassen(profil);
     profilHeldZeigen(h);
   }
@@ -347,11 +347,12 @@ async function menue({ zurueck = false } = {}) {
     if (!K?.heldImBrowser()) heldErschaffen();
   });
   // Held erschaffen: im Hauptmenü, gleich nach Anmeldung oder Gast-Wahl (Wunsch 15.12.: einmal am Anfang, dann fest)
+  // „Aufbrechen“ am Ende beginnt gleich den Feldzug, außer es wartet noch eine Tafel (etwa ein Raum)
   async function heldErschaffen() {
     try {
       const { Heldenwahl } = await import('./heldenwahl.js?v=n0.120');
       wahl ||= new Heldenwahl(() => { if (offen === profil) profilZeigen(); heldDaten().then(profilHeldZeigenWennOffen); });
-      wahl.oeffnen({ abbrechbar: false });
+      wahl.oeffnen({ abbrechbar: false, aufbruch: !offen ? () => hm.querySelector('[data-spiel]').click() : null });
     } catch (e) { console.warn('Heldenerschaffung im Menü ging nicht, sie kommt beim Spielstart', e); }
   }
   const profilHeldZeigenWennOffen = h => { if (profilHeld) profilHeldZeigen(h); };

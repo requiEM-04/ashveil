@@ -3,6 +3,7 @@
 //   welt { merke: { schluessel: 1 }, herkunft, gesagt: { 'figur.knoten.nr': 1 } }
 // Jeder Spieler hat seine eigene Lage, auch im Raum. Die Texte (texte/) fragen sie über Lage ab und ändern sie nur über wirken().
 import { bereich, sichern } from './stand.js?v=n0.120';
+import { BANDEN } from '../erschaffung/daten.js?v=n0.120';
 
 // Ruf: die Mächte der Region. Gunst: die fünf Hauptfiguren.
 export const MAECHTE = {
@@ -35,13 +36,22 @@ export class Lage {
   get klasse() { return this._klasse(); }
   get element() { return this._element(); }
   get herkunft() { return welt().herkunft; }
-  get verderbnis() { return gunst().verderbnis; }
+  // Aus der Heldenerschaffung (Bereich „held“): ohne sie ist alles leer, dann gelten die Antworten für jeden
+  get vorher() { const h = bereich('held'); return h.fertig ? h : null; }
+  get bande() { return this.vorher?.bande || null; }
+  get rubrik() { return this.vorher?.rubrik || null; }
+  get name() { return this.vorher?.name || ''; }
+  kann(k) { return this.vorher?.hintergrund === k; }       // krieg, schrift, handwerk, wunden, strasse, gebet
+  schwur(id) { return this.vorher?.schwur === id; }        // wacht, gnade, wort, spiel, zorn, neugier
+  // Wer sich vorgestellt hat, bringt den Ruf seiner Bande mit
+  get bandenRuf() { return BANDEN[this.bande]?.ruf || {}; }
+  get verderbnis() { return gunst().verderbnis + (this.schwur('neugier') ? 1 : 0); }
   get chronik() { return auftraege().chronik; }
-  merke(...k) { return k.every(gemerkt); }
+  merke(...k) { return k.every(x => gemerkt(x) || (x === 'zeichenkunde' && this.schwur('neugier'))); }
   eins(...k) { return k.some(gemerkt); }          // mindestens eines davon
   stufe(a) { return auftraege().stufe[a] || null; }
   ruf(m) { return gunst().ruf[m] || 0; }
-  gunst(f) { return gunst().figur[f] || 0; }
+  gunst(f) { return (gunst().figur[f] || 0) - (this.schwur('spiel') && (f === 'konrad' || f === 'margarete') ? 1 : 0); }   // die Frommen und der Spieler
   hat(s) { return this.dienste.hat ? !!this.dienste.hat(s) : gemerkt('hat_' + s); }
   gesagt(k) { return !!welt().gesagt[k]; }
   sagen(k) { const w = welt(); if (!w.gesagt[k]) { w.gesagt[k] = 1; sichern('welt'); } }
@@ -53,7 +63,7 @@ export class Lage {
     return l;
   }
 
-  // Folgen einer Antwort. o: { merke, stufe: { auftrag: 'stufe' }, gunst: { figur: n }, ruf: { macht: n }, herkunft, chronik, verderbnis, geben, nehmen, heilen }
+  // Folgen einer Antwort. o: { merke, stufe: { auftrag: 'stufe' }, gunst: { figur: n }, ruf: { macht: n }, herkunft, chronik, verderbnis, geben, nehmen, zahlen, heilen }
   // Gibt zurück, was sich geändert hat, für die Zeile unter dem Gespräch: [{ art, name, n }]
   // lohn: Kennung der Belohnung, jede kommt nur einmal je Held, auch wenn er den Feldzug von vorn beginnt
   wirken(o, lohn = null) {
@@ -73,6 +83,7 @@ export class Lage {
       this.dienste.geben ? this.dienste.geben(o.geben) : o.geben.xp && this.zustand?.erfahrung(o.geben.xp);
       neu.push({ art: 'lohn', ...o.geben });
     }
+    if (o.zahlen && this.dienste.zahlen?.(o.zahlen)) neu.push({ art: 'gezahlt', n: o.zahlen });
     if (o.heilen && this.zustand) { this.zustand.leben = this.zustand.max; neu.push({ art: 'heilen' }); }
     for (const b of ['auftraege', 'gunst', 'welt']) sichern(b);
     return neu;
