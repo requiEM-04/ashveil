@@ -16,6 +16,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden', 'wirken', 'rufen', 'weichen'];   // zielen, laden: Fernkämpfer (Adept); wirken, rufen: Zirkelmagister; weichen: Zurücktreten vor einem Hieb
+const GRUPPE = ['lauern', 'kampf', 'besiegt'];   // Zustand der festen Gruppen: Wellen und große Gegner warten darauf (nach), auch nach einer Übernahme
 const STUMM = { rauch() {}, ring() {}, blitz() {}, funken() {} };
 const VERSATZ = 110;
 // Treffer-Arten, die ein Gast an den Gastgeber weitergibt (gleiche Namen wie in gegner.js und ziele.js)
@@ -120,6 +121,7 @@ export class GegnerNetz {
       // Übernehmen (der Gastgeber ist gegangen): was man gerade sieht, rechnet man ab jetzt selbst
       for (const g of this.gegner.liste) {
         if (!g.aktiv || g.tot) continue;
+        if (g.zustand === 'lauern') { g.t = Math.random() * 3; g.wander = null; g.wegI = 0; g.halt = 0; g.verdacht = 0; g.v.set(0, 0, 0); g.stoss.set(0, 0, 0); g.vorhersage = null; continue; }   // bleibt an seinem Platz
         if (g.zustand !== 'betaeubt' && g.zustand !== 'taumeln') g.zustand = 'jagen';
         g.angriff = null; g.token = false; g.pause = 0.6; g.v.set(0, 0, 0); g.stoss.set(0, 0, 0); g.vorhersage = null;
         g.schweif.an = false; g.held.einmalStop(); g.kapsel.bodenfang(true);
@@ -150,7 +152,7 @@ export class GegnerNetz {
     }
   }
 
-  // Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]; lebender Magier statt
+  // gr: je fester Gruppe eine Ziffer (GRUPPE). l: Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]; lebender Magier statt
   // todX: { s: Schild-Anteil, b: offener Bannkreis [x, y, z, t, dauer] oder 0 } (gegner.magierZeichnen), andere Lebende dort
   // { z: 1 } (zaeh schon verbraucht) und/oder { st: Stufe } (wachsen)
   standNehmen(m, von) {
@@ -159,6 +161,7 @@ export class GegnerNetz {
     const G = this.gegner, jetzt = performance.now(), da = new Set();
     G.phase = m.ph; G.welle = m.w;
     if (m.gb && this.boss) this.boss.standNehmen(m.gb);
+    for (let i = 0; i < (m.gr?.length || 0); i++) { const Gr = G.gruppen[i], z = GRUPPE[m.gr[i]]; if (Gr && z && Gr.zustand !== z) { Gr.zustand = z; Gr.t = Gr.nachT = Gr.fernT = 0; } }
     for (const e of m.l) {
       const [i, x, y, z, b, leben, zi, sink, f, sw, tx, tz] = e;
       const g = G.liste[i];
@@ -314,6 +317,7 @@ export class GegnerNetz {
       l.push(e);
     }
     const gb = this.boss?.stand();
-    return { ph: G.phase, w: G.welle, l, o: this.ort, ...(gb ? { gb } : {}) };
+    const gr = G.gruppen.map(Gr => GRUPPE.indexOf(Gr.zustand)).join('');
+    return { ph: G.phase, w: G.welle, l, o: this.ort, ...(gr ? { gr } : {}), ...(gb ? { gb } : {}) };
   }
 }
