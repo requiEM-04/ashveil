@@ -17,6 +17,7 @@ export const W = {
   titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 1700, mehrSpieler: 0.6, zweite: 0.48, xp: 550,
   auge: 210, kiefer: 190, teilBruch: 0.05, schwarm: 300, holz: 0.45, anteil: 0.12, kern: 1.15, kernTief: 1.4, kugel: 1.25, zauber: 1.25, gift: 0.75, brand: 1.0,
   frisst: { feuer: 1.8, wasser: 1.7, gift: 0.9 }, reicht: 3.1, gehen: 2.7, fern: 5.2, drehen: 2.6, pause: [1.5, 0.9],
+  blind: 0.6,   // ohne beide Augen steht ihr Ziel um so viel früher fest
   steigt: { dauer: 4.0, ruf: 2.6 },
   faust: { min: 1.5, weite: 7.8, ziel: 1.15, warn: 1.65, r: 2.1, schaden: 28, wucht: 2.6, dauer: 4.7, pause: 6 },
   fegen: { weite: 6.4, warn: 1.55, schwung: 0.8, bogen: 2.0, innen: 2.3, aussen: 6.4, hoch: 1.0, schaden: 26, wucht: 2.6, dauer: 4.5, pause: 8 },
@@ -129,7 +130,7 @@ export class Fliegenmaske extends Riese {
         this.vGeh.lerp(soll, Math.min(1, dt * 2.2)); const vor = this.p.clone(); this.schieben(this.vGeh.clone().multiplyScalar(dt), 1.2); if (this.p.distanceToSquared(vor) < (v * dt * 0.25) ** 2) { if ((this.stehT = (this.stehT || 0) + dt) > 0.4) { this.schwenk *= -1; this.stehT = 0; } } else this.stehT = 0; break;
       }
       case 'faust': {
-        const S = W.faust, zwei = S.warn + 1.1; if (t < S.ziel) { this.drehen(dt, this.zu(ziel.fuss)); this.ziel_ = this.faustOrt(ziel.fuss); }
+        const S = W.faust, zwei = S.warn + 1.1; if (t < S.ziel - this.blind) { this.drehen(dt, this.zu(ziel.fuss)); this.ziel_ = this.faustOrt(ziel.fuss); }
         if (t >= S.warn && !this.getroffen.has('a')) { this.getroffen.add('a'); this.schlag(this.ziel_, lebend); if (this.phase2) this.ziel2 = this.faustOrt(ziel.fuss); }
         if (this.phase2 && t >= S.warn && t < S.warn + 0.35) this.ziel2 = this.faustOrt(ziel.fuss); if (this.phase2 && t >= zwei && !this.getroffen.has('b')) { this.getroffen.add('b'); this.schlag(this.ziel2, lebend); }
         if (t > S.dauer + this.nachschlag) this.wolkeWerden(); break;
@@ -143,7 +144,7 @@ export class Fliegenmaske extends Riese {
         if (t > S.warn + S.schwung + 0.4) this.drehen(dt, this.zu(ziel.fuss), 0.35); if (t > S.dauer) this.wolkeWerden(); break;
       }
       case 'schlange': {
-        const S = W.schlange; if (t < S.ziel) { this.drehen(dt, this.zu(ziel.fuss), 1.3); this.bahn_ = this.schlangenBahn(); }
+        const S = W.schlange; if (t < S.ziel - this.blind) { this.drehen(dt, this.zu(ziel.fuss), 1.3); this.bahn_ = this.schlangenBahn(); }
         if (t >= S.warn && !this.stossT) {
           if (!this.getroffen.has('ton')) { this.getroffen.add('ton'); this.ton('fmaske_rasen', { pegel: 1.2 }); } const B = this.bahn_, weg = Math.min(B.l, (t - S.warn) * S.tempo); this.p.set(B.a.x + B.r.x * weg, 0, B.a.z + B.r.z * weg); this.p.y = this.boden(this.p.x, this.p.z);
           for (const h of lebend) { const k = h.id ?? 'ich', dx = h.fuss.x - B.a.x, dz = h.fuss.z - B.a.z, l = dx * B.r.x + dz * B.r.z, q = dx * B.r.z - dz * B.r.x; if (!this.getroffen.has(k) && l > -0.5 && l < weg + 1.2 && l > weg - 7 && Math.abs(q) < S.breite + 0.25 && h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < 1.5) { this.getroffen.add(k); this.treffen(h, S.schaden, B.r.clone().add(V(B.r.z * Math.sign(q), 0, -B.r.x * Math.sign(q))), S.wucht); } }
@@ -171,6 +172,7 @@ export class Fliegenmaske extends Riese {
     }
   }
   wolkeWerden() { this.setze('gehen'); this.ruheT = W.pause[this.phase2 ? 1 : 0] * zw(0.8, 1.3) / (1 + 0.1 * (this.spieler - 1)); this.ziel_ = this.ziel2 = this.bahn_ = null; this.speerO = []; if (Math.random() < 0.5) this.schwenk *= -1; if (Math.random() < 0.5) this.ton('fmaske_summen', { pegel: 0.8 }); }
+  get blind() { return !this.weg.maske && this.ziel.auge_l.tot && this.ziel.auge_r.tot ? W.blind : 0; }
   faustOrt(q) { const dx = q.x - this.p.x, dz = q.z - this.p.z, l = klemm(Math.hypot(dx, dz), 2.6, W.faust.weite - 0.6), w = this.blick + klemm(wd(Math.atan2(dx, dz), this.blick), -0.9, 0.9), p = V(this.p.x + Math.sin(w) * l, 0, this.p.z + Math.cos(w) * l); p.y = this.boden(p.x, p.z); return p; }
   schlag(p, lebend) { if (!p) return; this.kreis(p, W.faust.r, W.faust.schaden, W.faust.wucht, lebend); this.ton('fmaske_schlag', { p, pegel: 1.2 }); }
   // Winkel des fegenden Arms (seite 1: von links nach rechts)
@@ -191,7 +193,7 @@ export class Fliegenmaske extends Riese {
   bricht(z) {
     if (z.name === 'schwarm') { z.wert = 0; if (['faellt', 'bricht', 'tot'].includes(this.zustand)) return; this.stuerzen('Der Schwarm reißt', this.weg.maske ? 'Das Nest liegt frei' : 'Die Maske liegt frei'); return; }
     if (z.tot || !STELLEN.includes(z.name)) return; z.tot = true; z.wert = 0; this.leben -= this.lebenMax * W.teilBruch; this.stelleWeg(z.name); if (this.leben <= 0) return;
-    const blind = this.ziel.auge_l.tot && this.ziel.auge_r.tot, T_ = z.name === 'kiefer' ? ['Der Rüssel bricht', 'Keine Speere mehr'] : ['Ein Auge zerspringt', blind ? 'Sie ist blind' : 'Eins ist noch heil'];
+    const T_ = z.name === 'kiefer' ? ['Der Rüssel bricht', 'Keine Speere mehr'] : ['Ein Auge zerspringt', this.blind ? 'Sie ist blind' : 'Eins ist noch heil'];
     if (this.zustand === 'faellt') this.melden(...T_); else if (this.zustand !== 'bricht') this.stuerzen(...T_, W.faellt.kurz);   // am Boden zuckt sie nur, sie bleibt nicht länger liegen
   }
   stelleWeg(n) {
