@@ -1,5 +1,5 @@
-// Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf den Inseln 11 und 12. Texte in
-// texte/wadi.js und texte/wadi12.js.
+// Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf den Inseln 11 bis 13. Texte in
+// texte/wadi.js, wadi12.js und wadi13.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { REGIONEN, regionVon } from '../regionen.js?v=n0.122';
@@ -7,6 +7,7 @@ import { merken } from './lage.js?v=n0.122';
 import { Reise, WAGEN } from './reise.js?v=n0.122';
 import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.122';
 import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.122';
+import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.122';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const LEUTE12 = { yahya_wadi: [yahya_garten, 'Yahya'], gaertner_west: [gaertner_west, 'dem Gärtner aus dem Westen'], gaertner_ost: [gaertner_ost, 'dem Gärtner aus dem Osten'] };
@@ -33,11 +34,12 @@ export function wadi(k) {
   if (regionVon(I).id !== 'wadi') return {};
 
   // ---------- Insel 11: Leute ----------
-  if (I !== '12') for (const f of k.figuren) { const P = LEUTE[f.art]; if (P) E.person(f, P[0], P[1]); }
+  if (I === '11') for (const f of k.figuren) { const P = LEUTE[f.art]; if (P) E.person(f, P[0], P[1]); }
   E.aktion('reise_nord', () => auf('1')); E.aktion('markt_wadi', () => k.dienste.markt?.({ name: 'Karawane' }));
   const B = k.boss, M = k.marker, licht = k.gruppe?.userData.irrlicht, F = () => k.steuerung.fuss;
   const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); E.sagen(texte[n]); } };
   if (I === '12') return gaerten({ k, E, L, B, M, H, licht, F, denken: denker(12, GEDANKEN12) });
+  if (I === '13') return schluchten({ k, E, L, B, M, H, licht, F, denken: denker(13, GEDANKEN13) });
   if (I !== '11') return H;
 
   // ---------- Insel 11: der erste Brunnen ----------
@@ -102,6 +104,58 @@ function gaerten({ k, E, L, B, M, H, licht, F, denken }) {
     if (burg && !B.besiegt && nah([0, 0, -48], 10) && F().y > 5.5) denken('dach');
     if (n !== auf) { auf = n; if (n === 1) denken('eins'); if (n === 2) denken('zwei'); }
     if (B.besiegt && !L.merke('w12_gaerten')) { merken('w12_gaerten'); denken('klar'); }
+    if (fertig() && !L.stufe('schluchten') && !E.offen()) E.folgen({ stufe: { schluchten: 'gehoert' } });   // der Maskierte ist in die Schluchten entkommen
+  };
+  return H;
+}
+
+// ---------- Insel 13: die trockenen Schluchten ----------
+function schluchten({ k, E, L, B, M, H, licht, F, denken }) {
+  const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), bilder = k.gruppe?.userData.bilder, fertig = () => L.merke('w13_bericht'), klar = () => !!B?.besiegt, O = M.orte || {};
+  // Die Leute wechseln im Lauf der Insel den Ort. Ihre Bildkarte (elbfurt.js) steht fest, darum gibt es sie danach nur noch als Figur
+  const stellen = (f, o) => {
+    if (!f) return; const p = o?.p || [0, -80, 0]; if (f.karte != null) { bilder?.zeigen(f.karte, false); f.karte = null; }
+    f.k.huelle.position.set(...p); f.blick0 = f.blick = o?.blick ?? 0; f.k.huelle.rotation.y = f.blick; f.saeule?.setTranslation({ x: p[0], y: p[1] + 0.9, z: p[2] });
+  };
+  const sitzt = f => { if (f?.k.hat('Verwundet_Sitzen')) { f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 }); f.liegt = true; } };
+  sitzt(fig.ritter_wund); sitzt(fig.gefangener);
+  let lage = '';
+  const ordnen = () => {
+    const frei = L.merke('w13_ritter'), n = klar() ? (fertig() ? 'fort' : 'urteil') : frei ? 'frei' : 'anfang'; if (n === lage || E.offen()) return; lage = n; const oben = frei && n !== 'anfang';
+    stellen(fig.yahya_wadi, klar() ? O.yahya : O.eingang); stellen(fig.gefangener, n === 'urteil' || (n === 'fort' && L.merke('w13_fuehrt', 'w13_uebergeben')) ? O.gefangener : null);
+    stellen(fig.ritter, oben ? (klar() ? O.ritter : O.oben_a) : O.spalte_a); stellen(fig.ritter_wund, oben ? O.oben_b : O.spalte_b); if (oben) B?.ritter();
+  };
+  ordnen();
+  if (fig.yahya_wadi) E.person(fig.yahya_wadi, yahya_schlucht, 'Yahya', { wenn: () => !E.offen() && (!klar() || fertig()) });
+  const beide = { ritter: fig.ritter, ritter_wund: fig.ritter_wund }, wache = () => k.gegner?.gruppen?.[M.boss.wache], bewacht = () => { const G = wache(); return !!G && G.zustand !== 'besiegt' && G.glieder.some(g => g.aktiv && !g.tot); };
+  if (fig.ritter && fig.ritter_wund) k.ansprechen.neu({ p: () => fig.ritter.k.huelle.position, r: 4.2, hoch: 1.4, text: 'Mit den Grenzrittern reden', wenn: () => !E.offen() && !bewacht() && (!klar() || fertig()), los: () => E.starten('grenzritter', grenzritter, { rollen: beide, wer: 'ritter' }) });
+  if (O.gefangener) k.ansprechen.neu({ p: new T.Vector3(...O.gefangener.p), r: 6, hoch: 1.0, text: 'Über den Maskierten entscheiden', wenn: () => !E.offen() && klar() && !fertig(), los: () => E.starten('urteil', urteil, { rollen: { yahya_wadi: fig.yahya_wadi, gefangener: fig.gefangener, ...(L.merke('w13_ritter') ? { ritter: fig.ritter } : {}) }, wer: 'yahya_wadi' }) });
+  if (L.merke('w13_bruecke')) B?.kappen(true);
+
+  // Das Irrlicht führt durch die Klamm, die Steine im Spalt hinauf, über den Bogen, von Nadel zu Nadel und in den Kessel. Wer in die Spalte fällt,
+  // den führt es zu den Grenzrittern und wieder hinauf
+  const nah = (p, r) => Math.hypot(F().x - p[0], F().z - p[2]) < r, [KX, , KZ] = M.boss.mitte;
+  let ziel = 'klamm', da = 0, t = 0;
+  const naechstes = () => {
+    const { x, y, z } = F(); if (klar()) return fertig() ? 'fort' : 'mitte';
+    if (Math.hypot(x - KX, z - KZ) < 17) return 'mitte'; if (x < -47.5 && y > 1) return 'kessel';
+    if (x < -32 && x > -52 && y < -3) return !L.merke('w13_ritter') ? 'unten' : 'hinauf';
+    if (y > 3.2 && x < -10 && z > 6 || x < -23 && y > 3) return 'spalte'; if (y > 4.6 && x < 6) return 'bogen';
+    if (x < 22 && x > 5 && z < 11) return 'kamin'; return x > 22 ? 'klamm' : ziel;
+  };
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; da += dt;
+    if (da > 3.5 && !klar()) denken('ankunft');
+    if (da > 8.5 && !L.stufe('schluchten') && !klar()) E.folgen({ stufe: { schluchten: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); if (!B) return;
+    if (B.gesehen > 0 && B.gesehen < 9 && !klar()) denken('flucht1'); if (B.gesehen === 2 && B.lauf) denken('bogen');
+    if (nah([17.4, 0, 6], 6) && F().y < 2.5) denken('sturz');
+    if (B.gekappt && !klar()) { if (!L.merke('w13_bruecke')) merken('w13_bruecke'); if (nah([-32.5, 0, 0], 7)) denken('bruecke'); }
+    if (F().y < -3 && F().x < -32 && !L.merke('w13_ritter')) denken('unten'); if (L.merke('w13_ritter') && !klar() && !E.offen()) denken('frei');
+    if (nah(M.boss.mitte, 20)) denken('kessel');
+    if (klar() && !L.merke('w13_schluchten')) { merken('w13_schluchten'); denken('klar'); }
   };
   return H;
 }

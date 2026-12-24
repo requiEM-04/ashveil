@@ -23,6 +23,7 @@ export const SACHEN = {
   kettenglied: { platz: 'talisman', titel: 'Glied der Rammkette', werte: { abkling: 0.06, ulti: 0.1 }, preis: 200, herkunft: 'Vom Brückenbrecher' },
   wachs: { platz: 'talisman', titel: 'Gebrochenes Siegel', werte: { sieg: 5, schutz: 0.04 }, preis: 180, herkunft: 'Vom ersten Brunnen im Wadi Zahir' },
   maske: { platz: 'talisman', titel: 'Staubmaske', werte: { lauf: 0.04, schutz: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
+  wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { schutz: 0.1, sieg: 3 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
   glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { schaden: 0.05, sieg: 4 }, preis: 220, herkunft: 'Vom Kanonenträger' },
   schwefel: { platz: 'waffe', titel: 'Schwefelwachs', werte: { schaden: 0.1, ulti: 0.12 }, preis: 240, herkunft: 'Vom Siegelkoloss gebrochen' },
   schale: { platz: 'talisman', titel: 'Messingschale', werte: { sieg: 5, lauf: 0.04 }, preis: 210, herkunft: 'Vom Wasserträger' },
@@ -49,13 +50,13 @@ export const BEUTE = {
   konstrukt: { taler: [26, 38], trank: 0.35, sache: 0.35, aus: ['ring', 'schliff'] },
   krugwerfer: { taler: [9, 16], trank: 0.12, sache: 0.08, aus: ['pfote', 'muenze', 'leicht'] },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
-  truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 },
+  truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

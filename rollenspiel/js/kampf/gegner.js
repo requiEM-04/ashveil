@@ -637,7 +637,7 @@ export class Gegner {
     }
     return best;
   }
-  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // Schild: nichts (Vorhersage der Gäste)
+  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
