@@ -27,7 +27,7 @@ export const W = {
   faellt: { dauer: 5.6, liegt: 0.55, hoch: 4.3, kurz: 2.6 }, bricht: { dauer: 3.8, auf: 1.5 },
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'faust', 'fegen', 'schlange', 'wirbel', 'speere', 'faellt', 'bricht', 'tot'];
-const STELLEN = ['auge_l', 'auge_r', 'kiefer'], NEBEL = '#3a3a24', AUGENROT = new T.Color('#c01018'), NESTGLUT = new T.Color('#c4a22a'), N_ = 24, SPEERE = 6;
+const STELLEN = ['auge_l', 'auge_r', 'kiefer'], AUGENROT = new T.Color('#c01018'), NESTGLUT = new T.Color('#c4a22a'), N_ = 24, SPEERE = 6;
 const zw = (a, b) => a + (b - a) * Math.random(), HOCH = V(0, 1, 0);
 
 // ---------- Kurven ----------
