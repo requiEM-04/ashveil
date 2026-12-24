@@ -21,7 +21,10 @@ export const WASSER = {
 const SORTEN = [0, 1].map(() => ({ tief: farbe('#020507'), mitte: farbe('#142530'), gischt: farbe('#c6d0d5'), himmel: farbe('#1a232c'), himmelTag: farbe('#56626a'), licht: farbe('#cfe0ee'), kalt: farbe('#a8c4e0') }));
 export function wasserFarben(nr, o = {}) { for (const k in SORTEN[nr]) if (o[k]) SORTEN[nr][k].value.set(o[k]); }
 // Farben einer Oberfläche: b = Sorte (Uniform je Körper oder Wert je Instanz), dicht 0..1
-const sorte = b => { const F = { dicht: b }; for (const k in SORTEN[0]) F[k] = mix(SORTEN[0][k], SORTEN[1][k], b); return F; };
+const sorte = (b, eigen) => { if (eigen) return eigen; const F = { dicht: b }; for (const k in SORTEN[0]) F[k] = mix(SORTEN[0][k], SORTEN[1][k], b); return F; };
+// Eigene Flüssigkeit eines Gegners (faules Wasser): Farben und Dichte, fest für einen Satz Körper → new Wasser(szene, { eigen: wasserSorte({…}, 0.4) })
+export const wasserSorte = (o, dicht = 0) => { const F = { dicht: uniform(dicht) }; for (const k in SORTEN[0]) F[k] = farbe(o[k] ?? SORTEN[0][k].value); return F; };
+let EIGEN = null;
 const blutJetzt = () => (JETZT.E.blut ? 1 : 0);
 
 const ZWEIPI = 6.283185;
@@ -31,7 +34,7 @@ const TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1), HELL = mix(float(0.24), flo
 // Sorte (Wasser oder Blut) aus U.blut oder o.sorte
 // Ergebnis vormultipliziert: Spiegelung und Glitzern liegen auch auf dünnem Wasser voll auf
 function oberflaeche(N0, q, menge, dicke, U, o = {}) {
-  const { t: S } = blatt('schaum'), F = o.sorte ?? sorte(U.blut);
+  const { t: S } = blatt('schaum'), F = o.sorte ?? sorte(U.blut, U.eigen);
   const V = normalize(cameraPosition.sub(o.ort ?? positionWorld)).toVar();
   // Normale immer zur Kamera drehen: faceDirection ist hinter der Nachbearbeitung (WebGL-Ziel) nicht verlässlich
   const N1 = normalize(select(dot(N0, V).lessThan(0), N0.negate(), N0)).toVar();
@@ -67,7 +70,7 @@ function material(seite) {
   return m;
 }
 function uniforms() {
-  return { blut: uniform(0), alpha: uniform(1), gischt: uniform(1), kante: uniform(0), fluss: uniform(1), von: uniform(0), bis: uniform(1), saat: uniform(0), laenge: uniform(4), enden: uniform(1), wackel: uniform(1), tiefe: uniform(1), kopf: uniform(0.75), schaum: uniform(0.5), hoehe: uniform(1), dick: uniform(0.1), mitte: uniform(new T.Vector3()), radius: uniform(1) };
+  return { eigen: EIGEN, blut: uniform(0), alpha: uniform(1), gischt: uniform(1), kante: uniform(0), fluss: uniform(1), von: uniform(0), bis: uniform(1), saat: uniform(0), laenge: uniform(4), enden: uniform(1), wackel: uniform(1), tiefe: uniform(1), kopf: uniform(0.75), schaum: uniform(0.5), hoehe: uniform(1), dick: uniform(0.1), mitte: uniform(new T.Vector3()), radius: uniform(1) };
 }
 const standard = (U) => { U.blut.value = blutJetzt(); U.alpha.value = 1; U.gischt.value = 1; U.kante.value = 0; U.fluss.value = 1; U.von.value = 0; U.bis.value = 1; U.saat.value = zuf() * 7; U.enden.value = 1; U.wackel.value = 1; U.tiefe.value = 1; U.kopf.value = 0.75; U.schaum.value = 0.5; };
 // glattes Rauschen um den Ring (ganze Zahlen, damit es sich schließt), etwa −1..1
@@ -242,7 +245,7 @@ class Naesse {
 // ---------- Spritzer: gerechnete Bildfolgen. krone steht aufrecht auf dem Boden, schlag zerspritzt nach allen Seiten ----------
 class Spritzer {
   constructor(szene, art, n) {
-    this.n = n; this.liste = []; const krone = this.krone = art === 'krone', bilder = krone ? 64 : 32;
+    this.n = n; this.liste = []; const krone = this.krone = art === 'krone', eigen = EIGEN, bilder = krone ? 64 : 32;
     const g = new T.InstancedBufferGeometry(); g.index = new T.PlaneGeometry(1, 1).index; const E = new T.PlaneGeometry(1, 1); g.setAttribute('position', E.getAttribute('position')); g.setAttribute('uv', E.getAttribute('uv'));
     const attr = (name) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
     this.ort = attr('ort'); this.dat = attr('dat'); g.instanceCount = 0;
@@ -254,7 +257,7 @@ class Spritzer {
     const welt = tafel(ort.xyz, hoch, pd, vec2(ort.w.mul(abs(dat.z)), ort.w), float(krone ? 0.15 : 0.1)), vw = varying(welt);
     m.vertexNode = clip(welt);
     m.colorNode = Fn(() => {
-      const blut = select(d.y.greaterThan(1.5), float(1), float(0)), F = sorte(blut), lauf = d.y.sub(blut.mul(2));
+      const blut = select(d.y.greaterThan(1.5), float(1), float(0)), F = sorte(blut, eigen), lauf = d.y.sub(blut.mul(2));
       const f = vec2(select(d.z.lessThan(0), float(1).sub(uv().x), uv().x), uv().y);
       const b = krone ? bildFolge('krone', f, lauf.mul(53)) : bildFolge('spritzer', f, lauf.mul(bilder - 1), { ab: select(sin(d.w.mul(17)).greaterThan(0), float(32), float(0)), n: 32 });
       const zu = length(vw.sub(cameraPosition)), nah = smoothstep(0.5, 1.8, zu), weich = krone ? float(1) : smoothstep(0, 0.35, szeneTiefe().sub(positionView.z.negate()).add(0.15));
@@ -311,12 +314,14 @@ class Kugel {
 
 export class Wasser {
   constructor(szene, o = {}) {
+    EIGEN = o.eigen ?? null;
     this.straenge = Array.from({ length: o.straenge ?? 10 }, () => new Strang(szene));
     this.wellen = Array.from({ length: o.wellen ?? 4 }, () => new Welle(szene));
     this.strudel = Array.from({ length: o.strudel ?? 2 }, () => new Strudel(szene));
     this.kugeln = Array.from({ length: o.kugeln ?? 4 }, () => new Kugel(szene));
     for (const L of [this.straenge, this.wellen, this.strudel, this.kugeln]) for (const k of L) k.frei = true;
     this.naesse = new Naesse(szene, o.naesse ?? 14); this.kronen = new Spritzer(szene, 'krone', o.kronen ?? 64); this.schlaege = new Spritzer(szene, 'schlag', o.schlaege ?? 110);
+    EIGEN = null;
   }
   // sichtbar erst mit dem ersten form(), sonst blitzt die alte Form des letzten Einsatzes auf
   nimm(art) { const L = this[art]; const k = L.find(x => x.frei) || L[0]; k.frei = false; k.mesh.visible = false; standard(k.U); return k; }
