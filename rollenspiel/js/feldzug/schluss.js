@@ -17,7 +17,7 @@ export class Schluss {
     if (this.an) return; this.an = true; this.t = 0; this.alle = false;
     const l = [el('p', 'sl-ort', ort), el('h2', '', titel), ...zeilen.map(z => el('p', 'sl-zeile', z)), el('p', 'sl-ende', ende)];
     l.forEach((e, i) => { e.style.animationDelay = (0.9 + i * TAKT * (i > 1 ? 1 : 0.6)) + 's'; }); this.fertig = 0.9 + l.length * TAKT;
-    this.f.classList.remove('alle'); this.f.replaceChildren(el('div', 'sl-blatt'), el('p', 'sl-weiter', 'Leertaste')); this.f.firstChild.append(...l);
+    this.f.classList.remove('alle'); this.f.replaceChildren(el('div', 'sl-blatt'), el('p', 'sl-weiter', globalThis.HANDY?.an ? 'Tippen' : 'Leertaste')); this.f.firstChild.append(...l);
     this.tafel = this.k.tafeln.auf({ el: this.f, beiZu: () => { this.an = false; document.body.classList.remove('im-gespraech', 'im-schluss'); } });
     document.body.classList.add('im-gespraech', 'im-schluss');
   }

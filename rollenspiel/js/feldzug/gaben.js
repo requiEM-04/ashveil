@@ -1,7 +1,7 @@
 // Was der Held über seine Klasse hinaus mitbringt, für den Kampf zusammengefasst: Talente (talente.js) und Ausrüstung (beutel.js).
 // klassen.js und waffen.js fragen nur hier nach: hat(id) = Talent gewählt, faehig(id, d) = Fähigkeit mit geänderten Zahlen,
 // wert(name) = Summe aus der Ausrüstung (schaden, schutz, lauf, ulti, abkling als Anteile, sieg = Leben je besiegtem Gegner). Ohne Talente und Ausrüstung ist alles leer: dann gelten genau die Grundwerte.
-import { aktive } from './talente_daten.js?v=n0.120';
+import { aktive } from './talente_daten.js?v=n0.121';
 
 export class Gaben {
   constructor() { this.talente = new Set(); this.geaendert = {}; this.werte = {}; }

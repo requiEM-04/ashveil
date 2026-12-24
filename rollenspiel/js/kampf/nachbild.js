@@ -5,9 +5,9 @@
 // Rechnet die Szene mit weniger Bildpunkten als die Leinwand hat (Stufe „leicht“, automatische Auflösung), glättet derselbe Zug die
 // Kanten und schärft nach; vorher vergrößerte der Browser das kleine Bild unscharf.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.120';
-import { Gluehen } from './gluehen.js?v=n0.120';
-import { RUHE } from '../ruhe.js?v=n0.120';
+import { rauschTextur } from './feuer.js?v=n0.121';
+import { Gluehen } from './gluehen.js?v=n0.121';
+import { RUHE } from '../ruhe.js?v=n0.121';
 
 const TSL = T.TSL;
 const { Fn, If, uniform, texture, texture3D, vec2, vec3, vec4, float, mix, dot, max, min, length, smoothstep, normalize, screenUV, screenCoordinate } = TSL;

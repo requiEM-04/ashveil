@@ -18,7 +18,15 @@
     9: ['Die Vorstadt', 'Vorstadt und Stadttor'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
-  const TIPPS = [
+  const TIPPS = window.HANDY?.an ? [
+    'Den linken Daumen weit hinausschieben: rennen.',
+    'In der Luft noch einmal springen.',
+    'Der Doppelpfeil rutscht aus dem Lauf, in der Luft ist er ein Dash.',
+    'Angriff halten lädt einen starken Schlag auf.',
+    'Halte den Angriff und zieh dabei: so zielst du.',
+    'Die große Fähigkeit wirkt, sobald ihr Ring voll ist.',
+    'Rote Blitze an Klinge oder Lauf warnen vor dem Treffer: zur Seite.',
+  ] : [
     'Umschalt in der Luft: Dash.',
     'Leertaste in der Luft: zweiter Sprung.',
     'T bringt dich zum letzten Kontrollpunkt.',

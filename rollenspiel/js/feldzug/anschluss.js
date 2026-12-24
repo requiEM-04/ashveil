@@ -8,10 +8,10 @@
 // k: karte, insel, von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
-import { talente } from './talente.js?v=n0.120';
-import { beutel } from './beutel.js?v=n0.120';
-import { markt } from './markt.js?v=n0.120';
-import { geschichte } from './geschichte.js?v=n0.120';
+import { talente } from './talente.js?v=n0.121';
+import { beutel } from './beutel.js?v=n0.121';
+import { markt } from './markt.js?v=n0.121';
+import { geschichte } from './geschichte.js?v=n0.121';
 
 const BAUSTEINE = [talente, beutel, markt, geschichte];   // geschichte zuletzt: sie nutzt die Dienste der anderen
 

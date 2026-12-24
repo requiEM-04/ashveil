@@ -2,7 +2,7 @@
 // aus Funken winden sich an ihm hoch, eine Welle läuft über den Boden, dazu ein eigener Ton (aufstieg, selbst erzeugt) und die
 // Tafel „Stufe N“. Die Fäden kommen aus dem gerechneten Klingen-Nachlauf (bilderbuch.js), hochkant und zur Kamera gedreht.
 import * as T from 'drei';
-import { blatt, vormult } from './bilderbuch.js?v=n0.120';
+import { blatt, vormult } from './bilderbuch.js?v=n0.121';
 
 const { Fn, uniform, uv, float, vec2, vec3, vec4, sin, abs, exp, smoothstep, mix, pow, texture } = T.TSL;
 const zw = (a, b) => a + Math.random() * (b - a);
