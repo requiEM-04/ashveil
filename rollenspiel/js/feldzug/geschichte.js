@@ -28,7 +28,8 @@ function folgenText(L, f) {
   if (f.art === 'auftrag') return f.neu ? { text: 'Neuer Auftrag: ' + AUFTRAEGE[f.name].name, art: 'auftrag' } : null;
   if (f.art === 'heilen') return { text: 'Wieder bei Kräften', art: 'gut' };
   if (f.art === 'weg') return { text: 'Abgegeben: ' + (SACHEN[f.name] || f.name) };
-  if (f.art === 'lohn') return { text: [...[].concat(f.sache || []).map(s => SACHEN[s] || s), f.taler && L.dienste.geben && f.taler + ' Taler', f.xp && '+' + f.xp + ' Erfahrung'].filter(Boolean).join(' · '), art: 'gut' };
+  if (f.art === 'gezahlt') return { text: `−${f.n} Taler` };
+  if (f.art === 'lohn') return { text: [...[].concat(f.sache || []).map(s => SACHEN[s] || s), f.taler && L.dienste.geben && f.taler + ' Taler', f.trank && (f.trank > 1 ? f.trank + ' Heiltränke' : 'Ein Heiltrank'), f.xp && '+' + f.xp + ' Erfahrung'].filter(Boolean).join(' · '), art: 'gut' };
   return null;
 }
 
@@ -74,7 +75,7 @@ export function geschichte(k) {
   } });
   const beiEnde = {};
   const T_ = new Tagebuch(k, L, {
-    trinken: () => { if (L.hat('phiole')) zeigen(L.wirken({ nehmen: 'phiole', heilen: true, verderbnis: 1, merke: 'phiole_getrunken', chronik: 'Du hast das Dämonenblut getrunken.' })); },
+    trinken: () => { if (L.hat('phiole') && !L.schwur('wacht')) zeigen(L.wirken({ nehmen: 'phiole', heilen: true, verderbnis: 1, merke: 'phiole_getrunken', chronik: 'Du hast das Dämonenblut getrunken.' })); },
     vonVorn: () => { L.neuBeginnen(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
   });
   k.dienste.auftrag = () => liste(L);
@@ -128,7 +129,7 @@ export function geschichte(k) {
   const schlussZeigen = () => {
     if (!schluss || !L.merke('tor_bericht') || (L.merke('archiv') && !L.merke('archiv_fertig'))) return;
     const marke = 'akt1_ende_' + (wohin(L) || 'ohne'); if (L.merke(marke)) return; merken(marke);
-    schluss.zeigen({ ort: 'Elbfurt, 1574', titel: 'Das Tor ist verschlossen', zeilen: SCHLUSS(L), ende: 'Ende des ersten Akts' });
+    schluss.zeigen({ ort: L.name ? 'Elbfurt, 1574 · ' + L.name : 'Elbfurt, 1574', titel: 'Das Tor ist verschlossen', zeilen: SCHLUSS(L), ende: 'Ende des ersten Akts' });
   };
   beiEnde.feldherr = schlussZeigen;
   beiEnde.rat = () => { if (L.merke('archiv_fertig')) { buecher?.weg(); schlussZeigen(); } };

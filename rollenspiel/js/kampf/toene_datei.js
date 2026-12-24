@@ -33,7 +33,7 @@ const LISTE = {
   wasser_wurf: ['wasser_wurf', 1, 0.85], wasser_einschlag: ['wasser_einschlag', 1, 1.18], wasser_welle: ['wasser_welle', 1, 0.98],   // *
   erde_wurf: ['erde_wurf', 1, 0.95], erde_einschlag: ['erde_einschlag', 2, 1.05], erdwall: ['erdwall', 1, 0.91],   // *
   blut_wurf: ['blut_wurf', 1, 0.96], blut_ring: ['blut_ring', 1, 1.05],   // *
-  blut_strahl: ['blut_strahl', 1, 1.05],   // Runde 13.12.: Mischung aus Druckstrahl + Matsch-Strom (Colinis Sterne 2 + 3)
+  blut_strahl: ['blut_strahl', 1, 1.05],   // Runde 13.12.: Mischung aus Druckstrahl + Matsch-Strom
   // neu: Bewegung
   luft_dash: ['luft_dash', 3, 0.85], rutschen: ['rutschen', 1, 0.64],
   // neu: Krieger (Schwert)
