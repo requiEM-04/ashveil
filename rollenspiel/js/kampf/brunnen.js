@@ -70,7 +70,7 @@ export class Brunnen {
       this.gruppe.add(g);
       const vorn = m.liegt ? V(0, 1, 0) : V(Math.sin(m.blick ?? 0), 0, Math.cos(m.blick ?? 0)), p = V(...m.p);
       const w = { standhaft: true, titel: W.titel, xp: 0, boss: true, leben: m.leben ?? W.leben };
-      const z = { name: 'siegel_' + i, gruppe: this, art: 'siegel', w, p: p.clone().setY(p.y - (m.liegt ? 0.15 : 1)), rumpf: p.clone(), kopf: p.clone().addScaledVector(V(0, 1, 0), 0.5), radius: 0.95 * (m.gr ?? 1), tot: false, leuchten: 0, wert: 0, voll: 0 };
+      const z = { name: 'siegel_' + i, gruppe: this, art: 'siegel', w, p: p.clone().setY(p.y - (m.liegt ? 0.15 : 1)), rumpf: p.clone(), kopf: p.clone().addScaledVector(V(0, 1, 0), 0.5), radius: 0.95 * (m.gr ?? 1), wand: !m.liegt, tot: false, leuchten: 0, wert: 0, voll: 0 };
       this.ziel[z.name] = z; this.alle.push(z);
       return { i, m, g, ganz, rest, mats, p, vorn, z, c: null, schwarmT: W.schwarm.erst + i, riss: false, lauf: null, laufM: 0, puls: i * 2.1 };
     });
