@@ -74,6 +74,9 @@ const LISTE = {
   // neu: Wasserträger: nasse Füße, Holzeimer am Seil, Ziegenhaut, faules Wasser, eine Kehle voll davon
   wtraeger_tritt: ['wtraeger_tritt', 3, 0.97], wtraeger_schleifen: ['wtraeger_schleifen', 2, 0.60], wtraeger_schlag: ['wtraeger_schlag', 2, 1.17], wtraeger_schwung: ['wtraeger_schwung', 2, 0.73], wtraeger_gurgeln: ['wtraeger_gurgeln', 3, 0.59], wtraeger_wuergen: ['wtraeger_wuergen', 2, 0.95], wtraeger_strahl: ['wtraeger_strahl', 1, 0.77],
   wtraeger_platsch: ['wtraeger_platsch', 1, 1.22], wtraeger_platzt: ['wtraeger_platzt', 2, 1.11], wtraeger_spritzer: ['wtraeger_spritzer', 3, 0.94], wtraeger_trinken: ['wtraeger_trinken', 2, 0.61], wtraeger_schrei: ['wtraeger_schrei', 2, 1.02], wtraeger_schalen: ['wtraeger_schalen', 1, 0.93], wtraeger_sturz: ['wtraeger_sturz', 1, 1.17],
+  // neu: Fliegenmaske: tausend Flügel, eine Holzmaske mit gläsernen Augen, ein hohler Ruf durch den Rüssel
+  fmaske_formen: ['fmaske_formen', 2, 0.79], fmaske_ruf: ['fmaske_ruf', 2, 0.94], fmaske_summen: ['fmaske_summen', 2, 0.52], fmaske_schlag: ['fmaske_schlag', 2, 1.35], fmaske_fegen: ['fmaske_fegen', 1, 0.82], fmaske_rasen: ['fmaske_rasen', 1, 0.85], fmaske_wirbel: ['fmaske_wirbel', 1, 0.65],
+  fmaske_ring: ['fmaske_ring', 2, 0.74], fmaske_speer: ['fmaske_speer', 3, 1.30], fmaske_knackt: ['fmaske_knackt', 2, 1.68], fmaske_splittert: ['fmaske_splittert', 2, 1.60], fmaske_sturz: ['fmaske_sturz', 2, 1.64], fmaske_stille: ['fmaske_stille', 1, 0.98],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
@@ -110,12 +113,12 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
-    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt',
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

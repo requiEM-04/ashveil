@@ -18,6 +18,7 @@ export const GROSSE = {
   siegelkoloss: async () => (await import('./siegelkoloss.js?v=n0.122')).Siegelkoloss,   // Insel 16, Die Quelle
   wassertraeger: async () => (await import('./wassertraeger.js?v=n0.122')).Wassertraeger,
   hospiz: async () => (await import('./hospiz.js?v=n0.122')).Hospiz,               // Insel 14: vier Leuchter im Krankensaal, im Hof der Wasserträger
+  fliegenmaske: async () => (await import('./fliegenmaske.js?v=n0.122')).Fliegenmaske,   // Insel 15, Die Brücke von Safra
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
 const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz' };
