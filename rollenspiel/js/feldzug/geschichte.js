@@ -159,13 +159,22 @@ export function geschichte(k) {
   const befehlen = () => { if (mann && !befohlen && L.merke('bruecke_klar') && !L.merke('bruecke_fertig')) { befohlen = true; mann.befehl(bleibt); } else if (mann && !befohlen && L.merke('bruecke_auf')) { befohlen = true; mann.befehl(() => false); } };
   beiEnde.bruecke = befehlen;
   if (mann) for (const r of ['rottmeister', 'wachtmeister']) if (auf[r]) k.ansprechen.neu({ p: () => auf[r].k.huelle.position, r: 3, text: 'Mit dem ' + (r === 'rottmeister' ? 'Rottmeister' : 'Wachtmeister') + ' reden', wenn: () => !G.offen && auf[r].k.huelle.visible, los: bruecke });
+  // Kurze Rufe der Mitkämpfer zum Brückenbrecher, je einmal (Entwurf)
+  let gerufen = '';
+  const brecherRufe = () => {
+    const B = k.boss, z = !B || !L.merke('bruecke_klar') ? '' : B.tot ? 'tot' : B.zustand === 'steigt' ? 'da' : B.zustand === 'stecken' || B.zustand === 'knien' ? 'tief' : ''; if (!z || gerufen.includes(z)) return;
+    if (z === 'tot' && !gerufen) { gerufen = 'tot'; return; }   // schon früher gefallen
+    gerufen += z + ' '; U.sagen({ da: 'Zurück! Hinter die Körbe!', tief: 'Er liegt! Jetzt, auf ihn!', tot: 'Er rührt sich nicht mehr. Weiter!' }[z], rufer());
+  };
   const brueckeSchritt = dt => {
     if (!mann) return;
     mann.schritt(dt);
     const F = k.steuerung.fuss, Gr = k.gegner?.gruppen || [], letzte = Gr[Gr.length - 1];
     if (!L.gesagt('bruecke.erst') && !L.merke('bruecke_klar', 'bruecke_fertig') && !G.offen && !k.waffen.imKampf() && k.eingabe.gefangen && auf.rottmeister && Math.hypot(F.x - 36.5, F.z - 43.4) < 3.6 && F.y > 1.8) { bruecke(); L.sagen('bruecke.erst'); }
     ruheT = gefallen(letzte) ? ruheT + dt : 0;   // kurz warten: das Höllengefäß steht noch einmal auf
-    if ((letzte?.zustand === 'besiegt' || ruheT > 5) && !L.merke('bruecke_fertig')) {
+    brecherRufe();
+    if ((letzte?.zustand === 'besiegt' || ruheT > 5) && (!k.boss || k.boss.besiegt || k.boss.uebergangen) && !L.merke('bruecke_fertig')) {
+      if (!k.boss?.besiegt) k.boss?.endzustand();   // an ihm vorbeigelaufen: dann bleibt er unten
       const wie = L.merke('bruecke_klar'); mann.heim();
       zeigen(L.wirken({ merke: 'bruecke_fertig', stufe: { bruecke: 'gehalten' }, geben: { xp: 200, taler: 80 }, ...(wie ? {} : { ruf: { rom: 1, stadt: 1 } }), chronik: wie ? 'Die Brücke hat gehalten.' : 'Du hast die Brücke allein freigekämpft.' }, 'bruecke_fertig'));
       if (wie) U.sagen('Sie steht! Die Brücke steht!', rufer()); else U.sagen('Allein. Und keiner hat es gesehen.');

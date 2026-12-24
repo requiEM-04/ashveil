@@ -5,13 +5,15 @@
 //   liste, schaden(…) usw. wie jede Gruppe von Zielen (kampf/ziele.js)     erwachen() weckt ihn, wenn es in der Nähe knallt
 //   zustand 'ruht' | … | 'tot' | 'fertig' und kampf (Anzeige; Ausgänge sind zu, solange er wach ist)
 //   get besiegt() true, sobald er endgültig gefallen ist: Beute und Fortschritt hängen daran
+//   marker.boss.sperrt = i: Gruppe i der Insel bleibt liegen, bis er gefallen ist (riese.js). Vier- und Zweibeiner bauen auf riese.js auf.
 //   netz (setzt start.js): stand(), folgen(), gastAktion(), Vorbild glockenleib.js   fx, element() (setzt start.js)
 export const GROSSE = {
   glockenleib: async () => (await import('./glockenleib.js?v=n0.120')).Glockenleib,   // Insel 6
   apsis: async () => (await import('./apsis.js?v=n0.120')).Apsis,                     // Insel 7: das Tor mit den drei Pfeilern und das Gefäß
+  brueckenbrecher: async () => (await import('./brueckenbrecher.js?v=n0.120')).Brueckenbrecher,   // Insel 8, nach der zweiten Welle
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;
