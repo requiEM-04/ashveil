@@ -447,8 +447,10 @@ async function start() {
   if (uebergang) {
     // Ausgänge zu, solange ein Bosskampf läuft (Rückmeldung 15.12.: beim Ausweichen im Kampf versehentlich zur Krypta): großer Gegner
     // wach (nicht ruhend, tot oder fertig) oder eine Gruppe mit boss/titel/welle im Kampf (Zirkelmagister, Wellen der Brücke, Besessener)
+    // Ist der Magister tot, hält nur noch auf, wer nahe ist: sonst versperrt ein Adept in seiner Deckung am anderen Ende den Ausgang
+    const verfolgt = g => g.aktiv && !g.tot && g.zustand !== 'lauern' && (g.w.magier || Math.hypot(g.p.x - steuerung.fuss.x, g.p.z - steuerung.fuss.z) < 22);
     uebergang.gesperrt = () => (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand))
-      || gegner.gruppen.some(G => G.zustand === 'kampf' && (G.boss || G.titel || G.welle));
+      || gegner.gruppen.some(G => G.zustand === 'kampf' && (G.titel || G.welle || (G.boss && G.glieder.some(verfolgt))));
     uebergang.darf = () => netz.fuehrt;
     uebergang.beiWechsel = (ziel, an) => netz.ortMelden({ karte: ORT.karte, insel: ziel, an });
     uebergang.vorWechsel = ultiMerken;
