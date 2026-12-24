@@ -17,6 +17,7 @@
     8: ['Die Brücke', 'Elbbrücke und Brückenturm'],
     9: ['Die Vorstadt', 'Vorstadt und Stadttor'],
     11: ['Der erste Brunnen', 'Lager, Schlucht und Stufenbrunnen'],
+    12: ['Die Palmengärten', 'Zwei Gärten, ein Kanal, eine Speicherburg'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [

@@ -28,10 +28,15 @@ export const W = {
 };
 const ZUSTAND = ['ruht', 'wach', 'bruch', 'welle', 'klar', 'fertig'];
 const FLIEGEN = 44, WOLKEN = 4, SCHWEFEL = '#c8d43a', DUNST = '#4a4a1c';
+// Meldungen [Text, darunter]; andere Inseln mit Siegeln bringen ihre eigenen mit (get worte, gaerten.js)
+const WORTE = {
+  wach: ['Die faulen Siegel', 'Faules Wachs hält das Wasser auf. Schlag es ab'], schutz: ['Das Wachs wächst nach', n => n > 1 ? 'Erst die beiden Siegel oben am Rand' : 'Erst das letzte Siegel oben am Rand'],
+  bruch: ['Ein Siegel ist gebrochen', n => n ? 'Noch eines hängt außen, eines unten im Hof' : 'Folge dem Wasser in den Hof'], welle: ['Was im Wasser lag', 'Es kommt mit dem Wasser heraus'], klar: ['Der Brunnen ist frei', 'Das Wasser wird klar'],
+};
 
 // Rauschen für Wellen und Schaum, kachelbar, für alle Wasserflächen (rg: Steigung, b: Höhe, a: feiner)
 let RAUSCHEN = null;
-function rauschen() {
+export function rauschen() {
   if (RAUSCHEN) return RAUSCHEN;
   const n = 128, h = [new Float32Array(n * n), new Float32Array(n * n)];
   const fuellen = (z, saat, erst) => { for (let o = 0, g = erst, a = 1; o < 3; o++, g *= 2, a *= 0.5) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -83,9 +88,9 @@ export class Brunnen {
   }
 
   // ---------- Wasser: Becken (faul → klar), Läufe über den Boden, Schleier von den Schalen ----------
-  wasserBauen() {
-    const { positionWorld, uv, attribute, texture, uniform, vec2, vec3, float, color, mix, smoothstep, length, abs, min, transformNormalToView } = T.TSL;
-    const N = rauschen(), zeit = this.zeit = uniform(0), klar = this.klar = uniform(0), M = this.mitte;
+  wasserBauen() { this.zeit = T.TSL.uniform(0); this.klar = T.TSL.uniform(0); this.beckenBauen(rauschen()); this.flussBauen(rauschen()); this.schleierBauen(); }
+  beckenBauen(N) {
+    const { positionWorld, texture, vec2, vec3, float, color, mix, smoothstep, length, abs, transformNormalToView } = T.TSL, { zeit, klar } = this, M = this.mitte;
     // Becken: Stern wie der Rand (region2/werkzeug wadi_bau.py brunnen_becken)
     const f = new T.Shape(), R0 = 4.62; for (let i = 0; i <= 16; i++) { const r = i % 2 ? R0 * 0.7654 : R0, a = i * Math.PI / 8; f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
     const m = new T.MeshStandardNodeMaterial({ name: 'brunnenwasser', transparent: true, metalness: 0 });
@@ -99,16 +104,23 @@ export class Brunnen {
     m.roughnessNode = mix(mix(float(0.18), float(0.62), haut), float(0.07), rein);
     m.normalNode = transformNormalToView(vec3(n1.r.add(n2.r).sub(1).mul(mix(float(0.35), float(1), rein)), 1.9, n1.g.add(n2.g).sub(1).mul(mix(float(0.35), float(1), rein))).normalize());
     this.becken = new T.Mesh(new T.ShapeGeometry(f).rotateX(-Math.PI / 2), m); this.becken.position.set(M.x, this.M.wasser, M.z); this.becken.receiveShadow = true; this.gruppe.add(this.becken);
-    // Fließendes Wasser: uv.x quer −1…1, uv.y Weg in m, steil 0…1 (fällt: weißer und dichter)
+  }
+  // Fließendes Wasser: uv.x quer −1…1, uv.y Weg in m, steil 0…1 (fällt: weißer und dichter). rein: Anteil klares Wasser (TSL), sonst alles klar
+  flussBauen(N, rein = null) {
+    const { uv, attribute, texture, vec2, vec3, float, color, mix, smoothstep, abs, min, transformNormalToView } = T.TSL, { zeit } = this;
     const l = this.fluss = new T.MeshStandardNodeMaterial({ name: 'brunnenlauf', transparent: true, depthWrite: false, side: T.DoubleSide, metalness: 0 });
     const u = uv(), steil = attribute('steil', 'float'), eile = mix(float(1.5), float(4.2), steil);
     const s1 = texture(N, vec2(u.x.mul(0.21), u.y.mul(mix(float(0.22), float(0.09), steil)).sub(zeit.mul(eile).mul(0.2)))), s2 = texture(N, vec2(u.x.mul(0.47).add(0.3), u.y.mul(0.31).sub(zeit.mul(eile).mul(0.29))));
     const straehne = smoothstep(0.36, 0.74, s1.b.mul(0.6).add(s2.a.mul(0.4))), schaum = straehne.mul(steil.mul(0.75).add(0.16)).add(smoothstep(0.62, 0.95, abs(u.x)).mul(0.22));
     const saum = smoothstep(1.0, 0.62, abs(u.x).add(s1.a.sub(0.5).mul(0.5)));
-    l.colorNode = mix(color('#143c3d'), color('#dcebe6'), schaum);
-    l.opacityNode = min(saum.mul(mix(float(0.62), straehne.mul(0.72).add(0.12), steil)), float(0.88));
+    const klares = mix(color('#143c3d'), color('#dcebe6'), schaum), dicht = mix(float(0.62), straehne.mul(0.72).add(0.12), steil);
+    l.colorNode = rein ? mix(mix(color('#4a3c1e'), color('#b39c68'), schaum), klares, rein) : klares;   // trüb: Lehm und Staub
+    l.opacityNode = min(saum.mul(rein ? mix(dicht.mul(1.35).add(0.08), dicht, rein) : dicht), rein ? mix(float(0.95), float(0.88), rein) : float(0.88));
     l.roughnessNode = mix(float(0.09), float(0.5), schaum);
     l.normalNode = transformNormalToView(vec3(s1.r.sub(0.5).add(s2.r.sub(0.5)).mul(1.4), 1.6, s1.g.sub(0.5).add(s2.g.sub(0.5)).mul(1.4)).normalize());
+  }
+  schleierBauen() {
+    const l = this.fluss, M = this.mitte;
     // Schleier der Brunnensäule: Umriss [Radius, Höhe über dem Hofboden], erst am Ende sichtbar
     this.schleier = new T.Group(); this.schleier.visible = false; this.gruppe.add(this.schleier);
     for (const [P, k] of [[[[0.02, 3.42], [0.16, 3.5], [0.34, 3.36], [0.5, 3.05]], 14], [[[0.56, 3.02], [0.7, 2.86], [0.8, 2.4], [0.84, 1.86]], 18], [[[1.36, 1.84], [1.5, 1.7], [1.6, 1.2], [1.66, 0.28]], 26]]) {
@@ -220,6 +232,11 @@ export class Brunnen {
   // ---------- Hilfen ----------
   get gast() { return this.netz?.rolle === 'gast'; }
   get besiegt() { return this.zustand === 'klar' || this.zustand === 'fertig'; }
+  get worte() { return WORTE; }
+  get ort() { return this.mitte; }                      // hier kommt die Welle
+  get alleAuf() { return this.S.every(S => S.z.tot); }
+  laeuft(S) { return S.z.tot; }                          // fließt hier das Wasser?
+  melden(w, n) { const [text, unter] = this.worte[w]; this.gegner.meldung = { text, unter: typeof unter === 'function' ? unter(n) : unter }; }
   get aussen() { return this.S.filter(S => !S.m.herz && !S.z.tot).length; }
   mal() { return 1 + W.mehrSpieler * Math.max(0, this.spieler - 1); }
   setze(z) { if (this.zustand !== z) { this.zustand = z; this.zt = 0; } }
@@ -237,7 +254,7 @@ export class Brunnen {
   welleRuht() { const G = this.welle(); if (G?.glieder.some(g => g.aktiv)) { for (const g of G.glieder) this.gegner.schlafen(g); G.zustand = 'lauern'; } }
   // Die Leiber stehen aus dem Becken auf (liegt, wasser), wer nicht liegt, kommt im Schwall
   welleKommt(G) {
-    this.gegner.meldung = { text: G.titel || 'Was im Wasser lag', unter: 'Es kommt mit dem Wasser heraus' };
+    this.gegner.meldung = { text: G.titel || this.worte.welle[0], unter: this.worte.welle[1] };
     // Der Erste kommt dort heraus, wo gerade kein Held steht (M.auftauchen): nach dem letzten Siegel steht man sonst genau auf seinem Platz
     const H = this.H.filter(h => !h.tot), weit = ([x, , z]) => Math.min(...H.map(h => Math.hypot(h.fuss.x - x, h.fuss.z - z)));
     if (this.M.auftauchen && H.length) G.glieder[0].platz.p.set(...this.M.auftauchen.reduce((a, b) => (weit(b) > weit(a) ? b : a)));
@@ -264,7 +281,7 @@ export class Brunnen {
   bewegen(dt, ctx) {
     if (!this.S) return;
     this.uhr += dt; this.bild_++;
-    if (this.bild_ === 3) { for (const S of this.S) { this.laufBauen(S); if (S.z.tot) this.laufStellen(S, 1e4); } }
+    if (this.bild_ === 3) { for (const S of this.S) { this.laufBauen(S); if (this.laeuft(S)) this.laufStellen(S, 1e4); } }
     this.H = this.gegner._helden || [{ id: null, fuss: ctx.fuss, tot: ctx.heldTot }];
     if (this.gast) this.folgen(); else this.rechnen(dt);
     this.zt += this.gast ? dt : 0;
@@ -278,7 +295,7 @@ export class Brunnen {
     const nah = (S, r) => lebend.some(h => Math.hypot(h.fuss.x - S.p.x, h.fuss.z - S.p.z) < r && Math.abs(h.fuss.y - S.p.y) < 12);
     if (this.zustand === 'ruht') {
       if (this.S.some(S => !S.z.tot && nah(S, S.m.nahe ?? this.M.nahe ?? W.nahe))) this.erwachen();
-      else if (!this.S.some(S => !S.z.tot)) this.setze('bruch');
+      else if (this.alleAuf) this.setze('bruch');
     } else if (this.zustand === 'wach') {
       // niemand mehr in der Nähe (oder alle gefallen): die Fliegen kehren zurück, der Schaden an den Siegeln bleibt
       if (!this.S.some(S => !S.z.tot && nah(S, W.loslassen))) { if ((this.fernT += dt) > 2) this.ruhen(); } else this.fernT = 0;
@@ -293,14 +310,14 @@ export class Brunnen {
     } else if (this.zustand === 'bruch') { if (this.wacheSteht(dt)) this.zt = 0; else if (this.zt > (this.gewartet ? W.atem : W.bruch)) { this.setze('welle'); const G = this.welle(); if (G) this.welleKommt(G); } } else if (this.zustand === 'welle') {
       const G = this.welle();
       if (!G || G.zustand === 'besiegt') this.klaren();
-      else if (G.zustand === 'lauern' && lebend.some(h => Math.hypot(h.fuss.x - this.mitte.x, h.fuss.z - this.mitte.z) < 15)) this.gegner.gruppeWecken(G);   // nach einer Niederlage geht es am Becken weiter
+      else if (G.zustand === 'lauern' && lebend.some(h => Math.hypot(h.fuss.x - this.ort.x, h.fuss.z - this.ort.z) < 15)) this.gegner.gruppeWecken(G);   // nach einer Niederlage geht es am Becken weiter
     } else if (this.zustand === 'klar' && this.zt > W.klar) this.setze('fertig');
   }
   erwachen() {
     if (this.zustand !== 'ruht') return;
     this.setze('wach'); this.kampf = true; this.fernT = 0;
     for (const S of this.S) S.schwarmT = Math.max(S.schwarmT, W.schwarm.erst);
-    if (!this.geruht) this.gegner.meldung = { text: this.M.titel || W.titel, unter: 'Faules Wachs hält das Wasser auf. Schlag es ab' };
+    if (!this.geruht) this.gegner.meldung = { text: this.M.titel || this.worte.wach[0], unter: this.worte.wach[1] };
     this.geruht = true;
   }
   ruhen() { this.setze('ruht'); this.kampf = false; this.wolken = []; this.leiste.classList.remove('an'); }
@@ -309,7 +326,7 @@ export class Brunnen {
     this.setze('klar'); this.kampf = false; this.wolken = [];
     if (this.karte) this.karte[this.M.merke] = true;
     toene.spiele('wasser_wurf', { p: this.mitte, pegel: 0.9, tief: 3 });
-    if (!this.gast) this.gegner.meldung = { text: 'Der Brunnen ist frei', unter: 'Das Wasser wird klar' };
+    if (!this.gast) this.melden('klar');
   }
 
   // ---------- Schwärme: Kreis warnt, dann steht eine Wolke dort ----------
@@ -351,8 +368,7 @@ export class Brunnen {
     if (G) this.gegner.gruppeWecken(G);   // die Wache hört es
     z.leuchten = Math.max(z.leuchten, (info.leuchten ?? 1) * (f < 1 ? 0.35 : 1)); z.wert -= n * f;
     if (f < 1 && !(this.schutzT > this.uhr)) {
-      this.schutzT = this.uhr + 9; const r = this.S.filter(q => !q.m.herz && !q.z.tot);
-      this.gegner.meldung = { text: 'Das Wachs wächst nach', unter: r.length > 1 ? 'Erst die beiden Siegel oben am Rand' : 'Erst das letzte Siegel oben am Rand' };
+      this.schutzT = this.uhr + 9; this.melden('schutz', this.aussen);
     }
     if (z.wert <= z.voll * 0.5 && !S.riss) this.reissen(S);
     if (z.wert <= 0) { this.brechen(S); return { xp: 40 }; }
@@ -378,11 +394,10 @@ export class Brunnen {
     this.fx.wucht?.({ wackeln: S.m.herz ? 18 : 11 });
     toene.spiele('einschlag_stein', { p, pegel: 1.2, tief: 4 }); toene.spiele('wasser_explosion', { p, pegel: S.m.herz ? 1.3 : 0.9, tief: 3, nach: 0.06 });
     this.wolken = this.wolken.filter(C => C.i !== S.i || C.t > W.schwarm.warn);
-    if (this.gast) return;
-    if (this.S.some(q => !q.z.tot)) {
-      const n = this.aussen; this.gegner.meldung = { text: 'Ein Siegel ist gebrochen', unter: n ? 'Noch eines hängt außen, eines unten im Hof' : 'Folge dem Wasser in den Hof' };
-      this.ruhen();
-    } else { this.setze('bruch'); this.kampf = true; this.fx.wucht?.({ wackeln: 20 }); toene.spiele('erdstoss', { p: S.p, pegel: 1.2, tief: 6 }); }
+    if (!this.gast) this.nachBruch(S);
+  }
+  nachBruch(S) {
+    if (!this.alleAuf) { this.melden('bruch', this.aussen); this.ruhen(); } else { this.setze('bruch'); this.kampf = true; this.fx.wucht?.({ wackeln: 20 }); toene.spiele('erdstoss', { p: S.p, pegel: 1.2, tief: 6 }); }
   }
 
   // ---------- Endzustand ohne Ablauf (beim Wiederkommen, wenn M.merke gemerkt ist; Gast, der spät kommt) ----------
@@ -407,7 +422,8 @@ export class Brunnen {
     const e = this.letzterStand; if (!e || e._neu === this.standZeit) return; e._neu = this.standZeit;
     const s = ZUSTAND[e.s] || 'ruht';
     if (s === 'fertig' && this.zustand !== 'fertig' && this.S.some(S => !S.z.tot)) { this.endzustand(); return; }
-    if (this.zustand === 'fertig' && s !== 'fertig' && s !== 'klar') this.zuruecksetzen();   // der Gast hatte ihn schon frei, beim Gastgeber steht er noch
+    // der Gast war weiter als der Gastgeber (früher schon frei, oder ein Siegel gebrochen, bevor er im Raum war): es gilt dessen Stand
+    if ((this.zustand === 'fertig' && s !== 'fertig' && s !== 'klar') || this.S.some((S, i) => S.z.tot && e.l[i] > 0)) this.zuruecksetzen();
     this.S.forEach((S, i) => {
       S.z.voll = (S.m.leben ?? W.leben) * e.v / 100;
       if (e.l[i] < 0) this.brechen(S); else { S.z.wert = e.l[i]; if (e.l[i] <= S.z.voll * 0.5 && !S.riss) this.reissen(S); }
