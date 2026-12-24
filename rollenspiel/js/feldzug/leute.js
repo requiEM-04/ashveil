@@ -11,4 +11,19 @@ export function leuteSetzen(M, insel) {
     if (V && gemerkt('phiole_gefunden')) delete V.phiole;
     if (V && (gemerkt('verwundeter_geholt') || gemerkt('verwundeter_trinkt') || gemerkt('torZu'))) delete M.verwundeter;
   }
+  // Ilka wartet am Weg zum Friedhof, solange sie niemand fortgeschickt hat und das Tor noch offen ist
+  if (insel === '2' && !gemerkt('ilka_weg') && !gemerkt('torZu')) (M.npc ||= {}).ilka = { p: [-91.4, 8.2, -34.2], blick: 0.45 };
+  // Die Pforte zur Krypta öffnet erst, wer ihr Zeichen kennt (geschichte.js); wer von unten kommt, hat sie schon offen
+  if (insel === '3') {
+    if (Q.get('von') === '5') merken('kryptaWeg');
+    for (const a of M.ausgaenge || []) if (a.ziel === '5') a.wenn = 'kryptaWeg';
+  }
+  // Wer die Pforte laut geöffnet hat, wird unten erwartet: kein Anschleichen, kein erster Treffer aus dem Dunkel
+  if (insel === '5' && gemerkt('kryptaLaut')) for (const G of M.gruppen || []) { delete G.leise; delete G.hinterhalt; delete G.hinweis; }
+  if (insel === '8') {
+    const N = M.npc ||= {}, heer = !gemerkt('bruecke_stadt') && !gemerkt('bruecke_auf'), stadt = !gemerkt('bruecke_heer') && !gemerkt('bruecke_auf');
+    if (heer) { N.rottmeister = { p: [35.2, 3.22, 43.4], blick: 1.2 }; N.wache_rott = { p: [33.6, 3.22, 43.9], blick: 0.9 }; }
+    if (stadt) { N.wachtmeister = { p: [37.9, 3.22, 43.4], blick: -1.2 }; N.stadtwache_3 = { p: [39.7, 3.22, 43.9], blick: -0.9 }; }
+  }
+  if (insel === '9' && gemerkt('bruecke_auf')) delete M.npc?.stadtwache_2;
 }

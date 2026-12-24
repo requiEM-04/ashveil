@@ -21,6 +21,13 @@ export class GespraechKamera {
     this.schuss = { s: L.s, wen: wen.clone(), r: L.r, l: Math.max(0.7, L.frei - 0.05), fov, versatz: versatz ?? 0.1 * L.s, t: 0 };
     this.an = true;
   }
+  // Über die Schulter auf ein Ding (Pforte, Spuren): der Held steht links im Bild, das Ding rechts oben
+  ding(kopf, punkt, { fov = 42 } = {}) {
+    _d.copy(kopf).sub(punkt); _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
+    const lage = s => { const r = new T.Vector3(_d.x * 1.15 + _d.z * 0.8 * s, 0.12, _d.z * 1.15 - _d.x * 0.8 * s), l = r.length(); r.normalize(); return { s, r, l, frei: Math.min(l, this.kam.frei(kopf, r, l)) }; };
+    const a = lage(1), L = a.frei > a.l * 0.85 ? a : [a, lage(-1)].sort((x, y) => y.frei - x.frei)[0];
+    this.schuss = { s: L.s, wen: kopf.clone(), r: L.r, l: Math.max(0.6, L.frei - 0.05), fov, versatz: 0, t: 0, punkt: punkt.clone() }; this.an = true;
+  }
   // wen folgt dem Kopf nur träge, damit das Bild bei Gesten ruhig bleibt
   folgen(wen, dt) { if (this.schuss && wen) this.schuss.wen.lerp(wen, Math.min(1, dt * 1.6)); }
   loesen() { this.an = false; }
@@ -32,6 +39,7 @@ export class GespraechKamera {
     this.p.copy(S.wen).addScaledVector(S.r, S.l * nah); this.p.y -= 0.05;
     // Gesicht ins obere Drittel und etwas aus der Mitte
     _r.crossVectors(OBEN, S.r).normalize(); _z.copy(S.wen).addScaledVector(_r, S.versatz); _z.y -= 0.19;
+    if (S.punkt) { _z.copy(S.punkt); _z.y -= 0.12 * S.punkt.distanceTo(this.p); }
     this.q.setFromRotationMatrix(_m.lookAt(this.p, _z, OBEN));
     const u = weich(this.w), k = this.k;
     k.position.lerp(this.p, u); k.quaternion.slerp(this.q, u);

@@ -644,6 +644,10 @@ const NPC = {
   wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   // Yahya, Übersetzer der Häuser der Weisheit
   yahya: { farben: { stoff_wams: '#6f6148', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#2f4a63' }, stand: ['Leute_Heiler', 'Idle_2'] },
+  ilka: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#3a1216', leder: '#1b1511', messing: '#5a4a35', haar: '#120e0c' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
+  rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
+  wachtmeister: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   // Verwundeter: Kleidung verdreckt, Blut am Wams; liegt an der großen Eiche (bis Verwundet_Sitzen da ist: Rückenlage aus Tod_Rueckwaerts)
   verwundeter: { farben: { stoff_wams: '#3a2d26', stoff_hose: '#2a2722', strumpf: '#36312a', leder: '#21190f', metall: '#4d4b46', leinen: '#7c3a34', haut: '#b39580' } },
   // Insel 9 am Stadttor: Margarete Holl, Predigerin der Stadt (schwarzes Gewand, weißer Leinenkragen), Stadtwachen in Schwarzgrün.
@@ -658,7 +662,9 @@ const NPC = {
 const FIGUR = {
   feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
   heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
-  yahya: { datei: 'haendler', ton: [0.72, 0.84, 1.0], haut: 0.82, groesse: 0.99 },   // Ersatz, bis modelle/figuren56/yahya.glb da ist
+  // Ersatz, bis modelle/figuren56/yahya.glb und ilka.glb da sind
+  yahya: { datei: 'haendler', ton: [0.72, 0.84, 1.0], haut: 0.82, groesse: 0.99 }, ilka: { datei: 'margarete', ton: [1.0, 0.52, 0.5], haut: 0.9, groesse: 0.95 },
+  rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
   sitzt_a: { datei: 'knecht' }, sitzt_b: { datei: 'kanonier', ton: [0.86, 0.90, 0.80], haut: 0.9, groesse: 0.98 },
@@ -1410,7 +1416,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       if (vb) stoffSetzen(f.k, standVon(f.k, def.stand || []));
       figurenListe.push(f);
       // stehende Leute (Wachen, Margarete): schmale Säule, sonst lief der Held in sie hinein (Video 16.12.); Boden-Suche und Kamera übergehen sie
-      festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28).setCollisionGroups(GRUPPE_FIGUR);
+      f.saeule = festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28); f.saeule.setCollisionGroups(GRUPPE_FIGUR);
     }
     if (M.verwundeter) {
       const V0 = M.verwundeter, vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
@@ -1462,7 +1468,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const figurenBild = (dt) => {
     const hp = heldRef?.huelle?.position;
     for (const f of figurenListe) {
-      if (hp && !f.liegt) {
+      if (hp && !f.liegt && !f.lage) {   // lage: läuft selbst (feldzug/helfer.js)
         // in 7 m Nähe langsam zum Helden drehen, sonst zurück in die eigene Richtung
         const dx = hp.x - f.k.huelle.position.x, dz = hp.z - f.k.huelle.position.z, d = Math.hypot(dx, dz);
         const ziel = d < 7 ? Math.atan2(dx, dz) : f.blick0, wd = Math.atan2(Math.sin(ziel - f.blick), Math.cos(ziel - f.blick));
@@ -1479,7 +1485,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         f.k.huelle.visible = nah; bilder.zeigen(f.karte, !nah);
       } else f.k.huelle.visible = ab < SICHT_AB;
       f.acc = (f.acc || 0) + dt;
-      if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc * f.takt, { tempo: 0, amBoden: true, steigt: false }); f.nach?.(f.acc); f.acc = 0; }   // nach: Gesten im Gespräch (feldzug/)
+      if (f.k.huelle.visible && (ab < 25 || f.acc > (ab < 60 ? 0.1 : 0.25))) { f.k.bild(f.acc * f.takt, f.lage || { tempo: 0, amBoden: true, steigt: false }); f.nach?.(f.acc); f.acc = 0; }   // nach: Gesten im Gespräch (feldzug/)
     }
     if (bilder && menge.length && hp) mengeBild(dt, hp);
     irrlicht?.bild(dt, hp || null, uhrKamera, imKampf);

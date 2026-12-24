@@ -8,6 +8,7 @@
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
+import { DURCHSICHT } from '../durchsicht.js?v=n0.119';
 import { PROBEN } from './lage.js?v=n0.119';
 import { Gesten } from './gesten.js?v=n0.119';
 import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.119';
@@ -22,7 +23,7 @@ export class Gespraech {
     Object.assign(this, { k, lage, folgenText, aktionen, beiEnde });
     this.gesten = new Gesten(); this.kamera = new GespraechKamera(k.kam); this.an = null;
     this.fest = null;   // für Prüfungen: nächster Wurf [a, b]
-    this.bauen();
+    DURCHSICHT.aus = false; this.bauen();
     addEventListener('keydown', e => this.taste(e));
   }
   bauen() {
@@ -39,12 +40,14 @@ export class Gespraech {
   get offen() { return !!this.an; }
 
   // id: Kennung der Person (für das Gedächtnis), P: Person, rollen: { rolle: Figur { k } }, wer: Rolle, die spricht, wenn nichts dabeisteht
-  starten(id, P, { rollen, wer, ab = null }) {
+  // ding: Punkt in der Welt, um den es geht, wenn der Held allein ist (Pforte, Spuren)
+  starten(id, P, { rollen, wer, ab = null, ding = null }) {
     if (this.an) return false;
     const erste = ab || P.anfang.map(a => Array.isArray(a) ? (a[0](this.lage) ? a[1] : null) : a).find(Boolean);
     if (!erste) return false;
-    this.an = { id, P, rollen, wer, knoten: null, i: 0, stand: '', leben: this.k.zustand.leben, zuletzt: null, dann: null, wahlen: [] };
+    this.an = { id, P, rollen, wer, knoten: null, i: 0, stand: '', leben: this.k.zustand.leben, zuletzt: null, dann: null, wahlen: [], ding };
     this.tafel = this.k.tafeln.auf({ el: this.f, beiZu: () => this.beendet() });
+    DURCHSICHT.aus = true;   // das Aufrastern um den Helden stört, wenn die Kamera andere zeigt
     document.body.classList.add('im-gespraech'); this.folgenEl.replaceChildren(); this.nameEl.textContent = this.zeileEl.textContent = '';
     if (Object.values(P.knoten).some(n => n.a?.some(a => a.probe))) vorladen();
     this.gehe(erste);
@@ -53,7 +56,7 @@ export class Gespraech {
   ende() { if (this.an) this.tafel.zu(); }
   beendet() {
     const A = this.an; if (!A) return; this.an = null;
-    this.probe.zu(); this.kamera.loesen(); document.body.classList.remove('im-gespraech');
+    DURCHSICHT.aus = false; this.probe.zu(); this.kamera.loesen(); document.body.classList.remove('im-gespraech');
     for (const f of Object.values(A.rollen)) f.k.einmalStop();
     this.beiEnde?.(A.id);
     if (A.dann) this.aktionen[A.dann]?.();
@@ -84,19 +87,23 @@ export class Gespraech {
     A.stand = 'zeile'; A.seit = performance.now(); this.wahlEl.replaceChildren(); this.f.dataset.stand = 'zeile';
     this.sprecher(rolle, geste);
     this.zeileEl.textContent = wert(text, this.lage); this.zeileEl.classList.remove('neu'); void this.zeileEl.offsetWidth; this.zeileEl.classList.add('neu');
-    // Letzte Zeile: die Antworten stehen gleich darunter
-    if (A.i === A.z.length - 1 && this.antworten().length) this.wahl(true);
+    if (A.i < A.z.length - 1) return;
+    // Letzte Zeile: die Antworten stehen gleich darunter, auch die eines folgenden Knotens, der nur aus Antworten besteht
+    const N = !A.K.a && A.P.knoten[A.K.zu];
+    if (N && !N.z && N.a) { A.knoten = A.K.zu; A.K = N; }
+    if (this.antworten().length) this.wahl(true);
   }
   sprecher(rolle, geste, wurf = false) {
     const A = this.an, du = rolle === 'du', f = A.rollen[rolle], P = A.P.leute?.[rolle] || (rolle === A.wer ? A.P : null);
-    if (A.sprecher !== rolle || wurf) {
-      A.sprecher = rolle; this.nameEl.replaceChildren(du ? 'Du' : P?.name || ''); if (!du && P?.rolle) this.nameEl.append(el('i', '', P.rolle));
-      this.kamera.schneiden(this.kopf(rolle), du ? this.gegenueber() : this.kopf('du'), wurf ? { versatz: -0.36, abstand: 1.95 } : {});
+    if (A.sprecher !== rolle || A.wurfBild !== wurf) {
+      A.sprecher = rolle; A.wurfBild = wurf; this.nameEl.replaceChildren(du ? 'Du' : P?.name || ''); if (!du && P?.rolle) this.nameEl.append(el('i', '', P.rolle));
+      if (A.ding && !wurf) this.kamera.ding(this.kopf('du'), A.ding);
+      else this.kamera.schneiden(this.kopf(rolle), du ? this.gegenueber() : this.kopf('du'), wurf ? { versatz: -0.36, abstand: 1.95 } : {});
     }
     if (f && geste) this.gesten.spielen(f, geste);
   }
   // Wen der Held ansieht: die Hauptfigur des Gesprächs, sonst geradeaus
-  gegenueber() { if (this.an.rollen[this.an.wer]) return this.kopf(this.an.wer); const p = this.kopf('du'), b = this.k.steuerung.blick; p.x += Math.sin(b) * 2; p.z += Math.cos(b) * 2; return p; }
+  gegenueber() { if (this.an.rollen[this.an.wer]) return this.kopf(this.an.wer); if (this.an.ding) return this.an.ding.clone(); const p = this.kopf('du'), b = this.k.steuerung.blick; p.x += Math.sin(b) * 2; p.z += Math.cos(b) * 2; return p; }
   // Augenhöhe einer Rolle in der Welt
   kopf(rolle) {
     const f = rolle === 'du' ? { k: this.k.held } : this.an.rollen[rolle], p = f && f.k.punkt('Head');
@@ -164,8 +171,8 @@ export class Gespraech {
     if (Z.tot || Z.leben < A.leben - 0.01 || this.k.waffen.imKampf()) { this.ende(); return; }
     A.leben = Z.leben;
     // Der Held dreht sich zu dem, der spricht
-    const f = A.rollen[A.sprecher] || A.rollen[A.wer]; if (!f || f.k === this.k.held) return;
-    const S = this.k.steuerung, p = f.k.huelle.position, d = Math.atan2(p.x - S.fuss.x, p.z - S.fuss.z) - S.blick, w = Math.atan2(Math.sin(d), Math.cos(d));
+    const f = A.rollen[A.sprecher] || A.rollen[A.wer], p = f && f.k !== this.k.held ? f.k.huelle.position : A.ding; if (!p) return;
+    const S = this.k.steuerung, d = Math.atan2(p.x - S.fuss.x, p.z - S.fuss.z) - S.blick, w = Math.atan2(Math.sin(d), Math.cos(d));
     if (Math.abs(w) > 0.02) S.blick += Math.max(-4.5 * dt, Math.min(4.5 * dt, w * Math.min(1, dt * 7)));
   }
   // Nach der Animation der Figur (elbfurt.js ruft f.nach je gezeigtem Bild): wer spricht, sieht den Helden an, die anderen den Sprecher
@@ -173,5 +180,9 @@ export class Gespraech {
     const A = this.an, r = A && Object.keys(A.rollen).find(n => A.rollen[n] === f);
     this.gesten.bild(f, dt, r ? this.kopf(r === A.sprecher || !A.sprecher ? 'du' : A.sprecher) : null);
   }
-  kameraBild(dt) { const A = this.an; if (A) this.kamera.folgen(this.kopf(A.sprecher || A.wer || 'du'), dt); this.kamera.bild(dt); }
+  kameraBild(dt) {
+    const A = this.an; if (A) for (const f of Object.values(A.rollen)) if (!f.nach) this.figurBild(f, dt);   // Gegner haben keinen eigenen Haken
+    if (A) this.kamera.folgen(this.kopf(A.sprecher || A.wer || 'du'), dt);
+    this.kamera.bild(dt);
+  }
 }
