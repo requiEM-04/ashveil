@@ -11,6 +11,9 @@ import { Pforte } from './pforte.js?v=n0.119';
 import * as LAGER from './texte/lager.js?v=n0.119';
 import * as KLOSTER from './texte/kloster.js?v=n0.119';
 import * as BRUECKE from './texte/bruecke.js?v=n0.119';
+import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.119';
+import { Buecher } from './buecher.js?v=n0.119';
+import { Schluss } from './schluss.js?v=n0.119';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -27,6 +30,13 @@ function folgenText(L, f) {
   if (f.art === 'weg') return { text: 'Abgegeben: ' + (SACHEN[f.name] || f.name) };
   if (f.art === 'lohn') return { text: [...[].concat(f.sache || []).map(s => SACHEN[s] || s), f.taler && L.dienste.geben && f.taler + ' Taler', f.xp && '+' + f.xp + ' Erfahrung'].filter(Boolean).join(' · '), art: 'gut' };
   return null;
+}
+
+// Alle Folgen als kurze Liste: wird es viel, stehen Gunst und Ruf gebündelt in einer Zeile für Plus und einer für Minus
+function folgenListe(L, l) {
+  const t = l.map(f => { const x = folgenText(L, f); return x?.text ? { ...x, zahl: f.art === 'gunst' || f.art === 'ruf' } : null; }).filter(Boolean), Z = t.filter(x => x.zahl);
+  if (Z.length < 4) return t;
+  return [...['gut', 'schlecht'].map(art => ({ art, text: Z.filter(x => x.art === art).map(x => x.text).join(' · ') })).filter(x => x.text), ...t.filter(x => !x.zahl)];
 }
 
 // Untertitel ohne Gespräch: Rufe der Wachen, Gedanken des Helden, neue Ziele. Einer nach dem anderen
@@ -51,13 +61,13 @@ export function geschichte(k) {
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
   const U = new Untertitel(), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
   const notiz = (text, art = '', dauer = 5200) => { const e = document.createElement('p'); e.className = 'gs-folge ' + art; e.textContent = text; e.style.animationDuration = dauer + 'ms'; rand.append(e); setTimeout(() => e.remove(), dauer); };
-  const zeigen = l => { for (const f of l) { const t = folgenText(L, f); if (t?.text) notiz(t.text, t.art); } };
+  const zeigen = l => { for (const t of folgenListe(L, l)) notiz(t.text, t.art); };
 
   // Zirkelmagister (Insel 4): was das Gespräch am Kampf ändert. Nur wer die Gegner führt, spricht mit ihm
   const magier = () => { const Gr = k.gegner?.gruppen?.find(g => g.glieder.some(x => x.w.magier)); return Gr && { Gr, g: Gr.glieder.find(x => x.w.magier) }; };
   const magierKampf = f => () => { const m = magier(); if (!m || m.Gr.zustand !== 'lauern') return; k.gegner.gruppeWecken(m.Gr); f?.(m.g); };
 
-  const G = new Gespraech(k, L, { folgenText: f => folgenText(L, f), beiEnde: id => { zielZeigen(); beiEnde[id]?.(); }, aktionen: {
+  const G = new Gespraech(k, L, { folgen: l => folgenListe(L, l), beiEnde: id => { zielZeigen(); beiEnde[id]?.(); }, aktionen: {
     magister_kampf: magierKampf(), magister_offen: magierKampf(g => { g.schild = 0; g.schildT = 6; }), magister_angst: magierKampf(g => { g.rufT = 40; g.bannT = 5; }),
     magister_nah: () => { const m = magier(); if (m) { m.Gr.hinterhalt = 4; m.Gr.leise = 0.4; if (m.Gr.ausloeser) m.Gr.ausloeser = null; } },
     markt: () => k.dienste.markt?.({ preis: L.merke('feilschen_gut') ? 0.85 : L.merke('feilschen_schlecht') ? 1.1 : 1 }),
@@ -79,11 +89,14 @@ export function geschichte(k) {
 
   // ---------- Leute ansprechen ----------
   const NAMEN = { feldherr: 'dem Feldherrn', konrad: 'Bruder Konrad', yahya: 'Yahya', jost: 'Jost', heiler: 'dem Feldscher', haendler: 'dem Marketender', verwundeter: 'dem Verwundeten', ilka: 'Ilka', margarete: 'Margarete' };
+  // Nach dem Rat hat jeder nur noch einen Satz, je nachdem, wohin die Bücher gingen
+  const nachRat = (art, P) => { const w = NACH_RAT[art] && wohin(L); return w ? { ...P, anfang: ['rat'], knoten: { rat: { z: [['ruhig', NACH_RAT[art][w]], ...(art === 'ilka' && L.merke('ilka_schutz') ? [['weg', 'Und keiner hat mich angefasst. Das wart Ihr.']] : [])] } } } : P; };
+  const imRat = I === '1' && L.merke('torZu', 'archiv') && !L.merke('archiv_fertig');
   for (const f of k.figuren) {
     const P = LEUTE[f.art], wache = LAGER.WACHEN[f.art] || (I === '9' && f.art.startsWith('stadtwache') && BRUECKE.STADTWACHE);
     if (P?.knoten && NAMEN[f.art]) {
-      k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + NAMEN[f.art] + ' reden', wenn: () => !G.offen,
-        los: () => G.starten(f.art, P, { rollen: { [f.art]: f }, wer: f.art }) });
+      k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + NAMEN[f.art] + ' reden', wenn: () => !G.offen && !(imRat && NACH_RAT[f.art] && !L.merke('archiv_fertig')),
+        los: () => G.starten(f.art, nachRat(f.art, P), { rollen: { [f.art]: f }, wer: f.art }) });
     } else if (wache) {
       let nr = 0; const reden = () => { const l = wache(L); U.sofort(l[nr++ % l.length], 'Wache'); };
       k.ansprechen.neu({ p: () => f.k.huelle.position, r: 2.8, text: 'Mit der Wache reden', wenn: () => !G.offen, los: reden });
@@ -96,6 +109,22 @@ export function geschichte(k) {
     const p = new T.Vector3(-9, 0, 119.6); p.y = k.marker.irrlicht?.[3]?.[1] - 1 || 0;
     k.ansprechen.neu({ p, r: 3.2, hoch: 0.2, text: 'Spuren ansehen', wenn: () => !G.offen && !L.gesagt('spuren.lesen') && k.gegner?.gruppen?.[0]?.zustand !== 'besiegt', los: () => G.starten('spuren', LAGER.spuren, { rollen: {}, wer: null, ding: p }) });
   }
+  // ---------- Insel 1: der Rat am Kartentisch, danach das Schlussbild des ersten Akts ----------
+  let buecher = null;
+  if (imRat) {
+    const tisch = new T.Vector3(67.1, 1.63, 117.25), feuer = new T.Vector3(46, 1.5, 118); buecher = new Buecher(k.gruppe || k.grafik.szene, tisch);
+    const rollen = Object.fromEntries(k.figuren.filter(f => rat.leute[f.art]).map(f => [f.art, f]));
+    k.ansprechen.neu({ p: new T.Vector3(66.2, 0.8, 117.3), r: 3.6, hoch: 1.2, text: 'An den Tisch treten', wenn: () => !G.offen && !L.merke('archiv_fertig'), los: () => G.starten('rat', rat, { rollen, wer: 'konrad', orte: { tisch: tisch.clone().setY(1.75), feuer } }) });
+  }
+  const schluss = I === '1' ? new Schluss(k, { von: [new T.Vector3(60, 3.4, 123), new T.Vector3(68, 2.2, 114)], bis: [new T.Vector3(52, 15, 132), new T.Vector3(82, 9, 60)] }) : null;
+  const schlussZeigen = () => {
+    if (!schluss || !L.merke('tor_bericht') || (L.merke('archiv') && !L.merke('archiv_fertig'))) return;
+    const marke = 'akt1_ende_' + (wohin(L) || 'ohne'); if (L.merke(marke)) return; merken(marke);
+    schluss.zeigen({ ort: 'Elbfurt, 1574', titel: 'Das Tor ist verschlossen', zeilen: SCHLUSS(L), ende: 'Ende des ersten Akts' });
+  };
+  beiEnde.feldherr = schlussZeigen;
+  beiEnde.rat = () => { if (L.merke('archiv_fertig')) { buecher?.weg(); schlussZeigen(); } };
+
   // ---------- Insel 3: Pforte zur Krypta ----------
   const pforte = I === '3' && k.marker.ausgaenge?.find(a => a.wenn === 'kryptaWeg');
   const stein = pforte && !gemerkt('kryptaWeg') ? new Pforte(k) : null;
@@ -139,6 +168,7 @@ export function geschichte(k) {
   const folgenDerLage = () => {   // was sich noch während des Besuchs ändert
     if (I === '1') {
       const G1 = k.gegner?.gruppen?.[0]; if (G1 && L.merke('spuren_gut')) G1.hinterhalt = 2;
+      if (L.merke('archiv_feuer')) buecher?.weg();
       const ph = k.gruppe?.getObjectByName('phiole'); if (ph) ph.visible = !L.merke('phiole_gefunden');
     }
     if (pforte && L.merke('kryptaWeg')) { stein?.oeffnen(); if (!stein || stein.t > 1.6) k.marker.kryptaWeg = true; }   // der Ausgang (elbfurt.js) geht mit der Platte auf
@@ -169,9 +199,9 @@ export function geschichte(k) {
       if (!torWar && gemerkt('torZu')) { torWar = true; zeigen(L.wirken({ stufe: { tor: 'zu' }, chronik: 'Das Tor liegt unter den Mauern der Apsis begraben.' })); }
       if (gedacht && !G.offen) zielZeigen();
     },
-    kamera(dt) { G.kameraBild(dt); },
-    bild(dt) { mann?.bild(dt); stein?.bild(dt); U.bild(dt, G.offen || !k.eingabe.gefangen); T_.bild(); },
+    kamera(dt) { G.kameraBild(dt); schluss?.kamera(dt); },
+    bild(dt) { mann?.bild(dt); stein?.bild(dt); U.bild(dt, G.offen || schluss?.an || !k.eingabe.gefangen); T_.bild(); },
     // für Prüfungen (__tg.feldzug.pruef)
-    pruef: { G, L, U, T: T_, mann, stein },
+    pruef: { G, L, U, T: T_, mann, stein, schluss },
   };
 }

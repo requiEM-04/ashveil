@@ -11,6 +11,14 @@ export function leuteSetzen(M, insel) {
     if (V && gemerkt('phiole_gefunden')) delete V.phiole;
     if (V && (gemerkt('verwundeter_geholt') || gemerkt('verwundeter_trinkt') || gemerkt('torZu'))) delete M.verwundeter;
   }
+  if (insel !== '7' && gemerkt('torZu')) delete M.saeule;   // verschlossen: die rote Säule steht nirgends mehr am Himmel (Insel 7 löscht sie selbst)
+  // Der Rat: ist das Tor zu und sind die Bücher da, warten alle am Kartentisch des Feldherrn, bis der Held entschieden hat
+  const rat = gemerkt('torZu') && gemerkt('archiv') && !gemerkt('archiv_fertig');
+  if (insel === '1') {
+    const m = M.ankunft?.['7']?.meldung; if (m) { m.unter = rat ? 'Das Tor ist verschüttet · Am Kartentisch warten sie auf die Bücher' : 'Das Tor ist verschüttet'; if (m.ohne) m.ohne.unter = 'Das Tor ist verschüttet · Die Bücher blieben im Kloster'; }
+    if (rat) for (const [n, x, z] of [['konrad', 66.1, 115.3], ['margarete', 66.0, 119.2], ['yahya', 67.6, 118.7], ['jost', 64.7, 120.3], ...(gemerkt('kennt_ilka') && !gemerkt('ilka_weg') ? [['ilka', 63.6, 114.1]] : [])]) M.npc[n] = { ...M.npc[n], p: [x, 0.78, z], blick: Math.atan2(64.4 - x, 117.4 - z) };
+  }
+  if (insel === '9' && rat) delete M.npc?.margarete;
   // Ilka wartet am Weg zum Friedhof, solange sie niemand fortgeschickt hat und das Tor noch offen ist
   if (insel === '2' && !gemerkt('ilka_weg') && !gemerkt('torZu')) (M.npc ||= {}).ilka = { p: [-91.4, 8.2, -34.2], blick: 0.45 };
   // Die Pforte zur Krypta öffnet erst, wer ihr Zeichen kennt (geschichte.js); wer von unten kommt, hat sie schon offen

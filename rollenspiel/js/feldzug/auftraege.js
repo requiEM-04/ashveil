@@ -5,7 +5,7 @@ const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 export const AUFTRAEGE = {
   tor: {
     name: 'Das Tor im Kloster', haupt: true,
-    ziel: L => L.merke('tor_bericht') ? null : L.merke('torZu') ? 'Kehre ins Lager zurück' : L.eins('besucht_7') ? 'Bringe die drei Pfeiler zum Einsturz'
+    ziel: L => L.merke('tor_bericht') ? null : L.merke('torZu') ? 'Berichte dem Feldherrn im Lager' : L.eins('besucht_7') ? 'Bringe die drei Pfeiler zum Einsturz'
       : L.eins('besucht_4', 'besucht_5', 'besucht_6') ? 'Finde den Weg zur Apsis' : L.merke('besucht_3') ? 'Finde einen Weg ins Kloster' : L.merke('besucht_2') ? 'Geh zum Friedhof' : 'Folge dem Waldweg zum Kloster',
     schritte: [
       ['Mit dem Feldherrn reden', L => L.eins('mit_heer', 'mit_stadt', 'allein')],
@@ -22,7 +22,7 @@ export const AUFTRAEGE = {
   },
   archiv: {
     name: 'Das Archiv',
-    ziel: L => L.merke('archiv_fertig') ? null : L.merke('archiv') ? 'Entscheide, wer die Bücher bekommt' : 'Sichere die Bücher im Kloster',
+    ziel: L => L.merke('archiv_fertig') ? null : L.merke('archiv') ? (L.merke('torZu') ? 'Geh an den Kartentisch im Lager' : 'Erst das Tor, dann die Bücher') : 'Sichere die Bücher im Kloster',
     schritte: [['Die Bücher im Archiv sichern', ist('archiv')], ['Entscheiden, wer sie bekommt', ist('archiv_fertig')]],
   },
 };

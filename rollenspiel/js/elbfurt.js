@@ -663,8 +663,7 @@ const NPC = {
 const FIGUR = {
   feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
   heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
-  // Ersatz, bis modelle/figuren56/yahya.glb und ilka.glb da sind
-  yahya: { datei: 'haendler', ton: [0.72, 0.84, 1.0], haut: 0.82, groesse: 0.99 }, ilka: { datei: 'margarete', ton: [1.0, 0.52, 0.5], haut: 0.9, groesse: 0.95 },
+  yahya: { datei: 'yahya', groesse: 0.99 }, ilka: { datei: 'ilka', groesse: 0.9 },
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },

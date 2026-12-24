@@ -58,7 +58,7 @@ export const feldherr = {
     wieder: { z: [['streng', 'Die Säule steht noch. Was wollt Ihr?']], zu: 'fragen' },
     nach_tor: {
       tu: L => ({ merke: 'tor_bericht', stufe: { tor: 'fertig' }, geben: { xp: 300, taler: 120 }, ruf: L.merke('mit_heer') ? { rom: 2 } : L.merke('mit_stadt') ? { stadt: 2 } : { rom: 1, stadt: 1 }, chronik: 'Der Feldherr weiß, dass das Tor verschlossen ist.' }),
-      z: [['streng', 'Verschlossen, nicht zerstört.'], ['weg', 'Das reicht bis morgen.']],
+      z: L => [['streng', 'Verschlossen, nicht zerstört.'], ['weg', 'Das reicht bis morgen.'], ...(L.merke('archiv_fertig') ? [] : L.merke('archiv') ? [['zeigen', 'Sie warten schon auf Eure Bücher. Hier, an meinem Tisch.']] : [['arme', 'Und die Bücher? Die habt Ihr dem Zirkel gelassen.']])],
     },
   },
 };

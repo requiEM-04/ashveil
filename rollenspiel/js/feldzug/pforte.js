@@ -5,19 +5,16 @@ import { festerQuader } from '../physik.js?v=n0.119';
 
 const MASSE = { p: [-107.5, 13.95, -67.86], b: 1.9, h: 2.8, blick: 0 }, DICKE = 0.3, SINKEN = 2.4;
 
-// Eingeritzte Zeichen: dunkle Rille, darunter ein heller Grat. Bewusst abstrakt (Striche, Kreise), die Bedeutung legt Toto fest
+// Eingeritztes Siegel aus Ringen, Bögen, Punkten und Kerben: bewusst keine Runen und keine Buchstaben, die Bedeutung legt Toto fest
 function zeichenBild() {
   const c = document.createElement('canvas'); c.width = 384; c.height = 512; const x = c.getContext('2d'); x.lineCap = 'round';
-  const kreis = (a, b, r) => { x.moveTo(a + r, b); x.arc(a, b, r, 0, Math.PI * 2); }, strich = (a, b, e, f) => { x.moveTo(a, b); x.lineTo(e, f); };
+  const M = 192, N = 236, bogen = (a, b, r, von = 0, bis = Math.PI * 2) => { x.moveTo(a + r * Math.cos(von), b + r * Math.sin(von)); x.arc(a, b, r, von, bis); }, strich = (a, b, e, f) => { x.moveTo(a, b); x.lineTo(e, f); };
   const formen = [
-    () => { strich(118, 96, 112, 168); strich(140, 94, 136, 170); kreis(196, 132, 27); },
-    () => { kreis(268, 128, 22); strich(268, 84, 268, 176); },
-    () => { strich(96, 236, 146, 300); strich(146, 236, 96, 300); strich(121, 224, 121, 312); },
-    () => { kreis(200, 268, 38); kreis(200, 268, 13); },
-    () => { strich(262, 236, 262, 304); strich(262, 236, 298, 262); strich(262, 270, 298, 296); },
-    () => { strich(104, 372, 160, 372); strich(108, 394, 156, 394); strich(132, 350, 132, 420); },
-    () => { kreis(214, 384, 24); strich(190, 420, 238, 348); },
-    () => { strich(272, 352, 286, 420); strich(300, 352, 286, 420); },
+    () => { bogen(M, N, 164, 0.12, 3.02); bogen(M, N, 164, 3.3, 6.12); bogen(M, N, 148); },
+    () => { bogen(M + 12, N, 36); strich(M - 46, N - 40, M - 48, N + 38); strich(M - 66, N - 36, M - 67, N + 42); },   // zwei Striche und ein Kreis
+    () => { bogen(M, N, 100, 3.75, 5.67); bogen(M, N, 116, 3.95, 5.47); bogen(M, N, 100, 0.62, 2.52); bogen(M, N, 116, 0.82, 2.32); },
+    () => { for (const w of [0, 0.22, -0.22]) for (const s of [0, Math.PI]) bogen(M + 122 * Math.cos(w + s), N + 122 * Math.sin(w + s), 4); },
+    () => { for (let i = 0; i < 7; i++) strich(M - 78 + i * 26, 434 + (i % 2) * 5, M - 80 + i * 26, 470 - (i % 3) * 7); },
   ];
   for (const [dx, dy, farbe, dicke] of [[1.5, 3, 'rgba(188,196,190,.34)', 7], [0, 0, 'rgba(6,8,8,.88)', 6.5]]) { x.save(); x.translate(dx, dy); x.strokeStyle = farbe; x.lineWidth = dicke; for (const f of formen) { x.beginPath(); f(); x.stroke(); } x.restore(); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
