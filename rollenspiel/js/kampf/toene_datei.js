@@ -81,6 +81,8 @@ const LISTE = {
   krug_heben: ['krug_heben', 2, 0.66], krug_wurf: ['krug_wurf', 2, 0.76], krug_bricht: ['krug_bricht', 2, 1.93], krug_spritzt: ['krug_spritzt', 3, 0.72], pfleger_atem: ['pfleger_atem', 3, 0.70],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
+  // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
+  sturm_wind: ['sturm_wind', 1, 0.20], sturm_boe: ['sturm_boe', 2, 0.55], sturm_horn: ['sturm_horn', 2, 0.63], sturm_splittert: ['sturm_splittert', 1, 0.70],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
   lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };
