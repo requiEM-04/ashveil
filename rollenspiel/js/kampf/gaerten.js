@@ -110,6 +110,14 @@ export class Gaerten extends Brunnen {
     this.setze('bruch'); this.kampf = true; toene.spiele('erdstoss', { p, pegel: 1.1, tief: 6 });
   }
   nachBruch(S) { this.ruhen(); this.worteZeigen('bruch'); }
+  // Bis dahin schläft die Welle (brunnen.js), dann stehen sie oben auf den Speichern und springen in den Hof
+  welleKommt(G) {
+    this.gegner.meldung = { text: G.titel || this.worte.welle[0], unter: this.worte.welle[1] };
+    this.gegner.lauern(G);
+    for (const g of G.glieder) this.fx.rauch?.(g.p.clone().setY(g.p.y + 0.3), { n: 9, farbe: '#c9ae7c', groesse: 1.1, dauer: 1.2, tempo: 1.5 });
+    toene.spiele('erdstoss', { p: this.ort, pegel: 0.5, tief: 3 });
+    this.gegner.gruppeWecken(G);
+  }
 
   // ---------- Bild ----------
   wasserBild(dt) {
