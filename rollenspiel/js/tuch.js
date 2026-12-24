@@ -371,12 +371,13 @@ export class Tuch {
 }
 Tuch.x = new T.Vector3(); Tuch.y = new T.Vector3(); Tuch.z = new T.Vector3(); Tuch.o = new T.Vector3(); Tuch.s = new T.Vector3(); Tuch.ex = new T.Vector3(1, 0, 0); Tuch.aus = new Float32Array(3); Tuch.vier = new Int32Array(4);
 
-// Zusatzknochen aus einer Figuren-Datei an ein laufendes Skelett hängen. bones/inv = Skelett der Datei; ziel = {Name: Knochen der Figur}
+// Zusatzknochen aus einer Figuren-Datei an ein laufendes Skelett hängen: Stoff (tuch) und einzelne Körperteile, die eine Art selbst bewegt
+// (zusatz, der Bauch des Siechers). bones/inv = Skelett der Datei; ziel = {Name: Knochen der Figur}
 export function tuchKnochen(bones, inv, ziel) {
   const I = new T.Matrix4();
-  bones.forEach((b, i) => { if (ziel[b.name] && !b.userData.tuch) ziel[b.name].userData.ruheInv = inv[i].toArray(); });
+  bones.forEach((b, i) => { if (ziel[b.name] && !b.userData.tuch && !b.userData.zusatz) ziel[b.name].userData.ruheInv = inv[i].toArray(); });
   bones.forEach((b, i) => {
-    if (!b.userData.tuch) return;
+    if (!b.userData.tuch && !b.userData.zusatz) return;
     const n = new T.Bone(); n.name = b.name; n.position.copy(b.position); n.quaternion.copy(b.quaternion); n.scale.copy(b.scale); n.updateMatrix();
     n.userData = { ...b.userData, ruhe: new T.Vector3().setFromMatrixPosition(I.copy(inv[i]).invert()).toArray(), ort: b.position.toArray() };
     ziel[b.parent.name].add(n); ziel[b.name] = n;

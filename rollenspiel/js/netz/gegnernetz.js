@@ -243,6 +243,7 @@ export class GegnerNetz {
     if (n !== 'schaden') return null;
     const [roh, info = {}] = args;
     const zahl = roh * (this.gegner.schadenFaktor?.(g, info) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
+    if (g.leben <= 0 && g.w.eigen?.unbeirrt?.(g)) return { xp: 0 };   // schon besiegt, platzt gleich
     const echt = Math.min(zahl, Math.max(0, g.leben));
     g.leben -= zahl;
     // Höllengefäß (zaeh): der erste tödliche Treffer wirft es nur nieder, wie beim Gastgeber (kein Sieg, keine Sieg-Erfahrung)

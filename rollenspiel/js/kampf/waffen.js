@@ -415,7 +415,7 @@ export class Waffen {
         erdUm = true; reaktion = 'um'; liegen = Z.umwerfen * (puppe.w?.standhaft ? Z.boss : 1); puppe.umSchutz = this.weltZeit + liegen + 1.5;
       }
     }
-    this.zahlen.zeige(p, Math.round(schaden * (puppe.w?.eigen?.faktor(puppe.gruppe, puppe, { richtung, punkt, krit, reaktion }) ?? 1)), { krit });
+    const zahl = Math.round(schaden * (puppe.w?.eigen?.faktor(puppe.gruppe, puppe, { richtung, punkt, krit, reaktion }) ?? 1)); if (zahl > 0) this.zahlen.zeige(p, zahl, { krit });
     // Wasser leuchtet nicht: getroffene Körper nur schwach (die Kante ist hellgrau, voll wirkte es angemalt); Erde gar nicht
     const blitz = this.E.art === 'blitz', leuchten = art === 'gift' ? 0.2 : bild === 'kit' ? (blitz ? 0.35 : 0) : this.wasserArt || this.blutArt ? 0.25 : this.erdArt ? 0 : 1;
     this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
