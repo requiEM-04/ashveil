@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.118';
-import { UMGEBUNG } from './feuer.js?v=n0.118';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.119';
+import { UMGEBUNG } from './feuer.js?v=n0.119';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -140,7 +140,7 @@ export const GIFT = {
   },
   // Klumpen fliegt von a nach b (Welt-Zeit, leichter Bogen), zieht Tropfen und Dunst nach; an(p, d) beim Aufprall
   _klumpen(a, b, tempo, { radius = 0.11, bogen = 0.35, an = null } = {}) {
-    const E = this.element, k = this.nimm('kugel'); k.U.tempo.value = 3;
+    const k = this.nimm('kugel'); k.U.tempo.value = 3;
     const flug = Math.max(0.05, a.distanceTo(b) / tempo), p = v3(), blick = b.clone().add(b.clone().sub(a));
     this.ton('wusch', { schwer: 0.2, dauer: 0.2 }, a);
     this.lauf((e, dt) => {

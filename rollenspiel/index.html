@@ -6,11 +6,12 @@
   <title>Ashveil</title>
   <meta name="theme-color" content="#161817">
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.118">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.118">
-  <link rel="stylesheet" href="ui.css?v=n0.118">
-  <link rel="stylesheet" href="hud.css?v=n0.118">
-  <link rel="stylesheet" href="konto.css?v=n0.118">
+  <link rel="stylesheet" href="stil.css?v=n0.119">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.119">
+  <link rel="stylesheet" href="ui.css?v=n0.119">
+  <link rel="stylesheet" href="hud.css?v=n0.119">
+  <link rel="stylesheet" href="konto.css?v=n0.119">
+  <link rel="stylesheet" href="aufstieg.css?v=n0.119">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -134,7 +135,7 @@
     </div>
     <div class="lb-tipp"><p><em>Tipp</em><span id="ladeTipp"></span></p><div class="lb-siegel"><i></i><i></i><b></b></div></div>
   </div>
-  <script src="js/ladebild.js?v=n0.118"></script>
+  <script src="js/ladebild.js?v=n0.119"></script>
   <script>
     // Ladewächter (15.12.): der Start bleibt nie mehr stumm stehen. Solange Dateien kommen, zählt der Text mit; tut sich
     // 45 s gar nichts (kein Fortschritt, keine Datei) oder schlägt das Laden fehl (ladeHaengt aus einstieg.js), steht
@@ -171,6 +172,8 @@
         <button id="los" class="knopf haupt"><span class="raute l"></span>Spielen<span class="raute r"></span></button>
         <div class="trenner"></div>
         <button class="knopf" data-reiter="held"><span class="raute l"></span>Held<span class="raute r"></span></button>
+        <button id="heldTafelAuf" class="knopf" hidden><span class="raute l"></span>Talente<span class="raute r"></span></button>
+        <button class="knopf" data-reiter="tagebuch"><span class="raute l"></span>Tagebuch<span class="raute r"></span></button>
         <button class="knopf" data-reiter="einstellungen"><span class="raute l"></span>Einstellungen<span class="raute r"></span></button>
         <button class="knopf" data-reiter="steuerung"><span class="raute l"></span>Steuerung<span class="raute r"></span></button>
         <div class="trenner"></div>
@@ -201,6 +204,11 @@
           </div>
           <p class="spaeter">Zum Testen. Das Element wird bei der Heldenerschaffung gewürfelt.</p>
         </div>
+      </section>
+      <!-- Tagebuch: Aufträge, Gunst und Ruf, Chronik (js/feldzug/tagebuch.js füllt es) -->
+      <section data-reiter-inhalt="tagebuch" hidden>
+        <h2>Tagebuch</h2>
+        <div class="tagebuch"><p class="tb-leer">Der Feldzug hat noch nicht begonnen.</p></div>
       </section>
       <section data-reiter-inhalt="einstellungen" hidden>
         <h2>Einstellungen</h2>
@@ -259,7 +267,10 @@
             <dt><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd></dt><dd>Fähigkeiten</dd>
             <dt><kbd>F</kbd></dt><dd>Ulti, lädt sich durch Schaden</dd></dl></div>
           <div><h3>Sonst</h3><dl>
+            <dt><kbd>G</kbd></dt><dd>ansprechen, ansehen</dd>
+            <dt><kbd>J</kbd></dt><dd>Tagebuch</dd>
             <dt><kbd>Mausrad</kbd></dt><dd>Kamera näher oder weiter weg</dd>
+            <dt><kbd>I</kbd></dt><dd>Talente wählen und ansehen</dd>
             <dt><kbd>T</kbd></dt><dd>zurück zum Start, danach 10 s warten</dd>
             <dt><kbd>Esc</kbd></dt><dd>Pause, Maus frei</dd>
             <dt><kbd>F11</kbd></dt><dd>Vollbild</dd>
@@ -283,7 +294,7 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.118"></script>
-  <script type="module" src="js/ui_pause.js?v=n0.118"></script>
+  <script type="module" src="js/einstieg.js?v=n0.119"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.119"></script>
 </body>
 </html>

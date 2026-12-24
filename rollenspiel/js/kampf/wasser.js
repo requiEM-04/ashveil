@@ -4,10 +4,10 @@
 // Schaum ist ein echtes Netz (schaum.webp), das mit der Menge zuwächst und beim Vergehen zu Fäden zerfällt.
 // Feste Pools, Shader beim Start gebaut. Farben je Sorte (wasserFarben), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.118';
-import { zuf } from './teilchen.js?v=n0.118';
-import { JETZT } from './elementfarben.js?v=n0.118';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip } from './bilderbuch.js?v=n0.118';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.119';
+import { zuf } from './teilchen.js?v=n0.119';
+import { JETZT } from './elementfarben.js?v=n0.119';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip } from './bilderbuch.js?v=n0.119';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, reflect, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin, abs,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal, positionView } = T.TSL;
 
@@ -246,7 +246,7 @@ class Spritzer {
     const g = new T.InstancedBufferGeometry(); g.index = new T.PlaneGeometry(1, 1).index; const E = new T.PlaneGeometry(1, 1); g.setAttribute('position', E.getAttribute('position')); g.setAttribute('uv', E.getAttribute('uv'));
     const attr = (name) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
     this.ort = attr('ort'); this.dat = attr('dat'); g.instanceCount = 0;
-    const m = material(T.DoubleSide), ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), d = varying(dat), groesse = varying(ort.w);
+    const m = material(T.DoubleSide), ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), d = varying(dat);
     // Kronen laufen nur bis Bild 53: danach ist die Folge so dünn, dass die Bildverdichtung als Raster durchkommt; sie blenden vorher aus
     // d: Deckung, Fortschritt 0..1 (+ 2 = Blut), Breite/Höhe (Vorzeichen spiegelt), Neigung (krone) oder Drehung (schlag)
     const p = positionLocal.xy, hoch = krone ? normalize(vec3(0, 1, 0).add(kameraHoch().mul(0.25))) : kameraHoch();

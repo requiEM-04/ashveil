@@ -10,14 +10,16 @@
 //   Bodenschlag (Ring läuft über den Boden: springen). Ab der Hälfte stößt das Tor wieder Glut, er wird schneller.
 // Pfeiler fällt auf ihn: 220 und Taumeln, Pulverfass: 90. Stirbt er, reißt der Dämon sich ins Tor zurück und die übrigen Pfeiler brechen
 // (Einsturz wie bisher). Liegen alle Pfeiler vorher, verschüttet das Gewölbe das Tor und das Gefäß fällt mit.
-// Modelle: modelle/gegner/gefaess.glb + gefaess_stab.glb (figuren-bosse/werkzeug/gf_bau.py, Skelett und Clips wie der Held).
+// Modelle: modelle/figuren56/gefaess.glb (Netze auf einem Klon des Helden, Skelett und Clips bleiben), fehlt sie: modelle/gegner/gefaess.glb;
+// Stab: modelle/gegner/gefaess_stab.glb.
 // Rechnen: allein oder Gastgeber; Gäste folgen dem Stand (Apsis.stand().g) und zeichnen die Angriffe selbst.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.118';
-import { Held } from '../held.js?v=n0.118';
-import { FallWaffe } from './fallwaffe.js?v=n0.118';
-import * as toene from './toene_datei.js?v=n0.118';
-import { trefferGlut } from './verkohlen.js?v=n0.118';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.119';
+import { Held } from '../held.js?v=n0.119';
+import { FallWaffe } from './fallwaffe.js?v=n0.119';
+import * as toene from './toene_datei.js?v=n0.119';
+import { trefferGlut } from './verkohlen.js?v=n0.119';
+import { figurAnziehen } from '../figuren56.js?v=n0.119';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -25,8 +27,10 @@ const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const ORDNER = new URL('../../../modelle/gegner/', import.meta.url).href, CLIPS = new URL('../../../modelle/clips/gefaess_clips.glb', import.meta.url).href;
-// Stab (gefaess_stab.glb): Richtung zur Glut und Enden im Maß der Datei. Er liegt wie ein Griff in der Faust, 0,22 m durchgeschoben
-const STAB = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
+// Stab: Richtung zur Glut und Enden im Maß der Datei. Er liegt wie ein Griff in der Faust, 0,22 m durchgeschoben. Der neue (gefaess_stab56.glb)
+// steht in der Datei aufrecht; fehlt er, der alte (gefaess_stab.glb, liegt dort schräg)
+const STAB56 = { datei: 'gefaess_stab56.glb', achse: V(0, 1, 0), griff: -0.22, enden: { a: V(0, -0.955, 0), b: V(0, 1.376, 0), flach: null } };
+const STAB_ALT = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
 
 export const GW = {
   titel: 'Das Gefäß', leben: 1200, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
@@ -43,6 +47,9 @@ export const GW = {
   phase: { clip: 'Gefaess_Erwachen', tempo: 1.03, ruck: 70, alt: { clip: 'Zauber_Ulti', tempo: 1.3, ruck: 88 }, r: 5.5, schaden: 15, wucht: 2.6 },
   tod: { clip: 'Gefaess_Tod', ton: 2.2, alt: { clip: 'Tod_Vorwaerts', ton: 1.2 }, pfeiler: 1.3, abstand: 0.8 },
 };
+// Figur 5.6: Farbe und Stärke der Leuchtbilder (Risse und Siegel der Haut sind schon farbig), Hilfsknoten an den Knochen
+const GLUT56 = { Haut56: { farbe: [1, 1, 1], st: 1.7 }, auge56: { farbe: [1, 0.30, 0.07], st: 4 }, blut56: { farbe: [1, 0.07, 0.05], st: 2.4 }, glut56: { farbe: [1, 1, 1], st: 1.7 } };
+const KNOTEN56 = { gf_herz: ['Chest', [0, -0.018, 0.10]], gf_mund: ['Head', [0, 0.003, 0.155]], gf_augen: ['Head', [0, 0.088, 0.15]] };
 const ZUSTAND = ['ruht', 'erwacht', 'gehen', 'stoss', 'peitsche', 'saeulen', 'schlag', 'taumeln', 'phase', 'tot'];
 const ANGRIFF = ['stoss', 'peitsche', 'saeulen', 'schlag'];
 
@@ -61,25 +68,32 @@ export class Gefaess {
 
   async laden(loader) {
     const A = this.A, v = A.gegner.vorlage;
-    const [gl, st, cl] = await Promise.all([loader.loadAsync(ORDNER + this.M.modell), this.M.stab ? loader.loadAsync(ORDNER + this.M.stab).catch(() => null) : null, loader.loadAsync(CLIPS).catch(() => null)]);
-    const h = this.held = new Held().aufbauen(gl.scene, new Map([...v.clips, ...(cl?.animations || []).map(c => [c.name, c])]), v.skala);
+    let h = v.klon();
+    const [neu56, st, cl] = await Promise.all([figurAnziehen(loader, h, 'gefaess', 1, w => Math.min(w, 1024)), this.M.stab ? loader.loadAsync(ORDNER + STAB56.datei).catch(() => { this.stabMass = STAB_ALT; return loader.loadAsync(ORDNER + this.M.stab).catch(() => null); }) : null, loader.loadAsync(CLIPS).catch(() => null)]);
+    const clips = new Map([...v.clips, ...(cl?.animations || []).map(c => [c.name, c])]);
+    if (neu56) { h.clips = clips; this.knoten56(h); }
+    else h = new Held().aufbauen((await loader.loadAsync(ORDNER + this.M.modell)).scene, clips, v.skala);
+    this.held = h;
     const neu = this.neu = h.hat('Gefaess_Stoss');
     if (!neu) for (const G of Object.values(GW)) if (G?.alt) Object.assign(G, G.alt);
     h._fp = v._fp; h._dt = v._dt;
     h.gangSetzen(neu ? { stand: 'Gefaess_Stand', gehen: 'Gefaess_Gang', laufen: 'Run' } : { stand: 'Idle', gehen: 'Walk', laufen: 'Run' });
     // Stab an die linke Hand (wie der Zirkelmeister): erst anhängen, dann die Hülle vergrößern, so wächst der Stab mit
+    const STAB = this.stabMass ||= STAB56;
     if (st) { const s = st.scene; s.scale.setScalar(v.skala); if (neu) { s.quaternion.setFromUnitVectors(STAB.achse, V(0, 0, 1)); s.position.set(0, 0, STAB.griff); } h.waffeAn('stab', s, 'L'); h.waffeZeigen(['stab']); this.stabGlut = s.getObjectByName('gf_stab_glut_ort') || s; }
     h.huelle.scale.setScalar(GW.groesse);
     A.szene.add(h.huelle);
     // Materialien: Haut (Risse und Siegel leuchten aus der Karte), Augen, Blut in den Fläschchen; Kleidung leuchtet bei Treffern auf
-    this.teint = []; this.augen = []; this.huelle = [];
+    this.teint = []; this.augen = []; this.huelle = []; this.saum = [];
     h.innen.traverse(o => {
       if (!o.isMesh) return;
       o.frustumCulled = false;
       for (const m of [].concat(o.material)) {
-        const n = m.name || '';
-        if (/teint/.test(n)) { if (!this.teint.includes(m)) this.teint.push(m); }
+        const n = m.name || '', g = GLUT56[n];
+        if (g) { m.emissive.setRGB(...g.farbe); m.emissiveIntensity = g.st; if (n === 'auge56') m.color.set('#140406'); }
+        if (/teint|^Haut56/.test(n)) { if (!this.teint.includes(m)) this.teint.push(m); }
         else if (/^(auge|pupille|knochen)/.test(n)) { if (!this.augen.includes(m)) this.augen.push(m); }
+        else if (n === 'glut56') { if (!this.saum.includes(m)) this.saum.push(m); }
         else if (!/blut|glas|glut/.test(n) && !this.huelle.includes(m)) { m.emissive ||= new T.Color(); this.huelle.push(trefferGlut(m)); }
       }
     });
@@ -111,6 +125,18 @@ export class Gefaess {
     this.warnBauen();
     this.zuruecksetzen();
     return this;
+  }
+
+  // Hilfsknoten für Ziele und Rauch: Herz, Mund und Augen an festen Stellen, die Fläschchen in der Mitte ihres Netzes
+  knoten56(h) {
+    const neu = (name, knochen, ort) => { const o = new T.Object3D(); o.name = name; o.position.copy(ort); knochen.add(o); };
+    for (const [name, [k, p]] of Object.entries(KNOTEN56)) neu(name, h.innen.getObjectByName(k), V(...p));
+    for (const k of [0, 1, 2]) {
+      const n = h.innen.getObjectByName('gf_fl_blut_' + k); if (!n) continue;
+      const i = n.skeleton.bones.findIndex(b => b.name === 'LowerArmR');
+      n.geometry.computeBoundingBox();
+      neu('gf_flasche_' + k, n.skeleton.bones[i], n.geometry.boundingBox.getCenter(V()).applyMatrix4(n.bindMatrix).applyMatrix4(n.skeleton.boneInverses[i]));
+    }
   }
 
   // ---------- Ziele (in der Ziele-Gruppe der Apsis) ----------
@@ -172,7 +198,6 @@ export class Gefaess {
 
   // ---------- Zurücksetzen (Beginn, alle Helden gefallen, Tests) ----------
   zuruecksetzen() {
-    const A = this.A;
     this.leben = this.lebenMax = GW.leben * (1 + GW.mehrSpieler * Math.max(0, this.spieler - 1));
     this.zustand = 'ruht'; this.zt = 0; this.tot = false; this.phase2 = false; this.kampf = false;
     this.p.copy(this.start); this.pAlt.copy(this.p); this.blick = this.startBlick; this.tempo = 0; this.yAuf = 0;
@@ -236,7 +261,7 @@ export class Gefaess {
     this.atemT -= dt * takt;
     const ziele = lebend.filter(h => this.erreichbar(h));
     if (!ziele.length) { this.heim(dt); return; }
-    let ziel = this.zielH && ziele.find(h => h.id === this.zielH.id && h === this.zielH) || null;
+    let ziel = this.zielH && ziele.find(h => h.id === this.zielH.id) || null;
     const d = h => Math.hypot(h.fuss.x - this.p.x, h.fuss.z - this.p.z);
     const naechster = ziele.reduce((a, b) => (d(a) <= d(b) ? a : b));
     if (!ziel || d(naechster) < d(ziel) - 3) ziel = naechster;
@@ -394,9 +419,9 @@ export class Gefaess {
     const Rg = this.ringM; if (!Rg) return;
     const alt = Rg.r; Rg.r += GW.schlag.tempoRing * dt;
     if (!this.gast) for (const h of lebend) {
-      if (Rg.getroffen.has(h)) continue;
+      if (Rg.getroffen.has(h.id ?? 'ich')) continue;   // die Helden kommen je Bild als neue Objekte
       const d = Math.hypot(h.fuss.x - Rg.mitte.x, h.fuss.z - Rg.mitte.z);
-      if (d > alt - GW.schlag.breite && d < Rg.r + 0.2 && this.amBoden(h)) { Rg.getroffen.add(h); this.A.treffen(h, GW.schlag.schaden, V(h.fuss.x - Rg.mitte.x, 0, h.fuss.z - Rg.mitte.z + 0.01), GW.schlag.wucht); }
+      if (d > alt - GW.schlag.breite && d < Rg.r + 0.2 && this.amBoden(h)) { Rg.getroffen.add(h.id ?? 'ich'); this.A.treffen(h, GW.schlag.schaden, V(h.fuss.x - Rg.mitte.x, 0, h.fuss.z - Rg.mitte.z + 0.01), GW.schlag.wucht); }
     }
     if (Rg.r > GW.schlag.bis) this.ringM = null;
   }
@@ -453,7 +478,7 @@ export class Gefaess {
       this.dauer = h.spiele(GW.taumeln.clip, { tempo: this.neu ? GW.taumeln.dauer / this.dauerTaumeln : GW.taumeln.tempo, voll: true, ein: 0.1, aus: 0.3 });
     } else if (z === 'tot') {
       h.spiele(GW.tod.clip, { voll: true, halten: true, ein: 0.12 });
-      this.fall?.zurueck(); this.fall = h.waffen.stab ? new FallWaffe(this.A.szene, h.waffen.stab, this.A.welt, STAB.enden, { fuss: this.p.y, nach: 0.55 }) : null;
+      this.fall?.zurueck(); this.fall = h.waffen.stab ? new FallWaffe(this.A.szene, h.waffen.stab, this.A.welt, this.stabMass.enden, { fuss: this.p.y, nach: 0.55 }) : null;
     } else if (z === 'ruht') {
       h.einmalStop();
       this.trinken();
@@ -633,9 +658,10 @@ export class Gefaess {
     const z = this.ziel, G = GW.groesse, wp = (k, out) => k.getWorldPosition(out);
     const L = z.gf_leib; L.p.copy(this.p); L.rumpf.copy(this.p).setY(this.p.y + 1.25 * G); if (this.N.kopf) wp(this.N.kopf, L.kopf); else L.kopf.copy(this.p).setY(this.p.y + 1.6 * G);
     const Hz = z.gf_herz; if (this.N.herz) wp(this.N.herz, Hz.rumpf); Hz.kopf.copy(Hz.rumpf);
-    // offen (taumelt): auch der Nahkampf erreicht das Herz; sonst liegt es zu hoch für Hiebe vom Boden
+    // offen (taumelt): auch der Nahkampf erreicht das Herz; sonst liegt es zu hoch für Hiebe vom Boden (auch wenn er sich beim
+    // Angriff vorbeugt), nur ein Hieb im Sprung kommt heran
     if (this.offen) { const v = this.vorn(); Hz.p.set(this.p.x + v.x * 0.6, this.p.y, this.p.z + v.z * 0.6); }
-    else Hz.p.copy(Hz.rumpf);
+    else Hz.p.copy(Hz.rumpf).setY(Math.max(Hz.rumpf.y, this.p.y + 1.8));
     for (const F of this.fl) { wp(F.ort, F.z.rumpf); F.z.kopf.copy(F.z.rumpf); F.z.p.copy(F.z.rumpf); }
     if (this.tot) for (const t of Object.values(z)) t.tot = true;
   }
@@ -657,6 +683,7 @@ export class Gefaess {
     const st = (this.phase2 ? 1.35 : 1) * aus * (this.zustand === 'ruht' ? 0.85 : 1);
     this.teint.forEach((m, i) => { m.emissiveIntensity = this.teintSt[i] * st * (puls + this.ziel.gf_herz.leuchten * 0.8); });
     this.augen.forEach((m, i) => { m.emissiveIntensity = this.augenSt[i] * (this.tot ? aus : this.phase2 ? 1.3 : 1); });
+    for (const m of this.saum) m.emissiveIntensity = GLUT56.glut56.st * st * (0.72 + 0.16 * Math.sin(this.uhr * 5.3) + 0.12 * Math.sin(this.uhr * 13.7 + 1));   // Brandränder glimmen unruhig
     const sp = (s, gr, f) => { if (!s) return; s.visible = f > 0.02; if (!s.visible) return; const ws = s.parent.getWorldScale(V()).x || 1; s.scale.setScalar(gr * (0.8 + 0.4 * f) / ws); s.material.opacity = Math.min(1, f); };
     sp(this.herzPunkt, this.herzPunkt?.userData.gr, ((this.offen ? 1.5 : 0.75) * puls + this.ziel.gf_herz.leuchten) * aus);
     for (const F of this.fl) {

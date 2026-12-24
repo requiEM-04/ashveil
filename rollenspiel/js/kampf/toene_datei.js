@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.118';
+import { ausgang } from '../../../js/klang.js?v=n0.119';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -76,8 +76,8 @@ const UT_STUFE = {   // f0, f1, Gleitzeit, Dauer, Oktave, Rumpeln
 };
 const UT_STAERKE = { aus: 0, mittel: 0.45, stark: 0.75 };
 // Stufe je Ton (wie die Lautstärke-Stufen oben) und Stärke nach der Wahl in der Hörprobe „Unterton wie in den Reels“
-// 'aus' | 'mittel' | 'stark' je Stufe. Solange nicht gewählt ist: aus (die Töne klingen wie gewählt)
-export const UT_WAHL = { ulti: 'aus', gross: 'aus', faehigkeit: 'aus', treffer: 'aus' };
+// 'aus' | 'mittel' | 'stark' je Stufe. Gewählt am 24.12.: mittel für alle Stufen
+export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', treffer: 'mittel' };
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
@@ -88,8 +88,8 @@ const UT_GRUPPE = {
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
     'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag',
 };
-// Knistern an Feuerstellen (feuerstellen.js): wartet auf dieselbe Wahl. Solange aus, werden die Dateien auch nicht geladen
-export const FEUER_TON = { an: false };
+// Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
+export const FEUER_TON = { an: true };
 // UT_EINZELN überschreibt einzelne Töne (z. B. { railgun: 'stark' })
 const UT_EINZELN = {};
 const UNTERTON = {};

@@ -1,7 +1,7 @@
 // Figuren 5.6: je Klasse eine eigene, fertige Figur (Haut, Kleidung, Haar) und ihre eigene Waffe, dazu Gegner und Leute aus demselben Bau.
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
-import { figurDurchsicht } from './durchsicht.js?v=n0.118';
+import { figurDurchsicht } from './durchsicht.js?v=n0.119';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
 // groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
@@ -13,6 +13,31 @@ export const FIGUR56 = {
 };
 
 const KLINGE = 0.55;   // blanker Stahl spiegelt den hellen Himmel und stand als weißer Strich im Bild
+
+// Licht auf bewegtem Stoff: Wo ein Kragen oder Umhang zwischen Arm und Rumpf hängt, drehen die Knochen die Normalen stärker als den Stoff.
+// Hebt der Held den Arm, zeigen sie dort von der sichtbaren Fläche weg, und der Stoff wirkte braun, glatt und verschmiert.
+// Darum wird eine Normale, die zu weit von der echten Fläche (aus den Nachbar-Bildpunkten) abweicht, zu ihr und zum Blick zurückgeholt.
+// Der Blick ist dabei, weil die Fläche allein ihre Dreieckskanten zeigte. Heiler Stoff bleibt unverändert.
+// Hängt am Namen des Werkstoffs statt an normalNode: Leute und Gegner sind Klone, und clone() nimmt eigene Knoten nicht mit.
+const STOFF = 'Kleidung56', STOFF_MIN = 0.45;
+let stoffNormale = null;
+function stoffLicht() {
+  if (stoffNormale) return stoffNormale;
+  const { materialNormal, positionView, positionViewDirection, dot, float, max, normalize, cross, dFdx, dFdy } = T.TSL;
+  const flaeche = normalize(cross(dFdx(positionView), dFdy(positionView)));
+  const fehlt = max(float(0), float(STOFF_MIN).sub(dot(materialNormal, flaeche)));
+  return stoffNormale = normalize(materialNormal.add(normalize(flaeche.add(positionViewDirection)).mul(fehlt)));
+}
+const normaleSonst = T.MeshStandardNodeMaterial.prototype.setupNormal;
+T.MeshStandardNodeMaterial.prototype.setupNormal = function (builder) {
+  return this.name === STOFF && this.normalMap && !this.normalNode ? stoffLicht() : normaleSonst.call(this, builder);
+};
+// eigener Schlüssel, sonst teilt sich der Stoff das fertige Programm mit gleich gebauten Werkstoffen wie der Haut
+for (const art of [T.MeshStandardMaterial, T.MeshStandardNodeMaterial]) {
+  const schluessel = art.prototype.customProgramCacheKey;
+  art.prototype.customProgramCacheKey = function () { return schluessel.call(this) + (this.name === STOFF ? '|stoff' : ''); };
+}
+
 const lager = new Map();
 const holen = (loader, url) => { if (!lager.has(url)) lager.set(url, loader.loadAsync(url).catch(e => { lager.delete(url); console.warn('Figur 5.6 fehlt:', url, e); return null; })); return lager.get(url); };
 
@@ -44,7 +69,7 @@ function haarStufen(m) {
     }
     const neu = new T.DataTexture(stufen[0].data, bild.width, bild.height, T.RGBAFormat);
     neu.mipmaps = stufen; neu.generateMipmaps = false; neu.colorSpace = t.colorSpace; neu.flipY = false;
-    neu.wrapS = t.wrapS; neu.wrapT = t.wrapT; neu.channel = t.channel; neu.magFilter = T.LinearFilter; neu.minFilter = T.LinearMipmapLinearFilter; neu.anisotropy = 4; neu.needsUpdate = true;
+    neu.wrapS = t.wrapS; neu.wrapT = t.wrapT; neu.channel = t.channel; neu.magFilter = T.LinearFilter; neu.minFilter = T.LinearMipmapLinearFilter; neu.anisotropy = LEICHT ? 1 : 4; neu.needsUpdate = true;
     m.map = neu; t.dispose();
   } catch (e) { console.warn('Haarstufen:', e); }
 }

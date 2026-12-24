@@ -8,14 +8,13 @@
 // bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.118';
-import { zuf, zw } from './teilchen.js?v=n0.118';
+import { rauschTextur } from './feuer.js?v=n0.119';
+import { zuf, zw } from './teilchen.js?v=n0.119';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
-const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 const punkt = q => (q && q.folgen ? q.folgen() : q)?.clone?.() ?? v3();
 
 const DUNST = [0.16, 0.008, 0.012];   // roter Bodendunst beim Blutmond
@@ -125,7 +124,7 @@ export const BLUTBILD = {
   // Ausbluten: n Stapel (1…5). Tropfen aus der Wunde, mehr je Stapel; ab 3 rinnt ein dünner Faden am Körper herab
   blutung(p, n = 1, { boden = null } = {}) {
     if (this.gefroren) return;
-    const E = this.element, by = boden ?? this._bodenY(p.x, p.z, p.y - 1.2);
+    const by = boden ?? this._bodenY(p.x, p.z, p.y - 1.2);
     this._tropfenRegen(p, 6 + n * 5, { richtung: v3(0, -0.3, 0), buendel: 0.2, v0: 0.6, v1: 2.2 + n * 0.4, l0: 0.5, l1: 1.0, schwer: 1.8, boden: by });
     this._wKlumpen(p, 1 + n, { richtung: v3(0, 0.2, 0), buendel: 0.3, v0: 0.5, v1: 1.6, boden: by });
     if (n >= 3) {

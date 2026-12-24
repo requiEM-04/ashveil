@@ -5,8 +5,8 @@
 // RGBA-Textur gepackt. Alles vormultipliziert, damit Kanten sauber filtern. Farben kommen je Element aus den Paletten.
 import * as T from 'drei';
 
-const { Fn, If, float, vec2, vec3, vec4, uv, texture, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, floor, dot, cross, normalize, sin, abs, pow, select,
-  cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix, modelWorldMatrix } = T.TSL;
+const { float, vec2, vec3, vec4, texture, smoothstep, mix, clamp, min, fract, floor, dot, cross, normalize, pow,
+  cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix } = T.TSL;
 
 const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
 // sp × ze Bilder zu b × h Bildpunkten; schleife: läuft endlos (Anfang und Ende gehen ineinander über)
@@ -52,8 +52,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.118';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.118'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.119';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.119'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {

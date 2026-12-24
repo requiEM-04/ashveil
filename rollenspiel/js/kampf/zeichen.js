@@ -7,9 +7,9 @@
 // Nichts davon blinkt: am Ende wird es stetig heller (höchstens drei Lichtwechsel je Sekunde, barrierefrei).
 // neu(o) gibt einen festen Griff, den der Besitzer je Bild stellt (an, p, r, u, kraft …); setzen(o) läuft dauer s und vergeht selbst.
 import * as T from 'drei';
-import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.118';
-import { blatt, vormult, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.118';
-const { Fn, If, float, vec2, vec3, vec4, attribute, varying, texture, positionLocal, length, smoothstep, mix, clamp, max, min, exp, pow, abs, sin, cos, select, atan } = T.TSL;
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.119';
+import { blatt, vormult, szenePunkt, szeneNormale, clip } from './bilderbuch.js?v=n0.119';
+const { Fn, If, float, vec2, vec3, vec4, attribute, varying, texture, positionLocal, length, smoothstep, mix, clamp, max, min, exp, pow, abs, sin, cos, select } = T.TSL;
 
 const ART = { bann: 0, warn: 1, bahn: 2, welle: 3 };
 const KASTEN = new T.BoxGeometry(2, 3, 2);
@@ -27,7 +27,12 @@ export class Zeichen {
     m.colorNode = Fn(() => {
       // d: Art, Fortschritt, Kraft, Zeit; f: Farbe, Drehung; b: Richtung (x, z), halbe Breite, Länge
       const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(o.xyz).toVar(), r = length(lp.xz).div(o.w).toVar();
-      const lage = smoothstep(0.25, 0.55, szeneNormale(wp).y).mul(float(1).sub(smoothstep(0.55, 1.1, abs(lp.y).sub(o.w.mul(0.05))))).mul(d.z);
+      // nach oben enger als nach unten, sonst glühen Rock und Beine mit, wer darin steht; weiter außen darf der Boden mehr steigen
+      const steigt = min(length(lp.xz).mul(0.16), max(o.w.mul(0.05), 0.45));
+      const eben = float(1).sub(select(lp.y.greaterThan(0), smoothstep(0.26, 0.5, lp.y.sub(steigt)), smoothstep(0.55, 1.1, lp.y.negate().sub(o.w.mul(0.05)))));
+      // über dem Boden nur noch auf flachen Oberseiten (Steine, Stufen), nicht auf den Falten eines Rocksaums
+      const saum = smoothstep(0.03, 0.14, lp.y.sub(steigt));
+      const lage = smoothstep(mix(0.25, 0.76, saum), mix(0.55, 0.92, saum), szeneNormale(wp).y).mul(eben).mul(d.z);
       const u = d.y, farbe = vec3(f.xyz), heiss = mix(farbe, vec3(1, 0.62, 0.34), 0.72);
       const k = texture(KRUSTE, wp.xz.mul(0.36)).toVar(), glut = vec3(0).toVar(), dunkel = float(0).toVar();
       If(d.x.lessThan(0.5), () => {

@@ -1,17 +1,19 @@
 // 2D-Figuren (Bildkarten, 15.12.): Leute in der Ferne als Bild statt als 3D-Figur. Die Bilder entstehen beim Laden aus unseren
-// eigenen Figuren (gleiche Kleidung, Farben, Haltung), keine gemalten Fremdbilder: jede Art aus 8 Richtungen, Farbe und
+// eigenen Figuren (gleiche Kleidung, Farben, Haltung), keine gemalten Fremdbilder: jede Art aus 12 Richtungen, Farbe und
 // Oberflächen-Richtung (Normale) getrennt. So fällt das Licht der Szene (Lagerfeuer, Mond, Laternen) wie auf eine echte Figur, und
 // der Nebel legt sich darüber wie über alles andere. Im Spiel steht jede Figur als Karte, die sich um die Hochachse zur Kamera dreht;
-// gezeigt wird das Bild der passenden Richtung, zwischen zwei Richtungen weich überblendet. Alle Karten zusammen sind ein
-// Zeichenaufruf, die weichen Bodenschatten darunter ein zweiter (Schatten selbst gebaut statt Schattenkarte).
+// gezeigt wird das Bild der nächsten Richtung (Überblenden ließ auf halbem Weg Arme und Beine verschwinden). Alle Karten zusammen sind ein
+// Zeichenaufruf, die weichen Flecken unter den Füßen ein zweiter; den Schatten der Sonne werfen die Karten über die Schattenkarte.
 //
-// Atlas: Spalte = Art, Zeile = Richtung. Richtung w zeigt die Figur, wie die Kamera sie aus dem Winkel w·45° (in Blickrichtung der
+// Atlas: Spalte = Art, Zeile = Richtung. Richtung w zeigt die Figur, wie die Kamera sie aus dem Winkel w·30° (in Blickrichtung der
 // Figur gemessen, gegen den Uhrzeigersinn von oben) sieht.
 import * as T from 'drei';
+import { LUFT } from './himmel.js?v=n0.119';
 
-export const WINKEL = 8;
+export const WINKEL = 12;
 const ZB = 96, ZH = 170;          // Pixel je Zelle; die Karten zeigen sich erst ab etwa 18 m, dort ist eine Figur höchstens ~90 px hoch
 export const KB = 1.3, KH = 2.3;  // Kartengröße in m (Figur 1,78 m, Rand für Arme und Waffen)
+const TIEF = 2.4;                 // m, Spanne der gespeicherten Tiefe um die Figurmitte
 const TAU = Math.PI * 2;
 
 export class Bildfiguren {
@@ -47,8 +49,10 @@ export class Bildfiguren {
     kam.position.set(0, 0, 12); kam.updateMatrixWorld(true);
 
     // Materialien je Durchgang: Farbe ohne Licht (Grundfarbe mit Karte), Normale in Kamera-Richtungen als n·½ + ½ (roh, ohne
-    // Farbraum-Umrechnung; das fertige MeshNormalNodeMaterial rechnet sie wie eine sRGB-Farbe um)
-    const { normalView, vec4, texture, float } = T.TSL;
+    // Farbraum-Umrechnung; das fertige MeshNormalNodeMaterial rechnet sie wie eine sRGB-Farbe um). In der Deckkraft der Normale
+    // steckt die Tiefe (wie weit der Punkt vor oder hinter der Figurmitte liegt), in der Farbe schon die Verdeckung (Falten, Achseln).
+    const { normalView, positionView, vec4, texture, float, mix, uv } = T.TSL;
+    const tiefe = positionView.z.add(kam.position.z).div(TIEF).add(0.5).clamp(0, 1);
     const tausch = new Map();
     const ersatz = (m, art) => {
       let e = tausch.get(m);
@@ -56,7 +60,10 @@ export class Bildfiguren {
         const schnitt = m.alphaTest || (m.transparent ? 0.5 : 0);
         const normale = new T.MeshBasicNodeMaterial({ alphaTest: schnitt, side: m.side, fog: false });
         normale.colorNode = vec4(normalView.mul(0.5).add(0.5), schnitt && m.map ? texture(m.map).a : float(1));
-        e = { farbe: new T.MeshBasicNodeMaterial({ color: m.color || 0xffffff, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: schnitt, side: m.side, fog: false }), normale };
+        normale.outputNode = vec4(normalView.mul(0.5).add(0.5), tiefe);
+        const farbe = new T.MeshBasicNodeMaterial({ color: m.color || 0xffffff, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: schnitt, side: m.side, fog: false });
+        if (m.aoMap && m.map) { const b = texture(m.map); farbe.colorNode = vec4(b.rgb.mul(mix(float(1), texture(m.aoMap, uv()).r, 0.75)), b.a); }
+        e = { farbe, normale };
         tausch.set(m, e);
       }
       return e[art];
@@ -70,7 +77,7 @@ export class Bildfiguren {
       k.huelle.position.set(KB * (i + 0.5), 0, 0);
       k.huelle.traverse(o => { if (o.isMesh) netze.push({ o, m: o.material, fc: o.frustumCulled }); });
     });
-    // three rechnet jedes Skelett nur einmal je Bild nach; hier wird im selben Bild achtmal gedreht, also selbst nachrechnen
+    // three rechnet jedes Skelett nur einmal je Bild nach; hier wird im selben Bild zwölfmal gedreht, also selbst nachrechnen
     const skelette = [...new Set(netze.filter(n => n.o.isSkinnedMesh).map(n => n.o.skeleton))];
     for (const n of netze) n.o.frustumCulled = false;
 
@@ -80,7 +87,7 @@ export class Bildfiguren {
       r.autoClear = false;
       for (const t of [this.farbe, this.normale]) { r.setRenderTarget(t); r.clear(); }
       for (let w = 0; w < WINKEL; w++) {
-        // Kamera steht relativ zur Figur bei w·45° → Figur um −w·45° gedreht
+        // Kamera steht relativ zur Figur bei w·30° → Figur um −w·30° gedreht
         arten.forEach(({ k }, i) => { k.huelle.position.set(KB * (i + 0.5), KH * w, 0); k.huelle.rotation.y = -w * TAU / WINKEL; k.huelle.updateMatrixWorld(true); });
         for (const sk of skelette) sk.update();
         for (const [t, art] of [[this.farbe, 'farbe'], [this.normale, 'normale']]) {
@@ -132,7 +139,7 @@ export class Bildfiguren {
     const geoS = geo.clone(); geoS.setAttribute('sicht', this.sicht); geoS.boundingSphere = geo.boundingSphere.clone();
 
     this.netz = new T.Mesh(geo, this.material());
-    this.netz.name = 'bildfiguren'; this.netz.castShadow = false; this.netz.receiveShadow = true;
+    this.netz.name = 'bildfiguren'; this.netz.castShadow = true; this.netz.receiveShadow = true;
     this.schatten = new T.Mesh(geoS, this.schattenMaterial());
     this.schatten.name = 'bildfiguren_schatten'; this.schatten.renderOrder = 1;
     eltern.add(this.netz, this.schatten);
@@ -140,7 +147,7 @@ export class Bildfiguren {
   }
 
   material() {
-    const { attribute, cameraPosition, cameraViewMatrix, vec2, vec3, vec4, atan, sin, cos, floor, fract, mod, texture, mix, time, varying, max, uv } = T.TSL;
+    const { attribute, cameraPosition, cameraViewMatrix, cameraProjectionMatrix, positionView, positionWorld, vec2, vec3, vec4, atan, sin, cos, floor, fract, mod, texture, time, varying, max, uv } = T.TSL;
     const mitte = attribute('position', 'vec3'), ecke = attribute('ecke', 'vec2'), daten = attribute('daten', 'vec4'), sicht = attribute('sicht', 'float');
     // Winkel der Kamera, von der Figur aus gesehen (0 = Kamera auf +z, π/2 = auf +x); alle vier Ecken rechnen mit der Mitte, so bleibt
     // der Wert über die Karte gleich
@@ -148,22 +155,29 @@ export class Bildfiguren {
     const a = atan(d.x, d.y), ca = cos(a), sa = sin(a);
     const gr = daten.w.mul(sicht);
     const atem = sin(time.mul(1.25).add(daten.z)).mul(0.004).add(1);   // kaum sichtbares Atmen, damit die Menge nicht erstarrt
-    const breit = ecke.x.mul(KB).mul(gr), hoch = ecke.y.mul(KH).mul(gr).mul(atem);
-    const m = new T.MeshStandardNodeMaterial({ name: 'bildfiguren', roughness: 0.82, metalness: 0, alphaTest: 0.5 });
-    m.positionNode = vec3(mitte.x.add(ca.mul(breit)), mitte.y.add(hoch), mitte.z.sub(sa.mul(breit)));
+    const lage = g => { const b = ecke.x.mul(KB).mul(g); return vec3(mitte.x.add(ca.mul(b)), mitte.y.add(ecke.y.mul(KH).mul(g).mul(atem)), mitte.z.sub(sa.mul(b))); };
+    const m = new T.MeshStandardNodeMaterial({ name: 'bildfiguren', roughness: 0.82, metalness: 0, alphaTest: 0.5, shadowSide: T.DoubleSide });
+    m.positionNode = lage(gr);
+    // Im Schattenbild ist die Sonne die Kamera: die Karte dreht sich von selbst zu ihr und wirft den richtigen Umriss, alle zusammen
+    // in einem Aufruf. Auf „leicht“ haben die 3D-Figuren keinen eigenen Schatten, dort wirft die Karte ihn auch für sie.
+    m.castShadowPositionNode = lage(this.schattenImmer ? daten.w : gr);
+    m.receivedShadowPositionNode = positionWorld.add(LUFT.gestirn.mul(0.8));   // sonst läge die halbe Karte im eigenen Schatten
     const kf = varying(fract(a.sub(daten.y).div(TAU)).mul(WINKEL), 'v_bfWinkel');
     const dreh = varying(vec2(ca, sa), 'v_bfDreh');
     const spalte = varying(daten.x, 'v_bfSpalte');
-    const k0 = floor(kf), t = fract(kf), k1 = mod(k0.add(1), WINKEL);
+    const k = mod(floor(kf.add(0.5)), WINKEL);
     // Bild-Koordinaten wie bei WebGPU (v = 0 oben, three bildet das bei WebGL nach); Zeile w liegt von unten bei KH·w
-    const zelle = k => vec2(spalte.add(uv().x).div(this.V), k.add(uv().y).div(WINKEL).oneMinus());
-    const f0 = texture(this.farbe.texture, zelle(k0)), f1 = texture(this.farbe.texture, zelle(k1));
-    const n0 = texture(this.normale.texture, zelle(k0)), n1 = texture(this.normale.texture, zelle(k1));
-    const w0 = f0.a.mul(t.oneMinus()), w1 = f1.a.mul(t), alpha = w0.add(w1);
-    const rgb = f0.rgb.mul(w0).add(f1.rgb.mul(w1)).div(max(alpha, 1e-4));
-    m.colorNode = vec4(rgb, alpha);
+    const zelle = vec2(spalte.add(uv().x).div(this.V), k.add(uv().y).div(WINKEL).oneMinus());
+    const f = texture(this.farbe.texture, zelle), nt4 = texture(this.normale.texture, zelle);
+    // Der Atlas ist außerhalb der Figur schwarz und leer. Beim Verkleinern mischt sich das in den Rand, Farbe, Normale und Tiefe sind
+    // dort also schon mit der Deckung malgenommen: durch die Deckung teilen, sonst bekommt jede Figur einen dunklen Rand
+    const teil = max(f.a, 1e-3);
+    m.colorNode = vec4(f.rgb.div(teil), f.a);
     // Normale aus dem Atlas (Richtungen der Aufnahme-Kamera) um den Kamerawinkel in die Welt drehen, dann in Kamera-Richtungen
-    const nb = mix(n0.xyz, n1.xyz, t).mul(2).sub(1);
+    const nt = nt4.div(teil), nb = nt.xyz.mul(2).sub(1);
+    // Tiefe je Bildpunkt: Beine vor dem Baumstamm bleiben davor, Hände über dem Tisch darüber, statt dass alles in einer Ebene liegt
+    const vorn = cameraProjectionMatrix.mul(vec4(positionView.xy, positionView.z.add(nt.w.sub(0.5).mul(TIEF)), 1)), ndc = vorn.z.div(vorn.w);
+    m.depthNode = this.r.coordinateSystem === T.WebGPUCoordinateSystem ? ndc : ndc.mul(0.5).add(0.5);
     const nw = vec3(nb.x.mul(dreh.x).add(nb.z.mul(dreh.y)), nb.y, nb.z.mul(dreh.x).sub(nb.x.mul(dreh.y)));
     m.normalNode = cameraViewMatrix.mul(vec4(nw, 0)).xyz.normalize();
     return m;
@@ -177,7 +191,7 @@ export class Bildfiguren {
     const m = new T.MeshBasicNodeMaterial({ name: 'bildfiguren_schatten', color: 0x000000, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     m.positionNode = vec3(mitte.x.add(ecke.x.mul(gr)), mitte.y.add(0.05), mitte.z.add(ecke.y.sub(0.5).mul(gr)));
-    m.opacityNode = smoothstep(float(0.5), float(0.08), length(uv().sub(0.5))).mul(0.5);
+    m.opacityNode = smoothstep(float(0.5), float(0.08), length(uv().sub(0.5))).mul(0.42);
     return m;
   }
 

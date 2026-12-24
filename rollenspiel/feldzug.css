@@ -1,0 +1,66 @@
+/* Gespräche und Tagebuch (js/feldzug/). Kein Kasten: Schrift auf dunklem Verlauf, wie Untertitel. Töne aus ui.css */
+#gespraech.spieltafel { inset: 0; background: none; border: 0; box-shadow: none; animation: none; cursor: default; display: flex; align-items: flex-end; justify-content: center; }
+#gespraech.spieltafel[hidden] { display: none; }
+#gespraech::before { content: ""; position: absolute; inset: auto 0 0 0; height: 62vh; pointer-events: none;
+  background: linear-gradient(to top, rgba(4, 5, 5, .9), rgba(4, 5, 5, .66) 36%, rgba(4, 5, 5, .22) 72%, transparent); animation: gsVerlauf .5s ease both; }
+@keyframes gsVerlauf { from { opacity: 0; } }
+.gs-blatt { position: relative; width: min(860px, 88vw); min-height: 31vh; padding: 0 0 4.2vh; }
+.gs-name { margin: 0 0 .3rem; font: 400 clamp(20px, 1.6vw, 27px)/1.1 var(--display); letter-spacing: .06em; color: var(--gold-hell); text-shadow: 0 1px 6px #000; }
+.gs-name i { margin-left: .8em; font: italic 400 .68em/1 var(--serif); letter-spacing: 0; color: var(--leise); }
+.gs-zeile { margin: 0 0 1.1rem; min-height: 2.6em; font: 400 clamp(20px, 1.65vw, 28px)/1.3 var(--serif); color: #f1e6d3; text-shadow: 0 1px 5px #000, 0 0 18px rgba(0, 0, 0, .6); text-wrap: pretty; }
+.gs-zeile.neu { animation: gsZeile .3s ease both; }
+@keyframes gsZeile { from { opacity: 0; } }
+.gs-wahl { display: flex; flex-direction: column; }
+.gs-wahl.spaet { animation: gsZeile .35s .3s ease both; }
+.gs-antwort { position: relative; display: grid; grid-template-columns: 2rem 1fr auto; align-items: baseline; gap: 0 .3rem; padding: .4rem .7rem .42rem .5rem; text-align: left; cursor: pointer;
+  font: 400 clamp(17px, 1.3vw, 21px)/1.25 var(--serif); color: rgba(232, 220, 200, .84); background: none; border: 0; border-left: 2px solid transparent; text-shadow: 0 1px 4px #000; }
+.gs-antwort + .gs-antwort { box-shadow: 0 -1px 0 rgba(139, 150, 112, .13); }
+.gs-antwort kbd { font: 500 .8em/1 var(--serif); color: var(--gold-hell); }
+.gs-antwort em { padding-left: 1.2rem; font: italic 400 .84em/1 var(--serif); color: var(--gold-hell); white-space: nowrap; }
+.gs-antwort.alt { color: rgba(185, 181, 166, .56); }
+.gs-antwort:is(.da, :focus-visible) { color: var(--gruen); outline: none; border-left-color: var(--karmesin); background: linear-gradient(90deg, rgba(158, 28, 38, .2), transparent 62%); }
+.gs-weiter { position: absolute; right: 0; bottom: 3.4vh; margin: 0; font: italic 400 15px/1 var(--serif); color: var(--leise); opacity: 0; transition: opacity .3s .5s; }
+#gespraech:is([data-stand="zeile"], [data-stand="urteil"]) .gs-weiter { opacity: 1; }
+/* Folgen einer Antwort, oben links wie eine Randnotiz */
+.gs-folgen { position: absolute; left: 4vw; top: 8vh; display: flex; flex-direction: column; gap: .35rem; }
+.gs-folge { margin: 0; padding: .3rem 1.4rem .32rem .8rem; font: 400 18px/1.25 var(--serif); color: var(--knochen); text-shadow: 0 1px 4px #000;
+  background: linear-gradient(90deg, rgba(4, 5, 5, .74), rgba(4, 5, 5, .4) 70%, transparent); border-left: 2px solid var(--gold); animation: gsFolge 5.2s ease both; }
+.gs-folge.gut { border-left-color: var(--rand-hell); } .gs-folge.schlecht { border-left-color: var(--karmesin); } .gs-folge.auftrag { font-size: 20px; color: var(--gold-hell); }
+@keyframes gsFolge { 0% { opacity: 0; translate: -10px 0; } 6%, 86% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+/* Probe: Würfel frei über dem Bild, darunter Rechnung und Urteil */
+.gs-probe { position: absolute; left: max(6vw, 50% - 470px); bottom: 34vh; width: min(520px, 60vw); text-align: center; pointer-events: none; }
+.gs-probe[hidden] { display: none; }
+.gp-brett { position: relative; height: min(270px, 38vh); } .gp-brett[hidden] { display: none; }
+.gp-brett canvas { width: 100%; height: 100%; display: block; }
+.gp-zahlen { display: none; }
+.gp-rechnung { margin: 0; font: 400 21px/1.3 var(--serif); color: var(--knochen); text-shadow: 0 1px 5px #000, 0 0 12px #000; } .gp-rechnung b { font-weight: 500; color: #fff4dd; }
+.gp-urteil { margin: .1rem 0 0; min-height: 1.2em; font: 400 32px/1.2 var(--display); letter-spacing: .05em; color: var(--gruen); text-shadow: 0 1px 6px #000, 0 0 16px #000; }
+.gs-probe[data-stand="schlecht"] .gp-urteil { color: #e0626a; }
+/* Während eines Gesprächs schweigt die Anzeige */
+body.im-gespraech :is(#meldung, #tasten, #klickHinweis, #fadenkreuz) { visibility: hidden; }
+@media (max-height: 640px) { .gs-zeile { min-height: 0; margin-bottom: .6rem; } .gs-antwort { padding-block: .25rem; } }
+@media (prefers-reduced-motion: reduce) { #gespraech::before, .gs-zeile.neu, .gs-wahl.spaet { animation: none; } }
+/* Randnotizen und Untertitel außerhalb eines Gesprächs */
+#feldzugRand { position: fixed; z-index: 3; left: 26px; top: 25vh; pointer-events: none; }
+.gs-folge.ziel { border-left-color: var(--rand-hell); font-style: italic; }
+#untertitel { position: fixed; z-index: 3; left: 50%; bottom: 21vh; translate: -50% 0; margin: 0; max-width: min(720px, 84vw); padding: .35rem 2.4rem .4rem; pointer-events: none; text-align: center; text-wrap: balance;
+  font: 400 clamp(18px, 1.4vw, 23px)/1.3 var(--serif); color: #f1e6d3; text-shadow: 0 1px 4px #000, 0 0 14px #000; background: linear-gradient(90deg, transparent, rgba(4, 5, 5, .55) 22%, rgba(4, 5, 5, .55) 78%, transparent); }
+#untertitel[hidden] { display: none; } #untertitel.neu { animation: gsZeile .35s ease both; }
+#untertitel b { margin-right: .7em; font: 400 1em/1 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
+body.im-gespraech :is(#untertitel, #feldzugRand) { visibility: hidden; }
+/* Tagebuch in der Pause */
+.tagebuch { display: grid; gap: 1.5rem; font: 400 17px/1.4 var(--serif); color: var(--text); text-align: left; }
+.tagebuch h3 { margin: 0 0 .35rem; font: 400 19px/1.2 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
+.tagebuch p { margin: 0; }
+.tb-auftraege { display: grid; gap: 1.1rem; }
+.tb-auftrag { padding-left: .9rem; border-left: 2px solid var(--karmesin); } .tb-auftrag.fertig { border-left-color: rgba(139, 150, 112, .35); opacity: .66; }
+.tb-auftrag h3 { font-size: 22px; color: var(--knochen); }
+.tb-ziel { color: var(--gruen); font-size: 18px; } .fertig .tb-ziel { color: var(--leise); }
+.tb-auftrag ul { margin: .4rem 0 0; padding: 0; list-style: none; } .tb-auftrag li { position: relative; padding-left: 1.3rem; color: var(--text); }
+.tb-auftrag li::before { content: ""; position: absolute; left: .15rem; top: .52em; width: 6px; height: 6px; rotate: 45deg; border: 1px solid var(--gold); } .tb-auftrag li.da { color: var(--leise); } .tb-auftrag li.da::before { background: var(--gold); }
+.tb-leute { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.2rem 2.2rem; }
+.tb-leute p { display: grid; grid-template-columns: 1fr auto 2.2rem; gap: .8rem; padding: .22rem 0; border-bottom: 1px solid rgba(139, 150, 112, .13); } .tb-leute i { color: var(--leise); } .tb-leute b { text-align: right; font-weight: 500; color: var(--leise); }
+.tb-leute .gut b { color: var(--gruen); } .tb-leute .schlecht b { color: #e0626a; } .tb-leute span { color: var(--knochen); }
+.tb-chronik ol { margin: 0; padding: 0 0 0 1.4rem; } .tb-chronik li { padding: .1rem 0; } .tb-chronik li::marker { color: var(--gold); }
+.tb-phiole button, .tb-vorn button { margin-top: .5rem; } .tb-vorn { padding-top: 1rem; border-top: 1px solid rgba(139, 150, 112, .16); } .tb-vorn p { margin-top: .4rem; font-size: 15px; color: var(--leise); }
+body:not(.gefangen) #feldzugRand { visibility: hidden; }

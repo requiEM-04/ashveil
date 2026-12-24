@@ -11,10 +11,10 @@
 // { folgen } und rufen keine andere öffentliche Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true),
 // Pools tropfen / ballen. Held-Zeit (läuft im Einfrieren): tropfenH / ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.118';
-import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.118';
-import { UMGEBUNG } from './feuer.js?v=n0.118';
-import { JETZT } from './elementfarben.js?v=n0.118';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.119';
+import { Wasser, WASSER, wasserFarben } from './wasser.js?v=n0.119';
+import { UMGEBUNG } from './feuer.js?v=n0.119';
+import { JETZT } from './elementfarben.js?v=n0.119';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -353,7 +353,7 @@ export const WASSERBILD = {
   },
   // Einfrieren (Held-Zeit): Wasser steigt in die Hand, weit hinter der Mitte wächst eine Wand mit Schaumkrone
   _flutFrost(Z, F, M, r, handP, dauer) {
-    const E = this.element, S = FLUT.sturz, zuM = v3(M.x - F.x, 0, M.z - F.z), dist = zuM.length();
+    const S = FLUT.sturz, zuM = v3(M.x - F.x, 0, M.z - F.z), dist = zuM.length();
     const R0 = klemm(dist + r * 0.9, 8, 34), HALB = Math.asin(Math.min(S.halbMax, (r + 1) / R0)), H = klemm(R0 * 0.42, 4, 8), RICHT = Math.atan2(zuM.x, zuM.z);
     const W = Z.flut = { m: F.clone(), richtung: RICHT, halb: HALB, r0: R0, r: R0, h: 0.3, zeit: d => sturzZeit(d, R0) };
     Z.h.flut = W;
@@ -373,7 +373,7 @@ export const WASSERBILD = {
   _flutWand(Z, r, h, kipp) { const W = Z.flut; Z.wand.form({ m: W.m, richtung: W.richtung, breite: W.halb, r, h, kipp, dicke: 1.3, seite: -1 }); },
   // Gischt weht vom Kamm, Schaum am Fuß (held: Held-Pools, sonst Welt)
   _kammGischt(W, st, dt, held) {
-    const E = this.element, F = held ? this.tropfenH : this.tropfen, B = held ? this.ballenH : this.ballen, m = W.m, r = W.r, h = W.h;
+    const E = this.element, F = held ? this.tropfenH : this.tropfen, m = W.m, r = W.r, h = W.h;
     const punkt = (a, rr, y) => { const w = W.richtung + a; return v3(m.x + Math.sin(w) * rr, m.y + y, m.z + Math.cos(w) * rr); };
     for (let i = this.anzahl(W, held ? 'gH' : 'gW', 360 * st, dt); i > 0; i--) {
       const a = zw(-W.halb, W.halb) * 0.9, w = W.richtung + a, k = punkt(a, r - 0.35 * h, h * zw(0.85, 1));

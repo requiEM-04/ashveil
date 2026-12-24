@@ -1,0 +1,42 @@
+/* Heldtafel (Taste I): Talente, Ausrüstung, Händler (js/feldzug/). Glas, Lichtlinie und Winkel kommen von .tafel aus ui.css. */
+#heldtafel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(900px, 95vw); max-height: 94vh; overflow-y: auto; scrollbar-width: none; padding: 1.1rem 1.5rem .8rem; user-select: none; -webkit-user-select: none; }
+#heldtafel::-webkit-scrollbar { display: none; }
+#heldtafel[hidden] { display: none; }
+#heldtafel kbd, #heldhinweis kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; font: 500 13px/1 var(--serif); color: #ecd9ae; background: #0d0d0c; box-shadow: 0 0 0 1px rgba(201, 169, 106, .6); }
+#heldtafel .ht-reiter { display: flex; justify-content: center; gap: 1.6rem; margin-bottom: .7rem; }
+#heldtafel .ht-reiter[hidden] { display: none; }
+#heldtafel .ht-knopf { position: relative; padding: .35rem .8rem .5rem; font: 400 21px/1 var(--display); letter-spacing: .06em; color: rgba(232, 220, 200, .6); background: none; border: 0; border-bottom: 1px solid transparent; cursor: pointer; }
+#heldtafel .ht-knopf:is(:hover, :focus-visible) { color: var(--gruen); outline: none; }
+#heldtafel .ht-knopf.an { color: var(--knochen); border-image: linear-gradient(90deg, transparent, rgba(232, 214, 170, .85), transparent) 1; }
+#heldtafel .ht-knopf.offen::after { content: ""; position: absolute; right: -2px; top: 8px; width: 6px; height: 6px; transform: rotate(45deg); background: #c4303b; box-shadow: 0 0 8px #c4303b; }
+#heldtafel .ht-fuss { margin: .6rem 0 0; text-align: center; font: italic 400 14px/1.4 var(--serif); color: var(--leise); }
+#heldtafel .ht-leer { margin: 2rem 0; text-align: center; font: italic 400 17px/1.4 var(--serif); }
+
+/* Talente: links der eine Weg, rechts der andere, in der Mitte Taste und Stufe */
+.tl-kopf, .tl-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); align-items: center; gap: .7rem; }
+.tl-kopf { margin-bottom: .45rem; text-align: center; font: 400 20px/1.1 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
+.tl-kopf b { font: 400 16px/1.1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0; color: var(--knochen); }
+.tl-zeile { padding: .3rem 0; border-top: 1px solid rgba(139, 150, 112, .13); }
+.tl-karte { min-height: 60px; padding: .55rem .9rem .6rem; text-align: left; cursor: pointer; font-family: var(--serif); color: var(--text); background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .22); transition: border-color .2s, box-shadow .2s, background .2s; }
+.tl-karte b { display: block; font: 400 18px/1.1 var(--display); letter-spacing: .03em; color: #f0e2c8; }
+.tl-karte small { display: block; margin-top: .22rem; font: 400 15.5px/1.22 var(--serif); font-variant-numeric: lining-nums; color: #c3bdab; }
+.tl-karte:disabled { cursor: default; }
+.tl-karte:disabled:not(.an) { opacity: .56; }
+.tl-karte.offen { border-color: rgba(201, 169, 106, .55); box-shadow: 0 0 16px -8px rgba(232, 214, 170, .8); }
+.tl-karte:not(:disabled):is(:hover, :focus-visible) { outline: none; border-color: var(--rand-hell); background: rgba(38, 44, 30, .5); box-shadow: 0 0 18px -6px rgba(197, 216, 160, .5); }
+.tl-karte.an { border-color: rgba(158, 28, 38, .85); background: linear-gradient(90deg, rgba(74, 12, 18, .62), rgba(40, 8, 12, .5)); box-shadow: inset 3px 0 0 #c4303b, 0 0 20px -8px rgba(196, 48, 59, .9); }
+.tl-karte.an b { color: #f8e8d0; }
+.tl-karte.an small { color: #ddd0bb; }
+.tl-mitte { display: grid; justify-items: center; gap: .12rem; }
+.tl-mitte svg { display: block; width: 26px; height: 26px; fill: none; stroke: #dcc99c; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.tl-mitte svg .voll { fill: #dcc99c; stroke: none; }
+.tl-mitte em { font: italic 400 14px/1 var(--serif); font-variant-numeric: lining-nums; color: #a89f88; }
+.tl-zeile.zu .tl-mitte :is(i, kbd) { opacity: .5; }
+.tl-hinweis { margin: .5rem 0 0; padding-top: .55rem; border-top: 1px solid rgba(139, 150, 112, .13); text-align: center; font: italic 400 16px/1.35 var(--serif); font-variant-numeric: lining-nums; color: #cfc6b2; }
+@media (max-height: 720px) { #heldtafel { padding: .7rem 1.2rem .5rem; } .tl-karte { min-height: 0; padding: .35rem .8rem .4rem; } .tl-zeile { padding: .2rem 0; } #heldtafel .ht-fuss { margin-top: .3rem; } }
+
+/* Hinweis über dem Medaillon, solange ein Talent offen ist */
+#heldhinweis { position: fixed; left: 26px; bottom: 170px; z-index: 2; zoom: var(--hud, 1); display: none; align-items: center; gap: 9px; padding: 5px 34px 5px 6px; pointer-events: none; user-select: none; -webkit-user-select: none;
+  font: italic 400 17px/1.2 var(--serif); color: #f0e2c8; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, rgba(60, 10, 14, .78), rgba(60, 10, 14, .4) 60%, transparent); }
+body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
+#heldhinweis kbd { box-shadow: 0 0 0 1px rgba(224, 196, 134, .9), 0 0 10px rgba(224, 196, 134, .45); }

@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.118';
-import { freieKugel } from './physik.js?v=n0.118';
-import { RUHE } from './ruhe.js?v=n0.118';
+import { W } from './werte.js?v=n0.119';
+import { freieKugel } from './physik.js?v=n0.119';
+import { RUHE } from './ruhe.js?v=n0.119';
 
 const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0);
 

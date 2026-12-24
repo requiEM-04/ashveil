@@ -21,7 +21,7 @@ const OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Mid
 export const PROFIL_WAFFEN = {
   schwert: { modell: 'waffen/schwert56.glb', rahmen: 'Griff_R', je: { schurke: 'waffen/saebel56.glb' } },
   hammer: { modell: 'waffen/dampfhammer.glb', rahmen: 'Griff_R' },
-  pistole: { modell: 'waffen/pistole_v3.glb', rahmen: 'Griff_Pistole' },
+  pistole: { modell: 'waffen/pistole56.glb', rahmen: 'Griff_Pistole' },
   muskete: { modell: 'waffen/muskete56.glb', rahmen: 'Griff_Gewehr' },
   buch: { modell: 'waffen/zauberbuch_v2.glb', rahmen: 'Griff_L' },
 };
@@ -493,7 +493,7 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const kleid = await this.datei('figuren56/' + datei + '.glb').catch(() => null);
-    const stoff = await import('../js/tuch.js?v=n0.118').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
+    const stoff = await import('../js/tuch.js?v=n0.119').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
     const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;

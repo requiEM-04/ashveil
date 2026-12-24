@@ -6,9 +6,9 @@
 // (Shader), darum springt beim Laufen nichts auf. Je Art zwei Netze (nah, fern), ein Zeichenaufruf je Netz.
 // Kein Schattenwurf (nur Empfang), keine Kollision. Wind und Ausweichen vor dem Helden rechnet der Eckpunkt-Shader.
 import * as T from 'drei';
-import { SICHT } from './sicht.js?v=n0.118';
-import { RUHE } from './ruhe.js?v=n0.118';
-import * as HIMMEL from './himmel.js?v=n0.118';
+import { SICHT } from './sicht.js?v=n0.119';
+import { RUHE } from './ruhe.js?v=n0.119';
+import * as HIMMEL from './himmel.js?v=n0.119';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
@@ -100,7 +100,7 @@ export class Bewuchs {
 
   // platz: x, y, z, Größe · art: Drehung, Rang, Steigung in x und z
   material(tex, lose) {
-    const { attribute, positionGeometry, normalGeometry, texture, uv, vec2, vec3, vec4, float, sin, cos, mix, smoothstep, clamp, normalize, length, max, fract, cameraPosition, varying, transformNormalToView } = T.TSL;
+    const { attribute, positionGeometry, normalGeometry, texture, uv, vec3, vec4, float, sin, cos, mix, smoothstep, clamp, normalize, length, max, fract, cameraPosition, varying, transformNormalToView } = T.TSL;
     const U = this.U, m = new T.MeshStandardNodeMaterial({ name: 'bewuchs' + (lose ? '_lose' : ''), side: T.DoubleSide, roughness: lose ? 0.88 : 0.72, metalness: 0 });
     const a = attribute('platz', 'vec4'), b = attribute('art', 'vec4'), F = attribute('color', 'vec4'), P = positionGeometry, N = normalGeometry;
     const ab = length(cameraPosition.xz.sub(a.xz)), R = lose ? U.R.mul(0.62) : U.R;
