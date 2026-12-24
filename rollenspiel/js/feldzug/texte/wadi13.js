@@ -66,9 +66,9 @@ export const urteil = {
     mit: { z: [['senken', 'Nicht das Wachs. Bitte. Ich habe nur getragen.', 'gefangener'], ['drohen', 'Steine hast du getragen. Bis über meinen Kopf.', 'ritter'], ['offen', 'Ihr habt ihn gejagt. Ihr entscheidet, bevor er es tut.', 'yahya_wadi']], zu: 'nabe' },
     nabe: {
       a: [
-        { t: 'Wer bringt Euch das Wachs?', zu: 'wachs', einmal: true },
-        { t: 'Warum dient Ihr denen?', zu: 'warum', einmal: true },
-        { t: 'Ein Gericht in Mersa soll über ihn urteilen.', zu: 'gericht' },
+        { t: 'Wer bringt Euch das Wachs?', zu: 'wachs', einmal: true, marke: 'wachs' },
+        { t: 'Warum dient Ihr denen?', zu: 'warum', einmal: true, wenn: L => L.gesagt('urteil.wachs') },
+        { t: 'Ein Gericht in Mersa soll über ihn urteilen.', zu: 'gericht', wenn: L => !ritter(L) },
         { t: 'Er führt uns zur Quelle. Danach ist er frei.', zu: 'fuehrt' },
         { t: 'Lauft. Und erzählt jedem, was Ihr hier gegossen habt.', zu: 'frei' },
         { t: 'Grenzritter, er gehört Euch.', wenn: ritter, zu: 'uebergeben' },

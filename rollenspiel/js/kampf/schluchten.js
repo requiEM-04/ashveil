@@ -66,12 +66,12 @@ export class Schluchten {
     this.szene.add(this.gruppe); this.zuruecksetzen(); return this;
   }
   // Heißes Wachs: eine Haut in dunklem Honig, die in der Hitze aufreißt und darunter glüht. hitze 0 … 1 (TSL); lache: zum Rand hin dicker
-  wachsStoff(hitze, lache = false) {
-    const { positionWorld, positionLocal, texture, vec2, vec3, float, color, mix, smoothstep, length, transformNormalToView } = T.TSL, N = rauschen(), zeit = this.zeit ||= T.TSL.uniform(0), q = positionWorld.xz;
+  wachsStoff(hitze, lache = false, strahl = false) {
+    const { positionWorld, positionLocal, texture, vec2, vec3, float, color, mix, smoothstep, length, transformNormalToView } = T.TSL, N = rauschen(), zeit = this.zeit ||= T.TSL.uniform(0), q = strahl ? vec2(positionWorld.x.add(positionWorld.z).mul(4), positionWorld.y.mul(1.3).add(zeit.mul(2.6))) : lache ? positionWorld.xz : positionLocal.xz;
     const n1 = texture(N, q.mul(0.19).add(vec2(zeit.mul(0.011), zeit.mul(-0.007)))), n2 = texture(N, vec2(q.y, q.x).mul(0.47).add(zeit.mul(0.013))), dick = lache ? smoothstep(0.55, 1.0, length(positionLocal.xz)) : float(0);
     const auf = smoothstep(0.44, 0.70, n1.b.mul(0.62).add(n2.a.mul(0.38)).add(hitze.mul(0.16)).sub(dick.mul(0.34))), m = new T.MeshStandardNodeMaterial({ name: 'wachs_heiss', metalness: 0 });
-    m.colorNode = mix(mix(color('#33220c'), color('#7a5a20'), n2.b), color('#9c5416'), auf.mul(hitze)); m.emissiveNode = mix(color('#8a1e04'), color('#ff6e18'), auf.mul(auf)).mul(auf.mul(0.62).add(0.08)).mul(hitze);
-    m.roughnessNode = mix(float(0.62), float(0.22), hitze); m.normalNode = transformNormalToView(vec3(n1.r.add(n2.r).sub(1).mul(0.7), 1.6, n1.g.add(n2.g).sub(1).mul(0.7)).normalize()); return m;
+    m.colorNode = mix(mix(color('#2a1a08'), color('#5e4214'), n2.b), color('#5c2606'), auf.mul(hitze)); m.emissiveNode = mix(color('#8a1e04'), color('#ff6e18'), auf.mul(auf)).mul(auf.mul(0.55).add(0.06)).mul(hitze);
+    m.roughnessNode = mix(float(lache ? 0.8 : 0.62), float(lache ? 0.58 : 0.4), hitze); if (lache) m.normalNode = transformNormalToView(vec3(n1.r.add(n2.r).sub(1).mul(0.7), 1.6, n1.g.add(n2.g).sub(1).mul(0.7)).normalize()); return m;
   }
   // Strahl aus dem Ausguss: gebogenes Band, nur sichtbar, solange der Kessel ausläuft
   stromBauen() {
@@ -79,7 +79,7 @@ export class Schluchten {
     for (let i = 0; i <= n; i++) { const u = i / n, z = 0.42 + 2.5 * u * (1 - 0.25 * u), y = 2.75 - 2.72 * u * u, b = 0.17 + 0.16 * u; for (let k = 0; k < r; k++) { const a = k / r * Math.PI * 2; P.push(Math.cos(a) * b, y + Math.sin(a) * b * 0.4, z + Math.sin(a) * b * 0.5); } }
     for (let i = 0; i < n; i++) for (let k = 0; k < r; k++) { const a = i * r + k, b = i * r + (k + 1) % r; I.push(a, a + r, b, b, a + r, b + r); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
-    const o = new T.Mesh(g, this.stromStoff ||= new T.MeshStandardNodeMaterial({ name: 'wachsstrahl', color: '#8a4a14', emissive: '#ff6a16', emissiveIntensity: 0.6, roughness: 0.25, side: T.DoubleSide })); o.visible = false; return o;
+    const o = new T.Mesh(g, this.stromStoff ||= this.wachsStoff(T.TSL.uniform(0.9), false, true)); o.visible = false; return o;
   }
   // Masken aus Wachs auf die Gesichter (marker.boss.masken: Gruppen), dem Anführer seine eigene; sein Rock ist mit Wachs übergossen
   maskeAn(held, name) {
@@ -298,12 +298,12 @@ export class Schluchten {
     if (this.karte) this.karte[this.M.merke] = true; this.leiste.classList.remove('an'); this.zieleNachfuehren();
   }
   stand() {
-    return { s: ZUSTAND.indexOf(this.zustand), t: r2(this.zt), k: this.kampf ? 1 : 0, v: Math.round(this.mal() * 100), l: this.K.map(K => (K.z.tot ? -r2(Math.max(0.01, K.t)) : Math.max(1, Math.round(K.z.wert)))), w: r2(Math.min(999, this.weich)), b: this.gekappt ? 1 : 0,
+    return { s: ZUSTAND.indexOf(this.zustand), t: r2(this.zt), k: this.kampf ? 1 : 0, v: Math.round(this.mal() * 100), l: this.K.map(K => (K.z.tot ? -r2(Math.max(0.01, K.t)) : Math.max(1, Math.round(K.z.wert)))), w: r2(Math.min(999, this.weich)), b: this.gekappt ? 1 : 0, r: this.mitRittern ? 1 : 0,
       q: this.bloecke.filter(B => !B.da).map(B => [B.nr, r2(B.p.x), r2(B.p.y), r2(B.p.z), r2(B.t)]), f: this.schuesse.map(s => [s.nr, s.n, r2(s.nach.x), r2(s.nach.y), r2(s.nach.z)]) };
   }
   standNehmen(e) { this.letzterStand = e; this.standZeit = performance.now(); }
   folgen() {
-    const e = this.letzterStand; if (!e || e._neu === this.standZeit) return; e._neu = this.standZeit; const s = ZUSTAND[e.s] || 'ruht';
+    const e = this.letzterStand; if (!e || e._neu === this.standZeit) return; e._neu = this.standZeit; if (e.r) this.mitRittern = true; const s = ZUSTAND[e.s] || 'ruht';
     if (s === 'fertig' && this.zustand !== 'fertig' && !this.gekappt) { this.endzustand(); return; }
     if ((this.zustand === 'fertig' && s !== 'fertig' && s !== 'klar') || this.K.some((K, i) => K.z.tot && e.l[i] > 0)) { const n = this.nr, m = this.schussNr; this.zuruecksetzen(); this.nr = n; this.schussNr = m; }   // der Gast war weiter: es gilt der Stand des Gastgebers
     this.K.forEach((K, i) => { K.z.voll = W.stuetze * e.v / 100; if (e.l[i] < 0) { if (!K.z.tot) this.kippen(K, -e.l[i]); } else K.z.wert = e.l[i]; });
