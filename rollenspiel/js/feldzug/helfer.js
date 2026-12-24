@@ -2,7 +2,7 @@
 // zu und schlagen mit dem Schwert. Die Gegner zielen weiter nur auf Helden, die Mitkämpfer stehen ihnen aber im Weg. Schaden rechnet nur, wer die
 // Gegner führt (allein oder der Ersteller des Raums); bei den anderen sieht man die Schläge.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_FIGUR } from '../physik.js?v=n0.121';
+import { Kapsel, GRUPPE_FIGUR } from '../physik.js?v=n0.122';
 
 const HIEB = [['Feind_Hieb', 0.5], ['Feind_Schnitt', 0.5]], SCHADEN = 9, PAUSE = [1.5, 2.6];   // Kontakt in s des Clips, Schaden je Treffer, Pause zwischen Hieben
 const LAUF = 3.1, NAH = 1.55, SICHT = 15;

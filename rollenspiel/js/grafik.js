@@ -1,8 +1,8 @@
 // Renderer mit WebGPU, Rückfall auf WebGL 2 (automatisch durch three.js). ?webgl in der Adresse erzwingt WebGL 2.
 // Grafikstufen: leicht, mittel, hoch. Ohne eigene Wahl startet "mittel" und geht bei zu wenig Bildern auf "leicht".
 import * as T from 'drei';
-import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.121';
-import { bilderFreigeben } from './handy_bilder.js?v=n0.121';
+import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.122';
+import { bilderFreigeben } from './handy_bilder.js?v=n0.122';
 
 // leinwand: Bildpunkte je CSS-Pixel höchstens; szene: Anteil davon, mit dem die Szene rechnet (nachbild.js vergrößert und schärft)
 export const STUFEN = {
