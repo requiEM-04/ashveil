@@ -201,7 +201,7 @@ export class HeldenBuehne extends ProfilHeld {
   get bindenBereit() { return !!this.neu && this.neu.element === this.art && this.warm <= 0; }
   laden(h) { this.ladeSoll = klemm(h); }
   // Der Ausbruch. bei: { knall, meister, zurueck, ende }
-  verwandeln(bei = {}) { return new Promise(ok => { this.tat = { t: 0, bei: { ...bei }, ok, war: new Set() }; this.start(); }); }
+  verwandeln(bei = {}) { this.lade = this.ladeSoll = 0; return new Promise(ok => { this.tat = { t: 0, bei: { ...bei }, ok, war: new Set() }; this.start(); }); }
   // Nach dem Ausbruch steht der Held in seinem Element; zurueck() macht ihn wieder neutral (anderes Element wählen)
   zurueck() { this.tat = null; this.lade = this.ladeSoll = 0; this.front.frWeit.value = -1; this.verwandelt = false; this.funken.u.knall.value = -1; this.alt?.zeigen(true); this.neu?.zeigen(false); this.neu = null; this.art = null; this.farbeSetzen(NEUTRAL); }
   // Einen fertigen Helden gleich in seinem Element zeigen
