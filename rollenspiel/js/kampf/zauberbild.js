@@ -759,7 +759,6 @@ export class Zauberbild {
     const M = mitte.clone(), fuss = () => (held?.folgen ? held.folgen() : M);
     const Z = { aura: [], marken: [], entladen: false, h: { weg: false, u: 0, wolke: null } };
     const F0 = fuss().clone(), BL = STIL.blitz, GI = STIL.gift, WA = STIL.wasser, ER = STIL.erde, Ein = STIL.E.einfrieren, LEISE = GI || WA || ER;
-    const handP = () => (hand?.folgen ? hand.folgen().clone() : fuss().clone().add(v3(0, 1.95, 0)));
     // Auftakt: Glutstoß an den Füßen, Staub und Funken fliegen los (und bleiben gleich mitten in der Luft hängen)
     this.ton('oeffnen', {}, F0);
     this.blitzLicht(F0.clone().add(v3(0, 1.25, 0)), STIL.licht, 10, 4, 6);

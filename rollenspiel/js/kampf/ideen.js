@@ -66,7 +66,7 @@ export const IDEEN = {
   // Ulti, Einfrieren: der Schwarm steigt um den Helden auf, strömt nach vorn und wird zu einem Riesenraben, der sich beim Ruck auf M stürzt
   _rabenUlti(Z, fuss, M, dauer) {
     const F = fuss().clone(), zu = v3(M.x - F.x, 0, M.z - F.z), dist = zu.length(), n = this._mz(16, 30), S = 2.9 * this._schlicht(0.8) * this._ms(0.5), STURZ = 0.3; if (dist < 0.1) zu.set(0, 0, 1); zu.normalize();
-    const quer = v3(zu.z, 0, -zu.x), C = F.clone().addScaledVector(zu, Math.min(4.6, dist * 0.55)).setY(F.y + 3.1 + 0.32 * S), blick = Math.atan2(zu.x, zu.z), SAMMELN = 1.0;
+    const quer = v3(zu.z, 0, -zu.x), C = F.clone().addScaledVector(zu, Math.min(4.6, dist * 0.55)).setY(F.y + 3.1 + 0.32 * S), SAMMELN = 1.0;
     const schweben = (t, q) => q.copy(C).add(_p.set(0, 0.16 * Math.sin(t * 2.3), 0));
     for (let i = 0; i < n; i++) {
       const u = i / n, t0 = 0.06 + 0.75 * u, w0 = i * 2.39996, R1 = zw(1.0, 1.9), T1 = zw(0.6, 0.85), T2 = 0.42, seite = zw(-1, 1), a = v3(), b = v3(), hier = zuf() < 0.5 ? 1 : 1.25;

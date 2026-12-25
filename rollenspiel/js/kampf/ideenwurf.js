@@ -141,7 +141,7 @@ export const IDEENWURF = {
   },
   // Kristall an ort(), zeigt nach dir(): ein langer Speer, darum kürzere Spitzen. stand(): 0..1 gewachsen, flug(): 0..1. Held-Zeit. Gibt { weg, platzen } zurück
   _kristall(ort, dir, stand, { g = 0.5, n = 6, flug = () => 0, welt = false } = {}) {
-    const H = { weg: false, L: [], hell: 0 }, w0 = zuf() * 6.28, Q = new T.Quaternion(), r = v3(), d = v3(), q0 = new T.Quaternion();
+    const H = { weg: false, L: [], hell: 0 }, w0 = zuf() * 6.28, Q = new T.Quaternion(), r = v3(), d = v3();
     for (let i = 0; i <= n; i++) {
       const haupt = i === 0, w = w0 + i * 2.39996, kipp = haupt ? 0 : zw(0.5, 1.25), l = haupt ? 1 : zw(0.4, 0.62), ab = haupt ? 0 : (i - 1) / n;
       const s = this.gest.glas.neu({ p: ort(), g: 0.001, held: !welt, leben: 90, form: i % 3, leucht: 1, d: [i, 0, 0, 0], tu: s => {

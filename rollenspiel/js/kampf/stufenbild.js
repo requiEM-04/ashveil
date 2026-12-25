@@ -13,7 +13,6 @@ import { zuf, zw } from './teilchen.js?v=n0.130';
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
-const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 const SCHRITT = { 2: 1, 3: 2, 4: 3, 6: 4, 8: 5, 10: 6, 12: 7 };   // Stufe -> Schritt (schrittVon in element56_daten.js)
 
 // Zeichen im Einschlag. b: Bodenpunkt, g: Größe (1 = geladene Kugel), R: 1 ab Stufe 4, 2 ab 8, 3 ab 12, klein: getippte Kugel und Kettenziele

@@ -299,7 +299,7 @@ export const GIFT = {
   faulnebel(m, { r = 4.5, dauer = 4 } = {}) {
     const E = this.element, M = m.clone(); M.y = this._bodenY(M.x, M.z, M.y);
     this._gasStoss(M, Math.round(26 + 20 * this.Q.anzahl), 7.5 * r / 6, { luft: 1.4, l0: 2.5, l1: 4, g: 1.2 });
-    const W = this._wolke(M, { r, dauer, wind: 0, n0: 0, dicht: 1.6, g: 1.2 }), w0 = zuf() * 6.28;
+    const W = this._wolke(M, { r, dauer, wind: 0, n0: 0, dicht: 1.6, g: 1.2 });
     // zwei Kreise aus Pilzen schießen auf und platzen reihum, daraus kommt der Nebel; am Fuß des Helden öffnet sich eine flache Blume
     this._ringStufe(M, r * 0.8, 0.3); this._pilzkranz(M, this._mz(5, 5), r * 0.42, 0.7 * this._ms(0.5), { warte: 0.04, steht: 0.6, reihe: 0.05, offen: true }); this._pilzkranz(M, this._mz(8, 6), r * 0.78, 0.85 * this._ms(0.5), { warte: 0.16, steht: 0.9, reihe: 0.05, offen: true });
     this._faeule(M, r * 0.9, { dauer: 9, tempo: 1.4 }); if (this.macht > 0.3) this._schwarm({ p: M.clone().setY(M.y + 0.9), r: r * 0.55, hoehe: 0.35, n: this.macht, tempo: 1.4, dauer: dauer - 0.4 });   // hohe Stufe: Fliegen über dem Nebel

@@ -256,7 +256,7 @@ class Himmelsmeer {
 
 // ---------- Fenster: glühendes Glas der Kathedrale ---------- Scheibe 1 × 1 in der Ebene XY, d: zersprungen 0..1, Art (0 Rosette, 1 Spitzbogen)
 function fensterStoff() {
-  const m = vormult(new T.MeshBasicNodeMaterial({ side: T.DoubleSide, forceSinglePass: true, fog: false })), K = teile(), TEX = rauschTextur(), { wp } = stellen(m, K, positionGeometry, normalGeometry), q = uv().sub(0.5).mul(2);
+  const m = vormult(new T.MeshBasicNodeMaterial({ side: T.DoubleSide, forceSinglePass: true, fog: false })), K = teile(), TEX = rauschTextur(), { wp: _wp } = stellen(m, K, positionGeometry, normalGeometry), q = uv().sub(0.5).mul(2);
   m.colorNode = Fn(() => {
     // Rauten im Bogen, Blütenkranz in der Rosette, dazwischen dunkles Blei
     const bogen = K.d.y.greaterThan(0.5), r = length(q), Y = q.y.mul(2.17), A = select(bogen, vec2(q.x.mul(1.9).add(Y.mul(1.3)), q.x.mul(1.9).sub(Y.mul(1.3))), vec2(q.y.atan(q.x).div(6.28319).mul(12), r.mul(3.2))), Z = floor(A), Fr = abs(A.sub(Z).sub(0.5)), blei = smoothstep(0.03, 0.13, float(0.5).sub(max(Fr.x, Fr.y)));
