@@ -119,12 +119,14 @@ export class Grafik {
     f = Math.max(this.skalaMin, Math.min(1, f));
     if (Math.abs(f - (this.skala ?? 1)) < 0.01) return;
     this.skala = f;
-    this.groesse();
+    // Nur das Bild der Szene: die Leinwand bleibt, wie sie ist (setSize legte auch ihren Speicher neu an, am Handy ein Ruck)
+    if (this.nachbild) { this.nachbild.skala = STUFEN[this.stufe].szene * f; this.nachbild.groesse(); }
   }
 
   groesse() {
     const b = innerWidth, h = innerHeight;
-    this.r.setSize(b, h, false);
+    const gr = b + 'x' + h + 'x' + this.r.getPixelRatio();
+    if (gr !== this._gr) { this._gr = gr; this.r.setSize(b, h, false); }   // gleiche Größe: Leinwand nicht neu anlegen
     this.kamera.aspect = b / Math.max(1, h);
     this.kamera.updateProjectionMatrix();
     if (this.nachbild) { this.nachbild.skala = STUFEN[this.stufe].szene * this.skala; this.nachbild.groesse(); }

@@ -532,6 +532,7 @@ export class Gegner {
     g.kapsel.setzen(V(0, -50, 0));
     g.held.huelle.visible = false;
     g.held.huelle.position.y = -50;
+    if (g.laterne) g.laterne.licht.intensity = 0;
     g.fall?.zurueck(); g.fall = null; g.w.eigen?.schlafen(this, g);
     g.schweif.an = false;
     g.leiste.classList.remove('an');
@@ -1445,7 +1446,9 @@ export class Gegner {
     teil(new T.ConeGeometry(0.085, 0.07, 8), eisen, -0.085);
     teil(new T.TorusGeometry(0.03, 0.006, 4, 10), eisen, -0.03);
     const licht = new T.PointLight('#ffa24a', 4.5, 11, 1.6);
-    licht.position.y = -0.2; obj.add(licht);
+    // Das Licht hängt an der Szene, nicht an der Figur: Verschwand der tote Träger, war ein Licht weniger in der Szene und alle
+    // Shader der Insel entstanden neu (52 auf Insel 5, am Handy ein langer Hänger, 25.12.). Aus heißt hier nur Stärke 0
+    this.szene.add(licht);
     halter.add(obj);
     g.laterne = { halter, obj, licht, grund: 4.5, t: Math.random() * 9 };
   }
@@ -1455,6 +1458,7 @@ export class Gegner {
     L.licht.intensity = g.tot || !g.aktiv ? Math.max(0, L.licht.intensity - dt * 3) : L.grund * (0.88 + 0.08 * Math.sin(L.t * 7.1) + 0.04 * Math.sin(L.t * 17.3));
     L.halter.updateWorldMatrix(true, false);
     L.halter.getWorldQuaternion(L.obj.quaternion).invert();
+    L.licht.position.setFromMatrixPosition(L.halter.matrixWorld); L.licht.position.y -= 0.2;
   }
   // Drohen und Schreien (nur Bild): wer auf dem Lauerring steht, droht ab und zu mit der Klinge, nie zwei zugleich; Hauptmann und
   // Höllengefäß brüllen, wenn sie losstürmen (und nach dem Wiederaufstehen). Im Laufen bewegt sich nur der Oberkörper.

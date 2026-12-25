@@ -53,6 +53,8 @@ import { Windstreifen } from './windstreifen.js?v=n0.123';
 import { Bewegungston } from './bewegungston.js?v=n0.123';
 import { KameraWaende } from './kamerawand.js?v=n0.123';
 import { durchsichtBild } from './durchsicht.js?v=n0.123';
+import { allesZeigen } from './vorzeigen.js?v=n0.123';
+import { HAENGER } from './haenger.js?v=n0.123';
 import { Ansprechen } from './feldzug/ansprechen.js?v=n0.123';
 import { Tafeln } from './feldzug/tafel.js?v=n0.123';
 import { anschliessen } from './feldzug/anschluss.js?v=n0.123';
@@ -568,14 +570,11 @@ async function start() {
   // Gegner knapp unter dem Boden beim Helden: so liegen sie auch im Sonnenschatten und dessen Shader entstehen jetzt statt bei der
   // ersten Welle (der Ladeschirm deckt das Bild noch ab)
   gegner.vorwaermen(steuerung.fuss.clone().setY(steuerung.fuss.y - 4));
-  // Teile und Bäume, die gerade fern oder außer Sicht sind (0 Instanzen), einmal unter der Welt mitzeichnen: sonst entstehen ihre Shader
-  // (auch im Schattenpass) und Textur-Uploads erst, wenn der Held näher kommt (Hängermessung 17.12.)
-  const warmInst = [], warmM = new T.Matrix4().makeTranslation(0, -500, 0);
-  grafik.szene.traverseVisible(o => {
-    if (!o.isInstancedMesh || o.count !== 0 || o.instanceMatrix.count < 1) return;
-    warmInst.push({ o, f: o.frustumCulled, m: o.instanceMatrix.array.slice(0, 16) });
-    o.count = 1; o.frustumCulled = false; o.setMatrixAt(0, warmM); o.instanceMatrix.needsUpdate = true;
-  });
+  // Alles andere einmal mitzeichnen, auch was fern, außer Sicht oder ausgeblendet ist (vorzeigen.js): sonst entstehen Shader, Puffer und
+  // Textur-Uploads erst, wenn es ins Bild kommt (Hängermessung 17.12., am Handy 25.12.). Freie Mitspieler-Plätze nur im Raum
+  held.ladestockBauen();
+  const wieder = allesZeigen(grafik.szene, { ohne: netz.raum?.code || RAUM_WEITER || kq.has('raum') ? [] : mitspieler.plaetze.map(f => f.held.huelle) });
+  grafik._leere = []; grafik._leereT = 0;   // solange keine leeren Netze ausblenden
   // Beim Vorwärmen nichts aus dem Bildpuffer kopieren: die Szenentiefe fürs Feuer (viewportDepthTexture) läse sonst die Tiefe der
   // Leinwand statt des Bildziels (unter WebGL „glBlitFramebuffer: Depth/stencil buffer format combination not allowed“ nach
   // einem Inselwechsel auf „leicht“). Zum Übersetzen der Shader braucht es die Kopie nicht, das erste echte Bild kopiert richtig.
@@ -586,7 +585,7 @@ async function start() {
     finally { if (kopie) be.copyFramebufferToTexture = kopie; }
   }
   grafik.bild(); grafik.bild();   // zweimal: auf „leicht“ zeichnet erst das zweite Bild den Schatten (und baut dessen Shader)
-  for (const w of warmInst) { if (w.o.count === 1) w.o.count = 0; w.o.frustumCulled = w.f; w.o.instanceMatrix.array.set(w.m, 0); w.o.instanceMatrix.needsUpdate = true; }
+  wieder(); grafik._leere = null;
   // Inselwechsel ohne Neuladen: Texturen der alten Insel freigeben, die die neue nicht mehr nutzt (Held, Gegner und Effekte sind
   // neu geladen; was in Modulen zwischengespeichert ist und wieder vorkommt, bleibt)
   if (DAUER.alteTex) {
@@ -604,6 +603,7 @@ async function start() {
 
   // ---------- Pause-Tafel ----------
   const pause = $('#pause');
+  HAENGER.anhaengen(grafik); HAENGER.knopf(); HAENGER.ort = () => [ORT.insel ? 'Insel ' + ORT.insel : ORT.karte, waffen.klasse, waffen.element].join(' ');   // schreibt mit, wann es hakt (Handy, sonst ?haenger)
   anzeige.zustand(zustand, 0);   // Stufe und Leben schon richtig, bevor das Ladebild geht (sonst kurz „Stufe 1“)
   $('#laden').hidden = true;
   // Nach dem Laden kein Pausenmenü (15.12.): das Bild läuft schon, ein Hinweis bittet um den Klick (oder eine Taste), der die Maus
@@ -820,6 +820,11 @@ async function start() {
   // wieder stieg, die Szene danach aber mit 45–56 B/s lief. Jetzt: senken unter 40 B/s, aber nur, solange Senken auch hilft (bringt
   // ein Schritt keine 8 %, rechnet der Prozessor und nicht die Grafik: zurück und 20 s Ruhe); steigen ab 50 B/s, und drückt ein
   // Schritt nach oben unter 44 B/s, zurück und diese Stufe 30 s nicht wieder versuchen
+  // Jeder Wechsel legt die Bildziele neu an, das ist am Handy als Ruck zu sehen. Dort senkt die Automatik darum erst nach zwei langsamen
+  // Messungen, wartet nach jedem vergeblichen Versuch dreimal so lange wie vorher (1, 3, 10 min; sonst sprang sie mit gedeckelten
+  // 30 B/s im Stromsparmodus alle 20 s hin und her) und geht nicht mitten im Zauber oder Kampf wieder hinauf
+  const HANDY_AN = !!globalThis.HANDY?.an; let aufGeduld = HANDY_AN ? 3 : 1, aufTief = 0;
+  const geduldiger = () => { if (HANDY_AN) aufGeduld = Math.min(30, aufGeduld * 3); };
   let aufT = 0, aufN = 0, aufRuhe = 0, aufSperre = 0, aufDeckel = 1, aufDeckelT = 0, aufLetzt = null, aufVor = 0, aufSchritt = 0;
   const fussAlt = steuerung.fuss.clone(), fussZ = new T.Vector3();
   let figurY = steuerung.fuss.y;
@@ -956,6 +961,7 @@ async function start() {
     // Automatische Prüfungen (nur mit ?ohnefang): Spielzeit mitzählen; mit festDt läuft je Aufruf genau ein Bild (für Filme)
     const tg = window.__tg;
     if (tg && tg.festDt) { if (!(tg.schritte > 0)) return; tg.schritte--; }
+    HAENGER.beginn(jetzt, eingabe.gefangen && !messlauf.aktiv);
     // Bildzeit höchstens 0,1 s: nach einem Hänger wird nicht alles nachgeholt (höchstens 6 Schritte)
     const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.1);
     if (tg) tg.zeit = (tg.zeit || 0) + dt;
@@ -1082,7 +1088,9 @@ async function start() {
     // Ankommen auf einer Insel: Name des Orts, sobald man spielt
     if (fangen && ankunft) { anzeige.meldung(ankunft); ankunft = null; }
     if (fangen && tastenRest > 0) { tastenRest -= dtEcht; if (tastenRest <= 0) document.body.classList.remove('anfang'); }
-    anzeige.bild(waffen.stand(), kam.zielIst > 0.5, fangen ? waffen.blockPunkt(innerWidth, innerHeight) : null);
+    const wStand = waffen.stand();
+    anzeige.bild(wStand, kam.zielIst > 0.5, fangen ? waffen.blockPunkt(innerWidth, innerHeight) : null);
+    HAENGER.stand(waffen, wStand, { tempo: kam.tempo, amBoden: steuerung.amBoden, gier: kam.gier, dt: dtEcht });
     anzeige.zustand(zustand, dt);
     anzeige.meldung(gegner.abholen());
 
@@ -1101,14 +1109,16 @@ async function start() {
       if (aufT >= 2) {
         const fps = aufN / aufT, s = grafik.skala ?? 1, war = aufLetzt;
         aufLetzt = null;
-        if (war === 'ab' && fps < aufVor * 1.08) { grafik.aufloesung(Math.min(1, s + aufSchritt)); aufSperre = 20; aufRuhe = 4; }
-        else if (war === 'auf' && fps < 44) { grafik.aufloesung(s - 0.05); aufDeckel = s - 0.05; aufDeckelT = 30; aufRuhe = 4; }
-        else if (fps < 40 && s > grafik.skalaMin + 0.02 && aufSperre <= 0) {
+        if (war === 'ab' && fps < aufVor * 1.08) { grafik.aufloesung(Math.min(1, s + aufSchritt)); aufSperre = 20 * aufGeduld; aufRuhe = 4; geduldiger(); }
+        else if (war === 'auf' && fps < 44) { grafik.aufloesung(s - 0.05); aufDeckel = s - 0.05; aufDeckelT = 30 * aufGeduld; aufRuhe = 4; geduldiger(); }
+        else if (fps < 40 && s > grafik.skalaMin + 0.02 && aufSperre <= 0 && (!HANDY_AN || ++aufTief >= 2)) {
+          aufTief = 0;
           aufVor = fps; aufSchritt = Math.min(s - grafik.skalaMin, fps < 28 ? 0.15 : 0.08);
           grafik.aufloesung(s - aufSchritt); aufLetzt = 'ab'; aufRuhe = 4;
-        } else if (fps > 50 && s < 1 && aufRuhe <= 0 && (aufDeckelT <= 0 || s + 0.05 <= aufDeckel + 0.001)) {
+        } else if (fps > 50 && s < 1 && aufRuhe <= 0 && (aufDeckelT <= 0 || s + 0.05 <= aufDeckel + 0.001) && !(HANDY_AN && (waffen.beschaeftigt || waffen.imKampf?.()))) {
           grafik.aufloesung(Math.min(1, s + 0.05)); aufLetzt = 'auf';
         }
+        if (fps >= 40) aufTief = 0;
         aufT = 0; aufN = 0;
       }
     }
@@ -1124,6 +1134,7 @@ async function start() {
         }
       }
     }
+    HAENGER.ende();
   });
 
   // ---------- Durchgang abbauen (Inselwechsel ohne Neuladen) ----------
