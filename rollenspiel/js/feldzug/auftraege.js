@@ -4,6 +4,11 @@ const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
+  quelle: {
+    name: 'Die alte Quelle', haupt: true,
+    ziel: L => L.merke('w16_bericht') ? null : L.merke('w16_quelle') ? 'Entscheide im Vorhof, wem das Wasser gehört' : L.merke('besucht_16') ? 'Finde über das Dach einen Weg in die Zisterne und besiege den Siegelkoloss' : 'Geh hinter der Brücke hinauf zur alten Quelle',
+    schritte: [['Zur alten Quelle gehen', war(16)], ['Den Siegelkoloss in der Zisterne besiegen', ist('w16_quelle')], ['Entscheiden, wem das Wasser gehört', ist('w16_bericht')]],
+  },
   safra: {
     name: 'Die Brücke von Safra', haupt: true,
     ziel: L => L.merke('w15_bericht') ? null : L.merke('w15_bruecke') ? 'Entscheide auf der Brücke, was aus der Maske wird' : L.merke('w15_bruecke_hoerner') ? 'Besiege im Auge des Sturms die Fliegenmaske' : L.merke('besucht_15') ? 'Finde einen Weg auf die Brücke und zerschlag die drei Sturmhörner' : 'Geh hinter dem Hospiz zur Brücke von Safra',

@@ -1,5 +1,5 @@
-// Schlussbild des ersten Akts: die Kamera steigt über dem Lager auf und sieht zur Stadt, dazu Zeile für Zeile, was der Held entschieden hat.
-// Leertaste oder Klick zeigt gleich alles, danach geht es weiter. Man bleibt im Lager und kann weiterspielen.
+// Schlussbild eines Akts: die Kamera steigt auf (Akt 1 über dem Lager, Akt 2 über dem Bach der alten Quelle), dazu Zeile für Zeile, was der
+// Held entschieden hat. Leertaste oder Klick zeigt gleich alles, danach geht es weiter. Man bleibt auf der Insel und kann weiterspielen.
 import * as T from 'drei';
 
 const DAUER = 26, TAKT = 2.3;   // s Fahrt, s je Zeile

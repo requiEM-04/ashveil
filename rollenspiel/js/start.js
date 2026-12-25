@@ -1037,7 +1037,7 @@ async function start() {
     if (innen) {
       innen.bild(dt, fz);
       const k = innen.drinnen;
-      if (k > 0.001) { grafik.himmel.intensity *= 1 - innen.dunkel * k; grafik.sonne.intensity *= 1 - k; }
+      if (k > 0.001) { grafik.himmel.intensity *= 1 - innen.dunkel * k; grafik.sonne.intensity *= 1 - Math.max(k, innen.zu); }
     }
     // Krypta: wer durchs Tor geht, sieht in der Ego-Sicht (enge Treppe und Gänge), draußen wieder über die Schulter
     kam.ego = (krypta?.drin || innen?.drin) && !zustand.tot ? 1 : 0;

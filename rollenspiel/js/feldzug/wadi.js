@@ -1,5 +1,5 @@
-// Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf den Inseln 11 bis 15. Texte in
-// texte/wadi.js und wadi12.js bis wadi15.js.
+// Zweiter Akt, das Wadi Zahir: Aufbruch vom Lager (Insel 1), die Reise über die Karte und die Geschichte auf den Inseln 11 bis 16. Texte in
+// texte/wadi.js und wadi12.js bis wadi16.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { REGIONEN, regionVon } from '../regionen.js?v=n0.122';
@@ -10,6 +10,8 @@ import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from '.
 import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.122';
 import { vorsteherin, yahya_hospiz, schrein, GEDANKEN14 } from './texte/wadi14.js?v=n0.122';
 import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.122';
+import { yahya_quelle, giesser, waechter_quelle, wasser, SCHLUSS16, GEDANKEN16 } from './texte/wadi16.js?v=n0.122';
+import { Schluss } from './schluss.js?v=n0.122';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const LEUTE12 = { yahya_wadi: [yahya_garten, 'Yahya'], gaertner_west: [gaertner_west, 'dem Gärtner aus dem Westen'], gaertner_ost: [gaertner_ost, 'dem Gärtner aus dem Osten'] };
@@ -44,6 +46,7 @@ export function wadi(k) {
   if (I === '13') return schluchten({ k, E, L, B, M, H, licht, F, denken: denker(13, GEDANKEN13) });
   if (I === '14') return hospiz({ k, E, L, B, M, H, licht, F, denken: denker(14, GEDANKEN14) });
   if (I === '15') return bruecke({ k, E, L, B, M, H, licht, F, denken: denker(15, GEDANKEN15) });
+  if (I === '16') return quelle({ k, E, L, B, M, H, licht, F, denken: denker(16, GEDANKEN16) });
   if (I !== '11') return H;
 
   // ---------- Insel 11: der erste Brunnen ----------
@@ -253,6 +256,51 @@ function bruecke({ k, E, L, B, M, H, licht, F, denken }) {
     }
     if (B.eigen !== 'ruht' && B.eigen !== 'sturm' && !L.merke('w15_bruecke_hoerner')) merken('w15_bruecke_hoerner');
     if (klar() && !L.merke('w15_bruecke')) { merken('w15_bruecke'); denken('klar'); }
+  };
+  return H;
+}
+
+// ---------- Insel 16: die alte Quelle, Ende des zweiten Akts ----------
+function quelle({ k, E, L, B, M, H, licht, F, denken }) {
+  const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), fertig = () => L.merke('w16_bericht'), klar = () => !!B?.besiegt, O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder);
+  const giesst = L.merke('w13_fuehrt'), vorn = L.merke('w15_ans_tor');   // der Gießer zeigt den Weg; hängt die Maske am Osttor, kommt der Wächter gleich mit
+  // Erst wartet nur, wer mitgekommen ist, am Eingang der Schlucht. Läuft das Wasser, steht das halbe Wadi im Vorhof
+  const DORT = { yahya_wadi: O.hof_a, waechter: O.hof_b, vorsteherin: O.hof_c, gaertner_west: O.hof_d, gaertner_ost: O.hof_e, gefangener: giesst ? O.hof_f : null }, HIER = { yahya_wadi: O.lager, waechter: vorn ? O.lager_b : null, gefangener: giesst ? O.lager_c : null };
+  let lage = ''; const ordnen = () => { const n = klar() ? 'hof' : 'lager'; if (n === lage || E.offen()) return; lage = n; for (const art in DORT) stellen(fig[art], (n === 'hof' ? DORT : HIER)[art] || null); };
+  ordnen();
+  const nicht = () => !E.offen() && (!klar() || fertig());
+  if (fig.yahya_wadi) E.person(fig.yahya_wadi, yahya_quelle, 'Yahya', { wenn: nicht }); if (fig.waechter) E.person(fig.waechter, waechter_quelle, 'dem Wächter', { wenn: () => nicht() && (vorn || fertig()) }); if (fig.gefangener && giesst) E.person(fig.gefangener, giesser, 'dem Gießer', { wenn: nicht });
+  const mitte = O.hof_m && new T.Vector3(...O.hof_m.p);
+  if (mitte) k.ansprechen.neu({ p: mitte, r: 6.5, hoch: 1.0, text: 'Über das Wasser entscheiden', wenn: () => !E.offen() && klar() && !fertig() && lage === 'hof', los: () => E.starten('wasser', wasser, { rollen: Object.fromEntries(Object.keys(DORT).filter(a => fig[a] && DORT[a]).map(a => [a, fig[a]])), wer: 'yahya_wadi' }) });
+  // Danach das Schlussbild: die Kamera steigt vom Bach auf und sieht auf das offene Tor
+  const V = p => new T.Vector3(...p), S = M.schluss, schluss = S && new Schluss(k, { von: S.von.map(V), bis: S.bis.map(V) });
+  const schlussZeigen = () => { if (!schluss || !fertig() || L.merke('akt2_ende')) return; merken('akt2_ende'); schluss.zeigen({ ort: L.name ? 'Wadi Zahir · ' + L.name : 'Wadi Zahir', titel: 'Das Wasser läuft', zeilen: SCHLUSS16(L), ende: 'Ende des zweiten Akts' }); };
+  E.beiEnde('wasser', schlussZeigen); H.kamera = dt => schluss?.kamera(dt); H.pruef.schluss = schluss;
+
+  // Das Irrlicht führt durch die Schlucht, am Gerüst hinauf, über Terrasse und Felsen aufs Dach, zum Treppenhaus und in der Wand hinab
+  const nah = (x, z, r) => Math.hypot(F().x - x, F().z - z) < r, W = M.boss, [treppe0, treppe1] = M.treppe || [0, 0];
+  const wo = () => {
+    const p = F(), r = Math.hypot(p.x, p.z), a = Math.atan2(p.z, p.x) * 180 / Math.PI;
+    if (r > 25.2 && r < 29.5 && p.y > 5.4 && p.y < 15.9 && a > treppe0 - 3 && a < treppe1 + 6) return 'treppe';
+    if (p.y > 14.5) return p.x < -8 ? 'dach' : 'haus'; if (r < 29 && p.x > -29 && p.y > 2) return 'galerie'; if (r < W.aussen + 1) return 'mitte'; if (p.y > 7) return 'sims'; return p.x > -60 ? 'geruest' : 'hin';
+  };
+  let ziel = 'hin', da = 0, t = 0, kampfT = 0; const gezaudert = new Set();
+  const fuehren = () => { const o = wo(), n = !klar() ? o : fertig() ? 'fort' : !B.offen ? 'mitte' : o === 'mitte' || ziel === 'hinaus' ? 'hinaus' : ['geruest', 'hin'].includes(o) ? 'hinaus' : o; if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+  // Wer die rote Maske bei sich trägt, vor dem stocken die Maskierten einen Augenblick
+  const zaudern = () => { if (!L.merke('w15_getragen') || k.netz?.rolle === 'gast') return; for (const i of M.zaudern || []) { const G = k.gegner?.gruppen?.[i]; if (G?.zustand !== 'kampf' || gezaudert.has(i)) continue; gezaudert.add(i); for (const g of G.glieder) if (g.aktiv && !g.tot) k.gegner.halten?.(g, 2.6); denken('zaudern'); } };
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; da += dt; if (B?.koloss?.kampf) kampfT += dt;
+    if (da > 3.5 && !klar()) denken('ankunft');
+    if (da > 8.5 && !L.stufe('quelle') && !klar()) E.folgen({ stufe: { quelle: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; if (!B) return; fuehren(); ordnen(); zaudern();
+    const p = F(), o = wo();
+    if (!klar()) {
+      if (nah(M.boss.tor.p[0] - 4, 0, 9) && p.y < 3) denken('tor'); if (o === 'sims' && p.z > 8) denken('terrasse'); if (o === 'dach') denken('dach'); if (p.y > 14.5 && nah(0, 0, 6.5)) denken('auge');
+      if (o === 'treppe') denken('treppe'); if (o === 'galerie' && !B.koloss?.kampf) denken('galerie'); if (kampfT > 7) denken('koloss'); if (B.eigen === 'faellt' && B.zt > 1.2) denken('klar');
+    } else if (B.offen && o === 'geruest') denken('bach');
+    if (klar() && !L.merke('w16_quelle')) merken('w16_quelle');
+    if (fertig() && !E.offen() && !L.merke('akt2_ende')) schlussZeigen();
   };
   return H;
 }

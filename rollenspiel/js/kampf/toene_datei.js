@@ -86,6 +86,8 @@ const LISTE = {
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
   sturm_wind: ['sturm_wind', 1, 0.20], sturm_boe: ['sturm_boe', 2, 0.55], sturm_horn: ['sturm_horn', 2, 0.63], sturm_splittert: ['sturm_splittert', 1, 0.70],
+  // Die alte Quelle (selbst erzeugt, region2/werkzeug/quelle_ton.py): der Sturz aus dem Quellmund als Schleife, das Bersten des Wachses
+  quelle_sturz: ['quelle_sturz', 1, 0.25], quelle_bricht: ['quelle_bricht', 1, 1.07],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
   lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };

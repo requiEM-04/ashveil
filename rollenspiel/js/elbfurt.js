@@ -1559,13 +1559,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const HANDLICHT = stufe === 'leicht' ? 7 : 4;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
+    drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
     bild(dt, fuss) {
-      let ziel = 0, drin = false;
+      let ziel = 0, zu = 0, drin = false;
       for (const r of M.drinnen) {
         if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
         if (r.ego !== false) drin = true;   // hohe Räume (Insel 14): dunkel, aber die Kamera bleibt hinter dem Helden
-        ziel = Math.max(ziel, Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)) * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)
+        const tief = Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)); if (r.zu) zu = Math.max(zu, tief);   // zu: hier scheint nie die Sonne, auch wenn hell steigt (die Schatten reichen nicht durch den ganzen Raum)
+        ziel = Math.max(ziel, tief * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)
       }
       this.drin = drin;
       // marker.blind [{ x0, x1, z0, z1, oben, rand, y1 }]: von hier sieht man nicht hinaus, also Gelände, Wald und Friedhof gar nicht erst zeichnen
@@ -1576,7 +1577,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         for (const o of DRAUSSEN) o.visible = !blind;
         if (saeule) saeule.blind = !!blind;
       }
-      this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
+      this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45)); this.zu += (zu - this.zu) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;
       handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
       handlicht.intensity = HANDLICHT * this.drinnen * (0.9 + 0.06 * Math.sin(flacker * 7.1) + 0.04 * Math.sin(flacker * 16.3));
