@@ -5,7 +5,7 @@ const fertig = L => L.merke('w14_bericht'), saal = L => L.merke('w14_hospiz_saal
 
 export const vorsteherin = {
   name: 'Die Vorsteherin', rolle: 'Hospiz von Safra',
-  anfang: [[fertig, 'fertig'], [saal, 'saal'], [hof, 'hof'], [L => L.gesagt('vorsteherin.erst'), 'wieder'], 'erst'],
+  anfang: [[L => fertig(L) && L.gesagt('vorsteherin.fertig') && L.verderbnis > 0 && !L.merke('hospiz_ruhe'), 'krank'], [fertig, 'fertig'], [saal, 'saal'], [hof, 'hof'], [L => L.gesagt('vorsteherin.erst'), 'wieder'], 'erst'],
   knoten: {
     erst: {
       tu: { stufe: { hospiz: 'gehoert' } },
@@ -26,8 +26,20 @@ export const vorsteherin = {
     ende: { z: [['mahnen', 'Im Hof sitzt unser Wasserträger. Er war der Freundlichste im ganzen Haus.'], ['senken', 'Denkt daran, wenn er vor Euch steht.']] },
     saal: { z: [['nicken', 'Es brennt wieder Licht. Ich sehe es unter dem Tor.'], ['senken', 'Jetzt fehlt nur noch der Hof.']] },
     hof: { z: [['senken', 'Im Hof ist es still geworden. Ihr müsst mir nichts erzählen.'], ['mahnen', 'Aber der Saal ist noch dunkel.']] },
+    // Verderbnis: hier geht eine Stufe weg, solange das Bruchstück im Haus ist
+    krank: {
+      z: [['senken', 'Zeigt mir Eure Hände. Das ist kein Schmutz.']],
+      a: [
+        { t: 'Könnt Ihr das heilen?', wenn: L => !L.merke('w14_mitgenommen'), tu: { merke: 'hospiz_ruhe', verderbnis: -1, heilen: true, chronik: 'Eine Nacht im Hospiz von Safra. Das Schwarz in deinen Adern ist blasser geworden.' }, zu: 'ruhe' },
+        { t: 'Könnt Ihr das heilen?', wenn: L => L.merke('w14_mitgenommen'), zu: 'ohne' },
+        { t: 'Es geht schon.', zu: 'geht' },
+      ],
+    },
+    ruhe: { z: [['zeigen', 'Das Bett unter dem zweiten Leuchter. Eine Nacht.'], ['nicken', 'Es ist blasser geworden. Ihr habt im Schlaf gezählt. Rückwärts.']] },
+    ohne: { z: [['senken', 'Mit dem Bruchstück vielleicht. Das habt Ihr in der Tasche.'], ['ruhig', 'In der Tasche hilft es nicht. Es braucht ein Haus, in dem geschlafen wird.']] },
+    geht: { z: [['nicken', 'Das sagen hier alle, die liegen.']] },
     fertig: {
-      z: [['nicken', 'Achtunddreißig. Ich habe zweimal gezählt.'], ['reden', L => L.merke('w14_mitgenommen') ? 'Bringt es zurück, wenn Ihr könnt. Wenn nicht, bringt Euch zurück.' : L.merke('w14_versteckt') ? 'Fragt mich nicht, wo es ist. Ich habe geübt, dumm zu schauen.' : 'Es liegt jetzt mitten im Saal. Heute Nacht hat keiner geschrien.'], ['weg', 'Das Wasser hole ich vorerst selbst.']],
+      tu: {}, z: [['nicken', 'Achtunddreißig. Ich habe zweimal gezählt.'], ['reden', L => L.merke('w14_mitgenommen') ? 'Bringt es zurück, wenn Ihr könnt. Wenn nicht, bringt Euch zurück.' : L.merke('w14_versteckt') ? 'Fragt mich nicht, wo es ist. Ich habe geübt, dumm zu schauen.' : 'Es liegt jetzt mitten im Saal. Heute Nacht hat keiner geschrien.'], ['weg', 'Das Wasser hole ich vorerst selbst.']],
     },
   },
 };

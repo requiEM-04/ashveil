@@ -55,9 +55,8 @@ class Figur {
   // Figur und Waffe der Klasse dieses Spielers. Eigene Materialien, sonst leuchten bei einem Treffer alle Figuren derselben Datei auf
   async klasseZeigen(klasse) {
     const { loader } = this.gruppe;
-    if (!loader || !await klasseAnziehen(loader, this.held, klasse)) return;
-    this.held.innen.traverse(o => { if (o.isSkinnedMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
-    this.held.verfall = 0; verfallZeigen(this.held, this.verfall || 0); this.matsSammeln();
+    if (loader && await klasseAnziehen(loader, this.held, klasse)) this.held.innen.traverse(o => { if (o.isSkinnedMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+    verfallZeigen(this.held, this.verfall || 0); this.matsSammeln();
   }
 
   // Waffen des eigenen Helden als Kopien an dieselben Griffe (nach waffen.laden_)
