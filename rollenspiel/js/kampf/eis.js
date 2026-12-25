@@ -3,31 +3,35 @@
 //   Held im Loch: etwas Leben, er zieht sich am nächsten Rand hoch und ist E.klamm Sekunden lang klamm (langsam). Gegner im Loch sind besiegt, große verlieren viel Leben.
 // Der Gastgeber rechnet die Platten, jeder Spieler holt seinen eigenen Helden selbst heraus. platten: [[x, z, r], …], teil(name): Netz aus der Datei der Insel
 // (scherbe_0 … 4). Das Gelände ist darunter ausgehöhlt (Bauwerkzeug: PLATTEN).
+//   Vierter Wert einer Platte, ihre Art: 0 dünn. 1 dick: trägt jeden, nur ein großer Gegner schlägt sie auf (aufschlagen), dann bleibt sie offen bis zuruecksetzen().
+//   2 und 3 gehören zusammen, ein Tauchgang: Wer durch 2 bricht, kommt im Loch 3 hoch und umgekehrt. 3 ist immer offen. Fünfter und sechster Wert: wo man dort herausklettert.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
-import { rauschen } from './brunnen.js?v=n0.129';
+import { R } from '../physik.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
+import { rauschen } from './brunnen.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 export const E = { haelt: 1.25, schwer: 5, ruhe: 4, zu: 20, friert: 2.4, schaden: 14, klamm: 3, grossSchaden: 0.3, wasser: -0.33 };
-const GANZ = 0, OFFEN = 1, PLATTE = new T.CircleGeometry(1.04, 48).rotateX(-Math.PI / 2);
+const DICK = 1, UNTEN = 3, GANZ = 0, OFFEN = 1, PLATTE = new T.CircleGeometry(1.04, 48).rotateX(-Math.PI / 2);
 
 export class Eis {
   constructor({ szene, welt, gegner, effekte, platten, teil }) {
     Object.assign(this, { szene, welt, gegner, effekte, teil }); this.gruppe = new T.Group(); this.gruppe.name = 'duennes_eis'; this.steuerung = null; this.imT = 0; this.uhr = 0; this.gesagt = false;
-    this.P = platten.map(([x, z, r], i) => {
-      const g = new T.Mesh(PLATTE, this.stoff ||= this.stoffBauen()); g.position.set(x, 0.014, z); g.scale.set(r, 1, r); g.rotation.y = i * 1.3; g.receiveShadow = true; this.gruppe.add(g);
-      const c = welt.createCollider(R.ColliderDesc.cylinder(0.14, r * 1.02).setTranslation(x, -0.13, z));
+    this.P = platten.map(([x, z, r, art = 0, ax = null, az = null], i) => {
+      const g = new T.Mesh(PLATTE, art === DICK ? this.dickStoff ||= this.stoffBauen(true) : this.stoff ||= this.stoffBauen()); g.position.set(x, 0.014, z); g.scale.set(r, 1, r); g.rotation.y = i * 1.3; g.receiveShadow = true; this.gruppe.add(g);
+      const c = welt.createCollider(R.ColliderDesc.cylinder(0.14, r + 0.12).setTranslation(x, -0.14, z));   // bündig und etwas breiter als das Loch: In einer Fuge am Rand blieb der Held hängen
       const s = [0, 1, 2, 3, 4, 0, 2].map((n, k) => { const o = teil('scherbe_' + n), a = k * 2.4 + i, q = r * (k < 2 ? 0.3 : 0.68); o.userData = { x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, a, gr: r * (0.42 + 0.14 * ((k * 7 + i) % 3)) }; o.visible = false; o.traverse(q => { if (q.isMesh) q.material = this.schollenStoff ||= this.schollenBauen(); }); this.gruppe.add(o); return o; });
-      return { i, x, z, r, g, c, s, z_: GANZ, u: 0, t: 0, knackT: 0, wer: 0 };
+      return { i, x, z, r, art, aus: ax == null ? null : V(ax, 0.1, az), g, c, s, z_: GANZ, u: 0, t: 0, knackT: 0, wer: 0, bleibt: false };
     });
-    this.rissBauen(); this.splitterBauen(); szene.add(this.gruppe);
+    for (const p of this.P) if (p.art > 1) p.paar = this.P.find(q => q.art === 5 - p.art);
+    this.rissBauen(); this.splitterBauen(); szene.add(this.gruppe); this.zuruecksetzen();
   }
   // Dünnes Eis: fast schwarzes Wasser scheint durch, am Rand ein milchiger Saum, darin Luftblasen. Dickes Eis daneben ist blau und voller weißer Risse
-  stoffBauen() {
+  stoffBauen(dick = false) {
     const { positionLocal, positionWorld, texture, float, color, mix, smoothstep, length, atan, sin } = T.TSL, m = new T.MeshStandardNodeMaterial({ name: 'duennes_eis', transparent: true, metalness: 0 }), N = rauschen(), w = positionWorld.xz, n = texture(N, w.mul(0.17)), n2 = texture(N, w.mul(0.61)), l = length(positionLocal.xz), a = atan(positionLocal.z, positionLocal.x);
     const rand = l.add(sin(a.mul(5)).mul(0.035)).add(n.r.sub(0.5).mul(0.22)), saum = smoothstep(0.62, 0.98, rand), blasen = smoothstep(0.60, 0.66, n2.b).mul(smoothstep(0.5, 0.62, n.g)), wolke = smoothstep(0.42, 0.7, n.b);
     m.colorNode = mix(mix(color('#081a22'), color('#1d4a55'), wolke.mul(0.6)), color('#a9d3dd'), saum.mul(0.75).add(blasen.mul(0.5)).clamp(0, 1)); m.roughnessNode = mix(float(0.07), float(0.5), saum); m.opacityNode = smoothstep(1.0, 0.94, l).mul(0.97);
+    if (dick) { m.name = 'dickes_eis'; const ader = smoothstep(0.035, 0.0, n2.r.sub(0.5).abs()).mul(0.5); m.colorNode = mix(mix(color('#1b4552'), color('#3f7785'), wolke), color('#bcd9e2'), saum.mul(0.8).add(ader).add(blasen.mul(0.3)).clamp(0, 1)); m.roughnessNode = mix(float(0.16), float(0.62), saum.add(ader).clamp(0, 1)); }
     m.polygonOffset = true; m.polygonOffsetFactor = -1; return m;
   }
   // Schollen: oben matt gefroren, an den Bruchkanten klares, helles Eis
@@ -39,15 +43,15 @@ export class Eis {
   // Eissplitter: ein Aufruf, 72 kleine Keile, die fliegen, aufschlagen und schmelzen
   splitterBauen() {
     const g = new T.ConeGeometry(0.5, 1.6, 3, 1).scale(1, 1, 0.45), m = new T.MeshStandardMaterial({ name: 'eissplitter', color: '#a8dbe8', roughness: 0.15, emissive: '#2a5a68', emissiveIntensity: 0.35, flatShading: true });
-    this.splitter = new T.InstancedMesh(g, m, 72); this.splitter.frustumCulled = false; this.splitter.visible = false; this.S_ = Array.from({ length: 72 }, () => ({ p: V(), v: V(), a: new T.Euler(), w: V(), gr: 0, t: 1, dauer: 0 })); this.sNr = 0; this.gruppe.add(this.splitter);
+    this.splitter = new T.InstancedMesh(g, m, 160); this.splitter.frustumCulled = false; this.splitter.visible = false; this.S_ = Array.from({ length: 160 }, () => ({ p: V(), v: V(), a: new T.Euler(), w: V(), gr: 0, t: 1, dauer: 0 })); this.sNr = 0; this.gruppe.add(this.splitter);
   }
-  splittern(o, r, n = 40) {
-    for (let i = 0; i < n; i++) { const s = this.S_[this.sNr++ % 72], a = Math.random() * 6.283, q = r * Math.sqrt(Math.random()) * 0.8, h = 1 + 2.4 * Math.random(); s.p.set(o.x + Math.cos(a) * q, 0.05, o.z + Math.sin(a) * q); s.v.set(Math.cos(a) * h, 2.6 + 3.2 * Math.random(), Math.sin(a) * h); s.w.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7); s.gr = 0.05 + 0.1 * Math.random() ** 2; s.t = 0; s.dauer = 1.1 + 0.8 * Math.random(); }
+  splittern(o, r, n = 40, kraft = 1) {
+    for (let i = 0; i < n; i++) { const s = this.S_[this.sNr++ % 160], a = Math.random() * 6.283, q = r * Math.sqrt(Math.random()) * 0.8, h = 1 + 2.4 * Math.random(); s.boden = o.y; s.p.set(o.x + Math.cos(a) * q, o.y + 0.02, o.z + Math.sin(a) * q); s.v.set(Math.cos(a) * h * kraft, (2.6 + 3.2 * Math.random()) * kraft, Math.sin(a) * h * kraft); s.w.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7); s.gr = 0.05 + 0.1 * Math.random() ** 2; s.t = 0; s.dauer = 1.1 + 0.8 * Math.random(); }
     this.splitter.visible = true;
   }
   splitterBild(dt) {
     if (!this.splitter.visible) return; let an = 0; const O = this.o_ ||= new T.Object3D();
-    this.S_.forEach((s, i) => { s.t += dt; const lebt = s.t < s.dauer; if (lebt) { an++; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.a.x += s.w.x * dt; s.a.y += s.w.y * dt; s.a.z += s.w.z * dt; if (s.p.y < 0.03 && s.v.y < 0) { s.p.y = 0.03; s.v.y *= -0.25; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.3); } } O.position.copy(s.p); O.rotation.copy(s.a); O.scale.setScalar(lebt ? s.gr * Math.min(1, (s.dauer - s.t) * 3) : 0); O.updateMatrix(); this.splitter.setMatrixAt(i, O.matrix); });
+    this.S_.forEach((s, i) => { s.t += dt; const lebt = s.t < s.dauer; if (lebt) { an++; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.a.x += s.w.x * dt; s.a.y += s.w.y * dt; s.a.z += s.w.z * dt; if (s.p.y < s.boden && s.v.y < 0) { s.p.y = s.boden; s.v.y *= -0.25; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.3); } } O.position.copy(s.p); O.rotation.copy(s.a); O.scale.setScalar(lebt ? s.gr * Math.min(1, (s.dauer - s.t) * 3) : 0); O.updateMatrix(); this.splitter.setMatrixAt(i, O.matrix); });
     this.splitter.instanceMatrix.needsUpdate = true; if (!an) this.splitter.visible = false;
   }
   // Risse: ein Aufruf für alle Platten. dat = Fortschritt, Saat, Radius
@@ -74,25 +78,33 @@ export class Eis {
     const o = V(p.x, 0.05, p.z), F = this.effekte; this.splittern(o, p.r); F.splitter(o.clone(), { n: 40, farbe: '#a9d6e4', stoff: 'wasser', tempo: 5, richtung: V(0, 1.1, 0), dauer: 0.7, groesse: 0.09 });
     F.rauch(o.clone().setY(0.25), { n: 12, farbe: '#cfe0ea', groesse: 1.3, dauer: 1.3, tempo: 1.6 }); toene.spiele('eis_bricht', { p: o, pegel: 1.1 }); toene.spiele('wasser_wurf', { p: o, pegel: 0.7, tief: 2, nach: 0.08 });
   }
-  zufrieren(p) { p.z_ = GANZ; p.u = 0; p.t = 0; p.c.setEnabled(true); p.g.visible = true; for (const s of p.s) s.visible = false; }
-  zuruecksetzen() { for (const p of this.P) this.zufrieren(p); }
+  zufrieren(p) { p.z_ = GANZ; p.steckt = false; p.u = 0; p.t = 0; p.c.setEnabled(true); p.g.visible = true; for (const s of p.s) s.visible = false; }
+  zuruecksetzen() { this.taucht = null; for (const p of this.P) { p.bleibt = false; this.zufrieren(p); if (p.art === UNTEN) { this.brechen(p, true); p.bleibt = true; p.t = 9; } } }
+  // Für große Gegner: die Platte, die eine Stelle berührt (m: Zugabe zum Radius), ganz oder offen
+  platte(x, z, m = 0, offen = false) { return this.P.find(p => (p.z_ === OFFEN) === offen && p.art < 2 && Math.hypot(x - p.x, z - p.z) < p.r + m) || null; }
+  // Ein großer Gegner bricht bis zur Hüfte ein: Solange er steckt, halten ihn die Schollen und man kann darauf stehen. Kommt er frei, ist es ein Loch
+  einbrechen(p) { if (p.z_ !== GANZ || p.steckt) return; p.steckt = true; p.u = 1; const o = V(p.x, 0.05, p.z); this.splittern(o, p.r, 60); this.effekte.splitter(o.clone(), { n: 60, farbe: '#a9d6e4', stoff: 'wasser', tempo: 7, richtung: V(0, 1.3, 0), dauer: 0.9, groesse: 0.12 }); toene.spiele('eis_bricht', { p: o, pegel: 1.3 }); toene.spiele('wasser_wurf', { p: o, pegel: 1.1, tief: 5, nach: 0.06 }); }
+  freigeben(p) { if (!p.steckt) return; p.steckt = false; this.brechen(p); }
+  // Schlag aufs Eis: alles Dünne im Kreis bricht. dick: auch die dicken Platten, sie bleiben offen
+  aufschlagen(x, z, r, dick = false) { let n = 0; for (const p of this.P) if (p.z_ === GANZ && p.art < 2 && !p.steckt && (p.art !== DICK || dick) && Math.hypot(x - p.x, z - p.z) < p.r + r) { this.brechen(p); if (p.art === DICK) p.bleibt = true; n++; } return n; }
 
   // H: alle Helden [{ id, fuss, tot }], ich: der eigene { fuss, tot }
   schritt(dt, H, ich, gast) {
-    this.uhr += dt;
+    this.uhr += dt; this.gast = gast;
     for (const p of this.P) {
       p.t += dt; const drauf = (q, m = 1) => Math.hypot(q.x - p.x, q.z - p.z) < p.r * m;
       if (p.z_ === GANZ) {
         if (!gast) {
           let last = 0; for (const h of H) if (!h.tot && Math.abs(h.fuss.y) < 0.3 && drauf(h.fuss, 0.95)) last += 1;
           for (const g of this.gegner.liste) if (g.aktiv && !g.tot && !g.liegt && g.zustand !== 'lauern' && Math.abs(g.p.y) < 0.4 && drauf(g.p, 0.95)) last += g.schwer ? E.schwer : 1;
-          if (last) { p.u += dt * last / E.haelt; if (p.u >= 1) this.brechen(p); } else p.u = Math.max(0, p.u - dt / E.ruhe);
+          if (p.steckt) p.u = 1; else if (last && p.art !== DICK) { p.u += dt * last / E.haelt; if (p.u >= 1) this.brechen(p); } else p.u = Math.max(0, p.u - dt / E.ruhe);
         }
         if (p.z_ === GANZ && p.u > 0.02 && p.u > p.alt) { if ((p.knackT -= dt) <= 0) { p.knackT = 0.34 - 0.16 * p.u; toene.spiele('eis_knackt', { p: V(p.x, 0, p.z), pegel: 0.55 + 0.5 * p.u }); } } else p.knackT = Math.min(p.knackT, 0.02); p.alt = p.u;
       } else {
         if (!gast) {
           for (const g of this.gegner.liste) if (g.aktiv && !g.tot && drauf(g.p) && g.p.y < -0.5) this.faellt(p, g);
-          if (p.t > E.zu && !H.some(h => drauf(h.fuss, 1.05) && h.fuss.y < 0.3) && !this.gegner.liste.some(g => g.aktiv && !g.tot && drauf(g.p, 1.05) && g.p.y < 0.3)) this.zufrieren(p);
+          if (p.paar && p.paar.z_ === GANZ && H.some(h => !h.tot && drauf(h.fuss) && h.fuss.y < -0.5)) this.brechen(p.paar);
+          if (p.t > E.zu && !p.bleibt && !H.some(h => drauf(h.fuss, 1.05) && h.fuss.y < 0.3) && !this.gegner.liste.some(g => g.aktiv && !g.tot && drauf(g.p, 1.05) && g.p.y < 0.3)) this.zufrieren(p);
         }
       }
       this.bild(p);
@@ -116,18 +128,23 @@ export class Eis {
     const p = this.P.find(p => Math.hypot(ich.fuss.x - p.x, ich.fuss.z - p.z) < p.r * 1.05); if (!p || ich.fuss.y > -0.5 || S.klettern) { this.imT = 0; return; }
     if (!this.imT) { const o = ich.fuss.clone().setY(0); this.effekte.splitter(o, { n: 34, farbe: '#9fcede', stoff: 'wasser', tempo: 4.8, richtung: V(0, 1.2, 0), dauer: 0.8, groesse: 0.1 }); toene.spiele('wasser_wurf', { p: o, pegel: 0.9, tief: 1 }); }
     if ((this.imT += dt) < 0.42) return; this.imT = 0;
-    const r = this.rand(p, ich.fuss), x = r.x - ich.fuss.x, z = r.z - ich.fuss.z, l = Math.hypot(x, z) || 1; this.gegner.beiTreffer?.({ schaden: E.schaden, richtung: V(x / l, 0, z / l), wucht: 0, schwer: false, von: null, ziel: null });
+    const auf = this.taucht === p; this.taucht = null;
+    if (p.paar && !auf) {   // Tauchgang: unter dem Rumpf hindurch zum anderen Loch
+      const q = this.taucht = p.paar; if (q.z_ === GANZ && !this.gast) this.brechen(q); this.gegner.beiTreffer?.({ schaden: E.schaden / 2, richtung: V(0, 0, 1), wucht: 0, schwer: false, von: null, ziel: null });
+      S.v.set(0, 0, 0); S.vy = 0; S.klettern = { t: 0, dauer: 1.15, ziel: { x: q.x - ich.fuss.x, y: Math.min(-0.1, -1.25 - ich.fuss.y), z: q.z - ich.fuss.z }, weg: { x: 0, y: 0, z: 0 } }; toene.spiele('wasser_wurf', { p: ich.fuss.clone().setY(0), pegel: 0.5, tief: 5 }); return;
+    }
+    const r = p.aus && auf ? p.aus.clone() : this.rand(p, auf ? { x: p.x + (p.x - (p.paar?.x ?? p.x)), z: p.z + (p.z - (p.paar?.z ?? p.z)) } : ich.fuss), x = r.x - ich.fuss.x, z = r.z - ich.fuss.z, l = Math.hypot(x, z) || 1; if (!auf) this.gegner.beiTreffer?.({ schaden: E.schaden, richtung: V(x / l, 0, z / l), wucht: 0, schwer: false, von: null, ziel: null });
     S.v.set(0, 0, 0); S.vy = 0; S.blick = Math.atan2(x, z); S.klettern = { t: 0, dauer: 0.85, ziel: { x, y: r.y - ich.fuss.y + 0.12, z }, weg: { x: 0, y: 0, z: 0 } }; S.ereignis = 'kante'; S.klamm = E.klamm + 0.85;
     if (!this.gesagt) { this.gesagt = true; this.gegner.meldung = { text: 'Klamm', unter: 'Das Wasser ist eiskalt, du bist für einen Augenblick langsam' }; }
   }
 
   bild(p) {
-    const i = p.i, auf = p.z_ === OFFEN, zu = auf ? glatt((p.t - E.zu + E.friert) / E.friert) : 0; this.dat.setX(i, auf ? 0 : 0.3 + 0.7 * p.u);
+    const i = p.i, auf = p.z_ === OFFEN, zu = auf && !p.bleibt ? glatt((p.t - E.zu + E.friert) / E.friert) : 0; this.dat.setX(i, auf || p.art === DICK ? 0 : 0.3 + 0.7 * p.u);
     if (!auf) return;
     p.s.forEach((s, k) => { const d = s.userData, w = this.uhr * 1.1 + d.a * 3, e = glatt(p.t / 0.5), aus = 1 - zu; s.position.set(d.x + Math.cos(d.a) * 0.12 * Math.min(1, p.t), E.wasser + 0.05 * Math.sin(w) - 0.02 + 0.28 * (1 - e) + zu * 0.3, d.z + Math.sin(d.a) * 0.12 * Math.min(1, p.t)); s.rotation.set(aus * (0.10 * Math.sin(w * 0.8) + 0.5 * (1 - e) * Math.cos(d.a)), d.a, aus * (0.09 * Math.cos(w) + 0.5 * (1 - e) * Math.sin(d.a))); s.scale.set(d.gr * (1 + zu * 0.5), 1, d.gr * (1 + zu * 0.5)); });
     if (zu > 0) { p.g.visible = true; p.g.position.y = 0.014 - 0.1 * (1 - zu); p.g.scale.set(p.r * (0.55 + 0.45 * zu), 1, p.r * (0.55 + 0.45 * zu)); } else { p.g.visible = false; p.g.scale.set(p.r, 1, p.r); }
   }
 
-  stand() { return this.P.map(p => p.z_ === OFFEN ? -r2(Math.max(0.01, p.t)) : r2(p.u)); }
-  folgen(L) { if (L) this.P.forEach((p, i) => { const e = L[i]; if (e == null) return; if (e < 0) { if (p.z_ !== OFFEN) this.brechen(p, -e > 2); p.t = -e; } else { if (p.z_ === OFFEN) this.zufrieren(p); p.u = e; } }); }
+  stand() { return this.P.map(p => p.z_ === OFFEN ? -r2(Math.max(0.01, p.t)) : p.steckt ? 2 : r2(p.u)); }
+  folgen(L) { if (L) this.P.forEach((p, i) => { const e = L[i]; if (e == null) return; if (e < 0) { if (p.z_ !== OFFEN) this.brechen(p, -e > 2); p.t = -e; p.bleibt = p.art === DICK || p.art === UNTEN; } else { if (p.z_ === OFFEN) this.zufrieren(p); if (e > 1.5) this.einbrechen(p); else p.steckt = false; p.u = Math.min(1, e); } }); }
 }

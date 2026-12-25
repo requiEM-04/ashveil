@@ -1,6 +1,6 @@
 // Aussehen je Element für das Heldenbild im Hauptmenü: dieselbe Rechnung wie js/element56.js, dort als Knoten für den Zeichner des Spiels,
 // hier als GLSL für das klassische three des Menüs. Adern glimmen schwach mit dem Atem, Verderbnis zeigt nur das Spiel.
-import { ART56, werteVon } from '../js/element56_daten.js?v=n0.129';
+import { ART56, werteVon } from '../js/element56_daten.js?v=n0.130';
 
 const KOPF = `
 uniform vec3 elFarbe, elHell, elMal, elDazu, elTot; uniform float elWuchs, elRuhe, elKraft, elSchritt, elRand, elRau, elMetall, elFront, elAbkling, elStahl;

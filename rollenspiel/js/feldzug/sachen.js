@@ -38,6 +38,12 @@ export const SACHEN = {
   // Dritter Akt
   kettenring: { platz: 'talisman', titel: 'Aufgebogener Ring', werte: { schutz: 0.05, sieg: 5 }, probe: { wille: 1 }, preis: 260, herkunft: 'Vom Kettenmeister vor der Sperre' },
   wachmantel: { platz: 'ruestung', titel: 'Mantel der Wache', werte: { schutz: 0.1, lauf: 0.03 }, preis: 280, herkunft: 'Von der Sperre im Kaltfjord' },
+  ankerstahl: { platz: 'waffe', titel: 'Splitter vom Anker', werte: { schaden: 0.12, sieg: 3 }, preis: 300, herkunft: 'Vom Ankerträger gebrochen' },
+  fellstiefel: { platz: 'ruestung', titel: 'Gefütterte Stiefel', werte: { schutz: 0.06, lauf: 0.07 }, preis: 290, herkunft: 'Aus dem Kielraum am Ankerplatz' },
+  // Eskils Kisten am Hafenfeuer (Insel 22)
+  harpunenstahl: { platz: 'waffe', titel: je('Harpunenstahl', 'Lauf aus Harpunenstahl', 'Tinte aus Tran und Ruß'), werte: { schaden: 0.11, abkling: 0.05, lauf: 0.02 }, preis: 560, stufe: 6, markt: 'fjord' },
+  oelzeug: { platz: 'ruestung', titel: 'Ölzeug des Lotsen', werte: { schutz: 0.11, abkling: 0.03 }, preis: 520, stufe: 6, markt: 'fjord' },
+  senkblei: { platz: 'talisman', titel: 'Altes Senkblei', werte: { schutz: 0.04, ulti: 0.14 }, probe: { bew: 1 }, preis: 460, stufe: 6, markt: 'fjord' },
   // Belohnungen fürs Archiv (Aufträge): vier Parteien, vier Talismane
   reliquie: { platz: 'talisman', titel: 'Reliquie', werte: { sieg: 7 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank aus Rom' },
   schutzzeichen: { platz: 'talisman', titel: 'Schutzzeichen', werte: { schutz: 0.06 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank der Häuser der Weisheit' },
@@ -67,14 +73,14 @@ export const BEUTE = {
   nachtgaenger: { taler: [8, 14], trank: 0.14, sache: 0.06, aus: ['muenze', 'pfote', 'leicht'] },
   kettenmeister: { taler: [26, 38], trank: 0.4, sache: 0.3, aus: ['ring', 'meister'] },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' }, sperre: { taler: 130, sache: 'kettenring' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' }, sperre: { taler: 130, sache: 'kettenring' }, anker: { taler: 140, sache: 'ankerstahl' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
   truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 }, truhe_hospiz: { taler: 70, trank: 1 }, truhe_safra: { taler: 75, trank: 1 }, truhe_quelle: { taler: 80, trank: 2 },
-  truhe_sperre: { taler: 85, sache: 'wachmantel' },
+  truhe_sperre: { taler: 85, sache: 'wachmantel' }, truhe_anker: { taler: 95, sache: 'fellstiefel' },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

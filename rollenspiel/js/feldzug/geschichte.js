@@ -1,21 +1,21 @@
 // Die Geschichte von Akt 1 im Spiel: hängt Gespräche an die Leute der Karte, führt Aufträge und Tagebuch, zeigt Untertitel.
 // Der Stand liegt in lage.js, die Texte in texte/. Jeder Spieler führt seinen eigenen Feldzug, auch im Raum.
 import * as T from 'drei';
-import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.129';
-import { Gespraech } from './gespraech.js?v=n0.129';
-import { Tagebuch } from './tagebuch.js?v=n0.129';
-import { AUFTRAEGE, liste } from './auftraege.js?v=n0.129';
-import { verlassenErlauben } from '../browser_tasten.js?v=n0.129';
-import { Mannschaft, gefallen } from './helfer.js?v=n0.129';
-import { Pforte } from './pforte.js?v=n0.129';
-import * as LAGER from './texte/lager.js?v=n0.129';
-import * as KLOSTER from './texte/kloster.js?v=n0.129';
-import * as BRUECKE from './texte/bruecke.js?v=n0.129';
-import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.129';
-import { Buecher } from './buecher.js?v=n0.129';
-import { Schluss } from './schluss.js?v=n0.129';
-import { bilanzNeu } from './bilanz.js?v=n0.129';
-import { ortNeu } from './ort.js?v=n0.129';
+import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.130';
+import { Gespraech } from './gespraech.js?v=n0.130';
+import { Tagebuch } from './tagebuch.js?v=n0.130';
+import { AUFTRAEGE, liste } from './auftraege.js?v=n0.130';
+import { verlassenErlauben } from '../browser_tasten.js?v=n0.130';
+import { Mannschaft, gefallen } from './helfer.js?v=n0.130';
+import { Pforte } from './pforte.js?v=n0.130';
+import * as LAGER from './texte/lager.js?v=n0.130';
+import * as KLOSTER from './texte/kloster.js?v=n0.130';
+import * as BRUECKE from './texte/bruecke.js?v=n0.130';
+import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.130';
+import { Buecher } from './buecher.js?v=n0.130';
+import { Schluss } from './schluss.js?v=n0.130';
+import { bilanzNeu } from './bilanz.js?v=n0.130';
+import { ortNeu } from './ort.js?v=n0.130';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -61,7 +61,7 @@ class Untertitel {
 export function geschichte(k) {
   if (k.karte !== 'elbfurt' || k.test) return {};
   const I = String(k.insel);
-  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.129', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
+  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.130', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
 
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
   const U = new Untertitel(() => globalThis.HANDY?.an && performance.now() < (k.anzeige?.meldungBis || 0)), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);

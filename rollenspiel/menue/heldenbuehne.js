@@ -4,10 +4,10 @@
 // Baut auf profilheld.js auf (Skelett, Waffen, Stoff) und auf buehnenbild.js (Leuchten, Schwaden, Arme, Blitze, Boden).
 // Alles hängt an this.zeit und den Schrittweiten, nichts am Zufall des Augenblicks: gleiche Zeit, gleiches Bild (für Filme und Prüfungen).
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.129';
-import { ELEMENT56 } from '../js/element56_daten.js?v=n0.129';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.129';
-import { lin, RAUSCH, Blaetter, Schwarm, Arme, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.129';
+import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.130';
+import { ELEMENT56 } from '../js/element56_daten.js?v=n0.130';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.130';
+import { lin, RAUSCH, Blaetter, Schwarm, Arme, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.130';
 
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
@@ -129,7 +129,7 @@ export class HeldenBuehne extends ProfilHeld {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
       const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb', K = KLASSE[klasse];
-      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.129').catch(() => null)]), f = await this.figurBauen(true);
+      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.130').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
       const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], halter: null };
       if (element) elementVorbereiten(g.scene);

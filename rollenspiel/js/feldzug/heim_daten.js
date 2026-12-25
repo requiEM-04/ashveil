@@ -1,6 +1,6 @@
 // Heimgesuchte Inseln (heim.js): Ränge, Lohn und was eine Insel dafür vergessen muss. Reine Daten ohne Browser-Zustand.
 // Namen und Zahlen sind Vorschläge (Heimsuchung, Blutmond, Aschesplitter, Verfolger sind erfunden und austauschbar).
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.129';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.130';
 
 export const HOECHSTER = 3;
 // gibt/nimmt: Faktor auf den Schaden, den der Held macht und nimmt; mehr: zusätzliche Gegner je Gruppe; glut: Gefallene platzen;

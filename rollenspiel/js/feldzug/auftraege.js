@@ -9,6 +9,16 @@ export const AUFTRAEGE = {
     ziel: L => L.merke('w21_bericht') ? null : L.merke('w21_sperre') ? 'Entscheide vor dem offenen Tor über die neun Wartenden' : 'Steig auf die Sperre und zünde die drei Leuchtfeuer an',
     schritte: [['Den Kaltfjord erreichen', war(21)], ['Die drei Leuchtfeuer anzünden und den Ansturm überstehen', ist('w21_sperre')], ['Über die neun Wartenden entscheiden', ist('w21_bericht')]],
   },
+  anker: {
+    name: 'Der Ankerplatz', haupt: true,
+    ziel: L => L.merke('w22_bericht') ? null : L.merke('w22_feuer') ? (L.merke('w22_kerbholz') ? 'Sprich mit Eskil am Hafenfeuer' : 'Sieh dich im Bootshaus um') : L.merke('w22_anker') ? 'Zünde das Leuchtfeuer auf dem Hafenkopf an' : 'Finde zwischen den Schiffen einen Weg zum Hafenbecken',
+    schritte: [['Den Ankerplatz erreichen', war(22)], ['Den Ankerträger besiegen', ist('w22_anker')], ['Das Leuchtfeuer auf dem Hafenkopf anzünden', ist('w22_feuer')], ['Mit Eskil über das Kerbholz reden', ist('w22_bericht')]],
+  },
+  linie: {
+    name: 'Zwei Feuer in einer Linie',
+    ziel: L => L.merke('w22_feuer', 'w23_feuer') ? null : L.merke('w22_feuer') ? 'Zünde das zweite Leuchtfeuer oben am Rabenstieg an' : 'Zünde das Leuchtfeuer am Ankerplatz an',
+    schritte: [['Das Hafenfeuer anzünden', ist('w22_feuer')], ['Das Feuer am Rabenstieg anzünden', ist('w23_feuer')]],
+  },
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
   quelle: {
     name: 'Die alte Quelle', haupt: true,
