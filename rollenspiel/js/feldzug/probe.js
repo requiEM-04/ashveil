@@ -1,6 +1,6 @@
 // Proben im Gespräch und an Spuren: 2W6 + Wert gegen ein Ziel, mit den 3D-Würfeln des Kartenspiels (js/wuerfel.js, dort stumm; Töne: wurfTon). Im Kampf wird nie gewürfelt.
-import { spiele } from '../kampf/toene_datei.js?v=n0.122';
-import { bereich } from './stand.js?v=n0.122';
+import { spiele } from '../kampf/toene_datei.js?v=n0.123';
+import { bereich } from './stand.js?v=n0.123';
 let laden = null;
 // Die Würfel samt eigenem three.js kommen erst, wenn ein Gespräch eine Probe anbietet; ohne sie bleiben die Zahlen
 export const vorladen = () => laden ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); laden = null; return null; });
@@ -18,11 +18,10 @@ export function wuerfeln(teile, ziel, fest = null) {
   return { w, plus, summe, ziel, teile, krit, patzer, gut: krit || (!patzer && summe >= ziel) };
 }
 
-// Aufschläge der Würfel wie im Bild (wuerfel.js: BOGEN, w.D = Flugzeit in s, Stärke 1 · 0,5 · 0,22)
-function wurfTon(wuerfel) {
-  const l = wuerfel.flatMap(w => [[w.D * 0.36, 1], [w.D * 0.64, 0.5], [w.D * 0.83, 0.22]]).sort((a, b) => a[0] - b[0]);
-  for (const [nach, pegel] of l) spiele('wuerfel', { nach, pegel });
-}
+// Erst in der Hand schütteln, dann werfen. Ohne Ton keine Pause
+export async function schuetteln() { if (spiele('becher')) await new Promise(r => setTimeout(r, 550)); }
+// Jeder Würfel klingt ab seinem ersten Aufschlag (wuerfel.js: BOGEN, w.D = Flugzeit in s, f = Zeitmaß des Wurfs), das Auskullern steckt in der Aufnahme
+export function wurfTon(wuerfel, f = 1) { wuerfel.forEach((w, i) => spiele('wuerfel', { nach: w.D * 0.36 * f, pegel: 1 - 0.15 * i })); }
 
 export class ProbeBild {
   constructor(el) {   // el: Kasten im Gespräch
@@ -40,6 +39,7 @@ export class ProbeBild {
     if (M) {
       try {
         this.brett ||= new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen'));
+        await schuetteln(); if (nr !== this.nr) return false;
         await new Promise(r => {
           const z = this.brett.werfen({ werte: p.w, design: bereich('held').wuerfel || M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer }); wurfTon(this.brett.wuerfel.slice(0, p.w.length));
           setTimeout(r, z.markiert * 1000 + 120);

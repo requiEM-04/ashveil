@@ -1,9 +1,9 @@
 // Stufenaufstieg: Stufe 2 bis 7 geben je eine Talentwahl, 1 aus 2 (talente_daten.js). Gewählt wird in der Heldtafel (Taste I), im Lager
 // und auf dem Testgelände darf man umlernen. Die Wahl liegt je Klasse in stand.js (Bereich „talente“) und wirkt über waffen.fk.gaben.
-import { bereich, sichern } from './stand.js?v=n0.122';
-import { heldtafel } from './heldtafel.js?v=n0.122';
-import { TALENTE, STUFEN, WEGE, TASTEN, offene, istGewaehlt } from './talente_daten.js?v=n0.122';
-import { ZEICHEN } from '../kampf/anzeige.js?v=n0.122';
+import { bereich, sichern } from './stand.js?v=n0.123';
+import { heldtafel } from './heldtafel.js?v=n0.123';
+import { TALENTE, STUFEN, WEGE, TASTEN, offene, istGewaehlt } from './talente_daten.js?v=n0.123';
+import { ZEICHEN } from '../kampf/anzeige.js?v=n0.123';
 
 const MAUS = '<svg viewBox="0 0 32 32"><path d="M9 13a7 7 0 0 1 14 0v7a7 7 0 0 1-14 0zM16 6v8M9 14h14"/><path class="voll" d="M10 13a6 6 0 0 1 5-6v6z"/></svg>';
 const HALTEN = '<svg viewBox="0 0 32 32"><path d="M9 13a7 7 0 0 1 14 0v7a7 7 0 0 1-14 0zM16 6v8M9 14h14"/><path class="voll" d="M10 13a6 6 0 0 1 5-6v6z"/><path d="M4 22a13 13 0 0 0 6 7M28 22a13 13 0 0 1-6 7"/></svg>';
