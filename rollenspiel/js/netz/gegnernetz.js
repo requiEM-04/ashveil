@@ -6,7 +6,7 @@
 //  Gäste: rechnen keine Gegner, sie zeigen sie 0,11 s versetzt weich (wie Mitspieler). Eigene Treffer zeigen sie sofort
 //    (Leiste, Aufleuchten, Erfahrung) und schicken sie an den Gastgeber, der sie anwendet und den Tod meldet.
 //  Geht der Gastgeber, übernimmt der nächste nach Eintrittszeit mit dem Stand, den er gerade zeigt.
-//  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
+//  Auf den Inseln (kein Kampfplatz) treffen sich die Spieler nie, auf der Lichtung nicht, solange eine Welle läuft (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
 import * as toene from '../kampf/toene_datei.js?v=n0.122';
@@ -80,7 +80,8 @@ export class GegnerNetz {
       if (this.rolle === 'wirt') this.ev.push({ a: 'x', i: this.i(g), r: g.todR });
     };
     G.abholen = () => { const m = o.abholen(); if (m && this.rolle === 'wirt') this.ev.push({ a: 'm', m }); return m; };
-    for (const n of AKTIONEN) G[n] = (g, ...args) => this.rolle === 'gast' ? this.gastAktion(n, g, args) : o[n](g, ...args);
+    // verweht: ein Schuss auf eine Welle, die weit weg noch lauert, tut im Sturm nichts, auch kein Festhalten und kein Ziehen (sturmbruecke.js)
+    for (const n of AKTIONEN) G[n] = (g, ...args) => g.gr?.verweht?.(g) ? null : this.rolle === 'gast' ? this.gastAktion(n, g, args) : o[n](g, ...args);
   }
 
   // Helden für die Gegner des Gastgebers: der eigene und alle Mitspieler, die man schon sieht (neueste Lage, nicht die versetzte)
@@ -130,7 +131,7 @@ export class GegnerNetz {
     }
     for (const m of this.merk) for (const k in m) delete m[k];
   }
-  get friedlich() { return this.rolle !== 'allein' && this.gegner.phase !== 'ruhe'; }
+  get friedlich() { return this.rolle !== 'allein' && (this.gegner.phase !== 'ruhe' || !(this.gegner.platz.radius > 0)); }
 
   // ---------- Gast: Gegner folgen den Ständen des Gastgebers ----------
   folgen(dt) {
@@ -262,7 +263,7 @@ export class GegnerNetz {
       const g = this.gegner.liste[a.i];
       if (!g || !g.aktiv || g.tot) continue;
       if (a.m === 'feld') { g[a.k] = a.k === 'blind' ? Math.max(g.blind || 0, a.v) : a.v; continue; }
-      if (AKTIONEN.includes(a.m)) this.o[a.m](g, ...auspacken(a.l));
+      if (AKTIONEN.includes(a.m) && !g.gr?.verweht?.(g)) this.o[a.m](g, ...auspacken(a.l));
     }
   }
 
@@ -278,7 +279,7 @@ export class GegnerNetz {
 
   // ---------- Je Bild (aus netz.bild): senden ----------
   bild() {
-    this.mitspieler.friedlich = this.friedlich;
+    this.mitspieler.friedlich = this.friedlich; this.mitspieler.welle = this.gegner.phase !== 'ruhe';
     const G = this.gegner, r = this.raum;
     if (this.rolle === 'gast') {
       // Felder, die die eigenen Waffen gesetzt haben, an den Gastgeber (danach zurück, damit ein neuer Wert wieder auffällt)

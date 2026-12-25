@@ -20,6 +20,7 @@
     12: ['Die Palmengärten', 'Zwei Gärten, ein Kanal, eine Speicherburg'],
     13: ['Die trockenen Schluchten', 'Klamm, Felsbogen und Talkessel'],
     14: ['Das Hospiz von Safra', 'Dächer, Krankensaal und Innenhof'],
+    15: ['Die Brücke von Safra', 'Flussbett, Bögen und Sandsturm'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [

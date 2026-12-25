@@ -308,7 +308,7 @@ async function start() {
   // Zu zweit: der andere Held, gebaut wie die Gegner vor dem Anhängen der Waffen; ist ein Ziel wie Puppen und Gegner
   const mitspieler = new Mitspieler({ szene: grafik.szene, welt, kamera: grafik.kamera, vorlage: held, effekte, loader });
   // Großer Gegner der Insel (marker.boss, kampf/grosse.js): eigene Ziele-Gruppe mit Schwachstellen
-  const boss = await grosserGegner({ szene: grafik.szene, welt, gegner, effekte, marker: marker?.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z) }, loader, KARTE.gemerkt);
+  const boss = await grosserGegner({ szene: grafik.szene, welt, gegner, effekte, marker: marker?.boss, karte: marker, hoehe: (x, z) => KARTE.hoehe(x, z), stufe: grafik.stufe }, loader, KARTE.gemerkt);
   const ziele = new Ziele(...[puppen, strohmaenner, arenaStroh, gegner, boss, mitspieler].filter(Boolean));
   const gezeichnet = new Gezeichnet(grafik.szene, grafik.kamera);
   // Zauber mit echtem Feuer (Volumen), Funken, Rauch, Blitz und Schlund; auf „leicht“ mit weniger Schritten im Feuer
@@ -411,7 +411,7 @@ async function start() {
     }
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
-  // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), während einer Welle treffen sich Spieler nicht
+  // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), auf den Inseln und während einer Welle treffen sich Spieler nicht
   const netz = NETZ = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner, raumWeiter: RAUM_WEITER });
   netz.beiStufe = f => { if (aufstieg.t < 0) aufstieg.los(f.z.p, () => f.gesehen ? f.z.p : null); };
   netz.beiTreffer = gegner.beiTreffer;
@@ -422,6 +422,7 @@ async function start() {
     const o = netz.abtaster.original.e;
     boss.fx = Object.fromEntries(['strahl', 'ring', 'rauch', 'funken', 'splitter', 'blitz', 'feuer', 'feuerspur', 'muendung', 'leuchtspur', 'wucht'].map(n => [n, o[n] || effekte[n].bind(effekte)]));
     boss.element = () => waffen.E?.art || null;
+    boss.steuerung = steuerung; boss.tageszeit = tageszeit;   // Sturm (kampf/sturmbruecke.js): schiebt den eigenen Helden und färbt die Luft
     boss.netz = netz.gegnerNetz;
     if (netz.gegnerNetz) netz.gegnerNetz.boss = boss;
   }
