@@ -29,8 +29,8 @@ export const SACHEN = {
   wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { schutz: 0.1, sieg: 3 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
   glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { schaden: 0.05, sieg: 4 }, preis: 220, herkunft: 'Vom Kanonenträger' },
   // Erbstücke der Heimsuchung (heim_daten.js ERBE): eines je Region, wenn alle ihre Inseln einmal gebrochen sind
-  glutherz: { platz: 'talisman', titel: 'Gezähmtes Glutherz', werte: { glutherz: 18, schaden: 0.03 }, fest: true, erbe: true, herkunft: 'Aus der Asche der Elbfurt' },
-  spurhaut: { platz: 'ruestung', titel: 'Haut des Verfolgers', werte: { schutz: 0.12, erster: 0.35 }, fest: true, erbe: true, herkunft: 'Aus dem Staub des Wadi Zahir' },
+  glutherz: { platz: 'talisman', titel: 'Gezähmtes Glutherz', werte: { glutherz: 28, schaden: 0.03 }, fest: true, erbe: true, herkunft: 'Aus der Asche der Elbfurt' },
+  spurhaut: { platz: 'ruestung', titel: 'Haut des Verfolgers', werte: { erster: 0.35, schutz: 0.12 }, fest: true, erbe: true, herkunft: 'Aus dem Staub des Wadi Zahir' },
   // Waren des Südens: der Händler vor dem Hospiz (Insel 14). So stark wie Beute von großen Gegnern, aber anders gemischt
   damast: { platz: 'waffe', titel: je('Gewässerter Stahl', 'Gewundener Lauf', 'Goldtinte'), werte: { schaden: 0.1, abkling: 0.05 }, preis: 420, stufe: 5, markt: 'sueden' },
   seide: { platz: 'ruestung', titel: 'Gesteppte Seide', werte: { schutz: 0.09, lauf: 0.05 }, preis: 380, stufe: 5, markt: 'sueden' },
