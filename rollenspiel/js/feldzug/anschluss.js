@@ -8,18 +8,19 @@
 // k: karte, insel, von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang (Inselwechsel, elbfurt.js)
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
-import { weg } from './weg.js?v=n0.126';
-import { beutel } from './beutel.js?v=n0.126';
-import { markt } from './markt.js?v=n0.126';
-import { vergangenheit } from './vergangenheit.js?v=n0.126';
-import { geschichte } from './geschichte.js?v=n0.126';
-import { wadi } from './wadi.js?v=n0.126';
-import { folgen } from './folgen.js?v=n0.126';
-import { schwierigkeit } from './schwierigkeit.js?v=n0.126';
-import { bilanz } from './bilanz.js?v=n0.126';
-import { gemeinsam } from './gemeinsam.js?v=n0.126';
+import { weg } from './weg.js?v=n0.127';
+import { beutel } from './beutel.js?v=n0.127';
+import { markt } from './markt.js?v=n0.127';
+import { vergangenheit } from './vergangenheit.js?v=n0.127';
+import { geschichte } from './geschichte.js?v=n0.127';
+import { wadi } from './wadi.js?v=n0.127';
+import { fjord } from './fjord.js?v=n0.127';
+import { folgen } from './folgen.js?v=n0.127';
+import { schwierigkeit } from './schwierigkeit.js?v=n0.127';
+import { bilanz } from './bilanz.js?v=n0.127';
+import { gemeinsam } from './gemeinsam.js?v=n0.127';
 
-const BAUSTEINE = [weg, beutel, markt, vergangenheit, geschichte, wadi, folgen, schwierigkeit, bilanz, gemeinsam];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
+const BAUSTEINE = [weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, folgen, schwierigkeit, bilanz, gemeinsam];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
   k.dienste = {};

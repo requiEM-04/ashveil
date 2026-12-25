@@ -2,7 +2,7 @@
 // statt einem je Teil und Detailstufe. Die Plätze stehen fest; der Verteiler (elbfurt.js lagerLod) schaltet je Platz nur die
 // Detailstufe um oder ihn ganz weg. Schatten wirft hier nichts (auf „leicht“ macht das schattenwurf.js).
 import * as T from 'drei';
-import { durchsicht } from './durchsicht.js?v=n0.126';
+import { durchsicht } from './durchsicht.js?v=n0.127';
 
 const _m = new T.Matrix4(), _t = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
 

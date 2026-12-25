@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.126';
-import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.126';
-import { Lobby } from './lobby.js?v=n0.126';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.126';
-import { Tafel } from './tafel.js?v=n0.126';
-import { GegnerNetz } from './gegnernetz.js?v=n0.126';
-import { profilbildMachen } from './profilbild.js?v=n0.126';
+import { Konto } from './konto.js?v=n0.127';
+import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.127';
+import { Lobby } from './lobby.js?v=n0.127';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.127';
+import { Tafel } from './tafel.js?v=n0.127';
+import { GegnerNetz } from './gegnernetz.js?v=n0.127';
+import { profilbildMachen } from './profilbild.js?v=n0.127';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -254,4 +254,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.126';
+export { Mitspieler } from './mitspieler.js?v=n0.127';

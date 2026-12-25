@@ -2,7 +2,7 @@
 // Mit „Wechsel an“ läuft die Uhr von selbst (ein ganzer Tag in DAUER Sekunden), sonst bleibt es bei der gewählten Zeit.
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
-import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.126';
+import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.127';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
 const DAUER = 20 * 60;            // Sekunden für 24 Stunden
@@ -26,6 +26,13 @@ export const STIMMUNG = [
   { ...MITTAG, h: 0.4 },
   { ...MITTAG, h: 1.0 },
 ];
+// Langer Winter im Norden (stimmung.polar): Die Sonne kommt nicht über den Rand. „Tag“ ist blaue Dämmerung mit einem warmen Streif im Süden, „Nacht“ die
+// Nordlichtnacht. Schnee wirft viel Licht zurück, darum helles unten und weiche Schatten.
+const POLARNACHT = { horizont: '#24424f', zenit: '#050a14', schein: '#7f9cc0', wolkeHell: '#3d5566', wolkeDunkel: '#0d1722', bedeckt: 0.34,
+  oben: '#86a4bc', unten: '#4a5f70', seite: '#3d5a66', hemi: 1.15, licht: '#b4cfe6', staerke: 2.1, sicht: 190, belichtung: 1.0 };
+const POLARTAG = { horizont: '#7c90a8', zenit: '#1c3254', schein: '#e8935f', wolkeHell: '#b59a96', wolkeDunkel: '#34455c', bedeckt: 0.56,
+  oben: '#8fabd0', unten: '#5d6f86', seite: '#8a6a62', hemi: 1.12, licht: '#e6bda2', staerke: 1.75, sicht: 230, belichtung: 0.95 };
+const POLAR = [{ ...POLARNACHT, h: -1.0 }, { ...POLARNACHT, h: -0.3 }, { ...POLARTAG, h: 0.1, horizont: '#8a7a88', zenit: '#14233f', schein: '#e07a4c', licht: '#dc9c86', staerke: 1.45, hemi: 1.0 }, { ...POLARTAG, h: 0.5 }, { ...POLARTAG, h: 1.0 }];
 const FARBEN = ['horizont', 'zenit', 'schein', 'wolkeHell', 'wolkeDunkel', 'oben', 'unten', 'seite', 'licht'];
 const F = {};
 const farbe = hex => F[hex] || (F[hex] = new T.Color(hex));
@@ -108,8 +115,9 @@ export class Tageszeit {
     const g = this.g, w = (this.uhr - 6) / 24 * Math.PI * 2;
     const h = Math.sin(w);                       // Sonnenhöhe
     // Stimmung zwischen den Stützpunkten mischen
-    let i = 0; while (i < STIMMUNG.length - 2 && h > STIMMUNG[i + 1].h) i++;
-    const a = STIMMUNG[i], b = STIMMUNG[i + 1], t = glatt(a.h, b.h, h), zahl = k => a[k] + (b[k] - a[k]) * t;
+    const polar = !!this.stimmung?.polar, S_ = polar ? POLAR : STIMMUNG;
+    let i = 0; while (i < S_.length - 2 && h > S_[i + 1].h) i++;
+    const a = S_[i], b = S_[i + 1], t = glatt(a.h, b.h, h), zahl = k => a[k] + (b[k] - a[k]) * t;
     const c = this.c;
     for (const k of FARBEN) c[k].copy(farbe(a[k])).lerp(farbe(b[k]), t);
     // Stimmung der Insel: nachts stärker (dann trägt die Farbe die Szene), am Tag dezenter
@@ -123,7 +131,7 @@ export class Tageszeit {
       toenen(c.oben, f, k * (st.himmel ?? 0.45)); toenen(c.unten, f, k * (st.boden ?? 0.3)); toenen(c.seite, f, k * 0.4); toenen(c.licht, f, k * (st.licht ?? 0.3));
     }
     // Zwischen Abendrot und Nachtblau mischt sich sonst grelles Violett in den Dunst: in der Dämmerung Dunst und Himmelslicht vergrauen
-    const daemmer = glatt(-0.3, -0.12, h) * (1 - glatt(-0.02, 0.14, h));
+    const daemmer = polar ? 0 : glatt(-0.3, -0.12, h) * (1 - glatt(-0.02, 0.14, h));
     if (daemmer > 0) { vergrauen(c.horizont, 0.62 * daemmer); vergrauen(c.oben, 0.45 * daemmer); vergrauen(c.zenit, 0.25 * daemmer); vergrauen(c.wolkeDunkel, 0.3 * daemmer);
       // danach in die Abendfarbe der Insel (abend), sonst stand die Furt in der Dämmerung grau wie Beton
       if (st?.abend) { const f = farbe(st.abend); toenen(c.horizont, f, 0.4 * daemmer); toenen(c.oben, f, 0.25 * daemmer); } }
@@ -145,7 +153,14 @@ export class Tageszeit {
     const az = w - 2.35, hs = Math.max(0.17, h * 0.6), q = Math.sqrt(1 - hs * hs);
     _s.set(Math.cos(az) * q, hs, Math.sin(az) * q);
     g.sonnenRichtung.copy(MOND).lerp(_s, glatt(-0.14, 0.0, h)).normalize();
+    if (polar) {   // im Süden (+z), knapp über dem Rand; das Licht kommt etwas höher her, sonst lägen Tal und Sperre ganz im Schatten der Berge
+      const q = (this.uhr - 12) / 24 * Math.PI * 1.5; _s.set(Math.sin(q) * 0.92, 0.46, Math.cos(q) * 0.92 * (this.stimmung.polarSeite ?? 1)).normalize();
+      g.sonnenRichtung.copy(MOND).lerp(_s, glatt(-0.2, 0.05, h)).normalize();
+    }
     LUFT.gestirn.value.copy(g.sonnenRichtung);
+    if (polar && nachts < 0.98) LUFT.gestirn.value.setY(LUFT.gestirn.value.y * (0.12 + 0.88 * nachts)).normalize();   // der Schein steht am Horizont
+    LUFT.scheibe.value = polar ? 0 : 1; LUFT.nord.value = st?.nordlicht ? st.nordlicht * (0.06 + 0.94 * nachts) : 0;
+    if (st?.nordlicht) { LUFT.nordUnten.value.set(st.nordFarben?.[0] || '#3fe08a'); LUFT.nordOben.value.set(st.nordFarben?.[1] || '#7a3fd0'); }
     GEGENLICHT.value.copy(c.licht).multiplyScalar(staerke * (1 - 0.7 * nachts));
     LAUBTON.value.setRGB(0.86, 0.9, 0.94).multiplyScalar(1 - 0.42 * nachts);
     // Effekte: am hellen Tag deckend, in Dämmerung und Nacht leuchtend (additiv)

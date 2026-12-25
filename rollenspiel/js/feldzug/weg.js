@@ -3,13 +3,13 @@
 // (waffen.fk.gaben: zu, kit, Talente). Speicher (stand.js): Bereich „weg“ { alt, erste, kit: { klasse: { q: 1 } }, neu: ['q'] }, die
 // Talente liegen wie bisher im Bereich „talente“ { wahl: { klasse: [je Zeile] } }.
 // Helden von vor dem Umbau behalten alles: alt = Stufe, mit der sie herüberkamen. Ihre Tasten sind offen, ihre Talente zählen weiter.
-import { bereich, sichern } from './stand.js?v=n0.126';
-import { heldtafel } from './heldtafel.js?v=n0.126';
-import { TALENTE, PLAETZE, WEGE, istGewaehlt, kostet, paar, aktive } from './talente_daten.js?v=n0.126';
-import { HOECHSTE, BEIDE_AB, TAUSCH_AB, MEISTER, ZWEITE, abStufe, punkteBis, bringt, schritt } from './weg_daten.js?v=n0.126';
-import { FAEHIG } from '../kampf/klassen.js?v=n0.126';
-import { ZEICHEN } from '../kampf/anzeige.js?v=n0.126';
-import { ZAUBER } from '../erschaffung/daten.js?v=n0.126';
+import { bereich, sichern } from './stand.js?v=n0.127';
+import { heldtafel } from './heldtafel.js?v=n0.127';
+import { TALENTE, PLAETZE, WEGE, istGewaehlt, kostet, paar, aktive } from './talente_daten.js?v=n0.127';
+import { HOECHSTE, BEIDE_AB, TAUSCH_AB, MEISTER, ZWEITE, abStufe, punkteBis, bringt, schritt } from './weg_daten.js?v=n0.127';
+import { FAEHIG } from '../kampf/klassen.js?v=n0.127';
+import { ZEICHEN } from '../kampf/anzeige.js?v=n0.127';
+import { ZAUBER } from '../erschaffung/daten.js?v=n0.127';
 
 const svg = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 const MAUS = '<path d="M9 13a7 7 0 0 1 14 0v7a7 7 0 0 1-14 0zM16 6v8M9 14h14"/><path class="voll" d="M10 13a6 6 0 0 1 5-6v6z"/>';

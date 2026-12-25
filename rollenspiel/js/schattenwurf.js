@@ -2,7 +2,7 @@
 // (Ebene SCHATTEN_EBENE, die Kamera zeichnet sie nicht). Einzeln wären es 20 bis 40 Zeichenaufrufe je Schattenbild, so sind es 2 bis 8;
 // darum standen die Teile auf „leicht“ früher ganz ohne Schatten im Gras und die Sonne schien durch Dächer.
 import * as T from 'drei';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.126';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.127';
 
 const KACHEL = 48;          // Kantenlänge einer Kachel in m; der Schattenbereich der Sonne ist 64 m breit
 const VOLL_BIS = 900;       // bis so viele Dreiecke wirft die volle Form, darüber die grobe Stufe

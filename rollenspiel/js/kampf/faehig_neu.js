@@ -4,7 +4,7 @@
 // Bilder kommen aus den Element-Formen (zauberbild), jede sieht also in jedem Element anders aus. elementFolge (wenn vorhanden) gibt
 // Getroffenen, was das Element sonst mitbringt. Alle Schäden bleiben unter 140 je Treffer. Namen, Texte und Zahlen sind Vorschläge.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.126';
+import * as toene from './toene_datei.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -174,7 +174,7 @@ export const ABLAUF = {
   },
   // Magier E: Ring um ihn, stößt weg
   druckwelle(n, d) {
-    const w = this.w, h = w.held, p = this.fuss(), TREFF = 0.3;
+    const w = this.w, h = w.held, TREFF = 0.3;
     n.dauer = TREFF + 0.3; n.blick = this.blick(); n.tempo = 0.2; w.handSeite = null;
     if (h.hat('Magier_Ring')) h.spiele('Magier_Ring', { voll: true, ein: 0.06, aus: 0.25, tempo: 10 / 30 / TREFF }); else this.clip('boden', { tempo: 23 / 30 / TREFF });
     this.zb.elementSammeln(this.brustF(), TREFF, 1.6);

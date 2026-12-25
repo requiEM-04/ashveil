@@ -6,8 +6,8 @@
 // Das Leuchten steuert held.adern = { kraft, weg, puls } (je 0..1, kampf/koerperglut.js), die Verderbnis held.verfall (0..1, verfall.js).
 // Beides liegt von Anfang an im Werkstoff, im Kampf entsteht kein neuer Shader. Alle Werte gehören der Figur, nicht der Datei.
 import * as T from 'drei';
-import { ART56, AUGEN56, werteVon } from './element56_daten.js?v=n0.126';
-import { figurDurchsicht } from './durchsicht.js?v=n0.126';
+import { ART56, AUGEN56, werteVon } from './element56_daten.js?v=n0.127';
+import { figurDurchsicht } from './durchsicht.js?v=n0.127';
 
 const vektoren = a => Object.fromEntries(Object.entries(a).map(([k, w]) => [k, Array.isArray(w) ? new T.Vector3(...w) : w]));
 const ART = Object.fromEntries(Object.entries(ART56).map(([k, a]) => [k, vektoren(a)]));

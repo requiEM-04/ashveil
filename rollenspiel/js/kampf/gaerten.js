@@ -8,9 +8,9 @@
 //   becken: { x, z, leer, voll } halbe Maße und Wasserhöhen, rad: { p, dreh, siegel }, siegel: [{ …, tor: { p, dreh }, stand: [x, y, z],
 //   laeufe: [{ ab (m Weg, ab dem dieser Lauf beginnt), p: [[x, y, z, halbe Breite], …] }] }] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.126';
-import * as toene from './toene_datei.js?v=n0.126';
-import { Brunnen } from './brunnen.js?v=n0.126';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { Brunnen } from './brunnen.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;

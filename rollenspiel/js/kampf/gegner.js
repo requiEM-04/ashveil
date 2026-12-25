@@ -32,22 +32,26 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.126';
-import * as klang from '../../../js/klang.js?v=n0.126';
-import * as toene from './toene_datei.js?v=n0.126';
-import { AKTIV } from './elemente.js?v=n0.126';
-import { Verkohlen } from './verkohlen.js?v=n0.126';
-import { Held } from '../held.js?v=n0.126';
-import { figurAnziehen } from '../figuren56.js?v=n0.126';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.126';
-import { setzStil, schalt } from './anzeige.js?v=n0.126';
-import { feuerKoerper } from './feuer.js?v=n0.126';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.127';
+import * as klang from '../../../js/klang.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { AKTIV } from './elemente.js?v=n0.127';
+import { Verkohlen } from './verkohlen.js?v=n0.127';
+import { Held } from '../held.js?v=n0.127';
+import { figurAnziehen } from '../figuren56.js?v=n0.127';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.127';
+import { setzStil, schalt } from './anzeige.js?v=n0.127';
+import { feuerKoerper } from './feuer.js?v=n0.127';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.126';
-import { KONSTRUKT } from './konstrukt.js?v=n0.126';
-import { KRUGWERFER } from './krugwerfer.js?v=n0.126';
-import { SIECHER } from './siecher.js?v=n0.126';
-import { LAEUFER } from './laeufer.js?v=n0.126';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.127';
+import { KONSTRUKT } from './konstrukt.js?v=n0.127';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.127';
+import { SIECHER } from './siecher.js?v=n0.127';
+import { LAEUFER } from './laeufer.js?v=n0.127';
+import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.127';
+import { HARPUNIER } from './harpunier.js?v=n0.127';
+import { NACHTGAENGER } from './nachtgaenger.js?v=n0.127';
+import { erfroren } from './erfroren.js?v=n0.127';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -88,6 +92,9 @@ const ARTEN = {
   krugwerfer: KRUGWERFER,   // eigene Datei: wirft Krüge mit faulem Wasser im Bogen, denkt selbst (eigen.denken)
   laeufer: LAEUFER,   // eigene Datei: umkreist den Helden, stürmt eine angezeigte Bahn entlang und ist danach außer Atem
   siecher: SIECHER,   // eigene Datei: aufgedunsen, speit, rennt schwer verletzt los und platzt (eigen.letzter)
+  losgerissener: LOSGERISSENER, kettenmeister: KETTENMEISTER,   // Kaltfjord: Eisenkette als Peitsche und im Bogen
+  harpunier: HARPUNIER,   // Kaltfjord: Harpune am Seil, wer getroffen wird, wird herangezogen
+  nachtgaenger: NACHTGAENGER,   // Kaltfjord: schleicht im Dunkeln heran, meidet Feuerschein und brennt darin
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
@@ -127,6 +134,7 @@ const ARTEN = {
       schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf', neu: ['Magister_Stoss', 14] },
       ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti', neu: ['Magister_Ruf', 24] } } },
 };
+ARTEN.erfroren = erfroren(ARTEN.leib);   // Kaltfjord: Leib im Eispanzer
 // Figuren 5.6: Farbfaktor für Kleidung (rot, grün, blau) und Helligkeit der Haut, reihum
 const TOENE = [[[1, 1, 1], 1], [[0.78, 0.79, 0.84], 0.86], [[1.12, 1.04, 0.92], 1.06], [[0.88, 0.95, 0.86], 0.94], [[1.02, 0.9, 0.84], 0.9]];
 // Zustände der Fernkämpfer (übrige wie bei allen)
