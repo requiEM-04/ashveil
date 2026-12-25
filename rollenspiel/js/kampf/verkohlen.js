@@ -7,6 +7,7 @@
 // Einbau: new Verkohlen(wurzel) VOR dem Sammeln der Materialien; brennen(dauer) beim Anzünden; schritt(dt) je Bild; zuruecksetzen() beim Wiederkehren.
 import * as T from 'drei';
 import { rauschTextur } from './feuer.js?v=n0.128';
+import { figurDurchsicht } from '../durchsicht.js?v=n0.128';
 const { uniform, float, vec3, smoothstep, abs, max, texture3D, positionLocal, materialColor, materialEmissive, time, normalView, positionViewDirection } = T.TSL;
 
 // Aufleuchten beim Treffer: Glut läuft an den Kanten entlang, die Fläche bleibt Stoff und Fleisch. Vorher stand der ganze Körper einen Augenblick
@@ -45,7 +46,7 @@ export class Verkohlen {
         if (kopien.has(alt)) return kopien.get(alt);
         const w = {}; for (const k of UEBERNEHMEN) if (alt[k] !== undefined && alt[k] !== null) w[k] = alt[k]?.clone && !k.endsWith('Map') && k !== 'map' ? alt[k].clone() : alt[k];
         const k = new T.MeshStandardNodeMaterial(); k.setValues(w);
-        k.colorNode = this.colorNode; k.emissiveNode = this.emissiveNode;
+        k.colorNode = this.colorNode; k.emissiveNode = this.emissiveNode; figurDurchsicht(k, true);   // dicht vor der Linse auflösen (die Kopie hatte das verloren)
         kopien.set(alt, k); this.mats.push(k); return k;
       };
       m.material = Array.isArray(m.material) ? m.material.map(neu) : neu(m.material);
