@@ -93,7 +93,7 @@ html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none 
 /* Aufstieg im Kampf mit einem großen Gegner: nur Stufe und Name, unter seiner Leiste */
 html.handy body:has(#bossleiste.an) #gelernt { top: 60px; padding-block: .5rem .6rem; } html.handy body:has(#bossleiste.an) #gelernt :is(i, p) { display: none; }
 /* kommt eine Meldung, während ein Untertitel steht, rückt er darunter */
-html.handy body:has(#meldung.an:not(.ort)) #heldhinweis { opacity: 0; pointer-events: none; } html.handy body:has(#meldung.an) #untertitel { top: 90px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #untertitel { top: 142px; }
+html.handy body:has(#meldung.an:not(.ort)) #heldhinweis { opacity: 0; pointer-events: none; } html.handy body:has(#bossleiste.an):has(#meldung.an:not(.ort)) #gelernt { visibility: hidden; } html.handy body:has(#meldung.an) #untertitel { top: 90px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #untertitel { top: 142px; }
 html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #netzMeldungen { top: 62px; right: var(--fr); }
 @media (max-aspect-ratio: 1/1) {
   html.handy #meldung { top: 17%; padding-inline: 20px; } html.handy #meldung:not(.ort) { top: 13%; } html.handy #meldung b { font-size: 25px; white-space: normal; width: 88vw; } html.handy #pause .wahl button { padding-inline: .55rem; } html.handy #bossleiste { top: 100px; } html.handy #bossleiste b { width: 62vw; }
