@@ -1,7 +1,7 @@
 // Gemeinsam spielen (Test, bis zu vier): Raum mit Einladelink, Freunde mit Profil, gemeinsame Gegner, Kampf gegeneinander.
 // Ohne Server: Treffpunkt und Verbindungsaufbau über Supabase Realtime, danach direkt Browser zu Browser (WebRTC, jeder mit jedem).
 // Jeder rechnet seinen eigenen Helden. Treffe ich einen anderen, schicke ich ihm den Schaden; er zieht ihn selbst ab (wie bei Gegnern).
-// Die Gegner rechnet der Ersteller des Raums für alle (gegnernetz.js); während einer Welle treffen sich die Spieler nicht.
+// Die Gegner rechnet der Ersteller des Raums für alle (gegnernetz.js); auf den Inseln und während einer Welle treffen sich die Spieler nicht.
 //
 // Einbau in start.js (siehe LIESMICH.md):
 //   const mitspieler = new Mitspieler({ szene, welt, kamera, vorlage: held, effekte });   // nach gegner.laden, vor waffen
@@ -184,7 +184,7 @@ export class Netz {
   // Treffer: von einem Mitspieler (gegeneinander) oder, mit g, von einem Gegner des Gastgebers
   getroffen(m, von) {
     if (this.zustand.tot) return;
-    if (!m.g && this.mitspieler.friedlich) return;    // während einer Welle treffen sich Spieler nicht
+    if (!m.g && this.mitspieler.friedlich) return;    // auf den Inseln und während einer Welle treffen sich Spieler nicht
     const schwer = m.g ? !!m.s : m.w >= 0.85 || m.n >= 30;
     this.beiTreffer?.({ schaden: m.n, richtung: V(...m.r), wucht: m.w, schwer });
     if (m.g || !this.zustand.tot) return;

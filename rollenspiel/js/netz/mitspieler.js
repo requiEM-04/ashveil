@@ -3,7 +3,7 @@
 // Drei Plätze liegen versteckt bereit und werden beim Kommen vergeben, beim Gehen frei.
 // Lage kommt 20-mal pro Sekunde über das Netz und wird 0,11 s versetzt weich gezeigt. Clips und Effekte kommen als Ereignisse.
 // Treffer auf sie rechnet hier niemand aus: Der Schaden geht an ihren Browser, dort zieht er ihn selbst ab.
-// Während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
+// Auf den Inseln und während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
 import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.122';
@@ -217,7 +217,7 @@ export class Mitspieler {
   constructor({ szene, welt, kamera, vorlage, effekte, loader = null, plaetze = 3 }) {
     Object.assign(this, { szene, welt, kamera, vorlage, effekte, loader });
     this.senden = null;
-    this.friedlich = false;   // Welle läuft: Spieler treffen sich nicht
+    this.friedlich = false;   // Insel, oder eine Welle läuft: Spieler treffen sich nicht (gegnernetz.js)
     this.leisten = document.createElement('div');
     this.leisten.id = 'mitspielerleisten';
     document.body.appendChild(this.leisten);
@@ -258,6 +258,6 @@ export class Mitspieler {
   waffenVon(vorlage) { for (const f of this.plaetze) f.waffenVon(vorlage); }
   nachher(dt, breite, hoehe) {
     for (const f of this.plaetze) f.nachher(dt, breite, hoehe);
-    this.anzeige.classList.toggle('friedlich', this.friedlich);
+    this.anzeige.classList.toggle('friedlich', this.friedlich && !!this.welle);
   }
 }
