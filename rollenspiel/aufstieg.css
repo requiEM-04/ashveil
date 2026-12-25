@@ -66,6 +66,7 @@ body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
 #markt h1 { margin-bottom: .3rem; }
 .mk-geld { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: 0 0 .4rem; font: 400 16px/1.2 var(--serif); font-variant-numeric: lining-nums; }
 .mk-geld b { font-size: 21px; font-weight: 500; color: #f0dfb4; }
+.mk-grund { margin: 0 0 .5rem; text-align: center; font: italic 400 15px/1.3 var(--serif); color: var(--text); opacity: .85; }
 .mk-spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; }
 .mk-spalten section { display: grid; align-content: start; gap: .4rem; }
 #markt h3 { margin: 0 0 .15rem; }

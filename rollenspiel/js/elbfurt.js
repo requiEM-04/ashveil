@@ -21,7 +21,7 @@ import { spiele } from './kampf/toene_datei.js?v=n0.125';
 import { Irrlicht } from './irrlicht.js?v=n0.125';
 import { Lichtstreifen } from './lichtstreifen.js?v=n0.125';
 import { gemerkt, merken } from './feldzug/lage.js?v=n0.125';
-import { leuteSetzen } from './feldzug/leute.js?v=n0.125';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.125';
 import { clipDateienDazu, Held } from './held.js?v=n0.125';
 import { figurAnziehen } from './figuren56.js?v=n0.125';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.125';
@@ -72,7 +72,7 @@ export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
   SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
-  leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
+  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL));   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
   if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'krugwerfer' || G.plaetze.some(p => p.art === 'krugwerfer'))) clipDateienDazu('clips/pfleger_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
@@ -84,6 +84,7 @@ export async function laden() {
   HQ = new Float32Array(u.length);
   const k = (h.hmax - h.hmin) / 65535;
   for (let i = 0; i < u.length; i++) HQ[i] = h.hmin + u[i] * k;
+  bodenSetzen(D, hoehe);
   maske.flipY = false; maske.colorSpace = T.NoColorSpace; maske.generateMipmaps = true;
   maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping;
   MASKE = maske; INSEL_BILDER.add(maske);
@@ -356,6 +357,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
   // 16.12. „schwebende Blöcke“) und in der Apsis die Balken der Schuttwand, 17 m neben dem Platz
   const knoten = n => {
+    const bunt = /^banner_(stadt|rom|weisheit|collegium)(.*)$/.exec(n); if (bunt) { const k = knoten('banner_rot' + bunt[2]); return k && tuchFaerben(k, bunt[1]); }
     for (const s of lager) for (const k of s.children) if (k.name === n) return k;
     const doppel = new RegExp('^' + n + '[._]?\\d{3}$');
     for (const s of lager) for (const k of s.children) if (doppel.test(k.name)) return k;
@@ -689,6 +691,7 @@ const NPC = {
   // bleibt weg: unter dem Mantel sähe man nur seine Manschetten, und die hingen wie weiße Blätter über die Hände.
   margarete: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97,
     farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: ['Leute_Predigt', 'Idle'] },
+  buergerin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.92, farben: { stoff: '#4a3524', leder: '#1b1511', messing: '#5a4a35', haar: '#3a2a1c' }, stand: ['Leute_Heiler', 'Idle'] },   // nach der Brücke oder dem Rat
   stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
 };
 // Figuren 5.6 (modelle/figuren56/): fertige Figur je Rolle. ton = Farbfaktor der Kleidung (rot, grün, blau), haut = Helligkeit der Haut,
@@ -702,13 +705,13 @@ const FIGUR = {
   vorsteherin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 2.0, 2.7], haut: 0.8 }, bruder: { datei: 'haendler', groesse: 1.02, ton: [0.42, 0.8, 0.92], haut: 0.8 },   // Insel 14
   geheilt_a: { datei: 'heiler', groesse: 0.97, ton: [1.1, 0.95, 0.72], haut: 0.82 }, geheilt_b: { datei: 'margarete', groesse: 0.91, ton: [4.6, 3.7, 2.5], haut: 0.76 },   // Insel 15
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
-  margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
+  margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' }, buergerin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 1.25, 0.95], haut: 0.96 },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
   sitzt_a: { datei: 'knecht' }, sitzt_b: { datei: 'kanonier', ton: [0.86, 0.90, 0.80], haut: 0.9, groesse: 0.98 },
   steht_a: { datei: 'kanonier', ton: [0.98, 0.86, 0.78], haut: 1.04 }, steht_b: { datei: 'soeldner', ton: [0.80, 0.86, 0.94], haut: 1.05, groesse: 1.02 },
   tross: { datei: 'knecht', ton: [1.0, 0.86, 0.72], haut: 0.92, groesse: 0.96 },
 };
-const figurDef = (art) => FIGUR[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art.replace('_tisch', '')];   // am Tisch sitzen dieselben Leute
+const figurDef = (art) => FIGUR[art.startsWith('verwundeter') ? 'verwundeter' : art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art.replace('_tisch', '')];   // am Tisch sitzen dieselben Leute
 // Vorbild je Datei: Klon des Helden mit den neuen Netzen; die Leute sind Klone davon (Geometrie und Bilder geteilt)
 async function vorbildHolen(vorbilder, vorlage, loader, datei) {
   if (!vorbilder.has(datei)) { const v = vorlage.klon(); vorbilder.set(datei, await figurAnziehen(loader, v, datei) ? v : null); }
@@ -734,7 +737,7 @@ function stoffSetzen(k, stand = null, schritte = 45) {
   }
   fallen(schritte);
 }
-const npcDef = (art) => NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
+const npcDef = (art) => NPC[art.startsWith('verwundeter') ? 'verwundeter' : art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
 const standVon = (k, l) => l.find(n => k.hat(n)) || 'Idle';
 // Klinge der Wachen: ein Klon des Helden kommt ohne Waffen, jede Wache bekommt ihr eigenes Schwert an die rechte Hand
 const waffeGeben = (k, klinge) => { if (klinge && !k.waffen.schwert) k.waffeAn('schwert', klinge.clone(true), 'R'); };
@@ -1444,7 +1447,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     heldRef = vorlage;
     if (M.npc && loader) klinge = await loader.loadAsync(KLINGE).then(g => g.scene, () => null);
     const vorbilder = new Map();   // Figuren 5.6 je Datei; alle zugleich laden
-    const dateien = new Set([...Object.keys(M.npc || {}), ...(M.verwundeter ? ['verwundeter'] : []), ...(renderer ? mengePlan.map(p => p.art) : [])].map(a => figurDef(a)?.datei).filter(Boolean));
+    const dateien = new Set([...Object.keys(M.npc || {}), ...(M.verwundeter || M.liegende ? ['verwundeter'] : []), ...(renderer ? mengePlan.map(p => p.art) : [])].map(a => figurDef(a)?.datei).filter(Boolean));
     if (loader) await Promise.all([...dateien].map(d => vorbildHolen(vorbilder, vorlage, loader, d)));
     for (const [name, n] of Object.entries(M.npc || {})) {
       // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
@@ -1464,8 +1467,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       // stehende Leute (Wachen, Margarete): schmale Säule, sonst lief der Held in sie hinein (Video 16.12.); Boden-Suche und Kamera übergehen sie
       f.saeule = festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28); f.saeule.setCollisionGroups(GRUPPE_FIGUR);
     }
-    if (M.verwundeter) {
-      const V0 = M.verwundeter, vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
+    for (const V0 of [M.verwundeter, ...(M.liegende || [])]) {
+      if (!V0) continue;
+      const vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, V0.art || 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
       else f.k.halte('Tod_Rueckwaerts', { zeit: f.k.dauer('Tod_Rueckwaerts'), voll: true, ein: 0 });
       f.liegt = true; if (vb) { posieren(f.k); stoffSetzen(f.k); }

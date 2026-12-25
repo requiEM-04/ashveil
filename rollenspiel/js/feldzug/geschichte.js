@@ -24,7 +24,7 @@ const zahl = n => (n > 0 ? '+' : '−') + Math.abs(n);
 function folgenText(L, f) {
   if (f.art === 'gunst') return Object.entries(FIGUREN).some(([id, F]) => F.kurz === f.name && L.merke('kennt_' + id)) ? { text: `${f.name} ${zahl(f.n)}`, art: f.n > 0 ? 'gut' : 'schlecht' } : null;
   if (f.art === 'ruf') return { text: `${f.name} ${zahl(f.n)}`, art: f.n > 0 ? 'gut' : 'schlecht' };
-  if (f.art === 'verderbnis') return { text: `Verderbnis ${zahl(f.n)}`, art: 'schlecht' };
+  if (f.art === 'verderbnis') return { text: `Verderbnis ${zahl(f.n)}`, art: f.n > 0 ? 'schlecht' : 'gut' };
   if (f.art === 'auftrag') return f.neu ? { text: 'Neuer Auftrag: ' + AUFTRAEGE[f.name].name, art: 'auftrag' } : null;
   if (f.art === 'heilen') return { text: 'Wieder bei Kräften', art: 'gut' };
   if (f.art === 'weg') return { text: 'Abgegeben: ' + (SACHEN[f.name] || f.name) };
@@ -71,7 +71,7 @@ export function geschichte(k) {
   const G = new Gespraech(k, L, { folgen: l => folgenListe(L, l), beiEnde: id => { zielZeigen(); beiEnde[id]?.(); }, aktionen: {
     magister_kampf: magierKampf(), magister_offen: magierKampf(g => { g.schild = 0; g.schildT = 6; }), magister_angst: magierKampf(g => { g.rufT = 40; g.bannT = 5; }),
     magister_nah: () => { const m = magier(); if (m) { m.Gr.hinterhalt = 4; m.Gr.leise = 0.4; if (m.Gr.ausloeser) m.Gr.ausloeser = null; } },
-    markt: () => k.dienste.markt?.({ preis: L.merke('feilschen_gut') ? 0.85 : L.merke('feilschen_schlecht') ? 1.1 : 1 }),
+    markt: () => k.dienste.markt?.({ preis: (L.merke('feilschen_gut') ? 0.85 : L.merke('feilschen_schlecht') ? 1.1 : 1) * L.handel('rom'), grund: L.handelText('rom') }),
   } });
   const beiEnde = {};
   const T_ = new Tagebuch(k, L, {
@@ -83,7 +83,7 @@ export function geschichte(k) {
   // eigene Aufträge kommen in AUFTRAEGE (auftraege.js), Leute und Mächte in FIGUREN und MAECHTE (lage.js)
   k.dienste.erzaehlen = {
     statt: {},   // art: L => Person | null, ersetzt das Gespräch einer Figur von Akt 1 (der nächste Akt beginnt bei ihr)
-    lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => U.sagen(text, wer), folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
+    lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => U.sagen(text, wer), still: () => U.el.hidden && !U.reihe.length, folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
     beiEnde: (id, f) => { beiEnde[id] = f; }, aktion: (name, f) => { G.aktionen[name] = f; },
     // f aus k.figuren, wen: „Mit … reden“
     person: (f, P, wen, mehr = {}) => k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + wen + ' reden', wenn: () => !G.offen, los: () => G.starten(f.art, P, { rollen: { [f.art]: f }, wer: f.art }), ...mehr }),
@@ -100,7 +100,7 @@ export function geschichte(k) {
   // ---------- Leute ansprechen ----------
   const NAMEN = { feldherr: 'dem Feldherrn', konrad: 'Bruder Konrad', yahya: 'Yahya', jost: 'Jost', heiler: 'dem Feldscher', haendler: 'dem Marketender', verwundeter: 'dem Verwundeten', ilka: 'Ilka', margarete: 'Margarete' };
   // Nach dem Rat hat jeder nur noch einen Satz, je nachdem, wohin die Bücher gingen
-  const nachRat = (art, P) => { const w = NACH_RAT[art] && wohin(L); return w ? { ...P, anfang: ['rat'], knoten: { rat: { z: [['ruhig', NACH_RAT[art][w]], ...(art === 'ilka' && L.merke('ilka_schutz') ? [['weg', 'Und keiner hat mich angefasst. Das wart Ihr.']] : [])] } } } : P; };
+  const nachRat = (art, P) => { if (art === 'konrad' && LAGER.beichtbar(L)) return P; const w = NACH_RAT[art] && wohin(L); return w ? { ...P, anfang: ['rat'], knoten: { rat: { z: [['ruhig', NACH_RAT[art][w]], ...(art === 'ilka' && L.merke('ilka_schutz') ? [['weg', 'Und keiner hat mich angefasst. Das wart Ihr.']] : [])] } } } : P; };
   const imRat = I === '1' && L.merke('torZu', 'archiv') && !L.merke('archiv_fertig');
   for (const f of k.figuren) {
     const P = LEUTE[f.art], wache = LAGER.WACHEN[f.art] || (I === '9' && f.art.startsWith('stadtwache') && BRUECKE.STADTWACHE);

@@ -1,5 +1,5 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
-import { FIGUREN, MAECHTE, gunstWort, rufWort } from './lage.js?v=n0.125';
+import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.125';
 import { liste } from './auftraege.js?v=n0.125';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
@@ -29,7 +29,7 @@ export class Tagebuch {
   bild() { const auf = !this.pause.hidden; if (auf && !this.war) { this.sicher = false; this.fuellen(); } this.war = auf; }
   fuellen() {
     if (!this.ort) return;
-    const L = this.lage, teile = [], A = liste(L);
+    const L = this.lage, teile = [], A = liste(L), hundert = x => Math.round(x * L.verfall * 400);
     const auftraege = el('div', 'tb-auftraege');
     if (!A.length) auftraege.append(el('p', 'tb-leer', 'Noch kein Auftrag. Sprich im Lager mit dem Feldherrn.'));
     for (const a of A) {
@@ -44,7 +44,7 @@ export class Tagebuch {
     if (leute.children.length) teile.push(leute);
     if (L.hat('phiole') || L.verderbnis) {
       const d = el('div', 'tb-phiole'); d.append(el('h3', '', L.hat('phiole') ? 'Phiole mit Dämonenblut' : 'Verderbnis'));
-      d.append(el('p', '', L.hat('phiole') ? (L.schwur('wacht') ? 'Dein Schwur verbietet dir, davon zu trinken.' : 'Heilt ganz. Bindet dich an die Hölle: Verderbnis +1.') : 'Das Blut in dir hört zu. Stufe ' + L.verderbnis + '.'));
+      d.append(el('p', '', L.hat('phiole') ? (L.schwur('wacht') ? 'Dein Schwur verbietet dir, davon zu trinken.' : 'Heilt ganz. Bindet dich an die Hölle: Verderbnis +1.') + (L.verderbnis ? ` In dir ist schon Stufe ${L.verderbnis}.` : '') : `Stufe ${L.verderbnis}. Du schlägst ${hundert(VERFALL.schaden)} % härter zu, Heiltränke heilen ${hundert(-VERFALL.trank)} % weniger. Man sieht es dir an.`));
       if (L.hat('phiole') && !L.schwur('wacht')) { const b = el('button', 'klein-knopf', 'Trinken'); b.type = 'button'; b.dataset.tat = 'trinken'; d.append(b); }
       teile.push(d);
     }

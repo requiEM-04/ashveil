@@ -11,6 +11,7 @@ import { AKTIV } from '../kampf/elemente.js?v=n0.125';
 import { clipAnwenden } from './spiegel.js?v=n0.125';
 import { SILHOUETTE } from './profilbild.js?v=n0.125';
 import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.125';
+import { verfallZeigen } from '../verfall.js?v=n0.125';
 import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.125';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -56,7 +57,7 @@ class Figur {
     const { loader } = this.gruppe;
     if (!loader || !await klasseAnziehen(loader, this.held, klasse)) return;
     this.held.innen.traverse(o => { if (o.isSkinnedMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
-    this.matsSammeln();
+    this.held.verfall = 0; verfallZeigen(this.held, this.verfall || 0); this.matsSammeln();
   }
 
   // Waffen des eigenen Helden als Kopien an dieselben Griffe (nach waffen.laden_)
@@ -79,7 +80,7 @@ class Figur {
     this.zeile.hidden = false;
   }
   profil(p) {
-    this.name = p?.name || 'Mitspieler';
+    this.name = p?.name || 'Mitspieler'; this.verfall = Math.max(0, Math.min(1, +p?.verfall || 0));
     if (p?.klasse) this.klasseZeigen(p.klasse);
     this.leiste.querySelector('span').textContent = this.name;
     this.zeile.querySelector('b').textContent = this.name;

@@ -4,7 +4,7 @@
 // Stand: Bereich „held“ (stand.js), dazu hier lassen: 1 = er will keine erzählen, dann erinnert nichts mehr daran.
 import { bereich, sichern, beobachten } from './stand.js?v=n0.125';
 import { heldtafel } from './heldtafel.js?v=n0.125';
-import { Lage, MAECHTE, FIGUREN } from './lage.js?v=n0.125';
+import { Lage, MAECHTE, FIGUREN, VERFALL } from './lage.js?v=n0.125';
 import { HELD } from '../kampf/zustand.js?v=n0.125';
 import { KLASSEN } from '../kampf/klassen_daten.js?v=n0.125';
 import { heldImBrowser } from '../konto/konto.js?v=n0.125';
@@ -25,7 +25,9 @@ export function vergangenheit(k) {
 
   const neu = () => {
     klasse = waffen.klasse; stufe = zustand.stufe;
-    const h = S(), w = kampf(h, lage()); gaben.heldSetzen(w, KLASSEN[klasse]?.kit['qer'.indexOf(h.erste)] || null);
+    const h = S(), w = kampf(h, lage());
+    if (!k.test && L.verfall) { const n = L.verfall * 4; w.schaden = (w.schaden || 0) + n * VERFALL.schaden; w.trank = (w.trank || 0) + n * VERFALL.trank; }   // Verderbnis gibt und nimmt
+    gaben.heldSetzen(w, KLASSEN[klasse]?.kit['qer'.indexOf(h.erste)] || null);
     // Auf dem Testgelände kämpfen Helden gegeneinander: dort haben alle gleich viel Leben und keine Rettung
     const max = HELD.leben + (k.test ? 0 : w.leben || 0), mehr = max - zustand.max;
     if (mehr) { zustand.max = max; if (!zustand.tot) zustand.leben = Math.max(1, Math.min(max, zustand.leben + Math.max(0, mehr))); }

@@ -39,8 +39,8 @@ export function wadi(k) {
 
   // ---------- Insel 11: Leute ----------
   if (I === '11') for (const f of k.figuren) { const P = LEUTE[f.art]; if (P) E.person(f, P[0], P[1]); }
-  E.aktion('reise_nord', () => auf('1')); E.aktion('markt_wadi', () => k.dienste.markt?.({ name: 'Karawane' }));
-  E.aktion('markt_sueden', () => k.dienste.markt?.({ name: 'Waren des Südens', ort: 'sueden', preis: L.merke('w14_feilschen_gut') ? 0.85 : L.merke('w14_feilschen_schlecht') ? 1.1 : 1 }));
+  E.aktion('reise_nord', () => auf('1')); E.aktion('markt_wadi', () => k.dienste.markt?.({ name: 'Karawane', preis: L.handel('weisheit'), grund: L.handelText('weisheit') }));
+  E.aktion('markt_sueden', () => k.dienste.markt?.({ name: 'Waren des Südens', ort: 'sueden', preis: (L.merke('w14_feilschen_gut') ? 0.85 : L.merke('w14_feilschen_schlecht') ? 1.1 : 1) * L.handel('weisheit'), grund: L.handelText('weisheit') }));
   const B = k.boss, M = k.marker, licht = k.gruppe?.userData.irrlicht, F = () => k.steuerung.fuss;
   const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); E.sagen(texte[n]); } };
   if (I === '12') return gaerten({ k, E, L, B, M, H, licht, F, denken: denker(12, GEDANKEN12) });
