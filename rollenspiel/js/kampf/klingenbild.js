@@ -345,9 +345,12 @@ export const KLINGENBILD = {
           const nf = this.anzahl(e, sd < 0 ? 'fl' : 'fr', 70 * fa * st, dt);
           for (let i = 0; i < nf; i++) this.funken.setzen({ p: tip.clone().addScaledVector(d, -zw(0, z - zAlt)).add(v3(0, 0.05, 0)), v: v3(0, zw(1.5, 4.5), 0).addScaledVector(q, sd * zw(0.3, 2)).addScaledVector(d, -zw(0.5, 3)),
             leben: zw(0.3, 0.8), farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.6, luft: 1.4, boden: tip.y });
-          const nr = this.anzahl(e, sd < 0 ? 'rl' : 'rr', 16, dt);
-          for (let i = 0; i < nr; i++) this.ballen.setzen({ p: tip.clone().addScaledVector(d, -zw(0, z - zAlt)).setY(tip.y + 0.12), v: v3(zw(-0.3, 0.3), zw(0.3, 0.8), zw(-0.3, 0.3)).addScaledVector(q, sd * 0.4),
-            leben: zw(0.9, 1.6), groesse: [0.12, zw(0.35, 0.6)], deck: 0.82, farbe: E.rauchT, glut: 0.35 * ga, glutAb: 2.5, auftrieb: 0.3, luft: 1.8, boden: tip.y });
+          // Ruß in dichter Reihe flach am Boden (nach Weg, nicht nach Zeit) und kurz: einzelne Ballen in Abständen lasen sich als Perlenkette in der Luft
+          const RW = globalThis.HANDY?.an ? 0.7 : 0.45, RS = sd < 0 ? 'rl' : 'rr'; e[RS] ??= 0.6;
+          for (; e[RS] < z; e[RS] += RW) {
+            const p = m.clone().addScaledVector(d, e[RS]).addScaledVector(q, sd * breite * sk * zw(0.93, 1.05)); p.y = this._bodenY(p.x, p.z, y0) + 0.05;
+            this.ballen.setzen({ p, v: v3(zw(-0.2, 0.2), zw(0.05, 0.3), zw(-0.2, 0.2)).addScaledVector(q, sd * zw(0.3, 0.9)), leben: zw(0.35, 0.7), groesse: [0.16, zw(0.26, 0.4) * (RW > 0.6 ? 1.25 : 1)], deck: 0.7, farbe: E.rauchT, glut: 0.3 * ga, glutAb: 3, auftrieb: 0.05, luft: 2.4, boden: p.y - 0.05 });
+          }
         }
         while (mal * 3 + 3 <= z) {
           mal++;
@@ -366,7 +369,7 @@ export const KLINGENBILD = {
         const p = c.clone(); p.y = this._bodenY(p.x, p.z, y0);
         this.blitzLicht(p.clone().setY(p.y + 1.2), E.licht, 8 * st * ga, 6, 5);
         this.funkenRegen(p.clone().setY(p.y + 1.1), Math.round(60 * fa * st), { richtung: d, buendel: 0.3, v0: 3, v1: 12, l1: 1.2, boden: p.y, breite: 0.028 });
-        this.rauchWolke(p.clone().setY(p.y + 0.6), 5, this._rauchTag({ r: 0.8, v: 1.6, hoch: 0.8, g: 0.9, boden: p.y, farbe: E.rauchT }));
+        this.rauchWolke(p.clone().setY(p.y + 0.2), 6, this._rauchTag({ r: 1.2, v: 2.4, hoch: 0.35, g: 0.7, l0: 1, l1: 1.9, boden: p.y, farbe: E.rauchT }));   // flach am Boden, kein Ballen in der Luft
         this.flecken.setzen({ p, radius: 1.2, dauer: 9, glut: 1.5 * ga, glutDauer: 1.2, farbe: E.fleck, wachsen: 0.2 });
         this.wackeln(3 * st, p);
       }

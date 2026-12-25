@@ -14,6 +14,7 @@ import * as BRUECKE from './texte/bruecke.js?v=n0.126';
 import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.126';
 import { Buecher } from './buecher.js?v=n0.126';
 import { Schluss } from './schluss.js?v=n0.126';
+import { bilanzNeu } from './bilanz.js?v=n0.126';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -76,7 +77,7 @@ export function geschichte(k) {
   const beiEnde = {};
   const T_ = new Tagebuch(k, L, {
     trinken: () => { if (L.hat('phiole') && !L.schwur('wacht')) zeigen(L.wirken({ nehmen: 'phiole', heilen: true, verderbnis: 1, merke: 'phiole_getrunken', chronik: 'Du hast das Dämonenblut getrunken.' })); },
-    vonVorn: () => { L.neuBeginnen(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
+    vonVorn: () => { L.neuBeginnen(); bilanzNeu(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
   });
   k.dienste.auftrag = () => liste(L);
   // Für Bausteine nach diesem (eine weitere Region, ein eigener Auftrag): Gespräche, Untertitel und Folgen mitbenutzen. Personen wie in texte/,

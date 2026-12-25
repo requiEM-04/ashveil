@@ -49,6 +49,7 @@ export class Tagebuch {
       teile.push(d);
     }
     if (L.chronik.length) { const d = el('div', 'tb-chronik'); d.append(el('h3', '', 'Was bisher geschah')); const o = el('ol'); for (const c of L.chronik) o.append(el('li', '', c)); d.append(o); teile.push(d); }
+    const B = this.k.dienste.bilanz?.(); if (A.length && B) { const d = el('div', 'tb-bilanz'); d.append(el('h3', '', 'In Zahlen'), el('p', '', B.join(' · '))); teile.push(d); }
     if (A.length) {
       const d = el('div', 'tb-vorn'), b = el('button', 'klein-knopf', this.sicher ? 'Wirklich von vorn?' : 'Feldzug von vorn'); b.type = 'button'; b.dataset.tat = 'vorn';
       d.append(b, el('p', '', 'Entscheidungen, Ruf und Gunst beginnen neu. Dein Held behält Stufe und Ausrüstung.')); teile.push(d);
