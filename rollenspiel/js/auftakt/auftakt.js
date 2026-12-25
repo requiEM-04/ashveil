@@ -49,9 +49,10 @@ export class Auftakt {
   // Gibt { held, danach: 'aufbruch' | 'vergangenheit' | 'fertig' } zurück oder null (abgebrochen)
   async spielen({ gast = false, wechsel = null, vorspiel = true, aufbruch = true, festlegen, tauchen = null }) {
     Object.assign(this, { gast, wechsel, aufbruch, festlegen }); const lauf = ++this.lauf; await stilLaden(); this.offen = true;
-    this.wahl = { klasse: wechsel?.klasse || null, element: null }; this.el.hidden = false; this.tafel.hidden = this.ende.hidden = true; this.el.classList.toggle('wechsel', !!wechsel); this.spruchZeigen();
+    this.wahl = { klasse: wechsel?.klasse || null, element: null }; this.tafel.hidden = this.ende.hidden = true; this.el.classList.toggle('wechsel', !!wechsel); this.spruchZeigen();
     document.body.classList.add('auftakt'); addEventListener('keydown', this.taste, true); addEventListener('resize', this.passt);
-    this.dunkel(true); await Promise.race([tauchen?.() || warte(500), warte(3200)]); if (lauf !== this.lauf) return null;
+    if (tauchen) { await Promise.race([tauchen(), warte(3200)]); if (lauf !== this.lauf) return null; }   // erst taucht das Menü in den Schlund, dann deckt der Auftakt es zu
+    this.el.hidden = false; this.dunkel(true); if (!tauchen) await warte(500); if (lauf !== this.lauf) return null;
     this.halten(true);
     if (vorspiel) {
       this.vorbereiten(); let geladen = false;
