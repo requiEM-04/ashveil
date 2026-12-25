@@ -82,6 +82,7 @@ export const BLUTBILD = {
   },
   // n Lanzen im Kreis um mi, nach außen geneigt (innen: zur Mitte). sicht: zur Kamera hin bleibt der Kranz offen, sonst verdecken sie den Helden
   _lanzenkranz(mi, n, { ring = 0.5, innen = false, neig = 0.5, L = 2, r = 0.12, warte = 0, sicht = false, ...o } = {}) {
+    L *= this._ms(0.25); r *= this._ms(0.15);   // Lanzen wachsen mit der Stufe
     const w0 = zuf() * 6.28, kw = sicht && this.kam ? Math.atan2(this.kam.position.x - mi.x, this.kam.position.z - mi.z) : null;
     for (let i = 0; i < n; i++) { const w = w0 + (i + zw(-0.25, 0.25)) / n * 6.283, g = zw(0.7, 1.15); if (kw !== null && Math.cos(w - kw) > 0.45) continue; this._lanze(v3(mi.x + Math.sin(w) * ring, mi.y, mi.z + Math.cos(w) * ring), innen ? w + Math.PI : w, { neig: neig * zw(0.7, 1.25), L: L * g, r: r * g, warte: warte + zw(0, 0.07), ...o }); }
   },
@@ -167,7 +168,7 @@ export const BLUTBILD = {
     this._fontaene(p.clone().setY(p.y - 0.25), 1.9, 0.07, 0.85);
     this._krone(p.clone().setY(p.y + 0.2), 0.25, 1.2, { n: 60, schaum: 3, blatt: false, g: 0.5 });
     this._wKlumpen(p, 14, { richtung: v3(0, 1, 0), buendel: 0.55, v0: 2.5, v1: 5.5, boden: by });
-    this._pfuetze(b, 0.85, 12); this._lanzenkranz(b, 3, { ring: 0.3, neig: 0.35, L: 1.7, r: 0.08 });
+    this._pfuetze(b, 0.85, 12); this._lanzenkranz(b, this._mz(3, 3), { ring: 0.3, neig: 0.35, L: 1.7, r: 0.08 });
     this.blitzLicht(p.clone().add(v3(0, 0.6, 0)), this.element.lichtHell, 5, 10, 3.5);
     this.ton('platsch', { gain: 0.42 }, p); this.ton('blubb', { gain: 0.25 }, p);
   },
@@ -194,9 +195,9 @@ export const BLUTBILD = {
     U.p0.value.set(K[0]); U.p1.value.set(K[1]); U.p2.value.set(K[2]);
     // Mond geht weit hinter den Bäumen auf (90 m, aus der Schulterkamera ~14° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
     const himmel = m.clone().add(v3(0, 27, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.lichtHell, 30);
-    M.mesh.visible = true; M.mesh.scale.setScalar(62);
+    M.mesh.visible = true; M.mesh.scale.setScalar(62 * this._ms(0.3));
     if (!this.datei('blut_ulti', { p: m })) { this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m); }
-    this._blutadern(m, 7.5, { dauer: 5, glut: 0.22, tempo: 1.7, puls: 1.3 }); this._lanzenkranz(m, 12, { ring: 1.8, neig: 0.55, L: 2.6, r: 0.12, halten: 0.9, held: true, sicht: true });   // Kranz aus Lanzen um den Helden
+    this._blutadern(m, 7.5, { dauer: 5, glut: 0.22, tempo: 1.7, puls: 1.3 }); this._lanzenkranz(m, this._mz(12, 5), { ring: 1.8, neig: 0.55, L: 2.6, r: 0.12, halten: 0.9, held: true, sicht: true });   // Kranz aus Lanzen um den Helden
     this.lauf((e, dt) => {
       const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - 1.9) / 0.5));
       if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -90); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
@@ -212,7 +213,7 @@ export const BLUTBILD = {
     });
     ziele.forEach((p, i) => this.bei(0.12 + i * 0.05, () => {
       this.blutFontaene(p.clone());
-      if (i < 5) this._lanzenkranz(v3(p.x, this._bodenY(p.x, p.z, p.y), p.z), 3, { ring: 1.0, innen: true, neig: 0.36, L: 3.4, r: 0.15, halten: 0.9, warte: 0.03 });   // aufgespießt
+      if (i < 5) this._lanzenkranz(v3(p.x, this._bodenY(p.x, p.z, p.y), p.z), this._mz(3, 2), { ring: 1.0, innen: true, neig: 0.36, L: 3.4, r: 0.15, halten: 0.9, warte: 0.03 });   // aufgespießt
       if (zu) this._blutStrang(p.clone(), zu, { r: 0.045, flug: 0.45, lang: 0.8, bogen: 0.8, welt: false });
     }));
   },
@@ -222,7 +223,7 @@ export const BLUTBILD = {
     const h = { weg: false, u: 0 };
     for (let i = 1; i < punkte.length; i++) this.bei((i - 1) * 0.08, () => {
       const a = punkte[i - 1].clone(), b = punkte[i].clone();
-      this._blutStrang(a, b, { r: i === 1 ? 0.05 : 0.04, flug: 0.12, lang: 0.9, bogen: 0.3, an: (p, d) => { this._wasserSchlag(p, d, 0.7); this._lanzenkranz(v3(p.x, this._bodenY(p.x, p.z, p.y), p.z), 4, { ring: 0.75, innen: true, neig: 0.42, L: 2.1, r: 0.085, halten: 0.35 }); } });   // aufgespießt
+      this._blutStrang(a, b, { r: i === 1 ? 0.05 : 0.04, flug: 0.12, lang: 0.9, bogen: 0.3, an: (p, d) => { this._wasserSchlag(p, d, 0.7); this._lanzenkranz(v3(p.x, this._bodenY(p.x, p.z, p.y), p.z), this._mz(4, 2), { ring: 0.75, innen: true, neig: 0.42, L: 2.1, r: 0.085, halten: 0.35 }); } });   // aufgespießt
     });
     if (!this.datei('blut_kette', { p: punkte[0] }) && !ziele.length) this.ton('platsch', { gain: 0.2 }, punkte[0]);
     this.bei(0.6, () => { h.u = 1; });
@@ -235,7 +236,8 @@ export const BLUTBILD = {
     this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5, um: 0.9 });
     this._ringWelle(m, 0.9, radius, 0.62, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
     this._pfuetze(m, Math.min(1.5, radius * 0.25), 12);
-    this._lanzenkranz(m, 13, { ring: radius * 0.42, neig: 0.75, L: 2.3, r: 0.12, warte: 0.12, sicht: true }); this._blutadern(m, radius * 0.95, { dauer: 6 });
+    this._lanzenkranz(m, this._mz(13, 3), { ring: radius * 0.42, neig: 0.75, L: 2.3, r: 0.12, warte: 0.12, sicht: true });
+    if (this.macht > 0.3) this._lanzenkranz(m, this._mz(0, 14), { ring: radius * 0.72, neig: 0.9, L: 1.8, r: 0.1, warte: 0.24, sicht: true });   // hohe Stufe: ein zweiter Kranz weiter außen this._blutadern(m, radius * 0.95, { dauer: 6 });
     this.wackeln(4, m); if (!this.datei('blut_ring', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m); }
   },
 };

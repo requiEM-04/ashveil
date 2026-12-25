@@ -12,6 +12,7 @@ import { Eingabe } from './eingabe.js?v=n0.128';
 import { Verfolger } from './kamera.js?v=n0.128';
 import { Held, FIGURSICHT } from './held.js?v=n0.128';
 import { klasseAnziehen, elementStufe, figurDa, figurenStufe } from './figuren56.js?v=n0.128';
+import { schrittVon } from './element56_daten.js?v=n0.128';
 import { Steuerung } from './steuerung.js?v=n0.128';
 import { Pruefstand } from './pruefstand.js?v=n0.128';
 import { Regler } from './regler.js?v=n0.128';
@@ -396,6 +397,7 @@ async function start() {
   };
   const anzeige = new Kampfanzeige();
   const zustand = new Zustand();
+  zauberbild.machtVon = () => schrittVon(zustand.stufe) / 7;   // die Zauber wachsen in denselben Schritten wie das Aussehen des Helden
   waffen.zustand = zustand;
   // Stufe und Erfahrung des Helden bleiben (Konto bzw. Browser), solange er mit seiner eigenen Klasse spielt
   const heldGilt = () => !!heldJetzt && waffen.klasse === heldJetzt.klasse;

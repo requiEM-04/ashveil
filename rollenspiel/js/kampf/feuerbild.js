@@ -81,7 +81,7 @@ class Oelfaeden {
 // ---------- Flammenfeld: viele kleine Flammen am Boden in einem Aufruf (Brandstellen, brennender Boden, Klumpen) ----------
 // je Flamme eine Tafel (vorher ein eigener Körper mit vier Tafeln)
 class Flammenfeld {
-  constructor(szene, n = 72) {
+  constructor(szene, n = 96) {
     this.n = n; this.liste = [];
     const e = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = e.index; g.setAttribute('position', e.attributes.position); g.setAttribute('uv', e.attributes.uv);
     const neu = () => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(T.DynamicDrawUsage); return a; };
@@ -143,7 +143,7 @@ export const FEUERBILD = {
   // Laden (linke Maus halten), Held-Zeit. Der Kern wächst, die Fäden ziehen sich enger und werden schneller; voll geladen zuckt er
   // klein: normale Kugel, Kette, Glutring (nur Kern, Flamme und Fäden, nichts vom Boden)
   _feuerHand(p, { folgen = null, radius = 0.45, wachsen = 1.2, dauer = 60, klein = false } = {}) {
-    const E = this.element, k = this._kugelNimm(), fl = this.nimm('kugel'), oel = this._oelNimm(), h = { weg: false, u: 0 }, q = p.clone(), rMax = klein ? 0.045 : Math.min(0.135, radius * 0.3), wem = oel.wem;
+    const E = this.element, k = this._kugelNimm(), fl = this.nimm('kugel'), oel = this._oelNimm(), h = { weg: false, u: 0 }, q = p.clone(), rMax = (klein ? 0.045 : Math.min(0.135, radius * 0.3)) * this._ms(0.22), wem = oel.wem;
     fl.U.tempo.value = 1.7; fl.form({ radius: 0.01, schweif: 0 });
     const L = this.licht(E.licht, 3.5);
     if (klein) this.ton('feuer', { dauer: Math.min(dauer, 2), gain: 0.05, knister: 0.05 }, q); else this.ton('glimmen', { dauer: wachsen, gain: 0.1 }, q);
@@ -198,7 +198,7 @@ export const FEUERBILD = {
   // Flug des geladenen Feuerballs. Endet mit h.weg (Einschlag)
   _feuerFlug(p, { folgen = null, radius = 0.3, klein = false } = {}) {
     const E = this.element, k = this._kugelNimm(), fl = this.nimm('kugel'), oel = this._oelNimm(), h = { weg: false, u: 0 };
-    const q = p.clone(), alt = p.clone(), zur = v3(0, 0, -1), blick = v3(), R = klein ? 0.075 : klemm(0.05 + radius * 0.3, 0.08, 0.165), L = this.licht(E.licht, 5), wem = oel.wem;
+    const q = p.clone(), alt = p.clone(), zur = v3(0, 0, -1), blick = v3(), R = (klein ? 0.075 : klemm(0.05 + radius * 0.3, 0.08, 0.165)) * this._ms(0.22), L = this.licht(E.licht, 5), wem = oel.wem;
     fl.U.tempo.value = 2.4; fl.U.kraft.value = 0.95; fl.U.rauch.value = 1.6; k.U.laden.value = 1; oel.U.flug.value = 1; oel.U.glut.value = 1.25; oel.U.dick.value = 1.15;
     let los = false;
     if (klein && !toeneDatei.spiele('feuer_wurf', { p: q, pegel: 0.65 })) { this.ton('wusch', { schwer: 0.25, dauer: 0.2 }, q); this.ton('feuer', { dauer: 0.35, gain: 0.06, knister: 0.05 }, q); }
@@ -244,7 +244,7 @@ export const FEUERBILD = {
   _feuerTreffer(p, r, { s, boden, by }) {
     const E = this.element, m = p.clone().addScaledVector(r, -0.15);
     this.explosion('expl', m, 0.82 * s, 1.2, { rauch: 1.4, steigen: 0.6 });
-    this._oelKrone(m, 1.2 * s, 0.34, { dick: 1.2 });
+    this._oelKrone(m, 1.2 * s * this._ms(0.35), 0.34, { dick: 1.2 });
     this.blitzLicht(p.clone().addScaledVector(r, -0.4), E.licht, 45, 4.5, 8);
     this.funkenRegen(p, 46, { richtung: r.clone().negate().setY(0.3), buendel: 0.35, v0: 3, v1: 11, boden: by, breite: 0.028 });
     if (boden && p.y - boden.y < 1.2) { this.flecken.setzen({ p: boden, radius: 1.0 * s, dauer: 8, glut: 1.4, glutDauer: 2.4, farbe: E.fleck }); this._brand(boden, 0.7 * s, 1.5, { n: 3, warte: 0.1, hoch: 0.7 }); }
@@ -265,13 +265,13 @@ export const FEUERBILD = {
 
   // Ulti, während die Welt steht: über dem Helden wächst eine schwarze Sonne. Kurz vor dem Ruck stürzt sie auf M. dauer: bis zum Ruck
   _schwarzeSonne(Z, fuss, M, dauer) {
-    const k = this._kugelNimm(), fl = this.nimm('kugel'), oel = this._oelNimm(), wem = oel.wem, q = v3(), ab = v3(), E = this.element, L = this.licht(E.licht, 9), FALL = 0.17;
+    const k = this._kugelNimm(), fl = this.nimm('kugel'), oel = this._oelNimm(), wem = oel.wem, q = v3(), ab = v3(), E = this.element, L = this.licht(E.licht, 9), FALL = 0.17, gr = this._ms(0.6);   // die Sonne wächst mit der Stufe
     fl.U.tempo.value = 1.4; fl.U.rauch.value = 1.6; oel.U.glut.value = 1.2; k.U.laden.value = 1;
     this.lauf((e, dt) => {
       const f = fuss(), u = glatt(e.t / (dauer * 0.8)), fall = klemm((e.t - (dauer - FALL)) / FALL, 0, 1), weg = Z.h.weg || e.t > dauer + 0.02;
       if (weg) { this._kugelGib(k); this._oelGib(oel, wem); this.gib(fl); L.aus(); return false; }
-      ab.set(f.x, f.y + 2.1 + 0.45 * u + 0.04 * Math.sin(e.t * 5), f.z); q.copy(ab).lerp(M, fall * fall);
-      const r = (0.03 + 0.25 * u) * (1 + 0.05 * Math.sin(e.t * 9) * u);
+      ab.set(f.x, f.y + 2.1 + 0.25 * (gr - 1) + 0.45 * u + 0.04 * Math.sin(e.t * 5), f.z); q.copy(ab).lerp(M, fall * fall);
+      const r = (0.03 + 0.25 * u) * gr * (1 + 0.05 * Math.sin(e.t * 9) * u);
       k.setzen(q, r); k.U.zeit.value += dt * (1 + 2 * u); fl.gruppe.position.copy(q); fl.form({ radius: r * 1.45, schweif: 0.05 }); fl.U.kraft.value = 0.8 + 0.3 * u;
       oel.mesh.position.copy(q); oel.U.zeit.value += dt * (0.5 + 0.8 * u); oel.U.radius.value = r * 1.12; oel.U.weit.value = 2.4 - 1.1 * u + 0.3 * Math.sin(e.t * 4); oel.U.deck.value = glatt(e.t / 0.3); oel.U.dick.value = 0.8 + 0.5 * u;
       L.setzen(q, 5 * u * this.nachtF());
@@ -281,14 +281,15 @@ export const FEUERBILD = {
   // Ulti, der Ruck: die Sonne zerplatzt, Ölkrone, Strahlen, Flammen laufen mit der Druckwelle nach außen. welle: m/s
   _sonneLos(M, r, welle) {
     const E = this.element;
-    this.explosion('gross', M.clone(), 3.9, 3.2, { rauch: 1.6, kraft: 1.15, wachsen: 0.6 });
-    this._oelKrone(M.clone().add(v3(0, 1.1, 0)), 5.6, 0.7, { dick: 1.5, dreh: 0.8, glut: 2.2 });
+    this.explosion('gross', M.clone(), 3.9 * this._ms(0.15), 3.2, { rauch: 1.6, kraft: 1.15, wachsen: 0.6 });
+    this._oelKrone(M.clone().add(v3(0, 1.1, 0)), 5.6 * this._ms(0.35), 0.7 + 0.15 * this.macht, { dick: 1.5 + 0.5 * this.macht, dreh: 0.8, glut: 2.2 });
     this.funkenRegen(M.clone().setY(M.y + 0.5), 170, { v0: 6, v1: 20, l1: 2.2, schwer: 0.5, luft: 1.2, unten: 0.15, breite: 0.035, auftrieb: 1.2, boden: M.y });
-    for (const [R, n, h] of [[1.4, 5, 2.3], [3.2, 9, 1.9], [5.4, 13, 1.5], [7.8, 16, 1.1]]) for (let i = 0; i < n; i++) {
+    const hoch = this._ms(0.5);
+    for (const [R, n, h] of [[1.4, this._mz(5, 2), 2.3 * hoch], [3.2, this._mz(9, 4), 1.9 * hoch], [5.4, this._mz(13, 5), 1.5 * hoch], [7.8, this._mz(16, 6), 1.1 * hoch]]) for (let i = 0; i < n; i++) {
       const w = (i + zw(-0.35, 0.35)) / n * 6.2832, x = M.x + Math.cos(w) * R * zw(0.9, 1.1), z = M.z + Math.sin(w) * R * zw(0.9, 1.1);
       this.feld.setzen({ p: v3(x, this._bodenY(x, z, M.y + 1), z), hoehe: h * zw(0.55, 1.4), breit: zw(0.7, 1.25), dauer: R < 4 ? zw(3, 4.6) : zw(0.9, 2), ein: 0.08, aus: 0.7, warte: R / welle });
     }
-    for (let i = 0; i < 6; i++) { const w = i * 1.047 + zw(-0.3, 0.3), v = zw(5, 8.5); this.glutB.setzen({ p: M.clone().add(v3(Math.cos(w) * 0.4, 0.5, Math.sin(w) * 0.4)), v: v3(Math.cos(w) * v, zw(5, 8.5), Math.sin(w) * v), groesse: zw(0.07, 0.14), glut: 0.9, abkuehlen: zw(1.2, 1.8), leben: zw(3, 4.5), sinken: 0.7, boden: M.y }); }
+    for (let i = this._mz(6, 6); i > 0; i--) { const w = i * 1.047 + zw(-0.3, 0.3), v = zw(5, 8.5); this.glutB.setzen({ p: M.clone().add(v3(Math.cos(w) * 0.4, 0.5, Math.sin(w) * 0.4)), v: v3(Math.cos(w) * v, zw(5, 8.5), Math.sin(w) * v), groesse: zw(0.07, 0.14), glut: 0.9, abkuehlen: zw(1.2, 1.8), leben: zw(3, 4.5), sinken: 0.7, boden: M.y }); }
     for (let i = 0; i < 3; i++) this.ballen.setzen({ p: M.clone().add(v3(zw(-1.2, 1.2), zw(2, 3.4), zw(-1.2, 1.2))), v: v3(zw(-0.3, 0.3), zw(1.8, 2.8), zw(-0.3, 0.3)), leben: zw(3, 4.5), groesse: [1.1, zw(2.4, 3.2)], deck: 0.26, farbe: E.rauchT, glut: 0.3, glutAb: 0.9, auftrieb: 0.4, luft: 0.6, warte: zw(0.7, 1.4), ein: 0.6, boden: M.y });
     this.flecken.setzen({ p: M, radius: 4.6, dauer: 14, glut: 1.8, glutDauer: 5, farbe: E.fleck, wachsen: 0.25 });
     this.lauf(e => { const st = 1 - glatt(e.t / 2.6); this.hitze(1, M.clone().setY(M.y + 2), 2.8, st); if (e.t > 2.6) { this.hitze(1, M, 0, 0); return false; } });
@@ -298,14 +299,14 @@ export const FEUERBILD = {
   _feuerEinschlag(p, r, { s, b, amBoden, by, brand }) {
     const E = this.element;
     // Druck zuerst: alter Ruß fliegt weg, dann platzt die Hülle. Ein großer Körper statt zwei
-    this.explosion('expl', b.clone().add(v3(0, 0.55 * s, 0)), 1.75 * s, 2.8, { rauch: 1.5, wachsen: 0.5, steigen: 1.2, kraft: 1.05 });
-    this._oelKrone(b.clone().add(v3(0, 0.7 * s, 0)), 2.5 * s, 0.42, { dick: 1.2 });
+    this.explosion('expl', b.clone().add(v3(0, 0.55 * s, 0)), 1.75 * s * this._ms(0.15), 2.8, { rauch: 1.5, wachsen: 0.5, steigen: 1.2, kraft: 1.05 });
+    this._oelKrone(b.clone().add(v3(0, 0.7 * s, 0)), 2.5 * s * this._ms(0.4), 0.42 + 0.12 * this.macht, { dick: 1.2 + 0.4 * this.macht });
     this.blitzLicht(b.clone().add(v3(0, 0.9, 0)), E.licht, 90, 3.4, 15);
     this.nachbild?.stoss(0.35);
     this.lauf(e => { this.hitze(1, b.clone().setY(b.y + 1.2 + e.t * 0.6), 2.2, Math.max(0, 1 - e.t / 2.6)); if (e.t > 2.6) { this.hitze(1, b, 0, 0); return false; } });
     this.funkenRegen(b.clone().add(v3(0, 0.3, 0)), 120, { v0: 5, v1: 17, l1: 1.7, schwer: 0.6, unten: 0.05, boden: by, breite: 0.03, glutAnteil: 0.5 });
     // Klumpen aus brennendem Öl fliegen im Bogen, wo sie landen, brennt es weiter
-    const n = 6, dreh = zuf() * 6.28, dauer = Math.max(1.6, brand + 1);
+    const n = this._mz(6, 5), dreh = zuf() * 6.28, dauer = Math.max(1.6, brand + 1);
     for (let i = 0; i < n; i++) {
       const w = dreh + i / n * 6.28 + zw(-0.3, 0.3), v = zw(3.2, 5.6) * Math.sqrt(s), hoch = zw(4, 6.5), T0 = hoch * 2 / 9.8;
       this.glutB.setzen({ p: b.clone().add(v3(Math.cos(w) * 0.3, 0.3, Math.sin(w) * 0.3)), v: v3(Math.cos(w) * v, hoch, Math.sin(w) * v), groesse: zw(0.04, 0.08) * s, glut: 0.8, abkuehlen: zw(1.5, 2.2), leben: zw(2.5, 4), sinken: 0.7, boden: amBoden ? this._bodenY(b.x + Math.cos(w) * v * T0, b.z + Math.sin(w) * v * T0, b.y + 1) : by });
@@ -323,8 +324,8 @@ export const FEUERBILD = {
       this.flecken.setzen({ p: b, ring: 1, innen: 0.88, radius: t => 0.6 + 4.2 * s * aus(t / 0.34), dauer: 0.5, glut: 1.8, glutDauer: 0.32, deck: 0.5, farbe: E.fleckRing, wachsen: 0.01 });
       this.flecken.setzen({ p: b, radius: 3.2 * s, dauer: 14, glut: 1.55, glutDauer: 6, farbe: E.fleck, wachsen: 0.2 });
       this.staubRing(b, 14, 9 * s, { g: 1.2 * s, r0: 0.6, farbe: E.rauchT, deck: 0.45 });
-      this._brand(b, 2.3 * s, dauer + 0.6, { n: 9, r0: 0.6 * s, warte: 0.15, hoch: 1.3 });
-      this._brand(b, 0.7 * s, dauer + 0.2, { n: 4, warte: 0.25, hoch: 2.1 * s });   // in der Mitte brennt das Öl hoch
+      this._brand(b, 2.3 * s, dauer + 0.6, { n: this._mz(9, 5), r0: 0.6 * s, warte: 0.15, hoch: 1.3 * this._ms(0.35) });
+      this._brand(b, 0.7 * s, dauer + 0.2, { n: this._mz(4, 2), warte: 0.25, hoch: 2.1 * s * this._ms(0.5) });   // in der Mitte brennt das Öl hoch
       const L = this.licht(E.licht, 7);
       this.lauf(e => { L.setzen(b.clone().add(v3(0, 0.6, 0)), 5 * this.nachtF() * (1 - glatt((e.t - dauer + 1.5) / 1.5)) * (0.8 + 0.2 * Math.sin(e.t * 17) * Math.sin(e.t * 7.3))); if (e.t > dauer) { L.aus(); return false; } });
     }

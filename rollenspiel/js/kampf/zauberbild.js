@@ -32,6 +32,7 @@ import { KLINGENBILD } from './klingenbild.js?v=n0.128';
 import { BLUTBILD } from './blutbild.js?v=n0.128';
 import { RAILBILD } from './railbild.js?v=n0.128';
 import { FEUERBILD } from './feuerbild.js?v=n0.128';
+import { MAGIEBILD } from './magiebild.js?v=n0.128';
 import { BLITZBILD } from './blitzbild.js?v=n0.128';
 import { HELD_FUSS } from './bilderbuch.js?v=n0.128';
 import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.128';
@@ -212,15 +213,20 @@ export class Zauberbild {
   // Auch die STIL-Werte folgen dem Element des Effekts (Mehrspieler 11.12.: ein Erd-Stein des Mitspielers kam beim Wasser-Magier
   // als Wasser an). Körper und Teilchen, die dabei entstehen, behalten die Farben seines Elements (elementfarben.js).
   get element() { return this._elementJetzt || STIL.E; }
+  // Macht 0 … 1: wie weit der Werfer aufgestiegen ist (Schritt 0 … 7 aus feldzug/weg_daten.js). Mit ihr wachsen die Zauber: mehr Arme, Lanzen,
+  // Hände, Risse, größere Ultis. machtVon setzt start.js; bei Mitspielern reist der Schritt mit dem Zauber (netz/spiegel.js)
+  get macht() { return this._machtJetzt ?? this.machtVon?.() ?? 0; }
+  _ms(mehr) { return 1 + mehr * this.macht * (globalThis.HANDY?.an ? 0.45 : 1); }                     // Größe: 1 … 1 + mehr
+  _mz(n, mehr) { return n + Math.round(mehr * this.macht * (globalThis.HANDY?.an ? 0.35 : 1)); }      // Anzahl: n … n + mehr
   elementKennung() { return KENNUNG.get(this.element) ?? 'schwarzfeuer'; }
   elementBlatt(id) { return bildBlatt(id); }
   // Ulti eines Mitspielers: im Einfrieren bleibt die Farbe seines Elements stehen (vorher die eigene, sein Feuer war grau). null = wieder die eigene
   akzentVon(id) { const E = id ? bildBlatt(id) : this._eigenE; if (E) this.nachbild?.akzent?.(E.einfrieren.akzent, E.einfrieren.weite); }
-  _mitElement(E, fn) {
-    const alt = this._elementJetzt, stil = E && E !== STIL.E ? { ...STIL } : null;
-    this._elementJetzt = E;
+  _mitElement(E, fn, M = this._machtJetzt) {
+    const alt = this._elementJetzt, altM = this._machtJetzt, stil = E && E !== STIL.E ? { ...STIL } : null;
+    this._elementJetzt = E; this._machtJetzt = M;
     if (stil) { stilFelder(E); if (E.art === 'wasser') this._wasserBis = Math.max(this._wasserBis ?? 0, this.uhr + 4); }
-    try { return fn(); } finally { this._elementJetzt = alt; if (stil) { Object.assign(STIL, stil); elementJetzt(STIL.E); } }
+    try { return fn(); } finally { this._elementJetzt = alt; this._machtJetzt = altM; if (stil) { Object.assign(STIL, stil); elementJetzt(STIL.E); } }
   }
 
   // Nach dem Vorab-Bauen (compileAsync): alles verstecken
@@ -252,11 +258,11 @@ export class Zauberbild {
   }
   gib(k) { k.frei = true; k.gruppe.visible = false; k.gruppe.position.set(0, -500, 0); }
   // lauf: je Bild fn(e, dt); welt = true friert mit der Welt ein (Ulti), sonst läuft es immer
-  lauf(fn, welt = false) { const e = { t: 0, fn, welt, E: this.element }; this.laufend.push(e); return e; }
-  bei(zeit, fn) { this.ereignisse.push({ zeit: this.uhr + zeit, fn, E: this.element }); }
+  lauf(fn, welt = false) { const e = { t: 0, fn, welt, E: this.element, M: this.macht }; this.laufend.push(e); return e; }
+  bei(zeit, fn) { this.ereignisse.push({ zeit: this.uhr + zeit, fn, E: this.element, M: this.macht }); }
   // Ein Effekt mit Fehler endet still (einmal gemeldet), statt das ganze Bild und die anderen Effekte mitzureißen
   _sicher(e, fn) {
-    try { return this._mitElement(e.E, fn); }
+    try { return this._mitElement(e.E, fn, e.M); }
     catch (f) { if (!this._gemeldet) { this._gemeldet = true; console.error('Effekt abgebrochen:', f); } return false; }
   }
   // Licht mit Halter: freies zuerst, sonst das schwächste
@@ -905,4 +911,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, GIFTBILD, WASSERBILD, FANGARME, ERDBILD, ERDHAND, KLINGENBILD, KUGELBILD, RAILBILD, BLUTBILD, FEUERBILD, BLITZBILD);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, GIFTBILD, WASSERBILD, FANGARME, ERDBILD, ERDHAND, KLINGENBILD, KUGELBILD, RAILBILD, BLUTBILD, FEUERBILD, BLITZBILD, MAGIEBILD);
