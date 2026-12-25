@@ -7,9 +7,9 @@
 // gegner.js kennt ihn als Art mit eigen und fern (eigen.denken); eigen.letzter fängt den tödlichen Treffer ab, sterben() ruft er selbst.
 // Im Raum rechnet der Gastgeber; der Stand trägt das Speien (k, w), das Aufblähen (p) und das Glühen (b), Gäste zeigen dasselbe Bild.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.122';
-import * as toene from './toene_datei.js?v=n0.122';
-import { kruegeLaden, Guss, GISCHT, DUNST } from './faulwasser.js?v=n0.122';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.123';
+import * as toene from './toene_datei.js?v=n0.123';
+import { kruegeLaden, Guss, GISCHT, DUNST } from './faulwasser.js?v=n0.123';
 
 const { texture, uniform, vec3 } = T.TSL, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); }, wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), zw = (a, b) => a + Math.random() * (b - a);

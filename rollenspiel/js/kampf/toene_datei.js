@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.122';
+import { ausgang } from '../../../js/klang.js?v=n0.123';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -91,20 +91,22 @@ const LISTE = {
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
   lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };
-// Ruhige Momente (sound/werkzeug/momente/), je zwei Fassungen: [links, rechts] wie in der Hörprobe. Lautheit: Beute −23, Truhe −19,5,
-// Trank −20, Würfel −24, Probe −20,5, Steinplatte an der Pforte −17,5. truhe schlägt nach 0,63 s an, steinplatte setzt nach 2,36 s auf
+// Ruhige Momente: echte freie Aufnahmen (CC0) fast unverändert, damit man sie ohne Bild erkennt (sound/werkzeug/erkennbar/). Je zwei Fassungen: [links, rechts]
+// wie in der Hörprobe. Lautheit: Beute −22, Truhe −19,5, Trank −20, Würfel −25, Probe −20,5, Steinplatte an der Pforte −17,5.
+// truhe schlägt nach 0,63 s an, steinplatte setzt nach 2,36 s auf, becher sind Würfel in der Hand (0,6 s, vor dem Wurf)
 const MOMENTE = {
-  taler: [['taler', 3, 0.81], ['taler_b', 3, 1.21]],
-  sache: [['sache', 2, 0.57], ['sache_b', 2, 0.69]],
-  truhe: [['truhe', 1, 0.82], ['truhe_b', 1, 0.68]],
-  trank: [['trank', 1, 0.53], ['trank_b', 1, 0.52]],
-  wuerfel: [['wuerfel', 4, 0.89], ['wuerfel_b', 4, 0.90]],
-  gelungen: [['gelungen', 1, 0.48], ['gelungen_b', 1, 0.82]],
-  misslungen: [['misslungen', 1, 0.42], ['misslungen_b', 1, 0.62]],
-  steinplatte: [['steinplatte', 1, 0.62], ['steinplatte_b', 1, 0.63]],
+  taler: [['taler', 3, 0.99], ['taler_b', 3, 0.96]],
+  sache: [['sache', 2, 0.90], ['sache_b', 2, 0.53]],
+  truhe: [['truhe', 1, 0.55], ['truhe_b', 1, 0.79]],
+  trank: [['trank', 1, 0.44], ['trank_b', 1, 0.42]],
+  wuerfel: [['wuerfel', 4, 1.49], ['wuerfel', 4, 1.49]],
+  becher: [['becher', 3, 1.27], ['becher', 3, 1.27]],
+  gelungen: [['gelungen', 1, 0.70], ['gelungen_b', 1, 0.73]],
+  misslungen: [['misslungen', 1, 0.66], ['misslungen_b', 1, 0.28]],
+  steinplatte: [['steinplatte', 1, 0.57], ['steinplatte_b', 1, 0.79]],
 };
-// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen). Alle stumm: schwer zu erkennen, sie werden neu gebaut
-export const MOMENT_WAHL = { taler: 0, sache: 0, truhe: 0, trank: 0, wuerfel: 0, gelungen: 0, misslungen: 0, steinplatte: 0 };
+// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen)
+export const MOMENT_WAHL = { taler: 1, sache: 1, truhe: 1, trank: 1, wuerfel: 1, becher: 1, gelungen: 1, misslungen: 1, steinplatte: 1 };
 for (const [n, f] of Object.entries(MOMENTE)) if (MOMENT_WAHL[n]) LISTE[n] = f[MOMENT_WAHL[n] - 1];
 // Unterton (15.12., Vorbild-Videos: dort liegen 38–58 % der Energie unter 60 Hz, bei unseren Dateien im Mittel 14 %):
 // Tiefbass-Schicht unter Treffern und allem, was größer ist, genau die Formel der Hörprobe (sound/werkzeug/unterton.py).
@@ -173,22 +175,27 @@ function lage(p) {
   return { d, pan: _zu.dot(_re) * 0.75 * weit, hinten: Math.max(0, -_zu.dot(_vor)) * weit };
 }
 
+// Eine Datei holen und entpacken, null wenn es nicht geht
+async function holen(ac, datei) {
+  const ogg = !!document.createElement('audio').canPlayType?.('audio/ogg; codecs="vorbis"');
+  try {
+    const r = await fetch(PFAD + datei + (ogg ? '.ogg' : '.mp3'));
+    if (!r.ok) return null;
+    const buf = await ac.decodeAudioData(await r.arrayBuffer()); huelleMessen(buf); return buf;
+  } catch (e) { return null; }
+}
+async function einen(ac, name) {
+  const [stamm, n] = LISTE[name], l = (await Promise.all(Array.from({ length: n }, (_, i) => holen(ac, `${stamm}_${i + 1}`)))).filter(Boolean);
+  if (l.length) PUFFER.set(name, l);
+}
+// Nur diese Töne, wo das Spiel noch nicht geladen ist (Spieltisch der Heldenerschaffung)
+export async function vorab(namen) { const a = ausgang(); if (a) await Promise.all(namen.filter(n => LISTE[n] && !PUFFER.has(n)).map(n => einen(a.ac, n))); }
+
 export function laden() {
   if (laedt) return laedt;
   const a = ausgang(); if (!a) return (laedt = Promise.resolve());
   for (const st of new Set(Object.keys(UNTERTON).filter(utStaerke).map(n => UNTERTON[n]))) utPuffer(a.ac, st);   // gleich bauen, nicht erst beim ersten Treffer
-  const ogg = !!document.createElement('audio').canPlayType?.('audio/ogg; codecs="vorbis"');
-  const eins = async datei => {
-    try {
-      const r = await fetch(PFAD + datei + (ogg ? '.ogg' : '.mp3'));
-      if (!r.ok) return null;
-      const buf = await a.ac.decodeAudioData(await r.arrayBuffer()); huelleMessen(buf); return buf;
-    } catch (e) { return null; }
-  };
-  laedt = Promise.all(Object.entries(LISTE).filter(([name]) => FEUER_TON.an || !/^(lagerfeuer|scheit)$/.test(name)).map(async ([name, [stamm, n]]) => {
-    const l = (await Promise.all(Array.from({ length: n }, (_, i) => eins(`${stamm}_${i + 1}`)))).filter(Boolean);
-    if (l.length) PUFFER.set(name, l);
-  }));
+  laedt = Promise.all(Object.keys(LISTE).filter(name => !PUFFER.has(name) && (FEUER_TON.an || !/^(lagerfeuer|scheit)$/.test(name))).map(name => einen(a.ac, name)));
   return laedt;
 }
 

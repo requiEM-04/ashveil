@@ -4,17 +4,19 @@
 // Bereich „held“ (stand.js), aus dem wirkung.js Kampf und Proben rechnet.
 // Bedienung: Klick oder Tippen wählt, noch einmal oder „Weiter“ bestätigt; am PC auch 1–6, Enter und Rücktaste. Eine Zeile im Bogen führt zurück.
 // Zeichnet höchstens eine 3D-Fläche zugleich (Würfel oder Figur), auf kleinen Bildschirmen steht statt der Figur ihr Bild.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG } from '../kampf/klassen.js?v=n0.122';
-import { ELEMENTE } from '../kampf/elemente.js?v=n0.122';
-import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.122';
-import { SPEICHER, lies, schreib } from '../konto/konto.js?v=n0.122';
-import { bereich, sichern } from '../feldzug/stand.js?v=n0.122';
-import { PROBEN } from '../feldzug/sachen.js?v=n0.122';
-import { RUBRIKEN, BANDEN, BANDEN_VON, HERKUNFT, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE, NAMEN, FRAGEN, schlusssatz } from './daten.js?v=n0.122';
-import { proben, wurfText, probeText, vollstaendig, herkunftVon } from './wirkung.js?v=n0.122';
-import { zeichen } from './zeichen.js?v=n0.122';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG } from '../kampf/klassen.js?v=n0.123';
+import { ELEMENTE } from '../kampf/elemente.js?v=n0.123';
+import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.123';
+import { SPEICHER, lies, schreib } from '../konto/konto.js?v=n0.123';
+import { bereich, sichern } from '../feldzug/stand.js?v=n0.123';
+import { PROBEN } from '../feldzug/sachen.js?v=n0.123';
+import { schuetteln, wurfTon } from '../feldzug/probe.js?v=n0.123';
+import { vorab } from '../kampf/toene_datei.js?v=n0.123';
+import { RUBRIKEN, BANDEN, BANDEN_VON, HERKUNFT, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE, NAMEN, FRAGEN, schlusssatz } from './daten.js?v=n0.123';
+import { proben, wurfText, probeText, vollstaendig, herkunftVon } from './wirkung.js?v=n0.123';
+import { zeichen } from './zeichen.js?v=n0.123';
 
-const V = 'n0.122', ORT = new URL('../../', import.meta.url).href;
+const V = 'n0.123', ORT = new URL('../../', import.meta.url).href;
 const bild = n => `${ORT}menue/erschaffung/${n}.webp?v=${V}`;
 const heldBild = k => `${ORT}menue/helden/${k}.webp?v=${V}`;
 const banner = n => new URL(`../../../bilder/banner/${n.replace(/^(ober|unter)_/, '')}.webp?v=${V}`, import.meta.url).href;
@@ -276,7 +278,7 @@ export class Erschaffung {
     if (klein() || this.ruhig || document.body.classList.contains('ohne-webgl')) return;
     const lauf = this.lauf, { klasse, element } = this.h;
     try {
-      const { ProfilHeld } = await import('../../menue/profilheld.js?v=n0.122'); if (lauf !== this.lauf) return;
+      const { ProfilHeld } = await import('../../menue/profilheld.js?v=n0.123'); if (lauf !== this.lauf) return;
       this.figur ||= new ProfilHeld(kasten, { pixel: 2 });
       await this.figur.zeigen({ klasse, waffe: KLASSEN[klasse].waffen[0], element, farbe: KLASSEN[klasse].farbe, ...(pose ? { pose } : {}) });
     } catch (e) { console.warn('Figur in 3D nicht da, es bleibt das Bild', e); }
@@ -305,13 +307,15 @@ export class Erschaffung {
   }
 
   // ---------- Würfel ----------
-  wuerfelLaden() { return this.wuerfelModul ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); this.wuerfelModul = null; return null; }); }
+  wuerfelLaden() { this.wuerfelToene ||= vorab(['becher', 'wuerfel']); return this.wuerfelModul ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); this.wuerfelModul = null; return null; }); }
   async rollen(kasten, werte) {
     const M = this.ruhig ? null : await Promise.race([this.wuerfelLaden(), warte(4000)]);
     if (!M || !kasten.isConnected) return warte(150);
     try {
       this.brett ||= new M.Wuerfelbrett(kasten.querySelector('canvas'));
+      await schuetteln(); if (!kasten.isConnected || !this.brett) return;
       const s = werte[0] + (werte[1] || 0), z = this.brett.werfen({ werte, design: this.h.wuerfel || WUERFEL, f: 1.15, krit: s === 12, patzer: false });
+      wurfTon(this.brett.wuerfel.slice(0, werte.length), 1.15);
       await warte(z.markiert * 1000 + 160);
     } catch (e) { console.warn('Würfel', e); }
   }
@@ -415,7 +419,7 @@ export class Erschaffung {
     this.beschaeftigt = true; this.leiste(); const waffe = KLASSEN[h.klasse].waffen[0]; let held = this.fest, satz = '';
     if (!held) {
       held = { klasse: h.klasse, waffe, element: h.element, stufe: 1, xp: 0 };
-      try { const K = await import('../konto/konto.js?v=n0.122'); held = await K.heldFestlegen(held); } catch (e) { console.warn('Held nicht gespeichert', e); schreib(SPEICHER.held, held); }
+      try { const K = await import('../konto/konto.js?v=n0.123'); held = await K.heldFestlegen(held); } catch (e) { console.warn('Held nicht gespeichert', e); schreib(SPEICHER.held, held); }
       // Das Konto hatte schon einen Helden (anderes Gerät): der gilt, die Vergangenheit gehört dann ihm
       if (held.klasse !== h.klasse || held.element !== h.element) satz = `In deinem Konto wartet schon ein Held: ${KLASSEN[held.klasse]?.titel || held.klasse}, ${ELEMENTE[held.element]?.name || held.element}. Er bekommt deine Geschichte.`;
     }
