@@ -22,7 +22,7 @@ NT = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT2': 4, 'MAT3': 9, 'MAT4'
 BITS = {'POSITION': 15, 'NORMAL': 10, 'TANGENT': 10, 'TEXCOORD_0': 14, 'TEXCOORD_1': 14, 'WEIGHTS_0': 10, 'COLOR_0': 10, 'MORPH': 11, 'CLIP': 15}   # Stellen der Mantisse
 HELDEN = {'krieger', 'magier', 'schuetze', 'schurkin', 'gefaess', 'brueckenbrecher', 'fliegenmaske', 'glockenleib56', 'kanonentraeger', 'siegelkoloss', 'wassertraeger', 'konstrukt'}   # klein = 1024 statt 768 oder 512
 # Diese Ordner lädt nur das neue Spiel. In waffen/ liegen auch Modelle des alten Spiels, das nicht entpacken kann
-ALLE = ['clips/*.glb', 'elbfurt/*.glb', 'wadi/*.glb', 'figuren56/*.glb', 'gegner/*.glb', 'schmal/**/*.glb', 'wald/*.glb', 'welt/*.glb', 'logo/*.glb',
+ALLE = ['clips/*.glb', 'elbfurt/*.glb', 'wadi/*.glb', 'fjord/*.glb', 'figuren56/*.glb', 'gegner/*.glb', 'schmal/**/*.glb', 'wald/*.glb', 'welt/*.glb', 'logo/*.glb',
         'waffen/*56.glb', 'waffen/buch_guertel.glb', 'waffen/zauberbuch_v2.glb', 'waffen/pistole_v3.glb']
 BILDER_DANEBEN = re.compile(r'modelle/(figuren56|gegner)/[^/]+\.glb$')
 

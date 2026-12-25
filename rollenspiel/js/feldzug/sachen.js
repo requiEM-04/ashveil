@@ -33,6 +33,9 @@ export const SACHEN = {
   schwefel: { platz: 'waffe', titel: 'Schwefelwachs', werte: { schaden: 0.1, ulti: 0.12 }, preis: 240, herkunft: 'Vom Siegelkoloss gebrochen' },
   schale: { platz: 'talisman', titel: 'Messingschale', werte: { sieg: 5, lauf: 0.04 }, preis: 210, herkunft: 'Vom Wasserträger' },
   facette: { platz: 'talisman', titel: 'Gläserne Facette', werte: { schaden: 0.04, abkling: 0.06 }, preis: 230, herkunft: 'Aus dem Auge der Fliegenmaske' },
+  // Dritter Akt
+  kettenring: { platz: 'talisman', titel: 'Aufgebogener Ring', werte: { schutz: 0.05, sieg: 5 }, probe: { wille: 1 }, preis: 260, herkunft: 'Vom Kettenmeister vor der Sperre' },
+  wachmantel: { platz: 'ruestung', titel: 'Mantel der Wache', werte: { schutz: 0.1, lauf: 0.03 }, preis: 280, herkunft: 'Von der Sperre im Kaltfjord' },
   // Belohnungen fürs Archiv (Aufträge): vier Parteien, vier Talismane
   reliquie: { platz: 'talisman', titel: 'Reliquie', werte: { sieg: 7 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank aus Rom' },
   schutzzeichen: { platz: 'talisman', titel: 'Schutzzeichen', werte: { schutz: 0.06 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank der Häuser der Weisheit' },
@@ -56,14 +59,20 @@ export const BEUTE = {
   krugwerfer: { taler: [9, 16], trank: 0.12, sache: 0.08, aus: ['pfote', 'muenze', 'leicht'] },
   laeufer: { taler: [9, 15], trank: 0.12, sache: 0.08, aus: ['schliff', 'leicht', 'muenze'] },
   siecher: { taler: [8, 14], trank: 0.14, sache: 0.06, aus: ['pfote', 'muenze', 'filz'], nach: 1.5, weit: 2.5 },   // nach: fällt erst, wenn er geplatzt ist (s), weit: neben die Lache (m)
+  erfroren: { taler: [9, 15], trank: 0.12, sache: 0.06, aus: ['filz', 'muenze', 'pfote'] },
+  losgerissener: { taler: [11, 18], trank: 0.14, sache: 0.08, aus: ['ring', 'schliff', 'leicht'] },
+  harpunier: { taler: [11, 18], trank: 0.14, sache: 0.08, aus: ['schliff', 'leicht', 'muenze'] },
+  nachtgaenger: { taler: [8, 14], trank: 0.14, sache: 0.06, aus: ['muenze', 'pfote', 'leicht'] },
+  kettenmeister: { taler: [26, 38], trank: 0.4, sache: 0.3, aus: ['ring', 'meister'] },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' }, sperre: { taler: 130, sache: 'kettenring' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
   truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 }, truhe_hospiz: { taler: 70, trank: 1 }, truhe_safra: { taler: 75, trank: 1 }, truhe_quelle: { taler: 80, trank: 2 },
+  truhe_sperre: { taler: 85, sache: 'wachmantel' },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

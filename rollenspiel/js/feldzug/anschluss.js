@@ -14,9 +14,10 @@ import { markt } from './markt.js?v=n0.125';
 import { vergangenheit } from './vergangenheit.js?v=n0.125';
 import { geschichte } from './geschichte.js?v=n0.125';
 import { wadi } from './wadi.js?v=n0.125';
+import { fjord } from './fjord.js?v=n0.125';
 import { folgen } from './folgen.js?v=n0.125';
 
-const BAUSTEINE = [talente, beutel, markt, vergangenheit, geschichte, wadi, folgen];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
+const BAUSTEINE = [talente, beutel, markt, vergangenheit, geschichte, wadi, fjord, folgen];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
   k.dienste = {};

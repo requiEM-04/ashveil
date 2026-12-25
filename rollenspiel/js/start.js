@@ -276,6 +276,7 @@ async function start() {
   welt.step();
   const kapsel = new Kapsel(welt, START);
   const steuerung = new Steuerung(kapsel);
+  if (KARTE.glatt) steuerung.glattBei = KARTE.glatt;   // blankes Eis (dritte Region)
   if (KARTE.wasserSpiegel) steuerung.tiefeBei = (x, z) => { const ws = KARTE.wasserSpiegel(x, z); return ws == null ? 0 : ws - KARTE.hoehe(x, z); };
   steuerung.zurueck(START, START_BLICK + Math.PI);
   const eingabe = new Eingabe(canvas);
@@ -931,7 +932,7 @@ async function start() {
     if (steuerung.ereignis === 'slide') toene.spiele('rutschen');   // Datei nur zum Start, das Schleifen läuft gebaut weiter (bewTon)
     if (steuerung.ereignis === 'sprung' || steuerung.ereignis === 'doppel') { toene.spiele('absprung', { pegel: steuerung.ereignis === 'doppel' ? 0.7 : 1 }); bewTon.absprung(steuerung.ereignis === 'doppel'); }
     if (steuerung.ereignis === 'landung' && steuerung.fallTempo > 3) { toene.spiele(steuerung.fallTempo > 12 ? 'landung_hart' : 'landung_weich', { pegel: Math.min(1.1, 0.45 + steuerung.fallTempo / 16) }); bewTon.landung(steuerung.fallTempo, bodenArt); }
-    else if (held.tritt && !steuerung.slide && !zustand.tot) toene.spiele(bodenArt === 'erde' ? 'schritt_erde' : 'schritt_stein', { pegel: Math.min(1.1, 0.5 + Math.hypot(steuerung.v.x, steuerung.v.z) / 12) });
+    else if (held.tritt && !steuerung.slide && !zustand.tot) toene.spiele(bodenArt !== 'erde' || steuerung.glatt > 0.5 ? 'schritt_stein' : KARTE.SCHNEE ? 'schritt_schnee' : 'schritt_erde', { pegel: Math.min(1.1, 0.5 + Math.hypot(steuerung.v.x, steuerung.v.z) / 12) });
   };
 
   // Werte fürs Profil: nicht bei automatischen Prüfungen (?ohnefang, außer mit &werte) und nicht im Messlauf (?messen)
