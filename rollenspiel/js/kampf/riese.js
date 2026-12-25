@@ -12,6 +12,7 @@ import * as toene from './toene_datei.js?v=n0.122';
 import { trefferGlut } from './verkohlen.js?v=n0.122';
 import { lebenEinmal } from './teiltreffer.js?v=n0.122';
 import { fussNick, fussHoch } from './riesenpose.js?v=n0.122';
+import { grosserKleiner } from '../figuren56.js?v=n0.122';
 
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const r2 = x => +(+x).toFixed(2);
@@ -39,7 +40,7 @@ export class Riese {
 
   async laden(loader) {
     const A = this.artDaten, s = (await loader.loadAsync(A.modell)).scene, N = this.N = {};
-    this.obj = s;
+    this.obj = s; await grosserKleiner(s);
     s.traverse(o => { if (o.name.startsWith(A.vorsatz)) N[o.name.slice(A.vorsatz.length)] = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     this.szene.add(s);
     // Leuchtende Werkstoffe je Teil eigen, damit sie einzeln dimmen; Hüllen glühen bei Treffern

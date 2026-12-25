@@ -7,6 +7,7 @@ import * as T from 'drei';
 import { rauschTextur } from './rauschen.js?v=n0.122';
 import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.122';
 import { bildHolen } from './handy_bilder.js?v=n0.122';
+import { DURCHGANG } from './durchgang.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
@@ -125,8 +126,13 @@ function bild(datei, farbe, voll = false) {
 
 // Bilder für elbfurt.js. Das Modul wird je Insel frisch geladen, hier bleiben sie liegen: vorher lud jeder Inselwechsel die zehn Bodenbilder
 // neu und die alten blieben im Grafikspeicher (rund 50 MB je Wechsel). machen() liefert das Bild oder ein Versprechen darauf.
-const DAUERBILD = new Map();
-export function dauerBild(name, machen) { if (!DAUERBILD.has(name)) DAUERBILD.set(name, machen()); return DAUERBILD.get(name); }
+const DAUERBILD = new Map();   // name → { wert, lauf: zuletzt gebraucht in diesem Durchgang }
+export function dauerBild(name, machen) {
+  let e = DAUERBILD.get(name); if (!e) DAUERBILD.set(name, e = { wert: machen() });
+  e.lauf = DURCHGANG.nummer; return e.wert;
+}
+// Böden, die diese Insel nicht braucht: start.js nimmt sie von der Grafikkarte. Das Bild selbst bleibt, three.js lädt es bei Bedarf neu hoch
+export const dauerBilderAlt = () => [...DAUERBILD.values()].filter(e => e.lauf < DURCHGANG.nummer && e.wert?.isTexture).map(e => e.wert);
 // Was nur zu einer Insel gehört (Bodenmaske, Flusstiefe): start.js gibt es frei, sobald die nächste Insel steht
 export const INSEL_BILDER = new Set();
 

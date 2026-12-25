@@ -35,7 +35,7 @@ export function wadi(k) {
     };
     return H;
   }
-  if (regionVon(I).id !== 'wadi') return {};
+  if (regionVon(I).id !== 'wadi') return H;   // auch von hier aus kann es ins Wadi gehen (Gast folgt dem Ersteller): die Reise braucht ihr Bild
 
   // ---------- Insel 11: Leute ----------
   if (I === '11') for (const f of k.figuren) { const P = LEUTE[f.art]; if (P) E.person(f, P[0], P[1]); }
