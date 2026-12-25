@@ -194,6 +194,8 @@
 @keyframes tafelRein { from { opacity: 0; translate: 0 6px; } }
 #pause .zeile { margin: .55rem 0 0; font: 400 15px/1.2 var(--display); letter-spacing: .045em; color: var(--text); }
 #pause .zeile + .zeile { margin-top: .55rem; }
+#pause :is(.zeile, .spaeter)[hidden] { display: none; }
+#schwereSatz { margin: .3rem 0 .9rem; text-align: right; }
 #pause .zeile.zeit { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid rgba(139, 150, 112, .16); }
 #pause #messen { display: block; width: 100%; margin-top: 1.2rem; padding: .7rem 1rem; }
 #pause #technik { margin-top: .7rem; text-align: center; }

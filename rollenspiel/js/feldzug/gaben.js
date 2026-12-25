@@ -5,7 +5,8 @@
 import { DECKEL, ERSTE, NAH_BIS, NOT_UNTER } from '../erschaffung/wirkung.js?v=n0.126';
 
 export class Gaben {
-  constructor() { this.talente = new Set(); this.geaendert = {}; this.werte = {}; this.held = {}; this.erste = null; this.zu = {}; this.kit = {}; this.weg = {}; }
+  constructor() { this.talente = new Set(); this.geaendert = {}; this.werte = {}; this.held = {}; this.erste = null; this.zu = {}; this.kit = {}; this.weg = {}; this.schwer = { gibt: 1, nimmt: 1 }; }
+  // schwer: Schwierigkeit (schwierigkeit.js), Faktor auf den Schaden, den er macht und nimmt
   // zu: { r: 4 } = Taste geht erst ab dieser Stufe auf, kit: { q: 'ansturm' } = getauschte Fähigkeit, werte: was der Weg selbst gibt
   wegSetzen({ zu = {}, kit = {}, werte = {} } = {}) { this.zu = zu; this.kit = kit; this.weg = werte; }
   // liste: die gewählten Talente (talente_daten.js)
@@ -32,6 +33,6 @@ export class Gaben {
   schaden({ art, weite, gross, leben }) {
     const h = this.held, not = leben < NOT_UNTER ? h.not || 0 : 0;
     const n = (h.immer || 0) + (art === 'hieb' || weite <= NAH_BIS ? h.nah || 0 : h.fern || 0) + (gross ? h.gross || 0 : 0);
-    return 1 + this.wert('schaden') + Math.min(DECKEL.schaden + (not ? DECKEL.not : 0), n + not);
+    return (1 + this.wert('schaden') + Math.min(DECKEL.schaden + (not ? DECKEL.not : 0), n + not)) * this.schwer.gibt;
   }
 }

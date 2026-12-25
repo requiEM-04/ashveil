@@ -226,7 +226,7 @@ export class Faehigkeiten {
     if (this.buff.konter > 0) { this.konterLos(richtung); return 0; }
     if (this.buff.fluss > 0) return 0;      // Zerfließen, Eingraben (Schurke R): nichts trifft
     if (this.buff.panzer > 0) n *= 0.5;     // Rammstoß (Krieger Q, Grabeserde): Stein fängt die Hälfte
-    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0));
+    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0)) * this.gaben.schwer.nimmt;
     if (this.buff.bann > 0 || (this.w.angriff?.laden && this.gaben.hat('kr_standfest'))) n *= 0.5;
     if (this.buff.unbeugsam > 0) n *= 0.4;
     if (this.buff.schildwall > 0) { n *= 0.5; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.95), this.vorne().negate(), 0.9); }
