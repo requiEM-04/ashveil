@@ -9,8 +9,8 @@
 //  Auf den Inseln (kein Kampfplatz) treffen sich die Spieler nie, auf der Lichtung nicht, solange eine Welle läuft (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.123';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.123';
+import * as toene from '../kampf/toene_datei.js?v=n0.124';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.124';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);

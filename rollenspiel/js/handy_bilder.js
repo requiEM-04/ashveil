@@ -7,7 +7,7 @@ import * as T from 'drei';
 
 const H = globalThis.HANDY, AN = !!H?.an;
 // Karten mit Messwerten (Bodenmaske, Bewuchs) dürfen nicht kleiner werden; Sammelbilder mit vielen Teilen behalten die doppelte Kante
-const kanteVon = url => /maske|_bewuchs/.test(url) ? Infinity : /laub\.webp|bewuchs\.webp/.test(url) && !/boden\//.test(url) ? H.werte.bild * 2 : /boden\//.test(url) ? H.werte.boden : H.werte.bild;
+const kanteVon = url => /maske|_bewuchs/.test(url) ? Infinity : /laub(_k)?\.webp|bewuchs\.webp/.test(url) && !/boden\//.test(url) ? H.werte.bild * 2 : /boden\//.test(url) ? H.werte.boden : H.werte.bild;
 
 // Breite und Höhe aus dem Dateikopf (WebP, PNG, JPEG), ohne auszupacken
 async function masse(blob) {

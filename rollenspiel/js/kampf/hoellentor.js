@@ -4,8 +4,8 @@
 // roter Schein darum. Unten straff und heiß, nach oben rollen Wirbel auf, der Rauch zerfasert und kühlt aus. Ohne Nebel (weithin
 // sichtbar), kein Licht (das macht auf „hoch“ ein Punktlicht).
 import * as T from 'drei';
-import { blatt, vormult } from './bilderbuch.js?v=n0.123';
-import { szeneTiefe } from './feuer.js?v=n0.123';
+import { blatt, vormult } from './bilderbuch.js?v=n0.124';
+import { szeneTiefe } from './feuer.js?v=n0.124';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture, positionView, smoothstep, mix, exp, pow, sin, clamp, floor, abs, dFdx, dFdy } = T.TSL;
 

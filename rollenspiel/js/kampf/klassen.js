@@ -3,12 +3,12 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.123';
-import { BLUT } from './formen.js?v=n0.123';
-import { KLASSEN } from './klassen_daten.js?v=n0.123';
-import * as toene from './toene_datei.js?v=n0.123';
-import { WELLE } from './klingenbild.js?v=n0.123';
-import { Gaben } from '../feldzug/gaben.js?v=n0.123';
+import { R, NUR_WELT } from '../physik.js?v=n0.124';
+import { BLUT } from './formen.js?v=n0.124';
+import { KLASSEN } from './klassen_daten.js?v=n0.124';
+import * as toene from './toene_datei.js?v=n0.124';
+import { WELLE } from './klingenbild.js?v=n0.124';
+import { Gaben } from '../feldzug/gaben.js?v=n0.124';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

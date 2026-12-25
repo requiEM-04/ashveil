@@ -1,8 +1,9 @@
 // Figuren 5.6: je Klasse eine eigene, fertige Figur (Haut, Kleidung, Haar) und ihre eigene Waffe, dazu Gegner und Leute aus demselben Bau.
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
-import { figurDurchsicht } from './durchsicht.js?v=n0.123';
-import { bildKleiner } from './handy_bilder.js?v=n0.123';
+import { figurDurchsicht } from './durchsicht.js?v=n0.124';
+import { bildKleiner } from './handy_bilder.js?v=n0.124';
+import { bilderKlein } from './modelle.js?v=n0.124';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
 // groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
@@ -78,7 +79,7 @@ function haarStufen(m) {
 // Stufe „leicht“: kleinere Bilder für Kleidung, Haut und Waffen. Bei 810 Bildzeilen ist der Held rund 400 Punkte hoch, die vollen 2048 sieht
 // dort niemand, sie kosten nur Grafikspeicher (je Figur bis 70 MB). Haare behalten ihre Bilder (eigene Stufen, siehe oben).
 let LEICHT = false;
-export const figurenStufe = stufe => { LEICHT = stufe === 'leicht'; };
+export const figurenStufe = stufe => { LEICHT = stufe === 'leicht'; bilderKlein(LEICHT); };
 async function verkleinern(szene, kante) {
   const bilder = new Map();
   szene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.alphaTest) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]?.image?.width) bilder.set(m[k], m[k].image); });
@@ -93,7 +94,7 @@ async function verkleinern(szene, kante) {
 }
 // auf dem Handy kommen die Bilder schon klein an (handy_bilder.js), Gegner und Leute noch eine Stufe kleiner
 const HANDY = globalThis.HANDY;
-const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => HANDY?.an ? Math.min(w, HANDY.werte.gegner) : Math.min(w, w > 1024 ? 768 : 512);
+const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => HANDY?.an ? Math.min(w, HANDY.werte.gegner) : Math.min(w, w > 1024 ? 768 : w > 768 ? 512 : w);   // 768: die kleine Fassung eines großen Bildes
 
 // Große Gegner mit eigenem Modell (riese.js, glockenleib.js): auf „leicht“ höchstens 1024 je Bild (der Siegelkoloss kostete sonst 90 MB)
 export const grosserKleiner = szene => LEICHT ? verkleinern(szene, HELD_KANTE) : null;

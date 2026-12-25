@@ -8,12 +8,12 @@
 // k: karte, insel, von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang (Inselwechsel, elbfurt.js)
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
-import { talente } from './talente.js?v=n0.123';
-import { beutel } from './beutel.js?v=n0.123';
-import { markt } from './markt.js?v=n0.123';
-import { vergangenheit } from './vergangenheit.js?v=n0.123';
-import { geschichte } from './geschichte.js?v=n0.123';
-import { wadi } from './wadi.js?v=n0.123';
+import { talente } from './talente.js?v=n0.124';
+import { beutel } from './beutel.js?v=n0.124';
+import { markt } from './markt.js?v=n0.124';
+import { vergangenheit } from './vergangenheit.js?v=n0.124';
+import { geschichte } from './geschichte.js?v=n0.124';
+import { wadi } from './wadi.js?v=n0.124';
 
 const BAUSTEINE = [talente, beutel, markt, vergangenheit, geschichte, wadi];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
 

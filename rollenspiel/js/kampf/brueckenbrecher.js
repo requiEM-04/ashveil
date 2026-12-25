@@ -6,8 +6,8 @@
 // Zweite Hälfte (halbes Leben): er reißt sich los, wirft Gitter und Schulterplatten ab und kämpft mit den Fäusten: Pranke, Pflasterwurf, Sprung.
 // Zustände: ruht → steigt → gehen ↔ hieb | stampf | ansturm → stecken | pranke | wurf | sprung | knien | taumeln | phase; tot
 import * as T from 'drei';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.123';
-import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.123';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.124';
+import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.124';
 
 export const W = {
   titel: 'Der Brückenbrecher', ruht: 'sinkt zurück in die Lücke', leben: 1100, mehrSpieler: 0.6, zweite: 0.5, xp: 420,

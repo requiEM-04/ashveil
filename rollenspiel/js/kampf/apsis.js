@@ -12,10 +12,10 @@
 // Pfeiler fallen auf das Gefäß, Fässer reißen es um; stirbt es, brechen die übrigen Pfeiler; stürzt das Gewölbe vorher, fällt es mit.
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.123';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.124';
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.123';
-import * as toene from './toene_datei.js?v=n0.123';
+import { R } from '../physik.js?v=n0.124';
+import * as toene from './toene_datei.js?v=n0.124';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -97,7 +97,7 @@ export class Apsis {
     this.torLicht = this.karte?.lichter?.find(l => l.name === 'tor') || null;
     this.zieleBauen();
     if (this.M.daemon?.modell) {
-      try { const { Gefaess } = await import('./gefaess.js?v=n0.123'); this.gf = await new Gefaess(this).laden(loader); }
+      try { const { Gefaess } = await import('./gefaess.js?v=n0.124'); this.gf = await new Gefaess(this).laden(loader); }
       catch (e) { console.warn('Gefäß fehlt', e); this.gf = null; }
     }
     this.leisteBauen();

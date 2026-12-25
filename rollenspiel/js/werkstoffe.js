@@ -4,10 +4,10 @@
 // Der Shader ist für alle gleich (ein Programm, nur andere Werte und Bilder): grobe Farbflecken und Regenfahnen in Weltlage brechen die
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.123';
-import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.123';
-import { bildHolen } from './handy_bilder.js?v=n0.123';
-import { DURCHGANG } from './durchgang.js?v=n0.123';
+import { rauschTextur } from './rauschen.js?v=n0.124';
+import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.124';
+import { bildHolen } from './handy_bilder.js?v=n0.124';
+import { DURCHGANG } from './durchgang.js?v=n0.124';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
@@ -102,6 +102,7 @@ let STUFE = 'mittel';
 export const stoffStufe = stufe => { STUFE = stufe; };
 const BILDER = new Map(), MATERIAL = new Map(), warten = [];
 
+const klein = datei => datei.replace('.webp', '_k.webp');
 function bild(datei, farbe, voll = false) {
   let t = BILDER.get(datei);
   if (t) return t;
@@ -112,13 +113,13 @@ function bild(datei, farbe, voll = false) {
   t.name = datei;
   BILDER.set(datei, t);
   if (globalThis.HANDY?.an) {   // Handy: Kante der Sparstufe, Normalen halb so fein
-    warten.push(bildHolen(ORDNER + datei, voll || farbe ? undefined : HANDY.werte.bild / 2).then(b => { t.image = b; t.needsUpdate = true; }).catch(e => console.warn('Werkstoff fehlt:', e.message)));
+    warten.push(bildHolen(ORDNER + klein(datei), voll || farbe ? undefined : HANDY.werte.bild / 2).then(b => { t.image = b; t.needsUpdate = true; }).catch(e => console.warn('Werkstoff fehlt:', e.message)));
     return t;
   }
   const wahl = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' };
-  // „leicht“: halbe Kante (ein Viertel Speicher), dort zählt die Bandbreite
+  // „leicht“: halbe Kante (ein Viertel Speicher), dort zählt die Bandbreite. Farben liegen schon klein bereit (werkzeuge/bilder_klein.py)
   if (STUFE === 'leicht' && !voll) Object.assign(wahl, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' });
-  warten.push(fetch(ORDNER + datei).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.blob(); })
+  warten.push(fetch(ORDNER + (STUFE === 'leicht' && !voll && farbe ? klein(datei) : datei)).then(r => { if (!r.ok) throw new Error(datei + ' ' + r.status); return r.blob(); })
     .then(b => createImageBitmap(b, wahl)).then(b => { t.image = b; t.needsUpdate = true; })
     .catch(e => console.warn('Werkstoff fehlt:', e.message)));
   return t;

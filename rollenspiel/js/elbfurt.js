@@ -11,33 +11,33 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.123';
-import { durchsicht } from './durchsicht.js?v=n0.123';
-import { Wald } from './wald.js?v=n0.123';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.123';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.123';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.123';
-import { spiele } from './kampf/toene_datei.js?v=n0.123';
-import { Irrlicht } from './irrlicht.js?v=n0.123';
-import { Lichtstreifen } from './lichtstreifen.js?v=n0.123';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.123';
-import { leuteSetzen } from './feldzug/leute.js?v=n0.123';
-import { clipDateienDazu, Held } from './held.js?v=n0.123';
-import { figurAnziehen } from './figuren56.js?v=n0.123';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.123';
-import { rauschTextur } from './rauschen.js?v=n0.123';
-import { Bildfiguren } from './bildfiguren.js?v=n0.123';
-import { SICHT } from './sicht.js?v=n0.123';
-import { Sammelzug } from './sammelzug.js?v=n0.123';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.123';
-import { Schattenwurf } from './schattenwurf.js?v=n0.123';
-import { Bewuchs } from './bewuchs.js?v=n0.123';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.123';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.123';
-import { wagenDazu } from './feldzug/reise.js?v=n0.123';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON } from './werkstoffe.js?v=n0.123';
-import { regionVon, datei } from './regionen.js?v=n0.123';
-import { DURCHGANG } from './durchgang.js?v=n0.123';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.124';
+import { durchsicht } from './durchsicht.js?v=n0.124';
+import { Wald } from './wald.js?v=n0.124';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.124';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.124';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.124';
+import { spiele } from './kampf/toene_datei.js?v=n0.124';
+import { Irrlicht } from './irrlicht.js?v=n0.124';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.124';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.124';
+import { leuteSetzen } from './feldzug/leute.js?v=n0.124';
+import { clipDateienDazu, Held } from './held.js?v=n0.124';
+import { figurAnziehen } from './figuren56.js?v=n0.124';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.124';
+import { rauschTextur } from './rauschen.js?v=n0.124';
+import { Bildfiguren } from './bildfiguren.js?v=n0.124';
+import { SICHT } from './sicht.js?v=n0.124';
+import { Sammelzug } from './sammelzug.js?v=n0.124';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.124';
+import { Schattenwurf } from './schattenwurf.js?v=n0.124';
+import { Bewuchs } from './bewuchs.js?v=n0.124';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.124';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.124';
+import { wagenDazu } from './feldzug/reise.js?v=n0.124';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON } from './werkstoffe.js?v=n0.124';
+import { regionVon, datei } from './regionen.js?v=n0.124';
+import { DURCHGANG } from './durchgang.js?v=n0.124';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -132,7 +132,7 @@ function bodenMaterial(stufe, land = false) {
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
     const t = dauerBild('boden/' + name, () => {
-      const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
+      const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + (globalThis.HANDY?.an ? '_k.webp' : '.webp'));
       t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; t.flipY = false;
       if (farbe) t.colorSpace = T.SRGBColorSpace;
       return t;

@@ -44,7 +44,8 @@ export const BLAETTER = {
 };
 const GELADEN = {}, WARTEN = [];
 // Auf „leicht“ liegen die Blätter kleiner auf der Grafikkarte (Speicher). start.js meldet die Stufe vor dem ersten Blatt, sie gilt bis zum
-// nächsten Laden. klein: Anteil der Kantenlänge, je Blatt so gewählt, dass man es im halb so feinen Szenenbild nicht sieht.
+// nächsten Laden. klein: Anteil der Kantenlänge, je Blatt so gewählt, dass man es im halb so feinen Szenenbild nicht sieht. In dieser Größe liegen die Dateien
+// auch bereit (<name>_k.webp, werkzeuge/bilder_klein.py)
 let KLEIN = false;
 export const blattStufe = stufe => { KLEIN = stufe === 'leicht'; };
 // Rohdaten (Felsformen): Inhalt kommt nach, wie bei den Blättern
@@ -52,8 +53,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.123';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.123'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.124';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.124'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {
@@ -75,7 +76,7 @@ export function blatt(name) {
   const t = new T.DataTexture(new Uint8Array(B * H * 4), B, H, T.RGBAFormat, T.UnsignedByteType);
   t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = D.kachel ? 4 : 1; t.needsUpdate = true;
   if (D.kachel) t.wrapS = t.wrapT = T.RepeatWrapping;
-  arbeit({ art: 'packen', url: new URL(D.datei, ORDNER).href, B, H }, d => { t.image.data.set(d); t.needsUpdate = true; });
+  arbeit({ art: 'packen', url: new URL(KLEIN && V.klein ? D.datei.replace('.', '_k.') : D.datei, ORDNER).href, B, H }, d => { t.image.data.set(d); t.needsUpdate = true; });
   return (GELADEN[name] = { t, D });
 }
 export const blaetterFertig = () => Promise.all(WARTEN);

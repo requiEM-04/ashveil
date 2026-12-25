@@ -1,19 +1,19 @@
 // Die Geschichte von Akt 1 im Spiel: hängt Gespräche an die Leute der Karte, führt Aufträge und Tagebuch, zeigt Untertitel.
 // Der Stand liegt in lage.js, die Texte in texte/. Jeder Spieler führt seinen eigenen Feldzug, auch im Raum.
 import * as T from 'drei';
-import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.123';
-import { Gespraech } from './gespraech.js?v=n0.123';
-import { Tagebuch } from './tagebuch.js?v=n0.123';
-import { AUFTRAEGE, liste } from './auftraege.js?v=n0.123';
-import { verlassenErlauben } from '../browser_tasten.js?v=n0.123';
-import { Mannschaft, gefallen } from './helfer.js?v=n0.123';
-import { Pforte } from './pforte.js?v=n0.123';
-import * as LAGER from './texte/lager.js?v=n0.123';
-import * as KLOSTER from './texte/kloster.js?v=n0.123';
-import * as BRUECKE from './texte/bruecke.js?v=n0.123';
-import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.123';
-import { Buecher } from './buecher.js?v=n0.123';
-import { Schluss } from './schluss.js?v=n0.123';
+import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.124';
+import { Gespraech } from './gespraech.js?v=n0.124';
+import { Tagebuch } from './tagebuch.js?v=n0.124';
+import { AUFTRAEGE, liste } from './auftraege.js?v=n0.124';
+import { verlassenErlauben } from '../browser_tasten.js?v=n0.124';
+import { Mannschaft, gefallen } from './helfer.js?v=n0.124';
+import { Pforte } from './pforte.js?v=n0.124';
+import * as LAGER from './texte/lager.js?v=n0.124';
+import * as KLOSTER from './texte/kloster.js?v=n0.124';
+import * as BRUECKE from './texte/bruecke.js?v=n0.124';
+import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.124';
+import { Buecher } from './buecher.js?v=n0.124';
+import { Schluss } from './schluss.js?v=n0.124';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -57,7 +57,7 @@ class Untertitel {
 export function geschichte(k) {
   if (k.karte !== 'elbfurt' || k.test) return {};
   const I = String(k.insel);
-  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.123', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
+  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.124', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
 
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
   const U = new Untertitel(), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);

@@ -2,8 +2,8 @@
 //   auftraege { stufe: { tor, bruecke, archiv }, chronik: [Text] }   gunst { konrad … , ruf: { rom … }, verderbnis }
 //   welt { merke: { schluessel: 1 }, herkunft, gesagt: { 'figur.knoten.nr': 1 } }
 // Jeder Spieler hat seine eigene Lage, auch im Raum. Die Texte (texte/) fragen sie über Lage ab und ändern sie nur über wirken().
-import { bereich, sichern } from './stand.js?v=n0.123';
-import { BANDEN } from '../erschaffung/daten.js?v=n0.123';
+import { bereich, sichern } from './stand.js?v=n0.124';
+import { BANDEN } from '../erschaffung/daten.js?v=n0.124';
 
 // Ruf: die Mächte der Region. Gunst: die fünf Hauptfiguren.
 export const MAECHTE = {

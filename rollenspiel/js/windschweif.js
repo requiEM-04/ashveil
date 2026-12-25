@@ -1,8 +1,8 @@
 // Wind-Schweife an Händen und Füßen (Reel 192): im schnellen Flug und beim Luft-Dash ziehen Hände und Füße kurze, blasse
 // Luftfahnen hinter sich her. Bänder zur Kamera gedreht, vorn schmal und deutlich, hinten breit und verweht; Asche statt Weiß.
 import * as T from 'drei';
-import { blatt, vormult } from './kampf/bilderbuch.js?v=n0.123';
-import { UMGEBUNG } from './kampf/feuer.js?v=n0.123';
+import { blatt, vormult } from './kampf/bilderbuch.js?v=n0.124';
+import { UMGEBUNG } from './kampf/feuer.js?v=n0.124';
 
 const { Fn, float, vec2, vec3, vec4, uv, uniform, texture, abs, pow, smoothstep } = T.TSL;
 
