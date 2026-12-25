@@ -14,16 +14,16 @@ import { LICHT_GRUND } from './teilchen.js?v=n0.122';
 import { Schwarmleib } from './schwarmleib.js?v=n0.122';
 
 export const W = {
-  titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 1700, mehrSpieler: 0.6, zweite: 0.48, xp: 550, greift: 1.7,   // greift: auch wer auf der Brüstung steht (1 m), wird getroffen
+  titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 2100, mehrSpieler: 0.6, zweite: 0.48, xp: 550, greift: 1.7,   // greift: auch wer auf der Brüstung steht (1 m), wird getroffen
   auge: 210, kiefer: 190, teilBruch: 0.05, schwarm: 300, holz: 0.45, anteil: 0.12, kern: 1.15, kernTief: 1.4, kugel: 1.25, zauber: 1.25, gift: 0.75, brand: 1.0,
   frisst: { feuer: 1.8, wasser: 1.7, gift: 0.9 }, reicht: 3.1, gehen: 2.7, fern: 5.2, drehen: 2.6, pause: [1.5, 0.9],
   blind: 0.6,   // ohne beide Augen steht ihr Ziel um so viel früher fest
   steigt: { dauer: 4.0, ruf: 2.6 },
-  faust: { min: 1.5, weite: 7.8, ziel: 1.15, warn: 1.65, r: 2.1, schaden: 28, wucht: 2.6, dauer: 4.7, pause: 6 },
-  fegen: { weite: 6.4, warn: 1.55, schwung: 0.8, bogen: 2.0, innen: 2.3, aussen: 6.4, hoch: 1.0, schaden: 26, wucht: 2.6, dauer: 4.5, pause: 8 },
-  schlange: { min: 3.5, ziel: 1.0, warn: 1.4, tempo: 15, laenge: 15, breite: 1.1, schaden: 27, wucht: 2.6, danach: 3.0, pause: 9 },
-  wirbel: { weite: 10, warn: 1.4, laeuft: 4.4, r: 2.1, schaden: 5, takt: 0.3, tempo: 2.0, ringe: [1.9, 3.3], ringe2: [1.7, 2.9, 4.1], welle: 16, wellenTempo: 8, von: 1.6, bis: 10, breite: 1.0, danach: 2.2, pause: 15 },
-  speere: { min: 2, warn: 1.0, takt: 0.3, n: 3, n2: 5, r: 1.4, schaden: 15, wucht: 1.2, dauer: 3.3, pause: 10 },
+  faust: { min: 1.5, weite: 7.8, ziel: 1.15, warn: 1.65, r: 2.1, schaden: 34, wucht: 2.6, dauer: 4.7, pause: 6 },
+  fegen: { weite: 6.4, warn: 1.55, schwung: 0.8, bogen: 2.0, innen: 2.3, aussen: 6.4, hoch: 1.0, schaden: 31, wucht: 2.6, dauer: 4.5, pause: 8 },
+  schlange: { min: 3.5, ziel: 1.0, warn: 1.4, tempo: 15, laenge: 15, breite: 1.1, schaden: 32, wucht: 2.6, danach: 3.0, pause: 9 },
+  wirbel: { weite: 10, warn: 1.4, laeuft: 4.4, r: 2.1, schaden: 6, takt: 0.3, tempo: 2.0, ringe: [1.9, 3.3], ringe2: [1.7, 2.9, 4.1], welle: 19, wellenTempo: 8, von: 1.6, bis: 10, breite: 1.0, danach: 2.2, pause: 15 },
+  speere: { min: 2, warn: 1.0, takt: 0.3, n: 3, n2: 5, r: 1.4, schaden: 18, wucht: 1.2, dauer: 3.3, pause: 10 },
   faellt: { dauer: 5.6, liegt: 0.55, hoch: 4.3, kurz: 2.6 }, bricht: { dauer: 3.8, auf: 1.5 },
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'faust', 'fegen', 'schlange', 'wirbel', 'speere', 'faellt', 'bricht', 'tot'];

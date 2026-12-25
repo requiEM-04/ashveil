@@ -84,6 +84,8 @@ const LISTE = {
   laeufer_klingen: ['laeufer_klingen', 2, 0.64], laeufer_sturm: ['laeufer_sturm', 2, 0.69], laeufer_rutscht: ['laeufer_rutscht', 2, 0.67], laeufer_keucht: ['laeufer_keucht', 2, 0.56], laeufer_schnitt: ['laeufer_schnitt', 2, 0.76], laeufer_satz: ['laeufer_satz', 2, 0.57], laeufer_atem: ['laeufer_atem', 3, 0.59],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
+  // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
+  sturm_wind: ['sturm_wind', 1, 0.20], sturm_boe: ['sturm_boe', 2, 0.55], sturm_horn: ['sturm_horn', 2, 0.63], sturm_splittert: ['sturm_splittert', 1, 0.70],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
   lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };

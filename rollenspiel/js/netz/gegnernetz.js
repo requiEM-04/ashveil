@@ -80,7 +80,8 @@ export class GegnerNetz {
       if (this.rolle === 'wirt') this.ev.push({ a: 'x', i: this.i(g), r: g.todR });
     };
     G.abholen = () => { const m = o.abholen(); if (m && this.rolle === 'wirt') this.ev.push({ a: 'm', m }); return m; };
-    for (const n of AKTIONEN) G[n] = (g, ...args) => this.rolle === 'gast' ? this.gastAktion(n, g, args) : o[n](g, ...args);
+    // verweht: ein Schuss auf eine Welle, die weit weg noch lauert, tut im Sturm nichts, auch kein Festhalten und kein Ziehen (sturmbruecke.js)
+    for (const n of AKTIONEN) G[n] = (g, ...args) => g.gr?.verweht?.(g) ? null : this.rolle === 'gast' ? this.gastAktion(n, g, args) : o[n](g, ...args);
   }
 
   // Helden für die Gegner des Gastgebers: der eigene und alle Mitspieler, die man schon sieht (neueste Lage, nicht die versetzte)
@@ -262,7 +263,7 @@ export class GegnerNetz {
       const g = this.gegner.liste[a.i];
       if (!g || !g.aktiv || g.tot) continue;
       if (a.m === 'feld') { g[a.k] = a.k === 'blind' ? Math.max(g.blind || 0, a.v) : a.v; continue; }
-      if (AKTIONEN.includes(a.m)) this.o[a.m](g, ...auspacken(a.l));
+      if (AKTIONEN.includes(a.m) && !g.gr?.verweht?.(g)) this.o[a.m](g, ...auspacken(a.l));
     }
   }
 
