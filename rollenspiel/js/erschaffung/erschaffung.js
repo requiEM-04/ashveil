@@ -432,7 +432,7 @@ export class Erschaffung {
   }
   async ende(held, satz) {
     const lauf = ++this.lauf; this.dreiDWeg(); this.el.classList.add('ende'); this.bogenZeigen(false); this.titel.textContent = this.h.name; this.sagen('');
-    const B = el('button', 'haupt es-los-gehts', this.fest ? 'Weiterspielen' : 'Aufbrechen'), K = el('div', 'es-ende'); this.mitte.replaceChildren(K);
+    const B = el('button', 'haupt es-los-gehts', this.fest && !this.spaeter ? 'Weiterspielen' : 'Aufbrechen'), K = el('div', 'es-ende'); this.mitte.replaceChildren(K);
     const H = { klasse: held.klasse, waffe: held.waffe, element: held.element, stufe: held.stufe || 1, xp: held.xp || 0 }, M = this.spaeter && el('button', 'es-spaeter', 'Ins Hauptmenü');
     B.onclick = () => { this.schliessen(); this.fertig?.(H); }; if (M) M.onclick = () => { this.schliessen(); this.spaeter(H); };
     for (const s of satz ? [satz] : schlusssatz(this.h)) { K.append(el('p', '', s)); await warte(this.ruhig ? 0 : 1100); if (lauf !== this.lauf) return; }

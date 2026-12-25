@@ -40,3 +40,9 @@ export function beobachten(f, dauerhaft = false) {
   return ab;
 }
 export const alles = () => laden();
+// Ein Gast hat Klasse oder Element gewechselt (konto.js heldWechseln): derselbe Feldzug geht mit dem neuen Helden weiter. Talente und
+// Tauschfähigkeiten liegen je Klasse, der neue Held wählt seine; Ausrüstung, Taler, Aufträge und Vergangenheit bleiben.
+export function mitnehmen() {
+  const h = heldArt(), s = lies(VOR + 'gast'); if (werBin() !== 'gast' || !h || !s || s.held === h) return;
+  s.held = h; schreib(VOR + 'gast', s); stand = null;
+}

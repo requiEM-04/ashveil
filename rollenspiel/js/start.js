@@ -706,6 +706,11 @@ async function start() {
   $('#heldNeu').hidden = !TESTKARTE;
   $('#heldNeu').textContent = 'Klasse testen';
   $('#heldNeu').onclick = () => wahl.oeffnen({ abbrechbar: true, test: true, vorher: { klasse: waffen.klasse, waffe: waffen.waffe?.name } });
+  // Gäste wechseln Klasse und Element frei: das geschieht auf der Bühne im Hauptmenü (js/auftakt/), der Feldzug geht danach hier weiter
+  if (!TESTKARTE) kontoModul.then(K => {
+    if (!K?.gastGewaehlt?.() || K.angemeldet() || !K.heldImBrowser()) return; const b = $('#heldNeu'); b.hidden = false; b.textContent = 'Klasse und Element wechseln'; $('#heldKasten .held-kit').before(b);
+    b.onclick = () => { try { sessionStorage.setItem('ashveil.wechsel', '1'); } catch (e) { /* dann über das Profil */ } $('#zumMenue').click(); };
+  });
   heldZeigen();
   if (!held0 && !new URLSearchParams(location.search).has('ohnefang')) { if (klickHinweis) klickHinweis.hidden = true; kontoModul.then(() => wahl.oeffnen({ abbrechbar: false })); }
   // Taste statt Klick: eine Taste zählt als Nutzer-Geste, damit darf die Seite die Maus fangen (nur solange der Hinweis steht)

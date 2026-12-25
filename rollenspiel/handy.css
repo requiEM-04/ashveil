@@ -148,10 +148,14 @@ html.handy #hauptmenue .einstellungen { touch-action: pan-y; }
 html.handy #hauptmenue .einstellungen :is(.wahl button, .los, .neben, .zurueck, .klein-knopf) { min-height: 42px; }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
   html.handy #hauptmenue .einstellungen:not(.anmeldung) > .zurueck { position: sticky; bottom: -.6rem; width: 100%; margin-top: .3rem; background: linear-gradient(transparent, rgba(12, 13, 13, .96) 35%); }
-  html.handy #hauptmenue .anmeldung:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 1.8rem; align-items: center; align-content: start; width: min(42rem, calc(100vw - 2 * var(--fl))); padding: .8rem 1.4rem; }
-  html.handy #hauptmenue .anmeldung > * { grid-column: 1; margin-block: .25rem; }
-  html.handy #hauptmenue .anmeldung h2 { grid-column: 1 / -1; } html.handy #hauptmenue .anmeldung .trenner-oder { display: none; }
-  html.handy #hauptmenue .anmeldung .neben { grid-column: 2; grid-row: 2 / span 2; } html.handy #hauptmenue .anmeldung .klein { grid-column: 2; grid-row: 4 / span 2; } html.handy #hauptmenue .anmeldung .zurueck { grid-column: 2; grid-row: 6 / span 2; }
+  /* Wege: Neu anfangen links groß, die anderen rechts. Konto: beide Felder oben nebeneinander, dort bleiben sie über der Tastatur */
+  html.handy #hauptmenue .anmeldung { width: min(42rem, calc(100vw - 2 * var(--fl))); padding: .9rem 1.3rem; }
+  html.handy #hauptmenue .anmeldung h2 { margin-bottom: .6rem; }
+  html.handy #hauptmenue .anmeldung:not([data-schritt="konto"]) .anm-wahl, html.handy #hauptmenue .anmeldung[data-schritt="konto"] .anm-konto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+  html.handy #hauptmenue .anmeldung :is(h2, .raum-meldung, .los) { grid-column: 1 / -1; }
+  html.handy #hauptmenue .anmeldung .anm-weg.neu { grid-row: 2 / span 2; align-self: stretch; }
+  html.handy #hauptmenue .anmeldung .zurueck { width: 100%; margin: 4px 0 0; }
+  html.handy #hauptmenue .anmeldung .anm-wahl .zurueck { grid-column: 1 / -1; }
   /* Menü: mit der Ortszeile unter „Feldzug fortsetzen“ reichte die Liste unter den Bildrand. Die vier unteren Punkte stehen quer zu zweit nebeneinander */
   html.handy #hauptmenue .menue { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0 1.1rem; }
   html.handy #hauptmenue .menue > :is([data-spiel], .paar, .trenner) { grid-column: 1 / -1; }

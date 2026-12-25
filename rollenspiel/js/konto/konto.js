@@ -137,6 +137,15 @@ export async function heldFestlegen(h) {
     return neu;
   }
 }
+// Gast: Klasse und Element jederzeit frei wechseln. Stufe und Erfahrung bleiben, der Feldzug geht mit (stand.js mitnehmen).
+// Mit Konto steht der Held fest, dann kommt er unverändert zurück.
+export async function heldWechseln(h) {
+  const alt = heldImBrowser(); if (ich || sitzungGemerkt()) return alt;
+  const neu = { klasse: h.klasse, waffe: h.waffe, element: h.element, stufe: alt?.stufe || 1, xp: alt?.xp || 0 };
+  schreib(SPEICHER.held, neu);
+  try { (await import('../feldzug/stand.js?v=n0.128')).mitnehmen(); } catch (e) { console.warn('Feldzug des Gastes nicht umgeschrieben', e); }
+  return neu;
+}
 // Nach dem Anmelden und bei jedem Start (angemeldet): Konto laden, Held abgleichen, Gast-Werte übernehmen.
 // Gibt den Helden zurück (oder null: dann öffnet der Aufrufer die Heldenerschaffung).
 export async function abgleichen() {

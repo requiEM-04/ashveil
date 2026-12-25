@@ -785,5 +785,12 @@ export function menueBeenden() {
 }
 // Menübild anhalten, solange eine Ebene darüber liegt (das Niemandsland): spart die Grafikkarte, das Menü bleibt stehen
 export function menueHalten(an) { S.halt = !!an; }
+// In den Schlund tauchen wie beim Aufbruch, ohne dass das Spiel beginnt (erster Einstieg, js/auftakt/): löst auf, sobald das Bild schwarz ist
+export function menueTauchen() {
+  if (S.aus || S.klick !== null || document.body.classList.contains('ohne-webgl')) return Promise.resolve();
+  return new Promise(ok => { const los = S.los; S.los = () => { S.los = los; ok(); }; aktionen.feldzug(); });
+}
+// und zurück: das Menü steht wieder da, als wäre nichts gewesen
+export function menueAuftauchen() { if (S.aus) return; S.klick = null; S.introStart = jetztT - INTRO - 0.01; document.body.classList.remove('aufbruch'); }
 export function ruhigSetzen(an) { S.ruhig = !!an; }
 export function ruhigIst() { return S.ruhig; }

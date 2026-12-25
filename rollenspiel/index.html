@@ -51,21 +51,29 @@
       <div class="zeile"><span>Wackeln</span><div class="wahl" data-wahl="wackeln"><button data-wert="voll">Voll</button><button data-wert="halb">Halb</button><button data-wert="aus">Aus</button></div></div>
       <div class="zeile"><span>Tageszeit</span><div class="wahl" data-wahl="zeit"><button data-wert="tag">Tag</button><button data-wert="nacht">Nacht</button></div></div>
       <div class="zeile"><span>Wechsel</span><div class="wahl" data-wahl="lauf"><button data-wert="an">Läuft</button><button data-wert="aus">Bleibt</button></div></div>
+      <button type="button" class="klein-knopf" data-vorspiel>Vorspiel ansehen</button>
       <button class="zurueck">Zurück</button>
     </div>
     <!-- Anmeldung (15.12.): beim ersten Betreten, danach aus dem Profil. Name und Passwort (dieselben Konten wie die Quizbude) oder als Gast -->
-    <form class="einstellungen anmeldung" data-tafel="anmeldung" hidden novalidate>
-      <h2>Willkommen</h2>
-      <div class="wahl modus" data-anm-modus><button type="button" data-modus="anmelden" class="an">Anmelden</button><button type="button" data-modus="neu">Konto anlegen</button></div>
-      <label class="feld"><span>Name</span><input class="name" name="name" data-anm-name maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Name"></label>
-      <label class="feld"><span>Passwort</span><input class="name" name="passwort" type="password" data-anm-pw maxlength="64" autocomplete="current-password" aria-label="Passwort"></label>
-      <p class="raum-meldung" data-anm-meldung aria-live="polite"></p>
-      <button class="los" type="submit" data-anm-los>Anmelden</button>
-      <p class="tafel-hinweis" data-anm-hinweis>Mit Konto bleiben Held und Werte auf jedem Gerät.</p>
-      <div class="trenner-oder"><span>oder</span></div>
-      <button class="neben" type="button" data-anm-gast>Als Gast spielen</button>
-      <p class="tafel-hinweis klein">Als Gast bleibt alles nur in diesem Browser. Anmelden geht später im Profil.</p>
-      <button class="zurueck" type="button" data-anm-zurueck hidden>Zurück</button>
+    <form class="einstellungen anmeldung" data-tafel="anmeldung" data-schritt="wahl" hidden novalidate>
+      <div class="anm-wahl">
+        <h2>Zum ersten Mal hier?</h2>
+        <button class="anm-weg neu" type="button" data-anm-weg="neu"><b>Neu anfangen</b><small data-anm-neu-text>Konto anlegen. Dein Held bleibt dir auf jedem Gerät.</small></button>
+        <button class="anm-weg" type="button" data-anm-weg="anmelden"><b>Ich war schon hier</b><small>Anmelden mit Name und Passwort</small></button>
+        <button class="anm-weg leise" type="button" data-anm-gast><b>Als Gast hinein</b><small>Ohne Konto, nur in diesem Browser. Klasse und Element bleiben frei.</small></button>
+        <p class="raum-meldung" data-anm-ohne hidden>Konten gehen gerade nicht. Als Gast kannst du spielen.</p>
+        <button class="zurueck" type="button" data-anm-zurueck hidden>Zurück</button>
+      </div>
+      <!-- ein Formular für beides, damit das Handy Name und Passwort anbietet und merkt -->
+      <div class="anm-konto">
+        <h2 data-anm-titel>Neu anfangen</h2>
+        <label class="feld"><span>Name</span><input class="name" name="name" data-anm-name maxlength="16" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Name" aria-describedby="anmNameHinweis"><small id="anmNameHinweis" data-anm-name-hinweis></small></label>
+        <label class="feld"><span>Passwort</span><span class="mit-auge"><input class="name" name="passwort" type="password" data-anm-pw maxlength="64" autocomplete="current-password" enterkeyhint="go" aria-label="Passwort" aria-describedby="anmPwHinweis"><button type="button" data-anm-auge aria-label="Passwort zeigen" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16c4-6.5 8.3-9.5 13-9.5S25 9.500 29 16c-4 6.500-8.300 9.500-13 9.500S7 22.500 3 16z"/><circle cx="16" cy="16" r="4"/><path class="strich" d="M6 27L26 5"/></svg></button></span><small id="anmPwHinweis" data-anm-pw-hinweis></small></label>
+        <p class="raum-meldung" data-anm-meldung aria-live="polite"></p>
+        <button class="los" type="submit" data-anm-los>Anmelden</button>
+        <button class="anm-wechsel" type="button" data-anm-wechsel></button>
+        <button class="zurueck" type="button" data-anm-wege>Zurück</button>
+      </div>
     </form>
     <!-- Profil: der Held, Konto, Name, Freundescode und rechts die Werte (Kacheln wie narrow.one) und die letzten Feldzüge -->
     <div class="einstellungen profil" data-tafel="profil" hidden>
@@ -82,6 +90,7 @@
       </div>
       <div class="zeile"><span>Name</span><input class="name" data-name maxlength="16" placeholder="Dein Name" autocomplete="off" spellcheck="false" aria-label="Dein Name"><b class="konto-name" data-konto-name hidden></b></div>
       <div class="zeile"><span>Freundescode</span><span class="freundescode" data-freundescode>…</span></div>
+      <button type="button" class="klein-knopf held-wechseln" data-held-wechseln hidden>Klasse und Element wechseln</button>
       <div class="konto-zeile"><span data-konto-text>Als Gast unterwegs</span><button type="button" class="klein-knopf" data-konto-knopf>Anmelden</button></div>
       <p class="tafel-hinweis" data-konto-hinweis>Mit Konto bleiben Held und Werte auf jedem Gerät.</p>
       </div>
