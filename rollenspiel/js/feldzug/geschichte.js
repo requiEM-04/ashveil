@@ -44,12 +44,14 @@ function folgenListe(L, l) {
 
 // Untertitel ohne Gespräch: Rufe der Wachen, Gedanken des Helden, neue Ziele. Einer nach dem anderen
 class Untertitel {
-  constructor() { const e = this.el = document.createElement('p'); e.id = 'untertitel'; e.hidden = true; e.setAttribute('aria-live', 'polite'); document.body.append(e); this.reihe = []; this.t = 0; }
+  // belegt(): am Handy stehen Untertitel oben, wo auch Ortsname und Meldungen erscheinen, dann kommen sie erst danach
+  constructor(belegt = () => false) { this.belegt = belegt; const e = this.el = document.createElement('p'); e.id = 'untertitel'; e.hidden = true; e.setAttribute('aria-live', 'polite'); document.body.append(e); this.reihe = []; this.t = 0; }
   sagen(text, name = '') { this.reihe.push({ text, name }); }
   sofort(text, name = '') { this.reihe = [{ text, name }]; this.t = 0; }
   bild(dt, still) {
     if (still) { if (!this.el.hidden) { this.el.hidden = true; this.t = 0; } return; }
     if ((this.t -= dt) > 0) return;
+    if (this.reihe.length && this.el.hidden && this.belegt()) { this.t = 0; return; }
     const n = this.reihe.shift(); this.el.hidden = !n; if (!n) { this.t = 0; return; }
     this.el.replaceChildren(...(n.name ? [Object.assign(document.createElement('b'), { textContent: n.name })] : []), n.text);
     this.el.classList.remove('neu'); void this.el.offsetWidth; this.el.classList.add('neu'); this.t = 1.8 + n.text.length * 0.055;
@@ -62,7 +64,7 @@ export function geschichte(k) {
   const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.128', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
 
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
-  const U = new Untertitel(), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
+  const U = new Untertitel(() => globalThis.HANDY?.an && performance.now() < (k.anzeige?.meldungBis || 0)), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
   const notiz = (text, art = '', dauer = 5200) => { const e = document.createElement('p'); e.className = 'gs-folge ' + art; e.textContent = text; e.style.animationDuration = dauer + 'ms'; rand.append(e); setTimeout(() => e.remove(), dauer); };
   const zeigen = l => { for (const t of folgenListe(L, l)) notiz(t.text, t.art); };
 

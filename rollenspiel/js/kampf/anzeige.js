@@ -182,6 +182,8 @@ export class Kampfanzeige {
     this.meldungEl.querySelector('b').textContent = m.text;
     this.meldungEl.querySelector('span').textContent = m.unter || '';
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
+    const dauer = m.ort ? 5400 : 2800; this.meldungBis = performance.now() + dauer;   // so lange steht sie (hud.css); am Handy warten Untertitel darauf
+    clearTimeout(this.meldungUhr); this.meldungUhr = setTimeout(() => this.meldungEl.classList.remove('an'), dauer + 50);
   }
 
   // Taste k ist neu gelernt: der Kreis glüht auf und schlägt eine Zeit lang, bis er einmal gedrückt wurde

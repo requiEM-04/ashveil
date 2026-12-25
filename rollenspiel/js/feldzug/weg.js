@@ -124,7 +124,7 @@ export function weg(k) {
     const taste = b.taste && !handy() ? `<kbd>${TASTE[b.taste]}</kbd>` : '', E = waffen.E?.kante || '#c9a96a';
     el.style.setProperty('--f', E); el.className = b.art;
     el.innerHTML = `<em>Stufe ${b.n}</em><i>${b.bild}</i><b>${b.titel}</b><p>${b.text || ''}</p><small>${b.art === 'tausch' ? (handy() ? 'Tauschen: oben links' : 'Tauschen: Taste I') : b.art === 'ulti' ? 'Deine Ulti ist bereit' : b.art === 'meister' ? 'Das Ende des Wegs' : 'Neue Fähigkeit'}${taste}</small>`;
-    el.hidden = false; void el.offsetWidth; el.classList.add('an'); uhr = DAUER;
+    el.hidden = false; void el.offsetWidth; el.classList.add('an'); uhr = DAUER; anzeige.meldungBis = performance.now() + DAUER * 1000;
     if (b.taste && b.art !== 'tausch') anzeige.erwacht(b.taste);
   };
   const aufstieg = () => {
