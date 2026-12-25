@@ -372,7 +372,10 @@ async function start() {
   await waffen.laden_(loader, TESTKARTE);
   // Figur und Waffe der Klasse (figuren56.js), nachdem Gegner, Leute und Mitspieler ihre Klone haben
   await klasseAnziehen(loader, held, klasse);
-  waffen.imKampf = () => gegner.gruppen.some(G => G.zustand === 'kampf') || (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand));
+  // Ein normaler Kampf zählt nur, solange ein Gegner nah ist (22 m, wie bei den Ausgängen) oder den Helden sieht: Sonst blieb die Pforte
+  // auf dem Friedhof ohne Hinweis, weil 30 m weiter noch ein Adept in seiner Deckung stand
+  const bedraengt = g => g.aktiv && !g.tot && g.zustand !== 'lauern' && (g.sicht || Math.hypot(g.p.x - steuerung.fuss.x, g.p.z - steuerung.fuss.z) < 22);
+  waffen.imKampf = () => gegner.gruppen.some(G => G.zustand === 'kampf' && (G.titel || G.welle || G.boss || G.glieder.some(bedraengt))) || (!!boss?.kampf && !['ruht', 'tot', 'fertig'].includes(boss.zustand));
   fortschritt(0.74, 'Welt …');
   mitspieler.waffenVon(held);
   // Impact-Bild: ein bis zwei Bilder in Schwarz-Weiß umgekehrt, nur noch bei der Ulti (n = 2) und höchstens alle 4 s.
