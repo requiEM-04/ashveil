@@ -30,7 +30,7 @@ body.gefangen:not(.tafel-offen) :is(#finger, #fingerKnoepfe) { display: block; }
 #finger .f-stick i { position: absolute; left: -54px; top: -54px; width: 108px; height: 108px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(224, 196, 134, .55); background: radial-gradient(circle, rgba(8, 9, 9, .16) 40%, rgba(8, 9, 9, .42)); }
 #finger .f-stick b { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(240, 223, 180, .85); background: radial-gradient(circle at 50% 35%, rgba(74, 68, 52, .92), rgba(16, 15, 12, .92)); }
 #finger .f-stick.rennt i { border-color: #c4303b; box-shadow: 0 0 16px -2px rgba(196, 48, 59, .8), inset 0 0 14px -4px rgba(196, 48, 59, .8); }
-#finger .f-hilfe { position: absolute; bottom: calc(var(--fb) + 138px); margin: 0; pointer-events: none; font: italic 400 15px/1.25 var(--serif); color: #e6dac4; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+#finger .f-hilfe { position: absolute; bottom: calc(var(--fb) + 138px); margin: 0; pointer-events: none; font: italic 400 15px/1.25 var(--serif); color: #f0e6d2; text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 10px #000, 0 0 16px rgba(0, 0, 0, .8); }
 #finger .f-hilfe[hidden] { display: none; }
 #finger .f-hilfe b { display: block; font: 400 18px/1.2 var(--display); letter-spacing: .04em; color: #f0dfb4; }
 #finger .f-hilfe.links { left: calc(var(--fl) + 74px); }
@@ -89,6 +89,8 @@ html.handy #klickHinweis { font-size: 17px; }
 html.handy #feldzugRand { left: calc(var(--fl) + 64px); top: 100px; } html.handy .gs-folge { font-size: 15px; } html.handy .gs-folge.auftrag { font-size: 16px; }
 html.handy #untertitel { top: 58px; bottom: auto; max-width: 52vw; padding: .25rem 1.4rem .3rem; font-size: 16px; }
 html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none !important; } html.handy body:has(#bossleiste.an) #untertitel { top: 122px; }
+/* Aufstieg im Kampf mit einem großen Gegner: nur Stufe und Name, unter seiner Leiste */
+html.handy body:has(#bossleiste.an) #gelernt { top: 60px; padding-block: .5rem .6rem; } html.handy body:has(#bossleiste.an) #gelernt :is(i, p) { display: none; }
 /* kommt eine Meldung, während ein Untertitel steht, rückt er darunter */
 html.handy body:has(#meldung.an) #untertitel { top: 90px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #untertitel { top: 142px; }
 html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #netzMeldungen { top: 62px; right: var(--fr); }

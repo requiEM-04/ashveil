@@ -143,7 +143,7 @@ body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s
 
 /* ---------- Meldungen, Treffer am Helden, Gefallen ---------- */
 #meldung { position: fixed; left: 50%; top: 15%; transform: translateX(-50%); padding: 22px 110px 24px; text-align: center; pointer-events: none; z-index: 3; opacity: 0;
-  background: radial-gradient(closest-side, rgba(6, 7, 7, .5), rgba(6, 7, 7, .32) 55%, transparent); }
+  background: radial-gradient(closest-side, rgba(6, 7, 7, .46), rgba(6, 7, 7, .3) 45%, rgba(6, 7, 7, .1) 75%, transparent); }
 #meldung b { display: block; font: 400 46px/1 var(--display); letter-spacing: .05em; color: #f4e9d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 2px 22px rgba(0, 0, 0, .85); white-space: nowrap; }
 #meldung span { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; font: italic 400 18px/1.2 var(--serif); color: #ead2a0; white-space: nowrap; text-shadow: 0 1px 6px #000; }
 #meldung span:empty { display: none; }
@@ -199,7 +199,7 @@ body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 #bossleiste { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; user-select: none; z-index: 5; }
 #bossleiste.an { display: flex; }
 /* dunkler Schleier dahinter: vor hellem Himmel waren Name und Schwachstellen kaum zu lesen */
-#bossleiste::before { content: ""; position: absolute; inset: -16px -70px -14px; z-index: -1; background: radial-gradient(closest-side, rgba(6, 7, 7, .56), rgba(6, 7, 7, .4) 62%, transparent); }
+#bossleiste::before { content: ""; position: absolute; inset: -20px -90px -18px; z-index: -1; background: linear-gradient(90deg, transparent, rgba(6, 7, 7, .46) 34% 66%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 34% 70%, transparent); mask-image: linear-gradient(transparent, #000 34% 70%, transparent); }
 #bossleiste span { font: 400 22px/1 'Fell SC', serif; letter-spacing: .1em; color: #ece2cf; text-shadow: 0 1px 2px #000, 0 0 16px rgba(0, 0, 0, .95); }
 #bossleiste b { position: relative; display: block; width: min(500px, 60vw); height: 8px; background: rgba(8, 5, 5, .82); box-shadow: 0 0 0 1px #0a0706, 0 0 0 2px rgba(176, 141, 60, .5), 0 4px 16px rgba(0, 0, 0, .7); }
 #bossleiste b::before, #bossleiste b::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -5px; background: #14100c; border: 1px solid #b08d3c; transform: rotate(45deg); }
