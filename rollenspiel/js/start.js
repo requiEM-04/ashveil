@@ -1102,7 +1102,7 @@ async function start() {
     kam.folgen(dt, fz); feldzug?.kamera(dt);
     wind.bild(dt, eingabe.gefangen && !kam.kino ? Math.min(1, ((kam.tempoSicht || 0) + (kam.stossSicht || 0)) / 8) : 0);
     held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino) && !(kam.kopfNah && !kam.kino));
-    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot, kam.egoIst > 0.05);
+    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot, kam.egoIst > 0.05, !!kam.kino);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
     karteBild?.(dt, !!waffen.imKampf?.());                       // Karten mit eigenem Takt (Elbfurt: Flammen, Lichtflackern, Nebel)

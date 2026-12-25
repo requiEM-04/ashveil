@@ -95,7 +95,7 @@ const WORT = {
 const PROBENWORT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Geschick', wille: 'Wille' };
 export const titel = (id, klasse) => { const t = SACHEN[id]?.titel; return typeof t === 'string' ? t : t?.[klasse] || t?.krieger || id; };
 export const wertFein = (n, f = 0) => n > 0 ? n * FEIN[f] : n;
-export const wirkung = (id, f = 0) => { const s = SACHEN[id]; return [...Object.entries(s.werte || {}).map(([k, n]) => WORT[k]?.(k === 'sieg' ? Math.round(wertFein(n, f)) : wertFein(n, f))), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].filter(Boolean).join(', '); };
+export const wirkung = (id, f = 0) => { const s = SACHEN[id]; return [...Object.entries(s.werte || {}).map(([k, n]) => WORT[k]?.(k === 'sieg' ? Math.round(wertFein(n, f)) : wertFein(n, f))), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].filter(Boolean).map((t, i) => (i ? t.replace(/^(Der|Wer|Jeder) /, w => w.toLowerCase()) : t)).join(', '); };
 
 const svg = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 export const BILDER = {

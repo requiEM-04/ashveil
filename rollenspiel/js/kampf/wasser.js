@@ -176,6 +176,7 @@ class Welle {
         P[k] = m.x + sx * r + lx * x; P[k + 1] = Math.max(0.01, y); P[k + 2] = m.z + sz * r + lz * x;
       }
     }
+    this.mesh.position.y = m.y;   // die Form selbst steht auf 0: ohne das schwebt die Welle auf tiefen Inseln und liegt auf hohen unter der Erde
     this.g.setDrawRange(ring || seite < 0 ? 0 : NA * NP * 6, NA * NP * 6);
     this.pos.needsUpdate = true; this.g.computeVertexNormals(); this.U.laenge.value = Math.max(1, 2 * breite * r); this.U.hoehe.value = Math.max(0.3, h * 1.7); this.U.enden.value = ring ? 0 : 1; if (!this.frei) this.mesh.visible = true;
   }
