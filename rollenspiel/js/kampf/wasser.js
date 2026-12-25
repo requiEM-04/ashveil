@@ -12,6 +12,9 @@ const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, attribute, varying, s
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal, positionView } = T.TSL;
 
 const farbe = h => uniform(new T.Color(h));
+// Herzschlag (Blut): zwei Schläge je Einheit, der zweite schwächer. Einmal je Bild gerechnet: x in der Mitte einer Lache, y am Rand (etwas später)
+const herzschlag = x => { const f = x - Math.floor(x), a = (f - 0.1) / 0.05, b = (f - 0.34) / 0.07; return Math.exp(-a * a) + 0.6 * Math.exp(-b * b); };
+const SCHLAG = uniform(new T.Vector2());
 export const WASSER = {
   lichtDir: uniform(new T.Vector3(-5.5, 10, 2.5).normalize()), zeit: uniform(0),
   kaltSt: uniform(0.12),   // Stärke des Streulichts im dünnen Wasser (Kämme, Ränder); nachts stärker
@@ -20,6 +23,7 @@ export const WASSER = {
 // 1 = Blut (dickflüssig und deckend, Rückmeldung 10.12.). licht = Glanzpunkt, kalt = Streulicht im dünnen Wasser
 const SORTEN = [0, 1].map(() => ({ tief: farbe('#020507'), mitte: farbe('#142530'), gischt: farbe('#c6d0d5'), himmel: farbe('#1a232c'), himmelTag: farbe('#56626a'), licht: farbe('#cfe0ee'), kalt: farbe('#a8c4e0') }));
 export function wasserFarben(nr, o = {}) { for (const k in SORTEN[nr]) if (o[k]) SORTEN[nr][k].value.set(o[k]); }
+const LEUCHT = [farbe('#18a3b8'), farbe('#c2101c')];   // Licht aus der Tiefe an den Fangarmen: Schwarzwasser, Blut
 // Farben einer Oberfläche: b = Sorte (Uniform je Körper oder Wert je Instanz), dicht 0..1
 const sorte = (b, eigen) => { if (eigen) return eigen; const F = { dicht: b }; for (const k in SORTEN[0]) F[k] = mix(SORTEN[0][k], SORTEN[1][k], b); return F; };
 // Eigene Flüssigkeit eines Gegners (faules Wasser): Farben und Dichte, fest für einen Satz Körper → new Wasser(szene, { eigen: wasserSorte({…}, 0.4) })
@@ -219,8 +223,10 @@ class Naesse {
       const form = float(1).sub(smoothstep(0.72, 1.0, r.add(gross.sub(0.5).mul(0.7)).add(s.netz.sub(0.5).mul(0.12)))).mul(boden);
       // nasser Boden bleibt sichtbar (nur dunkler), dicke Lachen decken; Schaum liegt voll auf
       const da = form.mul(max(nass.mul(mix(float(0.62), float(1), F.dicht)), s.g));
-      // Blutlachen bleiben am Boden dunkel (nur der Rand wird heller), damit sie nicht wie rote Markierungen wirken
-      return vec4(s.farbe.mul(mix(float(1), smoothstep(0.5, 1.0, r).mul(0.25).add(0.3), F.dicht)), s.deck).mul(da);
+      // Blutlachen bleiben am Boden dunkel (nur der Rand wird heller), feine Adern darin pochen von der Mitte nach außen
+      const blut = select(d.w.lessThan(0), float(1), float(0)), ader = smoothstep(0.5, 0.72, s.netz).mul(smoothstep(1.0, 0.55, r)), schlag = mix(SCHLAG.x, SCHLAG.y, r);
+      const rot = vec3(LEUCHT[1]).mul(ader).mul(schlag.mul(0.55).add(0.03)).mul(blut).mul(d.x);
+      return vec4(s.farbe.mul(mix(float(1), smoothstep(0.5, 1.0, r).mul(0.25).add(0.3), F.dicht)).add(rot), s.deck).mul(da);
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; szene.add(this.mesh);
   }
@@ -313,6 +319,60 @@ class Kugel {
   form({ p, r }) { this.mesh.position.copy(p); this.mesh.scale.setScalar(Math.max(0.005, r)); if (!this.frei) this.mesh.visible = true; }
 }
 
+// ---------- Fangarme: aus dem schwarzen Wasser schnellen Arme, schlagen zu und sinken zurück ----------
+// Alle Arme in einem Aufruf, die Form rechnet der Eckpunkt aus zwei Kreisbögen (Fuß und Spitze krümmen sich verschieden). Saugnäpfe und
+// ein Lichtpuls, der vom Fuß zur Spitze läuft, leuchten kalt aus der Tiefe. Aus Blut sind es gerade, gedrehte Lanzen (blutbild._lanze). Dichte Körper, darum schreiben sie Tiefe (kein Durcheinander).
+const ARME = 16, KNICK = 0.52;
+const armBogen = (w0, k, s) => { const c = Math.abs(k) < 0.02 ? 0.02 : k; return [(Math.cos(w0) - Math.cos(w0 + c * s)) / c, (Math.sin(w0 + c * s) - Math.sin(w0)) / c]; };
+class Arme {
+  constructor(szene, n = ARME) {
+    this.n = n; const e = globalThis.HANDY?.an ? new T.PlaneGeometry(1, 1, 22, 7) : new T.PlaneGeometry(1, 1, 30, 9), g = new T.InstancedBufferGeometry();
+    g.index = e.index; g.setAttribute('position', e.attributes.position); g.setAttribute('uv', e.attributes.uv);
+    const attr = name => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
+    this.a = attr('ort'); this.b = attr('bogen'); this.c = attr('art'); g.instanceCount = 0;
+    // ort: Fuß, Richtung (Winkel um Y); bogen: Länge, Dicke am Fuß, Neigung am Fuß, Krümmung unten; art: Krümmung oben, Phase, Sorte (1 = Blut), Auflösung 0..1
+    const O = attribute('ort', 'vec4'), B = attribute('bogen', 'vec4'), A = attribute('art', 'vec4'), v = uv().x, w = uv().y.mul(ZWEIPI), t = WASSER.zeit;
+    const cos = x => sin(x.add(1.5708)), fest = k => select(abs(k).lessThan(0.02), float(0.02), k), bogen = (w0, k0, s) => { const k = fest(k0); return vec2(cos(w0).sub(cos(w0.add(k.mul(s)))), sin(w0.add(k.mul(s))).sub(sin(w0))).div(k); };
+    const s1 = v.min(KNICK), s2 = max(v.sub(KNICK), 0), wm = B.z.add(fest(B.w).mul(KNICK)), wv = B.z.add(fest(B.w).mul(s1)).add(fest(A.x).mul(s2));
+    const eben = bogen(B.z, B.w, s1).add(bogen(wm, A.x, s2)).mul(B.x), vor = vec3(sin(O.w), 0, cos(O.w)), quer = vec3(cos(O.w), 0, sin(O.w).negate());
+    const schl = sin(v.mul(6).sub(t.mul(5)).add(A.y)).mul(v).mul(v).mul(B.x).mul(0.07).mul(float(1).sub(A.z.mul(0.85)));
+    const mitte = O.xyz.add(vor.mul(eben.x)).add(vec3(0, 1, 0).mul(eben.y)).add(quer.mul(schl));
+    const n1 = vor.mul(cos(wv)).sub(vec3(0, 1, 0).mul(sin(wv))), nor = n1.mul(cos(w)).add(quer.mul(sin(w)));
+    const dick = B.y.mul(pow(max(float(1).sub(v.mul(0.985)), 0.001), 0.72)).mul(float(1).add(sin(v.mul(38).sub(t.mul(7)).add(A.y)).mul(0.05)).add(smoothstep(0.12, 0, v).mul(0.5)).add(sin(w.mul(3).add(v.mul(9)).add(A.y)).mul(0.2).mul(A.z)));   // Blut: gedrehte Grate wie eine Lanze
+    const welt = mitte.add(nor.mul(dick)), vw = varying(welt), vn = varying(nor), vA = varying(A), vv = varying(v), vL = varying(B.x);
+    const m = material(T.DoubleSide); m.depthWrite = true; m.vertexNode = clip(welt);
+    m.colorNode = Fn(() => {
+      const F = sorte(vA.z), um = uv().y.mul(ZWEIPI), q = vec2(vv.mul(vL).mul(0.3).sub(t.mul(0.22)).add(vA.y), uv().y);
+      const s = oberflaeche(normalize(vn), q, smoothstep(0.16, 0, vv).mul(0.8).add(0.06), float(0.92), null, { boden: true, ort: vw, wellig: 1.1, sorte: F });
+      // Saugnäpfe: zwei Reihen auf der Innenseite, zur Spitze hin kleiner
+      const innen = abs(um.sub(3.14159)).sub(3.14159).abs(), reihe = pow(vv, 0.75).mul(21), a = reihe.fract().sub(0.5).mul(2), d = length(vec2(a.mul(1.15), innen.sub(0.42).mul(3.4)));
+      const napf = smoothstep(0.95, 0.7, d), loch = smoothstep(0.6, 0.35, d), ring = napf.mul(float(1).sub(loch.mul(0.75))).mul(smoothstep(0.02, 0.1, vv)).mul(smoothstep(1, 0.9, vv)).mul(float(1).sub(vA.z));
+      const puls = pow(sin(vv.mul(5).sub(t.mul(6)).add(vA.y)).mul(0.5).add(0.5), 3), licht = mix(vec3(LEUCHT[0]), vec3(LEUCHT[1]), vA.z);
+      const rand = pow(float(1).sub(abs(dot(normalize(vn), normalize(cameraPosition.sub(vw))))), 3);
+      const schein = licht.mul(ring.mul(puls.mul(0.55).add(0.04)).add(rand.mul(smoothstep(1, 0.6, vv)).mul(puls.mul(0.3).add(0.05))));
+      // Auflösen: das Netz frisst sich von der Spitze zum Fuß durch, der Arm zerfällt zu Wasser
+      const da = smoothstep(vA.w.mul(1.5).sub(0.25), vA.w.mul(1.5), s.netz.add(float(1).sub(vv).mul(0.35)).add(0.001));
+      T.TSL.Discard(da.lessThan(0.3));
+      return vec4(s.farbe.mul(float(1).sub(napf.mul(0.5).mul(float(1).sub(vA.z)))).mul(mix(float(1), float(0.6), vA.z)).add(schein), 1);
+    })();
+    this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; szene.add(this.mesh);
+    this.arme = Array.from({ length: n }, () => ({ frei: true, p: new T.Vector3(), az: 0, L: 1, r: 0.1, w0: 0, k1: 0, k2: 0, ph: 0, blut: 0, weg: 0 }));
+  }
+  nimm() { const x = this.arme.find(a => a.frei); if (x) { x.frei = false; x.L = 0.01; x.weg = 0; x.ph = zuf() * 6.28; x.blut = blutJetzt(); } return x ?? null; }
+  gib(x) { if (x) x.frei = true; }
+  // Punkt auf dem Arm bei v (0 Fuß, 1 Spitze), ohne das seitliche Schlängeln
+  punkt(x, v, ziel = new T.Vector3()) {
+    const [a, b] = armBogen(x.w0, x.k1, Math.min(v, KNICK)), [c, d] = v > KNICK ? armBogen(x.w0 + x.k1 * KNICK, x.k2, v - KNICK) : [0, 0], h = (a + c) * x.L;
+    return ziel.set(x.p.x + Math.sin(x.az) * h, x.p.y + (b + d) * x.L, x.p.z + Math.cos(x.az) * h);
+  }
+  schritt() {
+    let i = 0;
+    for (const x of this.arme) { if (x.frei) continue; this.a.setXYZW(i, x.p.x, x.p.y, x.p.z, x.az); this.b.setXYZW(i, Math.max(0.01, x.L), x.r, x.w0, x.k1); this.c.setXYZW(i++, x.k2, x.ph, x.blut, x.weg); }
+    this.mesh.geometry.instanceCount = i; this.mesh.visible = i > 0; if (i) this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true;
+  }
+  leeren() { for (const x of this.arme) x.frei = true; this.mesh.geometry.instanceCount = 0; this.mesh.visible = false; }
+}
+
 export class Wasser {
   constructor(szene, o = {}) {
     EIGEN = o.eigen ?? null;
@@ -322,21 +382,21 @@ export class Wasser {
     this.kugeln = Array.from({ length: o.kugeln ?? 4 }, () => new Kugel(szene));
     for (const L of [this.straenge, this.wellen, this.strudel, this.kugeln]) for (const k of L) k.frei = true;
     this.naesse = new Naesse(szene, o.naesse ?? 14); this.kronen = new Spritzer(szene, 'krone', o.kronen ?? 64); this.schlaege = new Spritzer(szene, 'schlag', o.schlaege ?? 110);
-    EIGEN = null;
+    EIGEN = null; if (o.arme) this.arme = new Arme(szene, o.arme);
   }
   // sichtbar erst mit dem ersten form(), sonst blitzt die alte Form des letzten Einsatzes auf
   nimm(art) { const L = this[art]; const k = L.find(x => x.frei) || L[0]; k.frei = false; k.mesh.visible = false; standard(k.U); return k; }
   gib(k) { if (!k) return; k.frei = true; k.mesh.visible = false; }
   // dt Welt-Zeit, held Held-Zeit (läuft im Einfrieren weiter)
-  schritt(dt, held = dt) { WASSER.zeit.value += dt; this.naesse.schritt(dt); this.kronen.schritt(dt, held); this.schlaege.schritt(dt, held); }
-  leeren() { for (const L of [this.straenge, this.wellen, this.strudel, this.kugeln]) for (const k of L) this.gib(k); this.naesse.leeren(); this.kronen.leeren(); this.schlaege.leeren(); }
+  schritt(dt, held = dt) { WASSER.zeit.value += dt; const z = WASSER.zeit.value * 1.05; SCHLAG.value.set(herzschlag(z), herzschlag(z - 0.2)); this.naesse.schritt(dt); this.kronen.schritt(dt, held); this.schlaege.schritt(dt, held); this.arme?.schritt(); }
+  leeren() { for (const L of [this.straenge, this.wellen, this.strudel, this.kugeln]) for (const k of L) this.gib(k); this.naesse.leeren(); this.kronen.leeren(); this.schlaege.leeren(); this.arme?.leeren(); }
   // einmal zeichnen lassen, damit alle Shader vor dem ersten Einsatz gebaut sind
   vorwaermen() {
     const s = this.nimm('straenge'); s.form([new T.Vector3(0, -40, 0), new T.Vector3(0, -39, 0), new T.Vector3(0, -38, 0)], 0.1);
     const w = this.nimm('wellen'); w.form({ m: new T.Vector3(0, -40, 0), r: 1, h: 0.5 });
     const d = this.nimm('strudel'); d.form({ m: new T.Vector3(0, -40, 0), r: 1 });
     const k = this.nimm('kugeln'); k.form({ p: new T.Vector3(0, -40, 0), r: 0.3 });
-    const tief = new T.Vector3(0, -40, 0); this.naesse.setzen({ p: tief, dauer: 0.01 }); this.kronen.setzen({ p: tief, dauer: 0.01 }); this.schlaege.setzen({ p: tief, dauer: 0.01 }); this.schritt(0);
-    return () => { this.gib(s); this.gib(w); this.gib(d); this.gib(k); };
+    const tief = new T.Vector3(0, -40, 0); this.naesse.setzen({ p: tief, dauer: 0.01 }); this.kronen.setzen({ p: tief, dauer: 0.01 }); this.schlaege.setzen({ p: tief, dauer: 0.01 }); const arm = this.arme?.nimm(); arm?.p.copy(tief); this.schritt(0);
+    return () => { this.arme?.gib(arm); this.gib(s); this.gib(w); this.gib(d); this.gib(k); };
   }
 }

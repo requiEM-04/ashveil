@@ -23,12 +23,17 @@ import { RUECKSCHLAG } from './rueckschlag.js?v=n0.127';
 import { NAHKAMPF } from './nahkampf.js?v=n0.127';
 import { FORMEN } from './formen.js?v=n0.127';
 import { GIFT } from './gift.js?v=n0.127';
+import { GIFTBILD } from './giftbild.js?v=n0.127';
 import { WASSERBILD } from './wasserbild.js?v=n0.127';
+import { FANGARME } from './fangarme.js?v=n0.127';
 import { ERDBILD } from './erdbild.js?v=n0.127';
+import { ERDHAND } from './erdhand.js?v=n0.127';
 import { KLINGENBILD } from './klingenbild.js?v=n0.127';
 import { BLUTBILD } from './blutbild.js?v=n0.127';
 import { RAILBILD } from './railbild.js?v=n0.127';
 import { FEUERBILD } from './feuerbild.js?v=n0.127';
+import { BLITZBILD } from './blitzbild.js?v=n0.127';
+import { HELD_FUSS } from './bilderbuch.js?v=n0.127';
 import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.127';
 import { ELEMENTE } from './elemente.js?v=n0.127';
 import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.127';
@@ -175,9 +180,11 @@ export class Zauberbild {
     this._formPools(szene);    // Klassen-Kits: Vorwarnung (Kontur und Füllung)
     this._ringPool(szene);     // feiner Ring um fliegende Kugeln (Mehrspieler 11.12.: Bälle besser verfolgen)
     this._giftPools(szene);    // Pesthauch: Gas in Welt-Zeit, Stapel-Striche
+    this._giftbildPools(szene);   // Pesthauch: Fliegenschwarm, Schädel aus Gas (giftbild.js)
     this._wasserPools(szene);  // Schwarzwasser: Wasser-Körper, Tropfen in Welt- und Held-Zeit
     this._erdPools(szene);     // Grabeserde: Brocken, Splitter, Spitzen, Platten, Risse, Krumen (nach _nahPools)
     this._feuerPools(szene);   // Schwarzes Feuer: Ölfäden (feuerbild.js)
+    this._blitzPools(szene);   // Dunkle Blitze: Riss am Himmel (blitzbild.js)
     this._kugelPools(szene);   // Magier-Kugel (geladener Wurf): Glaskugeln mit Streifen im Element (kugelbild.js)
     for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.faeden]) B.setzen(tief, v3(0, -479, 0), { leben: 0.01 });
     this.glutB.vorwaermen();
@@ -224,11 +231,11 @@ export class Zauberbild {
     this.glutB.leeren();
     this.figuren.leeren();
     for (const W of this.warnPool) W.gr.visible = false;
-    this._giftLeeren();
+    this._giftLeeren(); this._giftbildLeeren();
     this._wasserLeeren();
     this._erdLeeren();
     this._klingenLeeren(); this._blutLeeren(); this._railLeeren();
-    this._kugelLeeren(); this._feuerLeeren();
+    this._kugelLeeren(); this._feuerLeeren(); this._blitzLeeren();
     for (const r of this.ringe) { r.visible = false; r.userData.frei = true; }
     this.bild(0.02);
   }
@@ -755,12 +762,12 @@ export class Zauberbild {
       if (BL) {
         // Figur unter dem Helden glüht, Leitpfade kriechen über den Boden zu jedem Ziel (Rückschlag)
         this._figur(fuss().clone(), 1.8, { glut: 1.6, glutDauer: los - frost + 1, dauer: los - frost + 6 });
-        this._leitStart(fuss().clone(), ziele, Z);
+        this._leitStart(fuss().clone(), ziele, Z, { dauer: los - frost });
         return;
       }
       if (GI) { this._pestSog(handP, Z, los - frost); return; }   // Gift: kein Bodenriss, keine Flammen
       if (WA) { this._flutFrost(Z, fuss().clone(), M, r, handP, los - frost); return; }   // Wasser: Wand wächst hinter der Mitte (Sturzflut)
-      if (ER) { this._grabFrost(Z, fuss, los - frost); return; }   // Erde: Steine heben sich und kreisen um den Helden (Grabeinsturz)
+      if (ER) { this._grabFrost(Z, fuss, M, los - frost); return; }   // Erde: Steine heben sich und kreisen um den Helden (Grabeinsturz)
       // Boden unter dem Helden reißt glühend auf, schwarze Flammen steigen im Kreis um ihn auf, über ihm wächst die schwarze Sonne
       if (STIL.E.oel) this._schwarzeSonne(Z, fuss, M, los - frost);
       this.flecken.setzen({ p: fuss().clone(), radius: 1.6, dauer: los - frost + 2.5, glut: 2.2, glutDauer: los - frost + 1, farbe: STIL.fleck, wachsen: 0.5 });
@@ -854,195 +861,6 @@ export class Zauberbild {
     return Z.h;
   }
 
-  // ---------- Dunkle Blitze (Effekte-Paket „Zweites Element“) ----------
-  // Helfer (nicht gespiegelt): Strahl (Welt-Zeit, held: Held-Zeit), kurzer Bogen (höchstens 0,9 m), Figur am Boden, Funken
-  _strahl(a, b, o = {}) { return (o.held ? this.blitze : this.blitzeW).setzen(a, b, { leben: o.leben ?? 0.3, breite: o.breite ?? 1, wild: o.wild ?? 0.2, neu: o.neu ?? [0, 0.06, 0.15] }); }
-  _bogen(a, b, o = {}) { const d = a.distanceTo(b); if (d > 0.9) b = a.clone().lerp(b, 0.9 / d); return (o.held ? this.blitze : this.blitzeK).setzen(a, b, { leben: o.leben ?? 0.14, breite: o.breite ?? 0.24, wild: 0.38, neu: o.neu ?? [0] }); }
-  _figur(p, r, o = {}) { this.figuren.setzen({ p: p.clone(), radius: r, dauer: o.dauer ?? 9, glut: o.glut ?? 1, glutDauer: o.glutDauer ?? 1.4 }); }
-  _funkenB(p, n, o = {}) { this.funkenRegen(p, n, { v0: 3, v1: 11, l0: 0.12, l1: 0.55, schwer: 0.35, breite: 0.016, glutAnteil: 0.25, ...o }); }
-  _bodenBoegen(m, n, r0, r1, o = {}) {
-    for (let i = 0; i < n; i++) {
-      const w = i / n * Math.PI * 2 + zw(-0.2, 0.2), r = zw(r0, r1);
-      this._strahl(v3(m.x, m.y + 0.08, m.z), v3(m.x + Math.cos(w) * r, m.y + 0.04, m.z + Math.sin(w) * r), { breite: o.breite ?? 0.6, leben: o.leben ?? 0.34, wild: 0.16, neu: [0, 0.08, 0.17] });
-    }
-  }
-  _blitzKnall(p, st = 1) {
-    this.blitzLicht(p, STIL.hell, 200 * st, 3, 15);
-    this.komboBlitz(0.45 * st);
-    this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.8 * st * Math.exp(-e.t * 14)); if (e.t > 0.3) return false; });
-    this.wackeln(5 * st, p);
-    this.bei(zw(0.25, 0.7), () => this.ton('rumpeln', { dauer: 1.4, gain: 0.5 * st }, p));
-  }
-
-  // Ein Blitz von a nach b (o: breite, leben, neu, wild); Welt-Zeit
-  blitz(a, b, o = {}) { this._strahl(a.clone(), b.clone(), o); }
-  // Lichtenberg-Figur am Bodenpunkt p
-  figur(p, r = 1.5, o = {}) { this._figur(p, r, o); }
-  // Funke (Links tippen): trifft sofort; a = Hand, b = Ziel. ende: ohne Ziel Funken am Aufschlag
-  funke(a, b, { ende = false } = {}) {
-    this._strahl(a.clone(), b.clone(), { breite: 0.75, leben: 0.24, neu: [0, 0.05] });
-    this.blitzLicht(a, STIL.funke, 25, 8, 5); this._funkenB(a, 10, { v1: 5, l1: 0.3 });
-    if (ende) { this.blitzLicht(b, STIL.hell, 40, 8, 6); this._funkenB(b, 24, { v1: 7 }); }
-    this.ton('blitz', { saat: 1 + Math.floor(zuf() * 9), pan: 0 }, a);
-  }
-  // Blitztreffer am Körper (p = Brust): Licht, Funken, zwei Bögen über den Körper, Knistern
-  blitzTreffer(p, st = 1) {
-    this.blitzLicht(p, STIL.hell, 70 * st, 5, 8);
-    this._funkenB(p, Math.round(26 * st));
-    for (let i = 0; i < 2; i++) this._bogen(koerperPunkt(p), koerperPunkt(p), { leben: 0.16, breite: 0.28 });
-    this.ton('blitz', { saat: 1 + Math.floor(zuf() * 9), pan: 0 }, p);
-  }
-  // Überladung: Entladung über den ganzen Körper in den Boden (fuss), Figur, Plasma, greller Blitz
-  ueberladung(p, fuss) {
-    this.nachbild?.stoss(0.3); this.komboBlitz(0.3);
-    for (let i = 0; i < 5; i++) this._bogen(p, koerperPunkt(p), { leben: 0.3, breite: 0.42, neu: [0, 0.1] });
-    this._strahl(p, v3(fuss.x + zw(-0.4, 0.4), fuss.y, fuss.z + zw(-0.4, 0.4)), { breite: 0.8, leben: 0.3 });
-    this._figur(fuss, 1.4, { glut: 1.4 });
-    this.explosion('expl', p, 0.32, 0.45, { rauch: 0.3, schnell: 22, wachsen: 0.2, steigen: 0.1, kraft: 1.6 });
-    this._funkenB(p, 60, { v1: 14 });
-    this.blitzLicht(p, STIL.hell, 160, 3, 12);
-    this.ton('blitz', { saat: 7 }, p); this.ton('druck', {}, p); this.ton('rumpeln', { dauer: 1.2, gain: 0.45 }, p);
-  }
-  // Betäubt: kleine Bögen kriechen dauer s über den Körper (folgen: Brust), Welt-Zeit
-  betaeubt({ folgen = null } = {}, dauer = 1) {
-    if (!folgen) return;
-    const h = { weg: false, u: 0 }; let zuck = 0;
-    this.lauf((e, dt) => {
-      if (h.weg || e.t > dauer) { h.u = 1; return false; }
-      zuck -= dt;
-      if (dt > 0 && zuck <= 0) {
-        zuck = zw(0.06, 0.15); const m = folgen();
-        this._bogen(koerperPunkt(m), koerperPunkt(m));
-        if (zuf() < 0.35) this._funkenB(koerperPunkt(m), 4, { v1: 4, l1: 0.3 });
-      }
-    }, true);
-    return h;
-  }
-  // Ladung (1 bis 3): so viele Funken kreisen an der Brust; hält halten s, danach eine je Sekunde weniger
-  ladung({ folgen = null } = {}, n = 1, halten = 4) {
-    if (!folgen) return null;
-    const h = { weg: false, u: 0 };
-    this.lauf((e, dt) => {
-      const k = Math.ceil(n - Math.max(0, e.t - halten));
-      if (h.weg || k <= 0) { h.u = 1; return false; }
-      if (dt <= 0) return;
-      const c = folgen();
-      for (let i = 0; i < k; i++) {
-        const w = this.uhr * 6.5 + i * (Math.PI * 2 / k), r = 0.42;
-        const p = v3(c.x + Math.cos(w) * r, c.y + 0.1 + 0.08 * Math.sin(this.uhr * 3 + i), c.z + Math.sin(w) * r);
-        this.funken.setzen({ p, v: v3(-Math.sin(w) * 2.6, 0.1, Math.cos(w) * 2.6), leben: 0.13, farbe: STIL.funken, breite: 0.014, schwer: 0, luft: 0 });
-      }
-    }, true);
-    return h;
-  }
-  // Kugelblitz: Plasmakugel mit Kern; folgen liefert ihre Lage (erst vor der Hand, dann im Flug). ladung 0..1 = Größe.
-  // Klein (Rückmeldung 09.12.: so klein wie vorher, nur etwas besser zu erkennen): höchstens 0,12 m
-  kugelblitz(p, { folgen = null, wachsen = 1.2 } = {}) {
-    const k = this.nimm('kugel'); k.U.tempo.value = 2.2;
-    const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
-    const L = this.licht(STIL.licht, 8);
-    this.ton('surren', { dauer: wachsen, gain: 0.1 }, q);
-    this._ballRing(folgen, h, 0.3);   // erscheint erst im Flug
-    let flug = false, rad = 0.05, schnell = 0;
-    this.lauf((e, dt) => {
-      if (h.weg || e.t > 12) { this.gib(k); L.aus(); this.hitze(0, q, 0, 0); h.u = 1; return false; }
-      alt.copy(q); if (folgen) q.copy(folgen());
-      const d = blick.subVectors(q, alt);
-      if (d.lengthSq() > 1e-6) dir.copy(d).normalize();
-      // Flug erst nach 4 Bildern in Folge, die waagerecht schnell sind (der Arm reißt die Kugel beim Ausholen nach oben,
-      // vorher galt das schon als Flug: sie blieb klein, Flug-Ton und lange Bögen kamen in der Hand)
-      schnell = dt > 0 && Math.hypot(d.x, d.z) / dt > 5 ? schnell + 1 : 0;
-      if (!flug && schnell >= 4 && e.t > 0.15) { flug = true; if (!toeneDatei.spiele('blitz_wurf', { p: q })) { this.ton('blitz', { saat: 3 }, q); this.ton('wusch', { schwer: 0.6, dauer: 0.4 }, q); } }
-      if (!flug) rad = 0.04 + 0.08 * glatt(e.t / wachsen);
-      const zit = flug ? 0.12 * Math.sin(e.t * 40) : 0.05 * Math.sin(e.t * 30);
-      k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir)); k.form({ radius: rad * 1.3 * (1 + zit) });
-      L.setzen(q, (flug ? 40 * (0.6 + 0.4 * Math.sin(e.t * 70)) : (4 + 30 * rad / 0.29) * (0.7 + 0.3 * Math.sin(e.t * 50))) * this.nachtF());
-      if (flug) this.hitze(0, q, 0.6, 0.4);
-      if (dt <= 0) return;
-      if (zuf() < (flug ? 0.55 : 0.4)) this.blitze.setzen(q.clone(), q.clone().add(v3(zw(-1, 1), zw(-0.6, 1), zw(-1, 1)).multiplyScalar(flug ? 0.8 : rad * 2.4)), { leben: 0.08, breite: 0.24, wild: 0.38, neu: [0] });
-      if (flug && zuf() < 0.6) this.funken.setzen({ p: q.clone(), v: v3(zw(-1, 1), zw(-0.5, 1), zw(-1, 1)), leben: zw(0.2, 0.5), farbe: STIL.funken, breite: 0.012, schwer: 0.2, luft: 2 });
-    });
-    return h;
-  }
-  // Ende des Kugelblitzes: Entladung in den Boden (boden: Bodenpunkt oder null), Figur r m
-  kugelEnde(p, { boden = null, r = 3 } = {}) {
-    const b = boden || v3(p.x, p.y - 1, p.z);
-    this._bodenBoegen(b, 6, r * 0.55, r * 1.05);
-    for (let i = 0; i < 3; i++) this._strahl(p.clone(), v3(b.x + zw(-1.5, 1.5), b.y, b.z + zw(-1.5, 1.5)), { breite: 1, leben: 0.32 });
-    if (boden) this._figur(b, r, { glut: 1.6, glutDauer: 1.6 });
-    this.explosion('expl', p.clone(), 0.6, 0.55, { rauch: 0.3, schnell: 20, wachsen: 0.25, steigen: 0.2, kraft: 1.7 });
-    this._funkenB(p, 140, { v1: 15, l1: 0.9, boden: boden ? b.y : undefined });
-    this.blitzLicht(p, STIL.hell, 240, 3, 14);
-    this.komboBlitz(0.45); this.nachbild?.stoss(0.3); this.wackeln(6, p);
-    if (!toeneDatei.spiele('blitz_explosion', { p }) && !toeneDatei.spiele('blitz_einschlag', { p })) { this.ton('druck', {}, p); this.ton('blitz', { saat: 6 }, p); this.ton('rumpeln', { dauer: 1.8, gain: 0.7 }, p); }
-  }
-  // Gabelblitz: ein Ast von a nach b (st 1 → 0,62 je Stufe)
-  gabelAst(a, b, st = 1) {
-    this._strahl(a.clone(), b.clone(), { breite: 1.3 * st, leben: 0.42, neu: [0, 0.07, 0.16] });
-    toeneDatei.spiele('blitz_gabel', { p: b, pegel: 0.6 + 0.4 * Math.min(1, st) });   // je Ast (Q Gabelblitz)
-    this.blitzLicht(a.clone().lerp(b, 0.5), STIL.mitteL, 14, 12, 9);
-    this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.4 * st * Math.exp(-e.t * 18)); if (e.t > 0.25) return false; });
-  }
-  // Blitzsprung laden: Bögen über den Helden (folgen: Brust), Held-Zeit
-  sprungLaden({ folgen = null } = {}, dauer = 0.45) {
-    if (!folgen) return;
-    this.ton('surren', { dauer, gain: 0.09 });
-    this.lauf(e => { if (e.t > dauer) return false; if (zuf() < 0.7 * e.t / dauer) { const m = folgen(); this._bogen(koerperPunkt(m), koerperPunkt(m), { held: true, leben: 0.1 }); } });
-  }
-  // Blitzsprung: der Held fährt als Blitz von a nach b (Brusthöhe), spuren = Bodenpunkte für kleine Figuren
-  sprung(a, b, spuren = []) {
-    this._strahl(a.clone(), b.clone(), { breite: 1.9, leben: 0.42, neu: [0, 0.05, 0.12, 0.2], wild: 0.08 });
-    this._strahl(a.clone().add(v3(0, -0.45, 0)), b.clone().add(v3(0, -0.55, 0)), { breite: 0.9, leben: 0.3, neu: [0.02, 0.1], wild: 0.12 });
-    this.komboBlitz(0.6); this.nachbild?.stoss(0.3); this.wackeln(5, a);
-    this.blitzLicht(a.clone().lerp(b, 0.5), STIL.hell, 160, 4, 14);
-    this._funkenB(a, 50, { v1: 9 });
-    for (const q of spuren) this._figur(q, 0.8, { glut: 0.9, glutDauer: 1 });
-    this.bei(0.1, () => this._funkenB(b, 40, { v1: 8 }));
-    // Datei blitz_sprung: Riss und Landung in einem, dann auch ohne gebauten Ton bei der Entladung (sprungEntladung)
-    this._sprungDatei = toeneDatei.spiele('blitz_sprung', { p: a });
-    if (!this._sprungDatei) { this.ton('blitz', { saat: 5 }, a); this.ton('wusch', { schwer: 1, dauer: 0.3 }, a); }
-  }
-  // Landung nach dem Sprung: Entladung r m um m (Bodenpunkt), danach Bögen über den Helden (held.folgen: Brust)
-  sprungEntladung(m, { r = 3, held = null } = {}) {
-    this._figur(m, r, { glut: 1.8, glutDauer: 1.6 });
-    this._bodenBoegen(m, 7, r * 0.73, r * 1.07);
-    this.explosion('expl', m.clone().add(v3(0, 0.5, 0)), 0.9, 0.7, { rauch: 0.5, schnell: 18, wachsen: 0.3, steigen: 0.3, kraft: 1.9 });
-    this._funkenB(m.clone().add(v3(0, 0.3, 0)), 120, { v1: 14, l1: 0.9, unten: 0.05, boden: m.y });
-    this.blitzLicht(m.clone().add(v3(0, 0.8, 0)), STIL.hell, 180, 3, 12);
-    this.komboBlitz(0.8); this.nachbild?.stoss(0.3); this.wackeln(8, m);
-    this.staubRing(m, 24, 5, { g: 0.9, r0: 0.5 });
-    if (!this._sprungDatei) { this.ton('blitz', { saat: 8 }, m); this.ton('druck', {}, m); this.ton('rumpeln', { dauer: 1.6, gain: 0.7 }, m); }
-    this._sprungDatei = false;
-    if (held?.folgen) this.lauf(e => { if (e.t < 0.8 && zuf() < 0.5) { const c = held.folgen(); this._bogen(koerperPunkt(c), koerperPunkt(c), { held: true, leben: 0.1 }); } if (e.t > 1.5) return false; });
-  }
-  // Gewitter: ein Einschlag aus der Wolke (von) in ziel; boden: Bodenpunkt für Figur und Funken (Einschlag ins Leere)
-  blitzEinschlag(von, ziel, { st = 1, boden = null, figur = 0 } = {}) {
-    this._strahl(von.clone(), ziel.clone(), { breite: 1.6 * st, leben: 0.42, neu: [0, 0.06, 0.14, 0.24], wild: 0.15 });
-    this._blitzKnall(ziel, st);
-    this.ton('blitz', { saat: 1 + Math.floor(zuf() * 9), pan: 0 }, ziel);
-    if (boden) {
-      this._figur(boden, figur || 1.5, { glut: 1.6 });
-      if (ziel.y - boden.y < 0.6) {
-        this._funkenB(boden.clone().add(v3(0, 0.2, 0)), 70, { unten: 0.05, boden: boden.y });
-        this.explosion('expl', boden.clone().add(v3(0, 0.3, 0)), 0.6, 0.6, { rauch: 0.5, schnell: 18, wachsen: 0.3, steigen: 0.2, kraft: 1.8 });
-      }
-    }
-  }
-  // Gewitterzelle über m (Held-Zeit: wächst auch im Einfrieren), dunkle Ballen und flackerndes Licht; drei Blitze hängen in der Luft
-  _gewitterZelle(m, dauer) {
-    const W = v3(m.x, m.y + 7.2, m.z), punkt = () => W.clone().add(v3(zw(-2.6, 2.6), zw(-0.4, 0.2), zw(-2.2, 2.2)));
-    const L = this.licht(STIL.licht, 14), farbe = STIL.russ.map(x => x * 1.4);
-    let li = 0;
-    this.lauf(e => {
-      if (e.t < dauer - 1 && zuf() < 0.9) this.ballenH.setzen({ p: punkt().add(v3(0, zw(-0.3, 0.5), 0)), v: v3(zw(-0.3, 0.3), zw(-0.05, 0.1), zw(-0.3, 0.3)), leben: zw(4, 6), groesse: [zw(0.8, 1.2), zw(1.8, 2.8)], deck: 0.88, farbe, glut: 0.35, glutAb: 0.3, auftrieb: 0, luft: 0.6, ein: 0.6 });
-      li = e.t < dauer ? (zuf() < 0.08 ? zw(60, 160) : li * 0.8) : 0;
-      L.setzen(W, li * this.nachtF());
-      if (e.t > dauer + 2) { L.aus(); return false; }
-    });
-    for (let i = 0; i < 3; i++) this._strahl(punkt(), v3(m.x + zw(-3, 3), m.y + zw(1.2, 3.4), m.z + zw(-3, 3)), { breite: 1.1, leben: 0.7, neu: [0], wild: 0.22 });
-    this.ton('rumpeln', { dauer: 2.4, gain: 0.35 }, W);
-  }
-
   // ---------- Asche in der Luft (zeigt das Einfrieren: alles bleibt hängen) ----------
   asche(dt) {
     const m = this.ascheMitte; if (!m || dt <= 0) return;
@@ -1069,13 +887,14 @@ export class Zauberbild {
     const bleibt = alt.filter(e => { const d = e.welt ? welt : dt; e.t += d; return this._sicher(e, () => e.fn(e, d)) !== false; });
     this.laufend = this.laufend.length ? bleibt.concat(this.laufend) : bleibt;
     const kam = this.kam;
+    if (this.ascheMitte) HELD_FUSS.value.copy(this.ascheMitte);
     this.asche(welt);
     PLASMA.zeit.value = (PLASMA.zeit.value + dt) % 600;
     this.funken.schritt(welt, kam); this.flocken.schritt(welt); this.ballen.schritt(welt, kam); this.feuerballen.schritt(welt, kam); this.feld.schritt(welt); this.truemmer.schritt(welt); this.blitze.schritt(dt, kam);
     this.blitzeW.schritt(welt, kam); this.blitzeK.schritt(welt, kam); this.blitzeL.schritt(dt, kam); this.figuren.schritt(welt);
     this.faeden.schritt(welt, kam); this.glutB.schritt(welt);
     this._nahSchritt(welt, kam);
-    this._giftSchritt(welt, kam);
+    this._giftSchritt(welt, kam); this._giftbildSchritt();
     this._wasserSchritt(welt, dt, kam);
     this._erdSchritt(welt, dt, kam);
     this.funkenH.schritt(dt, kam); this.ballenH.schritt(dt, kam); this.flecken.schritt(dt);
@@ -1086,4 +905,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, WASSERBILD, ERDBILD, KLINGENBILD, KUGELBILD, RAILBILD, BLUTBILD, FEUERBILD);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, GIFTBILD, WASSERBILD, FANGARME, ERDBILD, ERDHAND, KLINGENBILD, KUGELBILD, RAILBILD, BLUTBILD, FEUERBILD, BLITZBILD);

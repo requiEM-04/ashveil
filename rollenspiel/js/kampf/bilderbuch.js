@@ -5,7 +5,7 @@
 // RGBA-Textur gepackt. Alles vormultipliziert, damit Kanten sauber filtern. Farben kommen je Element aus den Paletten.
 import * as T from 'drei';
 
-const { float, vec2, vec3, vec4, texture, smoothstep, mix, clamp, min, fract, floor, dot, cross, normalize, pow,
+const { uniform, float, vec2, vec3, vec4, texture, smoothstep, mix, clamp, min, fract, floor, dot, cross, normalize, pow,
   cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix } = T.TSL;
 
 const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
@@ -21,6 +21,8 @@ export const BLAETTER = {
   strahl: { datei: 'strahl.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
   // Rauch, Staub, Gas: zwei quellende Schwaden zu je 32 Bildern, jede läuft endlos
   schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, klein: 0.5, schleife: true },
+  // Pesthauch: Gas quillt zu einem Totenschädel, der Kiefer reißt auf, er zerfliegt (sim/schaedel.py)
+  schaedel: { datei: 'schaedel.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.75 },
   // Lichtenberg-Figuren (sechs Varianten): Ruß, Kern, Weg vom Ursprung, Hof
   blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512, klein: 0.5 },
   // Wasser: Spritzkrone vom Boden (Fuß am unteren Rand), Aufschlag nach allen Seiten (zwei Varianten zu 32 Bildern);
@@ -118,6 +120,10 @@ export const vormult = m => {
 export const szenePunkt = (flaeche, tiefe) => cameraPosition.add(flaeche.sub(cameraPosition).mul(tiefe.div(sichtTiefe(flaeche))));
 // Normale der Szene aus den Nachbarpunkten (zeigt zur Kamera)
 export const szeneNormale = p => { const n = normalize(cross(T.TSL.dFdx(p), T.TSL.dFdy(p))); return n.mul(T.TSL.sign(dot(n, cameraPosition.sub(p)))); };
+
+// Bodenbilder nicht auf den eigenen Helden malen, der darin steht (sonst bunte Flecken auf Robe und Beinen): 0 auf ihm, sonst 1
+export const HELD_FUSS = uniform(new T.Vector3(0, -999, 0));   // zauberbild.js setzt ihn je Bild
+export const heldFrei = wp => { const d = wp.sub(HELD_FUSS), auf = smoothstep(0.05, 0.12, d.y).mul(smoothstep(2.4, 2.2, d.y)); return float(1).sub(auf.mul(smoothstep(0.85, 0.65, T.TSL.length(d.xz)))); };
 
 // Tafel, die zur Kamera steht: mitte (Welt), hoch (Welt-Achse), p (−0,5..0,5), masse (Breite, Höhe), vor (m zur Kamera hin)
 export function tafel(mitte, hoch, p, masse, vor = float(0)) {
