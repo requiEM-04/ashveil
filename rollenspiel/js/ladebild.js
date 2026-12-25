@@ -80,7 +80,8 @@
     const test = karte === 'lichtung' || karte === 'test';
     const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? (+nr > 10 ? 'Akt II · Wadi Zahir' : 'Akt I · Elbfurt 1574') : 'Ashveil';
     if (o) { o.classList.remove('an'); o.textContent = ort ? ort[0] : test ? 'Testgelände' : 'Ashveil'; void o.offsetWidth; o.classList.add('an'); }
-    if (z) z.textContent = ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
+    const heim = ort ? Math.min(3, Math.floor(+q.get('heim')) || 0) : 0; l.classList.toggle('heim', !!heim);   // heimgesuchte Insel (feldzug/heim.js): Bild unter dem Blutmond
+    if (z) z.textContent = heim ? 'Heimsuchung ' + 'I'.repeat(heim) : ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
     tipp = (tipp + 1) % TIPPS.length;
     try { sessionStorage.setItem('ashveil.tipp', String(tipp)); } catch (e) { /* ohne Speicher */ }
     const t = $('#ladeTipp'); if (t) t.textContent = TIPPS[tipp];

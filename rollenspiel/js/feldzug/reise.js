@@ -2,7 +2,7 @@
 // Sie hängt sich vor uebergang.folgen, sobald das Ziel in einer anderen Region liegt, und gilt darum auch für Gäste, die dem Ersteller
 // des Raums folgen. Die Maus bleibt gefangen, das Spiel steht still (uebergang.unterwegs, start.js). Leertaste oder Klick: gleich weiter.
 // Die Karte ist vom Kartenblock der Lore gerechnet (modelle/weltkarte), Punkte in Anteilen des Bildes (x nach rechts, y nach unten).
-import { REGIONEN, regionVon, datei } from '../regionen.js?v=n0.128';
+import { REGIONEN, regionVon, datei } from '../regionen.js?v=n0.129';
 
 const DAUER = 11.5, BILD = [2240, 1260], ZOOM = 1.42;
 const ORTE = { elbfurt: ['Elbfurt', 0.6135, 0.1387, 'rechts'], mersa: ['Mersa', 0.3486, 0.7918, 'links'], wadi: ['Wadi Zahir', 0.3558, 0.8586, 'rechts'] };
@@ -12,7 +12,7 @@ const WEGE = { 'elbfurt-wadi': { orte: ['elbfurt', 'mersa', 'wadi'], punkte: [[0
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const svg = (tag, o) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [n, w] of Object.entries(o)) e.setAttribute(n, w); return e; };
 const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-const KARTE = new URL('../../menue/reise/karte.webp?v=n0.128', import.meta.url).href;
+const KARTE = new URL('../../menue/reise/karte.webp?v=n0.129', import.meta.url).href;
 
 // Weicher Linienzug durch die Punkte (Catmull-Rom als Bézier-Stücke)
 function linie(p) {
@@ -26,10 +26,10 @@ export class Reise {
   constructor(k, texte) {
     Object.assign(this, { k, texte, an: false, t: 0 }); const U = k.uebergang; if (!U) return;
     const weiter = U.folgen, hier = regionVon(k.insel).id;
-    U.folgen = (ziel, text = '', an = null) => {
+    U.folgen = (ziel, text = '', an = null, heim = 0) => {
       if (this.an) return; const dort = regionVon(ziel).id, W = dort !== hier && (WEGE[hier + '-' + dort] || WEGE[dort + '-' + hier]);
-      if (!W) { weiter(ziel, text, an); return; }
-      this.zeigen(W, !!WEGE[dort + '-' + hier], texte(hier, dort), ziel, () => weiter(ziel, '', an));
+      if (!W) { weiter(ziel, text, an, heim); return; }
+      this.zeigen(W, !!WEGE[dort + '-' + hier], texte(hier, dort), ziel, () => weiter(ziel, '', an, heim));
     };
     addEventListener('keydown', e => { if (this.an && !e.repeat && ['Space', 'Enter', 'NumpadEnter', 'KeyG', 'KeyE'].includes(e.code)) { e.preventDefault(); this.ab(); } });
   }

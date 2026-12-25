@@ -3,7 +3,7 @@
 // Nicht gespiegelt: nur von den Zaubern in wasserbild.js gerufen, die selbst gespiegelt werden.
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, FANGARME); der Vorrat kommt mit new Wasser(szene, { arme }).
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.128';
+import { zuf, zw } from './teilchen.js?v=n0.129';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

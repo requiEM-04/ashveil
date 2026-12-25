@@ -11,35 +11,37 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.128';
-import { durchsicht } from './durchsicht.js?v=n0.128';
-import { Wald } from './wald.js?v=n0.128';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.128';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.128';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.128';
-import { spiele } from './kampf/toene_datei.js?v=n0.128';
-import { Irrlicht } from './irrlicht.js?v=n0.128';
-import { Lichtstreifen } from './lichtstreifen.js?v=n0.128';
-import { Schneefall } from './kampf/schneefall.js?v=n0.128';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.128';
-import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.128';
-import { geraetLaden, ueberziehen } from './kampf/ueberzug.js?v=n0.128';
-import { clipDateienDazu, Held } from './held.js?v=n0.128';
-import { figurAnziehen } from './figuren56.js?v=n0.128';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.128';
-import { rauschTextur } from './rauschen.js?v=n0.128';
-import { Bildfiguren } from './bildfiguren.js?v=n0.128';
-import { SICHT } from './sicht.js?v=n0.128';
-import { Sammelzug } from './sammelzug.js?v=n0.128';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.128';
-import { Schattenwurf } from './schattenwurf.js?v=n0.128';
-import { Bewuchs } from './bewuchs.js?v=n0.128';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.128';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.128';
-import { wagenDazu } from './feldzug/reise.js?v=n0.128';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.128';
-import { regionVon, datei } from './regionen.js?v=n0.128';
-import { DURCHGANG } from './durchgang.js?v=n0.128';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.129';
+import { durchsicht } from './durchsicht.js?v=n0.129';
+import { Wald } from './wald.js?v=n0.129';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.129';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.129';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.129';
+import { spiele } from './kampf/toene_datei.js?v=n0.129';
+import { Irrlicht } from './irrlicht.js?v=n0.129';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.129';
+import { Schneefall } from './kampf/schneefall.js?v=n0.129';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.129';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.129';
+import { geraetLaden, ueberziehen } from './kampf/ueberzug.js?v=n0.129';
+import { clipDateienDazu, Held } from './held.js?v=n0.129';
+import { figurAnziehen } from './figuren56.js?v=n0.129';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.129';
+import { rauschTextur } from './rauschen.js?v=n0.129';
+import { Bildfiguren } from './bildfiguren.js?v=n0.129';
+import { SICHT } from './sicht.js?v=n0.129';
+import { Sammelzug } from './sammelzug.js?v=n0.129';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.129';
+import { Schattenwurf } from './schattenwurf.js?v=n0.129';
+import { Bewuchs } from './bewuchs.js?v=n0.129';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.129';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.129';
+import { wagenDazu } from './feldzug/reise.js?v=n0.129';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.129';
+import { regionVon, datei } from './regionen.js?v=n0.129';
+import { DURCHGANG } from './durchgang.js?v=n0.129';
+import { heimRang, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.129';
+import { traumSetzen } from './feldzug/stand.js?v=n0.129';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -47,6 +49,8 @@ const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 
 const Q = new URLSearchParams(location.search);
 export const INSEL = (Q.get('insel') || '1').replace(/[^0-9a-z_]/gi, '') || '1';
+export const HEIM = heimRang(INSEL, Q.get('heim'));   // Rang der Heimsuchung (feldzug/heim.js), 0 = wie sonst
+traumSetzen(HEIM ? vergisst(INSEL) : null);
 const VON = Q.get('von');
 // zweiter Ankunftspunkt (&an=, Ausgang mit an): marker.ankunft[an] vor ankunft[VON] (Kletterstelle Klostermauer: an 'mauer')
 const AN = Q.get('an');
@@ -62,7 +66,8 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 export const REGION = regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
-export const STIMMUNG = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
+const STIMMUNG_ = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
+export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_) : STIMMUNG_;
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
@@ -75,7 +80,7 @@ export async function laden() {
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
   SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
   schneeSetzen(REGION.schnee);
-  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL));   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
+  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL)); if (HEIM) heimKarte(D, HEIM, INSEL);   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
   if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'krugwerfer' || G.plaetze.some(p => p.art === 'krugwerfer'))) clipDateienDazu('clips/pfleger_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
@@ -1070,10 +1075,12 @@ function uebergaengeBauen(M) {
         if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
         // Bosskampf (start.js: großer Gegner wach, Gruppe mit boss/titel/welle im Kampf): kein Weg hinaus, bis er vorbei ist
         if (U.gesperrt()) { hinweis.textContent = 'Nicht mitten im Kampf'; hinweis.style.opacity = 1; hinweisT = 2.0; continue; }
+        const zu = U.zu?.(); if (zu) { hinweis.textContent = zu; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }   // Heimsuchung noch nicht gebrochen (feldzug/heim.js)
         // gemeinsam: nur der Ersteller des Raums führt weiter, die anderen kommen mit (start.js setzt darf und beiWechsel)
         if (!U.darf()) { hinweis.textContent = 'Der Ersteller des Raums führt weiter'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
-        U.beiWechsel?.(a.ziel, a.an);
-        U.folgen(a.ziel, a.text, a.an);
+        const heim = U.heimNach?.(a.ziel) || 0;   // aus einer heimgesuchten Insel geht es in die nächste, wenn der Held dort schon so weit ist
+        U.beiWechsel?.(a.ziel, a.an, heim);
+        U.folgen(a.ziel, a.text, a.an, heim);
         return;
       }
     },
@@ -1081,7 +1088,7 @@ function uebergaengeBauen(M) {
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
     darf: () => true, gesperrt: () => false, beiWechsel: null, ohneNeuladen: null, vorWechsel: null,
-    folgen(ziel, text = '', an = null) {
+    folgen(ziel, text = '', an = null, heim = 0) {
       if (fort) return;
       dom(); fort = true;
       U.vorWechsel?.();   // start.js: was über den Wechsel bleibt (Ulti)
@@ -1089,7 +1096,7 @@ function uebergaengeBauen(M) {
       setTimeout(() => {
         const q = new URLSearchParams(location.search);
         q.set('karte', 'elbfurt'); q.set('insel', ziel); q.set('von', INSEL); q.set('direkt', '');
-        an ? q.set('an', an) : q.delete('an');
+        an ? q.set('an', an) : q.delete('an'); heim ? q.set('heim', heim) : q.delete('heim');
         const url = location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash;
         // allein ohne Neuladen der Seite (start.js baut die Insel neu auf), sonst über die Adresse
         if (U.ohneNeuladen?.(url)) return;

@@ -3,14 +3,14 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.128';
-import { BLUT } from './formen.js?v=n0.128';
-import { KLASSEN } from './klassen_daten.js?v=n0.128';
-import * as toene from './toene_datei.js?v=n0.128';
-import { WELLE } from './klingenbild.js?v=n0.128';
-import { FAEHIG_NEU, ABLAUF } from './faehig_neu.js?v=n0.128';
-import { Gaben } from '../feldzug/gaben.js?v=n0.128';
-import { WaffenElement } from './waffenelement.js?v=n0.128';
+import { R, NUR_WELT } from '../physik.js?v=n0.129';
+import { BLUT } from './formen.js?v=n0.129';
+import { KLASSEN } from './klassen_daten.js?v=n0.129';
+import * as toene from './toene_datei.js?v=n0.129';
+import { WELLE } from './klingenbild.js?v=n0.129';
+import { FAEHIG_NEU, ABLAUF } from './faehig_neu.js?v=n0.129';
+import { Gaben } from '../feldzug/gaben.js?v=n0.129';
+import { WaffenElement } from './waffenelement.js?v=n0.129';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -226,7 +226,7 @@ export class Faehigkeiten {
     if (this.buff.konter > 0) { this.konterLos(richtung); return 0; }
     if (this.buff.fluss > 0) return 0;      // Zerfließen, Eingraben (Schurke R): nichts trifft
     if (this.buff.panzer > 0) n *= 0.5;     // Rammstoß (Krieger Q, Grabeserde): Stein fängt die Hälfte
-    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0)) * this.gaben.schwer.nimmt;
+    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0)) * this.gaben.schwer.nimmt * this.gaben.heim.nimmt;
     if (this.buff.bann > 0 || (this.w.angriff?.laden && this.gaben.hat('kr_standfest'))) n *= 0.5;
     if (this.buff.unbeugsam > 0) n *= 0.4;
     if (this.buff.schildwall > 0) { n *= 0.5; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.95), this.vorne().negate(), 0.9); }

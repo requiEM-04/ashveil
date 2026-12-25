@@ -5,26 +5,27 @@
 //   kamera(dt)           nachdem die Kamera dem Helden gefolgt ist und bevor gezeichnet wird (eigene Lage, Blick, Sichtfeld für Gespräche)
 //   ereignis(ev)         'treffer' | 'tod' | 'stufe'       beute(b)        eingesammelte Beute der Karte (marker.beute)
 //   besiegt(ziel, folge) Gegner oder großer Gegner fällt durch den eigenen Treffer (keine Puppen, keine Pfeiler)
-// k: karte, insel, von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
+// k: karte, insel, heim (Rang der Heimsuchung oder 0), von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang (Inselwechsel, elbfurt.js)
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
-import { weg } from './weg.js?v=n0.128';
-import { beutel } from './beutel.js?v=n0.128';
-import { markt } from './markt.js?v=n0.128';
-import { vergangenheit } from './vergangenheit.js?v=n0.128';
-import { geschichte } from './geschichte.js?v=n0.128';
-import { wadi } from './wadi.js?v=n0.128';
-import { fjord } from './fjord.js?v=n0.128';
-import { folgen } from './folgen.js?v=n0.128';
-import { schwierigkeit } from './schwierigkeit.js?v=n0.128';
-import { bilanz } from './bilanz.js?v=n0.128';
-import { gemeinsam } from './gemeinsam.js?v=n0.128';
-import { ort } from './ort.js?v=n0.128';
+import { weg } from './weg.js?v=n0.129';
+import { beutel } from './beutel.js?v=n0.129';
+import { markt } from './markt.js?v=n0.129';
+import { vergangenheit } from './vergangenheit.js?v=n0.129';
+import { geschichte } from './geschichte.js?v=n0.129';
+import { wadi } from './wadi.js?v=n0.129';
+import { fjord } from './fjord.js?v=n0.129';
+import { folgen } from './folgen.js?v=n0.129';
+import { schwierigkeit } from './schwierigkeit.js?v=n0.129';
+import { bilanz } from './bilanz.js?v=n0.129';
+import { gemeinsam } from './gemeinsam.js?v=n0.129';
+import { ort } from './ort.js?v=n0.129';
+import { heim, traumOhneLeute } from './heim.js?v=n0.129';
 
-const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, folgen, schwierigkeit, bilanz, gemeinsam];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
+const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, folgen, schwierigkeit, bilanz, gemeinsam, heim];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
-  k.dienste = {};
+  k.dienste = {}; if (k.heim) traumOhneLeute(k);
   const haken = BAUSTEINE.map(f => { try { return f(k) || {}; } catch (e) { console.error('Feldzug', e); return {}; } });
   const ruf = name => { const l = haken.filter(h => h[name]); return (...a) => { for (const h of l) h[name](...a); }; };
   const H = { schritt: ruf('schritt'), kamera: ruf('kamera'), bild: ruf('bild'), ereignis: ruf('ereignis'), beute: ruf('beute'), besiegt: ruf('besiegt') };

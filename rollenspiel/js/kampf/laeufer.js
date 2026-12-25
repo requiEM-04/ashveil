@@ -6,9 +6,9 @@
 // gegner.js kennt ihn als Art mit eigen und fern (eigen.denken). Im Raum rechnet der Gastgeber; der Stand trägt Abschnitt (k), Zeit darin (t) und
 // Bahn (w), Gäste zeigen daraus dieselbe Bahn, dieselben Schweife und denselben Staub.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.128';
-import * as toene from './toene_datei.js?v=n0.128';
-import { FallWaffe } from './fallwaffe.js?v=n0.128';
+import { R, NUR_WELT } from '../physik.js?v=n0.129';
+import * as toene from './toene_datei.js?v=n0.129';
+import { FallWaffe } from './fallwaffe.js?v=n0.129';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, UNTEN = { x: 0, y: -1, z: 0 };
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), zw = (a, b) => a + Math.random() * (b - a);

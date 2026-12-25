@@ -1,7 +1,7 @@
 // Schneefall (Region 3, regionen.js stimmung.schneefall): Flocken in einem Kasten um die Kamera, alles rechnet die Grafikkarte, ein Netz, ein Aufruf.
 //   menge  0 … 1  wie viele Flocken fallen     wind  Richtung und Tempo in m/s (THREE.Vector3)
 import * as T from 'drei';
-import { LUFT } from '../himmel.js?v=n0.128';
+import { LUFT } from '../himmel.js?v=n0.129';
 
 const KASTEN = [34, 15, 34];
 

@@ -4,9 +4,9 @@
 // Der Gastgeber rechnet die Platten, jeder Spieler holt seinen eigenen Helden selbst heraus. platten: [[x, z, r], …], teil(name): Netz aus der Datei der Insel
 // (scherbe_0 … 4). Das Gelände ist darunter ausgehöhlt (Bauwerkzeug: PLATTEN).
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.128';
-import * as toene from './toene_datei.js?v=n0.128';
-import { rauschen } from './brunnen.js?v=n0.128';
+import { R } from '../physik.js?v=n0.129';
+import * as toene from './toene_datei.js?v=n0.129';
+import { rauschen } from './brunnen.js?v=n0.129';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 export const E = { haelt: 1.25, schwer: 5, ruhe: 4, zu: 20, friert: 2.4, schaden: 14, klamm: 3, grossSchaden: 0.3, wasser: -0.33 };
