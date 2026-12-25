@@ -34,7 +34,7 @@ export const lotse = {
 // Vor dem Kampf ruft man zu ihr hinauf, sie steht im Erker über dem Tor. Danach steht sie unten davor
 export const wache = {
   ...person(TO),
-  anfang: [[L => fertig(L) && (L.merke('w21_versprochen') || L.gesagt('torunn.nein')), 'fertig'], [L => fertig(L) && L.stufe('sohn'), 'nochmal'], [fertig, 'sohn'], [L => L.gesagt('torunn.erst'), 'wieder'], 'erst'],
+  anfang: [[L => L.merke('w22_torunn') && !L.gesagt('torunn.holz'), 'holz'], [L => fertig(L) && (L.merke('w21_versprochen') || L.gesagt('torunn.nein')), 'fertig'], [L => fertig(L) && L.stufe('sohn'), 'nochmal'], [fertig, 'sohn'], [L => L.gesagt('torunn.erst'), 'wieder'], 'erst'],
   knoten: {
     erst: {
       tu: { merke: 'kennt_torunn', stufe: { sperre: 'gehoert' } },
@@ -72,6 +72,8 @@ export const wache = {
     warum: { z: [['weg', 'Er war jung und hatte Hunger. Hier haben alle Hunger.']], zu: 'bitte' },
     wahr: { tu: { merke: 'w21_wahrheit', geben: { xp: 40 } }, z: [['senken', 'Er schlief auf Wache ein, neben dem Kohlebecken. Ein Boot ist verbrannt.'], ['ruhig', 'Ich sagte, er soll mir aus den Augen gehen.'], ['weg', 'Er hat gehorcht. Das hat er sonst nie getan.']], zu: 'bitte' },
     ja: { tu: { merke: 'w21_versprochen' }, z: [['nicken', 'Er hat meine Nase und zwei linke Hände. Ihr erkennt ihn.'], ['ruhig', 'Sagt ihm, sein Platz auf der Wache ist frei.']] },
+    // Eskils Kerbholz vom Ankerplatz (Insel 22)
+    holz: { tu: { ruf: { stadt: 1 }, geben: { xp: 60 }, merke: 'w22_torunn_weiss' }, z: [['senken', 'Eskils Zeichen. Ich kannte es schon.'], ['ruhig', 'Sieben Leute, und alle leben. Dafür hätte ich auch ein Fass gegeben.'], ['nicken', 'Sagt ihm, er darf weiter hier durch. Und er soll aufhören, mir Fisch zu schenken.']] },
     nein: { z: [['nicken', 'Gut. Das ist die erste ehrliche Antwort heute.'], ['ruhig', 'Wenn Ihr ihn trotzdem seht: Sein Platz auf der Wache ist frei.']] },
     fertig: {
       z: [['zeigen', 'Die Feuer bleiben an. Heute Nacht stehe ich selbst oben.'], ['reden', L => L.merke('w21_durch') ? 'Neun gingen hinein. Ich habe die Namen aufgeschrieben. Die, die sie mir nannten.' : L.merke('w21_orte') ? 'Neun gehen in die Küstenorte. Einer hat sich sogar bedankt.' : 'Die neun sitzen noch da. Ich habe ihnen eine Decke gebracht. Eine für alle.']],

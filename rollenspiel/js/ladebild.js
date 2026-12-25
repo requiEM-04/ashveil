@@ -23,6 +23,7 @@
     15: ['Die Brücke von Safra', 'Flussbett, Bögen und Sandsturm'],
     16: ['Die alte Quelle', 'Schlucht, Quellhaus und Zisterne'],
     21: ['Die Sperre', 'Anleger, Eis und Holzsperre'],
+    22: ['Der Ankerplatz', 'Drei Schiffe, ein Bootshaus und das Hafenbecken'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [

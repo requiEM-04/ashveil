@@ -1,16 +1,20 @@
-// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut ist 21). Texte in texte/fjord21.js, alle Namen in namen.js.
+// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 und 22). Texte in texte/fjord21.js und fjord22.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { regionVon } from '../regionen.js?v=n0.128';
 import { merken } from './lage.js?v=n0.128';
 import { kurz } from './namen.js?v=n0.128';
 import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.128';
+import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.128';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;
   const L = E.lage, B = k.boss, M = k.marker, licht = k.gruppe?.userData.irrlicht, F = () => k.steuerung.fuss;
   const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); E.sagen(texte[n]); } };
+  E.aktion('markt_fjord', () => k.dienste.markt?.({ name: 'Eskils Kisten', ort: 'fjord', preis: L.merke('w22_behalten') ? 0.9 : L.merke('w22_feilschen_gut') ? 0.85 : L.merke('w22_feilschen_schlecht') ? 1.1 : 1 }));
+  norden(L);
   if (I === '21') return sperre({ k, E, L, B, M, H, licht, F, denken: denker(21, GEDANKEN21) });
+  if (I === '22') return ankerplatz({ k, E, L, B, M, H, licht, F, denken: denker(22, GEDANKEN22) });
   return H;
 }
 
@@ -20,14 +24,22 @@ const umstellen = bilder => (f, o) => {
   f.k.huelle.position.set(...p); f.blick0 = f.blick = o?.blick ?? 0; f.k.huelle.rotation.y = f.blick; f.saeule?.setTranslation({ x: p[0], y: p[1] + 0.9, z: p[2] });
 };
 
+// Ankerplatz und Rabenstieg gehen in beliebiger Reihenfolge, erst nach beiden ist der Weg zum Küstenhof frei
+const norden = L => { if (L.merke('w22_bericht', 'w23_bericht') && !L.merke('w24_offen')) merken('w24_offen'); };
+
+// Sieht der Spieler eine Stelle gerade? Wer umgestellt wird, wird es nur, solange keiner hinsieht
+const blickfeld = k => {
+  const bild = new T.Frustum(), pv = new T.Matrix4(), kugel = new T.Sphere(new T.Vector3(), 3.5);
+  return (x, y, z, r = 3.5) => { const c = k.grafik?.kamera; if (!c) return false; bild.setFromProjectionMatrix(pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); kugel.center.set(x, y, z); kugel.radius = r; return Math.hypot(c.position.x - x, c.position.z - z) < 55 && bild.intersectsSphere(kugel); };
+};
+
 // ---------- Insel 21: die Sperre ----------
 function sperre({ k, E, L, B, M, H, licht, F, denken }) {
   const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), fertig = () => L.merke('w21_bericht'), klar = () => !!B?.besiegt, fort = () => L.eins('w21_durch', 'w21_orte');
   const nah = (x, z, r) => Math.hypot(F().x - x, F().z - z) < r;
 
   // Erst steht Torunn im Erker über dem Tor. Ist es offen, kommt sie herunter, und eine der Wartenden steht auf. Wer umgestellt wird, wird es nur, solange keiner hinsieht
-  const bild = new T.Frustum(), pv = new T.Matrix4(), kugel = new T.Sphere(new T.Vector3(), 3.5);
-  const gesehen = (x, y, z, r = 3.5) => { const c = k.grafik?.kamera; if (!c) return false; bild.setFromProjectionMatrix(pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); kugel.center.set(x, y, z); kugel.radius = r; return Math.hypot(c.position.x - x, c.position.z - z) < 55 && bild.intersectsSphere(kugel); };
+  const gesehen = blickfeld(k);
   let lage = '', mengeWeg = false;
   const ordnen = (gleich = false) => {
     if (E.offen()) return; const n = klar() ? 'tor' : 'wall';
@@ -35,7 +47,7 @@ function sperre({ k, E, L, B, M, H, licht, F, denken }) {
     if (fertig() && !mengeWeg && fort() && (gleich || !gesehen(-10, 1, -1.5, 9))) { mengeWeg = true; k.gruppe?.userData.mengeFort?.(); stellen(fig.sprecherin, null); }
     if (fertig() && !fort() && fig.sprecherin && !sitzt && (gleich || !gesehen(-5, 1, -4, 6))) { sitzt = true; stellen(fig.sprecherin, O.wartende_a || O.sprecherin); }
   };
-  let sitzt = false; ordnen(true);
+  let sitzt = false; ordnen(true); if (L.merke('w22_bericht')) stellen(fig.eskil, null);   // er steht jetzt am Hafenfeuer
 
   const frei = () => !E.offen() && (!klar() || fertig());
   if (fig.eskil) E.person(fig.eskil, lotse, kurz('eskil'));
@@ -69,6 +81,51 @@ function sperre({ k, E, L, B, M, H, licht, F, denken }) {
       if (n === 1 && p.y > 7.5 && L.verderbnis >= 2 && !L.merke('w21_stimme')) { merken('w21_stimme'); E.sagen(STIMME21, 'Eine Stimme'); }
     }
     if (klar() && !L.merke('w21_sperre')) { merken('w21_sperre'); denken('klar'); }
+  };
+  return H;
+}
+
+// ---------- Insel 22: der Ankerplatz ----------
+function ankerplatz({ k, E, L, B, M, H, licht, F, denken }) {
+  const eskil = k.figuren.find(f => f.art === 'eskil'), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), gesehen = blickfeld(k), fertig = () => L.merke('w22_bericht');
+  const nah = (x, z, r) => Math.hypot(F().x - x, F().z - z) < r, da = f => f && f.k.huelle.position.y > -50, holz = () => L.merke('w22_kerbholz');
+
+  // Eskil kommt, sobald jemand das Hafenfeuer anzündet: oben neben die Kisten oder unten an die Treppe, je nachdem, wo gerade keiner hinsieht
+  let wartet = 0;
+  const ordnen = (gleich = false) => {
+    if (!eskil || da(eskil) || E.offen() || !(fertig() || B?.feuerAn || B?.F?.f > 0.4)) return; if (gleich) { stellen(eskil, O.eskil); return; }
+    if (B.feuerAn) wartet += 0.4; const o = [O.eskil, O.eskil_kommt].find(({ p: [x, y, z] }) => !nah(x, z, 1.7) && !gesehen(x, y + 1, z, 1.6)) || (wartet > 9 ? O.eskil_kommt : null);
+    if (o) { stellen(eskil, o); wartet = 0; }
+  };
+  ordnen(true);
+  if (O.kerbholz) { const p = new T.Vector3(...O.kerbholz.p); k.ansprechen.neu({ p, r: 2.6, hoch: 0.1, text: 'Die Kerbhölzer ansehen', wenn: () => !E.offen() && !holz() && !fertig() && !k.waffen.imKampf?.(), los: () => E.starten('kerbholz', kerbholz, { rollen: {}, wer: null, ding: p }) }); }
+  if (eskil) k.ansprechen.neu({ p: () => eskil.k.huelle.position, r: 3.4, hoch: 1.6, text: () => fertig() ? `Mit ${kurz('eskil')} handeln` : `Mit ${kurz('eskil')} reden`, wenn: () => !E.offen() && da(eskil),
+    los: () => fertig() ? E.starten('waren', waren, { rollen: { eskil }, wer: 'eskil' }) : E.starten('hafen', hafen, { rollen: { eskil }, wer: 'eskil' }) });
+
+  // Das Irrlicht: durch das schräge Schiff, die Gasse entlang ins Bootshaus, dann aufs Becken und zuletzt zum Feuer
+  let ziel = 'hin', uhr = 0, t = 0, kampf = 0, wach = false;
+  const naechstes = () => {
+    const p = F(); if (!B) return 'hin';
+    if (B.besiegt) return fertig() ? (L.merke('w23_bericht') ? 'norden' : 'steig') : B.feuerAn && !holz() && da(eskil) && L.gesagt('hafen.ohne') ? 'haus' : 'feuer';
+    if (B.zustand !== 'ruht' || holz()) return 'becken'; if (p.y > 3.6 && p.z > -20 && p.z < 23) return 'oben';
+    return p.z > 33 ? 'hin' : p.z > 22 && !B.lampeAn ? 'schiff' : p.z > 3 ? 'gasse' : 'haus';
+  };
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; uhr += dt; if (uhr > 3.5 && !fertig()) denken('ankunft');
+    if (uhr > 8.5 && !L.stufe('anker')) E.folgen({ stufe: { anker: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); norden(L); if (!B) return; const p = F();
+    if (!wach && B.lampeAn) { wach = true; denken('lampe'); }
+    if (B.feuerAn && da(eskil) && !fertig() && (wartet += 0.4) > 3) denken('eskil');
+    if (B.besiegt) { if (!L.merke('w22_anker')) merken('w22_anker'); if (!fertig() && !B.feuerAn) denken('klar'); if (B.feuerAn && !L.merke('w22_feuer')) merken('w22_feuer'); }
+    else {
+      if (nah(0.5, 60, 7)) denken('rinne'); if (nah(2.4, 32, 5) && !B.lampeAn) denken('schiff'); if (nah(1.6, 18, 5) && p.y < 2) denken('rahen');
+      if (nah(-28, -17.5, 6)) denken('haus'); if (B.zustand === 'ruht' && nah(B.p.x, B.p.z, 27)) denken('becken');
+      kampf = B.kampf ? kampf + 0.4 : 0; if (kampf > 22 && !B.traeger.eingebrochen) denken('schwer');
+    }
+    if (nah(18, -8, 4.5)) denken('loch'); if (nah(9.8, -4, 4) && p.y < 1.2) denken('kiel');
+    if (B.besiegt && L.verderbnis >= 2 && !L.merke('w22_stimme')) { merken('w22_stimme'); E.sagen(STIMME22, 'Eine Stimme'); }
   };
   return H;
 }
