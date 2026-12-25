@@ -347,6 +347,7 @@ async function start() {
   grafik.szene.add(grafik.kamera);
   zauberbild.puls = randPuls(grafik.kamera);
   const waffen = new Waffen({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen: ziele, zahlen, zauberbild });
+  zahlen.held = () => waffen.fk.brust();
   // Ulti über den Inselwechsel (Spielvideo 16.12.: nach jedem Wechsel wieder voll): beim Verlassen gemerkt, beim Ankommen gelesen
   const ULTI_MERKEN = 'ashveil.ulti';
   const ultiMerken = () => { try { sessionStorage.setItem(ULTI_MERKEN, String(waffen.ulti)); } catch (e) { /* ohne Speicher */ } };

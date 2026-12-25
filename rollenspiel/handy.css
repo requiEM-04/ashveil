@@ -70,6 +70,7 @@ html.handy #faehig .grund { position: fixed; right: calc(var(--fr) + 6px); botto
 
 /* ---------- Anzeige klein und oben, unten gehören die Ecken den Daumen ---------- */
 html.handy #lebenslage { zoom: 1; left: var(--fl); top: var(--fo); bottom: auto; transform: scale(.56); transform-origin: 0 0; }
+html.handy #lebenslage .zahlen span { margin-top: 9px; gap: 7px; font-size: 25px; color: #f0eadb; text-shadow: 0 0 4px #000, 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .9); } html.handy #lebenslage .zahlen span svg { width: 18px; height: 19px; filter: drop-shadow(0 0 2px #000); }
 html.handy #lebenslage .medaillon { width: 138px; height: 138px; } html.handy #lebenslage .wappen { inset: 36px; width: 66px; height: 66px; }
 html.handy #heldhinweis { zoom: 1; left: calc(var(--fl) + 146px); top: var(--fo); bottom: auto; min-height: 40px; padding: 2px 26px 2px 12px; font-size: 16px; pointer-events: auto; touch-action: none; border-left: 2px solid #c4303b; }
 html.handy #gruppe { zoom: .8; left: calc(var(--fl) / .8); top: 120px; bottom: auto; }
@@ -92,7 +93,7 @@ html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none 
 /* Aufstieg im Kampf mit einem großen Gegner: nur Stufe und Name, unter seiner Leiste */
 html.handy body:has(#bossleiste.an) #gelernt { top: 60px; padding-block: .5rem .6rem; } html.handy body:has(#bossleiste.an) #gelernt :is(i, p) { display: none; }
 /* kommt eine Meldung, während ein Untertitel steht, rückt er darunter */
-html.handy body:has(#meldung.an) #untertitel { top: 90px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #untertitel { top: 142px; }
+html.handy body:has(#meldung.an:not(.ort)) #heldhinweis { opacity: 0; pointer-events: none; } html.handy body:has(#meldung.an) #untertitel { top: 90px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #untertitel { top: 142px; }
 html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #netzMeldungen { top: 62px; right: var(--fr); }
 @media (max-aspect-ratio: 1/1) {
   html.handy #meldung { top: 17%; padding-inline: 20px; } html.handy #meldung:not(.ort) { top: 13%; } html.handy #meldung b { font-size: 25px; white-space: normal; width: 88vw; } html.handy #pause .wahl button { padding-inline: .55rem; } html.handy #bossleiste { top: 100px; } html.handy #bossleiste b { width: 62vw; }

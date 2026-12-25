@@ -172,7 +172,7 @@ body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 #zahlen .zahl.hoch { font-size: calc(35px * var(--hud, 1)); }
 #zahlen .zahl.krit { font-size: calc(40px * var(--hud, 1)); text-shadow: 0 0 18px rgba(255, 60, 30, .7); }
 #zahlen .zahl.eigen { font-size: calc(25px * var(--hud, 1)); }
-#zahlen .zahl.text { font: 400 calc(32px * var(--hud, 1))/1 var(--display); letter-spacing: .04em; }
+#zahlen .zahl.text { font: 400 calc(25px * var(--hud, 1))/1 var(--display); letter-spacing: .04em; transform-origin: 100% 50%; }
 #zahlen .zahl small { margin-left: .3em; font: italic 400 .55em/1 var(--serif); }
 
 /* ---------- Leisten über den Gegnern ---------- */
