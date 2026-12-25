@@ -282,7 +282,12 @@ const TUN = {
     },
     schurke: {
       halten(e, { d, von, dir, weite, dauer }) { e.feuerBoden(e.weg(von, dir, weite - 0.4, 1.1, 1), 0.8, d.brand, dauer); },
-      q(e, { d, von }) { const p = von.clone(); e.zb.aschenbild(p, { dauer: d.nach }); e.w.spaeter(d.nach, () => e.knall(p.clone().setY(p.y + 0.9), d.r, d.schadenBild, { wucht: 1.1 })); },
+      // Aschenbild: bleibt stehen, sobald er springt (vor dem Treffer, im Einfrieren setzt die Welt keine Teilchen)
+      schrittVor(e, { d }) {
+        const p = e.fk.fuss(), bis = d.nach + 0.35;
+        e.w.spaeter(0.05, () => e.zb.aschenbild(p.clone(), { dauer: bis - 0.05 })); e.w.spaeter(bis, () => e.knall(p.clone().setY(p.y + 0.9), d.r, d.schadenBild, { wucht: 1.1 }));
+        return false;
+      },
       e(e, { d, ziele }) {
         let wege = 0;   // höchstens drei Flammenwege zeichnen
         // die Wunde brennt bis auf den Boden, von dort läuft die Flamme zu jedem Nachbarn und springt auf ihn über
