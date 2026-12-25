@@ -712,7 +712,7 @@ async function start() {
   $('#heldNeu').onclick = () => wahl.oeffnen({ abbrechbar: true, test: true, vorher: { klasse: waffen.klasse, waffe: waffen.waffe?.name } });
   // Gäste wechseln Klasse und Element frei: das geschieht auf der Bühne im Hauptmenü (js/auftakt/), der Feldzug geht danach hier weiter
   if (!TESTKARTE) kontoModul.then(K => {
-    if (!K?.gastGewaehlt?.() || K.angemeldet() || !K.heldImBrowser()) return; const b = $('#heldNeu'); b.hidden = false; b.textContent = 'Klasse und Element wechseln'; $('#heldKasten .held-kit').before(b);
+    if (!K?.gastGewaehlt?.() || K.angemeldet() || !K.heldImBrowser()) return; const b = $('#heldNeu'); b.hidden = false; b.textContent = 'Klasse und Element wechseln';   // steht schon in index.html an seinem Platz: was hier verschoben wird, hält durchgang.js für neu und räumt es beim Inselwechsel weg
     b.onclick = () => { try { sessionStorage.setItem('ashveil.wechsel', '1'); } catch (e) { /* dann über das Profil */ } $('#zumMenue').click(); };
   });
   heldZeigen();

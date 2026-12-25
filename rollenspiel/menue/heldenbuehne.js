@@ -10,6 +10,7 @@ import { elementVorbereiten, elementStellen, elementGlimmen } from './element_me
 import { lin, RAUSCH, Blaetter, Schwarm, Arme, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.129';
 
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
+const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
 const RUHE = ['clips/bewegung_clips_v2.glb', 'Idle'], OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Knick_|Griff|Kopf|Hutsitz|Ruecken)/;
 const B = n => [`clips/${n}_kampf.glb`];
 // Haltung (Schleife), Geste beim Wählen und Bewegung im Ausbruch je Klasse
@@ -148,9 +149,17 @@ export class HeldenBuehne extends ProfilHeld {
       A.halter = await this.waffeAn(klasse, element).catch(e => (console.warn('Bühne: Waffe fehlt', e), null));
       if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
       if (element) for (const s of A.szenen) elementStellen(s, 0);
-      A.zeigen = an => { for (const n of A.teile) n.visible = an; if (A.halter) A.halter.visible = an; }; A.zeigen(false);
+      A.zeigen = an => { for (const n of A.teile) n.visible = an; if (A.halter) A.halter.visible = an; if (an) A.oben = true; }; A.zeigen(false);
       return A;
     })().catch(e => { delete this.anzuege[name]; throw e; });
+  }
+  // Nur die neutrale Hülle und das gewählte Element bleiben auf der Grafikkarte. Jede Hülle wiegt dort rund 55 MB (am PC mehr): alle sechs Elemente
+  // brachten am Handy 650 MB, alle Klassen 1,7 GB, daran beendet Safari die Seite. Wer wieder gewählt wird, lädt beim nächsten Zeichnen aus dem Speicher nach
+  raeumen() {
+    for (const v of Object.values(this.anzuege)) v.then(A => {
+      if (!A.oben || A === this.alt || A === this.neu) return; A.oben = false; A.zeigen(false);
+      for (const o of [...A.teile, A.halter]) o?.traverse(x => { x.geometry?.dispose(); x.skeleton?.dispose(); for (const m of [].concat(x.material || [])) { for (const k of KARTEN) m[k]?.dispose(); m.dispose(); } });
+    }, () => {});
   }
   async waffeAn(klasse, element) {
     const K = KLASSE[klasse];
@@ -171,7 +180,7 @@ export class HeldenBuehne extends ProfilHeld {
     // aufrecht stehen: oben die Haltung der Klasse, unten der ruhige Stand
     const teil = (c, oben) => new THREE.AnimationClip(c.name + (oben ? '_oben' : '_unten'), c.duration, c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben));
     this.akt = { stand: (clips[3] ? [teil(clips[0], true), teil(clips[3], false)] : [clips[0]]).map(c => an(c)), geste: an(clips[1], true), ulti: an(clips[2], true) }; for (const a of this.akt.stand) a?.play(); f.mixer.update(0); this.hinstellen();
-    this.wechselT = 0.5; this.gewaehlt = 0; this.drehung = 0; this.schwung = 0; this.stoffLauf(A, 1.2); this.start(); return true;
+    this.wechselT = 0.5; this.gewaehlt = 0; this.drehung = 0; this.schwung = 0; this.stoffLauf(A, 1.2); this.raeumen(); this.start(); return true;
   }
   geste() { this.spielen('geste', 0.12); }
   spielen(name, ein = 0.15) {
@@ -192,7 +201,7 @@ export class HeldenBuehne extends ProfilHeld {
     this.arme.stellen({ schwarzwasser: 0, blut: 1, grabeserde: 2 }[id] ?? 0, { schwarzwasser: '#0d2226', blut: '#5c0710', grabeserde: '#6b5a48' }[id] || '#222', F.licht); this.blitze.u.farbe.value.copy(lin(F.licht)); this.blitze.u.hell.value.copy(lin(F.hell));
     this.aufglimmen = 1; if (!id || !this.jetzt) return null;
     const A = await this.anzug(this.jetzt, id); if (this.art !== id || this.tat) return A;
-    if (this.neu !== A) { this.neu?.zeigen(false); this.neu = A; this.front.frWeit.value = -1; A.zeigen(true); this.warm = 2; this.stoffLauf(A, 0.6); }
+    if (this.neu !== A) { this.neu?.zeigen(false); this.neu = A; this.front.frWeit.value = -1; A.zeigen(true); this.warm = 2; this.stoffLauf(A, 0.6); this.raeumen(); }
     return A;
   }
   // Dateien und Töne schon holen, bevor sie jemand wählt
@@ -329,7 +338,7 @@ export class HeldenBuehne extends ProfilHeld {
   }
   weg() {
     removeEventListener('pointermove', this._zieht); removeEventListener('pointerup', this._los); removeEventListener('pointercancel', this._los); this.blaetter.weg(); this.nach.weg();
-    for (const g of this.dateien.values()) g.then(g => g.scene?.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); } }), () => {});
+    for (const g of this.dateien.values()) g.then(g => g.scene?.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k of KARTEN) m[k]?.dispose(); m.dispose(); } }), () => {});
     super.weg();
   }
 }
