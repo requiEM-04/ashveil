@@ -1,21 +1,21 @@
 // Die Geschichte von Akt 1 im Spiel: hängt Gespräche an die Leute der Karte, führt Aufträge und Tagebuch, zeigt Untertitel.
 // Der Stand liegt in lage.js, die Texte in texte/. Jeder Spieler führt seinen eigenen Feldzug, auch im Raum.
 import * as T from 'drei';
-import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.128';
-import { Gespraech } from './gespraech.js?v=n0.128';
-import { Tagebuch } from './tagebuch.js?v=n0.128';
-import { AUFTRAEGE, liste } from './auftraege.js?v=n0.128';
-import { verlassenErlauben } from '../browser_tasten.js?v=n0.128';
-import { Mannschaft, gefallen } from './helfer.js?v=n0.128';
-import { Pforte } from './pforte.js?v=n0.128';
-import * as LAGER from './texte/lager.js?v=n0.128';
-import * as KLOSTER from './texte/kloster.js?v=n0.128';
-import * as BRUECKE from './texte/bruecke.js?v=n0.128';
-import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.128';
-import { Buecher } from './buecher.js?v=n0.128';
-import { Schluss } from './schluss.js?v=n0.128';
-import { bilanzNeu } from './bilanz.js?v=n0.128';
-import { ortNeu } from './ort.js?v=n0.128';
+import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.129';
+import { Gespraech } from './gespraech.js?v=n0.129';
+import { Tagebuch } from './tagebuch.js?v=n0.129';
+import { AUFTRAEGE, liste } from './auftraege.js?v=n0.129';
+import { verlassenErlauben } from '../browser_tasten.js?v=n0.129';
+import { Mannschaft, gefallen } from './helfer.js?v=n0.129';
+import { Pforte } from './pforte.js?v=n0.129';
+import * as LAGER from './texte/lager.js?v=n0.129';
+import * as KLOSTER from './texte/kloster.js?v=n0.129';
+import * as BRUECKE from './texte/bruecke.js?v=n0.129';
+import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.129';
+import { Buecher } from './buecher.js?v=n0.129';
+import { Schluss } from './schluss.js?v=n0.129';
+import { bilanzNeu } from './bilanz.js?v=n0.129';
+import { ortNeu } from './ort.js?v=n0.129';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -61,11 +61,12 @@ class Untertitel {
 export function geschichte(k) {
   if (k.karte !== 'elbfurt' || k.test) return {};
   const I = String(k.insel);
-  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.128', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
+  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.129', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
 
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
   const U = new Untertitel(() => globalThis.HANDY?.an && performance.now() < (k.anzeige?.meldungBis || 0)), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
   const notiz = (text, art = '', dauer = 5200) => { const e = document.createElement('p'); e.className = 'gs-folge ' + art; e.textContent = text; e.style.animationDuration = dauer + 'ms'; rand.append(e); setTimeout(() => e.remove(), dauer); };
+  const laut = U.sagen.bind(U); if (k.heim) U.sagen = () => {};   // unter dem Blutmond schweigt die Geschichte, nur heim.js spricht noch (über erzaehlen.sagen)
   const zeigen = l => { for (const t of folgenListe(L, l)) notiz(t.text, t.art); };
 
   // Zirkelmagister (Insel 4): was das Gespräch am Kampf ändert. Nur wer die Gegner führt, spricht mit ihm
@@ -87,7 +88,7 @@ export function geschichte(k) {
   // eigene Aufträge kommen in AUFTRAEGE (auftraege.js), Leute und Mächte in FIGUREN und MAECHTE (lage.js)
   k.dienste.erzaehlen = {
     statt: {},   // art: L => Person | null, ersetzt das Gespräch einer Figur von Akt 1 (der nächste Akt beginnt bei ihr)
-    lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => U.sagen(text, wer), still: () => U.el.hidden && !U.reihe.length, folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
+    lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => laut(text, wer), still: () => U.el.hidden && !U.reihe.length, folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
     beiEnde: (id, f) => { beiEnde[id] = f; }, aktion: (name, f) => { G.aktionen[name] = f; },
     // f aus k.figuren, wen: „Mit … reden“
     person: (f, P, wen, mehr = {}) => k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + wen + ' reden', wenn: () => !G.offen, los: () => G.starten(f.art, P, { rollen: { [f.art]: f }, wer: f.art }), ...mehr }),

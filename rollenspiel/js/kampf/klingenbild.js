@@ -24,8 +24,8 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.128';
-import { WAFFENBILD } from './waffenbild.js?v=n0.128';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.129';
+import { WAFFENBILD } from './waffenbild.js?v=n0.129';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

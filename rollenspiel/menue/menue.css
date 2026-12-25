@@ -66,7 +66,7 @@ body.menue-da #hauptmenue .menue > :nth-child(3) { transition-delay: .16s; }
 body.menue-da #hauptmenue .menue > :nth-child(4) { transition-delay: .24s; }
 body.menue-da #hauptmenue .menue > :nth-child(5) { transition-delay: .32s; }
 body.menue-da #hauptmenue .menue .punkt:hover { transition-delay: 0s; }
-body.aufbruch #hauptmenue .menue .punkt { opacity: 0 !important; transition: opacity .35s ease !important; }
+body.aufbruch #hauptmenue .menue :is(.punkt, .trenner), body.aufbruch #hauptmenue .menue .paar::before { opacity: 0 !important; transition: opacity .35s ease !important; }
 #hauptmenue .menue .punkt.zuckt { animation: zucken .35s ease; }
 @keyframes zucken { 30% { transform: translateX(2px); } 60% { transform: translateX(-1px); } }
 

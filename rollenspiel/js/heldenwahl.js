@@ -3,10 +3,10 @@
 // gilt bis zum Neuladen) und als Rückfall, wenn der Spieltisch nicht lädt. Der Held steht danach fest (Wunsch 15.12.): konto/konto.js legt ihn
 // im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
 // Eigenes Menü im Stil des Hauptmenüs, läuft im Hauptmenü (nach der Anmeldung) und im Spiel (Einladelink ohne Held).
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.128';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.128';
-import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.128';
-import { ELEMENT56 } from './element56_daten.js?v=n0.128';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.129';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.129';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.129';
+import { ELEMENT56 } from './element56_daten.js?v=n0.129';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -20,7 +20,7 @@ export const ELEMENT_ZEICHEN = {
   blut: '<path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/>',
 };
 // Bild je Klasse aus dem Spiel (menue/helden/, neu aufnehmen, wenn sich die Figuren ändern). Mit Element: wie der Held am Anfang aussieht, meister: auf der letzten Stufe
-export const heldBild = (klasse, element = null, meister = false) => new URL(`../menue/helden/${klasse}${ELEMENT56[element] ? '_' + ELEMENT56[element] + (meister ? '_12' : '') : ''}.webp?v=n0.128`, import.meta.url).href;
+export const heldBild = (klasse, element = null, meister = false) => new URL(`../menue/helden/${klasse}${ELEMENT56[element] ? '_' + ELEMENT56[element] + (meister ? '_12' : '') : ''}.webp?v=n0.129`, import.meta.url).href;
 const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -76,19 +76,21 @@ export class Heldenwahl {
   }
 
   // Der Spieltisch; bis er da ist, bleibt der Bildschirm, wie er war. aufbruch: im Hauptmenü, „Aufbrechen“ beginnt gleich den Feldzug.
+  // held: steht schon fest (js/auftakt/), erzählt wird nur noch seine Vergangenheit.
   // halten(an): was darunter liegt, steht still, solange der Tisch es ganz verdeckt (schont die Grafikkarte, vor allem am Handy)
-  async oeffnen({ abbrechbar = true, test = false, vorher = null, aufbruch = null, halten = null } = {}) {
+  async oeffnen({ abbrechbar = true, test = false, vorher = null, aufbruch = null, halten = null, held = null } = {}) {
     this.abbrechbar = abbrechbar; this.test = test; this.fest = null;
     if (!test) {
       let uhr = 0; const frei = () => { clearTimeout(uhr); halten?.(false); };
       try {
-        const { Erschaffung } = await (this.laedt ||= import('./erschaffung/erschaffung.js?v=n0.128'));
+        const { Erschaffung } = await (this.laedt ||= import('./erschaffung/erschaffung.js?v=n0.129'));
         if (this.vorbei) return;
         this.tisch ||= new Erschaffung({ elementZeichen: ELEMENT_ZEICHEN });
         uhr = setTimeout(() => { if (this.tisch?.offen) halten?.(true); }, 700);
-        return await this.tisch.oeffnen({ fertig: h => { frei(); this.fertig(h); aufbruch?.(); }, spaeter: aufbruch && (h => { frei(); this.fertig(h); }), abbruch: abbrechbar ? frei : null });
+        return await this.tisch.oeffnen({ held, fertig: h => { frei(); this.fertig(h); aufbruch?.(); }, spaeter: aufbruch && (h => { frei(); this.fertig(h); }), abbruch: abbrechbar ? frei : null });
       } catch (e) { frei(); console.warn('Der Spieltisch kam nicht, es gilt die kurze Heldenerschaffung', e); this.laedt = null; this.tisch?.schliessen(); }
     }
+    if (held) { this.fertig(held); return; }   // ohne Tisch keine Vergangenheit, die lässt sich im Lager nachholen
     const alt = vorher || heldLesen();
     this.wahl = { klasse: alt?.klasse || null, waffe: alt?.waffe || null, element: null };
     this.el.querySelector('.titel').textContent = test ? 'Klasse testen' : 'Heldenerschaffung';
@@ -170,7 +172,7 @@ export class Heldenwahl {
     const h = { ...this.wahl };
     this.fest = 'laeuft'; this.markieren();
     let fest = h;
-    try { const K = await import('./konto/konto.js?v=n0.128'); fest = await K.heldFestlegen(h); }
+    try { const K = await import('./konto/konto.js?v=n0.129'); fest = await K.heldFestlegen(h); }
     catch (e) { console.warn('Held nicht gespeichert', e); try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...h, stufe: 1, xp: 0 })); } catch (x) { /* ohne Speicher */ } }
     if (fest.klasse !== h.klasse || fest.element !== h.element) {
       this.el.querySelector('.wurf .hinweis').textContent = 'Dein Konto hat schon einen Helden: ' + (KLASSEN[fest.klasse]?.titel || fest.klasse) + ' · ' + (ELEMENTE[fest.element]?.name || fest.element) + '. Er bleibt.';

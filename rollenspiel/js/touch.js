@@ -3,7 +3,7 @@
 // Tasten wie Tastatur und Maus, der Stick gibt zusätzlich eine stufenlose Richtung (eingabe.stick, steuerung.js).
 // Die Kreise der Fähigkeiten und der Heiltrank sind die der Anzeige (anzeige.js, beutel.js), hier werden sie antippbar; Lage in handy.css.
 // Zielhilfe: beim Angreifen dreht der Blick weich zum Gegner nahe der Bildmitte, mit dem Daumen trifft man sonst schlecht (Pause, Einstellungen).
-import { W } from './werte.js?v=n0.128';
+import { W } from './werte.js?v=n0.129';
 
 const R = 54;                   // px: Weg des Sticks bis zum vollen Lauf
 const TOT = 7, RENNEN = 70, GEHEN = 58, LEINE = 86;   // toter Bereich, ab hier rennt er, darunter wieder nicht, so weit zieht der Daumen den Stick mit

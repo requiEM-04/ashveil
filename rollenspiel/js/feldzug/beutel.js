@@ -1,25 +1,32 @@
 // Beutel und Ausrüstung des Helden: Taler, Sachen, Heiltränke (Taste 1), Beute von Gegnern, großen Gegnern und Truhen. Daten: sachen.js.
 // Drei Plätze wirken über waffen.fk.gaben auf den Kampf. Speicher (stand.js): Bereiche „beutel“ und „ausruestung“. Jeder Spieler hat seinen eigenen.
 // Dienste für andere Bausteine: geben, hat, nehmen, zahlen, taler, bonus (unten); markt() kommt aus markt.js.
-import { bereich, sichern } from './stand.js?v=n0.128';
-import { heldtafel } from './heldtafel.js?v=n0.128';
-import { HOECHSTE } from './weg_daten.js?v=n0.128';
-import { Beutebild } from './beutebild.js?v=n0.128';
-import { spiele } from '../kampf/toene_datei.js?v=n0.128';
-import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.128';
+import { bereich, sichern } from './stand.js?v=n0.129';
+import { heldtafel } from './heldtafel.js?v=n0.129';
+import { HOECHSTE } from './weg_daten.js?v=n0.129';
+import { Beutebild } from './beutebild.js?v=n0.129';
+import { spiele } from '../kampf/toene_datei.js?v=n0.129';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, FEINKOSTEN, titel, wirkung, wertFein } from './sachen.js?v=n0.129';
 
 const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten des Wegs (weg_daten.js)
-export const beutelStand = () => bereich('beutel', { taler: 0, sachen: [], traenke: 1, geholt: {}, neu: [] });
+export const beutelStand = () => bereich('beutel', { taler: 0, sachen: [], traenke: 1, geholt: {}, neu: [], fein: {} });   // fein: { glocke: 2 } = zweimal veredelt
 export const angelegt = () => bereich('ausruestung', { waffe: null, ruestung: null, talisman: null });
 const wuerfel = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
 
 export function beutel(k) {
   const { waffen, zustand, steuerung, anzeige } = k, fk = waffen.fk, gaben = fk.gaben, tafel = heldtafel(k), D = k.dienste, bild = new Beutebild(k.grafik.szene);
   const kl = () => waffen.klasse, name = id => titel(id, kl()), zahl = (n, farbe = GOLD) => waffen.zahlen.zeige(fk.brust(), 0, { text: n, farbe });
+  const fein = id => beutelStand().fein[id] || 0, zeichen = f => f ? `<em class="bt-fein" aria-label="${f} mal veredelt">${'<i></i>'.repeat(f)}</em>` : '';
   // Was die drei angelegten Sachen zusammen geben
-  const werte = () => { const w = {}; for (const id of Object.values(angelegt())) for (const [n, x] of Object.entries(SACHEN[id]?.werte || {})) w[n] = (w[n] || 0) + x; return w; };
+  const werte = () => { const w = {}; for (const id of Object.values(angelegt())) for (const [n, x] of Object.entries(SACHEN[id]?.werte || {})) { const y = wertFein(x, fein(id)); w[n] = (w[n] || 0) + (n === 'sieg' ? Math.round(y) : y); } return w; };
   const neu = () => { gaben.ausruestungSetzen(werte()); trankZeigen(); tafel.neu(); D.markt?.neu?.(); };
   const anlegen = (id, an = true) => { const a = angelegt(), p = SACHEN[id]?.platz; if (!(p in a) || (an && !beutelStand().sachen.includes(id))) return; a[p] = an ? id : null; sichern('ausruestung'); neu(); };
+
+  // Veredeln: kostet Aschesplitter von heimgesuchten Inseln (heim.js), geht mit jeder Sache, die einen Platz hat
+  const veredeln = id => {
+    const f = fein(id), p = FEINKOSTEN[f]; if (!p || !beutelStand().sachen.includes(id) || !D.heim?.zahlen(p)) return;
+    beutelStand().fein[id] = f + 1; sichern('beutel'); spiele('taler', { pegel: 1 }); neu();
+  };
 
   // Einsammeln klingt nach Leder und Münzen; mehrere Beutel im selben Augenblick nur einmal. Im Gespräch und beim Händler bleibt es still
   const klingen = (sache, taler) => { if (sache) spiele('sache', { abstand: 0.12 }); if (taler) spiele('taler', { nach: sache ? 0.16 : 0, pegel: Math.min(1.25, 0.8 + taler / 100), abstand: 0.09 }); };
@@ -44,7 +51,9 @@ export function beutel(k) {
     return { taler: t, sachen: da, traenke: kam };
   };
   D.hat = id => beutelStand().sachen.includes(id);
-  D.nehmen = id => { const b = beutelStand(), i = b.sachen.indexOf(id); if (i < 0) return false; b.sachen.splice(i, 1); b.neu = b.neu.filter(x => x !== id); const a = angelegt(); for (const p in a) if (a[p] === id) a[p] = null; sichern('ausruestung'); sichern('beutel'); neu(); return true; };
+  D.nehmen = id => { const b = beutelStand(), i = b.sachen.indexOf(id); if (i < 0) return false; b.sachen.splice(i, 1); b.neu = b.neu.filter(x => x !== id);
+    const f = b.fein[id] || 0; if (f) { delete b.fein[id]; D.heim?.geben(FEINKOSTEN.slice(0, f).reduce((s, n) => s + n, 0)); }   // die Splitter kommen heraus
+    const a = angelegt(); for (const p in a) if (a[p] === id) a[p] = null; sichern('ausruestung'); sichern('beutel'); neu(); return true; };
   D.taler = () => beutelStand().taler;
   D.zahlen = n => { const b = beutelStand(); n = Math.max(0, Math.round(n)); if (b.taler < n) return false; b.taler -= n; sichern('beutel'); neu(); return true; };
   // Zahl für Proben in Gesprächen: Wert des Helden (Bereich „held“, sonst der Grundwert der Klasse), dazu höchstens 1 aus der Ausrüstung
@@ -95,16 +104,20 @@ export function beutel(k) {
   // ---------- Seite „Ausrüstung“ in der Heldtafel ----------
   const zeigen = s => {
     const b = beutelStand(), a = angelegt(), w = wirkungGesamt();
-    const karte = (id, an) => `<button type="button" class="bt-sache${an ? ' an' : ''}${b.neu.includes(id) ? ' neu' : ''}" data-id="${id}" aria-pressed="${an}">${BILDER[SACHEN[id].platz]}<span><b>${name(id)}</b><small>${wirkung(id)}</small></span></button>`;
-    s.innerHTML = `<div class="bt-kopf"><span>${BILDER.taler}<b>${b.taler}</b> Taler</span><span>${BILDER.trank}<b>${b.traenke}</b> von ${TRANK.max} Heiltränken</span></div>`
+    const karte = (id, an) => `<button type="button" class="bt-sache${an ? ' an' : ''}${b.neu.includes(id) ? ' neu' : ''}" data-id="${id}" aria-pressed="${an}">${BILDER[SACHEN[id].platz]}<span><b>${name(id)}${zeichen(fein(id))}</b><small>${wirkung(id, fein(id))}</small></span></button>`;
+    // Angelegtes lässt sich veredeln, sobald es Splitter gibt
+    const splitter = D.heim?.bekannt() ? D.heim.splitter() : null, kosten = id => FEINKOSTEN[fein(id)];
+    const edel = id => splitter == null || !kosten(id) || a[SACHEN[id].platz] !== id ? '' : `<button type="button" class="bt-edel" data-edel="${id}"${splitter < kosten(id) ? ' disabled' : ''}><b>${name(id)} veredeln</b><small>${wirkung(id, fein(id) + 1)}</small><span>${BILDER.splitter}${kosten(id)}</span></button>`;
+    s.innerHTML = `<div class="bt-kopf"><span>${BILDER.taler}<b>${b.taler}</b> Taler</span><span>${BILDER.trank}<b>${b.traenke}</b> von ${TRANK.max} Heiltränken</span>${splitter != null ? `<span>${BILDER.splitter}<b>${splitter}</b> Aschesplitter</span>` : ''}</div>`
       + PLAETZE.map(([p, wort]) => { const l = b.sachen.filter(id => SACHEN[id]?.platz === p).sort((x, y) => (SACHEN[x].preis || 999) - (SACHEN[y].preis || 999));
-        return `<div class="bt-platz"><h3>${wort}</h3><div class="bt-liste">${l.map(id => karte(id, a[p] === id)).join('') || '<p class="bt-leer">Noch nichts gefunden</p>'}</div></div>`; }).join('')
+        return `<div class="bt-platz"><h3>${wort}</h3><div class="bt-liste">${l.map(id => karte(id, a[p] === id)).join('') + l.map(edel).join('') || '<p class="bt-leer">Noch nichts gefunden</p>'}</div></div>`; }).join('')
       + (b.sachen.some(id => SACHEN[id]?.platz === 'auftrag') ? `<p class="bt-auftrag">Dabei: ${b.sachen.filter(id => SACHEN[id]?.platz === 'auftrag').map(name).join(', ')}</p>` : '')
       + `<p class="tl-hinweis">${w || 'Beute gibt es von Gegnern, aus Truhen und beim Marketender im Lager.'}</p>`;
     s.querySelectorAll('.bt-sache').forEach(e => { e.onclick = () => anlegen(e.dataset.id, !e.classList.contains('an')); });
+    s.querySelectorAll('.bt-edel').forEach(e => { e.onclick = () => veredeln(e.dataset.edel); });
     if (b.neu.length) { b.neu = []; sichern('beutel'); }
   };
-  const wirkungGesamt = () => Object.values(angelegt()).filter(Boolean).map(wirkung).join(' · ');
+  const wirkungGesamt = () => Object.values(angelegt()).filter(Boolean).map(id => wirkung(id, fein(id))).join(' · ');
   tafel.seite({ id: 'ausruestung', titel: 'Ausrüstung', zeigen, hinweis: () => (beutelStand().neu.length ? 'Neue Ausrüstung' : '') });
   neu();
 

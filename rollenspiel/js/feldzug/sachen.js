@@ -3,6 +3,8 @@
 // Namen, Preise und Zahlen sind Vorschläge. Währung: Taler.
 export const PLAETZE = [['waffe', 'Waffe'], ['ruestung', 'Rüstung'], ['talisman', 'Talisman']];
 export const TRANK = { max: 3, heil: 40, warte: 8, preis: 15 };
+// Veredeln mit Aschesplittern (heim.js): Faktor auf alle guten Werte je Stufe, Splitter für die nächste
+export const FEIN = [1, 1.35, 1.75, 2.25], FEINKOSTEN = [2, 4, 7];
 export const VERKAUF = 0.4;   // Anteil des Preises beim Verkaufen und für doppelt Gefundenes
 
 const je = (klinge, schuetze, magier) => ({ krieger: klinge, schurke: klinge, schuetze, magier });
@@ -88,7 +90,8 @@ const WORT = {
 };
 const PROBENWORT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Geschick', wille: 'Wille' };
 export const titel = (id, klasse) => { const t = SACHEN[id]?.titel; return typeof t === 'string' ? t : t?.[klasse] || t?.krieger || id; };
-export const wirkung = id => { const s = SACHEN[id]; return [...Object.entries(s.werte || {}).map(([k, n]) => WORT[k]?.(n)), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].filter(Boolean).join(', '); };
+export const wertFein = (n, f = 0) => n > 0 ? n * FEIN[f] : n;
+export const wirkung = (id, f = 0) => { const s = SACHEN[id]; return [...Object.entries(s.werte || {}).map(([k, n]) => WORT[k]?.(k === 'sieg' ? Math.round(wertFein(n, f)) : wertFein(n, f))), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].filter(Boolean).join(', '); };
 
 const svg = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 export const BILDER = {
@@ -97,5 +100,6 @@ export const BILDER = {
   talisman: svg('<path d="M8 4c0 7 3 9 8 12 5-3 8-5 8-12"/><path d="M16 16l6 5.500-6 7-6-7z"/>'),
   auftrag: svg('<path d="M13 4h6M14 4v7l-5 11a4 4 0 0 0 4 6h6a4 4 0 0 0 4-6l-5-11V4"/><path d="M11 20h10"/>'),
   trank: svg('<path d="M13 4h6M14 4v6c-4 1.500-7 5-7 9.500A8.500 8.500 0 0 0 16 28a8.500 8.500 0 0 0 9-8.500c0-4.500-3-8-7-9.500V4"/><path class="voll" d="M9 19c2-1.500 4 1.500 7 0s5-1 7 0c0 4-3 7-7 7s-7-3-7-7z"/>'),
+  splitter: svg('<path d="M17 3l6 9-4 17-8-6-2-10z"/><path d="M17 3l-2 12 4 14M9 13l6 2 8-3"/>'),
   taler: svg('<circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="7.500"/><path d="M16 11v10M12.500 14h7"/>'),
 };

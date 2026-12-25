@@ -1,11 +1,11 @@
 // Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 und 22). Texte in texte/fjord21.js und fjord22.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
-import { regionVon } from '../regionen.js?v=n0.128';
-import { merken } from './lage.js?v=n0.128';
-import { kurz } from './namen.js?v=n0.128';
-import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.128';
-import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.128';
+import { regionVon } from '../regionen.js?v=n0.129';
+import { merken } from './lage.js?v=n0.129';
+import { kurz } from './namen.js?v=n0.129';
+import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.129';
+import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.129';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;

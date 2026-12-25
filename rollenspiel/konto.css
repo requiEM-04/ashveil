@@ -4,23 +4,41 @@
 #hauptmenue .anmeldung input { -webkit-user-select: text; user-select: text; }
 #hauptmenue [hidden], #heldNeu[hidden], #elemente[hidden] { display: none !important; }
 
-/* ---------- Anmeldung ---------- */
-#hauptmenue .anmeldung { width: 22rem; box-sizing: border-box; }
-#hauptmenue .anmeldung .modus { justify-content: center; margin: 0 0 .9rem; }
-#hauptmenue .anmeldung .modus button { flex: 1 1 0; padding: .55rem .7rem; font-size: 15px; }
-#hauptmenue .anmeldung .feld { display: grid; grid-template-columns: 6.2rem 1fr; align-items: center; gap: .8rem; margin: .5rem 0; font: 400 15px/1.2 var(--display); letter-spacing: .045em; color: var(--text); }
-#hauptmenue .anmeldung .feld .name { width: 100%; }
-#hauptmenue .anmeldung .feld .name:disabled { opacity: .45; }
-#hauptmenue .anmeldung .raum-meldung { margin-top: .5rem; }
-#hauptmenue .anmeldung .los { margin-top: .5rem; }
-#hauptmenue .anmeldung .tafel-hinweis { margin: .55rem 0 0; font-size: 13.5px; color: var(--leise); }
-#hauptmenue .anmeldung .tafel-hinweis.klein { margin-top: .35rem; font-size: 12.5px; }
-#hauptmenue .trenner-oder { display: flex; align-items: center; gap: .7rem; margin: .9rem 0 .5rem; font: italic 400 13px/1 var(--serif); color: var(--leise); }
-#hauptmenue .trenner-oder::before, #hauptmenue .trenner-oder::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(191, 161, 104, .4)); }
-#hauptmenue .trenner-oder::after { transform: scaleX(-1); }
-#hauptmenue .anmeldung .neben { display: block; width: 100%; font: 400 16px/1 var(--display); letter-spacing: .063em; color: rgba(232, 220, 200, .85);
-  background: rgba(12, 13, 13, .3); border: 1px solid rgba(139, 150, 112, .3); padding: .65rem 1.2rem; cursor: pointer; transition: color .25s, border-color .25s; }
-#hauptmenue .anmeldung .neben:hover, #hauptmenue .anmeldung .neben:focus-visible { color: var(--gruen); border-color: rgba(139, 150, 112, .6); outline: none; }
+/* ---------- Anmeldung (js/einstieg.js): erst der Weg, dann Name und Passwort ---------- */
+#hauptmenue .anmeldung { width: min(25rem, 92vw); box-sizing: border-box; }
+#hauptmenue .anmeldung .anm-konto, #hauptmenue .anmeldung[data-schritt="konto"] .anm-wahl { display: none; }
+#hauptmenue .anmeldung[data-schritt="konto"] .anm-konto { display: block; }
+#hauptmenue .anmeldung h2 { font-size: clamp(19px, 1.5vw, 25px); white-space: nowrap; }
+#hauptmenue .anm-weg { display: grid; gap: 4px; width: 100%; box-sizing: border-box; min-height: 58px; margin: 0 0 8px; padding: 10px 16px; align-content: center; text-align: left; cursor: pointer;
+  color: var(--knochen); background: rgba(12, 13, 13, .4); border: 1px solid rgba(139, 150, 112, .34); transition: border-color .25s, box-shadow .25s; }
+#hauptmenue .anm-weg b { font: 400 19px/1.1 var(--display); letter-spacing: .04em; }
+#hauptmenue .anm-weg small { font: 400 14.5px/1.3 var(--serif); color: var(--text); }
+#hauptmenue .anm-weg.neu { min-height: 66px; border-color: rgba(178, 48, 58, .8); background: linear-gradient(100deg, rgba(158, 28, 38, .62), rgba(70, 12, 18, .5)); }
+#hauptmenue .anm-weg.neu b { font-size: 22px; }
+#hauptmenue .anm-weg.neu small { color: #ddcdb8; }
+#hauptmenue .anm-weg.leise { background: none; border-color: rgba(139, 150, 112, .2); }
+#hauptmenue .anm-weg:hover:not(:disabled), #hauptmenue .anm-weg:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 18px -4px rgba(176, 141, 60, .5); }
+#hauptmenue .anm-weg:disabled { opacity: .4; cursor: default; }
+#hauptmenue .anmeldung .feld { display: block; margin: 0 0 .5rem; }
+#hauptmenue .anmeldung .feld > span:first-child { display: block; margin-bottom: 5px; font: 400 15px/1 var(--display); letter-spacing: .045em; color: var(--text); }
+/* Schrift ab 16 px, sonst zoomt das iPhone beim Antippen hinein */
+#hauptmenue .anmeldung .feld .name { display: block; width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 12px; font-size: 18px; letter-spacing: .02em; border-radius: 0; }
+#hauptmenue .anmeldung .feld .name.falsch { border-color: #c4303b; }
+#hauptmenue .anmeldung .feld small { display: block; min-height: 1.35em; margin-top: 4px; font: 400 14px/1.35 var(--serif); color: var(--text); }
+#hauptmenue .anmeldung .feld small.gut { color: var(--gruen); }
+#hauptmenue .mit-auge { position: relative; display: block; }
+#hauptmenue .anmeldung .mit-auge .name { padding-right: 52px; }
+#hauptmenue .mit-auge button { position: absolute; right: 0; top: 0; width: 48px; height: 100%; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
+#hauptmenue .mit-auge svg { width: 24px; height: 24px; fill: none; stroke: rgba(232, 220, 200, .62); stroke-width: 1.7; }
+#hauptmenue .mit-auge [aria-pressed="true"] .strich { display: none; }
+#hauptmenue .mit-auge button:focus-visible { outline: 1px solid var(--rand-hell); outline-offset: -4px; }
+#hauptmenue .anmeldung .raum-meldung { min-height: 1.3em; margin: .1rem 0 .35rem; }
+#hauptmenue .anmeldung .los { min-height: 52px; margin: 0; font-size: 19px; }
+#hauptmenue .anm-wechsel { display: block; width: 100%; min-height: 44px; margin-top: 4px; background: none; border: 0; cursor: pointer; font: 400 16px/1.2 var(--serif); color: var(--text);
+  text-decoration: underline; text-decoration-color: rgba(176, 141, 60, .5); text-underline-offset: 4px; }
+#hauptmenue .anm-wechsel:hover, #hauptmenue .anm-wechsel:focus-visible { color: var(--gruen); outline: none; }
+#hauptmenue .anmeldung .zurueck { min-height: 44px; margin-top: 0; }
+#hauptmenue .einstellungen :is(.held-wechseln, [data-vorspiel]) { display: block; width: 100%; min-height: 42px; margin: .6rem 0 0; }
 
 /* ---------- Profil: zwei Spalten (links Held und Konto, rechts Werte) ---------- */
 #hauptmenue .profil { width: min(54rem, calc(100vw - 24px)); box-sizing: border-box; }
@@ -68,7 +86,6 @@
   #hauptmenue .profil { width: min(24rem, calc(100vw - 16px)); }
   #hauptmenue .profil-spalten { grid-template-columns: 1fr; gap: .9rem; }
   #hauptmenue .kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #hauptmenue .anmeldung { width: min(22rem, 92vw); }
 }
 @media (max-height: 820px) {
   #hauptmenue .kachel { padding: .32rem .55rem .36rem; }
