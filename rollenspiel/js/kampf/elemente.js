@@ -266,7 +266,7 @@ export const ELEMENTE = {
     railDicht: 1,                                                  // Railgun-Strahl und Druckringe deckend und dunkel (Blut-Stil)
     // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
     bild: 'wasser', blut: true,
-    wasser: { tief: '#070001', mitte: '#32040a', gischt: '#8e1622', himmel: '#1c0508', himmelTag: '#5a2a30', licht: '#5a4446', kalt: '#5a0a14', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
+    wasser: { tief: '#0c0002', mitte: '#5e0812', gischt: '#b41e30', himmel: '#4e121c', himmelTag: '#5a2a30', licht: '#7a4a4e', kalt: '#8a1622', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
     schaum: [0.22, 0.012, 0.025],                                   // Klumpen statt Schaum (dunkel, zäh)
     gischtDunst: [0.1, 0.006, 0.012],
     funken: [0.3, 0.01, 0.025], glut: [0.16, 0.005, 0.014], funkenB: 0.02, ausbruchFunken: [0.5, 0.02, 0.05],   // Tropfen, Klumpen

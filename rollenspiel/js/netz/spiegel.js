@@ -17,7 +17,7 @@ const ZAUBERBILD = ['handFeuer', 'geschoss', 'einschlag', 'kette', 'glutring', '
   'peitsche', 'sog', 'welle', 'nass', 'platsch',
   'dreckwurf', 'spitzen', 'erdwall', 'steinhagel', 'erschuettert', 'hinfallen',
   'rundschlag', 'sturmspur', 'klingenwelle', 'ultiAufladen', 'unbeugsam', 'raserei', 'hammerStoss', 'stichspur', 'schattenweg', 'schattentanz', 'verschwinden', 'auftauchen', 'hinterhalt', 'kugelSpur', 'railStrahl', 'railZiel', 'blutung', 'blutFontaene', 'blutFaden', 'blutmond', 'blutLache',
-  'brandAm', 'feuerBoden', 'schussSpur', 'sichelwurf', 'aschenbild', 'donnerRing', 'steinSprung', 'maulwurf', 'steinPanzer', 'sogRing', 'flutritt'];
+  'brandAm', 'feuerBoden', 'schussSpur', 'sichelwurf', 'aschenbild', 'blutStrahl', 'donnerRing', 'steinSprung', 'maulwurf', 'steinPanzer', 'sogRing', 'flutritt'];
 
 // Werte für die Leitung: Vektoren als {v:[x,y,z]}, folgen-Funktionen als {f:id}, Funktionen sonst weg
 function packen(x, folge) {

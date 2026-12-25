@@ -3,6 +3,7 @@
 //   sichelwurf  – leichte Sichel, die sich vom Hieb löst und fliegt (Feuer mit Flammen, Blitz mit Bögen, Wasser und Blut flüssig)
 //   schussSpur  – die Musketenkugel ist das Element: schwarze Flammen, Gas, Strahl oder Steinbrocken auf der Bahn
 //   aschenbild  – Gestalt aus Asche, die am Start des Schattenschritts stehen bleibt und sich bis zum Knall aufheizt
+//   blutStrahl  – Blut: der Treffer reißt durch, hinter dem Ziel schießt ein Strahl heraus und wird zur Lache
 //   donnerRing  – Dunkle Blitze: Ring aus stehenden Blitzen am Rand des Rundschlags
 //   steinSprung – ein einzelner Steindorn unter einem Ziel; maulwurf – aufgeworfene Erde über dem, der darunter läuft
 //   steinPanzer – Brocken kreisen um den Krieger; sogRing, flutritt – Wasser, das nach innen zieht, und die Bugwelle des Ansturms
@@ -177,6 +178,20 @@ export const WAFFENBILD = {
       const u = e.t / dauer; if (u >= 1) return false;
       for (let i = this.anzahl(e, 'g', 14 + 90 * u * u, dt); i > 0; i--) { const q = ort(T0[Math.floor(zuf() * T0.length)]).add(v3(zw(-0.12, 0.12), zw(-0.15, 0.15), zw(-0.12, 0.12))); this.funken.setzen({ p: q, v: v3(zw(-0.3, 0.3), zw(0.2, 0.9 + u), zw(-0.3, 0.3)), leben: zw(0.3, 0.7), farbe: zuf() < 0.4 + 0.5 * u ? E.glut : E.funken, breite: zw(0.008, 0.018), schwer: -0.05, luft: 1.5 }); }
       if (u > 0.55) for (let i = this.anzahl(e, 'b', 34 * u, dt); i > 0; i--) this.feuerballen.setzen({ p: ort(T0[Math.floor(zuf() * T0.length)]), v: v3(zw(-0.2, 0.2), zw(0.2, 0.6), zw(-0.2, 0.2)), groesse: [0.06, zw(0.18, 0.28)], leben: zw(0.2, 0.32), kraft: 1.1, von: 0.3, luft: 3, auftrieb: 1.5 });
+    }, true);
+  },
+
+  // ---------- Blut: der Treffer reißt durch ----------
+  // a: Austritt am Ziel, richtung: Blickwinkel des Hiebs. Ein dicker Strang schießt hinten heraus, zerreißt in Klumpen und Tropfen und
+  // bleibt als Lache liegen. Strang nur, solange genug frei sind: sonst nähme er einem anderen Zauber den Körper weg
+  blutStrahl(a, { richtung = 0, weite = 3, st = 1 } = {}) {
+    const E = this.element, d = v3(Math.sin(richtung), 0, Math.cos(richtung)), A = a.clone(), b = A.clone().addScaledVector(d, weite); b.y = this._bodenY(b.x, b.z, A.y - 1.1) + 0.05;
+    if (this.wasser.straenge.filter(k => k.frei).length > 3) this._blutStrang(A, b, { r: 0.075 * st, flug: 0.2, lang: 0.75, bogen: 0.7 });
+    this._weltBei(0.2, () => this._pfuetze(b, 0.55 * st, 9));
+    this.lauf((e, dt) => {
+      if (dt <= 0) return; const u = 1 - e.t / 0.2; if (u <= 0) return false;
+      for (let i = this.anzahl(e, 'kl', 55, dt); i > 0; i--) this.wasser.schlaege.setzen({ p: A.clone().addScaledVector(d, zw(0, 0.4)), v: d.clone().multiplyScalar(zw(4, 11) * (0.5 + 0.5 * u)).add(v3(zw(-0.7, 0.7), zw(0.4, 2.2), zw(-0.7, 0.7))), groesse: zw(0.35, 0.65) * st, dauer: zw(0.26, 0.42), fall: 7, ab: 0.1, dreh: 6, deck: 0.9 });
+      for (let i = this.anzahl(e, 'tr', this.Q.brand ? 260 : 150, dt); i > 0; i--) this.tropfen.setzen({ p: A.clone(), v: d.clone().multiplyScalar(zw(2, 12)).add(v3(zw(-1.4, 1.4), zw(0, 3.2), zw(-1.4, 1.4))), leben: zw(0.5, 0.9), farbe: zuf() < 0.5 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.4 ? 0.032 : 0.014, schwer: 1.8, luft: 0.6, streck: 0.05, boden: b.y - 0.05 });
     }, true);
   },
 

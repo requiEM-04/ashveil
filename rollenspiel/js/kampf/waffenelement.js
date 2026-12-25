@@ -208,7 +208,9 @@ export class WaffenElement {
 
   // ---------- Blut ----------
   wunden(t, n) { for (let i = 0; i < n && t && !t.tot; i++) this.w.blutTreffer(t, 0); }
-  trinken(t, n) { if (!(n > 0)) return; this.fk.heilen(n, false); this.zb.blutFaden((t.rumpf ?? t.p).clone(), this.fk.brustF(), { dick: 1 + Math.min(0.8, n / 12), immer: true }); }
+  trinken(t, n) { if (!(n > 0)) return; this.fk.heilen(n, false); this.zb.blutFaden((t.rumpf ?? t.p).clone(), this.fk.brustF(), { dick: 1.3 + Math.min(1.2, n / 8), immer: true }); }
+  // Der Treffer reißt durch: ein Blutstrahl schießt hinter dem Ziel weiter und fällt
+  strahlAb(t, dir, st = 1) { if (t && !t.tot) this.zb.blutStrahl(t.rumpf.clone().addScaledVector(dir, 0.15), { richtung: Math.atan2(dir.x, dir.z), weite: 2.4 + 0.8 * st, st }); }
   // Blutsband: Schaden am Ziel trifft anteilig alle um es herum
   bandTreffer(t, schaden) {
     const B = this.band; if (B.laeuft || t !== B.t) return;
@@ -346,8 +348,8 @@ const TUN = {
         const x = e.w.naechste(t.rumpf, d.sprung, W, 1)[0]; if (!x) return;
         e.w.spaeter(0.1, () => { if (x.tot || e.fk.ultiNun) return; const n = { id: 'schattenschritt', t: 0, dauer: 0.5, d }; e.fk.nun = n; e.zb.blitz(m.clone().setY(m.y + 1.1), x.rumpf.clone(), { breite: 0.8, leben: 0.3 }); e.fk.schattenschritt(n, d, { t: x, war: W }); });
       },
-      // Blitzklinge: der Schnitt fliegt durch alle hindurch
-      schnittFern(e, { d, p, dir, blick }) { return e.fliegen(d, { p, dir, blick, breite: 1.2, tempo: 30 }, t => e.w.ladungGeben(t, d.ladung - 1)); },
+      // Blitzklinge: der Schnitt fliegt durch alle hindurch, am Ende entlädt sich die Bahn in einem Blitz
+      schnittFern(e, { d, p, dir, blick }) { const a = e.fk.aufBoden(p).clone(); a.y += 0.9; e.w.spaeter(d.weite / 30, () => e.zb.sprung(a, a.clone().addScaledVector(dir, d.weite))); return e.fliegen(d, { p, dir, blick, breite: 1.2, tempo: 30 }, t => e.w.ladungGeben(t, d.ladung - 1)); },
       rEnde(e, { ziel }) { if (ziel && !ziel.tot) e.w.ueberladung(ziel, { betaeubung: 1.2 }); },
       // dritter Hieb im Tanz: weiter zum nächsten Gegner
       tanzHieb(e, d, ziele) {
@@ -543,7 +545,7 @@ const TUN = {
     krieger: {
       tipp(e, { d, ziele }) { for (const t of ziele) { e.wunden(t, d.blut - 1); e.trinken(t, d.heil); } },
       halten(e, { d, ziele }) { for (const t of ziele) { e.wunden(t, 1); e.trinken(t, d.heil); } },
-      q(e, { d, ziele, weite, dauer }) { for (const { t, entlang } of ziele) e.w.spaeter(Math.max(0, entlang) / Math.max(0.1, weite) * dauer + 0.02, () => { e.wunden(t, d.blut - 1); e.trinken(t, d.heil); }); },
+      q(e, { d, dir, ziele, weite, dauer }) { ziele.forEach(({ t, entlang }, i) => e.w.spaeter(Math.max(0, entlang) / Math.max(0.1, weite) * dauer + 0.02, () => { if (i < 4) e.strahlAb(t, dir, 1.2); e.wunden(t, d.blut - 1); e.trinken(t, d.heil); })); },
       e(e, { d, ziele }) { let n = 0; for (const t of ziele) { e.wunden(t, d.blut - 1); if (!n++) e.trinken(t, d.heil); } },
       // Blutsturz: alle Wunden platzen
       r(e, { d, ziele }) { for (const t of ziele) { const n = t.blut?.n || 0; if (!n || t.tot) continue; t.blut = null; e.zb.blutFontaene(t.rumpf.clone(), { boden: t.p.y }); e.w.treffer(t, n * d.jeStapel, { punkt: t.rumpf.clone(), wucht: 0.8, art: 'blut', krit: n > 2, reaktion: 'schwer' }); e.trinken(t, n * 1.5); } },
@@ -558,9 +560,9 @@ const TUN = {
     },
     schurke: {
       tipp(e, { d, ziele }) { for (const t of ziele) { e.wunden(t, d.blut - 1); e.trinken(t, d.heil); } },
-      halten(e, { d, ziele, weite, dauer }) { for (const { t, entlang } of ziele) if (t.blut?.n > 0) e.w.spaeter(Math.max(0, entlang) / Math.max(0.1, weite) * dauer + 0.02, () => e.trinken(t, d.heil)); },
-      q(e, { d, t }) { if (!t) return; if ((t.blut?.n || 0) > 1) e.trinken(t, d.heil); e.wunden(t, d.blut - 1); },
-      e(e, { d, ziele }) { for (const t of ziele) e.w.spaeter(0.02, () => e.wunden(t, d.blut - 1)); },
+      halten(e, { d, dir, ziele, weite, dauer }) { for (const { t, entlang } of ziele) { const blutet = t.blut?.n > 0; e.w.spaeter(Math.max(0, entlang) / Math.max(0.1, weite) * dauer + 0.02, () => { e.strahlAb(t, dir); if (blutet) e.trinken(t, d.heil); }); } },
+      q(e, { d, t }) { if (!t) return; const f = e.fk.fuss(); e.strahlAb(t, V(t.p.x - f.x, 0, t.p.z - f.z).normalize(), 1.2); if ((t.blut?.n || 0) > 1) e.trinken(t, d.heil); e.wunden(t, d.blut - 1); },
+      e(e, { d, ziele }) { const f = e.fk.fuss(); ziele.forEach((t, i) => e.w.spaeter(0.02, () => { if (i < 4) e.strahlAb(t, V(t.p.x - f.x, 0, t.p.z - f.z).normalize()); e.wunden(t, d.blut - 1); })); },
       rBild(e, { d, H, dW }) {
         if ((H.tick += dW) < 0.5) return; H.tick = 0;
         for (const t of e.fk.ziele(e.fk.fuss(), d.r)) { e.w.treffer(t, d.schadenJe, { punkt: t.rumpf.clone(), art: 'dot', wucht: 0.05, reaktion: 'keine' }); e.trinken(t, d.heilJe); }
@@ -570,7 +572,7 @@ const TUN = {
     schuetze: {
       tipp(e, { d, t }) { if (t) e.wunden(t, d.blut - 1); },
       halten(e, { d, war }) { if (war) e.trinken(war, d.heil); },
-      q(e, { d, a, ende, ziele }) { e.zb.schussSpur(a.clone(), ende.clone(), 90, { st: 1.7 }); for (const { t, s } of ziele) e.w.spaeter(s / 90 + 0.02, () => { e.wunden(t, d.blut - 1); e.trinken(t, d.heil); }); },
+      q(e, { d, a, ende, dir, ziele }) { e.zb.schussSpur(a.clone(), ende.clone(), 90, { st: 2.4 }); ziele.forEach(({ t, s }, i) => e.w.spaeter(s / 90 + 0.02, () => { if (i < 4) e.strahlAb(t, dir, 1.2); e.wunden(t, d.blut - 1); e.trinken(t, d.heil); })); },
       // Nadelkranz: jede Nadel reißt eine eigene Wunde
       e(e, { d, a, m, dir, halb, ziele }) {
         const Z = ziele.map(x => x.puppe);

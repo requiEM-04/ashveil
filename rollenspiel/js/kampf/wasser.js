@@ -219,7 +219,8 @@ class Naesse {
       const form = float(1).sub(smoothstep(0.72, 1.0, r.add(gross.sub(0.5).mul(0.7)).add(s.netz.sub(0.5).mul(0.12)))).mul(boden);
       // nasser Boden bleibt sichtbar (nur dunkler), dicke Lachen decken; Schaum liegt voll auf
       const da = form.mul(max(nass.mul(mix(float(0.62), float(1), F.dicht)), s.g));
-      return vec4(s.farbe, s.deck).mul(da);
+      // Blutlachen bleiben am Boden dunkel (nur der Rand wird heller), damit sie nicht wie rote Markierungen wirken
+      return vec4(s.farbe.mul(mix(float(1), smoothstep(0.5, 1.0, r).mul(0.25).add(0.3), F.dicht)), s.deck).mul(da);
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; szene.add(this.mesh);
   }
