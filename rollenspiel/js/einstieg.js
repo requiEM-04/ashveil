@@ -2,6 +2,7 @@
 // Mit ?ohnefang (automatische Prüfungen), ?direkt oder einem Einladelink (?raum=…) geht es gleich ins Spiel.
 import './browser_tasten.js?v=n0.126';
 import { kleinesBild } from './entpacken.js?v=n0.126';
+import { ELEMENT56 } from './element56_daten.js?v=n0.126';
 const P = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tageszeit';
@@ -45,12 +46,12 @@ const VORAUS = [
   '../../modelle/elbfurt/lager_neu.glb', '../../modelle/elbfurt/feldlager.glb', '../../modelle/elbfurt/kulisse.glb', '../../modelle/figuren56/leib.glb', '../../modelle/figuren56/feldherr.glb', '../../modelle/figuren56/konrad.glb', '../../modelle/figuren56/kanonier.glb', '../../modelle/figuren56/soeldner.glb', '../../modelle/figuren56/knecht.glb', '../../modelle/figuren56/haendler.glb', '../../modelle/figuren56/heiler.glb', '../../modelle/figuren56/verwundeter.glb', '../../modelle/clips/waten.glb', '../../modelle/clips/leute.glb', '../../modelle/clips/leib_clips.glb', '../../modelle/elbfurt/insel1.json',
 ];
 // Figur und Waffe der eigenen Klasse (figuren56.js: FIGUR56)
-const VORAUS_KLASSE = { krieger: ['krieger', 'schwert56'], schurke: ['schurkin', 'saebel56'], schuetze: ['schuetze', 'muskete56'], magier: ['magier', 'buch56'] };
+const VORAUS_KLASSE = { krieger: ['krieger', 'schwert'], schurke: ['schurkin', 'saebel'], schuetze: ['schuetze', 'muskete'], magier: ['magier', 'buch'] };
 async function vorausLaden() {
-  let klasse = 'krieger', stufe = globalThis.HANDY?.an ? 'leicht' : null;
-  try { klasse = JSON.parse(localStorage.getItem('ashveil.held'))?.klasse || klasse; stufe ||= localStorage.getItem('ashveil.grafik') || localStorage.getItem('ashveil.grafik.auto'); } catch (e) { /* ohne Speicher */ }
+  let klasse = 'krieger', element = '', stufe = globalThis.HANDY?.an ? 'leicht' : null;
+  try { const h = JSON.parse(localStorage.getItem('ashveil.held')); klasse = h?.klasse || klasse; element = ELEMENT56[h?.element] ? '_' + ELEMENT56[h.element] : ''; stufe ||= localStorage.getItem('ashveil.grafik') || localStorage.getItem('ashveil.grafik.auto'); } catch (e) { /* ohne Speicher */ }
   const [figur, waffe] = VORAUS_KLASSE[klasse] || VORAUS_KLASSE.krieger;
-  const liste = [`../../modelle/figuren56/${figur}.glb`, `../../modelle/waffen/${waffe}.glb`, ...VORAUS].map(u => new URL(u, import.meta.url).href);
+  const liste = [`../../modelle/figuren56/${figur}${element}.glb`, `../../modelle/waffen/${waffe}${element}56.glb`, ...VORAUS].map(u => new URL(u, import.meta.url).href);
   // Bilder der Figuren (modelle_packen.py): große oder kleine, wie es die Grafikstufe gleich verlangt. Beim allerersten Mal ist sie offen
   if (stufe) try {
     const B = await fetch(new URL('../../modelle/figuren56/bilder.json', import.meta.url)).then(r => r.json());

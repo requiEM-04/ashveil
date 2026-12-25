@@ -8,6 +8,7 @@ import { W } from './werte.js?v=n0.126';
 import { FussIK } from './fuss_ik.js?v=n0.126';
 import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.126';
 import { koerperGlut } from './kampf/koerperglut.js?v=n0.126';
+import { elementBild, elementKlon } from './element56.js?v=n0.126';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -335,6 +336,7 @@ export class Held {
     });
     const k = new Held().aufbauen(innen, this.clips, this.skala);
     k._fp = this._fp; k._dt = this._dt; k._ft = this._ft; k._ruhe = this._ruhe;    // gemessene Fußphasen und Drehtabellen gelten auch hier
+    elementKlon(k, this);
     return k;
   }
 
@@ -957,6 +959,7 @@ export class Held {
     this.neiger.rotation.x = this.neigung + this.ruck + this.lehne;
     this.stufeWaehlen();
     if (this.adern) koerperGlut(this, dt);   // Adern, Sog am Stoff, Zittern und Rückstoß beim Zaubern
+    elementBild(this, dt);                    // Aussehen im Element: Adern, Wachsen, Verderbnis
     this.tuchBild(dt);
   }
 

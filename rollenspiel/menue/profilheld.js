@@ -8,15 +8,19 @@
 // Klassisches three (wie das Menü), weil das Menü ColorManagement für diese Instanz abschaltet: Farben hier von Hand linear.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
 import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.126';
+import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.126';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.126';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KOERPER = 'schmal/koerper/mann.glb';
 const KLEIDUNG = ['wams2', 'hose2', 'stiefel2', 'guertel2'].map(t => 'schmal/kleidung/mann/' + t + '_m.glb');
 // Figuren 5.6 (wie figuren56.js): je Klasse eine ganze Figur auf demselben Skelett, dazu ihre Größe; KLEIDUNG nur noch als Rückfall
 const FIGUR56 = { krieger: ['krieger', 1], schurke: ['schurkin', 0.94], schuetze: ['schuetze', 1], magier: ['magier', 1] };
+// Mit Element die Fassung daneben (krieger_feuer.glb, schwert_feuer56.glb), so weit gewachsen wie der Held
+const imElement = (datei, element) => ELEMENT56[element] ? datei.replace(/(56)?(\.glb)$/, `_${ELEMENT56[element]}$1$2`) : datei;
 // wie held.js: Farben der Materialrollen der Kleidung, Karten kacheln, obere Hälfte
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
-const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap'];
+const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap'];
 const OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Knick_|Griff|Kopf|Hutsitz|Ruecken)/;
 // Waffe → Modell und Griffrahmen (wie kampf/waffen.js)
 export const PROFIL_WAFFEN = {
@@ -261,6 +265,7 @@ export class ProfilHeld {
     this.nr = 0;             // jüngster zeigen()-Aufruf gewinnt
     this.aktionen = [];      // [Aktion, festes Bild oder null]
     this.handKnochen = null;
+    this.kopfputz = 0;
 
     const c = this.canvas = document.createElement('canvas');
     c.className = 'held-3d';
@@ -408,10 +413,12 @@ export class ProfilHeld {
   }
 
   // Halter am Griffrahmen wie Held.halterBauen: um X gedreht, Größe gegen die Weltgröße des Rahmens
-  async waffeHolen(name, klasse) {
+  async waffeHolen(name, klasse, element) {
     const w = PROFIL_WAFFEN[name], f = this.figur;
     if (!w) return null;
-    const modell = w.je?.[klasse] || w.modell;
+    let modell = w.je?.[klasse] || w.modell;
+    const imEl = /56\.glb$/.test(modell) ? imElement(modell, element) : modell;
+    if (imEl !== modell && await this.datei(imEl).catch(() => null)) modell = imEl;
     if (f.halter[modell]) return f.halter[modell];
     const g = await this.datei(modell);
     if (f.halter[modell]) return f.halter[modell];
@@ -452,7 +459,7 @@ export class ProfilHeld {
     this.drehteller.position.x = -(lo + hi) / 2;
     const seite = this.kam.aspect || 0.8;
     // oben: Scheitel oder erhobene Hand; Höhe so, dass Breite und Kopf bis Hüfte hineinpassen
-    const top = Math.max(oben.y + BLICK.luft, ...pkt.slice(3).map(p => p.y + 0.18));
+    const top = Math.max(oben.y + BLICK.luft + this.kopfputz, ...pkt.slice(3).map(p => p.y + 0.18));
     const huefte = v('Hips').y;
     this.hoehe = Math.min(BLICK.maxHoehe, Math.max(BLICK.hoehe, ((hi - lo) / 2 + BLICK.rand) * 2 / seite, top - huefte + 0.4));
     this.ziel = top - this.hoehe / 2;
@@ -481,7 +488,7 @@ export class ProfilHeld {
     }
   }
 
-  // held: { klasse, waffe, element, farbe } (wie ashveil.held + Klassenfarbe) oder null = noch kein Held (Schattenfigur).
+  // held: { klasse, waffe, element, stufe, farbe } (wie ashveil.held + Klassenfarbe) oder null = noch kein Held (Schattenfigur).
   // pose: zum Ausprobieren eine eigene Pose statt der aus PROFIL_POSEN
   async zeigen(held) {
     const nr = ++this.nr;
@@ -489,15 +496,18 @@ export class ProfilHeld {
     const pose = held?.pose || (held && (PROFIL_POSEN[held.klasse + ':' + held.waffe] || PROFIL_POSEN[held.waffe])) || { clip: STAND, bild: null, voll: true };
     const element = held ? PROFIL_ELEMENTE[held.element] || null : null;
     // anderer Held, während das Bild schon steht: kurz abblenden, dann wieder auf
-    const schluessel = held ? [held.klasse, held.waffe, held.element, held.farbe, pose.clip[1], pose.bild].join(':') : '-';
+    const schluessel = held ? [held.klasse, held.waffe, held.element, held.stufe, held.farbe, pose.clip[1], pose.bild].join(':') : '-';
     if (this.huelle.classList.contains('mit-3d') && schluessel !== this.schluessel) this.canvas.classList.add('wechselt');
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
-    const kleid = await this.datei('figuren56/' + datei + '.glb').catch(() => null);
+    const grund = 'figuren56/' + datei + '.glb', kleid = held && ELEMENT56[held.element] && await this.datei(imElement(grund, held.element)).catch(() => null) || await this.datei(grund).catch(() => null);
     const stoff = await import('../js/tuch.js?v=n0.126').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
-    const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse) : null, this.clip(pose.clip), this.clip(STAND)]);
+    const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse, held.element) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;
+    this.leuchtet = [kleid?.scene, halter].filter(Boolean);
+    this.kopfputz = ELEMENT56[held?.element] && schrittVon(held.stufe) >= 4 ? 0.15 : 0;   // Hut, Krone und Kamm sollen ins Bild passen
+    for (const s of this.leuchtet) { elementVorbereiten(s); elementStellen(s, schrittVon(held?.stufe)); }
     if (kleid) this.ankleiden(kleid, groesse, stoff);
     for (const h of Object.values(f.halter)) h.visible = h === halter;
     // Pose: voll = der Clip trägt den ganzen Körper, sonst oben der Clip, unten der Stand
@@ -540,6 +550,7 @@ export class ProfilHeld {
     this.drehteller.updateMatrixWorld(true);
     if (this.handKnochen) { this.handKnochen.getWorldPosition(this.teilchen.hand); this.licht.hand.position.copy(this.teilchen.hand); }
     this.teilchen.zeichnen(t + 1.7);
+    for (const s of this.leuchtet || []) elementGlimmen(s, 0.10 + 0.07 * Math.sin(t * 1.5));
     if (this.teilchen.art === 'blitz') this.licht.hand.intensity = (Math.floor((t + 1.7) * 9) % 3 === 0 ? 0.2 : 1.2) * LICHT.hand;
     this.r.render(this.szene, this.kam);
   }

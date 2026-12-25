@@ -16,10 +16,10 @@ import { vorab } from '../kampf/toene_datei.js?v=n0.126';
 import { RUBRIKEN, BANDEN, BANDEN_VON, HERKUNFT, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE, NAMEN, FRAGEN, ZAUBER, schlusssatz } from './daten.js?v=n0.126';
 import { proben, wurfText, probeText, vollstaendig, herkunftVon } from './wirkung.js?v=n0.126';
 import { zeichen } from './zeichen.js?v=n0.126';
+import { heldBild } from '../heldenwahl.js?v=n0.126';
 
 const V = 'n0.126', ORT = new URL('../../', import.meta.url).href;
 const bild = n => `${ORT}menue/erschaffung/${n}.webp?v=${V}`;
-const heldBild = k => `${ORT}menue/helden/${k}.webp?v=${V}`;
 const banner = n => new URL(`../../../bilder/banner/${n.replace(/^(ober|unter)_/, '')}.webp?v=${V}`, import.meta.url).href;
 const REIHE = ['rubrik', 'bande', 'herkunft', 'klasse', 'element', 'erste', 'schwur', 'mal', 'werte', 'name'];
 const WUERFEL = 'knochen';   // liegt schon auf dem Tisch, die anderen Würfel (js/wuerfel.js DESIGNS) stehen zur Wahl
@@ -258,7 +258,7 @@ export class Erschaffung {
   // ---------- Erste Fähigkeit ----------
   zeige_erste() {
     const { klasse, element } = this.h, K = el('div', 'es-erste'), F = el('div', 'es-figur'), L = el('div', 'es-liste');
-    F.style.setProperty('--bild', `url('${heldBild(klasse)}')`); F.style.setProperty('--k', KLASSEN[klasse].farbe);
+    F.style.setProperty('--bild', `url('${heldBild(klasse, element)}')`); F.style.setProperty('--k', KLASSEN[klasse].farbe);
     TASTEN.forEach((t, i) => { const f = ersteFaehigkeit(klasse, element, t), b = el('button', 'es-taste'); b.dataset.id = t; b.style.setProperty('--i', i); b.append(html(`<kbd>${t.toUpperCase()}</kbd><span><b>${f.titel}</b><small>${f.text}</small></span>`)); L.append(b); });
     K.append(F, L); this.mitte.append(K);
     this.auswahl(L, 'erste', { beiWahl: t => this.vormachen(F, TASTEN.indexOf(t)) });
@@ -281,9 +281,14 @@ export class Erschaffung {
   }
 
   // ---------- Spiegel (Element, Name) ----------
+  // Mit Element zeigt er den Helden in seinem Element, und dazwischen schimmert auf, was auf der letzten Stufe aus ihm wird
   spiegel() {
-    const { klasse, element } = this.h, S = el('div', 'es-spiegel'); S.append(html(`<div class="es-glas"><i class="es-ich" style="background-image:url('${heldBild(klasse)}')"></i><i class="es-schein"></i></div><i class="es-rahmen"></i>`));
-    S.classList.toggle('klar', !!element); S.style.setProperty('--el', ELEMENTE[element]?.kante || '#3a4a44'); return S;
+    const S = el('div', 'es-spiegel'); S.append(html('<div class="es-glas"><i class="es-ich"></i><i class="es-schein"></i></div><i class="es-rahmen"></i>')); this.spiegeln(S, this.h.element); return S;
+  }
+  spiegeln(S, element) {
+    const { klasse } = this.h, G = S.querySelector('.es-glas'); S.classList.toggle('klar', !!element); S.style.setProperty('--el', ELEMENTE[element]?.kante || '#3a4a44');
+    G.querySelector('.es-ich').style.backgroundImage = `url('${heldBild(klasse, element)}')`; G.querySelector('.es-bald')?.remove();
+    if (element) { const b = el('i', 'es-bald'); b.style.backgroundImage = `url('${heldBild(klasse, element, true)}')`; G.querySelector('.es-schein').before(b); }
   }
   zeige_element() {
     const K = el('div', 'es-orakel'), S = this.spiegel(), W = el('div', 'es-brett'); W.append(el('canvas'));
@@ -295,9 +300,10 @@ export class Erschaffung {
   async elementWerfen() {
     const n = w6(), id = ELEMENT_WAHL[(n - 1) % ELEMENT_WAHL.length], lauf = this.lauf; this.beschaeftigt = true; this.leiste();
     this.h.element = id; schreib(this.schluessel, this.h);   // vor dem Wurf: neu laden würfelt nicht noch einmal
+    for (const m of [false, true]) new Image().src = heldBild(this.h.klasse, id, m);
     const W = this.mitte.querySelector('.es-brett'); W.hidden = false; await this.rollen(W, [n]); if (lauf !== this.lauf) return;
     const S = this.mitte.querySelector('.es-spiegel'), E = this.mitte.querySelector('.es-elemente');
-    S.style.setProperty('--el', ELEMENTE[id].kante); S.classList.add('klar', 'neu'); E.classList.add('fertig'); E.querySelector(`[data-el="${id}"]`).classList.add('an');
+    this.spiegeln(S, id); S.classList.add('neu'); E.classList.add('fertig'); E.querySelector(`[data-el="${id}"]`).classList.add('an');
     this.sagen('Dein Element ist ' + ELEMENTE[id].name + '. Es bleibt bei dir.');
     await warte(700); if (lauf !== this.lauf) return; W.classList.add('ab'); this.beschaeftigt = false; this.bogenFuellen(); this.leiste();
   }
@@ -434,7 +440,7 @@ export class Erschaffung {
   }
 
   vorausLaden(s) {
-    const B = { bande: () => BANDEN_VON(this.h.rubrik || 'kirche').map(b => banner(BANDEN[b].bild)), klasse: () => KLASSEN_WAHL.map(heldBild), herkunft: () => [bild('zettel')], element: () => [bild('spiegel')], schwur: () => Object.keys(SCHWUERE).map(i => bild('siegel_' + i)) }[s];
+    const B = { bande: () => BANDEN_VON(this.h.rubrik || 'kirche').map(b => banner(BANDEN[b].bild)), klasse: () => KLASSEN_WAHL.map(k => heldBild(k)), herkunft: () => [bild('zettel')], element: () => [bild('spiegel')], schwur: () => Object.keys(SCHWUERE).map(i => bild('siegel_' + i)) }[s];
     for (const u of B?.() || []) new Image().src = u;
   }
 }

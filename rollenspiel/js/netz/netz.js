@@ -203,12 +203,13 @@ export class Netz {
       for (const x of jetzt) this.daten(x.m, x.von);
     }
     for (const f of this.mitspieler.plaetze) f.abspieler?.aufraeumen();
-    // Klasse gewechselt oder tiefer verfallen: Profil (und Bild) erneuern
+    // Klasse oder Element gewechselt, aufgestiegen oder tiefer verfallen: Profil (und Bild) erneuern
     this.profilUhr += dt;
     if (this.profilUhr > 1) {
       this.profilUhr = 0;
-      if (this.konto.klasse !== this.waffen.klasse || this.konto.verfall !== (this.held.verfall || 0)) {
-        this.konto.klasse = this.waffen.klasse; this.konto.verfall = this.held.verfall || 0;
+      const jetzt = { klasse: this.waffen.klasse, element: this.waffen.element, stufe: this.held.stufe56 || 1, verfall: this.held.verfall || 0 };
+      if (Object.keys(jetzt).some(k => this.konto[k] !== jetzt[k])) {
+        Object.assign(this.konto, jetzt);
         this.lobby.profilNeu(); this.raum.profilNeu();
         if (this.konto.bild) this.profilbild();
       }
