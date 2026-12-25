@@ -411,7 +411,7 @@ async function start() {
     }
   };
   // Gemeinsam spielen: Raum, Einladelink, Freunde; Treffer vom Mitspieler wirken wie ein Gegner-Hieb
-  // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), während einer Welle treffen sich Spieler nicht
+  // Raum bis vier: der Ersteller rechnet die Gegner für alle (netz/gegnernetz.js), auf den Inseln und während einer Welle treffen sich Spieler nicht
   const netz = NETZ = new Netz({ grafik, held, steuerung, waffen, zustand, effekte, gezeichnet, zauberbild, mitspieler, tageszeit, gegner, raumWeiter: RAUM_WEITER });
   netz.beiStufe = f => { if (aufstieg.t < 0) aufstieg.los(f.z.p, () => f.gesehen ? f.z.p : null); };
   netz.beiTreffer = gegner.beiTreffer;

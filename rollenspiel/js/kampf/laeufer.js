@@ -143,6 +143,11 @@ const eigen = {
     }
     if (d > Z.nah) g.willSatz = false;
     if (g.sicht && eben && d < N.nah && g.snT <= 0) { if (ab < 0.6) { g.warn = false; g.tonN = -1; this.phase(G, g, SCHNITTE); } else ziel = null; return { ziel, tempo: 0, blick, dreh: 13 }; }
+    // Sieht er den Helden über ein Hindernis hinweg (Brüstung, Glasauge), läuft er außen daran entlang, bis der Weg zu ihm frei ist
+    if (g.umT > G.uhr) {
+      const a = G.gangFrei(g.p, H, g) ? null : [0.5, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9].map(k => zuHeld + k * g.seite).find(k => this.gehbar(G, g, k));
+      if (a != null) { g.gier = g.gier == null ? a : g.gier + klemm(wd(a, g.gier), -9 * dt, 9 * dt); g.gierU = G.uhr; geh(g.gier); return { ziel, tempo, blick, dreh }; } g.umT = 0;
+    }
     if (!g.sicht || d > 10) { ziel = G.umweg(g, H, H); blick = Math.atan2(ziel.x - g.p.x, ziel.z - g.p.z); return { ziel, tempo, blick, dreh }; }
     if (g.stT <= 0 && g.plan === 'schnitt' && g.snT <= 0) { ziel = G.umweg(g, H, H); blick = Math.atan2(ziel.x - g.p.x, ziel.z - g.p.z); if (g.stT < -2.5) g.plan = 'sturm'; return { ziel, tempo, blick, dreh }; }
     if (g.stT <= 0 && eben && d > A.weite[0] && d < A.weite[1] && G.uhr - (G.sturmZuletzt ?? -9) > W.versatz && this.bahnLang(G, g, zuHeld, d + 1) > Math.min(3.4, d)) {
@@ -152,7 +157,7 @@ const eigen = {
     if ((g.seiteT -= dt) <= 0) { g.seiteT = zw(1.4, 3.2); if (Math.random() < 0.5) { g.seite *= -1; g.wendeT = G.uhr; } g.kreisR = zw(...W.kreis); }
     const quer = s => zuHeld + s * (Math.PI / 2 + klemm((g.kreisR - d) * 0.45, -1, 1)), such = s => [0, 0.45, -0.45, 0.9, -0.9].map(k => quer(s) + k * s).find(k => this.gehbar(G, g, k));
     let a = such(g.seite); if (a == null && G.uhr - g.wendeT > 0.35) { a = such(-g.seite); if (a != null) { g.seite *= -1; g.wendeT = G.uhr; g.seiteT = zw(1.2, 2.4); } }
-    if (a != null) { g.gier = g.gier == null || G.uhr - (g.gierU ?? -9) > 0.3 ? a : g.gier + klemm(wd(a, g.gier), -7 * dt, 7 * dt); g.gierU = G.uhr; geh(g.gier); } else { tempo = 0; g.stT = Math.min(g.stT, 0.25); }
+    if (a != null) { g.gier = g.gier == null || G.uhr - (g.gierU ?? -9) > 0.3 ? a : g.gier + klemm(wd(a, g.gier), -7 * dt, 7 * dt); g.gierU = G.uhr; geh(g.gier); } else { tempo = 0; g.stT = Math.min(g.stT, 0.25); g.umT = G.uhr + 6; }
     return { ziel, tempo, blick, dreh };
   },
   // Boden und freier Weg gleich vor ihm (im Sturm jedes Mal neu, denn der Rand kann näher sein als gedacht)

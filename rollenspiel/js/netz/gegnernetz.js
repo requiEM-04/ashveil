@@ -6,7 +6,7 @@
 //  Gäste: rechnen keine Gegner, sie zeigen sie 0,11 s versetzt weich (wie Mitspieler). Eigene Treffer zeigen sie sofort
 //    (Leiste, Aufleuchten, Erfahrung) und schicken sie an den Gastgeber, der sie anwendet und den Tod meldet.
 //  Geht der Gastgeber, übernimmt der nächste nach Eintrittszeit mit dem Stand, den er gerade zeigt.
-//  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
+//  Auf den Inseln (kein Kampfplatz) treffen sich die Spieler nie, auf der Lichtung nicht, solange eine Welle läuft (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
 import * as toene from '../kampf/toene_datei.js?v=n0.122';
@@ -131,7 +131,7 @@ export class GegnerNetz {
     }
     for (const m of this.merk) for (const k in m) delete m[k];
   }
-  get friedlich() { return this.rolle !== 'allein' && this.gegner.phase !== 'ruhe'; }
+  get friedlich() { return this.rolle !== 'allein' && (this.gegner.phase !== 'ruhe' || !(this.gegner.platz.radius > 0)); }
 
   // ---------- Gast: Gegner folgen den Ständen des Gastgebers ----------
   folgen(dt) {
@@ -279,7 +279,7 @@ export class GegnerNetz {
 
   // ---------- Je Bild (aus netz.bild): senden ----------
   bild() {
-    this.mitspieler.friedlich = this.friedlich;
+    this.mitspieler.friedlich = this.friedlich; this.mitspieler.welle = this.gegner.phase !== 'ruhe';
     const G = this.gegner, r = this.raum;
     if (this.rolle === 'gast') {
       // Felder, die die eigenen Waffen gesetzt haben, an den Gastgeber (danach zurück, damit ein neuer Wert wieder auffällt)

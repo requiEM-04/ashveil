@@ -89,7 +89,7 @@ export class Tafel {
 
     this.el.innerHTML = `
       <div class="netz-kopf"><h1>Gemeinsam spielen</h1><button class="klein-knopf" data-tun="zu">Zurück</button></div>
-      <p class="unter">Test für bis zu vier: Raum erstellen, Link schicken oder Freunde einladen. Gemeinsam gegen die Wellen, außerhalb auch gegeneinander.</p>
+      <p class="unter">Test für bis zu vier: Raum erstellen, Link schicken oder Freunde einladen. Auf den Inseln kämpft ihr gemeinsam und trefft euch nicht.</p>
       <section class="profil">
         <img class="bild" src="${esc(bild)}" alt="Dein Held">
         <div class="angaben">
