@@ -4,7 +4,7 @@
 // Öffentlich (gespiegelt, netz/spiegel.js): bodenriss, druckwelle, himmelsturz. Nichts wird neu angelegt, alles kommt aus den Vorräten der Elemente.
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, MAGIEBILD)
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.129';
+import { zuf, zw } from './teilchen.js?v=n0.130';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const HOCH = v3(0, 1, 0), glatt = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };

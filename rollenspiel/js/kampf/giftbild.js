@@ -6,11 +6,11 @@
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, GIFTBILD); Konstruktor: this._giftbildPools(szene); bereit(): this._giftbildLeeren();
 //   bild(): this._giftbildSchritt(welt, dt). Alles nicht gespiegelt, nur von anderen Bild-Modulen gerufen.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.129';
-import { farbeSetzen } from './elementfarben.js?v=n0.129';
-import { ELEMENTE } from './elemente.js?v=n0.129';
-import { vormult, clip, sichtTiefe, bildFolge, tafel, kameraHoch, BLAETTER } from './bilderbuch.js?v=n0.129';
-import { zuf } from './teilchen.js?v=n0.129';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.130';
+import { farbeSetzen } from './elementfarben.js?v=n0.130';
+import { ELEMENTE } from './elemente.js?v=n0.130';
+import { vormult, clip, sichtTiefe, bildFolge, tafel, kameraHoch, BLAETTER } from './bilderbuch.js?v=n0.130';
+import { zuf } from './teilchen.js?v=n0.130';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uniformArray, uv, attribute, varying, int, smoothstep, mix, pow, abs, max, sin, cos, normalize, cross, length, step, clamp, cameraPosition, modelWorldMatrix } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.129';
-import * as klang from '../../../js/klang.js?v=n0.129';
-import { Zeitvertrag } from './zeit.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.129';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.129';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.129';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.129';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.130';
+import * as klang from '../../../js/klang.js?v=n0.130';
+import { Zeitvertrag } from './zeit.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.130';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.130';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.130';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.130';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -28,7 +28,7 @@ export const WAFFEN = [
   // ohne weiteren Klick führt das passende _Ende zurück in die Garde. lauf: Anteil der Haltung beim Laufen
   // (Schwert: beim Laufen schwingt der Arm frei, der Hammer bleibt in beiden Händen; linke Hand am Stiel ist eingebacken)
   { name: 'schwert', titel: 'Schwert', modell: 'schwert56', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.28, 0.88],
-    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert', rennen: 'Sprint_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, voll: true },
+    gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert', rennen: 'Sprint_Schwert' }, haltung: { name: 'Schwert_Garde', schleife: true, lauf: 0, luft: 0.5, voll: true },
     hinweis: 'Linke Maus: Hieb, weiter klicken: drei Hiebe · halten: aufladen, loslassen: Rundschlag' },
   { name: 'hammer', titel: 'Axt', modell: 'dampfhammer', rahmen: 'R', art: 'nah', schweif: true, klinge: [0.55, 0.8],
     gang: { stand: 'Idle_Sword', gehen: 'Walk_Schwert', laufen: 'Run_Schwert' }, haltung: { name: 'Hammer_Garde', schleife: true, lauf: 1, voll: true },
@@ -43,7 +43,7 @@ export const WAFFEN = [
   // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
   { name: 'muskete', titel: 'Muskete', modell: 'muskete56', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 55, kopf: 1.75, rueck: 0.06, flug: 170,   // Balance 11.12.: Körper 55, Kopf 96 (vorher 49/90)
     // Laufen mit der Muskete (16.12.): eigene Gang-Clips halten sie in beiden Händen, die Bereit-Haltung gilt nur im Stand
-    gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' }, haltung: { name: 'Gewehr_Bereit', schleife: true, lauf: 0 },
+    gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' }, haltung: { name: 'Gewehr_Bereit', schleife: true, lauf: 0, luft: 0.9 },
     ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.3,
     handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er lange nach · Kopf fast doppelter Schaden' },
@@ -61,10 +61,10 @@ export const WAFFEN = [
 // Gilt nur, wenn die Clips geladen sind (schurke_gang.glb, schurke_kampf.glb), sonst bleibt es bei Gang und Garde der Waffe.
 const KLASSEN_BEWEGUNG = { schurke: { schwert: {
   gang: { stand: 'Idle_Sword', gehen: 'Walk_Schurke', laufen: 'Run_Schurke', rennen: 'Sprint_Schurke' },
-  haltung: { name: 'Schurke_Garde', schleife: true, lauf: 0, voll: true } } },
+  haltung: { name: 'Schurke_Garde', schleife: true, lauf: 0, luft: 0.5, voll: true } } },
   // Schütze: Muskete quer vor der Brust, beide Beine im Kampfstand (schuetze_kampf.glb)
   schuetze: { muskete: { gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' },
-    haltung: { name: 'Schuetze_Bereit', schleife: true, lauf: 0, voll: true } } } };
+    haltung: { name: 'Schuetze_Bereit', schleife: true, lauf: 0, luft: 0.9, voll: true } } } };
 // Abklingzeiten der Fähigkeiten stehen im Element-Blatt (zauber.q/e.abkling); die Ulti lädt sich durch Schaden auf
 // (so viel Schaden für eine volle Ladung)
 const ULTI_SCHADEN = 1000;
@@ -282,7 +282,13 @@ export class Waffen {
   // Eigene Zauber-Bewegungen (magier_kampf.glb geladen)
   get magierNeu() { return this.gesten && this.held.hat('Magier_Bereit'); }
   // Bewegung zu einem Zauber: neue Clips, sonst die Gesten, ohne Gürtelbuch null
-  geste(k) { return !this.gesten ? null : (this.magierNeu && MAGIER[k]) || GESTE[k] || null; }
+  geste(k) {
+    if (!this.gesten) return null;
+    // Ulti: jedes Element hat seine eigene Bewegung, alle mit derselben Entladung (Bild 80)
+    const eigen = k === 'ulti' && this.magierNeu && 'Magier_Ulti_' + this.zauberbild.elementKennung();
+    if (eigen && this.held.hat(eigen)) return { ...MAGIER.ulti, clip: eigen };
+    return (this.magierNeu && MAGIER[k]) || GESTE[k] || null;
+  }
   // Linke Maus: rechte Hand, linke Hand, beide (je Element eigene); nach einer Pause beginnt die Folge von vorn
   kurzGeste() {
     this.handSeite = null;
@@ -735,7 +741,7 @@ export class Waffen {
     if (dt <= 0) return !!this.schweif?.an;
     const ws = this.held.waffen[w.name];
     // Im Ansturm (dash) kein Schweif: das Band liegt in der Welt und würde über die ganze Strecke schmieren
-    if (w.art !== 'nah' || !w.klinge || !ws?.obj.visible || this.steuerung.dash) { this._swAlt = null; this._swZeit = 0; return false; }
+    if (w.art !== 'nah' || !w.klinge || !ws?.obj.visible || this.steuerung.dash || this.fk.verborgen) { this._swAlt = null; this._swZeit = 0; return false; }
     ws.obj.updateWorldMatrix(true, false);
     const f = this.steuerung.fuss, b = this.steuerung.blick, p = ws.obj.localToWorld(V(0, 0, w.klinge[1])).sub(f);
     const c = Math.cos(b), sn = Math.sin(b), lok = V(p.x * c - p.z * sn, p.y, p.x * sn + p.z * c);
@@ -881,6 +887,7 @@ export class Waffen {
     const ws = h.waffen[w.name];
     const mu = ws?.obj.getObjectByName('muendung');
     let an = this.angriff;
+    if (an?.art !== 'laden') h.umhaengen(w.name);   // Nachladen abgebrochen (Tod, Neustart): Gewehr zurück in die Schusshand
     // Laufender Schuss oder Nachladen
     if (an) {
       an.t += dt;
@@ -2371,9 +2378,10 @@ export class Waffen {
     const d = ULTI.los - ULTI.frost, my = u.mitte.y - this.steuerung.fuss.y, w = Math.max(4, u.weit);
     // Blitz (Rückschlag): höher über die Schulter, damit man die Pfade über den Boden kriechen sieht
     const blitz = !!u.rs;
-    const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], C = blitz ? [1.1, 3.0, -2.2] : [1.1, 2.0, -1.7], D = [-0.7, 2.6, -4.0];
+    const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], C = blitz ? [1.2, 3.0, -2.7] : [1.25, 2.15, -2.6], D = [-0.7, 2.6, -4.0];
+    const S = [2.75, 1.7, 0.2];   // seitlich vorbei: der Held bleibt im Bild, während die Kamera hinter ihn schwenkt
     const vorn = blitz ? [0.1, 0.2 + my * 0.4, Math.min(10, w) * 0.7] : [0.1, 1.0 + my * 0.4, Math.min(10, w)], ziel = [0, my + (blitz ? 2.4 : 0.8), w];
-    return [[0, A, [0, 1.3, 0]], [d * 0.42, B, [0, 1.4, 0]], [d * 0.78, C, vorn], [d - 0.1, C, vorn, 'halten'], [d - 0.08, D, ziel, 'halten'], [d + (blitz ? 1.9 : 1.5), D, ziel]];
+    return [[0, A, [0, 1.3, 0]], [d * 0.4, B, [0, 1.4, 0]], [d * 0.6, S, [0, 1.35, 0.9]], [d * 0.8, C, vorn], [d + 0.05, C, vorn, 'halten'], [d + 0.07, D, ziel, 'halten'], [d + (blitz ? 1.9 : 1.5), D, ziel]];
   }
 
   // Für die Anzeige: Waffen der Klasse (Nachladen 0..1 übrig), Ladung, Fähigkeiten des Magiers

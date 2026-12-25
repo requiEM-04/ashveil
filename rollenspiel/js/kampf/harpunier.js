@@ -4,11 +4,11 @@
 //   ihm für eine Weile ganz, dann bleibt ihm nur der Seilhaken.
 // Baut auf den Wegen des Maskierten Läufers auf (gehbar, frei, boden). Im Raum rechnet der Gastgeber; der Stand trägt Abschnitt (k), Zeit (t), Bahn (w) und Ort der Harpune (h).
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
-import { LAEUFER } from './laeufer.js?v=n0.129';
-import { geraetLaden, ueberziehen, einfaerben, teilHolen } from './ueberzug.js?v=n0.129';
-import { Seil } from './kettenbild.js?v=n0.129';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
+import { LAEUFER } from './laeufer.js?v=n0.130';
+import { geraetLaden, ueberziehen, einfaerben, teilHolen } from './ueberzug.js?v=n0.130';
+import { Seil } from './kettenbild.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), VORN = V(0, 0, 1);
 export const WERTE = {
