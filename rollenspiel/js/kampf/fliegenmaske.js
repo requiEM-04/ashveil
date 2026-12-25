@@ -14,7 +14,7 @@ import { LICHT_GRUND } from './teilchen.js?v=n0.122';
 import { Schwarmleib } from './schwarmleib.js?v=n0.122';
 
 export const W = {
-  titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 1700, mehrSpieler: 0.6, zweite: 0.48, xp: 550,
+  titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 1700, mehrSpieler: 0.6, zweite: 0.48, xp: 550, greift: 1.7,   // greift: auch wer auf der Brüstung steht (1 m), wird getroffen
   auge: 210, kiefer: 190, teilBruch: 0.05, schwarm: 300, holz: 0.45, anteil: 0.12, kern: 1.15, kernTief: 1.4, kugel: 1.25, zauber: 1.25, gift: 0.75, brand: 1.0,
   frisst: { feuer: 1.8, wasser: 1.7, gift: 0.9 }, reicht: 3.1, gehen: 2.7, fern: 5.2, drehen: 2.6, pause: [1.5, 0.9],
   blind: 0.6,   // ohne beide Augen steht ihr Ziel um so viel früher fest
@@ -139,7 +139,7 @@ export class Fliegenmaske extends Riese {
         const S = W.fegen; if (t < S.warn - 0.45) this.drehen(dt, this.zu(ziel.fuss), 0.8);
         if (t >= S.warn && t < S.warn + S.schwung) {
           if (!this.getroffen.has('ton')) { this.getroffen.add('ton'); this.ton('fmaske_fegen', { pegel: 1.1 }); } const a = this.fegWinkel(t) * this.seite;
-          for (const h of lebend) { const k = h.id ?? 'ich', l = this.ab(h), q = wd(this.zu(h.fuss), this.blick) * this.seite, von = this.fegWinkel(t - dt) * 1; if (this.getroffen.has(k) || l < S.innen - 0.2 || l > S.aussen + 0.2 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > S.hoch) continue; const w = a * this.seite; if (q <= von + 0.12 && q >= w - 0.12) { this.getroffen.add(k); this.treffen(h, S.schaden, V(-Math.cos(this.blick), 0, Math.sin(this.blick)).multiplyScalar(this.seite).add(V(h.fuss.x - this.p.x, 0, h.fuss.z - this.p.z).normalize().multiplyScalar(0.6)), S.wucht); } }
+          for (const h of lebend) { const k = h.id ?? 'ich', l = this.ab(h), q = wd(this.zu(h.fuss), this.blick) * this.seite, von = this.fegWinkel(t - dt) * 1; if (this.getroffen.has(k) || l < S.innen - 0.2 || l > S.aussen + 0.2 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > S.hoch && !this.stehtErhoeht(h)) continue; const w = a * this.seite; if (q <= von + 0.12 && q >= w - 0.12) { this.getroffen.add(k); this.treffen(h, S.schaden, V(-Math.cos(this.blick), 0, Math.sin(this.blick)).multiplyScalar(this.seite).add(V(h.fuss.x - this.p.x, 0, h.fuss.z - this.p.z).normalize().multiplyScalar(0.6)), S.wucht); } }
         }
         if (t > S.warn + S.schwung + 0.4) this.drehen(dt, this.zu(ziel.fuss), 0.35); if (t > S.dauer) this.wolkeWerden(); break;
       }

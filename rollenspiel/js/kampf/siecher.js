@@ -28,7 +28,7 @@ const eigen = {
   async laden(G, loader) { G.guss ||= new Guss(G); try { await kruegeLaden(G, loader); } catch (e) { console.warn('Krug fehlt', e); } },
   bauen(G, g) {
     g.kopfK = knochen(g, 'Head'); const B = g.bauch = g.held.innen.getObjectByName('Bauch') || null; g.bauchP = V(); if (B) g.bauchO = B.position.clone();
-    g.bauchK = G.welt.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0));
+    g.bauchK = G.welt.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0)); g.bauchK.userData = { kapsel: true };
     g.bauchC = G.welt.createCollider(R.ColliderDesc.ball(0.33 * g.w.groesse).setCollisionGroups(GRUPPE_GEGNER), g.bauchK); g.bauchC.setEnabled(false);
     G.handles.set(g.bauchC.handle, { puppe: g, teil: 'rumpf' });   // der Bauch steht vor der Kapsel: Geschosse treffen ihn, Helden laufen nicht hinein (gegner.js nimmt ihn beim eigenen Schritt aus)
     // Glühen von innen: das Leuchtbild der Haut bekommt eine eigene Farbe, das Aufleuchten beim Treffer bleibt am ganzen Körper
