@@ -5,8 +5,8 @@
 // Kapsel: { a, b, ra, rb, dicht 0…1 (0 = nicht da), dreh (Umlauf um die Achse, Umdrehungen je Sekunde), starr: folgt ohne Verzug,
 //   kappe: Wölbung der Enden (1 rund, 0 flach), zug: so stark sind die Fliegen in Laufrichtung verwischt }
 import * as T from 'drei';
-import { LUFT } from '../himmel.js?v=n0.125';
-import { rauschTextur } from './feuer.js?v=n0.125';
+import { LUFT } from '../himmel.js?v=n0.126';
+import { rauschTextur } from './feuer.js?v=n0.126';
 const { Fn, float, vec2, vec3, vec4, uniform, attribute, varying, texture, texture3D, positionGeometry, cameraPosition, normalize, cross, dot, mix, smoothstep, abs, sin, exp, length, select, max, floor, clamp, color } = T.TSL;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), zw = (a, b) => a + (b - a) * Math.random();
 const KACHEL = 1.7;   // m, so breit ist eine Kachel des Fliegenbilds

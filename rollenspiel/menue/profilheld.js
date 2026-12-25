@@ -7,7 +7,7 @@
 // Lädt die Spieldateien selbst (liegen durch das Vorausladen des Menüs meist schon im Zwischenspeicher).
 // Klassisches three (wie das Menü), weil das Menü ColorManagement für diese Instanz abschaltet: Farben hier von Hand linear.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.125';
+import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.126';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KOERPER = 'schmal/koerper/mann.glb';
@@ -494,7 +494,7 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const kleid = await this.datei('figuren56/' + datei + '.glb').catch(() => null);
-    const stoff = await import('../js/tuch.js?v=n0.125').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
+    const stoff = await import('../js/tuch.js?v=n0.126').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
     const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;

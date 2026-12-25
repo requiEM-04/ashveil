@@ -1,6 +1,6 @@
 // Truhen der Inseln: Platz [x, y, z], dreh, merke = Schlüssel für den Inhalt (sachen.js TRUHENBEUTE). elbfurt.js baut sie wie die Truhe im
 // Dachstuhl (marker.beute mit art). Jeder Held öffnet jede nur einmal: beutel.js merkt sich das im Bereich „beutel“ (geholt).
-import { bereich } from './stand.js?v=n0.125';
+import { bereich } from './stand.js?v=n0.126';
 
 export const TRUHEN = {
   1: [{ p: [-97.0, 4.2, 117.0], dreh: 2.4, merke: 'truhe_waldweg' }],

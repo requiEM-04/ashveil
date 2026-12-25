@@ -2,8 +2,8 @@
 // Schatten, der Staub darin leuchtet, am Boden liegt ein heller Fleck. Die Streifen stehen steil und drehen sich mit der Sonne; in der Dämmerung gehen
 // sie aus. Alle zusammen ein Zeichenaufruf, die Flächen drehen sich im Shader zur Kamera.
 import * as T from 'drei';
-import { LUFT, GEGENLICHT } from './himmel.js?v=n0.125';
-import { rauschTextur } from './rauschen.js?v=n0.125';
+import { LUFT, GEGENLICHT } from './himmel.js?v=n0.126';
+import { rauschTextur } from './rauschen.js?v=n0.126';
 
 const zufall = n => { const s = Math.sin(n * 91.7 + 4.3) * 43758.5453; return s - Math.floor(s); };
 const NEIGUNG = 0.45;   // so weit legt sich ein Streifen auf 1 m Höhe zur Seite

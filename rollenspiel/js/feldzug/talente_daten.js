@@ -1,11 +1,9 @@
-// Talente des Stufenaufstiegs (reine Daten). Je Stufe 2 bis 7 eine Wahl 1 aus 2: links der eine Weg der Klasse, rechts der andere, Mischen
-// ist erlaubt. Jede Zeile gehört zu einer Taste. Mit der Kurve aus zustand.js kommt etwa eine Wahl je Insel, die sechste vor dem
-// Ende des ersten Akts.
+// Talente (reine Daten). Je Taste ein Paar: links der eine Weg der Klasse, rechts der andere, Mischen ist erlaubt. Bezahlt wird mit
+// Talentpunkten (weg_daten.js: ab Stufe 5 einer je Stufe), in welcher Reihenfolge entscheidet der Held.
 // aendert: { fähigkeit: { Feld: Wert oder x => … } } ändert Zahlen aus klassen.js FAEHIG, immer vom Grundwert aus (Faehigkeiten.def). Alles
 // andere fragt der Kampf mit gaben.hat('id') ab (klassen.js, waffen.js). Ohne Talent bleibt jeder Wert genau der Grundwert.
 // Texte nennen nur Unterschiede, damit sie stimmen, wenn sich die Grundwerte ändern. Namen und Zahlen sind Vorschläge.
-export const STUFEN = [2, 3, 4, 5, 6, 7];
-export const TASTEN = ['Q', 'E', 'Links', 'Halten', 'R', 'F'];
+export const PLAETZE = ['q', 'e', 'links', 'halten', 'r', 'f'];   // Reihenfolge der Zeilen unten, so stehen sie auch im Speicher
 export const WEGE = {
   krieger: ['Bollwerk', 'Sturmbrecher'],
   schurke: ['Klingenläufer', 'Meuchler'],
@@ -74,7 +72,37 @@ export const TALENTE = {
   ],
 };
 
-// gewaehlt: Liste je Zeile 0, 1 oder null. Es zählt nur, was die Stufe schon freigibt
-export const istGewaehlt = w => w === 0 || w === 1;
-export const offene = (klasse, stufe, gewaehlt = []) => (TALENTE[klasse] ? STUFEN.filter((s, i) => stufe >= s && !istGewaehlt(gewaehlt[i])).length : 0);
-export const aktive = (klasse, stufe, gewaehlt = []) => (TALENTE[klasse] || []).map((z, i) => (stufe >= STUFEN[i] && istGewaehlt(gewaehlt[i]) ? z[gewaehlt[i]] : null)).filter(Boolean);
+// Liegt auf der Taste eine getauschte Fähigkeit (weg_daten.js ZWEITE), gilt deren Paar. Der Punkt bleibt auf der Taste, links bleibt links
+export const TAUSCH = {
+  ansturm: [t('kr_an_schild', 'Schildwucht', 'Jeder Getroffene gibt dir 10 Schild zurück', { ansturm: { schildJe: 10 } }),
+    t('kr_an_weit', 'Nicht zu halten', '3 m weiter und ein Drittel härter', { ansturm: { weite: plus(3), dauer: mal(1.3), schaden: mal(1.35) } })],
+  raserei: [t('kr_ra_blut', 'Blutdurst', 'Jeder Treffer heilt doppelt so viel', { raserei: { heil: mal(2) } }),
+    t('kr_ra_lang', 'Kein Ende', 'Hält 3 s länger', { raserei: { dauer: plus(3) } })],
+  wirbel: [t('kr_wi_eisen', 'Eiserner Kreis', 'Beim Drehen nur halber Schaden', { wirbel: { schutz: 1 } }),
+    t('kr_wi_sog', 'Sog der Klinge', 'Zieht Getroffene zu dir und dreht 1 s länger', { wirbel: { sog: 0.6, dauer: plus(1) } })],
+  messerfaecher: [t('sc_me_flink', 'Volle Taschen', 'Ein Drittel schneller bereit', { messerfaecher: { abkling: mal(0.67) } }),
+    t('sc_me_zacken', 'Gezackte Klingen', 'Wunden bluten doppelt so stark', { messerfaecher: { blutung: mal(2) } })],
+  wundmal: [t('sc_weiter', 'Der Nächste', 'Fällt das Ziel mit dem Mal, ist das Messer sofort bereit'),
+    t('sc_wu_lang', 'Tiefes Mal', 'Mal und Blutung halten 4 s länger', { wundmal: { dauer: plus(4) } })],
+  schattenjagd: [t('sc_ja_mehr', 'Lange Jagd', 'Zwei Ziele mehr', { schattenjagd: { ziele: plus(2) } }),
+    t('sc_ja_ende', 'Letzter Stich', 'Der letzte Stich trifft dreimal so hart', { schattenjagd: { letzter: 3 } })],
+  splitterkugel: [t('sz_sp_gross', 'Schweres Kaliber', 'Zerspringt 1 m weiter und trifft härter', { splitterkugel: { r: plus(1), schaden: mal(1.2) } }),
+    t('sz_sp_bein', 'Splitter im Bein', 'Getroffene laufen 4 s nur halb so schnell', { splitterkugel: { langsam: 4 } })],
+  absprung: [t('sz_ab_ruhig', 'Aus der Drehung', 'Der nächste Schuss trifft doppelt so hart', { absprung: { mal: 2 } }),
+    t('sz_ab_fessel', 'Krähenfüße', 'Wer dir nahe war, läuft 4 s nur halb so schnell', { absprung: { fessel: 4 } })],
+  kugelhagel: [t('sz_ku_lang', 'Dauerregen', 'Regnet 1,5 s länger', { kugelhagel: { dauer: plus(1.5) } }),
+    t('sz_ku_weit', 'Kein Entkommen', 'Trifft 1,5 m weiter', { kugelhagel: { r: plus(1.5) } })],
+  bodenriss: [t('ma_bo_weit', 'Langer Riss', '5 m weiter, ein Viertel schneller bereit', { bodenriss: { weite: plus(5), abkling: mal(0.75) } }),
+    t('ma_bo_starr', 'Starre', 'Getroffene bleiben 1 s länger liegen', { bodenriss: { starr: 1.4 } })],
+  druckwelle: [t('ma_dr_heil', 'Atem holen', 'Heilt 15 Leben mehr', { druckwelle: { heil: plus(15) } }),
+    t('ma_dr_fort', 'Fort mit euch', 'Stößt doppelt so weit und macht 3 s langsam', { druckwelle: { stoss: mal(2), langsam: 3 } })],
+  einschlag: [t('ma_ei_schnell', 'Schneller Fall', 'Stürzt schneller herab, ein Viertel schneller bereit', { einschlag: { fall: mal(0.65), abkling: mal(0.75) } }),
+    t('ma_ei_nach', 'Krater', 'Der Boden wirkt 4 s nach', { einschlag: { nach: 4 } })],
+};
+
+// Gewählt ist je Zeile 0 (links), 1 (rechts), 2 (beide, spät im Weg) oder null
+export const istGewaehlt = w => w === 0 || w === 1 || w === 2;
+export const kostet = w => (w === 2 ? 2 : istGewaehlt(w) ? 1 : 0);
+// kit: { q: 'ansturm' } = getauschte Fähigkeiten
+export const paar = (klasse, i, kit = {}) => TAUSCH[kit[PLAETZE[i]]] || TALENTE[klasse]?.[i] || null;
+export const aktive = (klasse, gewaehlt = [], kit = {}) => PLAETZE.flatMap((_, i) => { const p = paar(klasse, i, kit), w = gewaehlt[i]; return !p || !istGewaehlt(w) ? [] : w === 2 ? p : [p[w]]; });

@@ -13,13 +13,13 @@
 // (IK, Knie vorn, Füße setzen Schritte), Arme in Posen, die Kanone zielt. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js) und schicken ihre Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.125';
-import { rauschTextur } from '../rauschen.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { trefferGlut } from './verkohlen.js?v=n0.125';
-import { lebenEinmal } from './teiltreffer.js?v=n0.125';
-import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.125';
-import { grosserKleiner } from '../figuren56.js?v=n0.125';
+import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.126';
+import { rauschTextur } from '../rauschen.js?v=n0.126';
+import * as toene from './toene_datei.js?v=n0.126';
+import { trefferGlut } from './verkohlen.js?v=n0.126';
+import { lebenEinmal } from './teiltreffer.js?v=n0.126';
+import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.126';
+import { grosserKleiner } from '../figuren56.js?v=n0.126';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);

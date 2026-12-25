@@ -9,10 +9,10 @@
 // netz/gegnernetz.js) und schicken Treffer als Aktion mit gb. Modell: modelle/wadi/siegel.glb (region2/werkzeug/wadi_bau.py).
 // marker.boss: { art: 'brunnen', datei, titel, mitte, wasser (Höhe des Beckens), endwelle, auftauchen ([[x, y, z], …] für ihren Ersten), merke, nahe (m), siegel: [{ p, blick, liegt, gr,
 //   gruppe (Wache, wacht mit auf), name, leben, herz, lauf: [[x, y | null, z, breite?], …] (null: Boden suchen) }] }
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.125';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.126';
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
+import { R, NUR_WELT } from '../physik.js?v=n0.126';
+import * as toene from './toene_datei.js?v=n0.126';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);

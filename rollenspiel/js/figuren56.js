@@ -1,9 +1,9 @@
 // Figuren 5.6: je Klasse eine eigene, fertige Figur (Haut, Kleidung, Haar) und ihre eigene Waffe, dazu Gegner und Leute aus demselben Bau.
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
-import { figurDurchsicht } from './durchsicht.js?v=n0.125';
-import { bildKleiner } from './handy_bilder.js?v=n0.125';
-import { bilderKlein } from './modelle.js?v=n0.125';
+import { figurDurchsicht } from './durchsicht.js?v=n0.126';
+import { bildKleiner } from './handy_bilder.js?v=n0.126';
+import { bilderKlein } from './modelle.js?v=n0.126';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
 // groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
