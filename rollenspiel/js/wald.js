@@ -4,11 +4,11 @@
 // ein InstancedMesh gebaut (ein Zeichenaufruf je Netz, egal wie viele Bäume). Detailstufe je Baum nach Abstand zur Kamera,
 // alle 0,25 s neu verteilt. Die Kollision setzt die Karte (lichtung.js), damit sie auch ohne geladenen Bausatz stimmt.
 import * as T from 'drei';
-import { SICHT } from './sicht.js?v=n0.127';
-import { durchsicht } from './durchsicht.js?v=n0.127';
-import { laubLicht } from './himmel.js?v=n0.127';
-import { werkstoffe, werkstoffeBereit, laubBild } from './werkstoffe.js?v=n0.127';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.127';
+import { SICHT } from './sicht.js?v=n0.128';
+import { durchsicht } from './durchsicht.js?v=n0.128';
+import { laubLicht } from './himmel.js?v=n0.128';
+import { werkstoffe, werkstoffeBereit, laubBild } from './werkstoffe.js?v=n0.128';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.128';
 
 const WALD = new URL('../../modelle/wald/', import.meta.url).href;
 const SORTEN = ['eiche', 'buche', 'tanne', 'tot'];

@@ -10,8 +10,8 @@
 // Öffentlich (gespiegelt, netz/spiegel.js): blitz, figur, funke, blitzTreffer, ueberladung, betaeubt, ladung, kugelblitz, kugelEnde, gabelAst,
 // sprungLaden, sprung, sprungEntladung, blitzEinschlag. Alles mit _ ist intern.
 import * as T from 'drei';
-import { Blitze, zuf, zw } from './teilchen.js?v=n0.127';
-import * as toeneDatei from './toene_datei.js?v=n0.127';
+import { Blitze, zuf, zw } from './teilchen.js?v=n0.128';
+import * as toeneDatei from './toene_datei.js?v=n0.128';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -186,14 +186,16 @@ export const BLITZBILD = {
   // Ende des Kugelblitzes: das Loch reißt auf, dann der Stern aus Rissen und die Entladung in den Boden (boden: Bodenpunkt oder null), Figur r m
   kugelEnde(p, { boden = null, r = 3 } = {}) {
     const b = boden || v3(p.x, p.y - 1, p.z), st = klemm((r - 2.5) / 2, 0, 1), E = this.element;
-    this._loch(p, 0.45 + 0.5 * st, 0.26); this.hitze(1, p, 2 + 2 * st, 1);
+    this._loch(p, (0.45 + 0.5 * st) * this._ms(0.4), 0.26 + 0.06 * this.macht); this.hitze(1, p, 2 + 2 * st, 1);
     this.lauf(e => { const u = e.t / 0.5; this.hitze(1, p, 2 + 2 * st, Math.max(0, 1 - u)); if (u > 1) return false; });
     this.bei(0.09, () => {
-      this._rissStern(p, r * 0.72, 6 + Math.round(4 * st), { breite: 1.25 + 0.5 * st, leben: 0.46, oben: p.y - b.y < 0.5 });
-      this._bodenBoegen(b, 6, r * 0.55, r * 1.05, { breite: 0.8, leben: 0.4 });
+      this._rissStern(p, r * 0.72 * this._ms(0.55), this._mz(6 + Math.round(4 * st), 7), { breite: (1.25 + 0.5 * st) * this._ms(0.4), leben: 0.46, oben: p.y - b.y < 0.5 });
+      this._bodenBoegen(b, this._mz(6, 4), r * 0.55, r * 1.05, { breite: 0.8, leben: 0.4 });
       if (boden) { this._figur(b, r, { glut: 1.9, glutDauer: 1.8 }); this._steineLos(b, 8 + Math.round(12 * st), 5 + 2 * st, r * 0.4); }
       this._funkenB(p, 90 + Math.round(60 * st), { v1: 15, l1: 0.9, boden: boden ? b.y : undefined });
       if (st > 0.7) this._leit(p.clone().add(v3(zw(-2, 2), 15, zw(-2, 2))), p.clone(), { breite: 2.6, leben: 0.42, wild: 0.11, neu: [0, 0.06, 0.15] });
+      // hohe Stufe: der Himmel schlägt rundum nach, je Riss ohne eigenes Licht (sonst zu viele Lichtblitze)
+      if (boden) for (let i = 0, n = this._mz(0, 6), w0 = zuf() * 6.28; i < n; i++) this.bei(0.08 + 0.055 * i, () => { const w = w0 + i * 2.4, x = b.x + Math.cos(w) * r * 0.75, z = b.z + Math.sin(w) * r * 0.75, f = v3(x, this._bodenY(x, z, b.y + 1), z); this._leit(f.clone().add(v3(zw(-1.5, 1.5), 11, zw(-1.5, 1.5))), f, { breite: 1.8, leben: 0.36, wild: 0.13, neu: [0, 0.08, 0.18] }); this._figur(f, 0.9, { glut: 1.4, glutDauer: 0.7 }); this._steineLos(f, 3, 4, 0.2); });
       this.komboBlitz(0.45); this.nachbild?.stoss(0.3 + 0.2 * st);
       this.blitzLicht(p, E.lichtHell, 240, 3, 14);
     });
@@ -203,9 +205,9 @@ export const BLITZBILD = {
   },
   // Gabelblitz: ein Ast von a nach b (st 1 → 0,62 je Stufe), am Ziel reißt ein kleines Loch auf
   gabelAst(a, b, st = 1) {
-    this._strahl(a.clone(), b.clone(), { breite: 1.7 * st, leben: 0.44, neu: [0, 0.07, 0.16], wild: Math.min(0.16, 0.55 / a.distanceTo(b)) });
+    this._strahl(a.clone(), b.clone(), { breite: 1.7 * st * this._ms(0.35), leben: 0.44, neu: [0, 0.07, 0.16], wild: Math.min(0.16, 0.55 / a.distanceTo(b)) });
     this._strahl(a.clone(), b.clone(), { breite: 0.65 * st, leben: 0.3, neu: [0.03, 0.11], wild: Math.min(0.3, 1.2 / a.distanceTo(b)) });
-    this._loch(b, 0.3 * st, 0.2); this._rissStern(b, 0.95 * st, 4, { breite: 0.8 * st, leben: 0.3 });
+    this._loch(b, 0.3 * st * this._ms(0.3), 0.2); this._rissStern(b, 0.95 * st * this._ms(0.35), this._mz(4, 4), { breite: 0.8 * st, leben: 0.3 });
     toeneDatei.spiele('blitz_gabel', { p: b, pegel: 0.6 + 0.4 * Math.min(1, st) });   // je Ast (Q Gabelblitz)
     this.blitzLicht(a.clone().lerp(b, 0.5), this.element.lichtBlitzMitte, 14, 12, 9);
     this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.4 * st * Math.exp(-e.t * 18)); if (e.t > 0.25) return false; });
@@ -241,8 +243,9 @@ export const BLITZBILD = {
     this._figur(m, r, { glut: 1.8, glutDauer: 1.6 });
     this._bodenBoegen(m, 7, r * 0.73, r * 1.07, { breite: 0.75 });
     const dreh = zuf() * 6.28;
-    for (let i = 0; i < 8; i++) {
-      const w = dreh + i / 8 * 6.28 + zw(-0.15, 0.15), d = r * zw(0.5, 0.85), x = m.x + Math.cos(w) * d, z = m.z + Math.sin(w) * d, y = this._bodenY(x, z, m.y + 1), hoch = zw(1.5, 3);
+    const n = this._mz(8, 5), H = this._ms(0.4);
+    for (let i = 0; i < n; i++) {
+      const w = dreh + i / n * 6.28 + zw(-0.15, 0.15), d = r * zw(0.5, 0.85), x = m.x + Math.cos(w) * d, z = m.z + Math.sin(w) * d, y = this._bodenY(x, z, m.y + 1), hoch = zw(1.5, 3) * H;
       this.bei(0.02 + 0.012 * i, () => this._leit(v3(x, y + 0.03, z), v3(x + Math.cos(w) * hoch * 0.35, y + hoch, z + Math.sin(w) * hoch * 0.35), { breite: zw(1.1, 1.7), leben: 0.4, wild: 0.15, neu: [0, 0.08, 0.17], spitz: true }));
     }
     this._steineLos(m, 16, 5.5, r * 0.6);
@@ -257,12 +260,12 @@ export const BLITZBILD = {
   },
   // Gewitter: ein Einschlag aus der Wolke (von) in ziel; boden: Bodenpunkt für Figur und Funken (Einschlag ins Leere)
   blitzEinschlag(von, ziel, { st = 1, boden = null, figur = 0 } = {}) {
-    this._strahl(von.clone(), ziel.clone(), { breite: 1.8 * st, leben: 0.42, neu: [0, 0.06, 0.14, 0.24], wild: 0.15 });
-    this._rissStern(ziel, 1.1 * st, 4, { breite: 0.8 * st, leben: 0.32 });
+    this._strahl(von.clone(), ziel.clone(), { breite: 1.8 * st * this._ms(0.4), leben: 0.42, neu: [0, 0.06, 0.14, 0.24], wild: 0.15 });
+    this._rissStern(ziel, 1.1 * st * this._ms(0.35), this._mz(4, 4), { breite: 0.8 * st, leben: 0.32 });
     this._blitzKnall(ziel, st);
     this.ton('blitz', { saat: 1 + Math.floor(zuf() * 9), pan: 0 }, ziel);
     if (boden) {
-      this._figur(boden, figur || 1.5, { glut: 1.6 });
+      this._figur(boden, (figur || 1.5) * this._ms(0.3), { glut: 1.6 });
       if (ziel.y - boden.y < 0.6) {
         this._funkenB(boden.clone().add(v3(0, 0.2, 0)), 70, { unten: 0.05, boden: boden.y });
         this.explosion('expl', boden.clone().add(v3(0, 0.3, 0)), 0.6, 0.6, { rauch: 0.5, schnell: 18, wachsen: 0.3, steigen: 0.2, kraft: 1.8 });
@@ -280,9 +283,9 @@ export const BLITZBILD = {
     dir.normalize();
     const d = klemm(weit + 7, 14, 24), S = Z.riss = { ort: v3(f.x + dir.x * d, f.y + 3 + d * 0.3, f.z + dir.z * d), los: 0 }, wem = this._rissWem = {}, B = this.blitzeR, L = []; B.leeren();
     // Sprünge gehen von der Mitte aus, die beiden langen quer über den Himmel; sie platzen nacheinander auf
-    const N = 7, sprung = i => {
-      const gross = i < 2, w = gross ? i * Math.PI + 0.32 + zw(-0.1, 0.1) : [1.35, 4.35, 2.3, 5.5, 3.6][i - 2] + zw(-0.2, 0.2), l = d * (gross ? zw(0.72, 0.85) : zw(0.3, 0.45)), x = Math.cos(w) * l, y = Math.sin(w) * l * (gross ? 1 : 0.75);
-      const q = B.setzen(S.ort.clone(), S.ort.clone().add(v3(-dir.z * x + dir.x * zw(0, 2), y, dir.x * x + dir.z * zw(0, 2))), { breite: gross ? 11 : zw(5, 7), leben: dauer + 3, wild: gross ? 0.09 : 0.13, neu: [0], spitz: true }); L.push(q);
+    const N = this._mz(7, 2), G = this._ms(0.45), sprung = i => {   // hohe Stufe: der Himmel reißt weiter auf (Vorrat blitzeR: 9)
+      const gross = i < 2, w = gross ? i * Math.PI + 0.32 + zw(-0.1, 0.1) : [1.35, 4.35, 2.3, 5.5, 3.6, 0.85, 3.95][i - 2] + zw(-0.2, 0.2), l = d * G * (gross ? zw(0.72, 0.85) : zw(0.3, 0.45)), x = Math.cos(w) * l, y = Math.sin(w) * l * (gross ? 1 : 0.75);
+      const q = B.setzen(S.ort.clone(), S.ort.clone().add(v3(-dir.z * x + dir.x * zw(0, 2), y, dir.x * x + dir.z * zw(0, 2))), { breite: (gross ? 11 : zw(5, 7)) * G, leben: dauer + 3, wild: gross ? 0.09 : 0.13, neu: [0], spitz: true }); L.push(q);
       this.ton('blitz', { saat: 3 + i, gain: 0.16 + 0.03 * i }, S.ort);
     };
     let n1 = 0;

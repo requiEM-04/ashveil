@@ -32,26 +32,26 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.127';
-import * as klang from '../../../js/klang.js?v=n0.127';
-import * as toene from './toene_datei.js?v=n0.127';
-import { AKTIV } from './elemente.js?v=n0.127';
-import { Verkohlen } from './verkohlen.js?v=n0.127';
-import { Held } from '../held.js?v=n0.127';
-import { figurAnziehen } from '../figuren56.js?v=n0.127';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.127';
-import { setzStil, schalt } from './anzeige.js?v=n0.127';
-import { feuerKoerper } from './feuer.js?v=n0.127';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.128';
+import * as klang from '../../../js/klang.js?v=n0.128';
+import * as toene from './toene_datei.js?v=n0.128';
+import { AKTIV } from './elemente.js?v=n0.128';
+import { Verkohlen } from './verkohlen.js?v=n0.128';
+import { Held } from '../held.js?v=n0.128';
+import { figurAnziehen } from '../figuren56.js?v=n0.128';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.128';
+import { setzStil, schalt } from './anzeige.js?v=n0.128';
+import { feuerKoerper } from './feuer.js?v=n0.128';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.127';
-import { KONSTRUKT } from './konstrukt.js?v=n0.127';
-import { KRUGWERFER } from './krugwerfer.js?v=n0.127';
-import { SIECHER } from './siecher.js?v=n0.127';
-import { LAEUFER } from './laeufer.js?v=n0.127';
-import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.127';
-import { HARPUNIER } from './harpunier.js?v=n0.127';
-import { NACHTGAENGER } from './nachtgaenger.js?v=n0.127';
-import { erfroren } from './erfroren.js?v=n0.127';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.128';
+import { KONSTRUKT } from './konstrukt.js?v=n0.128';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.128';
+import { SIECHER } from './siecher.js?v=n0.128';
+import { LAEUFER } from './laeufer.js?v=n0.128';
+import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.128';
+import { HARPUNIER } from './harpunier.js?v=n0.128';
+import { NACHTGAENGER } from './nachtgaenger.js?v=n0.128';
+import { erfroren } from './erfroren.js?v=n0.128';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 

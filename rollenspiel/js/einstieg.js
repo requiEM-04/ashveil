@@ -1,8 +1,8 @@
 // Einstieg: erst das Hauptmenü, „Feldzug beginnen“ startet das Testgelände.
 // Mit ?ohnefang (automatische Prüfungen), ?direkt oder einem Einladelink (?raum=…) geht es gleich ins Spiel.
-import './browser_tasten.js?v=n0.127';
-import { kleinesBild } from './entpacken.js?v=n0.127';
-import { ELEMENT56 } from './element56_daten.js?v=n0.127';
+import './browser_tasten.js?v=n0.128';
+import { kleinesBild } from './entpacken.js?v=n0.128';
+import { ELEMENT56 } from './element56_daten.js?v=n0.128';
 const P = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tageszeit';
@@ -18,7 +18,7 @@ const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* o
 // Ab dem zweiten Start (nach „Hauptmenü“ im Spiel) baut start.js das Spiel im Tab wieder auf, ohne Neuladen.
 let spielModul = null;
 let losgelegt = false;   // das Spiel lädt jetzt selbst
-const spiel = () => (losgelegt = true, spielModul) ? spielModul.wiederStarten?.() : import('./start.js?v=n0.127').then(m => { spielModul = m; }).catch(e => {
+const spiel = () => (losgelegt = true, spielModul) ? spielModul.wiederStarten?.() : import('./start.js?v=n0.128').then(m => { spielModul = m; }).catch(e => {
   console.error('Spiel nicht geladen', e);
   if (globalThis.HANDY?.an) {   // Handy: gleich sagen, woran es liegt (ein stilles Neuladen sah aus wie ein Abbruch)
     HANDY.weg();
@@ -30,9 +30,9 @@ const spiel = () => (losgelegt = true, spielModul) ? spielModul.wiederStarten?.(
   window.ladeHaengt?.('Das Spiel konnte nicht geladen werden.', true);
 });
 // Töne: gleiche Wahl wie in der Pause (ton_einstellung.js)
-const tonModul = () => import('./ton_einstellung.js?v=n0.127');
+const tonModul = () => import('./ton_einstellung.js?v=n0.128');
 // Blitze und Wackeln: gleiche Wahl wie in der Pause (ruhe.js)
-const ruheModul = () => import('./ruhe.js?v=n0.127');
+const ruheModul = () => import('./ruhe.js?v=n0.128');
 
 // Was das Spiel gleich braucht, schon während des Menüs in den Zwischenspeicher holen (nur laden, nicht auswerten)
 const VORAUS = [
@@ -42,16 +42,19 @@ const VORAUS = [
   '../../modelle/clips/sprint7.glb', '../../modelle/clips/gesten_magier.glb', '../../modelle/clips/schwert_gang.glb', '../../modelle/clips/muskete_gang.glb', '../../modelle/clips/schurke_gang.glb', '../../modelle/clips/krieger_kampf.glb', '../../modelle/clips/schurke_kampf.glb', '../../modelle/clips/schuetze_kampf.glb', '../../modelle/clips/magier_kampf.glb', '../../modelle/clips/gegner_kampf.glb', '../../modelle/clips/kampfgang.glb',
   '../../modelle/waffen/schwert56.glb', '../../modelle/waffen/muskete56.glb', '../../modelle/waffen/zauberbuch_v2.glb', '../../modelle/waffen/buch_guertel.glb',
   '../../modelle/wald/baum_eiche.glb', '../../modelle/wald/baum_buche.glb', '../../modelle/wald/baum_tanne.glb', '../../modelle/wald/baum_tot.glb', '../../modelle/wald/wald_felsen.glb', '../../modelle/wald/wald_totholz.glb', `../../modelle/wald/laub${globalThis.HANDY?.an ? '_k' : ''}.webp`,
-  // das Lager, in dem jeder Feldzug beginnt
+];
+// Das Lager, in dem jeder Feldzug beginnt. Wer schon weiter ist, holt stattdessen seine Insel (vorausladen in feldzug/reise.js)
+const VORAUS_LAGER = [
   '../../modelle/elbfurt/lager_neu.glb', '../../modelle/elbfurt/feldlager.glb', '../../modelle/elbfurt/kulisse.glb', '../../modelle/figuren56/leib.glb', '../../modelle/figuren56/feldherr.glb', '../../modelle/figuren56/konrad.glb', '../../modelle/figuren56/kanonier.glb', '../../modelle/figuren56/soeldner.glb', '../../modelle/figuren56/knecht.glb', '../../modelle/figuren56/haendler.glb', '../../modelle/figuren56/heiler.glb', '../../modelle/figuren56/verwundeter.glb', '../../modelle/clips/waten.glb', '../../modelle/clips/leute.glb', '../../modelle/clips/leib_clips.glb', '../../modelle/elbfurt/insel1.json',
 ];
 // Figur und Waffe der eigenen Klasse (figuren56.js: FIGUR56)
 const VORAUS_KLASSE = { krieger: ['krieger', 'schwert'], schurke: ['schurkin', 'saebel'], schuetze: ['schuetze', 'muskete'], magier: ['magier', 'buch'] };
-async function vorausLaden() {
+async function vorausLaden(insel = '1') {
   let klasse = 'krieger', element = '', stufe = globalThis.HANDY?.an ? 'leicht' : null;
   try { const h = JSON.parse(localStorage.getItem('ashveil.held')); klasse = h?.klasse || klasse; element = ELEMENT56[h?.element] ? '_' + ELEMENT56[h.element] : ''; stufe ||= localStorage.getItem('ashveil.grafik') || localStorage.getItem('ashveil.grafik.auto'); } catch (e) { /* ohne Speicher */ }
   const [figur, waffe] = VORAUS_KLASSE[klasse] || VORAUS_KLASSE.krieger;
-  const liste = [`../../modelle/figuren56/${figur}${element}.glb`, `../../modelle/waffen/${waffe}${element}56.glb`, ...VORAUS].map(u => new URL(u, import.meta.url).href);
+  const liste = [`../../modelle/figuren56/${figur}${element}.glb`, `../../modelle/waffen/${waffe}${element}56.glb`, ...VORAUS, ...(insel === '1' ? VORAUS_LAGER : [])].map(u => new URL(u, import.meta.url).href);
+  if (insel !== '1') import('./feldzug/reise.js?v=n0.128').then(m => m.vorausladen(insel)).catch(() => {});
   // Bilder der Figuren (modelle_packen.py): große oder kleine, wie es die Grafikstufe gleich verlangt. Beim allerersten Mal ist sie offen
   if (stufe) try {
     const B = await fetch(new URL('../../modelle/figuren56/bilder.json', import.meta.url)).then(r => r.json());
@@ -85,12 +88,27 @@ async function menue({ zurueck = false } = {}) {
   const ab = new AbortController(), nurHier = { signal: ab.signal };
   let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
   let wahl = null;         // Heldenerschaffung im Menü (heldenwahl.js), ihr Element geht mit dem Menü
-  const zumSpiel = () => { ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.weg(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
+  let weiter = null;       // { insel, von, an }: dort steht der Held im Feldzug (feldzug/ort.js), null: er beginnt im Lager
+  const zumSpiel = () => { ortSetzen(); ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.weg(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
   let M;
-  try { M = await import('../menue/menue.js?v=n0.127' + (lauf > 1 ? '&n=' + lauf : '')); }   // ab dem zweiten Mal frisch
+  try { M = await import('../menue/menue.js?v=n0.128' + (lauf > 1 ? '&n=' + lauf : '')); }   // ab dem zweiten Mal frisch
   catch (e) { console.error(e); zumSpiel(); return; }
+  // Der Feldzug geht dort weiter, wo der Held zuletzt stand. Ein Ort in der Adresse (?karte, ?insel) geht vor, ein Gast folgt dem Ersteller
+  const O = await import('./feldzug/ort.js?v=n0.128').catch(e => { console.warn('Ort des Helden nicht geladen', e); return null; });
+  function feldzugZeigen() {
+    const q = new URLSearchParams(location.search), fest = q.has('insel') || q.has('karte') || q.has('messen');
+    try { weiter = O?.letzterOrt() || null; if (fest && ((q.get('karte') || 'elbfurt') !== 'elbfurt' || q.get('insel') !== weiter?.insel)) weiter = null; } catch (e) { console.warn('Ort des Helden', e); weiter = null; }
+    const o = hm.querySelector('[data-spiel-ort]'), insel = weiter?.insel || (q.get('karte') || 'elbfurt') === 'elbfurt' && q.get('insel');
+    hm.querySelector('[data-spiel-text]').textContent = weiter ? 'Feldzug fortsetzen' : 'Feldzug beginnen';
+    o.textContent = insel ? window.ladebild?.ort(insel) || '' : ''; o.hidden = !o.textContent;
+  }
+  function ortSetzen() {
+    feldzugZeigen(); const q = new URLSearchParams(location.search); if (!weiter || q.get('gruppe') === 'gast') return;
+    O.ortInAdresse(q, weiter); history.replaceState(null, '', location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
+  }
+  feldzugZeigen();
   // Konto (Anmeldung, fester Held, Werte); fehlt das Modul, geht es ohne Anmeldung weiter
-  const K = await import('./konto/konto.js?v=n0.127').catch(e => { console.warn('Konto nicht geladen', e); return null; });
+  const K = await import('./konto/konto.js?v=n0.128').catch(e => { console.warn('Konto nicht geladen', e); return null; });
 
   // Bewegung reduzieren: gemerkte Wahl, sonst Systemeinstellung
   const ruhigGemerkt = lies(RUHIG);
@@ -165,7 +183,7 @@ async function menue({ zurueck = false } = {}) {
     offen = n ? tafelVon(n) : null;
     for (const t of tafeln) t.hidden = t !== offen;
     document.body.classList.toggle('einstellungen-offen', !!offen);
-    if (!offen) return;
+    if (!offen) { feldzugZeigen(); return; }   // Konto oder Held können gewechselt haben
     einpassen(offen);
     if (fokus) offen.querySelector('[data-code-feld], button.an, .wahl button, .zurueck')?.focus({ preventScroll: true });
   };
@@ -232,7 +250,7 @@ async function menue({ zurueck = false } = {}) {
   // Der Held: Klasse, Waffe, Element aus der Heldenerschaffung; Bild aus der Raum-Tafel im Spiel, sonst Umriss als Platzhalter
   async function heldDaten() {
     try {
-      const [{ KLASSEN, waffeTitel }, { ELEMENTE }, { bereich }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.127'), import('./kampf/elemente.js?v=n0.127'), import('./feldzug/stand.js?v=n0.127')]);
+      const [{ KLASSEN, waffeTitel }, { ELEMENTE }, { bereich }] = await Promise.all([import('./kampf/klassen_daten.js?v=n0.128'), import('./kampf/elemente.js?v=n0.128'), import('./feldzug/stand.js?v=n0.128')]);
       const h = JSON.parse(lies('ashveil.held') || 'null'), K = KLASSEN[h?.klasse];   // wie heldenwahl.heldLesen
       if (!K || K.test) return null;
       const waffe = K.waffen.includes(h.waffe) ? h.waffe : K.waffen[0];
@@ -244,7 +262,7 @@ async function menue({ zurueck = false } = {}) {
     nameFeld.value = i.name || ''; nameFeld.classList.remove('falsch', 'gemerkt');
     kontoZeilen();
     werteZeigen();
-    import('./netz/konto.js?v=n0.127').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
+    import('./netz/konto.js?v=n0.128').then(({ codeVon }) => { profil.querySelector('[data-freundescode]').textContent = codeVon(i.id); }).catch(() => {});
     const bildEl = profil.querySelector('.held-bild img');
     let bild = null; try { bild = JSON.parse(lies(VOR + 'profilbild')); } catch (e) { /* keins */ }
     bildEl.hidden = !bild; if (bild) bildEl.src = bild;
@@ -263,7 +281,7 @@ async function menue({ zurueck = false } = {}) {
   async function profilHeldZeigen(h) {
     if (document.body.classList.contains('ohne-webgl')) return;
     try {
-      const { ProfilHeld } = await import('../menue/profilheld.js?v=n0.127');
+      const { ProfilHeld } = await import('../menue/profilheld.js?v=n0.128');
       profilHeld ||= new ProfilHeld(profil.querySelector('.held-bild'), { ruhig: () => M.ruhigIst(), pixel: lies(GRAFIK) === 'leicht' ? 1 : 2 });
       await profilHeld.zeigen(h ? { klasse: h.klasse, waffe: h.waffeName, element: h.elementName, stufe: h.stufe, farbe: h.farbe } : null);
     } catch (e) { console.warn('Profil: Held in 3D nicht da', e); }
@@ -286,7 +304,7 @@ async function menue({ zurueck = false } = {}) {
   let reiter = 'werte';
   async function werteZeigen(neuLaden = true) {
     try {
-      const [Z, PW] = await Promise.all([import('./konto/zaehler.js?v=n0.127'), import('./konto/profil_werte.js?v=n0.127')]);
+      const [Z, PW] = await Promise.all([import('./konto/zaehler.js?v=n0.128'), import('./konto/profil_werte.js?v=n0.128')]);
       const h = await heldDaten();
       const w = Z.anzeige();
       profil.querySelector('[data-werte]').innerHTML = PW.kachelnBauen(w, h);
@@ -364,7 +382,7 @@ async function menue({ zurueck = false } = {}) {
   // „Aufbrechen“ am Ende beginnt gleich den Feldzug, außer es wartet noch eine Tafel (etwa ein Raum)
   async function heldErschaffen() {
     try {
-      const { Heldenwahl } = await import('./heldenwahl.js?v=n0.127');
+      const { Heldenwahl } = await import('./heldenwahl.js?v=n0.128');
       wahl ||= new Heldenwahl(() => { if (offen === profil) profilZeigen(); heldDaten().then(profilHeldZeigenWennOffen); });
       wahl.oeffnen({ abbrechbar: false, halten: an => M.menueHalten?.(an), aufbruch: !offen ? () => hm.querySelector('[data-spiel]').click() : null });
     } catch (e) { console.warn('Heldenerschaffung im Menü ging nicht, sie kommt beim Spielstart', e); }
@@ -397,12 +415,15 @@ async function menue({ zurueck = false } = {}) {
   const raumTafel = tafelVon('raum'), beiTafel = tafelVon('beitreten');
   const codeFeld = beiTafel.querySelector('[data-code-feld]'), beiKnopf = beiTafel.querySelector('[data-beitreten]'), meldung = beiTafel.querySelector('[data-raum-meldung]');
   const losKnopf = raumTafel.querySelector('[data-raum-los]');
-  let wr = null, gestartet = false;
+  const beginnZeile = raumTafel.querySelector('[data-raum-beginn]');
+  let wr = null, gestartet = false, vomLager = false;   // vomLager: der Ersteller will im Lager beginnen, statt dort, wo sein Held steht
+  const raumOrt = () => vomLager || !weiter ? { insel: '1' } : weiter;
+  beginnZeile.addEventListener('click', e => { const b = e.target.closest('button[data-wert]'); if (!b) return; vomLager = b.dataset.wert === 'lager'; raumAnzeigen(); wr?.profilNeu({ ort: raumOrt().insel }); });
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Profil im Raum: Name sofort, der Held kommt nach (seine Daten brauchen die Spielmodule)
   async function raumProfil() {
-    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.127');
-    return { id: i.id, name: kontoName() || i.name || 'Gast ' + codeVon(i.id).slice(0, 3), klasse: null, held: '' };
+    const i = ichMitId(), { codeVon } = await import('./netz/konto.js?v=n0.128');
+    return { id: i.id, name: kontoName() || i.name || 'Gast ' + codeVon(i.id).slice(0, 3), klasse: null, held: '', ort: raumOrt().insel };
   }
   const heldNachreichen = w => heldDaten().then(h => { if (h && wr === w) w.profilNeu({ klasse: h.klasse, held: `${h.titel} · ${h.element}` }); });
   function raumAnzeigen() {
@@ -417,17 +438,21 @@ async function menue({ zurueck = false } = {}) {
     const mit = wr?.mitspieler.length || 0;
     raumTafel.querySelector('[data-raum-hinweis]').textContent = !code ? 'Raum wird geöffnet …'
       : ersteller ? (mit ? `${mit + 1} von ${wr.plaetze || 4} im Raum. Ihr könnt gemeinsam starten.` : 'Nenne deinen Mitspielern den Code. Sie wählen „Raum beitreten“.')
-      : 'Du bist in der Gruppe. ' + (wr.ersteller?.name || 'Der Ersteller') + ' startet den Feldzug.';
+      : 'Du bist in der Gruppe. ' + (wr.ersteller?.name || 'Der Ersteller') + ' startet den Feldzug' + (+wr.ersteller?.ort > 1 ? ' hier: ' + O.ortsname(wr.ersteller.ort) : '') + '.';
     losKnopf.hidden = !ersteller;
+    beginnZeile.hidden = !ersteller || !weiter || weiter.insel === '1';
+    if (!beginnZeile.hidden) for (const b of beginnZeile.querySelectorAll('button')) { b.classList.toggle('an', (b.dataset.wert === 'lager') === vomLager); if (b.dataset.wert === 'ort') b.textContent = O.ortsname(weiter.insel); }
     losKnopf.disabled = !mit;
     if (offen === raumTafel) einpassen(raumTafel);
   }
   // Start: Warteraum verlassen, das Spiel betritt den Raum wie über einen Einladelink (gleicher Code), mit dem Aufbruch des Menüs
-  function raumStart() {
+  // ort: { insel, von, an }, dort beginnt die Gruppe
+  function raumStart(ort) {
     if (!wr?.code || gestartet) return;
     gestartet = true;
     const q = new URLSearchParams(location.search);
     q.set('raum', wr.code); q.set('gruppe', wr.binErsteller ? 'ersteller' : 'gast');
+    if (ort && O?.offenerOrt(ort.insel)) O.ortInAdresse(q, ort);
     history.replaceState(null, '', location.pathname + '?' + q + location.hash);
     wr.verlassen(); wr = null;
     tafelZeigen(null);
@@ -435,7 +460,7 @@ async function menue({ zurueck = false } = {}) {
   }
   function raumVerlassen() { wr?.verlassen(); wr = null; }
   async function warteraum() {
-    const { Warteraum } = await import('./netz/warteraum.js?v=n0.127');
+    const { Warteraum } = await import('./netz/warteraum.js?v=n0.128');
     raumVerlassen();
     wr = new Warteraum(await raumProfil(), {
       beiAenderung: raumAnzeigen,
@@ -445,15 +470,15 @@ async function menue({ zurueck = false } = {}) {
     return wr;
   }
   // Module schon beim Überfahren holen, dann geht Erzeugen und Beitreten ohne Wartezeit
-  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.127').catch(() => {}); import('./netz/konto.js?v=n0.127').catch(() => {}); };
+  const raumVorladen = () => { import('./netz/warteraum.js?v=n0.128').catch(() => {}); import('./netz/konto.js?v=n0.128').catch(() => {}); };
   for (const k of document.querySelectorAll('#hauptmenue .paar .punkt')) { k.addEventListener('pointerenter', raumVorladen, { once: true }); k.addEventListener('focus', raumVorladen, { once: true }); }
   $('#hauptmenue .punkt[data-raum-neu]').addEventListener('click', async () => {
-    tafelZeigen('raum'); raumVerlassen(); raumAnzeigen();
+    vomLager = false; tafelZeigen('raum'); raumVerlassen(); raumAnzeigen();
     const w = await warteraum();
     await w.erzeugen();
     if (wr === w) { raumAnzeigen(); heldNachreichen(w); }
   });
-  losKnopf.addEventListener('click', () => { if (wr?.starten()) setTimeout(raumStart, 250); });
+  losKnopf.addEventListener('click', () => { const o = raumOrt(); if (wr?.starten(o)) setTimeout(() => raumStart(o), 250); });
   $('#hauptmenue .punkt[data-raum-bei]').addEventListener('click', () => { suche++; raumVerlassen(); codeFeld.value = ''; beiKnopf.disabled = true; meldung.textContent = ''; tafelZeigen('beitreten'); });
   const codeAus = t => String(t || '').replace(/\D/g, '').slice(0, 4);
   // Jede Suche hat eine Nummer: ändert sich der Code währenddessen, bricht die alte ab
@@ -511,8 +536,8 @@ async function menue({ zurueck = false } = {}) {
 
   // Zurück aus dem Spiel: ohne die Einleitung (Zeichen und Menüpunkte gleich da); Konto und Held sind schon geklärt
   const szene = M.menueStarten({ los: () => { M.menueBeenden(); zumSpiel(); }, ohneIntro: zurueck });
-  if (!zurueck) kontoEinstieg().catch(e => console.warn('Konto: Einstieg', e));
+  if (!zurueck) kontoEinstieg().then(feldzugZeigen).catch(e => console.warn('Konto: Einstieg', e));
   await szene;
-  if (!zurueck) setTimeout(vorausLaden, 4000);
+  if (!zurueck) setTimeout(() => vorausLaden(weiter?.insel), 4000);
   else $('#hauptmenue .punkt[data-spiel]')?.focus({ preventScroll: true });
 }

@@ -1,6 +1,6 @@
 // Regionen der Welt. Eine Region ist ein Ordner unter modelle/ mit ihren Inseln (inselN.json, Höhen, Masken, Bausätze); gebaut werden alle
 // von elbfurt.js (?karte=elbfurt&insel=N). Die Nummer einer Insel gibt es nur einmal: Region 1 hat 1–9, Region 2 11–19, Region 3 21–29.
-// Eine neue Region braucht hier einen Eintrag, in ladebild.js die Ortsnamen und in menue/laden/ je Insel ein Bild.
+// Eine neue Region braucht hier einen Eintrag, in ladebild.js die Ortsnamen und in menue/laden/ je Insel ein Bild (1600 × 900, in klein/ dasselbe mit 320 × 180 fürs Tagebuch).
 // Dateinamen in inselN.json gelten im Ordner der Region; mit Ordner davor (elbfurt/lager_neu.glb) kommen sie aus einer anderen.
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 

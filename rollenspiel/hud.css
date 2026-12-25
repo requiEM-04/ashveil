@@ -143,9 +143,9 @@ body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s
 
 /* ---------- Meldungen, Treffer am Helden, Gefallen ---------- */
 #meldung { position: fixed; left: 50%; top: 15%; transform: translateX(-50%); padding: 22px 110px 24px; text-align: center; pointer-events: none; z-index: 3; opacity: 0;
-  background: radial-gradient(closest-side, rgba(6, 7, 7, .34), rgba(6, 7, 7, .2) 50%, transparent); }
+  background: radial-gradient(closest-side, rgba(6, 7, 7, .46), rgba(6, 7, 7, .3) 45%, rgba(6, 7, 7, .1) 75%, transparent); }
 #meldung b { display: block; font: 400 46px/1 var(--display); letter-spacing: .05em; color: #f4e9d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 2px 22px rgba(0, 0, 0, .85); white-space: nowrap; }
-#meldung span { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; font: italic 400 18px/1.2 var(--serif); color: #dcc088; white-space: nowrap; text-shadow: 0 1px 6px #000; }
+#meldung span { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; font: italic 400 18px/1.2 var(--serif); color: #ead2a0; white-space: nowrap; text-shadow: 0 1px 6px #000; }
 #meldung span:empty { display: none; }
 #meldung span::before, #meldung span::after { content: ""; width: 4rem; height: 1px; background: linear-gradient(90deg, transparent, rgba(201, 169, 106, .85)); }
 #meldung span::after { transform: scaleX(-1); }
@@ -172,7 +172,7 @@ body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 #zahlen .zahl.hoch { font-size: calc(35px * var(--hud, 1)); }
 #zahlen .zahl.krit { font-size: calc(40px * var(--hud, 1)); text-shadow: 0 0 18px rgba(255, 60, 30, .7); }
 #zahlen .zahl.eigen { font-size: calc(25px * var(--hud, 1)); }
-#zahlen .zahl.text { font: 400 calc(32px * var(--hud, 1))/1 var(--display); letter-spacing: .04em; }
+#zahlen .zahl.text { font: 400 calc(25px * var(--hud, 1))/1 var(--display); letter-spacing: .04em; transform-origin: 100% 50%; }
 #zahlen .zahl small { margin-left: .3em; font: italic 400 .55em/1 var(--serif); }
 
 /* ---------- Leisten über den Gegnern ---------- */
@@ -198,6 +198,8 @@ body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 /* Große Gegner: Name, Leben, Schwachstellen oben in der Mitte (glockenleib.js, apsis.js) */
 #bossleiste { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; user-select: none; z-index: 5; }
 #bossleiste.an { display: flex; }
+/* dunkler Schleier dahinter: vor hellem Himmel waren Name und Schwachstellen kaum zu lesen */
+#bossleiste::before { content: ""; position: absolute; inset: -20px -90px -18px; z-index: -1; background: linear-gradient(90deg, transparent, rgba(6, 7, 7, .46) 34% 66%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 34% 70%, transparent); mask-image: linear-gradient(transparent, #000 34% 70%, transparent); }
 #bossleiste span { font: 400 22px/1 'Fell SC', serif; letter-spacing: .1em; color: #ece2cf; text-shadow: 0 1px 2px #000, 0 0 16px rgba(0, 0, 0, .95); }
 #bossleiste b { position: relative; display: block; width: min(500px, 60vw); height: 8px; background: rgba(8, 5, 5, .82); box-shadow: 0 0 0 1px #0a0706, 0 0 0 2px rgba(176, 141, 60, .5), 0 4px 16px rgba(0, 0, 0, .7); }
 #bossleiste b::before, #bossleiste b::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -5px; background: #14100c; border: 1px solid #b08d3c; transform: rotate(45deg); }
@@ -207,7 +209,7 @@ body:has(#bossleiste.an) #meldung:not(.ort) { top: 15%; }
 #bossleiste b .nach { background: #e9dcc6; opacity: .7; }
 #bossleiste b .wert { background: linear-gradient(180deg, #cf3540, #9e1c26 45%, #64101a); }
 #bossleiste b em { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(233, 220, 198, .6); }
-#bossleiste .punkte { display: flex; gap: 18px; font: 400 14px/1 'Fell SC', serif; letter-spacing: .06em; color: #ddd0b4; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
+#bossleiste .punkte { display: flex; gap: 18px; font: 400 15px/1 'Fell SC', serif; letter-spacing: .06em; color: #f0e5cd; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
 #bossleiste .punkte u { text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
 #bossleiste .punkte q { quotes: none; display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: #c9a46a; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7), 0 0 5px rgba(201, 164, 106, .7); }
 #bossleiste .punkte q.weg { background: #2a2622; box-shadow: 0 0 0 1px rgba(201, 164, 106, .35); }

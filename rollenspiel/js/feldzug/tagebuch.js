@@ -1,8 +1,9 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
-import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.127';
-import { liste } from './auftraege.js?v=n0.127';
+import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.128';
+import { liste } from './auftraege.js?v=n0.128';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
+const BILDER = new URL('../../menue/laden/klein/', import.meta.url).href;
 
 export class Tagebuch {
   constructor(k, lage, { trinken, vonVorn }) {
@@ -10,7 +11,10 @@ export class Tagebuch {
     if (!this.ort) return;
     // J öffnet und schließt; nimmt J gerade eine Einladung an (netz/tafel.js), hat die Vorrang
     addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.target.matches?.('input, textarea')) setTimeout(() => { if (!e.defaultPrevented) this.umschalten(); }); });
-    this.ort.addEventListener('click', e => { const t = e.target.closest('[data-tat]')?.dataset.tat; if (t) this.tat(t); });
+    this.ort.addEventListener('click', e => {
+      const o = e.target.closest('[data-reise]')?.dataset.reise; if (o) { this.reisen(o); return; }
+      const t = e.target.closest('[data-tat]')?.dataset.tat; if (t) this.tat(t);
+    });
   }
   umschalten() {
     const { eingabe, tafeln } = this.k, knopf = this.pause.querySelector('[data-reiter="tagebuch"]');
@@ -25,8 +29,13 @@ export class Tagebuch {
     if (t === 'vorn') { if (!this.sicher) this.sicher = true; else { this.sicher = false; this.vonVorn(); return; } }
     this.fuellen();
   }
+  // Zu einem bekannten Ort: erster Druck fragt nach, der zweite reist
+  reisen(o) {
+    if (this.ziel !== o) { this.ziel = o; this.warum = ''; } else { this.warum = this.k.dienste.reisen(o); this.ziel = null; if (!this.warum) return; }
+    this.fuellen();
+  }
   // je Bild: beim Öffnen der Pause frisch füllen
-  bild() { const auf = !this.pause.hidden; if (auf && !this.war) { this.sicher = false; this.fuellen(); } this.war = auf; }
+  bild() { const auf = !this.pause.hidden; if (auf && !this.war) { this.sicher = false; this.ziel = null; this.warum = ''; this.fuellen(); } this.war = auf; }
   fuellen() {
     if (!this.ort) return;
     const L = this.lage, teile = [], A = liste(L), hundert = x => Math.round(x * L.verfall * 400);
@@ -46,6 +55,22 @@ export class Tagebuch {
       const d = el('div', 'tb-phiole'); d.append(el('h3', '', L.hat('phiole') ? 'Phiole mit Dämonenblut' : 'Verderbnis'));
       d.append(el('p', '', L.hat('phiole') ? (L.schwur('wacht') ? 'Dein Schwur verbietet dir, davon zu trinken.' : 'Heilt ganz. Bindet dich an die Hölle: Verderbnis +1.') + (L.verderbnis ? ` In dir ist schon Stufe ${L.verderbnis}.` : '') : `Stufe ${L.verderbnis}. Du schlägst ${hundert(VERFALL.schaden)} % härter zu, Heiltränke heilen ${hundert(-VERFALL.trank)} % weniger. Man sieht es dir an.`));
       if (L.hat('phiole') && !L.schwur('wacht')) { const b = el('button', 'klein-knopf', 'Trinken'); b.type = 'button'; b.dataset.tat = 'trinken'; d.append(b); }
+      teile.push(d);
+    }
+    const orte = this.k.dienste.orte?.() || [];
+    if (orte.length > 1) {
+      const d = el('div', 'tb-orte'), regionen = [...new Set(orte.map(o => o.region))]; d.append(el('h3', '', 'Reisen'));
+      if (this.warum) d.append(el('p', 'tb-warum', this.warum));
+      for (const r of regionen) {
+        if (regionen.length > 1) d.append(el('h4', '', r));
+        const g = el('div', 'tb-karten');
+        for (const o of orte.filter(x => x.region === r)) {
+          const b = el('button', 'tb-ort' + (o.hier ? ' hier' : this.ziel === o.insel ? ' frage' : '')), bild = el('img'); b.type = 'button'; b.disabled = o.hier; if (!o.hier) b.dataset.reise = o.insel;
+          bild.src = BILDER + `insel${o.insel}.webp?v=n0.128`; bild.alt = ''; bild.draggable = false;
+          b.append(bild, el('span', '', o.name), el('small', '', o.hier ? 'Du bist hier' : this.ziel === o.insel ? 'Dorthin reisen?' : '')); g.append(b);
+        }
+        d.append(g);
+      }
       teile.push(d);
     }
     if (L.chronik.length) { const d = el('div', 'tb-chronik'); d.append(el('h3', '', 'Was bisher geschah')); const o = el('ol'); for (const c of L.chronik) o.append(el('li', '', c)); d.append(o); teile.push(d); }

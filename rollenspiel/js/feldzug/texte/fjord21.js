@@ -1,7 +1,7 @@
 // Der Kaltfjord, Insel 21: die Sperre. Eine Holzwand quer über den zugefrorenen Fjord, drei erloschene Leuchtfeuer, davor neun Leute, die hinein wollen.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: Die Küstenorte halten im Kaltfjord eine hölzerne Sperre besetzt, dahinter liegen Ankerplatz,
 // Küstenhof und das Tor im Steingang. Torunn, Mikkel und Eskil sind erfunden (namen.js), ebenso die Wartenden.
-import { NAMEN } from '../namen.js?v=n0.127';
+import { NAMEN } from '../namen.js?v=n0.128';
 const { torunn: TO, eskil: ES, mikkel: MI } = NAMEN, person = P => ({ name: P.name, rolle: P.rolle });
 const fertig = L => L.merke('w21_bericht'), sperre = L => L.merke('w21_sperre');
 

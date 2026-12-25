@@ -1,7 +1,7 @@
 // Überzüge der Fjord-Figuren: Eispanzer, Schulterpelz, Fellkappe (modelle/fjord/ueberzug.glb) und das Gerät der Gegner (Harpune, Kettenglied, Mauerring).
 // Ein Überzug ist ein eigenes Netz mit den Knochen der Figur. Er hängt an deren Skelett und macht jede Bewegung mit, die Figur selbst bleibt, wie sie ist.
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.127';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.128';
 
 const ORDNER = new URL('../../../modelle/fjord/', import.meta.url).href;
 // Alles einmal je Besitzer (Gegner einer Insel, Leute einer Insel): { eis_leib, mantel_kaempfer, …, harpune, glied, gewicht }

@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.127';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.128';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.127';
+import { zuf, zw } from './teilchen.js?v=n0.128';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -185,6 +185,7 @@ export const FORMEN = {
 
   // Prall an einem Punkt (Schuss am Schild, Einschlag ins Leere): gegen die Richtung d
   elementPrall(p, d = v3(0, 0, 1), st = 1) {
+    st *= this._ms(0.3);
     const E = this.element, gegen = d.clone().negate();
     if (E.art === 'blitz') { for (let i = 0; i < 3; i++) this._bogen(p.clone(), p.clone().add(v3(zw(-0.5, 0.5), zw(-0.3, 0.5), zw(-0.5, 0.5))), { leben: 0.14, breite: 0.3 * st }); this.blitzLicht(p, E.lichtFunke, 10 * st, 10, 3); this.ton('knistern', { dauer: 0.15, gain: 0.15 * st }, p); return; }
     if (E.art === 'wasser') {
@@ -217,6 +218,7 @@ export const FORMEN = {
   // Geschoss von a nach b mit tempo m/s (Leuchtspur + Rauchfaden; Blitz: ein Kopf zieht einen Leitpfad nach). Welt-Zeit.
   // Der Treffer kommt vom Spiel nach a.distanceTo(b) / tempo Sekunden. nadel: dünner (Hexer, Streuladung)
   elementGeschoss(a, b, tempo = 40, st = 1, { nadel = false, prall = false } = {}) {
+    st *= this._ms(0.2);
     const E = this.element, d = b.clone().sub(a).normalize(), flug = Math.max(0.04, a.distanceTo(b) / tempo);
     if (E.art === 'blitz') {
       const kopf = a.clone(), alt = a.clone();
@@ -248,6 +250,7 @@ export const FORMEN = {
   // Wer getroffen wird, rechnet das Spiel (Front bei 0,5 + (weite − 0,5) · t / dauer). Welt-Zeit.
   // stoff: Feuer-Ring ohne Feuerring (Flammen), stattdessen stehender Rauchring aus dem Schweif-Stoff (Berserker Durchschlag)
   elementWelle(m, richtung = 0, halb = Math.PI, weite = 4, st = 1, { tempo = 13, stoff = false } = {}) {
+    st *= this._ms(0.3);
     const E = this.element, dauer = weite / tempo, ring = halb >= Math.PI - 0.01, y0 = m.y;
     const punktAuf = (a, rr) => { const x = m.x + Math.sin(richtung + a) * rr, z = m.z + Math.cos(richtung + a) * rr; return v3(x, this._bodenY(x, z, y0), z); };
     const zufA = () => (ring ? zw(-Math.PI, Math.PI) : zw(-halb, halb));
@@ -265,7 +268,8 @@ export const FORMEN = {
       if (fr) {
         const abkl = glatt((u - 0.7) / 0.3);
         fr.form({ radius: r, hoehe: (0.55 + 0.5 * st) * (1 - 0.6 * abkl) + 0.05, breite: 0.22 + 0.1 * u }); fr.U.kraft.value = 1.6 * (1 - 0.7 * abkl); fr.U.rauch.value = 0.4 + 0.6 * abkl; fr.U.deck.value = 1 - 0.8 * abkl;
-        if (dt > 0 && zuf() < 0.6) { const a = zufA(), q = punktAuf(a, r + 0.2), dd = v3(Math.sin(richtung + a), 0, Math.cos(richtung + a)); this.ballen.setzen({ p: q.setY(q.y + 0.25), v: dd.multiplyScalar(zw(1.5, 3)).add(v3(0, zw(0.4, 1), 0)), leben: zw(0.9, 1.6), groesse: [0.2, zw(0.6, 1.0)], deck: 0.8, farbe: E.rauchT, glut: 0.6, glutAb: 2.2, auftrieb: 0.5, luft: 1.5 }); }
+        // hinter dem Ring brennt der Boden kurz nach (bis n0.126 einzelne Rußballen, sie standen als dunkle Kugeln in der Luft)
+        if (dt > 0 && u < 1) for (let i = this.anzahl(e, 'b', 34 * st, dt); i > 0; i--) this.feld.setzen({ p: punktAuf(zufA(), r - 0.1), hoehe: zw(0.45, 0.95) * st, breit: zw(0.7, 1.1), dauer: zw(0.5, 0.95), ein: 0.06, aus: 0.4 });
       } else if (dt > 0 && r - letzt > (ring ? 0.8 : 0.55)) {
         letzt = r;
         const n = Math.min(ring ? 10 : 5, Math.max(1, Math.round((ring ? Math.PI * 2 : halb * 2) * r / 1.2)));

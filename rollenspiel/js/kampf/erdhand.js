@@ -3,7 +3,7 @@
 // Nicht gespiegelt: nur von den Zaubern in erdbild.js gerufen, die selbst gespiegelt werden.
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, ERDBILD, ERDHAND)
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.127';
+import { zuf, zw } from './teilchen.js?v=n0.128';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -84,7 +84,7 @@ export const ERDHAND = {
   // krallt sich halten s fest, zerspringt. F = Fuß des Helden (die Hand steht ihm gegenüber und fällt auf ihn zu)
   _riesenhand(F, M, dauer, { schlag = 0.25, halten = 2 } = {}) {
     const zu = v3(F.x - M.x, 0, F.z - M.z), dist = zu.length(); if (dist < 0.1) zu.set(0, 0, 1); zu.normalize();
-    const g = klemm(dist * 0.3, 1.5, 4), az = Math.atan2(zu.x, zu.z), p = this._erdBoden(M.clone().addScaledVector(zu, -g * 1.75).setY(M.y + 1)), A = this.erd, E = this.element, h = { weg: false, los: null, g, p };
+    const g = klemm(dist * 0.3, 1.5, 4) * this._ms(0.4), az = Math.atan2(zu.x, zu.z), p = this._erdBoden(M.clone().addScaledVector(zu, -g * 1.75).setY(M.y + 1)), A = this.erd, E = this.element, h = { weg: false, los: null, g, p };
     const H = new Steinhand(A.hand, { leucht: 1.6 }), GRUND = -0.13, S0 = { neig: -0.12, hand: -0.35, faust: 0.06 };
     this.bei(dauer * 0.06, () => {
       if (h.weg) return;

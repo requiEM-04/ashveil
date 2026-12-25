@@ -1,7 +1,7 @@
 // Der Feldzug in Zahlen: Zeit im Spiel, eigene Siege, große Gegner, Niederlagen. Steht im Tagebuch und im Schlussbild jedes Akts.
 // Speicher: Bereich „bilanz“ (stand.js), „Feldzug von vorn“ setzt ihn zurück (geschichte.js). Bietet an: k.dienste.bilanz() → [Text, …]
-import { bereich, sichern } from './stand.js?v=n0.127';
-import { SCHWERE } from './schwierigkeit.js?v=n0.127';
+import { bereich, sichern } from './stand.js?v=n0.128';
+import { SCHWERE } from './schwierigkeit.js?v=n0.128';
 
 const LEER = { zeit: 0, siege: 0, grosse: 0, gefallen: 0 }, MERKEN = 20;   // s Spielzeit zwischen zwei Speicherungen
 const S = () => bereich('bilanz', LEER);

@@ -5,7 +5,7 @@
 // Parameter: ?gast = ohne Anmeldung spielen (nur dieser Tab, für Prüfungen), ?konto=lokal = ohne Server, ?profil=x = getrennte Speicher.
 import { CONFIG } from '../../../js/config.js';
 import { textPruefen } from '../../../js/filter.js';
-import { supabaseLaden } from './supabase_laden.js?v=n0.127';
+import { supabaseLaden } from './supabase_laden.js?v=n0.128';
 
 const P = new URLSearchParams(location.search);
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '');
@@ -89,7 +89,7 @@ export async function anmelden(name, passwort, neu = false) {
 }
 // Abmelden: offene Werte noch schicken, dann Sitzung, Konto-Abbild und den Helden dieses Kontos aus dem Browser nehmen
 export async function abmelden() {
-  try { const z = await import('./zaehler.js?v=n0.127'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
+  try { const z = await import('./zaehler.js?v=n0.128'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
   const sb = await client();
   try { await sb?.auth.signOut({ scope: 'local' }); } catch (e) { /* egal */ }
   ich = null; token = null;
@@ -148,6 +148,6 @@ export async function abgleichen() {
   else if (lokal) held = heldMischen(await heldFestlegen(lokal), lokal);  // Gast-Held (oder offener) wird der Held des Kontos, Stufe bleibt
   if (held) schreib(SPEICHER.held, held); else schreib(SPEICHER.held, null);
   // Gast-Werte dieses Browsers und Offenes gehen als Paket ins Konto (zaehler.js zählt sie als Zuwachs)
-  import('./zaehler.js?v=n0.127').then(z => z.senden()).catch(() => {});
+  import('./zaehler.js?v=n0.128').then(z => z.senden()).catch(() => {});
   return held;
 }

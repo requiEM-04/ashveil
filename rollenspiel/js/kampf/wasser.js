@@ -4,10 +4,11 @@
 // Schaum ist ein echtes Netz (schaum.webp), das mit der Menge zuwächst und beim Vergehen zu Fäden zerfällt.
 // Feste Pools, Shader beim Start gebaut. Farben je Sorte (wasserFarben), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.127';
-import { zuf } from './teilchen.js?v=n0.127';
-import { JETZT } from './elementfarben.js?v=n0.127';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip } from './bilderbuch.js?v=n0.127';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.128';
+import { zuf } from './teilchen.js?v=n0.128';
+import { JETZT } from './elementfarben.js?v=n0.128';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip } from './bilderbuch.js?v=n0.128';
+import { vornMaske } from '../durchsicht.js?v=n0.128';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, reflect, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin, abs,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal, positionView } = T.TSL;
 
@@ -340,7 +341,7 @@ class Arme {
     const n1 = vor.mul(cos(wv)).sub(vec3(0, 1, 0).mul(sin(wv))), nor = n1.mul(cos(w)).add(quer.mul(sin(w)));
     const dick = B.y.mul(pow(max(float(1).sub(v.mul(0.985)), 0.001), 0.72)).mul(float(1).add(sin(v.mul(38).sub(t.mul(7)).add(A.y)).mul(0.05)).add(smoothstep(0.12, 0, v).mul(0.5)).add(sin(w.mul(3).add(v.mul(9)).add(A.y)).mul(0.2).mul(A.z)));   // Blut: gedrehte Grate wie eine Lanze
     const welt = mitte.add(nor.mul(dick)), vw = varying(welt), vn = varying(nor), vA = varying(A), vv = varying(v), vL = varying(B.x);
-    const m = material(T.DoubleSide); m.depthWrite = true; m.vertexNode = clip(welt);
+    const m = material(T.DoubleSide); m.depthWrite = true; m.vertexNode = clip(welt); const vorn = vornMaske(vw); if (vorn) m.maskNode = vorn;   // Handy: Arme zwischen Kamera und Held verdecken ihn nicht
     m.colorNode = Fn(() => {
       const F = sorte(vA.z), um = uv().y.mul(ZWEIPI), q = vec2(vv.mul(vL).mul(0.3).sub(t.mul(0.22)).add(vA.y), uv().y);
       const s = oberflaeche(normalize(vn), q, smoothstep(0.16, 0, vv).mul(0.8).add(0.06), float(0.92), null, { boden: true, ort: vw, wellig: 1.1, sorte: F });
