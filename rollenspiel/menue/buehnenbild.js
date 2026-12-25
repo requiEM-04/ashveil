@@ -1,4 +1,4 @@
-// Bausteine für die Heldenbühne (heldenbuehne.js): Nachbearbeitung (Leuchten, Tonwert), Bilderbuch-Schwaden, Arme, Blitze, Boden, Kulisse, Funken.
+// Bausteine für die Heldenbühne (heldenbuehne.js): Nachbearbeitung (Leuchten, Tonwert), Bilderbuch-Schwaden, Blitze, Boden, Kulisse, Funken.
 // Klassisches three wie das Menü (ColorManagement aus): Farben von Hand linear. Die Bildfolgen sind dieselben wie im Spiel (texturen/effekte,
 // js/kampf/bilderbuch.js), hier in GLSL gelesen. Nichts davon legt beim Zeigen neue Stücke an, alles steht ab dem Aufbau bereit.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
@@ -20,11 +20,11 @@ const VORMULT = { transparent: true, depthWrite: false, blending: THREE.CustomBl
 // ---------- Bildblätter: vier Graubilder in einer Datei, ein Nebenprozess packt sie zu RGBA ----------
 export const BLAETTER = {
   oel: { sp: 8, ze: 8, b: 192, h: 192 }, luft: { sp: 8, ze: 6, b: 192, h: 192 }, flamme: { sp: 8, ze: 4, b: 128, h: 256, schleife: true },
-  schwade: { sp: 8, ze: 8, b: 160, h: 160, schleife: true, n: 32 }, schaedel: { sp: 8, ze: 6, b: 192, h: 192 }, krone: { sp: 8, ze: 8, b: 192, h: 192 },
+  schwade: { sp: 8, ze: 8, b: 160, h: 160, schleife: true, n: 32 }, krone: { sp: 8, ze: 8, b: 192, h: 192 },
   spritzer: { sp: 8, ze: 8, b: 160, h: 160, n: 32 }, erdstoss: { sp: 8, ze: 8, b: 192, h: 192, n: 32 }, blitzfigur: { sp: 3, ze: 2, b: 512, h: 512 },
   fels: { sp: 1, ze: 1, b: 1024, h: 1024, kachel: true }, kruste: { sp: 1, ze: 1, b: 1024, h: 1024, kachel: true },
 };
-const KLEIN = { oel: 0.75, luft: 0.5, flamme: 0.75, schwade: 0.5, schaedel: 0.75, krone: 0.75, spritzer: 0.5, erdstoss: 0.5, blitzfigur: 0.5, fels: 0.5, kruste: 0.5 };
+const KLEIN = { oel: 0.75, luft: 0.5, flamme: 0.75, schwade: 0.5, krone: 0.75, spritzer: 0.5, erdstoss: 0.5, blitzfigur: 0.5, fels: 0.5, kruste: 0.5 };
 export class Blaetter {
   constructor(klein) { this.klein = klein; this.da = {}; this.warten = []; this.nr = 0; this.offen = new Map(); }
   async packen(o) {
@@ -105,37 +105,11 @@ export class Schwarm {
 }
 const SCHWARZ = [0.01, 0.01, 0.01];
 
-// ---------- Arme: wachsen rund um den Helden aus dem Boden. art 0 Fangarm (Wasser), 1 Lanze (Blut), 2 Felszacke (Erde) ----------
-export class Arme {
-  constructor(szene, n = 9) {
-    const g = new THREE.InstancedBufferGeometry(), R = 14, L = 44, p = [], ix = [];
-    for (let j = 0; j <= L; j++) for (let i = 0; i <= R; i++) p.push(i / R, j / L, 0);
-    for (let j = 0; j < L; j++) for (let i = 0; i < R; i++) { const a = j * (R + 1) + i; ix.push(a, a + 1, a + R + 1, a + 1, a + R + 2, a + R + 1); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
-    const r = wuerfel(91), s = new Float32Array(n * 4); for (let i = 0; i < n; i++) { s[i * 4] = i / n * 6.2832 + r() * 0.5; s[i * 4 + 1] = r(); s[i * 4 + 2] = r(); s[i * 4 + 3] = i * 1.7; }
-    g.setAttribute('saat', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
-    this.u = { wuchs: { value: 0 }, zeit: { value: 0 }, art: { value: 0 }, farbe: { value: new THREE.Color() }, rand: { value: new THREE.Color() }, glut: { value: 1 }, haupt: { value: new THREE.Vector3(-0.45, 0.7, 0.55).normalize() } };
-    const m = new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.DoubleSide, toneMapped: false,
-      vertexShader: `attribute vec4 saat; uniform float wuchs, zeit; uniform int art; varying vec3 vn, vw; varying float vt, vk; ${RAUSCH}
-        vec3 mitte(float t) { float a = saat.x, h, vorn = smoothstep(.05, .75, sin(a)); vec3 aus = vec3(cos(a), 0., sin(a)), qu = vec3(-aus.z, 0., aus.x);
-          if (art == 0) { h = (1.5 + saat.y * .9) * (1. - .72 * vorn); float w = t * t; return aus * (1.25 + saat.z * .35 - .62 * w + sin(t * 4. + zeit * 1.6 + saat.w) * .16 * t) + qu * (sin(t * 3.4 - zeit * 1.9 + saat.w * 2.) * .30 * t + 1.1 * w * (saat.y - .5)) + vec3(0., h * sin(t * 1.9) - .06, 0.); }
-          if (art == 1) { h = (1.7 + saat.y) * (1. - .85 * vorn); return aus * (1.35 + saat.z * .4 - t * (.55 + saat.z * .3)) + qu * t * (saat.y - .5) * .5 + vec3(0., h * t - .05, 0.); }
-          h = (.55 + saat.y * .75) * (1. - .5 * vorn); return aus * (.95 + saat.z * .55 + t * (.22 + saat.z * .25)) + qu * t * (saat.y - .5) * .4 + vec3(0., h * t - .08, 0.); }
-        void main() { float w = clamp(wuchs * 1.5 - saat.z * .5, 0., 1.), t = position.y, tt = t * w, a = position.x * 6.2832;
-          vec3 c = mitte(tt), ta = normalize(mitte(tt + .01) - c), u = normalize(cross(ta, vec3(.13, .2, .97))), v = cross(ta, u);
-          float r = art == 0 ? .105 * (1. - .4 * smoothstep(.05, .75, sin(saat.x))) * pow(1. - t * .96, .8) * (.8 + .5 * saat.y) : art == 1 ? .036 * (1. - t) * (1. + .5 * sin(t * 30. + saat.w) * (1. - t)) + .004 : (.17 + .13 * saat.y) * pow(1. - t, .75);
-          r *= smoothstep(0., .12, w); if (art == 2) { float sn = floor(mod(position.x * 6. + .001, 6.)); a = floor(position.x * 6. + .001) / 6. * 6.2832 + saat.w; r *= .72 + .62 * h31(vec3(sn, floor(t * 7.) * 1.7, saat.w)); a += (h31(vec3(sn + 3., floor(t * 7.), saat.w)) - .5) * .5; }
-          vn = cos(a) * u + sin(a) * v; vec3 p = c + vn * r; vw = p; vt = t; vk = w; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-      fragmentShader: `uniform vec3 farbe, rand, haupt; uniform float glut, zeit; uniform int art; varying vec3 vn, vw; varying float vt, vk; ${RAUSCH}
-        void main() { if (vk < .01 || vw.y < -.02) discard; vec3 n = art == 2 ? normalize(cross(dFdx(vw), dFdy(vw))) : normalize(vn), z = normalize(cameraPosition - vw); if (dot(n, z) < 0.) n = -n;
-          float r = rausch(vw * (art == 2 ? 9. : 14.)) * .6 + rausch(vw * 31.) * .4; if (art != 2) n = normalize(n + (vec3(rausch(vw * 22.), rausch(vw * 22. + 7.), rausch(vw * 22. + 13.)) - .5) * .55);
-          float d = max(dot(n, haupt), 0.), f = pow(1. - max(dot(n, z), 0.), 3.), s = pow(max(dot(n, normalize(haupt + z)), 0.), art == 2 ? 12. : 70.);
-          vec3 c = farbe * (.10 + d * 1.5) * (.5 + r) + s * (art == 2 ? .12 : 1.9) * mix(vec3(1.), rand, .3) + rand * f * (art == 2 ? .22 : .9) * glut;
-          c += rand * smoothstep(.62, .78, r) * (art == 2 ? (1. - vt) * 2.2 : .25) * glut; gl_FragColor = vec4(c, 1.); }` });
-    this.netz = new THREE.Mesh(g, m); this.netz.frustumCulled = false; this.netz.visible = false; szene.add(this.netz);
-  }
-  stellen(art, farbe, rand) { this.u.art.value = art; this.u.farbe.value.copy(lin(farbe)); this.u.rand.value.copy(lin(rand)); }
-  bild(wuchs, zeit, glut = 1) { this.u.wuchs.value = wuchs; this.u.zeit.value = zeit; this.u.glut.value = glut; this.netz.visible = wuchs > 0.004; }
+// Weg eines Blitzes von einem Punkt zum anderen, fest je Saat: der Blitz und das Glas, zu dem er erstarrt (gestalten_buehne.js), nehmen denselben
+export function zickzack(von, bis, teile, saat) {
+  const r = wuerfel(saat * 97 + 3), lang = von.distanceTo(bis), punkte = [], q = new THREE.Vector3(); let x = 0, y = 0;
+  for (let i = 0; i <= teile; i++) { const t = i / teile, h = Math.sin(t * Math.PI) ** 0.5; x += (r() - 0.5) * 0.42; y += (r() - 0.5) * 0.42; x *= 0.80; y *= 0.80; punkte.push(new THREE.Vector3().lerpVectors(von, bis, t).add(q.set(x, y * 0.3, y).multiplyScalar(h * lang * 0.16))); }
+  return punkte;
 }
 
 // ---------- Blitze: schwarzer Riss mit leuchtendem Saum, zwei Lagen eines Bands ----------
@@ -151,18 +125,15 @@ export class Blitze {
         vec3 c = (hell * saum * 3.4 + farbe * hof * 2.2) * vk; gl_FragColor = vec4(c * (1. - kern * .96), kern * min(1., vk * 1.4)); }` });
     this.netz = new THREE.Mesh(g, m); this.netz.frustumCulled = false; this.netz.renderOrder = 14; this.netz.visible = false; szene.add(this.netz);
   }
-  // liste: { von, bis, breit, kraft, saat }
+  // liste: { von, bis, breit, kraft, saat }; weg: fertige Punkte statt von, bis, saat; ast: Zweig ohne schwarzen Kern
   bild(liste, kam) {
-    const { teile } = this, P = this.g.attributes.position, S = this.g.attributes.seite, K = this.g.attributes.staerke, a = new THREE.Vector3(), d = new THREE.Vector3(), z = new THREE.Vector3(), q = new THREE.Vector3(), vor = new THREE.Vector3(); let k = 0;
+    const { teile } = this, P = this.g.attributes.position, S = this.g.attributes.seite, K = this.g.attributes.staerke, d = new THREE.Vector3(), z = new THREE.Vector3(), vor = new THREE.Vector3(); let k = 0;
     for (let b = 0; b < this.n; b++) {
       const o = liste[b]; if (!o || o.kraft < 0.01) { for (let i = 0; i <= teile * 2 + 1; i++) K.setX(k++, 0); continue; }
-      if (o.an?.[0].punkte) { const v = o.an[0].punkte[Math.round(o.an[1] * teile)]; o.bis.add(v).sub(o.von); o.von.copy(v); }   // Ast: sitzt genau am Stamm
-      const r = wuerfel(o.saat * 97 + 3), lang = o.von.distanceTo(o.bis), punkte = []; let x = 0, y = 0;
-      for (let i = 0; i <= teile; i++) { const t = i / teile, h = Math.sin(t * Math.PI) ** 0.5; x += (r() - 0.5) * 0.42; y += (r() - 0.5) * 0.42; x *= 0.80; y *= 0.80; punkte.push(a.lerpVectors(o.von, o.bis, t).add(q.set(x, y * 0.3, y).multiplyScalar(h * lang * 0.16)).clone()); }
-      o.punkte = punkte;
+      const punkte = o.weg || zickzack(o.von, o.bis, teile, o.saat);
       for (let i = 0; i <= teile; i++) {
         vor.copy(punkte[Math.min(teile, i + 1)]).sub(punkte[Math.max(0, i - 1)]).normalize(); z.copy(kam.position).sub(punkte[i]).normalize(); d.crossVectors(vor, z).normalize().multiplyScalar(o.breit * (1 - 0.55 * i / teile));
-        for (const s of [-1, 1]) { P.setXYZ(k, punkte[i].x + d.x * s, punkte[i].y + d.y * s, punkte[i].z + d.z * s); S.setXY(k, s, i / teile + (o.an ? 2 : 0)); K.setX(k++, o.kraft); }
+        for (const s of [-1, 1]) { P.setXYZ(k, punkte[i].x + d.x * s, punkte[i].y + d.y * s, punkte[i].z + d.z * s); S.setXY(k, s, i / teile + (o.ast ? 2 : 0)); K.setX(k++, o.kraft); }
       }
     }
     this.netz.visible = liste.some(o => o && o.kraft >= 0.01); if (this.netz.visible) P.needsUpdate = S.needsUpdate = K.needsUpdate = true;

@@ -1,13 +1,15 @@
 // Heldenbühne: der Held groß in der Höhle des Hauptmenüs, für die Klassenwahl und die Wahl des Elements (js/auftakt/).
 // Erst steht dort die neutrale Figur (modelle/figuren56/<figur>.glb), beim Binden wächst vom Herzen her die Fassung des Elements über sie
 // (<figur>_<element>.glb, beide am selben Skelett). Für einen Augenblick zeigt sie die Meisterform (Schritt 7), dann bleibt der Anfang (Schritt 0).
-// Baut auf profilheld.js auf (Skelett, Waffen, Stoff) und auf buehnenbild.js (Leuchten, Schwaden, Arme, Blitze, Boden).
+// Baut auf profilheld.js auf (Skelett, Waffen, Stoff) und auf buehnenbild.js (Leuchten, Schwaden, Blitze, Boden),
+// die Körper je Element (Raben, Glas, Aasblume, Wal, Kathedrale, Herz) stehen in gestalten_buehne.js.
 // Alles hängt an this.zeit und den Schrittweiten, nichts am Zufall des Augenblicks: gleiche Zeit, gleiches Bild (für Filme und Prüfungen).
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
 import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.130';
 import { ELEMENT56 } from '../js/element56_daten.js?v=n0.130';
 import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.130';
-import { lin, RAUSCH, Blaetter, Schwarm, Arme, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.130';
+import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.130';
+import { Gestalten } from './gestalten_buehne.js?v=n0.130';
 
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
@@ -69,18 +71,19 @@ export class HeldenBuehne extends ProfilHeld {
     this.dunst = new Schwarm(sz, this.blaetter, 'schwade', 46, 'dunst', 9);
     this.glut = new Schwarm(sz, this.blaetter, 'oel', 8, 'glut', 12);
     this.flammen = new Schwarm(sz, this.blaetter, 'flamme', 14, 'glut', 11);
-    this.schaedel = new Schwarm(sz, this.blaetter, 'schaedel', 5, 'dunst', 13); this.schaedel.u.boden.value = 0.05;
     this.krone = new Schwarm(sz, this.blaetter, 'krone', 4, 'nass', 11); this.krone.u.boden.value = 0.02;
     this.spritzer = new Schwarm(sz, this.blaetter, 'spritzer', 8, 'nass', 12); this.spritzer.u.boden.value = 0.02;
     this.stoss = new Schwarm(sz, this.blaetter, 'erdstoss', 10, 'dunst', 11); this.stoss.u.boden.value = 0.02;
-    this.schwaerme = [this.dunst, this.glut, this.flammen, this.schaedel, this.krone, this.spritzer, this.stoss];
-    this.arme = new Arme(sz, 11); this.blitze = new Blitze(sz, 9); this.funken = new Funken(sz, leicht ? 260 : 420, leicht); this.irr = new Irrlicht(sz);
+    this.schwaerme = [this.dunst, this.glut, this.flammen, this.krone, this.spritzer, this.stoss];
+    this.gest = new Gestalten(sz, this.blaetter); this.blitze = new Blitze(sz, 9); this.funken = new Funken(sz, leicht ? 260 : 420, leicht); this.irr = new Irrlicht(sz);
     this.nach = new Nachbild(r, leicht);
 
     this.front = FRONT(); this.anzuege = {}; this.alt = null; this.neu = null; this.art = null; this.farben = { ...NEUTRAL };
     this.platz = { x: 0.5, y: 0.5, b: 0.6, h: 0.8 }; this.sicht = { hoehe: 2.15, mitte: 0.98, neig: 0.10, gier: 0, fov: 27 }; this.soll = { ...this.sicht }; this.platzSoll = { ...this.platz };
     this.drehung = 0; this.schwung = 0; this.lade = 0; this.ladeSoll = 0; this.tat = null; this.ruck = 0; this.gewaehlt = 0; this.tonwert = 0; this.wechselT = 9; this.gesteEnde = 0; this.herzT = 0; this.warm = 0;
-    this.farbeSetzen(NEUTRAL, true); this.bereit = this.blaetter.fertig(); this.groesse(); this.ziehen();
+    // alle Stoffe jetzt übersetzen lassen, sonst stockt das Bild, wenn eine Gestalt zum ersten Mal auftaucht
+    r.setRenderTarget(this.nach.bild); r.compile(sz, this.kam); r.setRenderTarget(null);
+    this.farbeSetzen(NEUTRAL, true); this.bereit = Promise.all([this.blaetter.fertig(), this.gest.fertig]); this.groesse(); this.ziehen();
   }
 
   // ---------- Maße und Kamera ----------
@@ -128,7 +131,7 @@ export class HeldenBuehne extends ProfilHeld {
   async anzug(klasse, element) {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
-      const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb', K = KLASSE[klasse];
+      const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb';
       const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.130').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
       const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], halter: null };
@@ -198,7 +201,7 @@ export class HeldenBuehne extends ProfilHeld {
   // Vorschau: Licht, Irrlicht und Fugen nehmen die Farbe an, die Figur bleibt neutral; ihre neue Hülle lädt schon
   async element(id) {
     this.art = id; this.farbeSetzen(FARBE[id] || NEUTRAL); const F = this.farbZiel; for (const s of this.schwaerme) s.farben({ pal: F.pal, streu: F.licht, licht: new THREE.Color(1.5, 1.42, 1.3) });
-    this.arme.stellen({ schwarzwasser: 0, blut: 1, grabeserde: 2 }[id] ?? 0, { schwarzwasser: '#0d2226', blut: '#5c0710', grabeserde: '#6b5a48' }[id] || '#222', F.licht); this.blitze.u.farbe.value.copy(lin(F.licht)); this.blitze.u.hell.value.copy(lin(F.hell));
+    this.gest.palette(F.pal.map(lin)); this.blitze.u.farbe.value.copy(lin(F.licht)); this.blitze.u.hell.value.copy(lin(F.hell));
     this.aufglimmen = 1; if (!id || !this.jetzt) return null;
     const A = await this.anzug(this.jetzt, id); if (this.art !== id || this.tat) return A;
     if (this.neu !== A) { this.neu?.zeigen(false); this.neu = A; this.front.frWeit.value = -1; A.zeigen(true); this.warm = 2; this.stoffLauf(A, 0.6); this.raeumen(); }
@@ -261,7 +264,8 @@ export class HeldenBuehne extends ProfilHeld {
     const flack = 0.88 + 0.12 * Math.sin(t * 17) * Math.sin(t * 7.3), puls = 1 + (h > 0.02 && !T ? 0.35 * Math.pow(Math.max(0, Math.sin(this.herzT)), 8) : 0); this.elLicht.intensity = stark * 4.2 * flack * puls; this.elHinten.intensity = stark * 9 * puls;
     this.kulisse.u.ton.value = misch(this.kulisse.u.ton.value, id ? 0.30 + 0.5 * Math.max(h, T ? 1 - glatt(2, 5, k) : 0) : 0, 1 - Math.exp(-dt * 4)); this.kulisse.u.hell.value = 0.52 * (1 - dunkel * 0.8) + (T && k > 0 ? 0.9 * Math.exp(-k * 2.6) : 0);
     // Fugen im Stein
-    this.boden.u.zeit.value = t; this.boden.u.riss.value = T ? (k < 0 ? 0.42 : misch(0.42, 1.15, glatt(0, 0.5, k))) : nachhall ? 1.0 : 0.05 + h * 0.4 + this.aufglimmen * 0.1; this.boden.u.rissKraft.value = T ? (k < 0 ? 1 : misch(1.7, 0.32, glatt(0.8, 4.5, k))) : nachhall ? 0.32 : id ? 0.25 + h * 0.9 : 0;
+    this.boden.u.zeit.value = t; this.boden.u.riss.value = T ? (k < 0 ? 0.42 : misch(0.42, 1.15, glatt(0, 0.5, k))) : nachhall ? 1.0 : 0.05 + h * 0.4 + this.aufglimmen * 0.1; const hoch = (this.huelle.clientWidth || 2) < (this.huelle.clientHeight || 2) ? 0.62 : 1;   // hochkant liegt viel mehr Boden im Bild
+    this.boden.u.rissKraft.value = hoch * (T ? (k < 0 ? 1 : misch(1.7, 0.32, glatt(0.8, 4.5, k))) : nachhall ? 0.32 : id ? 0.25 + h * 0.9 : 0);
     this.boden.u.nass.value = misch(this.boden.u.nass.value, (id === 'schwarzwasser' || id === 'blut') && (T || nachhall) ? 1 : 0, 1 - Math.exp(-dt * 2));
     // Herzschlag beim Halten, wird schneller
     if (h > 0.03 && !T) { const vor = Math.sin(this.herzT); this.herzT += dt * (5 + h * 9); if (vor < 0.9 && Math.sin(this.herzT) >= 0.9 && dt > 0) { this.ruck = Math.max(this.ruck, 0.10 + h * 0.22); this.ton('herz', { kraft: 0.4 + h * 0.6, h }); } }
@@ -274,7 +278,10 @@ export class HeldenBuehne extends ProfilHeld {
     // Bodennebel
     for (let i = 0; i < 9; i++) { const a = i * 0.698 + t * 0.03 * (i % 2 ? 1 : -1), q = 1.25 + (i * 37 % 10) * 0.11, z = Math.sin(a) * q; this.dunst.dazu(Math.cos(a) * q, 0.22, z, 1.5 + (i % 3) * 0.3, t * 7 + i * 9, 0.20 * (T && k > 0 ? klemm(k - 1.2) : 1), { farbe: F.rauch, glut: stark, dreh: i, teil: i % 2, voll: 0.6 }); }
     if (this.wechselT < 9) for (let i = 0; i < 10; i++) { const a = i * 0.63 + 0.2, x = this.wechselT; this.dunst.dazu(Math.cos(a) * 0.34, 0.25 + i * 0.17, Math.sin(a) * 0.3 + 0.18, 0.75 + (i % 3) * 0.2, x * 26 + i * 7, 0.55 * glatt(0, 0.3, x) * (1 - glatt(0.7, 1.25, x)), { farbe: [0.05, 0.066, 0.06], glut: 0.8, dreh: i * 1.3, teil: i % 2, voll: 0.7 }); }
-    if (id && !nachhall) this.element_laden(t, h, T, brust); this.arme.bild(0, t); this.boden.fleck.visible = false; let blitze = [];
+    if (id && !nachhall) this.element_laden(t, h, T, brust); this.boden.fleck.visible = false; let blitze = [];
+    // Gestalten: Vorboten schon beim Antippen, beim Wechsel ziehen sich die alten erst zurück
+    this.hub = (this.hub || 0) + dt * h * 0.55; if (T || nachhall) { this.vorArt = id; this.vorWert = 1; } else if (this.vorArt !== id) { this.vorWert = (this.vorWert || 0) - dt * 4.5; if (this.vorWert <= 0) { this.vorArt = id; this.vorWert = 0; } } else this.vorWert = Math.min(1, this.vorWert + dt * 1.1);
+    const zu = T ? T.t - TAT.zurueck : nachhall ? 99 : -9; this.gest.bild(this.vorArt, { B: this, t, T, h, b: brust, hub: this.hub, v: T ? (k > 0 ? 0 : 1) : nachhall ? 0 : misch(0.42 * glatt(0, 1, this.vorWert), 1, h), k: nachhall ? 99 : k, zu, rest: nachhall ? 1 : T ? glatt(0.3, 1.6, zu) : 0 });
     let ziel = 0, blitz = 0;
     if (T) {
       N.ring.value = k > 0 ? k * 1.5 : -1; N.stoss.value = k > 0 ? Math.exp(-k * 3.2) * (ruhig ? 0.3 : 1) : 0; N.zug.value = k < 0 ? -1.4 * glatt(0, TAT.knall, T.t) * (ruhig ? 0.3 : 1) : 0; ziel = k < 0 ? 0.10 * glatt(0, TAT.knall, T.t) : 0.10 * Math.exp(-k * 7);
@@ -291,43 +298,40 @@ export class HeldenBuehne extends ProfilHeld {
     this.szene.environmentIntensity = 0.45 * (1 - dunkel * 0.8);
   }
   staub(k, F) { for (let i = 0; i < 12; i++) { const a = i * 0.5236 + 0.2, r = 0.7 + 2.3 * (1 - Math.exp(-k * 2.6)), vorn = Math.sin(a) > 0.3 ? 0.55 : 1; this.dunst.dazu(Math.cos(a) * r, 0.18 + k * 0.05, Math.sin(a) * r, (0.6 + r * 0.42) * vorn, k * 20 + i * 11, 0.5 * vorn * Math.exp(-k * 1.4), { farbe: F.rauch, glut: Math.exp(-k * 1.5) * 1.2, dreh: i * 2, teil: i % 2, voll: 0.8 }); } }
-  // Vorboten beim Halten, je Element
+  // Vorboten beim Halten, je Element. Die Körper dazu (Raben, Scherben, Blätter, Kugeln, Türme, Tropfen) stellt gestalten_buehne.js
   element_laden(t, h, T, b) {
     const s = T ? 0 : h; if (s < 0.02) return;
-    if (this.art === 'schwarzfeuer') for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.5; this.flammen.dazu(Math.cos(a) * 0.62, 0.28 * s, Math.sin(a) * 0.62, 0.85 * s, t * 24 + i * 9, s, { glut: 0.9, dreh: 0 }); }
-    if (this.art === 'pesthauch' || this.art === 'grabeserde') for (let i = 0; i < 7; i++) { const a = i * 0.9 + t * 0.6; this.dunst.dazu(Math.cos(a) * 0.6, 0.3 + 0.5 * s * ((i * 0.37) % 1), Math.sin(a) * 0.6, 0.9, t * 12 + i * 5, 0.45 * s, { farbe: this.farbe.rauch, glut: s, dreh: i, teil: i % 2, voll: 0.7 }); }
+    if (this.art === 'schwarzfeuer') for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.5; this.flammen.dazu(Math.cos(a) * 0.62, 0.20 * s, Math.sin(a) * 0.62, 0.62 * s, t * 24 + i * 9, s, { glut: 0.9, dreh: 0 }); }
+    if (this.art === 'pesthauch' || this.art === 'grabeserde') for (let i = 0; i < 7; i++) { const a = i * 0.9 + t * 0.6; this.dunst.dazu(Math.cos(a) * 0.6, 0.3 + 0.5 * s * ((i * 0.37) % 1), Math.sin(a) * 0.6, 0.9, t * 12 + i * 5, 0.32 * s, { farbe: this.farbe.rauch, glut: s, dreh: i, teil: i % 2, voll: 0.7 }); }
   }
-  aus_feuer(k, t, T, b) {   // brennendes schwarzes Öl: platzt, dann Flammen rundum und Ruß dahinter
-    this.glut.dazu(b.x, b.y + 0.15, b.z - 0.6, 4.6, k * 24, 1 - glatt(1.6, 2.6, k), { glut: 1 }); this.glut.dazu(b.x, b.y - 0.25, b.z + 0.3, 2.2, 4 + k * 40, 0.9 * (1 - glatt(0.35, 0.8, k)), { glut: 1, dreh: 1.1 });
-    const w = glatt(0.05, 0.5, k) * (1 - glatt(3.6, 5.2, k)); for (let i = 0; i < 13; i++) { const a = i * 0.4833 - 0.4, vorn = Math.sin(a) > 0.2, r = 0.92 + (i % 3) * 0.22, g = (vorn ? 0.62 : 1.45) * (1 + (i * 7 % 5) * 0.12) * w; this.flammen.dazu(Math.cos(a) * r, g * 0.40, Math.sin(a) * r - 0.1, g, t * 25 + i * 11, w, { glut: 1.05 }); }
-    for (let i = 0; i < 7; i++) { const l = (k * 0.45 + i / 7) % 1; this.dunst.dazu(Math.sin(i * 2.4) * 0.8, 1.3 + l * 1.7, -0.95 + Math.cos(i * 1.7) * 0.2, 1.1 + l, t * 9 + i * 8, 0.26 * w * Math.sin(l * Math.PI), { farbe: [0.012, 0.008, 0.007], glut: 0.35, dreh: i, teil: i % 2, voll: 0.95 }); }
+  aus_feuer(k, t, T, b) {   // Aufflammen, niedrige Glut am Boden, Ruß hinter den Schwingen
+    this.glut.dazu(b.x, b.y - 0.10, b.z - 0.3, 2.6, 2 + k * 34, 1 - glatt(0.5, 1.0, k), { glut: 1, dreh: 1.1 });
+    const w = glatt(0.05, 0.4, k) * (1 - glatt(3.4, 4.8, k)); for (let i = 0; i < 12; i++) { const a = i * 0.5236 + 0.2, vorn = Math.sin(a) > 0.2, r = 0.98 + (i % 3) * 0.20, g = (vorn ? 0.36 : 0.74) * (1 + (i * 7 % 5) * 0.12) * w; this.flammen.dazu(Math.cos(a) * r, g * 0.40, Math.sin(a) * r - 0.1, g, t * 25 + i * 11, w * 0.9, { glut: 1 }); }
+    for (let i = 0; i < 7; i++) { const l = (k * 0.40 + i / 7) % 1; this.dunst.dazu(Math.sin(i * 2.4) * 1.3, 0.7 + l * 1.6, -1.25 + Math.cos(i * 1.7) * 0.2, 1.1 + l, t * 9 + i * 8, 0.22 * w * Math.sin(l * Math.PI), { farbe: [0.012, 0.008, 0.007], glut: 0.35, dreh: i, teil: i % 2, voll: 0.95 }); }
   }
-  aus_blitz(k, t, T, b, L) {   // der Himmel reißt: Blitze in den Helden, schwarze Risse im Stein
-    const f = this.boden.f; this.boden.fleck.visible = true; f.wuchs.value = glatt(0, 0.35, k) * 1.2; f.kraft.value = (1 - glatt(2.5, 4.6, k)) * (0.8 + 0.2 * Math.sin(t * 31)); const v = new THREE.Vector3(), takt = [0, 0.38, 0.8, 1.25, 1.75];
-    takt.forEach((a, i) => {
-      const x = k - a; if (x < 0 || x > 0.5) return; const w = i * 2.4 + 0.6, saat = i * 13 + Math.floor(x * 14) + 1, kraft = Math.exp(-x * 4.2) * (this.gedaempft() ? 0.5 : 1.15), breit = 0.21 * (1 - x * 1.5) + 0.03;
-      const von = v.clone().set(Math.cos(w) * 1.9, 4.6, -1.1 + Math.sin(w) * 0.4), bis = i ? v.clone().set(Math.cos(w * 1.7) * 1.05, 0.02, Math.sin(w * 1.7) * 0.5 - 0.35) : b.clone(); const stamm = { von, bis, breit, kraft, saat }; L.push(stamm);
-      // zwei Äste je Schlag, sie zweigen vom Stamm ab
-      for (let j = 0; j < 2; j++) { const u = 0.32 + j * 0.26, ab = von.clone().lerp(bis, u), s = (j ? -1 : 1) * (i % 2 ? -1 : 1); L.push({ von: ab, bis: ab.clone().add(v.set(s * (0.9 + 0.3 * j), -1.1 - 0.4 * j, -0.2)), breit: breit * 0.5, kraft: kraft * 0.7, saat: saat + 50 + j, an: [stamm, u] }); }
-    });
-    const nach = k > 1.9 && k < 4.2 ? Math.floor(k * 5) : 0; if (nach && nach % 2) L.push({ von: b.clone(), bis: b.clone().add(v.set(Math.cos(nach) * 0.7, Math.sin(nach * 1.3) * 0.7, 0.3)), breit: 0.06, kraft: 0.7, saat: nach });
-    for (let i = 0; i < 8; i++) this.dunst.dazu(Math.cos(i * 0.8) * 0.9, 0.5 + i * 0.22, -0.45 + Math.sin(i * 0.8) * 0.4, 1.7, t * 10 + i * 7, 0.42 * Math.exp(-k * 0.9), { farbe: [0.012, 0.007, 0.024], glut: 0.9 * Math.exp(-k * 1.6), dreh: i, teil: i % 2, voll: 0.9 });
+  aus_blitz(k, t, T, b, L) {   // Einschläge auf den Wegen, die gleich danach als Glas stehen bleiben
+    const f = this.boden.f; this.boden.fleck.visible = true; f.wuchs.value = glatt(0, 0.35, k) * 1.2; f.kraft.value = (1 - glatt(2.5, 4.6, k)) * (0.8 + 0.2 * Math.sin(t * 31));
+    Gestalten.EINSCHLAG.forEach((a, i) => { const x = k - a; if (x < 0 || x > 0.5) return; const kraft = Math.exp(-x * 5) * (this.gedaempft() ? 0.5 : 1.15 * (0.75 + 0.25 * Math.cos(x * 60))), breit = 0.21 * (1 - x * 1.5) + 0.03; for (const K of this.gest.kette(i, b)) L.push({ weg: K.punkte, breit: breit * K.breit, kraft: kraft * (K.breit < 1 ? 0.7 : 1), ast: K.breit < 1 }); });
+    const nach = k > 1.9 && k < 4.2 ? Math.floor(k * 5) : 0; if (nach && nach % 2) L.push({ von: b.clone(), bis: b.clone().add(new THREE.Vector3(Math.cos(nach) * 0.7, Math.sin(nach * 1.3) * 0.7, 0.3)), breit: 0.06, kraft: 0.7, saat: nach });
+    for (let i = 0; i < 8; i++) this.dunst.dazu(Math.cos(i * 0.8) * 0.9, 0.5 + i * 0.22, -0.65 + Math.sin(i * 0.8) * 0.4, 1.7, t * 10 + i * 7, 0.30 * Math.exp(-k * 1.2), { farbe: [0.012, 0.007, 0.024], glut: 0.9 * Math.exp(-k * 1.6), dreh: i, teil: i % 2, voll: 0.9 });
   }
-  aus_pest(k, t, T, b) {   // Gas quillt zu Totenschädeln auf
-    [[-0.95, 1.75, -0.35, 1.7, 0.10], [0.95, 1.95, -0.45, 1.9, 0.34], [0.05, 2.35, -0.8, 2.3, 0.62]].forEach(([x, y, z, g, a], i) => { const q = k - a; if (q > 0) this.schaedel.dazu(x * (1 + q * 0.08), y - 0.55 + q * 0.12, z, g, q * 17, 0.95 * (1 - glatt(2.3, 2.9, q)), { farbe: [0.21, 0.27, 0.070], glut: 0.12, voll: 0.92, dreh: x * -0.1 }); });
-    const w = (1 - glatt(2.4, 4.6, k)); for (let i = 0; i < 16; i++) { const a = i * 0.39 + t * 0.35, r = 0.75 + (i % 4) * 0.28; this.dunst.dazu(Math.cos(a) * r, 0.3 + (i % 5) * 0.24, Math.sin(a) * r * 0.8 - 0.1, 1.15 + (i % 3) * 0.25, t * 13 + i * 6, (Math.sin(a) > 0.25 ? 0.14 : 0.34) * w * glatt(0, 0.3, k), { farbe: this.farbe.rauch, glut: 0.45, dreh: i * 1.7, teil: i % 2, voll: 0.75 }); }
+  aus_pest(k, t, T, b) {   // Sporen quellen aus dem aufbrechenden Kelch
+    const w = 1 - glatt(2.4, 4.6, k); for (let i = 0; i < 14; i++) { const a = i * 0.449 + t * 0.35, r = 0.85 + (i % 4) * 0.30; this.dunst.dazu(Math.cos(a) * r, 0.25 + (i % 5) * 0.22 + 0.10 * k, Math.sin(a) * r * 0.8 - 0.2, 1.15 + (i % 3) * 0.25, t * 13 + i * 6, (Math.sin(a) > 0.25 ? 0.08 : 0.24) * w * glatt(0.15, 0.6, k), { farbe: this.farbe.rauch, glut: 0.45, dreh: i * 1.7, teil: i % 2, voll: 0.75 }); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047, q = k - 0.16; if (q > 0) this.dunst.dazu(Math.cos(a) * (0.4 + q * 1.1), 1.0 + q * 0.7, Math.sin(a) * (0.4 + q * 0.8) - 0.1, 0.9 + q * 0.7, q * 26 + i * 5, 0.55 * Math.exp(-q * 2.6), { farbe: [0.10, 0.15, 0.03], glut: 1.2, dreh: i, teil: i % 2, voll: 0.6 }); }
   }
-  aus_wasser(k, t, T, b) {   // Fangarme aus dem Stein, dazu die Krone
-    this.arme.bild(glatt(0, 0.75, k) * (1 - glatt(2.5, 3.5, k)), t, 1); const w = [0.045, 0.09, 0.095]; this.krone.dazu(0, 0.55, 0.45, 1.5, k * 34, 0.8 * (1 - glatt(1.2, 1.5, k)), { farbe: w, glut: 1, voll: 0.8 }); this.krone.dazu(0, 1.2, -0.5, 3.4, k * 26, 1 - glatt(1.8, 2.2, k), { farbe: w, glut: 0.8, voll: 0.9 });
-    this.spritzer.dazu(b.x, b.y, b.z + 0.3, 1.9, 2 + k * 40, 0.8 * (1 - glatt(0.35, 0.75, k)), { farbe: w, glut: 1 }); const q = T.t - TAT.zurueck; if (q > -0.6 && q < 1.6) for (let i = 0; i < 4; i++) this.spritzer.dazu(Math.cos(i * 1.57 + 0.5) * 1.1, 0.5, Math.sin(i * 1.57 + 0.5) * 0.9, 1.2, (q + 0.6) * 20, 1 - glatt(1.0, 1.5, q), { farbe: w, glut: 0.8, teil: i % 2 });
+  aus_wasser(k, t, T, b) {   // Krone beim Aufbruch, dazu je eine, wo ein Wal auf- und wieder eintaucht
+    const w = [0.045, 0.09, 0.095]; this.krone.dazu(0, 0.95, -0.5, 2.7, k * 30, 1 - glatt(1.5, 1.9, k), { farbe: w, glut: 0.8, voll: 0.9 });
+    this.spritzer.dazu(b.x, b.y, b.z + 0.3, 1.9, 2 + k * 40, 0.8 * (1 - glatt(0.35, 0.75, k)), { farbe: w, glut: 1 });
+    for (const [ab, x, z, g] of this.gest.platscher()) { const q = k - ab; if (q > 0 && q < 1.8) this.krone.dazu(x, g * 0.36, z, g, q * 32, 1 - glatt(1.3, 1.75, q), { farbe: w, glut: 0.9, voll: 0.9 }); }
   }
-  aus_erde(k, t, T, b) {   // Felszacken brechen auf, Dreck fliegt
-    this.arme.bild(glatt(0, 0.28, k) * (1 - glatt(3.0, 4.2, k)), t, 1.2 * Math.exp(-k * 0.7) + 0.2); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3, r = 0.95 + (i % 2) * 0.35; this.stoss.dazu(Math.cos(a) * r, 0.62, Math.sin(a) * r, 1.45 + (i % 3) * 0.2, k * 22 + 0.01, 0.95 * (1 - glatt(1.1, 1.45, k)), { farbe: [0.20, 0.145, 0.095], glut: 0.4, teil: i % 2, voll: 0.95 }); }
-    for (let i = 0; i < 9; i++) this.dunst.dazu(Math.cos(i * 0.7) * 1.2, 0.35 + i * 0.12, Math.sin(i * 0.7) * 0.9 - 0.2, 1.7, t * 8 + i * 5, 0.42 * Math.exp(-k * 0.7), { farbe: this.farbe.rauch, glut: 0.4, dreh: i, teil: i % 2, voll: 0.8 });
+  aus_erde(k, t, T, b) {   // Dreck fliegt, Staub steht um die wachsenden Mauern und noch einmal, wenn sie versinken
+    const w = [0.20, 0.145, 0.095], q = T.t - TAT.zurueck + 0.1; for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3, r = 0.95 + (i % 2) * 0.35; this.stoss.dazu(Math.cos(a) * r, 0.62, Math.sin(a) * r, 1.45 + (i % 3) * 0.2, k * 22 + 0.01, 0.95 * (1 - glatt(1.1, 1.45, k)), { farbe: w, glut: 0.4, teil: i % 2, voll: 0.95 }); }
+    if (q > 0) for (let i = 0; i < 4; i++) this.stoss.dazu((i - 1.5) * 0.95, 0.55, -0.75 - (i % 2) * 0.4, 1.5, Math.max(0, q - i * 0.06) * 20 + 0.01, 0.9 * (1 - glatt(1.0, 1.4, q)), { farbe: w, glut: 0.3, teil: i % 2, voll: 0.95 });
+    const s = Math.exp(-k * 0.7) + (q > 0 ? glatt(0, 0.5, q) * (1 - glatt(0.9, 1.75, q)) : 0); for (let i = 0; i < 9; i++) this.dunst.dazu(Math.cos(i * 0.7) * 1.3, 0.35 + i * 0.11, Math.sin(i * 0.7) * 0.9 - 0.5, 1.7, t * 8 + i * 5, 0.38 * s, { farbe: this.farbe.rauch, glut: 0.4, dreh: i, teil: i % 2, voll: 0.8 });
   }
-  aus_blut(k, t, T, b) {   // Lanzen aus Blut, die über ihm zusammenlaufen, Spritzer, nasse Lache
-    this.arme.bild(glatt(0, 0.22, k) * (1 - glatt(2.6, 3.3, k)), t, 1); const w = [0.10, 0.002, 0.006]; this.spritzer.dazu(b.x, b.y, b.z - 0.45, 3.4, k * 20, 1 - glatt(1.2, 1.55, k), { farbe: w, glut: 0.7 }); this.spritzer.dazu(b.x, b.y - 0.2, b.z + 0.3, 1.7, 3 + k * 40, 0.8 * (1 - glatt(0.3, 0.7, k)), { farbe: w, glut: 0.7, teil: 1 }); this.krone.dazu(0, 0.8, -0.4, 2.6, k * 28, 1 - glatt(1.6, 1.9, k), { farbe: w, glut: 0.7, voll: 0.95 });
-    const q = T.t - TAT.zurueck; if (q > -0.4 && q < 1.4) for (let i = 0; i < 4; i++) this.spritzer.dazu(Math.cos(i * 1.57 + 0.8) * 0.9, 0.45, Math.sin(i * 1.57 + 0.8) * 0.8, 1.1, (q + 0.4) * 22, 1 - glatt(0.9, 1.3, q), { farbe: w, glut: 0.6, teil: i % 2 });
+  aus_blut(k, t, T, b) {   // Spritzer beim Aufbruch und wenn das Herz platzt
+    const w = [0.10, 0.002, 0.006]; this.spritzer.dazu(b.x, b.y - 0.1, b.z - 0.45, 2.7, k * 22, 1 - glatt(0.9, 1.3, k), { farbe: w, glut: 0.7 }); this.krone.dazu(0, 0.7, -0.4, 2.1, k * 28, 1 - glatt(1.5, 1.8, k), { farbe: w, glut: 0.7, voll: 0.95 });
+    const q = T.t - TAT.zurueck + 0.10; if (q > 0 && q < 1.3) { const [x, y, z] = this.gest.herzOrt || [-0.7, 1.6, -0.5]; this.spritzer.dazu(x, y, z + 0.2, 1.7, q * 26, 1 - glatt(0.7, 1.2, q), { farbe: w, glut: 0.8, teil: 1 }); }
   }
 
   // Läuft, solange der Kasten zu sehen ist; hand: Prüfungen und Filme stellen die Zeit selbst (schritt)
@@ -337,7 +341,7 @@ export class HeldenBuehne extends ProfilHeld {
     this.raf = requestAnimationFrame(bild);
   }
   weg() {
-    removeEventListener('pointermove', this._zieht); removeEventListener('pointerup', this._los); removeEventListener('pointercancel', this._los); this.blaetter.weg(); this.nach.weg();
+    removeEventListener('pointermove', this._zieht); removeEventListener('pointerup', this._los); removeEventListener('pointercancel', this._los); this.blaetter.weg(); this.gest.weg(); this.nach.weg();
     for (const g of this.dateien.values()) g.then(g => g.scene?.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k of KARTEN) m[k]?.dispose(); m.dispose(); } }), () => {});
     super.weg();
   }
