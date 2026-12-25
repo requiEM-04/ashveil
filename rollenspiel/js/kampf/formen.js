@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.123';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.127';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,7 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.123';
+import { zuf, zw } from './teilchen.js?v=n0.127';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -303,12 +303,18 @@ export const FORMEN = {
     // Feuer: ein fauchender Flammenstrahl aus einem Stück (bilderbuch.js, Folge strahl), am Ziel leckt er breit auseinander
     const fs = E.art === 'feuer' ? this._nimmFrei('strahl') : null, licht = fs ? this.licht(E.licht, 7) : null, blick = v3();
     if (fs) fs.U.kraft.value = 1.25;
+    const oel = fs && E.oel ? this._oelNimm() : null, wem = oel?.wem; if (oel) { oel.U.flug.value = 1; oel.U.heben.value = 0; oel.U.glut.value = 1.8; }   // Ölfäden winden sich um den Strahl
     this.lauf((e, dt) => {
       const t = e.t, A = punkt(a), Bp = punkt(b), d = Bp.clone().sub(A), L = Math.max(0.1, d.length()); d.normalize();
       const lauf_ = Math.min(1, t / 0.12), k = glatt(t / 0.12) * (1 - glatt((t - dauer) / 0.15)), ende = A.clone().addScaledVector(d, L * lauf_);
       if (dt > 0 && E.art === 'blitz') {
-        if (zuf() < 0.85) this._strahl(A, ende, { held, breite: 0.75 * st * k + 0.1, leben: 0.06, wild: 0.22, neu: [0] });
-        if (zuf() < 0.5) this._bogen(ende.clone(), ende.clone().add(v3(zw(-0.5, 0.5), zw(-0.2, 0.6), zw(-0.5, 0.5))), { leben: 0.1, breite: 0.25 });
+        // straffer Hauptstrang, der alle 0,06 s neu einschlägt, darum zwei lose; am Ziel klafft ein Loch, aus dem Risse schlagen
+        if ((e.ha = (e.ha ?? 0) - dt) <= 0) { e.ha = 0.06; this._strahl(A, ende, { held, breite: 1.35 * st * k + 0.1, leben: 0.1, wild: Math.min(0.12, 0.45 / L), neu: [0] }); }
+        if (zuf() < 0.4) this._strahl(A, ende, { held, breite: 0.5 * st * k + 0.1, leben: 0.08, wild: Math.min(0.2, 1.2 / L), neu: [0] });
+        if (!e.loch && lauf_ >= 1 && t < dauer) { e.loch = this.nimm('kugel'); e.loch.U.tempo.value = 3; }
+        if (e.loch) { e.loch.gruppe.position.copy(ende).addScaledVector(d, -0.1); e.loch.form({ radius: 0.24 * st * k * (1 + 0.15 * Math.sin(t * 45)) + 0.01 }); }
+        if (zuf() < 0.35 * k) this._rissStern(ende, 0.8 * st, 1, { breite: 0.8, leben: 0.12 });
+        if (zuf() < 0.5) this._funkenB(ende, 2, { v1: 7, l1: 0.35 });
         if (zuf() < 0.15) this.blitzLicht(ende, E.lichtFunke, 12 * st, 10, 3.5);   // Review 3.3: Violett sparsam, Boden nicht fluten
       } else if (dt > 0 && E.art === 'gift') {
         // Gift: Gasstrom mit Tropfen, ohne Hitzeflimmern
@@ -318,6 +324,7 @@ export const FORMEN = {
         if (fs) {
           fs.gruppe.position.copy(A); fs.gruppe.lookAt(blick.copy(A).add(d)); fs.U.deck.value = Math.min(1, k * 1.2);
           fs.form({ schweif: Math.min(4.5, L * lauf_ * 1.05 + 0.3), radius: (0.4 + Math.min(L, 5) * 0.05) * st * (0.4 + 0.6 * k) });
+          if (oel?.wem === wem && oel) { const U = oel.U; oel.mesh.position.copy(A); U.zur.value.copy(d); U.zeit.value += dt * 1.6; U.laenge.value = L * lauf_ * 0.74; U.radius.value = (0.15 + Math.min(L, 9) * 0.025) * st; U.dick.value = 0.75; U.deck.value = Math.min(1, k * 1.2); }
           // aus der Düse schießen brennende Ballen, die im Flug aufquellen und am Ziel verrauchen
           if (t < dauer) for (let i = this.anzahl(e, 'fb', 75 * k, dt); i > 0; i--) {
             const tempo = zw(12, 17), breit = 0.8;
@@ -329,7 +336,7 @@ export const FORMEN = {
         this.hitze(3, ende, 1.2, 0.6 * k);
       }
       if (dt > 0 && Math.floor(t / 0.25) !== e.k && t < dauer && lauf_ >= 1) { e.k = Math.floor(t / 0.25); this._prallKlein(ende, d, 0.5); }
-      if (t > dauer + 0.16) { if (E.art === 'feuer') this.hitze(3, v3(), 0, 0); if (fs) { this.gib(fs); licht.aus(); } return false; }
+      if (t > dauer + 0.16) { if (e.loch) this.gib(e.loch); if (E.art === 'feuer') this.hitze(3, v3(), 0, 0); if (fs) { this.gib(fs); if (oel) this._oelGib(oel, wem); licht.aus(); } return false; }
     }, true);
   },
   _prallKlein(p, d, st) {

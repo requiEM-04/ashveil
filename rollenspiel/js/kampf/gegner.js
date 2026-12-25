@@ -32,22 +32,26 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.123';
-import * as klang from '../../../js/klang.js?v=n0.123';
-import * as toene from './toene_datei.js?v=n0.123';
-import { AKTIV } from './elemente.js?v=n0.123';
-import { Verkohlen } from './verkohlen.js?v=n0.123';
-import { Held } from '../held.js?v=n0.123';
-import { figurAnziehen } from '../figuren56.js?v=n0.123';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.123';
-import { setzStil, schalt } from './anzeige.js?v=n0.123';
-import { feuerKoerper } from './feuer.js?v=n0.123';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.127';
+import * as klang from '../../../js/klang.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { AKTIV } from './elemente.js?v=n0.127';
+import { Verkohlen } from './verkohlen.js?v=n0.127';
+import { Held } from '../held.js?v=n0.127';
+import { figurAnziehen } from '../figuren56.js?v=n0.127';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.127';
+import { setzStil, schalt } from './anzeige.js?v=n0.127';
+import { feuerKoerper } from './feuer.js?v=n0.127';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.123';
-import { KONSTRUKT } from './konstrukt.js?v=n0.123';
-import { KRUGWERFER } from './krugwerfer.js?v=n0.123';
-import { SIECHER } from './siecher.js?v=n0.123';
-import { LAEUFER } from './laeufer.js?v=n0.123';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.127';
+import { KONSTRUKT } from './konstrukt.js?v=n0.127';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.127';
+import { SIECHER } from './siecher.js?v=n0.127';
+import { LAEUFER } from './laeufer.js?v=n0.127';
+import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.127';
+import { HARPUNIER } from './harpunier.js?v=n0.127';
+import { NACHTGAENGER } from './nachtgaenger.js?v=n0.127';
+import { erfroren } from './erfroren.js?v=n0.127';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -88,6 +92,9 @@ const ARTEN = {
   krugwerfer: KRUGWERFER,   // eigene Datei: wirft Krüge mit faulem Wasser im Bogen, denkt selbst (eigen.denken)
   laeufer: LAEUFER,   // eigene Datei: umkreist den Helden, stürmt eine angezeigte Bahn entlang und ist danach außer Atem
   siecher: SIECHER,   // eigene Datei: aufgedunsen, speit, rennt schwer verletzt los und platzt (eigen.letzter)
+  losgerissener: LOSGERISSENER, kettenmeister: KETTENMEISTER,   // Kaltfjord: Eisenkette als Peitsche und im Bogen
+  harpunier: HARPUNIER,   // Kaltfjord: Harpune am Seil, wer getroffen wird, wird herangezogen
+  nachtgaenger: NACHTGAENGER,   // Kaltfjord: schleicht im Dunkeln heran, meidet Feuerschein und brennt darin
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
@@ -127,6 +134,7 @@ const ARTEN = {
       schild: { leben: 60, wieder: 9, taumel: 2.5 }, stoss: { nah: 2.8, weite: 3.6, schaden: 10, wucht: 2.0, warn: 0.45, pause: 5, clip: 'Zauber_Feuerball_Wurf', neu: ['Magister_Stoss', 14] },
       ruf: { erst: 4, pause: 12, zahl: 2, clip: 'Zauber_Ulti', neu: ['Magister_Ruf', 24] } } },
 };
+ARTEN.erfroren = erfroren(ARTEN.leib);   // Kaltfjord: Leib im Eispanzer
 // Figuren 5.6: Farbfaktor für Kleidung (rot, grün, blau) und Helligkeit der Haut, reihum
 const TOENE = [[[1, 1, 1], 1], [[0.78, 0.79, 0.84], 0.86], [[1.12, 1.04, 0.92], 1.06], [[0.88, 0.95, 0.86], 0.94], [[1.02, 0.9, 0.84], 0.9]];
 // Zustände der Fernkämpfer (übrige wie bei allen)
@@ -212,6 +220,7 @@ function umrissGeometrie(teile) {
   return geo;
 }
 
+const MEHR_LEBEN = 0.35;   // Gruppen auf den Inseln: so viel mehr halten sie je weiterem Spieler im Raum aus (zaeh)
 // Welle n: 2 + n Kämpfer (höchstens 5), ab Welle 2 einer davon der Hauptmann. Im Raum je weiterer Spieler ein Kämpfer mehr
 // (Raum bis vier: bis 8 Gegner); dafür sind immer 7 Kämpfer vorgebaut, bei allen gleich (Gäste zeigen sie nach Nummer)
 const WELLEN = (n, spieler = 1) => {
@@ -532,6 +541,7 @@ export class Gegner {
     g.kapsel.setzen(V(0, -50, 0));
     g.held.huelle.visible = false;
     g.held.huelle.position.y = -50;
+    if (g.laterne) g.laterne.licht.intensity = 0;
     g.fall?.zurueck(); g.fall = null; g.w.eigen?.schlafen(this, g);
     g.schweif.an = false;
     g.leiste.classList.remove('an');
@@ -643,7 +653,9 @@ export class Gegner {
     }
     return best;
   }
-  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
+  // Zu mehreren halten die Gruppen der Inseln mehr aus: je weiterer Spieler MEHR_LEBEN, gerechnet als weniger Schaden (große Gegner: mehrSpieler)
+  get zaeh() { return 1 / (1 + MEHR_LEBEN * Math.max(0, (this.spieler || 1) - 1)); }
+  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (g.gr ? this.zaeh : 1) * (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
@@ -1445,7 +1457,9 @@ export class Gegner {
     teil(new T.ConeGeometry(0.085, 0.07, 8), eisen, -0.085);
     teil(new T.TorusGeometry(0.03, 0.006, 4, 10), eisen, -0.03);
     const licht = new T.PointLight('#ffa24a', 4.5, 11, 1.6);
-    licht.position.y = -0.2; obj.add(licht);
+    // Das Licht hängt an der Szene, nicht an der Figur: Verschwand der tote Träger, war ein Licht weniger in der Szene und alle
+    // Shader der Insel entstanden neu (52 auf Insel 5, am Handy ein langer Hänger, 25.12.). Aus heißt hier nur Stärke 0
+    this.szene.add(licht);
     halter.add(obj);
     g.laterne = { halter, obj, licht, grund: 4.5, t: Math.random() * 9 };
   }
@@ -1455,6 +1469,7 @@ export class Gegner {
     L.licht.intensity = g.tot || !g.aktiv ? Math.max(0, L.licht.intensity - dt * 3) : L.grund * (0.88 + 0.08 * Math.sin(L.t * 7.1) + 0.04 * Math.sin(L.t * 17.3));
     L.halter.updateWorldMatrix(true, false);
     L.halter.getWorldQuaternion(L.obj.quaternion).invert();
+    L.licht.position.setFromMatrixPosition(L.halter.matrixWorld); L.licht.position.y -= 0.2;
   }
   // Drohen und Schreien (nur Bild): wer auf dem Lauerring steht, droht ab und zu mit der Klinge, nie zwei zugleich; Hauptmann und
   // Höllengefäß brüllen, wenn sie losstürmen (und nach dem Wiederaufstehen). Im Laufen bewegt sich nur der Oberkörper.

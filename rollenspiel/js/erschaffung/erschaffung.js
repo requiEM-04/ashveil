@@ -4,33 +4,28 @@
 // Bereich „held“ (stand.js), aus dem wirkung.js Kampf und Proben rechnet.
 // Bedienung: Klick oder Tippen wählt, noch einmal oder „Weiter“ bestätigt; am PC auch 1–6, Enter und Rücktaste. Eine Zeile im Bogen führt zurück.
 // Zeichnet höchstens eine 3D-Fläche zugleich (Würfel oder Figur), auf kleinen Bildschirmen steht statt der Figur ihr Bild.
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG } from '../kampf/klassen.js?v=n0.123';
-import { ELEMENTE } from '../kampf/elemente.js?v=n0.123';
-import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.123';
-import { SPEICHER, lies, schreib } from '../konto/konto.js?v=n0.123';
-import { bereich, sichern } from '../feldzug/stand.js?v=n0.123';
-import { PROBEN } from '../feldzug/sachen.js?v=n0.123';
-import { schuetteln, wurfTon } from '../feldzug/probe.js?v=n0.123';
-import { vorab } from '../kampf/toene_datei.js?v=n0.123';
-import { RUBRIKEN, BANDEN, BANDEN_VON, HERKUNFT, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE, NAMEN, FRAGEN, schlusssatz } from './daten.js?v=n0.123';
-import { proben, wurfText, probeText, vollstaendig, herkunftVon } from './wirkung.js?v=n0.123';
-import { zeichen } from './zeichen.js?v=n0.123';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG } from '../kampf/klassen.js?v=n0.127';
+import { ELEMENTE } from '../kampf/elemente.js?v=n0.127';
+import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.127';
+import { WAFFEN_ELEMENT } from '../kampf/waffenelement_daten.js?v=n0.127';
+import { SPEICHER, lies, schreib } from '../konto/konto.js?v=n0.127';
+import { bereich, sichern } from '../feldzug/stand.js?v=n0.127';
+import { PROBEN } from '../feldzug/sachen.js?v=n0.127';
+import { schuetteln, wurfTon } from '../feldzug/probe.js?v=n0.127';
+import { vorab } from '../kampf/toene_datei.js?v=n0.127';
+import { RUBRIKEN, BANDEN, BANDEN_VON, HERKUNFT, KOENNEN, SCHWUERE, MALE, WERTE, WERTE_REIHE, NAMEN, FRAGEN, ZAUBER, schlusssatz } from './daten.js?v=n0.127';
+import { proben, wurfText, probeText, vollstaendig, herkunftVon } from './wirkung.js?v=n0.127';
+import { zeichen } from './zeichen.js?v=n0.127';
+import { heldBild } from '../heldenwahl.js?v=n0.127';
 
-const V = 'n0.123', ORT = new URL('../../', import.meta.url).href;
+const V = 'n0.127', ORT = new URL('../../', import.meta.url).href;
 const bild = n => `${ORT}menue/erschaffung/${n}.webp?v=${V}`;
-const heldBild = k => `${ORT}menue/helden/${k}.webp?v=${V}`;
 const banner = n => new URL(`../../../bilder/banner/${n.replace(/^(ober|unter)_/, '')}.webp?v=${V}`, import.meta.url).href;
 const REIHE = ['rubrik', 'bande', 'herkunft', 'klasse', 'element', 'erste', 'schwur', 'mal', 'werte', 'name'];
 const WUERFEL = 'knochen';   // liegt schon auf dem Tisch, die anderen Würfel (js/wuerfel.js DESIGNS) stehen zur Wahl
 const KLASSEN_WAHL = Object.keys(KLASSEN).filter(k => !KLASSEN[k].test);
 const ELEMENT_WAHL = Object.keys(ELEMENTE).filter(e => ELEMENTE[e].spielbar !== false);
 const TASTEN = ['q', 'e', 'r'];
-// Q und E des Magiers heißen je Element anders (wie waffen.js stand())
-const ZAUBER = {
-  schwarzfeuer: ['Irrlicht-Kette', 'Springt von einem Gegner zum nächsten', 'Glutring', 'Ein Ring aus Feuer um dich'], dunkelblitz: ['Gabelblitz', 'Teilt sich zwischen mehreren Gegnern', 'Blitzsprung', 'Du bist weg, bevor es donnert'],
-  pesthauch: ['Seuche', 'Steckt an, wer danebensteht', 'Faulnebel', 'Eine Wolke, in der keiner lange bleibt'], schwarzwasser: ['Sog', 'Zieht Gegner zusammen', 'Welle', 'Wirft zurück, was vor dir steht'],
-  grabeserde: ['Spitzen', 'Stein bricht unter ihnen hervor', 'Erdwall', 'Eine Mauer, wo keine war'], blut: ['Blutfaden', 'Bindet dich an dein Opfer', 'Aderlass', 'Du gibst Blut und nimmst mehr'],
-};
 // Was die Figur vormacht, solange die Fähigkeit markiert ist
 const CLIPS = {
   krieger: ['Krieger_Sturm', 'Krieger_Konter', 'Krieger_Sprungschlag'], schurke: ['Schurke_Schatten', 'Schurke_Schnitt', 'Schurke_Garde'],
@@ -38,7 +33,8 @@ const CLIPS = {
 };
 export const ersteFaehigkeit = (klasse, element, taste) => {
   const i = TASTEN.indexOf(taste), F = FAEHIG[KLASSEN[klasse]?.kit[i]], Z = ZAUBER[element];
-  return F ? { titel: F.titel, text: F.text } : Z && i >= 0 ? { titel: Z[i * 2], text: Z[i * 2 + 1] } : { titel: '', text: '' };
+  const W = WAFFEN_ELEMENT[element]?.[klasse]?.[taste];   // Krieger, Schurke, Schütze: im Element heißt und wirkt sie anders
+  return F ? { titel: W?.titel || F.titel, text: W?.text || F.text } : Z && i >= 0 ? { titel: Z[i * 2], text: Z[i * 2 + 1] } : { titel: '', text: '' };
 };
 
 const w6 = () => { const u = new Uint32Array(1); do crypto.getRandomValues(u); while (u[0] >= 4294967292); return 1 + u[0] % 6; };
@@ -262,7 +258,7 @@ export class Erschaffung {
   // ---------- Erste Fähigkeit ----------
   zeige_erste() {
     const { klasse, element } = this.h, K = el('div', 'es-erste'), F = el('div', 'es-figur'), L = el('div', 'es-liste');
-    F.style.setProperty('--bild', `url('${heldBild(klasse)}')`); F.style.setProperty('--k', KLASSEN[klasse].farbe);
+    F.style.setProperty('--bild', `url('${heldBild(klasse, element)}')`); F.style.setProperty('--k', KLASSEN[klasse].farbe);
     TASTEN.forEach((t, i) => { const f = ersteFaehigkeit(klasse, element, t), b = el('button', 'es-taste'); b.dataset.id = t; b.style.setProperty('--i', i); b.append(html(`<kbd>${t.toUpperCase()}</kbd><span><b>${f.titel}</b><small>${f.text}</small></span>`)); L.append(b); });
     K.append(F, L); this.mitte.append(K);
     this.auswahl(L, 'erste', { beiWahl: t => this.vormachen(F, TASTEN.indexOf(t)) });
@@ -278,16 +274,21 @@ export class Erschaffung {
     if (klein() || this.ruhig || document.body.classList.contains('ohne-webgl')) return;
     const lauf = this.lauf, { klasse, element } = this.h;
     try {
-      const { ProfilHeld } = await import('../../menue/profilheld.js?v=n0.123'); if (lauf !== this.lauf) return;
+      const { ProfilHeld } = await import('../../menue/profilheld.js?v=n0.127'); if (lauf !== this.lauf) return;
       this.figur ||= new ProfilHeld(kasten, { pixel: 2 });
       await this.figur.zeigen({ klasse, waffe: KLASSEN[klasse].waffen[0], element, farbe: KLASSEN[klasse].farbe, ...(pose ? { pose } : {}) });
     } catch (e) { console.warn('Figur in 3D nicht da, es bleibt das Bild', e); }
   }
 
   // ---------- Spiegel (Element, Name) ----------
+  // Mit Element zeigt er den Helden in seinem Element, und dazwischen schimmert auf, was auf der letzten Stufe aus ihm wird
   spiegel() {
-    const { klasse, element } = this.h, S = el('div', 'es-spiegel'); S.append(html(`<div class="es-glas"><i class="es-ich" style="background-image:url('${heldBild(klasse)}')"></i><i class="es-schein"></i></div><i class="es-rahmen"></i>`));
-    S.classList.toggle('klar', !!element); S.style.setProperty('--el', ELEMENTE[element]?.kante || '#3a4a44'); return S;
+    const S = el('div', 'es-spiegel'); S.append(html('<div class="es-glas"><i class="es-ich"></i><i class="es-schein"></i></div><i class="es-rahmen"></i>')); this.spiegeln(S, this.h.element); return S;
+  }
+  spiegeln(S, element) {
+    const { klasse } = this.h, G = S.querySelector('.es-glas'); S.classList.toggle('klar', !!element); S.style.setProperty('--el', ELEMENTE[element]?.kante || '#3a4a44');
+    G.querySelector('.es-ich').style.backgroundImage = `url('${heldBild(klasse, element)}')`; G.querySelector('.es-bald')?.remove();
+    if (element) { const b = el('i', 'es-bald'); b.style.backgroundImage = `url('${heldBild(klasse, element, true)}')`; G.querySelector('.es-schein').before(b); }
   }
   zeige_element() {
     const K = el('div', 'es-orakel'), S = this.spiegel(), W = el('div', 'es-brett'); W.append(el('canvas'));
@@ -299,9 +300,10 @@ export class Erschaffung {
   async elementWerfen() {
     const n = w6(), id = ELEMENT_WAHL[(n - 1) % ELEMENT_WAHL.length], lauf = this.lauf; this.beschaeftigt = true; this.leiste();
     this.h.element = id; schreib(this.schluessel, this.h);   // vor dem Wurf: neu laden würfelt nicht noch einmal
+    for (const m of [false, true]) new Image().src = heldBild(this.h.klasse, id, m);
     const W = this.mitte.querySelector('.es-brett'); W.hidden = false; await this.rollen(W, [n]); if (lauf !== this.lauf) return;
     const S = this.mitte.querySelector('.es-spiegel'), E = this.mitte.querySelector('.es-elemente');
-    S.style.setProperty('--el', ELEMENTE[id].kante); S.classList.add('klar', 'neu'); E.classList.add('fertig'); E.querySelector(`[data-el="${id}"]`).classList.add('an');
+    this.spiegeln(S, id); S.classList.add('neu'); E.classList.add('fertig'); E.querySelector(`[data-el="${id}"]`).classList.add('an');
     this.sagen('Dein Element ist ' + ELEMENTE[id].name + '. Es bleibt bei dir.');
     await warte(700); if (lauf !== this.lauf) return; W.classList.add('ab'); this.beschaeftigt = false; this.bogenFuellen(); this.leiste();
   }
@@ -419,7 +421,7 @@ export class Erschaffung {
     this.beschaeftigt = true; this.leiste(); const waffe = KLASSEN[h.klasse].waffen[0]; let held = this.fest, satz = '';
     if (!held) {
       held = { klasse: h.klasse, waffe, element: h.element, stufe: 1, xp: 0 };
-      try { const K = await import('../konto/konto.js?v=n0.123'); held = await K.heldFestlegen(held); } catch (e) { console.warn('Held nicht gespeichert', e); schreib(SPEICHER.held, held); }
+      try { const K = await import('../konto/konto.js?v=n0.127'); held = await K.heldFestlegen(held); } catch (e) { console.warn('Held nicht gespeichert', e); schreib(SPEICHER.held, held); }
       // Das Konto hatte schon einen Helden (anderes Gerät): der gilt, die Vergangenheit gehört dann ihm
       if (held.klasse !== h.klasse || held.element !== h.element) satz = `In deinem Konto wartet schon ein Held: ${KLASSEN[held.klasse]?.titel || held.klasse}, ${ELEMENTE[held.element]?.name || held.element}. Er bekommt deine Geschichte.`;
     }
@@ -438,7 +440,7 @@ export class Erschaffung {
   }
 
   vorausLaden(s) {
-    const B = { bande: () => BANDEN_VON(this.h.rubrik || 'kirche').map(b => banner(BANDEN[b].bild)), klasse: () => KLASSEN_WAHL.map(heldBild), herkunft: () => [bild('zettel')], element: () => [bild('spiegel')], schwur: () => Object.keys(SCHWUERE).map(i => bild('siegel_' + i)) }[s];
+    const B = { bande: () => BANDEN_VON(this.h.rubrik || 'kirche').map(b => banner(BANDEN[b].bild)), klasse: () => KLASSEN_WAHL.map(k => heldBild(k)), herkunft: () => [bild('zettel')], element: () => [bild('spiegel')], schwur: () => Object.keys(SCHWUERE).map(i => bild('siegel_' + i)) }[s];
     for (const u of B?.() || []) new Image().src = u;
   }
 }

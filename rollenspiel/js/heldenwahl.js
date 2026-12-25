@@ -3,9 +3,10 @@
 // gilt bis zum Neuladen) und als Rückfall, wenn der Spieltisch nicht lädt. Der Held steht danach fest (Wunsch 15.12.): konto/konto.js legt ihn
 // im Konto fest (angemeldet) und im Browser unter ashveil.held = { klasse, waffe, element, stufe, xp }.
 // Eigenes Menü im Stil des Hauptmenüs, läuft im Hauptmenü (nach der Anmeldung) und im Spiel (Einladelink ohne Held).
-import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.123';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.123';
-import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.123';
+import { KLASSEN, FAEHIG, ULTI_WIRKUNG, ULTI_FORM } from './kampf/klassen.js?v=n0.127';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.127';
+import { WAFFEN_TEXT, waffeTitel } from './kampf/klassen_daten.js?v=n0.127';
+import { ELEMENT56 } from './element56_daten.js?v=n0.127';
 export { WAFFEN_TEXT };
 
 const SCHLUESSEL = 'ashveil.held';
@@ -18,8 +19,8 @@ export const ELEMENT_ZEICHEN = {
   grabeserde: '<path d="M4 25l4.6-11 2.2 4 3.4-12 3.8 9.4 2-3.4 4.6 13z"/><path d="M3 26.6h26V29H3z"/>',
   blut: '<path d="M16 4c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z"/><path d="M12 20a4 4 0 0 0 4 4"/>',
 };
-// Bild je Klasse aus dem Spiel (menue/helden/, neu aufnehmen, wenn sich die Figuren ändern)
-export const heldBild = klasse => new URL(`../menue/helden/${klasse}.webp?v=n0.123`, import.meta.url).href;
+// Bild je Klasse aus dem Spiel (menue/helden/, neu aufnehmen, wenn sich die Figuren ändern). Mit Element: wie der Held am Anfang aussieht, meister: auf der letzten Stufe
+export const heldBild = (klasse, element = null, meister = false) => new URL(`../menue/helden/${klasse}${ELEMENT56[element] ? '_' + ELEMENT56[element] + (meister ? '_12' : '') : ''}.webp?v=n0.127`, import.meta.url).href;
 const svg = inhalt => `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -81,7 +82,7 @@ export class Heldenwahl {
     if (!test) {
       let uhr = 0; const frei = () => { clearTimeout(uhr); halten?.(false); };
       try {
-        const { Erschaffung } = await (this.laedt ||= import('./erschaffung/erschaffung.js?v=n0.123'));
+        const { Erschaffung } = await (this.laedt ||= import('./erschaffung/erschaffung.js?v=n0.127'));
         if (this.vorbei) return;
         this.tisch ||= new Erschaffung({ elementZeichen: ELEMENT_ZEICHEN });
         uhr = setTimeout(() => { if (this.tisch?.offen) halten?.(true); }, 700);
@@ -107,7 +108,7 @@ export class Heldenwahl {
     this.el.querySelector('.zurueck').style.visibility = (n > 1 || this.abbrechbar) && !this.fest ? 'visible' : 'hidden';
     this.el.querySelector('.zurueck').textContent = n === 1 ? 'Abbrechen' : 'Zurück';
     this.el.dataset.seiteJetzt = n;
-    if (n === 3) { const g = this.el.querySelector('.held-gross'); g.style.backgroundImage = `url(${heldBild(this.wahl.klasse)})`; }
+    if (n === 3) { const g = this.el.querySelector('.held-gross'); g.style.backgroundImage = `url(${heldBild(this.wahl.klasse, this.wahl.element)})`; }
     if (n === 2) this.waffenZeigen();
     if (n === 3 && !bleiben) { if (this.test) this.wuerfeln(); else this.wurfVorbereiten(); }
     this.markieren();
@@ -169,7 +170,7 @@ export class Heldenwahl {
     const h = { ...this.wahl };
     this.fest = 'laeuft'; this.markieren();
     let fest = h;
-    try { const K = await import('./konto/konto.js?v=n0.123'); fest = await K.heldFestlegen(h); }
+    try { const K = await import('./konto/konto.js?v=n0.127'); fest = await K.heldFestlegen(h); }
     catch (e) { console.warn('Held nicht gespeichert', e); try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...h, stufe: 1, xp: 0 })); } catch (x) { /* ohne Speicher */ } }
     if (fest.klasse !== h.klasse || fest.element !== h.element) {
       this.el.querySelector('.wurf .hinweis').textContent = 'Dein Konto hat schon einen Helden: ' + (KLASSEN[fest.klasse]?.titel || fest.klasse) + ' · ' + (ELEMENTE[fest.element]?.name || fest.element) + '. Er bleibt.';

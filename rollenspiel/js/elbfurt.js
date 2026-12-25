@@ -11,33 +11,35 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.123';
-import { durchsicht } from './durchsicht.js?v=n0.123';
-import { Wald } from './wald.js?v=n0.123';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.123';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.123';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.123';
-import { spiele } from './kampf/toene_datei.js?v=n0.123';
-import { Irrlicht } from './irrlicht.js?v=n0.123';
-import { Lichtstreifen } from './lichtstreifen.js?v=n0.123';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.123';
-import { leuteSetzen } from './feldzug/leute.js?v=n0.123';
-import { clipDateienDazu, Held } from './held.js?v=n0.123';
-import { figurAnziehen } from './figuren56.js?v=n0.123';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.123';
-import { rauschTextur } from './rauschen.js?v=n0.123';
-import { Bildfiguren } from './bildfiguren.js?v=n0.123';
-import { SICHT } from './sicht.js?v=n0.123';
-import { Sammelzug } from './sammelzug.js?v=n0.123';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.123';
-import { Schattenwurf } from './schattenwurf.js?v=n0.123';
-import { Bewuchs } from './bewuchs.js?v=n0.123';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.123';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.123';
-import { wagenDazu } from './feldzug/reise.js?v=n0.123';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON } from './werkstoffe.js?v=n0.123';
-import { regionVon, datei } from './regionen.js?v=n0.123';
-import { DURCHGANG } from './durchgang.js?v=n0.123';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.127';
+import { durchsicht } from './durchsicht.js?v=n0.127';
+import { Wald } from './wald.js?v=n0.127';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.127';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.127';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.127';
+import { spiele } from './kampf/toene_datei.js?v=n0.127';
+import { Irrlicht } from './irrlicht.js?v=n0.127';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.127';
+import { Schneefall } from './kampf/schneefall.js?v=n0.127';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.127';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.127';
+import { geraetLaden, ueberziehen } from './kampf/ueberzug.js?v=n0.127';
+import { clipDateienDazu, Held } from './held.js?v=n0.127';
+import { figurAnziehen } from './figuren56.js?v=n0.127';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.127';
+import { rauschTextur } from './rauschen.js?v=n0.127';
+import { Bildfiguren } from './bildfiguren.js?v=n0.127';
+import { SICHT } from './sicht.js?v=n0.127';
+import { Sammelzug } from './sammelzug.js?v=n0.127';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.127';
+import { Schattenwurf } from './schattenwurf.js?v=n0.127';
+import { Bewuchs } from './bewuchs.js?v=n0.127';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.127';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.127';
+import { wagenDazu } from './feldzug/reise.js?v=n0.127';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.127';
+import { regionVon, datei } from './regionen.js?v=n0.127';
+import { DURCHGANG } from './durchgang.js?v=n0.127';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -59,7 +61,7 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
-export const REGION = regionVon(INSEL);
+export const REGION = regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
 export const STIMMUNG = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
@@ -72,11 +74,12 @@ export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
   SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
-  leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
+  schneeSetzen(REGION.schnee);
+  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL));   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
   if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'krugwerfer' || G.plaetze.some(p => p.art === 'krugwerfer'))) clipDateienDazu('clips/pfleger_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
-  if (D.marker.gruppen?.some(G => G.art === 'laeufer' || G.plaetze.some(p => p.art === 'laeufer'))) clipDateienDazu('clips/laeufer_clips.glb');
+  if (D.marker.gruppen?.some(G => G.plaetze.some(p => /^(laeufer|nachtgaenger)$/.test(p.art || G.art)))) clipDateienDazu('clips/laeufer_clips.glb');
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(pfad(D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
@@ -84,9 +87,11 @@ export async function laden() {
   HQ = new Float32Array(u.length);
   const k = (h.hmax - h.hmin) / 65535;
   for (let i = 0; i < u.length; i++) HQ[i] = h.hmin + u[i] * k;
+  bodenSetzen(D, hoehe);
   maske.flipY = false; maske.colorSpace = T.NoColorSpace; maske.generateMipmaps = true;
   maske.wrapS = maske.wrapT = T.ClampToEdgeWrapping;
   MASKE = maske; INSEL_BILDER.add(maske);
+  GLATT = D.maske.glatt ? await glattLesen(pfad(D.maske.glatt)).catch(() => null) : null;
   if (D.titel) { TITEL = D.titel; UNTER = D.unter || ''; }
   // Ankunft von der Nachbarinsel (&von=N), sonst der Start der Insel
   const an = ankunftVon(D.marker) || D.marker.start;
@@ -103,9 +108,23 @@ export async function laden() {
 }
 
 // Wasserspiegel der Elbe an (x, z), außerhalb der Wasserfläche null (Waten: Tiefe = Spiegel − Fuß, Rückmeldung Video 16.12.)
+// Blankes Eis (dritte Region): Bild ohne Alpha, ein Bildpunkt je Meter, hell = glatt. Nur wer auf Höhe des Eises steht (y um 0), rutscht
+let GLATT = null;
+async function glattLesen(url) {
+  const b = await new T.ImageLoader().loadAsync(url), c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, w = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < w.length; i++) w[i] = d[i * 4];
+  return { w, nx: c.width, nz: c.height, x0: D.maske.x0, z0: D.maske.z0 };
+}
+export function glatt(x, y, z) {
+  if (!GLATT || y > 0.35 || y < -0.4) return 0;
+  const i = Math.round(x - GLATT.x0), j = Math.round(z - GLATT.z0);
+  return i < 0 || j < 0 || i >= GLATT.nx || j >= GLATT.nz ? 0 : GLATT.w[j * GLATT.nx + i] / 255;
+}
 export function wasserSpiegel(x, z) {
   const w = D?.marker?.wasser; if (!w) return null;
   if (w.flaechen) { const f = w.flaechen.find(f => Math.hypot(x - f.x, z - f.z) < f.r); return f ? f.y : null; }   // Becken und Teiche statt des Flusses
+  if (w.feld) return x > w.feld[0] && x < w.feld[1] && z > w.feld[2] && z < w.feld[3] ? w.y : null;   // offenes Meer (Region 3)
   return x > -560 && x < 540 && z > -46 && z < 74 ? w.y : null;   // Fläche wie das Wasser-Netz in gelaendeBauen (1100 × 120 um −10 | 14)
 }
 
@@ -132,7 +151,7 @@ function bodenMaterial(stufe, land = false) {
   MASKE.anisotropy = stufe === 'hoch' ? 4 : 1;
   const lade = (name, farbe) => {
     const t = dauerBild('boden/' + name, () => {
-      const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + '.webp');
+      const t = new T.TextureLoader().load(TEXTUREN + 'boden/' + name + (globalThis.HANDY?.an ? '_k.webp' : '.webp'));
       t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; t.flipY = false;
       if (farbe) t.colorSpace = T.SRGBColorSpace;
       return t;
@@ -165,7 +184,17 @@ function bodenMaterial(stufe, land = false) {
         if (leicht) If(weit.lessThan(26), () => { n.assign(N.sample(u).level(mip.sub(Math.log2(kachel))).xyz); }); else n.assign(N.sample(u).grad(dx, dy).xyz);
         const oben = w.mul(f.a.mul(f.a).mul(3).add(0.06)).toVar();
         const c = f.rgb.toVar();
-        if (REGION.trocken) { if (art === 'schlamm') schlammHoehe.assign(f.a); }   // Farben wie im Bild, kein Moos
+        if (REGION.schnee) {
+          // Eis ist klar: dieselben Risse noch einmal tiefer im Eis, mit dem Blick verschoben (unter „leicht“ nur die Oberfläche)
+          if (art === 'gras' && !leicht) {
+            const ein = normalize(positionWorld.sub(cameraPosition)), tief = ein.xz.div(ein.y.abs().max(0.22)).mul(0.16).toVar(), q = u.add(tief.div(kachel));
+            const unten = F.sample(q.mul(0.71).add(0.23)).grad(dx.mul(1.6), dy.mul(1.6)).rgb;
+            c.assign(c.add(unten.mul(vec3(0.30, 0.46, 0.52)).mul(f.r.oneMinus())));
+          }
+          // Auf Felshängen bleibt der Schnee in den Tritten liegen
+          if (art === 'fels') c.assign(mix(c, vec3(0.60, 0.65, 0.725), smoothstep(0.50, 0.72, normalWorldGeometry.y.add(f.a.sub(0.5).mul(0.35)).add(g2.g.mul(0.12)))));
+        }
+        else if (REGION.trocken) { if (art === 'schlamm') schlammHoehe.assign(f.a); }   // Farben wie im Bild, kein Moos
         else if (art === 'wald') {
           c.assign(mix(vec3(dot(c, vec3(0.33))), c, 0.72).mul(vec3(0.98, 0.86, 0.78)));   // welkes Laub: weniger Gelb
           const moos = smoothstep(0.02, 0.34, g1.r.negate()).mul(smoothstep(-0.25, 0.3, g2.b)).mul(0.75);
@@ -193,8 +222,17 @@ function bodenMaterial(stufe, land = false) {
     // Pfützen: für Sonne und Feuer rau (glatt gerechnet standen sie als kalkweiße Flecken im Schlamm), dafür spiegelt sich der Himmel darin
     rauheit.assign(mix(mix(quer.z.mul(0.4).add(0.6), 0.6, feucht.mul(0.7)).add(fern.mul(0.2)), 0.95, pfuetze));
     const blick = normalize(positionWorld.sub(cameraPosition)).toVar(), flach = blick.y.abs().oneMinus().toVar();
-    spiegelung.assign(himmelGrund(vec3(blick.x, blick.y.abs(), blick.z)).mul(flach.mul(flach).mul(flach).mul(flach).mul(0.6).add(0.09)).mul(pfuetze));
+    if (REGION.schnee) {
+      // Blankes Eis: glatt, wo keine Risse und kein Reif sind; der Himmel mit dem Nordlicht steht darin
+      const eis = smoothstep(0.35, 0.8, anteil.gras).toVar(), blank = smoothstep(0.42, 0.12, quer.z).mul(eis).toVar();
+      rauheit.assign(mix(rauheit, quer.z.add(fern.mul(0.12)).clamp(0.12, 0.95), eis));
+      normale.xz.mulAssign(eis.mul(0.7).oneMinus());
+      const r = normalize(vec3(blick.x.add(normale.x.mul(0.10)), blick.y.abs().add(0.01), blick.z.add(normale.z.mul(0.10)))).toVar(), f5 = flach.mul(flach).mul(flach).mul(flach).mul(0.62).add(0.05);
+      spiegelung.assign(vec3(0));
+      If(blank.greaterThan(0.01), () => { spiegelung.assign(himmelGrund(r).add(nordlicht(r, leicht ? 1 : 2)).mul(f5).mul(blank)); });
+    } else spiegelung.assign(himmelGrund(vec3(blick.x, blick.y.abs(), blick.z)).mul(flach.mul(flach).mul(flach).mul(flach).mul(0.6).add(0.09)).mul(pfuetze));
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
+    if (REGION.schnee) return summe.rgb.mul(gross.mul(0.5).add(0.5)).mul(mix(float(1), float(0.55), amWasser.mul(anteil.kies)));   // nass ist nur der Kies am offenen Wasser
     return (REGION.trocken ? summe.rgb.mul(mix(vec3(1), SANDTON, 0.8)) : summe.rgb).mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
   })();
   m.roughnessNode = rauheit;
@@ -228,7 +266,8 @@ function wasserMaterial() {
   const seicht = smoothstep(0.9, 0.0, tiefe);
   // Schaumsaum: zerfranst, atmet mit den Wellen
   const saum = smoothstep(0.13, 0.02, tiefe.add(welle.x.mul(0.16)).add(zeit.mul(0.7).add(p.x.mul(0.3)).sin().mul(0.02))).mul(smoothstep(0.42, 0.6, texture(W, p.mul(0.31)).z)).mul(innen);
-  m.colorNode = mix(mix(color('#0b1718'), color('#2c2a1f'), seicht), color('#8f8f86'), saum.mul(0.7));
+  const ton = REGION.schnee ? ['#06141b', '#12303a', '#a9bcc6'] : ['#0b1718', '#2c2a1f', '#8f8f86'];   // Tiefe, seicht, Saum (am Fjord Eisschlamm)
+  m.colorNode = mix(mix(color(ton[0]), color(ton[1]), seicht), color(ton[2]), saum.mul(0.7));
   m.roughnessNode = mix(float(0.09), float(0.8), saum).add(fern.sub(1).mul(0.05).min(0.12));
   return m;
 }
@@ -356,6 +395,7 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   // Knoten. Vorher fand „balken“ in der Vorstadt die 15 Balken im Innern von v_ruine_a (Stürze hingen ohne Mauern in der Luft, Video
   // 16.12. „schwebende Blöcke“) und in der Apsis die Balken der Schuttwand, 17 m neben dem Platz
   const knoten = n => {
+    const bunt = /^banner_(stadt|rom|weisheit|collegium)(.*)$/.exec(n); if (bunt) { const k = knoten('banner_rot' + bunt[2]); return k && tuchFaerben(k, bunt[1]); }
     for (const s of lager) for (const k of s.children) if (k.name === n) return k;
     const doppel = new RegExp('^' + n + '[._]?\\d{3}$');
     for (const s of lager) for (const k of s.children) if (doppel.test(k.name)) return k;
@@ -557,7 +597,7 @@ async function kulisseLaden(gruppe, loader) {
 // Nachbarinseln sind es deren echte Bäume. baeume_fern.webp (Farbe) und baeume_fern_n.webp (Richtung der Zweige): die vier Sorten
 // nebeneinander, zwei Ansichten übereinander, aus den Wald-Modellen gezeichnet.
 function bildBaeumeBauen(liste, [bild, richtung]) {
-  const { texture, attribute, positionGeometry, varying, vec2, vec3, vec4, float, mix, smoothstep, normalize, cameraPosition, cameraViewMatrix, positionView, positionWorld, max, dot } = T.TSL;
+  const { texture, attribute, positionGeometry, varying, vec2, vec3, vec4, float, mix, smoothstep, normalize, cameraPosition, cameraViewMatrix, positionView, positionWorld, max, dot, fract } = T.TSL;
   bild.colorSpace = T.SRGBColorSpace; bild.anisotropy = STUFE === 'leicht' ? 1 : 4; richtung.anisotropy = STUFE === 'leicht' ? 1 : 2;
   // eine Fläche je Baum, Fuß bei 0, 1 × 1; sie dreht sich im Shader um die Hochachse zur Kamera. Das zweite Bild trägt die Richtung der
   // Zweige: so bekommt jede Krone vom Stand der Sonne eine helle und eine dunkle Seite statt einer gleichmäßig grauen Fläche
@@ -575,7 +615,9 @@ function bildBaeumeBauen(liste, [bild, richtung]) {
   const mat = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, alphaTest: 0.45, roughness: 0.95, metalness: 0 });
   mat.positionNode = O.xyz.add(quer.mul(Q.x.mul(A.x))).add(vec3(0, Q.y.mul(O.w), 0));
   const feld = varying(vec2(Q.x.add(0.5).add(A.y).mul(0.25), Q.y.add(A.z).mul(0.5))), seite = varying(vec4(quer.mul(A.x.sign()), A.w)), vorn = varying(zu), tex = texture(bild, feld), r = texture(richtung, feld).xyz.mul(2).sub(1);
-  mat.colorNode = vec4(tex.rgb.mul(seite.w).mul(LAUBTON), tex.a);
+  // Winter: auf den Zweigen, die nach oben zeigen, liegt Schnee, zum Wipfel hin mehr
+  const krone = tex.rgb.mul(seite.w).mul(LAUBTON), last = REGION.schnee ? smoothstep(0.12, 0.62, r.y.add(tex.g.sub(0.12).mul(1.6)).add(fract(feld.y.mul(2)).mul(0.22))) : null;
+  mat.colorNode = vec4(last ? mix(krone, vec3(0.56, 0.62, 0.70), last.mul(0.9)) : krone, tex.a);
   mat.alphaTestNode = mix(float(0.5), float(0.3), smoothstep(60, 260, positionView.z.negate()));
   mat.normalNode = normalize(cameraViewMatrix.mul(vec4(seite.xyz.mul(r.x).add(vec3(0, r.y, 0)).add(vorn.mul(r.z)), 0)).xyz);
   const gegen = max(dot(normalize(positionWorld.sub(cameraPosition)), LUFT.gestirn), 0), g2 = gegen.mul(gegen);
@@ -679,6 +721,10 @@ const NPC = {
   geheilt_a: { farben: { stoff_wams: '#8a7d62', stoff_hose: '#4a4032', strumpf: '#5b5140', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Reden', 'Idle_2'] },
   geheilt_b: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.93, farben: { stoff: '#6a4a2c', leder: '#2a2119', messing: '#8a7a55', haar: '#1b1512' }, stand: ['Leute_Heiler', 'Idle'] },
   ilka: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#3a1216', leder: '#1b1511', messing: '#5a4a35', haar: '#120e0c' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  // Insel 21: Wachführerin im Erker, Lotse am Steg, die Sprecherin der neun Wartenden
+  torunn: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97, farben: { stoff: '#2b3a40', leder: '#2a2119', messing: '#8a7a55', haar: '#8a7f70' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  eskil: { farben: { stoff_wams: '#3a4a58', stoff_hose: '#2f2a24', strumpf: '#3a342b', leder: '#2a2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Leute_Hueften', 'Idle_3'] },
+  sprecherin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.92, farben: { stoff: '#4a3428', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Heiler', 'Idle'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   wachtmeister: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -689,6 +735,7 @@ const NPC = {
   // bleibt weg: unter dem Mantel sähe man nur seine Manschetten, und die hingen wie weiße Blätter über die Hände.
   margarete: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97,
     farben: { stoff: '#141316', leder: '#1b1511', messing: '#8a7a55', haar: '#2a211b' }, stand: ['Leute_Predigt', 'Idle'] },
+  buergerin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.92, farben: { stoff: '#4a3524', leder: '#1b1511', messing: '#5a4a35', haar: '#3a2a1c' }, stand: ['Leute_Heiler', 'Idle'] },   // nach der Brücke oder dem Rat
   stadtwache: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
 };
 // Figuren 5.6 (modelle/figuren56/): fertige Figur je Rolle. ton = Farbfaktor der Kleidung (rot, grün, blau), haut = Helligkeit der Haut,
@@ -701,21 +748,26 @@ const FIGUR = {
   ritter: { datei: 'yahya', groesse: 1.03, ton: [1.2, 0.5, 0.4], haut: 0.8 }, ritter_wund: { datei: 'yahya', groesse: 1.0, ton: [1.0, 0.46, 0.4], haut: 0.7 }, gefangener: { datei: 'kaempfer', groesse: 0.98, ton: [0.95, 0.72, 0.55], haut: 0.85 },   // Insel 13
   vorsteherin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 2.0, 2.7], haut: 0.8 }, bruder: { datei: 'haendler', groesse: 1.02, ton: [0.42, 0.8, 0.92], haut: 0.8 },   // Insel 14
   geheilt_a: { datei: 'heiler', groesse: 0.97, ton: [1.1, 0.95, 0.72], haut: 0.82 }, geheilt_b: { datei: 'margarete', groesse: 0.91, ton: [4.6, 3.7, 2.5], haut: 0.76 },   // Insel 15
+  // Insel 21, pelz: Netze aus modelle/fjord/ueberzug.glb über der Kleidung
+  torunn: { datei: 'margarete', groesse: 0.96, ton: [1.9, 2.5, 2.8], haut: 1.02, pelz: ['mantel_margarete'] }, eskil: { datei: 'haendler', groesse: 0.99, ton: [1.25, 1.5, 1.8], haut: 1 }, sprecherin: { datei: 'margarete', groesse: 0.91, ton: [4.2, 3.0, 2.2], haut: 1 },
+  sitzt_pelz: { datei: 'knecht', groesse: 0.98, ton: [0.8, 0.82, 0.88], haut: 1, pelz: ['kragen_knecht'] }, wartet_frau: { datei: 'margarete', groesse: 0.92, ton: [2.8, 2.6, 2.6], haut: 1.04, pelz: ['mantel_margarete'] }, wartet_mann: { datei: 'kanonier', groesse: 0.99, ton: [0.72, 0.70, 0.72], haut: 1.02, pelz: ['mantel_kanonier'] },
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
-  margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
+  margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' }, buergerin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 1.25, 0.95], haut: 0.96 },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
   sitzt_a: { datei: 'knecht' }, sitzt_b: { datei: 'kanonier', ton: [0.86, 0.90, 0.80], haut: 0.9, groesse: 0.98 },
   steht_a: { datei: 'kanonier', ton: [0.98, 0.86, 0.78], haut: 1.04 }, steht_b: { datei: 'soeldner', ton: [0.80, 0.86, 0.94], haut: 1.05, groesse: 1.02 },
   tross: { datei: 'knecht', ton: [1.0, 0.86, 0.72], haut: 0.92, groesse: 0.96 },
 };
-const figurDef = (art) => FIGUR[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art.replace('_tisch', '')];   // am Tisch sitzen dieselben Leute
+const figurDef = (art) => FIGUR[art.startsWith('verwundeter') ? 'verwundeter' : art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art.replace('_tisch', '')];   // am Tisch sitzen dieselben Leute
 // Vorbild je Datei: Klon des Helden mit den neuen Netzen; die Leute sind Klone davon (Geometrie und Bilder geteilt)
 async function vorbildHolen(vorbilder, vorlage, loader, datei) {
   if (!vorbilder.has(datei)) { const v = vorlage.klon(); vorbilder.set(datei, await figurAnziehen(loader, v, datei) ? v : null); }
   return vorbilder.get(datei);
 }
+const GERAET = {};   // Pelze der dritten Region
 function figurKlonen(vorbild, def) {
   const k = vorbild.klon({}), [r, g, b] = def.ton || [1, 1, 1];
+  for (const n of def.pelz || []) ueberziehen(k, GERAET.fjord?.[n]);
   k.skala = vorbild.skala * (def.groesse || 1); k.breiteSetzen(1);
   k.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(r, g, b); else if (/^Haut/.test(m.name)) m.color.setScalar(def.haut || 1); } });
   k.stufenMass = 0.7; k.tuchBis = 0;   // viele auf einmal: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
@@ -734,7 +786,7 @@ function stoffSetzen(k, stand = null, schritte = 45) {
   }
   fallen(schritte);
 }
-const npcDef = (art) => NPC[art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
+const npcDef = (art) => NPC[art.startsWith('verwundeter') ? 'verwundeter' : art.startsWith('wache') ? 'wache' : art.startsWith('stadtwache') ? 'stadtwache' : art];
 const standVon = (k, l) => l.find(n => k.hat(n)) || 'Idle';
 // Klinge der Wachen: ein Klon des Helden kommt ohne Waffen, jede Wache bekommt ihr eigenes Schwert an die rechte Hand
 const waffeGeben = (k, klinge) => { if (klinge && !k.waffen.schwert) k.waffeAn('schwert', klinge.clone(true), 'R'); };
@@ -778,6 +830,8 @@ const MENGE = {
   steht_b: { farben: { stoff_wams: '#3a3d42', stoff_hose: '#1d1e21', strumpf: '#2a2b2e', leder: '#1b1510', metall: '#8a8c8e', leinen: '#a29a88' }, stand: ['Leute_Reden', 'Idle_1'] },
   tross: { farben: { stoff_wams: '#5e5547', stoff_hose: '#3a342c', strumpf: '#4a4339', leder: '#2b2017', metall: '#55524b', leinen: '#b3a993' }, stand: ['Leute_Hueften', 'Idle_2'] },
 };
+// Insel 21: die neun, die vor der Sperre warten
+MENGE.sitzt_pelz = { ...MENGE.sitzt_a }; MENGE.wartet_frau = { farben: NPC.margarete.farben, stand: ['Leute_Verschraenkt', 'Idle_2'] }; MENGE.wartet_mann = { ...MENGE.steht_a, stand: ['Leute_Hueften', 'Idle_3'] };
 // am Tisch unter den Sonnensegeln: dieselben Leute, Unterarme auf der Platte
 MENGE.sitzt_tisch_a = { ...MENGE.sitzt_a, stand: ['Leute_Tisch', 'Lager_Sitzen', 'Idle_2'] };
 MENGE.sitzt_tisch_b = { ...MENGE.sitzt_b, stand: ['Leute_Tisch_B', 'Lager_Sitzen', 'Idle_1'] };
@@ -1228,9 +1282,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   bodenKollision(welt);
 
   // Fluss
-  if (!REGION.trocken) {
-    const wasser = new T.Mesh(new T.PlaneGeometry(1100, 120).rotateX(-Math.PI / 2), wasserMaterial());
-    wasser.position.set(-10, D.marker.wasser.y, 14);
+  const feld = D.marker.wasser.feld || (REGION.trocken ? null : [-560, 540, -46, 74]);   // [x0, x1, z0, z1]
+  if (feld) {
+    const wasser = new T.Mesh(new T.PlaneGeometry(feld[1] - feld[0], feld[3] - feld[2]).rotateX(-Math.PI / 2), wasserMaterial());
+    wasser.position.set((feld[0] + feld[1]) / 2, D.marker.wasser.y, (feld[2] + feld[3]) / 2);
     wasser.receiveShadow = true; gruppe.add(wasser); DRAUSSEN.push(wasser);
   }
 
@@ -1299,18 +1354,18 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const flammen = [], lichter = [], stellen = new Feuerstellen(gruppe);
   const klein = stufe === 'leicht';
   for (const f of D.marker.feuer) {
-    const gr = f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : f.art === 'fackel' ? 0.16 : f.art === 'glut' ? 0.14 : 0.45;
+    const gr = f.an != null && f.gr ? f.gr : f.art === 'lagerfeuer' ? 1 : f.art === 'leuchtfeuer' ? 0.75 : f.art === 'kohlenbecken' ? 0.28 : f.art === 'fackel' ? 0.16 : f.art === 'glut' ? 0.14 : 0.45;
     const K = feuerKoerper('flamme', { palette: 'feuer', rauch: klein ? 0 : 0.35, tempo: 1.0, saat: flammen.length * 1.9, radius: 0.55 * gr, hoehe: 1.5 * gr, schritte: klein ? 14 : 22 });
     // Glutnest: gehört auf seinen Trümmerhaufen (Marker und Haufen liegen auf Insel 9 einmal 1,6 m auseinander)
     if (f.art === 'glut') { const h = D.teile.find(t => t.art === 'v_glut' && Math.hypot(t.x - f.p[0], t.z - f.p[2]) < 2.5); if (h) f.p = [h.x, h.y + 0.1, h.z]; }
     K.gruppe.position.set(f.p[0], f.p[1] + 0.12, f.p[2]);
-    gruppe.add(K.gruppe); flammen.push(K);
+    gruppe.add(K.gruppe); flammen.push(K); if (f.an != null) K.m = f;   // an (0 … 1) am Marker: ein Feuer, das erst angezündet wird (kampf/sperre.js)
     // Jedes Punktlicht kostet auf allen beleuchteten Flächen (Messung 13.12.: sechs Lichter ~10 % der Bildzeit). Darum:
     // „hoch“ alle, „mittel“ Lagerfeuer + Kochstellen (Leuchtfeuer fern, dort reicht die Glut), „leicht“ nur das Lagerfeuer
     // Kohlenbecken (Insel 4), Fackeln und Glutnester (Insel 9) nie: dort leuchtet ein gemeinsames Licht (marker.lichter)
     const mitLicht = !['kohlenbecken', 'fackel', 'glut'].includes(f.art) && (stufe === 'hoch' || f.art === 'lagerfeuer' || (stufe === 'mittel' && f.art === 'kochfeuer'));
     // Glut, Funken und Rauch überall; der Schein ersetzt das Punktlicht, wo keins steht (kampf/feuerstellen.js)
-    stellen.dazu({ p: new T.Vector3(...f.p), gr, ...FEUERSTELLE[f.art], schein: mitLicht ? null : FEUERSTELLE[f.art]?.schein });
+    stellen.dazu({ p: new T.Vector3(...f.p), gr, ...FEUERSTELLE[f.art], ...(f.an != null ? { m: f, glut: 0 } : {}), schein: mitLicht ? null : f.an != null ? { ...FEUERSTELLE[f.art].schein, weite: 17, hoch: 1.2 } : FEUERSTELLE[f.art]?.schein });
     if (!mitLicht) continue;
     const [st, weit] = f.art === 'lagerfeuer' ? [16, 28] : f.art === 'leuchtfeuer' ? [14, 50] : [5, 12];
     const L = new T.PointLight('#ff9a4a', st, weit, 1.6);
@@ -1318,7 +1373,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // Schatten vom Lagerfeuer kostet sechs Durchgänge (Würfel): nur auf „hoch“ (Messung 13.12.: ohne ihn ~20 % mehr Bilder auf „mittel“)
     L.castShadow = stufe === 'hoch' && f.art === 'lagerfeuer';
     if (L.castShadow) { L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.002; }
-    gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3 });
+    gruppe.add(L); lichter.push({ L, grund: L.intensity, saat: lichter.length * 2.3, m: f.an != null ? f : null });
   }
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
@@ -1339,7 +1394,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   if (D.marker.saeule?.breiten) { const p = D.marker.saeule.p; stellen.dazu({ p: new T.Vector3(p[0], p[1], p[2]), m: D.marker.saeule, funken: 11, schein: { st: 11, weite: 15, farbe: '#ff4522', hoch: 2.2, innen: true } }); }
   stellen.fertig();
   const saeule = D.marker.saeule ? new Hoellentor(gruppe, D.marker.saeule, stufe === 'hoch') : null;
-  const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => glutBauen(gruppe, f.p));
+  const gluten = D.marker.feuer.filter(f => f.art === 'leuchtfeuer').map(f => Object.assign(glutBauen(gruppe, f.p), { m: f }));
   let deko = null;   // Lichtung (Bodennebel-Karten drehen sich mit)
   const uhrKamera = new T.Vector3();   // letzter Ort der Kamera (Irrlicht: nah daran blasser)
   const ausrichten = (kp) => {
@@ -1436,7 +1491,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       karten.push({ art: pl.art, p: pl.p, blick: pl.blick });
       menge.push(m);
       // niemand läuft durch die Menge: schmale Säule je Figur
-      festeSaeule(welt, { x: pl.p[0], y: pl.p[1] + 0.9, z: pl.p[2] }, 0.9, 0.3).setCollisionGroups(GRUPPE_FIGUR);
+      m.saeule = festeSaeule(welt, { x: pl.p[0], y: pl.p[1] + 0.9, z: pl.p[2] }, 0.9, 0.3); m.saeule.setCollisionGroups(GRUPPE_FIGUR);
     }
     bilder.setzen(karten, gruppe);
   };
@@ -1444,7 +1499,8 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     heldRef = vorlage;
     if (M.npc && loader) klinge = await loader.loadAsync(KLINGE).then(g => g.scene, () => null);
     const vorbilder = new Map();   // Figuren 5.6 je Datei; alle zugleich laden
-    const dateien = new Set([...Object.keys(M.npc || {}), ...(M.verwundeter ? ['verwundeter'] : []), ...(renderer ? mengePlan.map(p => p.art) : [])].map(a => figurDef(a)?.datei).filter(Boolean));
+    const dateien = new Set([...Object.keys(M.npc || {}), ...(M.verwundeter || M.liegende ? ['verwundeter'] : []), ...(renderer ? mengePlan.map(p => p.art) : [])].map(a => figurDef(a)?.datei).filter(Boolean));
+    if (loader && REGION.schnee) await geraetLaden(GERAET, loader);
     if (loader) await Promise.all([...dateien].map(d => vorbildHolen(vorbilder, vorlage, loader, d)));
     for (const [name, n] of Object.entries(M.npc || {})) {
       // eigener Körper (koerper: 'frau'): einmal laden, Clips vom Helden; fehlt er, bleibt der Klon des Helden
@@ -1464,8 +1520,9 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       // stehende Leute (Wachen, Margarete): schmale Säule, sonst lief der Held in sie hinein (Video 16.12.); Boden-Suche und Kamera übergehen sie
       f.saeule = festeSaeule(welt, { x: n.p[0], y: n.p[1] + 0.9, z: n.p[2] }, 0.9, 0.28); f.saeule.setCollisionGroups(GRUPPE_FIGUR);
     }
-    if (M.verwundeter) {
-      const V0 = M.verwundeter, vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
+    for (const V0 of [M.verwundeter, ...(M.liegende || [])]) {
+      if (!V0) continue;
+      const vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, V0.art || 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
       else f.k.halte('Tod_Rueckwaerts', { zeit: f.k.dauer('Tod_Rueckwaerts'), voll: true, ein: 0 });
       f.liegt = true; if (vb) { posieren(f.k); stoffSetzen(f.k); }
@@ -1479,12 +1536,13 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const SCHATTEN_AB = stufe === 'hoch' ? 35 : stufe === 'mittel' ? 20 : 0, SICHT_AB = stufe === 'hoch' ? 140 : stufe === 'mittel' ? 100 : 70;
   // Menge: alle 0,25 s die nächsten (bis VORRAT, innerhalb NAH) an die 3D-Figuren aus dem Vorrat geben, die übrigen als Karte
   let mengeTakt = 0;
+  gruppe.userData.mengeFort = () => { for (const m of menge) { m.fort = true; if (m.karte != null) bilder?.zeigen(m.karte, false); m.saeule?.setEnabled(false); } mengeTakt = 0; };   // die Leute sind gegangen (feldzug/fjord.js)
   const mengeBild = (dt, hp) => {
     mengeTakt -= dt;
     if (mengeTakt <= 0) {
       mengeTakt = 0.25;
       for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
-      const nahe = menge.filter(m => m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).filter((m, i) => i < VORRAT || (i < HOECHSTENS && m.ab < IMMER));
+      const nahe = menge.filter(m => !m.fort && m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).filter((m, i) => i < VORRAT || (i < HOECHSTENS && m.ab < IMMER));
       for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
       for (const m of nahe) {
         if (m.v) continue;
@@ -1541,17 +1599,19 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     streifen?.bild(dt);
   };
 
+  const schneefall = STIMMUNG?.schneefall ? new Schneefall(gruppe, { leicht: klein, menge: STIMMUNG.schneefall }) : null;   // Region 3
   let zeit = 0;
   const schritt = (dt) => {
     zeit += dt;
     figurenBild(dt);
+    schneefall?.bild(dt, innen?.drin);
     bewuchs.schritt(dt, heldRef?.huelle?.position);
     deko?.bild(dt);
-    for (const K of flammen) K.U.zeit.value += dt;
+    for (const K of flammen) { K.U.zeit.value += dt; if (K.m) { K.gruppe.visible = K.m.an > 0.02; if (K.gruppe.visible) K.gruppe.scale.setScalar(0.35 + 0.65 * K.m.an); } }
     stellen.schritt(dt, uhrKamera);
     for (const l of lichter) l.L.intensity = l.grund * (l.m?.an ?? 1) * (0.86 + 0.09 * Math.sin(zeit * 7.3 + l.saat) + 0.05 * Math.sin(zeit * 17.1 + l.saat * 3));
     saeule?.schritt(dt);
-    for (const g of gluten) g.material.opacity = 0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7);
+    for (const g of gluten) g.material.opacity = (g.m.an ?? 1) * (0.62 + 0.1 * Math.sin(zeit * 6.1) + 0.05 * Math.sin(zeit * 13.7));
   };
   const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };
 

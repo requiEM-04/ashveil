@@ -3,11 +3,12 @@
 
 // Was aus der Heldenerschaffung kommt (L.bande, L.rubrik, L.kann, L.schwur, L.name), steht als Antwort mit eigen: true am Ende der Liste
 // (gezeigt wird sie zuerst). Neue Antworten nie dazwischen einfügen: die Nummer der alten steht in gespeicherten Ständen.
-import { BANDEN } from '../../erschaffung/daten.js?v=n0.123';
+import { BANDEN } from '../../erschaffung/daten.js?v=n0.127';
 
 // Hat der Held diese Figur schon getroffen? (Merker kennt_…, gesetzt beim ersten Gespräch)
 const kennt = f => L => L.merke('kennt_' + f);
 const phiole = L => L.hat('phiole');
+export const beichtbar = L => L.verderbnis > 0 && !L.eins('beichte', 'beichte_nein');   // einmal hört Konrad zu
 const torOffen = L => !L.merke('torZu');
 const kann = k => L => L.kann(k), ohneBande = L => !L.bande;
 const nurGutes = r => Object.fromEntries(Object.entries(r).filter(([, n]) => n > 0));
@@ -102,7 +103,7 @@ export const feldherr = {
 
 export const konrad = {
   name: 'Bruder Konrad Asch', rolle: 'Ordensritter',
-  anfang: [[L => L.merke('torZu'), 'danach'], [kennt('konrad'), 'wieder'], 'erst'],
+  anfang: [[L => L.merke('torZu') && beichtbar(L), 'krank'], [L => L.merke('torZu'), 'danach'], [kennt('konrad'), 'wieder'], 'erst'],
   knoten: {
     erst: {
       tu: L => ({ merke: 'kennt_konrad', ...(L.bande === 'katholisch' ? { gunst: { konrad: 1 } } : L.rubrik === 'haeretiker' && L.herkunft === 'nacht' ? { gunst: { konrad: -1 } } : {}) }),
@@ -118,6 +119,7 @@ export const konrad = {
         { t: 'Woher kommt so ein Tor?', einmal: true, zu: 'woher' },
         { t: 'Seht Euch diese Phiole an.', wenn: phiole, zu: 'phiole' },
         { t: 'Ich muss weiter.', zu: 'ende' },
+        { t: 'Ich habe etwas zu beichten.', wenn: beichtbar, zu: 'beichte' },
         { t: 'Betet Ihr mit mir?', eigen: true, wenn: kann('gebet'), einmal: true, tu: { gunst: { konrad: 2 }, geben: { xp: 40 } }, zu: 'gebet' },
       ],
     },
@@ -145,6 +147,18 @@ export const konrad = {
     phiole_da: { z: [['streng', 'Dann verteilt es jemand hier. Jemand aus dem Lager.'], ['drohen', 'Den finde ich.']], zu: 'nabe' },
     phiole_nein: { z: [['arme', 'Dann werft es weg. Bevor ich es Euch abnehme.']], zu: 'nabe' },
     ende: { z: [['nicken', 'Gott mit Euch.']] },
+    krank: { z: [['mahnen', 'Das Tor ist zu. Aber Eure Hände sind schwarz bis zum Handgelenk.'], ['ruhig', 'Wollt Ihr mir etwas sagen?']], zu: 'krank_wahl' },
+    krank_wahl: { a: [{ t: 'Ja. Ich habe mich mit ihnen eingelassen.', zu: 'beichte' }, { t: 'Nein. Es ist nur Ruß.', zu: 'russ' }] },
+    russ: { z: [['nicken', 'Dann wascht ihn ab.'], ['weg', 'Wenn Ihr könnt.']] },
+    beichte: {
+      z: [['senken', 'Also doch.'], ['ruhig', 'Kniet Euch hin. Nicht vor mir.']],
+      a: [
+        { t: 'Ich bereue es.', tu: { merke: 'beichte', verderbnis: -1, gunst: { konrad: 1 }, chronik: 'Du hast Konrad alles gesagt. Das Schwarz in den Adern ist blasser geworden.' }, zu: 'bereut' },
+        { t: 'Ich würde es wieder tun.', tu: { merke: 'beichte_nein', gunst: { konrad: -2 }, chronik: 'Konrad weiß, was in deinen Adern ist. Und dass du es behalten willst.' }, zu: 'bereut_nicht' },
+      ],
+    },
+    bereut: { z: [['feierlich', 'Dann steht wieder auf.'], ['nicken', 'Es ist blasser geworden. Den Rest tragt Ihr.']] },
+    bereut_nicht: { z: [['weg', 'Dann betet, dass man mich nie nach Euch schickt.']] },
     danach: { z: [['nicken', L => L.name ? `Das Tor ist zu. Das vergesse ich Euch nicht, ${L.name}.` : 'Das Tor ist zu. Das vergesse ich Euch nicht.'], ['streng', 'Jetzt reden wir über die Mauern.']] },
   },
 };
@@ -251,7 +265,7 @@ export const heiler = {
   anfang: [[kennt('heiler'), 'wieder'], 'erst'],
   knoten: {
     erst: { tu: { merke: 'kennt_heiler' }, z: [['haende', 'Wenn Ihr noch stehen könnt, seid Ihr nicht dran.']], zu: 'nabe' },
-    wieder: { z: [['haende', L => L.merke('verwundeter_geholt') && !L.merke('verwundeter_trinkt') ? 'Euer Mann von der Eiche lebt noch.' : 'Macht schnell. Hier warten welche.']], zu: 'nabe' },
+    wieder: { z: [['haende', L => L.merke('verwundeter_verraten') ? 'Sie haben ihn geholt, Euren Mann von der Eiche. Ich hatte ihn fast so weit.' : L.merke('verwundeter_geholt') && !L.merke('verwundeter_trinkt') ? 'Euer Mann von der Eiche lebt noch. Er sitzt gleich da drüben.' : 'Macht schnell. Hier warten welche.']], zu: 'nabe' },
     nabe: {
       a: [
         { t: 'Flickt mich zusammen.', immer: true, tu: { heilen: true }, zu: 'flicken' },
@@ -259,11 +273,13 @@ export const heiler = {
           tu: L => ({ merke: 'verwundeter_geholt', gunst: { margarete: 1 }, geben: { xp: 60 }, chronik: L.merke('verwundeter_trinkt') ? 'Der Platz an der Eiche war leer, als der Feldscher kam.' : 'Der Verwundete von der Eiche liegt jetzt beim Feldscher.' }), zu: 'eiche' },
         { t: 'Wie steht es um die Leute?', zu: 'leute' },
         { t: 'Ist das hier Arznei?', wenn: phiole, zu: 'phiole' },
+        { t: 'Habt Ihr etwas für den Weg?', wenn: L => L.ruf('rom') >= 2, einmal: true, tu: { geben: { trank: 2 } }, zu: 'weg' },
         { t: 'Ich halte Euch nicht auf.', zu: 'ende' },
         { t: 'Gebt mir eine Nadel. Ich helfe Euch.', eigen: true, wenn: kann('wunden'), einmal: true, tu: { geben: { trank: 1, xp: 40 } }, zu: 'nadel' },
       ],
     },
     flicken: { z: [['haende', 'Haltet still.'], ['nicken', 'Das hält. Fragt nicht, wie lange.']], zu: 'nabe' },
+    weg: { z: [['anbieten', 'Für Euch schon. Der Feldherr zählt die Fässer, nicht die Fläschchen.']], zu: 'nabe' },
     nadel: { z: [['haende', 'Dann nehmt den da hinten. Er beißt.'], ['nicken', 'Saubere Naht. Hier, mein letzter Heiltrank.']], zu: 'nabe' },
     eiche: { z: [['nicken', 'Ich schicke zwei Mann mit einer Trage.']], zu: 'nabe' },
     leute: { z: [['senken', 'Sechzig seit gestern. Manche stehen wieder auf.'], ['haende', 'Wir binden den Toten jetzt die Hände.']], zu: 'nabe' },
@@ -360,7 +376,9 @@ export const spuren = {
 // Kurze Sprüche als Untertitel, ohne Gespräch
 export const WACHEN = {
   wache_westtor: L => L.merke('torZu') ? ['Die Säule ist weg. Wart Ihr das?'] : ['Da hinaus geht es zum Kloster. Heute kam von dort keiner zurück.', 'Auf dem Waldweg sind Spuren. Seht genau hin.'],
-  wache_nord: L => L.merke('bruecke_fertig') ? ['Ruhig auf der Brücke. Zum ersten Mal seit Wochen.'] : ['Hinter mir liegt die Brücke. Am anderen Ende steht die Stadtwache.', 'Wir reden nicht miteinander. Befehl.'],
+  wache_bote: () => ['Der Rottmeister lässt grüßen. Die Brücke hält.', 'Drüben stehen sie und zählen uns. Wir zählen zurück.'],
+  stadtwache_gast: () => ['Sie haben Bier, wir haben Brot. Weiter habe ich nicht gedacht.', 'Wenn einer fragt: Ich bin gar nicht hier.'],
+  wache_nord: L => L.merke('bruecke_auf') ? ['Auf der Brücke steht keiner mehr von uns. Ich horche trotzdem.'] : L.merke('bruecke_stadt', 'bruecke_fertig') ? ['Auf der Brücke hängt jetzt Grün. Ich sehe einfach nicht hin.'] : L.merke('bruecke_fertig') ? ['Ruhig auf der Brücke. Zum ersten Mal seit Wochen.'] : ['Hinter mir liegt die Brücke. Am anderen Ende steht die Stadtwache.', 'Wir reden nicht miteinander. Befehl.'],
   wache_sued: () => ['Nach Süden geht heute niemand. Befehl.', 'Fragt nicht mich. Fragt den Feldherrn.'],
 };
 

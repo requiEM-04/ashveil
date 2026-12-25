@@ -8,7 +8,7 @@
 //   elementSetzen: blitzeL in die Liste der Blitz-Pools aufnehmen (kern/huelle/mitte), bereit(): this.blitzeL.leeren().
 // Nur Helfer mit _ : sie werden aus ulti() aufgerufen, ulti() wird als Ganzes gespiegelt.
 import * as T from 'drei';
-import { Blitze, zuf, zw } from './teilchen.js?v=n0.123';
+import { Blitze, zuf, zw } from './teilchen.js?v=n0.127';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const koerperPunkt = m => v3(m.x + zw(-0.22, 0.22), m.y + zw(-0.7, 0.45), m.z + zw(-0.22, 0.22));
@@ -19,13 +19,14 @@ export const RUECKSCHLAG = {
     this.blitzeL.setzen(v3(0, -480, 0), v3(0, -479, 0), { leben: 0.01 });
     if (this.kam) this.blitzeL.schritt(0.001, this.kam);
   },
-  _leit(a, b, o = {}) { return this.blitzeL.setzen(a, b, { leben: o.leben ?? 0.1, breite: o.breite ?? 0.5, wild: o.wild ?? 0.3, neu: o.neu ?? [0] }); },
+  _leit(a, b, o = {}) { return this.blitzeL.setzen(a, b, { leben: o.leben ?? 0.1, breite: o.breite ?? 0.5, wild: o.wild ?? 0.3, neu: o.neu ?? [0], spitz: o.spitz }); },
   // Start im Einfrieren: f = Fuß des Helden, ziele = [{ folgen: () => rumpf, y: Bodenhöhe }], schritt = s je Pfad-Punkt
-  _leitStart(f, ziele, Z, { schritt = 0.07 } = {}) {
+  _leitStart(f, ziele, Z, { schritt = 0.07, dauer = 2.4 } = {}) {
     Z.leit = ziele.map((z, i) => {
       const b = z.folgen(), ziel = v3(b.x, z.y ?? f.y, b.z), w = Math.atan2(ziel.x - f.x, ziel.z - f.z);
       return { z, ziel, pts: [v3(f.x + Math.sin(w) * 0.5, f.y + 0.04, f.z + Math.cos(w) * 0.5)], aeste: [], t: -(0.2 + i * 0.12), schritt, fertig: false };
     });
+    this._himmelRiss(Z, f, ziele, dauer);   // darüber reißt der Himmel auf (blitzbild.js)
     this.ton('knistern', { dauer: 2.2, gain: 0.3 }, f);
     this.lauf((e, dt) => {
       if (Z.entladen || Z.h.weg) return false;
@@ -55,8 +56,9 @@ export const RUECKSCHLAG = {
     }
   },
   // Ein Rückschlag aus Bodenpunkt f (st 1 = Hauptschlag, 0,6 / 0,4 = Nachschläge)
-  _rueckschlag(f, k, st = 1) {
-    const oben = v3(f.x + zw(-1.2, 1.2), f.y + 24, f.z + zw(-1.2, 1.2));
+  // zu: Mitte des Himmelsrisses, sonst senkrecht nach oben
+  _rueckschlag(f, k, st = 1, zu = null) {
+    const oben = zu ? zu.clone().add(v3(zw(-1.8, 1.8), zw(-1, 1), zw(-1.8, 1.8))) : v3(f.x + zw(-1.2, 1.2), f.y + 24, f.z + zw(-1.2, 1.2));
     this.blitzeW.setzen(f.clone().setY(f.y + 0.05), oben, { breite: 3.4 * st, leben: 0.34 + 0.12 * st, neu: st >= 1 ? [0, 0.05, 0.11] : [0], wild: 0.1 });
     // Review 3.3: Licht klein, damit der Boden nicht violett flutet; die Kontur des Ziels leuchtet über den Treffer (gegner.leuchten)
     this.blitzLicht(f.clone().setY(f.y + 2.0), this.element.lichtHell, 40 * st, 3, 6);
@@ -66,17 +68,18 @@ export const RUECKSCHLAG = {
   // Entladung (aus ulti() bei los): Bodennetz flammt auf, Rückschläge, Nachschläge zu nach[] s, Donner verzögert
   _rueckschlagLos(Z, fuss, { nach = [0.18, 0.4] } = {}) {
     const L = Z.leit || [];
+    if (Z.riss) { Z.riss.los = this.uhr; if (!L.length) for (let i = 0; i < 4; i++) { const w = i * 1.57 + zuf(), q = v3(Z.riss.ort.x + Math.cos(w) * 3, 0, Z.riss.ort.z + Math.sin(w) * 3); q.y = this._bodenY(q.x, q.z, fuss.y + 1); this._rueckschlag(q, null, 0.8, Z.riss.ort); this._figur(q, 1.3, { glut: 1.5 }); } }
     for (const P of L) {
       for (let j = 0; j + 1 < P.pts.length; j += 4) this.blitzeL.setzen(P.pts[j], P.pts[Math.min(P.pts.length - 1, j + 4)], { breite: 1.3, leben: 0.34, neu: [0, 0.09], wild: 0.25 });
       for (const ast of P.aeste.slice(0, 3)) this.blitzeL.setzen(ast[0], ast[ast.length - 1], { breite: 0.6, leben: 0.22, neu: [0], wild: 0.35 });
       this._figur(P.pts[Math.floor(P.pts.length * 0.5)], 1.3, { glut: 1.5, glutDauer: 1.6 });
-      this._rueckschlag(P.ziel, P.z.folgen?.(), 1);
+      this._rueckschlag(P.ziel, P.z.folgen?.(), 1, Z.riss?.ort);
       this._figur(P.ziel, 1.4, { glut: 1.6, glutDauer: 1.4 });
     }
     this._figur(fuss, 2.4, { glut: 1.8, glutDauer: 1.8 });
     // Datei blitz_ulti (Schlag + Wucht, Bass drin): dann ohne die gebauten Schläge, Druck und Rumpeln
     const df = this.datei('blitz_ulti', { p: fuss });
-    nach.forEach((t, i) => this.bei(t, () => { const st = i ? 0.4 : 0.6; for (const P of L) this._rueckschlag(P.ziel, null, st); this.nachbild?.blitz(0.12 * st); if (!df) this.ton('blitz', { saat: 6, gain: 0.5 * st }, fuss); }));
+    nach.forEach((t, i) => this.bei(t, () => { const st = i ? 0.4 : 0.6; for (const P of L) this._rueckschlag(P.ziel, null, st, Z.riss?.ort); this.nachbild?.blitz(0.12 * st); if (!df) this.ton('blitz', { saat: 6, gain: 0.5 * st }, fuss); }));
     this.nachbild?.blitz(0.15);
     this.lauf(e => { this.blitzHell = Math.max(this.blitzHell, 0.35 * Math.exp(-e.t * 8)); if (e.t > 0.6) return false; });
     if (!df) { this.ton('blitz', { saat: 7 }, fuss); this.ton('druck', {}, fuss); }

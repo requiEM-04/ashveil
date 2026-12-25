@@ -31,7 +31,7 @@ export const ilka = {
     preis: {
       z: [['ruhig', 'Nichts, was Ihr heute spürt.'], ['mahnen', 'Sagt nur, dass Ihr mit mir geht. Laut.']],
       a: [
-        { t: 'Ich gehe mit Euch.', wenn: L => !L.schwur('wacht'), tu: { merke: ['kryptaWissen', 'ilka_pakt'], gunst: { ilka: 2, konrad: -2, margarete: -1 }, ruf: { nacht: 2 }, chronik: 'Du hast dich mit Ilka von der Ersten Nacht verbündet.' }, zu: 'pakt' },
+        { t: 'Ich gehe mit Euch.', wenn: L => !L.schwur('wacht'), tu: { merke: ['kryptaWissen', 'ilka_pakt'], gunst: { ilka: 2, konrad: -2, margarete: -1 }, ruf: { nacht: 2 }, verderbnis: 1, chronik: 'Du hast dich mit Ilka von der Ersten Nacht verbündet.' }, zu: 'pakt' },
         { t: 'Das ist mir zu teuer.', zu: 'zu_teuer' },
         { t: 'Das verbietet mir mein Schwur.', eigen: true, wenn: L => L.schwur('wacht'), zu: 'schwur' },
       ],

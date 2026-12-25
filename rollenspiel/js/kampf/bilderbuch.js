@@ -5,19 +5,24 @@
 // RGBA-Textur gepackt. Alles vormultipliziert, damit Kanten sauber filtern. Farben kommen je Element aus den Paletten.
 import * as T from 'drei';
 
-const { float, vec2, vec3, vec4, texture, smoothstep, mix, clamp, min, fract, floor, dot, cross, normalize, pow,
+const { uniform, float, vec2, vec3, vec4, texture, smoothstep, mix, clamp, min, fract, floor, dot, cross, normalize, pow,
   cameraPosition, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix } = T.TSL;
 
 const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
 // sp × ze Bilder zu b × h Bildpunkten; schleife: läuft endlos (Anfang und Ende gehen ineinander über)
 export const BLAETTER = {
   explosion: { datei: 'explosion.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.75 },
+  // Schwarzes Feuer: rußende Hülle platzt, brennende Ölstrahlen werden zu schwarzen Fäden (sim.py oel); am Boden und frei in der Luft
+  oel: { datei: 'oel.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.75 },
+  oelluft: { datei: 'oelluft.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.5 },
   luft: { datei: 'luft.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.5 },
   flamme: { datei: 'flamme.webp', sp: 8, ze: 4, b: 128, h: 256, klein: 0.75, schleife: true },
   komet: { datei: 'komet.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
   strahl: { datei: 'strahl.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
   // Rauch, Staub, Gas: zwei quellende Schwaden zu je 32 Bildern, jede läuft endlos
   schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, klein: 0.5, schleife: true },
+  // Pesthauch: Gas quillt zu einem Totenschädel, der Kiefer reißt auf, er zerfliegt (sim/schaedel.py)
+  schaedel: { datei: 'schaedel.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.75 },
   // Lichtenberg-Figuren (sechs Varianten): Ruß, Kern, Weg vom Ursprung, Hof
   blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512, klein: 0.5 },
   // Wasser: Spritzkrone vom Boden (Fuß am unteren Rand), Aufschlag nach allen Seiten (zwei Varianten zu 32 Bildern);
@@ -44,7 +49,8 @@ export const BLAETTER = {
 };
 const GELADEN = {}, WARTEN = [];
 // Auf „leicht“ liegen die Blätter kleiner auf der Grafikkarte (Speicher). start.js meldet die Stufe vor dem ersten Blatt, sie gilt bis zum
-// nächsten Laden. klein: Anteil der Kantenlänge, je Blatt so gewählt, dass man es im halb so feinen Szenenbild nicht sieht.
+// nächsten Laden. klein: Anteil der Kantenlänge, je Blatt so gewählt, dass man es im halb so feinen Szenenbild nicht sieht. In dieser Größe liegen die Dateien
+// auch bereit (<name>_k.webp, werkzeuge/bilder_klein.py)
 let KLEIN = false;
 export const blattStufe = stufe => { KLEIN = stufe === 'leicht'; };
 // Rohdaten (Felsformen): Inhalt kommt nach, wie bei den Blättern
@@ -52,8 +58,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.123';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.123'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.127';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.127'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {
@@ -75,7 +81,7 @@ export function blatt(name) {
   const t = new T.DataTexture(new Uint8Array(B * H * 4), B, H, T.RGBAFormat, T.UnsignedByteType);
   t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = D.kachel ? 4 : 1; t.needsUpdate = true;
   if (D.kachel) t.wrapS = t.wrapT = T.RepeatWrapping;
-  arbeit({ art: 'packen', url: new URL(D.datei, ORDNER).href, B, H }, d => { t.image.data.set(d); t.needsUpdate = true; });
+  arbeit({ art: 'packen', url: new URL(KLEIN && V.klein ? D.datei.replace('.', '_k.') : D.datei, ORDNER).href, B, H }, d => { t.image.data.set(d); t.needsUpdate = true; });
   return (GELADEN[name] = { t, D });
 }
 export const blaetterFertig = () => Promise.all(WARTEN);
@@ -93,10 +99,12 @@ export function bildFolge(name, p, bild, teil = null) {
 }
 
 // Glut → Farbe: dunkle Glut, Körper, heiß, Kern; oberhalb leuchtet es über 1 hinaus (Bloom). pal: fünf Farb-Uniforms (feuer.js paletteU)
-export function glutHell(g, pal, kraft) {
+// st: Grenzen der Stufen [heiß von, bis, Kern von, bis] als vec4-Uniform (Schwarzes Feuer: spät, nur die heißesten Stellen werden hell)
+export const STUFEN = [0.32, 0.72, 0.66, 1.1];
+export function glutHell(g, pal, kraft, st = vec4(...STUFEN)) {
   let c = mix(vec3(pal[1]).mul(0.6), vec3(pal[2]), smoothstep(0.05, 0.4, g));
-  c = mix(c, vec3(pal[3]), smoothstep(0.32, 0.72, g));
-  c = mix(c, vec3(pal[4]), smoothstep(0.66, 1.1, g));
+  c = mix(c, vec3(pal[3]), smoothstep(st.x, st.y, g));
+  c = mix(c, vec3(pal[4]), smoothstep(st.z, st.w, g));
   return c.mul(pow(g, 1.35)).mul(kraft).mul(mix(1.4, 2.9, smoothstep(0.3, 1.1, g)));
 }
 
@@ -112,6 +120,10 @@ export const vormult = m => {
 export const szenePunkt = (flaeche, tiefe) => cameraPosition.add(flaeche.sub(cameraPosition).mul(tiefe.div(sichtTiefe(flaeche))));
 // Normale der Szene aus den Nachbarpunkten (zeigt zur Kamera)
 export const szeneNormale = p => { const n = normalize(cross(T.TSL.dFdx(p), T.TSL.dFdy(p))); return n.mul(T.TSL.sign(dot(n, cameraPosition.sub(p)))); };
+
+// Bodenbilder nicht auf den eigenen Helden malen, der darin steht (sonst bunte Flecken auf Robe und Beinen): 0 auf ihm, sonst 1
+export const HELD_FUSS = uniform(new T.Vector3(0, -999, 0));   // zauberbild.js setzt ihn je Bild
+export const heldFrei = wp => { const d = wp.sub(HELD_FUSS), auf = smoothstep(0.05, 0.12, d.y).mul(smoothstep(2.4, 2.2, d.y)); return float(1).sub(auf.mul(smoothstep(0.85, 0.65, T.TSL.length(d.xz)))); };
 
 // Tafel, die zur Kamera steht: mitte (Welt), hoch (Welt-Achse), p (−0,5..0,5), masse (Breite, Höhe), vor (m zur Kamera hin)
 export function tafel(mitte, hoch, p, masse, vor = float(0)) {

@@ -4,9 +4,11 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.123';
-import { FussIK } from './fuss_ik.js?v=n0.123';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.123';
+import { W } from './werte.js?v=n0.127';
+import { FussIK } from './fuss_ik.js?v=n0.127';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.127';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.127';
+import { elementBild, elementKlon } from './element56.js?v=n0.127';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -313,7 +315,8 @@ export class Held {
     if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; } return; }
     this.tuchLief = true;
     this.huelle.updateMatrixWorld(true);
-    for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, this.wind);
+    const wind = this.hauch ? { x: (this.wind?.x || 0) + this.hauch.x, z: (this.wind?.z || 0) + this.hauch.z } : this.wind;   // hauch: Sog und Druck beim Zaubern (kampf/koerperglut.js)
+    for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, wind);
   }
 
   // Zweite Figur aus derselben Vorlage (Gegner): Skelett und Kleidung geklont, Clips geteilt, Kleidung nach eigenen Rollenfarben.
@@ -333,6 +336,7 @@ export class Held {
     });
     const k = new Held().aufbauen(innen, this.clips, this.skala);
     k._fp = this._fp; k._dt = this._dt; k._ft = this._ft; k._ruhe = this._ruhe;    // gemessene Fußphasen und Drehtabellen gelten auch hier
+    elementKlon(k, this);
     return k;
   }
 
@@ -954,6 +958,8 @@ export class Held {
     this.neiger.rotation.z = 0;
     this.neiger.rotation.x = this.neigung + this.ruck + this.lehne;
     this.stufeWaehlen();
+    if (this.adern) koerperGlut(this, dt);   // Adern, Sog am Stoff, Zittern und Rückstoß beim Zaubern
+    elementBild(this, dt);                    // Aussehen im Element: Adern, Wachsen, Verderbnis
     this.tuchBild(dt);
   }
 
@@ -1108,23 +1114,30 @@ export class Held {
     this.brust.updateMatrixWorld(true);
   }
 
+  // Beim Laden schon anlegen (start.js vor dem Vorwärmen): der Stoff ist der der Muskete, der kurze Stab wirft aber keinen Schatten und hat
+  // eigene Puffer, das gab beim ersten Nachladen einen neuen Shader und einen Ruck
+  ladestockBauen() {
+    const w = this.waffen?.muskete; if (!w) return false;
+    if (this.ladestock && this.ladestock.parent === w.obj) return true;
+    let lauf = null; w.obj.traverse(o => { if (o.isMesh && !lauf) lauf = o; });
+    if (!lauf) return false;
+    // Farbe des Laufs: der Punkt der Textur oben auf dem Lauf bei z = 0,75 m
+    const p = lauf.geometry.attributes.position, uv = lauf.geometry.attributes.uv; let best = 0, ab = Infinity;
+    for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getY(i) - 0.04, p.getZ(i) - 0.75); if (d < ab) { ab = d; best = i; } }
+    const g = new T.CylinderGeometry(0.0045, 0.0045, LADESTOCK.lang, 6).rotateX(Math.PI / 2).translate(0, 0, 0.06 - LADESTOCK.lang / 2).toNonIndexed();
+    for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, uv.getX(best), uv.getY(best));
+    this.ladestock = new T.Mesh(g, lauf.material); this.ladestock.castShadow = false; this.ladestock.name = 'ladestock';
+    w.obj.add(this.ladestock);
+    this.ladestock.visible = false;
+    return true;
+  }
   // Ladestock beim Nachladen der Muskete: steckt im Lauf, die rechte Hand zieht ihn und stößt zweimal (Höhe über der Mündung aus dem
-  // Clip). Hängt an der Waffe, läuft darum auch bei Mitspielern. Gleicher Stoff wie die Muskete, also kein neuer Shader.
+  // Clip). Hängt an der Waffe, läuft darum auch bei Mitspielern. Gleicher Stoff wie die Muskete.
   ladestockBild() {
     const w = this.waffen?.muskete, t = this.clipZeit(LADESTOCK.clip), k = LADESTOCK.hoch, b = t == null ? -1 : t * 30;
     const an = !!w && b > k[0][0] && b < k[k.length - 1][0] && this.hat('Schuetze_Bereit');
     if (!an) { if (this.ladestock) this.ladestock.visible = false; return; }
-    if (!this.ladestock || this.ladestock.parent !== w.obj) {
-      let lauf = null; w.obj.traverse(o => { if (o.isMesh && !lauf) lauf = o; });
-      if (!lauf) return;
-      // Farbe des Laufs: der Punkt der Textur oben auf dem Lauf bei z = 0,75 m
-      const p = lauf.geometry.attributes.position, uv = lauf.geometry.attributes.uv; let best = 0, ab = Infinity;
-      for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getY(i) - 0.04, p.getZ(i) - 0.75); if (d < ab) { ab = d; best = i; } }
-      const g = new T.CylinderGeometry(0.0045, 0.0045, LADESTOCK.lang, 6).rotateX(Math.PI / 2).translate(0, 0, 0.06 - LADESTOCK.lang / 2).toNonIndexed();
-      for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, uv.getX(best), uv.getY(best));
-      this.ladestock = new T.Mesh(g, lauf.material); this.ladestock.castShadow = false; this.ladestock.name = 'ladestock';
-      w.obj.add(this.ladestock);
-    }
+    if (!this.ladestockBauen()) return;
     let i = 0; while (i < k.length - 2 && b > k[i + 1][0]) i++;
     const u = klemm((b - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1), mu = w.obj.getObjectByName('muendung');
     const h = k[i][1] + (k[i + 1][1] - k[i][1]) * u * u * (3 - 2 * u);

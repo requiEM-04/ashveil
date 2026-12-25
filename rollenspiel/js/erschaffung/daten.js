@@ -140,7 +140,7 @@ export const FRAGEN = {
   herkunft: ['Was warst du, bevor du eine Waffe trugst?', 'Dein altes Leben öffnet dir eigene Antworten in Gesprächen.'],
   klasse: ['Und jetzt? Wie kämpfst du?', 'Klasse und Waffe gehören zusammen und bleiben.'],
   element: ['Sieh in den Spiegel. Was sieht zurück?', 'Ein Würfel, sechs Elemente. Es wird nur einmal geworfen.'],
-  erste: ['Was konntest du zuerst?', 'Alle drei beherrschst du. Eine davon sitzt: Sie ist 12 % schneller bereit.'],
+  erste: ['Was konntest du zuerst?', 'Mit ihr beginnst du. Die beiden anderen lernst du unterwegs. Diese bleibt 12 % schneller bereit.'],
   schwur: ['Was bindet dich?', 'Ein Schwur oder ein Laster. Beides hat seinen Preis.'],
   mal: ['Woran erkennt man dich?', 'Ein Mal, das mit dir wächst.'],
   werte: ['Jetzt die Würfel.', 'Such dir welche aus. Dann wirfst du fünfmal zwei und verteilst sie selbst.'],
@@ -159,3 +159,10 @@ const ENDE_SCHWUR = {
   spiel: 'Zwei Würfel klappern in deinem Ärmel.', zorn: 'Du hast dir vorgenommen, diesmal ruhig zu bleiben.', neugier: 'Auf der Zunge schmeckst du noch immer Eisen.',
 };
 export const schlusssatz = h => ['Elbfurt, im Jahr 1574. ' + (ENDE_BANDE[h.bande] || ''), ENDE_SCHWUR[h.schwur] || '', 'Merkt Euch den Namen: ' + (h.name || 'niemand') + '.'].filter(Boolean);
+
+// Q und E des Magiers je Element (Namen wie waffen.js stand()), dazu, was seine Ulti tut (Heldtafel, feldzug/weg.js)
+export const ZAUBER = {
+  schwarzfeuer: ['Irrlicht-Kette', 'Springt von einem Gegner zum nächsten', 'Glutring', 'Ein Ring aus Feuer um dich'], dunkelblitz: ['Gabelblitz', 'Teilt sich zwischen mehreren Gegnern', 'Blitzsprung', 'Du bist weg, bevor es donnert'],
+  pesthauch: ['Seuche', 'Steckt an, wer danebensteht', 'Faulnebel', 'Eine Wolke, in der keiner lange bleibt'], schwarzwasser: ['Sog', 'Zieht Gegner zusammen', 'Welle', 'Wirft zurück, was vor dir steht'],
+  grabeserde: ['Spitzen', 'Stein bricht unter ihnen hervor', 'Erdwall', 'Eine Mauer, wo keine war'], blut: ['Blutfaden', 'Bindet dich an dein Opfer', 'Aderlass', 'Du gibst Blut und nimmst mehr'],
+};

@@ -1,13 +1,14 @@
 // Beutel und Ausrüstung des Helden: Taler, Sachen, Heiltränke (Taste 1), Beute von Gegnern, großen Gegnern und Truhen. Daten: sachen.js.
 // Drei Plätze wirken über waffen.fk.gaben auf den Kampf. Speicher (stand.js): Bereiche „beutel“ und „ausruestung“. Jeder Spieler hat seinen eigenen.
 // Dienste für andere Bausteine: geben, hat, nehmen, zahlen, taler, bonus (unten); markt() kommt aus markt.js.
-import { bereich, sichern } from './stand.js?v=n0.123';
-import { heldtafel } from './heldtafel.js?v=n0.123';
-import { Beutebild } from './beutebild.js?v=n0.123';
-import { spiele } from '../kampf/toene_datei.js?v=n0.123';
-import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.123';
+import { bereich, sichern } from './stand.js?v=n0.127';
+import { heldtafel } from './heldtafel.js?v=n0.127';
+import { HOECHSTE } from './weg_daten.js?v=n0.127';
+import { Beutebild } from './beutebild.js?v=n0.127';
+import { spiele } from '../kampf/toene_datei.js?v=n0.127';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.127';
 
-const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten Talentwahl (Stufe 7)
+const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten des Wegs (weg_daten.js)
 export const beutelStand = () => bereich('beutel', { taler: 0, sachen: [], traenke: 1, geholt: {}, neu: [] });
 export const angelegt = () => bereich('ausruestung', { waffe: null, ruestung: null, talisman: null });
 const wuerfel = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
@@ -77,6 +78,7 @@ export function beutel(k) {
     const s = sicher || (frei.length && Math.random() < (B.sache || 0) * (1 + gaben.wert('fund')) ? frei[Math.floor(Math.random() * frei.length)] : null);
     if (s) fallen(ziel.p, 'sache', () => D.geben({ sache: s }), i++, B.weit);
   };
+  D.beute = ziel => besiegt(ziel);   // ein Mitspieler hat ihn besiegt (gemeinsam.js): jeder bekommt seine eigene Beute
   // Truhen und Beute der Karte: jede einmal je Held
   const truhe = b => { const T = TRUHENBEUTE[b.merke], s = beutelStand(); if (!T || s.geholt[b.merke]) return; s.geholt[b.merke] = 1; sichern('beutel'); setTimeout(() => D.geben({ ...T, taler: talerMal(T.taler || 0) }), 900); };
   // Großer Gegner: wer dabei war, wenn er fällt, bekommt seinen Teil (auch wenn ein Mitspieler den letzten Treffer hatte)
@@ -114,6 +116,6 @@ export function beutel(k) {
     },
     bild: dt => bild.bild(dt, k.grafik.kamera),
     besiegt, beute: truhe,
-    ereignis: ev => { if (ev === 'stufe' && zustand.stufe > 7) D.geben({ taler: MEISTER }); },
+    ereignis: ev => { if (ev === 'stufe' && zustand.stufe > HOECHSTE) D.geben({ taler: MEISTER }); },
   };
 }

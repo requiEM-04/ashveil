@@ -12,11 +12,48 @@
 #heldtafel .ht-fuss { margin: .6rem 0 0; text-align: center; font: italic 400 14px/1.4 var(--serif); color: var(--leise); }
 #heldtafel .ht-leer { margin: 2rem 0; text-align: center; font: italic 400 17px/1.4 var(--serif); }
 
-/* Talente: links der eine Weg, rechts der andere, in der Mitte Taste und Stufe */
-.tl-kopf, .tl-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); align-items: center; gap: .7rem; }
-.tl-kopf { margin-bottom: .45rem; text-align: center; font: 400 20px/1.1 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
-.tl-kopf b { font: 400 16px/1.1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0; color: var(--knochen); }
-.tl-zeile { padding: .3rem 0; border-top: 1px solid rgba(139, 150, 112, .13); }
+/* Fähigkeiten: links die sechs Tasten, rechts, was auf der gewählten liegt, darunter ihr Talent-Paar (js/feldzug/weg.js) */
+.wg-blatt { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 1.3rem; }
+.wg-tasten { display: grid; align-content: start; gap: .35rem; }
+.wg-taste { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: .65rem; min-height: 50px; padding: .3rem .6rem .35rem .7rem; text-align: left; cursor: pointer; font-family: var(--serif); color: var(--text); background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .18); transition: border-color .2s, background .2s; }
+.wg-taste :is(i, svg), .wg-titel :is(i, svg), .wg-wahl :is(i, svg) { display: block; }
+.wg-taste b { display: block; font: 400 17px/1.1 var(--display); letter-spacing: .02em; color: #f0e2c8; }
+.wg-taste small { display: block; min-height: 12px; margin-top: .12rem; font: 400 11px/1.1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: .16em; color: #d8454f; }
+.wg-taste small u { text-decoration: none; color: rgba(201, 169, 106, .26); }
+.wg-taste.zu { opacity: .62; } .wg-taste.zu small { font-size: 13.5px; font-style: italic; letter-spacing: 0; color: #a89f88; }
+.wg-taste:is(:hover, :focus-visible) { outline: none; border-color: var(--rand-hell); }
+.wg-taste.an { opacity: 1; border-color: rgba(201, 169, 106, .7); background: linear-gradient(90deg, rgba(58, 50, 28, .6), rgba(14, 14, 12, .5)); box-shadow: inset 3px 0 0 #c9a96a; }
+.wg-taste.offen::after { content: ""; position: absolute; right: -4px; top: -4px; width: 8px; height: 8px; transform: rotate(45deg); background: #c4303b; box-shadow: 0 0 8px #c4303b; }
+.wg-feld { min-width: 0; }
+.wg-titel { display: flex; align-items: center; gap: 1rem; min-height: 76px; }
+#heldtafel .wg-titel svg { width: 46px; height: 46px; }
+.wg-titel span { flex: 1; min-width: 0; } .wg-titel b { display: block; font: 400 25px/1.1 var(--display); letter-spacing: .03em; color: #f6e8cc; }
+.wg-titel small { display: block; margin-top: .2rem; font: 400 16px/1.25 var(--serif); font-variant-numeric: lining-nums; color: #cfc6b2; }
+.wg-titel em { flex: none; align-self: flex-start; margin-top: .3rem; font: italic 400 15px/1 var(--serif); font-variant-numeric: lining-nums; color: #b99b5c; }
+.wg-feld h3 { display: flex; justify-content: center; gap: .8rem; margin: .7rem 0 .35rem; padding-top: .6rem; border-top: 1px solid rgba(139, 150, 112, .16); font: 400 17px/1.1 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
+.wg-feld h3:first-child { margin-top: 0; padding-top: .1rem; border-top: 0; }
+.wg-wege { display: grid !important; grid-template-columns: 1fr auto 1fr; align-items: baseline; text-align: center; }
+.wg-wege em { font: italic 400 15px/1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0; color: #a89f88; } .wg-wege em.frei { color: #f0a9a4; }
+.wg-paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.wg-paar .tl-karte { min-height: 74px; }
+.wg-wahl { display: flex; align-items: center; gap: .8rem; }
+.wg-spaeter { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: .2rem 0 0; font: italic 400 15px/1.2 var(--serif); font-variant-numeric: lining-nums; color: #a89f88; }
+#heldtafel .wg-spaeter svg { width: 18px; height: 18px; stroke: #a89f88; }
+.wg-blatt .tl-hinweis { margin-top: .5rem; padding-top: 0; border-top: 0; }
+
+/* Weg: alle zwölf Stufen auf einen Blick */
+.wg-weg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
+.wg-stufe { position: relative; display: grid; justify-items: center; align-content: start; gap: .2rem; min-height: 138px; padding: .5rem .35rem .55rem; text-align: center; background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .18); }
+.wg-stufe em { justify-self: start; margin-left: .2rem; font: 500 18px/1 var(--serif); font-variant-numeric: lining-nums; color: #a89f88; }
+.wg-stufe i { display: block; margin-top: -.5rem; } #heldtafel .wg-stufe svg { width: 38px; height: 38px; }
+.wg-stufe b { font: 400 16.500px/1.12 var(--display); letter-spacing: .02em; color: #f0e2c8; } .wg-stufe b.lang { font-size: 14px; letter-spacing: 0; }
+.wg-stufe small { font: italic 400 14px/1.15 var(--serif); color: #a89f88; }
+.wg-stufe:not(.da, .dran) { opacity: .6; }
+#heldtafel .wg-stufe.nebenbei svg { width: 26px; height: 26px; margin: 10px 0 4px; } .wg-stufe.nebenbei b { font-size: 15px; color: #cfc6b2; }
+.wg-stufe.da { border-color: rgba(158, 28, 38, .7); background: linear-gradient(180deg, rgba(74, 12, 18, .5), rgba(24, 8, 10, .45)); } .wg-stufe.da em { color: #f0a9a4; } .wg-stufe.da small { color: #cdb9a8; }
+.wg-stufe.dran { border-color: rgba(201, 169, 106, .75); box-shadow: 0 0 20px -8px rgba(232, 214, 170, .9); } .wg-stufe.dran em { color: #f0dfb4; }
+.wg-stufe.dran::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--x, 0) * 100%); background: #c9a96a; }
+
 .tl-karte { min-height: 60px; padding: .55rem .9rem .6rem; text-align: left; cursor: pointer; font-family: var(--serif); color: var(--text); background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .22); transition: border-color .2s, box-shadow .2s, background .2s; }
 .tl-karte b { display: block; font: 400 18px/1.1 var(--display); letter-spacing: .03em; color: #f0e2c8; }
 .tl-karte small { display: block; margin-top: .22rem; font: 400 15.5px/1.22 var(--serif); font-variant-numeric: lining-nums; color: #c3bdab; }
@@ -27,13 +64,36 @@
 .tl-karte.an { border-color: rgba(158, 28, 38, .85); background: linear-gradient(90deg, rgba(74, 12, 18, .62), rgba(40, 8, 12, .5)); box-shadow: inset 3px 0 0 #c4303b, 0 0 20px -8px rgba(196, 48, 59, .9); }
 .tl-karte.an b { color: #f8e8d0; }
 .tl-karte.an small { color: #ddd0bb; }
-.tl-mitte { display: grid; justify-items: center; gap: .12rem; }
-.tl-mitte svg { display: block; width: 26px; height: 26px; fill: none; stroke: #dcc99c; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.tl-mitte svg .voll { fill: #dcc99c; stroke: none; }
-.tl-mitte em { font: italic 400 14px/1 var(--serif); font-variant-numeric: lining-nums; color: #a89f88; }
-.tl-zeile.zu .tl-mitte :is(i, kbd) { opacity: .5; }
 .tl-hinweis { margin: .5rem 0 0; padding-top: .55rem; border-top: 1px solid rgba(139, 150, 112, .13); text-align: center; font: italic 400 16px/1.35 var(--serif); font-variant-numeric: lining-nums; color: #cfc6b2; }
-@media (max-height: 720px) { #heldtafel { padding: .7rem 1.2rem .5rem; } .tl-karte { min-height: 0; padding: .35rem .8rem .4rem; } .tl-zeile { padding: .2rem 0; } #heldtafel .ht-fuss { margin-top: .3rem; } }
+@media (max-height: 720px) { #heldtafel { padding: .7rem 1.2rem .5rem; } .tl-karte { min-height: 0; padding: .35rem .8rem .4rem; } .wg-taste { min-height: 46px; } .wg-titel { min-height: 62px; } .wg-stufe { min-height: 118px; } #heldtafel .ht-fuss { margin-top: .3rem; } }
+
+/* Tafel beim Aufstieg: was er gerade gelernt hat, unter der Mitte, ohne den Kampf zu verdecken */
+#gelernt { --f: #c9a96a; position: fixed; left: 50%; top: 13%; z-index: 3; zoom: var(--hud, 1); display: grid; justify-items: center; width: min(460px, 86vw); padding: 1.6rem 3rem 1.7rem; text-align: center; pointer-events: none; user-select: none; -webkit-user-select: none; opacity: 0; transform: translate(-50%, 14px) scale(.96); transition: opacity .35s, transform .45s cubic-bezier(.2, .8, .2, 1);
+  background: radial-gradient(closest-side, rgba(8, 8, 8, .84), rgba(8, 8, 8, .66) 55%, transparent); text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+#gelernt[hidden] { display: none; }
+#gelernt.an { opacity: 1; transform: translate(-50%, 0); }
+#gelernt em { font: 400 19px/1 var(--display); letter-spacing: .14em; color: #f3dfae; }
+#gelernt :is(em, b, p, small) { text-shadow: 0 0 3px rgba(0, 0, 0, .95), 0 1px 8px rgba(0, 0, 0, .9); }
+#gelernt i { position: relative; display: grid; place-items: center; width: 84px; height: 84px; margin: .6rem 0 .5rem; border-radius: 50%; background: radial-gradient(circle at 50% 30%, rgba(46, 44, 36, .95), rgba(10, 10, 9, .95) 68%); box-shadow: 0 0 0 1px rgba(255, 226, 176, .85), 0 0 0 5px rgba(6, 6, 6, .62), 0 0 0 6px color-mix(in srgb, var(--f) 60%, transparent), 0 0 40px -2px var(--f), inset 0 0 22px -4px var(--f); }
+#gelernt.an i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--f), 0 0 26px var(--f); animation: welle 1s ease-out .1s both; }
+#gelernt svg { width: 48px; height: 48px; fill: none; stroke: color-mix(in srgb, var(--f) 30%, #f9eed8); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 7px var(--f)); }
+#gelernt b { font: 400 32px/1.05 var(--display); letter-spacing: .04em; color: #f8ecd2; }
+#gelernt p { margin: .3rem 0 .45rem; font: 400 17px/1.28 var(--serif); font-variant-numeric: lining-nums; color: #ddd3be; }
+#gelernt p:empty { display: none; }
+#gelernt small { display: flex; align-items: center; gap: .5rem; font: italic 400 16px/1.2 var(--serif); color: #f3dfae; }
+#gelernt kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; font: 500 14px/1 var(--serif); font-style: normal; color: #ecd9ae; background: #0d0d0c; box-shadow: 0 0 0 1px rgba(201, 169, 106, .8); }
+body:not(.gefangen) #gelernt, body.kino #gelernt { visibility: hidden; }
+
+/* Tasten im HUD: noch nicht gelernt (nur die Stufe) und eben gelernt (glüht, bis er sie benutzt) */
+#faehig .kreis.zu { background: rgba(10, 10, 9, .5); box-shadow: 0 0 0 1px rgba(201, 169, 106, .3); }
+#faehig .kreis.zu :is(svg, .feuer, .kerben, .titel, .abkl) { display: none; }
+#faehig .kreis.zu .sek { display: grid; place-content: center; justify-items: center; padding: 0; font-size: 21px; color: rgba(236, 217, 174, .62); opacity: 1; }
+#faehig .kreis.zu .sek::before { content: "Stufe"; font: italic 400 11.500px/1 var(--serif); color: rgba(236, 217, 174, .55); }
+#faehig .kreis.erwacht { animation: erwacht 1.1s cubic-bezier(.2, .8, .2, 1), erwachtRuf 1.4s ease-in-out 1.1s infinite; }
+#faehig .kreis.erwacht::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 3px var(--f), 0 0 34px 4px var(--f); animation: welle 1.4s ease-out infinite; }
+@keyframes erwacht { 0% { transform: scale(2.1); filter: brightness(3); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(1); filter: brightness(1); } }
+@keyframes erwachtRuf { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.55); } }
+@media (prefers-reduced-motion: reduce) { #faehig .kreis.erwacht, #faehig .kreis.erwacht::after { animation: none; } }
 
 /* Hinweis über dem Medaillon, solange ein Talent offen ist */
 #heldhinweis { position: fixed; left: 26px; bottom: 170px; z-index: 2; zoom: var(--hud, 1); display: none; align-items: center; gap: 9px; padding: 5px 34px 5px 6px; pointer-events: none; user-select: none; -webkit-user-select: none;
@@ -66,6 +126,7 @@ body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
 #markt h1 { margin-bottom: .3rem; }
 .mk-geld { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: 0 0 .4rem; font: 400 16px/1.2 var(--serif); font-variant-numeric: lining-nums; }
 .mk-geld b { font-size: 21px; font-weight: 500; color: #f0dfb4; }
+.mk-grund { margin: 0 0 .5rem; text-align: center; font: italic 400 15px/1.3 var(--serif); color: var(--text); opacity: .85; }
 .mk-spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; }
 .mk-spalten section { display: grid; align-content: start; gap: .4rem; }
 #markt h3 { margin: 0 0 .15rem; }
@@ -113,7 +174,7 @@ body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
   .vg-werte { padding: .25rem 0 0; } .vg-werte svg { display: none; } .vg-werte b { font-size: 21px; } .vg-werte em { margin: 0; font-size: 14px; } .vg-werte small { font-size: 13px; line-height: 1.12; } .vg-leer { padding: .5rem 0; gap: .5rem; }
 }
 @media (max-width: 520px) and (orientation: portrait) {
-  #heldtafel .ht-reiter { gap: .1rem; } #heldtafel .ht-knopf { padding-inline: .45rem; font-size: 17.5px; letter-spacing: .02em; }
+  #heldtafel .ht-reiter { gap: 0; justify-content: space-between; } #heldtafel .ht-knopf { padding-inline: .3rem; font-size: 16px; letter-spacing: 0; } .wg-wahl > i { display: none; } .wg-stufe b { font-size: 14.5px; letter-spacing: 0; } .wg-stufe b.lang { font-size: 13px; } .wg-taste b.lang { font-size: 13px; letter-spacing: 0; } #heldtafel .ht-knopf { min-width: 42px; }
   #heldtafel:has(.vg-blatt) { padding: .6rem .8rem .5rem; } #heldtafel:has(.vg-blatt) .ht-reiter { margin-bottom: .3rem; } #heldtafel:has(.vg-blatt) .ht-fuss { display: none; } .vg-blatt { grid-template-columns: minmax(0, 1fr); margin-top: .3rem; } .vg-zeile { padding: .32rem 0; } .vg-zeile small { font-size: 14px; line-height: 1.18; }
   .vg-werte { gap: .2rem; padding-top: .45rem; } .vg-werte em { font-size: 14px; } .vg-werte small { font-size: 12.5px; line-height: 1.15; }
 }

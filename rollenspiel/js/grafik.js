@@ -1,8 +1,8 @@
 // Renderer mit WebGPU, Rückfall auf WebGL 2 (automatisch durch three.js). ?webgl in der Adresse erzwingt WebGL 2.
 // Grafikstufen: leicht, mittel, hoch. Ohne eigene Wahl startet "mittel" und geht bei zu wenig Bildern auf "leicht".
 import * as T from 'drei';
-import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.123';
-import { bilderFreigeben } from './handy_bilder.js?v=n0.123';
+import { Himmel, Himmelslicht, nebelKnoten, LUFT } from './himmel.js?v=n0.127';
+import { bilderFreigeben } from './handy_bilder.js?v=n0.127';
 
 // leinwand: Bildpunkte je CSS-Pixel höchstens; szene: Anteil davon, mit dem die Szene rechnet (nachbild.js vergrößert und schärft)
 export const STUFEN = {
@@ -119,12 +119,14 @@ export class Grafik {
     f = Math.max(this.skalaMin, Math.min(1, f));
     if (Math.abs(f - (this.skala ?? 1)) < 0.01) return;
     this.skala = f;
-    this.groesse();
+    // Nur das Bild der Szene: die Leinwand bleibt, wie sie ist (setSize legte auch ihren Speicher neu an, am Handy ein Ruck)
+    if (this.nachbild) { this.nachbild.skala = STUFEN[this.stufe].szene * f; this.nachbild.groesse(); }
   }
 
   groesse() {
     const b = innerWidth, h = innerHeight;
-    this.r.setSize(b, h, false);
+    const gr = b + 'x' + h + 'x' + this.r.getPixelRatio();
+    if (gr !== this._gr) { this._gr = gr; this.r.setSize(b, h, false); }   // gleiche Größe: Leinwand nicht neu anlegen
     this.kamera.aspect = b / Math.max(1, h);
     this.kamera.updateProjectionMatrix();
     if (this.nachbild) { this.nachbild.skala = STUFEN[this.stufe].szene * this.skala; this.nachbild.groesse(); }

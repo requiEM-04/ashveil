@@ -1,15 +1,18 @@
-// Was der Held über seine Klasse hinaus mitbringt, für den Kampf zusammengefasst: Talente (talente.js), Ausrüstung (beutel.js) und was er
+// Was der Held über seine Klasse hinaus mitbringt, für den Kampf zusammengefasst: Weg und Talente (weg.js), Ausrüstung (beutel.js) und was er
 // aus der Heldenerschaffung mitbringt (vergangenheit.js, gerechnet und gedeckelt in erschaffung/wirkung.js).
 // klassen.js und waffen.js fragen nur hier nach: hat(id) = Talent gewählt, faehig(id, d) = Fähigkeit mit geänderten Zahlen,
 // wert(name) = Summe aus der Ausrüstung (schaden, schutz, lauf, ulti, abkling als Anteile, sieg = Leben je besiegtem Gegner). Ohne das alles ist es leer: dann gelten genau die Grundwerte.
-import { aktive } from './talente_daten.js?v=n0.123';
-import { DECKEL, ERSTE, NAH_BIS, NOT_UNTER } from '../erschaffung/wirkung.js?v=n0.123';
+import { DECKEL, ERSTE, NAH_BIS, NOT_UNTER } from '../erschaffung/wirkung.js?v=n0.127';
 
 export class Gaben {
-  constructor() { this.talente = new Set(); this.geaendert = {}; this.werte = {}; this.held = {}; this.erste = null; }
-  talenteSetzen(klasse, stufe, gewaehlt) {
+  constructor() { this.talente = new Set(); this.geaendert = {}; this.werte = {}; this.held = {}; this.erste = null; this.zu = {}; this.kit = {}; this.weg = {}; this.schwer = { gibt: 1, nimmt: 1 }; }
+  // schwer: Schwierigkeit (schwierigkeit.js), Faktor auf den Schaden, den er macht und nimmt
+  // zu: { r: 4 } = Taste geht erst ab dieser Stufe auf, kit: { q: 'ansturm' } = getauschte Fähigkeit, werte: was der Weg selbst gibt
+  wegSetzen({ zu = {}, kit = {}, werte = {} } = {}) { this.zu = zu; this.kit = kit; this.weg = werte; }
+  // liste: die gewählten Talente (talente_daten.js)
+  talenteSetzen(liste) {
     this.talente = new Set(); this.geaendert = {};
-    for (const t of aktive(klasse, stufe, gewaehlt)) {
+    for (const t of liste) {
       this.talente.add(t.id);
       for (const [f, w] of Object.entries(t.aendert || {})) (this.geaendert[f] ||= []).push(w);
     }
@@ -23,13 +26,13 @@ export class Gaben {
     for (const w of this.geaendert[id] || []) { d = { ...d }; for (const [feld, x] of Object.entries(w)) d[feld] = typeof x === 'function' ? x(d[feld]) : x; }
     const m = this.abkling(id); return m !== 1 && d.abkling ? { ...d, abkling: d.abkling * m } : d;
   }
-  wert(name) { return (this.werte[name] || 0) + (this.held[name] || 0); }
+  wert(name) { return (this.werte[name] || 0) + (this.held[name] || 0) + (this.weg[name] || 0); }
   // Faktor auf die Abklingzeit der Fähigkeit id (Magier: element_q, element_e)
   abkling(id) { return (1 - this.wert('abkling')) * (this.erste === id ? 1 - ERSTE : 1); }
   // Schadensfaktor gegen ein Ziel: weite in m, gross = großer Gegner, leben = Anteil Leben des Helden
   schaden({ art, weite, gross, leben }) {
     const h = this.held, not = leben < NOT_UNTER ? h.not || 0 : 0;
     const n = (h.immer || 0) + (art === 'hieb' || weite <= NAH_BIS ? h.nah || 0 : h.fern || 0) + (gross ? h.gross || 0 : 0);
-    return 1 + this.wert('schaden') + Math.min(DECKEL.schaden + (not ? DECKEL.not : 0), n + not);
+    return (1 + this.wert('schaden') + Math.min(DECKEL.schaden + (not ? DECKEL.not : 0), n + not)) * this.schwer.gibt;
   }
 }

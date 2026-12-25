@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.123';
+import { ausgang } from '../../../js/klang.js?v=n0.127';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -82,6 +82,10 @@ const LISTE = {
   // neu: Siecher: nasse Kehle, praller Bauch
   siech_atem: ['siech_atem', 3, 0.50], siech_stoss: ['siech_stoss', 2, 0.61], siech_wuergt: ['siech_wuergt', 2, 0.79], siech_speit: ['siech_speit', 2, 0.62], siech_prall: ['siech_prall', 2, 0.64], siech_blaeht: ['siech_blaeht', 2, 1.02], siech_platzt: ['siech_platzt', 2, 1.13],
   laeufer_klingen: ['laeufer_klingen', 2, 0.64], laeufer_sturm: ['laeufer_sturm', 2, 0.69], laeufer_rutscht: ['laeufer_rutscht', 2, 0.67], laeufer_keucht: ['laeufer_keucht', 2, 0.56], laeufer_schnitt: ['laeufer_schnitt', 2, 0.76], laeufer_satz: ['laeufer_satz', 2, 0.57], laeufer_atem: ['laeufer_atem', 3, 0.59],
+  // Der Kaltfjord (gleiche Helfer, region3/werkzeug/fjord_ton.py): Eis, Kette, Harpune, Nachtgänger, Schritte im Schnee
+  eis_knackt: ['eis_knackt', 3, 1.15], eis_bricht: ['eis_bricht', 2, 1.17], kette_hebt: ['kette_hebt', 2, 0.47], kette_schwung: ['kette_schwung', 2, 0.53], kette_schlag: ['kette_schlag', 2, 0.60],
+  harpune_hebt: ['harpune_hebt', 2, 0.84], harpune_wurf: ['harpune_wurf', 2, 0.58], harpune_seil: ['harpune_seil', 2, 0.68], harpune_ruck: ['harpune_ruck', 2, 0.85],
+  nacht_faucht: ['nacht_faucht', 3, 0.60], nacht_schreck: ['nacht_schreck', 2, 0.45], schritt_schnee: ['schritt_schnee', 6, 0.21],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
@@ -127,9 +131,9 @@ const UT_GRUPPE = {
     'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
-    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm',
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm eis_bricht kette_schlag',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas krug_bricht traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas krug_bricht traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring harpune_ruck',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

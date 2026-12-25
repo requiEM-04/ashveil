@@ -44,7 +44,7 @@ export const yahya_bruecke = {
       ],
     },
     bruecke: { z: [['offen', 'Sechs Bögen. Sie ist älter als der Weg, der hinüberführt.'], ['ruhig', 'In der Regenzeit steht das Wasser bis zu den Wellenbrechern. Sagt man.'], ['weg', 'Ich habe hier noch nie Regen gesehen.']], zu: 'nabe' },
-    wer: { z: [['reden', 'Maskierte. Und einer, dessen Gesicht noch keiner gesehen hat.'], ['senken', L => L.merke('w14_bericht') ? 'Nachts wartete er auf der Brücke. Die Vorsteherin hat ihn beschrieben. Sie flüsterte dabei.' : 'Er kommt nie zu den anderen. Sie kommen zu ihm.']], zu: 'nabe' },
+    wer: { z: [['reden', 'Maskierte. Und einer, dessen Gesicht noch keiner gesehen hat.'], ['senken', L => L.merke('w14_bericht') ? 'Nachts wartete er auf der Brücke. Die Vorsteherin hat ihn beschrieben. Flüsternd.' : 'Er kommt nie zu den anderen. Sie kommen zu ihm.']], zu: 'nabe' },
     stueck: { z: [['haende', L => L.merke('w14_mitgenommen') ? 'Haltet es einmal Richtung Flussbett. Seht Ihr? Die dort unten werden langsamer.' : 'Ein Splitter ist wenig. Aber wer immer da oben steht, wird ihn bemerken.'], ['ruhig', 'Ich weiß nicht, warum. Ich schreibe nur auf, dass es so ist.']], zu: 'nabe' },
     ende: { z: [['nicken', 'Ich sitze darauf. Das ist die beste Methode.']] },
     auge: { z: [['ruhig', 'Das nennt man das Auge. In den Büchern ist es danach nie vorbei.']] },

@@ -9,23 +9,23 @@
 // marker.boss: { art, p, blick, mitte: [x, z], radius (Arena), wach, saeulen: [[x, z, r], …], tote (Nummer der Gruppe mit ruf-Plätzen), wasser (Höhe des Spiegels) }
 // Zustände: ruht → steigt → gehen ↔ riss | pranke → haken | fegen | schleudern | stampf | wurf | schwarm | bruch → zusammen → hoch; tot
 import * as T from 'drei';
-import { R, OHNE_GEGNER } from '../physik.js?v=n0.123';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.123';
-import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.123';
-import { lebenEinmal } from './teiltreffer.js?v=n0.123';
+import { R, OHNE_GEGNER } from '../physik.js?v=n0.127';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.127';
+import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.127';
+import { lebenEinmal } from './teiltreffer.js?v=n0.127';
 
 export const W = {
-  titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 1725, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.1, greift: 2.5,   // greift: so hoch über dem Boden (Stufen, Beckenrand) trifft er noch
-  siegel: 224, kernAnteil: 0.24, leib: 0.16, leibOffen: 0.55, kern: 1.05, kernTief: 1.6, gift: 0.9, kugel: 1.65, zauber: 1.45, brand: 1.1,
+  titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 2070, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.1, greift: 2.5,   // greift: so hoch über dem Boden (Stufen, Beckenrand) trifft er noch
+  siegel: 269, kernAnteil: 0.24, leib: 0.16, leibOffen: 0.55, kern: 1.05, kernTief: 1.6, gift: 0.9, kugel: 1.65, zauber: 1.45, brand: 1.1,
   reicht: 3.3, gehen: 2.1, umgehen: 1.7, drehen: 0.85, nah: 4.6, kreis: 7, trittTon: 'koloss_tritt', trittTief: 0,
-  steigt: { dauer: 5.6, schlag: 4.55, r: 5, schaden: 12, wucht: 2.6 },
-  riss: { min: 4.2, max: 24, warn: 2.0, ziel: 1.45, vor: 4.3, laenge: 21, breite: 0.95, tempo: 24, schaden: 37, wucht: 2.2, faecher: 0.40, los: 5.1, dauer: 5.9, pause: 9.5, glut: 3.2 },
-  pranke: { min: 2.6, weite: 8.2, warn: 1.25, ziel: 0.7, r: 2.1, vor: 2.2, schaden: 28, wucht: 2.6, dauer: 2.3, pause: 5 }, haken: 3.1,
-  fegen: { weite: 7.4, warn: 1.2, schwung: 0.5, mitte: 4.5, r: 3.9, schaden: 19, wucht: 3.0, dauer: 2.95, pause: 7 },
-  schleudern: { weite: 6.4, warn: 1.45, schwung: 0.55, r: 5.6, schaden: 22, wucht: 2.8, dauer: 5.2, pause: 7.5 },
-  stampf: { weite: 3.6, warn: 1.25, r: 2.2, schaden: 17, welle: 10, tempo: 9.5, von: 1.6, bis: 14, breite: 1.0, wucht: 2.2, dauer: 2.2, pause: 9 },
-  wurf: { min: 8.5, warn: 1.65, flug: 0.95, r: 2.3, schaden: 31, wucht: 2.0, dauer: 2.8, pause: 8, weit: 4 },   // weit: Pause, wenn sonst nichts hinreicht (Galerie, Gang)
-  schwarm: { min: 5, warn: 1.1, dauer: 1.9, leben: 34, lebt: 8, tempo: 3.5, r: 1.25, schaden: 6, takt: 0.5, pause: 17 },
+  steigt: { dauer: 5.6, schlag: 4.55, r: 5, schaden: 16, wucht: 2.6 },
+  riss: { min: 4.2, max: 24, warn: 2.0, ziel: 1.45, vor: 4.3, laenge: 21, breite: 0.95, tempo: 24, schaden: 50, wucht: 2.2, faecher: 0.40, los: 5.1, dauer: 5.9, pause: 9.5, glut: 3.2 },
+  pranke: { min: 2.6, weite: 8.2, warn: 1.25, ziel: 0.7, r: 2.1, vor: 2.2, schaden: 38, wucht: 2.6, dauer: 2.3, pause: 5 }, haken: 3.1,
+  fegen: { weite: 7.4, warn: 1.2, schwung: 0.5, mitte: 4.5, r: 3.9, schaden: 26, wucht: 3.0, dauer: 2.95, pause: 7 },
+  schleudern: { weite: 6.4, warn: 1.45, schwung: 0.55, r: 5.6, schaden: 30, wucht: 2.8, dauer: 5.2, pause: 7.5 },
+  stampf: { weite: 3.6, warn: 1.25, r: 2.2, schaden: 23, welle: 13, tempo: 9.5, von: 1.6, bis: 14, breite: 1.0, wucht: 2.2, dauer: 2.2, pause: 9 },
+  wurf: { min: 8.5, warn: 1.65, flug: 0.95, r: 2.3, schaden: 42, wucht: 2.0, dauer: 2.8, pause: 8, weit: 4 },   // weit: Pause, wenn sonst nichts hinreicht (Galerie, Gang)
+  schwarm: { min: 5, warn: 1.1, dauer: 1.9, leben: 34, lebt: 8, tempo: 3.5, r: 1.25, schaden: 8, takt: 0.5, pause: 17 },
   bruch: 3.2, zusammen: { dauer: 8.2, auf: 1.5 }, hoch: { dauer: 3.4, zieht: 0.9 }, tote: 2,
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'riss', 'pranke', 'haken', 'fegen', 'schleudern', 'stampf', 'wurf', 'schwarm', 'bruch', 'zusammen', 'hoch', 'tot'];

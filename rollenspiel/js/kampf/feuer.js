@@ -3,11 +3,11 @@
 // liest sich das Feuer auch vor hellem Himmel. Weich an Boden und Figuren über die Szenentiefe. Vormultipliziert, HDR (Bloom).
 // Dazu Paletten, Umgebungslicht und das kachelbare 3D-Rauschen für die anderen Bausteine. TSL-Knoten: WebGPU, Rückfall WebGL 2.
 import * as T from 'drei';
-import { fuenf, farbeSetzen } from './elementfarben.js?v=n0.123';
-import { arbeit, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.123';
+import { fuenf, farbeSetzen, oelig, OEL_OHNE } from './elementfarben.js?v=n0.127';
+import { arbeit, blatt, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER, STUFEN } from './bilderbuch.js?v=n0.127';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, sin, cos, normalize, cross, dot, pow,
-  cameraPosition, modelWorldMatrix, viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar } = T.TSL;
+  texture, cameraPosition, modelWorldMatrix, viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar } = T.TSL;
 
 // ---------- kachelbares 3D-Rauschen (R: Perlin grob, G: Ballen (Worley), B: Perlin fein, A: Ballen fein) ----------
 let RAUSCH = null;
@@ -79,15 +79,16 @@ export function feuerMaterial(art, o = {}) {
     kraft: uniform(o.kraft ?? 1), rauch: uniform(o.rauch ?? 1), alter: uniform(0), deck: uniform(1), tempo: uniform(o.tempo ?? 1), saat: uniform(o.saat ?? Math.random() * 7),
   };
   // o.element: Name der Palette im Element-Blatt. Der Körper bekommt eigene Farben, faerben(E) setzt sie je Zauber (elementfarben.js)
-  const eigen = o.element ? { pal: Array.from({ length: 5 }, () => uniform(new T.Color())), rauch: uniform(new T.Color()), auf: uniform(1) } : null;
+  const eigen = o.element ? { pal: Array.from({ length: 5 }, () => uniform(new T.Color())), rauch: uniform(new T.Color()), auf: uniform(1), stufen: uniform(new T.Vector4(...STUFEN)), oel: uniform(new T.Vector3(...OEL_OHNE)) } : null;
   const pal = eigen?.pal ?? paletteU(o.palette ?? 'feuer');
   const rauchFarbe = eigen ? vec3(eigen.rauch) : LIN(o.rauchFarbe ?? '#2a2622');
   const faerben = eigen && (E => {
     fuenf(E[o.element]).forEach((x, i) => farbeSetzen(eigen.pal[i], x)); farbeSetzen(eigen.rauch, E[o.russ ?? 'rauch']);
+    eigen.stufen.value.set(...(E.glutStufen ?? STUFEN)); eigen.oel.value.set(...(E.oel ?? OEL_OHNE));
     eigen.auf.value = E.art === 'gift' ? -1 : 1;   // in der Hand steigt die Flamme, Pesthauch ist schwer und fließt nach unten
   });
   const lage = attribute('lage', 'vec4'), kern = attribute('kern', 'float');
-  const folge = art === 'strahl' ? 'strahl' : art === 'ball' ? 'komet' : art === 'explosion' ? (o.luft ? 'luft' : 'explosion') : 'flamme';
+  const folge = art === 'strahl' ? 'strahl' : art === 'ball' ? 'komet' : art === 'explosion' ? (o.oel ? (o.luft ? 'oelluft' : 'oel') : o.luft ? 'luft' : 'explosion') : 'flamme';
   const D = BLAETTER[folge], n = D.sp * D.ze;
   const w = fract(U.saat.mul(3.17).add(lage.w.mul(5.3)));                  // Zufall je Tafel
   const spiegel = w.greaterThan(0.5).select(float(-1), float(1));
@@ -138,19 +139,27 @@ export function feuerMaterial(art, o = {}) {
   m.colorNode = Fn(() => {
     const q = uv(), kraft = U.kraft;
     const bild = art === 'explosion' ? U.alter.mul(n - 1) : U.zeit.mul(U.tempo).mul(24).add(vPhase.mul(n)).add(U.saat.mul(11.3));
-    const s = bildFolge(folge, q, bild);
+    // Öl-Explosion: feine Kruste verzerrt die Ränder und bricht die Glut auf, damit die Tafel aus der Nähe nicht weich wirkt
+    const kr = o.oel ? texture(blatt('kruste').t, q.mul(0.62).add(vec2(U.saat.mul(0.37), U.alter.mul(-0.1)))).toVar() : null;
+    let s = bildFolge(folge, kr ? q.add(vec2(kr.y, kr.w).sub(0.5).mul(mix(0.045, 0.02, U.alter))) : q, bild);
+    // Ränder der Tafel weich: die kräftige Deckung des Rußes zeigte sonst, wo das Bild aufhört
+    // Öl brennt nach: die Glut der Folge kühlt in der Simulation schnell ab, brennendes Öl hält sie länger
+    if (o.oel) s = vec4(s.x, s.y.mul(smoothstep(0.09, 0.24, U.alter).mul(smoothstep(0.6, 0.34, U.alter)).mul(0.75).add(1)), s.z, s.w).toVar();
+    if (eigen) s = oelig(s, eigen.oel).mul(art === 'explosion' ? smoothstep(0, U.alter.mul(0.2).add(0.06), float(1).sub(q.y)).mul(mix(1, smoothstep(0, 0.34, q.y.add(s.x.sub(0.5).mul(0.12))), smoothstep(0.14, 0.42, U.alter))).mul(smoothstep(0, U.alter.mul(0.2).add(0.05), min(q.x, float(1).sub(q.x)))) : art === 'ball' || art === 'strahl' ? smoothstep(0, art === 'ball' ? 0.001 : 0.09, q.x).mul(smoothstep(0, 0.3, float(1).sub(q.x))).mul(smoothstep(0, 0.12, min(q.y, float(1).sub(q.y)))) : smoothstep(0, 0.25, float(1).sub(q.y)).mul(smoothstep(0, 0.12, min(q.x, float(1).sub(q.x)))));
+    if (kr) { const frisch = float(1).sub(smoothstep(0.1, 0.4, U.alter)); s = vec4(s.x, s.y.mul(kr.y.mul(1.1).add(0.5)).add(pow(kr.x, 2).mul(s.y).mul(0.6)), s.z.mul(mix(float(1), kr.y.mul(0.8).add(0.6), frisch)), s.w); }
+    s = s.toVar();
     // Ruß nur so viel wie verlangt (rauch 0: reine Flamme), die heißen Stellen decken trotzdem
     const heiss = clamp(s.y.mul(1.8), 0, 1), russ = clamp(U.rauch, 0, 1.6);
     const a = min(s.x, heiss.mul(s.x).add(s.x.mul(float(1).sub(heiss)).mul(russ)));
     const anteil = a.div(max(s.x, 1e-3));
-    const glut = glutHell(s.y, pal, kraft);
-    let rauch = rauchFarbe.mul(UMGEBUNG).mul(s.z.mul(2.4).add(s.x.mul(0.25))).add(vec3(pal[2]).mul(s.w).mul(0.16).mul(kraft)).mul(anteil);
+    const glut = eigen ? glutHell(s.y, pal, kraft, eigen.stufen) : glutHell(s.y, pal, kraft);
+    let rauch = rauchFarbe.mul(UMGEBUNG).mul(s.z.mul(2.4).add(s.x.mul(0.25))).add(vec3(pal[2]).mul(s.w).mul(o.oel ? 0.42 : 0.16).mul(kraft)).mul(anteil);
     // Erkalteter Ruß einer Explosion: tiefschwarz, aber der Himmel streift die Kuppen kühl. Ohne das stand nach dem Feuerball ein
     // flaches schwarzes Loch im Bild, jetzt bleiben die Ballen als Körper lesbar. o.schimmer: wie viel (Schwarzes Feuer der Zauber wenig, es soll schwarz sein)
-    if (folge === 'explosion') rauch = rauch.add(vec3(0.037, 0.037, 0.038).mul(o.schimmer ?? 0.3).mul(UMGEBUNG.mul(0.4).add(0.9)).mul(pow(clamp(s.z.div(max(s.x, 0.02)), 0, 1), 3.2)).mul(a).mul(float(1).sub(heiss)));
+    if (folge === 'explosion' || o.oel) rauch = rauch.add(vec3(0.037, 0.037, 0.038).mul(o.schimmer ?? 0.3).mul(UMGEBUNG.mul(0.4).add(0.9)).mul(pow(clamp(s.z.div(max(s.x, 0.02)), 0, 1), 3.2)).mul(a).mul(float(1).sub(heiss)));
     // Kern: weiches, helles Leuchten ohne Kante (nur Licht, deckt nichts)
     const r = length(q.sub(0.5)).mul(2), hof = exp(r.mul(r).mul(-7)).sub(0.0009).max(0);
-    const kernSt = art === 'explosion' ? exp(U.alter.mul(-9)).mul(1.5) : art === 'ball' ? float(0.3) : art === 'strahl' ? float(0.5) : float(0.1).add(sin(U.zeit.mul(9).add(U.saat)).mul(0.015)).add(sin(U.zeit.mul(23.7)).mul(0.01));
+    const kernSt = o.oel ? exp(U.alter.mul(-26)).mul(0.9) : art === 'explosion' ? exp(U.alter.mul(-9)).mul(1.5) : art === 'ball' ? float(0.3) : art === 'strahl' ? float(0.5) : float(0.1).add(sin(U.zeit.mul(9).add(U.saat)).mul(0.015)).add(sin(U.zeit.mul(23.7)).mul(0.01));
     const licht = vec3(pal[2]).add(vec3(pal[3]).mul(pow(hof, 3).mul(1.6))).mul(hof).mul(kernSt).mul(kraft);
     const c = mix(glut.add(rauch), licht, vKern), d = mix(a, float(0), vKern);
     // weich an Boden und Figuren, dicht vor der Kamera ausgeblendet

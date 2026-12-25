@@ -12,10 +12,10 @@
 // marker.boss: { art: 'schluchten', datei, titel, mitte, merke, kessel: [{ p, dreh }], werfer, lager, welle (Nummern der Gruppen), masken: [Gruppen],
 //   schlag: { weg: [[x, z], …], breit, bis (Höhe) }, flucht: [{ p, r, weg: [[x, y, z], …] }, …], bruecke: [{ p, dreh, lang }, …], schuetzen: [[x, y, z], …] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.123';
-import { R } from '../physik.js?v=n0.123';
-import * as toene from './toene_datei.js?v=n0.123';
-import { rauschen } from './brunnen.js?v=n0.123';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.127';
+import { R } from '../physik.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { rauschen } from './brunnen.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };

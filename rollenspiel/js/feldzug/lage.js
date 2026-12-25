@@ -2,12 +2,12 @@
 //   auftraege { stufe: { tor, bruecke, archiv }, chronik: [Text] }   gunst { konrad … , ruf: { rom … }, verderbnis }
 //   welt { merke: { schluessel: 1 }, herkunft, gesagt: { 'figur.knoten.nr': 1 } }
 // Jeder Spieler hat seine eigene Lage, auch im Raum. Die Texte (texte/) fragen sie über Lage ab und ändern sie nur über wirken().
-import { bereich, sichern } from './stand.js?v=n0.123';
-import { BANDEN } from '../erschaffung/daten.js?v=n0.123';
+import { bereich, sichern } from './stand.js?v=n0.127';
+import { BANDEN } from '../erschaffung/daten.js?v=n0.127';
 
 // Ruf: die Mächte der Region. Gunst: die fünf Hauptfiguren.
 export const MAECHTE = {
-  rom: { name: 'Rom', unter: 'Das Belagerungsheer' }, stadt: { name: 'Die Stadt', unter: 'Die Protestanten' }, weisheit: { name: 'Häuser der Weisheit', unter: 'Das Kaliphat' },
+  rom: { name: 'Rom', unter: 'Das Belagerungsheer' }, stadt: { name: 'Die Stadt', dat: 'der Stadt', unter: 'Die Protestanten' }, weisheit: { name: 'Häuser der Weisheit', dat: 'den Häusern der Weisheit', unter: 'Das Kaliphat' },
   collegium: { name: 'Collegium Ballisticum', unter: 'Der Freistaat' }, nacht: { name: 'Die Erste Nacht', unter: 'Legion der Lilith' },
 };
 export const FIGUREN = {
@@ -31,6 +31,8 @@ const welt = () => bereich('welt', { merke: {}, herkunft: null, gesagt: {} });
 export const gemerkt = k => !!welt().merke[k];
 export function merken(k) { const w = welt(); if (w.merke[k]) return false; w.merke[k] = 1; sichern('welt'); return true; }
 
+// Verderbnis je Stufe
+export const VERFALL = { schaden: 0.04, trank: -0.15 };
 export class Lage {
   constructor({ dienste = {}, klasse = () => 'krieger', element = () => null, zustand = null } = {}) { Object.assign(this, { dienste, _klasse: klasse, _element: element, zustand }); }
   get klasse() { return this._klasse(); }
@@ -46,11 +48,16 @@ export class Lage {
   // Wer sich vorgestellt hat, bringt den Ruf seiner Bande mit
   get bandenRuf() { return BANDEN[this.bande]?.ruf || {}; }
   get verderbnis() { return gunst().verderbnis + (this.schwur('neugier') ? 1 : 0); }
+  // 0 … 1 in Vierteln: so viel Schaden mehr, so viel schwächer wirken Heiltränke, so weit sieht man es dem Helden an (gaben.js, folgen.js)
+  get verfall() { return Math.max(0, Math.min(4, this.verderbnis)) / 4; }
   get chronik() { return auftraege().chronik; }
   merke(...k) { return k.every(x => gemerkt(x) || (x === 'zeichenkunde' && this.schwur('neugier'))); }
   eins(...k) { return k.some(gemerkt); }          // mindestens eines davon
   stufe(a) { return auftraege().stufe[a] || null; }
   ruf(m) { return gunst().ruf[m] || 0; }
+  // Händler einer Macht: Faktor auf die Preise und die Zeile dazu
+  handel(m) { const r = this.ruf(m); return r >= 4 ? 0.9 : r >= 2 ? 0.95 : r <= -2 ? 1.1 : 1; }
+  handelText(m) { const h = this.handel(m), p = Math.round(Math.abs(1 - h) * 100); return p ? `Dein Ruf bei ${MAECHTE[m].dat || MAECHTE[m].name}: ${rufWort(this.ruf(m))}. Alles ${p} % ${h < 1 ? 'billiger' : 'teurer'}.` : ''; }
   gunst(f) { return (gunst().figur[f] || 0) - (this.schwur('spiel') && (f === 'konrad' || f === 'margarete') ? 1 : 0); }   // die Frommen und der Spieler
   hat(s) { return this.dienste.hat ? !!this.dienste.hat(s) : gemerkt('hat_' + s); }
   gesagt(k) { return !!welt().gesagt[k]; }

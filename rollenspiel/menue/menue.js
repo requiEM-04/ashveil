@@ -3,8 +3,9 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import * as G from './glsl.js?v=n0.123';
-import * as D from './daten.js?v=n0.123';
+import { entpacken } from '../js/entpacken.js?v=n0.127';
+import * as G from './glsl.js?v=n0.127';
+import * as D from './daten.js?v=n0.127';
 
 THREE.ColorManagement.enabled = false;
 
@@ -161,7 +162,7 @@ function logoMaterial(mat, art) {
 const logoTeile = { knochen: {}, asche: [], mixer: null, aktion: null, box: null };
 async function logoLaden() {
   const { GLTFLoader } = THREE;
-  const bin = await (await fetch(D.LOGO)).arrayBuffer();
+  const bin = await entpacken(await (await fetch(D.LOGO)).arrayBuffer());
   // Texturen ohne blob:-Adressen laden (manche Vorschau-Viewer sperren blob:), über data:-Bilder wie beim Hintergrund
   const lader = new GLTFLoader();
   lader.register(parser => {

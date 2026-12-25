@@ -1,9 +1,9 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.123';
-import { JETZT, elementFarbe, farbeSetzen } from './elementfarben.js?v=n0.123';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.123';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.127';
+import { JETZT, elementFarbe, farbeSetzen, oelig } from './elementfarben.js?v=n0.127';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei } from './bilderbuch.js?v=n0.127';
 
 const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, positionLocal, attribute, length, smoothstep, mix, clamp, pow, abs, max, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
@@ -137,11 +137,12 @@ export class Ballen {
       // Gas: dünne Ränder leuchten durch, der dichte Kern bleibt dunkel. Am Boden liegt es im eigenen Schatten, die Kuppen fangen das Licht:
       // erst dieser Verlauf über die ganze Wolke gibt ihr Körper (viele Ballen übereinander mitteln ihre eigene Schattierung weg)
       const duenn = float(1).sub(smoothstep(0.1, 0.8, rest)), gas = ex.y, kuppe = smoothstep(0.05, 1.5, positionWorld.y.sub(bo));
-      const farbe = f.mul(mix(vec3(1), mix(vec3(0.6, 0.66, 0.55), vec3(1.15, 1.1, 0.95), duenn).mul(mix(float(0.3), float(1.5), kuppe)), gas));
+      const farbe = f.mul(mix(vec3(1), mix(vec3(0.7, 0.75, 0.6), vec3(1.4, 1.4, 1.1), duenn).mul(mix(float(0.35), float(1.5), kuppe)), gas));
       // Glut sitzt in den Falten zwischen den Ballen (eigener Kanal, werkzeug/sim/falten.py) und kühlt von Orange auf Karmesin ab,
       // nie als rote Fläche. Das Gas leuchtet nur schwach, auf den Kuppen und an den dünnen Rändern: in den Falten hob es die Schatten auf und machte alles flach
       const h0 = d.z.mul(s.y).mul(6), hitze = h0.mul(smoothstep(0, 0.9, h0)).toVar(), riss = mix(GLIMMT.mul(1.5), HEISS.mul(0.9), smoothstep(0.15, 0.9, hitze)).mul(hitze.min(1.6));
-      const glut = mix(riss, GLIMMT.mul(d.z).mul(pow(hell, 2.2).mul(0.75).add(duenn.mul(0.2)).add(0.03)).mul(mix(float(0.3), float(1.15), kuppe)), gas);
+      // Seuche (Dezember 2026): die Wolke ist schwarzgrün und glimmt von unten und innen, aus den Falten; oben bleibt sie schwarz
+      const innen = float(1).sub(kuppe).mul(0.7).add(0.3), glut = mix(riss, GLIMMT.mul(d.z).mul(pow(max(s.y, 0), 0.6).mul(1.1).add(0.05).add(duenn.mul(0.1)).mul(innen).add(pow(hell, 2.4).mul(0.3))), gas);
       return vec4(farbe.mul(UMGEBUNG).mul(licht).add(glut).mul(a), a);
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 25;
@@ -192,7 +193,8 @@ export class Ballen {
       this.mesh.setMatrixAt(i, this._m);
       this.dat.setXYZW(i, deck, s.saat, s.glut * Math.exp(-s.t * s.glutAb * (s.gas ? 1 : 1.8)), u);   // Ruß kühlt schnell aus: Glut nur im ersten Moment
       // Gas liegt nie gleichmäßig: träge wandernde dichte und dünne Stellen über mehrere Meter
-      const kl = s.gas ? 0.62 + 0.76 * smooth01(0.5 + 0.5 * Math.sin(s.p.x * 1.3 + 1.9 * Math.sin(s.p.z * 0.8 + this.uhr * 0.25)) * Math.cos(s.p.z * 1.1 + 1.4 * Math.sin(s.p.x * 0.7 - this.uhr * 0.2))) : 1;
+      const st_ = s.gas ? smooth01(0.5 + 0.5 * Math.sin(s.p.x * 1.3 + 1.9 * Math.sin(s.p.z * 0.8 + this.uhr * 0.25)) * Math.cos(s.p.z * 1.1 + 1.4 * Math.sin(s.p.x * 0.7 - this.uhr * 0.2))) : 0, kl = s.gas ? 0.62 + 0.76 * st_ : 1;
+      if (s.gas) this.dat.setZ(i, s.glut * Math.exp(-s.t * s.glutAb) * (0.08 + 1.35 * st_ * st_ * st_));   // es glimmt nur in einzelnen Nestern, dazwischen ist die Wolke schwarz
       this.farbe.setXYZ(i, s.farbe[0] * kl, s.farbe[1] * kl, s.farbe[2] * kl);
       this.boden.setX(i, Math.max(s.boden, -1e4)); this.ext.setXYZ(i, s.bild + s.t * s.tempo * (1.4 - 0.7 * u), s.gas, s.nr);
       i++;
@@ -278,19 +280,21 @@ export class Feuerballen {
   constructor(szene, n, pal = null, rauch = null) {
     this.n = n; this.liste = [];
     const { g, dat } = instanzEbene(n); this.dat = dat;
+    let oel = null, stufen;
     if (!pal) {
       this.nr = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.nr.setUsage(T.DynamicDrawUsage); g.setAttribute('nr', this.nr);
       const nr = attribute('nr', 'float'), farbe = name => elementFarbe(nr, name).xyz;
-      pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')]; rauch = farbe('rauch');
+      pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')]; rauch = farbe('rauch'); oel = farbe('oel'); stufen = elementFarbe(nr, 'stufen');
     }
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })), d = attribute('dat', 'vec4');
     const D = BLAETTER.luft, letztes = D.sp * D.ze - 1;
     m.colorNode = Fn(() => {
       // d: Deckung, Kraft, Anfang der Folge, Fortschritt 0..1
-      const s = bildFolge('luft', uv(), mix(d.z, 1, d.w).mul(letztes));
+      let s = bildFolge('luft', uv(), mix(d.z, 1, d.w).mul(letztes));
+      if (oel) s = oelig(s, oel).toVar();
       const nah = smoothstep(0.4, 1.4, length(positionWorld.sub(cameraPosition))), weich = smoothstep(0, 0.4, szeneTiefe().sub(positionView.z.negate()).add(0.1));
       const k = d.x.mul(nah).mul(weich), heiss = clamp(s.y.mul(2.2), 0, 1), a = s.x.mul(mix(0.38, 1, heiss));   // verrauchte Ballen decken nur noch dünn
-      const c = glutHell(s.y, pal, d.y).add(vec3(rauch).mul(UMGEBUNG).mul(s.z).mul(0.8)).add(vec3(pal[2]).mul(s.w).mul(0.1));
+      const c = glutHell(s.y, pal, d.y, stufen).add(vec3(rauch).mul(UMGEBUNG).mul(s.z).mul(0.8)).add(vec3(pal[2]).mul(s.w).mul(0.1));
       return vec4(c.mul(k), a.mul(k));
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 22;
@@ -340,7 +344,7 @@ export class Flecken {
       const flaeche = varying(positionWorld);
       m.colorNode = Fn(() => {
         const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(U.mitte), p = lp.xz.div(U.radius), r = length(p);
-        const steil = smoothstep(0.35, 0.65, szeneNormale(wp).y), hoch = float(1).sub(smoothstep(0.16, 0.5, abs(lp.y).sub(U.radius.mul(0.05))));
+        const steil = smoothstep(0.35, 0.65, szeneNormale(wp).y), hoch = float(1).sub(smoothstep(0.16, 0.5, abs(lp.y).sub(U.radius.mul(0.05)))).mul(heldFrei(wp));
         const dreh = vec2(sin(U.saat.mul(5)), cos(U.saat.mul(5))), wq = vec2(lp.x.mul(dreh.y).sub(lp.z.mul(dreh.x)), lp.x.mul(dreh.x).add(lp.z.mul(dreh.y)));
         const k = texture(KRUSTE, wq.mul(0.34).add(U.saat)), gross = texture(KRUSTE, wq.div(U.radius).mul(0.23).add(U.saat.mul(1.7))).w;
         const rr = r.add(gross.sub(0.5).mul(0.75)).add(k.y.sub(0.5).mul(0.14)).add(k.w.sub(0.5).mul(0.16));
@@ -459,7 +463,7 @@ export class Blitze {
     g.setIndex(new T.BufferAttribute(ix, 1)); g.setDrawRange(0, 0);
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide;
     const { t: KRUSTE } = blatt('kruste'), d = attribute('dat', 'vec4'), e = attribute('ext', 'vec3');
-    const huelle = o.element ? elementFarbe(e.z, 'blitzHuelle') : vec4(vec3(U.huelle), U.deck), kern = o.element ? elementFarbe(e.z, 'blitzKern').xyz : vec3(U.kern), mitte = o.element ? elementFarbe(e.z, 'blitzMitte').xyz : vec3(U.mitte);
+    const huelle = o.element ? elementFarbe(e.z, 'blitzHuelle') : vec4(vec3(U.huelle), U.deck), kern = o.element ? elementFarbe(e.z, 'blitzKern').xyz : vec3(U.kern), mitteD = o.element ? elementFarbe(e.z, 'blitzMitte') : vec4(vec3(U.mitte), 0), mitte = mitteD.xyz;
     m.colorNode = Fn(() => {
       // d: quer -1..1, Länge (m), Helligkeit, Zerfall 0..1; e: halbe Breite (m), Saat, Element
       const x = abs(d.x), h = d.z, z = d.w;
@@ -471,9 +475,12 @@ export class Blitze {
       const px = fwidth(d.x).mul(0.75), linie = sch => { const sch2 = float(1).div(px.mul(px).add(1 / sch)); return exp(x.mul(x).mul(sch2).negate()).mul(sch2.div(sch).sqrt()); };
       const faden = linie(190), hof = linie(26), saum = form.mul(float(1).sub(form)).mul(4);
       const kmax = max(kern.r, max(kern.g, kern.b));
+      // Dunkle Blitze: im Einschlag weißglühend, gleich danach ist die Mitte schwarz und nur zwei zerfressene Ränder glühen. Zu schmal im Bild: normaler Faden
+      const xr = d.x.add(k.w.sub(0.5).mul(0.3)), dunkel = mitteD.w.mul(smoothstep(0.17, 0.08, fwidth(d.x))).mul(smoothstep(0.8, 0.45, h));
+      const quad = v => v.mul(v), rand = exp(quad(abs(xr).sub(0.33)).mul(-170)).mul(k.x.mul(0.9).add(0.45)), nach = pow(h, 0.45).mul(float(1).sub(z)), heiss = kern.mul(0.55).add(vec3(kmax.mul(0.42)));
       const c = huelle.xyz.mul(UMGEBUNG).mul(a)
-        .add(kern.mul(0.55).add(vec3(kmax.mul(0.42))).mul(faden).mul(h))
-        .add(mitte.mul(hof).mul(h).mul(0.8))
+        .add(mix(heiss.mul(faden).mul(h), heiss.mul(0.3).add(mitte.mul(0.8)).mul(rand).mul(nach), dunkel))
+        .add(mitte.mul(mix(hof.mul(h).mul(0.8), exp(quad(abs(xr).sub(0.4)).mul(-22)).mul(nach).mul(0.16), dunkel)))
         .add(mitte.mul(saum).mul(h.mul(0.22).add(float(1).sub(z).mul(0.06))).mul(k.x.mul(0.8).add(0.35)))
         .mul(U.hell).mul(UMGEBUNG.mul(0.6).add(0.9));
       return vec4(c, a);
@@ -518,7 +525,7 @@ export class Blitze {
   setzen(a, b, o = {}) {
     const f = this.liste.find(x => x.frei) || this.liste[0];
     f.frei = false; f.t = 0; f.nr = JETZT.nr; f.a = a.clone(); f.b = b.clone(); f.leben = o.leben ?? 0.42; f.breite = o.breite ?? 1;
-    f.neu = o.neu ?? [0, 0.07, 0.16, 0.26]; f.ni = 0; f.zweige = null; f.wild = o.wild ?? 0.2; f.saat = zuf();
+    f.neu = o.neu ?? [0, 0.07, 0.16, 0.26]; f.ni = 0; f.zweige = null; f.wild = o.wild ?? 0.2; f.saat = zuf(); f.spitz = !!o.spitz;   // spitz: läuft zum Ende hin aus wie ein Sprung in Glas
     f.nach = f.breite >= 0.7 ? Math.min(0.34, f.leben * 0.9) : 0;   // so lange steht der schwarze Riss nach
     return f;
   }
@@ -537,7 +544,7 @@ export class Blitze {
   bild(f, kam) {
     if (f.ni < f.neu.length && f.t >= f.neu[f.ni]) { 
       // Knicke nie enger als das Band breit ist, sonst überlappt es sich und wirkt wie gestapelte Stäbe
-      const tiefe = Math.round(Math.log2(f.a.distanceTo(f.b) / (0.04 + 0.13 * Math.min(1, f.breite))));
+      const tiefe = Math.round(Math.log2(f.a.distanceTo(f.b) / (0.04 + 0.13 * Math.max(Math.min(1, f.breite), f.breite * 0.4))));
       f.zweige = this.pfad(f.a, f.b, Math.min(6, Math.max(3, tiefe)), f.wild, true, f.breite); f.ni++;
     }
     if (!f.zweige) return;   // erster Einschlag noch nicht da
@@ -570,7 +577,7 @@ export class Blitze {
         n0.add(n1); const l = n0.length(); if (l < 0.2) n0.copy(n1); else n0.divideScalar(l);
         const gehr = Math.min(1.8, 1 / Math.max(0.3, n0.dot(n1)));
         // Mindestbreite in Pixeln, sonst flimmert der Faden in der Ferne
-        const spitz = z.st < 1 ? 1 - u * 0.85 : 0.82 + 0.18 * Math.sin(u * 17 + sa * 40), klein = f.breite < 0.5;
+        const spitz = z.st < 1 || f.spitz ? 1 - u * 0.85 : 0.82 + 0.18 * Math.sin(u * 17 + sa * 40), klein = f.breite < 0.5;
         const rand = klein ? Math.pow(Math.max(0.02, Math.sin(Math.PI * u)), 0.8) : Math.min(1, Math.min(i + 0.4, N - 0.6 - i) / 2.5);   // kurze Bögen laufen lang und spitz aus
         // quer: Stücke, die auf die Kamera zulaufen, sind im Bild kurz und bleiben darum schmal
         const nah = Math.min(1, Math.max(0.15, (abst - 0.3) / 2.2));   // dicht vor der Kamera schmaler, sonst füllt ein Knick das Bild

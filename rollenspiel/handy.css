@@ -16,7 +16,7 @@ html.handy canvas#welt { touch-action: none; }
 html.handy :is(#pause, .pause-tafel, .pause-seite, #heldtafel, #markt, #netzTafel, .gs-wahl, #heldenwahl) { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 html.handy :is(input:not([type=range]), textarea) { font-size: 16px !important; }
 html.handy button { touch-action: manipulation; }
-html.handy :is(.tastenliste, #tasten, .ht-fuss, #heldhinweis kbd, #ansprechen kbd, .held-kit kbd, .gs-antwort kbd, .tl-mitte kbd, #faehig .kreis kbd, #heldenwahl kbd) { display: none !important; }
+html.handy :is(.tastenliste, #tasten, .ht-fuss, #heldhinweis kbd, #ansprechen kbd, .held-kit kbd, .gs-antwort kbd, .wg-taste kbd, #gelernt kbd, #faehig .kreis kbd, #heldenwahl kbd) { display: none !important; }
 html.handy :is(#pause .zeile:has(#stufen), #hauptmenue .zeile:has([data-wahl="grafik"]), #messen) { display: none; }   /* auf dem Handy gilt immer die Sparstufe */
 
 /* ---------- Finger (js/touch.js): x, y = Mitte vom Rand unten rechts, d = Durchmesser ---------- */
@@ -103,6 +103,10 @@ html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #
 html.handy :is(#heldtafel, #markt) { width: min(900px, calc(100vw - var(--fl) - var(--fr) - 104px)); max-height: calc(100dvh - 12px); padding: .6rem 1rem .7rem; }
 html.handy :is(.bt-sache, .mk-zeile, .tl-karte) { min-height: 48px; }
 html.handy #heldtafel .ht-knopf { min-height: 44px; }
+html.handy #heldtafel:has(.wg-blatt, .wg-weg) { padding-block: .35rem .4rem; } html.handy #heldtafel:has(.wg-blatt, .wg-weg) .ht-reiter { margin-bottom: .2rem; }
+html.handy .wg-blatt { grid-template-columns: 196px minmax(0, 1fr); gap: .9rem; } html.handy .wg-tasten { gap: 3px; } html.handy .wg-taste { min-height: 42px; padding-block: .1rem .15rem; } html.handy .wg-titel { min-height: 56px; }
+html.handy .wg-weg { gap: 5px; } html.handy .wg-stufe { min-height: 116px; padding: .3rem .2rem .35rem; } html.handy #heldtafel .wg-stufe svg { width: 32px; height: 32px; } html.handy .wg-stufe small { font-size: 13px; } html.handy #heldtafel:has(.wg-weg) .tl-hinweis { margin-top: .2rem; padding-top: .25rem; font-size: 15px; }
+html.handy #gelernt { top: 0; width: min(380px, 88vw); padding: .7rem 2rem .9rem; } html.handy #gelernt i { width: 62px; height: 62px; margin: .35rem 0 .3rem; } html.handy #gelernt svg { width: 36px; height: 36px; } html.handy #gelernt b { font-size: 26px; } html.handy #gelernt p { margin: .2rem 0 .3rem; font-size: 16px; }
 html.handy .bt-platz { grid-template-columns: 84px minmax(0, 1fr); }
 html.handy .gs-blatt { width: min(860px, calc(100vw - var(--fl) - var(--fr) - 24px)); min-height: 0; padding-bottom: calc(var(--fb) + 2px); }
 html.handy #gespraech::before { height: 88dvh; background: linear-gradient(to top, rgba(4, 5, 5, .92), rgba(4, 5, 5, .74) 45%, rgba(4, 5, 5, .3) 80%, transparent); }
@@ -114,7 +118,7 @@ html.handy .gs-weiter { bottom: calc(var(--fb) + 4px); font-size: 14px; }
 html.handy .gs-folgen { left: var(--fl); top: var(--fo); }
 html.handy .gs-probe { left: 50%; transform: translateX(-50%); bottom: 26dvh; } html.handy .gp-brett { height: 40dvh; } html.handy .gp-rechnung { font-size: 17px; } html.handy .gp-urteil { font-size: 24px; }
 html.handy .sl-blatt { left: calc(var(--fl) + 12px); bottom: calc(var(--fb) + 10px); } html.handy .sl-blatt h2 { font-size: 26px; margin-bottom: .5rem; } html.handy .sl-zeile { padding-block: .12rem; font-size: 15.5px; } html.handy .sl-ende { padding-top: .6rem; font-size: 16px; }
-@media (max-aspect-ratio: 1/1) { html.handy :is(#heldtafel, #markt) { width: calc(100vw - 20px); max-height: calc(100dvh - 130px); } html.handy :is(.bt-platz, .bt-liste, .mk-spalten) { grid-template-columns: minmax(0, 1fr); } html.handy .tl-kopf, html.handy .tl-zeile { grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); } }
+@media (max-aspect-ratio: 1/1) { html.handy :is(#heldtafel, #markt) { width: calc(100vw - 20px); max-height: calc(100dvh - 130px); } html.handy :is(.bt-platz, .bt-liste, .mk-spalten) { grid-template-columns: minmax(0, 1fr); } html.handy .wg-blatt { grid-template-columns: minmax(0, 1fr); } html.handy .wg-tasten { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } html.handy .wg-taste { min-height: 48px; } html.handy .wg-weg { grid-template-columns: repeat(3, minmax(0, 1fr)); } html.handy #gelernt { top: 14%; } }
 
 /* Pause: Menü links und Tafel rechts, auch auf 330 px Höhe; hochkant untereinander wie bisher */
 html.handy #pause .pause-menue .knopf { min-height: 44px; padding: .3rem 1.6rem; font-size: 17px; }
@@ -140,3 +144,15 @@ html.handy #hauptmenue .einstellungen :is(.wahl button, .los, .neben, .zurueck, 
   html.handy #hauptmenue .anmeldung h2 { grid-column: 1 / -1; } html.handy #hauptmenue .anmeldung .trenner-oder { display: none; }
   html.handy #hauptmenue .anmeldung .neben { grid-column: 2; grid-row: 2 / span 2; } html.handy #hauptmenue .anmeldung .klein { grid-column: 2; grid-row: 4 / span 2; } html.handy #hauptmenue .anmeldung .zurueck { grid-column: 2; grid-row: 6 / span 2; }
 }
+
+/* Hänger-Liste (js/haenger.js): eine Seite, die auf ein Bildschirmfoto passt */
+#haenger { --knochen: #e8dcc8; --text: #b9b5a6; --leise: #928f82; --gold: #b08d3c; position: fixed; inset: 0; z-index: 420; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto; touch-action: pan-y; background: #0b0d0c; color: var(--text); font: 400 14px/1.25 var(--serif);
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+#haenger .kopf { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#haenger h2 { margin: 0; font: 400 21px/1.1 var(--display); letter-spacing: .05em; color: var(--knochen); }
+#haenger button { flex: none; min-height: 42px; padding: 0 18px; border: 1px solid rgba(158, 28, 38, .6); border-radius: 0; background: rgba(60, 10, 14, .5); color: var(--knochen); font: 400 16px/1 var(--display); }
+#haenger p { margin: 2px 0 6px; color: var(--gold); }
+#haenger ol { flex: 1; margin: 0; padding: 0; list-style: none; columns: 330px; column-gap: 26px; }
+#haenger li { break-inside: avoid; display: grid; grid-template-columns: 2.2em 3.8em 8.2em 1fr; gap: 7px; padding: 2px 0; border-bottom: 1px solid rgba(139, 150, 112, .16); font-variant-numeric: tabular-nums; }
+#haenger li i { font-style: normal; color: var(--leise); } #haenger li b { font-weight: 500; color: var(--knochen); text-align: right; } #haenger li :is(span, em) { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #haenger li em { color: var(--gold); }
+#haenger small { padding-top: 6px; font-size: 12px; color: var(--leise); }

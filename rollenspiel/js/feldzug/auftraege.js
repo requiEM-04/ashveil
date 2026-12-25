@@ -3,6 +3,12 @@
 const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
+  // Dritter Akt (Kaltfjord)
+  sperre: {
+    name: 'Drei Feuer im Kaltfjord', haupt: true,
+    ziel: L => L.merke('w21_bericht') ? null : L.merke('w21_sperre') ? 'Entscheide vor dem offenen Tor über die neun Wartenden' : 'Steig auf die Sperre und zünde die drei Leuchtfeuer an',
+    schritte: [['Den Kaltfjord erreichen', war(21)], ['Die drei Leuchtfeuer anzünden und den Ansturm überstehen', ist('w21_sperre')], ['Über die neun Wartenden entscheiden', ist('w21_bericht')]],
+  },
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
   quelle: {
     name: 'Die alte Quelle', haupt: true,
@@ -55,6 +61,11 @@ export const AUFTRAEGE = {
     name: 'Das Archiv',
     ziel: L => L.merke('archiv_fertig') ? null : L.merke('archiv') ? (L.merke('torZu') ? 'Geh an den Kartentisch im Lager' : 'Erst das Tor, dann die Bücher') : 'Sichere die Bücher im Kloster',
     schritte: [['Die Bücher im Archiv sichern', ist('archiv')], ['Entscheiden, wer sie bekommt', ist('archiv_fertig')]],
+  },
+  sohn: {
+    name: 'Der Sohn der Wachführerin',
+    ziel: L => L.eins('w24_mikkel_frei', 'w24_mikkel_fort', 'w24_mikkel_tot') ? null : 'Finde Mikkel, er ging vor drei Wochen zum Küstenhof',
+    schritte: [['Torunns Bitte anhören', L => !!L.stufe('sohn')], ['Mikkel finden', L => L.eins('w24_mikkel_frei', 'w24_mikkel_fort', 'w24_mikkel_tot')]],
   },
 };
 // Offene Aufträge zuerst, der Hauptauftrag oben: [{ id, name, haupt, ziel, schritte: [{ t, da }], fertig }]

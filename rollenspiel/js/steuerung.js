@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.123';
-import { STEIG_MAX } from './physik.js?v=n0.123';
+import { W } from './werte.js?v=n0.127';
+import { STEIG_MAX } from './physik.js?v=n0.127';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -62,6 +62,7 @@ export class Steuerung {
     if (this.rennt) tempo = W.rennen;
     if (wat > 0) tempo += (Math.min(tempo, 1.6) - tempo) * wat;
     tempo *= this.mod.tempo;
+    if (this.klamm > 0) { this.klamm -= dt; tempo *= 0.55; }   // im Eiswasser gelegen (kampf/eis.js)
     // Bei fester Blickrichtung (Zielen) rückwärts langsamer: Rückwärtsgehen hat kurze Schritte
     this.rueck = 0;
     if (this.mod.blick != null && wunsch.lengthSq() > 0.01) {
@@ -173,6 +174,9 @@ export class Steuerung {
     if (wi) { ziel.x += wi.x; ziel.z += wi.z; }   // Sturm (kampf/sturmbruecke.js): dagegen kommt man nur langsam an
     const hat = ziel.lengthSq() > 0.0001;
     let a = hat ? W.beschleunigung : W.bremsen;
+    // Blankes Eis (Kaltfjord, glattBei setzt start.js): die Füße greifen kaum, man gleitet aus und dreht weit. Rauer Schnee darauf bremst wie Boden
+    this.glatt = this.amBoden && this.glattBei ? this.glattBei(this.fuss.x, this.fuss.y, this.fuss.z) : 0;
+    if (this.glatt > 0) a *= 1 - (hat ? 0.74 : 0.88) * this.glatt;
     if (this.mod.schub) a = Math.max(a, 60);
     if (wi) a = Math.max(a, 24);
     // Umkehren: erst abbremsen (Masse), dann anlaufen

@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.123';
-import { UMGEBUNG } from './feuer.js?v=n0.123';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.127';
+import { UMGEBUNG } from './feuer.js?v=n0.127';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -25,6 +25,7 @@ const punkt = q => (q && q.folgen ? q.folgen() : q)?.clone?.() ?? v3();
 // ein Schwaden braucht flug s. seucheZeiten(punkte) = Ankunft an Ziel i (s nach dem Aufruf), damit waffen.js die Stapel
 // genau dann setzt (spaeter in Welt-Zeit), wenn das Bild ankommt. punkte[0] = Hand, punkte[1…] = Ziele (Brust).
 // Giftlache: dunkel und nass, die Adern glimmen nur schwach und kurz (sonst wirkt sie wie grüne Lava)
+const HAUPT = v3(0, 0.25, 0);
 const LACHE = { glut: 0.2, dauer: 1.5 };
 export const SEUCHE = { tempo: 28, start: 0.2, ab: 0.35, flug: 0.3 };
 export function seucheZeiten(punkte) {
@@ -49,7 +50,7 @@ export const GIFT = {
     mesh.setMatrixAt(0, new T.Matrix4().makeTranslation(0, -480, 0)); mesh.count = 1;   // einmal sichtbar zum Vorab-Bauen
     szene.add(mesh);
     this.stapelM = { mesh, n, m4: new T.Matrix4(), s: v3(1, 1, 1), c: new T.Color(), r: v3(), p: v3() };
-    this.giftAnz = new Set();   // laufende vergiftet()-Anzeigen
+    this._wm = v3(); this.giftAnz = new Set();   // laufende vergiftet()-Anzeigen
   },
   _giftLeeren() { this.gasW.leeren(); this.giftAnz.clear(); this.stapelM.mesh.count = 0; },
   // je Bild: Gas (Welt-Zeit) und Stapel-Striche
@@ -110,9 +111,9 @@ export const GIFT = {
       const w = zuf() * 6.28, d = v3(Math.cos(w), 0, Math.sin(w));
       this._gas(M.clone().addScaledVector(d, zuf() * 0.35 * r).setY(M.y + zw(0.1, 0.35)), { v: d.clone().multiplyScalar(zw(r * 0.8, r * 1.5)).add(v3(0, zw(0.1, 0.5), 0)), luft: 1.6, leben: zw(dauer * 0.45, dauer * 0.75), groesse: [zw(0.35, 0.6), zw(1.0, 1.6) * g], ein: 0.12, warte: zw(0, 0.12), boden: M.y });
     }
-    const fF = mal(E.funken, 0.7);
+    const fF = mal(E.funken, 0.7), S = this._schwarm({ folgen: () => this._wm.copy(W.m).setY(W.m.y + 0.75), r: Math.min(r * 0.75, 3.4), hoehe: Math.min(0.5, 0.75 / Math.min(r * 0.75, 3.4)), n: 1, tempo: 0.6, gross: 1.2, ein: 0.8, ab: 0.8 });
     this.lauf((e, dt) => {
-      if (W.weg || e.t > dauer) { W.u = 1; return false; }
+      if (W.weg || e.t > dauer) { S.weg = true; W.u = 1; return false; }
       W.u = e.t / dauer;
       if (dt <= 0) return;
       if (wind > 0) { W.m.addScaledVector(wv, dt); if ((e.b = (e.b || 0) + dt) > 0.3) { e.b = 0; W.m.y = this._bodenY(W.m.x, W.m.z, W.m.y + 0.6); } }
@@ -143,13 +144,14 @@ export const GIFT = {
     const k = this.nimm('kugel'); k.U.tempo.value = 3;
     const flug = Math.max(0.05, a.distanceTo(b) / tempo), p = v3(), blick = b.clone().add(b.clone().sub(a));
     this.ton('wusch', { schwer: 0.2, dauer: 0.2 }, a);
+    p.copy(a); const S = radius > 0.1 ? this._schwarm({ folgen: () => p, r: 0.3, n: 0.8, tempo: 2, ein: 0.04, ab: 0.4 }) : null;
     this.lauf((e, dt) => {
       const u = klemm(e.t / flug, 0, 1);
       p.lerpVectors(a, b, u); p.y += Math.sin(u * Math.PI) * bogen;
       k.gruppe.position.copy(p); k.gruppe.lookAt(blick); k.form({ radius, schweif: Math.min(1, 0.3 + u * 2) });
       if (dt > 0 && zuf() < 0.8) this._tropfen(p.clone(), v3(zw(-0.4, 0.4), zw(-0.5, 0.3), zw(-0.4, 0.4)), { hell: 1, breite: 0.012, leben: zw(0.3, 0.6) });
       if (dt > 0 && zuf() < 0.6) this._gas(p.clone(), { v: v3(0, 0.1, 0), leben: zw(0.6, 1.1), groesse: [radius * 0.6, radius * 2.6], deck: 0.45, glut: 0.45, auftrieb: 0.05, ein: 0.05 });
-      if (u >= 1) { this.gib(k); an?.(p.clone(), b.clone().sub(a).normalize()); return false; }
+      if (u >= 1) { if (S) S.weg = true; this.gib(k); an?.(p.clone(), b.clone().sub(a).normalize()); return false; }
     }, true);
     return flug;
   },
@@ -157,7 +159,9 @@ export const GIFT = {
   _schwaden(A, zu) {
     const E = this.element, B = punkt(zu), ziel = B.clone();
     if (zu?.folgen) this.lauf(e => { if (e.t > SEUCHE.flug + 0.4) return false; ziel.copy(zu.folgen()); }, true);
-    const n = Math.round(18 + 8 * this.Q.anzahl);
+    const ort = A.clone(), S = this._schwarm({ folgen: () => ort, r: 0.38, n: 1, tempo: 2.2, ein: 0.05, ab: 0.6 });   // die Fliegen wechseln den Wirt
+    this.lauf(e => { const u = klemm(e.t / SEUCHE.flug, 0, 1); ort.lerpVectors(A, ziel, glatt(u)); ort.y += Math.sin(u * Math.PI) * 0.5; if (u >= 1) { S.weg = true; return false; } }, true);
+    const n = Math.round(12 + 8 * this.Q.anzahl);
     for (let i = 0; i < n; i++) this._gas(A.clone().add(v3(zw(-0.2, 0.2), zw(-0.2, 0.2), zw(-0.2, 0.2))), { v: B.clone().sub(A).normalize().multiplyScalar(zw(1, 3)).add(v3(0, zw(0.4, 1.2), 0)), ziel, sog: 26, drall: zw(-3, 3), leben: 0.8, groesse: [0.2, 0.5], deck: 0.75, glut: 1.1, auftrieb: 0, luft: 1.2, ein: 0.05, warte: i * 0.01 });
     this.blitzLicht(A.clone().lerp(B, 0.5).setY(Math.max(A.y, B.y) + 0.2), E.licht, 22, 3, 7);
     for (let i = 0; i < 10; i++) this._tropfen(A.clone().lerp(B, i / 10).add(v3(0, Math.sin(i / 10 * Math.PI) * 0.6, 0)), v3(zw(-0.2, 0.2), -0.3, zw(-0.2, 0.2)), { hell: 1, breite: 0.012, schwer: 1.2, luft: 1 });
@@ -167,17 +171,19 @@ export const GIFT = {
   // ---------- Verzweigungen aus zauberbild.js (E.art === 'gift') ----------
   // Hand: saugen = Gasbombe laden (Gas wird in einen wachsenden Kern gesogen, Brodeln), sonst ein kleiner tropfender Kern
   _giftHand(p, { folgen = null, art = 'feuer', radius = 0.19, wachsen = 0.27, dauer = 60, saugen = false } = {}) {
-    const E = this.element, k = this.nimm('marke'); k.U.kraft.value = 1.4; k.form({ radius: 0.01, schweif: 0 });
+    const E = this.element, k = this.nimm('marke'); k.U.kraft.value = 0.45; k.form({ radius: 0.01, schweif: 0 });
     // Licht klein und schwach: der Held soll nicht grün angemalt werden (wie beim Glutbrocken des Feuers)
     const h = { weg: false, u: 0 }, q = p.clone(), L = this.licht(E.licht, 3);
     let ende = -1;
     if (saugen) this.ton('brodeln', { dauer: wachsen, gain: 0.08 }, q);   // Laden leise im Hintergrund (Rückmeldung 09.12.)
     const rMax = saugen ? Math.min(0.2, radius * 0.45) : Math.min(0.09, radius * 0.6);
+    const S = art === 'irr' ? null : this._schwarm({ folgen: () => q, r: saugen ? 1.1 : 0.22, n: saugen ? 0.15 : 0.35, tempo: saugen ? 1.6 : 1.2, hoehe: 0.8, ab: 0.25, ein: 0.15 });
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());
       if (ende < 0 && (h.weg || e.t > dauer)) ende = e.t;
       const zu = ende < 0 ? 1 : 1 - klemm((e.t - ende) / 0.08, 0, 1), u = klemm(e.t / wachsen, 0, 1);
       const r = (0.02 + rMax * glatt(u)) * zu * (1 + 0.05 * Math.sin(e.t * 19));
+      if (S && saugen) { S.r = 1.1 - 0.68 * glatt(u); S.n = 0.15 + 0.85 * u; } if (S && ende >= 0) S.weg = true;
       k.gruppe.position.copy(q); k.form({ radius: Math.max(0.001, r), schweif: 0 });
       L.setzen(q, (saugen ? 0.5 + 1.5 * u : 1.2 * u) * zu * this.nachtF());
       if (ende < 0 && dt > 0 && !this.gefroren) {   // im Einfrieren nichts in die Welt-Teilchen
@@ -194,12 +200,13 @@ export const GIFT = {
   },
   // Geschoss (Spritzer klein, Gasbombe gross): folgt der Spiel-Kugel, zieht Tropfen und Dunst nach
   _giftGeschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
-    const E = this.element, k = this.nimm(gross ? 'marke' : 'kugel'); k.U.tempo.value = 3; if (gross) k.U.kraft.value = 1.4;
+    const E = this.element, k = this.nimm(gross ? 'marke' : 'kugel'); k.U.tempo.value = 3; if (gross) k.U.kraft.value = 1;
     const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
     const L = this.licht(E.licht, gross ? 5 : 4), R = gross ? Math.min(0.16, 0.05 + radius * 0.35) : Math.min(0.13, radius * 0.5);
     if (!this.datei('gift_wurf', { p: q, pegel: gross ? 1 : 0.65 })) this.ton('wusch', { schwer: gross ? 0.6 : 0.2, dauer: gross ? 0.35 : 0.2 }, q);
+    const S = this._schwarm({ folgen: () => q, r: gross ? 0.42 : 0.24, n: gross ? 1 : 0.4, tempo: 2, ein: 0.05, ab: gross ? 0.7 : 0.35 });
     this.lauf((e, dt) => {
-      if (h.weg || e.t > 6) { this.gib(k); L.aus(); h.u = 1; return false; }
+      if (h.weg || e.t > 6) { S.weg = true; this.gib(k); L.aus(); h.u = 1; return false; }
       alt.copy(q); if (folgen) q.copy(folgen());
       const d = blick.subVectors(q, alt); if (d.lengthSq() > 1e-6) dir.copy(d).normalize();
       k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir)); k.form({ radius: R, schweif: gross ? 0 : Math.min(1, 0.3 + e.t * 6) });
@@ -217,11 +224,13 @@ export const GIFT = {
     if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden, this.datei('gift_einschlag', { p, pegel: 0.6 })); return; }
     const E = this.element, s = klemm(radius / 3.5, 0.9, 1.7), amBoden = boden && p.y - boden.y < 2.5;
     const b = amBoden ? v3(p.x, boden.y, p.z) : p.clone().setY(p.y - 0.45 * s), by = amBoden ? boden.y : -1e9;
-    this.explosion('expl', b.clone().add(v3(0, 0.45 * s, 0)), 1.0 * s, 0.7, { rauch: 0.3, wachsen: 0.5, kraft: 0.4, alterMax: 0.5 });
+    // aus dem Ausbruch reißt ein Schädel das Maul auf, am Boden kriecht die Fäulnis los
+    this._gasSchaedel(b.clone().add(v3(0, 1.25 * s, 0)), { groesse: 2.7 * s, dauer: 1.25, v: v3(0, 0.5, 0) });
+    if (amBoden) this._faeule(b, 2.6 * s, { dauer: 10 });
     // der Ausbruch selbst ist Gas: Ballen schießen kuppelförmig hoch, reißen auf und sinken in die Wolke zurück
-    for (let i = 0; i < 16; i++) { const w = zuf() * 6.28, st = zw(0.3, 1); this._gas(b.clone().add(v3(Math.cos(w) * 0.3 * s, zw(0.2, 0.6) * s, Math.sin(w) * 0.3 * s)), { v: v3(Math.cos(w) * st * 4.5 * s, zw(1.5, 5.5) * s, Math.sin(w) * st * 4.5 * s), luft: 2.6, leben: zw(1.1, 2.0), groesse: [0.25 * s, zw(0.8, 1.35) * s], deck: 0.8, glut: zw(0.8, 1.6), glutAb: 2, auftrieb: -0.9, ein: 0.03, boden: by }); }
+    for (let i = Math.round(8 + 8 * this.Q.anzahl); i > 0; i--) { const w = zuf() * 6.28, st = zw(0.3, 1); this._gas(b.clone().add(v3(Math.cos(w) * 0.3 * s, zw(0.2, 0.6) * s, Math.sin(w) * 0.3 * s)), { v: v3(Math.cos(w) * st * 4.5 * s, zw(1.5, 5.5) * s, Math.sin(w) * st * 4.5 * s), luft: 2.6, leben: zw(1.1, 2.0), groesse: [0.25 * s, zw(0.8, 1.35) * s], deck: 0.8, glut: zw(0.8, 1.6), glutAb: 2, auftrieb: -0.9, ein: 0.03, boden: by }); }
     this.funkenRegen(b.clone().add(v3(0, 0.3, 0)), 110, { v0: 2, v1: 8, l1: 1.1, schwer: 1.4, unten: 0.1, glutAnteil: 0.3, breite: 0.018, boden: by });
-    if (amBoden) { this.flecken.setzen({ p: b, radius: 3.0 * s, dauer: 14, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round(18 * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
+    if (amBoden) { this.flecken.setzen({ p: b, radius: 1.7 * s, dauer: 7, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round((9 + 9 * this.Q.anzahl) * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
     this.blitzLicht(b.clone().add(v3(0, 1, 0)), E.lichtHell, 60, 2.5, 12);
     this.nachbild?.stoss(0.2); this.wackeln(5, b);
     // Bewertungsrunde 10.12.: Datei gift_explosion (Bass drin); ohne sie der gebaute Ton passend zum Laden, Druck darunter
@@ -249,8 +258,9 @@ export const GIFT = {
   _pestSog(hand, Z, dauer) {
     const E = this.element, kern = this.nimm('marke'); kern.U.kraft.value = 1.5; Z.kern = kern;
     this.ton('brodeln', { dauer, gain: 0.24 }); this.ton('wusch', { schwer: 0.5, dauer: Math.min(2.2, dauer) });
+    const S = this._schwarm({ folgen: () => hand().add(HAUPT), r: t => 2.2 - 1.75 * glatt(t / dauer), n: 1, tempo: 2, hoehe: 0.6, gross: 1.1, ein: 0.5, ab: 0.5, welt: false });
     this.lauf((e, dt) => {
-      if (Z.kern !== kern) return false;
+      if (Z.kern !== kern) { S.weg = true; return false; }
       const h = hand().add(v3(0, 0.12, 0)), u = glatt(e.t / dauer);
       kern.gruppe.position.copy(h); kern.form({ radius: 0.04 + 0.16 * u, schweif: 0 });
       // Sog: dünne Schlieren ziehen von weiter weg in die Hand, kleine Schwaden nur dicht an der Hand
@@ -272,6 +282,9 @@ export const GIFT = {
       // Der Ausbruch ist Gas: leuchtende Ballen schießen hoch und fallen in die Wolke, ein flacher Gasring rollt los
       for (let i = 0; i < 28; i++) { const w = zuf() * 6.28, rr = zuf() * 0.8; this._gas(v3(M.x + Math.cos(w) * rr, M.y + zw(0.3, 1.0), M.z + Math.sin(w) * rr), { v: v3(Math.cos(w) * zw(0.8, 2.2), zw(1.8, 4.2), Math.sin(w) * zw(0.8, 2.2)), luft: 1.6, leben: zw(1.4, 2.4), groesse: [zw(0.3, 0.5), zw(1.0, 1.6)], deck: 0.55, glut: zw(0.9, 1.4), glutAb: 1.6, auftrieb: -0.25, ein: 0.05, boden: M.y }); }
       this._gasStoss(M, 26, 6.5, { l0: 1.6, l1: 2.6, g: 1.3, r0: 0.8 });
+      this._gasSchaedel(M.clone().add(v3(0, 4.1, 0)), { groesse: 8, dauer: 2.5, v: v3(0, 0.35, 0), glut: 1.25 });
+      for (let i = 0; i < 3; i++) { const w = Math.atan2(zuM.x, zuM.z) + 1.05 + i * 2.09; this._gasSchaedel(M.clone().add(v3(Math.sin(w) * 1.6, 0.9, Math.cos(w) * 1.6)), { groesse: 1.7, dauer: 1.2, v: v3(Math.sin(w) * 3.4, 0.5, Math.cos(w) * 3.4), warte: 0.25 + 0.08 * i }); }
+      this._faeule(M, r * 0.95, { dauer: 15, tempo: 0.9, glut: 0.2 });
       Z.h.wolke = this._wolke(M, { r, dauer: F.dauer ?? 7, wind: F.wind ?? 0.25, richtung: Math.atan2(zuM.x, zuM.z), n0: 110, g: 1.35, dicht: 1.2 });
       this.flecken.setzen({ p: M, radius: r * 0.7, dauer: 16, glut: LACHE.glut, glutDauer: LACHE.dauer + 1, farbe: E.fleck, wachsen: 0.4 });
       this.funkenRegen(M.clone().add(v3(0, 0.4, 0)), 220, { v0: 3, v1: 12, l1: 1.4, schwer: 1.3, unten: 0.05, glutAnteil: 0.3, breite: 0.02, boden: M.y });
@@ -312,7 +325,9 @@ export const GIFT = {
   faulnebel(m, { r = 4.5, dauer = 4 } = {}) {
     const E = this.element, M = m.clone(); M.y = this._bodenY(M.x, M.z, M.y);
     this._gasStoss(M, Math.round(26 + 20 * this.Q.anzahl), 7.5 * r / 6, { luft: 1.4, l0: 2.5, l1: 4, g: 1.2 });
-    const W = this._wolke(M, { r, dauer, wind: 0, n0: 0, dicht: 1.6, g: 1.2 });
+    const W = this._wolke(M, { r, dauer, wind: 0, n0: 0, dicht: 1.6, g: 1.2 }), w0 = zuf() * 6.28;
+    for (let i = 0; i < 4; i++) { const w = w0 + i * 1.571; this._gasSchaedel(M.clone().add(v3(Math.sin(w) * 0.9, 0.95, Math.cos(w) * 0.9)), { groesse: 1.75, dauer: 1.15, v: v3(Math.sin(w) * 4.2 * r / 4.5, 0.15, Math.cos(w) * 4.2 * r / 4.5), wachsen: 0.5, warte: 0.05 * i }); }
+    this._faeule(M, r * 0.9, { dauer: 9, tempo: 1.4 });
     this.flecken.setzen({ p: M, radius: Math.min(2.4, r * 0.5), dauer: 10, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.3 });
     this.funkenRegen(M.clone().add(v3(0, 0.3, 0)), 60, { v0: 2, v1: 6, schwer: 1.4, l1: 0.9, unten: 0.05, glutAnteil: 0.3, boden: M.y });
     // Licht flach am Boden und schwach (sonst wird der Held grün angemalt)
@@ -328,10 +343,10 @@ export const GIFT = {
     if (!folgen) return null;
     const E = this.element, ab = E.zustand?.schwaechung?.ab ?? 3, h = { weg: false, u: 0, folgen, n, k: n };
     this.giftAnz.add(h);
-    let wuerg = 0.15;
+    let wuerg = 0.15; const S = this._schwarm({ folgen: () => this._wm.copy(folgen()).add(HAUPT), r: 0.5, hoehe: 1, n: 0.15 + 0.13 * n, tempo: 1.1, ein: 0.4 });
     this.lauf((e, dt) => {
       const k = Math.ceil(n - Math.max(0, e.t - halten)); h.k = k;
-      if (h.weg || k <= 0) { h.u = 1; this.giftAnz.delete(h); return false; }
+      if (h.weg || k <= 0) { S.weg = true; h.u = 1; this.giftAnz.delete(h); return false; }
       if (dt <= 0) return;
       const c = folgen();
       if (zuf() < k * 1.6 * dt) this._gas(koerper(c), { v: v3(zw(-0.1, 0.1), zw(0.2, 0.45), zw(-0.1, 0.1)), leben: zw(1.0, 1.7), groesse: [0.05, zw(0.22, 0.38)], deck: 0.45, glut: 0.5, auftrieb: 0.12, ein: 0.15 });
@@ -348,7 +363,8 @@ export const GIFT = {
   platzen(p, { r = 2.5, dauer = 4, wind = 0.2, richtung = 0 } = {}) {
     const E = this.element, b = p.clone(); b.y = this._bodenY(b.x, b.z, b.y + 0.3);
     const bp = b.clone().add(v3(0, 0.5, 0));
-    this.explosion('expl', bp, 0.7, 0.8, { rauch: 0.3, wachsen: 0.4, kraft: 0.4, alterMax: 0.5 });
+    this._gasSchaedel(b.clone().add(v3(0, 1.5, 0)), { groesse: 2.2, dauer: 1.3, v: v3(0, 1.0, 0) });   // die Seele der Seuche fährt aus
+    this._faeule(b, r * 0.75, { dauer: 8 });
     const W = this._wolke(b, { r, dauer, wind, richtung, n0: 28 });
     this.funkenRegen(bp, 70, { v0: 2, v1: 7, schwer: 1.4, l1: 0.9, unten: 0.1, glutAnteil: 0.3, boden: b.y });
     this.flecken.setzen({ p: b, radius: 1.8, dauer: 12, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.2 });

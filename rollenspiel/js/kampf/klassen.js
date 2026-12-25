@@ -3,12 +3,14 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.123';
-import { BLUT } from './formen.js?v=n0.123';
-import { KLASSEN } from './klassen_daten.js?v=n0.123';
-import * as toene from './toene_datei.js?v=n0.123';
-import { WELLE } from './klingenbild.js?v=n0.123';
-import { Gaben } from '../feldzug/gaben.js?v=n0.123';
+import { R, NUR_WELT } from '../physik.js?v=n0.127';
+import { BLUT } from './formen.js?v=n0.127';
+import { KLASSEN } from './klassen_daten.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { WELLE } from './klingenbild.js?v=n0.127';
+import { FAEHIG_NEU, ABLAUF } from './faehig_neu.js?v=n0.127';
+import { Gaben } from '../feldzug/gaben.js?v=n0.127';
+import { WaffenElement } from './waffenelement.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -74,12 +76,10 @@ export const FAEHIG = {
   sturmschritt: { titel: 'Sturmschritt', zeichen: 'dash', abkling: 12, weite: 7, dauer: 0.24, schaden: 10, wucht: 0.9, text: 'Stürmt 7 m vor, trifft alles auf dem Weg' },
   schildwall: { titel: 'Schildwall', zeichen: 'schild', abkling: 20, dauer: 4, text: '4 s halber Schaden, etwas langsamer' },
   herausfordern: { titel: 'Herausfordern', zeichen: 'ruf', abkling: 24, r: 8, betaeubung: 0.8, dauer: 6, mal: 1.25, text: 'Gegner im Umkreis stocken und nehmen 6 s mehr Schaden' },
-  ansturm: { titel: 'Ansturm', zeichen: 'dash', abkling: 13, weite: 10, dauer: 0.3, schaden: 14, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
   // Krieger (Rückmeldung 09.12.: statt Schildwall und Herausfordern)
   konter: { titel: 'Konter', zeichen: 'konter', abkling: 10, fenster: 0.7, schaden: 40, betaeubung: 1.0, wucht: 1.3, text: 'Parade 0,7 s: wer dich trifft, kriegt sofort einen harten Gegenhieb' },
   sprungschlag: { titel: 'Sprungschlag', zeichen: 'sprungschlag', abkling: 16, weite: 8, r: 3.2, schaden: 38, betaeubung: 0.8, text: 'Sprung bis 8 m zum Fadenkreuz, der Aufschlag wirft Gegner um' },
   durchschlag: { titel: 'Durchschlag', zeichen: 'schlag', abkling: 14, r: 3, schaden: 30, betaeubung: 0.6, text: 'Sprung und Schlag von oben mit Aufschlag' },
-  raserei: { titel: 'Raserei', zeichen: 'wut', abkling: 26, dauer: 6, text: '6 s schnellere Hiebe, mehr Schaden, Treffer heilen' },
   schattenschritt: { titel: 'Schattenschritt', zeichen: 'schatten', abkling: 13, weite: 12, schaden: 12, text: 'Hinter das Ziel am Fadenkreuz und zustechen, nächster Treffer kritisch' },
   tieferSchnitt: { titel: 'Tiefer Schnitt', zeichen: 'schnitt', abkling: 11, schaden: 14, blutung: 4, dauer: 6, text: 'Schnitt nach vorn, Blutung 6 s' },
   verbergen: { titel: 'Verbergen', zeichen: 'nebel', abkling: 16, dauer: 3, lauf: 1.3, text: '3 s unsichtbar und schneller, erster Treffer doppelt' },
@@ -96,6 +96,7 @@ export const FAEHIG = {
   sammeln: { titel: 'Sammeln', zeichen: 'sammeln', abkling: 15, r: 6, schaden: 13, heil: 12, text: 'Druckwelle 6 m um dich, heilt 12' },
   nochEinmal: { titel: 'Noch einmal!', zeichen: 'zurueck', abkling: 28, text: 'Q und R sofort wieder bereit' },
   feuerleitung: { titel: 'Feuerleitung', zeichen: 'zone', abkling: 22, r: 5, dauer: 6, mal: 1.35, text: 'Zone am Fadenkreuz: Gegner darin nehmen mehr Schaden' },
+  ...FAEHIG_NEU,   // zum Tauschen, Ablauf in faehig_neu.js
 };
 
 // Ulti: Wirkung je Klasse, Form je Waffe
@@ -139,36 +140,50 @@ export class Faehigkeiten {
     this.naechster = null;    // nächster Treffer stärker: { mal, krit, bis }
     this.takt = 0;
     this.bis = {};            // Talente: Zeitfenster in Welt-Zeit (opfer, kette, vorrat …)
+    this.we = new WaffenElement(this);   // Krieger, Schurke, Schütze: das Element prägt Hiebe, Schüsse, Q, E, R und Ulti (waffenelement.js)
+    this.elementFrei = new Set(['tipp', 'halten', 'q', 'e', 'r', 'f']);   // Plätze, auf denen das Element schon wirkt (Aufstieg)
   }
   get K() { return KLASSEN[this.w.klasse]; }
   get magier() { return this.K?.ulti === 'element'; }
-  def(k) { const id = this.K?.kit['qer'.indexOf(k)]; return id && FAEHIG[id] ? this.gaben.faehig(id, { id, ...FAEHIG[id] }) : null; }
+  // Was auf der Taste liegt: die Fähigkeit der Klasse oder die, gegen die er sie getauscht hat (feldzug/weg.js)
+  kennung(k) { return this.gaben.kit[k] || this.K?.kit['qer'.indexOf(k)]; }
+  // Element zuerst (Name, Text, Zahlen aus waffenelement_daten.js), dann Talente. el: Platz, dessen Element-Wirkung die Fähigkeit auslöst
+  def(k) { const id = this.kennung(k); if (!id || !FAEHIG[id]) return null; const el = this.we.platz(k, id); return this.gaben.faehig(id, { id, ...FAEHIG[id], ...(el ? { ...el, el: k } : null) }); }
+  // Noch nicht gelernt: ab welcher Stufe die Taste aufgeht (0 = offen). Gedrückt sagt sie es
+  zuAb(k) { return this.gaben.zu[k] || 0; }
+  gesperrt(k, gedrueckt) { const ab = this.zuAb(k); if (ab && gedrueckt) this.w.zuFrueh(k, 'Ab Stufe ' + ab); return ab > 0; }
+  // Magier: liegt auf der Taste der Zauber des Elements (waffen.js) und ist sie offen?
+  elementTaste(k, gedrueckt) { return !this.gesperrt(k, gedrueckt) && !FAEHIG[this.kennung(k)]; }
+  // Was das Element bei einem Treffer der Stärke st tut (Brand, Sprung, Stapel, Schub, Leben), auch für Fähigkeiten aus anderen Dateien.
+  // Nur Klassen mit Waffe: ein Treffer des Magiers (art zauber) bringt sein Element schon mit
+  elementFolge(t, st = 1, o) { if (this.we.an) this.we.folge(t, st, o); }
   get verborgen() { return (this.buff.verborgen || 0) > 0; }
   get farbe() { return this.w.E.kante; }
 
   // ---------- Werte für Waffen, Steuerung und Treffer ----------
-  get hiebMal() { return (this.buff.rausch > 0 ? 1.15 : 1) * (this.buff.raserei > 0 ? 1.35 : 1) * (this.buff.segen > 0 ? 1.15 : 1) * (this.K?.hieb ?? 1); }
+  get hiebMal() { return (this.buff.rausch > 0 ? 1.15 : 1) * (this.buff.raserei > 0 ? 1.35 : 1) * (this.buff.segen > 0 ? 1.15 : 1) * (this.K?.hieb ?? 1) * this.we.grund.hieb; }
   // Lauf-Tempo der Klasse (Schurke schneller), verborgen noch schneller
-  get laufMal() { return (1 + this.gaben.wert('lauf')) * (this.buff.rausch > 0 ? 1.15 : 1) * (this.K?.lauf ?? 1) * (this.verborgen ? FAEHIG.verbergen.lauf ?? 1 : 1) * (this.buff.segen > 0 ? 1.3 : 1) * (this.buff.schildwall > 0 ? 0.75 : 1); }
+  get laufMal() { return (1 + this.gaben.wert('lauf')) * (this.buff.rausch > 0 ? 1.15 : 1) * (this.K?.lauf ?? 1) * (this.verborgen ? this.verbLauf ?? FAEHIG.verbergen.lauf ?? 1 : 1) * (this.buff.segen > 0 ? 1.3 : 1) * (this.buff.schildwall > 0 ? 0.75 : 1); }
   imBanner() { const f = this.w.steuerung.fuss; return this.zonen.some(z => z.art === 'banner' && Math.hypot(f.x - z.p.x, f.z - z.p.z) < z.r); }
   // Schaden des Helden an ziel (art: hieb, schuss, zauber, dot)
   mal(ziel, art) {
-    let m = 1, krit = false;
+    let m = 1, krit = false, deckel = 0;
+    const nach = art === 'dot' || art === 'brand' || art === 'gift' || art === 'blut';   // läuft nach (Brand, Gift, Bluten): verbraucht nichts und deckt nicht auf
     if (this.buff.segen > 0) m *= 1.25;
     if (this.buff.raserei > 0) m *= 1.15;
     if (this.buff.befehl > 0) m *= HALTEN_KLASSE.befehl.mal;
     if (this.imBanner()) m *= 1.4;
-    if (this.buff.schatten > 0 && art !== 'dot') { m *= 1.5; krit = true; }
+    if (this.buff.schatten > 0 && !nach) { m *= 1.5; krit = true; }
     const mk = this.marken.get(ziel), jetzt = this.w.weltZeit;
     if (mk) {
       if (mk.gefordert > jetzt) m *= FAEHIG.herausfordern.mal;
-      if (mk.fluch > jetzt) m *= FAEHIG.fluch.mal;
+      if (mk.fluch > jetzt) { m *= FAEHIG.fluch.mal; deckel = TREFFER_DECKEL; }
     }
     if (this.zonen.some(z => z.art === 'leitung' && Math.hypot(ziel.p.x - z.p.x, ziel.p.z - z.p.z) < z.r)) m *= FAEHIG.feuerleitung.mal;
-    if (art !== 'dot' && this.naechster && (!this.naechster.art || this.naechster.art === art)) { m *= this.naechster.mal; krit = krit || this.naechster.krit; this.naechster = null; }
-    if (this.verborgen && art !== 'dot') { m *= 2; krit = true; this.buff.verborgen = 0; this.zb.hinterhalt((ziel.rumpf ?? ziel.p).clone(), this.vorne()); this.verbergenEnde();   // erster Treffer doppelt, auch im Bild
+    if (!nach && this.naechster && (!this.naechster.art || this.naechster.art === art)) { m *= this.naechster.mal; krit = krit || this.naechster.krit; deckel = TREFFER_DECKEL; this.naechster = null; }
+    if (this.verborgen && !nach) { m *= 2; krit = true; this.buff.verborgen = 0; this.zb.hinterhalt((ziel.rumpf ?? ziel.p).clone(), this.vorne()); this.verbergenEnde(ziel);   // erster Treffer doppelt, auch im Bild
       if (this.gaben.hat('sc_dunkel')) this.w.spaeter(0.02, () => { if (!ziel.tot) this.w.puppen.betaeuben(ziel, 1.5, 0.5); }); }
-    return { m, krit };
+    return { m, krit, deckel: this.w.ultiNun || this.ultiNun || this.buff.schatten > 0 ? 0 : deckel };   // deckel: so hoch darf der verstärkte Treffer höchstens werden (0 = Ulti, frei)
   }
   // Schaden n durch Talente, Ausrüstung und Heldenwerte (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
   mehr(n, ziel, art) {
@@ -180,22 +195,27 @@ export class Faehigkeiten {
     }
     if (this.marken.get(ziel)?.abschuss > this.w.weltZeit) f *= 1.25;
     if (f === 1 || ziel.mitspieler) return n;
+    return this.deckeln(n, n * f);
+  }
+  // Verstärkter Schaden (vor: ohne Verstärkung): nur eine Ulti darf über den Deckel, sonst fiele jemand mit vollem Leben durch einen Treffer
+  deckeln(vor, nach) {
     const ulti = this.ultiNun || this.w.ultiNun || this.buff.schatten > 0 || this.nun?.id === 'railgun';
-    return Math.round(ulti || f < 1 ? n * f : Math.max(n, Math.min(n * f, TREFFER_DECKEL)));
+    return Math.round(ulti || nach <= vor ? nach : Math.max(vor, Math.min(nach, TREFFER_DECKEL)));
   }
   // nach einem Treffer: Raserei heilt; Talente, die auf einen Treffer oder einen besiegten Gegner warten
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
-    if (this.buff.raserei > 0) this.heilen(n * 0.2, false);
+    if (this.buff.raserei > 0) this.heilen(n * (this.rasereiHeil ?? 0.2), false);
     const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if ((folge?.besiegt || ziel.tot) && G.wert('sieg')) this.heilen(G.wert('sieg'));
     if (!G.talente.size) return;
     if (G.hat('sc_blutbad') && this.buff.schatten > 0 && art !== 'dot' && !ziel.tot && !this.dots.some(x => x.t === ziel)) this.dot(ziel, 4, 5, { bild: true });
     if (zauber && G.hat('ma_nachhall') && this.bis.kurz > jetzt && !(this.bis.nachhall > jetzt)) {   // höchstens alle 0,25 s
       this.bis.nachhall = jetzt + 0.25; const cd = this.w.cd;
-      cd.q = Math.max(0, cd.q - 0.4); cd.e = Math.max(0, cd.e - 0.4); this.cd.r = Math.max(0, this.cd.r - 0.4);
+      for (const c of [cd, this.cd]) for (const k in c) c[k] = Math.max(0, c[k] - 0.4);
     }
     if (zauber && this.bann && this.bis.bann > jetzt && !ziel.tot && !this.bann.has(ziel)) { this.bann.add(ziel); this.w.puppen.betaeuben(ziel, 1, 0.5); }
     if (!(folge?.besiegt || ziel.tot)) return;
     if (G.hat('sc_opfer') && this.bis.opfer > jetzt) { this.bis.opfer = 0; this.cd.q = 0; }
+    if (G.hat('sc_weiter') && this.marken.get(ziel)?.fluch > jetzt) this.cd.e = 0;
     if (G.hat('ma_kette') && this.bis.kette > jetzt) { this.bis.kette = 0; this.w.cd.q = 0; }
     if (G.hat('sc_tanz') && this.buff.schatten > 0) { const rest = this.buff.schatten; this.buff.schatten = Math.min(12, rest + 2); this.w.spaeter(Math.max(0, rest - 0.5), () => { if (this.buff.schatten > 0) this.zb.schattentanz(this.heldF(), 2.5); }); }
     if (G.hat('ma_seele')) this.heilen(8);
@@ -204,7 +224,9 @@ export class Faehigkeiten {
   // richtung: woher der Schlag kommt (zeigt vom Angreifer zum Helden); Konter fängt ganz ab und schlägt zurück
   abfangen(n, { richtung = null } = {}) {
     if (this.buff.konter > 0) { this.konterLos(richtung); return 0; }
-    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0));
+    if (this.buff.fluss > 0) return 0;      // Zerfließen, Eingraben (Schurke R): nichts trifft
+    if (this.buff.panzer > 0) n *= 0.5;     // Rammstoß (Krieger Q, Grabeserde): Stein fängt die Hälfte
+    n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0)) * this.gaben.schwer.nimmt;
     if (this.buff.bann > 0 || (this.w.angriff?.laden && this.gaben.hat('kr_standfest'))) n *= 0.5;
     if (this.buff.unbeugsam > 0) n *= 0.4;
     if (this.buff.schildwall > 0) { n *= 0.5; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.95), this.vorne().negate(), 0.9); }
@@ -280,6 +302,7 @@ export class Faehigkeiten {
     for (const b of Object.keys(this.buff)) { const vorher = this.buff[b]; this.buff[b] = Math.max(0, this.buff[b] - dW); if (vorher > 0 && this.buff[b] <= 0) this.buffEnde(b); }
     if (this.naechster && this.naechster.bis < w.weltZeit) this.naechster = null;
     this.dotsBild(dW);
+    this.we.bild(dW);
     this.zonenBild(dW);
     this.auraBild(dW);
     const K = this.K;
@@ -288,18 +311,18 @@ export class Faehigkeiten {
     // Nachladen zählt nicht als Angriff: Q/E/R unterbrechen es (die Ladezeit läuft weiter, danach lädt er zu Ende)
     // Fähigkeiten dürfen den Ausschwung (_Ende) eines Hiebs abbrechen, nicht den Hieb selbst
     const frei = !this.nun && !this.ultiNun && (!w.angriff || w.angriff.art === 'laden' || w.angriff.aus) && !w.zauberNun;
-    if (K && e && !frei) for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) if (e.neu(code) && this.def(k)) this.vorgemerkt = { k, t: 0.5 };
+    if (K && e && !frei) for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) if (e.neu(code) && !this.zuAb(k) && this.def(k)) this.vorgemerkt = { k, t: 0.5 };
     if (K && e && frei) {
       for (const [k, code] of [['q', 'KeyQ'], ['e', 'KeyE'], ['r', 'KeyR']]) {
         if (!e.neu(code) && this.vorgemerkt?.k !== k) continue;
         this.vorgemerkt = null;
-        const d = this.def(k); if (!d) continue;
+        const d = this.def(k); if (!d || this.gesperrt(k, true)) continue;
         if (this.buff.pakt > 0) { if (d.id !== 'entfesselt') this.kosten(6); }
         else if (this.cd[k] > 0) { w.zuFrueh(k); continue; }
         this.start(k, d);
         break;
       }
-      if (!this.magier && !this.nun && e.neu('KeyF')) { if (w.ulti >= 1) { if (w.ultiFrei()) this.ultiStart(); } else w.zuFrueh('f'); }
+      if (!this.magier && !this.nun && e.neu('KeyF') && !this.gesperrt('f', true)) { if (w.ulti >= 1) { if (w.ultiFrei()) this.ultiStart(); } else w.zuFrueh('f'); }
     }
     if (this.ultiNun) { this.ultiBild(dt, e); if (this.ultiNun?.sperrt) return true; }
     if (this.nun) {
@@ -316,7 +339,7 @@ export class Faehigkeiten {
   start(k, d) {
     const w = this.w;
     if (w.angriff?.art === 'laden' || w.angriff?.aus) { w.angriff = null; w.held.einmalStop(); w.held.umhaengen(w.waffe.name); }
-    this.cd[k] = d.abkling;
+    this.cd[k] = d.nochmal ? this.we.nochmal(k, d) : d.abkling;
     const n = { id: d.id, t: 0, dauer: 0.3, d };
     this.nun = n;
     const f = this[d.id];
@@ -383,6 +406,7 @@ export class Faehigkeiten {
       // mit Sturmspur trägt deren Ton (sturm, Bass) den Druck: dann der Wusch ohne zweiten Bass
       if (spur) { if (!sturmTon && !dateiTon) this.zb.ton('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust()); } else if (!dateiTon) this.tonBass('wusch', { schwer: 0.6, dauer: 0.3 }, this.brust());
       w.effekte.wucht?.({ wackeln: 4 });
+      if (d.el) this.we.tun(d.el, { d: d.elD ?? d, von: p, dir, blick, weite: frei, dauer: d.dauer, krit, ziele: this.linie(p, dir, frei, breite) });
       const getroffen = new Set();
       for (const { t, entlang } of this.linie(p, dir, frei, breite)) { getroffen.add(t); w.spaeter(Math.max(0, entlang / Math.max(0.1, frei) * d.dauer), () => { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: dir.clone(), reaktion: um ? 'um' : 'schwer', krit }); this.schildGeben(d.schildJe); if (d.blutung && !t.tot) this.dot(t, d.blutung, d.blutDauer, { bild: true }); }); }
       w.spaeter(d.dauer, () => {
@@ -418,14 +442,14 @@ export class Faehigkeiten {
   konter(n, d) {
     const w = this.w, h = w.held, P = this.konterPose();
     n.dauer = d.fenster; n.tempo = 0.3; n.blick = this.blick();
-    this.buff.konter = d.fenster;
+    this.buff.konter = d.fenster; this.konterD = d;
     if (h.hat(P.clip)) h.spiele(P.clip, { von: 0, bis: P.halt, tempo: P.tempo ?? 1.4, halten: true, ein: 0.08 });
     this.zb.elementAura(this.brustF(), d.fenster, 0.9, { n: 3 });
     this.tonBass('wusch', { schwer: 0.3, dauer: 0.2 }, this.brust());
     n.schritt = (n2, dt) => { if (!n2.aus && n2.t + dt >= n2.dauer) { n2.aus = true; this.buff.konter = 0; h.einmalStop(); } };
   }
   konterLos(richtung) {
-    const w = this.w, h = w.held, d = this.gaben.faehig('konter', FAEHIG.konter), P = this.konterPose();
+    const w = this.w, h = w.held, d = this.konterD ?? this.gaben.faehig('konter', FAEHIG.konter), P = this.konterPose();
     this.schildGeben(d.schildPlus);
     this.buff.konter = 0;
     const zu = richtung && (richtung.x || richtung.z) ? V(-richtung.x, 0, -richtung.z).normalize() : this.vorne(), blick = Math.atan2(zu.x, zu.z);
@@ -447,6 +471,7 @@ export class Faehigkeiten {
       if (!kf && !toene.spiele('krieger_treffer', { p: this.brust(), pegel: 1.1 })) this.tonBass('druck', {}, this.brust());
       w.effekte.wucht?.({ wackeln: 12 }); w.zauberbild.nachbild?.blitz(0.15);
       for (const t of vor) { this.hieb(t, d.schaden, { wucht: d.wucht, richtung: d.rund ? V(t.p.x - w.steuerung.fuss.x, 0, t.p.z - w.steuerung.fuss.z).normalize() : zu.clone(), reaktion: 'schwer', krit: true }); w.puppen.betaeuben(t, d.betaeubung, 0.5); }
+      if (d.el) this.we.tun(d.el, { d, ziele: vor, dir: zu, blick, m: this.aufBoden(this.fuss()) });
     });
   }
   // Sprungschlag: Sprung zum Fadenkreuz (bis weite m, vor einem Ziel), in der Luft der Schlag von oben, Aufschlag im Kreis r
@@ -493,6 +518,7 @@ export class Faehigkeiten {
         this.hieb(t, Math.round(d.schaden * (1 - 0.35 * Math.min(1, ab / d.r))), { wucht: 1.5, richtung: r, reaktion: ab < d.r * 0.6 ? 'um' : 'schwer' });
         w.puppen.betaeuben(t, d.betaeubung, 0.5);
       }
+      if (d.el) this.we.tun(d.el, { d, m: b, r: d.r, dir, blick, ziele: this.ziele(b, d.r) });
     };
   }
   schildwall(n, d) {
@@ -542,7 +568,7 @@ export class Faehigkeiten {
     };
   }
   raserei(n, d) {
-    this.buff.raserei = d.dauer; n.dauer = 0.3; n.tempo = 0.4;
+    this.buff.raserei = d.dauer; this.rasereiHeil = d.heil; n.dauer = 0.3; n.tempo = 0.4;
     // Ausbruch und Puls aus dem Schweif-Stoff (klingenbild.js), kein Hauch am Körper; Ton aus Datei, sonst Knurren und Druck
     const rTon = toene.spiele('raserei', { p: this.brust() });
     this.zb.raserei({ folgen: () => this.fuss() }, d.dauer, { ton: !rTon });
@@ -566,8 +592,11 @@ export class Faehigkeiten {
     const l = Math.hypot(t.p.x - von.x, t.p.z - von.z), q = von.clone().addScaledVector(r, Math.max(0, w.weltWeg(von.clone().setY(von.y + 1), r, Math.max(0, l - 1), 0.3) - 0.4)), b = w.boden(q.setY(q.y + 1), 4);
     return b && frei(b) ? b : von;
   }
-  schattenschritt(n, d) {
-    const w = this.w, s = w.steuerung, fk = this.fadenkreuz(d.weite);
+  // kette: { t, war } nächster Sprung des Blitzsprungs (Ziel und die schon getroffenen)
+  schattenschritt(n, d, kette = null) {
+    const w = this.w, s = w.steuerung, fk = kette ? { ziel: kette.t } : this.fadenkreuz(d.weite);
+    if (d.el && !kette && this.we.schrittVor(n, d, fk)) return;   // Element geht einen eigenen Weg (heranziehen, eingraben)
+    const VOR = kette ? 0.06 : 0.12, STICH = kette ? 0.16 : 0.22;
     const von = this.fuss();
     let ziel, blick;
     if (fk.ziel) {
@@ -579,11 +608,11 @@ export class Faehigkeiten {
     }
     const b = fk.ziel ? ziel : this.aufBoden(ziel, 6);
     // Rauch bricht am Start auf, ein flaches Rauchband zieht zum Ziel, dort zieht sich der Rauch zusammen (klingenbild.js)
-    this.zb.schattenweg(von, b, { dauer: 0.12 });
+    this.zb.schattenweg(von, b, { dauer: VOR });
     if (!toene.spiele('schattenschritt', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
     this.unsichtbar(0.18);
     n.dauer = 0.6; n.tempo = 0; n.blick = blick;
-    this.warte(n, 0.12, () => {
+    this.warte(n, VOR, () => {
       s.zurueck(b, blick);
       w.kam.gier = blick - Math.PI;
       this.naechster = { mal: 1.5, krit: true, bis: w.weltZeit + 4 }; this.bis.opfer = w.weltZeit + 4;
@@ -591,9 +620,10 @@ export class Faehigkeiten {
       if (fk.ziel) {
         const t = fk.ziel;
         // Eigener Clip: von oben zustechen, Kontakt Bild 7
-        if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / 0.22 }); else this.clip('hieb', { tempo: 1.3 });
-        w.spaeter(0.22, () => { if (!t.tot && t.p.distanceTo(this.fuss()) < 2.6) { this.hieb(t, d.schaden, { richtung: V(Math.sin(blick), 0, Math.cos(blick)), wucht: 1.0, reaktion: 'schwer' }); if (d.blutung && !t.tot) this.dot(t, d.blutung, d.blutDauer, { bild: true }); } });
-      }
+        if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / STICH }); else this.clip('hieb', { tempo: 1.3 });
+        w.spaeter(STICH, () => { if (!t.tot && t.p.distanceTo(this.fuss()) < 2.6) { this.hieb(t, d.schaden, { richtung: V(Math.sin(blick), 0, Math.cos(blick)), wucht: 1.0, reaktion: 'schwer' }); if (d.blutung && !t.tot) this.dot(t, d.blutung, d.blutDauer, { bild: true }); }
+          if (d.el) this.we.tun(d.el, { d, t, von, m: b.clone(), blick, dir: V(Math.sin(blick), 0, Math.cos(blick)), war: kette?.war ?? [] }); });
+      } else if (d.el) this.we.tun(d.el, { d, t: null, von, m: b.clone(), blick, dir: V(Math.sin(blick), 0, Math.cos(blick)), war: [] });
     });
   }
   tieferSchnitt(n, d) {
@@ -606,28 +636,32 @@ export class Faehigkeiten {
     if (vor) { n.tempo = 0; w.steuerung.dashStart(dir, vor, 0.2); this.zb.sturmspur(this.heldF(), 0.2, { richtung: n.blick, st: 0.7, ton: false }); }
     w.spaeter(0.2, () => {
       toene.spiele('tiefer_schnitt', { p: this.brust() });
-      for (const t of new Set([...weg, ...w.puppen.imBogen(vor ? this.fuss() : p, n.blick, 2.6, 1.0).map(x => x.puppe)])) {
-        if (!this.sicht(this.brust(), t)) continue;
+      const fern = d.el ? this.we.schnittFern(d, { p: vor ? this.fuss() : p, dir, blick: n.blick }) : null;   // fliegender Schnitt: trifft, wenn er ankommt
+      const ziele = fern ?? [...new Set([...weg, ...w.puppen.imBogen(vor ? this.fuss() : p, n.blick, d.weite ?? 2.6, d.bogen ?? 1.0).map(x => x.puppe)])].filter(t => this.sicht(this.brust(), t));
+      if (d.el && !fern) this.we.tun(d.el, { d, ziele, dir: dir.clone(), blick: n.blick, m: this.fuss() });
+      if (!fern) for (const t of ziele) {
         this.hieb(t, d.schaden, { richtung: dir.clone(), wucht: 1.0, reaktion: 'schwer' });
-        this.dot(t, d.blutung, d.dauer, { bild: true });
-        this.zb.fluchMal(this.zielF(t), Math.min(3.4, d.dauer), { blut: false });
+        if (d.blutung) { this.dot(t, d.blutung, d.dauer, { bild: true }); this.zb.fluchMal(this.zielF(t), Math.min(3.4, d.dauer), { blut: false }); }
       }
     });
   }
   unsichtbar(dauer) { const h = this.w.held.huelle; h.visible = false; this.sichtbarAb = Math.max(this.sichtbarAb || 0, dauer); }
   verbergen(n, d) {
-    this.buff.verborgen = d.dauer; n.dauer = 0.15;
+    this.buff.verborgen = d.dauer; this.verbLauf = d.lauf; n.dauer = 0.15;
     this.zb.verschwinden(this.fuss());   // zerfließt in Schatten (klingenbild.js)
     if (!toene.spiele('verbergen', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
     this.zb.geist(this.brustF(), d.dauer);
     this.unsichtbar(d.dauer);
     document.body.classList.add('verborgen');
     if (d.heil) this.heilen(d.heil);
+    this.we.verborgenAn(d.el ? d : null);
   }
-  verbergenEnde() {
+  // ziel: der Treffer, der ihn aufgedeckt hat (null: Zeit um)
+  verbergenEnde(ziel = null) {
     document.body.classList.remove('verborgen');
     this.sichtbarAb = 0; this.w.held.huelle.visible = true;
     this.zb.auftauchen(this.fuss(), this.vorne());   // Ausbruch beim Wiederauftauchen (klingenbild.js)
+    this.we.verborgenAus(ziel);
   }
   // Schütze Q: Ziellinie, dann ein Schuss durch die ganze Linie (22 m), trifft jeden darauf
   gezielt(n, d) {
@@ -645,9 +679,13 @@ export class Faehigkeiten {
       if (!eigen) this.clip('schuss', { tempo: 1.2 });
       this.zb.kitMuendung(a, r, 0.6); this.zb.durchschuss(a.clone(), ende, 1.2); toene.spiele('schuss_ladung', { p: a });
       w.effekte.wucht?.({ wackeln: 7 }); w.kam.nick = Math.min(0.85, w.kam.nick + 0.05);
-      for (const t of w.puppen.liste) {
-        const q = t.rumpf.clone().sub(a), s = q.dot(r);
-        if (s > 0 && s < L + 0.3 && q.clone().addScaledVector(r, -s).length() < 0.6 + (t.radius ?? 0.3) * 0.5) w.spaeter(s / 90, () => { this.hieb(t, d.schaden, { art: 'schuss', richtung: eben.clone(), wucht: 1.0, reaktion: 'schwer' }); if (d.langsam) w.puppen.langsam?.(t, d.langsam, 0.5); });
+      const reihe = [];
+      for (const t of w.puppen.liste) { const q = t.rumpf.clone().sub(a), s = q.dot(r); if (s > 0 && s < L + 0.3 && q.clone().addScaledVector(r, -s).length() < 0.6 + (t.radius ?? 0.3) * 0.5) reihe.push({ t, s }); }
+      reihe.sort((x, y) => x.s - y.s);
+      // Element: Linie, die liegen bleibt, Sprünge, Schub; true: die Treffer macht das Element (Querschläger, Felsspieß)
+      if (d.el && this.we.tun(d.el, { d, a, r, L, ende, dir: eben, blick: Math.atan2(eben.x, eben.z), ziele: reihe })) return;
+      for (const { t, s } of reihe) {
+        w.spaeter(s / 90, () => { this.hieb(t, d.schaden, { art: 'schuss', richtung: eben.clone(), wucht: 1.0, reaktion: 'schwer' }); if (d.langsam) w.puppen.langsam?.(t, d.langsam, 0.5); });
       }
     });
     // Brust aufs Fadenkreuz, sobald das Gewehr oben ist; ab dem Schuss bleibt sie stehen (Rückstoß), danach löst sie sich
@@ -666,13 +704,14 @@ export class Faehigkeiten {
       this.zb.kitMuendung(a, dir, 0.8); if (!toene.spiele('streuladung', { p: a })) toene.spiele('schuss_muskete', { p: a, tief: 2 });
       w.effekte.wucht?.({ wackeln: 8 });
       const ziele = w.puppen.imBogen(p, blick, d.weite, halb).filter(x => this.sicht(a, x.puppe));
-      for (let i = 0; i < 7; i++) {
+      const eigenes = d.el && this.we.tun(d.el, { d, a, m: p, dir, blick, halb, ziele });   // true: Bild und Treffer kommen vom Element
+      if (!eigenes) for (let i = 0; i < 7; i++) {
         const wi = (i / 6 - 0.5) * 2 * halb, rd = dir.clone().applyAxisAngle(V(0, 1, 0), wi);
         const g = ziele[i % Math.max(1, ziele.length)]?.puppe;
         const b = g && i < ziele.length * 2 ? g.rumpf.clone().add(V((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.5, 0)) : a.clone().addScaledVector(rd, d.weite).setY(p.y + 0.3 + Math.random());
         this.zb.elementGeschoss(a.clone(), b, 45, 0.7, { nadel: true, prall: !g });
       }
-      for (const { puppe: t, d: ab } of ziele) w.spaeter(ab / 45, () => this.hieb(t, d.schaden * (1 - 0.5 * ab / d.weite), { art: 'schuss', wucht: ab < d.umNah ? 1.4 : 0.8, richtung: dir.clone(), reaktion: ab < d.umNah ? 'um' : 'leicht' }));
+      if (!eigenes) for (const { puppe: t, d: ab } of ziele) w.spaeter(ab / 45, () => this.hieb(t, d.schaden * (1 - 0.5 * ab / d.weite), { art: 'schuss', wucht: ab < d.umNah ? 1.4 : 0.8, richtung: dir.clone(), reaktion: ab < d.umNah ? 'um' : 'leicht' }));
       // Absprung (Talent): der Rückstoß wirft ihn d.zurueck m nach hinten
       if (d.zurueck) { const ab = dir.clone().negate(), weg = Math.max(0, Math.min(d.zurueck, w.weltWeg(p.clone().setY(p.y + 1), ab, d.zurueck, 0.3) - 0.4)); if (weg > 0.3) w.steuerung.dashStart(ab, weg, 0.3, true); }
     });
@@ -696,6 +735,7 @@ export class Faehigkeiten {
       this.zb.fluchMal(this.zielF(t), d.betaeubung, { blut: false });
       if (d.mal) this.marke(t, 'abschuss', d.mal);
       if (d.netz) { this.zb.elementZone(t.p.clone(), d.netz, 1.5); for (const x of this.ziele(t.p, d.netz)) if (x !== t) w.puppen.betaeuben(x, 1.5, 0.6); }
+      if (d.el) this.we.tun(d.el, { d, t, von: a, dir: fk.richtung.clone().setY(0).normalize() });
     });
   }
   wundnaht(n, d) {
@@ -907,7 +947,13 @@ export class Faehigkeiten {
 
   // ---------- Linke Maus je Klasse ----------
   linksArt() { const k = this.w.klasse; return this.w.waffe?.name === 'buch' && LINKS[k] ? k : null; }
-  linksHinweis(x) { const k = this.w.klasse; return x.name === 'buch' && LINKS[k] ? LINKS[k].hinweis : HINWEIS_NAH[k]?.[x.name] || null; }
+  linksHinweis(x) {
+    const k = this.w.klasse, tipp = this.we.platz('tipp'), halten = this.we.platz('halten');
+    if (x.name === 'buch' && LINKS[k]) return LINKS[k].hinweis;
+    if (!tipp || !halten) return HINWEIS_NAH[k]?.[x.name] || null;
+    // Element der Waffe: Name des dritten Hiebs (der Kugel) und des Ladens, was sie tun, steht in der Pause beim Helden
+    return k === 'schuetze' ? `Linke Maus: ${tipp.titel} · im Zielen links halten: ${halten.titel}` : `Linke Maus: drei Hiebe, der dritte: ${tipp.titel} · halten und loslassen: ${halten.titel}`;
+  }
   // Hiebfolge je Klasse (sonst die der Waffe aus waffen.js)
   hiebe(w, alle) {
     const k = this.w.klasse;
@@ -1041,6 +1087,8 @@ export class Faehigkeiten {
       this.hieb(t, n * E.zap, { art: 'zauber', wucht: 0.5, richtung: eben.clone(), reaktion: 'leicht' });
       if (!t.tot) ww.ladungGeben(t, 1);
     }
+    const el = this.we.platz('f');
+    if (el) this.we.tun('f', { d: el, a, r, L, ende: b, dir: eben, blick: Math.atan2(eben.x, eben.z), l, ziele: reihe.map(({ t, entlang }) => ({ t, s: entlang })) });
     this.railZwei = zwei;
     if (zwei) this.buff.railgun = Math.max(6, this.buff.railgun);
     else if (this.buff.railgun > 0) { this.buff.railgun = 0; this.buffEnde('railgun'); }
@@ -1084,17 +1132,17 @@ export class Faehigkeiten {
   }
   // Halten mit Talent: schneller laden (der Clip läuft im selben Maß schneller), Rundschlag weiter. Ohne Talent bleibt das Blatt, wie es ist
   ladenMit(def) {
-    const [mal, plus] = this.gaben.hat('kr_schwung') ? [0.67, 1] : this.gaben.hat('sc_gleiten') ? [0.6, 0] : [1, 0];
+    const [mal0, plus] = this.gaben.hat('kr_schwung') ? [0.67, 1] : this.gaben.hat('sc_gleiten') ? [0.6, 0] : [1, 0], mal = mal0 * (this.we.platz('halten')?.laden ?? 1);
     if (!def || mal === 1) return def;
     return { ...def, laden: (def.laden ?? this.w.LADEN_NAH) * mal, ladeTempo: (def.ladeTempo ?? 1) / mal, ...(plus && def.flaeche ? { flaeche: l => def.flaeche(l) + plus } : {}) };
   }
   // Mit Schurke_Ausfall: Stich aus der Ladehaltung; der Ansturm läuft von Bild 8 bis zum Stich (Bild 16), so trifft er, wenn die
   // Klinge vorn ist. Rückmeldung 11.12. (Loslassen muss sofort wirken): ab Bild 4 und schneller, der Ansturm beginnt nach 0,07 s
   ausfall(w, l) {
-    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 }, T = 1.8, VON = 4;
+    const A = HALTEN_KLASSE.ausfall, n = { id: 'ausfall', t: 0, dauer: 0.3 }, T = 1.8, VON = 4, el = this.we.platz('halten');
     const anim = this.w.held.hat('Schurke_Ausfall') ? { name: 'Schurke_Ausfall', tempo: T, von: VON / 30, ein: 0.06 } : null;
     this.nun = n;
-    this.dashTreffer(n, { weite: A.weite(l) + (this.gaben.hat('sc_gleiten') ? 1.5 : 0), dauer: A.dauer, schaden: A.schaden(l), wucht: A.wucht, blutung: l >= 1 && this.gaben.hat('sc_aufschlitzen') ? 4 : 0, blutDauer: 5 }, { vor: anim ? (8 - VON) / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim,
+    this.dashTreffer(n, { ...(el ? { el: 'halten', elD: el } : null), weite: A.weite(l) + (this.gaben.hat('sc_gleiten') ? 1.5 : 0) + (el?.weiter ?? 0), dauer: A.dauer, schaden: Math.round(A.schaden(l) * this.we.grund.schaden * (el?.faktor ?? 1)), wucht: A.wucht, blutung: l >= 1 && this.gaben.hat('sc_aufschlitzen') ? 4 : 0, blutDauer: 5 }, { vor: anim ? (8 - VON) / 30 / T : 0.07, krit: l >= 1, warn: false, stich: true, datei: 'ausfall', anim,
       breite: 1.3, nachstich: { weite: A.nachstich(l), anteil: 0.6 } });
   }
   // Berserker mit Hammer: der gehaltene Hieb läuft über das Aufladen der Waffe (waffen.js ausholen/aufladen: Hammer hoch über dem Kopf,
@@ -1282,6 +1330,8 @@ export class Faehigkeiten {
         for (const { t, entlang } of this.linie(p, dir, WELLE.weite, 1.6)) w.spaeter(entlang / WELLE.tempo, () => this.hieb(t, schaden, { wucht: 1.3, krit: true, richtung: dir.clone() }));
       };
       welle(60, !welleTon);
+      const el = w.klasse === 'krieger' && this.we.platz('f');
+      if (el) this.we.tun('f', { d: el, m: this.aufBoden(p), dir, blick: u.blick, weite: WELLE.weite, tempo: WELLE.tempo, ziele: this.linie(p, dir, WELLE.weite, 1.6) });
       if (this.gaben.hat('kr_zweite')) w.spaeter(0.6, () => { if (welleTon) toene.spiele('klingenwelle', { p, pegel: 0.7 }); welle(30, !welleTon); });
     } else if (name === 'hammer') {
       // Aufschlag und stehender Rauchring, der mit 20 m/s bis 7 m läuft (klingenbild.js); Ton aus Datei (erdstoss), sonst gebaut
@@ -1322,8 +1372,8 @@ export class Faehigkeiten {
   wirkung(u) {
     const w = this.w, art = this.K?.ulti;
     if (art === 'unbeugsam') { const fels = this.gaben.hat('kr_fels'), s = fels ? 9 : 6; this.buff.unbeugsam = s; this.heilen(fels ? 45 : 25); this.zb.unbeugsam({ folgen: () => this.fuss() }, s); }
-    else if (art === 'wutausbruch') { this.buff.raserei = 8; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); this.zb.raserei({ folgen: () => this.fuss() }, 8, { st: 1.3, stoss: false, ton: false }); }
-    else if (art === 'schattentanz') { this.buff.schatten = 6; this.zb.schattentanz({ folgen: () => this.fuss() }, 6); }
+    else if (art === 'wutausbruch') { this.buff.raserei = 8; this.rasereiHeil = 0.2; this.heilen(20); if (!u?.erdTon) toene.spiele('raserei', { p: this.brust() }); this.zb.raserei({ folgen: () => this.fuss() }, 8, { st: 1.3, stoss: false, ton: false }); }
+    else if (art === 'schattentanz') { this.buff.schatten = 6; this.zb.schattentanz({ folgen: () => this.fuss() }, 6); this.we.tanzAn(this.we.platz('f')); }
     else if (art === 'railgun') {   // Rückmeldung 09.12.: Modus mit kleiner Aura, der nächste Schuss ist die Railgun (klassen.js railgun)
       this.buff.railgun = RAIL.modus; this.railZwei = false; w.laden.muskete = 0;
       if (w.angriff?.art === 'laden') { w.angriff = null; w.held.einmalStop(); w.held.umhaengen(w.waffe.name); }
@@ -1371,11 +1421,11 @@ export class Faehigkeiten {
     this._ultiVoll = voll;
     if (!this.bis.ulti || w.weltZeit < this.bis.ulti || w.ultiNun) return;
     this.bis.ulti = 0;
-    if (this.gaben.hat('ma_rest')) { w.cd.q = w.cd.e = this.cd.r = 0; w.ulti = Math.min(1, w.ulti + 0.25); }
+    if (this.gaben.hat('ma_rest')) { w.cd.q = w.cd.e = this.cd.q = this.cd.e = this.cd.r = 0; w.ulti = Math.min(1, w.ulti + 0.25); }
     if (this.gaben.hat('ma_unantastbar')) { this.buff.bann = 6; this.heilen(25); this.zb.huelle(this.heldF(), 6); }
   }
   // Nachladen (Muskete): Tempo-Faktor aus Talenten, 1 = Grundwert
-  get ladeMal() { return (this.gaben.hat('sz_finger') ? 1.25 : 1) * (this.buff.fieber > 0 ? 2 : 1); }
+  get ladeMal() { return (this.gaben.hat('sz_finger') ? 1.25 : 1) * (this.buff.fieber > 0 ? 2 : 1) * this.we.grund.laden; }
   bannerStoss(z) {
     const w = this.w;
     w.zauberbild.bodenStoss(z.p, { radius: 6 }); w.effekte.ring(z.p, this.farbe, 6, 0.5);
@@ -1387,8 +1437,17 @@ export class Faehigkeiten {
     for (const z of this.zonen) if (z.obj) this.w.effekte.entfernen(z.obj);
     this.sichtbarAb = 0; this.w.held.huelle.visible = true;
     this.zonen = []; this.dots = []; this.marken.clear(); this.buff = {}; this.huelle = 0; this.naechster = null; this.nun = null; this.ultiNun = null; this.bis = {}; this.bann = null; this.railZwei = false;
-    this.cd = { q: 0, e: 0, r: 0 };
+    this.cd = { q: 0, e: 0, r: 0 }; this.verbLauf = null; this.konterD = null; this.we.leeren();
     document.body.classList.remove('verborgen');
+  }
+
+  // Der Weg des Helden im HUD: noch nicht gelernte Tasten tragen zu = Stufe, beim Magier getauschte Zauber stehen statt denen des Elements
+  imWeg(liste) {
+    return liste?.map(f => {
+      const zu = this.zuAb(f.k), d = this.magier && 'qe'.includes(f.k) ? this.def(f.k) : null;
+      if (d) f = { k: f.k, taste: f.taste, titel: d.titel, rest: this.cd[f.k], max: Math.max(d.abkling, this.cd[f.k]), zeichen: d.zeichen, text: d.text };
+      return zu ? { ...f, zu } : f;
+    });
   }
 
   // Für das HUD: Q, E, R und F
@@ -1401,7 +1460,8 @@ export class Faehigkeiten {
       out.push({ k, taste: k.toUpperCase(), titel: hagel ? 'Steinhagel' : d.titel, rest: this.buff.pakt > 0 ? 0 : this.cd[k], max: Math.max(d.abkling, this.cd[k]), zeichen: hagel ? 'steinhagel' : d.zeichen, text: hagel ? '' : d.text });
     }
     const F = ULTI_FORM[w.waffe.name];
-    out.push({ k: 'f', taste: 'F', titel: this.ultiTitel(), ladung: w.ulti, zeichen: F?.zeichen || 'siegel', ulti: true, farbe: w.E.kante, text: ULTI_WIRKUNG[K.ulti]?.text || '' });
+    out.push({ k: 'f', taste: 'F', titel: this.we.platz('f')?.titel || this.ultiTitel(), ladung: w.ulti, zeichen: F?.zeichen || 'siegel', ulti: true, farbe: w.E.kante, text: this.we.platz('f')?.text || ULTI_WIRKUNG[K.ulti]?.text || '' });
     return out;
   }
 }
+Object.assign(Faehigkeiten.prototype, ABLAUF);

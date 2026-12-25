@@ -21,6 +21,8 @@ export const LUFT = {
   sicht: uniform(170),                                // Meter, nach denen gut 60 % der Farbe Dunst sind
   deckel: uniform(0.94),                              // ganz ferne Berge bleiben als Schattenriss
   talBoden: uniform(-2), talHoehe: uniform(4), talDichte: uniform(0), zeit: uniform(0),
+  scheibe: uniform(1),                                // 0: die Sonne bleibt unter dem Horizont, nur ihr Schein steht im Dunst (Polarnacht)
+  nord: uniform(0), nordUnten: uniform(new T.Color('#3fe08a')), nordOben: uniform(new T.Color('#4f3f9c')),   // Nordlicht: Stärke, Farbe am Saum und in den Strahlen
 };
 
 let wolkenT = null;
@@ -36,6 +38,24 @@ export const himmelGrund = dir => {
   const dunst = exp(max(dir.y, 0).mul(-4.2));
   const s = max(dot(dir, LUFT.gestirn), 0), s2 = s.mul(s), s4 = s2.mul(s2), s8 = s4.mul(s4), s32 = s8.mul(s8).mul(s8).mul(s8);
   return mix(LUFT.zenit, LUFT.horizont, dunst).add(LUFT.schein.mul(s4.mul(0.22).add(s32.mul(0.5))).mul(dunst.mul(0.6).add(0.4)));
+};
+
+// ---------- Nordlicht ----------
+// Drei Vorhänge, die ringsum stehen, am kräftigsten im Norden (−z): ein scharfer, gewellter Saum, darüber Strahlen, die nach oben ausbleichen.
+// Alles über den Winkel um die Hochachse gerechnet (ganze Kacheln je Umlauf, darum ohne Naht), je Vorhang drei Abfragen im gebackenen Rauschen.
+const VORHANG = [{ hoch: 0.20, welle: 0.30, mal: 2, strahl: 0.26, kraft: 0.52, tempo: 0.0032 }, { hoch: 0.36, welle: 0.40, mal: 3, strahl: 0.24, kraft: 0.34, tempo: -0.0024 }, { hoch: 0.12, welle: 0.16, mal: 4, strahl: 0.13, kraft: 0.30, tempo: 0.0045 }];
+export const nordlicht = (dir, zahl = 3) => {
+  const W = wolkenTextur(), az = TSL.atan(dir.x, dir.z).div(Math.PI * 2).toVar(), t = LUFT.zeit, hol = (u, v) => texture(W, TSL.vec2(u, v)).level(0).r;
+  const nord = smoothstep(0.75, -0.55, dir.z).mul(0.85).add(0.15);
+  let summe = vec3(0);
+  for (const [i, V] of VORHANG.slice(0, zahl).entries()) {
+    const n = hol(az.mul(V.mal).add(t.mul(V.tempo)), 0.13 + i * 0.31).toVar(), saum = n.sub(0.5).mul(V.welle).add(V.hoch), hoch = dir.y.sub(saum).toVar();
+    // Strahlen: breite Falten, darin feinere; nur so viel Unterschied, dass es Schleier bleiben und keine Striche werden
+    const falte = az.mul(V.mal).add(n.mul(0.35)), fein = hol(falte.mul(5).sub(t.mul(V.tempo * 3)), 0.47 + i * 0.23).mul(0.76).add(hol(falte.mul(17).sub(t.mul(V.tempo * 5)), 0.09 + i * 0.27).mul(0.24)).toVar(), maske = smoothstep(0.34, 0.66, hol(az.mul(V.mal).add(0.31 * i).sub(t.mul(V.tempo * 0.7)), 0.81 - i * 0.2));
+    const lang = fein.mul(1.7).sub(0.25).max(0.15).mul(V.strahl), licht = smoothstep(-0.035, 0.03, hoch).mul(exp(max(hoch, 0).div(lang).negate())).mul(smoothstep(0.22, 0.85, fein).mul(0.95).add(0.24)).mul(maske).mul(V.kraft);
+    summe = summe.add(mix(LUFT.nordUnten, LUFT.nordOben, smoothstep(0.03, V.strahl * 1.5, hoch)).mul(licht));
+  }
+  return summe.mul(nord).mul(LUFT.nord);
 };
 
 // ---------- Nebel ----------
@@ -173,8 +193,9 @@ export class Himmel {
       const nah = max(dot(dir, LUFT.gestirn), 0), n4 = nah.mul(nah).mul(nah).mul(nah);
       const wolke = mix(LUFT.wolkeDunkel, LUFT.wolkeHell, licht).add(LUFT.schein.mul(n4).mul(W.dichte.mul(-0.75).add(0.95)).mul(0.6));
       // Sonnenscheibe hinter dünnen Wolken, nachts nur der Mond (eigenes Netz)
-      const scheibe = smoothstep(0.99955, 0.99985, dot(dir, LUFT.gestirn)).mul(LUFT.mond.oneMinus()).mul(W.dichte.mul(0.85).oneMinus());
-      const c = mix(grund.add(LUFT.schein.mul(scheibe).mul(9)), wolke, W.dichte.mul(smoothstep(0.015, 0.3, dir.y)).mul(0.94));
+      const scheibe = smoothstep(0.99955, 0.99985, dot(dir, LUFT.gestirn)).mul(LUFT.mond.oneMinus()).mul(LUFT.scheibe).mul(W.dichte.mul(0.85).oneMinus());
+      const c = mix(grund.add(LUFT.schein.mul(scheibe).mul(9)), wolke, W.dichte.mul(smoothstep(0.015, 0.3, dir.y)).mul(0.94)).toVar();
+      TSL.If(LUFT.nord.greaterThan(0.005).and(dir.y.greaterThan(0)), () => { c.addAssign(nordlicht(dir).mul(W.dichte.mul(-0.7).add(1))); });   // dünne Wolken davor
       return c;
     })();
     return m;

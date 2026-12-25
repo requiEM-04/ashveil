@@ -2,16 +2,16 @@
 // Gezeichnet mit dem Renderer des Spiels in ein eigenes Ziel und zurückgelesen. Geht das nicht, bleibt die Silhouette.
 import * as T from 'drei';
 
-const B = 144, H = 176;
+const B0 = 144, H0 = 176;
 
 // Leere Silhouette (Kopf und Schultern), wenn es keinen Helden oder kein Bild gibt
 export const SILHOUETTE = 'data:image/svg+xml,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B} ${H}"><rect width="${B}" height="${H}" fill="#151918"/>` +
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B0} ${H0}"><rect width="${B0}" height="${H0}" fill="#151918"/>` +
   `<path d="M72 34c-15 0-26 12-26 28 0 11 5 20 13 25-20 6-35 22-39 46l-2 43h108l-2-43c-4-24-19-40-39-46 8-5 13-14 13-25 0-16-11-28-26-28z" fill="#2a302e"/></svg>`);
 
 const toSRGB = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 
-export async function profilbildMachen(grafik, held) {
+export async function profilbildMachen(grafik, held, B = B0, H = H0) {
   const r = grafik?.r;
   if (!r || !r.readRenderTargetPixelsAsync || !held?.klon) return null;
   const szene = new T.Scene();
@@ -55,5 +55,6 @@ export async function profilbildMachen(grafik, held) {
   } finally {
     ziel.dispose();
     szene.remove(k.huelle);
+    k.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.dispose(); });   // der Klon hat eigene
   }
 }

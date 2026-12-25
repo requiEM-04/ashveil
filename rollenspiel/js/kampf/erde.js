@@ -2,13 +2,13 @@
 // (brechen aus dem Boden, kippen, sinken zurück), Splitter (kleine Bruchstücke), Risse (Boden bricht in Schollen, Gruben mit
 // echter Tiefe, über die Szenentiefe ans Gelände gelegt), Erdstoß (hochgeschleuderter Dreck als gerechnete Bildfolge).
 // Formen und Texturen sind selbst gerechnet (Werkzeug: ueberarbeitung-56/effekte/werkzeug/sim, fels.py, gestein.py, aufbruch.py,
-// dreck.py). Stein zeigt sich über Licht und Schatten auf Bruchflächen, nie über Umrisse oder leuchtende Kanten.
+// dreck.py; Steinhand und Grabsteine: grab.py). Stein zeigt sich über Licht und Schatten auf Bruchflächen, nie über Umrisse oder leuchtende Kanten.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.123';
-import { zuf, zw } from './teilchen.js?v=n0.123';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.123';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.123';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.127';
+import { zuf, zw } from './teilchen.js?v=n0.127';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.127';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.127';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, mix, smoothstep, clamp, length, abs, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 
@@ -17,7 +17,7 @@ export const ERDE = {
   krume: uniform(new T.Color('#5a4632')), spalt: uniform(new T.Color('#050302')), staub: uniform(new T.Color(0.2, 0.15, 0.1)), nass: uniform(0.55),
   lichtDir: uniform(new T.Vector3(-5.5, 10, 2.5).normalize()),
   // Ulti-Steine (leucht über 1): in den Rissen steht Glut (Video 16.12.: Grabeinsturz-Steine waren dunkle Klumpen ohne Leuchtakzent)
-  glut: uniform(new T.Color('#ff6a22')),
+  glut: uniform(new T.Color('#ff7a26')),
 };
 export function erdeFarben(o = {}) { for (const k of ['stein', 'steinDunkel', 'erde', 'krume', 'spalt']) if (o[k]) ERDE[k].value.set(o[k]); if (o.nass !== undefined) ERDE.nass.value = o.nass; }
 
@@ -26,12 +26,15 @@ const LICHT = mix(float(0.42), float(1.05), TAG);              // Bodenlicht fü
 
 // ---------- Formen: aus Kluftflächen gebrochen (fels.py). Eckenzahlen stehen fest, die Lage kommt aus fels.bin nach ----------
 const FORMEN = { brocken: [1260, 1260], splitter: [138], spitze: [1857, 1857, 1854], platte: [1665, 1623, 1647] };
+// zweite Datei: hand = Glied, Kralle, Handteller, Unterarm (Achse +Y ab Gelenk, Innenseite +Z); grab = Rundbogen mit Schädel, Kreuz, Spitzbogen (Fuß bei 0, vorn +Z)
+const FORMEN2 = { hand: [780, 900, 2100, 1857], grab: [4176, 1917, 4158] };
 const ECKEN = {};
 {
-  for (const k in FORMEN) ECKEN[k] = FORMEN[k].map(n => ({ position: new T.BufferAttribute(new Float32Array(n * 3), 3), normal: new T.BufferAttribute(new Float32Array(n * 3).fill(0.577), 3), rand: new T.BufferAttribute(new Float32Array(n * 2).fill(1), 2) }));
-  rohdaten('fels.bin', b => {
+  const ALLE = { ...FORMEN, ...FORMEN2 };
+  for (const k in ALLE) ECKEN[k] = ALLE[k].map(n => ({ position: new T.BufferAttribute(new Float32Array(n * 3), 3), normal: new T.BufferAttribute(new Float32Array(n * 3).fill(0.577), 3), rand: new T.BufferAttribute(new Float32Array(n * 2).fill(1), 2) }));
+  for (const [datei, F] of [['fels.bin', FORMEN], ['grab.bin', FORMEN2]]) rohdaten(datei, b => {
     let o = 0; const auf4 = () => { o += (4 - o % 4) % 4; };
-    for (const k in FORMEN) for (const e of ECKEN[k]) {
+    for (const k in F) for (const e of ECKEN[k]) {
       const n = e.position.count, p = new Int16Array(b, o, n * 3); o += n * 6; auf4();
       const m = new Int8Array(b, o, n * 3); o += n * 3; auf4(); const r = new Uint8Array(b, o, n * 2); o += n * 2; auf4();
       for (let i = 0; i < n * 3; i++) { e.position.array[i] = p[i] / 16383.5; e.normal.array[i] = m[i] / 127; }
@@ -95,6 +98,8 @@ function felsMaterial(o = {}) {
   // leucht (je Brocken, sonst 0; Magier-Brocken nur ganz leicht), Farbe aus dem Element des Werfers: Glut steht tief in den Rissen, der Stein daneben fängt etwas davon; unter Erde schwächer
   const lu = vs.y, nah = F.w, kern = smoothstep(0.55, 0.95, nah), hof = pow(nah, 2.2);
   m.emissiveNode = mix(LEUCHT.mul(0.8), vec3(ERDE.glut), clamp(lu.sub(1), 0, 1)).mul(lu).mul(kern.mul(kern).mul(2.2).add(hof.mul(0.22))).mul(float(1).sub(ED.mul(0.8)));
+  // Hände, Grabsteine: Glut sitzt dazu tief in Fugen und Gelenken (Verdeckung je Ecke), so bleibt sie auch von weitem lesbar
+  if (o.fugen) m.emissiveNode = m.emissiveNode.add(vec3(ERDE.glut).mul(pow(smoothstep(0.62, 0.12, rand.x), 2)).mul(clamp(lu, 0, 2)).mul(F.z.add(0.35)).mul(o.fugen));
   return m;
 }
 
@@ -104,8 +109,8 @@ function felsMaterial(o = {}) {
 export class Fels {
   constructor(szene, art, n, o = {}) {
     this.art = art; this.n = n; this.liste = []; this.zahl = 0;
-    const mat = felsMaterial({ fuss: art === 'spitze' || art === 'platte', klein: art === 'splitter', ...o });
-    this.netze = FORMEN[art].map((_, v) => {
+    const mat = felsMaterial({ fuss: art === 'spitze' || art === 'platte' || art === 'grab', klein: art === 'splitter', ...o });
+    this.netze = ECKEN[art].map((_, v) => {
       const g = felsForm(art, v, new T.InstancedBufferGeometry()), A = {};
       for (const k of ['ort', 'dreh', 'mass']) { A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, A[k]); }
       g.instanceCount = 0;
@@ -186,10 +191,10 @@ export class Risse {
   constructor(szene, n = 10) {
     this.n = n; this.liste = []; this.zahl = 0;
     const g = new T.InstancedBufferGeometry(); g.index = KASTEN.index; g.setAttribute('position', KASTEN.getAttribute('position'));
-    this.A = {}; for (const k of ['ort', 'dat', 'art']) { this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
+    this.A = {}; for (const k of ['ort', 'dat', 'art', 'glut']) { this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
     g.instanceCount = 0;
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.BackSide; m.depthTest = false; m.toneMapped = false;
-    const ort = attribute('ort', 'vec4'), welt = ort.xyz.add(positionLocal.mul(vec3(ort.w, 1, ort.w))), flaeche = varying(welt), o = varying(ort), d = varying(attribute('dat', 'vec4')), k = varying(attribute('art', 'vec4'));
+    const ort = attribute('ort', 'vec4'), welt = ort.xyz.add(positionLocal.mul(vec3(ort.w, 1, ort.w))), flaeche = varying(welt), o = varying(ort), d = varying(attribute('dat', 'vec4')), k = varying(attribute('art', 'vec4')), gl = varying(attribute('glut', 'vec4'));
     m.vertexNode = clip(welt);
     const { t: AUF } = blatt('aufbruch'), { t: REICH } = blatt('erdreich');
     m.colorNode = Fn(() => {
@@ -209,6 +214,9 @@ export class Risse {
       const boden = mix(ERDE.erde, ERDE.krume, smoothstep(0.2, 0.85, e.z.add(li.mul(0.25)))).mul(1.15).mul(hell).toVar();
       const a = max(locker.mul(0.9), kipp.mul(0.75).mul(reich)).toVar(), farbe = boden.toVar();
       farbe.assign(mix(farbe, ERDE.spalt.mul(LICHT), spalt)); a.assign(max(a, spalt.mul(0.97)));
+      // Glut tief im Spalt (gl.x): läuft von der Mitte nach außen (gl.y = Front) und erlischt außen zuerst
+      const tiefGlut = pow(smoothstep(0.72, 1.0, t.z.add(e.z.sub(0.5).mul(0.2))), 2).mul(spalt).mul(gl.x).mul(0.3).mul(smoothstep(gl.y, gl.y.sub(0.35), r)).mul(smoothstep(0.25, 0.75, e.z));
+      farbe.addAssign(ERDE.glut.mul(tiefGlut));
       // Grube: vom Boden aus dem Blick folgen, bis er auf Wand oder Sohle trifft
       If(d.z.greaterThan(0.02).and(r.lessThan(d.z.mul(1.25))), () => {
         const g = d.z.mul(o.w), v = normalize(wp.sub(cameraPosition)), T0 = g.mul(1.15), stufe = v.div(max(v.y.negate(), 0.12)).mul(T0.div(14)), x = lp.toVar(), ein = float(0).toVar(), tiefe = float(0).toVar(), rn = float(0).toVar();
@@ -233,11 +241,12 @@ export class Risse {
     // nicht nach Sichtfeld aussortieren: das Vorwärmen legt den Riss weit unter die Welt, sonst entsteht sein Shader erst beim ersten Zauber
     this.mesh.frustumCulled = false; szene.add(this.mesh);
   }
-  // o: p, radius, dauer, auf (s bis ganz offen), grube (0..1, Anteil des Radius), grubeAuf, grubeZu (Zeitpunkt, ab dem sie sich schließt), flaeche, drehung
+  // o: p, radius, dauer, auf (s bis ganz offen), grube (0..1, Anteil des Radius), grubeAuf, grubeZu (Zeitpunkt, ab dem sie sich schließt), flaeche, drehung,
+  // glut (0..2, Leuchten tief in den Spalten), kuehl (s, bis es erlischt)
   setzen(o) {
     if (this.liste.length >= this.n) this.liste.splice(this.liste.reduce((b, f, i, L) => (f.t / f.dauer > L[b].t / L[b].dauer ? i : b), 0), 1);
     const w = o.drehung ?? zuf() * 6.28;
-    const f = { t: 0, radius: 2, dauer: 8, auf: 0.18, grube: 0, grubeAuf: 0.25, grubeZu: 99, flaeche: 0.6, ...o, p: o.p.clone(), c: Math.cos(w), s: Math.sin(w), u: zuf() < 0.5 ? 0 : 0.5, v: zuf() < 0.5 ? 0 : 0.5 };
+    const f = { t: 0, radius: 2, dauer: 8, auf: 0.18, grube: 0, grubeAuf: 0.25, grubeZu: 99, flaeche: 0.6, ...o, p: o.p.clone(), c: Math.cos(w), s: Math.sin(w), u: zuf() < 0.5 ? 0 : 0.5, v: zuf() < 0.5 ? 0 : 0.5, glut: o.glut ?? 0, kuehl: o.kuehl ?? 1.1 };
     this.liste.push(f); return f;
   }
   schritt(dt) {
@@ -247,7 +256,8 @@ export class Risse {
       f.t += dt; const auf = 1 - Math.pow(1 - Math.min(1, f.t / f.auf), 2.5);
       const deck = Math.min(1, f.t / 0.03) * (1 - Math.max(0, Math.min(1, (f.t - f.dauer * 0.72) / (f.dauer * 0.28))));
       const gr = f.grube * Math.min(1, f.t / f.grubeAuf) * (1 - Math.max(0, Math.min(1, (f.t - f.grubeZu) / 0.35)));
-      A.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.radius); A.dat.setXYZW(i, auf, deck, gr, f.flaeche); A.art.setXYZW(i++, f.c, f.s, f.u, f.v);
+      A.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.radius); A.dat.setXYZW(i, auf, deck, gr, f.flaeche); A.art.setXYZW(i, f.c, f.s, f.u, f.v);
+      const heiss = f.glut * Math.min(1, f.t / 0.06) * Math.exp(-Math.max(0, f.t - 0.3) / f.kuehl); A.glut.setXYZW(i++, heiss < 0.01 ? 0 : heiss, 1.25 * (0.25 + 0.75 * auf) * (0.35 + 0.65 * Math.exp(-f.t / (f.kuehl * 2.5))), 0, 0);
     }
     this.liste = this.liste.filter(f => f.t <= f.dauer); this.zahl = i;
     this.mesh.geometry.instanceCount = i; this.mesh.visible = i > 0; for (const k in A) A[k].needsUpdate = true;
