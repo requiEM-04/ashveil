@@ -2,10 +2,10 @@
 // Beim Einschlag zerbricht er in glühende Splitter, die abkühlen, liegen bleiben und einsinken.
 // Ein InstancedMesh, ein Shader (beim Start gebaut). Glut je Teil über das Attribut „glut“, Farbe aus seinem Element (elementfarben.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.129';
-import { felsForm } from './erde.js?v=n0.129';
-import { zuf, zw } from './teilchen.js?v=n0.129';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.129';
+import { rauschTextur } from './feuer.js?v=n0.130';
+import { felsForm } from './erde.js?v=n0.130';
+import { zuf, zw } from './teilchen.js?v=n0.130';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.130';
 const { float, vec3, mix, smoothstep, abs, max, texture3D, attribute, positionGeometry, time } = T.TSL;
 
 const HELL = 5;

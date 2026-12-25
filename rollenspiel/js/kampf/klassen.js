@@ -3,14 +3,14 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.129';
-import { BLUT } from './formen.js?v=n0.129';
-import { KLASSEN } from './klassen_daten.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
-import { WELLE } from './klingenbild.js?v=n0.129';
-import { FAEHIG_NEU, ABLAUF } from './faehig_neu.js?v=n0.129';
-import { Gaben } from '../feldzug/gaben.js?v=n0.129';
-import { WaffenElement } from './waffenelement.js?v=n0.129';
+import { R, NUR_WELT } from '../physik.js?v=n0.130';
+import { BLUT } from './formen.js?v=n0.130';
+import { KLASSEN } from './klassen_daten.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
+import { WELLE } from './klingenbild.js?v=n0.130';
+import { FAEHIG_NEU, ABLAUF } from './faehig_neu.js?v=n0.130';
+import { Gaben } from '../feldzug/gaben.js?v=n0.130';
+import { WaffenElement } from './waffenelement.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -194,6 +194,7 @@ export class Faehigkeiten {
       if (Math.sin(ziel.blick) * dx + Math.cos(ziel.blick) * dz < -0.5 * Math.hypot(dx, dz)) f *= 1.3;
     }
     if (this.marken.get(ziel)?.abschuss > this.w.weltZeit) f *= 1.25;
+    if (ziel.w?.leben && ziel.leben >= ziel.w.leben) f *= 1 + this.gaben.wert('erster');   // Erbstück „Haut des Verfolgers“
     if (f === 1 || ziel.mitspieler) return n;
     return this.deckeln(n, n * f);
   }
@@ -205,7 +206,7 @@ export class Faehigkeiten {
   // nach einem Treffer: Raserei heilt; Talente, die auf einen Treffer oder einen besiegten Gegner warten
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
     if (this.buff.raserei > 0) this.heilen(n * (this.rasereiHeil ?? 0.2), false);
-    const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if ((folge?.besiegt || ziel.tot) && G.wert('sieg')) this.heilen(G.wert('sieg'));
+    const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if (folge?.besiegt || ziel.tot) { if (G.wert('sieg')) this.heilen(G.wert('sieg')); if (G.wert('glutherz')) this.glutherz(ziel); }
     if (!G.talente.size) return;
     if (G.hat('sc_blutbad') && this.buff.schatten > 0 && art !== 'dot' && !ziel.tot && !this.dots.some(x => x.t === ziel)) this.dot(ziel, 4, 5, { bild: true });
     if (zauber && G.hat('ma_nachhall') && this.bis.kurz > jetzt && !(this.bis.nachhall > jetzt)) {   // höchstens alle 0,25 s
@@ -219,6 +220,12 @@ export class Faehigkeiten {
     if (G.hat('ma_kette') && this.bis.kette > jetzt) { this.bis.kette = 0; this.w.cd.q = 0; }
     if (G.hat('sc_tanz') && this.buff.schatten > 0) { const rest = this.buff.schatten; this.buff.schatten = Math.min(12, rest + 2); this.w.spaeter(Math.max(0, rest - 0.5), () => { if (this.buff.schatten > 0) this.zb.schattentanz(this.heldF(), 2.5); }); }
     if (G.hat('ma_seele')) this.heilen(8);
+  }
+  // Erbstück „Gezähmtes Glutherz“ (sachen.js): wer durch den Helden fällt, platzt kurz darauf im Element des Helden, auch reihum
+  glutherz(ziel) {
+    const w = this.w, M = this.geplatzt ||= new WeakMap(); if (!ziel.p || ziel.mitspieler || M.get(ziel) > w.weltZeit) return; M.set(ziel, w.weltZeit + 4);
+    this.zb.elementPrall((ziel.rumpf ?? ziel.p).clone(), V(0, 1, 0), 0.6);
+    w.spaeter(0.7, () => this.we.knall(ziel.p.clone(), 2.6, this.gaben.wert('glutherz'), { wucht: 0.9, reaktion: 'leicht', brand: 1.2, st: 0.85 }));
   }
   // Schaden am Helden: Schildwall, Unbeugsam, Hülle
   // richtung: woher der Schlag kommt (zeigt vom Angreifer zum Helden); Konter fängt ganz ab und schlägt zurück
@@ -573,6 +580,7 @@ export class Faehigkeiten {
     const rTon = toene.spiele('raserei', { p: this.brust() });
     this.zb.raserei({ folgen: () => this.fuss() }, d.dauer, { ton: !rTon });
     this.w.effekte.wucht?.({ wackeln: 8 });
+    if (this.eigen('Krieger_Raserei')) this.w.held.spiele('Krieger_Raserei', { voll: true, ein: 0.04, aus: 0.25 });   // krümmt sich und reißt sich brüllend auf
   }
   // Platz am Ziel, auf dem der Held wirklich stehen kann: hinter ihm (r: vom Helden zum Ziel), sonst schräg dahinter, daneben, zuletzt davor.
   // Steht das Ziel an einer Mauer oder am Rand, landet er so nie in der Mauer, dahinter oder in der Tiefe. Ziele mit wand (Siegel) kleben
@@ -623,7 +631,11 @@ export class Faehigkeiten {
         if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / STICH }); else this.clip('hieb', { tempo: 1.3 });
         w.spaeter(STICH, () => { if (!t.tot && t.p.distanceTo(this.fuss()) < 2.6) { this.hieb(t, d.schaden, { richtung: V(Math.sin(blick), 0, Math.cos(blick)), wucht: 1.0, reaktion: 'schwer' }); if (d.blutung && !t.tot) this.dot(t, d.blutung, d.blutDauer, { bild: true }); }
           if (d.el) this.we.tun(d.el, { d, t, von, m: b.clone(), blick, dir: V(Math.sin(blick), 0, Math.cos(blick)), war: kette?.war ?? [] }); });
-      } else if (d.el) this.we.tun(d.el, { d, t: null, von, m: b.clone(), blick, dir: V(Math.sin(blick), 0, Math.cos(blick)), war: [] });
+      } else {
+        // Ohne Ziel bricht er mit einem Stich ins Leere aus dem Rauch
+        if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.25, tempo: 7 / 30 / STICH });
+        if (d.el) this.we.tun(d.el, { d, t: null, von, m: b.clone(), blick, dir: V(Math.sin(blick), 0, Math.cos(blick)), war: [] });
+      }
     });
   }
   tieferSchnitt(n, d) {
@@ -651,7 +663,11 @@ export class Faehigkeiten {
     this.zb.verschwinden(this.fuss());   // zerfließt in Schatten (klingenbild.js)
     if (!toene.spiele('verbergen', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.4, dauer: 0.3 }, this.brust());
     this.zb.geist(this.brustF(), d.dauer);
-    this.unsichtbar(d.dauer);
+    // Duckt sich in den Rauch, dann erst ist er weg
+    if (this.eigen('Schurke_Ulti')) {
+      this.w.held.spiele('Schurke_Ulti', { bis: 9 / 30, voll: true, ein: 0.03, aus: 0.1, tempo: 2.4 });
+      this.w.spaeter(0.11, () => { if (this.buff.verborgen > 0) this.unsichtbar(this.buff.verborgen); });
+    } else this.unsichtbar(d.dauer);
     document.body.classList.add('verborgen');
     if (d.heil) this.heilen(d.heil);
     this.we.verborgenAn(d.el ? d : null);
@@ -1288,8 +1304,9 @@ export class Faehigkeiten {
     w.beiUlti?.({ frost: U.frost, los: U.los, id: fz.id, von: fz.von });
     w.held.zielKorrektur && (w.held.zielKorrektur.an = false);
     // Kamera: von vorn seitlich um den Helden, kurz vor der Entladung hinter ihn
-    const A = [-1.6, 1.1, 2.4], B = [1.5, 1.3, 2.0], C = [0.9, 1.9, -2.2], D = [-0.6, 2.3, -4.2];
-    w.kam.kinoStart([[0, A, [0, 1.3, 0]], [U.los * 0.55, B, [0, 1.4, 0]], [U.los - 0.12, C, [0, 1.2, 6], 'halten'], [U.los - 0.1, D, [0, 1, 10], 'halten'], [U.los + 1.1, D, [0, 1, 10]]],
+    // Er bleibt dabei die ganze Zeit im Bild; der Schnitt nach hinten kommt erst, wenn der Schlag sitzt
+    const A = [-1.6, 1.1, 2.6], B = [1.6, 1.3, 2.4], S = [2.9, 1.7, 0.2], C = [1.5, 2.2, -2.7], D = [-0.6, 2.3, -4.2];
+    w.kam.kinoStart([[0, A, [0, 1.4, 0]], [U.los * 0.42, B, [0, 1.5, 0]], [U.los * 0.75, S, [0, 1.45, 0.8]], [U.los + 0.04, C, [0, 1.2, 5]], [U.los + 0.12, C, [0, 1.2, 5], 'halten'], [U.los + 0.14, D, [0, 1, 10], 'halten'], [U.los + 1.1, D, [0, 1, 10]]],
       () => ({ p: w.steuerung.fuss, blick }));
     // Krieger, Berserker, Schurke: Rauchbänder wirbeln im Einfrieren um ihn, Glut wird angesaugt (klingenbild.js); andere Klassen noch der Ring
     // Ton im Einfrieren: der gebaute Aufladen-Ton (gewünscht), bei allen Klassen und Elementen

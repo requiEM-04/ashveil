@@ -3,9 +3,9 @@
 //   front()  liefert, wo sie gerade ist; wer getroffen wird, rechnet steig.js.
 // Bild: Schneebrocken, die in der Front umlaufen wie in einer Walze (ein Aufruf), Pulverschnee als weiche Karten (ein Aufruf), das Band der Bahn (ein Aufruf).
 import * as T from 'drei';
-import { LUFT } from '../himmel.js?v=n0.129';
-import { rauschen } from './brunnen.js?v=n0.129';
-import { szeneTiefe } from './feuer.js?v=n0.129';
+import { LUFT } from '../himmel.js?v=n0.130';
+import { rauschen } from './brunnen.js?v=n0.130';
+import { szeneTiefe } from './feuer.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); };
 export const LAWINE = { warn: 1.7, fall: 1.25, tempo: 17, lang: 7.5, hoch: 1.7, brocken: 84, pulver: 54 };

@@ -99,6 +99,10 @@ body:not(.gefangen) #gelernt, body.kino #gelernt { visibility: hidden; }
 #heldhinweis { position: fixed; left: 26px; bottom: 170px; z-index: 2; zoom: var(--hud, 1); display: none; align-items: center; gap: 9px; padding: 5px 34px 5px 6px; pointer-events: none; user-select: none; -webkit-user-select: none;
   font: italic 400 17px/1.2 var(--serif); color: #f0e2c8; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, rgba(60, 10, 14, .78), rgba(60, 10, 14, .4) 60%, transparent); }
 body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
+/* Zu mehreren steht die Gruppe an derselben Stelle: der Hinweis rückt darüber */
+html:not(.handy) body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) #heldhinweis { bottom: 231px; }
+html:not(.handy) body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #heldhinweis { bottom: 282px; }
+html:not(.handy) body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #heldhinweis { bottom: 333px; }
 #heldhinweis kbd { box-shadow: 0 0 0 1px rgba(224, 196, 134, .9), 0 0 10px rgba(224, 196, 134, .45); }
 
 /* Ausrüstung: drei Plätze untereinander, je Platz alles Gefundene nebeneinander */

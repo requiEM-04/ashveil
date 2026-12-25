@@ -1,6 +1,6 @@
 // Heimgesuchte Inseln (heim.js): Ränge, Lohn und was eine Insel dafür vergessen muss. Reine Daten ohne Browser-Zustand.
 // Namen und Zahlen sind Vorschläge (Heimsuchung, Blutmond, Aschesplitter, Verfolger sind erfunden und austauschbar).
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.129';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.130';
 
 export const HOECHSTER = 3;
 // gibt/nimmt: Faktor auf den Schaden, den der Held macht und nimmt; mehr: zusätzliche Gegner je Gruppe; glut: Gefallene platzen;
@@ -19,6 +19,8 @@ export const faktoren = (insel, rang) => { const R = RAENGE[rang], G = GRUND[reg
 export const heimRang = (insel, wert) => HEIMINSELN.includes(String(insel)) ? Math.max(0, Math.min(HOECHSTER, Math.floor(+wert) || 0)) : 0;
 // Eine Region steht offen, wenn ihr Akt zu Ende ist: merke-Schlüssel der Geschichte
 export const FREI = { elbfurt: m => Object.keys(m).some(k => k.startsWith('akt1_ende_')), wadi: m => !!m.akt2_ende };
+// Erbstück je Region (sachen.js), wenn jede ihrer Inseln wenigstens auf Rang I gebrochen ist
+export const ERBE = { elbfurt: 'glutherz', wadi: 'spurhaut' };
 // Was die Insel als Traum vergisst, damit ihre großen Gegner und Rätsel noch einmal von vorn beginnen (stand.js, traumSetzen)
 export const vergisst = insel => k => k.startsWith(`w${insel}_`) || (insel === '7' && k === 'torZu') || (insel === '8' && k === 'bruecke_fertig');
 

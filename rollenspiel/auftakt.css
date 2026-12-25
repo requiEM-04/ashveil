@@ -67,7 +67,7 @@
 @media (hover: hover) { #auftakt .au-knoepfe button:hover, #auftakt .au-haupt:not(:disabled):hover { border-color: var(--gold); } #auftakt .au-weg:hover, #auftakt .au-zurueck:hover { color: var(--gruen); } }
 
 /* ---------- Handy quer: wenig Höhe ---------- */
-@media (min-aspect-ratio: 21/20) and (max-height: 580px) {
+@media (min-aspect-ratio: 21/20) and (max-height: 640px) {
   #auftakt .au-wahl { width: calc(clamp(330px, 50vw, 440px) + var(--ll)); padding: calc(8px + var(--lo)) 12px calc(8px + var(--lu)) calc(14px + var(--ll)); gap: 7px; }
   #auftakt .au-wahl h2 { font-size: 25px; } #auftakt .au-wahl header p { margin-top: 1px; font-size: 14px; line-height: 1.2; }
   #auftakt .au-liste { gap: 5px; } #auftakt .au-punkt { min-height: 44px; padding: 3px 9px; gap: 9px; font-size: 15.5px; } #auftakt .au-punkt svg { width: 24px; height: 24px; }
@@ -96,4 +96,6 @@
 /* Am Handy gibt es keine Tasten: eine Raute statt Q, E, R */
 html.handy #auftakt .au-mehr kbd { align-self: center; grid-row: auto; width: 7px; min-width: 0; height: 7px; padding: 0; margin: 0 5px 0 3px; vertical-align: 3px; font-size: 0; transform: rotate(45deg); }
 @media (max-aspect-ratio: 21/20) { html.handy #auftakt .au-mehr li { padding-left: 20px; text-indent: -20px; } html.handy #auftakt .au-mehr kbd { margin-right: 9px; } }
-@media (min-aspect-ratio: 21/20) and (max-height: 580px) { html.handy #auftakt .au-mehr li:not(.waffe) { display: flex; align-items: center; } html.handy #auftakt .au-mehr kbd { flex: none; margin: 0 8px 0 2px; } }
+@media (min-aspect-ratio: 21/20) and (max-height: 640px) { html.handy #auftakt .au-mehr li:not(.waffe) { display: flex; align-items: center; } html.handy #auftakt .au-mehr kbd { flex: none; margin: 0 8px 0 2px; } }
+/* Wechsel am Handy quer: vier Knöpfe und eine Zeile mehr füllen die 343 Pixel ganz, kleinere Handys schneiden den Titel an. Fertig und Noch einmal stehen darum nebeneinander */
+@media (min-aspect-ratio: 21/20) and (max-height: 400px) { #auftakt .au-knoepfe:has(> button:nth-child(4)) { grid-template-columns: 1fr 1fr; } #auftakt .au-knoepfe:has(> button:nth-child(4)) > button:nth-child(-n+2) { grid-column: 1 / -1; } #auftakt .au-knoepfe:has(> button:nth-child(4)) > button:nth-child(n+3) { padding-inline: 4px; } }

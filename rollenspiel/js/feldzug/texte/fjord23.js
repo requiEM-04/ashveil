@@ -1,7 +1,7 @@
 // Der Kaltfjord, Insel 23: der Rabenstieg. Der Weg, den die Küstenkrieger 1548 nahmen, zwei Wachhütten und ganz oben das zweite Leuchtfeuer.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: der Steig und der Küstenhof. Ragna, das Wachbuch, die Raben und die
 // Schneewand sind erfunden (namen.js).
-import { NAMEN } from '../namen.js?v=n0.129';
+import { NAMEN } from '../namen.js?v=n0.130';
 const { ragna: RA } = NAMEN;
 const fertig = L => L.merke('w23_bericht'), brennt = L => L.merke('w23_feuer'), beide = L => L.merke('w22_feuer', 'w23_feuer');
 

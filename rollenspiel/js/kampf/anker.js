@@ -7,11 +7,11 @@
 // marker.boss: { art: 'anker', datei, titel, mitte, radius, merke, platten (eis.js), kaehne: [{ p, dreh }], start: { p, blick }, wach: [x, z, r],
 //   lampe: { name (Licht der Karte), p, stand, r }, feuer: { name (marker.feuer und Licht), p, stand, merke }, lichter: [{ p, r }] (immer an) }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.129';
-import { R } from '../physik.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
-import { Eis } from './eis.js?v=n0.129';
-import { Ankertraeger } from './ankertraeger.js?v=n0.129';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
+import { R } from '../physik.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
+import { Eis } from './eis.js?v=n0.130';
+import { Ankertraeger } from './ankertraeger.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;

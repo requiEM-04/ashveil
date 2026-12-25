@@ -1,12 +1,12 @@
 // Beutel und Ausrüstung des Helden: Taler, Sachen, Heiltränke (Taste 1), Beute von Gegnern, großen Gegnern und Truhen. Daten: sachen.js.
 // Drei Plätze wirken über waffen.fk.gaben auf den Kampf. Speicher (stand.js): Bereiche „beutel“ und „ausruestung“. Jeder Spieler hat seinen eigenen.
 // Dienste für andere Bausteine: geben, hat, nehmen, zahlen, taler, bonus (unten); markt() kommt aus markt.js.
-import { bereich, sichern } from './stand.js?v=n0.129';
-import { heldtafel } from './heldtafel.js?v=n0.129';
-import { HOECHSTE } from './weg_daten.js?v=n0.129';
-import { Beutebild } from './beutebild.js?v=n0.129';
-import { spiele } from '../kampf/toene_datei.js?v=n0.129';
-import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, FEINKOSTEN, titel, wirkung, wertFein } from './sachen.js?v=n0.129';
+import { bereich, sichern } from './stand.js?v=n0.130';
+import { heldtafel } from './heldtafel.js?v=n0.130';
+import { HOECHSTE } from './weg_daten.js?v=n0.130';
+import { Beutebild } from './beutebild.js?v=n0.130';
+import { spiele } from '../kampf/toene_datei.js?v=n0.130';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, FEINKOSTEN, titel, wirkung, wertFein } from './sachen.js?v=n0.130';
 
 const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten des Wegs (weg_daten.js)
 export const beutelStand = () => bereich('beutel', { taler: 0, sachen: [], traenke: 1, geholt: {}, neu: [], fein: {} });   // fein: { glocke: 2 } = zweimal veredelt

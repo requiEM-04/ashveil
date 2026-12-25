@@ -12,13 +12,13 @@
 // marker.boss: { art: 'steig', datei, titel, mitte, merke, gruppe (der Wächterin), rinne: { bahnen: [[x, halbe Breite]], oben: [z, y], unten: z, lee: [{ p, r }], feld: [x0, x1, z0, z1] },
 //   sims: { weg: [[x, y, z]], breit, nischen: [{ p, r }] }, stufen: [[x, y, z, hx, hz]], kamin: { name, p, stand, r }, feuer: { name, p, stand, merke }, waechte, verschuettet, pfaehle: [[x, z, r]], raben: [{ p, gruppe }], boote: [[x, z]] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.129';
-import { R } from '../physik.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
-import { Lawine, LAWINE } from './lawine.js?v=n0.129';
-import { Raben } from './raben.js?v=n0.129';
-import { Eissplitter } from './eis.js?v=n0.129';
-import { Sturm } from './sturm.js?v=n0.129';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
+import { R } from '../physik.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
+import { Lawine, LAWINE } from './lawine.js?v=n0.130';
+import { Raben } from './raben.js?v=n0.130';
+import { Eissplitter } from './eis.js?v=n0.130';
+import { Sturm } from './sturm.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;

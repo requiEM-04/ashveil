@@ -6,13 +6,13 @@
 // Auf den Inseln und während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.129';
-import { AKTIV } from '../kampf/elemente.js?v=n0.129';
-import { clipAnwenden } from './spiegel.js?v=n0.129';
-import { SILHOUETTE } from './profilbild.js?v=n0.129';
-import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.129';
-import { verfallZeigen } from '../verfall.js?v=n0.129';
-import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.129';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.130';
+import { AKTIV } from '../kampf/elemente.js?v=n0.130';
+import { clipAnwenden } from './spiegel.js?v=n0.130';
+import { SILHOUETTE } from './profilbild.js?v=n0.130';
+import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.130';
+import { verfallZeigen } from '../verfall.js?v=n0.130';
+import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -26,6 +26,7 @@ class Figur {
     const { szene, welt, vorlage, effekte } = gruppe;
     const held = this.held = vorlage.klon({});
     held.huelle.visible = false;
+    held.glattBis = 80;
     held.adern = { kraft: 0, weg: 0.1, puls: 0 };   // glühende Adern beim Zaubern (kampf/koerperglut.js), abgelesen aus den gespiegelten Bewegungen
     szene.add(held.huelle);
     this.matsSammeln();
@@ -178,7 +179,7 @@ class Figur {
     const v0 = b[b.length - 2], v1 = b[b.length - 1], lx = v0 ? v1.p.x - v0.p.x : 0, lz = v0 ? v1.p.z - v0.p.z : 0;
     let richtung = Math.hypot(lx, lz) > 0.01 && neu.tp > 0.3 ? Math.atan2(lx, lz) - r : null;
     if (richtung != null) { richtung = Math.atan2(Math.sin(richtung), Math.cos(richtung)); if (Math.abs(richtung) < 0.5) richtung = null; }
-    h.bild(dt, { tempo: neu.tp, richtung, amBoden: !!neu.ab, steigt: !!neu.st, ereignis, fall: neu.fa, rueck: neu.rk, klettert: !!neu.kl });
+    h.bild(dt, { tempo: neu.tp, richtung, amBoden: !!(neu.ab || neu.ru), steigt: !!neu.st, ereignis, fall: neu.fa, rueck: neu.rk, klettert: !!neu.kl, rutscht: !!neu.ru, dash: !!neu.da });
     // Schweif an der Klinge
     this.schweif.an = !!this.klinge;
     if (this.klinge) {

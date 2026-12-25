@@ -4,7 +4,7 @@
 // Bilder kommen aus den Element-Formen (zauberbild), jede sieht also in jedem Element anders aus. elementFolge (wenn vorhanden) gibt
 // Getroffenen, was das Element sonst mitbringt. Alle Schäden bleiben unter 140 je Treffer. Namen, Texte und Zahlen sind Vorschläge.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.129';
+import * as toene from './toene_datei.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -134,6 +134,7 @@ export const ABLAUF = {
     const w = this.w, p = this.fuss(), dir = this.vorne(), ab = dir.clone().negate(), weg = Math.max(0, Math.min(d.weite, w.weltWeg(p.clone().setY(p.y + 1), ab, d.weite, 0.3) - 0.4));
     n.blick = Math.atan2(dir.x, dir.z); n.tempo = 0; n.dauer = 0.42;
     if (weg > 0.3) w.steuerung.dashStart(ab, weg, 0.36, true);
+    if (this.eigen('Schuetze_Ruecksprung', 'muskete')) w.held.spiele('Schuetze_Ruecksprung', { voll: true, ein: 0.03, aus: 0.22, tempo: 1.1 });   // Knie hoch, landet tief
     this.zb.elementPrall(p.clone().setY(p.y + 0.3), dir.clone().setY(0.4).normalize(), 1.4); this.zb.sturmspur(this.heldF(), 0.34, { richtung: n.blick + Math.PI, st: 0.8, ton: false });
     if (!toene.spiele('sturmschritt', { p: this.brust(), pegel: 0.9 })) this.tonBass('wusch', { schwer: 0.5, dauer: 0.3 }, this.brust());
     if (d.fessel) for (const t of this.ziele(p, 3.5)) { w.puppen.langsam?.(t, d.fessel, 0.45); this.elementFolge?.(t, 0.5); }

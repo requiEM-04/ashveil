@@ -7,11 +7,11 @@
 // marker.boss: { art, p, blick, mitte: [x, z], radius (Hof), wach, saeulen: [[x, z, r], …], becken: [[x, y, z, r], …] (Wasser zum Trinken, darf fehlen) }
 // Zustände: ruht → steigt → gehen ↔ hieb | kreisel | strahl | platsch | regen | holen → trinken; taumeln, bricht; tot
 import * as T from 'drei';
-import { R, OHNE_GEGNER } from '../physik.js?v=n0.129';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.129';
-import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.129';
-import { Wasser, wasserSorte } from './wasser.js?v=n0.129';
-import { Lachen, GISCHT, DUNST, BRUEHE } from './faulwasser.js?v=n0.129';
+import { R, OHNE_GEGNER } from '../physik.js?v=n0.130';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.130';
+import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.130';
+import { Wasser, wasserSorte } from './wasser.js?v=n0.130';
+import { Lachen, GISCHT, DUNST, BRUEHE } from './faulwasser.js?v=n0.130';
 
 export const W = {
   titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 2200, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9, greift: 3.4,   // greift: so hoch über dem Hof (Schutttreppe, Beckenrand) erreicht er einen, der dort steht

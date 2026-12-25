@@ -7,8 +7,8 @@
 // gegner.js kennt ihn als Art mit eigen: diese Datei hängt sich an wenigen Stellen ein (bauen, wecken, faktor, treffer, kontakt, bild …).
 // Im Raum rechnet wie immer der Gastgeber; die Zahl der heilen Flaschen reist im Stand mit (netz/gegnernetz.js).
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.129';
-import * as toene from './toene_datei.js?v=n0.129';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
