@@ -1,7 +1,7 @@
 // Das Wadi Zahir, Insel 15: die Brücke von Safra. Drei Sturmhörner halten einen Sandsturm auf der Brücke fest, in seinem Auge liegt eine rote Maske.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: nahe der Brücke von Safra halten die Wächter der Stiftungen stand, das
 // Bruchstück aus dem Hospiz bringt manche Besessene zum Stocken. Der Wächter ist der vom ersten Brunnen, er hat weiter absichtlich keinen Namen.
-const fertig = L => L.merke('w15_bericht'), klar = L => L.merke('w15_bruecke'), hoerner = L => L.merke('w15_bruecke_hoerner'), nach = (L, o) => o[Object.keys(o).find(k => L.merke(k))] ?? o.sonst;
+const fertig = L => L.merke('w15_bericht'), hoerner = L => L.merke('w15_bruecke_hoerner');
 
 export const waechter_bruecke = {
   name: 'Der Wächter', rolle: 'Wächter der Stiftung',
