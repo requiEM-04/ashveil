@@ -90,7 +90,7 @@ const LISTE = {
   at_tritt: ['at_tritt', 3, 1.02], at_aechzen: ['at_aechzen', 3, 0.42], at_ruf: ['at_ruf', 2, 0.80], at_schlag: ['at_schlag', 2, 1.22], at_schwung: ['at_schwung', 2, 0.65], at_schleifen: ['at_schleifen', 2, 0.42], at_sturz: ['at_sturz', 1, 1.07], at_bruch: ['at_bruch', 2, 1.16],
   // Der Rabenstieg (region3/werkzeug/ton/steig_ton.py): Raben, der Pfiff der Wächterin, das Schneebrett bricht (0 s), die Lawine kommt (voll nach 1,3 s), Böe (1,5 s Anschwellen, dann 1,3 s voll)
   raben_auf: ['raben_auf', 3, 0.63], raben_pfiff: ['raben_pfiff', 2, 0.15], raben_schwarm: ['raben_schwarm', 1, 0.71], raben_stoss: ['raben_stoss', 2, 0.68],
-  lawine_knack: ['lawine_knack', 2, 1.25], lawine_rollt: ['lawine_rollt', 2, 0.78], steig_boe: ['steig_boe', 2, 0.39],
+  lawine_knack: ['lawine_knack', 2, 1.20], lawine_rollt: ['lawine_rollt', 2, 0.84], steig_boe: ['steig_boe', 2, 0.39],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
