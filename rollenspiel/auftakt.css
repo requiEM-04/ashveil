@@ -1,0 +1,99 @@
+/* Der erste Einstieg: Vorspiel, Klasse, Element, Schluss (js/auftakt/). Look des Hauptmenüs: eckig, Altgold, Kapitälchen */
+#auftakt { --el: #c5d8a0; --gold: #b08d3c; --knochen: #e8dcc8; --text: #b9b5a6; --gruen: #c5d8a0; --karmesin: #9e1c26; --serif: 'EB Garamond', 'Palatino Linotype', Georgia, serif;
+  --lo: env(safe-area-inset-top, 0px); --ll: env(safe-area-inset-left, 0px); --lr: env(safe-area-inset-right, 0px); --lu: env(safe-area-inset-bottom, 0px);
+  position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #000; color: var(--text); font: 400 16px/1.35 var(--serif); -webkit-font-smoothing: antialiased;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+#auftakt[hidden], #auftakt [hidden] { display: none !important; }
+#auftakt button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; margin: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+#auftakt button:focus { outline: none; } #auftakt button:focus-visible { outline: 1px solid var(--gruen); outline-offset: 2px; }
+#auftakt .au-buehne { position: absolute; inset: 0; } #auftakt .au-buehne canvas { width: 100%; height: 100%; display: block; }
+#auftakt .au-schwarz { position: absolute; inset: 0; z-index: 3; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s ease; } #auftakt .au-schwarz.an { opacity: 1; transition-duration: .4s; }
+#auftakt .au-funke { position: absolute; z-index: 4; left: 50%; top: 46%; width: 150px; height: 150px; margin: -75px; pointer-events: none; opacity: 0; transition: opacity .3s ease; background: radial-gradient(closest-side, #eafff4 0 4%, rgba(120, 232, 196, .75) 9%, rgba(38, 140, 116, .28) 34%, rgba(10, 60, 50, 0) 100%); }
+#auftakt.sucht .au-funke { opacity: 1; transition: opacity 1.2s ease .5s; animation: auFunke 2.6s ease-in-out infinite; } @keyframes auFunke { 0%, 100% { transform: translateY(5px) scale(.82); } 45% { transform: translateY(-7px) scale(1.06); } }
+
+/* ---------- Vorspiel ---------- */
+#auftakt .au-film { position: absolute; inset: 0; z-index: 6; background: #000; opacity: 1; transition: opacity .45s ease; } #auftakt .au-film.geht { opacity: 0; }
+#auftakt .au-bild { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .6s ease; } #auftakt .au-film.an .au-bild { opacity: 1; }
+#auftakt .au-bild video { width: 100%; height: 100%; object-fit: cover; display: block; }
+#auftakt .au-bild::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0, 0, 0, .82), rgba(0, 0, 0, 0) 30%), linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0) 14%); }
+#auftakt .au-text { position: absolute; left: 50%; bottom: calc(6.5vh + var(--lu)); width: min(46rem, calc(100% - 40px)); translate: -50% 0; margin: 0; text-align: center; text-wrap: balance; font: 400 clamp(19px, 2.5vw, 32px)/1.3 var(--serif); letter-spacing: .015em; color: #f1e6d2; text-shadow: 0 0 18px #000, 0 1px 3px #000; opacity: 0; transition: opacity .45s ease; }
+#auftakt .au-text.an { opacity: 1; }
+#auftakt .au-weg { position: absolute; right: calc(10px + var(--lr)); top: calc(8px + var(--lo)); min-width: 48px; min-height: 48px; padding: 0 16px; font: 400 15px/1 var(--display); letter-spacing: .06em; color: rgba(232, 220, 200, .72); text-shadow: 0 1px 6px #000; }
+#auftakt .au-start { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-height: 56px; padding: 0 30px; font: 400 19px/1 var(--display); letter-spacing: .06em; color: var(--knochen); background: rgba(10, 11, 11, .82); border: 1px solid rgba(176, 141, 60, .6); }
+
+/* ---------- Sprüche mitten im Bild ---------- */
+#auftakt .au-spruch { position: absolute; z-index: 4; left: 50%; bottom: calc(9vh + var(--lu)); width: min(44rem, calc(100% - 32px)); translate: -50% 0; display: grid; justify-items: center; gap: .3em; text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+#auftakt .au-spruch::before { content: ""; position: absolute; z-index: -1; inset: -34px -8%; background: radial-gradient(closest-side, rgba(0, 0, 0, .62), rgba(0, 0, 0, 0)); }
+#auftakt .au-spruch.an { opacity: 1; } #auftakt .au-spruch b { font: 400 clamp(34px, 6vw, 68px)/1 var(--display); color: var(--knochen); } #auftakt .au-spruch b:empty { display: none; }
+#auftakt .au-spruch span { font: 400 clamp(21px, 2.6vw, 34px)/1.25 var(--serif); color: #f1e6d2; text-shadow: 0 0 20px #000, 0 0 8px #000, 0 1px 3px #000; }
+
+/* ---------- Klasse und Element ---------- */
+#auftakt .au-wahl { position: absolute; z-index: 2; left: 0; top: 0; bottom: 0; width: clamp(340px, 38vw, 560px); box-sizing: border-box; padding: calc(3.2vh + var(--lo)) 26px calc(3vh + var(--lu)) calc(clamp(22px, 4vw, 64px) + var(--ll)); display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 2.2vh, 22px); opacity: 0; transform: translateX(-18px); transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+#auftakt .au-wahl::before { content: ""; position: absolute; z-index: -1; inset: 0 -22% 0 0; background: linear-gradient(90deg, rgba(5, 6, 6, .90) 0%, rgba(5, 6, 6, .74) 55%, rgba(5, 6, 6, 0) 100%); }
+#auftakt .au-wahl.an { opacity: 1; transform: none; pointer-events: auto; } #auftakt.frei .au-wahl { opacity: 0; pointer-events: none; transition-duration: .3s; }
+#auftakt .au-wahl h2 { margin: 0; font: 400 clamp(28px, 3.4vw, 52px)/1.05 var(--display); letter-spacing: .02em; color: var(--knochen); text-shadow: 0 2px 16px #000; }
+#auftakt .au-wahl header p { margin: .35em 0 0; font: italic 400 clamp(15px, 1.35vw, 20px)/1.35 var(--serif); color: var(--text); text-shadow: 0 1px 8px #000; }
+#auftakt .au-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#auftakt .au-punkt { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; text-align: left; font: 400 clamp(16px, 1.35vw, 20px)/1.1 var(--display); letter-spacing: .03em; color: rgba(232, 220, 200, .74); background: rgba(14, 15, 15, .55); border: 1px solid rgba(139, 150, 112, .2); transition: color .2s, border-color .2s, background .2s; }
+#auftakt .au-punkt svg { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--k); stroke-width: 1.7; opacity: .75; transition: opacity .2s, filter .3s; } #auftakt [data-seite="element"] .au-punkt svg { fill: var(--k); stroke: none; }
+#auftakt .au-punkt.an { color: #f6ecd8; border-color: color-mix(in srgb, var(--k) 75%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--k) 26%, transparent), rgba(14, 15, 15, .6)); } #auftakt .au-punkt.an svg { opacity: 1; filter: drop-shadow(0 0 7px var(--k)); }
+@media (hover: hover) { #auftakt .au-punkt:hover { color: #f6ecd8; border-color: rgba(176, 141, 60, .55); } }
+#auftakt .au-mehr h3 { margin: 0; font: 400 clamp(22px, 2.1vw, 32px)/1.1 var(--display); color: color-mix(in srgb, var(--k) 55%, #f6ecd8); text-shadow: 0 0 22px color-mix(in srgb, var(--k) 55%, transparent), 0 1px 6px #000; }
+#auftakt .au-mehr p { margin: .3em 0 .7em; font-size: clamp(16px, 1.3vw, 20px); color: #ddd2bd; text-shadow: 0 1px 6px #000; }
+#auftakt .au-mehr ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; } #auftakt .au-mehr li { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; } #auftakt .au-mehr li.waffe { display: none; }
+#auftakt .au-mehr kbd { grid-row: span 2; align-self: start; min-width: 24px; padding: 3px 5px; box-sizing: border-box; text-align: center; font: 500 13px/1.1 var(--serif); color: var(--gold); border: 1px solid rgba(176, 141, 60, .45); }
+#auftakt .au-mehr li b { font: 400 17px/1.2 var(--display); letter-spacing: .02em; color: var(--knochen); } #auftakt .au-mehr li small { grid-column: 2; font-size: 14.5px; line-height: 1.3; color: var(--text); }
+#auftakt .au-mehr.neu > * { animation: auRein .5s cubic-bezier(.2, .8, .2, 1) backwards; } #auftakt .au-mehr.neu > :nth-child(2) { animation-delay: .06s; } #auftakt .au-mehr.neu > :nth-child(3) { animation-delay: .12s; }
+@keyframes auRein { from { opacity: 0; transform: translateY(8px); } }
+#auftakt .au-leiste { display: flex; gap: 10px; align-items: stretch; }
+#auftakt .au-zurueck { flex: none; min-height: 54px; padding: 0 18px; font: 400 16px/1 var(--display); letter-spacing: .05em; color: rgba(232, 220, 200, .75); }
+#auftakt .au-haupt { position: relative; flex: 1; min-height: 54px; overflow: hidden; font: 400 clamp(18px, 1.5vw, 23px)/1 var(--display); letter-spacing: .05em; color: #f6ecd8; background: rgba(12, 13, 13, .72); border: 1px solid rgba(176, 141, 60, .6); touch-action: none; transition: border-color .3s, box-shadow .3s, opacity .3s; }
+#auftakt .au-haupt:disabled { opacity: .55; cursor: default; } #auftakt .au-haupt span { position: relative; } #auftakt .au-haupt.halten span { text-shadow: 0 0 7px rgba(0, 0, 0, .9), 0 1px 2px #000; } #auftakt .au-haupt i { position: absolute; inset: 0; opacity: 0; }
+#auftakt .au-haupt.halten { border-color: color-mix(in srgb, var(--el) 80%, transparent); box-shadow: inset 0 0 22px color-mix(in srgb, var(--el) 26%, transparent); }
+#auftakt .au-haupt.halten i { opacity: 1; transform-origin: 0 50%; transform: scaleX(var(--h, 0)); background: linear-gradient(90deg, color-mix(in srgb, var(--el) 35%, #000), var(--el)); }
+#auftakt .au-haupt.halten:not(:disabled) { animation: auPuls 1.9s ease-in-out infinite; } @keyframes auPuls { 50% { box-shadow: inset 0 0 30px color-mix(in srgb, var(--el) 48%, transparent), 0 0 20px color-mix(in srgb, var(--el) 30%, transparent); } }
+#auftakt .au-klein { min-height: 1.3em; margin-top: -4px; font: italic 400 14px/1.3 var(--serif); color: var(--text); text-align: center; text-shadow: 0 1px 6px #000; } #auftakt .au-klein:empty { display: none; }
+/* beim Halten tritt alles andere zurück */
+#auftakt .au-wahl header, #auftakt .au-liste, #auftakt .au-mehr, #auftakt .au-zurueck, #auftakt .au-klein { transition: opacity .35s ease; } #auftakt.laedt .au-wahl header, #auftakt.laedt .au-liste, #auftakt.laedt .au-mehr, #auftakt.laedt .au-zurueck, #auftakt.laedt .au-klein { opacity: .12; }
+
+/* ---------- Schluss ---------- */
+#auftakt .au-ende::before { content: ""; position: absolute; z-index: -1; inset: -30vh -14vw -30vh -9vw; background: linear-gradient(90deg, rgba(5, 6, 6, 0), rgba(5, 6, 6, .70) 34%, rgba(5, 6, 6, .78)); }
+#auftakt .au-ende { position: absolute; z-index: 5; right: calc(clamp(20px, 6vw, 110px) + var(--lr)); top: 50%; translate: 0 -50%; width: min(25rem, 44vw); display: grid; gap: 16px; opacity: 0; transition: opacity .8s ease; } #auftakt .au-ende.an { opacity: 1; }
+#auftakt .au-titel { display: grid; justify-items: center; gap: 8px; text-align: center; } #auftakt .au-titel b { font: 400 clamp(38px, 5vw, 76px)/.95 var(--display); letter-spacing: .02em; color: #f6ecd8; text-shadow: 0 0 40px color-mix(in srgb, var(--el) 60%, transparent), 0 2px 12px #000; }
+#auftakt .au-titel i { width: 78%; height: 1px; background: linear-gradient(90deg, transparent, var(--el), transparent); } #auftakt .au-titel span { font: 400 clamp(21px, 2.3vw, 34px)/1.1 var(--display); letter-spacing: .05em; color: color-mix(in srgb, var(--el) 48%, #fff4e0); text-shadow: 0 0 14px #000, 0 1px 4px #000; }
+#auftakt .au-ende > p { margin: 0; text-align: center; font: italic 400 17px/1.4 var(--serif); color: #ddd2bd; text-shadow: 0 1px 8px #000; }
+#auftakt .au-knoepfe { display: grid; gap: 8px; } #auftakt .au-knoepfe button { min-height: 54px; padding: 9px 18px; display: grid; align-content: center; gap: 3px; font: 400 19px/1.15 var(--display); letter-spacing: .04em; color: #f6ecd8; background: rgba(10, 11, 11, .74); border: 1px solid rgba(139, 150, 112, .4); }
+#auftakt .au-knoepfe small { font: 400 14px/1.3 var(--serif); letter-spacing: 0; color: var(--text); } #auftakt .au-knoepfe .au-los { border-color: #b3303a; background: linear-gradient(180deg, rgba(158, 28, 38, .72), rgba(92, 12, 20, .78)); } #auftakt .au-knoepfe .au-leise { min-height: 46px; border-color: transparent; background: none; font-size: 16px; color: rgba(232, 220, 200, .75); text-shadow: 0 1px 6px #000; }
+@media (hover: hover) { #auftakt .au-knoepfe button:hover, #auftakt .au-haupt:not(:disabled):hover { border-color: var(--gold); } #auftakt .au-weg:hover, #auftakt .au-zurueck:hover { color: var(--gruen); } }
+
+/* ---------- Handy quer: wenig Höhe ---------- */
+@media (min-aspect-ratio: 21/20) and (max-height: 580px) {
+  #auftakt .au-wahl { width: calc(clamp(330px, 50vw, 440px) + var(--ll)); padding: calc(8px + var(--lo)) 12px calc(8px + var(--lu)) calc(14px + var(--ll)); gap: 7px; }
+  #auftakt .au-wahl h2 { font-size: 25px; } #auftakt .au-wahl header p { margin-top: 1px; font-size: 14px; line-height: 1.2; }
+  #auftakt .au-liste { gap: 5px; } #auftakt .au-punkt { min-height: 44px; padding: 3px 9px; gap: 9px; font-size: 15.5px; } #auftakt .au-punkt svg { width: 24px; height: 24px; }
+  #auftakt .au-mehr h3 { display: none; } #auftakt .au-mehr p { margin: 0 0 4px; font-size: 15px; line-height: 1.25; } #auftakt .au-mehr ul { gap: 2px; } #auftakt .au-mehr li { display: block; line-height: 1.2; } #auftakt .au-mehr kbd { display: inline-block; margin-right: 7px; padding: 1px 4px; font-size: 12px; } #auftakt .au-mehr li b { font-size: 15px; } #auftakt .au-mehr li small { display: none; }
+  #auftakt .au-mehr ul { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 14px; } #auftakt .au-haupt, #auftakt .au-zurueck { min-height: 48px; font-size: 18px; } #auftakt .au-klein { margin-top: -2px; font-size: 13px; }
+  #auftakt .au-ende { gap: 9px; width: min(22rem, 46vw); right: calc(20px + var(--lr)); } #auftakt .au-titel b { font-size: 38px; } #auftakt .au-titel span { font-size: 21px; } #auftakt .au-knoepfe { gap: 6px; } #auftakt .au-knoepfe button { min-height: 46px; padding: 5px 14px; font-size: 17px; } #auftakt .au-knoepfe small { font-size: 13px; } #auftakt .au-knoepfe .au-leise { min-height: 44px; }
+  #auftakt .au-text { bottom: calc(14px + var(--lu)); }
+}
+/* ---------- Hochkant: Held oben, Tafel unten ---------- */
+@media (max-aspect-ratio: 21/20) {
+  #auftakt .au-bild { inset: 0 0 auto; top: calc(56px + var(--lo)); height: min(62svh, 135vw); } #auftakt .au-bild::after { background: linear-gradient(0deg, #000, rgba(0, 0, 0, 0) 16%), linear-gradient(180deg, #000, rgba(0, 0, 0, 0) 10%); }
+  #auftakt .au-text { bottom: auto; top: calc(56px + var(--lo) + min(62svh, 135vw) + 14px); font-size: clamp(21px, 5.6vw, 32px); }
+  #auftakt .au-wahl { top: 0; right: 0; width: auto; padding: calc(12px + var(--lo)) 14px calc(12px + var(--lu)); justify-content: flex-end; gap: 10px; transform: translateY(18px); } #auftakt .au-wahl.an { transform: none; }
+  #auftakt .au-wahl::before { inset: 42% 0 0; background: linear-gradient(0deg, rgba(5, 6, 6, .94) 0%, rgba(5, 6, 6, .84) 62%, rgba(5, 6, 6, 0) 100%); } #auftakt .au-wahl header { margin-bottom: auto; text-align: center; pointer-events: none; } #auftakt .au-wahl { pointer-events: none !important; } #auftakt .au-wahl.an > :not(header) { pointer-events: auto; } #auftakt.frei .au-wahl > * { pointer-events: none !important; }
+  #auftakt .au-wahl h2 { font-size: clamp(29px, 8vw, 46px); } #auftakt .au-wahl header p { font-size: 16px; }
+  #auftakt .au-liste { grid-template-columns: repeat(4, 1fr); gap: 5px; } #auftakt [data-seite="element"] .au-liste { grid-template-columns: repeat(6, 1fr); } #auftakt .au-punkt { flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; padding: 5px 2px; font-size: 15px; text-align: center; background: rgba(14, 15, 15, .72); } #auftakt [data-seite="element"] .au-punkt { min-height: 54px; } #auftakt [data-seite="element"] .au-punkt span { display: none; }
+  #auftakt .au-mehr { min-height: 156px; } #auftakt .au-mehr h3 { font-size: 25px; } #auftakt .au-mehr p { margin: 2px 0 8px; font-size: 16.5px; } #auftakt .au-mehr ul { gap: 5px; } #auftakt .au-mehr li { display: block; line-height: 1.25; padding-left: 40px; text-indent: -40px; } #auftakt .au-mehr kbd { display: inline-block; text-indent: 0; margin-right: 8px; min-width: 32px; padding: 2px 4px; font-size: 12px; } #auftakt .au-mehr li b { font-size: 16px; } #auftakt .au-mehr li small { display: inline; margin-left: 7px; font-size: 14px; }
+  #auftakt .au-spruch { bottom: calc(13vh + var(--lu)); }
+  #auftakt .au-ende::before { content: ""; position: absolute; z-index: -1; inset: -90px -40px -60px; background: linear-gradient(0deg, rgba(5, 6, 6, .92) 0%, rgba(5, 6, 6, .80) 66%, rgba(5, 6, 6, 0) 100%); }
+  #auftakt .au-ende { left: 14px; right: 14px; top: auto; translate: none; bottom: calc(14px + var(--lu)); width: auto; max-width: 30rem; margin: 0 auto; } #auftakt .au-titel b { font-size: clamp(42px, 13vw, 72px); } #auftakt .au-titel span { font-size: clamp(22px, 6.4vw, 34px); }
+}
+/* breite Hochkant-Fenster (Tablet): nicht über die ganze Breite */
+@media (max-aspect-ratio: 21/20) and (min-width: 700px) { #auftakt .au-wahl { padding-left: calc(50vw - 320px); padding-right: calc(50vw - 320px); } }
+@media (prefers-reduced-motion: reduce) { #auftakt .au-mehr.neu > *, #auftakt .au-haupt.halten:not(:disabled) { animation: none; } }
+
+/* Am Handy gibt es keine Tasten: eine Raute statt Q, E, R */
+html.handy #auftakt .au-mehr kbd { align-self: center; grid-row: auto; width: 7px; min-width: 0; height: 7px; padding: 0; margin: 0 5px 0 3px; vertical-align: 3px; font-size: 0; transform: rotate(45deg); }
+@media (max-aspect-ratio: 21/20) { html.handy #auftakt .au-mehr li { padding-left: 20px; text-indent: -20px; } html.handy #auftakt .au-mehr kbd { margin-right: 9px; } }
+@media (min-aspect-ratio: 21/20) and (max-height: 580px) { html.handy #auftakt .au-mehr li:not(.waffe) { display: flex; align-items: center; } html.handy #auftakt .au-mehr kbd { flex: none; margin: 0 8px 0 2px; } }

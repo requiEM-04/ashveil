@@ -7,17 +7,17 @@
 // Lädt die Spieldateien selbst (liegen durch das Vorausladen des Menüs meist schon im Zwischenspeicher).
 // Klassisches three (wie das Menü), weil das Menü ColorManagement für diese Instanz abschaltet: Farben hier von Hand linear.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.128';
-import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.128';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.128';
+import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.129';
+import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.129';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.129';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KOERPER = 'schmal/koerper/mann.glb';
 const KLEIDUNG = ['wams2', 'hose2', 'stiefel2', 'guertel2'].map(t => 'schmal/kleidung/mann/' + t + '_m.glb');
 // Figuren 5.6 (wie figuren56.js): je Klasse eine ganze Figur auf demselben Skelett, dazu ihre Größe; KLEIDUNG nur noch als Rückfall
-const FIGUR56 = { krieger: ['krieger', 1], schurke: ['schurkin', 0.94], schuetze: ['schuetze', 1], magier: ['magier', 1] };
+export const FIGUR56 = { krieger: ['krieger', 1], schurke: ['schurkin', 0.94], schuetze: ['schuetze', 1], magier: ['magier', 1] };
 // Mit Element die Fassung daneben (krieger_feuer.glb, schwert_feuer56.glb), so weit gewachsen wie der Held
-const imElement = (datei, element) => ELEMENT56[element] ? datei.replace(/(56)?(\.glb)$/, `_${ELEMENT56[element]}$1$2`) : datei;
+export const imElement = (datei, element) => ELEMENT56[element] ? datei.replace(/(56)?(\.glb)$/, `_${ELEMENT56[element]}$1$2`) : datei;
 // wie held.js: Farben der Materialrollen der Kleidung, Karten kacheln, obere Hälfte
 const ROLLEN = { stoff: '#4b4740', leder: '#4a3424', akzent: '#6e1d24', metall: '#77736a', holz: '#5a4330', fell: '#5b5045', seil: '#776a52' };
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap'];
@@ -75,13 +75,13 @@ const zufall = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 21474
 function bildLaden(src) {
   return new Promise((ok, fehl) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fehl; i.src = src; });
 }
-function laderBauen() {
+function laderBauen(gross) {   // gross: die großen Bilder der Figuren (Heldenbühne am PC), sonst die kleinen
   const lader = new THREE.GLTFLoader();
   lader.register(parser => {
     parser.loadImageSource = function (nr) {
       if (this.sourceCache[nr] !== undefined) return this.sourceCache[nr].then(t => t.clone());
       const def = this.json.images[nr];
-      const p = (def.uri ? bildLaden(kleinesBild(this.options.path + def.uri)) : this.getDependency('bufferView', def.bufferView).then(buf => {
+      const p = (def.uri ? bildLaden(gross ? this.options.path + def.uri : kleinesBild(this.options.path + def.uri)) : this.getDependency('bufferView', def.bufferView).then(buf => {
         const u8 = new Uint8Array(buf); let s = '';
         for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
         return bildLaden('data:' + (def.mimeType || 'image/png') + ';base64,' + btoa(s));
@@ -247,14 +247,14 @@ class ElementTeilchen {
 
 export class ProfilHeld {
   // huelle: .held-bild; holen(pfad) → ArrayBuffer (Standard: fetch aus modelle/); ruhig() → true = stehendes Bild; pixel: höchstes Pixelverhältnis
-  constructor(huelle, { holen = null, ruhig = () => false, pixel = 2 } = {}) {
+  constructor(huelle, { holen = null, ruhig = () => false, pixel = 2, gross = false } = {}) {
     this.huelle = huelle;
     this.holen = holen || (p => fetch(MODELLE + p).then(a => { if (!a.ok) throw new Error(p + ' ' + a.status); return a.arrayBuffer(); }));
     this.ruhig = ruhig;
     this.pixelMax = pixel;
     this.dateien = new Map();
     this.messung = [];
-    this.lader = laderBauen();
+    this.lader = laderBauen(gross);
     this.winkel = 0;
     this.ziel = 1.2;
     this.hoehe = BLICK.hoehe;
@@ -501,7 +501,7 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const grund = 'figuren56/' + datei + '.glb', kleid = held && ELEMENT56[held.element] && await this.datei(imElement(grund, held.element)).catch(() => null) || await this.datei(grund).catch(() => null);
-    const stoff = await import('../js/tuch.js?v=n0.128').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
+    const stoff = await import('../js/tuch.js?v=n0.129').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
     const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse, held.element) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;
