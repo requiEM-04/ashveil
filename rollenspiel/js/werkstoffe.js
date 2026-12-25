@@ -87,6 +87,9 @@ const STOFFE = {
   fjordblock:   { tex: '../../fjord/stoffe/fjordblock', gross: 3.6, norm: 1.4, moos: 0, oben: 0, fuss: 0.2, flecken: 0.5, fahnen: 0.2 },
   // Eisblöcke, Eisrand und Eiszapfen: milchig, glatt, das Licht dringt ein (leuchte: Anteil der eigenen Farbe)
   milcheis:     { tex: '../../fjord/stoffe/milcheis', gross: 2.6, norm: 0.9, moos: 0, oben: 0, fuss: 0, flecken: 0.4, fahnen: 0, eis: 0.5, schnee: 0.8 },
+  // Schnee als Körper (Wächten, Lawinenkegel) und Rabenfedern, auf denen keiner liegen bleibt
+  firn:         { tex: '../../fjord/stoffe/milcheis', gross: 5.2, norm: 0.4, moos: 0, oben: 0, fuss: 0, flecken: 0.25, fahnen: 0, rauh: 1.6, ton: [1.5, 1.42, 1.36], schnee: 2.2 },
+  gefieder:     { tex: 'lehm', gross: 0.3, norm: 0.5, moos: 0, oben: 0, fuss: 0, flecken: 0.2, fahnen: 0, rauh: 0.55, ton: [0.16, 0.17, 0.21], schnee: 0 },
   // Geteertes Holz der Boote und der Sperre, Tauwerk, Felle
   teerholz:     { tex: 'holz', gross: 1.0, norm: 1.25, moos: 0, oben: 0, fuss: 0.25, flecken: 0.45, fahnen: 0.4, ton: [0.60, 0.54, 0.50] },
   tauwerk:      { tex: 'stroh', gross: 0.35, norm: 1.0, moos: 0, oben: 0, fuss: 0, flecken: 0.4, fahnen: 0, ton: [0.72, 0.66, 0.6], schnee: 0.4 },

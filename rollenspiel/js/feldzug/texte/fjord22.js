@@ -31,7 +31,7 @@ export const hafen = {
   name: ES.name, rolle: 'Lotse. Er sieht überall hin, nur nicht auf Eure Hände',
   anfang: [[L => !L.merke('w22_kerbholz') && L.gesagt('hafen.ohne'), 'ohne_wieder'], [L => !L.merke('w22_kerbholz'), 'ohne'], [L => L.gesagt('hafen.wahr'), 'nochmal'], 'erst'],
   knoten: {
-    ohne: { z: [['nicken', 'Das Hafenfeuer. Das habe ich zuletzt als Junge gesehen.'], ['weg', 'Ihr wart nicht im Bootshaus, oder? Gut. Da ist auch gar nichts.']] },
+    ohne: { tu: {}, z: [['nicken', 'Das Hafenfeuer. Das habe ich zuletzt als Junge gesehen.'], ['weg', 'Ihr wart nicht im Bootshaus, oder? Gut. Da ist auch gar nichts.']] },
     ohne_wieder: { z: [['weg', 'Das Bootshaus? Leer. Vollkommen leer. Geht da bloß nicht hin.']] },
     erst: { z: [['nicken', 'Das Hafenfeuer. Das habe ich zuletzt als Junge gesehen.'], ['senken', 'Und Ihr habt da ein Stück Holz.']], zu: 'raten' },
     nochmal: { z: [['ruhig', 'Ihr habt es noch. Ich hatte gehofft, es fällt Euch ins Wasser.']], zu: 'nabe' },
@@ -44,7 +44,7 @@ export const hafen = {
     },
     ratet: { z: [['weg', 'Ratet. Dann muss ich es wenigstens nicht sagen.']], zu: 'raten' },
     birke: { z: [['nein', 'Erle. Und ablenken ist sonst meine Aufgabe.']], zu: 'raten' },
-    wahr: { z: [['senken', 'Ein Fass im Monat.'], ['ruhig', 'Mehl, Tran, was gerade da ist. Dafür kommen meine Leute nachts heim.'], ['reden', 'Sieben Leute, zwei Boote. Alle noch da. Rechnet selbst.']], zu: 'nabe' },
+    wahr: { tu: {}, z: [['senken', 'Ein Fass im Monat.'], ['ruhig', 'Mehl, Tran, was gerade da ist. Dafür kommen meine Leute nachts heim.'], ['reden', 'Sieben Leute, zwei Boote. Alle noch da. Rechnet selbst.']], zu: 'nabe' },
     nabe: {
       a: [
         { t: 'Wohin gehen die Fässer?', zu: 'wohin', einmal: true },
@@ -80,7 +80,7 @@ export const waren = {
   name: ES.name, rolle: 'Lotse und Händler',
   anfang: [[L => L.gesagt('waren.erst'), 'wieder'], 'erst'],
   knoten: {
-    erst: { z: [['anbieten', L => L.merke('w22_behalten') ? 'Für Euch alles billiger. Ihr habt ja mein Holz.' : 'Gute Ware. Und seit heute sogar ehrliche.']], zu: 'nabe' },
+    erst: { tu: {}, z: [['anbieten', L => L.merke('w22_behalten') ? 'Für Euch alles billiger. Ihr habt ja mein Holz.' : 'Gute Ware. Und seit heute sogar ehrliche.']], zu: 'nabe' },
     wieder: { z: [['ruhig', L => zwei(L) ? 'Zwei Feuer, genau übereinander. Ich musste mich kurz hinsetzen.' : 'Noch hier. Am Feuer ist es wärmer als im Boot.']], zu: 'nabe' },
     nabe: {
       a: [

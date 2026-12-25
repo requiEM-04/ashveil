@@ -1,4 +1,4 @@
-// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 und 22). Texte in texte/fjord21.js und fjord22.js, alle Namen in namen.js.
+// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 bis 23). Texte in texte/fjord21.js bis fjord23.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { regionVon } from '../regionen.js?v=n0.129';
@@ -6,6 +6,7 @@ import { merken } from './lage.js?v=n0.129';
 import { kurz } from './namen.js?v=n0.129';
 import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.129';
 import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.129';
+import { wachbuch, waechterin, GEDANKEN23, STIMME23 } from './texte/fjord23.js?v=n0.129';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;
@@ -15,6 +16,7 @@ export function fjord(k) {
   norden(L);
   if (I === '21') return sperre({ k, E, L, B, M, H, licht, F, denken: denker(21, GEDANKEN21) });
   if (I === '22') return ankerplatz({ k, E, L, B, M, H, licht, F, denken: denker(22, GEDANKEN22) });
+  if (I === '23') return rabenstieg({ k, E, L, B, M, H, licht, F, denken: denker(23, GEDANKEN23) });
   return H;
 }
 
@@ -126,6 +128,51 @@ function ankerplatz({ k, E, L, B, M, H, licht, F, denken }) {
     }
     if (nah(18, -8, 4.5)) denken('loch'); if (nah(9.8, -4, 4) && p.y < 1.2) denken('kiel');
     if (B.besiegt && L.verderbnis >= 2 && !L.merke('w22_stimme')) { merken('w22_stimme'); E.sagen(STIMME22, 'Eine Stimme'); }
+  };
+  return H;
+}
+
+// ---------- Insel 23: der Rabenstieg ----------
+function rabenstieg({ k, E, L, B, M, H, licht, F, denken }) {
+  const ragna = k.figuren.find(f => f.art === 'ragna'), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), gesehen = blickfeld(k), fertig = () => L.merke('w23_bericht'), brennt = () => L.merke('w23_feuer');
+  const nah = (x, z, r, y = null, hoch = 4) => Math.hypot(F().x - x, F().z - z) < r && (y == null || Math.abs(F().y - y) < hoch), da = f => f && f.k.huelle.position.y > -50;
+  if (B) { B.belohnen = n => k.zustand?.erfahrung?.(n); B.hafen = L.merke('w22_feuer'); }
+
+  // Hat die Wächterin aufgegeben, sitzt sie dort im Schnee, wo die Raben sie eingehüllt haben. Brennt das Steigfeuer, steht sie oben am Feuer
+  let ort = '', wartet = 0;
+  const setzen = (n, o) => { ort = n; wartet = 0; stellen(ragna, o); if (ragna.k.hat('Verwundet_Sitzen')) ragna.k.halte(n === 'unten' ? 'Verwundet_Sitzen' : null, { schleife: true, voll: true, ein: 0 }); };
+  const ordnen = (gleich = false) => {
+    if (!ragna || !B || E.offen() || ort === 'oben') return;
+    if (brennt()) { const [x, y, z] = O.ragna_feuer.p; wartet += 0.4; if (gleich || (!nah(x, z, 1.7) && !gesehen(x, y + 1, z, 1.6) && !(da(ragna) && gesehen(...ragna.k.huelle.position.toArray(), 1.6))) || wartet > 12) setzen('oben', O.ragna_feuer); }
+    else if (B.besiegt && ort !== 'unten') { const w = B.waechterin, p = !gleich && (w?.endP || (w?.p.y > 40 ? w.p : null)); if (gleich) setzen('unten', O.ragna); else if (B.uhr - (B.freiT ?? 0) > 1.45) setzen('unten', p ? { p: [p.x, B.hoehe(p.x, p.z), p.z], blick: Math.atan2(F().x - p.x, F().z - p.z) } : O.ragna); }
+  };
+  ordnen(true);
+  E.aktion('schneewand', () => B?.verschuetten?.());
+  if (ragna) k.ansprechen.neu({ p: () => ragna.k.huelle.position, r: 3.2, hoch: 1.4, text: () => `Mit ${kurz('ragna')} reden`, wenn: () => !E.offen() && da(ragna), los: () => E.starten('waechterin', waechterin, { rollen: { ragna }, wer: 'ragna' }) });
+  if (O.buch) { const p = new T.Vector3(...O.buch.p); k.ansprechen.neu({ p, r: 2.4, hoch: 0.6, text: 'Den gedeckten Tisch ansehen', wenn: () => !E.offen() && !L.merke('w23_buch') && !k.waffen.imKampf?.(), los: () => E.starten('wachbuch', wachbuch, { rollen: {}, wer: null, ding: p }) }); }
+  if (O.nest) { const p = new T.Vector3(...O.nest.p); k.ansprechen.neu({ p, r: 2.6, hoch: 0.4, text: 'In das Nest greifen', wenn: () => !E.offen() && !L.merke('w23_ring'), los: () => { E.folgen({ merke: 'w23_ring', geben: { xp: 120 }, chronik: 'Im Rabennest auf der Felsnadel lag ein eiserner Ring mit einer Kerbe.' }); denken('ring'); } }); }
+
+  // Das Irrlicht steigt voraus, von Absatz zu Absatz
+  let ziel = 'hin', uhr = 0, t = 0, trug = false;
+  const naechstes = () => {
+    const p = F(); if (fertig()) return p.z < -14 && p.y > 48 || L.merke('w24_offen') ? 'norden' : 'korb'; if (B?.besiegt) return 'feuer';
+    if (p.y > 52) return 'fels'; if (p.x < -8 && p.y > 32) return p.z > 47 && !B?.kaminAn ? 'huette' : 'fall'; if (p.y > 21.4 && p.z < 9 || p.x < 7 && p.y > 21) return 'sims'; return p.z < 52 ? 'rinne' : 'hin';
+  };
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; uhr += dt; if (uhr > 3.5 && !fertig()) denken('ankunft');
+    if (uhr > 8.5 && !L.stufe('steig')) E.folgen({ stufe: { steig: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); norden(L); if (!B) return; const p = F();
+    if (B.feuerAn && !brennt()) { merken('w23_feuer'); denken(L.merke('w22_feuer') ? 'zwei' : 'eins'); }
+    if (B.besiegt && !L.merke('w23_waechterin')) { merken('w23_waechterin'); denken('frei'); }
+    if (!B.besiegt) {
+      if (nah(M.orte.buch.p[0], M.orte.buch.p[2], 9)) denken('huette'); if (B.raben?.gruppen.some(([, g]) => g.auf && g.mitte.distanceTo(p) < 24)) denken('raben');
+      if (B.traegt) trug = true; else if (trug) { trug = false; denken('lawine'); } if (B.mitgerissen) denken('mit');
+      if (nah(4.5, 9, 5, 24)) denken('sims'); if (nah(-10, 53, 6, 35) && !B.kaminAn) denken('dunkel'); if (nah(-18.5, 45, 4.5, 35)) denken('fall'); if (p.y > 55.5 && p.y < 60) denken('fels');
+    }
+    if (B.kaminAn && nah(-17, 59, 7, 34)) denken('kamin'); if (p.y > 62.5 && nah(27.6, -11.6, 6)) denken('hof');
+    if (B.besiegt && L.verderbnis >= 2 && !L.merke('w23_stimme')) { merken('w23_stimme'); E.sagen(STIMME23, 'Eine Stimme'); }
   };
   return H;
 }

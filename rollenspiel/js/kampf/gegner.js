@@ -51,6 +51,7 @@ import { LAEUFER } from './laeufer.js?v=n0.129';
 import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.129';
 import { HARPUNIER } from './harpunier.js?v=n0.129';
 import { NACHTGAENGER } from './nachtgaenger.js?v=n0.129';
+import { RABENWAECHTERIN } from './rabenwaechterin.js?v=n0.129';
 import { erfroren } from './erfroren.js?v=n0.129';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
@@ -95,6 +96,7 @@ const ARTEN = {
   losgerissener: LOSGERISSENER, kettenmeister: KETTENMEISTER,   // Kaltfjord: Eisenkette als Peitsche und im Bogen
   harpunier: HARPUNIER,   // Kaltfjord: Harpune am Seil, wer getroffen wird, wird herangezogen
   nachtgaenger: NACHTGAENGER,   // Kaltfjord: schleicht im Dunkeln heran, meidet Feuerschein und brennt darin
+  rabenwaechterin: RABENWAECHTERIN,   // Kaltfjord, Insel 23: leint den Helden an, ein Pfahl im Seil reißt sie um, ruft Raben
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },

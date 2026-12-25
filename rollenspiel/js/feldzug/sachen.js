@@ -40,6 +40,8 @@ export const SACHEN = {
   wachmantel: { platz: 'ruestung', titel: 'Mantel der Wache', werte: { schutz: 0.1, lauf: 0.03 }, preis: 280, herkunft: 'Von der Sperre im Kaltfjord' },
   ankerstahl: { platz: 'waffe', titel: 'Splitter vom Anker', werte: { schaden: 0.12, sieg: 3 }, preis: 300, herkunft: 'Vom Ankerträger gebrochen' },
   fellstiefel: { platz: 'ruestung', titel: 'Gefütterte Stiefel', werte: { schutz: 0.06, lauf: 0.07 }, preis: 290, herkunft: 'Aus dem Kielraum am Ankerplatz' },
+  rabenpfeife: { platz: 'talisman', titel: 'Pfeife der Rabenwächterin', werte: { ulti: 0.1, sieg: 4 }, preis: 310, herkunft: 'Vom Rabenfels im Kaltfjord' },
+  steigeisen: { platz: 'ruestung', titel: 'Steigeisen der Wache', werte: { schutz: 0.07, lauf: 0.06 }, preis: 300, herkunft: 'Aus der zweiten Hütte am Rabenstieg' },
   // Eskils Kisten am Hafenfeuer (Insel 22)
   harpunenstahl: { platz: 'waffe', titel: je('Harpunenstahl', 'Lauf aus Harpunenstahl', 'Tinte aus Tran und Ruß'), werte: { schaden: 0.11, abkling: 0.05, lauf: 0.02 }, preis: 560, stufe: 6, markt: 'fjord' },
   oelzeug: { platz: 'ruestung', titel: 'Ölzeug des Lotsen', werte: { schutz: 0.11, abkling: 0.03 }, preis: 520, stufe: 6, markt: 'fjord' },
@@ -71,16 +73,17 @@ export const BEUTE = {
   losgerissener: { taler: [11, 18], trank: 0.14, sache: 0.08, aus: ['ring', 'schliff', 'leicht'] },
   harpunier: { taler: [11, 18], trank: 0.14, sache: 0.08, aus: ['schliff', 'leicht', 'muenze'] },
   nachtgaenger: { taler: [8, 14], trank: 0.14, sache: 0.06, aus: ['muenze', 'pfote', 'leicht'] },
+  rabenwaechterin: { taler: [22, 32], trank: 0.5 },
   kettenmeister: { taler: [26, 38], trank: 0.4, sache: 0.3, aus: ['ring', 'meister'] },
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' }, sperre: { taler: 130, sache: 'kettenring' }, anker: { taler: 140, sache: 'ankerstahl' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' }, sperre: { taler: 130, sache: 'kettenring' }, steig: { taler: 120, sache: 'rabenpfeife' }, anker: { taler: 140, sache: 'ankerstahl' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
   truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 }, truhe_hospiz: { taler: 70, trank: 1 }, truhe_safra: { taler: 75, trank: 1 }, truhe_quelle: { taler: 80, trank: 2 },
-  truhe_sperre: { taler: 85, sache: 'wachmantel' }, truhe_anker: { taler: 95, sache: 'fellstiefel' },
+  truhe_sperre: { taler: 85, sache: 'wachmantel' }, truhe_anker: { taler: 95, sache: 'fellstiefel' }, truhe_steig: { taler: 105, sache: 'steigeisen' },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

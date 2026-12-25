@@ -23,9 +23,10 @@ export const GROSSE = {
   quelle: async () => (await import('./quelle.js?v=n0.129')).Quelle,               // Insel 16, Die alte Quelle: Zisterne mit dem Siegelkoloss, danach bricht das Wasser auf
   sperre: async () => (await import('./sperre.js?v=n0.129')).Sperre,               // Insel 21, Die Sperre: drei Leuchtfeuer, der Ansturm und das Tor, dünnes Eis
   anker: async () => (await import('./anker.js?v=n0.129')).Anker,                 // Insel 22, Der Ankerplatz: dünnes Eis, Lampe im Laderaum, der Ankerträger im Hafenbecken und das Hafenfeuer
+  steig: async () => (await import('./steig.js?v=n0.129')).Steig,                 // Insel 23, Der Rabenstieg: Lawinen, Böen, dünne Stufen, Raben und das Steigfeuer
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz', sturmbruecke: 'w15_bruecke', quelle: 'w16_quelle', sperre: 'w21_sperre', anker: 'w22_anker' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz', sturmbruecke: 'w15_bruecke', quelle: 'w16_quelle', sperre: 'w21_sperre', anker: 'w22_anker', steig: 'w23_waechterin' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;
