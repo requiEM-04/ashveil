@@ -14,6 +14,23 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => 
 export const E = { haelt: 1.25, schwer: 5, ruhe: 4, zu: 20, friert: 2.4, schaden: 14, klamm: 3, grossSchaden: 0.3, wasser: -0.33 };
 const DICK = 1, UNTEN = 3, GANZ = 0, OFFEN = 1, PLATTE = new T.CircleGeometry(1.04, 48).rotateX(-Math.PI / 2);
 
+// Eissplitter: ein Aufruf, 160 kleine Keile, die fliegen, aufschlagen und schmelzen (auch für die dünnen Stufen auf Insel 23, steig.js)
+export class Eissplitter {
+  constructor(gruppe) {
+    const g = new T.ConeGeometry(0.5, 1.6, 3, 1).scale(1, 1, 0.45), m = new T.MeshStandardMaterial({ name: 'eissplitter', color: '#a8dbe8', roughness: 0.15, emissive: '#2a5a68', emissiveIntensity: 0.35, flatShading: true });
+    this.netz = new T.InstancedMesh(g, m, 160); this.netz.frustumCulled = false; this.netz.visible = false; this.S = Array.from({ length: 160 }, () => ({ p: V(), v: V(), a: new T.Euler(), w: V(), gr: 0, t: 1, dauer: 0 })); this.nr = 0; this.o = new T.Object3D(); gruppe.add(this.netz);
+  }
+  werfen(o, r, n = 40, kraft = 1, boden = o.y) {
+    for (let i = 0; i < n; i++) { const s = this.S[this.nr++ % 160], a = Math.random() * 6.283, q = r * Math.sqrt(Math.random()) * 0.8, h = 1 + 2.4 * Math.random(); s.boden = boden; s.p.set(o.x + Math.cos(a) * q, o.y + 0.02, o.z + Math.sin(a) * q); s.v.set(Math.cos(a) * h * kraft, (2.6 + 3.2 * Math.random()) * kraft, Math.sin(a) * h * kraft); s.w.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7); s.gr = 0.05 + 0.1 * Math.random() ** 2; s.t = 0; s.dauer = 1.1 + 0.8 * Math.random(); }
+    this.netz.visible = true;
+  }
+  bild(dt) {
+    if (!this.netz.visible) return; let an = 0; const O = this.o;
+    this.S.forEach((s, i) => { s.t += dt; const lebt = s.t < s.dauer; if (lebt) { an++; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.a.x += s.w.x * dt; s.a.y += s.w.y * dt; s.a.z += s.w.z * dt; if (s.p.y < s.boden && s.v.y < 0) { s.p.y = s.boden; s.v.y *= -0.25; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.3); } } O.position.copy(s.p); O.rotation.copy(s.a); O.scale.setScalar(lebt ? s.gr * Math.min(1, (s.dauer - s.t) * 3) : 0); O.updateMatrix(); this.netz.setMatrixAt(i, O.matrix); });
+    this.netz.instanceMatrix.needsUpdate = true; if (!an) this.netz.visible = false;
+  }
+}
+
 export class Eis {
   constructor({ szene, welt, gegner, effekte, platten, teil }) {
     Object.assign(this, { szene, welt, gegner, effekte, teil }); this.gruppe = new T.Group(); this.gruppe.name = 'duennes_eis'; this.steuerung = null; this.imT = 0; this.uhr = 0; this.gesagt = false;
@@ -24,7 +41,7 @@ export class Eis {
       return { i, x, z, r, art, aus: ax == null ? null : V(ax, 0.1, az), g, c, s, z_: GANZ, u: 0, t: 0, knackT: 0, wer: 0, bleibt: false };
     });
     for (const p of this.P) if (p.art > 1) p.paar = this.P.find(q => q.art === 5 - p.art);
-    this.rissBauen(); this.splitterBauen(); szene.add(this.gruppe); this.zuruecksetzen();
+    this.rissBauen(); this.splitter = new Eissplitter(this.gruppe); szene.add(this.gruppe); this.zuruecksetzen();
   }
   // Dünnes Eis: fast schwarzes Wasser scheint durch, am Rand ein milchiger Saum, darin Luftblasen. Dickes Eis daneben ist blau und voller weißer Risse
   stoffBauen(dick = false) {
@@ -39,20 +56,6 @@ export class Eis {
     const { positionGeometry, normalGeometry, texture, float, color, mix, smoothstep, abs } = T.TSL, m = new T.MeshStandardNodeMaterial({ name: 'scholle', metalness: 0 }), N = rauschen(), n = texture(N, positionGeometry.xz.mul(0.31)), n2 = texture(N, positionGeometry.xz.mul(1.1));
     const kante = smoothstep(0.75, 0.35, abs(normalGeometry.y)), ader = smoothstep(0.05, 0.0, abs(n.r.sub(0.5))).mul(0.55), reif = smoothstep(0.5, 0.72, n.g.mul(0.7).add(n2.b.mul(0.3)));
     m.colorNode = mix(mix(color('#1f4d5c'), color('#4f8a9b'), n.b), color('#c4e2ea'), ader.add(reif.mul(0.6)).add(kante.mul(0.45)).clamp(0, 0.9)); m.roughnessNode = mix(float(0.12), float(0.6), reif); return m;
-  }
-  // Eissplitter: ein Aufruf, 72 kleine Keile, die fliegen, aufschlagen und schmelzen
-  splitterBauen() {
-    const g = new T.ConeGeometry(0.5, 1.6, 3, 1).scale(1, 1, 0.45), m = new T.MeshStandardMaterial({ name: 'eissplitter', color: '#a8dbe8', roughness: 0.15, emissive: '#2a5a68', emissiveIntensity: 0.35, flatShading: true });
-    this.splitter = new T.InstancedMesh(g, m, 160); this.splitter.frustumCulled = false; this.splitter.visible = false; this.S_ = Array.from({ length: 160 }, () => ({ p: V(), v: V(), a: new T.Euler(), w: V(), gr: 0, t: 1, dauer: 0 })); this.sNr = 0; this.gruppe.add(this.splitter);
-  }
-  splittern(o, r, n = 40, kraft = 1) {
-    for (let i = 0; i < n; i++) { const s = this.S_[this.sNr++ % 160], a = Math.random() * 6.283, q = r * Math.sqrt(Math.random()) * 0.8, h = 1 + 2.4 * Math.random(); s.boden = o.y; s.p.set(o.x + Math.cos(a) * q, o.y + 0.02, o.z + Math.sin(a) * q); s.v.set(Math.cos(a) * h * kraft, (2.6 + 3.2 * Math.random()) * kraft, Math.sin(a) * h * kraft); s.w.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7); s.gr = 0.05 + 0.1 * Math.random() ** 2; s.t = 0; s.dauer = 1.1 + 0.8 * Math.random(); }
-    this.splitter.visible = true;
-  }
-  splitterBild(dt) {
-    if (!this.splitter.visible) return; let an = 0; const O = this.o_ ||= new T.Object3D();
-    this.S_.forEach((s, i) => { s.t += dt; const lebt = s.t < s.dauer; if (lebt) { an++; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.a.x += s.w.x * dt; s.a.y += s.w.y * dt; s.a.z += s.w.z * dt; if (s.p.y < s.boden && s.v.y < 0) { s.p.y = s.boden; s.v.y *= -0.25; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.3); } } O.position.copy(s.p); O.rotation.copy(s.a); O.scale.setScalar(lebt ? s.gr * Math.min(1, (s.dauer - s.t) * 3) : 0); O.updateMatrix(); this.splitter.setMatrixAt(i, O.matrix); });
-    this.splitter.instanceMatrix.needsUpdate = true; if (!an) this.splitter.visible = false;
   }
   // Risse: ein Aufruf für alle Platten. dat = Fortschritt, Saat, Radius
   rissBauen() {
@@ -75,7 +78,7 @@ export class Eis {
 
   brechen(p, leise = false) {
     if (p.z_ === OFFEN) return; p.z_ = OFFEN; p.t = 0; p.u = 0; p.c.setEnabled(false); p.g.visible = false; for (const s of p.s) s.visible = true; if (leise) return;
-    const o = V(p.x, 0.05, p.z), F = this.effekte; this.splittern(o, p.r); F.splitter(o.clone(), { n: 40, farbe: '#a9d6e4', stoff: 'wasser', tempo: 5, richtung: V(0, 1.1, 0), dauer: 0.7, groesse: 0.09 });
+    const o = V(p.x, 0.05, p.z), F = this.effekte; this.splitter.werfen(o, p.r); F.splitter(o.clone(), { n: 40, farbe: '#a9d6e4', stoff: 'wasser', tempo: 5, richtung: V(0, 1.1, 0), dauer: 0.7, groesse: 0.09 });
     F.rauch(o.clone().setY(0.25), { n: 12, farbe: '#cfe0ea', groesse: 1.3, dauer: 1.3, tempo: 1.6 }); toene.spiele('eis_bricht', { p: o, pegel: 1.1 }); toene.spiele('wasser_wurf', { p: o, pegel: 0.7, tief: 2, nach: 0.08 });
   }
   zufrieren(p) { p.z_ = GANZ; p.steckt = false; p.u = 0; p.t = 0; p.c.setEnabled(true); p.g.visible = true; for (const s of p.s) s.visible = false; }
@@ -83,7 +86,7 @@ export class Eis {
   // Für große Gegner: die Platte, die eine Stelle berührt (m: Zugabe zum Radius), ganz oder offen
   platte(x, z, m = 0, offen = false) { return this.P.find(p => (p.z_ === OFFEN) === offen && p.art < 2 && Math.hypot(x - p.x, z - p.z) < p.r + m) || null; }
   // Ein großer Gegner bricht bis zur Hüfte ein: Solange er steckt, halten ihn die Schollen und man kann darauf stehen. Kommt er frei, ist es ein Loch
-  einbrechen(p) { if (p.z_ !== GANZ || p.steckt) return; p.steckt = true; p.u = 1; const o = V(p.x, 0.05, p.z); this.splittern(o, p.r, 60); this.effekte.splitter(o.clone(), { n: 60, farbe: '#a9d6e4', stoff: 'wasser', tempo: 7, richtung: V(0, 1.3, 0), dauer: 0.9, groesse: 0.12 }); toene.spiele('eis_bricht', { p: o, pegel: 1.3 }); toene.spiele('wasser_wurf', { p: o, pegel: 1.1, tief: 5, nach: 0.06 }); }
+  einbrechen(p) { if (p.z_ !== GANZ || p.steckt) return; p.steckt = true; p.u = 1; const o = V(p.x, 0.05, p.z); this.splitter.werfen(o, p.r, 60); this.effekte.splitter(o.clone(), { n: 60, farbe: '#a9d6e4', stoff: 'wasser', tempo: 7, richtung: V(0, 1.3, 0), dauer: 0.9, groesse: 0.12 }); toene.spiele('eis_bricht', { p: o, pegel: 1.3 }); toene.spiele('wasser_wurf', { p: o, pegel: 1.1, tief: 5, nach: 0.06 }); }
   freigeben(p) { if (!p.steckt) return; p.steckt = false; this.brechen(p); }
   // Schlag aufs Eis: alles Dünne im Kreis bricht. dick: auch die dicken Platten, sie bleiben offen
   aufschlagen(x, z, r, dick = false) { let n = 0; for (const p of this.P) if (p.z_ === GANZ && p.art < 2 && !p.steckt && (p.art !== DICK || dick) && Math.hypot(x - p.x, z - p.z) < p.r + r) { this.brechen(p); if (p.art === DICK) p.bleibt = true; n++; } return n; }
@@ -109,7 +112,7 @@ export class Eis {
       }
       this.bild(p);
     }
-    this.dat.needsUpdate = true; this.splitterBild(dt); this.eigener(dt, ich);
+    this.dat.needsUpdate = true; this.splitter.bild(dt); this.eigener(dt, ich);
   }
   // Ein Gegner im Loch: kleine sind verloren, große werden herausgezogen und verlieren viel Leben
   faellt(p, g) {

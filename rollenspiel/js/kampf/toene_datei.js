@@ -88,6 +88,9 @@ const LISTE = {
   nacht_faucht: ['nacht_faucht', 3, 0.60], nacht_schreck: ['nacht_schreck', 2, 0.45], schritt_schnee: ['schritt_schnee', 6, 0.21],
   // Der Ankerträger (region3/werkzeug/anker_ton.py): Füße auf dem Eis, ein Schiffsanker an der Kette, ein Boot zersplittert
   at_tritt: ['at_tritt', 3, 1.02], at_aechzen: ['at_aechzen', 3, 0.42], at_ruf: ['at_ruf', 2, 0.80], at_schlag: ['at_schlag', 2, 1.22], at_schwung: ['at_schwung', 2, 0.65], at_schleifen: ['at_schleifen', 2, 0.42], at_sturz: ['at_sturz', 1, 1.07], at_bruch: ['at_bruch', 2, 1.16],
+  // Der Rabenstieg (region3/werkzeug/ton/steig_ton.py): Raben, der Pfiff der Wächterin, das Schneebrett bricht (0 s), die Lawine kommt (voll nach 1,3 s), Böe (1,5 s Anschwellen, dann 1,3 s voll)
+  raben_auf: ['raben_auf', 3, 0.63], raben_pfiff: ['raben_pfiff', 2, 0.15], raben_schwarm: ['raben_schwarm', 1, 0.71], raben_stoss: ['raben_stoss', 2, 0.68],
+  lawine_knack: ['lawine_knack', 2, 1.20], lawine_rollt: ['lawine_rollt', 2, 0.84], steig_boe: ['steig_boe', 2, 0.39],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
@@ -130,7 +133,7 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt at_schlag at_sturz',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt at_schlag at_sturz lawine_knack',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
     'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm eis_bricht kette_schlag at_bruch',

@@ -3,6 +3,6 @@
 export const NAMEN = {
   fjord: { name: 'Kaltfjord', von: 'lore' }, sperre: { name: 'Die Sperre', von: 'lore' }, hof: { name: 'Küstenhof', von: 'lore' }, veyra: { name: 'Veyra', von: 'lore' },
   torunn: { name: 'Torunn Hael', kurz: 'Torunn', rolle: 'Wachführerin der Sperre', von: 'erfunden' }, mikkel: { name: 'Mikkel Hael', kurz: 'Mikkel', rolle: 'Torunns Sohn', von: 'erfunden' },
-  eskil: { name: 'Eskil Brand', kurz: 'Eskil', rolle: 'Lotse und Händler', von: 'erfunden' }, hedda: { name: 'Hedda', kurz: 'Hedda', rolle: 'Die Erste des Hofs', von: 'erfunden' },
+  eskil: { name: 'Eskil Brand', kurz: 'Eskil', rolle: 'Lotse und Händler', von: 'erfunden' }, ragna: { name: 'Ragna Stein', kurz: 'Ragna', rolle: 'Wache vom Rabenstieg', von: 'erfunden' }, hedda: { name: 'Hedda', kurz: 'Hedda', rolle: 'Die Erste des Hofs', von: 'erfunden' },
 };
 export const n = id => NAMEN[id].name, kurz = id => NAMEN[id].kurz || NAMEN[id].name;

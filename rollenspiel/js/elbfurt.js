@@ -23,7 +23,7 @@ import { Lichtstreifen } from './lichtstreifen.js?v=n0.130';
 import { Schneefall } from './kampf/schneefall.js?v=n0.130';
 import { gemerkt, merken } from './feldzug/lage.js?v=n0.130';
 import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.130';
-import { geraetLaden, ueberziehen } from './kampf/ueberzug.js?v=n0.130';
+import { geraetLaden, ueberziehen, einfaerben, WACHROCK } from './kampf/ueberzug.js?v=n0.130';
 import { clipDateienDazu, Held } from './held.js?v=n0.130';
 import { figurAnziehen } from './figuren56.js?v=n0.130';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.130';
@@ -291,25 +291,34 @@ const wellenTextur = () => dauerBild('wellen', () => {
 });
 
 // ---------- Gelände-Kacheln (höchstens 256 × 256 Felder) aus der Höhenkarte, Normalen aus der Höhe ----------
+// hoehe.luecken [Zeile, erste Spalte, letzte Spalte, …]: Diese Felder werden nicht gezeichnet, dort steht die gebaute Felswand davor. Die Kollision behält sie
 function kachel(i0, i1, j0, j1) {
   const h = D.hoehe, n = h.nx, w = i1 - i0 + 1, d = j1 - j0 + 1;
   const pos = new Float32Array(w * d * 3), nor = new Float32Array(w * d * 3), idx = new Uint32Array((w - 1) * (d - 1) * 6);
   const H = (i, j) => HQ[Math.max(0, Math.min(h.nz - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+  // Klippen (h.luecken): ohne = Felder, die nicht gezeichnet werden, kante = Ecken an solchen Feldern
+  const ohne = new Set(), kante = new Set(), L = h.luecken || [];
+  for (let q = 0; q < L.length; q += 3) for (let i = L[q + 1]; i <= L[q + 2]; i++) { const f = L[q] * n + i; ohne.add(f); for (const e of [f, f + 1, f + n, f + n + 1]) kante.add(e); }
   let k = 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++, k++) {
     pos[k * 3] = h.x0 + i * h.raster; pos[k * 3 + 1] = H(i, j); pos[k * 3 + 2] = h.z0 + j * h.raster;
-    const nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1), ny = 2 * h.raster, l = Math.hypot(nx, ny, nz);
+    let nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1); const ny = 2 * h.raster;
+    if (h.luecken) {   // an der Abbruchkante zählt die flache Seite (Schnee bis an den Rand), am freien Hang die steile, sonst liefen Schneestreifen senkrecht über den Fels
+      const flach = kante.has(j * n + i), m = H(i, j), seite = (a, b) => 2 * (Math.abs(a) > Math.abs(b) !== flach ? a : b), w = H(i - 1, j) - m, o = m - H(i + 1, j), v = H(i, j - 1) - m, s = m - H(i, j + 1);
+      if (Math.max(Math.abs(w), Math.abs(o)) > 3) nx = seite(w, o); if (Math.max(Math.abs(v), Math.abs(s)) > 3) nz = seite(v, s);
+    }
+    const l = Math.hypot(nx, ny, nz);
     nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
   }
   k = 0;
   for (let j = 0; j < d - 1; j++) for (let i = 0; i < w - 1; i++) {
-    const a = j * w + i, b = a + 1, c = a + w, e = c + 1;
+    const a = j * w + i, b = a + 1, c = a + w, e = c + 1; if (ohne.has((j + j0) * n + i + i0)) continue;
     idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = e;
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('normal', new T.BufferAttribute(nor, 3));
-  g.setIndex(new T.BufferAttribute(idx, 1));
+  g.setIndex(new T.BufferAttribute(k < idx.length ? idx.slice(0, k) : idx, 1));
   g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
 }
@@ -730,6 +739,8 @@ const NPC = {
   torunn: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97, farben: { stoff: '#2b3a40', leder: '#2a2119', messing: '#8a7a55', haar: '#8a7f70' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   eskil: { farben: { stoff_wams: '#3a4a58', stoff_hose: '#2f2a24', strumpf: '#3a342b', leder: '#2a2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Leute_Hueften', 'Idle_3'] },
   sprecherin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.92, farben: { stoff: '#4a3428', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Heiler', 'Idle'] },
+  // Insel 23: die Rabenwächterin, wenn sie aufgegeben hat
+  ragna: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#6a1a20', leder: '#2a2119', messing: '#8a7a55', haar: '#3a3430' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   wachtmeister: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -756,6 +767,7 @@ const FIGUR = {
   // Insel 21, pelz: Netze aus modelle/fjord/ueberzug.glb über der Kleidung
   torunn: { datei: 'margarete', groesse: 0.96, ton: [1.9, 2.5, 2.8], haut: 1.02, pelz: ['mantel_margarete'] }, eskil: { datei: 'haendler', groesse: 0.99, ton: [1.25, 1.5, 1.8], haut: 1 }, sprecherin: { datei: 'margarete', groesse: 0.91, ton: [4.2, 3.0, 2.2], haut: 1 },
   sitzt_pelz: { datei: 'knecht', groesse: 0.98, ton: [0.8, 0.82, 0.88], haut: 1, pelz: ['kragen_knecht'] }, wartet_frau: { datei: 'margarete', groesse: 0.92, ton: [2.8, 2.6, 2.6], haut: 1.04, pelz: ['mantel_margarete'] }, wartet_mann: { datei: 'kanonier', groesse: 0.99, ton: [0.72, 0.70, 0.72], haut: 1.02, pelz: ['mantel_kanonier'] },
+  ragna: { datei: 'margarete', groesse: 0.98, faerben: WACHROCK, pelz: ['mantel_margarete'] },   // Insel 23
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' }, buergerin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 1.25, 0.95], haut: 0.96 },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
@@ -775,6 +787,7 @@ function figurKlonen(vorbild, def) {
   for (const n of def.pelz || []) ueberziehen(k, GERAET.fjord?.[n]);
   k.skala = vorbild.skala * (def.groesse || 1); k.breiteSetzen(1);
   k.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(r, g, b); else if (/^Haut/.test(m.name)) m.color.setScalar(def.haut || 1); } });
+  if (def.faerben) einfaerben(k, def.faerben);
   k.stufenMass = 0.7; k.tuchBis = 0;   // viele auf einmal: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
   return k;
 }
@@ -1414,7 +1427,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
-  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab }));
+  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab, oben: s.oben }));
   // Testkampf (Wellen) gibt es auf der Story-Insel nicht: Radius 0, die Lichtung gehört dem Verwundeten. zumKampf landet dort.
   const kp = M.kampfplatz, kampfplatz = { mitte: new T.Vector3(...kp.mitte), radius: 0 };
   kampfplatz.eingang = new T.Vector3(kampfplatz.mitte.x, kampfplatz.mitte.y, kampfplatz.mitte.z - kp.radius - 2.6);

@@ -14,6 +14,11 @@ export const AUFTRAEGE = {
     ziel: L => L.merke('w22_bericht') ? null : L.merke('w22_feuer') ? (L.merke('w22_kerbholz') ? 'Sprich mit Eskil am Hafenfeuer' : 'Sieh dich im Bootshaus um') : L.merke('w22_anker') ? 'Zünde das Leuchtfeuer auf dem Hafenkopf an' : 'Finde zwischen den Schiffen einen Weg zum Hafenbecken',
     schritte: [['Den Ankerplatz erreichen', war(22)], ['Den Ankerträger besiegen', ist('w22_anker')], ['Das Leuchtfeuer auf dem Hafenkopf anzünden', ist('w22_feuer')], ['Mit Eskil über das Kerbholz reden', ist('w22_bericht')]],
   },
+  steig: {
+    name: 'Der Rabenstieg', haupt: true,
+    ziel: L => L.merke('w23_bericht') ? null : L.merke('w23_feuer') ? 'Entscheide mit Ragna oben am Feuer über den Steig' : L.merke('w23_waechterin') ? 'Zünde das Steigfeuer oben am Rabenfels an' : 'Steig durch Rinne, Sims und Eisfall hinauf zum Rabenfels',
+    schritte: [['Den Rabenstieg erreichen', war(23)], ['Die Rabenwächterin besiegen', ist('w23_waechterin')], ['Das Steigfeuer anzünden', ist('w23_feuer')], ['Mit Ragna über den Steig entscheiden', ist('w23_bericht')]],
+  },
   linie: {
     name: 'Zwei Feuer in einer Linie',
     ziel: L => L.merke('w22_feuer', 'w23_feuer') ? null : L.merke('w22_feuer') ? 'Zünde das zweite Leuchtfeuer oben am Rabenstieg an' : 'Zünde das Leuchtfeuer am Ankerplatz an',
