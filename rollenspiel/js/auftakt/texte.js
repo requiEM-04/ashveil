@@ -4,7 +4,7 @@
 // So kommt der Held zu seinem Element: 'waehlen' = der Spieler sucht es sich aus, 'wuerfeln' = das Irrlicht entscheidet (einmal, danach nur binden)
 export const ELEMENT_WAHL_ART = 'waehlen';
 
-// Vorspiel: Untertitel nach Sekunden im Film, töne: [Sekunde, Name aus kampf/toene_datei.js, Einstellungen]
+// Vorspiel: Untertitel nach Sekunden im Film (die Töne dazu stehen in vorspiel.js)
 export const VORSPIEL = {
   zeilen: [
     [0.9, 3.7, 'Vor fünfhundert Jahren betete ein Bischof zu den Engeln.'],
@@ -15,7 +15,7 @@ export const VORSPIEL = {
     [18.7, 21.9, 'Da geht im Kloster hinter dem Fluss ein Tor auf.'],
     [23.2, 26.4, 'Die Toten stehen auf.'],
     [27.4, 31.0, 'Der Schwarze Zirkel gießt ihnen neue Leiber.'],
-    [31.9, 35.2, 'Und unten am Tor wartet etwas, das zuhört.'],
+    [31.9, 35.0, 'Und unten am Tor wartet etwas, das zuhört.'],
   ],
   ueberspringen: 'Überspringen', ansehen: 'Vorspiel ansehen',
 };

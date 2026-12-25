@@ -11,7 +11,7 @@ const TOENE = [
   [13.9, 'feuer_knistern', { pegel: 1.3 }], [18.5, 'feuer_strahl', { pegel: 0.4, tief: 4 }], [18.5, 'grollen', { pegel: 0.8, dauer: 4 }],
   [22.95, 'erdstoss', { pegel: 0.5, tief: 2 }], [24.0, 'erde_spitzen', { pegel: 0.6 }], [25.4, 'siech_atem', { pegel: 0.9 }],
   [27.2, 'glocke', { pegel: 0.9, tief: 3 }], [28.3, 'brecher_aechzen', { pegel: 0.9 }], [29.9, 'brecher_tritt', { pegel: 0.8 }], [31.0, 'brecher_kette', { pegel: 0.5 }],
-  [31.7, 'grollen', { pegel: 0.9, dauer: 4.6, hoch: 210 }], [32.6, 'herz', { kraft: 0.8 }], [33.5, 'herz', { kraft: 0.9 }], [34.4, 'herz', { kraft: 1 }], [35.1, 'nacht_faucht', { pegel: 0.7 }],
+  [31.7, 'grollen', { pegel: 0.9, dauer: 4.6, hoch: 210 }], [32.5, 'herz', { kraft: 0.8 }], [33.3, 'herz', { kraft: 0.9 }], [34.0, 'herz', { kraft: 1 }], [34.5, 'nacht_faucht', { pegel: 0.7 }],
 ];
 export const VORSPIEL_TOENE = [...new Set(TOENE.map(t => t[1]))].filter(n => n !== 'herz' && n !== 'grollen');
 
