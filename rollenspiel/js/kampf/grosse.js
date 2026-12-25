@@ -20,9 +20,10 @@ export const GROSSE = {
   hospiz: async () => (await import('./hospiz.js?v=n0.122')).Hospiz,               // Insel 14: vier Leuchter im Krankensaal, im Hof der Wasserträger
   fliegenmaske: async () => (await import('./fliegenmaske.js?v=n0.122')).Fliegenmaske,   // Insel 15, Die Brücke von Safra
   sturmbruecke: async () => (await import('./sturmbruecke.js?v=n0.122')).Sturmbruecke,   // Insel 15: drei Sturmhörner im Sandsturm, in seinem Auge die Fliegenmaske
+  quelle: async () => (await import('./quelle.js?v=n0.122')).Quelle,               // Insel 16, Die alte Quelle: Zisterne mit dem Siegelkoloss, danach bricht das Wasser auf
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz', sturmbruecke: 'w15_bruecke' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz', sturmbruecke: 'w15_bruecke', quelle: 'w16_quelle' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;
