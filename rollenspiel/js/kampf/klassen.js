@@ -194,6 +194,7 @@ export class Faehigkeiten {
       if (Math.sin(ziel.blick) * dx + Math.cos(ziel.blick) * dz < -0.5 * Math.hypot(dx, dz)) f *= 1.3;
     }
     if (this.marken.get(ziel)?.abschuss > this.w.weltZeit) f *= 1.25;
+    if (ziel.w?.leben && ziel.leben >= ziel.w.leben) f *= 1 + this.gaben.wert('erster');   // Erbstück „Haut des Verfolgers“
     if (f === 1 || ziel.mitspieler) return n;
     return this.deckeln(n, n * f);
   }
@@ -205,7 +206,7 @@ export class Faehigkeiten {
   // nach einem Treffer: Raserei heilt; Talente, die auf einen Treffer oder einen besiegten Gegner warten
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
     if (this.buff.raserei > 0) this.heilen(n * (this.rasereiHeil ?? 0.2), false);
-    const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if ((folge?.besiegt || ziel.tot) && G.wert('sieg')) this.heilen(G.wert('sieg'));
+    const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if (folge?.besiegt || ziel.tot) { if (G.wert('sieg')) this.heilen(G.wert('sieg')); if (G.wert('glutherz')) this.glutherz(ziel); }
     if (!G.talente.size) return;
     if (G.hat('sc_blutbad') && this.buff.schatten > 0 && art !== 'dot' && !ziel.tot && !this.dots.some(x => x.t === ziel)) this.dot(ziel, 4, 5, { bild: true });
     if (zauber && G.hat('ma_nachhall') && this.bis.kurz > jetzt && !(this.bis.nachhall > jetzt)) {   // höchstens alle 0,25 s
@@ -219,6 +220,12 @@ export class Faehigkeiten {
     if (G.hat('ma_kette') && this.bis.kette > jetzt) { this.bis.kette = 0; this.w.cd.q = 0; }
     if (G.hat('sc_tanz') && this.buff.schatten > 0) { const rest = this.buff.schatten; this.buff.schatten = Math.min(12, rest + 2); this.w.spaeter(Math.max(0, rest - 0.5), () => { if (this.buff.schatten > 0) this.zb.schattentanz(this.heldF(), 2.5); }); }
     if (G.hat('ma_seele')) this.heilen(8);
+  }
+  // Erbstück „Gezähmtes Glutherz“ (sachen.js): wer durch den Helden fällt, platzt kurz darauf im Element des Helden, auch reihum
+  glutherz(ziel) {
+    const w = this.w, M = this.geplatzt ||= new WeakMap(); if (!ziel.p || ziel.mitspieler || M.get(ziel) > w.weltZeit) return; M.set(ziel, w.weltZeit + 4);
+    this.zb.elementPrall((ziel.rumpf ?? ziel.p).clone(), V(0, 1, 0), 0.6);
+    w.spaeter(0.7, () => this.we.knall(ziel.p.clone(), 2.6, this.gaben.wert('glutherz'), { wucht: 0.9, reaktion: 'leicht', brand: 1.2, st: 0.85 }));
   }
   // Schaden am Helden: Schildwall, Unbeugsam, Hülle
   // richtung: woher der Schlag kommt (zeigt vom Angreifer zum Helden); Konter fängt ganz ab und schlägt zurück

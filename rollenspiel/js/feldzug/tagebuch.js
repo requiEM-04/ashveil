@@ -2,6 +2,8 @@
 import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.130';
 import { liste } from './auftraege.js?v=n0.130';
 import { RAENGE, HOECHSTER } from './heim_daten.js?v=n0.130';
+import { titel, wirkung } from './sachen.js?v=n0.130';
+import { regionVon } from '../regionen.js?v=n0.130';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const BILDER = new URL('../../menue/laden/klein/', import.meta.url).href;
@@ -81,7 +83,9 @@ export class Tagebuch {
           if (heim && H.frei(o.insel)) { const m = el('i', 'tb-raenge'); m.setAttribute('aria-label', `${H.rang(o.insel)} von ${HOECHSTER} Rängen gebrochen`); for (let n = 1; n <= HOECHSTER; n++) m.append(el('q', n <= H.rang(o.insel) ? 'da' : '')); b.append(m); }
           g.append(b);
         }
-        if (g.children.length) d.append(g); else d.lastChild.remove();
+        if (!g.children.length) { if (regionen.length > 1) d.lastChild.remove(); continue; } d.append(g);
+        const e = rang && H.erbe(regionVon(orte.find(o => o.region === r).insel).id);   // das Erbstück der Region
+        if (e) { const z = el('p', 'tb-erbe' + (e.hat ? ' da' : '')); z.append(el('b', '', titel(e.id)), ` ${wirkung(e.id)}. `, el('span', '', e.hat ? 'Gehört dir.' : `${e.da} von ${e.von} Inseln gebrochen.`)); d.append(z); }
       }
       teile.push(d);
     }

@@ -28,6 +28,9 @@ export const SACHEN = {
   maske: { platz: 'talisman', titel: 'Staubmaske', werte: { lauf: 0.04, schutz: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
   wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { schutz: 0.1, sieg: 3 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
   glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { schaden: 0.05, sieg: 4 }, preis: 220, herkunft: 'Vom Kanonenträger' },
+  // Erbstücke der Heimsuchung (heim_daten.js ERBE): eines je Region, wenn alle ihre Inseln einmal gebrochen sind
+  glutherz: { platz: 'talisman', titel: 'Gezähmtes Glutherz', werte: { glutherz: 18, schaden: 0.03 }, fest: true, erbe: true, herkunft: 'Aus der Asche der Elbfurt' },
+  spurhaut: { platz: 'ruestung', titel: 'Haut des Verfolgers', werte: { schutz: 0.12, erster: 0.35 }, fest: true, erbe: true, herkunft: 'Aus dem Staub des Wadi Zahir' },
   // Waren des Südens: der Händler vor dem Hospiz (Insel 14). So stark wie Beute von großen Gegnern, aber anders gemischt
   damast: { platz: 'waffe', titel: je('Gewässerter Stahl', 'Gewundener Lauf', 'Goldtinte'), werte: { schaden: 0.1, abkling: 0.05 }, preis: 420, stufe: 5, markt: 'sueden' },
   seide: { platz: 'ruestung', titel: 'Gesteppte Seide', werte: { schutz: 0.09, lauf: 0.05 }, preis: 380, stufe: 5, markt: 'sueden' },
@@ -87,6 +90,7 @@ const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : 
 const WORT = {
   schaden: n => `${vz(n)}${P(n)} Schaden`, schutz: n => `${P(n)} weniger Schaden`, lauf: n => `${vz(n)}${P(n)} Lauftempo`, ulti: n => `Ulti lädt ${P(n)} schneller`,
   sieg: n => `Jeder besiegte Gegner heilt ${n}`, taler: n => `${P(n)} mehr Taler`, abkling: n => `Q, E und R ${P(n)} schneller bereit`, rabatt: n => `Waren ${P(n)} billiger`,
+  glutherz: n => `Wer durch dich fällt, platzt für ${Math.round(n)} Schaden`, erster: n => `Der erste Treffer auf Unverletzte ist ${P(n)} härter`,
 };
 const PROBENWORT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Geschick', wille: 'Wille' };
 export const titel = (id, klasse) => { const t = SACHEN[id]?.titel; return typeof t === 'string' ? t : t?.[klasse] || t?.krieger || id; };

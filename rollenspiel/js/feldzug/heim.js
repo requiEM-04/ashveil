@@ -7,7 +7,7 @@
 // Bietet an: k.dienste.heim = { bekannt(), frei(insel), rang(insel), darf(insel, rang), splitter(), zahlen(n), geben(n), stand() }
 import * as T from 'drei';
 import { bereich, sichern } from './stand.js?v=n0.130';
-import { RAENGE, HEIMINSELN, FREI, faktoren } from './heim_daten.js?v=n0.130';
+import { RAENGE, HEIMINSELN, FREI, ERBE, faktoren } from './heim_daten.js?v=n0.130';
 import { regionVon } from '../regionen.js?v=n0.130';
 import { gefallen } from './helfer.js?v=n0.130';
 import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.130';
@@ -38,13 +38,17 @@ export function heim(k) {
     zahlen: n => { const s = S(); if (s.splitter < n) return false; s.splitter -= n; sichern('heim'); return true; },
     stand: () => [HEIMINSELN.filter(i => frei(i) && hat(i)).length, HEIMINSELN.filter(frei).length],
   };
+  // Erbstück einer Region: { id, da, von, hat }, da = gebrochene Inseln
+  D.heim.erbe = r => { const l = HEIMINSELN.filter(i => regionVon(i).id === r), id = ERBE[r]; return id ? { id, da: l.filter(i => hat(i)).length, von: l.length, hat: !!D.hat?.(id) } : null; };
+  const erben = () => { for (const r of Object.keys(ERBE)) { const e = D.heim.erbe(r), g = S().gesagt; if (e.hat || g['erbe_' + r] || e.da < e.von) continue; g['erbe_' + r] = 1; sichern('heim'); D.geben({ sache: e.id }); return; } };
   if (!rang) freiSehen();
   const stoert = () => document.body.classList.contains('im-gespraech') || document.body.classList.contains('im-schluss') || E?.offen();
 
   // ---------- Insel wie sonst: nur einmal sagen, dass es das jetzt gibt ----------
   if (!rang) {
-    let t = 0; return { schritt(dt, spielt) {
-      if (!spielt || S().gesagt.frei || stoert() || k.waffen.imKampf() || (t += dt) < 9) return; t = 0;
+    let t = 0, fertig = false; return { schritt(dt, spielt) {
+      if (fertig || !spielt || stoert() || k.waffen.imKampf() || (t += dt) < 9) return; t = 0;
+      if (S().gesagt.frei) { fertig = true; erben(); return; }
       freiSehen(); if (!D.heim.bekannt()) return;
       S().gesagt.frei = 1; sichern('heim'); k.anzeige.meldung({ text: TX.frei[0], unter: handy ? TX.frei[2] : TX.frei[1] });
     }, pruef: { heim: { S, D: D.heim } } };
@@ -112,7 +116,7 @@ export function heim(k) {
     zeile(TX.gebrochen, handy ? TX.weiterHandy : TX.weiter);
     k.waffen.spaeter(2.2, () => { k.anzeige.meldung({ ort: true, text: TX.gebrochen, unter: `${n} ${n > 1 ? TX.splitter[1] : TX.splitter[0]}` }); D.geben?.({ taler: Math.round(R.taler * (erst ? 1 : 0.4)), trank: 1 }); });
     if (erst && !s.gesagt.edel) k.waffen.spaeter(9, () => { S().gesagt.edel = 1; sichern('heim'); k.anzeige.meldung({ text: TX.edel[0], unter: handy ? TX.edel[2] : TX.edel[1] }); });
-    sagen?.(TX.nachher[rang]);
+    sagen?.(TX.nachher[rang]); k.waffen.spaeter(erst && !s.gesagt.edel ? 15 : 8, erben);
   };
 
   return {
