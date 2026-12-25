@@ -12,11 +12,11 @@
 // marker.boss: { art: 'sturmbruecke', datei (glb mit sturmhorn, hornrest, fallgatter), titel, mitte, merke, feld: { x, z, platz, platzZ, y }, hoerner: [{ p, dreh, gruppe }],
 //   lee: [{ p, r }], amTor: { p, dreh, gr }, stocken: Gruppe der Leiber im Flussbett, weniger: [Gruppe, Glied, das fehlen kann], gatter: [{ p, dreh }], maske: { … wie marker.boss der Fliegenmaske }, wachen: [Gruppen, die fort sind, wenn alles gemerkt ist] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.124';
-import { R } from '../physik.js?v=n0.124';
-import * as toene from './toene_datei.js?v=n0.124';
-import { Fliegenmaske } from './fliegenmaske.js?v=n0.124';
-import { Sturm } from './sturm.js?v=n0.124';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.125';
+import { R } from '../physik.js?v=n0.125';
+import * as toene from './toene_datei.js?v=n0.125';
+import { Fliegenmaske } from './fliegenmaske.js?v=n0.125';
+import { Sturm } from './sturm.js?v=n0.125';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => +(+x).toFixed(2);
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;

@@ -4,9 +4,10 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.124';
-import { FussIK } from './fuss_ik.js?v=n0.124';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.124';
+import { W } from './werte.js?v=n0.125';
+import { FussIK } from './fuss_ik.js?v=n0.125';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.125';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.125';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -313,7 +314,8 @@ export class Held {
     if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; } return; }
     this.tuchLief = true;
     this.huelle.updateMatrixWorld(true);
-    for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, this.wind);
+    const wind = this.hauch ? { x: (this.wind?.x || 0) + this.hauch.x, z: (this.wind?.z || 0) + this.hauch.z } : this.wind;   // hauch: Sog und Druck beim Zaubern (kampf/koerperglut.js)
+    for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, wind);
   }
 
   // Zweite Figur aus derselben Vorlage (Gegner): Skelett und Kleidung geklont, Clips geteilt, Kleidung nach eigenen Rollenfarben.
@@ -954,6 +956,7 @@ export class Held {
     this.neiger.rotation.z = 0;
     this.neiger.rotation.x = this.neigung + this.ruck + this.lehne;
     this.stufeWaehlen();
+    if (this.adern) koerperGlut(this, dt);   // Adern, Sog am Stoff, Zittern und Rückstoß beim Zaubern
     this.tuchBild(dt);
   }
 

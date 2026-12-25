@@ -1,7 +1,7 @@
 // Das Wadi Zahir (zweiter Akt), Insel 11: Aufbruch im Lager, Reise, Yahya, der Wächter der Stiftung und die Karawane.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: die Legion Beelzebubs verdirbt Wasserstellen entlang des
 // Wadi Zahir und sät Misstrauen zwischen den Oasen, die Wächter der Stiftungen halten die Brunnen offen (neunte Wacht, „Zur selben Zeit“).
-import { wohin } from './rat.js?v=n0.124';
+import { wohin } from './rat.js?v=n0.125';
 
 const nach = (L, o) => o[wohin(L) || 'ohne'];
 const klar = L => L.merke('w11_brunnen');

@@ -1,6 +1,6 @@
 // Wer wo steht, hängt von der Geschichte ab: ändert die Marken einer Insel, bevor sie gebaut wird (elbfurt.js laden()).
 // Jeder Spieler hat seine eigenen Leute; Gegner bleiben für alle gleich.
-import { gemerkt, merken } from './lage.js?v=n0.124';
+import { gemerkt, merken } from './lage.js?v=n0.125';
 
 export function leuteSetzen(M, insel) {
   const Q = new URLSearchParams(location.search);

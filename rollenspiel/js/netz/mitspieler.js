@@ -6,12 +6,12 @@
 // Auf den Inseln und während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.124';
-import { AKTIV } from '../kampf/elemente.js?v=n0.124';
-import { clipAnwenden } from './spiegel.js?v=n0.124';
-import { SILHOUETTE } from './profilbild.js?v=n0.124';
-import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.124';
-import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.124';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.125';
+import { AKTIV } from '../kampf/elemente.js?v=n0.125';
+import { clipAnwenden } from './spiegel.js?v=n0.125';
+import { SILHOUETTE } from './profilbild.js?v=n0.125';
+import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.125';
+import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.125';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -25,6 +25,7 @@ class Figur {
     const { szene, welt, vorlage, effekte } = gruppe;
     const held = this.held = vorlage.klon({});
     held.huelle.visible = false;
+    held.adern = { kraft: 0, weg: 0.1, puls: 0 };   // glühende Adern beim Zaubern (kampf/koerperglut.js), abgelesen aus den gespiegelten Bewegungen
     szene.add(held.huelle);
     this.matsSammeln();
     this.kapsel = new Kapsel(welt, V(nr * 3, UNTEN, 0), { radius: 0.3, hoehe: 1.8, gruppen: GRUPPE_GEGNER });

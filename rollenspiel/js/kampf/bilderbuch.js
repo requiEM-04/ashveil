@@ -12,6 +12,9 @@ const ORDNER = new URL('../../texturen/effekte/', import.meta.url).href;
 // sp × ze Bilder zu b × h Bildpunkten; schleife: läuft endlos (Anfang und Ende gehen ineinander über)
 export const BLAETTER = {
   explosion: { datei: 'explosion.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.75 },
+  // Schwarzes Feuer: rußende Hülle platzt, brennende Ölstrahlen werden zu schwarzen Fäden (sim.py oel); am Boden und frei in der Luft
+  oel: { datei: 'oel.webp', sp: 8, ze: 8, b: 192, h: 192, klein: 0.75 },
+  oelluft: { datei: 'oelluft.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.5 },
   luft: { datei: 'luft.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.5 },
   flamme: { datei: 'flamme.webp', sp: 8, ze: 4, b: 128, h: 256, klein: 0.75, schleife: true },
   komet: { datei: 'komet.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
@@ -53,8 +56,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.124';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.124'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.125';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.125'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {
@@ -94,10 +97,12 @@ export function bildFolge(name, p, bild, teil = null) {
 }
 
 // Glut → Farbe: dunkle Glut, Körper, heiß, Kern; oberhalb leuchtet es über 1 hinaus (Bloom). pal: fünf Farb-Uniforms (feuer.js paletteU)
-export function glutHell(g, pal, kraft) {
+// st: Grenzen der Stufen [heiß von, bis, Kern von, bis] als vec4-Uniform (Schwarzes Feuer: spät, nur die heißesten Stellen werden hell)
+export const STUFEN = [0.32, 0.72, 0.66, 1.1];
+export function glutHell(g, pal, kraft, st = vec4(...STUFEN)) {
   let c = mix(vec3(pal[1]).mul(0.6), vec3(pal[2]), smoothstep(0.05, 0.4, g));
-  c = mix(c, vec3(pal[3]), smoothstep(0.32, 0.72, g));
-  c = mix(c, vec3(pal[4]), smoothstep(0.66, 1.1, g));
+  c = mix(c, vec3(pal[3]), smoothstep(st.x, st.y, g));
+  c = mix(c, vec3(pal[4]), smoothstep(st.z, st.w, g));
   return c.mul(pow(g, 1.35)).mul(kraft).mul(mix(1.4, 2.9, smoothstep(0.3, 1.1, g)));
 }
 

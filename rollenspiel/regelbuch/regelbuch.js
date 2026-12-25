@@ -2,8 +2,8 @@
 // am Ende des Buchs an. Pfeile links/rechts blättern, Bild auf/ab wechselt das Kapitel, Leertaste hält an, Esc schließt.
 // Eingebettet (?eingebettet, Ebene über dem Hauptmenü): „Zurück“ schickt „regelbuch-zu“ an das Menü, sonst zurück auf ./
 // Bewegung reduzieren (Menü-Einstellung „Ruhig“ oder System): Szenen stehen gleich fertig da, nichts läuft von selbst.
-import { tafelSetzen, leeren, laufende } from './zeichnen.js?v=n0.124';
-import { KAPITEL } from './szenen.js?v=n0.124';
+import { tafelSetzen, leeren, laufende } from './zeichnen.js?v=n0.125';
+import { KAPITEL } from './szenen.js?v=n0.125';
 
 const $ = s => document.querySelector(s);
 const EINGEBETTET = window.parent !== window && new URLSearchParams(location.search).has('eingebettet');

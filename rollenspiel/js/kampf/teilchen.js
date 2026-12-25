@@ -1,9 +1,9 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.124';
-import { JETZT, elementFarbe, farbeSetzen } from './elementfarben.js?v=n0.124';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.124';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.125';
+import { JETZT, elementFarbe, farbeSetzen, oelig } from './elementfarben.js?v=n0.125';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.125';
 
 const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, positionLocal, attribute, length, smoothstep, mix, clamp, pow, abs, max, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
@@ -278,19 +278,21 @@ export class Feuerballen {
   constructor(szene, n, pal = null, rauch = null) {
     this.n = n; this.liste = [];
     const { g, dat } = instanzEbene(n); this.dat = dat;
+    let oel = null, stufen;
     if (!pal) {
       this.nr = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.nr.setUsage(T.DynamicDrawUsage); g.setAttribute('nr', this.nr);
       const nr = attribute('nr', 'float'), farbe = name => elementFarbe(nr, name).xyz;
-      pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')]; rauch = farbe('rauch');
+      pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')]; rauch = farbe('rauch'); oel = farbe('oel'); stufen = elementFarbe(nr, 'stufen');
     }
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })), d = attribute('dat', 'vec4');
     const D = BLAETTER.luft, letztes = D.sp * D.ze - 1;
     m.colorNode = Fn(() => {
       // d: Deckung, Kraft, Anfang der Folge, Fortschritt 0..1
-      const s = bildFolge('luft', uv(), mix(d.z, 1, d.w).mul(letztes));
+      let s = bildFolge('luft', uv(), mix(d.z, 1, d.w).mul(letztes));
+      if (oel) s = oelig(s, oel).toVar();
       const nah = smoothstep(0.4, 1.4, length(positionWorld.sub(cameraPosition))), weich = smoothstep(0, 0.4, szeneTiefe().sub(positionView.z.negate()).add(0.1));
       const k = d.x.mul(nah).mul(weich), heiss = clamp(s.y.mul(2.2), 0, 1), a = s.x.mul(mix(0.38, 1, heiss));   // verrauchte Ballen decken nur noch dünn
-      const c = glutHell(s.y, pal, d.y).add(vec3(rauch).mul(UMGEBUNG).mul(s.z).mul(0.8)).add(vec3(pal[2]).mul(s.w).mul(0.1));
+      const c = glutHell(s.y, pal, d.y, stufen).add(vec3(rauch).mul(UMGEBUNG).mul(s.z).mul(0.8)).add(vec3(pal[2]).mul(s.w).mul(0.1));
       return vec4(c.mul(k), a.mul(k));
     })();
     this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 22;

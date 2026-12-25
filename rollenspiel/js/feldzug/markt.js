@@ -1,8 +1,8 @@
 // Händler: Waren kaufen, Beute verkaufen. dienste.markt({ preis, name, ort }) öffnet die Tafel und gibt ein Promise zurück, das beim Schließen
 // fertig wird; preis = Faktor aus dem Gespräch (0,85 bis 1,1), ort = führt auch Sachen mit diesem markt (sachen.js), sie stehen oben.
 // geschichte.js öffnet sie im Lager nach „Zeigt mir Eure Ware“, wadi.js auf den Inseln 11 und 14.
-import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.124';
-import { beutelStand, angelegt } from './beutel.js?v=n0.124';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.125';
+import { beutelStand, angelegt } from './beutel.js?v=n0.125';
 
 const REIHE = PLAETZE.map(p => p[0]);
 export function markt(k) {

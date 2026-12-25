@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Kleine Fassungen der Bilder fürs Handy und die Stufe „leicht“ (<name>_k.webp neben <name>.webp). Nach jeder Änderung an den großen laufen lassen:
 
-  python3 werkzeuge/bilder_klein.py
+  python3 werkzeuge/bilder_klein.py [name …]     ohne Namen alle (zwei Minuten)
 
 Werkstoffe (modelle/*/stoffe) und Böden: 512 × 512, so groß wie sie dort auf der Grafikkarte liegen. Laub: 1024.
 Effekt-Blätter: Anteil „klein“ aus rollenspiel/js/kampf/bilderbuch.js, je Viertel verkleinert, damit nichts über den Rand läuft.
 """
-import glob, os, re
+import glob, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
 
@@ -39,5 +39,7 @@ if __name__ == '__main__':
     for name, sp, ze, b, h, k in re.findall(r"datei: '(\w+)\.webp', sp: (\d+), ze: (\d+), b: (\d+), h: (\d+), klein: ([\d.]+)", js):
         rund = lambda v: int(int(v) * float(k) + 0.5)
         liste.append((os.path.join(W, f'rollenspiel/texturen/effekte/{name}.webp'), int(sp) * rund(b), int(ze) * rund(h), 82, True))
+    nur = set(sys.argv[1:])
+    if nur: liste = [x for x in liste if os.path.basename(x[0])[:-5] in nur]
     with ProcessPoolExecutor() as ex: m = list(ex.map(bild, liste))
     print(f'{len(m)} Bilder: {sum(x for x, _ in m) / 1e6:.1f} → {sum(y for _, y in m) / 1e6:.1f} MB')

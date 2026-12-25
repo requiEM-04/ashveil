@@ -3,7 +3,7 @@
 
 // Was aus der Heldenerschaffung kommt (L.bande, L.rubrik, L.kann, L.schwur, L.name), steht als Antwort mit eigen: true am Ende der Liste
 // (gezeigt wird sie zuerst). Neue Antworten nie dazwischen einfügen: die Nummer der alten steht in gespeicherten Ständen.
-import { BANDEN } from '../../erschaffung/daten.js?v=n0.124';
+import { BANDEN } from '../../erschaffung/daten.js?v=n0.125';
 
 // Hat der Held diese Figur schon getroffen? (Merker kennt_…, gesetzt beim ersten Gespräch)
 const kennt = f => L => L.merke('kennt_' + f);

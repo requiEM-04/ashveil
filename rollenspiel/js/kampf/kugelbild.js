@@ -11,8 +11,8 @@
 // Intern (nicht gespiegelt, die öffentlichen handFeuer und geschoss verzweigen hierher): _kugelHand, _kugelFlug,
 // _kugelNimm, _kugelGib, _kugelFarben, _kugelSchwaden (auch für Schwarzwasser, wasserbild.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.124';
-import { zuf, zw } from './teilchen.js?v=n0.124';
+import { rauschTextur } from './feuer.js?v=n0.125';
+import { zuf, zw } from './teilchen.js?v=n0.125';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, pow, abs, max, sqrt, dot, sin, cos, fract, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -109,7 +109,8 @@ export const KUGELBILD = {
   _kugelFarben(k, E = this.element) {
     const M = E.paletteMarke, U = k.U;
     U.p0.value.set(M[0]); U.p1.value.set(M[1]); U.p2.value.set(M[2]); U.p3.value.set(M[3]);
-    U.rand.value.setRGB(E.glut[0] * RAND, E.glut[1] * RAND, E.glut[2] * RAND);
+    const rd = E.art === 'feuer' ? 0.07 : RAND;   // Schwarzes Feuer: kein heller Reifen, die Glut sitzt in den Rissen
+    U.rand.value.setRGB(E.glut[0] * rd, E.glut[1] * rd, E.glut[2] * rd);
     U.glanz.value = GLANZ[E.art] ?? 0.6; U.risse.value = E.art === 'feuer' ? 1 : 0;
   },
   _kugelNimm() {

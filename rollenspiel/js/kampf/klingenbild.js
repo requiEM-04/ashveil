@@ -24,7 +24,8 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.124';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.125';
+import { WAFFENBILD } from './waffenbild.js?v=n0.125';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -47,10 +48,11 @@ export const KLINGENBILD = {
     this.sicheln = Array.from({ length: 8 }, () => { const S = new Schweif(szene, { leben: 1, farbe: E.schweif }); S.frei = true; S.seit = -1; S.nr = 0; return S; });
     for (const S of this.sicheln) { S.proben = [{ t: 0, f: tief.clone(), s: v3(0, -479, 0) }, { t: 0, f: v3(0.1, -480, 0), s: v3(0.1, -479, 0) }]; S.probe(0, tief, tief, false); }
     this._klingenElement(E);
+    this._waffenPools(szene);
   },
   _klingenElement(E) { for (const S of this.sicheln || []) this._schwungElement(S, E); },
   _schwungElement(S, E) { const U = S.U; U.farbe.value.set(E.schweif); U.glutFarbe.value.setRGB(...E.glut); U.grund.value.setRGB(...(E.schweifGrund ?? [0.01, 0.006, 0.008])); U.staub.value = E.art === 'erde' ? 0.8 : 0.012; },
-  _klingenLeeren() { for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
+  _klingenLeeren() { this._waffenLeeren(); for (const S of this.sicheln) { S.leeren(); S.frei = true; S.nr++; } },
 
   // Band aus dem Pool (freies zuerst, sonst das älteste). Wer es verliert, schreibt nicht mehr hinein (nr).
   _sichel({ leben = 0.8, glut = 1, deck = 1, enden = 0.1, reif = 0, kante = 1 } = {}) {
@@ -820,3 +822,4 @@ export const KLINGENBILD = {
     }, true);
   },
 };
+Object.assign(KLINGENBILD, WAFFENBILD);   // Zugaben der Elemente bei Krieger, Schurke und Schütze (waffenbild.js)
