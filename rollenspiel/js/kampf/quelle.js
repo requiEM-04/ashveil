@@ -6,9 +6,10 @@
 // Nach außen ein einziger großer Gegner: Ziele, Treffer und Anzeige sind die des Kolosses. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand.
 //   Folgen früherer Entscheidungen (gemerkt, beim Gastgeber): schwach: [{ merke, siegel, rest }], dieses Siegel hält nur noch den Anteil rest und tropft;
 //   selten: { merke, k }, mit diesem Schlüssel schickt er seine Fliegen seltener.
-// marker.boss: { art: 'quelle', datei (glb mit wachspfropf, wachsrest), titel, mitte, merke, wasser (Höhe), innen, aussen (Radien der Wasserfläche), auge: { r, y },
+// marker.boss: { art: 'quelle', datei (glb mit wachspfropf, wachsrest, kerzen, kerzen_um), titel, mitte, merke, wasser (Höhe), innen, aussen (Radien der Wasserfläche), auge: { r, y },
 //   tor: { p, dreh, dick }, mund: { p, dreh }, lauf: [[x, y | null, z, breite], …] (durch das Tor in den Bach), koloss: { … wie marker.boss des Siegelkolosses },
-//   schwach, selten, oben (darüber ist man nicht mehr in der Zisterne), wachen: [Gruppen, die fort sind, wenn alles gemerkt ist] }
+//   schwach, selten, oben (darüber ist man nicht mehr in der Zisterne), wachen: [Gruppen, die fort sind, wenn alles gemerkt ist],
+//   kerzen: [[x, y, z], …] (Mitten der Kerzengruppen, dort raucht es, wenn sie umfallen) }
 import * as T from 'drei';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.122';
 import { R } from '../physik.js?v=n0.122';
@@ -19,7 +20,7 @@ import { Siegelkoloss } from './siegelkoloss.js?v=n0.122';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => +(+x).toFixed(2);
 const wuerfel = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;
-export const Q = { wartet: 4.6, klar: [0.8, 9], schmilzt: [6.5, 10.5], offen: 9, laeuft: 10, tempo: 9, fertig: 16 };   // Sekunden nach dem Bersten, Meter je Sekunde
+export const Q = { wartet: 4.6, klar: [0.8, 9], schmilzt: [6.5, 10.5], offen: 9, laeuft: 10, tempo: 9, fertig: 16, kerzen: 4.55 };   // Sekunden nach dem Bersten, Meter je Sekunde; kerzen: so lange nach dem Aufwachen stehen sie noch
 // Netz heller Linien, wie Licht unter bewegtem Wasser sie wirft: Abstand zu den Grenzen zwischen verstreuten Punkten, kachelbar
 let LICHTNETZ = null;
 const lichtnetz = () => {
@@ -52,6 +53,7 @@ export class Quelle extends Brunnen {
     const innen = [M.tor.p[0] + Math.sin(M.tor.dreh) * -M.tor.dick, M.tor.p[1], M.tor.p[2] + Math.cos(M.tor.dreh) * -M.tor.dick];
     this.tor = [setzen('wachspfropf', M.tor.p, M.tor.dreh), setzen('wachspfropf', innen, M.tor.dreh + Math.PI)]; this.torRest = [setzen('wachsrest', M.tor.p, M.tor.dreh), setzen('wachsrest', innen, M.tor.dreh + Math.PI)];
     this.mund = setzen('wachspfropf', M.mund.p, M.mund.dreh); this.mundRest = setzen('wachsrest', M.mund.p, M.mund.dreh);
+    this.kerzen = [setzen('kerzen', M.koloss.p, 0), setzen('kerzen_um', M.koloss.p, 0)]; this.kerzenStellen(false);
     const riegel = (p, dreh, dick) => this.welt.createCollider(R.ColliderDesc.cuboid(2.0, 2.1, dick).setTranslation(p[0] - Math.sin(dreh) * dick * 0.6, p[1] + 2.1, p[2] - Math.cos(dreh) * dick * 0.6).setRotation({ x: 0, y: Math.sin(dreh / 2), z: 0, w: Math.cos(dreh / 2) }));
     this.torC = riegel(M.tor.p, M.tor.dreh, M.tor.dick / 2 + 0.1); this.mundC = riegel(M.mund.p, M.mund.dreh, 0.5);
     this.lichter = Object.fromEntries((this.karte?.lichter || []).filter(l => l.name).map(l => [l.name, l]));
@@ -134,6 +136,11 @@ export class Quelle extends Brunnen {
     if (this.karte) this.karte[this.M.merke] = true; this.lichtStellen();
   }
   get gast() { return this.netz?.rolle === 'gast'; }
+  // Die Kerzen auf dem Sockel brennen, solange er ruht. Sein erster Schlag wirft sie um; das folgt aus seinem Zustand, darum sehen es alle im Raum gleich
+  kerzenStellen(um) {
+    if (this.kerzenUm === um) return; const fallen = um && this.kerzenUm === false && this.koloss?.kampf; this.kerzenUm = um; this.kerzen[0].visible = !um; this.kerzen[1].visible = um;
+    if (fallen) for (const p of this.M.kerzen || []) { this.fx.rauch?.(V(p[0], p[1] + 0.25, p[2]), { n: 4, farbe: '#8c8878', groesse: 0.7, dauer: 1.6, tempo: 1.2 }); this.fx.splitter?.(V(p[0], p[1] + 0.2, p[2]), { n: 7, farbe: '#ffb050', tempo: 2.6, dauer: 0.5, groesse: 0.035 }); }
+  }
   bersten() {
     const p = V(...this.M.mund.p), w = this.M.mund.dreh, vor = V(Math.sin(w), 0, Math.cos(w)); this.mund.visible = false; this.mundRest.visible = true; this.sturz.visible = true; p.y += 1.7;
     this.fx.splitter?.(p, { n: 46, farbe: '#b9a95a', tempo: 9, dauer: 1.2, groesse: 0.13, richtung: vor.clone().setY(0.2) }); this.fx.splitter?.(p, { n: 40, farbe: '#a9d8d2', tempo: 11, dauer: 0.9, groesse: 0.07, richtung: vor }); for (let i = 0; i < 6; i++) this.fx.rauch?.(V(p.x, 0.5 + (i % 3) * 0.7, p.z + (i % 2 - 0.5) * 2).addScaledVector(vor, 0.6 + i * 0.9), { n: 2, farbe: '#9fb8ae', groesse: 1.3, dauer: 1.4, tempo: 3 }); this.fx.wucht?.({ wackeln: 14 });
@@ -178,6 +185,7 @@ export class Quelle extends Brunnen {
     if (this.karte) this.karte.hell = 0.45 + 0.4 * k;
   }
   bild(dt) {
+    const K = this.koloss; this.kerzenStellen(this.eigen !== 'ruht' || K.zustand !== 'ruht' && (K.zustand !== 'steigt' || K.zt > Q.kerzen));
     const fuss = this.ich, M = this.M, drin = fuss && Math.hypot(fuss.x - M.mitte[0], fuss.z - M.mitte[2]) < 40 && fuss.y < 14; this.zeit.value = this.uhr;
     this.schein.value += ((drin ? 1 : 0) - this.schein.value) * Math.min(1, dt * 2); this.wasserlicht.visible = this.strahl.visible = this.schein.value > 0.01; if (this.tageszeit?.hell != null) this.tagU.value += ((this.tageszeit.hell ? 1 : 0) - this.tagU.value) * Math.min(1, dt);
     const b = this.eigen === 'bricht' ? this.zt : this.eigen === 'fertig' ? 99 : -1;
