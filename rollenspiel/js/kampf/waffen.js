@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.120';
-import * as klang from '../../../js/klang.js?v=n0.120';
-import { Zeitvertrag } from './zeit.js?v=n0.120';
-import * as toene from './toene_datei.js?v=n0.120';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.120';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.120';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.120';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.120';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.122';
+import * as klang from '../../../js/klang.js?v=n0.122';
+import { Zeitvertrag } from './zeit.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.122';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.122';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.122';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.122';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -415,11 +415,11 @@ export class Waffen {
         erdUm = true; reaktion = 'um'; liegen = Z.umwerfen * (puppe.w?.standhaft ? Z.boss : 1); puppe.umSchutz = this.weltZeit + liegen + 1.5;
       }
     }
-    this.zahlen.zeige(p, schaden, { krit });
+    const zahl = Math.round(schaden * (puppe.w?.eigen?.faktor(puppe.gruppe, puppe, { richtung, punkt, krit, reaktion }) ?? 1)); if (zahl > 0) this.zahlen.zeige(p, zahl, { krit });
     // Wasser leuchtet nicht: getroffene Körper nur schwach (die Kante ist hellgrau, voll wirkte es angemalt); Erde gar nicht
     const blitz = this.E.art === 'blitz', leuchten = art === 'gift' ? 0.2 : bild === 'kit' ? (blitz ? 0.35 : 0) : this.wasserArt || this.blutArt ? 0.25 : this.erdArt ? 0 : 1;
     this.puppen.stoss(puppe, richtung, reaktion === 'um' ? Math.max(wucht, 1.4) : wucht, leuchten);
-    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, wucht, krit, art, reaktion, leuchten, liegen });
+    const folge = this.puppen.schaden?.(puppe, schaden, { richtung, punkt, wucht, krit, art, reaktion, leuchten, liegen });
     this.beiSchaden?.(puppe, schaden, folge);
     if (art !== 'brand' && art !== 'gift') this.beiTreffer?.(puppe, folge);
     if (!this.ultiNun && !this.fk.ultiNun) this.ulti = Math.min(1, this.ulti + schaden / ULTI_SCHADEN * (this.fk.K?.ultiLaden ?? 1) * (1 + this.fk.gaben.wert('ulti')));

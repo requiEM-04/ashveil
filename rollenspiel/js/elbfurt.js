@@ -11,30 +11,33 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.120';
-import { durchsicht } from './durchsicht.js?v=n0.120';
-import { Wald } from './wald.js?v=n0.120';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.120';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.120';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.120';
-import { spiele } from './kampf/toene_datei.js?v=n0.120';
-import { Irrlicht } from './irrlicht.js?v=n0.120';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.120';
-import { leuteSetzen } from './feldzug/leute.js?v=n0.120';
-import { clipDateienDazu, Held } from './held.js?v=n0.120';
-import { figurAnziehen } from './figuren56.js?v=n0.120';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.120';
-import { rauschTextur } from './rauschen.js?v=n0.120';
-import { Bildfiguren } from './bildfiguren.js?v=n0.120';
-import { SICHT } from './sicht.js?v=n0.120';
-import { Sammelzug } from './sammelzug.js?v=n0.120';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.120';
-import { Schattenwurf } from './schattenwurf.js?v=n0.120';
-import { Bewuchs } from './bewuchs.js?v=n0.120';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.120';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.120';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER } from './werkstoffe.js?v=n0.120';
-import { regionVon, datei } from './regionen.js?v=n0.120';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.122';
+import { durchsicht } from './durchsicht.js?v=n0.122';
+import { Wald } from './wald.js?v=n0.122';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.122';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.122';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.122';
+import { spiele } from './kampf/toene_datei.js?v=n0.122';
+import { Irrlicht } from './irrlicht.js?v=n0.122';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.122';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.122';
+import { leuteSetzen } from './feldzug/leute.js?v=n0.122';
+import { clipDateienDazu, Held } from './held.js?v=n0.122';
+import { figurAnziehen } from './figuren56.js?v=n0.122';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.122';
+import { rauschTextur } from './rauschen.js?v=n0.122';
+import { Bildfiguren } from './bildfiguren.js?v=n0.122';
+import { SICHT } from './sicht.js?v=n0.122';
+import { Sammelzug } from './sammelzug.js?v=n0.122';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.122';
+import { Schattenwurf } from './schattenwurf.js?v=n0.122';
+import { Bewuchs } from './bewuchs.js?v=n0.122';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund } from './himmel.js?v=n0.122';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.122';
+import { wagenDazu } from './feldzug/reise.js?v=n0.122';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON } from './werkstoffe.js?v=n0.122';
+import { regionVon, datei } from './regionen.js?v=n0.122';
+import { DURCHGANG } from './durchgang.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -67,8 +70,13 @@ const holen = (name, art) => fetch(pfad(name)).then(r => { if (!r.ok) throw new 
 // ---------- Laden (vor gelaendeBauen) ----------
 export async function laden() {
   clipDateienDazu('clips/leib_clips.glb');   // Leiber (Gruppen) und der sitzende Verwundete; nur hier geladen
-  D = truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL);
+  D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
+  SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
   leuteSetzen(D.marker, String(INSEL));   // wer hier steht, hängt von der Geschichte ab
+  if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
+  if (D.marker.gruppen?.some(G => G.art === 'krugwerfer' || G.plaetze.some(p => p.art === 'krugwerfer'))) clipDateienDazu('clips/pfleger_clips.glb');
+  if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
+  if (D.marker.gruppen?.some(G => G.art === 'laeufer' || G.plaetze.some(p => p.art === 'laeufer'))) clipDateienDazu('clips/laeufer_clips.glb');
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(pfad(D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
@@ -97,6 +105,7 @@ export async function laden() {
 // Wasserspiegel der Elbe an (x, z), außerhalb der Wasserfläche null (Waten: Tiefe = Spiegel − Fuß, Rückmeldung Video 16.12.)
 export function wasserSpiegel(x, z) {
   const w = D?.marker?.wasser; if (!w) return null;
+  if (w.flaechen) { const f = w.flaechen.find(f => Math.hypot(x - f.x, z - f.z) < f.r); return f ? f.y : null; }   // Becken und Teiche statt des Flusses
   return x > -560 && x < 540 && z > -46 && z < 74 ? w.y : null;   // Fläche wie das Wasser-Netz in gelaendeBauen (1100 × 120 um −10 | 14)
 }
 
@@ -114,7 +123,7 @@ export function hoehe(x, z) {
 // entscheidet am Übergang, wer oben liegt (Laub sammelt sich in den Mulden, Steine schauen heraus) und wo Pfützen stehen.
 // Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
 // Ableitungen für die Mipmaps ausdrücklich mit.
-const BODEN = { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
+const BODEN = REGION.boden ? { ...REGION.boden, ...REGION.bodenJe?.[INSEL] } : { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
 // land: das Land jenseits der Insel (Kulisse); die Bodenanteile stehen dort je Ecke in der Eckfarbe statt im Bild der Maske
 function bodenMaterial(stufe, land = false) {
   const { attribute, positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
@@ -156,20 +165,21 @@ function bodenMaterial(stufe, land = false) {
         if (leicht) If(weit.lessThan(26), () => { n.assign(N.sample(u).level(mip.sub(Math.log2(kachel))).xyz); }); else n.assign(N.sample(u).grad(dx, dy).xyz);
         const oben = w.mul(f.a.mul(f.a).mul(3).add(0.06)).toVar();
         const c = f.rgb.toVar();
-        if (art === 'wald') {
+        if (REGION.trocken) { if (art === 'schlamm') schlammHoehe.assign(f.a); }   // Farben wie im Bild, kein Moos
+        else if (art === 'wald') {
           c.assign(mix(vec3(dot(c, vec3(0.33))), c, 0.72).mul(vec3(0.98, 0.86, 0.78)));   // welkes Laub: weniger Gelb
           const moos = smoothstep(0.02, 0.34, g1.r.negate()).mul(smoothstep(-0.25, 0.3, g2.b)).mul(0.75);
           c.assign(mix(c, vec3(0.062, 0.078, 0.028).mul(f.a.mul(1.1).add(0.35)), moos));
         }
-        if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
-        if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
-        if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
+        else if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
+        else if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
+        else if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
         summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
       });
     }
     summe.divAssign(gewicht); quer.divAssign(gewicht);
     // Nässe: Pfützen in den Mulden des Schlamms, feuchter Rand; am Fluss sind Kies und Schlamm nass
-    const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm).toVar();
+    const stand = smoothstep(0.05, 0.5, g2.g.add(g1.b.mul(0.6))).mul(0.62).add(0.1).mul(anteil.schlamm).mul(REGION.trocken ? 0 : 1).toVar();
     // Um Lager- und Kochfeuer ist die Erde trocken: dort stand die Flamme als gelber Fleck in der Pfütze
     for (const f of D.marker.feuer) if (f.art === 'lagerfeuer' || f.art === 'kochfeuer') stand.subAssign(smoothstep(f.art === 'lagerfeuer' ? 12 : 7, f.art === 'lagerfeuer' ? 7 : 3.5, positionWorld.xz.sub(vec2(f.p[0], f.p[2])).length()));
     const pfuetze = smoothstep(0.03, -0.07, schlammHoehe.sub(stand)).mul(smoothstep(0.55, 0.9, anteil.schlamm)).mul(smoothstep(0.978, 0.993, normalWorldGeometry.y)).toVar();   // Wasser steht nur auf ebenem Grund
@@ -185,7 +195,7 @@ function bodenMaterial(stufe, land = false) {
     const blick = normalize(positionWorld.sub(cameraPosition)).toVar(), flach = blick.y.abs().oneMinus().toVar();
     spiegelung.assign(himmelGrund(vec3(blick.x, blick.y.abs(), blick.z)).mul(flach.mul(flach).mul(flach).mul(flach).mul(0.6).add(0.09)).mul(pfuetze));
     const gross = g1.r.mul(0.16).add(g2.a.mul(0.12)).add(1);
-    return summe.rgb.mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
+    return (REGION.trocken ? summe.rgb.mul(mix(vec3(1), SANDTON, 0.8)) : summe.rgb).mul(gross).mul(mix(float(1.2), float(0.7), feucht)).mul(mix(float(1), float(0.3), pfuetze));
   })();
   m.roughnessNode = rauheit;
   m.emissiveNode = spiegelung;
@@ -315,7 +325,7 @@ function netzeAus(knoten) {
   const inv = new T.Matrix4().copy(knoten.matrixWorld).invert();
   knoten.traverse(o => {
     if (!o.isMesh || !o.visible || /^koll|^marker/i.test(o.name) || (o.material.name === 'ritual' && (/^linie/.test(o.name) || /^(k_ritual|ritualkreis)/.test(o.parent?.name || o.name) || /^k_ritual/.test(o.name)))) return;   // Ritualkreis: das Zeichen brennt über effekte.zeichen (start.js)
-    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?(glut|schmiede|gussofen)/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
+    const mat = Array.isArray(o.material) ? o.material : /^pflaster_fuge/.test(o.name) ? fugeMat(o.material) : /^(v_)?(glut|schmiede|gussofen|feuerschale|feuerstelle_w)/.test(o.name) && o.material.name === 'glut' ? glutMat(o.material) : o.material.name === 'horn' ? hornMat(o.material) : kohleMat(o.material);
     out.push({ geo: o.geometry, mat, m: inv.clone().multiply(o.matrixWorld), name: o.name });
   });
   return out;
@@ -357,6 +367,8 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   ZUG = schatten || new URLSearchParams(location.search).has('ohnezug') ? null : new Sammelzug(gruppe);   // ?ohnezug: zum Vergleichen
   BEUTE?.modelle(knoten, schatten);
   if (sammel) for (const b of BEUTE?.liste || []) if (b.k) sammel.objekt(b.k);
+  // Dieses Modul gibt es je Insel einmal, und der Browser behält alle: was an der Szene hängt, beim Verlassen loslassen
+  DURCHGANG.beimAbbau(() => { ZUG = BEUTE = SPRENG = null; LAGER.length = DRAUSSEN.length = 0; });
   SPRENG?.modelle(knoten, true);   // die Mauer der Bresche fällt, ihr Schatten mit ihr
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);
@@ -650,6 +662,22 @@ const NPC = {
   wache: { farben: { stoff_wams: '#3b2a22', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   // Yahya, Übersetzer der Häuser der Weisheit
   yahya: { farben: { stoff_wams: '#6f6148', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#2f4a63' }, stand: ['Leute_Heiler', 'Idle_2'] },
+  // Wadi Zahir (Insel 11): eigene Namen, damit nicht die Gespräche von Akt 1 an ihnen hängen
+  yahya_wadi: { farben: { stoff_wams: '#6f6148', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#2f4a63' }, stand: ['Leute_Heiler', 'Idle_2'] },
+  waechter: { farben: { stoff_wams: '#2c3a63', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Lager_Wache', 'Idle_2'] },
+  karawane: { farben: { stoff_wams: '#7a4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#c9b48a' }, stand: ['Leute_Haendler', 'Idle_3'] },
+  gaertner_west: { farben: { stoff_wams: '#5f6a3c', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },   // Insel 12
+  gaertner_ost: { farben: { stoff_wams: '#7a3f2a', stoff_hose: '#3a342b', strumpf: '#4b463e', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  // Insel 13: zwei Grenzritter des Kaliphats und der Maskierte, der aufgibt
+  ritter: { farben: { stoff_wams: '#6a2a22', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2a2119', metall: '#8d8f91', leinen: '#c9b48a' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  ritter_wund: { farben: { stoff_wams: '#6a2a22', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2a2119', metall: '#8d8f91', leinen: '#c9b48a' }, stand: ['Idle_2'] },
+  gefangener: { farben: { stoff_wams: '#5b4a2a', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Idle_2'] },
+  // Insel 14: Vorsteherin des Hospizes, davor am Weg zur Brücke der Bruder des Karawanenführers
+  vorsteherin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#2c3a63', leder: '#2a2119', messing: '#8a7a55', haar: '#1b1512' }, stand: ['Leute_Heiler', 'Idle'] },
+  bruder: { farben: { stoff_wams: '#3f5a56', stoff_hose: '#3a2f22', strumpf: '#4a4032', leder: '#2c2016', metall: '#6b6047', leinen: '#c9b48a' }, stand: ['Leute_Haendler', 'Idle_3'] },
+  // Insel 15: zwei Geheilte aus dem Hospiz, wenn das Bruchstück dort geblieben ist
+  geheilt_a: { farben: { stoff_wams: '#8a7d62', stoff_hose: '#4a4032', strumpf: '#5b5140', leder: '#2a2119', metall: '#8a7a55', leinen: '#c9b48a' }, stand: ['Leute_Reden', 'Idle_2'] },
+  geheilt_b: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.93, farben: { stoff: '#6a4a2c', leder: '#2a2119', messing: '#8a7a55', haar: '#1b1512' }, stand: ['Leute_Heiler', 'Idle'] },
   ilka: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#3a1216', leder: '#1b1511', messing: '#5a4a35', haar: '#120e0c' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -668,7 +696,11 @@ const NPC = {
 const FIGUR = {
   feldherr: { datei: 'feldherr' }, konrad: { datei: 'konrad', groesse: 1.02 }, jost: { datei: 'kanonier' }, haendler: { datei: 'haendler', groesse: 0.97 },
   heiler: { datei: 'heiler', groesse: 0.98 }, wache: { datei: 'soeldner' }, verwundeter: { datei: 'verwundeter' },
-  yahya: { datei: 'yahya', groesse: 0.99 }, ilka: { datei: 'ilka', groesse: 0.9 },
+  yahya: { datei: 'yahya', groesse: 0.99 }, yahya_wadi: { datei: 'yahya', groesse: 0.99 }, waechter: { datei: 'yahya', groesse: 1.04, ton: [0.62, 0.66, 0.95], haut: 0.8 }, karawane: { datei: 'haendler', groesse: 0.99, ton: [1.05, 0.8, 0.62] }, ilka: { datei: 'ilka', groesse: 0.9 },
+  gaertner_west: { datei: 'haendler', groesse: 0.97, ton: [0.78, 0.92, 0.62], haut: 0.86 }, gaertner_ost: { datei: 'yahya', groesse: 1.0, ton: [1.15, 0.66, 0.5], haut: 0.74 },
+  ritter: { datei: 'yahya', groesse: 1.03, ton: [1.2, 0.5, 0.4], haut: 0.8 }, ritter_wund: { datei: 'yahya', groesse: 1.0, ton: [1.0, 0.46, 0.4], haut: 0.7 }, gefangener: { datei: 'kaempfer', groesse: 0.98, ton: [0.95, 0.72, 0.55], haut: 0.85 },   // Insel 13
+  vorsteherin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 2.0, 2.7], haut: 0.8 }, bruder: { datei: 'haendler', groesse: 1.02, ton: [0.42, 0.8, 0.92], haut: 0.8 },   // Insel 14
+  geheilt_a: { datei: 'heiler', groesse: 0.97, ton: [1.1, 0.95, 0.72], haut: 0.82 }, geheilt_b: { datei: 'margarete', groesse: 0.91, ton: [4.6, 3.7, 2.5], haut: 0.76 },   // Insel 15
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
@@ -1196,9 +1228,11 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   bodenKollision(welt);
 
   // Fluss
-  const wasser = new T.Mesh(new T.PlaneGeometry(1100, 120).rotateX(-Math.PI / 2), wasserMaterial());
-  wasser.position.set(-10, D.marker.wasser.y, 14);
-  wasser.receiveShadow = true; gruppe.add(wasser); DRAUSSEN.push(wasser);
+  if (!REGION.trocken) {
+    const wasser = new T.Mesh(new T.PlaneGeometry(1100, 120).rotateX(-Math.PI / 2), wasserMaterial());
+    wasser.position.set(-10, D.marker.wasser.y, 14);
+    wasser.receiveShadow = true; gruppe.add(wasser); DRAUSSEN.push(wasser);
+  }
 
   grenzWaende(welt);
   // Menge im Lager (2D-Figuren): Plätze schon hier, damit die Sitzenden eine Kiste als Hocker bekommen (mit Modell und Kollision; p.sitz: sitzt schon auf einem Teil)
@@ -1318,7 +1352,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
-  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick }));
+  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab }));
   // Testkampf (Wellen) gibt es auf der Story-Insel nicht: Radius 0, die Lichtung gehört dem Verwundeten. zumKampf landet dort.
   const kp = M.kampfplatz, kampfplatz = { mitte: new T.Vector3(...kp.mitte), radius: 0 };
   kampfplatz.eingang = new T.Vector3(kampfplatz.mitte.x, kampfplatz.mitte.y, kampfplatz.mitte.z - kp.radius - 2.6);
@@ -1330,6 +1364,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   gruppe.userData.beute = beute;
   const spreng = SPRENG = sprengBauen(gruppe, welt, M);
   gruppe.userData.spreng = spreng;
+  const streifen = M.strahlen ? new Lichtstreifen(gruppe, M.strahlen, hoehe) : null;   // Insel 13
   const irrlicht = M.irrlicht?.length > 1 ? new Irrlicht(gruppe, M.irrlicht, { stufe }) : null;
   let heldRef = null;
   const figurenListe = [];
@@ -1384,6 +1419,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // auf „leicht“ werfen die Figuren keinen echten Schatten: dort bleibt der weiche Fleck auch unter den 3D-Figuren
     bilder = new Bildfiguren(renderer, { schattenImmer: SCHATTEN_AB === 0 }).backen(arten);
     gruppe.userData.bilder = bilder;
+    DURCHGANG.beimAbbau(() => bilder.entsorgen());   // gemalte Bilder (rund 95 MB) sieht das Aufräumen der Szene nicht
     // überzählige Aufnahme-Figuren wieder weg (Geometrie teilen sie mit dem Helden, nur die Materialien sind eigen)
     for (const w of weg) w.k.innen.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     for (const v of vorrat) {
@@ -1502,6 +1538,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     uebergaenge?.bild(dt, hp || null, imKampf, uhrKamera);
     beute?.bild(dt, hp || null);
     spreng?.bild(dt, hp || null);
+    streifen?.bild(dt);
   };
 
   let zeit = 0;
@@ -1518,7 +1555,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };
 
-  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
+  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben, ego }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
   // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
   // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
@@ -1527,12 +1564,14 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   const HANDLICHT = stufe === 'leicht' ? 7 : 4;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
+    drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
     bild(dt, fuss) {
-      let ziel = 0, drin = false;
+      let ziel = 0, zu = 0, drin = false;
       for (const r of M.drinnen) {
         if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
-        drin = true; ziel = Math.max(ziel, Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)));
+        if (r.ego !== false) drin = true;   // hohe Räume (Insel 14): dunkel, aber die Kamera bleibt hinter dem Helden
+        const tief = Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)); if (r.zu) zu = Math.max(zu, tief);   // zu: hier scheint nie die Sonne, auch wenn hell steigt (die Schatten reichen nicht durch den ganzen Raum)
+        ziel = Math.max(ziel, tief * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)
       }
       this.drin = drin;
       // marker.blind [{ x0, x1, z0, z1, oben, rand, y1 }]: von hier sieht man nicht hinaus, also Gelände, Wald und Friedhof gar nicht erst zeichnen
@@ -1543,7 +1582,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
         for (const o of DRAUSSEN) o.visible = !blind;
         if (saeule) saeule.blind = !!blind;
       }
-      this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45));
+      this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45)); this.zu += (zu - this.zu) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;
       handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
       handlicht.intensity = HANDLICHT * this.drinnen * (0.9 + 0.06 * Math.sin(flacker * 7.1) + 0.04 * Math.sin(flacker * 16.3));
@@ -1556,7 +1595,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // Gegner-Gruppen der Insel (gegner.js): marker.gruppen [{ art, radius, wiederkehr, ausloeser, plaetze: [{ art?, p, blick, liegt, wasser, deckung }] }].
     // Alte Form Insel 1: gruppe1 = drei bewegte Leiber am Waldweg, lauern bis der Held auf 14 m heran ist, kehren nach 60 s ohne Helden
     // wieder; zwei liegen wie Tote am Weg und stehen erst auf, wenn der Held kommt; der mittlere steht und schwankt
-    gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
+    gegnerGruppen: M.gruppen ? M.gruppen.map(G => ({ staerke: REGION.gegner?.[INSEL], ...G, plaetze: G.plaetze.map(pl => ({ ...pl })) }))
       : M.gruppe1 ? [{ art: 'leib', radius: 14, wiederkehr: 60, plaetze: M.gruppe1.map((p, i) => ({ ...p, liegt: i !== 1 })) }] : [],
     marker: M, bild, figuren, innen, beute, spreng, stellen,
     rituale: D.teile.filter(t => t.art === 'ritualkreis' || t.art === 'k_ritual').map(t => ({ p: new T.Vector3(t.x, t.y, t.z), r: (t.art === 'k_ritual' ? 2.1 : 3.4) * (t.gr || 1) })),

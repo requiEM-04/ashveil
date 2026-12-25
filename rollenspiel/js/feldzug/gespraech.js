@@ -5,14 +5,15 @@
 //   zu  nächster Knoten, wenn es keine Antworten gibt; null oder fehlt = Ende
 //   tu  Folgen beim Betreten (Lage.wirken), nur beim ersten Mal
 //   a   Antworten { t, zu, wenn, probe: ['wille', 9], dazu: [[name, n, wenn]], gut, schlecht, tu, einmal, immer, marke, dann }
+//       eigen: gibt es nur wegen der Vergangenheit des Helden, steht oben und in Gold
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
-import { DURCHSICHT } from '../durchsicht.js?v=n0.120';
-import { PROBEN } from './lage.js?v=n0.120';
-import { Gesten } from './gesten.js?v=n0.120';
-import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.120';
-import { GespraechKamera } from './gespraech_kamera.js?v=n0.120';
+import { DURCHSICHT } from '../durchsicht.js?v=n0.122';
+import { PROBEN } from './lage.js?v=n0.122';
+import { Gesten } from './gesten.js?v=n0.122';
+import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.122';
+import { GespraechKamera } from './gespraech_kamera.js?v=n0.122';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const wert = (x, L) => typeof x === 'function' ? x(L) : x;
@@ -30,7 +31,7 @@ export class Gespraech {
     const F = this.f = el('div', 'gespraech'); F.id = 'gespraech'; F.hidden = true; F.setAttribute('role', 'dialog');
     this.folgenEl = el('div', 'gs-folgen'); this.probeEl = el('div', 'gs-probe');
     const B = el('div', 'gs-blatt'); this.nameEl = el('p', 'gs-name'); this.zeileEl = el('p', 'gs-zeile'); this.zeileEl.setAttribute('aria-live', 'polite');
-    this.wahlEl = el('div', 'gs-wahl'); this.weiterEl = el('p', 'gs-weiter', 'Leertaste');
+    this.wahlEl = el('div', 'gs-wahl'); this.weiterEl = el('p', 'gs-weiter', globalThis.HANDY?.an ? 'Tippen' : 'Leertaste');
     B.append(this.nameEl, this.zeileEl, this.wahlEl, this.weiterEl); F.append(this.folgenEl, this.probeEl, B);
     F.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.waehlen(+b.dataset.nr); else this.weiter(); });
     F.addEventListener('pointermove', e => { const b = e.target.closest?.('button'); if (b) this.markieren(+b.dataset.nr); });
@@ -112,7 +113,8 @@ export class Gespraech {
   antworten() {
     const A = this.an, L = this.lage;
     return (A.K.a || []).map((a, nr) => ({ a, marke: A.id + '.' + (a.marke || A.knoten + '.' + nr) }))
-      .filter(({ a, marke }) => (!a.wenn || a.wenn(L)) && !((a.einmal || a.probe) && L.gesagt(marke)));
+      .filter(({ a, marke }) => (!a.wenn || a.wenn(L)) && !((a.einmal || a.probe) && L.gesagt(marke)))
+      .sort((x, y) => (y.a.eigen ? 1 : 0) - (x.a.eigen ? 1 : 0));
   }
   wahl(sofort = false) {
     const A = this.an, W = A.wahlen = this.antworten();
@@ -120,7 +122,7 @@ export class Gespraech {
     A.stand = 'wahl'; A.seit = performance.now(); A.nr = -1; this.f.dataset.stand = 'wahl';
     this.wahlEl.classList.toggle('spaet', sofort);
     this.wahlEl.replaceChildren(...W.map(({ a, marke }, nr) => {
-      const b = el('button', 'gs-antwort'); b.type = 'button'; b.dataset.nr = nr; b.append(el('kbd', '', nr + 1), el('span', '', wert(a.t, this.lage)));
+      const b = el('button', 'gs-antwort' + (a.eigen ? ' eigen' : '')); b.type = 'button'; b.dataset.nr = nr; b.append(el('kbd', '', nr + 1), el('span', '', wert(a.t, this.lage)));
       if (a.probe) {
         const [art, ziel] = a.probe, plus = this.lage.probeWerte(art, a.dazu).reduce((s, t) => s + t.n, 0);
         b.append(el('em', '', `${PROBEN[art]} gegen ${ziel}, ${aussicht(plus, ziel)} %`));

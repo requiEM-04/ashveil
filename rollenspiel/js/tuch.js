@@ -19,6 +19,8 @@ export class Tuch {
     this.kapseln = info.kapseln.map(k => ({ a: koerper[rein(k[0])], b: koerper[rein(k[4])],
       va: new T.Vector3(k[1], k[2], k[3]).applyMatrix4(inv(koerper[rein(k[0])])), vb: new T.Vector3(k[5], k[6], k[7]).applyMatrix4(inv(koerper[rein(k[4])])),
       ra: k[8], rb: k[9], A: new T.Vector3(), B: new T.Vector3(), bein: /Leg/.test(k[0]), schenkel: /UpperLeg/.test(k[0]) }));
+    // Loses Tuchende am Nacken (hinten = true, setzt die Art selbst): bleibt beim Bremsen und Zurückspringen im Rücken, statt durch Hals und Schulter nach vorn zu schlagen
+    const nk = this.halt[0][0].b; this.hinten = false; this.nacken = nk; this.vornR = new T.Vector3(0, 0, 1).transformDirection(inv(nk)); this.obenR = new T.Vector3(0, 1, 0).transformDirection(inv(nk));
     this.rock = info.name === 'rock'; this.dreh = new Float32Array(this.C * 3); this.achse = new Float32Array(3); this.sinn = 1;
     if (this.rock) { let y = 0; for (let c = 0; c < info.C; c++) { const a = ruhe[c], b = ruhe[(c + 1) % info.C]; y += (a.z - b.z) * (a.x + b.x); } this.sinn = Math.sign(y) || 1; }
     this.aussen = new Float32Array(this.C * 2);   // Rock: je Spalte die Richtung nach außen (x, z)
@@ -333,7 +335,7 @@ export class Tuch {
         f /= d; const fa = a < C ? 0 : b < C ? 1 : 0.5, fb = b < C ? 0 : a < C ? 1 : 0.5;
         p[i] += x * f * fa; p[i + 1] += y * f * fa; p[i + 2] += z * f * fa; p[j] -= x * f * fb; p[j + 1] -= y * f * fb; p[j + 2] -= z * f * fb;
       }
-      if (k & 1) { if (this.rock) this.beineInnen(); this.kollision(boden); if (this.unter?.start) this.ueberRock(); }
+      if (k & 1) { if (this.rock) this.beineInnen(); if (this.hinten) this.imRuecken(); this.kollision(boden); if (this.unter?.start) this.ueberRock(); }
     }
   }
 
@@ -359,6 +361,16 @@ export class Tuch {
     }
   }
 
+  // Ebene durch die Halterung, quer zum Brustkorb: davor darf kein Punkt liegen; neben dem Kopf bleibt mehr Abstand (nach oben hin schräg nach hinten)
+  imRuecken() {
+    const { n, C, p, alt, ziel } = this, f = Tuch.x.copy(this.vornR).transformDirection(this.nacken.matrixWorld), o = Tuch.y.copy(this.obenR).transformDirection(this.nacken.matrixWorld), g = 0.7;
+    let x = 0, y = 0, z = 0; for (let c = 0; c < C; c++) { x += ziel[c * 3] / C; y += ziel[c * 3 + 1] / C; z += ziel[c * 3 + 2] / C; }
+    for (let i = C; i < n; i++) {
+      const a = i * 3, ex = p[a] - x, ey = p[a + 1] - y, ez = p[a + 2] - z, h = ex * o.x + ey * o.y + ez * o.z, u = h > 0 ? g : 0, w = ex * f.x + ey * f.y + ez * f.z + u * h; if (w <= 0) continue;
+      const k = w / (1 + u * u), dx = (f.x + u * o.x) * k, dy = (f.y + u * o.y) * k, dz = (f.z + u * o.z) * k;   // senkrecht auf die Ebene zurück, der Schwung hinein ist weg
+      p[a] -= dx; p[a + 1] -= dy; p[a + 2] -= dz; alt[a] -= dx * 0.4; alt[a + 1] -= dy * 0.4; alt[a + 2] -= dz * 0.4;
+    }
+  }
   // Gitterpunkte auf die Knochen legen (im Raum des Elternknochens, damit nichts nachhinkt)
   zeigen() {
     const p = this.p, s = this.mass, ort = j => Tuch.o.set(p[j * 3], p[j * 3 + 1], p[j * 3 + 2]);
@@ -371,12 +383,13 @@ export class Tuch {
 }
 Tuch.x = new T.Vector3(); Tuch.y = new T.Vector3(); Tuch.z = new T.Vector3(); Tuch.o = new T.Vector3(); Tuch.s = new T.Vector3(); Tuch.ex = new T.Vector3(1, 0, 0); Tuch.aus = new Float32Array(3); Tuch.vier = new Int32Array(4);
 
-// Zusatzknochen aus einer Figuren-Datei an ein laufendes Skelett hängen. bones/inv = Skelett der Datei; ziel = {Name: Knochen der Figur}
+// Zusatzknochen aus einer Figuren-Datei an ein laufendes Skelett hängen: Stoff (tuch) und einzelne Körperteile, die eine Art selbst bewegt
+// (zusatz, der Bauch des Siechers). bones/inv = Skelett der Datei; ziel = {Name: Knochen der Figur}
 export function tuchKnochen(bones, inv, ziel) {
   const I = new T.Matrix4();
-  bones.forEach((b, i) => { if (ziel[b.name] && !b.userData.tuch) ziel[b.name].userData.ruheInv = inv[i].toArray(); });
+  bones.forEach((b, i) => { if (ziel[b.name] && !b.userData.tuch && !b.userData.zusatz) ziel[b.name].userData.ruheInv = inv[i].toArray(); });
   bones.forEach((b, i) => {
-    if (!b.userData.tuch) return;
+    if (!b.userData.tuch && !b.userData.zusatz) return;
     const n = new T.Bone(); n.name = b.name; n.position.copy(b.position); n.quaternion.copy(b.quaternion); n.scale.copy(b.scale); n.updateMatrix();
     n.userData = { ...b.userData, ruhe: new T.Vector3().setFromMatrixPosition(I.copy(inv[i]).invert()).toArray(), ort: b.position.toArray() };
     ziel[b.parent.name].add(n); ziel[b.name] = n;

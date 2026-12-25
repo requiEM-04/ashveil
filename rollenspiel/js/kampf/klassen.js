@@ -3,11 +3,12 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { BLUT } from './formen.js?v=n0.120';
-import { KLASSEN } from './klassen_daten.js?v=n0.120';
-import * as toene from './toene_datei.js?v=n0.120';
-import { WELLE } from './klingenbild.js?v=n0.120';
-import { Gaben } from '../feldzug/gaben.js?v=n0.120';
+import { R, NUR_WELT } from '../physik.js?v=n0.122';
+import { BLUT } from './formen.js?v=n0.122';
+import { KLASSEN } from './klassen_daten.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
+import { WELLE } from './klingenbild.js?v=n0.122';
+import { Gaben } from '../feldzug/gaben.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -169,9 +170,10 @@ export class Faehigkeiten {
       if (this.gaben.hat('sc_dunkel')) this.w.spaeter(0.02, () => { if (!ziel.tot) this.w.puppen.betaeuben(ziel, 1.5, 0.5); }); }
     return { m, krit };
   }
-  // Schaden n durch Talente und Ausrüstung (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
+  // Schaden n durch Talente, Ausrüstung und Heldenwerte (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
   mehr(n, ziel, art) {
-    let f = 1 + this.gaben.wert('schaden');
+    const F = this.w.steuerung.fuss, Z = this.w.zustand;
+    let f = this.gaben.schaden({ art, weite: Math.hypot(F.x - ziel.p.x, F.z - ziel.p.z), gross: !!(ziel.w?.boss || ziel.w?.standhaft), leben: Z ? Z.leben / Z.max : 1 });
     if (this.gaben.hat('sc_ruecken') && art === 'hieb' && ziel.blick != null) {
       const p = this.w.steuerung.fuss, dx = p.x - ziel.p.x, dz = p.z - ziel.p.z;
       if (Math.sin(ziel.blick) * dx + Math.cos(ziel.blick) * dz < -0.5 * Math.hypot(dx, dz)) f *= 1.3;
@@ -179,7 +181,7 @@ export class Faehigkeiten {
     if (this.marken.get(ziel)?.abschuss > this.w.weltZeit) f *= 1.25;
     if (f === 1 || ziel.mitspieler) return n;
     const ulti = this.ultiNun || this.w.ultiNun || this.buff.schatten > 0 || this.nun?.id === 'railgun';
-    return Math.round(ulti ? n * f : Math.max(n, Math.min(n * f, TREFFER_DECKEL)));
+    return Math.round(ulti || f < 1 ? n * f : Math.max(n, Math.min(n * f, TREFFER_DECKEL)));
   }
   // nach einem Treffer: Raserei heilt; Talente, die auf einen Treffer oder einen besiegten Gegner warten
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
@@ -546,18 +548,36 @@ export class Faehigkeiten {
     this.zb.raserei({ folgen: () => this.fuss() }, d.dauer, { ton: !rTon });
     this.w.effekte.wucht?.({ wackeln: 8 });
   }
+  // Platz am Ziel, auf dem der Held wirklich stehen kann: hinter ihm (r: vom Helden zum Ziel), sonst schräg dahinter, daneben, zuletzt davor.
+  // Steht das Ziel an einer Mauer oder am Rand, landet er so nie in der Mauer, dahinter oder in der Tiefe. Ziele mit wand (Siegel) kleben
+  // an der Wand, dort bleibt er davor
+  platzAm(t, r, weit) {
+    const w = this.w, K = w.kapsel, von = this.fuss(), mitte = V(t.p.x, t.rumpf.y, t.p.z);
+    const form = new R.Capsule(K.halb, K.radius), pred = c => !w.puppen.handles.has(c.handle) && !w.wallH.has(c.handle);
+    const frei = b => !w.welt.intersectionWithShape({ x: b.x, y: b.y + K.halb + K.radius + 0.12, z: b.z }, { x: 0, y: 0, z: 0, w: 1 }, form, undefined, NUR_WELT, K.collider, undefined, pred);
+    const seiten = [0, 0.7, -0.7, 1.3, -1.3, 2, -2, 2.6, -2.6, Math.PI]; if (t.wand) seiten.reverse();
+    for (const g of seiten) {
+      const c = Math.cos(g), s = Math.sin(g), q = V(t.p.x + (r.x * c + r.z * s) * weit, mitte.y, t.p.z + (r.z * c - r.x * s) * weit), b = w.boden(q, 4);
+      if (!b || b.y < t.p.y - 1.8 || b.y > t.p.y + 0.9) continue;
+      const brust = b.clone().setY(b.y + 1.1), d = brust.sub(mitte), l = d.length(); if (w.strahl(mitte, d.normalize(), l, true)) continue;   // Wand dazwischen
+      if (frei(b)) return b;
+    }
+    // nirgends Platz: so nah heran, wie der Weg frei ist, sonst bleibt er stehen
+    const l = Math.hypot(t.p.x - von.x, t.p.z - von.z), q = von.clone().addScaledVector(r, Math.max(0, w.weltWeg(von.clone().setY(von.y + 1), r, Math.max(0, l - 1), 0.3) - 0.4)), b = w.boden(q.setY(q.y + 1), 4);
+    return b && frei(b) ? b : von;
+  }
   schattenschritt(n, d) {
     const w = this.w, s = w.steuerung, fk = this.fadenkreuz(d.weite);
     const von = this.fuss();
     let ziel, blick;
     if (fk.ziel) {
       const t = fk.ziel, r = V(t.p.x - von.x, 0, t.p.z - von.z).normalize();
-      ziel = t.p.clone().addScaledVector(r, 1.25); blick = Math.atan2(-r.x, -r.z);
+      ziel = this.platzAm(t, r, 1.25); blick = Math.atan2(t.p.x - ziel.x, t.p.z - ziel.z);
     } else {
       const dir = this.vorne(), frei = Math.max(0, Math.min(8, w.weltWeg(von.clone().setY(von.y + 1), dir, 8, 0.3) - 0.4));
       ziel = von.clone().addScaledVector(dir, frei); blick = Math.atan2(dir.x, dir.z);
     }
-    const b = this.aufBoden(ziel, 6);
+    const b = fk.ziel ? ziel : this.aufBoden(ziel, 6);
     // Rauch bricht am Start auf, ein flaches Rauchband zieht zum Ziel, dort zieht sich der Rauch zusammen (klingenbild.js)
     this.zb.schattenweg(von, b, { dauer: 0.12 });
     if (!toene.spiele('schattenschritt', { p: this.brust() })) this.tonBass('wusch', { schwer: 0.5, dauer: 0.25 }, this.brust());
@@ -1322,7 +1342,7 @@ export class Faehigkeiten {
   // ---------- Talente des Magiers (Q, E und linke Maus laufen in waffen.js) ----------
   // Abklingzeit nach Q oder E: s = Wert aus dem Element-Blatt
   zauberAb(k, s) {
-    const G = this.gaben, jetzt = this.w.weltZeit; s *= 1 - G.wert('abkling');
+    const G = this.gaben, jetzt = this.w.weltZeit; s *= G.abkling('element_' + k);
     if (k === 'e') {
       if (G.hat('ma_vorrat')) this.bis.vorrat = jetzt + 10;
       if (G.hat('ma_huelle')) { this.buff.schutzwort = 5; this.huelle = Math.max(this.huelle, 25); this.zb.huelle(this.heldF(), 5); }

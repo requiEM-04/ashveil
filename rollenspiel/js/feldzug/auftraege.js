@@ -1,8 +1,39 @@
-// Die drei Aufträge der Elbfurt: Name, was gerade zu tun ist und die Schritte fürs Tagebuch. Der Stand steckt in den Merkern der Lage,
+// Die Aufträge (drei an der Elbfurt, danach je Akt weitere): Name, was gerade zu tun ist und die Schritte fürs Tagebuch. Der Stand steckt in den Merkern der Lage,
 // hier wird er nur gelesen. Kein Auftrag ist Pflicht: wer am Feldherrn vorbei ins Kloster läuft, bekommt den Auftrag beim Ankommen.
 const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
+  // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
+  quelle: {
+    name: 'Die alte Quelle', haupt: true,
+    ziel: L => L.merke('w16_bericht') ? null : L.merke('w16_quelle') ? 'Entscheide im Vorhof, wem das Wasser gehört' : L.merke('besucht_16') ? 'Finde über das Dach einen Weg in die Zisterne und besiege den Siegelkoloss' : 'Geh hinter der Brücke hinauf zur alten Quelle',
+    schritte: [['Zur alten Quelle gehen', war(16)], ['Den Siegelkoloss in der Zisterne besiegen', ist('w16_quelle')], ['Entscheiden, wem das Wasser gehört', ist('w16_bericht')]],
+  },
+  safra: {
+    name: 'Die Brücke von Safra', haupt: true,
+    ziel: L => L.merke('w15_bericht') ? null : L.merke('w15_bruecke') ? 'Entscheide auf der Brücke, was aus der Maske wird' : L.merke('w15_bruecke_hoerner') ? 'Besiege im Auge des Sturms die Fliegenmaske' : L.merke('besucht_15') ? 'Finde einen Weg auf die Brücke und zerschlag die drei Sturmhörner' : 'Geh hinter dem Hospiz zur Brücke von Safra',
+    schritte: [['Zur Brücke gehen', war(15)], ['Die drei Sturmhörner zerschlagen', ist('w15_bruecke_hoerner')], ['Im Auge des Sturms die Fliegenmaske besiegen', ist('w15_bruecke')], ['Über die zerbrochene Maske entscheiden', ist('w15_bericht')]],
+  },
+  hospiz: {
+    name: 'Das Hospiz von Safra', haupt: true,
+    ziel: L => L.merke('w14_bericht') ? null : L.merke('w14_hospiz') ? 'Geh in die Kammer unter der großen Kuppel' : L.merke('w14_hospiz_saal') ? 'Besiege den Wasserträger im Hof' : L.merke('besucht_14') ? 'Finde einen Weg in den Krankensaal und zünde die vier Leuchter an' : 'Geh hinter den Schluchten zum Hospiz',
+    schritte: [['Zum Hospiz gehen', war(14)], ['Die vier Leuchter im Krankensaal anzünden', ist('w14_hospiz_saal')], ['Den Wasserträger im Hof besiegen', ist('w14_hospiz_hof')], ['Über das Bruchstück des Schreins entscheiden', ist('w14_bericht')]],
+  },
+  schluchten: {
+    name: 'Die trockenen Schluchten', haupt: true,
+    ziel: L => L.merke('w13_bericht') ? null : L.merke('w13_schluchten') ? 'Entscheide im Talkessel über den Maskierten' : L.merke('besucht_13') ? 'Folge dem Maskierten durch die Schluchten' : 'Geh hinter der Speicherburg in die Schluchten',
+    schritte: [['In die Schluchten gehen', war(13)], ['Den Wachsgießer im Talkessel besiegen', ist('w13_schluchten')], ['Über den Maskierten entscheiden', ist('w13_bericht')]],
+  },
+  gaerten: {
+    name: 'Zwei Gärten, ein Kanal', haupt: true,
+    ziel: L => L.merke('w12_bericht') ? null : L.merke('w12_gaerten') ? 'Schlichte den Streit am Wasserteiler' : L.merke('besucht_12') ? 'Öffne die drei Schieber' : 'Geh hinter dem Brunnen in die Palmengärten',
+    schritte: [['In die Palmengärten gehen', war(12)], ['Die drei Schieber öffnen', ist('w12_gaerten')], ['Den Streit am Teiler schlichten', ist('w12_bericht')]],
+  },
+  brunnen: {
+    name: 'Der erste Brunnen', haupt: true,
+    ziel: L => L.merke('w11_bericht') ? null : L.merke('w11_brunnen') ? 'Sprich mit dem Wächter am Brunnen' : L.merke('besucht_11') ? 'Brich die drei Siegel am Brunnen' : L.merke('wadi_zusage') ? 'Brich am Reisewagen nach Süden auf' : 'Yahya hat einen Brief aus dem Süden',
+    schritte: [['Mit Yahya in den Süden reisen', war(11)], ['Die drei Siegel brechen', ist('w11_brunnen')], ['Dem Wächter Bescheid geben', ist('w11_bericht')]],
+  },
   tor: {
     name: 'Das Tor im Kloster', haupt: true,
     ziel: L => L.merke('tor_bericht') ? null : L.merke('torZu') ? 'Berichte dem Feldherrn im Lager' : L.eins('besucht_7') ? 'Bringe die drei Pfeiler zum Einsturz'

@@ -1,19 +1,19 @@
 // Die Geschichte von Akt 1 im Spiel: hängt Gespräche an die Leute der Karte, führt Aufträge und Tagebuch, zeigt Untertitel.
 // Der Stand liegt in lage.js, die Texte in texte/. Jeder Spieler führt seinen eigenen Feldzug, auch im Raum.
 import * as T from 'drei';
-import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.120';
-import { Gespraech } from './gespraech.js?v=n0.120';
-import { Tagebuch } from './tagebuch.js?v=n0.120';
-import { AUFTRAEGE, liste } from './auftraege.js?v=n0.120';
-import { verlassenErlauben } from '../browser_tasten.js?v=n0.120';
-import { Mannschaft, gefallen } from './helfer.js?v=n0.120';
-import { Pforte } from './pforte.js?v=n0.120';
-import * as LAGER from './texte/lager.js?v=n0.120';
-import * as KLOSTER from './texte/kloster.js?v=n0.120';
-import * as BRUECKE from './texte/bruecke.js?v=n0.120';
-import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.120';
-import { Buecher } from './buecher.js?v=n0.120';
-import { Schluss } from './schluss.js?v=n0.120';
+import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.122';
+import { Gespraech } from './gespraech.js?v=n0.122';
+import { Tagebuch } from './tagebuch.js?v=n0.122';
+import { AUFTRAEGE, liste } from './auftraege.js?v=n0.122';
+import { verlassenErlauben } from '../browser_tasten.js?v=n0.122';
+import { Mannschaft, gefallen } from './helfer.js?v=n0.122';
+import { Pforte } from './pforte.js?v=n0.122';
+import * as LAGER from './texte/lager.js?v=n0.122';
+import * as KLOSTER from './texte/kloster.js?v=n0.122';
+import * as BRUECKE from './texte/bruecke.js?v=n0.122';
+import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.122';
+import { Buecher } from './buecher.js?v=n0.122';
+import { Schluss } from './schluss.js?v=n0.122';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -28,7 +28,8 @@ function folgenText(L, f) {
   if (f.art === 'auftrag') return f.neu ? { text: 'Neuer Auftrag: ' + AUFTRAEGE[f.name].name, art: 'auftrag' } : null;
   if (f.art === 'heilen') return { text: 'Wieder bei Kräften', art: 'gut' };
   if (f.art === 'weg') return { text: 'Abgegeben: ' + (SACHEN[f.name] || f.name) };
-  if (f.art === 'lohn') return { text: [...[].concat(f.sache || []).map(s => SACHEN[s] || s), f.taler && L.dienste.geben && f.taler + ' Taler', f.xp && '+' + f.xp + ' Erfahrung'].filter(Boolean).join(' · '), art: 'gut' };
+  if (f.art === 'gezahlt') return { text: `−${f.n} Taler` };
+  if (f.art === 'lohn') return { text: [...[].concat(f.sache || []).map(s => SACHEN[s] || s), f.taler && L.dienste.geben && f.taler + ' Taler', f.trank && (f.trank > 1 ? f.trank + ' Heiltränke' : 'Ein Heiltrank'), f.xp && '+' + f.xp + ' Erfahrung'].filter(Boolean).join(' · '), art: 'gut' };
   return null;
 }
 
@@ -56,7 +57,7 @@ class Untertitel {
 export function geschichte(k) {
   if (k.karte !== 'elbfurt' || k.test) return {};
   const I = String(k.insel);
-  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.120', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
+  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.122', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
 
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
   const U = new Untertitel(), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
@@ -74,13 +75,14 @@ export function geschichte(k) {
   } });
   const beiEnde = {};
   const T_ = new Tagebuch(k, L, {
-    trinken: () => { if (L.hat('phiole')) zeigen(L.wirken({ nehmen: 'phiole', heilen: true, verderbnis: 1, merke: 'phiole_getrunken', chronik: 'Du hast das Dämonenblut getrunken.' })); },
+    trinken: () => { if (L.hat('phiole') && !L.schwur('wacht')) zeigen(L.wirken({ nehmen: 'phiole', heilen: true, verderbnis: 1, merke: 'phiole_getrunken', chronik: 'Du hast das Dämonenblut getrunken.' })); },
     vonVorn: () => { L.neuBeginnen(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
   });
   k.dienste.auftrag = () => liste(L);
   // Für Bausteine nach diesem (eine weitere Region, ein eigener Auftrag): Gespräche, Untertitel und Folgen mitbenutzen. Personen wie in texte/,
   // eigene Aufträge kommen in AUFTRAEGE (auftraege.js), Leute und Mächte in FIGUREN und MAECHTE (lage.js)
   k.dienste.erzaehlen = {
+    statt: {},   // art: L => Person | null, ersetzt das Gespräch einer Figur von Akt 1 (der nächste Akt beginnt bei ihr)
     lage: L, offen: () => G.offen, starten: (id, P, o) => G.starten(id, P, o), sagen: (text, wer) => U.sagen(text, wer), folgen: (f, lohn) => zeigen(L.wirken(f, lohn)),
     beiEnde: (id, f) => { beiEnde[id] = f; }, aktion: (name, f) => { G.aktionen[name] = f; },
     // f aus k.figuren, wen: „Mit … reden“
@@ -104,7 +106,7 @@ export function geschichte(k) {
     const P = LEUTE[f.art], wache = LAGER.WACHEN[f.art] || (I === '9' && f.art.startsWith('stadtwache') && BRUECKE.STADTWACHE);
     if (P?.knoten && NAMEN[f.art]) {
       k.ansprechen.neu({ p: () => f.k.huelle.position, r: 3, hoch: f.liegt ? 0.6 : 1.4, text: 'Mit ' + NAMEN[f.art] + ' reden', wenn: () => !G.offen && !(imRat && NACH_RAT[f.art] && !L.merke('archiv_fertig')),
-        los: () => G.starten(f.art, nachRat(f.art, P), { rollen: { [f.art]: f }, wer: f.art }) });
+        los: () => G.starten(f.art, k.dienste.erzaehlen.statt[f.art]?.(L) || nachRat(f.art, P), { rollen: { [f.art]: f }, wer: f.art }) });
     } else if (wache) {
       let nr = 0; const reden = () => { const l = wache(L); U.sofort(l[nr++ % l.length], 'Wache'); };
       k.ansprechen.neu({ p: () => f.k.huelle.position, r: 2.8, text: 'Mit der Wache reden', wenn: () => !G.offen, los: reden });
@@ -128,7 +130,7 @@ export function geschichte(k) {
   const schlussZeigen = () => {
     if (!schluss || !L.merke('tor_bericht') || (L.merke('archiv') && !L.merke('archiv_fertig'))) return;
     const marke = 'akt1_ende_' + (wohin(L) || 'ohne'); if (L.merke(marke)) return; merken(marke);
-    schluss.zeigen({ ort: 'Elbfurt, 1574', titel: 'Das Tor ist verschlossen', zeilen: SCHLUSS(L), ende: 'Ende des ersten Akts' });
+    schluss.zeigen({ ort: L.name ? 'Elbfurt, 1574 · ' + L.name : 'Elbfurt, 1574', titel: 'Das Tor ist verschlossen', zeilen: SCHLUSS(L), ende: 'Ende des ersten Akts' });
   };
   beiEnde.feldherr = schlussZeigen;
   beiEnde.rat = () => { if (L.merke('archiv_fertig')) { buecher?.weg(); schlussZeigen(); } };
@@ -159,13 +161,22 @@ export function geschichte(k) {
   const befehlen = () => { if (mann && !befohlen && L.merke('bruecke_klar') && !L.merke('bruecke_fertig')) { befohlen = true; mann.befehl(bleibt); } else if (mann && !befohlen && L.merke('bruecke_auf')) { befohlen = true; mann.befehl(() => false); } };
   beiEnde.bruecke = befehlen;
   if (mann) for (const r of ['rottmeister', 'wachtmeister']) if (auf[r]) k.ansprechen.neu({ p: () => auf[r].k.huelle.position, r: 3, text: 'Mit dem ' + (r === 'rottmeister' ? 'Rottmeister' : 'Wachtmeister') + ' reden', wenn: () => !G.offen && auf[r].k.huelle.visible, los: bruecke });
+  // Kurze Rufe der Mitkämpfer zum Brückenbrecher, je einmal (Entwurf)
+  let gerufen = '';
+  const brecherRufe = () => {
+    const B = k.boss, z = !B || !L.merke('bruecke_klar') ? '' : B.tot ? 'tot' : B.zustand === 'steigt' ? 'da' : B.zustand === 'stecken' || B.zustand === 'knien' ? 'tief' : ''; if (!z || gerufen.includes(z)) return;
+    if (z === 'tot' && !gerufen) { gerufen = 'tot'; return; }   // schon früher gefallen
+    gerufen += z + ' '; U.sagen({ da: 'Zurück! Hinter die Körbe!', tief: 'Er liegt! Jetzt, auf ihn!', tot: 'Er rührt sich nicht mehr. Weiter!' }[z], rufer());
+  };
   const brueckeSchritt = dt => {
     if (!mann) return;
     mann.schritt(dt);
     const F = k.steuerung.fuss, Gr = k.gegner?.gruppen || [], letzte = Gr[Gr.length - 1];
     if (!L.gesagt('bruecke.erst') && !L.merke('bruecke_klar', 'bruecke_fertig') && !G.offen && !k.waffen.imKampf() && k.eingabe.gefangen && auf.rottmeister && Math.hypot(F.x - 36.5, F.z - 43.4) < 3.6 && F.y > 1.8) { bruecke(); L.sagen('bruecke.erst'); }
     ruheT = gefallen(letzte) ? ruheT + dt : 0;   // kurz warten: das Höllengefäß steht noch einmal auf
-    if ((letzte?.zustand === 'besiegt' || ruheT > 5) && !L.merke('bruecke_fertig')) {
+    brecherRufe();
+    if ((letzte?.zustand === 'besiegt' || ruheT > 5) && (!k.boss || k.boss.besiegt || k.boss.uebergangen) && !L.merke('bruecke_fertig')) {
+      if (!k.boss?.besiegt) k.boss?.endzustand();   // an ihm vorbeigelaufen: dann bleibt er unten
       const wie = L.merke('bruecke_klar'); mann.heim();
       zeigen(L.wirken({ merke: 'bruecke_fertig', stufe: { bruecke: 'gehalten' }, geben: { xp: 200, taler: 80 }, ...(wie ? {} : { ruf: { rom: 1, stadt: 1 } }), chronik: wie ? 'Die Brücke hat gehalten.' : 'Du hast die Brücke allein freigekämpft.' }, 'bruecke_fertig'));
       if (wie) U.sagen('Sie steht! Die Brücke steht!', rufer()); else U.sagen('Allein. Und keiner hat es gesehen.');

@@ -143,6 +143,10 @@ const wolkenDecke = dir => {
   return { uv, h, gross, dichte };
 };
 
+// Ein Dreieck über das ganze Bild statt eines Würfels um die Kamera: Lag eine Würfelkante genau in der Bildmitte, rechnete die Tiefe an der
+// Schnittkante (w = 0) falsch, und der Himmel deckte für ein Bild alles zu, was weiter weg war (Weißblitz)
+const vollbild = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); return g; };
+
 export class Himmel {
   constructor(szene) {
     const teil = (geo, mat, ordnung) => {
@@ -150,16 +154,17 @@ export class Himmel {
       m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = ordnung; m.raycast = () => {}; m.name = 'himmel';
       szene.add(m); return m;
     };
-    this.kuppel = teil(new T.BoxGeometry(2, 2, 2), this.kuppelMaterial(), 9000);   // letztes der festen Teile
+    this.kuppel = teil(vollbild(), this.kuppelMaterial(), 9000);   // letztes der festen Teile
     this.sterne = teil(sternGeometrie(), this.sternMaterial(), -30);               // erste der durchsichtigen
     this.mond = teil(new T.PlaneGeometry(2, 2), this.mondMaterial(), -29);
   }
 
   kuppelMaterial() {
     const m = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, depthWrite: false, fog: false });
-    m.vertexNode = ganzHinten(positionGeometry);
+    m.vertexNode = vec4(positionGeometry.xy, 0.999999, 1);
+    const strahl = TSL.varying(TSL.cameraWorldMatrix.mul(vec4(TSL.cameraProjectionMatrixInverse.mul(vec4(positionGeometry.xy, 1, 1)).xyz, 0)).xyz);
     m.colorNode = TSL.Fn(() => {
-      const dir = normalize(positionGeometry).toVar();
+      const dir = normalize(strahl).toVar();
       const grund = himmelGrund(dir).toVar();
       const W = wolkenDecke(dir);
       // Rand zum Gestirn hin hell, abgewandte Seite dunkel: Dichte ein Stück weiter zum Licht vergleichen

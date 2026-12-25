@@ -2,7 +2,7 @@
 // Mit „Wechsel an“ läuft die Uhr von selbst (ein ganzer Tag in DAUER Sekunden), sonst bleibt es bei der gewählten Zeit.
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
-import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.120';
+import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.122';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
 const DAUER = 20 * 60;            // Sekunden für 24 Stunden
@@ -61,6 +61,7 @@ export class Tageszeit {
     this.fremd = false;               // zu zweit als Gast: der Ersteller des Raums bestimmt die Zeit (nichts speichern)
     this.hell = null;
     this.nachtHell = 1;               // je Karte: dunkle Karten (dunkler Boden, Wald) brauchen nachts mehr Mond- und Himmelslicht
+    this.sturm = null;                // Sandsturm: { k: 0 … 1, farbe, sicht: Anteil der Sicht bei k = 1 } (kampf/sturm.js)
     this.stimmung = null;             // je Insel: { farbe, nachtFarbe?, tag, nacht, nah, fern, himmel, boden, licht } (Grafik-Ziel)
     this.c = Object.fromEntries(FARBEN.map(k => [k, new T.Color()]));
     this.anwenden();
@@ -126,12 +127,15 @@ export class Tageszeit {
     if (daemmer > 0) { vergrauen(c.horizont, 0.62 * daemmer); vergrauen(c.oben, 0.45 * daemmer); vergrauen(c.zenit, 0.25 * daemmer); vergrauen(c.wolkeDunkel, 0.3 * daemmer);
       // danach in die Abendfarbe der Insel (abend), sonst stand die Furt in der Dämmerung grau wie Beton
       if (st?.abend) { const f = farbe(st.abend); toenen(c.horizont, f, 0.4 * daemmer); toenen(c.oben, f, 0.25 * daemmer); } }
-    const nachts = 1 - glatt(-0.22, 0.02, h), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts), staerke = zahl('staerke');
+    // Sandsturm (kampf/sturm.js): die ganze Luft nimmt die Farbe des Sands an, das Gestirn dringt kaum durch
+    const S = this.sturm, sk = S?.k > 0.002 ? S.k : 0;
+    if (sk) { toenen(c.horizont, S.farbe, sk); toenen(c.zenit, S.farbe, sk * 0.9); toenen(c.schein, S.farbe, sk * 0.6); toenen(c.wolkeHell, S.farbe, sk); toenen(c.wolkeDunkel, S.farbe, sk); toenen(c.oben, S.farbe, sk * 0.6); toenen(c.unten, S.farbe, sk * 0.4); toenen(c.seite, S.farbe, sk * 0.7); toenen(c.licht, S.farbe, sk * 0.45); }
+    const nachts = 1 - glatt(-0.22, 0.02, h), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts), staerke = zahl('staerke') * (1 - 0.55 * sk);
     LUFT.horizont.value.copy(c.horizont); LUFT.zenit.value.copy(c.zenit);
     LUFT.wolkeHell.value.copy(c.wolkeHell); LUFT.wolkeDunkel.value.copy(c.wolkeDunkel);
     LUFT.schein.value.copy(c.schein).multiplyScalar(1 - 0.72 * nachts);
-    LUFT.bedeckt.value = zahl('bedeckt') + (st?.wolken ?? 0); LUFT.sterne.value = nachts; LUFT.mond.value = nachts;
-    LUFT.sicht.value = zahl('sicht') * (st?.sicht ?? 1);
+    LUFT.bedeckt.value = zahl('bedeckt') + (st?.wolken ?? 0) + 0.5 * sk; LUFT.sterne.value = nachts; LUFT.mond.value = nachts;
+    LUFT.sicht.value = zahl('sicht') * (st?.sicht ?? 1) * (sk ? Math.pow(S.sicht, sk) : 1);
     if (g.nachbild) g.nachbild.U.BELICHTUNG.value = zahl('belichtung') * (st?.belichtung ?? 1);
     g.himmel.color.copy(c.oben); g.himmel.groundColor.copy(c.unten); g.himmel.seite.copy(c.seite);
     g.himmel.intensity = g.himmel.voll = hemi;

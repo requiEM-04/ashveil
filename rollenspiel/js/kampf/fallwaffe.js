@@ -2,7 +2,7 @@
 // bleibt flach liegen. Gerechnet als Stab aus zwei Punkten (Enden) mit festem Abstand; nur Bild, keine Kollision.
 // Beim Wecken oder Schlafen kommt sie mit zurueck() wieder an ihren Halter.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.120';
+import { R, NUR_WELT } from '../physik.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const SCHWERE = 13, TAKT = 1 / 120, DICKE = 0.025;
@@ -13,9 +13,9 @@ export const ENDEN = {
 };
 
 export class FallWaffe {
-  // w: Eintrag aus held.waffen { obj, halter }; fuss: Höhe der Füße; nach: s bis die Hand sie loslässt
-  constructor(szene, w, welt, enden, { fuss = 0, nach = 0.18, tempo = 4 } = {}) {
-    Object.assign(this, { szene, w, welt, enden, fuss, nach, tempo, t: 0, los: false, ruht: false, rest: 0, gesunken: 0 });
+  // w: Eintrag aus held.waffen { obj, halter }; fuss: Höhe der Füße; nach: s bis die Hand sie loslässt; wurf: Schwung zur Seite (m/s), damit er nicht auf sie fällt
+  constructor(szene, w, welt, enden, { fuss = 0, nach = 0.18, tempo = 4, wurf = null } = {}) {
+    Object.assign(this, { szene, w, welt, enden, fuss, nach, tempo, wurf, t: 0, los: false, ruht: false, rest: 0, gesunken: 0 });
     this.A = V(); this.B = V(); this.pa = V(); this.pb = V(); this.va = V(); this.vb = V(); this.boden = [0, 0]; this.bodenT = 0;
     const o = w.obj; this.heim = { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), eltern: o.parent };
     this.lage(this.pa, this.pb);
@@ -50,6 +50,7 @@ export class FallWaffe {
   loesen() {
     this.los = true;
     this.va.clampLength(0, this.tempo); this.vb.clampLength(0, this.tempo * 1.4); this.va.y = Math.min(this.va.y, 0.8); this.vb.y = Math.min(this.vb.y, 1.2);   // fällt, fliegt nicht hoch
+    if (this.wurf) { this.va.multiplyScalar(0.4).add(this.wurf); this.vb.multiplyScalar(0.4).addScaledVector(this.wurf, 1.25); }
     this.lang = this.A.distanceTo(this.B); this.d = this.B.clone().sub(this.A).normalize();
     this.szene.attach(this.w.obj);
     this.q = this.w.obj.quaternion.clone();

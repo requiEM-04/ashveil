@@ -4,9 +4,10 @@
 // Der Shader ist für alle gleich (ein Programm, nur andere Werte und Bilder): grobe Farbflecken und Regenfahnen in Weltlage brechen die
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.120';
-import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.120';
-import { bildHolen } from './handy_bilder.js?v=n0.120';
+import { rauschTextur } from './rauschen.js?v=n0.122';
+import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.122';
+import { bildHolen } from './handy_bilder.js?v=n0.122';
+import { DURCHGANG } from './durchgang.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
@@ -68,7 +69,31 @@ const STOFFE = {
   altartuch:    { tex: 'leinen', gross: 0.4, norm: 0.35, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, ton: [0.72, 1.05, 1.15] },
   blut:         { tex: 'putz', gross: 0.8, norm: 0.05, moos: 0, fuss: 0, flecken: 0.2, fahnen: 0, rauh: 0.18, oben: 0, ton: [0.22, 0.012, 0.012] },
   sack:         { tex: 'leinen', gross: 0.34, norm: 0.8, moos: 0, fuss: 0.5, fahnen: 0, ton: [0.62, 0.52, 0.4] },
+  // Region 2, Wadi Zahir: alles trocken, kein Moos; unten zieht Staub statt Nässe hoch (Bilder in modelle/wadi/stoffe/)
+  ...Object.fromEntries(Object.entries({
+    sandfels:    { gross: [6.4, 5.2], norm: 1.5, flecken: 0.55, fahnen: 0.25 },
+    sandquader:  { gross: 3.0, norm: 1.3, flecken: 0.6, fahnen: 0.4 },
+    sandplatten: { gross: 2.6, norm: 1.1, flecken: 0.6 },
+    sandstein:   { gross: 2.4, norm: 1.1, flecken: 0.5, fahnen: 0.2 },
+    lehmbau:     { gross: 2.2, norm: 1.0, flecken: 0.7, fahnen: 0.12, ton: [1.02, 0.98, 0.92] },
+    kalk:        { gross: 3.2, norm: 0.8, flecken: 0.4, fahnen: 0.6, ton: [1.08, 1.02, 0.92] },
+    palmrinde:   { gross: [1.0, 1.0], norm: 1.4, flecken: 0.5 },
+    // Insel 14, das Hospiz: geweißte Wand und Fliesen aus Sternen und Kreuzen, beide selbst gerechnet (region2/werkzeug/stoffe14.py)
+    kalkwand:    { gross: 4.0, norm: 0.9, flecken: 0.35, fahnen: 0.32, ton: [1.0, 0.97, 0.91] },
+    mosaik:      { gross: 1.2, norm: 0.9, flecken: 0.3, fahnen: 0.12, fuss: 0.08 },
+  }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, sand: n.startsWith('sand'), moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
+  haartuch:     { tex: 'leinen', gross: 0.42, norm: 0.7, moos: 0, fuss: 0.1, flecken: 0.4, fahnen: 0, oben: 0, durch: 0.2, ton: [0.2, 0.155, 0.12] },
+  tuch_bunt:    { tex: 'leinen', gross: 0.34, norm: 0.4, moos: 0, fuss: 0, flecken: 0.35, fahnen: 0, oben: 0, durch: 0.3 },
+  fliesen:      { tex: 'eisen', gross: 0.9, norm: 0.2, moos: 0, fuss: 0.1, flecken: 0.35, fahnen: 0.2, oben: 0, rauh: 0.42, ton: [9, 9.6, 10.4] },
+  // Palmwedel und Schilf: Farbe aus der Geometrie, UV.y = Abstand von der Krone (weht)
+  palmblatt:    { tex: 'stroh', gross: 0.7, norm: 0.35, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, durch: 0.5, wind: 0.35, ton: [1.5, 1.6, 1.9] },
+  brunnenschilf: { tex: 'stroh', gross: 0.7, norm: 0.3, moos: 0, fuss: 0, flecken: 0.3, fahnen: 0, oben: 0, durch: 0.4, wind: 0.5, ton: [1.3, 1.25, 1.2] },
+  tonkrug:      { tex: 'lehm', gross: 0.6, norm: 0.4, moos: 0, fuss: 0.1, flecken: 0.5, fahnen: 0.1, oben: 0, ton: [1.9, 1.35, 0.95] },
+  // faules Wachs der Siegel: speckig, glimmt in den Mulden
+  faulwachs:    { tex: 'putz', gross: 1.1, norm: 1.1, moos: 0, fuss: 0, flecken: 0.7, fahnen: 0, oben: 0, rauh: 0.42, ton: [0.62, 0.52, 0.2] },
 };
+// Farbton von Fels und Sand auf der Insel (regionen.js sand), elbfurt.js setzt ihn beim Laden: ein Stoff, je Schlucht eine andere Farbe
+export const SANDTON = T.TSL.uniform(new T.Vector3(1, 1, 1));
 // Klosterbauten haben Quader statt Bruchstein
 const KLOSTER = /^(kreuzgang|kirchdach|apsis|krypta)/;
 
@@ -101,8 +126,13 @@ function bild(datei, farbe, voll = false) {
 
 // Bilder für elbfurt.js. Das Modul wird je Insel frisch geladen, hier bleiben sie liegen: vorher lud jeder Inselwechsel die zehn Bodenbilder
 // neu und die alten blieben im Grafikspeicher (rund 50 MB je Wechsel). machen() liefert das Bild oder ein Versprechen darauf.
-const DAUERBILD = new Map();
-export function dauerBild(name, machen) { if (!DAUERBILD.has(name)) DAUERBILD.set(name, machen()); return DAUERBILD.get(name); }
+const DAUERBILD = new Map();   // name → { wert, lauf: zuletzt gebraucht in diesem Durchgang }
+export function dauerBild(name, machen) {
+  let e = DAUERBILD.get(name); if (!e) DAUERBILD.set(name, e = { wert: machen() });
+  e.lauf = DURCHGANG.nummer; return e.wert;
+}
+// Böden, die diese Insel nicht braucht: start.js nimmt sie von der Grafikkarte. Das Bild selbst bleibt, three.js lädt es bei Bedarf neu hoch
+export const dauerBilderAlt = () => [...DAUERBILD.values()].filter(e => e.lauf < DURCHGANG.nummer && e.wert?.isTexture).map(e => e.wert);
 // Was nur zu einer Insel gehört (Bodenmaske, Flusstiefe): start.js gibt es frei, sobald die nächste Insel steht
 export const INSEL_BILDER = new Set();
 
@@ -146,6 +176,7 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   let c = f.rgb.mul(U.ton).mul(fleck.mul(0.55).add(1));
   c = mix(c, c.mul(vec3(1.1, 1.0, 0.84)), clamp(r1.b.sub(0.45).mul(3), 0, 1).mul(U.flecken));   // warme Stellen
   if (fahne) c = c.mul(float(1).sub(fahne.mul(0.5)));
+  if (s.sand) c = c.mul(SANDTON);
   c = c.mul(float(1).sub(fuss.mul(0.45)));
   if (bunt) c = c.mul(vertexColor().rgb);
   const dr = smoothstep(0.38, 0.62, r1.g.mul(0.55).add(r1.r.mul(0.35)).add(float(1).sub(h).mul(0.42)).add(U.dreck.mul(0.3)).sub(0.4)).mul(smoothstep(0, 0.1, U.dreck));

@@ -1,11 +1,11 @@
 // Beutel und Ausrüstung des Helden: Taler, Sachen, Heiltränke (Taste 1), Beute von Gegnern, großen Gegnern und Truhen. Daten: sachen.js.
 // Drei Plätze wirken über waffen.fk.gaben auf den Kampf. Speicher (stand.js): Bereiche „beutel“ und „ausruestung“. Jeder Spieler hat seinen eigenen.
 // Dienste für andere Bausteine: geben, hat, nehmen, zahlen, taler, bonus (unten); markt() kommt aus markt.js.
-import { bereich, sichern } from './stand.js?v=n0.120';
-import { heldtafel } from './heldtafel.js?v=n0.120';
-import { Beutebild } from './beutebild.js?v=n0.120';
-import { spiele } from '../kampf/toene_datei.js?v=n0.120';
-import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.120';
+import { bereich, sichern } from './stand.js?v=n0.122';
+import { heldtafel } from './heldtafel.js?v=n0.122';
+import { Beutebild } from './beutebild.js?v=n0.122';
+import { spiele } from '../kampf/toene_datei.js?v=n0.122';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, PROBEN, BEUTE, BOSSBEUTE, TRUHENBEUTE, BILDER, titel, wirkung } from './sachen.js?v=n0.122';
 
 const GOLD = '#e8cf94', MEISTER = 25;   // Taler je Stufe nach der letzten Talentwahl (Stufe 7)
 export const beutelStand = () => bereich('beutel', { taler: 0, sachen: [], traenke: 1, geholt: {}, neu: [] });
@@ -56,25 +56,26 @@ export function beutel(k) {
   const trinken = () => {
     const b = beutelStand();
     if (warte > 0 || b.traenke < 1 || zustand.leben >= zustand.max) { el.classList.remove('nein'); void el.offsetWidth; el.classList.add('nein'); return; }
-    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
+    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil * (1 + gaben.wert('trank'))); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
   };
 
   // ---------- Beute ----------
   const talerMal = n => Math.round(n * (1 + gaben.wert('taler')));
-  const fallen = (p, art, nehmen, i = 0) => {
-    const w = Math.random() * 6.28, r = 0.5 + i * 0.35, von = p.clone(); von.y += 0.9;
+  const fallen = (p, art, nehmen, i = 0, weit = 0.5) => {
+    const w = Math.random() * 6.28, r = weit + i * 0.35, von = p.clone(); von.y += 0.9;
     const q = p.clone(); q.x += Math.cos(w) * r; q.z += Math.sin(w) * r; q.y += 0.6; const boden = waffen.boden(q, 6) || p.clone(); boden.y += 0.01;
     bild.neu({ von, boden, art, nehmen });
   };
-  const besiegt = (ziel, folge) => {
+  const besiegt = (ziel, folge, spaeter = false) => {
     const B = BEUTE[ziel.art] || (ziel.w?.magier && BEUTE.magister); if (!B || !ziel.p) return;
+    if (B.nach && !spaeter) { setTimeout(() => { try { besiegt(ziel, folge, true); } catch (e) { /* Insel schon verlassen */ } }, B.nach * 1000); return; }
     const b = beutelStand(), n = talerMal(wuerfel(B.taler)); let i = 0;
-    fallen(ziel.p, 'taler', () => D.geben({ taler: n }), i++);
-    if (Math.random() < (B.trank || 0)) fallen(ziel.p, 'trank', () => D.geben({ trank: 1 }), i++);
+    fallen(ziel.p, 'taler', () => D.geben({ taler: n }), i++, B.weit);
+    if (ziel.platz?.trank || Math.random() < (B.trank || 0)) fallen(ziel.p, 'trank', () => D.geben({ trank: 1 }), i++, B.weit);
     const frei = (B.aus || []).filter(id => !b.sachen.includes(id)), sicher = B.sicher && !b.geholt[ziel.art] && !b.sachen.includes(B.sicher) ? B.sicher : null;
     if (sicher) { b.geholt[ziel.art] = 1; sichern('beutel'); }
-    const s = sicher || (frei.length && Math.random() < (B.sache || 0) ? frei[Math.floor(Math.random() * frei.length)] : null);
-    if (s) fallen(ziel.p, 'sache', () => D.geben({ sache: s }), i++);
+    const s = sicher || (frei.length && Math.random() < (B.sache || 0) * (1 + gaben.wert('fund')) ? frei[Math.floor(Math.random() * frei.length)] : null);
+    if (s) fallen(ziel.p, 'sache', () => D.geben({ sache: s }), i++, B.weit);
   };
   // Truhen und Beute der Karte: jede einmal je Held
   const truhe = b => { const T = TRUHENBEUTE[b.merke], s = beutelStand(); if (!T || s.geholt[b.merke]) return; s.geholt[b.merke] = 1; sichern('beutel'); setTimeout(() => D.geben({ ...T, taler: talerMal(T.taler || 0) }), 900); };

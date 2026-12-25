@@ -1,5 +1,5 @@
-// Schlussbild des ersten Akts: die Kamera steigt über dem Lager auf und sieht zur Stadt, dazu Zeile für Zeile, was der Held entschieden hat.
-// Leertaste oder Klick zeigt gleich alles, danach geht es weiter. Man bleibt im Lager und kann weiterspielen.
+// Schlussbild eines Akts: die Kamera steigt auf (Akt 1 über dem Lager, Akt 2 über dem Bach der alten Quelle), dazu Zeile für Zeile, was der
+// Held entschieden hat. Leertaste oder Klick zeigt gleich alles, danach geht es weiter. Man bleibt auf der Insel und kann weiterspielen.
 import * as T from 'drei';
 
 const DAUER = 26, TAKT = 2.3;   // s Fahrt, s je Zeile
@@ -17,7 +17,7 @@ export class Schluss {
     if (this.an) return; this.an = true; this.t = 0; this.alle = false;
     const l = [el('p', 'sl-ort', ort), el('h2', '', titel), ...zeilen.map(z => el('p', 'sl-zeile', z)), el('p', 'sl-ende', ende)];
     l.forEach((e, i) => { e.style.animationDelay = (0.9 + i * TAKT * (i > 1 ? 1 : 0.6)) + 's'; }); this.fertig = 0.9 + l.length * TAKT;
-    this.f.classList.remove('alle'); this.f.replaceChildren(el('div', 'sl-blatt'), el('p', 'sl-weiter', 'Leertaste')); this.f.firstChild.append(...l);
+    this.f.classList.remove('alle'); this.f.replaceChildren(el('div', 'sl-blatt'), el('p', 'sl-weiter', globalThis.HANDY?.an ? 'Tippen' : 'Leertaste')); this.f.firstChild.append(...l);
     this.tafel = this.k.tafeln.auf({ el: this.f, beiZu: () => { this.an = false; document.body.classList.remove('im-gespraech', 'im-schluss'); } });
     document.body.classList.add('im-gespraech', 'im-schluss');
   }

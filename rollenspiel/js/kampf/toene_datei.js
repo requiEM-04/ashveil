@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.120';
+import { ausgang } from '../../../js/klang.js?v=n0.122';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -33,7 +33,7 @@ const LISTE = {
   wasser_wurf: ['wasser_wurf', 1, 0.85], wasser_einschlag: ['wasser_einschlag', 1, 1.18], wasser_welle: ['wasser_welle', 1, 0.98],   // *
   erde_wurf: ['erde_wurf', 1, 0.95], erde_einschlag: ['erde_einschlag', 2, 1.05], erdwall: ['erdwall', 1, 0.91],   // *
   blut_wurf: ['blut_wurf', 1, 0.96], blut_ring: ['blut_ring', 1, 1.05],   // *
-  blut_strahl: ['blut_strahl', 1, 1.05],   // Runde 13.12.: Mischung aus Druckstrahl + Matsch-Strom (Colinis Sterne 2 + 3)
+  blut_strahl: ['blut_strahl', 1, 1.05],   // Runde 13.12.: Mischung aus Druckstrahl + Matsch-Strom
   // neu: Bewegung
   luft_dash: ['luft_dash', 3, 0.85], rutschen: ['rutschen', 1, 0.64],
   // neu: Krieger (Schwert)
@@ -60,8 +60,34 @@ const LISTE = {
   blut_explosion: ['blut_explosion', 1, 1.47], blut_kette: ['blut_kette', 1, 1.41], blut_ulti: ['blut_ulti', 1, 1.57],
   // Insel 6: gesprungene Glocke des Glockenleibs (selbst erzeugt, insel6/werkzeug/glocke_ton.py), Pegel wie große Einschläge
   glocke: ['glocke', 2, 1.15],
+  // Große Gegner, Insel 8 Brückenbrecher (CC0-Schichten über eigenem Körper, inhalt-akt1/grosse-gegner/werkzeug/riesen_ton.py)
+  brecher_ramme: ['brecher_ramme', 2, 1.92], brecher_tritt: ['brecher_tritt', 3, 1.88], brecher_kette: ['brecher_kette', 2, 1.38], brecher_aechzen: ['brecher_aechzen', 3, 0.88],
+  brecher_kettenriss: ['brecher_kettenriss', 1, 2.11], brecher_stein: ['brecher_stein', 2, 0.81], brecher_glas: ['brecher_glas', 1, 1.35], brecher_bruell: ['brecher_bruell', 1, 0.84],
+  // Konstrukt (gleiches Werkzeug)
+  konstrukt_schwung: ['konstrukt_schwung', 2, 0.81], konstrukt_schlag: ['konstrukt_schlag', 2, 2.07], konstrukt_tritt: ['konstrukt_tritt', 3, 1.43], konstrukt_eisen: ['konstrukt_eisen', 3, 1.67], konstrukt_glas: ['konstrukt_glas', 2, 1.69], konstrukt_aechzen: ['konstrukt_aechzen', 2, 0.75], konstrukt_erwacht: ['konstrukt_erwacht', 1, 0.74],
+  // Insel 9 Kanonenträger (gleiches Werkzeug)
+  traeger_tritt: ['traeger_tritt', 3, 1.81], traeger_schuss: ['traeger_schuss', 2, 1.50], traeger_lunte: ['traeger_lunte', 2, 0.79], traeger_laden: ['traeger_laden', 1, 0.97], traeger_gitter: ['traeger_gitter', 2, 0.92], traeger_zange: ['traeger_zange', 2, 1.08],
+  traeger_aechzen: ['traeger_aechzen', 2, 0.60], traeger_kern: ['traeger_kern', 1, 0.69], traeger_bersten: ['traeger_bersten', 1, 1.04], traeger_knall: ['traeger_knall', 1, 1.33], traeger_rohr: ['traeger_rohr', 1, 1.46], traeger_verpufft: ['traeger_verpufft', 1, 0.62],
+  // neu: Siegelkoloss (B3): Zedernbalken, Hanfseile, Wachs, Wasser, die Kehlen der Toten, Fliegen
+  koloss_tritt: ['koloss_tritt', 3, 1.69], koloss_schlag: ['koloss_schlag', 2, 1.74], koloss_riss: ['koloss_riss', 1, 1.06], koloss_schwung: ['koloss_schwung', 2, 0.86], koloss_aechzen: ['koloss_aechzen', 3, 0.87], koloss_schrei: ['koloss_schrei', 2, 0.82], koloss_siegel: ['koloss_siegel', 2, 1.17],
+  koloss_wachs: ['koloss_wachs', 2, 1.31], koloss_brust: ['koloss_brust', 1, 1.43], koloss_eisen: ['koloss_eisen', 1, 1.41], koloss_fliegen: ['koloss_fliegen', 1, 0.76], koloss_schleifen: ['koloss_schleifen', 1, 0.73], koloss_glas: ['koloss_glas', 1, 1.42], koloss_sturz: ['koloss_sturz', 1, 1.35],
+  // neu: Wasserträger: nasse Füße, Holzeimer am Seil, Ziegenhaut, faules Wasser, eine Kehle voll davon
+  wtraeger_tritt: ['wtraeger_tritt', 3, 0.97], wtraeger_schleifen: ['wtraeger_schleifen', 2, 0.60], wtraeger_schlag: ['wtraeger_schlag', 2, 1.17], wtraeger_schwung: ['wtraeger_schwung', 2, 0.73], wtraeger_gurgeln: ['wtraeger_gurgeln', 3, 0.59], wtraeger_wuergen: ['wtraeger_wuergen', 2, 0.95], wtraeger_strahl: ['wtraeger_strahl', 1, 0.77],
+  wtraeger_platsch: ['wtraeger_platsch', 1, 1.22], wtraeger_platzt: ['wtraeger_platzt', 2, 1.11], wtraeger_spritzer: ['wtraeger_spritzer', 3, 0.94], wtraeger_trinken: ['wtraeger_trinken', 2, 0.61], wtraeger_schrei: ['wtraeger_schrei', 2, 1.02], wtraeger_schalen: ['wtraeger_schalen', 1, 0.93], wtraeger_sturz: ['wtraeger_sturz', 1, 1.17],
+  // neu: Fliegenmaske: tausend Flügel, eine Holzmaske mit gläsernen Augen, ein hohler Ruf durch den Rüssel
+  fmaske_formen: ['fmaske_formen', 2, 0.79], fmaske_ruf: ['fmaske_ruf', 2, 0.94], fmaske_summen: ['fmaske_summen', 2, 0.52], fmaske_schlag: ['fmaske_schlag', 2, 1.35], fmaske_fegen: ['fmaske_fegen', 1, 0.82], fmaske_rasen: ['fmaske_rasen', 1, 0.85], fmaske_wirbel: ['fmaske_wirbel', 1, 0.65],
+  fmaske_ring: ['fmaske_ring', 2, 0.74], fmaske_speer: ['fmaske_speer', 3, 1.30], fmaske_knackt: ['fmaske_knackt', 2, 1.68], fmaske_splittert: ['fmaske_splittert', 2, 1.60], fmaske_sturz: ['fmaske_sturz', 2, 1.64], fmaske_stille: ['fmaske_stille', 1, 0.98],
+  // neu: Krugwerfer: Tonkrug, faules Wasser, Atem hinter einer Maske mit Rüssel
+  krug_heben: ['krug_heben', 2, 0.66], krug_wurf: ['krug_wurf', 2, 0.76], krug_bricht: ['krug_bricht', 2, 1.93], krug_spritzt: ['krug_spritzt', 3, 0.72], pfleger_atem: ['pfleger_atem', 3, 0.70],
+  // neu: Siecher: nasse Kehle, praller Bauch
+  siech_atem: ['siech_atem', 3, 0.50], siech_stoss: ['siech_stoss', 2, 0.61], siech_wuergt: ['siech_wuergt', 2, 0.79], siech_speit: ['siech_speit', 2, 0.62], siech_prall: ['siech_prall', 2, 0.64], siech_blaeht: ['siech_blaeht', 2, 1.02], siech_platzt: ['siech_platzt', 2, 1.13],
+  laeufer_klingen: ['laeufer_klingen', 2, 0.64], laeufer_sturm: ['laeufer_sturm', 2, 0.69], laeufer_rutscht: ['laeufer_rutscht', 2, 0.67], laeufer_keucht: ['laeufer_keucht', 2, 0.56], laeufer_schnitt: ['laeufer_schnitt', 2, 0.76], laeufer_satz: ['laeufer_satz', 2, 0.57], laeufer_atem: ['laeufer_atem', 3, 0.59],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
+  // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
+  sturm_wind: ['sturm_wind', 1, 0.20], sturm_boe: ['sturm_boe', 2, 0.55], sturm_horn: ['sturm_horn', 2, 0.63], sturm_splittert: ['sturm_splittert', 1, 0.70],
+  // Die alte Quelle (selbst erzeugt, region2/werkzeug/quelle_ton.py): der Sturz aus dem Quellmund als Schleife, das Bersten des Wachses
+  quelle_sturz: ['quelle_sturz', 1, 0.25], quelle_bricht: ['quelle_bricht', 1, 1.07],
   // Feuerstellen (selbst erzeugt, sound/werkzeug/lagerfeuer.py): Fauchen und Knistern als Schleife, einzelne Knacker zum Funkenstoß
   lagerfeuer: ['lagerfeuer', 2, 0.45], scheit: ['scheit', 3, 0.6],
 };
@@ -77,8 +103,8 @@ const MOMENTE = {
   misslungen: [['misslungen', 1, 0.42], ['misslungen_b', 1, 0.62]],
   steinplatte: [['steinplatte', 1, 0.62], ['steinplatte_b', 1, 0.63]],
 };
-// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen). Die Würfel bleiben stumm, bis es einen Klang aus echten Würfel-Aufnahmen gibt
-export const MOMENT_WAHL = { taler: 1, sache: 1, truhe: 1, trank: 1, wuerfel: 0, gelungen: 1, misslungen: 1, steinplatte: 1 };
+// 1 = links, 2 = rechts, 0 = stumm (dann wird auch nichts geladen). Alle stumm: schwer zu erkennen, sie werden neu gebaut
+export const MOMENT_WAHL = { taler: 0, sache: 0, truhe: 0, trank: 0, wuerfel: 0, gelungen: 0, misslungen: 0, steinplatte: 0 };
 for (const [n, f] of Object.entries(MOMENTE)) if (MOMENT_WAHL[n]) LISTE[n] = f[MOMENT_WAHL[n] - 1];
 // Unterton (15.12., Vorbild-Videos: dort liegen 38–58 % der Energie unter 60 Hz, bei unseren Dateien im Mittel 14 %):
 // Tiefbass-Schicht unter Treffern und allem, was größer ist, genau die Formel der Hörprobe (sound/werkzeug/unterton.py).
@@ -96,12 +122,12 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
-    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden',
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas krug_bricht traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

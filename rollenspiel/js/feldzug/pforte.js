@@ -1,12 +1,12 @@
 // Die Steinplatte in der Pforte zur Krypta (Insel 3): zu, bis der Held die Zeichen kennt oder liest, dann sinkt sie in den Boden.
 // Jeder Spieler hat seine eigene Platte. Maße aus marker.pforteStein { p: [x, Fußhöhe, z], b, h, blick }, sonst die der jetzigen Pforte.
 import * as T from 'drei';
-import { festerQuader } from '../physik.js?v=n0.120';
-import { spiele } from '../kampf/toene_datei.js?v=n0.120';
+import { festerQuader } from '../physik.js?v=n0.122';
+import { spiele } from '../kampf/toene_datei.js?v=n0.122';
 
 const MASSE = { p: [-107.5, 13.95, -67.86], b: 1.9, h: 2.8, blick: 0 }, DICKE = 0.3, SINKEN = 2.4;
 
-// Eingeritztes Siegel aus Ringen, Bögen, Punkten und Kerben: bewusst keine Runen und keine Buchstaben, die Bedeutung legt Toto fest
+// Eingeritztes Siegel aus Ringen, Bögen, Punkten und Kerben: bewusst keine Runen und keine Buchstaben, die Bedeutung ist noch offen
 function zeichenBild() {
   const c = document.createElement('canvas'); c.width = 384; c.height = 512; const x = c.getContext('2d'); x.lineCap = 'round';
   const M = 192, N = 236, bogen = (a, b, r, von = 0, bis = Math.PI * 2) => { x.moveTo(a + r * Math.cos(von), b + r * Math.sin(von)); x.arc(a, b, r, von, bis); }, strich = (a, b, e, f) => { x.moveTo(a, b); x.lineTo(e, f); };

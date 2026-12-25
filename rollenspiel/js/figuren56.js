@@ -1,8 +1,8 @@
 // Figuren 5.6: je Klasse eine eigene, fertige Figur (Haut, Kleidung, Haar) und ihre eigene Waffe, dazu Gegner und Leute aus demselben Bau.
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
-import { figurDurchsicht } from './durchsicht.js?v=n0.120';
-import { bildKleiner } from './handy_bilder.js?v=n0.120';
+import { figurDurchsicht } from './durchsicht.js?v=n0.122';
+import { bildKleiner } from './handy_bilder.js?v=n0.122';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
 // groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
@@ -94,6 +94,9 @@ async function verkleinern(szene, kante) {
 // auf dem Handy kommen die Bilder schon klein an (handy_bilder.js), Gegner und Leute noch eine Stufe kleiner
 const HANDY = globalThis.HANDY;
 const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => HANDY?.an ? Math.min(w, HANDY.werte.gegner) : Math.min(w, w > 1024 ? 768 : 512);
+
+// Große Gegner mit eigenem Modell (riese.js, glockenleib.js): auf „leicht“ höchstens 1024 je Bild (der Siegelkoloss kostete sonst 90 MB)
+export const grosserKleiner = szene => LEICHT ? verkleinern(szene, HELD_KANTE) : null;
 
 /** Figur aus modelle/figuren56/ auf einen Helden oder Klon setzen; false, wenn die Datei fehlt */
 export async function figurAnziehen(loader, held, datei, groesse = 1, kante = GEGNER_KANTE) {

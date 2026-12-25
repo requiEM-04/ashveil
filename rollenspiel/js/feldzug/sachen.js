@@ -7,6 +7,7 @@ export const VERKAUF = 0.4;   // Anteil des Preises beim Verkaufen und für dopp
 
 const je = (klinge, schuetze, magier) => ({ krieger: klinge, schurke: klinge, schuetze, magier });
 // stufe: ab dieser Heldenstufe beim Händler; ohne stufe nur als Beute oder Belohnung. fest: nicht verkäuflich
+// markt: gibt es nur bei dem Händler, der diesen Markt führt (dienste.markt({ ort })), sonst bei allen
 export const SACHEN = {
   schliff: { platz: 'waffe', titel: je('Neuer Schliff', 'Feines Pulver', 'Frische Tinte'), werte: { schaden: 0.04 }, preis: 40, stufe: 1 },
   band: { platz: 'waffe', titel: 'Karmesinband', werte: { ulti: 0.15 }, preis: 80, stufe: 2 },
@@ -20,6 +21,18 @@ export const SACHEN = {
   ring: { platz: 'talisman', titel: 'Eisenring', werte: { sieg: 4 }, preis: 80, stufe: 2 },
   muenze: { platz: 'talisman', titel: 'Alte Münze', werte: { taler: 0.25 }, preis: 60 },
   sanduhr: { platz: 'talisman', titel: 'Kleine Sanduhr', werte: { abkling: 0.08 }, preis: 130, stufe: 4 },
+  kettenglied: { platz: 'talisman', titel: 'Glied der Rammkette', werte: { abkling: 0.06, ulti: 0.1 }, preis: 200, herkunft: 'Vom Brückenbrecher' },
+  wachs: { platz: 'talisman', titel: 'Gebrochenes Siegel', werte: { sieg: 5, schutz: 0.04 }, preis: 180, herkunft: 'Vom ersten Brunnen im Wadi Zahir' },
+  maske: { platz: 'talisman', titel: 'Staubmaske', werte: { lauf: 0.04, schutz: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
+  wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { schutz: 0.1, sieg: 3 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
+  glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { schaden: 0.05, sieg: 4 }, preis: 220, herkunft: 'Vom Kanonenträger' },
+  // Waren des Südens: der Händler vor dem Hospiz (Insel 14). So stark wie Beute von großen Gegnern, aber anders gemischt
+  damast: { platz: 'waffe', titel: je('Gewässerter Stahl', 'Gewundener Lauf', 'Goldtinte'), werte: { schaden: 0.1, abkling: 0.05 }, preis: 420, stufe: 5, markt: 'sueden' },
+  seide: { platz: 'ruestung', titel: 'Gesteppte Seide', werte: { schutz: 0.09, lauf: 0.05 }, preis: 380, stufe: 5, markt: 'sueden' },
+  perle: { platz: 'talisman', titel: 'Blaue Glasperle', werte: { sieg: 5, abkling: 0.05 }, probe: { bew: 1 }, preis: 340, stufe: 5, markt: 'sueden' },
+  schwefel: { platz: 'waffe', titel: 'Schwefelwachs', werte: { schaden: 0.1, ulti: 0.12 }, preis: 240, herkunft: 'Vom Siegelkoloss gebrochen' },
+  schale: { platz: 'talisman', titel: 'Messingschale', werte: { sieg: 5, lauf: 0.04 }, preis: 210, herkunft: 'Vom Wasserträger' },
+  facette: { platz: 'talisman', titel: 'Gläserne Facette', werte: { schaden: 0.04, abkling: 0.06 }, preis: 230, herkunft: 'Aus dem Auge der Fliegenmaske' },
   // Belohnungen fürs Archiv (Aufträge): vier Parteien, vier Talismane
   reliquie: { platz: 'talisman', titel: 'Reliquie', werte: { sieg: 7 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank aus Rom' },
   schutzzeichen: { platz: 'talisman', titel: 'Schutzzeichen', werte: { schutz: 0.06 }, probe: { wille: 1 }, fest: true, herkunft: 'Dank der Häuser der Weisheit' },
@@ -39,13 +52,18 @@ export const BEUTE = {
   hauptmann: { taler: [18, 28], trank: 0.25, sache: 0.2, aus: ['ring', 'leicht'] },
   magister: { taler: [30, 40], trank: 0.4, sicher: 'sanduhr' },
   besessener: { taler: [32, 45], trank: 0.4, sicher: 'ring' },
+  konstrukt: { taler: [26, 38], trank: 0.35, sache: 0.35, aus: ['ring', 'schliff'] },
+  krugwerfer: { taler: [9, 16], trank: 0.12, sache: 0.08, aus: ['pfote', 'muenze', 'leicht'] },
+  laeufer: { taler: [9, 15], trank: 0.12, sache: 0.08, aus: ['schliff', 'leicht', 'muenze'] },
+  siecher: { taler: [8, 14], trank: 0.14, sache: 0.06, aus: ['pfote', 'muenze', 'filz'], nach: 1.5, weit: 2.5 },   // nach: fällt erst, wenn er geplatzt ist (s), weit: neben die Lache (m)
 };
-export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' } };
+export const BOSSBEUTE = { glockenleib: { taler: 70, sache: 'glocke' }, apsis: { taler: 90, sache: 'harnisch' }, brueckenbrecher: { taler: 80, sache: 'kettenglied' }, brunnen: { taler: 80, sache: 'wachs' }, kanonentraeger: { taler: 90, sache: 'glutkern' }, gaerten: { taler: 90, sache: 'maske' }, siegelkoloss: { taler: 120, sache: 'schwefel' }, wassertraeger: { taler: 100, sache: 'schale' }, fliegenmaske: { taler: 110, sache: 'facette' }, schluchten: { taler: 100, sache: 'wachsrock' }, hospiz: { taler: 110, sache: 'schale' }, sturmbruecke: { taler: 120, sache: 'facette' }, quelle: { taler: 140, sache: 'schwefel' } };
 // Truhen der Inseln (truhen.js) und Beute der Karte, nach ihrem Schlüssel (merke)
 export const TRUHENBEUTE = {
   truhe_dach: { taler: 40, sache: 'kette' },
   truhe_waldweg: { taler: 20, trank: 1 }, truhe_furt: { taler: 15, sache: 'filz' }, truhe_friedhof: { taler: 25, trank: 1 }, truhe_kreuzgang: { taler: 25, trank: 1 }, truhe_krypta: { taler: 20, sache: 'muenze' },
   truhe_hof: { taler: 30, trank: 1 }, truhe_bruecke: { taler: 30, sache: 'leicht' }, truhe_vorstadt: { taler: 45, trank: 1 },
+  truhe_wadi: { taler: 45, trank: 1 }, truhe_gaerten: { taler: 50, trank: 1 }, truhe_schluchten: { taler: 65, trank: 1 }, truhe_hospiz: { taler: 70, trank: 1 }, truhe_safra: { taler: 75, trank: 1 }, truhe_quelle: { taler: 80, trank: 2 },
 };
 
 const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');

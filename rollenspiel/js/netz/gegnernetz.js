@@ -6,16 +6,17 @@
 //  Gäste: rechnen keine Gegner, sie zeigen sie 0,11 s versetzt weich (wie Mitspieler). Eigene Treffer zeigen sie sofort
 //    (Leiste, Aufleuchten, Erfahrung) und schicken sie an den Gastgeber, der sie anwendet und den Tod meldet.
 //  Geht der Gastgeber, übernimmt der nächste nach Eintrittszeit mit dem Stand, den er gerade zeigt.
-//  Während einer Welle (Phase nicht „ruhe“) treffen sich die Spieler nicht (mitspieler.friedlich).
+//  Auf den Inseln (kein Kampfplatz) treffen sich die Spieler nie, auf der Lichtung nicht, solange eine Welle läuft (mitspieler.friedlich).
 // Allein im Raum (oder ohne Verbindung) läuft alles wie vorher.
 import * as T from 'drei';
-import * as toene from '../kampf/toene_datei.js?v=n0.120';
-import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.120';
+import * as toene from '../kampf/toene_datei.js?v=n0.122';
+import { einmalAbtasten, clipAnwenden } from './spiegel.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2), r3 = x => +(+x).toFixed(3);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const ZUSTAND = ['jagen', 'angriff', 'erholen', 'taumeln', 'betaeubt', 'tot', 'aus', 'lauern', 'aufstehen', 'zielen', 'laden', 'wirken', 'rufen', 'weichen'];   // zielen, laden: Fernkämpfer (Adept); wirken, rufen: Zirkelmagister; weichen: Zurücktreten vor einem Hieb
+const GRUPPE = ['lauern', 'kampf', 'besiegt'];   // Zustand der festen Gruppen: Wellen und große Gegner warten darauf (nach), auch nach einer Übernahme
 const STUMM = { rauch() {}, ring() {}, blitz() {}, funken() {} };
 const VERSATZ = 110;
 // Treffer-Arten, die ein Gast an den Gastgeber weitergibt (gleiche Namen wie in gegner.js und ziele.js)
@@ -66,7 +67,7 @@ export class GegnerNetz {
 
     G.bewegen = (dt, ctx) => {
       this.rolleNeu();
-      if (this.rolle === 'gast') return this.folgen(dt);
+      if (this.rolle === 'gast') { G.sehen = this.helden(ctx); return this.folgen(dt); }   // sehen: nur fürs Bild (wohin ein Gegner schaut)
       if (this.rolle === 'wirt') { ctx = { ...ctx, helden: this.helden(ctx) }; this.gruppeBesiegt(dt, ctx.helden); }
       return o.bewegen(dt, ctx);
     };
@@ -79,7 +80,8 @@ export class GegnerNetz {
       if (this.rolle === 'wirt') this.ev.push({ a: 'x', i: this.i(g), r: g.todR });
     };
     G.abholen = () => { const m = o.abholen(); if (m && this.rolle === 'wirt') this.ev.push({ a: 'm', m }); return m; };
-    for (const n of AKTIONEN) G[n] = (g, ...args) => this.rolle === 'gast' ? this.gastAktion(n, g, args) : o[n](g, ...args);
+    // verweht: ein Schuss auf eine Welle, die weit weg noch lauert, tut im Sturm nichts, auch kein Festhalten und kein Ziehen (sturmbruecke.js)
+    for (const n of AKTIONEN) G[n] = (g, ...args) => g.gr?.verweht?.(g) ? null : this.rolle === 'gast' ? this.gastAktion(n, g, args) : o[n](g, ...args);
   }
 
   // Helden für die Gegner des Gastgebers: der eigene und alle Mitspieler, die man schon sieht (neueste Lage, nicht die versetzte)
@@ -120,6 +122,7 @@ export class GegnerNetz {
       // Übernehmen (der Gastgeber ist gegangen): was man gerade sieht, rechnet man ab jetzt selbst
       for (const g of this.gegner.liste) {
         if (!g.aktiv || g.tot) continue;
+        if (g.zustand === 'lauern') { g.t = Math.random() * 3; g.wander = null; g.wegI = 0; g.halt = 0; g.verdacht = 0; g.v.set(0, 0, 0); g.stoss.set(0, 0, 0); g.vorhersage = null; continue; }   // bleibt an seinem Platz
         if (g.zustand !== 'betaeubt' && g.zustand !== 'taumeln') g.zustand = 'jagen';
         g.angriff = null; g.token = false; g.pause = 0.6; g.v.set(0, 0, 0); g.stoss.set(0, 0, 0); g.vorhersage = null;
         g.schweif.an = false; g.held.einmalStop(); g.kapsel.bodenfang(true);
@@ -128,7 +131,7 @@ export class GegnerNetz {
     }
     for (const m of this.merk) for (const k in m) delete m[k];
   }
-  get friedlich() { return this.rolle !== 'allein' && this.gegner.phase !== 'ruhe'; }
+  get friedlich() { return this.rolle !== 'allein' && (this.gegner.phase !== 'ruhe' || !(this.gegner.platz.radius > 0)); }
 
   // ---------- Gast: Gegner folgen den Ständen des Gastgebers ----------
   folgen(dt) {
@@ -150,7 +153,7 @@ export class GegnerNetz {
     }
   }
 
-  // Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]; lebender Magier statt
+  // gr: je fester Gruppe eine Ziffer (GRUPPE). l: Stand vom Gastgeber: [i, x, y, z, blick, leben, zustand, eingesunken, zeitfaktor, schweif, todX, todZ]; lebender Magier statt
   // todX: { s: Schild-Anteil, b: offener Bannkreis [x, y, z, t, dauer] oder 0 } (gegner.magierZeichnen), andere Lebende dort
   // { z: 1 } (zaeh schon verbraucht) und/oder { st: Stufe } (wachsen)
   standNehmen(m, von) {
@@ -159,6 +162,7 @@ export class GegnerNetz {
     const G = this.gegner, jetzt = performance.now(), da = new Set();
     G.phase = m.ph; G.welle = m.w;
     if (m.gb && this.boss) this.boss.standNehmen(m.gb);
+    for (let i = 0; i < (m.gr?.length || 0); i++) { const Gr = G.gruppen[i], z = GRUPPE[m.gr[i]]; if (Gr && z && Gr.zustand !== z) { Gr.zustand = z; Gr.t = Gr.nachT = Gr.fernT = 0; } }
     for (const e of m.l) {
       const [i, x, y, z, b, leben, zi, sink, f, sw, tx, tz] = e;
       const g = G.liste[i];
@@ -179,7 +183,7 @@ export class GegnerNetz {
       // liegender Leib (Gruppe der Karte): beim Gast steht er auf, sobald der Gastgeber ihn weckt
       if (g.liegt && ZUSTAND[zi] !== 'lauern') {
         g.liegt = false; g.held.halte(null);
-        if (ZUSTAND[zi] === 'aufstehen') g.held.spiele('Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 });
+        if (ZUSTAND[zi] === 'aufstehen') g.held.spiele(g.w.auf || 'Leib_Aufstehen', { voll: true, ein: 0.02, aus: 0.35 });
       }
       g.zustand = ZUSTAND[zi] || 'jagen';
       g.sinkZiel = sink || 0; g.sinkTempo = 3;
@@ -187,6 +191,7 @@ export class GegnerNetz {
       g.schweif.an = !!sw;
       const ob = tx && typeof tx === 'object' ? tx : null;
       if (ob && g.w.magier) { g.mfx = ob; g.mfxT = jetzt; g.mfxNeu = true; }
+      if (ob) g.w.eigen?.standNehmen(g, ob);   // Konstrukt: heile Flaschen
       if (ob?.z && g.w.zaeh) g.zaehWeg = true;   // Höllengefäß ist (auch durch fremde Treffer) schon einmal aufgestanden; zurück nur mit wecken
       // Vorstadt (wachsen): Stufe vom Gastgeber; der Körper dunkelt nach, die Augen glühen heller (Ring und Rauch kommen über den Spiegel)
       if (g.gr?.wachsen) {
@@ -205,8 +210,8 @@ export class GegnerNetz {
     try { this.o.wecken(g, p, b, leise); } finally { G.effekte = e; }
     // Gruppe der Karte zurück an die Plätze: wie beim Gastgeber lauern, liegende Leiber wieder hinlegen
     if (leise && g.platz) {
-      g.zustand = 'lauern'; g.liegt = !!g.platz.liegt && g.held.hat('Leib_Aufstehen');
-      g.held.halte(g.liegt ? 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
+      g.zustand = 'lauern'; g.liegt = !!g.platz.liegt && g.held.hat(g.w.auf || 'Leib_Aufstehen');
+      g.held.halte(g.liegt ? g.w.auf || 'Leib_Aufstehen' : null, { zeit: 0, voll: true, ein: 0.01 });
       g.wach = g.liegt ? 0 : 0.3;
     }
     g.pause = 0; g.vorhersage = null;
@@ -238,7 +243,8 @@ export class GegnerNetz {
     this.aktionen.push({ i, m: n, l: packen(args) });
     if (n !== 'schaden') return null;
     const [roh, info = {}] = args;
-    const zahl = roh * (this.gegner.schadenFaktor?.(g) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
+    const zahl = roh * (this.gegner.schadenFaktor?.(g, info) ?? 1);   // gestärkte Glieder (staerken): wie beim Gastgeber weniger
+    if (g.leben <= 0 && g.w.eigen?.unbeirrt?.(g)) return { xp: 0 };   // schon besiegt, platzt gleich
     const echt = Math.min(zahl, Math.max(0, g.leben));
     g.leben -= zahl;
     // Höllengefäß (zaeh): der erste tödliche Treffer wirft es nur nieder, wie beim Gastgeber (kein Sieg, keine Sieg-Erfahrung)
@@ -257,7 +263,7 @@ export class GegnerNetz {
       const g = this.gegner.liste[a.i];
       if (!g || !g.aktiv || g.tot) continue;
       if (a.m === 'feld') { g[a.k] = a.k === 'blind' ? Math.max(g.blind || 0, a.v) : a.v; continue; }
-      if (AKTIONEN.includes(a.m)) this.o[a.m](g, ...auspacken(a.l));
+      if (AKTIONEN.includes(a.m) && !g.gr?.verweht?.(g)) this.o[a.m](g, ...auspacken(a.l));
     }
   }
 
@@ -273,7 +279,7 @@ export class GegnerNetz {
 
   // ---------- Je Bild (aus netz.bild): senden ----------
   bild() {
-    this.mitspieler.friedlich = this.friedlich;
+    this.mitspieler.friedlich = this.friedlich; this.mitspieler.welle = this.gegner.phase !== 'ruhe';
     const G = this.gegner, r = this.raum;
     if (this.rolle === 'gast') {
       // Felder, die die eigenen Waffen gesetzt haben, an den Gastgeber (danach zurück, damit ein neuer Wert wieder auffällt)
@@ -306,13 +312,14 @@ export class GegnerNetz {
       const e = [i, r3(g.p.x), r3(g.p.y), r3(g.p.z), r3(g.blick), Math.round(g.leben), Math.max(0, ZUSTAND.indexOf(g.tot ? 'tot' : g.zustand)), r2(g.sink || 0), r2(f), g.schweif.an ? 1 : 0];
       if (g.tot && g.todR) e.push(...g.todR);
       else if (g.w.magier && !g.tot) e.push({ s: r2(Math.max(0, g.schild) / g.w.magier.schild.leben), b: g.bann ? [r2(g.bann.p.x), r2(g.bann.p.y), r2(g.bann.p.z), r2(g.bann.t), r2(g.bann.dauer)] : 0 });
-      else if (!g.tot && ((g.w.zaeh && g.zaehWeg) || g.gr?.stufe)) {
+      else if (!g.tot && ((g.w.zaeh && g.zaehWeg) || g.gr?.stufe || g.w.eigen)) {
         // Höllengefäß: erster tödlicher Treffer schon verbraucht (Vorhersage der Gäste); Vorstadt: Stufe des Besessenen (wachsen)
-        e.push({ ...(g.w.zaeh && g.zaehWeg ? { z: 1 } : {}), ...(g.gr?.stufe ? { st: g.gr.stufe } : {}) });
+        e.push({ ...(g.w.zaeh && g.zaehWeg ? { z: 1 } : {}), ...(g.gr?.stufe ? { st: g.gr.stufe } : {}), ...g.w.eigen?.stand(g) });
       }
       l.push(e);
     }
     const gb = this.boss?.stand();
-    return { ph: G.phase, w: G.welle, l, o: this.ort, ...(gb ? { gb } : {}) };
+    const gr = G.gruppen.map(Gr => GRUPPE.indexOf(Gr.zustand)).join('');
+    return { ph: G.phase, w: G.welle, l, o: this.ort, ...(gr ? { gr } : {}), ...(gb ? { gb } : {}) };
   }
 }

@@ -3,7 +3,7 @@
 // vorausläuft. Eine kleine mintgrüne Flamme mit weißem Kern, die im Zug flackert, dahinter feiner Staub; den Schein macht das Leuchten
 // des Nachbilds. Kein Ton. Licht nur auf mittel/hoch (ein Punktlicht, das mitwandert).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.120';
+import { rauschTextur } from './rauschen.js?v=n0.122';
 
 const FARBE = { mitte: '#7dffd8', koerper: '#2fbf9f', licht: '#5fffd0' };
 
@@ -59,6 +59,12 @@ export class Irrlicht {
     gruppe.add(this.obj);
   }
 
+  // Neuer Weg ab der Stelle, wo es gerade schwebt (Insel 11: von Siegel zu Siegel)
+  weg(punkte) {
+    const o = this.obj.position; this.kurve = new T.CatmullRomCurve3([new T.Vector3(o.x, o.y - 0.35, o.z), ...punkte.map(p => new T.Vector3(...p))], false, 'centripetal');
+    this.laenge = this.kurve.getLength(); this.tab = this.kurve.getSpacedPoints(Math.max(32, Math.ceil(this.laenge))); this.s = this.sAusHeld = 0;
+  }
+
   // Weg-Meter des nächsten Wegpunkts zum Helden und Abstand dorthin
   aufWeg(p) {
     let best = 0, bd = Infinity;
@@ -66,10 +72,11 @@ export class Irrlicht {
     return { s: best / (this.tab.length - 1) * this.laenge, d: Math.sqrt(bd) };
   }
 
+  // ruft: es will, dass der Held ihm sofort folgt (Böe auf der Brücke von Safra): eilt und duckt sich auch im Kampf nicht
   // kamera: nah davor wird die Flamme kleiner und blasser, sonst füllte ihr Schein das halbe Bild. kampf: sie duckt sich weg (klein,
   // matt, höher über dem Weg), damit Gegner und Vorwarnungen frei zu sehen sind
   bild(dt, held, kamera = null, kampf = false) {
-    this.zeit += dt; this.still += ((kampf ? 1 : 0) - this.still) * Math.min(1, dt * 2.5);
+    this.zeit += dt; this.still += ((kampf && !this.ruft ? 1 : 0) - this.still) * Math.min(1, dt * 2.5);
     if (held) {
       const w = this.aufWeg(held);
       // abseits des Wegs: wartet dort, wo es ist; sonst ein Stück vor dem Helden (nie zurück hinter ihn, wenn er wiederkommt)
@@ -78,7 +85,7 @@ export class Irrlicht {
     const ziel = Math.max(this.sAusHeld, Math.min(this.s, this.laenge));
     // vorwärts zügig (bis ~5 m/s, Held rennt schneller: dann holt es auf), rückwärts gar nicht
     const ds = ziel - this.s;
-    if (ds > 0) this.s += Math.min(ds, (1.2 + ds * 0.9) * dt);
+    if (ds > 0) this.s += Math.min(ds, (1.2 + ds * 0.9) * (this.ruft ? 2.2 : 1) * dt);
     const p = this.kurve.getPointAt(Math.min(1, this.s / this.laenge)), t = this.zeit;
     this.obj.position.set(p.x + Math.sin(t * 0.9) * 0.5, p.y + 0.35 + this.still * 0.9 + Math.sin(t * 1.7) * 0.22, p.z + Math.cos(t * 0.7) * 0.4);
     // Flackern

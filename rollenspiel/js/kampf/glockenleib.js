@@ -13,12 +13,13 @@
 // (IK, Knie vorn, Füße setzen Schritte), Arme in Posen, die Kanone zielt. Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js) und schicken ihre Treffer als Aktion mit gb.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.120';
-import { rauschTextur } from '../rauschen.js?v=n0.120';
-import * as toene from './toene_datei.js?v=n0.120';
-import { trefferGlut } from './verkohlen.js?v=n0.120';
-import { lebenEinmal } from './teiltreffer.js?v=n0.120';
-import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.120';
+import { R, GRUPPE_GEGNER, OHNE_GEGNER } from '../physik.js?v=n0.122';
+import { rauschTextur } from '../rauschen.js?v=n0.122';
+import * as toene from './toene_datei.js?v=n0.122';
+import { trefferGlut } from './verkohlen.js?v=n0.122';
+import { lebenEinmal } from './teiltreffer.js?v=n0.122';
+import { GlockenPose, KNIET, fussNick, fussHoch } from './glockenpose.js?v=n0.122';
+import { grosserKleiner } from '../figuren56.js?v=n0.122';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -87,7 +88,7 @@ export class Glockenleib {
 
   async laden(loader) {
     const s = (await loader.loadAsync(MODELL).catch(() => loader.loadAsync(MODELL_ALT))).scene;
-    this.obj = s;
+    this.obj = s; await grosserKleiner(s);
     const N = this.N = {};
     s.traverse(o => { if (/^gl_/.test(o.name)) N[o.name.slice(3)] = o; });
     s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

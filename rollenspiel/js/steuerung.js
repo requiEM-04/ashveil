@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.120';
-import { STEIG_MAX } from './physik.js?v=n0.120';
+import { W } from './werte.js?v=n0.122';
+import { STEIG_MAX } from './physik.js?v=n0.122';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -37,6 +37,7 @@ export class Steuerung {
     this.auslauf = 0;               // s nach dem Rutschen: weicher abbremsen
     this.senke = 0;                 // so weit liegt die Hangfläche unter dem Fußpunkt der Kapsel (für die Figur)
     // Eingriffe von außen (Kampf): Tempo-Faktor, feste Blickrichtung
+    this.wind = null;   // { x, z } in m/s: ein Sturm schiebt den Helden, am Boden wie im Sprung
     this.mod = { tempo: 1, blick: null, schub: 0, weg: 0, locker: false };   // schub: Schritt nach vorn beim Angriff (m/s in Blickrichtung), weg: Ruck in m für diesen Schritt
     this.fuss = new T.Vector3();
     this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3();
@@ -45,8 +46,9 @@ export class Steuerung {
   bild(dt, e, kam, plattformen = []) {
     this.ereignis = null;
     // Wunschrichtung relativ zur Kamera
-    const vor = (e.taste('KeyW') ? 1 : 0) - (e.taste('KeyS') ? 1 : 0);
-    const seit = (e.taste('KeyD') ? 1 : 0) - (e.taste('KeyA') ? 1 : 0);
+    const stick = e.stick;   // Daumenstick (touch.js): stufenlos, halb hinausgeschoben geht er langsamer
+    const vor = stick ? -stick.y : (e.taste('KeyW') ? 1 : 0) - (e.taste('KeyS') ? 1 : 0);
+    const seit = stick ? stick.x : (e.taste('KeyD') ? 1 : 0) - (e.taste('KeyA') ? 1 : 0);
     const f = kam.vorne(this._f), r = this._r.set(-f.z, 0, f.x);
     const wunsch = this._w.set(0, 0, 0).addScaledVector(f, vor).addScaledVector(r, seit);
     if (wunsch.lengthSq() > 1) wunsch.normalize();
@@ -161,15 +163,18 @@ export class Steuerung {
     const ziel = wunsch.multiplyScalar(tempo);
     // Überschuss-Tempo (Luft-Dash, Slide, Hang, Doppelsprung): solange die Eingabe grob in Laufrichtung zeigt, lenkt sie nur
     // und das Tempo sinkt langsam (am Boden 14, in der Luft 2,5 m/s²) statt sofort auf das Lauftempo (Reel 192/193: Schwung bleibt)
-    const vh = Math.hypot(this.v.x, this.v.z), zl = Math.hypot(ziel.x, ziel.z);
-    if (zl > 0.01 && vh > zl + 0.05 && ziel.x * this.v.x + ziel.z * this.v.z > 0.5 * vh * zl) {
+    const wi = this.wind, vx = this.v.x - (wi?.x || 0), vz = this.v.z - (wi?.z || 0);   // was der Wind schiebt, ist kein eigener Schwung
+    const vh = Math.min(Math.hypot(vx, vz), Math.hypot(this.v.x, this.v.z)), zl = Math.hypot(ziel.x, ziel.z);
+    if (zl > 0.01 && vh > zl + 0.05 && ziel.x * vx + ziel.z * vz > 0.5 * vh * zl) {
       ziel.multiplyScalar(Math.max(zl, vh - (this.amBoden ? 14 : 2.5) * dt) / zl);
     }
     // Ausfallschritt beim Hieb: zusätzlicher Zug nach vorn, kräftig beschleunigt
     if (this.mod.schub && this.amBoden) { ziel.x += Math.sin(this.blick) * this.mod.schub; ziel.z += Math.cos(this.blick) * this.mod.schub; }
+    if (wi) { ziel.x += wi.x; ziel.z += wi.z; }   // Sturm (kampf/sturmbruecke.js): dagegen kommt man nur langsam an
     const hat = ziel.lengthSq() > 0.0001;
     let a = hat ? W.beschleunigung : W.bremsen;
     if (this.mod.schub) a = Math.max(a, 60);
+    if (wi) a = Math.max(a, 24);
     // Umkehren: erst abbremsen (Masse), dann anlaufen
     if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.bremsen);
     if (!this.amBoden) a *= W.luftkontrolle;

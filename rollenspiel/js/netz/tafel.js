@@ -1,7 +1,7 @@
 // Tafel „Gemeinsam spielen“: Profil, Raum mit Einladelink (bis zu vier), Freunde (online, einladen, hinzufügen), Meldungen und die kleine Anzeige im Spiel.
 // Baut sich selbst in die Seite ein (Knopf in der Pause-Tafel, eigenes CSS). Keine Klick-Töne.
-import { SILHOUETTE } from './profilbild.js?v=n0.120';
-import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.120';
+import { SILHOUETTE } from './profilbild.js?v=n0.122';
+import { codeOk, codeAus, PLAETZE } from './raum.js?v=n0.122';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KLASSEN = { krieger: 'Krieger', berserker: 'Berserker', schurke: 'Schurke', schuetze: 'Schütze', magier: 'Magier', alle: 'Alle Waffen' };
@@ -11,7 +11,7 @@ export class Tafel {
     this.netz = netz;
     this.einladungen = [];
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.120', import.meta.url).href;
+    css.rel = 'stylesheet'; css.href = new URL('./netz.css?v=n0.122', import.meta.url).href;
     document.head.appendChild(css);
 
     // Knopf „Gemeinsam spielen“: nicht mehr in der Pause (Rückmeldung 11.12.: Raum erzeugen und beitreten nur im Hauptmenü).
@@ -89,7 +89,7 @@ export class Tafel {
 
     this.el.innerHTML = `
       <div class="netz-kopf"><h1>Gemeinsam spielen</h1><button class="klein-knopf" data-tun="zu">Zurück</button></div>
-      <p class="unter">Test für bis zu vier: Raum erstellen, Link schicken oder Freunde einladen. Gemeinsam gegen die Wellen, außerhalb auch gegeneinander.</p>
+      <p class="unter">Test für bis zu vier: Raum erstellen, Link schicken oder Freunde einladen. Auf den Inseln kämpft ihr gemeinsam und trefft euch nicht.</p>
       <section class="profil">
         <img class="bild" src="${esc(bild)}" alt="Dein Held">
         <div class="angaben">
@@ -157,7 +157,7 @@ export class Tafel {
     this.einladungen = this.einladungen.filter(e => e.raum !== raum);
     this.einladungen.push({ von, raum });
     this.meldung(`<b>${esc(von.name)}</b> lädt dich ein (Raum ${esc(raum)})`,
-      `<button class="klein-knopf haupt" data-tun="einladungJa" data-raum="${esc(raum)}">Beitreten (J)</button><button class="klein-knopf" data-tun="einladungNein" data-raum="${esc(raum)}">Später</button>`, 20000);
+      `<button class="klein-knopf haupt" data-tun="einladungJa" data-raum="${esc(raum)}">Beitreten${globalThis.HANDY?.an ? '' : ' (J)'}</button><button class="klein-knopf" data-tun="einladungNein" data-raum="${esc(raum)}">Später</button>`, 20000);
     this.neu();
   }
   anfrage(p) {

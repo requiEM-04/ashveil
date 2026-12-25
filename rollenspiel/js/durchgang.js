@@ -5,6 +5,7 @@
 // - wiederkehrende Zeitgeber (setInterval)
 // - Elemente, die er in die Seite gesetzt hat (Anzeigen, Leisten, Tafeln); Text in festen Elementen setzt der nächste Durchgang neu
 // - Klassen am body
+// - Verweise, die Module selbst halten (beimAbbau): sonst bliebe die alte Insel samt Gegnern und Figuren im Speicher
 // Was über alle Durchgänge bleiben soll (Zähler fürs Profil, die einmal starten), läuft in dauerhaft(() => …).
 // Was vor dem ersten Durchgang geladen wird (Module mit Lauschern beim Import, der Renderer), bleibt ohnehin.
 
@@ -20,8 +21,9 @@ const eigen = () => {
 };
 const merken = () => aktiv && !still && eigen();
 ET.addEventListener = function (typ, f, o) {
-  if (f && aktiv && verfolgt(this) && merken()) aktiv.lauscher.push([this, typ, f, typeof o === 'boolean' ? o : !!o?.capture]);
-  return anhaengen.call(this, typ, f, o);
+  const ziel = this ?? window;   // „addEventListener(…)“ ohne window davor: this ist hier undefined, gemeint ist das Fenster
+  if (f && aktiv && verfolgt(ziel) && merken()) aktiv.lauscher.push([ziel, typ, f, typeof o === 'boolean' ? o : !!o?.capture]);
+  return anhaengen.call(ziel, typ, f, o);
 };
 
 // Nur wiederkehrende Zeitgeber: einmalige laufen kurz aus (manche Wartestellen hängen sonst für immer, auch in Teilen, die bleiben)
@@ -41,12 +43,14 @@ export const DURCHGANG = {
   beginnen() {
     if (aktiv) this.abbauen();
     if (klassenAnfang === null) klassenAnfang = document.body.className;
-    aktiv = { lauscher: [], takte: new Set(), knoten: [] };
+    aktiv = { lauscher: [], takte: new Set(), knoten: [], enden: [] };
     this.nummer++;
     const D = aktiv;
     beobachter = new MutationObserver(liste => { for (const m of liste) for (const n of m.addedNodes) if (n.nodeType === 1) D.knoten.push(n); });
     beobachter.observe(document.body, { childList: true, subtree: true });
   },
+  // f läuft beim Abbau dieses Durchgangs
+  beimAbbau(f) { aktiv?.enden.push(f); },
   // Alles lösen, was der Durchgang angehängt hat. Zurück kommt die Zahl der gelösten Dinge (für Prüfungen).
   abbauen() {
     const D = aktiv; if (!D) return null;
@@ -55,6 +59,7 @@ export const DURCHGANG = {
     aktiv = null;
     for (const [t, typ, f, c] of D.lauscher) t.removeEventListener(typ, f, c);
     for (const id of D.takte) cI(id);
+    for (const f of D.enden) try { f(); } catch (e) { console.warn('Abbau', e); }
     // nur die äußersten neuen Elemente entfernen (ihre Kinder gehen mit)
     const neu = new Set(D.knoten);
     let weg = 0;

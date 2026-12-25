@@ -20,7 +20,7 @@ export const REGIONEN = [
       8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
       9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
     },
-    gras: {   // Farbe des Bewuchses (bewuchs.js): a frische, b trockene Halme, Faktor je Kanal
+    gras: {   // Farbe des Bewuchses (bewuchs.js): a frische, b trockene Halme, lose Laub und Steine (sonst 1), Faktor je Kanal
       1: { a: [1.0, 1.0, 0.92], b: [1.22, 1.06, 0.74] }, 2: { a: [0.92, 1.04, 0.92], b: [1.12, 1.06, 0.8] },
       3: { a: [0.88, 0.96, 0.94], b: [1.1, 1.0, 0.82] }, 4: { a: [0.94, 1.04, 0.94], b: [1.1, 1.0, 0.76] },
       5: { a: [0.86, 0.96, 0.98], b: [1.02, 0.98, 0.86] }, 6: { a: [1.0, 0.98, 0.88], b: [1.16, 1.0, 0.76] },
@@ -28,6 +28,34 @@ export const REGIONEN = [
       9: { a: [0.9, 0.9, 0.84], b: [1.12, 0.96, 0.72] },
     },
     waldboden: { 9: ['asche', 2.6] },   // sonst Laub: [Bild in texturen/boden, Meter je Kachel]
+  },
+  {
+    // Das Wadi Zahir (zweite Region): eine Schlucht aus rotem Sandstein, Palmengärten, Stufenbrunnen. trocken: kein Fluss, keine Pfützen, kein Moos
+    // offen: nach dem ersten Akt führt der Reisewagen im Lager hierher (feldzug/wadi.js); false: die Region ist nur über die Adresse zu erreichen
+    id: 'wadi', titel: 'Wadi Zahir', akt: 'Akt II', inseln: ['11', '12', '13', '14', '15', '16'], trocken: true, offen: true,
+    // Faktoren je Insel für alle Gruppen: der Held kommt mit Talenten, Ausrüstung und Tränken aus dem ersten Akt (staerke an einer Gruppe geht vor)
+    gegner: { 11: { leben: 1.1, schaden: 1.1 }, 12: { leben: 1.25, schaden: 1.25 }, 13: { leben: 1.2, schaden: 1.2 }, 14: { leben: 1.25, schaden: 1.25 }, 15: { leben: 1.25, schaden: 1.25 }, 16: { leben: 1.3, schaden: 1.3 } },
+    tal: { boden: -5, hoehe: 6, dichte: 0.003 },   // Staub steht im Tal
+    stimmung: {
+      11: { farbe: '#dba45c', nachtFarbe: '#3d4fa6', abend: '#c9743f', tag: 0.4, nacht: 0.34, wolken: -0.3 },   // Der erste Brunnen: Ocker und Gold, nachts Indigo
+      12: { farbe: '#c3b35e', nachtFarbe: '#2f6a86', abend: '#cf8a3f', tag: 0.36, nacht: 0.34, wolken: -0.25 },   // Die Palmengärten: Grün und Gold, nachts Petrol
+      13: { farbe: '#d47c36', nachtFarbe: '#4a3f8f', abend: '#b8432c', tag: 0.66, nacht: 0.36, wolken: -0.35, licht: 0.34, himmel: 0.5 },   // Die trockenen Schluchten: tiefes Rot und Glut, nachts Violett
+      14: { farbe: '#d8cfb8', nachtFarbe: '#3a4a9c', abend: '#c98a5a', tag: 0.38, nacht: 0.36, wolken: -0.2 },   // Das Hospiz von Safra: Kalkweiß und blasses Gold, nachts Indigo
+      15: { farbe: '#8f97a3', nachtFarbe: '#3c4a86', abend: '#9a5a52', tag: 0.42, nacht: 0.36, wolken: 0.1 },   // Die Brücke von Safra: Stahlgrau, im Sturm Karmesin (kampf/sturm.js)
+      16: { farbe: '#6f8a72', nachtFarbe: '#1f5566', abend: '#86683f', tag: 0.42, nacht: 0.36, wolken: 0 },   // Die alte Quelle: Schwarzgrün und altes Gold, nachts Petrol
+    },
+    gras: {
+      11: { a: [2.1, 1.5, 0.78], b: [2.5, 1.7, 0.86], lose: [1.75, 1.2, 0.72] },    // dürre Halme; lose: Steine in der Farbe des Sandfelses
+      12: { a: [1.3, 1.62, 0.7], b: [2.1, 1.75, 0.8], lose: [1.75, 1.2, 0.72] },    // bewässertes Grün
+      13: { a: [2.0, 1.15, 0.6], b: [2.4, 1.3, 0.66], lose: [1.75, 0.8, 0.44] },
+      14: { a: [2.0, 1.6, 0.95], b: [2.4, 1.8, 1.0], lose: [1.8, 1.45, 1.05] },
+      15: { a: [1.7, 1.4, 0.95], b: [2.1, 1.6, 1.0], lose: [1.45, 1.22, 1.02] },
+      16: { a: [1.35, 1.35, 0.75], b: [1.8, 1.55, 0.8], lose: [1.15, 1.1, 0.85] },
+    },
+    // Böden in den Rollen der Maske: wald = Grund, gras = rissiger Ton, schlamm = Flugsand auf den Wegen, kies = Geröll am Fuß der Wände, fels = Hänge
+    boden: { wald: ['wadi_sandboden', 2.8], gras: ['wadi_rissig', 2.4], schlamm: ['wadi_flugsand', 2.6], kies: ['wadi_geroell', 2.6], fels: ['wadi_sandfelsboden', 3.4] },
+    sand: { 13: [1.0, 0.66, 0.50], 14: [1.02, 0.95, 0.86], 15: [0.70, 0.78, 0.92], 16: [0.44, 0.60, 0.54] },   // Fels und Boden einer Insel umfärben (werkstoffe.js SANDTON): 13 rot, 14 heller Kalkstein, 15 grau, 16 Schwarzgrün
+    bodenJe: { 12: { gras: ['gras', 2.4] } },   // was auf einer Insel anders ist: hier Gartenerde mit Gras statt rissigem Ton
   },
 ];
 

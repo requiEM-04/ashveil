@@ -493,7 +493,7 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const kleid = await this.datei('figuren56/' + datei + '.glb').catch(() => null);
-    const stoff = await import('../js/tuch.js?v=n0.120').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
+    const stoff = await import('../js/tuch.js?v=n0.122').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
     const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;

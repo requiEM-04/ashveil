@@ -2,8 +2,8 @@
 // Ein Speicher für alle Bereiche, je Konto (oder Gast) und je Held. Bleibt vorerst im Browser; alles() ist das Paket für ein späteres
 // Speichern im Konto. Stufe und Erfahrung gehören nicht hierher, die liegen am Helden (konto.js).
 // Gebrauch: const S = bereich('auftraege', { offen: [] });  S.offen.push('archiv');  sichern('auftraege');
-import { DURCHGANG } from '../durchgang.js?v=n0.120';
-import { SPEICHER, lies, schreib, heldImBrowser } from '../konto/konto.js?v=n0.120';
+import { DURCHGANG } from '../durchgang.js?v=n0.122';
+import { SPEICHER, lies, schreib, heldImBrowser } from '../konto/konto.js?v=n0.122';
 
 const P = new URLSearchParams(location.search), VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '') + 'feldzug.';
 const werBin = () => lies(SPEICHER.konto)?.id || 'gast';
@@ -34,5 +34,9 @@ export function sichern(name) {
   for (const [f, n] of [...horcher]) if (n && n !== DURCHGANG.nummer) horcher.delete(f); else f(name);
 }
 // f(name) nach jedem sichern(). Gilt bis zum nächsten Inselwechsel, mit dauerhaft für die ganze Seite; gibt die Abmeldung zurück
-export function beobachten(f, dauerhaft = false) { horcher.set(f, dauerhaft ? 0 : DURCHGANG.nummer); return () => horcher.delete(f); }
+export function beobachten(f, dauerhaft = false) {
+  const ab = () => horcher.delete(f);
+  horcher.set(f, dauerhaft ? 0 : DURCHGANG.nummer); if (!dauerhaft) DURCHGANG.beimAbbau(ab);
+  return ab;
+}
 export const alles = () => laden();
