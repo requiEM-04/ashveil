@@ -83,6 +83,30 @@ export const schrein = {
   },
 };
 
+// Am Weg zur Brücke: der Bruder des Karawanenführers von Insel 11. Er führt Waren des Südens (sachen.js, markt: 'sueden')
+const frei = L => L.merke('w15_bericht');
+export const bruder = {
+  name: 'Der Bruder des Karawanenführers', rolle: 'Er war zuerst da, sagt er',
+  anfang: [[L => L.gesagt('bruder.erst'), 'wieder'], 'erst'],
+  knoten: {
+    erst: { z: [['offen', L => L.gesagt('karawane.erst') ? 'Ihr kommt von meinem Bruder! Er verkauft alles, was ich nicht haben wollte.' : 'Seht Ihr am ersten Brunnen einen Händler, ist das mein Bruder. Kauft nichts bei ihm.'], ['anbieten', 'Das Gute habe ich.']], zu: 'nabe' },
+    wieder: { z: [['anbieten', L => frei(L) ? 'Die Brücke ist frei, höre ich. Einen Tag noch. Hier zahlen sie gerade so gut.' : fertig(L) ? 'Klares Wasser im Hospiz! Jetzt feilschen die Leute wieder. Ein gutes Zeichen.' : 'Alles noch da. Leider.']], zu: 'nabe' },
+    nabe: {
+      a: [
+        { t: 'Zeigt mir das Gute.', dann: 'markt_sueden', zu: null },
+        { t: 'Euer Bruder war billiger.', wenn: L => !L.merke('w14_feilschen_gut'), probe: ['wille', 9], marke: 'feilschen', gut: 'billiger', schlecht: 'teurer' },
+        { t: 'Warum steht Ihr hier?', wenn: L => !frei(L), zu: 'warum' },
+        { t: 'Bringt mich zurück in den Norden.', wenn: frei, zu: 'norden' },
+        { t: 'Ein andermal.', zu: null },
+      ],   // höchstens vier, sonst passt es am Handy quer nicht ins Bild
+    },
+    billiger: { tu: { merke: 'w14_feilschen_gut' }, z: [['nein', 'Mein Bruder? Niemals. Niemand ist billiger als ich.'], ['nicken', 'Ab jetzt.']], zu: 'nabe' },
+    teurer: { tu: { merke: 'w14_feilschen_schlecht' }, z: [['arme', 'Dann hat er Euch Sand verkauft. Bei mir kostet gute Ware ab jetzt auch gutes Geld.']], zu: 'nabe' },
+    warum: { z: [['zeigen', 'Dort drüben liegt die Brücke von Safra. Seit Tagen steht dort eine Wand aus Sand.'], ['weg', 'Und nachts tönt es. Drei Hörner. Ich zähle mit, wenn ich nicht schlafen kann.']], a: [{ t: 'Ich sehe mir das an.', zu: 'nabe' }, { t: 'Dann bringt mich zurück in den Norden.', zu: 'norden' }] },
+    norden: { z: [['nicken', 'Meine Leute bringen Euch nach Mersa, von dort geht ein Schiff. Seid Ihr sicher?']], a: [{ t: 'Ja. Zurück an die Elbfurt.', dann: 'reise_nord', zu: null }, { t: 'Nein, noch nicht.', zu: null }] },
+  },
+};
+
 // Gedanken des Helden, je einmal
 export const GEDANKEN14 = {
   ankunft: 'Weiße Mauern, eine Kuppel. Und niemand am Tor.',

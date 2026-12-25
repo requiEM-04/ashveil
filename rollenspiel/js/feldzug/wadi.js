@@ -8,7 +8,7 @@ import { Reise, WAGEN } from './reise.js?v=n0.122';
 import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.122';
 import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.122';
 import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.122';
-import { vorsteherin, yahya_hospiz, schrein, GEDANKEN14 } from './texte/wadi14.js?v=n0.122';
+import { vorsteherin, yahya_hospiz, schrein, bruder, GEDANKEN14 } from './texte/wadi14.js?v=n0.122';
 import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.122';
 import { yahya_quelle, giesser, waechter_quelle, wasser, SCHLUSS16, GEDANKEN16 } from './texte/wadi16.js?v=n0.122';
 import { Schluss } from './schluss.js?v=n0.122';
@@ -40,6 +40,7 @@ export function wadi(k) {
   // ---------- Insel 11: Leute ----------
   if (I === '11') for (const f of k.figuren) { const P = LEUTE[f.art]; if (P) E.person(f, P[0], P[1]); }
   E.aktion('reise_nord', () => auf('1')); E.aktion('markt_wadi', () => k.dienste.markt?.({ name: 'Karawane' }));
+  E.aktion('markt_sueden', () => k.dienste.markt?.({ name: 'Waren des Südens', ort: 'sueden', preis: L.merke('w14_feilschen_gut') ? 0.85 : L.merke('w14_feilschen_schlecht') ? 1.1 : 1 }));
   const B = k.boss, M = k.marker, licht = k.gruppe?.userData.irrlicht, F = () => k.steuerung.fuss;
   const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); E.sagen(texte[n]); } };
   if (I === '12') return gaerten({ k, E, L, B, M, H, licht, F, denken: denker(12, GEDANKEN12) });
@@ -182,6 +183,7 @@ function hospiz({ k, E, L, B, M, H, licht, F, denken }) {
   ordnen();
   const nicht = () => !E.offen() && (!klar() || fertig());
   if (fig.yahya_wadi) E.person(fig.yahya_wadi, yahya_hospiz, 'Yahya', { wenn: nicht }); if (fig.vorsteherin) E.person(fig.vorsteherin, vorsteherin, 'der Vorsteherin', { wenn: nicht });
+  if (fig.bruder) E.person(fig.bruder, bruder, 'dem Händler');
   if (B?.M.schrein) k.ansprechen.neu({ p: new T.Vector3(...B.M.schrein.p), r: 6.2, hoch: 0.7, text: 'Über das Bruchstück entscheiden', wenn: () => !E.offen() && klar() && !fertig() && lage === 'kammer', los: () => E.starten('schrein', schrein, { rollen: { yahya_wadi: fig.yahya_wadi, vorsteherin: fig.vorsteherin }, wer: 'vorsteherin' }) });
 
   // Das Irrlicht führt zum Tor, am Karren hinauf, über die Dächer und den Lichtschacht zur Treppe, im Saal von Leuchter zu Leuchter, zuletzt in den Hof und in die Kammer
