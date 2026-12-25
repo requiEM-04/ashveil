@@ -15,17 +15,17 @@ import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.122';
 import { lebenEinmal } from './teiltreffer.js?v=n0.122';
 
 export const W = {
-  titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 1500, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.25, greift: 2.5,   // greift: so hoch über dem Boden (Stufen, Beckenrand) trifft er noch
-  siegel: 195, kernAnteil: 0.24, leib: 0.16, leibOffen: 0.55, kern: 1.05, kernTief: 1.6, gift: 0.9, kugel: 1.35, zauber: 1.3, brand: 1.1,
-  reicht: 3.3, gehen: 2.1, drehen: 0.85, nah: 4.6, kreis: 7, trittTon: 'koloss_tritt', trittTief: 0,
-  steigt: { dauer: 5.6, schlag: 4.55, r: 5, schaden: 10, wucht: 2.6 },
-  riss: { min: 4.2, max: 24, warn: 2.0, ziel: 1.45, vor: 4.3, laenge: 21, breite: 0.95, tempo: 24, schaden: 30, wucht: 2.2, faecher: 0.40, los: 5.1, dauer: 5.9, pause: 9.5, glut: 3.2 },
-  pranke: { min: 2.6, weite: 8.2, warn: 1.25, ziel: 0.7, r: 2.1, vor: 2.2, schaden: 26, wucht: 2.6, dauer: 2.3, pause: 5 }, haken: 3.1,
-  fegen: { weite: 7.4, warn: 1.2, schwung: 0.5, mitte: 4.5, r: 3.9, schaden: 18, wucht: 3.0, dauer: 2.95, pause: 7 },
-  schleudern: { weite: 6.4, warn: 1.45, schwung: 0.55, r: 5.6, schaden: 19, wucht: 2.8, dauer: 5.2, pause: 7.5 },
-  stampf: { weite: 3.6, warn: 1.25, r: 2.2, schaden: 15, welle: 9, tempo: 9.5, von: 1.6, bis: 14, breite: 1.0, wucht: 2.2, dauer: 2.2, pause: 9 },
-  wurf: { min: 8.5, warn: 1.65, flug: 0.95, r: 2.3, schaden: 25, wucht: 2.0, dauer: 2.8, pause: 8 },
-  schwarm: { min: 5, warn: 1.1, dauer: 1.9, leben: 34, lebt: 8, tempo: 3.5, r: 1.25, schaden: 5, takt: 0.5, pause: 17 },
+  titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 1725, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.1, greift: 2.5,   // greift: so hoch über dem Boden (Stufen, Beckenrand) trifft er noch
+  siegel: 224, kernAnteil: 0.24, leib: 0.16, leibOffen: 0.55, kern: 1.05, kernTief: 1.6, gift: 0.9, kugel: 1.65, zauber: 1.45, brand: 1.1,
+  reicht: 3.3, gehen: 2.1, umgehen: 1.7, drehen: 0.85, nah: 4.6, kreis: 7, trittTon: 'koloss_tritt', trittTief: 0,
+  steigt: { dauer: 5.6, schlag: 4.55, r: 5, schaden: 12, wucht: 2.6 },
+  riss: { min: 4.2, max: 24, warn: 2.0, ziel: 1.45, vor: 4.3, laenge: 21, breite: 0.95, tempo: 24, schaden: 37, wucht: 2.2, faecher: 0.40, los: 5.1, dauer: 5.9, pause: 9.5, glut: 3.2 },
+  pranke: { min: 2.6, weite: 8.2, warn: 1.25, ziel: 0.7, r: 2.1, vor: 2.2, schaden: 28, wucht: 2.6, dauer: 2.3, pause: 5 }, haken: 3.1,
+  fegen: { weite: 7.4, warn: 1.2, schwung: 0.5, mitte: 4.5, r: 3.9, schaden: 19, wucht: 3.0, dauer: 2.95, pause: 7 },
+  schleudern: { weite: 6.4, warn: 1.45, schwung: 0.55, r: 5.6, schaden: 22, wucht: 2.8, dauer: 5.2, pause: 7.5 },
+  stampf: { weite: 3.6, warn: 1.25, r: 2.2, schaden: 17, welle: 10, tempo: 9.5, von: 1.6, bis: 14, breite: 1.0, wucht: 2.2, dauer: 2.2, pause: 9 },
+  wurf: { min: 8.5, warn: 1.65, flug: 0.95, r: 2.3, schaden: 31, wucht: 2.0, dauer: 2.8, pause: 8, weit: 4 },   // weit: Pause, wenn sonst nichts hinreicht (Galerie, Gang)
+  schwarm: { min: 5, warn: 1.1, dauer: 1.9, leben: 34, lebt: 8, tempo: 3.5, r: 1.25, schaden: 6, takt: 0.5, pause: 17 },
   bruch: 3.2, zusammen: { dauer: 8.2, auf: 1.5 }, hoch: { dauer: 3.4, zieht: 0.9 }, tote: 2,
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'riss', 'pranke', 'haken', 'fegen', 'schleudern', 'stampf', 'wurf', 'schwarm', 'bruch', 'zusammen', 'hoch', 'tot'];
@@ -100,7 +100,7 @@ export class Siegelkoloss extends Riese {
     const Z = this.fx.zeichen; this.warn = { kreis: Z.neu({ art: 'warn', r: 2 }), ring: Z.neu({ art: 'welle', farbe: '#b8bc6a' }), bahn: [0, 1, 2].map(() => Z.neu({ art: 'bahn', breite: W.riss.breite * 2 })) };
   }
   neu() {
-    Object.assign(this, { ziel_: null, ring: null, risse: null, getroffen: null, seite: 1, wurfVon: null, wand: false, schwarm_: null, rufT: 0, vGeh: 0, kippBis: 0, sinkt: null });
+    Object.assign(this, { ziel_: null, ring: null, risse: null, getroffen: null, seite: 1, wurfVon: null, wand: false, schwarm_: null, rufT: 0, vGeh: 0, umT: 0, umS: 1, vSeit: 0, hinter: 0, kippBis: 0, sinkt: null });
     this.T = { riss: 1.5, pranke: 0.5, fegen: 2.5, schleudern: 3, stampf: 4, wurf: 5, schwarm: 3 }; this.weg = {}; this.schildW = [0, 0]; this.fliegenWo = 0;
     for (const n of SIEGEL) { this.ziel[n].wert = this.ziel[n].voll = W.siegel; this.N[n].visible = true; } this.ziel.leib.wert = this.ziel.leib.voll = this.ziel.kern.wert = this.ziel.kern.voll = 1; Object.assign(this.ziel.schwarm, { voll: W.schwarm.leben, wert: 0, tot: true, huelle: false });
     this.N.stein.visible = this.N.scherbe_a.visible = this.N.scherbe_b.visible = false; for (const g of this.glieder) g.schlaff = null; if (this.rissNetz) this.rissNetz.visible = this.rissDunkel.visible = false;
@@ -122,10 +122,34 @@ export class Siegelkoloss extends Riese {
   }
   // Er dreht sich nur so schnell, wie Füße und Hände nachkommen
   drehen(dt, w, k = 1) { let fern = 0; for (const g of this.glieder) if (!(g.frei > 0.3) && !this.lahm(g.n)) { const q = this.heim(g, V()); fern = Math.max(fern, Math.hypot(q.x - g.p.x, q.z - g.p.z)); } return super.drehen(dt, w, k * klemm((2.3 - fern) / 1.1, 0.1, 1)); }
+  // Wohin Fuß und Hand als Nächstes treten. Seitwärts tritt das vordere Bein höchstens einen halben Meter nach außen, das hintere zieht nach, aber nie über das andere hinweg
+  heim(g, aus = V(), vor = null) {
+    if (!vor) return super.heim(g, aus);
+    const r = this.rechts(), l = vor.dot(r), weg = l / (g.vorn ? 1.45 : 1.96), quer = l * g.seite > 0 ? weg + klemm(l - weg, -0.4, 0.4) : l, a = super.heim(g, aus, vor.clone().addScaledVector(r, quer - l));
+    const an = (q, von, bis) => { if (!q || q.frei > 0.3 || this.lahm(q.n)) return; const b = ((a.x - q.p.x) * r.x + (a.z - q.p.z) * r.z) * g.seite; a.addScaledVector(r, g.seite * (klemm(b, von, bis) - b)); }, G = this.glieder;
+    an(G.find(q => q !== g && q.seite === g.seite), g.vorn ? 0.9 : -9, g.vorn ? 9 : -0.9); an(G.find(q => q !== g && q.vorn === g.vorn), g.vorn ? 2.6 : 1.1, 9); a.y = this.boden(a.x, a.z); return a;
+  }
+  rechts() { return V(Math.cos(this.blick), 0, -Math.sin(this.blick)); }
+  // Seitwärts um einen Pfeiler: nur so schnell, wie die Beine nachkommen. Ein Fuß steht höchstens gut einen Meter neben seiner Hüfte
+  seitwaerts(dt, vor, w) {
+    const l = vor.length() || 1; let k = klemm((1.2 - w) / 0.7, 0, 1);   // w: so weit ist er noch vom Helden weggedreht
+    for (const g of this.glieder) if (!g.vorn && g.t >= 1 && !this.lahm(g.n)) { const h = this.welt2(0.5 * g.seite, 0), x = h.x - g.p.x, z = h.z - g.p.z; if (x * vor.x + z * vor.z > 0) k = Math.min(k, klemm((1.15 - Math.hypot(x, z)) / 0.4, 0.15, 1)); }
+    this.vSeit += (l * k - this.vSeit) * Math.min(1, dt * (k < 0.3 ? 9 : 3)); this.schieben(vor.multiplyScalar(this.vSeit * dt / l));
+  }
   // In der Mitte bleiben: seine Arme reichen sonst durch die Pfeiler
   schieben(vor) { const m = this.M.mitte, x = this.p.x + vor.x - m[0], z = this.p.z + vor.z - m[1], l = Math.hypot(x, z), k = l > W.kreis ? W.kreis / l : 1; this.p.x = m[0] + x * k; this.p.z = m[1] + z * k; this.p.y = this.boden(this.p.x, this.p.z); }
   // Steht ein Pfeiler so nah am Ort p, dass der Arm hineinfahren würde?
   pfeiler(p, r) { return (this.M.saeulen || []).some(([x, z, q]) => Math.hypot(p.x - x, p.z - z) < q + r); }
+  // Steht ein Pfeiler zwischen ihm und q?
+  verdeckt(q) {
+    const dx = q.x - this.p.x, dz = q.z - this.p.z, l = Math.hypot(dx, dz) || 1; if (q.y - this.p.y > W.greift) return false;
+    return (this.M.saeulen || []).some(([x, z, r]) => { const a = ((x - this.p.x) * dx + (z - this.p.z) * dz) / l; return a > 0 && a < l && Math.abs((x - this.p.x) * dz - (z - this.p.z) * dx) / l < r + 0.6; });
+  }
+  // Nach einem Schlag, den ein Pfeiler hätte aufhalten können: zu der Seite, zu der er ohnehin schon steht. Hält ihn das zweimal auf, schickt er den Schwarm
+  umgehen(ziel) {
+    if (!this.verdeckt(ziel.fuss)) { this.umT = this.hinter = 0; return; } this.hinter++; const m = this.M.mitte, h = V(ziel.fuss.x - m[0], 0, ziel.fuss.z - m[1]), s = (this.p.x - m[0]) * h.z - (this.p.z - m[1]) * h.x;
+    this.vSeit = 0; this.umS = Math.abs(s) > 4 ? Math.sign(s) : this.seite; this.umT = 7;
+  }
   denken(dt, { lebend, ziel, d, winkel }) {
     const t = this.zt, wild = 1 + 0.12 * this.gebrochen + (this.blut ? 0.1 : 0), f = dt * wild * (1 + 0.1 * (this.spieler - 1)); for (const k in this.T) this.T[k] -= f;
     const w = Math.abs(winkel), los = (n, ton) => { this.T[n] = W[n].pause; this.setze(n); this.getroffen = null; if (ton) this.ton(...ton); };
@@ -137,14 +161,17 @@ export class Siegelkoloss extends Riese {
         if (t > S.dauer) this.setze('gehen'); break;
       }
       case 'gehen': {
-        const A = this.arme, F = this.T, B = this.beine, seite = A.length > 1 ? (winkel >= 0 ? 1 : -1) : A[0]; this.drehen(dt, this.zu(ziel.fuss), B === 2 ? 1 : 0.8);
+        const A = this.arme, F = this.T, B = this.beine, seite = A.length > 1 ? (winkel >= 0 ? 1 : -1) : A[0], weit = ziel.fuss.y - this.p.y > W.greift || d > W.riss.max, um = this.umT > 0 && this.verdeckt(ziel.fuss); this.drehen(dt, this.zu(ziel.fuss), B === 2 ? 1 : 0.8);
         if (F.stampf < 0 && B === 2 && d < W.stampf.weite) { los('stampf', ['koloss_aechzen', { pegel: 0.8 }]); this.ring = null; this.seite = Math.sin(winkel) > 0 ? 1 : -1; break; }
-        if (F.riss < 0 && A.length && d > W.riss.min && d < W.riss.max && w < 0.45) { los('riss', ['koloss_schrei', { pegel: 0.9 }]); this.rissPlanen(ziel); break; }
+        if (F.riss < 0 && A.length && d > W.riss.min && !weit && !um && w < 0.45) { los('riss', ['koloss_schrei', { pegel: 0.9 }]); this.rissPlanen(ziel); break; }
         if (F.schleudern < 0 && A.length < 2 && d < W.schleudern.weite) { los('schleudern', ['koloss_aechzen', { pegel: 1 }]); this.seite = this.lahm('arm_l') ? 1 : -1; break; }
         if (F.pranke < 0 && A.length && d > W.pranke.min && d < W.pranke.weite && w < 0.9 && !this.pfeiler(ziel.fuss, 1.2)) { los('pranke', ['koloss_aechzen', { pegel: 0.7 }]); this.seite = seite; this.ziel_ = this.greifbar(ziel.fuss); break; }
         if (F.fegen < 0 && A.length && d < W.fegen.weite && w < 1.3 && !this.pfeiler(this.welt2(0, W.fegen.mitte), 3.6)) { los('fegen', ['koloss_schleifen', { pegel: 0.9 }]); this.seite = A.length > 1 ? (winkel >= 0 ? -1 : 1) : A[0]; break; }
-        if (F.schwarm < 0 && this.gebrochen > 0 && this.ziel.schwarm.tot && (d > W.schwarm.min || !A.length)) { los('schwarm', ['koloss_schrei', { pegel: 0.8, tief: -2 }]); break; }
-        if (F.wurf < 0 && A.length && d > W.wurf.min && w < 0.6) { los('wurf', ['brecher_stein', { pegel: 0.9, nach: 0.5 }]); this.seite = seite; this.wurfZiel(ziel); break; }
+        if (F.schwarm < 0 && (this.gebrochen > 0 || weit || this.hinter > 1) && this.ziel.schwarm.tot && (d > W.schwarm.min || !A.length)) { los('schwarm', ['koloss_schrei', { pegel: 0.8, tief: -2 }]); break; }
+        if (F.wurf < (weit ? W.wurf.pause - W.wurf.weit : 0) && A.length && !um && d > W.wurf.min && w < 0.6) { los('wurf', ['brecher_stein', { pegel: 0.9, nach: 0.5 }]); this.seite = seite; this.wurfZiel(ziel); if (this.wand && A.length > 1) { this.seite = -seite; this.wurfZiel(ziel); if (this.wand) this.seite = seite; } break; }
+        if (this.umT > 0) {   // hinter einem Pfeiler hielt ihn der Schlag auf: er geht um ihn herum, bis der Weg frei ist
+          this.umT -= dt; if (this.verdeckt(ziel.fuss)) { const r = V(ziel.fuss.x - this.p.x, 0, ziel.fuss.z - this.p.z).normalize(); this.vGeh = 0; this.seitwaerts(dt, V(r.z, 0, -r.x).multiplyScalar(this.umS * W.umgehen * (0.55 + 0.225 * B)), w); break; } this.umT = 0;
+        }
         const v = W.gehen * (0.55 + 0.225 * B) * (this.blut ? 1.2 : 1) * (this.langsamBis > this.uhr ? 0.6 : 1) * (d > W.nah ? klemm((d - W.nah) / 2.5, 0.25, 1) * Math.max(0, Math.cos(winkel)) : d < 2.4 ? -0.45 : 0);
         this.vGeh += (v - this.vGeh) * Math.min(1, dt * 1.7); if (Math.abs(this.vGeh) > 0.02) this.schieben(this.vorn().multiplyScalar(this.vGeh * dt)); break;   // acht Meter kommen langsam in Gang
       }
@@ -154,7 +181,7 @@ export class Siegelkoloss extends Riese {
           if (!this.getroffen) { this.getroffen = new Set(); this.kreis(this.welt2(0, S.vor), 1.9, S.schaden * 0.7, S.wucht, lebend); }
           const bis = (t - S.warn) * S.tempo; if (bis < S.laenge + 2) for (const q of this.risse || []) this.rissTreffer(q, bis, lebend);
         }
-        if (t > S.dauer) this.setze('gehen'); break;
+        if (t > S.dauer) { this.umgehen(ziel); this.setze('gehen'); } break;
       }
       case 'pranke': {
         const S = W.pranke; if (t < S.ziel) { this.drehen(dt, this.zu(ziel.fuss) - this.seite * Math.asin(klemm(1.1 / Math.max(d, 1.2), 0, 0.5)), 1.1); this.ziel_ = this.greifbar(ziel.fuss); } else if (t > S.warn - 0.3 && t < S.warn) this.schieben(this.vorn().multiplyScalar(klemm(this.ab({ fuss: this.ziel_ }) - 5.4, 0, S.vor) / 0.3 * dt));
@@ -184,7 +211,7 @@ export class Siegelkoloss extends Riese {
       case 'wurf': {
         const S = W.wurf; if (t < S.warn - 0.3) { this.drehen(dt, this.zu(ziel.fuss), 0.9); this.wurfZiel(ziel); }
         if (t >= S.warn + S.flug && !this.getroffen) { this.getroffen = new Set(); if (!this.wand) for (const h of lebend) if (h.fuss.distanceTo(this.ziel_) < S.r + 0.3) this.treffen(h, S.schaden, V(h.fuss.x - this.ziel_.x, 0, h.fuss.z - this.ziel_.z), S.wucht); }
-        if (t > S.dauer) this.setze('gehen'); break;
+        if (t > S.dauer) { this.umgehen(ziel); this.setze('gehen'); } break;
       }
       case 'schwarm': if (t >= W.schwarm.warn && !this.getroffen) { this.getroffen = new Set(); this.schwarmLos(ziel); } if (t > W.schwarm.dauer) this.setze('gehen'); break;
       case 'bruch': if (t > 1.2 && this.rufT) { const n = this.rufT; this.rufT = 0; this.tote(n); } if (t > W.bruch) this.setze('gehen'); break;
@@ -208,13 +235,13 @@ export class Siegelkoloss extends Riese {
   }
   rissTreffer(q, bis, lebend) {
     const S = W.riss, r = V(Math.sin(q.w), 0, Math.cos(q.w)); for (const h of lebend) {
-      const k = h.id ?? 'ich', dx = h.fuss.x - q.a.x, dz = h.fuss.z - q.a.z, l = dx * r.x + dz * r.z, s = dx * r.z - dz * r.x; if (this.getroffen.has(k) || l < 0 || l > Math.min(bis, q.l + 0.3) || l < bis - 6 || Math.abs(s) > S.breite + 0.2 || !this.amBoden(h)) continue;
+      const k = h.id ?? 'ich', dx = h.fuss.x - q.a.x, dz = h.fuss.z - q.a.z, l = dx * r.x + dz * r.z, s = dx * r.z - dz * r.x; if (this.getroffen.has(k) || l < 0 || l > Math.min(bis, q.l + 0.3) || l < bis - 6 || Math.abs(s) > S.breite + 0.2 || !(this.amBoden(h) || this.stehtErhoeht(h))) continue;
       this.getroffen.add(k); this.treffen(h, S.schaden, V(r.z * Math.sign(s || 1), 0, -r.x * Math.sign(s || 1)).addScaledVector(r, 0.5), S.wucht);
     }
   }
-  // Wurf: auch auf die Galerie. Steht ein Pfeiler dazwischen, zerschellt der Stein daran
+  // Wurf: auch auf die Galerie, dort auf Kopfhöhe über die Brüstung. Steht ein Pfeiler dazwischen, zerschellt der Stein daran
   wurfZiel(ziel) {
-    const a = this.welt2(1.4 * this.seite, 4).setY(this.p.y + 7.6), e = ziel.fuss.clone(), r = e.clone().setY(e.y + 0.8).sub(a), l = r.length(); r.divideScalar(l || 1);
+    const a = this.welt2(1.4 * this.seite, 4).setY(this.p.y + 7.6), e = ziel.fuss.clone(), r = e.clone().setY(e.y + (e.y - this.p.y > W.greift ? 1.6 : 0.8)).sub(a), l = r.length(); r.divideScalar(l || 1);
     const h = this.welt.castRay(new R.Ray({ x: a.x, y: a.y, z: a.z }, { x: r.x, y: r.y, z: r.z }), Math.max(0.1, l - 1.2), true, undefined, OHNE_GEGNER); this.wand = !!h; this.ziel_ = h ? a.addScaledVector(r, h.timeOfImpact ?? h.toi) : e;
   }
   // Fliegenschwarm: folgt dem Helden um die Pfeiler, sticht im Takt; stirbt nach wenigen Treffern oder verfliegt
@@ -284,7 +311,7 @@ export class Siegelkoloss extends Riese {
     if (Z === 'tot' || Z === 'ruht') return;
     const g = B[this.seite > 0 ? 0 : 1]; if (Z === 'stampf' && fs > 0.02) { const h = this.heim(g, V(), this.vorn().multiplyScalar(0.5 * Math.min(1, fs * 1.6))); g.p.set(h.x, h.y + fs * 1.5, h.z); g.t = 1; this.hebt = g; return; }
     if (this.hebt) { this.hebt.p.y = this.boden(this.hebt.p.x, this.hebt.p.z); this.hebt = null; }
-    this.glieder = heil; this.gang(dt, true); this.glieder = G;
+    this.glieder = heil; this.gang(dt, true, 1 + 0.35 * Math.min(1, Math.abs(this.vGlatt.dot(this.rechts())))); this.glieder = G;
   }
   // Kanäle, die vom Kampf abhängen: Spiegeln für die rechte Hand, tiefer mit schlaffen Beinen, die Hand auf ihren Ort
   poseAendern(P) {
