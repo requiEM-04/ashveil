@@ -4,7 +4,7 @@
 // Bilder kommen aus den Element-Formen (zauberbild), jede sieht also in jedem Element anders aus. elementFolge (wenn vorhanden) gibt
 // Getroffenen, was das Element sonst mitbringt. Alle Schäden bleiben unter 140 je Treffer. Namen, Texte und Zahlen sind Vorschläge.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.128';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -167,8 +167,7 @@ export const ABLAUF = {
     w.spaeter(TREFF, () => {
       const m = this.aufBoden(p.clone().addScaledVector(dir, 0.7));
       this.tonBass('druck', {}, m); w.effekte.wucht?.({ wackeln: 9 });
-      this.zb.bodenSchlag(m, { st: 1.1, r: 1.4, licht: 0 });
-      this.zb.elementWelle(m, blick, 0.15, L, 1.5, { tempo: 18 });
+      this.zb.bodenriss(m, { richtung: blick, weite: L, tempo: 18 });
       this.welleTreffer(m, blick, 0.15, L, 18, (t, r) => { this.hieb(t, d.schaden, { art: 'zauber', wucht: 1.2, richtung: V(r.x, 0.4, r.z).normalize(), reaktion: 'um' }); if (d.starr) w.puppen.betaeuben(t, d.starr, 0.5); this.elementFolge?.(t, 0.7); }, { schmal: 0.9 });
     });
   },
@@ -180,7 +179,7 @@ export const ABLAUF = {
     this.zb.elementSammeln(this.brustF(), TREFF, 1.6);
     w.spaeter(TREFF, () => {
       const m = this.aufBoden(this.fuss());
-      this.zb.bodenSchlag(m, { st: 1.4, r: 2, licht: 0 }); this.zb.elementWelle(m, 0, Math.PI, d.r, 1.3, { tempo: 16 }); this.tonBass('druck', {}, m);
+      this.zb.druckwelle(m, { r: d.r, tempo: 16 }); this.tonBass('druck', {}, m);
       w.effekte.wucht?.({ wackeln: 11 });
       this.welleTreffer(m, 0, Math.PI, d.r, 16, (t, r) => { this.hieb(t, d.schaden, { art: 'zauber', wucht: 1.2, richtung: r, reaktion: 'schwer' }); w.puppen.schub?.(t, r, d.stoss); if (d.langsam) w.puppen.langsam?.(t, d.langsam, 0.5); this.elementFolge?.(t, 0.6); });
       this.heilen(d.heil); this.zb.heilFunken(this.heldF(), 0.9, 0.9);
@@ -192,12 +191,11 @@ export const ABLAUF = {
     n.blick = Math.atan2(fk.richtung.x, fk.richtung.z); n.tempo = 0.15; n.dauer = RUF + 0.35; w.handSeite = null;
     if (h.hat('Magier_Ruf')) h.spiele('Magier_Ruf', { voll: true, ein: 0.06, aus: 0.25, tempo: 10 / 30 / RUF }); else this.clip('zauber', { tempo: 1.2 });
     this.zb.warnung('kreis', { m, r: d.r, vor: RUF + d.fall, wirkt: 0.3 });
-    const oben = m.clone().add(V(-this.vorne().x * 5, 15, -this.vorne().z * 5));
+    const vor = this.vorne(), oben = m.clone().add(V(vor.x * 12 - vor.z * 3, 11.5, vor.z * 12 + vor.x * 3));   // von hinten am Himmel, damit man den Sturz kommen sieht
     this.zb.elementSammeln({ folgen: () => oben }, RUF + 0.1, 3);
-    w.spaeter(RUF, () => { const tempo = oben.distanceTo(m) / d.fall; for (const [st, v] of w.erdArt ? [[13, 0], [7, 0.45], [5, -0.45]] : [[4, 0], [3, 0.35], [2.4, -0.35]]) this.zb.elementGeschoss(oben.clone().add(V(v, v, -v)), m.clone().add(V(v, 0, -v)), tempo, st); this.zb.ton('wusch', { schwer: 1, dauer: d.fall, gain: 0.5 }, m); });
+    w.spaeter(RUF, () => this.zb.himmelsturz(m, oben, { r: d.r, fall: d.fall }));   // der Sturz und sein Aufprall (magiebild.js)
     w.spaeter(RUF + d.fall, () => {
-      this.zb.bodenSchlag(m, { st: 2.4, r: d.r * 0.8 }); this.zb.elementWelle(m, 0, Math.PI, d.r, 1.6, { tempo: 13 });
-      if (toene.spiele('hammer_boden', { p: m, pegel: 1.1 })) w.bassKit?.('schlag', 1.3); else this.tonBass('druck', {}, m);
+      if (toene.spiele('hammer_boden', { p: m, pegel: 0.7 })) w.bassKit?.('schlag', 1.3); else this.tonBass('druck', {}, m);
       w.effekte.wucht?.({ wackeln: 18 }); w.beiEinschlag?.(1);
       for (const t of this.ziele(m, d.r, 3.5)) { const q = V(t.p.x - m.x, 0, t.p.z - m.z), ab = q.length(); this.hieb(t, d.schaden * (1 - 0.35 * Math.min(1, ab / d.r)), { art: 'zauber', wucht: 1.5, richtung: ab > 0.1 ? q.normalize() : this.vorne(), reaktion: ab < d.r * 0.6 ? 'um' : 'schwer' }); w.puppen.betaeuben(t, 0.6, 0.5); this.elementFolge?.(t, 1); }
       if (d.nach) {   // der Krater wirkt nach: im Takt Schaden für alle, die darin stehen

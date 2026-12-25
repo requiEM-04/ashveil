@@ -3,9 +3,9 @@
 // Läuft vor dem Spiel auf eigener Leinwand; „Feldzug beginnen“ spielt den Aufbruch bis Schwarz, dann übernimmt das Spiel.
 // Ganz stumm: keine Klick-, Hover- oder Flammen-Töne.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { entpacken } from '../js/entpacken.js?v=n0.127';
-import * as G from './glsl.js?v=n0.127';
-import * as D from './daten.js?v=n0.127';
+import { entpacken } from '../js/entpacken.js?v=n0.128';
+import * as G from './glsl.js?v=n0.128';
+import * as D from './daten.js?v=n0.128';
 
 THREE.ColorManagement.enabled = false;
 
@@ -314,7 +314,7 @@ function groesse() {
     L.fx = 0.5; L.fy = 0.94;
   } else if (L.modus === 'flach') {
     sk = Math.min(0.20 * 2 * L.halbH, 0.36 * 2 * L.halbW / 2.1);
-    L.fx = Math.max(0.2, (2.1 * sk / 2) / (2 * L.halbW) + 0.05); L.fy = 0.93;
+    L.fx = Math.max(0.2, (2.1 * sk / 2) / (2 * L.halbW) + 0.05, 155 / w); L.fy = 0.93;   // 155 px: halbe Breite des Menüs, auf kleinen Handys ragte es links hinaus
   } else {
     sk = Math.min(0.27 * 2 * L.halbH, 0.40 * 2 * L.halbW / 2.1);
     L.fx = Math.max(0.215, (2.1 * sk / 2) / (2 * L.halbW) + 0.04); L.fy = 0.865;

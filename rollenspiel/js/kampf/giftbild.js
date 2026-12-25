@@ -6,11 +6,11 @@
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, GIFTBILD); Konstruktor: this._giftbildPools(szene); bereit(): this._giftbildLeeren();
 //   bild(): this._giftbildSchritt(welt, dt). Alles nicht gespiegelt, nur von anderen Bild-Modulen gerufen.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.127';
-import { farbeSetzen } from './elementfarben.js?v=n0.127';
-import { ELEMENTE } from './elemente.js?v=n0.127';
-import { vormult, clip, sichtTiefe, bildFolge, tafel, kameraHoch, BLAETTER } from './bilderbuch.js?v=n0.127';
-import { zuf } from './teilchen.js?v=n0.127';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.128';
+import { farbeSetzen } from './elementfarben.js?v=n0.128';
+import { ELEMENTE } from './elemente.js?v=n0.128';
+import { vormult, clip, sichtTiefe, bildFolge, tafel, kameraHoch, BLAETTER } from './bilderbuch.js?v=n0.128';
+import { zuf } from './teilchen.js?v=n0.128';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uniformArray, uv, attribute, varying, int, smoothstep, mix, pow, abs, max, sin, cos, normalize, cross, length, step, clamp, cameraPosition, modelWorldMatrix } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -122,11 +122,11 @@ export const GIFTBILD = {
   },
   // Schädel aus Gas bei p (Mitte des Kopfes): groesse m (Kantenlänge der Tafel, der Kopf füllt gut die Hälfte), dauer s,
   // v: treibt (m/s), wachsen: Anteil, um den er im Schrei größer wird
-  _gasSchaedel(p, { groesse = 2.4, dauer = 1.3, v = null, glut = 1, deck = 1, wachsen = 0.25, warte = 0 } = {}) {
+  _gasSchaedel(p, { groesse = 2.4, dauer = 1.3, v = null, glut = 1, deck = 1, wachsen = 0.25, warte = 0, mehr = 0.35 } = {}) {
     const s = this.schaedel.find(x => x.frei), E = this.element; if (!s) return;
     s.frei = false; const U = s.U, G = E.gas ?? ELEMENTE.pesthauch.gas, tag = klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1), ort = p.clone();
     U.gas.value.setRGB(...G.farbe.map((x, i) => x + ((G.tag?.[i] ?? x) - x) * tag)); farbeSetzen(U.schein, E.rauchGlut); farbeSetzen(U.heiss, E.glut);
-    U.seite.value = zuf() < 0.5 ? -1 : 1; U.deck.value = 0; s.mesh.position.copy(ort); s.mesh.visible = false;
+    U.seite.value = zuf() < 0.5 ? -1 : 1; U.deck.value = 0; s.mesh.position.copy(ort); s.mesh.visible = false; groesse *= this._ms(mehr); glut *= 1 + 0.3 * this.macht;   // Schädel wachsen mit der Stufe
     this.lauf((e, dt) => {
       if (s.frei) return false;
       const t = e.t - warte, u = t / dauer; if (t < 0) return;
@@ -139,6 +139,6 @@ export const GIFTBILD = {
   },
   // Fäulnis: schwarze Adern kriechen in etwa einer Sekunde vom Bodenpunkt nach außen, giftige Spitzen, dann tot und dunkel
   _faeule(p, radius, { dauer = 9, tempo = 1.3, glut = 0.13 } = {}) {
-    this.figuren.setzen({ p, radius, dauer, glut, glutDauer: 1.6, tempo, flach: 0.45 });
+    this.figuren.setzen({ p, radius: radius * this._ms(0.15), dauer: dauer * (1 + 0.3 * this.macht), glut: glut * (1 + 0.6 * this.macht), glutDauer: 1.6, tempo, flach: 0.45 });
   },
 };

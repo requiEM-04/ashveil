@@ -2,7 +2,7 @@
 // Alle Zahlen und Deckel stehen hier an einer Stelle. Ohne Erschaffung (alter Held) kommt überall 0 heraus, dann gelten die Grundwerte.
 // Bereich „held“: { rubrik, bande, herkunft (0–2), erste ('q'|'e'|'r'), schwur, mal, wurf: { nah: 9, … } (Summe der zwei Würfel),
 //   name, wuerfel (Design), hintergrund (Können), werte: { nah, fern, bew, wille } (fertig für Proben), leben, fertig: 1 }
-import { RUBRIKEN, BANDEN, HERKUNFT, SCHWUERE, MALE, WERTE_REIHE } from './daten.js?v=n0.127';
+import { RUBRIKEN, BANDEN, HERKUNFT, SCHWUERE, MALE, WERTE_REIHE } from './daten.js?v=n0.128';
 
 // Je Punkt über oder unter 7 (Mittel von zwei Würfeln)
 export const PUNKT = { nah: 0.012, fern: 0.012, lauf: 0.008, abkling: 0.01, ulti: 0.01, leben: 2 };

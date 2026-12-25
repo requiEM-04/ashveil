@@ -10,7 +10,7 @@ const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
 const EFFEKTE = ['blitz', 'funken', 'ring', 'strahl', 'rauch', 'splitter', 'feuer', 'feuerspur', 'muendung', 'leuchtspur'];
 const GEZEICHNET = ['flamme', 'scheibe', 'rauch', 'ring', 'blitz', 'schlund'];
 const ZAUBERBILD = ['handFeuer', 'geschoss', 'einschlag', 'kette', 'glutring', 'ulti', 'treffer', 'bodenStoss',
-  'blitz', 'figur', 'funke', 'blitzTreffer', 'ueberladung', 'betaeubt', 'ladung', 'kugelblitz', 'kugelEnde', 'gabelAst', 'sprungLaden', 'sprung', 'sprungEntladung', 'blitzEinschlag', 'bodenSchlag', 'luftSchlag', 'trefferStoff',
+  'blitz', 'figur', 'funke', 'blitzTreffer', 'ueberladung', 'betaeubt', 'ladung', 'kugelblitz', 'kugelEnde', 'gabelAst', 'sprungLaden', 'sprung', 'sprungEntladung', 'blitzEinschlag', 'bodenriss', 'druckwelle', 'himmelsturz', 'bodenSchlag', 'luftSchlag', 'trefferStoff',
   'warnung', 'kitTreffer', 'elementPrall', 'elementGeschoss', 'elementWelle', 'elementStrahl', 'elementZone', 'elementAura', 'elementSchild', 'elementSammeln',
   'kitMuendung', 'durchschuss', 'heilFunken', 'lebenFluss', 'befehl', 'einstroemen', 'geist', 'fluchMal', 'huelle', 'wutAusbruch',
   'giftWolke', 'seuche', 'faulnebel', 'vergiftet', 'platzen',
@@ -104,7 +104,7 @@ export class Abtaster {
             const a = packen(args, folge);
             for (const id of this._ids) this.folger.get(id).griff = r;
             // Zauber im eigenen Element des Werfers zeigen (Mehrspieler 11.12.: der andere sah sie in seinem Element)
-            this.fx.push(art === 'z' ? { k: art, m: n, a, e: this.zauberbild.elementKennung?.() } : { k: art, m: n, a });
+            this.fx.push(art === 'z' ? { k: art, m: n, a, e: this.zauberbild.elementKennung?.(), s: Math.round((this.zauberbild.macht || 0) * 14) } : { k: art, m: n, a });
           }
           return r;
         };
@@ -213,7 +213,7 @@ export class Abspieler {
       if (args[0]?.isVector3) for (const id of ids) { const o = this.folgen.get(id); if (o?.neu) { o.p.copy(args[0]); o.t = performance.now(); } }
       try {
         const zb = this.zauberbild, E = c.k === 'z' && c.e && zb?._mitElement ? zb.elementBlatt(c.e) : null;
-        const griff = E ? zb._mitElement(E, () => f(...args)) : f(...args);
+        const griff = E ? zb._mitElement(E, () => f(...args), (c.s || 0) / 14) : f(...args);
         for (const id of ids) this.folgen.get(id)?.griffe.push(griff);
       } catch (e) { console.warn('Netz: Effekt', c.m, e); }
     }

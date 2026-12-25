@@ -1,20 +1,21 @@
 // Die Geschichte von Akt 1 im Spiel: hängt Gespräche an die Leute der Karte, führt Aufträge und Tagebuch, zeigt Untertitel.
 // Der Stand liegt in lage.js, die Texte in texte/. Jeder Spieler führt seinen eigenen Feldzug, auch im Raum.
 import * as T from 'drei';
-import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.127';
-import { Gespraech } from './gespraech.js?v=n0.127';
-import { Tagebuch } from './tagebuch.js?v=n0.127';
-import { AUFTRAEGE, liste } from './auftraege.js?v=n0.127';
-import { verlassenErlauben } from '../browser_tasten.js?v=n0.127';
-import { Mannschaft, gefallen } from './helfer.js?v=n0.127';
-import { Pforte } from './pforte.js?v=n0.127';
-import * as LAGER from './texte/lager.js?v=n0.127';
-import * as KLOSTER from './texte/kloster.js?v=n0.127';
-import * as BRUECKE from './texte/bruecke.js?v=n0.127';
-import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.127';
-import { Buecher } from './buecher.js?v=n0.127';
-import { Schluss } from './schluss.js?v=n0.127';
-import { bilanzNeu } from './bilanz.js?v=n0.127';
+import { Lage, gemerkt, merken, FIGUREN } from './lage.js?v=n0.128';
+import { Gespraech } from './gespraech.js?v=n0.128';
+import { Tagebuch } from './tagebuch.js?v=n0.128';
+import { AUFTRAEGE, liste } from './auftraege.js?v=n0.128';
+import { verlassenErlauben } from '../browser_tasten.js?v=n0.128';
+import { Mannschaft, gefallen } from './helfer.js?v=n0.128';
+import { Pforte } from './pforte.js?v=n0.128';
+import * as LAGER from './texte/lager.js?v=n0.128';
+import * as KLOSTER from './texte/kloster.js?v=n0.128';
+import * as BRUECKE from './texte/bruecke.js?v=n0.128';
+import { rat, NACH_RAT, SCHLUSS, wohin } from './texte/rat.js?v=n0.128';
+import { Buecher } from './buecher.js?v=n0.128';
+import { Schluss } from './schluss.js?v=n0.128';
+import { bilanzNeu } from './bilanz.js?v=n0.128';
+import { ortNeu } from './ort.js?v=n0.128';
 
 const LEUTE = { ...LAGER, ilka: KLOSTER.ilka, margarete: BRUECKE.margarete };
 
@@ -43,12 +44,14 @@ function folgenListe(L, l) {
 
 // Untertitel ohne Gespräch: Rufe der Wachen, Gedanken des Helden, neue Ziele. Einer nach dem anderen
 class Untertitel {
-  constructor() { const e = this.el = document.createElement('p'); e.id = 'untertitel'; e.hidden = true; e.setAttribute('aria-live', 'polite'); document.body.append(e); this.reihe = []; this.t = 0; }
+  // belegt(): am Handy stehen Untertitel oben, wo auch Ortsname und Meldungen erscheinen, dann kommen sie erst danach
+  constructor(belegt = () => false) { this.belegt = belegt; const e = this.el = document.createElement('p'); e.id = 'untertitel'; e.hidden = true; e.setAttribute('aria-live', 'polite'); document.body.append(e); this.reihe = []; this.t = 0; }
   sagen(text, name = '') { this.reihe.push({ text, name }); }
   sofort(text, name = '') { this.reihe = [{ text, name }]; this.t = 0; }
   bild(dt, still) {
     if (still) { if (!this.el.hidden) { this.el.hidden = true; this.t = 0; } return; }
     if ((this.t -= dt) > 0) return;
+    if (this.reihe.length && this.el.hidden && this.belegt()) { this.t = 0; return; }
     const n = this.reihe.shift(); this.el.hidden = !n; if (!n) { this.t = 0; return; }
     this.el.replaceChildren(...(n.name ? [Object.assign(document.createElement('b'), { textContent: n.name })] : []), n.text);
     this.el.classList.remove('neu'); void this.el.offsetWidth; this.el.classList.add('neu'); this.t = 1.8 + n.text.length * 0.055;
@@ -58,10 +61,10 @@ class Untertitel {
 export function geschichte(k) {
   if (k.karte !== 'elbfurt' || k.test) return {};
   const I = String(k.insel);
-  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.127', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
+  const stil = document.createElement('link'); stil.rel = 'stylesheet'; stil.href = new URL('../../feldzug.css?v=n0.128', import.meta.url).href; if (!document.querySelector('link[href*="feldzug.css"]')) document.head.append(stil);
 
   const L = new Lage({ dienste: k.dienste, klasse: () => k.waffen.klasse, element: () => k.waffen.element, zustand: k.zustand });
-  const U = new Untertitel(), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
+  const U = new Untertitel(() => globalThis.HANDY?.an && performance.now() < (k.anzeige?.meldungBis || 0)), rand = document.createElement('div'); rand.className = 'gs-folgen'; rand.id = 'feldzugRand'; document.body.append(rand);
   const notiz = (text, art = '', dauer = 5200) => { const e = document.createElement('p'); e.className = 'gs-folge ' + art; e.textContent = text; e.style.animationDuration = dauer + 'ms'; rand.append(e); setTimeout(() => e.remove(), dauer); };
   const zeigen = l => { for (const t of folgenListe(L, l)) notiz(t.text, t.art); };
 
@@ -77,7 +80,7 @@ export function geschichte(k) {
   const beiEnde = {};
   const T_ = new Tagebuch(k, L, {
     trinken: () => { if (L.hat('phiole') && !L.schwur('wacht')) zeigen(L.wirken({ nehmen: 'phiole', heilen: true, verderbnis: 1, merke: 'phiole_getrunken', chronik: 'Du hast das Dämonenblut getrunken.' })); },
-    vonVorn: () => { L.neuBeginnen(); bilanzNeu(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
+    vonVorn: () => { L.neuBeginnen(); bilanzNeu(); ortNeu(); const q = new URLSearchParams(location.search); q.set('karte', 'elbfurt'); q.set('insel', '1'); for (const x of ['von', 'an', 'merke']) q.delete(x); q.set('direkt', ''); verlassenErlauben(); location.search = String(q).replace(/=(&|$)/g, '$1'); },
   });
   k.dienste.auftrag = () => liste(L);
   // Für Bausteine nach diesem (eine weitere Region, ein eigener Auftrag): Gespräche, Untertitel und Folgen mitbenutzen. Personen wie in texte/,

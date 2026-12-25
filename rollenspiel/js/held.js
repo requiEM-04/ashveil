@@ -4,11 +4,12 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.127';
-import { FussIK } from './fuss_ik.js?v=n0.127';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.127';
-import { koerperGlut } from './kampf/koerperglut.js?v=n0.127';
-import { elementBild, elementKlon } from './element56.js?v=n0.127';
+import { W } from './werte.js?v=n0.128';
+import { FussIK } from './fuss_ik.js?v=n0.128';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.128';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.128';
+import { elementBild, elementKlon } from './element56.js?v=n0.128';
+import { figurDurchsicht } from './durchsicht.js?v=n0.128';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -328,6 +329,7 @@ export class Held {
       if (!o.isMesh) return;
       const neu = m => {
         const k = m.clone();
+        if (m.maskNode) figurDurchsicht(k, true);   // clone() nimmt maskNode nicht mit: ohne das löste sich kein Gegner vor der Linse auf
         const rolle = Object.keys(rollen).find(r => (k.name || '').toLowerCase().includes(r));
         if (rolle) k.color?.set(rollen[rolle]);
         return k;

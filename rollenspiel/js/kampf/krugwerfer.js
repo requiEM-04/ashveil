@@ -6,9 +6,9 @@
 // gegner.js kennt ihn als Art mit eigen und fern; eigen.denken ersetzt das Denken des Schützen mit Pistole. Flug, Scherben und Lachen: faulwasser.js.
 // Im Raum rechnet der Gastgeber; der Stand trägt das Ausholen (k), das Ziel (z) und den letzten Wurf oder Bruch (e), Gäste zeigen denselben Flug.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.127';
-import * as toene from './toene_datei.js?v=n0.127';
-import { kruegeLaden } from './faulwasser.js?v=n0.127';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.128';
+import * as toene from './toene_datei.js?v=n0.128';
+import { kruegeLaden } from './faulwasser.js?v=n0.128';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), HOCH = V(0, 1, 0), r2 = x => Math.round(x * 100) / 100;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); }, wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
