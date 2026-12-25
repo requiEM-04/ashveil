@@ -113,7 +113,7 @@ export class Quelle extends Brunnen {
   }
   // Licht durch das Auge: ein schräger Schacht voll Staub, unten heller Fleck auf dem Sockel
   strahlBauen(N) {
-    const { uv, texture, vec2, float, color, mix, smoothstep, pow, abs, normalView, positionViewDirection, dot, cos } = T.TSL, { zeit, klar, schein, tagU } = this, A = this.M.auge, h = A.y - 0.3, m = new T.MeshBasicNodeMaterial({ name: 'augenlicht', transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), u = uv();
+    const { uv, texture, vec2, float, color, mix, smoothstep, pow, abs, normalView, positionViewDirection, dot } = T.TSL, { zeit, klar, schein, tagU } = this, A = this.M.auge, h = A.y - 0.3, m = new T.MeshBasicNodeMaterial({ name: 'augenlicht', transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }), u = uv();
     const kante = pow(abs(dot(normalView, positionViewDirection)), float(1.6)), staub = texture(N, vec2(u.x.mul(2), u.y.mul(1.1).add(zeit.mul(0.006)))).b.mul(0.7).add(0.45), farbe = mix(mix(color('#6d8fc4').mul(0.5), color('#e6d9a0'), tagU), mix(color('#7fb6d8').mul(0.6), color('#d9efd6'), tagU), klar);
     m.colorNode = farbe.mul(kante).mul(staub).mul(smoothstep(0.0, 0.35, u.y).mul(0.75).add(0.25)).mul(0.085).mul(schein);
     const g = new T.CylinderGeometry(A.r - 0.25, A.r + 0.55, h, 32, 1, true); g.translate(0, h / 2, 0); const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) + (1 - P.getY(i) / h) * 1.6); g.computeVertexNormals();

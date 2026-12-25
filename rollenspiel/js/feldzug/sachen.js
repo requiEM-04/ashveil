@@ -7,6 +7,7 @@ export const VERKAUF = 0.4;   // Anteil des Preises beim Verkaufen und für dopp
 
 const je = (klinge, schuetze, magier) => ({ krieger: klinge, schurke: klinge, schuetze, magier });
 // stufe: ab dieser Heldenstufe beim Händler; ohne stufe nur als Beute oder Belohnung. fest: nicht verkäuflich
+// markt: gibt es nur bei dem Händler, der diesen Markt führt (dienste.markt({ ort })), sonst bei allen
 export const SACHEN = {
   schliff: { platz: 'waffe', titel: je('Neuer Schliff', 'Feines Pulver', 'Frische Tinte'), werte: { schaden: 0.04 }, preis: 40, stufe: 1 },
   band: { platz: 'waffe', titel: 'Karmesinband', werte: { ulti: 0.15 }, preis: 80, stufe: 2 },
@@ -25,6 +26,10 @@ export const SACHEN = {
   maske: { platz: 'talisman', titel: 'Staubmaske', werte: { lauf: 0.04, schutz: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
   wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { schutz: 0.1, sieg: 3 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
   glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { schaden: 0.05, sieg: 4 }, preis: 220, herkunft: 'Vom Kanonenträger' },
+  // Waren des Südens: der Händler vor dem Hospiz (Insel 14). So stark wie Beute von großen Gegnern, aber anders gemischt
+  damast: { platz: 'waffe', titel: je('Gewässerter Stahl', 'Gewundener Lauf', 'Goldtinte'), werte: { schaden: 0.1, abkling: 0.05 }, preis: 420, stufe: 5, markt: 'sueden' },
+  seide: { platz: 'ruestung', titel: 'Gesteppte Seide', werte: { schutz: 0.09, lauf: 0.05 }, preis: 380, stufe: 5, markt: 'sueden' },
+  perle: { platz: 'talisman', titel: 'Blaue Glasperle', werte: { sieg: 5, abkling: 0.05 }, probe: { bew: 1 }, preis: 340, stufe: 5, markt: 'sueden' },
   schwefel: { platz: 'waffe', titel: 'Schwefelwachs', werte: { schaden: 0.1, ulti: 0.12 }, preis: 240, herkunft: 'Vom Siegelkoloss gebrochen' },
   schale: { platz: 'talisman', titel: 'Messingschale', werte: { sieg: 5, lauf: 0.04 }, preis: 210, herkunft: 'Vom Wasserträger' },
   facette: { platz: 'talisman', titel: 'Gläserne Facette', werte: { schaden: 0.04, abkling: 0.06 }, preis: 230, herkunft: 'Aus dem Auge der Fliegenmaske' },
