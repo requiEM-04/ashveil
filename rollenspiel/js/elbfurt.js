@@ -1427,7 +1427,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
-  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab }));
+  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab, oben: s.oben }));
   // Testkampf (Wellen) gibt es auf der Story-Insel nicht: Radius 0, die Lichtung gehört dem Verwundeten. zumKampf landet dort.
   const kp = M.kampfplatz, kampfplatz = { mitte: new T.Vector3(...kp.mitte), radius: 0 };
   kampfplatz.eingang = new T.Vector3(kampfplatz.mitte.x, kampfplatz.mitte.y, kampfplatz.mitte.z - kp.radius - 2.6);

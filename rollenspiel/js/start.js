@@ -541,7 +541,7 @@ async function start() {
   const wiederkehrPunkt = () => {
     const mp = mitspieler.punkte;
     const fern = s => mp.length ? Math.min(1, Math.min(...mp.map(p => s.p.distanceTo(p))) / 40) : 0;
-    const rang = s => s.ab == null ? 0 : gegner.gruppen?.[s.ab]?.zustand === 'besiegt' ? s.ab + 1 : -1, hoch = Math.max(...spawns.map(rang)), da = spawns.map((s, i) => ({ s, i })).filter(x => rang(x.s) === hoch);   // ab: erst, wenn diese Gruppe besiegt ist, dann statt der früheren
+    const rang = s => s.ab == null ? 0 : gegner.gruppen?.[s.ab]?.zustand === 'besiegt' && (!s.oben || boss?.oben) ? s.ab + (s.oben ? 1.5 : 1) : -1, hoch = Math.max(...spawns.map(rang)), da = spawns.map((s, i) => ({ s, i })).filter(x => rang(x.s) === hoch);   // ab: erst, wenn diese Gruppe besiegt ist, dann statt der früheren; oben: erst, wenn der Held schon einmal dort war (Hülle der Insel)
     let wahl = da.map(({ s, i }) => ({ s, i, w: Math.random() + fern(s) })).filter(x => x.i !== letzterPunkt || da.length === 1);
     wahl.sort((a, b) => b.w - a.w);
     const { s, i } = wahl[0];

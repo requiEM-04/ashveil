@@ -47,10 +47,10 @@ const eigen = Object.assign(Object.create(basis), {
     const ax = g.p.x, az = g.p.z, bx = h.x - ax, bz = h.z - az, L = Math.hypot(bx, bz) || 1;
     return (G.pfaehle || []).find(([x, z, r]) => { const l = ((x - ax) * bx + (z - az) * bz) / L, q = Math.abs((x - ax) * bz - (z - az) * bx) / L; return l > W.frei && l < L - 0.5 && q < r + 0.16; }) || null;
   },
-  // Der Pfahl, um den der Angeleinte am schnellsten herumkommt: kleinster Winkel vom Seil aus, näher bei ihr als er selbst
+  // Der Pfahl, um den der Angeleinte am schnellsten herumkommt: kleinster Winkel vom Seil aus, möglichst näher bei ihr als er selbst (sonst liefe er innen vorbei)
   bestesPfahl(G, g, h) {
     const a = Math.atan2(h.x - g.p.x, h.z - g.p.z), L = Math.hypot(h.x - g.p.x, h.z - g.p.z); let best = null, bw = 9;
-    for (const p of G.pfaehle || []) { const l = Math.hypot(p[0] - g.p.x, p[1] - g.p.z); if (l < W.frei + 0.4 || l > L + 2) continue; const w = Math.abs(wd(Math.atan2(p[0] - g.p.x, p[1] - g.p.z), a)) * Math.max(L, l); if (w < bw) { bw = w; best = p; } } return best;
+    for (const p of G.pfaehle || []) { const l = Math.hypot(p[0] - g.p.x, p[1] - g.p.z); if (l < W.frei + 0.4 || l > L + 2) continue; const w = Math.abs(wd(Math.atan2(p[0] - g.p.x, p[1] - g.p.z), a)) * Math.max(L, l) + 3 * Math.max(0, l - L + 0.8); if (w < bw) { bw = w; best = p; } } return best;
   },
   denken(G, g, dt, H, d, zuHeld, verloren) {
     const w = g.w; g.gast_ = false; g.pfT -= dt; g.offen = 0; this.stuerzen(G, g, dt);

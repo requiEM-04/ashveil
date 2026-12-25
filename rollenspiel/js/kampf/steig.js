@@ -26,7 +26,7 @@ export const S = {
   erst: 3.2, takt: [7.5, 2.5], laut: 26, schaden: 20, tragen: 10.5, hoch: 2.4, gegner: 0.5, stossen: 2.6,       // Lawine: Schaden am Helden, so schnell trägt sie ihn (m/s), bis zu dieser Höhe trifft sie; Anteil am Leben der Gegner
   boe: { erst: 2.5, pause: [6.5, 2.5], warn: 1.5, dauer: 1.35, tempo: 5.2, ri: [0.42, -0.9] },                   // Böe auf dem Sims: Richtung x, z
   haelt: 1.2, neu: 12, knack: 0.3,
-  rabe: { erst: 4, takt: 2.3, warn: 1.25, r: 1.55, schaden: 14 }, sturz: 22, fall: 9,                                // Schaden der Raben, Schaden beim Absturz
+  rabe: { erst: 4, takt: 2.3, warn: 1.25, r: 1.55, schaden: 14 }, sturz: 22, fall: 9, schacht: [-27, -9, 3, 45, 33], bremst: 20, oben: 56.5,   // Schaden der Raben, Schaden beim Absturz; Schacht des Eisfalls [x0, x1, z0, z1, y]: unten liegt Schnee, der Sturz kostet höchstens (bremst - 16) · 5
   bei: 2.2, dauer: 3.0, sinken: 9, nah: 15,
 };
 const WORTE = {
@@ -161,7 +161,9 @@ export class Steig {
   }
   // Absturz: Unter den Klippen liegt das Eis des Fjords, von dort führt kein Weg herauf
   absturz(dt, St, p) {
+    const [x0, x1, z0, z1, y0] = S.schacht; if (St.vy < -S.bremst && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > y0) St.vy = -S.bremst;
     if ((this.sicherT = (this.sicherT || 0) - dt) <= 0 && St.amBoden && p.y > 3 && !St.klettern && !this.traegt && Math.abs(this.hoehe(p.x, p.z) - p.y) < 0.5 && [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([x, z]) => Math.abs(this.hoehe(p.x + x, p.z + z) - p.y) < 1.1)) { this.sicherT = 0.4; this.sicher = { p: p.clone(), blick: St.blick }; }
+    if (St.amBoden && p.y > S.oben) this.oben = true;   // ab jetzt geht es nach einer Niederlage oben am Rabenfels weiter (start.js, marker.spawns oben)
     const q = this.sicher; if (!q) return; const tief = !St.amBoden && !this.traegt && St.vy < -10 && q.p.y - p.y > S.fall && Math.hypot(p.x - q.p.x, p.z - q.p.z) < 12;      // vom Seil über die Kante gerissen: der Wind trägt ihn zurück, sonst fiele er 30 m auf den Sims
     if (!tief && !(p.y < 2.2 && p.z < 45 && St.amBoden)) return;
     this.melden('sturz'); this.gegner.beiTreffer?.({ schaden: S.sturz, richtung: V(0, 0, 1), wucht: 0, schwer: true, von: null, ziel: null }); St.zurueck(q.p.clone().setY(q.p.y + 0.05), q.blick); this.fx.rauch?.(q.p.clone().setY(q.p.y + 0.6), { n: 14, farbe: '#dfe9f0', groesse: 1.4, dauer: 1.2, tempo: 1.6 });
