@@ -37,6 +37,7 @@ import { truhenDazu } from './feldzug/truhen.js?v=n0.122';
 import { wagenDazu } from './feldzug/reise.js?v=n0.122';
 import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON } from './werkstoffe.js?v=n0.122';
 import { regionVon, datei } from './regionen.js?v=n0.122';
+import { DURCHGANG } from './durchgang.js?v=n0.122';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -366,6 +367,8 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   ZUG = schatten || new URLSearchParams(location.search).has('ohnezug') ? null : new Sammelzug(gruppe);   // ?ohnezug: zum Vergleichen
   BEUTE?.modelle(knoten, schatten);
   if (sammel) for (const b of BEUTE?.liste || []) if (b.k) sammel.objekt(b.k);
+  // Dieses Modul gibt es je Insel einmal, und der Browser behält alle: was an der Szene hängt, beim Verlassen loslassen
+  DURCHGANG.beimAbbau(() => { ZUG = BEUTE = SPRENG = null; LAGER.length = DRAUSSEN.length = 0; });
   SPRENG?.modelle(knoten, true);   // die Mauer der Bresche fällt, ihr Schatten mit ihr
   for (const art of arten) {
     const liste = D.teile.filter(t => t.art === art);

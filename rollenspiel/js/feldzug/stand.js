@@ -34,5 +34,9 @@ export function sichern(name) {
   for (const [f, n] of [...horcher]) if (n && n !== DURCHGANG.nummer) horcher.delete(f); else f(name);
 }
 // f(name) nach jedem sichern(). Gilt bis zum nächsten Inselwechsel, mit dauerhaft für die ganze Seite; gibt die Abmeldung zurück
-export function beobachten(f, dauerhaft = false) { horcher.set(f, dauerhaft ? 0 : DURCHGANG.nummer); return () => horcher.delete(f); }
+export function beobachten(f, dauerhaft = false) {
+  const ab = () => horcher.delete(f);
+  horcher.set(f, dauerhaft ? 0 : DURCHGANG.nummer); if (!dauerhaft) DURCHGANG.beimAbbau(ab);
+  return ab;
+}
 export const alles = () => laden();

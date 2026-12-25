@@ -144,6 +144,7 @@ function texturenSammeln(m, set, gesehen = new Set(), tiefe = 0) {
 
 // Was über alle Durchgänge bleibt (Inselwechsel ohne Neuladen): Renderer mit seinen Shadern, Nachbild, die festen Teile der Szene
 let DAUER = null;
+const nichts = () => {};   // steht hier draußen: eine Funktion aus start() hielte die ganze erste Insel im Speicher fest
 // Gemeinsam spielen über einen Wechsel im Tab: NETZ ist das Netz des laufenden Durchgangs (beim Abbau trennen, auch nach einem
 // halben Aufbau), RAUM_WEITER der Raum, den der nächste Durchgang gleich wieder betritt (Inselwechsel im Raum)
 let NETZ = null, RAUM_WEITER = null;
@@ -170,9 +171,24 @@ function szeneLeeren(tex = null) {
     if (k.isLight && k.shadow?.map) k.shadow.dispose();
   });
   for (const g of geos) g.dispose();
+  zeichenteileLoesen(grafik);
   if (DAUER.welt) { try { DAUER.welt.free(); } catch (e) { /* schon frei */ } DAUER.welt = null; }
   if (DAUER.kamWelt) { try { DAUER.kamWelt.free(); } catch (e) { /* schon frei */ } DAUER.kamWelt = null; }
   return { objekte: weg.length, geometrien: geos.size };
+}
+
+// three.js führt je gezeichnetem Teil eine Zeichenanweisung in einer Liste, die Teil und damit die ganze alte Insel (Welt, Gegner,
+// Figuren, Netz) im Speicher hält, bis ihr Werkstoff freigegeben wird. Werkstoffe leben hier über die Inseln hinweg, also hier lösen,
+// was nicht mehr in der Szene hängt. Shader und Pipelines bleiben (siehe unten, _releasePipeline).
+function zeichenteileLoesen(grafik) {
+  const liste = grafik.r?._objects?._renderObjects; if (!liste) return 0;
+  let n = 0;
+  for (const z of [...liste]) {
+    if (z.scene !== grafik.szene) continue;   // Nachbild und eigene kleine Szenen bleiben
+    let o = z.object; while (o.parent) o = o.parent;
+    if (o !== grafik.szene && o !== grafik.kamera) { z.dispose(); n++; }
+  }
+  return n;
 }
 
 // Nach einem Neuladen wegen eines gescheiterten Wechsels: was schiefging, kurz unten links zeigen (Bildschirmfoto hilft beim Beheben)
@@ -201,7 +217,7 @@ async function start() {
     // 7–8 s eingefrorenes Ladebild je Wechsel). Programme sind nach ihrem Code gemerkt, Pipelines nach Programm und Zustand:
     // was wieder vorkommt, ist sofort da. Es bleiben höchstens die Shader aller Inseln (einige hundert).
     const pl = g.r._pipelines;
-    if (pl && typeof pl._releasePipeline === 'function' && typeof pl._releaseProgram === 'function') { pl._releasePipeline = () => {}; pl._releaseProgram = () => {}; }
+    if (pl && typeof pl._releasePipeline === 'function' && typeof pl._releaseProgram === 'function') { pl._releasePipeline = nichts; pl._releaseProgram = nichts; }
   }
   const grafik = DAUER.grafik;
   // beim Inselwechsel die Stufe, die gerade gilt (auch wenn sie im ersten Durchgang automatisch auf „leicht“ ging)
