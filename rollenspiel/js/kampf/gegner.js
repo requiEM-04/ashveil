@@ -47,6 +47,7 @@ import { SCHATTEN_EBENE } from '../grafik.js?v=n0.122';
 import { KONSTRUKT } from './konstrukt.js?v=n0.122';
 import { KRUGWERFER } from './krugwerfer.js?v=n0.122';
 import { SIECHER } from './siecher.js?v=n0.122';
+import { LAEUFER } from './laeufer.js?v=n0.122';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -85,6 +86,7 @@ const STEIGEN = { hoch: 0.8, weit: 1.4, tempo: 2.4, warten: 0.4, seite: [0, 0.25
 const ARTEN = {
   konstrukt: KONSTRUKT,   // eigene Datei: Hammerarm, Blutflaschen am Rücken als Schwachstelle
   krugwerfer: KRUGWERFER,   // eigene Datei: wirft Krüge mit faulem Wasser im Bogen, denkt selbst (eigen.denken)
+  laeufer: LAEUFER,   // eigene Datei: umkreist den Helden, stürmt eine angezeigte Bahn entlang und ist danach außer Atem
   siecher: SIECHER,   // eigene Datei: aufgedunsen, speit, rennt schwer verletzt los und platzt (eigen.letzter)
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
@@ -679,7 +681,7 @@ export class Gegner {
     return { xp: echt };
   }
   sterben(g, r) {
-    this.abbrechen(g); g.w.eigen?.sterben(this, g);
+    this.abbrechen(g); g.w.eigen?.sterben(this, g, r);
     g.tot = true; g.zustand = 'tot'; g.t = 0; g.leben = 0; g.langsam = 0; g.nass = 0;
     g.kapsel.collider.setEnabled(false);
     // von vorn getroffen: nach hinten fallen, von hinten: nach vorn
@@ -1006,7 +1008,7 @@ export class Gegner {
     g.stoss.multiplyScalar(Math.max(0, 1 - dt * 7));
     const ws = this.wurzelSchritt(g);
     const zx = (g.zug ? g.zug.x : 0) + (ws ? ws.x : 0) + ux, zz = (g.zug ? g.zug.z : 0) + (ws ? ws.z : 0) + uz; g.zug = null;
-    if (g.gr?.vorsicht && g.kapsel.amBoden) this.kanteHalten(g);
+    if ((g.gr?.vorsicht || w.eigen?.vorsichtig) && g.kapsel.amBoden) this.kanteHalten(g);
     if (g.seitT > 0 && g.zustand === 'jagen') { g.seitT -= dt; g.v.set(g.seitR.x * STEIGEN.tempo, 0, g.seitR.z * STEIGEN.tempo); if (g.seitT <= 0) this.absprung(g); }
     else if (g.steigT > 0) { g.steigT -= dt; g.v.set(g.steigR.x * STEIGEN.tempo, 0, g.steigR.z * STEIGEN.tempo); }
     const m = g.kapsel.bewegen({ x: (g.v.x + g.stoss.x) * dt + zx, y: g.vy * dt, z: (g.v.z + g.stoss.z) * dt + zz }, g.bauchC ?? null, null, dt);   // der eigene Bauch (Siecher) hält ihn nicht auf
@@ -1549,7 +1551,7 @@ export class Gegner {
       if (g.nass > 0) g.nass -= dt;
       // rückwärts (gegen die Blickrichtung, etwa beim Zurückweichen): Rückwärts-Gang, wo die Art ihn hat
       const vl = Math.hypot(g.v.x, g.v.z), rueck = vl > 0.4 ? klemm(-(g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) / vl, 0, 1) : 0;
-      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.zustand === 'angriff' && g.tempo < 0.9 ? 0 : g.tempo, amBoden: true, steigt: false, rueck,
+      g.held.bild(dt * (g.langsam > 0 ? g.langsamF ?? 0.5 : 1) * (g.nass > 0 ? g.nassF ?? 0.7 : 1), { tempo: g.tot || g.ganz || g.zustand === 'angriff' && g.tempo < 0.9 ? 0 : g.tempo, amBoden: true, steigt: false, rueck,
         richtung: vl > 0.25 && !g.tot && !(rueck < 0.02 && Math.abs(g.v.x * Math.cos(g.blick) - g.v.z * Math.sin(g.blick)) < 0.25 * vl) ? Math.atan2(g.v.x * Math.cos(g.blick) - g.v.z * Math.sin(g.blick), g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick)) : null });
       // Schweif an der Klinge
       if (g.schweif.an) {

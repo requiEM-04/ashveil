@@ -15,7 +15,7 @@ import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.122';
 import { lebenEinmal } from './teiltreffer.js?v=n0.122';
 
 export const W = {
-  titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 1500, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.25,
+  titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 1500, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.25, greift: 2.5,   // greift: so hoch über dem Boden (Stufen, Beckenrand) trifft er noch
   siegel: 195, kernAnteil: 0.24, leib: 0.16, leibOffen: 0.55, kern: 1.05, kernTief: 1.6, gift: 0.9, kugel: 1.35, zauber: 1.3, brand: 1.1,
   reicht: 3.3, gehen: 2.1, drehen: 0.85, nah: 4.6, kreis: 7, trittTon: 'koloss_tritt', trittTief: 0,
   steigt: { dauer: 5.6, schlag: 4.55, r: 5, schaden: 10, wucht: 2.6 },
@@ -167,7 +167,7 @@ export class Siegelkoloss extends Riese {
         if (t >= S.warn && t < S.warn + S.schwung + 0.1) {
           this.getroffen ||= new Set(); const a = this.fegWinkel((t - S.warn) / S.schwung, rund), m = rund ? this.p : this.welt2(0, S.mitte);
           for (const h of lebend) {
-            const k = h.id ?? 'ich', q = wd(this.zu(h.fuss), this.blick) * this.seite; if (this.getroffen.has(k) || (q < a && !(rund && !this.arme.length && q < 0 && q > a - 3.1)) || Math.hypot(h.fuss.x - m.x, h.fuss.z - m.z) > S.r + 0.3 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > 1.7) continue;
+            const k = h.id ?? 'ich', q = wd(this.zu(h.fuss), this.blick) * this.seite; if (this.getroffen.has(k) || (q < a && !(rund && !this.arme.length && q < 0 && q > a - 3.1)) || Math.hypot(h.fuss.x - m.x, h.fuss.z - m.z) > S.r + 0.3 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > 1.7 && !this.stehtErhoeht(h)) continue;
             this.getroffen.add(k); this.treffen(h, S.schaden, V(-Math.cos(this.blick), 0, Math.sin(this.blick)).multiplyScalar(this.seite).add(this.vorn().multiplyScalar(0.6)), S.wucht);
           }
         }
