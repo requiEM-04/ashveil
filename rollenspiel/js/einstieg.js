@@ -265,7 +265,7 @@ async function menue({ zurueck = false } = {}) {
     try {
       const { ProfilHeld } = await import('../menue/profilheld.js?v=n0.127');
       profilHeld ||= new ProfilHeld(profil.querySelector('.held-bild'), { ruhig: () => M.ruhigIst(), pixel: lies(GRAFIK) === 'leicht' ? 1 : 2 });
-      await profilHeld.zeigen(h ? { klasse: h.klasse, waffe: h.waffeName, element: h.elementName, farbe: h.farbe } : null);
+      await profilHeld.zeigen(h ? { klasse: h.klasse, waffe: h.waffeName, element: h.elementName, stufe: h.stufe, farbe: h.farbe } : null);
     } catch (e) { console.warn('Profil: Held in 3D nicht da', e); }
   }
   $('#hauptmenue .punkt[data-profil]').addEventListener('click', () => { tafelZeigen('profil'); profilZeigen(); });

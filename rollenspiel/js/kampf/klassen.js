@@ -951,8 +951,8 @@ export class Faehigkeiten {
     const k = this.w.klasse, tipp = this.we.platz('tipp'), halten = this.we.platz('halten');
     if (x.name === 'buch' && LINKS[k]) return LINKS[k].hinweis;
     if (!tipp || !halten) return HINWEIS_NAH[k]?.[x.name] || null;
-    // Element der Waffe: was der dritte Hieb (die Kugel) und das Laden tun
-    return k === 'schuetze' ? `Linke Maus: ${tipp.titel}, ${tipp.text} · im Zielen links halten: ${halten.titel}, ${halten.text}` : `Linke Maus: drei Hiebe, der dritte: ${tipp.titel} (${tipp.text}) · halten und loslassen: ${halten.titel}, ${halten.text}`;
+    // Element der Waffe: Name des dritten Hiebs (der Kugel) und des Ladens, was sie tun, steht in der Pause beim Helden
+    return k === 'schuetze' ? `Linke Maus: ${tipp.titel} · im Zielen links halten: ${halten.titel}` : `Linke Maus: drei Hiebe, der dritte: ${tipp.titel} · halten und loslassen: ${halten.titel}`;
   }
   // Hiebfolge je Klasse (sonst die der Waffe aus waffen.js)
   hiebe(w, alle) {

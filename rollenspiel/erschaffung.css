@@ -236,3 +236,4 @@
   #erschaffung .es-leiste { grid-template-columns: auto minmax(max-content, 1fr) minmax(max-content, 1fr) auto; } #erschaffung .es-leiste button { padding: .3em .45em; }
 }
 @media (prefers-reduced-motion: reduce) { #erschaffung *, #erschaffung *::before, #erschaffung *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; } #erschaffung .es-licht { animation: none; } }
+html.handy #erschaffung .es-taste { grid-template-columns: minmax(0, 1fr); } html.handy #erschaffung .es-taste kbd { display: none; }   /* am Handy gibt es keine Tasten Q, E, R */
