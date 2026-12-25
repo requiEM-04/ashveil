@@ -25,6 +25,9 @@ export const S = {
   boe: { erst: 3.5, pause: [15, 12, 9], warn: 2.3, dauer: 1.7, tempo: 5.4, takt: 0.55, schaden: 5, taumeln: 1.1 },   // pause nach Zahl der Hörner, die noch stehen: 1, 2, 3
   luft: { ruht: 0.27, sturm: 0.60, jeHorn: 0.09, auge: 0.30 }, still: 3.2, klar: 7, stocken: 0.8, starr: 3.6, fern: 2.5,
   wurf: { innen: 24.9, aussen: 32.4, weit: 14, hoch: 13.3, tempo: 8, fall: 9 },   // Abwind am Torhaus: x der Brücke, wie weit daneben, ab welcher Höhe auch darüber
+  dach: { hoch: 1.75, ruhe: 0.6, dauer: 0.55, tempo: 11, x: 27, z: 10.5 },   // Mauern, Eckturm und Hörner: wer dort oben stehen bleibt, den fegt der Wind auf die Brücke
+  traegt: [14, 26],   // so weit (m) trägt der Sturm einen Schuss zu einer Welle, die noch lauert: während eine andere kämpft, sonst
+  rand: { ab: 14.5, weich: 1.5, tempo: 4.4 },   // Rand des Auges: weiter draußen drückt der Sturm den Helden zur Maske zurück, solange sie kämpft
 };
 const ZUSTAND = ['ruht', 'sturm', 'auge', 'klar', 'fertig'];
 const WORTE = {
@@ -32,6 +35,8 @@ const WORTE = {
   horn: ['Ein Horn schweigt', n => n > 1 ? 'Noch zwei' : 'Noch eins'], wachen: ['Die Hörner schweigen', 'Aber noch stehen Wachen auf der Brücke'],
   auge: ['Das Auge des Sturms', 'Auf dem Platz bewegt sich etwas'], klar: ['Der Sturm zieht ab', 'Die Tore der Brücke sind offen'], stocken: ['Das Bruchstück wird warm', 'Die Fliegen vergessen ihre Gestalt'],
   wurf: ['Der Sturm wirft dich zurück', 'Außen am Tor kommt keiner vorbei. Der Weg führt durchs Flussbett'],
+  dach: ['Der Sturm fegt dich hinunter', 'Oben auf den Mauern hält sich keiner'],
+  rand: ['Der Rand des Auges', 'Weiter draußen tobt der Sturm. Er drückt dich zurück'],
 };
 
 export class Sturmbruecke {
@@ -105,7 +110,7 @@ export class Sturmbruecke {
     this.uhr += dt; this.ich = ctx.fuss; this.ichTot = ctx.heldTot; this.H = this.gegner._helden || [{ id: null, fuss: ctx.fuss, tot: ctx.heldTot }]; this.oben = this.H.filter(h => !h.tot && this.aufBruecke(h.fuss));
     if (this.gast) this.folgen(dt); else this.rechnen(dt);
     if (this.imAuge && this.zt > S.still || this.eigen === 'klar') this.maske.bewegen(dt, ctx); else if (this.eigen !== 'fertig') { this.maske.uhr += dt; this.maske.posieren(dt); }   // vorher liegt sie reglos auf dem Platz
-    this.windBild(dt); this.abwind(dt); this.zieleNachfuehren(); this.bild(dt);
+    this.windBild(dt); this.abwind(dt); this.dachwind(dt); this.randwind(dt); this.zieleNachfuehren(); this.bild(dt);
   }
   // Solange der Sturm steht, führt kein Sprung vom Ufer am Torhaus vorbei auf die Brücke: neben dem Geländer schlägt der Wind jeden hinunter
   abwind(dt) {
@@ -114,8 +119,34 @@ export class Sturmbruecke {
     St.klettern = St.dash = St.luftDash = null; St.luftSprung = St.luftDashFrei = St.steigt = false; St.v.set(seite ? 0 : Math.sign(p.x) * W.tempo, 0, seite ? Math.sign(p.z) * W.tempo : 0); St.vy = Math.min(St.vy, -W.fall);
     if (this.wurfT > 0) return; this.wurfT = 2.5; toene.spiele('sturm_boe', { p: V(p.x, p.y + 1, p.z), pegel: 0.9, ab: 2 }); this.fx.rauch?.(V(p.x, p.y + 0.8, p.z), { n: 14, farbe: '#d2b07c', groesse: 1.5, dauer: 1.2, tempo: 4 }); this.fx.wucht?.({ wackeln: 8 }); this.melden('wurf');
   }
+  // Auf den Windmauern, dem Eckturm und den Hörnern trifft weder die Maske noch eine Wache. Darum fegt der Sturm jeden herunter, der dort stehen bleibt; drüberspringen geht
+  dachwind(dt) {
+    const p = this.ich, St = this.steuerung, D = S.dach, M = this.M.maske; if (!St || !p) return; const los = !this.ichTot && (this.eigen === 'sturm' || this.eigen === 'auge');
+    const oben = los && Math.abs(p.x) < D.x && Math.abs(p.z) < D.z && p.y - (M.boden - (M.woelbung || 0) * p.x * p.x) > D.hoch;
+    if (this.fegT > 0 && los) { this.fegT -= dt; (St.wind ||= { x: 0, z: 0 }).x = 0; St.wind.z = this.fegZ * D.tempo * (oben ? 1 : 0.4); return; }
+    if (!oben) { this.dachT = 0; return; } if (!St.amBoden || (this.dachT = (this.dachT || 0) + dt) < D.ruhe) return;
+    this.dachT = 0; this.fegT = D.dauer; this.fegZ = p.z > 0 ? -1 : 1; toene.spiele('sturm_boe', { p: V(p.x, p.y + 1, p.z), pegel: 0.9, ab: 2 }); this.fx.rauch?.(V(p.x, p.y + 0.6, p.z), { n: 12, farbe: '#d2b07c', groesse: 1.4, dauer: 1, tempo: 4 }); this.fx.wucht?.({ wackeln: 6 }); if (this.wurfT > 0) return; this.wurfT = 2.5; this.melden('dach');
+  }
+  // Die Maske bleibt auf dem Platz. Wer sie von weit weg auf der Brücke beschießen will, den schiebt der Wind heran
+  randwind(dt) {
+    const p = this.ich, St = this.steuerung, R = S.rand; if (!St || !p || this.ichTot || this.eigen !== 'auge' || !this.maske.kampf || ['ruht', 'steigt', 'tot'].includes(this.maske.zustand) || !this.aufBruecke(p)) return;
+    const w = klemm((Math.abs(p.x) - R.ab) / R.weich, 0, 1); if (!w) return; (St.wind ||= { x: 0, z: 0 }).x = -Math.sign(p.x) * R.tempo * w;
+    if ((this.randT = (this.randT || 0) - dt) < 0) { this.randT = 0.35; this.fx.rauch?.(V(p.x + Math.sign(p.x) * 0.8, p.y + 0.5, p.z), { n: 3, farbe: '#d2b07c', groesse: 1.1, dauer: 0.8, tempo: 3 }); } if (w === 1) this.einmal('rand');
+  }
+  // Wen ein Stoß übers Geländer nur bis auf den Absatz am Pfeiler wirft, der steht dort, wo ihn keiner sieht, und hält seine Welle offen. Der Wind nimmt ihn mit (3 m unter seinem Platz gilt er als verloren, gegner.js)
+  absatz(dt) {
+    const M = this.M.maske; for (const h of this.H_) { const G = this.gegner.gruppen?.[h.m.gruppe]; if (G) G.verweht ||= g => this.verweht(g.p, G); for (const g of G?.glieder || []) {
+      if (!g.aktiv || g.tot || g.zustand === 'lauern' || g.p.y > M.boden - (M.woelbung || 0) * g.p.x * g.p.x - 1.1) { g.absT = g.absN = 0; continue; }
+      if ((g.absT = (g.absT || 0) + dt) < 4) continue; g.absT = 3; if ((g.absN = (g.absN || 0) + 1) > 4) this.gegner.sterben(g, V(0, 0, 1)); else this.gegner.schub(g, V(0, 0, Math.sign(g.p.z) || 1), 1.6);
+    } }
+  }
+  // Die Brücke ist lang und gerade: Was an der einen Welle vorbeigeht, träfe sonst die nächste oder ihr Horn und weckte sie. Aus der Nähe zählt jeder Treffer
+  verweht(p, G) {
+    if (G.zustand !== 'lauern' || this.eigen !== 'sturm' && this.eigen !== 'ruht') return false; const H = this.gegner.gruppen, weit = S.traegt[this.H_.some(h => H[h.m.gruppe] !== G && H[h.m.gruppe]?.zustand === 'kampf') ? 0 : 1];
+    return !this.H.some(h => !h.tot && Math.hypot(h.fuss.x - p.x, h.fuss.z - p.z) < weit);
+  }
   rechnen(dt) {
-    this.folgenRechnen(); if (this.H.length !== this.spieler) { const alt = this.mal(); this.spieler = this.H.length; const f = this.mal() / alt; for (const h of this.H_) { h.z.voll *= f; h.z.wert *= f; } }
+    this.folgenRechnen(); this.absatz(dt); if (this.H.length !== this.spieler) { const alt = this.mal(); this.spieler = this.H.length; const f = this.mal() / alt; for (const h of this.H_) { h.z.voll *= f; h.z.wert *= f; } }
     this.zt += dt; const B = S.boe;
     if (this.eigen === 'ruht') { if (this.oben.length) { this.setze('sturm'); this.boeT = B.erst; this.einmal('sturm'); } }
     else if (this.eigen === 'sturm') {
@@ -180,8 +211,8 @@ export class Sturmbruecke {
   gastAktion(z, n, info) { const N = this.netz, packen = N?.packen; if (!packen || z.tot) return null; N.aktionen.push({ gb: 1, m: 'schaden', z: z.name, l: packen([n, info]), e: this.element() }); z.leuchten = 1; z.wert = Math.max(1, z.wert - n); return { xp: 0 }; }
   aktion(a) { const h = this.hornVon(this.ziel[a.z]); if (!h) return this.maske.aktion(a); if (a.m === 'schaden') { const [n, info] = this.netz.auspacken(a.l); this.hornSchaden(h, n, info || {}); } }
   hornSchaden(h, n, info) {
-    const z = h.z; if (z.tot || !(n > 0)) return null; z.leuchten = Math.max(z.leuchten, info.leuchten ?? 1); z.wert -= n; this.fx.splitter?.(z.rumpf, { n: 6, farbe: '#b08a4c', tempo: 3, dauer: 0.6, groesse: 0.06, stoff: 'holz' });
-    const G = this.gegner.gruppen?.[h.m.gruppe]; if (G && G.zustand !== 'besiegt' && G.zustand !== 'kampf') this.gegner.gruppeWecken(G);
+    const z = h.z; if (z.tot || !(n > 0)) return null; const G = this.gegner.gruppen?.[h.m.gruppe]; if (G && this.verweht(z.p, G)) return null; z.leuchten = Math.max(z.leuchten, info.leuchten ?? 1); z.wert -= n; this.fx.splitter?.(z.rumpf, { n: 6, farbe: '#b08a4c', tempo: 3, dauer: 0.6, groesse: 0.06, stoff: 'holz' });
+    if (G && G.zustand !== 'besiegt' && G.zustand !== 'kampf') this.gegner.gruppeWecken(G);
     if (this.eigen === 'ruht') { this.setze('sturm'); this.boeT = S.boe.erst; this.einmal('sturm'); } if (z.wert > 0) return { xp: 0 };
     this.brechen(h); this.letztes = this.zt; if (this.stehen) this.melden('horn', this.stehen); else if (!this.H_.every(q => this.gegner.gruppen?.[q.m.gruppe]?.zustand === 'besiegt')) this.einmal('wachen'); return { xp: S.xp };
   }
