@@ -5,7 +5,7 @@ export let R = null;
 
 export async function physikStart() {
   await RAPIER.init();
-  R = RAPIER;
+  R = RAPIER; DURCH.clear();   // neue Insel: keine Kapsel der alten festhalten
   const welt = new R.World({ x: 0, y: -9.81, z: 0 });
   // Leistung (15.12.): Rapier gleicht nach jedem step() alle Körper und Collider mit seinen JS-Listen ab (für Körper, die die
   // Physik selbst anlegt, etwa beim Zerreißen weicher Körper). Das gibt es hier nicht; anlegen und entfernen pflegen die Listen
