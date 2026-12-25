@@ -95,6 +95,9 @@ async function verkleinern(szene, kante) {
 const HANDY = globalThis.HANDY;
 const HELD_KANTE = w => Math.min(w, 1024), GEGNER_KANTE = w => HANDY?.an ? Math.min(w, HANDY.werte.gegner) : Math.min(w, w > 1024 ? 768 : 512);
 
+// Große Gegner mit eigenem Modell (riese.js, glockenleib.js): auf „leicht“ höchstens 1024 je Bild (der Siegelkoloss kostete sonst 90 MB)
+export const grosserKleiner = szene => LEICHT ? verkleinern(szene, HELD_KANTE) : null;
+
 /** Figur aus modelle/figuren56/ auf einen Helden oder Klon setzen; false, wenn die Datei fehlt */
 export async function figurAnziehen(loader, held, datei, groesse = 1, kante = GEGNER_KANTE) {
   const g = await holen(loader, FIGUREN + datei + '.glb');

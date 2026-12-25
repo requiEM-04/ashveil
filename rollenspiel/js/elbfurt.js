@@ -1419,6 +1419,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     // auf „leicht“ werfen die Figuren keinen echten Schatten: dort bleibt der weiche Fleck auch unter den 3D-Figuren
     bilder = new Bildfiguren(renderer, { schattenImmer: SCHATTEN_AB === 0 }).backen(arten);
     gruppe.userData.bilder = bilder;
+    DURCHGANG.beimAbbau(() => bilder.entsorgen());   // gemalte Bilder (rund 95 MB) sieht das Aufräumen der Szene nicht
     // überzählige Aufnahme-Figuren wieder weg (Geometrie teilen sie mit dem Helden, nur die Materialien sind eigen)
     for (const w of weg) w.k.innen.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     for (const v of vorrat) {

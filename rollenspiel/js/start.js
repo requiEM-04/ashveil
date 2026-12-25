@@ -38,7 +38,7 @@ import { blattStufe } from './kampf/bilderbuch.js?v=n0.122';
 import { Nachbild } from './kampf/nachbild.js?v=n0.122';
 import { randPuls } from './kampf/teilchen.js?v=n0.122';
 import { Tageszeit } from './tageszeit.js?v=n0.122';
-import { INSEL_BILDER, stoffStufe } from './werkstoffe.js?v=n0.122';
+import { INSEL_BILDER, dauerBilderAlt, stoffStufe } from './werkstoffe.js?v=n0.122';
 import { Netz, Mitspieler } from './netz/netz.js?v=n0.122';
 import { Ziele } from './kampf/ziele.js?v=n0.122';
 import { grosserGegner } from './kampf/grosse.js?v=n0.122';
@@ -589,6 +589,7 @@ async function start() {
   if (DAUER.alteTex) {
     const jetzt = new Set(), gesehen = new Set(); grafik.szene.traverse(o => texturenSammeln(o.material, jetzt, gesehen));
     let frei = 0; for (const t of DAUER.alteTex) if (!jetzt.has(t)) { t.dispose(); frei++; }
+    for (const t of dauerBilderAlt()) if (!jetzt.has(t)) { t.dispose(); frei++; }
     DAUER.alteTex = null;
     if (window.__tg) window.__tg.texFrei = frei;
   }
