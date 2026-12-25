@@ -85,6 +85,6 @@
     try { sessionStorage.setItem('ashveil.tipp', String(tipp)); } catch (e) { /* ohne Speicher */ }
     const t = $('#ladeTipp'); if (t) t.textContent = TIPPS[tipp];
   }
-  window.ladebild = { zeigen };
+  window.ladebild = { zeigen, ort: nr => ORTE[nr]?.[0] || '' };
   zeigen();
 })();

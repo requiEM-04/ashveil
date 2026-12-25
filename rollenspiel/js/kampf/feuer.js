@@ -3,8 +3,8 @@
 // liest sich das Feuer auch vor hellem Himmel. Weich an Boden und Figuren über die Szenentiefe. Vormultipliziert, HDR (Bloom).
 // Dazu Paletten, Umgebungslicht und das kachelbare 3D-Rauschen für die anderen Bausteine. TSL-Knoten: WebGPU, Rückfall WebGL 2.
 import * as T from 'drei';
-import { fuenf, farbeSetzen, oelig, OEL_OHNE } from './elementfarben.js?v=n0.127';
-import { arbeit, blatt, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER, STUFEN } from './bilderbuch.js?v=n0.127';
+import { fuenf, farbeSetzen, oelig, OEL_OHNE } from './elementfarben.js?v=n0.128';
+import { arbeit, blatt, bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER, STUFEN } from './bilderbuch.js?v=n0.128';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, attribute, varying, length, smoothstep, mix, clamp, max, min, exp, fract, sin, cos, normalize, cross, dot, pow,
   texture, cameraPosition, modelWorldMatrix, viewportDepthTexture, perspectiveDepthToViewZ, cameraNear, cameraFar } = T.TSL;

@@ -3,9 +3,9 @@
 // Lichter); dazu kommen Zeichen am Boden (zeichen.js), Lichtpunkte, rote Bannfäden und zwei Explosionen aus dem Bilderbuch.
 // Früher flache Sprites mit Farbverlauf und Plättchen ohne Licht (daher das weiße Dreieck, das bei Treffern durchs Bild flog).
 import * as T from 'drei';
-import { Zeichen } from './zeichen.js?v=n0.127';
-import { Blitze, Feuerballen, Lichtpunkte, Schweif, schwungMaterial, zuf, zw } from './teilchen.js?v=n0.127';
-import { feuerKoerper, paletteU, paletteSetzen } from './feuer.js?v=n0.127';
+import { Zeichen } from './zeichen.js?v=n0.128';
+import { Blitze, Feuerballen, Lichtpunkte, Schweif, schwungMaterial, zuf, zw } from './teilchen.js?v=n0.128';
+import { feuerKoerper, paletteU, paletteSetzen } from './feuer.js?v=n0.128';
 
 function leuchtTextur(innen = 1, weich = 0.5) {
   const c = document.createElement('canvas'); c.width = c.height = 128;

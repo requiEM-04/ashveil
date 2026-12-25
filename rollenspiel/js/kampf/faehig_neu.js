@@ -4,7 +4,7 @@
 // Bilder kommen aus den Element-Formen (zauberbild), jede sieht also in jedem Element anders aus. elementFolge (wenn vorhanden) gibt
 // Getroffenen, was das Element sonst mitbringt. Alle Schäden bleiben unter 140 je Treffer. Namen, Texte und Zahlen sind Vorschläge.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.128';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 

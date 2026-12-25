@@ -1,15 +1,15 @@
 // Warteraum im Hauptmenü: Raum mit vierstelligem Code öffnen oder per Code beitreten, sehen wer da ist, gemeinsam starten.
 // Eigener Kanal „ashveil-warte-CODE“ (nur Anwesenheit und das Startsignal). Beim Start betreten alle im Spiel den Raum
 // „ashveil-raum-CODE“ wie über einen Einladelink (?raum=CODE), dort läuft die eigentliche Verbindung (raum.js), bis zu vier Spieler.
-import { kanalOeffnen } from './kanal.js?v=n0.127';
-import { raumCode, codeOk, codeAus, PLAETZE } from './raum.js?v=n0.127';
+import { kanalOeffnen } from './kanal.js?v=n0.128';
+import { raumCode, codeOk, codeAus, PLAETZE } from './raum.js?v=n0.128';
 
 // Plätze wie im Spiel (raum.js): bis zu vier
 export { codeOk, codeAus, PLAETZE };
 const warte = ms => new Promise(ok => setTimeout(ok, ms));
 
 export class Warteraum {
-  // profil: { id, name, klasse, element }; beiAenderung(): Liste oder Zustand neu; beiStart(): der Ersteller startet;
+  // profil: { id, name, klasse, element }; beiAenderung(): Liste oder Zustand neu; beiStart(ort): der Ersteller startet;
   // beiEnde(grund): 'weg' (Ersteller ist gegangen) oder 'voll'
   constructor(profil, { beiAenderung, beiStart, beiEnde } = {}) {
     Object.assign(this, { profil, beiAenderung, beiStart, beiEnde });
@@ -74,16 +74,16 @@ export class Warteraum {
     this.beiAenderung?.();
   }
 
-  // Nur der Ersteller startet, und nur mit Mitspieler
-  starten() {
+  // Nur der Ersteller startet, und nur mit Mitspieler. ort: { insel, von, an }, dort laden alle gleich
+  starten(ort = null) {
     if (!this.erzeugt || !this.kanal || !this.mitspieler.length) return false;
-    this.kanal.senden({ typ: 'start', code: this.code, von: this.profil.id, an: this.mitspieler.map(p => p.id) });
+    this.kanal.senden({ typ: 'start', code: this.code, von: this.profil.id, an: this.mitspieler.map(p => p.id), ort });
     return true;
   }
   nachricht(m) {
     if (m?.typ !== 'start' || m.code !== this.code || this.erzeugt) return;
     if (m.von !== this.ersteller?.id || !(m.an || []).includes(this.profil.id)) return;
-    this.beiStart?.();
+    this.beiStart?.(m.ort);
   }
 
   verlassen() {

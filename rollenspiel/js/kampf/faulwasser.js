@@ -3,9 +3,9 @@
 //   Kruege – Krüge im Flug, Scherben, die Lachen danach und der Schaden. Eine je Insel (gegner.kruege), alle Werfer teilen sie sich:
 //            wer in zwei Lachen zugleich steht, zahlt nur einmal. Schaden macht nur der Gastgeber (echt), Gäste sehen denselben Flug.
 import * as T from 'drei';
-import { R, OHNE_GEGNER } from '../physik.js?v=n0.127';
-import * as toene from './toene_datei.js?v=n0.127';
-import { Wasser, wasserSorte } from './wasser.js?v=n0.127';
+import { R, OHNE_GEGNER } from '../physik.js?v=n0.128';
+import * as toene from './toene_datei.js?v=n0.128';
+import { Wasser, wasserSorte } from './wasser.js?v=n0.128';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), HOCH = V(0, 1, 0), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), r2 = x => Math.round(x * 100) / 100;
 export const GISCHT = '#9aa04a', DUNST = '#8f8a58';
