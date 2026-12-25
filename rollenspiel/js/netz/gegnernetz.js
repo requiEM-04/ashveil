@@ -67,7 +67,7 @@ export class GegnerNetz {
 
     G.bewegen = (dt, ctx) => {
       this.rolleNeu();
-      if (this.rolle === 'gast') { G.sehen = this.helden(ctx); return this.folgen(dt); }   // sehen: nur fürs Bild (wohin ein Gegner schaut)
+      if (this.rolle === 'gast') { G.sehen = this.helden(ctx); G.spieler = G.sehen.length; return this.folgen(dt); }   // sehen: nur fürs Bild (wohin ein Gegner schaut)
       if (this.rolle === 'wirt') { ctx = { ...ctx, helden: this.helden(ctx) }; this.gruppeBesiegt(dt, ctx.helden); }
       return o.bewegen(dt, ctx);
     };

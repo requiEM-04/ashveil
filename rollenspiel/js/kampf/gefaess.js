@@ -34,9 +34,9 @@ const STAB56 = { datei: 'gefaess_stab56.glb', achse: V(0, 1, 0), griff: -0.22, e
 const STAB_ALT = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
 
 export const GW = {
-  titel: 'Das Gefäß', leben: 2500, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
+  titel: 'Das Gefäß', leben: 2300, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
   leib: 0.75, herz: 1.6, herzOffen: 2.5, gift: 0.9, feuerFlasche: 1.5,
-  kugel: 1.35, zauber: 1.3,                                      // Fernkampf trifft selten das offene Herz, dafür schlägt er härter durch (Kugeln wie beim Glockenleib)
+  kugel: 1.35, zauber: 1.55,                                      // Fernkampf trifft selten das offene Herz, dafür schlägt er härter durch (Kugeln wie beim Glockenleib)
   flasche: 45, flascheSchaden: 100, flaschePause: 3.5,           // je Taumeln bricht nur ein Fläschchen, sonst nahm ein Flächenzauber alle drei auf einmal
   pfeiler: 440, fass: 110,
   gehen: 1.8, gehen2: 2.5, drehen: 3.2, atem: 1.9,

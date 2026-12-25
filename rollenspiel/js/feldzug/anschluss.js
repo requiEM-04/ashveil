@@ -17,8 +17,9 @@ import { wadi } from './wadi.js?v=n0.126';
 import { folgen } from './folgen.js?v=n0.126';
 import { schwierigkeit } from './schwierigkeit.js?v=n0.126';
 import { bilanz } from './bilanz.js?v=n0.126';
+import { gemeinsam } from './gemeinsam.js?v=n0.126';
 
-const BAUSTEINE = [weg, beutel, markt, vergangenheit, geschichte, wadi, folgen, schwierigkeit, bilanz];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
+const BAUSTEINE = [weg, beutel, markt, vergangenheit, geschichte, wadi, folgen, schwierigkeit, bilanz, gemeinsam];   // geschichte nach den ersten vier: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
   k.dienste = {};

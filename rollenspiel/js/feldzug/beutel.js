@@ -78,6 +78,7 @@ export function beutel(k) {
     const s = sicher || (frei.length && Math.random() < (B.sache || 0) * (1 + gaben.wert('fund')) ? frei[Math.floor(Math.random() * frei.length)] : null);
     if (s) fallen(ziel.p, 'sache', () => D.geben({ sache: s }), i++, B.weit);
   };
+  D.beute = ziel => besiegt(ziel);   // ein Mitspieler hat ihn besiegt (gemeinsam.js): jeder bekommt seine eigene Beute
   // Truhen und Beute der Karte: jede einmal je Held
   const truhe = b => { const T = TRUHENBEUTE[b.merke], s = beutelStand(); if (!T || s.geholt[b.merke]) return; s.geholt[b.merke] = 1; sichern('beutel'); setTimeout(() => D.geben({ ...T, taler: talerMal(T.taler || 0) }), 900); };
   // Großer Gegner: wer dabei war, wenn er fällt, bekommt seinen Teil (auch wenn ein Mitspieler den letzten Treffer hatte)

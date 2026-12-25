@@ -212,6 +212,7 @@ function umrissGeometrie(teile) {
   return geo;
 }
 
+const MEHR_LEBEN = 0.35;   // Gruppen auf den Inseln: so viel mehr halten sie je weiterem Spieler im Raum aus (zaeh)
 // Welle n: 2 + n Kämpfer (höchstens 5), ab Welle 2 einer davon der Hauptmann. Im Raum je weiterer Spieler ein Kämpfer mehr
 // (Raum bis vier: bis 8 Gegner); dafür sind immer 7 Kämpfer vorgebaut, bei allen gleich (Gäste zeigen sie nach Nummer)
 const WELLEN = (n, spieler = 1) => {
@@ -644,7 +645,9 @@ export class Gegner {
     }
     return best;
   }
-  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
+  // Zu mehreren halten die Gruppen der Inseln mehr aus: je weiterer Spieler MEHR_LEBEN, gerechnet als weniger Schaden (große Gegner: mehrSpieler)
+  get zaeh() { return 1 / (1 + MEHR_LEBEN * Math.max(0, (this.spieler || 1) - 1)); }
+  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (g.gr ? this.zaeh : 1) * (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild
