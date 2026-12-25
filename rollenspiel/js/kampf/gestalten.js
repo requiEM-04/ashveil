@@ -226,7 +226,7 @@ function walStoff() {
 // ---------- Himmelsmeer: Wasserfläche, die kopfüber hängt. Wellen und Zapfen wachsen nach unten, in der Mitte zieht sich ein Trichter ----------
 class Himmelsmeer {
   constructor(szene) {
-    const NR = globalThis.HANDY?.an ? 15 : 20, NW = globalThis.HANDY?.an ? 44 : 64, P = [], I = [];
+    const NR = globalThis.HANDY?.an ? 32 : 40, NW = globalThis.HANDY?.an ? 110 : 150, P = [], I = [];
     for (let i = 0; i <= NR; i++) for (let j = 0; j <= NW; j++) { const w = j / NW * 6.28319, r = Math.pow(i / NR, 0.85); P.push(Math.cos(w) * r, 0, Math.sin(w) * r); }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NW; j++) { const a = i * (NW + 1) + j, b = a + NW + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I);
@@ -235,7 +235,7 @@ class Himmelsmeer {
     // Tiefe der Fläche an (x, z) in m unter der Ebene
     const hoehe = Fn(([p]) => {
       const q = p.mul(U.radius), r = length(p), a = sin(q.x.mul(1.3).add(t.mul(1.1))).add(cosw(q.y.mul(1.7).sub(t.mul(0.9)).add(q.x.mul(0.6)))), b = sin(q.x.mul(2.9).sub(t.mul(1.9)).add(q.y.mul(1.1))).mul(cosw(q.y.mul(3.3).add(t.mul(1.4)))), z = sin(q.x.mul(2.1).add(3.1)).mul(cosw(q.y.mul(2.3).add(q.x.mul(0.7))));
-      const wellen = a.mul(0.17).add(b.mul(0.13)).mul(U.unruhe), zapfen = pow(z.mul(0.5).add(0.5), 5).mul(1.5).mul(U.tief), schale = float(1).sub(r.mul(r)).max(0);
+      const wellen = a.mul(0.17).add(b.mul(0.13)).mul(U.unruhe), zapfen = pow(z.mul(0.5).add(0.5), 3.4).mul(1.35).mul(U.tief), schale = float(1).sub(r.mul(r)).max(0);
       return wellen.add(zapfen).mul(smoothstep(1.02, 0.72, r)).add(schale.mul(0.9).mul(U.tief)).add(exp(r.mul(r).mul(-34)).mul(U.trichter)).add(U.sturz.mul(schale.mul(1.4)));
     });
     const p = positionGeometry.xz, e = 0.03, h = hoehe(p), hx = hoehe(p.add(vec2(e, 0))), hz = hoehe(p.add(vec2(0, e)));
