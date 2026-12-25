@@ -76,7 +76,7 @@ export function weltSetzen(D, insel) {
     // Vor dem Zelt des Feldherrn hängen die Farben derer, die die Bücher bekommen haben
     const macht = ['rom', 'stadt', 'weisheit', 'collegium'].find(m => gemerkt('archiv_' + m)), zwei = macht ? [macht, macht] : gemerkt('archiv_geteilt') ? ['stadt', 'weisheit'] : null;
     if (zwei) T.filter(t => t.art === 'banner_geteilt' && Math.abs(t.x - 63.4) < 0.2).forEach((t, i) => { T.splice(T.indexOf(t), 1); teil('banner_' + zwei[i % 2], t.x, t.z, t.dreh, t.y); });
-    if (gemerkt('archiv_feuer')) M.feuer.push({ p: [62.2, null, 117.4], art: 'glut', gr: 1.1 });
+    if (gemerkt('archiv_feuer')) M.feuer.push({ p: [61.8, null, 119.8], art: 'glut', gr: 1.1 });
   }
   if (insel === '8' && haelt) haelt.forEach((h, i) => { teil('banner_' + h, i ? 39.9 : 33.1, 45.4, -0.25, 1.9); teil('banner_' + h, i ? 41.2 : 31.8, -24.5); });
   if (insel === '9') {
