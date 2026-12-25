@@ -3,13 +3,14 @@
 //             In seinem Schein (oben und unten vor der Wand) tauen Erfrorene auf und kein Nachtgänger geht hinein (gegner.lichter). Reihenfolge frei.
 //   Ansturm   Brennen alle drei, kommt etwas über das Eis: der Kettenmeister mit den Erfrorenen, in zwei Schüben. Wer dabei oben bleibt (Wand, Wrack, Felsen), den holt er mit
 //             der Kette herunter: erst glüht der Kreis unter einem, dann reißt sie jeden hinab, der noch darin steht.
+//   Wachen    Fällt der Held von der Wand und bleibt unten, springen ihm die Gegner von oben nach (nachspringen), nach vorn oder in den Hof.
 //   Tor       Danach zieht die Wache den Riegel, das Tor geht auf und marker.boss.merke ist gemerkt.
 //   Dazu gehört das dünne Eis der Insel (eis.js).
 // marker.boss: { art: 'sperre', datei, titel, mitte, merke, feuer: [{ name (marker.feuer), p, stand, unten: [x, y, z, r], gruppe }], lichter: [{ p, r }] (immer an),
 //   tor: { p, weite, hoch }, riegel: [x, y, z], platten: [[x, z, r]], oben: y, aus: z (vor der Wand), schuebe: [Gruppen], wachen: [alle übrigen Gruppen] }
 import * as T from 'drei';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.128';
-import { R } from '../physik.js?v=n0.128';
+import { R, freieStrecke } from '../physik.js?v=n0.128';
 import * as toene from './toene_datei.js?v=n0.128';
 import { Eis } from './eis.js?v=n0.128';
 import { Seil } from './kettenbild.js?v=n0.128';
@@ -21,6 +22,7 @@ export const S = {
   atem: 5, zweiter: 24, nachher: 24,                                   // Pause bis zum Ansturm; so lange bis zum zweiten Schub; so nah muss man sein, damit er weitergeht
   kette: { ab: 6, pause: 5, warn: 1.6, r: 1.8, hoch: 2.1, dauer: 0.8, schaden: 10 },   // so lange darf man oben bleiben, dann der Zug
   hoch: [2.3, 3.6],                                                    // ab dieser Höhe gilt man als oben: vor der Wand (Wrack, Felsen), auf der Wand
+  nach: { ab: 4, tiefer: 4, weite: 24, hoch: 2.1, vorn: [-10.4, -9, -7.6], hof: [-23, -24.5, -26] },   // so lange sind alle Helden so tief unter ihm, dann springt er; Bogen über die Palisade; Landezeilen (z)
   auf: 2.6, winkel: 1.62, klar: 4,
 };
 const ZUSTAND = ['ruht', 'atem', 'ansturm', 'klar', 'fertig'];
@@ -90,7 +92,7 @@ export class Sperre {
     this.eis.schritt(dt, this.H, ich, this.gast); this.zugSchritt(dt); this.bild(dt);
   }
   rechnen(dt) {
-    const lebend = this.H.filter(h => !h.tot), W_ = this.M.schuebe.map(i => this.G(i));
+    const lebend = this.H.filter(h => !h.tot), W_ = this.M.schuebe.map(i => this.G(i)); this.nachspringen(dt, lebend);
     // Der Ansturm wartet, bis alle Feuer brennen
     W_.forEach((G, i) => { if (G && this.schub <= i && G.glieder.some(g => g.aktiv)) { for (const g of G.glieder) this.gegner.schlafen(g); G.zustand = 'lauern'; } });
     if (this.eigen === 'ruht') {
@@ -109,6 +111,39 @@ export class Sperre {
       this.ketteDenken(dt, lebend);
     } else if (this.eigen === 'klar' && this.zt > S.klar) this.setze('fertig');
   }
+  // ---------- Die Wachen auf der Wand springen hinterher ----------
+  // Sonst blieben sie oben stehen: Der Kampf hörte nie auf, und wer unten steht, könnte sie ungestraft abschießen
+  nachspringen(dt, lebend) {
+    const N = S.nach;
+    for (const i of this.M.wachen) {
+      const G = this.G(i); if (!G || !((G.glieder[0]?.platz?.p.y ?? 0) > S.hoch[1] + 2)) continue;
+      if (G.zustand !== 'kampf') { if (G.gesprungen) { G.gesprungen = false; G.vorsicht = true; } continue; }
+      G.glieder.forEach((g, k) => {
+        if (!g.aktiv || g.tot) return;
+        if (g.flugT > 0 && (g.flugT -= dt) < 0.6 && g.kapsel.amBoden) { g.flugT = 0; this.gelandet(g); }
+        const h = lebend.reduce((a, b) => !a || Math.hypot(b.fuss.x - g.p.x, b.fuss.z - g.p.z) < Math.hypot(a.fuss.x - g.p.x, a.fuss.z - g.p.z) ? b : a, null);
+        const unten = h && lebend.every(b => b.fuss.y < g.p.y - N.tiefer) && Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < N.weite; g.untenT = unten ? (g.untenT || 0) + dt : 0;
+        if (g.untenT < N.ab + k * 0.8 || !g.kapsel.amBoden || !['jagen', 'erholen', 'weichen'].includes(g.zustand)) return;
+        const p = this.landeplatz(g, h); g.untenT = p ? 0 : N.ab - 1; if (p) { G.gesprungen = true; G.vorsicht = false; this.abspringen(g, p); }   // vorsicht: sonst gälte er unten als verloren
+      });
+    }
+  }
+  landeplatz(g, h) {
+    const N = S.nach, seite = h.fuss.z < g.p.z - 1 ? N.hof : N.vorn, w = this.welt, eigen = g.kapsel.collider, mitte = g.p.x + klemm(h.fuss.x - g.p.x, -3, 3);
+    for (const z of seite) for (const s of [0, 1.5, -1.5, 3, -3, 4.5, -4.5]) {
+      const x = mitte + s, y = this.hoehe(x, z), oben = g.p.y + N.hoch + 0.6; if (!(y > -0.3 && y < g.p.y - 3)) continue;
+      if (Math.abs(freieStrecke(w, V(x, oben, z), V(0, -1, 0), oben - y + 1, eigen) - (oben - y)) > 0.5) continue;   // dort steht etwas
+      const r = V(x - g.p.x, 0, z - g.p.z), l = r.length(); if (freieStrecke(w, V(g.p.x, oben, g.p.z), r.divideScalar(l), l, eigen) < l - 0.1) continue;
+      return V(x, y, z);
+    }
+    return null;
+  }
+  abspringen(g, p) {   // gleicher Weg wie der kleine Absprung in gegner.js: hochV wirft ihn, steigT trägt ihn (dort mal 2,4 m/s)
+    const N = S.nach, x = p.x - g.p.x, z = p.z - g.p.z, l = Math.hypot(x, z), hoch = Math.sqrt(2 * 22 * N.hoch), t = hoch / 22 + Math.sqrt(2 * (N.hoch + g.p.y - p.y) / 22);
+    this.gegner.abbrechen(g); g.zustand = 'taumeln'; g.t = t + 0.45; g.flugT = t + 0.5; g.blick = Math.atan2(x, z); g.hochV = hoch; g.steigR = V(x / t / 2.4, 0, z / t / 2.4); g.steigT = t;
+    g.held.spiele(g.held.hat('Jump_Loop') ? 'Jump_Loop' : 'Treffer_Brust', { voll: true, ein: 0.12, aus: 0.2 }); toene.spiele('wusch', { p: g.p, pegel: 0.7, tief: 4 });
+  }
+  gelandet(g) { this.fx.rauch?.(g.p.clone().setY(g.p.y + 0.2), { n: 9, farbe: '#dfe9f0', groesse: 1, dauer: 1.2, tempo: 1.4 }); toene.spiele('erdstoss', { p: g.p, pegel: 0.5, tief: 2 }); g.pause = Math.max(g.pause, 0.7); }
   imKreis(F, p, rand = 0) { return Math.hypot(p.x - F.stand.x, p.z - F.stand.z) < S.bei + rand && Math.abs(p.y - F.stand.y) < 1.4; }
   zuenden(F, leise = false) {
     if (F.an) return; F.an = true; F.f = 1; F.da = false; for (const l of F.L) l.an = true; if (leise) { F.schein = 1; return; }
