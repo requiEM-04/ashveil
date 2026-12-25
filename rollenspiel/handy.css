@@ -77,7 +77,7 @@ html.handy #waffenhinweis { display: none; }
 html.handy #meldung { zoom: 1; top: 13%; padding: 12px 60px 14px; } html.handy #meldung:not(.ort) { top: 3%; padding-top: 8px; }
 html.handy #meldung b { font-size: 30px; } html.handy #meldung:not(.ort) b { font-size: 24px; }
 html.handy #meldung span { margin-top: 6px; font-size: 15px; } html.handy #meldung span::before, html.handy #meldung span::after { width: 2.4rem; }
-html.handy #bossleiste { top: calc(var(--fo) + 2px); gap: 6px; } html.handy #bossleiste b { width: min(300px, 38vw); height: 7px; } html.handy #bossleiste span { font-size: 17px; } html.handy #bossleiste .punkte { gap: 10px; font-size: 12px; }
+html.handy #bossleiste { top: calc(var(--fo) + 2px); gap: 6px; } html.handy #bossleiste b { width: min(300px, 38vw); height: 7px; } html.handy #bossleiste span { font-size: 17px; } html.handy #bossleiste .punkte { gap: 12px; font-size: 13.5px; }
 html.handy body:has(#bossleiste.an) #meldung:not(.ort) { top: 17%; }
 html.handy #gefallen b { font-size: 54px; } html.handy #gefallen span { font-size: 16px; }
 html.handy #ansprechen { left: auto; right: calc(var(--fr) + 266px); top: auto; bottom: calc(var(--fb) + 6px); min-height: 48px; max-width: 38vw; white-space: normal; box-sizing: border-box; padding: 0 1.2rem; font-size: 17px; pointer-events: auto; touch-action: none; animation: none;

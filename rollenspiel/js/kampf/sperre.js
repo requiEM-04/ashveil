@@ -139,7 +139,7 @@ export class Sperre {
     return null;
   }
   abspringen(g, p) {   // gleicher Weg wie der kleine Absprung in gegner.js: hochV wirft ihn, steigT trägt ihn (dort mal 2,4 m/s)
-    const N = S.nach, x = p.x - g.p.x, z = p.z - g.p.z, l = Math.hypot(x, z), hoch = Math.sqrt(2 * 22 * N.hoch), t = hoch / 22 + Math.sqrt(2 * (N.hoch + g.p.y - p.y) / 22);
+    const N = S.nach, x = p.x - g.p.x, z = p.z - g.p.z, hoch = Math.sqrt(2 * 22 * N.hoch), t = hoch / 22 + Math.sqrt(2 * (N.hoch + g.p.y - p.y) / 22);
     this.gegner.abbrechen(g); g.zustand = 'taumeln'; g.t = t + 0.45; g.flugT = t + 0.5; g.blick = Math.atan2(x, z); g.hochV = hoch; g.steigR = V(x / t / 2.4, 0, z / t / 2.4); g.steigT = t;
     g.held.spiele(g.held.hat('Jump_Loop') ? 'Jump_Loop' : 'Treffer_Brust', { voll: true, ein: 0.12, aus: 0.2 }); toene.spiele('wusch', { p: g.p, pegel: 0.7, tief: 4 });
   }
