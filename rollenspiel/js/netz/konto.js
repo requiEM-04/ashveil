@@ -32,6 +32,7 @@ export class Konto {
     this.freunde = lies('freunde', []);       // [{ id, name, code, bild, klasse, seit }]
     this.bild = lies('profilbild', null);     // kleines Bild des eigenen Helden (data:image/webp)
     this.klasse = 'alle'; this.verfall = 0;   // Verderbnis des Helden, 0 … 1 (verfall.js)
+    this.element = null; this.stufe = 1;      // für das Aussehen (figuren56.js)
   }
   get anzeigeName() { return this.name || 'Gast ' + this.code.slice(0, 3); }
   nameSetzen(n) {
@@ -42,7 +43,7 @@ export class Konto {
   }
   bildSetzen(url) { this.bild = url; schreib('profilbild', url); }
   // Was andere von mir sehen
-  profil() { return { id: this.id, name: this.anzeigeName, code: this.code, klasse: this.klasse, verfall: this.verfall, bild: this.bild }; }
+  profil() { return { id: this.id, name: this.anzeigeName, code: this.code, klasse: this.klasse, element: this.element, stufe: this.stufe, verfall: this.verfall, bild: this.bild }; }
 
   istFreund(id) { return this.freunde.some(f => f.id === id); }
   freundMerken(p) {

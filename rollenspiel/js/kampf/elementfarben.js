@@ -4,7 +4,7 @@
 //   Körper mit eigenem Stoff (Feuer, Blitzkugel, Brandfleck): eigene Farb-Uniforms, beim Holen aus dem Vorrat gesetzt.
 //   Instanzen in einem gemeinsamen Netz (Ballen, Blitze, Glutbrocken, Gestein): Kennzahl je Instanz, Farbe aus der Tafel hier.
 import * as T from 'drei';
-import { ELEMENTE } from './elemente.js?v=n0.125';
+import { ELEMENTE } from './elemente.js?v=n0.127';
 const { uniformArray, varying, int } = T.TSL;
 
 // Das Element, das gerade gilt (zauberbild.js stilFelder): der eigene Held oder, während ein fremder Zauber läuft, dessen Blatt
@@ -24,7 +24,7 @@ const SPALTEN = {
 };
 const NAMEN = Object.keys(SPALTEN), c = new T.Color();
 const wert = x => { if (Array.isArray(x)) c.setRGB(...x); else c.set(x); return c; };
-const TAFEL = uniformArray(BLAETTER.flatMap(E => NAMEN.map(n => { const x = SPALTEN[n](E); if (x.length === 4 && Array.isArray(x)) return new T.Vector4(...x); wert(x); return new T.Vector4(c.r, c.g, c.b, n === 'blitzHuelle' ? E.blitzHuelleDeck ?? 0.85 : 1); })), 'vec4');
+const TAFEL = uniformArray(BLAETTER.flatMap(E => NAMEN.map(n => { const x = SPALTEN[n](E); if (x.length === 4 && Array.isArray(x)) return new T.Vector4(...x); wert(x); return new T.Vector4(c.r, c.g, c.b, n === 'blitzHuelle' ? E.blitzHuelleDeck ?? 0.85 : n === 'blitzMitte' ? E.blitzDunkel ?? 0 : 1); })), 'vec4');
 // Farbe einer Spalte für die Kennzahl nr (Attribut je Instanz), im Eckpunkt nachgeschlagen
 export const elementFarbe = (nr, name) => varying(TAFEL.element(int(nr.add(0.5)).mul(NAMEN.length).add(NAMEN.indexOf(name))));
 // Schwarzes Feuer (E.oel = [ab, hoch, stark]): der Ruß um die Flamme deckt voll (Deckung hoch 'hoch' unter 1), Glut zeigt sich erst über 'ab'.

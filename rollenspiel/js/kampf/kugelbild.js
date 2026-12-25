@@ -11,8 +11,8 @@
 // Intern (nicht gespiegelt, die öffentlichen handFeuer und geschoss verzweigen hierher): _kugelHand, _kugelFlug,
 // _kugelNimm, _kugelGib, _kugelFarben, _kugelSchwaden (auch für Schwarzwasser, wasserbild.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.125';
-import { zuf, zw } from './teilchen.js?v=n0.125';
+import { rauschTextur } from './feuer.js?v=n0.127';
+import { zuf, zw } from './teilchen.js?v=n0.127';
 
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, pow, abs, max, sqrt, dot, sin, cos, fract, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -129,10 +129,12 @@ export const KUGELBILD = {
     const h = { weg: false, u: 0 }, q = p.clone(), rMax = Math.min(R_HAND[art] ?? 0.12, radius * 0.3);
     // Feuer: das alte Volumen-Feuer brennt um die Kugel (dünn, damit die Risse durchscheinen); Pesthauch: der alte helle Kern als Hof
     const fl = art === 'feuer' ? this.nimm('kugel') : art === 'gift' ? this.nimm('marke') : null;
-    if (fl) { fl.U.tempo.value = art === 'gift' ? 1.1 : 2.2; if (art === 'gift') fl.U.kraft.value = 0.55; fl.form({ radius: 0.01, schweif: 0 }); }
+    if (fl) { fl.U.tempo.value = art === 'gift' ? 1.1 : 2.2; if (art === 'gift') fl.U.kraft.value = 0.4; fl.form({ radius: 0.01, schweif: 0 }); }
     // Licht klein: der Held soll nicht angemalt werden
     const L = this.licht(E.licht, 3.5);
     const sp = null;   // Rückmeldung 10.12.: beim Wasser keine Fäden mehr unter der Kugel
+    // Pesthauch: Fliegen kommen von weit her, kreisen enger und werden mehr, voll geladen brummt der Schwarm dicht um die Kugel
+    const S = art === 'gift' ? this._schwarm({ folgen: () => q, r: 1.2, n: 0.1, tempo: 1.4, hoehe: 0.8, ein: 0.15, ab: 0.2, welt: false }) : null;
     // Flair je Element: Wasser zwei dünne Schwaden, die um die Kugel kreisen
     const sw = art === 'wasser' ? this._kugelSchwaden(() => q, () => k.mesh.scale.x / (2 * HOF), { n: 2 }) : null;
     if (art === 'feuer') this.ton('glimmen', { dauer: wachsen, gain: 0.1 }, q);   // Rückmeldung 10.12.: wie das Gift-Laden, nicht wie die Ulti
@@ -141,10 +143,11 @@ export const KUGELBILD = {
     let ende = -1;
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());
-      if (ende < 0 && (h.weg || e.t > dauer)) { ende = e.t; if (sp) sp.weg = true; if (sw) sw.weg = true; }
+      if (ende < 0 && (h.weg || e.t > dauer)) { ende = e.t; if (sp) sp.weg = true; if (sw) sw.weg = true; if (S) S.weg = true; }
       const zu = ende < 0 ? 1 : 1 - klemm((e.t - ende) / 0.08, 0, 1), u = klemm(e.t / wachsen, 0, 1);
       const r = (0.03 + rMax * glatt(u)) * zu * (1 + (u >= 1 ? 0.04 * Math.sin(e.t * 26) : 0));
       k.setzen(q, r); k.U.laden.value = u >= 1 ? 1 : 0.6 * u;
+      if (S) { S.r = 1.2 - 0.82 * glatt(u); S.n = 0.1 + 0.9 * u; }
       k.U.zeit.value += dt * (1 + 1.6 * u);
       if (fl) { fl.gruppe.position.copy(q); fl.form({ radius: Math.max(0.001, r * (art === 'gift' ? 1.6 : 1.45)), schweif: art === 'gift' ? 0 : 0.05 }); if (art === 'feuer') this.hitze(0, q, r * 3, 0.6 * u * zu); }
       L.setzen(q, (0.6 + 2.4 * u) * zu * this.nachtF());
@@ -209,12 +212,13 @@ export const KUGELBILD = {
     const L = this.licht(E.licht, 5);
     // Feuer: das alte Volumen-Feuer mit Kometenschweif um die Kugel; Pesthauch: der alte helle Kern als Hof
     const fl = art === 'feuer' ? this.nimm('kugel') : art === 'gift' ? this.nimm('marke') : null, blick = v3();
-    if (fl) { fl.U.tempo.value = art === 'gift' ? 3 : 2.2; if (art === 'gift') fl.U.kraft.value = 1.0; }
+    if (fl) { fl.U.tempo.value = art === 'gift' ? 3 : 2.2; if (art === 'gift') fl.U.kraft.value = 0.7; }
     k.U.laden.value = 0.5;
+    const S = art === 'gift' ? this._schwarm({ folgen: () => q, r: 0.4, n: 1, tempo: 2.2, ein: 0.04, ab: 0.7 }) : null;   // der Schwarm jagt der Kugel nach
     // Wasser: eine dünne Schwade windet sich hinter der Kugel her
     const sw = art === 'wasser' ? this._kugelSchwaden(() => q, () => R, { n: 1, zurueck: () => zur }) : null;
     this.lauf((e, dt) => {
-      if (h.weg || e.t > 6) { this._kugelGib(k); L.aus(); if (sw) sw.weg = true; if (fl) { this.gib(fl); if (art === 'feuer') this.hitze(0, q, 0, 0); } h.u = 1; return false; }
+      if (h.weg || e.t > 6) { this._kugelGib(k); L.aus(); if (sw) sw.weg = true; if (S) S.weg = true; if (fl) { this.gib(fl); if (art === 'feuer') this.hitze(0, q, 0, 0); } h.u = 1; return false; }
       alt.copy(q); if (folgen) q.copy(folgen());
       if (q.distanceToSquared(alt) > 1e-6) zur.copy(alt).sub(q).normalize();
       k.setzen(q, R * (1 + 0.03 * Math.sin(e.t * 31))); k.U.zeit.value += dt * 2.2; k.U.laden.value = 1;

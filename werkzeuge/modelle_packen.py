@@ -70,13 +70,14 @@ def bilder_heraus(j, bin_, pfad):
         bv = j['bufferViews'][im['bufferView']]
         o = bv.get('byteOffset', 0); roh = bytes(bin_[o:o + bv['byteLength']])
         bild = Image.open(io.BytesIO(roh)); w = max(bild.size)
-        gross = (w > 1024 if name in HELDEN else w > 512) and not (im.get('name') or '').startswith('Haar')   # Haare: eigene Stufen, figuren56.js
+        held, glut = name in HELDEN or name.split('_')[0] in HELDEN, (im.get('name') or '').endswith('_glut')      # krieger_feuer …: Fassung je Element, _glut: Leuchten und Adern
+        gross = (w > 1024 if held and not glut else w > 512) and not (im.get('name') or '').startswith('Haar')   # Haare: eigene Stufen, figuren56.js
         endung = {'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png'}[im.get('mimeType', 'image/png')]
         stamm = f"{name}_{re.sub(r'[^A-Za-z0-9]+', '-', im.get('name') or 'bild%d' % i)}"
         datei = f"{stamm}{'_g' if gross else ''}.{endung}"
         open(os.path.join(ordner, datei), 'wb').write(roh)
         if gross:
-            ziel = 1024 if name in HELDEN else 768 if w > 1024 else 512
+            ziel = 512 if glut else 1024 if held else 768 if w > 1024 else 512
             klein = bild.resize((round(bild.width * ziel / w), round(bild.height * ziel / w)), Image.LANCZOS)
             klein.save(os.path.join(ordner, stamm + '_k.webp'), quality=90, method=6)
         weg.add(im.pop('bufferView')); im['uri'] = datei

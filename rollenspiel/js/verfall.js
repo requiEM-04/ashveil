@@ -1,7 +1,7 @@
 // Verderbnis am Körper: held.verfall 0 … 1 in Vierteln macht die Haut fahl und grau. Setzt folgen.js beim eigenen Helden und
 // mitspieler.js bei den anderen (Wert aus dem Profil). Figuren, deren Haut den Verfall selbst malt (material.userData.verfallEigen),
 // lesen nur held.verfall und bleiben hier unberührt.
-import { figurDurchsicht } from './durchsicht.js?v=n0.125';
+import { figurDurchsicht } from './durchsicht.js?v=n0.127';
 
 // Mitspieler derselben Klasse teilen den Werkstoff: wer verfällt, bekommt einen eigenen
 const eigen = m => { const n = m.clone(); n.userData.haut = m.userData.haut || m.color.clone(); figurDurchsicht(n); return n; };

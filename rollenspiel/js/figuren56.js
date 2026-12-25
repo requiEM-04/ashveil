@@ -1,12 +1,15 @@
 // Figuren 5.6: je Klasse eine eigene, fertige Figur (Haut, Kleidung, Haar) und ihre eigene Waffe, dazu Gegner und Leute aus demselben Bau.
 // Skelett und Clips bleiben die des Helden, gewechselt werden nur die Netze (Held.kleiden). Fehlt eine Datei, bleibt die alte Figur stehen.
 import * as T from 'drei';
-import { figurDurchsicht } from './durchsicht.js?v=n0.125';
-import { bildKleiner } from './handy_bilder.js?v=n0.125';
-import { bilderKlein } from './modelle.js?v=n0.125';
+import { figurDurchsicht } from './durchsicht.js?v=n0.127';
+import { bildKleiner } from './handy_bilder.js?v=n0.127';
+import { bilderKlein } from './modelle.js?v=n0.127';
+import { elementBinden, elementSchritt, elementAblegen } from './element56.js?v=n0.127';
+import { ELEMENT56, schrittVon } from './element56_daten.js?v=n0.127';
 
 const FIGUREN = '../modelle/figuren56/', WAFFEN = '../modelle/waffen/';
-// groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse
+// groesse: Anteil der Heldengröße; waffen: Waffe im Spiel -> Modell dieser Klasse.
+// Je Element liegt eine eigene Fassung daneben: <datei>_<element>.glb und <waffe>_<element>56.glb (element56.js). Fehlt sie, gilt die Figur ohne Element.
 export const FIGUR56 = {
   krieger: { datei: 'krieger', groesse: 1, waffen: { schwert: 'schwert56' } },
   schurke: { datei: 'schurkin', groesse: 0.94, waffen: { schwert: 'saebel56' } },
@@ -79,10 +82,11 @@ function haarStufen(m) {
 // Stufe „leicht“: kleinere Bilder für Kleidung, Haut und Waffen. Bei 810 Bildzeilen ist der Held rund 400 Punkte hoch, die vollen 2048 sieht
 // dort niemand, sie kosten nur Grafikspeicher (je Figur bis 70 MB). Haare behalten ihre Bilder (eigene Stufen, siehe oben).
 let LEICHT = false;
+const BILDER = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
 export const figurenStufe = stufe => { LEICHT = stufe === 'leicht'; bilderKlein(LEICHT); };
 async function verkleinern(szene, kante) {
   const bilder = new Map();
-  szene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.alphaTest) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]?.image?.width) bilder.set(m[k], m[k].image); });
+  szene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.alphaTest) for (const k of BILDER) if (m[k]?.image?.width) bilder.set(m[k], m[k].image); });
   await Promise.all([...bilder].map(async ([t, bild]) => {
     const f = kante(bild.width) / bild.width;
     if (f >= 1) return;
@@ -112,28 +116,58 @@ export async function figurAnziehen(loader, held, datei, groesse = 1, kante = GE
   return true;
 }
 
-/** Liegt die Figur dieser Klasse vor? Dann braucht der alte Körper keine Kleidung: sie würde vor dem ersten Bild wieder ausgezogen. */
-export const figurDa = async (loader, klasse) => !!await holen(loader, FIGUREN + (FIGUR56[klasse] || FIGUR56.krieger).datei + '.glb');
+// Dateien einer Klasse im Element (ohne Element: die Grundfigur)
+const figurDatei = (klasse, element) => (FIGUR56[klasse] || FIGUR56.krieger).datei + (ELEMENT56[element] ? '_' + ELEMENT56[element] : '');
+const waffenDatei = (modell, element) => WAFFEN + (ELEMENT56[element] ? modell.replace(/56$/, '_' + ELEMENT56[element] + '56') : modell) + '.glb';
+// Im Speicher bleibt nur, was jemand trägt: Von den 24 Figuren sind höchstens vier zugleich zu sehen. Schwache Verweise, sonst hielte
+// die Liste nach einem Inselwechsel den alten Helden samt Welt fest
+const traeger = new Set();
+function ablegen(held, neu) {
+  const alt = held.dateien56 || []; held.dateien56 = neu;
+  if (!alt.length) traeger.add(new WeakRef(held));
+  for (const r of traeger) if (!r.deref()) traeger.delete(r);
+  for (const url of alt) {
+    if ([...traeger].some(r => r.deref()?.dateien56?.includes(url))) continue;
+    const g = lager.get(url); lager.delete(url);
+    g?.then(d => d?.scene.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const k of BILDER) m[k]?.dispose(); m.dispose(); } }));
+  }
+}
 
-/** Figur und Waffe einer Klasse anziehen. Mehrfach hintereinander gerufen gilt der letzte Aufruf. */
-export async function klasseAnziehen(loader, held, klasse) {
+/** Liegt die Figur dieser Klasse vor? Dann braucht der alte Körper keine Kleidung: sie würde vor dem ersten Bild wieder ausgezogen. */
+export const figurDa = async (loader, klasse, element) => !!(await holen(loader, FIGUREN + figurDatei(klasse, element) + '.glb') || await holen(loader, FIGUREN + figurDatei(klasse) + '.glb'));
+
+/** Figur und Waffe einer Klasse im Element anziehen, so weit gewachsen, wie es die Stufe verlangt. Mehrfach hintereinander gerufen gilt der letzte Aufruf. */
+export async function klasseAnziehen(loader, held, klasse, element = held.element56, stufe = held.stufe56) {
   const f = FIGUR56[klasse];
-  if (!f || held.klasse56 === klasse) return false;
-  held.klasse56 = klasse;
-  await Promise.all([holen(loader, FIGUREN + f.datei + '.glb'), ...Object.values(f.waffen).map(m => holen(loader, WAFFEN + m + '.glb'))]);
-  if (held.klasse56 !== klasse) return false;
-  const neu = await figurAnziehen(loader, held, f.datei, f.groesse, HELD_KANTE);
+  if (!f) return false;
+  held.stufe56 = stufe; held.lader56 = loader;
+  const datei = figurDatei(klasse, element);
+  if (held.tracht56 === datei) { elementSchritt(held, schrittVon(stufe)); return false; }
+  held.tracht56 = datei; held.klasse56 = klasse; held.element56 = element;
+  const urls = [FIGUREN + datei + '.glb', ...Object.values(f.waffen).map(m => waffenDatei(m, element))];
+  const da = (await Promise.all(urls.map(u => holen(loader, u))))[0];
+  if (held.tracht56 !== datei) return false;
+  const neu = await figurAnziehen(loader, held, da ? datei : f.datei, f.groesse, HELD_KANTE);
+  if (held.tracht56 !== datei) return false;
+  elementAblegen(held); elementBinden(held, false); elementSchritt(held, schrittVon(held.stufe56), true);
   await waffenAnziehen(loader, held);
+  if (held.tracht56 === datei) ablegen(held, urls);
   return neu;
 }
 
+/** Element und Stufe eines angezogenen Helden (Aufstieg, anderes Element). Gleiches Element: ohne Laden und ohne neuen Shader, das Neue wächst heran */
+export const elementStufe = (held, element, stufe) => held.klasse56 ? klasseAnziehen(held.lader56, held, held.klasse56, element, stufe) : (held.element56 = element, held.stufe56 = stufe, false);
+
 /** Waffen der angezogenen Klasse; auch später rufen, wenn der Held seine Waffen erst danach bekommt */
 export async function waffenAnziehen(loader, held) {
-  const klasse = held.klasse56;
-  for (const [name, m] of Object.entries(FIGUR56[klasse]?.waffen || {})) {
-    const g = held.waffen[name] && await holen(loader, WAFFEN + m + '.glb');
-    if (g && held.klasse56 === klasse) waffeTauschen(held, name, g.scene);
+  const tracht = held.tracht56;
+  for (const [name, m] of Object.entries(FIGUR56[held.klasse56]?.waffen || {})) {
+    const g = held.waffen[name] && (await holen(loader, waffenDatei(m, held.element56)) || await holen(loader, WAFFEN + m + '.glb'));
+    if (!g || held.tracht56 !== tracht) continue;
+    if (LEICHT && ELEMENT56[held.element56]) await (g.klein ??= verkleinern(g.scene, w => Math.min(w, 512)));
+    if (held.tracht56 === tracht) waffeTauschen(held, name, g.scene);
   }
+  elementBinden(held);
 }
 
 /** Sichtbares Modell einer Waffe ersetzen; der Knoten selbst (Halter, Umhängen, Größe) bleibt derselbe */

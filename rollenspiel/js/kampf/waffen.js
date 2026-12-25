@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.125';
-import * as klang from '../../../js/klang.js?v=n0.125';
-import { Zeitvertrag } from './zeit.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.125';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.125';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.125';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.125';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.127';
+import * as klang from '../../../js/klang.js?v=n0.127';
+import { Zeitvertrag } from './zeit.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.127';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.127';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.127';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.127';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -50,12 +50,12 @@ export const WAFFEN = [
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Zauber_Bereit', schleife: true, nurStand: true }, ziel: 'Zauber_Bereit', buchArm: true,
-    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Irrlicht-Kette · E Glutring · F Ulti (Schwarzes Feuer, am Fadenkreuz)',
-    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Gabelblitz · E Blitzsprung · F Ulti (Rückschlag, am Fadenkreuz)',
-    hinweisGift: 'Linke Maus: Giftspritzer · halten: Gasbombe · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Seuche · E Faulnebel · F Ulti (Pestwolke, am Fadenkreuz)',
-    hinweisWasser: 'Linke Maus: Peitsche · halten: Flutkugel · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Sog · E Welle · F Ulti (Sturzflut, am Fadenkreuz)',
-    hinweisErde: 'Linke Maus: Dreckwurf · halten: Felsbrocken · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Spitzen · E Erdwall · F Ulti (Grabeinsturz, am Fadenkreuz)',
-    hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel · Q Blutfaden · E Aderlass · F Ulti (Blutmond, trifft alle um dich, Blutende härter)' },
+    hinweis: 'Linke Maus: Feuerkugel · halten: Feuerball · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel',
+    hinweisBlitz: 'Linke Maus: Funke · halten: Kugelblitz · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel',
+    hinweisGift: 'Linke Maus: Giftspritzer · halten: Gasbombe · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel',
+    hinweisWasser: 'Linke Maus: Peitsche · halten: Flutkugel · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel',
+    hinweisErde: 'Linke Maus: Dreckwurf · halten: Felsbrocken · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel',
+    hinweisBlut: 'Linke Maus: Blutgeschoss · halten: Blutball, hinterlässt eine Lache · rechte Maus: zielen, gehalten lenkt sie die geworfene Kugel' },
 ];
 // Eigene Bewegung je Klasse bei gleicher Waffe: der Schurke läuft tief, der Säbel schleppt hinten rechts, und steht in eigener Garde.
 // Gilt nur, wenn die Clips geladen sind (schurke_gang.glb, schurke_kampf.glb), sonst bleibt es bei Gang und Garde der Waffe.
@@ -404,14 +404,14 @@ export class Waffen {
     // Brand-Spuren am Körper (E1): Zauber zünden an, Brand am Boden hält es am Glühen (Kruste nur im Feuer, sonst leicht dunkler)
     if (art === 'zauber' || art === 'brand') puppe.verkohlen?.brennen(art === 'brand' ? 1.2 : 2.5);
     const mk = this.fk.mal(puppe, art);   // Buffs, Marken, Zonen, nächster Treffer
-    if (mk.m !== 1) schaden = Math.round(schaden * mk.m);
+    if (mk.m !== 1) schaden = mk.deckel ? Math.max(schaden, Math.min(Math.round(schaden * mk.m), mk.deckel)) : Math.round(schaden * mk.m);
     schaden = this.fk.mehr(schaden, puppe, art);   // Talente und Ausrüstung
     krit = krit || mk.krit;
     // Grabeserde: Erschütterte nehmen bonus mehr Schaden; ein Treffer ab schwer wirft sie um (Hauptmann × boss), danach kurz Schutz
     let erdUm = false;
     if (this.erdArt && art !== 'brand' && this.istErschuettert(puppe)) {
       const Z = this.E.zustand;
-      schaden = Math.round(schaden * (1 + Z.bonus));
+      schaden = this.fk.deckeln(schaden, schaden * (1 + Z.bonus));
       if (kippen && schaden >= Z.schwer && reaktion !== 'keine' && reaktion !== 'um' && this.umFrei(puppe)) {
         erdUm = true; reaktion = 'um'; liegen = Z.umwerfen * (puppe.w?.standhaft ? Z.boss : 1); puppe.umSchutz = this.weltZeit + liegen + 1.5;
       }
@@ -1113,10 +1113,10 @@ export class Waffen {
     this.zauberUhr = links || rechts || gedrueckt || z || this.druck != null || this.angriff ? 4 : Math.max(0, (this.zauberUhr || 0) - dt);
     // Fähigkeiten (nur ohne laufenden Zauber); welche Form, sagt das Element
     if (!z && e && this.fk.magier) {
-      if (e.neu('KeyQ')) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : G ? 'seuche' : W ? 'sog' : Er ? 'spitzen' : 'kette'); this.zuFrueh('q'); }
-      if (e.neu('KeyE')) { if (this.cd.e <= 0) return this.zauberStart(B ? 'sprung' : G ? 'faul' : W ? 'welle' : Er ? 'erdwall' : 'glut'); this.zuFrueh('e'); }
+      if (e.neu('KeyQ') && this.fk.elementTaste('q', true)) { if (this.cd.q <= 0) return this.zauberStart(B ? 'gabel' : G ? 'seuche' : W ? 'sog' : Er ? 'spitzen' : 'kette'); this.zuFrueh('q'); }
+      if (e.neu('KeyE') && this.fk.elementTaste('e', true)) { if (this.cd.e <= 0) return this.zauberStart(B ? 'sprung' : G ? 'faul' : W ? 'welle' : Er ? 'erdwall' : 'glut'); this.zuFrueh('e'); }
       // F: bricht sofort dort los, wo das Fadenkreuz hinzeigt (kein Zielkreis)
-      if (e.neu('KeyF')) { if (this.ulti >= 1) { if (this.ultiFrei()) return this.ultiStart(); } else this.zuFrueh('f'); }
+      if (e.neu('KeyF') && !this.fk.gesperrt('f', true)) { if (this.ulti >= 1) { if (this.ultiFrei()) return this.ultiStart(); } else this.zuFrueh('f'); }
     }
     if (z) {
       z.t += dt;
@@ -2384,12 +2384,12 @@ export class Waffen {
       waffen: this.erlaubt.map(i => WAFFEN[i]).map(x => ({ titel: KLASSEN[this.klasse]?.waffeTitel?.[x.name] || x.titel, hinweis: this.fk.linksHinweis?.(x) || (B && x.hinweisBlitz) || (G && x.hinweisGift) || (W && x.hinweisWasser) || (Er && x.hinweisErde) || (Bl && x.hinweisBlut) || x.hinweis, laden: this.laden[x.name] ? this.laden[x.name] / (this.ladeGesamt[x.name] || 1) : 0 })),
       // Namen der Fähigkeiten sind Vorschläge
       // Magier: Q, E und F aus dem Element, R von der Klasse; alle anderen ganz aus klassen.js
-      faehig: this.fk.magier ? [
+      faehig: this.fk.imWeg(this.fk.magier ? [
         { k: 'q', taste: 'Q', titel: B ? 'Gabelblitz' : G ? 'Seuche' : W ? 'Sog' : Er ? 'Spitzen' : Bl ? 'Blutfaden' : 'Irrlicht-Kette', rest: this.cd.q, max: Math.max(Z.q.abkling, this.cd.q), zeichen: B ? 'gabel' : G ? 'seuche' : W ? 'sog' : Er ? 'spitzen' : 'kette' },
         { k: 'e', taste: 'E', titel: B ? 'Blitzsprung' : G ? 'Faulnebel' : W ? 'Welle' : Er ? 'Erdwall' : Bl ? 'Aderlass' : 'Glutring', rest: this.cd.e, max: Z.e.abkling, zeichen: B ? 'sprung' : G ? 'faulnebel' : W ? 'welle' : Er ? 'erdwall' : Bl ? 'blut' : 'glut' },
         ...(this.fk.stand() || []).filter(f => f.k === 'r'),
         { k: 'f', taste: 'F', titel: B ? 'Rückschlag' : G ? 'Pestwolke' : W ? 'Sturzflut' : Er ? 'Grabeinsturz' : Bl ? 'Blutmond' : 'Schwarzes Feuer', ladung: this.ulti, zeichen: B ? 'gewitter' : G ? 'pest' : W ? 'sturzflut' : Er ? 'grabeinsturz' : Bl ? 'blut' : 'schlund', ulti: true, farbe: this.E.kante },
-      ] : this.fk.stand(),
+      ] : this.fk.stand()),
       wartet: this.wartet?.k || null,
       wartetGrund: this.wartet?.grund || null,
     };

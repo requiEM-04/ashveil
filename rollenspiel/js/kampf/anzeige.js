@@ -1,4 +1,4 @@
-import { KLASSEN } from './klassen_daten.js?v=n0.125';
+import { KLASSEN } from './klassen_daten.js?v=n0.127';
 
 // Zeichen der Fähigkeiten (einfache Linien). Feuer: Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen).
 // Dunkle Blitze: Gabelblitz (Blitz teilt sich), Blitzsprung (Blitz mit Pfeil), Gewitter (Wolke mit Blitz)
@@ -51,6 +51,15 @@ const ZEICHEN = {
   erde: '<svg viewBox="0 0 32 32"><path d="M3 24h26"/><path d="M16 24l-3-8 3-3 3 3zM8 24l2-5M24 24l-2-5"/><path d="M5 19c2-1 4-1 6 0M21 19c2-1 4-1 6 0"/></svg>',
   salve: '<svg viewBox="0 0 32 32"><path d="M4 11h12M4 16h16M4 21h12"/><circle cx="22" cy="11" r="1.5"/><circle cx="25" cy="16" r="1.5"/><circle cx="22" cy="21" r="1.5"/></svg>',
   durchschuss: '<svg viewBox="0 0 32 32"><path d="M3 16h26"/><path d="M24 11l5 5-5 5"/><circle cx="12" cy="16" r="4"/><circle cx="20" cy="16" r="3"/></svg>',
+  // Fähigkeiten zum Tauschen (faehig_neu.js)
+  ansturm: '<svg viewBox="0 0 32 32"><path d="M5 9l8 7-8 7M13 7l10 9-10 9"/><path d="M27 6v20"/></svg>',
+  wirbel: '<svg viewBox="0 0 32 32"><path d="M26 11A11 11 0 0 0 7 10M6 21a11 11 0 0 0 19 1"/><path d="M7 4v6h6M25 28v-6h-6"/><path d="M12 20l8-8M11 17l4 4"/></svg>',
+  faecher: '<svg viewBox="0 0 32 32"><path d="M16 27V5M16 5l-1.600 4h3.200z"/><path d="M14 27L7 8M7 8l-.200 4.300 3-1.100zM18 27l7-19M25 8l.200 4.300-3-1.100z"/><path d="M11 28h10"/></svg>',
+  jagd: '<svg viewBox="0 0 32 32"><path d="M4 24l6-12 6 9 6-13 5 9"/><circle cx="10" cy="12" r="1.8"/><circle cx="16" cy="21" r="1.8"/><circle cx="22" cy="8" r="1.8"/><path d="M27 17l-3.500-.500M27 17l.500-3.500"/></svg>',
+  splitter: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.500"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.500 3.500M21.500 21.500L25 25M25 7l-3.500 3.500M10.500 21.500L7 25"/></svg>',
+  absprung: '<svg viewBox="0 0 32 32"><path d="M27 23c-2-10-10-14-18-9"/><path d="M14 8l-6 6 7 4"/><path d="M4 27h24"/></svg>',
+  hagel: '<svg viewBox="0 0 32 32"><path d="M10 4L7 13M18 3l-3 9M26 5l-3 9M13 14l-2 7M21 14l-2 7"/><ellipse cx="16" cy="25" rx="12" ry="3.500"/></svg>',
+  einschlag: '<svg viewBox="0 0 32 32"><circle cx="17" cy="16" r="5"/><path d="M21 12l7-8M19.500 9.500L24 3M23 14.500l6-4"/><path d="M4 27h24M9 27l-2-4M25 27l2-4M16 27v-3"/></svg>',
   siegel: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path d="M16 4v24M4 16h24"/></svg>',
 };
 const START = { q: 'kette', e: 'glut', r: 'strahl', f: 'schlund' };
@@ -175,6 +184,9 @@ export class Kampfanzeige {
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
   }
 
+  // Taste k ist neu gelernt: der Kreis glüht auf und schlägt eine Zeit lang, bis er einmal gedrückt wurde
+  erwacht(k) { const c = this.kreise[k]; if (!c) return; c.classList.remove('erwacht'); void c.offsetWidth; c.classList.add('erwacht'); }
+
   bild(stand, zielt, block = null) {
     if (stand.wahl !== this.wahl || stand.klasse !== this.klasse || stand.element !== this.element) {
       this.wahl = stand.wahl; this.klasse = stand.klasse; this.element = stand.element;
@@ -207,9 +219,12 @@ export class Kampfanzeige {
       // Element gewechselt: anderes Zeichen, Ulti-Kreis in der Kante des Elements
       if (f.zeichen && c.dataset.zeichen !== f.zeichen && ZEICHEN[f.zeichen]) { c.querySelector('svg').outerHTML = ZEICHEN[f.zeichen]; c.dataset.zeichen = f.zeichen; }
       if (f.farbe && c.dataset.farbe !== f.farbe) { c.style.setProperty('--f', f.farbe); c.dataset.farbe = f.farbe; }
-      const bereit = f.ulti ? f.ladung >= 1 : f.rest <= 0;
+      const bereit = !f.zu && (f.ulti ? f.ladung >= 1 : f.rest <= 0);
       const sek = c._sek ??= c.querySelector('.sek');
-      if (f.ulti) {
+      schalt(c, 'zu', f.zu);
+      if (f.zu) {   // noch nicht gelernt (feldzug/weg.js): nur die Stufe, ab der sie da ist
+        setzText(sek, f.zu); setzStil(c, '--r', '0'); setzStil(c, '--l', '0');
+      } else if (f.ulti) {
         setzStil(c, '--l', f.ladung.toFixed(3));
         setzText(c._titel ??= c.querySelector('.titel'), f.titel);
         setzText(sek, bereit ? '' : Math.floor(f.ladung * 100) + '%');
@@ -219,6 +234,7 @@ export class Kampfanzeige {
         setzText(sek, f.rest > 0 ? (f.rest < 1 ? f.rest.toFixed(1) : Math.ceil(f.rest)) : '');
       }
       schalt(c, 'bereit', bereit);
+      if (!bereit && !f.zu && c.classList.contains('erwacht')) c.classList.remove('erwacht');   // benutzt: der Ruf hat gewirkt
       if (bereit && this.bereitAlt[f.k] === false) { c.classList.remove('frisch'); void c.offsetWidth; c.classList.add('frisch'); }
       this.bereitAlt[f.k] = bereit;
       if (c.title !== f.titel) c.title = f.titel;

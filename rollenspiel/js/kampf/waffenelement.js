@@ -4,8 +4,8 @@
 // passiert. klassen.js und waffen.js melden nur das Ereignis: tun(platz, x), kontakt(…), einschlag(…), anTreffer(…).
 // Alles läuft in Welt-Zeit (steht im Einfrieren): w.spaeter, w.laeufe und bild(dW).
 import * as T from 'drei';
-import { KLASSEN } from './klassen_daten.js?v=n0.125';
-import { WAFFEN_ELEMENT, waffenElement } from './waffenelement_daten.js?v=n0.125';
+import { KLASSEN } from './klassen_daten.js?v=n0.127';
+import { WAFFEN_ELEMENT, waffenElement } from './waffenelement_daten.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const NEUTRAL = { hieb: 1, schaden: 1, reichweite: 0, schuss: 1, laden: 1, flug: 170 };

@@ -32,26 +32,26 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.125';
-import * as klang from '../../../js/klang.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { AKTIV } from './elemente.js?v=n0.125';
-import { Verkohlen } from './verkohlen.js?v=n0.125';
-import { Held } from '../held.js?v=n0.125';
-import { figurAnziehen } from '../figuren56.js?v=n0.125';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.125';
-import { setzStil, schalt } from './anzeige.js?v=n0.125';
-import { feuerKoerper } from './feuer.js?v=n0.125';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.127';
+import * as klang from '../../../js/klang.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { AKTIV } from './elemente.js?v=n0.127';
+import { Verkohlen } from './verkohlen.js?v=n0.127';
+import { Held } from '../held.js?v=n0.127';
+import { figurAnziehen } from '../figuren56.js?v=n0.127';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.127';
+import { setzStil, schalt } from './anzeige.js?v=n0.127';
+import { feuerKoerper } from './feuer.js?v=n0.127';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.125';
-import { KONSTRUKT } from './konstrukt.js?v=n0.125';
-import { KRUGWERFER } from './krugwerfer.js?v=n0.125';
-import { SIECHER } from './siecher.js?v=n0.125';
-import { LAEUFER } from './laeufer.js?v=n0.125';
-import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.125';
-import { HARPUNIER } from './harpunier.js?v=n0.125';
-import { NACHTGAENGER } from './nachtgaenger.js?v=n0.125';
-import { erfroren } from './erfroren.js?v=n0.125';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.127';
+import { KONSTRUKT } from './konstrukt.js?v=n0.127';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.127';
+import { SIECHER } from './siecher.js?v=n0.127';
+import { LAEUFER } from './laeufer.js?v=n0.127';
+import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.127';
+import { HARPUNIER } from './harpunier.js?v=n0.127';
+import { NACHTGAENGER } from './nachtgaenger.js?v=n0.127';
+import { erfroren } from './erfroren.js?v=n0.127';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -220,6 +220,7 @@ function umrissGeometrie(teile) {
   return geo;
 }
 
+const MEHR_LEBEN = 0.35;   // Gruppen auf den Inseln: so viel mehr halten sie je weiterem Spieler im Raum aus (zaeh)
 // Welle n: 2 + n Kämpfer (höchstens 5), ab Welle 2 einer davon der Hauptmann. Im Raum je weiterer Spieler ein Kämpfer mehr
 // (Raum bis vier: bis 8 Gegner); dafür sind immer 7 Kämpfer vorgebaut, bei allen gleich (Gäste zeigen sie nach Nummer)
 const WELLEN = (n, spieler = 1) => {
@@ -652,7 +653,9 @@ export class Gegner {
     }
     return best;
   }
-  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
+  // Zu mehreren halten die Gruppen der Inseln mehr aus: je weiterer Spieler MEHR_LEBEN, gerechnet als weniger Schaden (große Gegner: mehrSpieler)
+  get zaeh() { return 1 / (1 + MEHR_LEBEN * Math.max(0, (this.spieler || 1) - 1)); }
+  schadenFaktor(g, info) { return g.schild > 0 ? 0 : (g.gr ? this.zaeh : 1) * (this.staerker(g) ? g.gr.staerken.schaden ?? 0.5 : 1) * (g.schutz ?? 1) * (g.w.eigen?.faktor(this, g, info) ?? 1); }   // schutz: setzt der große Gegner der Insel (schluchten.js). Schild: nichts (Vorhersage der Gäste)
   // Fluch: halb so schnell (Laufen, Angriffe und Bewegung), dauer s
   langsam(g, dauer, faktor = 0.5) { if (!g.tot) { g.langsam = Math.max(g.langsam || 0, dauer); g.langsamF = faktor; } }
   // Schritt aus der Wurzel-Spur des laufenden Reaktions-Clips (Clip: +z vorn, +x links), in Weltmetern für dieses Bild

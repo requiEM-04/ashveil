@@ -66,7 +66,7 @@ export const ELEMENTE = {
     fleckHeiss: [0.55, 0.3, 1.0], fleckWeiss: [0.85, 0.78, 1.0],
     fleckRuss: [0.008, 0.007, 0.012], fleckRand: [0.05, 0.04, 0.065], fleckAsche: [0.24, 0.23, 0.27],
     schweif: '#5a20c0', schweifGrund: [0.008, 0.003, 0.022], bildrand: '#14042e',
-    blitzKern: [2.2, 0.8, 5.6], blitzHuelle: '#07010f', blitzMitte: '#9a6cff', blitzHuelleDeck: 1.25, blitzHuelleWeich: 2.6,   // schwarze Hülle kräftig und breiter (Rückmeldung 10.12.)
+    blitzKern: [2.2, 0.8, 5.6], blitzHuelle: '#07010f', blitzMitte: '#9a6cff', blitzHuelleDeck: 1.25, blitzHuelleWeich: 2.6, blitzDunkel: 1,   // schwarze Hülle kräftig und breiter (Rückmeldung 10.12.); blitzDunkel: nach dem Einschlag schwarze Mitte mit glühenden Rändern
     koerperGlut: [0.55, 0.25, 1.0], verkohlen: 0.35,
     einfrieren: {
       akzent: '#7a2cff', weite: [0.87, 0.963],
@@ -94,11 +94,12 @@ export const ELEMENTE = {
     name: 'Pesthauch',
     palette: ['#000000', '#0c1203', '#4a6a0c', '#c8e34a'],
     paletteKoerper: ['#000000', '#101804', '#5a7e10', '#d4ee5a'],
-    paletteMarke: ['#0c1203', '#5a8a10', '#b4dc3a', '#f2ffc0'],
+    glutStufen: [0.42, 0.95, 0.9, 1.5],                                    // schwarzgrün: nur die heißesten Stellen werden hell
+    paletteMarke: ['#0c1203', '#3c5c0a', '#86b422', '#d4ee7a'],
     rauch: '#141c05', rauchTief: '#0c1203',
     rauchT: [0.03, 0.045, 0.007],
     rauchGlut: [0.22, 0.34, 0.02],
-    gas: { farbe: [0.1, 0.12, 0.018], tag: [0.13, 0.145, 0.032], deck: 0.62, glut: 0.4 },          // Gasballen (Wolken, Dunst an Vergifteten)
+    gas: { farbe: [0.034, 0.042, 0.011], tag: [0.06, 0.068, 0.02], deck: 0.7, glut: 0.75 },          // Gasballen (Wolken, Dunst an Vergifteten)
     funken: [1.6, 2.6, 0.25], glut: [0.7, 1.3, 0.08], funkenB: 0.018, ausbruchFunken: [1.8, 2.8, 0.3],   // Tropfen und Fäden
     leuchtspur: [1.8, 2.8, 0.4],
     linie: [1.4, 2.4, 0.2],
@@ -266,7 +267,7 @@ export const ELEMENTE = {
     railDicht: 1,                                                  // Railgun-Strahl und Druckringe deckend und dunkel (Blut-Stil)
     // Bild wie Schwarzwasser (Flüssig-Körper, Tropfen, Lachen) in Blutfarben; Mechanik bleibt Blut (waffen.js blutArt)
     bild: 'wasser', blut: true,
-    wasser: { tief: '#0c0002', mitte: '#5e0812', gischt: '#b41e30', himmel: '#4e121c', himmelTag: '#5a2a30', licht: '#7a4a4e', kalt: '#8a1622', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
+    wasser: { tief: '#0c0002', mitte: '#570812', gischt: '#a41c2c', himmel: '#4e121c', himmelTag: '#5a2a30', licht: '#7a4a4e', kalt: '#8a1622', dicht: 1, tropfenHell: 0.6 },   // wasser.js (wasserFarben)
     schaum: [0.22, 0.012, 0.025],                                   // Klumpen statt Schaum (dunkel, zäh)
     gischtDunst: [0.1, 0.006, 0.012],
     funken: [0.3, 0.01, 0.025], glut: [0.16, 0.005, 0.014], funkenB: 0.02, ausbruchFunken: [0.5, 0.02, 0.05],   // Tropfen, Klumpen

@@ -4,9 +4,9 @@
 // Der Gastgeber rechnet die Platten, jeder Spieler holt seinen eigenen Helden selbst heraus. platten: [[x, z, r], …], teil(name): Netz aus der Datei der Insel
 // (scherbe_0 … 4). Das Gelände ist darunter ausgehöhlt (Bauwerkzeug: PLATTEN).
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { rauschen } from './brunnen.js?v=n0.125';
+import { R } from '../physik.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { rauschen } from './brunnen.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 export const E = { haelt: 1.25, schwer: 5, ruhe: 4, zu: 20, friert: 2.4, schaden: 14, klamm: 3, grossSchaden: 0.3, wasser: -0.33 };
@@ -25,7 +25,7 @@ export class Eis {
   }
   // Dünnes Eis: fast schwarzes Wasser scheint durch, am Rand ein milchiger Saum, darin Luftblasen. Dickes Eis daneben ist blau und voller weißer Risse
   stoffBauen() {
-    const { positionLocal, positionWorld, texture, vec3, float, color, mix, smoothstep, length, atan, sin } = T.TSL, m = new T.MeshStandardNodeMaterial({ name: 'duennes_eis', transparent: true, metalness: 0 }), N = rauschen(), w = positionWorld.xz, n = texture(N, w.mul(0.17)), n2 = texture(N, w.mul(0.61)), l = length(positionLocal.xz), a = atan(positionLocal.z, positionLocal.x);
+    const { positionLocal, positionWorld, texture, float, color, mix, smoothstep, length, atan, sin } = T.TSL, m = new T.MeshStandardNodeMaterial({ name: 'duennes_eis', transparent: true, metalness: 0 }), N = rauschen(), w = positionWorld.xz, n = texture(N, w.mul(0.17)), n2 = texture(N, w.mul(0.61)), l = length(positionLocal.xz), a = atan(positionLocal.z, positionLocal.x);
     const rand = l.add(sin(a.mul(5)).mul(0.035)).add(n.r.sub(0.5).mul(0.22)), saum = smoothstep(0.62, 0.98, rand), blasen = smoothstep(0.60, 0.66, n2.b).mul(smoothstep(0.5, 0.62, n.g)), wolke = smoothstep(0.42, 0.7, n.b);
     m.colorNode = mix(mix(color('#081a22'), color('#1d4a55'), wolke.mul(0.6)), color('#a9d3dd'), saum.mul(0.75).add(blasen.mul(0.5)).clamp(0, 1)); m.roughnessNode = mix(float(0.07), float(0.5), saum); m.opacityNode = smoothstep(1.0, 0.94, l).mul(0.97);
     m.polygonOffset = true; m.polygonOffsetFactor = -1; return m;
@@ -52,7 +52,7 @@ export class Eis {
   }
   // Risse: ein Aufruf für alle Platten. dat = Fortschritt, Saat, Radius
   rissBauen() {
-    const { attribute, varying, positionGeometry, texture, vec2, vec3, float, color, mix, smoothstep, abs, fract, atan, length, max, clamp } = T.TSL, n = this.P.length, g = new T.InstancedBufferGeometry(), k = new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+    const { attribute, varying, positionGeometry, texture, vec3, color, mix, smoothstep, abs, fract, atan, length, max, clamp } = T.TSL, n = this.P.length, g = new T.InstancedBufferGeometry(), k = new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
     g.index = k.index; g.setAttribute('position', k.getAttribute('position')); g.setAttribute('normal', k.getAttribute('normal')); const ort = new Float32Array(n * 3); this.dat = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage);
     this.P.forEach((p, i) => { ort.set([p.x, 0.03, p.z], i * 3); this.dat.setXYZ(i, 0, (i * 0.37) % 1, p.r); }); g.setAttribute('ort', new T.InstancedBufferAttribute(ort, 3)); g.setAttribute('dat', this.dat); g.instanceCount = n;
     const m = new T.MeshBasicNodeMaterial({ name: 'eisrisse', transparent: true, depthWrite: false }), d = varying(attribute('dat', 'vec3')), q = varying(positionGeometry.xz), N = rauschen(); m.polygonOffset = true; m.polygonOffsetFactor = -2;

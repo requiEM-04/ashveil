@@ -1,13 +1,14 @@
 // Werte aus dem laufenden Spiel abgreifen (start.js schließt es einmal an): Besiegte, Schaden, Tode, Ultis, Fähigkeiten,
 // Strecke, Sprünge, Spielzeit, Inseln, Räume. Hängt sich an vorhandene Haken (beiSchaden, beiUlti, erfahrung), ändert nichts am Spiel.
 // Zählt nur echtes Spiel: Übungspuppen und Strohmänner geben Erfahrung, aber keine Besiegten; Treffer am Mitspieler zählen nicht.
-import * as Z from './zaehler.js?v=n0.125';
+import * as Z from './zaehler.js?v=n0.127';
+import { regionVon } from '../regionen.js?v=n0.127';
 
 // bossArt: marker.boss.art der Insel ('glockenleib' zählt als großer Gegner; 'apsis' sind Pfeiler, keine Gegner)
 export function werteAnschliessen({ waffen, zustand, steuerung, gegner, boss = null, bossArt = null, mitspieler = null, netz = null, ort = {}, heldGilt = () => true }) {
   Z.starten();
-  // Insel der Elbfurt (Region Akt I): besucht
-  if (ort.karte === 'elbfurt') { Z.insel(+ort.insel || 1); Z.feldzugSetzen('insel', +ort.insel || 1); }
+  // Insel besucht; Regionen, die noch geschlossen sind (Vorschau über die Adresse), zählen nicht
+  if (ort.karte === 'elbfurt' && regionVon(ort.insel || 1).offen !== false) { Z.insel(+ort.insel || 1); Z.feldzugSetzen('insel', +ort.insel || 1); }
   Z.feldzugSetzen('stufe', zustand.stufe);
 
   // Treffer und Besiegte (nach dem Haken von start.js, der die Erfahrung vergibt)

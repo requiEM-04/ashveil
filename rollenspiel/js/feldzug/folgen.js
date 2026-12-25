@@ -1,8 +1,8 @@
 // Folgen der Entscheidungen im laufenden Spiel: Leute rufen einem im Vorbeigehen etwas zu, wer nur wegen einer Entscheidung da steht, redet
 // mit einem, und Verderbnis sieht man dem Helden an. Fahnen und Leute stellt leute.js auf, die Texte stehen in texte/folgen.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche und Untertitel (k.dienste.erzaehlen).
-import { verfallZeigen } from '../verfall.js?v=n0.125';
-import { RUFE, rottmeister, verwundeter_eiche, verwundeter_bruecke, buergerin } from './texte/folgen.js?v=n0.125';
+import { verfallZeigen } from '../verfall.js?v=n0.127';
+import { RUFE, rottmeister, verwundeter_eiche, verwundeter_bruecke, buergerin } from './texte/folgen.js?v=n0.127';
 
 const LEUTE = { 1: { rottmeister: [rottmeister, 'dem Rottmeister'], verwundeter_eiche: [verwundeter_eiche, 'dem Verwundeten'], verwundeter_bruecke: [verwundeter_bruecke, 'dem Verwundeten'] }, 9: { buergerin: [buergerin, 'der Frau'] } };
 // Wie die Rufenden im Untertitel heißen

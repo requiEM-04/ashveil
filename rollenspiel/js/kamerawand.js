@@ -3,7 +3,7 @@
 // Brückenpfeiler über dem Wasser, Gewölbe unter den Bögen, Torbögen, Mauerkronen. Dort steckte die Kamera bis zu 6 s in der Mauer
 // (Spielvideo 16.12.). Diese Welt hält die echten Dreiecke (Detailstufe 1) und stößt nur die Kamera; Held und Gegner merken nichts.
 // Gebaut wird nach und nach, was in der Nähe des Helden liegt (höchstens ein paar Teile je Bild), Fernes fällt wieder weg.
-import { R } from './physik.js?v=n0.125';
+import { R } from './physik.js?v=n0.127';
 
 const NAH = 24, FERN = 34, JE_BILD = 3;
 

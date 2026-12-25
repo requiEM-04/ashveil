@@ -1,14 +1,14 @@
 // Szenen des Regelbuchs: fünf Kapitel, jede Szene eine kurze Erklär-Animation (1600 × 900). Inhalte nur aus dem Spiel:
 // Zahlen live aus elemente.js, klassen_daten.js und zustand.js (reine Daten ohne drei). Was nur in Modulen mit drei steht
 // (klassen.js, waffen.js, start.js), ist unten abgeschrieben (Stand n0.113) und beim Ändern dort hier mitzuziehen.
-import { ELEMENTE } from '../js/kampf/elemente.js?v=n0.125';
-import { KLASSEN, WAFFEN_TEXT, waffeTitel } from '../js/kampf/klassen_daten.js?v=n0.125';
-import { HELD, Zustand } from '../js/kampf/zustand.js?v=n0.125';
+import { ELEMENTE } from '../js/kampf/elemente.js?v=n0.127';
+import { KLASSEN, WAFFEN_TEXT, waffeTitel } from '../js/kampf/klassen_daten.js?v=n0.127';
+import { HELD, Zustand } from '../js/kampf/zustand.js?v=n0.127';
 import {
   C, mk, at, an, pop, fade, sicht, aus, ab, drawOn, grow, txt, zahl, prozent, marker, card, pill, tag, check, dashArrow, boden, zeichen,
   figur, darsteller, puppe, stoss, zahlFliegt, funke, ring, blitz, geschoss, strich, hiebBogen, abklingKreis, taste, maus, balken,
   tempoStriche, fahrt, einfrieren,
-} from './zeichnen.js?v=n0.125';
+} from './zeichnen.js?v=n0.127';
 
 // ---------- Abgeschrieben (Stand n0.113) ----------
 // js/kampf/klassen.js FAEHIG (nur die Kits der wählbaren Klassen), ULTI_WIRKUNG, ULTI_FORM

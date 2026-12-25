@@ -6,13 +6,13 @@
 // Auf den Inseln und während einer Welle (friedlich) sind sie keine Ziele: Geschosse fliegen durch, Hiebe treffen nicht.
 // Gruppen-Anzeige links über dem eigenen Leben: Bild (eigener Held oder Umriss), Name, Leben, Verbindung.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.125';
-import { AKTIV } from '../kampf/elemente.js?v=n0.125';
-import { clipAnwenden } from './spiegel.js?v=n0.125';
-import { SILHOUETTE } from './profilbild.js?v=n0.125';
-import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.125';
-import { verfallZeigen } from '../verfall.js?v=n0.125';
-import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.125';
+import { Kapsel, GRUPPE_GEGNER } from '../physik.js?v=n0.127';
+import { AKTIV } from '../kampf/elemente.js?v=n0.127';
+import { clipAnwenden } from './spiegel.js?v=n0.127';
+import { SILHOUETTE } from './profilbild.js?v=n0.127';
+import { klasseAnziehen, waffenAnziehen } from '../figuren56.js?v=n0.127';
+import { verfallZeigen } from '../verfall.js?v=n0.127';
+import { setzStil, schalt } from '../kampf/anzeige.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -53,9 +53,10 @@ class Figur {
     this.held.innen.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m.emissive) this.mats.push(m); });
   }
   // Figur und Waffe der Klasse dieses Spielers. Eigene Materialien, sonst leuchten bei einem Treffer alle Figuren derselben Datei auf
-  async klasseZeigen(klasse) {
-    const { loader } = this.gruppe;
-    if (loader && await klasseAnziehen(loader, this.held, klasse)) this.held.innen.traverse(o => { if (o.isSkinnedMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+  // (Stoff und Haut im Element sind schon eigene, element56.js)
+  async klasseZeigen({ klasse, element, stufe }) {
+    const { loader } = this.gruppe, eigen = m => m.userData.el ? m : m.clone();
+    if (loader && await klasseAnziehen(loader, this.held, klasse, element, stufe)) this.held.innen.traverse(o => { if (o.isSkinnedMesh) o.material = Array.isArray(o.material) ? o.material.map(eigen) : eigen(o.material); });
     verfallZeigen(this.held, this.verfall || 0); this.matsSammeln();
   }
 
@@ -80,7 +81,7 @@ class Figur {
   }
   profil(p) {
     this.name = p?.name || 'Mitspieler'; this.verfall = Math.max(0, Math.min(1, +p?.verfall || 0));
-    if (p?.klasse) this.klasseZeigen(p.klasse);
+    if (p?.klasse) this.klasseZeigen(p);
     this.leiste.querySelector('span').textContent = this.name;
     this.zeile.querySelector('b').textContent = this.name;
     const bild = p?.bild || SILHOUETTE;

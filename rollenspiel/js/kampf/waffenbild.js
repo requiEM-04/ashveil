@@ -10,10 +10,10 @@
 // Gleiche Regeln wie klingenbild.js: öffentliche Methoden nehmen nur Punkte, Zahlen und { folgen }, Farben nur aus dem Element-Blatt,
 // keine roten Flecken am Boden, kein Leuchten am Helden. Öffentlich heißt: Eintrag in netz/spiegel.js, sonst sehen es Mitspieler nicht.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.125';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.125';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.125';
-import { bildFolge, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.125';
+import { zuf, zw } from './teilchen.js?v=n0.127';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.127';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.127';
+import { bildFolge, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.127';
 
 const { Fn, float, vec2, vec3, vec4, uv, attribute, varying, smoothstep, mix, clamp, max, normalize } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

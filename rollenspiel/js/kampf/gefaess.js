@@ -14,13 +14,13 @@
 // Stab: modelle/gegner/gefaess_stab.glb.
 // Rechnen: allein oder Gastgeber; Gäste folgen dem Stand (Apsis.stand().g) und zeichnen die Angriffe selbst.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.125';
-import { Held } from '../held.js?v=n0.125';
-import { FallWaffe } from './fallwaffe.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { trefferGlut } from './verkohlen.js?v=n0.125';
-import { lebenEinmal } from './teiltreffer.js?v=n0.125';
-import { figurAnziehen } from '../figuren56.js?v=n0.125';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.127';
+import { Held } from '../held.js?v=n0.127';
+import { FallWaffe } from './fallwaffe.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { trefferGlut } from './verkohlen.js?v=n0.127';
+import { lebenEinmal } from './teiltreffer.js?v=n0.127';
+import { figurAnziehen } from '../figuren56.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -34,11 +34,11 @@ const STAB56 = { datei: 'gefaess_stab56.glb', achse: V(0, 1, 0), griff: -0.22, e
 const STAB_ALT = { achse: V(0.7924, -0.7706, 0.8194).normalize(), griff: -0.22, enden: { a: V(-0.551, 0.536, -0.569), b: V(0.7924, -0.7706, 0.8194), flach: null } };
 
 export const GW = {
-  titel: 'Das Gefäß', leben: 1900, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
+  titel: 'Das Gefäß', leben: 2300, mehrSpieler: 0.6, xp: 600, groesse: 1.3,
   leib: 0.75, herz: 1.6, herzOffen: 2.5, gift: 0.9, feuerFlasche: 1.5,
-  kugel: 1.35, zauber: 1.3,                                      // Fernkampf trifft selten das offene Herz, dafür schlägt er härter durch (Kugeln wie beim Glockenleib)
+  kugel: 1.35, zauber: 1.55,                                      // Fernkampf trifft selten das offene Herz, dafür schlägt er härter durch (Kugeln wie beim Glockenleib)
   flasche: 45, flascheSchaden: 100, flaschePause: 3.5,           // je Taumeln bricht nur ein Fläschchen, sonst nahm ein Flächenzauber alle drei auf einmal
-  pfeiler: 280, fass: 110,
+  pfeiler: 440, fass: 110,
   gehen: 1.8, gehen2: 2.5, drehen: 3.2, atem: 1.9,
   // Clip, Kontakt-Bild (30/s), Tempo bis zum Kontakt, danach; alt: dieselben Angaben für die Ersatz-Clips (gleich lange Vorwarnung)
   stoss: { clip: 'Gefaess_Stoss', kontakt: 31, tempo: 1, nach: 1, alt: { clip: 'Geste_Stoss', kontakt: 19, tempo: 0.62, nach: 1.0 }, weite: 3.2, vor: 1.7, r: 2.3, schaden: 22, wucht: 2.4, pause: 2.6 },

@@ -3,9 +3,9 @@
 // Leuchtfeuers taut er von selbst. Unter seinem Gewicht bricht dünnes Eis sofort (eis.js).
 // gegner.js kennt ihn als Art mit eigen; Denken und Angriff sind die des bewegten Leibs. Im Stand reist der Rest des Panzers mit (e, 0 bis 1).
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.125';
-import { AKTIV } from './elemente.js?v=n0.125';
-import { geraetLaden, ueberziehen, einfaerben } from './ueberzug.js?v=n0.125';
+import * as toene from './toene_datei.js?v=n0.127';
+import { AKTIV } from './elemente.js?v=n0.127';
+import { geraetLaden, ueberziehen, einfaerben } from './ueberzug.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, EIS = '#bfe6f2', SCHNEE = '#dfe9f0';
 export const WERTE = { panzer: 0.95, durch: 0.15, feuer: 2, tauen: 16, taumeln: 1.25, danach: 1.35 };   // Panzer als Anteil des Lebens; so viel Schaden kommt durch; Leben je s im Lichtkreis; Tempo ohne Panzer

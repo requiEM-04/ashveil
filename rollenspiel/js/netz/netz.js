@@ -12,13 +12,13 @@
 //   beim eigenen Tod: if (!netz.gegnerBleiben) gegner.allesZurueck();
 //   im Lauf nach gegner.nachher:  mitspieler.nachher(dtTreffer, innerWidth, innerHeight); netz.bild(dt);
 import * as T from 'drei';
-import { Konto } from './konto.js?v=n0.125';
-import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.125';
-import { Lobby } from './lobby.js?v=n0.125';
-import { Abtaster, Abspieler } from './spiegel.js?v=n0.125';
-import { Tafel } from './tafel.js?v=n0.125';
-import { GegnerNetz } from './gegnernetz.js?v=n0.125';
-import { profilbildMachen } from './profilbild.js?v=n0.125';
+import { Konto } from './konto.js?v=n0.127';
+import { Raum, raumCode, codeOk, codeAus, SEIT_MERK } from './raum.js?v=n0.127';
+import { Lobby } from './lobby.js?v=n0.127';
+import { Abtaster, Abspieler } from './spiegel.js?v=n0.127';
+import { Tafel } from './tafel.js?v=n0.127';
+import { GegnerNetz } from './gegnernetz.js?v=n0.127';
+import { profilbildMachen } from './profilbild.js?v=n0.127';
 const NETZ_Q = new URLSearchParams(location.search), NETZ_LAG = Math.max(0, +NETZ_Q.get('netzlag') || 0), NETZ_VERLUST = Math.min(1, Math.max(0, +NETZ_Q.get('netzverlust') || 0));
 
 const P = new URLSearchParams(location.search);
@@ -203,12 +203,13 @@ export class Netz {
       for (const x of jetzt) this.daten(x.m, x.von);
     }
     for (const f of this.mitspieler.plaetze) f.abspieler?.aufraeumen();
-    // Klasse gewechselt oder tiefer verfallen: Profil (und Bild) erneuern
+    // Klasse oder Element gewechselt, aufgestiegen oder tiefer verfallen: Profil (und Bild) erneuern
     this.profilUhr += dt;
     if (this.profilUhr > 1) {
       this.profilUhr = 0;
-      if (this.konto.klasse !== this.waffen.klasse || this.konto.verfall !== (this.held.verfall || 0)) {
-        this.konto.klasse = this.waffen.klasse; this.konto.verfall = this.held.verfall || 0;
+      const jetzt = { klasse: this.waffen.klasse, element: this.waffen.element, stufe: this.held.stufe56 || 1, verfall: this.held.verfall || 0 };
+      if (Object.keys(jetzt).some(k => this.konto[k] !== jetzt[k])) {
+        Object.assign(this.konto, jetzt);
         this.lobby.profilNeu(); this.raum.profilNeu();
         if (this.konto.bild) this.profilbild();
       }
@@ -253,4 +254,4 @@ export class Netz {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export { Mitspieler } from './mitspieler.js?v=n0.125';
+export { Mitspieler } from './mitspieler.js?v=n0.127';

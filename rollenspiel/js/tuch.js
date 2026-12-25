@@ -21,6 +21,10 @@ export class Tuch {
       ra: k[8], rb: k[9], A: new T.Vector3(), B: new T.Vector3(), bein: /Leg/.test(k[0]), schenkel: /UpperLeg/.test(k[0]) }));
     // Loses Tuchende am Nacken (hinten = true, setzt die Art selbst): bleibt beim Bremsen und Zurückspringen im Rücken, statt durch Hals und Schulter nach vorn zu schlagen
     const nk = this.halt[0][0].b; this.hinten = false; this.nacken = nk; this.vornR = new T.Vector3(0, 0, 1).transformDirection(inv(nk)); this.obenR = new T.Vector3(0, 1, 0).transformDirection(inv(nk));
+    // Umhang: Die vorderen Kanten hängen an den Oberarmen. Hebt der Held beide Arme über den Kopf (Ulti-Sprung), schwang der Schulterkragen nach innen vor das Gesicht.
+    // Darum bleibt vor der Brust und neben dem Kopf eine Gasse frei: seite = auf welcher Seite des Körpers die Spalte hängt
+    const br = info.name === 'umhang' && (koerper.Chest || koerper.Torso); this.brust = br || null;
+    if (br) { const im = inv(br); this.achsenB = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)].map(v => v.transformDirection(im)); this.seite = ruhe.map(v => Math.sign(v.x) || 1); }
     this.rock = info.name === 'rock'; this.dreh = new Float32Array(this.C * 3); this.achse = new Float32Array(3); this.sinn = 1;
     if (this.rock) { let y = 0; for (let c = 0; c < info.C; c++) { const a = ruhe[c], b = ruhe[(c + 1) % info.C]; y += (a.z - b.z) * (a.x + b.x); } this.sinn = Math.sign(y) || 1; }
     this.aussen = new Float32Array(this.C * 2);   // Rock: je Spalte die Richtung nach außen (x, z)
@@ -336,6 +340,7 @@ export class Tuch {
         p[i] += x * f * fa; p[i + 1] += y * f * fa; p[i + 2] += z * f * fa; p[j] -= x * f * fb; p[j + 1] -= y * f * fb; p[j + 2] -= z * f * fb;
       }
       if (k & 1) { if (this.rock) this.beineInnen(); if (this.hinten) this.imRuecken(); this.kollision(boden); if (this.unter?.start) this.ueberRock(); }
+      if (this.brust && k > 1) this.kragen();
     }
   }
 
@@ -358,6 +363,17 @@ export class Tuch {
         const k = 1 / ids.length; x *= k; y *= k; z *= k;
         if (this.stossen(x, y, z)) { const dx = o[0] - x, dy = o[1] - y, dz = o[2] - z; for (const i of ids) if (i >= C) { const a = i * 3; p[a] += dx; p[a + 1] += dy; p[a + 2] += dz; alt[a] += dx * 0.8; alt[a + 1] += dy * 0.8; alt[a + 2] += dz * 0.8; } }
       }
+    }
+  }
+
+  // Gasse vor Brust und Gesicht: vordere Umhangkanten nach außen schieben, je weiter vorn, desto fester
+  kragen() {
+    const { C, p, alt } = this, s = this.mass, m = this.brust.matrixWorld, e = m.elements, q = Tuch.x.copy(this.achsenB[0]).transformDirection(m), o = Tuch.y.copy(this.achsenB[1]).transformDirection(m), f = Tuch.z.copy(this.achsenB[2]).transformDirection(m);
+    for (let i = C; i < 4 * C && i < this.n; i++) {
+      const a = i * 3, x = p[a] - e[12], y = p[a + 1] - e[13], z = p[a + 2] - e[14], h = (x * o.x + y * o.y + z * o.z) / s, w = (x * f.x + y * f.y + z * f.z) / s, v = this.seite[i], l = (x * q.x + y * q.y + z * q.z) / s * v;
+      if (h < -0.05 || w < -0.04 || l > 0.21) continue;
+      const d = (0.21 - l) * Math.min(1, (w + 0.04) / 0.08) * Math.min(1, (h + 0.05) / 0.1) * s * v;
+      p[a] += q.x * d; p[a + 1] += q.y * d; p[a + 2] += q.z * d; alt[a] += q.x * d * 0.8; alt[a + 1] += q.y * d * 0.8; alt[a + 2] += q.z * d * 0.8;
     }
   }
 

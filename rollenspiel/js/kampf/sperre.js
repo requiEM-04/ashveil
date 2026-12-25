@@ -8,11 +8,11 @@
 // marker.boss: { art: 'sperre', datei, titel, mitte, merke, feuer: [{ name (marker.feuer), p, stand, unten: [x, y, z, r], gruppe }], lichter: [{ p, r }] (immer an),
 //   tor: { p, weite, hoch }, riegel: [x, y, z], platten: [[x, z, r]], oben: y, aus: z (vor der Wand), schuebe: [Gruppen], wachen: [alle übrigen Gruppen] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.125';
-import { R } from '../physik.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { Eis } from './eis.js?v=n0.125';
-import { Seil } from './kettenbild.js?v=n0.125';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.127';
+import { R } from '../physik.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { Eis } from './eis.js?v=n0.127';
+import { Seil } from './kettenbild.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;

@@ -4,13 +4,13 @@
 //   ihm für eine Weile ganz, dann bleibt ihm nur der Seilhaken.
 // Baut auf den Wegen des Maskierten Läufers auf (gehbar, frei, boden). Im Raum rechnet der Gastgeber; der Stand trägt Abschnitt (k), Zeit (t), Bahn (w) und Ort der Harpune (h).
 import * as T from 'drei';
-import { R, NUR_WELT, GRUPPE_GEGNER } from '../physik.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { LAEUFER } from './laeufer.js?v=n0.125';
-import { geraetLaden, ueberziehen, einfaerben, teilHolen } from './ueberzug.js?v=n0.125';
-import { Seil } from './kettenbild.js?v=n0.125';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { LAEUFER } from './laeufer.js?v=n0.127';
+import { geraetLaden, ueberziehen, einfaerben, teilHolen } from './ueberzug.js?v=n0.127';
+import { Seil } from './kettenbild.js?v=n0.127';
 
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); }, wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), VORN = V(0, 0, 1);
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), VORN = V(0, 0, 1);
 export const WERTE = {
   sicht: 26, weite: [4.5, 15.5], platz: [7.5, 12],
   zielen: 1.25, fest: 0.32, tempo: 27, laenge: 17, breit: 0.42, schaden: 1,     // hebt so lange, davon steht die Bahn so lange fest (s); Flug m/s; halbe Breite

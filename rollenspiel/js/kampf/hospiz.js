@@ -9,11 +9,11 @@
 //   lampen: [{ p (Krone), stand: [x, y, z], name (Licht der Karte), gruppe }], tore: { portal | hof | kammer: { p, dreh, weite, blatt } },
 //   becken: [[x, y, z], …], schrein: { p, dreh }, traeger: { … wie marker.boss des Wasserträgers }, wachen: [Gruppen, die fort sind, wenn alles gemerkt ist] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.125';
-import { R } from '../physik.js?v=n0.125';
-import * as toene from './toene_datei.js?v=n0.125';
-import { Brunnen, W, rauschen } from './brunnen.js?v=n0.125';
-import { Wassertraeger } from './wassertraeger.js?v=n0.125';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.127';
+import { R } from '../physik.js?v=n0.127';
+import * as toene from './toene_datei.js?v=n0.127';
+import { Brunnen, W, rauschen } from './brunnen.js?v=n0.127';
+import { Wassertraeger } from './wassertraeger.js?v=n0.127';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => +(+x).toFixed(2);
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;
