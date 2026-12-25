@@ -5,7 +5,7 @@
 // von Ziel zu Ziel), Ring (Ringwelle mit Spritzkrone) und die Ulti Blutmond (dunkelrote Scheibe über dem Helden, alle Blutenden
 // platzen, dicke Fäden ziehen zu ihm). Farben nur aus dem Element-Blatt. Welt-Zeit: im Einfrieren entsteht nichts Neues.
 // Einbau (zauberbild.js): import { BLUTBILD } …; Object.assign(Zauberbild.prototype, …, BLUTBILD); Konstruktor: this._blutPools(szene);
-// bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutmond.
+// bereit(): this._blutLeeren(). Öffentlich (gespiegelt, spiegel.js): blutung, blutFontaene, blutFaden, blutLache.
 // Intern: _blutKette (aus kette), _blutRing (aus glutring), _blutStrang, _blutPools, _blutLeeren.
 import * as T from 'drei';
 import { rauschTextur } from './feuer.js?v=n0.130';
@@ -14,11 +14,9 @@ import { zuf, zw } from './teilchen.js?v=n0.130';
 const { Fn, float, vec2, vec3, vec4, uniform, uv, texture3D, length, smoothstep, mix, sqrt, max, exp } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
-const aus3 = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const punkt = q => (q && q.folgen ? q.folgen() : q)?.clone?.() ?? v3();
 
-const DUNST = [0.16, 0.008, 0.012];   // roter Bodendunst beim Blutmond
 // Blutmond: Scheibe am Himmel über dem Helden; dunkel, Flecken aus dem Rauschen, Rand und Hof in den Marke-Farben
 class Mond {
   constructor(szene, TEX) {
@@ -63,29 +61,7 @@ export const BLUTBILD = {
     }, welt);
   },
 
-  // ---------- Lanzen und Adern ----------
-  // Lanze aus Blut stößt bei p aus dem Boden (Neigung neig nach az), steht, verliert den Halt und klatscht zurück. Welt-Zeit, held: true läuft im Einfrieren
-  _lanze(p, az, { neig = 0.3, L = 2, r = 0.12, auf = 0.11, halten = 0.45, ende = 0.4, warte = 0, held = false } = {}) {
-    const x = this.wasser.arme?.nimm(), h = { weg: false }; if (!x) return h;
-    const b = p.clone(), q = v3(), krumm = zw(0.1, 0.3); b.y = this._bodenY(p.x, p.z, p.y + 0.5) - 0.08; x.p.copy(b); x.az = az; x.r = 0.001; let t = -warte, los = false, faellt = false;
-    this.lauf((e, dt) => {
-      if (x.frei) return false;
-      t += dt; if (t < 0) return;
-      if (!los) { los = true; this._krone(b.clone().setY(b.y + 0.08), r * 2, L * 0.2, { n: 6, held }); }
-      const u = klemm(t / auf, 0, 1), z = klemm((t - auf - halten) / ende, 0, 1), wucht = u < 1 ? aus3(u) : 1 + 0.06 * Math.sin((t - auf) * 26) * Math.exp(-(t - auf) * 9);
-      x.w0 = neig - krumm * 0.3 + 0.25 * z * z; x.k1 = krumm; x.k2 = krumm + 1.6 * z * z; x.L = Math.max(0.02, L * wucht * (1 - 0.25 * z * z)); x.r = r * Math.sqrt(u) * (1 - 0.35 * z); x.weg = glatt((z - 0.1) / 0.9);
-      if (dt > 0 && z > 0 && !(this.gefroren && !held)) for (let i = this.anzahl(e, 'z', 26 * L, dt); i > 0; i--) (held ? this.tropfenH : this.tropfen).setzen({ p: this.wasser.arme.punkt(x, zw(0.15, 1), q).clone(), v: v3(zw(-0.5, 0.5), zw(-0.6, 0.3), zw(-0.5, 0.5)), leben: 0.7, farbe: this.element.ausbruchFunken, breite: zw(0.014, 0.036), schwer: 1.9, luft: 0.4, streck: 0.03, boden: b.y + 0.08 });
-      if (z > 0.35 && !faellt) { faellt = true; this._krone(b.clone().setY(b.y + 0.08), L * 0.14, L * 0.22, { n: 8, held }); }
-      if (z >= 1) { this.wasser.arme.gib(x); return false; }
-    }, !held);
-    return h;
-  },
-  // n Lanzen im Kreis um mi, nach außen geneigt (innen: zur Mitte). sicht: zur Kamera hin bleibt der Kranz offen, sonst verdecken sie den Helden
-  _lanzenkranz(mi, n, { ring = 0.5, innen = false, neig = 0.5, L = 2, r = 0.12, warte = 0, sicht = false, ...o } = {}) {
-    L *= this._ms(0.25); r *= this._ms(0.15);   // Lanzen wachsen mit der Stufe
-    const w0 = zuf() * 6.28, kw = sicht && this.kam ? Math.atan2(this.kam.position.x - mi.x, this.kam.position.z - mi.z) : null;
-    for (let i = 0; i < n; i++) { const w = w0 + (i + zw(-0.25, 0.25)) / n * 6.283, g = zw(0.7, 1.15); if (kw !== null && Math.cos(w - kw) > 0.45) continue; this._lanze(v3(mi.x + Math.sin(w) * ring, mi.y, mi.z + Math.cos(w) * ring), innen ? w + Math.PI : w, { neig: neig * zw(0.7, 1.25), L: L * g, r: r * g, warte: warte + zw(0, 0.07), ...o }); }
-  },
+  // ---------- Adern ----------
   // Adern kriechen vom Punkt weg über den Boden und pochen im Takt
   _blutadern(p, radius, { dauer = 6, glut = 0.17, tempo = 2.4, puls = 1.1 } = {}) { this.figuren.setzen({ p, radius, dauer, glut: glut * (1 - 0.5 * this._tagAnteil()), glutDauer: dauer * 0.9, tempo, flach: 0.4, puls }); },   // am Tag schwächer, sonst rosa
 
@@ -168,7 +144,7 @@ export const BLUTBILD = {
     this._fontaene(p.clone().setY(p.y - 0.25), 1.9, 0.07, 0.85);
     this._krone(p.clone().setY(p.y + 0.2), 0.25, 1.2, { n: 60, schaum: 3, blatt: false, g: 0.5 });
     this._wKlumpen(p, 14, { richtung: v3(0, 1, 0), buendel: 0.55, v0: 2.5, v1: 5.5, boden: by });
-    this._pfuetze(b, 0.85, 12); this._lanzenkranz(b, this._mz(3, 3), { ring: 0.3, neig: 0.35, L: 1.7, r: 0.08 });
+    this._pfuetze(b, 0.85, 12); this._saeule(b, 1.6 * this._ms(0.4), 0.3, { haengt: 0.26 });
     this.blitzLicht(p.clone().add(v3(0, 0.6, 0)), this.element.lichtHell, 5, 10, 3.5);
     this.ton('platsch', { gain: 0.42 }, p); this.ton('blubb', { gain: 0.25 }, p);
   },
@@ -188,56 +164,48 @@ export const BLUTBILD = {
     this._krone(p, Math.min(0.6, r * 0.4), 0.5, { n: 40 });
   },
 
-  // Ulti Blutmond: m Fuß des Helden, ziele: Rumpf-Punkte der Blutenden, zu: { folgen } Brust des Helden. Held-Zeit für Mond und
-  // Fäden (laufen auch im Einfrieren), Platzen in Welt-Zeit
-  blutmond(m, ziele = [], zu = null) {
-    const E = this.element, M = this.blutMond, K = E.paletteMarke, U = M.U;
+  // Ulti Blutmond: über dem Kampfplatz geht dauer s lang der Mond auf (das Herz darunter: ideen.js). m: Fuß des Helden. Held-Zeit
+  _mondAuf(m, dauer = 2.4) {
+    const E = this.element, M = this.blutMond, K = E.paletteMarke, U = M.U, Nr = (this._mondNr = (this._mondNr ?? 0) + 1);
     U.p0.value.set(K[0]); U.p1.value.set(K[1]); U.p2.value.set(K[2]);
-    // Mond geht weit hinter den Bäumen auf (90 m, aus der Schulterkamera ~14° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
+    // weit hinter den Bäumen (90 m, aus der Schulterkamera ~14° über dem Horizont), Licht vorn bei den Zielen, nie am Helden
     const himmel = m.clone().add(v3(0, 27, 0)), vorn = m.clone().add(v3(0, 5, 0)), L = this.licht(E.lichtHell, 30);
-    M.mesh.visible = true; M.mesh.scale.setScalar(62 * this._ms(0.3));
-    if (!this.datei('blut_ulti', { p: m })) { this.ton('woge', { dauer: 1.2, gain: 0.35 }, m); this.ton('druck', {}, m); }
-    this._blutadern(m, 7.5, { dauer: 5, glut: 0.22, tempo: 1.7, puls: 1.3 }); this._lanzenkranz(m, this._mz(12, 5), { ring: 1.8, neig: 0.55, L: 2.6, r: 0.12, halten: 0.9, held: true, sicht: true });   // Kranz aus Lanzen um den Helden
+    M.mesh.visible = true; M.mesh.scale.setScalar(62 * this._schlicht(0.7) * this._ms(0.45));
     this.lauf((e, dt) => {
-      const t = e.t, k = glatt(t / 0.35) * (1 - glatt((t - 1.9) / 0.5));
-      if (this.kam) { const r = this.kam.position.clone().sub(m).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); M.mesh.position.copy(himmel).addScaledVector(r, -90); vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
-      U.deck.value = k; U.zeit.value += dt;
-      L.setzen(vorn, 34 * k * this.nachtF());
-      // Der Mond zieht das Blut aus dem Boden: roter Dunst kriecht hervor, Tropfen steigen langsam auf statt zu fallen
-      if (dt > 0 && t < 1.5) {
-        const um = (a, b) => { const w = zuf() * 6.28, r = zw(a, b), x = m.x + Math.cos(w) * r, z = m.z + Math.sin(w) * r; return v3(x, this._bodenY(x, z, m.y + 1), z); };
-        for (let i = this.anzahl(e, 'tr', 190, dt); i > 0; i--) { const q = um(1.4, 9), dick = zuf() < 0.35; this.tropfen.setzen({ p: q.clone().setY(q.y + 0.03), v: v3(zw(-0.12, 0.12), zw(0.6, 1.8), zw(-0.12, 0.12)), leben: zw(1, 1.9), farbe: E.ausbruchFunken, breite: dick ? zw(0.035, 0.06) : zw(0.014, 0.026), schwer: -0.18, luft: 0.4, streck: dick ? 0.05 : 0.14 }); }
-        for (let i = this.anzahl(e, 'du', 30, dt); i > 0; i--) { const q = um(2.5, 12); this.ballen.setzen({ p: q.clone().setY(q.y + zw(-0.1, 0.15)), v: v3(zw(-0.5, 0.5), 0, zw(-0.5, 0.5)), leben: zw(1.4, 2.2), groesse: [zw(0.8, 1.1), zw(1.5, 2.3)], deck: 0.3, farbe: DUNST, glut: 0.5, glutAb: 0.4, auftrieb: 0, luft: 0.8, ein: 0.5, boden: q.y, gas: 1 }); }
-      }
-      if (t > 2.4) { M.mesh.visible = false; U.deck.value = 0; L.aus(); return false; }
+      if (Nr !== this._mondNr) { L.aus(); return false; }
+      const t = e.t, k = glatt(t / 0.6) * (1 - glatt((t - dauer + 0.6) / 0.6));
+      if (this.kam) { const r = this.kam.getWorldDirection(v3()).setY(0); if (r.lengthSq() > 1e-4) r.normalize(); r.negate(); M.mesh.position.copy(himmel).addScaledVector(r, -90);   // immer dort, wohin die Kamera schaut
+      vorn.copy(m).addScaledVector(r, -7).setY(m.y + 5); }
+      U.deck.value = k; U.zeit.value += dt; L.setzen(vorn, 20 * k * this.nachtF());
+      if (t > dauer) { M.mesh.visible = false; U.deck.value = 0; L.aus(); return false; }
     });
-    ziele.forEach((p, i) => this.bei(0.12 + i * 0.05, () => {
-      this.blutFontaene(p.clone());
-      if (i < 5) this._lanzenkranz(v3(p.x, this._bodenY(p.x, p.z, p.y), p.z), this._mz(3, 2), { ring: 1.0, innen: true, neig: 0.36, L: 3.4, r: 0.15, halten: 0.9, warte: 0.03 });   // aufgespießt
-      if (zu) this._blutStrang(p.clone(), zu, { r: 0.045, flug: 0.45, lang: 0.8, bogen: 0.8, welt: false });
-    }));
   },
 
-  // Magier Q (Kette): Fäden springen von Punkt zu Punkt, an jedem ein Spritzer
+  // Magier Q (Kette): ein Gefäß wächst von Ziel zu Ziel, pumpt, und am Ende kehrt das Blut aus allen zum Helden zurück
   _blutKette(punkte, { ziele = [] } = {}) {
-    const h = { weg: false, u: 0 };
+    const h = { weg: false, u: 0 }; if (punkte.length > 1) this._waechterZu(punkte[0], punkte[1]); if (ziele.length) this._blutZiel ??= () => punkte[0];
     for (let i = 1; i < punkte.length; i++) this.bei((i - 1) * 0.08, () => {
-      const a = punkte[i - 1].clone(), b = punkte[i].clone();
-      this._blutStrang(a, b, { r: i === 1 ? 0.05 : 0.04, flug: 0.12, lang: 0.9, bogen: 0.3, an: (p, d) => { this._wasserSchlag(p, d, 0.7); this._lanzenkranz(v3(p.x, this._bodenY(p.x, p.z, p.y), p.z), this._mz(4, 2), { ring: 0.75, innen: true, neig: 0.42, L: 2.1, r: 0.085, halten: 0.35 }); } });   // aufgespießt
+      const a = punkte[i - 1].clone(), b = punkte[i].clone(), wo = k => { const z = ziele[k - 1], m = punkte[k].clone(); return () => (z?.folgen ? m.copy(z.folgen()) : m); };
+      this._blutStrang(a, b, { r: (i === 1 ? 0.05 : 0.04) * this._ms(0.3), flug: 0.12, lang: 0.9, bogen: 0.3, an: (p, d) => {
+        this._wasserSchlag(p, d, 0.7); if (i > 1) this._gefaess(wo(i - 1), wo(i), 1.0 + 0.3 * this.macht, 0.022 * this._ms(0.5));
+        this._herzPlatzt(p.clone().setY(p.y + 0.75), 0.42 * this._schlicht(0.75) * this._ms(0.8), { n: this._ab(8) ? 2 : 1, stein: 0.32 }); if (this._ab(8)) this._zeichenUnter(p, 0.5); this._blutHeim(p, 1, { nach: 0.55 + 0.06 * i });
+      } });
     });
     if (!this.datei('blut_kette', { p: punkte[0] }) && !ziele.length) this.ton('platsch', { gain: 0.2 }, punkte[0]);
     this.bei(0.6, () => { h.u = 1; });
     return h;
   },
 
-  // Magier E (Ring): Ringwelle aus Blut läuft bis radius, Spritzkrone in der Mitte, Lache
+  // Magier E (Ring): zwei Ringwellen im Takt eines Herzschlags laufen bis radius, Säulen schießen auf und stürzen, dann zieht es das Blut zurück
   _blutRing(mitte, { radius = 6 } = {}) {
-    const m = mitte.clone();
-    this._krone(m, 1.3, 1.2, { n: 110, schaum: 4, g: 0.8, dauer: 0.5, um: 0.9 });
-    this._ringWelle(m, 0.9, radius, 0.62, 0.7, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
+    const m = mitte.clone(), RG = this._rang(), g = this._schlicht(0.75) * this._ms(0.4);
+    this._krone(m, 1.3, 1.0, { n: 70, dauer: 0.5, um: 0.9 }); this._ringWelle(m, 0.9, radius * 0.8, 0.45, 0.5, { kante: 0.12 });   // ab 0,9 m: die Welle läuft nicht durch den Helden
+    this._weltBei(0.28, () => { this._ringWelle(m, 0.9, radius, 0.62 * this._ms(0.3), 0.6, { kante: 0.12 }); this.wackeln(3, m); });
     this._pfuetze(m, Math.min(1.5, radius * 0.25), 12);
-    this._lanzenkranz(m, this._mz(13, 3), { ring: radius * 0.42, neig: 0.75, L: 2.3, r: 0.12, warte: 0.12, sicht: true });
-    if (this.macht > 0.3) this._lanzenkranz(m, this._mz(0, 14), { ring: radius * 0.72, neig: 0.9, L: 1.8, r: 0.1, warte: 0.24, sicht: true });   // hohe Stufe: ein zweiter Kranz weiter außen this._blutadern(m, radius * 0.95, { dauer: 6 });
+    this._rund(m, [5, 5, 6, 6][RG], radius * 0.5, (p, i) => this._saeule(p, zw(1.7, 2.2) * g, 0.4 * g, { warte: 0.12 + 0.02 * i, haengt: 0.3 }), true);
+    if (RG) this._rund(m, [0, 5, 6, 7][RG], radius * 0.88, (p, i) => this._saeule(p, zw(1.7, 2.4) * g, 0.42 * g, { warte: 0.36 + 0.02 * i, haengt: 0.32 }), true);
+    if (RG > 1) this._rund(m, RG > 2 ? 4 : 3, radius * 0.7, (p, i) => this._herzPlatzt(p.setY(p.y + 1.1), (RG > 2 ? 0.95 : 0.6), { warte: 0.3 + 0.07 * i, n: 1, stein: 0.32 }), true);
+    this._blutadern(m, radius * 0.95, { dauer: 6, glut: 0.1 }); if (this._blutZiel) for (let i = 0; i < 2 + RG; i++) { const w = zuf() * 6.28; this._blutHeim(m.clone().add(v3(Math.sin(w) * radius * 0.6, 0.6, Math.cos(w) * radius * 0.6)), 1, { nach: 0.7 + 0.06 * i }); }
     this.wackeln(4, m); if (!this.datei('blut_ring', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.5 }, m); this.ton('woge', { dauer: 0.7, gain: 0.3 }, m); }
   },
 };

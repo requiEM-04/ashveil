@@ -32,7 +32,7 @@ export const FELS = {
   spitzen: { start: 1.0, abstand: 0.62, takt: 0.032, hebt: 0.12, halt: 1.0 },   // Q: Spitze i steht bei start + i · abstand m nach i · takt s; Ziel hebt in hebt s, hält halt s
   wall: { abstand: 3.4, platten: 6, an: 0.16 },                // E: Platten im Bogen abstand m vor dem Fuß, stehen nach an s
   hagel: { takt: 0.07, fall: 0.36 },                           // R: alle takt s fällt ein Stein, braucht fall s bis zum Boden
-  grab: { auf: 0.25, takt: 0.06, sinken: 0.3, tief: 0.95, raus: 0.4, hoch: 1.4 },   // F: siehe grabZeit
+  grab: { auf: 0.4, takt: 0.06, sinken: 0.3, tief: 0.95, raus: 0.4, hoch: 1.4 },   // F: siehe grabZeit
 };
 // Felsbrocken: Weg (m) nach t s Rollen (weite = E.zauber.lang.rollen)
 export function rollWeg(t, weite) { return weite * aus(t / FELS.rollen.dauer); }
@@ -53,8 +53,8 @@ export const ERDBILD = {
       splitter: new Fels(szene, 'splitter', Math.round(360 * k), { schatten: false, erde: 0.3 }),
       spitzen: new Fels(szene, 'spitze', 64),
       platten: new Fels(szene, 'platte', 36),
-      hand: new Fels(szene, 'hand', 200, { erde: 0.4, massstab: 0.36, hell: 1.3, fugen: 0.4, klein: handy, schatten: !handy }),   // Hände aus Fels (erdhand.js)
       graeber: new Fels(szene, 'grab', 18, { massstab: 0.5, hell: 1.35, relief: 0.6, erde: 0.7, fugen: 0.12, klein: handy, schatten: !handy }),              // Grabsteine und Kreuze
+      gotik: new Fels(szene, 'gotik', 48, { massstab: 0.42, hell: 1.5, relief: 0.5, erde: 0.6, fugen: 0.5, klein: handy, schatten: !handy }),            // Teile der versunkenen Kathedrale (ideen.js)
       stoss: new Erdstoss(szene, 48),                           // Dreck, der hochgeschleudert wird (Welt-Zeit, held: true läuft im Einfrieren)
       risse: new Risse(szene, 22),                              // Welt-Zeit
       risseH: new Risse(szene, 4),                              // Held-Zeit (Ulti-Auftakt, Steine heben sich im Einfrieren)
@@ -62,19 +62,19 @@ export const ERDBILD = {
       krumenH: new Funken(szene, Math.round(360 * k), { deck: T.TSL.uniform(1), hell, kuehl: false }),   // Held-Zeit
     };
     const A = this.erd, tief = v3(0, -480, 0);
-    for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.hand, A.graeber]) F.vorwaermen();
+    for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.graeber, A.gotik]) F.vorwaermen();
     for (const R of [A.risse, A.risseH]) { R.setzen({ p: tief, dauer: 0.01 }); R.schritt(0.001); }
     A.stoss.setzen({ p: tief, dauer: 0.01 }); A.stoss.schritt(0.001, 0.001);
     for (const F of [A.krumen, A.krumenH]) F.setzen({ p: tief, v: v3(), leben: 0.01 });
   },
-  _erdLeeren() { const A = this.erd; for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.hand, A.graeber, A.risse, A.risseH, A.stoss, A.krumen, A.krumenH]) F.leeren(); },
+  _erdLeeren() { const A = this.erd; for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.graeber, A.gotik, A.risse, A.risseH, A.stoss, A.krumen, A.krumenH]) F.leeren(); },
   // Stein- und Bodenfarben gelten auch für die Nahkampf-Splitter: andere Elemente bekommen wieder den neutralen Stein
   _erdElement(E) { erdeFarben(E.erde ?? ERDE_GRUND); },
   _erdSchritt(welt, dt, kam) {
     const A = this.erd; if (!A) return;
     this.erdKrumenHell.value = 0.16 - 0.03 * tagAnteil();
     { const u = tagAnteil(), c = this.element.staubHell ?? [0.18, 0.15, 0.12], l = (c[0] + c[1] + c[2]) / 3, k = 0.6 * (1 - u); ERDE.staub.value.setRGB(...c.map(x => (x + (l - x) * k) * (1.2 + 0.2 * u))); }
-    for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.hand, A.graeber, A.risse]) F.schritt(welt);
+    for (const F of [A.brocken, A.splitter, A.spitzen, A.platten, A.graeber, A.gotik, A.risse]) F.schritt(welt, dt);
     A.risseH.schritt(dt); A.stoss.schritt(welt, dt);
     if (A.krumen.liste.length || A.krumen.mesh.count) A.krumen.schritt(welt, kam);
     if (A.krumenH.liste.length || A.krumenH.mesh.count) A.krumenH.schritt(dt, kam);
@@ -130,9 +130,9 @@ export const ERDBILD = {
     const A = this.erd, b = this._erdBoden(p);
     const d = o.richtung ? v3(o.richtung.x, 0, o.richtung.z).normalize() : v3(zw(-1, 1), 0, zw(-1, 1)).normalize();
     const r = o.r ?? zw(0.22, 0.38), h = o.h ?? zw(1.0, 1.7), an = o.an ?? 0.1, halt = o.halt ?? 1.2, ab = o.ab ?? 0.5;
-    const stein = o.grab !== undefined, P = stein ? A.graeber : o.platte ? A.platten : A.spitzen;   // grab: 0 Rundbogen, 1 Kreuz, 2 Spitzbogen
+    const stein = o.grab !== undefined || o.gotik !== undefined, P = o.gotik !== undefined ? A.gotik : stein ? A.graeber : o.platte ? A.platten : A.spitzen;   // gotik: 0 Pfeiler, 1 Bogen, 2 Fiale, 3 Giebel, 4 Rippe
     const gr = o.platte || stein ? [o.breite ?? r * 2.6, h, o.dicke ?? r * 1.1] : [r, h, r * zw(0.8, 1.1)];
-    const s = P.setzen({ p: b, form: o.grab, leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, q: this._kippQ(d, o.kipp ?? zw(0.1, 0.32), o.dreh), groesse: gr, steig: { an, halt, ab }, leben: an + halt + ab, warte: o.warte ?? 0, zitter: o.zitter ?? 0.025 });
+    const s = P.setzen({ p: b, form: o.gotik ?? o.grab, leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, q: this._kippQ(d, o.kipp ?? zw(0.1, 0.32), o.dreh), groesse: gr, steig: { an, halt, ab }, leben: an + halt + ab, warte: o.warte ?? 0, zitter: o.zitter ?? 0.025 });
     const los = () => {
       if (o.stoss !== 0) this._stoss(b, (o.stoss ?? 1) * (0.55 + 0.6 * h), { staub: o.staub === 0 ? 0.45 : 0.75, breit: zw(0.9, 1.1) * (o.platte ? 1.25 : 1) });
       if (!o.ohneRiss) A.risse.setzen({ p: b, radius: Math.max(gr[0], gr[2]) * 2.2 + 0.7, dauer: an + halt + ab + 3.5, auf: 0.1, flaeche: 0.75, glut: o.glut ?? 0.9, kuehl: 0.7 });
@@ -151,14 +151,14 @@ export const ERDBILD = {
   },
   // Aufschlag eines Brockens: Boden reißt, Steine und Krumen springen, Staubring
   _aufschlag(p, st = 1, o = {}) {
-    const b = this._erdBoden(p), dn = globalThis.HANDY?.an ? 0.6 : 1;   // am Handy weniger Staub und Krumen, dafür greifen die Hände
+    const b = this._erdBoden(p), dn = globalThis.HANDY?.an ? 0.6 : 1;   // am Handy weniger Staub und Krumen
     this.erd.risse.setzen({ p: b, radius: 1.1 + 1.5 * st, dauer: o.dauer ?? 10, auf: 0.12, flaeche: 0.85, glut: 1.1 + 0.5 * st, kuehl: 0.6 + 0.5 * st });
-    this._stoss(b, 0.7 + 1.5 * st, { breit: zw(1.05, 1.25), staub: 0.85 });
+    this._stoss(b, 0.7 + 1.5 * st, { breit: zw(1.05, 1.25), staub: 0.85 * (o.staub ?? 1) });
     if (st > 1.2) for (const seite of [-1, 1]) this._stoss(b.clone().add(v3(seite * zw(0.4, 0.8), 0, zw(-0.5, 0.5))), 1.5 * st * zw(0.6, 0.8), { warte: zw(0.03, 0.08), achse: v3(seite * 0.45, 1, zw(-0.3, 0.3)).normalize() });
     this._splitterRegen(b.clone().setY(b.y + 0.15), Math.round(9 * st * dn), { v0: 2, v1: 4 + 3 * st, g: 0.9, boden: b.y });
     this._krumenRegen(b.clone().setY(b.y + 0.1), Math.round(26 * st * dn), { richtung: OBEN, buendel: 0.35, v0: 2, v1: 4 + 3 * st, l1: 1.4, boden: b.y });
-    this._erdRing(b, Math.round(9 * st * dn), 2.2 * st, { g: 0.7 * st + 0.3 });
-    this._staubWolke(b, Math.round(2 * st), { g: 0.8, boden: b.y });
+    this._erdRing(b, Math.round(9 * st * dn * (o.staub ?? 1)), 2.2 * st, { g: 0.7 * st + 0.3 });
+    this._staubWolke(b, Math.round(2 * st * (o.staub ?? 1)), { g: 0.8, boden: b.y });
     if (!o.leise) this.ton('fels', { gross: st > 1.2 ? 1 : 0, gain: 0.3 * st }, b);
     this.wackeln(3 * st, b);
   },
@@ -173,7 +173,7 @@ export const ERDBILD = {
   },
   // Steinwurf: ein Brocken fliegt (gerade oder im Bogen) von a nach b und dreht sich; an(p, d) beim Ziel. Welt-Zeit
   _steinWurf(a, b, tempo, an, o = {}) {
-    const E = this.element, gr = o.g ?? 0.09, s = (o.kreuz ? this.erd.graeber : this.erd.brocken).setzen({ p: a, form: o.kreuz ? 1 : undefined, groesse: o.kreuz ? [gr, gr * 1.45, gr * 0.5] : [gr, gr * 0.8, gr * (o.lang ?? 1.25)], halt: true, leben: 30, sinken: 0.01, leucht: o.leucht ?? 0 });
+    const E = this.element, gr = o.g ?? 0.09, s = (o.fiale ? this.erd.gotik : this.erd.brocken).setzen({ p: a, form: o.fiale ? 2 : undefined, groesse: o.fiale ? [gr * 0.17, gr, gr * 0.17] : [gr, gr * 0.8, gr * (o.lang ?? 1.25)], halt: true, leben: 30, sinken: 0.01, leucht: o.leucht ?? 0 });
     if (o.lage) s.q.copy(o.lage);
     const L = a.distanceTo(b), flug = Math.max(0.05, L / tempo), dreh = v3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize(), dq = new T.Quaternion();
     const by = o.boden ?? this._bodenY(b.x, b.z, b.y + 0.5);
@@ -310,7 +310,7 @@ export const ERDBILD = {
   _erdEinschlag(p, r, { gross = false, radius = 1.8, boden = null } = {}) {
     const E = this.element, b = boden ? v3(p.x, boden.y, p.z) : this._erdBoden(p), amBoden = p.y - b.y < 1.6;
     if (!gross) {
-      if (amBoden) { this.erd.risse.setzen({ p: b, radius: 1.0, dauer: 6, auf: 0.1, flaeche: 0.8 }); this._stoss(b, 1.05); }
+      if (amBoden) { this.erd.risse.setzen({ p: b, radius: 1.0, dauer: 6, auf: 0.1, flaeche: 0.8 }); this._stoss(b, 1.05); this._zeichen(b, 0.55, { klein: true }); }
       else this._stoss(p, 0.9, { achse: r.clone().negate().setY(0.6).normalize(), dauer: 0.5 });
       this._splitterRegen(p, 6, { richtung: r.clone().negate().setY(0.5).normalize(), buendel: 0.4, v0: 1.5, v1: 4, g: 0.7, boden: b.y });
       this._krumenRegen(p, 14, { richtung: r.clone().negate().setY(0.4).normalize(), buendel: 0.4, v0: 1.5, v1: 4.5, boden: b.y });
@@ -319,14 +319,10 @@ export const ERDBILD = {
       return;
     }
     const m = amBoden ? b : p.clone();
-    this._aufschlag(m, 1.6 * Math.min(1.7, Math.max(0.9, radius / 2.5)));   // Größe nach Radius (11.12.); kein Licht: Erde leuchtet nicht (ein Punktlicht malt Puppen und Boden gelb an)
+    this._aufschlag(m, 1.6 * Math.min(1.7, Math.max(0.9, radius / 2.5)), { staub: 0.35 });   // Größe nach Radius (11.12.); kein Licht: Erde leuchtet nicht (ein Punktlicht malt Puppen und Boden gelb an)
     this.nachbild?.stoss(0.3); this.wackeln(8, m);
     if (!this.datei('erde_explosion', { p: m }) && !this.datei('erde_einschlag', { p: m })) { this.ton('fels', { gross: 1, gain: 0.6 }, m); this.ton('rumpeln', { dauer: 0.8, gain: 0.5 }, m); }
-    if (amBoden) {   // Tote greifen aus dem Krater: in der Mitte eine große Faust, ringsum kleine Krallen
-      const k = Math.min(4.2, Math.max(2.2, radius));
-      this._krallenhand(m.clone().addScaledVector(v3(r.x, 0, r.z).normalize(), 0.3), Math.atan2(-r.x, -r.z), { g: 0.34 * k * this._ms(0.7), auf: 0.18, griff: 0.45, halten: 0.4, ende: 0.55, warte: 0.04, neig: 0.1, tief: 0.16, faust: 0.5, leucht: 1.8, nackt: true });
-      this._krallenkreis(m, this._mz(globalThis.HANDY?.an ? 2 : 3, 5), { ring: 0.42 * k * this._ms(0.35), g: 0.14 * k * this._ms(0.8), halten: 0.5, warte: 0.1, nackt: true });
-    }
+    if (amBoden) { const g = klemm(radius / 3.2, 0.8, 1.35); this._fialen(m, this._mz(4, 2), 1.05 * g, 2.2 * g * this._ms(0.2), { halt: 1, kipp: 0.2 }); this._zeichen(m, g); }   // aus dem Krater wachsen Fialen, je Stufe mehr (stufenbild.js)
     if (amBoden) this._felsRollen(m.clone().setY(m.y + 0.3), r, E.zauber?.lang?.rollen ?? 5, 0.3);
   },
   _erdTreffer(p, r, st) { this._steinTreffer(p, r, Math.max(0.5, st)); },
@@ -407,30 +403,12 @@ export const ERDBILD = {
     this.erd.risseH.setzen({ p: F0, radius: 3.2, dauer: 9, auf: 0.35, flaeche: 0.8 });
     this.ton('bersten', { gain: 0.3 }, F0);
   },
-  // Einfrieren (Held-Zeit): Steine lösen sich aus dem Boden und kreisen um den Helden, Krumen steigen
-  _grabFrost(Z, fuss, M, dauer) {
-    const E = this.element;
-    const G = FELS.grab; Z.hand = this._riesenhand(fuss(), M, dauer, { schlag: G.auf, halten: (E.zauber?.f?.gefangen ?? 2) + G.raus });
-    Z.steine = this._steineHeben(fuss, this._mz(9, 7), dauer + 0.5, { r0: 1.3, r1: 2.3, h0: 0.8, h1: 2.4, g0: 0.1, g1: 0.24, leucht: 1.9 });
-    this.ton('grollen', { dauer: dauer + 0.3, gain: 0.3 }); this.ton('geroell', { dauer: Math.min(2, dauer), gain: 0.15 });
-    this.lauf((e, dt) => {
-      if (Z.entladen || Z.h.weg) return false;
-      if (dt > 0 && zuf() < 30 * dt) { const f = fuss(), w = zuf() * 6.28, rr = zw(0.4, 1.2); this.erd.krumenH.setzen({ p: f.clone().add(v3(Math.cos(w) * rr, 0.05, Math.sin(w) * rr)), v: v3(-Math.sin(w) * 0.3, zw(0.5, 1.1), Math.cos(w) * 0.3), leben: zw(0.9, 1.5), farbe: zuf() < 0.4 ? E.glut : E.funken, breite: 0.011, schwer: -0.02, luft: 0.8, streck: 0.02 }); }
-    });
-  },
-  // Ruck (Welt-Zeit): die Steine stürzen auf die Ziele, der Boden reißt bei M auf, unter jedem Ziel öffnet sich eine Grube
+  // Ruck (Welt-Zeit): die Kathedrale stürzt auf die Ziele, der Boden reißt bei M auf, unter jedem Ziel öffnet sich eine Grube
   // (grabZeit), Brocken regnen E.zauber.f.brocken s lang, am Ende stoßen Spitzen alle heraus. Schaden und Einsinken: waffen.js
   _grabLos(Z, M, r, ziele) {
     const E = this.element, A = this.erd, F = E.zauber?.f ?? {}, G = FELS.grab, gef = F.gefangen ?? 2, dauerR = F.brocken ?? 2;
     const brust = z => (z?.folgen ? z.folgen().clone() : null);
-    const steine = Z.steine?.L ?? [];
-    steine.forEach((k, i) => this._weltBei(i * 0.04, () => {
-      if (k.frei) return; k.frei = true;
-      const a = k.s.p.clone(); k.s.t = k.s.leben;
-      const z = ziele.length ? ziele[i % ziele.length] : null, b = brust(z) ?? M.clone().setY(M.y + 0.3);
-      this._steinWurf(a, b, 30, (p, d) => { if (z) this._steinTreffer(p, d, 0.7); else this._aufschlag(p, 0.6, { leise: true }); }, { g: k.gr, drall: 10, staub: 0.4, leise: i % 3 !== 0, leucht: 2.1 });
-    }));
-    Z.hand?.schlagen();
+    this._domSturz(Z);   // Giebel und Pfeiler stürzen auf die Ziele, nach G.auf s schlägt der Giebel auf (ideen.js)
     Z.h.grab = { zeit: i => grabZeit(i, gef) };
     this._weltBei(G.auf, () => {
       const Mb = this._erdBoden(M);
@@ -446,7 +424,6 @@ export const ERDBILD = {
         const bp = brust(z); if (!bp) return;
         const p = this._erdBoden(bp.clone().setY(bp.y - 0.6)); gruben.push(p);
         A.risse.setzen({ p, radius: 2.6, dauer: gef + 4, auf: 0.12, flaeche: 0.9, grube: 0.46, grubeAuf: 0.2, grubeZu: gef + 0.6 });
-        if (i < 4) this._krallenkreis(p, this._mz(2, 1), { ring: 0.85, innen: true, g: 0.4 * this._ms(0.2), halten: gef - 0.2, neig: 0.5, nackt: true });   // zerren ihr Opfer in die Grube
         for (let k = 0; k < 4; k++) { const w = k * 1.57 + zw(-0.3, 0.3), d = v3(Math.sin(w), 0, Math.cos(w)); this._spitzeAus(p.clone().addScaledVector(d, zw(0.95, 1.2)), { platte: true, richtung: d, kipp: zw(0.5, 0.8), dreh: w, breite: zw(0.7, 1.0), h: zw(0.5, 0.8), dicke: 0.3, an: 0.12, halt: gef + 0.3, ab: 0.4, leise: true, staub: 1, ohneRiss: true }); }
         for (let k = 0; k < 3; k++) { const w = k * 2.09 + zw(-0.4, 0.4); this._stoss(p.clone().add(v3(Math.sin(w) * 0.9, 0, Math.cos(w) * 0.9)), zw(1.7, 2.4), { achse: v3(Math.sin(w) * 0.4, 1, Math.cos(w) * 0.4).normalize(), warte: k * 0.03 }); }
         this._splitterRegen(p.clone().setY(p.y + 0.2), 10, { v0: 2, v1: 6, boden: p.y }); this._krumenRegen(p.clone().setY(p.y + 0.1), 24, { richtung: OBEN, buendel: 0.4, v0: 2, v1: 6, boden: p.y }); this._staubWolke(p, 4, { g: 1.1, boden: p.y });
@@ -466,13 +443,12 @@ export const ERDBILD = {
         ziele.forEach(z => {
           const bp = brust(z); if (!bp) return;
           const p = this._erdBoden(bp.clone().setY(bp.y + 0.5));
-          this._spitzeAus(p, { richtung: p.clone().sub(Mb).setY(0), kipp: 0.2, r: 0.42, h: 1.6, an: 0.1, halt: 0.8, ab: 0.5, leise: true, staub: 3 });
+          this._spitzeAus(p, { gotik: 2, richtung: p.clone().sub(Mb).setY(0), kipp: 0.2, breite: 0.6, dicke: 0.6, h: 2.6 * this._schlicht(0.75) * this._ms(0.4), leucht: 1.6, kuehl: 1.2, an: 0.12, halt: 0.9, ab: 0.6, leise: true, staub: 3 });
           this._steinTreffer(bp, v3(0, 1, 0), 0.9);
         });
       });
     });
   },
-  _grabAbbruch(Z) { if (Z.steine) Z.steine.weg = true; if (Z.hand) Z.hand.weg = true; },
 
   // ---------- öffentlich (gespiegelt) ----------
   // Dreckwurf (Links tippen): a = Hand, b = Brust des Ziels ({ folgen } = Ziel). Eine Handvoll Erde und Kies streut wie Schrot
@@ -497,7 +473,7 @@ export const ERDBILD = {
     }
     if (treffer) this._weltBei(an, () => {
       const Z = folgen ? folgen().clone() : B;
-      this._steinTreffer(Z, d0, 0.55);
+      this._steinTreffer(Z, d0, 0.55); if (Z.y - by < 2.4) { this._fialen(Z.clone().setY(by), this._mz(2, 1), 0.55, 0.95 * this._ms(0.4), { halt: 0.6, kipp: 0.3 }); this._zeichenUnter(Z, 0.36); }   // kleine Turmspitzen brechen unter dem Ziel auf
       const k = Z.clone().add(v3(0, 0.42, 0));
       this._krumenRegen(k, 30, { richtung: d0.clone().negate().setY(0.4).normalize(), buendel: 0.4, v0: 1, v1: 3.5, breite: 0.025 });
       this._krumenRegen(Z, 24, { richtung: v3(0, -1, 0), buendel: 0.3, v0: 0.5, v1: 2, breite: 0.022 });
@@ -513,14 +489,16 @@ export const ERDBILD = {
     const df = this.datei('erde_spitzen', { p: M });
     if (!df) { this.ton('bersten', { gain: 0.5 }, M); this.ton('rumpeln', { dauer: 1.2, gain: 0.6 }, M); } this.wackeln(5, M);
     this.erd.risse.setzen({ p: M.clone().addScaledVector(dir, 0.9), radius: 1.6, dauer: 9, auf: 0.15 });
+    // das Schiff einer versunkenen Kirche schießt aus der Linie: Fialen in der Mitte, je Stufe Bögen quer darüber, auf 12 am Ende der Giebel
+    const RG = this._rang(); this._waechter(M, richtung);
+    for (let k = 0, n = [0, 2, 3, 5][RG]; k < n; k++) { const z = weite * (0.3 + 0.62 * (n > 1 ? k / (n - 1) : 1)) * (RG > 2 ? 0.92 : 1); this._bogenAuf(M.clone().addScaledVector(dir, z), (RG > 2 ? 3.3 : 2.7) * this._ms(0.3), { dreh: richtung, warte: spitzenZeit(z), halt: 1.15, fenster: 0 }); }
+    if (RG > 2) this._giebel(M.clone().addScaledVector(dir, weite + 0.6), 5.4, { warte: spitzenZeit(weite), halt: 1.3, dreh: richtung + Math.PI });
     for (let i = 0; S.start + i * S.abstand < weite + 0.4; i++) {
       const z = S.start + i * S.abstand, seite = i % 2 ? 1 : -1, warte = i * S.takt;
       const q = M.clone().addScaledVector(dir, z).addScaledVector(quer, seite * zw(0.15, breite * 0.35));
-      const gross = (0.75 + 0.45 * Math.sin(Math.min(1, z / weite) * Math.PI)) * this._ms(0.3);   // höhere Stufe: größere Spitzen, Hände und Steine
+      const gross = (0.75 + 0.45 * Math.sin(Math.min(1, z / weite) * Math.PI)) * this._schlicht(0.72) * this._ms(0.55);   // höhere Stufe: größere Spitzen, Hände und Steine
       const sd = dir.clone().addScaledVector(quer, seite * 0.5).normalize();
-      this._spitzeAus(q, { richtung: sd, kipp: zw(0.18, 0.42), r: zw(0.32, 0.46) * gross, h: zw(0.95, 1.45) * gross, warte, halt: 1.3 - warte * 0.5, ab: 0.45, leise: df || i % 3 !== 0, staub: i % 2 ? 1 : 0, krumen: 10 });
-      if (i % 5 === 2) this._krallenhand(q.clone().addScaledVector(quer, -seite * zw(0.7, 1.0)), richtung + seite * 1.2, { g: 0.36 * gross, warte: warte + 0.03, halten: 0.8, leise: true });
-      else if (i % 5 === 4) this._spitzeAus(q.clone().addScaledVector(quer, -seite * zw(0.7, 0.95)), { grab: 1, richtung: sd, kipp: zw(0.2, 0.45), dreh: richtung + Math.PI + zw(-0.5, 0.5), breite: 0.8 * gross, dicke: 0.4, h: 1.25 * gross, warte: warte + 0.02, halt: 1.2, ab: 0.45, leise: true, staub: 0, ohneRiss: true, krumen: 4, splitter: 2 });
+      const H = zw(1.35, 1.95) * gross; this._spitzeAus(q, { ...(i % 2 ? { r: zw(0.3, 0.42) * gross, h: 0.7 * H, kipp: zw(0.2, 0.42) } : { gotik: 2, h: H, breite: 0.19 * H, dicke: 0.19 * H, kipp: zw(0.06, 0.2), leucht: 1.6, kuehl: 0.8 }), richtung: sd, warte, halt: 1.3 - warte * 0.5, ab: 0.45, leise: df || i % 3 !== 0, staub: i % 2 ? 1 : 0, krumen: 10 });
       if (i % 2) { const q2 = q.clone().addScaledVector(quer, -seite * zw(0.4, 0.6)).addScaledVector(dir, 0.2); this._spitzeAus(q2, { richtung: dir.clone().addScaledVector(quer, -seite * 0.6).normalize(), kipp: zw(0.3, 0.55), r: zw(0.12, 0.2) * gross, h: zw(0.6, 1.0) * gross, warte: warte + 0.015, halt: 1.2, ab: 0.4, leise: true, staub: 0, ohneRiss: true, krumen: 4, splitter: 2 }); }
     }
     // dicke Spitze unter jedem Getroffenen, wenn die Linie bei ihm ankommt
@@ -529,7 +507,7 @@ export const ERDBILD = {
       const g0 = z.folgen(), d = Math.max(0, (g0.x - M.x) * dir.x + (g0.z - M.z) * dir.z);
       this._weltBei(spitzenZeit(d) + 0.02, () => {
         const g = z.folgen().clone(), p = this._erdBoden(g.clone().setY(g.y + 0.5)).addScaledVector(dir, -0.1);
-        this._spitzeAus(p, { richtung: dir, kipp: 0.12, r: 0.36, h: 1.2 + (this.element.zauber?.q?.hoch ?? 1.2) * 0.4, an: S.hebt * 0.8, halt: S.halt, ab: 0.45, laut: 0.4 });
+        this._spitzeAus(p, { gotik: 2, richtung: dir, kipp: 0.08, breite: 0.36, dicke: 0.36, h: 1.6 + (this.element.zauber?.q?.hoch ?? 1.2) * 0.4, leucht: 1.8, kuehl: 0.9, an: S.hebt * 0.8, halt: S.halt, ab: 0.45, laut: 0.4 });
         this._steinTreffer(g.clone().setY(g.y - 0.3), v3(dir.x * 0.3, 1, dir.z * 0.3).normalize(), 1);
       });
     }
@@ -537,22 +515,20 @@ export const ERDBILD = {
   // Erdwall (E): Platten stellen sich im Bogen FELS.wall.abstand m vor m (Fuß des Helden) in Richtung richtung auf, laenge m breit,
   // hoehe m hoch, stehen dauer s und zerbröckeln. Gibt { weg } zurück (weg = true: bricht sofort zusammen). Abprallen: elementPrall
   erdwall(m, { richtung = 0, laenge = 5, hoehe = 2.2, dauer = 6 } = {}) {
-    const W = FELS.wall, M = this._erdBoden(m), R = W.abstand, n = W.platten, schritt = laenge / R / n, h = { weg: false, u: 0 }, platten = [], fuesse = [];
+    const W = FELS.wall, M = this._erdBoden(m), R = W.abstand, h = { weg: false, u: 0 }, platten = [], fuesse = [];
     if (!this.datei('erdwall', { p: M })) { this.ton('grollen', { dauer: 0.4, gain: 0.2 }, M); this.ton('bersten', { gain: 0.55 }, M); this.ton('rumpeln', { dauer: 1.4, gain: 0.7 }, M); this.ton('geroell', { dauer: 1.0, gain: 0.3 }, M); } this.wackeln(6, M);
-    for (let i = 0; i < n; i++) {
-      const a = (i - (n - 1) / 2) * schritt, w = richtung + a, p = v3(M.x + Math.sin(w) * R, M.y, M.z + Math.cos(w) * R), warte = Math.abs(i - (n - 1) / 2) * 0.05;
-      fuesse.push(p);
-      platten.push(this._spitzeAus(p.clone().add(v3(zw(-0.12, 0.12), 0, zw(-0.12, 0.12))), { grab: i % 2 ? 2 : 0, leucht: 1.2, kuehl: 0.7, glut: 1.2, richtung: v3(Math.sin(w), 0, Math.cos(w)), kipp: zw(-0.12, 0.16), dreh: w + Math.PI + zw(-0.2, 0.2), breite: zw(0.9, 1.12), h: hoehe * zw(0.78, 1.02), dicke: zw(0.55, 0.7), an: W.an, halt: dauer - warte, ab: 0.7, warte, laut: 0.3, staub: 3, krumen: 22, splitter: 6, zitter: 0.04, stoss: 1.15 }));
-      // Geröll und kleine Spitzen am Fuß, zwischen den Platten
-      if (i < n - 1) { const w2 = w + schritt / 2, kreuz = i % 2 === 0, q = v3(M.x + Math.sin(w2) * (kreuz ? R + 0.5 : R - 0.35), M.y, M.z + Math.cos(w2) * (kreuz ? R + 0.5 : R - 0.35)); platten.push(this._spitzeAus(q, { ...(kreuz ? { grab: 1, dreh: w2 + Math.PI + zw(-0.3, 0.3), kipp: zw(-0.1, 0.25), breite: zw(1.1, 1.3), dicke: 0.6, h: hoehe * zw(1.15, 1.35), leucht: 1.2, kuehl: 0.7 } : { kipp: zw(0.25, 0.5), r: zw(0.2, 0.3), h: zw(0.5, 0.9) }), richtung: v3(Math.sin(w2), 0, Math.cos(w2)), an: 0.12, halt: dauer - warte - 0.1, ab: 0.6, warte: warte + 0.04, leise: true, staub: 0, krumen: 8, splitter: 2, ohneRiss: true })); }
-    }
+    // Arkade: Maßwerkbögen mit glühenden Fenstern Schulter an Schulter, dazwischen Fialen, je Stufe höher, auf 12 dahinter der Giebel
+    const RG = this._rang(), NB = 4, breit = laenge / NB, fuss = (a, rr = R) => { const w = richtung + a, p = v3(M.x + Math.sin(w) * rr, M.y, M.z + Math.cos(w) * rr); fuesse.push(p); return p; }, winkel = laenge / R;
+    for (let i = 0; i < NB; i++) { const a = ((i + 0.5) / NB - 0.5) * winkel, warte = Math.abs(i - (NB - 1) / 2) * 0.05; platten.push(this._bogenAuf(fuss(a), hoehe * 1.12, { dreh: richtung + a + Math.PI, breite: breit * 0.52, dicke: 0.4, an: W.an, halt: dauer - warte, ab: 0.7, warte, fenster: dauer - warte, leise: i > 0, laut: 0.35, staub: 3, krumen: 20, splitter: 6, zitter: 0.04, stoss: 1.1 })); }
+    for (let i = 0; i <= NB; i++) { const a = (i / NB - 0.5) * winkel, warte = 0.05 + Math.abs(i - NB / 2) * 0.04, h = hoehe * (1.25 + 0.14 * RG + (i % 2 ? 0 : 0.15)); platten.push(this._spitzeAus(fuss(a, R + 0.12), { gotik: 2, richtung: v3(Math.sin(richtung + a), 0, Math.cos(richtung + a)), kipp: zw(-0.04, 0.06), dreh: richtung + a, breite: 0.14 * h, dicke: 0.14 * h, h, leucht: 1.4, kuehl: 0.7, an: W.an, halt: dauer - warte, ab: 0.7, warte, leise: true, staub: 1, krumen: 12, splitter: 3, stoss: 0.9, ohneRiss: i % 2 === 1 })); }
+    if (RG > 2) platten.push(this._spitzeAus(fuss(0, R + 1.1), { gotik: 3, richtung: v3(Math.sin(richtung), 0, Math.cos(richtung)), kipp: 0.01, dreh: richtung + Math.PI, breite: hoehe * 0.8, dicke: hoehe * 0.3, h: hoehe * 2.4, leucht: 1.5, kuehl: 0.6, an: 0.22, halt: dauer - 0.2, ab: 0.7, warte: 0.18, leise: true, staub: 3, krumen: 18, splitter: 6 }));
     const zerfall = () => {
       this.ton('geroell', { dauer: 1.0, gain: 0.35 }, M); this.ton('rumpeln', { dauer: 0.8, gain: 0.4 }, M);
       for (const p of fuesse) { this._splitterRegen(p.clone().setY(p.y + 1.2), 5, { v0: 0.5, v1: 2.5, g: 1.1, boden: p.y }); this._staubWolke(p, 2, { g: 0.8, boden: p.y }); }
     };
     this.lauf(e => {
       if (h.weg && !e.weg) {   // vorzeitig: alle Platten sinken jetzt
-        e.weg = true; this._erdSenken(platten); zerfall(); h.u = 1; return false;
+        e.weg = true; this._erdSenken(platten); for (const x of platten) if (x) x.fensterEnde = e.t; zerfall(); h.u = 1; return false;
       }
       if (e.t >= dauer) { zerfall(); h.u = 1; return false; }
     }, true);
@@ -562,17 +538,19 @@ export const ERDBILD = {
   steinhagel(m, { r = 3, dauer = 2 } = {}) {
     const H = FELS.hagel, M = this._erdBoden(m), h = { weg: false, u: 0 };
     if (!this.datei('erde_strahl', { p: M })) this.ton('grollen', { dauer: dauer + 0.5, gain: 0.3 }, M);
+    const dicker = this._schlicht(0.75) * this._ms(0.8), RG = this._rang(), TAKT = [6, 5, 4, 3][RG]; if (RG) this._weltBei(dauer, () => this._zeichen(M, 0.9));   // zum Schluss bricht das Zeichen auf
+    if (RG) this._rund(M, [0, 4, 5, 7][RG], r * 0.95, (p, i) => this._fialen(p, 1, 0, [0, 1.7, 2.1, 2.7][RG], { warte: 0.1 + 0.13 * i, halt: dauer - 0.12 * i, offen: false }), true);   // rundum wachsen Türme aus der Erde, während die anderen fallen
     this.lauf(e => {
       if (e.t > dauer || h.weg) { h.u = 1; return false; }
       if (Math.floor(e.t / H.takt) === e.n) return; e.n = Math.floor(e.t / H.takt);
       const w = zuf() * 6.28, rr = Math.sqrt(zuf()) * r, x = M.x + Math.cos(w) * rr, z = M.z + Math.sin(w) * rr, zi = v3(x, this._bodenY(x, z, M.y + 2) + 0.05, z);
       const a = zi.clone().add(v3(zw(-1.5, 1.5), zw(7, 9), zw(-1.5, 1.5))), tempo = a.distanceTo(zi) / H.fall;
-if (e.n % 6 === 3) {   // dazwischen stürzen Grabkreuze herab, bleiben schief stecken und sinken ein
-        const lage = this._kippQ(v3(zw(-1, 1), 0, zw(-1, 1)), zw(0.12, 0.4), zuf() * 6.28);
-        this._steinWurf(a, zi.clone().setY(zi.y - 0.35), tempo, (p, d, s) => { s.t = 0; s.leben = zw(1.6, 2.2); s.sinken = 0.5; s.kuehl = 0.6; this._aufschlag(p, 0.9, { dauer: 6 }); }, { kreuz: true, lage, g: zw(0.95, 1.25), drall: 0, leise: true, spur: 0.6, leucht: 1.6, bleiben: true });
+      if (e.n % TAKT === 2) {   // dazwischen stürzen Turmspitzen mit der Spitze voran herab, bohren sich schief in den Boden und sinken ein
+        const hoch = [1.5, 1.8, 2.2, 2.7][RG] * zw(0.85, 1.15), lage = this._kippQ(v3(zw(-1, 1), 0, zw(-1, 1)), Math.PI - zw(0.1, 0.35), zuf() * 6.28), fuss = v3(0, -0.8 * hoch, 0).applyQuaternion(lage).add(zi);
+        this._steinWurf(fuss.clone().add(a).sub(zi), fuss, tempo, (p, d, s) => { s.t = 0; s.leben = zw(1.4, 2); s.sinken = 0.5; s.kuehl = 0.6; this._aufschlag(zi, 0.9, { dauer: 6 }); }, { fiale: true, lage, g: hoch, drall: 0, leise: true, spur: 0.6, leucht: 1.8, bleiben: true });
         return;
       }
-      this._steinWurf(a, zi, tempo, p => this._aufschlag(p, zw(0.45, 0.85), { leise: zuf() < 0.6, dauer: 6 }), { g: zw(0.13, 0.27), drall: 8, leise: true, spur: 0.6, leucht: 1.7, staub: 0.15 });
+      this._steinWurf(a, zi, tempo, p => this._aufschlag(p, zw(0.45, 0.85), { leise: zuf() < 0.6, dauer: 6 }), { g: zw(0.13, 0.27) * dicker, drall: 8, leise: true, spur: 0.6, leucht: 1.7, staub: 0.15 });
     }, true);
     return h;
   },

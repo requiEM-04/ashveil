@@ -25,22 +25,24 @@ import { FORMEN } from './formen.js?v=n0.130';
 import { GIFT } from './gift.js?v=n0.130';
 import { GIFTBILD } from './giftbild.js?v=n0.130';
 import { WASSERBILD } from './wasserbild.js?v=n0.130';
-import { FANGARME } from './fangarme.js?v=n0.130';
 import { ERDBILD } from './erdbild.js?v=n0.130';
-import { ERDHAND } from './erdhand.js?v=n0.130';
 import { KLINGENBILD } from './klingenbild.js?v=n0.130';
 import { BLUTBILD } from './blutbild.js?v=n0.130';
 import { RAILBILD } from './railbild.js?v=n0.130';
 import { FEUERBILD } from './feuerbild.js?v=n0.130';
 import { MAGIEBILD } from './magiebild.js?v=n0.130';
+import { STUFENBILD } from './stufenbild.js?v=n0.130';
+import { IDEEN } from './ideen.js?v=n0.130';
+import { IDEENWURF } from './ideenwurf.js?v=n0.130';
 import { BLITZBILD } from './blitzbild.js?v=n0.130';
 import { HELD_FUSS } from './bilderbuch.js?v=n0.130';
-import { KUGELBILD, KUGEL_ARTEN } from './kugelbild.js?v=n0.130';
+import { KUGELBILD } from './kugelbild.js?v=n0.130';
 import { ELEMENTE } from './elemente.js?v=n0.130';
 import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.130';
 import * as toeneDatei from './toene_datei.js?v=n0.130';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const HAND_AUF = v3(0, 0.1, 0);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
@@ -127,7 +129,7 @@ export class Zauberbild {
     this.figuren = new Blitzfiguren(szene, 14);
     // Schwarzes Feuer (E1): Kette als glühender Faden, Feuerball als Glutbrocken mit Splittern
     this.faeden = new Faeden(szene, 6, { element: true });
-    this.glutB = new GlutBrocken(szene, 12);
+    this.glutB = new GlutBrocken(szene, 20);
     this.truemmer = new Truemmer(szene, 60);
     { // Aufprall-Rückruf der Trümmer läuft mit dem Element vom Wurf und ohne das Bild mitzureißen
       const setzen = this.truemmer.setzen.bind(this.truemmer);
@@ -151,7 +153,7 @@ export class Zauberbild {
     pool('brand', 'flamme', 6, { klein: true, radius: 0.14, hoehe: 0.5, tempo: 1.6, element: 'paletteKoerper', schritte: 26 });
     pool('strahl', 'strahl', 3, { radius: 0.5, schweif: 4, tempo: 1.5, element: 'paletteKoerper' });
     pool('ring', 'ring', 2, { radius: 1, hoehe: 1, breite: 0.32, tempo: 1.4, schritte: 40, element: 'paletteKoerper' });
-    // Dunkle Blitze: statt der Flammenkugel eine Blitzkugel (nimm tauscht 'kugel' und 'marke' aus)
+    // Dunkle Blitze: statt der Flammenkugel ein Stern aus Glas (nimm tauscht 'kugel' und 'marke' aus)
     this.POOL.plasma = Array.from({ length: 8 }, () => { const k = plasmaKoerper(); k.frei = true; k.gruppe.position.set(0, -500, 0); szene.add(k.gruppe); return k; });
     // Spar-Volumen (Review 3.3: nie unsichtbar, wenn es Schaden macht): gleiche Form, 8–10 Strahlschritte, feste kleine Anzahl.
     // nimm() greift darauf zurück, wenn der volle Pool belegt ist, statt einem laufenden Effekt das Volumen zu stehlen.
@@ -184,9 +186,8 @@ export class Zauberbild {
     this._giftbildPools(szene);   // Pesthauch: Fliegenschwarm, Schädel aus Gas (giftbild.js)
     this._wasserPools(szene);  // Schwarzwasser: Wasser-Körper, Tropfen in Welt- und Held-Zeit
     this._erdPools(szene);     // Grabeserde: Brocken, Splitter, Spitzen, Platten, Risse, Krumen (nach _nahPools)
-    this._feuerPools(szene);   // Schwarzes Feuer: Ölfäden (feuerbild.js)
-    this._blitzPools(szene);   // Dunkle Blitze: Riss am Himmel (blitzbild.js)
-    this._kugelPools(szene);   // Magier-Kugel (geladener Wurf): Glaskugeln mit Streifen im Element (kugelbild.js)
+    this._feuerPools(szene);   // Schwarzes Feuer: Flammen am Boden (feuerbild.js)
+    this._ideenPools(szene);   // Raben, Glas, Blüten, Pilze, Meer, Wal, Herz (gestalten.js, ideen.js)
     for (const B of [this.blitze, this.blitzeW, this.blitzeK, this.faeden]) B.setzen(tief, v3(0, -479, 0), { leben: 0.01 });
     this.glutB.vorwaermen();
     this.figuren.setzen({ p: tief, dauer: 0.01 });
@@ -213,11 +214,12 @@ export class Zauberbild {
   // Auch die STIL-Werte folgen dem Element des Effekts (Mehrspieler 11.12.: ein Erd-Stein des Mitspielers kam beim Wasser-Magier
   // als Wasser an). Körper und Teilchen, die dabei entstehen, behalten die Farben seines Elements (elementfarben.js).
   get element() { return this._elementJetzt || STIL.E; }
-  // Macht 0 … 1: wie weit der Werfer aufgestiegen ist (Schritt 0 … 7 aus feldzug/weg_daten.js). Mit ihr wachsen die Zauber: mehr Arme, Lanzen,
-  // Hände, Risse, größere Ultis. machtVon setzt start.js; bei Mitspielern reist der Schritt mit dem Zauber (netz/spiegel.js)
+  // Macht 0 … 1: wie weit der Werfer aufgestiegen ist (Schritt 0 … 7 aus feldzug/weg_daten.js). Mit ihr wachsen die Zauber: mehr Raben, Glas,
+  // Pilze, Säulen, Türme, größere Ultis. machtVon setzt start.js; bei Mitspielern reist der Schritt mit dem Zauber (netz/spiegel.js)
   get macht() { return this._machtJetzt ?? this.machtVon?.() ?? 0; }
-  _ms(mehr) { return 1 + mehr * this.macht * (globalThis.HANDY?.an ? 0.45 : 1); }                     // Größe: 1 … 1 + mehr
-  _mz(n, mehr) { return n + Math.round(mehr * this.macht * (globalThis.HANDY?.an ? 0.35 : 1)); }      // Anzahl: n … n + mehr
+  // Neue Teile je Stufe (Zeichen, Begleiter, Wächter): stufenbild.js. Am Handy wächst alles genauso (bis n0.128 nur halb, Stufe 1 und 12 sahen dort fast gleich aus)
+  _ms(mehr) { return 1 + mehr * this.macht; }                     // Größe: 1 … 1 + mehr
+  _mz(n, mehr) { return n + Math.round(mehr * this.macht); }      // Anzahl: n … n + mehr
   elementKennung() { return KENNUNG.get(this.element) ?? 'schwarzfeuer'; }
   elementBlatt(id) { return bildBlatt(id); }
   // Ulti eines Mitspielers: im Einfrieren bleibt die Farbe seines Elements stehen (vorher die eigene, sein Feuer war grau). null = wieder die eigene
@@ -239,9 +241,9 @@ export class Zauberbild {
     for (const W of this.warnPool) W.gr.visible = false;
     this._giftLeeren(); this._giftbildLeeren();
     this._wasserLeeren();
-    this._erdLeeren();
+    this._erdLeeren(); this._ideenLeeren();
     this._klingenLeeren(); this._blutLeeren(); this._railLeeren();
-    this._kugelLeeren(); this._feuerLeeren(); this._blitzLeeren();
+    this._feuerLeeren();
     for (const r of this.ringe) { r.visible = false; r.userData.frei = true; }
     this.bild(0.02);
   }
@@ -458,10 +460,12 @@ export class Zauberbild {
   // ---------- Zauber-Teile ----------
   // Feuer in der Hand: formt sich (wachsen s bis radius), folgt der Hand, bis weg gesetzt wird oder dauer um ist.
   // art: 'feuer' | 'irr' (Kette) | 'ulti'; saugen: Hitze wird angesaugt (Feuerball laden)
-  handFeuer(p, { folgen = null, art = 'feuer', radius = 0.19, wachsen = 0.27, dauer = 60, saugen = false } = {}) {
-    // Geladener Wurf bei Feuer und Pesthauch: kleine Glaskugel (kugelbild.js, Feuer mit Rissen im alten Volumen-Feuer)
-    if (STIL.E.oel) return this._feuerHand(p, { folgen, radius, wachsen, dauer, klein: !saugen });
-    if (saugen && KUGEL_ARTEN.has(STIL.E.art)) return this._kugelHand(p, { folgen, radius, wachsen, dauer });
+  handFeuer(p, o = {}) { const h = this._handBild(p, o); if (o.saugen && o.folgen) this._begleiter(h, () => o.folgen().clone().add(HAND_AUF), 0.13); return h; }
+  _handBild(p, { folgen = null, art = 'feuer', radius = 0.19, wachsen = 0.27, dauer = 60, saugen = false } = {}) {
+    // eigene Gestalten in der Hand (ideenwurf.js): Rabe, Knospe, Herz
+    if (STIL.E.oel) return this._rabenHand(p, { folgen, radius, wachsen, dauer, klein: !saugen });
+    if (saugen && STIL.gift) return this._knospenHand(p, { folgen, radius, wachsen, dauer });
+    if (saugen && STIL.E.blut) return this._herzHand(p, { folgen, wachsen, dauer });
     if (STIL.gift) return this._giftHand(p, { folgen, art, radius, wachsen, dauer, saugen });   // Pesthauch (gift.js)
     if (STIL.wasser) return this._wasserHand(p, { folgen, art, radius, wachsen, dauer, saugen });   // Schwarzwasser (wasserbild.js)
     if (STIL.erde) return this._erdHand(p, { folgen, art, radius, wachsen, dauer, saugen });       // Grabeserde (erdbild.js)
@@ -544,13 +548,14 @@ export class Zauberbild {
   geschoss(p, o = {}) {
     const h = this._geschossBild(p, o);
     this._ballRing(o.folgen, h, o.radius ?? 0.2);
+    if (o.folgen) this._begleiter(h, o.folgen, o.gross ? 0.16 : 0.09, { flug: true, wirft: !!o.gross });
     return h;
   }
   // Fliegende Kugel aus schwarzem Feuer: folgt der Spiel-Kugel, Schweif wächst, Funken und Ruß bleiben zurück
   _geschossBild(p, { folgen = null, radius = 0.2, gross = false } = {}) {
-    // Geladener Wurf bei Feuer und Pesthauch fliegt als Glaskugel (kugelbild.js)
-    if (STIL.E.oel) return this._feuerFlug(p, { folgen, radius, klein: !gross });
-    if (gross && KUGEL_ARTEN.has(STIL.E.art)) return this._kugelFlug(p, { folgen, radius });
+    if (STIL.E.oel) return this._rabenFlug(p, { folgen, radius, klein: !gross });   // ideenwurf.js
+    if (gross && STIL.gift) return this._knospenFlug(p, { folgen, radius });
+    if (gross && STIL.E.blut) return this._herzFlug(p, { folgen });
     if (STIL.gift) return this._giftGeschoss(p, { folgen, radius, gross });
     if (STIL.wasser) return this._wasserGeschoss(p, { folgen, radius, gross });
     if (STIL.erde) return this._erdGeschoss(p, { folgen, radius, gross });
@@ -647,7 +652,7 @@ export class Zauberbild {
   // danach kreist eine Glut um das Ziel (ziele[i].folgen liefert seine Brust)
   kette(punkte, { ziele = [] } = {}) {
     if (STIL.E.blut) return this._blutKette(punkte, { ziele });   // Blut: Fäden springen von Ziel zu Ziel (blutbild.js)
-    const h = { weg: false, u: 0 }; let offen = 0;
+    const h = { weg: false, u: 0 }; let offen = 0; if (punkte.length > 1) this._waechterZu(punkte[0], punkte[1]);
     for (let i = 1; i < punkte.length; i++) {
       this.bei((i - 1) * 0.07, () => {
         const a = punkte[i - 1].clone(), b = punkte[i].clone().add(v3(zw(-0.05, 0.05), zw(0, 0.2), 0));
@@ -660,20 +665,23 @@ export class Zauberbild {
           this.explosion('expl', b, 0.42, 0.9, { rauch: 1.4, schnell: 12, wachsen: 0.3 });
         } else {
           // Feuer: eine Flammenpeitsche schießt von Ziel zu Ziel und verbrennt vom Anfang her
-          this._feuerPeitsche(a, b, i === 1 ? 1 : 0.8);
-          if (STIL.E.oel) this._oelStrang(a, b, i === 1 ? 1 : 0.85);
+          if (STIL.E.oel) this._rabenSprung(a, b, i === 1 ? 1 : 0.85, 0.07); else this._feuerPeitsche(a, b, i === 1 ? 1 : 0.8);
           this.bei(0.07, () => {
             this.blitzLicht(b, STIL.licht, 7, 3, 14);
             if (!(STIL.E.art === 'feuer' && toeneDatei.spiele('feuer_kette', { p: b }))) this.ton('blitz', { saat: i, pan: 0 }, b);
             const ri = b.clone().sub(a).normalize();
             for (let j = 0; j < 14; j++) { const d = ri.clone().multiplyScalar(0.8).add(v3(zw(-1, 1), zw(-0.7, 1), zw(-1, 1))).normalize(); this.funken.setzen({ p: b.clone().addScaledVector(d, 0.1), v: d.multiplyScalar(zw(3, 7)), leben: zw(0.1, 0.2), farbe: STIL.funken, breite: 0.018, schwer: 0.2, luft: 4 }); }
             this.funkenRegen(b, 14, { v0: 1.5, v1: 5, schwer: 0.6, l1: 0.7 });
-            if (STIL.E.oel) { this.explosion('expl', b, 0.7, 1, { rauch: 1.4, steigen: 0.5 }); return; }
+            if (STIL.E.oel) { this.explosion('expl', b, 0.55 * this._schlicht(0.85), 0.9, { rauch: 1.4, steigen: 0.5 }); this._federnFallen(b, this._mz(2, 3), { weit: 0.5, h: 0.3 }); this._zeichenUnter(b, 0.6); return; }
             for (let j = 0; j < 4; j++) this.feuerballen.setzen({ p: b.clone().addScaledVector(ri, 0.1), v: ri.clone().multiplyScalar(zw(0.4, 1.8)).add(v3(zw(-0.8, 0.8), zw(0.2, 1.4), zw(-0.8, 0.8))), leben: zw(0.35, 0.65), groesse: [0.1, zw(0.3, 0.5)], kraft: 1.1, von: 0.08, auftrieb: 1.6, luft: 3 });
           });
         }
         const z = ziele[i - 1]; if (!z) return;
         offen++;
+        if (STIL.E.oel) {   // danach kreisen Raben um das Ziel und verbrennen
+          const m = b.clone(), n = this._mz(1, 3); for (let j = 0; j < n; j++) this._rabenKreis(() => (z.folgen ? m.copy(z.folgen()) : m), 1.6, { ph: j / n * 6.28 + i, spann: 0.2 * this._ms(0.35), r: 0.55 + 0.12 * j, hoch: 0.15 + 0.2 * j });
+          this._weltBei(1.6, () => { if (--offen <= 0) h.u = 1; }); return;
+        }
         const w = this.nimm('marke'); w.form({ radius: 0.07, schweif: 0 }); w.U.kraft.value = 1.5;
         const L = this.licht(STIL.licht, 4), mitte = b.clone();
         this.lauf((e, dt) => {
@@ -711,7 +719,7 @@ export class Zauberbild {
   glutring(mitte, { radius = 6 } = {}) {
     if (STIL.E.blut) return this._blutRing(mitte, { radius });   // Blut: Ringwelle mit Spritzkrone (blutbild.js)
     const RMAX = radius, DAUER = 0.55, AUSKLANG = 1.1, m = mitte.clone();
-    const ring = this.nimm('ring'); ring.gruppe.position.copy(m);
+    const ring = this.nimm('ring'), hoch = this._schlicht(0.72) * this._ms(0.35); ring.gruppe.position.copy(m); this._ringStufe(m, RMAX, DAUER); if (STIL.E.oel) this._rabenRing(m, RMAX, DAUER);
     this.blitzLicht(m.clone().add(v3(0, 3, 0)), STIL.licht, 30, 3.5, 12);
     this.nachbild?.stoss(0.3);
     const L = this.licht(STIL.licht, 14);
@@ -720,7 +728,7 @@ export class Zauberbild {
     this.lauf((e, dt) => {
       const u = klemm(e.t / DAUER, 0, 1), R = 0.35 + (RMAX - 0.35) * aus(u);
       const abkl = klemm((e.t - DAUER * 0.75) / AUSKLANG, 0, 1);
-      ring.form({ radius: R, hoehe: (0.7 + 1.3 * aus(u * 1.4)) * (1 - abkl * 0.7), breite: 0.28 + 0.2 * u });
+      ring.form({ radius: R, hoehe: (0.7 + 1.3 * aus(u * 1.4)) * (1 - abkl * 0.7) * hoch * (STIL.E.oel ? 0.42 : 1), breite: 0.28 + 0.2 * u });
       ring.U.kraft.value = 1.8 * (1 - glatt(abkl)); ring.U.rauch.value = 0.3 + abkl * 0.8; ring.U.deck.value = 1 - glatt((abkl - 0.6) / 0.4);
       L.setzen(m.clone().add(v3(0, 3.2, 0)), 24 * (1 - glatt(abkl)) * this.nachtF());   // über dem Kopf, sonst überstrahlt der Held
       if (u < 1) for (let n = this.anzahl(e, 's', 54, dt); n > 0; n--) {
@@ -758,7 +766,7 @@ export class Zauberbild {
     if (!ER) this.funkenRegen(F0.clone().add(v3(0, 0.3, 0)), 60, { v0: 2, v1: 7, l0: 1.5, l1: 3, unten: 0.1, schwer: 0.4, luft: 1.2, boden: F0.y });
     if (!LEISE) this.staubRing(F0, 22, 5, { g: 0.8, r0: 0.3 });   // Gift/Wasser/Erde: Gasring, Ringwelle bzw. Erdring ersetzt den grauen Staub
     if (BL) { this._figur(F0, 2.2, { glut: 1.5, glutDauer: 0.7, dauer: 6 }); this._bodenBoegen(F0, 5, 1.2, 2.2, { breite: 0.5, leben: 0.25 }); this.ton('blitz', { saat: 1 }, F0); }
-    else if (GI) { this._gasStoss(F0, 22, 3.5, { l0: 1.2, l1: 2.2, g: 0.8 }); this.ton('blubb', { gain: 0.4 }, F0); }
+    else if (GI) { this._sporen(F0.clone().setY(F0.y + 0.3), 0.7); this.ton('blubb', { gain: 0.4 }, F0); }
     else if (WA) this._flutAuftakt(F0);
     else if (ER) this._grabAuftakt(F0);
     else this.flecken.setzen({ p: F0, ring: 1, innen: 0.8, radius: tt => 0.4 + 2.6 * aus(tt / 0.5), dauer: 0.9, glut: 3, glutDauer: 0.6, deck: 0.5, farbe: STIL.fleck, wachsen: 0.01 });
@@ -768,14 +776,15 @@ export class Zauberbild {
       if (BL) {
         // Figur unter dem Helden glüht, Leitpfade kriechen über den Boden zu jedem Ziel (Rückschlag)
         this._figur(fuss().clone(), 1.8, { glut: 1.6, glutDauer: los - frost + 1, dauer: los - frost + 6 });
-        this._leitStart(fuss().clone(), ziele, Z, { dauer: los - frost });
+        this._glasUlti(Z, fuss().clone(), M, ziele, r, los - frost);   // über den Zielen wachsen Blitze aus Glas (ideen.js)
         return;
       }
-      if (GI) { this._pestSog(handP, Z, los - frost); return; }   // Gift: kein Bodenriss, keine Flammen
-      if (WA) { this._flutFrost(Z, fuss().clone(), M, r, handP, los - frost); return; }   // Wasser: Wand wächst hinter der Mitte (Sturzflut)
-      if (ER) { this._grabFrost(Z, fuss, M, los - frost); return; }   // Erde: Steine heben sich und kreisen um den Helden (Grabeinsturz)
-      // Boden unter dem Helden reißt glühend auf, schwarze Flammen steigen im Kreis um ihn auf, über ihm wächst die schwarze Sonne
-      if (STIL.E.oel) this._schwarzeSonne(Z, fuss, M, los - frost);
+      if (GI) { this._aasUlti(Z, fuss().clone(), M, r, los - frost); return; }   // Pest: Pilzspur und Aasblume
+      if (STIL.E.blut) { this._herzUlti(Z, fuss().clone(), M, ziele, los - frost); return; }   // Blut: ein Herz pumpt sich voll
+      if (WA) { this._meerUlti(Z, fuss().clone(), M, r, los - frost); return; }   // Wasser: ein Meer hängt kopfüber über den Zielen
+      if (ER) { this._dom(Z, fuss().clone(), M, los - frost); return; }   // Erde: eine versunkene Kathedrale steigt aus dem Boden
+      if (STIL.E.oel) { this._rabenUlti(Z, fuss, M, los - frost); return; }   // Schwarzes Feuer: Raben sammeln sich zu einem Riesenraben
+      // Boden unter dem Helden reißt glühend auf, Flammen steigen im Kreis um ihn auf
       this.flecken.setzen({ p: fuss().clone(), radius: 1.6, dauer: los - frost + 2.5, glut: 2.2, glutDauer: los - frost + 1, farbe: STIL.fleck, wachsen: 0.5 });
       for (let i = 0; i < 6; i++) this.bei(0.06 * i, () => Z.aura.push({ f: this.nimm('flamme'), w: i / 6 * Math.PI * 2 + 0.3, i, t0: this.uhr, r: 0.62 }));
     });
@@ -793,17 +802,18 @@ export class Zauberbild {
       Z.entladen = true;
       for (const a of Z.aura) a.aus = this.uhr;
       // Ulti-Ton aus Datei je Element (Bass drin): Feuer hier, die anderen in ihrem Los (_pestLos, _flutLos, _grabLos, _rueckschlagLos)
-      const uf = BL ? 'blitz_ulti' : GI ? 'gift_ulti' : WA ? 'wasser_ulti' : ER ? 'erde_ulti' : 'feuer_ulti';
+      const uf = BL ? 'blitz_ulti' : GI ? 'gift_ulti' : STIL.E.blut ? 'blut_ulti' : WA ? 'wasser_ulti' : ER ? 'erde_ulti' : 'feuer_ulti';
       if (!(uf === 'feuer_ulti' ? this.datei(uf, { p: M }) : toeneDatei.hat(uf))) { this.ton('treffer', { wucht: 1.6 }, M); this.ton('druck', {}, M); this.ton('aufriss', {}, M); this.ton('rumpeln', { dauer: 2.2, gain: 0.9 }, M); }
       // Review 3.3: beim Blitz liegt die Entladung auf den Zielen, kein Vollbild-Weiß
       // Gift: kein Vollbild-Weiß (Gas leuchtet nicht), Licht klein, sonst färbt es nachts den ganzen Boden
       this.nachbild?.blitz(BL || GI || LEISE ? 0.15 : 0.7); this.nachbild?.stoss(BL ? 0.3 : ER ? 0.6 : GI || WA ? 0.5 : 1);
       this.wackeln(22, M);
       if (!ER) this.blitzLicht(M.clone().add(v3(0, 1.4, 0)), STIL.hell, LEISE ? 14 : 90, 4, LEISE ? 8 : 20);   // Erde leuchtet nicht
-      if (GI) { for (const mk of Z.marken) this.gib(mk.m); this._pestLos(Z, M, r, handP()); return; }   // Gift: Schaden und Stapel aus waffen.js
-      if (WA) { for (const mk of Z.marken) this.gib(mk.m); this._flutLos(Z); return; }   // Wasser: Treffer über Z.h.flut.zeit(d) in waffen.js
+      if (GI) { for (const mk of Z.marken) this.gib(mk.m); this._pestLos(Z, M, r, fuss().clone()); return; }   // Gift: Schaden und Stapel aus waffen.js
+      if (STIL.E.blut) { for (const mk of Z.marken) this.gib(mk.m); this._herzLos(Z, M, fuss().clone(), ziele, { folgen: () => fuss().clone().add(v3(0, 1.25, 0)) }); return; }   // Blut: Schaden und Heilung aus waffen.js
+      if (WA) { for (const mk of Z.marken) this.gib(mk.m); this._meerLos(Z, M, fuss().clone(), r); return; }   // Wasser: Treffer über Z.h.flut.zeit in waffen.js
       if (ER) { for (const mk of Z.marken) this.gib(mk.m); this._grabLos(Z, M, r, ziele); return; }   // Erde: Gruben und Einsinken über Z.h.grab.zeit(i) in waffen.js
-      if (BL) { for (const mk of Z.marken) this.gib(mk.m); this._rueckschlagLos(Z, fuss().clone(), { nach }); return; }   // Blitz: Schaden kommt aus waffen.js
+      if (BL) { for (const mk of Z.marken) this.gib(mk.m); this._glasLos(Z, M, r, nach); return; }   // Blitz: Schaden kommt aus waffen.js
       // Druckwelle läuft von der Mitte über den Boden, jede Kerbe explodiert, wenn sie ankommt
       const R = r * 1.3, dauer = R / welle;
       this.flecken.setzen({ p: M, ring: 1, innen: 0.9, radius: tt => 0.8 + R * aus(tt / dauer), dauer: dauer + 0.35, glut: 2.4, glutDauer: 0.45, deck: 0.7, farbe: STIL.welle, wachsen: 0.01 });
@@ -822,7 +832,7 @@ export class Zauberbild {
         });
       }
       // Säule aus schwarzem Feuer in der Mitte, darüber Rauch, am Boden Brandfleck und Flammen
-      if (STIL.E.oel) { this._sonneLos(M, r, welle); return; }
+      if (STIL.E.oel) { this._rabenLos(M, r, fuss().clone(), welle); return; }
       this.bei(0.22, () => {
         this.explosion('gross', M.clone().add(v3(0, 1.2, 0)), 2.6, 3.2, { rauch: 1.6, kraft: 1.15, schnell: 7, wachsen: 0.6, steigen: 2.6 });
         const s = this.nimm('saeule'); s.gruppe.position.copy(M); s.U.kraft.value = 1.6;
@@ -858,10 +868,10 @@ export class Zauberbild {
         // Feuer: dunkler Rauch kriecht am Helden hoch; Blitz: Bögen vom Boden in den Körper (Held-Zeit)
         if (BL && zuf() < 0.55) { const w = zuf() * 6.28, rr = zw(0.5, 0.9); this.blitze.setzen(v3(f.x + Math.cos(w) * rr, f.y + 0.03, f.z + Math.sin(w) * rr), koerperPunkt(v3(f.x, f.y + 1.15, f.z)), { leben: 0.12, breite: 0.3, wild: 0.35, neu: [0] }); }
         if (GI && zuf() < 0.35) { const w = zuf() * 6.28; this._gas(v3(f.x + Math.cos(w) * 0.9, f.y + 0.1, f.z + Math.sin(w) * 0.9), { b: this.ballenH, v: v3(Math.cos(w) * 0.3 - Math.sin(w) * 0.6, zw(0.25, 0.6), Math.sin(w) * 0.3 + Math.cos(w) * 0.6), leben: zw(1.2, 2), groesse: [0.15, 0.45], deck: 0.38, glut: 0.35, glutAb: 2, auftrieb: 0.2, luft: 0.8, ein: 0.12 }); }   // Gift: weiter weg und dünner, sonst wirken die Beine grün angemalt
-        if (!BL && !LEISE && zuf() < 0.35) { const w = zuf() * 6.28; this.ballenH.setzen({ p: v3(f.x + Math.cos(w) * 0.55, f.y + 0.15, f.z + Math.sin(w) * 0.55), v: v3(-Math.sin(w) * 0.7, zw(0.7, 1.3), Math.cos(w) * 0.7), leben: zw(1.2, 2), groesse: [0.15, 0.5], deck: 0.5, farbe: STIL.russ, glut: 0.5, glutAb: 2, auftrieb: 0.5, luft: 0.8 }); }
+        if (!BL && !LEISE && !STIL.E.oel && zuf() < 0.35) { const w = zuf() * 6.28; this.ballenH.setzen({ p: v3(f.x + Math.cos(w) * 0.55, f.y + 0.15, f.z + Math.sin(w) * 0.55), v: v3(-Math.sin(w) * 0.7, zw(0.7, 1.3), Math.cos(w) * 0.7), leben: zw(1.2, 2), groesse: [0.15, 0.5], deck: 0.5, farbe: STIL.russ, glut: 0.5, glutAb: 2, auftrieb: 0.5, luft: 0.8 }); }
         for (const mk of Z.marken) { const st = 0.8 + 0.2 * Math.sin((this.uhr - mk.t0) * 14); mk.m.form({ radius: 0.05 + 0.05 * glatt((this.uhr - mk.t0) / 0.25) * st, schweif: 0 }); }
       } else if (Z.entladen && !LEISE) this.hitze(2, v3(f.x, f.y + 1.1, f.z), 1.3, Math.max(0, 0.9 - (t - los) * 1.5));
-      if (Z.h.weg && !Z.entladen) { for (const a of Z.aura) this.gib(a.f); for (const mk of Z.marken) this.gib(mk.m); if (Z.kern) { this.gib(Z.kern); Z.kern = null; } if (WA) this._flutAbbruch(Z); if (ER) this._grabAbbruch(Z); glutL.aus(); kanteL.aus(); return false; }
+      if (Z.h.weg && !Z.entladen) { for (const a of Z.aura) this.gib(a.f); for (const mk of Z.marken) this.gib(mk.m); if (Z.kern) { this.gib(Z.kern); Z.kern = null; } glutL.aus(); kanteL.aus(); return false; }
       if (t > los + (BL ? gewitter + 1 : 3.5)) { glutL.aus(); kanteL.aus(); Z.h.u = 1; return false; }
     });
     return Z.h;
@@ -902,7 +912,7 @@ export class Zauberbild {
     this._nahSchritt(welt, kam);
     this._giftSchritt(welt, kam); this._giftbildSchritt();
     this._wasserSchritt(welt, dt, kam);
-    this._erdSchritt(welt, dt, kam);
+    this._erdSchritt(welt, dt, kam); this._ideenSchritt(welt, dt);
     this.funkenH.schritt(dt, kam); this.ballenH.schritt(dt, kam); this.flecken.schritt(dt);
     LICHT_GRUND.value = 0.5 + 3.5 * klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1); this.lichter.schritt();
     if (this.puls) this.puls.st.value = Math.max(0, this.puls.st.value - dt * 1.6);
@@ -911,4 +921,4 @@ export class Zauberbild {
     for (const n in this.POOL) for (const k of this.POOL[n]) if (!k.frei) { k.U.zeit.value = this.uhr; if (kp) k.gruppe.visible = kp.distanceToSquared(k.gruppe.position) < W2; }
   }
 }
-Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, GIFTBILD, WASSERBILD, FANGARME, ERDBILD, ERDHAND, KLINGENBILD, KUGELBILD, RAILBILD, BLUTBILD, FEUERBILD, BLITZBILD, MAGIEBILD);
+Object.assign(Zauberbild.prototype, RUECKSCHLAG, NAHKAMPF, FORMEN, GIFT, GIFTBILD, WASSERBILD, ERDBILD, KLINGENBILD, KUGELBILD, RAILBILD, BLUTBILD, FEUERBILD, BLITZBILD, MAGIEBILD, STUFENBILD, IDEEN, IDEENWURF);

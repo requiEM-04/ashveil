@@ -35,17 +35,12 @@ export function welleZeit(d, weite) {
   const u = klemm((d - FLUT.welle.vorn - 0.6) / Math.max(0.1, weite - 0.6), 0, 1);
   return FLUT.welle.dauer * (1 - Math.cbrt(1 - u));
 }
-// Sturzflut: Zeit nach dem Ruck, bis die Wand (Start r0) ein Ziel in d m vom Helden erreicht
-export function sturzZeit(d, r0) {
-  const S = FLUT.sturz, ziel = klemm(d + S.vorn, S.r1, r0), u = (r0 - ziel) / Math.max(0.1, r0 - S.r1);
-  return S.dauer * (1 - Math.cbrt(1 - klemm(u, 0, 1)));
-}
 
 export const WASSERBILD = {
   // ---------- Pools und Schritt ----------
   _wasserPools(szene) {
     const Q = this.Q, k = 0.5 + 0.5 * Q.anzahl;
-    this.wasser = new Wasser(szene, { straenge: Math.round(8 + 4 * k), wellen: 8, strudel: 2, kugeln: 3, arme: 44 });
+    this.wasser = new Wasser(szene, { straenge: Math.round(8 + 4 * k), wellen: 8, strudel: 2, kugeln: 7 });
     wasserFarben(0, this.elementBlatt('schwarzwasser').wasser); wasserFarben(1, this.elementBlatt('blut').wasser);
     this.tropfenHell = T.TSL.uniform(0.5); const stufe = () => JETZT.E.wasser?.tropfenHell ?? 1;   // Blut: dunklere Tropfen
     this.tropfen = new Funken(szene, Math.round(1200 * k), { deck: T.TSL.uniform(1), hell: this.tropfenHell, kuehl: false, nah: 2.5, stufe });    // Welt-Zeit
@@ -138,13 +133,14 @@ export const WASSERBILD = {
     const E = this.element, w = this.wasser.nimm('wellen'), F = o.held ? this.tropfenH : this.tropfen;
     w.U.fluss.value = 0.8; w.U.kante.value = o.kante ?? 0.1;
     // Schaumteppich hängt an der Front und bleibt danach als Netz auf dem nassen Boden liegen
-    this.wasser.naesse.setzen({ p: m, radius: t => (r0 + (r1 - r0) * aus(t / dauer)) * 1.06 + 0.3, dauer: dauer + 5, nass: 0.8, schaum: this.element.blut ? 0.15 : 0.72, schaumDauer: dauer + 1.8, ring: 1 });
+    // (teppich: false, wo schon ein nasser Boden liegt: jede große Lage am Boden kostet am Handy)
+    if (!o.breite && o.teppich !== false) this.wasser.naesse.setzen({ p: m, radius: t => (r0 + (r1 - r0) * aus(t / dauer)) * 1.06 + 0.3, dauer: dauer + (o.liegt ?? 5), nass: 0.8, schaum: this.element.blut ? 0.15 : 0.72, schaumDauer: dauer + 1.8, ring: 1 });
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / dauer), uu = aus(u), r = r0 + (r1 - r0) * uu;
-      w.form({ m, breite: Math.PI, r, h: h0 * (1 - 0.8 * u) + 0.04, kipp: 0.4 + 0.5 * u, dicke: o.dicke ?? 1 });
+      w.form({ m, richtung: o.richtung ?? 0, breite: o.breite ?? Math.PI, r, h: h0 * (1 - 0.8 * u) + 0.04, kipp: 0.4 + 0.5 * u, dicke: o.dicke ?? 1 });
       w.U.alpha.value = 1 - glatt((u - 0.7) / 0.3);
-      if (dt > 0 && u < 0.85) for (let i = this.anzahl(e, 'g', 9 * r * (1 - u), dt); i > 0; i--) { const a = zuf() * 6.28, hh = h0 * (1 - 0.8 * u); this.wasser.schlaege.setzen({ p: v3(m.x + Math.sin(a) * (r + 0.2), m.y + hh * 0.8, m.z + Math.cos(a) * (r + 0.2)), v: v3(Math.sin(a) * 2.2, 0.9, Math.cos(a) * 2.2), groesse: zw(0.8, 1.5) * Math.max(0.45, hh), dauer: 0.5, fall: 5, ab: 0.05, dreh: 6, deck: 0.85, held: !!o.held }); }
-      if (dt > 0 && zuf() < 0.8 * (1 - u)) { const a = zuf() * 6.28; F.setzen({ p: v3(m.x + Math.sin(a) * r, m.y + h0 * (1 - 0.8 * u), m.z + Math.cos(a) * r), v: v3(Math.sin(a) * 2, zw(1, 3), Math.cos(a) * 2), leben: 0.7, farbe: E.funken, breite: 0.012, schwer: 1.7, luft: 0.6, boden: m.y }); }
+      if (dt > 0 && u < 0.85) for (let i = this.anzahl(e, 'g', 9 * r * (1 - u), dt); i > 0; i--) { const a = (o.richtung ?? 0) + zw(-1, 1) * (o.breite ?? Math.PI), hh = h0 * (1 - 0.8 * u); this.wasser.schlaege.setzen({ p: v3(m.x + Math.sin(a) * (r + 0.2), m.y + hh * 0.8, m.z + Math.cos(a) * (r + 0.2)), v: v3(Math.sin(a) * 2.2, 0.9, Math.cos(a) * 2.2), groesse: zw(0.8, 1.5) * Math.max(0.45, hh), dauer: 0.5, fall: 5, ab: 0.05, dreh: 6, deck: 0.85, held: !!o.held }); }
+      if (dt > 0 && zuf() < 0.8 * (1 - u)) { const a = (o.richtung ?? 0) + zw(-1, 1) * (o.breite ?? Math.PI); F.setzen({ p: v3(m.x + Math.sin(a) * r, m.y + h0 * (1 - 0.8 * u), m.z + Math.cos(a) * r), v: v3(Math.sin(a) * 2, zw(1, 3), Math.cos(a) * 2), leben: 0.7, farbe: E.funken, breite: 0.012, schwer: 1.7, luft: 0.6, boden: m.y }); }
       if (u >= 1) { this.wasser.gib(w); return false; }
     }, !o.held);
     return w;
@@ -173,31 +169,6 @@ export const WASSERBILD = {
       if (u >= 1 + lang + 0.05) { this.wasser.gib(s); return false; }
     }, true);
   },
-  // Wasser steigt in einer Spirale vom Boden um den Helden in die Hand (Laden, Ulti); Held-Zeit.
-  // kurz (Magier-Kugel laden, Rückmeldung 09.12.: Fäden hingen zu weit runter, zu breit, wirkten wie Gelee): drei dünne Fäden
-  // aus kurzem Abstand (fuss = Punkt unter der Hand), schnellerer Fluss, hellere Kante, Tropfen reißen von den Fäden ab
-  _wasserSpirale(fuss, hand, dauer, { kurz = false } = {}) {
-    const E = this.element, S = [0, 1, 2].map(() => this.wasser.nimm('straenge'));
-    for (const s of S) { s.U.fluss.value = kurz ? -7 : -3; s.U.kante.value = kurz ? 0.32 : 0.1; s.U.alpha.value = 0.9; }
-    const R0 = kurz ? 0.42 : 1.4, h = { weg: false };
-    this.lauf((e, dt) => {
-      if (h.weg && h.wegT == null) h.wegT = e.t;
-      const H = hand().add(v3(0, 0.05, 0)), F = fuss(), u = glatt(e.t / 0.5), zu = h.wegT != null ? Math.max(0, 1 - (e.t - h.wegT) / 0.2) : 1 - glatt((e.t - dauer + 0.25) / 0.25);
-      S.forEach((s, i) => {
-        const w0 = i * 2.094 + e.t * (kurz ? 4.5 : 3.2), pts = [];
-        for (let k = 0; k <= 6; k++) { const v = k / 6, r = R0 * (1 - v) + 0.06, w = w0 + v * 2.6; pts.push(F.clone().add(v3(Math.cos(w) * r, 0.03 + v * 0.2, Math.sin(w) * r)).lerp(H, v * v)); }
-        s.form(pts, kurz ? (v => 0.004 + 0.011 * Math.pow(Math.sin(v * Math.PI), 0.6)) : (v => 0.035 + 0.02 * Math.sin(v * Math.PI))); s.U.bis.value = u; s.U.alpha.value = (kurz ? 0.8 : 0.9) * zu;
-      });
-      if (dt > 0 && zuf() < (kurz ? 0.35 : 0.6) * zu) { const w = zuf() * 6.28; this.tropfenH.setzen({ p: F.clone().add(v3(Math.cos(w) * R0 * 0.93, 0.05, Math.sin(w) * R0 * 0.93)), v: v3(0, 1.2, 0), ziel: H, sog: 10, leben: 0.8, farbe: E.funken, breite: kurz ? 0.007 : 0.01, schwer: 0, luft: 0.6 }); }
-      // kurz: kleine Tropfen lösen sich von den Fäden und fallen (liest sich als Wasser, nicht als Gelee)
-      if (kurz && dt > 0 && zu > 0) for (let n = this.anzahl(e, 'ab', 14, dt); n > 0; n--) {
-        const v = zw(0.15, 0.8), w = zuf() * 6.28, r = R0 * (1 - v) + 0.06;
-        this.tropfenH.setzen({ p: F.clone().add(v3(Math.cos(w) * r, 0.03 + v * 0.2, Math.sin(w) * r)).lerp(H, v * v), v: v3(zw(-0.2, 0.2), zw(-0.6, -0.2), zw(-0.2, 0.2)), leben: zw(0.25, 0.45), farbe: E.funken, breite: 0.006, schwer: 1.6, luft: 0.4 });
-      }
-      if (zu <= 0 || e.t > dauer) { S.forEach(s => this.wasser.gib(s)); return false; }
-    });
-    return h;
-  },
 
   // ---------- Zweige aus zauberbild.js ----------
   // Hand beim Laden: kleine Wasserkugel wächst, Tropfen fallen; saugen (Flutkugel halten): Wasser steigt in der Spirale in die Hand
@@ -207,16 +178,17 @@ export const WASSERBILD = {
     const rMax = saugen ? Math.min(0.22, radius * 0.5) : Math.min(0.09, radius * 0.6);
     // Laden (Rückmeldung 09.12.): die alte Kugel bleibt, zwei dünne Schwaden kreisen um sie
     let rJetzt = 0.02;
-    const sp = null;   // Rückmeldung 10.12.: die drei Fäden unter der Kugel sind weg, nur die Kugel bleibt
-    const sw = saugen ? this._kugelSchwaden(() => q.clone().add(v3(0, 0.06 + rJetzt, 0)), () => Math.max(0.03, rJetzt), { n: 2 }) : null;
+    const sw = saugen ? this._kugelSchwaden(() => this._ueberHand(q, v3(), 0.12 + rJetzt), () => Math.max(0.03, rJetzt), { n: 2 }) : null;
     if (saugen) this.ton('gurgeln', { dauer: Math.min(2.4, wachsen + 0.4), gain: 0.07 }, q);   // Laden leise im Hintergrund (Rückmeldung 09.12.)
-    let ende = -1;
+    let ende = -1, boden = null;
     this.lauf((e, dt) => {
       if (folgen) q.copy(folgen());
-      if (ende < 0 && (h.weg || e.t > dauer)) { ende = e.t; if (sp) sp.weg = true; if (sw) sw.weg = true; }
+      if (ende < 0 && (h.weg || e.t > dauer)) { ende = e.t; if (sw) sw.weg = true; }
       const zu = ende < 0 ? 1 : 1 - klemm((e.t - ende) / 0.08, 0, 1), u = klemm(e.t / wachsen, 0, 1);
       const r = (0.02 + rMax * glatt(u)) * zu; rJetzt = r;
-      k.form({ p: q.clone().add(v3(0, 0.06 + r, 0)), r: Math.max(0.005, r * (E.blut ? 0.92 + 0.26 * herz(e.t * (1.1 + 0.9 * u)) : 1 + 0.06 * Math.sin(e.t * 22))) });   // Blut schlägt wie ein Herz, schneller je voller
+      k.form({ p: saugen ? this._ueberHand(q, v3(), 0.12 + r) : q.clone().add(v3(0, 0.06 + r, 0)), r: Math.max(0.005, r * (E.blut ? 0.92 + 0.26 * herz(e.t * (1.1 + 0.9 * u)) : 1 + 0.06 * Math.sin(e.t * 22))) });   // Blut schlägt wie ein Herz, schneller je voller
+      // Laden: rundum regnet es nach oben, die Tropfen lösen sich vom Boden und fallen in die Kugel hinauf
+      if (saugen && ende < 0 && dt > 0) { boden ??= this._boden(q); for (let i = this.anzahl(e, 'auf', 24 + 46 * u, dt); i > 0; i--) { const w = zuf() * 6.28, R = zw(0.35, 1.15), dick = zuf() < 0.25; this.tropfenH.setzen({ p: v3(q.x + Math.cos(w) * R, boden.y + 0.03, q.z + Math.sin(w) * R), v: v3(0, zw(1.2, 2.4), 0), ziel: q, sog: 5 + 5 * u, leben: zw(0.6, 0.85), farbe: dick ? E.ausbruchFunken : E.funken, breite: dick ? zw(0.014, 0.024) : zw(0.006, 0.011), schwer: -0.35, luft: 0.5, streck: 0.07 }); } }
       if (ende < 0 && dt > 0) for (let i = this.anzahl(e, 'tr', saugen ? 6 + 14 * u : 6, dt); i > 0; i--) { const w = zuf() * 6.28; this.tropfenH.setzen({ p: q.clone().add(v3(Math.cos(w) * r, 0.06 + r * zw(0, 1.6), Math.sin(w) * r)), v: v3(-Math.sin(w) * 1.2 * u, zw(-0.3, 0.4), Math.cos(w) * 1.2 * u), leben: 0.45, farbe: E.funken, breite: 0.01, schwer: 1.4, luft: 0.6 }); }
       if (zu <= 0) { this.wasser.gib(k); h.u = 1; return false; }
     });
@@ -248,7 +220,7 @@ export const WASSERBILD = {
       this._tropfenRegen(p, 40, { richtung: r.clone().negate().setY(0.4).normalize(), buendel: 0.4, v0: 1.5, v1: 5, l1: 0.9, boden: b.y });
       this._wKlumpen(p, 10, { richtung: v3(0, 1, 0), buendel: 0.3, v0: 1.2, v1: 3.5, boden: b.y });
       this.wasser.schlaege.setzen({ p: p.clone(), v: r.clone().multiplyScalar(-0.8), groesse: 1.7, dauer: 0.5, fall: 2.5, ab: 0.04 });
-      if (amBoden) { this._krone(b, 0.35, 0.7, { n: 16 }); } if (amBoden) this._pfuetze(b, Math.min(1.2, 0.5 + radius * 0.3), 10);
+      if (amBoden) { this._saeule(b, 1.25 * this._schlicht(0.85) * this._ms(0.4), 0.3 * this._ms(0.3), { haengt: 0.2 }); this._zeichen(b, 0.6, { klein: true }); } if (amBoden) this._pfuetze(b, Math.min(1.2, 0.5 + radius * 0.3), 10);
       this.blitzLicht(p, E.lichtHell, 6, 10, 4);
       if (!this.datei(this.element.blut ? 'blut_einschlag' : 'wasser_einschlag', { p, pegel: 0.6 })) this.ton('platsch', { gain: 0.3 }, p);
       return;
@@ -256,18 +228,18 @@ export const WASSERBILD = {
     const m = amBoden ? b : p.clone();
     // Größe nach Radius (Rückmeldung 11.12.: Einschlag viel größer; vorher feste Größe)
     const s = Math.min(1.7, Math.max(0.9, radius / 3.5));
-    // hohe Krone nur als Tropfen und Klumpen; die Wand bleibt niedrig (hoch wirkt sie wie ein Glas-Zylinder)
-    this._krone(m, 0.9 * s, 2.4 * s, { n: Math.round(140 * s), schaum: 8, g: 1.2 * s, dauer: 0.6, blatt: false });
-    const HY = globalThis.HANDY?.an ? 1 : 0, KR = (E.blut ? 3 : 5) - HY;   // am Handy eine Krone und zwei Nebel weniger, dafür kommen Arme und Lanzen
+    // eine Säule schießt hoch, reißt unten ab, hängt als riesiger Tropfen in der Luft und stürzt (ideenwurf.js); Blut: das Herz platzt und die Fäden ziehen es heim
+    const W = this._schlicht(0.75) * this._ms(0.4);
+    if (E.blut) { if (!this._rang()) this._herzPlatzt(m.clone().setY(m.y + 0.75 * s), 0.9 * s * W, { n: 1, stein: 0.16 }); this._blutHeim(m.clone().setY(m.y + 0.6), this._mz(2, 2), { nach: 0.35 }); }
+    if (amBoden) this._saeule(m, (E.blut ? 2 : 3.1) * s * W, (E.blut ? 0.5 : 0.8) * s * W, { haengt: 0.34, warte: E.blut ? 0.12 : 0 }); else this._krone(m, 0.9 * s, 2.4 * s, { n: Math.round(140 * s), dauer: 0.6 });
+    const HY = globalThis.HANDY?.an ? 1 : 0, KR = 3 - HY;
     if (amBoden) for (let i = 0; i < KR; i++) { const a = i * 6.283 / KR + zuf(); this._weltBei(0.05 + i * 0.02, () => this._krone(m.clone().add(v3(Math.cos(a) * 1.5 * s, 0, Math.sin(a) * 1.5 * s)), 0.5 * s, zw(0.9, 1.5) * s, { n: 10 })); }
-    this.wasser.schlaege.setzen({ p: m.clone().setY(m.y + 0.9 * s), groesse: (E.blut ? 3.4 : 4.2) * s, dauer: 0.6, ab: 0.03, fall: 1.5 }); this._spruehnebel(m, 1.8 * s, (E.blut ? 3 : 5) - 2 * HY);
-    if (amBoden) this._ringWelle(m, 0.4, Math.max(1.5, radius), 1.0, 0.85, { kante: 0.3 });
-    if (amBoden && E.blut) { this._lanzenkranz(m, this._mz(8, 6), { ring: 0.5 * s, neig: 0.62, L: 2.7 * s, r: 0.13 * s }); this._lanzenkranz(m, this._mz(3, 2), { ring: 0.2 * s, neig: 0.14, L: 3.5 * s, r: 0.17 * s, warte: 0.05 }); }   // Lanzen aus Blut brechen auf
-    if (amBoden && !E.blut) this._arme(m, this._mz(5, 3), { ring: 0.45 * s, L: 2.7 * s * this._ms(0.3), r: 0.17 * s * this._ms(0.25), auf: 0.22, halten: 0.16 });   // aus der Krone schlagen Fangarme nach außen
+    this.wasser.schlaege.setzen({ p: m.clone().setY(m.y + 0.9 * s), groesse: (E.blut ? 3.4 : 4.2) * s, dauer: 0.6, ab: 0.03, fall: 1.5 }); this._spruehnebel(m, 1.8 * s, 3 - HY);
+    if (amBoden) this._ringWelle(m, 0.4, Math.max(1.5, radius), 1.0, 0.85, { kante: 0.3, liegt: 12 });   // der Teppich ist zugleich die Pfütze
+    if (amBoden) this._zeichen(m, s);   // je Stufe mehr (stufenbild.js)
     this._tropfenRegen(m.clone().setY(m.y + 0.3), Math.round(160 * s), { richtung: v3(0, 1, 0), buendel: 0.5, v0: 3 * s, v1: 9 * s, l1: 1.3, boden: b.y });
     this._wKlumpen(m.clone().setY(m.y + 0.4), Math.round(50 * s), { richtung: v3(0, 1, 0), buendel: 0.3, v0: 3 * s, v1: 8 * s, boden: b.y });
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; this._schaum(m.clone().add(v3(Math.cos(a) * 1.6 * s, 0.3, Math.sin(a) * 1.6 * s)), 1, { richtung: v3(Math.cos(a), 0.4, Math.sin(a)), buendel: 0.8, v0: 2, v1: 4, g: 1.1, warte: 0.05 }); }
-    if (amBoden) this._pfuetze(m, Math.max(1.2, radius * 0.7) + 0.5, 14);
     this.blitzLicht(m.clone().setY(m.y + 1), E.lichtHell, 25, 4, 8); this.wackeln(5, m); this.nachbild?.stoss(0.2);
     const bl = this.element.blut;
     if (!this.datei(bl ? 'blut_explosion' : 'wasser_explosion', { p: m }) && !this.datei(bl ? 'blut_einschlag' : 'wasser_einschlag', { p: m })) { this.ton('platsch', { gross: 1, gain: 0.6 }, m); this.ton('woge', { dauer: 0.9, gain: 0.3 }, m); }
@@ -355,136 +327,37 @@ export const WASSERBILD = {
     this._ringWelle(F0, 0.3, 2.2, 0.5, 0.6, { kante: 0.3, held: true }); this._tropfenRegen(F0.clone().setY(F0.y + 0.2), 50, { richtung: v3(0, 1, 0), buendel: 0.4, v0: 2, v1: 5, boden: F0.y, f: this.tropfenH });
     this.ton('platsch', { gain: 0.4 }, F0);
   },
-  // Einfrieren (Held-Zeit): Wasser steigt in die Hand, weit hinter der Mitte wächst eine Wand mit Schaumkrone
-  _flutFrost(Z, F, M, r, handP, dauer) {
-    const E0 = this.element, S = FLUT.sturz, zuM = v3(M.x - F.x, 0, M.z - F.z), dist = zuM.length();
-    const R0 = klemm(dist + r * 0.9, 8, 34), HALB = Math.asin(Math.min(S.halbMax, (r + 1) / R0)), H = klemm(R0 * 0.42, 4, 8), RICHT = Math.atan2(zuM.x, zuM.z);
-    const W = Z.flut = { m: F.clone(), richtung: RICHT, halb: HALB, r0: R0, r: R0, h: 0.3, zeit: d => sturzZeit(d, R0) };
-    Z.h.flut = W;
-    Z.kugel = this.wasser.nimm('kugeln'); Z.kugel.U.fluss.value = 3; Z.kugel.U.kante.value = 0.2; Z.kugel.U.schaum.value = 0.9;
-    Z.spirale = this._wasserSpirale(() => F.clone(), handP, dauer + 0.05);
-    Z.wand = this.wasser.nimm('wellen'); Z.wand.U.fluss.value = 1.2; Z.wand.U.kante.value = 0.3; Z.wand.U.schaum.value = 1.1;
-    // Riesenarme brechen im Halbkreis hinter den Zielen aus dem Boden, beugen sich über sie und warten auf den Schlag
-    const RA = klemm(r * 0.75, 3, 5.2);
-    Z.arme = E0.blut ? [] : [0, -0.8, 0.8, -1.6, 1.6, -2.35, 2.35].slice(0, this._mz(5, 2)).map((x, i) => {
-      const w = RICHT + x, p = v3(M.x + Math.sin(w) * RA, 0, M.z + Math.cos(w) * RA); p.y = this._bodenY(p.x, p.z, M.y + 0.5) - 0.1;
-      return this._arm(p, w + Math.PI, { L: RA * (1.75 - 0.12 * Math.abs(x)) * this._ms(0.2), r: (0.46 - 0.08 * Math.abs(x)) * this._ms(0.25), auf: dauer * 0.6, warte: dauer * (0.1 + 0.07 * i), halten: 0, ende: 0.8, held: true, wucht: 1.5 });
-    });
-    this.ton('gurgeln', { dauer: 2.2, gain: 0.2 }); this.ton('woge', { dauer: 2.4, gain: 0.35 }); this.ton('rumpeln', { dauer: 2.4, gain: 0.35 });
-    this.lauf((e, dt) => {
-      if (Z.entladen || !Z.wand) return false;
-      const u = Math.min(1, e.t / (dauer * 0.92)), hp = handP().add(v3(0, 0.16, 0));
-      if (Z.kugel) Z.kugel.form({ p: hp, r: 0.05 + 0.18 * glatt(e.t / dauer) });
-      W.h = 0.3 + (H - 0.3) * glatt(u); W.r = R0 - 1.2 * u;
-      this._flutWand(Z, W.r, W.h, 0.15 + 0.25 * u);
-      if (dt > 0) this._kammGischt(W, 0.4 + 0.6 * u, dt, true);
-    });
-  },
-  _flutWand(Z, r, h, kipp) { const W = Z.flut; Z.wand.form({ m: W.m, richtung: W.richtung, breite: W.halb, r, h, kipp, dicke: 1.3, seite: -1 }); },
-  // Gischt weht vom Kamm, Schaum am Fuß (held: Held-Pools, sonst Welt)
-  _kammGischt(W, st, dt, held) {
-    const E = this.element, F = held ? this.tropfenH : this.tropfen, m = W.m, r = W.r, h = W.h;
-    const punkt = (a, rr, y) => { const w = W.richtung + a; return v3(m.x + Math.sin(w) * rr, m.y + y, m.z + Math.cos(w) * rr); };
-    for (let i = this.anzahl(W, held ? 'gH' : 'gW', 360 * st, dt); i > 0; i--) {
-      const a = zw(-W.halb, W.halb) * 0.9, w = W.richtung + a, k = punkt(a, r - 0.35 * h, h * zw(0.85, 1));
-      F.setzen({ p: k, v: v3(Math.sin(w) * zw(0.5, 2), zw(1, 3.5), Math.cos(w) * zw(0.5, 2)), leben: zw(0.8, 1.4), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.25 ? zw(0.03, 0.05) : 0.012, schwer: 1.2, luft: 0.9, streck: 0.04, boden: m.y });
-    }
-    // Kamm reißt zu Gischt auf, am Fuß schäumt es; beides läuft mit der Wand mit
-    const tempo = held || !dt ? 0 : klemm((r - (W.rAlt ?? r)) / dt, -14, 0); W.rAlt = r;
-    for (let i = this.anzahl(W, held ? 'sH' : 'sW', 52 * st, dt); i > 0; i--) { const a = zw(-W.halb, W.halb) * 0.9, w = W.richtung + a; this._kammSpritzer(punkt(a, r + 0.1 * h, h * zw(0.78, 0.9)), v3(Math.sin(w) * tempo * 0.9, 1, Math.cos(w) * tempo * 0.9), 0.7 + h * 0.2, { held, fall: held ? 3 : 9 }); }
-    for (let i = this.anzahl(W, held ? 'fH' : 'fW', 26 * st, dt); i > 0; i--) { const a = zw(-W.halb, W.halb) * 0.95, w = W.richtung + a; this._kammSpritzer(punkt(a, r - 0.2, 0), v3(Math.sin(w) * tempo * 0.9, 0, Math.cos(w) * tempo * 0.9), 0.8 + h * 0.12, { held }); }
-  },
-  // Ruck (Welt-Zeit): die Wand rollt auf den Helden zu, wird höher, kippt, bricht ab der Hälfte und läuft als Schaumteppich aus.
-  // Treffer setzt waffen.js: Z.h.flut.zeit(d) = Sekunden nach dem Ruck, bis die Front ein Ziel in d m vom Helden erreicht
-  _flutLos(Z) {
-    const E = this.element, S = FLUT.sturz, W = Z.flut;
-    if (Z.kugel) { this.wasser.gib(Z.kugel); Z.kugel = null; }
-    if (Z.spirale) Z.spirale.weg = true;
-    (Z.arme ?? []).forEach((h, i) => this._weltBei(0.12 + 0.07 * ((i * 2) % 5), () => { h.los = true; }));   // einer nach dem anderen klatscht auf die Ziele
-    if (!W || !Z.wand) return;
-    const r0 = W.r, h0 = W.h; W.r0 = r0; W.zeit = d => sturzZeit(d, r0);
-    let gebrochen = false;
-    // Datei wasser_ulti (Brandung, Sturz, Beben in einem): dann ohne gebaute Woge, Rumpeln und Bruch
-    const df = this.datei('wasser_ulti', { p: W.m });
-    if (!df) { this.ton('woge', { dauer: 1.8, gain: 0.55 }); this.ton('rumpeln', { dauer: 2.2, gain: 0.6 }); }
-    this.lauf((e, dt) => {
-      const u = Math.min(1, e.t / S.dauer), r = r0 + (S.r1 - r0) * aus(u);
-      const h = (h0 + 1.0 * glatt(u / 0.35)) * (1 - 0.95 * glatt((u - 0.45) / 0.3)) + 0.08, kipp = 0.4 + 0.75 * glatt(u / 0.5);
-      W.r = r; W.h = h;
-      this._flutWand(Z, r, h, kipp);
-      Z.wand.U.alpha.value = 1 - glatt((u - 0.7) / 0.3);   // läuft flach und dunkel aus (kein weißer Hügel vor dem Helden)
-      if (dt > 0) this._kammGischt(W, u < 0.42 ? 1 : u < 0.6 ? 0.35 : 0.2, dt, false);
-      if (!gebrochen && u > 0.5) {
-        gebrochen = true; this.wackeln(18, W.m); this.nachbild?.stoss(0.4);
-        if (!df) { this.ton('platsch', { gross: 1, gain: 0.9 }, W.m); this.ton('druck', {}, W.m); }
-        const vorn = (a, rr, y = 0) => { const w = W.richtung + a; return v3(W.m.x + Math.sin(w) * rr, W.m.y + y, W.m.z + Math.cos(w) * rr); };
-        this.blitzLicht(vorn(0, r + 2, 3), E.lichtHell, 14, 2.5, 8);   // schwächer: weiter weg standen die Puppen sonst weiß angemalt
-        for (let i = 0; i < 7; i++) { const q = vorn((i / 6 - 0.5) * 2 * W.halb * 0.85, r + 1.5); this._weltBei(i * 0.025, () => this._krone(q, 1.2, 3.2, { n: 70, schaum: 2, g: 0.6, dauer: 0.8, blatt: false })); }
-        for (let i = 0; i < 12; i++) { const a = zw(-W.halb, W.halb) * 0.9, w = W.richtung + a; this._schaum(vorn(a, r + 0.5, zw(0.5, 1.6)), 1, { richtung: v3(-Math.sin(w), 0.35, -Math.cos(w)), buendel: 0.6, v0: 3, v1: 7, g: 1.6, fall: -5, l0: 0.45, l1: 0.7 }); }
-        for (let i = 0; i < 5; i++) this._spruehnebel(vorn(zw(-W.halb, W.halb) * 0.8, r), 2.4, 2);
-        const zurueck = v3(-Math.sin(W.richtung), 0.6, -Math.cos(W.richtung)).normalize();
-        // Wasser schlägt an der Bruchstelle auf und läuft von dort flach nach allen Seiten aus
-        const bruch = vorn(0, r + 1.2); this._weltBei(0.12, () => this._ringWelle(bruch, 0.8, Math.max(4, W.halb * r * 0.9), 0.4, 1.1, { kante: 0.35 }));
-        this._wKlumpen(vorn(0, r + 1, 1.5), 90, { richtung: zurueck, buendel: 0.35, v0: 4, v1: 11, breite: 0.07, l0: 0.8, l1: 1.4, boden: W.m.y });
-      }
-      if (u >= 1) {
-        this.wasser.gib(Z.wand); Z.wand = null; W.u = 1;
-        const vorn = rr => v3(W.m.x + Math.sin(W.richtung) * rr, W.m.y, W.m.z + Math.cos(W.richtung) * rr);
-        this._pfuetze(vorn(Math.min(8, r0 * 0.45)), 9, 16); this._pfuetze(vorn(3.5), 4, 14);
-        this.ton('woge', { dauer: 1.2, gain: 0.3 }, W.m);
-        return false;
-      }
-    }, true);
-  },
-  _flutAbbruch(Z) {
-    if (Z.kugel) { this.wasser.gib(Z.kugel); Z.kugel = null; }
-    if (Z.wand) { this.wasser.gib(Z.wand); Z.wand = null; }
-    if (Z.spirale) Z.spirale.weg = true;
-    for (const h of Z.arme ?? []) if (h.arm) this.wasser.arme.gib(h.arm);
-  },
-
   // ---------- öffentlich (gespiegelt) ----------
-  // Peitsche (Links tippen): a = Hand, b = Brust des Ziels ({ folgen } = Ziel). Strang schnellt in FLUT.peitsche s hin,
-  // knallt mit Klumpen und Schaum, reißt hinten ab und zerfällt. Gibt { weg, u, an } zurück (an = Treffer-Zeit)
+  // Kurzer Wurf (Links tippen): a = Hand, b = Brust des Ziels ({ folgen } = Ziel). Drei schwere Wasserkugeln schießen hintereinander in
+  // FLUT.peitsche s im flachen Bogen hin und zerplatzen, unter dem Ziel fällt Wasser nach oben. Gibt { weg, u, an } zurück (an = Treffer-Zeit)
   peitsche(a, b, { folgen = null, seite = 1 } = {}) {
-    const E = this.element, A = a.clone(), B = b.clone(), s = this.wasser.nimm('straenge'), FLUG = FLUT.peitsche, h = { weg: false, u: 0, an: FLUG };
-    s.U.fluss.value = 8; s.U.kante.value = 0.42; s.U.kopf.value = 1.1; s.U.schaum.value = 1;
-    const quer = v3(B.z - A.z, 0, A.x - B.x).normalize(), pts = Array.from({ length: 9 }, () => v3());
+    const E = this.element, A = a.clone(), B = b.clone(), FLUG = FLUT.peitsche, h = { weg: false, u: 0, an: FLUG }, quer = v3(B.z - A.z, 0, A.x - B.x).normalize(), r = 0.15 * this._schlicht(0.85) * this._ms(0.5), alt = A.clone(), d = B.clone().sub(A).normalize(), L = A.distanceTo(B);
     this.ton('wusch', { schwer: 0.25, dauer: 0.22 }, A);
-    this.lauf((e, dt) => {
-      if (folgen && !e.an) B.copy(folgen());
-      const t = e.t, u = Math.min(1, t / FLUG), amp = 0.9 * (1 - u) + 0.1, zerfall = Math.max(0, (t - FLUG) / 0.32);
-      for (let k = 0; k <= 8; k++) {
-        const v = k / 8, q = pts[k].copy(A).lerp(B, v * Math.min(1, u * 1.1));
-        q.addScaledVector(quer, Math.sin(v * Math.PI * 1.4 - t * 26) * amp * Math.sin(v * Math.PI) * seite);
-        q.y += Math.sin(v * Math.PI) * (1.0 * (1 - u) + 0.22) - zerfall * zerfall * 0.9 * (0.3 + v);
-      }
-      s.form(pts, v => (0.035 + 0.06 * v) * (1 - 0.45 * zerfall));
-      s.U.bis.value = 1.02; s.U.von.value = Math.min(1.02, Math.max(0, u * 0.45 - 0.05) + zerfall * 0.65);
-      if (dt > 0) {
-        for (let i = this.anzahl(e, 'tr', 240, dt); i > 0; i--) { const q = pts[Math.floor(zw(Math.max(1, s.U.von.value * 8), 8.99))]; this.tropfen.setzen({ p: q.clone(), v: quer.clone().multiplyScalar(zw(-2, 2)).add(v3(0, zw(-0.2, 1.2), 0)), leben: zw(0.4, 0.7), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.25 ? 0.03 : zw(0.008, 0.014), schwer: 1.7, luft: 0.6, streck: 0.04 }); }
-        if (u < 1 && zuf() < 45 * dt) this._schaum(pts[8], 1, { richtung: B.clone().sub(A).normalize().negate(), buendel: 0.6, v0: 0.5, v1: 1.5, g: 0.6, fall: -3, l0: 0.25, l1: 0.4 });
-        if (zerfall > 0 && zerfall < 0.6) for (let i = this.anzahl(e, 'zs', 26, dt); i > 0; i--) this._schaum(pts[Math.floor(zw(2, 8.9))], 1, { v0: 0.2, v1: 0.8, g: 0.55, fall: -5, l0: 0.3, l1: 0.45 });
-        if (zerfall > 0) for (let i = this.anzahl(e, 'z', 120, dt); i > 0; i--) { const q = pts[Math.min(8, Math.floor((s.U.von.value + zuf() * 0.2) * 8))]; this.tropfen.setzen({ p: q.clone(), v: v3(zw(-0.6, 0.6), zw(-0.6, 0.4), zw(-0.6, 0.6)), leben: 0.7, farbe: E.ausbruchFunken, breite: zw(0.02, 0.04), schwer: 1.8, luft: 0.4, streck: 0.03 }); }
-      }
-      if (t >= FLUG && !e.an) { e.an = true; this._wasserSchlag(B, B.clone().sub(A).setY(0).normalize(), 1); }
-      if (zerfall >= 1 || h.weg) { this.wasser.gib(s); h.u = 1; return false; }
-    }, true);
+    this.gest.saeule.neu({ p: A, g: 0.001, leben: FLUG + 0.16, leucht: 1, d: [1, 0, zuf() * 6, E.blut ? 1 : 0], tu: (s, dt) => {
+      if (folgen && !s.an) B.copy(folgen()); const u = Math.min(1, s.t / FLUG), q = Math.max(0, (s.t - FLUG) / 0.14);
+      alt.copy(s.p); s.p.copy(A).lerp(B, u).addScaledVector(quer, Math.sin(u * Math.PI) * 0.05 * L * seite); s.p.y += Math.sin(u * Math.PI) * 0.04 * L; if (u > 0 && u < 1 && s.p.distanceToSquared(alt) > 1e-6) d.subVectors(s.p, alt).normalize();
+      this._achse(s.q, alt.copy(d).negate(), s.t * 9); const k = glatt(s.t / 0.05); s.g.set(r * k * (1 + 0.8 * q), 1.3 * this._ms(0.3) * k * (1 - 0.8 * Math.min(1, q)), r * k * (1 + 0.8 * q)); s.d[1] = 1.05 * q;
+      if (dt > 0 && u < 1) for (let i = this.anzahl(s, 'tr', 200, dt); i > 0; i--) this.tropfen.setzen({ p: s.p.clone().addScaledVector(d, -zw(0, 1.2)).add(v3(zw(-0.08, 0.08), zw(-0.08, 0.08), zw(-0.08, 0.08))), v: d.clone().multiplyScalar(zw(1, 4)).add(v3(zw(-0.6, 0.6), zw(0, 1.4), zw(-0.6, 0.6))), leben: zw(0.4, 0.8), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.25 ? 0.026 : zw(0.008, 0.014), schwer: 0.9, luft: 0.8, streck: 0.05 });
+      if (u >= 1 && !s.an) { s.an = true; h.u = 1; this._wasserSchlag(B, B.clone().sub(A).setY(0).normalize(), 1); if (!E.blut) { const y = this._bodenY(B.x, B.z, B.y); if (B.y - y < 2.4) this._saeule(v3(B.x, y, B.z), 1.7 * this._ms(0.4), 0.24 * this._ms(0.3), { haengt: 0.24 }); this._zeichenUnter(B, 0.36); } }
+    } });
     return h;
   },
   // Sog (Q): Strudel mit Schaumrand r m bei m (Bodenpunkt), Gischt dreht mit; nach dauer s schießt eine Fontäne hoch,
   // Spritzkrone und Ringwelle. ziele = [{ folgen }] bekommen beim Ziehen Tropfen. Ziehen und Hochwerfen macht waffen.js.
   sog(m, { r = 6, dauer = 1.4, ziele = [] } = {}) {
     const E = this.element, P = this._boden(m), RS = Math.min(3.6, r * 0.6), h = { weg: false, u: 0 };
-    const d = this.wasser.nimm('strudel'); d.U.fluss.value = 1.8; d.U.kante.value = 0.12; d.U.schaum.value = 1;
-    const rand = this.wasser.nimm('wellen'); rand.U.fluss.value = 2.5; rand.U.kante.value = 0.2; rand.U.schaum.value = 0.7;
+    const d = this.wasser.nimm('strudel'); d.U.fluss.value = 1.8; d.U.kante.value = 0.12; d.U.schaum.value = 0.6;
+    const rand = this.wasser.nimm('wellen'); rand.U.fluss.value = 2.5; rand.U.kante.value = 0.2; rand.U.schaum.value = 0.35;
     if (!this.datei('wasser_sog', { p: P })) { this.ton('gurgeln', { dauer: dauer + 0.4, gain: 0.32 }, P); this.ton('platsch', { gain: 0.3 }, P); }
     this._krone(P, 0.4, 1.0, { n: 40, schaum: 3 });
-    if (!E.blut) this._arme(P, this._mz(6, 4), { ring: RS * 0.8, innen: true, L: 2.4 * this._ms(0.3), r: 0.15 * this._ms(0.2), auf: 0.35, halten: Math.max(0.2, dauer - 0.4), ende: 0.45 });   // greifen nach allem, was der Strudel zieht
+    // im Strudel jagen Wale im Kreis, je Stufe mehr und größer; am Ende springt der größte heraus
+    const RG = this._rang(), GW = [0.5, 0.62, 0.75, 0.95][RG]; if (!E.blut) this._walKreis(P, [1, 2, 3, 4][RG], t => RS * (0.95 - 0.35 * glatt(t / dauer)), dauer + 0.1, GW);
+    // schon beim Ziehen steigen rundum Säulen und hängen als Kugeln in der Luft: das Wasser fällt nach oben
+    this._rund(P, 4 + RG, RS * 0.8, (p, i) => this._saeule(p, zw(1.1, 1.5) * (1 + 0.15 * RG), 0.26 + 0.04 * RG, { warte: 0.25 + (dauer - 0.7) * i / (4 + RG), haengt: 0.42 }), true);
     this.lauf((e, dt) => {
       const auf = glatt(e.t / 0.3), zu = 1 - glatt((e.t - dauer) / 0.25), rr = RS * auf * zu;
       d.form({ m: P, r: Math.max(0.01, rr) });
-      rand.form({ m: P, breite: Math.PI, r: Math.max(0.05, rr * 0.95), h: 0.38 * auf * zu + 0.02, kipp: 0.7, dicke: 0.6, seite: -1 });
+      rand.form({ m: P, breite: Math.PI, r: Math.max(0.05, rr * 0.95), h: 0.24 * auf * zu + 0.02, kipp: 0.7, dicke: 0.6, seite: -1 });
       if (dt > 0 && e.t < dauer) {
         for (let i = this.anzahl(e, 'tr', 180, dt); i > 0; i--) { const w = zuf() * 6.28, q = P.clone().add(v3(Math.sin(w) * rr, 0.35, Math.cos(w) * rr)); this.tropfen.setzen({ p: q, v: v3(Math.cos(w) * 2.4 - Math.sin(w) * 0.8, zw(0.8, 2.2), -Math.sin(w) * 2.4 - Math.cos(w) * 0.8), leben: 0.6, farbe: E.funken, breite: zuf() < 0.3 ? 0.03 : 0.012, schwer: 1.7, luft: 0.5, streck: 0.04, boden: P.y }); }
         if (zuf() < 15 * dt * zu) { const w = zuf() * 6.28; this._schaum(P.clone().add(v3(Math.sin(w) * rr, 0.25, Math.cos(w) * rr)), 1, { richtung: v3(Math.cos(w), 0.3, -Math.sin(w)), buendel: 0.9, v0: 1, v1: 2, g: 0.6, fall: -2 }); }
@@ -492,8 +365,9 @@ export const WASSERBILD = {
       }
       if (e.t >= dauer && !e.zu) {
         e.zu = true;
-        this._fontaene(P, 3.6, 0.55, 1.1);
-        this._krone(P, 0.8, 2.0, { n: 120, schaum: 8, g: 1.3 });
+        this._saeule(P, 3.3 * this._schlicht(0.7) * this._ms(0.4), 0.8 * this._ms(0.35), { haengt: 0.4 }); if (RG > 1) this._rund(P, [0, 0, 4, 6][RG], RS * 0.75, (p, i) => this._saeule(p, zw(2, 2.8), 0.45, { warte: 0.06 + 0.04 * i, haengt: 0.34 }), true);
+        if (RG && !E.blut) this._walSprung(P, { g: [0, 0.95, 1.35, 1.9][RG], h: this._sicht(P, [0, 2, 2.8, 3.8][RG]), weit: [0, 1.4, 1.9, 2.5][RG], seite: zuf() < 0.5 ? 1 : -1, warte: 0.05 });
+        this._krone(P, 0.8, 1.6, { n: 80 });
         this._ringWelle(P, 0.5, RS, 0.7, 0.6, { kante: 0.3 }); this._pfuetze(P, RS, 12);
         this.blitzLicht(P.clone().setY(P.y + 1.5), E.lichtHell, 14, 4, 7); this.wackeln(6, P);
         this.ton('platsch', { gross: 1, gain: 0.5 }, P); this.ton('woge', { dauer: 0.8, gain: 0.3 }, P);
@@ -511,8 +385,9 @@ export const WASSERBILD = {
     const T0 = FLUT.welle.dauer, punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y, M.z + Math.cos(ww) * rr); };
     this._krone(punkt(0, 0.7, 0), 0.5, 0.45, { n: 40, schaum: 2, g: 0.6 });
     this._tropfenRegen(punkt(0, 0.4, 0.2), 60, { richtung: v3(Math.sin(richtung), 0.6, Math.cos(richtung)).normalize(), buendel: 0.6, v0: 2, v1: 6, boden: M.y });
-    // Fangarme reiten in der Welle mit und schlagen zu, wenn sie bricht
-    const arme = E.blut ? [] : Array.from({ length: this._mz(4, 3) }, (_, i, n = this._mz(4, 3)) => 0.75 * (2 * i / (n - 1) - 1)).map((x, i) => this._arm(punkt(x * halb, 0.6, 0), richtung + x * halb, { L: hoehe * zw(1.9, 2.4), r: 0.18, auf: 0.4, halten: 0.05 + T0 * zw(0.38, 0.5), warte: 0.05 * i, ort: () => punkt(x * halb, h.r + 0.35, -0.05) }));
+    // Wale springen mit der Front aus der Welle, je Stufe mehr und größer
+    const RG = this._rang(), AN = E.blut ? 0 : [1, 2, 3, 4][RG], gw = [0.6, 0.75, 0.95, 1.35][RG]; if (RG > 2) this._waechter(M, richtung);
+    for (let i = 0; i < AN; i++) { const x = AN > 1 ? 2 * i / (AN - 1) - 1 : 0, a = x * halb * 0.75, ww = richtung + a, warte = 0.08 + 0.13 * ((i * 2) % AN), T1 = 0.85 + 0.1 * gw, r0 = welleRadius(warte, weite), r1 = welleRadius(Math.min(T0, warte + T1), weite), mitte = (r0 + r1) / 2 + 0.6; this._walSprung(this._boden(punkt(a, mitte, 0.4)), { g: gw * hoehe / 2, h: 1.1 * hoehe * (0.8 + 0.25 * RG), weit: Math.max(0.8, (r1 - r0) / 2), quer: v3(Math.sin(ww), 0, Math.cos(ww)), seite: -1, warte, leben: T1, laut: 0.3 }); }
     if (!this.datei('wasser_welle', { p: M })) { this.ton('woge', { dauer: 1.5, gain: 0.45 }, M); this.ton('platsch', { gain: 0.35 }, M); } this.wackeln(6, M);
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / T0), r = welleRadius(e.t, weite);

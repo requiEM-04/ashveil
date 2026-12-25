@@ -31,7 +31,7 @@ export const MAGIEBILD = {
       reihe(1.5, (p, i, s) => {
         this._strahl(alt.clone().setY(alt.y + 0.12), p.clone().setY(p.y + 0.12), { breite: 1.9 * gr, leben: 0.45, wild: 0.2, neu: [0, 0.08, 0.17] }); alt = p;
         this._figur(p, zw(1.1, 1.5) * gr, { dauer: 6, glut: 1.7, glutDauer: 1.1 }); this._steineLos(p, 4, 4.5, 0.6); this._funkenB(p.clone().setY(p.y + 0.15), 10, { boden: p.y });
-        for (const k of [s, -s]) { const f = neben(p, k * zw(0.3, 0.95)), h = zw(1.3, 2.6) * gr; this._leit(f, f.clone().add(v3(Math.sin(quer) * k * h * 0.35, h, Math.cos(quer) * k * h * 0.35)), { breite: zw(0.9, 1.4), leben: 0.38, wild: 0.15, neu: [0, 0.08, 0.17], spitz: true }); }
+        for (const k of [s, -s]) this._glasblume(neben(p, k * zw(0.35, 0.9)), zw(0.8, 1.2) * gr, { n: this._mz(4, 3), steht: zw(0.4, 0.6) });   // Spitzen aus Glas zu beiden Seiten
       });
       if (!this.datei('blitz_einschlag', { p: M })) this.ton('blitz', { saat: 5 }, M);
     } else if (E.art === 'gift') {
@@ -40,33 +40,39 @@ export const MAGIEBILD = {
         for (let k = 0; k < 2; k++) this._gas(neben(p, zw(-0.6, 0.6)).setY(p.y + 0.15), { v: v3(Math.sin(quer) * s * zw(0.3, 1.4), zw(1.2, 3), Math.cos(quer) * s * zw(0.3, 1.4)), luft: 1.6, leben: zw(1.3, 2.2), groesse: [0.25, zw(0.8, 1.25)], deck: 0.55, glut: 0.7, ein: 0.05, boden: p.y });
         this.funkenRegen(p.clone().setY(p.y + 0.2), 7, { richtung: HOCH, buendel: 0.45, v0: 2, v1: 6, schwer: 1.3, boden: p.y, breite: 0.016 });
       });
-      reihe(weite / 3.2, (p, i, s) => this._gasSchaedel(neben(p, s * 0.35).setY(p.y + 0.75), { groesse: 1.9 + 0.3 * i, dauer: 1.15, v: v3(dir.x * 0.8, 1.1, dir.z * 0.8) }), weite * 0.24);
+      reihe(0.8, (p, i, s) => this._pilz(neben(p, s * zw(0.25, 0.75)), zw(0.7, 1.15) * gr, { steht: zw(0.7, 1), platzt: true }));   // eine Reihe Pilze schießt auf und platzt
+      if (this._ab(4)) reihe(weite / 3.2, (p, i, s) => this._pilz(neben(p, s * 1.1), (1.5 + 0.25 * i) * gr, { steht: 1, platzt: true }), weite * 0.24);
       if (!this.datei('gift_einschlag', { p: M })) this.ton('brodeln', { dauer: 1, gain: 0.25 }, M);
     } else if (E.art === 'wasser') {
       if (E.blut) {
-        reihe(0.85, (p, i, s) => { this._lanze(neben(p, s * zw(0.15, 0.85)), quer + (s < 0 ? Math.PI : 0) + zw(-0.6, 0.6), { neig: zw(0.2, 0.6), L: zw(1.7, 2.9) * gr, r: 0.12 * gr, halten: zw(0.4, 0.7) }); if (i % 2) this._krone(p, 0.35, 0.8, { n: 10, g: 0.7 }); });
+        reihe(1.15, (p, i, s, u) => this._saeule(neben(p, s * zw(0.6, 0.8) * (1 + u)), zw(1.5, 2.1) * gr, 0.36 * gr, { haengt: 0.32 }));   // links und rechts der Linie, sonst verdeckt der Held sie
+        reihe(3.4, (p, i) => this._herzPlatzt(p.clone().setY(p.y + 1.1), (0.6 + 0.12 * i) * gr, { n: 1, stein: 0.3 }), 2.2); this._weltBei(weite / tempo + 0.5, () => this._blutHeim(this._umPunkt(M, richtung, weite * 0.6).setY(M.y + 0.8), this._mz(2, 3)));
         reihe(3, p => { this._blutadern(p, 2.2, { dauer: 5, glut: 0.2 }); this._pfuetze(p, 1.1, 9); });
       } else {
-        reihe(1.5, (p, i, s) => { this._arm(neben(p, s * 0.7), richtung + s * zw(0.4, 1.2), { L: zw(2.0, 3.0) * gr, r: 0.15 * gr, auf: 0.16, halten: 0.1, ende: 0.45 }); this._krone(p, 0.45, 1.0, { n: 16, g: 0.9 }); });
+        reihe(1.2, (p, i, s, u) => this._saeule(neben(p, s * 0.7 * (1 + u)), (1.8 + 1.0 * u) * gr, 0.44 * gr, { haengt: 0.3 }));   // eine Säule nach der anderen schießt hoch, hängt und stürzt
+        if (this._ab(8)) this._weltBei(0.1, () => this._walSprung(this._umPunkt(M, richtung, weite * 0.62), { g: 1.2 * gr, h: 2.4 * gr, weit: weite * 0.26, quer: dir.clone(), seite: -1 }));
         reihe(2.6, p => this._pfuetze(p, 1.3, 9));
       }
       if (!this.datei(E.blut ? 'blut_ring' : 'wasser_einschlag', { p: M })) this.ton('platsch', { gross: 1, gain: 0.5 }, M);
     } else if (E.art === 'erde') {
-      // der Boden klappt zu beiden Seiten auf, aus der Spalte greifen Hände
+      // der Boden klappt zu beiden Seiten auf, aus der Spalte wachsen Fialen, je Stufe Bögen darüber
       reihe(2.4, p => this.erd.risse.setzen({ p, radius: 2.0, dauer: 9, auf: 0.12, flaeche: 0.9, glut: 1.9, kuehl: 1.6 }));
       reihe(1.1, (p, i, s) => { for (const k of [s, -s]) this._spitzeAus(neben(p, k * zw(0.75, 1.0)), { platte: true, richtung: v3(Math.sin(quer) * k, 0, Math.cos(quer) * k), kipp: zw(0.5, 0.85), dreh: quer + (k < 0 ? Math.PI : 0), breite: zw(0.8, 1.2) * gr, h: zw(0.7, 1.15) * gr, an: 0.09, halt: 1.2, ab: 0.5, stoss: k === s ? 0.8 : 0, staub: k === s ? 1 : 0, krumen: 8, splitter: 2, ohneRiss: true, leise: i % 3 !== 0, leucht: 1.3, glut: 1.4 }); });
-      reihe(2.2, (p, i, s) => this._krallenhand(p, richtung + s * zw(0.6, 1.5), { g: zw(0.36, 0.5) * gr, halten: 0.75, nackt: true, leise: i > 1, leucht: 1.9 }), 1.4);
+      reihe(1.5, (p, i, s) => this._fialen(neben(p, s * 0.7), 1, 0, zw(1.3, 1.8) * gr, { kipp: 0.12, offen: false }), 1.2);
+      const RG = this._rang(); if (RG) reihe([0, 5, 3.4, 2.7][RG], p => this._bogenAuf(p, 3 * gr, { dreh: richtung, halt: 1.1 }), 2.6);
       if (!this.datei('erde_einschlag', { p: M })) this.ton('fels', { gross: 1, gain: 0.5 }, M); this.ton('rumpeln', { dauer: 1.2, gain: 0.5 }, M);
     } else {
-      const L = this.licht(E.licht, 8), dauer = weite / tempo + 1.6;
+      // ein Rabe jagt tief über den Boden, hinter ihm reißt die Erde glühend auf, zu beiden Seiten stecken seine Federn
+      const L = this.licht(E.licht, 8), T1 = weite / tempo, dauer = T1 + 1.6;
+      this._rabe({ leben: T1 + 0.5, spann: 0.85 * gr, schweif: 40, glut: 1.7, gleiten: () => 0.35, brand: t => 0.12 + 0.95 * glatt((t - T1) / 0.5), bahn: (t, x) => { const u = t / T1; return x.copy(this._umPunkt(M, richtung, Math.min(1.3, u) * weite)).setY(M.y + 0.75 + 0.15 * Math.sin(t * 9) + 5 * Math.max(0, u - 1)); } });
+      if (this._ab(6)) this._rabenStieben(M.clone().setY(M.y + 0.8), this._mz(2, 5), { weit: weite, hoch: 1.4, spann: 0.32 * gr, leben: T1 + 0.5, r0: 0.4, richtung: dir.clone().multiplyScalar(5) });
       this.lauf(e => { const u = Math.min(1, e.t * tempo / weite); L.setzen(this._umPunkt(M, richtung, u * weite * 0.8).setY(M.y + 0.9), 6 * this.nachtF() * (1 - glatt((e.t - dauer + 1) / 1)) * (0.85 + 0.15 * Math.sin(e.t * 23))); if (e.t > dauer) { L.aus(); return false; } }, true);
       reihe(1.5, p => this.flecken.setzen({ p, radius: 1.35, dauer: 9, glut: 1.7, glutDauer: 3, farbe: E.fleck, wachsen: 0.12 }));
       reihe(0.8, (p, i, s, u) => {
-        for (const k of [s, -s * 0.5]) this.feld.setzen({ p: neben(p, k * zw(0.1, 0.9)), hoehe: zw(1.3, 2.6) * gr * (1 - 0.3 * u), breit: zw(0.6, 0.95), dauer: zw(1.1, 2.1), ein: 0.07, aus: 0.6 });
+        if (i % 2) this.feld.setzen({ p: neben(p, s * zw(0, 0.3)), hoehe: zw(0.9, 1.5) * gr * (1 - 0.3 * u), breit: zw(0.6, 0.95), dauer: zw(0.8, 1.4), ein: 0.07, aus: 0.6 });
+        this._federnStecken(p, 1 + (i % 2 && this._ab(4) ? 1 : 0), { r0: 0.45, r1: 1.05, h: zw(0.7, 1.05) * gr, dauer: 1.7, flug: 0.1 });
         this.funkenRegen(p.clone().setY(p.y + 0.2), 9, { richtung: HOCH, buendel: 0.5, v0: 3, v1: 9, l1: 1.2, schwer: 0.5, boden: p.y, breite: 0.026 });
-        if (i % 3 === 1) this.glutB.setzen({ p: p.clone().setY(p.y + 0.3), v: v3(Math.sin(quer) * s * zw(1.5, 3), zw(4, 6.5), Math.cos(quer) * s * zw(1.5, 3)), groesse: zw(0.05, 0.09), glut: 0.8, abkuehlen: 1.6, leben: 3, sinken: 0.7, boden: p.y });
       });
-      if (E.oel) reihe(weite / 3.3, (p, i) => this._oelKrone(p.clone().setY(p.y + 0.35), (1.5 + 0.25 * i) * gr, 0.4, { dick: 1.2, dreh: 0.8 }), 1);
       if (!this.datei('feuer_einschlag', { p: M })) this.ton('treffer', { wucht: 0.8 }, M); this.ton('feuer', { dauer: 1.8, gain: 0.12, knister: 0.08 }, this._umPunkt(M, richtung, weite * 0.5));
     }
   },
@@ -78,34 +84,35 @@ export const MAGIEBILD = {
     const ringe = (liste, fn) => { for (const [a, n] of liste) this._weltBei(a * r / tempo, () => this._rundum(M, n, (w, i) => fn(this._umPunkt(M, w, a * r), w, i, a), a < 0.5 ? 0.35 : 0.75)); };
     this.wackeln(8, M);
     if (E.art === 'blitz') {
-      this._figur(M, r * 0.75, { glut: 0.9, glutDauer: 1.1 }); this._bodenBoegen(M, mehr(7), r * 0.6, r * 0.95, { breite: 0.9, leben: 0.42 });
-      ringe([[0.42, mehr(7)], [0.85, mehr(9)]], (p, w, i, a) => {
-        const h = zw(1.4, 2.6) * gr * (1.15 - 0.4 * a); this._leit(p.clone(), p.clone().add(v3(Math.sin(w) * h * 0.55, h, Math.cos(w) * h * 0.55)), { breite: zw(1, 1.6), leben: 0.4, wild: 0.15, neu: [0, 0.08, 0.17], spitz: true });
+      this._figur(M, r * 0.6, { glut: 0.5, glutDauer: 0.7 }); this._bodenBoegen(M, mehr(7), r * 0.6, r * 0.95, { breite: 0.9, leben: 0.42 });
+      ringe([[0.42, mehr(5)], [0.85, mehr(8)]], (p, w, i, a) => {
+        this._glasblume(p, zw(0.8, 1.15) * gr * (1.15 - 0.3 * a), { n: this._mz(4, 3), steht: 0.36 + 0.03 * i });
         if (a > 0.5) { const q = this._umPunkt(M, w + 0.62, a * r); this._strahl(p.clone().setY(p.y + 0.2), q.setY(q.y + 0.2), { breite: 1.0, leben: 0.26, wild: 0.22, neu: [0, 0.08] }); this._steineLos(p, 2, 4, 0.3); }
       });
       this._funkenB(M.clone().setY(M.y + 0.2), 90, { v0: 5, v1: 14, l1: 0.8, unten: 0.02, boden: M.y }); this.blitzLicht(M.clone().setY(M.y + 0.8), E.lichtHell, 120, 4, 11); this.nachbild?.stoss(0.25);
       if (!this.datei('blitz_explosion', { p: M })) this.ton('blitz', { saat: 6 }, M);
     } else if (E.art === 'gift') {
       this._gasStoss(M, HY ? 16 : Math.round(22 + 18 * this.Q.anzahl), 7.5 * r / 6, { luft: 1.5, l0: 1.6, l1: 2.8, g: 1.25 }); this._faeule(M, r * 0.9, { dauer: 9, tempo: 2.2, glut: 0.1 });
-      this._rundum(M, 6, (w, i) => { if (i % 2 === 0 || this.macht > 0.5) this._gasSchaedel(this._umPunkt(M, w, r * 0.28).add(v3(0, 0.95, 0)), { groesse: 1.7, mehr: 0.15, dauer: 1.1, v: v3(Math.sin(w) * r * 0.85, 0.2, Math.cos(w) * r * 0.85), wachsen: 0.5 }); }, 0.2);
+      ringe([[0.4, mehr(5)], [0.72, mehr(8)], [0.97, mehr(10)]], (p, w, i, a) => this._pilz(p, zw(0.65, 0.95) * gr * (0.8 + 0.6 * a), { steht: 0.5 + 0.05 * (i % 4) + 0.3 * a, platzt: true }));   // drei Pilzkreise schießen auf und platzen reihum
       this._schwarm({ p: M.clone().setY(M.y + 0.8), r: t => 0.6 + (r - 0.6) * glatt(t / 0.6), hoehe: 0.25, n: 1, tempo: 2, dauer: 0.9, ein: 0.05, ab: 0.8 });
       ringe([[0.5, 8], [0.95, 10]], p => this.funkenRegen(p.clone().setY(p.y + 0.2), 6, { richtung: HOCH, buendel: 0.5, v0: 1.5, v1: 5, schwer: 1.3, boden: p.y, breite: 0.016 }));
       if (!this.datei('gift_einschlag', { p: M })) this.ton('brodeln', { dauer: 1, gain: 0.25 }, M);
     } else if (E.art === 'wasser') {
       this._krone(M, 0.9, 1.1, { n: 60, schaum: HY ? 1 : 4, g: 0.9 }); this._ringWelle(M, 0.9, r, E.blut ? 0.7 : 1.15, r / tempo + 0.12, { kante: E.blut ? 0.12 : 0.3 }); this._pfuetze(M, r * 0.4, 10);
-      if (E.blut) { ringe([[0.36, mehr(9)], [0.62, mehr(12)], [0.9, mehr(13)]], (p, w, i, a) => this._lanze(p, w + zw(-0.2, 0.2), { neig: zw(0.55, 0.9), L: zw(1.6, 2.4) * gr * (1.15 - 0.45 * a), r: 0.11 * gr, auf: 0.09, halten: 0.3, ende: 0.35 })); this._blutadern(M, r * 0.95, { dauer: 6, glut: 0.11 }); }
-      else { this._rundum(M, mehr(9), w => this._arm(this._umPunkt(M, w, r * 0.24), w, { L: r * zw(0.42, 0.58) * gr, r: 0.17 * gr, auf: 0.17, halten: 0.03, ende: 0.5 }), -0.1); if (!HY) this._spruehnebel(M, r * 0.35, 4); }
+      if (E.blut) { this._ringWelle(M, 0.9, r * 0.8, 0.5, 0.5, { kante: 0.1 }); this._weltBei(0.3, () => this._ringWelle(M, 0.9, r, 0.7, 0.55, { kante: 0.12 })); ringe([[0.5, mehr(5)], [0.9, mehr(9)]], (p, w, i, a) => this._saeule(p, zw(1.3, 1.9) * gr * (0.8 + 0.4 * a), 0.34 * gr, { haengt: 0.3 })); this._blutadern(M, r * 0.95, { dauer: 6, glut: 0.11 }); this._weltBei(r / tempo + 0.35, () => this._rundum(M, this._mz(3, 3), w => this._blutHeim(this._umPunkt(M, w, r * 0.7).setY(M.y + 0.5), 1, { nach: 0 }))); }
+      else { ringe([[0.45, mehr(5)], [0.92, mehr(8)]], (p, w, i, a) => this._saeule(p, zw(1.5, 2.1) * gr * (0.75 + 0.45 * a), 0.42 * gr, { haengt: 0.28 })); if (this._ab(8)) this._rund(M, this._ab(12) ? 3 : 2, r * 0.75, (p, i, w) => this._walSprung(p, { g: 0.85 * gr, h: 1.7 * gr, weit: 1.3 * gr, quer: v3(Math.cos(w), 0, -Math.sin(w)), warte: 0.1 + 0.1 * i, laut: 0.3 }), true); if (!HY) this._spruehnebel(M, r * 0.35, 4); }
       if (!this.datei(E.blut ? 'blut_ring' : 'wasser_einschlag', { p: M })) { this.ton('platsch', { gross: 1, gain: 0.5 }, M); this.ton('woge', { dauer: 0.7, gain: 0.3 }, M); }
     } else if (E.art === 'erde') {
       this.erd.risse.setzen({ p: M, radius: r * 0.75, dauer: 9, auf: 0.2, flaeche: 0.8, glut: 0.8, kuehl: 0.9 }); this._stoss(M, 1.4, { breit: 1.6, staub: 0.8 });
       ringe(HY ? [[0.42, 4], [0.9, 7]] : [[0.42, mehr(8)], [0.9, mehr(12)]], (p, w, i, a) => this._spitzeAus(p, { ...(i % 3 === 1 && !HY ? { platte: true, dreh: w, breite: zw(0.8, 1.2) * gr } : {}), richtung: v3(Math.sin(w), 0, Math.cos(w)), kipp: zw(0.45, 0.75), r: zw(0.26, 0.4) * gr, h: zw(1.0, 1.6) * gr, an: 0.09, halt: 0.65, ab: 0.5, stoss: HY ? 0 : 0.8, staub: HY ? 0 : i % 2, krumen: HY ? 3 : 7, splitter: HY ? 1 : 2, leise: i > 1, ohneRiss: a < 0.6, leucht: 1.2, glut: 1.3 }));
-      ringe([[0.66, HY ? 3 : mehr(5)]], (p, w, i) => this._krallenhand(p, w, { g: zw(0.38, 0.5) * gr, halten: 0.45, nackt: true, leise: i > 0, leucht: 1.8 }));
+      ringe([[0.66, HY ? 4 : mehr(6)]], (p, w, i) => (i % 2 && this._ab(4) ? this._bogenAuf(p, 2.5 * gr, { dreh: w, halt: 0.7 }) : this._fialen(p, 1, 0, 1.9 * gr, { offen: false, halt: 0.7 })));
       this._erdRing(M, HY ? 6 : 16, 7, { g: 1.1, r0: r * 0.3 });
       if (!this.datei('erde_explosion', { p: M })) this.ton('fels', { gross: 1, gain: 0.6 }, M); this.ton('rumpeln', { dauer: 1, gain: 0.5 }, M);
     } else {
-      if (E.oel) { this._oelKrone(M.clone().setY(M.y + 0.5), r * 0.5 * gr, 0.44, { dick: 1.4, dreh: 0.9, glut: 1.8 }); }
+      this._rabenStieben(M.clone().setY(M.y + 0.6), mehr(9), { weit: r * 1.05, hoch: 1.7, spann: 0.36 * gr, leben: 1.2, r0: 0.5 }); if (this._ab(8)) this._rund(M, this._ab(12) ? 3 : 2, r * 0.7, (p, i) => this._rabeAuf(p, 1.35 * gr, { hoch: 1.8, warte: 0.2 + 0.07 * i }), true);   // der Schwarm bricht nach allen Seiten aus
+      this._federnStecken(M, this._mz(12, 12), { r0: r * 0.35, r1: r * 0.97, h: 0.8 * gr, dauer: 1.6, flug: r / tempo, offen: true });
       this.flecken.setzen({ p: M, ring: 1, innen: 0.86, radius: t => 0.5 + Math.min(r, t * tempo), dauer: r / tempo + 0.3, glut: 1.9, glutDauer: r / tempo + 0.15, deck: 0.5, farbe: E.fleckRing, wachsen: 0.01 }); this.flecken.setzen({ p: M, radius: r * 0.7, dauer: 10, glut: 0.9, glutDauer: 2.6, farbe: E.fleck, wachsen: 0.3 });
-      ringe([[0.36, mehr(8)], [0.62, mehr(13)], [0.92, mehr(18)]], (p, w, i, a) => this.feld.setzen({ p, hoehe: zw(0.9, 1.9) * gr * (1.2 - 0.45 * a), breit: zw(0.85, 1.4), dauer: zw(0.7, 1.1) + 0.7 * a, ein: 0.06, aus: 0.5 }));
+      ringe([[0.4, mehr(6)], [0.85, mehr(9)]], (p, w, i, a) => this.feld.setzen({ p, hoehe: zw(0.7, 1.3) * gr * (1.2 - 0.45 * a), breit: zw(0.85, 1.4), dauer: zw(0.6, 0.9) + 0.4 * a, ein: 0.06, aus: 0.5 }));
       this.funkenRegen(M.clone().setY(M.y + 0.3), 130, { v0: 5, v1: 15, l1: 1.5, schwer: 0.6, unten: 0.02, boden: M.y, breite: 0.028 }); this.staubRing(M, 12, 8, { g: 1, r0: r * 0.3, farbe: E.rauchT, deck: 0.35 });
       this.blitzLicht(M.clone().setY(M.y + 0.9), E.licht, 70, 3.4, 12); this.nachbild?.stoss(0.25);
       if (!this.datei('feuer_einschlag', { p: M })) this.ton('treffer', { wucht: 1 }, M); this.ton('feuer', { dauer: 1.6, gain: 0.14, knister: 0.08 }, M);
@@ -119,26 +126,29 @@ export const MAGIEBILD = {
     const lage = (t, q) => { const u = Math.min(1, t / fall); return q.copy(A).addScaledVector(zu, u * (0.55 + 0.45 * u)); };   // wird schneller
     this.ton('wusch', { schwer: 1, dauer: fall, gain: 0.5 }, M);
     if (E.art === 'blitz') {
-      // ein Loch reißt im Himmel auf, Leitfäden tasten nach unten, dann schlägt alles auf einmal ein
-      const O = M.clone().add(v3(-flach.x * 2.5, 9.5, -flach.z * 2.5)), k = this.nimm('kugel'); k.U.tempo.value = 3; let n = 0;
+      // hoch über dem Ziel wächst in Rucken ein riesiger Speer aus Glas, hängt, stürzt, bleibt stecken und zerspringt
+      const O = M.clone().add(v3(-flach.x * 3, 7.5, -flach.z * 3)), q = O.clone(), runter = M.clone().sub(O).normalize(), G = 1.9 * gr, WART = fall * 0.72, spur = O.clone(); let u = 0, n = 0, f = 0;
+      const K = this._kristall(() => q, () => runter, () => u, { g: G, n: this._mz(7, 5), flug: () => f * 0.8, welt: true });
       this.lauf((e, dt) => {
-        const u = Math.min(1, e.t / fall); if (e.t > fall + 0.18) { this.gib(k); return false; }
-        const R = (0.15 + 0.85 * glatt(u)) * gr * (e.t > fall ? 1 - (e.t - fall) / 0.18 : 1); k.gruppe.position.copy(O); k.form({ radius: Math.max(0.01, R * (1 + 0.08 * Math.sin(e.t * 40))) });
-        if (dt > 0 && u < 1 && e.t > n * fall / 7) { n++; this._rissStern(O, (1.2 + 2 * u) * gr, 2, { breite: 1.1, leben: 0.24 }); this._leit(O.clone(), O.clone().lerp(this._umPunkt(M, zuf() * 6.28, r * zuf() * 0.7), 0.25 + 0.7 * u), { breite: 0.5 + 0.5 * u, leben: 0.16, wild: 0.18, neu: [0, 0.07] }); }
+        u = Math.min(1, e.t / (WART * 0.85)); K.dreh += dt * (0.8 + 12 * f); K.hell = 0.4 + 0.6 * f; f = Math.max(0, Math.min(1, (e.t - WART) / (fall - WART)));
+        q.copy(O).lerp(M, f * f * (1 - 0.3 * G / O.distanceTo(M))); if (dt > 0 && u < 1 && e.t > n * WART / 5) { n++; this._leit(q.clone(), q.clone().add(v3(zw(-1, 1), zw(-0.6, 0.6), zw(-1, 1)).multiplyScalar(1.6 * gr)), { breite: 1.2, leben: 0.2, wild: 0.2, neu: [0, 0.07] }); this._leit(q.clone(), q.clone().lerp(this._umPunkt(M, zuf() * 6.28, r * zuf() * 0.7), 0.3 + 0.7 * u), { breite: 0.4 + 0.4 * u, leben: 0.16, wild: 0.18, neu: [0, 0.07] }); }
+        if (f > 0 && spur.distanceTo(q) > 1) { this._glasspur(spur.clone(), q.clone(), 0.15 * gr, 0.35); spur.copy(q); }
+        if (e.t >= fall) return false;
       }, true);
-      this._weltBei(fall, () => { this._strahl(O, M.clone(), { breite: 3.2 * gr, leben: 0.5, neu: [0, 0.06, 0.14, 0.24], wild: 0.12 }); for (let i = 0; i < 3; i++) this._strahl(O, this._umPunkt(M, i * 2.09 + zuf(), r * 0.6), { breite: 1.5, leben: 0.4, neu: [0, 0.08, 0.17], wild: 0.15 }); this.kugelEnde(M.clone().setY(M.y + 0.5), { boden: M, r }); });
+      this._weltBei(fall, () => { this._strahl(O, M.clone(), { breite: 2.6 * gr, leben: 0.4, neu: [0, 0.06, 0.14], wild: 0.12 }); this.kugelEnde(M.clone().setY(M.y + 0.5), { boden: M, r }); this._weltBei(0.4, () => K.platzen(6)); });
     } else if (E.art === 'gift') {
-      // ein riesiger Schädel fällt mit offenem Maul, zieht Gas hinter sich her und zerplatzt
-      const q = A.clone(), alt = A.clone(); this._gasSchaedel(A, { groesse: 4.6, mehr: 0.35, dauer: fall / 0.62, v: zu.clone().divideScalar(fall * 0.814), glut: 1.4, wachsen: 0.15 });
+      // eine riesige Knospe fällt, geht im Fallen auf und schlägt als Aasblume ein
+      const q = A.clone(), alt = A.clone(), K = this._knospe(() => q, () => dir, 1.7 * gr, { held: false, n: 8, innen: 4 }); K.g = 0.05; K.glut = 1.4; this._weltBei(fall * 0.45, () => { K.offen = 0.55; });
       const S = this._schwarm({ folgen: () => q, r: 1.6, n: 1, tempo: 2, ein: 0.05, ab: 0.4 });
-      this.lauf((e, dt) => { alt.copy(q); lage(e.t, q); if (e.t >= fall) { S.weg = true; return false; } if (dt > 0) for (let i = 0; i < 3; i++) this._gas(alt.clone().lerp(q, zuf()).add(v3(zw(-0.5, 0.5), zw(0, 0.8), zw(-0.5, 0.5))), { v: v3(zw(-0.4, 0.4), zw(-1, 0.5), zw(-0.4, 0.4)), leben: zw(0.8, 1.5), groesse: [0.5, zw(1.2, 1.9)], deck: 0.5, glut: 0.8, ein: 0.04 }); }, true);
+      this.lauf((e, dt) => { alt.copy(q); lage(e.t, q); K.g = glatt(e.t / 0.2); K.dreh = e.t * 5; if (e.t >= fall) { S.weg = K.weg = true; return false; } if (dt > 0) for (let i = this.anzahl(e, 'rauch', 30, dt); i > 0; i--) this._gas(alt.clone().lerp(q, zuf()).add(v3(zw(-0.9, 0.9), zw(0, 1), zw(-0.9, 0.9))), { v: v3(zw(-0.4, 0.4), zw(-1, 0.5), zw(-0.4, 0.4)), leben: zw(0.8, 1.5), groesse: [0.5, zw(1.2, 1.9)], deck: 0.5, glut: 0.8, ein: 0.04 }); }, true);
       this._weltBei(fall, () => this.einschlag(aufprall, dir, { gross: true, radius: r * 1.25, boden: M }));
     } else if (E.art === 'wasser') {
-      const k = this.wasser.nimm('kugeln'), q = A.clone(), alt = A.clone(), R = 0.95 * gr; if (k) { k.U.fluss.value = 3; k.U.kante.value = 0.22; k.U.schaum.value = E.blut ? 0.4 : 0.9; k.U.wackel.value = 2; }
+      // Blut: ein riesiges Herz fällt und schlägt dabei. Schwarzwasser: ein Wal stürzt aus dem Himmel und taucht in den Boden ein
+      const q = A.clone(), alt = A.clone(), R = 0.95 * gr, H = E.blut ? this._herzAn(() => q, t => 1.35 * gr * glatt(t / 0.2), () => 1 / 0.36, { held: false, prall: () => 1 }) : null;
+      if (!H) this._wal({ p: q, g: 1.7 * gr, leben: fall + 0.22, d: [0.15, 0, 0, 1], tu: s => { s.p.copy(q).addScaledVector(dir, 5 * Math.max(0, s.t - fall)); s.g.setScalar(1.7 * gr * (0.3 + 0.7 * glatt(s.t / 0.22))); this._nachVorn(s.q, dir, 0.8 - s.t * 1.2); s.d[1] = 0.4 * Math.sin(s.t * 13); } });
       this.lauf((e, dt) => {
-        alt.copy(q); lage(e.t, q); if (e.t >= fall) { if (k) this.wasser.gib(k); return false; }
-        k?.form({ p: q, r: R * glatt(e.t / 0.18) * (1 + 0.08 * Math.sin(e.t * 24)) });
-        if (dt > 0) for (let i = this.anzahl(e, 'tr', 260, dt); i > 0; i--) this.tropfen.setzen({ p: alt.clone().lerp(q, zuf()).add(v3(zw(-0.6, 0.6), zw(0, 0.9), zw(-0.6, 0.6)).multiplyScalar(R)), v: dir.clone().multiplyScalar(zw(2, 7)).add(v3(zw(-0.8, 0.8), 0, zw(-0.8, 0.8))), leben: zw(0.5, 0.9), farbe: E.funken, breite: zw(0.014, 0.03), schwer: 1.4, luft: 0.4, streck: 0.06, boden: M.y });
+        alt.copy(q); lage(e.t, q); if (e.t >= fall) { if (H) H.weg = true; return false; }
+        if (dt > 0) for (let i = this.anzahl(e, 'tr', 220, dt); i > 0; i--) this.tropfen.setzen({ p: alt.clone().lerp(q, zuf()).add(v3(zw(-0.6, 0.6), zw(0, 0.9), zw(-0.6, 0.6)).multiplyScalar(R)), v: dir.clone().multiplyScalar(zw(2, 7)).add(v3(zw(-0.8, 0.8), 0, zw(-0.8, 0.8))), leben: zw(0.5, 0.9), farbe: E.funken, breite: zw(0.014, 0.03), schwer: 1.4, luft: 0.4, streck: 0.06, boden: M.y });
       }, true);
       this._weltBei(fall, () => this.einschlag(aufprall, dir, { gross: true, radius: r * 1.25, boden: M }));
     } else if (E.art === 'erde') {
@@ -153,19 +163,21 @@ export const MAGIEBILD = {
         return da ? undefined : false;
       }, true);
       this._weltBei(fall + 0.02, () => {
-        this._krallenkreis(M, this._mz(4, 3), { ring: r * 0.42, g: 0.62 * gr, halten: 0.8, nackt: true, leucht: 1.9 }); this._rundum(M, this._mz(5, 3), (w, i) => this._spitzeAus(this._umPunkt(M, w, r * 0.72), { grab: i % 3, richtung: v3(Math.sin(w), 0, Math.cos(w)), kipp: zw(0.3, 0.6), dreh: w, breite: 0.85, dicke: 0.35, h: zw(1.1, 1.5) * gr, an: 0.1, halt: 1.6, ab: 0.6, staub: 1, leise: true, ohneRiss: true, leucht: 1.2 }), 0.8);
+        // um den Einschlag wächst ein Chor: Bögen im Kreis, dazwischen Fialen, auf 12 der Giebel
+        const n = this._mz(4, 3), RG = this._rang(); this._rundum(M, n, w => this._bogenAuf(this._umPunkt(M, w, r * 0.62), 2.7 * gr, { dreh: w, halt: 1.3, warte: 0.06, kipp: 0.05 }), 0.6); this._fialen(M, n, r * 0.8, 2.1 * gr, { warte: 0.14, halt: 1.3 }); if (RG > 2) this._giebel(M.clone().addScaledVector(flach, r * 0.5), this._sicht(M, 6), { warte: 0.12, halt: 1.3 });
         this.nachbild?.stoss(0.35); if (!this.datei('erde_explosion', { p: M })) this.ton('fels', { gross: 1, gain: 0.8 }, M);
       });
     } else {
-      // eine schwarze Sonne mit brennendem Schweif
-      const k = this._kugelNimm(), fl = this.nimm('kugel'), oel = E.oel ? this._oelNimm() : null, wem = oel?.wem, L = this.licht(E.licht, 12), q = A.clone(), alt = A.clone(), blick = v3(), zur = dir.clone().negate(), R = 0.62 * gr;
-      fl.U.tempo.value = 2.2; fl.U.kraft.value = 1.05; fl.U.rauch.value = 1.6; k.U.laden.value = 1; if (oel) { oel.U.flug.value = 1; oel.U.glut.value = 1.4; oel.U.dick.value = 1.3; }
+      // der große Rabe stürzt mit angelegten Schwingen aus dem Himmel und zieht Glut und Rauch hinter sich her
+      const fl = this.nimm('kugel'), L = this.licht(E.licht, 12), q = A.clone(), alt = A.clone(), blick = v3(), zur = dir.clone().negate(), S = 1.35 * gr;
+      fl.U.tempo.value = 2.2; fl.U.kraft.value = 0.9; fl.U.rauch.value = 1.6;
+      this.gest.rabe.neu({ p: q, g: 0.05, leben: fall + 0.02, leucht: 1.8, d: [0.14, 0, 0, 0], tu: s => { const an = glatt((s.t - fall * 0.3) / (fall * 0.35)); s.p.copy(q); s.g.setScalar(S * glatt(s.t / 0.2) + 0.01); this._nachVorn(s.q, dir, 0.25 * Math.sin(s.t * 5)); s.d[1] = 0.45 - 0.35 * an + 0.35 * Math.sin(s.t * 17) * (1 - an); s.d[2] = 0.3 * (1 - an); s.d[3] = 0.75 * an; } });
+      if (this._ab(6)) this._rabenStieben(A, this._mz(2, 6), { weit: 7, hoch: -6, spann: 0.3 * gr, leben: fall + 0.3, r0: 0.7, richtung: flach.clone().multiplyScalar(2) });
       this.lauf((e, dt) => {
-        alt.copy(q); lage(e.t, q); if (e.t >= fall) { this._kugelGib(k); this.gib(fl); if (oel) this._oelGib(oel, wem); L.aus(); return false; }
-        const rr = R * glatt(e.t / 0.2) + 0.01; k.setzen(q, rr); k.U.zeit.value += dt * 2.6; fl.gruppe.position.copy(q); fl.gruppe.lookAt(blick.copy(q).add(dir)); fl.form({ radius: rr * 1.5, schweif: Math.min(1.9, e.t * 6) });
-        if (oel?.wem === wem && oel) { oel.mesh.position.copy(q); oel.U.zeit.value += dt * 1.25; oel.U.radius.value = rr * 1.1; oel.U.zur.value.copy(zur); oel.U.laenge.value = Math.min(4, e.t * 9); oel.U.deck.value = glatt(e.t / 0.1); }
+        alt.copy(q); lage(e.t, q); if (e.t >= fall) { this.gib(fl); L.aus(); return false; }
+        const rr = 0.2 * S * glatt(e.t / 0.2) + 0.01; fl.gruppe.position.copy(q).addScaledVector(zur, S * 0.6); fl.gruppe.lookAt(blick.copy(fl.gruppe.position).add(dir)); fl.form({ radius: rr, schweif: Math.min(1.9, e.t * 6) });
         L.setzen(q, 9 * this.nachtF());
-        if (dt > 0) { for (let i = this.anzahl(e, 'f', 130, dt); i > 0; i--) this.funken.setzen({ p: alt.clone().lerp(q, zuf()).add(v3(zw(-0.5, 0.5), zw(-0.2, 0.6), zw(-0.5, 0.5))), v: v3(zw(-1, 1), zw(0, 3), zw(-1, 1)), leben: zw(0.5, 1.1), farbe: this.funkeFarbe(0.6), breite: zw(0.012, 0.026), schwer: 0.3, luft: 1 }); if (zuf() < 0.5) this.ballen.setzen({ p: q.clone().addScaledVector(zur, zw(0.8, 1.8)), v: v3(zw(-0.2, 0.2), zw(0.1, 0.5), zw(-0.2, 0.2)), leben: zw(1.2, 2), groesse: [0.6, zw(1.3, 1.9)], deck: 0.4, farbe: E.rauchT, glut: 0.35, glutAb: 0.6, luft: 0.8, ein: 0.08 }); }
+        if (dt > 0) { for (let i = this.anzahl(e, 'f', 150, dt); i > 0; i--) this.funken.setzen({ p: alt.clone().lerp(q, zuf()).add(v3(zw(-1, 1), zw(-0.3, 0.6), zw(-1, 1)).multiplyScalar(0.7 * S)), v: v3(zw(-1, 1), zw(0, 3), zw(-1, 1)), leben: zw(0.5, 1.1), farbe: this.funkeFarbe(0.6), breite: zw(0.01, 0.022), schwer: 0.3, luft: 1 }); if (zuf() < 14 * dt) this._federnFallen(q, 1, { weit: 0.8, h: 0.5, leben: 1.5 }); if (zuf() < 0.4) this.ballen.setzen({ p: q.clone().addScaledVector(zur, zw(0.8, 1.8)), v: v3(zw(-0.2, 0.2), zw(0.1, 0.5), zw(-0.2, 0.2)), leben: zw(1.2, 2), groesse: [0.5, zw(1.1, 1.6)], deck: 0.35, farbe: E.rauchT, glut: 0.35, glutAb: 0.6, luft: 0.8, ein: 0.08 }); }
       }, true);
       this._weltBei(fall, () => this.einschlag(aufprall, dir, { gross: true, radius: r * 1.2, boden: M, brand: 1.6 }));
     }

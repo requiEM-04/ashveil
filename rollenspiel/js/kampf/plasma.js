@@ -1,44 +1,40 @@
-// Blitzkugel (Dunkle Blitze): kleines schwarzes Loch. Der Kern verschluckt alles Licht, darum ein dünner Lichtring und eine schräge Scheibe
-// aus stürzendem Licht, außen schwarzer Rauch.
+// Blitz aus Glas in klein (Dunkle Blitze, in der Hand und als Marke): ein Stern aus Splittern um einen hellen Kern. Er dreht sich nicht,
+// er springt ein paar Mal je Sekunde in eine neue Gestalt.
 // Gleiche Schnittstelle wie feuerKoerper (gruppe, mesh, U, form), damit alle Zauber sie statt der Flamme nehmen können.
 import * as T from 'drei';
 import { blatt, vormult, tafel, kameraHoch, clip, sichtTiefe } from './bilderbuch.js?v=n0.130';
 import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.130';
 import { farbeSetzen } from './elementfarben.js?v=n0.130';
-const { Fn, uniform, uv, texture, varying, modelWorldMatrix, vec2, vec3, vec4, float, clamp, max, exp, length, smoothstep, sqrt, sin, cos, atan } = T.TSL;
+const { Fn, uniform, uv, texture, varying, modelWorldMatrix, vec2, vec3, vec4, float, max, min, abs, exp, length, smoothstep, sin, cos, atan } = T.TSL;
 
 export const PLASMA = { zeit: uniform(0) };
-const GEO = new T.PlaneGeometry(1, 1), RAND = 3.1;   // Tafel reicht bis 3,1 Radien (Hof und Rauch)
+const GEO = new T.PlaneGeometry(1, 1), RAND = 3.1;   // Tafel reicht bis 3,1 Radien (Splitter und Hof)
 
 export function plasmaKoerper(o = {}) {
   const U = { deck: uniform(1), kraft: uniform(1), alter: uniform(0), saat: uniform(0), rauch: uniform(1), tempo: uniform(1), zeit: PLASMA.zeit, radius: uniform(o.radius ?? 0.2), hoehe: uniform(1), schweif: uniform(0), breite: uniform(1), farbe: uniform(new T.Color('#7a2cff')), kern: uniform(new T.Color(2.2, 0.8, 5.6)) };
-  const { t: KRUSTE } = blatt('kruste'), { t: FIGUR } = blatt('blitzfigur');
+  const { t: KRUSTE } = blatt('kruste');
   const m = vormult(new T.MeshBasicNodeMaterial({ side: T.DoubleSide, forceSinglePass: true })); m.toneMapped = false;
   const mitte = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).xyz;
   const welt = tafel(mitte, kameraHoch(), uv().sub(0.5), vec2(U.radius.mul(RAND * 2)), U.radius.mul(0.8));
   const vT = varying(sichtTiefe(welt));
   m.vertexNode = clip(welt);
+  // Kranz aus n Splittern: je Fach ein schmaler Drachen vom Kern nach außen, dick bei einem Viertel, spitz am Ende.
+  // Gibt innen (> 0 im Glas), Seite der Kante (−1..1) und Lage auf dem Splitter (0 Kern, 1 Spitze) zurück
+  const zufall = x => sin(x.mul(127.1)).mul(43.7).fract();
+  const kranz = (p, r, n, saat, lang, breit) => {
+    const w = atan(p.y, p.x).div(6.2832).add(zufall(saat)).fract().mul(n), k = w.floor(), h = zufall(k.add(saat.mul(3.1))), h2 = zufall(k.mul(1.7).add(saat).add(0.3)), dw = w.sub(k).sub(0.5).add(h2.sub(0.5).mul(0.35)).mul(6.2832 / n);
+    const a = r.mul(cos(dw)), b = r.mul(sin(dw)), l = h.mul(0.7).add(0.5).mul(lang), u = a.div(l), dick = min(u.div(0.26), float(1).sub(u).div(0.74)).max(0).mul(h2.mul(0.5).add(0.65)).mul(breit);
+    return { innen: dick.sub(abs(b)), seite: b.div(dick.max(0.01)), u };
+  };
   m.colorNode = Fn(() => {
-    const p = uv().sub(0.5).mul(RAND * 2), z = U.zeit.mul(U.tempo.mul(0.4).add(0.4)).add(U.saat.mul(3.7));
-    const n = texture(KRUSTE, p.mul(0.16).add(vec2(z.mul(0.13), z.mul(-0.09)))), r = length(p), rr = r.add(n.w.sub(0.5).mul(0.7)).add(n.y.sub(0.5).mul(0.35));
-    // Schatten des Lochs (r < 0,8) deckt voll, dicht darum der Lichtring. Schwach zucken zwei Blitzfiguren über die Haut (alle 0,09 s neu)
-    const tief = sqrt(clamp(float(1).sub(r.mul(r)), 0.0, 1)), s = p.div(tief.add(1)), sprung = z.mul(11).floor(), quad = v => v.mul(v);
-    const c1 = cos(sprung.mul(2.4)), i1 = sin(sprung.mul(2.4)), q = vec2(s.x.mul(c1).sub(s.y.mul(i1)), s.x.mul(i1).add(s.y.mul(c1)));
-    const netz = texture(FIGUR, q.mul(0.36).add(0.5).add(vec2(sprung.mod(3), 0)).div(vec2(3, 2))).y.mul(smoothstep(1.0, 0.7, r));
-    // Scheibe aus stürzendem Licht: schräg gelegt, vorn läuft sie über das Loch, hinten verschwindet sie dahinter; eine Seite ist heller (sie kommt auf uns zu)
-    const w = sin(U.saat.mul(9)).mul(0.5), cw = cos(w), sw = sin(w), d = vec2(p.x.mul(cw).sub(p.y.mul(sw)), p.x.mul(sw).add(p.y.mul(cw)).mul(4.2)), re = length(d), wi = atan(d.y, d.x).div(6.2832);
-    const faser = texture(KRUSTE, vec2(wi.mul(3).add(re.mul(0.35)).sub(z.mul(0.8)), re.mul(0.22))).level(1);
-    const vorn = max(smoothstep(0.1, -0.1, d.y), smoothstep(0.8, 0.9, r)), scheibe = smoothstep(0.95, 1.2, re).mul(smoothstep(2.7, 1.1, re)).mul(faser.w.mul(1.5).add(faser.x.mul(0.8)).sub(0.25).max(0)).mul(vorn).mul(d.x.div(re.add(0.1)).mul(0.65).add(0.85));
-    const zuck = sin(z.mul(53)).mul(0.12).add(0.9), kmax = max(U.kern.r, max(U.kern.g, U.kern.b)), heiss = vec3(U.kern).mul(0.5).add(kmax.mul(0.3));
-    const ring = exp(quad(r.sub(0.86)).mul(-700)).mul(0.95).add(exp(quad(r.sub(0.92)).mul(-60)).mul(0.12)).mul(n.w.mul(0.7).add(0.6));
-    const hof = exp(r.sub(0.8).max(0).mul(-3.4)).mul(smoothstep(RAND, 1.4, r)).mul(smoothstep(0.78, 0.95, r));
-    // Loch ganz dicht, außen schwarzer Rauch in Fetzen
-    const dicht = max(smoothstep(0.88, 0.8, r).mul(0.985), clamp(smoothstep(1.9, 0.75, rr).mul(0.85), 0, 0.85).mul(U.rauch.min(1)));
-    const c = heiss.mul(ring.add(scheibe.mul(0.3))).mul(zuck)
-      .add(vec3(U.farbe).mul(hof.mul(0.3).mul(n.w.mul(0.9).add(0.35)).add(scheibe.mul(0.6)).add(netz.mul(0.06))))
-      .mul(U.kraft).mul(UMGEBUNG.mul(0.5).add(0.9));
+    const p = uv().sub(0.5).mul(RAND * 2), z = U.zeit.mul(U.tempo.mul(0.4).add(0.4)).add(U.saat.mul(3.7)), sprung = z.mul(6).floor().mod(61), r = length(p), n = texture(KRUSTE, p.mul(0.3).add(vec2(sprung.mul(0.37), z.mul(0.2))));
+    const A = kranz(p, r, 6, sprung.add(1.3), 2.35, 0.36), B = kranz(p, r, 7, sprung.add(7.9), 1.6, 0.3), ka = smoothstep(0.0, 0.035, A.innen), kb = smoothstep(0.0, 0.035, B.innen).mul(float(1).sub(ka));
+    // jede Seite der Kante anders hell, am Rand eine feine Linie, innen läuft der Blitz durchs Glas
+    const glas = (K, st) => smoothstep(-0.15, 0.15, K.seite).mul(0.55).add(0.2).add(exp(K.innen.mul(-26)).mul(0.5)).add(smoothstep(0.35, 0.8, n.w).mul(0.5)).mul(float(1.15).sub(K.u.mul(0.6))).mul(st);
+    const hell = ka.mul(glas(A, 1)).add(kb.mul(glas(B, 0.6))), kern = exp(r.mul(r).mul(-5)), hof = exp(r.mul(-1.9)).mul(smoothstep(RAND, 1.2, r));
+    const kmax = max(U.kern.r, max(U.kern.g, U.kern.b)), heiss = vec3(U.kern).mul(0.5).add(kmax.mul(0.3)), c = vec3(U.farbe).mul(hell.mul(1.1).add(hof.mul(0.22))).add(heiss.mul(kern.mul(0.55).add(hell.mul(hell).mul(0.16)))).mul(U.kraft).mul(UMGEBUNG.mul(0.5).add(0.9));
     const f = smoothstep(0, 1, szeneTiefe().sub(vT).div(U.radius.mul(0.6).max(0.03))).mul(smoothstep(0.25, 0.9, vT)).mul(U.deck);
-    return vec4(c.mul(f), dicht.mul(f));
+    return vec4(c.mul(f), max(ka, kb).mul(0.93).max(kern.mul(0.6)).mul(f));
   })();
   const gruppe = new T.Group(), mesh = new T.Mesh(GEO, m); mesh.frustumCulled = false; mesh.renderOrder = 28; gruppe.add(mesh);
   const K = { gruppe, mesh, U, art: 'plasma', faerben: E => { farbeSetzen(U.farbe, E.licht); farbeSetzen(U.kern, E.blitzKern); } };

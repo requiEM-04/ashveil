@@ -66,7 +66,7 @@ export const ELEMENTE = {
     fleckHeiss: [0.55, 0.3, 1.0], fleckWeiss: [0.85, 0.78, 1.0],
     fleckRuss: [0.008, 0.007, 0.012], fleckRand: [0.05, 0.04, 0.065], fleckAsche: [0.24, 0.23, 0.27],
     schweif: '#5a20c0', schweifGrund: [0.008, 0.003, 0.022], bildrand: '#14042e',
-    blitzKern: [2.2, 0.8, 5.6], blitzHuelle: '#07010f', blitzMitte: '#9a6cff', blitzHuelleDeck: 1.25, blitzHuelleWeich: 2.6, blitzDunkel: 1,   // schwarze Hülle kräftig und breiter (Rückmeldung 10.12.); blitzDunkel: nach dem Einschlag schwarze Mitte mit glühenden Rändern
+    blitzKern: [2.2, 0.8, 5.6], blitzHuelle: '#07010f', blitzMitte: '#9a6cff', blitzHuelleDeck: 0.5, blitzHuelleWeich: 2.2, blitzDunkel: 0,   // heller Kern statt schwarzer Risse (Rückmeldung 25.12.: „warum schwarzes Loch“)e Mitte mit glühenden Rändern
     koerperGlut: [0.55, 0.25, 1.0], verkohlen: 0.35,
     einfrieren: {
       akzent: '#7a2cff', weite: [0.87, 0.963],

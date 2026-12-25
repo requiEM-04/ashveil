@@ -1,18 +1,17 @@
 // Pesthauch, Bild-Bausteine: was das Gas zur Seuche macht (die Zauber selbst stehen in gift.js).
 //   Schwarm   Schmeißfliegen: umkreisen Hand, Geschoss, Wolke und Vergiftete, ziehen im Flug hinterher. Alle Fliegen in einem Aufruf,
 //             die Bahn rechnet der Eckpunkt, das Spiel schiebt je Schwarm nur Mitte, Weite und Zahl.
-//   Schädel   Bildfolge „schaedel“ (eigene Simulation, sim/schaedel.py): Gas quillt zu einem Totenschädel, der Kiefer reißt auf, er zerfliegt
 //   Fäulnis   schwarze Adern kriechen langsam über den Boden (Verästelung aus blitzfiguren.js, nur langsam und dunkel)
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, GIFTBILD); Konstruktor: this._giftbildPools(szene); bereit(): this._giftbildLeeren();
 //   bild(): this._giftbildSchritt(welt, dt). Alles nicht gespiegelt, nur von anderen Bild-Modulen gerufen.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.130';
+import { UMGEBUNG } from './feuer.js?v=n0.130';
 import { farbeSetzen } from './elementfarben.js?v=n0.130';
 import { ELEMENTE } from './elemente.js?v=n0.130';
-import { vormult, clip, sichtTiefe, bildFolge, tafel, kameraHoch, BLAETTER } from './bilderbuch.js?v=n0.130';
+import { vormult, clip, sichtTiefe } from './bilderbuch.js?v=n0.130';
 import { zuf } from './teilchen.js?v=n0.130';
 
-const { Fn, float, vec2, vec3, vec4, uniform, uniformArray, uv, attribute, varying, int, smoothstep, mix, pow, abs, max, sin, cos, normalize, cross, length, step, clamp, cameraPosition, modelWorldMatrix } = T.TSL;
+const { Fn, float, vec2, vec3, vec4, uniform, uniformArray, uv, attribute, varying, int, smoothstep, abs, max, sin, cos, normalize, cross, length, step, cameraPosition } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -66,39 +65,13 @@ class Schwarm {
   sichten() { this.mesh.visible = this.frei.includes(false); }
 }
 
-// ---------- Schädel aus Gas ----------
-// Zeit der Bildfolge: quillt schnell hoch, reißt den Kiefer auf, steht kurz im Schrei und zerfliegt langsam (Bild je Anteil der Dauer)
-const SCHREI = [[0, 0], [0.16, 9], [0.32, 19], [0.52, 27], [1, 47]];
-const bildBei = u => { for (let i = 1; i < SCHREI.length; i++) if (u <= SCHREI[i][0]) { const [a, x] = SCHREI[i - 1], [b, y] = SCHREI[i]; return x + (y - x) * (u - a) / (b - a); } return SCHREI.at(-1)[1]; };
-class Gasschaedel {
-  constructor(szene) {
-    const U = this.U = { bild: uniform(0), groesse: uniform(1), deck: uniform(0), glut: uniform(1), seite: uniform(1), gas: uniform(new T.Color()), schein: uniform(new T.Color()), heiss: uniform(new T.Color()) };
-    const m0 = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).xyz, steil = normalize(mix(vec3(0, 1, 0), kameraHoch(), 0.6)), q = uv();
-    const welt = Fn(() => tafel(m0, steil, vec2(q.x.sub(0.5).mul(U.seite), q.y.sub(0.5)), vec2(U.groesse, U.groesse), U.groesse.mul(0.12)))();
-    const tiefe = varying(sichtTiefe(welt)), m = vormult(new T.MeshBasicNodeMaterial({ side: T.DoubleSide, forceSinglePass: true }));
-    m.vertexNode = clip(welt);
-    m.colorNode = Fn(() => {
-      const s = bildFolge('schaedel', q, U.bild).toVar(), licht = clamp(s.z.div(max(s.x, 0.02)), 0, 1);
-      // schwarzgrüner Leib, der Himmel streift nur Stirn und Jochbein; der Rachen glüht und leuchtet von innen durch den Rauch
-      const leib = vec3(U.gas).mul(pow(licht, 2.2).mul(3.4).add(0.06)).mul(UMGEBUNG.mul(0.8).add(0.35)).mul(s.x);
-      const innen = vec3(U.schein).mul(s.w.mul(1.5).add(pow(licht, 3).mul(s.x).mul(0.12))).mul(U.glut), rachen = vec3(U.heiss).mul(s.y.mul(1.6)).mul(U.glut);
-      const f = smoothstep(0, U.groesse.mul(0.14).min(0.7), szeneTiefe().sub(tiefe)).mul(smoothstep(0.4, 1.4, tiefe)).mul(U.deck);
-      return vec4(leib.add(innen).add(rachen).mul(f), clamp(s.x.mul(1.08), 0, 1).mul(f));
-    })();
-    m.depthTest = false;
-    this.mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 27; this.mesh.position.set(0, -480, 0); szene.add(this.mesh);
-    this.frei = true;
-  }
-}
-
 export const GIFTBILD = {
   _giftbildPools(szene) {
     this.fliegen = new Schwarm(szene, this.Q.anzahl < 0.5 ? 20 : 30);
-    this.schaedel = Array.from({ length: 5 }, () => new Gasschaedel(szene));
   },
   _giftbildLeeren() {
     for (let i = 0; i < GRUPPEN; i++) this.fliegen.gib(i);
-    this.fliegen.sichten(); for (const s of this.schaedel) { s.frei = true; s.mesh.visible = false; }
+    this.fliegen.sichten();
   },
   _giftbildSchritt() { this.fliegen.sichten(); },
   // Schwarm um einen Punkt: folgen() oder p; r Weite (m, Zahl oder Funktion der Zeit), hoehe Anteil, n Anteil der Fliegen (0..1), tempo,
@@ -119,23 +92,6 @@ export const GIFTBILD = {
       if (ende >= 0 && k <= 0) { S.gib(i); h.u = 1; return false; }
     }, welt);
     return h;
-  },
-  // Schädel aus Gas bei p (Mitte des Kopfes): groesse m (Kantenlänge der Tafel, der Kopf füllt gut die Hälfte), dauer s,
-  // v: treibt (m/s), wachsen: Anteil, um den er im Schrei größer wird
-  _gasSchaedel(p, { groesse = 2.4, dauer = 1.3, v = null, glut = 1, deck = 1, wachsen = 0.25, warte = 0, mehr = 0.35 } = {}) {
-    const s = this.schaedel.find(x => x.frei), E = this.element; if (!s) return;
-    s.frei = false; const U = s.U, G = E.gas ?? ELEMENTE.pesthauch.gas, tag = klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1), ort = p.clone();
-    U.gas.value.setRGB(...G.farbe.map((x, i) => x + ((G.tag?.[i] ?? x) - x) * tag)); farbeSetzen(U.schein, E.rauchGlut); farbeSetzen(U.heiss, E.glut);
-    U.seite.value = zuf() < 0.5 ? -1 : 1; U.deck.value = 0; s.mesh.position.copy(ort); s.mesh.visible = false; groesse *= this._ms(mehr); glut *= 1 + 0.3 * this.macht;   // Schädel wachsen mit der Stufe
-    this.lauf((e, dt) => {
-      if (s.frei) return false;
-      const t = e.t - warte, u = t / dauer; if (t < 0) return;
-      if (u >= 1) { s.frei = true; s.mesh.visible = false; return false; }
-      if (v && dt > 0) ort.addScaledVector(v, dt * (1 - 0.6 * u));
-      s.mesh.visible = true; s.mesh.position.copy(ort);
-      U.bild.value = Math.min(BLAETTER.schaedel.sp * BLAETTER.schaedel.ze - 1, bildBei(u)); U.groesse.value = groesse * (1 + wachsen * glatt((u - 0.12) / 0.45));
-      U.deck.value = deck * Math.min(1, u / 0.03) * (1 - glatt((u - 0.7) / 0.3)); U.glut.value = glut * (1 + 0.15 * Math.sin(t * 31)) * (1 - glatt((u - 0.5) / 0.2));
-    }, true);
   },
   // Fäulnis: schwarze Adern kriechen in etwa einer Sekunde vom Bodenpunkt nach außen, giftige Spitzen, dann tot und dunkel
   _faeule(p, radius, { dauer = 9, tempo = 1.3, glut = 0.13 } = {}) {

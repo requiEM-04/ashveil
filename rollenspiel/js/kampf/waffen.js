@@ -1771,25 +1771,6 @@ export class Waffen {
       alt[id] = cd[k];
     }
   }
-  // Ulti Blutmond: trifft alle in r m, Blutende je Stapel mehr; der Held saugt einen Teil als Leben auf
-  blutmond() {
-    const F = this.E.zauber.f, f = this.steuerung.fuss.clone();
-    this.ulti = 0;
-    const g = this.geste('blutmond');
-    if (g) this.held.spiele(g.clip, { von: g.von / 30, voll: true, ein: 0.06, aus: 0.35, tempo: g.tempo });
-    else this.held.spiele('Zauber_Ulti', { voll: true, ein: 0.08, aus: 0.35, tempo: 1.6 });
-    this.effekte.wucht?.({ wackeln: 10 }); this.bassKit('schlag', 1.4);
-    let summe = 0; const ziele = [];
-    for (const t of this.puppen.liste) {
-      if (t.tot || Math.hypot(t.p.x - f.x, t.p.z - f.z) > F.r) continue;
-      const s = F.platzen + F.jeStapel * (t.blut?.n || 0); t.blut = null;
-      ziele.push(t.rumpf.clone());
-      this.treffer(t, s, { punkt: t.rumpf.clone(), wucht: 1.0, art: 'blut', krit: true });
-      summe += s;
-    }
-    this.zauberbild.blutmond(f, ziele, this.brustF());   // Mond über dem Helden, Fontänen, Fäden zu ihm (blutbild.js)
-    if (summe > 0) this.fk.heilen(Math.round(summe * F.saugen));
-  }
   // je Bild (Welt-Zeit): Wolken, Gift-Schaden im Takt, Stapel verfallen, Schwächung
   giftZustand(dW) {
     if (dW <= 0) return;
@@ -2243,10 +2224,11 @@ export class Waffen {
   }
 
   ultiStart() {
-    if (this.blutArt) return this.blutmond();
-    const h = this.held, s = this.steuerung, U = ULTI;
-    const mitte = this.ultiPunkt() || s.fuss.clone();
-    const ab = t => Math.hypot(t.p.x - mitte.x, t.p.z - mitte.z);
+    const h = this.held, s = this.steuerung, U = ULTI, blut = this.blutArt;
+    let mitte = this.ultiPunkt() || s.fuss.clone();
+    // Blut: das Herz hängt höchstens 9 m vor dem Helden, getroffen wird wie bisher rund um ihn
+    if (blut) { const v = V(mitte.x - s.fuss.x, 0, mitte.z - s.fuss.z), l = v.length(); if (l > 9) mitte = this.boden(V(s.fuss.x + v.x / l * 9, s.fuss.y + 2, s.fuss.z + v.z / l * 9), 30) || s.fuss.clone().addScaledVector(v, 9 / l); }
+    const um = blut ? s.fuss.clone() : mitte, ab = t => Math.hypot(t.p.x - um.x, t.p.z - um.z);
     const R = this.E.zauber.f.r ?? U.r;
     const ziele = this.puppen.liste.filter(t => !t.tot && ab(t) < R && Math.abs(t.p.y - mitte.y) < 3).sort((a, b) => ab(a) - ab(b));
     const weit = Math.hypot(mitte.x - s.fuss.x, mitte.z - s.fuss.z);
@@ -2269,10 +2251,10 @@ export class Waffen {
     // Pesthauch: Ausbruch 0,22 s nach dem Ruck, das Gas rollt mit 8 m/s nach außen
     // Schwarzwasser (Sturzflut): Treffer in ultiBild, wenn die Wand ankommt (griff.flut.zeit)
     // Grabeserde (Grabeinsturz): Einsinken und Herausstoßen in grabBild nach griff.grab.zeit(i)
-    const treffer = blitz || wasser || erde ? [] : ziele.map((t, i) => ({ t: gift ? U.los + 0.22 + ab(t) / 8 : U.los + ab(t) / U.welle + i * 0.05, puppe: t, d: ab(t) }));
+    const treffer = blitz || wasser && !blut || erde ? [] : ziele.map((t, i) => ({ t: blut ? U.los + 0.12 + i * 0.04 : gift ? U.los + 0.22 + ab(t) / 8 : U.los + ab(t) / U.welle + i * 0.05, puppe: t, d: ab(t) }));
     const marken = blitz ? ziele.map((t, i) => ({ t: U.kerbe + i * kerbeAb, puppe: t })) : [];
-    this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, ziele, kino: false, los: false, rs: blitz ? { los: false, i: 0 } : null, griff, gift, wolke: false, wasser, geflutet: new Set(),
-      grab: erde ? ziele.map((t, i) => ({ t, zeit: griff?.grab?.zeit(i) ?? { sinken: 0.25 + i * 0.06, raus: 2.65 } })) : null };
+    this.ultiNun = { t: 0, mitte, blick, weit, treffer, marken, ziele, kino: false, los: false, rs: blitz ? { los: false, i: 0 } : null, griff, gift, blut, wolke: false, wasser, geflutet: new Set(),
+      grab: erde ? ziele.map((t, i) => ({ t, zeit: griff?.grab?.zeit(i) ?? { sinken: 0.4 + i * 0.06, raus: 2.8 } })) : null };
     this.ulti = 0;
     const fz = this.zeit.anmelden(U.frost, U.los);
     this.beiUlti?.({ frost: U.frost, los: U.los, id: fz.id, von: fz.von });   // Mitspieler frieren mit ein
@@ -2319,6 +2301,8 @@ export class Waffen {
       const t = z.puppe; if (t.tot) continue;
       const r = V(t.p.x - u.mitte.x, 0, t.p.z - u.mitte.z); if (r.lengthSq() < 1e-4) r.set(0, 0, 1); r.normalize();
       if (u.gift) { const F = this.E.zauber.f; this.treffer(t, F.schaden, { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 0.7, art: 'zauber', stapel: F.stapel }); continue; }
+      // Blut: Blutende je Stapel mehr, der Held bekommt einen Teil als Leben zurück
+      if (u.blut) { const F = this.E.zauber.f, s = F.platzen + F.jeStapel * (t.blut?.n || 0); t.blut = null; this.treffer(t, s, { punkt: t.rumpf.clone(), richtung: r, wucht: 1.0, art: 'blut', krit: true }); this.fk.heilen(Math.round(s * F.saugen)); continue; }
       this.treffer(t, Math.round((this.E.zauber.f.ausbruch ?? 75) * (1 - 0.5 * z.d / RA)), { krit: z.d < 3, punkt: t.rumpf.clone(), richtung: r, wucht: 1.2, art: 'zauber' });
     }
     // Sturzflut: wer im Bogen ±halb steht, wenn die Wand ihn erreicht: Schaden, Stoß zum Helden, hochgeworfen, liegt umwerfen s
@@ -2329,7 +2313,7 @@ export class Waffen {
         const dx = t.p.x - W.m.x, dz = t.p.z - W.m.z, d = Math.hypot(dx, dz);
         if (d > W.r0 + 1 || Math.abs(t.p.y - W.m.y) > 4) continue;
         if (d > 0.8 && Math.abs(wd(Math.atan2(dx, dz), W.richtung)) > W.halb + Math.atan2(t.radius ?? 0.35, d)) continue;
-        if (tl < W.zeit(d)) continue;
+        if (tl < W.zeit(d, t.p)) continue;
         u.geflutet.add(t);
         this.wasserStoss(t, F.schaden, V(-dx, 0, -dz), F.stoss, { um: true, liegen: F.umwerfen, hoch: F.hoch, wucht: 1.2 });
       }
@@ -2372,16 +2356,15 @@ export class Waffen {
     this.effekte.wucht({ wackeln: 18 }); this.stopp = 0.12; this.beiEinschlag?.(2);
   }
 
-  // Kamerafahrt ab dem Einfrieren (Punkte im Rahmen des Helden: x links, y hoch, z vorn): vorne um ihn herum,
-  // über die Schulter zu den Kerben, kurz vor dem Ruck Schnitt nach hinten oben mit Blick auf den Zielpunkt
+  // Kamerafahrt ab dem Einfrieren (Punkte im Rahmen des Helden: x links, y hoch, z vorn): vorn um ihn herum, seitlich an ihm vorbei, über
+  // seine Schulter aufs Ziel und dort langsam näher, solange es wächst. Er bleibt bis zum Schlag im Bild, erst danach der Schnitt nach hinten oben.
+  // hoch: Bildmitte über dem Boden am Ziel, je nachdem, wie hoch das Element dort wächst
   ultiFahrt(u) {
-    const d = ULTI.los - ULTI.frost, my = u.mitte.y - this.steuerung.fuss.y, w = Math.max(4, u.weit);
-    // Blitz (Rückschlag): höher über die Schulter, damit man die Pfade über den Boden kriechen sieht
-    const blitz = !!u.rs;
-    const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], C = blitz ? [1.2, 3.0, -2.7] : [1.25, 2.15, -2.6], D = [-0.7, 2.6, -4.0];
-    const S = [2.75, 1.7, 0.2];   // seitlich vorbei: der Held bleibt im Bild, während die Kamera hinter ihn schwenkt
-    const vorn = blitz ? [0.1, 0.2 + my * 0.4, Math.min(10, w) * 0.7] : [0.1, 1.0 + my * 0.4, Math.min(10, w)], ziel = [0, my + (blitz ? 2.4 : 0.8), w];
-    return [[0, A, [0, 1.3, 0]], [d * 0.4, B, [0, 1.4, 0]], [d * 0.6, S, [0, 1.35, 0.9]], [d * 0.8, C, vorn], [d + 0.05, C, vorn, 'halten'], [d + 0.07, D, ziel, 'halten'], [d + (blitz ? 1.9 : 1.5), D, ziel]];
+    const d = ULTI.los - ULTI.frost, my = u.mitte.y - this.steuerung.fuss.y, w = Math.max(4, u.weit), art = this.blutArt ? 'blut' : this.E.art;
+    const hoch = { feuer: 3.4, blitz: 2.6, gift: 0.9, wasser: 2.6, erde: 2.2, blut: 2.6 }[art] ?? 1.0, weit = art === 'feuer' ? Math.min(5, w * 0.55) : Math.min(10, w);
+    const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], S = [2.75, 1.7, 0.2], oben = art === 'gift' ? 1.1 : 0, C = [1.5, 2.1 + oben, -3.0], C2 = [1.15, 2.05 + oben, -2.3], D = [-0.7, 2.6, -4.0];
+    const vorn = [-0.4, hoch + my * 0.6, weit], ziel = [0, my + ({ blitz: 2.4, wasser: 1.8, erde: 1.8, blut: 1.8 }[art] ?? 0.8), w];
+    return [[0, A, [0, 1.3, 0]], [d * 0.3, B, [0, 1.4, 0]], [d * 0.43, S, [0, 1.4, 0.9]], [d * 0.58, C, vorn], [d + 0.05, C2, vorn, 'halten'], [d + 0.07, D, ziel, 'halten'], [d + (art === 'blitz' ? 1.9 : 1.5), D, ziel]];
   }
 
   // Für die Anzeige: Waffen der Klasse (Nachladen 0..1 übrig), Ladung, Fähigkeiten des Magiers
