@@ -3,7 +3,7 @@
 import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { JETZT, elementFarbe, farbeSetzen, oelig } from './elementfarben.js?v=n0.132';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei, amBoden, HANG, plaetze, platzMachen, auslauf } from './bilderbuch.js?v=n0.132';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei, amBoden, HANG, plaetze, platzMachen, auslauf, wandMessen, wandHalten } from './bilderbuch.js?v=n0.132';
 
 const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, positionLocal, attribute, length, smoothstep, mix, clamp, pow, abs, max, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
@@ -158,7 +158,7 @@ export class Ballen {
   //    nr (Farbe der Glut: Element, sonst das gerade geltende), halt: tragendes Stück einer großen Form, wird bei vollem Vorrat nie verdrängt
   setzen(o) {
     platzMachen(this, verblasst);
-    this.liste.push({ halt: o.halt, nr: o.nr ?? JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), t: -(o.warte ?? 0), leben: o.leben ?? 2, g0: o.groesse?.[0] ?? 0.4, g1: o.groesse?.[1] ?? 1.2,
+    this.liste.push({ wand: wandMessen(o.p), halt: o.halt, nr: o.nr ?? JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), t: -(o.warte ?? 0), leben: o.leben ?? 2, g0: o.groesse?.[0] ?? 0.4, g1: o.groesse?.[1] ?? 1.2,
       deck: o.deck ?? 0.7, farbe: o.farbe ?? [0.12, 0.11, 0.1], glut: o.glut ?? 0, glutAb: o.glutAb ?? 3, auftrieb: o.auftrieb ?? 0.6, luft: o.luft ?? 1.5,
       ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, roll: zw(-0.6, 0.6), rollV: zw(-0.25, 0.25), saat: zuf() * 9, bild: zuf() * 32, tempo: zw(7, 12), gas: o.gas ?? 0, ein: o.ein ?? 0.12, achse: o.achse ?? null, boden: o.boden ?? -1e9 });
   }
@@ -190,7 +190,7 @@ export class Ballen {
       if (s.t < 0) continue;
       const u = s.t / s.leben;
       // die Schwade füllt rund zwei Drittel der Tafel; quillt anfangs schnell, später träge
-      const gr = (s.g0 + (s.g1 - s.g0) * (1 - Math.pow(1 - u, 2.2))) * 1.4;
+      let gr = (s.g0 + (s.g1 - s.g0) * (1 - Math.pow(1 - u, 2.2))) * 1.4; if (s.wand) gr *= wandHalten(s.wand, s.p, gr * 0.68);
       const deck = Math.min(1, s.deck * 1.1) * Math.min(1, s.t / s.ein) * (1 - (s.gas ? smooth01((u - 0.45) / 0.55) : smooth01((u - 0.6) / 0.4))) * (s._aus ?? 1);
       this._r.setFromAxisAngle(this._z, s.roll);
       this._q.copy(kam.quaternion).multiply(this._r);

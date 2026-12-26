@@ -368,6 +368,11 @@ async function start() {
   waffen.bodenTon = KARTE.BODEN_TON || 'stein';
   // Warnflächen und Bodenformen der Kits folgen dem Gelände (Strahl von oben auf die Welt)
   zauberbild.bodenHoehe = (x, z, y) => waffen.boden(new T.Vector3(x, y + 3, z), 7)?.y;
+  // Freie Höhe über einem Bodenpunkt (Gewölbe, Gänge), höchstens max m: hohe Zauberformen passen sich an
+  zauberbild.freieHoehe = (p, max) => { const h = waffen.strahl(new T.Vector3(p.x, p.y + 0.3, p.z), new T.Vector3(0, 1, 0), max, true); return h ? h.t + 0.3 : max; };
+  // Enge Räume (Ego-Sicht, z. B. Krypta): Wolken messen den Abstand zu Wänden und Decke und bleiben davor (bilderbuch.js, wandMessen)
+  zauberbild.engerRaum = () => kam.egoIst > 0.5;
+  zauberbild.freieWeite = (p, r, max) => waffen.strahl(p, r, max, true)?.t ?? max;
   // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element). Er steht fest (Wunsch 15.12., im Konto oder als Gast
   // im Browser); ohne Helden öffnet sich die Wahl. Nur auf dem Testgelände (?karte=lichtung, test) lassen sich Klasse und
   // Element ausprobieren: das gilt bis zum Neuladen des Tabs (sessionStorage ashveil.test) und ändert den Helden nicht.

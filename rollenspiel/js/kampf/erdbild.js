@@ -129,7 +129,7 @@ export const ERDBILD = {
   _spitzeAus(p, o = {}) {
     const A = this.erd, b = this._erdBoden(p);
     const d = o.richtung ? v3(o.richtung.x, 0, o.richtung.z).normalize() : v3(zw(-1, 1), 0, zw(-1, 1)).normalize();
-    const r = o.r ?? zw(0.22, 0.38), h = o.h ?? zw(1.0, 1.7), an = o.an ?? 0.1, halt = o.halt ?? 1.2, ab = o.ab ?? 0.5;
+    const h0 = o.h ?? zw(1.0, 1.7), pl = this._platz(b, h0), h = h0 * pl, r = (o.r ?? zw(0.22, 0.38)) * pl, an = o.an ?? 0.1, halt = o.halt ?? 1.2, ab = o.ab ?? 0.5;
     const stein = o.grab !== undefined || o.gotik !== undefined, P = o.gotik !== undefined ? A.gotik : stein ? A.graeber : o.platte ? A.platten : A.spitzen;   // gotik: 0 Pfeiler, 1 Bogen, 2 Fiale, 3 Giebel, 4 Rippe
     const gr = o.platte || stein ? [o.breite ?? r * 2.6, h, o.dicke ?? r * 1.1] : [r, h, r * zw(0.8, 1.1)];
     const s = P.setzen({ p: b, form: o.gotik ?? o.grab, leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, q: this._kippQ(d, o.kipp ?? zw(0.1, 0.32), o.dreh), groesse: gr, steig: { an, halt, ab }, leben: an + halt + ab, warte: o.warte ?? 0, zitter: o.zitter ?? 0.025 });

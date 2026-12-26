@@ -1398,6 +1398,14 @@ export class Waffen {
     const h = this.strahl(p.clone().setY(p.y + 0.3), V(0, -1, 0), tief + 0.3, true, NUR_WELT);
     return h ? p.clone().setY(p.y + 0.3 - h.t) : null;
   }
+  // Boden an einem Zielpunkt q, von der Höhe oben aus gesucht. Unter einer Decke träfe das deren Oberseite (Krypta, Gänge): dort knapp vor q beginnen,
+  // auf der Linie vom Kopf des Helden, also sicher im Raum. So landet der Zauber auch am Boden, wenn das Fadenkreuz auf Wand oder Gewölbe zeigt
+  bodenBei(q, oben, tief) {
+    const f = this.steuerung.fuss, z = V(f.x, f.y + 1.5, f.z), r = q.clone().sub(z), l = r.length();
+    if (l > 0.5) { r.divideScalar(l); const h = this.strahl(z, r, l, true); z.addScaledVector(r, Math.max(0, (h ? h.t : l) - 0.4)); }
+    return (this.strahl(z, V(0, 1, 0), 3.5, true) && this.boden(z.setY(z.y - 0.3), 12)) ||   // boden() beginnt 0,3 m höher
+      this.boden(q.clone().setY(oben), tief);
+  }
 
   explosion(p, g, info, r) {
     const rad = g.radius, gross = !!g.gross;
@@ -1900,7 +1908,7 @@ export class Waffen {
     const r = V(q.x - f.x, 0, q.z - f.z), l = r.length();
     // Reichweite = Sichtweite des Fadenkreuzes (Rückmeldung 10.12.: keine Grenze); nur ohne Treffer (Himmel) am Ende des Strahls
     if (l > Q.weite) { r.multiplyScalar(Q.weite / l); q.set(f.x + r.x, ziel.traf ? q.y : f.y, f.z + r.z); }
-    this.sogAuf(this.boden(q.clone().setY(Math.max(q.y, f.y) + 3), 30) || q.setY(ziel.traf ? q.y : f.y), Q);
+    this.sogAuf(this.bodenBei(q, Math.max(q.y, f.y) + 3, 30) || q.setY(ziel.traf ? q.y : f.y), Q);
   }
   // Strudel am Bodenpunkt m mit den Zahlen Q { r, dauer, schaden, hoch } (Magier Q, Strudelnagel des Schützen)
   sogAuf(m, Q) {
@@ -1932,7 +1940,7 @@ export class Waffen {
   // ausser: schon getroffen
   welle(Z = this.E.zauber.e, { m = null, richtung = this.kam.gier + Math.PI, ausser = [] } = {}) {
     const f = (m || this.steuerung.fuss).clone(), halb = Z.kegel / 2 * Math.PI / 180;
-    this.zauberbild.welle(f, { richtung, halb, weite: Z.weite, hoehe: Z.hoehe });
+    const bild = this.zauberbild.welle(f, { richtung, halb, weite: Z.weite, hoehe: Z.hoehe });
     this.effekte.wucht({ wackeln: 6 });
     const getroffen = new Set(ausser);
     let tt = 0;
@@ -1941,7 +1949,7 @@ export class Waffen {
       for (const t of this.puppen.liste) {
         if (t.tot || getroffen.has(t)) continue;
         const dx = t.p.x - f.x, dz = t.p.z - f.z, d = Math.hypot(dx, dz);
-        if (d > Z.weite + 0.6 || Math.abs(t.p.y - f.y) > 2.5) continue;
+        if (d > Z.weite + 0.6 || Math.abs(t.p.y - f.y - (bild?.hang?.(wd(Math.atan2(dx, dz), richtung), d) ?? 0)) > 2.5) continue;   // die Welle läuft Treppen hinab, die Treffer mit ihr
         if (d > 0.8 && Math.abs(wd(Math.atan2(dx, dz), richtung)) > halb + Math.atan2(t.radius ?? 0.35, d)) continue;
         if (tt < welleZeit(d, Z.weite)) continue;
         getroffen.add(t);
@@ -2081,7 +2089,7 @@ export class Waffen {
       const q = new T.Quaternion();
       for (let i = 0; i < W.platten; i++) {
         const a = richtung + (i - (W.platten - 1) / 2) * schritt, x = f.x + Math.sin(a) * R0, z = f.z + Math.cos(a) * R0;
-        const b = this.boden(V(x, f.y + 3, z), 8) || V(x, f.y, z);
+        const b = this.bodenBei(V(x, f.y, z), f.y + 3, 8) || V(x, f.y, z);
         q.setFromAxisAngle(V(0, 1, 0), a);
         const c = festerQuader(this.welt, { x, y: b.y + Z.hoehe / 2 - 0.3, z }, { x: R0 * schritt / 2 + 0.12, y: Z.hoehe / 2 + 0.3, z: 0.32 }, q);
         w.cs.push(c); this.wallH.add(c.handle);
@@ -2102,7 +2110,7 @@ export class Waffen {
     const q = t0 ? t0.p.clone() : ziel.punkt.clone();
     const v = V(q.x - f.x, 0, q.z - f.z), l = v.length();
     if (l > Rr.weite) { v.multiplyScalar(Rr.weite / l); q.set(f.x + v.x, ziel.traf ? q.y : f.y, f.z + v.z); }
-    const m = this.boden(q.clone().setY(Math.max(q.y, f.y) + 3), 30) || q.setY(ziel.traf ? q.y : f.y);
+    const m = this.bodenBei(q, Math.max(q.y, f.y) + 3, 30) || q.setY(ziel.traf ? q.y : f.y);
     this.zauberbild.steinhagel(m, { r: Rr.r, dauer: Rr.dauer });
     let tt = 0, tick = takt;
     this.laeufe.push(dW => {

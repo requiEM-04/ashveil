@@ -103,7 +103,7 @@ export const WASSERBILD = {
   _pfuetze(p, r, dauer = 12, o = {}) { this.wasser.naesse.setzen({ p: this._boden(p), radius: r * 1.15, dauer, schaum: this.element.blut ? 0.1 : 0.62, schaumDauer: 2.2, ...o }); },
   // Spritzkrone: gerechnete Bildfolge (steht aufrecht), davor echte Tropfen und Klumpen für die Tiefe. r Fußradius, h Höhe (m)
   _krone(m, r, h, o = {}) {
-    const E = this.element, F = o.f ?? this.tropfen, n = Math.round((o.n ?? 70) * 0.5);
+    h *= this._platz(m, h); const E = this.element, F = o.f ?? this.tropfen, n = Math.round((o.n ?? 70) * 0.5);
     for (let i = 0; i < n; i++) {
       const a = zuf() * 6.28, rr = r * zw(0.6, 1.1), dick = zuf() < 0.3;
       F.setzen({ p: m.clone().add(v3(Math.cos(a) * rr, 0.05, Math.sin(a) * rr)), v: v3(Math.cos(a) * zw(0.6, 2.4) * (0.6 + r), zw(0.6, 1) * Math.sqrt(2 * 9.8 * 1.8 * h), Math.sin(a) * zw(0.6, 2.4) * (0.6 + r)), leben: zw(0.7, 1.2), farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: dick ? zw(0.03, 0.055) : zw(0.008, 0.016), schwer: 1.8, luft: 0.3, streck: dick ? 0.03 : 0.07, boden: m.y });
@@ -129,18 +129,32 @@ export const WASSERBILD = {
     }, true);
   },
   // Ringwelle um m (Aufschlag, Auftakt, Ende des Sogs): Welt-Zeit, außer o.held
+  // Boden rund um M gegen M.y als Funktion (Winkel gegen richtung, Abstand); null, wo er eben ist. Einmal beim Wurf abgetastet, von innen nach außen:
+  // so folgt der Strahl einer Treppe hinab, deren Decke mit abfällt. Wände und Kanten zählen nicht, dort bleibt die Höhe davor
+  _hang(M, richtung, halb, weite) {
+    const ring = halb >= Math.PI - 0.01, NW = ring ? 8 : 4, tast = (a, r, y) => this._bodenY(M.x + Math.sin(richtung + a) * r, M.z + Math.cos(richtung + a) * r, y + 0.3);
+    if (weite < 1.2 || ![-0.75, -0.25, 0.25, 0.75].some(k => [0.5, 1].some(q => Math.abs(tast(k * halb, weite * q, M.y) - M.y) > 0.12))) return null;
+    const NR = Math.max(2, Math.ceil(weite / 1.1)), dr = weite / NR, H = [];
+    for (let i = 0; i <= NW; i++) { const a = (i / NW * 2 - 1) * halb, z = [0]; let y = M.y; for (let j = 1; j <= NR + 1; j++) { const n = tast(a, j * dr, y); if (n < y + 0.9 * dr && n > y - 1.3 * dr) y = n; z.push(y - M.y); } H.push(z); }
+    if (ring) H[NW] = H[0];
+    return (a, r) => {
+      const u = klemm((a / halb + 1) / 2, 0, 1) * NW, i = Math.min(NW - 1, Math.floor(u)), v = klemm(r / dr, 0, NR + 0.999), j = Math.floor(v), f = v - j, g = u - i;
+      return (H[i][j] * (1 - f) + H[i][j + 1] * f) * (1 - g) + (H[i + 1][j] * (1 - f) + H[i + 1][j + 1] * f) * g;
+    };
+  },
   _ringWelle(m, r0, r1, h0, dauer, o = {}) {
     const E = this.element, w = this.wasser.nimm('wellen'), F = o.held ? this.tropfenH : this.tropfen;
+    const hang = this._hang(m, o.richtung ?? 0, o.breite ?? Math.PI, r1), hoch = (a, r) => (hang ? hang(a, r) : 0);
     w.U.fluss.value = 0.8; w.U.kante.value = o.kante ?? 0.1;
     // Schaumteppich hängt an der Front und bleibt danach als Netz auf dem nassen Boden liegen
     // (teppich: false, wo schon ein nasser Boden liegt: jede große Lage am Boden kostet am Handy)
     if (!o.breite && o.teppich !== false) this.wasser.naesse.setzen({ p: m, radius: t => (r0 + (r1 - r0) * aus(t / dauer)) * 1.06 + 0.3, dauer: dauer + (o.liegt ?? 5), nass: 0.8, schaum: this.element.blut ? 0.15 : 0.72, schaumDauer: dauer + 1.8, ring: 1 });
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / dauer), uu = aus(u), r = r0 + (r1 - r0) * uu;
-      w.form({ m, richtung: o.richtung ?? 0, breite: o.breite ?? Math.PI, r, h: h0 * (1 - 0.8 * u) + 0.04, kipp: 0.4 + 0.5 * u, dicke: o.dicke ?? 1 });
+      w.form({ m, richtung: o.richtung ?? 0, breite: o.breite ?? Math.PI, r, h: h0 * (1 - 0.8 * u) + 0.04, kipp: 0.4 + 0.5 * u, dicke: o.dicke ?? 1, hang });
       w.U.alpha.value = 1 - glatt((u - 0.7) / 0.3);
-      if (dt > 0 && u < 0.85) for (let i = this.anzahl(e, 'g', 9 * r * (1 - u), dt); i > 0; i--) { const a = (o.richtung ?? 0) + zw(-1, 1) * (o.breite ?? Math.PI), hh = h0 * (1 - 0.8 * u); this.wasser.schlaege.setzen({ p: v3(m.x + Math.sin(a) * (r + 0.2), m.y + hh * 0.8, m.z + Math.cos(a) * (r + 0.2)), v: v3(Math.sin(a) * 2.2, 0.9, Math.cos(a) * 2.2), groesse: zw(0.8, 1.5) * Math.max(0.45, hh), dauer: 0.5, fall: 5, ab: 0.05, dreh: 6, deck: 0.85, held: !!o.held }); }
-      if (dt > 0 && zuf() < 0.8 * (1 - u)) { const a = (o.richtung ?? 0) + zw(-1, 1) * (o.breite ?? Math.PI); F.setzen({ p: v3(m.x + Math.sin(a) * r, m.y + h0 * (1 - 0.8 * u), m.z + Math.cos(a) * r), v: v3(Math.sin(a) * 2, zw(1, 3), Math.cos(a) * 2), leben: 0.7, farbe: E.funken, breite: 0.012, schwer: 1.7, luft: 0.6, boden: m.y }); }
+      if (dt > 0 && u < 0.85) for (let i = this.anzahl(e, 'g', 9 * r * (1 - u), dt); i > 0; i--) { const a0 = zw(-1, 1) * (o.breite ?? Math.PI), a = (o.richtung ?? 0) + a0, hh = h0 * (1 - 0.8 * u); this.wasser.schlaege.setzen({ p: v3(m.x + Math.sin(a) * (r + 0.2), m.y + hoch(a0, r) + hh * 0.8, m.z + Math.cos(a) * (r + 0.2)), v: v3(Math.sin(a) * 2.2, 0.9, Math.cos(a) * 2.2), groesse: zw(0.8, 1.5) * Math.max(0.45, hh), dauer: 0.5, fall: 5, ab: 0.05, dreh: 6, deck: 0.85, held: !!o.held }); }
+      if (dt > 0 && zuf() < 0.8 * (1 - u)) { const a0 = zw(-1, 1) * (o.breite ?? Math.PI), a = (o.richtung ?? 0) + a0, yb = m.y + hoch(a0, r); F.setzen({ p: v3(m.x + Math.sin(a) * r, yb + h0 * (1 - 0.8 * u), m.z + Math.cos(a) * r), v: v3(Math.sin(a) * 2, zw(1, 3), Math.cos(a) * 2), leben: 0.7, farbe: E.funken, breite: 0.012, schwer: 1.7, luft: 0.6, boden: yb }); }
       if (u >= 1) { this.wasser.gib(w); return false; }
     }, !o.held);
     return w;
@@ -263,13 +277,13 @@ export const WASSERBILD = {
     if (!this.datei('wasser_welle', { p: M, pegel: Math.min(1, st) })) { this.ton('woge', { dauer: dauer + 0.5, gain: 0.3 * st }, M); this.ton('platsch', { gain: 0.25 * st }, M); }
     if (ring) { this._ringWelle(M, 0.5, weite, hoch, dauer + 0.25, { kante: 0.35 }); this._pfuetze(M, weite * 0.6, 10); return; }
     const w = this.wasser.nimm('wellen'); w.U.fluss.value = 1.6; w.U.kante.value = 0.28; w.U.schaum.value = 1;
-    const punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y, M.z + Math.cos(ww) * rr); };
+    const hang = this._hang(M, richtung, halb + 0.1, weite), punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y + (hang ? hang(a, rr) : 0), M.z + Math.cos(ww) * rr); };
     this.lauf((e, dt) => {
       const u = Math.min(1, e.t / dauer), r = 0.5 + (weite - 0.5) * u, h = hoch * glatt(e.t / 0.12) * (1 - 0.6 * glatt((u - 0.6) / 0.4)) + 0.03;
-      w.form({ m: M, richtung, breite: halb + 0.1, r, h, kipp: 0.5 + 0.5 * u, dicke: 0.8 });
+      w.form({ m: M, richtung, breite: halb + 0.1, r, h, kipp: 0.5 + 0.5 * u, dicke: 0.8, hang });
       w.U.alpha.value = 1 - glatt((e.t - dauer) / 0.2);
       if (dt > 0 && u < 1) {
-        for (let i = this.anzahl(e, 'k', 150 * st, dt); i > 0; i--) { const a = zw(-halb, halb) * 0.95, ww = richtung + a; this.tropfen.setzen({ p: punkt(a, r + 0.25 * h, h * 0.95), v: v3(Math.sin(ww) * zw(2, 4), zw(0.5, 2), Math.cos(ww) * zw(2, 4)), leben: 0.6, farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.025, 0.04) : 0.012, schwer: 1.8, luft: 0.4, streck: 0.04, boden: M.y }); }
+        for (let i = this.anzahl(e, 'k', 150 * st, dt); i > 0; i--) { const a = zw(-halb, halb) * 0.95, ww = richtung + a; const kamm = punkt(a, r + 0.25 * h, h * 0.95); this.tropfen.setzen({ p: kamm, v: v3(Math.sin(ww) * zw(2, 4), zw(0.5, 2), Math.cos(ww) * zw(2, 4)), leben: 0.6, farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.025, 0.04) : 0.012, schwer: 1.8, luft: 0.4, streck: 0.04, boden: kamm.y - h * 0.95 }); }
         for (let i = this.anzahl(e, 's', 34 * st, dt); i > 0; i--) { const a = zw(-halb, halb) * 0.95, ww = richtung + a, tempo = (weite - 0.5) / dauer; this._kammSpritzer(punkt(a, r, h * 0.55), v3(Math.sin(ww) * tempo * 0.8, 0, Math.cos(ww) * tempo * 0.8), 0.5 + h * 0.8); }
       }
       if (e.t >= dauer && !e.ende) { e.ende = true; this._pfuetze(punkt(0, weite * 0.6, 0), weite * 0.45, 10); }
@@ -298,13 +312,13 @@ export const WASSERBILD = {
   },
   // Zone: Pfütze, flacher Strudel und eine niedrige Randwelle nach innen, Tropfen am Rand (Welt-Zeit)
   _wasserZone(b, r, dauer) {
-    const E = this.element, d = this.wasser.nimm('strudel'), rand = this.wasser.nimm('wellen');
+    const E = this.element, d = this.wasser.nimm('strudel'), rand = this.wasser.nimm('wellen'), hang = this._hang(b, 0, Math.PI, r);
     d.U.fluss.value = 0.9; d.U.kante.value = 0.1; d.U.schaum.value = 0.7; rand.U.fluss.value = 1.4; rand.U.kante.value = 0.15; rand.U.schaum.value = 0.7;
     this._pfuetze(b, r, dauer + 6); this.ton('gurgeln', { dauer: Math.min(3, dauer), gain: 0.15 }, b);
     this.lauf((e, dt) => {
       const k = glatt(e.t / 0.35) * (1 - glatt((e.t - dauer) / 0.4));
       d.form({ m: b, r: Math.max(0.01, r * 0.92 * k) }); d.U.alpha.value = 0.55 * k;
-      rand.form({ m: b, breite: Math.PI, r: Math.max(0.05, r * (0.97 + 0.02 * Math.sin(e.t * 3))), h: 0.16 * k + 0.01, kipp: 0.7, dicke: 0.5, seite: -1 });
+      rand.form({ m: b, breite: Math.PI, r: Math.max(0.05, r * (0.97 + 0.02 * Math.sin(e.t * 3))), h: 0.16 * k + 0.01, kipp: 0.7, dicke: 0.5, seite: -1, hang });
       if (dt > 0) for (let i = this.anzahl(e, 'tr', 40 * k, dt); i > 0; i--) { const w = zuf() * 6.28; this.tropfen.setzen({ p: v3(b.x + Math.sin(w) * r, b.y + 0.12, b.z + Math.cos(w) * r), v: v3(Math.cos(w) * 0.6, zw(0.6, 1.6), -Math.sin(w) * 0.6), leben: 0.5, farbe: E.funken, breite: 0.011, schwer: 1.7, luft: 0.6, boden: b.y }); }
       if (e.t > dauer + 0.45) { this.wasser.gib(d); this.wasser.gib(rand); return false; }
     }, true);
@@ -347,17 +361,17 @@ export const WASSERBILD = {
   sog(m, { r = 6, dauer = 1.4, ziele = [] } = {}) {
     const E = this.element, P = this._boden(m), RS = Math.min(3.6, r * 0.6), h = { weg: false, u: 0 };
     const d = this.wasser.nimm('strudel'); d.U.fluss.value = 1.8; d.U.kante.value = 0.12; d.U.schaum.value = 0.6;
-    const rand = this.wasser.nimm('wellen'); rand.U.fluss.value = 2.5; rand.U.kante.value = 0.2; rand.U.schaum.value = 0.35;
+    const rand = this.wasser.nimm('wellen'), hang = this._hang(P, 0, Math.PI, RS); rand.U.fluss.value = 2.5; rand.U.kante.value = 0.2; rand.U.schaum.value = 0.35;
     if (!this.datei('wasser_sog', { p: P })) { this.ton('gurgeln', { dauer: dauer + 0.4, gain: 0.32 }, P); this.ton('platsch', { gain: 0.3 }, P); }
     this._krone(P, 0.4, 1.0, { n: 40, schaum: 3 });
     // im Strudel jagen Wale im Kreis, je Stufe mehr und größer; am Ende springt der größte heraus
-    const RG = this._rang(), GW = [0.5, 0.62, 0.75, 0.95][RG]; if (!E.blut) this._walKreis(P, [1, 2, 3, 4][RG], t => RS * (0.95 - 0.35 * glatt(t / dauer)), dauer + 0.1, GW);
+    const RG = this._rang(), GW = [0.5, 0.62, 0.75, 0.95][RG]; if (!E.blut) this._walKreis(P, [1, 2, 3, 4][RG], t => RS * (0.95 - 0.35 * glatt(t / dauer)), dauer + 0.1, GW, hang);
     // schon beim Ziehen steigen rundum Säulen und hängen als Kugeln in der Luft: das Wasser fällt nach oben
     this._rund(P, 4 + RG, RS * 0.8, (p, i) => this._saeule(p, zw(1.1, 1.5) * (1 + 0.15 * RG), 0.26 + 0.04 * RG, { warte: 0.25 + (dauer - 0.7) * i / (4 + RG), haengt: 0.42 }), true);
     this.lauf((e, dt) => {
       const auf = glatt(e.t / 0.3), zu = 1 - glatt((e.t - dauer) / 0.25), rr = RS * auf * zu;
       d.form({ m: P, r: Math.max(0.01, rr) });
-      rand.form({ m: P, breite: Math.PI, r: Math.max(0.05, rr * 0.95), h: 0.24 * auf * zu + 0.02, kipp: 0.7, dicke: 0.6, seite: -1 });
+      rand.form({ m: P, breite: Math.PI, r: Math.max(0.05, rr * 0.95), h: 0.24 * auf * zu + 0.02, kipp: 0.7, dicke: 0.6, seite: -1, hang });
       if (dt > 0 && e.t < dauer) {
         for (let i = this.anzahl(e, 'tr', 180, dt); i > 0; i--) { const w = zuf() * 6.28, q = P.clone().add(v3(Math.sin(w) * rr, 0.35, Math.cos(w) * rr)); this.tropfen.setzen({ p: q, v: v3(Math.cos(w) * 2.4 - Math.sin(w) * 0.8, zw(0.8, 2.2), -Math.sin(w) * 2.4 - Math.cos(w) * 0.8), leben: 0.6, farbe: E.funken, breite: zuf() < 0.3 ? 0.03 : 0.012, schwer: 1.7, luft: 0.5, streck: 0.04, boden: P.y }); }
         if (zuf() < 15 * dt * zu) { const w = zuf() * 6.28; this._schaum(P.clone().add(v3(Math.sin(w) * rr, 0.25, Math.cos(w) * rr)), 1, { richtung: v3(Math.cos(w), 0.3, -Math.sin(w)), buendel: 0.9, v0: 1, v1: 2, g: 0.6, fall: -2 }); }
@@ -380,9 +394,9 @@ export const WASSERBILD = {
   // Kamm kippt mit Klumpen und Schaum nach vorn, Schaumsaum am Fuß, am Ende bricht sie in 5 Kronen.
   // Front: welleRadius(t, weite) (Treffer in waffen.js über welleZeit(d, weite)). Gibt { weg, u, r } zurück (r = Front jetzt)
   welle(m, { richtung = 0, halb = 0.61, weite = 9, hoehe = 2 } = {}) {
-    const E = this.element, M = this._boden(m), w = this.wasser.nimm('wellen'), h = { weg: false, u: 0, r: 0.6 };
+    const E = this.element, M = this._boden(m), w = this.wasser.nimm('wellen'), hang = this._hang(M, richtung, halb + 0.12, weite), h = { weg: false, u: 0, r: 0.6, hang };
     w.U.fluss.value = 1.6; w.U.kante.value = 0.28; w.U.schaum.value = 1;
-    const T0 = FLUT.welle.dauer, punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y, M.z + Math.cos(ww) * rr); };
+    const T0 = FLUT.welle.dauer, punkt = (a, rr, y) => { const ww = richtung + a; return v3(M.x + Math.sin(ww) * rr, M.y + y + (hang ? hang(a, rr) : 0), M.z + Math.cos(ww) * rr); };
     this._krone(punkt(0, 0.7, 0), 0.5, 0.45, { n: 40, schaum: 2, g: 0.6 });
     this._tropfenRegen(punkt(0, 0.4, 0.2), 60, { richtung: v3(Math.sin(richtung), 0.6, Math.cos(richtung)).normalize(), buendel: 0.6, v0: 2, v1: 6, boden: M.y });
     // Wale springen mit der Front aus der Welle, je Stufe mehr und größer
@@ -393,13 +407,13 @@ export const WASSERBILD = {
       const u = Math.min(1, e.t / T0), r = welleRadius(e.t, weite);
       const hh = hoehe * (1 - 0.55 * glatt((u - 0.55) / 0.45)) * glatt(e.t / 0.18);
       h.r = r;
-      w.form({ m: M, richtung, breite: halb + 0.12, r, h: hh, kipp: 0.45 + 0.6 * u, dicke: 1.1 });
+      w.form({ m: M, richtung, breite: halb + 0.12, r, h: hh, kipp: 0.45 + 0.6 * u, dicke: 1.1, hang });
       w.U.alpha.value = 1 - glatt((u - 0.8) / 0.2);
       if (dt > 0) {
         for (let i = this.anzahl(e, 'k', 230 * (1 - u * 0.6), dt); i > 0; i--) {
           const a = zw(-halb, halb) * 0.95, ww = richtung + a, kamm = punkt(a, r + 0.3 * hh, hh * 0.95);
-          this.tropfen.setzen({ p: kamm, v: v3(Math.sin(ww) * zw(3, 5), zw(0.5, 2.5), Math.cos(ww) * zw(3, 5)), leben: 0.7, farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.03, 0.05) : 0.013, schwer: 1.8, luft: 0.4, streck: 0.04, boden: M.y });
-          if (zuf() < 0.3) this.tropfen.setzen({ p: kamm, v: v3(-Math.sin(ww) * zw(0.5, 1.5), zw(1.5, 3), -Math.cos(ww) * zw(0.5, 1.5)), leben: 0.6, farbe: E.funken, breite: 0.009, schwer: 1.4, luft: 1.2, boden: M.y });
+          this.tropfen.setzen({ p: kamm, v: v3(Math.sin(ww) * zw(3, 5), zw(0.5, 2.5), Math.cos(ww) * zw(3, 5)), leben: 0.7, farbe: zuf() < 0.4 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.03, 0.05) : 0.013, schwer: 1.8, luft: 0.4, streck: 0.04, boden: kamm.y - hh * 0.95 });
+          if (zuf() < 0.3) this.tropfen.setzen({ p: kamm, v: v3(-Math.sin(ww) * zw(0.5, 1.5), zw(1.5, 3), -Math.cos(ww) * zw(0.5, 1.5)), leben: 0.6, farbe: E.funken, breite: 0.009, schwer: 1.4, luft: 1.2, boden: kamm.y - hh * 0.95 });
         }
         const tempo = Math.max(0, (r - (e.r0 ?? r)) / dt); e.r0 = r;
         for (let i = this.anzahl(e, 's', 40 * (1 - u * 0.4), dt); i > 0; i--) { const a = zw(-halb, halb) * 0.95, ww = richtung + a; this._kammSpritzer(punkt(a, r + 0.3 * hh, hh * 0.55), v3(Math.sin(ww) * tempo * 0.8, 1.2, Math.cos(ww) * tempo * 0.8), 0.5 + hh * 0.5); }

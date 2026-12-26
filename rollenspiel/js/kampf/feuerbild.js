@@ -9,11 +9,11 @@
 import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { elementFarbe, oelig, JETZT } from './elementfarben.js?v=n0.132';
-import { vormult, clip, sichtTiefe, bildFolge, glutHell, tafel, kameraHoch, plaetze, platzMachen, auslauf } from './bilderbuch.js?v=n0.132';
+import { vormult, clip, sichtTiefe, bildFolge, glutHell, tafel, kameraHoch, plaetze, platzMachen, auslauf, wandMessen, wandHalten } from './bilderbuch.js?v=n0.132';
 import { zuf, zw } from './teilchen.js?v=n0.132';
 import * as toeneDatei from './toene_datei.js?v=n0.132';
 
-const { Fn, float, vec2, vec3, vec4, uv, attribute, varying, smoothstep, mix, pow, min, normalize } = T.TSL;
+const { Fn, float, vec2, vec3, vec4, uv, attribute, varying, smoothstep, mix, pow, min, normalize, clamp, length, cameraPosition } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -29,13 +29,13 @@ class Flammenfeld {
     this.ort = neu(); this.dat = neu(); g.setAttribute('ort', this.ort); g.setAttribute('dat', this.dat); g.instanceCount = 0; this.g = g;
     // ort: Fuß, Höhe; dat: Bild der Folge, Breite (Vorzeichen spiegelt), Deckung, Element
     const o = attribute('ort', 'vec4'), d = attribute('dat', 'vec4'), farbe = x => elementFarbe(d.w, x).xyz, pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')], rauch = farbe('rauch'), oel = farbe('oel'), stufen = elementFarbe(d.w, 'stufen');
-    const steil = normalize(mix(vec3(0, 1, 0), kameraHoch(), 0.35)), p = uv().sub(0.5), welt = tafel(o.xyz.add(steil.mul(o.w.mul(0.47))), steil, p, vec2(d.y.mul(o.w), o.w), float(0.06)), tiefe = varying(sichtTiefe(welt)), vBild = varying(d.x), vDeck = varying(d.z);
+    const steil = normalize(mix(vec3(0, 1, 0), kameraHoch(), 0.35)), p = uv().sub(0.5), welt = tafel(o.xyz.add(steil.mul(o.w.mul(0.47))), steil, p, vec2(d.y.mul(o.w), o.w), float(0.06)), tiefe = varying(sichtTiefe(welt)), vBild = varying(d.x), h = clamp(o.w, 0.35, 1.6), vDeck = varying(d.z.mul(smoothstep(h.mul(0.4).add(0.1), h.mul(1.4).add(0.35), length(o.xz.sub(cameraPosition.xz)))));   // große Flammen vergehen schon 2,5 m vor der Kamera (enge Räume), kleine in der Hand erst kurz davor
     const m = vormult(new T.MeshBasicNodeMaterial({ side: T.DoubleSide, forceSinglePass: true, fog: false }));
     m.vertexNode = clip(welt); m.depthTest = false;
     m.colorNode = Fn(() => {
       const q = uv(), s = oelig(bildFolge('flamme', q, vBild), vec3(oel.x.mul(0.55), oel.y.mul(1.7), oel.z)).mul(smoothstep(0, 0.25, float(1).sub(q.y)).mul(smoothstep(0, 0.12, min(q.x, float(1).sub(q.x))))).toVar();
       const g = pow(s.y, 1.7).mul(1.75).toVar(), c = glutHell(g, pal, float(1.5), stufen).add(rauch.mul(UMGEBUNG).mul(s.z).mul(1.2)).add(pal[2].mul(s.w).mul(0.12));
-      const f = vDeck.mul(smoothstep(0, 0.3, szeneTiefe().sub(tiefe).add(0.02))).mul(smoothstep(0.25, 0.9, tiefe));
+      const f = vDeck.mul(smoothstep(0, 0.3, szeneTiefe().sub(tiefe).add(0.02)));
       return vec4(c.mul(f), s.x.mul(f));
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; szene.add(this.mesh);
@@ -44,7 +44,9 @@ class Flammenfeld {
   // o: p (Fuß), hoehe, breit (Anteil der Höhe), dauer, ein, aus (s), warte
   setzen(o) {
     platzMachen(this);
-    this.liste.push({ hoehe: 0.8, breit: 0.6, dauer: 3, ein: 0.25, aus: 0.9, ...o, p: o.p.clone(), t: -(o.warte ?? 0), nr: JETZT.nr, bild: zuf() * 32, tempo: zw(24, 34), flacker: zuf() * 6.28, seite: zuf() < 0.5 ? -1 : 1 });
+    const s = { hoehe: 0.8, breit: 0.6, dauer: 3, ein: 0.25, aus: 0.9, ...o, p: o.p.clone(), t: -(o.warte ?? 0), nr: JETZT.nr, bild: zuf() * 32, tempo: zw(24, 34), flacker: zuf() * 6.28, seite: zuf() < 0.5 ? -1 : 1 };
+    const w = wandMessen(s.p); if (w) { if (s.hoehe > 0.7) s.hoehe = 0.7 + 0.45 * (s.hoehe - 0.7); s.breit *= wandHalten(w, s.p, 0.36 * s.breit * s.hoehe); }   // enge Räume: niedriger und vor der Wand
+    this.liste.push(s);
   }
   schritt(dt) {
     if (!this.liste.length && !this.g.instanceCount) return;

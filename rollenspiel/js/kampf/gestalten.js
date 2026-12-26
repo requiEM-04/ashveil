@@ -15,7 +15,7 @@ import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
 import { felsForm } from './erde.js?v=n0.132';
 import { rabenEcken, scherbenEcken } from './gestalt_formen.js?v=n0.132';
 import { WASSER, oberflaeche, wasserStoff, wasserMisch, wasserWerte } from './wasser.js?v=n0.132';
-import { vormult, linse } from './bilderbuch.js?v=n0.132';
+import { vormult, linse, ENG } from './bilderbuch.js?v=n0.132';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture3D, attribute, varying, select, normalize, cross, dot, pow, max, min, mix, smoothstep, clamp, length, abs, floor, sin, exp, sqrt, positionGeometry, normalGeometry, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, frontFacing, Discard } = T.TSL;
 
 const cos = x => sin(x.add(1.5708)), TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1), HELL = mix(float(0.3), float(1.05), TAG);
@@ -62,9 +62,9 @@ const teile = () => {
 };
 // form: Ort im Körper, normale: dazu; setzt Eckpunkt und gibt Ort und Normale in der Welt zurück
 // Dicht vor der Kamera lösen sich die Körper gerastert auf (linse). Glas ist voll deckend und schrumpft dort stattdessen: ein Discard kostet am Handy
-// die Vorab-Verdeckung aller Scherben
+// die Vorab-Verdeckung aller Scherben. In engen Räumen (ENG) schrumpfen alle: Dort liegt viel dicht vor der Kamera, das Raster stand als grobes Gitter im Bild
 const stellen = (m, K, form, normale, voll = false) => {
-  const gr = max(max(K.mass.x, K.mass.y), K.mass.z).min(3), klein = voll ? smoothstep(gr.mul(0.35).add(0.6), gr.mul(0.75).add(1.4), length(K.ort.xyz.sub(cameraPosition))) : float(1);
+  const gr = max(max(K.mass.x, K.mass.y), K.mass.z).min(3), schrumpf = smoothstep(gr.mul(0.35).add(0.6), gr.mul(0.75).add(1.4), length(K.ort.xyz.sub(cameraPosition))), klein = voll ? schrumpf : mix(1, schrumpf, ENG);
   const welt = drehen(K.dreh, form.mul(K.mass.xyz).mul(klein)).add(K.ort.xyz), wp = varying(welt), wn = varying(drehen(K.dreh, normale.div(K.mass.xyz)));
   m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(welt, 1)); if (!voll) linse(m, wp, varying(gr)); return { wp, wn };
 };

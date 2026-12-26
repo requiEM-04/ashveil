@@ -7,7 +7,7 @@ import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { zuf } from './teilchen.js?v=n0.132';
 import { JETZT } from './elementfarben.js?v=n0.132';
-import { blatt, nahFrei, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, amBoden, HANG, plaetze, platzMachen, auslauf, verbraucht, abloesen } from './bilderbuch.js?v=n0.132';
+import { blatt, nahFrei, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, amBoden, HANG, plaetze, platzMachen, auslauf, verbraucht, abloesen, wandMessen, wandHalten } from './bilderbuch.js?v=n0.132';
  '../durchsicht.js?v=n0.132';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, reflect, dot, pow, max, mix, smoothstep, clamp, length, atan, log, sin, abs,
   normalWorld, positionWorld, cameraPosition, positionLocal, normalLocal, positionView } = T.TSL;
@@ -160,8 +160,8 @@ class Welle {
     this._p = new T.Vector2();
   }
   // m: Mitte am Boden, richtung: Winkel um Y (0 = +Z), breite: halber Öffnungswinkel (Math.PI = Ring), r: Abstand des Kamms, h: Höhe, kipp: Überschlag 0..1,
-  // seite: 1 = Welle läuft von m weg, -1 = läuft auf m zu (Lippe zeigt nach innen)
-  form({ m, richtung = 0, breite = Math.PI, r, h, kipp = 0.6, dicke = 1, seite = 1 }) {
+  // seite: 1 = Welle läuft von m weg, -1 = läuft auf m zu (Lippe zeigt nach innen), hang(a, r): Boden gegen m.y im Winkel a zur Richtung (null: eben)
+  form({ m, richtung = 0, breite = Math.PI, r, h, kipp = 0.6, dicke = 1, seite = 1, hang = null }) {
     const NA = this.NA, NP = this.NP, P = this.pos.array, pr = this.prof.points, ring = breite >= Math.PI - 1e-3, z = WASSER.zeit.value, sa = this.U.saat.value * 5, zacken = 0.26 / (1 + 0.35 * Math.max(0, h - 1));
     pr[0].set(-1.3 * h * dicke, 0); pr[1].set(-0.6 * h * dicke, 0.42 * h); pr[2].set(-0.06 * h, 0.94 * h); pr[3].set(0.32 * h * kipp, h * (1 - 0.02 * kipp)); pr[4].set(0.6 * h * kipp, h * (1 - 0.45 * kipp));
     for (let i = 0; i <= NA; i++) {
@@ -170,10 +170,11 @@ class Welle {
       const n1 = ringRausch(w, z, sa), n2 = ringRausch(w, z * 0.7, sa + 2.4), hk = (ring ? 1 : 0.12 + 0.88 * Math.sin(u * Math.PI) ** 0.42) * (1 + zacken * n1), vorn = 0.22 * Math.min(h, 1.8) * n2 * seite;
       // läuft eine Wand auf den Helden zu, kippen alle Kämme in dieselbe Richtung (sonst laufen sie oben zu einer Glocke zusammen)
       const lx = seite < 0 && !ring ? sx * 0.25 + Math.sin(richtung) * 0.75 : sx, lz = seite < 0 && !ring ? sz * 0.25 + Math.cos(richtung) * 0.75 : sz;
+      const b0 = hang ? hang(w - richtung, r) : 0, b1 = hang ? (hang(w - richtung, r + 0.8) - b0) / 0.8 : 0;   // Boden am Kamm und sein Gefälle nach außen
       for (let j = 0; j <= NP; j++) {
         this.prof.getPoint(j / NP, this._p); const k = (i * (NP + 1) + j) * 3;
         const x = Math.max((seite < 0 ? -0.7 : -0.98) * r, this._p.x * hk * seite + vorn), y = this._p.y * hk;
-        P[k] = m.x + sx * r + lx * x; P[k + 1] = Math.max(0.01, y); P[k + 2] = m.z + sz * r + lz * x;
+        P[k] = m.x + sx * r + lx * x; P[k + 1] = Math.max(0.01, y) + b0 + b1 * x; P[k + 2] = m.z + sz * r + lz * x;
       }
     }
     this.mesh.position.y = m.y;   // die Form selbst steht auf 0: ohne das schwebt die Welle auf tiefen Inseln und liegt auf hohen unter der Erde
@@ -289,14 +290,15 @@ class Spritzer {
   // o: p, groesse (Höhe m), breit (Breite / Höhe), dauer, deck, v, fall, held, warte, ab (Startbild 0..1)
   setzen(o) {
     platzMachen(this);
-    this.liste.push({ blut: blutJetzt(), t: -(o.warte ?? 0), g: o.groesse ?? 1.5, breit: (o.breit ?? 1) * (zuf() < 0.5 ? -1 : 1), dauer: o.dauer ?? (this.krone ? 1 : 0.55), deck: o.deck ?? 1, frei: o.frei ? 2 : 0, v: (o.v ?? new T.Vector3()).clone(), fall: o.fall ?? 0, held: !!o.held, ab: o.ab ?? 0, dreh: this.krone ? 0 : (zuf() - 0.5) * (o.dreh ?? 1.2), wuchs: o.wuchs ?? 0, p: o.p.clone() });
+    this.liste.push({ wand: wandMessen(o.p), blut: blutJetzt(), t: -(o.warte ?? 0), g: o.groesse ?? 1.5, breit: (o.breit ?? 1) * (zuf() < 0.5 ? -1 : 1), dauer: o.dauer ?? (this.krone ? 1 : 0.55), deck: o.deck ?? 1, frei: o.frei ? 2 : 0, v: (o.v ?? new T.Vector3()).clone(), fall: o.fall ?? 0, held: !!o.held, ab: o.ab ?? 0, dreh: this.krone ? 0 : (zuf() - 0.5) * (o.dreh ?? 1.2), wuchs: o.wuchs ?? 0, p: o.p.clone() });
   }
   schritt(welt, held) {
     let i = 0;
     for (const f of this.liste) {
       const dt = f.held ? held : welt; f.t += dt; const da = auslauf(f, dt); if (f.t < 0) continue;
       f.v.y -= f.fall * dt; f.p.addScaledVector(f.v, dt); const u = Math.min(1, f.t / f.dauer);
-      this.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.g * (1 + f.wuchs * u));
+      let g = f.g * (1 + f.wuchs * u); if (f.wand) g *= wandHalten(f.wand, f.p, g * 0.42 * (this.krone ? Math.abs(f.breit) : 1));
+      this.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, g);
       this.dat.setXYZW(i++, f.frei + f.deck * da * (1 - Math.max(0, (u - 0.5) / 0.5) ** (this.krone ? 1.6 : 1.3)), f.blut * 2 + f.ab + (1 - f.ab) * u, f.breit, f.dreh);
     }
     this.liste = this.liste.filter(f => f.t < f.dauer);

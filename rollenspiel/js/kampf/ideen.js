@@ -179,7 +179,7 @@ export const IDEEN = {
   // ========== Pesthauch: Pilze und Aasblume ==========
   // Pilz bei p: schießt auf, wippt nach, bläht sich und platzt (platzt: s, bis dahin; 0 = welkt nur)
   _pilz(p, h, { warte = 0, held = false, steht = 1.4, platzt = true, art = null, laut = 0 } = {}) {
-    if (!held) h *= this._nah(p); const b = this._aufBoden(p.x, p.y, p.z), G = v3(h * zw(0.85, 1.15), h, h * zw(0.85, 1.15)), q = this._achse(new T.Quaternion(), v3(zw(-0.25, 0.25), 1, zw(-0.25, 0.25)), zuf() * 6.28), H = { los: null };
+    const b = this._aufBoden(p.x, p.y, p.z); if (!held) h *= this._nah(p); h *= this._platz(b, h) * this._seiten(b, h * 0.55); const G = v3(h * zw(0.85, 1.15), h, h * zw(0.85, 1.15)), q = this._achse(new T.Quaternion(), v3(zw(-0.25, 0.25), 1, zw(-0.25, 0.25)), zuf() * 6.28), H = { los: null };
     const s = this.gest.pilz.neu({ p: b.setY(b.y - 0.03), q, g: 0.001, warte, held, leben: 60, leucht: 1, form: art ?? (zuf() < 0.45 ? 0 : zuf() < 0.55 ? 1 : 2), tu: (s, dt) => {
       const k = ueber(s.t / 0.32), wo = 1 + 0.07 * Math.sin(s.t * 21) * Math.exp(-s.t * 5); s.g.set(G.x * k / wo, G.y * k * wo, G.z * k / wo); if (s.t > steht && H.los === null && steht < 50) H.los = s.t;
       if (H.los !== null) { const u = (s.t - H.los) / (platzt ? 0.16 : 0.7); s.d[1] = platzt ? glatt(u) * 0.9 : 0; s.leucht = 1 + (platzt ? 0.9 * glatt(u) : 0);
@@ -198,7 +198,7 @@ export const IDEEN = {
   },
   // Blüte bei p, L: Länge der äußeren Blätter. Griff: offen (Ziel 0..1), schnapp(), weg(); offen läuft weich nach
   _bluete(p, L, { held = false, warte = 0, kraenze = 3, tempo = 5, wachsen = 0.9 } = {}) {
-    const b = this._aufBoden(p.x, p.y, p.z), S = [], H = { offen: 0, ist: 0, glut: 0.5, faul: 0, S, b, L, tempo, frei: false }, w0 = zuf() * 6.28; b.y -= 0.06;
+    const b = this._aufBoden(p.x, p.y, p.z); L *= this._platz(b, L * 1.1) * this._seiten(b, L * 0.8); const S = [], H = { offen: 0, ist: 0, glut: 0.5, faul: 0, S, b, L, tempo, frei: false }, w0 = zuf() * 6.28; b.y -= 0.06;
     [[8, 1, 1, 0.1], [7, 0.8, 0.78, 0.07], [5, 0.58, 0.5, 0.04]].slice(0, kraenze).forEach(([n, l, of, r0], k) => { for (let i = 0; i < n; i++) {
       const w = w0 + (i + 0.5 * k) / n * 6.283, G = v3(L * l * (k ? 1 : 1.12), L * l, L * l), s = this.gest.blatt.neu({ p: b.clone().add(v3(Math.sin(w) * r0 * L, 0, Math.cos(w) * r0 * L)), q: dreh(OBEN, w), g: 0.001, held, warte: warte + 0.05 * k, leben: 60, leucht: 1, d: [0, 0, 0.4, w], tu: (s, dt) => { s.held = H.welt ? false : held; const kr = ueber(s.t / wachsen); s.g.copy(G).multiplyScalar(Math.max(0.001, kr)); s.d[0] = H.ist < 0 ? H.ist : H.ist * of; s.d[1] = H.faul; s.d[2] = H.glut * (k === 2 ? 1.3 : 1); if (H.faul > 1.25) return false; } }); if (s) S.push(s); } });
     this.lauf((e, dt) => { if (H.aus) { for (const s of S) s.weg = true; return false; } if (H.faul > 1.3) return false; if (H.zu) H.ist += (-0.06 - H.ist) * Math.min(1, dt * 30); else H.ist += (H.offen - H.ist) * Math.min(1, dt * H.tempo); if (H.welken) { H.welkt = (H.welkt ?? 0) + (this.gefroren ? 0 : dt); H.faul = 1.35 * glatt(H.welkt / H.welken); } });
@@ -287,7 +287,7 @@ export const IDEEN = {
   },
   // Kathedrale am Ort M, Blick vom Helden (dir) aus: Giebel hinter den Zielen, Pfeilerpaare davor, Rippen spannen sich darüber
   _dom(Z, F, M, dauer) {
-    const zu = v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize(); const quer = v3(zu.z, 0, -zu.x), az = Math.atan2(zu.x, zu.z), k = Math.min(this._schlicht(0.92) * this._ms(0.32), Math.max(0.55, (Math.hypot(M.x - F.x, M.z - F.z) - 0.8) / 3)), R = this._rang(), D = Z.dom = { L: [], fenster: [], M, zu, quer, k, held: true };
+    const zu = v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize(); const quer = v3(zu.z, 0, -zu.x), az = Math.atan2(zu.x, zu.z), k0 = Math.min(this._schlicht(0.92) * this._ms(0.32), Math.max(0.55, (Math.hypot(M.x - F.x, M.z - F.z) - 0.8) / 3)), k = k0 * this._platz(this._aufBoden(M.x, M.y, M.z), 5.9 * k0), R = this._rang(), D = Z.dom = { L: [], fenster: [], M, zu, quer, k, held: true };
     const ort = (x, z) => this._aufBoden(M.x + quer.x * x + zu.x * z, M.y, M.z + quer.z * x + zu.z * z), qy = w => dreh(OBEN, w), dazu = (s, art, x, z) => { s.art = art; s.x = x; s.z = z; D.L.push(s); return s; };
     const gz = 2.9 * k, gh = 5.9 * k; D.giebel = dazu(this._bauteil(3, ort(0, gz), qy(az + Math.PI), [1.95 * k, gh, 0.75 * k], { held: true, warte: 0.35, auf: 1.0, leucht: 1.5 }), 'giebel', 0, gz);
     const reihen = [[0.6], [0.9, -1.7], [1.2, -0.7, -2.6], [1.4, -0.6, -2.6]][R], hb = 2.25 * k, ph = 3.3 * k;

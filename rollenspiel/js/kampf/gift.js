@@ -64,7 +64,8 @@ export const GIFT = {
       for (const h of this.giftAnz) {
         if (i + max > S.n) break;
         const k = h.k ?? h.n; if (!(k > 0)) continue;
-        const c = h.folgen(), d = Math.max(1, c.distanceTo(kam.position) / 7);   // weiter weg größer, damit lesbar
+        const c = h.folgen(), weg = c.distanceTo(kam.position), d = weg < 0.8 ? 0 : Math.min(1, weg / 2.6) * Math.max(1, weg / 7);   // weiter weg größer, damit lesbar; nah an der Kamera kleiner (enge Räume)
+        if (!d) continue;
         S.s.setScalar(d);
         for (let j = 0; j < max; j++) {
           S.p.copy(c).addScaledVector(S.r, (j - (max - 1) / 2) * 0.055 * d); S.p.y += 0.78;

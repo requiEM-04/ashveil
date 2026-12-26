@@ -99,11 +99,15 @@ export function bildFolge(name, p, bild, teil = null) {
 // Glut → Farbe: dunkle Glut, Körper, heiß, Kern; oberhalb leuchtet es über 1 hinaus (Bloom). pal: fünf Farb-Uniforms (feuer.js paletteU)
 // st: Grenzen der Stufen [heiß von, bis, Kern von, bis] als vec4-Uniform (Schwarzes Feuer: spät, nur die heißesten Stellen werden hell)
 export const STUFEN = [0.32, 0.72, 0.66, 1.1];
+// 1 = Glut gedämpft und nach oben gedeckelt (enge Räume, zauberbild.js): Das Bild ist dort heller belichtet, und die Flammen stehen dicht
+// vor der Kamera, heiße Stellen kippten ins Gelbe. 0 = im Freien, unverändert
+export const ENG = uniform(0);
 export function glutHell(g, pal, kraft, st = vec4(...STUFEN)) {
   let c = mix(vec3(pal[1]).mul(0.6), vec3(pal[2]), smoothstep(0.05, 0.4, g));
   c = mix(c, vec3(pal[3]), smoothstep(st.x, st.y, g));
   c = mix(c, vec3(pal[4]), smoothstep(st.z, st.w, g));
-  return c.mul(pow(g, 1.35)).mul(kraft).mul(mix(1.4, 2.9, smoothstep(0.3, 1.1, g)));
+  const h = pow(g, 1.35).mul(kraft).mul(mix(1.4, 2.9, smoothstep(0.3, 1.1, g))).toVar();
+  return c.mul(mix(h, h.mul(0.3).div(h.mul(0.18).add(1)), ENG));
 }
 
 export const vormult = m => {
@@ -131,6 +135,19 @@ export function tafel(mitte, hoch, p, masse, vor = float(0)) {
 export const kameraHoch = () => cameraWorldMatrix.element(1).xyz;
 export const clip = w => cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(w, 1)));
 export const sichtTiefe = w => cameraViewMatrix.mul(vec4(w, 1)).z.negate();
+// Enge Räume: Läuft eine Wand fast in Blickrichtung, bleibt das weiche Auslaufen über die Tiefe nur ein schmaler Streifen und die Wolke endet dort gerade.
+// Deshalb misst jede Wolke beim Setzen einmal den Platz quer zum Blick und nach oben (wandMessen) und bleibt mit ihrem sichtbaren Radius r darin
+// (wandHalten schiebt p und liefert den Faktor für die Größe). RAUM.weite(p, richtung, max) setzt zauberbild.js, null im Freien: kostet dort nichts
+export const RAUM = { weite: null, quer: new T.Vector3(1, 0, 0) };
+const _w = new T.Vector3(), HOCH = new T.Vector3(0, 1, 0);
+export function wandMessen(p) {
+  const W = RAUM.weite; if (!W) return null;
+  const q = RAUM.quer.clone(), a = p.clone(); a.y += 0.2; return { o: p.clone(), q, r: W(a, q, 3), l: W(a, _w.copy(q).negate(), 3), h: W(p, HOCH, 3) };   // 0,2 m höher: Stufenkanten zählen nicht als Wand
+}
+export function wandHalten(w, p, r) {
+  const k = Math.min(1, Math.max(0.2, (w.l + w.r) / (2 * r))), a = r * k, s = _w.subVectors(p, w.o).dot(w.q), z = Math.min(w.r - a, Math.max(a - w.l, s));
+  p.addScaledVector(w.q, z - s); if (w.h < 3) p.y = Math.min(p.y, w.o.y + Math.max(0, w.h - a * 0.9)); return k;
+}
 // Dicht vor der Linse: in engen Räumen drückt die Wand die Kamera an den Helden, dann füllten Glas, Federn oder Stein ein Drittel des Bildes und
 // endeten hart am Bildrand. Feste Körper lösen sich dort gerastert auf wie Wände (durchsicht.js), durchsichtige blenden mit nahFrei aus
 export const nahFrei = (wp, von = 0.9, bis = 2.1) => smoothstep(von, bis, T.TSL.length(wp.sub(cameraPosition)));

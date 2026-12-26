@@ -12,6 +12,7 @@
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
 import { zuf, zw } from './teilchen.js?v=n0.132';
+import { wandMessen, wandHalten } from './bilderbuch.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -38,7 +39,16 @@ export const FORMEN = {
       return { gr, kontur, fuell, frei: true, seit: 0 };
     });
   },
-  _bodenY(x, z, y) { const h = this.bodenHoehe?.(x, z, y); return h == null || !isFinite(h) ? y : h; },
+  // Der Strahl beginnt gut 3 m über y. Unter einem Gewölbe trifft er dann dessen Decke: liegt der Fund so hoch, noch einmal von Hüfthöhe aus
+  _bodenY(x, z, y) {
+    let h = this.bodenHoehe?.(x, z, y); if (h == null || !isFinite(h)) return y;
+    if (h > y + 0.7) for (const ab of [2.4, 3.2]) { const n = this.bodenHoehe(x, z, y - ab); if (n != null && n < y + 3.25 - ab) { h = n; break; } }   // zweiter Versuch noch tiefer: Treppen, deren Decke mit abfällt
+    return h;
+  },
+  // Enge Räume: b rückt von den Seitenwänden ab, damit ein Körper mit Radius r frei steht. Liefert den Faktor für seine Größe, im Freien 1
+  _seiten(b, r) { const p = b.clone(); p.y += 0.6 * r; const w = wandMessen(p); if (!w || w.l + w.r < 0.8) return 1; const k = Math.max(0.45, wandHalten(w, p, r)); b.x = p.x; b.z = p.z; return k; },   // unter 0,8 m: der Punkt liegt in einer Mauer
+  // Wie viel von h Metern über dem Bodenpunkt b Platz hat (0,3 … 1), damit hohe Formen nicht in der Decke stecken
+  _platz(b, h) { const o = h > 1.2 ? this.freieHoehe?.(b, h + 0.3) : null; return o > 1 ? klemm((o - 0.15) / h, 0.3, 1) : 1; },   // unter 1 m: der Punkt liegt in einer Mauer
   _nimmFrei(name) { const k = this.POOL[name]?.find(x => x.frei); return k ? this.nimm(name) : null; },
   // Ein Hauch des Elements an einem Punkt (Held-Zeit): Feuer = Glutfunke + Rußfetzen, Blitz = kurzer Bogen
   _hauch(p, st = 1) {

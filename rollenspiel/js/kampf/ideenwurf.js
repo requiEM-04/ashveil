@@ -207,7 +207,7 @@ export const IDEENWURF = {
   // Kranz aus n Pilzen um b (ring m), jeder schießt auf und platzt nach steht s
   _pilzkranz(b, n, ring, h, { warte = 0, steht = 0.9, reihe = 0.03, platzt = true, offen = false } = {}) { const L = []; this._rund(b, n, ring, (p, i) => L.push(this._pilz(p, h * zw(0.7, 1.25), { warte: warte + reihe * i, steht: steht + 0.07 * (i % 5), platzt })), offen); return L; },
   // Aasblume am Boden: bricht auf, öffnet sich, schnappt zu und welkt. L: Blattlänge (m)
-  _aasblume(b, L, { warte = 0, offen = 0.42, kraenze = 2 } = {}) { const H = this._bluete(b, L, { warte, kraenze, wachsen: 0.22, tempo: 14 }); H.offen = 1; H.glut = 1.3; this._weltBei(warte + offen, () => { H.zu = true; H.glut = 1.8; }); this._weltBei(warte + offen + 0.2, () => { H.welken = 0.8; }); return H; },
+  _aasblume(b, L, { warte = 0, offen = 0.42, kraenze = 2 } = {}) { L *= this._nah(b); const H = this._bluete(b, L, { warte, kraenze, wachsen: 0.22, tempo: 14 }); H.offen = 1; H.glut = 1.3; this._weltBei(warte + offen, () => { H.zu = true; H.glut = 1.8; }); this._weltBei(warte + offen + 0.2, () => { H.welken = 0.8; }); return H; },
   // Myzel: vom Boden unter a zum Boden unter b schießen nacheinander Pilze auf. dauer: s bis b
   _myzel(a, b, dauer, h = 0.4) {
     const A = this._aufBoden(a.x, a.y - 1, a.z), B = this._aufBoden(b.x, b.y - 1, b.z), l = Math.hypot(B.x - A.x, B.z - A.z), n = Math.min(9, Math.floor(l / 0.85)); if (Math.abs(a.y - A.y) > 3) return;
@@ -217,7 +217,7 @@ export const IDEENWURF = {
   // ========== Schwarzwasser und Blut: Säulen ==========
   // Drei schwere Kugeln schießen bei b übereinander h m hoch, hängen haengt s in der Luft und stürzen. Nie als glatte Säule, das wirkte wie ein Fangarm. r: Dicke (1 = kräftig je Meter)
   _saeule(b, h, r = 0.5, { warte = 0, haengt = 0.26, auf = 0.16, spritz = true } = {}) {
-    const nah = this._nah(b); h *= nah; r *= nah; const B = this._aufBoden(b.x, b.y, b.z), E = this.element, blut = E.blut ? 1 : 0, UN = 0.6 * h, heim = blut && this._blutZiel, TF = heim ? 0.42 : Math.sqrt(2 * UN / 24), ort = heim ? v3() : null;   // Blut fällt nicht zurück, es fliegt heim zum Helden
+    const B = this._aufBoden(b.x, b.y, b.z), nah = Math.min(this._nah(b), this._platz(B, h * 1.15)); h *= nah; r *= nah; const E = this.element, blut = E.blut ? 1 : 0, UN = 0.6 * h, heim = blut && this._blutZiel, TF = heim ? 0.42 : Math.sqrt(2 * UN / 24), ort = heim ? v3() : null;   // Blut fällt nicht zurück, es fliegt heim zum Helden
     if (spritz) { const los = () => { this._krone(B, r * 0.5, 0.3 * h, { n: 12, dauer: 0.4, blatt: false }); if (blut) this._pfuetze(B, r * 1.6, 8); }; if (warte) this._weltBei(warte, los); else los(); }
     this.gest.saeule.neu({ p: B, g: 0.001, warte, leben: auf + haengt + TF + 0.24, leucht: 1, d: [0, 0, zuf() * 6, blut], tu: (s, dt) => {
       const t = s.t, k = aus(t / auf), z = 0.74 + 0.26 * glatt((t - auf * 0.5) / (0.1 + haengt * 0.4)), f = Math.max(0, t - auf - haengt), da = f >= TF, q = klemm((f - TF) / 0.2, 0, 1); s.d[0] = z; s.g.set(r * (1 + 0.5 * q), h * k * (1 + 0.05 * Math.sin(t * 19) * z), r * (1 + 0.5 * q)); if (heim) { const u = klemm(f / TF, 0, 1), k2 = 1 - 0.85 * u * u; s.g.multiplyScalar(k2); s.p.copy(B).lerp(ort.copy(heim()), u * u); s.p.y += (0.08 * h * z - 0.04) * (1 - u) - 0.5 * h * k2 * u; } else s.p.y = B.y - 0.04 + 0.08 * h * z - Math.min(UN + 0.1, 12 * f * f); s.d[1] = 1.05 * q;
@@ -227,7 +227,7 @@ export const IDEENWURF = {
   },
   // Ein Wal springt bei c aus dem Boden, dreht sich in der Luft und taucht wieder ein. g: Größe, h: Scheitel, weit: halbe Sprungweite, quer: Sprungrichtung
   _walSprung(c, { g = 1, h = 2, weit = 1.4, quer = null, seite = 1, warte = 0, leben = null, laut = 0.5 } = {}) {
-    const E = this.element, Q = quer ?? this._quer(c), v = v3(), a = v3(), alt = v3(), T1 = leben ?? 0.8 + 0.12 * h, by = c.y - 0.7 * g, ort = (u, q) => { q.copy(c).addScaledVector(Q, seite * (1 - 2 * u) * weit); q.y = by + (h + 0.7 * g) * 4 * u * (1 - u); return q; }; let platsch = false; ort(-0.02, alt);
+    const pl = this._platz(c, h + 0.6 * g); h *= pl; g *= pl; const E = this.element, Q = quer ?? this._quer(c), v = v3(), a = v3(), alt = v3(), T1 = leben ?? 0.8 + 0.12 * h, by = c.y - 0.7 * g, ort = (u, q) => { q.copy(c).addScaledVector(Q, seite * (1 - 2 * u) * weit); q.y = by + (h + 0.7 * g) * 4 * u * (1 - u); return q; }; let platsch = false; ort(-0.02, alt);
     this._wal({ p: alt, g, warte, leben: T1 + 0.08, d: [0.2, 0, 0, 1], tu: (s, dt) => {
       const u = s.t / T1; ort(u, a); v.subVectors(a, alt); if (dt > 0 && v.lengthSq() > 1e-7) this._nachVorn(s.q, v, seite * -0.9 * glatt((u - 0.15) / 0.6)); alt.copy(a); s.p.copy(a); s.d[0] = 0.5 - 0.75 * glatt(u * 1.3) + 0.7 * glatt((u - 0.55) / 0.4); s.d[1] = 0.45 * Math.sin(s.t * 9);
       if (dt > 0) for (let i = this.anzahl(s, 'tr', 60 + 90 * g, dt); i > 0; i--) { const q = a.clone().addScaledVector(v, -zw(0, 1.1) * g / Math.max(1e-4, v.length()) * 0.9); this.tropfen.setzen({ p: q.add(v3(zw(-0.3, 0.3), zw(-0.35, 0.1), zw(-0.3, 0.3)).multiplyScalar(g)), v: v.clone().multiplyScalar(0.35 / dt).add(v3(zw(-0.8, 0.8), zw(-1, 0.4), zw(-0.8, 0.8))), leben: zw(0.6, 1.1), farbe: zuf() < 0.5 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.02, 0.05) : zw(0.01, 0.02), schwer: 1.3, luft: 0.4, streck: 0.05, boden: c.y }); }
@@ -235,20 +235,20 @@ export const IDEENWURF = {
     } });
   },
   // n kleine Wale schwimmen im Kreis um m (rr(t): Radius), halb im Wasser
-  _walKreis(m, n, rr, dauer, g) { for (let i = 0; i < n; i++) { const alt = v3(), v = v3(), ph = i / n * 6.283, tief = zw(0.3, 0.9); this._wal({ p: m, g, leben: dauer, d: [0, 0, 0, 1], tu: (s, dt) => { const w = ph + s.t * 3.4, r = rr(s.t); alt.copy(s.p); s.p.set(m.x + Math.cos(w) * r, m.y + g * (0.02 + 0.3 * Math.max(0, Math.sin(s.t * 3.7 + ph * tief * 3))), m.z - Math.sin(w) * r); v.set(-Math.sin(w), (s.p.y - alt.y) * 6, -Math.cos(w)); this._nachVorn(s.q, v, 0.5); s.d[1] = 0.4 * Math.sin(s.t * 11 + ph); s.d[2] = glatt((s.t - dauer + 0.25) / 0.25); } }); } },
+  _walKreis(m, n, rr, dauer, g, hang = null) { for (let i = 0; i < n; i++) { const alt = v3(), v = v3(), ph = i / n * 6.283, tief = zw(0.3, 0.9); this._wal({ p: m, g, leben: dauer, d: [0, 0, 0, 1], tu: (s, dt) => { const w = ph + s.t * 3.4, r = rr(s.t); alt.copy(s.p); s.p.set(m.x + Math.cos(w) * r, m.y + (hang ? hang(Math.atan2(Math.cos(w), -Math.sin(w)), r) : 0) + g * (0.02 + 0.3 * Math.max(0, Math.sin(s.t * 3.7 + ph * tief * 3))), m.z - Math.sin(w) * r); v.set(-Math.sin(w), (s.p.y - alt.y) * 6, -Math.cos(w)); this._nachVorn(s.q, v, 0.5); s.d[1] = 0.4 * Math.sin(s.t * 11 + ph); s.d[2] = glatt((s.t - dauer + 0.25) / 0.25); } }); } },
 
   // ========== Grabeserde ==========
   // Kranz aus n Fialen um b, nach außen geneigt. ring, h in m
   _fialen(b, n, ring, h, { warte = 0, halt = 1, kipp = 0.16, leucht = 1.5, form = 2, dick = 0.17, offen = true, leise = true } = {}) { this._rund(b, n, ring, (p, i, w) => { const H = h * zw(0.75, 1.2); this._spitzeAus(p, { gotik: form, richtung: v3(Math.sin(w), 0, Math.cos(w)), kipp: kipp * zw(0.5, 1.4), dreh: w, breite: H * dick, dicke: H * dick, h: H, leucht, kuehl: 0.8, an: 0.13, warte: warte + 0.025 * i, halt: halt * zw(0.85, 1.15), ab: 0.5, leise: leise || i > 0, staub: i % 2, ohneRiss: i % 2 === 1, krumen: 6, splitter: 2, stoss: 0.7 }); }, offen); },
   // Maßwerkbogen bricht bei b auf, Fläche quer zu dreh, h: Höhe (m). fenster: s, so lange steht glühendes Glas darin (0: keins)
   _bogenAuf(b, h, { dreh = 0, warte = 0, halt = 0.95, kipp = 0.02, fenster = 0, leise = true, an = 0.15, ab = 0.5, breite = 0.283 * h, ...o } = {}) {
-    const s = this._spitzeAus(b, { gotik: 1, richtung: v3(Math.sin(dreh), 0, Math.cos(dreh)), kipp, dreh, breite, dicke: h * 0.16, h, leucht: 1.5, kuehl: 0.7, an, warte, halt, ab, leise, staub: 1, krumen: 8, splitter: 3, stoss: 0.7, ...o });
+    const pl = this._platz(b, h); h *= pl; breite *= pl; const s = this._spitzeAus(b, { gotik: 1, richtung: v3(Math.sin(dreh), 0, Math.cos(dreh)), kipp, dreh, breite, dicke: h * 0.16, h, leucht: 1.5, kuehl: 0.7, an, warte, halt, ab, leise, staub: 1, krumen: 8, splitter: 3, stoss: 0.7, ...o });
     if (fenster) this.gest.fenster.neu({ p: b, q: new T.Quaternion().setFromAxisAngle(OBEN, dreh), g: v3(1.5 * breite, 0.92 * h, 1), warte: warte + an * 0.7, leben: fenster + 0.6, leucht: 0, d: [0, 1, 0, 0], tu: f => { f.p.y = s.p.y + 0.46 * h; f.leucht = 1.3 * glatt((f.t - 0.05) / 0.25); f.d[0] = 1.2 * glatt((f.t - (s.fensterEnde ?? fenster)) / 0.35); if (s.fensterEnde !== undefined && f.t > s.fensterEnde + 0.6) return false; } });
     return s;
   },
   // Giebel mit Rosette bricht bei b auf, der Kamera zugewandt. h: Höhe (m)
   _giebel(b, h, { warte = 0, halt = 1.1, dreh = null } = {}) {
-    const w = dreh ?? this._zuKamera(b), p = this._aufBoden(b.x, b.y, b.z), s = this._spitzeAus(p, { gotik: 3, richtung: v3(Math.sin(w), 0, Math.cos(w)), kipp: 0.01, dreh: w, breite: h * 0.33, dicke: h * 0.13, h, leucht: 1.5, kuehl: 0.5, an: 0.22, warte, halt, ab: 0.6, staub: 3, krumen: 18, splitter: 6, stoss: 1.2, laut: 0.4 });
+    const w = dreh ?? this._zuKamera(b), p = this._aufBoden(b.x, b.y, b.z); h *= this._platz(p, h); const s = this._spitzeAus(p, { gotik: 3, richtung: v3(Math.sin(w), 0, Math.cos(w)), kipp: 0.01, dreh: w, breite: h * 0.33, dicke: h * 0.13, h, leucht: 1.5, kuehl: 0.5, an: 0.22, warte, halt, ab: 0.6, staub: 3, krumen: 18, splitter: 6, stoss: 1.2, laut: 0.4 });
     for (const [y, sx, sy, art] of [[3.45 / 6, 0.334, 2.02 / 6, 0], [1.32 / 6, 0.25, 2.5 / 6, 1]]) this.gest.fenster.neu({ p, q: _q.clone().setFromAxisAngle(OBEN, w), g: v3(sx * h, sy * h, 1), warte: warte + 0.1, leben: 0.12 + halt + 0.6, leucht: 0, d: [0, art, 0, 0], tu: f => { f.p.y = s.p.y + y * h; f.leucht = 1.4 * glatt((f.t - 0.1) / 0.15); f.d[0] = 1.2 * glatt((f.t - halt) / 0.35); } });
   },
 

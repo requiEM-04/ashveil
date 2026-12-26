@@ -35,7 +35,7 @@ import { STUFENBILD } from './stufenbild.js?v=n0.132';
 import { IDEEN } from './ideen.js?v=n0.132';
 import { IDEENWURF } from './ideenwurf.js?v=n0.132';
 import { BLITZBILD } from './blitzbild.js?v=n0.132';
-import { HELD_FUSS, abloesen } from './bilderbuch.js?v=n0.132';
+import { HELD_FUSS, abloesen, RAUM, ENG } from './bilderbuch.js?v=n0.132';
 import { KUGELBILD } from './kugelbild.js?v=n0.132';
 import { ELEMENTE } from './elemente.js?v=n0.132';
 import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.132';
@@ -323,6 +323,7 @@ export class Zauberbild {
   // Explosion aus dem Bilderbuch: Wachsen, Aufrollen und Verrauchen stecken in der Bildfolge, hier nur Ort, Größe und Tempo.
   // Nah am Boden die Fassung mit flachem Fuß, sonst die freie. R = Radius der Feuerkugel, p = ihre Mitte
   explosion(name, p, R, dauer, o = {}) {
+    if (RAUM.weite) R *= klemm(this.kam.position.distanceTo(p) / 4.5, 0.4, 1);   // enge Räume: dicht vor der Kamera kleiner (nur das Bild)
     const by = this._bodenY(p.x, p.z, p.y), boden = name === 'gross' || p.y - by < R * 0.8 + 0.25;
     const oel = !!STIL.E.oel, k = this.nimm(oel ? (boden ? 'oel' : 'oelluft') : boden ? name : 'luft'); k.gruppe.position.set(p.x, boden ? by - 0.04 * R : p.y, p.z);
     k.U.rauch.value = Math.min(1.3, o.rauch ?? 1); k.form({ radius: R * (1 + (o.wachsen ?? 0.45) * 0.3) });
@@ -906,6 +907,7 @@ export class Zauberbild {
     this.laufend = this.laufend.length ? bleibt.concat(this.laufend) : bleibt;
     const kam = this.kam;
     if (this.ascheMitte) HELD_FUSS.value.copy(this.ascheMitte);
+    RAUM.weite = this.engerRaum?.() ? this.freieWeite : null; ENG.value = RAUM.weite ? 1 : 0; if (RAUM.weite && kam) RAUM.quer.set(1, 0, 0).applyQuaternion(kam.quaternion).setY(0).normalize();
     this.asche(welt);
     PLASMA.zeit.value = (PLASMA.zeit.value + dt) % 600;
     this.funken.schritt(welt, kam); this.flocken.schritt(welt); this.ballen.schritt(welt, kam); this.feuerballen.schritt(welt, kam); this.feld.schritt(welt); this.truemmer.schritt(welt); this.blitze.schritt(dt, kam);
