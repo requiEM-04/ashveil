@@ -146,11 +146,12 @@ export class Tageszeit {
       // danach in die Abendfarbe der Insel (abend), sonst stand die Furt in der Dämmerung grau wie Beton
       if (st?.abend) { const f = farbe(st.abend); toenen(c.horizont, f, 0.4 * daemmer); toenen(c.oben, f, 0.25 * daemmer); } }
     // Blutmond (feldzug/heim.js): toenen hält die Helligkeit, aus dunklem Rot würde im Dunst sonst Rosa
-    if (st?.blut) { const d = 1 - glatt(-0.3, 0.1, h); c.horizont.multiplyScalar(1 - 0.62 * d); c.zenit.multiplyScalar(1 - 0.5 * d); c.wolkeHell.multiplyScalar(1 - 0.45 * d); c.wolkeDunkel.multiplyScalar(1 - 0.5 * d); }
+    let blutDunkel = 1; if (st?.blut) { const d = 1 - glatt(-0.3, 0.1, h); if (polar) blutDunkel = 1 - 0.6 * d;   // auf Schnee braucht das Rot weniger Licht
+      c.horizont.multiplyScalar(1 - 0.62 * d); c.zenit.multiplyScalar(1 - 0.5 * d); c.wolkeHell.multiplyScalar(1 - 0.45 * d); c.wolkeDunkel.multiplyScalar(1 - 0.5 * d); if (polar) toenen(c.seite, farbe(st.nachtFarbe), 0.9 * d); }
     // Sandsturm (kampf/sturm.js): die ganze Luft nimmt die Farbe des Sands an, das Gestirn dringt kaum durch
     const S = this.sturm, sk = S?.k > 0.002 ? S.k : 0;
     if (sk) { toenen(c.horizont, S.farbe, sk); toenen(c.zenit, S.farbe, sk * 0.9); toenen(c.schein, S.farbe, sk * 0.6); toenen(c.wolkeHell, S.farbe, sk); toenen(c.wolkeDunkel, S.farbe, sk); toenen(c.oben, S.farbe, sk * 0.6); toenen(c.unten, S.farbe, sk * 0.4); toenen(c.seite, S.farbe, sk * 0.7); toenen(c.licht, S.farbe, sk * 0.45); }
-    const nachts = (1 - glatt(-0.22, 0.02, h)) * (1 - glatt(0, 0.7, M)), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts), staerke = zahl('staerke') * (1 - 0.55 * sk);
+    const nachts = (1 - glatt(-0.22, 0.02, h)) * (1 - glatt(0, 0.7, M)), hemi = zahl('hemi') * (1 + (this.nachtHell - 1) * nachts) * blutDunkel, staerke = zahl('staerke') * (1 - 0.55 * sk) * blutDunkel;
     LUFT.horizont.value.copy(c.horizont); LUFT.zenit.value.copy(c.zenit);
     LUFT.wolkeHell.value.copy(c.wolkeHell); LUFT.wolkeDunkel.value.copy(c.wolkeDunkel);
     LUFT.schein.value.copy(c.schein).multiplyScalar(1 - 0.72 * nachts);
