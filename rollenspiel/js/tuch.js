@@ -10,6 +10,8 @@ const SCHRITT = 1 / 60, G = 9.81, RAND = 0.012;
 const REIBUNG = { umhang: 0.13 }, REIBUNG_SONST = 0.04;
 // Umhang: Die oberen Reihen halten die Form der Schultern (Zug zur Ruhelage je Schritt), sonst drückt er sich durch die Kapuze darüber
 const SCHULTER = [0, 0.4, 0.15, 0.05];
+// Der Fuß hält nur Stoff zurück, der quer zu ihm liegt (Ferse beim Laufen). Beim ruhigen Gehen zeigt er zum Saum hin, der spränge sonst bei jedem Schritt darüber
+const FUSS = 0.85;
 const M = new T.Matrix4(), V = new T.Vector3();
 const rein = n => n.replace(/[\[\].:/]/g, '');
 
@@ -24,7 +26,7 @@ export class Tuch {
     this.kapseln = info.kapseln.map(k => ({ a: koerper[rein(k[0])], b: koerper[rein(k[4])],
       va: new T.Vector3(k[1], k[2], k[3]).applyMatrix4(inv(koerper[rein(k[0])])), vb: new T.Vector3(k[5], k[6], k[7]).applyMatrix4(inv(koerper[rein(k[4])])),
       ra: k[8] + (info.name === 'umhang' && k[0] === 'Hips' && k[4] !== 'Hips' ? 0.03 : 0), rb: k[9],   // Umhang: Platz für den Rock ums Gesäß
-      A: new T.Vector3(), B: new T.Vector3(), bein: /Leg|Foot/.test(k[0]), schenkel: /UpperLeg/.test(k[0]) }));
+      A: new T.Vector3(), B: new T.Vector3(), bein: /Leg|Foot/.test(k[0]), fuss: /Foot/.test(k[0]), schenkel: /UpperLeg/.test(k[0]) }));
     // Loses Tuchende am Nacken (hinten = true, setzt die Art selbst): bleibt beim Bremsen und Zurückspringen im Rücken, statt durch Hals und Schulter nach vorn zu schlagen
     const nk = this.halt[0][0].b; this.hinten = false; this.nacken = nk; this.vornR = new T.Vector3(0, 0, 1).transformDirection(inv(nk)); this.obenR = new T.Vector3(0, 1, 0).transformDirection(inv(nk));
     // Umhang: Die vorderen Kanten hängen an den Oberarmen. Hebt der Held beide Arme über den Kopf (Ulti-Sprung), schwang der Schulterkragen nach innen vor das Gesicht.
@@ -139,11 +141,11 @@ export class Tuch {
         const j = i * 3, c = (i % C) * 3, ex = p[j] - a.x, ey = p[j + 1] - a.y, ez = p[j + 2] - a.z, t = ex * ox + ey * oy + ez * oz; if (t < 0 || t > l) continue;
         const ve = (vx * ex + vy * ey + vz * ez) * h1, qx = ex * co + (vy * ez - vz * ey) + vx * ve, qy = ey * co + (vz * ex - vx * ez) + vy * ve, qz = ez * co + (vx * ey - vy * ex) + vz * ve;   // mit dem Bein mitgegangen
         const gx = D[c], gy = D[c + 1], gz = D[c + 2], vor = 0.3 * (gx * dx + gy * dy + gz * dz), mx = gx + vor * X, my = gy + vor * Y, mz = gz + vor * Z, w = mx * dx + my * dy + mz * dz;
-        let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; nx /= nl; ny /= nl; nz /= nl;
+        let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; const an = k.fuss ? (nl - FUSS) / (1 - FUSS) : 1; if (an <= 0) continue; nx /= nl; ny /= nl; nz /= nl;
         const h0 = qx * nx + qy * ny + qz * nz, h = (p[j] - A.x) * nx + (p[j + 1] - A.y) * ny + (p[j + 2] - A.z) * nz; if (h0 <= 0 || h >= h0) continue;   // war schon dahinter, oder das Bein weicht zurück
         const r = (k.ra + (k.rb - k.ra) * t / l + RAND) * s, q = r * r - ((qx - t * dx) ** 2 + (qy - t * dy) ** 2 + (qz - t * dz) ** 2 - h0 * h0); if (q <= 0) continue;
         const auf = Math.sqrt(q); if (h > auf - 0.03 * s) continue;   // leichte Berührung regelt die Kollision
-        const f = Math.max(0, h0 - auf), ux = A.x + qx - nx * f - p[j], uy = A.y + qy - ny * f - p[j + 1], uz = A.z + qz - nz * f - p[j + 2];
+        const f = Math.max(0, h0 - auf), ux = (A.x + qx - nx * f - p[j]) * an, uy = (A.y + qy - ny * f - p[j + 1]) * an, uz = (A.z + qz - nz * f - p[j + 2]) * an;
         p[j] += ux; p[j + 1] += uy; p[j + 2] += uz; alt[j] += ux * 0.8; alt[j + 1] += uy * 0.8; alt[j + 2] += uz * 0.8;
       }
     }
@@ -181,10 +183,10 @@ export class Tuch {
         const t = (p[a] - A.x) * dx + (p[a + 1] - A.y) * dy + (p[a + 2] - A.z) * dz; if (t < 0 || t > l) continue;
         const ex = p[a] - A.x - dx * t, ey = p[a + 1] - A.y - dy * t, ez = p[a + 2] - A.z - dz * t;
         const vor = 0.3 * (gx * dx + gy * dy + gz * dz), mx = gx + vor * X, my = gy + vor * Y, mz = gz + vor * Z, w = mx * dx + my * dy + mz * dz;
-        let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; nx /= nl; ny /= nl; nz /= nl;
+        let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; const an = k.fuss ? (nl - FUSS) / (1 - FUSS) : 1; if (an <= 0) continue; nx /= nl; ny /= nl; nz /= nl;
         const h = ex * nx + ey * ny + ez * nz; if (h >= 0) continue;
         const r = (k.ra + (k.rb - k.ra) * t / l + RAND) * s, q = r * r - (ex * ex + ey * ey + ez * ez - h * h); if (q <= 0) continue;
-        const f = Math.min(weit, Math.sqrt(q) - h); heim[i] = 1;
+        const f = Math.min(weit, Math.sqrt(q) - h) * an; heim[i] = 1;
         p[a] += nx * f; p[a + 1] += ny * f; p[a + 2] += nz * f; alt[a] += nx * f; alt[a + 1] += ny * f; alt[a + 2] += nz * f;
       }
     }
@@ -227,7 +229,7 @@ export class Tuch {
       for (const k of this.kapseln) {
         if (!k.bein) continue;
         const A = k.A, B = k.B; let dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z; const l = Math.hypot(dx, dy, dz) || 1e-6; dx /= l; dy /= l; dz /= l;
-        const vor = 0.3 * (gx * dx + gy * dy + gz * dz), mx = gx + vor * X, my = gy + vor * Y, mz = gz + vor * Z, w = mx * dx + my * dy + mz * dz; let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; nx /= nl; ny /= nl; nz /= nl;
+        const vor = 0.3 * (gx * dx + gy * dy + gz * dz), mx = gx + vor * X, my = gy + vor * Y, mz = gz + vor * Z, w = mx * dx + my * dy + mz * dz; let nx = mx - w * dx, ny = my - w * dy, nz = mz - w * dz; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-3) continue; const an = k.fuss ? (nl - FUSS) / (1 - FUSS) : 1; if (an <= 0) continue; nx /= nl; ny /= nl; nz /= nl;
         const bx = dy * nz - dz * ny, by = dz * nx - dx * nz, bz = dx * ny - dy * nx;   // quer zum Bein
         for (let r = 1; r < R; r++) {
           if (naht && r >= this.S) break;   // offener Schlitz
@@ -235,7 +237,7 @@ export class Tuch {
           const qi = ix * bx + iy * by + iz * bz, qj = jx * bx + jy * by + jz * bz; if (qi * qj >= 0) continue;
           const m = qi / (qi - qj), t = (ix * dx + iy * dy + iz * dz) * (1 - m) + (jx * dx + jy * dy + jz * dz) * m; if (t < 0 || t > l) continue;
           const h = (ix * nx + iy * ny + iz * nz) * (1 - m) + (jx * nx + jy * ny + jz * nz) * m, ra = (k.ra + (k.rb - k.ra) * t / l + RAND) * s; if (h >= ra) continue;
-          const f = Math.min(weit, ra - h) / ((1 - m) * (1 - m) + m * m), fi = f * (1 - m), fj = f * m;
+          const f = Math.min(weit, ra - h) * an / ((1 - m) * (1 - m) + m * m), fi = f * (1 - m), fj = f * m;
           p[i] += nx * fi; p[i + 1] += ny * fi; p[i + 2] += nz * fi; alt[i] += nx * fi; alt[i + 1] += ny * fi; alt[i + 2] += nz * fi;
           p[j] += nx * fj; p[j + 1] += ny * fj; p[j + 2] += nz * fj; alt[j] += nx * fj; alt[j + 1] += ny * fj; alt[j + 2] += nz * fj;
           const g = h < 0 ? 1 : 2; for (const o of [r * C + c, r * C + e]) if (heim[o] !== 1) heim[o] = g;   // 1 = unterwegs, 2 = liegt an und braucht Weite
@@ -342,6 +344,12 @@ export class Tuch {
     // Zielform: so hängt der Stoff in der Ruhelage der Vorlage; eine schwache Feder zieht dahin zurück (kein Zusammenfallen im Stand)
     this.form ||= new Float32Array(this.n * 3);
     for (let i = C; i < this.n; i++) { V.copy(this.ort[i]).applyMatrix4(this.knochen[i].parent.matrixWorld); this.form[i * 3] = V.x; this.form[i * 3 + 1] = V.y; this.form[i * 3 + 2] = V.z; }
+    // Oben hängt der Umhang seitlich an den Oberarmen: Dort wandert die Zielform mit der Halterung. Sonst hielte sie die Ruhelage mit abgespreizten Armen und
+    // beulte neben der Schulter aus, sobald die Arme herabhängen
+    if (this.becken) for (let c = 0; c < C; c++) {
+      V.copy(this.ort[c]).applyMatrix4(this.knochen[c].parent.matrixWorld); const x = this.ziel[c * 3] - V.x, y = this.ziel[c * 3 + 1] - V.y, z = this.ziel[c * 3 + 2] - V.z;
+      for (let r = 1; r < SCHULTER.length; r++) { const a = (r * C + c) * 3; this.form[a] += x; this.form[a + 1] += y; this.form[a + 2] += z; }
+    }
     const weit = this.start ? Math.hypot(this.ziel[0] - p[0], this.ziel[1] - p[1], this.ziel[2] - p[2]) : 9;
     if (weit > 1.2 * this.mass) this.stellen();          // erster Aufruf, Sprung über eine Tür, Neustart: Stoff in Ruhelage mitnehmen
     else if (this.rock || this.becken) this.mitnehmen();
