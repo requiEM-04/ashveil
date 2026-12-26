@@ -204,8 +204,8 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   // Moos: auf Oberseiten, am Fuß und zuerst in den Fugen
   const mo = mitMoos && !SCHNEE ? smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos)) : null;
   if (mo) c = mix(c, mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5))), mo.mul(0.85));
-  const liegt = SCHNEE && !kulisseBau(name) ? s.schnee ?? 1 : 0;
-  const sn = liegt ? smoothstep(0.44, 0.74, normalWorldGeometry.y.add(r1.g.sub(0.5).mul(0.55)).add(h.sub(0.5).mul(0.16)).sub((1 - liegt) * 0.3)).mul(bunt ? smoothstep(0.25, 0.75, vertexColor().a) : 1) : null;
+  const liegt = SCHNEE && !kulisseBau(name) ? s.schnee ?? 1 : 0;   // Tuch zählt nach der Seite, die man sieht: von innen liegt am Zeltdach kein Schnee
+  const sn = liegt ? smoothstep(0.44, 0.74, (s.durch ? normalWorldGeometry.y.mul(faceDirection) : normalWorldGeometry.y).add(r1.g.sub(0.5).mul(0.55)).add(h.sub(0.5).mul(0.16)).sub((1 - liegt) * 0.3)).mul(bunt ? smoothstep(0.25, 0.75, vertexColor().a) : 1) : null;
   if (sn) c = mix(c.mul(0.92), vec3(0.62, 0.675, 0.75).mul(r1.r.mul(0.22).add(0.86)), sn.mul(0.97));
   m.colorNode = c;
   let rau = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo ? mo.mul(0.2) : 0).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass
