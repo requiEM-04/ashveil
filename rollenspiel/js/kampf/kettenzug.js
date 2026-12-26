@@ -6,6 +6,7 @@
 //   Einkreisen er legt sich im Kreis um einen und zieht zu. Hinausspringen, solange er noch flach liegt.  Sturz       über die Wand an die Decke und von dort herab.
 //   Hieb       Wer neben einem der Leiber steht, nach dem schlägt der. Schwanz: die letzten drei fegen nach hinten.
 //   Greifen    Wer in einer Nische oder auf einem Stein bleibt, den holt nach W.greift.nach Sekunden eine Kette heraus.
+//   Vorbei     Vor dem Kampf zieht er zweimal nur durch (vorbeiziehen(), kampf/gang.js): feste Bahn, unverwundbar, ohne Leiste. Wer darauf steht, wird überrollt.
 // Alles folgt einer Spur: Der Kopf zieht sie, die anderen kriechen genau hindurch, Hände und Füße stehen fest auf ihr. Gäste ziehen dieselbe Spur aus dem Ort des Kopfs.
 // Körper: kriecher.js, Ketten: kette.js, Ziele, Treffer, Leiste und Netz: riese.js.
 // marker.boss: { p, blick, mitte: [x, y, z], fels: { Tabelle der Außenwand und der Decke, gang_marker.py rundum() }, feld, wach, ausloeser }     umfeld (kampf/gang.js): { teil(name), beginnt(), vorbei() }
@@ -34,7 +35,7 @@ export const W = {
   verfangen: 3.4, benommen: 1.7, phase: 2.1,
   rest: { dauer: 7.5, erst: 0.9, tempo: 4.6, leben: 0.03 }, faellt: 1.1, tot: 3.2,
 };
-const ZUSTAND = ['ruht', 'kommt', 'jagt', 'rennen', 'baeumen', 'kreis', 'schnuert', 'verfangen', 'schwanz', 'steigt', 'decke', 'sturz', 'greift', 'benommen', 'phase', 'tot'];
+const ZUSTAND = ['ruht', 'kommt', 'jagt', 'rennen', 'baeumen', 'kreis', 'schnuert', 'verfangen', 'schwanz', 'steigt', 'decke', 'sturz', 'greift', 'benommen', 'phase', 'tot', 'vorbei'];
 const HOCH = V(0, 1, 0), zw = (a, b) => a + (b - a) * Math.random(), PI = Math.PI, ORDNER = new URL('../../../modelle/fjord/', import.meta.url).href;
 const R_HALLE = 12, R_IN = 15, MITTE_R = 19.4, DURCH = [PI / 6, PI * 5 / 6, PI * 3 / 2];
 const TON = [[0.78, 0.82, 0.95], [0.62, 0.7, 0.85], [0.9, 0.84, 0.88], [0.7, 0.74, 0.8]];
@@ -85,9 +86,10 @@ export class Kettenzug extends Riese {
     this.anker = Array.from({ length: W.anzahl }, () => new T.Object3D());
     this.zieleBauen(); this.coll = []; this.colliderBauen(); this.leisteBauen(); this.leiste.classList.add('glieder'); this.warnBauen(); this.zuruecksetzen(true); return this;
   }
+  get wach_() { return this.zustand !== 'ruht' && this.zustand !== 'vorbei'; }
   colliderBauen() {
-    for (let i = 0; i < W.anzahl; i++) this.form('leib' + i, this.anker[i], 0.42, [0, 0.05, -0.15], [0, 0.05, 1.05], () => this.zustand !== 'ruht');
-    this.gliedK = this.G.map((g, i) => { const o = new T.Object3D(); this.form('glied' + i, o, 0.48, [0, 0, 0], null, () => this.zustand !== 'ruht' && !g.los); return o; });
+    for (let i = 0; i < W.anzahl; i++) this.form('leib' + i, this.anker[i], 0.42, [0, 0.05, -0.15], [0, 0.05, 1.05], () => this.wach_);
+    this.gliedK = this.G.map((g, i) => { const o = new T.Object3D(); this.form('glied' + i, o, 0.48, [0, 0, 0], null, () => this.wach_ && !g.los); return o; });
   }
   warnBauen() { const Z = this.fx.zeichen, farbe = '#8fd0ff'; this.warn = { kreis: Z.neu({ art: 'warn', r: 2 }), ring: Z.neu({ art: 'welle', farbe }), bahn: Z.neu({ art: 'bahn', breite: W.rennen.breite * 2 }), hieb: Z.neu({ art: 'warn', r: W.hieb.r }), zug: Z.neu({ art: 'bahn', breite: W.greift_.breite * 2 }) }; }
 
@@ -134,7 +136,7 @@ export class Kettenzug extends Riese {
     const p = V(k.x + Math.sin(b) * v * dt, 0, k.z + Math.cos(b) * v * dt); p.y = this.boden(p.x, p.z); s.f.set(Math.sin(b), 0, Math.cos(b)); s.weiter(p, HOCH); s.f.set(Math.sin(b), 0, Math.cos(b));
   }
   // Feste Bahn: Punkte { p, n }, geglättet; der Kopf fährt sie mit tempo ab. Gibt true, wenn er am Ende ist
-  bahnLegen(P, tempo) { const A = [{ p: this.kopf.clone(), n: this.spur.n.clone() }, ...P], c = new T.CatmullRomCurve3(A.map(a => a.p), false, 'centripetal'), l = c.getLength(), m = Math.max(8, Math.ceil(l / 0.3)), Q = []; const laengen = [0]; for (let i = 1; i < A.length; i++) laengen.push(laengen[i - 1] + A[i].p.distanceTo(A[i - 1].p)); for (let i = 0; i <= m; i++) { const p = c.getPointAt(i / m), s = i / m * laengen[laengen.length - 1]; let j = 0; while (j < A.length - 2 && laengen[j + 1] < s) j++; Q.push({ p, n: A[j].n.clone().lerp(A[j + 1].n, klemm((s - laengen[j]) / Math.max(1e-3, laengen[j + 1] - laengen[j]), 0, 1)).normalize() }); } this.schiene = { Q, l, s: 0, tempo }; return l; }
+  bahnLegen(P, tempo) { const A = [{ p: this.kopf.clone(), n: this.spur.n.clone() }, ...P], c = new T.CatmullRomCurve3(A.map(a => a.p), false, 'centripetal'); c.arcLengthDivisions = Math.max(200, P.length * 6); const l = c.getLength(), m = Math.max(8, Math.ceil(l / 0.3)), Q = []; const laengen = [0]; for (let i = 1; i < A.length; i++) laengen.push(laengen[i - 1] + A[i].p.distanceTo(A[i - 1].p)); for (let i = 0; i <= m; i++) { const p = c.getPointAt(i / m), s = i / m * laengen[laengen.length - 1]; let j = 0; while (j < A.length - 2 && laengen[j + 1] < s) j++; Q.push({ p, n: A[j].n.clone().lerp(A[j + 1].n, klemm((s - laengen[j]) / Math.max(1e-3, laengen[j + 1] - laengen[j]), 0, 1)).normalize() }); } this.schiene = { Q, l, s: 0, tempo }; return l; }
   fahren(dt, tempo = null) { const B = this.schiene; if (!B) return true; B.s = Math.min(B.l, B.s + (tempo ?? B.tempo) * dt); const x = B.s / B.l * (B.Q.length - 1), i = Math.min(B.Q.length - 2, Math.floor(x)), u = x - i; this.spur.weiter(B.Q[i].p.clone().lerp(B.Q[i + 1].p, u), B.Q[i].n.clone().lerp(B.Q[i + 1].n, u).normalize()); if (B.s >= B.l) { this.schiene = null; return true; } return false; }
   wandpunkt(w, y, ab = 0.12) { const r = this.wandR(w, y) - ab; return { p: this.xz(r, w, y), n: V(-Math.cos(w), 0, -Math.sin(w)) }; }
   deckenpunkt(w, r = MITTE_R) { return { p: this.xz(r, w, this.deckeY(w, r) - 0.12), n: V(0, -1, 0) }; }
@@ -161,6 +163,17 @@ export class Kettenzug extends Riese {
     let w = A.w + d * lang; for (let i = 0; i < 12 && !this.glatteWand(w); i++) { w += d * 0.05; P.push(this.deckenpunkt(w)); } w += d * 0.06; P.push(this.deckenpunkt(w, 21)); w += d * 0.05; const o = this.deckenpunkt(w, 22.2); o.p.y -= 0.35; o.n.set(-Math.cos(w), -1, -Math.sin(w)).normalize(); P.push(o); for (let y = o.p.y - 0.9; y > 25.6; y -= 1.1) { w += d * 0.012; P.push(this.wandpunkt(w, y)); }
     w += d * 0.03; const f = this.xz(this.wandR(w, 24.6) - 0.8, w); f.y = this.boden(f.x, f.z); P.push({ p: f, n: V(-Math.cos(w), 1, -Math.sin(w)).normalize() }); for (const [a, r] of [[0.07, 21.6], [0.13, 20.6]]) { const p = this.xz(r, w + d * a); p.y = this.boden(p.x, p.z); P.push({ p, n: HOCH }); } this.bahnLegen(P, W.kommt.tempo);
   }
+  // Er zieht nur vorbei: feste Bahn [[x, y, z, nx, ny, nz], …], ohne Kampf. Wer im Weg steht, wird überrollt. ende(): er ist fort
+  vorbeiziehen(P, { tempo = 9, breite = 0.95, schaden = 25, wucht = 2.6, ende = null } = {}) {
+    if (this.zustand !== 'ruht' || this.tot || this.gast) return false; const A = P.map(q => ({ p: V(q[0], q[1], q[2]), n: V(q[3], q[4], q[5]).normalize() }));
+    this.spur.neu(A[0].p, A[1].p.clone().sub(A[0].p).normalize(), A[0].n, 26); for (const r of this.ketten.reihen) r.neu = true; this.setze('vorbei'); this.zt = 0; this.getroffen = new Set(); this.fahrt = { breite, hoch: W.rennen.hoch, schaden, wucht, ende }; this.bahnLegen(A.slice(1), tempo); return true;
+  }
+  rechnen(dt, ctx) {
+    if (this.zustand !== 'vorbei') return super.rechnen(dt, ctx); this.zt += dt; const S = this.fahrt; if (this.fahren(dt)) { this.zuruecksetzen(true); S.ende?.(); return; }
+    this.p.copy(this.kopf); this.blick = Math.atan2(this.spur.f.x, this.spur.f.z); this.ueberrollen(this.helden(ctx).filter(h => !h.tot), S);
+  }
+  // Weit weg von allen, die gerade spielen, schläft er ungezeichnet
+  get fernab() { const h = this.gegner.kamera?.position; return this.zustand === 'ruht' && !!h && h.distanceTo(this.kopf) > 48; }
   get wild() { return (this.phase2 ? 1.2 : 1) * (1 + 0.05 * (W.anzahl - this.laenge)); }
   get tempo() { return (W.gehen + W.schneller * (W.anzahl - this.laenge)) * (this.phase2 ? 1.12 : 1) * (this.langsamBis > this.uhr ? 0.6 : 1); }
   denken(dt, { lebend, ziel }) {
@@ -295,7 +308,7 @@ export class Kettenzug extends Riese {
     this.hieb = e.i ? { i: e.i[0], t: e.i[1], p: V(e.i[2], e.i[3], e.i[4]), s: e.i[5], da: e.i[1] >= W.hieb.warn } : null; (e.r || []).forEach((r, i) => { const R0 = this.reste[i]; if (!R0) return; if (r[0] && !R0.aus) { R0.aus = true; R0.ausT = 0; } R0.soll = V(r[1], r[2], r[3]); });
   }
   folgen(dt) {
-    super.folgen(dt); if (this.hieb) this.hieb.t += dt; const zu = (s, p, n, f) => { const d = s.kopf.distanceTo(p); if (d > 7) { s.neu(p, f || s.f, n || HOCH, 26); return; } if (d > 0.01) s.weiter(s.kopf.clone().lerp(p, Math.min(1, dt * 11)), n ? s.n.clone().lerp(n, Math.min(1, dt * 11)).normalize() : HOCH); };
+    const vor = this.zustand; super.folgen(dt); if (vor === 'vorbei' && this.zustand === 'ruht') { this.neu(); return; } if (this.hieb) this.hieb.t += dt; const zu = (s, p, n, f) => { const d = s.kopf.distanceTo(p); if (d > 7) { s.neu(p, f || s.f, n || HOCH, 26); return; } if (d > 0.01) s.weiter(s.kopf.clone().lerp(p, Math.min(1, dt * 11)), n ? s.n.clone().lerp(n, Math.min(1, dt * 11)).normalize() : HOCH); };
     if (this.sollK) zu(this.spur, this.sollK.p, this.sollK.n, this.sollK.f); for (const r of this.reste) { r.t += dt; if (r.aus) r.ausT += dt; else if (r.soll) zu(r.spur, r.soll); }
   }
 
@@ -310,7 +323,7 @@ export class Kettenzug extends Riese {
     const f = a.sub(b).normalize(), q = b.crossVectors(n, f).normalize(); aus.addScaledVector(q, quer * breit); if (n.y > 0.85) aus.y = this.boden(aus.x, aus.z); aus.addScaledVector(n, sohle + Math.sin(PI * v) * 0.3 * (1 - F.k)); return aus;
   }
   posieren(dt) {
-    this.obj.visible = this.sichtbar; for (const F of this.F) F.held.huelle.visible = this.sichtbar; this.ketten.netz.visible = this.sichtbar; if (!this.sichtbar) return; const Z = this.zustand, t = this.zt;
+    const da = this.sichtbar && !(this.fernab && dt > 0); this.obj.visible = da; for (const F of this.F) F.held.huelle.visible = da; this.ketten.netz.visible = da; if (!da) { if (this.licht) this.licht.intensity = 0; return; } const Z = this.zustand, t = this.zt;
     const nach = (n, soll, v) => { this[n] += (soll - this[n]) * (1 - Math.exp(-dt * v)); }, S = W.baeumen;
     nach('zieh', Z === 'schnuert' ? glatt((t - W.kreis.zieht * 0.55) / (W.kreis.zieht * 0.45)) : Z === 'verfangen' && this.ort && this.zieh > 0.02 ? glatt(1 - t / W.verfangen * 0.4) : 0, Z === 'schnuert' ? 30 : 3);
     const heb = Z === 'baeumen' ? (t < S.warn - 0.16 ? glatt((t - 0.15) / 0.85) : t < S.warn + 0.02 ? 1 - ((t - S.warn + 0.16) / 0.18) ** 2 : 0) : (Z === 'kommt' && !this.schiene) ? 0.72 * glatt(t / 0.5) * glatt((W.kommt.schrei - t) / 0.4) : Z === 'phase' ? 0.8 * glatt(t / 0.5) * glatt((W.phase - t) / 0.4) : Z === 'rennen' && t < W.rennen.warn ? 0.22 * glatt(t / 0.4) * glatt((W.rennen.warn - t) / 0.2) : Z === 'greift' ? 0.45 * glatt(t / 0.5) * glatt((W.greift_.warn + 0.05 - t) / 0.15) : 0; this.heb = heb;
@@ -348,12 +361,12 @@ export class Kettenzug extends Riese {
     for (let i = 0; i < W.anzahl - 1; i++) enden.push(this.G[i].los ? { a: null, b: vorne(i + 1) } : { a: hint(i), b: vorne(i + 1) }); const letzter = this.F[W.anzahl - 1]; enden.push({ a: hint(letzter.i), b: null }); this.ketten.zeigen(W.anzahl - 1, true);
     const g = this.zustand === 'greift' && this.ort && this.zt > W.greift_.warn - 0.14, w = this.zt - W.greift_.warn + 0.14; this.ketten.zeigen(W.anzahl, !!g); if (g) { const a = this.F[0].K.ort('Neck', 0, 0, 0.2, V()), u = w < 0.16 ? w / 0.16 : 1 - glatt((w - 0.3) / 0.5), b = a.clone().lerp(this.ort.clone().setY(this.ort.y + 0.7), klemm(u, 0.03, 1)); enden.push({ a, b }); this.greifP = b; } else enden.push({});
     if (dt >= 0) this.ketten.schritt(dt, enden);
-    this.G.forEach((G, i) => { this.ketten.mitte(i, G.p); const r = this.ketten.richtung(i), n = Math.abs(r.y) > 0.9 ? V(1, 0, 0) : HOCH, x = V().crossVectors(n, r).normalize(); q.setFromRotationMatrix(M_.makeBasis(x, V().crossVectors(r, x), r)); G.q.slerp(q, dt > 0 ? Math.min(1, dt * 12) : 1); const an = this.offen(i) && !this.tot && this.zustand !== 'ruht'; G.glut += ((an ? 1 : 0) - G.glut) * Math.min(1, dt * 5); G.netz.position.copy(G.p); G.netz.quaternion.copy(G.q); const l = this.ziel['glied' + i].leuchten, puls = 0.85 + 0.15 * Math.sin(this.uhr * 7 + i); for (const m of G.leucht) m.emissiveIntensity = (1.25 * puls + 3 * l) * G.glut; const kam = this.gegner.kamera; this.schein.setMatrixAt(i, M_2.compose(G.p, kam ? kam.quaternion : G.q, V(1, 1, 1).multiplyScalar(G.glut > 0.02 ? 1.9 * G.glut * puls : 1e-4))); this.gliedK[i].position.copy(G.p); this.gliedK[i].updateMatrixWorld(true); }); this.schein.instanceMatrix.needsUpdate = true;
+    this.G.forEach((G, i) => { this.ketten.mitte(i, G.p); const r = this.ketten.richtung(i), n = Math.abs(r.y) > 0.9 ? V(1, 0, 0) : HOCH, x = V().crossVectors(n, r).normalize(); q.setFromRotationMatrix(M_.makeBasis(x, V().crossVectors(r, x), r)); G.q.slerp(q, dt > 0 ? Math.min(1, dt * 12) : 1); const an = this.offen(i) && !this.tot && this.wach_; G.glut += ((an ? 1 : 0) - G.glut) * Math.min(1, dt * 5); G.netz.position.copy(G.p); G.netz.quaternion.copy(G.q); const l = this.ziel['glied' + i].leuchten, puls = 0.85 + 0.15 * Math.sin(this.uhr * 7 + i); for (const m of G.leucht) m.emissiveIntensity = (1.25 * puls + 3 * l) * G.glut; const kam = this.gegner.kamera; this.schein.setMatrixAt(i, M_2.compose(G.p, kam ? kam.quaternion : G.q, V(1, 1, 1).multiplyScalar(G.glut > 0.02 ? 1.9 * G.glut * puls : 1e-4))); this.gliedK[i].position.copy(G.p); this.gliedK[i].updateMatrixWorld(true); }); this.schein.instanceMatrix.needsUpdate = true;
   }
   // Glühen um ein Glied: weicher Fleck, der sich zur Kamera dreht
   scheinStoff() { const { uv, vec3, float, length, smoothstep } = T.TSL, m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, name: 'kettenglut' }), r = length(uv().sub(0.5)).mul(2); m.colorNode = vec3(1.0, 0.27, 0.05).mul(float(1).sub(smoothstep(0, 1, r)).pow(2.2)).mul(0.9); return m; }
   zieleNachfuehren() {
-    const ruht = this.zustand === 'ruht'; for (const z of this.alle) z.zu = ruht;
+    const ruht = !this.wach_; for (const z of this.alle) z.zu = ruht;
     for (const F of this.F) { const z = this.ziel['leib' + F.i]; z.rumpf.copy(F.p).addScaledVector(F.f, 0.45); z.kopf.copy(F.p).addScaledVector(F.f, 1.0); const y = this.boden(z.rumpf.x, z.rumpf.z); z.p.set(z.rumpf.x, z.rumpf.y - y < 2.6 ? y : z.rumpf.y - 0.6, z.rumpf.z); }
     this.G.forEach((G, i) => { const z = this.ziel['glied' + i]; z.rumpf.copy(G.p); z.kopf.copy(G.p); const y = this.boden(G.p.x, G.p.z); z.p.set(G.p.x, G.p.y - y < 2.6 ? y : G.p.y - 0.5, G.p.z); });
   }
@@ -368,14 +381,14 @@ export class Kettenzug extends Riese {
     const B = w.bahn; B.an = Z === 'rennen' && t > 0.15 && t < W.rennen.warn + 0.4; if (B.an) { if (t < W.rennen.warn) { B.p.copy(this.kopf); B.blick = Math.atan2(this.spur.f.x, this.spur.f.z); } B.laenge = W.rennen.lang; B.u = klemm(t / W.rennen.warn, 0, 1); }
     const C = w.zug; C.an = Z === 'greift' && !!this.ort && t < W.greift_.warn; if (C.an) { const r = this.ort.clone().sub(this.kopf); C.p.copy(this.kopf); C.blick = Math.atan2(r.x, r.z); C.laenge = Math.hypot(r.x, r.z) + 1; C.u = klemm(t / W.greift_.warn, 0, 1); }
     const D = this.hieb, h = w.hieb; h.an = !!D && D.t < W.hieb.warn; if (h.an) { h.p.copy(D.p); h.r = W.hieb.r; h.u = D.t / W.hieb.warn; }
-    if (this.licht) { const F = this.F[Math.min(2, this.laenge - 1)]; this.licht.position.copy(F.p).addScaledVector(F.n, 2.3); this.licht.intensity = this.zustand === 'ruht' ? 0 : 26 * (this.tot ? klemm(1 - t / 4, 0, 1) : 1); }
+    if (this.licht) { const F = Z === 'vorbei' && this.gegner.kamera ? this.F.reduce((a, b) => (a.p.distanceToSquared(this.gegner.kamera.position) <= b.p.distanceToSquared(this.gegner.kamera.position) ? a : b)) : this.F[Math.min(2, this.laenge - 1)]; const auge = this.gegner.kamera?.position, zu = auge ? auge.clone().sub(F.p) : F.n.clone(); zu.addScaledVector(F.n, -zu.dot(F.n)); if (zu.lengthSq() > 0.01) zu.normalize(); this.licht.position.copy(F.p).addScaledVector(F.n, 1.7).addScaledVector(zu, 1.9); this.licht.intensity = Z === 'ruht' ? 0 : (Z === 'vorbei' ? 60 : 34) * (this.tot ? klemm(1 - t / 4, 0, 1) : 1); }   // auf der Seite, von der man ihn sieht: sonst bliebe er im Dunkeln ein Umriss
     if (dt > 0) this.spuren(dt, bei); this.leisteZeichnen(dt);
   }
   spuren(dt, bei) {
     const Z = this.zustand, S = this.spur.S, v = dt > 0 && this.sVor != null ? Math.max(0, S - this.sVor) / dt : 0; this.sVor = S; this.vZug = (this.vZug || 0) + (Math.min(v, 16) - (this.vZug || 0)) * Math.min(1, dt * 6); if (Z === 'ruht') return;
     if (bei(W.baeumen.warn) && Z === 'baeumen') { const p = this.schlagOrt(); this.staub(p, 14, 2, '#8d93ad'); this.fx.splitter?.(p.clone().setY(p.y + 0.1), { n: 26, farbe: '#4b4a5c', tempo: 5, dauer: 1, groesse: 0.12, stoff: 'stein' }); this.ton2('kz_schlag', { p, pegel: 1.3 }); this.wackeln(p, 11, 30); }
     if (Z === 'sturz' && this.ring?.da && !this.ring.bild) { this.ring.bild = true; const p = this.ort; if (this.bildT !== this.uhr) { this.staub(p, 18, 2.4, '#8d93ad'); this.fx.splitter?.(p.clone().setY(p.y + 0.1), { n: 34, farbe: '#4b4a5c', tempo: 6, dauer: 1.1, groesse: 0.13, stoff: 'stein' }); this.ton2('kz_schlag', { p, pegel: 1.4, tief: 2 }); this.wackeln(p, 13, 34); } }
-    if ((Z === 'decke' || (Z === 'sturz' && !this.ring) || (Z === 'kommt' && this.oben)) && Math.random() < dt * 16) { const q = this.spur.an(S - Math.random() * this.laenge * W.abstand, V()); this.fx.splitter?.(q.setY(q.y - 0.2), { n: 3, farbe: '#5a5870', tempo: 0.8, dauer: 1.5, groesse: 0.07, stoff: 'stein' }); }
+    if ((Z === 'decke' || (Z === 'sturz' && !this.ring) || ((Z === 'kommt' || Z === 'vorbei') && this.oben)) && Math.random() < dt * 16) { const q = this.spur.an(S - Math.random() * this.laenge * W.abstand, V()); this.fx.splitter?.(q.setY(q.y - 0.2), { n: 3, tempo: 0.8, dauer: 1.5, ...(Z === 'vorbei' ? { farbe: '#d5e8f7', groesse: 0.04 } : { farbe: '#5a5870', groesse: 0.07, stoff: 'stein' }) }); }
     if (this.vZug > 1 && !this.oben) { if (Math.random() < dt * this.vZug * 1.4) { const q = this.spur.an(S - Math.random() * this.laenge * W.abstand, V()); this.ziehen(q); this.fx.rauch?.(q.setY(q.y + 0.12), { n: 1, farbe: '#7f86a6', groesse: 0.7, dauer: 0.9, tempo: 0.7 }); } if (this.vZug > 6 && Math.random() < dt * 14) { const g = this.G[Math.floor(Math.random() * Math.max(1, this.laenge - 1))]; this.fx.funken?.(g.p, '#ffd9a0', 3, 1.6, 0.3); } }
     this.schleifT = (this.schleifT ?? 0) - dt; if (this.vZug > 0.8 && this.schleifT < 0) { this.schleifT = 1.15; this.ton2('kz_schleifen', { p: this.spur.an(S - 3, V()), pegel: klemm(0.35 + this.vZug * 0.07, 0.4, 1.1) }); }
     const tritt = Math.floor(S / W.schritt * 4); if (tritt !== this.trittVor) { this.trittVor = tritt; if (this.vZug > 0.5) this.ton2('kz_tritt', { p: this.spur.an(S - Math.random() * this.laenge * W.abstand, V()), pegel: 0.35 + 0.03 * this.vZug }); }

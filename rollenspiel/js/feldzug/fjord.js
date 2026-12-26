@@ -1,4 +1,4 @@
-// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 bis 24). Texte in texte/fjord21.js bis fjord24.js, alle Namen in namen.js.
+// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 bis 25). Texte in texte/fjord21.js bis fjord25.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { regionVon } from '../regionen.js?v=n0.130';
@@ -8,6 +8,7 @@ import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fj
 import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.130';
 import { wachbuch, waechterin, GEDANKEN23, STIMME23 } from './texte/fjord23.js?v=n0.130';
 import { kette, betten, kerben, deserteur, weberin, koch, sohn, erste, danach, SPUREN, RINGE24, GEDANKEN24, STIMME24 } from './texte/fjord24.js?v=n0.130';
+import { ringwand, tafel, letzter, zeichen, pakt, ringFertig, GEDANKEN25, STIMME25 } from './texte/fjord25.js?v=n0.130';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;
@@ -19,6 +20,7 @@ export function fjord(k) {
   if (I === '22') return ankerplatz({ k, E, L, B, M, H, licht, F, denken: denker(22, GEDANKEN22) });
   if (I === '23') return rabenstieg({ k, E, L, B, M, H, licht, F, denken: denker(23, GEDANKEN23) });
   if (I === '24') return kuestenhof({ k, E, L, B, M, H, licht, F, denken: denker(24, GEDANKEN24) });
+  if (I === '25') return felsgaenge({ k, E, L, B, M, H, licht, F, denken: denker(25, GEDANKEN25) });
   return H;
 }
 
@@ -28,8 +30,8 @@ const umstellen = bilder => (f, o) => {
   f.k.huelle.position.set(...p); f.blick0 = f.blick = o?.blick ?? 0; f.k.huelle.rotation.y = f.blick; f.saeule?.setTranslation({ x: p[0], y: p[1] + 0.9, z: p[2] });
 };
 
-// Ankerplatz und Rabenstieg gehen in beliebiger Reihenfolge, erst nach beiden ist der Weg zum Küstenhof frei
-const norden = L => { if (L.merke('w22_bericht', 'w23_bericht') && !L.merke('w24_offen')) merken('w24_offen'); };
+// Ankerplatz und Rabenstieg gehen in beliebiger Reihenfolge, erst nach beiden ist der Weg zum Küstenhof frei, nach dem Hof der zu den Felsgängen
+const norden = L => { if (L.merke('w22_bericht', 'w23_bericht') && !L.merke('w24_offen')) merken('w24_offen'); if (L.merke('w24_bericht') && !L.merke('w25_offen')) merken('w25_offen'); };
 
 // Sieht der Spieler eine Stelle gerade? Wer umgestellt wird, wird es nur, solange keiner hinsieht
 const blickfeld = k => {
@@ -234,8 +236,53 @@ function kuestenhof({ k, E, L, B, M, H, licht, F, denken }) {
       if (!L.merke('w24_mikkel')) merken('w24_mikkel'); knien(); if (kniet && !L.merke('w24_entschieden')) denken('frei'); if (L.eins('w24_mikkel_fort', 'w24_mikkel_tot') && da(fig.mikkel) && !E.offen() && !L.merke('w24_mikkel_frei')) { stellen(fig.mikkel, null); kniet = true; }
       if (treppe && L.merke('w24_entschieden')) zumBrunnen();
       if (L.merke('w24_entschieden') && !B.feuerAn) denken('korb');
-      if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w24_feuer', 'w24_bericht'], stufe: { hof: 'frei' }, geben: { xp: 300 }, chronik: 'Auf dem Glockenturm des Küstenhofs brennt ein Feuer. Der Hof ist leer, sie sind alle zum Berg gegangen.' }); denken('feuer'); }
+      if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w24_feuer', 'w24_bericht'], stufe: { hof: 'frei' }, geben: { xp: 300 }, chronik: 'Auf dem Glockenturm des Küstenhofs brennt ein Feuer. Der Hof ist leer, sie sind alle zum Berg gegangen.' }); denken('feuer'); norden(L); }
     }
+  };
+  return H;
+}
+
+// ---------- Insel 25: die Felsgänge ----------
+function felsgaenge({ k, E, L, B, M, H, licht, F, denken }) {
+  const O = M.orte || {}, der = k.figuren.find(f => f.art === 'letzter'), fertig = () => L.merke('w25_bericht'), nah = (x, z, r, y = null, hoch = 3) => Math.hypot(F().x - x, F().z - z) < r && (y == null || Math.abs(F().y - y) < hoch); if (!B?.ringZeigen) return H;
+  const ding = (ort, r, text, wenn, los, hoch = 0.4) => { const p = new T.Vector3(...ort.p); k.ansprechen.neu({ p, r, hoch, text, wenn: () => !E.offen() && !B.kampf && B.zieht < 0 && wenn(), los: () => los(p) }); };
+
+  // Ringwand: Der eigene Ring hängt nur da, wenn der Held den Satz gesagt hat
+  B.ringZeigen(!pakt(L) ? null : L.merke('w25_ring_gebrochen') ? 'bruch' : 'heil');
+  ding(O.ringwand, 2.4, () => pakt(L) ? 'Den einen Ring ansehen' : 'Die Ringe ansehen', () => !ringFertig(L), p => E.starten('ringwand', ringwand, { rollen: {}, wer: null, ding: p }), 1.4);
+  E.aktion('w25_ring_brechen', () => { B.ringBrechen(); const Z = k.zustand, n = Math.min(Math.round(Z.max * 0.2), Math.floor(Z.leben) - 1); if (n > 0) Z.schaden(n); });
+  // Steinplatte: der Ring aus dem Rabennest (Insel 23)
+  ding(O.kammer, 2.3, () => L.merke('w23_ring') ? 'Den Ring in die Mulde legen' : 'Die Steinplatte ansehen', () => !B.kammer.auf && !(L.merke('gedanke_w25_mulde') && !L.merke('w23_ring')), () => { if (!L.merke('w23_ring')) { denken('mulde'); return; } B.kammerOeffnen(); E.folgen({ merke: 'w25_kammer', geben: { xp: 140 }, chronik: 'Der Ring aus dem Rabennest hat in den Felsgängen eine Kammer geöffnet.' }); denken('kammer'); }, 1.35);
+
+  // Halle der Vorgänger
+  ding(O.tafel, 2.0, 'Die Kerben ansehen', () => !L.merke('w25_tafel'), p => E.starten('tafel', tafel, { rollen: {}, wer: null, ding: p }), 0.2);
+  const sitzen = () => der?.k.halte(der.k.hat('Lager_Sitzen') ? 'Lager_Sitzen' : 'Verwundet_Sitzen', { schleife: !L.merke('w25_erloest'), zeit: 1, tempo: 0.4, voll: true, ein: 0 }); sitzen();
+  E.aktion('w25_umhang', () => { B.umhangAb(); sitzen(); });
+  if (der) k.ansprechen.neu({ p: () => new T.Vector3(...O.letzter.p), r: 2.5, hoch: 1.3, text: 'Zu ihm hinunterbeugen', wenn: () => !E.offen() && !B.kampf && B.zieht < 0 && !L.merke('w25_erloest'), los: () => E.starten('letzter', letzter, { rollen: { letzter: der }, wer: 'letzter' }) });
+  ding(O.zeichen, 5.5, 'Unter das Eis sehen', () => B.besiegt && !L.merke('w25_zeichen'), p => E.starten('zeichen', zeichen, { rollen: {}, wer: null, ding: p }), 0.1);
+
+  // Das Irrlicht führt von Raum zu Raum
+  let ziel = 'hin', uhr = 0, t = 0, war = -1, lebenVor = null, sieg = null;
+  const naechstes = () => {
+    const p = F(); if (p.z < -96) return fertig() ? 'hinab' : 'norden'; if (B.besiegt) return p.z < -53 ? (L.merke('w25_zeichen') || Math.hypot(p.x + 6, p.z + 76) < 9 && uhr - (sieg ?? uhr) > 25 ? 'norden' : 'eis') : p.y > 23 ? 'rund' : wegUnten(p);
+    if (p.z < -52) return 'eis'; if (p.y > 23.2 && p.z < -36) return p.x > 3 || !L.merke('w25_letzter', 'w25_tafel') && !L.merke('w25_erloest') ? 'halle' : 'rund'; return wegUnten(p);
+  };
+  const wegUnten = p => p.z > 27 ? 'hin' : p.x < -7 && !ringFertig(L) ? 'ring' : p.x < 16 && p.z > 0 ? 'schleif' : p.z > -27 && p.x > 14 ? 'schacht' : 'hoch';
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; uhr += dt; if (uhr > 3.5 && !fertig() && F().z > 60) denken('ankunft'); if (uhr > 8.5 && !L.stufe('gaenge')) E.folgen({ stufe: { gaenge: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); const p = F(), Z = k.zustand, zieht = B.zieht;
+    if (nah(-0.8, 58, 4)) denken('spalt'); if (nah(-14, 29, 3.2)) denken('schuhe'); if (nah(-13, 22, 6)) denken('ringe');
+    // Er zieht vorbei: danach weiß man, was es war
+    if (zieht >= 0) { if (war !== zieht) lebenVor = Z.leben; war = zieht; } else if (war >= 0) { denken(war ? 'wand' : Z.leben < lebenVor - 15 ? 'getroffen' : 'vorbei'); war = -1; }
+    if (nah(23, -29, 6, 13.5)) denken('schacht'); if (p.y > 23.2 && nah(1, -40, 6)) denken('halle'); if (!L.merke('w25_erloest') && nah(O.letzter.p[0], O.letzter.p[2], 7, 24)) denken('atem');
+    if (!B.besiegt) { if (p.z < -44 && p.z > -53 && Math.abs(p.x + 6) < 4) denken('rund'); return; }
+    if (sieg == null) { sieg = uhr; if (!L.merke('w25_zug')) merken('w25_zug'); }
+    if (!fertig() && uhr - sieg > 4) denken('still'); if (!L.merke('w25_zeichen') && uhr - sieg > 11 && nah(-6, -76, 13)) denken('leuchtet'); if (p.z < -113) denken('fenster');
+    if (L.eins('w25_ring_gelassen') || L.verderbnis >= 2) { if (!L.merke('w25_stimme') && p.z < -98) { merken('w25_stimme'); E.sagen(STIMME25(L), 'Eine Stimme'); } }
+    // w26_offen setzt erst Insel 26, solange es sie nicht gibt, bleibt der Weg hinab zu
+    if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w25_feuer', 'w25_bericht'], stufe: { gaenge: 'frei' }, geben: { xp: 340 }, chronik: 'Im Felsfenster über dem Fjord brennt ein Feuer. Darunter steht das Tor.' }); denken('feuer'); }
   };
   return H;
 }
