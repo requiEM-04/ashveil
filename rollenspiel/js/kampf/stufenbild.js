@@ -8,7 +8,7 @@
 // Nicht gespiegelt: gerufen aus Zaubern, die selbst gespiegelt werden, die Stufe reist mit (netz/spiegel.js).
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, STUFENBILD)
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.131';
+import { zuf, zw } from './teilchen.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

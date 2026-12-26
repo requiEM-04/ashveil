@@ -3,7 +3,7 @@
 //   stossen(p, t)  ein paar von ihnen stürzen auf p und sind nach t Sekunden dort (Rabenwächterin)      huellen(p)  alle schwirren um p, dann ziehen sie ab
 // Zwei Netze je Teil, je ein Aufruf: Leib und Flügel. platz: [{ p, gruppe }], lebt(gruppe) sagt, ob dort noch jemand wartet
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const SITZT = 0, KREIST = 1, STUERZT = 2, HUELLT = 3, LANDET = 4, GR = 1.3;

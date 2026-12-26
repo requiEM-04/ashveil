@@ -11,12 +11,12 @@
 //   zirkel: Gruppe (nur, wenn das Archiv geteilt wurde), gitter: [{ name, p, dreh, halb, hoch, zu }], kammer: { p, dreh, halb, hoch, merke }, ring: { p, dreh }, letzter: { p, blick, boden }, zeichen: { p, gr },
 //   feuer: { name, p, stand, merke }, schacht: [x0, x1, z0, z1, y], fern: [{ p, farbe, gr, merke }], tor: { p, dreh, gr }, lichter: [{ p, r }] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.131';
-import { R, NUR_WELT } from '../physik.js?v=n0.131';
-import * as toene from './toene_datei.js?v=n0.131';
-import { Kettenzug } from './kettenzug.js?v=n0.131';
-import { Eissplitter } from './eis.js?v=n0.131';
-import { LUFT } from '../himmel.js?v=n0.131';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.132';
+import { R, NUR_WELT } from '../physik.js?v=n0.132';
+import * as toene from './toene_datei.js?v=n0.132';
+import { Kettenzug } from './kettenzug.js?v=n0.132';
+import { Eissplitter } from './eis.js?v=n0.132';
+import { LUFT } from '../himmel.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;

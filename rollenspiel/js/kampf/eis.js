@@ -6,9 +6,9 @@
 //   Vierter Wert einer Platte, ihre Art: 0 dünn. 1 dick: trägt jeden, nur ein großer Gegner schlägt sie auf (aufschlagen), dann bleibt sie offen bis zuruecksetzen().
 //   2 und 3 gehören zusammen, ein Tauchgang: Wer durch 2 bricht, kommt im Loch 3 hoch und umgekehrt. 3 ist immer offen. Fünfter und sechster Wert: wo man dort herausklettert.
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.131';
-import * as toene from './toene_datei.js?v=n0.131';
-import { rauschen } from './brunnen.js?v=n0.131';
+import { R } from '../physik.js?v=n0.132';
+import * as toene from './toene_datei.js?v=n0.132';
+import { rauschen } from './brunnen.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 export const E = { haelt: 1.25, schwer: 5, ruhe: 4, zu: 20, friert: 2.4, schaden: 14, klamm: 3, grossSchaden: 0.3, wasser: -0.33 };

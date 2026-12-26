@@ -8,7 +8,7 @@
 // Atlas: Spalte = Art, Zeile = Richtung. Richtung w zeigt die Figur, wie die Kamera sie aus dem Winkel w·30° (in Blickrichtung der
 // Figur gemessen, gegen den Uhrzeigersinn von oben) sieht.
 import * as T from 'drei';
-import { LUFT } from './himmel.js?v=n0.131';
+import { LUFT } from './himmel.js?v=n0.132';
 
 export const WINKEL = 12;
 const KLEIN = globalThis.HANDY?.an ? HANDY.werte.karte : 1;   // Handy: der Bildschirm hat halb so viele Zeilen

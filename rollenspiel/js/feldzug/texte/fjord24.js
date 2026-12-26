@@ -1,7 +1,7 @@
 // Der Kaltfjord, Insel 24: der Küstenhof. Ein Fest, an dem jeder willkommen ist, drei Spuren, ein Satz um Mitternacht, und danach ein Duell.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: der Küstenhof, die Kette, die das Tor offen hält, die Erste Nacht.
 // Hedda, Mikkel und die Leute am Hof sind erfunden (namen.js). Der Satz „Ich gehe mit Euch“ kommt aus dem ersten Akt (Ilka auf dem Friedhof).
-import { NAMEN } from '../namen.js?v=n0.131';
+import { NAMEN } from '../namen.js?v=n0.132';
 const { hedda: HE, mikkel: MI, veit: VE, aline: AL, berend: BE } = NAMEN, person = P => ({ name: P.name, rolle: P.rolle });
 export const SPUREN = ['w24_kette', 'w24_betten', 'w24_kerben'];
 const spuren = L => SPUREN.filter(m => L.merke(m)).length, genug = L => spuren(L) >= 2, fertig = L => L.merke('w24_bericht');

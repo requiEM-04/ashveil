@@ -4,10 +4,10 @@
 //   Geht über ihm ein Feuer an, verbrennt er und flieht.
 // Baut auf den Wegen des Maskierten Läufers auf. Im Raum rechnet der Gastgeber; der Stand trägt Abschnitt (k), Zeit (t) und die Blendung (m).
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.131';
-import { LAEUFER } from './laeufer.js?v=n0.131';
-import { imLicht } from './erfroren.js?v=n0.131';
-import { einfaerben } from './ueberzug.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.132';
+import { LAEUFER } from './laeufer.js?v=n0.132';
+import { imLicht } from './erfroren.js?v=n0.132';
+import { einfaerben } from './ueberzug.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), zw = (a, b) => a + Math.random() * (b - a);
 export const WERTE = {

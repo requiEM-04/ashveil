@@ -4,10 +4,10 @@
 //   bild(dt, { enden: [V je Fels], ruck: [0 … 1 je Fels], blick: V, kamera })   enden: wo die dünnen Ketten an der großen hängen; ruck: so heftig reißt sie gerade
 // Körper: kriecher.js (jedes Bild gestellt), Ketten: kette.js.
 import * as T from 'drei';
-import { Kriecher } from './kriecher.js?v=n0.131';
-import { Ketten } from './kette.js?v=n0.131';
-import { einfaerben } from './ueberzug.js?v=n0.131';
-import { figurAnziehen } from '../figuren56.js?v=n0.131';
+import { Kriecher } from './kriecher.js?v=n0.132';
+import { Ketten } from './kette.js?v=n0.132';
+import { einfaerben } from './ueberzug.js?v=n0.132';
+import { figurAnziehen } from '../figuren56.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, OBEN = V(0, 1, 0);
 // Platz auf dem Fels (a vom Tor weg, b quer), Figur, Größe, Farbe der Kleider

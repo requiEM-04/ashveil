@@ -1,17 +1,17 @@
 // Der erste Einstieg nach der Anmeldung: Vorspiel (Film), dann auf einer Bühne die Klasse (neutrale Figur) und das Element (Finger halten, die
 // Figur verwandelt sich). Danach steht der Held; wer mag, erzählt am Spieltisch noch seine Vergangenheit (erschaffung/). Dieselbe Bühne dient
 // Gästen zum Wechseln (wechsel). Texte in texte.js, Töne in klang.js, Bild in menue/heldenbuehne.js. Läuft im Hauptmenü, nicht im Spiel.
-import { KLASSEN, FAEHIG } from '../kampf/klassen.js?v=n0.131';
-import { ELEMENTE } from '../kampf/elemente.js?v=n0.131';
-import { WAFFEN_ELEMENT } from '../kampf/waffenelement_daten.js?v=n0.131';
-import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.131';
-import { ELEMENT_ZEICHEN } from '../heldenwahl.js?v=n0.131';
-import { ZAUBER } from '../erschaffung/daten.js?v=n0.131';
-import { FINDEN, KLASSE, ELEMENT, ENDE, ELEMENT_WAHL_ART } from './texte.js?v=n0.131';
-import { Vorspiel } from './vorspiel.js?v=n0.131';
-import { ton, vorab, wecken, antippen } from './klang.js?v=n0.131';
+import { KLASSEN, FAEHIG } from '../kampf/klassen.js?v=n0.132';
+import { ELEMENTE } from '../kampf/elemente.js?v=n0.132';
+import { WAFFEN_ELEMENT } from '../kampf/waffenelement_daten.js?v=n0.132';
+import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.132';
+import { ELEMENT_ZEICHEN } from '../heldenwahl.js?v=n0.132';
+import { ZAUBER } from '../erschaffung/daten.js?v=n0.132';
+import { FINDEN, KLASSE, ELEMENT, ENDE, ELEMENT_WAHL_ART } from './texte.js?v=n0.132';
+import { Vorspiel } from './vorspiel.js?v=n0.132';
+import { ton, vorab, wecken, antippen } from './klang.js?v=n0.132';
 
-const V = 'n0.131', ORT = new URL('../../', import.meta.url).href, HALTEN = 1.7;   // so lange liegt der Finger auf „Binden“
+const V = 'n0.132', ORT = new URL('../../', import.meta.url).href, HALTEN = 1.7;   // so lange liegt der Finger auf „Binden“
 const KLASSEN_WAHL = Object.keys(KLASSEN).filter(k => !KLASSEN[k].test), ELEMENT_WAHL = Object.keys(ELEMENTE).filter(e => ELEMENTE[e].spielbar !== false);
 const el = (tag, klasse, ...kinder) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (tag === 'button') e.type = 'button'; e.append(...kinder.filter(k => k != null)); return e; };
 const svg = inhalt => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`; return t.content; };
@@ -70,8 +70,8 @@ export class Auftakt {
   // Die Bühne mit der ersten Figur; einmal je Auftakt
   buehneLaden() {
     return this.laedt ||= (async () => {
-      const [{ HeldenBuehne }] = await Promise.all([import('../../menue/heldenbuehne.js?v=n0.131'), vorab(['verbergen', 'wasser_sog', 'landung_hart'])]);
-      const blitze = await import('../ruhe.js?v=n0.131').then(r => r.ruheLesen('blitze')).catch(() => null);
+      const [{ HeldenBuehne }] = await Promise.all([import('../../menue/heldenbuehne.js?v=n0.132'), vorab(['verbergen', 'wasser_sog', 'landung_hart'])]);
+      const blitze = await import('../ruhe.js?v=n0.132').then(r => r.ruheLesen('blitze')).catch(() => null);
       const B = this.buehne = new HeldenBuehne(this.kasten, { leicht: this.leicht, ruhig: this.ruhig, gedaempft: () => blitze === 'gedaempft' || this.ruhig(), ton });
       await B.bereit; const k = this.wahl.klasse ||= 'krieger'; await B.klasse(k); return B;
     })().catch(e => { this.laedt = null; throw e; });

@@ -9,13 +9,13 @@
 // (Werkzeug: ueberarbeitung-56/effekte/werkzeug/sim/gestalten.py) oder hier gebaut. Shader entstehen beim Laden.
 // Wer die Körper bewegt, steht in ideen.js.
 import * as T from 'drei';
-import { UMGEBUNG, rauschTextur } from './feuer.js?v=n0.131';
-import { zuf } from './teilchen.js?v=n0.131';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.131';
-import { felsForm } from './erde.js?v=n0.131';
-import { rabenEcken, scherbenEcken } from './gestalt_formen.js?v=n0.131';
-import { WASSER, oberflaeche, wasserStoff, wasserMisch, wasserWerte } from './wasser.js?v=n0.131';
-import { vormult } from './bilderbuch.js?v=n0.131';
+import { UMGEBUNG, rauschTextur } from './feuer.js?v=n0.132';
+import { zuf } from './teilchen.js?v=n0.132';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
+import { felsForm } from './erde.js?v=n0.132';
+import { rabenEcken, scherbenEcken } from './gestalt_formen.js?v=n0.132';
+import { WASSER, oberflaeche, wasserStoff, wasserMisch, wasserWerte } from './wasser.js?v=n0.132';
+import { vormult } from './bilderbuch.js?v=n0.132';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture3D, attribute, varying, select, normalize, cross, dot, pow, max, min, mix, smoothstep, clamp, length, abs, floor, sin, exp, sqrt, positionGeometry, normalGeometry, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, frontFacing, Discard } = T.TSL;
 
 const cos = x => sin(x.add(1.5708)), TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1), HELL = mix(float(0.3), float(1.05), TAG);
