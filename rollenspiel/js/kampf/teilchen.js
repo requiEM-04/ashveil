@@ -3,7 +3,7 @@
 import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { JETZT, elementFarbe, farbeSetzen, oelig } from './elementfarben.js?v=n0.132';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei, amBoden, HANG, plaetze, platzMachen, auslauf, wandMessen, wandHalten } from './bilderbuch.js?v=n0.132';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei, amBoden, HANG, plaetze, platzMachen, auslauf, wandMessen, wandHalten, ENG } from './bilderbuch.js?v=n0.132';
 
 const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, positionLocal, attribute, length, smoothstep, mix, clamp, pow, abs, max, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
@@ -435,7 +435,7 @@ export class Lichtkugeln {
         summe.addAssign(F.element(i).xyz.mul(abfall).mul(clamp(dot(N, zu.div(max(d, 1e-3))).mul(0.5).add(0.5), 0, 1)));
       });
       const l = summe.div(LICHT_GRUND).toVar();
-      return vec4(l.div(max(l.x, max(l.y, l.z)).mul(0.055).add(1)), 0);   // ganz nah nicht ins Weiße
+      return vec4(l.div(max(l.x, max(l.y, l.z)).mul(mix(0.055, 0.26, ENG)).add(1)), 0);   // ganz nah nicht ins Weiße. Enge Räume: Hand und Wände stehen dicht am Licht und liefen gelb aus
     })();
     this.mesh = new T.Mesh(new T.BoxGeometry(1, 1, 1), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; szene.add(this.mesh);
     this._a = new T.Vector3(); this._b = new T.Vector3();

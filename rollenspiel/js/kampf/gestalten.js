@@ -92,7 +92,7 @@ function rabenStoff() {
     const glut = exp(ab.mul(-9)).add(smoothstep(0.62, 0.8, n.g.mul(0.6).add(n.r.mul(0.4))).mul(smoothstep(0.02, 0.4, f.x)).mul(0.5)).mul(K.leucht).toVar();
     const feuer = mix(mix(p2.mul(0.8), p3, smoothstep(0.1, 0.5, glut)), p4, smoothstep(0.65, 1.25, glut)).mul(glut).mul(2.6);
     const kiel = smoothstep(0.16, 0.0, abs(f.z)).mul(step(0.5, f.y)), glanz = pow(max(dot(normalize(WASSER.lichtDir.add(V)), NN), 0), 18).mul(0.35).add(pow(float(1).sub(abs(dot(NN, V))), 4).mul(0.12));
-    return vec4(vec3(0.012, 0.012, 0.015).mul(licht(NN)).add(vec3(0.22, 0.25, 0.32).mul(glanz).mul(HELL)).mul(float(1).sub(kiel.mul(0.5))).add(p1.mul(0.2)).add(feuer), 1);
+    return vec4(vec3(0.012, 0.012, 0.015).mul(licht(NN)).add(vec3(0.22, 0.25, 0.32).mul(glanz).mul(HELL).mul(mix(1, 0.12, ENG))).mul(float(1).sub(kiel.mul(0.5))).add(p1.mul(0.2)).add(feuer), 1);
   })();
   return m;
 }
@@ -247,7 +247,7 @@ function federStoff() {
     const N = normalize(wn), NN = select(frontFacing, N, N.negate()), V = normalize(cameraPosition.sub(wp)), kiel = smoothstep(0.14, 0.04, abs(U)), ast = sin(lage.mul(190)).mul(0.5).add(0.5);
     const glut = exp(ab.mul(-11)).add(kiel.mul(smoothstep(0.55, 0.75, n.g)).mul(0.35)).add(smoothstep(0.66, 0.8, n.g).mul(0.3)).mul(K.leucht).toVar(), feuer = mix(mix(p2.mul(0.8), p3, smoothstep(0.1, 0.5, glut)), p4, smoothstep(0.65, 1.25, glut)).mul(glut).mul(2.6);
     const glanz = pow(max(dot(normalize(WASSER.lichtDir.add(V)), NN), 0), 14).mul(0.35).add(pow(float(1).sub(abs(dot(NN, V))), 4).mul(0.12));
-    return vec4(vec3(0.012, 0.012, 0.015).mul(licht(NN)).mul(ast.mul(0.7).add(0.5)).add(vec3(0.22, 0.25, 0.32).mul(glanz).mul(HELL)).add(p1.mul(0.2)).add(feuer), 1);
+    return vec4(vec3(0.012, 0.012, 0.015).mul(licht(NN)).mul(ast.mul(0.7).add(0.5)).add(vec3(0.22, 0.25, 0.32).mul(glanz).mul(HELL).mul(mix(1, 0.12, ENG))).add(p1.mul(0.2)).add(feuer), 1);
   })();
   return m;
 }

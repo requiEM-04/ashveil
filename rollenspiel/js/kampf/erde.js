@@ -8,7 +8,7 @@ import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { zuf, zw } from './teilchen.js?v=n0.132';
 import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten, amBoden, plaetze, platzMachen, auslauf, verbraucht } from './bilderbuch.js?v=n0.132';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten, amBoden, plaetze, platzMachen, auslauf, verbraucht, ENG } from './bilderbuch.js?v=n0.132';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, mix, smoothstep, clamp, length, abs, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 
@@ -61,7 +61,7 @@ function felsMaterial(o = {}) {
   const ort = attribute('ort', 'vec4'), dreh = attribute('dreh', 'vec4'), mass = attribute('mass', 'vec4'), rand = varying(attribute('rand', 'vec2'));
   const nr = floor(ort.w.div(16)), LEUCHT = elementFarbe(nr, 'leucht').xyz;   // ort.w = Saat (0..9) + 16 × Element
   const vq = varying(dreh), vs = varying(vec2(ort.w.sub(nr.mul(16)), mass.w)), form = positionGeometry.mul(mass.xyz), vp = varying(form), vn = varying(normalGeometry.div(mass.xyz)), vh = varying(positionGeometry.y);
-  const fein = varying(pow(max(max(mass.x, mass.y), mass.z), -0.6).mul(o.massstab ?? 0.62));   // kleine Steine zeigen einen größeren Ausschnitt
+  const fein = varying(pow(max(max(mass.x, mass.y), mass.z), -0.6).mul(o.massstab ?? 0.62).mul(mix(1, o.massstab ? 3.4 : 1, ENG)));   // kleine Steine zeigen einen größeren Ausschnitt. Enge Räume: Türme stehen dicht vor der Kamera und wirkten glatt wie Ton, dort feineres Steinbild
   m.positionNode = Fn(() => { normalLocal.assign(drehen(dreh, normalize(normalGeometry.div(mass.xyz)))); return drehen(dreh, form).add(ort.xyz); })();
   const { t: FELS } = blatt('fels'), { t: REICH } = blatt('erdreich');
   const bild = () => {
@@ -73,7 +73,7 @@ function felsMaterial(o = {}) {
     } else {
       const a = texture(FELS, p.zy), b = texture(FELS, p.xz), c = texture(FELS, p.xy), x = schraeg(a), y = schraeg(b), z = schraeg(c);
       f = a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z)).toVar();
-      n = N.add(vec3(0, x.y, x.x).mul(w.x).add(vec3(y.x, 0, y.y).mul(w.y)).add(vec3(z.x, z.y, 0).mul(w.z)).mul(o.relief ?? 1.1));
+      n = N.add(vec3(0, x.y, x.x).mul(w.x).add(vec3(y.x, 0, y.y).mul(w.y)).add(vec3(z.x, z.y, 0).mul(w.z)).mul(mix(o.relief ?? 1.1, 1.1, ENG)));
     }
     return { f, n: normalize(n), N, p, w };
   };
@@ -90,7 +90,7 @@ function felsMaterial(o = {}) {
     NO.assign(normalize(mix(b.n, er, ED)));
     // Stein: Ton je Stück leicht anders, Kanten hell abgestoßen, Fugen dunkel
     const ton = float(0.86).add(fract(vs.x.mul(7.31)).mul(0.3)), kante = smoothstep(0.55, 1.0, rand.y.add(F.z.sub(0.5).mul(0.9))).mul(0.55);
-    const stein = mix(ERDE.steinDunkel, ERDE.stein, smoothstep(0.12, 0.62, F.z)).mul(ton).mul(kante.add(1)).mul(o.hell ?? 0.95);
+    const stein = mix(ERDE.steinDunkel, ERDE.stein, smoothstep(0.12, 0.62, F.z)).mul(ton).mul(kante.add(1)).mul(mix(o.hell ?? 0.95, Math.min(0.6, o.hell ?? 0.95), ENG));
     const erde = mix(ERDE.erde, ERDE.krume, smoothstep(0.25, 0.75, ER.z)).mul(ER.z.add(0.45));
     return vec4(mix(stein, erde, ED).mul(mix(float(0.35), float(1), rand.x)), 1);
   })();

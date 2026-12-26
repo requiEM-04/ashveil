@@ -65,8 +65,9 @@ export const IDEEN = {
   },
   // Ulti, Einfrieren: der Schwarm steigt um den Helden auf, strömt nach vorn und wird zu einem Riesenraben, der sich beim Ruck auf M stürzt
   _rabenUlti(Z, fuss, M, dauer) {
-    const F = fuss().clone(), zu = v3(M.x - F.x, 0, M.z - F.z), dist = zu.length(), n = this._mz(16, 30), S = 2.9 * this._schlicht(0.8) * this._ms(0.5), STURZ = 0.3; if (dist < 0.1) zu.set(0, 0, 1); zu.normalize();
-    const quer = v3(zu.z, 0, -zu.x), C = F.clone().addScaledVector(zu, Math.min(4.6, dist * 0.55)).setY(F.y + 3.1 + 0.32 * S), SAMMELN = 1.0;
+    const F = fuss().clone(), zu = v3(M.x - F.x, 0, M.z - F.z), dist = zu.length(), n = this._mz(16, 30), STURZ = 0.3; if (dist < 0.1) zu.set(0, 0, 1); zu.normalize(); const G = this._gang(F, M, 4); if (G) zu.copy(G.zu);
+    const S = Math.min(2.9 * this._schlicht(0.8) * this._ms(0.5), G ? G.halb * 1.05 : 99);
+    const quer = v3(zu.z, 0, -zu.x), C = G ? G.C.clone().setY(G.C.y + Math.min(3.1 + 0.32 * S, G.hoch - 0.5 * S - 0.1)) : F.clone().addScaledVector(zu, Math.min(4.6, dist * 0.55)).setY(F.y + 3.1 + 0.32 * S), SAMMELN = 1.0;
     const schweben = (t, q) => q.copy(C).add(_p.set(0, 0.16 * Math.sin(t * 2.3), 0));
     for (let i = 0; i < n; i++) {
       const u = i / n, t0 = 0.06 + 0.75 * u, w0 = i * 2.39996, R1 = zw(1.0, 1.9), T1 = zw(0.6, 0.85), T2 = 0.42, seite = zw(-1, 1), a = v3(), b = v3(), hier = zuf() < 0.5 ? 1 : 1.25;
@@ -98,9 +99,9 @@ export const IDEEN = {
       for (const [R, n, h] of [[1.4, this._mz(4, 2), 2 * hoch], [2.6, this._mz(4, 4), 1.7 * hoch]]) for (let i = 0; i < n; i++) { const w = (i + zw(-0.35, 0.35)) / n * 6.2832, x = M.x + Math.cos(w) * R * zw(0.9, 1.1), z = M.z + Math.sin(w) * R * zw(0.9, 1.1); this.feld.setzen({ p: v3(x, this._bodenY(x, z, M.y + 1), z), hoehe: h * zw(0.55, 1.4), breit: zw(0.7, 1.25), dauer: R < 4 ? zw(2.4, 4) : zw(0.9, 2), ein: 0.08, aus: 0.7, warte: R / welle }); }
       this.flecken.setzen({ p: M, radius: 4.6, dauer: 14, glut: 1.8, glutDauer: 5, farbe: this.element.fleck, wachsen: 0.25 });
       this.lauf(e => { const st = 1 - glatt(e.t / 2.6); this.hitze(1, M.clone().setY(M.y + 2), 2.8, st); if (e.t > 2.6) { this.hitze(1, M, 0, 0); return false; } }); }
-    const zu = v3(M.x - F.x, 0, M.z - F.z).normalize(), S = 3.3 * this._schlicht(0.8) * this._ms(0.5), R = this._rang(), a = M.clone().setY(M.y + 0.5), E = this.element;
+    const G = this._gang(F, M, 4), zu = G?.zu ?? v3(M.x - F.x, 0, M.z - F.z).normalize(), S = Math.min(3.3 * this._schlicht(0.8) * this._ms(0.5), G ? G.halb * 1.05 : 99), R = this._rang(), a = M.clone().setY(M.y + 0.5), E = this.element;
     // vor dem Feuer, dem Helden zugewandt: Bauch und offene Schwingen zur Kamera. Drei schwere Schläge heben ihn, dann dreht er ab und verbrennt im Flug
-    this._rabeSteigt(a.clone().addScaledVector(zu, -1.1), S, { hub: 1.7 + 0.5 * S, leben: 2.5, zu, tempo: 5.6, funken: 0, an: 0.5 });
+    this._rabeSteigt(a.clone().addScaledVector(zu, -1.1), S, { hub: Math.min(1.7 + 0.5 * S, G ? Math.max(0.4, G.hoch - 0.5 - 0.6 * S) : 99), leben: 2.5, zu, tempo: 5.6, funken: 0, an: 0.5 });
     this._rabenStieben(M.clone().setY(M.y + 0.8), this._mz(10, 14), { weit: Math.min(8, r * 0.95), hoch: 3.4, spann: 0.42 * this._ms(0.5), leben: 1.8, r0: 0.8 });
     if (R > 0) this._rabenStieben(M.clone().setY(M.y + 0.5), this._mz(4, 10), { weit: Math.min(6, r * 0.7), hoch: 6.5, spann: 0.34 * this._ms(0.4), leben: 2.3, warte: 0.18, r0: 0.4 });
     this.flecken.setzen({ p: M, ring: 1, innen: 0.88, radius: t => 0.6 + r * 0.95 * aus(t / 1.5), dauer: 3, glut: 2.6, glutDauer: 2.2, farbe: E.fleckRing, wachsen: 0.01 });
@@ -236,25 +237,26 @@ export const IDEEN = {
   _meerZone(F, M, r) { const x = M.x - F.x, z = M.z - F.z, r0 = klemm(Math.hypot(x, z) + r * 0.9, 8, 34); return { richtung: Math.atan2(x, z), halb: Math.asin(Math.min(0.85, (r + 1) / r0)), r0, zeit: (d, p) => Math.min(1.2, MEER_FALL + (p ? Math.hypot(p.x - M.x, p.z - M.z) : 0) / MEER_TEMPO) }; },
   _wal(o) { return this.gest.wal.neu({ leben: 9, leucht: 1, d: [0, 0, 0, 1], ...o }); },
   _meerUlti(Z, F, M, r, dauer) {
-    const S = this.gest.meer, U = S.U, wem = {}, dist = Math.hypot(M.x - F.x, M.z - F.z), H = klemm(dist * 0.36 + 2.2, 4.3, 6.2), R = Math.min(7.5, r * 0.85) * this._schlicht(0.72) * this._ms(0.3), E = this.element; S.wem = wem; S.frei = false; S.mesh.visible = true;
+    const S = this.gest.meer, U = S.U, wem = {}, dist = Math.hypot(M.x - F.x, M.z - F.z), G = this._gang(F, M, 9), C = G?.C ?? M, H = Math.min(klemm(dist * 0.36 + 2.2, 4.3, 6.2), G ? G.hoch - 0.7 : 99), R = Math.min(Math.min(7.5, r * 0.85) * this._schlicht(0.72) * this._ms(0.3), G ? 2.6 : 99), E = this.element; S.wem = wem; S.frei = false; S.mesh.visible = true;
     Z.h.flut = { m: F.clone(), ...this._meerZone(F, M, r) };
-    Z.meer = { wem, H, R }; const L = this.licht('#2fb6cc', 12);
+    Z.meer = { wem, H, R, C, G }; const L = this.licht('#2fb6cc', 12);
     this.lauf((e, dt) => {
       if (S.wem !== wem) { L.aus(); return false; } if (Z.h.weg && !Z.entladen) { L.aus(); this._meerWeg(); return false; } if (Z.entladen) { L.aus(); return false; }
-      const u = glatt(e.t / (dauer * 0.8)); U.mitte.value.set(M.x, M.y + H + 0.5 - 0.5 * u, M.z); U.radius.value = Math.max(0.05, R * Math.pow(aus(e.t / (dauer * 0.75)), 0.8)); U.tief.value = 0.15 + 0.85 * u; U.trichter.value = 1.5 * glatt((e.t - 1.1) / 1.0); U.sturz.value = 0.35 * glatt((e.t - dauer + 0.35) / 0.35); U.alpha.value = glatt(e.t / 0.25); U.licht.value = 1; U.unruhe.value = 1 + 0.7 * u;
-      L.setzen(v3(M.x, M.y + H * 0.55, M.z), 9 * u * this.nachtF());
+      const u = glatt(e.t / (dauer * 0.8)); U.mitte.value.set(C.x, C.y + H + 0.5 - 0.5 * u, C.z); U.radius.value = Math.max(0.05, R * Math.pow(aus(e.t / (dauer * 0.75)), 0.8)); U.tief.value = 0.15 + 0.85 * u; U.trichter.value = 1.5 * glatt((e.t - 1.1) / 1.0); U.sturz.value = 0.35 * glatt((e.t - dauer + 0.35) / 0.35); U.alpha.value = glatt(e.t / 0.25); U.licht.value = 1; U.unruhe.value = 1 + 0.7 * u;
+      L.setzen(v3(C.x, C.y + H * 0.55, C.z), 9 * u * this.nachtF());
       // Regen fällt nach oben: aus Boden und Pfützen, rund um den Helden und unter dem Meer
-      if (dt > 0) for (let i = this.anzahl(e, 'r', 60 + 230 * u, dt); i > 0; i--) { const vorn = zuf() < 0.68, m = vorn ? M : F, rr = Math.sqrt(zuf()) * (vorn ? R * 0.95 : 3.4), w = zuf() * 6.28, q = this._aufBoden(m.x + Math.sin(w) * rr, m.y, m.z + Math.cos(w) * rr), h = vorn ? H - 0.4 : 3.2, v = zw(3.2, 6); this.tropfenH.setzen({ p: q.setY(q.y + 0.03), v: v3(vorn ? -Math.sin(w) * rr * 0.12 : 0, v, vorn ? -Math.cos(w) * rr * 0.12 : 0), leben: h / v, farbe: zuf() < 0.35 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.03, 0.05) : zw(0.012, 0.02), schwer: -0.25, luft: 0, streck: 0.06 }); }
-      if (dt > 0) for (let i = this.anzahl(e, 'k', 5 * u, dt); i > 0; i--) { const rr = Math.sqrt(zuf()) * R, w = zuf() * 6.28, q = this._aufBoden(M.x + Math.sin(w) * rr, M.y, M.z + Math.cos(w) * rr); this.wasser.kronen.setzen({ p: q, groesse: zw(0.35, 0.7), breit: 1.1, dauer: 0.7, deck: 0.8, held: true }); }
+      if (dt > 0) for (let i = this.anzahl(e, 'r', 60 + 230 * u, dt); i > 0; i--) { const vorn = zuf() < 0.68, m = vorn ? C : F, rr = Math.sqrt(zuf()) * (vorn ? R * 0.95 : 3.4), w = zuf() * 6.28, q = this._aufBoden(m.x + Math.sin(w) * rr, m.y, m.z + Math.cos(w) * rr), h = vorn ? H - 0.4 : 3.2, v = zw(3.2, 6); this.tropfenH.setzen({ p: q.setY(q.y + 0.03), v: v3(vorn ? -Math.sin(w) * rr * 0.12 : 0, v, vorn ? -Math.cos(w) * rr * 0.12 : 0), leben: h / v, farbe: zuf() < 0.35 ? E.ausbruchFunken : E.funken, breite: zuf() < 0.3 ? zw(0.03, 0.05) : zw(0.012, 0.02), schwer: -0.25, luft: 0, streck: 0.06 }); }
+      if (dt > 0) for (let i = this.anzahl(e, 'k', 5 * u, dt); i > 0; i--) { const rr = Math.sqrt(zuf()) * R, w = zuf() * 6.28, q = this._aufBoden(C.x + Math.sin(w) * rr, C.y, C.z + Math.cos(w) * rr); this.wasser.kronen.setzen({ p: q, groesse: zw(0.35, 0.7), breit: 1.1, dauer: 0.7, deck: 0.8, held: true }); }
     });
-    this._pfuetze(M, R * 0.9, 4, { schaum: 0.3 }); this.ton('gurgeln', { dauer: 2.2, gain: 0.25 }); this.ton('woge', { dauer: 2.4, gain: 0.35 }); this.ton('rumpeln', { dauer: 2.2, gain: 0.3 });
+    this._pfuetze(C, R * 0.9, 4, { schaum: 0.3 }); this.ton('gurgeln', { dauer: 2.2, gain: 0.25 }); this.ton('woge', { dauer: 2.4, gain: 0.35 }); this.ton('rumpeln', { dauer: 2.2, gain: 0.3 });
   },
   // Ruck: der Wal bricht durch die Fläche, das Meer stürzt hinterher und läuft als Ringwelle aus. Aufschlag nach MEER_FALL s
   _meerLos(Z, M, F, r) {
     const S = this.gest.meer, U = S.U, m = Z.meer, E = this.element; if (!this.datei('wasser_ulti', { p: M })) { this.ton('woge', { dauer: 1.8, gain: 0.55 }, M); this.ton('rumpeln', { dauer: 2.2, gain: 0.6 }, M); this._weltBei(MEER_FALL, () => { this.ton('platsch', { gross: 1, gain: 0.9 }, M); this.ton('druck', {}, M); }); }
-    if (!m || S.wem !== m.wem) return; const R = this._rang(), { H, R: R0, wem } = m, T0 = MEER_FALL, g = 1.9 * this._schlicht(0.8) * this._ms(0.7), zu = v3(M.x - F.x, 0, M.z - F.z).normalize(), quer = v3(zu.z, 0, -zu.x);
+    if (!m || S.wem !== m.wem) return; M = m.C; const R = this._rang(), { H, R: R0, wem, G } = m, T0 = MEER_FALL, g = Math.min(1.9 * this._schlicht(0.8) * this._ms(0.7), G ? G.halb * 0.8 : 99), zu = G?.zu ?? v3(M.x - F.x, 0, M.z - F.z).normalize(), quer = G ? zu : v3(zu.z, 0, -zu.x);   // enge Räume: der Wal springt den Gang entlang, quer steckte er in den Wänden
     // Aus dem Aufschlag springt ein Wal: steil hoch, dreht sich in der Luft, fällt zurück. Quer zum Blick, damit man ihn im Profil sieht. h: Scheitel (m), weit: halbe Sprungweite
     const sprung = (gr, seite, warte, h, weit, vor) => {
+      if (G) h = Math.min(h, Math.max(0.6, G.hoch - 0.5 * gr - 0.3));
       const c = M.clone().addScaledVector(zu, vor), v = v3(), a = v3(), alt = v3(), T1 = 1.15 + 0.1 * h / 3, by = M.y - 0.7 * gr, ort = (u, q) => { q.copy(c).addScaledVector(quer, seite * (1 - 2 * u) * weit); q.y = by + (h + 0.7 * gr) * 4 * u * (1 - u); return q; }; let platsch = false; ort(-0.02, alt);
       this._wal({ p: alt, g: gr, warte, leben: T1 + 0.1, d: [0.2, 0, 0, 1], tu: (s, dt) => {
         const u = s.t / T1; ort(u, a); v.subVectors(a, alt); if (dt > 0 && v.lengthSq() > 1e-7) this._nachVorn(s.q, v, seite * -0.9 * glatt((u - 0.15) / 0.6)); alt.copy(a); s.p.copy(a); s.d[0] = 0.5 - 0.75 * glatt(u * 1.3) + 0.7 * glatt((u - 0.55) / 0.4); s.d[1] = 0.45 * Math.sin(s.t * 9);
@@ -264,13 +266,13 @@ export const IDEEN = {
     };
     sprung(g, 1, T0 - 0.06, 2.6 * this._schlicht(0.85) * this._ms(0.35), 1.9 * Math.sqrt(g / 2), 0.5); if (R > 1) sprung(g * 0.55, -1, T0 + 0.16, 2.2, 1.5, -1.8); if (R > 2) { sprung(g * 0.5, 1, T0 + 0.34, 2.8, 1.6, 2.6); sprung(g * 0.42, -1, T0 + 0.5, 1.9, 1.3, -2.6); }
     this.lauf((e, dt) => {
-      if (S.wem !== wem) return false; const k = klemm((e.t - 0.06) / (T0 * 1.15), 0, 1); U.mitte.value.set(M.x, M.y + H - (H - 0.5) * k * k, M.z); U.radius.value = R0 * (1 - 0.12 * k); U.sturz.value = 0.35 + 2.4 * k * (1 - 0.6 * k); U.trichter.value = 1.5 + 2 * k; U.unruhe.value = 1.7 + 2 * k; U.alpha.value = 1 - glatt((k - 0.86) / 0.14);
+      if (S.wem !== wem) return false; const k = klemm((e.t - 0.06) / (T0 * 1.15), 0, 1); U.mitte.value.set(M.x, M.y + H - (H - 0.5) * k * k, M.z); U.radius.value = R0 * (1 - 0.12 * k); U.sturz.value = 0.35 + 2.4 * k * (1 - 0.6 * k); U.trichter.value = 1.5 + 2 * k; U.unruhe.value = 1.7 + 2 * k; U.alpha.value = 1 - glatt((k - 0.64) / 0.3);   // vergeht im Aufschlag: Am Boden schnitte das grobe Netz mit kantigem Rand ein
       if (dt > 0) for (let i = this.anzahl(e, 'g', 420, dt); i > 0; i--) { const w = zuf() * 6.28, rr = R0 * Math.sqrt(zuf()); this.tropfen.setzen({ p: v3(M.x + Math.sin(w) * rr, U.mitte.value.y - zw(0, 1), M.z + Math.cos(w) * rr), v: v3(0, -zw(6, 12), 0), leben: 0.5, farbe: E.funken, breite: zw(0.015, 0.04), schwer: 1.5, streck: 0.07, boden: M.y }); }
       if (k >= 1) { this._meerWeg(); return false; }
     }, true);
     this._weltBei(T0, () => {
       this.wackeln(20, M); this.nachbild?.stoss(0.5); this.blitzLicht(M.clone().setY(M.y + 2), '#49c6da', 22, 2.6, 10);
-      { const h = 5.6 * this._schlicht(0.8) * this._ms(0.4); for (const [a, br, w] of [[1, 0.6, 0], [0.8, 0.9, 0.05], [0.62, 1.4, 0.1]]) this.wasser.kronen.setzen({ p: M, groesse: h * a, breit: br, dauer: 0.95, warte: w }); this._krone(M, 1.6 * this._ms(0.4), 0.55 * h, { n: 130, schaum: 3, g: 0.8, dauer: 1, blatt: false }); }
+      { const h = Math.min(5.6 * this._schlicht(0.8) * this._ms(0.4), G ? G.hoch : 99); for (const [a, br, w] of [[1, 0.6, 0], [0.8, 0.9, 0.05], [0.62, 1.4, 0.1]]) this.wasser.kronen.setzen({ p: M, groesse: h * a, breit: br, dauer: 0.95, warte: w }); this._krone(M, 1.6 * this._ms(0.4), 0.55 * h, { n: 130, schaum: 3, g: 0.8, dauer: 1, blatt: false }); }
       this._ringWelle(M, 2.2, Math.max(6, r * 1.15), 1.15 * this._schlicht(0.8) * this._ms(0.4), 1.15, { kante: 0.4 }); { const dist = Math.hypot(M.x - F.x, M.z - F.z); if (dist > r * 1.1) this._ringWelle(M, 1, dist * 0.92, 1.1, 1.3, { kante: 0.35, richtung: Math.atan2(F.x - M.x, F.z - M.z), breite: 0.6 }); }   // zurück zum Helden
       if (R > 1) this._weltBei(0.22, () => this._ringWelle(M, 1.6, Math.max(4.5, r * 0.8), 0.8, 1, { kante: 0.4, teppich: false }));
       // wenig Nebel: große durchsichtige Ballen kosten am Handy am meisten
@@ -287,7 +289,8 @@ export const IDEEN = {
   },
   // Kathedrale am Ort M, Blick vom Helden (dir) aus: Giebel hinter den Zielen, Pfeilerpaare davor, Rippen spannen sich darüber
   _dom(Z, F, M, dauer) {
-    const zu = v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize(); const quer = v3(zu.z, 0, -zu.x), az = Math.atan2(zu.x, zu.z), k0 = Math.min(this._schlicht(0.92) * this._ms(0.32), Math.max(0.55, (Math.hypot(M.x - F.x, M.z - F.z) - 0.8) / 3)), k = k0 * this._platz(this._aufBoden(M.x, M.y, M.z), 5.9 * k0), R = this._rang(), D = Z.dom = { L: [], fenster: [], M, zu, quer, k, held: true };
+    const gang = this._gang(F, M, 9); if (gang) M = gang.C;   // enge Räume: mitten im Gang, schmaler, nie um den Helden herum
+    const zu = gang?.zu.clone() ?? v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize(); const quer = v3(zu.z, 0, -zu.x), az = Math.atan2(zu.x, zu.z), k0 = Math.min(this._schlicht(0.92) * this._ms(0.32), Math.max(0.55, (Math.hypot(M.x - F.x, M.z - F.z) - 0.8) / 3)), k = Math.min(k0 * this._platz(this._aufBoden(M.x, M.y, M.z), 5.9 * k0), gang ? (gang.halb + 0.3) / 2.64 : 99), R = this._rang(), D = Z.dom = { L: [], fenster: [], M, zu, quer, k, held: true };
     const ort = (x, z) => this._aufBoden(M.x + quer.x * x + zu.x * z, M.y, M.z + quer.z * x + zu.z * z), qy = w => dreh(OBEN, w), dazu = (s, art, x, z) => { s.art = art; s.x = x; s.z = z; D.L.push(s); return s; };
     const gz = 2.9 * k, gh = 5.9 * k; D.giebel = dazu(this._bauteil(3, ort(0, gz), qy(az + Math.PI), [1.95 * k, gh, 0.75 * k], { held: true, warte: 0.35, auf: 1.0, leucht: 1.5 }), 'giebel', 0, gz);
     const reihen = [[0.6], [0.9, -1.7], [1.2, -0.7, -2.6], [1.4, -0.6, -2.6]][R], hb = 2.25 * k, ph = 3.3 * k;
@@ -334,11 +337,12 @@ export const IDEEN = {
   // Schlagkurve: 0..1 nach dem Schlag
   _schlag(t) { return t < 0 ? 0 : t < 0.09 ? glatt(t / 0.09) : Math.exp(-(t - 0.09) * 8); },
   _herzUlti(Z, F, M, ziele, dauer) {
-    const S = 2.0 * this._schlicht(0.78) * this._ms(0.45), zu = v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize(); const dist = Math.hypot(M.x - F.x, M.z - F.z), C = v3(M.x, M.y + klemm(dist * 0.18 + 1.6 + 0.55 * S, 2.6, 5), M.z), az = Math.atan2(zu.x, zu.z), TK = TAKT.herz, E = this.element, L = this.licht(E.lichtHell, 11), H = Z.herz = { C, S, az, U: 0, tubes: [] };
+    const G = this._gang(F, M, 9), S = Math.min(2.0 * this._schlicht(0.78) * this._ms(0.45), G ? Math.min(G.halb, 0.42 * G.hoch) : 99), zu = G?.zu ?? v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize();
+    const dist = Math.hypot(M.x - F.x, M.z - F.z), hC = klemm(dist * 0.18 + 1.6 + 0.55 * S, 2.6, 5), C = G ? G.C.clone().setY(G.C.y + Math.min(hC, G.hoch - 0.6 * S - 0.15)) : v3(M.x, M.y + hC, M.z), az = Math.atan2(zu.x, zu.z), TK = TAKT.herz, E = this.element, L = this.licht(E.lichtHell, 11), H = Z.herz = { C, S, az, U: 0, tubes: [] };
     const stand = (t, s) => { let z = 0, n = 0; for (const x of TK) if (t >= x) { n++; z = Math.max(z, this._schlag(t - x)); } H.voll = n / TK.length; const g = S * (0.42 + 0.12 * n) * glatt((t + 0.1) / 0.35); s.d[0] = z; s.d[1] = H.voll * 0.8; s.g.setScalar(Math.max(0.001, g * (1 + 0.06 * z))); s.p.copy(C); s.p.y += 0.08 * Math.sin(t * 2.1) + 0.05 * z; H.puls = z; H.g = g; };
     H.s = this.gest.herz.neu({ p: C, q: dreh(OBEN, az + Math.PI + 0.35), g: 0.001, held: true, leben: 60, leucht: 1, d: [0, 0, 0, 0], tu: s => { if (!Z.entladen) stand(s.t, s); if (Z.h.weg && !Z.entladen) return false; } });
     // Gefäße: aus den Zielen (sonst aus dem Boden) hinauf ins Herz, jeder Schlag schickt einen Bauch Blut nach oben
-    const vorn = Z.vorn = ziele.filter(z => { const p = z.folgen(); return (p.x - F.x) * zu.x + (p.z - F.z) * zu.z > 1.5 && Math.hypot(p.x - M.x, p.z - M.z) < 8; }), enden = vorn.slice(0, 5).map(z => () => z.folgen().clone()); for (let i = enden.length; i < 3 + this._rang(); i++) { const w = i * 2.4 + 0.6, q = this._aufBoden(M.x + Math.sin(w) * 2.6, M.y, M.z + Math.cos(w) * 2.6); enden.push(() => q); }
+    const vorn = Z.vorn = ziele.filter(z => { const p = z.folgen(); return (p.x - F.x) * zu.x + (p.z - F.z) * zu.z > 1.5 && Math.hypot(p.x - M.x, p.z - M.z) < 8; }), enden = vorn.slice(0, 5).map(z => () => z.folgen().clone()); for (let i = enden.length; i < 3 + this._rang(); i++) { const w = i * 2.4 + 0.6, m = G?.C ?? M, r = G ? Math.min(2.6, G.halb * 0.85) : 2.6, q = this._aufBoden(m.x + Math.sin(w) * r, m.y, m.z + Math.cos(w) * r); enden.push(() => q); }
     enden.slice(0, 7).forEach((ende, i) => { if (this.wasser.straenge.filter(x => x.frei).length < 2) return; const s = this.wasser.nimm('straenge'), w = i * 1.9, r0 = 0.055 * this._ms(0.5) * this._schlicht(0.8); s.U.fluss.value = 4; s.U.kante.value = 0.1; H.tubes.push(s);
       this.lauf(e => { if (Z.entladen || Z.h.weg && !Z.entladen) { this.wasser.gib(s); return false; } const a = ende(), g = H.g ?? 0.1, b = C.clone().add(v3(Math.sin(w) * 0.16 * g, -0.28 * g, Math.cos(w) * 0.16 * g)), m = a.clone().lerp(b, 0.45).add(v3(Math.sin(w + e.t * 1.3) * 0.5, -0.35, Math.cos(w + e.t * 1.1) * 0.5)); let ph = 9; for (const x of TK) if (e.t >= x - 0.42) ph = (e.t - x + 0.42) / 0.42; s.form([a, a.clone().lerp(m, 0.55).add(v3(0, 0.25, 0)), m, b.clone().add(v3(0, -0.25 * g, 0)), b], u => r0 * (1 + 1.5 * Math.exp(-Math.pow((u - ph) / 0.075, 2)))); s.U.bis.value = Math.min(1.05, (e.t + 0.02) / 0.4 + i * -0.08); s.U.von.value = 0; }); });
     TK.forEach((t, i) => this.bei(t, () => { if (Z.entladen || Z.h.weg) return; this.ton('pochen', { gain: 0.5 + 0.12 * i }, C); this.wackeln(3 + 1.6 * i, M); const n = 10 + 5 * i; for (let j = 0; j < n; j++) { const d = v3(zw(-1, 1), zw(-1, 0.3), zw(-1, 1)).normalize(); this.tropfenH.setzen({ p: C.clone().addScaledVector(d, 0.35 * (H.g ?? 1)), v: d.multiplyScalar(zw(1, 3)), leben: zw(0.6, 1), farbe: E.ausbruchFunken, breite: zw(0.014, 0.034), schwer: 1.1, luft: 0.6, streck: 0.06, boden: M.y }); } this._blutadern(this._erdBoden(M), 1.8 + 0.8 * i, { dauer: 2.4, glut: 0.2, tempo: 5 }); }));

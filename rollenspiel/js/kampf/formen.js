@@ -45,6 +45,15 @@ export const FORMEN = {
     if (h > y + 0.7) for (const ab of [2.4, 3.2]) { const n = this.bodenHoehe(x, z, y - ab); if (n != null && n < y + 3.25 - ab) { h = n; break; } }   // zweiter Versuch noch tiefer: Treppen, deren Decke mit abfällt
     return h;
   },
+  // Enge Räume: Platz für eine große Form, die in der Ulti vor dem Helden F in der Luft hängt: entlang des Gangs (zu), mindestens 2,9 m und höchstens
+  // max m vor ihm, in der Mitte zwischen den Wänden. C liegt am Boden, halb = halbe Breite, hoch = freie Höhe dort. Im Freien null
+  _gang(F, M, max) {
+    if (!this.engerRaum?.() || !this.gangRichtung) return null;
+    const w = this.gangRichtung(F, Math.atan2(M.x - F.x, M.z - F.z)), zu = v3(Math.sin(w), 0, Math.cos(w)), quer = v3(zu.z, 0, -zu.x), a = v3(F.x, F.y + 1.5, F.z);
+    const d = Math.min(klemm(Math.hypot(M.x - F.x, M.z - F.z), 2.9, max), Math.max(1.4, this.freieWeite(a, zu, max + 1) - 0.8)), C = F.clone().addScaledVector(zu, d), m = C.clone().setY(F.y + 1.5);
+    const r = this.freieWeite(m, quer, 3), l = this.freieWeite(m, quer.clone().negate(), 3); C.addScaledVector(quer, (r - l) / 2); C.y = this._bodenY(C.x, C.z, F.y);
+    return { zu, quer, C, halb: (l + r) / 2, hoch: this.freieHoehe(C, 6) };
+  },
   // Enge Räume: b rückt von den Seitenwänden ab, damit ein Körper mit Radius r frei steht. Liefert den Faktor für seine Größe, im Freien 1
   _seiten(b, r) { const p = b.clone(); p.y += 0.6 * r; const w = wandMessen(p); if (!w || w.l + w.r < 0.8) return 1; const k = Math.max(0.45, wandHalten(w, p, r)); b.x = p.x; b.z = p.z; return k; },   // unter 0,8 m: der Punkt liegt in einer Mauer
   // Wie viel von h Metern über dem Bodenpunkt b Platz hat (0,3 … 1), damit hohe Formen nicht in der Decke stecken
