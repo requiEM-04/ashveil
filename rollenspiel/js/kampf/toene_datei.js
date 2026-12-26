@@ -93,6 +93,9 @@ const LISTE = {
   lawine_knack: ['lawine_knack', 2, 1.20], lawine_rollt: ['lawine_rollt', 2, 0.84], steig_boe: ['steig_boe', 2, 0.39],
   // Der Küstenhof (region3/werkzeug/ton/hof_ton.py): die Hofglocke, ausgeblasene Kerzen, die schwere Tür fällt zu, ein Eisenring bricht
   hofglocke: ['hofglocke', 2, 0.88], kerze_aus: ['kerze_aus', 3, 0.48], tuer_faellt: ['tuer_faellt', 2, 1.13], ring_bricht: ['ring_bricht', 2, 1.50],
+  // Die Felsgänge (region3/werkzeug/ton/gang_ton.py): der Kettenzug schleift, schreit, wirft sich hin; das Fallgitter, die Felsplatte vor der Kammer
+  kz_schleifen: ['kz_schleifen', 3, 0.36], kz_schrei: ['kz_schrei', 2, 0.65], kz_aechzen: ['kz_aechzen', 3, 0.58], kz_schlag: ['kz_schlag', 2, 1.10], kz_hieb: ['kz_hieb', 3, 0.70],
+  kz_atem: ['kz_atem', 3, 0.39], kz_tritt: ['kz_tritt', 4, 1.05], kz_gitter: ['kz_gitter', 2, 1.25], kz_platte: ['kz_platte', 1, 0.79],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
@@ -135,7 +138,7 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt at_schlag at_sturz lawine_knack',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt at_schlag at_sturz lawine_knack kz_schlag kz_gitter',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
     'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm eis_bricht kette_schlag at_bruch',

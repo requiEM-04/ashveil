@@ -15,6 +15,7 @@ import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
 import { R } from '../physik.js?v=n0.130';
 import * as toene from './toene_datei.js?v=n0.130';
 import { Kettenzug } from './kettenzug.js?v=n0.130';
+import { Eissplitter } from './eis.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href, LAGE = ['wartet', 'kommt', 'zieht', 'fort'];
@@ -67,7 +68,7 @@ export class Gang {
     const lampen = Object.fromEntries((this.karte?.lichter || []).filter(l => l.name).map(l => [l.name, l])), F = M.feuer; this.F = { m: F, p: V(...F.p), stand: V(...F.stand), f: 0, da: false, an: false, schein: 0, licht: lampen[F.name], korb: this.karte?.feuer?.find(f => f.name === F.name) || {}, schutz: { p: V(...F.stand), r: 7, an: false }, kreis: this.Z?.neu({ art: 'warn', r: S.bei, farbe: '#2fc9b4', p: V(...F.stand) }) || {} };
     this.gegner.lichter = [...(M.lichter || []).map(l => ({ p: V(...l.p), r: l.r, an: true })), this.F.schutz];
     this.fahrten = M.fahrten.map(m => ({ m, lage: 0, t: 0, eisT: S.eis.erst, kreise: (m.nischen || []).map(n => this.Z?.neu({ art: 'warn', r: n.r, farbe: '#2fc9b4', p: V(...n.p) }) || {}) }));
-    this.eis = []; this.eisK = Array.from({ length: 4 }, () => this.Z?.neu({ art: 'warn', r: S.eis.r, farbe: '#8fd0ff' }) || {}); this.eisBauen(); this.zeichenBauen(M.zeichen); this.lichterBauen(M.fern || []); if (M.tor) this.torBauen(M.tor, stellen);
+    this.eis = []; this.eisK = Array.from({ length: 4 }, () => this.Z?.neu({ art: 'warn', r: S.eis.r, farbe: '#8fd0ff' }) || {}); this.eisBauen(); this.scherben = new Eissplitter(this.gruppe); this.zeichenBauen(M.zeichen); this.lichterBauen(M.fern || []); if (M.tor) this.torBauen(M.tor, stellen);
     const z = new Kettenzug({ szene: this.szene, welt: this.welt, gegner: this.gegner, effekte: this.effekte, marker: M.zug, karte: this.karte, hoehe: this.hoehe, stufe: this.stufe });
     z.umfeld = this; await z.laden(loader); for (const q of z.alle) q.gruppe = this; this.zug_ = z; Object.assign(z, { fx: this.fx_, netz: this.netz_, element: this.element_ });
     this.szene.add(this.gruppe); if (this.gemerkt?.(F.merke)) this.zuenden(true); if (this.gemerkt?.(K.merke)) this.kammerOeffnen(true); if (this.gemerkt?.('w25_erloest')) this.umhangAb(true); if (!this.gemerkt?.('archiv_geteilt')) this.schlaf_(M.zirkel, true); for (const i of M.schlaf || []) this.schlaf_(i, true); this.lichtStellen(); return this;
@@ -109,7 +110,7 @@ export class Gang {
   beben(dt) {
     const i = this.zieht; if (i < 0) return; const f = this.fahrten[i], p = this.ich.fuss, d = f.lage === 2 ? Math.min(...this.zug_.F.map(q => q.p.distanceTo(p))) : 30 - 6 * f.t, nah = klemm(1 - d / 34, 0, 1);
     if ((this.bebenT = (this.bebenT ?? 0) - dt) < 0) { this.bebenT = 0.32; if (nah > 0.05) this.fx_.wucht?.({ wackeln: 1.2 + 5.5 * nah * nah }); }
-    if (Math.random() < dt * (2 + 12 * nah)) { const q = V(p.x + (Math.random() - 0.5) * 7, p.y + 4.2, p.z + (Math.random() - 0.5) * 7); this.fx_.splitter?.(q, { n: 2, farbe: f.m.eis ? '#d5e8f7' : '#5a5870', tempo: 0.6, dauer: 1.3, groesse: f.m.eis ? 0.035 : 0.055, ...(f.m.eis ? {} : { stoff: 'stein' }) }); if (Math.random() < 0.4) this.fx_.rauch?.(q, { n: 1, farbe: '#7a7694', groesse: 0.7, dauer: 1.4, tempo: 0.3 }); }
+    if (Math.random() < dt * (2 + 12 * nah)) { const q = V(p.x + (Math.random() - 0.5) * 7, p.y + 4.2, p.z + (Math.random() - 0.5) * 7); this.fx_.splitter?.(q, { n: 2, farbe: f.m.eis ? '#d5e8f7' : '#5a5870', tempo: 0.6, dauer: 1.3, groesse: f.m.eis ? 0.035 : 0.055, stoff: f.m.eis ? 'wasser' : 'stein' }); if (Math.random() < 0.4) this.fx_.rauch?.(q, { n: 1, farbe: '#7a7694', groesse: 0.7, dauer: 1.4, tempo: 0.3 }); }
   }
   eisBauen() {
     const g = new T.ConeGeometry(0.24, 1.7, 6, 3); g.rotateX(Math.PI); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setX(i, P.getX(i) * (1 + 0.35 * Math.sin(y * 7 + i))); P.setZ(i, P.getZ(i) * (1 + 0.3 * Math.sin(y * 5 + 2 * i))); } g.computeVertexNormals();
@@ -118,7 +119,7 @@ export class Gang {
   eisBricht(p, t = 0) { if (this.eis.length > 3) return; p.y = this.hoehe(p.x, p.z); this.eis.push({ p, t, s: Math.random() * 6 }); toene.spiele('eis_knackt', { p: p.clone().setY(p.y + 5), pegel: 0.9 }); }
   eisSchritt(dt) {
     const E = S.eis; for (const e of this.eis) {
-      const alt = e.t; e.t += dt; if (alt >= E.warn || e.t < E.warn) continue; toene.spiele('eis_bricht', { p: e.p, pegel: 0.9 }); this.fx_.splitter?.(e.p.clone().setY(e.p.y + 0.15), { n: 20, farbe: '#bfe0f5', tempo: 4.5, dauer: 0.9, groesse: 0.09, richtung: V(0, 1, 0) }); this.fx_.rauch?.(e.p.clone().setY(e.p.y + 0.2), { n: 4, farbe: '#d5e4f2', groesse: 0.8, dauer: 0.8, tempo: 1.2 }); if (this.gast) continue;
+      const alt = e.t; e.t += dt; if (alt >= E.warn || e.t < E.warn) continue; toene.spiele('eis_bricht', { p: e.p, pegel: 0.9 }); this.scherben.werfen(e.p.clone().setY(e.p.y + 0.1), 0.7, 34, 0.9); this.fx_.rauch?.(e.p.clone().setY(e.p.y + 0.2), { n: 4, farbe: '#d5e4f2', groesse: 0.8, dauer: 0.8, tempo: 1.2 }); if (this.gast) continue;
       for (const h of this.H) { const x = h.fuss.x - e.p.x, z = h.fuss.z - e.p.z, l = Math.hypot(x, z); if (!h.tot && l < E.r && Math.abs(h.fuss.y - e.p.y) < 1.8) this.gegner.beiTreffer?.({ schaden: E.schaden, richtung: V(x / (l || 1), 0, z / (l || 1)), wucht: 0.5, schwer: false, von: null, ziel: h.id ?? null }); }
     }
     this.eis = this.eis.filter(e => e.t < E.warn); this.zapfen.forEach((o, i) => { const e = this.eis[i], k = this.eisK[i]; k.an = !!e; o.visible = !!e; if (!e) return; k.p.copy(e.p); k.u = klemm(e.t / E.warn, 0, 1); const u = klemm((e.t - E.warn + E.faellt) / E.faellt, 0, 1); o.position.set(e.p.x, E.von + (e.p.y + 0.8 - E.von) * u * u, e.p.z); o.rotation.set(0.12 * Math.sin(e.s), e.s, 0.12 * Math.cos(e.s)); });
@@ -188,6 +189,7 @@ export class Gang {
   // ---------- Bild ----------
   lichtStellen() { const F = this.F; if (F.licht) F.licht.an = F.schein; F.korb.an = F.schein; }
   bild(dt) {
+    this.scherben.bild(dt);
     const p = this.ich.fuss, F = this.F; for (const f of this.fahrten) { f.t += dt; const an = f.lage === 1 || f.lage === 2; f.kreise.forEach((k, i) => { k.an = an && Math.hypot(f.m.nischen[i].p[0] - p.x, f.m.nischen[i].p[2] - p.z) < 26; k.u = 1; k.kraft = 0.75 + 0.25 * Math.sin(this.uhr * 6); }); }
     this.beben(dt); this.gitterSchritt(dt);
     const soll = F.an ? 1 : F.f * 0.12; if (Math.abs(F.schein - soll) > 0.001) { F.schein = F.schein < soll ? Math.min(soll, F.schein + dt / 1.1) : Math.max(soll, F.schein - dt / 1.1); this.lichtStellen(); } const k = F.kreis; k.an = !F.an && this.besiegt && F.stand.distanceTo(p) < S.nah; if (k.an) { k.u = F.f; k.kraft = F.da ? 1 : 0.5; }
