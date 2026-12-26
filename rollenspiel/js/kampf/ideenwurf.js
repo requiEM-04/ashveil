@@ -14,6 +14,7 @@ import * as toeneDatei from './toene_datei.js?v=n0.132';
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
+const mische = (a, b, u) => a + (b - a) * u;
 const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 const ueber = x => { x = klemm(x, 0, 1) - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; };
 const OBEN = v3(0, 1, 0), _q = new T.Quaternion(), _a = v3(), _b = v3();
@@ -50,13 +51,24 @@ export const IDEENWURF = {
   },
   // Ein großer Rabe bricht aus dem Feuer bei b, schlägt einmal mit den Schwingen und verbrennt. S: halbe Spannweite, hoch: m
   _rabeAuf(b, S, { hoch = 1.8, warte = 0, leben = 1.35 } = {}) {
-    const zu = v3(0, 0, 1); if (this.kam) zu.set(b.x - this.kam.position.x, 0, b.z - this.kam.position.z).normalize(); const nase = zu.clone().multiplyScalar(-0.35).setY(1);
-    this.gest.rabe.neu({ p: b, g: S * 0.3, leben, warte, leucht: 1.6, d: [0.1, 0, 0, 0], tu: (s, dt) => {
-      const u = aus(s.t / 0.4), f = klemm(s.t / leben, 0, 1), w = s.t * 6.5; s.p.copy(b).addScaledVector(zu, -0.25 * S); s.p.y = b.y + 0.2 + hoch * u + 0.5 * f; this._nachVorn(s.q, nase); s.g.setScalar(S * (0.3 + 0.7 * u));
-      s.d[0] = 0.12 + 0.98 * Math.pow(klemm((s.t - 0.3 * leben) / (0.7 * leben), 0, 1), 1.3); s.d[1] = -0.75 + 1.0 * glatt(s.t / 0.32) - 0.35 * Math.sin(w) * glatt((s.t - 0.3) / 0.25); s.d[2] = -0.5 + 0.65 * glatt((s.t - 0.06) / 0.3) - 0.3 * Math.sin(w - 0.9) * glatt((s.t - 0.3) / 0.25); s.d[3] = 0.3 * (1 - u); s.leucht = 1.7 - 0.6 * f;
-      if (dt > 0) for (let i = this.anzahl(s, 'zf', 34 * S, dt); i > 0; i--) this.funken.setzen({ p: s.p.clone().add(v3(zw(-1, 1) * S * 0.8, zw(-0.2, 0.3) * S, zw(-0.2, 0.2) * S)), v: v3(zw(-0.4, 0.4), zw(-0.8, 0.6), zw(-0.4, 0.4)), leben: zw(0.4, 1), farbe: this.funkeFarbe(0.6), breite: zw(0.009, 0.018), schwer: 0.1, luft: 1 });
-    } });
+    const zu = v3(0, 0, 1); if (this.kam) zu.set(b.x - this.kam.position.x, 0, b.z - this.kam.position.z).normalize();
+    this._rabeSteigt(b.clone().addScaledVector(zu, -0.25 * S), S, { hub: hoch, leben, warte, zu });
     this._federnFallen(b.clone().setY(b.y + hoch), Math.round(3 + 3 * S), { weit: S, h: 0.3 + 0.14 * S, warte: warte + 0.45 * leben });
+  },
+  // Flug dazu: jeder Schlag hebt ihn ein Stück, dazwischen sackt er, der Leib wippt gegen die Schwingen. Im letzten Drittel dreht er seitlich ab,
+  // schlägt schneller und fliegt davon, während er von den Spitzen her verbrennt. zu: Richtung von der Kamera weg, tempo: Schläge (rad/s), an: s bis er ganz da ist
+  _rabeSteigt(b, S, { hub = 1.8, leben = 1.35, warte = 0, zu, tempo = 11 / Math.sqrt(Math.max(0.6, S)), funken = 34, an = 0.3 } = {}) {
+    const bl = this._blick(), x = this.kam ? (b.z - this.kam.position.z) * bl.x - (b.x - this.kam.position.x) * bl.z : 0;   // rechts der Bildmitte nach rechts weg, links nach links
+    const seite = Math.abs(x) > 0.3 ? -Math.sign(x) : zuf() < 0.5 ? -1 : 1, weg = v3(zu.z * seite, 0, -zu.x * seite).addScaledVector(zu, 0.55).normalize(), nase = v3(), ab0 = 0.5 * leben;
+    this.gest.rabe.neu({ p: b, g: S * 0.3, leben, warte, leucht: 1.6, d: [0.1, 0, 0, 0], tu: (s, dt) => {
+      const u = aus(s.t / (an * 1.35)), f = klemm(s.t / leben, 0, 1), los = klemm((s.t - ab0) / (leben - ab0), 0, 1), dreh = glatt(los * 1.7), w = Math.max(0, s.t - an * 0.55) * tempo * (1 + 0.25 * los), da = glatt((s.t - an * 0.55) / 0.22);
+      const schlag = Math.cos(w), hebt = Math.sin(w - 0.35) * da;   // Schwingen oben bei cos = 1, der Abschlag trägt
+      s.p.copy(b).addScaledVector(weg, S * (0.35 * dreh + 3.4 * los * los)); s.p.y = b.y + 0.2 + hub * (0.72 * u + 0.28 * glatt(f * 1.6)) + 0.13 * S * hebt * (1 - 0.4 * dreh) + S * 1.1 * los * los;
+      nase.copy(zu).multiplyScalar(-0.42 * (1 - dreh)).addScaledVector(weg, 1.05 * dreh); nase.y = 1 - 0.55 * dreh - 0.14 * schlag * da; this._nachVorn(s.q, nase, seite * -0.55 * Math.sin(dreh * 3.14) + 0.05 * Math.sin(s.t * 3));
+      s.g.setScalar(S * (0.3 + 0.7 * u)); s.d[0] = 0.12 + 0.98 * Math.pow(klemm((f - 0.34) / 0.66, 0, 1), 1.35); const am = 0.72 - 0.12 * dreh;
+      s.d[1] = mische(-0.75 + 1.5 * glatt(s.t / (an * 0.8)), 0.12 + am * schlag, da); s.d[2] = mische(-0.5, am * 0.8 * Math.cos(w - 1), da); s.d[3] = mische(0.3 * (1 - u), 0.16 * Math.max(0, Math.sin(w - 3.4)) + 0.12 * dreh, da); s.leucht = 1.75 - 0.6 * f;
+      if (dt > 0 && funken) for (let i = this.anzahl(s, 'zf', funken * S, dt); i > 0; i--) this.funken.setzen({ p: s.p.clone().add(v3(zw(-1, 1) * S * 0.8, zw(-0.2, 0.3) * S, zw(-0.2, 0.2) * S)), v: v3(zw(-0.4, 0.4), zw(-0.8, 0.6), zw(-0.4, 0.4)), leben: zw(0.4, 1), farbe: this.funkeFarbe(0.6), breite: zw(0.009, 0.018), schwer: 0.1, luft: 1 });
+    } });
   },
   // Hand: ein Rabe aus Glut sitzt in der Luft über der Hand, wächst beim Laden, kleine Raben kreisen heran und verglühen in ihm. Held-Zeit
   _rabenHand(p, { folgen = null, radius = 0.45, wachsen = 1.2, dauer = 60, klein = false } = {}) {

@@ -8,7 +8,7 @@ import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { zuf, zw } from './teilchen.js?v=n0.132';
 import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.132';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten, amBoden, plaetze, platzMachen, auslauf, verbraucht } from './bilderbuch.js?v=n0.132';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, mix, smoothstep, clamp, length, abs, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 
@@ -110,7 +110,7 @@ function felsMaterial(o = {}) {
 // Spitzen/Platten wachsen aus dem Boden (Fuß bei p, Achse aus q), stehen, sinken zurück. Je Form mehrere Varianten (eigene Netze).
 export class Fels {
   constructor(szene, art, n, o = {}) {
-    this.art = art; this.n = n; this.liste = []; this.zahl = 0;
+    this.art = art; this.n = n; this.liste = []; this.zahl = 0; n = plaetze(n);
     const mat = felsMaterial({ fuss: art === 'spitze' || art === 'platte' || art === 'grab' || art === 'gotik', klein: art === 'splitter', ...o });
     this.netze = ECKEN[art].map((_, v) => {
       const g = felsForm(art, v, new T.InstancedBufferGeometry()), A = {};
@@ -124,7 +124,7 @@ export class Fels {
   // o: p, v, q (Quaternion) oder zufällig, w (Drehgeschwindigkeit), groesse (Zahl oder [x,y,z]), leben, warte, schwer, luft, prall, reib,
   //    sinken (s, am Ende), halt (true: Lage setzt der Aufrufer), steig { an, halt, ab } (Spitze/Platte wächst), auf(s, tempo) beim Aufprall
   setzen(o) {
-    if (this.liste.length >= this.n) this.liste.shift();
+    platzMachen(this);
     const gr = o.groesse ?? 0.2, g = Array.isArray(gr) ? new T.Vector3(...gr) : new T.Vector3(gr, gr * zw(0.75, 1), gr * zw(0.8, 1.1));
     const q = o.q ? o.q.clone() : new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28));
     const s = { nr: JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
@@ -139,7 +139,7 @@ export class Fels {
     if (!this.liste.length && !this.zahl) return;
     if (welt > 0 || held > 0) for (const s of this.liste) {
       const dt = s.held ? held : welt; if (dt <= 0) continue;
-      s.t += dt;
+      s.t += dt; auslauf(s, dt);
       if (s.kuehl > 0 && s.leucht > 0 && s.t > 0) s.leucht *= Math.exp(-dt / s.kuehl);   // Glut kühlt ab
       if (s.t < 0 || s.halt || s.steig) continue;
       s.v.y -= 9.8 * s.schwer * dt; s.v.multiplyScalar(Math.exp(-s.luft * dt));
@@ -180,7 +180,7 @@ export class Fels {
         if (s.t > ab) p.y -= s.rad * 2.1 * Math.min(1, (s.t - ab) / s.sinken);
       }
       const N = this.netze[s.form], i = N.i++; this.zahl++;
-      N.A.ort.setXYZW(i, p.x, p.y, p.z, s.saat + 16 * s.nr); N.A.dreh.setXYZW(i, s.q.x, s.q.y, s.q.z, s.q.w); N.A.mass.setXYZW(i, s.g.x, s.g.y, s.g.z, s.leucht);
+      N.A.ort.setXYZW(i, p.x, p.y, p.z, s.saat + 16 * s.nr); N.A.dreh.setXYZW(i, s.q.x, s.q.y, s.q.z, s.q.w); { const k = s._aus ?? 1; N.A.mass.setXYZW(i, s.g.x * k, s.g.y * k, s.g.z * k, s.leucht); }   // voller Vorrat: der älteste Stein schrumpft weg
     }
     for (const N of this.netze) { N.g.instanceCount = N.i; N.mesh.visible = N.i > 0; if (N.i) for (const k in N.A) N.A[k].needsUpdate = true; }
   }
@@ -193,7 +193,7 @@ export class Fels {
 const KASTEN = new T.BoxGeometry(2, 2.4, 2);
 export class Risse {
   constructor(szene, n = 10) {
-    this.n = n; this.liste = []; this.zahl = 0;
+    this.n = n; this.liste = []; this.zahl = 0; n = plaetze(n);
     const g = new T.InstancedBufferGeometry(); g.index = KASTEN.index; g.setAttribute('position', KASTEN.getAttribute('position'));
     this.A = {}; for (const k of ['ort', 'dat', 'art', 'glut']) { this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
     g.instanceCount = 0;
@@ -204,7 +204,7 @@ export class Risse {
     m.colorNode = Fn(() => {
       // o: Mitte, Radius; d: offen, Deckung, Grube (Anteil am Radius), Fläche; k: Kosinus, Sinus, Bild (x, y im Atlas)
       const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(o.xyz).toVar(), r = length(lp.xz).div(o.w).toVar();
-      const lage = smoothstep(0.58, 0.78, szeneNormale(wp).y).mul(float(1).sub(smoothstep(0.22, 0.6, abs(lp.y).sub(o.w.mul(0.06)))));
+      const lage = smoothstep(0.58, 0.78, szeneNormale(wp).y).mul(amBoden(lp, 0.22, 0.6));
       const q = lp.xz.div(o.w), p = vec2(q.x.mul(k.x).sub(q.y.mul(k.y)), q.x.mul(k.y).add(q.y.mul(k.x)));
       const t = texture(AUF, clamp(p.mul(0.25).add(0.25), 0.004, 0.496).add(k.zw)).toVar(), e = texture(REICH, wp.xz.mul(0.62)).toVar();
       const reich = float(1).sub(smoothstep(d.x.mul(1.12).sub(0.14), d.x.mul(1.12), r.add(t.w.sub(0.5).mul(0.1)))).toVar();
@@ -248,7 +248,7 @@ export class Risse {
   // o: p, radius, dauer, auf (s bis ganz offen), grube (0..1, Anteil des Radius), grubeAuf, grubeZu (Zeitpunkt, ab dem sie sich schließt), flaeche, drehung,
   // glut (0..2, Leuchten tief in den Spalten), kuehl (s, bis es erlischt)
   setzen(o) {
-    if (this.liste.length >= this.n) this.liste.splice(this.liste.reduce((b, f, i, L) => (f.t / f.dauer > L[b].t / L[b].dauer ? i : b), 0), 1);
+    platzMachen(this, verbraucht);
     const w = o.drehung ?? zuf() * 6.28;
     const f = { t: 0, radius: 2, dauer: 8, auf: 0.18, grube: 0, grubeAuf: 0.25, grubeZu: 99, flaeche: 0.6, ...o, p: o.p.clone(), c: Math.cos(w), s: Math.sin(w), u: zuf() < 0.5 ? 0 : 0.5, v: zuf() < 0.5 ? 0 : 0.5, glut: o.glut ?? 0, kuehl: o.kuehl ?? 1.1 };
     this.liste.push(f); return f;
@@ -257,10 +257,10 @@ export class Risse {
     if (!this.liste.length && !this.zahl) return;
     const A = this.A; let i = 0;
     for (const f of this.liste) {
-      f.t += dt; const auf = 1 - Math.pow(1 - Math.min(1, f.t / f.auf), 2.5);
+      f.t += dt; const da = auslauf(f, dt), auf = 1 - Math.pow(1 - Math.min(1, f.t / f.auf), 2.5);
       const deck = Math.min(1, f.t / 0.03) * (1 - Math.max(0, Math.min(1, (f.t - f.dauer * 0.72) / (f.dauer * 0.28))));
       const gr = f.grube * Math.min(1, f.t / f.grubeAuf) * (1 - Math.max(0, Math.min(1, (f.t - f.grubeZu) / 0.35)));
-      A.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.radius); A.dat.setXYZW(i, auf, deck, gr, f.flaeche); A.art.setXYZW(i, f.c, f.s, f.u, f.v);
+      A.ort.setXYZW(i, f.p.x, f.p.y, f.p.z, f.radius); A.dat.setXYZW(i, auf, deck * da, gr, f.flaeche); A.art.setXYZW(i, f.c, f.s, f.u, f.v);
       const heiss = f.glut * Math.min(1, f.t / 0.06) * Math.exp(-Math.max(0, f.t - 0.3) / f.kuehl); A.glut.setXYZW(i++, heiss < 0.01 ? 0 : heiss, 1.25 * (0.25 + 0.75 * auf) * (0.35 + 0.65 * Math.exp(-f.t / (f.kuehl * 2.5))), 0, 0);
     }
     this.liste = this.liste.filter(f => f.t <= f.dauer); this.zahl = i;
@@ -272,22 +272,22 @@ export class Risse {
 // ---------- Erdstoß: Dreck und Klumpen fliegen hoch, Staub quillt nach (Bildfolge dreck.py). Steht mit dem Fuß bei p, wirft entlang achse ----------
 export class Erdstoss {
   constructor(szene, n = 40) {
-    this.n = n; this.liste = []; this.zahl = 0; const E = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry();
+    this.n = n; this.liste = []; this.zahl = 0; n = plaetze(n); const E = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry();
     g.index = E.index; g.setAttribute('position', E.getAttribute('position')); g.setAttribute('uv', E.getAttribute('uv'));
     this.A = {}; for (const k of ['ort', 'dat', 'achse']) { this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, this.A[k]); }
     g.instanceCount = 0;
     const m = vormult(new T.MeshBasicNodeMaterial({ fog: false })); m.side = T.DoubleSide; m.toneMapped = false;
     const ort = attribute('ort', 'vec4'), dat = attribute('dat', 'vec4'), achse = attribute('achse', 'vec4'), d = varying(dat), x = varying(achse);
     // d: Deckung, Fortschritt 0..1, Breite/Höhe (Vorzeichen spiegelt), Variante; achse.w: Anteil Staub
-    const p = positionLocal.xy, hoch = normalize(achse.xyz.add(kameraHoch().mul(0.3))), welt = tafel(ort.xyz, hoch, vec2(p.x, p.y.add(0.47)), vec2(ort.w.mul(abs(dat.z)), ort.w), float(0.12)), vw = varying(welt);
+    const p = positionLocal.xy, hoch = normalize(achse.xyz.add(kameraHoch().mul(0.3))), welt = tafel(ort.xyz, hoch, vec2(p.x, p.y.add(0.47)), vec2(ort.w.mul(abs(dat.z)), ort.w), ort.w.mul(0.12).max(0.12)), vw = varying(welt), gr = varying(ort.w);
     m.vertexNode = clip(welt);
     m.colorNode = Fn(() => {
       const f = vec2(select(d.z.lessThan(0), float(1).sub(uv().x), uv().x), uv().y);
       const b = bildFolge('erdstoss', f, d.y.mul(31), { ab: d.w.mul(32), n: 32 }), zu = length(vw.sub(cameraPosition)), nah = smoothstep(0.5, 1.8, zu);
-      const frei = float(1).sub(clamp(x.y.mul(1.5), 0, 1)), weich = mix(float(1), smoothstep(0, 0.35, szeneTiefe().sub(positionView.z.negate()).add(0.2)), frei);
+      const frei = float(1).sub(clamp(x.y.mul(1.5), 0, 1)), weich = smoothstep(0, clamp(gr.mul(mix(float(0.14), float(0.3), frei)), 0.12, 0.9), szeneTiefe().sub(positionView.z.negate()));   // läuft vor Wand, Boden und Figur aus
       const deck = max(b.x, 1e-3), dreck = clamp(b.y.div(deck), 0, 1), licht = b.z.div(deck), staub = float(1).sub(dreck);
       // Fuß läuft aus: von oben gesehen stand der untere Bildrand sonst als gerade Kante im Bild (je steiler der Blick, desto weiter)
-      const steil = abs(vw.y.sub(cameraPosition.y)).div(max(zu, 0.1)), fuss = smoothstep(0, mix(float(0.05), float(0.42), smoothstep(0.1, 0.75, steil)), f.y);
+      const steil = abs(vw.y.sub(cameraPosition.y)).div(max(zu, 0.1)), fuss = smoothstep(0, mix(float(0.05), float(0.42), smoothstep(0.1, 0.75, steil)), f.y).mul(smoothstep(0, 0.12, f.x.min(float(1).sub(f.x)))).mul(smoothstep(0, 0.14, float(1).sub(f.y)));   // seitlich und oben ohne Bildkante
       const da = b.x.mul(mix(float(1), x.w, staub)).mul(d.x).mul(nah).mul(weich).mul(fuss);
       const c = mix(vec3(ERDE.staub), mix(ERDE.erde, ERDE.krume, 0.72).mul(1.9), dreck).mul(licht.mul(1.15).add(0.06)).add(ERDE.krume.mul(b.w).mul(0.9));
       return vec4(c.mul(LICHT), 1).mul(da);
@@ -296,16 +296,16 @@ export class Erdstoss {
   }
   // o: p, groesse (Höhe m), breit, dauer, deck, staub 0..1, achse (Richtung), warte, held
   setzen(o) {
-    if (this.liste.length >= this.n) this.liste.shift();
+    platzMachen(this);
     this.liste.push({ t: -(o.warte ?? 0), p: o.p.clone(), a: o.achse ?? new T.Vector3(0, 1, 0), g: o.groesse ?? 1.6, b: (o.breit ?? 1) * (zuf() < 0.5 ? -1 : 1), dauer: o.dauer ?? 0.9, deck: o.deck ?? 1, staub: o.staub ?? 0.8, held: !!o.held, f: zuf() < 0.5 ? 0 : 1 });
   }
   schritt(welt, held) {
     if (!this.liste.length && !this.zahl) return;
     let i = 0; const A = this.A;
     for (const s of this.liste) {
-      s.t += s.held ? held : welt; if (s.t < 0) continue;
+      const dt = s.held ? held : welt; s.t += dt; const da = auslauf(s, dt); if (s.t < 0) continue;
       const u = Math.min(1, s.t / s.dauer);
-      A.ort.setXYZW(i, s.p.x, s.p.y, s.p.z, s.g * (0.92 + 0.14 * u)); A.dat.setXYZW(i, s.deck * (1 - Math.max(0, (u - 0.72) / 0.28)), Math.pow(u, 0.85), s.b, s.f); A.achse.setXYZW(i++, s.a.x, s.a.y, s.a.z, s.staub);
+      A.ort.setXYZW(i, s.p.x, s.p.y, s.p.z, s.g * (0.92 + 0.14 * u)); A.dat.setXYZW(i, s.deck * da * (1 - Math.max(0, (u - 0.72) / 0.28)), Math.pow(u, 0.85), s.b, s.f); A.achse.setXYZW(i++, s.a.x, s.a.y, s.a.z, s.staub);
     }
     this.liste = this.liste.filter(s => s.t < s.dauer); this.zahl = i;
     this.mesh.geometry.instanceCount = i; this.mesh.visible = i > 0; for (const k in A) A[k].needsUpdate = true;

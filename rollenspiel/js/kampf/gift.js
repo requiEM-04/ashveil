@@ -84,7 +84,7 @@ export const GIFT = {
     const f = u > 0 ? G.farbe.map((x, i) => x + (G.tag[i] - x) * u) : G.farbe;
     (o.b ?? this.gasW).setzen({ p, v: o.v ?? v3(zw(-0.3, 0.3), zw(0, 0.15), zw(-0.3, 0.3)), leben: o.leben ?? zw(2.5, 4), groesse: o.groesse ?? [zw(0.5, 0.8), zw(1.4, 2.2)],
       deck: o.deck ?? G.deck, farbe: mal(f, k), glut: o.glut ?? G.glut, glutAb: o.glutAb ?? 0.35, auftrieb: o.auftrieb ?? -0.03, luft: o.luft ?? 0.9,
-      ein: o.ein ?? 0.5, ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, warte: o.warte ?? 0, boden: o.boden, gas: 1 });
+      ein: o.ein ?? 0.5, ziel: o.ziel ?? null, sog: o.sog ?? 0, drall: o.drall ?? 0, warte: o.warte ?? 0, boden: o.boden, halt: o.halt, gas: 1 });
   },
   // Tropfen: fallen, kein Glühen nach oben
   _tropfen(p, v, o = {}) {
@@ -255,10 +255,11 @@ export const GIFT = {
     this._weltBei(0.22, () => {
       // kein Explosions-Volumen: dessen kühle Teile sind schwarz (Palette) und wirken am Tag wie schwarzer Rauch.
       // Der Ausbruch ist Gas: leuchtende Ballen schießen hoch und fallen in die Wolke, ein flacher Gasring rollt los
-      for (let i = 0; i < 28; i++) { const w = zuf() * 6.28, rr = zuf() * 0.8; this._gas(v3(M.x + Math.cos(w) * rr, M.y + zw(0.3, 1.0), M.z + Math.sin(w) * rr), { v: v3(Math.cos(w) * zw(0.8, 2.2), zw(1.8, 4.2), Math.sin(w) * zw(0.8, 2.2)), luft: 1.6, leben: zw(1.4, 2.4), groesse: [zw(0.3, 0.5), zw(1.0, 1.6)], deck: 0.55, glut: zw(0.9, 1.4), glutAb: 1.6, auftrieb: -0.25, ein: 0.05, boden: M.y }); }
-      this._gasStoss(M, 26, 6.5, { l0: 1.6, l1: 2.6, g: 1.3, r0: 0.8 }); this._sporenpilz(M, 4.6 * this._schlicht(0.75) * this._ms(0.45), { n: this._ab(8) ? 1.5 : 1 });   // die Sporen werden selbst zum Pilz (ideen.js)
+      const klein = this.Q.anzahl < 0.5, sp = klein ? 0.5 : 1;   // Handy: weniger Ballen, dafür läuft der Vorrat nicht über und jeder darf in Ruhe vergehen
+      for (let i = 0; i < 28 * sp; i++) { const w = zuf() * 6.28, rr = zuf() * 0.8; this._gas(v3(M.x + Math.cos(w) * rr, M.y + zw(0.3, 1.0), M.z + Math.sin(w) * rr), { v: v3(Math.cos(w) * zw(0.8, 2.2), zw(1.8, 4.2), Math.sin(w) * zw(0.8, 2.2)), luft: 1.6, leben: zw(1.4, 2.4), groesse: [zw(0.3, 0.5), zw(1.0, 1.6)], deck: 0.55, glut: zw(0.9, 1.4), glutAb: 1.6, auftrieb: -0.25, ein: 0.05, boden: M.y }); }
+      this._gasStoss(M, Math.round(26 * sp), 6.5, { l0: 1.6, l1: 2.6, g: 1.3, r0: 0.8 }); this._sporenpilz(M, 4.6 * this._schlicht(0.75) * this._ms(0.45), { n: (this._ab(8) ? 1.5 : 1) * (klein ? 0.58 : 1) });   // die Sporen werden selbst zum Pilz (ideen.js)
       this._faeule(M, r * 0.95, { dauer: 15, tempo: 0.9, glut: 0.2 });
-      Z.h.wolke = this._wolke(M, { r, dauer: F.dauer ?? 7, wind: F.wind ?? 0.25, richtung: Math.atan2(zuM.x, zuM.z), n0: 110, g: 1.35, dicht: 1.2 });
+      Z.h.wolke = this._wolke(M, { r, dauer: F.dauer ?? 7, wind: F.wind ?? 0.25, richtung: Math.atan2(zuM.x, zuM.z), n0: klein ? 36 : 110, g: klein ? 1.2 : 1.35, dicht: 1.2 * sp });
       this.flecken.setzen({ p: M, radius: r * 0.7, dauer: 16, glut: LACHE.glut, glutDauer: LACHE.dauer + 1, farbe: E.fleck, wachsen: 0.4 });
       this.funkenRegen(M.clone().add(v3(0, 0.4, 0)), 220, { v0: 3, v1: 12, l1: 1.4, schwer: 1.3, unten: 0.05, glutAnteil: 0.3, breite: 0.02, boden: M.y });
       // Licht klein: die Ziele stehen mitten drin und würden sonst gelb angemalt
@@ -324,7 +325,7 @@ export const GIFT = {
       if (h.weg || k <= 0) { S.weg = true; h.u = 1; this.giftAnz.delete(h); return false; }
       if (dt <= 0) return;
       const c = folgen();
-      if (zuf() < k * 1.6 * dt) this._gas(koerper(c), { v: v3(zw(-0.1, 0.1), zw(0.2, 0.45), zw(-0.1, 0.1)), leben: zw(1.0, 1.7), groesse: [0.05, zw(0.22, 0.38)], deck: 0.45, glut: 0.5, auftrieb: 0.12, ein: 0.15 });
+      if (zuf() < k * 1.6 * (0.45 + 0.55 * this.Q.anzahl) * dt) this._gas(koerper(c), { v: v3(zw(-0.1, 0.1), zw(0.2, 0.45), zw(-0.1, 0.1)), leben: zw(1.0, 1.7), groesse: [0.05, zw(0.22, 0.38)], deck: 0.45, glut: 0.5, auftrieb: 0.12, ein: 0.15 });
       if (zuf() < k * 1.2 * dt) this._tropfen(koerper(c), v3(zw(-0.1, 0.1), -0.2, zw(-0.1, 0.1)), { breite: 0.009, schwer: 1.4, luft: 0.5 });
       if (k >= ab && (wuerg -= dt) <= 0) {
         wuerg = zw(1.2, 2);

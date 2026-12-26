@@ -49,15 +49,15 @@ export const ERDBILD = {
     const k = 0.5 + 0.5 * this.Q.anzahl, hell = this.erdKrumenHell = T.TSL.uniform(0.16);
     const handy = !!globalThis.HANDY?.an;   // am Handy eine statt drei Projektionen je Stein und kein eigener Schatten
     this.erd = {
-      brocken: new Fels(szene, 'brocken', 48),
+      brocken: new Fels(szene, 'brocken', 72),
       splitter: new Fels(szene, 'splitter', Math.round(360 * k), { schatten: false, erde: 0.3 }),
       spitzen: new Fels(szene, 'spitze', 64),
       platten: new Fels(szene, 'platte', 36),
       graeber: new Fels(szene, 'grab', 18, { massstab: 0.5, hell: 1.35, relief: 0.6, erde: 0.7, fugen: 0.12, klein: handy, schatten: !handy }),              // Grabsteine und Kreuze
       gotik: new Fels(szene, 'gotik', 48, { massstab: 0.42, hell: 1.5, relief: 0.5, erde: 0.6, fugen: 0.5, klein: handy, schatten: !handy }),            // Teile der versunkenen Kathedrale (ideen.js)
-      stoss: new Erdstoss(szene, 48),                           // Dreck, der hochgeschleudert wird (Welt-Zeit, held: true läuft im Einfrieren)
+      stoss: new Erdstoss(szene, 56),                           // Dreck, der hochgeschleudert wird (Welt-Zeit, held: true läuft im Einfrieren)
       risse: new Risse(szene, 22),                              // Welt-Zeit
-      risseH: new Risse(szene, 4),                              // Held-Zeit (Ulti-Auftakt, Steine heben sich im Einfrieren)
+      risseH: new Risse(szene, 11),                             // Held-Zeit (Ulti-Auftakt, Steine heben sich im Einfrieren)
       krumen: new Funken(szene, Math.round(900 * k), { deck: T.TSL.uniform(1), hell, kuehl: false }),    // Welt-Zeit
       krumenH: new Funken(szene, Math.round(360 * k), { deck: T.TSL.uniform(1), hell, kuehl: false }),   // Held-Zeit
     };
@@ -400,7 +400,7 @@ export const ERDBILD = {
   _grabAuftakt(F0) {
     this._krumenRegen(F0.clone().setY(F0.y + 0.2), 50, { v0: 2, v1: 5, l0: 1.0, l1: 2.0, unten: 0.2, schwer: 0.5, luft: 1.0, boden: F0.y });
     this._splitterRegen(F0.clone().setY(F0.y + 0.15), 10, { v0: 2, v1: 4.5, g: 0.8, boden: F0.y });
-    this.erd.risseH.setzen({ p: F0, radius: 3.2, dauer: 9, auf: 0.35, flaeche: 0.8 });
+    { const klein = this.Q.anzahl < 0.5; this.erd.risseH.setzen({ p: F0, radius: klein ? 2.5 : 3.2, dauer: klein ? 4.5 : 9, auf: 0.35, flaeche: 0.8 }); }   // liegt am Handy groß vor der Kamera: kleiner und kürzer
     this.ton('bersten', { gain: 0.3 }, F0);
   },
   // Ruck (Welt-Zeit): die Kathedrale stürzt auf die Ziele, der Boden reißt bei M auf, unter jedem Ziel öffnet sich eine Grube

@@ -9,7 +9,7 @@
 import * as T from 'drei';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
 import { elementFarbe, oelig, JETZT } from './elementfarben.js?v=n0.132';
-import { vormult, clip, sichtTiefe, bildFolge, glutHell, tafel, kameraHoch } from './bilderbuch.js?v=n0.132';
+import { vormult, clip, sichtTiefe, bildFolge, glutHell, tafel, kameraHoch, plaetze, platzMachen, auslauf } from './bilderbuch.js?v=n0.132';
 import { zuf, zw } from './teilchen.js?v=n0.132';
 import * as toeneDatei from './toene_datei.js?v=n0.132';
 
@@ -23,7 +23,7 @@ const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 // je Flamme eine Tafel (vorher ein eigener Körper mit vier Tafeln)
 class Flammenfeld {
   constructor(szene, n = 150) {
-    this.n = n; this.liste = [];
+    this.n = n; this.liste = []; n = plaetze(n);
     const e = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = e.index; g.setAttribute('position', e.attributes.position); g.setAttribute('uv', e.attributes.uv);
     const neu = () => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(T.DynamicDrawUsage); return a; };
     this.ort = neu(); this.dat = neu(); g.setAttribute('ort', this.ort); g.setAttribute('dat', this.dat); g.instanceCount = 0; this.g = g;
@@ -35,7 +35,7 @@ class Flammenfeld {
     m.colorNode = Fn(() => {
       const q = uv(), s = oelig(bildFolge('flamme', q, vBild), vec3(oel.x.mul(0.55), oel.y.mul(1.7), oel.z)).mul(smoothstep(0, 0.25, float(1).sub(q.y)).mul(smoothstep(0, 0.12, min(q.x, float(1).sub(q.x))))).toVar();
       const g = pow(s.y, 1.7).mul(1.75).toVar(), c = glutHell(g, pal, float(1.5), stufen).add(rauch.mul(UMGEBUNG).mul(s.z).mul(1.2)).add(pal[2].mul(s.w).mul(0.12));
-      const f = vDeck.mul(smoothstep(0, 0.25, szeneTiefe().sub(tiefe).add(0.05))).mul(smoothstep(0.25, 0.9, tiefe));
+      const f = vDeck.mul(smoothstep(0, 0.3, szeneTiefe().sub(tiefe).add(0.02))).mul(smoothstep(0.25, 0.9, tiefe));
       return vec4(c.mul(f), s.x.mul(f));
     })();
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; szene.add(this.mesh);
@@ -43,17 +43,17 @@ class Flammenfeld {
   }
   // o: p (Fuß), hoehe, breit (Anteil der Höhe), dauer, ein, aus (s), warte
   setzen(o) {
-    if (this.liste.length >= this.n) this.liste.shift();
+    platzMachen(this);
     this.liste.push({ hoehe: 0.8, breit: 0.6, dauer: 3, ein: 0.25, aus: 0.9, ...o, p: o.p.clone(), t: -(o.warte ?? 0), nr: JETZT.nr, bild: zuf() * 32, tempo: zw(24, 34), flacker: zuf() * 6.28, seite: zuf() < 0.5 ? -1 : 1 });
   }
   schritt(dt) {
     if (!this.liste.length && !this.g.instanceCount) return;
-    for (const s of this.liste) s.t += dt;
+    for (const s of this.liste) { s.t += dt; auslauf(s, dt); }
     this.liste = this.liste.filter(s => s.t < s.dauer);
     let i = 0;
     for (const s of this.liste) {
       if (s.t < 0) continue;
-      const st = glatt(s.t / s.ein) * glatt((s.dauer - s.t) / s.aus);
+      const st = glatt(s.t / s.ein) * glatt((s.dauer - s.t) / s.aus) * (s._aus ?? 1);
       this.ort.setXYZW(i, s.p.x, s.p.y - 0.03, s.p.z, s.hoehe * (0.3 + 0.7 * st) * (1 + 0.12 * Math.sin(s.t * 9 + s.flacker)));
       this.dat.setXYZW(i++, s.bild + s.t * s.tempo, s.breit * s.seite, st, s.nr);
     }

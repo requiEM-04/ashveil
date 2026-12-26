@@ -994,10 +994,12 @@ function nebelKarte(w = 256, h = 128) {
     const v = g.createRadialGradient(x, y, 0, x, y, rr); v.addColorStop(0, 'rgba(255,255,255,0.35)'); v.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = v; g.fillRect(0, 0, w, h);
   }
-  // unten weich auslaufen: der Schnitt mit dem Boden bleibt unsichtbar
-  g.globalCompositeOperation = 'destination-in';
-  const f = g.createLinearGradient(0, h, 0, 0); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.3, 'rgba(0,0,0,1)'); f.addColorStop(0.7, 'rgba(0,0,0,0.8)'); f.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = f; g.fillRect(0, 0, w, h);
+  // Rundum weich auslaufen, auch am Boden. Malend abdunkeln statt durchsichtig machen: alphaMap liest nur den Grünwert, ein
+  // durchsichtiger Rand kommt dort ungeschwächt an und der Nebel endet als gerade Kante
+  g.globalCompositeOperation = 'multiply';
+  const rand = (x, y, st) => { const f = g.createLinearGradient(0, 0, x, y); for (const [o, v] of st) f.addColorStop(o, `rgb(${v},${v},${v})`); g.fillStyle = f; g.fillRect(0, 0, w, h); };
+  rand(0, h, [[0, 0], [0.12, 60], [0.35, 205], [0.7, 255], [0.85, 130], [0.95, 20], [1, 0]]);
+  rand(w, 0, [[0, 0], [0.07, 40], [0.2, 200], [0.3, 255], [0.7, 255], [0.8, 200], [0.93, 40], [1, 0]]);
   const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; return t;
 }
 function lichtungBauen(gruppe, L, stufe) {

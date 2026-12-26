@@ -12,10 +12,10 @@
 import * as T from 'drei';
 import { zuf, zw } from './teilchen.js?v=n0.132';
 import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.132';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
-import { bildFolge, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER } from './bilderbuch.js?v=n0.132';
+import { JETZT, elementFarbe, oelig } from './elementfarben.js?v=n0.132';
+import { bildFolge, glutHell, vormult, tafel, kameraHoch, clip, sichtTiefe, BLAETTER, plaetze, platzMachen, auslauf } from './bilderbuch.js?v=n0.132';
 
-const { Fn, float, vec2, vec3, vec4, uv, attribute, varying, smoothstep, mix, clamp, max, normalize } = T.TSL;
+const { Fn, float, vec2, vec3, vec4, uv, attribute, varying, smoothstep, mix, min, pow, normalize } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const glatt = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -26,7 +26,7 @@ const aus = x => 1 - Math.pow(1 - klemm(x, 0, 1), 3);
 // darum auch am Handy billig. Jede Flamme trägt die Farben des Elements, in dem sie entstanden ist.
 export class Bodenflammen {
   constructor(szene, n) {
-    this.n = n; this.liste = [];
+    this.n = n; this.liste = []; n = plaetze(n);
     const e = new T.PlaneGeometry(1, 1), g = this.g = new T.InstancedBufferGeometry();
     g.index = e.index; g.setAttribute('position', e.attributes.position); g.setAttribute('uv', e.attributes.uv);
     const feld = (name, k) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); return a; };
@@ -34,7 +34,7 @@ export class Bodenflammen {
     this.dat = feld('dat', 4);     // Breite (negativ: gespiegelt), Kraft, Deckung, laufendes Bild
     this.nr = feld('nr', 1); g.instanceCount = 0;
     const fuss = attribute('fuss', 'vec4'), dat = attribute('dat', 'vec4'), nr = attribute('nr', 'float'), farbe = name => elementFarbe(nr, name).xyz;
-    const pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')], rauch = farbe('rauch'), vd = varying(dat);
+    const pal = [null, farbe('p1'), farbe('p2'), farbe('p3'), farbe('p4')], rauch = farbe('rauch'), oel = farbe('oel'), stufen = elementFarbe(nr, 'stufen'), vd = varying(dat);
     const welt = Fn(() => {
       const steil = normalize(mix(vec3(0, 1, 0), kameraHoch(), 0.35)), p = uv().sub(0.5);
       return tafel(fuss.xyz.add(steil.mul(fuss.w.mul(0.44))), steil, p, vec2(dat.x, fuss.w), float(0.12));
@@ -42,26 +42,25 @@ export class Bodenflammen {
     const tiefe = varying(sichtTiefe(welt)), m = vormult(new T.MeshBasicNodeMaterial({ side: T.DoubleSide, forceSinglePass: true }));
     m.vertexNode = clip(welt);
     m.colorNode = Fn(() => {
-      // Schwarzes Feuer: das Herz der Flamme ist schwarz und schluckt Licht, nur der Saum glüht karmesin. Nach oben wird er dünn und dunkel
-      const s = bildFolge('flamme', uv(), vd.w), g = s.y, herz = smoothstep(0.3, 0.62, g), saum = smoothstep(0.03, 0.2, g).mul(float(1).sub(herz)), grell = smoothstep(0.16, 0.3, g).mul(float(1).sub(smoothstep(0.3, 0.46, g)));
-      const hoehe = mix(1.25, 0.75, uv().y), glut = vec3(pal[1]).add(vec3(pal[2]).mul(0.75)).mul(saum).add(vec3(pal[2]).mul(1.5).add(vec3(pal[3]).mul(0.5)).mul(grell.mul(grell))).add(vec3(pal[2]).mul(herz).mul(0.04));
-      const c = glut.mul(hoehe).mul(vd.y).add(vec3(rauch).mul(UMGEBUNG).mul(s.z).mul(0.5)), a = clamp(max(s.x, saum.mul(0.7)).add(herz), 0, 1);
-      const f = smoothstep(0, 0.35, szeneTiefe().sub(tiefe)).mul(smoothstep(0.5, 1.6, tiefe)).mul(vd.z);
-      return vec4(c.mul(f), a.mul(f).mul(0.96));
+      // gleiche Flamme wie beim Magier (feuerbild.js): schwarzer Leib, Glut im Inneren, die nach außen weich verglimmt statt als Linie am Rand zu stehen
+      const q = uv(), s = oelig(bildFolge('flamme', q, vd.w), vec3(oel.x.mul(0.55), oel.y.mul(1.7), oel.z)).mul(smoothstep(0, 0.25, float(1).sub(q.y)).mul(smoothstep(0, 0.12, min(q.x, float(1).sub(q.x))))).toVar();
+      const c = glutHell(pow(s.y, 1.45).mul(2.05).toVar(), pal, float(1.5), stufen).mul(vd.y).add(rauch.mul(UMGEBUNG).mul(s.z).mul(1.2)).add(pal[2].mul(s.w).mul(0.12));
+      const f = smoothstep(0, 0.35, szeneTiefe().sub(tiefe).add(0.02)).mul(smoothstep(0.5, 1.6, tiefe)).mul(vd.z);
+      return vec4(c.mul(f), s.x.mul(f));
     })();
     m.depthTest = false;
     this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 20; szene.add(this.mesh);
   }
   // p: Fuß, hoch, breit in m, leben, warte in s
   setzen({ p, hoch = 0.9, breit = 0.55, leben = 2, kraft = 1, warte = 0 }) {
-    if (this.liste.length >= this.n) this.liste.shift();
+    platzMachen(this);
     this.liste.push({ nr: JETZT.nr, p: p.clone(), hoch, breit: zuf() < 0.5 ? -breit : breit, leben, kraft, t: -warte, bild: zuf() * 32, tempo: zw(24, 34), takt: zw(5, 9), ph: zuf() * 6.28 });
   }
   schritt(dt) {
     let i = 0;
     for (const s of this.liste) {
-      s.t += dt; s.bild += dt * s.tempo; if (s.t < 0) continue;
-      const u = glatt(s.t / 0.22) * (1 - glatt((s.t - s.leben + 0.55) / 0.55)), h = s.hoch * (0.25 + 0.75 * u) * (1 + 0.14 * Math.sin(s.t * s.takt + s.ph));
+      s.t += dt; s.bild += dt * s.tempo; const da = auslauf(s, dt); if (s.t < 0) continue;
+      const u = da * glatt(s.t / 0.22) * (1 - glatt((s.t - s.leben + 0.55) / 0.55)), h = s.hoch * (0.25 + 0.75 * u) * (1 + 0.14 * Math.sin(s.t * s.takt + s.ph));
       this.fuss.setXYZW(i, s.p.x, s.p.y, s.p.z, h * 1.42); this.dat.setXYZW(i, s.breit * (0.6 + 0.4 * u) * 1.3, s.kraft, Math.min(1, u * 1.6), s.bild % (BLAETTER.flamme.sp * BLAETTER.flamme.ze)); this.nr.setX(i++, s.nr);
     }
     this.liste = this.liste.filter(s => s.t < s.leben);

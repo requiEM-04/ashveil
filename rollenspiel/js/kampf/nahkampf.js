@@ -18,8 +18,8 @@ export const ERDE_GRUND = { stein: '#4a4640', steinDunkel: '#1e1c1a', erde: '#2e
 const ERD_KRUMEN = [[0.11, 0.08, 0.055], [0.2, 0.15, 0.1]];
 const STROH = [[0.62, 0.5, 0.26], [0.5, 0.38, 0.2]];
 const tagAnteil = () => klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1);
-const bodenStaub = () => { const u = tagAnteil(); return [0.05 + 0.25 * u, 0.042 + 0.21 * u, 0.034 + 0.16 * u]; };   // erdbraun, nie grau
-const leinen = () => { const u = tagAnteil(); return [0.07 + 0.35 * u, 0.06 + 0.29 * u, 0.045 + 0.2 * u]; };
+const bodenStaub = () => { const u = tagAnteil(); return [0.05 + 0.08 * u, 0.042 + 0.05 * u, 0.034 + 0.026 * u]; };   // erdbraun, nie grau
+const leinen = () => { const u = tagAnteil(); return [0.07 + 0.13 * u, 0.06 + 0.1 * u, 0.045 + 0.06 * u]; };
 
 export const NAHKAMPF = {
   // ---------- Pools (im Konstruktor, damit die Shader beim Laden gebaut werden) ----------

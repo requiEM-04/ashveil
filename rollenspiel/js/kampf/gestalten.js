@@ -15,7 +15,7 @@ import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
 import { felsForm } from './erde.js?v=n0.132';
 import { rabenEcken, scherbenEcken } from './gestalt_formen.js?v=n0.132';
 import { WASSER, oberflaeche, wasserStoff, wasserMisch, wasserWerte } from './wasser.js?v=n0.132';
-import { vormult } from './bilderbuch.js?v=n0.132';
+import { vormult, linse } from './bilderbuch.js?v=n0.132';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture3D, attribute, varying, select, normalize, cross, dot, pow, max, min, mix, smoothstep, clamp, length, abs, floor, sin, exp, sqrt, positionGeometry, normalGeometry, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, frontFacing, Discard } = T.TSL;
 
 const cos = x => sin(x.add(1.5708)), TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1), HELL = mix(float(0.3), float(1.05), TAG);
@@ -61,9 +61,12 @@ const teile = () => {
   return { ort, dreh, mass, dat, nr, saat: varying(ort.w.sub(nr.mul(16))), d: varying(dat), leucht: varying(mass.w) };
 };
 // form: Ort im Körper, normale: dazu; setzt Eckpunkt und gibt Ort und Normale in der Welt zurück
-const stellen = (m, K, form, normale) => {
-  const welt = drehen(K.dreh, form.mul(K.mass.xyz)).add(K.ort.xyz), wp = varying(welt), wn = varying(drehen(K.dreh, normale.div(K.mass.xyz)));
-  m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(welt, 1)); return { wp, wn };
+// Dicht vor der Kamera lösen sich die Körper gerastert auf (linse). Glas ist voll deckend und schrumpft dort stattdessen: ein Discard kostet am Handy
+// die Vorab-Verdeckung aller Scherben
+const stellen = (m, K, form, normale, voll = false) => {
+  const gr = max(max(K.mass.x, K.mass.y), K.mass.z).min(3), klein = voll ? smoothstep(gr.mul(0.35).add(0.6), gr.mul(0.75).add(1.4), length(K.ort.xyz.sub(cameraPosition))) : float(1);
+  const welt = drehen(K.dreh, form.mul(K.mass.xyz).mul(klein)).add(K.ort.xyz), wp = varying(welt), wn = varying(drehen(K.dreh, normale.div(K.mass.xyz)));
+  m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(welt, 1)); if (!voll) linse(m, wp, varying(gr)); return { wp, wn };
 };
 const deckend = (o = {}) => new T.MeshBasicNodeMaterial({ side: T.FrontSide, fog: false, ...o });
 // weiches Umgebungslicht und eine Lichtrichtung (Mond oder Sonne) für die unbeleuchteten Stoffe
@@ -98,7 +101,7 @@ function rabenStoff() {
 const scherbenForm = saat => ausEcken(scherbenEcken(saat));
 // leucht: Strom im Kern. d: Lage in der Kette (der Puls läuft daran entlang), Riss 0..1 (kurz vor dem Zerspringen), dunkel 0..1 (erkaltet)
 function glasStoff() {
-  const m = deckend(), K = teile(), TEX = rauschTextur(), hoch = varying(positionGeometry.y), { wp, wn } = stellen(m, K, positionGeometry, normalGeometry);
+  const m = deckend(), K = teile(), TEX = rauschTextur(), hoch = varying(positionGeometry.y), { wp, wn } = stellen(m, K, positionGeometry, normalGeometry, true);
   const vor = varying(positionGeometry.mul(vec3(1, 2.4, 1)).add(K.ort.xyz.mul(0.7)));
   m.colorNode = Fn(() => {
     const N = normalize(wn), V = normalize(cameraPosition.sub(wp)), ndv = clamp(dot(N, V), 0, 1).toVar(), R = V.negate().reflect(N);
@@ -134,7 +137,7 @@ function blattStoff() {
     const fleisch = mix(vec3(0.17, 0.022, 0.06), vec3(0.36, 0.2, 0.13), fleck.mul(0.75)).mul(n.g.mul(0.9).add(0.45)), aussen = mix(vec3(0.028, 0.03, 0.018), vec3(0.09, 0.02, 0.05), n.g).mul(n2.r.add(0.5)), spitze = smoothstep(0.72, 0.86, abs(U));
     const gruen = vec3(0.42, 0.85, 0.06), glut = select(innen, ader.mul(0.55).add(schlund.mul(schlund).mul(1.5)), ader.mul(0.12).add(schlund.mul(0.15))).mul(K.d.z).mul(K.leucht);
     const glanz = pow(max(dot(normalize(WASSER.lichtDir.add(V)), NN), 0), 30).mul(0.5).mul(HELL);
-    return vec4(select(innen, fleisch, aussen).mul(mix(float(1), float(0.35), faul)).mul(L).add(vec3(0.5, 0.44, 0.3).mul(spitze).mul(L).mul(0.5)).add(glanz.mul(0.4)).add(gruen.mul(glut)).add(gruen.mul(exp(n.r.sub(faul.mul(0.75)).mul(-22))).mul(smoothstep(0.02, 0.1, faul)).mul(0.5)), 1);
+    return vec4(select(innen, fleisch, aussen).mul(mix(float(1), float(0.35), faul)).mul(L).add(vec3(0.5, 0.44, 0.3).mul(spitze).mul(L).mul(0.5)).add(glanz.mul(0.4)).add(gruen.mul(glut)).add(gruen.mul(smoothstep(0.09, 0, n.r.sub(faul.mul(0.75).sub(0.08)))).mul(smoothstep(0.02, 0.1, faul)).mul(0.4)), 1);
   })();
   return m;
 }
@@ -145,8 +148,8 @@ function pilzStoff() {
     const n = texture3D(TEX, pp.mul(0.7).add(K.saat)).toVar(), n2 = texture3D(TEX, pp.mul(2.6).add(K.saat)).toVar(), faul = K.d.x; Discard(n.r.lessThan(faul.mul(0.8).sub(0.08)));
     const N = normalize(wn), V = normalize(cameraPosition.sub(wp)), L = licht(N), unten = smoothstep(0.1, -0.35, N.y).mul(smoothstep(0.42, 0.6, hh)), oben = smoothstep(0.2, 0.6, N.y).mul(smoothstep(0.35, 0.6, hh)), warze = smoothstep(0.58, 0.64, n2.g).mul(oben);
     const stiel = mix(vec3(0.16, 0.15, 0.1), vec3(0.06, 0.055, 0.03), n2.r), kappe = mix(vec3(0.075, 0.015, 0.045), vec3(0.03, 0.035, 0.015), n.g), farbe = mix(mix(stiel, kappe, smoothstep(0.45, 0.62, hh)), vec3(0.4, 0.38, 0.22), warze);
-    const gruen = vec3(0.4, 0.86, 0.07), weit = length(pp.xz), lam = smoothstep(-0.5, 0.75, sin(pp.z.atan(pp.x).mul(34).add(n.g.mul(5)))).mul(0.85).add(0.15), glut = unten.mul(lam).mul(smoothstep(0.62, 0.12, weit).mul(0.85).add(0.1)).mul(1.15).add(warze.mul(0.2)).add(K.d.y.mul(oben).mul(smoothstep(0.42, 0.62, n2.r)).mul(0.75)).mul(K.leucht), glanz = pow(max(dot(normalize(WASSER.lichtDir.add(V)), N), 0), 24).mul(0.3).mul(HELL);
-    return vec4(farbe.mul(L).mul(rand.x.mul(0.7).add(0.3)).add(glanz).add(gruen.mul(glut)).add(gruen.mul(exp(n.r.sub(faul.mul(0.8)).mul(-60))).mul(smoothstep(0.02, 0.1, faul)).mul(0.3)), 1);
+    const gruen = vec3(0.4, 0.86, 0.07), weit = length(pp.xz), lam = smoothstep(-0.5, 0.75, sin(pp.z.atan(pp.x).mul(34).add(n.g.mul(5)))).mul(0.85).add(0.15), glut = unten.mul(lam).mul(smoothstep(0.62, 0.12, weit).mul(0.85).add(0.1)).mul(1.15).add(warze.mul(0.2)).add(K.d.y.mul(oben).mul(smoothstep(0.4, 0.75, n2.r)).mul(0.3)).mul(K.leucht), glanz = pow(max(dot(normalize(WASSER.lichtDir.add(V)), N), 0), 24).mul(0.3).mul(HELL);
+    return vec4(farbe.mul(L).mul(rand.x.mul(0.7).add(0.3)).add(glanz).add(gruen.mul(glut)).mul(float(1).sub(smoothstep(0, 0.5, faul).mul(0.75))).add(gruen.mul(smoothstep(0.05, 0, n.r.sub(faul.mul(0.8).sub(0.08)))).mul(smoothstep(0.02, 0.1, faul)).mul(0.16)), 1);
   })();
   return m;
 }
@@ -164,7 +167,8 @@ function herzStoff() {
     const farbe = mix(mix(vec3(0.075, 0.004, 0.008), vec3(0.24, 0.016, 0.022), faser), vec3(0.3, 0.13, 0.08), fett.mul(0.5)).mul(mix(float(1), float(0.75), gef));
     const glanz = pow(max(dot(normalize(WASSER.lichtDir.add(V)), N), 0), 46).mul(1.5).add(pow(max(dot(normalize(V.add(vec3(0, 0.6, 0))), N), 0), 24).mul(0.22)).mul(HELL.mul(0.7).add(0.3));
     const furche = smoothstep(0.85, 0.25, rand.x), rot = vec3(1.1, 0.03, 0.03), ader = smoothstep(0.035, 0.0, abs(n.r.sub(0.5))).add(smoothstep(0.03, 0.0, abs(n2.g.sub(0.5))).mul(0.45)), glut = furche.mul(furche).mul(0.55).add(pow(float(1).sub(ndv), 3).mul(0.12)).add(ader.mul(0.75)).mul(K.d.y.mul(0.4).add(K.d.x.mul(0.9)).add(0.06)).mul(K.leucht);
-    return vec4(farbe.mul(L.mul(0.9).add(0.25)).mul(rand.x.mul(0.65).add(0.35)).add(vec3(1, 0.75, 0.75).mul(glanz)).add(rot.mul(glut)).add(rot.mul(exp(n.r.sub(pl.mul(0.9)).mul(-26))).mul(smoothstep(0.01, 0.08, pl)).mul(0.28)), 1);
+    const matt = float(1).sub(smoothstep(0, 0.3, pl).mul(0.8));   // geplatzt: das Fleisch wird dunkel und stumpf, sonst steht ein grelles Netz in der Luft
+    return vec4(farbe.mul(L.mul(0.9).add(0.25)).mul(rand.x.mul(0.65).add(0.35)).add(vec3(1, 0.75, 0.75).mul(glanz).mul(matt)).add(rot.mul(glut).mul(matt)).mul(matt.mul(0.4).add(0.6)).add(rot.mul(smoothstep(0.05, 0, n.r.sub(pl.mul(0.9).sub(0.05)))).mul(smoothstep(0.01, 0.08, pl)).mul(0.16)), 1);
   })();
   return m;
 }
@@ -274,7 +278,7 @@ export function gestaltenPools(szene) {
   const blatt = new T.PlaneGeometry(1, 1, 6, 12), scheibe = new T.PlaneGeometry(1, 1);
   return {
     rabe: new Schar(szene, [rabenForm()], rabenStoff(), 90),
-    glas: new Schar(szene, [scherbenForm(1), scherbenForm(5), scherbenForm(9)], glasStoff(), 360),
+    glas: new Schar(szene, [scherbenForm(1), scherbenForm(5), scherbenForm(9)], glasStoff(), 450),
     blatt: new Schar(szene, [blatt], blattStoff(), 90),
     pilz: new Schar(szene, [0, 1, 2].map(i => felsForm('pilz', i)), pilzStoff(), 60),
     herz: new Schar(szene, [felsForm('herz', 0)], herzStoff(), 8),

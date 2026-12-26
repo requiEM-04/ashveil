@@ -40,7 +40,7 @@ export const WASSERBILD = {
   // ---------- Pools und Schritt ----------
   _wasserPools(szene) {
     const Q = this.Q, k = 0.5 + 0.5 * Q.anzahl;
-    this.wasser = new Wasser(szene, { straenge: Math.round(8 + 4 * k), wellen: 8, strudel: 2, kugeln: 7 });
+    this.wasser = new Wasser(szene, { straenge: Math.round(12 + 4 * k), wellen: 8, strudel: 2, kugeln: 7 });
     wasserFarben(0, this.elementBlatt('schwarzwasser').wasser); wasserFarben(1, this.elementBlatt('blut').wasser);
     this.tropfenHell = T.TSL.uniform(0.5); const stufe = () => JETZT.E.wasser?.tropfenHell ?? 1;   // Blut: dunklere Tropfen
     this.tropfen = new Funken(szene, Math.round(1200 * k), { deck: T.TSL.uniform(1), hell: this.tropfenHell, kuehl: false, nah: 2.5, stufe });    // Welt-Zeit
