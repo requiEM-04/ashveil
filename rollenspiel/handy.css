@@ -74,6 +74,8 @@ html.handy #lebenslage { zoom: 1; left: var(--fl); top: var(--fo); bottom: auto;
 html.handy #lebenslage .zahlen span { margin-top: 9px; gap: 7px; font-size: 25px; color: #f0eadb; text-shadow: 0 0 4px #000, 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .9); } html.handy #lebenslage .zahlen span svg { width: 18px; height: 19px; filter: drop-shadow(0 0 2px #000); }
 html.handy #lebenslage .medaillon { width: 138px; height: 138px; } html.handy #lebenslage .wappen { inset: 36px; width: 66px; height: 66px; }
 html.handy #heldhinweis { zoom: 1; left: calc(var(--fl) + 146px); top: var(--fo); bottom: auto; min-height: 40px; padding: 2px 26px 2px 12px; font-size: 16px; pointer-events: auto; touch-action: none; border-left: 2px solid #c4303b; }
+/* sehr schmale Handys: zwei kurze Zeilen, rechts daneben liegt der Pause-Knopf */
+@media (max-width: 350px) { html.handy #heldhinweis { box-sizing: border-box; max-width: calc(100vw - var(--fl) - var(--fr) - 196px); padding: 2px 4px 2px 9px; font-size: 14.5px; line-height: 1.15; white-space: normal; } }
 /* Mitspieler: quer rechts neben dem Trank, der Auftrag rückt darunter; hochkant über dem Trank (oben steht die Leiste des großen Gegners) */
 html.handy #gruppe { zoom: .8; left: calc((var(--fl) + 56px) / .8); top: 120px; bottom: auto; }
 html.handy #waffenhinweis { display: none; }

@@ -140,6 +140,7 @@ body.gefangen #waffenhinweis { display: block; }
 @keyframes hinweisNeu { from { opacity: 0; } }
 #tasten { position: fixed; left: 45%; bottom: 26px; transform: translateX(-50%); display: none; gap: 22px; z-index: 2; pointer-events: none; font: italic 400 16px/1 var(--serif); color: #d9cfbb; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .7); }
 body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s both; }
+body.kino #tasten { visibility: hidden; }
 #tasten span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 #tasten kbd { min-width: 22px; padding: 4px 6px; text-align: center; font: 500 13px/1 var(--serif); color: #ecd9ae; background: rgba(10, 10, 9, .8); box-shadow: 0 0 0 1px rgba(201, 169, 106, .45); }
 #tasten kbd:last-of-type { margin-right: 6px; }
