@@ -249,7 +249,7 @@ function felsgaenge({ k, E, L, B, M, H, licht, F, denken }) {
 
   // Ringwand: Der eigene Ring hängt nur da, wenn der Held den Satz gesagt hat
   B.ringZeigen(!pakt(L) ? null : L.merke('w25_ring_gebrochen') ? 'bruch' : 'heil');
-  ding(O.ringwand, 2.4, () => pakt(L) ? 'Den einen Ring ansehen' : 'Die Ringe ansehen', () => !ringFertig(L), p => E.starten('ringwand', ringwand, { rollen: {}, wer: null, ding: p }), 1.4);
+  ding(O.ringwand, 2.4, () => pakt(L) ? 'Den einen Ring ansehen' : 'Die Ringe ansehen', () => !ringFertig(L), () => E.starten('ringwand', ringwand, { rollen: {}, wer: null, ding: new T.Vector3(...B.M.ring.p) }), 1.4);
   E.aktion('w25_ring_brechen', () => { B.ringBrechen(); const Z = k.zustand, n = Math.min(Math.round(Z.max * 0.2), Math.floor(Z.leben) - 1); if (n > 0) Z.schaden(n); });
   // Steinplatte: der Ring aus dem Rabennest (Insel 23)
   ding(O.kammer, 2.3, () => L.merke('w23_ring') ? 'Den Ring in die Mulde legen' : 'Die Steinplatte ansehen', () => !B.kammer.auf && !(L.merke('gedanke_w25_mulde') && !L.merke('w23_ring')), () => { if (!L.merke('w23_ring')) { denken('mulde'); return; } B.kammerOeffnen(); E.folgen({ merke: 'w25_kammer', geben: { xp: 140 }, chronik: 'Der Ring aus dem Rabennest hat in den Felsgängen eine Kammer geöffnet.' }); denken('kammer'); }, 1.35);
