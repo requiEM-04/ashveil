@@ -11,12 +11,12 @@
 //   zirkel: Gruppe (nur, wenn das Archiv geteilt wurde), gitter: [{ name, p, dreh, halb, hoch, zu }], kammer: { p, dreh, halb, hoch, merke }, ring: { p, dreh }, letzter: { p, blick, boden }, zeichen: { p, gr },
 //   feuer: { name, p, stand, merke }, schacht: [x0, x1, z0, z1, y], fern: [{ p, farbe, gr, merke }], tor: { p, dreh, gr }, lichter: [{ p, r }] }
 import * as T from 'drei';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.131';
-import { R, NUR_WELT } from '../physik.js?v=n0.131';
-import * as toene from './toene_datei.js?v=n0.131';
-import { Kettenzug } from './kettenzug.js?v=n0.131';
-import { Eissplitter } from './eis.js?v=n0.131';
-import { LUFT } from '../himmel.js?v=n0.131';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.132';
+import { R, NUR_WELT } from '../physik.js?v=n0.132';
+import * as toene from './toene_datei.js?v=n0.132';
+import { Kettenzug } from './kettenzug.js?v=n0.132';
+import { Eissplitter } from './eis.js?v=n0.132';
+import { LUFT } from '../himmel.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href;
@@ -54,7 +54,7 @@ export class Gang {
   get p() { return this.zug_?.p || this.mitte; }
   get zieht() { return this.fahrten?.findIndex(f => f.lage === 1 || f.lage === 2) ?? -1; }   // welche Fahrt gerade läuft
   // Steht p in einer Nische, während er vorbeizieht: Blickwinkel hinaus auf seine Bahn (touch.js), sonst null
-  hinaus(p) {
+  nischenBlick(p) {
     const f = this.fahrten?.[this.zieht], n = f?.m.nischen?.find(n => Math.hypot(p.x - n.p[0], p.z - n.p[2]) < n.r + 0.3); if (!n) return null;
     if (n.hinaus == null) { const q = f.m.bahn.reduce((a, b) => (Math.hypot(b[0] - n.p[0], b[2] - n.p[2]) < Math.hypot(a[0] - n.p[0], a[2] - n.p[2]) ? b : a)); n.hinaus = Math.atan2(n.p[0] - q[0], n.p[2] - q[2]); }
     return n.hinaus;

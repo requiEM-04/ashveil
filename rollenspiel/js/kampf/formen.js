@@ -1,7 +1,7 @@
 // Klassen-Kits: Element-Formen (Effekte-Paket 08.12., klassen-kits/kits_ansicht.js, als Mixin FORMEN in Zauberbild).
 // Jede Form gibt es einmal; sie verzweigt über das Element (E.art: feuer, blitz, gift, wasser, erde; Gas-Helfer _gas/_tropfen/_wolke aus gift.js, Wasser-Helfer aus wasserbild.js, Erd-Helfer aus erdbild.js). Die Klasse kommt über Haltung, Clip und
 // Wirkung dazu (klassen.js, waffen.js). Hier nur das Bild: Schaden, Reaktion und Trefferstopp setzt das Spiel.
-//   import { FORMEN } from './formen.js?v=n0.131';  Object.assign(Zauberbild.prototype, FORMEN);
+//   import { FORMEN } from './formen.js?v=n0.132';  Object.assign(Zauberbild.prototype, FORMEN);
 //   Konstruktor: this._formPools(szene);   bodenHoehe(x, z, y) setzt start.js (Strahl nach unten), sonst eben.
 // Öffentlich (gespiegelt, spiegel.js ZAUBERBILD): warnung, kitTreffer, elementPrall, elementGeschoss, elementWelle,
 // elementStrahl, elementZone, elementAura, elementSchild, elementSammeln, kitMuendung, durchschuss, heilFunken,
@@ -11,7 +11,8 @@
 // Regeln: Feuer-Treffer ohne Explosionsball und ohne Aufleuchten; kein Punktlicht am Helden bei Befehl und Heilung;
 // Mündung 0,45–0,8. Aura, Sammeln, Geist, Heilung, Blutfluss in Held-Zeit; Welle, Zone, Prall, Strahl in Welt-Zeit.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.131';
+import { zuf, zw } from './teilchen.js?v=n0.132';
+import { wandMessen, wandHalten } from './bilderbuch.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -38,7 +39,25 @@ export const FORMEN = {
       return { gr, kontur, fuell, frei: true, seit: 0 };
     });
   },
-  _bodenY(x, z, y) { const h = this.bodenHoehe?.(x, z, y); return h == null || !isFinite(h) ? y : h; },
+  // Der Strahl beginnt gut 3 m über y. Unter einem Gewölbe trifft er dann dessen Decke: liegt der Fund so hoch, noch einmal von Hüfthöhe aus
+  _bodenY(x, z, y) {
+    let h = this.bodenHoehe?.(x, z, y); if (h == null || !isFinite(h)) return y;
+    if (h > y + 0.7) for (const ab of [2.4, 3.2]) { const n = this.bodenHoehe(x, z, y - ab); if (n != null && n < y + 3.25 - ab) { h = n; break; } }   // zweiter Versuch noch tiefer: Treppen, deren Decke mit abfällt
+    return h;
+  },
+  // Enge Räume: Platz für eine große Form, die in der Ulti vor dem Helden F in der Luft hängt: entlang des Gangs (zu), mindestens 2,9 m und höchstens
+  // max m vor ihm, in der Mitte zwischen den Wänden. C liegt am Boden, halb = halbe Breite, hoch = freie Höhe dort. Im Freien null
+  _gang(F, M, max) {
+    if (!this.engerRaum?.() || !this.gangRichtung) return null;
+    const w = this.gangRichtung(F, Math.atan2(M.x - F.x, M.z - F.z)), zu = v3(Math.sin(w), 0, Math.cos(w)), quer = v3(zu.z, 0, -zu.x), a = v3(F.x, F.y + 1.5, F.z);
+    const d = Math.min(klemm(Math.hypot(M.x - F.x, M.z - F.z), 2.9, max), Math.max(1.4, this.freieWeite(a, zu, max + 1) - 0.8)), C = F.clone().addScaledVector(zu, d), m = C.clone().setY(F.y + 1.5);
+    const r = this.freieWeite(m, quer, 3), l = this.freieWeite(m, quer.clone().negate(), 3); C.addScaledVector(quer, (r - l) / 2); C.y = this._bodenY(C.x, C.z, F.y);
+    return { zu, quer, C, halb: (l + r) / 2, hoch: this.freieHoehe(C, 6) };
+  },
+  // Enge Räume: b rückt von den Seitenwänden ab, damit ein Körper mit Radius r frei steht. Liefert den Faktor für seine Größe, im Freien 1
+  _seiten(b, r) { const p = b.clone(); p.y += 0.6 * r; const w = wandMessen(p); if (!w || w.l + w.r < 0.8) return 1; const k = Math.max(0.45, wandHalten(w, p, r)); b.x = p.x; b.z = p.z; return k; },   // unter 0,8 m: der Punkt liegt in einer Mauer
+  // Wie viel von h Metern über dem Bodenpunkt b Platz hat (0,3 … 1), damit hohe Formen nicht in der Decke stecken
+  _platz(b, h) { const o = h > 1.2 ? this.freieHoehe?.(b, h + 0.3) : null; return o > 1 ? klemm((o - 0.15) / h, 0.3, 1) : 1; },   // unter 1 m: der Punkt liegt in einer Mauer
   _nimmFrei(name) { const k = this.POOL[name]?.find(x => x.frei); return k ? this.nimm(name) : null; },
   // Ein Hauch des Elements an einem Punkt (Held-Zeit): Feuer = Glutfunke + Rußfetzen, Blitz = kurzer Bogen
   _hauch(p, st = 1) {

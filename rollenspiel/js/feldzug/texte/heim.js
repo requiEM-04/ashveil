@@ -1,6 +1,6 @@
 // Texte der Heimsuchung (feldzug/heim.js). Alles Entwürfe: Namen und Sätze sind erfunden und lassen sich hier austauschen.
 export const HEIMTEXTE = {
-  titel: 'Heimsuchung',
+  titel: 'Heimsuchung', orte: { elbfurt: 'an der Elbfurt', wadi: 'im Wadi Zahir', fjord: 'im Kaltfjord' },
   frei: ['Der Blutmond geht auf', 'Alte Orte rufen: Tagebuch (J), Reisen', 'Alte Orte rufen: Pause, Tagebuch, Reisen'],
   ankunft: [null, 'Hier war ich schon. Der Mond war damals weiß.', 'Sie glühen von innen. Wenn sie fallen, muss ich weg sein.', 'Es ist zu still. Etwas geht in meiner Spur.'],
   nachher: [null, 'Der Mond wird blass. Hier ist Ruhe.', 'Nur noch Asche. Und in der Asche glänzt etwas.', 'Er liegt still. Es wird Morgen.'],

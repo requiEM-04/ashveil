@@ -2,17 +2,17 @@
 // texte/wadi.js und wadi12.js bis wadi16.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.131';
-import { merken } from './lage.js?v=n0.131';
-import { Reise, WAGEN, aufbrechen } from './reise.js?v=n0.131';
-import { REISE_NORD } from './texte/nord.js?v=n0.131';
-import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.131';
-import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.131';
-import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.131';
-import { vorsteherin, yahya_hospiz, schrein, bruder, GEDANKEN14 } from './texte/wadi14.js?v=n0.131';
-import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.131';
-import { yahya_quelle, giesser, waechter_quelle, wasser, SCHLUSS16, GEDANKEN16 } from './texte/wadi16.js?v=n0.131';
-import { Schluss } from './schluss.js?v=n0.131';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.132';
+import { merken } from './lage.js?v=n0.132';
+import { Reise, WAGEN, aufbrechen } from './reise.js?v=n0.132';
+import { REISE_NORD } from './texte/nord.js?v=n0.132';
+import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.132';
+import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.132';
+import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.132';
+import { vorsteherin, yahya_hospiz, schrein, bruder, GEDANKEN14 } from './texte/wadi14.js?v=n0.132';
+import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.132';
+import { yahya_quelle, giesser, waechter_quelle, wasser, SCHLUSS16, GEDANKEN16 } from './texte/wadi16.js?v=n0.132';
+import { Schluss } from './schluss.js?v=n0.132';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const LEUTE12 = { yahya_wadi: [yahya_garten, 'Yahya'], gaertner_west: [gaertner_west, 'dem Gärtner aus dem Westen'], gaertner_ost: [gaertner_ost, 'dem Gärtner aus dem Osten'] };

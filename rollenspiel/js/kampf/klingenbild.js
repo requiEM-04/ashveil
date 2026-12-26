@@ -24,8 +24,8 @@
 // Methode auf, nur Werkzeuge und _Helfer. Welt-Zeit: lauf(fn, true) mit funken/ballen/flecken. Held-Zeit (läuft im Einfrieren):
 // ultiAufladen mit funkenH/ballenH. Im Einfrieren nie Welt-Teilchen setzen.
 import * as T from 'drei';
-import { Schweif, zuf, zw } from './teilchen.js?v=n0.131';
-import { WAFFENBILD } from './waffenbild.js?v=n0.131';
+import { Schweif, zuf, zw } from './teilchen.js?v=n0.132';
+import { WAFFENBILD } from './waffenbild.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -306,8 +306,8 @@ export const KLINGENBILD = {
     this.flecken.setzen({ p: m, radius: 1.5, dauer: 10, glut: 1.6 * ga, glutDauer: 1.4, farbe: E.fleck, wachsen: 0.2 });
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2 + zw(-0.1, 0.1), dd = v3(Math.cos(a), 0, Math.sin(a));
-      if (i % 2 === 0) this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.12), v: dd.clone().multiplyScalar(zw(4, 6)).add(v3(0, zw(0.2, 0.6), 0)), leben: zw(0.7, 1.1) * (1 - 0.4 * tag),
-        groesse: [0.15, zw(0.4, 0.6) * (1 - 0.25 * tag)], deck: 0.8 + 0.2 * tag, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
+      if (i % 2 === 0) this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.12), v: dd.clone().multiplyScalar(zw(1.5, 6)).add(v3(0, zw(0.2, 0.6), 0)), leben: zw(0.7, 1.1) * (1 - 0.4 * tag),   // Weite und Größe streuen, sonst liest sich der Ring als Perlenkette
+        groesse: [0.2, zw(0.4, 0.95) * (1 - 0.25 * tag)], deck: zw(0.55, 0.8) + 0.2 * tag, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
       for (let k = 0; k < Math.round(2 * fa); k++) this.funken.setzen({ p: m.clone().addScaledVector(dd, 0.3).setY(y0 + 0.08), v: dd.clone().multiplyScalar(zw(5, 9)).add(v3(0, zw(0.3, 1.2), 0)), leben: zw(0.3, 0.6),
         farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.4, boden: y0 });
     }
@@ -418,9 +418,9 @@ export const KLINGENBILD = {
       this.flecken.setzen({ p: m0, radius: 1.1, dauer: 6, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.15 });
       // Ruß flach nach außen, langsam genug, dass er vor der Kamera liegen bleibt (rote Schlieren im Bild)
       for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2 + zw(-0.12, 0.12), dd = v3(Math.cos(a), 0, Math.sin(a));
-        this.ballen.setzen({ p: m0.clone().addScaledVector(dd, 0.45).setY(y0 + zw(0.1, 0.3)), v: dd.clone().multiplyScalar(zw(2, 3)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.7, 1.0),
-          groesse: [0.14, zw(0.3, 0.45)], deck: 0.8, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.15, luft: 3.2, boden: y0 });
+        const a = (i / 22) * Math.PI * 2 + zw(-0.25, 0.25), dd = v3(Math.cos(a), 0, Math.sin(a)); if (i % 4 === 3) continue;
+        this.ballen.setzen({ p: m0.clone().addScaledVector(dd, zw(0.2, 0.5)).setY(y0 + zw(0.1, 0.3)), v: dd.clone().multiplyScalar(zw(0.7, 3.3)).add(v3(0, zw(0.2, 0.5), 0)), leben: zw(0.7, 1.0),
+          groesse: [0.2, zw(0.4, 0.85)], deck: zw(0.5, 0.8), farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.15, luft: 3.2, boden: y0 });
       }
       this.funkenRegen(m0.clone().setY(y0 + 1.0), Math.round(40 * fa * st), { unten: -0.3, v0: 2, v1: 6, l1: 0.9, schwer: 0.5, boden: y0, breite: 0.022 });
       this.wackeln(6 * st, m0);
@@ -477,8 +477,8 @@ export const KLINGENBILD = {
     this.flecken.setzen({ p: m, radius: 2.4, dauer: 10, glut: 0, glutDauer: 0, farbe: E.fleck, wachsen: 0.12 });
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * Math.PI * 2 + zw(-0.08, 0.08), dd = v3(Math.cos(a), 0, Math.sin(a));
-      this.ballen.setzen({ p: m.clone().addScaledVector(dd, 0.6).setY(y0 + 0.15), v: dd.clone().multiplyScalar(zw(3.5, 5)).add(v3(0, zw(0.3, 0.7), 0)), leben: zw(0.8, 1.1),
-        groesse: [0.18, zw(0.45, 0.7)], deck: 0.8, farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
+      if (i % 4 !== 3) this.ballen.setzen({ p: m.clone().addScaledVector(dd, zw(0.3, 0.7)).setY(y0 + 0.15), v: dd.clone().multiplyScalar(zw(1.2, 5.2)).add(v3(0, zw(0.3, 0.7), 0)), leben: zw(0.8, 1.1),
+        groesse: [0.22, zw(0.5, 1.05)], deck: zw(0.55, 0.8), farbe: E.rauchT, glut: 0.4 * ga, glutAb: 3, auftrieb: 0.1, luft: 3.4, boden: y0 });
       for (let k = 0; k < Math.round(2 * fa); k++) this.funken.setzen({ p: m.clone().addScaledVector(dd, 0.4).setY(y0 + 0.1), v: dd.clone().multiplyScalar(zw(6, 12)).add(v3(0, zw(0.5, 2), 0)), leben: zw(0.3, 0.7),
         farbe: funkeF(E, 0.5), breite: zw(0.012, E.funkenB), schwer: 0.5, luft: 2.2, boden: y0 });
     }

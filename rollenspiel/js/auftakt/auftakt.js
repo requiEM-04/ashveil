@@ -1,17 +1,17 @@
 // Der erste Einstieg nach der Anmeldung: Vorspiel (Film), dann auf einer Bühne die Klasse (neutrale Figur) und das Element (Finger halten, die
 // Figur verwandelt sich). Danach steht der Held; wer mag, erzählt am Spieltisch noch seine Vergangenheit (erschaffung/). Dieselbe Bühne dient
 // Gästen zum Wechseln (wechsel). Texte in texte.js, Töne in klang.js, Bild in menue/heldenbuehne.js. Läuft im Hauptmenü, nicht im Spiel.
-import { KLASSEN, FAEHIG } from '../kampf/klassen.js?v=n0.131';
-import { ELEMENTE } from '../kampf/elemente.js?v=n0.131';
-import { WAFFEN_ELEMENT } from '../kampf/waffenelement_daten.js?v=n0.131';
-import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.131';
-import { ELEMENT_ZEICHEN } from '../heldenwahl.js?v=n0.131';
-import { ZAUBER } from '../erschaffung/daten.js?v=n0.131';
-import { FINDEN, KLASSE, ELEMENT, ENDE, ELEMENT_WAHL_ART } from './texte.js?v=n0.131';
-import { Vorspiel } from './vorspiel.js?v=n0.131';
-import { ton, vorab, wecken, antippen } from './klang.js?v=n0.131';
+import { KLASSEN, FAEHIG } from '../kampf/klassen.js?v=n0.132';
+import { ELEMENTE } from '../kampf/elemente.js?v=n0.132';
+import { WAFFEN_ELEMENT } from '../kampf/waffenelement_daten.js?v=n0.132';
+import { waffeTitel } from '../kampf/klassen_daten.js?v=n0.132';
+import { ELEMENT_ZEICHEN } from '../heldenwahl.js?v=n0.132';
+import { ZAUBER } from '../erschaffung/daten.js?v=n0.132';
+import { FINDEN, KLASSE, ELEMENT, ENDE, ELEMENT_WAHL_ART } from './texte.js?v=n0.132';
+import { Vorspiel } from './vorspiel.js?v=n0.132';
+import { ton, vorab, wecken, antippen } from './klang.js?v=n0.132';
 
-const V = 'n0.131', ORT = new URL('../../', import.meta.url).href, HALTEN = 1.7;   // so lange liegt der Finger auf „Binden“
+const V = 'n0.132', ORT = new URL('../../', import.meta.url).href, HALTEN = 1.7;   // so lange liegt der Finger auf „Binden“
 const KLASSEN_WAHL = Object.keys(KLASSEN).filter(k => !KLASSEN[k].test), ELEMENT_WAHL = Object.keys(ELEMENTE).filter(e => ELEMENTE[e].spielbar !== false);
 const el = (tag, klasse, ...kinder) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (tag === 'button') e.type = 'button'; e.append(...kinder.filter(k => k != null)); return e; };
 const svg = inhalt => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${inhalt}</svg>`; return t.content; };
@@ -70,8 +70,8 @@ export class Auftakt {
   // Die Bühne mit der ersten Figur; einmal je Auftakt
   buehneLaden() {
     return this.laedt ||= (async () => {
-      const [{ HeldenBuehne }] = await Promise.all([import('../../menue/heldenbuehne.js?v=n0.131'), vorab(['verbergen', 'wasser_sog', 'landung_hart'])]);
-      const blitze = await import('../ruhe.js?v=n0.131').then(r => r.ruheLesen('blitze')).catch(() => null);
+      const [{ HeldenBuehne }] = await Promise.all([import('../../menue/heldenbuehne.js?v=n0.132'), vorab(['verbergen', 'wasser_sog', 'landung_hart'])]);
+      const blitze = await import('../ruhe.js?v=n0.132').then(r => r.ruheLesen('blitze')).catch(() => null);
       const B = this.buehne = new HeldenBuehne(this.kasten, { leicht: this.leicht, ruhig: this.ruhig, gedaempft: () => blitze === 'gedaempft' || this.ruhig(), ton });
       await B.bereit; const k = this.wahl.klasse ||= 'krieger'; await B.klasse(k); return B;
     })().catch(e => { this.laedt = null; throw e; });
@@ -95,18 +95,18 @@ export class Auftakt {
   klassenSeite() {
     this.seite = 'klasse'; this.nah = 'ganz'; const T = KLASSE; this.tafelFuellen(T.titel, T.zeile, KLASSEN_WAHL.map(k => [k, KLASSEN[k].titel, KLASSEN[k].zeichen, KLASSEN[k].farbe]), this.wahl.klasse, k => this.klasseWaehlen(k));
     this.zurueck.textContent = 'Abbrechen'; this.zurueck.hidden = !this.wechsel; this.gehZurueck = () => this.fertig(null); this.knopf(T.weiter, () => this.elementSeite()); this.klein.textContent = this.gast ? ELEMENT.frei : '';
-    this.klasseText(); this.zeigen();
+    this.klasseText(); this.zeigen(); this.buehne.geste();
     for (const k of KLASSEN_WAHL) if (!this.leicht && k !== this.wahl.klasse) this.buehne.vorholen?.(k);
   }
   klasseText() { const k = this.wahl.klasse, K = KLASSEN[k]; this.mehrFuellen(K.titel, KLASSE.text[k] || K.rolle, [[null, waffeTitel(k, K.waffen[0]), '']].concat(koennenKlasse(k)), K.farbe); }
   async klasseWaehlen(k) {
     if (k === this.wahl.klasse) { this.buehne.geste(); return; } this.wahl.klasse = k; this.klasseText(); this.markieren(k); this.haupt.disabled = true;
-    try { await this.buehne.klasse(k); } catch (e) { console.warn('Auftakt: Figur kam nicht', e); } if (this.wahl.klasse === k && this.seite === 'klasse') { this.haupt.disabled = false; clearTimeout(this.gruss); this.gruss = setTimeout(() => { if (this.seite === 'klasse' && this.wahl.klasse === k) this.buehne.geste(); }, 700); }
+    try { await this.buehne.klasse(k); } catch (e) { console.warn('Auftakt: Figur kam nicht', e); } if (this.wahl.klasse === k && this.seite === 'klasse') { this.haupt.disabled = false; }
   }
 
   // ---------- Seite 2: das Element ----------
   elementSeite() {
-    this.seite = 'element'; const T = ELEMENT; this.wahl.waffe = KLASSEN[this.wahl.klasse].waffen[0]; clearTimeout(this.gruss);
+    this.seite = 'element'; const T = ELEMENT; this.wahl.waffe = KLASSEN[this.wahl.klasse].waffen[0];
     const wuerfeln = ELEMENT_WAHL_ART === 'wuerfeln' && !this.gast; if (wuerfeln) this.wahl.element ||= ELEMENT_WAHL[Math.floor(Math.random() * ELEMENT_WAHL.length)];
     const e = this.wahl.element || this.wechsel?.element || ELEMENT_WAHL[0];
     this.tafelFuellen(T.titel, wuerfeln ? T.gewuerfelt : T.zeile, (wuerfeln ? [e] : ELEMENT_WAHL).map(i => [i, ELEMENTE[i].name, ELEMENT_ZEICHEN[i], ELEMENTE[i].kanteHell || ELEMENTE[i].kante]), e, i => this.elementWaehlen(i));
@@ -168,7 +168,7 @@ export class Auftakt {
     if (danach !== 'aufbruch') this.halten(false); this.schliessen(); ok(danach ? { held, danach } : null);
   }
   schliessen() {
-    this.lauf++; this.offen = false; this.seite = null; this.held = null; removeEventListener('keydown', this.taste, true); removeEventListener('resize', this.passt); clearTimeout(this.gruss); this.haelt = false; this.halt = 0;
+    this.lauf++; this.offen = false; this.seite = null; this.held = null; removeEventListener('keydown', this.taste, true); removeEventListener('resize', this.passt); this.haelt = false; this.halt = 0;
     this.buehne?.weg(); this.buehne = null; this.laedt = null; this.film?.weg(); this.film = null; this.el.hidden = true; this.tafel.hidden = this.ende.hidden = true; this.el.classList.remove('frei', 'laedt', 'blitz', 'fern', 'sucht'); document.body.classList.remove('auftakt');
   }
   weg() { this.antwort = null; this.schliessen(); this.el.remove(); }

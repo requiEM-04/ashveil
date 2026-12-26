@@ -16,6 +16,7 @@ export class Zustand {
     this.schutz = 0;         // s Schutz nach der Wiederkehr (kein Schaden)
     this.ereignisse = [];    // 'treffer' | 'tod' | 'stufe' (je Bild abgeholt)
     this.retten = null;      // f() → true: dieser tödliche Treffer lässt 1 Leben (feldzug/vergangenheit.js, Standhaft)
+    this.ruestung = null;    // f() → Leben, mit denen er stehen bleibt, sonst 0 (eigenarten.js, Zirkelharnisch)
   }
   // Erfahrung bis zur nächsten Stufe (16.12.: Stufe 7 nach 6 min war zu schnell). Vorher 120 · 1,3^(s−1), bis Stufe 7 zusammen 1532.
   // Jetzt 260 + 130 · (s−1)^1,35: 260, 390, 593, 803, 1031, 1268 …, bis Stufe 4 zusammen 1243, bis 7 rund 4350.
@@ -28,6 +29,7 @@ export class Zustand {
     this.schild -= ab;
     this.leben = Math.max(0, this.leben - (n - ab));
     if (this.leben <= 0 && this.retten?.()) this.leben = 1;
+    if (this.leben <= 0) this.leben = this.ruestung?.() || 0;
     this.ruhe = 0;
     this.ereignisse.push('treffer');
     if (this.leben <= 0) { this.tot = true; this.ereignisse.push('tod'); }

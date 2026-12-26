@@ -11,12 +11,12 @@
 // Körper: kriecher.js, Ketten: kette.js, Ziele, Treffer, Leiste und Netz: riese.js.
 // marker.boss: { p, blick, mitte: [x, y, z], fels: { Tabelle der Außenwand und der Decke, gang_marker.py rundum() }, feld, wach, ausloeser }     umfeld (kampf/gang.js): { teil(name), beginnt(), vorbei() }
 import * as T from 'drei';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.131';
-import { Kriecher } from './kriecher.js?v=n0.131';
-import { Ketten } from './kette.js?v=n0.131';
-import { einfaerben } from './ueberzug.js?v=n0.131';
-import { figurAnziehen } from '../figuren56.js?v=n0.131';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.131';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.132';
+import { Kriecher } from './kriecher.js?v=n0.132';
+import { Ketten } from './kette.js?v=n0.132';
+import { einfaerben } from './ueberzug.js?v=n0.132';
+import { figurAnziehen } from '../figuren56.js?v=n0.132';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.132';
 
 export const W = {
   titel: 'Der Kettenzug', ruht: 'schleift wieder durch den Berg', leben: 3800, mehrSpieler: 0.6, zweite: 0.45, xp: 850, greift: 1.6,

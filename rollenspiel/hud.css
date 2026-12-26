@@ -11,8 +11,9 @@
 body.gefangen #fadenkreuz { display: block; }
 body.kino #fadenkreuz { display: none; }
 /* Kamerafahrt (Ulti, großer Gegner tritt auf): die Anzeigen treten zurück und geben den Helden frei */
-:is(#faehig, #waffenleiste, #waffenhinweis, #lebenslage, #heim, #heldhinweis, #finger, #fingerKnoepfe, #feldzugRand) { transition: opacity .16s; }
-body.kino :is(#faehig, #waffenleiste, #waffenhinweis, #lebenslage, #heim, #heldhinweis, #finger, #fingerKnoepfe, #feldzugRand) { opacity: 0; }
+:is(#faehig, #waffenleiste, #waffenhinweis, #lebenslage, #heim, #heldhinweis, #finger, #fingerKnoepfe, #feldzugRand, #zielzeile) { transition: opacity .16s; }
+body.kino :is(#faehig, #waffenleiste, #waffenhinweis, #lebenslage, #heim, #heldhinweis, #finger, #fingerKnoepfe, #feldzugRand, #zielzeile) { opacity: 0; }
+body.kino #zielzeile { opacity: 0 !important; transition-duration: .16s !important; }   /* .da.leise ist stärker als die Zeile darüber */
 #fadenkreuz i, #fadenkreuz b { position: absolute; background: rgba(250, 246, 236, .92); box-shadow: 0 0 0 1px rgba(8, 8, 8, .5); transition: opacity .15s; }
 #fadenkreuz i:nth-child(1) { left: -1px; top: -14px; width: 2px; height: 7px; }
 #fadenkreuz i:nth-child(2) { left: -1px; top: 7px; width: 2px; height: 7px; }
@@ -140,6 +141,7 @@ body.gefangen #waffenhinweis { display: block; }
 @keyframes hinweisNeu { from { opacity: 0; } }
 #tasten { position: fixed; left: 45%; bottom: 26px; transform: translateX(-50%); display: none; gap: 22px; z-index: 2; pointer-events: none; font: italic 400 16px/1 var(--serif); color: #d9cfbb; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .7); }
 body.anfang.gefangen #tasten { display: flex; animation: hinweisNeu 1.2s ease 1s both; }
+body.kino #tasten { visibility: hidden; }
 #tasten span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 #tasten kbd { min-width: 22px; padding: 4px 6px; text-align: center; font: 500 13px/1 var(--serif); color: #ecd9ae; background: rgba(10, 10, 9, .8); box-shadow: 0 0 0 1px rgba(201, 169, 106, .45); }
 #tasten kbd:last-of-type { margin-right: 6px; }

@@ -4,10 +4,10 @@
 // Der Shader ist für alle gleich (ein Programm, nur andere Werte und Bilder): grobe Farbflecken und Regenfahnen in Weltlage brechen die
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.131';
-import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.131';
-import { bildHolen } from './handy_bilder.js?v=n0.131';
-import { DURCHGANG } from './durchgang.js?v=n0.131';
+import { rauschTextur } from './rauschen.js?v=n0.132';
+import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.132';
+import { bildHolen } from './handy_bilder.js?v=n0.132';
+import { DURCHGANG } from './durchgang.js?v=n0.132';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 

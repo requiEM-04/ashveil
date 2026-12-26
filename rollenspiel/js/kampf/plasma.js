@@ -2,9 +2,9 @@
 // er springt ein paar Mal je Sekunde in eine neue Gestalt.
 // Gleiche Schnittstelle wie feuerKoerper (gruppe, mesh, U, form), damit alle Zauber sie statt der Flamme nehmen können.
 import * as T from 'drei';
-import { blatt, vormult, tafel, kameraHoch, clip, sichtTiefe } from './bilderbuch.js?v=n0.131';
-import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.131';
-import { farbeSetzen } from './elementfarben.js?v=n0.131';
+import { blatt, vormult, tafel, kameraHoch, clip, sichtTiefe } from './bilderbuch.js?v=n0.132';
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.132';
+import { farbeSetzen } from './elementfarben.js?v=n0.132';
 const { Fn, uniform, uv, texture, varying, modelWorldMatrix, vec2, vec3, vec4, float, max, min, abs, exp, length, smoothstep, sin, cos, atan } = T.TSL;
 
 export const PLASMA = { zeit: uniform(0) };

@@ -5,23 +5,25 @@
 // die Körper je Element (Raben, Glas, Aasblume, Wal, Kathedrale, Herz) stehen in gestalten_buehne.js.
 // Alles hängt an this.zeit und den Schrittweiten, nichts am Zufall des Augenblicks: gleiche Zeit, gleiches Bild (für Filme und Prüfungen).
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.131';
-import { ELEMENT56 } from '../js/element56_daten.js?v=n0.131';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.131';
-import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.131';
-import { Gestalten } from './gestalten_buehne.js?v=n0.131';
+import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.132';
+import { ELEMENT56 } from '../js/element56_daten.js?v=n0.132';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.132';
+import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.132';
+import { Gestalten } from './gestalten_buehne.js?v=n0.132';
+import { Darsteller, buehnenClips } from './darsteller.js?v=n0.132';
+import { mimikAn, mimikRegler } from './mimik.js?v=n0.132';
 
-const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
+const _v = new THREE.Vector3(), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
-const RUHE = ['clips/bewegung_clips_v2.glb', 'Idle'], OBEN = /^(Torso|Chest|Neck|Head|Shoulder|UpperArm|LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb|Knick_|Griff|Kopf|Hutsitz|Ruecken)/;
-const B = n => [`clips/${n}_kampf.glb`];
-// Haltung (Schleife), Geste beim Wählen und Bewegung im Ausbruch je Klasse
+// Je Klasse: Waffe, wann sie nach dem Abheben aufsetzt (Sekunde im Ausbruch), wie breit sie im Bild steht. Die Bewegung selbst steht in darsteller.js
 const KLASSE = {
-  krieger: { waffe: 'schwert', stand: ['clips/nahkampf_clips_v2.glb', 'Schwert_Garde'], unten: RUHE, geste: [...B('krieger'), 'Krieger_Konter'], ulti: [...B('krieger'), 'Krieger_Ulti'], schlag: 1.15 },
-  schurke: { waffe: 'schwert', stand: [...B('schurke'), 'Schurke_Garde'], geste: [...B('schurke'), 'Schurke_Schnitt'], ulti: [...B('schurke'), 'Schurke_Ulti'], schlag: 0.9, tief: 0.26, enger: 0.84, breit: 1.85 },
-  schuetze: { waffe: 'muskete', stand: [...B('schuetze'), 'Schuetze_Bereit'], geste: [...B('schuetze'), 'Schuetze_Gezielt'], ulti: [...B('schuetze'), 'Schuetze_Ulti'], schlag: 0.9 },
-  magier: { waffe: 'buch', stand: [...B('magier'), 'Magier_Bereit'], geste: [...B('magier'), 'Magier_Ring'], ulti: [...B('magier'), 'Magier_Ulti'], schlag: 1.5, breit: 1.5 },
+  krieger: { waffe: 'schwert', schlag: 1.73 }, schurke: { waffe: 'schwert', schlag: 1.73 }, schuetze: { waffe: 'muskete', schlag: 1.73, breit: 1.35 }, magier: { waffe: 'buch', schlag: 1.9 },
 };
+// Spitze und Knauf (Mündung und Kolben) im Raum des Halters: Mitte der beiden Stirnseiten des Kastens um die Waffe
+function waffenEnden(h) {
+  const b = new THREE.Box3(), i = new THREE.Matrix4(), m = new THREE.Matrix4(); h.updateWorldMatrix(true, true); i.copy(h.matrixWorld).invert(); h.traverse(o => { if (!o.isMesh) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(i, o.matrixWorld))); });
+  const g = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), a = g.x > g.y && g.x > g.z ? 'x' : g.y > g.z ? 'y' : 'z', e = [c.clone(), c.clone()]; e[0][a] = b.min[a]; e[1][a] = b.max[a]; return e;
+}
 const GUERTEL = { lage: [0.219, 0.103, 0.084], dreh: [0.401, -0.06, -1.324], groesse: 0.72 };   // wie kampf/waffen.js: das geschlossene Buch hängt an der Hüfte
 // Farben je Element: licht (Saum, Fugen), hell (heißeste Stelle), pal (Glut im Bilderbuch), rauch (Schwaden)
 const FARBE = {
@@ -79,8 +81,8 @@ export class HeldenBuehne extends ProfilHeld {
     this.nach = new Nachbild(r, leicht);
 
     this.front = FRONT(); this.anzuege = {}; this.alt = null; this.neu = null; this.art = null; this.farben = { ...NEUTRAL };
-    this.platz = { x: 0.5, y: 0.5, b: 0.6, h: 0.8 }; this.sicht = { hoehe: 2.15, mitte: 0.98, neig: 0.10, gier: 0, fov: 27 }; this.soll = { ...this.sicht }; this.platzSoll = { ...this.platz };
-    this.drehung = 0; this.schwung = 0; this.lade = 0; this.ladeSoll = 0; this.tat = null; this.ruck = 0; this.gewaehlt = 0; this.tonwert = 0; this.wechselT = 9; this.gesteEnde = 0; this.herzT = 0; this.warm = 0;
+    this.platz = { x: 0.5, y: 0.5, b: 0.6, h: 0.8 }; this.sicht = { hoehe: 2.15, mitte: 0.98, neig: 0.10, gier: 0, fov: 27 }; this.soll = { ...this.sicht }; this.platzSoll = { ...this.platz }; this.raum = [1, 0];
+    this.drehung = 0; this.schwung = 0; this.lade = 0; this.ladeSoll = 0; this.tat = null; this.ruck = 0; this.gewaehlt = 0; this.tonwert = 0; this.wechselT = 9; this.herzT = 0; this.warm = 0;
     // alle Stoffe jetzt übersetzen lassen, sonst stockt das Bild, wenn eine Gestalt zum ersten Mal auftaucht
     r.setRenderTarget(this.nach.bild); r.compile(sz, this.kam); r.setRenderTarget(null);
     this.farbeSetzen(NEUTRAL, true); this.bereit = Promise.all([this.blaetter.fertig(), this.gest.fertig]); this.groesse(); this.ziehen();
@@ -98,14 +100,22 @@ export class HeldenBuehne extends ProfilHeld {
   }
   kamera(seite) {
     const k = this.kam, s = this.sicht, p = this.platz; if (!s) return;
-    const b = this.huelle.clientWidth || 2, h = this.huelle.clientHeight || 2, z = 1 + this.stossZoom(), K = KLASSE[this.jetzt] || {}, hoehe = s.hoehe * misch(K.enger || 1, 1, glatt(2, 1, s.hoehe)), mitte = s.mitte - (K.tief || 0), tan = Math.tan(THREE.MathUtils.degToRad(s.fov / 2));
-    const weit = Math.max(hoehe / (2 * tan * p.h), (K.breit || 1.2) * (s.hoehe / 2.12) / (2 * tan * p.b * seite)) / z, gier = s.gier + (this.kGier || 0), neig = s.neig;
+    const b = this.huelle.clientWidth || 2, h = this.huelle.clientHeight || 2, z = 1 + this.stossZoom(), K = KLASSE[this.jetzt] || {}, hoehe = s.hoehe, mitte = s.mitte + (this.folgt || 0), tan = Math.tan(THREE.MathUtils.degToRad(s.fov / 2));
+    const weit = Math.max(hoehe / (2 * tan * p.h), ((K.breit || 1.2) * (s.hoehe / 2.12) + 0.62 * (this.arme || 0)) / (2 * tan * p.b * seite)) / z * this.raum[0], gier = s.gier + (this.kGier || 0), neig = s.neig; this.stand = { weit: weit / this.raum[0], mitte, tan, seite, gier, neig };
     k.fov = s.fov; k.aspect = seite; k.position.set(Math.sin(gier) * Math.cos(neig) * weit, mitte + Math.sin(neig) * weit, Math.cos(gier) * Math.cos(neig) * weit);
     if (k.position.y < 0.12) k.position.y = 0.12;
     k.lookAt(0, mitte, 0); k.setViewOffset(b, h, -(p.x - 0.5) * b, -(p.y - 0.5) * h, b, h);
     if (this.wackel) { k.position.x += this.wackel.x; k.position.y += this.wackel.y; k.rotation.z += this.wackel.z; }
     k.updateMatrixWorld(true); this.nach?.u.mitte.value.set(p.x, 1 - p.y);
     this.kulisse?.u.seite && (this.kulisse.u.seite.value = seite, this.kulisse.u.mitte.value.set(0.40 - (p.x - 0.5) * 0.10 + gier * 0.12, 0.50 + neig * 0.2), this.kulisse.u.zoom.value = 1.04 + (2.12 - s.hoehe) * 0.12 + this.stossZoom() * 0.5);
+  }
+  // Nichts abschneiden: Reichen Hände oder Waffe über den Bildrand, geht die Kamera so weit zurück wie nötig und kommt danach langsam wieder
+  raumLassen(dt) {
+    const S = this.stand, A = this.neu || this.alt, p = this.platz, R = this.raum; if (!S || !A || dt <= 0) return; const cg = Math.cos(S.gier), sg = Math.sin(S.gier), cn = Math.cos(S.neig), sn = Math.sin(S.neig), RAND = 0.05; let d = 0;
+    const nimm = v => { const y0 = v.y - S.mitte, z = (v.x * sg + v.z * cg) * cn + y0 * sn, x = v.x * cg - v.z * sg, y = y0 * cn - (v.x * sg + v.z * cg) * sn; d = Math.max(d, z + Math.abs(x) / (2 * (x > 0 ? 1 - p.x : p.x) - RAND) / (S.tan * S.seite), z + Math.max(0, y) / (2 * p.y - RAND) / S.tan); };
+    for (const n of ['Middle4L', 'Middle4R', 'WristL', 'WristR']) { const k = this.dar?.k[n]; if (k) nimm(k.getWorldPosition(_v)); }
+    const h = A.halter; if (h && KLASSE[this.jetzt]?.waffe !== 'buch') for (const e of h.userData.enden ||= waffenEnden(h)) nimm(_v.copy(e).applyMatrix4(h.matrixWorld));
+    const ziel = klemm(d / S.weit, 1, 1.7), k = ziel > R[0] ? 16 : 1.3, a = R[0] - ziel, b = (R[1] + k * a) * dt, e = Math.exp(-k * dt); R[0] = ziel + (a + b) * e; R[1] = (R[1] - k * b) * e;
   }
   stossZoom() { return this.zoomPuls || 0; }
   // Mit dem Finger drehen
@@ -132,10 +142,11 @@ export class HeldenBuehne extends ProfilHeld {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
       const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb';
-      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.131').catch(() => null)]), f = await this.figurBauen(true);
+      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.132').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
       const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], halter: null };
       if (element) elementVorbereiten(g.scene);
+      const miene = mimikRegler();
       const quelle = [], kn = { ...f.knochen }; g.scene.traverse(o => { if (o.isSkinnedMesh && !/_LOD\d$/.test(o.name)) quelle.push(o); });
       const sk0 = quelle[0].skeleton;
       if (stoff) stoff.tuchKnochen(sk0.bones, sk0.boneInverses, kn);
@@ -145,6 +156,7 @@ export class HeldenBuehne extends ProfilHeld {
         const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = true; n.bind(sk, o.bindMatrix.clone());
         for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); } n.visible = false; f.ziel.add(n); A.teile.push(n);
       }
+      if (mimikAn(A.teile, miene)) A.miene = miene;
       if (stoff) {   // nur die eigenen Stoffknochen: die der anderen Hülle hängen am selben Skelett
         const fremd = []; f.innen.traverse(o => { if (o.isBone && o.userData.tuch && !tuch.includes(o)) fremd.push([o, o.userData.tuch]); }); for (const [o] of fremd) o.userData.tuch = null;
         A.tuecher = stoff.tuecherFinden(f.innen); for (const [o, t] of fremd) o.userData.tuch = t;
@@ -173,34 +185,27 @@ export class HeldenBuehne extends ProfilHeld {
   }
   // Klasse zeigen, neutral. Der alte Held vergeht in Nebel, der neue tritt heraus
   async klasse(klasse) {
-    const nr = ++this.nr, K = KLASSE[klasse], [A, ...clips] = await Promise.all([this.anzug(klasse, null), this.clip(K.stand), this.clip(K.geste), this.clip(K.ulti), K.unten ? this.clip(K.unten) : null]); if (nr !== this.nr) return false;
+    const nr = ++this.nr, [A, ...clips] = await Promise.all([this.anzug(klasse, null), ...buehnenClips(klasse).map(c => this.clip(c))]); if (nr !== this.nr) return false;
     if (this.jetzt === klasse && this.alt === A) return true;
     if (this.alt) { this.wechselT = 0; this.wechselZu = null; this.ton('verbergen', { pegel: 0.35 }); await new Promise(ok => { this.wechselZu = ok; this.start(); }); if (nr !== this.nr) return false; }
-    this.alt?.zeigen(false); this.neu?.zeigen(false); this.neu = null; this.art = null; this.lade = this.ladeSoll = 0; this.tat = null;
+    const war = !!this.alt; this.alt?.zeigen(false); this.neu?.zeigen(false); this.neu = null; this.art = null; this.lade = this.ladeSoll = 0; this.tat = null;
     const f = this.figur; this.jetzt = klasse; this.alt = A; f.innen.scale.setScalar(f.skala * A.groesse); A.zeigen(true);
-    f.mixer.stopAllAction(); f.mixer.uncacheRoot(f.innen); for (const [k, p, q, s] of f.ruhe) { k.position.copy(p); k.quaternion.copy(q); k.scale.copy(s); }
-    const an = (c, einmal) => { if (!c) return null; const a = f.mixer.clipAction(c); if (einmal) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } return a; };
-    // aufrecht stehen: oben die Haltung der Klasse, unten der ruhige Stand
-    const teil = (c, oben) => new THREE.AnimationClip(c.name + (oben ? '_oben' : '_unten'), c.duration, c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben));
-    this.akt = { stand: (clips[3] ? [teil(clips[0], true), teil(clips[3], false)] : [clips[0]]).map(c => an(c)), geste: an(clips[1], true), ulti: an(clips[2], true) }; for (const a of this.akt.stand) a?.play(); f.mixer.update(0); this.hinstellen();
+    this.drehteller.rotation.y = 0; this.dar = new Darsteller(f, this.drehteller, clips); this.hinstellen(); this.dar.bild(0); if (war) this.dar.gruessen(0.5);
     this.wechselT = 0.5; this.gewaehlt = 0; this.drehung = 0; this.schwung = 0; this.stoffLauf(A, 1.2); this.raeumen(); this.start(); return true;
   }
-  geste() { this.spielen('geste', 0.12); }
-  spielen(name, ein = 0.15) {
-    const a = this.akt?.[name], s = this.akt?.stand; if (!a || !s) return; a.reset(); a.setEffectiveWeight(1); a.fadeIn(ein); a.play(); for (const x of s) x.fadeOut(ein); this.laeuftGeste = a; this.gesteEnde = this.zeit + a.getClip().duration - 0.4;
-  }
-  // Füße in die Mitte, Brust schräg zur Kamera
+  geste() { this.dar?.gruessen(); }
+  // Füße in die Mitte, der Held steht leicht schräg zur Kamera (WINKEL auch in den Clips: dort schaut er zurück zum Betrachter)
   hinstellen() {
     const f = this.figur, v = n => f.innen.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()); this.drehteller.rotation.y = 0; this.drehteller.position.set(0, 0, 0); f.innen.position.set(0, 0, 0); f.innen.updateMatrixWorld(true);
     const p = ['Hips', 'Hips', 'FootL', 'FootR'].map(n => v(n) || v(n.replace(/([LR])$/, '.$1'))).filter(Boolean), m = p.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / p.length); f.innen.position.set(-m.x, 0, -m.z);
-    const l = v('UpperArmL') || v('UpperArm.L'), r = v('UpperArmR') || v('UpperArm.R'); this.winkel = 0.30 - Math.atan2(r.z - l.z, -(r.x - l.x)); this.drehteller.rotation.y = this.winkel; this.drehteller.updateMatrixWorld(true);
+    this.winkel = 0.30; this.drehteller.rotation.y = this.winkel; this.drehteller.updateMatrixWorld(true); this.brustRuhe = (v('Chest') || m).y;
   }
   stoffLauf(A, dt) { if (!A?.tuecher.length) return; this.drehteller.updateMatrixWorld(true); for (const t of A.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60, 0.0); }
 
   // ---------- Element ----------
   // Vorschau: Licht, Irrlicht und Fugen nehmen die Farbe an, die Figur bleibt neutral; ihre neue Hülle lädt schon
   async element(id) {
-    this.art = id; this.farbeSetzen(FARBE[id] || NEUTRAL); const F = this.farbZiel; for (const s of this.schwaerme) s.farben({ pal: F.pal, streu: F.licht, licht: new THREE.Color(1.5, 1.42, 1.3) });
+    this.art = id; this.gewaehlt = 0; this.farbeSetzen(FARBE[id] || NEUTRAL); const F = this.farbZiel; for (const s of this.schwaerme) s.farben({ pal: F.pal, streu: F.licht, licht: new THREE.Color(1.5, 1.42, 1.3) });
     this.gest.palette(F.pal.map(lin)); this.blitze.u.farbe.value.copy(lin(F.licht)); this.blitze.u.hell.value.copy(lin(F.hell));
     this.aufglimmen = 1; if (!id || !this.jetzt) return null;
     const A = await this.anzug(this.jetzt, id); if (this.art !== id || this.tat) return A;
@@ -208,14 +213,14 @@ export class HeldenBuehne extends ProfilHeld {
     return A;
   }
   // Dateien und Töne schon holen, bevor sie jemand wählt
-  vorholen(klasse) { this.datei('figuren56/' + FIGUR56[klasse][0] + '.glb').catch(() => {}); for (const n of [KLASSE[klasse].stand, KLASSE[klasse].ulti]) this.clip(n).catch(() => {}); }
+  vorholen(klasse) { this.datei('figuren56/' + FIGUR56[klasse][0] + '.glb').catch(() => {}); this.datei(buehnenClips(klasse)[0][0]).catch(() => {}); }
   toeneVon(id) { return (TOENE[id] || []).map(t => t[0]); }
   get bindenBereit() { return !!this.neu && this.neu.element === this.art && this.warm <= 0; }
   laden(h) { this.ladeSoll = klemm(h); }
   // Der Ausbruch. bei: { knall, meister, zurueck, ende }
-  verwandeln(bei = {}) { this.lade = this.ladeSoll = 0; return new Promise(ok => { this.tat = { t: 0, bei: { ...bei }, ok, war: new Set() }; this.start(); }); }
+  verwandeln(bei = {}) { this.lade = this.ladeSoll = 0; return new Promise(ok => { this.tat = { t: 0, bei: { ...bei }, ok, war: new Set() }; this.dar?.ausbruch(); this.start(); }); }
   // Nach dem Ausbruch steht der Held in seinem Element; zurueck() macht ihn wieder neutral (anderes Element wählen)
-  zurueck() { this.tat = null; this.lade = this.ladeSoll = 0; this.front.frWeit.value = -1; this.verwandelt = false; this.funken.u.knall.value = -1; this.alt?.zeigen(true); this.neu?.zeigen(false); this.neu = null; this.art = null; this.farbeSetzen(NEUTRAL); }
+  zurueck() { this.tat = null; this.dar?.ruhen(); this.lade = this.ladeSoll = 0; this.front.frWeit.value = -1; this.verwandelt = false; this.funken.u.knall.value = -1; this.alt?.zeigen(true); this.neu?.zeigen(false); this.neu = null; this.art = null; this.farbeSetzen(NEUTRAL); }
   // Einen fertigen Helden gleich in seinem Element zeigen
   async fertigerHeld(klasse, element, schritt = 0) { await this.klasse(klasse); const A = await this.element(element); for (const s of A.szenen) elementStellen(s, schritt); this.front.frWeit.value = 9; this.alt.zeigen(false); this.verwandelt = true; this.schrittJetzt = schritt; }
 
@@ -226,6 +231,8 @@ export class HeldenBuehne extends ProfilHeld {
     // Kamera und Platz folgen weich
     const w = 1 - Math.exp(-dt * (T ? 5 : 3.2)); for (const k in this.soll) this.sicht[k] = misch(this.sicht[k], this.soll[k], w); for (const k in this.platzSoll) this.platz[k] = misch(this.platz[k], this.platzSoll[k], w);
     this.lade += (this.ladeSoll - this.lade) * (1 - Math.exp(-dt * (this.ladeSoll > this.lade ? 14 : 4))); const h = T ? (T.t < TAT.knall ? 1 : 0) : this.lade;
+    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass Hände, Waffe und Schwingen bis zum Ende im Bild bleiben
+    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - glatt(TAT.zurueck + 0.1, TAT.zurueck + 1.1, T.t)) : 0;
     this.farbeFolgen(dt); this.aufglimmen = Math.max(0, (this.aufglimmen || 0) - dt * 1.1); this.gewaehlt += dt; this.ruck *= Math.exp(-dt * 4.2);
     if (f && this.alt) this.figurSchritt(dt, t, h, T);
     this.wirkung(dt, t, h, T);
@@ -233,10 +240,12 @@ export class HeldenBuehne extends ProfilHeld {
     this.nach.u.zeit.value = t % 10; this.nach.zeichnen(this.szene, this.kam); if (this.warm > 0) this.warm--;
   }
   figurSchritt(dt, t, h, T) {
-    const f = this.figur, fr = this.front; if (this.laeuftGeste && t > this.gesteEnde) { for (const s of this.akt.stand) { s.reset(); s.fadeIn(0.4); s.play(); } this.laeuftGeste.fadeOut(0.4); this.laeuftGeste = null; }
-    this.schwung *= Math.exp(-dt * 3); this.drehung += this.schwung * dt; this.drehteller.rotation.y = this.winkel + this.drehung + Math.sin(t * 0.35) * 0.035;
-    f.mixer.update(dt * (T && T.t < TAT.knall ? 0.12 : 1 - h * 0.45)); const atem = Math.sin(t * (1.5 + h * 3)); f.brust?.rotateX(-(0.010 + h * 0.03) * atem); f.hals?.rotateX(0.008 * atem - h * 0.16); f.schulterL?.rotateZ(0.01 * atem); f.schulterR?.rotateZ(-0.01 * atem);
-    this.drehteller.updateMatrixWorld(true); (this._brust ||= new THREE.Vector3()); (f.brust || f.innen).getWorldPosition(this._brust); this._brust.y += 0.05;
+    const f = this.figur, fr = this.front, k = T ? T.t - TAT.knall : -1, D = this.dar; this.schwung *= Math.exp(-dt * 3); this.drehung += this.schwung * dt; this.drehteller.rotation.y = this.winkel + this.drehung;
+    const [schau, schauG] = T || h > 0.04 ? [null, 0] : this.blickPunkt(t); if (T && dt > 0) this.stoesse(k, T);
+    D.bild(dt, { h, schau, schauG, beben: T ? (k < 0 ? 1.1 : 0.7 * Math.exp(-k * 1.6) + (this.art === 'grabeserde' ? 0.5 * glatt(1.2, 1.6, k) * (1 - glatt(2.2, 3.0, k)) : 0)) : h * h * 0.9, eng: T ? (k < 0 ? 1 : glatt(TAT.zurueck - TAT.knall, TAT.zurueck - TAT.knall + 0.1, k) * (1 - glatt(4.7, 5.2, k)) * 0.7) : 0, weit: T && k > 0 ? 1 - glatt(1.0, 1.5, k) + 0.4 * glatt(2.9, 3.3, k) * (1 - glatt(3.9, 4.2, k)) : 0 });
+    for (const A of [this.alt, this.neu]) if (A?.miene) { const m = D.mimik; A.miene.miWert.value.set(m.lid, m.braue, m.gier, m.nick); A.miene.miZorn.value = m.zorn; }
+    this.drehteller.updateMatrixWorld(true); (this._brust ||= new THREE.Vector3()); (f.brust || f.innen).getWorldPosition(this._brust); this._brust.y += 0.05; { const z = klemm((this._brust.y - 0.05 - (this.brustRuhe || 1.3)) * 0.62, -0.34, 0.34); this.folgt = misch(this.folgt || 0, Math.abs(z) < 0.02 ? 0 : z, 1 - Math.exp(-dt * 6)); }
+    this.raumLassen(dt);
     if (dt > 0) { this.stoffLauf(this.alt, dt); if (this.neu) this.stoffLauf(this.neu, dt); }
     // Wechsel der Klasse: von oben nach unten vergehen, von unten nach oben erscheinen (Front der alten Hülle)
     fr.frZeit.value = t; if (this.wechselT < 9) {
@@ -252,6 +261,21 @@ export class HeldenBuehne extends ProfilHeld {
       const kraft = k < 0 ? 0.6 : 1.5 * glatt(0, 0.4, k) * (1 - glatt(TAT.zurueck, TAT.ende, T.t)) + 0.14; for (const z of this.neu.szenen) elementGlimmen(z, kraft);
     } else if (this.neu && !this.verwandelt) { fr.frWeit.value = h > 0.01 ? misch(-0.12, 0.34, h) + 0.02 * Math.sin(t * 11) * h : -0.6; fr.frGlut.value = 0.5 + h * 1.4; for (const z of this.neu.szenen) elementGlimmen(z, h); }
     else if (this.verwandelt) { fr.frWeit.value = 9; for (const z of this.neu.szenen) elementGlimmen(z, 0.14 + 0.09 * Math.sin(t * 1.5)); }
+  }
+  // Wohin er schaut, solange nichts geschieht: dem Irrlicht nach, dann zum Betrachter, dann in Gedanken. Nach der Wahl eines Elements zuerst zum Licht
+  blickPunkt(t) {
+    const g = this.gewaehlt, x = (g - 2.6) % 9.2, irr = this._irr, kam = this._kamOrt ||= new THREE.Vector3(); kam.copy(this.kam.position); if (this.wackel) kam.sub(_v.set(this.wackel.x, this.wackel.y, 0));
+    if (this.verwandelt) return x < 0 ? [kam, 0.3] : x < 4.2 ? [kam, 0.9] : x < 6.2 ? [null, 0] : [kam, 0.5];   // das Licht steckt jetzt in ihm
+    if (!irr) return [null, 0]; if (g < 2.6) return this.art ? [irr, 1] : [kam, 0.85]; return x < 3.6 ? [irr, 0.9] : x < 5.6 ? [kam, 0.9] : x < 6.8 ? [null, 0] : [irr, 0.7];
+  }
+  // Was um ihn geschieht, geht ihm durch den Körper: Einschläge, Herzschläge, Wellen
+  stoesse(k, T) {
+    const id = this.art; if (id === 'dunkelblitz') Gestalten.EINSCHLAG.forEach((ab, i) => i && this.einmal('stoss' + i, TAT.knall + ab, () => this.dar.stoss(i % 2 ? 1.5 : -1.3, i % 2 ? 0.7 : -0.8)));
+    else if (id === 'blut' && k > 0.6 && T.t < TAT.zurueck) { const l = (k - 0.6) * (1.25 + 0.5 * glatt(2.6, 4.2, k)), n = Math.floor(l - 0.12); if (n >= 0) this.einmal('herz' + n, 0, () => this.dar.stoss(-0.8)); }
+    else if (id === 'schwarzwasser') this.gest.platscher().forEach(([ab, x], i) => this.einmal('welle' + i, TAT.knall + ab, () => this.dar.stoss(0.35, x > 0 ? -0.7 : 0.7)));
+    else if (id === 'grabeserde') this.einmal('mauer', TAT.knall + 1.05, () => this.dar.stoss(0.9));
+    else if (id === 'schwarzfeuer') this.einmal('schwinge', TAT.knall + 0.5, () => this.dar.stoss(0.8));
+    this.einmal('abfall', TAT.zurueck, () => this.dar.stoss(1.0));
   }
   einmal(name, ab, tun) { const T = this.tat; if (T && T.t >= ab && !T.war.has(name)) { T.war.add(name); tun(); } }
   wirkung(dt, t, h, T) {
@@ -287,9 +311,9 @@ export class HeldenBuehne extends ProfilHeld {
       N.ring.value = k > 0 ? k * 1.5 : -1; N.stoss.value = k > 0 ? Math.exp(-k * 3.2) * (ruhig ? 0.3 : 1) : 0; N.zug.value = k < 0 ? -1.4 * glatt(0, TAT.knall, T.t) * (ruhig ? 0.3 : 1) : 0; ziel = k < 0 ? 0.10 * glatt(0, TAT.knall, T.t) : 0.10 * Math.exp(-k * 7);
       N.dunkel.value = k < 0 ? 0.55 * glatt(0.1, TAT.knall, T.t) : 0; if (k > 0) blitz = Math.exp(-k * 9) * (daemp ? 0.10 : 0.48) + (T.t > TAT.zurueck ? Math.exp(-(T.t - TAT.zurueck) * 7) * (daemp ? 0.05 : 0.28) : 0);
       if (k > 0) { this[AUSBRUCH[id] || 'aus_feuer']?.(k, t, T, brust, blitze); this.staub(k, F); }
-      this.einmal('sog', 0, () => { this.ton('wasser_sog', { pegel: 0.5 }); T.bei.sog?.(); }); this.einmal('ulti', TAT.knall - 0.04, () => { this.spielen('ulti', 0.08); this.gesteEnde = Math.min(this.gesteEnde, this.zeit + KLASSE[this.jetzt].schlag + 0.42); });
+      this.einmal('sog', 0, () => { this.ton('wasser_sog', { pegel: 0.5 }); T.bei.sog?.(); });
       this.einmal('knall', TAT.knall, () => { this.ruck = 1; this.funken.netz.visible = true; for (const [n, e] of TOENE[id] || []) this.ton(n, e); T.bei.knall?.(); });
-      this.einmal('schlag', TAT.knall - 0.04 + KLASSE[this.jetzt].schlag, () => { this.ruck = Math.max(this.ruck, 0.75); this.schlagT = t; this.ton('landung_hart', {}); T.bei.schlag?.(); }); this.einmal('meister', TAT.meister, () => { this.ruck = Math.max(this.ruck, 0.35); T.bei.meister?.(); }); this.einmal('zurueck', TAT.zurueck, () => { this.ruck = Math.max(this.ruck, 0.4); this.ton('landung_hart', { pegel: 0.7 }); T.bei.zurueck?.(); });
+      this.einmal('schlag', KLASSE[this.jetzt].schlag, () => { this.ruck = Math.max(this.ruck, 0.75); this.schlagT = t; this.ton('landung_hart', {}); T.bei.schlag?.(); }); this.einmal('meister', TAT.meister, () => { this.ruck = Math.max(this.ruck, 0.35); T.bei.meister?.(); }); this.einmal('zurueck', TAT.zurueck, () => { this.ruck = Math.max(this.ruck, 0.4); this.ton('landung_hart', { pegel: 0.7 }); T.bei.zurueck?.(); });
       this.einmal('ende', TAT.ende, () => { const { ok, bei } = T; this.tat = null; bei.ende?.(); ok(); });
     } else { N.ring.value = -1; N.stoss.value = h * 0.10; N.zug.value = h * 0.35 * (ruhig ? 0.3 : 1); N.dunkel.value = 0; ziel = h * 0.05; }
     this.blitze.bild(blitze, this.kam); this.zoomPuls = ziel + this.ruck * 0.012; N.blitz.value.copy(F.hell).multiplyScalar(blitz * 0.8); N.leuchten.value = 0.30 + stark * 0.16; N.rand.value = 0.55 + h * 0.35;
