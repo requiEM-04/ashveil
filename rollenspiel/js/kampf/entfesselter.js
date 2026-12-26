@@ -85,7 +85,7 @@ const eigen = Object.assign(Object.create(kette), {
   einschlag(G, g, p, r) { G.effekte.rauch(p.clone().setY(p.y + 0.2), { n: 12, farbe: '#dfe9f0', groesse: 1.3, dauer: 1.2, tempo: 2.2 }); G.effekte.splitter(p.clone().setY(p.y + 0.1), { n: 22, farbe: '#dfe9f0', tempo: 4, richtung: V(0, 1, 0), dauer: 0.9, groesse: 0.07 }); G.effekte.ring(p.clone().setY(p.y + 0.04), '#dfe9f0', r * 1.35, 0.5); const I = G._helden?.[0]; if (I && I.fuss.distanceTo(p) < 12) G.effekte.wucht?.({ wackeln: 9 }); },
 
   denken(G, g, dt, H, d, zuHeld, verloren) {
-    const k = this.schnell(g), w = g.w; g.gast_ = false; g.pt += dt; g.wT -= dt; g.wegT -= dt; g.fernS *= Math.exp(-dt / 1.1); let ziel = null, tempo = 0, blick = zuHeld, dreh = 7;
+    const k = this.schnell(g); g.gast_ = false; g.pt += dt; g.wT -= dt; g.wegT -= dt; g.fernS *= Math.exp(-dt / 1.1); let ziel = null, tempo = 0, blick = zuHeld, dreh = 7;
     if (g.ph !== RUHE && g.zustand !== 'laden') this.fertig(G, g, 0.6);      // aus dem Tritt gebracht
     const hv = G.heldV(g.zielId), nach = (p, l) => { const x = p.x - g.p.x, z = p.z - g.p.z, s = Math.hypot(x, z) || 1; return V(g.p.x + x / s * l, g.p.y, g.p.z + z / s * l); };
     if (g.ph === RUHE) return this.ruhen(G, g, dt, H, d, zuHeld, verloren);

@@ -181,7 +181,7 @@ function rabenstieg({ k, E, L, B, M, H, licht, F, denken }) {
 
 // ---------- Insel 24: der Küstenhof ----------
 function kuestenhof({ k, E, L, B, M, H, licht, F, denken }) {
-  const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), fertig = () => L.merke('w24_bericht'), vorbei = () => L.merke('w24_mitternacht');
+  const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), gesehen = blickfeld(k), fertig = () => L.merke('w24_bericht'), vorbei = () => L.merke('w24_mitternacht');
   const nah = (x, z, r, y = null, hoch = 3) => Math.hypot(F().x - x, F().z - z) < r && (y == null || Math.abs(F().y - y) < hoch), da = f => f && f.k.huelle.position.y > -50, spuren = () => SPUREN.filter(m => L.merke(m)).length, LEUTE = ['hedda', 'mikkel', 'deserteur', 'weberin', 'berend'];
   if (!B) return H;
 
@@ -196,11 +196,16 @@ function kuestenhof({ k, E, L, B, M, H, licht, F, denken }) {
   const spur = (n, ort, P, text, r = 2.6) => { const p = new T.Vector3(...ort.p); k.ansprechen.neu({ p, r, hoch: 0.2, text, wenn: () => !E.offen() && !L.merke('w24_' + n) && !vorbei(), los: () => E.starten(n, P, { rollen: {}, wer: null, ding: p }) }); };
   spur('kette', O.kette, kette, 'Den Amboss ansehen'); spur('betten', O.betten, betten, 'Die Betten ansehen'); spur('kerben', O.kerbpfosten, kerben, 'Den Kerbpfosten ansehen', 3);
 
-  // Nach dem Duell kniet Mikkel dort, wo der letzte Ring gebrochen ist
-  let kniet = false;
+  // Nach dem Duell kniet Mikkel dort, wo der letzte Ring gebrochen ist. Auf der Treppe versperrt er niemandem den Weg zum Turm und geht nach dem Gespräch zum Brunnen, sobald keiner hinsieht
+  let kniet = false, treppe = false;
   const knien = (gleich = false) => {
     const f = fig.mikkel; if (!f || kniet || !B.besiegt || L.eins('w24_mikkel_fort', 'w24_mikkel_tot')) return; kniet = true; const w = B.mikkel, p = w?.endP; if (!gleich && w?.geschont >= 2 && !L.merke('w24_geschont')) merken('w24_geschont');
     stellen(f, !gleich && p ? { p: [p.x, p.y, p.z], blick: Math.atan2(F().x - p.x, F().z - p.z) } : O.brunnen); if (f.k.hat('Leute_Knien')) f.k.halte('Leute_Knien', { schleife: true, voll: true, ein: 0 });
+    treppe = !gleich && !!p && p.y > O.brunnen.p[1] + 0.3; f.saeule?.setEnabled(!treppe);
+  };
+  const zumBrunnen = () => {
+    const f = fig.mikkel, p = f.k.huelle.position, b = O.brunnen.p; if (!da(f) || E.offen() || gesehen(p.x, p.y + 1, p.z, 1.5) || gesehen(b[0], b[1] + 1, b[2], 1.5)) return;
+    treppe = false; stellen(f, O.brunnen); f.saeule?.setEnabled(true);
   };
   if (B.besiegt) knien(true);
   if (fig.mikkel) k.ansprechen.neu({ p: () => fig.mikkel.k.huelle.position, r: 3.2, hoch: 1.2, text: () => L.merke('w24_entschieden') ? `Mit ${kurz('mikkel')} reden` : 'Zu ihm hinknien', wenn: () => !E.offen() && kniet && da(fig.mikkel), los: () => E.starten('danach', danach, { rollen: { mikkel: fig.mikkel }, wer: 'mikkel' }) });
@@ -227,6 +232,7 @@ function kuestenhof({ k, E, L, B, M, H, licht, F, denken }) {
       if (w?.aktiv && !w.tot && w.brach > brach) { E.sagen(RINGE24[brach] || RINGE24[2], kurz('mikkel')); brach = w.brach; } if (L.verderbnis >= 2 && B.halleFrei && !L.merke('w24_stimme')) { merken('w24_stimme'); E.sagen(STIMME24(L), 'Eine Stimme'); }
     } else {
       if (!L.merke('w24_mikkel')) merken('w24_mikkel'); knien(); if (kniet && !L.merke('w24_entschieden')) denken('frei'); if (L.eins('w24_mikkel_fort', 'w24_mikkel_tot') && da(fig.mikkel) && !E.offen() && !L.merke('w24_mikkel_frei')) { stellen(fig.mikkel, null); kniet = true; }
+      if (treppe && L.merke('w24_entschieden')) zumBrunnen();
       if (L.merke('w24_entschieden') && !B.feuerAn) denken('korb');
       if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w24_feuer', 'w24_bericht'], stufe: { hof: 'frei' }, geben: { xp: 300 }, chronik: 'Auf dem Glockenturm des Küstenhofs brennt ein Feuer. Der Hof ist leer, sie sind alle zum Berg gegangen.' }); denken('feuer'); }
     }

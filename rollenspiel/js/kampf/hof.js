@@ -68,7 +68,7 @@ export class Hof {
   // Beim Wiederkommen: Der Hof ist leer und still, das Leuchtfeuer brennt, wenn es schon angezündet wurde
   endzustand() {
     this.lage = 'fertig'; this.frei = true; this.kerzenAn = 0; this.gelaeutet = true; for (const q of [...this.herde, ...this.schalen]) this.loeschen(q, true); if (this.gemerkt?.(this.M.feuer.merke)) this.zuenden(this.F, true);
-    for (const [n, t] of Object.entries(this.tueren)) this.tuerStellen(n, n !== 'nordtor' || this.F.an, true); if (this.karte) this.karte[this.M.merke] = true; if (!this.gast) this.gegner.gruppen.forEach(G => { for (const g of G.glieder) this.gegner.schlafen?.(g); G.zustand = 'besiegt'; }); this.lichtStellen(); this.beiMitternacht?.(true);
+    for (const n of Object.keys(this.tueren)) this.tuerStellen(n, n !== 'nordtor' || this.F.an, true); if (this.karte) this.karte[this.M.merke] = true; if (!this.gast) this.gegner.gruppen.forEach(G => { for (const g of G.glieder) this.gegner.schlafen?.(g); G.zustand = 'besiegt'; }); this.lichtStellen(); this.beiMitternacht?.(true);
   }
 
   // ---------- Mitternacht ----------
