@@ -27,12 +27,14 @@ export function ueberziehen(held, vorbild, { eigen = false } = {}) {
 // Farben einer Figur entsättigen und tönen, ohne ihre gemalten Bilder zu ändern. regeln: { Kleidung: [grau 0…1, r, g, b, hell], Haut: …, Haar: … }
 // hell (freiwillig): Weißes Leinen (Haube, Kragen) nimmt die Farbe nicht an und wird um diesen Faktor dunkler
 export const WACHROCK = { Kleidung: [0.9, 6.4, 0.95, 0.85, 0.16] };   // roter Rock der Rabenwächterin, im Kampf und im Gespräch
+// Mikkel trägt den Rock der Wache über Harnisch und Leder: nur der grüne Stoff der Stadtwache wird rot (sechster Wert)
+export const WACHROCK_STOFF = { Kleidung: [0.85, 6.2, 0.85, 0.78, null, true] };
 export function einfaerben(held, regeln) {
   const { vec3, vec4, mix, luminance, smoothstep, materialColor } = T.TSL, fertig = new Set();
   held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) {
     const n = Object.keys(regeln).find(k => m.name?.startsWith(k)); if (!n || fertig.has(m)) continue; fertig.add(m);
-    const [grau, r, g, b, hell] = regeln[n], c = vec4(m.colorNode || materialColor).toVar(), l = luminance(c.rgb), ton = mix(c.rgb, vec3(l), grau).mul(vec3(r, g, b));
-    m.colorNode = vec4(hell == null ? ton : mix(ton, vec3(l.mul(hell)), smoothstep(0.10, 0.22, l)), c.a); m.needsUpdate = true;
+    const [grau, r, g, b, hell, stoff] = regeln[n], c = vec4(m.colorNode || materialColor).toVar(), l = luminance(c.rgb), ton = mix(c.rgb, vec3(l), grau).mul(vec3(r, g, b)), gruen = stoff ? smoothstep(0.15, 0.45, c.g.sub(c.r).div(l.max(0.004))) : null;
+    m.colorNode = vec4(stoff ? mix(c.rgb, ton, gruen) : hell == null ? ton : mix(ton, vec3(l.mul(hell)), smoothstep(0.10, 0.22, l)), c.a); m.needsUpdate = true;
   } });
 }
 // Kopie eines festen Teils mit Schatten, Ursprung bei null

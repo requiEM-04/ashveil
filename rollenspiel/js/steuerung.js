@@ -271,6 +271,9 @@ export class Steuerung {
     const m = this.kapsel.bewegen(soll, traeger ? traeger.collider : null, minY, dt);
     this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0 && !this.rutscht;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
+    // Eingeklemmt in der Luft, etwa zwischen einem Gegner und einer Wand: Er sinkt nicht, also darf auch kein Falltempo wachsen (sonst kostet das Aufkommen bis zu 90 Leben)
+    this.klemmt = !this.amBoden && !this.rutscht && this.vy < -2 && m.y > soll.y * 0.25 ? (this.klemmt || 0) + dt : 0;
+    if (this.klemmt > 0.1) this.vy = -2;
     if (this.amBoden) { this.kapsel.bodenfang(true); if (traeger) this.vy = 0; }
     // An Wänden: nur wenn eine Wand die Bewegung wirklich aufgehalten hat, den Anteil in die Wand hinein wegnehmen.
     for (const n of this.kapsel.waende) {

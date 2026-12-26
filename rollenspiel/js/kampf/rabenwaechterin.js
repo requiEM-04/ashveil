@@ -15,7 +15,7 @@ export const W = {
   liegt: 3.0, offen: 1.7, umSchaden: 45, frei: 1.1,                              // vom Pfahl umgerissen: so lange offen; so weit muss der Pfahl von beiden weg sein
   pfiff: { erst: 5, pause: [9, 3], hoch: [3.4, 1.4], dauer: 0.9 }, raben: 4, abstand: 0.42, warn: 1.25, r: 1.55, stoss: 0.75,
 };
-const RUHE = 0, ZIELEN = 1, FLUG = 2, ZUG = 3, STECKT = 4, PFIFF = 5, UM = 6;
+const RUHE = 0, ZUG = 3, STECKT = 4, PFIFF = 5, UM = 6;
 const basis = HARPUNIER.eigen;
 const eigen = Object.assign(Object.create(basis), {
   bauen(G, g) {

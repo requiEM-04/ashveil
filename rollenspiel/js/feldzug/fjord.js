@@ -1,4 +1,4 @@
-// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 bis 23). Texte in texte/fjord21.js bis fjord23.js, alle Namen in namen.js.
+// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 bis 24). Texte in texte/fjord21.js bis fjord24.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { regionVon } from '../regionen.js?v=n0.130';
@@ -7,16 +7,18 @@ import { kurz } from './namen.js?v=n0.130';
 import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.130';
 import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.130';
 import { wachbuch, waechterin, GEDANKEN23, STIMME23 } from './texte/fjord23.js?v=n0.130';
+import { kette, betten, kerben, deserteur, weberin, koch, sohn, erste, danach, SPUREN, RINGE24, GEDANKEN24, STIMME24 } from './texte/fjord24.js?v=n0.130';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;
   const L = E.lage, B = k.boss, M = k.marker, licht = k.gruppe?.userData.irrlicht, F = () => k.steuerung.fuss;
-  const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); E.sagen(texte[n]); } };
+  const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); const t = texte[n]; E.sagen(typeof t === 'function' ? t(L) : t); } };
   E.aktion('markt_fjord', () => k.dienste.markt?.({ name: 'Eskils Kisten', ort: 'fjord', preis: L.merke('w22_behalten') ? 0.9 : L.merke('w22_feilschen_gut') ? 0.85 : L.merke('w22_feilschen_schlecht') ? 1.1 : 1 }));
   norden(L);
   if (I === '21') return sperre({ k, E, L, B, M, H, licht, F, denken: denker(21, GEDANKEN21) });
   if (I === '22') return ankerplatz({ k, E, L, B, M, H, licht, F, denken: denker(22, GEDANKEN22) });
   if (I === '23') return rabenstieg({ k, E, L, B, M, H, licht, F, denken: denker(23, GEDANKEN23) });
+  if (I === '24') return kuestenhof({ k, E, L, B, M, H, licht, F, denken: denker(24, GEDANKEN24) });
   return H;
 }
 
@@ -173,6 +175,61 @@ function rabenstieg({ k, E, L, B, M, H, licht, F, denken }) {
     }
     if (B.kaminAn && nah(-17, 59, 7, 34)) denken('kamin'); if (p.y > 62.5 && nah(27.6, -11.6, 6)) denken('hof');
     if (B.besiegt && L.verderbnis >= 2 && !L.merke('w23_stimme')) { merken('w23_stimme'); E.sagen(STIMME23, 'Eine Stimme'); }
+  };
+  return H;
+}
+
+// ---------- Insel 24: der Küstenhof ----------
+function kuestenhof({ k, E, L, B, M, H, licht, F, denken }) {
+  const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), fertig = () => L.merke('w24_bericht'), vorbei = () => L.merke('w24_mitternacht');
+  const nah = (x, z, r, y = null, hoch = 3) => Math.hypot(F().x - x, F().z - z) < r && (y == null || Math.abs(F().y - y) < hoch), da = f => f && f.k.huelle.position.y > -50, spuren = () => SPUREN.filter(m => L.merke(m)).length, LEUTE = ['hedda', 'mikkel', 'deserteur', 'weberin', 'berend'];
+  if (!B) return H;
+
+  // Am Abend sind alle da. Um Mitternacht gehen die Lichter aus, danach sind die Bänke leer
+  const leeren = () => { for (const n of LEUTE) stellen(fig[n], null); k.gruppe?.userData.mengeFort?.(); if (!vorbei()) merken('w24_mitternacht'); };
+  B.beiMitternacht = leise => { leeren(); if (!leise) denken('dunkel'); }; B.weniger = (L.merke('w23_verschuettet') ? 1 : 0) + (L.merke('archiv_feuer') ? 1 : 0) + (L.merke('w24_zwei') ? 1 : 0);
+  if (vorbei() || fertig()) { leeren(); if (!B.besiegt) B.nachMitternacht?.(); } else for (const n of LEUTE) stellen(fig[n], O[n]);
+  E.aktion('mitternacht', () => { B.weniger += L.merke('w24_zwei') ? 1 : 0; B.mitternacht(); });
+
+  const reden = (n, P, name, wenn = () => true) => fig[n] && k.ansprechen.neu({ p: () => fig[n].k.huelle.position, r: 3, hoch: 1.5, text: () => `Mit ${name} reden`, wenn: () => !E.offen() && da(fig[n]) && !vorbei() && B.lage === 'fest' && wenn(), los: () => E.starten(n === 'berend' ? 'koch' : n, P, { rollen: { [n]: fig[n] }, wer: n }) });
+  reden('hedda', erste, kurz('hedda')); reden('mikkel', sohn, kurz('mikkel')); reden('deserteur', deserteur, kurz('veit')); reden('weberin', weberin, kurz('aline')); reden('berend', koch, kurz('berend'));
+  const spur = (n, ort, P, text, r = 2.6) => { const p = new T.Vector3(...ort.p); k.ansprechen.neu({ p, r, hoch: 0.2, text, wenn: () => !E.offen() && !L.merke('w24_' + n) && !vorbei(), los: () => E.starten(n, P, { rollen: {}, wer: null, ding: p }) }); };
+  spur('kette', O.kette, kette, 'Den Amboss ansehen'); spur('betten', O.betten, betten, 'Die Betten ansehen'); spur('kerben', O.kerbpfosten, kerben, 'Den Kerbpfosten ansehen', 3);
+
+  // Nach dem Duell kniet Mikkel dort, wo der letzte Ring gebrochen ist
+  let kniet = false;
+  const knien = (gleich = false) => {
+    const f = fig.mikkel; if (!f || kniet || !B.besiegt || L.eins('w24_mikkel_fort', 'w24_mikkel_tot')) return; kniet = true; const w = B.mikkel, p = w?.endP; if (!gleich && w?.geschont >= 2 && !L.merke('w24_geschont')) merken('w24_geschont');
+    stellen(f, !gleich && p ? { p: [p.x, p.y, p.z], blick: Math.atan2(F().x - p.x, F().z - p.z) } : O.brunnen); if (f.k.hat('Leute_Knien')) f.k.halte('Leute_Knien', { schleife: true, voll: true, ein: 0 });
+  };
+  if (B.besiegt) knien(true);
+  if (fig.mikkel) k.ansprechen.neu({ p: () => fig.mikkel.k.huelle.position, r: 3.2, hoch: 1.2, text: () => L.merke('w24_entschieden') ? `Mit ${kurz('mikkel')} reden` : 'Zu ihm hinknien', wenn: () => !E.offen() && kniet && da(fig.mikkel), los: () => E.starten('danach', danach, { rollen: { mikkel: fig.mikkel }, wer: 'mikkel' }) });
+
+  // Das Irrlicht zeigt erst die Halle, dann die Spuren, nach Mitternacht den Weg über die Dächer
+  let ziel = M.start && F().x < -10 ? 'hin22' : 'hin', uhr = 0, t = 0, brach = 0, war = 0;
+  const naechstes = () => {
+    const p = F(); if (fertig()) return 'norden'; if (B.besiegt) return L.merke('w24_entschieden') ? (p.y > 8.6 && p.z < 4 ? 'turm' : 'dach') : 'hof';
+    if (vorbei() || B.lage !== 'fest') return !B.halleFrei ? 'halle' : B.gelaeutet ? 'hof' : p.y > 8.8 && p.z < 4 && p.x > 11 ? 'turm' : p.z < 6 || p.y > 6.4 ? 'dach' : 'nord';
+    if (!L.gesagt('hedda.erst') || spuren() >= 2) return p.z > 46 ? ziel : 'halle'; return !L.merke('w24_kette') ? 'schmiede' : !L.merke('w24_betten') ? 'betten' : 'halle';
+  };
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+  if (ziel === 'hin22') licht?.weg(M.irrlichtWege.hin22);
+
+  H.schritt = (dt, spielt) => {
+    if (!spielt) return; uhr += dt; if (uhr > 3.5 && !vorbei()) denken('ankunft'); if (uhr > 8.5 && !L.stufe('hof')) E.folgen({ stufe: { hof: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); const p = F(), w = B.mikkel;
+    if (!vorbei() && B.lage === 'fest') {
+      if (nah(0, 38, 6)) denken('leer'); if (nah(-13, 33, 4)) denken('kette'); const n = spuren(); if (n !== war && !E.offen()) { if (n === 1 && war === 0) denken('spur'); if (n >= 2) denken('genug'); war = n; }
+    } else if (!B.besiegt) {
+      if (B.halleFrei && !L.merke('w24_halle')) merken('w24_halle'); if (B.gelaeutet && !L.merke('w24_glocke')) merken('w24_glocke');
+      if (B.G(0)?.zustand === 'kampf') denken('tuer'); if (B.halleFrei && p.z < 3 && p.y < 6) denken('hof'); if (p.y > 9.6 && p.z > 4) denken('dach'); if (p.y > 12.2 && p.z < -20) denken('turm');
+      if (B.gelaeutet && !B.G(3)?.wartet) denken('kommt'); if (w?.zustand && w.aktiv && !w.tot && B.gelaeutet && Math.hypot(w.p.x - p.x, w.p.z - p.z) < 9) denken('mikkel');
+      if (w?.aktiv && !w.tot && w.brach > brach) { E.sagen(RINGE24[brach] || RINGE24[2], kurz('mikkel')); brach = w.brach; } if (L.verderbnis >= 2 && B.halleFrei && !L.merke('w24_stimme')) { merken('w24_stimme'); E.sagen(STIMME24(L), 'Eine Stimme'); }
+    } else {
+      if (!L.merke('w24_mikkel')) merken('w24_mikkel'); knien(); if (kniet && !L.merke('w24_entschieden')) denken('frei'); if (L.eins('w24_mikkel_fort', 'w24_mikkel_tot') && da(fig.mikkel) && !E.offen() && !L.merke('w24_mikkel_frei')) { stellen(fig.mikkel, null); kniet = true; }
+      if (L.merke('w24_entschieden') && !B.feuerAn) denken('korb');
+      if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w24_feuer', 'w24_bericht'], stufe: { hof: 'frei' }, geben: { xp: 300 }, chronik: 'Auf dem Glockenturm des Küstenhofs brennt ein Feuer. Der Hof ist leer, sie sind alle zum Berg gegangen.' }); denken('feuer'); }
+    }
   };
   return H;
 }
