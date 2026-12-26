@@ -24,6 +24,7 @@ export const GROSSE = {
   sperre: async () => (await import('./sperre.js?v=n0.130')).Sperre,               // Insel 21, Die Sperre: drei Leuchtfeuer, der Ansturm und das Tor, dünnes Eis
   anker: async () => (await import('./anker.js?v=n0.130')).Anker,                 // Insel 22, Der Ankerplatz: dünnes Eis, Lampe im Laderaum, der Ankerträger im Hafenbecken und das Hafenfeuer
   steig: async () => (await import('./steig.js?v=n0.130')).Steig,                 // Insel 23, Der Rabenstieg: Lawinen, Böen, dünne Stufen, Raben und das Steigfeuer
+  kettenzug: async () => (await import('./kettenzug.js?v=n0.130')).Kettenzug,
   hof: async () => (await import('./hof.js?v=n0.130')).Hof,                       // Insel 24, Der Küstenhof: Fest, Mitternacht, Feuer wieder anzünden, Glocke, Leuchtfeuer
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()

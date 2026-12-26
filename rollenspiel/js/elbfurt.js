@@ -1648,9 +1648,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
   // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
   // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
-  const handlicht = M.drinnen?.length ? new T.PointLight('#ffb36b', 0, 14, 1.3) : null;
+  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, ...M.handlicht };   // marker.handlicht: Insel 25 leuchtet kalt und weiter
+  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, 1.3) : null;
   if (handlicht) gruppe.add(handlicht);
-  const HANDLICHT = stufe === 'leicht' ? 7 : 4;
+  const HANDLICHT = (stufe === 'leicht' ? 7 : 4) * hand.staerke;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
     drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,

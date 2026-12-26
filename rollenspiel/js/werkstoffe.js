@@ -84,6 +84,7 @@ const STOFFE = {
   }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, sand: n.startsWith('sand'), moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
   // Region 3, Kaltfjord (Bilder in modelle/fjord/stoffe/): Schnee legt sich hier auf jeden Stoff (schneeSetzen), schnee je Stoff: wie leicht er liegen bleibt (sonst 1, 0 nie)
   fjordfels:    { tex: '../../fjord/stoffe/fjordfels', gross: [7.5, 7.0], norm: 1.5, moos: 0, oben: 0, fuss: 0.15, flecken: 0.6, fahnen: 0.55 },
+  hoehlenfels:  { tex: '../../fjord/stoffe/fjordfels', gross: [7.0, 6.4], norm: 1.25, moos: 0, oben: 0, fuss: 0.2, flecken: 0.5, fahnen: 0.3, rauh: 0.82, ton: [0.98, 0.92, 1.2] },   // Insel 25: dunkler, feuchter Fels im Berg
   fjordblock:   { tex: '../../fjord/stoffe/fjordblock', gross: 3.6, norm: 1.4, moos: 0, oben: 0, fuss: 0.2, flecken: 0.5, fahnen: 0.2 },
   // Eisblöcke, Eisrand und Eiszapfen: milchig, glatt, das Licht dringt ein (leuchte: Anteil der eigenen Farbe)
   milcheis:     { tex: '../../fjord/stoffe/milcheis', gross: 2.6, norm: 0.9, moos: 0, oben: 0, fuss: 0, flecken: 0.4, fahnen: 0, eis: 0.5, schnee: 0.8 },
