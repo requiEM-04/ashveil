@@ -28,6 +28,14 @@ export const REGIONEN = [
       9: { a: [0.9, 0.9, 0.84], b: [1.12, 0.96, 0.72] },
     },
     waldboden: { 9: ['asche', 2.6] },   // sonst Laub: [Bild in texturen/boden, Meter je Kachel]
+    // Der lange Winter: zwischen dem Ende des zweiten und des dritten Akts liegt hier Schnee (leute.js langerWinter, unten verschneit). Je Insel ihre Stimmung, dazu
+    // der Boden für alle: Laub und Gras sind zugeschneit, die Wege zertreten
+    winter: {
+      stimmung: { 1: { farbe: '#93aecb', nachtFarbe: '#46619f', abend: '#8f93b4', tag: 0.46, nacht: 0.34, wolken: 0.42, himmel: 0.36, licht: 0.3, sicht: 0.95, schneefall: 0.4 } },
+      gras: { a: [0.98, 0.78, 0.66], b: [1.2, 0.96, 0.76], lose: [0.8, 0.86, 0.95], dichte: 0.34 },
+      bodenTon: { wald: [0.66, 0.71, 0.78], gras: [0.62, 0.66, 0.72], schlamm: [0.36, 0.36, 0.38], kies: [0.6, 0.62, 0.66] },
+      boden: { wald: ['fjord_schnee', 4.2], gras: ['fjord_schnee', 3.7], schlamm: ['fjord_tritt', 2.6], kies: ['fjord_strand', 2.8], fels: ['fjord_felsboden', 3.6] },
+    },
   },
   {
     // Das Wadi Zahir (zweite Region): eine Schlucht aus rotem Sandstein, Palmengärten, Stufenbrunnen. trocken: kein Fluss, keine Pfützen, kein Moos
@@ -59,8 +67,8 @@ export const REGIONEN = [
   },
   {
     // Der Kaltfjord (dritte Region): zugefrorener Fjord, langer Winter. schnee: Schnee liegt auf allem, was nach oben zeigt (werkstoffe.js), Eis spiegelt den Himmel (elbfurt.js).
-    // offen: false, solange die Reise dorthin nicht gebaut ist (nur über die Adresse zu erreichen)
-    id: 'fjord', titel: 'Kaltfjord', akt: 'Akt III', inseln: ['21', '22', '23', '24', '25', '26'], trocken: true, schnee: true, offen: false,
+    // offen seit der Reise über das Meer (feldzug/nord.js, reise.js)
+    id: 'fjord', titel: 'Kaltfjord', akt: 'Akt III', inseln: ['21', '22', '23', '24', '25', '26'], trocken: true, schnee: true, offen: true,
     gegner: { 21: { leben: 1.3, schaden: 1.3 }, 22: { leben: 1.35, schaden: 1.3 }, 23: { leben: 1.35, schaden: 1.3 }, 24: { leben: 1.35, schaden: 1.3 }, 25: { leben: 1.4, schaden: 1.35 }, 26: { leben: 1.45, schaden: 1.35 } },
     tal: { boden: -1, hoehe: 5, dichte: 0.0035 },   // Eisnebel über dem Fjord
     // polar: Dämmerung statt Tag (tageszeit.js); nordlicht: Stärke, nordFarben: Saum und Strahlen; schneefall: Flocken (kampf/schneefall.js)
@@ -81,6 +89,11 @@ export const REGIONEN = [
 ];
 
 export const regionVon = insel => REGIONEN.find(r => r.inseln.includes(String(insel))) || REGIONEN[0];
+// Die Region der Insel, wie sie im langen Winter aussieht. Inseln ohne Winterstimmung (Gewölbe) bleiben, wie sie sind
+export const verschneit = insel => {
+  const r = regionVon(insel), W = r.winter, st = W?.stimmung[insel]; if (!st) return r;
+  return { ...r, schnee: true, boden: W.boden, bodenTon: W.bodenTon, bodenJe: null, gras: { ...r.gras, [insel]: W.gras }, stimmung: { ...r.stimmung, [insel]: st } };
+};
 // Adresse einer Datei der Region, zu der die Insel gehört
 export const datei = (insel, name) => MODELLE + (name.includes('/') ? name : regionVon(insel).id + '/' + name);
 export const INSELN_GESAMT = REGIONEN.filter(r => r.offen !== false).reduce((n, r) => n + r.inseln.length, 0);

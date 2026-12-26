@@ -45,15 +45,15 @@ function weich(x, y, s) {
 
 export class Bewuchs {
   // hoehe(x, z): Boden; maske: { x0, z0, raster } der Insel (die Bewuchs-Karte hat dieselbe Lage)
-  constructor(gruppe, { insel, hoehe, maske, stufe = 'mittel' }) {
-    Object.assign(this, { insel: String(insel), hoehe, maske, stufe });
+  constructor(gruppe, { insel, hoehe, maske, stufe = 'mittel', farben = null, kahl = null }) {
+    Object.assign(this, { insel: String(insel), hoehe, maske, stufe, kahl });   // kahl: [[x, z, r]] hier wächst nichts
     this.S = STUFEN[stufe] || STUFEN.mittel;
     this.gruppe = new T.Group(); this.gruppe.name = 'bewuchs'; this.gruppe.userData.bewuchs = this; gruppe.add(this.gruppe);
     this.felder = new Map(); this.netze = {};
     this.letzt = new T.Vector3(1e9, 0, 0); this.stand = -1;
     const { uniform } = T.TSL;
     this.U = { zeit: uniform(0), held: uniform(new T.Vector3(1e6, 0, 0)), wind: uniform(1), R: uniform(this.S.R), voll: uniform(Math.max(4, this.S.R * 0.22)), a: uniform(new T.Vector3(1, 1, 1)), b: uniform(new T.Vector3(1, 1, 1)), lose: uniform(new T.Vector3(1, 1, 1)) };
-    const F = regionVon(this.insel).gras[this.insel] || REGIONEN[0].gras[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7); if (F.lose) this.U.lose.value.set(...F.lose);
+    const F = farben || regionVon(this.insel).gras[this.insel] || REGIONEN[0].gras[1]; this.U.a.value.set(...F.a).multiplyScalar(0.7); this.U.b.value.set(...F.b).multiplyScalar(0.7); if (F.lose) this.U.lose.value.set(...F.lose); this.duenn = F.dichte ?? 1;   // im Winter steht weniger
   }
 
   async laden(loader) {
@@ -143,12 +143,12 @@ export class Bewuchs {
     let nr = 0;
     for (const [name, o] of Object.entries(this.netze)) {
       nr++;
-      const A = o.A, n = A.d * this.S.menge * FELD * FELD, s = Math.max(1, Math.ceil(Math.sqrt(n))), an = n / (s * s), liste = [];
+      const A = o.A, n = A.d * this.S.menge * this.duenn * FELD * FELD, s = Math.max(1, Math.ceil(Math.sqrt(n))), an = n / (s * s), liste = [];
       for (let u = 0; u < s; u++) for (let v = 0; v < s; v++) {
         const wx = i * 64 + u, wz = j * 64 + v, rang = wuerfel(wx, wz, nr * 7 + 1);
         if (wuerfel(wx, wz, nr * 7 + 2) > an) continue;
         const x = x0 + (u + wuerfel(wx, wz, nr * 7 + 3)) / s * FELD, z = z0 + (v + wuerfel(wx, wz, nr * 7 + 4)) / s * FELD, q = karte(x, z);
-        if (q < 0) continue;
+        if (q < 0 || this.kahl?.some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r)) continue;
         const w = A.wo(K.data[q] / 255, K.data[q + 1] / 255, K.data[q + 2] / 255, weich(x * 0.16, z * 0.16, 5), weich(x * 0.31 + 40, z * 0.31, 6), K.data[q + h4] / 255, K.data[q + h4 + 1] / 255);
         const los = wuerfel(wx, wz, nr * 7 + 5);
         if (los > w) continue;

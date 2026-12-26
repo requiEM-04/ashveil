@@ -15,6 +15,7 @@ import { vergangenheit } from './vergangenheit.js?v=n0.130';
 import { geschichte } from './geschichte.js?v=n0.130';
 import { wadi } from './wadi.js?v=n0.130';
 import { fjord } from './fjord.js?v=n0.130';
+import { nord } from './nord.js?v=n0.130';
 import { folgen } from './folgen.js?v=n0.130';
 import { schwierigkeit } from './schwierigkeit.js?v=n0.130';
 import { bilanz } from './bilanz.js?v=n0.130';
@@ -22,7 +23,7 @@ import { gemeinsam } from './gemeinsam.js?v=n0.130';
 import { ort } from './ort.js?v=n0.130';
 import { heim, traumOhneLeute } from './heim.js?v=n0.130';
 
-const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, folgen, schwierigkeit, bilanz, gemeinsam, heim];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
+const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, nord, folgen, schwierigkeit, bilanz, gemeinsam, heim];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
   k.dienste = {}; if (k.heim) traumOhneLeute(k);

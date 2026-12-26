@@ -26,8 +26,11 @@ export const lotse = {
     nacht: { z: [['zeigen', 'Erfrorene. Sie stehen da wie Pfähle, bis man vorbei ist. Am Feuer tauen sie auf.'], ['mahnen', 'Und welche, die nur im Dunkeln kommen. Die gehen in keinen Lichtschein. Nie.'], ['ruhig', 'Also bleibt am Licht. Oder macht welches.']], zu: 'nabe' },
     oft: { z: [['weg', 'Öfter, als mir lieb ist. Fisch hinein, Felle heraus.'], ['nein', 'Mit wem ich handle? Mit jedem, der noch Hände zum Tauschen hat.']], zu: 'nabe' },
     ende: { z: [['nein', 'Nein.'], ['senken', 'Doch. Das Boot sitzt fest.']] },
-    hell: { z: [['nicken', 'Drei Feuer. Die sieht man bis weit aufs Meer hinaus.'], ['ruhig', 'Die da drinnen sehen sie auch. Nur damit Ihr es wisst.']] },
-    fertig: { z: [['reden', 'Hinter der Sperre liegt der alte Ankerplatz. Ich kenne die Rinne im Eis.'], ['weg', 'Fragt mich nicht, woher.']] },
+    hell: { z: [['nicken', 'Drei Feuer. Die sieht man bis weit aufs Meer hinaus.'], ['ruhig', 'Die da drinnen sehen sie auch. Nur damit Ihr es wisst.']], zu: 'fahrt' },
+    fertig: { z: [['reden', 'Hinter der Sperre liegt der alte Ankerplatz. Ich kenne die Rinne im Eis.'], ['weg', 'Fragt mich nicht, woher.']], zu: 'fahrt' },
+    // Zurück an die Elbe: die Fahrt macht nord.js
+    fahrt: { a: [{ t: 'Bringt mich zurück an die Elbe.', zu: 'heim' }, { t: 'Ich bleibe noch.', zu: null }] },
+    heim: { z: [['nicken', 'Das Boot ist frei. Das Eis hat es sich anders überlegt.'], ['ruhig', 'Setzt Euch in die Mitte. Und redet nicht mit dem Wasser.']], a: [{ t: 'Einsteigen', dann: 'reise_lager', zu: null }, { t: 'Doch noch nicht.', zu: null }] },
   },
 };
 

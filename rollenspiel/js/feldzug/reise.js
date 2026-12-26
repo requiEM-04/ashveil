@@ -5,14 +5,21 @@
 import { REGIONEN, regionVon, datei } from '../regionen.js?v=n0.130';
 
 const DAUER = 11.5, BILD = [2240, 1260], ZOOM = 1.42;
-const ORTE = { elbfurt: ['Elbfurt', 0.6135, 0.1387, 'rechts'], mersa: ['Mersa', 0.3486, 0.7918, 'links'], wadi: ['Wadi Zahir', 0.3558, 0.8586, 'rechts'] };
-// Wege je Paar von Regionen, von der ersten aus gesehen; zurück geht es denselben Weg
-const WEGE = { 'elbfurt-wadi': { orte: ['elbfurt', 'mersa', 'wadi'], punkte: [[0.6135, 0.1387], [0.5736, 0.2252], [0.5263, 0.303], [0.4745, 0.3896], [0.4819, 0.471], [0.4794, 0.5434], [0.4704, 0.643], [0.4094, 0.7277], [0.3486, 0.7918], [0.3558, 0.8586]] } };
+const ORTE = {
+  elbfurt: ['Elbfurt', 0.6135, 0.1387, 'rechts'], mersa: ['Mersa', 0.3486, 0.7918, 'links'], wadi: ['Wadi Zahir', 0.3558, 0.8586, 'rechts'],
+  elbfurt_n: ['Elbfurt', 0.7136, 0.9569, 'rechts'], muendung: ['Elbmündung', 0.5777, 0.7423, 'rechts'], fjord: ['Kaltfjord', 0.5422, 0.166, 'rechts'],   // dieselbe Welt auf der Karte des Nordens
+};
+// Wege je Paar von Regionen, von der ersten aus gesehen; zurück geht es denselben Weg. bild: Karte in menue/reise/. Ohne Weg (vom Wadi gleich in den Fjord,
+// übers Tagebuch) bleibt es beim gewöhnlichen Wechsel
+const WEGE = {
+  'elbfurt-wadi': { bild: 'karte', orte: ['elbfurt', 'mersa', 'wadi'], punkte: [[0.6135, 0.1387], [0.5736, 0.2252], [0.5263, 0.303], [0.4745, 0.3896], [0.4819, 0.471], [0.4794, 0.5434], [0.4704, 0.643], [0.4094, 0.7277], [0.3486, 0.7918], [0.3558, 0.8586]] },
+  'elbfurt-fjord': { bild: 'karte_nord', orte: ['elbfurt_n', 'muendung', 'fjord'], punkte: [[0.7136, 0.9569], [0.6634, 0.8496], [0.6214, 0.7797], [0.5777, 0.7423], [0.5366, 0.669], [0.4825, 0.5279], [0.4537, 0.3706], [0.4596, 0.242], [0.4904, 0.1822], [0.5422, 0.166]] },
+};
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const svg = (tag, o) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [n, w] of Object.entries(o)) e.setAttribute(n, w); return e; };
 const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-const KARTE = new URL('../../menue/reise/karte.webp?v=n0.130', import.meta.url).href;
+const KARTEN = { karte: new URL('../../menue/reise/karte.webp?v=n0.130', import.meta.url).href, karte_nord: new URL('../../menue/reise/karte_nord.webp?v=n0.130', import.meta.url).href };
 
 // Weicher Linienzug durch die Punkte (Catmull-Rom als Bézier-Stücke)
 function linie(p) {
@@ -33,13 +40,13 @@ export class Reise {
     };
     addEventListener('keydown', e => { if (this.an && !e.repeat && ['Space', 'Enter', 'NumpadEnter', 'KeyG', 'KeyE'].includes(e.code)) { e.preventDefault(); this.ab(); } });
   }
-  vorladen() { if (!this.bildDa) { this.bildDa = new Image(); this.bildDa.src = KARTE; } }
+  vorladen(name = 'karte') { this.bilder ||= {}; if (!this.bilder[name]) { this.bilder[name] = new Image(); this.bilder[name].src = KARTEN[name]; } }
 
   zeigen(W, zurueck, { ort, titel, zeilen, ende }, ziel, fertig) {
     this.an = true; this.t = 0; this.ab_ = performance.now(); this.fertig = fertig; this.k.uebergang.unterwegs = true;
     const punkte = zurueck ? [...W.punkte].reverse() : W.punkte, orte = zurueck ? [...W.orte].reverse() : W.orte;
     const F = this.f = el('div'); F.id = 'reise'; F.setAttribute('role', 'dialog'); F.addEventListener('pointerdown', () => this.ab());
-    const K = this.karte = el('div', 'rk-karte'); K.style.backgroundImage = `url("${KARTE}")`;
+    const K = this.karte = el('div', 'rk-karte'); K.style.backgroundImage = `url("${KARTEN[W.bild]}")`;
     const S = svg('svg', { viewBox: `0 0 ${BILD[0]} ${BILD[1]}` }), d = linie(punkte);
     this.schein = svg('path', { class: 'rk-schein', d }); this.weg = svg('path', { class: 'rk-weg', d }); this.licht = svg('g', { class: 'rk-licht' });
     this.licht.append(svg('circle', { r: 26, fill: 'url(#rkGlanz)' }), svg('circle', { r: 4.2, fill: '#f2fffb' }));
@@ -74,6 +81,12 @@ export class Reise {
   }
   ab() { if (!this.an || this.weg_ || this.t < 0.5) return; this.weg_ = true; this.fertig(); }
 }
+
+// Aufbrechen führt im Raum der Ersteller, die anderen folgen ihm. E: k.dienste.erzaehlen
+export const aufbrechen = (k, E) => (ziel, text = '') => {
+  if (k.uebergang?.darf() === false) { E.sagen('Der Ersteller des Raums führt weiter.'); return; }
+  k.uebergang.beiWechsel?.(ziel, null); k.uebergang.folgen(ziel, text);
+};
 
 // Während die Karte läuft, kommen die großen Dateien der Zielinsel schon in den Speicher des Browsers
 export function vorausladen(ziel) {

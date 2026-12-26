@@ -21,12 +21,14 @@ export const kerben = {
 };
 
 // ---------- Leute am Hof: Jeder hat einen Grund, der stimmt ----------
+const konradFragt = L => L.merke('winter_veit') && !L.gesagt('deserteur.konrad');   // Konrad hat im Winterlager nach ihm gefragt (texte/nord.js)
 export const deserteur = {
   ...person(VE), anfang: [[L => L.gesagt('deserteur.erst'), 'wieder'], 'erst'],
   knoten: {
     erst: { tu: {}, z: [['ruhig', L => L.merke('besucht_8') || L.merke('bruecke_klar') ? 'Euch kenne ich. Elbfurt, die Brücke. Ich stand auf der falschen Hälfte.' : 'Ich war beim Heer vor Elbfurt. Bis zu der Sache mit der Brücke.'], ['weg', 'Drei Monate Sold stehen noch aus. Ich habe sie dem Feldherrn geschenkt.']], zu: 'nabe' },
     wieder: { z: [['ruhig', 'Setzt Euch. Hier zählt keiner die Stunden.']], zu: 'nabe' },
-    nabe: { a: [{ t: 'Warum seid Ihr weggelaufen?', zu: 'warum', einmal: true }, { t: 'Was macht Ihr hier den ganzen Tag?', zu: 'tag', einmal: true }, { t: 'Wessen Betten sind das?', wenn: L => L.merke('w24_betten'), zu: 'betten', einmal: true }, { t: 'Bis später.', zu: null }] },
+    nabe: { a: [{ t: 'Warum seid Ihr weggelaufen?', zu: 'warum', einmal: true }, { t: 'Was macht Ihr hier den ganzen Tag?', zu: 'tag', einmal: true }, { t: 'Wessen Betten sind das?', wenn: L => L.merke('w24_betten') && !konradFragt(L), zu: 'betten', einmal: true }, { t: 'Bruder Konrad fragt nach Euch.', wenn: konradFragt, zu: 'konrad', einmal: true }, { t: 'Bis später.', zu: null }] },
+    konrad: { z: [['senken', 'Der Ritter. Er hat mich nicht aufgehalten.'], ['ruhig', 'Sagt ihm danke. Und dass ich ihm die Beichte noch schulde. Er merkt sich so etwas.']], zu: 'nabe' },
     warum: { z: [['senken', 'Man gab mir eine Fackel und zeigte auf ein Haus. Es war noch jemand drin.'], ['ruhig', 'Ich habe die Fackel in den Schnee gesteckt und bin gegangen. Bis hierher.']], zu: 'nabe' },
     tag: { z: [['reden', 'Holz hacken. Essen. Abends halten wir die Kette.'], ['nein', 'Nicht so. Wie eine Hand. Sie wird sogar warm.']], zu: 'nabe' },
     betten: { z: [['weg', 'Die sind schon hinaufgegangen.'], ['senken', 'Meins ist das dritte von links. Noch steht mein Krug daneben.']], zu: 'nabe' },

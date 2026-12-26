@@ -4,7 +4,8 @@
 import * as T from 'drei';
 import { REGIONEN, regionVon } from '../regionen.js?v=n0.130';
 import { merken } from './lage.js?v=n0.130';
-import { Reise, WAGEN } from './reise.js?v=n0.130';
+import { Reise, WAGEN, aufbrechen } from './reise.js?v=n0.130';
+import { REISE_NORD } from './texte/nord.js?v=n0.130';
 import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.130';
 import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.130';
 import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.130';
@@ -19,15 +20,15 @@ const ENDE = ['rom', 'stadt', 'weisheit', 'collegium', 'feuer', 'geteilt', 'ohne
 
 export function wadi(k) {
   const E = k.dienste.erzaehlen, W = REGIONEN.find(r => r.id === 'wadi'); if (!E || !W?.offen) return {};
-  const I = String(k.insel), L = E.lage, reise = new Reise(k, (von, nach) => REISE[von + '-' + nach](L)), fuehrt = () => k.uebergang?.darf() !== false;
-  const auf = (ziel, text) => { if (!fuehrt()) { E.sagen('Der Ersteller des Raums führt weiter.'); return; } k.uebergang.beiWechsel?.(ziel, null); k.uebergang.folgen(ziel, text); };
-  const H = { bild: () => reise.bild(), pruef: { reise } };
+  const I = String(k.insel), L = E.lage, reise = new Reise(k, (von, nach) => { const n = von + '-' + nach; return (REISE[n] || REISE_NORD[n])(L); });
+  const auf = aufbrechen(k, E);
+  const H = { bild: () => reise.bild(), pruef: { reise } }; k.dienste.reise = reise;
 
   // ---------- Insel 1: nach dem Ende des ersten Akts hat Yahya Nachricht, am Reisewagen geht es los ----------
   if (I === '1') {
     E.statt.yahya = () => L.eins(...ENDE) ? aufbruch : null;
     const p = new T.Vector3(WAGEN.x, 0.8, WAGEN.z);
-    k.ansprechen.neu({ p, r: 4.4, hoch: 1.3, text: 'Nach Süden aufbrechen', wenn: () => !E.offen() && !reise.an && L.merke('wadi_zusage'), los: () => auf('11') });
+    k.ansprechen.neu({ p, r: 4.4, hoch: 1.3, text: 'Nach Süden aufbrechen', wenn: () => !E.offen() && !reise.an && L.merke('wadi_zusage') && !L.merke('fjord_zusage'), los: () => auf('11') });
     // Der Auftrag kommt von selbst, kurz nach dem Schlussbild oder beim nächsten Besuch im Lager
     let t = 0; H.schritt = (dt, spielt) => {
       if (!spielt || E.offen() || document.body.classList.contains('im-schluss') || (t += dt) < 6) return; t = 0;

@@ -5,7 +5,7 @@
 //   Rennen     in gerader Bahn hindurch, man springt über die Leiber oder steht in einer Nische.          Aufbäumen   drei stehen aufeinander und schlagen auf den Kreis, danach läuft eine Welle.
 //   Einkreisen er legt sich im Kreis um einen und zieht zu. Hinausspringen, solange er noch flach liegt.  Sturz       über die Wand an die Decke und von dort herab.
 //   Hieb       Wer neben einem der Leiber steht, nach dem schlägt der. Schwanz: die letzten drei fegen nach hinten.
-//   Greifen    Wer in einer Nische oder auf einem Stein bleibt, den holt nach W.greift.nach Sekunden eine Kette heraus.
+//   Greifen    Wer in einer Nische oder auf einem Stein bleibt, den holt nach W.greift_.nach Sekunden eine Kette heraus, wer vor dem Gitter stehen bleibt, schon früher (W.tuer).
 //   Vorbei     Vor dem Kampf zieht er zweimal nur durch (vorbeiziehen(), kampf/gang.js): feste Bahn, unverwundbar, ohne Leiste. Wer darauf steht, wird überrollt.
 // Alles folgt einer Spur: Der Kopf zieht sie, die anderen kriechen genau hindurch, Hände und Füße stehen fest auf ihr. Gäste ziehen dieselbe Spur aus dem Ort des Kopfs.
 // Körper: kriecher.js, Ketten: kette.js, Ziele, Treffer, Leiste und Netz: riese.js.
@@ -32,6 +32,7 @@ export const W = {
   schwanz: { weite: 3.4, warn: 0.85, fegt: 0.45, schaden: 20, wucht: 2.4, dauer: 1.9, pause: 7, bogen: 1.35 },
   sturz: { klettert: 8.5, sucht: 7, hoechstens: 3.2, warn: 1.25, faellt: 0.58, tempo: 15, r: 2.5, schaden: 32, wucht: 2.8, welle: 11, pause: 22, aus: 8 },
   greift_: { nach: 4, warn: 1.1, weit: 15, breite: 0.75, schaden: 17, wucht: 3.6, dauer: 1.7, pause: 9 },
+  tuer: { ab: 25, nach: 1.6, weit: 20, breite: 1.15, wucht: 6.5, pause: 2.6 },                               // wer im Zugang vor dem Gitter stehen bleibt, den zieht er herein
   verfangen: 3.4, benommen: 1.7, phase: 2.1,
   rest: { dauer: 7.5, erst: 0.9, tempo: 4.6, leben: 0.03 }, faellt: 1.1, tot: 3.2,
 };
@@ -124,6 +125,7 @@ export class Kettenzug extends Riese {
     if (za === 'halle') return Math.abs(wd(best, A.w)) < 0.22 && A.r > 7.5 ? this.xz(R_IN + 1.5, best) : this.xz(9.2, best); return bogen(best) || this.xz(R_HALLE - 1.5, best);
   }
   // Wer in einer Nische, in einem Gang hinaus oder erhöht steht, den erreicht er nicht mit dem Leib
+  vorTuer(p) { return this.pol(p).r > W.tuer.ab; }
   fern(h) { const { r, w } = this.pol(h.fuss); return r > this.wandR(w, 25) - 1.0 || r > 23.4 || h.fuss.y - this.boden(h.fuss.x, h.fuss.z) > 1.0; }
 
   // ---------- Kriechen ----------
@@ -184,7 +186,8 @@ export class Kettenzug extends Riese {
       case 'kommt': if (this.schiene) { this.fahren(dt); if (!this.schiene) { this.zt = 0; this.ton('kz_schrei', { pegel: 1.2 }); this.melden(W.titel, 'Das hinterste Glied glüht, da ist das Eisen spröde'); } } else if (t > W.kommt.schrei) jagen(); break;
       case 'jagt': {
         const S = W, n = this.laenge, am = this.zone(k), bz = this.zone(z), gleich = am === bz && am !== 'durch';
-        if (this.wegT > S.greift_.nach && F.greift < 0 && d < S.greift_.weit && this.sicht(k, z)) { los('greift'); break; }
+        const vorTuer = this.vorTuer(z), G = vorTuer ? S.tuer : S.greift_;
+        if (this.wegT > G.nach && F.greift < 0 && d < G.weit && this.sicht(k, z)) { los('greift'); if (vorTuer) F.greift = G.pause; break; }
         if (F.kreis < 0 && n >= S.kreis.ab && gleich && !this.fern(ziel) && d < S.kreis.weite && this.kreisOrt(z)) { los('kreis'); this.ort = this.kreisOrt(z); this.kreisLegen(); this.ton('kz_schleifen', { pegel: 1.2 }); break; }
         if (F.sturz < 0 && am === 'rund' && bz === 'rund' && this.spur.f.y < 0.1) { los('sturz'); this.setze('steigt'); this.zt = 0; this.bahnLegen(this.hinauf(), S.sturz.klettert); this.ton('kz_schleifen', { pegel: 1 }); break; }
         if (F.rennen < 0 && gleich && d > S.rennen.min && d < S.rennen.weite && winkel < 0.75 && !this.fern(ziel) && this.sicht(k, z)) { los('rennen'); this.ton('kz_schrei', { pegel: 0.9, tief: -2 }); break; }
@@ -224,7 +227,7 @@ export class Kettenzug extends Riese {
         if (this.ring?.da) { const r = W.baeumen.von + (t - this.ring.t) * W.baeumen.tempo; if (r < W.baeumen.bis) this.welle(this.ring, r, W.baeumen.breite, S.welle, 1.2, lebend); } if (!this.schiene && this.ring?.da && t > S.warn + 1.0) { this.ring = null; this.setze('verfangen'); this.zt = 0; this.melden('Er hat sich verfangen', 'Jetzt glühen alle Glieder'); } break;
       }
       case 'greift': {
-        const S = W.greift_; if (t < S.warn * 0.75) { this.lenken(this, z, 0.3, dt, 3); this.ort = z.clone(); } if (t >= S.warn && !this.getroffen.has('ja') && this.ort) { this.getroffen.add('ja'); const r = this.ort.clone().sub(k).setY(0), l = r.length(); r.normalize(); for (const h of lebend) { const dx = h.fuss.x - k.x, dz = h.fuss.z - k.z, a = dx * r.x + dz * r.z; if (a > -0.3 && a < l + 1.4 && Math.abs(dx * r.z - dz * r.x) < S.breite + 0.25 && h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < 3.2) { this.treffen(h, S.schaden, r.clone().negate(), S.wucht); this.wegT = 0; } } this.ton('kette_schlag', { p: this.ort, pegel: 1.1, tief: 3 }); } if (t > S.dauer) { this.wegT = Math.min(this.wegT, S.nach - 0.5); jagen(); } break;
+        const S = this.ort && this.vorTuer(this.ort) ? { ...W.greift_, breite: W.tuer.breite, wucht: W.tuer.wucht } : W.greift_; if (t < S.warn * 0.75) { this.lenken(this, z, 0.3, dt, 3); this.ort = z.clone(); } if (t >= S.warn && !this.getroffen.has('ja') && this.ort) { this.getroffen.add('ja'); const r = this.ort.clone().sub(k).setY(0), l = r.length(); r.normalize(); for (const h of lebend) { const dx = h.fuss.x - k.x, dz = h.fuss.z - k.z, a = dx * r.x + dz * r.z; if (a > -0.3 && a < l + 1.4 && Math.abs(dx * r.z - dz * r.x) < S.breite + 0.25 && h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < 3.2) { this.treffen(h, S.schaden, r.clone().negate(), S.wucht); this.wegT = 0; } } this.ton('kette_schlag', { p: this.ort, pegel: 1.1, tief: 3 }); } if (t > S.dauer) { this.wegT = Math.min(this.wegT, S.nach - 0.5); jagen(); } break;
       }
       case 'benommen': if (this.oben) { this.runter(); break; } if (t > W.benommen) jagen(); break;
       case 'phase': if (t > W.phase) { this.T.sturz = Math.min(this.T.sturz, 2); jagen(); } break;

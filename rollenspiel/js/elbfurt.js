@@ -22,7 +22,7 @@ import { Irrlicht } from './irrlicht.js?v=n0.130';
 import { Lichtstreifen } from './lichtstreifen.js?v=n0.130';
 import { Schneefall } from './kampf/schneefall.js?v=n0.130';
 import { gemerkt, merken } from './feldzug/lage.js?v=n0.130';
-import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.130';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben, langerWinter } from './feldzug/leute.js?v=n0.130';
 import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.130';
 import { clipDateienDazu, Held } from './held.js?v=n0.130';
 import { figurAnziehen } from './figuren56.js?v=n0.130';
@@ -38,7 +38,7 @@ import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v
 import { truhenDazu } from './feldzug/truhen.js?v=n0.130';
 import { wagenDazu } from './feldzug/reise.js?v=n0.130';
 import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.130';
-import { regionVon, datei } from './regionen.js?v=n0.130';
+import { regionVon, verschneit, datei } from './regionen.js?v=n0.130';
 import { DURCHGANG } from './durchgang.js?v=n0.130';
 import { heimRang, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.130';
 import { traumSetzen } from './feldzug/stand.js?v=n0.130';
@@ -65,7 +65,7 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
-export const REGION = regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
+export const REGION = !HEIM && langerWinter() ? verschneit(INSEL) : regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
 const STIMMUNG_ = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
 export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_) : STIMMUNG_;
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
@@ -211,6 +211,7 @@ function bodenMaterial(stufe, land = false) {
         else if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
         else if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
         else if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
+        if (REGION.bodenTon?.[art]) c.assign(c.mul(vec3(...REGION.bodenTon[art])));   // Schnee an der Elbe: bedeckter Himmel, zertretene Wege
         summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
       });
     }
@@ -1351,7 +1352,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
 
   // Wald über die Wald-Klasse (lädt in start.js mit wald.laden), Bausatz-Teile laden wir mit
   // Bodenbewuchs (bewuchs.js) statt der alten Bodendecker-Karten aus dem Wald-Bausatz
-  const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe });
+  const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe, farben: REGION.gras?.[INSEL], kahl: D.marker.kahl });
   DRAUSSEN.push(bewuchs.gruppe);
   const wald = new Wald(gruppe, welt, { ...D.wald, boden: [] }, { stufe });
   const waldLaden = wald.laden.bind(wald);
