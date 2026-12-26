@@ -6,6 +6,7 @@
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.132';
 import { FussIK } from './fuss_ik.js?v=n0.132';
+import { freieStrecke } from './physik.js?v=n0.132';
 import { Uebergang } from './uebergang.js?v=n0.132';
 import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.132';
 import { koerperGlut } from './kampf/koerperglut.js?v=n0.132';
@@ -56,7 +57,7 @@ const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 // Tempo, zu dem die Gang-Clips passen (m/s, aus extras.wurzel der v2-Clips); Abspieltempo = Spieltempo ÷ Clip-Tempo
 const CLIP_TEMPO = { gehen: 1.1, laufen: 5.82, rennen: 8.69, rueck: 0.73 };
 // Bewegungen, die ihre Beine auch in der Luft selbst führen. Bei allen anderen (Schuss, Wurf, Ruf) bleiben im Sprung die Sprungbeine
-const FLUG = /Luft|[Ss]prung|Ulti|Sturm|Landung|Boden|Hammer/;
+const FLUG = /Luft|[Ss]prung|Ulti|[Ss]turm|Landung|Boden|Hammer/;
 const LEICHT = /^Treffer_Leicht/;
 const TAILLE = 1.05;    // so weit (rad) dreht der Oberkörper gegen die Hüfte, darüber dreht die Hüfte mit
 const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
@@ -421,7 +422,7 @@ export class Held {
     this.drehStand = { winkel: 0, w: 0, ruhe: 0, letzter: null, wirk: 0, seite: null };
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
-    this.ik = new FussIK(innen);
+    this.ik = new FussIK(innen, freieStrecke);
     this.ueber = new Uebergang(innen, this.oberBasis);   // weiche Übergänge zwischen allen Bewegungen
     this.mitGier = 0;                  // so weit dreht die Hüfte mit, wenn der Oberkörper weiter ausholt als die Taille reicht
     this.haltLauf = 0;                 // Anteil Laufen für die Haltung der Waffe, geglättet
@@ -625,7 +626,8 @@ export class Held {
   }
 
   // Einzelne Bewegung: von/bis in Sekunden des Clips, tempo; voll = im Stand auch die Beine, halten = am Ende stehen bleiben
-  spiele(name, { von = 0, bis = null, tempo = 1, ein = 0.07, aus = 0.18, voll = true, halten = false, schleife = false } = {}) {
+  // danach: Clip, der nahtlos anschließt (z. B. Schurke_K2_Ende: aus dem Hieb zurück in den Stand), sonst löst sich die letzte Pose einfach auf
+  spiele(name, { von = 0, bis = null, tempo = 1, ein = 0.07, aus = 0.18, voll = true, halten = false, schleife = false, danach = null } = {}) {
     const o = this.aktion(name, 'oben'), u = this.aktion(name, 'unten');
     if (!o) return 0;
     const ende = bis ?? this.dauer(name);
@@ -633,7 +635,7 @@ export class Held {
     if (this.einmal && this.einmal !== alt) this.einAus.push(this.einmal);
     this.einAus = this.einAus.filter(e => e.name !== name);
     if (alt && alt.w > 0) this.schnitt = true;   // derselbe Clip noch einmal von vorn: Sprung in der Zeit, nicht im Gewicht
-    this.einmal = { name, o, u, von, ende, tempo, ein, aus, voll, halten, schleife, t: 0, w: alt ? alt.w : 0 };
+    this.einmal = { name, o, u, von, ende, tempo, ein, aus, voll, halten, schleife, danach, t: 0, w: alt ? alt.w : 0 };
     return (ende - von) / tempo;
   }
   // Zeit im Clip der laufenden Bewegung (oder null)
@@ -655,7 +657,8 @@ export class Held {
     Object.assign(e, { von: jetzt, t: 0, ende: bis ?? this.dauer(e.name), tempo, halten, fertig: false });
     return (e.ende - jetzt) / tempo;
   }
-  einmalStop() { if (this.einmal) { this.einAus.push(this.einmal); this.einmal = null; } }
+  // weg: Sekunden, in denen die Bewegung verschwindet (Vorgabe 0,12). Haltungen, denen nichts folgt, lösen sich langsamer
+  einmalStop(weg = 0.12) { if (this.einmal) { this.einmal.weg = weg; this.einAus.push(this.einmal); this.einmal = null; } }
   // An einem neuen Platz sofort in Haltung stehen (Wiederkehr), nichts blendet aus der alten Lage herüber
   neuStellen() {
     this.einmalStop();
@@ -876,6 +879,7 @@ export class Held {
     }
 
     // Einzelne Bewegung fortschreiben
+    if (this.einmal?.danach && this.einmal.von + (this.einmal.t + dt) * this.einmal.tempo >= this.einmal.ende && this.hat(this.einmal.danach)) this.spiele(this.einmal.danach, { ein: 0.05, aus: 0.25, voll: this.einmal.voll });
     const e = this.einmal;
     if (e) {
       e.t += dt;
@@ -885,7 +889,7 @@ export class Held {
       if (ct >= e.ende && !e.halten && !e.schleife) { e.fertig = true; e.w -= dt / e.aus; if (e.w <= 0) { e.w = 0; this.einAus.push(e); this.einmal = null; } }
       else e.w = Math.min(1, e.w + dt / e.ein);
     }
-    for (const x of this.einAus) x.w -= dt / 0.12;
+    for (const x of this.einAus) x.w -= dt / (x.weg || 0.12);
     // Haltung
     const hz = this.haltung;
     if (hz) {

@@ -455,7 +455,8 @@ const TUN = {
         if (!t || t.w?.standhaft || t.wand || t.w?.eigen) return false;
         const fk = e.fk, w = e.w, f = fk.fuss(), r = V(t.p.x - f.x, 0, t.p.z - f.z), l = r.length(), blick = Math.atan2(r.x, r.z); r.normalize();
         n.blick = blick; n.tempo = 0; n.dauer = 0.6;
-        fk.clip('hieb', { tempo: 0.9 }); e.zb.peitsche(fk.hand(), t.rumpf.clone(), { folgen: () => t.rumpf });
+        if (fk.eigen('Schurke_K2')) w.held.spiele('Schurke_K2', { voll: true, ein: 0.04, aus: 0.2, tempo: 7 / 30 / 0.14, danach: 'Schurke_K2_Ende' }); else fk.clip('hieb', { tempo: 0.9 });   // reißt mit der Rückhand heran
+        e.zb.peitsche(fk.hand(), t.rumpf.clone(), { folgen: () => t.rumpf });
         let zeit = 0; const DAUER = 0.24, weg = Math.max(0, l - 1.5);
         w.spaeter(0.14, () => { w.nassMachen(t); w.laeufe.push(dW => { zeit += dW; if (t.tot || zeit > DAUER) return false; w.puppen.halten?.(t, 0.4); w.puppen.zug?.(t, V(-r.x * weg * dW / DAUER, 0, -r.z * weg * dW / DAUER)); return true; }); });
         w.spaeter(0.4, () => {
@@ -509,7 +510,8 @@ const TUN = {
         fk.warte(n, d.dauerWeg, () => {
           const b = t.tot ? fk.fuss() : fk.platzAm(t, r, 1.2), blick = t.tot ? n.blick : Math.atan2(t.p.x - b.x, t.p.z - b.z), m = fk.aufBoden(t.tot ? b : t.p);
           w.steuerung.zurueck(b, blick); w.kam.gier = blick - Math.PI; n.blick = blick;
-          fk.clip('hieb', { tempo: 1.3 }); e.zb.einschlag(m.clone().setY(m.y + 0.2), V(0, -1, 0), { radius: d.r, boden: m }); w.effekte.wucht?.({ wackeln: 9 });
+          if (fk.eigen('Schurke_Schnitt')) w.held.spiele('Schurke_Schnitt', { von: 4 / 30, voll: true, ein: 0.02, aus: 0.25, tempo: 1.2 }); else fk.clip('hieb', { tempo: 1.3 });   // aus der Hocke hervor
+          e.zb.einschlag(m.clone().setY(m.y + 0.2), V(0, -1, 0), { radius: d.r, boden: m }); w.effekte.wucht?.({ wackeln: 9 });
           for (const x of fk.ziele(m, d.r)) w.erdStoss(x, d.schaden * (x === t ? 1 : 0.6), V(x.p.x - b.x, 0, x.p.z - b.z), 0.3, { hoch: d.hoch, um: true, wucht: 1.1 });
           if (d.blutung && !t.tot) fk.dot(t, d.blutung, d.blutDauer, { bild: true });
           fk.naechster = { mal: 1.5, krit: true, bis: w.weltZeit + 4 }; fk.bis.opfer = w.weltZeit + 4;

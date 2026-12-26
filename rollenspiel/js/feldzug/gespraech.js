@@ -59,7 +59,7 @@ export class Gespraech {
   beendet() {
     const A = this.an; if (!A) return; this.an = null;
     DURCHSICHT.aus = false; this.probe.zu(); this.kamera.loesen(); document.body.classList.remove('im-gespraech');
-    for (const f of Object.values(A.rollen)) f.k.einmalStop();
+    for (const f of Object.values(A.rollen)) f.k.einmalStop(0.4);
     this.beiEnde?.(A.id);
     if (A.dann) this.aktionen[A.dann]?.();
   }

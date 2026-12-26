@@ -8,6 +8,9 @@ import * as toene from './toene_datei.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
+// Stiche des Schurken, wenn er von Ziel zu Ziel springt: von oben, Rückhand, tief durchgezogen; dahinter der Clip, der nahtlos folgt
+export const STICHE = [['Schurke_Schatten', null], ['Schurke_K2', 'Schurke_K2_Ende'], ['Schurke_Schnitt', null]];
+
 export const FAEHIG_NEU = {
   // Krieger
   ansturm: { titel: 'Ansturm', zeichen: 'ansturm', abkling: 13, weite: 10, dauer: 0.3, schaden: 18, wucht: 1.3, text: 'Rennt 10 m durch alles hindurch und wirft um' },
@@ -32,9 +35,12 @@ export const ABLAUF = {
   wirbel(n, d) {
     const w = this.w, s = w.steuerung, h = w.held; let takt = 0.1, seite = 1, runde = 0;
     n.dauer = d.dauer + 0.25; n.tempo = 1.1; n.blick = s.blick; if (d.schutz) this.buff.bann = Math.max(this.buff.bann || 0, d.dauer);
-    if (this.eigen('Krieger_Rundschlag')) h.spiele('Krieger_Rundschlag', { von: 2 / 30, bis: 11 / 30, tempo: 1.5, ein: 0.06, voll: true, halten: true }); else this.clip('hieb', { tempo: 0.4 });
+    // Krieger_Wirbel: Schleife mit Schritten und federndem Leib, am Ende trägt ihn der Rest des Rundschlags in den Stand
+    const kreist = this.eigen('Krieger_Wirbel') && this.eigen('Krieger_Rundschlag');
+    if (kreist) h.spiele('Krieger_Wirbel', { tempo: 1.6, ein: 0.12, schleife: true });
+    else if (this.eigen('Krieger_Rundschlag')) h.spiele('Krieger_Rundschlag', { von: 2 / 30, bis: 11 / 30, tempo: 1.5, ein: 0.06, voll: true, halten: true }); else this.clip('hieb', { tempo: 0.4 });
     n.schritt = (n2, dt) => {
-      if (n2.t >= d.dauer) { if (!n2.aus) { n2.aus = true; h.einmalStop(); n2.blick = null; } return; }
+      if (n2.t >= d.dauer) { if (!n2.aus) { n2.aus = true; if (kreist) h.spiele('Krieger_Rundschlag', { von: 11 / 30, tempo: 1.15, ein: 0.12, aus: 0.3 }); else h.einmalStop(); n2.blick = null; } return; }
       n2.blick = s.blick + 1.5;                                             // immer ein Stück voraus: er dreht so schnell, wie die Steuerung dreht
       if ((takt -= dt) > 0) return;
       takt += d.takt; const f = this.fuss(), folge = runde++ % 3 === 0;   // das Element wirkt nur mit jedem dritten Hieb extra, sonst wäre der Blitz doppelt so stark wie die anderen
@@ -48,7 +54,7 @@ export const ABLAUF = {
   messerfaecher(n, d) {
     const w = this.w, dir = this.vorne(), blick = Math.atan2(dir.x, dir.z), VOR = 0.14;
     n.blick = blick; n.tempo = 0.6; n.dauer = VOR + 0.25;
-    if (this.eigen('Schurke_K2')) w.held.spiele('Schurke_K2', { voll: true, ein: 0.03, aus: 0.2, tempo: 7 / 30 / VOR }); else this.clip('hieb', { tempo: 1.8 });
+    if (this.eigen('Schurke_K2')) w.held.spiele('Schurke_K2', { voll: true, ein: 0.03, aus: 0.2, tempo: 7 / 30 / VOR, danach: 'Schurke_K2_Ende' }); else this.clip('hieb', { tempo: 1.8 });
     this.warte(n, VOR, () => {
       const a = this.hand(), halb = d.winkel / 2, f = this.fuss(), messer = [null, null, null, null, null];
       // jeder Getroffene bekommt das Messer, das ihm im Fächer am nächsten liegt, die übrigen fliegen ins Weite
@@ -70,7 +76,7 @@ export const ABLAUF = {
   wundmal(n, d) {
     const w = this.w, fk = this.fadenkreuz(26), a = this.hand(), t = fk.ziel && this.sicht(a, fk.ziel) ? fk.ziel : null;
     n.dauer = 0.32; n.blick = Math.atan2(fk.richtung.x, fk.richtung.z); n.tempo = 0.6;
-    if (this.eigen('Schurke_K1')) w.held.spiele('Schurke_K1', { voll: true, ein: 0.03, aus: 0.2, tempo: 2.2 }); else this.clip('hieb', { tempo: 1.8 });
+    if (this.eigen('Schurke_K1')) w.held.spiele('Schurke_K1', { voll: true, ein: 0.03, aus: 0.2, tempo: 2.2, danach: 'Schurke_K1_Ende' }); else this.clip('hieb', { tempo: 1.8 });
     const flug = this.zb.elementGeschoss(a.clone(), t ? t.rumpf.clone() : fk.punkt, 40, 1, { nadel: true, prall: !t });
     this.tonBass('wusch', { schwer: 0.3, dauer: 0.2 }, a);
     if (!t) { this.cd.e = Math.min(this.cd.e, 1); return; }                 // daneben: gleich wieder bereit
@@ -104,7 +110,9 @@ export const ABLAUF = {
       this.zb.schattenweg(von, b, { dauer: 0.08 });
       if (!toene.spiele('schattenschritt', { p: this.brust(), pegel: 0.8 })) this.tonBass('wusch', { schwer: 0.4, dauer: 0.2 }, this.brust());
       s.zurueck(b, blick); n2.blick = blick; this.unsichtbar(0.06);
-      if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.15, tempo: 7 / 30 / 0.13 }); else this.clip('hieb', { tempo: 2 });
+      // jeder Stich anders: von oben, Rückhand, tief durchgezogen (alle treffen bei Bild 7)
+      const [stich, danach] = STICHE[(stiche - 1) % STICHE.length];
+      if (this.eigen(stich)) w.held.spiele(stich, { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / 0.13, danach }); else this.clip('hieb', { tempo: 2 });
       w.spaeter(0.13, () => { if (!t.tot && t === ziel) { const ende = !suche(); this.hieb(t, d.schaden * (ende ? letzter : 1), { wucht: 1, richtung: V(Math.sin(blick), 0, Math.cos(blick)), reaktion: 'schwer', krit: ende }); this.elementFolge?.(t, 0.7); } });
     };
   },

@@ -115,7 +115,7 @@ const eigen = {
     if (G.kruege.bogen(V(g.p.x + Math.sin(g.blick) * 0.3, g.p.y + 2.1 * g.w.groesse, g.p.z + Math.cos(g.blick) * 0.3), V(H.x, y + 0.15, H.z)) != null) return true;
     g.bogenT = G.uhr + 0.5; g.engT = G.uhr + 1.2; return false;
   },
-  lassen(g) { g.zustand = 'jagen'; g.t = 0; g.kt = -1; g.zielP = null; g.held.einmalStop(); },
+  lassen(g) { g.zustand = 'jagen'; g.t = 0; g.kt = -1; g.zielP = null; g.held.einmalStop(0.3); },
   wurf(G, g) {
     const W = WERTE, K = G.kruege, a = g.krugP.clone(), b = g.zielP.clone(), d = Math.hypot(b.x - a.x, b.z - a.z), dauer = W.flug[0] + W.flug[1] * d, h = K.bogen(a, V(b.x, b.y + 0.15, b.z)) ?? 0.8;
     K.werfen({ a, b, h, dauer, schaden: g.w.schaden * (1 - (g.schwaechung || 0)), von: g, echt: true, wucht: g.w.wucht });

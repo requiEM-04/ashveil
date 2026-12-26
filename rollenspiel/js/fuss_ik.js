@@ -2,14 +2,14 @@
 // anheben; die Beine folgen in schliessen() (Oberschenkel, Unterschenkel). Wirkt am Hang und auf Stufen.
 // Im Skelett hängen die Füße an der Wurzel (Root), nicht am Unterschenkel: darum Fuß verschieben und Bein nachführen.
 import * as T from 'drei';
-import { freieStrecke } from './physik.js?v=n0.132';
 
 const UNTEN = new T.Vector3(0, -1, 0);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export class FussIK {
-  constructor(innen) {
-    const b = n => innen.getObjectByName(n);
+  // strecke = freieStrecke aus physik.js (Boden unter den Füßen suchen). Die Bühne im Menü hat einen ebenen Boden und braucht sie nicht, so lädt das Menü die Physik nicht mit
+  constructor(innen, strecke = null) {
+    this.strecke = strecke; const b = n => innen.getObjectByName(n);
     this.innen = innen;
     this.koerper = b('Body');
     this.beine = ['L', 'R'].map(s => ({ ober: b('UpperLeg' + s), unter: b('LowerLeg' + s), fuss: b('Foot' + s), versatz: 0 }));
@@ -23,7 +23,7 @@ export class FussIK {
   lage() { this.innen.updateWorldMatrix(true, false); this.innen.updateMatrixWorld(true); }
 
   anwenden(dt, welt, ohne, fuss, an) {
-    if (!this.aktiv || !welt) return;
+    if (!this.aktiv || !welt || !this.strecke) return;
     this.gew += ((an ? 1 : 0) - this.gew) * Math.min(1, dt * 10);
     if (this.gew < 0.02) return;
     this.lage();
@@ -33,7 +33,7 @@ export class FussIK {
     for (const bein of this.beine) {
       bein.fuss.getWorldPosition(start);
       start.y = fuss.y + 0.55;
-      const frei = freieStrecke(welt, start, UNTEN, 1.3, ohne);
+      const frei = this.strecke(welt, start, UNTEN, 1.3, ohne);
       let dy = frei >= 1.3 ? 0 : (start.y - frei) - fuss.y;
       if (Math.abs(dy) < 0.03) dy = 0;
       dy = klemm(dy, -0.4, 0.45);

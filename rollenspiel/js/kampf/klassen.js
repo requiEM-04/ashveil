@@ -8,7 +8,7 @@ import { BLUT } from './formen.js?v=n0.132';
 import { KLASSEN } from './klassen_daten.js?v=n0.132';
 import * as toene from './toene_datei.js?v=n0.132';
 import { WELLE } from './klingenbild.js?v=n0.132';
-import { FAEHIG_NEU, ABLAUF } from './faehig_neu.js?v=n0.132';
+import { FAEHIG_NEU, ABLAUF, STICHE } from './faehig_neu.js?v=n0.132';
 import { Gaben } from '../feldzug/gaben.js?v=n0.132';
 import { WaffenElement } from './waffenelement.js?v=n0.132';
 
@@ -443,7 +443,7 @@ export class Faehigkeiten {
   sturmschritt(n, d) { this.dashTreffer(n, d, { spur: true, warn: false, vor: 0, anim: this.eigen('Krieger_Sturm') ? { name: 'Krieger_Sturm', tempo: 7 / 30 / d.dauer, ein: 0.05 } : null }); }
   // Ansturm: wie der Sturmschritt ohne roten Kasten und ohne Ausholpause, schwereres Rauchband; am Ende Aufschlag und Welle (Rückmeldung 09.12.)
   // Ton aus Datei (ansturm: Knurren, Antritt, Aufprall bei 0,3 s), sonst Knurren vorn und Sturm-Ton
-  ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, spur: true, spurSt: 1.3, warn: false, vor: 0, datei: 'ansturm' }); }
+  ansturm(n, d) { if (!toene.hat('ansturm')) this.zb.ton('knurren', { dauer: 0.6, gain: 0.25 }, this.brust()); this.dashTreffer(n, d, { kegel: { halb: 0.6, r: 4 }, um: true, spur: true, spurSt: 1.3, warn: false, vor: 0, datei: 'ansturm', anim: this.eigen('Krieger_Ansturm') ? { name: 'Krieger_Ansturm', tempo: 9 / 30 / d.dauer, ein: 0.05 } : null }); }
 
   // Konter: Parade-Haltung (Schwert erhoben, Hammer hoch), wer in dem Fenster trifft, macht keinen Schaden und kriegt
   // sofort den Rest des Schlags von oben ab (konterLos). Ohne Treffer endet die Haltung einfach.
@@ -458,7 +458,7 @@ export class Faehigkeiten {
     if (h.hat(P.clip)) h.spiele(P.clip, { von: 0, bis: P.halt, tempo: P.tempo ?? 1.4, halten: true, ein: 0.08 });
     this.zb.elementAura(this.brustF(), d.fenster, 0.9, { n: 3 });
     this.tonBass('wusch', { schwer: 0.3, dauer: 0.2 }, this.brust());
-    n.schritt = (n2, dt) => { if (!n2.aus && n2.t + dt >= n2.dauer) { n2.aus = true; this.buff.konter = 0; h.einmalStop(); } };
+    n.schritt = (n2, dt) => { if (!n2.aus && n2.t + dt >= n2.dauer) { n2.aus = true; this.buff.konter = 0; h.einmalStop(0.4); } };
   }
   konterLos(richtung) {
     const w = this.w, h = w.held, d = this.konterD ?? this.gaben.faehig('konter', FAEHIG.konter), P = this.konterPose();
@@ -633,7 +633,9 @@ export class Faehigkeiten {
       if (fk.ziel) {
         const t = fk.ziel;
         // Eigener Clip: von oben zustechen, Kontakt Bild 7
-        if (this.eigen('Schurke_Schatten')) w.held.spiele('Schurke_Schatten', { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / STICH }); else this.clip('hieb', { tempo: 1.3 });
+        // im Blitzsprung jeder Stich anders (alle treffen bei Bild 7)
+        const [stich, danach] = STICHE[kette ? kette.war.length % STICHE.length : 0];
+        if (this.eigen(stich)) w.held.spiele(stich, { voll: true, ein: 0.02, aus: 0.2, tempo: 7 / 30 / STICH, danach }); else this.clip('hieb', { tempo: 1.3 });
         w.spaeter(STICH, () => { if (!t.tot && t.p.distanceTo(this.fuss()) < 2.6) { this.hieb(t, d.schaden, { richtung: V(Math.sin(blick), 0, Math.cos(blick)), wucht: 1.0, reaktion: 'schwer' }); if (d.blutung && !t.tot) this.dot(t, d.blutung, d.blutDauer, { bild: true }); }
           if (d.el) this.we.tun(d.el, { d, t, von, m: b.clone(), blick, dir: V(Math.sin(blick), 0, Math.cos(blick)), war: kette?.war ?? [] }); });
       } else {

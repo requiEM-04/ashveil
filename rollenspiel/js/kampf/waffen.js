@@ -1133,7 +1133,7 @@ export class Waffen {
         const frei = z.t >= ULTI.los + 0.3;
         if (frei && this.kam.kino) this.kam.kino.frei = true;
         const will = e && (e.taste('KeyW') || e.taste('KeyA') || e.taste('KeyS') || e.taste('KeyD') || e.neu('Space') || e.neu('KeyC') || gedrueckt || rechts);
-        if (frei && will) { this.zauberNun = null; h.einmalStop(); this.kam.kinoEnde(); return; }
+        if (frei && will) { this.zauberNun = null; h.einmalStop(0.4); this.kam.kinoEnde(); return; }
         this.steuerung.mod.tempo = 0; this.steuerung.mod.blick = z.blick;
         if (z.schlag != null && z.t >= z.schlag) { z.schlag = null; h.spiele(GESTE.ulti.clip, { von: GESTE.ulti.bis / 30, voll: true, ein: 0.04, aus: 0.35 }); }
         this.wurzelSchub(z, h.clipZeit(z.clip), dt);
