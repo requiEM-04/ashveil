@@ -96,7 +96,7 @@ export const TRUHENBEUTE = {
   truhe_sperre: { taler: 85, sache: 'wachmantel' }, truhe_anker: { taler: 95, sache: 'fellstiefel' }, truhe_steig: { taler: 105, sache: 'steigeisen' }, truhe_hof24: { taler: 110, sache: 'festrock' }, truhe_gaenge: { taler: 120, sache: 'stimmkragen' }, truhe_steingang: { taler: 130, sache: 'sternenmantel' },
 };
 
-const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+'), R = n => Math.round(n), S1 = n => n.toFixed(1).replace('.', ',');
+const P = n => Math.round(Math.abs(n) * 100) + '\u00a0%', vz = n => (n < 0 ? '−' : '+'), R = n => Math.round(n), S1 = n => n.toFixed(1).replace('.', ',');
 const WORT = {
   schaden: n => `${vz(n)}${P(n)} Schaden`, schutz: n => `${P(n)} weniger Schaden`, lauf: n => `${vz(n)}${P(n)} Lauftempo`, ulti: n => `Ulti lädt ${P(n)} schneller`,
   sieg: n => `Jeder besiegte Gegner heilt ${n}`, taler: n => `${P(n)} mehr Taler`, abkling: n => `Q, E und R ${P(n)} schneller bereit`, rabatt: n => `Waren ${P(n)} billiger`,

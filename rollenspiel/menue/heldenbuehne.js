@@ -19,6 +19,11 @@ const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'em
 const KLASSE = {
   krieger: { waffe: 'schwert', schlag: 1.73 }, schurke: { waffe: 'schwert', schlag: 1.73 }, schuetze: { waffe: 'muskete', schlag: 1.73, breit: 1.35 }, magier: { waffe: 'buch', schlag: 1.9 },
 };
+// Spitze und Knauf (Mündung und Kolben) im Raum des Halters: Mitte der beiden Stirnseiten des Kastens um die Waffe
+function waffenEnden(h) {
+  const b = new THREE.Box3(), i = new THREE.Matrix4(), m = new THREE.Matrix4(); h.updateWorldMatrix(true, true); i.copy(h.matrixWorld).invert(); h.traverse(o => { if (!o.isMesh) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(i, o.matrixWorld))); });
+  const g = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), a = g.x > g.y && g.x > g.z ? 'x' : g.y > g.z ? 'y' : 'z', e = [c.clone(), c.clone()]; e[0][a] = b.min[a]; e[1][a] = b.max[a]; return e;
+}
 const GUERTEL = { lage: [0.219, 0.103, 0.084], dreh: [0.401, -0.06, -1.324], groesse: 0.72 };   // wie kampf/waffen.js: das geschlossene Buch hängt an der Hüfte
 // Farben je Element: licht (Saum, Fugen), hell (heißeste Stelle), pal (Glut im Bilderbuch), rauch (Schwaden)
 const FARBE = {
@@ -76,7 +81,7 @@ export class HeldenBuehne extends ProfilHeld {
     this.nach = new Nachbild(r, leicht);
 
     this.front = FRONT(); this.anzuege = {}; this.alt = null; this.neu = null; this.art = null; this.farben = { ...NEUTRAL };
-    this.platz = { x: 0.5, y: 0.5, b: 0.6, h: 0.8 }; this.sicht = { hoehe: 2.15, mitte: 0.98, neig: 0.10, gier: 0, fov: 27 }; this.soll = { ...this.sicht }; this.platzSoll = { ...this.platz };
+    this.platz = { x: 0.5, y: 0.5, b: 0.6, h: 0.8 }; this.sicht = { hoehe: 2.15, mitte: 0.98, neig: 0.10, gier: 0, fov: 27 }; this.soll = { ...this.sicht }; this.platzSoll = { ...this.platz }; this.raum = [1, 0];
     this.drehung = 0; this.schwung = 0; this.lade = 0; this.ladeSoll = 0; this.tat = null; this.ruck = 0; this.gewaehlt = 0; this.tonwert = 0; this.wechselT = 9; this.herzT = 0; this.warm = 0;
     // alle Stoffe jetzt übersetzen lassen, sonst stockt das Bild, wenn eine Gestalt zum ersten Mal auftaucht
     r.setRenderTarget(this.nach.bild); r.compile(sz, this.kam); r.setRenderTarget(null);
@@ -96,13 +101,21 @@ export class HeldenBuehne extends ProfilHeld {
   kamera(seite) {
     const k = this.kam, s = this.sicht, p = this.platz; if (!s) return;
     const b = this.huelle.clientWidth || 2, h = this.huelle.clientHeight || 2, z = 1 + this.stossZoom(), K = KLASSE[this.jetzt] || {}, hoehe = s.hoehe, mitte = s.mitte + (this.folgt || 0), tan = Math.tan(THREE.MathUtils.degToRad(s.fov / 2));
-    const weit = Math.max(hoehe / (2 * tan * p.h), ((K.breit || 1.2) * (s.hoehe / 2.12) + 0.62 * (this.arme || 0)) / (2 * tan * p.b * seite)) / z, gier = s.gier + (this.kGier || 0), neig = s.neig;
+    const weit = Math.max(hoehe / (2 * tan * p.h), ((K.breit || 1.2) * (s.hoehe / 2.12) + 0.62 * (this.arme || 0)) / (2 * tan * p.b * seite)) / z * this.raum[0], gier = s.gier + (this.kGier || 0), neig = s.neig; this.stand = { weit: weit / this.raum[0], mitte, tan, seite, gier, neig };
     k.fov = s.fov; k.aspect = seite; k.position.set(Math.sin(gier) * Math.cos(neig) * weit, mitte + Math.sin(neig) * weit, Math.cos(gier) * Math.cos(neig) * weit);
     if (k.position.y < 0.12) k.position.y = 0.12;
     k.lookAt(0, mitte, 0); k.setViewOffset(b, h, -(p.x - 0.5) * b, -(p.y - 0.5) * h, b, h);
     if (this.wackel) { k.position.x += this.wackel.x; k.position.y += this.wackel.y; k.rotation.z += this.wackel.z; }
     k.updateMatrixWorld(true); this.nach?.u.mitte.value.set(p.x, 1 - p.y);
     this.kulisse?.u.seite && (this.kulisse.u.seite.value = seite, this.kulisse.u.mitte.value.set(0.40 - (p.x - 0.5) * 0.10 + gier * 0.12, 0.50 + neig * 0.2), this.kulisse.u.zoom.value = 1.04 + (2.12 - s.hoehe) * 0.12 + this.stossZoom() * 0.5);
+  }
+  // Nichts abschneiden: Reichen Hände oder Waffe über den Bildrand, geht die Kamera so weit zurück wie nötig und kommt danach langsam wieder
+  raumLassen(dt) {
+    const S = this.stand, A = this.neu || this.alt, p = this.platz, R = this.raum; if (!S || !A || dt <= 0) return; const cg = Math.cos(S.gier), sg = Math.sin(S.gier), cn = Math.cos(S.neig), sn = Math.sin(S.neig), RAND = 0.05; let d = 0;
+    const nimm = v => { const y0 = v.y - S.mitte, z = (v.x * sg + v.z * cg) * cn + y0 * sn, x = v.x * cg - v.z * sg, y = y0 * cn - (v.x * sg + v.z * cg) * sn; d = Math.max(d, z + Math.abs(x) / (2 * (x > 0 ? 1 - p.x : p.x) - RAND) / (S.tan * S.seite), z + Math.max(0, y) / (2 * p.y - RAND) / S.tan); };
+    for (const n of ['Middle4L', 'Middle4R', 'WristL', 'WristR']) { const k = this.dar?.k[n]; if (k) nimm(k.getWorldPosition(_v)); }
+    const h = A.halter; if (h && KLASSE[this.jetzt]?.waffe !== 'buch') for (const e of h.userData.enden ||= waffenEnden(h)) nimm(_v.copy(e).applyMatrix4(h.matrixWorld));
+    const ziel = klemm(d / S.weit, 1, 1.7), k = ziel > R[0] ? 16 : 1.3, a = R[0] - ziel, b = (R[1] + k * a) * dt, e = Math.exp(-k * dt); R[0] = ziel + (a + b) * e; R[1] = (R[1] - k * b) * e;
   }
   stossZoom() { return this.zoomPuls || 0; }
   // Mit dem Finger drehen
@@ -218,8 +231,8 @@ export class HeldenBuehne extends ProfilHeld {
     // Kamera und Platz folgen weich
     const w = 1 - Math.exp(-dt * (T ? 5 : 3.2)); for (const k in this.soll) this.sicht[k] = misch(this.sicht[k], this.soll[k], w); for (const k in this.platzSoll) this.platz[k] = misch(this.platz[k], this.platzSoll[k], w);
     this.lade += (this.ladeSoll - this.lade) * (1 - Math.exp(-dt * (this.ladeSoll > this.lade ? 14 : 4))); const h = T ? (T.t < TAT.knall ? 1 : 0) : this.lade;
-    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass die Hände im Bild bleiben
-    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - glatt(TAT.knall + 1.3, TAT.knall + 2.4, T.t)) : 0;
+    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass Hände, Waffe und Schwingen bis zum Ende im Bild bleiben
+    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - glatt(TAT.zurueck + 0.1, TAT.zurueck + 1.1, T.t)) : 0;
     this.farbeFolgen(dt); this.aufglimmen = Math.max(0, (this.aufglimmen || 0) - dt * 1.1); this.gewaehlt += dt; this.ruck *= Math.exp(-dt * 4.2);
     if (f && this.alt) this.figurSchritt(dt, t, h, T);
     this.wirkung(dt, t, h, T);
@@ -232,6 +245,7 @@ export class HeldenBuehne extends ProfilHeld {
     D.bild(dt, { h, schau, schauG, beben: T ? (k < 0 ? 1.1 : 0.7 * Math.exp(-k * 1.6) + (this.art === 'grabeserde' ? 0.5 * glatt(1.2, 1.6, k) * (1 - glatt(2.2, 3.0, k)) : 0)) : h * h * 0.9, eng: T ? (k < 0 ? 1 : glatt(TAT.zurueck - TAT.knall, TAT.zurueck - TAT.knall + 0.1, k) * (1 - glatt(4.7, 5.2, k)) * 0.7) : 0, weit: T && k > 0 ? 1 - glatt(1.0, 1.5, k) + 0.4 * glatt(2.9, 3.3, k) * (1 - glatt(3.9, 4.2, k)) : 0 });
     for (const A of [this.alt, this.neu]) if (A?.miene) { const m = D.mimik; A.miene.miWert.value.set(m.lid, m.braue, m.gier, m.nick); A.miene.miZorn.value = m.zorn; }
     this.drehteller.updateMatrixWorld(true); (this._brust ||= new THREE.Vector3()); (f.brust || f.innen).getWorldPosition(this._brust); this._brust.y += 0.05; { const z = klemm((this._brust.y - 0.05 - (this.brustRuhe || 1.3)) * 0.62, -0.34, 0.34); this.folgt = misch(this.folgt || 0, Math.abs(z) < 0.02 ? 0 : z, 1 - Math.exp(-dt * 6)); }
+    this.raumLassen(dt);
     if (dt > 0) { this.stoffLauf(this.alt, dt); if (this.neu) this.stoffLauf(this.neu, dt); }
     // Wechsel der Klasse: von oben nach unten vergehen, von unten nach oben erscheinen (Front der alten Hülle)
     fr.frZeit.value = t; if (this.wechselT < 9) {
