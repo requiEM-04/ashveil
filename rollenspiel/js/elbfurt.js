@@ -23,7 +23,7 @@ import { Lichtstreifen } from './lichtstreifen.js?v=n0.130';
 import { Schneefall } from './kampf/schneefall.js?v=n0.130';
 import { gemerkt, merken } from './feldzug/lage.js?v=n0.130';
 import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.130';
-import { geraetLaden, ueberziehen, einfaerben, WACHROCK } from './kampf/ueberzug.js?v=n0.130';
+import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.130';
 import { clipDateienDazu, Held } from './held.js?v=n0.130';
 import { figurAnziehen } from './figuren56.js?v=n0.130';
 import { verlassenErlauben } from './browser_tasten.js?v=n0.130';
@@ -86,6 +86,7 @@ export async function laden() {
   if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
   if (D.marker.gruppen?.some(G => G.plaetze.some(p => /^(laeufer|nachtgaenger)$/.test(p.art || G.art)))) clipDateienDazu('clips/laeufer_clips.glb');
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
+  if (D.marker.knien) clipDateienDazu('clips/knien.glb');   // einer sitzt am Ende auf den Fersen im Schnee (Insel 24)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(pfad(D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
   if (u.length !== h.nx * h.nz) throw new Error((h.datei || 'hoehe.r16') + ' hat ' + u.length + ' statt ' + h.nx * h.nz + ' Werte');
@@ -741,6 +742,12 @@ const NPC = {
   sprecherin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.92, farben: { stoff: '#4a3428', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Heiler', 'Idle'] },
   // Insel 23: die Rabenwächterin, wenn sie aufgegeben hat
   ragna: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#6a1a20', leder: '#2a2119', messing: '#8a7a55', haar: '#3a3430' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  // Insel 24: Hedda, die Erste des Hofs, Torunns Sohn Mikkel, ein Deserteur aus dem Heer, die Weberin Aline und der Koch Berend
+  hedda: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97, farben: { stoff: '#8a5a24', leder: '#2a2119', messing: '#c9a24a', haar: '#8a7f70' }, stand: ['Leute_Heiler', 'Idle'] },
+  mikkel: { farben: { stoff_wams: '#6a1a20', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  deserteur: { farben: { stoff_wams: '#4a3a30', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Leute_Verschraenkt', 'Idle_3'] },
+  weberin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.93, farben: { stoff: '#3c4a5a', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  berend: { farben: { stoff_wams: '#7a6a4a', stoff_hose: '#34312c', strumpf: '#4b463e', leder: '#2a2119', metall: '#55534e', leinen: '#c2b9a5' }, stand: ['Leute_Haendler', 'Idle'] },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   wachtmeister: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -768,6 +775,8 @@ const FIGUR = {
   torunn: { datei: 'margarete', groesse: 0.96, ton: [1.9, 2.5, 2.8], haut: 1.02, pelz: ['mantel_margarete'] }, eskil: { datei: 'haendler', groesse: 0.99, ton: [1.25, 1.5, 1.8], haut: 1 }, sprecherin: { datei: 'margarete', groesse: 0.91, ton: [4.2, 3.0, 2.2], haut: 1 },
   sitzt_pelz: { datei: 'knecht', groesse: 0.98, ton: [0.8, 0.82, 0.88], haut: 1, pelz: ['kragen_knecht'] }, wartet_frau: { datei: 'margarete', groesse: 0.92, ton: [2.8, 2.6, 2.6], haut: 1.04, pelz: ['mantel_margarete'] }, wartet_mann: { datei: 'kanonier', groesse: 0.99, ton: [0.72, 0.70, 0.72], haut: 1.02, pelz: ['mantel_kanonier'] },
   ragna: { datei: 'margarete', groesse: 0.98, faerben: WACHROCK, pelz: ['mantel_margarete'] },   // Insel 23
+  hedda: { datei: 'margarete', groesse: 0.95, ton: [1.75, 1.08, 0.56], haut: 1.03 }, mikkel: { datei: 'stadtwache', groesse: 1.0, faerben: WACHROCK_STOFF, haut: 1.02 }, deserteur: { datei: 'soeldner', groesse: 0.98, ton: [0.92, 0.8, 0.7], haut: 1 },   // Insel 24
+  weberin: { datei: 'ilka', groesse: 0.92, faerben: { Kleidung: [0.85, 1.5, 2.0, 2.7] } }, berend: { datei: 'heiler', groesse: 1.02, ton: [1.35, 1.05, 0.72], haut: 1.05 },
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' }, buergerin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 1.25, 0.95], haut: 0.96 },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
@@ -1563,7 +1572,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       mengeTakt = 0.25;
       for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
       const nahe = menge.filter(m => !m.fort && m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).filter((m, i) => i < VORRAT || (i < HOECHSTENS && m.ab < IMMER));
-      for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
+      for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, !v.f.fort); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
       for (const m of nahe) {
         if (m.v) continue;
         const v = vorrat.find(x => !x.f && x.art === m.art) || vorrat.find(x => !x.f && !x.neu);
@@ -1649,6 +1658,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       let ziel = 0, zu = 0, drin = false;
       for (const r of M.drinnen) {
         if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
+        if (r.first && fuss.y > r.first.y - Math.abs(fuss.z - r.first.z) * r.first.neigung - 0.9) continue;   // first { y, z, neigung }: Satteldach, wer obendrauf steht, ist draußen (Insel 24)
         if (r.ego !== false) drin = true;   // hohe Räume (Insel 14): dunkel, aber die Kamera bleibt hinter dem Helden
         const tief = Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)); if (r.zu) zu = Math.max(zu, tief);   // zu: hier scheint nie die Sonne, auch wenn hell steigt (die Schatten reichen nicht durch den ganzen Raum)
         ziel = Math.max(ziel, tief * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)

@@ -3,7 +3,7 @@
 // Kerbholz und der Ankerträger sind erfunden (namen.js).
 import { NAMEN } from '../namen.js?v=n0.130';
 const { eskil: ES } = NAMEN;
-const fertig = L => L.merke('w22_bericht'), zwei = L => L.merke('w23_bericht');
+const zwei = L => L.merke('w23_bericht');
 
 // Im Bootshaus: An der Wand hängt für jeden, der zahlt, ein Kerbholz
 export const kerbholz = {

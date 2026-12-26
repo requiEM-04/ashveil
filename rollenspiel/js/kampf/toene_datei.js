@@ -91,6 +91,8 @@ const LISTE = {
   // Der Rabenstieg (region3/werkzeug/ton/steig_ton.py): Raben, der Pfiff der Wächterin, das Schneebrett bricht (0 s), die Lawine kommt (voll nach 1,3 s), Böe (1,5 s Anschwellen, dann 1,3 s voll)
   raben_auf: ['raben_auf', 3, 0.63], raben_pfiff: ['raben_pfiff', 2, 0.15], raben_schwarm: ['raben_schwarm', 1, 0.71], raben_stoss: ['raben_stoss', 2, 0.68],
   lawine_knack: ['lawine_knack', 2, 1.20], lawine_rollt: ['lawine_rollt', 2, 0.84], steig_boe: ['steig_boe', 2, 0.39],
+  // Der Küstenhof (region3/werkzeug/ton/hof_ton.py): die Hofglocke, ausgeblasene Kerzen, die schwere Tür fällt zu, ein Eisenring bricht
+  hofglocke: ['hofglocke', 2, 0.88], kerze_aus: ['kerze_aus', 3, 0.48], tuer_faellt: ['tuer_faellt', 2, 1.13], ring_bricht: ['ring_bricht', 2, 1.50],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn

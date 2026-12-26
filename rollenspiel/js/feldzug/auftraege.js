@@ -19,6 +19,11 @@ export const AUFTRAEGE = {
     ziel: L => L.merke('w23_bericht') ? null : L.merke('w23_feuer') ? 'Entscheide mit Ragna oben am Feuer über den Steig' : L.merke('w23_waechterin') ? 'Zünde das Steigfeuer oben am Rabenfels an' : 'Steig durch Rinne, Sims und Eisfall hinauf zum Rabenfels',
     schritte: [['Den Rabenstieg erreichen', war(23)], ['Die Rabenwächterin besiegen', ist('w23_waechterin')], ['Das Steigfeuer anzünden', ist('w23_feuer')], ['Mit Ragna über den Steig entscheiden', ist('w23_bericht')]],
   },
+  hof: {
+    name: 'Der Küstenhof', haupt: true,
+    ziel: L => L.merke('w24_bericht') ? null : L.merke('w24_entschieden') ? 'Zünde den Feuerkorb auf dem Glockenturm an' : L.merke('w24_mikkel') ? 'Sprich mit Mikkel am Brunnen' : L.merke('w24_glocke') ? 'Nimm dem Entfesselten die vier Eisenringe ab' : L.merke('w24_halle') ? 'Läute die Glocke auf dem Turm. Der Weg führt über die Dächer' : L.merke('w24_mitternacht') ? 'Bring die Nachtgänger in der Halle zum Schweigen. Feuer hält sie fern' : L.gesagt('hedda.erst') ? (['w24_kette', 'w24_betten', 'w24_kerben'].filter(m => L.merke(m)).length >= 2 ? 'Bleib bei Hedda in der Halle bis Mitternacht' : 'Sieh dich um: Schmiede, Betten, Kerbpfosten') : 'Geh in die Halle und finde heraus, wer hier das Sagen hat',
+    schritte: [['Den Küstenhof erreichen', war(24)], ['Zwei Spuren finden', L => ['w24_kette', 'w24_betten', 'w24_kerben'].filter(m => L.merke(m)).length >= 2], ['Bis Mitternacht bleiben', ist('w24_mitternacht')], ['Den Entfesselten besiegen', ist('w24_mikkel')], ['Das Hoffeuer anzünden', ist('w24_feuer')]],
+  },
   linie: {
     name: 'Zwei Feuer in einer Linie',
     ziel: L => L.merke('w22_feuer', 'w23_feuer') ? null : L.merke('w22_feuer') ? 'Zünde das zweite Leuchtfeuer oben am Rabenstieg an' : 'Zünde das Leuchtfeuer am Ankerplatz an',

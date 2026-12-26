@@ -134,7 +134,7 @@ export class Gespraech {
   waehlen(nr) {
     const A = this.an, w = A?.stand === 'wahl' && A.wahlen[nr]; if (!w || performance.now() - A.seit < 220) return;
     const { a, marke } = w;
-    if (a.probe) return this.wurf(a, marke);
+    if (a.probe) { if (a.dann) A.dann = a.dann; return this.wurf(a, marke); }
     if (a.immer) this.zeigen(this.lage.wirken(wert(a.tu, this.lage)));
     else this.lage.gesagt(marke) || (a.tu ? this.folgen(wert(a.tu, this.lage), marke) : this.lage.sagen(marke));
     if (a.dann) A.dann = a.dann;

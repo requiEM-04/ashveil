@@ -34,7 +34,7 @@ export const lotse = {
 // Vor dem Kampf ruft man zu ihr hinauf, sie steht im Erker über dem Tor. Danach steht sie unten davor
 export const wache = {
   ...person(TO),
-  anfang: [[L => L.merke('w22_torunn') && !L.gesagt('torunn.holz'), 'holz'], [L => fertig(L) && (L.merke('w21_versprochen') || L.gesagt('torunn.nein')), 'fertig'], [L => fertig(L) && L.stufe('sohn'), 'nochmal'], [fertig, 'sohn'], [L => L.gesagt('torunn.erst'), 'wieder'], 'erst'],
+  anfang: [[L => L.merke('w24_entschieden') && L.stufe('sohn') && !L.merke('w24_torunn'), 'kind'], [L => L.merke('w24_torunn'), 'kind_wieder'], [L => L.merke('w22_torunn') && !L.gesagt('torunn.holz'), 'holz'], [L => fertig(L) && (L.merke('w21_versprochen') || L.gesagt('torunn.nein')), 'fertig'], [L => fertig(L) && L.stufe('sohn'), 'nochmal'], [fertig, 'sohn'], [L => L.gesagt('torunn.erst'), 'wieder'], 'erst'],
   knoten: {
     erst: {
       tu: { merke: 'kennt_torunn', stufe: { sperre: 'gehoert' } },
@@ -72,6 +72,24 @@ export const wache = {
     warum: { z: [['weg', 'Er war jung und hatte Hunger. Hier haben alle Hunger.']], zu: 'bitte' },
     wahr: { tu: { merke: 'w21_wahrheit', geben: { xp: 40 } }, z: [['senken', 'Er schlief auf Wache ein, neben dem Kohlebecken. Ein Boot ist verbrannt.'], ['ruhig', 'Ich sagte, er soll mir aus den Augen gehen.'], ['weg', 'Er hat gehorcht. Das hat er sonst nie getan.']], zu: 'bitte' },
     ja: { tu: { merke: 'w21_versprochen' }, z: [['nicken', 'Er hat meine Nase und zwei linke Hände. Ihr erkennt ihn.'], ['ruhig', 'Sagt ihm, sein Platz auf der Wache ist frei.']] },
+    // Die Nachricht vom Küstenhof (Insel 24): Mikkel lebt, ist fort oder tot
+    kind: {
+      z: [['ruhig', 'Ihr kommt vom Hof. Und Ihr kommt allein.']],
+      a: [
+        { t: 'Er lebt. Er weiß nur nicht mehr, wer er ist.', wenn: L => L.merke('w24_mikkel_frei') && !L.merke('w24_weiss'), tu: { merke: 'w24_torunn', geben: { xp: 220 }, ruf: { stadt: 1 } }, zu: 'lebt' },
+        { t: 'Er lebt. Und er weiß Euren Namen.', wenn: L => L.merke('w24_mikkel_frei', 'w24_weiss'), tu: { merke: 'w24_torunn', geben: { xp: 260 }, ruf: { stadt: 2 } }, zu: 'weiss' },
+        { t: 'Ich habe ihn gehen lassen. Er wusste nicht, wohin.', wenn: L => L.merke('w24_mikkel_fort'), tu: { merke: 'w24_torunn', geben: { xp: 180 } }, zu: 'fort' },
+        { t: 'Er ist tot. Durch meine Hand.', wenn: L => L.merke('w24_mikkel_tot'), tu: { merke: 'w24_torunn', geben: { xp: 180 }, ruf: { stadt: -1 } }, zu: 'tot' },
+        { t: 'Ich habe ihn nicht gefunden.', wenn: L => L.merke('w24_mikkel_tot'), tu: { merke: ['w24_torunn', 'w24_gelogen'] }, zu: 'gelogen' },
+        { t: 'Gleich. Gebt mir einen Augenblick.', zu: null },
+      ],
+    },
+    lebt: { z: [['senken', 'Dann sage ich es ihm noch einmal. Alles, von vorn.'], ['ruhig', 'Den letzten Satz lasse ich diesmal weg.']] },
+    weiss: { z: [['weg', 'Meinen Namen. Nicht das Boot?'], ['nicken', 'Gut. Dann lasse ich heute Nacht Licht an. Das kann er.']] },
+    fort: { z: [['ruhig', 'Er lief schon als Kind einfach los. Wir fanden ihn immer am Wasser.'], ['senken', 'Ich sehe jeden Abend hinunter. Das tue ich sowieso.']] },
+    tot: { z: [['ruhig', 'Danke, dass Ihr es selbst sagt.'], ['weg', 'Geht jetzt durch das Tor. Ich möchte es hinter Euch zumachen.']] },
+    gelogen: { z: [['nicken', 'Nicht gefunden. Ja.'], ['ruhig', 'Ihr habt Schnee an den Knien. Aber gut. Nicht gefunden.']] },
+    kind_wieder: { z: [['ruhig', L => L.eins('w24_mikkel_tot') ? 'Das Tor ist offen. Mehr brauchen wir beide nicht zu sagen.' : 'Sein Platz ist noch frei. Ich habe die Decke ausgeschüttelt.']] },
     // Eskils Kerbholz vom Ankerplatz (Insel 22)
     holz: { tu: { ruf: { stadt: 1 }, geben: { xp: 60 }, merke: 'w22_torunn_weiss' }, z: [['senken', 'Eskils Zeichen. Ich kannte es schon.'], ['ruhig', 'Sieben Leute, und alle leben. Dafür hätte ich auch ein Fass gegeben.'], ['nicken', 'Sagt ihm, er darf weiter hier durch. Und er soll aufhören, mir Fisch zu schenken.']] },
     nein: { z: [['nicken', 'Gut. Das ist die erste ehrliche Antwort heute.'], ['ruhig', 'Wenn Ihr ihn trotzdem seht: Sein Platz auf der Wache ist frei.']] },
