@@ -27,7 +27,7 @@ const STOFFE = {
   stein_k:      { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.2, ton: [0.95, 0.93, 0.92] },
   boden_k:      { tex: 'stein', uv: 1.2, gross: 1.9, norm: 1.3, moos: 0.3, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.92, 0.89, 0.85], flecken: 0.7 },
   platten:      { tex: 'platten', uv: 1, gross: 2.6, norm: 1.2, moos: 0.35, fuss: 0, fahnen: 0 },
-  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75 },
+  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75, schnee: 0.34 },
   putz:         { tex: 'putz', gross: 3.4, norm: 0.9, moos: 0.12, fuss: 0.8, flecken: 0.35, fahnen: 0.5, ton: [1.4, 1.34, 1.24] },
   lehm:         { tex: 'lehm', gross: 2.6, norm: 1, moos: 0.1, fuss: 0.7, fahnen: 0.4, ton: [1.1, 1.04, 0.98] },
   holz:         { tex: 'holz', gross: 0.95, norm: 1.1, moos: 0.18, fuss: 0.4, flecken: 0.35 },
@@ -204,8 +204,8 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   // Moos: auf Oberseiten, am Fuß und zuerst in den Fugen
   const mo = mitMoos && !SCHNEE ? smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos)) : null;
   if (mo) c = mix(c, mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5))), mo.mul(0.85));
-  const liegt = SCHNEE && !kulisseBau(name) ? s.schnee ?? 1 : 0;
-  const sn = liegt ? smoothstep(0.44, 0.74, normalWorldGeometry.y.add(r1.g.sub(0.5).mul(0.55)).add(h.sub(0.5).mul(0.16)).sub((1 - liegt) * 0.3)).mul(bunt ? smoothstep(0.25, 0.75, vertexColor().a) : 1) : null;
+  const liegt = SCHNEE && !kulisseBau(name) ? s.schnee ?? 1 : 0;   // Tuch zählt nach der Seite, die man sieht: von innen liegt am Zeltdach kein Schnee
+  const sn = liegt ? smoothstep(0.44, 0.74, (s.durch ? normalWorldGeometry.y.mul(faceDirection) : normalWorldGeometry.y).add(r1.g.sub(0.5).mul(0.55)).add(h.sub(0.5).mul(0.16)).sub((1 - liegt) * 0.3)).mul(bunt ? smoothstep(0.25, 0.75, vertexColor().a) : 1) : null;
   if (sn) c = mix(c.mul(0.92), vec3(0.62, 0.675, 0.75).mul(r1.r.mul(0.22).add(0.86)), sn.mul(0.97));
   m.colorNode = c;
   let rau = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo ? mo.mul(0.2) : 0).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass

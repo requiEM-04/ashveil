@@ -3,7 +3,12 @@
 const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
-  // Dritter Akt (Kaltfjord)
+  // Dritter Akt (Kaltfjord), Auftakt im verschneiten Lager
+  winter: {
+    name: 'Die leeren Zelte', haupt: true,
+    ziel: L => L.merke('besucht_21') ? null : L.merke('fjord_zusage') ? 'Brich am Reisewagen nach Norden auf' : L.merke('winter_gehoert') ? 'Geh zu Yahya an den Kartentisch' : L.merke('winter_lager') ? (L.merke('winter_zelt') ? (L.merke('kennt_ilka') && !L.merke('ilka_weg') ? 'Setz dich zu Ilka ans Lagerfeuer' : 'Frag Bruder Konrad, wohin sie gegangen sind') : 'Sieh in die offenen Zelte hinter dem Zelt des Feldherrn') : 'Kehr ins Lager an der Elbfurt zurück',
+    schritte: [['Ins Lager zurückkehren', ist('winter_lager')], ['In die offenen Zelte sehen', ist('winter_zelt')], ['Hören, wohin alle gegangen sind', ist('winter_gehoert')], ['Yahyas Karte ansehen', ist('fjord_zusage')], ['In den Kaltfjord aufbrechen', war(21)]],
+  },
   sperre: {
     name: 'Drei Feuer im Kaltfjord', haupt: true,
     ziel: L => L.merke('w21_bericht') ? null : L.merke('w21_sperre') ? 'Entscheide vor dem offenen Tor über die neun Wartenden' : 'Steig auf die Sperre und zünde die drei Leuchtfeuer an',

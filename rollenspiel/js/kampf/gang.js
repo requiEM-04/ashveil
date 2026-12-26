@@ -94,7 +94,7 @@ export class Gang {
   rechnen(dt) {
     const lebend = this.H.filter(h => !h.tot), Z = this.zug_, G = this.gitter.sued;
     // Das südliche Gitter fällt erst, wenn alle, die noch stehen, im Rundgang sind
-    if (this.kampf && !this.tot) { const drin = lebend.length && lebend.every(h => h.fuss.z < G.m.p[2] - 1.3); if (drin && !G.zu && this.uhr - (this.kampfT ?? 0) > 0.6) { this.gitterStellen('sued', true); this.einmal('gitter'); } else if (!drin && lebend.length && G.zu) this.gitterStellen('sued', false); }
+    if (this.kampf && !this.tot) { const drin = lebend.length && lebend.every(h => h.fuss.z < G.m.p[2] - 1.3); if (drin && !G.zu && this.uhr - (this.kampfT ?? 0) > 0.2) { this.gitterStellen('sued', true); this.einmal('gitter'); } else if (!drin && lebend.length && G.zu) this.gitterStellen('sued', false); }
     this.fahrten.forEach((f, i) => {
       const m = f.m; if (f.lage === 0) { if (Z.zustand !== 'ruht' || i && this.fahrten[i - 1].lage === 1 || this.zieht >= 0) return; const [x, z, r, y0, y1] = m.ab; if (lebend.some(h => Math.hypot(h.fuss.x - x, h.fuss.z - z) < r && h.fuss.y > y0 && h.fuss.y < y1)) this.fahrtBeginnt(f); return; }
       if (f.lage === 1 && f.t >= m.vor) { if (Z.vorbeiziehen(m.bahn, { tempo: m.tempo, schaden: m.schaden, ende: () => this.fahrtEnde(f) })) { f.lage = 2; f.t = 0; } }

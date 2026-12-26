@@ -86,10 +86,12 @@ export const waren = {
       a: [
         { t: 'Zeigt mir, was Ihr habt.', dann: 'markt_fjord', zu: null },
         { t: 'Geht das auch billiger?', wenn: L => !L.eins('w22_feilschen_gut', 'w22_behalten'), probe: ['wille', 9], dazu: [['Er ist Euch etwas schuldig', 1, L => L.eins('w22_eskil', 'w22_verbrannt')]], marke: 'feilschen', gut: 'billiger', schlecht: 'teurer' },
-        { t: 'Wie komme ich zum Küstenhof?', zu: 'weg' },
+        { t: 'Ich will weiter.', zu: 'weiter' },
         { t: 'Bis später.', zu: null },
       ],
     },
+    // Zurück an die Elbe: die Fahrt macht nord.js
+    weiter: { z: [['ruhig', 'Weiter hinein oder wieder hinaus? Bei mir geht beides. Eins davon ungern.']], a: [{ t: 'Wie komme ich zum Küstenhof?', zu: 'weg' }, { t: 'Bringt mich zurück an die Elbe.', dann: 'reise_lager', zu: null }, { t: 'Erst einmal nirgends.', zu: 'nabe' }] },
     billiger: { tu: { merke: 'w22_feilschen_gut' }, z: [['nicken', 'Weil Ihr es seid. Und weil mir gerade so leicht ums Herz ist.']], zu: 'nabe' },
     teurer: { tu: { merke: 'w22_feilschen_schlecht' }, z: [['nein', 'Ich habe heute aufgehört, zu allem Ja zu sagen. Ihr seid der Erste, der es merkt.']], zu: 'nabe' },
     weg: { z: [['zeigen', L => zwei(L) ? 'Am Hafenkopf vorbei nach Norden, immer beide Feuer im Rücken.' : 'Erst hinauf zum Rabenstieg. Ohne das zweite Feuer findet Ihr die Rinne nicht.'], ['mahnen', L => zwei(L) ? 'Und esst dort nichts.' : 'Aber die Rinne findet Euch.']], zu: 'nabe' },

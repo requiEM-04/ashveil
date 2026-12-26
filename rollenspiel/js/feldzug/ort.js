@@ -10,6 +10,8 @@ const S = () => bereich('ort', LEER);
 const gemerkt = m => !!bereich('welt').merke?.[m];
 export const offenerOrt = insel => REGIONEN.some(r => r.offen !== false && r.inseln.includes(String(insel)));
 export const ortsname = insel => window.ladebild?.ort(insel) || 'Insel ' + insel;
+// Zwischen dem zweiten und dem dritten Akt liegt Schnee an der Elbe: eigenes Ladebild für das Lager (ladebild.js, Welt dazu in leute.js, langerWinter)
+if (window.ladebild) window.ladebild.winter = () => gemerkt('akt2_ende') && !gemerkt('akt3_ende') && offenerOrt(21);
 const bekannt = () => REGIONEN.flatMap(r => r.inseln).filter(i => offenerOrt(i) && gemerkt('besucht_' + i));
 
 // { insel, von, an } oder null, solange der Held noch nicht aufgebrochen ist

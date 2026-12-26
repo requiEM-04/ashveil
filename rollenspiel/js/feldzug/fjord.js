@@ -17,7 +17,7 @@ export function fjord(k) {
   const L = E.lage, B = k.boss, M = k.marker, licht = k.gruppe?.userData.irrlicht, F = () => k.steuerung.fuss;
   const denker = (insel, texte) => n => { const m = `gedanke_w${insel}_${n}`; if (!L.merke(m)) { merken(m); const t = texte[n]; E.sagen(typeof t === 'function' ? t(L) : t); } };
   E.aktion('markt_fjord', () => k.dienste.markt?.({ name: 'Eskils Kisten', ort: 'fjord', preis: L.merke('w22_behalten') ? 0.9 : L.merke('w22_feilschen_gut') ? 0.85 : L.merke('w22_feilschen_schlecht') ? 1.1 : 1 }));
-  norden(L);
+  norden(L, M);
   if (I === '21') return sperre({ k, E, L, B, M, H, licht, F, denken: denker(21, GEDANKEN21) });
   if (I === '22') return ankerplatz({ k, E, L, B, M, H, licht, F, denken: denker(22, GEDANKEN22) });
   if (I === '23') return rabenstieg({ k, E, L, B, M, H, licht, F, denken: denker(23, GEDANKEN23) });
@@ -34,7 +34,9 @@ const umstellen = bilder => (f, o) => {
 };
 
 // Ankerplatz und Rabenstieg gehen in beliebiger Reihenfolge, erst nach beiden ist der Weg zum Küstenhof frei, nach dem Hof der zu den Felsgängen, nach dem Feuer im Fels der hinab zum Steingang
-const norden = L => { if (L.merke('w22_bericht', 'w23_bericht') && !L.merke('w24_offen')) merken('w24_offen'); if (L.merke('w24_bericht') && !L.merke('w25_offen')) merken('w25_offen'); if (L.merke('w25_bericht') && !L.merke('w26_offen')) merken('w26_offen'); };
+// Der Ausgang auf der Insel selbst fragt den Marker (elbfurt.js uebergaengeBauen, wenn), sonst ginge er erst beim nächsten Besuch auf
+const WEGE = [['w24_offen', 'w22_bericht', 'w23_bericht'], ['w25_offen', 'w24_bericht'], ['w26_offen', 'w25_bericht']];
+const norden = (L, M) => { for (const [weg, ...nach] of WEGE) if (!M[weg] && (L.merke(weg) || L.merke(...nach))) { merken(weg); M[weg] = true; } };
 
 // Sieht der Spieler eine Stelle gerade? Wer umgestellt wird, wird es nur, solange keiner hinsieht
 const blickfeld = k => {
@@ -124,7 +126,7 @@ function ankerplatz({ k, E, L, B, M, H, licht, F, denken }) {
   H.schritt = (dt, spielt) => {
     if (!spielt) return; uhr += dt; if (uhr > 3.5 && !fertig()) denken('ankunft');
     if (uhr > 8.5 && !L.stufe('anker')) E.folgen({ stufe: { anker: 'gehoert' } });
-    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); norden(L); if (!B) return; const p = F();
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); norden(L, M); if (!B) return; const p = F();
     if (!wach && B.lampeAn) { wach = true; denken('lampe'); }
     if (B.feuerAn && da(eskil) && !fertig() && (wartet += 0.4) > 3) denken('eskil');
     if (B.besiegt) { if (!L.merke('w22_anker')) merken('w22_anker'); if (!fertig() && !B.feuerAn) denken('klar'); if (B.feuerAn && !L.merke('w22_feuer')) merken('w22_feuer'); }
@@ -170,7 +172,7 @@ function rabenstieg({ k, E, L, B, M, H, licht, F, denken }) {
   H.schritt = (dt, spielt) => {
     if (!spielt) return; uhr += dt; if (uhr > 3.5 && !fertig()) denken('ankunft');
     if (uhr > 8.5 && !L.stufe('steig')) E.folgen({ stufe: { steig: 'gehoert' } });
-    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); norden(L); if (!B) return; const p = F();
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); norden(L, M); if (!B) return; const p = F();
     if (B.feuerAn && !brennt()) { merken('w23_feuer'); denken(L.merke('w22_feuer') ? 'zwei' : 'eins'); }
     if (B.besiegt && !L.merke('w23_waechterin')) { merken('w23_waechterin'); denken('frei'); }
     if (!B.besiegt) {
@@ -239,7 +241,7 @@ function kuestenhof({ k, E, L, B, M, H, licht, F, denken }) {
       if (!L.merke('w24_mikkel')) merken('w24_mikkel'); knien(); if (kniet && !L.merke('w24_entschieden')) denken('frei'); if (L.eins('w24_mikkel_fort', 'w24_mikkel_tot') && da(fig.mikkel) && !E.offen() && !L.merke('w24_mikkel_frei')) { stellen(fig.mikkel, null); kniet = true; }
       if (treppe && L.merke('w24_entschieden')) zumBrunnen();
       if (L.merke('w24_entschieden') && !B.feuerAn) denken('korb');
-      if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w24_feuer', 'w24_bericht'], stufe: { hof: 'frei' }, geben: { xp: 300 }, chronik: 'Auf dem Glockenturm des Küstenhofs brennt ein Feuer. Der Hof ist leer, sie sind alle zum Berg gegangen.' }); denken('feuer'); norden(L); }
+      if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w24_feuer', 'w24_bericht'], stufe: { hof: 'frei' }, geben: { xp: 300 }, chronik: 'Auf dem Glockenturm des Küstenhofs brennt ein Feuer. Der Hof ist leer, sie sind alle zum Berg gegangen.' }); denken('feuer'); norden(L, M); }
     }
   };
   return H;
@@ -285,7 +287,7 @@ function felsgaenge({ k, E, L, B, M, H, licht, F, denken }) {
     if (sieg == null) { sieg = uhr; if (!L.merke('w25_zug')) merken('w25_zug'); }
     if (!fertig() && uhr - sieg > 4) denken('still'); if (!L.merke('w25_zeichen') && uhr - sieg > 11 && nah(-6, -76, 13)) denken('leuchtet'); if (p.z < -113) denken('fenster');
     if (L.eins('w25_ring_gelassen') || L.verderbnis >= 2) { if (!L.merke('w25_stimme') && p.z < -98) { merken('w25_stimme'); E.sagen(STIMME25(L), 'Eine Stimme'); } }
-    if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w25_feuer', 'w25_bericht'], stufe: { gaenge: 'frei' }, geben: { xp: 340 }, chronik: 'Im Felsfenster über dem Fjord brennt ein Feuer. Darunter steht das Tor.' }); denken('feuer'); norden(L); }
+    if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w25_feuer', 'w25_bericht'], stufe: { gaenge: 'frei' }, geben: { xp: 340 }, chronik: 'Im Felsfenster über dem Fjord brennt ein Feuer. Darunter steht das Tor.' }); denken('feuer'); norden(L, M); }
   };
   return H;
 }
