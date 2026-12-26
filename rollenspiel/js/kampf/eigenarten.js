@@ -6,6 +6,7 @@ import * as toene from './toene_datei.js?v=n0.132';
 
 const GOLD = '#ffd9a0', NACH = new Set(['dot', 'brand', 'gift', 'blut']);   // läuft nach: kein eigener Schlag
 const LAEUTEN = { je: 8, r: 3.4 }, SERIE = { voll: 10, bis: 3 }, NACHZUG = 2.5, STAUB = 1, WACHS = { dauer: 5, pause: 12 }, STAND = 0.45, RABE = 8, SPRUNG = 6, NOT = 40;
+const gross = t => t.gruppe != null && 'besiegt' in t.gruppe;   // Stelle eines großen Gegners (grosse.js), kein einzelner
 
 export class Eigenarten {
   constructor(fk) {
@@ -47,16 +48,25 @@ export class Eigenarten {
     if (this.wert('uebersprung') && jetzt > this.sprungAb) this.springen(ziel, n);
     if (this.wert('rabe') && jetzt > this.rabeAb) this.rabe(ziel);
   }
+  // Ein großer Gegner hat viele Stellen (Glieder, Ringe, Siegel), hängt aber an einem Leben: eine Eigenart trifft ihn nur einmal,
+  // an der Stelle, die der Held getroffen hat, sonst an der nächsten. Liefert die übrigen Stellen
+  doppelte(p, r, ziel) {
+    const schon = new Set(), rest = [];
+    for (const t of [ziel, ...this.fk.ziele(p, r).filter(t => t !== ziel).sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p))]) {
+      if (!gross(t) || t.tot) continue; if (schon.has(t.gruppe)) rest.push(t); else schon.add(t.gruppe);
+    }
+    return rest;
+  }
   // Glockenbronze: der achte Schlag läutet, die Welle trifft alle ringsum
   laeuten(ziel) {
     const w = this.w, p = ziel.p.clone();
     w.effekte.ring(p.clone().setY(p.y + 0.06), GOLD, LAEUTEN.r, 0.55); w.effekte.ring(p.clone().setY(p.y + 0.9), GOLD, LAEUTEN.r * 0.6, 0.4);
     toene.spiele('glocke', { p, pegel: 0.4, tempo: 1.35, abstand: 0.4 });
-    this.still(() => this.fk.we.knall(p, LAEUTEN.r, Math.round(this.wert('laeuten')), { wucht: 1, reaktion: 'schwer', brand: 0.6, bild: false }));
+    this.still(() => this.fk.we.knall(p, LAEUTEN.r, Math.round(this.wert('laeuten')), { ausser: this.doppelte(p, LAEUTEN.r, ziel), wucht: 1, reaktion: 'schwer', brand: 0.6, bild: false }));
   }
   // Glied des Kettenzugs: der Treffer springt auf den nächsten Gegner über
   springen(ziel, n) {
-    const w = this.w, zu = this.fk.ziele(ziel.p, SPRUNG, 2.2).filter(t => t !== ziel && !t.tot && !t.mitspieler && t.rumpf).sort((a, b) => a.p.distanceToSquared(ziel.p) - b.p.distanceToSquared(ziel.p))[0]; if (!zu) return;
+    const w = this.w, zu = this.fk.ziele(ziel.p, SPRUNG, 2.2).filter(t => t !== ziel && !t.tot && !t.mitspieler && t.rumpf && !(gross(t) && t.gruppe === ziel.gruppe)).sort((a, b) => a.p.distanceToSquared(ziel.p) - b.p.distanceToSquared(ziel.p))[0]; if (!zu) return;
     this.sprungAb = w.weltZeit + 0.12; const a = ziel.rumpf.clone(), b = zu.rumpf.clone(), schaden = Math.max(1, Math.round(n * this.wert('uebersprung')));
     w.effekte.strahl(a, b, this.fk.farbe, 0.05, 0.16, false);
     this.still(() => w.treffer(zu, schaden, { punkt: b, richtung: b.clone().sub(a).setY(0).normalize(), wucht: 0.3, art: 'zauber', reaktion: 'leicht', stapel: 0, nass: false, erde: false, kippen: false }));
