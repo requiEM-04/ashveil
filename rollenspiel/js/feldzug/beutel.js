@@ -15,6 +15,8 @@ const wuerfel = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
 
 export function beutel(k) {
   const { waffen, zustand, steuerung, anzeige } = k, fk = waffen.fk, gaben = fk.gaben, tafel = heldtafel(k), D = k.dienste, bild = new Beutebild(k.grafik.szene);
+  fk.eigenart.aus = !!k.test;   // auf dem Testgelände kämpfen Helden gegeneinander: ohne Eigenarten
+  fk.eigenart.beiRettung = () => anzeige.meldung({ text: titel(angelegt().ruestung, waffen.klasse), unter: 'Nur einmal an diesem Ort' });
   const kl = () => waffen.klasse, name = id => titel(id, kl()), zahl = (n, farbe = GOLD) => waffen.zahlen.zeige(fk.brust(), 0, { text: n, farbe });
   const fein = id => beutelStand().fein[id] || 0, zeichen = f => f ? `<em class="bt-fein" aria-label="${f} mal veredelt">${'<i></i>'.repeat(f)}</em>` : '';
   // Was die drei angelegten Sachen zusammen geben
@@ -45,7 +47,10 @@ export function beutel(k) {
     const mehr = Math.max(0, trank - (TRANK.max - b.traenke)), kam = trank - mehr; b.traenke += kam; b.taler += mehr * Math.round(TRANK.preis * VERKAUF);
     sichern('beutel'); if (xp) zustand.erfahrung(xp); neu();
     if (!still && !document.body.classList.contains('im-gespraech')) {   // im Gespräch steht der Lohn als Randnotiz (geschichte.js)
-      if (da.length) anzeige.meldung({ text: da.map(name).join(', '), unter: SACHEN[da[0]].platz === 'auftrag' ? 'Im Beutel' : wirkung(da[0]) });
+      // Was von einem großen Gegner oder aus der Tiefe einer Insel kommt, bekommt die große Tafel, der Rest eine Zeile
+      const gross = D.fund ? da.filter(id => SACHEN[id].herkunft && SACHEN[id].platz in a) : [], klein = da.filter(id => !gross.includes(id));
+      for (const id of gross) D.fund({ kopf: SACHEN[id].herkunft, bild: BILDER[SACHEN[id].platz], titel: name(id), text: wirkung(id), fuss: a[SACHEN[id].platz] === id ? 'Schon angelegt' : globalThis.HANDY?.an ? 'Anlegen: oben links' : 'Anlegen: Taste I' });
+      if (klein.length) anzeige.meldung({ text: klein.map(name).join(', '), unter: SACHEN[klein[0]].platz === 'auftrag' ? 'Im Beutel' : wirkung(klein[0]) });
       klingen(da.length || kam, t); if (t) zahl(`+${t} Taler`); if (kam) zahl(kam > 1 ? `+${kam} Heiltränke` : '+1 Heiltrank', '#9be07a');
     }
     return { taler: t, sachen: da, traenke: kam };
@@ -66,7 +71,7 @@ export function beutel(k) {
   const trinken = () => {
     const b = beutelStand();
     if (warte > 0 || b.traenke < 1 || zustand.leben >= zustand.max) { el.classList.remove('nein'); void el.offsetWidth; el.classList.add('nein'); return; }
-    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil * (1 + gaben.wert('trank'))); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
+    b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil * (1 + gaben.wert('trank'))); fk.eigenart.trank(); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
   };
 
   // ---------- Beute ----------

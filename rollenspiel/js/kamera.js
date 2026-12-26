@@ -199,6 +199,9 @@ export class Verfolger {
       else this._auge.lerp(this.auge, 1 - Math.exp(-dt / 0.07));
       const u = this.egoIst * this.egoIst * (3 - 2 * this.egoIst);
       const a = this._a.copy(this._auge).add(this.vorne(this._b).multiplyScalar(0.12));
+      // nie durch eine Wand: Wer gegen sie läuft, beugt den Kopf hinein. Das Auge bleibt dann davor, über dem eigenen Körper
+      const wurzel = this._wurzel ||= new T.Vector3(), hin = this._hin ||= new T.Vector3(), w = hin.subVectors(a, wurzel.set(fuss.x, a.y, fuss.z)).length();
+      if (w > 1e-3) { const f = this.frei(wurzel, hin.divideScalar(w), w); if (f < w) a.copy(wurzel).addScaledVector(hin, Math.max(0, f)); }
       this.k.position.lerp(a, u);
     } else this._augeDa = false;
     // Nahebene: in der Ego-Sicht schneidet sie, was näher als 12 cm an der Kamera liegt (eigene Schultern, Kragen)

@@ -7,8 +7,9 @@
 // Bietet an: k.dienste.heim = { bekannt(), frei(insel), rang(insel), darf(insel, rang), splitter(), zahlen(n), geben(n), stand() }
 import * as T from 'drei';
 import { bereich, sichern } from './stand.js?v=n0.132';
-import { RAENGE, HEIMINSELN, FREI, ERBE, faktoren } from './heim_daten.js?v=n0.132';
-import { regionVon } from '../regionen.js?v=n0.132';
+import { RAENGE, HOECHSTER, HEIMINSELN, FREI, ERBE, faktoren } from './heim_daten.js?v=n0.132';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.132';
+import { titel } from './sachen.js?v=n0.132';
 import { gefallen } from './helfer.js?v=n0.132';
 import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.132';
 import { DURCHGANG } from '../durchgang.js?v=n0.132';
@@ -40,6 +41,10 @@ export function heim(k) {
   };
   // Erbstück einer Region: { id, da, von, hat }, da = gebrochene Inseln
   D.heim.erbe = r => { const l = HEIMINSELN.filter(i => regionVon(i).id === r), id = ERBE[r]; return id ? { id, da: l.filter(i => hat(i)).length, von: l.length, hat: !!D.hat?.(id) } : null; };
+  // Stand je offener Region für den Auftrag im Tagebuch (auftraege.js, blutmond): gebrochene Inseln, davon im höchsten Rang, Erbstück
+  D.heim.regionen = () => REGIONEN.filter(r => S().frei[r.id]).map(r => { const l = HEIMINSELN.filter(i => r.inseln.includes(i)), id = ERBE[r.id];
+    return { id: r.id, name: r.titel, ort: TX.orte[r.id] || 'in ' + r.titel, von: l.length, da: l.filter(i => hat(i)).length, hoch: l.filter(i => hat(i) >= HOECHSTER).length, erbe: id && titel(id) }; });
+  const auftrag = () => { if (E && D.heim.bekannt() && !E.lage.stufe('blutmond')) E.folgen({ stufe: { blutmond: 'gehoert' } }); };
   const erben = () => { for (const r of Object.keys(ERBE)) { const e = D.heim.erbe(r), g = S().gesagt; if (e.hat || g['erbe_' + r] || e.da < e.von) continue; g['erbe_' + r] = 1; sichern('heim'); D.geben({ sache: e.id }); return; } };
   if (!rang) freiSehen();
   const stoert = () => document.body.classList.contains('im-gespraech') || document.body.classList.contains('im-schluss') || E?.offen();
@@ -48,9 +53,9 @@ export function heim(k) {
   if (!rang) {
     let t = 0, fertig = false; return { schritt(dt, spielt) {
       if (fertig || !spielt || stoert() || k.waffen.imKampf() || (t += dt) < 9) return; t = 0;
-      if (S().gesagt.frei) { fertig = true; erben(); return; }
+      if (S().gesagt.frei) { fertig = true; auftrag(); erben(); return; }
       freiSehen(); if (!D.heim.bekannt()) return;
-      S().gesagt.frei = 1; sichern('heim'); k.anzeige.meldung({ text: TX.frei[0], unter: handy ? TX.frei[2] : TX.frei[1] });
+      S().gesagt.frei = 1; sichern('heim'); k.anzeige.meldung({ text: TX.frei[0], unter: handy ? TX.frei[2] : TX.frei[1] }); k.waffen.spaeter(20, auftrag);
     }, pruef: { heim: { S, D: D.heim } } };
   }
 

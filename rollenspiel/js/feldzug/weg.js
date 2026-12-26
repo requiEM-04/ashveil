@@ -123,7 +123,7 @@ export function weg(k) {
   const zeigen = b => {
     const taste = b.taste && !handy() ? `<kbd>${TASTE[b.taste]}</kbd>` : '', E = waffen.E?.kante || '#c9a96a';
     el.style.setProperty('--f', E); el.className = b.art;
-    el.innerHTML = `<em>Stufe ${b.n}</em><i>${b.bild}</i><b>${b.titel}</b><p>${b.text || ''}</p><small>${b.art === 'tausch' ? (handy() ? 'Tauschen: oben links' : 'Tauschen: Taste I') : b.art === 'ulti' ? 'Deine Ulti ist bereit' : b.art === 'meister' ? 'Das Ende des Wegs' : 'Neue Fähigkeit'}${taste}</small>`;
+    el.innerHTML = `<em>${b.kopf || 'Stufe ' + b.n}</em><i>${b.bild}</i><b>${b.titel}</b><p>${b.text || ''}</p><small>${b.fuss ? b.fuss : b.art === 'tausch' ? (handy() ? 'Tauschen: oben links' : 'Tauschen: Taste I') : b.art === 'ulti' ? 'Deine Ulti ist bereit' : b.art === 'meister' ? 'Das Ende des Wegs' : 'Neue Fähigkeit'}${taste}</small>`;
     el.hidden = false; void el.offsetWidth; el.classList.add('an'); uhr = DAUER; anzeige.meldungBis = performance.now() + DAUER * 1000;
     if (b.taste && b.art !== 'tausch') anzeige.erwacht(b.taste);
   };
@@ -148,12 +148,13 @@ export function weg(k) {
   tafel.seite({ id: 'weg', titel: 'Weg', zeigen: wegSeite });
   neu();
   D.weg = { schritt: () => schritt(zustand.stufe), neu };
+  D.fund = b => { schlange.push({ art: 'fund', ...b }); };   // dieselbe Tafel für wichtige Funde (beutel.js): { kopf, bild, titel, text, fuss }
   return {
     schritt: (dt, spielt) => {
       if (waffen.klasse !== klasse || zustand.stufe !== stufe) { if (waffen.klasse !== klasse || zustand.stufe < stufe) gemeldet = zustand.stufe; neu(); }
       tafel.schritt(spielt);
       if (uhr > 0 && (uhr -= dt) <= 0) { el.classList.remove('an'); if (!schlange.length) setTimeout(() => { if (!el.classList.contains('an')) el.hidden = true; }, 500); }
-      if (uhr <= 0 && schlange.length && spielt) zeigen(schlange.shift());
+      if (uhr <= 0 && schlange.length && spielt && !(schlange[0].art === 'fund' && performance.now() < (anzeige.meldungBis || 0))) zeigen(schlange.shift());   // ein Fund wartet, bis die Meldung vom Sieg weg ist
     },
     ereignis: ev => { if (ev === 'stufe' && zustand.stufe > gemeldet) aufstieg(); },
     pruef: { weg: { S, talente, frei, gesamt, offen, kit, inhalt } },

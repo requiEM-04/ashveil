@@ -419,10 +419,10 @@ async function start() {
   waffen.beiTreffer = (ziel, folge) => anzeige.treffer(!!folge?.besiegt);
   // Held getroffen: Leben, rote Zahl, roter Rand, Wackeln, kleiner Stoß; schwere Hiebe lassen ihn zucken
   let schlagVon = null;   // letzter Schlag auf den Helden (Richtung, Zeit): bestimmt, wohin er fällt
-  gegner.beiTreffer = ({ schaden, richtung, wucht, schwer }) => {
+  gegner.beiTreffer = ({ schaden, richtung, wucht, schwer, von = null }) => {
     if (zustand.schutz > 0 || zustand.tot) return;   // Schutz nach der Wiederkehr
     const roh = schaden;
-    schaden = waffen.fk.abfangen(schaden, { richtung });   // Konter, Unbeugsam, Schutzwort
+    schaden = waffen.fk.abfangen(schaden, { richtung, von });   // Konter, Unbeugsam, Schutzwort
     // Ton: aufgefangen (Schild, Hülle) klingt wie ein Block, sonst Schlag in den Körper
     if (schaden < roh * 0.6) toene.spiele('block');
     else if (!toene.spiele('held_getroffen', { pegel: schwer ? 1.1 : 0.9 })) klangHieb({ waffe: 'schwert', krit: schwer });

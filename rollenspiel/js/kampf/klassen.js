@@ -11,6 +11,7 @@ import { WELLE } from './klingenbild.js?v=n0.132';
 import { FAEHIG_NEU, ABLAUF, STICHE } from './faehig_neu.js?v=n0.132';
 import { Gaben } from '../feldzug/gaben.js?v=n0.132';
 import { WaffenElement } from './waffenelement.js?v=n0.132';
+import { Eigenarten } from './eigenarten.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -140,6 +141,7 @@ export class Faehigkeiten {
     this.naechster = null;    // nächster Treffer stärker: { mal, krit, bis }
     this.takt = 0;
     this.bis = {};            // Talente: Zeitfenster in Welt-Zeit (opfer, kette, vorrat …)
+    this.eigenart = new Eigenarten(this);   // was die Beute großer Gegner tut (eigenarten.js)
     this.we = new WaffenElement(this);   // Krieger, Schurke, Schütze: das Element prägt Hiebe, Schüsse, Q, E, R und Ulti (waffenelement.js)
     this.elementFrei = new Set(['tipp', 'halten', 'q', 'e', 'r', 'f']);   // Plätze, auf denen das Element schon wirkt (Aufstieg)
   }
@@ -195,6 +197,7 @@ export class Faehigkeiten {
     }
     if (this.marken.get(ziel)?.abschuss > this.w.weltZeit) f *= 1.25;
     if (ziel.w?.leben && ziel.leben >= ziel.w.leben) f *= 1 + this.gaben.wert('erster');   // Erbstück „Haut des Verfolgers“
+    f *= this.eigenart.mehr(ziel, art);
     if (f === 1 || ziel.mitspieler) return n;
     return this.deckeln(n, n * f);
   }
@@ -207,6 +210,7 @@ export class Faehigkeiten {
   nachTreffer(ziel, n, art = 'hieb', folge = null) {
     if (this.buff.raserei > 0) this.heilen(n * (this.rasereiHeil ?? 0.2), false);
     const G = this.gaben, jetzt = this.w.weltZeit, zauber = art === 'zauber' || art === 'blitz'; if (folge?.besiegt || ziel.tot) { if (G.wert('sieg')) this.heilen(G.wert('sieg')); if (G.wert('glutherz')) this.glutherz(ziel); if (G.wert('bereit')) this.torscherbe(ziel); }
+    this.eigenart.treffer(ziel, n, art, !!(folge?.besiegt || ziel.tot));
     if (!G.talente.size) return;
     if (G.hat('sc_blutbad') && this.buff.schatten > 0 && art !== 'dot' && !ziel.tot && !this.dots.some(x => x.t === ziel)) this.dot(ziel, 4, 5, { bild: true });
     if (zauber && G.hat('ma_nachhall') && this.bis.kurz > jetzt && !(this.bis.nachhall > jetzt)) {   // höchstens alle 0,25 s
@@ -234,15 +238,17 @@ export class Faehigkeiten {
   }
   // Schaden am Helden: Schildwall, Unbeugsam, Hülle
   // richtung: woher der Schlag kommt (zeigt vom Angreifer zum Helden); Konter fängt ganz ab und schlägt zurück
-  abfangen(n, { richtung = null } = {}) {
+  abfangen(n, { richtung = null, von = null } = {}) {
     if (this.buff.konter > 0) { this.konterLos(richtung); return 0; }
     if (this.buff.fluss > 0) return 0;      // Zerfließen, Eingraben (Schurke R): nichts trifft
     if (this.buff.panzer > 0) n *= 0.5;     // Rammstoß (Krieger Q, Grabeserde): Stein fängt die Hälfte
+    n = this.eigenart.faengt(n);
     n *= (1 - this.gaben.wert('schutz')) * (1 - (this.K?.schutz ?? 0)) * this.gaben.schwer.nimmt * this.gaben.heim.nimmt;
     if (this.buff.bann > 0 || (this.w.angriff?.laden && this.gaben.hat('kr_standfest'))) n *= 0.5;
     if (this.buff.unbeugsam > 0) n *= 0.4;
     if (this.buff.schildwall > 0) { n *= 0.5; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.95), this.vorne().negate(), 0.9); }
     if (this.huelle > 0) { const a = Math.min(this.huelle, n); this.huelle -= a; n -= a; this.zb.elementPrall(this.brust().addScaledVector(this.vorne(), 0.85), this.vorne().negate(), 0.8); if (this.huelle <= 0) this.buff.schutzwort = 0; }
+    this.eigenart.getroffen(n, von);
     return Math.round(n);
   }
   heilen(n, zahl = true) {
@@ -310,6 +316,7 @@ export class Faehigkeiten {
     const w = this.w, dW = w.gefroren ? 0 : dt;
     for (const k of ['q', 'e', 'r']) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (this.magier) this.nachUlti();
+    this.eigenart.bild(dW);
     if (this.sichtbarAb > 0 && (this.sichtbarAb -= dt) <= 0 && !this.verborgen) w.held.huelle.visible = true;
     for (const b of Object.keys(this.buff)) { const vorher = this.buff[b]; this.buff[b] = Math.max(0, this.buff[b] - dW); if (vorher > 0 && this.buff[b] <= 0) this.buffEnde(b); }
     if (this.naechster && this.naechster.bis < w.weltZeit) this.naechster = null;
