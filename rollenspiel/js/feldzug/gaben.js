@@ -2,7 +2,7 @@
 // aus der Heldenerschaffung mitbringt (vergangenheit.js, gerechnet und gedeckelt in erschaffung/wirkung.js).
 // klassen.js und waffen.js fragen nur hier nach: hat(id) = Talent gewählt, faehig(id, d) = Fähigkeit mit geänderten Zahlen,
 // wert(name) = Summe aus der Ausrüstung (schaden, schutz, lauf, ulti, abkling als Anteile, sieg = Leben je besiegtem Gegner). Ohne das alles ist es leer: dann gelten genau die Grundwerte.
-import { DECKEL, ERSTE, NAH_BIS, NOT_UNTER } from '../erschaffung/wirkung.js?v=n0.130';
+import { DECKEL, ERSTE, NAH_BIS, NOT_UNTER } from '../erschaffung/wirkung.js?v=n0.131';
 
 export class Gaben {
   constructor() { this.talente = new Set(); this.geaendert = {}; this.werte = {}; this.held = {}; this.erste = null; this.zu = {}; this.kit = {}; this.weg = {}; this.schwer = { gibt: 1, nimmt: 1 }; this.heim = { gibt: 1, nimmt: 1 }; }

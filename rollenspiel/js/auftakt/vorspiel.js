@@ -1,9 +1,9 @@
 // Das Vorspiel: ein stummer Film (film/vorspiel.mp4, im Spiel gedreht), Untertitel und Töne kommen von hier. So gelten Lautstärke und Aus-Schalter
 // des Spiels, und die Texte lassen sich ohne neuen Dreh ändern. Jederzeit zu überspringen.
-import { VORSPIEL } from './texte.js?v=n0.130';
-import { ton, vorab } from './klang.js?v=n0.130';
+import { VORSPIEL } from './texte.js?v=n0.131';
+import { ton, vorab } from './klang.js?v=n0.131';
 
-const FILM = new URL('../../film/', import.meta.url).href, V = 'n0.130';
+const FILM = new URL('../../film/', import.meta.url).href, V = 'n0.131';
 // [Sekunde, Ton, Einstellungen]: an die Schnitte des Films gelegt
 const TOENE = [
   [0.4, 'grollen', { pegel: 0.5, dauer: 3.4 }], [3.0, 'verbergen', { pegel: 0.35 }], [4.25, 'glocke', { pegel: 0.55, tief: 5 }], [4.3, 'herz', { kraft: 0.9 }], [5.2, 'herz', { kraft: 1 }],

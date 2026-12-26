@@ -1,13 +1,13 @@
 // Töne für den ersten Einstieg: dieselben Dateien und derselbe Haupt-Regler wie im Spiel (kampf/toene_datei.js, klang.js), dazu zwei gebaute
 // Töne, die es als Datei nicht gibt: Herzschlag und ein tiefes Grollen. Keine Musik, keine Töne beim Klicken.
-import { ausgang } from '../../../js/klang.js?v=n0.130';
+import { ausgang } from '../../../js/klang.js?v=n0.131';
 
 let datei = null;
-const modul = () => datei ||= import('../kampf/toene_datei.js?v=n0.130').catch(e => { console.warn('Auftakt: Töne nicht da', e); return null; });
+const modul = () => datei ||= import('../kampf/toene_datei.js?v=n0.131').catch(e => { console.warn('Auftakt: Töne nicht da', e); return null; });
 
 // Beim ersten Tippen rufen: Browser geben den Ton erst nach einer Berührung frei
 export async function wecken(namen = []) {
-  try { const [t] = await Promise.all([import('../ton_einstellung.js?v=n0.130'), modul()]); t.tonAnwenden(); } catch (e) { /* ohne Einstellung weiter */ }
+  try { const [t] = await Promise.all([import('../ton_einstellung.js?v=n0.131'), modul()]); t.tonAnwenden(); } catch (e) { /* ohne Einstellung weiter */ }
   ausgang(); (await modul())?.vorab(namen);
 }
 // Schon in der Berührung selbst (Safari verlangt es ohne Umweg)

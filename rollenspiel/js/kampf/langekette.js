@@ -9,15 +9,15 @@
 // Gerüst: riese.js (Ziele, Leiste, Netz). Tor: steintor.js, Leute: haltende.js, dünnes Eis: eis.js.
 // marker.boss: { art: 'steingang', datei, titel, mitte, merke, p, blick, feld, wach, nach, tor: { p, r, gr, spiegel }, felsen: [{ p, r, y, ring: [x, y, z] }], steine: [[x, z, r], …] (Windschatten), platten (eis.js), fern: [{ p, farbe, gr, merke }] }
 import * as T from 'drei';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.130';
-import { Eis } from './eis.js?v=n0.130';
-import { Steintor } from './steintor.js?v=n0.130';
-import { Haltende } from './haltende.js?v=n0.130';
-import { Stimme, S as ST } from './stimme.js?v=n0.130';
-import * as toene from './toene_datei.js?v=n0.130';
-import { R } from '../physik.js?v=n0.130';
-import { rauschen } from './brunnen.js?v=n0.130';
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.131';
+import { Eis } from './eis.js?v=n0.131';
+import { Steintor } from './steintor.js?v=n0.131';
+import { Haltende } from './haltende.js?v=n0.131';
+import { Stimme, S as ST } from './stimme.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.131';
+import { R } from '../physik.js?v=n0.131';
+import { rauschen } from './brunnen.js?v=n0.131';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.131';
 
 export const W = {
   titel: 'Die lange Kette', ruht: 'strafft sich wieder', leben: 2800, mehrSpieler: 0.6, xp: 1200, greift: 4.2,

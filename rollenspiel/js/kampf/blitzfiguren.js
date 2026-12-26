@@ -3,9 +3,9 @@
 // Liegen wie die Brandflecken über der Szenentiefe auf dem Gelände. Die Entladung läuft in 0,12 s von der Mitte nach außen,
 // glüht weiß auf und kühlt an den dünnen Enden zuerst ab; die verkohlte Spur bleibt.
 import * as T from 'drei';
-import { blatt, vormult, szenePunkt, szeneNormale, heldFrei } from './bilderbuch.js?v=n0.130';
-import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.130';
-import { JETZT, farbeSetzen } from './elementfarben.js?v=n0.130';
+import { blatt, vormult, szenePunkt, szeneNormale, heldFrei } from './bilderbuch.js?v=n0.131';
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.131';
+import { JETZT, farbeSetzen } from './elementfarben.js?v=n0.131';
 const { Fn, uniform, texture, varying, positionWorld, vec2, vec3, vec4, float, abs, clamp, mix, max, smoothstep, pow, sin, cos } = T.TSL;
 
 const KASTEN = new T.BoxGeometry(2, 1.2, 2);

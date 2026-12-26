@@ -1,8 +1,8 @@
 // Der Kaltfjord, Insel 26: der Steingang. Ein Tor aus Nacht, drei Ketten, zwölf Leute, die sie freiwillig festhalten. Gewonnen ist erst, wenn sie loslassen.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: das Tor im Steingang, Veyra, der Fjord bleibt danach umkämpft (das Tor fällt nur zu, und keiner weiß,
 // auf welcher Seite sie steht). Torunn, Eskil, Mikkel, Ragna und Hedda sind erfunden (namen.js). Wer die Stimme ist, hat der erste Akt entschieden: Ilka, wenn man sie fortgeschickt hat, sonst Hedda.
-import { NAMEN } from '../namen.js?v=n0.130';
-import { pakt } from './fjord25.js?v=n0.130';
+import { NAMEN } from '../namen.js?v=n0.131';
+import { pakt } from './fjord25.js?v=n0.131';
 const { torunn: TO, eskil: ES, mikkel: MI, ragna: RA, hedda: HE } = NAMEN, person = P => ({ name: P.name, rolle: P.rolle });
 const zu = L => L.merke('w26_tor'), fertig = L => L.merke('w26_bericht'), ilkaIst = L => L.merke('ilka_weg');
 // Wer im ganzen Akt losgelassen hat, hilft am Ende mit (kampf/langekette.js: ab 2 springt ein Ring früher auf, ab 4 auch der zweite)

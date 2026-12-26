@@ -4,9 +4,9 @@
 // Nach der Peitsche liegt die Kette am Boden: Solange er sie einholt, trifft ihn alles härter. Steht er dabei auf blankem Eis, reißt ihn der Schwung um.
 // gegner.js kennt ihn als Art mit eigen; das Laufen und die Zeiten der Hiebe rechnet gegner.js, hier stehen Kette, Bahn und Schwachstelle.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.130';
-import { geraetLaden, ueberziehen, teilHolen } from './ueberzug.js?v=n0.130';
-import { Kette } from './kettenbild.js?v=n0.130';
+import * as toene from './toene_datei.js?v=n0.131';
+import { geraetLaden, ueberziehen, teilHolen } from './ueberzug.js?v=n0.131';
+import { Kette } from './kettenbild.js?v=n0.131';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); };
 export const WERTE = { weit: [2.7, 5.0], breit: 0.55, pause: [3.2, 2.2], offen: 1.5, mehr: 1.45, rutsch: 1.7 };   // Abstand für die Peitsche, halbe Breite der Bahn; so lange liegt die Kette (s), so viel mehr trifft ihn

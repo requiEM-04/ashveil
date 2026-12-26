@@ -7,11 +7,11 @@
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, FEUERBILD); Konstruktor: this._feuerPools(szene); bereit(): this._feuerLeeren().
 // Intern (nicht gespiegelt): die öffentlichen handFeuer, geschoss und einschlag verzweigen hierher.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.130';
-import { elementFarbe, oelig, JETZT } from './elementfarben.js?v=n0.130';
-import { vormult, clip, sichtTiefe, bildFolge, glutHell, tafel, kameraHoch } from './bilderbuch.js?v=n0.130';
-import { zuf, zw } from './teilchen.js?v=n0.130';
-import * as toeneDatei from './toene_datei.js?v=n0.130';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.131';
+import { elementFarbe, oelig, JETZT } from './elementfarben.js?v=n0.131';
+import { vormult, clip, sichtTiefe, bildFolge, glutHell, tafel, kameraHoch } from './bilderbuch.js?v=n0.131';
+import { zuf, zw } from './teilchen.js?v=n0.131';
+import * as toeneDatei from './toene_datei.js?v=n0.131';
 
 const { Fn, float, vec2, vec3, vec4, uv, attribute, varying, smoothstep, mix, pow, min, normalize } = T.TSL;
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

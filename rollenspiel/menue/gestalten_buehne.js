@@ -5,8 +5,8 @@
 //   Grabeserde: Kathedrale wächst hinter ihm und versinkt · Blut: Herz am Faden vor dem Mond, das Blut fliegt zum Helden
 // Alles hängt an Zeit und festem Zufall: gleiche Zeit, gleiches Bild. Jede Art ist ein einziger Aufruf, nichts entsteht erst beim Zeigen.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { RAUSCH, wuerfel, zickzack } from './buehnenbild.js?v=n0.130';
-import { rabenEcken, scherbenEcken } from '../js/kampf/gestalt_formen.js?v=n0.130';
+import { RAUSCH, wuerfel, zickzack } from './buehnenbild.js?v=n0.131';
+import { rabenEcken, scherbenEcken } from '../js/kampf/gestalt_formen.js?v=n0.131';
 
 const FORMEN = { gotik: [2985, 6759, 4338, 13572, 1320], wal: [6894], herz: [7482], pilz: [1860, 2064, 1860] };   // Reihenfolge und Eckenzahlen wie in js/kampf/erde.js
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;

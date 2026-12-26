@@ -2,7 +2,7 @@
 // Sie hängt sich vor uebergang.folgen, sobald das Ziel in einer anderen Region liegt, und gilt darum auch für Gäste, die dem Ersteller
 // des Raums folgen. Die Maus bleibt gefangen, das Spiel steht still (uebergang.unterwegs, start.js). Leertaste oder Klick: gleich weiter.
 // Die Karte ist vom Kartenblock der Lore gerechnet (modelle/weltkarte), Punkte in Anteilen des Bildes (x nach rechts, y nach unten).
-import { REGIONEN, regionVon, datei } from '../regionen.js?v=n0.130';
+import { REGIONEN, regionVon, datei } from '../regionen.js?v=n0.131';
 
 const DAUER = 11.5, BILD = [2240, 1260], ZOOM = 1.42;
 const ORTE = {
@@ -19,7 +19,7 @@ const WEGE = {
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const svg = (tag, o) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [n, w] of Object.entries(o)) e.setAttribute(n, w); return e; };
 const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-const KARTEN = { karte: new URL('../../menue/reise/karte.webp?v=n0.130', import.meta.url).href, karte_nord: new URL('../../menue/reise/karte_nord.webp?v=n0.130', import.meta.url).href };
+const KARTEN = { karte: new URL('../../menue/reise/karte.webp?v=n0.131', import.meta.url).href, karte_nord: new URL('../../menue/reise/karte_nord.webp?v=n0.131', import.meta.url).href };
 
 // Weicher Linienzug durch die Punkte (Catmull-Rom als Bézier-Stücke)
 function linie(p) {

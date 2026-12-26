@@ -9,9 +9,9 @@
 // Größe und Anzahl wachsen mit der Stufe (_rang, _schlicht, _ms, _mz). Nicht gespiegelt: gerufen aus ulti() und den Zaubern, die gespiegelt werden.
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, IDEEN); Konstruktor: this._ideenPools(szene); bereit(): this._ideenLeeren(); bild(): this._ideenSchritt(welt, dt)
 import * as T from 'drei';
-import { gestaltenPools, ZEIT } from './gestalten.js?v=n0.130';
-import { zuf, zw } from './teilchen.js?v=n0.130';
-import * as toeneDatei from './toene_datei.js?v=n0.130';
+import { gestaltenPools, ZEIT } from './gestalten.js?v=n0.131';
+import { zuf, zw } from './teilchen.js?v=n0.131';
+import * as toeneDatei from './toene_datei.js?v=n0.131';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

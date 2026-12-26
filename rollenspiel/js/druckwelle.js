@@ -2,7 +2,7 @@
 // stößt einen Kranz aus Asche quer zur Flugrichtung weg, durch den die Figur bricht. Gerechnete Schwaden und Krumen aus dem
 // Teilchen-Vorrat des Zauberbilds (kampf/bilderbuch.js): räumlich, von der Umgebung beleuchtet, keine flachen Kreise.
 import * as T from 'drei';
-import { STAUB } from './staub.js?v=n0.130';
+import { STAUB } from './staub.js?v=n0.131';
 
 const zw = (a, b) => a + Math.random() * (b - a), v3 = (x, y, z) => new T.Vector3(x, y, z);
 const ASCHE = [0.3, 0.28, 0.26], LAUB = [[0.16, 0.07, 0.03], [0.1, 0.06, 0.035], [0.07, 0.05, 0.035]];

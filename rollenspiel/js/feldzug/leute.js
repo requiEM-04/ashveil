@@ -1,6 +1,6 @@
 // Wer wo steht und welche Fahnen hängen, kommt von den Entscheidungen des Helden: ändert die Daten einer Insel, bevor sie gebaut wird
 // (elbfurt.js laden()). Jeder Spieler hat seine eigenen Leute und Fahnen; Gegner bleiben für alle gleich.
-import { gemerkt, merken } from './lage.js?v=n0.130';
+import { gemerkt, merken } from './lage.js?v=n0.131';
 
 const adresse = () => new URLSearchParams(location.search);
 const pruefMerker = (Q = adresse()) => { if (Q.has('ohnefang') && Q.get('merke')) for (const m of Q.get('merke').split(',')) merken(m); };   // Prüfadresse: &merke=archiv,torZu

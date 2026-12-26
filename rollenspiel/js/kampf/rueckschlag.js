@@ -1,7 +1,7 @@
 // Leitblitze (Held-Zeit): dünne Blitze, die auch im Einfrieren zucken. Alle Zauber der Dunklen Blitze benutzen sie über _leit.
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, RUECKSCHLAG); Konstruktor: this._rueckPools(szene); bild(dt): this.blitzeL.schritt(dt, kam)
 import * as T from 'drei';
-import { Blitze } from './teilchen.js?v=n0.130';
+import { Blitze } from './teilchen.js?v=n0.131';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 

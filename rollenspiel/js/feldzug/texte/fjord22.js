@@ -1,7 +1,7 @@
 // Der Kaltfjord, Insel 22: der Ankerplatz. Ein Hafen, den die Angreifer zerstört haben, seitdem liegt hier alles im Eis, was sie überfallen.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: der Ankerplatz hinter der Sperre, 1548 zerstört. Eskil, die Abgaben an den Hof, das
 // Kerbholz und der Ankerträger sind erfunden (namen.js).
-import { NAMEN } from '../namen.js?v=n0.130';
+import { NAMEN } from '../namen.js?v=n0.131';
 const { eskil: ES } = NAMEN;
 const zwei = L => L.merke('w23_bericht');
 

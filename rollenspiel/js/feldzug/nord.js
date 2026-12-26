@@ -1,12 +1,12 @@
 // Auftakt zum dritten Akt: Ist der zweite zu Ende, liegt das Lager (Insel 1) im Schnee und ist halb leer (leute.js, Winterlager). Zelte, Gespräche und der Aufbruch
 // am Reisewagen, dazu die Fahrt zurück aus dem Kaltfjord. Texte in texte/nord.js. Steht in anschluss.js nach wadi und fjord, die Fahrt über die Karte macht reise.js.
 import * as T from 'drei';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.130';
-import { merken } from './lage.js?v=n0.130';
-import { langerWinter, WINTERZELTE } from './leute.js?v=n0.130';
-import { WAGEN, aufbrechen } from './reise.js?v=n0.130';
-import { beichtbar } from './texte/lager.js?v=n0.130';
-import { zelt, zeltLeer, ilka_winter, konrad_winter, yahya_winter, feldherr_winter, jost_winter, konrad_taut, ilka_taut, yahya_taut, feldherr_taut, wagen, GEDANKEN_NORD } from './texte/nord.js?v=n0.130';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.131';
+import { merken } from './lage.js?v=n0.131';
+import { langerWinter, WINTERZELTE } from './leute.js?v=n0.131';
+import { WAGEN, aufbrechen } from './reise.js?v=n0.131';
+import { beichtbar } from './texte/lager.js?v=n0.131';
+import { zelt, zeltLeer, ilka_winter, konrad_winter, yahya_winter, feldherr_winter, jost_winter, konrad_taut, ilka_taut, yahya_taut, feldherr_taut, wagen, GEDANKEN_NORD } from './texte/nord.js?v=n0.131';
 
 export function nord(k) {
   const E = k.dienste.erzaehlen; if (!E || k.heim || !REGIONEN.find(r => r.id === 'fjord')?.offen) return {};
