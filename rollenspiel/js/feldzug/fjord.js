@@ -258,7 +258,8 @@ function felsgaenge({ k, E, L, B, M, H, licht, F, denken }) {
   ding(O.tafel, 2.0, 'Die Kerben ansehen', () => !L.merke('w25_tafel'), p => E.starten('tafel', tafel, { rollen: {}, wer: null, ding: p }), 0.2);
   const sitzen = () => der?.k.halte(der.k.hat('Lager_Sitzen') ? 'Lager_Sitzen' : 'Verwundet_Sitzen', { schleife: !L.merke('w25_erloest'), zeit: 1, tempo: 0.4, voll: true, ein: 0 }); sitzen();
   E.aktion('w25_umhang', () => { B.umhangAb(); sitzen(); });
-  if (der) k.ansprechen.neu({ p: () => new T.Vector3(...O.letzter.p), r: 2.5, hoch: 1.3, text: 'Zu ihm hinunterbeugen', wenn: () => !E.offen() && !B.kampf && B.zieht < 0 && !L.merke('w25_erloest'), los: () => E.starten('letzter', letzter, { rollen: { letzter: der }, wer: 'letzter' }) });
+  const vorIhm = (([x, y, z], a) => { const v = (vor, hoch, seit) => new T.Vector3(x + vor * Math.sin(a) + seit * Math.cos(a), y + hoch, z + vor * Math.cos(a) - seit * Math.sin(a)); return [v(1.75, 0.78, 0.5), v(0.42, 1.0, 0.05), 38]; })(B.M.letzter.p, B.M.letzter.blick);   // von vorn und etwas von unten, sonst verdeckt die Kapuze sein Gesicht
+  if (der) k.ansprechen.neu({ p: () => new T.Vector3(...O.letzter.p), r: 2.5, hoch: 1.3, text: 'Zu ihm hinunterbeugen', wenn: () => !E.offen() && !B.kampf && B.zieht < 0 && !L.merke('w25_erloest'), los: () => E.starten('letzter', letzter, { rollen: { letzter: der }, wer: 'letzter', blicke: { letzter: vorIhm } }) });
   ding(O.zeichen, 5.5, 'Unter das Eis sehen', () => B.besiegt && !L.merke('w25_zeichen'), p => E.starten('zeichen', zeichen, { rollen: {}, wer: null, ding: p }), 0.1);
 
   // Das Irrlicht führt von Raum zu Raum

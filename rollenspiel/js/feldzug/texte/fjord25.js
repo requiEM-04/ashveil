@@ -35,8 +35,8 @@ export const letzter = {
     wieder: { z: [['', 'Ihr seid noch da. Das hat lange keiner geschafft.']], zu: 'nabe' },
     nabe: {
       a: [
-        { t: 'Wer seid Ihr?', zu: 'wer', einmal: true, wenn: L => !L.merke('w25_gefragt') },
-        { t: 'Was ist mit den anderen auf den Bänken?', zu: 'andere', einmal: true, wenn: L => !(L.merke('w25_gefragt') && L.merke('w25_tafel')) },
+        { t: 'Wer seid Ihr?', zu: 'wer', einmal: true, marke: 'wer', wenn: L => !L.merke('w25_gefragt') },
+        { t: 'Was ist mit den anderen auf den Bänken?', zu: 'andere', einmal: true, wenn: L => L.gesagt('letzter.wer') && !(L.merke('w25_gefragt') && L.merke('w25_tafel')) },
         { t: 'Wie kommt man von ihr los?', probe: ['wille', 10], dazu: [['Du hast die Kerben gelesen', 1, L => L.merke('w25_tafel')], ['Dein eigener Ring ist gebrochen', 1, L => L.merke('w25_ring_gebrochen')], ['Mikkel hat losgelassen', 1, L => L.merke('w24_mikkel_frei')], ['Du hast am Hof widersprochen', 1, L => L.merke('w24_widersprochen')]], marke: 'los', gut: 'los', schlecht: 'stumm' },
         { t: 'Ich nehme Euch den Umhang ab.', zu: 'umhang' },
         { t: 'Ich komme wieder.', zu: null },

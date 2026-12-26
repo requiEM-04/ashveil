@@ -12,17 +12,18 @@
 //   feuer: { name, p, stand, merke }, schacht: [x0, x1, z0, z1, y], fern: [{ p, farbe, gr, merke }], tor: { p, dreh, gr }, lichter: [{ p, r }] }
 import * as T from 'drei';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
-import { R } from '../physik.js?v=n0.130';
+import { R, NUR_WELT } from '../physik.js?v=n0.130';
 import * as toene from './toene_datei.js?v=n0.130';
 import { Kettenzug } from './kettenzug.js?v=n0.130';
 import { Eissplitter } from './eis.js?v=n0.130';
+import { LUFT } from '../himmel.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
 const ORDNER = new URL('../../../modelle/', import.meta.url).href, LAGE = ['wartet', 'kommt', 'zieht', 'fort'];
 export const S = {
   bei: 2.2, dauer: 3.0, sinken: 9, nah: 15, bremst: 20,                                  // Kreis am Feuer wie in anker.js; so schnell fällt man im Schacht höchstens
   gitter: { faellt: 0.45, hebt: 2.4, weg: 5.7 }, kammer: { dauer: 3.2, tief: 3.35 },
-  eis: { erst: 1.2, takt: 1.15, warn: 1.15, faellt: 0.5, r: 1.35, schaden: 14, von: 30.5 },  // Eis, das im Schacht aus der Wand bricht, während er darüberzieht
+  eis: { erst: 1.2, takt: 1.15, warn: 1.15, faellt: 0.5, r: 1.35, schaden: 14, von: 30.5, sucht: 3.5, wieder: 1.9 },  // Eis, das im Schacht aus der Wand bricht, während er darüberzieht. Wer dort oben steht, während unten einer lauert, den trifft es nach sucht Sekunden auch ohne ihn
   atem: 3.9,
 };
 const WORTE = {
@@ -43,7 +44,7 @@ export class Gang {
   get liste() { return this.zug_?.liste || []; }
   get alle() { return this.zug_?.alle || []; }
   get ziel() { return this.zug_?.ziel || {}; }
-  get kampf() { return !!this.zug_?.kampf; }
+  get kampf() { return !!this.zug_?.kampf && !this.zug_.besiegt; }
   get zustand() { const z = this.zug_?.zustand || 'ruht'; return z === 'vorbei' ? 'ruht' : z; }   // zieht er nur vorbei, ist das für den Rest des Spiels kein Kampf
   get zt() { return this.zug_?.zt || 0; }
   get tot() { return !!this.zug_?.tot; }
@@ -61,6 +62,7 @@ export class Gang {
     const teil = this.teil = n => { const k = s.getObjectByName(n)?.clone(true), g = new T.Group(); if (!k) return g; k.position.set(0, 0, 0); k.quaternion.identity(); g.add(k); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g; };
     const stellen = (n, p, dreh = 0) => { const o = teil(n); o.position.set(...p); o.rotation.y = dreh; this.gruppe.add(o); return o; };
     this.gitter = Object.fromEntries(M.gitter.map(m => { const o = stellen('kettengitter', m.p, m.dreh), c = this.welt.createCollider(R.ColliderDesc.cuboid(m.halb[0], m.hoch / 2, m.halb[1]).setTranslation(m.p[0], m.p[1] + m.hoch / 2, m.p[2]).setRotation({ x: 0, y: Math.sin((m.dreh || 0) / 2), z: 0, w: Math.cos((m.dreh || 0) / 2) })); const g = { m, o, c, zu: !!m.zu, u: m.zu ? 0 : 1, v: 0 }; c.setEnabled(g.zu); this.gitterBild(g); return [m.name, g]; }));
+    for (const m of M.sperren || []) this.welt.createCollider(R.ColliderDesc.cuboid(m.halb[0], m.hoch / 2, m.halb[1]).setTranslation(m.p[0], m.p[1] + m.hoch / 2, m.p[2]).setRotation({ x: 0, y: Math.sin(m.dreh / 2), z: 0, w: Math.cos(m.dreh / 2) }));   // durch seine Löcher passt nur er
     const K = M.kammer; this.kammer = { m: K, o: stellen('kammertuer', K.p, K.dreh), u: 0, auf: false, c: this.welt.createCollider(R.ColliderDesc.cuboid(K.halb[0], K.hoch / 2, K.halb[1]).setTranslation(K.p[0], K.p[1] + K.hoch / 2, K.p[2]).setRotation({ x: 0, y: Math.sin(K.dreh / 2), z: 0, w: Math.cos(K.dreh / 2) })), steckt: null };
     this.ring = { heil: stellen('eigener_ring', M.ring.p, M.ring.dreh), bruch: stellen('eigener_ring_bruch', M.ring.p, M.ring.dreh), an: null }; this.ring.heil.visible = this.ring.bruch.visible = false;
     this.umhang = stellen('letzter', M.letzter.p, M.letzter.blick); this.umhangB = stellen('umhang_boden', M.letzter.boden, M.letzter.blick + 0.5); this.umhangB.visible = false; this.atmet = true; this.atemT = 1;
@@ -68,7 +70,7 @@ export class Gang {
     const lampen = Object.fromEntries((this.karte?.lichter || []).filter(l => l.name).map(l => [l.name, l])), F = M.feuer; this.F = { m: F, p: V(...F.p), stand: V(...F.stand), f: 0, da: false, an: false, schein: 0, licht: lampen[F.name], korb: this.karte?.feuer?.find(f => f.name === F.name) || {}, schutz: { p: V(...F.stand), r: 7, an: false }, kreis: this.Z?.neu({ art: 'warn', r: S.bei, farbe: '#2fc9b4', p: V(...F.stand) }) || {} };
     this.gegner.lichter = [...(M.lichter || []).map(l => ({ p: V(...l.p), r: l.r, an: true })), this.F.schutz];
     this.fahrten = M.fahrten.map(m => ({ m, lage: 0, t: 0, eisT: S.eis.erst, kreise: (m.nischen || []).map(n => this.Z?.neu({ art: 'warn', r: n.r, farbe: '#2fc9b4', p: V(...n.p) }) || {}) }));
-    this.eis = []; this.eisK = Array.from({ length: 4 }, () => this.Z?.neu({ art: 'warn', r: S.eis.r, farbe: '#8fd0ff' }) || {}); this.eisBauen(); this.scherben = new Eissplitter(this.gruppe); this.zeichenBauen(M.zeichen); this.lichterBauen(M.fern || []); if (M.tor) this.torBauen(M.tor, stellen);
+    this.eis = []; this.obenT = new Map(); this.eisK = Array.from({ length: 4 }, () => this.Z?.neu({ art: 'warn', r: S.eis.r, farbe: '#8fd0ff' }) || {}); this.eisBauen(); this.scherben = new Eissplitter(this.gruppe); this.zeichenBauen(M.zeichen); this.lichterBauen(M.fern || []); if (M.tor) this.torBauen(M.tor, stellen);
     const z = new Kettenzug({ szene: this.szene, welt: this.welt, gegner: this.gegner, effekte: this.effekte, marker: M.zug, karte: this.karte, hoehe: this.hoehe, stufe: this.stufe });
     z.umfeld = this; await z.laden(loader); for (const q of z.alle) q.gruppe = this; this.zug_ = z; Object.assign(z, { fx: this.fx_, netz: this.netz_, element: this.element_ });
     this.szene.add(this.gruppe); if (this.gemerkt?.(F.merke)) this.zuenden(true); if (this.gemerkt?.(K.merke)) this.kammerOeffnen(true); if (this.gemerkt?.('w25_erloest')) this.umhangAb(true); if (!this.gemerkt?.('archiv_geteilt')) this.schlaf_(M.zirkel, true); for (const i of M.schlaf || []) this.schlaf_(i, true); this.lichtStellen(); return this;
@@ -97,8 +99,9 @@ export class Gang {
       const m = f.m; if (f.lage === 0) { if (Z.zustand !== 'ruht' || i && this.fahrten[i - 1].lage === 1 || this.zieht >= 0) return; const [x, z, r, y0, y1] = m.ab; if (lebend.some(h => Math.hypot(h.fuss.x - x, h.fuss.z - z) < r && h.fuss.y > y0 && h.fuss.y < y1)) this.fahrtBeginnt(f); return; }
       if (f.lage === 1 && f.t >= m.vor) { if (Z.vorbeiziehen(m.bahn, { tempo: m.tempo, schaden: m.schaden, ende: () => this.fahrtEnde(f) })) { f.lage = 2; f.t = 0; } }
       if (f.lage === 2 && Z.zustand !== 'vorbei') this.fahrtEnde(f);
-      if (f.lage === 2 && m.eis && (f.eisT -= dt) < 0) { f.eisT = S.eis.takt; const [x0, x1, z0, z1] = this.M.schacht, L = lebend.filter(h => h.fuss.x > x0 && h.fuss.x < x1 && h.fuss.z > z0 && h.fuss.z < z1 && h.fuss.y < 25); for (const h of L) { const v = this.gegner.heldV?.(h.id) || V(); this.eisBricht(V(h.fuss.x + 0.55 * v.x, 0, h.fuss.z + 0.55 * v.z)); } }
+      if (f.lage === 2 && m.eis && (f.eisT -= dt) < 0) { f.eisT = S.eis.takt; for (const h of lebend) if (this.imSchacht(h.fuss)) this.eisUeber(h); }
     });
+    this.eisSuchen(dt, lebend);
     const F = this.F; if (F.an || !this.besiegt) { F.da = false; return; } const im = (p, m = 0) => Math.hypot(p.x - F.stand.x, p.z - F.stand.z) < S.bei + m && Math.abs(p.y - F.stand.y) < 1.5; F.da = lebend.some(h => im(h.fuss)); const voll = F.da && this.gegner.liste.some(g => g.aktiv && !g.tot && !g.liegt && g.zustand !== 'lauern' && im(g.p, 0.5));
     if (voll && !(this.vollT > this.uhr)) { this.vollT = this.uhr + 12; this.melden('voll'); } F.f = klemm(F.f + (voll ? 0 : F.da ? dt / S.dauer : -dt / S.sinken), 0, 1); if (F.f >= 1) this.zuenden();
   }
@@ -116,7 +119,18 @@ export class Gang {
     const g = new T.ConeGeometry(0.24, 1.7, 6, 3); g.rotateX(Math.PI); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setX(i, P.getX(i) * (1 + 0.35 * Math.sin(y * 7 + i))); P.setZ(i, P.getZ(i) * (1 + 0.3 * Math.sin(y * 5 + 2 * i))); } g.computeVertexNormals();
     const m = new T.MeshStandardMaterial({ name: 'eiszapfen', color: '#9cc4e6', roughness: 0.22, metalness: 0, emissive: '#1c3a5c', emissiveIntensity: 0.5 }); this.zapfen = Array.from({ length: 4 }, () => { const o = new T.Mesh(g, m); o.castShadow = true; o.visible = false; this.gruppe.add(o); return o; });
   }
-  eisBricht(p, t = 0) { if (this.eis.length > 3) return; p.y = this.hoehe(p.x, p.z); this.eis.push({ p, t, s: Math.random() * 6 }); toene.spiele('eis_knackt', { p: p.clone().setY(p.y + 5), pegel: 0.9 }); }
+  // Was dort wirklich unter ihm liegt: im Schacht eine der Eisstufen, sonst der Boden
+  grund(x, y, z) { const h = this.welt.castRay(new R.Ray({ x, y: y + 0.7, z }, { x: 0, y: -1, z: 0 }), 14, true, undefined, NUR_WELT); return h ? y + 0.7 - (h.timeOfImpact ?? h.toi) : this.hoehe(x, z); }
+  imSchacht(p) { const [x0, x1, z0, z1] = this.M.schacht; return p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < 26; }
+  // Auf den Stufen erreicht ihn unten keiner. Damit es dort nicht sicher ist, löst der Lärm das Eis über ihm
+  eisSuchen(dt, lebend) {
+    const E = S.eis, laut = this.gegner.gruppen.some(G => G.zustand === 'kampf'); for (const h of lebend) {
+      const k = h.id ?? 'ich', t = this.obenT.get(k) || 0; if (!laut || !this.imSchacht(h.fuss) || h.fuss.y < this.M.schacht[4] + 0.9) { this.obenT.set(k, Math.max(0, t - 2 * dt)); continue; }
+      if (t + dt < E.sucht) { this.obenT.set(k, t + dt); continue; } this.obenT.set(k, E.sucht - E.wieder); this.eisUeber(h);
+    }
+  }
+  eisUeber(h) { const v = this.gegner.heldV?.(h.id) || V(), x = h.fuss.x + 0.55 * v.x, z = h.fuss.z + 0.55 * v.z; this.eisBricht(V(x, this.grund(x, h.fuss.y, z), z)); }
+  eisBricht(p, t = 0) { if (this.eis.length > 3) return; this.eis.push({ p, t, s: Math.random() * 6 }); toene.spiele('eis_knackt', { p: p.clone().setY(p.y + 5), pegel: 0.9 }); }
   eisSchritt(dt) {
     const E = S.eis; for (const e of this.eis) {
       const alt = e.t; e.t += dt; if (alt >= E.warn || e.t < E.warn) continue; toene.spiele('eis_bricht', { p: e.p, pegel: 0.9 }); this.scherben.werfen(e.p.clone().setY(e.p.y + 0.1), 0.7, 34, 0.9); this.fx_.rauch?.(e.p.clone().setY(e.p.y + 0.2), { n: 4, farbe: '#d5e4f2', groesse: 0.8, dauer: 0.8, tempo: 1.2 }); if (this.gast) continue;
@@ -155,12 +169,29 @@ export class Gang {
     const m = new T.MeshBasicNodeMaterial({ name: 'scheine', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), o = attribute('ort', 'vec4'), f = varying(attribute('farbe', 'vec4')), zu = normalize(o.xyz.sub(cameraPosition)), re = normalize(cross(vec3(0, 1, 0), zu)), ho = cross(re, zu).negate(), q = length(uv().sub(0.5)).mul(2);
     m.positionNode = o.xyz.add(re.mul(positionGeometry.x.mul(o.w))).sub(ho.mul(positionGeometry.y.mul(o.w))); m.colorNode = f.xyz.mul(exp(q.mul(-4.2)).mul(smoothstep(1, 0.4, q)).mul(1.5).add(smoothstep(0.16, 0.03, q).mul(step(3, o.w)).mul(1.6))).mul(f.w); m.toneMapped = false; this.scheinN = new T.Mesh(g, m); this.scheinN.frustumCulled = false; this.scheinN.renderOrder = 4; this.gruppe.add(this.scheinN);
   }
-  // Weit unten im Norden: das Tor. Ein steinerner Bogen, darin kein Feuer, sondern Nacht mit Sternen, die sich falsch bewegen
+  // Weit unten im Norden: das Tor. Ein steinerner Bogen, darin kein Feuer, sondern Nacht mit Sternen, die sich falsch bewegen.
+  // Eigene Farben statt Licht und Nebel der Insel: So weit draußen bliebe sonst nur ein grauer Fleck
   torBauen({ p, dreh, gr }, stellen) {
-    const stein = new T.MeshBasicMaterial({ name: 'ferntor_stein', color: '#25233c', fog: false }), o = stellen('ferntor', p, dreh); o.scale.setScalar(gr); o.traverse(k => { if (!k.isMesh) return; k.castShadow = false; k.material = stein; }); const { uv, vec2, vec3, float, length, smoothstep, sin, fract, floor, dot, color, mix } = T.TSL, m = new T.MeshBasicNodeMaterial({ name: 'ferntor_nacht', side: T.DoubleSide, fog: false }), z = this.zeitU, u = uv().sub(0.5);
-    const stern = (dichte, tempo, saat) => { const w = z.mul(tempo), c = u.mul(dichte).add(vec2(sin(w.add(u.y.mul(3))).mul(0.6), w.mul(0.35))), i = floor(c), f = fract(c).sub(0.5), h = fract(sin(dot(i.add(saat), vec2(127.1, 311.7))).mul(43758.5)); return smoothstep(0.14, 0.02, length(f.sub(vec2(h.sub(0.5).mul(0.6), fract(h.mul(17)).sub(0.5).mul(0.6))))).mul(smoothstep(0.72, 0.95, h)); };
-    const tief = length(u.mul(vec2(1, 1.15))).mul(2); m.colorNode = mix(vec3(0.004, 0.004, 0.018), color('#2a2170').mul(0.35), smoothstep(0.55, 1.0, tief)).add(vec3(0.75, 0.85, 1).mul(stern(15, 0.22, 3).mul(1.9).add(stern(25, -0.13, 9).mul(1.1)))).add(color('#49c8ff').mul(smoothstep(0.93, 1.03, tief)).mul(0.16)).mul(float(1.1)); m.toneMapped = false;
-    const n = new T.Mesh(new T.CircleGeometry(0.455, 40).translate(0, 0.42, 0), m); o.add(n); this.tor = o;
+    const { uv, vec2, vec3, float, length, smoothstep, sin, cos, fract, floor, dot, color, mix, max, positionLocal: q, normalLocal: n, mx_noise_float: rau } = T.TSL, z = this.zeitU, aus = [];
+    const dunst = mix(color('#6d7ab4'), LUFT.horizont, 0.35), mitte = vec2(0, 0.42), netz = (geo, name, farbe, mehr = {}, ordnung = 0) => { const m = new T.MeshBasicNodeMaterial({ name, fog: false, ...mehr }); m.colorNode = farbe; const k = new T.Mesh(geo, m); k.renderOrder = ordnung; aus.push(k); return k; };
+    // Stein: Mondlicht von links oben, Schnee auf den Kanten, innen der kalte Schein der Sterne, unten verliert er sich im Dunst
+    const nach = q.xy.sub(mitte), r = length(nach), innen = max(dot(n.xy, nach.div(max(r, 0.01))).negate(), 0), flecken = rau(q.mul(vec3(26, 26, 14))).mul(0.5).add(rau(q.mul(70)).mul(0.3)).add(0.8);
+    const licht = max(dot(n, vec3(-0.52, 0.62, 0.58)), 0), stein = new T.MeshBasicNodeMaterial({ name: 'ferntor_stein', fog: false });
+    const fels = color('#262846').mul(flecken).mul(licht.mul(2.1).add(0.42)), schnee = smoothstep(0.55, 0.85, n.y.add(rau(q.mul(40)).mul(0.2))), kante = innen.mul(smoothstep(0.60, 0.47, r)).add(smoothstep(0.52, 0.47, r).mul(0.3)).mul(smoothstep(0.24, 0.10, q.z));
+    stein.colorNode = mix(mix(fels, color('#a9b8e6'), schnee.mul(0.62)).add(color('#3fb4ff').mul(kante).mul(sin(z.mul(0.6)).mul(0.12).add(0.95)).mul(0.62)), dunst, smoothstep(0.34, -0.03, q.y).mul(0.62).add(0.10));
+    const o = stellen('ferntor', p, dreh); o.scale.setScalar(gr); o.traverse(k => { if (k.isMesh) { k.castShadow = k.receiveShadow = false; k.material = stein; } });
+    // Nacht: zwei Schichten Sterne, die gegeneinander kreisen, dahinter ziehen Schleier um eine leere Mitte
+    const u = uv().sub(0.5), tief = length(u).mul(2), dreher = (w, v) => vec2(v.x.mul(cos(w)).sub(v.y.mul(sin(w))), v.x.mul(sin(w)).add(v.y.mul(cos(w))));
+    const stern = (dichte, tempo, saat) => { const c = dreher(z.mul(tempo).add(tief.mul(1.4)), u).mul(dichte), i = floor(c), f = fract(c).sub(0.5), h = fract(sin(dot(i.add(saat), vec2(127.1, 311.7))).mul(43758.5)); return smoothstep(0.17, 0.02, length(f.sub(vec2(h.sub(0.5).mul(0.6), fract(h.mul(17)).sub(0.5).mul(0.6))))).mul(smoothstep(0.66, 0.97, h)).mul(sin(z.mul(h.mul(3).add(0.6)).add(h.mul(40))).mul(0.3).add(0.7)); };
+    const zieht = dreher(z.mul(-0.05).add(tief.mul(2.6)), u), schleier = smoothstep(-0.15, 0.75, rau(vec3(zieht.mul(5.2), z.mul(0.04))).add(rau(vec3(zieht.mul(12), 4)).mul(0.4))), rand = smoothstep(0.55, 1.0, tief);
+    const nacht = vec3(0.003, 0.004, 0.018).add(color('#4b35b8').mul(schleier).mul(smoothstep(0.12, 0.6, tief)).mul(0.42)).add(color('#1c7fd0').mul(schleier.mul(0.5).add(0.5)).mul(rand.mul(rand)).mul(0.55)).add(color('#8fe0ff').mul(smoothstep(0.93, 1.0, tief)).mul(0.22)).add(vec3(0.75, 0.87, 1).mul(stern(17, 0.035, 3).mul(1.7).add(stern(29, -0.05, 9).mul(0.95))));
+    netz(new T.CircleGeometry(0.505, 56).translate(0, 0.42, -0.01), 'ferntor_nacht', nacht, { side: T.DoubleSide }).material.toneMapped = false;
+    // Schein: ein Hof hinter dem Bogen und das Licht, das davor auf dem Eis liegt
+    const plus = { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, hof = float(1).sub(tief);
+    netz(new T.CircleGeometry(1.25, 48).translate(0, 0.42, -0.16), 'ferntor_hof', color('#3f7dff').mul(hof.max(0).pow(2.2)).mul(0.55), { ...plus }, 1);
+    const eis = uv().sub(vec2(0.5, 1)), breit = eis.x.div(eis.y.negate().mul(0.55).add(0.24)), fleck = rau(vec3(uv().mul(vec2(34, 9)), 1)).mul(0.35).add(0.75);
+    netz(new T.PlaneGeometry(2.6, 1.9).rotateX(-Math.PI / 2).translate(0, 0.012, 0.98), 'ferntor_eis', color('#4a9dff').mul(smoothstep(1, 0, breit.abs())).mul(smoothstep(-1, -0.02, eis.y).pow(1.8)).mul(fleck).mul(0.62), { ...plus }, 1);
+    for (const k of aus) { k.frustumCulled = false; o.add(k); } this.tor = o;
   }
 
   // ---------- Feuer im Felsfenster ----------
@@ -177,12 +208,12 @@ export class Gang {
   gefahren() { const L = this.zug_?.gefahren() || []; for (const e of this.eis || []) L.push({ id: e, form: 'kreis', p: e.p, r: S.eis.r + 0.2, t: Math.max(0.05, S.eis.warn - e.t) }); return L; }
 
   // ---------- Netz ----------
-  stand() { return { v: this.fahrten.map(f => [f.lage, r2(f.t)]), g: Object.values(this.gitter).map(g => g.zu ? 1 : 0), k: this.kammer.auf ? 1 : 0, f: this.F.an ? 2 : r2(this.F.f) * (this.F.da ? 1 : -1), ...(this.eis.length ? { e: this.eis.map(e => [r2(e.p.x), r2(e.p.z), r2(e.t)]) } : {}), T: this.zug_.stand() }; }
+  stand() { return { v: this.fahrten.map(f => [f.lage, r2(f.t)]), g: Object.values(this.gitter).map(g => g.zu ? 1 : 0), k: this.kammer.auf ? 1 : 0, f: this.F.an ? 2 : r2(this.F.f) * (this.F.da ? 1 : -1), ...(this.eis.length ? { e: this.eis.map(e => [r2(e.p.x), r2(e.p.z), r2(e.t), r2(e.p.y)]) } : {}), T: this.zug_.stand() }; }
   standNehmen(e) { this.letzterStand = e; this.standZeit = performance.now(); if (e.T) this.zug_.standNehmen(e.T); }
   folgen(dt) {
     const e = this.letzterStand; if (!e || e._neu === this.standZeit) return; const erst = !this.gefolgt; this.gefolgt = true; e._neu = this.standZeit;
     e.v.forEach(([l, t], i) => { const f = this.fahrten[i]; if (l !== f.lage) { if (l === 1 && !erst) this.fahrtBeginnt(f); f.lage = l; f.t = t; } }); Object.keys(this.gitter).forEach((n, i) => this.gitterStellen(n, !!e.g[i], erst)); if (e.k) this.kammerOeffnen(erst);
-    for (const [x, z, t] of e.e || []) if (t < S.eis.warn && !this.eis.some(s => Math.hypot(s.p.x - x, s.p.z - z) < 0.3)) this.eisBricht(V(x, 0, z), t);
+    for (const [x, z, t, y] of e.e || []) if (t < S.eis.warn && !this.eis.some(s => Math.hypot(s.p.x - x, s.p.z - z) < 0.3)) this.eisBricht(V(x, y, z), t);
     if (e.f === 2) this.zuenden(erst); else if (!this.F.an) { this.F.f = Math.abs(e.f); this.F.da = e.f > 0; }
   }
 

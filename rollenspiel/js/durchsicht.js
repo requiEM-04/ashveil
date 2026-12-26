@@ -44,8 +44,9 @@ function bauen() {
 }
 
 const GESEHEN = new WeakSet();
+// userData.ganz: Höhlenwände. Hinter ihnen ist nichts, aufgerastert sähe man aus dem Berg hinaus; die Kamera bleibt ohnehin davor (kamerawand.js)
 export function durchsicht(mat) {
-  if (!mat || GESEHEN.has(mat) || mat.maskNode) return;
+  if (!mat || mat.userData?.ganz || GESEHEN.has(mat) || mat.maskNode) return;
   if (!maske) bauen();
   GESEHEN.add(mat);
   mat.maskNode = maske;

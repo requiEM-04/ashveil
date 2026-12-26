@@ -19,7 +19,7 @@ import { figurAnziehen } from '../figuren56.js?v=n0.130';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
 
 export const W = {
-  titel: 'Der Kettenzug', ruht: 'schleift wieder durch den Berg', leben: 3000, mehrSpieler: 0.6, zweite: 0.45, xp: 850, greift: 1.6,
+  titel: 'Der Kettenzug', ruht: 'schleift wieder durch den Berg', leben: 3800, mehrSpieler: 0.6, zweite: 0.45, xp: 850, greift: 1.6,
   leib: 0.5, glied: 0.32, offen: 1.3, allein: 1.25, gift: 0.75, kugel: 0.95, zauber: 1.15, brand: 0.9,      // Schaden je Stelle; allein: wenn nur noch einer übrig ist
   zaeh: [2.0, 1.7, 1.45, 1.25, 1.1, 1, 0.9], wert: 0.075, bruch: 0.035,                                     // so viel hält ein Glied (Anteil am ganzen Leben, vorn mehr), so viel verliert er dazu je Befreitem
   anzahl: 8, groesse: 1.32, erster: 1.5, abstand: 2.25, vorn: 1.45, schritt: 1.5, hoch: 0.62,
