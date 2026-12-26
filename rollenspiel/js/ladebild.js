@@ -23,6 +23,11 @@
     15: ['Die Brücke von Safra', 'Flussbett, Bögen und Sandsturm'],
     16: ['Die alte Quelle', 'Schlucht, Quellhaus und Zisterne'],
     21: ['Die Sperre', 'Anleger, Eis und Holzsperre'],
+    22: ['Der Ankerplatz', 'Drei Schiffe, ein Bootshaus und das Hafenbecken'],
+    23: ['Der Rabenstieg', 'Rinne, Sims und Eisfall, sechzig Meter hinauf'],
+    24: ['Der Küstenhof', 'Ein Fest, eine Kette und eine Mitternacht'],
+    25: ['Die Felsgänge', 'Etwas schleift durch den Berg'],
+    26: ['Der Steingang', 'Sie halten es offen, mit bloßen Händen'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [
@@ -65,22 +70,23 @@
     let q; try { q = new URL(ziel || location.href, location.href).searchParams; } catch (e) { q = new URLSearchParams(location.search); }
     const karte = q.get('karte') || (q.has('messen') ? 'lichtung' : 'elbfurt');
     const nr = karte === 'elbfurt' ? (q.get('insel') || '1').replace(/[^0-9]/g, '') : '';
-    const ort = ORTE[nr];
+    const ort = ORTE[nr], schnee = nr === '1' && !!window.ladebild?.winter?.();   // das Lager liegt nach dem zweiten Akt im Schnee (feldzug/ort.js)
     // zwei Bildebenen: die neue blendet über die alte (Inselwechsel im Tab)
     const B = [$('#ladeBildA'), $('#ladeBildB')], neu = B[1 - vorn], alt = B[vorn];
     vorn = 1 - vorn;
     if (neu) {
       neu.classList.remove('an');
       const grund = `url(menue/laden/testgelaende.webp?v=${V})`;   // liegt darunter, falls ein Inselbild fehlt
-      neu.style.backgroundImage = ort ? `url(menue/laden/insel${nr}.webp?v=${V}), ${grund}` : grund;
+      neu.style.backgroundImage = ort ? `url(menue/laden/insel${nr}${schnee ? '_winter' : ''}.webp?v=${V}), ${grund}` : grund;
       void neu.offsetWidth; neu.classList.add('an');
     }
     alt?.classList.remove('an');
     const o = $('#ladeOrt'), z = $('#ladeZeile');
     const test = karte === 'lichtung' || karte === 'test';
-    const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? (+nr > 10 ? 'Akt II · Wadi Zahir' : 'Akt I · Elbfurt 1574') : 'Ashveil';
+    const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? (+nr > 20 || schnee ? 'Akt III · ' + (schnee ? 'Elbfurt' : 'Kaltfjord') : +nr > 10 ? 'Akt II · Wadi Zahir' : 'Akt I · Elbfurt 1574') : 'Ashveil';
     if (o) { o.classList.remove('an'); o.textContent = ort ? ort[0] : test ? 'Testgelände' : 'Ashveil'; void o.offsetWidth; o.classList.add('an'); }
-    if (z) z.textContent = ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
+    const heim = ort ? Math.min(3, Math.floor(+q.get('heim')) || 0) : 0; l.classList.toggle('heim', !!heim);   // heimgesuchte Insel (feldzug/heim.js): Bild unter dem Blutmond
+    if (z) z.textContent = heim ? 'Heimsuchung ' + 'I'.repeat(heim) : schnee ? 'Der erste Schnee, und zu wenig Rauch' : ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
     tipp = (tipp + 1) % TIPPS.length;
     try { sessionStorage.setItem('ashveil.tipp', String(tipp)); } catch (e) { /* ohne Speicher */ }
     const t = $('#ladeTipp'); if (t) t.textContent = TIPPS[tipp];

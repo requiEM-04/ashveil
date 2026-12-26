@@ -11,8 +11,8 @@
 // Welt-Zeit: Gas, Wolken, Tropfen, Dunst an Vergifteten, Seuche (steht im Einfrieren, dann wird auch nichts Neues gesetzt).
 // Held-Zeit: Sog in die Hand bei der Pestwolke (ballenH, funkenH).
 import * as T from 'drei';
-import { Ballen, zuf, zw } from './teilchen.js?v=n0.128';
-import { UMGEBUNG } from './feuer.js?v=n0.128';
+import { Ballen, zuf, zw } from './teilchen.js?v=n0.131';
+import { UMGEBUNG } from './feuer.js?v=n0.131';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -141,17 +141,15 @@ export const GIFT = {
   },
   // Klumpen fliegt von a nach b (Welt-Zeit, leichter Bogen), zieht Tropfen und Dunst nach; an(p, d) beim Aufprall
   _klumpen(a, b, tempo, { radius = 0.11, bogen = 0.35, an = null } = {}) {
-    const k = this.nimm('kugel'); k.U.tempo.value = 3;
-    const flug = Math.max(0.05, a.distanceTo(b) / tempo), p = v3(), blick = b.clone().add(b.clone().sub(a));
+    const flug = Math.max(0.05, a.distanceTo(b) / tempo), p = v3(), k = this._pilzFlug(() => p, radius * 2.6);   // ein Pilz, der sich überschlägt (ideenwurf.js)
     this.ton('wusch', { schwer: 0.2, dauer: 0.2 }, a);
     p.copy(a); const S = radius > 0.1 ? this._schwarm({ folgen: () => p, r: 0.3, n: 0.8, tempo: 2, ein: 0.04, ab: 0.4 }) : null;
     this.lauf((e, dt) => {
       const u = klemm(e.t / flug, 0, 1);
       p.lerpVectors(a, b, u); p.y += Math.sin(u * Math.PI) * bogen;
-      k.gruppe.position.copy(p); k.gruppe.lookAt(blick); k.form({ radius, schweif: Math.min(1, 0.3 + u * 2) });
       if (dt > 0 && zuf() < 0.8) this._tropfen(p.clone(), v3(zw(-0.4, 0.4), zw(-0.5, 0.3), zw(-0.4, 0.4)), { hell: 1, breite: 0.012, leben: zw(0.3, 0.6) });
       if (dt > 0 && zuf() < 0.6) this._gas(p.clone(), { v: v3(0, 0.1, 0), leben: zw(0.6, 1.1), groesse: [radius * 0.6, radius * 2.6], deck: 0.45, glut: 0.45, auftrieb: 0.05, ein: 0.05 });
-      if (u >= 1) { if (S) S.weg = true; this.gib(k); an?.(p.clone(), b.clone().sub(a).normalize()); return false; }
+      if (u >= 1) { if (S) S.weg = true; k.weg = true; an?.(p.clone(), b.clone().sub(a).normalize()); return false; }
     }, true);
     return flug;
   },
@@ -161,7 +159,8 @@ export const GIFT = {
     if (zu?.folgen) this.lauf(e => { if (e.t > SEUCHE.flug + 0.4) return false; ziel.copy(zu.folgen()); }, true);
     const ort = A.clone(), S = this._schwarm({ folgen: () => ort, r: 0.38, n: 1, tempo: 2.2, ein: 0.05, ab: 0.6 });   // die Fliegen wechseln den Wirt
     this.lauf(e => { const u = klemm(e.t / SEUCHE.flug, 0, 1); ort.lerpVectors(A, ziel, glatt(u)); ort.y += Math.sin(u * Math.PI) * 0.5; if (u >= 1) { S.weg = true; return false; } }, true);
-    const n = Math.round(12 + 8 * this.Q.anzahl);
+    this._myzel(A, B, SEUCHE.flug, 0.45 * this._ms(0.7));   // am Boden darunter läuft das Pilzgeflecht mit
+    const n = Math.round(8 + 6 * this.Q.anzahl);
     for (let i = 0; i < n; i++) this._gas(A.clone().add(v3(zw(-0.2, 0.2), zw(-0.2, 0.2), zw(-0.2, 0.2))), { v: B.clone().sub(A).normalize().multiplyScalar(zw(1, 3)).add(v3(0, zw(0.4, 1.2), 0)), ziel, sog: 26, drall: zw(-3, 3), leben: 0.8, groesse: [0.2, 0.5], deck: 0.75, glut: 1.1, auftrieb: 0, luft: 1.2, ein: 0.05, warte: i * 0.01 });
     this.blitzLicht(A.clone().lerp(B, 0.5).setY(Math.max(A.y, B.y) + 0.2), E.licht, 22, 3, 7);
     for (let i = 0; i < 10; i++) this._tropfen(A.clone().lerp(B, i / 10).add(v3(0, Math.sin(i / 10 * Math.PI) * 0.6, 0)), v3(zw(-0.2, 0.2), -0.3, zw(-0.2, 0.2)), { hell: 1, breite: 0.012, schwer: 1.2, luft: 1 });
@@ -198,38 +197,31 @@ export const GIFT = {
     });
     return h;
   },
-  // Geschoss (Spritzer klein, Gasbombe gross): folgt der Spiel-Kugel, zieht Tropfen und Dunst nach
-  _giftGeschoss(p, { folgen = null, radius = 0.2, gross = false } = {}) {
-    const E = this.element, k = this.nimm(gross ? 'marke' : 'kugel'); k.U.tempo.value = 3; if (gross) k.U.kraft.value = 1;
-    const h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), dir = v3(0, 0, 1), blick = v3();
-    const L = this.licht(E.licht, gross ? 5 : 4), R = gross ? Math.min(0.16, 0.05 + radius * 0.35) : Math.min(0.13, radius * 0.5);
-    if (!this.datei('gift_wurf', { p: q, pegel: gross ? 1 : 0.65 })) this.ton('wusch', { schwer: gross ? 0.6 : 0.2, dauer: gross ? 0.35 : 0.2 }, q);
-    const S = this._schwarm({ folgen: () => q, r: gross ? 0.42 : 0.24, n: gross ? 1 : 0.4, tempo: 2, ein: 0.05, ab: gross ? 0.7 : 0.35 });
+  // Geschoss (getippt): ein kleiner Pilz überschlägt sich im Flug und verliert Sporen (geladen: _knospenFlug in ideenwurf.js)
+  _giftGeschoss(p, { folgen = null, radius = 0.2 } = {}) {
+    const E = this.element, h = { weg: false, u: 0 }, q = p.clone(), alt = p.clone(), L = this.licht(E.licht, 4), k = this._pilzFlug(() => q, Math.min(0.34, 0.14 + radius * 0.8) * this._ms(0.4));
+    if (!this.datei('gift_wurf', { p: q, pegel: 0.65 })) this.ton('wusch', { schwer: 0.2, dauer: 0.2 }, q);
     this.lauf((e, dt) => {
-      if (h.weg || e.t > 6) { S.weg = true; this.gib(k); L.aus(); h.u = 1; return false; }
-      alt.copy(q); if (folgen) q.copy(folgen());
-      const d = blick.subVectors(q, alt); if (d.lengthSq() > 1e-6) dir.copy(d).normalize();
-      k.gruppe.position.copy(q); k.gruppe.lookAt(blick.copy(q).add(dir)); k.form({ radius: R, schweif: gross ? 0 : Math.min(1, 0.3 + e.t * 6) });
-      L.setzen(q, (gross ? 4 : 1.5) * this.nachtF());
+      if (h.weg || e.t > 6) { k.weg = true; L.aus(); h.u = 1; return false; }
+      alt.copy(q); if (folgen) q.copy(folgen()); L.setzen(q, 1.5 * this.nachtF());
       if (dt <= 0 || this.gefroren) return;   // im Einfrieren steht die Kugel, es kommt nichts Neues dazu
-      for (let i = this.anzahl(e, 'tr', gross ? 36 : 40, dt); i > 0; i--) this._tropfen(q.clone(), v3(zw(-0.3, 0.3), zw(-0.4, 0.2), zw(-0.3, 0.3)), { hell: 1, breite: 0.012, leben: zw(0.35, 0.6) });
+      for (let i = this.anzahl(e, 'sp', 46, dt); i > 0; i--) this.funken.setzen({ p: alt.clone().lerp(q, zuf()), v: v3(zw(-0.4, 0.4), zw(-0.3, 0.4), zw(-0.4, 0.4)), leben: zw(0.4, 0.9), farbe: E.funken, breite: zw(0.007, 0.013), schwer: 0.15, luft: 2 });
       // Dunstspur: Gas an jedem Stück der Strecke seit dem letzten Bild (bleibt stehen und quillt auf)
-      const weg = q.distanceTo(alt), m = Math.min(gross ? 10 : 6, Math.max(1, Math.round(weg / (gross ? 0.25 : 0.4))));
-      for (let i = 0; i < m; i++) if (zuf() < (gross ? 0.9 : 0.6)) this._gas(alt.clone().lerp(q, (i + zuf()) / m), { v: v3(zw(-0.1, 0.1), zw(0, 0.1), zw(-0.1, 0.1)), leben: zw(0.8, 1.4), groesse: [R * 0.8, R * (gross ? 4 : 3)], deck: 0.5, glut: 0.5, auftrieb: 0.02, ein: 0.05 });
+      const m = Math.min(5, Math.max(1, Math.round(q.distanceTo(alt) / 0.45))); for (let i = 0; i < m; i++) if (zuf() < 0.6) this._gas(alt.clone().lerp(q, (i + zuf()) / m), { v: v3(zw(-0.1, 0.1), zw(0, 0.1), zw(-0.1, 0.1)), leben: zw(0.7, 1.2), groesse: [0.08, zw(0.28, 0.4)], deck: 0.45, glut: 0.5, auftrieb: 0.02, ein: 0.05 });
     });
     return h;
   },
   // Einschlag: klein = Spritzer am Ziel, gross = Gasbombe platzt (die Wolke danach setzt waffen.js mit giftWolke)
   _giftEinschlag(p, r, { gross = false, radius = 1.8, boden = null } = {}) {
-    if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden, this.datei('gift_einschlag', { p, pegel: 0.6 })); return; }
+    if (!gross) { this._spritzer(p, r, klemm(radius / 1.8, 0.7, 1.3), boden, this.datei('gift_einschlag', { p, pegel: 0.6 })); if (boden && p.y - boden.y < 2.2) { this._pilzkranz(boden, this._mz(2, 3), 0.4, 0.5 * this._ms(0.5), { steht: 0.7 }); this._zeichen(boden, 0.6, { klein: true }); } return; }
     const E = this.element, s = klemm(radius / 3.5, 0.9, 1.7), amBoden = boden && p.y - boden.y < 2.5;
     const b = amBoden ? v3(p.x, boden.y, p.z) : p.clone().setY(p.y - 0.45 * s), by = amBoden ? boden.y : -1e9;
-    // aus dem Ausbruch reißt ein Schädel das Maul auf, am Boden kriecht die Fäulnis los
-    this._gasSchaedel(b.clone().add(v3(0, 1.25 * s, 0)), { groesse: 2.7 * s, dauer: 1.25, v: v3(0, 0.5, 0) });
-    for (let i = 0, n = this._mz(0, 3), w0 = zuf() * 6.28; i < n; i++) { const w = w0 + i * 2.094; this._gasSchaedel(b.clone().add(v3(Math.sin(w) * 0.7 * s, 0.8 * s, Math.cos(w) * 0.7 * s)), { groesse: 1.25 * s, dauer: 1.0, v: v3(Math.sin(w) * 2.8 * s, 0.4, Math.cos(w) * 2.8 * s), warte: 0.12 + 0.06 * i }); }   // hohe Stufe: kleine Schädel fahren nach außen
+    // die Knospe geht als Aasblume auf und schnappt zu, dann steigt ein Sporenpilz daraus, ringsum schießen Pilze auf (ideenwurf.js)
+    const W = this._schlicht(0.75) * this._ms(0.45);
+    if (amBoden) { this._aasblume(b, 1.25 * s * W); this._weltBei(0.5, () => this._sporenpilz(b, 1.9 * s * W, { n: 0.28 })); this._pilzkranz(b, [3, 5, 7, 9][this._rang()], 1.5 * s, 0.6 * s * this._ms(0.4), { warte: 0.12, steht: 0.8 }); this._zeichen(b, s); }
     if (amBoden) this._faeule(b, 2.6 * s, { dauer: 10 });
     // der Ausbruch selbst ist Gas: Ballen schießen kuppelförmig hoch, reißen auf und sinken in die Wolke zurück
-    for (let i = Math.round(8 + 8 * this.Q.anzahl); i > 0; i--) { const w = zuf() * 6.28, st = zw(0.3, 1); this._gas(b.clone().add(v3(Math.cos(w) * 0.3 * s, zw(0.2, 0.6) * s, Math.sin(w) * 0.3 * s)), { v: v3(Math.cos(w) * st * 4.5 * s, zw(1.5, 5.5) * s, Math.sin(w) * st * 4.5 * s), luft: 2.6, leben: zw(1.1, 2.0), groesse: [0.25 * s, zw(0.8, 1.35) * s], deck: 0.8, glut: zw(0.8, 1.6), glutAb: 2, auftrieb: -0.9, ein: 0.03, boden: by }); }
+    for (let i = Math.round(5 + 5 * this.Q.anzahl); i > 0; i--) { const w = zuf() * 6.28, st = zw(0.3, 1); this._gas(b.clone().add(v3(Math.cos(w) * 0.3 * s, zw(0.2, 0.6) * s, Math.sin(w) * 0.3 * s)), { v: v3(Math.cos(w) * st * 4.5 * s, zw(1.5, 5.5) * s, Math.sin(w) * st * 4.5 * s), luft: 2.6, leben: zw(1.1, 2.0), groesse: [0.25 * s, zw(0.8, 1.35) * s], deck: 0.8, glut: zw(0.8, 1.6), glutAb: 2, auftrieb: -0.9, ein: 0.03, boden: by }); }
     this.funkenRegen(b.clone().add(v3(0, 0.3, 0)), 110, { v0: 2, v1: 8, l1: 1.1, schwer: 1.4, unten: 0.1, glutAnteil: 0.3, breite: 0.018, boden: by });
     if (amBoden) { this.flecken.setzen({ p: b, radius: 1.7 * s, dauer: 7, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.25 }); this._gasStoss(b, Math.round((9 + 9 * this.Q.anzahl) * s), 4.5 * s, { l0: 1.4, l1: 2.4 }); }
     this.blitzLicht(b.clone().add(v3(0, 1, 0)), E.lichtHell, 60, 2.5, 12);
@@ -255,36 +247,16 @@ export const GIFT = {
       if (zuf() < 2.5 * st * dt * 6) this._tropfen(koerper(c), v3(zw(-0.1, 0.1), -0.2, zw(-0.1, 0.1)), { breite: 0.009, schwer: 1.4, luft: 0.5 });
     }, true);
   },
-  // Ulti Pestwolke im Einfrieren: Gas aus der Luft wird in einen Kern über der Hand gesogen (Held-Zeit)
-  _pestSog(hand, Z, dauer) {
-    const E = this.element, kern = this.nimm('marke'); kern.U.kraft.value = 1.5; Z.kern = kern;
-    this.ton('brodeln', { dauer, gain: 0.24 }); this.ton('wusch', { schwer: 0.5, dauer: Math.min(2.2, dauer) });
-    const S = this._schwarm({ folgen: () => hand().add(HAUPT), r: t => 2.2 - 1.75 * glatt(t / dauer), n: 1, tempo: 2, hoehe: 0.6, gross: 1.1, ein: 0.5, ab: 0.5, welt: false });
-    this.lauf((e, dt) => {
-      if (Z.kern !== kern) { S.weg = true; return false; }
-      const h = hand().add(v3(0, 0.12, 0)), u = glatt(e.t / dauer);
-      kern.gruppe.position.copy(h); kern.form({ radius: 0.04 + 0.16 * u, schweif: 0 });
-      // Sog: dünne Schlieren ziehen von weiter weg in die Hand, kleine Schwaden nur dicht an der Hand
-      // (einzelne Ballen in 1–1,5 m wirken vor der nahen Kamera wie Watte am Himmel)
-      for (let i = this.anzahl(e, 'l', 45, dt); i > 0; i--) { const d = v3(zw(-1, 1), zw(-0.4, 0.8), zw(-1, 1)).normalize(), a = zw(0.9, 1.8), v = zw(2.2, 3.4); this.funkenH.setzen({ p: h.clone().addScaledVector(d, a), v: d.clone().multiplyScalar(-v), leben: a / v * 0.92, farbe: E.funken.map(x => x * 0.55), breite: zw(0.006, 0.012), schwer: 0, luft: 0, streck: 0.12 }); }
-      for (let i = this.anzahl(e, 's', 70, dt); i > 0; i--) { const d = v3(zw(-1, 1), zw(-0.3, 1), zw(-1, 1)).normalize(); this._gas(h.clone().addScaledVector(d, zw(0.25, 0.7)), { b: this.ballenH, v: d.clone().multiplyScalar(-0.3).add(v3(0, 0.1, 0)), ziel: h, sog: 8, drall: zw(2, 4), leben: zw(0.6, 0.9), groesse: [zw(0.07, 0.12), 0.03], deck: 0.45, glut: 0.7, auftrieb: 0, luft: 0.6, ein: 0.1 }); }
-      if (zuf() < 0.4) this._tropfen(h.clone().add(v3(zw(-0.2, 0.2), zw(-0.1, 0.2), zw(-0.2, 0.2))), v3(zw(-0.2, 0.2), -0.4, zw(-0.2, 0.2)), { h: true, hell: 1, breite: 0.012, schwer: 1.2, luft: 0.6 });
-    });
-  },
-  // Ulti Pestwolke beim Ruck: Schwall von der Hand zur Mitte, 0,22 s später Ausbruch und Wolke (Zahlen aus E.zauber.f).
+  // Ulti Pestwolke beim Ruck: die Aasblume schnappt zu, 0,22 s später Ausbruch und Wolke (Zahlen aus E.zauber.f). A: Fuß des Helden.
   // Die Wolke liegt danach an Z.h.wolke (W wie bei giftWolke), damit waffen.js prüfen kann, wer darin steht.
   _pestLos(Z, M, r, A) {
     const E = this.element, F = E.zauber?.f || {};
-    if (Z.kern) { this.gib(Z.kern); Z.kern = null; }
-    const zuM = v3(M.x - A.x, 0, M.z - A.z); if (zuM.lengthSq() < 1e-4) zuM.set(0, 0, 1); zuM.normalize();
-    for (let i = 0; i < 26; i++) { const u = i / 26, q = A.clone().lerp(M.clone().setY(M.y + 0.6), u); q.y += Math.sin(u * Math.PI) * 1.2; this._gas(q, { v: zuM.clone().multiplyScalar(2), leben: zw(0.6, 1.0), groesse: [0.2, 0.7], deck: 0.6, glut: 0.7, auftrieb: -0.1, ein: 0.04, warte: u * 0.22 }); }
+    const zuM = v3(M.x - A.x, 0, M.z - A.z); if (zuM.lengthSq() < 1e-4) zuM.set(0, 0, 1); zuM.normalize(); this._aasLos(Z, M);   // die Aasblume schnappt zu (ideen.js)
     this._weltBei(0.22, () => {
       // kein Explosions-Volumen: dessen kühle Teile sind schwarz (Palette) und wirken am Tag wie schwarzer Rauch.
       // Der Ausbruch ist Gas: leuchtende Ballen schießen hoch und fallen in die Wolke, ein flacher Gasring rollt los
       for (let i = 0; i < 28; i++) { const w = zuf() * 6.28, rr = zuf() * 0.8; this._gas(v3(M.x + Math.cos(w) * rr, M.y + zw(0.3, 1.0), M.z + Math.sin(w) * rr), { v: v3(Math.cos(w) * zw(0.8, 2.2), zw(1.8, 4.2), Math.sin(w) * zw(0.8, 2.2)), luft: 1.6, leben: zw(1.4, 2.4), groesse: [zw(0.3, 0.5), zw(1.0, 1.6)], deck: 0.55, glut: zw(0.9, 1.4), glutAb: 1.6, auftrieb: -0.25, ein: 0.05, boden: M.y }); }
-      this._gasStoss(M, 26, 6.5, { l0: 1.6, l1: 2.6, g: 1.3, r0: 0.8 });
-      this._gasSchaedel(M.clone().add(v3(0, 4.1, 0)), { groesse: 8, dauer: 2.5, v: v3(0, 0.35, 0), glut: 1.25 });
-      for (let i = 0, n = this._mz(3, 1); i < n; i++) { const w = Math.atan2(zuM.x, zuM.z) + Math.PI / n + i * 6.283 / n; this._gasSchaedel(M.clone().add(v3(Math.sin(w) * 1.6, 0.9, Math.cos(w) * 1.6)), { groesse: 1.7, dauer: 1.2, v: v3(Math.sin(w) * 3.4, 0.5, Math.cos(w) * 3.4), warte: 0.25 + 0.08 * i }); }
+      this._gasStoss(M, 26, 6.5, { l0: 1.6, l1: 2.6, g: 1.3, r0: 0.8 }); this._sporenpilz(M, 4.6 * this._schlicht(0.75) * this._ms(0.45), { n: this._ab(8) ? 1.5 : 1 });   // die Sporen werden selbst zum Pilz (ideen.js)
       this._faeule(M, r * 0.95, { dauer: 15, tempo: 0.9, glut: 0.2 });
       Z.h.wolke = this._wolke(M, { r, dauer: F.dauer ?? 7, wind: F.wind ?? 0.25, richtung: Math.atan2(zuM.x, zuM.z), n0: 110, g: 1.35, dicht: 1.2 });
       this.flecken.setzen({ p: M, radius: r * 0.7, dauer: 16, glut: LACHE.glut, glutDauer: LACHE.dauer + 1, farbe: E.fleck, wachsen: 0.4 });
@@ -304,10 +276,11 @@ export const GIFT = {
   seuche(punkte, { ziele = [] } = {}) {
     const P = punkte.map(p => p.clone()), Z = seucheZeiten(P), h = { weg: false, u: 0, zeiten: Z };
     if (P.length < 2) { h.u = 1; return h; }
+    this._waechterZu(P[0], P[1]);
     const ort = i => (ziele[i - 1]?.folgen ? ziele[i - 1].folgen().clone() : P[i]);
     this._klumpen(P[0], P[1], SEUCHE.tempo, { radius: 0.13, an: (p, d) => {
       this._spritzer(p, d, 1, ziele.length ? null : v3(p.x, this._bodenY(p.x, p.z, p.y + 0.5), p.z), this.datei('gift_seuche', { p }));
-      if (ziele[0]) this._giftDampf(ziele[0].folgen, 1.2);
+      if (ziele[0]) this._giftDampf(ziele[0].folgen, 1.2); this._zeichenUnter(p, 0.65);
     } });
     for (let i = 2; i < P.length; i++) {
       const tStart = Z[i - 1] - SEUCHE.flug;
@@ -315,7 +288,7 @@ export const GIFT = {
       this._weltBei(Z[i - 1], () => {
         const b = ort(i);
         if (!this.datei('gift_seuche', { p: b, pegel: 0.6 }) && !this.datei('gift_wolke', { p: b, pegel: 0.5 })) { this.ton('puff', { gain: 0.25 }, b); this.ton('blubb', { gain: 0.3 }, b); }
-        this.blitzLicht(b, this.element.lichtHell, 14, 6, 5);
+        this.blitzLicht(b, this.element.lichtHell, 14, 6, 5); this._zeichenUnter(b, 0.55);
         if (ziele[i - 1]) this._giftDampf(ziele[i - 1].folgen, 1.2);
       });
     }
@@ -326,8 +299,9 @@ export const GIFT = {
   faulnebel(m, { r = 4.5, dauer = 4 } = {}) {
     const E = this.element, M = m.clone(); M.y = this._bodenY(M.x, M.z, M.y);
     this._gasStoss(M, Math.round(26 + 20 * this.Q.anzahl), 7.5 * r / 6, { luft: 1.4, l0: 2.5, l1: 4, g: 1.2 });
-    const W = this._wolke(M, { r, dauer, wind: 0, n0: 0, dicht: 1.6, g: 1.2 }), w0 = zuf() * 6.28;
-    for (let i = 0; i < 4; i++) { const w = w0 + i * 1.571; this._gasSchaedel(M.clone().add(v3(Math.sin(w) * 0.9, 0.95, Math.cos(w) * 0.9)), { groesse: 1.75, mehr: 0.05, dauer: 1.15, v: v3(Math.sin(w) * 4.2 * r / 4.5, 0.15, Math.cos(w) * 4.2 * r / 4.5), wachsen: 0.5, warte: 0.05 * i }); }
+    const W = this._wolke(M, { r, dauer, wind: 0, n0: 0, dicht: 1.6, g: 1.2 });
+    // zwei Kreise aus Pilzen schießen auf und platzen reihum, daraus kommt der Nebel; am Fuß des Helden öffnet sich eine flache Blume
+    this._ringStufe(M, r * 0.8, 0.3); this._pilzkranz(M, this._mz(5, 5), r * 0.42, 0.7 * this._ms(0.5), { warte: 0.04, steht: 0.6, reihe: 0.05, offen: true }); this._pilzkranz(M, this._mz(8, 6), r * 0.78, 0.85 * this._ms(0.5), { warte: 0.16, steht: 0.9, reihe: 0.05, offen: true });
     this._faeule(M, r * 0.9, { dauer: 9, tempo: 1.4 }); if (this.macht > 0.3) this._schwarm({ p: M.clone().setY(M.y + 0.9), r: r * 0.55, hoehe: 0.35, n: this.macht, tempo: 1.4, dauer: dauer - 0.4 });   // hohe Stufe: Fliegen über dem Nebel
     this.flecken.setzen({ p: M, radius: Math.min(2.4, r * 0.5), dauer: 10, glut: LACHE.glut, glutDauer: LACHE.dauer, farbe: E.fleck, wachsen: 0.3 });
     this.funkenRegen(M.clone().add(v3(0, 0.3, 0)), 60, { v0: 2, v1: 6, schwer: 1.4, l1: 0.9, unten: 0.05, glutAnteil: 0.3, boden: M.y });
@@ -364,7 +338,7 @@ export const GIFT = {
   platzen(p, { r = 2.5, dauer = 4, wind = 0.2, richtung = 0 } = {}) {
     const E = this.element, b = p.clone(); b.y = this._bodenY(b.x, b.z, b.y + 0.3);
     const bp = b.clone().add(v3(0, 0.5, 0));
-    this._gasSchaedel(b.clone().add(v3(0, 1.5, 0)), { groesse: 2.2, dauer: 1.3, v: v3(0, 1.0, 0) });   // die Seele der Seuche fährt aus
+    this._sporenpilz(b, 1.7 * this._ms(0.3), { n: 0.3 }); this._pilzkranz(b, this._mz(4, 4), 0.8, 0.55 * this._ms(0.4), { warte: 0.05, steht: 0.9 });   // aus dem Leib steigt ein Sporenpilz
     this._faeule(b, r * 0.75, { dauer: 8 });
     const W = this._wolke(b, { r, dauer, wind, richtung, n0: 28 });
     this.funkenRegen(bp, 70, { v0: 2, v1: 7, schwer: 1.4, l1: 0.9, unten: 0.1, glutAnteil: 0.3, boden: b.y });

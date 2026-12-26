@@ -9,10 +9,10 @@
 // marker.boss: { art, p, blick, mitte: [x, z], radius (Arena), wach, saeulen: [[x, z, r], …], tote (Nummer der Gruppe mit ruf-Plätzen), wasser (Höhe des Spiegels) }
 // Zustände: ruht → steigt → gehen ↔ riss | pranke → haken | fegen | schleudern | stampf | wurf | schwarm | bruch → zusammen → hoch; tot
 import * as T from 'drei';
-import { R, OHNE_GEGNER } from '../physik.js?v=n0.128';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.128';
-import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.128';
-import { lebenEinmal } from './teiltreffer.js?v=n0.128';
+import { R, OHNE_GEGNER } from '../physik.js?v=n0.131';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.131';
+import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.131';
+import { lebenEinmal } from './teiltreffer.js?v=n0.131';
 
 export const W = {
   titel: 'Der Siegelkoloss', ruht: 'sinkt zurück ins Wasser', leben: 2070, mehrSpieler: 0.6, zweite: 0, xp: 620, gross: 1.9, trab: 0.1, greift: 2.5,   // greift: so hoch über dem Boden (Stufen, Beckenrand) trifft er noch

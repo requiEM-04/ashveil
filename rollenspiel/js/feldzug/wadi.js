@@ -2,16 +2,17 @@
 // texte/wadi.js und wadi12.js bis wadi16.js.
 // Steht in anschluss.js nach geschichte und nutzt deren Gespräche, Untertitel und Folgen (k.dienste.erzaehlen).
 import * as T from 'drei';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.128';
-import { merken } from './lage.js?v=n0.128';
-import { Reise, WAGEN } from './reise.js?v=n0.128';
-import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.128';
-import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.128';
-import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.128';
-import { vorsteherin, yahya_hospiz, schrein, bruder, GEDANKEN14 } from './texte/wadi14.js?v=n0.128';
-import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.128';
-import { yahya_quelle, giesser, waechter_quelle, wasser, SCHLUSS16, GEDANKEN16 } from './texte/wadi16.js?v=n0.128';
-import { Schluss } from './schluss.js?v=n0.128';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.131';
+import { merken } from './lage.js?v=n0.131';
+import { Reise, WAGEN, aufbrechen } from './reise.js?v=n0.131';
+import { REISE_NORD } from './texte/nord.js?v=n0.131';
+import { aufbruch, yahya_wadi, waechter, karawane, REISE, GEDANKEN } from './texte/wadi.js?v=n0.131';
+import { yahya_garten, gaertner_west, gaertner_ost, teiler, GEDANKEN12 } from './texte/wadi12.js?v=n0.131';
+import { yahya_schlucht, grenzritter, urteil, GEDANKEN13 } from './texte/wadi13.js?v=n0.131';
+import { vorsteherin, yahya_hospiz, schrein, bruder, GEDANKEN14 } from './texte/wadi14.js?v=n0.131';
+import { waechter_bruecke, yahya_bruecke, geheilte, maske, GEDANKEN15 } from './texte/wadi15.js?v=n0.131';
+import { yahya_quelle, giesser, waechter_quelle, wasser, SCHLUSS16, GEDANKEN16 } from './texte/wadi16.js?v=n0.131';
+import { Schluss } from './schluss.js?v=n0.131';
 
 const LEUTE = { yahya_wadi: [yahya_wadi, 'Yahya'], waechter: [waechter, 'dem Wächter'], karawane: [karawane, 'dem Karawanenführer'] };
 const LEUTE12 = { yahya_wadi: [yahya_garten, 'Yahya'], gaertner_west: [gaertner_west, 'dem Gärtner aus dem Westen'], gaertner_ost: [gaertner_ost, 'dem Gärtner aus dem Osten'] };
@@ -19,15 +20,15 @@ const ENDE = ['rom', 'stadt', 'weisheit', 'collegium', 'feuer', 'geteilt', 'ohne
 
 export function wadi(k) {
   const E = k.dienste.erzaehlen, W = REGIONEN.find(r => r.id === 'wadi'); if (!E || !W?.offen) return {};
-  const I = String(k.insel), L = E.lage, reise = new Reise(k, (von, nach) => REISE[von + '-' + nach](L)), fuehrt = () => k.uebergang?.darf() !== false;
-  const auf = (ziel, text) => { if (!fuehrt()) { E.sagen('Der Ersteller des Raums führt weiter.'); return; } k.uebergang.beiWechsel?.(ziel, null); k.uebergang.folgen(ziel, text); };
-  const H = { bild: () => reise.bild(), pruef: { reise } };
+  const I = String(k.insel), L = E.lage, reise = new Reise(k, (von, nach) => { const n = von + '-' + nach; return (REISE[n] || REISE_NORD[n])(L); });
+  const auf = aufbrechen(k, E);
+  const H = { bild: () => reise.bild(), pruef: { reise } }; k.dienste.reise = reise;
 
   // ---------- Insel 1: nach dem Ende des ersten Akts hat Yahya Nachricht, am Reisewagen geht es los ----------
   if (I === '1') {
     E.statt.yahya = () => L.eins(...ENDE) ? aufbruch : null;
     const p = new T.Vector3(WAGEN.x, 0.8, WAGEN.z);
-    k.ansprechen.neu({ p, r: 4.4, hoch: 1.3, text: 'Nach Süden aufbrechen', wenn: () => !E.offen() && !reise.an && L.merke('wadi_zusage'), los: () => auf('11') });
+    k.ansprechen.neu({ p, r: 4.4, hoch: 1.3, text: 'Nach Süden aufbrechen', wenn: () => !E.offen() && !reise.an && L.merke('wadi_zusage') && !L.merke('fjord_zusage'), los: () => auf('11') });
     // Der Auftrag kommt von selbst, kurz nach dem Schlussbild oder beim nächsten Besuch im Lager
     let t = 0; H.schritt = (dt, spielt) => {
       if (!spielt || E.offen() || document.body.classList.contains('im-schluss') || (t += dt) < 6) return; t = 0;

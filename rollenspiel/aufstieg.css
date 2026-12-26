@@ -99,6 +99,10 @@ body:not(.gefangen) #gelernt, body.kino #gelernt { visibility: hidden; }
 #heldhinweis { position: fixed; left: 26px; bottom: 170px; z-index: 2; zoom: var(--hud, 1); display: none; align-items: center; gap: 9px; padding: 5px 34px 5px 6px; pointer-events: none; user-select: none; -webkit-user-select: none;
   font: italic 400 17px/1.2 var(--serif); color: #f0e2c8; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, rgba(60, 10, 14, .78), rgba(60, 10, 14, .4) 60%, transparent); }
 body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
+/* Zu mehreren steht die Gruppe an derselben Stelle: der Hinweis rückt darüber */
+html:not(.handy) body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) #heldhinweis { bottom: 231px; }
+html:not(.handy) body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #heldhinweis { bottom: 282px; }
+html:not(.handy) body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #heldhinweis { bottom: 333px; }
 #heldhinweis kbd { box-shadow: 0 0 0 1px rgba(224, 196, 134, .9), 0 0 10px rgba(224, 196, 134, .45); }
 
 /* Ausrüstung: drei Plätze untereinander, je Platz alles Gefundene nebeneinander */
@@ -178,3 +182,9 @@ body.gefangen:not(.kino) #heldhinweis:not([hidden]) { display: flex; }
   #heldtafel:has(.vg-blatt) { padding: .6rem .8rem .5rem; } #heldtafel:has(.vg-blatt) .ht-reiter { margin-bottom: .3rem; } #heldtafel:has(.vg-blatt) .ht-fuss { display: none; } .vg-blatt { grid-template-columns: minmax(0, 1fr); margin-top: .3rem; } .vg-zeile { padding: .32rem 0; } .vg-zeile small { font-size: 14px; line-height: 1.18; }
   .vg-werte { gap: .2rem; padding-top: .45rem; } .vg-werte em { font-size: 14px; } .vg-werte small { font-size: 12.5px; line-height: 1.15; }
 }
+/* Veredeln (js/feldzug/heim.js, beutel.js) */
+.bt-fein { display: inline-flex; gap: 5px; margin-left: .55rem; vertical-align: middle; } .bt-fein i { width: 7px; height: 7px; rotate: 45deg; background: #c4303b; box-shadow: 0 0 7px rgba(196, 48, 59, .95); }
+.bt-edel { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .9rem; min-height: 42px; padding: .3rem .8rem; text-align: left; font: 400 15px/1.2 var(--serif); color: #cfc6ae; background: rgba(48, 34, 12, .4); border: 1px solid rgba(176, 141, 60, .5); cursor: pointer; transition: border-color .2s, background .2s; }
+.bt-edel b { font: 400 17px/1.15 var(--display); letter-spacing: .03em; color: #f0dfb4; } .bt-edel small { font: inherit; font-variant-numeric: lining-nums; }
+.bt-edel span { display: inline-flex; align-items: center; gap: .3rem; margin-left: auto; font: 500 18px/1 var(--serif); font-variant-numeric: lining-nums; color: #f0dfb4; } .bt-edel svg { width: 18px; height: 18px; }
+.bt-edel:not(:disabled):is(:hover, :focus-visible) { outline: none; border-color: var(--gold); background: rgba(74, 52, 16, .5); } .bt-edel:disabled { opacity: .5; cursor: default; }

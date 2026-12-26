@@ -5,7 +5,7 @@
 // Parameter: ?gast = ohne Anmeldung spielen (nur dieser Tab, für Prüfungen), ?konto=lokal = ohne Server, ?profil=x = getrennte Speicher.
 import { CONFIG } from '../../../js/config.js';
 import { textPruefen } from '../../../js/filter.js';
-import { supabaseLaden } from './supabase_laden.js?v=n0.128';
+import { supabaseLaden } from './supabase_laden.js?v=n0.131';
 
 const P = new URLSearchParams(location.search);
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '');
@@ -89,7 +89,7 @@ export async function anmelden(name, passwort, neu = false) {
 }
 // Abmelden: offene Werte noch schicken, dann Sitzung, Konto-Abbild und den Helden dieses Kontos aus dem Browser nehmen
 export async function abmelden() {
-  try { const z = await import('./zaehler.js?v=n0.128'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
+  try { const z = await import('./zaehler.js?v=n0.131'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
   const sb = await client();
   try { await sb?.auth.signOut({ scope: 'local' }); } catch (e) { /* egal */ }
   ich = null; token = null;
@@ -137,6 +137,15 @@ export async function heldFestlegen(h) {
     return neu;
   }
 }
+// Gast: Klasse und Element jederzeit frei wechseln. Stufe und Erfahrung bleiben, der Feldzug geht mit (stand.js mitnehmen).
+// Mit Konto steht der Held fest, dann kommt er unverändert zurück.
+export async function heldWechseln(h) {
+  const alt = heldImBrowser(); if (ich || sitzungGemerkt()) return alt;
+  const neu = { klasse: h.klasse, waffe: h.waffe, element: h.element, stufe: alt?.stufe || 1, xp: alt?.xp || 0 };
+  schreib(SPEICHER.held, neu);
+  try { (await import('../feldzug/stand.js?v=n0.131')).mitnehmen(); } catch (e) { console.warn('Feldzug des Gastes nicht umgeschrieben', e); }
+  return neu;
+}
 // Nach dem Anmelden und bei jedem Start (angemeldet): Konto laden, Held abgleichen, Gast-Werte übernehmen.
 // Gibt den Helden zurück (oder null: dann öffnet der Aufrufer die Heldenerschaffung).
 export async function abgleichen() {
@@ -148,6 +157,6 @@ export async function abgleichen() {
   else if (lokal) held = heldMischen(await heldFestlegen(lokal), lokal);  // Gast-Held (oder offener) wird der Held des Kontos, Stufe bleibt
   if (held) schreib(SPEICHER.held, held); else schreib(SPEICHER.held, null);
   // Gast-Werte dieses Browsers und Offenes gehen als Paket ins Konto (zaehler.js zählt sie als Zuwachs)
-  import('./zaehler.js?v=n0.128').then(z => z.senden()).catch(() => {});
+  import('./zaehler.js?v=n0.131').then(z => z.senden()).catch(() => {});
   return held;
 }

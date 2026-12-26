@@ -3,11 +3,46 @@
 const war = n => L => L.merke('besucht_' + n), ist = k => L => L.merke(k);
 
 export const AUFTRAEGE = {
-  // Dritter Akt (Kaltfjord)
+  // Dritter Akt (Kaltfjord), Auftakt im verschneiten Lager
+  winter: {
+    name: 'Die leeren Zelte', haupt: true,
+    ziel: L => L.merke('besucht_21') ? null : L.merke('fjord_zusage') ? 'Brich am Reisewagen nach Norden auf' : L.merke('winter_gehoert') ? 'Geh zu Yahya an den Kartentisch' : L.merke('winter_lager') ? (L.merke('winter_zelt') ? (L.merke('kennt_ilka') && !L.merke('ilka_weg') ? 'Setz dich zu Ilka ans Lagerfeuer' : 'Frag Bruder Konrad, wohin sie gegangen sind') : 'Sieh in die offenen Zelte hinter dem Zelt des Feldherrn') : 'Kehr ins Lager an der Elbfurt zurück',
+    schritte: [['Ins Lager zurückkehren', ist('winter_lager')], ['In die offenen Zelte sehen', ist('winter_zelt')], ['Hören, wohin alle gegangen sind', ist('winter_gehoert')], ['Yahyas Karte ansehen', ist('fjord_zusage')], ['In den Kaltfjord aufbrechen', war(21)]],
+  },
   sperre: {
     name: 'Drei Feuer im Kaltfjord', haupt: true,
     ziel: L => L.merke('w21_bericht') ? null : L.merke('w21_sperre') ? 'Entscheide vor dem offenen Tor über die neun Wartenden' : 'Steig auf die Sperre und zünde die drei Leuchtfeuer an',
     schritte: [['Den Kaltfjord erreichen', war(21)], ['Die drei Leuchtfeuer anzünden und den Ansturm überstehen', ist('w21_sperre')], ['Über die neun Wartenden entscheiden', ist('w21_bericht')]],
+  },
+  anker: {
+    name: 'Der Ankerplatz', haupt: true,
+    ziel: L => L.merke('w22_bericht') ? null : L.merke('w22_feuer') ? (L.merke('w22_kerbholz') ? 'Sprich mit Eskil am Hafenfeuer' : 'Sieh dich im Bootshaus um') : L.merke('w22_anker') ? 'Zünde das Leuchtfeuer auf dem Hafenkopf an' : 'Finde zwischen den Schiffen einen Weg zum Hafenbecken',
+    schritte: [['Den Ankerplatz erreichen', war(22)], ['Den Ankerträger besiegen', ist('w22_anker')], ['Das Leuchtfeuer auf dem Hafenkopf anzünden', ist('w22_feuer')], ['Mit Eskil über das Kerbholz reden', ist('w22_bericht')]],
+  },
+  steig: {
+    name: 'Der Rabenstieg', haupt: true,
+    ziel: L => L.merke('w23_bericht') ? null : L.merke('w23_feuer') ? 'Entscheide mit Ragna oben am Feuer über den Steig' : L.merke('w23_waechterin') ? 'Zünde das Steigfeuer oben am Rabenfels an' : 'Steig durch Rinne, Sims und Eisfall hinauf zum Rabenfels',
+    schritte: [['Den Rabenstieg erreichen', war(23)], ['Die Rabenwächterin besiegen', ist('w23_waechterin')], ['Das Steigfeuer anzünden', ist('w23_feuer')], ['Mit Ragna über den Steig entscheiden', ist('w23_bericht')]],
+  },
+  hof: {
+    name: 'Der Küstenhof', haupt: true,
+    ziel: L => L.merke('w24_bericht') ? null : L.merke('w24_entschieden') ? 'Zünde den Feuerkorb auf dem Glockenturm an' : L.merke('w24_mikkel') ? 'Sprich mit Mikkel am Brunnen' : L.merke('w24_glocke') ? 'Nimm dem Entfesselten die vier Eisenringe ab' : L.merke('w24_halle') ? 'Läute die Glocke auf dem Turm. Der Weg führt über die Dächer' : L.merke('w24_mitternacht') ? 'Bring die Nachtgänger in der Halle zum Schweigen. Feuer hält sie fern' : L.gesagt('hedda.erst') ? (['w24_kette', 'w24_betten', 'w24_kerben'].filter(m => L.merke(m)).length >= 2 ? 'Bleib bei Hedda in der Halle bis Mitternacht' : 'Sieh dich um: Schmiede, Betten, Kerbpfosten') : 'Geh in die Halle und finde heraus, wer hier das Sagen hat',
+    schritte: [['Den Küstenhof erreichen', war(24)], ['Zwei Spuren finden', L => ['w24_kette', 'w24_betten', 'w24_kerben'].filter(m => L.merke(m)).length >= 2], ['Bis Mitternacht bleiben', ist('w24_mitternacht')], ['Den Entfesselten besiegen', ist('w24_mikkel')], ['Das Hoffeuer anzünden', ist('w24_feuer')]],
+  },
+  gaenge: {
+    name: 'Die Felsgänge', haupt: true,
+    ziel: L => L.merke('w25_bericht') ? null : L.merke('w25_zug') ? 'Zünde das Feuer im Felsfenster hoch über dem Fjord an' : L.eins('w25_letzter', 'w25_tafel') ? 'Geh hinter der Halle durch das Gitter in den Rundgang' : L.eins('w25_ring_gebrochen', 'w25_ring_gelassen', 'w25_haken') ? 'Folge dem Gang bis zum gefrorenen Wasserfall und steig hinauf' : 'Geh durch den Spalt in den Berg und sieh dir die Ringwand an',
+    schritte: [['Die Felsgänge betreten', war(25)], ['Vor der Ringwand stehen', L => L.eins('w25_ring_gebrochen', 'w25_ring_gelassen', 'w25_haken')], ['Die Halle der Vorgänger finden', L => L.eins('w25_letzter', 'w25_tafel', 'w25_zug')], ['Den Kettenzug zum Stehen bringen', ist('w25_zug')], ['Das Feuer im Felsfenster anzünden', ist('w25_feuer')]],
+  },
+  steingang: {
+    name: 'Der Steingang', haupt: true,
+    ziel: L => L.merke('w26_bericht') ? null : L.merke('w26_tor') ? 'Sprich auf dem Eis mit Torunn darüber, was aus den Leuten wird' : L.merke('w26_kette') ? 'Knie dich zu der Stimme und bring sie dazu, die Kette loszulassen' : L.merke('besucht_26') ? 'Bring auf dem schwarzen Eis die lange Kette zum Reißen' : 'Steig in den Felsgängen an der Kette hinab zum Steingang',
+    schritte: [['Den Steingang erreichen', war(26)], ['Die lange Kette besiegen', ist('w26_kette')], ['Das Tor schließen', ist('w26_tor')], ['Entscheiden, was aus den Leuten wird', ist('w26_bericht')]],
+  },
+  linie: {
+    name: 'Zwei Feuer in einer Linie',
+    ziel: L => L.merke('w22_feuer', 'w23_feuer') ? null : L.merke('w22_feuer') ? 'Zünde das zweite Leuchtfeuer oben am Rabenstieg an' : 'Zünde das Leuchtfeuer am Ankerplatz an',
+    schritte: [['Das Hafenfeuer anzünden', ist('w22_feuer')], ['Das Feuer am Rabenstieg anzünden', ist('w23_feuer')]],
   },
   // Zweiter Akt (Wadi Zahir), steht oben: sobald er beginnt, geht er vor
   quelle: {

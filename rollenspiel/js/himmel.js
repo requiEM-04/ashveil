@@ -17,10 +17,11 @@ export const LUFT = {
   horizont: uniform(new T.Color('#b9c0c4')), zenit: uniform(new T.Color('#5f7488')),
   schein: uniform(new T.Color('#ffd9a0')),            // Licht im Dunst rund um Sonne oder Mond (schon mit Stärke)
   wolkeHell: uniform(new T.Color('#d8d2c8')), wolkeDunkel: uniform(new T.Color('#6d747a')),
-  bedeckt: uniform(0.62), wind: uniform(new T.Vector2()), sterne: uniform(0), mond: uniform(0),
+  bedeckt: uniform(0.62), wind: uniform(new T.Vector2()), sterne: uniform(0), mond: uniform(0), blut: uniform(0),   // blut: Blutmond der heimgesuchten Inseln, größer und rot (feldzug/heim.js)
   sicht: uniform(170),                                // Meter, nach denen gut 60 % der Farbe Dunst sind
   deckel: uniform(0.94),                              // ganz ferne Berge bleiben als Schattenriss
   talBoden: uniform(-2), talHoehe: uniform(4), talDichte: uniform(0), zeit: uniform(0),
+  morgen: uniform(0),                                 // Insel 26: 0 … 1, die Sonne kommt über den Rand (tageszeit.js)
   scheibe: uniform(1),                                // 0: die Sonne bleibt unter dem Horizont, nur ihr Schein steht im Dunst (Polarnacht)
   nord: uniform(0), nordUnten: uniform(new T.Color('#3fe08a')), nordOben: uniform(new T.Color('#4f3f9c')),   // Nordlicht: Stärke, Farbe am Saum und in den Strahlen
 };
@@ -206,12 +207,12 @@ export class Himmel {
     const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const RADIUS = 0.034;                                   // gut dreimal so groß wie echt: Nachtgotik
     const vor = LUFT.gestirn, rechts = normalize(vec3(vor.z.negate(), 0, vor.x)), hoch = TSL.cross(rechts, vor);
-    m.vertexNode = ganzHinten(vor.add(rechts.mul(positionGeometry.x).add(hoch.mul(positionGeometry.y)).mul(RADIUS * 1.02)));
+    m.vertexNode = ganzHinten(vor.add(rechts.mul(positionGeometry.x).add(hoch.mul(positionGeometry.y)).mul(LUFT.blut.mul(0.8).add(1).mul(RADIUS * 1.02))));
     const q = positionGeometry.xy, r = length(q);
     const meere = texture(wolkenTextur(), q.mul(0.12).add(0.31)).r.mul(0.7).add(texture(wolkenTextur(), q.mul(0.4)).r.mul(0.3));
     const W = wolkenDecke(normalize(vor.add(rechts.mul(q.x).add(hoch.mul(q.y)).mul(RADIUS))));
     const kugel = sqrt(max(float(1).sub(r.mul(r)), 0));
-    m.colorNode = vec3(1.0, 0.97, 0.9).mul(smoothstep(0.15, 0.75, meere).mul(0.62).add(0.38)).mul(kugel.mul(0.35).add(0.75)).mul(2.1);
+    m.colorNode = mix(vec3(1.0, 0.97, 0.9), vec3(0.62, 0.035, 0.02), LUFT.blut).mul(smoothstep(0.15, 0.75, meere).mul(0.62).add(0.38)).mul(kugel.mul(0.35).add(0.75)).mul(2.1);
     m.opacityNode = smoothstep(1.0, 0.955, r).mul(W.dichte.mul(0.9).oneMinus()).mul(LUFT.mond);
     return m;
   }

@@ -11,35 +11,37 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.128';
-import { durchsicht } from './durchsicht.js?v=n0.128';
-import { Wald } from './wald.js?v=n0.128';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.128';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.128';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.128';
-import { spiele } from './kampf/toene_datei.js?v=n0.128';
-import { Irrlicht } from './irrlicht.js?v=n0.128';
-import { Lichtstreifen } from './lichtstreifen.js?v=n0.128';
-import { Schneefall } from './kampf/schneefall.js?v=n0.128';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.128';
-import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben } from './feldzug/leute.js?v=n0.128';
-import { geraetLaden, ueberziehen } from './kampf/ueberzug.js?v=n0.128';
-import { clipDateienDazu, Held } from './held.js?v=n0.128';
-import { figurAnziehen } from './figuren56.js?v=n0.128';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.128';
-import { rauschTextur } from './rauschen.js?v=n0.128';
-import { Bildfiguren } from './bildfiguren.js?v=n0.128';
-import { SICHT } from './sicht.js?v=n0.128';
-import { Sammelzug } from './sammelzug.js?v=n0.128';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.128';
-import { Schattenwurf } from './schattenwurf.js?v=n0.128';
-import { Bewuchs } from './bewuchs.js?v=n0.128';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.128';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.128';
-import { wagenDazu } from './feldzug/reise.js?v=n0.128';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.128';
-import { regionVon, datei } from './regionen.js?v=n0.128';
-import { DURCHGANG } from './durchgang.js?v=n0.128';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.131';
+import { durchsicht } from './durchsicht.js?v=n0.131';
+import { Wald } from './wald.js?v=n0.131';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.131';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.131';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.131';
+import { spiele } from './kampf/toene_datei.js?v=n0.131';
+import { Irrlicht } from './irrlicht.js?v=n0.131';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.131';
+import { Schneefall } from './kampf/schneefall.js?v=n0.131';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.131';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben, langerWinter } from './feldzug/leute.js?v=n0.131';
+import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.131';
+import { clipDateienDazu, Held } from './held.js?v=n0.131';
+import { figurAnziehen } from './figuren56.js?v=n0.131';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.131';
+import { rauschTextur } from './rauschen.js?v=n0.131';
+import { Bildfiguren } from './bildfiguren.js?v=n0.131';
+import { SICHT } from './sicht.js?v=n0.131';
+import { Sammelzug } from './sammelzug.js?v=n0.131';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.131';
+import { Schattenwurf } from './schattenwurf.js?v=n0.131';
+import { Bewuchs } from './bewuchs.js?v=n0.131';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.131';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.131';
+import { wagenDazu } from './feldzug/reise.js?v=n0.131';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.131';
+import { regionVon, verschneit, datei } from './regionen.js?v=n0.131';
+import { DURCHGANG } from './durchgang.js?v=n0.131';
+import { heimRang, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.131';
+import { traumSetzen } from './feldzug/stand.js?v=n0.131';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -47,6 +49,8 @@ const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 
 const Q = new URLSearchParams(location.search);
 export const INSEL = (Q.get('insel') || '1').replace(/[^0-9a-z_]/gi, '') || '1';
+export const HEIM = heimRang(INSEL, Q.get('heim'));   // Rang der Heimsuchung (feldzug/heim.js), 0 = wie sonst
+traumSetzen(HEIM ? vergisst(INSEL) : null);
 const VON = Q.get('von');
 // zweiter Ankunftspunkt (&an=, Ausgang mit an): marker.ankunft[an] vor ankunft[VON] (Kletterstelle Klostermauer: an 'mauer')
 const AN = Q.get('an');
@@ -61,8 +65,9 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
-export const REGION = regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
-export const STIMMUNG = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
+export const REGION = !HEIM && langerWinter() ? verschneit(INSEL) : regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
+const STIMMUNG_ = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
+export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_) : STIMMUNG_;
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
@@ -75,12 +80,13 @@ export async function laden() {
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
   SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
   schneeSetzen(REGION.schnee);
-  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL));   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
+  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL)); if (HEIM) heimKarte(D, HEIM, INSEL);   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
   if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'krugwerfer' || G.plaetze.some(p => p.art === 'krugwerfer'))) clipDateienDazu('clips/pfleger_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
   if (D.marker.gruppen?.some(G => G.plaetze.some(p => /^(laeufer|nachtgaenger)$/.test(p.art || G.art)))) clipDateienDazu('clips/laeufer_clips.glb');
   if (D.marker.npc || D.marker.menge) clipDateienDazu('clips/leute.glb');   // Haltungen und Gesten der Leute (Lager, Stadttor)
+  if (D.marker.knien) clipDateienDazu('clips/knien.glb');   // einer sitzt am Ende auf den Fersen im Schnee (Insel 24)
   const [roh, maske] = await Promise.all([holen(D.hoehe.datei || 'hoehe.r16', 'arrayBuffer'), new T.TextureLoader().loadAsync(pfad(D.maske.datei || 'boden_maske.png'))]);
   const h = D.hoehe, u = new Uint16Array(roh);       // little-endian (alle üblichen Geräte)
   if (u.length !== h.nx * h.nz) throw new Error((h.datei || 'hoehe.r16') + ' hat ' + u.length + ' statt ' + h.nx * h.nz + ' Werte');
@@ -191,6 +197,8 @@ function bodenMaterial(stufe, land = false) {
             const unten = F.sample(q.mul(0.71).add(0.23)).grad(dx.mul(1.6), dy.mul(1.6)).rgb;
             c.assign(c.add(unten.mul(vec3(0.30, 0.46, 0.52)).mul(f.r.oneMinus())));
           }
+          // Schwarzes Eis (regionen.js eisTon): der Grund dunkel, Risse und Reif bleiben hell
+          if (art === 'gras' && REGION.eisTon?.[INSEL]) c.assign(c.mul(mix(vec3(...REGION.eisTon[INSEL]), vec3(0.86, 0.94, 1), smoothstep(0.20, 0.62, f.g))));
           // Auf Felshängen bleibt der Schnee in den Tritten liegen
           if (art === 'fels') c.assign(mix(c, vec3(0.60, 0.65, 0.725), smoothstep(0.50, 0.72, normalWorldGeometry.y.add(f.a.sub(0.5).mul(0.35)).add(g2.g.mul(0.12)))));
         }
@@ -203,6 +211,7 @@ function bodenMaterial(stufe, land = false) {
         else if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
         else if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
         else if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
+        if (REGION.bodenTon?.[art]) c.assign(c.mul(vec3(...REGION.bodenTon[art])));   // Schnee an der Elbe: bedeckter Himmel, zertretene Wege
         summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
       });
     }
@@ -225,7 +234,8 @@ function bodenMaterial(stufe, land = false) {
     if (REGION.schnee) {
       // Blankes Eis: glatt, wo keine Risse und kein Reif sind; der Himmel mit dem Nordlicht steht darin
       const eis = smoothstep(0.35, 0.8, anteil.gras).toVar(), blank = smoothstep(0.42, 0.12, quer.z).mul(eis).toVar();
-      rauheit.assign(mix(rauheit, quer.z.add(fern.mul(0.12)).clamp(0.12, 0.95), eis));
+      // Morgensonne flach über dem Eis (Insel 26): spiegelglatt stand sie als weißer Fleck vor den Leuten im Rat, rauer liegt sie als Bahn darauf
+      rauheit.assign(mix(rauheit, max(quer.z.add(fern.mul(0.12)).clamp(0.12, 0.95), LUFT.morgen.mul(0.6)), eis));
       normale.xz.mulAssign(eis.mul(0.7).oneMinus());
       const r = normalize(vec3(blick.x.add(normale.x.mul(0.10)), blick.y.abs().add(0.01), blick.z.add(normale.z.mul(0.10)))).toVar(), f5 = flach.mul(flach).mul(flach).mul(flach).mul(0.62).add(0.05);
       spiegelung.assign(vec3(0));
@@ -286,25 +296,45 @@ const wellenTextur = () => dauerBild('wellen', () => {
 });
 
 // ---------- Gelände-Kacheln (höchstens 256 × 256 Felder) aus der Höhenkarte, Normalen aus der Höhe ----------
+// hoehe.luecken [Zeile, erste Spalte, letzte Spalte, …]: Diese Felder werden nicht gezeichnet, dort steht die gebaute Felswand davor. Die Kollision behält sie
+// hoehe.saum [Zeile, erste Spalte, letzte Spalte, …]: Felder, in die man vom Boden aus noch hineinsieht, weil die Wand knapp daneben endet. Dort läuft der Boden eben weiter (ohne Kollision), sonst sähe man den hellen Himmel
 function kachel(i0, i1, j0, j1) {
   const h = D.hoehe, n = h.nx, w = i1 - i0 + 1, d = j1 - j0 + 1;
-  const pos = new Float32Array(w * d * 3), nor = new Float32Array(w * d * 3), idx = new Uint32Array((w - 1) * (d - 1) * 6);
+  const saum = []; for (let q = 0, S = h.saum || []; q < S.length; q += 3) if (S[q] >= j0 && S[q] < j1) for (let i = Math.max(i0, S[q + 1]); i <= Math.min(i1 - 1, S[q + 2]); i++) saum.push([i, S[q]]);
+  const n4 = w * d + saum.length * 4, pos = new Float32Array(n4 * 3), nor = new Float32Array(n4 * 3), idx = new Uint32Array(((w - 1) * (d - 1) + saum.length) * 6);
   const H = (i, j) => HQ[Math.max(0, Math.min(h.nz - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+  // Klippen (h.luecken): ohne = Felder, die nicht gezeichnet werden, kante = Ecken an solchen Feldern
+  const ohne = new Set(), kante = new Set(), L = h.luecken || [];
+  for (let q = 0; q < L.length; q += 3) for (let i = L[q + 1]; i <= L[q + 2]; i++) { const f = L[q] * n + i; ohne.add(f); for (const e of [f, f + 1, f + n, f + n + 1]) kante.add(e); }
   let k = 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++, k++) {
     pos[k * 3] = h.x0 + i * h.raster; pos[k * 3 + 1] = H(i, j); pos[k * 3 + 2] = h.z0 + j * h.raster;
-    const nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1), ny = 2 * h.raster, l = Math.hypot(nx, ny, nz);
+    let nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1); const ny = 2 * h.raster;
+    if (h.luecken) {   // an der Abbruchkante zählt die flache Seite (Schnee bis an den Rand), am freien Hang die steile, sonst liefen Schneestreifen senkrecht über den Fels
+      const flach = kante.has(j * n + i), m = H(i, j), seite = (a, b) => 2 * (Math.abs(a) > Math.abs(b) !== flach ? a : b), w = H(i - 1, j) - m, o = m - H(i + 1, j), v = H(i, j - 1) - m, s = m - H(i, j + 1);
+      if (Math.max(Math.abs(w), Math.abs(o)) > 3) nx = seite(w, o); if (Math.max(Math.abs(v), Math.abs(s)) > 3) nz = seite(v, s);
+    }
+    const l = Math.hypot(nx, ny, nz);
     nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
   }
   k = 0;
   for (let j = 0; j < d - 1; j++) for (let i = 0; i < w - 1; i++) {
-    const a = j * w + i, b = a + 1, c = a + w, e = c + 1;
+    const a = j * w + i, b = a + 1, c = a + w, e = c + 1; if (ohne.has((j + j0) * n + i + i0)) continue;
     idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = e;
   }
+  // Höhe einer Ecke: am gezeichneten Boden dessen Höhe, im Fels die tiefste ringsum. Sie hängt nur an der Ecke, so schließen Nachbarn ohne Stufe an
+  const unten = (i, j) => {
+    for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (!ohne.has((j + b) * n + i + a)) { const e = [H(i + a, j + b), H(i + a + 1, j + b), H(i + a, j + b + 1), H(i + a + 1, j + b + 1)]; if (Math.max(...e) - Math.min(...e) < 1.5) return H(i, j); }
+    let m = 1e9; for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) m = Math.min(m, H(i + a, j + b)); return m;
+  };
+  saum.forEach(([i, j], q) => {
+    const a = w * d + q * 4; for (let e = 0; e < 4; e++) { const o = (a + e) * 3, x = i + (e & 1), z = j + (e >> 1); pos[o] = h.x0 + x * h.raster; pos[o + 1] = unten(x, z); pos[o + 2] = h.z0 + z * h.raster; nor[o + 1] = 1; }
+    idx[k++] = a; idx[k++] = a + 2; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + 2; idx[k++] = a + 3;
+  });
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('normal', new T.BufferAttribute(nor, 3));
-  g.setIndex(new T.BufferAttribute(idx, 1));
+  g.setIndex(new T.BufferAttribute(k < idx.length ? idx.slice(0, k) : idx, 1));
   g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
 }
@@ -435,10 +465,13 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
 }
-// Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser
+// Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser.
+// marker.kamerafels: Anfang der Namen, die auch ohne Collider zählen (Insel 25: Wände und Decke der Höhle).
+// Für sie gilt die volle Form: in engen Gängen steht die einfache bis zu einem halben Meter neben der sichtbaren Wand
 export function kameraTeile() {
-  return LAGER.filter(L => L.liste.length && D.formen[L.liste[0].art]?.length && L.r >= 1)
-    .map(L => ({ liste: L.liste, r: L.r, netze: (L.zug ? L.stufen[1].netze : L.stufen[1]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
+  const fels = L => D.marker.kamerafels && L.liste[0].art.startsWith(D.marker.kamerafels), netze = (L, i) => L.zug ? L.stufen[i].netze : L.stufen[i];
+  return LAGER.filter(L => L.liste.length && (D.formen[L.liste[0].art]?.length || fels(L)) && L.r >= 1)
+    .map(L => ({ liste: L.liste, r: L.r, netze: netze(L, fels(L) ? 0 : 1).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
@@ -725,6 +758,16 @@ const NPC = {
   torunn: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97, farben: { stoff: '#2b3a40', leder: '#2a2119', messing: '#8a7a55', haar: '#8a7f70' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   eskil: { farben: { stoff_wams: '#3a4a58', stoff_hose: '#2f2a24', strumpf: '#3a342b', leder: '#2a2016', metall: '#6b6047', leinen: '#a99f88' }, stand: ['Leute_Hueften', 'Idle_3'] },
   sprecherin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.92, farben: { stoff: '#4a3428', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Heiler', 'Idle'] },
+  // Insel 23: die Rabenwächterin, wenn sie aufgegeben hat
+  ragna: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.95, farben: { stoff: '#6a1a20', leder: '#2a2119', messing: '#8a7a55', haar: '#3a3430' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  // Insel 24: Hedda, die Erste des Hofs, Torunns Sohn Mikkel, ein Deserteur aus dem Heer, die Weberin Aline und der Koch Berend
+  hedda: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.97, farben: { stoff: '#8a5a24', leder: '#2a2119', messing: '#c9a24a', haar: '#8a7f70' }, stand: ['Leute_Heiler', 'Idle'] },
+  mikkel: { farben: { stoff_wams: '#6a1a20', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Leute_Hueften', 'Idle_2'] },
+  deserteur: { farben: { stoff_wams: '#4a3a30', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Leute_Verschraenkt', 'Idle_3'] },
+  weberin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.93, farben: { stoff: '#3c4a5a', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
+  berend: { farben: { stoff_wams: '#7a6a4a', stoff_hose: '#34312c', strumpf: '#4b463e', leder: '#2a2119', metall: '#55534e', leinen: '#c2b9a5' }, stand: ['Leute_Haendler', 'Idle'] },
+  // Insel 25: der Letzte in der Halle der Vorgänger (marker.liegende), sein Umhang kommt aus kampf/gang.js
+  letzter: { farben: { stoff_wams: '#2c2a30', stoff_hose: '#232226', strumpf: '#2a282c', leder: '#1b1712', metall: '#4d4b46', leinen: '#6c6a70' } },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   wachtmeister: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -751,6 +794,10 @@ const FIGUR = {
   // Insel 21, pelz: Netze aus modelle/fjord/ueberzug.glb über der Kleidung
   torunn: { datei: 'margarete', groesse: 0.96, ton: [1.9, 2.5, 2.8], haut: 1.02, pelz: ['mantel_margarete'] }, eskil: { datei: 'haendler', groesse: 0.99, ton: [1.25, 1.5, 1.8], haut: 1 }, sprecherin: { datei: 'margarete', groesse: 0.91, ton: [4.2, 3.0, 2.2], haut: 1 },
   sitzt_pelz: { datei: 'knecht', groesse: 0.98, ton: [0.8, 0.82, 0.88], haut: 1, pelz: ['kragen_knecht'] }, wartet_frau: { datei: 'margarete', groesse: 0.92, ton: [2.8, 2.6, 2.6], haut: 1.04, pelz: ['mantel_margarete'] }, wartet_mann: { datei: 'kanonier', groesse: 0.99, ton: [0.72, 0.70, 0.72], haut: 1.02, pelz: ['mantel_kanonier'] },
+  ragna: { datei: 'margarete', groesse: 0.98, faerben: WACHROCK, pelz: ['mantel_margarete'] },   // Insel 23
+  hedda: { datei: 'margarete', groesse: 0.95, ton: [1.75, 1.08, 0.56], haut: 1.03 }, mikkel: { datei: 'stadtwache', groesse: 1.0, faerben: WACHROCK_STOFF, haut: 1.02 }, deserteur: { datei: 'soeldner', groesse: 0.98, ton: [0.92, 0.8, 0.7], haut: 1 },   // Insel 24
+  weberin: { datei: 'ilka', groesse: 0.92, faerben: { Kleidung: [0.85, 1.5, 2.0, 2.7] } }, berend: { datei: 'heiler', groesse: 1.02, ton: [1.35, 1.05, 0.72], haut: 1.05 },
+  letzter: { datei: 'verwundeter', groesse: 1.0, ton: [0.5, 0.52, 0.62], haut: 0.88 },   // Insel 25
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' }, buergerin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 1.25, 0.95], haut: 0.96 },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
@@ -770,6 +817,7 @@ function figurKlonen(vorbild, def) {
   for (const n of def.pelz || []) ueberziehen(k, GERAET.fjord?.[n]);
   k.skala = vorbild.skala * (def.groesse || 1); k.breiteSetzen(1);
   k.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(r, g, b); else if (/^Haut/.test(m.name)) m.color.setScalar(def.haut || 1); } });
+  if (def.faerben) einfaerben(k, def.faerben);
   k.stufenMass = 0.7; k.tuchBis = 0;   // viele auf einmal: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
   return k;
 }
@@ -1070,10 +1118,12 @@ function uebergaengeBauen(M) {
         if (!a.bereit) { hinweis.textContent = (a.text || 'Weiter') + ' · folgt'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
         // Bosskampf (start.js: großer Gegner wach, Gruppe mit boss/titel/welle im Kampf): kein Weg hinaus, bis er vorbei ist
         if (U.gesperrt()) { hinweis.textContent = 'Nicht mitten im Kampf'; hinweis.style.opacity = 1; hinweisT = 2.0; continue; }
+        const zu = U.zu?.(); if (zu) { hinweis.textContent = zu; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }   // Heimsuchung noch nicht gebrochen (feldzug/heim.js)
         // gemeinsam: nur der Ersteller des Raums führt weiter, die anderen kommen mit (start.js setzt darf und beiWechsel)
         if (!U.darf()) { hinweis.textContent = 'Der Ersteller des Raums führt weiter'; hinweis.style.opacity = 1; hinweisT = 2.5; continue; }
-        U.beiWechsel?.(a.ziel, a.an);
-        U.folgen(a.ziel, a.text, a.an);
+        const heim = U.heimNach?.(a.ziel) || 0;   // aus einer heimgesuchten Insel geht es in die nächste, wenn der Held dort schon so weit ist
+        U.beiWechsel?.(a.ziel, a.an, heim);
+        U.folgen(a.ziel, a.text, a.an, heim);
         return;
       }
     },
@@ -1081,7 +1131,7 @@ function uebergaengeBauen(M) {
   // Wechsel zur Insel ziel: Schleier, dann neu laden (auch für Gäste, die dem Ersteller folgen)
   const U = {
     darf: () => true, gesperrt: () => false, beiWechsel: null, ohneNeuladen: null, vorWechsel: null,
-    folgen(ziel, text = '', an = null) {
+    folgen(ziel, text = '', an = null, heim = 0) {
       if (fort) return;
       dom(); fort = true;
       U.vorWechsel?.();   // start.js: was über den Wechsel bleibt (Ulti)
@@ -1089,7 +1139,7 @@ function uebergaengeBauen(M) {
       setTimeout(() => {
         const q = new URLSearchParams(location.search);
         q.set('karte', 'elbfurt'); q.set('insel', ziel); q.set('von', INSEL); q.set('direkt', '');
-        an ? q.set('an', an) : q.delete('an');
+        an ? q.set('an', an) : q.delete('an'); heim ? q.set('heim', heim) : q.delete('heim');
         const url = location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash;
         // allein ohne Neuladen der Seite (start.js baut die Insel neu auf), sonst über die Adresse
         if (U.ohneNeuladen?.(url)) return;
@@ -1314,7 +1364,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
 
   // Wald über die Wald-Klasse (lädt in start.js mit wald.laden), Bausatz-Teile laden wir mit
   // Bodenbewuchs (bewuchs.js) statt der alten Bodendecker-Karten aus dem Wald-Bausatz
-  const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe });
+  const bewuchs = new Bewuchs(gruppe, { insel: INSEL, hoehe, maske: D.maske, stufe, farben: REGION.gras?.[INSEL], kahl: D.marker.kahl });
   DRAUSSEN.push(bewuchs.gruppe);
   const wald = new Wald(gruppe, welt, { ...D.wald, boden: [] }, { stufe });
   const waldLaden = wald.laden.bind(wald);
@@ -1378,7 +1428,12 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
   // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
-  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: l.schein ?? (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 1.7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
+  // Steht eins an einem Lagerfeuer (die Herde auf Insel 24), übernimmt dessen Punktlicht die Stärke: Scheine vervielfachen sich, wo sie sich überlagern, drei so nah beieinander malten die Halle grell orange
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) {
+    const p = new T.Vector3().fromArray(l.p), herd = lichter.find(q => q.L.position.distanceTo(p) < 2.5);
+    if (herd) { herd.grund += l.staerke ?? 5; continue; }
+    stellen.dazu({ p, m: l, schein: { st: l.schein ?? (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 1.7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
+  }
   else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);
@@ -1407,7 +1462,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const M = D.marker;
   deko = lichtungBauen(gruppe, M.lichtung, stufe);
-  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab }));
+  const spawns = M.spawns.map(s => ({ p: new T.Vector3(...s.p), blick: s.blick, ab: s.ab, oben: s.oben }));
   // Testkampf (Wellen) gibt es auf der Story-Insel nicht: Radius 0, die Lichtung gehört dem Verwundeten. zumKampf landet dort.
   const kp = M.kampfplatz, kampfplatz = { mitte: new T.Vector3(...kp.mitte), radius: 0 };
   kampfplatz.eingang = new T.Vector3(kampfplatz.mitte.x, kampfplatz.mitte.y, kampfplatz.mitte.z - kp.radius - 2.6);
@@ -1522,7 +1577,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     }
     for (const V0 of [M.verwundeter, ...(M.liegende || [])]) {
       if (!V0) continue;
-      const vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, V0.art || 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
+      const vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, V0.art || 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR[V0.art] || FIGUR.verwundeter) : null);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
       else f.k.halte('Tod_Rueckwaerts', { zeit: f.k.dauer('Tod_Rueckwaerts'), voll: true, ein: 0 });
       f.liegt = true; if (vb) { posieren(f.k); stoffSetzen(f.k); }
@@ -1543,7 +1598,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       mengeTakt = 0.25;
       for (const m of menge) m.ab = Math.hypot(m.p[0] - hp.x, m.p[2] - hp.z);
       const nahe = menge.filter(m => !m.fort && m.ab < NAH + (m.v ? 2 : 0)).sort((a, b) => a.ab - b.ab).filter((m, i) => i < VORRAT || (i < HOECHSTENS && m.ab < IMMER));
-      for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, true); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
+      for (const v of vorrat) if (v.f && !nahe.includes(v.f)) { bilder.zeigen(v.f.karte, !v.f.fort); v.f.v = null; v.f = null; v.k.huelle.visible = false; }
       for (const m of nahe) {
         if (m.v) continue;
         const v = vorrat.find(x => !x.f && x.art === m.art) || vorrat.find(x => !x.f && !x.neu);
@@ -1619,9 +1674,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
   // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
   // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
-  const handlicht = M.drinnen?.length ? new T.PointLight('#ffb36b', 0, 14, 1.3) : null;
+  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, ...M.handlicht };   // marker.handlicht: Insel 25 leuchtet kalt und weiter
+  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, 1.3) : null;
   if (handlicht) gruppe.add(handlicht);
-  const HANDLICHT = stufe === 'leicht' ? 7 : 4;
+  const HANDLICHT = (stufe === 'leicht' ? 7 : 4) * hand.staerke;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
     drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
@@ -1629,6 +1685,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       let ziel = 0, zu = 0, drin = false;
       for (const r of M.drinnen) {
         if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
+        if (r.first && fuss.y > r.first.y - Math.abs(fuss.z - r.first.z) * r.first.neigung - 0.9) continue;   // first { y, z, neigung }: Satteldach, wer obendrauf steht, ist draußen (Insel 24)
         if (r.ego !== false) drin = true;   // hohe Räume (Insel 14): dunkel, aber die Kamera bleibt hinter dem Helden
         const tief = Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)); if (r.zu) zu = Math.max(zu, tief);   // zu: hier scheint nie die Sonne, auch wenn hell steigt (die Schatten reichen nicht durch den ganzen Raum)
         ziel = Math.max(ziel, tief * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)

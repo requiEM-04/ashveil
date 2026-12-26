@@ -35,7 +35,7 @@ body.gefangen:not(.tafel-offen) :is(#finger, #fingerKnoepfe) { display: block; }
 #finger .f-hilfe b { display: block; font: 400 18px/1.2 var(--display); letter-spacing: .04em; color: #f0dfb4; }
 #finger .f-hilfe.links { left: calc(var(--fl) + 74px); }
 #finger .f-hilfe.rechts { left: 51%; bottom: 27%; }
-html.handy body:has(#feldzugRand > *) #finger .f-hilfe.links { opacity: 0; }   /* solange dort ein Auftrag steht */
+html.handy body:has(#feldzugRand > *) #finger .f-hilfe { opacity: 0; }   /* solange dort ein Auftrag steht, lange Zeilen reichen bis nach rechts */
 
 :is(#fingerKnoepfe .f-knopf, html.handy #faehig .kreis) { position: fixed; right: calc(var(--fr) + var(--x) * 1px - var(--d) / 2); bottom: calc(var(--fb) + var(--y) * 1px - var(--d) / 2); width: var(--d); height: var(--d); margin: 0; box-sizing: border-box;
   pointer-events: auto; touch-action: none; z-index: 2; }
@@ -89,7 +89,8 @@ html.handy body:not(.gefangen) #ansprechen { display: none; }
 html.handy #ansprechen.da { background: rgba(110, 20, 28, .9); }
 html.handy .wegHinweis { bottom: 30%; padding: 7px 36px; font-size: 16px; }
 html.handy #klickHinweis { font-size: 17px; }
-html.handy #feldzugRand { left: calc(var(--fl) + 64px); top: 100px; } html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) #feldzugRand { top: 142px; } html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #feldzugRand { top: 184px; } html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #feldzugRand { top: 226px; } html.handy .gs-folge { font-size: 15px; } html.handy .gs-folge.auftrag { font-size: 16px; }
+html.handy #feldzugRand { --unter: 100px; --mitte: 0px; left: calc(var(--fl) + 64px); top: max(var(--unter), var(--mitte)); }   /* --unter: was links darüber steht, --mitte: was in der Mitte steht und die lange Zeile kreuzt */
+html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) #feldzugRand { --unter: 142px; } html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #feldzugRand { --unter: 184px; } html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden]) ~ .mitglied:not([hidden])) #feldzugRand { --unter: 226px; } html.handy .gs-folge { font-size: 15px; } html.handy .gs-folge.auftrag { font-size: 16px; }
 html.handy #untertitel { top: 58px; bottom: auto; max-width: 52vw; padding: .25rem 1.4rem .3rem; font-size: 16px; }
 html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none !important; } html.handy body:has(#bossleiste.an) #untertitel { top: 122px; }
 /* Aufstieg im Kampf mit einem großen Gegner: nur Stufe und Name, unter seiner Leiste */
@@ -97,13 +98,19 @@ html.handy body:has(#bossleiste.an) #gelernt { top: calc(62px / var(--hud, 1)); 
 /* kommt eine Meldung, während ein Untertitel steht, rückt er darunter */
 html.handy body:has(#meldung.an:not(.ort)) #heldhinweis { opacity: 0; pointer-events: none; } html.handy body:has(#bossleiste.an):has(#meldung.an:not(.ort)) #gelernt { visibility: hidden; } html.handy body:has(#meldung.an) #untertitel { top: 90px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #untertitel { top: 142px; }
 html.handy body:has(#gelernt.an) #untertitel { top: 172px; } html.handy body:has(#bossleiste.an):has(#gelernt.an) #untertitel { top: 142px; }
+/* die Auftragszeile links reicht bis in die Mitte: sie rückt unter alles, was dort gerade steht */
+html.handy body:has(#untertitel:not([hidden])) #feldzugRand { --mitte: 108px; } html.handy body:has(#meldung.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 140px; } html.handy body:has(#gelernt.an) #feldzugRand { --mitte: 164px; } html.handy body:has(#gelernt.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 222px; }
+html.handy body:has(#bossleiste.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 172px; } html.handy body:has(#bossleiste.an):has(#meldung.an) #feldzugRand { --mitte: 118px; } html.handy body:has(#bossleiste.an):has(#gelernt.an) #feldzugRand { --mitte: 126px; } html.handy body:has(#bossleiste.an):has(#meldung.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 192px; } html.handy body:has(#bossleiste.an):has(#gelernt.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 192px; }
 html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #netzMeldungen { top: 62px; right: var(--fr); }
 @media (max-aspect-ratio: 1/1) {
   html.handy #meldung { top: 17%; padding-inline: 20px; } html.handy #meldung:not(.ort) { top: 13%; } html.handy #meldung b { font-size: 25px; white-space: normal; width: 88vw; } html.handy #pause .wahl button { padding-inline: .55rem; } html.handy #bossleiste { top: 100px; } html.handy #bossleiste b { width: 62vw; }
-  html.handy #ansprechen { left: 50%; right: auto; transform: translateX(-50%); max-width: 80vw; bottom: calc(var(--fb) + 250px); } html.handy #gruppe { left: calc(var(--fl) / .8); top: auto; bottom: calc((var(--fb) + 216px) / .8); } html.handy #untertitel { top: 156px; width: max-content; max-width: 92vw; } html.handy body:has(#meldung.an) #untertitel { top: 200px; } html.handy #feldzugRand { left: calc(var(--fl) + 4px); top: 214px !important; }
+  html.handy #ansprechen { left: 50%; right: auto; transform: translateX(-50%); max-width: 80vw; bottom: calc(var(--fb) + 250px); } html.handy #gruppe { left: calc(var(--fl) / .8); top: auto; bottom: calc((var(--fb) + 216px) / .8); } html.handy #untertitel { top: 156px; width: max-content; max-width: 92vw; } html.handy body:has(#meldung.an) #untertitel { top: 200px; } html.handy #feldzugRand { --unter: 214px !important; left: calc(var(--fl) + 4px); }
   /* Leiste, Meldung, Gedanke und Auftrag untereinander, sonst liegen sie beim ersten Siegel übereinander */
-  html.handy body:has(#bossleiste.an) #meldung:not(.ort) { top: 150px; padding-block: 4px 8px; } html.handy body:has(#bossleiste.an) #untertitel { top: 232px; width: max-content; max-width: 92vw; } html.handy body:has(#bossleiste.an) #feldzugRand { top: 276px !important; }
+  html.handy body:has(#bossleiste.an) #meldung:not(.ort) { top: 150px; padding-block: 4px 8px; } html.handy body:has(#bossleiste.an) #untertitel { top: 232px; width: max-content; max-width: 92vw; } html.handy body:has(#bossleiste.an) #feldzugRand { --unter: 282px !important; }
   html.handy body:has(#bossleiste.an) #gelernt { top: calc(152px / var(--hud, 1)); } html.handy body:has(#bossleiste.an):has(:is(#meldung.an, #gelernt.an)) #untertitel { top: 232px; } html.handy body:has(#gelernt.an) #untertitel { top: 264px; }
+  html.handy body:has(#meldung.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 252px; } html.handy body:has(#gelernt.an) #feldzugRand { --mitte: 257px; } html.handy body:has(#gelernt.an):has(#untertitel:not([hidden])) #feldzugRand { --mitte: 316px; }
+  /* darunter steht die Gruppe: dann daneben */
+  html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])):has(#gelernt.an) #feldzugRand, html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden])):has(#bossleiste.an) #feldzugRand, html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden]) ~ .mitglied:not([hidden])):has(#meldung.an):has(#untertitel:not([hidden])) #feldzugRand { left: calc(var(--fl) + 176px); }
 }
 
 /* ---------- Tafeln: fingergroß, passen auf 330 px Höhe ---------- */
@@ -148,10 +155,14 @@ html.handy #hauptmenue .einstellungen { touch-action: pan-y; }
 html.handy #hauptmenue .einstellungen :is(.wahl button, .los, .neben, .zurueck, .klein-knopf) { min-height: 42px; }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
   html.handy #hauptmenue .einstellungen:not(.anmeldung) > .zurueck { position: sticky; bottom: -.6rem; width: 100%; margin-top: .3rem; background: linear-gradient(transparent, rgba(12, 13, 13, .96) 35%); }
-  html.handy #hauptmenue .anmeldung:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 1.8rem; align-items: center; align-content: start; width: min(42rem, calc(100vw - 2 * var(--fl))); padding: .8rem 1.4rem; }
-  html.handy #hauptmenue .anmeldung > * { grid-column: 1; margin-block: .25rem; }
-  html.handy #hauptmenue .anmeldung h2 { grid-column: 1 / -1; } html.handy #hauptmenue .anmeldung .trenner-oder { display: none; }
-  html.handy #hauptmenue .anmeldung .neben { grid-column: 2; grid-row: 2 / span 2; } html.handy #hauptmenue .anmeldung .klein { grid-column: 2; grid-row: 4 / span 2; } html.handy #hauptmenue .anmeldung .zurueck { grid-column: 2; grid-row: 6 / span 2; }
+  /* Wege: Neu anfangen links groß, die anderen rechts. Konto: beide Felder oben nebeneinander, dort bleiben sie über der Tastatur */
+  html.handy #hauptmenue .anmeldung { width: min(42rem, calc(100vw - 2 * var(--fl))); padding: .9rem 1.3rem; }
+  html.handy #hauptmenue .anmeldung h2 { margin-bottom: .6rem; }
+  html.handy #hauptmenue .anmeldung:not([data-schritt="konto"]) .anm-wahl, html.handy #hauptmenue .anmeldung[data-schritt="konto"] .anm-konto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+  html.handy #hauptmenue .anmeldung :is(h2, .raum-meldung, .los) { grid-column: 1 / -1; }
+  html.handy #hauptmenue .anmeldung .anm-weg.neu { grid-row: 2 / span 2; align-self: stretch; }
+  html.handy #hauptmenue .anmeldung .zurueck { width: 100%; margin: 4px 0 0; }
+  html.handy #hauptmenue .anmeldung .anm-wahl .zurueck { grid-column: 1 / -1; }
   /* Menü: mit der Ortszeile unter „Feldzug fortsetzen“ reichte die Liste unter den Bildrand. Die vier unteren Punkte stehen quer zu zweit nebeneinander */
   html.handy #hauptmenue .menue { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0 1.1rem; }
   html.handy #hauptmenue .menue > :is([data-spiel], .paar, .trenner) { grid-column: 1 / -1; }
@@ -176,3 +187,7 @@ html.handy #hauptmenue .einstellungen :is(.wahl button, .los, .neben, .zurueck, 
 #haenger li { break-inside: avoid; display: grid; grid-template-columns: 2.2em 3.8em 8.2em 1fr; gap: 7px; padding: 2px 0; border-bottom: 1px solid rgba(139, 150, 112, .16); font-variant-numeric: tabular-nums; }
 #haenger li i { font-style: normal; color: var(--leise); } #haenger li b { font-weight: 500; color: var(--knochen); text-align: right; } #haenger li :is(span, em) { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #haenger li em { color: var(--gold); }
 #haenger small { padding-top: 6px; font-size: 12px; color: var(--leise); }
+html.handy #heim { right: calc(var(--fr) + 54px); top: calc(var(--fo) + 1px); padding: 1px 10px 2px 34px; } html.handy #heim b { font-size: 15.5px; } html.handy #heim span { font-size: 15px; } html.handy .tb-heim { grid-template-columns: .8fr 1fr 1fr 1.08fr; } html.handy .tb-heim button { min-height: 44px; padding-inline: .15rem; font-size: 13.5px; letter-spacing: 0; white-space: nowrap; }
+@media (max-width: 640px) { html.handy .tb-heim { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* hochkant und kleine Handys quer: vier nebeneinander schöben das Tagebuch über den Rand */
+@media (max-aspect-ratio: 1/1) { html.handy .tb-heim button { font-size: 15px; } html.handy body:has(#bossleiste.an) #heim { top: calc(var(--fo) + 50px); right: var(--fr); }
+  html.handy .heimgesucht #heldhinweis { top: calc(var(--fo) + 50px); } html.handy .bt-kopf { flex-wrap: wrap; gap: .15rem 1.5rem; white-space: nowrap; } }

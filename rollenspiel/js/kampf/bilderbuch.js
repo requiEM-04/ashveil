@@ -21,8 +21,6 @@ export const BLAETTER = {
   strahl: { datei: 'strahl.webp', sp: 4, ze: 8, b: 256, h: 128, klein: 0.75, schleife: true },
   // Rauch, Staub, Gas: zwei quellende Schwaden zu je 32 Bildern, jede läuft endlos
   schwade: { datei: 'schwade.webp', sp: 8, ze: 8, b: 160, h: 160, klein: 0.5, schleife: true },
-  // Pesthauch: Gas quillt zu einem Totenschädel, der Kiefer reißt auf, er zerfliegt (sim/schaedel.py)
-  schaedel: { datei: 'schaedel.webp', sp: 8, ze: 6, b: 192, h: 192, klein: 0.75 },
   // Lichtenberg-Figuren (sechs Varianten): Ruß, Kern, Weg vom Ursprung, Hof
   blitzfigur: { datei: 'blitzfigur.webp', sp: 3, ze: 2, b: 512, h: 512, klein: 0.5 },
   // Wasser: Spritzkrone vom Boden (Fuß am unteren Rand), Aufschlag nach allen Seiten (zwei Varianten zu 32 Bildern);
@@ -58,8 +56,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.128';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.128'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.131';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.131'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {

@@ -4,12 +4,13 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.128';
-import { FussIK } from './fuss_ik.js?v=n0.128';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.128';
-import { koerperGlut } from './kampf/koerperglut.js?v=n0.128';
-import { elementBild, elementKlon } from './element56.js?v=n0.128';
-import { figurDurchsicht } from './durchsicht.js?v=n0.128';
+import { W } from './werte.js?v=n0.131';
+import { FussIK } from './fuss_ik.js?v=n0.131';
+import { Uebergang } from './uebergang.js?v=n0.131';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.131';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.131';
+import { elementBild, elementKlon } from './element56.js?v=n0.131';
+import { figurDurchsicht } from './durchsicht.js?v=n0.131';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -54,6 +55,10 @@ const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 // Tempo, zu dem die Clips bei Tempo 1 passen (m/s): Laufen, Sprint, Rückwärts
 // Tempo, zu dem die Gang-Clips passen (m/s, aus extras.wurzel der v2-Clips); Abspieltempo = Spieltempo ÷ Clip-Tempo
 const CLIP_TEMPO = { gehen: 1.1, laufen: 5.82, rennen: 8.69, rueck: 0.73 };
+// Bewegungen, die ihre Beine auch in der Luft selbst führen. Bei allen anderen (Schuss, Wurf, Ruf) bleiben im Sprung die Sprungbeine
+const FLUG = /Luft|[Ss]prung|Ulti|Sturm|Landung|Boden|Hammer/;
+const LEICHT = /^Treffer_Leicht/;
+const TAILLE = 1.05;    // so weit (rad) dreht der Oberkörper gegen die Hüfte, darüber dreht die Hüfte mit
 const HART = 14;        // ab diesem Aufpralltempo (m/s) harte Landung
 // Varianten (bewegung_varianten.glb): Stamm_2, Stamm_3 neben dem Stamm selbst (Stamm_1 ist der bisherige Clip).
 // Gewählt wird beim Eintritt in den Zustand, nie zweimal hintereinander dieselbe; im Gang nur, solange der Zustand unsichtbar ist.
@@ -95,7 +100,7 @@ function basisSpur(clip, ruhe) {
 // Knochen, die nach dem Mischen noch verstellt werden (Rumpf, Kopf, Beine). Der Mischer schreibt einen Knochen nur, wenn sich sein
 // Wert ändert; bei ruhenden Spuren würde sich die Verstellung sonst Bild für Bild aufsummieren.
 const NACH = ['Root', 'Body', 'Hips', 'Abdomen', 'Torso', 'Chest', 'Neck', 'Head', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'FootL', 'FootR'];
-const OK_ = { A: new T.Quaternion(), D: new T.Quaternion(), q1: new T.Quaternion(), q2: new T.Quaternion(), e: new T.Quaternion(), a: new T.Quaternion(), b: new T.Quaternion(), c: new T.Quaternion(), y: new T.Vector3(0, 1, 0), v: new T.Vector3() };
+const OK_ = { A: new T.Quaternion(), D: new T.Quaternion(), q1: new T.Quaternion(), q2: new T.Quaternion(), e: new T.Quaternion(), a: new T.Quaternion(), b: new T.Quaternion(), c: new T.Quaternion(), v: new T.Vector3() };
 // Absprung und Landung (Bilder, 30/s): von = kurz vor dem Abheben bzw. am Bodenkontakt (die Physik springt und landet sofort),
 // ende = ab hier nur noch Flughaltung bzw. Stehen
 const ZEITEN = { Jump_Start_Stand: { von: 4, ende: 26 }, Jump_Start_Stand_2: { von: 5 }, Jump_Start_Stand_3: { von: 5 }, Jump_Start_Lauf: { von: 2 }, Jump_Start_Lauf_2: { von: 2 },
@@ -304,6 +309,7 @@ export class Held {
     if (this.stufeFest != null) { this.stufe(this.stufeFest); return; }
     if (!FIGURSICHT.kamera) return;
     const d = this.huelle.position.distanceTo(FIGURSICHT.kamera.position), j = this.lod;
+    this.weitWeg = d > (this.glattBis ?? 28);   // dahinter ohne Glätten und Fußschluss: dort sieht man es nicht (Mitspieler weiter, es sind höchstens drei)
     let k = 0;
     while (k < FIGURSICHT.stufen.length && d > FIGURSICHT.stufen[k] * (this.stufenMass ?? 1) - (j > k ? FIGURSICHT.luft : 0)) k++;
     this.stufe(k);
@@ -416,6 +422,9 @@ export class Held {
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
     this.ik = new FussIK(innen);
+    this.ueber = new Uebergang(innen, this.oberBasis);   // weiche Übergänge zwischen allen Bewegungen
+    this.mitGier = 0;                  // so weit dreht die Hüfte mit, wenn der Oberkörper weiter ausholt als die Taille reicht
+    this.haltLauf = 0;                 // Anteil Laufen für die Haltung der Waffe, geglättet
     this.waffen = {};
     this.zielKorrektur = null;         // { an, richtung (Welt), vorwaerts(ziel) } dreht die Brust, damit Lauf oder Hand aufs Ziel zeigen
     this.zielAnteil = 0;
@@ -601,9 +610,10 @@ export class Held {
 
   // Haltung der oberen Hälfte: schleife = Clip läuft weiter, sonst festes Bild bei zeit; voll = im Stand auch die Beine; null löst sie
   // lauf: Anteil der Haltung beim Laufen (0 = beim Laufen übernimmt der Gang den Oberkörper, 1 = Haltung bleibt)
+  // luft: Anteil der Haltung oben in der Luft und beim Aufkommen; der Rest kommt aus dem Sprung (Beine immer). Fehlt er, gilt lauf
   // nurStand: nur im Stand, beim Gehen, Laufen und in der Luft übernimmt der Gang den Oberkörper (z. B. Buch: dann hält buchArm den linken Arm)
-  halte(name, { zeit = 0, schleife = false, tempo = 1, ein = 0.15, voll = false, lauf = 1, nurStand = false } = {}) {
-    if (this.haltung && this.haltung.name === name) { Object.assign(this.haltung, { zeit, schleife, tempo, voll, lauf, nurStand }); return; }
+  halte(name, { zeit = 0, schleife = false, tempo = 1, ein = 0.15, voll = false, lauf = 1, luft = lauf, nurStand = false } = {}) {
+    if (this.haltung && this.haltung.name === name) { Object.assign(this.haltung, { zeit, schleife, tempo, voll, lauf, luft, nurStand }); return; }
     if (this.haltung) this.haltAus.push(this.haltung);
     this.haltung = null;
     if (!name) return;
@@ -611,7 +621,7 @@ export class Held {
     if (!o) return;
     const alt = this.haltAus.find(h => h.name === name);
     this.haltAus = this.haltAus.filter(h => h !== alt);
-    this.haltung = { name, o, u, w: alt ? alt.w : 0, schleife, zeit, tempo, voll, lauf, nurStand, t: alt ? alt.t : 0, ein };
+    this.haltung = { name, o, u, w: alt ? alt.w : 0, schleife, zeit, tempo, voll, lauf, luft, nurStand, t: alt ? alt.t : 0, ein };
   }
 
   // Einzelne Bewegung: von/bis in Sekunden des Clips, tempo; voll = im Stand auch die Beine, halten = am Ende stehen bleiben
@@ -622,6 +632,7 @@ export class Held {
     const alt = this.einmal?.name === name ? this.einmal : this.einAus.find(e => e.name === name);
     if (this.einmal && this.einmal !== alt) this.einAus.push(this.einmal);
     this.einAus = this.einAus.filter(e => e.name !== name);
+    if (alt && alt.w > 0) this.schnitt = true;   // derselbe Clip noch einmal von vorn: Sprung in der Zeit, nicht im Gewicht
     this.einmal = { name, o, u, von, ende, tempo, ein, aus, voll, halten, schleife, t: 0, w: alt ? alt.w : 0 };
     return (ende - von) / tempo;
   }
@@ -645,6 +656,15 @@ export class Held {
     return (e.ende - jetzt) / tempo;
   }
   einmalStop() { if (this.einmal) { this.einAus.push(this.einmal); this.einmal = null; } }
+  // An einem neuen Platz sofort in Haltung stehen (Wiederkehr), nichts blendet aus der alten Lage herüber
+  neuStellen() {
+    this.einmalStop();
+    for (const x of [...this.einAus, ...this.haltAus]) x.w = 0;
+    if (this.haltung) this.haltung.w = 1;
+    for (const k of Object.keys(this.gewichte)) this.gewichte[k] = k === 'stand' ? 1 : 0;
+    this.luftAnteil = 0; this.sprungWeg = true; this.ueber.neu();
+    this.neuPlatz = (this.neuPlatz || 0) + 1;   // Mitspieler sehen es über netz/spiegel.js
+  }
 
   // Weltlage eines Knochens oder Objekts
   punkt(name, ziel = new T.Vector3()) { const o = this.innen.getObjectByName(name); return o ? o.getWorldPosition(ziel) : null; }
@@ -718,7 +738,8 @@ export class Held {
       d.w = Math.max(0, d.w - dt / 0.12);
     }
     if (d.w <= 0) d.winkel = 0;
-    return blick - d.wirk * d.winkel;
+    d.gegen = -d.wirk * d.winkel; d.frisch = true;
+    return blick + d.gegen;
   }
 
   // tempo: waagrechtes Tempo (m/s), amBoden, steigt, ereignis: 'sprung' | 'doppel' | 'landung', fall: Aufpralltempo
@@ -732,7 +753,9 @@ export class Held {
     if (ereignis === 'doppel') this.ruck = 0.22;
     if (ereignis === 'landung') this.ruck = Math.min(0.08, Math.max(0, (fall - 5) * 0.006));
     // Absprung: kurzer Clip ab kurz vor dem Abheben (die Physik springt sofort), dann die Fallschleife
+    if (amBoden) this.ausSprung = false;
     if (ereignis === 'sprung' || ereignis === 'doppel') {
+      this.ausSprung = true;
       const ausLauf = tempo > 1.5 || ereignis === 'doppel';
       const stamm = ausLauf ? 'Jump_Start_Lauf' : 'Jump_Start_Stand';
       if (this.hat(stamm)) {
@@ -766,7 +789,7 @@ export class Held {
     const s = g.rennen.u ? klemm((tempo - W.laufen) / Math.max(0.1, W.rennen - W.laufen), 0, 1) : 0;
     // Kampfgang bei festem Blick; geradeaus im vollen Sprint bleibt der Sprint
     const kf = this.kampf && /^(Walk|Run)/.test(this.gangNamen.gehen) && richtung != null && !(Math.abs(richtung) < 0.45 && tempo > W.laufen * 1.15) ? 1 : 0;
-    if (kf) this.gehWinkel = this.gewichte.kampf < 0.05 ? richtung : winkelNorm(this.gehWinkel + winkelNorm(richtung - this.gehWinkel) * Math.min(1, dt * 14));
+    if (kf) { const ri = winkelNorm(richtung - this.mitGier); this.gehWinkel = this.gewichte.kampf < 0.05 ? ri : winkelNorm(this.gehWinkel + winkelNorm(ri - this.gehWinkel) * Math.min(1, dt * 14)); }
     const r = g.rueck.u && !kf ? klemm(rueck, 0, 1) : 0;
     const vor = (1 - zielStand) * (1 - r) * (1 - kf);
     const ziele = { stand: zielStand, gehen: vor * (1 - t), laufen: vor * t * (1 - s), rennen: vor * t * s, rueck: (1 - zielStand) * r, kampf: (1 - zielStand) * kf };
@@ -881,22 +904,31 @@ export class Held {
     // Unten zählen Bewegung und Haltung nur, wenn sie voll sind und die Figur steht.
     // geglättet: beim Loslaufen und Anhalten wechseln die Beine über gut 0,1 s statt in einem Bild
     this.bewegtW = (this.bewegtW || 0) + (klemm(tempo / 1.2, 0, 1) - (this.bewegtW || 0)) * Math.min(1, dt * 14);
-    const bewegt = this.bewegtW < 0.01 ? 0 : this.bewegtW > 0.99 ? 1 : this.bewegtW;
+    // Im Ansturm (schneller als jeder Lauf) gleitet die Figur im Ausfallschritt ihres eigenen Clips statt zu rennen
+    this.stossW = (this.stossW || 0) + (klemm((tempo - W.rennen * 1.5) / 3, 0, 1) - (this.stossW || 0)) * Math.min(1, dt * 20);
+    const bewegt = (this.bewegtW < 0.01 ? 0 : this.bewegtW > 0.99 ? 1 : this.bewegtW) * (1 - this.stossW);
+    this.haltLauf += (t - this.haltLauf) * Math.min(1, dt * 10);
     const schichten = [];
     if (this.einmal) schichten.push(this.einmal);
     schichten.push(...this.einAus);
     if (this.rutsch) schichten.push(this.rutsch);
+    // Aufkommen über der Haltung: die Beine federn ganz, oben bleibt so viel von der Haltung wie in der Luft (Gewehr in beiden Händen)
+    if (this.landung) { this.landung.oben = this.haltung && !this.haltung.nurStand ? 1 - klemm(this.haltung.w, 0, 1) * this.haltung.luft : 1; schichten.push(this.landung); }
     if (this.haltung) schichten.push(this.haltung);
     schichten.push(...this.haltAus);
-    if (this.landung) schichten.push(this.landung);
     // Beim Drehen im Stand treten die Beine, auch wenn eine Haltung (z. B. Zielen) sonst unten mitläuft
     const drehU = klemm(this.drehStand.w, 0, 1);
+    const frei = this.ausSprung && !dash ? this.luftAnteil * (1 - this.stossW) : 0;
     let restO = 1, restU = 1;
     for (const s of schichten) {
-      const w = klemm(s.w, 0, 1) * (s.lauf == null ? 1 : 1 - (1 - s.lauf) * t) * (s.nurStand ? 1 - Math.max(bewegt, this.luftAnteil) : 1);
-      s.o.setEffectiveWeight(w * restO); restO *= 1 - w;
-      const halt = s === this.haltung || this.haltAus.includes(s);
-      const wu = s.immer ? w : s.voll ? w * (1 - bewegt) * (halt ? 1 - drehU : 1) : 0;
+      const halt = s === this.haltung || this.haltAus.includes(s), wg = klemm(s.w, 0, 1), la = halt ? this.luftAnteil : 0;
+      const w = wg * (halt ? (1 - (1 - s.lauf) * this.haltLauf) * (1 - la) + s.luft * la : 1) * (s.nurStand ? 1 - Math.max(bewegt, la) : 1);
+      // Leichter Treffer mit der Waffe in der Hand: der Körper zuckt, die Hände lassen Schwert und Gewehr nicht los
+      if (!halt && s.name && LEICHT.test(s.name)) s.oben = this.haltung && !this.haltung.nurStand ? 1 - 0.55 * klemm(this.haltung.w, 0, 1) * this.haltung.luft : 1;
+      const wo = w * (s.oben ?? 1);
+      s.o.setEffectiveWeight(wo * restO); restO *= 1 - wo;
+      // In der Luft springen die Beine, auch in Kampfhaltung (sonst schwebte die Figur starr hoch und runter)
+      const wu = s.immer ? w : s.voll ? (halt ? wg * (1 - bewegt) * (1 - drehU) * (1 - la) : w * (1 - bewegt) * (s.name && !FLUG.test(s.name) ? 1 - frei : 1)) : 0;
       s.u?.setEffectiveWeight(wu * restU); restU *= 1 - wu;
     }
     const boden = 1 - this.luftAnteil;
@@ -938,13 +970,19 @@ export class Held {
     }
     if (this._roh) for (const r of this._roh) { r.k.quaternion.copy(r.q); r.k.position.copy(r.p); }
     this.mixer.update(dt);
-    this._roh ||= Object.values(this._kn).filter(Boolean).map(k => ({ k, q: new T.Quaternion(), p: new T.Vector3() }));
+    this._roh ||= [...new Set([...Object.values(this._kn), ...this.ueber.k.map(k => k.o)])].filter(Boolean).map(k => ({ k, q: new T.Quaternion(), p: new T.Vector3() }));
     for (const r of this._roh) { r.q.copy(r.k.quaternion); r.p.copy(r.k.position); }
-    // Drehen im Stand: die Beine drehen im Clip, die Hülle dreht gegen; was oben nicht aus dem Dreh-Clip kommt, geht mit
-    this.oberkoerper(dt, dw > 0 ? this.drehStand.winkel * (this.drehStand.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0))) : 0);
     this.buchArmBild(dt, restO);
-    if (amBoden && !klettert && !rutscht && restU > 0.5) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil), this.gehWinkel * kw);
+    // Drehen im Stand: die Beine drehen im Clip, die Hülle dreht gegen (mit dem Gewicht dieses Bildes, sonst zuckt die Hüfte beim
+    // Ein- und Ausblenden); was oben nicht aus dem Dreh-Clip kommt, geht mit
+    if (ds.frisch) { const neu = -ds.wirk * ds.winkel; this.huelle.rotation.y += neu - ds.gegen; ds.gegen = neu; ds.frisch = false; }
+    if (dw > 0) this.oberBasis.quaternion.normalize().premultiply(_q.setFromAxisAngle(OBEN_ACHSE, ds.winkel * (ds.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0)))));
+    this.mitdrehen(dt);
+    this.uebergaenge(dt);
+    this.oberkoerper(dt);
+    if (amBoden && !klettert && !rutscht && restU > 0.3) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil) * klemm((restU - 0.3) / 0.6, 0, 1), this.gehWinkel * kw + this.mitGier);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
+    if (!this.weitWeg) this.ik.schliessen(rutscht, dt);
     this.zielen(dt);
     this.kopfBlick(dt);
     this.ladestockBild();
@@ -963,6 +1001,35 @@ export class Held {
     if (this.adern) koerperGlut(this, dt);   // Adern, Sog am Stoff, Zittern und Rückstoß beim Zaubern
     elementBild(this, dt);                    // Aussehen im Element: Adern, Wachsen, Verderbnis
     this.tuchBild(dt);
+  }
+
+  // Taille: der Oberkörper dreht höchstens TAILLE gegen die Hüfte der Beine. Was darüber hinausgeht (Drehhieb im Laufen), drehen Hüfte
+  // und Füße mit, die Schritte passen sich an (gehWinkel). Danach geht die Hüfte auf dem kürzeren Weg zurück nach vorn.
+  mitdrehen(dt) {
+    const k = this._kn; if (!k.Body || !k.FootL || !k.FootR) return;
+    const gier = q => Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
+    const unten = OK_.A.copy(k.Body.quaternion).multiply(k.Hips.quaternion).multiply(k.Abdomen.quaternion), dreh = winkelNorm(gier(this.oberBasis.quaternion) - gier(unten) - this.mitGier);
+    const drueber = dreh > TAILLE ? dreh - TAILLE : dreh < -TAILLE ? dreh + TAILLE : 0;
+    if (drueber) this.mitGier += drueber; else this.mitGier -= winkelNorm(this.mitGier) * Math.min(1, dt * 7);
+    this.mitGier = winkelNorm(this.mitGier);
+    if (Math.abs(this.mitGier) < 1e-3) { this.mitGier = 0; return; }
+    _q.setFromAxisAngle(OBEN_ACHSE, this.mitGier);
+    for (const x of [k.Body, k.FootL, k.FootR]) { x.quaternion.premultiply(_q); x.position.applyQuaternion(_q); }
+  }
+
+  // Übergänge (uebergang.js): wie stark die Clips gerade wechseln, wie rasch der Körper dem neuen folgt, dann glätten.
+  // Ein Hieb übernimmt schnell (nach seiner Einblendzeit), Absprung und Landung auch; zurück in Stand und Gang geht es weicher.
+  uebergaenge(dt) {
+    const U = this.ueber, e = this.einmal, sum = { o: 0, u: 0 };
+    for (const a of this.aktionen.values()) {
+      const w = a._effectiveWeight, h = a._teil ||= /_oben[a-z0-9]*$/.test(a.getClip().name) ? 'o' : 'u';
+      sum[h] += Math.abs(w - (a._wAlt ?? 0)); a._wAlt = w;
+    }
+    if (this.schnitt) { sum.o = sum.u = 1; this.schnitt = false; }
+    if (dt > 1e-5) { U.wechsel('o', sum.o / dt, dt); U.wechsel('u', sum.u / dt, dt); }
+    const eil = e && !e.fertig && e.t < 0.3 ? klemm((0.12 - e.ein) / 0.08, 0, 1) : 0, sprung = (this.sprung && this.sprung.t < 0.25) || (this.landung && this.landung.t < 0.3);
+    U.eile.o = eil; U.eile.u = sprung ? Math.max(eil, 0.7) : eil;
+    if (this.weitWeg) U.neu(); else U.bild(dt, this.drehStand.gegen || 0);
   }
 
   // Kampfgang: Gewichte der Richtungs-Clips für this.gehWinkel; liefert den Takt (Doppelschritte/s), bei dem die Füße stehen
@@ -984,13 +1051,12 @@ export class Held {
 
   // Oberkörper so in die Welt stellen, wie ihn die Clips der oberen Hälfte meinen (OberBasis), egal was die Hüfte der Beine tut.
   // Die Verdrehung verteilt sich auf Hüfte, Bauch und Rumpf. Dazu der kurze Stoß aus zucken().
-  oberkoerper(dt, gegen) {
+  oberkoerper(dt) {
     const k = this._kn, { A, D, q1, q2, e, a, b, c } = OK_;
     if (!k.Body || !k.Hips || !k.Abdomen || !k.Torso) return;
     A.copy(k.Body.quaternion).multiply(k.Hips.quaternion);             // Lage der Hüfte
     a.copy(A); A.multiply(k.Abdomen.quaternion);                       // Lage des Rumpfansatzes (Beine)
     D.copy(this.oberBasis.quaternion).normalize();
-    if (gegen) D.premultiply(e.setFromAxisAngle(OK_.y, gegen));
     D.multiply(b.copy(A).invert()); if (D.w < 0) D.set(-D.x, -D.y, -D.z, -D.w);
     const Z = this.zuck;
     if (Z.x || Z.z || Z.vx || Z.vz) {

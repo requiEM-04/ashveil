@@ -1,7 +1,7 @@
 // Das Wadi Zahir (zweiter Akt), Insel 11: Aufbruch im Lager, Reise, Yahya, der Wächter der Stiftung und die Karawane.
 // ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: die Legion Beelzebubs verdirbt Wasserstellen entlang des
 // Wadi Zahir und sät Misstrauen zwischen den Oasen, die Wächter der Stiftungen halten die Brunnen offen (neunte Wacht, „Zur selben Zeit“).
-import { wohin } from './rat.js?v=n0.128';
+import { wohin } from './rat.js?v=n0.131';
 
 const nach = (L, o) => o[wohin(L) || 'ohne'];
 const klar = L => L.merke('w11_brunnen');
@@ -43,7 +43,7 @@ export const REISE = {
         feuer: 'Von den Büchern blieb nur der Geruch.', geteilt: 'Im Wagen liegt eine von vier Abschriften.', ohne: 'Die Bücher blieben im Kloster.' }),
       'Dann das Meer, und dahinter Mersa.', 'Von dort dem trockenen Flussbett nach.'], ende: 'Zweiter Akt',
   }),
-  'wadi-elbfurt': () => ({ ort: 'Vom Wadi Zahir an die Elbfurt', titel: 'Nach Norden', zeilen: ['Das Meer liegt jetzt vor dir.', 'Im Lager brennen noch die Feuer.'], ende: 'Zurück an der Elbfurt' }),
+  'wadi-elbfurt': L => ({ ort: 'Vom Wadi Zahir an die Elbfurt', titel: 'Nach Norden', zeilen: ['Das Meer liegt jetzt vor dir.', L.merke('akt2_ende') && !L.merke('akt3_ende') ? 'Hinter den Bergen fällt der erste Schnee.' : 'Im Lager brennen noch die Feuer.'], ende: 'Zurück an der Elbfurt' }),
 };
 
 // ---------- Insel 11 ----------

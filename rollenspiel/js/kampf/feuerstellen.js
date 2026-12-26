@@ -5,10 +5,10 @@
 //  · Funken und dünner Rauch aus dem Teilchen-Vorrat des Zauberbilds (bilder, setzt start.js), nur in Kameranähe.
 // Je Szene zwei Aufrufe (Schein, Glut), egal wie viele Feuer.
 import * as T from 'drei';
-import { blatt, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.128';
-import { szeneTiefe } from './feuer.js?v=n0.128';
-import { LICHT_GRUND } from './teilchen.js?v=n0.128';
-import * as toene from './toene_datei.js?v=n0.128';
+import { blatt, szenePunkt, szeneNormale } from './bilderbuch.js?v=n0.131';
+import { szeneTiefe } from './feuer.js?v=n0.131';
+import { LICHT_GRUND } from './teilchen.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.131';
 
 const { Fn, float, vec2, vec3, vec4, uniform, attribute, varying, positionGeometry, positionWorld, texture, length, smoothstep, mix, clamp, max, sin, pow, dot, exp, instanceIndex, cameraPosition } = T.TSL;
 const zuf = Math.random, zw = (a, b) => a + zuf() * (b - a), v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);

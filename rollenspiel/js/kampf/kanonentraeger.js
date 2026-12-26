@@ -7,9 +7,9 @@
 // Mauern halten die Kugel auf. Schwarzwasser macht das Pulver nass: der nächste Schuss verpufft.
 // Zustände: ruht → steigt → gehen ↔ schuss | kartaetsche → laden | greifen → haken | fegen | doppel | stampf | wurf | zuendet → taumeln | phase; tot
 import * as T from 'drei';
-import { R, OHNE_GEGNER } from '../physik.js?v=n0.128';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.128';
-import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.128';
+import { R, OHNE_GEGNER } from '../physik.js?v=n0.131';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.131';
+import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.131';
 
 export const W = {
   titel: 'Der Kanonenträger', ruht: 'sinkt zurück in die Glut', leben: 1120, mehrSpieler: 0.6, zweite: 0.5, xp: 460,

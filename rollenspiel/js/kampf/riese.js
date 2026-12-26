@@ -7,12 +7,12 @@
 // marker.boss: { art, p, blick, feld: { x0, x1, z0, z1 }, wach (m), rand (m um das Feld, in dem er wach wird), boden (feste Höhe, z. B. auf einer Brücke; sonst karte.hoehe),
 //   nach + pause (kommt erst, wenn Gruppe i der Insel besiegt ist), sperrt (Gruppe, die so lange liegen bleibt), ausloeser }
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.128';
-import * as toene from './toene_datei.js?v=n0.128';
-import { trefferGlut } from './verkohlen.js?v=n0.128';
-import { lebenEinmal } from './teiltreffer.js?v=n0.128';
-import { fussNick, fussHoch } from './riesenpose.js?v=n0.128';
-import { grosserKleiner } from '../figuren56.js?v=n0.128';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.131';
+import { trefferGlut } from './verkohlen.js?v=n0.131';
+import { lebenEinmal } from './teiltreffer.js?v=n0.131';
+import { fussNick, fussHoch } from './riesenpose.js?v=n0.131';
+import { grosserKleiner } from '../figuren56.js?v=n0.131';
 
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const r2 = x => +(+x).toFixed(2);

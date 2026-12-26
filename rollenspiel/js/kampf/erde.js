@@ -5,10 +5,10 @@
 // dreck.py; Steinhand und Grabsteine: grab.py). Stein zeigt sich über Licht und Schatten auf Bruchflächen, nie über Umrisse oder leuchtende Kanten.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.128';
-import { zuf, zw } from './teilchen.js?v=n0.128';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.128';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.128';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.131';
+import { zuf, zw } from './teilchen.js?v=n0.131';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.131';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten } from './bilderbuch.js?v=n0.131';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, mix, smoothstep, clamp, length, abs, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 
@@ -26,13 +26,15 @@ const LICHT = mix(float(0.42), float(1.05), TAG);              // Bodenlicht fü
 
 // ---------- Formen: aus Kluftflächen gebrochen (fels.py). Eckenzahlen stehen fest, die Lage kommt aus fels.bin nach ----------
 const FORMEN = { brocken: [1260, 1260], splitter: [138], spitze: [1857, 1857, 1854], platte: [1665, 1623, 1647] };
-// zweite Datei: hand = Glied, Kralle, Handteller, Unterarm (Achse +Y ab Gelenk, Innenseite +Z); grab = Rundbogen mit Schädel, Kreuz, Spitzbogen (Fuß bei 0, vorn +Z)
-const FORMEN2 = { hand: [780, 900, 2100, 1857], grab: [4176, 1917, 4158] };
+// zweite Datei: grab = Rundbogen mit Schädel, Kreuz, Spitzbogen (Fuß bei 0, vorn +Z)
+const FORMEN2 = { grab: [4176, 1917, 4158] };
+// dritte Datei (gestalten.py): gotik = Bündelpfeiler, Maßwerkbogen, Fiale, Giebel mit Rosette, Rippe (halber Spitzbogen); wal, herz und pilz zeichnet gestalten.js
+const FORMEN3 = { gotik: [2985, 6759, 4338, 13572, 1320], wal: [6894], herz: [7482], pilz: [1860, 2064, 1860] };
 const ECKEN = {};
 {
-  const ALLE = { ...FORMEN, ...FORMEN2 };
+  const ALLE = { ...FORMEN, ...FORMEN2, ...FORMEN3 };
   for (const k in ALLE) ECKEN[k] = ALLE[k].map(n => ({ position: new T.BufferAttribute(new Float32Array(n * 3), 3), normal: new T.BufferAttribute(new Float32Array(n * 3).fill(0.577), 3), rand: new T.BufferAttribute(new Float32Array(n * 2).fill(1), 2) }));
-  for (const [datei, F] of [['fels.bin', FORMEN], ['grab.bin', FORMEN2]]) rohdaten(datei, b => {
+  for (const [datei, F] of [['fels.bin', FORMEN], ['grab.bin', FORMEN2], ['gestalten.bin', FORMEN3]]) rohdaten(datei, b => {
     let o = 0; const auf4 = () => { o += (4 - o % 4) % 4; };
     for (const k in F) for (const e of ECKEN[k]) {
       const n = e.position.count, p = new Int16Array(b, o, n * 3); o += n * 6; auf4();
@@ -109,7 +111,7 @@ function felsMaterial(o = {}) {
 export class Fels {
   constructor(szene, art, n, o = {}) {
     this.art = art; this.n = n; this.liste = []; this.zahl = 0;
-    const mat = felsMaterial({ fuss: art === 'spitze' || art === 'platte' || art === 'grab', klein: art === 'splitter', ...o });
+    const mat = felsMaterial({ fuss: art === 'spitze' || art === 'platte' || art === 'grab' || art === 'gotik', klein: art === 'splitter', ...o });
     this.netze = ECKEN[art].map((_, v) => {
       const g = felsForm(art, v, new T.InstancedBufferGeometry()), A = {};
       for (const k of ['ort', 'dreh', 'mass']) { A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, A[k]); }
@@ -128,13 +130,15 @@ export class Fels {
     const s = { nr: JETZT.nr, p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), q, w: (o.w ?? new T.Vector3(zw(-6, 6), zw(-6, 6), zw(-6, 6))).clone(), g, t: -(o.warte ?? 0),
       leben: o.leben ?? 3, schwer: o.schwer ?? 1, luft: o.luft ?? 0.15, prall: o.prall ?? 0.3, reib: o.reib ?? 2.5, sinken: o.sinken ?? 0.6, halt: !!o.halt,
       steig: o.steig ?? null, auf: o.auf ?? null, boden: o.boden ?? 0, rad: Math.max(g.x, g.y, g.z) * 0.85, liegt: false, saat: zuf() * 9, tief: 0, zitter: o.zitter ?? 0,
-      leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, form: o.form ?? Math.floor(zuf() * this.netze.length) % this.netze.length };
+      leucht: o.leucht ?? 0, kuehl: o.kuehl ?? 0, held: !!o.held, form: o.form ?? Math.floor(zuf() * this.netze.length) % this.netze.length };
     this.liste.push(s);
     return s;
   }
-  schritt(dt) {
+  // welt: s seit dem letzten Bild (0 im Einfrieren), held: dasselbe für Steine mit held (laufen im Einfrieren weiter)
+  schritt(welt, held = welt) {
     if (!this.liste.length && !this.zahl) return;
-    if (dt > 0) for (const s of this.liste) {
+    if (welt > 0 || held > 0) for (const s of this.liste) {
+      const dt = s.held ? held : welt; if (dt <= 0) continue;
       s.t += dt;
       if (s.kuehl > 0 && s.leucht > 0 && s.t > 0) s.leucht *= Math.exp(-dt / s.kuehl);   // Glut kühlt ab
       if (s.t < 0 || s.halt || s.steig) continue;

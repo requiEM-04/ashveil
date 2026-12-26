@@ -4,9 +4,9 @@
 // Nach der Peitsche liegt die Kette am Boden: Solange er sie einholt, trifft ihn alles härter. Steht er dabei auf blankem Eis, reißt ihn der Schwung um.
 // gegner.js kennt ihn als Art mit eigen; das Laufen und die Zeiten der Hiebe rechnet gegner.js, hier stehen Kette, Bahn und Schwachstelle.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.128';
-import { geraetLaden, ueberziehen, teilHolen } from './ueberzug.js?v=n0.128';
-import { Kette } from './kettenbild.js?v=n0.128';
+import * as toene from './toene_datei.js?v=n0.131';
+import { geraetLaden, ueberziehen, teilHolen } from './ueberzug.js?v=n0.131';
+import { Kette } from './kettenbild.js?v=n0.131';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); };
 export const WERTE = { weit: [2.7, 5.0], breit: 0.55, pause: [3.2, 2.2], offen: 1.5, mehr: 1.45, rutsch: 1.7 };   // Abstand für die Peitsche, halbe Breite der Bahn; so lange liegt die Kette (s), so viel mehr trifft ihn
@@ -40,7 +40,7 @@ const eigen = {
   bild(G, g, dt) {
     g.offen = Math.max(0, g.offen - dt); g.peitschT -= dt; const a = g.angriff, x = Math.sin(g.blick), z = Math.cos(g.blick), W = WERTE;
     if (g.umfallen && a && a.t > a.kontakt + 0.12 && !g.tot) { g.umfallen = false; G.abbrechen(g); g.held.spiele('Treffer_Umgeworfen', { voll: true, ein: 0.05, aus: 0.3, tempo: 1.1 }); g.wurzel = null; g.zustand = 'taumeln'; g.t = 1.7; g.offen = 1.7; }
-    if (!g.gast_) { if (a) { g.art_ = a.def === g.w.sprung ? 1 : 2; g.at = a.t / a.kontakt; } else if (g.art_) g.art_ = 0; } else if (g.art_) g.at += dt / (g.art_ === 1 ? g.w.sprung.zeit : 0.55);
+    if (!g.gast_) { if (a) { g.art_ = a.def === g.w.sprung ? 1 : 2; g.at = a.t / a.kontakt; } else if (g.art_) g.art_ = 0; } else if (g.art_) g.at += dt / (g.art_ === 1 ? g.w.sprung?.zeit ?? 1e9 : 0.55);
     if (g.bahn) { const an = g.art_ === 1 && g.at < 1.05 && !g.tot; g.bahn.an = an; if (an) { g.bahn.p.set(g.p.x + x * 0.4, g.p.y, g.p.z + z * 0.4); g.bahn.blick = g.blick; g.bahn.laenge = W.weit[1]; g.bahn.u = klemm(g.at, 0, 1); } }
     const K = g.kettenB; if (!K || !(dt > 0)) return; const nah = G.kamera.position.distanceToSquared(g.p) < 2500; if (!nah) { K.zeigen(false); return; } K.zeigen(g.aktiv);
     g.handK.updateWorldMatrix(true, false); g.handK.getWorldPosition(g.hand); let zug = null; const y = g.p.y;

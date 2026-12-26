@@ -32,26 +32,28 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.128';
-import * as klang from '../../../js/klang.js?v=n0.128';
-import * as toene from './toene_datei.js?v=n0.128';
-import { AKTIV } from './elemente.js?v=n0.128';
-import { Verkohlen } from './verkohlen.js?v=n0.128';
-import { Held } from '../held.js?v=n0.128';
-import { figurAnziehen } from '../figuren56.js?v=n0.128';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.128';
-import { setzStil, schalt } from './anzeige.js?v=n0.128';
-import { feuerKoerper } from './feuer.js?v=n0.128';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.131';
+import * as klang from '../../../js/klang.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.131';
+import { AKTIV } from './elemente.js?v=n0.131';
+import { Verkohlen } from './verkohlen.js?v=n0.131';
+import { Held } from '../held.js?v=n0.131';
+import { figurAnziehen } from '../figuren56.js?v=n0.131';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.131';
+import { setzStil, schalt } from './anzeige.js?v=n0.131';
+import { feuerKoerper } from './feuer.js?v=n0.131';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.128';
-import { KONSTRUKT } from './konstrukt.js?v=n0.128';
-import { KRUGWERFER } from './krugwerfer.js?v=n0.128';
-import { SIECHER } from './siecher.js?v=n0.128';
-import { LAEUFER } from './laeufer.js?v=n0.128';
-import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.128';
-import { HARPUNIER } from './harpunier.js?v=n0.128';
-import { NACHTGAENGER } from './nachtgaenger.js?v=n0.128';
-import { erfroren } from './erfroren.js?v=n0.128';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.131';
+import { KONSTRUKT } from './konstrukt.js?v=n0.131';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.131';
+import { SIECHER } from './siecher.js?v=n0.131';
+import { LAEUFER } from './laeufer.js?v=n0.131';
+import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.131';
+import { HARPUNIER } from './harpunier.js?v=n0.131';
+import { NACHTGAENGER } from './nachtgaenger.js?v=n0.131';
+import { RABENWAECHTERIN } from './rabenwaechterin.js?v=n0.131';
+import { ENTFESSELTER } from './entfesselter.js?v=n0.131';
+import { erfroren } from './erfroren.js?v=n0.131';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -95,6 +97,8 @@ const ARTEN = {
   losgerissener: LOSGERISSENER, kettenmeister: KETTENMEISTER,   // Kaltfjord: Eisenkette als Peitsche und im Bogen
   harpunier: HARPUNIER,   // Kaltfjord: Harpune am Seil, wer getroffen wird, wird herangezogen
   nachtgaenger: NACHTGAENGER,   // Kaltfjord: schleicht im Dunkeln heran, meidet Feuerschein und brennt darin
+  rabenwaechterin: RABENWAECHTERIN,   // Kaltfjord, Insel 23: leint den Helden an, ein Pfahl im Seil reißt sie um, ruft Raben
+  entfesselter: ENTFESSELTER,   // Kaltfjord, Insel 24: Duell, vier Ringe, jeder ausgewichene schwere Hieb gibt einen frei
   krieger: { titel: 'Kämpfer', figur: 'kaempfer', leben: 70, lauf: 3.7, schaden: 11, groesse: 1.0, wucht: 0.5, xp: 30, standhaft: false, reichweite: 2.0,
     kette: 0.3, weichen: 0.25,
     angriffe: [{ clip: 'Schwert_Hieb', von: 0, bis: 1.2, tempo: 0.82, kontakt: 0.4, clips: [['Feind_Hieb', 15], ['Feind_Schnitt', 15]] },
@@ -246,6 +250,7 @@ export class Gegner {
     this.beiTreffer = null;   // ({ schaden, richtung, wucht, schwer, von, ziel }) → Held getroffen (ziel: Mitspieler-Kennung, sonst null)
     this.beiTon = null;       // (g, name): Ton eines Gegners (das Netz gibt ihn an die Mitspieler weiter)
     this.dunkel = 0;          // 0 Tag … 1 Nacht: so stark ist der Umriss
+    this.umrissFarbe = null;  // sonst die Farbe des eigenen Elements (heim.js: Blutrot)
     this.leisten = document.createElement('div');
     this.leisten.id = 'gegnerleisten';
     document.body.appendChild(this.leisten);
@@ -391,7 +396,7 @@ export class Gegner {
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
     g.p.copy(p); (g.pAlt || (g.pAlt = V())).copy(p); g.langsam = 0; g.wurzel = null;
-    g.held.einmalStop(); g.w.eigen?.wecken(this, g);
+    g.held.neuStellen(); g.w.eigen?.wecken(this, g);
     g.held.huelle.visible = true;
     g.held.huelle.position.copy(p); g.held.huelle.rotation.y = blick;
     // Auftauchen: kurzer dunkler Rauch und ein Glimmen am Boden (Gruppen der Karte stehen schon da: leise)
@@ -441,7 +446,7 @@ export class Gegner {
           if (g.verkohlen) g.verkohlen.kohle.value = Math.max(g.verkohlen.kohle.value, 0.09 * st);
           this.effekte.ring(g.p.clone().setY(g.p.y + 0.03), '#9e1c26', 1.2 + 0.1 * st, 0.45);
         }
-        if (st === 1) this.meldung = { text: 'Er wird stärker', unter: 'Der Dämon treibt den Körper über seine Grenzen' };
+        if (st === 1 && !W.still) this.meldung = { text: 'Er wird stärker', unter: 'Der Dämon treibt den Körper über seine Grenzen' };
       }
     }
     if (!G.zerfall || !lebend.length) return;
@@ -1590,10 +1595,10 @@ export class Gegner {
       const um = g.umriss, st = this.dunkel * (g.tot ? Math.max(0, 1 - g.t * 0.8) : 1) * (g.zustand === 'lauern' ? 0 : g.wach);
       const ab = this.kamera.position.distanceTo(g.held.huelle.position), fern = 0.4 + 0.6 * klemm((ab - 4) / 14, 0, 1);
       um.visible = st > 0.02;
-      if (g.verkohlen) g.verkohlen.rand.value.set(AKTIV.E.kante).multiplyScalar(st * RAND_KRAFT * fern);
+      if (g.verkohlen) g.verkohlen.rand.value.set(this.umrissFarbe || AKTIV.E.kante).multiplyScalar(st * RAND_KRAFT * fern);
       if (um.visible) {
         um.u.staerke.value = st * UMRISS_KRAFT * fern;
-        um.u.farbe.value.set(AKTIV.E.kante);
+        um.u.farbe.value.set(this.umrissFarbe || AKTIV.E.kante);
         um.u.dicke.value = UMRISS_BREITE * Math.max(3, ab) / Math.max(0.05, g.held.innen.getWorldScale(this._v).x);
       }
       // Lebensleiste über dem Kopf

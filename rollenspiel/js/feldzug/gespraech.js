@@ -9,11 +9,11 @@
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
-import { DURCHSICHT } from '../durchsicht.js?v=n0.128';
-import { PROBEN } from './lage.js?v=n0.128';
-import { Gesten } from './gesten.js?v=n0.128';
-import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.128';
-import { GespraechKamera } from './gespraech_kamera.js?v=n0.128';
+import { DURCHSICHT } from '../durchsicht.js?v=n0.131';
+import { PROBEN } from './lage.js?v=n0.131';
+import { Gesten } from './gesten.js?v=n0.131';
+import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.131';
+import { GespraechKamera } from './gespraech_kamera.js?v=n0.131';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const wert = (x, L) => typeof x === 'function' ? x(L) : x;
@@ -42,11 +42,12 @@ export class Gespraech {
 
   // id: Kennung der Person (für das Gedächtnis), P: Person, rollen: { rolle: Figur { k } }, wer: Rolle, die spricht, wenn nichts dabeisteht
   // ding: Punkt in der Welt, um den es geht, wenn der Held allein ist (Pforte, Spuren)
-  starten(id, P, { rollen, wer, ab = null, ding = null, orte = null }) {
+  // blicke: { rolle: [Platz, Blickpunkt, Sichtfeld] } statt des Brustbilds, für Leute, die sitzen oder liegen
+  starten(id, P, { rollen, wer, ab = null, ding = null, orte = null, blicke = null }) {
     if (this.an) return false;
     const erste = ab || P.anfang.map(a => Array.isArray(a) ? (a[0](this.lage) ? a[1] : null) : a).find(Boolean);
     if (!erste) return false;
-    this.an = { id, P, rollen, wer, knoten: null, i: 0, stand: '', leben: this.k.zustand.leben, zuletzt: null, dann: null, wahlen: [], ding, orte };
+    this.an = { id, P, rollen, wer, knoten: null, i: 0, stand: '', leben: this.k.zustand.leben, zuletzt: null, dann: null, wahlen: [], ding, orte, blicke };
     this.tafel = this.k.tafeln.auf({ el: this.f, beiZu: () => this.beendet() });
     DURCHSICHT.aus = true;   // das Aufrastern um den Helden stört, wenn die Kamera andere zeigt
     document.body.classList.add('im-gespraech'); this.folgenEl.replaceChildren(); this.nameEl.textContent = this.zeileEl.textContent = '';
@@ -98,6 +99,7 @@ export class Gespraech {
     if (A.sprecher !== rolle || A.wurfBild !== wurf || A.ort !== ort) {
       A.sprecher = rolle; A.wurfBild = wurf; A.ort = ort; this.nameEl.replaceChildren(du ? 'Du' : P?.name || ''); if (!du && P?.rolle) this.nameEl.append(el('i', '', P.rolle));
       if ((ort || A.ding) && !wurf) this.kamera.ding(this.kopf('du'), ort || A.ding);
+      else if (A.blicke?.[rolle]) this.kamera.fest(...A.blicke[rolle]);
       else this.kamera.schneiden(this.kopf(rolle), du ? this.gegenueber() : this.kopf('du'), wurf ? { versatz: -0.36, abstand: 1.95 } : {});
     }
     if (f && geste) this.gesten.spielen(f, geste);
@@ -134,7 +136,7 @@ export class Gespraech {
   waehlen(nr) {
     const A = this.an, w = A?.stand === 'wahl' && A.wahlen[nr]; if (!w || performance.now() - A.seit < 220) return;
     const { a, marke } = w;
-    if (a.probe) return this.wurf(a, marke);
+    if (a.probe) { if (a.dann) A.dann = a.dann; return this.wurf(a, marke); }
     if (a.immer) this.zeigen(this.lage.wirken(wert(a.tu, this.lage)));
     else this.lage.gesagt(marke) || (a.tu ? this.folgen(wert(a.tu, this.lage), marke) : this.lage.sagen(marke));
     if (a.dann) A.dann = a.dann;

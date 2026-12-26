@@ -2,8 +2,8 @@
 // kurzer Sprung beim frühen Loslassen, stärkere Schwerkraft beim Fallen, Rennen (Umschalt) und Gehen (X), fahrende Plattformen.
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.128';
-import { STEIG_MAX } from './physik.js?v=n0.128';
+import { W } from './werte.js?v=n0.131';
+import { STEIG_MAX } from './physik.js?v=n0.131';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
@@ -271,6 +271,9 @@ export class Steuerung {
     const m = this.kapsel.bewegen(soll, traeger ? traeger.collider : null, minY, dt);
     this.amBoden = (this.kapsel.amBoden || !!traeger) && this.vy <= 0 && !this.rutscht;
     if (this.vy > 0 && m.y < soll.y * 0.5) this.vy = 0;       // Kopf gestoßen
+    // Eingeklemmt in der Luft, etwa zwischen einem Gegner und einer Wand: Er sinkt nicht, also darf auch kein Falltempo wachsen (sonst kostet das Aufkommen bis zu 90 Leben)
+    this.klemmt = !this.amBoden && !this.rutscht && this.vy < -2 && m.y > soll.y * 0.25 ? (this.klemmt || 0) + dt : 0;
+    if (this.klemmt > 0.1) this.vy = -2;
     if (this.amBoden) { this.kapsel.bodenfang(true); if (traeger) this.vy = 0; }
     // An Wänden: nur wenn eine Wand die Bewegung wirklich aufgehalten hat, den Anteil in die Wand hinein wegnehmen.
     for (const n of this.kapsel.waende) {

@@ -1,6 +1,6 @@
 // Truhen der Inseln: Platz [x, y, z], dreh, merke = Schlüssel für den Inhalt (sachen.js TRUHENBEUTE). elbfurt.js baut sie wie die Truhe im
 // Dachstuhl (marker.beute mit art). Jeder Held öffnet jede nur einmal: beutel.js merkt sich das im Bereich „beutel“ (geholt).
-import { bereich } from './stand.js?v=n0.128';
+import { bereich } from './stand.js?v=n0.131';
 
 export const TRUHEN = {
   1: [{ p: [-97.0, 4.2, 117.0], dreh: 2.4, merke: 'truhe_waldweg' }],
@@ -18,6 +18,11 @@ export const TRUHEN = {
   15: [{ p: [-21.33, 5.21, 6.0], dreh: 3.14, merke: 'truhe_safra' }],
   16: [{ p: [21.50, 5.02, -15.91], dreh: 0.64, merke: 'truhe_quelle' }],
   21: [{ p: [22.4, 9.43, -17.9], dreh: 0, merke: 'truhe_sperre' }],
+  22: [{ p: [9.7, 0.02, -2.4], dreh: 0, merke: 'truhe_anker' }],
+  23: [{ p: [-13.2, 34.18, 62.45], dreh: -1.991, merke: 'truhe_steig' }],
+  24: [{ p: [20.6, 9.22, -17.4], dreh: -1.27, merke: 'truhe_hof24' }],
+  25: [{ p: [-29.6, 12.86, 31.8], dreh: 1.97, merke: 'truhe_gaenge' }],
+  26: [{ p: [-27.0, 1.16, 39.4], dreh: 1.5, merke: 'truhe_steingang' }],
 };
 const FORM = [{ art: 'box', mitte: [0, 0.285, 0], halb: [0.5, 0.285, 0.3] }];
 // D: Inseldaten. Ergänzt Bausatz, Kollisionsform und marker.beute; Truhen, die der Held schon hatte, stehen offen da

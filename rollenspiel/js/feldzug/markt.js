@@ -2,8 +2,8 @@
 // fertig wird; preis = Faktor aus dem Gespräch (0,85 bis 1,1), ort = führt auch Sachen mit diesem markt (sachen.js), sie stehen oben;
 // grund = eine Zeile, warum es hier billiger oder teurer ist.
 // geschichte.js öffnet sie im Lager nach „Zeigt mir Eure Ware“, wadi.js auf den Inseln 11 und 14.
-import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.128';
-import { beutelStand, angelegt } from './beutel.js?v=n0.128';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.131';
+import { beutelStand, angelegt } from './beutel.js?v=n0.131';
 
 const REIHE = PLAETZE.map(p => p[0]);
 export function markt(k) {

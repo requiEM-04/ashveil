@@ -1,6 +1,6 @@
 // GLTFLoader liest gepackte Modelle (entpacken.js) und nimmt je Stufe die großen oder die kleinen Bilder. Vor dem ersten Laden importieren.
 import * as T from 'drei';
-import { entpacken, kleinesBild } from './entpacken.js?v=n0.128';
+import { entpacken, kleinesBild } from './entpacken.js?v=n0.131';
 
 const lesen = T.GLTFLoader.prototype.parse;
 T.GLTFLoader.prototype.parse = function (daten, pfad, ja, nein) {

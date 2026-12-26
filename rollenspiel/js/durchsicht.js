@@ -13,6 +13,7 @@ const U = {
   fussY: uniform(-1e4),
   aspekt: uniform(1),
   an: uniform(0),
+  fahrt: uniform(0),                      // Kamerafahrt (Ulti): kein Kreis um den Helden, aber was dicht vor die Linse gerät, weicht früher
   figur: uniform(0),                      // Figuren dicht vor der Linse auflösen: an
   figurNah: uniform(new T.Vector2(0.45, 0.95)),   // bis hier ganz weg, ab hier ganz da (m)
   vorn: uniform(0),                       // Handy: Figuren und Fangarme zwischen Kamera und Held aufrastern
@@ -35,16 +36,17 @@ const vornWeg = (p, ab = 0.6) => {
 function bauen() {
   const davor = U.tiefe.sub(positionView.z.negate());
   // dazu alles, was dicht vor der Linse hängt (Video 0:34: Äste eines kahlen Baums um die Kamera, dick und schwarz über dem ganzen Bild)
-  const nah = float(1).sub(smoothstep(0.3, 0.8, positionView.z.negate()));
-  const a = max(float(1).sub(smoothstep(RADIUS * 0.5, RADIUS, vonBrust(positionView))).mul(smoothstep(0.5, 1.3, davor)), nah)
-    .mul(smoothstep(U.fussY.add(0.25), U.fussY.add(0.6), positionWorld.y))
-    .mul(U.an);
+  // und bei der Ulti Laub, durch das die Kamera fährt (Friedhof, 25.12.: ein Blatt über dem halben Bild)
+  const nah = float(1).sub(smoothstep(U.fahrt.mul(0.6).add(0.3), U.fahrt.mul(0.9).add(0.8), positionView.z.negate())).mul(max(U.an, U.fahrt));
+  const a = max(float(1).sub(smoothstep(RADIUS * 0.5, RADIUS, vonBrust(positionView))).mul(smoothstep(0.5, 1.3, davor)).mul(U.an), nah)
+    .mul(smoothstep(U.fussY.add(0.25), U.fussY.add(0.6), positionWorld.y));
   maske = rauschen().greaterThanEqual(a.mul(0.92));   // 8 % bleiben als Andeutung stehen
 }
 
 const GESEHEN = new WeakSet();
+// userData.ganz: Höhlenwände. Hinter ihnen ist nichts, aufgerastert sähe man aus dem Berg hinaus; die Kamera bleibt ohnehin davor (kamerawand.js)
 export function durchsicht(mat) {
-  if (!mat || GESEHEN.has(mat) || mat.maskNode) return;
+  if (!mat || mat.userData?.ganz || GESEHEN.has(mat) || mat.maskNode) return;
   if (!maske) bauen();
   GESEHEN.add(mat);
   mat.maskNode = maske;
@@ -73,18 +75,17 @@ export const vornMaske = welt => HANDY_AN ? rauschen().greaterThanEqual(vornWeg(
 
 export const DURCHSICHT = { aus: false, vorn: HANDY_AN, U };   // für Prüfungen (Vergleich mit und ohne)
 const _v = new T.Vector3();
-// je Bild: wo der Held steht; aus in der Ego-Sicht, bei Kamerafahrten und ohne Held
-export function durchsichtBild(kamera, fuss, an, ego = false) {
+// je Bild: wo der Held steht; aus in der Ego-Sicht und ohne Held; bei Kamerafahrten (fahrt) nur, was dicht vor der Linse hängt
+export function durchsichtBild(kamera, fuss, an, ego = false, fahrt = false) {
   U.figur.value = 1;
   if (ego) U.figurNah.value.set(0.34, 0.46); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben
-  if (DURCHSICHT.aus) an = false;
-  U.an.value = an ? 1 : 0; U.vorn.value = DURCHSICHT.vorn ? 1 : 0;
+  if (DURCHSICHT.aus) an = fahrt = false;
+  U.an.value = an ? 1 : 0; U.fahrt.value = fahrt ? 1 : 0; U.fussY.value = fuss.y; U.vorn.value = DURCHSICHT.vorn ? 1 : 0;
   if (!an) return;
   kamera.updateMatrixWorld();
   _v.set(fuss.x, fuss.y + 1.1, fuss.z).applyMatrix4(kamera.matrixWorldInverse);
   U.tiefe.value = -_v.z;
   _v.applyMatrix4(kamera.projectionMatrix);
   U.mitte.value.set(_v.x, _v.y);
-  U.fussY.value = fuss.y;
   U.aspekt.value = kamera.aspect;
 }

@@ -4,10 +4,10 @@
 // Der Shader ist für alle gleich (ein Programm, nur andere Werte und Bilder): grobe Farbflecken und Regenfahnen in Weltlage brechen die
 // Wiederholung, unten zieht Nässe und Schmutz hoch, auf waagerechten Flächen und in Fugen sitzt Moos. Rohmaterial: Poly Haven (CC0).
 import * as T from 'drei';
-import { rauschTextur } from './rauschen.js?v=n0.128';
-import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.128';
-import { bildHolen } from './handy_bilder.js?v=n0.128';
-import { DURCHGANG } from './durchgang.js?v=n0.128';
+import { rauschTextur } from './rauschen.js?v=n0.131';
+import { LUFT, GEGENLICHT, laubLicht } from './himmel.js?v=n0.131';
+import { bildHolen } from './handy_bilder.js?v=n0.131';
+import { DURCHGANG } from './durchgang.js?v=n0.131';
 
 const ORDNER = new URL('../../modelle/elbfurt/stoffe/', import.meta.url).href;
 
@@ -27,7 +27,7 @@ const STOFFE = {
   stein_k:      { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.2, ton: [0.95, 0.93, 0.92] },
   boden_k:      { tex: 'stein', uv: 1.2, gross: 1.9, norm: 1.3, moos: 0.3, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.92, 0.89, 0.85], flecken: 0.7 },
   platten:      { tex: 'platten', uv: 1, gross: 2.6, norm: 1.2, moos: 0.35, fuss: 0, fahnen: 0 },
-  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75 },
+  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75, schnee: 0.34 },
   putz:         { tex: 'putz', gross: 3.4, norm: 0.9, moos: 0.12, fuss: 0.8, flecken: 0.35, fahnen: 0.5, ton: [1.4, 1.34, 1.24] },
   lehm:         { tex: 'lehm', gross: 2.6, norm: 1, moos: 0.1, fuss: 0.7, fahnen: 0.4, ton: [1.1, 1.04, 0.98] },
   holz:         { tex: 'holz', gross: 0.95, norm: 1.1, moos: 0.18, fuss: 0.4, flecken: 0.35 },
@@ -84,9 +84,13 @@ const STOFFE = {
   }).map(([n, s]) => [n, { tex: '../../wadi/stoffe/' + n, sand: n.startsWith('sand'), moos: 0, oben: 0, fuss: 0.12, fahnen: 0, ...s }])),
   // Region 3, Kaltfjord (Bilder in modelle/fjord/stoffe/): Schnee legt sich hier auf jeden Stoff (schneeSetzen), schnee je Stoff: wie leicht er liegen bleibt (sonst 1, 0 nie)
   fjordfels:    { tex: '../../fjord/stoffe/fjordfels', gross: [7.5, 7.0], norm: 1.5, moos: 0, oben: 0, fuss: 0.15, flecken: 0.6, fahnen: 0.55 },
+  hoehlenfels:  { tex: '../../fjord/stoffe/fjordfels', gross: [7.0, 6.4], norm: 1.25, moos: 0, oben: 0, fuss: 0.2, flecken: 0.5, fahnen: 0.3, rauh: 0.82, ton: [0.98, 0.92, 1.2], ganz: true },   // Insel 25: dunkler, feuchter Fels im Berg. ganz: rastert vor der Linse nicht auf (durchsicht.js), dahinter ist nichts
   fjordblock:   { tex: '../../fjord/stoffe/fjordblock', gross: 3.6, norm: 1.4, moos: 0, oben: 0, fuss: 0.2, flecken: 0.5, fahnen: 0.2 },
   // Eisblöcke, Eisrand und Eiszapfen: milchig, glatt, das Licht dringt ein (leuchte: Anteil der eigenen Farbe)
   milcheis:     { tex: '../../fjord/stoffe/milcheis', gross: 2.6, norm: 0.9, moos: 0, oben: 0, fuss: 0, flecken: 0.4, fahnen: 0, eis: 0.5, schnee: 0.8 },
+  // Schnee als Körper (Wächten, Lawinenkegel) und Rabenfedern, auf denen keiner liegen bleibt
+  firn:         { tex: '../../fjord/stoffe/milcheis', gross: 5.2, norm: 0.4, moos: 0, oben: 0, fuss: 0, flecken: 0.25, fahnen: 0, rauh: 1.6, ton: [1.5, 1.42, 1.36], schnee: 2.2 },
+  gefieder:     { tex: 'lehm', gross: 0.3, norm: 0.5, moos: 0, oben: 0, fuss: 0, flecken: 0.2, fahnen: 0, rauh: 0.55, ton: [0.16, 0.17, 0.21], schnee: 0 },
   // Geteertes Holz der Boote und der Sperre, Tauwerk, Felle
   teerholz:     { tex: 'holz', gross: 1.0, norm: 1.25, moos: 0, oben: 0, fuss: 0.25, flecken: 0.45, fahnen: 0.4, ton: [0.60, 0.54, 0.50] },
   tauwerk:      { tex: 'stroh', gross: 0.35, norm: 1.0, moos: 0, oben: 0, fuss: 0, flecken: 0.4, fahnen: 0, ton: [0.72, 0.66, 0.6], schnee: 0.4 },
@@ -200,8 +204,8 @@ function bauen(name, s, { bunt, kulisse, seite }) {
   // Moos: auf Oberseiten, am Fuß und zuerst in den Fugen
   const mo = mitMoos && !SCHNEE ? smoothstep(0.42, 0.72, r1.g.mul(0.75).add(oben.mul(U.oben)).add(fuss.mul(0.28)).add(float(1).sub(h).mul(0.16)).add(U.moos.mul(0.42)).sub(0.34)).mul(smoothstep(0, 0.12, U.moos)) : null;
   if (mo) c = mix(c, mix(vec3(0.030, 0.038, 0.014), vec3(0.085, 0.098, 0.034), h.mul(0.6).add(r1.a.mul(0.5))), mo.mul(0.85));
-  const liegt = SCHNEE && !kulisseBau(name) ? s.schnee ?? 1 : 0;
-  const sn = liegt ? smoothstep(0.44, 0.74, normalWorldGeometry.y.add(r1.g.sub(0.5).mul(0.55)).add(h.sub(0.5).mul(0.16)).sub((1 - liegt) * 0.3)).mul(bunt ? smoothstep(0.25, 0.75, vertexColor().a) : 1) : null;
+  const liegt = SCHNEE && !kulisseBau(name) ? s.schnee ?? 1 : 0;   // Tuch zählt nach der Seite, die man sieht: von innen liegt am Zeltdach kein Schnee
+  const sn = liegt ? smoothstep(0.44, 0.74, (s.durch ? normalWorldGeometry.y.mul(faceDirection) : normalWorldGeometry.y).add(r1.g.sub(0.5).mul(0.55)).add(h.sub(0.5).mul(0.16)).sub((1 - liegt) * 0.3)).mul(bunt ? smoothstep(0.25, 0.75, vertexColor().a) : 1) : null;
   if (sn) c = mix(c.mul(0.92), vec3(0.62, 0.675, 0.75).mul(r1.r.mul(0.22).add(0.86)), sn.mul(0.97));
   m.colorNode = c;
   let rau = clamp(n.b.mul(U.rauh).sub(fuss.mul(0.12)).add(mo ? mo.mul(0.2) : 0).sub(s.dreck ? dr.mul(0.28) : 0), 0.05, 1);   // Schlamm glänzt nass
@@ -225,7 +229,7 @@ function bauen(name, s, { bunt, kulisse, seite }) {
     const tief = sn ? sn.mul(0.75).oneMinus() : 1;   // Schnee füllt die Zeichnung auf
     m.normalNode = normalMap(vec3(sn ? xy.mul(tief) : xy, z).mul(0.5).add(0.5), vec2(s.norm, -s.norm));
   }
-  m.userData.werkstoff = name;
+  m.userData.werkstoff = name; if (s.ganz) m.userData.ganz = true;
   return m;
 }
 

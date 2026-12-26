@@ -3,7 +3,7 @@
 // Aus-Schalter, Begrenzer). Solange eine Datei fehlt oder nicht geladen ist, gibt spiele() false zurück: dann spielt
 // der Aufrufer den alten Synth-Ton. Keine Musik, keine Töne bei Klicks auf Knöpfe.
 import { Vector3 } from 'drei';
-import { ausgang } from '../../../js/klang.js?v=n0.128';
+import { ausgang } from '../../../js/klang.js?v=n0.131';
 
 const PFAD = new URL('../../ton/', import.meta.url).href;
 // name: [Dateistamm, Varianten, Pegel]
@@ -86,6 +86,20 @@ const LISTE = {
   eis_knackt: ['eis_knackt', 3, 1.15], eis_bricht: ['eis_bricht', 2, 1.17], kette_hebt: ['kette_hebt', 2, 0.47], kette_schwung: ['kette_schwung', 2, 0.53], kette_schlag: ['kette_schlag', 2, 0.60],
   harpune_hebt: ['harpune_hebt', 2, 0.84], harpune_wurf: ['harpune_wurf', 2, 0.58], harpune_seil: ['harpune_seil', 2, 0.68], harpune_ruck: ['harpune_ruck', 2, 0.85],
   nacht_faucht: ['nacht_faucht', 3, 0.60], nacht_schreck: ['nacht_schreck', 2, 0.45], schritt_schnee: ['schritt_schnee', 6, 0.21],
+  // Der Ankerträger (region3/werkzeug/anker_ton.py): Füße auf dem Eis, ein Schiffsanker an der Kette, ein Boot zersplittert
+  at_tritt: ['at_tritt', 3, 1.02], at_aechzen: ['at_aechzen', 3, 0.42], at_ruf: ['at_ruf', 2, 0.80], at_schlag: ['at_schlag', 2, 1.22], at_schwung: ['at_schwung', 2, 0.65], at_schleifen: ['at_schleifen', 2, 0.42], at_sturz: ['at_sturz', 1, 1.07], at_bruch: ['at_bruch', 2, 1.16],
+  // Der Rabenstieg (region3/werkzeug/ton/steig_ton.py): Raben, der Pfiff der Wächterin, das Schneebrett bricht (0 s), die Lawine kommt (voll nach 1,3 s), Böe (1,5 s Anschwellen, dann 1,3 s voll)
+  raben_auf: ['raben_auf', 3, 0.63], raben_pfiff: ['raben_pfiff', 2, 0.15], raben_schwarm: ['raben_schwarm', 1, 0.71], raben_stoss: ['raben_stoss', 2, 0.68],
+  lawine_knack: ['lawine_knack', 2, 1.20], lawine_rollt: ['lawine_rollt', 2, 0.84], steig_boe: ['steig_boe', 2, 0.39],
+  // Der Küstenhof (region3/werkzeug/ton/hof_ton.py): die Hofglocke, ausgeblasene Kerzen, die schwere Tür fällt zu, ein Eisenring bricht
+  hofglocke: ['hofglocke', 2, 0.88], kerze_aus: ['kerze_aus', 3, 0.48], tuer_faellt: ['tuer_faellt', 2, 1.13], ring_bricht: ['ring_bricht', 2, 1.50],
+  // Die Felsgänge (region3/werkzeug/ton/gang_ton.py): der Kettenzug schleift, schreit, wirft sich hin; das Fallgitter, die Felsplatte vor der Kammer
+  kz_schleifen: ['kz_schleifen', 3, 0.36], kz_schrei: ['kz_schrei', 2, 0.65], kz_aechzen: ['kz_aechzen', 3, 0.58], kz_schlag: ['kz_schlag', 2, 1.10], kz_hieb: ['kz_hieb', 3, 0.70],
+  kz_atem: ['kz_atem', 3, 0.39], kz_tritt: ['kz_tritt', 4, 1.05], kz_gitter: ['kz_gitter', 2, 1.25], kz_platte: ['kz_platte', 1, 0.79],
+  // Der Steingang (region3/werkzeug/ton/stein_ton.py): die lange Kette; das Tor holt Luft (1,1 s Anschwellen, 2,7 s Sog), das Tor schlägt nach 0,6 s zu;
+  // die Stimme ruft (2,1 s Anschwellen), schreit, ihr Schatten schlägt verspätet nach
+  lk_spannt: ['lk_spannt', 3, 0.40], lk_schlag: ['lk_schlag', 3, 1.49], lk_fegt: ['lk_fegt', 2, 0.62], lk_reisst: ['lk_reisst', 2, 0.91], tor_atem: ['tor_atem', 2, 0.71], tor_zu: ['tor_zu', 1, 1.33],
+  stimme_ruf: ['stimme_ruf', 2, 0.46], stimme_schrei: ['stimme_schrei', 2, 0.58], stimme_hieb: ['stimme_hieb', 3, 0.72],
   // Stufenaufstieg: Luftzug nach oben, Glockenakkord, weicher Druck (selbst erzeugt, sound/aufstieg/aufstieg_ton.py)
   aufstieg: ['aufstieg', 1, 0.85],
   // Die Brücke von Safra (selbst erzeugt, region2/werkzeug/sturm_ton.py): Sandwind als Schleife, Böe (2,2 s Anschwellen, dann 1,6 s voll), Sturmhorn
@@ -128,12 +142,12 @@ export const UT_WAHL = { ulti: 'mittel', gross: 'mittel', faehigkeit: 'mittel', 
 const UT_GRUPPE = {
   ulti: 'ulti_entladung schattentanz feuer_ulti blitz_ulti gift_ulti wasser_ulti erde_ulti blut_ulti railgun',
   gross: 'blitz_explosion gift_explosion wasser_explosion erde_explosion blut_explosion feuerball_einschlag sprungschlag klingenwelle_aufprall ' +
-    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt',
+    'rundschlag_treffer wuchtschlag streuladung schuss_ladung festnageln raserei erdstoss glocke brecher_ramme brecher_glas konstrukt_schlag traeger_schuss traeger_knall koloss_schlag koloss_riss koloss_sturz wtraeger_platsch wtraeger_sturz fmaske_schlag siech_platzt at_schlag at_sturz lawine_knack kz_schlag kz_gitter lk_schlag lk_reisst tor_zu',
   faehigkeit: 'schuss_muskete schuss_pistole konter sturmschritt klingenwelle rundschlag_wusch schattenschritt tiefer_schnitt ausfall ansturm ' +
     'feuer_strahl blitz_strahl gift_strahl wasser_strahl erde_strahl blut_strahl blitz_sprung gift_seuche wasser_sog erde_spitzen erdwall glutring ' +
-    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm eis_bricht kette_schlag',
+    'wasser_welle gift_wolke blut_ring blut_kette feuer_kette blitz_gabel hammer_boden brecher_stein traeger_kern traeger_rohr koloss_brust koloss_glas wtraeger_schlag wtraeger_platzt fmaske_rasen fmaske_splittert fmaske_sturz laeufer_sturm eis_bricht kette_schlag at_bruch',
   treffer: 'krieger_treffer saebel_treffer axt_treffer treffer_klinge treffer_stumpf held_getroffen block treffer_puppe feuer_einschlag ' +
-    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas krug_bricht traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring harpune_ruck',
+    'blitz_einschlag gift_einschlag wasser_einschlag erde_einschlag blut_einschlag brecher_tritt brecher_kettenriss konstrukt_glas krug_bricht traeger_tritt traeger_bersten koloss_tritt koloss_siegel koloss_eisen wtraeger_tritt wtraeger_spritzer fmaske_speer fmaske_ring harpune_ruck at_tritt',
 };
 // Knistern an Feuerstellen (feuerstellen.js), gewählt am 24.12. Aus: die Dateien werden auch nicht geladen
 export const FEUER_TON = { an: true };

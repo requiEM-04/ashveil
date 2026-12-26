@@ -1,9 +1,9 @@
 // Bausteine neben dem Volumen-Feuer (übernommen aus der Zauber-Ansicht; Boden je Teilchen statt fest bei 0): Funken (Streifen), Rauch- und Staubballen (weiche Billboards), Brandflecken am Boden,
 // Blitz (verästelt, flackert neu), Trümmer, Lichter. Alles in festen Pools, damit im Kampf nichts neu kompiliert wird.
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.128';
-import { JETZT, elementFarbe, farbeSetzen, oelig } from './elementfarben.js?v=n0.128';
-import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei } from './bilderbuch.js?v=n0.128';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.131';
+import { JETZT, elementFarbe, farbeSetzen, oelig } from './elementfarben.js?v=n0.131';
+import { bildFolge, glutHell, blatt, BLAETTER, szenePunkt, szeneNormale, heldFrei } from './bilderbuch.js?v=n0.131';
 
 const { Fn, fwidth, float, vec2, vec3, vec4, uniform, uv, texture, varying, positionLocal, attribute, length, smoothstep, mix, clamp, pow, abs, max, exp, fract, sin, cos, dot, atan, select, floor, cameraPosition, positionWorld, positionView, uniformArray, Loop, int, dFdx, dFdy } = T.TSL;
 
