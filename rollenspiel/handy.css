@@ -94,6 +94,8 @@ html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) :is(#feldzugR
 html.handy #zielzeile.da.leise { opacity: .86; }
 /* quer mit Mitspielern: neben ihnen, darunter läge sie dauernd auf dem Stick */
 @media (orientation: landscape) { html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) #zielzeile { top: 100px; left: calc(var(--fl) + 236px); max-width: 36vw; } }
+/* kleine Handys: über der Hilfe für den Stick */
+@media (orientation: landscape) and (max-height: 340px) { html.handy #zielzeile { top: 92px; } }
 html.handy #untertitel { top: 58px; bottom: auto; max-width: 52vw; padding: .25rem 1.4rem .3rem; font-size: 16px; }
 html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none !important; } html.handy body:has(#bossleiste.an) #untertitel { top: 122px; }
 /* Aufstieg im Kampf mit einem großen Gegner: nur Stufe und Name, unter seiner Leiste */
@@ -115,6 +117,11 @@ html.handy #netzStatus { top: auto; bottom: 2px; font-size: 11px; } html.handy #
   /* darunter steht die Gruppe: dann daneben */
   html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])):has(#gelernt.an) #feldzugRand, html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden])):has(#bossleiste.an) #feldzugRand, html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden]) ~ .mitglied:not([hidden]) ~ .mitglied:not([hidden])):has(#meldung.an):has(#untertitel:not([hidden])) #feldzugRand { left: calc(var(--fl) + 176px); }
 }
+
+/* Meldung oder Einladung eines Mitspielers rechts oben: die Zielzeile macht so lange Platz */
+html.handy body:has(#netzMeldungen > *) #zielzeile { opacity: 0; transition-duration: .3s; }
+/* kleine Handys hochkant: die Zielzeile rückt nach oben, unter ihr stehen die Mitspieler */
+@media (orientation: portrait) and (max-height: 620px) { html.handy #zielzeile { --unter: 100px !important; } }
 
 /* ---------- Tafeln: fingergroß, passen auf 330 px Höhe ---------- */
 #tafelZu { position: fixed; z-index: 60; right: var(--fr); top: var(--fo); width: 46px; height: 46px; padding: 0; display: grid; place-items: center; background: rgba(10, 11, 10, .9); border: 1px solid rgba(201, 169, 106, .6); border-radius: 0; }

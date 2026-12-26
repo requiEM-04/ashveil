@@ -54,7 +54,8 @@ export function wegweiser(k) {
   let ruhe = 0, text = '', frisch = 0;
   const zielText = () => {
     const a = k.dienste.auftrag?.() || [], o = a.find(x => !x.fertig); if (o) return o.ziel;
-    return I === '1' && !a.length && !L.merke('torZu') ? 'Sprich mit dem Feldherrn am Zelt mit den roten Fahnen' : '';
+    if (a.length || L.merke('torZu')) return '';
+    return I === '1' ? 'Sprich mit dem Feldherrn am Zelt mit den roten Fahnen' : I === '2' ? 'Geh zum Friedhof' : '';   // wer ohne den Feldherrn loszieht, bekommt seinen Auftrag erst auf Insel 3
   };
   const besetzt = () => E.offen() || an('bossleiste') || !!document.querySelector('#feldzugRand > *') || (handy && (an('meldung') || an('gelernt') || !E.still()));
   const zeileZeigen = (dt, spielt) => {
