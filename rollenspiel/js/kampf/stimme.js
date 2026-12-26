@@ -10,7 +10,7 @@ import { einfaerben } from './ueberzug.js?v=n0.130';
 import { figurAnziehen } from '../figuren56.js?v=n0.130';
 import { rauschen } from './brunnen.js?v=n0.130';
 
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), OBEN = V(0, 1, 0);
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), OBEN = V(0, 1, 0);
 export const S = { spaeter: 1.15, groesse: 1.02 };
 const WER = { hedda: ['margarete', { Kleidung: [0.45, 0.62, 0.40, 0.20], Haar: [0.6, 0.6, 0.62, 0.7] }], ilka: ['ilka', { Kleidung: [0.55, 0.42, 0.16, 0.20] }] };
 // Haltungen: Hände und Füße gegen die Hüfte [links, hoch, vorn] in Metern, neig: Rumpf nach vorn (rad), kopf: Kinn auf die Brust

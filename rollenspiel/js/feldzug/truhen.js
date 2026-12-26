@@ -22,6 +22,7 @@ export const TRUHEN = {
   23: [{ p: [-13.2, 34.18, 62.45], dreh: -1.991, merke: 'truhe_steig' }],
   24: [{ p: [20.6, 9.22, -17.4], dreh: -1.27, merke: 'truhe_hof24' }],
   25: [{ p: [-29.6, 12.86, 31.8], dreh: 1.97, merke: 'truhe_gaenge' }],
+  26: [{ p: [-27.0, 1.16, 39.4], dreh: 1.5, merke: 'truhe_steingang' }],
 };
 const FORM = [{ art: 'box', mitte: [0, 0.285, 0], halb: [0.5, 0.285, 0.3] }];
 // D: Inseldaten. Ergänzt Bausatz, Kollisionsform und marker.beute; Truhen, die der Held schon hatte, stehen offen da

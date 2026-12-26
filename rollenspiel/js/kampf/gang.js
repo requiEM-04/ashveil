@@ -19,7 +19,7 @@ import { Eissplitter } from './eis.js?v=n0.130';
 import { LUFT } from '../himmel.js?v=n0.130';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, r2 = x => Math.round(x * 100) / 100;
-const ORDNER = new URL('../../../modelle/', import.meta.url).href, LAGE = ['wartet', 'kommt', 'zieht', 'fort'];
+const ORDNER = new URL('../../../modelle/', import.meta.url).href;
 export const S = {
   bei: 2.2, dauer: 3.0, sinken: 9, nah: 15, bremst: 20,                                  // Kreis am Feuer wie in anker.js; so schnell fällt man im Schacht höchstens
   gitter: { faellt: 0.45, hebt: 2.4, weg: 5.7 }, kammer: { dauer: 3.2, tief: 3.35 },
