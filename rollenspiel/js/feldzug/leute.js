@@ -46,6 +46,11 @@ export function leuteSetzen(M, insel) {
 const zeltPlatz = (x, z, dreh) => { const c = Math.cos(dreh), s = Math.sin(dreh), ort = (lx, lz) => [x + c * lx + s * lz, z - s * lx + c * lz]; return { x, z, dreh, ort, vor: ort(0, 2.9) }; };
 export const WINTERZELTE = [zeltPlatz(80.6, 112, 0.1), zeltPlatz(74.6, 103.6, 0.3), zeltPlatz(85.4, 104.1, 0.04)];
 const BETTEN = [['bettzeug_c', 'bettzeug_b'], ['bettzeug_a', 'bettzeug_b'], ['bettzeug_b', 'bettzeug_a']];
+// Ab dem dritten Akt sitzt Ilka am großen Feuer, wenn der Held sie kennt und nicht fortgeschickt hat
+function ilkaAmFeuer(M) {
+  if (!gemerkt('kennt_ilka') || gemerkt('ilka_weg')) return;
+  M.npc.ilka = { p: [49.4, null, 121.0], blick: Math.atan2(46 - 49.4, 118 - 121) }; M.menge = (M.menge || []).filter(m => Math.hypot(m.p[0] - 48.8, m.p[2] - 119.9) >= 0.6);
+}
 function winterlager(D, teil) {
   const M = D.marker, N = M.npc, nah = (p, q, r) => Math.hypot(p[0] - q[0], p[2] - q[2]) < r, brennt = [M.feuer[0].p, M.feuer[1].p];
   D.bausatz = [].concat(D.bausatz, 'winter.glb');
@@ -54,7 +59,7 @@ function winterlager(D, teil) {
   let nr = 0; M.menge = (M.menge || []).filter(m => /^posten/.test(m.art) ? nr++ % 2 === 0 : (nah(m.p, brennt[0], 5) && !nah(m.p, [48.8, 0, 119.9], 0.6)) || nah(m.p, brennt[1], 4));   // am großen Feuer bleibt ein Stamm für Ilka frei
   for (const t of D.teile) if (t.art === 'zelt_licht' && (t.z < 100 || t.x > 90 || t.z > 150)) t.art = 'zelt_glocke';   // da schläft keiner mehr
   for (const n of ['rottmeister', 'wache_bote', 'stadtwache_gast']) delete N[n];
-  if (gemerkt('kennt_ilka') && !gemerkt('ilka_weg')) N.ilka = { p: [49.4, null, 121.0], blick: Math.atan2(46 - 49.4, 118 - 121) };
+  ilkaAmFeuer(M);
   // Die drei Zelte: ohne die zerwühlten Lager, die sonst darin liegen, und ohne Halme unter den Betten
   D.formen.winterzelt ||= D.formen.zelt_first; M.kahl = WINTERZELTE.map(Z => [Z.x, Z.z, 2.1]);
   for (const Z of WINTERZELTE) { const t = D.teile.find(t => t.art === 'zelt_first' && Math.hypot(t.x - Z.x, t.z - Z.z) < 0.3); if (t) t.art = 'winterzelt'; }
@@ -104,7 +109,7 @@ export function weltSetzen(D, insel) {
     const macht = ['rom', 'stadt', 'weisheit', 'collegium'].find(m => gemerkt('archiv_' + m)), zwei = macht ? [macht, macht] : gemerkt('archiv_geteilt') ? ['stadt', 'weisheit'] : null;
     if (zwei) T.filter(t => t.art === 'banner_geteilt' && Math.abs(t.x - 63.4) < 0.2).forEach((t, i) => { T.splice(T.indexOf(t), 1); teil('banner_' + zwei[i % 2], t.x, t.z, t.dreh, t.y); });
     if (gemerkt('archiv_feuer')) M.feuer.push({ p: [61.8, null, 119.8], art: 'glut', gr: 1.1 });
-    if (langerWinter()) winterlager(D, teil);
+    if (langerWinter()) winterlager(D, teil); else if (gemerkt('akt3_ende')) ilkaAmFeuer(M);
   }
   if (insel === '8' && haelt) haelt.forEach((h, i) => { teil('banner_' + h, i ? 39.9 : 33.1, 45.4, -0.25, 1.9); teil('banner_' + h, i ? 41.2 : 31.8, -24.5); });
   if (insel === '9') {

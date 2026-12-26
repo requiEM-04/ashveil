@@ -27,7 +27,7 @@ const STOFFE = {
   stein_k:      { tex: 'stein', gross: 2.1, norm: 1.2, moos: 0.2, ton: [0.95, 0.93, 0.92] },
   boden_k:      { tex: 'stein', uv: 1.2, gross: 1.9, norm: 1.3, moos: 0.3, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.92, 0.89, 0.85], flecken: 0.7 },
   platten:      { tex: 'platten', uv: 1, gross: 2.6, norm: 1.2, moos: 0.35, fuss: 0, fahnen: 0 },
-  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75 },
+  pflaster:     { tex: 'pflaster', uv: 1, gross: 2.4, norm: 1.4, moos: 0.2, oben: 0.12, fuss: 0, fahnen: 0, ton: [0.62, 0.6, 0.58], dreck: 0.75, schnee: 0.34 },
   putz:         { tex: 'putz', gross: 3.4, norm: 0.9, moos: 0.12, fuss: 0.8, flecken: 0.35, fahnen: 0.5, ton: [1.4, 1.34, 1.24] },
   lehm:         { tex: 'lehm', gross: 2.6, norm: 1, moos: 0.1, fuss: 0.7, fahnen: 0.4, ton: [1.1, 1.04, 0.98] },
   holz:         { tex: 'holz', gross: 0.95, norm: 1.1, moos: 0.18, fuss: 0.4, flecken: 0.35 },

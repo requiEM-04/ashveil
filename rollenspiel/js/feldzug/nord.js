@@ -6,7 +6,7 @@ import { merken } from './lage.js?v=n0.130';
 import { langerWinter, WINTERZELTE } from './leute.js?v=n0.130';
 import { WAGEN, aufbrechen } from './reise.js?v=n0.130';
 import { beichtbar } from './texte/lager.js?v=n0.130';
-import { zelt, zeltLeer, ilka_winter, konrad_winter, yahya_winter, feldherr_winter, jost_winter, wagen, GEDANKEN_NORD } from './texte/nord.js?v=n0.130';
+import { zelt, zeltLeer, ilka_winter, konrad_winter, yahya_winter, feldherr_winter, jost_winter, konrad_taut, ilka_taut, yahya_taut, feldherr_taut, wagen, GEDANKEN_NORD } from './texte/nord.js?v=n0.130';
 
 export function nord(k) {
   const E = k.dienste.erzaehlen; if (!E || k.heim || !REGIONEN.find(r => r.id === 'fjord')?.offen) return {};
@@ -31,10 +31,11 @@ export function nord(k) {
   // ---------- Das Lager ----------
   const winter = langerWinter(), reise = k.dienste.reise, p = new T.Vector3(WAGEN.x, 0.8, WAGEN.z);
   k.ansprechen.neu({ p, r: 4.4, hoch: 1.3, text: 'Am Reisewagen aufbrechen', wenn: () => !E.offen() && !reise?.an && L.merke('fjord_zusage'), los: () => E.starten('wagen', wagen, { rollen: {}, wer: null, ding: p }) });
-  let ring = null;
+  let ring = null; const beichte = f => () => beichtbar(L) ? null : f;   // wer noch zu beichten hat, kann das bei Konrad auch im Schnee
+  const reden = winter ? { feldherr: () => feldherr_winter, jost: () => jost_winter, konrad: beichte(konrad_winter), ilka: () => ilka_winter, yahya: () => yahya_winter }
+    : L.merke('akt3_ende') ? { feldherr: () => feldherr_taut, konrad: beichte(konrad_taut), ilka: () => ilka_taut, yahya: () => yahya_taut } : {};
+  const vorher = { ...E.statt }; for (const [art, f] of Object.entries(reden)) E.statt[art] = l => f() || vorher[art]?.(l) || null;
   if (winter) {
-    const vorher = { ...E.statt }, W = { feldherr: () => feldherr_winter, jost: () => jost_winter, konrad: () => beichtbar(L) ? null : konrad_winter, ilka: () => ilka_winter, yahya: () => yahya_winter };
-    for (const [art, f] of Object.entries(W)) E.statt[art] = l => f() || vorher[art]?.(l) || null;
     // Blick ins erste Zelt, über das Bettzeug mit dem Ring; die drei sind innen gleich
     const R = k.marker.winterring?.p || [WINTERZELTE[0].x, 0.8, WINTERZELTE[0].z], [bx, bz] = WINTERZELTE[0].ort(0.55, 1.75), [zx, zz] = WINTERZELTE[0].ort(-0.36, -0.1), blicke = { du: [new T.Vector3(bx, R[1] + 1.3, bz), new T.Vector3(zx, R[1] + 0.34, zz), 54] };
     for (const z of WINTERZELTE) {

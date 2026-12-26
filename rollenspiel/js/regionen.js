@@ -31,7 +31,10 @@ export const REGIONEN = [
     // Der lange Winter: zwischen dem Ende des zweiten und des dritten Akts liegt hier Schnee (leute.js langerWinter, unten verschneit). Je Insel ihre Stimmung, dazu
     // der Boden für alle: Laub und Gras sind zugeschneit, die Wege zertreten
     winter: {
-      stimmung: { 1: { farbe: '#93aecb', nachtFarbe: '#46619f', abend: '#8f93b4', tag: 0.46, nacht: 0.34, wolken: 0.42, himmel: 0.36, licht: 0.3, sicht: 0.95, schneefall: 0.4 } },
+      stimmung: Object.fromEntries(Object.entries({   // je Insel ihre Farbe, nur blasser und kälter
+        1: ['#93aecb', '#46619f', '#8f93b4'], 2: ['#7fa9b0', '#3c7f92', '#7f9fae'], 3: ['#8596b8', '#4d5f9c', '#8a86ad'], 4: ['#84a398', '#3f7a70', '#7d9a96'],
+        6: ['#a3938c', '#4f619f', '#a08a8c'], 8: ['#89a4bd', '#466aa8', '#8a9ab8'], 9: ['#b3ab93', '#53659f', '#ab9c94'],
+      }).map(([i, [farbe, nachtFarbe, abend]]) => [i, { farbe, nachtFarbe, abend, tag: 0.46, nacht: 0.34, wolken: 0.42, himmel: 0.36, licht: 0.3, sicht: 0.95, schneefall: 0.4 }])),
       gras: { a: [0.98, 0.78, 0.66], b: [1.2, 0.96, 0.76], lose: [0.8, 0.86, 0.95], dichte: 0.34 },
       bodenTon: { wald: [0.66, 0.71, 0.78], gras: [0.62, 0.66, 0.72], schlamm: [0.36, 0.36, 0.38], kies: [0.6, 0.62, 0.66] },
       boden: { wald: ['fjord_schnee', 4.2], gras: ['fjord_schnee', 3.7], schlamm: ['fjord_tritt', 2.6], kies: ['fjord_strand', 2.8], fels: ['fjord_felsboden', 3.6] },

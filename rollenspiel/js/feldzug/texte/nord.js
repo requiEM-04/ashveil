@@ -138,6 +138,14 @@ export const yahya_winter = {
   },
 };
 
+// ---------- Nach dem dritten Akt: Es taut, und ein Teil ist zurück ----------
+const taut = (name, rolle, z) => ({ name, rolle, anfang: ['taut'], knoten: { taut: { z } } });
+export const konrad_taut = taut('Bruder Konrad Asch', 'Ordensritter', L => [['nicken', L.merke('w26_sueden') ? 'Elf haben sich zurückgemeldet. Die anderen sind im Süden. Sie schreiben, es sei zu warm.' : L.merke('w26_wacht') ? 'Elf haben sich zurückgemeldet. Die anderen stehen jetzt oben Wache. Freiwillig, sagen sie. Diesmal glaube ich es.' : 'Elf haben sich zurückgemeldet. Bei mir. Höflich.'],
+  ...(L.gesagt('deserteur.konrad') ? [['ruhig', `Und ${VE.name} hat gebeichtet. Es ging um eine Fackel. Mehr sage ich nicht.`]] : L.merke('winter_veit') ? [['senken', `${VE.name} war nicht dabei. Ich halte ihm den Platz frei.`]] : [])]);
+export const ilka_taut = taut('Ilka', 'Überläuferin der Ersten Nacht', L => [['ruhig', L.merke('ilka_pakt') ? 'Ihr habt gesagt, Ihr geht mit mir. Am Ende seid Ihr vorausgegangen.' : 'Ihr seid gegangen, ohne dass ich es zweimal sagen musste.'], ['zeigen', 'Setzt Euch. Diesmal verlange ich etwas. Es ist Suppe, und sie muss weg.']]);
+export const yahya_taut = taut('Yahya ibn Rashid', 'Übersetzer der Häuser der Weisheit', [['anbieten', 'Drei Punkte. Ich habe sie schwarz ausgemalt, das hat mir gutgetan.'], ['zeigen', 'Zwei sind noch hell. Ich sage Euch erst wo, wenn Ihr geschlafen habt.']]);
+export const feldherr_taut = taut('Der Feldherr', 'Führt das Belagerungsheer', [['streng', 'Man fragt mich wieder nach dem Sold. Daran merke ich, dass sie zurück sind.'], ['nicken', 'Das ist ein Dank. Gewöhnt Euch nicht daran.']]);
+
 // ---------- Am Reisewagen, sobald es zwei Ziele gibt ----------
 export const wagen = {
   name: 'Du', allein: true,
