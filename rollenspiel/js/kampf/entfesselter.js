@@ -19,7 +19,7 @@ export const D = {
   bahn: { t: 0.95, fest: 0.3, nach: 0.55, weit: 5.2, breit: 0.55, schaden: 1.25, noch: 0.62 },
   schwer: { t: 1.25, fest: 0.42, nach: 0.5, r: 1.95, weit: [1.3, 4.3], schaden: 1.7 },
   wirbel: { vor: 0.7, t: 1.9, r: 2.45, tempo: 3.5, takt: 0.62, schaden: 0.75, nach: 0.75 },
-  sprung: { vor: 0.55, flug: 0.75, r: 2.05, hoch: 2.4, schaden: 1.45, fern: 6.8, geduld: 1.5, hoehe: 1.3 },
+  sprung: { vor: 0.55, flug: 0.75, r: 2.05, hoch: 2.4, schaden: 1.45, fern: 6.8, geduld: 1.5, hoehe: 1.05, bereit: 4 },   // bereit: so lange hätte er gern zugeschlagen und kam nicht heran, etwa durch ein Geländer, dann springt er auch
   weg: { t: 0.42, tempo: 9.5, ab: 0.05, pause: 3.2, weit: 4.6 },                             // Ausweichen: ab diesem Anteil seines Lebens in kurzer Zeit aus der Ferne
   pause: [1.15, 0.7], schneller: 0.07,
 };
@@ -33,7 +33,7 @@ const eigen = Object.assign(Object.create(kette), {
   bauen(G, g) {
     kette.bauen.call(this, G, g); einfaerben(g.held, WACHROCK_STOFF); g.kreis_ = G.effekte.zeichen?.neu({ art: 'warn', r: D.schwer.r, farbe: '#c0202c' }) || {}; g.zp = V(); g.von = V(); g.ringe = D.ringe; g.geschont = 0;
   },
-  wecken(G, g) { kette.wecken.call(this, G, g); Object.assign(g, { ph: RUHE, pt: 0, wT: 1.4, n: 0, fernT: 0, fernS: 0, wegT: 0, ringe: D.ringe, brach: 0, geschont: 0, schlaege: 0, umher: 0, seite: 1, seiteT: 0, endP: null, ohneSchwer: 0 }); g.held.huelle.scale.setScalar(g.w.groesse); this.aus(g); this.ringeZeigen(G, g); },
+  wecken(G, g) { kette.wecken.call(this, G, g); Object.assign(g, { ph: RUHE, pt: 0, wT: 1.4, n: 0, fernT: 0, bereitT: 0, fernS: 0, wegT: 0, ringe: D.ringe, brach: 0, geschont: 0, schlaege: 0, umher: 0, seite: 1, seiteT: 0, endP: null, ohneSchwer: 0 }); g.held.huelle.scale.setScalar(g.w.groesse); this.aus(g); this.ringeZeigen(G, g); },
   schlafen(G, g) { kette.schlafen.call(this, G, g); this.aus(g); },
   aus(g) { if (g.kreis_) g.kreis_.an = false; if (g.bahn) g.bahn.an = false; g.art_ = 0; },
   sterben(G, g) { this.aus(g); g.ph = RUHE; g.ringe = 0; g.endP = g.p.clone(); g.endT = 0; this.ringeZeigen(G, g); this.ringBild(G, g); g.kettenB?.zeigen(false); TON(G, g, 'ring_bricht'); TON(G, g, 'kette_schlag', { nach: 0.25 }); },
@@ -121,9 +121,9 @@ const eigen = Object.assign(Object.create(kette), {
   ruhen(G, g, dt, H, d, zuHeld, verloren) {
     const w = g.w, k = this.schnell(g), dy = Math.abs(H.y - g.p.y); if (g.zustand === 'erholen') g.zustand = 'jagen';
     if (verloren) return { ziel: Math.hypot(g.platz.p.x - g.p.x, g.platz.p.z - g.p.z) > 1 ? g.platz.p : null, tempo: 1.4, blick: Math.atan2(g.platz.p.x - g.p.x, g.platz.p.z - g.p.z), dreh: 3 };
-    const fern = d > D.sprung.fern || dy > D.sprung.hoehe || !G.gangFrei(g.p, H, g) && d > 3; g.fernT = fern ? g.fernT + dt : Math.max(0, g.fernT - 2 * dt);
+    const fern = d > D.sprung.fern || dy > D.sprung.hoehe || !G.gangFrei(g.p, H, g) && d > 3; g.fernT = fern ? g.fernT + dt : Math.max(0, g.fernT - 2 * dt); g.bereitT = g.wT <= 0 ? (g.bereitT || 0) + dt : 0;
     if (g.fernS > D.weg.ab * w.leben && g.wegT <= 0) { const a = [1, -1].map(s => zuHeld + s * g.seite * 1.45).find(a => this.gehbar(G, g, a, 2.6) && this.gehbar(G, g, a, 1.3)); g.wegT = D.weg.pause * k; g.fernS = 0; if (a != null) { g.wegA = a; g.seite *= -1; this.phase(G, g, WEG); return { ziel: null, tempo: 0, blick: zuHeld, dreh: 9 }; } }
-    if (g.fernT > D.sprung.geduld * k && g.wT < 0.4) { g.fernT = 0; this.phase(G, g, SPRUNG); return { ziel: null, tempo: 0, blick: zuHeld, dreh: 9 }; }
+    if (g.fernT > D.sprung.geduld * k && g.wT < 0.4 || g.bereitT > D.sprung.bereit) { g.fernT = g.bereitT = 0; this.phase(G, g, SPRUNG); return { ziel: null, tempo: 0, blick: zuHeld, dreh: 9 }; }
     if (g.wT <= 0 && dy < 1.1 && Math.abs(wd(zuHeld, g.blick)) < 0.5) {
       let ph = 0; const r = Math.random(); g.ohneSchwer = g.ohneSchwer || 0;
       if (d < D.schwer.weit[1] + 0.6 && (g.ohneSchwer >= 2 || r < 0.3)) ph = SCHWER; else if (d < 2.7) ph = g.brach >= 2 && r > 0.72 ? WIRBEL : BOGEN; else if (d < D.bahn.weit) ph = g.brach >= 2 && r > 0.75 ? WIRBEL : BAHN;
