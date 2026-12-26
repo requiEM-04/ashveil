@@ -20,7 +20,7 @@ import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
 
 export const W = {
   titel: 'Der Kettenzug', ruht: 'schleift wieder durch den Berg', leben: 3800, mehrSpieler: 0.6, zweite: 0.45, xp: 850, greift: 1.6,
-  leib: 0.5, glied: 0.32, offen: 1.3, allein: 1.25, gift: 0.75, kugel: 0.95, zauber: 1.15, brand: 0.9,      // Schaden je Stelle; allein: wenn nur noch einer übrig ist
+  leib: 0.5, glied: 0.32, offen: 1.3, allein: 1.25, gift: 0.75, kugel: 0.95, zauber: 1.6, brand: 0.9, ferne: 1.6,      // Schaden je Stelle; allein: wenn nur noch einer übrig ist; ferne: Kugel und Zauber auf einen Leib, solange er sich verfangen hat
   zaeh: [2.0, 1.7, 1.45, 1.25, 1.1, 1, 0.9], wert: 0.075, bruch: 0.035,                                     // so viel hält ein Glied (Anteil am ganzen Leben, vorn mehr), so viel verliert er dazu je Befreitem
   anzahl: 8, groesse: 1.32, erster: 1.5, abstand: 2.25, vorn: 1.45, schritt: 1.5, hoch: 0.62,
   gehen: 3.7, schneller: 0.34, wenden: 2.1, umkreist: 3.6,
@@ -31,7 +31,7 @@ export const W = {
   kreis: { weite: 11, r: 3.35, tempo: 11.5, zieht: 1.05, eng: 1.45, schaden: 34, wucht: 2.4, haelt: 0.8, pause: 17, ab: 5 },
   schwanz: { weite: 3.4, warn: 0.85, fegt: 0.45, schaden: 20, wucht: 2.4, dauer: 1.9, pause: 7, bogen: 1.35 },
   sturz: { klettert: 8.5, sucht: 7, hoechstens: 3.2, warn: 1.25, faellt: 0.58, tempo: 15, r: 2.5, schaden: 32, wucht: 2.8, welle: 11, pause: 22, aus: 8 },
-  greift_: { nach: 4, warn: 1.1, weit: 15, breite: 0.75, schaden: 17, wucht: 3.6, dauer: 2.0, pause: 4.5 },
+  greift_: { nach: 4, warn: 1.1, weit: 15, breite: 0.75, schaden: 17, wucht: 3.6, dauer: 1.7, pause: 9 },
   verfangen: 3.4, benommen: 1.7, phase: 2.1,
   rest: { dauer: 7.5, erst: 0.9, tempo: 4.6, leben: 0.03 }, faellt: 1.1, tot: 3.2,
 };
@@ -77,7 +77,7 @@ export class Kettenzug extends Riese {
       held.innen.traverse(o => { if (!o.isMesh) return; const m = o.material; if (/^(auge|pupille)/i.test(m.name || '') || (/^Haut/.test(m.name || '') && m.emissiveMap)) { m.emissive.set('#a9d4ff'); m.emissiveIntensity = 2.2; augen.push(m); } else if (m.emissive) haut.push(m); });
       const g = i ? W.groesse * (0.96 + 0.08 * ((i * 0.37) % 1)) : W.erster, K = new Kriecher(held, g); this.szene.add(held.huelle); held.stufenMass = 1.1; held.glattBis = 0;
       const F = { i, K, held, g, augen, haut, k: 0, frei: 0, roll: 0, p: V(), f: V(0, 0, 1), n: V(0, 1, 0), fall: null, hell: 1, ph: (i * 0.41) % 1, kragen: this.teil('zug_kragen'), gurt: this.teil('zug_gurt') };
-      for (const [o, y] of [[F.kragen, 0], [F.gurt, 0]]) { this.obj.add(o); o.scale.setScalar(g * 1.06); } if (!i) { F.maske = this.teil('zug_maske'); F.maske.scale.setScalar(g * 1.12); this.obj.add(F.maske); } return F;
+      for (const o of [F.kragen, F.gurt]) { this.obj.add(o); o.scale.setScalar(g * 1.06); } if (!i) { F.maske = this.teil('zug_maske'); F.maske.scale.setScalar(g * 1.12); this.obj.add(F.maske); } return F;
     }));
     this.G = Array.from({ length: W.anzahl - 1 }, () => { const o = { netz: this.teil('zug_glied_kalt'), glut: 0, p: V(), q: new T.Quaternion(), los: false, leucht: [] }; o.netz.scale.setScalar(2.4); this.obj.add(o.netz); o.netz.traverse(k => { if (k.isMesh) { k.material = k.material.clone(); k.material.emissive = new T.Color('#ff4a0a'); k.material.emissiveMap = null; k.material.emissiveIntensity = 0; o.leucht.push(k.material); } }); return o; });
     this.schein = new T.InstancedMesh(new T.PlaneGeometry(1, 1), this.scheinStoff(), W.anzahl - 1); this.schein.frustumCulled = false; this.schein.renderOrder = 3; this.obj.add(this.schein);
@@ -207,7 +207,7 @@ export class Kettenzug extends Riese {
       }
       case 'kreis': if (this.fahren(dt)) { this.setze('schnuert'); this.zt = 0; this.ton('kz_aechzen', { pegel: 1.2 }); } break;
       case 'schnuert': {
-        const S = W.kreis; if (t >= S.zieht && !this.getroffen.has('zu')) { this.getroffen.add('zu'); const o = this.ort; let n = 0; for (const h of lebend) if (Math.hypot(h.fuss.x - o.x, h.fuss.z - o.z) < S.r - 0.35 && h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < 1.2) { n++; this.treffen(h, S.schaden, V(zw(-1, 1), 0, zw(-1, 1)), S.wucht); } this.ton('kz_schlag', { pegel: 1.2 }); this.wackeln(o, 9); }
+        const S = W.kreis; if (t >= S.zieht && !this.getroffen.has('zu')) { this.getroffen.add('zu'); const o = this.ort; for (const h of lebend) if (Math.hypot(h.fuss.x - o.x, h.fuss.z - o.z) < S.r - 0.35 && h.fuss.y - this.boden(h.fuss.x, h.fuss.z) < 1.2) { this.treffen(h, S.schaden, V(zw(-1, 1), 0, zw(-1, 1)), S.wucht); } this.ton('kz_schlag', { pegel: 1.2 }); this.wackeln(o, 9); }
         if (t > S.zieht + S.haelt) { this.setze('verfangen'); this.zt = 0; this.melden('Er hat sich verfangen', 'Jetzt glühen alle Glieder'); } break;
       }
       case 'verfangen': if (t > W.verfangen) { this.ort = null; jagen(); this.tempoG = 0; } break;
@@ -279,7 +279,7 @@ export class Kettenzug extends Riese {
   offen(g) { return this.bei.includes(g) && this.bei.length > 1 && g !== this.bei[this.bei.length - 1] && (g === this.bei[this.bei.length - 2] || ['verfangen', 'benommen'].includes(this.zustand)); }
   teilSchaden(z, n, info, element, gift) {
     const i = +z.name.slice(z.name.startsWith('glied') ? 5 : 4), glied = z.name.startsWith('glied'); if (gift) n *= W.gift; else if (info.art === 'zauber') n *= W.zauber; else if (info.art === 'schuss' && glied) n *= W.kugel; else if (info.art === 'brand') n *= W.brand;
-    if (!glied) { const R0 = this.reste.find(r => r.bei.includes(i)); if (R0) { R0.leben -= n; return [n * 0.25, 0]; } return [n * (this.laenge === 1 ? W.allein : W.leib), 0]; }
+    if (!glied) { const R0 = this.reste.find(r => r.bei.includes(i)); if (R0) { R0.leben -= n; return [n * 0.25, 0]; } const fern = this.zustand === 'verfangen' && (info.art === 'zauber' || info.art === 'schuss'); return [n * (this.laenge === 1 ? W.allein : fern ? W.ferne : W.leib), 0]; }
     if (!this.bei.includes(i)) return [n * 0.2, 0]; const offen = this.offen(i), l = n * (offen ? W.offen : W.glied); return [l, l / (this.lebenMax * W.wert * W.zaeh[i])];
   }
   get unverwundbar() { return this.zustand === 'kommt' && !!this.schiene; }
@@ -342,7 +342,7 @@ export class Kettenzug extends Riese {
       const F = this.F[i], r = R0[j], G = F.g, up = r.n, k = F.k = Math.max(aus > 0 ? klemm(aus * 1.5 - 0.06 * j, 0, 1) : 0, 0), tot = glatt(k); const los = this.uhr * 1.3 + F.ph * 7;
       if (aus > 0 && up.y < 0.7) { F.fall ||= { y: 0, v: 0 }; } if (F.fall && dt > 0) { const b = this.boden(r.p.x, r.p.z), h = r.p.y - b; F.fall.v += 16 * dt; F.fall.y = Math.min(h, F.fall.y + F.fall.v * dt); } if (F.fall) { const b = this.boden(r.p.x, r.p.z), h = Math.max(0.1, r.p.y - b), u = glatt(F.fall.y / h * 1.2); r.p.y -= F.fall.y; r.n.lerp(HOCH, u).normalize(); r.f.addScaledVector(r.n, -r.f.dot(r.n)); if (r.f.lengthSq() < 0.05) r.f.set(Math.cos(i), 0, Math.sin(i)); r.f.normalize(); }
       const hoch = (W.hoch * G / W.groesse + 0.04 * Math.sin(los * 2.1)) * (1 - tot) + 0.19 * tot, links = V().crossVectors(r.n, r.f).normalize(), p = r.p.clone().addScaledVector(r.n, r.steht ? hoch * (1 - r.steht) + 0.12 : hoch);
-      const zitt = Z.spur.S * 4.2 - j * 1.4, H = [V(), V()], B = [V(), V()], br = 1 + 0.45 * tot, frei = r.steht || 0; const ah = F.K.rumpf * G + 0.2, seiteN = [];
+      const zitt = Z.spur.S * 4.2 - j * 1.4, H = [V(), V()], B = [V(), V()], br = 1 + 0.45 * tot, frei = r.steht || 0; const ah = F.K.rumpf * G + 0.2;
       for (const s of [0, 1]) { const v = s ? -1 : 1, off = F.ph + j * 0.29; if (F.fall) { H[s].copy(p).addScaledVector(r.f, ah * 0.9).addScaledVector(links, v * 0.6); B[s].copy(p).addScaledVector(r.f, -0.7).addScaledVector(links, v * 0.42); H[s].y = Math.max(H[s].y - 0.1, this.boden(H[s].x, H[s].z) + 0.08); B[s].y = Math.max(B[s].y - 0.1, this.boden(B[s].x, B[s].z) + 0.12); continue; }
         this.fest(Z, F, r.s, ah - 0.25 * tot, off + s * 0.5, v * 0.42 * G / W.groesse, 0.08, zieh, H[s], br); this.fest(Z, F, r.s, -0.32 - 0.35 * tot, off + 0.52 + (s ? 0 : 0.5), v * 0.44 * G / W.groesse, 0.14, zieh, B[s], br * 0.95); if (r.feg) for (const q of [H[s], B[s]]) q.sub(r.feg.A).applyQuaternion(r.feg.q).add(r.feg.A); }
       if (r.heb) {   // aufgerichtet: Hände greifen, Füße stehen auf den Schultern des Nächsten

@@ -29,6 +29,11 @@ export const AUFTRAEGE = {
     ziel: L => L.merke('w25_bericht') ? null : L.merke('w25_zug') ? 'Zünde das Feuer im Felsfenster hoch über dem Fjord an' : L.eins('w25_letzter', 'w25_tafel') ? 'Geh hinter der Halle durch das Gitter in den Rundgang' : L.eins('w25_ring_gebrochen', 'w25_ring_gelassen', 'w25_haken') ? 'Folge dem Gang bis zum gefrorenen Wasserfall und steig hinauf' : 'Geh durch den Spalt in den Berg und sieh dir die Ringwand an',
     schritte: [['Die Felsgänge betreten', war(25)], ['Vor der Ringwand stehen', L => L.eins('w25_ring_gebrochen', 'w25_ring_gelassen', 'w25_haken')], ['Die Halle der Vorgänger finden', L => L.eins('w25_letzter', 'w25_tafel', 'w25_zug')], ['Den Kettenzug zum Stehen bringen', ist('w25_zug')], ['Das Feuer im Felsfenster anzünden', ist('w25_feuer')]],
   },
+  steingang: {
+    name: 'Der Steingang', haupt: true,
+    ziel: L => L.merke('w26_bericht') ? null : L.merke('w26_tor') ? 'Sprich auf dem Eis mit Torunn darüber, was aus den Leuten wird' : L.merke('w26_kette') ? 'Knie dich zu der Stimme und bring sie dazu, die Kette loszulassen' : L.merke('besucht_26') ? 'Bring auf dem schwarzen Eis die lange Kette zum Reißen' : 'Steig in den Felsgängen an der Kette hinab zum Steingang',
+    schritte: [['Den Steingang erreichen', war(26)], ['Die lange Kette besiegen', ist('w26_kette')], ['Das Tor schließen', ist('w26_tor')], ['Entscheiden, was aus den Leuten wird', ist('w26_bericht')]],
+  },
   linie: {
     name: 'Zwei Feuer in einer Linie',
     ziel: L => L.merke('w22_feuer', 'w23_feuer') ? null : L.merke('w22_feuer') ? 'Zünde das zweite Leuchtfeuer oben am Rabenstieg an' : 'Zünde das Leuchtfeuer am Ankerplatz an',

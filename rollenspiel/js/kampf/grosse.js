@@ -26,9 +26,10 @@ export const GROSSE = {
   steig: async () => (await import('./steig.js?v=n0.130')).Steig,                 // Insel 23, Der Rabenstieg: Lawinen, Böen, dünne Stufen, Raben und das Steigfeuer
   hof: async () => (await import('./hof.js?v=n0.130')).Hof,                       // Insel 24, Der Küstenhof: Fest, Mitternacht, Feuer wieder anzünden, Glocke, Leuchtfeuer
   gang: async () => (await import('./gang.js?v=n0.130')).Gang,                    // Insel 25, Die Felsgänge: der Kettenzug zieht zweimal vorbei, im Rundgang der Kampf, Ringwand, Kammer, altes Zeichen und das Feuer im Fels
+  steingang: async () => (await import('./langekette.js?v=n0.130')).LangeKette,       // Insel 26, Der Steingang: drei Ketten aus dem Tor, vier halten jede fest, an der letzten hängt die Stimme
 };
 // Schon für immer besiegt (Schlüssel der Region, feldzug/lage.js): beim Wiederkommen gilt gleich boss.endzustand()
-const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz', sturmbruecke: 'w15_bruecke', quelle: 'w16_quelle', sperre: 'w21_sperre', anker: 'w22_anker', steig: 'w23_waechterin', hof: 'w24_mikkel', gang: 'w25_zug' };
+const FERTIG = { apsis: 'torZu', brueckenbrecher: 'bruecke_fertig', brunnen: 'w11_brunnen', gaerten: 'w12_gaerten', schluchten: 'w13_schluchten', hospiz: 'w14_hospiz', sturmbruecke: 'w15_bruecke', quelle: 'w16_quelle', sperre: 'w21_sperre', anker: 'w22_anker', steig: 'w23_waechterin', hof: 'w24_mikkel', gang: 'w25_zug', steingang: 'w26_kette' };
 
 export async function grosserGegner(A, loader, gemerkt) {
   const holen = GROSSE[A.marker?.art]; if (!holen) return null;
