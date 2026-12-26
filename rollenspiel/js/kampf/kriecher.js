@@ -51,7 +51,7 @@ export class Kriecher {
     const x = links, dreh = (k, a, b) => { this.folge(k); K[k].q.premultiply(T_1.setFromAxisAngle(x, a)).premultiply(T_2.setFromAxisAngle(hoch, b)); };
     dreh('Abdomen', kruemm, seite * 0.3); dreh('Torso', kruemm * 0.6, seite * 0.35); dreh('Chest', -kruemm * 0.8, seite * 0.35);
     // Kopf: Hals trägt die Hälfte, der Kopf den Rest
-    const b = (schau || f).clone().normalize(), oben = hoch.clone().addScaledVector(f, -0.25), ziel = achsen(b, oben).multiply(K.Head.q0); this.folge('Neck'); this.folge('Head'); const d = T_1.copy(ziel).multiply(T_2.copy(K.Head.q).invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+    const b = (schau || f).clone().normalize(), oben = stand ? f.clone() : hoch.clone().addScaledVector(f, -0.25), ziel = achsen(b, oben).multiply(K.Head.q0); this.folge('Neck'); this.folge('Head'); const d = T_1.copy(ziel).multiply(T_2.copy(K.Head.q).invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
     K.Neck.q.premultiply(T_2.identity().slerp(d, 0.42)); this.folge('Head'); T_3.copy(ziel).multiply(T_2.copy(K.Head.q).invert()); K.Head.q.premultiply(T_2.identity().slerp(T_3, 0.82));
     ['L', 'R'].forEach((s, i) => {
       const v = i ? -1 : 1, aussen = links.clone().multiplyScalar(v), N = haltN?.[i] || n, M = haltN?.[2 + i] || n;
