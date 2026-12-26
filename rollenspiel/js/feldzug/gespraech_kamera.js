@@ -28,18 +28,20 @@ export class GespraechKamera {
     const a = lage(1), L = a.frei > a.l * 0.85 ? a : [a, lage(-1)].sort((x, y) => y.frei - x.frei)[0];
     this.schuss = { s: L.s, wen: kopf.clone(), r: L.r, l: Math.max(0.6, L.frei - 0.05), fov, versatz: 0, t: 0, punkt: punkt.clone() }; this.an = true;
   }
+  // Fester Blick für Leute, deren Kopf keine Höhe hergibt (sitzend, unter einer Kapuze): Platz, Blickpunkt, Sichtfeld
+  fest(p, ziel, fov = FOV) { this.schuss = { s: this.schuss?.s ?? 1, fest: p.clone(), wen: ziel.clone(), fov, t: 0 }; this.an = true; }
   // wen folgt dem Kopf nur träge, damit das Bild bei Gesten ruhig bleibt
-  folgen(wen, dt) { if (this.schuss && wen) this.schuss.wen.lerp(wen, Math.min(1, dt * 1.6)); }
+  folgen(wen, dt) { if (this.schuss && !this.schuss.fest && wen) this.schuss.wen.lerp(wen, Math.min(1, dt * 1.6)); }
   loesen() { this.an = false; }
   bild(dt) {
     this.w = Math.max(0, Math.min(1, this.w + (this.an ? dt / 0.7 : -dt / 0.55)));
     const S = this.schuss; if (!S || this.w <= 0) { if (!this.an) this.schuss = null; return; }
     S.t += dt;
     const nah = 1 - 0.05 * Math.min(1, S.t / 9);   // ganz langsam heran
-    this.p.copy(S.wen).addScaledVector(S.r, S.l * nah); this.p.y -= 0.05;
+    if (S.fest) this.p.copy(S.wen).lerp(S.fest, nah); else { this.p.copy(S.wen).addScaledVector(S.r, S.l * nah); this.p.y -= 0.05; }
     // Gesicht ins obere Drittel und etwas aus der Mitte; hochkant (Handy) mittiger und mit weiterem Blick, sonst bleibt ein halbes Gesicht
     const hoch = this.k.aspect < 0.85;
-    _r.crossVectors(OBEN, S.r).normalize(); _z.copy(S.wen).addScaledVector(_r, S.versatz * (hoch ? 0.35 : 1)); _z.y -= 0.19;
+    if (S.fest) _z.copy(S.wen); else { _r.crossVectors(OBEN, S.r).normalize(); _z.copy(S.wen).addScaledVector(_r, S.versatz * (hoch ? 0.35 : 1)); _z.y -= 0.19; }
     if (S.punkt) { _z.copy(S.punkt); _z.y -= 0.12 * S.punkt.distanceTo(this.p); }
     this.q.setFromRotationMatrix(_m.lookAt(this.p, _z, OBEN));
     const u = weich(this.w), k = this.k;

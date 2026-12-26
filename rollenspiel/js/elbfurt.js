@@ -450,10 +450,13 @@ async function teileBauen(gruppe, welt, loader, schatten) {
   lagerLod(new T.Vector3(), true);
   if (fehlen.length) console.info('Elbfurt: noch ohne Modell (schlichte Form):', fehlen.join(', '));
 }
-// Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser
+// Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser.
+// marker.kamerafels: Anfang der Namen, die auch ohne Collider zählen (Insel 25: Wände und Decke der Höhle).
+// Für sie gilt die volle Form: in engen Gängen steht die einfache bis zu einem halben Meter neben der sichtbaren Wand
 export function kameraTeile() {
-  return LAGER.filter(L => L.liste.length && D.formen[L.liste[0].art]?.length && L.r >= 1)
-    .map(L => ({ liste: L.liste, r: L.r, netze: (L.zug ? L.stufen[1].netze : L.stufen[1]).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
+  const fels = L => D.marker.kamerafels && L.liste[0].art.startsWith(D.marker.kamerafels), netze = (L, i) => L.zug ? L.stufen[i].netze : L.stufen[i];
+  return LAGER.filter(L => L.liste.length && (D.formen[L.liste[0].art]?.length || fels(L)) && L.r >= 1)
+    .map(L => ({ liste: L.liste, r: L.r, netze: netze(L, fels(L) ? 0 : 1).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
@@ -748,6 +751,8 @@ const NPC = {
   deserteur: { farben: { stoff_wams: '#4a3a30', stoff_hose: '#25201c', strumpf: '#2f2a25', leder: '#1c1610', metall: '#7d7f80', leinen: '#968d7b' }, stand: ['Leute_Verschraenkt', 'Idle_3'] },
   weberin: { koerper: 'frau', kleidung: ['rock_lang', 'mantel', 'schuhe', 'haar_dutt'], groesse: 0.93, farben: { stoff: '#3c4a5a', leder: '#2a2119', messing: '#5a4a35', haar: '#5a4634' }, stand: ['Leute_Verschraenkt', 'Idle_2'] },
   berend: { farben: { stoff_wams: '#7a6a4a', stoff_hose: '#34312c', strumpf: '#4b463e', leder: '#2a2119', metall: '#55534e', leinen: '#c2b9a5' }, stand: ['Leute_Haendler', 'Idle'] },
+  // Insel 25: der Letzte in der Halle der Vorgänger (marker.liegende), sein Umhang kommt aus kampf/gang.js
+  letzter: { farben: { stoff_wams: '#2c2a30', stoff_hose: '#232226', strumpf: '#2a282c', leder: '#1b1712', metall: '#4d4b46', leinen: '#6c6a70' } },
   // Auf der Brücke: Rottmeister des Heers und Wachtmeister der Stadt, sie kämpfen auch (feldzug/helfer.js)
   rottmeister: { farben: { stoff_wams: '#5a161b', stoff_hose: '#17171a', strumpf: '#1c1b1d', leder: '#1d1510', metall: '#8d8f91', leinen: '#b7ad98' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
   wachtmeister: { farben: { stoff_wams: '#16302b', stoff_hose: '#1a1d1c', strumpf: '#1f2321', leder: '#1d1610', metall: '#8d8f91', leinen: '#9a917e' }, stand: ['Lager_Wache', 'Idle_Sword'], waffe: 'schwert' },
@@ -777,6 +782,7 @@ const FIGUR = {
   ragna: { datei: 'margarete', groesse: 0.98, faerben: WACHROCK, pelz: ['mantel_margarete'] },   // Insel 23
   hedda: { datei: 'margarete', groesse: 0.95, ton: [1.75, 1.08, 0.56], haut: 1.03 }, mikkel: { datei: 'stadtwache', groesse: 1.0, faerben: WACHROCK_STOFF, haut: 1.02 }, deserteur: { datei: 'soeldner', groesse: 0.98, ton: [0.92, 0.8, 0.7], haut: 1 },   // Insel 24
   weberin: { datei: 'ilka', groesse: 0.92, faerben: { Kleidung: [0.85, 1.5, 2.0, 2.7] } }, berend: { datei: 'heiler', groesse: 1.02, ton: [1.35, 1.05, 0.72], haut: 1.05 },
+  letzter: { datei: 'verwundeter', groesse: 1.0, ton: [0.5, 0.52, 0.62], haut: 0.88 },   // Insel 25
   rottmeister: { datei: 'konrad', groesse: 1.02 }, wachtmeister: { datei: 'stadtwache', ton: [1.15, 1.1, 0.95], groesse: 1.03 },
   margarete: { datei: 'margarete', groesse: 0.94 }, stadtwache: { datei: 'stadtwache' }, buergerin: { datei: 'margarete', groesse: 0.92, ton: [1.7, 1.25, 0.95], haut: 0.96 },
   posten: { datei: 'soeldner', ton: [0.94, 0.94, 0.96], haut: 0.94 }, posten_b: { datei: 'soeldner', ton: [0.66, 0.74, 0.80], haut: 0.86, groesse: 0.97 },
@@ -1551,7 +1557,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     }
     for (const V0 of [M.verwundeter, ...(M.liegende || [])]) {
       if (!V0) continue;
-      const vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, V0.art || 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR.verwundeter) : null);
+      const vb = vorbilder.get('verwundeter'), f = figurBauen(vorlage, V0.art || 'verwundeter', V0.p, V0.blick, gruppe, vb ? figurKlonen(vb, FIGUR[V0.art] || FIGUR.verwundeter) : null);
       if (f.k.hat('Verwundet_Sitzen')) f.k.halte('Verwundet_Sitzen', { schleife: true, voll: true, ein: 0 });
       else f.k.halte('Tod_Rueckwaerts', { zeit: f.k.dauer('Tod_Rueckwaerts'), voll: true, ein: 0 });
       f.liegt = true; if (vb) { posieren(f.k); stoffSetzen(f.k); }
@@ -1648,9 +1654,10 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
   // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
   // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
-  const handlicht = M.drinnen?.length ? new T.PointLight('#ffb36b', 0, 14, 1.3) : null;
+  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, ...M.handlicht };   // marker.handlicht: Insel 25 leuchtet kalt und weiter
+  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, 1.3) : null;
   if (handlicht) gruppe.add(handlicht);
-  const HANDLICHT = stufe === 'leicht' ? 7 : 4;
+  const HANDLICHT = (stufe === 'leicht' ? 7 : 4) * hand.staerke;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
     drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,

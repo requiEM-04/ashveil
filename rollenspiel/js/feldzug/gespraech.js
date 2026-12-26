@@ -42,11 +42,12 @@ export class Gespraech {
 
   // id: Kennung der Person (für das Gedächtnis), P: Person, rollen: { rolle: Figur { k } }, wer: Rolle, die spricht, wenn nichts dabeisteht
   // ding: Punkt in der Welt, um den es geht, wenn der Held allein ist (Pforte, Spuren)
-  starten(id, P, { rollen, wer, ab = null, ding = null, orte = null }) {
+  // blicke: { rolle: [Platz, Blickpunkt, Sichtfeld] } statt des Brustbilds, für Leute, die sitzen oder liegen
+  starten(id, P, { rollen, wer, ab = null, ding = null, orte = null, blicke = null }) {
     if (this.an) return false;
     const erste = ab || P.anfang.map(a => Array.isArray(a) ? (a[0](this.lage) ? a[1] : null) : a).find(Boolean);
     if (!erste) return false;
-    this.an = { id, P, rollen, wer, knoten: null, i: 0, stand: '', leben: this.k.zustand.leben, zuletzt: null, dann: null, wahlen: [], ding, orte };
+    this.an = { id, P, rollen, wer, knoten: null, i: 0, stand: '', leben: this.k.zustand.leben, zuletzt: null, dann: null, wahlen: [], ding, orte, blicke };
     this.tafel = this.k.tafeln.auf({ el: this.f, beiZu: () => this.beendet() });
     DURCHSICHT.aus = true;   // das Aufrastern um den Helden stört, wenn die Kamera andere zeigt
     document.body.classList.add('im-gespraech'); this.folgenEl.replaceChildren(); this.nameEl.textContent = this.zeileEl.textContent = '';
@@ -98,6 +99,7 @@ export class Gespraech {
     if (A.sprecher !== rolle || A.wurfBild !== wurf || A.ort !== ort) {
       A.sprecher = rolle; A.wurfBild = wurf; A.ort = ort; this.nameEl.replaceChildren(du ? 'Du' : P?.name || ''); if (!du && P?.rolle) this.nameEl.append(el('i', '', P.rolle));
       if ((ort || A.ding) && !wurf) this.kamera.ding(this.kopf('du'), ort || A.ding);
+      else if (A.blicke?.[rolle]) this.kamera.fest(...A.blicke[rolle]);
       else this.kamera.schneiden(this.kopf(rolle), du ? this.gegenueber() : this.kopf('du'), wurf ? { versatz: -0.36, abstand: 1.95 } : {});
     }
     if (f && geste) this.gesten.spielen(f, geste);

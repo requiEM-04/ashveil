@@ -24,6 +24,11 @@ export const AUFTRAEGE = {
     ziel: L => L.merke('w24_bericht') ? null : L.merke('w24_entschieden') ? 'Zünde den Feuerkorb auf dem Glockenturm an' : L.merke('w24_mikkel') ? 'Sprich mit Mikkel am Brunnen' : L.merke('w24_glocke') ? 'Nimm dem Entfesselten die vier Eisenringe ab' : L.merke('w24_halle') ? 'Läute die Glocke auf dem Turm. Der Weg führt über die Dächer' : L.merke('w24_mitternacht') ? 'Bring die Nachtgänger in der Halle zum Schweigen. Feuer hält sie fern' : L.gesagt('hedda.erst') ? (['w24_kette', 'w24_betten', 'w24_kerben'].filter(m => L.merke(m)).length >= 2 ? 'Bleib bei Hedda in der Halle bis Mitternacht' : 'Sieh dich um: Schmiede, Betten, Kerbpfosten') : 'Geh in die Halle und finde heraus, wer hier das Sagen hat',
     schritte: [['Den Küstenhof erreichen', war(24)], ['Zwei Spuren finden', L => ['w24_kette', 'w24_betten', 'w24_kerben'].filter(m => L.merke(m)).length >= 2], ['Bis Mitternacht bleiben', ist('w24_mitternacht')], ['Den Entfesselten besiegen', ist('w24_mikkel')], ['Das Hoffeuer anzünden', ist('w24_feuer')]],
   },
+  gaenge: {
+    name: 'Die Felsgänge', haupt: true,
+    ziel: L => L.merke('w25_bericht') ? null : L.merke('w25_zug') ? 'Zünde das Feuer im Felsfenster hoch über dem Fjord an' : L.eins('w25_letzter', 'w25_tafel') ? 'Geh hinter der Halle durch das Gitter in den Rundgang' : L.eins('w25_ring_gebrochen', 'w25_ring_gelassen', 'w25_haken') ? 'Folge dem Gang bis zum gefrorenen Wasserfall und steig hinauf' : 'Geh durch den Spalt in den Berg und sieh dir die Ringwand an',
+    schritte: [['Die Felsgänge betreten', war(25)], ['Vor der Ringwand stehen', L => L.eins('w25_ring_gebrochen', 'w25_ring_gelassen', 'w25_haken')], ['Die Halle der Vorgänger finden', L => L.eins('w25_letzter', 'w25_tafel', 'w25_zug')], ['Den Kettenzug zum Stehen bringen', ist('w25_zug')], ['Das Feuer im Felsfenster anzünden', ist('w25_feuer')]],
+  },
   linie: {
     name: 'Zwei Feuer in einer Linie',
     ziel: L => L.merke('w22_feuer', 'w23_feuer') ? null : L.merke('w22_feuer') ? 'Zünde das zweite Leuchtfeuer oben am Rabenstieg an' : 'Zünde das Leuchtfeuer am Ankerplatz an',

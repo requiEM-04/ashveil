@@ -26,6 +26,7 @@
     22: ['Der Ankerplatz', 'Drei Schiffe, ein Bootshaus und das Hafenbecken'],
     23: ['Der Rabenstieg', 'Rinne, Sims und Eisfall, sechzig Meter hinauf'],
     24: ['Der Küstenhof', 'Ein Fest, eine Kette und eine Mitternacht'],
+    25: ['Die Felsgänge', 'Etwas schleift durch den Berg'],
   };
   // Nur Steuerung, keine Geschichte (die kommt aus Totos Texten)
   const TIPPS = window.HANDY?.an ? [
