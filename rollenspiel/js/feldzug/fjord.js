@@ -1,4 +1,4 @@
-// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (gebaut sind 21 bis 25). Texte in texte/fjord21.js bis fjord25.js, alle Namen in namen.js.
+// Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (21 bis 26). Texte in texte/fjord21.js bis fjord26.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
 import { regionVon } from '../regionen.js?v=n0.130';
@@ -9,6 +9,8 @@ import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js
 import { wachbuch, waechterin, GEDANKEN23, STIMME23 } from './texte/fjord23.js?v=n0.130';
 import { kette, betten, kerben, deserteur, weberin, koch, sohn, erste, danach, SPUREN, RINGE24, GEDANKEN24, STIMME24 } from './texte/fjord24.js?v=n0.130';
 import { ringwand, tafel, letzter, zeichen, pakt, ringFertig, GEDANKEN25, STIMME25 } from './texte/fjord25.js?v=n0.130';
+import { torunn26, eskil26, mikkel26, ragna26, ilka26, yahya26, hedda26, stimme, leute, haende, GEDANKEN26, STIMME26, SCHLUSS26 } from './texte/fjord26.js?v=n0.130';
+import { Schluss } from './schluss.js?v=n0.130';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;
@@ -21,6 +23,7 @@ export function fjord(k) {
   if (I === '23') return rabenstieg({ k, E, L, B, M, H, licht, F, denken: denker(23, GEDANKEN23) });
   if (I === '24') return kuestenhof({ k, E, L, B, M, H, licht, F, denken: denker(24, GEDANKEN24) });
   if (I === '25') return felsgaenge({ k, E, L, B, M, H, licht, F, denken: denker(25, GEDANKEN25) });
+  if (I === '26') return steingang({ k, E, L, B, M, H, licht, F, denken: denker(26, GEDANKEN26) });
   return H;
 }
 
@@ -30,8 +33,8 @@ const umstellen = bilder => (f, o) => {
   f.k.huelle.position.set(...p); f.blick0 = f.blick = o?.blick ?? 0; f.k.huelle.rotation.y = f.blick; f.saeule?.setTranslation({ x: p[0], y: p[1] + 0.9, z: p[2] });
 };
 
-// Ankerplatz und Rabenstieg gehen in beliebiger Reihenfolge, erst nach beiden ist der Weg zum Küstenhof frei, nach dem Hof der zu den Felsgängen
-const norden = L => { if (L.merke('w22_bericht', 'w23_bericht') && !L.merke('w24_offen')) merken('w24_offen'); if (L.merke('w24_bericht') && !L.merke('w25_offen')) merken('w25_offen'); };
+// Ankerplatz und Rabenstieg gehen in beliebiger Reihenfolge, erst nach beiden ist der Weg zum Küstenhof frei, nach dem Hof der zu den Felsgängen, nach dem Feuer im Fels der hinab zum Steingang
+const norden = L => { if (L.merke('w22_bericht', 'w23_bericht') && !L.merke('w24_offen')) merken('w24_offen'); if (L.merke('w24_bericht') && !L.merke('w25_offen')) merken('w25_offen'); if (L.merke('w25_bericht') && !L.merke('w26_offen')) merken('w26_offen'); };
 
 // Sieht der Spieler eine Stelle gerade? Wer umgestellt wird, wird es nur, solange keiner hinsieht
 const blickfeld = k => {
@@ -282,8 +285,55 @@ function felsgaenge({ k, E, L, B, M, H, licht, F, denken }) {
     if (sieg == null) { sieg = uhr; if (!L.merke('w25_zug')) merken('w25_zug'); }
     if (!fertig() && uhr - sieg > 4) denken('still'); if (!L.merke('w25_zeichen') && uhr - sieg > 11 && nah(-6, -76, 13)) denken('leuchtet'); if (p.z < -113) denken('fenster');
     if (L.eins('w25_ring_gelassen') || L.verderbnis >= 2) { if (!L.merke('w25_stimme') && p.z < -98) { merken('w25_stimme'); E.sagen(STIMME25(L), 'Eine Stimme'); } }
-    // w26_offen setzt erst Insel 26, solange es sie nicht gibt, bleibt der Weg hinab zu
-    if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w25_feuer', 'w25_bericht'], stufe: { gaenge: 'frei' }, geben: { xp: 340 }, chronik: 'Im Felsfenster über dem Fjord brennt ein Feuer. Darunter steht das Tor.' }); denken('feuer'); }
+    if (B.feuerAn && !fertig()) { E.folgen({ merke: ['w25_feuer', 'w25_bericht'], stufe: { gaenge: 'frei' }, geben: { xp: 340 }, chronik: 'Im Felsfenster über dem Fjord brennt ein Feuer. Darunter steht das Tor.' }); denken('feuer'); norden(L); }
+  };
+  return H;
+}
+
+// ---------- Insel 26: der Steingang, das Ende des Akts ----------
+function steingang({ k, E, L, B, M, H, licht, F, denken }) {
+  if (!B) return H; const fig = Object.fromEntries(k.figuren.map(f => [f.art, f])), O = M.orte || {}, stellen = umstellen(k.gruppe?.userData.bilder), gesehen = blickfeld(k), fertig = () => L.merke('w26_bericht'), zu = () => L.merke('w26_tor'), ilkaIst = L.merke('ilka_weg');
+  const nah = (x, z, r) => Math.hypot(F().x - x, F().z - z) < r, gast = () => k.netz?.rolle === 'gast'; B.haende = haende(L); B.pakt = L.merke('w25_ring_gelassen') || pakt(L) && !L.merke('w25_ring_gebrochen');
+
+  // Am Ufer steht, wer im Akt etwas losgelassen hat. Ist das Tor zu, kommen sie aufs Eis zu den Zwölf. Umgestellt wird nur, solange keiner hinsieht
+  const kommt = { torunn: true, eskil: true, mikkel: L.merke('w24_mikkel_frei'), ragna: L.merke('w23_offen'), yahya_wadi: L.merke('w16_bericht'), ilka: L.merke('kennt_ilka') && !ilkaIst };
+  const gerettet = () => (L.eins('w26_stimme_frei', 'w26_gehalten') ? (ilkaIst ? 'ilka' : 'hedda') : null);
+  let lage = ''; const ordnen = (gleich = false) => {
+    if (E.offen() || B.ende && B.ende < 5) return; const n = zu() ? 'eis' : 'ufer'; if (n === lage) return; const R = n === 'eis' ? O.rat : O.ufer; if (!gleich && Object.values(O.rat).concat(Object.values(O.ufer)).some(o => gesehen(o.p[0], o.p[1] + 1, o.p[2], 1.2))) return; lage = n;
+    for (const a in kommt) stellen(fig[a], kommt[a] ? R[a] : null); const g = gerettet(); if (n === 'eis' && g) { stellen(fig[g], O.rat[g]); B.stimmeWeg = true; } else if (!kommt.hedda) stellen(fig.hedda, null);
+  };
+  ordnen(true);
+  const reden = { torunn: [torunn26, kurz('torunn')], eskil: [eskil26, kurz('eskil')], mikkel: [mikkel26, kurz('mikkel')], ragna: [ragna26, kurz('ragna')], ilka: [ilka26, 'Ilka'], yahya_wadi: [yahya26, 'Yahya'], hedda: [hedda26, kurz('hedda')] };
+  for (const [a, [P, name]] of Object.entries(reden)) if (fig[a]) E.person(fig[a], P, name, { wenn: () => !E.offen() && !B.kampf && fig[a].k.huelle.position.y > -50 && (!zu() || lage === 'eis' && (fertig() || a !== 'torunn')) });
+  const mitte = new T.Vector3(...O.rat_m.p); k.ansprechen.neu({ p: mitte, r: 5, hoch: 1.0, text: 'Über die Leute entscheiden', wenn: () => !E.offen() && lage === 'eis' && B.ende >= 5 && !fertig(), los: () => E.starten('leute', leute, { rollen: Object.fromEntries(Object.keys(reden).filter(a => fig[a] && fig[a].k.huelle.position.y > -50).map(a => [a, fig[a]])), wer: 'torunn' }) });
+
+  // Die Kette hängt schlaff, die Stimme kniet auf dem Eis und hält noch fest
+  const [mx, my, mz] = B.M.mitte, kniet = new T.Vector3(mx, my + 0.05, mz), S = { ...stimme, name: ilkaIst ? 'Ilka' : L.merke('kennt_hedda') ? kurz('hedda') : 'Eine Frau' };
+  k.ansprechen.neu({ p: kniet, r: 3.4, hoch: 1.1, text: () => ilkaIst || L.merke('kennt_hedda') ? `Zu ${S.name} hinknien` : 'Zu ihr hinknien', wenn: () => !E.offen() && B.besiegt && !B.ende && !L.merke('w26_stimme') && B.stimmeDa, los: () => E.starten('stimme', S, { rollen: { stimme: { k: B.stimme.held, art: 'stimme', nach: true } }, wer: 'stimme', blicke: { stimme: [new T.Vector3(mx + 0.75, my + 1.0, mz + 2.0), new T.Vector3(mx, my + 0.92, mz), 38] } }) });
+  const loslassen = () => { if (!L.merke('w26_stimme') || B.ende || !B.besiegt) return; B.stimmeGeht = L.merke('w26_stimme_tor'); B.schliessen(); }; E.beiEnde('stimme', loslassen);
+
+  // Schlussbild: die Kamera steigt über dem Eis auf und sieht den Fjord hinunter in die Sonne
+  const V = p => new T.Vector3(...p), C = M.schluss, schluss = C && new Schluss(k, { von: C.von.map(V), bis: C.bis.map(V) });
+  const schlussZeigen = () => { if (!schluss || !fertig() || L.merke('akt3_ende')) return; merken('akt3_ende'); schluss.zeigen({ ort: L.name ? 'Kaltfjord · ' + L.name : 'Kaltfjord', titel: 'Nur eine Felswand', zeilen: SCHLUSS26(L), ende: 'Ende des dritten Akts' }); };
+  E.beiEnde('leute', schlussZeigen); H.kamera = dt => schluss?.kamera(dt); H.pruef = { ...H.pruef, schluss, ordnen, loslassen };
+
+  let ziel = 'hin', uhr = 0, t = 0, ringe = B.offeneRinge, gerufen = false, sieg = null, tag = null;
+  const naechstes = () => { const p = F(); if (B.besiegt) return zu() ? (B.ende >= 5 && !fertig() ? 'rat' : 'still') : 'stimme'; return B.kampf ? 'still' : p.z > 49 ? 'hin' : p.z > 29 ? 'eis' : 'kampf'; };
+  const fuehren = () => { const n = naechstes(); if (n === ziel) return; ziel = n; const w = M.irrlichtWege?.[n]; if (w) licht?.weg(w); };
+  // Ist das Tor zu, hält nichts mehr zusammen, was noch auf dem Eis herumläuft
+  const zerfallen = () => { if (gast()) return; for (const G of k.gegner?.gruppen || []) if (G.zustand !== 'besiegt') for (const g of G.glieder) for (let i = 0; i < 9 && !g.tot; i++) k.gegner.schaden(g, 900, {}); };
+  H.schritt = (dt, spielt) => {
+    B.stimmeRedet = E.offen(); if (!spielt) return; uhr += dt; if (uhr > 3.5 && !zu()) denken('ankunft'); if (uhr > 8.5 && !L.stufe('steingang')) E.folgen({ stufe: { steingang: 'gehoert' } });
+    if ((t -= dt) > 0) return; t = 0.4; fuehren(); ordnen(); const p = F(), n = B.offeneRinge;
+    if (!B.besiegt) {
+      if (nah(2, 45, 5)) denken('tor'); if (nah(0, 34, 4)) denken('eis'); if (nah(2, 10, 9) || nah(-20, -16, 8) || nah(21, -12, 8)) denken('halten'); if (!B.kampf && p.z < 14) denken('schuhe'); if (!B.kampf) { gerufen = false; ringe = 0; return; }
+      if (!gerufen) { gerufen = true; denken('kommt'); if (!L.merke('w26_gehoert')) { merken('w26_gehoert'); E.sagen(STIMME26.beginn(L), 'Eine Stimme'); } }
+      if (n > ringe) { ringe = n; if (n === 1) { denken('eins'); E.sagen(STIMME26.eins, 'Eine Stimme'); } else if (n === 2) { denken('stimme'); E.sagen(STIMME26.herab(L), 'Eine Stimme'); } } if (B.zustand === 'ruft' && !L.merke('w26_gerufen')) { merken('w26_gerufen'); E.sagen(STIMME26.ruf, 'Eine Stimme'); } return;
+    }
+    if (sieg == null) { sieg = uhr; if (!L.merke('w26_kette')) merken('w26_kette'); if (L.merke('w26_stimme') && !zu()) loslassen(); } if (!L.merke('w26_stimme') && uhr - sieg > 3) denken('schlaff');
+    if (B.ende >= 3 && !zu()) { merken('w26_tor'); zerfallen(); E.folgen({ geben: { xp: 300 }, chronik: 'Das Tor im Steingang ist zu. Dahinter ist nur Fels.' }); tag = uhr; }
+    if (tag != null && uhr - tag > 2.5) { denken('zu'); if (uhr - tag > 8 && !L.merke('w26_letztes')) { merken('w26_letztes'); E.sagen(STIMME26.ende, 'Eine Stimme'); } if (uhr - tag > 15) denken('sonne'); }
+    if (lage === 'eis' && B.ende >= 5 && !fertig()) denken('rat'); if (fertig() && !E.offen() && !L.merke('akt3_ende')) schlussZeigen();
   };
   return H;
 }

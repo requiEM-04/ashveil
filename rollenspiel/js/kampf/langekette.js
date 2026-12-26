@@ -1,5 +1,5 @@
 // Die lange Kette (Akt III, Insel 26, Der Steingang): Drei Ketten kommen aus der Nacht im Tor. Sie laufen durch drei Lochsteine, dahinter halten Menschen sie fest. Solange einer hält, bleibt das Tor offen.
-//   Erst      Alle drei halten. Eine Kette bäumt sich auf und schlägt nach dem Helden, danach glüht das Glied, das aufschlug. Schlägt sie vor einem Lochstein auf, springt dessen Halsring (zwei Treffer, dann ist er auf).
+//   Erst      Alle drei halten. Eine Kette bäumt sich auf und schlägt nach dem Helden, danach glüht das Glied, das aufschlug. Schlägt sie vor einem Lochstein auf, springt dessen Halsring (drei Treffer, dann ist er auf).
 //   Dann      Eine Kette ist lose. Sie fegt übers Eis (darüberspringen), peitscht herab (bricht auch dicke Platten, danach steckt sie fest) und kommt unter dem Eis durch. Die beiden anderen schlagen weiter.
 //   Zuletzt   Die losen Ketten zieht das Tor ein. An der letzten hängt die Stimme (stimme.js): Hieb, Flug, Sturz, und ihr Schatten macht alles S.spaeter Sekunden später noch einmal.
 //             Ihr selbst schadet nichts, nur dem glühenden Glied hinter ihr.
@@ -17,13 +17,14 @@ import { Stimme, S as ST } from './stimme.js?v=n0.130';
 import { Ketten } from './kette.js?v=n0.130';
 import * as toene from './toene_datei.js?v=n0.130';
 import { R } from '../physik.js?v=n0.130';
+import { rauschen } from './brunnen.js?v=n0.130';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
 
 export const W = {
-  titel: 'Die lange Kette', ruht: 'strafft sich wieder', leben: 4300, mehrSpieler: 0.6, xp: 1200, greift: 2.8,
-  offen: 1.25, hals: 0.42, kalt: 0.3, gift: 0.75, kugel: 0.95, zauber: 1.15, brand: 0.9,                 // Schaden je Stelle: glühendes Glied, Halsring, letztes Glied, solange es nicht glüht
+  titel: 'Die lange Kette', ruht: 'strafft sich wieder', leben: 2800, mehrSpieler: 0.6, xp: 1200, greift: 2.8,
+  offen: 1.25, hals: 0.6, kalt: 0.42, gift: 0.75, kugel: 0.95, zauber: 1.15, brand: 0.9,                 // Schaden je Stelle: glühendes Glied, Halsring, letztes Glied, solange es nicht glüht
   kommt: 3.4, atmet: [0.9, 0.55, 0.5],                                                                       // Pause zwischen zwei Angriffen je Abschnitt
-  schlag: { warn: 1.3, fest: 0.42, r: 2.1, lang: 5.5, breite: 0.8, schaden: 26, wucht: 2.4, welle: 9, tempo: 9.5, liegt: 2.7, kurz: 1.5, hebt: 0.9, ring: 3.4, bricht: 0.17 },   // bricht: so viel vom ganzen Leben kostet ein Treffer am Halsring
+  schlag: { warn: 1.35, fest: 0.6, r: 1.95, lang: 5.5, breite: 0.8, schaden: 26, wucht: 2.4, welle: 9, tempo: 9.5, liegt: 2.7, kurz: 1.5, hebt: 0.9, ring: 3.4, bricht: 0.11, braucht: 3 },   // bricht: so viel vom ganzen Leben kostet ein Treffer am Halsring
   sog: { warn: 1.1, dauer: 2.7, tempo: 5.6, pause: 17, erst: 9, nah: 9.5, schaden: 22 },
   nacht: { z: 2.7, x: 9.2, schaden: 15, wucht: 4.2, takt: 0.9 },
   auf: 3.2, wechsel: 5.2,
@@ -33,7 +34,7 @@ export const W = {
   schweben: { tempo: 4.4, ab: 5.2, hoch: 0.55 }, spaeter: ST.spaeter,
   hieb: { warn: 0.8, flug: 0.2, r: 2.0, schaden: 21, wucht: 2.0, pause: 3, dauer: 1.25 },
   flug: { warn: 0.95, l: 15, breite: 1.05, tempo: 21, schaden: 24, wucht: 2.6, pause: 6, dauer: 0.5 },
-  sturz: { hebt: 0.9, sucht: 1.35, warn: 1.75, hoch: 8.5, r: 2.6, schaden: 28, wucht: 2.8, pause: 9, dauer: 0.7 },
+  sturz: { hebt: 0.85, sucht: 1.15, warn: 1.8, hoch: 8.5, r: 2.4, schaden: 28, wucht: 2.8, pause: 9, dauer: 0.7 },
   ruft: { warn: 0.7, dauer: 2.1, tempo: 6.2, r: 2.7, schaden: 26, wucht: 3, pause: 13, nach: 0.6 },
   schwach: 2.15, schatten: 0.75,                                                                           // so lange ist sie nach einem Angriff offen; Schaden des Schattens gegen ihren
   zaeh: 0.0,
@@ -60,13 +61,13 @@ export class LangeKette extends Riese {
     // Glieder: ein Aufruf nah (alle Ecken), einer fern
     const netz = n => { let g = null, m = null; s.getObjectByName(n)?.traverse(o => { if (o.isMesh && !g) { g = o.geometry; m = o.material; } }); return new T.InstancedMesh(g, m, VIELE * 3); };
     this.nah = netz('grossglied'); this.weit = netz('grossglied_LOD1'); if (!this.weit.geometry) this.weit = netz('grossglied'); for (const k of [this.nah, this.weit]) { k.frustumCulled = false; k.castShadow = k.receiveShadow = true; k.count = 0; this.obj.add(k); }
-    this.S = this.F.map((f, i) => ({ i, f, lage: HAELT, schaden: 0, sprung: 0, P: Array.from({ length: VIELE }, () => V(0, -9, 0)), n: 0, frisch: true, bebt: 0, ruck: 0, halsT: -1 }));
+    this.St = this.F.map((f, i) => ({ i, f, lage: HAELT, schaden: 0, sprung: 0, P: Array.from({ length: VIELE }, () => V(0, -9, 0)), n: 0, frisch: true, bebt: 0, ruck: 0, halsT: -1 }));
     // Halsringe: ganz am Stein, nach dem Bruch zwei Hälften, die fallen
     this.hals = this.F.map((f, i) => { const b = Math.atan2(-f.r.x, -f.r.z), p = f.ort.clone().addScaledVector(f.r, -0.92), stelle = n => { const o = teil(n); o.position.copy(p); o.rotation.y = b; this.obj.add(o); o.traverse(q => { if (q.isMesh) { q.material = q.material.clone(); q.material.emissive ||= new T.Color(); } }); return o; }; return { p, b, ganz: stelle('halsring'), l: stelle('halsring_l'), r: stelle('halsring_r'), fall: null }; });
     this.enden = this.F.map(() => { const o = teil('endring'); this.obj.add(o); return o; });
     // Glut des offenen Glieds: ein eigenes Glied darüber, ein Schein zur Kamera
-    const { uv, vec3, float, length, smoothstep } = T.TSL, sm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, name: 'kettenglut', fog: false }), r = length(uv().sub(0.5)).mul(2); sm.colorNode = vec3(1.0, 0.30, 0.05).mul(float(1).sub(smoothstep(0, 1, r)).pow(2.2));
-    this.glut = this.F.map(() => { const o = teil('grossglied', false), g = { o, u: 0, p: V(), an: false, stoffe: [], schein: new T.Mesh(new T.PlaneGeometry(1, 1), sm.clone()) }; g.schein.material.colorNode = sm.colorNode.mul(g.uU = T.TSL.uniform(0)); o.traverse(q => { if (q.isMesh) { q.material = q.material.clone(); q.material.emissive = new T.Color('#ff4a0a'); q.material.emissiveMap = null; q.material.emissiveIntensity = 0; g.stoffe.push(q.material); } }); g.schein.renderOrder = 3; g.schein.frustumCulled = false; this.obj.add(o, g.schein); return g; });
+    const { uv, vec3, float, length, smoothstep, texture, positionLocal, mix, abs, time } = T.TSL, N = rauschen(), sm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, name: 'kettenglut', fog: false }), r = length(uv().sub(0.5)).mul(2); sm.colorNode = vec3(1.0, 0.30, 0.05).mul(float(1).sub(smoothstep(0, 1, r)).pow(2.2));
+    this.glut = this.F.map(() => { const o = teil('grossglied', false), g = { o, u: 0, p: V(), an: false, schein: new T.Mesh(new T.PlaneGeometry(1, 1), sm.clone()) }; g.schein.material.colorNode = sm.colorNode.mul(g.uU = T.TSL.uniform(0)); const st = new T.MeshBasicNodeMaterial({ name: 'gluhglied', fog: false }), a = texture(N, positionLocal.xz.mul(0.62).add(positionLocal.y)).r, b = texture(N, positionLocal.zy.mul(1.7).add(vec3(0, time.mul(0.05), 0).xy)).g, riss = float(1).sub(smoothstep(0, 0.075, abs(a.mul(0.6).add(b.mul(0.4)).sub(0.5)))), heiss = riss.mul(0.95).add(smoothstep(0.55, 0.95, b).mul(0.35)).add(0.10).mul(g.uG = T.TSL.uniform(0)); st.colorNode = vec3(0.030, 0.012, 0.010).add(vec3(1.0, 0.13, 0.015).mul(heiss.mul(1.35))).add(vec3(1.0, 0.55, 0.16).mul(heiss.mul(heiss).mul(heiss).mul(1.1))); st.toneMapped = true; o.traverse(q => { if (q.isMesh) { q.material = st; q.castShadow = false; } }); g.schein.renderOrder = 3; g.schein.frustumCulled = false; this.obj.add(o, g.schein); return g; });
     this.glutLicht = new T.PointLight('#ff6a24', 0, 13, 1.7); this.szene.add(this.glutLicht);
     this.eis = new Eis({ szene: this.szene, welt: this.welt, gegner: this.gegner, effekte: this.effekte, platten: M.platten, teil: n => teil(n, false) }); this.eis.hoehe = this.hoehe; this.eis.steuerung = this.st_; this.gegner.eis = this.eis;
     this.leute = new Haltende({ szene: this.szene, vorlage: this.gegner.vorlage, hoehe: this.hoehe, stufe: this.stufe, felsen: this.F.map(f => ({ p: f.p, r: [f.r.x, f.r.z], y: f.y })) }); await this.leute.laden(loader);
@@ -76,25 +77,26 @@ export class LangeKette extends Riese {
     this.anker = [0, 1, 2].map(() => new T.Object3D()); this.zieleBauen(); this.coll = []; this.colliderBauen(); this.leisteBauen(); this.leiste.classList.add('glieder'); this.warnBauen(); this.zuruecksetzen(true); return this;
   }
   get wach_() { return this.zustand !== 'ruht' && !this.tot; }
-  get offeneRinge() { return this.S.filter(s => s.lage !== HAELT).length; }
-  get letzte() { return this.S.find(s => s.lage === HAELT) || this.S[2]; }
+  get offeneRinge() { return this.St.filter(s => s.lage !== HAELT).length; }
+  get letzte() { return this.St.find(s => s.lage === HAELT) || this.St[2]; }
   get besiegt() { return this.tot; }
+  get stimmeDa() { return this.tot && !this.ende && Math.hypot(this.p.x - this.mitte.x, this.p.z - this.mitte.z) < 0.6 && this.zt > 2.5; }
   get torZu() { return this.ende >= 3; }
   colliderBauen() {
-    this.halsK = this.hals.map((h, i) => { const o = new T.Object3D(); o.position.copy(h.p); o.updateMatrixWorld(true); this.form('hals' + i, o, 1.0, [0, 0, 0], null, () => this.wach_ && this.S[i].lage === HAELT && this.offeneRinge < 2); return o; });
+    this.halsK = this.hals.map((h, i) => { const o = new T.Object3D(); o.position.copy(h.p); o.updateMatrixWorld(true); this.form('hals' + i, o, 1.0, [0, 0, 0], null, () => this.wach_ && this.St[i].lage === HAELT && this.offeneRinge < 2); return o; });
     this.glut.forEach((g, i) => this.form('glied' + i, this.anker[i], 0.72, [0, 0, 0], null, () => this.wach_ && this.trifft(i)));
   }
   warnBauen() { const Z = this.fx.zeichen, farbe = '#ff5a4a'; this.warn = { kreise: Array.from({ length: 6 }, () => Z.neu({ art: 'warn', r: 2 })), bahnen: Array.from({ length: 4 }, () => Z.neu({ art: 'bahn', breite: 1.6 })), ringe: Array.from({ length: 2 }, () => Z.neu({ art: 'welle', farbe })) }; }
 
   neu() {
     this.C = { sog: W.sog.erst, fegt: 1.5, peitscht: 0, wuehlt: 4, schlag: 5, hieb: 0, flug: 2.5, sturz: 5, ruft: 7 }; Object.assign(this, { akt: 0, ort: null, richt: 0, bogen: null, schl: [], echo: [], getroffen: null, wellen: [], nachtT: 0, letzteA: '', reihe: 0, ende: 0, endeT: 0, q: null, crackT: 0, wut: 0.12 });
-    for (const s of this.S || []) Object.assign(s, { lage: HAELT, schaden: 0, sprung: 0, bebt: 0, ruck: 0, halsT: -1, frisch: true, aufT: -1 }); for (const h of this.hals || []) { h.fall = null; h.ganz.visible = true; h.l.visible = h.r.visible = false; } for (const z of this.alle) z.wert = z.voll = 1;
+    for (const s of this.St || []) Object.assign(s, { lage: HAELT, schaden: 0, sprung: 0, bebt: 0, ruck: 0, halsT: -1, frisch: true, aufT: -1 }); for (const h of this.hals || []) { h.fall = null; h.ganz.visible = true; h.l.visible = h.r.visible = false; } for (const z of this.alle) z.wert = z.voll = 1;
     this.eis?.zuruecksetzen(); this.leute?.halten(); this.stimme?.zeigen(false); if (this.tor) { this.tor.offen = 1; [0, 1, 2].forEach(i => this.tor.zeichen(i, 1)); this.tor.sog = 0; } this.wand?.setEnabled(true); if (this.tageszeit) this.tageszeit.morgen = 0;
   }
   // Früher schon besiegt: Entweder hängt sie noch schlaff (die Stimme wartet), oder das Tor ist zu und es ist Tag
   endzustand() {
-    this.tot = true; this.zustand = 'tot'; this.zt = 99; for (const z of this.alle) z.tot = true; this.liste = []; if (this.karte) this.karte[this.M.merke] = true; const l = 2; this.S.forEach((s, i) => { if (i !== l) { s.lage = FORT; this.halsBruch(i, true); this.leute.loslassen(i, true); this.tor.zeichen(i, 0); } });
-    this.p.set(this.mitte.x, 0, this.mitte.z + 2); this.q = this.p.clone(); this.blick = 0; if (this.gemerkt?.('w26_tor')) { this.ende = 5; this.endeT = 99; this.halsBruch(l, true); this.S[l].lage = FORT; this.leute.zeigen(false); this.tor.offen = 0; this.wand.setEnabled(false); this.stimme.zeigen(false); } else { this.stimme.zeigen(true); this.stimme.frei(); }
+    this.tot = true; this.zustand = 'tot'; this.zt = 99; for (const z of this.alle) z.tot = true; this.liste = []; if (this.karte) this.karte[this.M.merke] = true; const l = 2; this.St.forEach((s, i) => { if (i !== l) { s.lage = FORT; this.halsBruch(i, true); this.leute.loslassen(i, true); this.tor.zeichen(i, 0); } });
+    this.p.set(this.mitte.x, 0, this.mitte.z); this.q = this.p.clone(); this.blick = 0; if (this.gemerkt?.('w26_tor')) { this.ende = 5; this.endeT = 99; this.halsBruch(l, true); this.St[l].lage = FORT; this.leute.zeigen(false); this.tor.offen = 0; this.wand.setEnabled(false); this.stimme.zeigen(false); } else { this.stimme.zeigen(true); this.stimme.frei(); }
     this.posieren(0); this.colliderNachfuehren();
   }
 
@@ -104,7 +106,7 @@ export class LangeKette extends Riese {
   held(H = this.zielH) { return H?.fuss || this.mitte; }
   tempoVon(h) { return this.gegner.heldV?.(h?.id) || V(); }
   voraus(h, t) { const v = this.tempoVon(h); return V(h.fuss.x + klemm(v.x, -7, 7) * t, 0, h.fuss.z + klemm(v.z, -7, 7) * t); }
-  haltende() { return this.S.filter(s => s.lage === HAELT); }
+  haltende() { return this.St.filter(s => s.lage === HAELT); }
   // Wo ein Schlag landen darf: nie auf den Haltenden, nie in der Nacht
   landen(p) { const q = p.clone(); q.z = Math.max(q.z, this.T0.z + 6); for (const f of this.F) { const dx = q.x - f.p[0], dz = q.z - f.p[1], a = dx * f.r.x + dz * f.r.z, b = dx * f.r.z - dz * f.r.x; if (a > 2.4 && a < 9 && Math.abs(b) < 3.4) { q.x -= f.r.x * (a - 2.4); q.z -= f.r.z * (a - 2.4); } } q.y = this.boden(q.x, q.z); return q; }
   naechster(p) { const L = this.haltende(); if (!L.length) return null; const ab = s => { const a = this.fuss0, b = s.f.ort, x = b.x - a.x, z = b.z - a.z, t = klemm(((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z), 0.1, 1); return Math.hypot(p.x - a.x - x * t, p.z - a.z - z * t) + (s.i === this.zuletzt ? 5 : 0) + (this.schl.some(q => q.i === s.i) ? 99 : 0); }; const s = L.reduce((a, b) => (ab(a) <= ab(b) ? a : b)); return ab(s) > 90 ? null : s; }
@@ -123,7 +125,7 @@ export class LangeKette extends Riese {
         if (!n) { if (this.schlagen(ziel)) { this.setze('schlag'); this.zt = 0; this.doppel = this.leben < this.lebenMax * 0.84 && Math.random() < 0.55; } break; }
         // Eine Kette ist lose
         if (C.schlag < 0) { C.schlag = 7.5; this.schlagen(lebend[Math.floor(Math.random() * lebend.length)], false); }
-        const k = this.S.find(s => s.lage === LOSE); this.akt = k?.i ?? 0;
+        const k = this.St.find(s => s.lage === LOSE); this.akt = k?.i ?? 0;
         if (C.fegt < 0 && fern > 7 && fern < W.fegt.weit - 1.5 && this.letzteA !== 'fegt') { los('fegt'); const s = this.reihe++ % 2 ? 1 : -1, m = klemm(zu, -0.75, 0.75); this.bogen = [klemm(m - s * W.fegt.bogen, -1.42, 1.42), klemm(m + s * W.fegt.bogen, -1.42, 1.42)]; this.ton('lk_spannt', { p: V(this.fuss0.x + Math.sin(this.bogen[0]) * 16, 1, this.fuss0.z + Math.cos(this.bogen[0]) * 16), pegel: 1 }); this.einmal('fegt', 'Sie fegt übers Eis', 'Spring darüber'); break; }
         if (C.wuehlt < 0 && this.letzteA !== 'wuehlt') { los('wuehlt'); this.ort = V(this.fuss0.x + Math.sin(zu) * Math.min(12, fern * 0.5), 0, this.fuss0.z + Math.cos(zu) * Math.min(12, fern * 0.5)); this.von = this.ort.clone(); this.richt = zu; this.ton('eis_bricht', { p: this.ort, pegel: 1, tief: 3 }); this.einmal('wuehlt', 'Sie ist unter dem Eis', 'Achte auf die Risse'); break; }
         if (C.peitscht < 0) { los('peitscht'); this.ort = this.landen(this.voraus(ziel, 0.5)); this.ton('lk_spannt', { p: this.vorTor(10, 6), pegel: 1.1, tief: -2 }); } break;
@@ -159,17 +161,17 @@ export class LangeKette extends Riese {
   schlaegeDenken(dt, lebend) {
     const S = W.schlag; for (const s of this.schl) {
       s.t += dt; if (s.t < S.warn - S.fest) { const h = lebend.find(h => (h.id ?? null) === s.h) || lebend[0]; if (h) s.p.lerp(this.landen(this.voraus(h, 0.45)), Math.min(1, dt * 8)); }
-      if (s.t < S.warn || s.da) continue; s.da = true; s.p.y = this.boden(s.p.x, s.p.z); const F = this.S[s.i].f, r = this.quer(s); this.getroffenS = new Set(); const vor = lebend.filter(h => { const d = Math.hypot(h.fuss.x - s.p.x, h.fuss.z - s.p.z); return d < S.r + 0.3 && (this.amBoden(h) || this.stehtErhoeht(h)); });
+      if (s.t < S.warn || s.da) continue; s.da = true; s.p.y = this.boden(s.p.x, s.p.z); const F = this.St[s.i].f, r = this.quer(s); this.getroffenS = new Set(); const vor = lebend.filter(h => { const d = Math.hypot(h.fuss.x - s.p.x, h.fuss.z - s.p.z); return d < S.r + 0.3 && (this.amBoden(h) || this.stehtErhoeht(h)); });
       this.kreis(s.p, S.r, S.schaden, S.wucht, lebend); const rest = lebend.filter(h => !vor.includes(h)); for (const v of [1, -1]) this.streifen(s.p, r.clone().multiplyScalar(v), S.lang, S.breite, S.schaden * 0.8, S.wucht, rest, this.getroffenS, 1.2);
       this.eis.aufschlagen(s.p.x, s.p.z, 0.8, false); this.wellen.push({ mitte: s.p.clone(), t: 0, getroffen: new Set(vor.map(h => h.id ?? 'ich')) }); if (this.anRing(s.p)) return;
     }
     this.schl = this.schl.filter(s => s.t < S.warn + (s.haupt ? S.liegt : S.kurz) + S.hebt);
   }
-  quer(s) { const a = this.S[s.i].f.ort; return V(a.x - this.T0.x, 0, a.z - this.T0.z).normalize(); }
+  quer(s) { const a = this.St[s.i].f.ort; return V(a.x - this.T0.x, 0, a.z - this.T0.z).normalize(); }
   // Schlägt etwas vor einem Lochstein auf, springt dessen Halsring
   anRing(p) {
-    if (this.offeneRinge >= 2) return false; for (const s of this.haltende()) { const o = s.f.ort, vor = o.clone().addScaledVector(s.f.r, -1.6); if (Math.hypot(p.x - vor.x, p.z - vor.z) > W.schlag.ring) continue; s.sprung++; s.halsT = this.uhr; const grenze = this.lebenMax * (2 - this.offeneRinge) / 3; this.ton('ring_bricht', { p: o, pegel: 0.9, tief: s.sprung > 1 ? 0 : 5 });
-      if (s.sprung > 1) { this.leben = Math.min(this.leben, grenze); this.ringAuf(s.i); return true; } this.leben = Math.max(grenze + this.lebenMax * 0.01, this.leben - this.lebenMax * W.schlag.bricht); s.schaden += this.lebenMax; this.melden('Der Ring ist gesprungen', 'Noch ein Schlag davor, und er ist auf'); return false; } return false;
+    if (this.offeneRinge >= 2) return false; for (const s of this.haltende()) { const o = s.f.ort, vor = o.clone().addScaledVector(s.f.r, -1.6); if (Math.hypot(p.x - vor.x, p.z - vor.z) > W.schlag.ring) continue; s.sprung++; s.halsT = this.uhr; const grenze = this.lebenMax * (2 - this.offeneRinge) / 3; this.ton('ring_bricht', { p: o, pegel: 0.9, tief: s.sprung >= W.schlag.braucht ? 0 : 6 - 2 * s.sprung });
+      if (s.sprung >= W.schlag.braucht) { this.leben = Math.min(this.leben, grenze); this.ringAuf(s.i); return true; } this.leben = Math.max(grenze + this.lebenMax * 0.01, this.leben - this.lebenMax * W.schlag.bricht); s.schaden += this.lebenMax; this.melden('Der Ring ist gesprungen', s.sprung + 1 < W.schlag.braucht ? 'Noch zwei Schläge davor, und er ist auf' : 'Noch ein Schlag davor, und er ist auf'); return false; } return false;
   }
   wellenDenken(dt, lebend) { const S = W.schlag; for (const w of this.wellen) { w.t += dt; const r = 1.8 + w.t * S.tempo; if (r < S.welle) this.welle(w, r, 0.9, S.schaden * 0.55, 1.2, lebend); } this.wellen = this.wellen.filter(w => 1.8 + w.t * S.tempo < S.welle); }
   // Wer die Nacht berührt, den wirft sie zurück
@@ -177,7 +179,7 @@ export class LangeKette extends Riese {
 
   // ---------- Ein Ring geht auf ----------
   ringAuf(i = null, hilfe = false) {
-    const L = this.haltende(); if (L.length < 2) return; const s = i != null ? this.S[i] : L.reduce((a, b) => (a.schaden >= b.schaden ? a : b)), n = this.offeneRinge; this.leben = Math.min(this.leben, this.lebenMax * (2 - n) / 3); this.schl = []; this.wellen = []; this.ort = null; s.lage = LOSE; s.aufT = this.uhr; this.akt = s.i; this.ziel['hals' + s.i].tot = true; this.setze('auf'); this.zt = 0; this.C.sog = Math.max(this.C.sog, 7);
+    const L = this.haltende(); if (L.length < 2) return; const s = i != null ? this.St[i] : L.reduce((a, b) => (a.schaden >= b.schaden ? a : b)), n = this.offeneRinge; this.leben = Math.min(this.leben, this.lebenMax * (2 - n) / 3); this.schl = []; this.wellen = []; this.ort = null; s.lage = LOSE; s.aufT = this.uhr; this.akt = s.i; this.ziel['hals' + s.i].tot = true; this.setze('auf'); this.zt = 0; this.C.sog = Math.max(this.C.sog, 7);
     this.ton('ring_bricht', { p: s.f.ort, pegel: 1.3 }); this.ton('lk_reisst', { p: s.f.ort, pegel: 1.1 }); this.melden(hilfe ? 'Die Helfer schlagen einen Ring auf' : n ? 'Der zweite Ring ist auf' : 'Der erste Ring ist auf', 'Vier lassen los');
   }
   halsBruch(i, leise = false) { const h = this.hals[i]; if (h.fall) return; h.ganz.visible = false; h.fall = { t: leise ? 9 : 0 }; h.l.visible = h.r.visible = true; for (const [o, s] of [[h.l, -1], [h.r, 1]]) { const q = V(Math.cos(h.b), 0, -Math.sin(h.b)).multiplyScalar(s), v = V(Math.sin(h.b), 0, Math.cos(h.b)); o.userData = { p: h.p.clone(), v: q.multiplyScalar(2.6).addScaledVector(v, 1.6 + 0.5 * s).add(V(0, 2.2, 0)), w: V(2.4, 0.6 * s, 3.1 * s) }; } if (leise) for (const o of [h.l, h.r]) { const u = o.userData; o.position.set(u.p.x + u.v.x * 0.9, this.boden(u.p.x + u.v.x * 0.9, u.p.z + u.v.z * 0.9) + 0.12, u.p.z + u.v.z * 0.9); o.rotation.set(-PI / 2, 0, h.b + 0.4); } }
@@ -185,9 +187,9 @@ export class LangeKette extends Riese {
 
   // ---------- Die Stimme ----------
   hinAb(u) { return V(this.T0.x, 7.5 * (1 - u) ** 2 + W.schweben.hoch * u, this.T0.z + 2.5 + 15 * u); }
-  wechselAb() { for (const s of this.S) if (s.lage === LOSE) { s.lage = FORT; s.fortT = this.uhr; } this.akt = this.letzte.i; this.schl = []; this.p.copy(this.hinAb(0)); this.blick = 0; this.ton('stimme_schrei', { p: this.vorTor(6, 6), pegel: 1.2 }); this.melden(this.wer === 'ilka' ? 'Ilka' : 'Hedda', 'Jemand hängt an der letzten Kette'); }
+  wechselAb() { for (const s of this.St) if (s.lage === LOSE) { s.lage = FORT; s.fortT = this.uhr; } this.akt = this.letzte.i; this.schl = []; this.p.copy(this.hinAb(0)); this.blick = 0; this.ton('stimme_schrei', { p: this.vorTor(6, 6), pegel: 1.2 }); this.melden(this.wer === 'ilka' ? 'Ilka' : 'Hedda', 'Jemand hängt an der letzten Kette'); }
   schwebenAb() { this.setze('schwebt'); this.zt = 0; this.ziele = null; this.schwebT = zw(0.7, 1.3); }
-  gleiten(dt, q, tempo, hoch = W.schweben.hoch) { const x = q.x - this.p.x, z = q.z - this.p.z, d = Math.hypot(x, z), l = Math.min(d, tempo * dt); if (d > 0.01) { this.p.x += x / d * l; this.p.z += z / d * l; } this.p.y += (this.boden(this.p.x, this.p.z) + hoch - this.p.y) * Math.min(1, dt * 7); return d; }
+  gleiten(dt, q, tempo, hoch = W.schweben.hoch) { const x = q.x - this.p.x, z = q.z - this.p.z, d = Math.hypot(x, z), l = Math.min(d, tempo * dt); if (d > 0.01) { this.p.x += x / d * l; this.p.z += z / d * l; } const F = this.feld; this.p.x = klemm(this.p.x, F.x0 + 3, F.x1 - 3); this.p.z = klemm(this.p.z, F.z0 + 9, F.z1 - 3); this.p.y += (this.boden(this.p.x, this.p.z) + hoch - this.p.y) * Math.min(1, dt * 7); return d; }
   schau(p, dt, v = 5) { const m = v * dt; this.blick += klemm(wd(Math.atan2(p.x - this.p.x, p.z - this.p.z), this.blick), -m, m); }
   schwach() { this.setze('schwach'); this.zt = 0; }
   stimmeDenken(dt, lebend, ziel, los) {
@@ -221,14 +223,14 @@ export class LangeKette extends Riese {
   // ---------- Treffer ----------
   // Welches Glied gerade glüht: [Punkt] oder null
   offenBei(i) {
-    const Z = this.zustand, s = this.S[i]; if (!this.wach_ || Z === 'kommt' || Z === 'auf' || Z === 'wechsel') return null; const q = this.schl.find(q => q.i === i); if (q && q.t > W.schlag.warn && q.t < W.schlag.warn + (q.haupt ? W.schlag.liegt : W.schlag.kurz)) return q.p; if (s.lage === LOSE && Z === 'steckt' && i === this.akt && this.ort) return this.ort;
+    const Z = this.zustand, s = this.St[i]; if (!this.wach_ || Z === 'kommt' || Z === 'auf' || Z === 'wechsel') return null; const q = this.schl.find(q => q.i === i); if (q && q.t > W.schlag.warn && q.t < W.schlag.warn + (q.haupt ? W.schlag.liegt : W.schlag.kurz)) return q.p; if (s.lage === LOSE && Z === 'steckt' && i === this.akt && this.ort) return this.ort;
     return null;
   }
   get anStimme() { return this.offeneRinge === 2 && !['auf', 'wechsel', 'ruht', 'tot'].includes(this.zustand); }
   trifft(i) { return this.anStimme && i === this.letzte.i || !!this.offenBei(i); }
   teilSchaden(z, n, info, element, gift) {
     const i = +z.name.slice(-1), hals = z.name.startsWith('hals'); if (gift) n *= W.gift; else if (info.art === 'zauber') n *= W.zauber; else if (info.art === 'schuss') n *= W.kugel; else if (info.art === 'brand') n *= W.brand; if (hals && this.offeneRinge >= 2) return [0, 0];
-    const l = n * (hals ? W.hals : this.anStimme ? (this.zustand === 'schwach' ? W.offen : W.kalt) : W.offen); if (!this.gast) this.S[i].schaden += l; return [l, 0];
+    const l = n * (hals ? W.hals : this.anStimme ? (this.zustand === 'schwach' ? W.offen : W.kalt) : W.offen); if (!this.gast) this.St[i].schaden += l; return [l, 0];
   }
   get unverwundbar() { return ['kommt', 'auf', 'wechsel'].includes(this.zustand); }
   pruefen() {
@@ -236,7 +238,7 @@ export class LangeKette extends Riese {
     if (this.leben > 0) return false; this.leben = 0; this.tot = true; this.setze('tot'); for (const z of this.alle) z.tot = true; this.sterben(); return true;
   }
   phaseZwei() {} beiBlitz() {} festhalten() {}
-  beiSchaden() { for (const s of this.S) if (s.lage === HAELT) s.bebt = Math.min(1, s.bebt + 0.12); }
+  beiSchaden() { for (const s of this.St) if (s.lage === HAELT) s.bebt = Math.min(1, s.bebt + 0.12); }
   sterben() { this.echo = []; this.wellen = []; this.schl = []; this.ort = null; if (this.karte) this.karte[this.M.merke] = true; this.ton('stimme_schrei', { p: this.p, pegel: 1, tief: 4 }); this.ton('kette_schlag', { p: this.p, pegel: 1.1, nach: 0.4 }); this.melden('Die lange Kette hängt schlaff', 'Einer hält noch fest'); }
   gastTot() { if (this.karte) this.karte[this.M.merke] = true; this.echo = []; this.schl = []; }
 
@@ -244,10 +246,11 @@ export class LangeKette extends Riese {
   // von feldzug/fjord.js, wenn der Held den letzten Ring aufgeschlagen hat oder sie losgelassen hat
   schliessen() { if (this.ende || !this.tot) return; this.ende = 1; this.endeT = 0; }
   endeSchritt(dt) {
-    if (!this.ende || this.ende >= 5) return; const alt = this.endeT, t = this.endeT += dt, bei = s => alt <= s && t > s, l = this.S.find(s => s.lage === HAELT);
+    if (!this.ende || this.ende >= 5) return; const alt = this.endeT, t = this.endeT += dt, bei = s => alt <= s && t > s, l = this.St.find(s => s.lage === HAELT);
     if (bei(0) && l) { l.lage = LOSE; l.aufT = this.uhr; this.akt = l.i; toene.spiele('ring_bricht', { p: l.f.ort, pegel: 1.2 }); this.stimme.frei(); }
-    if (bei(1.5)) { for (const s of this.S) if (s.lage === LOSE) { s.lage = FORT; s.fortT = this.uhr; } toene.spiele('lk_reisst', { p: this.vorTor(14), pegel: 1.2 }); this.ende = 2; }
-    if (t > 3.6 && t < 9.2) { const u = (t - 3.6) / 5.4; this.tor.offen = klemm(1 - glatt(u) * 0.86 - 0.14 * u ** 6, 0, 1); this.tor.sog = 0.9 * Math.sin(PI * klemm(u, 0, 1)); } if (bei(3.4)) toene.spiele('tor_atem', { p: this.vorTor(6, 6), pegel: 1.2, tief: 3 });
+    if (bei(1.5)) { for (const s of this.St) if (s.lage === LOSE) { s.lage = FORT; s.fortT = this.uhr; } toene.spiele('lk_reisst', { p: this.vorTor(14), pegel: 1.2 }); this.ende = 2; }
+    if (this.stimmeGeht && t > 1.2 && !this.stimmeWeg) { const z = this.T0.z - 0.4, l = 6.2 * dt * glatt((t - 1.2) / 1.2); this.p.z = Math.max(z, this.p.z - l); this.p.x += (this.T0.x - this.p.x) * Math.min(1, dt); this.p.y += (0.9 - this.p.y) * Math.min(1, dt * 1.2); this.blick += klemm(wd(PI, this.blick), -2.6 * dt, 2.6 * dt); if (this.p.z <= z + 0.05) this.stimmeWeg = true; }
+    if (t > 3.6 + (this.stimmeGeht ? 2.2 : 0) && t < 9.2) { const ab = this.stimmeGeht ? 5.8 : 3.6, u = (t - ab) / (9 - ab); this.tor.offen = klemm(1 - glatt(u) * 0.86 - 0.14 * u ** 6, 0, 1); this.tor.sog = 0.9 * Math.sin(PI * klemm(u, 0, 1)); } if (bei(3.4)) toene.spiele('tor_atem', { p: this.vorTor(6, 6), pegel: 1.2, tief: 3 });
     if (bei(9.0)) { this.ende = 3; this.tor.offen = 0; this.tor.sog = 0; this.wand.setEnabled(false); toene.spiele('tor_zu', { p: this.vorTor(2, 6), pegel: 1.4 }); this.fx.wucht?.({ wackeln: 14 }); const p = this.vorTor(1.5, 0.2); for (let i = 0; i < 9; i++) this.staub(V(p.x - 10 + 2.5 * i, 0.2, p.z + zw(-0.5, 2)), 6, 2.6, '#b9c3cc'); this.fx.ring?.(this.vorTor(3, 0.06), '#dffbf0', 26, 1.6); this.fx.splitter?.(this.T0.clone(), { n: 60, farbe: '#6a6f74', tempo: 7, dauer: 1.8, groesse: 0.16, stoff: 'stein' }); this.gegner.meldung = { text: 'Das Tor ist zu', unter: 'Dahinter ist nur Fels' }; }
     if (t > 11) { this.ende = Math.max(this.ende, 4); if (this.tageszeit) this.tageszeit.morgen = glatt((t - 11) / 17); } if (t > 28.5) this.ende = 5;
   }
@@ -261,12 +264,12 @@ export class LangeKette extends Riese {
     const St = this.st_, p = this.ich.fuss, Z = this.zustand, t = this.zt; let k = 0, zu = null, tempo = 0; if (!St) return;
     if (Z === 'sog' && !this.tot) { const S = W.sog; k = t < S.warn ? 0.18 * glatt(t / S.warn) : glatt((t - S.warn) / 0.35) * glatt((S.warn + S.dauer - t) / 0.4); zu = this.vorTor(0, 0); tempo = S.tempo; const d = Math.hypot(p.x - zu.x, p.z - zu.z); k *= klemm(1.25 - d / 62, 0.35, 1) * (this.imWindschatten(p) ? 0.15 : 1); }
     if (Z === 'ruft' && !this.tot && this.pakt) { const S = W.ruft; k = glatt((t - S.warn) / 0.3) * glatt((S.warn + S.dauer - t) / 0.25); zu = this.p; tempo = S.tempo; const d = Math.hypot(p.x - zu.x, p.z - zu.z); k *= d < 1.4 ? 0 : 1; }
-    if (this.ich.tot || St.klettern) k = 0; this.zug_ = (this.zug_ || 0) + (k - (this.zug_ || 0)) * Math.min(1, dt * 10); if (this.zug_ > 0.02 && zu) { const x = zu.x - p.x, z = zu.z - p.z, l = Math.hypot(x, z) || 1, w = St.wind ||= { x: 0, z: 0 }; w.x = x / l * tempo * this.zug_; w.z = z / l * tempo * this.zug_; this.windAn = true; } else if (this.windAn) { this.windAn = false; St.wind = null; }
+    if (this.ich.tot || St.klettern) k = 0; this.sogK = (this.sogK || 0) + (k - (this.sogK || 0)) * Math.min(1, dt * 10); if (this.sogK > 0.02 && zu) { const x = zu.x - p.x, z = zu.z - p.z, l = Math.hypot(x, z) || 1, w = St.wind ||= { x: 0, z: 0 }; w.x = x / l * tempo * this.sogK; w.z = z / l * tempo * this.sogK; this.windAn = true; } else if (this.windAn) { this.windAn = false; St.wind = null; }
   }
   imWindschatten(p) { const a = this.T0; return (this.M.steine || []).some(([x, z, r]) => { const dx = p.x - x, dz = p.z - z, ax = x - a.x, az = z - a.z, l = Math.hypot(ax, az), v = (dx * ax + dz * az) / l, q = Math.abs(dx * az - dz * ax) / l; return v > 0 && v < 4.2 && q < r + 0.25; }); }
   luft(dt) {
     const n = this.offeneRinge, Z = this.zustand, soll = this.tot ? (this.ende ? 0.45 : 0.7) : this.wach_ ? [0.3, 0.65, 1][Math.min(n, 2)] : 0; this.wut += (soll - this.wut) * Math.min(1, dt * 0.7); this.tor.wut = this.wut; if (!this.ende) this.tor.sog = Z === 'sog' ? (this.zt < W.sog.warn ? 0.3 * glatt(this.zt / W.sog.warn) : glatt((W.sog.warn + W.sog.dauer - this.zt) / 0.5)) : Z === 'wechsel' ? 0.4 : 0;
-    if (this.tageszeit) { const N = this.nord_ ||= { kraft: 1.3, farben: [new T.Color(), new T.Color()] }; N.farben.forEach((c, i) => c.copy(GRUEN[i]).lerp(KARMIN[i], this.wut)); N.kraft = 1.3 + 0.5 * this.wut; this.tageszeit.nord = N; } this.tor.bild(dt);
+    if (this.tageszeit) { const N = this.nord_ ||= { kraft: 1.3, farben: [new T.Color(), new T.Color()] }; N.farben.forEach((c, i) => c.copy(GRUEN[i]).lerp(KARMIN[i], glatt(this.wut * 2.2 - (i ? 0.1 : 1.1)))); N.kraft = 1.3 + 0.5 * this.wut; this.tageszeit.nord = N; } this.tor.bild(dt);
   }
 
   // ---------- Kurven: Punkte vom Ende der Kette bis ins Tor ----------
@@ -279,9 +282,9 @@ export class LangeKette extends Riese {
     if (s.lage === FORT) { const v = glatt((u - s.fortT) / 2.4), a = s.fortP ||= s.P[0].clone(); if (v >= 1) return null; const e = a.clone().lerp(G, v * v); e.y = Math.max(0.35, e.y * (1 - 0.4 * v)); return { P: [e, e.clone().lerp(G, 0.45).setY(0.4 + 2 * v), G.clone().lerp(e, 0.12).setY(G.y * 0.75), G, Gi], r: 18 }; } s.fortP = null;
     if (s.lage === HAELT) {
       const o = s.f.ort, r = s.f.r, E = this.endeAn(s), vor = o.clone().addScaledVector(r, -1.1), hin = o.clone().addScaledVector(r, 0.9).setY(o.y - 0.12), q = this.schl.find(q => q.i === i), l = G.clone().sub(vor);
-      if (this.tot && !this.ende) { const a = vor.clone().addScaledVector(r, -2.4), h = V(this.p.x, 0, this.p.z), w = glatt(t / 1.4), n = a.clone().lerp(V(G.x, 0, G.z), 0.5), hang = p => p; return { P: [E, hin, vor, a.setY(o.y + (0.4 - o.y) * w), hang(n).setY(Math.max(0.35, o.y * (1 - w))), V(G.x * 0.9, 0.4 + G.y * 0.6 * (1 - w), G.z + 7), V(G.x, G.y * (0.35 + 0.5 * (1 - w)), G.z + 1.2), G, Gi], r: 6 }; }
-      if (this.anStimme || Z === 'wechsel') { const h = this.haken(), z = h.clone().sub(vor).setY(0), d = z.length(); z.normalize(); const m = vor.clone().lerp(h, 0.5).setY(Math.max(3.4, (vor.y + h.y) / 2 - 1.4 + 0.3 * si(u * 1.7))), g = h.clone().lerp(G, 0.42); g.y = Math.max(h.y + 1.5, h.y + (G.y - h.y) * 0.35); return { P: [E, hin, vor, m, h.clone().addScaledVector(z, -0.9).setY(h.y + 0.5), h, h.clone().lerp(g, 0.35).setY(h.y + 0.9), g, G, Gi], r: 13, d }; }
-      const S = W.schlag, haengt = f => { const p = vor.clone().addScaledVector(l, f), h = 2.0 * 4 * f * (1 - f); p.y = Math.max(3.5, vor.y + l.y * f ** 1.3 - h + 0.05 * si(u * 7 + f * 20 + i)); return p; };
+      if (this.tot && !this.ende) { const a = vor.clone().addScaledVector(r, -2.4), h = V(this.p.x, 0, this.p.z), w = glatt(t / 1.4), n = a.clone().lerp(V(G.x, 0, G.z), 0.5), hang = p => { const x = p.x - this.mitte.x, e = Math.hypot(x, p.z - this.mitte.z); if (e < 6) p.x += (x < 0 ? -1 : 1) * 3.6 * (1 - e / 6); return p; }; return { P: [E, hin, vor, a.setY(o.y + (0.4 - o.y) * w), hang(n).setY(Math.max(0.35, o.y * (1 - w))), V(G.x * 0.9, 0.4 + G.y * 0.6 * (1 - w), G.z + 7), V(G.x, G.y * (0.35 + 0.5 * (1 - w)), G.z + 1.2), G, Gi], r: 6 }; }
+      if (this.anStimme || Z === 'wechsel') { const h = this.haken(), z = h.clone().sub(vor).setY(0), d = z.length(); z.normalize(); const bogen = 5.2 + 3.6 * glatt(d / 24) + 0.35 * si(u * 1.3), m = vor.clone().lerp(h, 0.3).setY(vor.y + bogen), m2 = vor.clone().lerp(h, 0.72).setY(Math.max(vor.y, h.y) + bogen * 1.05), g = h.clone().lerp(G, 0.42); g.y = Math.max(h.y + 1.5, h.y + (G.y - h.y) * 0.35); return { P: [E, hin, vor, ...(d > 7 ? [m, m2] : [m]), h.clone().addScaledVector(z, -0.9).setY(h.y + 2.2), h, h.clone().lerp(g, 0.35).setY(h.y + 0.9), g, G, Gi], r: 13, d }; }
+      const S = W.schlag, haengt = f => { const p = vor.clone().addScaledVector(l, f), mitte = r.z > 0.95, h = (mitte ? 0.5 : 2.0) * 4 * f * (1 - f); p.y = Math.max(3.5, vor.y + l.y * f ** (mitte ? 0.8 : 1.3) - h + 0.05 * si(u * 7 + f * 20 + i)); return p; };
       if (!q) return { P: [E, hin, vor, haengt(0.2), haengt(0.45), haengt(0.72), G, Gi], r: 9 };
       const c = q.p, w = q.t, liegt = q.haupt ? S.liegt : S.kurz, x = this.quer(q), hoch = w < S.warn - 0.17 ? glatt(w / (S.warn - 0.35)) : w < S.warn ? 1 - ((w - S.warn + 0.17) / 0.17) ** 2 : 0, oben = 9.5, ab = w > S.warn + liegt ? glatt((w - S.warn - liegt) / S.hebt) : 0, ruht = V(c.x, 0, c.z), n0 = haengt(klemm((c.z - vor.z) / (l.z || 1), 0.1, 0.9));
       const y = w < S.warn ? 0.35 + c.y + (oben) * hoch * (w < 0.3 ? 1 : 1) : c.y + 0.32, k = p => p, m = b(ruht.x, ruht.z); m.y = w < S.warn ? Math.max(y, n0.y * (1 - glatt(w / 0.4))) : m.y; if (ab) m.lerp(n0, ab); if (w < S.warn - 0.17) { const z = glatt(w / 0.55); m.x = n0.x + (c.x - n0.x) * z; m.z = n0.z + (c.z - n0.z) * z; }
@@ -306,7 +309,7 @@ export class LangeKette extends Riese {
   // ---------- Bild ----------
   straengeStellen(dt) {
     const A = V(), kam = this.gegner.kamera?.position || this.mitte, nahAb = this.stufe === 'leicht' ? 9 : 24; let a = 0, b = 0; const PR = 14;
-    for (const s of this.S) {
+    for (const s of this.St) {
       s.bebt = Math.max(0, s.bebt - dt * 1.6); const K = this.kurve(s), P = s.P; if (!K) { s.n = 0; s.frisch = true; continue; }
       // Kurve durch die Punkte, in gleichen Abständen abgegangen
       const Q = K.P, n = Q.length, W_ = this.weg_ ||= Array.from({ length: 220 }, () => V()); let m = 0; const put = (x, y, z) => { if (m < 220) W_[m++].set(x, y, z); };
@@ -324,26 +327,27 @@ export class LangeKette extends Riese {
   posieren(dt) {
     if (!this.stimme) return; this.obj.visible = true; this.straengeStellen(dt); const Z = this.zustand, t = this.zt;
     // Halsringe, Endringe, Leute
-    this.S.forEach((s, i) => {
+    this.St.forEach((s, i) => {
       const h = this.hals[i]; if (s.lage !== HAELT && !h.fall) { this.halsBruch(i); this.leute.loslassen(i); this.tor.zeichen(i, 0); this.fx.funken?.(h.p, { n: 40, farbe: '#ffc27a', tempo: 7 }); this.fx.splitter?.(h.p, { n: 40, farbe: '#4a4c52', tempo: 6, dauer: 1.3, groesse: 0.11 }); this.fx.ring?.(h.p, '#ffb08a', 5, 0.6); this.wackeln(h.p, 9, 50); }
-      const g = s.sprung ? 0.7 + 0.3 * Math.sin(this.uhr * 6) : 0, l = this.ziel['hals' + i].leuchten; h.ganz.traverse(o => { if (o.isMesh && o.material.name !== 'fensterlicht') o.material.emissive.setRGB(0.9 * g + 0.5 * l * l, 0.22 * g + 0.3 * l * l, 0.05 * g + 0.2 * l * l); }); h.ganz.position.copy(h.p).addScaledVector(HOCH, s.sprung ? 0.02 * Math.sin(this.uhr * 40) * Math.exp(-3 * (this.uhr - s.halsT)) : 0);
+      const g = s.sprung ? (0.35 + 0.35 * s.sprung) * 0.7 + 0.3 * Math.sin(this.uhr * 6) : 0, l = this.ziel['hals' + i].leuchten; h.ganz.traverse(o => { if (o.isMesh && o.material.name !== 'fensterlicht') o.material.emissive.setRGB(0.9 * g + 0.5 * l * l, 0.22 * g + 0.3 * l * l, 0.05 * g + 0.2 * l * l); }); h.ganz.position.copy(h.p).addScaledVector(HOCH, s.sprung ? 0.02 * Math.sin(this.uhr * 40) * Math.exp(-3 * (this.uhr - s.halsT)) : 0);
       const e = this.enden[i]; e.visible = s.n > 0; if (s.n > 1) { e.position.copy(s.P[0]).add(E1.copy(s.P[0]).sub(s.P[1]).normalize().multiplyScalar(0.95)); e.quaternion.setFromUnitVectors(ZV, E1); } const q = this.schl.find(q => q.i === i); s.ruck += ((q && q.t < W.schlag.warn + 0.2 ? 0.8 : Z === 'sog' ? 0.55 : 0) + 0.5 * s.bebt - s.ruck) * Math.min(1, dt * 6);
     });
-    this.halsFallen(dt); const kam = this.gegner.kamera?.position || null; this.leute.bild(dt, { enden: this.S.map((s, i) => s.n > 1 ? this.enden[i].position : null), ruck: this.S.map(s => s.ruck), blick: this.ende >= 4 ? V(-30, 8, 200) : this.stimme.da && this.tot ? this.p : this.vorTor(0, 6), kamera: kam });
+    this.halsFallen(dt); const kam = this.gegner.kamera?.position || null; this.leute.bild(dt, { enden: this.St.map((s, i) => s.n > 1 ? this.enden[i].position : null), ruck: this.St.map(s => s.ruck), blick: this.ende >= 4 ? V(-30, 8, 200) : this.stimme.da && this.tot ? this.p : this.vorTor(0, 6), kamera: kam });
     // Glühendes Glied
     let hell = 0; this.glut.forEach((g, i) => {
-      const s = this.S[i], o = this.offenBei(i), an = this.anStimme && i === this.letzte.i, ziel = o || (an ? this.haken() : null); g.an = !!o || an && Z === 'schwach'; g.u += ((g.an ? 1 : an ? 0.34 : 0) - g.u) * Math.min(1, dt * 9 + (dt ? 0 : 1)); let j = -1; if (ziel && s.n) { let d = 1e9; for (let k = 0; k < s.n; k++) { const e = s.P[k].distanceToSquared(ziel); if (e < d) { d = e; j = k; } } g.j = j; } j = g.u > 0.02 ? g.j ?? -1 : -1;
-      const z = this.ziel['glied' + i]; g.o.visible = g.schein.visible = j >= 0 && j < s.n; if (!g.o.visible) return; const p = s.P[j], q = s.P[Math.min(s.n - 1, j + 1)], v = s.P[Math.max(0, j - 1)]; E1.copy(q).sub(v).normalize(); Q1.setFromUnitVectors(ZV, E1); if (j % 2) Q1.multiply(QUER); g.o.position.copy(p); g.o.quaternion.copy(Q1); g.o.scale.setScalar(1.05); g.p.copy(p); const l = 0.88 + 0.12 * Math.sin(this.uhr * 7), tr = z.leuchten; for (const m of g.stoffe) m.emissiveIntensity = g.u * (2.1 * l + 3 * tr * tr); g.uU.value = g.u * (0.85 * l + 0.5 * tr); g.schein.position.copy(p); g.schein.scale.setScalar(3.6 + 0.6 * l); if (kam) g.schein.lookAt(kam); if (g.u > hell) { hell = g.u; this.glutLicht.position.copy(p).setY(p.y + 0.8); }
+      const s = this.St[i], o = this.offenBei(i), an = this.anStimme && i === this.letzte.i, ziel = o || (an ? this.haken() : null); g.an = !!o || an && Z === 'schwach'; g.u += ((g.an ? 1 : an ? 0.34 : 0) - g.u) * Math.min(1, dt * 9 + (dt ? 0 : 1)); let j = -1; if (ziel && s.n) { let d = 1e9; for (let k = 0; k < s.n; k++) { const e = s.P[k].distanceToSquared(ziel); if (e < d) { d = e; j = k; } } g.j = j; } j = g.u > 0.02 ? g.j ?? -1 : -1;
+      const z = this.ziel['glied' + i]; g.o.visible = g.schein.visible = j >= 0 && j < s.n; if (!g.o.visible) return; const p = s.P[j], q = s.P[Math.min(s.n - 1, j + 1)], v = s.P[Math.max(0, j - 1)]; E1.copy(q).sub(v).normalize(); Q1.setFromUnitVectors(ZV, E1); if (j % 2) Q1.multiply(QUER); g.o.position.copy(p); g.o.quaternion.copy(Q1); g.o.scale.setScalar(1.05); g.p.copy(p); const l = 0.88 + 0.12 * Math.sin(this.uhr * 7), tr = z.leuchten; g.uG.value = g.u * (1.0 * l + 1.6 * tr * tr); g.uU.value = g.u * (0.85 * l + 0.5 * tr); g.schein.position.copy(p); g.schein.scale.setScalar(3.6 + 0.6 * l); if (kam) g.schein.lookAt(kam); if (g.u > hell) { hell = g.u; this.glutLicht.position.copy(p).setY(p.y + 0.8); }
     }); this.glutLicht.intensity = hell * 34;
+    if (this.stimmeDa) { this.glutLicht.position.set(this.p.x + 1.1, this.p.y + 1.5, this.p.z + 1.5); this.glutLicht.intensity = 5.5 + 0.5 * Math.sin(this.uhr * 3); }   // der Rest Glut im Eisen, sonst sieht man ihr Gesicht nicht
     // Die Stimme
     const da = (this.anStimme || Z === 'wechsel') || this.tot && this.ende < 5 && !this.stimmeWeg; if (da !== this.stimme.da) this.stimme.zeigen(da); if (da) {
-      const art = this.tot ? 'kniet' : Z === 'hieb' ? (t < W.hieb.warn - W.hieb.flug ? 'holt' : 'hieb') : Z === 'flug' ? (t < W.flug.warn ? 'holt' : 'flug') : Z === 'sturz' ? (t < W.sturz.warn - 0.24 ? 'steigt' : 'sturz') : Z === 'ruft' ? (t < W.ruft.warn + W.ruft.dauer ? 'ruft' : 'hieb') : Z === 'wechsel' ? 'steigt' : 'haengt'; this.stimme.schattenAn = this.tot || Z === 'wechsel' ? 0 : 1;
-      if (this.tot && !this.gast) { this.p.y += (this.boden(this.p.x, this.p.z) - this.p.y) * Math.min(1, dt * 2.4); } this.stimme.bild(dt, { p: this.p, blick: this.blick, art, haken: this.tot ? null : this.haken() });
+      const art = this.stimmeGeht && this.ende ? 'steigt' : this.tot ? (this.liegtDa || this.ende || Math.hypot(this.p.x - this.mitte.x, this.p.z - this.mitte.z) < 0.6 ? 'kniet' : 'haengt') : Z === 'hieb' ? (t < W.hieb.warn - W.hieb.flug ? 'holt' : 'hieb') : Z === 'flug' ? (t < W.flug.warn ? 'holt' : 'flug') : Z === 'sturz' ? (t < W.sturz.warn - 0.24 ? 'steigt' : 'sturz') : Z === 'ruft' ? (t < W.ruft.warn + W.ruft.dauer ? 'ruft' : 'hieb') : Z === 'wechsel' ? 'steigt' : 'haengt'; this.stimme.schattenAn = this.tot || Z === 'wechsel' ? 0 : 1;
+      if (this.tot && !this.gast && !this.ende) { const m = this.mitte, x = m.x - this.p.x, z = m.z - this.p.z, d = Math.hypot(x, z), l = Math.min(d, 5.5 * dt * glatt(this.zt / 0.8)); if (d > 0.01) { this.p.x += x / d * l; this.p.z += z / d * l; } this.p.y += (this.boden(this.p.x, this.p.z) + (d > 1 ? 0.35 : 0) - this.p.y) * Math.min(1, dt * 2.4); this.blick += klemm(wd(0, this.blick), -2 * dt, 2 * dt); this.liegtDa = d < 0.6; } this.stimme.bild(dt, { p: this.p, blick: this.blick, art, kopf: this.stimmeRedet ? -0.55 : 0, haken: this.tot && (this.ende || Math.hypot(this.p.x - this.mitte.x, this.p.z - this.mitte.z) < 0.6) ? null : this.haken() });
     }
     this.zeichnen(dt);
   }
   zieleNachfuehren() {
-    const ruht = !this.wach_; this.S.forEach((s, i) => { const h = this.ziel['hals' + i], g = this.ziel['glied' + i], p = this.hals[i].p; h.rumpf.copy(p); h.kopf.copy(p); h.p.set(p.x, s.f.y, p.z); h.zu = ruht || s.lage !== HAELT || this.offeneRinge >= 2; const q = this.glut[i].p; g.zu = ruht || !this.trifft(i); if (!g.zu) { this.anker[i].position.copy(q); this.anker[i].updateMatrixWorld(true); g.rumpf.copy(q); g.kopf.copy(q); const y = this.boden(q.x, q.z); g.p.set(q.x, q.y - y < 2.6 ? y : q.y - 0.6, q.z); } });
+    const ruht = !this.wach_; this.St.forEach((s, i) => { const h = this.ziel['hals' + i], g = this.ziel['glied' + i], p = this.hals[i].p; h.rumpf.copy(p); h.kopf.copy(p); h.p.set(p.x, s.f.y, p.z); h.zu = ruht || s.lage !== HAELT || this.offeneRinge >= 2; const q = this.glut[i].p; g.zu = ruht || !this.trifft(i); if (!g.zu) { this.anker[i].position.copy(q); this.anker[i].updateMatrixWorld(true); g.rumpf.copy(q); g.kopf.copy(q); const y = this.boden(q.x, q.z); g.p.set(q.x, q.y - y < 2.6 ? y : q.y - 0.6, q.z); } });
   }
 
   // ---------- Warnzeichen, Staub, Töne (zeichnet jeder selbst) ----------
@@ -359,7 +363,7 @@ export class LangeKette extends Riese {
     }
     if (dt > 0) this.spuren(dt); this.leisteZeichnen(dt);
   }
-  leisteZeichnen(dt) { super.leisteZeichnen(dt); this.S.forEach((s, i) => { const q = this.punkte[i]; if (q) q.className = s.lage !== HAELT || this.tot ? 'weg' : s.sprung ? 'halb' : ''; }); }
+  leisteZeichnen(dt) { super.leisteZeichnen(dt); this.St.forEach((s, i) => { const q = this.punkte[i]; if (q) q.className = s.lage !== HAELT || this.tot ? 'weg' : s.sprung ? 'halb' : ''; }); }
   // Aufschläge nach dem Stand, damit Gäste dasselbe sehen
   spuren(dt) {
     const Z = this.zustand, t = this.zt, vor = this.ztVor?.[0] === Z ? this.ztVor[1] : -1, bei = s => vor < s && t >= s && t - s < 0.35; this.ztVor = [Z, t]; const krach = (p, gr, wack, name = 'lk_schlag') => { this.fx.rauch?.(p.clone().setY(p.y + 0.3), { n: Math.round(10 * gr), farbe: '#cfdbe4', groesse: 1.7 * gr, dauer: 1.5, tempo: 2.6 * gr }); this.fx.splitter?.(p.clone().setY(p.y + 0.1), { n: Math.round(30 * gr), farbe: '#a9c6d2', tempo: 7 * gr, dauer: 1.1, groesse: 0.12, stoff: 'wasser' }); this.eis.splitter.werfen(p.clone().setY(p.y + 0.05), 1.6 * gr, Math.round(26 * gr), 1.1, p.y); toene.spiele(name, { p, pegel: 1.0 + 0.2 * gr }); this.wackeln(p, wack, 34); };
@@ -385,10 +389,10 @@ export class LangeKette extends Riese {
 
   // ---------- Stand für die Gäste ----------
   standMehr() {
-    const v = q => [r2(q.x), r2(q.y), r2(q.z)], e = { n: this.S.map(s => [s.lage, s.sprung]), a: this.akt, E: this.eis.stand(), x: this.ende, i: r2(this.richt || 0), L: r2(this.liegt || 0), A: this.letzteA }; if (this.schl.length) e.S = this.schl.map(s => [s.i, r2(s.t), s.haupt ? 1 : 0, ...v(s.p)]); if (this.ort) e.o = [...v(this.ort.von || this.ort), r2(this.ort.b ?? -9)]; if (this.von) e.v = v(this.von); if (this.bogen) e.w = this.bogen.map(r2); if (this.echo.length) e.h = this.echo.map(q => [q.id, q.a, r2(q.t), ...v(q.p), r2(q.r), r2(q.b || 0), r2(q.l || 0)]); if (this.wellen.length) e.W = this.wellen.map(w => [...v(w.mitte), r2(w.t)]); return e;
+    const v = q => [r2(q.x), r2(q.y), r2(q.z)], e = { n: this.St.map(s => [s.lage, s.sprung]), a: this.akt, E: this.eis.stand(), x: this.ende, i: r2(this.richt || 0), L: r2(this.liegt || 0), A: this.letzteA }; if (this.schl.length) e.S = this.schl.map(s => [s.i, r2(s.t), s.haupt ? 1 : 0, ...v(s.p)]); if (this.ort) e.o = [...v(this.ort.von || this.ort), r2(this.ort.b ?? -9)]; if (this.von) e.v = v(this.von); if (this.bogen) e.w = this.bogen.map(r2); if (this.echo.length) e.h = this.echo.map(q => [q.id, q.a, r2(q.t), ...v(q.p), r2(q.r), r2(q.b || 0), r2(q.l || 0)]); if (this.wellen.length) e.W = this.wellen.map(w => [...v(w.mitte), r2(w.t)]); return e;
   }
   standLesen(e) {
-    e.n.forEach(([l, sp], i) => { const s = this.S[i]; if (l !== s.lage) { if (l === LOSE) s.aufT = this.uhr; if (l === FORT) s.fortT = this.uhr; s.lage = l; } if (sp > s.sprung) s.halsT = this.uhr; s.sprung = sp; }); this.akt = e.a; this.richt = e.i; this.liegt = e.L; this.letzteA = e.A; this.eis.folgen(e.E); this.bogen = e.w || this.bogen; this.von = e.v ? V(...e.v) : this.von; this.ort = e.o ? (e.o[3] > -8 ? { von: V(e.o[0], e.o[1], e.o[2]), b: e.o[3] } : V(e.o[0], e.o[1], e.o[2])) : null;
+    e.n.forEach(([l, sp], i) => { const s = this.St[i]; if (l !== s.lage) { if (l === LOSE) s.aufT = this.uhr; if (l === FORT) s.fortT = this.uhr; s.lage = l; } if (sp > s.sprung) s.halsT = this.uhr; s.sprung = sp; }); this.akt = e.a; this.richt = e.i; this.liegt = e.L; this.letzteA = e.A; this.eis.folgen(e.E); this.bogen = e.w || this.bogen; this.von = e.v ? V(...e.v) : this.von; this.ort = e.o ? (e.o[3] > -8 ? { von: V(e.o[0], e.o[1], e.o[2]), b: e.o[3] } : V(e.o[0], e.o[1], e.o[2])) : null;
     const alt = this.schl; this.schl = (e.S || []).map(q => { const a = alt.find(s => s.i === q[0] && s.t <= q[1] + 0.3); return { i: q[0], t: q[1], haupt: !!q[2], p: V(q[3], q[4], q[5]), da: true, bild: a?.bild }; }); const alteE = this.echo; this.echo = (e.h || []).map(q => ({ id: q[0], a: q[1], t: q[2], p: V(q[3], q[4], q[5]), r: q[6], b: q[7], l: q[8], da: true, bild: alteE.find(x => x.id === q[0])?.bild })); this.wellen = (e.W || []).map(q => ({ mitte: V(q[0], q[1], q[2]), t: q[3], getroffen: new Set() })); if (e.x && !this.ende) this.schliessen();
   }
   folgen(dt) { super.folgen(dt); for (const s of this.schl) s.t += dt; for (const s of this.echo) s.t += dt; for (const s of this.wellen) s.t += dt; const h = this.ich?.fuss; if (h) this.zielP = h; }

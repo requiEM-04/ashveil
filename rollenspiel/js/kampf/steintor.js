@@ -15,13 +15,16 @@ const KALT = new T.Color('#3fc9b0'), ROT = new T.Color('#e02a3c');
 export class Steintor {
   constructor({ szene, m, teil, fern = [], stufe }) {
     Object.assign(this, { m, stufe }); this.mitte = V(...m.p); this.gruppe = new T.Group(); this.gruppe.name = 'steintor'; const { uniform } = T.TSL;
-    this.U = { zeit: uniform(0), offen: uniform(1), wut: uniform(0), sog: uniform(0), hell: uniform(1) }; this.offen = 1; this.wut = 0; this.sog = 0; this.dreht = 0;
+    this.U = { zeit: uniform(0), offen: uniform(1), wut: uniform(0), sog: uniform(0), hell: uniform(1), kipp: uniform(0) }; this.offen = 1; this.wut = 0; this.sog = 0; this.dreht = 0;
     this.nachtBauen(); if (stufe !== 'leicht') this.spiegelBauen(); this.zeichenBauen(teil); this.sogBauen(); if (fern.length) this.fernBauen(fern);
     this.licht = new T.PointLight('#4fcfb4', 0, 46, 1.35); this.licht.position.set(m.p[0], m.p[1] - 1.5, m.p[2] + 6.5); this.gruppe.add(this.licht); szene.add(this.gruppe); this.bild(0);
   }
+  wutBei(ort) { return T.TSL.smoothstep(-0.07, 0.07, this.U.wut.mul(1.5).sub(0.2).sub(ort)); }
   // Farbe der Nacht an der Stelle q (Mitte 0, Rand 1), Blick s = Steigung der Sehlinie (x, y je Meter Tiefe, in Halbmessern). grob: für die Spiegelung
   nacht(q, s, grob = false) {
-    const { vec2, vec3, float, length, texture, sin, cos, fract, floor, dot, color, mix, smoothstep, exp } = T.TSL, { zeit, wut, sog } = this.U, N = rauschen(), l = length(q);
+    const { vec2, vec3, float, length, texture, sin, cos, fract, floor, dot, color, mix, smoothstep, exp } = T.TSL, { zeit, sog } = this.U, N = rauschen(), l = length(q);
+    // Das Rot frisst sich von der Mitte her durch die Schleier (gemischt gäbe Grün und Rot nur Grau)
+    const wut = this.wutBei(texture(N, q.mul(0.23).add(vec2(zeit.mul(0.006), 0.3))).r.sub(0.5).mul(1.1).add(l.mul(0.62)));
     const dreh = (w, v) => vec2(v.x.mul(cos(w)).sub(v.y.mul(sin(w))), v.x.mul(sin(w)).add(v.y.mul(cos(w)))), tief = d => q.add(s.mul(d));
     const kalt = mix(color('#0f8f7a'), color('#b01424'), wut), licht = mix(color('#8ff0d4'), color('#ff9a86'), wut);
     // Schleier: zwei Lagen, die sich zur Mitte hin aufwickeln
@@ -41,10 +44,10 @@ export class Steintor {
     const { uv, positionWorld, cameraPosition, normalize, vec2, float, length, smoothstep, texture, atan, max } = T.TSL, { m, U } = this, r = m.r, q = uv().sub(0.5).mul(2), N = rauschen();
     const blick = normalize(positionWorld.sub(cameraPosition)), s = blick.xy.div(max(blick.z.abs(), 0.16)), l = length(q), rand = texture(N, vec2(atan(q.y, q.x).mul(0.32), U.zeit.mul(0.05))).g.sub(0.5).mul(0.10).mul(U.offen.oneMinus().mul(4).min(1)), innen = U.offen.mul(1.02).add(rand);
     const st = new T.MeshBasicNodeMaterial({ name: 'tornacht', transparent: true, fog: false, side: T.DoubleSide }), kante = smoothstep(0.10, 0.0, l.sub(innen).abs()).mul(U.offen.oneMinus().mul(6).min(1)).mul(U.offen.mul(9).min(1));
-    st.colorNode = this.nacht(q.div(max(U.offen, 0.05)), s).mul(U.hell).add(T.TSL.mix(T.TSL.color('#c8ffee'), T.TSL.color('#ffd0b0'), U.wut).mul(kante).mul(2.4)); st.opacityNode = smoothstep(0.012, -0.012, l.sub(innen)).max(kante); st.toneMapped = false;
+    st.colorNode = this.nacht(q.div(max(U.offen, 0.05)), s).mul(U.hell).add(T.TSL.mix(T.TSL.color('#c8ffee'), T.TSL.color('#ffd0b0'), U.kipp).mul(kante).mul(2.4)); st.opacityNode = smoothstep(0.012, -0.012, l.sub(innen)).max(kante); st.toneMapped = false;
     const o = this.scheibe = new T.Mesh(new T.CircleGeometry(r, 72), st); o.position.set(...m.p); o.renderOrder = 1; this.gruppe.add(o);
     // Hof: Licht auf der Felswand dahinter und in der Luft davor
-    const plus = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, hof = new T.MeshBasicNodeMaterial({ name: 'torhof', ...plus }), e = float(1).sub(length(uv().sub(0.5)).mul(2)).max(0), f = T.TSL.mix(T.TSL.color('#1f9f8a'), T.TSL.color('#d01c30'), U.wut);
+    const plus = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, hof = new T.MeshBasicNodeMaterial({ name: 'torhof', ...plus }), e = float(1).sub(length(uv().sub(0.5)).mul(2)).max(0), f = T.TSL.mix(T.TSL.color('#1f9f8a'), T.TSL.color('#d01c30'), U.kipp);
     hof.colorNode = f.mul(e.mul(e).mul(e)).mul(U.offen).mul(U.sog.mul(0.5).add(1)).mul(0.85); for (const [z, gr] of [[-2.4, 2.5], [2.6, 1.9]]) { const h = new T.Mesh(new T.CircleGeometry(r * gr, 48), hof); h.position.set(m.p[0], m.p[1], m.p[2] + z); h.renderOrder = z < 0 ? 0 : 3; this.gruppe.add(h); if (z > 0) { h.material = hof.clone(); h.material.colorNode = f.mul(e.mul(e)).mul(U.offen).mul(U.sog.mul(1.2).add(0.7)).mul(0.13); } }
   }
   // Das Eis davor ist schwarz und glatt: Der gespiegelte Blick trifft das Tor, dort liegt dessen Bild
@@ -53,11 +56,11 @@ export class Steintor {
     const st = new T.MeshBasicNodeMaterial({ name: 'torspiegel', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), w = positionWorld, blick = normalize(w.sub(cameraPosition)), rau = texture(N, w.xz.mul(0.09)).rg.sub(0.5).mul(0.10).add(texture(N, w.xz.mul(0.61)).rg.sub(0.5).mul(0.035));
     const r = normalize(vec3(blick.x.add(rau.x), blick.y.abs(), blick.z.add(rau.y.mul(0.4)))), t = float(m.p[2]).sub(w.z).div(r.z.min(-0.02)), h = w.add(r.mul(t)), q = h.xy.sub(vec2(m.p[0], m.p[1])).div(m.r), l = length(q), s = r.xy.div(max(r.z.abs(), 0.16));
     const drin = smoothstep(U.offen.add(0.03), U.offen.sub(0.05), l), schein = smoothstep(2.1, 0.95, l).mul(U.offen), zu = step(0.02, r.z.negate()), flach = float(1).sub(blick.y.abs()), fresnel = flach.mul(flach).mul(flach).mul(0.72).add(0.10), glatt = bild ? texture(bild, vec2(w.x.sub(x0).div(x1 - x0), w.z.sub(z0).div(z1 - z0))).r : float(1), riss = texture(N, w.xz.mul(0.31)).b;
-    st.colorNode = this.nacht(q, s, true).mul(drin).mul(1.25).add(mix(color('#1f9f8a'), color('#d01c30'), U.wut).mul(schein.mul(schein)).mul(drin.oneMinus()).mul(0.34)).mul(fresnel).mul(zu).mul(smoothstep(0.35, 0.9, glatt)).mul(riss.mul(0.7).add(0.65)).mul(U.hell);
+    st.colorNode = this.nacht(q, s, true).mul(drin).mul(1.25).add(mix(color('#1f9f8a'), color('#d01c30'), U.kipp).mul(schein.mul(schein)).mul(drin.oneMinus()).mul(0.34)).mul(fresnel).mul(zu).mul(smoothstep(0.35, 0.9, glatt)).mul(riss.mul(0.7).add(0.65)).mul(U.hell);
     const o = this.spiegel = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), st); o.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); o.renderOrder = 2; this.gruppe.add(o);
   }
   zeichenBauen(teil) {
-    this.Z = [0, 1, 2].map(k => { const o = teil('torzeichen_' + k), u = T.TSL.uniform(1), st = new T.MeshBasicNodeMaterial({ name: 'torzeichen', fog: false }); st.colorNode = T.TSL.mix(T.TSL.color('#7fe8cc'), T.TSL.color('#ff3a40'), this.U.wut).mul(u.mul(1.5).add(0.03)); st.toneMapped = false; o.traverse(q => { if (q.isMesh) { q.material = st; q.castShadow = false; } }); o.position.set(this.m.p[0], 0, this.m.p[2]); o.scale.setScalar(this.m.gr); this.gruppe.add(o); return { o, u, an: 1, soll: 1 }; });
+    this.Z = [0, 1, 2].map(k => { const o = teil('torzeichen_' + k), u = T.TSL.uniform(1), st = new T.MeshBasicNodeMaterial({ name: 'torzeichen', fog: false }); st.colorNode = T.TSL.mix(T.TSL.color('#7fe8cc'), T.TSL.color('#ff3a40'), this.U.kipp).mul(u.mul(1.5).add(0.03)); st.toneMapped = false; o.traverse(q => { if (q.isMesh) { q.material = st; q.castShadow = false; } }); o.position.set(this.m.p[0], 0, this.m.p[2]); o.scale.setScalar(this.m.gr); this.gruppe.add(o); return { o, u, an: 1, soll: 1 }; });
   }
   zeichen(k, an) { this.Z[k].soll = an; }
   sogBauen() {
@@ -76,11 +79,11 @@ export class Steintor {
     m.positionNode = o.xyz.add(re.mul(positionGeometry.x.mul(o.w))).sub(ho.mul(positionGeometry.y.mul(o.w))); m.colorNode = f.mul(exp(q.mul(-4.2)).mul(smoothstep(1, 0.4, q)).mul(1.5).add(smoothstep(0.16, 0.03, q).mul(1.7))).mul(T.TSL.sin(this.U.zeit.mul(5).add(o.x)).mul(0.08).add(0.95)); m.toneMapped = false; const s = new T.Mesh(g, m); s.frustumCulled = false; s.renderOrder = 4; this.gruppe.add(s);
   }
   // Farbe des Lichts und der Funken gerade
-  farbe(ziel = new T.Color()) { return ziel.copy(KALT).lerp(ROT, this.wut); }
+  farbe(ziel = new T.Color()) { return ziel.copy(KALT).lerp(ROT, this.U.kipp.value); }
   bild(dt) {
-    const U = this.U; U.zeit.value += dt; this.lauf.value = (this.lauf.value + dt * (0.07 + 0.42 * this.sog)) % 4096; U.offen.value = klemm(this.offen, 0, 1); U.sog.value += (this.sog - U.sog.value) * Math.min(1, dt * 4 + (dt ? 0 : 1)); U.wut.value += (this.wut - U.wut.value) * Math.min(1, dt * 1.2 + (dt ? 0 : 1));
+    const U = this.U; U.zeit.value += dt; this.lauf.value = (this.lauf.value + dt * (0.07 + 0.42 * this.sog)) % 4096; U.offen.value = klemm(this.offen, 0, 1); U.sog.value += (this.sog - U.sog.value) * Math.min(1, dt * 4 + (dt ? 0 : 1)); U.wut.value += (this.wut - U.wut.value) * Math.min(1, dt * 1.2 + (dt ? 0 : 1)); { const k = klemm((U.wut.value - 0.42) / 0.4, 0, 1); U.kipp.value = k * k * (3 - 2 * k); }
     const auf = this.offen > 0.004; this.scheibe.visible = this.faeden.visible = auf; if (this.spiegel) this.spiegel.visible = auf; const t = U.zeit.value;
     for (const [k, z] of this.Z.entries()) { z.an += (z.soll * (auf ? 1 : 0) - z.an) * Math.min(1, dt * 1.6 + (dt ? 0 : 1)); z.u.value = z.an * (0.82 + 0.18 * Math.sin(t * 1.3 + k * 2.1)) * (1 + 0.6 * U.sog.value); }
-    this.farbe(this.licht.color); this.licht.intensity = (auf ? 1 : 0) * this.offen * (150 + 110 * U.sog.value) * (0.93 + 0.07 * Math.sin(t * 2.3));
+    this.farbe(this.licht.color); this.licht.intensity = (auf ? 1 : 0) * this.offen * (82 + 70 * U.sog.value) * (0.93 + 0.07 * Math.sin(t * 2.3));
   }
 }

@@ -1,6 +1,6 @@
 // Die Stimme (Kaltfjord, Insel 26): ein Mensch, der an der letzten Kette hängt wie eine Puppe an Fäden. Hedda, oder Ilka, wenn man sie fortgeschickt hat.
 // Ihr Schatten liegt nicht dort, wo sie ist, sondern wo sie vor S.spaeter Sekunden war. In ihm stehen Sterne. Er macht alles nach, auch die Hiebe.
-//   await laden(loader)     bild(dt, { p, blick, art, t, haken, kamera })   p: Punkt auf dem Eis unter ihr (y = Höhe der Füße), haken: wo die Fäden an der Kette hängen
+//   await laden(loader)     bild(dt, { p, blick, art, haken, kopf })   p: Punkt auf dem Eis unter ihr (y = Höhe der Füße), haken: wo die Fäden an der Kette hängen, kopf: hebt (−) oder senkt den Blick
 //   art: 'haengt' | 'holt' | 'hieb' | 'flug' | 'steigt' | 'sturz' | 'ruft' | 'kniet'          zeigen(an), schattenAn (0 … 1)
 // Körper: kriecher.js, Fäden: kette.js. Der Schatten ist ein zweiter Körper mit derselben Haltung von vorhin, flach aufs Eis gelegt.
 import * as T from 'drei';
@@ -49,9 +49,9 @@ export class Stimme {
     const f = OBEN.clone().multiplyScalar(c).addScaledVector(vorn, s).addScaledVector(links, roll).normalize(), n = vorn.clone().multiplyScalar(-c).addScaledVector(OBEN, s).normalize(); n.addScaledVector(f, -n.dot(f)).normalize(); const hd = q.h.map(an), fs = q.f.map(an), kp = q.neig + q.kopf;
     const zu = i => hd[i].clone().sub(H).setY(hd[i].y - H.y - 0.5).normalize(); K.stellen({ p: H, f, n, haende: hd, fuesse: fs, haltN: [n, n, OBEN, OBEN], schau: vorn.clone().multiplyScalar(Math.cos(kp)).addScaledVector(OBEN, -Math.sin(kp)).addScaledVector(links, 0.2 * roll), kruemm: 0.10 + 0.12 * Math.max(0, q.neig), roll: 0, seite: roll, finger: [zu(0), zu(1)], stand: { vorn: q.kniet > 0.5 ? OBEN.clone().multiplyScalar(-0.4).addScaledVector(vorn, 0.6).normalize() : vorn, hoch: OBEN, zehen: -0.9 * (1 - q.kniet) } }); return hd;
   }
-  bild(dt, { p, blick, art = 'haengt', haken = null, kamera = null }) {
+  bild(dt, { p, blick, art = 'haengt', haken = null, kopf = 0 }) {
     if (!this.da) return; this.uhr += dt; this.zeitU.value += dt; const Z = POSE[art] || POSE.haengt, u = this.uhr, k = 1 - Math.exp(-dt * (TEMPO[art] || 8)), kopie = a => a.map(x => [...x]);
-    const q = this.q ||= { h: kopie(Z.h), f: kopie(Z.f), neig: Z.neig, kopf: Z.kopf, hoch: Z.hoch, kniet: art === 'kniet' ? 1 : 0 }; for (const n of ['h', 'f']) q[n].forEach((a, i) => a.forEach((x, j) => { a[j] += (Z[n][i][j] - x) * k; })); for (const n of ['neig', 'kopf', 'hoch']) q[n] += (Z[n] - q[n]) * k; q.kniet += ((art === 'kniet' ? 1 : 0) - q.kniet) * k;
+    const q = this.q ||= { h: kopie(Z.h), f: kopie(Z.f), neig: Z.neig, kopf: Z.kopf, hoch: Z.hoch, kniet: art === 'kniet' ? 1 : 0 }; for (const n of ['h', 'f']) q[n].forEach((a, i) => a.forEach((x, j) => { a[j] += (Z[n][i][j] - x) * k; })); for (const n of ['neig', 'kopf', 'hoch']) q[n] += (Z[n] + (n === 'kopf' ? kopf : 0) - q[n]) * k; q.kniet += ((art === 'kniet' ? 1 : 0) - q.kniet) * k;
     const los = 1 - q.kniet, ruck = Math.sin(u * 2.1) + 0.5 * Math.sin(u * 5.3 + 1), w = { ...q, h: q.h.map(([l, h, v], i) => [l + 0.03 * los * Math.sin(u * 3.1 + i * 2), h + 0.05 * los * Math.sin(u * 2.3 + i * 1.7) + 0.02 * los * Math.sign(Math.sin(u * 4.7 + i)), v]), f: q.f.map(([l, h, v], i) => [l + 0.03 * los * Math.sin(u * 1.7 + i), h, v + 0.10 * los * Math.sin(u * 1.9 + i * 2.6)]), kopf: q.kopf + 0.07 * ruck * los };
     const ort = V(p.x, p.y + 0.05 * los * Math.sin(u * 1.6), p.z), hd = this.setzen(this.K, ort, blick, w, 0.06 * ruck * los); this.held.stufeWaehlen?.(); if (dt > 0) this.held.tuchBild(dt); this.haende = hd;
     // Schatten von vorhin
