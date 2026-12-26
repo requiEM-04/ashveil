@@ -980,6 +980,7 @@ async function start() {
   if (window.__tg) Object.assign(window.__tg, { feldzug, ansprechen, tafeln });
   // Handy: Stick, Knöpfe und Blick mit den Fingern (nach dem Feldzug, der Heiltrank gehört zu den Knöpfen)
   const finger = globalThis.HANDY?.an ? new (await import('./touch.js?v=n0.131')).Finger({ eingabe, kam, waffen, steuerung, tafeln, anzeige }) : null;
+  if (finger && boss?.hinaus) finger.hinaus = p => boss.hinaus(p);
   if (window.__tg) window.__tg.finger = finger;
 
   grafik.r.setAnimationLoop(() => {

@@ -173,7 +173,7 @@ export class Tageszeit {
     }
     LUFT.gestirn.value.copy(g.sonnenRichtung);
     if (polar && nachts < 0.98) LUFT.gestirn.value.setY(LUFT.gestirn.value.y * (0.12 + 0.88 * nachts) * (1 - M) + (-0.03 + 0.155 * M) * M).normalize();   // der Schein steht am Horizont
-    LUFT.scheibe.value = polar ? M : 1; LUFT.nord.value = st?.nordlicht ? (this.nord?.kraft ?? st.nordlicht) * (0.06 + 0.94 * nachts) * (1 - M) : 0;
+    LUFT.scheibe.value = polar ? M : 1; LUFT.morgen.value = M; LUFT.nord.value = st?.nordlicht ? (this.nord?.kraft ?? st.nordlicht) * (0.06 + 0.94 * nachts) * (1 - M) : 0;
     if (st?.nordlicht) { const f = this.nord?.farben || st.nordFarben; LUFT.nordUnten.value.set(f?.[0] || '#3fe08a'); LUFT.nordOben.value.set(f?.[1] || '#7a3fd0'); }
     GEGENLICHT.value.copy(c.licht).multiplyScalar(staerke * (1 - 0.7 * nachts));
     LAUBTON.value.setRGB(0.86, 0.9, 0.94).multiplyScalar(1 - 0.42 * nachts);

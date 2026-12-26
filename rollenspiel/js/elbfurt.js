@@ -234,7 +234,8 @@ function bodenMaterial(stufe, land = false) {
     if (REGION.schnee) {
       // Blankes Eis: glatt, wo keine Risse und kein Reif sind; der Himmel mit dem Nordlicht steht darin
       const eis = smoothstep(0.35, 0.8, anteil.gras).toVar(), blank = smoothstep(0.42, 0.12, quer.z).mul(eis).toVar();
-      rauheit.assign(mix(rauheit, quer.z.add(fern.mul(0.12)).clamp(0.12, 0.95), eis));
+      // Morgensonne flach über dem Eis (Insel 26): spiegelglatt stand sie als weißer Fleck vor den Leuten im Rat, rauer liegt sie als Bahn darauf
+      rauheit.assign(mix(rauheit, max(quer.z.add(fern.mul(0.12)).clamp(0.12, 0.95), LUFT.morgen.mul(0.6)), eis));
       normale.xz.mulAssign(eis.mul(0.7).oneMinus());
       const r = normalize(vec3(blick.x.add(normale.x.mul(0.10)), blick.y.abs().add(0.01), blick.z.add(normale.z.mul(0.10)))).toVar(), f5 = flach.mul(flach).mul(flach).mul(flach).mul(0.62).add(0.05);
       spiegelung.assign(vec3(0));
@@ -296,9 +297,11 @@ const wellenTextur = () => dauerBild('wellen', () => {
 
 // ---------- Gelände-Kacheln (höchstens 256 × 256 Felder) aus der Höhenkarte, Normalen aus der Höhe ----------
 // hoehe.luecken [Zeile, erste Spalte, letzte Spalte, …]: Diese Felder werden nicht gezeichnet, dort steht die gebaute Felswand davor. Die Kollision behält sie
+// hoehe.saum [Zeile, erste Spalte, letzte Spalte, …]: Felder, in die man vom Boden aus noch hineinsieht, weil die Wand knapp daneben endet. Dort läuft der Boden eben weiter (ohne Kollision), sonst sähe man den hellen Himmel
 function kachel(i0, i1, j0, j1) {
   const h = D.hoehe, n = h.nx, w = i1 - i0 + 1, d = j1 - j0 + 1;
-  const pos = new Float32Array(w * d * 3), nor = new Float32Array(w * d * 3), idx = new Uint32Array((w - 1) * (d - 1) * 6);
+  const saum = []; for (let q = 0, S = h.saum || []; q < S.length; q += 3) if (S[q] >= j0 && S[q] < j1) for (let i = Math.max(i0, S[q + 1]); i <= Math.min(i1 - 1, S[q + 2]); i++) saum.push([i, S[q]]);
+  const n4 = w * d + saum.length * 4, pos = new Float32Array(n4 * 3), nor = new Float32Array(n4 * 3), idx = new Uint32Array(((w - 1) * (d - 1) + saum.length) * 6);
   const H = (i, j) => HQ[Math.max(0, Math.min(h.nz - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
   // Klippen (h.luecken): ohne = Felder, die nicht gezeichnet werden, kante = Ecken an solchen Feldern
   const ohne = new Set(), kante = new Set(), L = h.luecken || [];
@@ -319,6 +322,15 @@ function kachel(i0, i1, j0, j1) {
     const a = j * w + i, b = a + 1, c = a + w, e = c + 1; if (ohne.has((j + j0) * n + i + i0)) continue;
     idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = e;
   }
+  // Höhe einer Ecke: am gezeichneten Boden dessen Höhe, im Fels die tiefste ringsum. Sie hängt nur an der Ecke, so schließen Nachbarn ohne Stufe an
+  const unten = (i, j) => {
+    for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (!ohne.has((j + b) * n + i + a)) { const e = [H(i + a, j + b), H(i + a + 1, j + b), H(i + a, j + b + 1), H(i + a + 1, j + b + 1)]; if (Math.max(...e) - Math.min(...e) < 1.5) return H(i, j); }
+    let m = 1e9; for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) m = Math.min(m, H(i + a, j + b)); return m;
+  };
+  saum.forEach(([i, j], q) => {
+    const a = w * d + q * 4; for (let e = 0; e < 4; e++) { const o = (a + e) * 3, x = i + (e & 1), z = j + (e >> 1); pos[o] = h.x0 + x * h.raster; pos[o + 1] = unten(x, z); pos[o + 2] = h.z0 + z * h.raster; nor[o + 1] = 1; }
+    idx[k++] = a; idx[k++] = a + 2; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + 2; idx[k++] = a + 3;
+  });
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('normal', new T.BufferAttribute(nor, 3));
@@ -1416,7 +1428,12 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   // weitere Punktlichter der Insel (marker.lichter [{ p, farbe, staerke, weite, name }], Insel 4: Ritualkreis, Kerzen im Archiv): ab „mittel“.
   // an (0 … 1) am Marker dimmt das Licht (Insel 7: kampf/apsis.js löscht die Glut des Tors)
   // Auf „leicht“ (rote Lichter schwächer, sie malten den Ritualkreis rosa) leuchten sie als Schein über die Szenentiefe: ohne sie standen Gruft, Archiv und Krypta dort ohne Kerzenlicht
-  if (stufe === 'leicht') for (const l of D.marker.lichter || []) stellen.dazu({ p: new T.Vector3().fromArray(l.p), m: l, schein: { st: l.schein ?? (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 1.7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
+  // Steht eins an einem Lagerfeuer (die Herde auf Insel 24), übernimmt dessen Punktlicht die Stärke: Scheine vervielfachen sich, wo sie sich überlagern, drei so nah beieinander malten die Halle grell orange
+  if (stufe === 'leicht') for (const l of D.marker.lichter || []) {
+    const p = new T.Vector3().fromArray(l.p), herd = lichter.find(q => q.L.position.distanceTo(p) < 2.5);
+    if (herd) { herd.grund += l.staerke ?? 5; continue; }
+    stellen.dazu({ p, m: l, schein: { st: l.schein ?? (l.staerke ?? 5) * (/^#[a-f0-9]{2}[0-3]/i.test(l.farbe || '') ? 0.12 : l.innen ? 1.7 : 1.5), weite: (l.weite ?? 12) * 0.8, farbe: l.farbe || '#ff9a4a', hoch: 0, innen: l.innen } });
+  }
   else for (const l of D.marker.lichter || []) {
     const L = new T.PointLight(l.farbe || '#ff8a3c', l.staerke ?? 5, l.weite ?? 12, 1.6);
     L.position.fromArray(l.p);

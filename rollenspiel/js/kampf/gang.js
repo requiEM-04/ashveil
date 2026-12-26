@@ -53,6 +53,12 @@ export class Gang {
   get feuerAn() { return !!this.F?.an; }
   get p() { return this.zug_?.p || this.mitte; }
   get zieht() { return this.fahrten?.findIndex(f => f.lage === 1 || f.lage === 2) ?? -1; }   // welche Fahrt gerade läuft
+  // Steht p in einer Nische, während er vorbeizieht: Blickwinkel hinaus auf seine Bahn (touch.js), sonst null
+  hinaus(p) {
+    const f = this.fahrten?.[this.zieht], n = f?.m.nischen?.find(n => Math.hypot(p.x - n.p[0], p.z - n.p[2]) < n.r + 0.3); if (!n) return null;
+    if (n.hinaus == null) { const q = f.m.bahn.reduce((a, b) => (Math.hypot(b[0] - n.p[0], b[2] - n.p[2]) < Math.hypot(a[0] - n.p[0], a[2] - n.p[2]) ? b : a)); n.hinaus = Math.atan2(n.p[0] - q[0], n.p[2] - q[2]); }
+    return n.hinaus;
+  }
   G(i) { return this.gegner.gruppen?.[i]; }
   melden(w) { const [text, unter] = WORTE[w]; this.gegner.meldung = { text, unter }; }
   einmal(w) { if (this.gesagt.has(w)) return; this.gesagt.add(w); this.melden(w); }

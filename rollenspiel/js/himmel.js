@@ -21,6 +21,7 @@ export const LUFT = {
   sicht: uniform(170),                                // Meter, nach denen gut 60 % der Farbe Dunst sind
   deckel: uniform(0.94),                              // ganz ferne Berge bleiben als Schattenriss
   talBoden: uniform(-2), talHoehe: uniform(4), talDichte: uniform(0), zeit: uniform(0),
+  morgen: uniform(0),                                 // Insel 26: 0 … 1, die Sonne kommt über den Rand (tageszeit.js)
   scheibe: uniform(1),                                // 0: die Sonne bleibt unter dem Horizont, nur ihr Schein steht im Dunst (Polarnacht)
   nord: uniform(0), nordUnten: uniform(new T.Color('#3fe08a')), nordOben: uniform(new T.Color('#4f3f9c')),   // Nordlicht: Stärke, Farbe am Saum und in den Strahlen
 };

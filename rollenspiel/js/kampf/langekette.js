@@ -96,6 +96,7 @@ export class LangeKette extends Riese {
   endzustand() {
     this.tot = true; this.zustand = 'tot'; this.zt = 99; for (const z of this.alle) z.tot = true; this.liste = []; if (this.karte) this.karte[this.M.merke] = true; const l = 2; this.St.forEach((s, i) => { if (i !== l) { s.lage = FORT; this.halsBruch(i, true); this.leute.loslassen(i, true); this.tor.zeichen(i, 0); } });
     this.p.set(this.mitte.x, 0, this.mitte.z); this.q = this.p.clone(); this.blick = 0; if (this.gemerkt?.('w26_tor')) { this.ende = 5; this.endeT = 99; this.halsBruch(l, true); this.St[l].lage = FORT; this.leute.zeigen(false); this.tor.offen = 0; this.wand.setEnabled(false); this.stimme.zeigen(false); } else { this.stimme.zeigen(true); this.stimme.frei(); }
+    if (!this.gast) for (const G of this.gegner.gruppen || []) { for (const g of G.glieder) this.gegner.schlafen?.(g); G.zustand = 'besiegt'; }   // sonst stehen sie nach dem Neuladen wieder auf dem Eis, wo der Rat wartet
     this.posieren(0); this.colliderNachfuehren();
   }
 
