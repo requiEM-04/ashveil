@@ -20,7 +20,7 @@ import { rauschen } from './brunnen.js?v=n0.130';
 import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
 
 export const W = {
-  titel: 'Die lange Kette', ruht: 'strafft sich wieder', leben: 2800, mehrSpieler: 0.6, xp: 1200, greift: 2.8,
+  titel: 'Die lange Kette', ruht: 'strafft sich wieder', leben: 2800, mehrSpieler: 0.6, xp: 1200, greift: 4.2,
   offen: 1.25, hals: 0.6, kalt: 0.42, gift: 0.75, kugel: 0.95, zauber: 1.15, brand: 0.9,                 // Schaden je Stelle: glühendes Glied, Halsring, letztes Glied, solange es nicht glüht
   kommt: 3.4, atmet: [0.9, 0.55, 0.5],                                                                       // Pause zwischen zwei Angriffen je Abschnitt
   schlag: { warn: 1.35, fest: 0.6, r: 1.95, lang: 5.5, breite: 0.8, schaden: 26, wucht: 2.4, welle: 9, tempo: 9.5, liegt: 2.7, kurz: 1.5, hebt: 0.9, ring: 3.4, bricht: 0.11, braucht: 3 },   // bricht: so viel vom ganzen Leben kostet ein Treffer am Halsring

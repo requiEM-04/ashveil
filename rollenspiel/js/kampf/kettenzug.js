@@ -20,7 +20,7 @@ import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.130';
 
 export const W = {
   titel: 'Der Kettenzug', ruht: 'schleift wieder durch den Berg', leben: 3800, mehrSpieler: 0.6, zweite: 0.45, xp: 850, greift: 1.6,
-  leib: 0.5, glied: 0.32, offen: 1.3, allein: 1.25, gift: 0.75, kugel: 0.95, zauber: 1.35, brand: 0.9, ferne: 0.95,      // Schaden je Stelle; allein: wenn nur noch einer übrig ist; ferne: Kugel und Zauber auf einen Leib, solange er sich verfangen hat
+  leib: 0.5, glied: 0.32, offen: 1.3, allein: 1.25, gift: 0.75, kugel: 0.95, zauber: 1.6, brand: 0.9, ferne: 1.6,      // Schaden je Stelle; allein: wenn nur noch einer übrig ist; ferne: Kugel und Zauber auf einen Leib, solange er sich verfangen hat
   zaeh: [2.0, 1.7, 1.45, 1.25, 1.1, 1, 0.9], wert: 0.075, bruch: 0.035,                                     // so viel hält ein Glied (Anteil am ganzen Leben, vorn mehr), so viel verliert er dazu je Befreitem
   anzahl: 8, groesse: 1.32, erster: 1.5, abstand: 2.25, vorn: 1.45, schritt: 1.5, hoch: 0.62,
   gehen: 3.7, schneller: 0.34, wenden: 2.1, umkreist: 3.6,
@@ -31,7 +31,7 @@ export const W = {
   kreis: { weite: 11, r: 3.35, tempo: 11.5, zieht: 1.05, eng: 1.45, schaden: 34, wucht: 2.4, haelt: 0.8, pause: 17, ab: 5 },
   schwanz: { weite: 3.4, warn: 0.85, fegt: 0.45, schaden: 20, wucht: 2.4, dauer: 1.9, pause: 7, bogen: 1.35 },
   sturz: { klettert: 8.5, sucht: 7, hoechstens: 3.2, warn: 1.25, faellt: 0.58, tempo: 15, r: 2.5, schaden: 32, wucht: 2.8, welle: 11, pause: 22, aus: 8 },
-  greift_: { nach: 4, warn: 1.1, weit: 15, breite: 0.75, schaden: 17, wucht: 3.6, dauer: 1.7, pause: 7 },
+  greift_: { nach: 4, warn: 1.1, weit: 15, breite: 0.75, schaden: 17, wucht: 3.6, dauer: 1.7, pause: 9 },
   verfangen: 3.4, benommen: 1.7, phase: 2.1,
   rest: { dauer: 7.5, erst: 0.9, tempo: 4.6, leben: 0.03 }, faellt: 1.1, tot: 3.2,
 };
