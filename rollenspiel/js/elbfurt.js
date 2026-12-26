@@ -197,6 +197,8 @@ function bodenMaterial(stufe, land = false) {
             const unten = F.sample(q.mul(0.71).add(0.23)).grad(dx.mul(1.6), dy.mul(1.6)).rgb;
             c.assign(c.add(unten.mul(vec3(0.30, 0.46, 0.52)).mul(f.r.oneMinus())));
           }
+          // Schwarzes Eis (regionen.js eisTon): der Grund dunkel, Risse und Reif bleiben hell
+          if (art === 'gras' && REGION.eisTon?.[INSEL]) c.assign(c.mul(mix(vec3(...REGION.eisTon[INSEL]), vec3(0.86, 0.94, 1), smoothstep(0.20, 0.62, f.g))));
           // Auf Felshängen bleibt der Schnee in den Tritten liegen
           if (art === 'fels') c.assign(mix(c, vec3(0.60, 0.65, 0.725), smoothstep(0.50, 0.72, normalWorldGeometry.y.add(f.a.sub(0.5).mul(0.35)).add(g2.g.mul(0.12)))));
         }
