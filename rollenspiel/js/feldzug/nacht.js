@@ -34,8 +34,8 @@ function regen(k, A) {
   };
   return { fallen, schritt(dt) {
     if ((warte -= dt) > 0) return; const kampf = W.imKampf(); warte = zw(kampf ? A.kampf : A.ruhe);
-    const ziele = kampf ? G.liste.filter(g => g.aktiv && !g.tot && g.gr?.zustand === 'kampf' && Math.hypot(g.p.x - F.x, g.p.z - F.z) < 14) : [], g = Math.random() < 0.6 && ziele[Math.floor(Math.random() * ziele.length)];
-    const w = Math.random() * 6.28, d = g ? Math.random() : kampf ? Math.random() * 2 : zw([3, 8]), m = g ? g.p : F, q = new T.Vector3(m.x + Math.sin(w) * d, m.y + 0.8, m.z + Math.cos(w) * d);
+    const ziele = kampf ? G.liste.filter(g => g.aktiv && !g.tot && g.gr?.zustand === 'kampf' && Math.hypot(g.p.x - F.x, g.p.z - F.z) < 14) : [], g = Math.random() < 0.7 && ziele[Math.floor(Math.random() * ziele.length)];
+    const w = Math.random() * 6.28, d = g ? Math.random() : kampf ? zw([0.5, 3]) : zw([3, 8]), m = g ? g.p : F, q = new T.Vector3(m.x + Math.sin(w) * d, m.y + 0.8, m.z + Math.cos(w) * d);
     const p = W.boden(q, 3); if (p) fallen(p);
   } };
 }

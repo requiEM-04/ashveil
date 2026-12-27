@@ -25,7 +25,7 @@ export const heimWert = (rang, zeichen = 0) => rang + 10 * zeichen;
 export const ZEICHEN = [null,
   { id: 'adern', gibt: 0.85, ulti: 0.5, werte: { ulti: 2 }, luft: { wolken: -0.25, sicht: 1.15 } },
   { id: 'glas', gibt: 1.9, nimmt: 1.4, luft: { wolken: -0.6, sicht: 1.5, saett: 0.9 } },
-  { id: 'asche', regen: { ruhe: [3.2, 5.2], kampf: [1.1, 2.1], r: 2.3, warn: 1.4, held: 15, feind: 55 }, luft: { sicht: 0.8, schneefall: 0.7, flocken: { asche: 0.4, wind: [1.6, 0, 1.1] } } },
+  { id: 'asche', regen: { ruhe: [3.2, 5.2], kampf: [1.4, 2.6], r: 2.3, warn: 1.5, held: 12, feind: 60 }, luft: { sicht: 0.8, schneefall: 0.7, flocken: { asche: 0.4, wind: [1.6, 0, 1.1] } } },
   { id: 'durst', gibt: 1.15, werte: { sieg: 20, trank: -1 }, luft: { sicht: 0.9, saett: 1.16, wolken: 0.1 } },
   { id: 'hast', hast: 1.28, werte: { abkling: 0.33, lauf: 0.08 }, luft: { schneefall: 0.45, flocken: { asche: 0.3, wind: [7.5, 0, 4] } } },
   { id: 'spur', jagd: 12, luft: { sicht: 0.55, wolken: 0.2 } },
