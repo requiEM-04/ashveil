@@ -3,7 +3,7 @@
 // Tasten wie Tastatur und Maus, der Stick gibt zusätzlich eine stufenlose Richtung (eingabe.stick, steuerung.js).
 // Die Kreise der Fähigkeiten und der Heiltrank sind die der Anzeige (anzeige.js, beutel.js), hier werden sie antippbar; Lage in handy.css.
 // Zielhilfe: beim Angreifen dreht der Blick weich zum Gegner nahe der Bildmitte, mit dem Daumen trifft man sonst schlecht (Pause, Einstellungen).
-import { W } from './werte.js?v=n0.131';
+import { W } from './werte.js?v=n0.132';
 
 const R = 54;                   // px: Weg des Sticks bis zum vollen Lauf
 const TOT = 7, RENNEN = 70, GEHEN = 58, LEINE = 86;   // toter Bereich, ab hier rennt er, darunter wieder nicht, so weit zieht der Daumen den Stick mit
@@ -148,7 +148,7 @@ export class Finger {
     // Wer in einer Nische steht, während draußen etwas vorbeizieht, sieht hinaus (Insel 25, kampf/gang.js): hinter dem Helden zeigt das kleine Bild sonst nur Fels.
     // Nur ohne Stick und ohne Blick-Finger, sonst liefe er plötzlich in eine andere Richtung
     const hin = !E.stick && this.ruhe > 0.5 && this.kampfUhr <= 0 ? this.hinaus?.(this.steuerung.fuss) : null;
-    if (hin != null) this.kam.gier += wd(hin - this.kam.gier) * (1 - Math.exp(-dt * 4));
+    if (Number.isFinite(hin)) this.kam.gier += wd(hin - this.kam.gier) * (1 - Math.exp(-dt * 4));
     else if (this.hilfe === 'an' && (this.kampfUhr > 0 || this.zielt)) this.zielhilfe(dt);
     // Beim Laufen ohne Blick-Finger schwenkt die Kamera langsam in die Laufrichtung
     else if (E.stick && this.ruhe > 1 && E.stick.y < 0.5) this.kam.gier -= E.stick.x * 0.4 * dt;

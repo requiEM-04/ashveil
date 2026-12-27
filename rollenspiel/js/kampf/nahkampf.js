@@ -1,15 +1,15 @@
 // Nahkampf-Einschläge (Effekte-Paket 08.12., Wunsch: Boden-Effekte schwebten bei Sprung und Luft-Treffern in der Luft
 // und sahen zu skizzenhaft aus). Wird in Zauberbild eingehängt (siehe EINBAU.md, Teil „Nahkampf-Treffer“):
-//   import { NAHKAMPF } from './nahkampf.js?v=n0.131';  Object.assign(Zauberbild.prototype, NAHKAMPF);
+//   import { NAHKAMPF } from './nahkampf.js?v=n0.132';  Object.assign(Zauberbild.prototype, NAHKAMPF);
 //   im Konstruktor vor dem Vorab-Bauen: this._nahPools(szene);   in bild(dt): this._nahSchritt(welt, kam);
 // Öffentlich (in spiegel.js ZAUBERBILD eintragen): bodenSchlag, luftSchlag, trefferStoff. Sie rufen keine anderen
 // öffentlichen Methoden auf, nur Werkzeuge (funkenRegen, rauchWolke, staubRing, blitzLicht, ton, wackeln) und _Helfer.
 // Regeln: Bodenbild nur auf echtem Boden (Strahl nach unten). In der Luft: Luftstoß an der Waffe, kein Bodenbild.
 // Statt flacher Farb-Plättchen (effekte.splitter): echte Steinsplitter, Risse im Boden, Krumen, Staub in Bodenfarbe.
 import * as T from 'drei';
-import { Funken, zuf, zw } from './teilchen.js?v=n0.131';
-import { Fels, Risse, erdeFarben } from './erde.js?v=n0.131';
-import { UMGEBUNG } from './feuer.js?v=n0.131';
+import { Funken, zuf, zw } from './teilchen.js?v=n0.132';
+import { Fels, Risse, erdeFarben } from './erde.js?v=n0.132';
+import { UMGEBUNG } from './feuer.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -18,8 +18,8 @@ export const ERDE_GRUND = { stein: '#4a4640', steinDunkel: '#1e1c1a', erde: '#2e
 const ERD_KRUMEN = [[0.11, 0.08, 0.055], [0.2, 0.15, 0.1]];
 const STROH = [[0.62, 0.5, 0.26], [0.5, 0.38, 0.2]];
 const tagAnteil = () => klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1);
-const bodenStaub = () => { const u = tagAnteil(); return [0.05 + 0.25 * u, 0.042 + 0.21 * u, 0.034 + 0.16 * u]; };   // erdbraun, nie grau
-const leinen = () => { const u = tagAnteil(); return [0.07 + 0.35 * u, 0.06 + 0.29 * u, 0.045 + 0.2 * u]; };
+const bodenStaub = () => { const u = tagAnteil(); return [0.05 + 0.08 * u, 0.042 + 0.05 * u, 0.034 + 0.026 * u]; };   // erdbraun, nie grau
+const leinen = () => { const u = tagAnteil(); return [0.07 + 0.13 * u, 0.06 + 0.1 * u, 0.045 + 0.06 * u]; };
 
 export const NAHKAMPF = {
   // ---------- Pools (im Konstruktor, damit die Shader beim Laden gebaut werden) ----------

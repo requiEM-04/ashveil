@@ -1,7 +1,7 @@
 // Schwierigkeit des Feldzugs: Gnädig, Gerecht oder Gnadenlos (Pause, Einstellungen). Sie ändert nur, wie viel Schaden der Held macht und
 // nimmt (waffen.fk.gaben.schwer), nie die Gegner selbst: Im Raum wählt darum jeder für sich, und umstellen geht jederzeit.
 // Übungskarten bleiben gleich, dort kämpfen Helden gegeneinander. Speicher: Bereich „schwere“ { wahl }. Namen und Zahlen sind Vorschläge.
-import { bereich, sichern } from './stand.js?v=n0.131';
+import { bereich, sichern } from './stand.js?v=n0.132';
 
 export const SCHWERE = {
   gnaedig: { titel: 'Gnädig', gibt: 1.25, nimmt: 0.6, text: 'Treffer tun weniger weh, Gegner fallen schneller.' },

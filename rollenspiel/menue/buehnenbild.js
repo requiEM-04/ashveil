@@ -3,7 +3,7 @@
 // js/kampf/bilderbuch.js), hier in GLSL gelesen. Nichts davon legt beim Zeigen neue Stücke an, alles steht ab dem Aufbau bereit.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
 
-const FX = new URL('../texturen/effekte/', import.meta.url).href, V = 'n0.131';
+const FX = new URL('../texturen/effekte/', import.meta.url).href, V = 'n0.132';
 export const lin = hex => { const c = new THREE.Color(hex); if (!THREE.ColorManagement.enabled) c.convertSRGBToLinear(); return c; };
 // fester Zufall: gleiche Lage bei jedem Aufbau
 export const wuerfel = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };

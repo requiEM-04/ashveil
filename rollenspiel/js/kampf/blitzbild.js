@@ -9,8 +9,8 @@
 // Öffentlich (gespiegelt, netz/spiegel.js): blitz, figur, funke, blitzTreffer, ueberladung, betaeubt, ladung, kugelblitz, kugelEnde, gabelAst,
 // sprungLaden, sprung, sprungEntladung, blitzEinschlag. Alles mit _ ist intern.
 import * as T from 'drei';
-import { zuf, zw } from './teilchen.js?v=n0.131';
-import * as toeneDatei from './toene_datei.js?v=n0.131';
+import { zuf, zw } from './teilchen.js?v=n0.132';
+import * as toeneDatei from './toene_datei.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));

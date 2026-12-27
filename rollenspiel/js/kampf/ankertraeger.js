@@ -8,8 +8,8 @@
 // umfeld (kampf/anker.js): { eis (kampf/eis.js), kahn(p, r) → bricht ein Boot im Kreis, deckung(von, nach) → Boot dazwischen | null }
 // Zustände: ruht → steigt → gehen ↔ wurf | schwung | hammer | brocken | ansturm → einbruch | taumeln; bricht; tot
 import * as T from 'drei';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.131';
-import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.131';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.132';
+import { RiesenPose, kurvenFuellen } from './riesenpose.js?v=n0.132';
 
 export const W = {
   titel: 'Der Ankerträger', ruht: 'kniet wieder vor seinem Anker', leben: 3300, mehrSpieler: 0.6, zweite: 0.35, xp: 700, gross: 1.4, trab: 9, greift: 3.4,

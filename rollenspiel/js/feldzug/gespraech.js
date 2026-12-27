@@ -9,11 +9,11 @@
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
-import { DURCHSICHT } from '../durchsicht.js?v=n0.131';
-import { PROBEN } from './lage.js?v=n0.131';
-import { Gesten } from './gesten.js?v=n0.131';
-import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.131';
-import { GespraechKamera } from './gespraech_kamera.js?v=n0.131';
+import { DURCHSICHT } from '../durchsicht.js?v=n0.132';
+import { PROBEN } from './lage.js?v=n0.132';
+import { Gesten } from './gesten.js?v=n0.132';
+import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.132';
+import { GespraechKamera } from './gespraech_kamera.js?v=n0.132';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const wert = (x, L) => typeof x === 'function' ? x(L) : x;
@@ -59,7 +59,7 @@ export class Gespraech {
   beendet() {
     const A = this.an; if (!A) return; this.an = null;
     DURCHSICHT.aus = false; this.probe.zu(); this.kamera.loesen(); document.body.classList.remove('im-gespraech');
-    for (const f of Object.values(A.rollen)) f.k.einmalStop();
+    for (const f of Object.values(A.rollen)) f.k.einmalStop(0.4);
     this.beiEnde?.(A.id);
     if (A.dann) this.aktionen[A.dann]?.();
   }

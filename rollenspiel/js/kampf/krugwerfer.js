@@ -6,9 +6,9 @@
 // gegner.js kennt ihn als Art mit eigen und fern; eigen.denken ersetzt das Denken des Schützen mit Pistole. Flug, Scherben und Lachen: faulwasser.js.
 // Im Raum rechnet der Gastgeber; der Stand trägt das Ausholen (k), das Ziel (z) und den letzten Wurf oder Bruch (e), Gäste zeigen denselben Flug.
 import * as T from 'drei';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.131';
-import * as toene from './toene_datei.js?v=n0.131';
-import { kruegeLaden } from './faulwasser.js?v=n0.131';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.132';
+import * as toene from './toene_datei.js?v=n0.132';
+import { kruegeLaden } from './faulwasser.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), HOCH = V(0, 1, 0), r2 = x => Math.round(x * 100) / 100;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); }, wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -115,7 +115,7 @@ const eigen = {
     if (G.kruege.bogen(V(g.p.x + Math.sin(g.blick) * 0.3, g.p.y + 2.1 * g.w.groesse, g.p.z + Math.cos(g.blick) * 0.3), V(H.x, y + 0.15, H.z)) != null) return true;
     g.bogenT = G.uhr + 0.5; g.engT = G.uhr + 1.2; return false;
   },
-  lassen(g) { g.zustand = 'jagen'; g.t = 0; g.kt = -1; g.zielP = null; g.held.einmalStop(); },
+  lassen(g) { g.zustand = 'jagen'; g.t = 0; g.kt = -1; g.zielP = null; g.held.einmalStop(0.3); },
   wurf(G, g) {
     const W = WERTE, K = G.kruege, a = g.krugP.clone(), b = g.zielP.clone(), d = Math.hypot(b.x - a.x, b.z - a.z), dauer = W.flug[0] + W.flug[1] * d, h = K.bogen(a, V(b.x, b.y + 0.15, b.z)) ?? 0.8;
     K.werfen({ a, b, h, dauer, schaden: g.w.schaden * (1 - (g.schwaechung || 0)), von: g, echt: true, wucht: g.w.wucht });

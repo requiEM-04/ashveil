@@ -2,8 +2,8 @@
 // und die Reise in den Kaltfjord. ENTWURF, noch nicht geprüft. Aufbau: siehe gespraech.js. Aus der Lore: Im Kaltfjord steht unter einem Steingang ein Höllentor,
 // Küstenkrieger haben es einmal gestürmt. Dass Leute freiwillig dorthin gehen, die Zelte und der aufgebogene Ring sind erfunden.
 // Die Knoten heißen anders als in Akt 1 (schnee_…), weil das Gedächtnis der Gespräche je Figur weiterläuft.
-import { wohin } from './rat.js?v=n0.131';
-import { NAMEN } from '../namen.js?v=n0.131';
+import { wohin } from './rat.js?v=n0.132';
+import { NAMEN } from '../namen.js?v=n0.132';
 
 const VE = NAMEN.veit, ES = NAMEN.eskil;
 export const ilkaDa = L => L.merke('kennt_ilka') && !L.merke('ilka_weg');   // nur wen man kennt und nicht fortgeschickt hat, der sitzt am Feuer

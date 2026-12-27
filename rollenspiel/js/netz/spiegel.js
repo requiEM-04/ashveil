@@ -52,8 +52,8 @@ export function einmalAbtasten(h, m, ev = []) {
   const e = h.einmal;
   if ((h.neuPlatz || 0) !== (m.neuPlatz || 0)) { m.neuPlatz = h.neuPlatz; ev.push({ a: 'neu' }); if (!e) m.e = null; }
   if (e !== m.e) {
-    m.e = e; m.eVon = e?.von;
-    ev.push(e ? { a: 'spiel', n: e.name, o: { von: e.von, bis: e.ende, tempo: e.tempo, ein: e.ein, aus: e.aus, voll: e.voll, halten: e.halten }, t: e.t } : { a: 'stop' });
+    const vorher = m.e; m.e = e; m.eVon = e?.von;
+    ev.push(e ? { a: 'spiel', n: e.name, o: { von: e.von, bis: e.ende, tempo: e.tempo, ein: e.ein, aus: e.aus, voll: e.voll, halten: e.halten, ...(e.schleife && { schleife: true }) }, t: e.t } : { a: 'stop', ...(vorher?.weg > 0.12 && { weg: vorher.weg }) });
   } else if (e && (e.von !== m.eVon || e.t < m.eT - 1e-6)) {
     m.eVon = e.von;
     ev.push({ a: 'weiter', n: e.name, von: e.von, o: { bis: e.ende, tempo: e.tempo, halten: e.halten } });
@@ -68,7 +68,7 @@ export function clipAnwenden(h, m) {
   else if (m.a === 'halt') { h.halte(m.n, m.o || {}); h.buchArm = !!m.o?.buch; }
   else if (m.a === 'spiel') { h.spiele(m.n, m.o); if (h.einmal && m.t) h.einmal.t = m.t; }
   else if (m.a === 'weiter') { if (h.einmal?.name === m.n) Object.assign(h.einmal, { von: m.von, t: 0, ende: m.o.bis ?? h.dauer(m.n), tempo: m.o.tempo, halten: m.o.halten, fertig: false }); }
-  else if (m.a === 'stop') h.einmalStop();
+  else if (m.a === 'stop') h.einmalStop(m.weg);
   else if (m.a === 'neu') h.neuStellen();
   else if (m.a === 'waffen') h.waffeZeigen(m.n);
   else if (m.a === 'umh') h.umhaengen(m.n, m.r, m.lage);

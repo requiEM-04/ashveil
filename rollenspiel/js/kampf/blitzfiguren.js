@@ -3,9 +3,9 @@
 // Liegen wie die Brandflecken über der Szenentiefe auf dem Gelände. Die Entladung läuft in 0,12 s von der Mitte nach außen,
 // glüht weiß auf und kühlt an den dünnen Enden zuerst ab; die verkohlte Spur bleibt.
 import * as T from 'drei';
-import { blatt, vormult, szenePunkt, szeneNormale, heldFrei } from './bilderbuch.js?v=n0.131';
-import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.131';
-import { JETZT, farbeSetzen } from './elementfarben.js?v=n0.131';
+import { blatt, vormult, szenePunkt, szeneNormale, heldFrei, amBoden, HANG } from './bilderbuch.js?v=n0.132';
+import { szeneTiefe, UMGEBUNG } from './feuer.js?v=n0.132';
+import { JETZT, farbeSetzen } from './elementfarben.js?v=n0.132';
 const { Fn, uniform, texture, varying, positionWorld, vec2, vec3, vec4, float, abs, clamp, mix, max, smoothstep, pow, sin, cos } = T.TSL;
 
 const KASTEN = new T.BoxGeometry(2, 1.2, 2);
@@ -21,7 +21,7 @@ export class Blitzfiguren {
       const flaeche = varying(positionWorld);
       m.colorNode = Fn(() => {
         const wp = szenePunkt(flaeche, szeneTiefe()).toVar(), lp = wp.sub(U.mitte), q = lp.xz.div(U.radius);
-        const steil = smoothstep(0.35, 0.65, szeneNormale(wp).y), hoch = float(1).sub(smoothstep(0.16, 0.5, abs(lp.y).sub(U.radius.mul(0.05)))).mul(heldFrei(wp));
+        const steil = smoothstep(0.35, 0.65, szeneNormale(wp).y), hoch = amBoden(lp, 0.18, 0.5).mul(heldFrei(wp));
         const c = cos(U.dreh), s = sin(U.dreh), p = vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c)));
         const innen = smoothstep(1.0, 0.96, max(abs(p.x), abs(p.y)));
         // k: Ruß, Kern, Weg vom Ursprung (0..1), Hof
@@ -46,7 +46,7 @@ export class Blitzfiguren {
     f.frei = false; f.t = 0; f.o = { radius: 1.5, dauer: 8, glut: 1, glutDauer: 1.6, ...o };
     const n = Math.floor(Math.random() * 6), R = f.o.radius * 1.12;
     f.U.nr.value.set(n % 3, Math.floor(n / 3)); f.U.dreh.value = Math.random() * 6.28; f.U.tempo.value = o.tempo ?? 9; f.U.radius.value = R;
-    f.mesh.position.set(o.p.x, o.p.y ?? 0, o.p.z); f.U.mitte.value.copy(f.mesh.position); f.mesh.scale.set(R, R < 0.8 ? 0.4 : (o.flach ?? 1) + R * 0.12, R);   // kleine Figuren flach: weniger Bildfläche
+    f.mesh.position.set(o.p.x, o.p.y ?? 0, o.p.z); f.U.mitte.value.copy(f.mesh.position); f.mesh.scale.set(R, R < 0.8 ? 0.4 : (o.flach ?? 1) * (0.5 + Math.min(0.6, R * HANG)) / 0.6, R);   // kleine Figuren flach: weniger Bildfläche
     f.mesh.visible = true;
     farbeSetzen(f.U.farbe, JETZT.E.licht); farbeSetzen(f.U.kern, JETZT.E.blitzKern);
     f.U.t.value = 0; f.U.glut.value = 0; f.U.deck.value = 0;

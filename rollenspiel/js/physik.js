@@ -1,5 +1,6 @@
 // Physik mit Rapier: feste Körper des Geländes und die Figurensteuerung (kinematische Kapsel mit Character Controller).
 import RAPIER from 'rapier';
+import './fassung.js?v=n0.132';   // liegt dieses Modul doppelt vor (gemischte Fassungen), bliebe R leer
 
 export let R = null;
 

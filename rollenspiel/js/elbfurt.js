@@ -11,37 +11,37 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.131';
-import { durchsicht } from './durchsicht.js?v=n0.131';
-import { Wald } from './wald.js?v=n0.131';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.131';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.131';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.131';
-import { spiele } from './kampf/toene_datei.js?v=n0.131';
-import { Irrlicht } from './irrlicht.js?v=n0.131';
-import { Lichtstreifen } from './lichtstreifen.js?v=n0.131';
-import { Schneefall } from './kampf/schneefall.js?v=n0.131';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.131';
-import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben, langerWinter } from './feldzug/leute.js?v=n0.131';
-import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.131';
-import { clipDateienDazu, Held } from './held.js?v=n0.131';
-import { figurAnziehen } from './figuren56.js?v=n0.131';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.131';
-import { rauschTextur } from './rauschen.js?v=n0.131';
-import { Bildfiguren } from './bildfiguren.js?v=n0.131';
-import { SICHT } from './sicht.js?v=n0.131';
-import { Sammelzug } from './sammelzug.js?v=n0.131';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.131';
-import { Schattenwurf } from './schattenwurf.js?v=n0.131';
-import { Bewuchs } from './bewuchs.js?v=n0.131';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.131';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.131';
-import { wagenDazu } from './feldzug/reise.js?v=n0.131';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.131';
-import { regionVon, verschneit, datei } from './regionen.js?v=n0.131';
-import { DURCHGANG } from './durchgang.js?v=n0.131';
-import { heimRang, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.131';
-import { traumSetzen } from './feldzug/stand.js?v=n0.131';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.132';
+import { durchsicht } from './durchsicht.js?v=n0.132';
+import { Wald } from './wald.js?v=n0.132';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.132';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.132';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.132';
+import { spiele } from './kampf/toene_datei.js?v=n0.132';
+import { Irrlicht } from './irrlicht.js?v=n0.132';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.132';
+import { Schneefall } from './kampf/schneefall.js?v=n0.132';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.132';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben, langerWinter } from './feldzug/leute.js?v=n0.132';
+import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.132';
+import { clipDateienDazu, Held } from './held.js?v=n0.132';
+import { figurAnziehen } from './figuren56.js?v=n0.132';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.132';
+import { rauschTextur } from './rauschen.js?v=n0.132';
+import { Bildfiguren } from './bildfiguren.js?v=n0.132';
+import { SICHT } from './sicht.js?v=n0.132';
+import { Sammelzug } from './sammelzug.js?v=n0.132';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.132';
+import { Schattenwurf } from './schattenwurf.js?v=n0.132';
+import { Bewuchs } from './bewuchs.js?v=n0.132';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.132';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.132';
+import { wagenDazu } from './feldzug/reise.js?v=n0.132';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.132';
+import { regionVon, verschneit, datei } from './regionen.js?v=n0.132';
+import { DURCHGANG } from './durchgang.js?v=n0.132';
+import { heimRang, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.132';
+import { traumSetzen } from './feldzug/stand.js?v=n0.132';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -994,10 +994,12 @@ function nebelKarte(w = 256, h = 128) {
     const v = g.createRadialGradient(x, y, 0, x, y, rr); v.addColorStop(0, 'rgba(255,255,255,0.35)'); v.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = v; g.fillRect(0, 0, w, h);
   }
-  // unten weich auslaufen: der Schnitt mit dem Boden bleibt unsichtbar
-  g.globalCompositeOperation = 'destination-in';
-  const f = g.createLinearGradient(0, h, 0, 0); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.3, 'rgba(0,0,0,1)'); f.addColorStop(0.7, 'rgba(0,0,0,0.8)'); f.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = f; g.fillRect(0, 0, w, h);
+  // Rundum weich auslaufen, auch am Boden. Malend abdunkeln statt durchsichtig machen: alphaMap liest nur den Grünwert, ein
+  // durchsichtiger Rand kommt dort ungeschwächt an und der Nebel endet als gerade Kante
+  g.globalCompositeOperation = 'multiply';
+  const rand = (x, y, st) => { const f = g.createLinearGradient(0, 0, x, y); for (const [o, v] of st) f.addColorStop(o, `rgb(${v},${v},${v})`); g.fillStyle = f; g.fillRect(0, 0, w, h); };
+  rand(0, h, [[0, 0], [0.12, 60], [0.35, 205], [0.7, 255], [0.85, 130], [0.95, 20], [1, 0]]);
+  rand(w, 0, [[0, 0], [0.07, 40], [0.2, 200], [0.3, 255], [0.7, 255], [0.8, 200], [0.93, 40], [1, 0]]);
   const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; return t;
 }
 function lichtungBauen(gruppe, L, stufe) {

@@ -14,20 +14,20 @@ export const SACHEN = {
   schliff: { platz: 'waffe', titel: je('Neuer Schliff', 'Feines Pulver', 'Frische Tinte'), werte: { schaden: 0.04 }, preis: 40, stufe: 1 },
   band: { platz: 'waffe', titel: 'Karmesinband', werte: { ulti: 0.15 }, preis: 80, stufe: 2 },
   meister: { platz: 'waffe', titel: je('Meisterklinge', 'Gezogener Lauf', 'Silberbeschlag'), werte: { schaden: 0.08 }, preis: 130, stufe: 4 },
-  glocke: { platz: 'waffe', titel: 'Glockenbronze', werte: { schaden: 0.12 }, preis: 200, herkunft: 'Aus dem Glockenleib gebrochen' },
+  glocke: { platz: 'waffe', titel: 'Glockenbronze', werte: { laeuten: 16, schaden: 0.1 }, preis: 200, herkunft: 'Aus dem Glockenleib gebrochen' },
   filz: { platz: 'ruestung', titel: 'Filzfutter', werte: { schutz: 0.04 }, preis: 40, stufe: 1 },
   leicht: { platz: 'ruestung', titel: 'Leichtes Futter', werte: { lauf: 0.05 }, preis: 70, stufe: 2 },
   kette: { platz: 'ruestung', titel: 'Kettenfutter', werte: { schutz: 0.1, lauf: -0.03 }, preis: 130, stufe: 4 },
-  harnisch: { platz: 'ruestung', titel: 'Zirkelharnisch', werte: { schutz: 0.12 }, preis: 200, herkunft: 'Vom Gefäß in der Apsis' },
+  harnisch: { platz: 'ruestung', titel: 'Zirkelharnisch', werte: { zweiter: 25, schutz: 0.12 }, preis: 200, herkunft: 'Vom Gefäß in der Apsis' },
   pfote: { platz: 'talisman', titel: 'Hasenpfote', werte: { lauf: 0.03 }, probe: { bew: 1 }, preis: 35, stufe: 1 },
   ring: { platz: 'talisman', titel: 'Eisenring', werte: { sieg: 4 }, preis: 80, stufe: 2 },
   muenze: { platz: 'talisman', titel: 'Alte Münze', werte: { taler: 0.25 }, preis: 60 },
   sanduhr: { platz: 'talisman', titel: 'Kleine Sanduhr', werte: { abkling: 0.08 }, preis: 130, stufe: 4 },
-  kettenglied: { platz: 'talisman', titel: 'Glied der Rammkette', werte: { abkling: 0.06, ulti: 0.1 }, preis: 200, herkunft: 'Vom Brückenbrecher' },
-  wachs: { platz: 'talisman', titel: 'Gebrochenes Siegel', werte: { sieg: 5, schutz: 0.04 }, preis: 180, herkunft: 'Vom ersten Brunnen im Wadi Zahir' },
-  maske: { platz: 'talisman', titel: 'Staubmaske', werte: { lauf: 0.04, schutz: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
-  wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { schutz: 0.1, sieg: 3 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
-  glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { schaden: 0.05, sieg: 4 }, preis: 220, herkunft: 'Vom Kanonenträger' },
+  kettenglied: { platz: 'talisman', titel: 'Glied der Rammkette', werte: { nachzug: 0.4, abkling: 0.06 }, preis: 200, herkunft: 'Vom Brückenbrecher' },
+  wachs: { platz: 'talisman', titel: 'Gebrochenes Siegel', werte: { trankschild: 25, sieg: 4 }, preis: 180, herkunft: 'Vom ersten Brunnen im Wadi Zahir' },
+  maske: { platz: 'talisman', titel: 'Staubmaske', werte: { staub: 0.5, lauf: 0.04 }, probe: { wille: 1 }, preis: 190, herkunft: 'Von den Maskierten in den Palmengärten' },
+  wachsrock: { platz: 'ruestung', titel: 'Wachsgetränkter Rock', werte: { haerten: 25, schutz: 0.1 }, preis: 210, herkunft: 'Vom Wachsgießer in den Schluchten' },
+  glutkern: { platz: 'talisman', titel: 'Kalter Glutkern', werte: { serie: 0.18, sieg: 3 }, preis: 220, herkunft: 'Vom Kanonenträger' },
   // Erbstücke der Heimsuchung (heim_daten.js ERBE): eines je Region, wenn alle ihre Inseln einmal gebrochen sind
   glutherz: { platz: 'talisman', titel: 'Gezähmtes Glutherz', werte: { glutherz: 28, schaden: 0.03 }, fest: true, erbe: true, herkunft: 'Aus der Asche der Elbfurt' },
   spurhaut: { platz: 'ruestung', titel: 'Haut des Verfolgers', werte: { erster: 0.35, schutz: 0.12 }, fest: true, erbe: true, herkunft: 'Aus dem Staub des Wadi Zahir' },
@@ -36,21 +36,21 @@ export const SACHEN = {
   damast: { platz: 'waffe', titel: je('Gewässerter Stahl', 'Gewundener Lauf', 'Goldtinte'), werte: { schaden: 0.1, abkling: 0.05 }, preis: 420, stufe: 5, markt: 'sueden' },
   seide: { platz: 'ruestung', titel: 'Gesteppte Seide', werte: { schutz: 0.09, lauf: 0.05 }, preis: 380, stufe: 5, markt: 'sueden' },
   perle: { platz: 'talisman', titel: 'Blaue Glasperle', werte: { sieg: 5, abkling: 0.05 }, probe: { bew: 1 }, preis: 340, stufe: 5, markt: 'sueden' },
-  schwefel: { platz: 'waffe', titel: 'Schwefelwachs', werte: { schaden: 0.1, ulti: 0.12 }, preis: 240, herkunft: 'Vom Siegelkoloss gebrochen' },
-  schale: { platz: 'talisman', titel: 'Messingschale', werte: { sieg: 5, lauf: 0.04 }, preis: 210, herkunft: 'Vom Wasserträger' },
-  facette: { platz: 'talisman', titel: 'Gläserne Facette', werte: { schaden: 0.04, abkling: 0.06 }, preis: 230, herkunft: 'Aus dem Auge der Fliegenmaske' },
+  schwefel: { platz: 'waffe', titel: 'Schwefelwachs', werte: { nachhall: 1, schaden: 0.08, ulti: 0.12 }, preis: 240, herkunft: 'Vom Siegelkoloss gebrochen' },
+  schale: { platz: 'talisman', titel: 'Messingschale', werte: { siegschild: 12, lauf: 0.04 }, preis: 210, herkunft: 'Vom Wasserträger' },
+  facette: { platz: 'talisman', titel: 'Gläserne Facette', werte: { dornen: 14, abkling: 0.06 }, preis: 230, herkunft: 'Aus dem Auge der Fliegenmaske' },
   // Dritter Akt
-  kettenring: { platz: 'talisman', titel: 'Aufgebogener Ring', werte: { schutz: 0.05, sieg: 5 }, probe: { wille: 1 }, preis: 260, herkunft: 'Vom Kettenmeister vor der Sperre' },
+  kettenring: { platz: 'talisman', titel: 'Aufgebogener Ring', werte: { fessel: 0.8, schutz: 0.04 }, probe: { wille: 1 }, preis: 260, herkunft: 'Vom Kettenmeister vor der Sperre' },
   wachmantel: { platz: 'ruestung', titel: 'Mantel der Wache', werte: { schutz: 0.1, lauf: 0.03 }, preis: 280, herkunft: 'Von der Sperre im Kaltfjord' },
-  ankerstahl: { platz: 'waffe', titel: 'Splitter vom Anker', werte: { schaden: 0.12, sieg: 3 }, preis: 300, herkunft: 'Vom Ankerträger gebrochen' },
+  ankerstahl: { platz: 'waffe', titel: 'Splitter vom Anker', werte: { stand: 0.2, schaden: 0.07 }, preis: 300, herkunft: 'Vom Ankerträger gebrochen' },
   fellstiefel: { platz: 'ruestung', titel: 'Gefütterte Stiefel', werte: { schutz: 0.06, lauf: 0.07 }, preis: 290, herkunft: 'Aus dem Kielraum am Ankerplatz' },
-  rabenpfeife: { platz: 'talisman', titel: 'Pfeife der Rabenwächterin', werte: { ulti: 0.1, sieg: 4 }, preis: 310, herkunft: 'Vom Rabenfels im Kaltfjord' },
+  rabenpfeife: { platz: 'talisman', titel: 'Pfeife der Rabenwächterin', werte: { rabe: 24, ulti: 0.08 }, preis: 310, herkunft: 'Vom Rabenfels im Kaltfjord' },
   steigeisen: { platz: 'ruestung', titel: 'Steigeisen der Wache', werte: { schutz: 0.07, lauf: 0.06 }, preis: 300, herkunft: 'Aus der zweiten Hütte am Rabenstieg' },
-  glockenseil: { platz: 'talisman', titel: 'Geflochtener Glockenstrang', werte: { schaden: 0.05, ulti: 0.08 }, probe: { wille: 1 }, preis: 320, herkunft: 'Vom Glockenturm am Küstenhof' },
+  glockenseil: { platz: 'talisman', titel: 'Geflochtener Glockenstrang', werte: { siegulti: 0.06, schaden: 0.05 }, probe: { wille: 1 }, preis: 320, herkunft: 'Vom Glockenturm am Küstenhof' },
   festrock: { platz: 'ruestung', titel: 'Gewebter Festrock', werte: { schutz: 0.09, abkling: 0.05 }, preis: 330, herkunft: 'Aus der Truhe auf dem Trockenboden' },
-  zugglied: { platz: 'waffe', titel: je('Glied des Kettenzugs', 'Lauf mit Kettenglied', 'Buch an der Kette'), werte: { schaden: 0.13, ulti: 0.06 }, preis: 340, herkunft: 'Vom Kettenzug in den Felsgängen' },
+  zugglied: { platz: 'waffe', titel: je('Glied des Kettenzugs', 'Lauf mit Kettenglied', 'Buch an der Kette'), werte: { uebersprung: 0.3, schaden: 0.1 }, preis: 340, herkunft: 'Vom Kettenzug in den Felsgängen' },
   stimmkragen: { platz: 'ruestung', titel: 'Kragen einer alten Stimme', werte: { schutz: 0.11, ulti: 0.05 }, probe: { wille: 1 }, preis: 350, herkunft: 'Aus der Kammer hinter der Ringwand' },
-  offener_ring: { platz: 'talisman', titel: 'Der offene Halsring', werte: { schaden: 0.06, abkling: 0.07 }, probe: { wille: 1 }, preis: 380, herkunft: 'Von der langen Kette im Steingang' },
+  offener_ring: { platz: 'talisman', titel: 'Der offene Halsring', werte: { letzter: 0.3, abkling: 0.07 }, probe: { wille: 1 }, preis: 380, herkunft: 'Von der langen Kette im Steingang' },
   sternenmantel: { platz: 'ruestung', titel: 'Mantel mit fremden Sternen', werte: { schutz: 0.12, sieg: 5 }, preis: 390, herkunft: 'Lag am Ufer vor dem Steingang' },
   // Eskils Kisten am Hafenfeuer (Insel 22)
   harpunenstahl: { platz: 'waffe', titel: je('Harpunenstahl', 'Lauf aus Harpunenstahl', 'Tinte aus Tran und Ruß'), werte: { schaden: 0.11, abkling: 0.05, lauf: 0.02 }, preis: 560, stufe: 6, markt: 'fjord' },
@@ -96,17 +96,31 @@ export const TRUHENBEUTE = {
   truhe_sperre: { taler: 85, sache: 'wachmantel' }, truhe_anker: { taler: 95, sache: 'fellstiefel' }, truhe_steig: { taler: 105, sache: 'steigeisen' }, truhe_hof24: { taler: 110, sache: 'festrock' }, truhe_gaenge: { taler: 120, sache: 'stimmkragen' }, truhe_steingang: { taler: 130, sache: 'sternenmantel' },
 };
 
-const P = n => Math.round(Math.abs(n) * 100) + ' %', vz = n => (n < 0 ? '−' : '+');
+const P = n => Math.round(Math.abs(n) * 100) + '\u00a0%', vz = n => (n < 0 ? '−' : '+'), R = n => Math.round(n), S1 = n => n.toFixed(1).replace('.', ',');
 const WORT = {
   schaden: n => `${vz(n)}${P(n)} Schaden`, schutz: n => `${P(n)} weniger Schaden`, lauf: n => `${vz(n)}${P(n)} Lauftempo`, ulti: n => `Ulti lädt ${P(n)} schneller`,
   sieg: n => `Jeder besiegte Gegner heilt ${n}`, taler: n => `${P(n)} mehr Taler`, abkling: n => `Q, E und R ${P(n)} schneller bereit`, rabatt: n => `Waren ${P(n)} billiger`,
   glutherz: n => `Wer durch dich fällt, platzt für ${Math.round(n)} Schaden`, erster: n => `Der erste Treffer auf Unverletzte ist ${P(n)} härter`,
   bereit: n => `Wer durch dich fällt, macht Q, E und R ${n.toFixed(1).replace('.', ',')} s früher bereit`,
+  // Eigenarten der Beute großer Gegner (kampf/eigenarten.js)
+  laeuten: n => `Jeder achte Schlag läutet: ${R(n)} Schaden ringsum`, zweiter: n => `Einmal je Insel bleibst du nach einem tödlichen Treffer mit ${R(n)} Leben stehen`,
+  nachzug: n => `Nach dem Rutschen trifft dein nächster Angriff ${P(n)} härter`, trankschild: n => `Ein Heiltrank füllt auch ${R(n)} Schild`,
+  staub: n => `Beim Rutschen und kurz danach nimmst du ${P(Math.min(0.9, n))} weniger Schaden`, haerten: n => `Bricht dein Schild, wird das Wachs hart und fängt ${R(n)} Schaden ab`,
+  serie: n => `Treffer in Folge werden härter, bis ${P(n)} mehr Schaden`, nachhall: () => 'Nach deiner Ulti sind Q, E und R sofort bereit', siegschild: n => `Jeder besiegte Gegner füllt ${R(n)} Schild`,
+  dornen: n => `Wer dich trifft, nimmt selbst ${R(n)} Schaden`, fessel: n => `Dein erster Treffer hält jeden Gegner ${S1(n)} s fest`, stand: n => `Stehst du still, triffst du ${P(n)} härter`,
+  rabe: n => `Alle acht Sekunden stößt ein Rabe auf dein Ziel herab: ${R(n)} Schaden`, siegulti: n => `Jeder besiegte Gegner lädt deine Ulti um ${P(n)}`,
+  uebersprung: n => `Deine Treffer springen mit ${P(n)} Kraft auf einen zweiten Gegner über`, letzter: n => `Unter 40 Leben: ${P(n)} mehr Schaden, und jeder Treffer heilt 2`,
 };
 const PROBENWORT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Geschick', wille: 'Wille' };
 export const titel = (id, klasse) => { const t = SACHEN[id]?.titel; return typeof t === 'string' ? t : t?.[klasse] || t?.krieger || id; };
 export const wertFein = (n, f = 0) => n > 0 ? n * FEIN[f] : n;
-export const wirkung = (id, f = 0) => { const s = SACHEN[id]; return [...Object.entries(s.werte || {}).map(([k, n]) => WORT[k]?.(k === 'sieg' ? Math.round(wertFein(n, f)) : wertFein(n, f))), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].filter(Boolean).map((t, i) => (i ? t.replace(/^(Der|Wer|Jeder) /, w => w.toLowerCase()) : t)).join(', '); };
+// Eigene Wirkungen stehen als Satz vorn, dahinter die Zahlen mit Komma
+const SATZ = new Set(['glutherz', 'erster', 'bereit', 'laeuten', 'zweiter', 'nachzug', 'trankschild', 'staub', 'haerten', 'serie', 'nachhall', 'siegschild', 'dornen', 'fessel', 'stand', 'rabe', 'siegulti', 'uebersprung', 'letzter']);
+export const wirkung = (id, f = 0) => {
+  const s = SACHEN[id], W = Object.entries(s.werte || {}).filter(([k]) => WORT[k]), wort = ([k, n]) => WORT[k](k === 'sieg' ? Math.round(wertFein(n, f)) : wertFein(n, f));
+  const zahlen = [...W.filter(([k]) => !SATZ.has(k)).map(wort), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].map((t, i) => (i ? t.replace(/^(Der|Wer|Jeder) /, w => w.toLowerCase()) : t)).join(', ');
+  return [...W.filter(([k]) => SATZ.has(k)).map(wort), zahlen].filter(Boolean).join('. ');
+};
 
 const svg = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 export const BILDER = {

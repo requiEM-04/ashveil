@@ -1,11 +1,11 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.131';
-import { freieKugel } from './physik.js?v=n0.131';
-import { RUHE } from './ruhe.js?v=n0.131';
+import { W } from './werte.js?v=n0.132';
+import { freieKugel } from './physik.js?v=n0.132';
+import { RUHE } from './ruhe.js?v=n0.132';
 
-const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0), KLEBT = 0.9;   // KLEBT: näher als so (m) an den Helden gedrückt, zeigt eine Kamerafahrt nur Wand
+const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0), OBEN = new T.Vector3(0, 1, 0), KLEBT = 0.9;   // KLEBT: näher als so (m) an den Helden gedrückt, zeigt eine Kamerafahrt nur Wand
 
 export class Verfolger {
   constructor(kamera, welt, ohne) {
@@ -46,6 +46,7 @@ export class Verfolger {
   freieBahn(punkte, { p, blick }) {
     const leute = (this.imWeg?.() || []).filter(g => Math.hypot(g.x - p.x, g.z - p.z) < 6);
     const c = Math.cos(blick), s = Math.sin(blick), brust = new T.Vector3(p.x, p.y + 1.3, p.z), r = new T.Vector3();
+    if (this.egoIst > 0.5) punkte = punkte.map(([t, [x, y, z], ...rest]) => [t, [x * 0.45, y, z], ...rest]);   // enge Räume: im Gang vor und hinter dem Helden bleiben, statt seitlich an der Wand zu kleben
     const enge = (qx, qy, qz) => {   // 0 frei; bis 1 für einen Gegner im Bild, bis 1,5 für eine Wand dicht am Helden
       const x = qx * c + qz * s, z = qz * c - qx * s, l = Math.hypot(x, z) || 1;
       const g = leute.reduce((n, g) => { const gx = g.x - p.x, gz = g.z - p.z, vor = (gx * x + gz * z) / l; return vor > 0.3 && vor < l + 0.7 ? Math.max(n, 1 - Math.abs(gx * z - gz * x) / l / 1.1) : n; }, 0);
@@ -199,6 +200,11 @@ export class Verfolger {
       else this._auge.lerp(this.auge, 1 - Math.exp(-dt / 0.07));
       const u = this.egoIst * this.egoIst * (3 - 2 * this.egoIst);
       const a = this._a.copy(this._auge).add(this.vorne(this._b).multiplyScalar(0.12));
+      // nie dicht unter die Decke: Im Sprunghieb stößt der Held oben an, das Bild zeigte dann nur schwarze Steine (Krypta). 0,65 m bleiben frei
+      const von = this._b.set(fuss.x, fuss.y + 0.95, fuss.z), hoch = a.y - von.y; if (hoch > 0.2) a.y = Math.min(a.y, von.y + Math.max(0.2, this.frei(von, OBEN, hoch + 0.45) - 0.45));
+      // nie durch eine Wand: Wer gegen sie läuft, beugt den Kopf hinein. Das Auge bleibt dann davor, über dem eigenen Körper
+      const wurzel = this._wurzel ||= new T.Vector3(), hin = this._hin ||= new T.Vector3(), w = hin.subVectors(a, wurzel.set(fuss.x, a.y, fuss.z)).length();
+      if (w > 1e-3) { const f = this.frei(wurzel, hin.divideScalar(w), w); if (f < w) a.copy(wurzel).addScaledVector(hin, Math.max(0, f)); }
       this.k.position.lerp(a, u);
     } else this._augeDa = false;
     // Nahebene: in der Ego-Sicht schneidet sie, was näher als 12 cm an der Kamera liegt (eigene Schultern, Kragen)

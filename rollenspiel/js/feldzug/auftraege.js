@@ -16,7 +16,7 @@ export const AUFTRAEGE = {
   },
   anker: {
     name: 'Der Ankerplatz', haupt: true,
-    ziel: L => L.merke('w22_bericht') ? null : L.merke('w22_feuer') ? (L.merke('w22_kerbholz') ? 'Sprich mit Eskil am Hafenfeuer' : 'Sieh dich im Bootshaus um') : L.merke('w22_anker') ? 'Zünde das Leuchtfeuer auf dem Hafenkopf an' : 'Finde zwischen den Schiffen einen Weg zum Hafenbecken',
+    ziel: L => L.merke('w22_bericht') ? null : L.merke('w22_feuer') ? (L.merke('w22_kerbholz') || !L.gesagt('hafen.ohne') ? 'Sprich mit Eskil am Hafenfeuer' : 'Sieh dich im Bootshaus um') : L.merke('w22_anker') ? 'Zünde das Leuchtfeuer auf dem Hafenkopf an' : 'Finde zwischen den Schiffen einen Weg zum Hafenbecken',
     schritte: [['Den Ankerplatz erreichen', war(22)], ['Den Ankerträger besiegen', ist('w22_anker')], ['Das Leuchtfeuer auf dem Hafenkopf anzünden', ist('w22_feuer')], ['Mit Eskil über das Kerbholz reden', ist('w22_bericht')]],
   },
   steig: {
@@ -72,7 +72,7 @@ export const AUFTRAEGE = {
   },
   brunnen: {
     name: 'Der erste Brunnen', haupt: true,
-    ziel: L => L.merke('w11_bericht') ? null : L.merke('w11_brunnen') ? 'Sprich mit dem Wächter am Brunnen' : L.merke('besucht_11') ? 'Brich die drei Siegel am Brunnen' : L.merke('wadi_zusage') ? 'Brich am Reisewagen nach Süden auf' : 'Yahya hat einen Brief aus dem Süden',
+    ziel: L => L.merke('w11_bericht') ? null : L.merke('w11_brunnen') ? 'Sprich mit dem Wächter am Brunnen' : L.merke('besucht_11') ? 'Brich die drei Siegel am Brunnen' : L.merke('wadi_zusage') ? 'Brich am Reisewagen nach Süden auf' : 'Sprich mit Yahya am Kartentisch, er hat einen Brief aus dem Süden',
     schritte: [['Mit Yahya in den Süden reisen', war(11)], ['Die drei Siegel brechen', ist('w11_brunnen')], ['Dem Wächter Bescheid geben', ist('w11_bericht')]],
   },
   tor: {
@@ -102,10 +102,17 @@ export const AUFTRAEGE = {
     ziel: L => L.eins('w24_mikkel_frei', 'w24_mikkel_fort', 'w24_mikkel_tot') ? null : 'Finde Mikkel, er ging vor drei Wochen zum Küstenhof',
     schritte: [['Torunns Bitte anhören', L => !!L.stufe('sohn')], ['Mikkel finden', L => L.eins('w24_mikkel_frei', 'w24_mikkel_fort', 'w24_mikkel_tot')]],
   },
+  // Die Heimsuchung (heim.js): kommt mit dem Ende eines Akts und bleibt, bis alles gebrochen ist, damit nach dem Schlussbild noch etwas zu tun ist
+  blutmond: {
+    name: 'Unter dem Blutmond',
+    ziel: L => { const R = L.dienste.heim?.regionen() || [], o = R.find(r => r.da < r.von) || R.find(r => r.hoch < r.von); if (!R.length) return 'Brich die Heimsuchung (Tagebuch, Reisen)';
+      return o && (o.da < o.von ? `Brich die Heimsuchung ${o.ort}: ${o.da} von ${o.von} Inseln (Tagebuch, Reisen)` : `Brich ${o.ort} auch den höchsten Rang: ${o.hoch} von ${o.von} Inseln (Tagebuch, Reisen)`); },
+    schritte: L => (L.dienste.heim?.regionen() || []).flatMap(r => [[`${r.name}: ${r.da} von ${r.von} Inseln gebrochen${r.erbe ? `, dafür gibt es: ${r.erbe}` : ''}`, () => r.da >= r.von], ...(r.da >= r.von ? [[`${r.name} im höchsten Rang: ${r.hoch} von ${r.von}`, () => r.hoch >= r.von]] : [])]),
+  },
 };
 // Offene Aufträge zuerst, der Hauptauftrag oben: [{ id, name, haupt, ziel, schritte: [{ t, da }], fertig }]
 export function liste(L) {
   return Object.entries(AUFTRAEGE).filter(([id]) => L.stufe(id)).map(([id, A]) => {
-    const ziel = A.ziel(L); return { id, name: A.name, haupt: !!A.haupt, ziel, fertig: !ziel, schritte: A.schritte.map(([t, da]) => ({ t, da: !!da(L) })) };
+    const ziel = A.ziel(L); return { id, name: A.name, haupt: !!A.haupt, ziel, fertig: !ziel, schritte: (typeof A.schritte === 'function' ? A.schritte(L) : A.schritte).map(([t, da]) => ({ t, da: !!da(L) })) };
   }).sort((a, b) => a.fertig - b.fertig || b.haupt - a.haupt);
 }

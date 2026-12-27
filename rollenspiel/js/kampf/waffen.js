@@ -2,14 +2,14 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.131';
-import * as klang from '../../../js/klang.js?v=n0.131';
-import { Zeitvertrag } from './zeit.js?v=n0.131';
-import * as toene from './toene_datei.js?v=n0.131';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.131';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.131';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.131';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.131';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.132';
+import * as klang from '../../../js/klang.js?v=n0.132';
+import { Zeitvertrag } from './zeit.js?v=n0.132';
+import * as toene from './toene_datei.js?v=n0.132';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.132';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.132';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.132';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.132';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -1133,7 +1133,7 @@ export class Waffen {
         const frei = z.t >= ULTI.los + 0.3;
         if (frei && this.kam.kino) this.kam.kino.frei = true;
         const will = e && (e.taste('KeyW') || e.taste('KeyA') || e.taste('KeyS') || e.taste('KeyD') || e.neu('Space') || e.neu('KeyC') || gedrueckt || rechts);
-        if (frei && will) { this.zauberNun = null; h.einmalStop(); this.kam.kinoEnde(); return; }
+        if (frei && will) { this.zauberNun = null; h.einmalStop(0.4); this.kam.kinoEnde(); return; }
         this.steuerung.mod.tempo = 0; this.steuerung.mod.blick = z.blick;
         if (z.schlag != null && z.t >= z.schlag) { z.schlag = null; h.spiele(GESTE.ulti.clip, { von: GESTE.ulti.bis / 30, voll: true, ein: 0.04, aus: 0.35 }); }
         this.wurzelSchub(z, h.clipZeit(z.clip), dt);
@@ -1397,6 +1397,14 @@ export class Waffen {
   boden(p, tief = 4) {
     const h = this.strahl(p.clone().setY(p.y + 0.3), V(0, -1, 0), tief + 0.3, true, NUR_WELT);
     return h ? p.clone().setY(p.y + 0.3 - h.t) : null;
+  }
+  // Boden an einem Zielpunkt q, von der Höhe oben aus gesucht. Unter einer Decke träfe das deren Oberseite (Krypta, Gänge): dort knapp vor q beginnen,
+  // auf der Linie vom Kopf des Helden, also sicher im Raum. So landet der Zauber auch am Boden, wenn das Fadenkreuz auf Wand oder Gewölbe zeigt
+  bodenBei(q, oben, tief) {
+    const f = this.steuerung.fuss, z = V(f.x, f.y + 1.5, f.z), r = q.clone().sub(z), l = r.length();
+    if (l > 0.5) { r.divideScalar(l); const h = this.strahl(z, r, l, true); z.addScaledVector(r, Math.max(0, (h ? h.t : l) - 0.4)); }
+    return (this.strahl(z, V(0, 1, 0), 3.5, true) && this.boden(z.setY(z.y - 0.3), 12)) ||   // boden() beginnt 0,3 m höher
+      this.boden(q.clone().setY(oben), tief);
   }
 
   explosion(p, g, info, r) {
@@ -1900,7 +1908,7 @@ export class Waffen {
     const r = V(q.x - f.x, 0, q.z - f.z), l = r.length();
     // Reichweite = Sichtweite des Fadenkreuzes (Rückmeldung 10.12.: keine Grenze); nur ohne Treffer (Himmel) am Ende des Strahls
     if (l > Q.weite) { r.multiplyScalar(Q.weite / l); q.set(f.x + r.x, ziel.traf ? q.y : f.y, f.z + r.z); }
-    this.sogAuf(this.boden(q.clone().setY(Math.max(q.y, f.y) + 3), 30) || q.setY(ziel.traf ? q.y : f.y), Q);
+    this.sogAuf(this.bodenBei(q, Math.max(q.y, f.y) + 3, 30) || q.setY(ziel.traf ? q.y : f.y), Q);
   }
   // Strudel am Bodenpunkt m mit den Zahlen Q { r, dauer, schaden, hoch } (Magier Q, Strudelnagel des Schützen)
   sogAuf(m, Q) {
@@ -1932,7 +1940,7 @@ export class Waffen {
   // ausser: schon getroffen
   welle(Z = this.E.zauber.e, { m = null, richtung = this.kam.gier + Math.PI, ausser = [] } = {}) {
     const f = (m || this.steuerung.fuss).clone(), halb = Z.kegel / 2 * Math.PI / 180;
-    this.zauberbild.welle(f, { richtung, halb, weite: Z.weite, hoehe: Z.hoehe });
+    const bild = this.zauberbild.welle(f, { richtung, halb, weite: Z.weite, hoehe: Z.hoehe });
     this.effekte.wucht({ wackeln: 6 });
     const getroffen = new Set(ausser);
     let tt = 0;
@@ -1941,7 +1949,7 @@ export class Waffen {
       for (const t of this.puppen.liste) {
         if (t.tot || getroffen.has(t)) continue;
         const dx = t.p.x - f.x, dz = t.p.z - f.z, d = Math.hypot(dx, dz);
-        if (d > Z.weite + 0.6 || Math.abs(t.p.y - f.y) > 2.5) continue;
+        if (d > Z.weite + 0.6 || Math.abs(t.p.y - f.y - (bild?.hang?.(wd(Math.atan2(dx, dz), richtung), d) ?? 0)) > 2.5) continue;   // die Welle läuft Treppen hinab, die Treffer mit ihr
         if (d > 0.8 && Math.abs(wd(Math.atan2(dx, dz), richtung)) > halb + Math.atan2(t.radius ?? 0.35, d)) continue;
         if (tt < welleZeit(d, Z.weite)) continue;
         getroffen.add(t);
@@ -2081,7 +2089,7 @@ export class Waffen {
       const q = new T.Quaternion();
       for (let i = 0; i < W.platten; i++) {
         const a = richtung + (i - (W.platten - 1) / 2) * schritt, x = f.x + Math.sin(a) * R0, z = f.z + Math.cos(a) * R0;
-        const b = this.boden(V(x, f.y + 3, z), 8) || V(x, f.y, z);
+        const b = this.bodenBei(V(x, f.y, z), f.y + 3, 8) || V(x, f.y, z);
         q.setFromAxisAngle(V(0, 1, 0), a);
         const c = festerQuader(this.welt, { x, y: b.y + Z.hoehe / 2 - 0.3, z }, { x: R0 * schritt / 2 + 0.12, y: Z.hoehe / 2 + 0.3, z: 0.32 }, q);
         w.cs.push(c); this.wallH.add(c.handle);
@@ -2102,7 +2110,7 @@ export class Waffen {
     const q = t0 ? t0.p.clone() : ziel.punkt.clone();
     const v = V(q.x - f.x, 0, q.z - f.z), l = v.length();
     if (l > Rr.weite) { v.multiplyScalar(Rr.weite / l); q.set(f.x + v.x, ziel.traf ? q.y : f.y, f.z + v.z); }
-    const m = this.boden(q.clone().setY(Math.max(q.y, f.y) + 3), 30) || q.setY(ziel.traf ? q.y : f.y);
+    const m = this.bodenBei(q, Math.max(q.y, f.y) + 3, 30) || q.setY(ziel.traf ? q.y : f.y);
     this.zauberbild.steinhagel(m, { r: Rr.r, dauer: Rr.dauer });
     let tt = 0, tick = takt;
     this.laeufe.push(dW => {
@@ -2220,7 +2228,7 @@ export class Waffen {
     let y = c.y + (rh > 1e-3 ? ziel.richtung.y * Math.hypot(q.x - c.x, q.z - c.z) / rh : 0);
     if (t) y = Math.max(y, p.y + 0.5);
     y = Math.min(Math.max(y, s.y - 4), s.y + 10) + 1;
-    return this.boden(q.setY(y), 30);
+    return this.bodenBei(q.setY(y - 1), y, 30);   // unter einer Decke der Boden darunter: sonst lag die Ulti auf dem Gewölbe und traf niemanden
   }
 
   ultiStart() {
@@ -2285,7 +2293,7 @@ export class Waffen {
     u.t += dt;
     this.gefroren = (u.t >= U.frost && u.t < U.los) || this.fremdSteht;
     this.frost = Math.max(u.t < U.los ? glatt((u.t - U.frost) / 0.16) : 1 - glatt((u.t - U.los) / 0.12), this.fremdFrost);
-    if (!u.kino && u.t >= U.frost) { u.kino = true; this.kam.kinoStart(this.ultiFahrt(u), () => ({ p: this.steuerung.fuss, blick: u.blick })); }
+    if (!u.kino && u.t >= U.frost) { u.kino = true; u.sicht = this.gangRichtung(this.steuerung.fuss, u.blick); this.kam.kinoStart(this.ultiFahrt(u), () => ({ p: this.steuerung.fuss, blick: u.sicht })); }
     if (!u.los && u.t >= U.los) { u.los = true; this.stopp = 0; this.beiEinschlag?.(2); this.effekte.wucht({ wackeln: 22 }); }
     for (const m of u.marken) if (!m.erledigt && u.t >= m.t) { m.erledigt = true; const t = m.puppe; if (!t.tot) { t.ladung = 2; t.ladungT = this.weltZeit + 6; this.ladungBild(t); } }
     // Blitz (Rückschlag): beim Ruck alle Ziele zugleich, dann zwei Nachschläge
@@ -2356,12 +2364,22 @@ export class Waffen {
     this.effekte.wucht({ wackeln: 18 }); this.stopp = 0.12; this.beiEinschlag?.(2);
   }
 
+  // Enge Räume: Blickwinkel entlang des Gangs, so nah wie möglich an w. Steht der Gegner direkt am Helden, zeigt w oft quer zum Gang: Die Kamera klebte
+  // dann hinter ihm an der Wand und sah ins leere Gewölbe. Im Freien bleibt w. Nur für Kamera und Bild, Treffer und Körper bleiben beim Ziel
+  gangRichtung(p, w) {
+    if (!(this.kam.egoIst > 0.5)) return w;
+    const a = V(p.x, p.y + 1.5, p.z), weit = (x, max) => this.strahl(a, V(Math.sin(x), 0, Math.cos(x)), max, true)?.t ?? max; let b = null;
+    for (let i = -10; i <= 10; i++) { const d = i * 0.157, n = weit(w + d, 6) + weit(w + d + Math.PI, 4) - 0.9 * Math.abs(d); if (!b || n > b.n) b = { n, w: w + d }; }
+    return b.w;
+  }
+
   // Kamerafahrt ab dem Einfrieren (Punkte im Rahmen des Helden: x links, y hoch, z vorn): vorn um ihn herum, seitlich an ihm vorbei, über
   // seine Schulter aufs Ziel und dort langsam näher, solange es wächst. Er bleibt bis zum Schlag im Bild, erst danach der Schnitt nach hinten oben.
   // hoch: Bildmitte über dem Boden am Ziel, je nachdem, wie hoch das Element dort wächst
   ultiFahrt(u) {
     const d = ULTI.los - ULTI.frost, my = u.mitte.y - this.steuerung.fuss.y, w = Math.max(4, u.weit), art = this.blutArt ? 'blut' : this.E.art;
-    const hoch = { feuer: 3.4, blitz: 2.6, gift: 0.9, wasser: 2.6, erde: 2.2, blut: 2.6 }[art] ?? 1.0, weit = art === 'feuer' ? Math.min(5, w * 0.55) : Math.min(10, w);
+    const eng = this.kam.egoIst > 0.5, feuer = art === 'feuer';   // enge Räume: tiefer zielen, unter der Decke hängen Rabe und Herz auch tiefer (formen.js _gang)
+    const hoch = Math.min({ feuer: 3.4, blitz: 2.6, gift: 0.9, wasser: 2.6, erde: 2.2, blut: 2.6 }[art] ?? 1.0, eng ? 1.9 : 9), weit = eng ? klemm(u.weit, 2.9, feuer ? 4 : 9) : feuer ? Math.min(5, w * 0.55) : Math.min(10, w);
     const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], S = [2.75, 1.7, 0.2], oben = art === 'gift' ? 1.1 : 0, C = [1.5, 2.1 + oben, -3.0], C2 = [1.15, 2.05 + oben, -2.3], D = [-0.7, 2.6, -4.0];
     const vorn = [-0.4, hoch + my * 0.6, weit], ziel = [0, my + ({ blitz: 2.4, wasser: 1.8, erde: 1.8, blut: 1.8 }[art] ?? 0.8), w];
     return [[0, A, [0, 1.3, 0]], [d * 0.3, B, [0, 1.4, 0]], [d * 0.43, S, [0, 1.4, 0.9]], [d * 0.58, C, vorn], [d + 0.05, C2, vorn, 'halten'], [d + 0.07, D, ziel, 'halten'], [d + (art === 'blitz' ? 1.9 : 1.5), D, ziel]];

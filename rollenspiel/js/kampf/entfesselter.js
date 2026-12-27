@@ -7,10 +7,10 @@
 //   Ende      Er stirbt nicht. Mit dem letzten Ring sinkt er auf die Knie, danach redet die Geschichte mit ihm (feldzug/fjord.js).
 // Die Insel gibt dazu G.armring (kampf/hof.js). Kette und Zeichnung der Schwünge kommen vom Losgerissenen, Boden und Wege vom Maskierten Läufer.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.131';
-import { LOSGERISSENER } from './losgerissen.js?v=n0.131';
-import { LAEUFER } from './laeufer.js?v=n0.131';
-import { einfaerben, WACHROCK_STOFF } from './ueberzug.js?v=n0.131';
+import * as toene from './toene_datei.js?v=n0.132';
+import { LOSGERISSENER } from './losgerissen.js?v=n0.132';
+import { LAEUFER } from './laeufer.js?v=n0.132';
+import { einfaerben, WACHROCK_STOFF } from './ueberzug.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), glatt = u => { u = klemm(u, 0, 1); return u * u * (3 - 2 * u); };
 export const D = {

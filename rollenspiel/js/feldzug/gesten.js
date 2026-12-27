@@ -58,7 +58,7 @@ export class Gesten {
     this.zuletzt.set(f.k, g);
     const G = GESTEN[g];
     if (G.clip && f.k.hat(G.clip)) f.k.spiele(G.clip, { von: G.von, bis: G.bis, tempo: G.tempo || 1, ein: 0.35, aus: 0.5 });
-    else if (!G.kopf) f.k.einmalStop();
+    else if (!G.kopf) f.k.einmalStop(0.4);
     if (G.kopf) this.koepfe.set(f, { ...KOPF[G.kopf], t: 0 });
   }
   // Nach der Animation der Figur in diesem Bild. ziel: Punkt, den sie ansieht, oder null (der Kopf gehört wieder dem Clip)

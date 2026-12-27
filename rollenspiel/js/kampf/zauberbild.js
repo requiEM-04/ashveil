@@ -10,36 +10,36 @@
 // Öffentliche Methoden (spiegel.js) rufen keine anderen öffentlichen auf, nur die Helfer mit _ (sonst kämen sie doppelt an).
 // Einfrieren (Ulti): bei gefroren stehen Welt-Teilchen still, die Teilchen der Ulti (…H) und das Feuer laufen weiter.
 import * as T from 'drei';
-import { feuerKoerper, rauschTextur, UMGEBUNG } from './feuer.js?v=n0.131';
-import { elementJetzt } from './elementfarben.js?v=n0.131';
-import { RUHE } from '../ruhe.js?v=n0.131';
-import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.131';
-import { Blitzfiguren } from './blitzfiguren.js?v=n0.131';
-import { Faeden } from './faden.js?v=n0.131';
-import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.131';
-import { GlutBrocken } from './glutbrocken.js?v=n0.131';
-import { VERKOHLEN } from './verkohlen.js?v=n0.131';
-import { RUECKSCHLAG } from './rueckschlag.js?v=n0.131';
-import { NAHKAMPF } from './nahkampf.js?v=n0.131';
-import { FORMEN } from './formen.js?v=n0.131';
-import { GIFT } from './gift.js?v=n0.131';
-import { GIFTBILD } from './giftbild.js?v=n0.131';
-import { WASSERBILD } from './wasserbild.js?v=n0.131';
-import { ERDBILD } from './erdbild.js?v=n0.131';
-import { KLINGENBILD } from './klingenbild.js?v=n0.131';
-import { BLUTBILD } from './blutbild.js?v=n0.131';
-import { RAILBILD } from './railbild.js?v=n0.131';
-import { FEUERBILD } from './feuerbild.js?v=n0.131';
-import { MAGIEBILD } from './magiebild.js?v=n0.131';
-import { STUFENBILD } from './stufenbild.js?v=n0.131';
-import { IDEEN } from './ideen.js?v=n0.131';
-import { IDEENWURF } from './ideenwurf.js?v=n0.131';
-import { BLITZBILD } from './blitzbild.js?v=n0.131';
-import { HELD_FUSS } from './bilderbuch.js?v=n0.131';
-import { KUGELBILD } from './kugelbild.js?v=n0.131';
-import { ELEMENTE } from './elemente.js?v=n0.131';
-import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.131';
-import * as toeneDatei from './toene_datei.js?v=n0.131';
+import { feuerKoerper, rauschTextur, UMGEBUNG } from './feuer.js?v=n0.132';
+import { elementJetzt } from './elementfarben.js?v=n0.132';
+import { RUHE } from '../ruhe.js?v=n0.132';
+import { Funken, Flocken, Ballen, Flecken, Blitze, Truemmer, Schweif, FUNKEN_DECK, Lichtkugeln, LICHT_GRUND, Feuerballen, zuf, zw } from './teilchen.js?v=n0.132';
+import { Blitzfiguren } from './blitzfiguren.js?v=n0.132';
+import { Faeden } from './faden.js?v=n0.132';
+import { plasmaKoerper, PLASMA } from './plasma.js?v=n0.132';
+import { GlutBrocken } from './glutbrocken.js?v=n0.132';
+import { VERKOHLEN } from './verkohlen.js?v=n0.132';
+import { RUECKSCHLAG } from './rueckschlag.js?v=n0.132';
+import { NAHKAMPF } from './nahkampf.js?v=n0.132';
+import { FORMEN } from './formen.js?v=n0.132';
+import { GIFT } from './gift.js?v=n0.132';
+import { GIFTBILD } from './giftbild.js?v=n0.132';
+import { WASSERBILD } from './wasserbild.js?v=n0.132';
+import { ERDBILD } from './erdbild.js?v=n0.132';
+import { KLINGENBILD } from './klingenbild.js?v=n0.132';
+import { BLUTBILD } from './blutbild.js?v=n0.132';
+import { RAILBILD } from './railbild.js?v=n0.132';
+import { FEUERBILD } from './feuerbild.js?v=n0.132';
+import { MAGIEBILD } from './magiebild.js?v=n0.132';
+import { STUFENBILD } from './stufenbild.js?v=n0.132';
+import { IDEEN } from './ideen.js?v=n0.132';
+import { IDEENWURF } from './ideenwurf.js?v=n0.132';
+import { BLITZBILD } from './blitzbild.js?v=n0.132';
+import { HELD_FUSS, abloesen, RAUM, ENG } from './bilderbuch.js?v=n0.132';
+import { KUGELBILD } from './kugelbild.js?v=n0.132';
+import { ELEMENTE } from './elemente.js?v=n0.132';
+import { KLANG, ZKLANG, ZPEGEL, kette as tonKette } from './toene.js?v=n0.132';
+import * as toeneDatei from './toene_datei.js?v=n0.132';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const HAND_AUF = v3(0, 0.1, 0);
@@ -161,6 +161,9 @@ export class Zauberbild {
     spar('kugelS', 'ball', 4, { radius: 0.2, schweif: 1, tempo: 1.6, element: 'palette', schritte: 8 });
     spar('markeS', 'ball', 4, { radius: 0.12, schweif: 0, tempo: 2.2, element: 'paletteMarke', rauch: 0, schritte: 8 });
     spar('explS', 'explosion', 4, { radius: 1, element: 'palette', schritte: 10 });
+    spar('luftS', 'explosion', 3, { luft: true, radius: 1, element: 'palette', schritte: 10 });
+    spar('oelS', 'explosion', 4, { oel: true, radius: 1, element: 'palette', schimmer: 0.5, schritte: 10 });
+    spar('oelluftS', 'explosion', 4, { oel: true, luft: true, radius: 1, element: 'palette', schimmer: 0.5, schritte: 10 });
     spar('flammeS', 'flamme', 6, { radius: 0.25, hoehe: 0.7, tempo: 1.3, element: 'paletteKoerper', schritte: 8 });
     spar('brandS', 'flamme', leicht ? 6 : 3, { radius: 0.14, hoehe: 0.5, tempo: 1.6, element: 'paletteKoerper', schritte: 8 });
     // Klingen-Schweif: schwarzer Rauch mit Kante in der Farbe des Elements (Schwert, Hammer)
@@ -252,7 +255,7 @@ export class Zauberbild {
   nimm(name) {
     if (STIL.blitz && (name === 'kugel' || name === 'marke')) name = 'plasma';
     const L = this.POOL[name], S = this.POOL[name + 'S'];
-    const k = L.find(x => x.frei) || S?.find(x => x.frei) || L.reduce((a, b) => (a.seit < b.seit ? a : b));
+    const k = L.find(x => x.frei) || S?.find(x => x.frei) || abloesen(L, L.reduce((a, b) => (a.seit < b.seit ? a : b)));
     k.frei = false; k.seit = this.uhr; k.gruppe.visible = true; k.faerben?.(STIL.E);
     k.U.deck.value = 1; k.U.kraft.value = 1; k.U.alter.value = 0; k.U.saat.value = zuf() * 7; k.U.rauch.value = 1;
     k.gruppe.rotation.set(0, 0, 0); k.gruppe.scale.setScalar(1);
@@ -314,12 +317,13 @@ export class Zauberbild {
   // Anzahl je Bild aus einer Rate (gleich viele Teilchen bei jeder Bildrate)
   anzahl(e, key, rate, dt) { e[key] = (e[key] || 0) + rate * dt; const n = Math.floor(e[key]); e[key] -= n; return n; }
   // Staubfarbe nach Tageszeit
-  staubFarbe() { const u = klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1); return [0.06 + 0.115 * u, 0.054 + 0.09 * u, 0.047 + 0.066 * u]; }
+  staubFarbe() { const u = klemm((UMGEBUNG.value - 0.3) / 0.7, 0, 1); return [0.06 + 0.06 * u, 0.054 + 0.037 * u, 0.047 + 0.016 * u]; }   // Tag: erdig, sonst steht weiße Watte um den Helden
   funkeFarbe(anteil = 0.35) { return zuf() < anteil ? STIL.glut : STIL.funken; }
 
   // Explosion aus dem Bilderbuch: Wachsen, Aufrollen und Verrauchen stecken in der Bildfolge, hier nur Ort, Größe und Tempo.
   // Nah am Boden die Fassung mit flachem Fuß, sonst die freie. R = Radius der Feuerkugel, p = ihre Mitte
   explosion(name, p, R, dauer, o = {}) {
+    if (RAUM.weite) R *= klemm(this.kam.position.distanceTo(p) / 4.5, 0.4, 1);   // enge Räume: dicht vor der Kamera kleiner (nur das Bild)
     const by = this._bodenY(p.x, p.z, p.y), boden = name === 'gross' || p.y - by < R * 0.8 + 0.25;
     const oel = !!STIL.E.oel, k = this.nimm(oel ? (boden ? 'oel' : 'oelluft') : boden ? name : 'luft'); k.gruppe.position.set(p.x, boden ? by - 0.04 * R : p.y, p.z);
     k.U.rauch.value = Math.min(1.3, o.rauch ?? 1); k.form({ radius: R * (1 + (o.wachsen ?? 0.45) * 0.3) });
@@ -774,7 +778,7 @@ export class Zauberbild {
       this.ton('stille'); this.ton('pochen'); this.ton('feuer', { dauer: 2.2, gain: 0.05 }); this.ton('laden', { dauer: los - frost, gain: 0.22 });
       if (BL) {
         // Figur unter dem Helden glüht, Leitpfade kriechen über den Boden zu jedem Ziel (Rückschlag)
-        this._figur(fuss().clone(), 1.8, { glut: 1.6, glutDauer: los - frost + 1, dauer: los - frost + 6 });
+        this._figur(fuss().clone(), 1.8, { glut: 1.6, glutDauer: 1.5, dauer: 6 });
         this._glasUlti(Z, fuss().clone(), M, ziele, r, los - frost);   // über den Zielen wachsen Blitze aus Glas (ideen.js)
         return;
       }
@@ -879,11 +883,11 @@ export class Zauberbild {
   // ---------- Asche in der Luft (zeigt das Einfrieren: alles bleibt hängen) ----------
   asche(dt) {
     const m = this.ascheMitte; if (!m || dt <= 0) return;
-    const n = dt * 10;
+    const n = dt * 60;   // je Sekunde, gleich viele bei 30 wie bei 60 Bildern
     for (let i = 0; i < n || zuf() < n - i; i++) {
       const p = m.clone().add(v3(zw(-7, 7), zw(0.2, 4.5), zw(-7, 7)));
       if (zuf() < 0.25) this.funken.setzen({ p, v: v3(zw(-0.25, 0.25), zw(0.2, 0.6), zw(-0.25, 0.25)), leben: zw(3, 6), farbe: STIL.glut, breite: 0.012, schwer: 0, luft: 0.2, streck: 0.02 });
-      else this.flocken.setzen({ p, v: v3(zw(-0.25, 0.25), zw(-0.35, -0.1), zw(-0.25, 0.25)), leben: zw(3, 6), groesse: zw(0.014, 0.034) });
+      else if (this.flocken.liste.length < this.flocken.n) this.flocken.setzen({ p, v: v3(zw(-0.25, 0.25), zw(-0.35, -0.1), zw(-0.25, 0.25)), leben: zw(3, 6), groesse: zw(0.014, 0.034) });
       if (i > 3) break;
     }
   }
@@ -903,6 +907,7 @@ export class Zauberbild {
     this.laufend = this.laufend.length ? bleibt.concat(this.laufend) : bleibt;
     const kam = this.kam;
     if (this.ascheMitte) HELD_FUSS.value.copy(this.ascheMitte);
+    RAUM.weite = this.engerRaum?.() ? this.freieWeite : null; ENG.value = RAUM.weite ? 1 : 0; if (RAUM.weite && kam) RAUM.quer.set(1, 0, 0).applyQuaternion(kam.quaternion).setY(0).normalize();
     this.asche(welt);
     PLASMA.zeit.value = (PLASMA.zeit.value + dt) % 600;
     this.funken.schritt(welt, kam); this.flocken.schritt(welt); this.ballen.schritt(welt, kam); this.feuerballen.schritt(welt, kam); this.feld.schritt(welt); this.truemmer.schritt(welt); this.blitze.schritt(dt, kam);

@@ -44,11 +44,16 @@ body.im-gespraech :is(#meldung, #tasten, #klickHinweis, #fadenkreuz) { visibilit
 /* Randnotizen und Untertitel außerhalb eines Gesprächs */
 #feldzugRand { position: fixed; z-index: 3; left: 26px; top: 25vh; pointer-events: none; }
 .gs-folge.ziel { border-left-color: var(--rand-hell); font-style: italic; }
+/* Zielzeile (wegweiser.js): das Ziel bleibt leise stehen, solange dort sonst nichts steht */
+#zielzeile { position: fixed; z-index: 2; left: 26px; top: 25vh; box-sizing: border-box; max-width: min(24em, 30vw); margin: 0; padding: .22rem 1.6rem .26rem .8rem; pointer-events: none; opacity: 0; transition: opacity .5s;
+  font: italic 400 17px/1.3 var(--serif); color: var(--knochen); text-shadow: 0 1px 4px #000; text-wrap: pretty; border-left: 2px solid var(--rand-hell);
+  background: linear-gradient(90deg, rgba(4, 5, 5, .62), rgba(4, 5, 5, .3) 70%, transparent); }
+#zielzeile.da { opacity: 1; } #zielzeile.da.leise { opacity: .72; transition-duration: 2.5s; }
 #untertitel { position: fixed; z-index: 3; left: 50%; bottom: 21vh; translate: -50% 0; margin: 0; max-width: min(720px, 84vw); padding: .35rem 2.4rem .4rem; pointer-events: none; text-align: center; text-wrap: balance;
   font: 400 clamp(18px, 1.4vw, 23px)/1.3 var(--serif); color: #f1e6d3; text-shadow: 0 1px 4px #000, 0 0 14px #000; background: linear-gradient(90deg, transparent, rgba(4, 5, 5, .55) 22%, rgba(4, 5, 5, .55) 78%, transparent); }
 #untertitel[hidden] { display: none; } #untertitel.neu { animation: gsZeile .35s ease both; }
 #untertitel b { margin-right: .7em; font: 400 1em/1 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
-body.im-gespraech :is(#untertitel, #feldzugRand) { visibility: hidden; }
+body.im-gespraech :is(#untertitel, #feldzugRand, #zielzeile) { visibility: hidden; }
 /* Tagebuch in der Pause */
 .tagebuch { display: grid; gap: 1.5rem; font: 400 17px/1.4 var(--serif); color: var(--text); text-align: left; }
 .tagebuch h3 { margin: 0 0 .35rem; font: 400 19px/1.2 var(--display); letter-spacing: .05em; color: var(--gold-hell); }
@@ -79,7 +84,7 @@ body.im-gespraech :is(#untertitel, #feldzugRand) { visibility: hidden; }
 .tb-ort.hier { cursor: default; border-color: rgba(176, 141, 60, .55); } .tb-ort.hier img { opacity: .5; }
 .tb-chronik ol { margin: 0; padding: 0 0 0 1.4rem; } .tb-chronik li { padding: .1rem 0; } .tb-chronik li::marker { color: var(--gold); }
 .tb-phiole button, .tb-vorn button { margin-top: .5rem; } .tb-vorn { padding-top: 1rem; border-top: 1px solid rgba(139, 150, 112, .16); } .tb-vorn p { margin-top: .4rem; font-size: 15px; color: var(--leise); }
-body:not(.gefangen) #feldzugRand { visibility: hidden; }
+body:not(.gefangen) :is(#feldzugRand, #zielzeile) { visibility: hidden; }
 /* Schlussbild eines Akts: Zeilen links unten über der Kamerafahrt */
 #schluss.spieltafel { inset: 0; background: none; border: 0; box-shadow: none; animation: none; cursor: default; }
 #schluss.spieltafel[hidden] { display: none; }
@@ -94,7 +99,7 @@ body:not(.gefangen) #feldzugRand { visibility: hidden; }
 .sl-ende { padding-top: 1.1rem; font: 400 clamp(18px, 1.35vw, 23px)/1 var(--display); letter-spacing: .08em; color: var(--gruen); }
 .sl-weiter { position: absolute; right: 5vw; bottom: 6vh; margin: 0; font: italic 400 16px/1 var(--serif); color: var(--leise); animation: slZeile .8s 2s ease both; }
 #schluss.alle .sl-blatt > * { animation-delay: 0s !important; animation-duration: .35s; }
-body.im-schluss > :is(#hud, #anzeige, #feldzugRand) { visibility: hidden; }
+body.im-schluss > :is(#hud, #anzeige, #feldzugRand, #zielzeile) { visibility: hidden; }
 @media (max-height: 640px) { .sl-blatt { bottom: 9vh; } .sl-blatt h2 { margin-bottom: .8rem; } .sl-zeile { padding-block: .2rem; } }
 @media (prefers-reduced-motion: reduce) { .sl-blatt > *, #schluss::before, .sl-weiter { animation-duration: .01s; } }
 

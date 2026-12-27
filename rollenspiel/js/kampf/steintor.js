@@ -7,7 +7,7 @@
 //   fern       die fünf Feuer der Inseln davor, weit draußen am Fjord
 // m: { p: [x, y, z] (Mitte der Öffnung), r (Halbmesser), gr (Maßstab der Zeichen), spiegel: { x0, x1, z0, z1, bild } }, teil(name), fern: [{ p, farbe, gr }]
 import * as T from 'drei';
-import { rauschen } from './brunnen.js?v=n0.131';
+import { rauschen } from './brunnen.js?v=n0.132';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const KALT = new T.Color('#3fc9b0'), ROT = new T.Color('#e02a3c');

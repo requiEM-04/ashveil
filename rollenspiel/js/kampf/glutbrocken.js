@@ -2,10 +2,11 @@
 // Beim Einschlag zerbricht er in glühende Splitter, die abkühlen, liegen bleiben und einsinken.
 // Ein InstancedMesh, ein Shader (beim Start gebaut). Glut je Teil über das Attribut „glut“, Farbe aus seinem Element (elementfarben.js).
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.131';
-import { felsForm } from './erde.js?v=n0.131';
-import { zuf, zw } from './teilchen.js?v=n0.131';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.131';
+import { plaetze, platzMachen, auslauf } from './bilderbuch.js?v=n0.132';
+import { rauschTextur } from './feuer.js?v=n0.132';
+import { felsForm } from './erde.js?v=n0.132';
+import { zuf, zw } from './teilchen.js?v=n0.132';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
 const { float, vec3, mix, smoothstep, abs, max, texture3D, attribute, positionGeometry, time } = T.TSL;
 
 const HELL = 5;
@@ -25,7 +26,7 @@ function brockenMaterial() {
 
 export class GlutBrocken {
   constructor(szene, n = 10, o = {}) {
-    this.n = n; this.liste = [];
+    this.n = n; this.liste = []; n = plaetze(n);
     const g = felsForm('brocken', o.saat ?? 4.2);
     this.glutA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.glutA.setUsage(T.DynamicDrawUsage);
     this.saatA = new T.InstancedBufferAttribute(new Float32Array(n), 1); this.saatA.setUsage(T.DynamicDrawUsage);
@@ -38,7 +39,7 @@ export class GlutBrocken {
   }
   // o: p, groesse, glut (0..1.5), halt (Lage setzt der Aufrufer: s.p, s.groesse, s.glut), v, w, leben, abkuehlen (1/s), sinken, boden (y)
   setzen(o) {
-    if (this.liste.length >= this.n) this.liste.shift();
+    platzMachen(this);
     const s = { p: o.p.clone(), v: (o.v ?? new T.Vector3()).clone(), w: (o.w ?? new T.Vector3(zw(-7, 7), zw(-7, 7), zw(-7, 7))).clone(),
       q: new T.Quaternion().setFromEuler(new T.Euler(zuf() * 6.28, zuf() * 6.28, zuf() * 6.28)), groesse: o.groesse ?? 0.2, glut: o.glut ?? 1, glut0: o.glut ?? 1,
       halt: !!o.halt, boden: o.boden ?? 0, t: 0, leben: o.leben ?? 3, abkuehlen: o.abkuehlen ?? 1.1, sinken: o.sinken ?? 0.6, saat: zuf() * 9, nr: JETZT.nr, liegt: false, form: o.form ?? [1, zw(0.7, 0.9), zw(0.8, 1)] };
@@ -47,7 +48,7 @@ export class GlutBrocken {
   gib(s) { s.t = s.leben; }
   schritt(dt) {
     for (const s of this.liste) {
-      s.t += dt;
+      s.t += dt; auslauf(s, dt);
       if (!s.halt && dt > 0) {
         s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt);
         const boden = s.boden + s.groesse * 0.7;   // Bodenhöhe unter dem Splitter (Spiel: Gelände, nicht 0)
@@ -62,7 +63,7 @@ export class GlutBrocken {
     for (const s of this.liste) {
       const p = this._p.copy(s.p), ab = s.leben - s.sinken;
       if (!s.halt && s.t > ab) p.y -= s.groesse * 1.8 * Math.min(1, (s.t - ab) / s.sinken);
-      this._s.set(s.form[0], s.form[1], s.form[2]).multiplyScalar(s.groesse);
+      this._s.set(s.form[0], s.form[1], s.form[2]).multiplyScalar(s.groesse * (s._aus ?? 1));
       this._m.compose(p, s.q, this._s); this.mesh.setMatrixAt(i, this._m);
       this.glutA.setX(i, s.glut); this.saatA.setX(i, s.saat); this.nrA.setX(i, s.nr); i++;
     }

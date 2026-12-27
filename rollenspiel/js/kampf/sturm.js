@@ -4,10 +4,10 @@
 //   kraft  0 … 1  wie dicht die Luft ist (Sicht, Farbe, Streifen)      auge 0 … 1  die Wand schließt sich ringsum, in der Mitte wird es klar
 //   boe    0 … 1  gerade fegt eine Böe
 import * as T from 'drei';
-import { LUFT } from '../himmel.js?v=n0.131';
-import { rauschen } from './brunnen.js?v=n0.131';
-import { szeneTiefe } from './feuer.js?v=n0.131';
-import * as toene from './toene_datei.js?v=n0.131';
+import { LUFT } from '../himmel.js?v=n0.132';
+import { rauschen } from './brunnen.js?v=n0.132';
+import { szeneTiefe } from './feuer.js?v=n0.132';
+import * as toene from './toene_datei.js?v=n0.132';
 
 const SAND = new T.Color('#b8834e'), HELL = new T.Color('#c09a6c'), TIEF = new T.Color('#46291f');
 const WAND = { radius: 84, hoch: 78, unten: -10, fern: 44 };   // fern: so weit steht ihre Mitte im Süden, bis sie als Auge über die Insel zieht

@@ -6,11 +6,11 @@
 // (Shader), darum springt beim Laufen nichts auf. Je Art zwei Netze (nah, fern), ein Zeichenaufruf je Netz.
 // Kein Schattenwurf (nur Empfang), keine Kollision. Wind und Ausweichen vor dem Helden rechnet der Eckpunkt-Shader.
 import * as T from 'drei';
-import { SICHT } from './sicht.js?v=n0.131';
-import { RUHE } from './ruhe.js?v=n0.131';
-import * as HIMMEL from './himmel.js?v=n0.131';
-import { REGIONEN, regionVon, datei } from './regionen.js?v=n0.131';
-import { bildHolen } from './handy_bilder.js?v=n0.131';
+import { SICHT } from './sicht.js?v=n0.132';
+import { RUHE } from './ruhe.js?v=n0.132';
+import * as HIMMEL from './himmel.js?v=n0.132';
+import { REGIONEN, regionVon, datei } from './regionen.js?v=n0.132';
+import { bildHolen } from './handy_bilder.js?v=n0.132';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;
 const FELD = 4;                                   // Kantenlänge eines Feldes in m
