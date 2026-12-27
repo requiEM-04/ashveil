@@ -10,6 +10,7 @@ import { AKTIV, elementAktiv } from './elemente.js?v=n0.133';
 import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.133';
 import { FLUT, welleZeit } from './wasserbild.js?v=n0.133';
 import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.133';
+import { Locker } from './locker.js?v=n0.133';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -160,7 +161,7 @@ export class Waffen {
   constructor({ held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen, zauberbild }) {
     held.adern ??= { kraft: 0, weg: 0.1, puls: 0 };   // glühende Adern beim Zaubern (koerperglut.js)
     Object.assign(this, { held, steuerung, kam, welt, kapsel, effekte, gezeichnet, puppen, zahlen, zauberbild });
-    this.cd = { q: 0, e: 0 };
+    this.cd = { q: 0, e: 0 }; this.locker = new Locker();
     this.ulti = /[?&]karte=(?!elbfurt)/.test(location.search) ? 1 : 0;   // lädt durch Schaden; nur auf dem Testgelände gleich voll
     this.braende = [];
     this.wartet = null;       // Taste zu früh gedrückt (Kreis blinkt kurz)
@@ -482,6 +483,7 @@ export class Waffen {
     const gedrueckt = e.neu('Maus0'), losgelassen = !!e.los?.('Maus0');
     if (gedrueckt) this.druck = 0;
     else if (this.druck != null && links) this.druck += dt;
+    this.locker.bild(dt, this, !!(links || rechts || gedrueckt || this.druck != null || this.angriff || this.zauberNun || this.fk.nun || this.ultiNun || this.fk.ultiNun), !!this.imKampf?.());
 
     const s = this.steuerung;
     s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.weg = 0; s.mod.locker = false;
@@ -938,7 +940,8 @@ export class Waffen {
     }
     this.zielhilfe(dt, rechts && zielt && w.name === 'muskete');
     // Haltung oben: im Anschlag zielen, sonst bereit; das Nachladen liegt als Bewegung darüber
-    h.halte(zielt || (laedt && rechts) ? w.ziel : w.haltung.name, zielt || (laedt && rechts) ? { schleife: true, voll: true, ein: 0.17 } : w.haltung);
+    const ruhe = this.locker.haltung(this) || w.haltung;
+    h.halte(zielt || (laedt && rechts) ? w.ziel : ruhe.name, zielt || (laedt && rechts) ? { schleife: true, voll: true, ein: 0.17 } : ruhe);
     if (zielt) {
       const ziel = mu ? this.vorAb(this.zielpunkt(), mu.getWorldPosition(V())) : this.zielpunkt();
       h.zielKorrektur = {
@@ -1218,7 +1221,7 @@ export class Waffen {
       this.steuerung.mod.tempo = 0.8;
       this.kam.ziel = 1;
       h.halte(w.ziel, { schleife: true, voll: true, ein: 0.1 });
-    } else h.halte(!w.guertel || this.zauberUhr > 0 || this.imKampf?.() ? w.haltung.name : null, w.haltung);
+    } else if (!this.locker.haltung(this)) h.halte(!w.guertel || this.zauberUhr > 0 || this.imKampf?.() || this.locker.wach(this) ? w.haltung.name : null, w.haltung);
     if (this.druck == null || this.abklingen > 0) return;
     // Heiler und Hexer: eigene linke Maus (klassen.js LINKS), der Magier behält Feuerkugel und Feuerball
     if (this.fk.linksArt?.()) {

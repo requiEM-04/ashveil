@@ -231,8 +231,9 @@ export class HeldenBuehne extends ProfilHeld {
     // Kamera und Platz folgen weich
     const w = 1 - Math.exp(-dt * (T ? 5 : 3.2)); for (const k in this.soll) this.sicht[k] = misch(this.sicht[k], this.soll[k], w); for (const k in this.platzSoll) this.platz[k] = misch(this.platz[k], this.platzSoll[k], w);
     this.lade += (this.ladeSoll - this.lade) * (1 - Math.exp(-dt * (this.ladeSoll > this.lade ? 14 : 4))); const h = T ? (T.t < TAT.knall ? 1 : 0) : this.lade;
-    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass Hände, Waffe und Schwingen bis zum Ende im Bild bleiben
-    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - glatt(TAT.zurueck + 0.1, TAT.zurueck + 1.1, T.t)) : 0;
+    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass Hände, Waffe und Schwingen im Bild bleiben
+    // Nach dem Schlag in den Boden sind die Hände wieder am Körper: die Kamera fährt heran, während die Meisterform erscheint
+    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - 0.85 * glatt(1.8, 2.8, T.t)) * (1 - glatt(TAT.zurueck + 0.1, TAT.zurueck + 1.1, T.t)) : 0;
     this.farbeFolgen(dt); this.aufglimmen = Math.max(0, (this.aufglimmen || 0) - dt * 1.1); this.gewaehlt += dt; this.ruck *= Math.exp(-dt * 4.2);
     if (f && this.alt) this.figurSchritt(dt, t, h, T);
     this.wirkung(dt, t, h, T);
