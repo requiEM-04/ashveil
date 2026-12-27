@@ -94,6 +94,7 @@ async function menue({ zurueck = false } = {}) {
   const ab = new AbortController(), nurHier = { signal: ab.signal };
   let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
   let wahl = null;         // Heldenerschaffung im Menü (heldenwahl.js), ihr Element geht mit dem Menü
+  let rufWahl = null;      // der Ruf der Nacht (feldzug/ruf.js), wenn der Held von hier aus auf die gerufene Insel aufbricht
   let weiter = null;       // { insel, von, an }: dort steht der Held im Feldzug (feldzug/ort.js), null: er beginnt im Lager
   const zumSpiel = () => { ortSetzen(); ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.weg(); auftakt?.weg(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
   let M;
@@ -101,16 +102,24 @@ async function menue({ zurueck = false } = {}) {
   catch (e) { console.error(e); zumSpiel(); return; }
   // Der Feldzug geht dort weiter, wo der Held zuletzt stand. Ein Ort in der Adresse (?karte, ?insel) geht vor, ein Gast folgt dem Ersteller
   const O = await import('./feldzug/ort.js?v=n0.133').catch(e => { console.warn('Ort des Helden nicht geladen', e); return null; });
+  const N = O && await import('./feldzug/ruf.js?v=n0.133').catch(e => { console.warn('Ruf der Nacht nicht geladen', e); return null; }), rufKnopf = hm.querySelector('[data-ruf]');
+  function rufZeigen(gast) {
+    let r = null; try { r = !gast && weiter && N?.rufHeute(); } catch (e) { console.warn('Ruf der Nacht', e); }
+    rufKnopf.hidden = !r || r.da; if (rufKnopf.hidden) return null;
+    rufKnopf.querySelector('span').textContent = 'Heute Nacht ruft: ' + O.ortsname(r.insel); rufKnopf.querySelector('small').textContent = `${r.name} · Rang ${'I'.repeat(r.rang)}`; return r;
+  }
+  rufKnopf.addEventListener('click', () => { rufWahl = rufZeigen(false); if (rufWahl) hm.querySelector('[data-spiel]').click(); });
   function feldzugZeigen() {
     const q = new URLSearchParams(location.search), fest = q.has('insel') || q.has('karte') || q.has('messen');
     try { weiter = O?.letzterOrt() || null; if (fest && ((q.get('karte') || 'elbfurt') !== 'elbfurt' || q.get('insel') !== weiter?.insel)) weiter = null; } catch (e) { console.warn('Ort des Helden', e); weiter = null; }
     const o = hm.querySelector('[data-spiel-ort]'), insel = weiter?.insel || (q.get('karte') || 'elbfurt') === 'elbfurt' && q.get('insel');
     hm.querySelector('[data-spiel-text]').textContent = weiter ? 'Feldzug fortsetzen' : 'Feldzug beginnen';
     o.textContent = insel ? window.ladebild?.ort(insel) || '' : ''; o.hidden = !o.textContent;
+    rufZeigen(q.get('gruppe') === 'gast' || fest && !weiter);
   }
   function ortSetzen() {
-    feldzugZeigen(); const q = new URLSearchParams(location.search); if (!weiter || q.get('gruppe') === 'gast') return;
-    O.ortInAdresse(q, weiter); history.replaceState(null, '', location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
+    const ruf = rufWahl; feldzugZeigen(); const q = new URLSearchParams(location.search); if (!weiter || q.get('gruppe') === 'gast') return;
+    if (ruf) { O.ortInAdresse(q, { insel: ruf.insel }); q.set('heim', ruf.wert); } else O.ortInAdresse(q, weiter); history.replaceState(null, '', location.pathname + '?' + String(q).replace(/=(&|$)/g, '$1') + location.hash);
   }
   feldzugZeigen();
   // Konto (Anmeldung, fester Held, Werte); fehlt das Modul, geht es ohne Anmeldung weiter

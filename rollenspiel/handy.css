@@ -97,6 +97,8 @@ html.handy #zielzeile.da.leise { opacity: .86; }
 /* quer mit Mitspielern: neben ihnen, darunter läge sie dauernd auf dem Stick */
 @media (orientation: landscape) { html.handy body:has(#gruppe:not([hidden]) .mitglied:not([hidden])) #zielzeile { top: 100px; left: calc(var(--fl) + 236px); max-width: 36vw; } }
 /* kleine Handys: über der Hilfe für den Stick */
+/* kleine Handys quer: Ruft heute Nacht eine Insel, rückt die Liste enger zusammen, sonst läge die letzte Reihe unter dem Rand */
+@media (orientation: landscape) and (max-height: 345px) { html.handy #hauptmenue .menue:has([data-ruf]:not([hidden])) > .punkt { min-height: 35px !important; padding-block: 0; } html.handy #hauptmenue .menue:has([data-ruf]:not([hidden])) .paar .punkt { min-height: 32px; } html.handy #hauptmenue .menue:has([data-ruf]:not([hidden])) .trenner { margin-block: 0; } }
 @media (orientation: landscape) and (max-height: 340px) { html.handy #zielzeile { top: 92px; } }
 html.handy #untertitel { top: 58px; bottom: auto; max-width: 52vw; padding: .25rem 1.4rem .3rem; font-size: 16px; }
 html.handy body:has(#bossleiste.an) :is(#heldhinweis, .f-hilfe) { display: none !important; } html.handy body:has(#bossleiste.an) #untertitel { top: 122px; }
@@ -179,7 +181,8 @@ html.handy #hauptmenue .einstellungen :is(.wahl button, .los, .neben, .zurueck, 
   html.handy #hauptmenue .anmeldung .anm-wahl .zurueck { grid-column: 1 / -1; }
   /* Menü: mit der Ortszeile unter „Feldzug fortsetzen“ reichte die Liste unter den Bildrand. Die vier unteren Punkte stehen quer zu zweit nebeneinander */
   html.handy #hauptmenue .menue { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0 1.1rem; }
-  html.handy #hauptmenue .menue > :is([data-spiel], .paar, .trenner) { grid-column: 1 / -1; }
+  html.handy #hauptmenue .menue > :is([data-spiel], [data-ruf], .paar, .trenner) { grid-column: 1 / -1; }
+  html.handy #hauptmenue .menue > .punkt[data-ruf] { min-height: 40px; margin-block: 1px 2px; padding-inline: .8rem; font-size: 14.5px; letter-spacing: .03em; } html.handy #hauptmenue .menue .punkt[data-ruf] small { margin-top: .25em; line-height: 1; }
   html.handy #hauptmenue .menue > .punkt:not([data-spiel]) { min-height: 42px; padding: 0; white-space: nowrap; } html.handy #hauptmenue .menue > .punkt:not([data-spiel]) .raute { display: none; }
   html.handy #hauptmenue .menue .paar .punkt { min-height: 40px; padding-block: 0; }
   /* Raum: links Code, Beginn und Start, rechts wer da ist. Untereinander lagen Beginn und Start unter dem Bildrand */

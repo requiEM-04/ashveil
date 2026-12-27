@@ -85,8 +85,8 @@
     const test = karte === 'lichtung' || karte === 'test';
     const u = $('#laden .unter'); if (u) u.textContent = karte === 'elbfurt' ? (+nr > 20 || schnee ? 'Akt III · ' + (schnee ? 'Elbfurt' : 'Kaltfjord') : +nr > 10 ? 'Akt II · Wadi Zahir' : 'Akt I · Elbfurt 1574') : 'Ashveil';
     if (o) { o.classList.remove('an'); o.textContent = ort ? ort[0] : test ? 'Testgelände' : 'Ashveil'; void o.offsetWidth; o.classList.add('an'); }
-    const heim = ort ? Math.min(3, Math.floor(+q.get('heim')) || 0) : 0; l.classList.toggle('heim', !!heim);   // heimgesuchte Insel (feldzug/heim.js): Bild unter dem Blutmond
-    if (z) z.textContent = heim ? 'Heimsuchung ' + 'I'.repeat(heim) : schnee ? 'Der erste Schnee, und zu wenig Rauch' : ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
+    const heim = ort ? Math.min(3, Math.floor(+q.get('heim')) % 10 || 0) : 0; l.classList.toggle('heim', !!heim);   // heimgesuchte Insel (feldzug/heim.js): Bild unter dem Blutmond
+    if (z) z.textContent = heim ? (+q.get('heim') > 9 ? 'Diese Insel hat gerufen · Rang ' : 'Heimsuchung ') + 'I'.repeat(heim) : schnee ? 'Der erste Schnee, und zu wenig Rauch' : ort ? ort[1] : test ? 'Laufen, Springen, Parkour und Übungsplatz' : '';
     tipp = (tipp + 1) % TIPPS.length;
     try { sessionStorage.setItem('ashveil.tipp', String(tipp)); } catch (e) { /* ohne Speicher */ }
     const t = $('#ladeTipp'); if (t) t.textContent = TIPPS[tipp];

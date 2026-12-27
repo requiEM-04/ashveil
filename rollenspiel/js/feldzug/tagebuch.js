@@ -1,7 +1,9 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
 import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.133';
 import { liste } from './auftraege.js?v=n0.133';
-import { RAENGE, HOECHSTER } from './heim_daten.js?v=n0.133';
+import { RAENGE, HOECHSTER, RUF } from './heim_daten.js?v=n0.133';
+import { ortsname } from './ort.js?v=n0.133';
+import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.133';
 import { titel, wirkung } from './sachen.js?v=n0.133';
 import { regionVon } from '../regionen.js?v=n0.133';
 
@@ -16,6 +18,7 @@ export class Tagebuch {
     addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.target.matches?.('input, textarea')) setTimeout(() => { if (!e.defaultPrevented) this.umschalten(); }); });
     this.ort.addEventListener('click', e => {
       const o = e.target.closest('[data-reise]')?.dataset.reise; if (o) { this.reisen(o); return; }
+      if (e.target.closest('[data-ruf]')) { this.reisen('ruf'); return; }
       const h = e.target.closest('[data-heim]')?.dataset.heim; if (h) { this.rang = +h; this.ziel = null; this.warum = ''; this.fuellen(); return; }
       const t = e.target.closest('[data-tat]')?.dataset.tat; if (t) this.tat(t);
     });
@@ -35,14 +38,25 @@ export class Tagebuch {
   }
   // Zu einem bekannten Ort: erster Druck fragt nach, der zweite reist
   reisen(o) {
-    if (this.ziel !== o) { this.ziel = o; this.warum = ''; } else { this.warum = this.k.dienste.reisen(o, this.rang); this.ziel = null; if (!this.warum) return; }
+    if (this.ziel !== o) { this.ziel = o; this.warum = ''; } else { const r = o === 'ruf' && this.k.dienste.heim.ruf(); this.warum = r ? this.k.dienste.reisen(r.insel, r.wert) : this.k.dienste.reisen(o, this.rang); this.ziel = null; if (!this.warum) return; }
     this.fuellen();
   }
   // je Bild: beim Öffnen der Pause frisch füllen
   bild() { const auf = !this.pause.hidden; if (auf && !this.war) { this.sicher = false; this.ziel = null; this.warum = ''; this.fuellen(); } this.war = auf; }
+  // Der Ruf der Nacht (nacht.js): die eine Insel dieser Nacht mit ihrem Vorzeichen, zuoberst. Erster Druck fragt nach, der zweite bricht auf
+  rufTafel(r) {
+    const N = this.k.dienste.heim.naechte(), hier = String(this.k.insel) === r.insel && this.k.heimWert === r.wert, frage = this.ziel === 'ruf' && !hier && !r.da;
+    const d = el('section', 'tb-ruf' + (r.da ? ' da' : '')), b = el('button', 'tb-ort' + (hier ? ' hier' : frage ? ' frage' : '')), bild = el('img'), t = el('div'); b.type = 'button'; b.disabled = hier || r.da; b.dataset.ruf = '';
+    bild.src = BILDER + `insel${r.insel}.webp?v=n0.133`; bild.alt = ''; bild.draggable = false; b.append(bild, el('span', '', ortsname(r.insel)), el('small', '', hier ? 'Du bist hier' : frage ? 'Aufbrechen?' : r.da ? 'Gebrochen' : ''));
+    t.append(el('h3', '', TX.ruf.kopf), el('h4', '', r.name + (r.da ? '' : ` · Rang ${RAENGE[r.rang].name}`)), el('p', '', r.da ? TX.ruf.da : r.regel + '.'));
+    if (this.warum) t.append(el('p', 'tb-warum', this.warum));
+    t.append(el('p', 'tb-lohn', (r.da ? '' : `Dazu ${RUF.splitter} Aschesplitter und ${RUF.taler} Taler. `) + (N.bis ? `${N.zahl} von ${N.bis} Nächten bis: ${N.beute}` : `${N.zahl} Nächte gebrochen`)));
+    d.append(b, t); return d;
+  }
   fuellen() {
     if (!this.ort) return;
     const L = this.lage, teile = [], A = liste(L), hundert = x => Math.round(x * L.verfall * 400);
+    const ruf = this.k.dienste.heim?.ruf(); if (ruf) teile.push(this.rufTafel(ruf));
     const auftraege = el('div', 'tb-auftraege');
     if (!A.length) auftraege.append(el('p', 'tb-leer', 'Noch kein Auftrag. Sprich im Lager mit dem Feldherrn.'));
     for (const a of A) {
@@ -70,12 +84,12 @@ export class Tagebuch {
         const R = RAENGE[rang]; d.append(w, el('p', 'tb-regel', R ? `${R.regel}: ${R.text}. Lohn: ${R.splitter} Aschesplitter, ${R.taler} Taler.` : 'Die Inseln, wie du sie kennst.'));
       }
       d.classList.toggle('heim', !!rang);
-      if (this.warum) d.append(el('p', 'tb-warum', this.warum));
+      if (this.warum && !ruf) d.append(el('p', 'tb-warum', this.warum));
       for (const r of regionen) {
         if (regionen.length > 1) d.append(el('h4', '', r));
         const g = el('div', 'tb-karten');
         for (const o of orte.filter(x => x.region === r)) {
-          const hier = o.hier && rang === (this.k.heim || 0), zu = rang && !H.darf(o.insel, rang), frage = !hier && !zu && this.ziel === o.insel;
+          const hier = o.hier && rang === (this.k.heimWert || 0), zu = rang && !H.darf(o.insel, rang), frage = !hier && !zu && this.ziel === o.insel;
           if (rang && !H.frei(o.insel)) continue;   // das Lager und Regionen, deren Akt noch läuft
           const b = el('button', 'tb-ort' + (hier ? ' hier' : frage ? ' frage' : '') + (zu ? ' zu' : '')), bild = el('img'); b.type = 'button'; b.disabled = hier || zu; if (!b.disabled) b.dataset.reise = o.insel;
           bild.src = BILDER + `insel${o.insel}.webp?v=n0.133`; bild.alt = ''; bild.draggable = false;

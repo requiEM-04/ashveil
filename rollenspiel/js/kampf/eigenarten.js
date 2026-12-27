@@ -10,7 +10,7 @@ const gross = t => t.gruppe != null && 'besiegt' in t.gruppe;   // Stelle eines 
 
 export class Eigenarten {
   constructor(fk) {
-    Object.assign(this, { fk, w: fk.w, aus: false, innen: false, schlaege: 0, schlagT: -9, serie: 0, serieBis: 0, nachBis: 0, staubBis: 0, steht: 0, schildWar: 0, wachsAb: 0, rabeAb: 0, sprungAb: 0, heilAb: 0, ultiVoll: false, ultiAb: 0, gerettet: false });
+    Object.assign(this, { fk, w: fk.w, aus: false, innen: false, schlaege: 0, schlagT: -9, serie: 0, serieBis: 0, nachBis: 0, staubBis: 0, steht: 0, schildWar: 0, wachsAb: 0, rabeAb: 0, sprungAb: 0, heilAb: 0, ultiVoll: false, ultiAb: 0, mondBis: 0, mondAb: 0, gerettet: false });
     this.gefesselt = new WeakMap(); this.gezaehlt = new WeakMap();
   }
   wert(n) { return this.aus ? 0 : this.fk.gaben.wert(n); }
@@ -41,7 +41,9 @@ export class Eigenarten {
     if (this.wert('serie')) { this.serie = this.serieBis > jetzt ? Math.min(SERIE.voll, this.serie + 1) : 1; this.serieBis = jetzt + SERIE.bis; }
     if (this.wert('letzter') && w.zustand.leben <= NOT && jetzt > this.heilAb) { this.heilAb = jetzt + 0.2; fk.heilen(2); }
     if (this.wert('laeuten') && jetzt - this.schlagT > 0.1) { this.schlagT = jetzt; if (++this.schlaege >= LAEUTEN.je) { this.schlaege = 0; this.laeuten(ziel); } }
+    if (this.wert('mondblut') && jetzt < this.mondBis && jetzt > this.mondAb) { this.mondAb = jetzt + 0.2; fk.heilen(Math.round(this.wert('mondblut'))); }
     if (ziel.tot) return;
+    if (this.wert('gnade')) this.gnade(ziel);
     if (this.wert('fessel') && ziel.w && !ziel.w.boss && !this.gefesselt.has(ziel)) {
       this.gefesselt.set(ziel, 1); w.puppen.betaeuben?.(ziel, this.wert('fessel'), 0.4); w.effekte.ring(ziel.p.clone().setY(ziel.p.y + 0.05), '#c9d3da', 0.9, 0.35);
     }
@@ -63,6 +65,12 @@ export class Eigenarten {
     w.effekte.ring(p.clone().setY(p.y + 0.06), GOLD, LAEUTEN.r, 0.55); w.effekte.ring(p.clone().setY(p.y + 0.9), GOLD, LAEUTEN.r * 0.6, 0.4);
     toene.spiele('glocke', { p, pegel: 0.4, tempo: 1.35, abstand: 0.4 });
     this.still(() => this.fk.we.knall(p, LAEUTEN.r, Math.round(this.wert('laeuten')), { ausser: this.doppelte(p, LAEUTEN.r, ziel), wucht: 1, reaktion: 'schwer', brand: 0.6, bild: false }));
+  }
+  // Aus der zwölften Nacht: Wer fast schon liegt, fällt. Große Gegner nicht
+  gnade(ziel) {
+    const w = this.w, voll = ziel.w?.leben; if (!voll || ziel.w.boss || gross(ziel) || !(ziel.leben > 0) || ziel.leben > voll * Math.min(0.25, this.wert('gnade'))) return;
+    w.spaeter(0.07, () => { if (ziel.tot) return; const p = ziel.rumpf.clone(); w.effekte.ring(ziel.p.clone().setY(ziel.p.y + 0.05), '#c0202c', 1.3, 0.35);
+      this.still(() => w.treffer(ziel, Math.ceil(ziel.leben * 5), { punkt: p, richtung: p.clone().sub(w.steuerung.fuss).setY(0).normalize(), wucht: 0.8, art: 'zauber', reaktion: 'schwer', stapel: 0, nass: false, erde: false, kippen: false })); });
   }
   // Glied des Kettenzugs: der Treffer springt auf den nächsten Gegner über
   springen(ziel, n) {
@@ -103,8 +111,10 @@ export class Eigenarten {
     // Wachsgetränkter Rock: der Schild bricht, das Wachs wird hart
     if (this.schildWar > 0 && Z.schild <= 0 && !Z.tot && jetzt > this.wachsAb && this.wert('haerten')) { this.wachsAb = jetzt + WACHS.pause; fk.buff.schutzwort = WACHS.dauer; fk.huelle = Math.max(fk.huelle, Math.round(this.wert('haerten'))); fk.zb.huelle(fk.heldF(), WACHS.dauer); }
     this.schildWar = Z.schild;
+    // Rock aus Nacht: wo keiner kämpft, schließen sich die Wunden
+    if (this.wert('ruhe') && !Z.tot && Z.leben < Z.max && !w.imKampf?.()) fk.heilen(this.wert('ruhe') * dt, false);
     // Schwefelwachs: nach der Ulti ist alles wieder bereit
     if (this.ultiVoll && w.ulti < 0.5) this.ultiAb = jetzt + 0.3; this.ultiVoll = w.ulti >= 1;
-    if (this.ultiAb && jetzt >= this.ultiAb && !w.ultiNun && !fk.ultiNun) { this.ultiAb = 0; if (this.wert('nachhall')) for (const c of [w.cd, fk.cd]) for (const k of ['q', 'e', 'r']) if (k in c) c[k] = 0; }
+    if (this.ultiAb && jetzt >= this.ultiAb && !w.ultiNun && !fk.ultiNun) { this.ultiAb = 0; this.mondBis = jetzt + 8; if (this.wert('nachhall')) for (const c of [w.cd, fk.cd]) for (const k of ['q', 'e', 'r']) if (k in c) c[k] = 0; }
   }
 }

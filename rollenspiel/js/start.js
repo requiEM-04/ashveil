@@ -63,6 +63,7 @@ import { Tafeln } from './feldzug/tafel.js?v=n0.133';
 import { anschliessen } from './feldzug/anschluss.js?v=n0.133';
 import { offenerOrt } from './feldzug/ort.js?v=n0.133';
 import { traumSetzen } from './feldzug/stand.js?v=n0.133';
+import { heimWert } from './feldzug/heim_daten.js?v=n0.133';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -470,7 +471,7 @@ async function start() {
   }
   // Gemeinsam: alle auf der Karte und Insel des Erstellers. Er meldet seinen Ort (netz.ortSenden); ein Gast an einem anderen Ort lädt
   // dorthin neu. Übergänge zwischen Inseln öffnet nur der Ersteller, die Gäste kommen mit. Gegner-Nachrichten tragen den Ort.
-  const ORT = { karte: KARTE === testKarte ? 'test' : KARTE === lichtung ? 'lichtung' : karteName, insel: KARTE.INSEL || '', heim: KARTE.HEIM || 0 };
+  const ORT = { karte: KARTE === testKarte ? 'test' : KARTE === lichtung ? 'lichtung' : karteName, insel: KARTE.INSEL || '', heim: heimWert(KARTE.HEIM || 0, KARTE.NACHT) };   // heim: Rang und Vorzeichen in einer Zahl (feldzug/heim_daten.js)
   netz.ort = ORT;
   if (netz.gegnerNetz) netz.gegnerNetz.ort = ORT.karte + ':' + ORT.insel + (ORT.heim ? ':' + ORT.heim : '');
   netz.beiOrt = m => {
@@ -986,7 +987,7 @@ async function start() {
 
   const kartenGruppe = grafik.szene.children.find(o => /^elbfurt_insel/.test(o.name)) || null;
   feldzug = anschliessen({
-    karte: ORT.karte, insel: ORT.insel, heim: ORT.heim, von: kq.get('von'), an: kq.get('an'), marker, gruppe: kartenGruppe, figuren: kartenGruppe?.userData.figuren || [], test: TESTKARTE,
+    karte: ORT.karte, insel: ORT.insel, heim: KARTE.HEIM || 0, nacht: KARTE.NACHT || 0, heimWert: ORT.heim, von: kq.get('von'), an: kq.get('an'), marker, gruppe: kartenGruppe, figuren: kartenGruppe?.userData.figuren || [], test: TESTKARTE,
     held, steuerung, waffen, zustand, gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang, lokalFx,
   });
   if (window.__tg) Object.assign(window.__tg, { feldzug, ansprechen, tafeln });

@@ -57,6 +57,14 @@ html:has(#hauptmenue:not([hidden])), html:has(#hauptmenue:not([hidden])) body { 
 #hauptmenue .menue .punkt[data-spiel]:hover::before, .menue .punkt[data-spiel]:focus-visible::before { border-color: rgba(158, 28, 38, .75); box-shadow: 0 0 22px 0 rgba(158, 28, 38, .22), inset 0 0 14px rgba(0,0,0,.6); }
 #hauptmenue .menue .punkt[data-spiel]::after { background: linear-gradient(90deg, transparent, var(--karmesin) 30%, #ffd9cf 50%, var(--karmesin) 70%, transparent); box-shadow: 0 0 12px 1px rgba(158, 28, 38, .8); }
 #hauptmenue .menue .punkt[data-spiel] .raute { border-color: #c0392b; background: rgba(158,28,38,.35); }
+/* Der Ruf der Nacht (js/feldzug/ruf.js): nur wenn heute eine Insel ruft und noch nicht gebrochen ist */
+#hauptmenue .menue .punkt[data-ruf] { isolation: isolate; padding-block: .62rem; font-size: clamp(14px, 1.12vw, 20px); letter-spacing: .05em; color: #eba3a6; white-space: nowrap; }
+#hauptmenue .menue .punkt[data-ruf][hidden] { display: none; }
+#hauptmenue .menue .punkt[data-ruf]::before { z-index: -1; opacity: 1; border-color: rgba(158, 28, 38, .5); background: linear-gradient(90deg, rgba(74, 11, 18, 0), rgba(74, 11, 18, .62) 18%, rgba(74, 11, 18, .62) 82%, rgba(74, 11, 18, 0)); }
+#hauptmenue .menue .punkt[data-ruf] small { display: block; margin-top: .35em; font-size: max(12.5px, .82em); letter-spacing: .05em; color: rgba(214, 178, 96, .92); }
+#hauptmenue .menue .punkt[data-ruf]:hover, #hauptmenue .menue .punkt[data-ruf]:focus-visible { color: #ffd0d0; }
+#hauptmenue .menue .punkt[data-ruf]:hover::before, #hauptmenue .menue .punkt[data-ruf]:focus-visible::before { border-color: rgba(196, 48, 59, .9); box-shadow: 0 0 22px 0 rgba(158, 28, 38, .3), inset 0 0 14px rgba(0,0,0,.6); }
+#hauptmenue .menue .punkt[data-ruf]::after { background: linear-gradient(90deg, transparent, var(--karmesin) 30%, #ffd9cf 50%, var(--karmesin) 70%, transparent); box-shadow: 0 0 12px 1px rgba(158, 28, 38, .8); }
 #hauptmenue .menue .trenner { height: 1px; margin: .25rem 2.2rem; background: linear-gradient(90deg, transparent, rgba(139,150,112,.35), transparent); opacity: 0; transition: opacity .8s; }
 body.menue-da #hauptmenue .menue .punkt { opacity: 1; transform: none; }
 body.menue-da #hauptmenue .menue .trenner { opacity: 1; }

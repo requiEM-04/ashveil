@@ -71,6 +71,7 @@ export function beutel(k) {
   const trinken = () => {
     const b = beutelStand();
     if (warte > 0 || b.traenke < 1 || zustand.leben >= zustand.max) { el.classList.remove('nein'); void el.offsetWidth; el.classList.add('nein'); return; }
+    if (gaben.wert('trank') <= -1) { anzeige.meldung({ text: 'Der Trank schmeckt nach Asche', unter: 'In dieser Nacht heilt er nicht' }); return; }   // Vorzeichen Blutdurst (nacht.js)
     b.traenke--; sichern('beutel'); warte = TRANK.warte; fk.heilen(TRANK.heil * (1 + gaben.wert('trank'))); fk.eigenart.trank(); waffen.zauberbild.heilFunken(fk.heldF(), 1.2, 1.3); spiele('trank'); trankZeigen();
   };
 

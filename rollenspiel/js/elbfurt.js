@@ -40,7 +40,7 @@ import { wagenDazu } from './feldzug/reise.js?v=n0.133';
 import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.133';
 import { regionVon, verschneit, datei } from './regionen.js?v=n0.133';
 import { DURCHGANG } from './durchgang.js?v=n0.133';
-import { heimRang, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.133';
+import { ZEICHEN, heimRang, heimZeichen, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.133';
 import { traumSetzen } from './feldzug/stand.js?v=n0.133';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
@@ -50,6 +50,7 @@ const TEXTUREN = new URL('../texturen/', import.meta.url).href;
 const Q = new URLSearchParams(location.search);
 export const INSEL = (Q.get('insel') || '1').replace(/[^0-9a-z_]/gi, '') || '1';
 export const HEIM = heimRang(INSEL, Q.get('heim'));   // Rang der Heimsuchung (feldzug/heim.js), 0 = wie sonst
+export const NACHT = heimZeichen(INSEL, Q.get('heim'));   // Vorzeichen der Nacht, wenn die Insel gerufen hat (feldzug/nacht.js), 0 = ohne
 traumSetzen(HEIM ? vergisst(INSEL) : null);
 const VON = Q.get('von');
 // zweiter Ankunftspunkt (&an=, Ausgang mit an): marker.ankunft[an] vor ankunft[VON] (Kletterstelle Klostermauer: an 'mauer')
@@ -67,7 +68,7 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 export const REGION = !HEIM && langerWinter() ? verschneit(INSEL) : regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
 const STIMMUNG_ = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
-export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_) : STIMMUNG_;
+export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_, { rot: REGION.sand ? 0.38 : 0.27, ...ZEICHEN[NACHT]?.luft }) : STIMMUNG_;   // rot: so viel Grün nimmt der Blutmond dem Licht, auf gelbem Sand mehr
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
@@ -80,7 +81,7 @@ export async function laden() {
   D = wagenDazu(truhenDazu(await holen('insel' + INSEL + '.json', 'json'), INSEL), INSEL);
   SANDTON.value.set(...(REGION.sand?.[INSEL] || [1, 1, 1]));
   schneeSetzen(REGION.schnee);
-  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL)); if (HEIM) heimKarte(D, HEIM, INSEL);   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
+  leuteSetzen(D.marker, String(INSEL)); weltSetzen(D, String(INSEL)); if (HEIM) heimKarte(D, HEIM, INSEL, NACHT);   // wer hier steht und welche Fahnen hängen, hängt von der Geschichte ab
   if (D.marker.gruppen?.some(G => G.art === 'konstrukt' || G.plaetze.some(p => p.art === 'konstrukt'))) clipDateienDazu('clips/konstrukt_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'krugwerfer' || G.plaetze.some(p => p.art === 'krugwerfer'))) clipDateienDazu('clips/pfleger_clips.glb');
   if (D.marker.gruppen?.some(G => G.art === 'siecher' || G.plaetze.some(p => p.art === 'siecher'))) clipDateienDazu('clips/siech_clips.glb');
@@ -1656,7 +1657,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
     streifen?.bild(dt);
   };
 
-  const schneefall = STIMMUNG?.schneefall ? new Schneefall(gruppe, { leicht: klein, menge: STIMMUNG.schneefall }) : null;   // Region 3
+  const schneefall = STIMMUNG?.schneefall ? new Schneefall(gruppe, { leicht: klein, menge: STIMMUNG.schneefall, ...STIMMUNG.flocken }) : null;   // Region 3, Asche in manchen Nächten
   let zeit = 0;
   const schritt = (dt) => {
     zeit += dt;
