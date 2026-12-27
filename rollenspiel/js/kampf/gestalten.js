@@ -9,13 +9,13 @@
 // (Werkzeug: ueberarbeitung-56/effekte/werkzeug/sim/gestalten.py) oder hier gebaut. Shader entstehen beim Laden.
 // Wer die Körper bewegt, steht in ideen.js.
 import * as T from 'drei';
-import { UMGEBUNG, rauschTextur } from './feuer.js?v=n0.132';
-import { zuf } from './teilchen.js?v=n0.132';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.132';
-import { felsForm } from './erde.js?v=n0.132';
-import { rabenEcken, scherbenEcken } from './gestalt_formen.js?v=n0.132';
-import { WASSER, oberflaeche, wasserStoff, wasserMisch, wasserWerte } from './wasser.js?v=n0.132';
-import { vormult, linse, ENG } from './bilderbuch.js?v=n0.132';
+import { UMGEBUNG, rauschTextur } from './feuer.js?v=n0.133';
+import { zuf } from './teilchen.js?v=n0.133';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.133';
+import { felsForm } from './erde.js?v=n0.133';
+import { rabenEcken, scherbenEcken } from './gestalt_formen.js?v=n0.133';
+import { WASSER, oberflaeche, wasserStoff, wasserMisch, wasserWerte } from './wasser.js?v=n0.133';
+import { vormult, linse, nahFrei, ENG } from './bilderbuch.js?v=n0.133';
 const { Fn, uniform, float, vec2, vec3, vec4, uv, texture3D, attribute, varying, select, normalize, cross, dot, pow, max, min, mix, smoothstep, clamp, length, abs, floor, sin, exp, sqrt, positionGeometry, normalGeometry, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, frontFacing, Discard } = T.TSL;
 
 const cos = x => sin(x.add(1.5708)), TAG = clamp(UMGEBUNG.sub(0.3).div(0.7), 0, 1), HELL = mix(float(0.3), float(1.05), TAG);
@@ -211,7 +211,8 @@ class Himmelsmeer {
     m.colorNode = Fn(() => {
       const r = length(pp), q = pp.mul(U.radius).mul(0.13).add(vec2(t.mul(0.03), 0)), steil = smoothstep(0.95, 0.4, abs(wn.y).div(length(wn).add(1e-4)));
       const o = oberflaeche(normalize(wn), q, smoothstep(0.62, 1.0, r).mul(0.8).add(steil.mul(0.22)).add(U.sturz.mul(0.5)).add(0.06), clamp(vh.mul(0.5).add(0.25), 0.2, 1), null, { boden: true, ort: wp, wellig: 1.5, sorte: wasserStoff(0) });
-      const da = smoothstep(1.0, 0.86, r.add(o.netz.sub(0.5).mul(0.28))).mul(U.alpha);
+      // Im Sturz fällt die Fläche durch die Kamera: dicht davor durchsichtig, sonst füllte sie das Bild mit einer glatten weißen Wand
+      const da = smoothstep(1.0, 0.86, r.add(o.netz.sub(0.5).mul(0.28))).mul(U.alpha).mul(mix(1, nahFrei(wp, 1.2, 5.5), smoothstep(0.35, 0.8, U.sturz)));
       // Mondlicht fällt von oben hindurch: laufende helle Linien wie am Grund eines Beckens
       const l1 = abs(sin(q.x.mul(21).add(o.a.y.mul(6)).add(t.mul(1.3)))), l2 = abs(sin(q.y.mul(23).sub(o.b.z.mul(6)).sub(t.mul(1.1)))), kaus = pow(float(1).sub(min(l1, l2)), 7).mul(o.netz.mul(0.7).add(0.3));
       return vec4(o.farbe.add(vec3(0.07, 0.62, 0.74).mul(kaus.mul(0.34).add(0.045)).mul(smoothstep(1, 0.35, r)).mul(U.licht)), max(o.deck, 0.93)).mul(da);

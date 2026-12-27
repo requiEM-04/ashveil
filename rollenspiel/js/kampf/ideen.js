@@ -9,9 +9,9 @@
 // Größe und Anzahl wachsen mit der Stufe (_rang, _schlicht, _ms, _mz). Nicht gespiegelt: gerufen aus ulti() und den Zaubern, die gespiegelt werden.
 // Einbau (zauberbild.js): Object.assign(Zauberbild.prototype, …, IDEEN); Konstruktor: this._ideenPools(szene); bereit(): this._ideenLeeren(); bild(): this._ideenSchritt(welt, dt)
 import * as T from 'drei';
-import { gestaltenPools, ZEIT } from './gestalten.js?v=n0.132';
-import { zuf, zw } from './teilchen.js?v=n0.132';
-import * as toeneDatei from './toene_datei.js?v=n0.132';
+import { gestaltenPools, ZEIT } from './gestalten.js?v=n0.133';
+import { zuf, zw } from './teilchen.js?v=n0.133';
+import * as toeneDatei from './toene_datei.js?v=n0.133';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -256,7 +256,7 @@ export const IDEEN = {
     if (!m || S.wem !== m.wem) return; M = m.C; const R = this._rang(), { H, R: R0, wem, G } = m, T0 = MEER_FALL, g = Math.min(1.9 * this._schlicht(0.8) * this._ms(0.7), G ? G.halb * 0.8 : 99), zu = G?.zu ?? v3(M.x - F.x, 0, M.z - F.z).normalize(), quer = G ? zu : v3(zu.z, 0, -zu.x);   // enge Räume: der Wal springt den Gang entlang, quer steckte er in den Wänden
     // Aus dem Aufschlag springt ein Wal: steil hoch, dreht sich in der Luft, fällt zurück. Quer zum Blick, damit man ihn im Profil sieht. h: Scheitel (m), weit: halbe Sprungweite
     const sprung = (gr, seite, warte, h, weit, vor) => {
-      if (G) h = Math.min(h, Math.max(0.6, G.hoch - 0.5 * gr - 0.3));
+      if (G) h = Math.min(h, Math.max(0.6, G.hoch - 0.5 * gr - 0.3)); if (Math.hypot(M.x - F.x, M.z - F.z) < 5) vor = Math.abs(vor) + 1.2;   // Ziel direkt am Helden: alle Wale dahinter, sonst springt einer dicht vor der Kamera
       const c = M.clone().addScaledVector(zu, vor), v = v3(), a = v3(), alt = v3(), T1 = 1.15 + 0.1 * h / 3, by = M.y - 0.7 * gr, ort = (u, q) => { q.copy(c).addScaledVector(quer, seite * (1 - 2 * u) * weit); q.y = by + (h + 0.7 * gr) * 4 * u * (1 - u); return q; }; let platsch = false; ort(-0.02, alt);
       this._wal({ p: alt, g: gr, warte, leben: T1 + 0.1, d: [0.2, 0, 0, 1], tu: (s, dt) => {
         const u = s.t / T1; ort(u, a); v.subVectors(a, alt); if (dt > 0 && v.lengthSq() > 1e-7) this._nachVorn(s.q, v, seite * -0.9 * glatt((u - 0.15) / 0.6)); alt.copy(a); s.p.copy(a); s.d[0] = 0.5 - 0.75 * glatt(u * 1.3) + 0.7 * glatt((u - 0.55) / 0.4); s.d[1] = 0.45 * Math.sin(s.t * 9);
@@ -289,7 +289,7 @@ export const IDEEN = {
   },
   // Kathedrale am Ort M, Blick vom Helden (dir) aus: Giebel hinter den Zielen, Pfeilerpaare davor, Rippen spannen sich darüber
   _dom(Z, F, M, dauer) {
-    const gang = this._gang(F, M, 9); if (gang) M = gang.C;   // enge Räume: mitten im Gang, schmaler, nie um den Helden herum
+    const gang = this._gang(F, M, 9, 5.2); if (gang) M = gang.C;   // enge Räume: mitten im Gang, schmaler, vor dem Helden und vor der Kamera, die anfangs 2,3 m vor ihm steht
     const zu = gang?.zu.clone() ?? v3(M.x - F.x, 0, M.z - F.z); if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize(); const quer = v3(zu.z, 0, -zu.x), az = Math.atan2(zu.x, zu.z), k0 = Math.min(this._schlicht(0.92) * this._ms(0.32), Math.max(0.55, (Math.hypot(M.x - F.x, M.z - F.z) - 0.8) / 3)), k = Math.min(k0 * this._platz(this._aufBoden(M.x, M.y, M.z), 5.9 * k0), gang ? (gang.halb + 0.3) / 2.64 : 99), R = this._rang(), D = Z.dom = { L: [], fenster: [], M, zu, quer, k, held: true };
     const ort = (x, z) => this._aufBoden(M.x + quer.x * x + zu.x * z, M.y, M.z + quer.z * x + zu.z * z), qy = w => dreh(OBEN, w), dazu = (s, art, x, z) => { s.art = art; s.x = x; s.z = z; D.L.push(s); return s; };
     const gz = 2.9 * k, gh = 5.9 * k; D.giebel = dazu(this._bauteil(3, ort(0, gz), qy(az + Math.PI), [1.95 * k, gh, 0.75 * k], { held: true, warte: 0.35, auf: 1.0, leucht: 1.5 }), 'giebel', 0, gz);

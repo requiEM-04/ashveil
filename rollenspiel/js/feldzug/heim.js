@@ -6,14 +6,14 @@
 // Im Raum gilt sie für alle: der Ersteller führt hin, jeder bekommt seinen eigenen Lohn.
 // Bietet an: k.dienste.heim = { bekannt(), frei(insel), rang(insel), darf(insel, rang), splitter(), zahlen(n), geben(n), stand() }
 import * as T from 'drei';
-import { bereich, sichern } from './stand.js?v=n0.132';
-import { RAENGE, HOECHSTER, HEIMINSELN, FREI, ERBE, faktoren } from './heim_daten.js?v=n0.132';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.132';
-import { titel } from './sachen.js?v=n0.132';
-import { gefallen } from './helfer.js?v=n0.132';
-import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.132';
-import { DURCHGANG } from '../durchgang.js?v=n0.132';
-import * as toene from '../kampf/toene_datei.js?v=n0.132';
+import { bereich, sichern } from './stand.js?v=n0.133';
+import { RAENGE, HOECHSTER, HEIMINSELN, FREI, ERBE, faktoren } from './heim_daten.js?v=n0.133';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.133';
+import { titel } from './sachen.js?v=n0.133';
+import { gefallen } from './helfer.js?v=n0.133';
+import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.133';
+import { DURCHGANG } from '../durchgang.js?v=n0.133';
+import * as toene from '../kampf/toene_datei.js?v=n0.133';
 
 const S = () => bereich('heim', { frei: {}, rang: {}, splitter: 0, gesagt: {} });
 const BLUT = new T.Color('#e0141c');
