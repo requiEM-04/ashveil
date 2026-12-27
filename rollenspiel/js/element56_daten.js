@@ -28,4 +28,4 @@ export function werteVon(schritt) {
   return { schritt: Math.floor(schritt + 1e-6), wuchs: misch(WUCHS), ruhe: misch(RUHE), ader: misch(ADER) };
 }
 // Augen im Haut-Bild: Mitte zwischen den Augen, Höhe, halber Abstand (bei allen Köpfen fast gleich); Augapfel: eigenes Feld im Bild (Mitte, halbe Breite)
-export const AUGEN56 = { mitte: [.2768, .1865], halb: .0376, apfel: [.3695, .5465], apfelHalb: [.0615, .0605] };
+export const AUGEN56 = { mitte: [.2575, .1758], halb: .0499, weit: .0244, apfel: [.3710, .5465], apfelHalb: [.0640, .0608] };

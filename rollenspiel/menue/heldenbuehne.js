@@ -12,6 +12,7 @@ import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlich
 import { Gestalten } from './gestalten_buehne.js?v=n0.133';
 import { Darsteller, buehnenClips } from './darsteller.js?v=n0.133';
 import { mimikAn, mimikRegler } from './mimik.js?v=n0.133';
+import { figurLicht } from './figurlicht.js?v=n0.133';
 
 const _v = new THREE.Vector3(), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
@@ -153,8 +154,8 @@ export class HeldenBuehne extends ProfilHeld {
       else for (const b of sk0.bones) if (b.userData.tuch) { const k = new THREE.Bone(); k.name = b.name; k.position.copy(b.position); k.quaternion.copy(b.quaternion); k.scale.copy(b.scale); kn[b.parent.name].add(k); kn[b.name] = k; }
       const tuch = Object.values(kn).filter(b => b.userData.tuch && !Object.values(f.knochen).includes(b)), sk = new THREE.Skeleton(sk0.bones.map(b => kn[b.name]), sk0.boneInverses);
       for (const o of quelle) {
-        const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = true; n.bind(sk, o.bindMatrix.clone());
-        for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); } n.visible = false; f.ziel.add(n); A.teile.push(n);
+        const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = n.receiveShadow = true; n.bind(sk, o.bindMatrix.clone());
+        for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); figurLicht(m); } n.visible = false; f.ziel.add(n); A.teile.push(n);
       }
       if (mimikAn(A.teile, miene)) A.miene = miene;
       if (stoff) {   // nur die eigenen Stoffknochen: die der anderen Hülle hängen am selben Skelett
@@ -162,7 +163,7 @@ export class HeldenBuehne extends ProfilHeld {
         A.tuecher = stoff.tuecherFinden(f.innen); for (const [o, t] of fremd) o.userData.tuch = t;
       }
       A.halter = await this.waffeAn(klasse, element).catch(e => (console.warn('Bühne: Waffe fehlt', e), null));
-      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
+      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
       if (element) for (const s of A.szenen) elementStellen(s, 0);
       A.zeigen = an => { for (const n of A.teile) n.visible = an; if (A.halter) A.halter.visible = an; if (an) A.oben = true; }; A.zeigen(false);
       return A;
