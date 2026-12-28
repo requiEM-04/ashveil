@@ -38,6 +38,14 @@ export class Verfolger {
   // Wie weit kommt die Kamera (Kugel 0,2 m) von a in Richtung r? Collider der Welt und Kamera-Wände
   frei(a, r, max) { return freieKugel(this.welt, a, r, max, KUGEL, this.ohne, this.zweite); }
 
+  schmal(s, rueck, rechts, soll) {
+    const q = this._sch ??= new T.Vector3(), z = this._scz ??= new T.Vector3();
+    if (this.frei(q.copy(s).addScaledVector(rueck, soll), z.copy(rueck).negate(), 0.7) < 0.69) return false;
+    // je Seite reicht ein freier Weg in 0,55, 0,95 oder 1,3 m: so gilt die Säule auch noch, wenn sie beim Drehen aus der Mitte wandert
+    const vorbei = w => this.frei(s, z.copy(rechts).multiplyScalar(Math.sign(w)), Math.abs(w)) > Math.abs(w) - 0.05 && this.frei(q.copy(s).addScaledVector(rechts, w), rueck, soll) > soll * 0.92;
+    return [1, -1].every(w => vorbei(0.55 * w) || vorbei(0.95 * w) || vorbei(1.3 * w));
+  }
+
   // punkte wie oben; rahmen() liefert { p: Fußpunkt, blick: Blickwinkel des Helden }
   // Steht der Held so in der Ecke, dass jede Bahn großteils an der Wand klebt, bleibt die Kamera hinter ihm
   kinoStart(punkte, rahmen) { const bahn = this.freieBahn(punkte, rahmen()); if (!bahn) return; this.kino = { t: 0, punkte: bahn, rahmen }; this.kinoAus = null; }
@@ -150,11 +158,29 @@ export class Verfolger {
     const plus = this.abstand < 1.4 ? (1.4 - this.abstand) / 1.4 * 0.38 : 0;
     this.schulterPlus = (this.schulterPlus || 0) + (plus - (this.schulterPlus || 0)) * Math.min(1, dt * (plus > (this.schulterPlus || 0) ? 8 : 2));
     const schulter = W.kamSchulter * Math.min(1, this.zoom) * (1 + 0.55 * this.zielIst) + this.schulterPlus;
-    const s = this._p.copy(piv).addScaledVector(rechts, Math.max(0, Math.min(schulter, this.frei(piv, rechts, schulter))));
+    // Stößt der Weg zur Schulter an, bleibt eine Handbreit Luft: an der Wand entlang streifte die Kamera sonst jeden Vorsprung und sprang nach vorn
+    const seite = this.frei(piv, rechts, schulter); let aus = seite < schulter - 0.01 ? Math.max(0, seite - 0.12) : schulter;
+    const s = this._p.copy(piv).addScaledVector(rechts, aus);
     // Abstand nach hinten, gegen Wände (Kugel statt Strahl: schlüpft nicht durch Fugen, Nahebene ragt nicht in die Wand)
     const soll = W.kamAbstand * this.zoom * (1 - 0.45 * this.zielIst);
     const rueck = this._rk.copy(d).negate();
     let richt = rueck, erlaubt = this.frei(s, rueck, soll);
+    // Hinter dieser Schulter ist es eng (Säulenreihe, Mauerkante): genau hinter dem Helden oder über der anderen Schulter nachsehen.
+    // Gewechselt wird nur, wenn es mehr als einen halben Meter bringt; die gewählte Seite hat einen Vorsprung, sonst pendelt das Bild
+    // Nach einem Wechsel bleibt sie mindestens eine knappe Sekunde dabei, solange dort Platz ist, und kehrt erst zurück, wenn die gewohnte Schulter eine halbe Sekunde frei war (Säulenreihe)
+    this.wahlT = (this.wahlT ?? 9) + dt; const alteWahl = this.schulterWahl || 0; this.freiT = erlaubt < soll * 0.97 ? 0 : (this.freiT || 0) + dt;
+    if (erlaubt < soll * (alteWahl ? 0.97 : 0.7) || (alteWahl && (this.wahlT < 0.9 || this.freiT < 0.5))) {
+      const q = this._sa ??= new T.Vector3(), links = this._sl ??= new T.Vector3(), rang = (e, w) => e + (alteWahl === w ? (this.wahlT < 0.9 ? 1.4 : 0.4) : 0);
+      let wahl = 0, best = rang(erlaubt, 0) + 0.2;
+      for (const w of [1, 2]) {
+        const a = w === 1 ? 0 : -Math.max(0, this.frei(piv, links.copy(rechts).negate(), schulter) - 0.12), e = this.frei(q.copy(piv).addScaledVector(rechts, a), rueck, soll);
+        if (rang(e, w) > best) { best = rang(e, w); wahl = w; erlaubt = e; aus = a; }
+      }
+      this.schulterWahl = wahl; s.copy(piv).addScaledVector(rechts, aus);
+    } else this.schulterWahl = 0;
+    if (this.schulterWahl !== alteWahl) this.wahlT = 0;
+    // nur die Abweichung von der freien Schulter gleitet, im Freien bleibt alles wie eingestellt
+    this.schulterWeg = sofort ? aus - schulter : (this.schulterWeg || 0) + (aus - schulter - (this.schulterWeg || 0)) * Math.min(1, dt * 9);
     // Blick nach oben: der Boden hinter dem Helden schiebt die Kamera nicht an den Kopf heran (Video 3:40, Kopf füllte das halbe Bild),
     // sie gleitet über ihn: waagrecht voller Abstand, so tief es der Boden zulässt; nur wenn der Weg dorthin frei ist und es weiter weg ist
     if (erlaubt < soll - 0.05 && rueck.y < -0.1) {
@@ -164,11 +190,19 @@ export class Verfolger {
       const w = this._w.subVectors(g, s), wl = w.length();
       if (wl > erlaubt + 0.05) { w.divideScalar(wl); if (this.frei(s, w, wl) >= wl - 0.03) { richt = w; erlaubt = wl; } }
     }
+    // Säule, Baumstamm oder Pfosten im Rücken: schmal, links und rechts daran vorbei ist frei und dahinter Platz. Die Kamera bleibt dann, wo sie
+    // hingehört, durchsicht.js rastert das Hindernis um den Helden herum auf. Vorher sprang sie bei jeder Säule bis an seinen Kopf
+    this.saeule = richt === rueck && erlaubt < Math.min(1.9, soll * 0.55) && this.schmal(s, rueck, rechts, soll);
+    if (this.saeule) erlaubt = soll;
     erlaubt = Math.max(0.15, Math.min(soll, erlaubt));
     this.richt.copy(richt);   // ohne Glätten: beim Drehen bleibt der Held mittig; der Gleitweg setzt dort an, wo der gerade endet
-    if (sofort || erlaubt < this.abstand) this.abstand = erlaubt;
-    else this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5);
-    this.k.position.copy(s).addScaledVector(this.richt, this.abstand);   // abstand ≤ erlaubt: der Weg bis dort ist frei
+    // Etwas Dünnes gerät dazwischen (umgestürzter Balken, Rippe), während die Kamera dahinter frei steht: in einer Zehntelsekunde heran statt mit
+    // einem Schnitt; so lange rastert durchsicht.js es auf. Steckt sie schon in der Wand, gilt der neue Abstand sofort
+    if (!sofort && this.abstand - erlaubt > (this.heran ? 0.12 : 0.5) && this.frei((this._ab ??= new T.Vector3()).copy(s).addScaledVector(richt, this.abstand), (this._az ??= new T.Vector3()).copy(richt).negate(), 0.3) > 0.28) {
+      this.heran = true; this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 20);
+    } else if (sofort || erlaubt < this.abstand) { this.abstand = erlaubt; this.heran = false; }
+    else { this.abstand += (erlaubt - this.abstand) * Math.min(1, dt * 5); this.heran = false; }
+    this.k.position.copy(piv).addScaledVector(rechts, schulter + this.schulterWeg).addScaledVector(this.richt, this.abstand);   // abstand ≤ erlaubt: der Weg bis dort ist frei; der Wechsel der Schulter gleitet
     // so nah am Kopf, dass er das Bild füllen würde: start.js blendet ihn aus (wie in der Ego-Sicht)
     this.kopfNah = Math.hypot(this.k.position.x - fuss.x, this.k.position.y - fuss.y - 1.6, this.k.position.z - fuss.z) < 0.6;
     this.k.position.y += (this.delle || 0) * ruhe;

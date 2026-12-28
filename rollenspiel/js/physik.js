@@ -270,7 +270,16 @@ export function freieKugel(welt, a, r, max, rad, ohne, zweite = null) {
   let t = max;
   const h = welt.castShape(p, DREH0, v, k, 0, max, false, undefined, NUR_WELT, ohne);
   if (h) t = Math.min(t, h.time_of_impact ?? h.timeOfImpact);
-  if (zweite) { const h2 = zweite.castShape(p, DREH0, v, k, 0, max, false); if (h2) t = Math.min(t, h2.time_of_impact ?? h2.timeOfImpact); }
+  if (zweite) {
+    const h2 = zweite.castShape(p, DREH0, v, k, 0, max, false); let t2 = h2 ? h2.time_of_impact ?? h2.timeOfImpact : max;
+    // Die Sichtform ragt über den Kasten hinaus, an dem der Held steht: Lehnt er an einer Säule, berührt die Kugel sie schon am Anfang.
+    // Das zählte als Wand, und die Kamera saß ihm im Kampf im Kopf. Dann mit einer kleinen Kugel fragen und den Rand abziehen
+    if (t2 < 0.02) {
+      const fein = KUGELN.get(0.05) || (KUGELN.set(0.05, new R.Ball(0.05)), KUGELN.get(0.05)), h3 = zweite.castShape(p, DREH0, v, fein, 0, max, false);
+      t2 = h3 ? Math.max(0, (h3.time_of_impact ?? h3.timeOfImpact) - (rad - 0.05)) : max;
+    }
+    t = Math.min(t, t2);
+  }
   return t;
 }
 

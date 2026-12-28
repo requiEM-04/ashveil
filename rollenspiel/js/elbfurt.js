@@ -469,10 +469,14 @@ async function teileBauen(gruppe, welt, loader, schatten) {
 // Sichtform der festen Teile für die Kamera-Wände (kamerawand.js): Detailstufe 1, nur Arten mit Collider und ab 1 m Halbmesser.
 // marker.kamerafels: Anfang der Namen, die auch ohne Collider zählen (Insel 25: Wände und Decke der Höhle).
 // Für sie gilt die volle Form: in engen Gängen steht die einfache bis zu einem halben Meter neben der sichtbaren Wand
+// Wäsche, Gitter, Zäune und Holzgerüste halten die Kamera nicht auf (vom Gerüst zählen weiter die Bohlen als Kasten): durchsicht.js rastert sie auf, sonst sprang sie beim Kampf auf dem Dach (Insel 14) nach vorn
+const DUENN = new Set(['g_innen', 'g_aussen', 'geruest', 'wachsgeruest', 'waescheleine', 'flechtzaun', 'grabgitter', 'zaun', 'zaun_kurz', 'v_zaun']);
+// Im Kreuzgang zählt nur das Gewölbe (Dreiecke ab dieser Höhe): Säulchen, Sockel und der umgestürzte Balken ließen die Kamera beim Laufen rucken, Pfeiler und Mauern stehen als Kasten in der Hauptwelt
+const OBEN = { kreuzgang_joch: 2.4, kreuzgang_joch_b: 2.4 };
 export function kameraTeile() {
   const fels = L => D.marker.kamerafels && L.liste[0].art.startsWith(D.marker.kamerafels), netze = (L, i) => L.zug ? L.stufen[i].netze : L.stufen[i];
-  return LAGER.filter(L => L.liste.length && (D.formen[L.liste[0].art]?.length || fels(L)) && L.r >= 1)
-    .map(L => ({ liste: L.liste, r: L.r, netze: netze(L, fels(L) ? 0 : 1).map(im => ({ geo: im.geometry, m: im.userData.m })) }));
+  return LAGER.filter(L => L.liste.length && (D.formen[L.liste[0].art]?.length || fels(L)) && L.r >= 1 && !DUENN.has(L.liste[0].art))
+    .map(L => ({ liste: L.liste, r: L.r, netze: netze(L, fels(L) ? 0 : 1).map(im => ({ geo: im.geometry, m: im.userData.m })), ab: OBEN[L.liste[0].art] }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);
