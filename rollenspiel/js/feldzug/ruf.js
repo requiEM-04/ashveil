@@ -1,10 +1,10 @@
 // Der Ruf der Nacht: Jede Nacht ruft eine andere offene Insel unter einem Vorzeichen, das die Regeln verschiebt (heim_daten.js, ZEICHEN; nacht.js).
 // Wer sie bricht, bekommt einmal je Nacht mehr Lohn; nach einigen Nächten liegt Beute dabei, die es nur hier gibt. Versäumte Nächte kosten nichts.
 // Hier steht nur die Rechnung aus Datum und Stand, ohne Spiel: auch das Hauptmenü (einstieg.js) fragt danach.
-import { bereich } from './stand.js?v=n0.133';
-import { ZEICHEN, RUF, HEIMINSELN, HOECHSTER, heimWert } from './heim_daten.js?v=n0.133';
-import { regionVon } from '../regionen.js?v=n0.133';
-import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.133';
+import { bereich } from './stand.js?v=n0.134';
+import { ZEICHEN, RUF, HEIMINSELN, HOECHSTER, heimWert } from './heim_daten.js?v=n0.134';
+import { regionVon } from '../regionen.js?v=n0.134';
+import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.134';
 
 // Stand der Heimsuchung (heim.js). nacht: Nummer der letzten gehörten und gebrochenen Nacht, zahl: wie viele schon gebrochen sind
 export const heimStand = () => bereich('heim', { frei: {}, rang: {}, splitter: 0, gesagt: {}, nacht: { gehoert: 0, gebrochen: 0, zahl: 0 } });

@@ -1,16 +1,16 @@
 // Dritter Akt, der Kaltfjord: die Geschichte auf den Inseln 21 bis 26 (21 bis 26). Texte in texte/fjord21.js bis fjord26.js, alle Namen in namen.js.
 // Steht in anschluss.js nach wadi und nutzt Gespräche, Untertitel und Folgen von geschichte (k.dienste.erzaehlen).
 import * as T from 'drei';
-import { regionVon } from '../regionen.js?v=n0.133';
-import { merken } from './lage.js?v=n0.133';
-import { kurz } from './namen.js?v=n0.133';
-import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.133';
-import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.133';
-import { wachbuch, waechterin, GEDANKEN23, STIMME23 } from './texte/fjord23.js?v=n0.133';
-import { kette, betten, kerben, deserteur, weberin, koch, sohn, erste, danach, SPUREN, RINGE24, GEDANKEN24, STIMME24 } from './texte/fjord24.js?v=n0.133';
-import { ringwand, tafel, letzter, zeichen, pakt, ringFertig, GEDANKEN25, STIMME25 } from './texte/fjord25.js?v=n0.133';
-import { torunn26, eskil26, mikkel26, ragna26, ilka26, yahya26, hedda26, stimme, leute, haende, GEDANKEN26, STIMME26, SCHLUSS26 } from './texte/fjord26.js?v=n0.133';
-import { Schluss } from './schluss.js?v=n0.133';
+import { regionVon } from '../regionen.js?v=n0.134';
+import { merken } from './lage.js?v=n0.134';
+import { kurz } from './namen.js?v=n0.134';
+import { lotse, wache, wartende, riegel, GEDANKEN21, STIMME21 } from './texte/fjord21.js?v=n0.134';
+import { kerbholz, hafen, waren, GEDANKEN22, STIMME22 } from './texte/fjord22.js?v=n0.134';
+import { wachbuch, waechterin, GEDANKEN23, STIMME23 } from './texte/fjord23.js?v=n0.134';
+import { kette, betten, kerben, deserteur, weberin, koch, sohn, erste, danach, SPUREN, RINGE24, GEDANKEN24, STIMME24 } from './texte/fjord24.js?v=n0.134';
+import { ringwand, tafel, letzter, zeichen, pakt, ringFertig, GEDANKEN25, STIMME25 } from './texte/fjord25.js?v=n0.134';
+import { torunn26, eskil26, mikkel26, ragna26, ilka26, yahya26, hedda26, stimme, leute, haende, GEDANKEN26, STIMME26, SCHLUSS26 } from './texte/fjord26.js?v=n0.134';
+import { Schluss } from './schluss.js?v=n0.134';
 
 export function fjord(k) {
   const E = k.dienste.erzaehlen, I = String(k.insel), H = {}; if (!E || regionVon(I).id !== 'fjord') return H;

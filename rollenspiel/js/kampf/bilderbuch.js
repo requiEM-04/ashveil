@@ -56,8 +56,8 @@ export const rohdaten = (datei, fertig) => WARTEN.push(fetch(ORDNER + datei).the
 
 // Schwere Rechnungen beim Laden im Nebenprozess (bilder_arbeiter.js); ohne Worker rechnet die Seite selbst
 let ARBEITER = null, nummer = 0, ruhe = 0;
-const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.133';
-const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.133'))[art](o);
+const OFFEN = new Map(), HILFE = './bilder_arbeiter.js?v=n0.134';
+const selbst = async ({ art, ...o }) => (await import('./bilder_arbeiter.js?v=n0.134'))[art](o);
 function rufen(o) {
   if (ARBEITER === null) {
     try {
