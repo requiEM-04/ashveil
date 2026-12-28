@@ -26,7 +26,7 @@ T.Mesh.prototype.kontakt56 = NICHTS;   // held.js setzt an der Kleidung die Kaps
 const ausweichen = Fn(() => {
   const K = referenceBuffer('kontakt56.wert', 'vec4', WERTE), l = attribute('_lage', 'vec4'), m = K.element(int(WERTE - 1)).x.toVar(), luft = l.w.mul(LUFT).mul(m).toVar();
   If(m.greaterThan(0).and(l.y.add(l.z).greaterThan(0.008)), () => {
-    const P = positionLocal.toVar(), P0 = positionLocal.toVar(), um = vec3(0).toVar();
+    const P = positionLocal.toVar(), P0 = positionLocal.toVar(), um = vec3(0).toVar(), oN = vec3(0).toVar(), oD = vec3(0).toVar(), oB = vec3(0).toVar();
     If(l.z.greaterThan(0.004), () => { Loop({ start: int(0), end: int(ARME), type: 'int', condition: '<' }, ({ i }) => {
       const A = K.element(i.mul(2).add(BEINE * 4)), B = K.element(i.mul(2).add(BEINE * 4 + 1)), d = B.xyz.sub(A.xyz).toVar(), e = P.sub(A.xyz).toVar(), t = clamp(dot(e, d).div(dot(d, d)), 0, 1).toVar(); e.subAssign(d.mul(t));
       const r = mix(A.w, B.w, t).add(luft.mul(0.5)).toVar(), w = length(e).toVar(); If(w.lessThan(r).and(w.greaterThan(1e-5)), () => { P.addAssign(e.mul(r.div(w).sub(1).mul(l.z))); });
@@ -34,15 +34,17 @@ const ausweichen = Fn(() => {
     If(l.y.greaterThan(0.004), () => { Loop({ start: int(0), end: int(BEINE), type: 'int', condition: '<' }, ({ i }) => {
       const j = i.mul(4).toVar(), A = K.element(j), B = K.element(j.add(1)), X = K.element(j.add(2)), Z = K.element(j.add(3)), d = B.xyz.sub(A.xyz).toVar(), lang = length(d).toVar(); d.divAssign(lang);
       const e = P.sub(A.xyz).toVar(), a = dot(e, d).toVar(), t = clamp(a, 0, lang).toVar(), ue = abs(a.sub(t)).toVar(), r = mix(A.w, B.w, t.div(lang)).add(luft).toVar(), glied = i.mod(int(3)).toVar(); e.subAssign(d.mul(t));
+      const q0 = normalize(positionGeometry.xz.sub(vec2(X.w, Z.w)).add(vec2(1e-5))).toVar(), n = X.xyz.mul(q0.x).add(Z.xyz.mul(q0.y)).toVar(); n.subAssign(d.mul(dot(n, d))); const nl = length(n).toVar(); n.divAssign(max(nl, 1e-4));
+      If(glied.equal(int(0)), () => { oN.assign(n); oD.assign(d); oB.assign(B.xyz); });
       If(ue.lessThan(r), () => {
-        If(glied.equal(int(2)), () => { const w = length(e).toVar(); If(w.lessThan(r).and(w.greaterThan(1e-5)), () => { P.addAssign(e.mul(r.div(w).sub(1).mul(l.y))); um.assign(e.div(w)); }); }).Else(() => {
-          const q0 = normalize(positionGeometry.xz.sub(vec2(X.w, Z.w)).add(vec2(1e-5))).toVar(), n = X.xyz.mul(q0.x).add(Z.xyz.mul(q0.y)).toVar(); n.subAssign(d.mul(dot(n, d))); const nl = length(n).toVar();
-          If(nl.greaterThan(0.05), () => {
-            n.divAssign(nl); const g = e.sub(d.mul(dot(e, d))).toVar(), h = dot(g, n).toVar(), q = sqrt(max(dot(g, g).sub(h.mul(h)), 0)).toVar(), s = select(q.lessThan(r.mul(0.7071)), sqrt(max(r.mul(r).sub(q.mul(q)), 0)), r.mul(1.41421).sub(q)).sub(h).toVar();
-            If(s.greaterThan(0), () => {
-              const tief = select(glied.equal(int(0)), float(0.20), float(0.14)).mul(m).toVar(); s.mulAssign(smoothstep(tief, tief.mul(1.4), s).oneMinus().mul(smoothstep(r.mul(0.25), r, ue).oneMinus()).mul(smoothstep(0.05, 0.4, nl)).mul(l.y));
-              P.addAssign(n.mul(s)); um.assign(normalize(g.add(n.mul(s))));
-            });
+        If(glied.equal(int(2)), () => { const w = length(e).toVar(); If(w.lessThan(r).and(w.greaterThan(1e-5)), () => { P.addAssign(e.mul(r.div(w).sub(1).mul(l.y))); um.assign(e.div(w)); }); }).ElseIf(nl.greaterThan(0.05), () => {
+          const g = e.sub(d.mul(dot(e, d))).toVar(), h = dot(g, n).toVar(), q = sqrt(max(dot(g, g).sub(h.mul(h)), 0)).toVar(), s = select(q.lessThan(r.mul(0.7071)), sqrt(max(r.mul(r).sub(q.mul(q)), 0)), r.mul(1.41421).sub(q)).sub(h).toVar();
+          If(s.greaterThan(0), () => {
+            const tief = select(glied.equal(int(0)), float(0.10), float(0.08)).mul(m).toVar(), f = smoothstep(tief, tief.mul(1.4), s).oneMinus().mul(smoothstep(r.mul(0.25), r, ue).oneMinus()).mul(smoothstep(0.05, 0.4, nl)).mul(smoothstep(r.mul(0.95), r.mul(1.3), q).oneMinus()).toVar();
+            // Stark gebeugtes Knie: Was auf dem Schenkel liegt, liegt nicht unter dem Unterschenkel
+            If(glied.equal(int(1)), () => { const v = P.sub(oB).toVar(); f.mulAssign(smoothstep(0, r, h.negate()).mul(smoothstep(0, r.mul(0.6), dot(v, oN))).mul(smoothstep(0, r, dot(v, oD)).oneMinus()).oneMinus()); });
+            s.mulAssign(f.mul(l.y));
+            P.addAssign(n.mul(s)); um.assign(normalize(g.add(n.mul(s))));
           });
         });
       });

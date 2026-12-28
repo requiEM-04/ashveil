@@ -154,6 +154,7 @@ export class Tuch {
       this.ruhe.forEach((v, i) => { const t = fuss ? 0.5 : Math.min(1, Math.max(0, (A.y - v.y) / (A.y - B.y || 1e-6))), x = v.x - A.x - (B.x - A.x) * t, z = v.z - A.z - (B.z - A.z) * t, l = Math.hypot(x, z) || 1; n[i * 2] = x / l; n[i * 2 + 1] = z / l; });
       return { a, b, va: A.clone().applyMatrix4(inv(a)), vb: B.clone().applyMatrix4(inv(b)), ra: k[8] + zu, rb: k[9] + zu, fuss, arm: /Arm|Wrist/.test(k[0]), rumpf: k[10] === true, schenkel: /Upper/.test(k[0]), bit: /R$/.test(k[0]) ? 2 : 1, d0: B.clone().sub(A).normalize(), n, A: new Float32Array(3), B: new Float32Array(3), D: new Float32Array(3), X: new Float32Array(3), Z: new Float32Array(3), l: 1 };
     });
+    for (const k of this.beine) if (/LowerLeg/.test(k.a.name) && !k.rumpf) k.ober = this.beine.find(q => q.schenkel && !q.rumpf && q.bit === k.bit) || null;
     // Schritte der Ruhelage je Spalte: nach unten, nach außen, seitwärts
     const { R, C, ruhe } = this; this.gr = ruhe.slice(0, C).map(q => { let x = q.x, z = q.z; const l = Math.hypot(x, z) || 1; if (!this.rock) { x = x / l * 0.5; z = Math.min(-0.2, z / l) - 0.4; } const m = Math.hypot(x, z) || 1; return [x / m, z / m]; });
     if (!this.rock) { this.fest = [0, 1, 1, 0.5]; const b = this.brust || H, ib = inv(b); this.gb = b; this.gx = new T.Vector3(1, 0, 0).transformDirection(ib); this.gz = new T.Vector3(0, 0, 1).transformDirection(ib); }
@@ -188,7 +189,10 @@ export class Tuch {
     if (k.fuss) return this.draussen(k, o, luft);   // Fuß: nach allen Seiten
     let x = X[0] * nx + Z[0] * nz, y = X[1] * nx + Z[1] * nz, z = X[2] * nx + Z[2] * nz; const w = x * D[0] + y * D[1] + z * D[2]; x -= w * D[0]; y -= w * D[1]; z -= w * D[2]; const nl = Math.hypot(x, y, z); if (nl < 0.05) return 0; x /= nl; y /= nl; z /= nl;
     const h = qx * x + qy * y + qz * z, q = Math.sqrt(Math.max(0, qx * qx + qy * qy + qz * qz - h * h)), soll = q < r * 0.7071 ? Math.sqrt(r * r - q * q) : r * 1.41421 - q; if (h >= soll) return 0;
-    const tief = (soll - h) / s; if (tief > weit * 1.4) return 0; const f = (soll - h) * (1 - glatt(weit, weit * 1.4, tief)) * (1 - glatt(0.25 * r, r, ue)) * glatt(0.05, 0.4, nl); o[0] += x * f; o[1] += y * f; o[2] += z * f; return f;
+    let frei = 1; if (k.ober && h < 0) {   // Stark gebeugtes Knie: Was auf dem Schenkel liegt, liegt nicht unter dem Unterschenkel
+      const O = k.ober, px = o[0] - O.B[0], py = o[1] - O.B[1], pz = o[2] - O.B[2], N = O.X, M = O.Z, auf = px * (N[0] * nx + M[0] * nz) + py * (N[1] * nx + M[1] * nz) + pz * (N[2] * nx + M[2] * nz), vorn = px * O.D[0] + py * O.D[1] + pz * O.D[2];
+      frei -= glatt(0, r, -h) * glatt(0, r * 0.6, auf) * (1 - glatt(0, r, vorn)); }
+    const tief = (soll - h) / s; if (tief > weit * 1.4) return 0; const f = (soll - h) * frei * (1 - glatt(weit, weit * 1.4, tief)) * (1 - glatt(0.25 * r, r, ue)) * glatt(0.05, 0.4, nl); o[0] += x * f; o[1] += y * f; o[2] += z * f; return f;
   }
 
   draussen(k, o, luft) {   // Punkt auf kürzestem Weg aus dem Glied
@@ -240,7 +244,9 @@ export class Tuch {
       for (let m = 0; m < 2; m++) {
         const q = m ? (r + 1 < R ? i + C : -1) : j; if (q < 0) continue; const a = i * 3, b = q * 3; const x = (p[a] + p[b]) / 2, y = (p[a + 1] + p[b + 1]) / 2, z = (p[a + 2] + p[b + 2]) / 2; o[0] = x; o[1] = y; o[2] = z; let t = 0;
         for (const k of B) { const u = k.n[i * 2] + k.n[q * 2], w = k.n[i * 2 + 1] + k.n[q * 2 + 1], l = Math.hypot(u, w); if (l > 0.3) t += this.heben(k, o, u / l, w / l, RAND * 0.5, k.schenkel ? 0.2 : 0.12); }
-        if (t) { const dx = o[0] - x, dy = o[1] - y, dz = o[2] - z; p[a] += dx; p[a + 1] += dy; p[a + 2] += dz; p[b] += dx; p[b + 1] += dy; p[b + 2] += dz; }
+        if (!t) continue; const dx = o[0] - x, dy = o[1] - y, dz = o[2] - z, w2 = dx * dx + dy * dy + dz * dz; if (w2 < 1e-12) continue;
+        const f = Math.max(-1, Math.min(1, ((p[a] - p[b]) * dx + (p[a + 1] - p[b + 1]) * dy + (p[a + 2] - p[b + 2]) * dz) / (2 * w2))), fa = 1 - f, fb = 1 + f;   // Der Punkt, der weiter zurückhängt, rückt zuerst nach: Sonst hob die Mitte den Nachbarn vom Bein ab
+        p[a] += dx * fa; p[a + 1] += dy * fa; p[a + 2] += dz * fa; p[b] += dx * fb; p[b + 1] += dy * fb; p[b + 2] += dz * fb;
       }
     }
   }

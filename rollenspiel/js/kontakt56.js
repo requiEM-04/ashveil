@@ -43,14 +43,16 @@ export const kontaktFuer = netz => { const l = netz.geometry.userData.kontakt; r
 // ---------- Bühne im Menü (WebGL) ----------
 const GLSL = `attribute vec4 _lage; uniform vec4 kontakt56[${WERTE}];
 void ausweichen(inout vec3 P, inout vec3 N, vec3 ruhe) {
-  float m = kontakt56[${WERTE - 1}].x, luft = _lage.w * ${LUFT} * m; if (m <= 0. || _lage.y + _lage.z < .008) return; vec3 P0 = P, um = vec3(0.);
+  float m = kontakt56[${WERTE - 1}].x, luft = _lage.w * ${LUFT} * m; if (m <= 0. || _lage.y + _lage.z < .008) return; vec3 P0 = P, um = vec3(0.), oN, oD, oB;
   if (_lage.z > .004) for (int i = 0; i < ${ARME}; i++) { vec4 A = kontakt56[${BEINE * 4} + i * 2], B = kontakt56[${BEINE * 4 + 1} + i * 2]; vec3 d = B.xyz - A.xyz, e = P - A.xyz; float t = clamp(dot(e, d) / dot(d, d), 0., 1.); e -= d * t; float r = mix(A.w, B.w, t) + luft * .5, l = length(e); if (l < r && l > 1e-5) P += e * ((r / l - 1.) * _lage.z); }
   if (_lage.y > .004) for (int i = 0; i < ${BEINE}; i++) {
-    vec4 A = kontakt56[i * 4], B = kontakt56[i * 4 + 1], X = kontakt56[i * 4 + 2], Z = kontakt56[i * 4 + 3]; vec3 d = B.xyz - A.xyz; float l = length(d); d /= l; vec3 e = P - A.xyz; float a = dot(e, d), t = clamp(a, 0., l), ue = abs(a - t); e -= d * t; float r = mix(A.w, B.w, t / l) + luft; if (ue > r) continue;
-    float le = length(e); if (i % 3 == 2) { if (le < r && le > 1e-5) { P += e * ((r / le - 1.) * _lage.y); um = e / le; } continue; }
-    vec2 q0 = normalize(ruhe.xz - vec2(X.w, Z.w) + vec2(1e-5)); vec3 n = X.xyz * q0.x + Z.xyz * q0.y; n -= d * dot(n, d); float nl = length(n); if (nl < .05) continue; n /= nl;
+    vec4 A = kontakt56[i * 4], B = kontakt56[i * 4 + 1], X = kontakt56[i * 4 + 2], Z = kontakt56[i * 4 + 3]; vec3 d = B.xyz - A.xyz; float l = length(d); d /= l; vec3 e = P - A.xyz; float a = dot(e, d), t = clamp(a, 0., l), ue = abs(a - t); e -= d * t; float r = mix(A.w, B.w, t / l) + luft;
+    vec2 q0 = normalize(ruhe.xz - vec2(X.w, Z.w) + vec2(1e-5)); vec3 n = X.xyz * q0.x + Z.xyz * q0.y; n -= d * dot(n, d); float nl = length(n); n /= max(nl, 1e-4); if (i % 3 == 0) { oN = n; oD = d; oB = B.xyz; } if (ue > r) continue;
+    float le = length(e); if (i % 3 == 2) { if (le < r && le > 1e-5) { P += e * ((r / le - 1.) * _lage.y); um = e / le; } continue; } if (nl < .05) continue;
     vec3 g = e - d * dot(e, d); float h = dot(g, n), q = sqrt(max(dot(g, g) - h * h, 0.)), s = (q < r * .7071 ? sqrt(r * r - q * q) : r * 1.41421 - q) - h; if (s <= 0.) continue;
-    float tief = (i % 3 == 0 ? .20 : .14) * m; s *= (1. - smoothstep(tief, tief * 1.4, s)) * (1. - smoothstep(.25 * r, r, ue)) * smoothstep(.05, .4, nl) * _lage.y; P += n * s; um = normalize(g + n * s);
+    float tief = (i % 3 == 0 ? .10 : .08) * m, f = (1. - smoothstep(tief, tief * 1.4, s)) * (1. - smoothstep(.25 * r, r, ue)) * smoothstep(.05, .4, nl) * (1. - smoothstep(.95 * r, 1.3 * r, q));
+    if (i % 3 == 1) { vec3 v = P - oB; f *= 1. - smoothstep(0., r, -h) * smoothstep(0., .6 * r, dot(v, oN)) * (1. - smoothstep(0., r, dot(v, oD))); }   // stark gebeugtes Knie: Was auf dem Schenkel liegt, liegt nicht unter dem Unterschenkel
+    s *= f * _lage.y; P += n * s; um = normalize(g + n * s);
   }
   float k = smoothstep(0., .02 * m, length(P - P0)) * .8; if (k > 0. && dot(um, um) > .5) { N = normalize(N); N = normalize(mix(N, dot(N, um) < 0. ? -um : um, k)); }
 }
