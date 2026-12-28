@@ -55,7 +55,8 @@ import { pruefen, neuere, sauberLaden, laedtNeu, direktZiel } from './fassung.js
 import { Windstreifen } from './windstreifen.js?v=n0.134';
 import { Bewegungston } from './bewegungston.js?v=n0.134';
 import { KameraWaende } from './kamerawand.js?v=n0.134';
-import { durchsichtBild } from './durchsicht.js?v=n0.134';
+import { durchsichtBild, DURCHSICHT } from './durchsicht.js?v=n0.134';
+import { kanteBild } from './gespraechslicht.js?v=n0.134';
 import { allesZeigen } from './vorzeigen.js?v=n0.134';
 import { HAENGER } from './haenger.js?v=n0.134';
 import { Ansprechen } from './feldzug/ansprechen.js?v=n0.134';
@@ -1117,6 +1118,7 @@ async function start() {
     wind.bild(dt, eingabe.gefangen && !kam.kino ? Math.min(1, ((kam.tempoSicht || 0) + (kam.stossSicht || 0)) / 8) : 0);
     held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino) && !(kam.kopfNah && !kam.kino));
     durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot, kam.egoIst > 0.05, !!kam.kino && kam.egoIst < 0.5, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
+    kanteBild(grafik.kamera, fz, grafik.himmel, kam.egoIst > 0.3 || DURCHSICHT.aus ? 0 : 1);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
     karteBild?.(dt, !!waffen.imKampf?.());                       // Karten mit eigenem Takt (Elbfurt: Flammen, Lichtflackern, Nebel)
