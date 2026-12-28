@@ -8,6 +8,7 @@ import { Kriecher } from './kriecher.js?v=n0.134';
 import { Ketten } from './kette.js?v=n0.134';
 import { einfaerben } from './ueberzug.js?v=n0.134';
 import { figurAnziehen } from '../figuren56.js?v=n0.134';
+import { gesichtGeben } from '../gesicht56.js?v=n0.134';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), glatt = t => { t = klemm(t, 0, 1); return t * t * (3 - 2 * t); }, OBEN = V(0, 1, 0);
 // Platz auf dem Fels (a vom Tor weg, b quer), Figur, Größe, Farbe der Kleider
@@ -20,7 +21,7 @@ export class Haltende {
     const je = this.stufe === 'leicht' ? 3 : 4; this.je = je;
     this.L = (await Promise.all(this.felsen.flatMap((f, k) => PLATZ.slice(0, je).map(async ([a, b], j) => {
       const i = k * 4 + j, [datei, gr, ton] = WER[(i * 5 + k) % WER.length], held = this.vorlage.klon(); if (!await figurAnziehen(loader, held, datei)) return null; held.innen.traverse(o => { if (o.isMesh) o.material = [].concat(o.material).map(m => m.clone())[0]; });
-      einfaerben(held, { Kleidung: ton }); const [rx, rz] = f.r, x = f.p[0] + rx * a + rz * b, z = f.p[1] + rz * a - rx * b, K = new Kriecher(held, gr); this.szene.add(held.huelle); held.stufenMass = 1.15; held.glattBis = 0;
+      gesichtGeben(held, 'haltend#' + i, datei); einfaerben(held, { Kleidung: ton }); const [rx, rz] = f.r, x = f.p[0] + rx * a + rz * b, z = f.p[1] + rz * a - rx * b, K = new Kriecher(held, gr); this.szene.add(held.huelle); held.stufenMass = 1.15; held.glattBis = 0;
       return { i, k, j, held, K, gr, p: V(x, f.y ?? this.hoehe(x, z), z), blick: Math.atan2(f.p[0] - x, f.p[1] - z) * 0.7 + Math.atan2(-rx, -rz) * 0.3, ph: (i * 0.618) % 1, ruck: 0, sieht: V(-rx, 0.1, -rz), hand: V() };
     })))).filter(Boolean);
     for (const m of this.L) { const b0 = Math.atan2(-this.felsen[m.k].r[0], -this.felsen[m.k].r[1]), d = Math.atan2(this.felsen[m.k].p[0] - m.p.x, this.felsen[m.k].p[1] - m.p.z); m.blick = b0 + Math.atan2(Math.sin(d - b0), Math.cos(d - b0)) * 0.6; }

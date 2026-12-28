@@ -39,6 +39,7 @@ import { AKTIV } from './elemente.js?v=n0.134';
 import { Verkohlen } from './verkohlen.js?v=n0.134';
 import { Held } from '../held.js?v=n0.134';
 import { figurAnziehen } from '../figuren56.js?v=n0.134';
+import { gesichtGeben } from '../gesicht56.js?v=n0.134';
 import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.134';
 import { setzStil, schalt } from './anzeige.js?v=n0.134';
 import { feuerKoerper } from './feuer.js?v=n0.134';
@@ -304,6 +305,7 @@ export class Gegner {
     if (vorbild.figur56) {   // Kleidung und Haut sind fertig gemalt: nur leicht verschiedene Töne, damit eine Gruppe nicht aus Zwillingen besteht
       const [stoff, haut] = TOENE[this.liste.length % TOENE.length];
       held.innen.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (/^Kleidung/.test(m.name)) m.color.setRGB(...stoff); else if (/^Haut/.test(m.name)) m.color.setScalar(haut); } });
+      if (/^(knecht|soeldner)$/.test(vorbild.figur56)) gesichtGeben(held, art + '#' + this.liste.length, vorbild.figur56);   // offene Gesichter: jedem sein eigenes
       held.stufenMass = 0.8; held.tuchBis = 0;   // zu mehreren im Bild: Netzstufen früher wechseln, Stoff schwingt nur aus der Nähe
     }
     // fehlen die eigenen Clips der Art (z. B. leib_clips.glb noch nicht geladen), nimmt sie die Ersatz-Clips

@@ -8,6 +8,7 @@ import { Kriecher } from './kriecher.js?v=n0.134';
 import { Ketten } from './kette.js?v=n0.134';
 import { einfaerben } from './ueberzug.js?v=n0.134';
 import { figurAnziehen } from '../figuren56.js?v=n0.134';
+import { gesichtGeben } from '../gesicht56.js?v=n0.134';
 import { rauschen } from './brunnen.js?v=n0.134';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), OBEN = V(0, 1, 0);
@@ -29,7 +30,7 @@ const TEMPO = { hieb: 26, flug: 14, sturz: 22, haengt: 5, holt: 9, steigt: 6, ru
 export class Stimme {
   constructor({ szene, vorlage, wer = 'hedda' }) { Object.assign(this, { szene, vorlage, wer, uhr: 0, da: false, schattenAn: 0, spur: [], q: null }); }
   async laden(loader) {
-    const [datei, farben] = WER[this.wer] || WER.hedda, bauen = async () => { const h = this.vorlage.klon(); await figurAnziehen(loader, h, datei); h.innen.traverse(o => { if (o.isMesh) o.material = [].concat(o.material).map(m => m.clone())[0]; }); h.stufenMass = 1.2; h.glattBis = 0; return h; };
+    const [datei, farben] = WER[this.wer] || WER.hedda, bauen = async () => { const h = this.vorlage.klon(); await figurAnziehen(loader, h, datei); h.innen.traverse(o => { if (o.isMesh) o.material = [].concat(o.material).map(m => m.clone())[0]; }); gesichtGeben(h, this.wer, datei); h.stufenMass = 1.2; h.glattBis = 0; return h; };
     this.held = await bauen(); einfaerben(this.held, farben); this.augen = []; this.held.innen.traverse(o => { if (!o.isMesh) return; const m = o.material; if (/^(auge|pupille)/i.test(m.name || '') || (/^Haut/.test(m.name || '') && m.emissiveMap)) { m.emissive.set('#ff5a4a'); m.emissiveIntensity = 1.6; this.augen.push(m); } }); this.K = new Kriecher(this.held, S.groesse); this.szene.add(this.held.huelle);
     // Schatten: derselbe Leib, flach auf dem Eis, ohne Licht, voller Sterne
     this.schatten = await bauen(); const st = this.schattenStoff(); this.schatten.innen.traverse(o => { if (o.isMesh) { o.material = st; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; o.frustumCulled = false; } }); this.SK = new Kriecher(this.schatten, S.groesse * 1.12); this.flach = new T.Group(); this.flach.matrixAutoUpdate = false; this.flach.add(this.schatten.huelle); this.szene.add(this.flach);
