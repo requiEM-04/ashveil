@@ -473,10 +473,12 @@ async function teileBauen(gruppe, welt, loader, schatten) {
 const DUENN = new Set(['g_innen', 'g_aussen', 'geruest', 'wachsgeruest', 'waescheleine', 'flechtzaun', 'grabgitter', 'zaun', 'zaun_kurz', 'v_zaun']);
 // Im Kreuzgang zählt nur das Gewölbe (Dreiecke ab dieser Höhe): Säulchen, Sockel und der umgestürzte Balken ließen die Kamera beim Laufen rucken, Pfeiler und Mauern stehen als Kasten in der Hauptwelt
 const OBEN = { kreuzgang_joch: 2.4, kreuzgang_joch_b: 2.4 };
+// Volle Form: Dem Feldherrnzelt fehlen in der einfachen Stufe die offenen Eingangsbahnen, im Gespräch hing eine davon vor seinem Gesicht
+const VOLL = new Set(['zelt_feldherr']);
 export function kameraTeile() {
   const fels = L => D.marker.kamerafels && L.liste[0].art.startsWith(D.marker.kamerafels), netze = (L, i) => L.zug ? L.stufen[i].netze : L.stufen[i];
   return LAGER.filter(L => L.liste.length && (D.formen[L.liste[0].art]?.length || fels(L)) && L.r >= 1 && !DUENN.has(L.liste[0].art))
-    .map(L => ({ liste: L.liste, r: L.r, netze: netze(L, fels(L) ? 0 : 1).map(im => ({ geo: im.geometry, m: im.userData.m })), ab: OBEN[L.liste[0].art] }));
+    .map(L => ({ liste: L.liste, r: L.r, netze: netze(L, fels(L) || VOLL.has(L.liste[0].art) ? 0 : 1).map(im => ({ geo: im.geometry, m: im.userData.m })), ab: OBEN[L.liste[0].art] }));
 }
 let lodNah = 45, lodMal = 0;
 const lodLetzt = new T.Vector3(1e9, 0, 0);

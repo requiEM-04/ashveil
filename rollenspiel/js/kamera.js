@@ -36,7 +36,7 @@ export class Verfolger {
   }
 
   // Wie weit kommt die Kamera (Kugel 0,2 m) von a in Richtung r? Collider der Welt und Kamera-Wände
-  frei(a, r, max) { return freieKugel(this.welt, a, r, max, KUGEL, this.ohne, this.zweite); }
+  frei(a, r, max, streng = false) { return freieKugel(this.welt, a, r, max, KUGEL, this.ohne, this.zweite, streng); }
 
   schmal(s, rueck, rechts, soll) {
     const q = this._sch ??= new T.Vector3(), z = this._scz ??= new T.Vector3();

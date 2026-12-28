@@ -4,7 +4,7 @@ import * as T from 'drei';
 import { gesichtBild } from '../gespraechslicht.js?v=n0.134';
 
 const ABSTAND = 1.75, FOV = 33;   // m, Sichtfeld
-const SEITEN = [0.36, 0.62, 0.92, 1.25];   // Winkel neben der Blicklinie: der erste, von dem aus man ihn frei sieht
+const SEITEN = [0.36, 0.62, 0.92, 1.25, 1.6];   // Winkel neben der Blicklinie: der erste, von dem aus man ihn frei sieht
 const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const _d = new T.Vector3(), _z = new T.Vector3(), _r = new T.Vector3(), _m = new T.Matrix4(), OBEN = new T.Vector3(0, 1, 0);
 
@@ -16,12 +16,19 @@ export class GespraechKamera {
     _d.copy(zu).sub(wen); _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
     const lage = (s, winkel) => {
       const w = winkel * s, r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.03, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize();
-      return { s, r, winkel, frei: Math.min(abstand, this.kam.frei(wen, r, abstand)) };
+      const frei = Math.min(abstand, this.kam.frei(wen, r, abstand, true));
+      // Der Weg bis zur Kamera kann durch einen Spalt zwischen zwei Zeltbahnen führen: beide Schultern und die Brust müssen auch zu sehen sein
+      let zu = 0; const von = wen.clone().addScaledVector(r, Math.max(0.6, frei - 0.05));
+      for (const [q, h] of [[0.34, -0.25], [-0.34, -0.25], [0, -0.5], [0.22, 0.1], [-0.22, 0.1]]) {
+        const ziel = new T.Vector3(wen.x + r.z * q, wen.y + h, wen.z - r.x * q).sub(von), l = ziel.length() - 0.3;
+        if (l > 0.1 && this.kam.frei(von, ziel.normalize(), l, true) < l - 0.05) zu++;
+      }
+      return { s, r, winkel, frei, wert: frei - zu * 0.35 - winkel * 0.2, gut: frei > abstand * 0.85 && !zu };
     };
     // Dieselbe Seite behalten, solange sie frei ist: sonst springen die Blickrichtungen beim Hin und Her. Steht etwas im Weg (Zeltstange, Pfosten),
     // weiter herum suchen statt heranzurücken: aus weniger als einem Meter sah man dem Feldherrn in den Kragen
     const alt = seite ?? this.schuss?.s ?? 1; let L = null;
-    for (const w of SEITEN) { for (const s of [alt, -alt]) { const a = lage(s, w); if (a.frei > abstand * 0.85) { L = a; break; } if (!L || a.frei - a.winkel * 0.2 > L.frei - L.winkel * 0.2) L = a; } if (L.frei > abstand * 0.85) break; }
+    for (const w of SEITEN) { for (const s of [alt, -alt]) { const a = lage(s, w); if (a.gut) { L = a; break; } if (!L || a.wert > L.wert) L = a; } if (L.gut) break; }
     // Im Querformat steht er rechts im Bild und die Schrift links; hochkant steht sie unter ihm
     const l = Math.max(1.05, L.frei - 0.05);   // ganz eng: lieber durch eine Stange als ins Gesicht; der Ausschnitt bleibt gleich
     this.schuss = { s: L.s, wen: wen.clone(), r: L.r, l, fov: Math.min(52, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.max(1, (abstand - 0.05) / l)) * 180 / Math.PI), versatz: versatz ?? (this.k.aspect > 1.45 ? (L.s > 0 ? -0.28 : -0.2) : 0.1 * L.s), t: 0, licht: new T.Vector3(_d.x * Math.cos(-0.75 * L.s) + _d.z * Math.sin(-0.75 * L.s), 0.34, _d.z * Math.cos(-0.75 * L.s) - _d.x * Math.sin(-0.75 * L.s)).normalize() };
@@ -32,11 +39,11 @@ export class GespraechKamera {
     _d.copy(kopf).sub(punkt); const tief = _d.y > 0.8; _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
     // Am Boden (Spuren): über die Schulter stünde nur sein Mantel im Bild. Von der Seite, flach über den Boden, er selbst rechts
     if (tief) {
-      const boden = Math.min(punkt.y, kopf.y - 1.55), auge = punkt.clone().setY(boden + 0.7), wahl = [-1.05, -1.4, -0.7, 1.05, 1.4].map(w => { const r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.62, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize(); return { r, frei: Math.min(3.5, this.kam.frei(auge, r, 3.5)) }; });
+      const boden = Math.min(punkt.y, kopf.y - 1.55), auge = punkt.clone().setY(boden + 0.7), wahl = [-1.05, -1.4, -0.7, 1.05, 1.4].map(w => { const r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.62, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize(); return { r, frei: Math.min(3.5, this.kam.frei(auge, r, 3.5, true)) }; });
       const L = wahl.find(l => l.frei > 3.1) || wahl.sort((a, b) => b.frei - a.frei)[0];
       return this.fest(auge.clone().addScaledVector(L.r, Math.max(1.1, L.frei - 0.05)), punkt.clone().addScaledVector(_d, this.k.aspect < 0.85 ? 1.2 : 0.55).setY(boden + 0.78), 50);
     }
-    const lage = s => { const r = new T.Vector3(_d.x * 1.15 + _d.z * 0.8 * s, 0.12, _d.z * 1.15 - _d.x * 0.8 * s), l = r.length(); r.normalize(); return { s, r, l, frei: Math.min(l, this.kam.frei(kopf, r, l)) }; };
+    const lage = s => { const r = new T.Vector3(_d.x * 1.15 + _d.z * 0.8 * s, 0.12, _d.z * 1.15 - _d.x * 0.8 * s), l = r.length(); r.normalize(); return { s, r, l, frei: Math.min(l, this.kam.frei(kopf, r, l, true)) }; };
     const a = lage(1), L = a.frei > a.l * 0.85 ? a : [a, lage(-1)].sort((x, y) => y.frei - x.frei)[0];
     this.schuss = { s: L.s, wen: kopf.clone(), r: L.r, l: Math.max(0.6, L.frei - 0.05), fov, versatz: 0, t: 0, punkt: punkt.clone() }; this.an = true;
   }

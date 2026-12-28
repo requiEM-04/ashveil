@@ -40,6 +40,9 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   'clips/gegner_kampf.glb',
   // Lockerer Stand ohne Kampf, samt Übergang aus der Garde und zurück (kampf/locker.js)
   'clips/locker.glb'];
+// Lage des Gewehrs in der rechten Hand (Knochen Griff_Gewehr, gemessen an den Clips Run_Muskete und Schuetze_Locker): Ort im Lauf, Weg bis
+// zum lockeren Stand, Mitte der Faust und die Stelle am Gewehr, die sie dort hält (entlang des Laufs)
+const GLEITEN = { lauf: new T.Vector3(-0.0021, 0.1577, -0.0173), weg: new T.Vector3(0.9221, 0.2053, 0.0113), faust: new T.Vector3(0.0125, 0.1115, -0.0115), von: -0.048, bis: 0.942 };
 // Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };
@@ -1007,7 +1010,7 @@ export class Held {
     if (ds.frisch) { const neu = -ds.wirk * ds.winkel; this.huelle.rotation.y += neu - ds.gegen; ds.gegen = neu; ds.frisch = false; }
     if (dw > 0) this.oberBasis.quaternion.normalize().premultiply(_q.setFromAxisAngle(OBEN_ACHSE, ds.winkel * (ds.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0)))));
     this.mitdrehen(dt);
-    this.uebergaenge(dt);
+    this.uebergaenge(dt); if (!this.weitWeg) this.gewehrGleiten();
     if (this.griff && !this.weitWeg) this.griff.nach(dt, this.haeltWaffe());
     this.oberkoerper(dt);
     if (amBoden && !klettert && !rutscht && restU > 0.3) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil) * klemm((restU - 0.3) / 0.6, 0, 1), this.gehWinkel * kw + this.mitGier);
@@ -1066,6 +1069,15 @@ export class Held {
     const eil = e && !e.fertig && e.t < 0.3 ? klemm((0.12 - e.ein) / 0.08, 0, 1) : 0, sprung = (this.sprung && this.sprung.t < 0.25) || (this.landung && this.landung.t < 0.3);
     U.eile.o = eil; U.eile.u = sprung ? Math.max(eil, 0.7) : eil;
     if (this.weitWeg) U.neu(); else U.bild(dt, this.drehStand.gegen || 0);
+  }
+
+  // Gewehr zwischen Lauf und lockerem Stand: Gemischt flog es quer neben der Hand vorbei. So gleitet es durch die rechte Faust, von der
+  // Laufhaltung (Hand am Kolbenhals) bis zum abgestellten Gewehr (Hand unter der Mündung). Die Clips _Ab und _Auf führen es selbst
+  gewehrGleiten() {
+    const g = this.klasse56 === 'schuetze' && this.innen && (this._gewehr ??= this.innen.getObjectByName('Griff_Gewehr') || null);
+    if (!g || /_(Ab|Auf)$/.test(this.einmal?.name || '')) return;
+    const G = GLEITEN, w = klemm(_v.copy(g.position).sub(G.lauf).dot(G.weg) / G.weg.lengthSq(), 0, 1), an = klemm(Math.min(w, 1 - w) / 0.06, 0, 1);
+    if (an > 0) g.position.lerp(_v.set(0, G.von + (G.bis - G.von) * w, 0).applyQuaternion(g.quaternion).negate().add(G.faust), an);
   }
 
   // Kampfgang: Gewichte der Richtungs-Clips für this.gehWinkel; liefert den Takt (Doppelschritte/s), bei dem die Füße stehen
