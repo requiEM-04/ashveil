@@ -8,21 +8,21 @@
 // k: karte, insel, heim (Rang der Heimsuchung oder 0), von, an, marker, gruppe (Kartengruppe), figuren (Leute der Karte: { art, k: Figur, liegt }), test (Übungskarte), held, steuerung, waffen, zustand,
 //    gegner, boss, netz, mitspieler, anzeige, effekte, toene, kam, grafik, welt, tageszeit, eingabe, beute, spreng, ansprechen, tafeln, uebergang (Inselwechsel, elbfurt.js)
 // k.dienste: was ein Baustein den anderen anbietet, jeder prüft mit ?. ob es das gibt (Namen: siehe dort, wo sie eingetragen werden)
-import { weg } from './weg.js?v=n0.132';
-import { beutel } from './beutel.js?v=n0.132';
-import { markt } from './markt.js?v=n0.132';
-import { vergangenheit } from './vergangenheit.js?v=n0.132';
-import { geschichte } from './geschichte.js?v=n0.132';
-import { wadi } from './wadi.js?v=n0.132';
-import { fjord } from './fjord.js?v=n0.132';
-import { nord } from './nord.js?v=n0.132';
-import { folgen } from './folgen.js?v=n0.132';
-import { schwierigkeit } from './schwierigkeit.js?v=n0.132';
-import { bilanz } from './bilanz.js?v=n0.132';
-import { gemeinsam } from './gemeinsam.js?v=n0.132';
-import { ort } from './ort.js?v=n0.132';
-import { wegweiser } from './wegweiser.js?v=n0.132';
-import { heim, traumOhneLeute } from './heim.js?v=n0.132';
+import { weg } from './weg.js?v=n0.133';
+import { beutel } from './beutel.js?v=n0.133';
+import { markt } from './markt.js?v=n0.133';
+import { vergangenheit } from './vergangenheit.js?v=n0.133';
+import { geschichte } from './geschichte.js?v=n0.133';
+import { wadi } from './wadi.js?v=n0.133';
+import { fjord } from './fjord.js?v=n0.133';
+import { nord } from './nord.js?v=n0.133';
+import { folgen } from './folgen.js?v=n0.133';
+import { schwierigkeit } from './schwierigkeit.js?v=n0.133';
+import { bilanz } from './bilanz.js?v=n0.133';
+import { gemeinsam } from './gemeinsam.js?v=n0.133';
+import { ort } from './ort.js?v=n0.133';
+import { wegweiser } from './wegweiser.js?v=n0.133';
+import { heim, traumOhneLeute } from './heim.js?v=n0.133';
 
 const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, nord, folgen, schwierigkeit, bilanz, gemeinsam, wegweiser, heim];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
 

@@ -6,9 +6,9 @@
 // Das Leuchten steuert held.adern = { kraft, weg, puls } (je 0..1, kampf/koerperglut.js), die Verderbnis held.verfall (0..1, verfall.js).
 // Beides liegt von Anfang an im Werkstoff, im Kampf entsteht kein neuer Shader. Alle Werte gehören der Figur, nicht der Datei.
 import * as T from 'drei';
-import { ART56, AUGEN56, werteVon } from './element56_daten.js?v=n0.132';
-import { figurDurchsicht } from './durchsicht.js?v=n0.132';
-import './lagen56.js?v=n0.132';
+import { ART56, AUGEN56, werteVon } from './element56_daten.js?v=n0.133';
+import { figurDurchsicht } from './durchsicht.js?v=n0.133';
+import './lagen56.js?v=n0.133';
 
 const vektoren = a => Object.fromEntries(Object.entries(a).map(([k, w]) => [k, Array.isArray(w) ? new T.Vector3(...w) : w]));
 const ART = Object.fromEntries(Object.entries(ART56).map(([k, a]) => [k, vektoren(a)]));
@@ -37,7 +37,7 @@ function hautBauen() {
   const fleisch = vek('farbe').mul(vec3(.95, .55, .60)).add(vec3(.07, .006, .003));                                                                    // Licht, das durch Haut kommt, wird röter
   // Verderbnis: erst weicht das Blut aus der Haut, dann treten dunkle Äderchen hervor (Hand und Hals zuerst, das Gesicht zuletzt), die Augen sinken ein
   // und werden am Ende schwarz. Für alle Elemente gleich, nichts daran leuchtet
-  const f = zahl('verfall'), ort = uv(), A = AUGEN56, ab = vec2(abs(ort.x.sub(A.mitte[0])).sub(A.halb), ort.y.sub(A.mitte[1])), t = length(ab.sub(vec2(0, .004)).mul(vec2(1, 1.25))).div(.0185);
+  const f = zahl('verfall'), ort = uv(), A = AUGEN56, ab = vec2(abs(ort.x.sub(A.mitte[0])).sub(A.halb), ort.y.sub(A.mitte[1])), t = length(ab.sub(vec2(0, .005)).mul(vec2(1, 1.25))).div(A.weit);
   const ringe = exp(t.mul(t).negate()).mul(smoothstep(.30, .75, f)), feld = abs(ort.sub(vec2(...A.apfel))).div(vec2(...A.apfelHalb)), apfel = float(1).sub(step(1, max(feld.x, feld.y)));
   const geaeder = clamp(H.mul(.55).add(K.mul(.75)), 0, .92).mul(mix(smoothstep(.10, .55, f), smoothstep(.45, 1, f), smoothstep(.72, .84, B))).mul(float(1).sub(apfel));
   const verfallen = c => {

@@ -32,6 +32,10 @@ export const SACHEN = {
   glutherz: { platz: 'talisman', titel: 'Gezähmtes Glutherz', werte: { glutherz: 28, schaden: 0.03 }, fest: true, erbe: true, herkunft: 'Aus der Asche der Elbfurt' },
   spurhaut: { platz: 'ruestung', titel: 'Haut des Verfolgers', werte: { erster: 0.35, schutz: 0.12 }, fest: true, erbe: true, herkunft: 'Aus dem Staub des Wadi Zahir' },
   torscherbe: { platz: 'waffe', titel: 'Scherbe aus dem Tor', werte: { bereit: 1.2, schaden: 0.1 }, fest: true, erbe: true, herkunft: 'Aus dem schwarzen Eis des Kaltfjords' },
+  // Beute aus gebrochenen Nächten (heim_daten.js RUF)
+  mondsplitter: { platz: 'talisman', titel: 'Splitter des Blutmonds', werte: { mondblut: 4, ulti: 0.08 }, fest: true, erbe: true, herkunft: 'Aus der dritten gebrochenen Nacht' },
+  nachtrock: { platz: 'ruestung', titel: 'Rock aus Nacht', werte: { ruhe: 2, schutz: 0.12 }, fest: true, erbe: true, herkunft: 'Aus der siebten gebrochenen Nacht' },
+  nachtklinge: { platz: 'waffe', titel: je('Schneide der langen Nacht', 'Lauf der langen Nacht', 'Buch der langen Nacht'), werte: { gnade: 0.12, schaden: 0.1 }, fest: true, erbe: true, herkunft: 'Aus der zwölften gebrochenen Nacht' },
   // Waren des Südens: der Händler vor dem Hospiz (Insel 14). So stark wie Beute von großen Gegnern, aber anders gemischt
   damast: { platz: 'waffe', titel: je('Gewässerter Stahl', 'Gewundener Lauf', 'Goldtinte'), werte: { schaden: 0.1, abkling: 0.05 }, preis: 420, stufe: 5, markt: 'sueden' },
   seide: { platz: 'ruestung', titel: 'Gesteppte Seide', werte: { schutz: 0.09, lauf: 0.05 }, preis: 380, stufe: 5, markt: 'sueden' },
@@ -109,13 +113,15 @@ const WORT = {
   serie: n => `Treffer in Folge werden härter, bis ${P(n)} mehr Schaden`, nachhall: () => 'Nach deiner Ulti sind Q, E und R sofort bereit', siegschild: n => `Jeder besiegte Gegner füllt ${R(n)} Schild`,
   dornen: n => `Wer dich trifft, nimmt selbst ${R(n)} Schaden`, fessel: n => `Dein erster Treffer hält jeden Gegner ${S1(n)} s fest`, stand: n => `Stehst du still, triffst du ${P(n)} härter`,
   rabe: n => `Alle acht Sekunden stößt ein Rabe auf dein Ziel herab: ${R(n)} Schaden`, siegulti: n => `Jeder besiegte Gegner lädt deine Ulti um ${P(n)}`,
+  mondblut: n => `Nach deiner Ulti heilt acht Sekunden lang jeder Treffer ${R(n)}`, ruhe: n => `Außerhalb des Kampfs heilst du ${S1(n)} Leben je Sekunde`,
+  gnade: n => `Wen du unter ${P(Math.min(0.25, n))} Leben bringst, der fällt sofort`,
   uebersprung: n => `Deine Treffer springen mit ${P(n)} Kraft auf einen zweiten Gegner über`, letzter: n => `Unter 40 Leben: ${P(n)} mehr Schaden, und jeder Treffer heilt 2`,
 };
 const PROBENWORT = { nah: 'Nahkampf', fern: 'Fernkampf', bew: 'Geschick', wille: 'Wille' };
 export const titel = (id, klasse) => { const t = SACHEN[id]?.titel; return typeof t === 'string' ? t : t?.[klasse] || t?.krieger || id; };
 export const wertFein = (n, f = 0) => n > 0 ? n * FEIN[f] : n;
 // Eigene Wirkungen stehen als Satz vorn, dahinter die Zahlen mit Komma
-const SATZ = new Set(['glutherz', 'erster', 'bereit', 'laeuten', 'zweiter', 'nachzug', 'trankschild', 'staub', 'haerten', 'serie', 'nachhall', 'siegschild', 'dornen', 'fessel', 'stand', 'rabe', 'siegulti', 'uebersprung', 'letzter']);
+const SATZ = new Set(['glutherz', 'erster', 'bereit', 'laeuten', 'zweiter', 'nachzug', 'trankschild', 'staub', 'haerten', 'serie', 'nachhall', 'siegschild', 'dornen', 'fessel', 'stand', 'rabe', 'siegulti', 'uebersprung', 'letzter', 'mondblut', 'ruhe', 'gnade']);
 export const wirkung = (id, f = 0) => {
   const s = SACHEN[id], W = Object.entries(s.werte || {}).filter(([k]) => WORT[k]), wort = ([k, n]) => WORT[k](k === 'sieg' ? Math.round(wertFein(n, f)) : wertFein(n, f));
   const zahlen = [...W.filter(([k]) => !SATZ.has(k)).map(wort), ...Object.entries(s.probe || {}).map(([k, n]) => `+${n} auf ${PROBENWORT[k]} im Gespräch`)].map((t, i) => (i ? t.replace(/^(Der|Wer|Jeder) /, w => w.toLowerCase()) : t)).join(', ');

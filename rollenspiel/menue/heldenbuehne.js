@@ -5,13 +5,14 @@
 // die Körper je Element (Raben, Glas, Aasblume, Wal, Kathedrale, Herz) stehen in gestalten_buehne.js.
 // Alles hängt an this.zeit und den Schrittweiten, nichts am Zufall des Augenblicks: gleiche Zeit, gleiches Bild (für Filme und Prüfungen).
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.132';
-import { ELEMENT56 } from '../js/element56_daten.js?v=n0.132';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.132';
-import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.132';
-import { Gestalten } from './gestalten_buehne.js?v=n0.132';
-import { Darsteller, buehnenClips } from './darsteller.js?v=n0.132';
-import { mimikAn, mimikRegler } from './mimik.js?v=n0.132';
+import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.133';
+import { ELEMENT56 } from '../js/element56_daten.js?v=n0.133';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.133';
+import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.133';
+import { Gestalten } from './gestalten_buehne.js?v=n0.133';
+import { Darsteller, buehnenClips } from './darsteller.js?v=n0.133';
+import { mimikAn, mimikRegler } from './mimik.js?v=n0.133';
+import { figurLicht } from './figurlicht.js?v=n0.133';
 
 const _v = new THREE.Vector3(), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
@@ -142,7 +143,7 @@ export class HeldenBuehne extends ProfilHeld {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
       const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb';
-      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.132').catch(() => null)]), f = await this.figurBauen(true);
+      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.133').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
       const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], halter: null };
       if (element) elementVorbereiten(g.scene);
@@ -153,8 +154,8 @@ export class HeldenBuehne extends ProfilHeld {
       else for (const b of sk0.bones) if (b.userData.tuch) { const k = new THREE.Bone(); k.name = b.name; k.position.copy(b.position); k.quaternion.copy(b.quaternion); k.scale.copy(b.scale); kn[b.parent.name].add(k); kn[b.name] = k; }
       const tuch = Object.values(kn).filter(b => b.userData.tuch && !Object.values(f.knochen).includes(b)), sk = new THREE.Skeleton(sk0.bones.map(b => kn[b.name]), sk0.boneInverses);
       for (const o of quelle) {
-        const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = true; n.bind(sk, o.bindMatrix.clone());
-        for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); } n.visible = false; f.ziel.add(n); A.teile.push(n);
+        const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = n.receiveShadow = true; n.bind(sk, o.bindMatrix.clone());
+        for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); figurLicht(m); } n.visible = false; f.ziel.add(n); A.teile.push(n);
       }
       if (mimikAn(A.teile, miene)) A.miene = miene;
       if (stoff) {   // nur die eigenen Stoffknochen: die der anderen Hülle hängen am selben Skelett
@@ -162,7 +163,7 @@ export class HeldenBuehne extends ProfilHeld {
         A.tuecher = stoff.tuecherFinden(f.innen); for (const [o, t] of fremd) o.userData.tuch = t;
       }
       A.halter = await this.waffeAn(klasse, element).catch(e => (console.warn('Bühne: Waffe fehlt', e), null));
-      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
+      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
       if (element) for (const s of A.szenen) elementStellen(s, 0);
       A.zeigen = an => { for (const n of A.teile) n.visible = an; if (A.halter) A.halter.visible = an; if (an) A.oben = true; }; A.zeigen(false);
       return A;
@@ -231,8 +232,9 @@ export class HeldenBuehne extends ProfilHeld {
     // Kamera und Platz folgen weich
     const w = 1 - Math.exp(-dt * (T ? 5 : 3.2)); for (const k in this.soll) this.sicht[k] = misch(this.sicht[k], this.soll[k], w); for (const k in this.platzSoll) this.platz[k] = misch(this.platz[k], this.platzSoll[k], w);
     this.lade += (this.ladeSoll - this.lade) * (1 - Math.exp(-dt * (this.ladeSoll > this.lade ? 14 : 4))); const h = T ? (T.t < TAT.knall ? 1 : 0) : this.lade;
-    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass Hände, Waffe und Schwingen bis zum Ende im Bild bleiben
-    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - glatt(TAT.zurueck + 0.1, TAT.zurueck + 1.1, T.t)) : 0;
+    // Reißt der Ausbruch die Arme auf, geht die Kamera im Hochformat so weit zurück, dass Hände, Waffe und Schwingen im Bild bleiben
+    // Nach dem Schlag in den Boden sind die Hände wieder am Körper: die Kamera fährt heran, während die Meisterform erscheint
+    this.arme = T ? glatt(TAT.knall - 0.1, TAT.knall + 0.4, T.t) * (1 - 0.85 * glatt(1.8, 2.8, T.t)) * (1 - glatt(TAT.zurueck + 0.1, TAT.zurueck + 1.1, T.t)) : 0;
     this.farbeFolgen(dt); this.aufglimmen = Math.max(0, (this.aufglimmen || 0) - dt * 1.1); this.gewaehlt += dt; this.ruck *= Math.exp(-dt * 4.2);
     if (f && this.alt) this.figurSchritt(dt, t, h, T);
     this.wirkung(dt, t, h, T);

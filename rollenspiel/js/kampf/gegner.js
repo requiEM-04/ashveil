@@ -32,28 +32,28 @@
 // einem roten Aufblitzen an der Klinge an. Treffer lassen sie zucken, schwere Treffer taumeln; bei null Leben fallen sie
 // und versinken. Welle 1: drei Kämpfer, ab Welle 2 kommt ein Hauptmann dazu, der sich von leichten Treffern nicht stören lässt.
 import * as T from 'drei';
-import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.132';
-import * as klang from '../../../js/klang.js?v=n0.132';
-import * as toene from './toene_datei.js?v=n0.132';
-import { AKTIV } from './elemente.js?v=n0.132';
-import { Verkohlen } from './verkohlen.js?v=n0.132';
-import { Held } from '../held.js?v=n0.132';
-import { figurAnziehen } from '../figuren56.js?v=n0.132';
-import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.132';
-import { setzStil, schalt } from './anzeige.js?v=n0.132';
-import { feuerKoerper } from './feuer.js?v=n0.132';
+import { Kapsel, GRUPPE_GEGNER, freieStrecke } from '../physik.js?v=n0.133';
+import * as klang from '../../../js/klang.js?v=n0.133';
+import * as toene from './toene_datei.js?v=n0.133';
+import { AKTIV } from './elemente.js?v=n0.133';
+import { Verkohlen } from './verkohlen.js?v=n0.133';
+import { Held } from '../held.js?v=n0.133';
+import { figurAnziehen } from '../figuren56.js?v=n0.133';
+import { FallWaffe, ENDEN } from './fallwaffe.js?v=n0.133';
+import { setzStil, schalt } from './anzeige.js?v=n0.133';
+import { feuerKoerper } from './feuer.js?v=n0.133';
 import { MeshoptSimplifier } from '../../../vendor/gpu/meshopt_simplifier.js?v=1.3.0';
-import { SCHATTEN_EBENE } from '../grafik.js?v=n0.132';
-import { KONSTRUKT } from './konstrukt.js?v=n0.132';
-import { KRUGWERFER } from './krugwerfer.js?v=n0.132';
-import { SIECHER } from './siecher.js?v=n0.132';
-import { LAEUFER } from './laeufer.js?v=n0.132';
-import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.132';
-import { HARPUNIER } from './harpunier.js?v=n0.132';
-import { NACHTGAENGER } from './nachtgaenger.js?v=n0.132';
-import { RABENWAECHTERIN } from './rabenwaechterin.js?v=n0.132';
-import { ENTFESSELTER } from './entfesselter.js?v=n0.132';
-import { erfroren } from './erfroren.js?v=n0.132';
+import { SCHATTEN_EBENE } from '../grafik.js?v=n0.133';
+import { KONSTRUKT } from './konstrukt.js?v=n0.133';
+import { KRUGWERFER } from './krugwerfer.js?v=n0.133';
+import { SIECHER } from './siecher.js?v=n0.133';
+import { LAEUFER } from './laeufer.js?v=n0.133';
+import { LOSGERISSENER, KETTENMEISTER } from './losgerissen.js?v=n0.133';
+import { HARPUNIER } from './harpunier.js?v=n0.133';
+import { NACHTGAENGER } from './nachtgaenger.js?v=n0.133';
+import { RABENWAECHTERIN } from './rabenwaechterin.js?v=n0.133';
+import { ENTFESSELTER } from './entfesselter.js?v=n0.133';
+import { erfroren } from './erfroren.js?v=n0.133';
 // Rauschen der Brand-Kruste je Einheit im Mesh-Raum der Figur (Modell in Metern: 1)
 const VERKOHLEN_MASS = 1;
 
@@ -287,8 +287,8 @@ export class Gegner {
         g.gr = G; g.platz = { p: V(...pl.p), blick: pl.blick ?? 0, liegt: !!pl.liegt, wasser: !!pl.wasser, grab: !!pl.grab, ruf: !!pl.ruf, trank: !!pl.trank, deckung: (pl.deckung || []).map(q => V(...q)),
           wache: pl.wache ? { tempo: 1.1, halt: 1.6, sicht: 9, kegel: 0.75, hoeren: 5, ...pl.wache, weg: (pl.wache.weg || []).map(q => V(...q)) } : null };
         if (pl.laterne) this.laterneAn(g);
-        if (G.wachsen || G.zaeh === false || G.titel || G.staerke) {   // eigene Werte je Glied (wachsen ändert sie im Kampf; staerke: Faktoren der Region, regionen.js)
-          g.w = { ...g.w }; if (G.staerke) { g.w.leben = Math.round(g.w.leben * G.staerke.leben); g.w.schaden *= G.staerke.schaden; } g.w0 = { schaden: g.w.schaden, lauf: g.w.lauf };
+        if (G.wachsen || G.zaeh === false || G.titel || G.staerke || G.hast) {   // eigene Werte je Glied (wachsen ändert sie im Kampf; staerke: Faktoren der Region, regionen.js; hast: feldzug/heim_daten.js)
+          g.w = { ...g.w }; if (G.hast) for (const n of ['lauf', 'hast']) if (g.w[n]) g.w[n] *= G.hast; if (G.staerke) { g.w.leben = Math.round(g.w.leben * G.staerke.leben); g.w.schaden *= G.staerke.schaden; } g.w0 = { schaden: g.w.schaden, lauf: g.w.lauf };
           if (G.zaeh === false) g.w.zaeh = 0;
           if (G.titel) { g.w.titel = G.titel; g.leiste.querySelector('span').textContent = G.titel; }
         }
@@ -766,7 +766,7 @@ export class Gegner {
 
     for (const g of this.liste) {
       if (!g.aktiv) continue;
-      g.pause = Math.max(0, g.pause - dt);
+      g.pause = Math.max(0, g.pause - dt * (g.gr?.hast || 1));
       if (g.tot) { this.totBild(g, dt); continue; }
       const h = lebendH.find(x => x.id === g.zielId);
       this.denken(g, dt, (h || H[0]).fuss, !h, alle);

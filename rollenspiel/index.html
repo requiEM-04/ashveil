@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ashveil">
-  <script src="js/handy.js?v=n0.132"></script>
+  <script src="js/handy.js?v=n0.133"></script>
   <link rel="icon" href="menue/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="stil.css?v=n0.132">
-  <link rel="stylesheet" href="menue/menue.css?v=n0.132">
-  <link rel="stylesheet" href="ui.css?v=n0.132">
-  <link rel="stylesheet" href="hud.css?v=n0.132">
-  <link rel="stylesheet" href="konto.css?v=n0.132">
-  <link rel="stylesheet" href="aufstieg.css?v=n0.132">
-  <link rel="stylesheet" href="handy.css?v=n0.132">
+  <link rel="stylesheet" href="stil.css?v=n0.133">
+  <link rel="stylesheet" href="menue/menue.css?v=n0.133">
+  <link rel="stylesheet" href="ui.css?v=n0.133">
+  <link rel="stylesheet" href="hud.css?v=n0.133">
+  <link rel="stylesheet" href="konto.css?v=n0.133">
+  <link rel="stylesheet" href="aufstieg.css?v=n0.133">
+  <link rel="stylesheet" href="handy.css?v=n0.133">
   <script type="importmap">
     { "imports": {
       "drei": "../vendor/gpu/drei-gpu.js?v=r187",
@@ -32,6 +32,7 @@
     <canvas id="buehne" aria-hidden="true"></canvas>
     <nav class="menue" aria-label="Hauptmenü">
       <button class="punkt" data-spiel><span class="raute l"></span><span data-spiel-text>Feldzug beginnen</span><small data-spiel-ort hidden></small><span class="raute r"></span></button>
+      <button class="punkt" data-ruf hidden><span></span><small></small></button>
       <div class="paar" data-raum-paar><button class="punkt klein" data-raum-neu>Raum erzeugen</button><button class="punkt klein" data-raum-bei>Raum beitreten</button></div>
       <!-- offener Raum dieses Tabs (übers Hauptmenü aus dem Spiel gegangen): zurück oder endgültig verlassen -->
       <div class="paar offen" data-raum-offen hidden><button class="punkt klein" data-raum-zurueck>Zurück in Raum <b data-raum-offen-code>0000</b></button><button class="punkt klein" data-raum-aus>Raum verlassen</button></div>
@@ -153,7 +154,7 @@
     </div>
     <div class="lb-tipp"><p><em>Tipp</em><span id="ladeTipp"></span></p><div class="lb-siegel"><i></i><i></i><b></b></div></div>
   </div>
-  <script src="js/ladebild.js?v=n0.132"></script>
+  <script src="js/ladebild.js?v=n0.133"></script>
   <script>
     // Ladewächter (15.12.): der Start bleibt nie mehr stumm stehen. Solange Dateien kommen, zählt der Text mit; tut sich
     // 45 s gar nichts (kein Fortschritt, keine Datei) oder schlägt das Laden fehl (ladeHaengt aus einstieg.js), steht
@@ -347,7 +348,7 @@
     <p class="klein">Ein Bildschirmfoto davon hilft beim Beheben.</p>
   </div>
 
-  <script type="module" src="js/einstieg.js?v=n0.132"></script>
-  <script type="module" src="js/ui_pause.js?v=n0.132"></script>
+  <script type="module" src="js/einstieg.js?v=n0.133"></script>
+  <script type="module" src="js/ui_pause.js?v=n0.133"></script>
 </body>
 </html>

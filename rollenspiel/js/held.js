@@ -4,14 +4,14 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.132';
-import { FussIK } from './fuss_ik.js?v=n0.132';
-import { freieStrecke } from './physik.js?v=n0.132';
-import { Uebergang } from './uebergang.js?v=n0.132';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.132';
-import { koerperGlut } from './kampf/koerperglut.js?v=n0.132';
-import { elementBild, elementKlon } from './element56.js?v=n0.132';
-import { figurDurchsicht } from './durchsicht.js?v=n0.132';
+import { W } from './werte.js?v=n0.133';
+import { FussIK } from './fuss_ik.js?v=n0.133';
+import { freieStrecke } from './physik.js?v=n0.133';
+import { Uebergang } from './uebergang.js?v=n0.133';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.133';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.133';
+import { elementBild, elementKlon } from './element56.js?v=n0.133';
+import { figurDurchsicht } from './durchsicht.js?v=n0.133';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -35,7 +35,9 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   // Eigene Bewegungen je Fähigkeit (Sturmschritt, Konter, Sprungschlag, Hieb in der Luft, Ulti) statt immer desselben Hiebs
   'clips/krieger_kampf.glb', 'clips/schurke_kampf.glb', 'clips/schuetze_kampf.glb', 'clips/magier_kampf.glb',
   // Eigene Hiebe, Drohen und Schrei der Schwertkämpfer, Gesten des Zirkelmagisters
-  'clips/gegner_kampf.glb'];
+  'clips/gegner_kampf.glb',
+  // Lockerer Stand ohne Kampf, samt Übergang aus der Garde und zurück (kampf/locker.js)
+  'clips/locker.glb'];
 // Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };

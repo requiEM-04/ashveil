@@ -1,9 +1,9 @@
 // Wo der Held im Feldzug steht: die letzte Insel und wie er dort ankam (Bereich „ort“), dazu die Orte, die er schon kennt (merke besucht_N,
 // geschichte.js). Das Hauptmenü setzt den Feldzug dort fort (einstieg.js), das Tagebuch bietet die Orte als Reise an (tagebuch.js).
-// Bietet an: k.dienste.orte() → [{ insel, name, region, hier }], k.dienste.reisen(insel, rang) → '' oder warum es gerade nicht geht (rang: Heimsuchung, heim.js)
-import { bereich, sichern } from './stand.js?v=n0.132';
-import { heldImBrowser } from '../konto/konto.js?v=n0.132';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.132';
+// Bietet an: k.dienste.orte() → [{ insel, name, region, hier }], k.dienste.reisen(insel, rang) → '' oder warum es gerade nicht geht (rang: Heimsuchung, heim_daten.js heimWert)
+import { bereich, sichern } from './stand.js?v=n0.133';
+import { heldImBrowser } from '../konto/konto.js?v=n0.133';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.133';
 
 const LEER = { insel: '', von: '', an: '' }, NACH = 3;   // Sekunden, bis ein schon bekannter Ort gilt (im Raum steht dann fest, wer führt); ein neuer gilt sofort
 const S = () => bereich('ort', LEER);
@@ -33,7 +33,7 @@ export function ort(k) {
   const I = String(k.insel); if (k.karte !== 'elbfurt' || k.test) return {};
   k.dienste.orte = () => bekannt().map(i => ({ insel: i, name: ortsname(i), region: regionVon(i).titel, hier: i === I }));
   k.dienste.reisen = (ziel, rang = 0) => {
-    const U = k.uebergang; if (!U || (ziel === I && rang === (k.heim || 0))) return 'Von hier geht es gerade nicht.';
+    const U = k.uebergang; if (!U || (ziel === I && rang === (k.heimWert || 0))) return 'Von hier geht es gerade nicht.';
     if (!U.darf()) return 'Der Ersteller des Raums führt weiter.';
     if (U.gesperrt() || k.zustand.tot || k.waffen.imKampf()) return 'Nicht mitten im Kampf.';
     if (!rang) setzen({ insel: ziel, von: I });

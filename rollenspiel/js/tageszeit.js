@@ -2,7 +2,7 @@
 // Mit „Wechsel an“ läuft die Uhr von selbst (ein ganzer Tag in DAUER Sekunden), sonst bleibt es bei der gewählten Zeit.
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
-import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.132';
+import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.133';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
 const DAUER = 20 * 60;            // Sekunden für 24 Stunden
@@ -147,7 +147,9 @@ export class Tageszeit {
       if (st?.abend) { const f = farbe(st.abend); toenen(c.horizont, f, 0.4 * daemmer); toenen(c.oben, f, 0.25 * daemmer); } }
     // Blutmond (feldzug/heim.js): toenen hält die Helligkeit, aus dunklem Rot würde im Dunst sonst Rosa
     let blutDunkel = 1; if (st?.blut) { const d = 1 - glatt(-0.3, 0.1, h); if (polar) blutDunkel = 1 - 0.6 * d;   // auf Schnee braucht das Rot weniger Licht
-      c.horizont.multiplyScalar(1 - 0.62 * d); c.zenit.multiplyScalar(1 - 0.5 * d); c.wolkeHell.multiplyScalar(1 - 0.45 * d); c.wolkeDunkel.multiplyScalar(1 - 0.5 * d); if (polar) toenen(c.seite, farbe(st.nachtFarbe), 0.9 * d); }
+      c.horizont.multiplyScalar(1 - 0.62 * d); c.zenit.multiplyScalar(1 - 0.5 * d); c.wolkeHell.multiplyScalar(1 - 0.45 * d); c.wolkeDunkel.multiplyScalar(1 - 0.5 * d); if (polar) toenen(c.seite, farbe(st.nachtFarbe), 0.9 * d);
+      for (const n of ['horizont', 'zenit', 'wolkeHell', 'wolkeDunkel', 'schein', 'oben', 'seite', 'licht']) c[n].b *= 1 - (n === 'licht' ? (st.rot > 0.3 ? 0.2 : 0.42) : 0.52) * d;   // das Blau der Nacht machte aus dem Rot ein Violett,
+      for (const n of ['licht', 'oben', 'unten', 'seite']) c[n].g *= 1 - (st.rot ?? 0.27) * d; }   // und Gras und Sand wurden orange
     // Sandsturm (kampf/sturm.js): die ganze Luft nimmt die Farbe des Sands an, das Gestirn dringt kaum durch
     const S = this.sturm, sk = S?.k > 0.002 ? S.k : 0;
     if (sk) { toenen(c.horizont, S.farbe, sk); toenen(c.zenit, S.farbe, sk * 0.9); toenen(c.schein, S.farbe, sk * 0.6); toenen(c.wolkeHell, S.farbe, sk); toenen(c.wolkeDunkel, S.farbe, sk); toenen(c.oben, S.farbe, sk * 0.6); toenen(c.unten, S.farbe, sk * 0.4); toenen(c.seite, S.farbe, sk * 0.7); toenen(c.licht, S.farbe, sk * 0.45); }

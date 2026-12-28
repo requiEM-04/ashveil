@@ -107,7 +107,7 @@ export const AUFTRAEGE = {
     name: 'Unter dem Blutmond',
     ziel: L => { const R = L.dienste.heim?.regionen() || [], o = R.find(r => r.da < r.von) || R.find(r => r.hoch < r.von); if (!R.length) return 'Brich die Heimsuchung (Tagebuch, Reisen)';
       return o && (o.da < o.von ? `Brich die Heimsuchung ${o.ort}: ${o.da} von ${o.von} Inseln (Tagebuch, Reisen)` : `Brich ${o.ort} auch den höchsten Rang: ${o.hoch} von ${o.von} Inseln (Tagebuch, Reisen)`); },
-    schritte: L => (L.dienste.heim?.regionen() || []).flatMap(r => [[`${r.name}: ${r.da} von ${r.von} Inseln gebrochen${r.erbe ? `, dafür gibt es: ${r.erbe}` : ''}`, () => r.da >= r.von], ...(r.da >= r.von ? [[`${r.name} im höchsten Rang: ${r.hoch} von ${r.von}`, () => r.hoch >= r.von]] : [])]),
+    schritte: L => [...(L.dienste.heim?.naechte().bis ? [L.dienste.heim.naechte()].map(N => [`Der Ruf der Nacht: ${N.zahl} von ${N.bis} Nächten gebrochen, dafür gibt es: ${N.beute}`, () => false]) : []), ...(L.dienste.heim?.regionen() || []).flatMap(r => [[`${r.name}: ${r.da} von ${r.von} Inseln gebrochen${r.erbe ? `, dafür gibt es: ${r.erbe}` : ''}`, () => r.da >= r.von], ...(r.da >= r.von ? [[`${r.name} im höchsten Rang: ${r.hoch} von ${r.von}`, () => r.hoch >= r.von]] : [])])],
   },
 };
 // Offene Aufträge zuerst, der Hauptauftrag oben: [{ id, name, haupt, ziel, schritte: [{ t, da }], fertig }]
