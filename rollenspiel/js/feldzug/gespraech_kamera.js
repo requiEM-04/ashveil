@@ -29,7 +29,13 @@ export class GespraechKamera {
   }
   // Über die Schulter auf ein Ding (Pforte, Spuren): der Held steht links im Bild, das Ding rechts oben
   ding(kopf, punkt, { fov = 42 } = {}) {
-    _d.copy(kopf).sub(punkt); _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
+    _d.copy(kopf).sub(punkt); const tief = _d.y > 0.8; _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
+    // Am Boden (Spuren): über die Schulter stünde nur sein Mantel im Bild. Von der Seite, flach über den Boden, er selbst rechts
+    if (tief) {
+      const boden = Math.min(punkt.y, kopf.y - 1.55), auge = punkt.clone().setY(boden + 0.7), wahl = [-1.05, -1.4, -0.7, 1.05, 1.4].map(w => { const r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.62, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize(); return { r, frei: Math.min(3.5, this.kam.frei(auge, r, 3.5)) }; });
+      const L = wahl.find(l => l.frei > 3.1) || wahl.sort((a, b) => b.frei - a.frei)[0];
+      return this.fest(auge.clone().addScaledVector(L.r, Math.max(1.1, L.frei - 0.05)), punkt.clone().addScaledVector(_d, this.k.aspect < 0.85 ? 1.2 : 0.55).setY(boden + 0.78), 50);
+    }
     const lage = s => { const r = new T.Vector3(_d.x * 1.15 + _d.z * 0.8 * s, 0.12, _d.z * 1.15 - _d.x * 0.8 * s), l = r.length(); r.normalize(); return { s, r, l, frei: Math.min(l, this.kam.frei(kopf, r, l)) }; };
     const a = lage(1), L = a.frei > a.l * 0.85 ? a : [a, lage(-1)].sort((x, y) => y.frei - x.frei)[0];
     this.schuss = { s: L.s, wen: kopf.clone(), r: L.r, l: Math.max(0.6, L.frei - 0.05), fov, versatz: 0, t: 0, punkt: punkt.clone() }; this.an = true;

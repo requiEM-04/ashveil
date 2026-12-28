@@ -1027,10 +1027,12 @@ function lichtungBauen(gruppe, L, stufe) {
   const blut = L.blut || [], spuren = L.spuren || [];
   legen(blut.filter(b => b[5] !== 2), fleckMat(fleckTextur('blut'), '#3a0507', 0.92, 0.22), b => ({ dreh: b[4], sx: b[3], sz: b[3] * 0.85 }));
   legen(blut.filter(b => b[5] === 2), fleckMat(fleckTextur('schliere'), '#2e0406', 0.85, 0.3), b => ({ dreh: b[4], sx: b[3] * 0.45, sz: b[3] }));
-  const fuss = (seite) => (e) => ({ dreh: e[3], sx: seite ? -0.27 : 0.27, sz: e[5] ? 0.36 : 0.29 });   // rechter Fuß gespiegelt
-  legen(spuren.filter(e => !e[4]), fleckMat(fleckTextur('fuss'), '#0a0705', 0.75, 0.45), fuss(0));
-  legen(spuren.filter(e => e[4] && !e[5]), fleckMat(fleckTextur('fuss'), '#0a0705', 0.75, 0.45), fuss(1));
-  legen(spuren.filter(e => e[4] && e[5]), fleckMat(fleckTextur('schleif'), '#0a0705', 0.75, 0.45), fuss(1));
+  const fuss = (seite) => (e) => ({ dreh: e[3], sx: seite ? -0.32 : 0.32, sz: e[5] ? 0.44 : 0.36 });   // rechter Fuß gespiegelt
+  // Abdrücke sind Schatten im Schlamm: ohne Glanz. Mit Glanz spiegelten sie den hellen Himmel und waren vom Laub nicht zu unterscheiden
+  const abdruck = tex => new T.MeshLambertMaterial({ color: '#0c0704', alphaMap: tex, transparent: true, opacity: 0.86, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: T.DoubleSide });
+  legen(spuren.filter(e => !e[4]), abdruck(fleckTextur('fuss')), fuss(0));
+  legen(spuren.filter(e => e[4] && !e[5]), abdruck(fleckTextur('fuss')), fuss(1));
+  legen(spuren.filter(e => e[4] && e[5]), abdruck(fleckTextur('schleif')), fuss(1));
 
   // Spieß (Halbspieß, ~2,6 m): Eschenschaft, Blatt mit Tülle
   if (L.spiess) {
