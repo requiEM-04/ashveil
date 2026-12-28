@@ -484,6 +484,7 @@ export class Waffen {
     if (gedrueckt) this.druck = 0;
     else if (this.druck != null && links) this.druck += dt;
     this.locker.bild(dt, this, !!(links || rechts || gedrueckt || this.druck != null || this.angriff || this.zauberNun || this.fk.nun || this.ultiNun || this.fk.ultiNun), !!this.imKampf?.());
+    this.steuerung.kampf = !this.locker.an;
 
     const s = this.steuerung;
     s.mod.tempo = 1; s.mod.blick = null; s.mod.schub = 0; s.mod.weg = 0; s.mod.locker = false;

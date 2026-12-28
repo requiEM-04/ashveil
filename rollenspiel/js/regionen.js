@@ -72,7 +72,7 @@ export const REGIONEN = [
     // Der Kaltfjord (dritte Region): zugefrorener Fjord, langer Winter. schnee: Schnee liegt auf allem, was nach oben zeigt (werkstoffe.js), Eis spiegelt den Himmel (elbfurt.js).
     // offen seit der Reise über das Meer (feldzug/nord.js, reise.js)
     id: 'fjord', titel: 'Kaltfjord', akt: 'Akt III', inseln: ['21', '22', '23', '24', '25', '26'], trocken: true, schnee: true, offen: true,
-    gegner: { 21: { leben: 1.3, schaden: 1.42 }, 22: { leben: 1.35, schaden: 1.45 }, 23: { leben: 1.35, schaden: 1.45 }, 24: { leben: 1.35, schaden: 1.45 }, 25: { leben: 1.4, schaden: 1.5 }, 26: { leben: 1.45, schaden: 1.5 } },
+    gegner: { 21: { leben: 1.3, schaden: 1.36 }, 22: { leben: 1.35, schaden: 1.38 }, 23: { leben: 1.35, schaden: 1.38 }, 24: { leben: 1.35, schaden: 1.38 }, 25: { leben: 1.4, schaden: 1.42 }, 26: { leben: 1.45, schaden: 1.42 } },
     tal: { boden: -1, hoehe: 5, dichte: 0.0035 },   // Eisnebel über dem Fjord
     // polar: Dämmerung statt Tag (tageszeit.js); nordlicht: Stärke, nordFarben: Saum und Strahlen; schneefall: Flocken (kampf/schneefall.js)
     stimmung: {

@@ -9,6 +9,7 @@ export const STANDARD = {
   bremsen: 20,           // m/s² beim Loslassen: ein Bremsschritt, aus dem Lauf 0,5 m (vorher 70)
   wenden: 36,            // m/s² beim Richtungswechsel
   greifen: 70,           // m/s² im Kampf, in der Luft und wo es vorn hinuntergeht: dort zählt jeder Schritt
+  wach: 0.7,             // 0..1: so weit gilt greifen auch beim Laufen, solange ein Gegner hinter dem Helden her ist
   luftkontrolle: 1.0,    // Anteil der Beschleunigung in der Luft
   drehen: 15,            // wie schnell sich die Figur zur Laufrichtung dreht (Feder, weicher Anfang; vorher 30, in einem Ruck)
   sprunghoehe: 2.15,     // m bei gehaltener Leertaste (Rückmeldung 10.12.)

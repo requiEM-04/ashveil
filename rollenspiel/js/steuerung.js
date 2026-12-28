@@ -335,10 +335,12 @@ export class Steuerung {
     if (this.mod.blick != null || this.mod.tempo < 1 || this.mod.schub || (this.wasser || 0) > 0.35) return W.greifen;
     const gleich = v > 0.3 && z > 0.01 ? (ziel.x * this.v.x + ziel.z * this.v.z) / (v * z) : hat ? 1 : -1;   // 1 = weiter geradeaus
     if (v > 1 && gleich < 0.7 && this.abgrund(v)) return W.greifen;
-    if (!hat) return this.lenkt > 0 ? W.bremsen : W.greifen;   // weggestoßen: der Rückstoß bleibt so kurz wie bisher
+    // Solange jemand hinter ihm her ist (kampf setzt waffen.js), zählt das Ausweichen mehr als das Gewicht: kürzerer Anlauf, kürzerer Bremsweg
+    const wach = this.kampf ? W.wach : 0;
+    if (!hat) return this.lenkt > 0 ? W.bremsen + (W.greifen - W.bremsen) * wach : W.greifen;   // weggestoßen: der Rückstoß bleibt so kurz wie bisher
     // Die ersten Schritte greifen stark, dann wird es zum vollen Tempo hin gemächlicher
-    const an = W.beschleunigung * (1 - 0.45 * klemm01((v - 2.5) / 2));
-    return an + (Math.max(an, W.wenden) - an) * klemm01((1 - gleich) * 2.5);
+    const an = W.beschleunigung * (1 - 0.45 * klemm01((v - 2.5) / 2)), a = an + (Math.max(an, W.wenden) - an) * klemm01((1 - gleich) * 2.5);
+    return a + (W.greifen - a) * wach;
   }
   // Fehlt auf dem Bremsweg der Boden?
   abgrund(v) {
