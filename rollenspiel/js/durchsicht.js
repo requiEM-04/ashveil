@@ -4,6 +4,7 @@
 // und höher als seine Füße (der Boden, auf dem er steht, bleibt). Weich zum Rand hin, gerastert statt durchsichtig: kein Sortieren,
 // keine neuen Schatten. Der Sonnenschatten der Teile bleibt unverändert.
 import * as T from 'drei';
+import { gesichtBinden } from './gespraechslicht.js?v=n0.134';
 
 const { uniform, vec2, vec4, float, smoothstep, fract, dot, length, max, screenCoordinate, positionView, positionWorld, cameraProjectionMatrix, cameraViewMatrix, bool } = T.TSL;
 
@@ -67,7 +68,7 @@ export function figurDurchsicht(mat, gegner = false) {
   }
   GESEHEN.add(mat);
   if (!mat.isNodeMaterial) mat.customProgramCacheKey = () => 'figur' + i;   // three vergleicht maskNode dort nicht, sonst bekäme der Gegner den Shader des Helden
-  mat.maskNode = figurMasken[i]; mat.maskShadowNode = OHNE; mat.needsUpdate = true;
+  gesichtBinden(mat); mat.maskNode = figurMasken[i]; mat.maskShadowNode = OHNE; mat.needsUpdate = true;
 }
 
 // Fangarme und andere Körper mit eigener Eckpunkt-Rechnung (wasser.js): welt = ihr Punkt in der Welt. Am Laptop nichts
@@ -78,7 +79,7 @@ const _v = new T.Vector3();
 // je Bild: wo der Held steht; aus in der Ego-Sicht und ohne Held; bei Kamerafahrten (fahrt) nur, was dicht vor der Linse hängt
 export function durchsichtBild(kamera, fuss, an, ego = false, fahrt = false) {
   U.figur.value = 1;
-  if (ego) U.figurNah.value.set(0.34, 0.46); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben
+  if (ego) U.figurNah.value.set(0.34, 0.46); else if (DURCHSICHT.aus) U.figurNah.value.set(0.3, 0.5); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben. Im Gespräch (aus) rückt die Kamera bis auf einen Meter heran, da bleibt jeder ganz
   if (DURCHSICHT.aus) an = fahrt = false;
   U.an.value = an ? 1 : 0; U.fahrt.value = fahrt ? 1 : 0; U.fussY.value = fuss.y; U.vorn.value = DURCHSICHT.vorn ? 1 : 0;
   if (!an) return;

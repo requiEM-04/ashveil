@@ -1,8 +1,10 @@
 // Kamera im Gespräch: Brustbild dessen, der spricht, leicht seitlich an der Blicklinie vorbei. Sitzt nach kam.folgen() im Haken kamera(dt)
 // und gibt die Kamera am Ende weich an den Verfolger zurück. Zwischen Sprechern wird geschnitten, nur Anfang und Ende gleiten.
 import * as T from 'drei';
+import { gesichtBild } from '../gespraechslicht.js?v=n0.134';
 
-const ABSTAND = 1.75, SEITE = 0.36, FOV = 33;   // m, Winkel neben der Blicklinie, Sichtfeld
+const ABSTAND = 1.75, FOV = 33;   // m, Sichtfeld
+const SEITEN = [0.36, 0.62, 0.92, 1.25];   // Winkel neben der Blicklinie: der erste, von dem aus man ihn frei sieht
 const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const _d = new T.Vector3(), _z = new T.Vector3(), _r = new T.Vector3(), _m = new T.Matrix4(), OBEN = new T.Vector3(0, 1, 0);
 
@@ -12,13 +14,17 @@ export class GespraechKamera {
   // versatz: so weit (m) sieht die Kamera an ihm vorbei; negativ rückt ihn nach rechts ins Bild
   schneiden(wen, zu, { abstand = ABSTAND, seite = null, fov = FOV, versatz = null } = {}) {
     _d.copy(zu).sub(wen); _d.y = 0; if (_d.lengthSq() < 1e-4) _d.set(0, 0, 1); _d.normalize();
-    const lage = s => {
-      const w = SEITE * s, r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.03, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize();
-      return { s, r, frei: Math.min(abstand, this.kam.frei(wen, r, abstand)) };
+    const lage = (s, winkel) => {
+      const w = winkel * s, r = new T.Vector3(_d.x * Math.cos(w) + _d.z * Math.sin(w), 0.03, _d.z * Math.cos(w) - _d.x * Math.sin(w)).normalize();
+      return { s, r, winkel, frei: Math.min(abstand, this.kam.frei(wen, r, abstand)) };
     };
-    // Dieselbe Seite behalten, solange sie frei ist: sonst springen die Blickrichtungen beim Hin und Her
-    const alt = seite ?? this.schuss?.s ?? 1, a = lage(alt), L = a.frei > abstand * 0.85 ? a : [a, lage(-alt)].sort((x, y) => y.frei - x.frei)[0];
-    this.schuss = { s: L.s, wen: wen.clone(), r: L.r, l: Math.max(0.7, L.frei - 0.05), fov, versatz: versatz ?? 0.1 * L.s, t: 0 };
+    // Dieselbe Seite behalten, solange sie frei ist: sonst springen die Blickrichtungen beim Hin und Her. Steht etwas im Weg (Zeltstange, Pfosten),
+    // weiter herum suchen statt heranzurücken: aus weniger als einem Meter sah man dem Feldherrn in den Kragen
+    const alt = seite ?? this.schuss?.s ?? 1; let L = null;
+    for (const w of SEITEN) { for (const s of [alt, -alt]) { const a = lage(s, w); if (a.frei > abstand * 0.85) { L = a; break; } if (!L || a.frei - a.winkel * 0.2 > L.frei - L.winkel * 0.2) L = a; } if (L.frei > abstand * 0.85) break; }
+    // Im Querformat steht er rechts im Bild und die Schrift links; hochkant steht sie unter ihm
+    const l = Math.max(1.05, L.frei - 0.05);   // ganz eng: lieber durch eine Stange als ins Gesicht; der Ausschnitt bleibt gleich
+    this.schuss = { s: L.s, wen: wen.clone(), r: L.r, l, fov: Math.min(52, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.max(1, (abstand - 0.05) / l)) * 180 / Math.PI), versatz: versatz ?? (this.k.aspect > 1.45 ? (L.s > 0 ? -0.28 : -0.2) : 0.1 * L.s), t: 0, licht: new T.Vector3(_d.x * Math.cos(-0.75 * L.s) + _d.z * Math.sin(-0.75 * L.s), 0.34, _d.z * Math.cos(-0.75 * L.s) - _d.x * Math.sin(-0.75 * L.s)).normalize() };
     this.an = true;
   }
   // Über die Schulter auf ein Ding (Pforte, Spuren): der Held steht links im Bild, das Ding rechts oben
@@ -35,7 +41,7 @@ export class GespraechKamera {
   loesen() { this.an = false; }
   bild(dt) {
     this.w = Math.max(0, Math.min(1, this.w + (this.an ? dt / 0.7 : -dt / 0.55)));
-    const S = this.schuss; if (!S || this.w <= 0) { if (!this.an) this.schuss = null; return; }
+    const S = this.schuss; if (!S || this.w <= 0) { if (!this.an) this.schuss = null; gesichtBild(this.k, null, null, 0); return; }
     S.t += dt;
     const nah = 1 - 0.05 * Math.min(1, S.t / 9);   // ganz langsam heran
     if (S.fest) this.p.copy(S.wen).lerp(S.fest, nah); else { this.p.copy(S.wen).addScaledVector(S.r, S.l * nah); this.p.y -= 0.05; }
@@ -47,6 +53,6 @@ export class GespraechKamera {
     const u = weich(this.w), k = this.k;
     k.position.lerp(this.p, u); k.quaternion.slerp(this.q, u);
     const f = k.fov + (S.fov * (hoch ? 1.5 : 1) - k.fov) * u; if (Math.abs(f - k.fov) > 0.01) { k.fov = f; k.updateProjectionMatrix(); }
-    k.updateMatrixWorld();
+    k.updateMatrixWorld(); gesichtBild(k, S.wen, S.licht, S.licht ? u : 0);
   }
 }

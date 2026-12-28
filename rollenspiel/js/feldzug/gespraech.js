@@ -187,5 +187,8 @@ export class Gespraech {
     const A = this.an; if (A) for (const f of Object.values(A.rollen)) if (!f.nach) this.figurBild(f, dt);   // Gegner haben keinen eigenen Haken
     if (A) this.kamera.folgen(this.kopf(A.sprecher || A.wer || 'du'), dt);
     this.kamera.bild(dt);
+    // Der Held steht oft dicht neben der Linse: dann lag er als gerasterter Schatten über dem halben Bild
+    const h = this.k.held, K = this.kamera, weg = !!A && A.sprecher !== 'du' && K.w > 0.55 && !K.schuss?.punkt && Math.hypot(K.k.position.x - h.huelle.position.x, K.k.position.z - h.huelle.position.z) < 1.5;
+    if (h.innen.visible === weg) h.innen.visible = !weg;
   }
 }

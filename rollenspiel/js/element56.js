@@ -8,6 +8,7 @@
 import * as T from 'drei';
 import { ART56, AUGEN56, werteVon } from './element56_daten.js?v=n0.134';
 import { figurDurchsicht } from './durchsicht.js?v=n0.134';
+import { gesichtsLicht } from './gespraechslicht.js?v=n0.134';
 import './lagen56.js?v=n0.134';
 
 const vektoren = a => Object.fromEntries(Object.entries(a).map(([k, w]) => [k, Array.isArray(w) ? new T.Vector3(...w) : w]));
@@ -64,7 +65,7 @@ P.setupLighting = function (b) {
   const k = knoten(this);
   if (!k) return lichtSonst.call(this, b);
   const e = this.emissiveNode;      // das Treffer-Leuchten (emissive) bleibt über die ganze Figur sichtbar, das Bild auf dem Leuchtplatz maskiert es nicht
-  this.emissiveNode = k.licht.add(materialReference('emissive', 'color').mul(materialReference('emissiveIntensity', 'float')));
+  this.emissiveNode = k.licht.add(materialReference('emissive', 'color').mul(materialReference('emissiveIntensity', 'float'))).add(gesichtsLicht());
   try { return lichtSonst.call(this, b); } finally { this.emissiveNode = e; }
 };
 for (const art of [T.MeshStandardMaterial, T.MeshStandardNodeMaterial]) {

@@ -39,6 +39,11 @@
 .gs-probe[data-stand="schlecht"] .gp-urteil { color: #e0626a; }
 /* Während eines Gesprächs schweigt die Anzeige */
 body.im-gespraech :is(#meldung, #tasten, #klickHinweis, #fadenkreuz) { visibility: hidden; }
+/* Querformat: Schrift links auf einem Verlauf aus der Ecke, rechts bleibt der, der spricht, ganz zu sehen (js/feldzug/gespraech_kamera.js) */
+@media (min-aspect-ratio: 29/20) {
+  #gespraech.spieltafel { justify-content: flex-start; } .gs-blatt { width: min(800px, 56vw); margin-left: max(5vw, 50vw - 860px); } .gs-antwort { grid-template-columns: 2rem fit-content(72%) 1fr; } .gs-weiter { position: fixed; right: 5vw; text-shadow: 0 1px 5px #000, 0 0 10px #000; }
+  #gespraech::before { height: 100%; background: radial-gradient(ellipse 74% 118% at 0% 100%, rgba(4, 5, 5, .9), rgba(4, 5, 5, .74) 42%, rgba(4, 5, 5, .3) 72%, transparent), linear-gradient(to top, rgba(4, 5, 5, .55), transparent 26%); }
+}
 @media (max-height: 640px) { .gs-zeile { min-height: 0; margin-bottom: .6rem; } .gs-antwort { padding-block: .25rem; } }
 @media (prefers-reduced-motion: reduce) { #gespraech::before, .gs-zeile.neu, .gs-wahl.spaet { animation: none; } }
 /* Randnotizen und Untertitel außerhalb eines Gesprächs */
