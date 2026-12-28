@@ -38,7 +38,10 @@ export class ProbeBild {
     const brett = el.querySelector('.gp-brett'); brett.hidden = !M;
     if (M) {
       try {
-        this.brett ||= new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen'));
+        if (!this.brett) {
+          const B = this.brett = new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen')), fuer = B.kameraFuer;
+          B.kameraFuer = (spanne, ...a) => fuer.call(B, Math.max(spanne, 2.9 * B.kam.aspect), ...a);   // flaches Bild (Handy quer): auch in der Höhe Platz, sonst fehlt den Würfeln die obere Hälfte
+        }
         await schuetteln(); if (nr !== this.nr) return false;
         await new Promise(r => {
           const z = this.brett.werfen({ werte: p.w, design: bereich('held').wuerfel || M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer }); wurfTon(this.brett.wuerfel.slice(0, p.w.length));
