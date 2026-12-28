@@ -191,7 +191,7 @@ export class HeldenBuehne extends ProfilHeld {
     if (this.alt) { this.wechselT = 0; this.wechselZu = null; this.ton('verbergen', { pegel: 0.35 }); await new Promise(ok => { this.wechselZu = ok; this.start(); }); if (nr !== this.nr) return false; }
     const war = !!this.alt; this.alt?.zeigen(false); this.neu?.zeigen(false); this.neu = null; this.art = null; this.lade = this.ladeSoll = 0; this.tat = null;
     const f = this.figur; this.jetzt = klasse; this.alt = A; f.innen.scale.setScalar(f.skala * A.groesse); A.zeigen(true);
-    this.drehteller.rotation.y = 0; this.dar = new Darsteller(f, this.drehteller, clips); this.hinstellen(); this.dar.bild(0); if (war) this.dar.gruessen(0.5);
+    this.drehteller.rotation.y = 0; this.handStellen(klasse); this.dar = new Darsteller(f, this.drehteller, clips); this.hinstellen(); this.dar.bild(0); if (war) this.dar.gruessen(0.5);
     this.wechselT = 0.5; this.gewaehlt = 0; this.drehung = 0; this.schwung = 0; this.stoffLauf(A, 1.2); this.raeumen(); this.start(); return true;
   }
   geste() { this.dar?.gruessen(); }

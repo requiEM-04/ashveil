@@ -5,10 +5,12 @@ export const STANDARD = {
   laufen: 4.6,           // m/s normal
   rennen: 7.2,           // m/s mit Umschalt
   rueckwaerts: 1.2,      // m/s rückwärts beim Zielen (Walk_Back passt zu 0,73 m/s)
-  beschleunigung: 70,    // m/s² am Boden
-  bremsen: 70,           // m/s² am Boden ohne Eingabe
+  beschleunigung: 30,    // m/s² beim Anlaufen: die Figur hat Gewicht, voll im Lauf nach 0,2 s (vorher 70: aus dem Stand sofort)
+  bremsen: 20,           // m/s² beim Loslassen: ein Bremsschritt, aus dem Lauf 0,5 m (vorher 70)
+  wenden: 36,            // m/s² beim Richtungswechsel
+  greifen: 70,           // m/s² im Kampf, in der Luft und wo es vorn hinuntergeht: dort zählt jeder Schritt
   luftkontrolle: 1.0,    // Anteil der Beschleunigung in der Luft
-  drehen: 30,            // wie schnell sich die Figur zur Laufrichtung dreht
+  drehen: 15,            // wie schnell sich die Figur zur Laufrichtung dreht (Feder, weicher Anfang; vorher 30, in einem Ruck)
   sprunghoehe: 2.15,     // m bei gehaltener Leertaste (Rückmeldung 10.12.)
   doppelsprung: 2.5,     // m, zweiter Sprung in der Luft (0 = aus; Regler-Wert 10.12.)
   luftdash: 6,           // m/s über dem Renntempo beim Luft-Dash (Umschalt in der Luft, 0 = aus)
@@ -30,7 +32,7 @@ export const STANDARD = {
 
 const SCHLUESSEL = 'ashveil.werte';
 // Stand der Standardwerte: ändern sie sich (neuer Sprung), gelten gespeicherte Bewegungswerte nicht mehr, Kamera und Maus bleiben
-const STAND = 6;
+const STAND = 7;
 const BLEIBEN = ['kamAbstand', 'kamHoehe', 'kamSchulter', 'sichtfeld', 'maus', 'mausYUmkehren'];
 export const W = { ...STANDARD };
 try {

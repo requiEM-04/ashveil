@@ -1057,7 +1057,7 @@ async function start() {
     // Fester Blick (Zielen, Zuschlagen, Ich-Sicht): Laufrichtung gegen den Blick, damit die Beine in diese Richtung laufen (Kampfgang)
     const festBlick = steuerung.mod.blick != null && steuerung.tempoEcht > 0.3, sbl = Math.sin(steuerung.blick), cbl = Math.cos(steuerung.blick);
     const richtung = festBlick ? Math.atan2(steuerung.v.x * cbl - steuerung.v.z * sbl, steuerung.v.x * sbl + steuerung.v.z * cbl) : null;
-    held.bild(dtHeld, { tempo: steuerung.tempoEcht, richtung, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0,
+    held.bild(dtHeld, { tempo: steuerung.tempoEcht, richtung, amBoden: steuerung.amBoden || steuerung.rutscht, rutscht: !!steuerung.rutschBild, steigt: steuerung.vy > 0, ereignis: steuerung.ereignis, fall: steuerung.fallTempo, rueck: steuerung.rueck || 0, haelt: steuerung.haelt, will: steuerung.will,
       dash: !!steuerung.luftDash, wasser: steuerung.wasser,
       grund: { welt, ohne: kapsel.collider, fuss: fz }, klettert: !!steuerung.klettern });
     staub.bild(dt); druck.bild(dt);

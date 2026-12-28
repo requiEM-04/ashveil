@@ -149,6 +149,7 @@ export async function klasseAnziehen(loader, held, klasse, element = held.elemen
   if (held.tracht56 !== datei) return false;
   const neu = await figurAnziehen(loader, held, da ? datei : f.datei, f.groesse, HELD_KANTE);
   if (held.tracht56 !== datei) return false;
+  held.haende(klasse);
   elementAblegen(held); elementBinden(held, false); elementSchritt(held, schrittVon(held.stufe56), true);
   await waffenAnziehen(loader, held);
   if (held.tracht56 === datei) ablegen(held, urls);

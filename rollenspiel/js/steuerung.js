@@ -3,13 +3,14 @@
 // Die Geschwindigkeit ist die Absicht des Spielers: Hänge, Stufen und Kanten bremsen sie nicht, nur Wände, die wirklich aufhalten.
 import * as T from 'drei';
 import { W } from './werte.js?v=n0.134';
-import { STEIG_MAX } from './physik.js?v=n0.134';
+import { STEIG_MAX, freieStrecke } from './physik.js?v=n0.134';
 
 const klemm01 = x => Math.max(0, Math.min(1, x));
 export const SCHALTER = { rennen: true, gehen: true };
 const v2Max = v => Math.hypot(v.x, v.z) + 0.01;
 const COS_STEIL = Math.cos(STEIG_MAX);   // Böden mit flacherer Normale sind zu steil zum Stehen
 const RUTSCH_MAX = 11;                   // m/s entlang des Hangs
+const UNTEN = new T.Vector3(0, -1, 0);
 
 export class Steuerung {
   constructor(kapsel) {
@@ -21,6 +22,7 @@ export class Steuerung {
     this.steigt = false;
     this.blick = 0;                 // Blickrichtung der Figur (Winkel um die Hochachse)
     this.dreh = 0;                  // Drehgeschwindigkeit
+    this.drehV = 0;                 // Schwung beim Drehen zur Laufrichtung (rad/s)
     this.gehModus = false;
     this.sprungStart = 0; this.sprungHoechst = 0; this.letzterSprung = 0;
     this.amBoden = false;
@@ -40,7 +42,7 @@ export class Steuerung {
     this.wind = null;   // { x, z } in m/s: ein Sturm schiebt den Helden, am Boden wie im Sprung
     this.mod = { tempo: 1, blick: null, schub: 0, weg: 0, locker: false };   // schub: Schritt nach vorn beim Angriff (m/s in Blickrichtung), weg: Ruck in m für diesen Schritt
     this.fuss = new T.Vector3();
-    this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3();
+    this._w = new T.Vector3(); this._f = new T.Vector3(); this._r = new T.Vector3(); this._d = new T.Vector3(); this._a = new T.Vector3();
   }
 
   bild(dt, e, kam, plattformen = []) {
@@ -173,16 +175,18 @@ export class Steuerung {
     if (this.mod.schub && this.amBoden) { ziel.x += Math.sin(this.blick) * this.mod.schub; ziel.z += Math.cos(this.blick) * this.mod.schub; }
     if (wi) { ziel.x += wi.x; ziel.z += wi.z; }   // Sturm (kampf/sturmbruecke.js): dagegen kommt man nur langsam an
     const hat = ziel.lengthSq() > 0.0001;
-    let a = hat ? W.beschleunigung : W.bremsen;
+    this.will = hat; this.lenkt = hat ? 0.45 : Math.max(0, (this.lenkt || 0) - dt);
+    this.haelt = !hat && this.lenkt > 0 && this.amBoden && !this.rutscht && !this.slide && !this.dash && !this.auslauf;   // losgelassen: bremst bis zum Stehen (für die Figur)
+    let a = this.greift(ziel, hat);
     // Blankes Eis (Kaltfjord, glattBei setzt start.js): die Füße greifen kaum, man gleitet aus und dreht weit. Rauer Schnee darauf bremst wie Boden
     this.glatt = this.amBoden && this.glattBei ? this.glattBei(this.fuss.x, this.fuss.y, this.fuss.z) : 0;
-    if (this.glatt > 0) a *= 1 - (hat ? 0.74 : 0.88) * this.glatt;
+    if (this.glatt > 0) a += (W.greifen * (hat ? 0.26 : 0.12) - a) * this.glatt;
     if (this.mod.schub) a = Math.max(a, 60);
-    if (wi) a = Math.max(a, 24);
+    if (wi) a = W.greifen;
     // Umkehren: erst abbremsen (Masse), dann anlaufen
-    if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.bremsen);
-    if (!this.amBoden) a *= W.luftkontrolle;
-    if (this.auslauf > 0 && !hat) a *= 0.35;                  // nach dem Rutschen unten auslaufen statt abrupt stehen
+    if (hat && this.v.lengthSq() > 1 && ziel.dot(this.v) < 0) a = Math.max(a, W.wenden);
+    if (!this.amBoden) a = W.greifen * W.luftkontrolle;
+    if (this.auslauf > 0 && !hat) a = Math.min(a, 24);                 // nach dem Rutschen unten auslaufen statt abrupt stehen
     if (this.dashNach > 0 && !hat && !this.amBoden) a *= 0.08; // nach dem Luft-Dash ohne Eingabe weiterfliegen
     // Unten gegen einen zu steilen Hang: wie gegen eine Wand, nicht ein Stück hinauf und wieder herunter
     const st = !this.rutscht && this.amBoden ? this.kapsel.steil : null;
@@ -312,11 +316,36 @@ export class Steuerung {
       } else this.nachdrehen = false;
       // weich, aber mit Höchstgeschwindigkeit, damit schnelle Kehren nicht zucken; beim Zielen ruhiger, damit die Figur nicht ruckartig herumreißt
       const max = (fest ? (this.mod.locker ? 9 : 14) : v2 < 2.5 ? 20 : 14) * dt;
-      this.blick += Math.max(-max, Math.min(max, d * Math.min(1, dt * (fest ? 10 : W.drehen))));
+      if (fest || bergab || this.slide || this.dash) this.blick += Math.max(-max, Math.min(max, d * Math.min(1, dt * (fest ? 10 : 30))));
+      else {   // Drehen mit Schwung: gedämpfte Feder, die Drehung fängt weich an und läuft weich aus
+        const k = W.drehen, w = Math.exp(-k * dt), h = (this.drehV - k * d) * dt;
+        this.blick += Math.max(-max, Math.min(max, d + (h - d) * w)); this.drehV = (this.drehV - k * h) * w;
+      }
     }
     let dd = this.blick - alt; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
     this.dreh = dt > 0 ? dd / dt : 0;
+    if (zielBlick == null || this.mod.blick != null) this.drehV = 0;
     return v2;
+  }
+
+  // Wie kräftig die Füße greifen (m/s²). Anlaufen und Anhalten brauchen einen Schritt, der Körper hat Gewicht. Im Kampf, bei festem Blick und
+  // wo es in Laufrichtung hinuntergeht, steht die Figur dagegen sofort: niemand rutscht beim Loslassen über eine Kante
+  greift(ziel, hat) {
+    const v = Math.hypot(this.v.x, this.v.z), z = Math.hypot(ziel.x, ziel.z);
+    if (this.mod.blick != null || this.mod.tempo < 1 || this.mod.schub || (this.wasser || 0) > 0.35) return W.greifen;
+    const gleich = v > 0.3 && z > 0.01 ? (ziel.x * this.v.x + ziel.z * this.v.z) / (v * z) : hat ? 1 : -1;   // 1 = weiter geradeaus
+    if (v > 1 && gleich < 0.7 && this.abgrund(v)) return W.greifen;
+    if (!hat) return this.lenkt > 0 ? W.bremsen : W.greifen;   // weggestoßen: der Rückstoß bleibt so kurz wie bisher
+    // Die ersten Schritte greifen stark, dann wird es zum vollen Tempo hin gemächlicher
+    const an = W.beschleunigung * (1 - 0.45 * klemm01((v - 2.5) / 2));
+    return an + (Math.max(an, W.wenden) - an) * klemm01((1 - gleich) * 2.5);
+  }
+  // Fehlt auf dem Bremsweg der Boden?
+  abgrund(v) {
+    const k = this.kapsel; if (!k.welt) return false;
+    const s = (v * v / (2 * W.bremsen) + 0.35) / v;
+    for (const t of [0.5, 1]) if (freieStrecke(k.welt, this._a.set(this.fuss.x + this.v.x * s * t, this.fuss.y + 0.6, this.fuss.z + this.v.z * s * t), UNTEN, 1.5, k.collider) >= 1.5) return true;
+    return false;
   }
 
   kletterSchritt(dt) {

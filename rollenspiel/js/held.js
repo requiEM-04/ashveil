@@ -12,6 +12,8 @@ import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.134';
 import { koerperGlut } from './kampf/koerperglut.js?v=n0.134';
 import { elementBild, elementKlon } from './element56.js?v=n0.134';
 import { figurDurchsicht } from './durchsicht.js?v=n0.134';
+import { Griff, GRIFFLAGE, handGroesse } from './griffe.js?v=n0.134';
+import { Nachsetzen } from './nachsetzen.js?v=n0.134';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -424,7 +426,7 @@ export class Held {
     this.drehStand = { winkel: 0, w: 0, ruhe: 0, letzter: null, wirk: 0, seite: null };
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
-    this.ik = new FussIK(innen, freieStrecke);
+    this.ik = new FussIK(innen, freieStrecke); this.setzt = null;
     this.ueber = new Uebergang(innen, this.oberBasis);   // weiche Übergänge zwischen allen Bewegungen
     this.mitGier = 0;                  // so weit dreht die Hüfte mit, wenn der Oberkörper weiter ausholt als die Taille reicht
     this.haltLauf = 0;                 // Anteil Laufen für die Haltung der Waffe, geglättet
@@ -587,8 +589,26 @@ export class Held {
     const halter = new T.Group(); halter.rotation.x = -Math.PI / 2;
     this.huelle.updateMatrixWorld(true);
     const ws = r.getWorldScale(new T.Vector3()); halter.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
-    r.add(halter);
+    if (/^Griff_/.test(r.name)) halter.userData.gross = halter.scale.x * (this._kn.WristR?.scale.x || 1);
+    r.add(halter); this.halterStellen(halter);
     return halter;
+  }
+  // Waffen behalten ihre Größe, wenn die Hände die der Klasse annehmen; Schwert und Säbel liegen tief in der Faust
+  halterStellen(halter) {
+    const u = halter.userData; if (!u.gross) return;
+    halter.scale.setScalar(u.gross / (this._kn.WristR?.scale.x || 1));
+    const l = halter.parent.name === 'Griff_R' && GRIFFLAGE[this.klasse56]; halter.position.set(0, 0, 0);
+    if (l) halter.position.set(l[0], l[1], l[2]).multiplyScalar(halter.scale.x).applyQuaternion(halter.quaternion);
+  }
+  // Hände der Klasse (griffe.js): Größe und Finger um die Waffe. Auch mitten im Spiel beim Wechsel der Klasse
+  haende(klasse) {
+    handGroesse(this.innen, klasse); this.griff = new Griff(this.innen, klasse);
+    for (const w of Object.values(this.waffen)) for (const h of [w.halter, ...Object.values(w.neben)]) if (h) this.halterStellen(h);
+  }
+  // Hält die Hand gerade ihre Waffe? Im lockeren Stand steht das Gewehr am Fuß, dort greift der Clip selbst
+  haeltWaffe() {
+    const w = this.waffen[this.klasse56 === 'schuetze' ? 'muskete' : 'schwert'];
+    return !!w && w.halter.visible && w.obj.parent === w.halter && !(this.klasse56 === 'schuetze' && /_(Locker|Ab|Auf)$/.test(this.einmal?.name || this.haltung?.name || ''));
   }
   waffeAn(name, obj, rahmen) {
     const halter = this.halterBauen(rahmen);
@@ -663,7 +683,7 @@ export class Held {
   einmalStop(weg = 0.12) { if (this.einmal) { this.einmal.weg = weg; this.einAus.push(this.einmal); this.einmal = null; } }
   // An einem neuen Platz sofort in Haltung stehen (Wiederkehr), nichts blendet aus der alten Lage herüber
   neuStellen() {
-    this.einmalStop();
+    this.einmalStop(); this.setzt?.neu();
     for (const x of [...this.einAus, ...this.haltAus]) x.w = 0;
     if (this.haltung) this.haltung.w = 1;
     for (const k of Object.keys(this.gewichte)) this.gewichte[k] = k === 'stand' ? 1 : 0;
@@ -751,8 +771,9 @@ export class Held {
   // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
   // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
   // richtung: Laufrichtung gegen den festen Blick (rad, + = links, 0 = vorwärts) beim Zielen, Zuschlagen und Umkreisen; null = Blick folgt dem Lauf
+  // haelt: losgelassen, bremst bis zum Stehen; will: der Spieler lenkt gerade in eine Richtung
   // dash: Luft-Dash läuft (steuerung.luftDash); wasser: Wassertiefe an den Füßen in m (Waten ab 0,35 m, voll ab 0,65 m)
-  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false, dash = false, wasser = 0, richtung = null }) {
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false, dash = false, wasser = 0, richtung = null, haelt = false, will = false }) {
     const g = this.gang;
     this.rutschen(dt, rutscht);
     if (ereignis === 'doppel') this.ruck = 0.22;
@@ -788,9 +809,11 @@ export class Held {
     }
 
     // Gang-Mischung nach Tempo: Stand, Gehen, Laufen, Sprint; rückwärts statt vorwärts
-    const zielStand = 1 - Math.min(1, tempo / 0.9);
+    // Kehrt er mitten im Lauf um, ist er kurz fast am Stehen: die Beine laufen durch, der Körper bleibt im Lauf
+    this.imLauf = tempo > 2.2 ? 0.3 : Math.max(0, (this.imLauf || 0) - dt); const kehrt = will && amBoden && this.imLauf > 0 ? 3.4 : 0, tg = Math.max(tempo, kehrt);
+    const zielStand = kehrt ? 0 : haelt ? 1 - klemm((tempo - 0.4) / 2.4, 0, 1) : 1 - Math.min(1, tempo / 0.9);   // beim Bremsen richtet er sich schon auf
     // stufen [m/s]: bis dahin nur Gehen, ab da nur Laufen (langsame Gegner); sonst wie beim Helden
-    const [vG, vL] = this.gangNamen.stufen || [W.gehen, W.laufen], t = klemm((tempo - vG) / Math.max(0.1, vL - vG), 0, 1);
+    const [vG, vL] = this.gangNamen.stufen || [W.gehen, W.laufen], t = klemm((tg - vG) / Math.max(0.1, vL - vG), 0, 1);
     const s = g.rennen.u ? klemm((tempo - W.laufen) / Math.max(0.1, W.rennen - W.laufen), 0, 1) : 0;
     // Kampfgang bei festem Blick; geradeaus im vollen Sprint bleibt der Sprint
     const kf = this.kampf && /^(Walk|Run)/.test(this.gangNamen.gehen) && richtung != null && !(Math.abs(richtung) < 0.45 && tempo > W.laufen * 1.15) ? 1 : 0;
@@ -895,7 +918,7 @@ export class Held {
     // Haltung
     const hz = this.haltung;
     if (hz) {
-      hz.t += dt * hz.tempo;
+      hz.t = tempo > 1.2 && hz.lauf === 0 && /_Locker$/.test(hz.name) ? 0 : hz.t + dt * hz.tempo;   // nach dem Lauf beginnt das ruhige Stehen von vorn, nicht mitten in einer Geste
       const d = hz.o.getClip().duration || 1;
       const zeit = hz.schleife ? hz.t % d : hz.zeit;
       hz.o.time = zeit; if (hz.u) hz.u.time = zeit;
@@ -975,7 +998,7 @@ export class Held {
       if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     if (this._roh) for (const r of this._roh) { r.k.quaternion.copy(r.q); r.k.position.copy(r.p); }
-    this.mixer.update(dt);
+    this.griff?.vor(); this.mixer.update(dt);
     this._roh ||= [...new Set([...Object.values(this._kn), ...this.ueber.k.map(k => k.o)])].filter(Boolean).map(k => ({ k, q: new T.Quaternion(), p: new T.Vector3() }));
     for (const r of this._roh) { r.q.copy(r.k.quaternion); r.p.copy(r.k.position); }
     this.buchArmBild(dt, restO);
@@ -985,10 +1008,15 @@ export class Held {
     if (dw > 0) this.oberBasis.quaternion.normalize().premultiply(_q.setFromAxisAngle(OBEN_ACHSE, ds.winkel * (ds.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0)))));
     this.mitdrehen(dt);
     this.uebergaenge(dt);
+    if (this.griff && !this.weitWeg) this.griff.nach(dt, this.haeltWaffe());
     this.oberkoerper(dt);
     if (amBoden && !klettert && !rutscht && restU > 0.3) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil) * klemm((restU - 0.3) / 0.6, 0, 1), this.gehWinkel * kw + this.mitGier);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
+    // Anhalten: ein Fuß nach dem anderen (nachsetzen.js), nur bei Helden und nur, solange kein Hieb und kein Sprung die Beine führt
+    const fu = this.klasse56 && !this.weitWeg ? this.setzt ||= new Nachsetzen(this.ik, this.huelle) : null;
+    fu?.bild(dt, tempo, haelt, amBoden && !klettert && !rutscht && !this.sprung && !this.landung && dw < 0.3 && this.watW < 0.5 && !(this.einmal?.voll && !this.einmal.fertig));
     if (!this.weitWeg) this.ik.schliessen(rutscht, dt);
+    fu?.merken(dt);
     this.zielen(dt);
     this.kopfBlick(dt);
     this.ladestockBild();
@@ -999,7 +1027,9 @@ export class Held {
     // Gewicht beim Anlaufen und Bremsen: der Körper kippt kurz in die Beschleunigung (höchstens gut 5°), dann richtet er sich auf
     const beschl = dt > 1e-4 && amBoden && !rutscht && !klettert && this.tempoAlt != null ? klemm((tempo - this.tempoAlt) / dt, -30, 30) : 0;
     this.tempoAlt = tempo;
-    this.lehne += (klemm(beschl * 0.008, -0.09, 0.1) * (kw > 0.5 ? Math.cos(this.gehWinkel) : 1) - this.lehne) * Math.min(1, dt * (Math.abs(beschl) > 3 ? 11 : 6));
+    // Als Feder: nach dem Bremsen schwingt der Körper noch einmal leicht nach vorn, statt auf der Stelle einzufrieren
+    const lz = klemm(beschl * 0.0065, -0.1, 0.12) * (kw > 0.5 ? Math.cos(this.gehWinkel) : 1), ld = Math.min(dt, 0.05);
+    this.lehneV = (this.lehneV || 0) + ((lz - this.lehne) * 150 - (this.lehneV || 0) * 14) * ld; this.lehne = klemm(this.lehne + this.lehneV * ld, -0.12, 0.14);
     this.ruck = Math.max(0, this.ruck - dt * 0.9);
     this.neiger.rotation.z = 0;
     this.neiger.rotation.x = this.neigung + this.ruck + this.lehne;

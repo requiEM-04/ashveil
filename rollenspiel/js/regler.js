@@ -9,6 +9,7 @@ const GRUPPEN = [
     ['gehen', 'Gehen (X)', 0.8, 5, 0.1, 'm/s'],
     ['beschleunigung', 'Anlaufen', 5, 120, 1, 'm/s²'],
     ['bremsen', 'Bremsen', 5, 120, 1, 'm/s²'],
+    ['wenden', 'Richtungswechsel', 5, 120, 1, 'm/s²'],
     ['drehen', 'Drehen zur Laufrichtung', 3, 45, 0.5, ''],
     ['luftkontrolle', 'Lenken in der Luft', 0, 1.5, 0.05, ''],
   ]],
