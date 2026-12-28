@@ -168,7 +168,7 @@ export async function waffenAnziehen(loader, held) {
     if (LEICHT && ELEMENT56[held.element56]) await (g.klein ??= verkleinern(g.scene, w => Math.min(w, 512)));
     if (held.tracht56 === tracht) waffeTauschen(held, name, g.scene);
   }
-  elementBinden(held);
+  held.waffenVor(); elementBinden(held);
 }
 
 /** Sichtbares Modell einer Waffe ersetzen; der Knoten selbst (Halter, Umhängen, Größe) bleibt derselbe */

@@ -143,9 +143,11 @@ export class HeldenBuehne extends ProfilHeld {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
       const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb';
-      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.134').catch(() => null)]), f = await this.figurBauen(true);
+      const [g, stoff, kontakt] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.134').catch(() => null), import('../js/kontakt56.js?v=n0.134').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
-      const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], halter: null };
+      const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], kontakte: [], halter: null };
+      // Kleidung weicht Beinen und Armen aus, Tiefenlagen wie im Spiel (js/kontakt56.js)
+      const weichen = (o, k = null) => { if (kontakt && o.geometry.attributes._lage) for (const m of [].concat(o.material)) kontakt.kontaktEinbauen(m, { value: (k || kontakt.NICHTS).wert }); };
       if (element) elementVorbereiten(g.scene);
       const miene = mimikRegler();
       const quelle = [], kn = { ...f.knochen }; g.scene.traverse(o => { if (o.isSkinnedMesh && !/_LOD\d$/.test(o.name)) quelle.push(o); });
@@ -156,6 +158,7 @@ export class HeldenBuehne extends ProfilHeld {
       for (const o of quelle) {
         const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = n.receiveShadow = true; n.bind(sk, o.bindMatrix.clone());
         for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); figurLicht(m); } n.visible = false; f.ziel.add(n); A.teile.push(n);
+        const k = kontakt?.kontaktFuer(n); if (k) A.kontakte.push(k); weichen(n, k);
       }
       if (mimikAn(A.teile, miene)) A.miene = miene;
       if (stoff) {   // nur die eigenen Stoffknochen: die der anderen Hülle hängen am selben Skelett
@@ -163,7 +166,7 @@ export class HeldenBuehne extends ProfilHeld {
         A.tuecher = stoff.tuecherFinden(f.innen); for (const [o, t] of fremd) o.userData.tuch = t;
       }
       A.halter = await this.waffeAn(klasse, element).catch(e => (console.warn('Bühne: Waffe fehlt', e), null));
-      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
+      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); if (kontakt) o.geometry = kontakt.waffenLage(o.geometry, THREE); weichen(o); } }); }
       if (element) for (const s of A.szenen) elementStellen(s, 0);
       A.zeigen = an => { for (const n of A.teile) n.visible = an; if (A.halter) A.halter.visible = an; if (an) A.oben = true; }; A.zeigen(false);
       return A;
@@ -201,7 +204,7 @@ export class HeldenBuehne extends ProfilHeld {
     const p = ['Hips', 'Hips', 'FootL', 'FootR'].map(n => v(n) || v(n.replace(/([LR])$/, '.$1'))).filter(Boolean), m = p.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / p.length); f.innen.position.set(-m.x, 0, -m.z);
     this.winkel = 0.30; this.drehteller.rotation.y = this.winkel; this.drehteller.updateMatrixWorld(true); this.brustRuhe = (v('Chest') || m).y;
   }
-  stoffLauf(A, dt) { if (!A?.tuecher.length) return; this.drehteller.updateMatrixWorld(true); for (const t of A.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60, 0.0); }
+  stoffLauf(A, dt) { if (!A?.tuecher.length && !A?.kontakte.length) return; this.drehteller.updateMatrixWorld(true); for (const t of A.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60, 0.0); for (const k of A.kontakte) k.bild(); }
 
   // ---------- Element ----------
   // Vorschau: Licht, Irrlicht und Fugen nehmen die Farbe an, die Figur bleibt neutral; ihre neue Hülle lädt schon

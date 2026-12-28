@@ -389,8 +389,8 @@ export class ProfilHeld {
   }
 
   // Netze einer Figur 5.6 auf das Skelett setzen (wie Held.kleiden, nur die nahe Stufe). stoff = js/tuch.js: damit fallen Umhang,
-  // Rock und Kapuze wie im Spiel; ohne das Modul hängen die Stoffknochen still an ihrem Körperknochen
-  ankleiden(g, groesse, stoff) {
+  // Rock und Kapuze wie im Spiel; ohne das Modul hängen die Stoffknochen still an ihrem Körperknochen. kontakt = js/kontakt56.js: Kleidung weicht Beinen und Armen aus
+  ankleiden(g, groesse, stoff, kontakt) {
     const f = this.figur;
     if (f.netze?.g === g) return;
     if (!f.netze) { const alt = []; f.innen.traverse(o => { if (o.isSkinnedMesh) alt.push(o); }); for (const o of alt) o.parent.remove(o); }
@@ -403,10 +403,13 @@ export class ProfilHeld {
       knochen[b.parent.name].add(k); knochen[b.name] = k; liste.push(k);
     }
     const sk = new THREE.Skeleton(neu[0].skeleton.bones.map(b => knochen[b.name]), neu[0].skeleton.boneInverses);
+    f.kontakte = [];
     for (const o of neu) {
       const n = new THREE.SkinnedMesh(o.geometry, o.material);
       n.name = o.name; n.frustumCulled = false; n.bind(sk, o.bindMatrix.clone());
       f.ziel.add(n); liste.push(n);
+      const k = kontakt?.kontaktFuer(n); if (k) f.kontakte.push(k);
+      if (kontakt && o.geometry.attributes._lage) for (const m of [].concat(o.material)) kontakt.kontaktEinbauen(m, { value: (k || kontakt.NICHTS).wert });
     }
     f.netze = { g, liste };
     f.innen.scale.setScalar(f.skala * groesse);
@@ -479,9 +482,10 @@ export class ProfilHeld {
   // Stoff um dt Sekunden weiterrechnen (Umhang, Rock, Kapuze); nach jedem Stellen der Pose, vor dem Zeichnen
   stoffFallen(dt) {
     const f = this.figur;
-    if (!f.tuecher?.length) return;
+    if (!f.tuecher?.length && !f.kontakte?.length) return;
     this.drehteller.updateMatrixWorld(true);
     for (const t of f.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60);
+    for (const k of f.kontakte) k.bild();
   }
 
   // Clips auf die Zeit stellen: feste Bilder bleiben stehen, Schleifen laufen; dazu leises Atmen (Brust hebt sich, Schultern gehen mit)
@@ -511,14 +515,15 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const grund = 'figuren56/' + datei + '.glb', kleid = held && ELEMENT56[held.element] && await this.datei(imElement(grund, held.element)).catch(() => null) || await this.datei(grund).catch(() => null);
-    const stoff = await import('../js/tuch.js?v=n0.134').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
+    const [stoff, kontakt] = await Promise.all([import('../js/tuch.js?v=n0.134'), import('../js/kontakt56.js?v=n0.134')].map(p => p.catch(() => null)));   // rechnen mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
     const [halter, haupt, stand] = await Promise.all([waffe && !pose.frei ? this.waffeHolen(waffe, held.klasse, held.element) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;
     this.leuchtet = [kleid?.scene, halter].filter(Boolean);
     this.kopfputz = ELEMENT56[held?.element] && schrittVon(held.stufe) >= 4 ? 0.15 : 0;   // Hut, Krone und Kamm sollen ins Bild passen
     for (const s of this.leuchtet) { elementVorbereiten(s); elementStellen(s, schrittVon(held?.stufe)); }
-    if (kleid) this.ankleiden(kleid, groesse, stoff);
+    if (halter && kontakt) halter.traverse(o => { if (o.isMesh) { o.geometry = kontakt.waffenLage(o.geometry, THREE); for (const m of [].concat(o.material)) kontakt.kontaktEinbauen(m, { value: kontakt.NICHTS.wert }); } });
+    if (kleid) this.ankleiden(kleid, groesse, stoff, kontakt);
     for (const h of Object.values(f.halter)) h.visible = h === halter;
     // Pose: voll = der Clip trägt den ganzen Körper, sonst oben der Clip, unten der Stand
     f.mixer.stopAllAction();

@@ -9,6 +9,7 @@ import { FussIK } from './fuss_ik.js?v=n0.134';
 import { freieStrecke } from './physik.js?v=n0.134';
 import { Uebergang } from './uebergang.js?v=n0.134';
 import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.134';
+import { kontaktFuer, waffenLage } from './kontakt56.js?v=n0.134';
 import { koerperGlut } from './kampf/koerperglut.js?v=n0.134';
 import { elementBild, elementKlon } from './element56.js?v=n0.134';
 import { figurDurchsicht } from './durchsicht.js?v=n0.134';
@@ -302,6 +303,8 @@ export class Held {
     if (!this.netze56.length) this.netze56 = null;
     this.lod = 0;
     this.tuecher = this.netze56 ? tuecherFinden(this.innen) : [];
+    this.kontakte = [];   // Kleidung, die Beinen und Armen ausweicht (kontakt56.js)
+    for (const { n } of this.netze56 || []) { const k = kontaktFuer(n); if (k) { n.kontakt56 = k; this.kontakte.push(k); } }
   }
 
   // Netzstufe nach Abstand: 0 nah, 1 mittel, 2 fern; kleine Haarnetze ohne eigene Stufen fallen in der Ferne weg
@@ -325,13 +328,14 @@ export class Held {
 
   // Umhang, Mantel und Zopf schwingen (tuch.js); nach allen Körperbewegungen des Bildes. In der Ferne (Stufe 2) hängen sie still am Körper.
   tuchBild(dt) {
-    if (!this.tuecher?.length) return;
+    if (!this.tuecher?.length && !this.kontakte?.length) return;
     // Pause (fern oder versteckt): danach neu in Ruhelage hängen. Sonst stand der Rock beim Näherkommen kurz dort, wo die Figur zuletzt nah war
-    if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; } return; }
+    if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; for (const k of this.kontakte) k.ruhe(); } return; }
     this.tuchLief = true;
     this.huelle.updateMatrixWorld(true);
     const wind = this.hauch ? { x: (this.wind?.x || 0) + this.hauch.x, z: (this.wind?.z || 0) + this.hauch.z } : this.wind;   // hauch: Sog und Druck beim Zaubern (kampf/koerperglut.js)
     for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, wind);
+    for (const k of this.kontakte) k.bild();
   }
 
   // Zweite Figur aus derselben Vorlage (Gegner): Skelett und Kleidung geklont, Clips geteilt, Kleidung nach eigenen Rollenfarben.
@@ -632,6 +636,8 @@ export class Held {
     w.obj.position.set(lage ? lage[0] : 0, lage ? lage[1] : 0, lage ? lage[2] : 0);
     for (const h of Object.values(w.neben)) if (h) h.visible = w.halter.visible;
   }
+  // Arme und Hände liegen beim Zeichnen vor der Kleidung (Tiefenlagen), die Waffen darin also auch
+  waffenVor() { if (this.kontakte?.length) for (const w of Object.values(this.waffen)) w.obj.traverse(o => { if (o.isMesh) o.geometry = waffenLage(o.geometry, T); }); }
   waffeZeigen(namen) { for (const [n, w] of Object.entries(this.waffen)) { w.halter.visible = namen.includes(n); for (const h of Object.values(w.neben)) if (h) h.visible = w.halter.visible; } }
 
   // Haltung der oberen Hälfte: schleife = Clip läuft weiter, sonst festes Bild bei zeit; voll = im Stand auch die Beine; null löst sie
