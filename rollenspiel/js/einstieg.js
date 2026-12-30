@@ -95,8 +95,10 @@ async function menue({ zurueck = false } = {}) {
   let profilHeld = null;   // Held in 3D auf der Profil-Tafel (menue/profilheld.js), gibt beim Spielstart seinen Zeichner frei
   let wahl = null;         // Heldenerschaffung im Menü (heldenwahl.js), ihr Element geht mit dem Menü
   let rufWahl = null;      // der Ruf der Nacht (feldzug/ruf.js), wenn der Held von hier aus auf die gerufene Insel aufbricht
+  let RB = null; import('./feldzug/rueckblick.js?v=n0.135').then(m => { RB = m; }, e => console.warn('Rückblick nicht geladen', e));
+  const rueck = () => { try { return weiter && !rufWahl && new URLSearchParams(location.search).get('gruppe') !== 'gast' && RB?.rueckblick() || null; } catch (e) { console.warn('Rückblick', e); return null; } };
   let weiter = null;       // { insel, von, an }: dort steht der Held im Feldzug (feldzug/ort.js), null: er beginnt im Lager
-  const zumSpiel = () => { ortSetzen(); ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.weg(); auftakt?.weg(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
+  const zumSpiel = () => { ortSetzen(); ab.abort(); profilHeld?.weg(); profilHeld = null; wahl?.weg(); auftakt?.weg(); hm.remove(); document.body.classList.remove('menue-da', 'aufbruch', 'einstellungen-offen', 'ohne-webgl'); document.body.classList.add('vom-menue'); window.ladebild?.zeigen(null, rueck()); laden.hidden = false; globalThis.HANDY?.schritt('Spiel holen'); spiel(); };
   const menueModul = import('../menue/menue.js?v=n0.135' + (lauf > 1 ? '&n=' + lauf : '')); menueModul.catch(() => {});   // ab dem zweiten Mal frisch
   // Der Feldzug geht dort weiter, wo der Held zuletzt stand. Ein Ort in der Adresse (?karte, ?insel) geht vor, ein Gast folgt dem Ersteller
   const O = await import('./feldzug/ort.js?v=n0.135').catch(e => { console.warn('Ort des Helden nicht geladen', e); return null; });

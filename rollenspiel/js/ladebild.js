@@ -64,7 +64,7 @@
   }
 
   let vorn = 0;
-  function zeigen(ziel) {   // ziel: Adresse der Insel, die gleich lädt (sonst die aktuelle)
+  function zeigen(ziel, rueck) {   // ziel: Adresse der Insel, die gleich lädt (sonst die aktuelle); rueck: { zeilen, ziel }, was bisher geschah (feldzug/rueckblick.js)
     const l = $('#laden'); if (!l) return;
     glutAnlegen();
     let q; try { q = new URL(ziel || location.href, location.href).searchParams; } catch (e) { q = new URLSearchParams(location.search); }
@@ -90,6 +90,9 @@
     tipp = (tipp + 1) % TIPPS.length;
     try { sessionStorage.setItem('ashveil.tipp', String(tipp)); } catch (e) { /* ohne Speicher */ }
     const t = $('#ladeTipp'); if (t) t.textContent = TIPPS[tipp];
+    const r = $('#ladeRueck'); if (!r) return;
+    r.hidden = !rueck; r.querySelector('ul').replaceChildren(...(rueck?.zeilen || []).map(x => { const li = document.createElement('li'); li.textContent = x; return li; }));
+    const d = r.querySelector('.lb-dann'); d.hidden = !rueck?.ziel; d.lastElementChild.textContent = rueck?.ziel || '';
   }
   window.ladebild = { zeigen, ort: nr => ORTE[nr]?.[0] || '' };
   zeigen();
