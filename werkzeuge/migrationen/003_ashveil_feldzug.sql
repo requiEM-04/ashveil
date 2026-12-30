@@ -18,8 +18,11 @@ create table if not exists public.ashveil_feldzug (
 alter table public.ashveil_feldzug enable row level security;
 revoke all on public.ashveil_feldzug from anon, authenticated;
 grant select on public.ashveil_feldzug to authenticated;
-drop policy if exists ashveil_feldzug_lesen on public.ashveil_feldzug;
-create policy ashveil_feldzug_lesen on public.ashveil_feldzug for select to authenticated using (von = (select auth.uid()));
+do $$ begin   -- ohne „drop policy“, das der SQL Editor sonst als Löschen meldet
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'ashveil_feldzug' and policyname = 'ashveil_feldzug_lesen') then
+    create policy ashveil_feldzug_lesen on public.ashveil_feldzug for select to authenticated using (von = (select auth.uid()));
+  end if;
+end $$;
 
 -- ---------- Den Feldzug des eigenen Kontos laden (null: noch keiner) ----------
 create or replace function public.ashveil_feldzug_laden() returns jsonb
