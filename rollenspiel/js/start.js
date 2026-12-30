@@ -373,7 +373,7 @@ async function start() {
   // Freie Höhe über einem Bodenpunkt (Gewölbe, Gänge), höchstens max m: hohe Zauberformen passen sich an
   zauberbild.freieHoehe = (p, max) => { const h = waffen.strahl(new T.Vector3(p.x, p.y + 0.3, p.z), new T.Vector3(0, 1, 0), max, true); return h ? h.t + 0.3 : max; };
   // Enge Räume (Ego-Sicht, z. B. Krypta): Wolken messen den Abstand zu Wänden und Decke und bleiben davor (bilderbuch.js, wandMessen)
-  zauberbild.engerRaum = () => kam.egoIst > 0.5;
+  zauberbild.engerRaum = () => kam.eng;
   zauberbild.freieWeite = (p, r, max) => waffen.strahl(p, r, max, true)?.t ?? max;
   zauberbild.gangRichtung = (p, w) => waffen.gangRichtung(p, w);
   // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element). Er steht fest (Wunsch 15.12., im Konto oder als Gast
@@ -1105,12 +1105,12 @@ async function start() {
     }
     // Innenräume einer Insel (Elbfurt, Krypta): genauso dunkel und in der Ego-Sicht
     if (innen) {
-      innen.bild(dt, fz);
+      innen.bild(dt, fz, grafik.kamera.position);
       const k = innen.drinnen;
-      if (k > 0.001) { grafik.himmel.intensity *= 1 - innen.dunkel * k; grafik.sonne.intensity *= 1 - Math.max(k, innen.zu); }
+      if (k > 0.001) { const h = grafik.himmel; h.intensity += (Math.max(h.intensity * (1 - innen.dunkel), innen.fuell) - h.intensity) * k; grafik.sonne.intensity *= 1 - Math.max(k, innen.zu); }
     }
     // Krypta: wer durchs Tor geht, sieht in der Ego-Sicht (enge Treppe und Gänge), draußen wieder über die Schulter
-    kam.ego = (krypta?.drin || innen?.drin) && !zustand.tot ? 1 : 0;
+    kam.ego = (krypta?.drin || innen?.drin) && !zustand.tot ? 1 : 0; kam.eng = kam.egoIst > 0.5 || !!innen?.eng;
     if (kam.egoIst > 0) { held.auge(kam.auge); kam.augeWurzel = held.huelle.position; kam.augeDreh = held.huelle.rotation.y; }
     if (!pause.hidden) zeitZeigen();
     kam.tempo = Math.hypot(steuerung.v.x, steuerung.v.z); kam.inLuft = !steuerung.amBoden;
@@ -1118,7 +1118,7 @@ async function start() {
     kam.folgen(dt, fz); feldzug?.kamera(dt);
     wind.bild(dt, eingabe.gefangen && !kam.kino ? Math.min(1, ((kam.tempoSicht || 0) + (kam.stossSicht || 0)) / 8) : 0);
     held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino) && !(kam.kopfNah && !kam.kino));
-    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot, kam.egoIst > 0.05, !!kam.kino && kam.egoIst < 0.5, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
+    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot && (!kam.eng || kam.saeule), kam.egoIst > 0.05, !!kam.kino && kam.egoIst < 0.5, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
     kanteBild(grafik.kamera, fz, grafik.himmel, kam.egoIst > 0.3 || DURCHSICHT.aus ? 0 : 1);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);

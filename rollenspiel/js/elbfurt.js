@@ -2,7 +2,7 @@
 //  Insel 1 „Lager und Waldweg“ (Belagerungslager, Hohlweg, Lichtung, bis ans Südufer der Furt).
 //  Insel 2 „Die Furt“ (über die Trittsteine ans Nordufer, Gruppe 2, bis vors Friedhofstor).
 //  Insel 3 „Der Friedhof“ (bis ans Haupttor des Klosters, Gruppe 4), Insel 4 „Kreuzgang und Archiv“ (Gruppe 5 mit dem Zirkelmagister).
-//  Insel 5 „Die Krypta“ (Schleichweg unter dem Kloster: marker.drinnen macht dunkel und Ego-Sicht wie die Krypta der Lichtung),
+//  Insel 5 „Die Krypta“ (Schleichweg unter dem Kloster: marker.drinnen macht dunkel, eng hält Zauber und Kamera zwischen den Wänden),
 //  Insel 6 „Der Werkstatthof“ (der Glockenleib).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
@@ -1686,27 +1686,30 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };
 
-  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben, ego }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
+  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben, ego, eng }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
   // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
   // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
-  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, ...M.handlicht };   // marker.handlicht: Insel 25 leuchtet kalt und weiter
-  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, 1.3) : null;
+  // marker.handlicht: Insel 25 leuchtet kalt und weiter. hinten 0 … 1: so weit rückt es vom Kopf zur Kamera, damit Bögen und Nischen, die
+  // zu ihr zeigen, Licht bekommen statt schwarz zu bleiben; fuell: Grundlicht, unter das es innen nie fällt, auch nachts nicht (start.js); abfall klein: nahe Wände brennen nicht aus
+  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, hinten: 0, fuell: 0, abfall: 1.3, ...M.handlicht };
+  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, hand.abfall) : null;
   if (handlicht) gruppe.add(handlicht);
   const HANDLICHT = (stufe === 'leicht' ? 7 : 4) * hand.staerke;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
-    bild(dt, fuss) {
-      let ziel = 0, zu = 0, drin = false;
+    drinnen: 0, zu: 0, drin: false, eng: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, fuell: hand.fuell, licht: handlicht,
+    bild(dt, fuss, auge = null) {
+      let ziel = 0, zu = 0, drin = false, eng = false;
       for (const r of M.drinnen) {
         if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
         if (r.first && fuss.y > r.first.y - Math.abs(fuss.z - r.first.z) * r.first.neigung - 0.9) continue;   // first { y, z, neigung }: Satteldach, wer obendrauf steht, ist draußen (Insel 24)
         if (r.ego !== false) drin = true;   // hohe Räume (Insel 14): dunkel, aber die Kamera bleibt hinter dem Helden
+        if (r.eng) eng = true;               // niedrige Gänge (Insel 5): Zauber und Kamerafahrten bleiben zwischen den Wänden (kam.eng)
         const tief = Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)); if (r.zu) zu = Math.max(zu, tief);   // zu: hier scheint nie die Sonne, auch wenn hell steigt (die Schatten reichen nicht durch den ganzen Raum)
         ziel = Math.max(ziel, tief * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)
       }
-      this.drin = drin;
+      this.drin = drin; this.eng = eng;
       // marker.blind [{ x0, x1, z0, z1, oben, rand, y1 }]: von hier sieht man nicht hinaus, also Gelände, Wald und Friedhof gar nicht erst zeichnen
       const blind = (M.blind || []).find(r => fuss.x > r.x0 && fuss.x < r.x1 && fuss.z > r.z0 && fuss.z < r.z1 && fuss.y < r.oben) || null;
       if (blind !== this.blind) {
@@ -1717,7 +1720,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       }
       this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45)); this.zu += (zu - this.zu) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;
-      handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
+      handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z); if (hand.hinten && auge) handlicht.position.lerp(auge, hand.hinten);
       handlicht.intensity = HANDLICHT * this.drinnen * (0.9 + 0.06 * Math.sin(flacker * 7.1) + 0.04 * Math.sin(flacker * 16.3));
     },
   } : null;

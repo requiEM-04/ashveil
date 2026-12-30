@@ -516,7 +516,7 @@ export class Gegner {
       const weite = h => G.leise && tempo(h) < 3.0 ? G.radius * G.leise : G.radius;
       const nah = r => H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < (r === G.radius ? weite(h) : r) && Math.abs(h.fuss.y - g.p.y) < 4));
       if (G.hinweis && !G.hinweisDa && G.zustand === 'lauern' && H.some(h => !h.tot && lebendG.some(g => Math.hypot(h.fuss.x - g.p.x, h.fuss.z - g.p.z) < G.hinweis.r && Math.abs(h.fuss.y - g.p.y) < 4))) {
-        G.hinweisDa = true; this.meldung = { text: G.hinweis.text, unter: G.hinweis.unter || '' };
+        G.hinweisDa = true; this.meldung = { text: G.hinweis.text, unter: globalThis.HANDY?.an ? (G.hinweis.unter || '').replace('X: gehen.', 'Daumen nah der Mitte: gehen.') : G.hinweis.unter || '' };
       }
       if (G.zustand === 'lauern' && dt > 0) for (const g of lebendG) if (g.platz?.wache && this.wacheSieht(g, dt, H, tempo)) {
         this.meldung = { text: 'Entdeckt', unter: '' }; g.verdacht = 0; this.gruppeWecken(G); break;
