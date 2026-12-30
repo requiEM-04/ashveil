@@ -1,6 +1,6 @@
 // Einstieg: erst das Hauptmenü, „Feldzug beginnen“ startet das Testgelände.
 // Mit ?ohnefang (automatische Prüfungen), ?direkt oder einem Einladelink (?raum=…) geht es gleich ins Spiel.
-import './browser_tasten.js?v=n0.135';
+import { alsApp } from './browser_tasten.js?v=n0.135';
 import { pruefen, laedtNeu, direktZiel } from './fassung.js?v=n0.135';
 import { kleinesBild } from './entpacken.js?v=n0.135';
 import { ELEMENT56 } from './element56_daten.js?v=n0.135';
@@ -492,6 +492,15 @@ async function menue({ zurueck = false } = {}) {
     } catch (e) { console.warn('Heldenerschaffung im Menü ging nicht, sie kommt beim Spielstart', e); }
   }
   profil.querySelector('[data-held-wechseln]').addEventListener('click', () => { klangWecken(); tafelZeigen(null); heldErschaffen({ wechsel: true }); });
+  // iPhone: Safari kennt kein Vollbild für Seiten. Als Symbol auf dem Home-Bildschirm läuft das Spiel ohne Leisten, hat dort aber
+  // einen eigenen Speicher: Was im Konto liegt, kommt mit, der Rest nicht.
+  const symbol = tafel.querySelector('[data-symbol]');
+  symbol.hidden = alsApp || !!document.fullscreenEnabled || !globalThis.HANDY?.an;
+  symbol.addEventListener('click', () => {
+    const mit = !kontoName() ? 'Als Gast fängst du dort neu an. Mit einem Konto kommt dein Held mit.'
+      : ['da', 'leer', 'offen', 'wahl'].includes(FK?.lage()) ? 'Melde dich dort einmal an, dann kommen Held und Feldzug mit.' : 'Melde dich dort einmal an. Held und Werte kommen mit, der Feldzug beginnt neu.';
+    HANDY.melden('Ohne Leisten spielen', `Tippe im Browser auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Von dort startet Ashveil im ganzen Bild. ${mit}`, [['Verstanden', null]]).querySelector('small').remove();
+  });
   tafel.querySelector('[data-vorspiel]').addEventListener('click', async () => { klangWecken(); try { const A = await auftaktHolen(); await A.nurVorspiel(); } catch (e) { console.warn('Vorspiel', e); } });
   const profilHeldZeigenWennOffen = h => { if (profilHeld) profilHeldZeigen(h); };
   // Beim Betreten: gespeicherte Sitzung → Konto abgleichen; Gast gewählt → weiter; sonst Anmeldung zeigen (sobald das Menü da ist)

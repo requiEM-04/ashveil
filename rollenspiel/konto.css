@@ -43,7 +43,7 @@
   text-decoration: underline; text-decoration-color: rgba(176, 141, 60, .5); text-underline-offset: 4px; }
 #hauptmenue .anm-wechsel:hover, #hauptmenue .anm-wechsel:focus-visible { color: var(--gruen); outline: none; }
 #hauptmenue .anmeldung .zurueck { min-height: 44px; margin-top: 0; }
-#hauptmenue .einstellungen :is(.held-wechseln, [data-vorspiel]) { display: block; width: 100%; min-height: 42px; margin: .6rem 0 0; }
+#hauptmenue .einstellungen :is(.held-wechseln, [data-vorspiel], [data-symbol]) { display: block; width: 100%; min-height: 42px; margin: .6rem 0 0; }
 
 /* ---------- Profil: zwei Spalten (links Held und Konto, rechts Werte) ---------- */
 #hauptmenue .profil { width: min(54rem, calc(100vw - 24px)); box-sizing: border-box; }
