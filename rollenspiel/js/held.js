@@ -13,7 +13,8 @@ import { kontaktFuer, waffenLage } from './kontakt56.js?v=n0.135';
 import { koerperGlut } from './kampf/koerperglut.js?v=n0.135';
 import { elementBild, elementKlon } from './element56.js?v=n0.135';
 import { figurDurchsicht } from './durchsicht.js?v=n0.135';
-import { Griff, GRIFFLAGE, handGroesse } from './griffe.js?v=n0.135';
+import { Griff, GRIFFLAGE, GEWEHR, handGroesse } from './griffe.js?v=n0.135';
+import { GewehrHand } from './gewehrhand.js?v=n0.135';
 import { Nachsetzen } from './nachsetzen.js?v=n0.135';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
@@ -41,9 +42,8 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   'clips/gegner_kampf.glb',
   // Lockerer Stand ohne Kampf, samt Übergang aus der Garde und zurück (kampf/locker.js)
   'clips/locker.glb'];
-// Lage des Gewehrs in der rechten Hand (Knochen Griff_Gewehr, gemessen an den Clips Run_Muskete und Schuetze_Locker): Ort im Lauf, Weg bis
-// zum lockeren Stand, Mitte der Faust und die Stelle am Gewehr, die sie dort hält (entlang des Laufs)
-const GLEITEN = { lauf: new T.Vector3(-0.0021, 0.1577, -0.0173), weg: new T.Vector3(0.9221, 0.2053, 0.0113), faust: new T.Vector3(0.0125, 0.1115, -0.0115), von: -0.048, bis: 0.942 };
+// Lage des Gewehrs in der rechten Hand (Knochen Griff_Gewehr, griffe.js): Ort beim Tragen, Weg bis zum lockeren Stand
+const GLEITEN = { hals: new T.Vector3(...GEWEHR.hals), weg: new T.Vector3(...GEWEHR.lauf).sub(new T.Vector3(...GEWEHR.hals)) };
 // Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };
@@ -114,7 +114,7 @@ const OK_ = { A: new T.Quaternion(), D: new T.Quaternion(), q1: new T.Quaternion
 // ende = ab hier nur noch Flughaltung bzw. Stehen
 const ZEITEN = { Jump_Start_Stand: { von: 4, ende: 26 }, Jump_Start_Stand_2: { von: 5 }, Jump_Start_Stand_3: { von: 5 }, Jump_Start_Lauf: { von: 2 }, Jump_Start_Lauf_2: { von: 2 },
   Jump_Land: { von: 0, ende: 26 }, Jump_Land_2: { von: 2 }, Jump_Land_3: { von: 2 }, Jump_Land_Hart: { von: 0 }, Jump_Land_Hart_2: { von: 1 } };
-const _q = new T.Quaternion(), _v = new T.Vector3();
+const _q = new T.Quaternion(), _v = new T.Vector3(), _w = new T.Vector3(), _w2 = new T.Vector3();
 
 // Leistung (Messlauf 15.12.): die Augen kommen aus der Datei als 4 Netze je Auge (Lederhaut, Iris, Pupille, Rand), also
 // 8 Zeichenaufrufe je Figur. Hier zu zwei Netzen für beide Augen mit Vertex-Farben: „knochen“ (Lederhaut) und „auge“
@@ -397,6 +397,8 @@ export class Held {
     this.huelle.add(this.neiger);
     this.neiger.add(innen);
     this.innen = innen;
+    // Clips ohne eigene Lage des Gewehrs zeigen die Ruhelage des Knochens: Faust am Kolbenhals
+    const gw = innen.getObjectByName('Griff_Gewehr'); if (gw) { gw.position.set(...GEWEHR.hals); gw.quaternion.set(...GEWEHR.halsDreh); }
     this.kopf = innen.getObjectByName('Head');   // Ego-Sicht: Augenpunkt
     this.oberBasis = innen.getObjectByName('OberBasis');   // Hilfsknoten für die Lage des Oberkörpers (basisSpur)
     if (!this.oberBasis) { this.oberBasis = new T.Object3D(); this.oberBasis.name = 'OberBasis'; innen.add(this.oberBasis); }
@@ -609,13 +611,13 @@ export class Held {
   }
   // Hände der Klasse (griffe.js): Größe und Finger um die Waffe. Auch mitten im Spiel beim Wechsel der Klasse
   haende(klasse) {
-    handGroesse(this.innen, klasse); this.griff = new Griff(this.innen, klasse);
+    handGroesse(this.innen, klasse); this.griff = new Griff(this.innen, klasse); this.linkeHand = klasse === 'schuetze' ? new GewehrHand(this.innen) : null;
     for (const w of Object.values(this.waffen)) for (const h of [w.halter, ...Object.values(w.neben)]) if (h) this.halterStellen(h);
   }
-  // Hält die Hand gerade ihre Waffe? Im lockeren Stand steht das Gewehr am Fuß, dort greift der Clip selbst
+  // Hält die Hand gerade ihre Waffe?
   haeltWaffe() {
     const w = this.waffen[this.klasse56 === 'schuetze' ? 'muskete' : 'schwert'];
-    return !!w && w.halter.visible && w.obj.parent === w.halter && !(this.klasse56 === 'schuetze' && /_(Locker|Ab|Auf)$/.test(this.einmal?.name || this.haltung?.name || ''));
+    return !!w && w.halter.visible && w.obj.parent === w.halter;
   }
   waffeAn(name, obj, rahmen) {
     const halter = this.halterBauen(rahmen);
@@ -1007,7 +1009,7 @@ export class Held {
       if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     if (this._roh) for (const r of this._roh) { r.k.quaternion.copy(r.q); r.k.position.copy(r.p); }
-    this.griff?.vor(); this.mixer.update(dt);
+    this.griff?.vor(); this.linkeHand?.vor(); this.mixer.update(dt);
     this._roh ||= [...new Set([...Object.values(this._kn), ...this.ueber.k.map(k => k.o)])].filter(Boolean).map(k => ({ k, q: new T.Quaternion(), p: new T.Vector3() }));
     for (const r of this._roh) { r.q.copy(r.k.quaternion); r.p.copy(r.k.position); }
     this.buchArmBild(dt, restO);
@@ -1017,7 +1019,7 @@ export class Held {
     if (dw > 0) this.oberBasis.quaternion.normalize().premultiply(_q.setFromAxisAngle(OBEN_ACHSE, ds.winkel * (ds.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0)))));
     this.mitdrehen(dt);
     this.uebergaenge(dt); if (!this.weitWeg) this.gewehrGleiten();
-    if (this.griff && !this.weitWeg) this.griff.nach(dt, this.haeltWaffe());
+    if (this.griff && !this.weitWeg) { this.griff.nach(dt, this.haeltWaffe()); this.linkeHand?.bild(dt, this.haeltWaffe()); }
     this.oberkoerper(dt);
     if (amBoden && !klettert && !rutscht && restU > 0.3) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil) * klemm((restU - 0.3) / 0.6, 0, 1), this.gehWinkel * kw + this.mitGier);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
@@ -1082,8 +1084,9 @@ export class Held {
   gewehrGleiten() {
     const g = this.klasse56 === 'schuetze' && this.innen && (this._gewehr ??= this.innen.getObjectByName('Griff_Gewehr') || null);
     if (!g || /_(Ab|Auf)$/.test(this.einmal?.name || '')) return;
-    const G = GLEITEN, w = klemm(_v.copy(g.position).sub(G.lauf).dot(G.weg) / G.weg.lengthSq(), 0, 1), an = klemm(Math.min(w, 1 - w) / 0.06, 0, 1);
-    if (an > 0) g.position.lerp(_v.set(0, G.von + (G.bis - G.von) * w, 0).applyQuaternion(g.quaternion).negate().add(G.faust), an);
+    const G = GLEITEN, w = klemm(_v.copy(g.position).sub(G.hals).dot(G.weg) / G.weg.lengthSq(), 0, 1), seit = g.position.distanceTo(_v.copy(G.hals).addScaledVector(G.weg, w));
+    const an = klemm(Math.min(w, 1 - w) / 0.06, 0, 1) * klemm(1.5 - seit / 0.04, 0, 1);   // seitlich daneben: kein Wechsel zum lockeren Stand, sondern der Anschlag
+    if (an > 0) g.position.lerp(_v.set(0, GEWEHR.von + (GEWEHR.bis - GEWEHR.von) * w, 0).applyQuaternion(g.quaternion).negate().add(_w.set(...GEWEHR.hand).lerp(_w2.set(...GEWEHR.handLauf), w)), an);
   }
 
   // Kampfgang: Gewichte der Richtungs-Clips für this.gehWinkel; liefert den Takt (Doppelschritte/s), bei dem die Füße stehen
