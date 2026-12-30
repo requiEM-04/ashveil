@@ -983,6 +983,7 @@ async function start() {
       werteSichern = (await import('./konto/zaehler.js?v=n0.135')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
       werte = werteAnschliessen({ waffen, zustand, steuerung, gegner, boss, bossArt: marker?.boss?.art || null, mitspieler, netz, ort: ORT, heldGilt });
       if (window.__tg) window.__tg.werte = werte;
+      (await import('./konto/feldzug_konto.js?v=n0.135')).starten(() => anzeige.meldung({ text: 'Dein Feldzug ging woanders weiter', unter: 'Im Hauptmenü wählst du, welcher Stand gilt.' }));
     } catch (e) { console.warn('Werte werden nicht gezählt', e); }
   }
 

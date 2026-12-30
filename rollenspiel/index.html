@@ -122,6 +122,14 @@
       <button class="los" data-beitreten disabled>Beitreten</button>
       <button class="zurueck">Zurück</button>
     </div>
+    <!-- Der Feldzug im Konto (konto/feldzug_konto.js): zwei Geräte haben verschieden weit gespielt, einer der Stände gilt -->
+    <div class="einstellungen beitreten feldzugwahl" data-tafel="feldzugwahl" hidden>
+      <h2>Wo geht es weiter?</h2>
+      <p class="tafel-hinweis">Du hast auf zwei Geräten gespielt. Ein Feldzug gilt ab jetzt überall, der andere fällt weg.</p>
+      <button class="anm-weg" type="button" data-fw="hier"><b>Dieses Gerät</b><small></small><small></small></button>
+      <button class="anm-weg" type="button" data-fw="dort"><b>Das andere Gerät</b><small></small><small></small></button>
+      <button class="zurueck" type="button">Später entscheiden</button>
+    </div>
     <img class="logo-bild" src="menue/logo_standbild.webp" alt="Ashveil" draggable="false">
     <div class="fuss">Ashveil · N0<span class="grund"></span></div>
     <!-- Safari färbt Statusleiste und untere Leiste nach festen Elementen am Rand: zwei Streifen in den Randfarben der Szene -->

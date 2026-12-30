@@ -19,6 +19,11 @@
 #hauptmenue .anm-weg.leise { background: none; border-color: rgba(139, 150, 112, .2); }
 #hauptmenue .anm-weg:hover:not(:disabled), #hauptmenue .anm-weg:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 18px -4px rgba(176, 141, 60, .5); }
 #hauptmenue .anm-weg:disabled { opacity: .4; cursor: default; }
+/* Zwei Geräte, zwei Stände (js/konto/feldzug_konto.js): welcher gilt */
+#hauptmenue .feldzugwahl { width: min(25rem, 92vw); box-sizing: border-box; }
+#hauptmenue .feldzugwahl .anm-weg small:last-child { color: var(--leise); font-style: italic; }
+#hauptmenue .feldzugwahl .anm-weg.neu small:last-child { color: rgba(221, 205, 184, .8); }
+#hauptmenue .feldzugwahl .anm-weg small:empty { display: none; }
 #hauptmenue .anmeldung .feld { display: block; margin: 0 0 .5rem; }
 #hauptmenue .anmeldung .feld > span:first-child { display: block; margin-bottom: 5px; font: 400 15px/1 var(--display); letter-spacing: .045em; color: var(--text); }
 /* Schrift ab 16 px, sonst zoomt das iPhone beim Antippen hinein */

@@ -1,7 +1,7 @@
 // Konto des neuen Spiels: Anmeldung mit Name und Passwort (dieselben Konten wie die Quizbude und das alte Spiel), der feste Held
 // und die Werte fürs Profil. Einziges Modul, das die Supabase-Anmeldung benutzt; die Mehrspieler-Kanäle (netz/kanal.js) bleiben
 // ohne Sitzung. Als Gast liegt alles nur im Browser. Geschrieben wird nur über die Datenbank-Funktionen aus
-// werkzeuge/migrationen/002_ashveil_konto.sql (Row Level Security, der Browser kennt nur den öffentlichen Schlüssel).
+// werkzeuge/migrationen/002_ashveil_konto.sql und 003_ashveil_feldzug.sql (Row Level Security, der Browser kennt nur den öffentlichen Schlüssel).
 // Parameter: ?gast = ohne Anmeldung spielen (nur dieser Tab, für Prüfungen), ?konto=lokal = ohne Server, ?profil=x = getrennte Speicher.
 import '../fassung.js?v=n0.135';
 import { CONFIG } from '../../../js/config.js';
@@ -25,7 +25,8 @@ function client() {
       auth: { storageKey: SPEICHER.auth, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     });
     // Zugangsschlüssel merken: beim Verlassen der Seite geht das letzte Paket ohne Warten (konto/zaehler.js, keepalive)
-    sb.auth.onAuthStateChange((art, s) => { token = s?.access_token || null; });
+    // War der Server beim Start nicht da, gilt die Sitzung ab hier (sitzung() hat das Konto-Abbild dann behalten)
+    sb.auth.onAuthStateChange((art, s) => { token = s?.access_token || null; if (!ich && s?.user && lies(SPEICHER.konto)?.id === s.user.id) ich = spielerVon(s.user); });
     return sb;
   })().catch(e => { console.warn('Konto: Supabase nicht verfügbar', e); return null; });
   return sbVersprechen;
@@ -71,7 +72,8 @@ export async function sitzung() {
   try { const { data } = await sb.auth.getSession(); token = data.session?.access_token || null; ich = spielerVon(data.session?.user); }
   catch (e) { ich = null; }
   if (ich) schreib(SPEICHER.konto, { ...(lies(SPEICHER.konto) || {}), id: ich.id, name: ich.name });
-  else if (lies(SPEICHER.konto)) schreib(SPEICHER.konto, null);
+  // Nur wenn die Sitzung wirklich vorbei ist: ohne Netz bleibt sie gemerkt, und der Held spielt mit seinem Stand weiter (sonst fände er den eines Gastes)
+  else if (lies(SPEICHER.konto) && !sitzungGemerkt()) schreib(SPEICHER.konto, null);
   return ich;
 }
 export async function anmelden(name, passwort, neu = false) {
@@ -91,6 +93,7 @@ export async function anmelden(name, passwort, neu = false) {
 // Abmelden: offene Werte noch schicken, dann Sitzung, Konto-Abbild und den Helden dieses Kontos aus dem Browser nehmen
 export async function abmelden() {
   try { const z = await import('./zaehler.js?v=n0.135'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
+  try { await (await import('./feldzug_konto.js?v=n0.135')).senden(); } catch (e) { /* der Stand bleibt unter diesem Konto im Browser */ }
   const sb = await client();
   try { await sb?.auth.signOut({ scope: 'local' }); } catch (e) { /* egal */ }
   ich = null; token = null;
@@ -101,10 +104,12 @@ export async function abmelden() {
 async function rpc(name, args = {}) {
   const sb = await client(); if (!sb || !ich) throw new Error('Nicht angemeldet');
   const { data, error } = await sb.rpc(name, args);
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data;
 }
 export const melden = args => rpc('ashveil_melden', args);
+export const feldzugLaden = () => rpc('ashveil_feldzug_laden');
+export const feldzugSichern = args => rpc('ashveil_feldzug_sichern', args);
 // Alles des Kontos laden und im Browser abbilden (Held, Werte, letzte Feldzüge)
 export async function kontoLaden() {
   const d = await rpc('ashveil_laden');

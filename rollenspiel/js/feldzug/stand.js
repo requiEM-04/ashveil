@@ -1,6 +1,6 @@
 // Der Feldzug-Stand des Helden: alles, was über Inseln, Neuladen und Tage bleibt (Aufträge, Gunst, Talente, Beutel, Ausrüstung).
-// Ein Speicher für alle Bereiche, je Konto (oder Gast) und je Held. Bleibt vorerst im Browser; alles() ist das Paket für ein späteres
-// Speichern im Konto. Stufe und Erfahrung gehören nicht hierher, die liegen am Helden (konto.js).
+// Ein Speicher für alle Bereiche, je Konto (oder Gast) und je Held. Er liegt im Browser; konto/feldzug_konto.js hält ihn angemeldet mit dem
+// Konto gleich (zeit: wann hier zuletzt gesichert wurde). Stufe und Erfahrung gehören nicht hierher, die liegen am Helden (konto.js).
 // Gebrauch: const S = bereich('auftraege', { offen: [] });  S.offen.push('archiv');  sichern('auftraege');
 import { DURCHGANG } from '../durchgang.js?v=n0.135';
 import { SPEICHER, lies, schreib, heldImBrowser } from '../konto/konto.js?v=n0.135';
@@ -42,7 +42,7 @@ export function bereich(name, vorgabe = {}) {
   return o;
 }
 export function sichern(name) {
-  const s = laden(); s.held ||= heldArt();
+  const s = laden(); s.held ||= heldArt(); s.zeit = Math.max(Date.now(), (s.zeit || 0) + 1);
   if (name === 'welt' && imTraum(name)) for (const k of Object.keys(traum.b.welt?.merke || {})) if (k.startsWith('truhe_')) ((s.bereiche.welt ||= {}).merke ||= {})[k] = 1;
   schreib(VOR + wer, s);
   for (const [f, n] of [...horcher]) if (n && n !== DURCHGANG.nummer) horcher.delete(f); else f(name);
@@ -54,6 +54,9 @@ export function beobachten(f, dauerhaft = false) {
   return ab;
 }
 export const alles = () => laden();
+// Der gesicherte Stand eines Kontos, und ihn durch den eines anderen Geräts ersetzen (konto/feldzug_konto.js). Der alte bleibt als Kopie liegen
+export const gesichert = id => lies(VOR + id);
+export function ersetzen(id, s) { const alt = gesichert(id); if (alt) schreib(VOR + id + '.vorher', alt); schreib(VOR + id, s); stand = null; }
 // Ein Gast hat Klasse oder Element gewechselt (konto.js heldWechseln): derselbe Feldzug geht mit dem neuen Helden weiter. Talente und
 // Tauschfähigkeiten liegen je Klasse, der neue Held wählt seine; Ausrüstung, Taler, Aufträge und Vergangenheit bleiben.
 export function mitnehmen() {
