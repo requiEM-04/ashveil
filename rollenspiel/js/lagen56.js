@@ -5,7 +5,7 @@
 // weiter die Innenseite hinter dem Bein sieht; negativ rundum gleich viel (Arme, Hände, Waffe).
 // Dazu der Kontakt aus kontakt56.js: Die Punkte der Kleidung weichen Beinen und Armen aus (Stärke und Luft in den anderen drei Bytes von _LAGE).
 import * as T from 'drei';
-import { BEINE, ARME, WERTE, LUFT, NICHTS } from './kontakt56.js?v=n0.134';
+import { BEINE, ARME, WERTE, LUFT, NICHTS } from './kontakt56.js?v=n0.135';
 
 const { attribute, positionView, positionGeometry, positionLocal, normalLocal, modelViewMatrix, cameraProjectionMatrix, referenceBuffer, Fn, If, Loop, int, vec2, vec3, vec4, float, dot, normalize, length, clamp, mix, step, abs, max, sqrt, select, smoothstep } = T.TSL;
 function tiefe(bild) {

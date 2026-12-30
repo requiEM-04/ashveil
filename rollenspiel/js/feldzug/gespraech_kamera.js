@@ -1,7 +1,7 @@
 // Kamera im Gespräch: Brustbild dessen, der spricht, leicht seitlich an der Blicklinie vorbei. Sitzt nach kam.folgen() im Haken kamera(dt)
 // und gibt die Kamera am Ende weich an den Verfolger zurück. Zwischen Sprechern wird geschnitten, nur Anfang und Ende gleiten.
 import * as T from 'drei';
-import { gesichtBild } from '../gespraechslicht.js?v=n0.134';
+import { gesichtBild } from '../gespraechslicht.js?v=n0.135';
 
 const ABSTAND = 1.75, FOV = 33;   // m, Sichtfeld
 const SEITEN = [0.36, 0.62, 0.92, 1.25, 1.6];   // Winkel neben der Blicklinie: der erste, von dem aus man ihn frei sieht

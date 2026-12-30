@@ -7,10 +7,10 @@
 // Lädt die Spieldateien selbst (liegen durch das Vorausladen des Menüs meist schon im Zwischenspeicher).
 // Klassisches three (wie das Menü), weil das Menü ColorManagement für diese Instanz abschaltet: Farben hier von Hand linear.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.134';
-import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.134';
-import { HANDGROESSE, GRIFFLAGE, Griff, handGroesse } from '../js/griffe.js?v=n0.134';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.134';
+import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.135';
+import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.135';
+import { HANDGROESSE, GRIFFLAGE, Griff, handGroesse } from '../js/griffe.js?v=n0.135';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.135';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KOERPER = 'schmal/koerper/mann.glb';
@@ -515,7 +515,7 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const grund = 'figuren56/' + datei + '.glb', kleid = held && ELEMENT56[held.element] && await this.datei(imElement(grund, held.element)).catch(() => null) || await this.datei(grund).catch(() => null);
-    const [stoff, kontakt] = await Promise.all([import('../js/tuch.js?v=n0.134'), import('../js/kontakt56.js?v=n0.134')].map(p => p.catch(() => null)));   // rechnen mit den Matrizen beider three-Fassungen
+    const [stoff, kontakt] = await Promise.all([import('../js/tuch.js?v=n0.135'), import('../js/kontakt56.js?v=n0.135')].map(p => p.catch(() => null)));   // rechnen mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
     const [halter, haupt, stand] = await Promise.all([waffe && !pose.frei ? this.waffeHolen(waffe, held.klasse, held.element) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;

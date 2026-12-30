@@ -1,4 +1,4 @@
-import { KLASSEN } from './klassen_daten.js?v=n0.134';
+import { KLASSEN } from './klassen_daten.js?v=n0.135';
 
 // Zeichen der Fähigkeiten (einfache Linien). Feuer: Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen).
 // Dunkle Blitze: Gabelblitz (Blitz teilt sich), Blitzsprung (Blitz mit Pfeil), Gewitter (Wolke mit Blitz)

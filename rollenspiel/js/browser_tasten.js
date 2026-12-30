@@ -5,7 +5,7 @@
 // - Browser-Kürzel wie Strg+S, P, F, D, H, J, U, O abgefangen
 // - Strg+W, Strg+T und Strg+N lassen Browser im normalen Fenster nicht abfangen. Im Spiel-Vollbild (F11) sperrt die
 //   Tastatur-Sperre sie; sonst fragt der Browser beim Spielen vor dem Schließen nach.
-import { laedtNeu } from './fassung.js?v=n0.134';
+import { laedtNeu } from './fassung.js?v=n0.135';
 const body = () => document.body;
 const imSpiel = () => body()?.classList.contains('gefangen');
 const feld = el => !!el?.closest?.('input, textarea, [contenteditable="true"]');
