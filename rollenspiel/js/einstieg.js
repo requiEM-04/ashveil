@@ -11,7 +11,7 @@ const RUHIG = 'ashveil.ruhig', GRAFIK = 'ashveil.grafik', ZEIT = 'ashveil.tagesz
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : ''), ICH = VOR + 'ich';
 const nameOk = n => typeof n === 'string' && n.trim().length >= 2 && n.trim().length <= 16 && /^[A-Za-zÄÖÜäöüß0-9 _.-]+$/.test(n.trim());
 // Tageszeit wie im Spiel (tageszeit.js): { stand: 'tag' | 'nacht', lauf: true | false }
-const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'tag', lauf: true }; };
+const zeitLesen = () => { try { const d = JSON.parse(lies(ZEIT)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { ...d, lauf: d.lauf !== false }; } catch (e) { /* leer */ } return { stand: 'nacht', lauf: true }; };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ohne Speicher */ } };
 // Schlägt das Laden des Spiels fehl (Datei kam nicht, etwa kurz nach einem Update), einmal von selbst neu laden,
@@ -237,7 +237,7 @@ async function menue({ zurueck = false } = {}) {
     const b = e.target.closest('.wahl button'); if (!b) return;
     const art = b.parentElement.dataset.wahl;
     if (art === 'grafik') schreib(GRAFIK, b.dataset.wert);
-    else if (art === 'zeit') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), stand: b.dataset.wert }));
+    else if (art === 'zeit') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), stand: b.dataset.wert, uhr: b.dataset.wert === 'nacht' ? 0 : 12 }));
     else if (art === 'lauf') schreib(ZEIT, JSON.stringify({ ...zeitLesen(), lauf: b.dataset.wert === 'an' }));
     else if (art === 'blitze' || art === 'wackeln') { const w = b.dataset.wert; ruheModul().then(r => { r.ruheSetzen(art, w); zeigen(); }).catch(() => {}); return; }
     else { schreib(RUHIG, b.dataset.wert); M.ruhigSetzen(b.dataset.wert === 'an'); }

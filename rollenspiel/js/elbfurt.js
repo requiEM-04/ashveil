@@ -65,11 +65,13 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
 // himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; sicht skaliert die Sichtweite im Dunst, wolken die Bedeckung.
 // abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
+// nachtHell: Inseln unter Bäumen und hohen Mauern bekommen nachts mehr Himmelslicht, damit Gegner und Wege zu sehen sind.
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 export const REGION = !HEIM && langerWinter() ? verschneit(INSEL) : regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
 const STIMMUNG_ = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
 export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_, { rot: REGION.sand ? 0.38 : 0.27, ...ZEICHEN[NACHT]?.luft }) : STIMMUNG_;   // rot: so viel Grün nimmt der Blutmond dem Licht, auf gelbem Sand mehr
+export const NACHT_HELL = !HEIM && STIMMUNG?.nachtHell || 1;
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
@@ -151,6 +153,7 @@ export function hoehe(x, z) {
 // Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
 // Ableitungen für die Mipmaps ausdrücklich mit.
 const BODEN = REGION.boden ? { ...REGION.boden, ...REGION.bodenJe?.[INSEL] } : { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
+const BODEN_FARBE = { ...REGION.bodenTon, ...REGION.bodenTonJe?.[INSEL] };
 // land: das Land jenseits der Insel (Kulisse); die Bodenanteile stehen dort je Ecke in der Eckfarbe statt im Bild der Maske
 function bodenMaterial(stufe, land = false) {
   const { attribute, positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
@@ -213,7 +216,7 @@ function bodenMaterial(stufe, land = false) {
         else if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
         else if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
         else if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
-        if (REGION.bodenTon?.[art]) c.assign(c.mul(vec3(...REGION.bodenTon[art])));   // Schnee an der Elbe: bedeckter Himmel, zertretene Wege
+        if (BODEN_FARBE[art]) c.assign(c.mul(vec3(...BODEN_FARBE[art])));   // Schnee an der Elbe: bedeckter Himmel, zertretene Wege; im Lager nasse, zertretene Erde
         summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
       });
     }

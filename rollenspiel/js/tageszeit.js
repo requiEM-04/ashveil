@@ -1,11 +1,16 @@
 // Tag und Nacht: Himmel, Nebel und Licht folgen der Uhrzeit (0 bis 24). Tag ist 12 Uhr, Nacht 0 Uhr.
 // Mit „Wechsel an“ läuft die Uhr von selbst (ein ganzer Tag in DAUER Sekunden), sonst bleibt es bei der gewählten Zeit.
+// Die Uhr geht beim nächsten Spielen dort weiter, wo sie stand. Ein neuer Feldzug beginnt in der blauen Stunde (BEGINN): das Feuer im Lager,
+// die rote Säule am Himmel, danach die erste Nacht. Der helle Tag vergeht schneller als Abend und Nacht (GANG).
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
 import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.135';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
-const DAUER = 20 * 60;            // Sekunden für 24 Stunden
+const DAUER = 20 * 60;            // Sekunden für 24 Stunden bei GANG 1
+const BEGINN = 18.75, MERKEN = 15;   // erste Stunde eines neuen Feldzugs; Sekunden Spielzeit zwischen zwei Speicherungen
+const GANG = [[0, 1], [4.5, 1], [6, 0.8], [8, 1.7], [16, 1.7], [17, 0.75], [19.5, 0.75], [20.5, 1], [24, 1]];   // [Stunde, wie schnell]
+const gang = u => { let i = 0; while (i < GANG.length - 2 && u > GANG[i + 1][0]) i++; const [a, x] = GANG[i], [b, y] = GANG[i + 1]; return x + (y - x) * Math.max(0, Math.min(1, (u - a) / (b - a))); };
 const RAFFER = 9;                 // Stunden je Sekunde beim Umstellen
 
 // Stimmungen nach Sonnenhöhe (-1 Mitternacht, 1 Mittag). Später Herbst in Nachtgotik: tiefe Sonne, bewölkter Himmel, Dunst.
@@ -19,10 +24,11 @@ const MITTAG = { horizont: '#b8c0c4', zenit: '#46607c', schein: '#ffcf90', wolke
 export const STIMMUNG = [
   { ...NACHT, h: -1.0 },
   { ...NACHT, h: -0.3 },
-  { h: -0.1, horizont: '#7a6272', zenit: '#1b2338', schein: '#c06a4a', wolkeHell: '#a8706a', wolkeDunkel: '#2c2c3c', bedeckt: 0.55,
-    oben: '#8d92b4', unten: '#3a3236', seite: '#6a4038', hemi: 1.15, licht: '#b8b4d8', staerke: 1.2, sicht: 160, belichtung: 1.0 },
-  { h: 0.06, horizont: '#d8a07a', zenit: '#45506c', schein: '#ff8f4a', wolkeHell: '#ffb488', wolkeDunkel: '#54485a', bedeckt: 0.55,
-    oben: '#b8a8b4', unten: '#5a4638', seite: '#a8603c', hemi: 1.2, licht: '#ffa860', staerke: 4.4, sicht: 190, belichtung: 0.95 },
+  // Blaue Stunde: kühles Himmelslicht, am Rand glimmt es noch. Sonnenuntergang: nur die Sonne ist warm, die Schatten bleiben blau (sonst lag alles in Orange)
+  { h: -0.1, horizont: '#6f6684', zenit: '#1a2542', schein: '#d0704a', wolkeHell: '#a8707a', wolkeDunkel: '#292c42', bedeckt: 0.55,
+    oben: '#8794c4', unten: '#2f3040', seite: '#4a4664', hemi: 1.4, licht: '#b0b4dc', staerke: 1.5, sicht: 160, belichtung: 1.0 },
+  { h: 0.06, horizont: '#d09a80', zenit: '#3e4c70', schein: '#ff8f4a', wolkeHell: '#ffb08a', wolkeDunkel: '#4c465e', bedeckt: 0.55,
+    oben: '#93a0c4', unten: '#45404a', seite: '#6e566a', hemi: 1.35, licht: '#ffa45c', staerke: 4.9, sicht: 200, belichtung: 0.95 },
   { ...MITTAG, h: 0.4 },
   { ...MITTAG, h: 1.0 },
 ];
@@ -55,8 +61,8 @@ function toenen(c, f, k) {
 function vergrauen(c, k) { const l = hell(c); _z.setRGB(l * 1.06, l * 0.985, l * 0.97); c.lerp(_z, k); }
 
 export function tageszeitLesen() {
-  try { const d = JSON.parse(localStorage.getItem(SCHLUESSEL)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false }; } catch (e) { /* ohne Speicher */ }
-  return { stand: 'tag', lauf: true };
+  try { const d = JSON.parse(localStorage.getItem(SCHLUESSEL)); if (d && (d.stand === 'tag' || d.stand === 'nacht')) return { stand: d.stand, lauf: d.lauf !== false, uhr: d.uhr >= 0 && d.uhr < 24 ? d.uhr : null }; } catch (e) { /* ohne Speicher */ }
+  return { stand: 'nacht', lauf: true, uhr: null };
 }
 export function tageszeitMerken(d) { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } }
 
@@ -66,7 +72,8 @@ export class Tageszeit {
     this.beiHell = beiHell;
     const d = tageszeitLesen();
     this.lauf = d.lauf;
-    this.uhr = d.stand === 'nacht' ? 0 : 12;
+    this.uhr = d.uhr ?? (d.lauf ? BEGINN : d.stand === 'nacht' ? 0 : 12);
+    this.gemerkt = 0;                 // Sekunden seit der letzten Speicherung
     this.ziel = null;                 // Zeitraffer bis zu dieser Stunde
     this.fremd = false;               // zu zweit als Gast: der Ersteller des Raums bestimmt die Zeit (nichts speichern)
     this.fest = false;                // Heimsuchung: die Uhr steht (festhalten), gespeichert wird dann nichts
@@ -92,7 +99,7 @@ export class Tageszeit {
   // u: Stunde, bei der die Uhr stehen bleibt; loesen dreht im Zeitraffer weiter bis zu einer anderen
   festhalten(u) { this.fest = true; this.uhr = u; this.ziel = null; this.anwenden(); }
   loesen(bis) { this.ziel = bis; }
-  merken(stand) { if (!this.fremd && !this.fest) tageszeitMerken({ stand, lauf: this.lauf }); }
+  merken(stand) { if (!this.fremd && !this.fest) { this.gemerkt = 0; tageszeitMerken({ stand, lauf: this.lauf, uhr: +(this.ziel ?? this.uhr).toFixed(2) }); } }
 
   // Zeit des Raum-Erstellers übernehmen: { u: Uhr, z: Ziel seines Zeitraffers oder null, l: läuft }.
   // Liegt er bis 12 h voraus, dreht der Zeitraffer vorwärts dorthin; kleine Abweichungen direkt.
@@ -113,9 +120,9 @@ export class Tageszeit {
       this.uhr = (this.uhr + schritt) % 24;
       if (rest - schritt < 1e-3) { this.uhr = this.ziel; this.ziel = null; }
     } else if (this.lauf && laeuft && !this.fest) {
-      this.uhr = (this.uhr + dt * 24 / DAUER) % 24;
-      // Nur gespeicherten Stand nachziehen, wenn der Wechsel Tag/Nacht passiert
-      const s = this.stand; if (s !== this._stand) { this._stand = s; this.merken(s); }
+      this.uhr = (this.uhr + dt * gang(this.uhr) * 24 / DAUER) % 24;
+      // Nachziehen, wenn Tag und Nacht wechseln und ab und zu dazwischen
+      const s = this.stand; if (s !== this._stand || (this.gemerkt += dt) > MERKEN) { this._stand = s; this.merken(s); }
     }
     this.anwenden();
   }
