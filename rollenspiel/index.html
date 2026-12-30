@@ -56,7 +56,23 @@
       <div class="zeile"><span>Wechsel</span><div class="wahl" data-wahl="lauf"><button data-wert="an">Läuft</button><button data-wert="aus">Bleibt</button></div></div>
       <div class="zeile" data-vollbild hidden><span>Vollbild</span><div class="wahl"><button type="button" data-wert="an">An</button><button type="button" data-wert="aus">Aus</button></div></div>
       <button type="button" class="klein-knopf" data-symbol hidden>Als Symbol auf den Home-Bildschirm</button>
-      <button type="button" class="klein-knopf" data-vorspiel>Vorspiel ansehen</button>
+      <div class="knopf-paar"><button type="button" class="klein-knopf" data-vorspiel>Vorspiel ansehen</button><button type="button" class="klein-knopf" data-quellen>Quellen</button></div>
+      <button class="zurueck">Zurück</button>
+    </div>
+    <!-- Quellen: wessen Vorarbeit im Spiel steckt. Die Lizenztexte liegen in schrift/ und vendor/ -->
+    <div class="einstellungen quellen" data-tafel="quellen" hidden>
+      <h2>Quellen</h2>
+      <p>Ashveil steht auf der Arbeit anderer. Danke an alle, die ihre Werke frei weitergeben.</p>
+      <dl>
+        <dt>Bild und Physik</dt><dd>three.js und meshoptimizer (MIT), Rapier (Apache 2.0)</dd>
+        <dt>Konten und Räume</dt><dd>Supabase (MIT)</dd>
+        <dt>Schriften</dt><dd>IM Fell English von Igino Marini, EB Garamond von Georg Duffner und Octavio Pardo, Figtree von Erik Kennedy (SIL Open Font License)</dd>
+        <dt>Grundkörper</dt><dd>Human Base Meshes von Blender Studio (CC0), Gesichter und Kleidung selbst gebaut</dd>
+        <dt>Bewegungen</dt><dd>Vorlagen von Mixamo (Adobe) und Quaternius (CC0), für das Spiel umgebaut</dd>
+        <dt>Werkstoffe</dt><dd>Aufnahmen von Poly Haven (CC0)</dd>
+        <dt>Töne</dt><dd>Aufnahmen von Kenney, von OpenGameArt und Freesound (CC0), neu gemischt</dd>
+        <dt>Karte</dt><dd>Höhen aus GMTED2010 (USGS) und ETOPO1 (NOAA) über Mapzen Terrain Tiles, Gewässer aus Natural Earth</dd>
+      </dl>
       <button class="zurueck">Zurück</button>
     </div>
     <!-- Anmeldung (15.12.): beim ersten Betreten, danach aus dem Profil. Name und Passwort (dieselben Konten wie die Quizbude) oder als Gast -->

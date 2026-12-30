@@ -205,10 +205,11 @@ async function menue({ zurueck = false } = {}) {
   // Zurück und Esc schließen; im Raum heißt das: Raum verlassen
   // (die Anmeldung beim ersten Betreten bleibt offen, bis Konto oder Gast gewählt ist)
   let anmPflicht = false, nachAnmeldung = null;
-  for (const t of tafeln) t.querySelector('.zurueck')?.addEventListener('click', () => { if (t.dataset.tafel === 'raum') raumVerlassen(); tafelZeigen(t.dataset.tafel === 'anmeldung' ? nachAnmeldung : null); });
+  for (const t of tafeln) t.querySelector('.zurueck')?.addEventListener('click', () => { if (t.dataset.tafel === 'raum') raumVerlassen(); tafelZeigen({ anmeldung: nachAnmeldung, quellen: 'einstellungen' }[t.dataset.tafel] || null); });
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !offen) return;
     if (offen.dataset.tafel === 'anmeldung') { if (!anmPflicht) tafelZeigen(nachAnmeldung); return; }
+    if (offen.dataset.tafel === 'quellen') { tafelZeigen('einstellungen'); return; }
     if (offen.dataset.tafel === 'raum') raumVerlassen();
     tafelZeigen(null);
   }, nurHier);
@@ -501,6 +502,7 @@ async function menue({ zurueck = false } = {}) {
       : ['da', 'leer', 'offen', 'wahl'].includes(FK?.lage()) ? 'Melde dich dort einmal an, dann kommen Held und Feldzug mit.' : 'Melde dich dort einmal an. Held und Werte kommen mit, der Feldzug beginnt neu.';
     HANDY.melden('Ohne Leisten spielen', `Tippe im Browser auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Von dort startet Ashveil im ganzen Bild. ${mit}`, [['Verstanden', null]]).querySelector('small').remove();
   });
+  tafel.querySelector('[data-quellen]').addEventListener('click', () => tafelZeigen('quellen'));
   tafel.querySelector('[data-vorspiel]').addEventListener('click', async () => { klangWecken(); try { const A = await auftaktHolen(); await A.nurVorspiel(); } catch (e) { console.warn('Vorspiel', e); } });
   const profilHeldZeigenWennOffen = h => { if (profilHeld) profilHeldZeigen(h); };
   // Beim Betreten: gespeicherte Sitzung → Konto abgleichen; Gast gewählt → weiter; sonst Anmeldung zeigen (sobald das Menü da ist)

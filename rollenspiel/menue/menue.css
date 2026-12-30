@@ -159,7 +159,7 @@ body.einstellungen-offen #hauptmenue .menue { visibility: hidden; }
   #hauptmenue .einstellungen { left: 42vw !important; top: 50% !important; transform: translateY(-50%); width: 25rem; }
   #hauptmenue .einstellungen.profil { left: 38vw !important; width: min(56rem, 60vw); }
   #hauptmenue .einstellungen:not([hidden]) { animation: hmTafel .35s cubic-bezier(.2, .8, .2, 1); }
-  body.einstellungen-offen #hauptmenue:has([data-tafel="einstellungen"]:not([hidden]), [data-tafel="profil"]:not([hidden])) .menue { visibility: visible; }
+  body.einstellungen-offen #hauptmenue:has([data-tafel="einstellungen"]:not([hidden]), [data-tafel="quellen"]:not([hidden]), [data-tafel="profil"]:not([hidden])) .menue { visibility: visible; }
   #hauptmenue:has([data-tafel="einstellungen"]:not([hidden])) .punkt[data-einstellungen], #hauptmenue:has([data-tafel="profil"]:not([hidden])) .punkt[data-profil] { color: var(--gruen); }
   #hauptmenue:has([data-tafel="einstellungen"]:not([hidden])) .punkt[data-einstellungen]::before, #hauptmenue:has([data-tafel="profil"]:not([hidden])) .punkt[data-profil]::before { opacity: 1; }
 }
