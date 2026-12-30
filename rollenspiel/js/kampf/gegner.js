@@ -393,7 +393,7 @@ export class Gegner {
     g.zaehWeg = false;
     g.fall?.zurueck(); g.fall = null; g.schrei = !!g.w.schrei; g.drohT = 2 + Math.random() * 6;
     g.aktiv = true; g.tot = false; g.leben = g.w.leben; g.anzeige = g.nach = 1; g.zeigen = g.art === 'hauptmann' ? 99 : 0;
-    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
+    g.blick = blick; g.v.set(0, 0, 0); g.vy = 0; g.stoss.set(0, 0, 0); g.zustand = 'jagen'; g.rand = null; g.t = 0; g.angriff = null; g.token = false; g.betaeubt = 0; g.blind = 0; g.schwaechung = 0; g.nass = 0; g.hochV = 0; g.sink = 0; g.sinkZiel = 0;
     if (g.w.magier) { const M = g.w.magier; g.schild = M.schild.leben; g.schildT = 0; g.bann = null; g.bannT = 2.0; g.rufT = M.ruf.erst; g.stossT = 0; g.mfx = null; }
     g.kapsel.collider.setEnabled(true);
     g.kapsel.setzen(p); g.kapsel.bodenfang(true);
@@ -995,6 +995,17 @@ export class Gegner {
     }
     // Mauer oder Karren zwischen ihm und dem Helden: außen herum (umweg)
     if (ziel && !blind && !heldTot && g.zustand === 'jagen' && !w.fern && !w.magier) { const um = this.umweg(g, H, ziel); if (um !== ziel) { ziel = um; tempo = w.hast && d > 4 ? w.hast : w.lauf; } }
+    // An der Kante (kanteHalten) und der Held weit darunter oder darüber: Statt starr stehen zu bleiben, geht er am Rand auf und ab und
+    // gibt sein Angriffsrecht frei, damit andere angreifen, die den Helden erreichen
+    if (ziel && g.rand && g.zustand === 'jagen') {
+      const R = g.rand;
+      if (this.uhr > R.bis || Math.abs(H.y - g.p.y) < 1.6) g.rand = null;
+      else {
+        if (g.token) { g.token = false; g.pause = 1.5; }
+        const s = Math.sin((this.uhr - R.seit) * 0.55 * g.kreis) * (1.4 + g.samen * 1.4), z = 0.9 + 0.5 * Math.sin(this.uhr * 0.31 + g.samen * 9);
+        ziel = V(R.p.x - R.x * z + R.z * s, g.p.y, R.p.z - R.z * z - R.x * s); tempo = 1.25;
+      }
+    }
     // Wunschbewegung
     const wunsch = V();
     if (ziel) {
@@ -1119,7 +1130,9 @@ export class Gegner {
     if (l < 0.2) return;
     const d = g.radius + 0.5, o = this._kante || (this._kante = V());
     o.set(g.p.x + g.v.x / l * d, g.p.y + 0.6, g.p.z + g.v.z / l * d);
-    if (freieStrecke(this.welt, o, UNTEN, 2.2, g.kapsel.collider) >= 2.2) g.v.set(0, 0, 0);
+    if (freieStrecke(this.welt, o, UNTEN, 2.2, g.kapsel.collider) < 2.2) return;
+    if (!g.rand) g.rand = { p: g.p.clone(), x: g.v.x / l, z: g.v.z / l, seit: this.uhr, bis: this.uhr + 7 + g.samen * 4 };   // danach noch einmal geradewegs versuchen
+    g.v.set(0, 0, 0);
   }
 
   // ---------- Fernkämpfer (Adept) ----------
