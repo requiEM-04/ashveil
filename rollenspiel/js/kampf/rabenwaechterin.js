@@ -5,9 +5,10 @@
 //   Ende    Sie stirbt nicht. Die Raben hüllen sie ein, danach sitzt sie im Schnee und redet (feldzug/fjord.js).
 // Die Insel gibt dazu: G.pfaehle [[x, z, r]] und G.raben (raben.js: stossen(p, t), huellen(p)).
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.133';
-import { HARPUNIER, WERTE } from './harpunier.js?v=n0.133';
-import { ueberziehen, einfaerben, WACHROCK } from './ueberzug.js?v=n0.133';
+import * as toene from './toene_datei.js?v=n0.134';
+import { HARPUNIER, WERTE } from './harpunier.js?v=n0.134';
+import { ueberziehen, einfaerben, WACHROCK } from './ueberzug.js?v=n0.134';
+import { gesichtGeben } from '../gesicht56.js?v=n0.134';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const W = {
@@ -19,7 +20,7 @@ const RUHE = 0, ZUG = 3, STECKT = 4, PFIFF = 5, UM = 6;
 const basis = HARPUNIER.eigen;
 const eigen = Object.assign(Object.create(basis), {
   bauen(G, g) {
-    basis.bauen.call(this, G, g); g.held.innen.traverse(o => { if (o.isSkinnedMesh && o.name.startsWith('Ueber_')) (g.weg ||= []).push(o); }); for (const o of g.weg || []) o.removeFromParent();
+    basis.bauen.call(this, G, g); gesichtGeben(g.held, 'ragna', 'margarete'); g.held.innen.traverse(o => { if (o.isSkinnedMesh && o.name.startsWith('Ueber_')) (g.weg ||= []).push(o); }); for (const o of g.weg || []) o.removeFromParent();
     ueberziehen(g.held, G.fjord?.mantel_margarete); einfaerben(g.held, WACHROCK);
     g.kreise = Array.from({ length: W.raben + 2 }, () => G.effekte.zeichen?.neu({ art: 'warn', r: W.r, farbe: '#c0202c' }) || {}); g.stuerze = [];
     g.pfahlK = G.effekte.zeichen?.neu({ art: 'warn', r: 0.95, farbe: '#2fc9b4' }) || {};

@@ -7,9 +7,10 @@
 // Lädt die Spieldateien selbst (liegen durch das Vorausladen des Menüs meist schon im Zwischenspeicher).
 // Klassisches three (wie das Menü), weil das Menü ColorManagement für diese Instanz abschaltet: Farben hier von Hand linear.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.133';
-import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.133';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.133';
+import { entpacken, kleinesBild } from '../js/entpacken.js?v=n0.134';
+import { ELEMENT56, schrittVon } from '../js/element56_daten.js?v=n0.134';
+import { HANDGROESSE, GRIFFLAGE, Griff, handGroesse } from '../js/griffe.js?v=n0.134';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.134';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 const KOERPER = 'schmal/koerper/mann.glb';
@@ -30,8 +31,8 @@ export const PROFIL_WAFFEN = {
   muskete: { modell: 'waffen/muskete56.glb', rahmen: 'Griff_Gewehr' },
   buch: { modell: 'waffen/zauberbuch_v2.glb', rahmen: 'Griff_L' },
 };
-const NK = 'clips/nahkampf_clips_v2.glb', NV = 'clips/nahkampf_varianten.glb', ZB = 'clips/zauber_clips_v3.glb', PI = 'clips/pistole_clips_v3.glb',
-  FK = 'clips/fernkampf_clips.glb', AN = 'clips/angriffe_clips.glb';
+const NK = 'clips/nahkampf_clips_v2.glb', ZB = 'clips/zauber_clips_v3.glb', PI = 'clips/pistole_clips_v3.glb',
+  AN = 'clips/angriffe_clips.glb';
 const STAND = ['clips/bewegung_clips_v2.glb', 'Idle'];
 // Pose je „klasse:waffe“, sonst je Waffe: clip [Datei, Name], bild = festes Bild (Sekunden) oder null = Clip läuft als Schleife,
 // voll = der Clip trägt auch die Beine (sonst Beine aus STAND), dreh = Feinkorrektur der Blickrichtung (rad).
@@ -39,9 +40,9 @@ const STAND = ['clips/bewegung_clips_v2.glb', 'Idle'];
 export const PROFIL_POSEN = {
   'krieger:schwert': { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },              // Garde, Klinge schräg vor dem Körper
   'berserker:hammer': { clip: [AN, 'Angriff_Berserker'], bild: 0.5, voll: true },          // Hammer auf der Schulter
-  'schurke:schwert': { clip: [NV, 'Schwert_Hieb3_1'], bild: 0.15, voll: true },            // geduckt, Klinge zurück (wie sein Laden)
-  'schuetze:muskete': { clip: [FK, 'Muskete_Zielen'], bild: 1.0, voll: false },            // im Anschlag
-  'magier:buch': { clip: [ZB, 'Zauber_Feuerball_Halten'], bild: null, voll: false },       // Hand hoch, hält den Zauber
+  'schurke:schwert': { clip: ['clips/buehne_schurke.glb', 'Buehne_Schurke_Ruhe'], bild: null, voll: true },   // locker, Säbel gesenkt (die Hiebpose ragte aus dem Bild)
+  'schuetze:muskete': { clip: ['clips/schuetze_kampf.glb', 'Schuetze_Bereit'], bild: null, voll: true },      // Gewehr in beiden Händen (im Anschlag griff die Linke daneben)
+  'magier:buch': { clip: ['clips/buehne_magier.glb', 'Buehne_Magier_Ruhe'], bild: null, voll: true, frei: true },   // Hände frei, Buch am Gürtel
   schwert: { clip: [NK, 'Schwert_Garde'], bild: null, voll: true },
   hammer: { clip: [NK, 'Hammer_Garde'], bild: null, voll: true },
   pistole: { clip: [PI, 'Pistole_Bereit'], bild: null, voll: false },
@@ -388,8 +389,8 @@ export class ProfilHeld {
   }
 
   // Netze einer Figur 5.6 auf das Skelett setzen (wie Held.kleiden, nur die nahe Stufe). stoff = js/tuch.js: damit fallen Umhang,
-  // Rock und Kapuze wie im Spiel; ohne das Modul hängen die Stoffknochen still an ihrem Körperknochen
-  ankleiden(g, groesse, stoff) {
+  // Rock und Kapuze wie im Spiel; ohne das Modul hängen die Stoffknochen still an ihrem Körperknochen. kontakt = js/kontakt56.js: Kleidung weicht Beinen und Armen aus
+  ankleiden(g, groesse, stoff, kontakt) {
     const f = this.figur;
     if (f.netze?.g === g) return;
     if (!f.netze) { const alt = []; f.innen.traverse(o => { if (o.isSkinnedMesh) alt.push(o); }); for (const o of alt) o.parent.remove(o); }
@@ -402,14 +403,23 @@ export class ProfilHeld {
       knochen[b.parent.name].add(k); knochen[b.name] = k; liste.push(k);
     }
     const sk = new THREE.Skeleton(neu[0].skeleton.bones.map(b => knochen[b.name]), neu[0].skeleton.boneInverses);
+    f.kontakte = [];
     for (const o of neu) {
       const n = new THREE.SkinnedMesh(o.geometry, o.material);
       n.name = o.name; n.frustumCulled = false; n.bind(sk, o.bindMatrix.clone());
       f.ziel.add(n); liste.push(n);
+      const k = kontakt?.kontaktFuer(n); if (k) f.kontakte.push(k);
+      if (kontakt && o.geometry.attributes._lage) for (const m of [].concat(o.material)) kontakt.kontaktEinbauen(m, { value: (k || kontakt.NICHTS).wert });
     }
     f.netze = { g, liste };
     f.innen.scale.setScalar(f.skala * groesse);
     f.tuecher = stoff ? stoff.tuecherFinden(f.innen) : [];
+  }
+
+  // Hände in der Größe der Klasse (js/griffe.js); auch in der Ruhelage, die jeder Posenwechsel zurückholt
+  handStellen(klasse) {
+    const f = this.figur, g = handGroesse(f.innen, klasse);
+    for (const [k, , , s] of f.ruhe) if (/^Wrist/.test(k.name)) s.setScalar(g);
   }
 
   // Halter am Griffrahmen wie Held.halterBauen: um X gedreht, Größe gegen die Weltgröße des Rahmens
@@ -427,7 +437,10 @@ export class ProfilHeld {
     const halter = new THREE.Group();
     halter.rotation.x = -Math.PI / 2;
     const ws = r.getWorldScale(new THREE.Vector3()).multiplyScalar(f.skala / f.innen.scale.x);   // unabhängig von der Größe der Figur
+    if (/^Griff_/.test(w.rahmen)) ws.multiplyScalar((HANDGROESSE[klasse] || 1) / f.innen.getObjectByName('WristR').scale.x);   // und der Hände, die gerade zu sehen sind
     halter.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+    const lage = w.rahmen === 'Griff_R' && GRIFFLAGE[klasse];
+    if (lage) halter.position.set(lage[0] / ws.x, lage[1] / ws.y, lage[2] / ws.z).applyQuaternion(halter.quaternion);
     g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.envMapIntensity = 1.4; } });
     halter.add(g.scene);
     r.add(halter);
@@ -469,16 +482,17 @@ export class ProfilHeld {
   // Stoff um dt Sekunden weiterrechnen (Umhang, Rock, Kapuze); nach jedem Stellen der Pose, vor dem Zeichnen
   stoffFallen(dt) {
     const f = this.figur;
-    if (!f.tuecher?.length) return;
+    if (!f.tuecher?.length && !f.kontakte?.length) return;
     this.drehteller.updateMatrixWorld(true);
     for (const t of f.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60);
+    for (const k of f.kontakte) k.bild();
   }
 
   // Clips auf die Zeit stellen: feste Bilder bleiben stehen, Schleifen laufen; dazu leises Atmen (Brust hebt sich, Schultern gehen mit)
   posieren(t) {
     const f = this.figur;
     for (const [a, fest] of this.aktionen) a.time = fest ?? (t % a.getClip().duration);
-    f.mixer.update(0);
+    f.griff?.vor(); f.mixer.update(0); f.griff?.nach(1, true);
     if (t > 0) {
       const atem = Math.sin(t * Math.PI * 2 / 4.2);
       f.brust?.rotateX(-0.012 * atem);
@@ -501,18 +515,21 @@ export class ProfilHeld {
     this.schluessel = schluessel;
     const [datei, groesse] = FIGUR56[held?.klasse] || FIGUR56.krieger;
     const grund = 'figuren56/' + datei + '.glb', kleid = held && ELEMENT56[held.element] && await this.datei(imElement(grund, held.element)).catch(() => null) || await this.datei(grund).catch(() => null);
-    const stoff = await import('../js/tuch.js?v=n0.133').catch(() => null);   // rechnet mit den Matrizen beider three-Fassungen
+    const [stoff, kontakt] = await Promise.all([import('../js/tuch.js?v=n0.134'), import('../js/kontakt56.js?v=n0.134')].map(p => p.catch(() => null)));   // rechnen mit den Matrizen beider three-Fassungen
     const f = await this.figurBauen(!!kleid);
-    const [halter, haupt, stand] = await Promise.all([waffe ? this.waffeHolen(waffe, held.klasse, held.element) : null, this.clip(pose.clip), this.clip(STAND)]);
+    const [halter, haupt, stand] = await Promise.all([waffe && !pose.frei ? this.waffeHolen(waffe, held.klasse, held.element) : null, this.clip(pose.clip), this.clip(STAND)]);
     if (nr !== this.nr) return;
     this.leuchtet = [kleid?.scene, halter].filter(Boolean);
     this.kopfputz = ELEMENT56[held?.element] && schrittVon(held.stufe) >= 4 ? 0.15 : 0;   // Hut, Krone und Kamm sollen ins Bild passen
     for (const s of this.leuchtet) { elementVorbereiten(s); elementStellen(s, schrittVon(held?.stufe)); }
-    if (kleid) this.ankleiden(kleid, groesse, stoff);
+    if (halter && kontakt) halter.traverse(o => { if (o.isMesh) { o.geometry = kontakt.waffenLage(o.geometry, THREE); for (const m of [].concat(o.material)) kontakt.kontaktEinbauen(m, { value: kontakt.NICHTS.wert }); } });
+    if (kleid) this.ankleiden(kleid, groesse, stoff, kontakt);
     for (const h of Object.values(f.halter)) h.visible = h === halter;
     // Pose: voll = der Clip trägt den ganzen Körper, sonst oben der Clip, unten der Stand
     f.mixer.stopAllAction();
     f.mixer.uncacheRoot(f.innen);
+    if (held) this.handStellen(held.klasse);
+    f.griff = waffe === 'schwert' || waffe === 'muskete' ? new Griff(f.innen, held.klasse) : null;
     for (const [k, p, q, s] of f.ruhe) { k.position.copy(p); k.quaternion.copy(q); k.scale.copy(s); }
     const teil = (c, oben) => new THREE.AnimationClip(c.name + (oben ? '_oben' : '_unten'), c.duration, c.tracks.filter(t => OBEN.test(t.name.split('.')[0]) === oben));
     const liste = !haupt ? [[stand, null]] : pose.voll ? [[haupt, pose.bild]] : [[teil(haupt, true), pose.bild], [teil(stand, false), null]];

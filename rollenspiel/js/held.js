@@ -4,14 +4,17 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.133';
-import { FussIK } from './fuss_ik.js?v=n0.133';
-import { freieStrecke } from './physik.js?v=n0.133';
-import { Uebergang } from './uebergang.js?v=n0.133';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.133';
-import { koerperGlut } from './kampf/koerperglut.js?v=n0.133';
-import { elementBild, elementKlon } from './element56.js?v=n0.133';
-import { figurDurchsicht } from './durchsicht.js?v=n0.133';
+import { W } from './werte.js?v=n0.134';
+import { FussIK } from './fuss_ik.js?v=n0.134';
+import { freieStrecke } from './physik.js?v=n0.134';
+import { Uebergang } from './uebergang.js?v=n0.134';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.134';
+import { kontaktFuer, waffenLage } from './kontakt56.js?v=n0.134';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.134';
+import { elementBild, elementKlon } from './element56.js?v=n0.134';
+import { figurDurchsicht } from './durchsicht.js?v=n0.134';
+import { Griff, GRIFFLAGE, handGroesse } from './griffe.js?v=n0.134';
+import { Nachsetzen } from './nachsetzen.js?v=n0.134';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)
@@ -38,6 +41,9 @@ const CLIP_DATEIEN = ['clips/angriffe_clips.glb', 'clips/zauber_clips_v3.glb', '
   'clips/gegner_kampf.glb',
   // Lockerer Stand ohne Kampf, samt Übergang aus der Garde und zurück (kampf/locker.js)
   'clips/locker.glb'];
+// Lage des Gewehrs in der rechten Hand (Knochen Griff_Gewehr, gemessen an den Clips Run_Muskete und Schuetze_Locker): Ort im Lauf, Weg bis
+// zum lockeren Stand, Mitte der Faust und die Stelle am Gewehr, die sie dort hält (entlang des Laufs)
+const GLEITEN = { lauf: new T.Vector3(-0.0021, 0.1577, -0.0173), weg: new T.Vector3(0.9221, 0.2053, 0.0113), faust: new T.Vector3(0.0125, 0.1115, -0.0115), von: -0.048, bis: 0.942 };
 // Ladestock im Nachladen (Bild, Höhe der Hand über der Mündung in m), aus dem Clip Muskete_Nachladen
 const LADESTOCK = { clip: 'Muskete_Nachladen', lang: 0.8, muendung: new T.Vector3(0, 0.026, 0.86),
   hoch: [[38, -0.05], [45, 0.17], [47, 0.17], [52, 0.02], [57, 0.16], [62, 0.01], [66, 0.16], [71, -0.05]] };
@@ -297,6 +303,8 @@ export class Held {
     if (!this.netze56.length) this.netze56 = null;
     this.lod = 0;
     this.tuecher = this.netze56 ? tuecherFinden(this.innen) : [];
+    this.kontakte = [];   // Kleidung, die Beinen und Armen ausweicht (kontakt56.js)
+    for (const { n } of this.netze56 || []) { const k = kontaktFuer(n); if (k) { n.kontakt56 = k; this.kontakte.push(k); } }
   }
 
   // Netzstufe nach Abstand: 0 nah, 1 mittel, 2 fern; kleine Haarnetze ohne eigene Stufen fallen in der Ferne weg
@@ -320,13 +328,14 @@ export class Held {
 
   // Umhang, Mantel und Zopf schwingen (tuch.js); nach allen Körperbewegungen des Bildes. In der Ferne (Stufe 2) hängen sie still am Körper.
   tuchBild(dt) {
-    if (!this.tuecher?.length) return;
+    if (!this.tuecher?.length && !this.kontakte?.length) return;
     // Pause (fern oder versteckt): danach neu in Ruhelage hängen. Sonst stand der Rock beim Näherkommen kurz dort, wo die Figur zuletzt nah war
-    if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; } return; }
+    if (!this.huelle.visible || this.lod > (this.tuchBis ?? 1)) { if (this.tuchLief) { this.tuchLief = false; for (const t of this.tuecher) t.start = false; for (const k of this.kontakte) k.ruhe(); } return; }
     this.tuchLief = true;
     this.huelle.updateMatrixWorld(true);
     const wind = this.hauch ? { x: (this.wind?.x || 0) + this.hauch.x, z: (this.wind?.z || 0) + this.hauch.z } : this.wind;   // hauch: Sog und Druck beim Zaubern (kampf/koerperglut.js)
     for (const t of this.tuecher) t.bild(dt, this.huelle.position.y, wind);
+    for (const k of this.kontakte) k.bild();
   }
 
   // Zweite Figur aus derselben Vorlage (Gegner): Skelett und Kleidung geklont, Clips geteilt, Kleidung nach eigenen Rollenfarben.
@@ -424,7 +433,7 @@ export class Held {
     this.drehStand = { winkel: 0, w: 0, ruhe: 0, letzter: null, wirk: 0, seite: null };
     this.neigung = 0;
     this.ruck = 0;          // kurzes Vorkippen (Landung, Doppelsprung), klingt ab
-    this.ik = new FussIK(innen, freieStrecke);
+    this.ik = new FussIK(innen, freieStrecke); this.setzt = null;
     this.ueber = new Uebergang(innen, this.oberBasis);   // weiche Übergänge zwischen allen Bewegungen
     this.mitGier = 0;                  // so weit dreht die Hüfte mit, wenn der Oberkörper weiter ausholt als die Taille reicht
     this.haltLauf = 0;                 // Anteil Laufen für die Haltung der Waffe, geglättet
@@ -587,8 +596,26 @@ export class Held {
     const halter = new T.Group(); halter.rotation.x = -Math.PI / 2;
     this.huelle.updateMatrixWorld(true);
     const ws = r.getWorldScale(new T.Vector3()); halter.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
-    r.add(halter);
+    if (/^Griff_/.test(r.name)) halter.userData.gross = halter.scale.x * (this._kn.WristR?.scale.x || 1);
+    r.add(halter); this.halterStellen(halter);
     return halter;
+  }
+  // Waffen behalten ihre Größe, wenn die Hände die der Klasse annehmen; Schwert und Säbel liegen tief in der Faust
+  halterStellen(halter) {
+    const u = halter.userData; if (!u.gross) return;
+    halter.scale.setScalar(u.gross / (this._kn.WristR?.scale.x || 1));
+    const l = halter.parent.name === 'Griff_R' && GRIFFLAGE[this.klasse56]; halter.position.set(0, 0, 0);
+    if (l) halter.position.set(l[0], l[1], l[2]).multiplyScalar(halter.scale.x).applyQuaternion(halter.quaternion);
+  }
+  // Hände der Klasse (griffe.js): Größe und Finger um die Waffe. Auch mitten im Spiel beim Wechsel der Klasse
+  haende(klasse) {
+    handGroesse(this.innen, klasse); this.griff = new Griff(this.innen, klasse);
+    for (const w of Object.values(this.waffen)) for (const h of [w.halter, ...Object.values(w.neben)]) if (h) this.halterStellen(h);
+  }
+  // Hält die Hand gerade ihre Waffe? Im lockeren Stand steht das Gewehr am Fuß, dort greift der Clip selbst
+  haeltWaffe() {
+    const w = this.waffen[this.klasse56 === 'schuetze' ? 'muskete' : 'schwert'];
+    return !!w && w.halter.visible && w.obj.parent === w.halter && !(this.klasse56 === 'schuetze' && /_(Locker|Ab|Auf)$/.test(this.einmal?.name || this.haltung?.name || ''));
   }
   waffeAn(name, obj, rahmen) {
     const halter = this.halterBauen(rahmen);
@@ -609,6 +636,8 @@ export class Held {
     w.obj.position.set(lage ? lage[0] : 0, lage ? lage[1] : 0, lage ? lage[2] : 0);
     for (const h of Object.values(w.neben)) if (h) h.visible = w.halter.visible;
   }
+  // Arme und Hände liegen beim Zeichnen vor der Kleidung (Tiefenlagen), die Waffen darin also auch
+  waffenVor() { if (this.kontakte?.length) for (const w of Object.values(this.waffen)) w.obj.traverse(o => { if (o.isMesh) o.geometry = waffenLage(o.geometry, T); }); }
   waffeZeigen(namen) { for (const [n, w] of Object.entries(this.waffen)) { w.halter.visible = namen.includes(n); for (const h of Object.values(w.neben)) if (h) h.visible = w.halter.visible; } }
 
   // Haltung der oberen Hälfte: schleife = Clip läuft weiter, sonst festes Bild bei zeit; voll = im Stand auch die Beine; null löst sie
@@ -663,7 +692,7 @@ export class Held {
   einmalStop(weg = 0.12) { if (this.einmal) { this.einmal.weg = weg; this.einAus.push(this.einmal); this.einmal = null; } }
   // An einem neuen Platz sofort in Haltung stehen (Wiederkehr), nichts blendet aus der alten Lage herüber
   neuStellen() {
-    this.einmalStop();
+    this.einmalStop(); this.setzt?.neu();
     for (const x of [...this.einAus, ...this.haltAus]) x.w = 0;
     if (this.haltung) this.haltung.w = 1;
     for (const k of Object.keys(this.gewichte)) this.gewichte[k] = k === 'stand' ? 1 : 0;
@@ -751,8 +780,9 @@ export class Held {
   // grund: { welt, ohne, fuss } für die Füße am Hang; klettert: zieht sich gerade an einer Kante hoch
   // rueck: Anteil rückwärts zur Blickrichtung (nur bei fester Blickrichtung, z. B. beim Zielen)
   // richtung: Laufrichtung gegen den festen Blick (rad, + = links, 0 = vorwärts) beim Zielen, Zuschlagen und Umkreisen; null = Blick folgt dem Lauf
+  // haelt: losgelassen, bremst bis zum Stehen; will: der Spieler lenkt gerade in eine Richtung
   // dash: Luft-Dash läuft (steuerung.luftDash); wasser: Wassertiefe an den Füßen in m (Waten ab 0,35 m, voll ab 0,65 m)
-  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false, dash = false, wasser = 0, richtung = null }) {
+  bild(dt, { tempo, amBoden, steigt, ereignis = null, fall = 0, grund = null, klettert = false, rueck = 0, rutscht = false, dash = false, wasser = 0, richtung = null, haelt = false, will = false }) {
     const g = this.gang;
     this.rutschen(dt, rutscht);
     if (ereignis === 'doppel') this.ruck = 0.22;
@@ -788,9 +818,11 @@ export class Held {
     }
 
     // Gang-Mischung nach Tempo: Stand, Gehen, Laufen, Sprint; rückwärts statt vorwärts
-    const zielStand = 1 - Math.min(1, tempo / 0.9);
+    // Kehrt er mitten im Lauf um, ist er kurz fast am Stehen: die Beine laufen durch, der Körper bleibt im Lauf
+    this.imLauf = tempo > 2.2 ? 0.3 : Math.max(0, (this.imLauf || 0) - dt); const kehrt = will && amBoden && this.imLauf > 0 ? 3.4 : 0, tg = Math.max(tempo, kehrt);
+    const zielStand = kehrt ? 0 : haelt ? 1 - klemm((tempo - 0.4) / 2.4, 0, 1) : 1 - Math.min(1, tempo / 0.9);   // beim Bremsen richtet er sich schon auf
     // stufen [m/s]: bis dahin nur Gehen, ab da nur Laufen (langsame Gegner); sonst wie beim Helden
-    const [vG, vL] = this.gangNamen.stufen || [W.gehen, W.laufen], t = klemm((tempo - vG) / Math.max(0.1, vL - vG), 0, 1);
+    const [vG, vL] = this.gangNamen.stufen || [W.gehen, W.laufen], t = klemm((tg - vG) / Math.max(0.1, vL - vG), 0, 1);
     const s = g.rennen.u ? klemm((tempo - W.laufen) / Math.max(0.1, W.rennen - W.laufen), 0, 1) : 0;
     // Kampfgang bei festem Blick; geradeaus im vollen Sprint bleibt der Sprint
     const kf = this.kampf && /^(Walk|Run)/.test(this.gangNamen.gehen) && richtung != null && !(Math.abs(richtung) < 0.45 && tempo > W.laufen * 1.15) ? 1 : 0;
@@ -895,7 +927,7 @@ export class Held {
     // Haltung
     const hz = this.haltung;
     if (hz) {
-      hz.t += dt * hz.tempo;
+      hz.t = tempo > 1.2 && hz.lauf === 0 && /_Locker$/.test(hz.name) ? 0 : hz.t + dt * hz.tempo;   // nach dem Lauf beginnt das ruhige Stehen von vorn, nicht mitten in einer Geste
       const d = hz.o.getClip().duration || 1;
       const zeit = hz.schleife ? hz.t % d : hz.zeit;
       hz.o.time = zeit; if (hz.u) hz.u.time = zeit;
@@ -975,7 +1007,7 @@ export class Held {
       if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     if (this._roh) for (const r of this._roh) { r.k.quaternion.copy(r.q); r.k.position.copy(r.p); }
-    this.mixer.update(dt);
+    this.griff?.vor(); this.mixer.update(dt);
     this._roh ||= [...new Set([...Object.values(this._kn), ...this.ueber.k.map(k => k.o)])].filter(Boolean).map(k => ({ k, q: new T.Quaternion(), p: new T.Vector3() }));
     for (const r of this._roh) { r.q.copy(r.k.quaternion); r.p.copy(r.k.position); }
     this.buchArmBild(dt, restO);
@@ -984,11 +1016,16 @@ export class Held {
     if (ds.frisch) { const neu = -ds.wirk * ds.winkel; this.huelle.rotation.y += neu - ds.gegen; ds.gegen = neu; ds.frisch = false; }
     if (dw > 0) this.oberBasis.quaternion.normalize().premultiply(_q.setFromAxisAngle(OBEN_ACHSE, ds.winkel * (ds.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0)))));
     this.mitdrehen(dt);
-    this.uebergaenge(dt);
+    this.uebergaenge(dt); if (!this.weitWeg) this.gewehrGleiten();
+    if (this.griff && !this.weitWeg) this.griff.nach(dt, this.haeltWaffe());
     this.oberkoerper(dt);
     if (amBoden && !klettert && !rutscht && restU > 0.3) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil) * klemm((restU - 0.3) / 0.6, 0, 1), this.gehWinkel * kw + this.mitGier);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);
+    // Anhalten: ein Fuß nach dem anderen (nachsetzen.js), nur bei Helden und nur, solange kein Hieb und kein Sprung die Beine führt
+    const fu = this.klasse56 && !this.weitWeg ? this.setzt ||= new Nachsetzen(this.ik, this.huelle) : null;
+    fu?.bild(dt, tempo, haelt, amBoden && !klettert && !rutscht && !this.sprung && !this.landung && dw < 0.3 && this.watW < 0.5 && !(this.einmal?.voll && !this.einmal.fertig));
     if (!this.weitWeg) this.ik.schliessen(rutscht, dt);
+    fu?.merken(dt);
     this.zielen(dt);
     this.kopfBlick(dt);
     this.ladestockBild();
@@ -999,7 +1036,9 @@ export class Held {
     // Gewicht beim Anlaufen und Bremsen: der Körper kippt kurz in die Beschleunigung (höchstens gut 5°), dann richtet er sich auf
     const beschl = dt > 1e-4 && amBoden && !rutscht && !klettert && this.tempoAlt != null ? klemm((tempo - this.tempoAlt) / dt, -30, 30) : 0;
     this.tempoAlt = tempo;
-    this.lehne += (klemm(beschl * 0.008, -0.09, 0.1) * (kw > 0.5 ? Math.cos(this.gehWinkel) : 1) - this.lehne) * Math.min(1, dt * (Math.abs(beschl) > 3 ? 11 : 6));
+    // Als Feder: nach dem Bremsen schwingt der Körper noch einmal leicht nach vorn, statt auf der Stelle einzufrieren
+    const lz = klemm(beschl * 0.0065, -0.1, 0.12) * (kw > 0.5 ? Math.cos(this.gehWinkel) : 1), ld = Math.min(dt, 0.05);
+    this.lehneV = (this.lehneV || 0) + ((lz - this.lehne) * 150 - (this.lehneV || 0) * 14) * ld; this.lehne = klemm(this.lehne + this.lehneV * ld, -0.12, 0.14);
     this.ruck = Math.max(0, this.ruck - dt * 0.9);
     this.neiger.rotation.z = 0;
     this.neiger.rotation.x = this.neigung + this.ruck + this.lehne;
@@ -1036,6 +1075,15 @@ export class Held {
     const eil = e && !e.fertig && e.t < 0.3 ? klemm((0.12 - e.ein) / 0.08, 0, 1) : 0, sprung = (this.sprung && this.sprung.t < 0.25) || (this.landung && this.landung.t < 0.3);
     U.eile.o = eil; U.eile.u = sprung ? Math.max(eil, 0.7) : eil;
     if (this.weitWeg) U.neu(); else U.bild(dt, this.drehStand.gegen || 0);
+  }
+
+  // Gewehr zwischen Lauf und lockerem Stand: Gemischt flog es quer neben der Hand vorbei. So gleitet es durch die rechte Faust, von der
+  // Laufhaltung (Hand am Kolbenhals) bis zum abgestellten Gewehr (Hand unter der Mündung). Die Clips _Ab und _Auf führen es selbst
+  gewehrGleiten() {
+    const g = this.klasse56 === 'schuetze' && this.innen && (this._gewehr ??= this.innen.getObjectByName('Griff_Gewehr') || null);
+    if (!g || /_(Ab|Auf)$/.test(this.einmal?.name || '')) return;
+    const G = GLEITEN, w = klemm(_v.copy(g.position).sub(G.lauf).dot(G.weg) / G.weg.lengthSq(), 0, 1), an = klemm(Math.min(w, 1 - w) / 0.06, 0, 1);
+    if (an > 0) g.position.lerp(_v.set(0, G.von + (G.bis - G.von) * w, 0).applyQuaternion(g.quaternion).negate().add(G.faust), an);
   }
 
   // Kampfgang: Gewichte der Richtungs-Clips für this.gehWinkel; liefert den Takt (Doppelschritte/s), bei dem die Füße stehen

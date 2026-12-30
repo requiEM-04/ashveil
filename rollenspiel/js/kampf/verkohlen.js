@@ -6,15 +6,16 @@
 // emissive der Materialien bleibt nutzbar (Element-Kante beim Treffer: m.emissive.setRGB wie bisher).
 // Einbau: new Verkohlen(wurzel) VOR dem Sammeln der Materialien; brennen(dauer) beim Anzünden; schritt(dt) je Bild; zuruecksetzen() beim Wiederkehren.
 import * as T from 'drei';
-import { rauschTextur } from './feuer.js?v=n0.133';
-import { figurDurchsicht } from '../durchsicht.js?v=n0.133';
+import { rauschTextur } from './feuer.js?v=n0.134';
+import { figurDurchsicht } from '../durchsicht.js?v=n0.134';
+import { nurGesicht } from '../gespraechslicht.js?v=n0.134';
 const { uniform, float, vec3, smoothstep, abs, max, texture3D, positionLocal, materialColor, materialEmissive, time, normalView, positionViewDirection } = T.TSL;
 
 // Aufleuchten beim Treffer: Glut läuft an den Kanten entlang, die Fläche bleibt Stoff und Fleisch. Vorher stand der ganze Körper einen Augenblick
 // als flache rote Schablone da. Gerechnet wird mit m.emissive (Farbe × Stärke je Bild)
 const trefferKante = () => { const f = float(1).sub(abs(normalView.dot(positionViewDirection))); return f.mul(f).mul(f).mul(2.4).add(0.015); };
 const randLicht = () => { const f = float(1).sub(abs(normalView.dot(positionViewDirection))); return f.mul(f).mul(f); };
-export function trefferGlut(mat) { if (!mat.emissiveNode) { mat.emissiveNode = materialEmissive.mul(trefferKante()); mat.needsUpdate = true; } return mat; }
+export function trefferGlut(mat) { if (!mat.emissiveNode || nurGesicht(mat)) { mat.emissiveNode = materialEmissive.mul(trefferKante()); mat.needsUpdate = true; } return mat; }
 
 // gemeinsam für alle Körper, je Element setzen: VERKOHLEN.glut.value.setRGB(...E.koerperGlut); VERKOHLEN.dunkel.value = E.verkohlen; VERKOHLEN.kruste.value = E.art === 'feuer' ? 1 : 0
 export const VERKOHLEN = { glut: uniform(new T.Color().setRGB(1.0, 0.22, 0.05)), dunkel: uniform(0.82), kruste: uniform(1), hell: uniform(1.3) };

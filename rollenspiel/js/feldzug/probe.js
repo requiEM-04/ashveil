@@ -1,6 +1,6 @@
 // Proben im Gespräch und an Spuren: 2W6 + Wert gegen ein Ziel, mit den 3D-Würfeln des Kartenspiels (js/wuerfel.js, dort stumm; Töne: wurfTon). Im Kampf wird nie gewürfelt.
-import { spiele } from '../kampf/toene_datei.js?v=n0.133';
-import { bereich } from './stand.js?v=n0.133';
+import { spiele } from '../kampf/toene_datei.js?v=n0.134';
+import { bereich } from './stand.js?v=n0.134';
 let laden = null;
 // Die Würfel samt eigenem three.js kommen erst, wenn ein Gespräch eine Probe anbietet; ohne sie bleiben die Zahlen
 export const vorladen = () => laden ||= import('../../../js/wuerfel.js?v=2.13.3').catch(e => { console.warn('Würfel fehlen, es bleiben die Zahlen', e); laden = null; return null; });
@@ -38,7 +38,10 @@ export class ProbeBild {
     const brett = el.querySelector('.gp-brett'); brett.hidden = !M;
     if (M) {
       try {
-        this.brett ||= new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen'));
+        if (!this.brett) {
+          const B = this.brett = new M.Wuerfelbrett(el.querySelector('canvas'), el.querySelector('.gp-zahlen')), fuer = B.kameraFuer;
+          B.kameraFuer = (spanne, ...a) => fuer.call(B, Math.max(spanne, 2.9 * B.kam.aspect), ...a);   // flaches Bild (Handy quer): auch in der Höhe Platz, sonst fehlt den Würfeln die obere Hälfte
+        }
         await schuetteln(); if (nr !== this.nr) return false;
         await new Promise(r => {
           const z = this.brett.werfen({ werte: p.w, design: bereich('held').wuerfel || M.STANDARD_DESIGN, f: 1, krit: p.krit, patzer: p.patzer }); wurfTon(this.brett.wuerfel.slice(0, p.w.length));

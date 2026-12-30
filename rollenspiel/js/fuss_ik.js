@@ -103,6 +103,10 @@ export class FussIK {
       u.subVectors(B, A); w.subVectors(C, B);
       const a = u.length(), b = w.length(), voll = (a + b) * 0.999, ab = voll * 0.97, eng = (a + b) * 0.3; u.divideScalar(a); w.divideScalar(b);
       let soll = v.subVectors(Z, A).length(), fest = folgt === 0;
+      // Zieht der Fuß beim Losrennen dicht unter der Hüfte durch (Mischung zweier Gänge), geht er tiefer durch: sonst klappt der Oberschenkel in einem Bild herum
+      const nah = (a + b) * 0.42, flach = Math.hypot(v.x, v.z) / nah;
+      const tief = (nah * Math.exp(-0.9 * flach * flach) + v.y) * klemm((luecke - 0.03) / 0.07, 0, 1);
+      if (tief > 0.002) { v.y -= tief; soll = v.length(); fest = false; }
       const raus = eng * Math.exp(-0.6 * (soll / eng) ** 2) * klemm((luecke - 0.05) / 0.15, 0, 1);
       if (raus > 0.002) { v.addScaledVector(quer, i ? -raus : raus); soll = v.length(); fest = false; }
       const d = soll <= ab ? soll : voll - (voll - ab) * Math.exp((ab - soll) / (voll - ab));

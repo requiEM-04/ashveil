@@ -9,11 +9,11 @@
 //       tu wirkt nur beim ersten Mal, mit immer jedes Mal; einmal: verschwindet danach. marke: fester Name für das Gedächtnis
 //       probe: ein Wurf, nur einmal je Feldzug, danach geht es zu gut oder schlecht. dann: Name einer Handlung (aktionen), wenn das Gespräch zu ist
 import * as T from 'drei';
-import { DURCHSICHT } from '../durchsicht.js?v=n0.133';
-import { PROBEN } from './lage.js?v=n0.133';
-import { Gesten } from './gesten.js?v=n0.133';
-import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.133';
-import { GespraechKamera } from './gespraech_kamera.js?v=n0.133';
+import { DURCHSICHT } from '../durchsicht.js?v=n0.134';
+import { PROBEN } from './lage.js?v=n0.134';
+import { Gesten } from './gesten.js?v=n0.134';
+import { ProbeBild, aussicht, wuerfeln, vorladen } from './probe.js?v=n0.134';
+import { GespraechKamera } from './gespraech_kamera.js?v=n0.134';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const wert = (x, L) => typeof x === 'function' ? x(L) : x;
@@ -187,5 +187,8 @@ export class Gespraech {
     const A = this.an; if (A) for (const f of Object.values(A.rollen)) if (!f.nach) this.figurBild(f, dt);   // Gegner haben keinen eigenen Haken
     if (A) this.kamera.folgen(this.kopf(A.sprecher || A.wer || 'du'), dt);
     this.kamera.bild(dt);
+    // Der Held steht oft dicht neben der Linse: dann lag er als gerasterter Schatten über dem halben Bild
+    const h = this.k.held, K = this.kamera, weg = !!A && A.sprecher !== 'du' && K.w > 0.55 && !K.schuss?.punkt && Math.hypot(K.k.position.x - h.huelle.position.x, K.k.position.z - h.huelle.position.z) < 1.5;
+    if (h.innen.visible === weg) h.innen.visible = !weg;
   }
 }

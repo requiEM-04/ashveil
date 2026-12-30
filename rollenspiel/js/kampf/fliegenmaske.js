@@ -6,15 +6,15 @@
 // Zustände: ruht → steigt → gehen ↔ faust | fegen | schlange | wirbel | speere; faellt (liegt am Boden); bricht; tot
 // marker.boss: { art, p, blick, feld: { x0, x1, z0, z1 } (Brücke, längs beliebig), wach, boden (feste Höhe in der Mitte, wenn die Karte das Flussbett zeigt), woelbung (Abfall je m² längs) }
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.133';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.133';
-import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.133';
-import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.133';
-import { LICHT_GRUND } from './teilchen.js?v=n0.133';
-import { Schwarmleib } from './schwarmleib.js?v=n0.133';
+import * as toene from './toene_datei.js?v=n0.134';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.134';
+import { R, GRUPPE_GEGNER } from '../physik.js?v=n0.134';
+import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.134';
+import { LICHT_GRUND } from './teilchen.js?v=n0.134';
+import { Schwarmleib } from './schwarmleib.js?v=n0.134';
 
 export const W = {
-  titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 2100, mehrSpieler: 0.6, zweite: 0.48, xp: 550, greift: 1.7,   // greift: auch wer auf der Brüstung steht (1 m), wird getroffen
+  titel: 'Die Fliegenmaske', ruht: 'sinkt zurück zwischen die toten Fliegen', leben: 2600, mehrSpieler: 0.6, zweite: 0.48, xp: 550, greift: 1.7,   // greift: auch wer auf der Brüstung steht (1 m), wird getroffen
   auge: 210, kiefer: 190, teilBruch: 0.05, schwarm: 300, holz: 0.45, anteil: 0.12, kern: 1.15, kernTief: 1.4, kugel: 1.25, zauber: 1.25, gift: 0.75, brand: 1.0,
   frisst: { feuer: 1.8, wasser: 1.7, gift: 0.9 }, reicht: 3.1, gehen: 2.7, fern: 5.2, drehen: 2.6, pause: [1.5, 0.9],
   blind: 0.6,   // ohne beide Augen steht ihr Ziel um so viel früher fest

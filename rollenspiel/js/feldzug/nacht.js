@@ -1,10 +1,10 @@
 // Was ein Vorzeichen auf der gerufenen Insel tut (ruf.js sagt, welche ruft; Zahlen in heim_daten.js, ZEICHEN; Namen und Sätze in texte/heim.js).
 // heim.js lässt es laufen, solange die Insel nicht gebrochen ist.
 import * as T from 'drei';
-import { ZEICHEN } from './heim_daten.js?v=n0.133';
-import { ELEMENTE } from '../kampf/elemente.js?v=n0.133';
-import { JETZT, elementJetzt } from '../kampf/elementfarben.js?v=n0.133';
-import * as toene from '../kampf/toene_datei.js?v=n0.133';
+import { ZEICHEN } from './heim_daten.js?v=n0.134';
+import { ELEMENTE } from '../kampf/elemente.js?v=n0.134';
+import { JETZT, elementJetzt } from '../kampf/elementfarben.js?v=n0.134';
+import * as toene from '../kampf/toene_datei.js?v=n0.134';
 
 const zw = ([a, b]) => a + Math.random() * (b - a);
 

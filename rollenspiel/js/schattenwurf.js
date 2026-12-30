@@ -2,7 +2,8 @@
 // (Ebene SCHATTEN_EBENE, die Kamera zeichnet sie nicht). Einzeln wären es 20 bis 40 Zeichenaufrufe je Schattenbild, so sind es 2 bis 8;
 // darum standen die Teile auf „leicht“ früher ganz ohne Schatten im Gras und die Sonne schien durch Dächer.
 import * as T from 'drei';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.133';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.134';
+import { LUFT } from './himmel.js?v=n0.134';
 
 const KACHEL = 48;          // Kantenlänge einer Kachel in m; der Schattenbereich der Sonne ist 64 m breit
 const VOLL_BIS = 900;       // bis so viele Dreiecke wirft die volle Form, darüber die grobe Stufe
@@ -34,11 +35,19 @@ function form(netze) {
       if (a !== b && b !== c && a !== c) ziel.push(a, b, c);
     }
   }
-  return { orte, einfach, doppelt, hoch: oben - unten };
+  // Dreiecke am Fuß: nur sie werfen auch von der Sonnenseite. Weiter oben bliebe sonst kein Licht, das durch Kirchenfenster in den Hof fällt
+  const fuss = []; for (let i = 0; i < einfach.length; i += 3) if (Math.min(...[0, 1, 2].map(j => orte[einfach[i + j] * 3 + 1])) < unten + FUSS) fuss.push(einfach[i], einfach[i + 1], einfach[i + 2]);
+  return { orte, einfach, doppelt, fuss, hoch: oben - unten };
 }
 
 // Ein schlichter Stoff je Seitigkeit für alle Inseln (die Farbe sieht niemand)
 let STOFF = null;
+// Die Karte hält sonst nur die Rückseiten der Mauern (gegen Schattenflimmern). Am Fuß einer Mauer lag die Rückseite damit fast auf dem Boden, und
+// durch die Zugabe gegen Flimmern schien dort ein goldener Streifen Sonne in Räume und Gänge. Darum dazu die Sonnenseiten, eine Handbreit vom
+// Licht weg geschoben: Entlang des Lichts ändert das den Umriss nicht, und beleuchtete Flächen liegen nicht in ihrem eigenen Schatten
+const TIEFER = 0.22, FUSS = 2.6;
+let VORN = null;
+const vorn = () => { if (!VORN) { VORN = new T.MeshBasicNodeMaterial({ side: T.FrontSide, shadowSide: T.FrontSide, name: 'schattenwurf_vorn' }); VORN.castShadowPositionNode = T.TSL.positionLocal.sub(LUFT.gestirn.mul(TIEFER)); } return VORN; };
 const stoffe = () => STOFF ||= [T.FrontSide, T.DoubleSide].map(side => new T.MeshBasicMaterial({ side, name: 'schattenwurf' }));
 
 export class Schattenwurf {
@@ -62,7 +71,7 @@ export class Schattenwurf {
   _setzen(f, m) {
     const ort = Math.floor(m.elements[12] / KACHEL) + ',' + Math.floor(m.elements[14] / KACHEL);
     const spiegel = m.determinant() < 0;
-    [f.einfach, f.doppelt].forEach((ecken, seite) => {
+    [f.einfach, f.doppelt, f.fuss].forEach((ecken, seite) => {
       if (!ecken.length) return;
       const k = ort + ',' + seite;
       let K = this.kacheln.get(k);
@@ -83,7 +92,7 @@ export class Schattenwurf {
       g.setAttribute('position', new T.Float32BufferAttribute(K.orte, 3));
       g.setIndex(K.ecken);
       g.computeBoundingSphere();
-      const netz = new T.Mesh(g, stoffe()[K.seite]);
+      const netz = new T.Mesh(g, K.seite === 2 ? vorn() : stoffe()[K.seite]);
       netz.name = 'schattenwurf'; netz.castShadow = true; netz.receiveShadow = false; netz.layers.set(SCHATTEN_EBENE);
       netz.matrixAutoUpdate = false;
       gruppe.add(netz); n += K.ecken.length / 3;

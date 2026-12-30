@@ -1,6 +1,6 @@
 // Physik mit Rapier: feste Körper des Geländes und die Figurensteuerung (kinematische Kapsel mit Character Controller).
 import RAPIER from 'rapier';
-import './fassung.js?v=n0.133';   // liegt dieses Modul doppelt vor (gemischte Fassungen), bliebe R leer
+import './fassung.js?v=n0.134';   // liegt dieses Modul doppelt vor (gemischte Fassungen), bliebe R leer
 
 export let R = null;
 
@@ -264,13 +264,23 @@ export class Plattform {
 // Strahl schlüpft durch Fugen und lässt die Nahebene in die Wand ragen. zweite: weitere Welt nur für Abfragen (kamerawand.js).
 // Steckt die Kugel am Anfang schon in etwas und bewegt sich davon weg, zählt das nicht (sonst klebte die Kamera fest).
 const KUGELN = new Map(), DREH0 = { x: 0, y: 0, z: 0, w: 1 };
-export function freieKugel(welt, a, r, max, rad, ohne, zweite = null) {
+export function freieKugel(welt, a, r, max, rad, ohne, zweite = null, streng = false) {
   let k = KUGELN.get(rad); if (!k) KUGELN.set(rad, k = new R.Ball(rad));
   const p = { x: a.x, y: a.y, z: a.z }, v = { x: r.x, y: r.y, z: r.z };
   let t = max;
   const h = welt.castShape(p, DREH0, v, k, 0, max, false, undefined, NUR_WELT, ohne);
   if (h) t = Math.min(t, h.time_of_impact ?? h.timeOfImpact);
-  if (zweite) { const h2 = zweite.castShape(p, DREH0, v, k, 0, max, false); if (h2) t = Math.min(t, h2.time_of_impact ?? h2.timeOfImpact); }
+  if (zweite) {
+    const h2 = zweite.castShape(p, DREH0, v, k, 0, max, false); let t2 = h2 ? h2.time_of_impact ?? h2.timeOfImpact : max;
+    // Die Sichtform ragt über den Kasten hinaus, an dem der Held steht: Lehnt er an einer Säule, berührt die Kugel sie schon am Anfang.
+    // Das zählte als Wand, und die Kamera saß ihm im Kampf im Kopf. Dann mit einer kleinen Kugel fragen und den Rand abziehen
+    // (streng: nicht. Im Gespräch gilt ein Zeltpfosten an der Wange als zu, sonst stünde die Kamera hinter der Stoffbahn daneben)
+    if (t2 < 0.02 && !streng) {
+      const fein = KUGELN.get(0.05) || (KUGELN.set(0.05, new R.Ball(0.05)), KUGELN.get(0.05)), h3 = zweite.castShape(p, DREH0, v, fein, 0, max, false);
+      t2 = h3 ? Math.max(0, (h3.time_of_impact ?? h3.timeOfImpact) - (rad - 0.05)) : max;
+    }
+    t = Math.min(t, t2);
+  }
   return t;
 }
 

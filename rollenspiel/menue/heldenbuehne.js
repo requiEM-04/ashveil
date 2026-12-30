@@ -5,14 +5,14 @@
 // die Körper je Element (Raben, Glas, Aasblume, Wal, Kathedrale, Herz) stehen in gestalten_buehne.js.
 // Alles hängt an this.zeit und den Schrittweiten, nichts am Zufall des Augenblicks: gleiche Zeit, gleiches Bild (für Filme und Prüfungen).
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.133';
-import { ELEMENT56 } from '../js/element56_daten.js?v=n0.133';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.133';
-import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.133';
-import { Gestalten } from './gestalten_buehne.js?v=n0.133';
-import { Darsteller, buehnenClips } from './darsteller.js?v=n0.133';
-import { mimikAn, mimikRegler } from './mimik.js?v=n0.133';
-import { figurLicht } from './figurlicht.js?v=n0.133';
+import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.134';
+import { ELEMENT56 } from '../js/element56_daten.js?v=n0.134';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.134';
+import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.134';
+import { Gestalten } from './gestalten_buehne.js?v=n0.134';
+import { Darsteller, buehnenClips } from './darsteller.js?v=n0.134';
+import { mimikAn, mimikRegler } from './mimik.js?v=n0.134';
+import { figurLicht } from './figurlicht.js?v=n0.134';
 
 const _v = new THREE.Vector3(), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
@@ -143,9 +143,11 @@ export class HeldenBuehne extends ProfilHeld {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
       const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb';
-      const [g, stoff] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.133').catch(() => null)]), f = await this.figurBauen(true);
+      const [g, stoff, kontakt] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.134').catch(() => null), import('../js/kontakt56.js?v=n0.134').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
-      const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], halter: null };
+      const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], kontakte: [], halter: null };
+      // Kleidung weicht Beinen und Armen aus, Tiefenlagen wie im Spiel (js/kontakt56.js)
+      const weichen = (o, k = null) => { if (kontakt && o.geometry.attributes._lage) for (const m of [].concat(o.material)) kontakt.kontaktEinbauen(m, { value: (k || kontakt.NICHTS).wert }); };
       if (element) elementVorbereiten(g.scene);
       const miene = mimikRegler();
       const quelle = [], kn = { ...f.knochen }; g.scene.traverse(o => { if (o.isSkinnedMesh && !/_LOD\d$/.test(o.name)) quelle.push(o); });
@@ -156,6 +158,7 @@ export class HeldenBuehne extends ProfilHeld {
       for (const o of quelle) {
         const n = new THREE.SkinnedMesh(o.geometry, o.material); n.name = o.name; n.frustumCulled = false; n.castShadow = n.receiveShadow = true; n.bind(sk, o.bindMatrix.clone());
         for (const m of [].concat(o.material)) { m.envMapIntensity = 1; frontEinbauen(m, this.front, !!element); figurLicht(m); } n.visible = false; f.ziel.add(n); A.teile.push(n);
+        const k = kontakt?.kontaktFuer(n); if (k) A.kontakte.push(k); weichen(n, k);
       }
       if (mimikAn(A.teile, miene)) A.miene = miene;
       if (stoff) {   // nur die eigenen Stoffknochen: die der anderen Hülle hängen am selben Skelett
@@ -163,7 +166,7 @@ export class HeldenBuehne extends ProfilHeld {
         A.tuecher = stoff.tuecherFinden(f.innen); for (const [o, t] of fremd) o.userData.tuch = t;
       }
       A.halter = await this.waffeAn(klasse, element).catch(e => (console.warn('Bühne: Waffe fehlt', e), null));
-      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); } }); }
+      if (A.halter) { if (element) { elementVorbereiten(A.halter.userData.szene); A.szenen.push(A.halter.userData.szene); } A.halter.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) frontEinbauen(m, this.front, !!element); if (kontakt) o.geometry = kontakt.waffenLage(o.geometry, THREE); weichen(o); } }); }
       if (element) for (const s of A.szenen) elementStellen(s, 0);
       A.zeigen = an => { for (const n of A.teile) n.visible = an; if (A.halter) A.halter.visible = an; if (an) A.oben = true; }; A.zeigen(false);
       return A;
@@ -191,7 +194,7 @@ export class HeldenBuehne extends ProfilHeld {
     if (this.alt) { this.wechselT = 0; this.wechselZu = null; this.ton('verbergen', { pegel: 0.35 }); await new Promise(ok => { this.wechselZu = ok; this.start(); }); if (nr !== this.nr) return false; }
     const war = !!this.alt; this.alt?.zeigen(false); this.neu?.zeigen(false); this.neu = null; this.art = null; this.lade = this.ladeSoll = 0; this.tat = null;
     const f = this.figur; this.jetzt = klasse; this.alt = A; f.innen.scale.setScalar(f.skala * A.groesse); A.zeigen(true);
-    this.drehteller.rotation.y = 0; this.dar = new Darsteller(f, this.drehteller, clips); this.hinstellen(); this.dar.bild(0); if (war) this.dar.gruessen(0.5);
+    this.drehteller.rotation.y = 0; this.handStellen(klasse); this.dar = new Darsteller(f, this.drehteller, clips); this.hinstellen(); this.dar.bild(0); if (war) this.dar.gruessen(0.5);
     this.wechselT = 0.5; this.gewaehlt = 0; this.drehung = 0; this.schwung = 0; this.stoffLauf(A, 1.2); this.raeumen(); this.start(); return true;
   }
   geste() { this.dar?.gruessen(); }
@@ -201,7 +204,7 @@ export class HeldenBuehne extends ProfilHeld {
     const p = ['Hips', 'Hips', 'FootL', 'FootR'].map(n => v(n) || v(n.replace(/([LR])$/, '.$1'))).filter(Boolean), m = p.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / p.length); f.innen.position.set(-m.x, 0, -m.z);
     this.winkel = 0.30; this.drehteller.rotation.y = this.winkel; this.drehteller.updateMatrixWorld(true); this.brustRuhe = (v('Chest') || m).y;
   }
-  stoffLauf(A, dt) { if (!A?.tuecher.length) return; this.drehteller.updateMatrixWorld(true); for (const t of A.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60, 0.0); }
+  stoffLauf(A, dt) { if (!A?.tuecher.length && !A?.kontakte.length) return; this.drehteller.updateMatrixWorld(true); for (const t of A.tuecher) for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) t.bild(1 / 60, 0.0); for (const k of A.kontakte) k.bild(); }
 
   // ---------- Element ----------
   // Vorschau: Licht, Irrlicht und Fugen nehmen die Farbe an, die Figur bleibt neutral; ihre neue Hülle lädt schon

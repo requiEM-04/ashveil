@@ -3,12 +3,13 @@
 // Brückenpfeiler über dem Wasser, Gewölbe unter den Bögen, Torbögen, Mauerkronen. Dort steckte die Kamera bis zu 6 s in der Mauer
 // (Spielvideo 16.12.). Diese Welt hält die echten Dreiecke (Detailstufe 1) und stößt nur die Kamera; Held und Gegner merken nichts.
 // Gebaut wird nach und nach, was in der Nähe des Helden liegt (höchstens ein paar Teile je Bild), Fernes fällt wieder weg.
-import { R } from './physik.js?v=n0.133';
+import { R } from './physik.js?v=n0.134';
 
 const NAH = 24, FERN = 34, JE_BILD = 3;
 
 // Ecken und Dreiecke aller Netze einer Art im Rahmen des Teils (Matrix je Netz schon eingerechnet)
-function netzDaten(netze) {
+// ab: nur Dreiecke, die ganz über dieser Höhe liegen (m im Rahmen des Teils)
+function netzDaten(netze, ab) {
   let nv = 0, ni = 0;
   for (const n of netze) { const p = n.geo.attributes.position; if (!p) continue; nv += p.count; ni += n.geo.index ? n.geo.index.count : p.count; }
   const pos = new Float32Array(nv * 3), idx = new Uint32Array(ni);
@@ -27,17 +28,19 @@ function netzDaten(netze) {
     if (ix) for (let i = 0; i < ix.count; i++) idx[k++] = basis + ix.getX(i);
     else for (let i = 0; i < p.count; i++) idx[k++] = basis + i;
   }
-  return { pos, idx };
+  if (ab === undefined) return { pos, idx };
+  const oben = []; for (let i = 0; i < ni; i += 3) if (pos[idx[i] * 3 + 1] > ab && pos[idx[i + 1] * 3 + 1] > ab && pos[idx[i + 2] * 3 + 1] > ab) oben.push(idx[i], idx[i + 1], idx[i + 2]);
+  return { pos, idx: new Uint32Array(oben) };
 }
 
 export class KameraWaende {
-  // arten: [{ liste: [{ x, y, z, dreh, gr }], netze: [{ geo, m }], r }]
+  // arten: [{ liste: [{ x, y, z, dreh, gr }], netze: [{ geo, m }], r, ab }]
   constructor(arten) {
     this.welt = new R.World({ x: 0, y: 0, z: 0 });
     this.plaetze = [];
     for (const a of arten) {
       let daten = null;
-      const holen = () => (daten ??= netzDaten(a.netze));
+      const holen = () => (daten ??= netzDaten(a.netze, a.ab));
       for (const t of a.liste) this.plaetze.push({ t, r: a.r * (t.gr || 1), holen, c: null });
     }
     this.geaendert = false;

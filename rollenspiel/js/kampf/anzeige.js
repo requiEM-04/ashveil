@@ -1,4 +1,4 @@
-import { KLASSEN } from './klassen_daten.js?v=n0.133';
+import { KLASSEN } from './klassen_daten.js?v=n0.134';
 
 // Zeichen der Fähigkeiten (einfache Linien). Feuer: Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen).
 // Dunkle Blitze: Gabelblitz (Blitz teilt sich), Blitzsprung (Blitz mit Pfeil), Gewitter (Wolke mit Blitz)
@@ -169,9 +169,10 @@ export class Kampfanzeige {
     setzStil(this.schmerzEl, 'opacity', this.weh.toFixed(3));
     schalt(this.gefallen, 'an', z.tot);
   }
-  schmerz(staerke) { this.weh = Math.min(1, Math.max(this.weh, staerke)); }
+  schmerz(staerke) { this.ortWeg(); this.weh = Math.min(1, Math.max(this.weh, staerke)); }
   // Kreuz am Fadenkreuz: der Schlag oder Schuss hat gesessen, rot: der Gegner fällt
   treffer(faellt = false) {
+    this.ortWeg();
     const t = this.trefferEl ??= document.querySelector('#fadenkreuz .treffer'); if (!t) return;
     t.classList.toggle('faellt', faellt); t.classList.remove('an'); void t.getBoundingClientRect(); t.classList.add('an');
   }
@@ -184,6 +185,12 @@ export class Kampfanzeige {
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
     const dauer = m.ort ? 5400 : 2800; this.meldungBis = performance.now() + dauer;   // so lange steht sie (hud.css); am Handy warten Untertitel darauf
     clearTimeout(this.meldungUhr); this.meldungUhr = setTimeout(() => this.meldungEl.classList.remove('an'), dauer + 50);
+  }
+
+  // Beginnt der Kampf schon beim Ankommen, macht der Name der Insel Platz: er lag sonst über Namen und Schadenszahlen der Gegner
+  ortWeg() {
+    const m = this.meldungEl; if (!m.classList.contains('ort') || !m.classList.contains('an')) return;
+    const o = getComputedStyle(m).opacity; clearTimeout(this.meldungUhr); m.classList.remove('an'); m.animate([{ opacity: o }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }); this.meldungBis = performance.now() + 320;
   }
 
   // Taste k ist neu gelernt: der Kreis glüht auf und schlägt eine Zeit lang, bis er einmal gedrückt wurde

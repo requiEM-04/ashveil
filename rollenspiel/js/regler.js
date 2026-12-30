@@ -1,6 +1,6 @@
 // Regler-Tafel (Tab): alle Werte für Bewegung, Sprung, Kamera und Figur direkt im Spiel einstellen.
 // Änderungen wirken sofort und bleiben im Browser gespeichert. "Werte kopieren" legt sie als Text in die Zwischenablage.
-import { W, STANDARD, speichern, zuruecksetzen } from './werte.js?v=n0.133';
+import { W, STANDARD, speichern, zuruecksetzen } from './werte.js?v=n0.134';
 
 const GRUPPEN = [
   ['Bewegung', [
@@ -9,6 +9,7 @@ const GRUPPEN = [
     ['gehen', 'Gehen (X)', 0.8, 5, 0.1, 'm/s'],
     ['beschleunigung', 'Anlaufen', 5, 120, 1, 'm/s²'],
     ['bremsen', 'Bremsen', 5, 120, 1, 'm/s²'],
+    ['wenden', 'Richtungswechsel', 5, 120, 1, 'm/s²'],
     ['drehen', 'Drehen zur Laufrichtung', 3, 45, 0.5, ''],
     ['luftkontrolle', 'Lenken in der Luft', 0, 1.5, 0.05, ''],
   ]],

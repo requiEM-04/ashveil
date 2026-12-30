@@ -1,7 +1,7 @@
 // Schneefall (Region 3, regionen.js stimmung.schneefall): Flocken in einem Kasten um die Kamera, alles rechnet die Grafikkarte, ein Netz, ein Aufruf.
 //   menge  0 … 1  wie viele Flocken fallen     wind  Richtung und Tempo in m/s     asche  0 … 1  Asche statt Schnee, so viele davon glühen noch
 import * as T from 'drei';
-import { LUFT } from '../himmel.js?v=n0.133';
+import { LUFT } from '../himmel.js?v=n0.134';
 
 const KASTEN = [34, 15, 34], ASCHE = [26, 13, 26];   // Asche fällt dichter um den Helden
 

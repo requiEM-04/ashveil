@@ -45,7 +45,7 @@ export const REGIONEN = [
     // offen: nach dem ersten Akt führt der Reisewagen im Lager hierher (feldzug/wadi.js); false: die Region ist nur über die Adresse zu erreichen
     id: 'wadi', titel: 'Wadi Zahir', akt: 'Akt II', inseln: ['11', '12', '13', '14', '15', '16'], trocken: true, offen: true,
     // Faktoren je Insel für alle Gruppen: der Held kommt mit Talenten, Ausrüstung und Tränken aus dem ersten Akt (staerke an einer Gruppe geht vor)
-    gegner: { 11: { leben: 1.1, schaden: 1.1 }, 12: { leben: 1.25, schaden: 1.25 }, 13: { leben: 1.2, schaden: 1.2 }, 14: { leben: 1.25, schaden: 1.25 }, 15: { leben: 1.25, schaden: 1.25 }, 16: { leben: 1.3, schaden: 1.3 } },
+    gegner: { 11: { leben: 1.1, schaden: 1.2 }, 12: { leben: 1.25, schaden: 1.42 }, 13: { leben: 1.22, schaden: 1.38 }, 14: { leben: 1.28, schaden: 1.42 }, 15: { leben: 1.28, schaden: 1.45 }, 16: { leben: 1.35, schaden: 1.48 } },
     tal: { boden: -5, hoehe: 6, dichte: 0.003 },   // Staub steht im Tal
     stimmung: {
       11: { farbe: '#dba45c', nachtFarbe: '#3d4fa6', abend: '#c9743f', tag: 0.4, nacht: 0.34, wolken: -0.3 },   // Der erste Brunnen: Ocker und Gold, nachts Indigo
@@ -72,7 +72,7 @@ export const REGIONEN = [
     // Der Kaltfjord (dritte Region): zugefrorener Fjord, langer Winter. schnee: Schnee liegt auf allem, was nach oben zeigt (werkstoffe.js), Eis spiegelt den Himmel (elbfurt.js).
     // offen seit der Reise über das Meer (feldzug/nord.js, reise.js)
     id: 'fjord', titel: 'Kaltfjord', akt: 'Akt III', inseln: ['21', '22', '23', '24', '25', '26'], trocken: true, schnee: true, offen: true,
-    gegner: { 21: { leben: 1.3, schaden: 1.3 }, 22: { leben: 1.35, schaden: 1.3 }, 23: { leben: 1.35, schaden: 1.3 }, 24: { leben: 1.35, schaden: 1.3 }, 25: { leben: 1.4, schaden: 1.35 }, 26: { leben: 1.45, schaden: 1.35 } },
+    gegner: { 21: { leben: 1.3, schaden: 1.36 }, 22: { leben: 1.35, schaden: 1.38 }, 23: { leben: 1.35, schaden: 1.38 }, 24: { leben: 1.35, schaden: 1.38 }, 25: { leben: 1.4, schaden: 1.42 }, 26: { leben: 1.45, schaden: 1.42 } },
     tal: { boden: -1, hoehe: 5, dichte: 0.0035 },   // Eisnebel über dem Fjord
     // polar: Dämmerung statt Tag (tageszeit.js); nordlicht: Stärke, nordFarben: Saum und Strahlen; schneefall: Flocken (kampf/schneefall.js)
     stimmung: {

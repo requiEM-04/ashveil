@@ -7,24 +7,24 @@
 // marker.boss: { art, p, blick, mitte: [x, z], radius (Hof), wach, saeulen: [[x, z, r], …], becken: [[x, y, z, r], …] (Wasser zum Trinken, darf fehlen) }
 // Zustände: ruht → steigt → gehen ↔ hieb | kreisel | strahl | platsch | regen | holen → trinken; taumeln, bricht; tot
 import * as T from 'drei';
-import { R, OHNE_GEGNER } from '../physik.js?v=n0.133';
-import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.133';
-import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.133';
-import { Wasser, wasserSorte } from './wasser.js?v=n0.133';
-import { Lachen, GISCHT, DUNST, BRUEHE } from './faulwasser.js?v=n0.133';
+import { R, OHNE_GEGNER } from '../physik.js?v=n0.134';
+import { Riese, V, r2, wd, klemm, glatt } from './riese.js?v=n0.134';
+import { RiesenPose, kurvenFuellen, feder } from './riesenpose.js?v=n0.134';
+import { Wasser, wasserSorte } from './wasser.js?v=n0.134';
+import { Lachen, GISCHT, DUNST, BRUEHE } from './faulwasser.js?v=n0.134';
 
 export const W = {
-  titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 2200, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9, greift: 3.4,   // greift: so hoch über dem Hof (Schutttreppe, Beckenrand) erreicht er einen, der dort steht
+  titel: 'Der Wasserträger', ruht: 'beugt sich wieder über seinen Eimer', leben: 2850, mehrSpieler: 0.6, zweite: 0.45, xp: 500, gross: 1.15, trab: 9, greift: 3.4,   // greift: so hoch über dem Hof (Schutttreppe, Beckenrand) erreicht er einen, der dort steht
   schlauch: 250, schlauchTeil: 0.05, leib: 0.5, kern: 1.2, kernTief: 1.5, gift: 0.75, kugel: 1.25, zauber: 1.3, brand: 0.9,
   reicht: 3.0, gehen: 1.75, leichter: 0.14, drehen: 1.15, nah: 3.0, trittTon: 'wtraeger_tritt', trittTief: 0,
   steigt: { dauer: 3.8, schrei: 2.0 },
-  hieb: { min: 2.8, weite: 8.6, warn: 1.2, ziel: 0.55, r: 1.9, schaden: 21, wucht: 2.4, dauer: 2.7, pause: 4, lache: [1.5, 6] },
-  kreisel: { weite: 6.2, warn: 1.55, schwung: 1.15, innen: 2.7, aussen: 6.0, schaden: 23, wucht: 2.8, dauer: 3.7, pause: 8 },
-  strahl: { min: 3.2, weite: 13, warn: 1.55, dauer: 4.3, laeuft: 1.75, bogen: 0.36, laenge: 12.5, breite: 0.75, schaden: 5, takt: 0.26, wucht: 0.5, pause: 11, lache: [1.7, 7] },
-  platsch: { weite: 5.6, warn: 1.25, vor: 1.5, ort: 1.7, r: 2.9, schaden: 28, wucht: 2.8, welle: 9, tempo: 9, von: 2.2, bis: 11.5, breite: 1.0, liegt: 2.9, dauer: 4.3, pause: 12 },
-  regen: { min: 5, warn: 1.3, dauer: 3.2, fall: 0.85, takt: 0.26, r: 1.5, schaden: 14, wucht: 1.2, tropfen: 4, pause: 14, lache: [1.2, 4.5] },
+  hieb: { min: 2.8, weite: 8.6, warn: 1.2, ziel: 0.55, r: 1.9, schaden: 27, wucht: 2.4, dauer: 2.7, pause: 4, lache: [1.5, 6] },
+  kreisel: { weite: 6.2, warn: 1.55, schwung: 1.15, innen: 2.7, aussen: 6.0, schaden: 30, wucht: 2.8, dauer: 3.7, pause: 8 },
+  strahl: { min: 3.2, weite: 13, warn: 1.55, dauer: 4.3, laeuft: 1.75, bogen: 0.36, laenge: 12.5, breite: 0.75, schaden: 7, takt: 0.26, wucht: 0.5, pause: 11, lache: [1.7, 7] },
+  platsch: { weite: 5.6, warn: 1.25, vor: 1.5, ort: 1.7, r: 2.9, schaden: 36, wucht: 2.8, welle: 9, tempo: 9, von: 2.2, bis: 11.5, breite: 1.0, liegt: 2.9, dauer: 4.3, pause: 12 },
+  regen: { min: 5, warn: 1.3, dauer: 3.2, fall: 0.85, takt: 0.26, r: 1.5, schaden: 18, wucht: 1.2, tropfen: 4, pause: 14, lache: [1.2, 4.5] },
   trinken: { ab: 0.8, dauer: 5.4, von: 1.0, bis: 4.6, heilt: 0.028, stoert: 75, pause: 24, mal: 3, weg: 7 },
-  taumeln: 2.9, bricht: { dauer: 3.6, auf: 1.35 }, platzen: { r: 2.6, schaden: 9, lache: [3.0, 13] }, lache: { schaden: 4, takt: 0.5, ihm: 15 },
+  taumeln: 2.9, bricht: { dauer: 3.6, auf: 1.35 }, platzen: { r: 2.6, schaden: 12, lache: [3.0, 13] }, lache: { schaden: 5, takt: 0.5, ihm: 15 },
 };
 const ZUSTAND = ['ruht', 'steigt', 'gehen', 'hieb', 'kreisel', 'strahl', 'platsch', 'regen', 'holen', 'trinken', 'taumeln', 'bricht', 'tot'];
 const SCHLAEUCHE = ['schlauch_l', 'schlauch_r', 'schlauch_h'], TIEFE = { schlauch_l: 0.78, schlauch_r: 0.73, schlauch_h: 0.85 };

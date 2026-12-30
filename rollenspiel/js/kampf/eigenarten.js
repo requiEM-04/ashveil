@@ -2,7 +2,7 @@
 // ein Wert der angelegten Sachen (gaben.wert), ohne ihn geschieht nichts. klassen.js ruft die Haken an seinen Treffer-Stellen auf.
 // Regeln: Gegen Mitspieler zählt keine. Was eine Eigenart selbst anrichtet, löst keine weitere aus (innen). Zeiten laufen in Weltzeit.
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.133';
+import * as toene from './toene_datei.js?v=n0.134';
 
 const GOLD = '#ffd9a0', NACH = new Set(['dot', 'brand', 'gift', 'blut']);   // läuft nach: kein eigener Schlag
 const LAEUTEN = { je: 8, r: 3.4 }, SERIE = { voll: 10, bis: 3 }, NACHZUG = 2.5, STAUB = 1, WACHS = { dauer: 5, pause: 12 }, STAND = 0.45, RABE = 8, SPRUNG = 6, NOT = 40;

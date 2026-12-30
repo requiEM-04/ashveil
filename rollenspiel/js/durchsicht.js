@@ -4,6 +4,7 @@
 // und höher als seine Füße (der Boden, auf dem er steht, bleibt). Weich zum Rand hin, gerastert statt durchsichtig: kein Sortieren,
 // keine neuen Schatten. Der Sonnenschatten der Teile bleibt unverändert.
 import * as T from 'drei';
+import { gesichtBinden } from './gespraechslicht.js?v=n0.134';
 
 const { uniform, vec2, vec4, float, smoothstep, fract, dot, length, max, screenCoordinate, positionView, positionWorld, cameraProjectionMatrix, cameraViewMatrix, bool } = T.TSL;
 
@@ -16,6 +17,7 @@ const U = {
   fahrt: uniform(0),                      // Kamerafahrt (Ulti): kein Kreis um den Helden, aber was dicht vor die Linse gerät, weicht früher
   figur: uniform(0),                      // Figuren dicht vor der Linse auflösen: an
   figurNah: uniform(new T.Vector2(0.45, 0.95)),   // bis hier ganz weg, ab hier ganz da (m)
+  davor: uniform(new T.Vector2(0.3, 0.9)),   // so weit muss etwas vor dem Helden liegen, damit es weicht: ab hier, von hier an ganz (m)
   vorn: uniform(0),                       // Handy: Figuren und Fangarme zwischen Kamera und Held aufrastern
 };
 const RADIUS = 0.3;          // Halbmesser des Kreises in Bildhöhe (−1..1 = 2)
@@ -38,7 +40,7 @@ function bauen() {
   // dazu alles, was dicht vor der Linse hängt (Video 0:34: Äste eines kahlen Baums um die Kamera, dick und schwarz über dem ganzen Bild)
   // und bei der Ulti Laub, durch das die Kamera fährt (Friedhof, 25.12.: ein Blatt über dem halben Bild)
   const nah = float(1).sub(smoothstep(U.fahrt.mul(0.6).add(0.3), U.fahrt.mul(0.9).add(0.8), positionView.z.negate())).mul(max(U.an, U.fahrt));
-  const a = max(float(1).sub(smoothstep(RADIUS * 0.5, RADIUS, vonBrust(positionView))).mul(smoothstep(0.5, 1.3, davor)).mul(U.an), nah)
+  const a = max(float(1).sub(smoothstep(RADIUS * 0.5, RADIUS, vonBrust(positionView))).mul(smoothstep(U.davor.x, U.davor.y, davor)).mul(U.an), nah)
     .mul(smoothstep(U.fussY.add(0.25), U.fussY.add(0.6), positionWorld.y));
   maske = rauschen().greaterThanEqual(a.mul(0.92));   // 8 % bleiben als Andeutung stehen
 }
@@ -67,7 +69,7 @@ export function figurDurchsicht(mat, gegner = false) {
   }
   GESEHEN.add(mat);
   if (!mat.isNodeMaterial) mat.customProgramCacheKey = () => 'figur' + i;   // three vergleicht maskNode dort nicht, sonst bekäme der Gegner den Shader des Helden
-  mat.maskNode = figurMasken[i]; mat.maskShadowNode = OHNE; mat.needsUpdate = true;
+  gesichtBinden(mat); mat.maskNode = figurMasken[i]; mat.maskShadowNode = OHNE; mat.needsUpdate = true;
 }
 
 // Fangarme und andere Körper mit eigener Eckpunkt-Rechnung (wasser.js): welt = ihr Punkt in der Welt. Am Laptop nichts
@@ -75,10 +77,13 @@ export const vornMaske = welt => HANDY_AN ? rauschen().greaterThanEqual(vornWeg(
 
 export const DURCHSICHT = { aus: false, vorn: HANDY_AN, U };   // für Prüfungen (Vergleich mit und ohne)
 const _v = new T.Vector3();
+let eng = 0;
 // je Bild: wo der Held steht; aus in der Ego-Sicht und ohne Held; bei Kamerafahrten (fahrt) nur, was dicht vor der Linse hängt
-export function durchsichtBild(kamera, fuss, an, ego = false, fahrt = false) {
+export function durchsichtBild(kamera, fuss, an, ego = false, fahrt = false, saeule = false) {
   U.figur.value = 1;
-  if (ego) U.figurNah.value.set(0.34, 0.46); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben
+  if (ego) U.figurNah.value.set(0.34, 0.46); else if (DURCHSICHT.aus) U.figurNah.value.set(0.3, 0.5); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben. Im Gespräch (aus) rückt die Kamera bis auf einen Meter heran, da bleibt jeder ganz
+  // Säule direkt im Rücken des Helden (kamera.js schmal): Sie steht ihm fast an der Schulter und muss trotzdem weichen
+  eng += ((saeule ? 1 : 0) - eng) * 0.2; U.davor.value.set(0.3 - 0.15 * eng, 0.9 - 0.4 * eng);
   if (DURCHSICHT.aus) an = fahrt = false;
   U.an.value = an ? 1 : 0; U.fahrt.value = fahrt ? 1 : 0; U.fussY.value = fuss.y; U.vorn.value = DURCHSICHT.vorn ? 1 : 0;
   if (!an) return;
