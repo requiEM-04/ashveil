@@ -176,14 +176,14 @@ export class Kampfanzeige {
     const t = this.trefferEl ??= document.querySelector('#fadenkreuz .treffer'); if (!t) return;
     t.classList.toggle('faellt', faellt); t.classList.remove('an'); void t.getBoundingClientRect(); t.classList.add('an');
   }
-  // { text, unter, ort }: ort = Name der Insel beim Ankommen, bleibt länger stehen
+  // { text, unter, ort }: ort = Name der Insel beim Ankommen, bleibt länger stehen. Lange Hinweise auch, je nach Länge bis 5,5 s
   meldung(m) {
     if (!m) return;
     this.meldungEl.classList.toggle('ort', !!m.ort);
     this.meldungEl.querySelector('b').textContent = m.text;
     this.meldungEl.querySelector('span').textContent = m.unter || '';
     this.meldungEl.classList.remove('an'); void this.meldungEl.offsetWidth; this.meldungEl.classList.add('an');
-    const dauer = m.ort ? 5400 : 2800; this.meldungBis = performance.now() + dauer;   // so lange steht sie (hud.css); am Handy warten Untertitel darauf
+    const dauer = m.ort ? 5400 : Math.max(2800, 1400 + 48 * (m.unter || '').length); this.meldungEl.style.animationDuration = dauer + 'ms'; this.meldungBis = performance.now() + dauer;   // so lange steht sie (hud.css); am Handy warten Untertitel darauf
     clearTimeout(this.meldungUhr); this.meldungUhr = setTimeout(() => this.meldungEl.classList.remove('an'), dauer + 50);
   }
 

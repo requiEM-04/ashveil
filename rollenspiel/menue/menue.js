@@ -686,6 +686,7 @@ async function start() {
     const dt = Math.min(0.1, Math.max(1 / 240, roh)); alt = t;
     if (S.aus) return;
     if (!document.hidden && !S.halt) {
+      if (mess.kleiner) { mess.kleiner = false; groesse(); }   // vor dem Zeichnen: Danach geändert, wäre die Leinwand ein Bild lang leer und der einfarbige Menügrund blitzte auf
       bild(t, dt);   // Vorschau bewusst stumm (Rückmeldung 07.12.: beim Anklicken gar nichts)
       kantenLesen(t);
       // Dynamische Auflösung: unter ~42 B/s Auflösung schrittweise senken (bis 55 %)
@@ -695,7 +696,7 @@ async function start() {
           mess.summe += roh; mess.n++;
           if (mess.n >= 45) {
             const mittel = mess.summe / mess.n; mess.n = 0; mess.summe = 0;
-            if (mittel > 1 / 42 && aufloesung > 0.56) { aufloesung = Math.max(0.55, aufloesung * 0.82); groesse(); mess.ruhe = 1.0; }
+            if (mittel > 1 / 42 && aufloesung > 0.56) { aufloesung = Math.max(0.55, aufloesung * 0.82); mess.kleiner = true; mess.ruhe = 1.0; }
           }
         }
       }

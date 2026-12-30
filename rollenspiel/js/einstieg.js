@@ -502,7 +502,7 @@ async function menue({ zurueck = false } = {}) {
   symbol.addEventListener('click', () => {
     const mit = !kontoName() ? 'Als Gast fängst du dort neu an. Mit einem Konto kommt dein Held mit.'
       : ['da', 'leer', 'offen', 'wahl'].includes(FK?.lage()) ? 'Melde dich dort einmal an, dann kommen Held und Feldzug mit.' : 'Melde dich dort einmal an. Held und Werte kommen mit, der Feldzug beginnt neu.';
-    HANDY.melden('Ohne Leisten spielen', `Tippe im Browser auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Von dort startet Ashveil im ganzen Bild. ${mit}`, [['Verstanden', null]]).querySelector('small').remove();
+    HANDY.melden('Ohne Leisten spielen', `Tippe im Browser auf „Teilen“ (in Safari meist hinter den drei Punkten) und dann auf „Zum Home-Bildschirm“. Von dort startet Ashveil im ganzen Bild. ${mit}`, [['Verstanden', null]]).querySelector('small').remove();
   });
   tafel.querySelector('[data-quellen]').addEventListener('click', () => tafelZeigen('quellen'));
   tafel.querySelector('[data-vorspiel]').addEventListener('click', async () => { klangWecken(); try { const A = await auftaktHolen(); await A.nurVorspiel(); } catch (e) { console.warn('Vorspiel', e); } });

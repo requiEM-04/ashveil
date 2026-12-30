@@ -1118,7 +1118,7 @@ async function start() {
     kam.folgen(dt, fz); feldzug?.kamera(dt);
     wind.bild(dt, eingabe.gefangen && !kam.kino ? Math.min(1, ((kam.tempoSicht || 0) + (kam.stossSicht || 0)) / 8) : 0);
     held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino) && !(kam.kopfNah && !kam.kino));
-    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot && (!kam.eng || kam.saeule), kam.egoIst > 0.05, !!kam.kino && kam.egoIst < 0.5, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
+    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot && (!kam.eng || kam.saeule), kam.egoIst > 0.05, !!kam.kino && !kam.eng, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
     kanteBild(grafik.kamera, fz, grafik.himmel, kam.egoIst > 0.3 || DURCHSICHT.aus ? 0 : 1);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);
