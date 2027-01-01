@@ -1,4 +1,5 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
+// Zweite Seite: das Totenbuch (totenbuch.js), wen er schon besiegt hat.
 import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.136';
 import { liste } from './auftraege.js?v=n0.136';
 import { RAENGE, HOECHSTER, RUF } from './heim_daten.js?v=n0.136';
@@ -6,13 +7,14 @@ import { ortsname } from './ort.js?v=n0.136';
 import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.136';
 import { titel, wirkung } from './sachen.js?v=n0.136';
 import { regionVon } from '../regionen.js?v=n0.136';
+import { STUDIERT } from './totenbuch_daten.js?v=n0.136';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
-const BILDER = new URL('../../menue/laden/klein/', import.meta.url).href;
+const BILDER = new URL('../../menue/laden/klein/', import.meta.url).href, TOTE = new URL('../../menue/totenbuch/', import.meta.url).href;
 
 export class Tagebuch {
   constructor(k, lage, { trinken, vonVorn }) {
-    Object.assign(this, { k, lage, trinken, vonVorn }); this.ort = document.querySelector('[data-reiter-inhalt="tagebuch"] .tagebuch'); this.pause = document.getElementById('pause'); this.war = false; this.sicher = false; this.rang = k.heim || 0;   // rang: Heimsuchung, die zum Reisen gewählt ist (heim.js), 0 = wie sonst
+    Object.assign(this, { k, lage, trinken, vonVorn }); this.ort = document.querySelector('[data-reiter-inhalt="tagebuch"] .tagebuch'); this.pause = document.getElementById('pause'); this.war = false; this.sicher = false; this.seite = 'tage'; this.wen = null; this.rang = k.heim || 0;   // rang: Heimsuchung, die zum Reisen gewählt ist (heim.js), 0 = wie sonst
     if (!this.ort) return;
     // J öffnet und schließt; nimmt J gerade eine Einladung an (netz/tafel.js), hat die Vorrang
     addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.target.matches?.('input, textarea')) setTimeout(() => { if (!e.defaultPrevented) this.umschalten(); }); });
@@ -21,6 +23,8 @@ export class Tagebuch {
       if (e.target.closest('[data-ruf]')) { this.reisen('ruf'); return; }
       const h = e.target.closest('[data-heim]')?.dataset.heim; if (h) { this.rang = +h; this.ziel = null; this.warum = ''; this.fuellen(); return; }
       const t = e.target.closest('[data-tat]')?.dataset.tat; if (t) this.tat(t);
+      const s = e.target.closest('[data-seite]')?.dataset.seite; if (s) { this.seite = s; this.wen = null; this.fuellen(); return; }
+      const w = e.target.closest('[data-wen]')?.dataset.wen; if (w != null) { this.wen = this.wen === w ? null : w; this.fuellen(); this.ort.querySelector('.tb-wen')?.scrollIntoView({ block: 'nearest' }); }
     });
   }
   umschalten() {
@@ -53,9 +57,34 @@ export class Tagebuch {
     t.append(el('p', 'tb-lohn', (r.da ? '' : `Dazu ${RUF.splitter} Aschesplitter und ${RUF.taler} Taler. `) + (N.bis ? `${N.zahl} von ${N.bis} Nächten bis: ${N.beute}` : `${N.zahl} Nächte gebrochen`)));
     d.append(b, t); return d;
   }
+  // Totenbuch: je Region eine Reihe Bilder; wer angetippt ist, steht groß darüber
+  totenbuch(regionen) {
+    const alle = regionen.flatMap(r => r.liste), teile = [], x = alle.find(y => y.da && y.id === this.wen), bild = y => { const b = el('img'); b.src = TOTE + y.id + '.webp?v=n0.136'; b.alt = ''; b.loading = 'lazy'; b.draggable = false; return b; };
+    const studiert = alle.filter(y => y.studiert).length; teile.push(el('p', 'tb-stand', `${alle.filter(y => y.da).length} von ${alle.length} kennst du` + (studiert ? ` · ${studiert} studiert` : '')));
+    if (x) {
+      const d = el('section', 'tb-wen' + (x.studiert ? ' studiert' : '')), t = el('div'); t.append(el('h3', '', x.name), el('p', 'tb-wer', x.wer), el('p', 'tb-rat', x.rat));
+      if (x.viele) {
+        const b = el('div', 'tb-balken'), i = el('i'); i.style.width = Math.min(100, x.siege / x.viele * 100) + '%'; b.append(i);
+        t.append(b, el('p', 'tb-siege', x.studiert ? `${x.siege} besiegt. Studiert: Du triffst diese Gegner ${Math.round(STUDIERT * 100)} % härter` : `${x.siege} von ${x.viele} besiegt, dann triffst du diese Gegner ${Math.round(STUDIERT * 100)} % härter`));
+      } else t.append(el('p', 'tb-siege', x.siege > 1 ? `${x.siege} Mal ${x.lebt ? 'bezwungen' : 'besiegt'}` : x.lebt ? 'Bezwungen' : 'Besiegt'));
+      d.append(bild(x), t); teile.push(d);
+    }
+    for (const r of regionen) {
+      const d = el('div', 'tb-tote'), g = el('div', 'tb-koepfe'); d.append(el('h3', '', r.titel), g);
+      for (const y of r.liste) {
+        const b = el('button', 'tb-kopf' + (y.da ? '' : ' fremd') + (y.studiert ? ' studiert' : '') + (y === x ? ' an' : '')); b.type = 'button'; b.disabled = !y.da; if (y.da) b.dataset.wen = y.id;
+        b.append(bild(y), el('span', '', y.da ? y.name : 'Noch unbekannt')); if (y.da && y.viele) b.append(el('small', '', y.siege ? String(y.siege) : '')); g.append(b);
+      }
+      teile.push(d);
+    }
+    return teile;
+  }
   fuellen() {
     if (!this.ort) return;
-    const L = this.lage, teile = [], A = liste(L), hundert = x => Math.round(x * L.verfall * 400);
+    const buch = this.k.dienste.totenbuch?.() || [], reiter = el('div', 'tb-seiten');
+    if (buch.length) for (const [s, n] of [['tage', 'Feldzug'], ['tote', 'Totenbuch']]) { const b = el('button', this.seite === s ? 'an' : '', n); b.type = 'button'; b.dataset.seite = s; b.setAttribute('aria-pressed', this.seite === s); reiter.append(b); }
+    if (buch.length && this.seite === 'tote') { this.ort.replaceChildren(reiter, ...this.totenbuch(buch)); return; }
+    const L = this.lage, teile = buch.length ? [reiter] : [], A = liste(L), hundert = x => Math.round(x * L.verfall * 400);
     const ruf = this.k.dienste.heim?.ruf(); if (ruf) teile.push(this.rufTafel(ruf));
     const auftraege = el('div', 'tb-auftraege');
     if (!A.length) auftraege.append(el('p', 'tb-leer', 'Noch kein Auftrag. Sprich im Lager mit dem Feldherrn.'));

@@ -22,7 +22,7 @@ export function gemeinsam(k) {
         const war = lag.has(g); lag.set(g, t); if (!t) { schon.delete(g); eigene.delete(g); continue; }
         if (!war || da < ANKUNFT || !andere() || zustand.tot) continue;
         const rest = Math.round(g.w.leben + g.w.xp - (schon.get(g) || 0)); if (rest > 0) zustand.erfahrung(rest);
-        if (!eigene.has(g)) k.dienste.beute?.(g);
+        if (!eigene.has(g)) { k.dienste.beute?.(g); k.dienste.gefallen?.(g); }
       }
       const tot = !!B()?.besiegt; if (tot === bossLag) return; bossLag = tot;
       if (tot && da > ANKUNFT && andere() && !bossIch) zustand.erfahrung([B(), B().gf, B().traeger, B().maske, B().koloss].map(x => x?.W?.xp).find(Boolean) || SIEG);

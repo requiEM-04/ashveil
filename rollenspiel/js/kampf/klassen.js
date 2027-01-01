@@ -190,7 +190,7 @@ export class Faehigkeiten {
   // Schaden n durch Talente, Ausrüstung und Heldenwerte (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
   mehr(n, ziel, art) {
     const F = this.w.steuerung.fuss, Z = this.w.zustand;
-    let f = this.gaben.schaden({ art, weite: Math.hypot(F.x - ziel.p.x, F.z - ziel.p.z), gross: !!(ziel.w?.boss || ziel.w?.standhaft), leben: Z ? Z.leben / Z.max : 1 });
+    let f = this.gaben.schaden({ art, weite: Math.hypot(F.x - ziel.p.x, F.z - ziel.p.z), gross: !!(ziel.w?.boss || ziel.w?.standhaft), leben: Z ? Z.leben / Z.max : 1, wen: ziel.art });
     if (this.gaben.hat('sc_ruecken') && art === 'hieb' && ziel.blick != null) {
       const p = this.w.steuerung.fuss, dx = p.x - ziel.p.x, dz = p.z - ziel.p.z;
       if (Math.sin(ziel.blick) * dx + Math.cos(ziel.blick) * dz < -0.5 * Math.hypot(dx, dz)) f *= 1.3;
