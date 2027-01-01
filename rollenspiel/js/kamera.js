@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.135';
-import { freieKugel } from './physik.js?v=n0.135';
-import { RUHE } from './ruhe.js?v=n0.135';
+import { W } from './werte.js?v=n0.136';
+import { freieKugel } from './physik.js?v=n0.136';
+import { RUHE } from './ruhe.js?v=n0.136';
 
 const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0), OBEN = new T.Vector3(0, 1, 0), KLEBT = 0.9;   // KLEBT: näher als so (m) an den Helden gedrückt, zeigt eine Kamerafahrt nur Wand
 
@@ -74,7 +74,8 @@ export class Verfolger {
   }
   kinoEnde() { if (!this.kino) return; this.kino = null; this.kinoAus = { t: 0, p: this.k.position.clone(), q: this.k.quaternion.clone() }; }
   kinoBild(dt) {
-    const K = this.kino; K.t += dt;
+    const K = this.kino; if (K.foto) { K.foto(dt); return true; }   // Fotomodus (feldzug/foto.js)
+    K.t += dt;
     const P = K.punkte; let i = 0;
     while (i < P.length - 1 && K.t >= P[i + 1][0]) i++;
     if (i >= P.length - 1) { this.kinoEnde(); return false; }

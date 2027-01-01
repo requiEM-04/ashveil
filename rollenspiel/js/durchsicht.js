@@ -4,7 +4,7 @@
 // und höher als seine Füße (der Boden, auf dem er steht, bleibt). Weich zum Rand hin, gerastert statt durchsichtig: kein Sortieren,
 // keine neuen Schatten. Der Sonnenschatten der Teile bleibt unverändert.
 import * as T from 'drei';
-import { gesichtBinden } from './gespraechslicht.js?v=n0.135';
+import { gesichtBinden } from './gespraechslicht.js?v=n0.136';
 
 const { uniform, vec2, vec4, float, smoothstep, fract, dot, length, max, screenCoordinate, positionView, positionWorld, cameraProjectionMatrix, cameraViewMatrix, bool } = T.TSL;
 
@@ -81,7 +81,8 @@ let eng = 0;
 // je Bild: wo der Held steht; aus in der Ego-Sicht und ohne Held; bei Kamerafahrten (fahrt) nur, was dicht vor der Linse hängt
 export function durchsichtBild(kamera, fuss, an, ego = false, fahrt = false, saeule = false) {
   U.figur.value = 1;
-  if (ego) U.figurNah.value.set(0.34, 0.46); else if (DURCHSICHT.aus) U.figurNah.value.set(0.3, 0.5); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben. Im Gespräch (aus) rückt die Kamera bis auf einen Meter heran, da bleibt jeder ganz
+  if (DURCHSICHT.foto) { an = fahrt = false; U.figurNah.value.set(0.06, 0.1); }   // Fotomodus: nichts weicht, auch ganz nah nicht
+  else if (ego) U.figurNah.value.set(0.34, 0.46); else if (DURCHSICHT.aus) U.figurNah.value.set(0.3, 0.5); else U.figurNah.value.set(0.45, 0.95);   // aus den Augen des Helden: Kragen und Kapuze weg, Arme und Waffe bleiben. Im Gespräch (aus) rückt die Kamera bis auf einen Meter heran, da bleibt jeder ganz
   // Säule direkt im Rücken des Helden (kamera.js schmal): Sie steht ihm fast an der Schulter und muss trotzdem weichen
   eng += ((saeule ? 1 : 0) - eng) * 0.2; U.davor.value.set(0.3 - 0.15 * eng, 0.9 - 0.4 * eng);
   if (DURCHSICHT.aus) an = fahrt = false;

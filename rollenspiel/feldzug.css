@@ -154,3 +154,33 @@ body.im-schluss > :is(#hud, #anzeige, #feldzugRand, #zielzeile) { visibility: hi
 #heim b { font: 400 18px/1.2 var(--display); letter-spacing: .05em; color: #f0dfd0; text-shadow: 0 1px 4px #000; } #heim span { font: 400 16px/1.25 var(--serif); color: #dccfbd; text-shadow: 0 1px 4px #000; }
 #heim.gebrochen { border-color: var(--gold); } body.gefangen:not(.im-gespraech, .im-schluss, .tafel-offen) #heim { display: grid; } .heimgesucht #feldzugRand { display: none; }
 #laden.heim .lb-bild { filter: sepia(1) saturate(3.4) hue-rotate(-38deg) brightness(.6) contrast(1.12); }
+
+/* Totenbuch: zweite Seite des Tagebuchs (js/feldzug/totenbuch.js). Je Region die Gegner als Bilder, der gewählte groß darüber */
+.tb-seiten { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.tb-seiten button { min-height: 42px; padding: .35rem .5rem; font: 400 17px/1.15 var(--display); letter-spacing: .04em; color: var(--text); background: rgba(12, 13, 13, .42); border: 1px solid rgba(139, 150, 112, .22); cursor: pointer; transition: border-color .2s, background .2s; }
+.tb-seiten button:is(:hover, :focus-visible) { outline: none; border-color: var(--rand-hell); }
+.tb-seiten button.an { color: #f0e2c8; border-color: rgba(176, 141, 60, .6); background: linear-gradient(180deg, rgba(58, 46, 20, .55), rgba(20, 17, 10, .5)); }
+.tagebuch .tb-stand { text-align: center; font-style: italic; color: var(--gold-hell); }
+.tb-koepfe { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: .55rem; }
+.tb-kopf { position: relative; display: block; padding: 0; overflow: hidden; aspect-ratio: 4 / 5; border: 1px solid rgba(139, 150, 112, .26); background: #070909; color: var(--knochen); text-align: left; cursor: pointer; transition: border-color .2s; }
+.tb-kopf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .9; transition: opacity .25s, transform .5s; }
+.tb-kopf::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 6, 7, 0) 55%, rgba(5, 6, 7, .92)); }
+.tb-kopf span { position: absolute; left: .5rem; right: .5rem; bottom: .42rem; z-index: 1; font: 400 15px/1.1 var(--display); letter-spacing: .02em; text-shadow: 0 1px 3px #000; }
+.tb-kopf small { position: absolute; right: .45rem; top: .3rem; z-index: 1; font: 400 15px/1 var(--display); color: var(--gold-hell); text-shadow: 0 1px 3px #000; }
+.tb-kopf:hover:not(:disabled) img, .tb-kopf:focus-visible img, .tb-kopf.an img { opacity: 1; transform: scale(1.04); }
+.tb-kopf:focus-visible { outline: 1px solid var(--gold); outline-offset: 1px; }
+.tb-kopf.an { border-color: var(--karmesin); box-shadow: 0 0 0 1px var(--karmesin); }
+.tb-kopf.fremd { cursor: default; } .tb-kopf.fremd img { opacity: .38; filter: blur(7px) saturate(0) brightness(.55); transform: scale(1.12); } .tb-kopf.fremd span { color: var(--leise); font-style: italic; }
+/* studiert: Winkel aus Altgold in zwei Ecken */
+.tb-kopf.studiert { border-color: rgba(176, 141, 60, .7); }
+.tb-kopf.studiert::before, .tb-wen.studiert::before { content: ""; position: absolute; inset: 4px; z-index: 2; pointer-events: none; background: linear-gradient(var(--gold), var(--gold)) left top / 14px 1px no-repeat, linear-gradient(var(--gold), var(--gold)) left top / 1px 14px no-repeat, linear-gradient(var(--gold), var(--gold)) right bottom / 14px 1px no-repeat, linear-gradient(var(--gold), var(--gold)) right bottom / 1px 14px no-repeat; }
+.tb-wen { position: relative; display: grid; grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); gap: 0 1.3rem; align-items: center; padding: .7rem; border: 1px solid rgba(139, 150, 112, .28); background: linear-gradient(100deg, rgba(14, 18, 16, .75), rgba(20, 8, 10, .35)); animation: tbWen .35s ease both; }
+@keyframes tbWen { from { opacity: 0; } }
+.tb-wen img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.tagebuch .tb-wen h3 { font-size: 25px; color: #f1e6d3; }
+.tagebuch .tb-wen .tb-rat { margin: .55rem 0 .8rem; padding-left: .8rem; border-left: 2px solid var(--karmesin); color: var(--knochen); }
+.tb-balken { height: 4px; background: rgba(139, 150, 112, .2); } .tb-balken i { display: block; height: 100%; background: linear-gradient(90deg, #6d5420, var(--gold-hell)); }
+.tagebuch .tb-siege { margin-top: .4rem; font-size: 16px; color: var(--gold-hell); }
+@media (max-height: 480px) { .tb-wen { gap: 0 .9rem; } .tagebuch .tb-wen h3 { font-size: 21px; } .tagebuch .tb-wen p { font-size: 16px; line-height: 1.3; } .tagebuch .tb-wen .tb-rat { margin-block: .4rem .55rem; } }
+@media (max-width: 480px) { .tb-koepfe { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tb-kopf span { font-size: 14px; } .tb-wen { grid-template-columns: 1fr; gap: .7rem; } .tb-wen img { aspect-ratio: 5 / 4; object-position: 50% 22%; } }
+@media (prefers-reduced-motion: reduce) { .tb-wen { animation: none; } .tb-kopf img { transition: none; } }

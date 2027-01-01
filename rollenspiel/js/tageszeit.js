@@ -4,7 +4,7 @@
 // die rote Säule am Himmel, danach die erste Nacht. Der helle Tag vergeht schneller als Abend und Nacht (GANG).
 // Ein Klick auf Tag oder Nacht dreht die Uhr im Zeitraffer vorwärts dorthin, nicht mit einem harten Schnitt.
 import * as T from 'drei';
-import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.135';
+import { LUFT, GEGENLICHT, LAUBTON } from './himmel.js?v=n0.136';
 
 const SCHLUESSEL = 'ashveil.tageszeit';
 const DAUER = 20 * 60;            // Sekunden für 24 Stunden bei GANG 1

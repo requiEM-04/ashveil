@@ -2,8 +2,9 @@
 // fertig wird; preis = Faktor aus dem Gespräch (0,85 bis 1,1), ort = führt auch Sachen mit diesem markt (sachen.js), sie stehen oben;
 // grund = eine Zeile, warum es hier billiger oder teurer ist.
 // geschichte.js öffnet sie im Lager nach „Zeigt mir Eure Ware“, wadi.js auf den Inseln 11 und 14.
-import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.135';
-import { beutelStand, angelegt } from './beutel.js?v=n0.135';
+import { SACHEN, PLAETZE, TRANK, VERKAUF, BILDER, titel, wirkung } from './sachen.js?v=n0.136';
+import { PAD } from '../pad.js?v=n0.136';
+import { beutelStand, angelegt } from './beutel.js?v=n0.136';
 
 const REIHE = PLAETZE.map(p => p[0]);
 export function markt(k) {
@@ -19,7 +20,7 @@ export function markt(k) {
     const waren = Object.keys(SACHEN).filter(id => fuehrt(id) && !b.sachen.includes(id)).sort((x, y) => !!SACHEN[y].markt - !!SACHEN[x].markt || nach(x, y)), eigen = b.sachen.filter(id => SACHEN[id] && !SACHEN[id].fest).sort(nach);
     const T = kosten(TRANK.preis);
     el.innerHTML = `<h1>${wer}</h1><p class="mk-geld">${BILDER.taler}<b>${b.taler}</b> Taler</p>${warum ? `<p class="mk-grund">${warum}</p>` : ''}<div class="mk-spalten"><section><h3>Waren</h3>`
-      + zeile('trank', BILDER.trank, 'Heiltrank', b.traenke >= TRANK.max ? `Du hast schon ${TRANK.max}` : `${globalThis.HANDY?.an ? 'Heilt' : 'Taste 1, heilt'} ${Math.round(TRANK.heil * (1 + k.waffen.fk.gaben.wert('trank')))} Leben. Du hast ${b.traenke} von ${TRANK.max}`, T, { art: 'kauf', zu: b.traenke >= TRANK.max || b.taler < T })
+      + zeile('trank', BILDER.trank, 'Heiltrank', b.traenke >= TRANK.max ? `Du hast schon ${TRANK.max}` : `${globalThis.HANDY?.an ? 'Heilt' : PAD.worte('Taste 1, heilt')} ${Math.round(TRANK.heil * (1 + k.waffen.fk.gaben.wert('trank')))} Leben. Du hast ${b.traenke} von ${TRANK.max}`, T, { art: 'kauf', zu: b.traenke >= TRANK.max || b.taler < T })
       + waren.map(id => { const s = SACHEN[id], p = kosten(s.preis), zu = st < s.stufe; return zeile(id, BILDER[s.platz], titel(id, kl()), wirkung(id), zu ? `Stufe ${s.stufe}` : p, { art: 'kauf', zu: zu || b.taler < p }); }).join('')
       + `</section><section><h3>Dein Beutel</h3>${eigen.map(id => zeile(id, BILDER[SACHEN[id].platz], titel(id, kl()), a[SACHEN[id].platz] === id ? 'Angelegt' : wirkung(id), '+' + erloes(id), { art: 'verkauf', an: a[SACHEN[id].platz] === id })).join('') || '<p class="bt-leer">Nichts zu verkaufen</p>'}</section></div><p class="ht-fuss"><kbd>Esc</kbd> weiterspielen</p>`;
     el.querySelectorAll('[data-kauf]').forEach(e => { e.onclick = () => kaufen(e.dataset.kauf); });

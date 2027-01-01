@@ -6,9 +6,9 @@
 // Woran ein Gerät merkt, was neu ist: Jedes Sichern im Konto zählt nr hoch. Gemerkt wird je Konto { nr, zeit, pakete, wahl, merken }:
 // nr und zeit des Standes, der zuletzt auf beiden Seiten gleich war, dazu die eigenen letzten Pakete (kam die Antwort nicht an, erkennt
 // das Gerät daran seinen eigenen Stand wieder). Datenbank: werkzeuge/migrationen/003_ashveil_feldzug.sql; fehlt sie, bleibt alles im Browser.
-import * as K from './konto.js?v=n0.135';
-import { alles, gesichert, ersetzen, beobachten } from '../feldzug/stand.js?v=n0.135';
-import { DURCHGANG } from '../durchgang.js?v=n0.135';
+import * as K from './konto.js?v=n0.136';
+import { alles, gesichert, ersetzen, beobachten } from '../feldzug/stand.js?v=n0.136';
+import { DURCHGANG } from '../durchgang.js?v=n0.136';
 
 const PROFIL = new URLSearchParams(location.search).get('profil'), VOR = 'ashveil.' + (PROFIL ? PROFIL + '.' : '') + 'feldzugKonto.';
 const BALD = 8000, SPAETER = 60000, KEEPALIVE = 60000;

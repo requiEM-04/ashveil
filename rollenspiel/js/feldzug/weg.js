@@ -3,13 +3,14 @@
 // (waffen.fk.gaben: zu, kit, Talente). Speicher (stand.js): Bereich „weg“ { alt, erste, kit: { klasse: { q: 1 } }, neu: ['q'] }, die
 // Talente liegen wie bisher im Bereich „talente“ { wahl: { klasse: [je Zeile] } }.
 // Helden von vor dem Umbau behalten alles: alt = Stufe, mit der sie herüberkamen. Ihre Tasten sind offen, ihre Talente zählen weiter.
-import { bereich, sichern } from './stand.js?v=n0.135';
-import { heldtafel } from './heldtafel.js?v=n0.135';
-import { TALENTE, PLAETZE, WEGE, istGewaehlt, kostet, paar, aktive } from './talente_daten.js?v=n0.135';
-import { HOECHSTE, BEIDE_AB, TAUSCH_AB, MEISTER, ZWEITE, abStufe, punkteBis, bringt, schritt } from './weg_daten.js?v=n0.135';
-import { FAEHIG } from '../kampf/klassen.js?v=n0.135';
-import { ZEICHEN } from '../kampf/anzeige.js?v=n0.135';
-import { ZAUBER } from '../erschaffung/daten.js?v=n0.135';
+import { bereich, sichern } from './stand.js?v=n0.136';
+import { heldtafel } from './heldtafel.js?v=n0.136';
+import { TALENTE, PLAETZE, WEGE, istGewaehlt, kostet, paar, aktive } from './talente_daten.js?v=n0.136';
+import { PAD } from '../pad.js?v=n0.136';
+import { HOECHSTE, BEIDE_AB, TAUSCH_AB, MEISTER, ZWEITE, abStufe, punkteBis, bringt, schritt } from './weg_daten.js?v=n0.136';
+import { FAEHIG } from '../kampf/klassen.js?v=n0.136';
+import { ZEICHEN } from '../kampf/anzeige.js?v=n0.136';
+import { ZAUBER } from '../erschaffung/daten.js?v=n0.136';
 
 const svg = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 const MAUS = '<path d="M9 13a7 7 0 0 1 14 0v7a7 7 0 0 1-14 0zM16 6v8M9 14h14"/><path class="voll" d="M10 13a6 6 0 0 1 5-6v6z"/>';
@@ -123,7 +124,7 @@ export function weg(k) {
   const zeigen = b => {
     const taste = b.taste && !handy() ? `<kbd>${TASTE[b.taste]}</kbd>` : '', E = waffen.E?.kante || '#c9a96a';
     el.style.setProperty('--f', E); el.className = b.art;
-    el.innerHTML = `<em>${b.kopf || 'Stufe ' + b.n}</em><i>${b.bild}</i><b>${b.titel}</b><p>${b.text || ''}</p><small>${b.fuss ? b.fuss : b.art === 'tausch' ? (handy() ? 'Tauschen: oben links' : 'Tauschen: Taste I') : b.art === 'ulti' ? 'Deine Ulti ist bereit' : b.art === 'meister' ? 'Das Ende des Wegs' : 'Neue Fähigkeit'}${taste}</small>`;
+    el.innerHTML = `<em>${b.kopf || 'Stufe ' + b.n}</em><i>${b.bild}</i><b>${b.titel}</b><p>${b.text || ''}</p><small>${b.fuss ? b.fuss : b.art === 'tausch' ? (handy() ? 'Tauschen: oben links' : PAD.worte('Tauschen: Taste I')) : b.art === 'ulti' ? 'Deine Ulti ist bereit' : b.art === 'meister' ? 'Das Ende des Wegs' : 'Neue Fähigkeit'}${taste}</small>`;
     el.hidden = false; void el.offsetWidth; el.classList.add('an'); uhr = DAUER; anzeige.meldungBis = performance.now() + DAUER * 1000;
     if (b.taste && b.art !== 'tausch') anzeige.erwacht(b.taste);
   };

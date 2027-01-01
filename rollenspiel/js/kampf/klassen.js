@@ -3,15 +3,15 @@
 // Ulti: die Klasse gibt die Wirkung, die Waffe die Form. Jede Ulti friert die Welt kurz ein und färbt sie grau (auch beim Mitspieler).
 // Farben der Wirkungen kommen aus dem Element-Blatt (kante); nur Heilung und Segen leuchten golden.
 import * as T from 'drei';
-import { R, NUR_WELT } from '../physik.js?v=n0.135';
-import { BLUT } from './formen.js?v=n0.135';
-import { KLASSEN } from './klassen_daten.js?v=n0.135';
-import * as toene from './toene_datei.js?v=n0.135';
-import { WELLE } from './klingenbild.js?v=n0.135';
-import { FAEHIG_NEU, ABLAUF, STICHE } from './faehig_neu.js?v=n0.135';
-import { Gaben } from '../feldzug/gaben.js?v=n0.135';
-import { WaffenElement } from './waffenelement.js?v=n0.135';
-import { Eigenarten } from './eigenarten.js?v=n0.135';
+import { R, NUR_WELT } from '../physik.js?v=n0.136';
+import { BLUT } from './formen.js?v=n0.136';
+import { KLASSEN } from './klassen_daten.js?v=n0.136';
+import * as toene from './toene_datei.js?v=n0.136';
+import { WELLE } from './klingenbild.js?v=n0.136';
+import { FAEHIG_NEU, ABLAUF, STICHE } from './faehig_neu.js?v=n0.136';
+import { Gaben } from '../feldzug/gaben.js?v=n0.136';
+import { WaffenElement } from './waffenelement.js?v=n0.136';
+import { Eigenarten } from './eigenarten.js?v=n0.136';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -190,7 +190,7 @@ export class Faehigkeiten {
   // Schaden n durch Talente, Ausrüstung und Heldenwerte (ohne: genau n). Gegen Mitspieler zählt nichts davon, der Zweikampf bleibt gleich
   mehr(n, ziel, art) {
     const F = this.w.steuerung.fuss, Z = this.w.zustand;
-    let f = this.gaben.schaden({ art, weite: Math.hypot(F.x - ziel.p.x, F.z - ziel.p.z), gross: !!(ziel.w?.boss || ziel.w?.standhaft), leben: Z ? Z.leben / Z.max : 1 });
+    let f = this.gaben.schaden({ art, weite: Math.hypot(F.x - ziel.p.x, F.z - ziel.p.z), gross: !!(ziel.w?.boss || ziel.w?.standhaft), leben: Z ? Z.leben / Z.max : 1, wen: ziel.art });
     if (this.gaben.hat('sc_ruecken') && art === 'hieb' && ziel.blick != null) {
       const p = this.w.steuerung.fuss, dx = p.x - ziel.p.x, dz = p.z - ziel.p.z;
       if (Math.sin(ziel.blick) * dx + Math.cos(ziel.blick) * dz < -0.5 * Math.hypot(dx, dz)) f *= 1.3;

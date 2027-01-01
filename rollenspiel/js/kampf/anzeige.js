@@ -1,4 +1,5 @@
-import { KLASSEN } from './klassen_daten.js?v=n0.135';
+import { PAD } from '../pad.js?v=n0.136';
+import { KLASSEN } from './klassen_daten.js?v=n0.136';
 
 // Zeichen der Fähigkeiten (einfache Linien). Feuer: Kette aus Irrlicht, Glutring, Schlund (Kugel mit Riss und Ringen).
 // Dunkle Blitze: Gabelblitz (Blitz teilt sich), Blitzsprung (Blitz mit Pfeil), Gewitter (Wolke mit Blitz)
@@ -209,7 +210,7 @@ export class Kampfanzeige {
     // Schlund setzen: Hinweis tauscht, der Ulti-Kreis zeigt, dass er wartet
     if (!!stand.platz !== this.platz) {
       this.platz = !!stand.platz;
-      this.hinweis.textContent = this.platz ? 'Schlund setzen: linke Maus oder F · rechte Maus: abbrechen' : stand.waffen[stand.wahl]?.hinweis || '';
+      this.hinweis.textContent = PAD.worte(this.platz ? 'Schlund setzen: linke Maus oder F · rechte Maus: abbrechen' : stand.waffen[stand.wahl]?.hinweis || '');
       this.hinweis.classList.toggle('setzen', this.platz);
       // je Waffe nur einmal je Sitzung (Video 16.12.: stand nach jedem Inselwechsel wieder 8 s über der Leiste)
       let gesehen = false;

@@ -5,14 +5,14 @@
 // die Körper je Element (Raben, Glas, Aasblume, Wal, Kathedrale, Herz) stehen in gestalten_buehne.js.
 // Alles hängt an this.zeit und den Schrittweiten, nichts am Zufall des Augenblicks: gleiche Zeit, gleiches Bild (für Filme und Prüfungen).
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.135';
-import { ELEMENT56 } from '../js/element56_daten.js?v=n0.135';
-import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.135';
-import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.135';
-import { Gestalten } from './gestalten_buehne.js?v=n0.135';
-import { Darsteller, buehnenClips } from './darsteller.js?v=n0.135';
-import { mimikAn, mimikRegler } from './mimik.js?v=n0.135';
-import { figurLicht } from './figurlicht.js?v=n0.135';
+import { ProfilHeld, FIGUR56, imElement } from './profilheld.js?v=n0.136';
+import { ELEMENT56 } from '../js/element56_daten.js?v=n0.136';
+import { elementVorbereiten, elementStellen, elementGlimmen } from './element_menue.js?v=n0.136';
+import { lin, RAUSCH, Blaetter, Schwarm, Blitze, Boden, Kulisse, Funken, Irrlicht, Nachbild } from './buehnenbild.js?v=n0.136';
+import { Gestalten } from './gestalten_buehne.js?v=n0.136';
+import { Darsteller, buehnenClips } from './darsteller.js?v=n0.136';
+import { mimikAn, mimikRegler } from './mimik.js?v=n0.136';
+import { figurLicht } from './figurlicht.js?v=n0.136';
 
 const _v = new THREE.Vector3(), klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
 const KARTEN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
@@ -143,7 +143,7 @@ export class HeldenBuehne extends ProfilHeld {
     const name = klasse + ':' + (element || ''); if (this.anzuege[name]) return this.anzuege[name];
     return this.anzuege[name] = (async () => {
       const [datei, groesse] = FIGUR56[klasse], pfad = 'figuren56/' + datei + '.glb';
-      const [g, stoff, kontakt] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.135').catch(() => null), import('../js/kontakt56.js?v=n0.135').catch(() => null)]), f = await this.figurBauen(true);
+      const [g, stoff, kontakt] = await Promise.all([this.datei(element ? imElement(pfad, element) : pfad), import('../js/tuch.js?v=n0.136').catch(() => null), import('../js/kontakt56.js?v=n0.136').catch(() => null)]), f = await this.figurBauen(true);
       if (!f.leer) { f.leer = 1; const weg = []; f.innen.traverse(o => { if (o.isSkinnedMesh) weg.push(o); }); for (const o of weg) o.parent.remove(o); }
       const A = { name, klasse, element, groesse, teile: [], szenen: [g.scene], tuecher: [], kontakte: [], halter: null };
       // Kleidung weicht Beinen und Armen aus, Tiefenlagen wie im Spiel (js/kontakt56.js)
