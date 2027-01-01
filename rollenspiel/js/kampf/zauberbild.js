@@ -96,6 +96,7 @@ const OEL_ALTER = a => { let i = 1; while (i < OEL_WEG.length - 1 && a > OEL_WEG
 
 export class Zauberbild {
   constructor(szene, { kamera, effekte = null, stufe = 'mittel' } = {}) {
+    RAUM.weite = null; ENG.value = 0;   // noch von der letzten Insel, wer aus einem engen Raum kommt: ihre Physik gibt es nicht mehr, der Aufbau bräche ab
     const leicht = stufe === 'leicht';
     // Effekt-Budget (Review 3.3) zum Vergleichen abschaltbar: ?ohnesparen = alter Stand ohne Spar-Volumen
     const sparen = !new URLSearchParams(location.search).has('ohnesparen');
