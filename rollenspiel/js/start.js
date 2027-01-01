@@ -9,6 +9,7 @@ import * as testKarte from './testgelaende.js?v=n0.136';
 import * as lichtung from './lichtung.js?v=n0.136';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
 import { Eingabe } from './eingabe.js?v=n0.136';
+import { PAD } from './pad.js?v=n0.136';
 import { Verfolger } from './kamera.js?v=n0.136';
 import { Held, FIGURSICHT } from './held.js?v=n0.136';
 import { klasseAnziehen, elementStufe, figurDa, figurenStufe } from './figuren56.js?v=n0.136';
@@ -997,6 +998,7 @@ async function start() {
   const finger = globalThis.HANDY?.an ? new (await import('./touch.js?v=n0.136')).Finger({ eingabe, kam, waffen, steuerung, tafeln, anzeige }) : null;
   if (finger && boss?.nischenBlick) finger.hinaus = p => boss.nischenBlick(p);   // eigener Name: brueckenbrecher.js hat ein hinaus() für etwas anderes
   if (window.__tg) window.__tg.finger = finger;
+  DURCHGANG.beimAbbau(PAD.verbinden({ eingabe, kam, waffen, steuerung, ansprechen, zustand, W }));   // Controller
 
   grafik.r.setAnimationLoop(() => {
     const jetzt = performance.now();

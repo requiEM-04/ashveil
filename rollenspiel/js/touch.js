@@ -4,6 +4,8 @@
 // Die Kreise der Fähigkeiten und der Heiltrank sind die der Anzeige (anzeige.js, beutel.js), hier werden sie antippbar; Lage in handy.css.
 // Zielhilfe: beim Angreifen dreht der Blick weich zum Gegner nahe der Bildmitte, mit dem Daumen trifft man sonst schlecht (Pause, Einstellungen).
 import { W } from './werte.js?v=n0.136';
+import { zielhilfe } from './zielhilfe.js?v=n0.136';
+import { PAD } from './pad.js?v=n0.136';
 
 const R = 54;                   // px: Weg des Sticks bis zum vollen Lauf
 const TOT = 7, RENNEN = 70, GEHEN = 58, LEINE = 86;   // toter Bereich, ab hier rennt er, darunter wieder nicht, so weit zieht der Daumen den Stick mit
@@ -138,6 +140,7 @@ export class Finger {
   // ---------- je Bild ----------
   bild(dt) {
     const E = this.eingabe, w = this.waffen.waffe;
+    if (PAD.an) { if (this.finger.size) this.alleLos(); this.zu.hidden = true; return; }   // gerade steuert der Controller (pad.js)
     const zu = !this.tafeln.offen?.esc; if (this.zu.hidden !== zu) this.zu.hidden = zu;
     if (!E.gefangen) { if (this.finger.size || E.stick || this.zielt) this.alleLos(); return; }
     if (w && w.art !== this.art) { this.art = w.art; this.angriffEl.innerHTML = BILD[w.art] || BILD.nah; this.zielEl.hidden = w.art === 'nah'; if (w.art === 'nah' && this.zielt) this.zielen(false); }
@@ -149,31 +152,10 @@ export class Finger {
     // Nur ohne Stick und ohne Blick-Finger, sonst liefe er plötzlich in eine andere Richtung
     const hin = !E.stick && this.ruhe > 0.5 && this.kampfUhr <= 0 ? this.hinaus?.(this.steuerung.fuss) : null;
     if (Number.isFinite(hin)) this.kam.gier += wd(hin - this.kam.gier) * (1 - Math.exp(-dt * 4));
-    else if (this.hilfe === 'an' && (this.kampfUhr > 0 || this.zielt)) this.zielhilfe(dt);
+    else if (this.hilfe === 'an' && (this.kampfUhr > 0 || this.zielt)) zielhilfe(this, dt, this.ruhe < 0.12);
     // Beim Laufen ohne Blick-Finger schwenkt die Kamera langsam in die Laufrichtung
     else if (E.stick && this.ruhe > 1 && E.stick.y < 0.5) this.kam.gier -= E.stick.x * 0.4 * dt;
   }
-  // Nahkampf: Gegner bis 5 m im halben Blickfeld, nur waagerecht. Fernkampf und Zauber: enger Kegel um das Fadenkreuz, auch in der Höhe.
-  // Zieht der Finger gerade selbst, hilft es nur wenig nach
-  zielhilfe(dt) {
-    const k = this.kam, nah = this.waffen.waffe?.art === 'nah', f = this.steuerung.fuss, o = nah ? f : k.k.position;
-    let best = null, wert = 0;
-    for (const z of this.waffen.puppen.liste) {
-      if (z.tot || z.weg) continue;
-      const r = z.rumpf ?? z.p, dx = r.x - o.x, dz = r.z - o.z, h = Math.hypot(dx, dz);
-      if (h < 0.4 || h > (nah ? 5.5 : 40) || Math.abs(r.y - f.y) > (nah ? 2.5 : 25)) continue;
-      const a = Math.abs(wd(Math.atan2(-dx, -dz) - k.gier)), kegel = nah ? 1.1 : Math.min(0.3, 0.07 + 1.6 / h);
-      const s = (1 - a / kegel) * (nah ? 1 - h / 9 : 1); if (s > wert) { wert = s; best = { z, r, dx, dz, h }; }
-    }
-    if (!best) return;
-    const zug = 1 - Math.exp(-dt * (nah ? 7 : 6) * (this.ruhe < 0.12 ? 0.25 : 1)), max = 5 * dt, eng = x => Math.max(-max, Math.min(max, x));
-    k.gier += eng(wd(Math.atan2(-best.dx, -best.dz) - k.gier) * zug);
-    if (nah) return;
-    // Höhe: nur hinauf oder hinab, wenn das Kreuz über dem Kopf oder unter den Beinen liegt (der Kopf bleibt wählbar)
-    const kopf = (best.z.kopf ?? best.r).y + 0.05, n = Math.atan2(Math.max(best.r.y - 0.4, Math.min(kopf, o.y + Math.tan(k.nick) * best.h)) - o.y, best.h);
-    k.nick = Math.max(-1.25, Math.min(0.85, k.nick + eng((n - k.nick) * zug)));
-  }
-
   // ---------- Pause, Einstellungen ----------
   einstellungen() {
     for (const [id, feld, name] of [['#handyBlick', 'tempo', 'blick'], ['#handyHilfe', 'hilfe', 'zielhilfe']]) {

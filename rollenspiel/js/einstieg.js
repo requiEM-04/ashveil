@@ -2,6 +2,7 @@
 // Mit ?ohnefang (automatische Prüfungen), ?direkt oder einem Einladelink (?raum=…) geht es gleich ins Spiel.
 import { alsApp } from './browser_tasten.js?v=n0.136';
 import { pruefen, laedtNeu, direktZiel } from './fassung.js?v=n0.136';
+import './pad.js?v=n0.136';   // Controller: gilt schon im Hauptmenü
 import { kleinesBild } from './entpacken.js?v=n0.136';
 import { ELEMENT56 } from './element56_daten.js?v=n0.136';
 const P = new URLSearchParams(location.search);
