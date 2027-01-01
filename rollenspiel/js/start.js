@@ -1009,7 +1009,8 @@ async function start() {
     if (tg && tg.festDt) { if (!(tg.schritte > 0)) return; tg.schritte--; }
     HAENGER.beginn(jetzt, eingabe.gefangen && !messlauf.aktiv);
     // Bildzeit höchstens 0,1 s: nach einem Hänger wird nicht alles nachgeholt (höchstens 6 Schritte)
-    const dt = tg && tg.festDt ? tg.festDt : Math.min(dtEcht, 0.1);
+    // Fotomodus: die Zeit steht fast still (kam.kino.zeit, feldzug/foto.js)
+    const dt = tg && tg.festDt ? tg.festDt : kam.kino?.zeit ? kam.kino.zeit(dtEcht) : Math.min(dtEcht, 0.1);
     if (tg) tg.zeit = (tg.zeit || 0) + dt;
 
     // Messlauf: steuert Held und Kamera selbst, die Maus ruht

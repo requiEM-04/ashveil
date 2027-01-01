@@ -23,9 +23,10 @@ import { gemeinsam } from './gemeinsam.js?v=n0.136';
 import { ort } from './ort.js?v=n0.136';
 import { wegweiser } from './wegweiser.js?v=n0.136';
 import { totenbuch } from './totenbuch.js?v=n0.136';
+import { foto } from './foto.js?v=n0.136';
 import { heim, traumOhneLeute } from './heim.js?v=n0.136';
 
-const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, nord, folgen, schwierigkeit, bilanz, totenbuch, gemeinsam, wegweiser, heim];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
+const BAUSTEINE = [ort, weg, beutel, markt, vergangenheit, geschichte, wadi, fjord, nord, folgen, schwierigkeit, bilanz, totenbuch, gemeinsam, wegweiser, foto, heim];   // ort vor geschichte (war der Held schon hier?); geschichte nach weg bis vergangenheit: sie nutzt deren Dienste; danach die weiteren Akte
 
 export function anschliessen(k) {
   k.dienste = {}; if (k.heim) traumOhneLeute(k);

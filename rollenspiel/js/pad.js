@@ -9,7 +9,7 @@
 import { zurueck } from './browser_tasten.js?v=n0.136';
 import { zielhilfe } from './zielhilfe.js?v=n0.136';
 
-export const PAD = { an: false, da: false, art: 'xbox', spiel: null, blick: 'normal', hilfe: 'an', ruettelt: 'an', verbinden, worte };
+export const PAD = { an: false, da: false, art: 'xbox', spiel: null, blick: 'normal', hilfe: 'an', ruettelt: 'an', verbinden, worte, sticks: null };
 
 const TOT = 0.17, TOT_BLICK = 0.12;                       // tote Zone der Sticks
 const BLICK = { langsam: 2.0, normal: 2.9, schnell: 4.0 };  // rad/s bei vollem Ausschlag
@@ -27,7 +27,7 @@ const WORT_PS = { A: 'Kreuz', B: 'Kreis', X: 'Quadrat', Y: 'Dreieck' };
 export const schild = k => k === 'HOCH' ? kreuz(0) : k === 'RUNTER' ? kreuz(1) : k === 'LINKS' ? kreuz(2) : k === 'RECHTS' ? kreuz(3) : (PAD.art === 'ps' ? PS : XB)[k] || k;
 const wort = k => ({ HOCH: 'Steuerkreuz oben', RECHTS: 'Steuerkreuz rechts' })[k] || (PAD.art === 'ps' ? WORT_PS[k] || PS[k] : k);
 // Taste auf der Tastatur → Knopf am Controller
-const VON = { Q: 'LB', E: 'RB', R: 'X', F: 'Y', G: 'X', 1: 'HOCH', I: 'RECHTS', J: 'SICHT', Esc: 'B' };
+const VON = { Q: 'LB', E: 'RB', R: 'X', F: 'Y', G: 'X', 1: 'HOCH', I: 'RECHTS', P: 'LINKS', J: 'SICHT', Esc: 'B' };
 // Sätze, die Tasten nennen („Taste I“, „linke Maus“), für den Controller umschreiben
 function worte(t) {
   if (!PAD.an || !t) return t;
@@ -47,7 +47,7 @@ const beobachter = new MutationObserver(l => { for (const m of l) for (const n o
 // Liste unter Pause, Steuerung und die Zeile zu Beginn
 const LISTE = [['LS', 'laufen'], ['L3', 'rennen ein und aus (linken Stick drücken)'], ['RS', 'umsehen'], ['A', 'springen, in der Luft noch einmal'], ['B', 'rutschen aus dem Lauf, in der Luft: Dash nach vorn'],
   ['RT', 'angreifen, halten und loslassen: starker Schlag'], ['LT', 'zielen'], ['LB RB X', 'Fähigkeiten'], ['Y', 'Ulti, lädt sich durch Schaden'], ['X', 'ansprechen, ansehen, wenn das Schild dafür erscheint'],
-  ['HOCH', 'Heiltrank'], ['RECHTS', 'Talente und Ausrüstung'], ['SICHT', 'Tagebuch'], ['R3', 'Kamera näher oder weiter weg (rechten Stick drücken)'], ['MENUE', 'Pause']];
+  ['HOCH', 'Heiltrank'], ['RECHTS', 'Talente und Ausrüstung'], ['LINKS', 'Fotomodus'], ['SICHT', 'Tagebuch'], ['R3', 'Kamera näher oder weiter weg (rechten Stick drücken)'], ['MENUE', 'Pause']];
 const sch = k => k.split(' ').map(x => `<kbd>${x === 'LS' ? 'L' : x === 'RS' ? 'R' : schild(x)}</kbd>`).join('');
 const listen = () => {
   const s = document.querySelector('#pause [data-reiter-inhalt="steuerung"]'), t = document.getElementById('tasten');
@@ -164,7 +164,7 @@ function spielen(gp, S, dt, neu, weg, L, R) {
     else if (i === K.SICHT) { allesLos(S); wunsch = '.tb-seiten .an, .pause-menue [data-reiter="tagebuch"]'; taste('KeyJ', 'keydown', 'j'); return; }
     else if (i === K.L3) rennt = !rennt;
     else if (i === K.R3) { const z = S.kam.zoom; S.kam.zoom = z < 0.9 ? 1 : z < 1.3 ? 1.6 : 0.7; }
-    else { const c = { [K.LB]: 'KeyQ', [K.RB]: 'KeyE', [K.Y]: 'KeyF', [K.HOCH]: 'Digit1', [K.RECHTS]: 'KeyI' }[i]; if (c) E.tippen(c); }
+    else { const c = { [K.LB]: 'KeyQ', [K.RB]: 'KeyE', [K.Y]: 'KeyF', [K.HOCH]: 'Digit1', [K.RECHTS]: 'KeyI', [K.LINKS]: 'KeyP' }[i]; if (c) E.tippen(c); }
     if ([K.LB, K.RB, K.X, K.Y, K.RT].includes(i)) kampf = 0.6;
   }
   // Laufen: halb hinausgeschoben geht er langsamer. Rennen schaltet der gedrückte Stick, loslassen beendet es
@@ -185,6 +185,7 @@ function spielen(gp, S, dt, neu, weg, L, R) {
   leben = Z.leben + (Z.schild || 0); wackel = w;
 }
 function menue(dt, neu, weg, L, R, film) {
+  if (PAD.sticks) { PAD.sticks({ L, R, lt: war[K.LT] ? 1 : 0, rt: war[K.RT] ? 1 : 0, dt }); L = R = null; }   // Fotomodus: die Sticks führen die Kamera
   // Filme, Auftakt, Landkarte: dort hören die Seiten selbst auf Pfeile, Enter und Esc (auch Enter halten)
   const r = war[K.HOCH] || L?.y < -0.6 ? 'hoch' : war[K.RUNTER] || L?.y > 0.6 ? 'runter' : war[K.LINKS] || L?.x < -0.6 ? 'links' : war[K.RECHTS] || L?.x > 0.6 ? 'rechts' : null;
   let schritt = false; if (r !== halteR) { halteR = r; halteT = 0.36; schritt = !!r; } else if (r && (halteT -= dt) <= 0) { halteT = 0.12; schritt = true; }
