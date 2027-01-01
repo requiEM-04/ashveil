@@ -12,10 +12,10 @@
 // Pfeiler fallen auf das Gefäß, Fässer reißen es um; stirbt es, brechen die übrigen Pfeiler; stürzt das Gewölbe vorher, fällt es mit.
 // Modelle: modelle/elbfurt/apsis_teile.glb (insel7/werkzeug/apsis_bausatz.py). Rechnen: allein oder Gastgeber; Gäste zeigen den Stand
 // (gb im Gegner-Stand, netz/gegnernetz.js), spielen Fall, Explosion und Einsturz selbst ab und schicken Treffer als Aktion mit gb.
-import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.134';
+import { werkstoffe, werkstoffeBereit } from '../werkstoffe.js?v=n0.135';
 import * as T from 'drei';
-import { R } from '../physik.js?v=n0.134';
-import * as toene from './toene_datei.js?v=n0.134';
+import { R } from '../physik.js?v=n0.135';
+import * as toene from './toene_datei.js?v=n0.135';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const r2 = x => +(+x).toFixed(2);
@@ -97,7 +97,7 @@ export class Apsis {
     this.torLicht = this.karte?.lichter?.find(l => l.name === 'tor') || null;
     this.zieleBauen();
     if (this.M.daemon?.modell) {
-      try { const { Gefaess } = await import('./gefaess.js?v=n0.134'); this.gf = await new Gefaess(this).laden(loader); }
+      try { const { Gefaess } = await import('./gefaess.js?v=n0.135'); this.gf = await new Gefaess(this).laden(loader); }
       catch (e) { console.warn('Gefäß fehlt', e); this.gf = null; }
     }
     this.leisteBauen();
@@ -161,7 +161,7 @@ export class Apsis {
   zuruecksetzen(erst = false) {
     this.lebenMax = this.W.leben * (1 + this.W.mehrSpieler * Math.max(0, this.spieler - 1));
     this.zustand = 'ruht'; this.zt = 0; this.kampf = false; this.totT = 0; this.druckT = W.druck.erst;
-    this.druck = []; this.kette = []; this.ein = null; this.anFaktor = 1;
+    this.druck = []; this.vorTuer = {}; this.kette = []; this.ein = null; this.anFaktor = 1;   // vorTuer: s, die ein Held schon vor dem Chor steht
     for (const P of this.pf) {
       const z = P.z; z.tot = false; z.wert = z.voll = this.lebenMax; z.leuchten = 0;
       P.fall = null; P.g.position.copy(P.fuss); P.g.quaternion.identity(); P.innen.rotation.x = P.innen.rotation.z = 0;
@@ -244,6 +244,14 @@ export class Apsis {
         if (!this.imFeld(h.fuss.x, h.fuss.z, oben ? -1.6 : -0.5) || this.druck.length >= this.druckKreise.length) continue;
         this.druck.push({ id: ++this.druckId, p: V(h.fuss.x, (oben ? h.fuss.y : this.tor.y) + 0.03, h.fuss.z), t: 0, aus: false });
       }
+    }
+    // Wer vor dem Chor im Durchgang stehen bleibt und hineinschießt, war dort sicher: Das Blut kommt ihm nach, bis er hereinkommt
+    if (this.M.druck !== false && !this.gf?.tot) for (const h of lebend) {
+      const k = h.id ?? 'ich', vor = h.fuss.y < this.tor.y + 4 && !this.imFeld(h.fuss.x, h.fuss.z, -0.5) && Math.hypot(h.fuss.x - this.tor.x, h.fuss.z - this.tor.z) < 16;
+      this.vorTuer[k] = vor ? (this.vorTuer[k] || 0) + dt : 0;
+      if (this.vorTuer[k] < 3 || this.druck.length >= this.druckKreise.length) continue;
+      if (!this.vorTuer.gesagt) { this.vorTuer.gesagt = true; this.gegner.meldung = { text: 'Das Blut kommt dir nach', unter: 'Im Durchgang bist du nicht sicher' }; }
+      this.vorTuer[k] = 1.3; this.druck.push({ id: ++this.druckId, p: V(h.fuss.x, h.fuss.y + 0.03, h.fuss.z), t: 0, aus: false });
     }
   }
   spielerZahl(n) {

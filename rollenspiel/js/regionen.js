@@ -12,13 +12,13 @@ export const REGIONEN = [
     stimmung: {
       1: { farbe: '#e0a050', nachtFarbe: '#5d6fd6' },   // Lager: warmer Dunst, nachts blau gegen die Feuer
       2: { farbe: '#6aa3a2', nachtFarbe: '#3f8f9a', abend: '#5f9a98' },                          // Furt: kalt grau-türkis
-      3: { farbe: '#7287ad', nachtFarbe: '#56679f', abend: '#6f7f9a' },                          // Friedhof: blaugrau
-      4: { farbe: '#6d9479', nachtFarbe: '#3f7a66', abend: '#5f8a72' },                          // Kreuzgang: schwarzgrün
+      3: { farbe: '#7287ad', nachtFarbe: '#56679f', abend: '#6f7f9a', nachtHell: 1.5 },          // Friedhof: blaugrau
+      4: { farbe: '#6d9479', nachtFarbe: '#3f7a66', abend: '#5f8a72', nachtHell: 1.35 },         // Kreuzgang: schwarzgrün
       5: { farbe: '#7a62a6', nachtFarbe: '#6a4fa8' },                          // Krypta: violett-schwarz
-      6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2 },              // Werkstatthof: Rost (Tag halb)
+      6: { farbe: '#b0774f', nachtFarbe: '#5d6fd6', tag: 0.2, nachtHell: 1.15 },              // Werkstatthof: Rost (Tag halb)
       7: { farbe: '#b3443f', nachtFarbe: '#9e1c26', tag: 0.2, nacht: 0.16 }, // Apsis: Karmesin (halb)
       8: { farbe: '#6f8ea6', nachtFarbe: '#4f6fb0', abend: '#6a88a0' },                          // Brücke: Stahlblau
-      9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24 },                       // Vorstadt: fahles Gold
+      9: { farbe: '#c0a468', nachtFarbe: '#5d6fd6', tag: 0.24, nachtHell: 1.2 },                       // Vorstadt: fahles Gold
     },
     gras: {   // Farbe des Bewuchses (bewuchs.js): a frische, b trockene Halme, lose Laub und Steine (sonst 1), Faktor je Kanal
       1: { a: [1.0, 1.0, 0.92], b: [1.22, 1.06, 0.74] }, 2: { a: [0.92, 1.04, 0.92], b: [1.12, 1.06, 0.8] },
@@ -27,6 +27,7 @@ export const REGIONEN = [
       7: { a: [0.9, 0.96, 0.96], b: [1.06, 0.98, 0.84] }, 8: { a: [0.96, 1.02, 0.9], b: [1.18, 1.06, 0.8] },
       9: { a: [0.9, 0.9, 0.84], b: [1.12, 0.96, 0.72] },
     },
+    bodenTonJe: { 1: { schlamm: [0.62, 0.58, 0.56] } },   // Lager: zertretene, nasse Erde (heller Lehm stand mittags wie Sand da und nachts wie Schnee)
     waldboden: { 9: ['asche', 2.6] },   // sonst Laub: [Bild in texturen/boden, Meter je Kachel]
     // Der lange Winter: zwischen dem Ende des zweiten und des dritten Akts liegt hier Schnee (leute.js langerWinter, unten verschneit). Je Insel ihre Stimmung, dazu
     // der Boden für alle: Laub und Gras sind zugeschneit, die Wege zertreten
@@ -76,10 +77,10 @@ export const REGIONEN = [
     tal: { boden: -1, hoehe: 5, dichte: 0.0035 },   // Eisnebel über dem Fjord
     // polar: Dämmerung statt Tag (tageszeit.js); nordlicht: Stärke, nordFarben: Saum und Strahlen; schneefall: Flocken (kampf/schneefall.js)
     stimmung: {
-      21: { polar: true, farbe: '#8fa8c8', nachtFarbe: '#3f7f96', tag: 0.16, nacht: 0.2, wolken: -0.05, himmel: 0.2, licht: 0.1, sicht: 1.15, schatten: 0.05, nordlicht: 1, schneefall: 0.45 },   // Die Sperre: Schneeblau, dazu das Orange der Feuer
+      21: { polar: true, farbe: '#8fa8c8', nachtFarbe: '#3f7f96', tag: 0.16, nacht: 0.2, wolken: -0.05, himmel: 0.2, licht: 0.1, sicht: 1.15, schatten: 0.05, nachtHell: 1.4, nordlicht: 1, schneefall: 0.45 },   // Die Sperre: Schneeblau, dazu das Orange der Feuer
       22: { polar: true, farbe: '#5fa5a6', nachtFarbe: '#1f6f74', tag: 0.22, nacht: 0.26, wolken: 0, himmel: 0.24, licht: 0.1, sicht: 1.05, schatten: 0.05, nordlicht: 0.8, nordFarben: ['#2fd6a0', '#1c7f8c'], schneefall: 0.22 },   // Der Ankerplatz: Petrol und Eisgrün, dazu das Gelb der Lampen
       23: { polar: true, farbe: '#5f7fc0', nachtFarbe: '#22407f', tag: 0.24, nacht: 0.28, wolken: 0.05, himmel: 0.26, licht: 0.1, sicht: 1.5, schatten: 0.05, nordlicht: 1.15, nordFarben: ['#3f7cff', '#7a4fd0'], schneefall: 0.34 },   // Der Rabenstieg: Nachtblau, dazu das Rot der Wachröcke
-      24: { polar: true, farbe: '#4b4a52', nachtFarbe: '#1d1c24', tag: 0.3, nacht: 0.34, wolken: 0.05, himmel: 0.2, licht: 0.06, sicht: 1.35, schatten: 0.05, nordlicht: 0.9, nordFarben: ['#9e1c26', '#5a2a18'], schneefall: 0.26 },   // Der Küstenhof: draußen Schwarz und dunkles Rot, in der Halle Honiggold
+      24: { polar: true, farbe: '#4b4a52', nachtFarbe: '#1d1c24', tag: 0.3, nacht: 0.34, wolken: 0.05, himmel: 0.2, licht: 0.06, sicht: 1.35, schatten: 0.05, nachtHell: 1.35, nordlicht: 0.9, nordFarben: ['#9e1c26', '#5a2a18'], schneefall: 0.26 },   // Der Küstenhof: draußen Schwarz und dunkles Rot, in der Halle Honiggold
       25: { polar: true, farbe: '#4a4468', nachtFarbe: '#201c38', tag: 0.3, nacht: 0.32, wolken: 0.05, himmel: 0.22, licht: 0.08, sicht: 1.4, schatten: 0.05, nordlicht: 1.1, nordFarben: ['#7a5cff', '#49c8ff'], schneefall: 0.24 },   // Die Felsgänge: Violettschwarz, dazu das Blau des Eises
       26: { polar: true, dunkel: true, farbe: '#3d4a52', nachtFarbe: '#10181c', tag: 0.24, nacht: 0.28, wolken: 0.02, himmel: 0.24, licht: 0.1, sicht: 1.5, schatten: 0.05, nordlicht: 1.3, nordFarben: ['#2fd68a', '#9e1c26'], schneefall: 0.12 },   // Der Steingang: Schwarzes Eis, immer Nacht (dunkel), bis das Tor zu ist. Nordlicht von Grün bis Karmesin
     },
@@ -95,7 +96,7 @@ export const regionVon = insel => REGIONEN.find(r => r.inseln.includes(String(in
 // Die Region der Insel, wie sie im langen Winter aussieht. Inseln ohne Winterstimmung (Gewölbe) bleiben, wie sie sind
 export const verschneit = insel => {
   const r = regionVon(insel), W = r.winter, st = W?.stimmung[insel]; if (!st) return r;
-  return { ...r, schnee: true, boden: W.boden, bodenTon: W.bodenTon, bodenJe: null, gras: { ...r.gras, [insel]: W.gras }, stimmung: { ...r.stimmung, [insel]: st } };
+  return { ...r, schnee: true, boden: W.boden, bodenTon: W.bodenTon, bodenJe: null, bodenTonJe: null, gras: { ...r.gras, [insel]: W.gras }, stimmung: { ...r.stimmung, [insel]: st } };
 };
 // Adresse einer Datei der Region, zu der die Insel gehört
 export const datei = (insel, name) => MODELLE + (name.includes('/') ? name : regionVon(insel).id + '/' + name);

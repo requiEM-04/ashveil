@@ -81,7 +81,11 @@ html.handy #gruppe { zoom: .8; left: calc((var(--fl) + 56px) / .8); top: 120px; 
 html.handy #waffenhinweis { display: none; }
 html.handy #meldung { zoom: 1; top: 13%; padding: 12px 60px 14px; } html.handy #meldung:not(.ort) { top: 3%; padding-top: 8px; }
 html.handy #meldung b { font-size: 30px; } html.handy #meldung:not(.ort) b { font-size: 24px; }
-html.handy #meldung span { margin-top: 6px; font-size: 15px; } html.handy #meldung span::before, html.handy #meldung span::after { width: 2.4rem; }
+html.handy #meldung span { margin-top: 6px; font-size: 16.5px; } html.handy #meldung span::before, html.handy #meldung span::after { width: 2.4rem; }
+/* Hinweise bis 86 Zeichen („Leise“ in der Krypta, große Gegner) standen in einer Zeile: hochkant links und rechts abgeschnitten, quer unter Leben und Knöpfen. Die Striche geben zuerst nach, dann bricht die Zeile um */
+html.handy #meldung { width: max-content; } html.handy #meldung:not(.ort) { padding-inline: 0; }
+html.handy #meldung span { white-space: normal; text-wrap: balance; max-width: 88vw; margin-inline: auto; } html.handy #meldung span::before, html.handy #meldung span::after { flex: 0 999 2.4rem; }
+@media (min-aspect-ratio: 1/1) { html.handy #meldung:not(.ort) span { max-width: calc(100vw - 2 * max(var(--fl), var(--fr)) - 264px); } }
 html.handy #bossleiste { top: calc(var(--fo) + 2px); gap: 6px; } html.handy #bossleiste b { width: min(300px, 38vw); height: 7px; } html.handy #bossleiste span { font-size: 17px; } html.handy #bossleiste .punkte { gap: 12px; font-size: 13.5px; }
 html.handy body:has(#bossleiste.an) #meldung:not(.ort) { top: 17%; }
 html.handy #gefallen b { font-size: 54px; } html.handy #gefallen span { font-size: 16px; }
@@ -171,9 +175,26 @@ html.handy #pause .wahl button { min-height: 40px; padding-inline: .8rem; }
   html.handy #pause .pause-tafel { position: absolute; left: calc(var(--fl) + min(15.5rem, 33vw) + 14px); right: var(--fr); top: 50%; transform: translateY(-50%); width: auto; max-height: calc(100dvh - 16px); margin: 0; padding: .9rem 1.1rem; box-sizing: border-box; }
 }
 
+/* Ladebild: Schrift und Siegel bleiben neben der Kamerainsel. Mit „Was bisher geschah“ (ladebild.js) entfällt der Tipp, sonst liegen beide übereinander */
+html.handy #laden .lb-text { left: max(calc(var(--e) * 5.2), calc(env(safe-area-inset-left) + 6px)); }
+html.handy #laden :is(.lb-tipp, .lb-rueck) { right: max(calc(var(--e) * 5.2), calc(env(safe-area-inset-right) + 6px)); }
+html.handy #laden:has(.lb-rueck:not([hidden])) .lb-tipp p { display: none; }
+@media (min-aspect-ratio: 4/3) { html.handy #laden .lb-rueck { width: min(44vw, 470px); bottom: calc(var(--e) * 5 + 34px); box-sizing: border-box; } }
+@media (max-aspect-ratio: 4/3) { html.handy #laden:has(.lb-rueck:not([hidden])) .lb-text { bottom: calc(var(--e) * 5 + 36px); } }
+@media (max-aspect-ratio: 4/3) and (max-height: 620px) { html.handy #laden .lb-rueck { top: calc(var(--fo) + 44px); } }
+/* sehr niedrig: nur der letzte Eintrag, sonst ragt die Tafel aus dem Bild oder in den Namen der Insel */
+@media (max-aspect-ratio: 4/3) and (max-height: 480px), (min-aspect-ratio: 4/3) and (max-height: 290px) { html.handy #laden .lb-rueck li:not(:last-child) { display: none; } }
+
 /* Hauptmenü quer: Anmelden links, Gast rechts, alles ohne Rollen sichtbar (Lage der Tafel setzt einstieg.js) */
 html.handy #hauptmenue .einstellungen { touch-action: pan-y; }
+/* Die Tafel rollt auf kleinen Handys: Die Winkel liegen darum im Hintergrund, als eigene Ebene rollten sie mit und standen mitten in der Liste */
+html.handy #hauptmenue .einstellungen::after { content: none; }
+html.handy #hauptmenue .einstellungen { --w: rgba(191, 161, 104, .5); background: linear-gradient(var(--w), var(--w)) left 5px top 5px / 12px 1px no-repeat, linear-gradient(var(--w), var(--w)) left 5px top 5px / 1px 12px no-repeat, linear-gradient(var(--w), var(--w)) right 5px top 5px / 12px 1px no-repeat, linear-gradient(var(--w), var(--w)) right 5px top 5px / 1px 12px no-repeat, linear-gradient(var(--w), var(--w)) left 5px bottom 5px / 12px 1px no-repeat, linear-gradient(var(--w), var(--w)) left 5px bottom 5px / 1px 12px no-repeat, linear-gradient(var(--w), var(--w)) right 5px bottom 5px / 12px 1px no-repeat, linear-gradient(var(--w), var(--w)) right 5px bottom 5px / 1px 12px no-repeat,
+  radial-gradient(ellipse 130% 85% at 50% 0%, rgba(26, 27, 23, .84), rgba(9, 10, 10, .86) 72%); }
 html.handy #hauptmenue .einstellungen :is(.wahl button, .los, .neben, .zurueck, .klein-knopf) { min-height: 42px; }
+/* Die Quellen rollen auch hochkant: „Zurück“ bleibt unten stehen */
+html.handy #hauptmenue [data-tafel="quellen"] > .zurueck { position: sticky; bottom: -.9rem; width: 100%; background: linear-gradient(transparent, rgba(12, 13, 13, .96) 35%); }
+html.handy #hauptmenue .einstellungen:not(.anmeldung) { scroll-padding-bottom: 46px; }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
   html.handy #hauptmenue .einstellungen:not(.anmeldung) > .zurueck { position: sticky; bottom: -.6rem; width: 100%; margin-top: .3rem; background: linear-gradient(transparent, rgba(12, 13, 13, .96) 35%); }
   /* Wege: Neu anfangen links groß, die anderen rechts. Konto: beide Felder oben nebeneinander, dort bleiben sie über der Tastatur */

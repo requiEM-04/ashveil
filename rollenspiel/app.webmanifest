@@ -1,0 +1,16 @@
+{
+  "id": "/ashveil/rollenspiel/",
+  "name": "Ashveil",
+  "short_name": "Ashveil",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "../",
+  "display": "fullscreen",
+  "background_color": "#0c0d0d",
+  "theme_color": "#161817",
+  "icons": [
+    { "src": "menue/app_192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "menue/app_512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "menue/app_maske_512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

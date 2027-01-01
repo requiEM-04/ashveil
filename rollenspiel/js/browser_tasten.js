@@ -5,7 +5,7 @@
 // - Browser-Kürzel wie Strg+S, P, F, D, H, J, U, O abgefangen
 // - Strg+W, Strg+T und Strg+N lassen Browser im normalen Fenster nicht abfangen. Im Spiel-Vollbild (F11) sperrt die
 //   Tastatur-Sperre sie; sonst fragt der Browser beim Spielen vor dem Schließen nach.
-import { laedtNeu } from './fassung.js?v=n0.134';
+import { laedtNeu } from './fassung.js?v=n0.135';
 const body = () => document.body;
 const imSpiel = () => body()?.classList.contains('gefangen');
 const feld = el => !!el?.closest?.('input, textarea, [contenteditable="true"]');
@@ -75,6 +75,21 @@ export function vollbild() {
   if (document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); return; }
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 }
+// Als App vom Home-Bildschirm gestartet: dann gibt es keine Browser-Leisten mehr, die stören könnten
+export const alsApp = !!navigator.standalone || ['standalone', 'fullscreen'].some(d => !document.fullscreenElement && matchMedia(`(display-mode: ${d})`).matches);
+// Zeile „Vollbild“ in den Einstellungen (Hauptmenü und Pause): nur, wo der Browser das für ganze Seiten kann (iPhone nicht)
+const vollbildZeilen = () => {
+  for (const z of document.querySelectorAll('[data-vollbild]')) {
+    z.hidden = alsApp || !document.fullscreenEnabled;
+    for (const b of z.querySelectorAll('button')) b.classList.toggle('an', (b.dataset.wert === 'an') === !!document.fullscreenElement);
+  }
+};
+addEventListener('click', e => {
+  const b = e.target.closest?.('[data-vollbild] button'); if (!b) return;
+  if ((b.dataset.wert === 'an') !== !!document.fullscreenElement) vollbild();
+});
+vollbildZeilen();
+document.addEventListener('fullscreenchange', vollbildZeilen);
 const SPERRE = ['KeyW', 'KeyT', 'KeyN', 'KeyQ', 'Tab', 'Escape'];
 document.addEventListener('fullscreenchange', () => {
   const k = navigator.keyboard;

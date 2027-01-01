@@ -2,15 +2,15 @@
 // Linke Maus greift an (gehalten: schwer oder aufladen), rechte Maus zielt. Geschosse und Strahlen prüfen die Sichtlinie
 // gegen die Welt (Rapier-Strahl), Kopftreffer und volle Ladung sind kritisch. Keine Würfel: Schaden kommt aus Waffe und Ladung.
 import * as T from 'drei';
-import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.134';
-import * as klang from '../../../js/klang.js?v=n0.134';
-import { Zeitvertrag } from './zeit.js?v=n0.134';
-import * as toene from './toene_datei.js?v=n0.134';
-import { AKTIV, elementAktiv } from './elemente.js?v=n0.134';
-import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.134';
-import { FLUT, welleZeit } from './wasserbild.js?v=n0.134';
-import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.134';
-import { Locker } from './locker.js?v=n0.134';
+import { R, festerQuader, NUR_WELT } from '../physik.js?v=n0.135';
+import * as klang from '../../../js/klang.js?v=n0.135';
+import { Zeitvertrag } from './zeit.js?v=n0.135';
+import * as toene from './toene_datei.js?v=n0.135';
+import { AKTIV, elementAktiv } from './elemente.js?v=n0.135';
+import { KLASSEN, Faehigkeiten } from './klassen.js?v=n0.135';
+import { FLUT, welleZeit } from './wasserbild.js?v=n0.135';
+import { FELS, rollWeg, spitzenZeit } from './erdbild.js?v=n0.135';
+import { Locker } from './locker.js?v=n0.135';
 export { KLASSEN };
 
 const MODELLE = new URL('../../../modelle/waffen/', import.meta.url).href;
@@ -2371,7 +2371,7 @@ export class Waffen {
   // Enge Räume: Blickwinkel entlang des Gangs, so nah wie möglich an w. Steht der Gegner direkt am Helden, zeigt w oft quer zum Gang: Die Kamera klebte
   // dann hinter ihm an der Wand und sah ins leere Gewölbe. Im Freien bleibt w. Nur für Kamera und Bild, Treffer und Körper bleiben beim Ziel
   gangRichtung(p, w) {
-    if (!(this.kam.egoIst > 0.5)) return w;
+    if (!this.kam.eng) return w;
     const a = V(p.x, p.y + 1.5, p.z), weit = (x, max) => this.strahl(a, V(Math.sin(x), 0, Math.cos(x)), max, true)?.t ?? max; let b = null;
     for (let i = -10; i <= 10; i++) { const d = i * 0.157, n = weit(w + d, 6) + weit(w + d + Math.PI, 4) - 0.9 * Math.abs(d); if (!b || n > b.n) b = { n, w: w + d }; }
     return b.w;
@@ -2382,7 +2382,7 @@ export class Waffen {
   // hoch: Bildmitte über dem Boden am Ziel, je nachdem, wie hoch das Element dort wächst
   ultiFahrt(u) {
     const d = ULTI.los - ULTI.frost, my = u.mitte.y - this.steuerung.fuss.y, w = Math.max(4, u.weit), art = this.blutArt ? 'blut' : this.E.art;
-    const eng = this.kam.egoIst > 0.5, feuer = art === 'feuer';   // enge Räume: tiefer zielen, unter der Decke hängen Rabe und Herz auch tiefer (formen.js _gang)
+    const eng = this.kam.eng, feuer = art === 'feuer';   // enge Räume: tiefer zielen, unter der Decke hängen Rabe und Herz auch tiefer (formen.js _gang)
     const hoch = Math.min({ feuer: 3.4, blitz: 2.6, gift: 0.9, wasser: 2.6, erde: 2.2, blut: 2.6 }[art] ?? 1.0, eng ? 1.9 : 9), weit = eng ? klemm(u.weit, 2.9, feuer ? 4 : 9) : feuer ? Math.min(5, w * 0.55) : Math.min(10, w);
     const A = [-1.7, 1.0, 2.3], B = [1.6, 1.15, 1.9], S = [2.75, 1.7, 0.2], oben = art === 'gift' ? 1.1 : 0, C = [1.5, 2.1 + oben, -3.0], C2 = [1.15, 2.05 + oben, -2.3], D = [-0.7, 2.6, -4.0];
     const vorn = [-0.4, hoch + my * 0.6, weit], ziel = [0, my + ({ blitz: 2.4, wasser: 1.8, erde: 1.8, blut: 1.8 }[art] ?? 0.8), w];

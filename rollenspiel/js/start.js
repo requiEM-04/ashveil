@@ -1,70 +1,70 @@
 // Ashveil, Testgelände (N0). Startet Grafik und Physik, baut das Gelände, lädt den Helden und läuft dann im Takt der Anzeige.
 // Im Hintergrund-Tab hält der Browser die Schleife an; ein langer Aussetzer wird auf 1/20 s begrenzt.
-import { DURCHGANG } from './durchgang.js?v=n0.134';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
-import { SICHT } from './sicht.js?v=n0.134';
+import { DURCHGANG } from './durchgang.js?v=n0.135';   // zuerst: merkt sich ab dem ersten Durchgang Lauscher, Zeitgeber, Elemente
+import { SICHT } from './sicht.js?v=n0.135';
 import * as T from 'drei';
-import { Grafik, STUFEN, gewaehlteStufe, stufeMerken, autoStufeMerken } from './grafik.js?v=n0.134';
-import { physikStart, Kapsel } from './physik.js?v=n0.134';
-import * as testKarte from './testgelaende.js?v=n0.134';
-import * as lichtung from './lichtung.js?v=n0.134';
+import { Grafik, STUFEN, gewaehlteStufe, stufeMerken, autoStufeMerken } from './grafik.js?v=n0.135';
+import { physikStart, Kapsel } from './physik.js?v=n0.135';
+import * as testKarte from './testgelaende.js?v=n0.135';
+import * as lichtung from './lichtung.js?v=n0.135';
 const STANDARD_KARTE = 'elbfurt';   // ohne ?karte: die erste spielbare Karte
-import { Eingabe } from './eingabe.js?v=n0.134';
-import { Verfolger } from './kamera.js?v=n0.134';
-import { Held, FIGURSICHT } from './held.js?v=n0.134';
-import { klasseAnziehen, elementStufe, figurDa, figurenStufe } from './figuren56.js?v=n0.134';
-import { schrittVon } from './element56_daten.js?v=n0.134';
-import { Steuerung } from './steuerung.js?v=n0.134';
-import { Pruefstand } from './pruefstand.js?v=n0.134';
-import { Regler } from './regler.js?v=n0.134';
-import { W } from './werte.js?v=n0.134';
-import { Staub } from './staub.js?v=n0.134';
-import { Druckwelle } from './druckwelle.js?v=n0.134';
-import { Windschweif } from './windschweif.js?v=n0.134';
-import * as toene from './kampf/toene_datei.js?v=n0.134';
-import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.134';
-import { RUHE, ruheSetzen } from './ruhe.js?v=n0.134';
-import { hieb as klangHieb, raumSetzen } from '../../js/klang.js?v=n0.134';
-import { Parkour } from './parkour.js?v=n0.134';
-import { Effekte } from './kampf/effekte.js?v=n0.134';
-import { Aufstieg } from './kampf/aufstieg.js?v=n0.134';
-import { Puppen } from './kampf/puppen.js?v=n0.134';
-import { Strohmaenner } from './kampf/strohmann.js?v=n0.134';
-import { Zahlen } from './kampf/zahlen.js?v=n0.134';
-import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.134';
-import { Kampfanzeige, ZEICHEN } from './kampf/anzeige.js?v=n0.134';
-import { Gegner } from './kampf/gegner.js?v=n0.134';
-import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.134';
-import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.134';
-import { blattStufe } from './kampf/bilderbuch.js?v=n0.134';
-import { Nachbild } from './kampf/nachbild.js?v=n0.134';
-import { randPuls } from './kampf/teilchen.js?v=n0.134';
-import { Tageszeit } from './tageszeit.js?v=n0.134';
-import { INSEL_BILDER, dauerBilderAlt, stoffStufe } from './werkstoffe.js?v=n0.134';
-import { Netz, Mitspieler } from './netz/netz.js?v=n0.134';
-import { Ziele } from './kampf/ziele.js?v=n0.134';
-import { grosserGegner } from './kampf/grosse.js?v=n0.134';
-import { Zustand } from './kampf/zustand.js?v=n0.134';
-import { Heldenwahl, heldLesen, heldBild, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.134';
-import { profilbildMachen } from './netz/profilbild.js?v=n0.134';
-import { ELEMENTE } from './kampf/elemente.js?v=n0.134';
-import { Messlauf } from './messlauf.js?v=n0.134';
-import { Krypta } from './krypta.js?v=n0.134';
-import { Arena } from './arena.js?v=n0.134';
-import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.134';
-import { pruefen, neuere, sauberLaden, laedtNeu, direktZiel } from './fassung.js?v=n0.134';
-import { Windstreifen } from './windstreifen.js?v=n0.134';
-import { Bewegungston } from './bewegungston.js?v=n0.134';
-import { KameraWaende } from './kamerawand.js?v=n0.134';
-import { durchsichtBild, DURCHSICHT } from './durchsicht.js?v=n0.134';
-import { kanteBild } from './gespraechslicht.js?v=n0.134';
-import { allesZeigen } from './vorzeigen.js?v=n0.134';
-import { HAENGER } from './haenger.js?v=n0.134';
-import { Ansprechen } from './feldzug/ansprechen.js?v=n0.134';
-import { Tafeln } from './feldzug/tafel.js?v=n0.134';
-import { anschliessen } from './feldzug/anschluss.js?v=n0.134';
-import { offenerOrt } from './feldzug/ort.js?v=n0.134';
-import { traumSetzen } from './feldzug/stand.js?v=n0.134';
-import { heimWert } from './feldzug/heim_daten.js?v=n0.134';
+import { Eingabe } from './eingabe.js?v=n0.135';
+import { Verfolger } from './kamera.js?v=n0.135';
+import { Held, FIGURSICHT } from './held.js?v=n0.135';
+import { klasseAnziehen, elementStufe, figurDa, figurenStufe } from './figuren56.js?v=n0.135';
+import { schrittVon } from './element56_daten.js?v=n0.135';
+import { Steuerung } from './steuerung.js?v=n0.135';
+import { Pruefstand } from './pruefstand.js?v=n0.135';
+import { Regler } from './regler.js?v=n0.135';
+import { W } from './werte.js?v=n0.135';
+import { Staub } from './staub.js?v=n0.135';
+import { Druckwelle } from './druckwelle.js?v=n0.135';
+import { Windschweif } from './windschweif.js?v=n0.135';
+import * as toene from './kampf/toene_datei.js?v=n0.135';
+import { tonLesen, tonAnwenden, tonZeile } from './ton_einstellung.js?v=n0.135';
+import { RUHE, ruheSetzen } from './ruhe.js?v=n0.135';
+import { hieb as klangHieb, raumSetzen } from '../../js/klang.js?v=n0.135';
+import { Parkour } from './parkour.js?v=n0.135';
+import { Effekte } from './kampf/effekte.js?v=n0.135';
+import { Aufstieg } from './kampf/aufstieg.js?v=n0.135';
+import { Puppen } from './kampf/puppen.js?v=n0.135';
+import { Strohmaenner } from './kampf/strohmann.js?v=n0.135';
+import { Zahlen } from './kampf/zahlen.js?v=n0.135';
+import { Waffen, KLASSEN } from './kampf/waffen.js?v=n0.135';
+import { Kampfanzeige, ZEICHEN } from './kampf/anzeige.js?v=n0.135';
+import { Gegner } from './kampf/gegner.js?v=n0.135';
+import { Gezeichnet } from './kampf/gezeichnet.js?v=n0.135';
+import { Zauberbild, UMGEBUNG, FUNKEN_DECK } from './kampf/zauberbild.js?v=n0.135';
+import { blattStufe } from './kampf/bilderbuch.js?v=n0.135';
+import { Nachbild } from './kampf/nachbild.js?v=n0.135';
+import { randPuls } from './kampf/teilchen.js?v=n0.135';
+import { Tageszeit } from './tageszeit.js?v=n0.135';
+import { INSEL_BILDER, dauerBilderAlt, stoffStufe } from './werkstoffe.js?v=n0.135';
+import { Netz, Mitspieler } from './netz/netz.js?v=n0.135';
+import { Ziele } from './kampf/ziele.js?v=n0.135';
+import { grosserGegner } from './kampf/grosse.js?v=n0.135';
+import { Zustand } from './kampf/zustand.js?v=n0.135';
+import { Heldenwahl, heldLesen, heldBild, ELEMENT_ZEICHEN } from './heldenwahl.js?v=n0.135';
+import { profilbildMachen } from './netz/profilbild.js?v=n0.135';
+import { ELEMENTE } from './kampf/elemente.js?v=n0.135';
+import { Messlauf } from './messlauf.js?v=n0.135';
+import { Krypta } from './krypta.js?v=n0.135';
+import { Arena } from './arena.js?v=n0.135';
+import { zurueckHaken, verlassenErlauben } from './browser_tasten.js?v=n0.135';
+import { pruefen, neuere, sauberLaden, laedtNeu, direktZiel } from './fassung.js?v=n0.135';
+import { Windstreifen } from './windstreifen.js?v=n0.135';
+import { Bewegungston } from './bewegungston.js?v=n0.135';
+import { KameraWaende } from './kamerawand.js?v=n0.135';
+import { durchsichtBild, DURCHSICHT } from './durchsicht.js?v=n0.135';
+import { kanteBild } from './gespraechslicht.js?v=n0.135';
+import { allesZeigen } from './vorzeigen.js?v=n0.135';
+import { HAENGER } from './haenger.js?v=n0.135';
+import { Ansprechen } from './feldzug/ansprechen.js?v=n0.135';
+import { Tafeln } from './feldzug/tafel.js?v=n0.135';
+import { anschliessen } from './feldzug/anschluss.js?v=n0.135';
+import { offenerOrt } from './feldzug/ort.js?v=n0.135';
+import { traumSetzen } from './feldzug/stand.js?v=n0.135';
+import { heimWert } from './feldzug/heim_daten.js?v=n0.135';
 // Stufe links neben der Lebensleiste (Rückmeldung 09.12.: wieder an), je Stufe +10 Leben; Aufstiegs-Meldung
 const STUFE_ZEIGEN = true;
 if (!STUFE_ZEIGEN) document.body.classList.add('ohneStufe');
@@ -256,7 +256,7 @@ async function start() {
   if (karteName === 'lichtung' || karteName === 'test') document.title = 'Ashveil · Testgelände';   // Ort und Zeile im Ladebild: js/ladebild.js
   let KARTE = karteName === 'test' ? testKarte : lichtung;
   if (karteName && karteName !== 'test' && karteName !== 'lichtung' && /^[a-z0-9_]{1,24}$/.test(karteName)) {
-    try { KARTE = await import(`./${karteName}.js?v=n0.134${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
+    try { KARTE = await import(`./${karteName}.js?v=n0.135${DURCHGANG.nummer > 1 ? '&d=' + DURCHGANG.nummer : ''}`); await KARTE.laden?.(loader, stufe); }   // je Durchgang frisch (Insel, Fortschritt)
     catch (e) { console.warn('Karte fehlt oder lädt nicht:', karteName, e); KARTE = lichtung; }
   }
   if (!KARTE.HEIM) traumSetzen(null);
@@ -373,7 +373,7 @@ async function start() {
   // Freie Höhe über einem Bodenpunkt (Gewölbe, Gänge), höchstens max m: hohe Zauberformen passen sich an
   zauberbild.freieHoehe = (p, max) => { const h = waffen.strahl(new T.Vector3(p.x, p.y + 0.3, p.z), new T.Vector3(0, 1, 0), max, true); return h ? h.t + 0.3 : max; };
   // Enge Räume (Ego-Sicht, z. B. Krypta): Wolken messen den Abstand zu Wänden und Decke und bleiben davor (bilderbuch.js, wandMessen)
-  zauberbild.engerRaum = () => kam.egoIst > 0.5;
+  zauberbild.engerRaum = () => kam.eng;
   zauberbild.freieWeite = (p, r, max) => waffen.strahl(p, r, max, true)?.t ?? max;
   zauberbild.gangRichtung = (p, w) => waffen.gangRichtung(p, w);
   // Held aus der Heldenerschaffung (Klasse, Waffe, gewürfeltes Element). Er steht fest (Wunsch 15.12., im Konto oder als Gast
@@ -392,7 +392,7 @@ async function start() {
   waffen.elementSetzen(element);
   const testMerken = t => { test = { ...(test || {}), ...t }; try { sessionStorage.setItem('ashveil.test', JSON.stringify(test)); } catch (e) { /* ohne Speicher */ } };
   // Konto im Hintergrund prüfen (angemeldet: eine Heldenerschaffung hier im Spiel landet im Konto, Werte gehen ans Konto)
-  const kontoModul = import('./konto/konto.js?v=n0.134').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
+  const kontoModul = import('./konto/konto.js?v=n0.135').then(K => (K.sitzung().catch(() => null), K)).catch(e => { console.warn('Konto nicht geladen', e); return null; });
   await waffen.laden_(loader, TESTKARTE);
   // Figur und Waffe der Klasse im Element (figuren56.js), nachdem Gegner, Leute und Mitspieler ihre Klone haben
   await klasseAnziehen(loader, held, klasse, element, klasse === held0?.klasse ? held0.stufe : 1);
@@ -580,7 +580,7 @@ async function start() {
   // Erste Bilder vorab zeichnen, damit die Shader fertig sind, bevor der Spieler klickt
   fortschritt(0.8, 'Shader …');
   // Zauberbilder und Rauschen kommen aus dem Nebenprozess: vor dem Vorwärmen da sein, sonst wandern sie im ersten Kampf zur Grafikkarte
-  await Promise.race([import('./kampf/bilderbuch.js?v=n0.134').then(m => m.blaetterFertig()), new Promise(r => setTimeout(r, 6000))]);
+  await Promise.race([import('./kampf/bilderbuch.js?v=n0.135').then(m => m.blaetterFertig()), new Promise(r => setTimeout(r, 6000))]);
   welt.step();
   steuerung.nachher();
   held.huelle.position.copy(steuerung.fuss);
@@ -979,10 +979,11 @@ async function start() {
   // Werte fürs Profil: nicht bei automatischen Prüfungen (?ohnefang, außer mit &werte) und nicht im Messlauf (?messen)
   if ((!kq.has('ohnefang') || kq.has('werte')) && !kq.has('messen')) {
     try {
-      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.134');
-      werteSichern = (await import('./konto/zaehler.js?v=n0.134')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
+      const { werteAnschliessen } = await import('./konto/spiel_werte.js?v=n0.135');
+      werteSichern = (await import('./konto/zaehler.js?v=n0.135')).sichern;   // vor einem Inselwechsel ohne Neuladen: Stufe in den Browser
       werte = werteAnschliessen({ waffen, zustand, steuerung, gegner, boss, bossArt: marker?.boss?.art || null, mitspieler, netz, ort: ORT, heldGilt });
       if (window.__tg) window.__tg.werte = werte;
+      (await import('./konto/feldzug_konto.js?v=n0.135')).starten(() => anzeige.meldung({ ort: true, text: 'Dein Feldzug ging woanders weiter', unter: 'Im Hauptmenü wählst du, welcher Stand gilt.' }));
     } catch (e) { console.warn('Werte werden nicht gezählt', e); }
   }
 
@@ -993,7 +994,7 @@ async function start() {
   });
   if (window.__tg) Object.assign(window.__tg, { feldzug, ansprechen, tafeln });
   // Handy: Stick, Knöpfe und Blick mit den Fingern (nach dem Feldzug, der Heiltrank gehört zu den Knöpfen)
-  const finger = globalThis.HANDY?.an ? new (await import('./touch.js?v=n0.134')).Finger({ eingabe, kam, waffen, steuerung, tafeln, anzeige }) : null;
+  const finger = globalThis.HANDY?.an ? new (await import('./touch.js?v=n0.135')).Finger({ eingabe, kam, waffen, steuerung, tafeln, anzeige }) : null;
   if (finger && boss?.nischenBlick) finger.hinaus = p => boss.nischenBlick(p);   // eigener Name: brueckenbrecher.js hat ein hinaus() für etwas anderes
   if (window.__tg) window.__tg.finger = finger;
 
@@ -1104,12 +1105,12 @@ async function start() {
     }
     // Innenräume einer Insel (Elbfurt, Krypta): genauso dunkel und in der Ego-Sicht
     if (innen) {
-      innen.bild(dt, fz);
+      innen.bild(dt, fz, grafik.kamera.position);
       const k = innen.drinnen;
-      if (k > 0.001) { grafik.himmel.intensity *= 1 - innen.dunkel * k; grafik.sonne.intensity *= 1 - Math.max(k, innen.zu); }
+      if (k > 0.001) { const h = grafik.himmel; h.intensity += (Math.max(h.intensity * (1 - innen.dunkel), innen.fuell) - h.intensity) * k; grafik.sonne.intensity *= 1 - Math.max(k, innen.zu); }
     }
     // Krypta: wer durchs Tor geht, sieht in der Ego-Sicht (enge Treppe und Gänge), draußen wieder über die Schulter
-    kam.ego = (krypta?.drin || innen?.drin) && !zustand.tot ? 1 : 0;
+    kam.ego = (krypta?.drin || innen?.drin) && !zustand.tot ? 1 : 0; kam.eng = kam.egoIst > 0.5 || !!innen?.eng;
     if (kam.egoIst > 0) { held.auge(kam.auge); kam.augeWurzel = held.huelle.position; kam.augeDreh = held.huelle.rotation.y; }
     if (!pause.hidden) zeitZeigen();
     kam.tempo = Math.hypot(steuerung.v.x, steuerung.v.z); kam.inLuft = !steuerung.amBoden;
@@ -1117,7 +1118,7 @@ async function start() {
     kam.folgen(dt, fz); feldzug?.kamera(dt);
     wind.bild(dt, eingabe.gefangen && !kam.kino ? Math.min(1, ((kam.tempoSicht || 0) + (kam.stossSicht || 0)) / 8) : 0);
     held.kopfZeigen(!(kam.egoIst > 0.6 && !kam.kino) && !(kam.kopfNah && !kam.kino));
-    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot, kam.egoIst > 0.05, !!kam.kino && kam.egoIst < 0.5, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
+    durchsichtBild(grafik.kamera, fz, !kam.kino && kam.egoIst < 0.3 && !zustand.tot && (!kam.eng || kam.saeule), kam.egoIst > 0.05, !!kam.kino && !kam.eng, kam.saeule);   // enge Räume (Krypta): Wände bleiben ganz, dahinter läge das Freie
     kanteBild(grafik.kamera, fz, grafik.himmel, kam.egoIst > 0.3 || DURCHSICHT.aus ? 0 : 1);
     if (!!kam.kino !== kinoKlasse) { kinoKlasse = !!kam.kino; document.body.classList.toggle('kino', kinoKlasse); }
     grafik.sonneFolgen(fz);

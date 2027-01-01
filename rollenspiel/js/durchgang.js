@@ -9,7 +9,7 @@
 // Was über alle Durchgänge bleiben soll (Zähler fürs Profil, die einmal starten), läuft in dauerhaft(() => …).
 // Was vor dem ersten Durchgang geladen wird (Module mit Lauschern beim Import, der Renderer), bleibt ohnehin.
 
-import './fassung.js?v=n0.134';
+import './fassung.js?v=n0.135';
 
 const ET = EventTarget.prototype, anhaengen = ET.addEventListener;
 let aktiv = null, still = 0;

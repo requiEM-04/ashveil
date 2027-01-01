@@ -1,9 +1,9 @@
 // Kamera hinter dem Helden, leicht über die rechte Schulter. Die Maus dreht (gefangen), das Mausrad zoomt.
 // Stößt die Kamera an eine Wand, rückt sie sofort heran und gleitet danach weich zurück.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.134';
-import { freieKugel } from './physik.js?v=n0.134';
-import { RUHE } from './ruhe.js?v=n0.134';
+import { W } from './werte.js?v=n0.135';
+import { freieKugel } from './physik.js?v=n0.135';
+import { RUHE } from './ruhe.js?v=n0.135';
 
 const KUGEL = 0.2, UNTEN = new T.Vector3(0, -1, 0), OBEN = new T.Vector3(0, 1, 0), KLEBT = 0.9;   // KLEBT: näher als so (m) an den Helden gedrückt, zeigt eine Kamerafahrt nur Wand
 
@@ -27,7 +27,7 @@ export class Verfolger {
     // dazwischen weich; danach gleitet die Kamera in 0,6 s zurück hinter den Helden
     this.kino = null; this.kinoAus = null;
     // Ego-Sicht (in engen Räumen, z. B. der Krypta): ego 0/1 von außen, egoIst gleitet weich; auge = Augenpunkt des Helden
-    this.ego = 0; this.egoIst = 0; this.auge = new T.Vector3(); this._auge = new T.Vector3(); this._augeDa = false;
+    this.ego = 0; this.egoIst = 0; this.eng = false; this.auge = new T.Vector3(); this._auge = new T.Vector3(); this._augeDa = false;
     // ruhige Ego-Sicht: Augenpunkt relativ zur Figur (wurzel = Fußpunkt der Hülle, dreh = ihre Gier), stark geglättet
     this.augeWurzel = null; this.augeDreh = 0; this._aug = new T.Vector3(); this._augZiel = new T.Vector3(); this._Y = new T.Vector3(0, 1, 0);
     this._q = new T.Quaternion(); this._m = new T.Matrix4(); this._a = new T.Vector3(); this._b = new T.Vector3();
@@ -54,7 +54,7 @@ export class Verfolger {
   freieBahn(punkte, { p, blick }) {
     const leute = (this.imWeg?.() || []).filter(g => Math.hypot(g.x - p.x, g.z - p.z) < 6);
     const c = Math.cos(blick), s = Math.sin(blick), brust = new T.Vector3(p.x, p.y + 1.3, p.z), r = new T.Vector3();
-    if (this.egoIst > 0.5) punkte = punkte.map(([t, [x, y, z], ...rest]) => [t, [x * 0.45, y, z], ...rest]);   // enge Räume: im Gang vor und hinter dem Helden bleiben, statt seitlich an der Wand zu kleben
+    if (this.eng) punkte = punkte.map(([t, [x, y, z], ...rest]) => [t, [x * 0.45, y, z], ...rest]);   // enge Räume: im Gang vor und hinter dem Helden bleiben, statt seitlich an der Wand zu kleben
     const enge = (qx, qy, qz) => {   // 0 frei; bis 1 für einen Gegner im Bild, bis 1,5 für eine Wand dicht am Helden
       const x = qx * c + qz * s, z = qz * c - qx * s, l = Math.hypot(x, z) || 1;
       const g = leute.reduce((n, g) => { const gx = g.x - p.x, gz = g.z - p.z, vor = (gx * x + gz * z) / l; return vor > 0.3 && vor < l + 0.7 ? Math.max(n, 1 - Math.abs(gx * z - gz * x) / l / 1.1) : n; }, 0);
@@ -64,7 +64,7 @@ export class Verfolger {
     const lage = ([x, y, z], m, h) => [x * m, h && z > 0 ? Math.max(y, 2.6) : y, z];
     let beste = null, proben = 0, klebt = 0;
     for (const [m, h] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) {
-      if (h && this.egoIst > 0.5) continue;   // enge Räume: unter der Decke bleiben
+      if (h && this.eng) continue;   // enge Räume: unter der Decke bleiben
       let n = h * 0.3 + (m < 0 ? 0.05 : 0); proben = klebt = 0;
       punkte.forEach(([, a, , art], i) => { const q = lage(a, m, h), w = art !== 'halten' && punkte[i + 1] && lage(punkte[i + 1][1], m, h); n += enge(...q); if (w) n += enge(...q.map((v, k) => (v + w[k]) / 2)); });
       if (!beste || n < beste.n) beste = { n, m, h, eng: klebt / proben };

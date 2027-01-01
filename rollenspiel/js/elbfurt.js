@@ -2,7 +2,7 @@
 //  Insel 1 „Lager und Waldweg“ (Belagerungslager, Hohlweg, Lichtung, bis ans Südufer der Furt).
 //  Insel 2 „Die Furt“ (über die Trittsteine ans Nordufer, Gruppe 2, bis vors Friedhofstor).
 //  Insel 3 „Der Friedhof“ (bis ans Haupttor des Klosters, Gruppe 4), Insel 4 „Kreuzgang und Archiv“ (Gruppe 5 mit dem Zirkelmagister).
-//  Insel 5 „Die Krypta“ (Schleichweg unter dem Kloster: marker.drinnen macht dunkel und Ego-Sicht wie die Krypta der Lichtung),
+//  Insel 5 „Die Krypta“ (Schleichweg unter dem Kloster: marker.drinnen macht dunkel, eng hält Zauber und Kamera zwischen den Wänden),
 //  Insel 6 „Der Werkstatthof“ (der Glockenleib).
 // Daten aus Blender/Werkzeug (modelle/elbfurt/): insel<N>.json (Plätze, Kollisionsformen, Marker; nennt Höhenkarte, Bodenmaske,
 // Bausatz-GLB und Kulisse), Höhe als Uint16 (1 m), Maske (0,5 m: r Weg/Schlamm, g Gras, b Waldboden, a Ufer/Kies).
@@ -11,38 +11,38 @@
 // Gleiche Schnittstelle wie lichtung.js, dazu laden() vorher (Höhe muss für hoehe() synchron da sein) und bild(dt) je Bild.
 // Koordinaten wie im Level-Plan: x Ost, z Süd, Mitte der Region = 0. Fehlt eine GLB, steht an ihrem Platz eine schlichte Form.
 import * as T from 'drei';
-import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.134';
-import { durchsicht } from './durchsicht.js?v=n0.134';
-import { Wald } from './wald.js?v=n0.134';
-import { feuerKoerper } from './kampf/feuer.js?v=n0.134';
-import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.134';
-import { Hoellentor } from './kampf/hoellentor.js?v=n0.134';
-import { spiele } from './kampf/toene_datei.js?v=n0.134';
-import { Irrlicht } from './irrlicht.js?v=n0.134';
-import { Lichtstreifen } from './lichtstreifen.js?v=n0.134';
-import { Schneefall } from './kampf/schneefall.js?v=n0.134';
-import { gemerkt, merken } from './feldzug/lage.js?v=n0.134';
-import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben, langerWinter } from './feldzug/leute.js?v=n0.134';
-import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.134';
-import { gesichtGeben } from './gesicht56.js?v=n0.134';
-import { clipDateienDazu, Held } from './held.js?v=n0.134';
-import { figurAnziehen } from './figuren56.js?v=n0.134';
-import { verlassenErlauben } from './browser_tasten.js?v=n0.134';
-import { rauschTextur } from './rauschen.js?v=n0.134';
-import { Bildfiguren } from './bildfiguren.js?v=n0.134';
-import { SICHT } from './sicht.js?v=n0.134';
-import { Sammelzug } from './sammelzug.js?v=n0.134';
-import { SCHATTEN_EBENE } from './grafik.js?v=n0.134';
-import { Schattenwurf } from './schattenwurf.js?v=n0.134';
-import { Bewuchs } from './bewuchs.js?v=n0.134';
-import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.134';
-import { truhenDazu } from './feldzug/truhen.js?v=n0.134';
-import { wagenDazu } from './feldzug/reise.js?v=n0.134';
-import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.134';
-import { regionVon, verschneit, datei } from './regionen.js?v=n0.134';
-import { DURCHGANG } from './durchgang.js?v=n0.134';
-import { ZEICHEN, heimRang, heimZeichen, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.134';
-import { traumSetzen } from './feldzug/stand.js?v=n0.134';
+import { festeSaeule, festerQuader, R, GRUPPE_FIGUR } from './physik.js?v=n0.135';
+import { durchsicht } from './durchsicht.js?v=n0.135';
+import { Wald } from './wald.js?v=n0.135';
+import { feuerKoerper } from './kampf/feuer.js?v=n0.135';
+import { Feuerstellen, glutMat, hornMat } from './kampf/feuerstellen.js?v=n0.135';
+import { Hoellentor } from './kampf/hoellentor.js?v=n0.135';
+import { spiele } from './kampf/toene_datei.js?v=n0.135';
+import { Irrlicht } from './irrlicht.js?v=n0.135';
+import { Lichtstreifen } from './lichtstreifen.js?v=n0.135';
+import { Schneefall } from './kampf/schneefall.js?v=n0.135';
+import { gemerkt, merken } from './feldzug/lage.js?v=n0.135';
+import { leuteSetzen, weltSetzen, bodenSetzen, tuchFaerben, langerWinter } from './feldzug/leute.js?v=n0.135';
+import { geraetLaden, ueberziehen, einfaerben, WACHROCK, WACHROCK_STOFF } from './kampf/ueberzug.js?v=n0.135';
+import { gesichtGeben } from './gesicht56.js?v=n0.135';
+import { clipDateienDazu, Held } from './held.js?v=n0.135';
+import { figurAnziehen } from './figuren56.js?v=n0.135';
+import { verlassenErlauben } from './browser_tasten.js?v=n0.135';
+import { rauschTextur } from './rauschen.js?v=n0.135';
+import { Bildfiguren } from './bildfiguren.js?v=n0.135';
+import { SICHT } from './sicht.js?v=n0.135';
+import { Sammelzug } from './sammelzug.js?v=n0.135';
+import { SCHATTEN_EBENE } from './grafik.js?v=n0.135';
+import { Schattenwurf } from './schattenwurf.js?v=n0.135';
+import { Bewuchs } from './bewuchs.js?v=n0.135';
+import { LUFT, GEGENLICHT, LAUBTON, himmelGrund, nordlicht } from './himmel.js?v=n0.135';
+import { truhenDazu } from './feldzug/truhen.js?v=n0.135';
+import { wagenDazu } from './feldzug/reise.js?v=n0.135';
+import { werkstoffe, werkstoffeBereit, dauerBild, INSEL_BILDER, SANDTON, schneeSetzen } from './werkstoffe.js?v=n0.135';
+import { regionVon, verschneit, datei } from './regionen.js?v=n0.135';
+import { DURCHGANG } from './durchgang.js?v=n0.135';
+import { ZEICHEN, heimRang, heimZeichen, heimKarte, blutmond, vergisst } from './feldzug/heim_daten.js?v=n0.135';
+import { traumSetzen } from './feldzug/stand.js?v=n0.135';
 
 const ORDNER = new URL('../../modelle/elbfurt/', import.meta.url).href;   // was alle Regionen teilen (Fernwald); alles andere über pfad()
 const KLINGE = new URL('../../modelle/waffen/schwert56.glb', import.meta.url).href;   // Schwert der Wachen
@@ -65,11 +65,13 @@ export const START = new T.Vector3(47.5, 1, 124.5);   // y kommt aus laden()
 // farbe (Tag) und nachtFarbe ziehen Himmel, Nebel und Licht in ihre Richtung (Helligkeit bleibt); tag/nacht = Stärke,
 // himmel/boden/licht = Anteil fürs Himmelslicht von oben/unten und die Sonne; sicht skaliert die Sichtweite im Dunst, wolken die Bedeckung.
 // abend = Farbe des Dunstes in der Dämmerung (ohne: grau). schatten = Grundfarbe in Schatten und Mitten, saett = Sättigung (Nachbild).
+// nachtHell: Inseln unter Bäumen und hohen Mauern bekommen nachts mehr Himmelslicht, damit Gegner und Wege zu sehen sind.
 // Mit ?stimmung=aus wie vorher.
 const S0 = { tag: 0.4, nacht: 0.32, sicht: 0.85, himmel: 0.4, boden: 0.2, licht: 0.2, schatten: 0.06, saett: 1.07 };
 export const REGION = !HEIM && langerWinter() ? verschneit(INSEL) : regionVon(INSEL), SCHNEE = !!REGION.schnee;   // SCHNEE: Schritte klingen nach Schnee
 const STIMMUNG_ = Q.get('stimmung') === 'aus' || !REGION.stimmung?.[INSEL] ? null : { ...S0, ...REGION.stimmung[INSEL], tal: REGION.tal };
 export const STIMMUNG = HEIM && STIMMUNG_ ? blutmond(STIMMUNG_, { rot: REGION.sand ? 0.38 : 0.27, ...ZEICHEN[NACHT]?.luft }) : STIMMUNG_;   // rot: so viel Grün nimmt der Blutmond dem Licht, auf gelbem Sand mehr
+export const NACHT_HELL = !HEIM && STIMMUNG?.nachtHell || 1;
 export let START_BLICK = 0.95;                         // Insel 1: Kamera nach Nordwesten, Zelte, dahinter über dem Fluss der Klosterberg
 
 let D = null, HQ = null, MASKE = null, STUFE = 'mittel';
@@ -151,6 +153,7 @@ export function hoehe(x, z) {
 // Jeder Bildpunkt holt nur die Böden, die dort liegen (meist einen oder zwei): die Abfragen stehen in Verzweigungen, darum gehen die
 // Ableitungen für die Mipmaps ausdrücklich mit.
 const BODEN = REGION.boden ? { ...REGION.boden, ...REGION.bodenJe?.[INSEL] } : { wald: REGION.waldboden?.[INSEL] || ['laub', 2.6], gras: ['gras', 2.4], schlamm: ['schlamm', 2.2], kies: ['kies', 2.4], fels: ['fels', 3.2] };
+const BODEN_FARBE = { ...REGION.bodenTon, ...REGION.bodenTonJe?.[INSEL] };
 // land: das Land jenseits der Insel (Kulisse); die Bodenanteile stehen dort je Ecke in der Eckfarbe statt im Bild der Maske
 function bodenMaterial(stufe, land = false) {
   const { attribute, positionWorld, normalWorldGeometry, mix, smoothstep, vec2, vec3, vec4, float, texture, max, dot, If, Fn, dFdx, dFdy, transformNormalToView, property, positionView, log2, cameraPosition, normalize } = T.TSL;
@@ -213,7 +216,7 @@ function bodenMaterial(stufe, land = false) {
         else if (art === 'gras') c.assign(c.mul(mix(vec3(1.35, 1.02, 0.9), vec3(0.72, 0.72, 0.66), smoothstep(-0.4, 0.4, g2.r.add(g1.g)))));   // Spätherbst: strohige und dunkle Flecken
         else if (art === 'kies') c.assign(c.mul(vec3(0.8, 0.79, 0.8)));
         else if (art === 'schlamm') { schlammHoehe.assign(f.a); c.assign(c.mul(vec3(0.9, 0.94, 1.0))); }
-        if (REGION.bodenTon?.[art]) c.assign(c.mul(vec3(...REGION.bodenTon[art])));   // Schnee an der Elbe: bedeckter Himmel, zertretene Wege
+        if (BODEN_FARBE[art]) c.assign(c.mul(vec3(...BODEN_FARBE[art])));   // Schnee an der Elbe: bedeckter Himmel, zertretene Wege; im Lager nasse, zertretene Erde
         summe.addAssign(vec4(c, f.a).mul(oben)); quer.addAssign(n.mul(oben)); gewicht.addAssign(oben);
       });
     }
@@ -1683,27 +1686,30 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
   };
   const bild = (dt, kampf = false) => { bildExtern = true; imKampf = kampf; schritt(dt); };
 
-  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben, ego }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
+  // Innenräume (Insel 5, Krypta): marker.drinnen [{ x0, x1, z0, z1, oben, ego, eng }]. Wer darin unter oben + 0,3 steht, sieht in der Ego-Sicht
   // (drin); drinnen 0 … 1 dunkelt Himmel und Sonne ab, weich bis 1,6 m unter oben (start.js, wie die Krypta der Lichtung)
   // Handlicht (15.12.: auf „leicht“ gibt es keine Punktlichter der Insel, die Krypta war schwarz): warmes Licht knapp über dem Kopf des
   // Helden, flackert leicht, nur drinnen an. Es bleibt immer in der Szene (gleiche Lichterzahl, beim Betreten wird nichts neu gebaut).
-  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, ...M.handlicht };   // marker.handlicht: Insel 25 leuchtet kalt und weiter
-  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, 1.3) : null;
+  // marker.handlicht: Insel 25 leuchtet kalt und weiter. hinten 0 … 1: so weit rückt es vom Kopf zur Kamera, damit Bögen und Nischen, die
+  // zu ihr zeigen, Licht bekommen statt schwarz zu bleiben; fuell: Grundlicht, unter das es innen nie fällt, auch nachts nicht (start.js); abfall klein: nahe Wände brennen nicht aus
+  const hand = { farbe: '#ffb36b', staerke: 1, weite: 14, hinten: 0, fuell: 0, abfall: 1.3, ...M.handlicht };
+  const handlicht = M.drinnen?.length ? new T.PointLight(hand.farbe, 0, hand.weite, hand.abfall) : null;
   if (handlicht) gruppe.add(handlicht);
   const HANDLICHT = (stufe === 'leicht' ? 7 : 4) * hand.staerke;
   let flacker = 0;
   const innen = M.drinnen?.length ? {
-    drinnen: 0, zu: 0, drin: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, licht: handlicht,
-    bild(dt, fuss) {
-      let ziel = 0, zu = 0, drin = false;
+    drinnen: 0, zu: 0, drin: false, eng: false, blind: null, dunkel: stufe === 'leicht' ? 0.7 : 0.85, fuell: hand.fuell, licht: handlicht,
+    bild(dt, fuss, auge = null) {
+      let ziel = 0, zu = 0, drin = false, eng = false;
       for (const r of M.drinnen) {
         if (fuss.x < r.x0 || fuss.x > r.x1 || fuss.z < r.z0 || fuss.z > r.z1 || fuss.y > r.oben + 0.3) continue;
         if (r.first && fuss.y > r.first.y - Math.abs(fuss.z - r.first.z) * r.first.neigung - 0.9) continue;   // first { y, z, neigung }: Satteldach, wer obendrauf steht, ist draußen (Insel 24)
         if (r.ego !== false) drin = true;   // hohe Räume (Insel 14): dunkel, aber die Kamera bleibt hinter dem Helden
+        if (r.eng) eng = true;               // niedrige Gänge (Insel 5): Zauber und Kamerafahrten bleiben zwischen den Wänden (kam.eng)
         const tief = Math.min(1, Math.max(0, (r.oben - fuss.y + 0.1) / 1.6)); if (r.zu) zu = Math.max(zu, tief);   // zu: hier scheint nie die Sonne, auch wenn hell steigt (die Schatten reichen nicht durch den ganzen Raum)
         ziel = Math.max(ziel, tief * (1 - 0.55 * (M.hell || 0)));   // hell 0 … 1: brennende Leuchter (kampf/hospiz.js)
       }
-      this.drin = drin;
+      this.drin = drin; this.eng = eng;
       // marker.blind [{ x0, x1, z0, z1, oben, rand, y1 }]: von hier sieht man nicht hinaus, also Gelände, Wald und Friedhof gar nicht erst zeichnen
       const blind = (M.blind || []).find(r => fuss.x > r.x0 && fuss.x < r.x1 && fuss.z > r.z0 && fuss.z < r.z1 && fuss.y < r.oben) || null;
       if (blind !== this.blind) {
@@ -1714,7 +1720,7 @@ export function gelaendeBauen(szene, welt, { stufe = 'mittel' } = {}) {
       }
       this.drinnen += (ziel - this.drinnen) * (1 - Math.exp(-dt / 0.45)); this.zu += (zu - this.zu) * (1 - Math.exp(-dt / 0.45));
       flacker += dt;
-      handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z);
+      handlicht.position.set(fuss.x, fuss.y + 2.05, fuss.z); if (hand.hinten && auge) handlicht.position.lerp(auge, hand.hinten);
       handlicht.intensity = HANDLICHT * this.drinnen * (0.9 + 0.06 * Math.sin(flacker * 7.1) + 0.04 * Math.sin(flacker * 16.3));
     },
   } : null;

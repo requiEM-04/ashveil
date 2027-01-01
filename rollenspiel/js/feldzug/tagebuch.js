@@ -1,11 +1,11 @@
 // Tagebuch: Reiter in der Pause (index.html), Taste J. Aufträge, was die Leute vom Helden halten, Funde und was bisher geschah.
-import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.134';
-import { liste } from './auftraege.js?v=n0.134';
-import { RAENGE, HOECHSTER, RUF } from './heim_daten.js?v=n0.134';
-import { ortsname } from './ort.js?v=n0.134';
-import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.134';
-import { titel, wirkung } from './sachen.js?v=n0.134';
-import { regionVon } from '../regionen.js?v=n0.134';
+import { FIGUREN, MAECHTE, gunstWort, rufWort, VERFALL } from './lage.js?v=n0.135';
+import { liste } from './auftraege.js?v=n0.135';
+import { RAENGE, HOECHSTER, RUF } from './heim_daten.js?v=n0.135';
+import { ortsname } from './ort.js?v=n0.135';
+import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.135';
+import { titel, wirkung } from './sachen.js?v=n0.135';
+import { regionVon } from '../regionen.js?v=n0.135';
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const BILDER = new URL('../../menue/laden/klein/', import.meta.url).href;
@@ -47,7 +47,7 @@ export class Tagebuch {
   rufTafel(r) {
     const N = this.k.dienste.heim.naechte(), hier = String(this.k.insel) === r.insel && this.k.heimWert === r.wert, frage = this.ziel === 'ruf' && !hier && !r.da;
     const d = el('section', 'tb-ruf' + (r.da ? ' da' : '')), b = el('button', 'tb-ort' + (hier ? ' hier' : frage ? ' frage' : '')), bild = el('img'), t = el('div'); b.type = 'button'; b.disabled = hier || r.da; b.dataset.ruf = '';
-    bild.src = BILDER + `insel${r.insel}.webp?v=n0.134`; bild.alt = ''; bild.draggable = false; b.append(bild, el('span', '', ortsname(r.insel)), el('small', '', hier ? 'Du bist hier' : frage ? 'Aufbrechen?' : r.da ? 'Gebrochen' : ''));
+    bild.src = BILDER + `insel${r.insel}.webp?v=n0.135`; bild.alt = ''; bild.draggable = false; b.append(bild, el('span', '', ortsname(r.insel)), el('small', '', hier ? 'Du bist hier' : frage ? 'Aufbrechen?' : r.da ? 'Gebrochen' : ''));
     t.append(el('h3', '', TX.ruf.kopf), el('h4', '', r.name + (r.da ? '' : ` · Rang ${RAENGE[r.rang].name}`)), el('p', '', r.da ? TX.ruf.da : r.regel + '.'));
     if (this.warum) t.append(el('p', 'tb-warum', this.warum));
     t.append(el('p', 'tb-lohn', (r.da ? '' : `Dazu ${RUF.splitter} Aschesplitter und ${RUF.taler} Taler. `) + (N.bis ? `${N.zahl} von ${N.bis} Nächten bis: ${N.beute}` : `${N.zahl} Nächte gebrochen`)));
@@ -92,7 +92,7 @@ export class Tagebuch {
           const hier = o.hier && rang === (this.k.heimWert || 0), zu = rang && !H.darf(o.insel, rang), frage = !hier && !zu && this.ziel === o.insel;
           if (rang && !H.frei(o.insel)) continue;   // das Lager und Regionen, deren Akt noch läuft
           const b = el('button', 'tb-ort' + (hier ? ' hier' : frage ? ' frage' : '') + (zu ? ' zu' : '')), bild = el('img'); b.type = 'button'; b.disabled = hier || zu; if (!b.disabled) b.dataset.reise = o.insel;
-          bild.src = BILDER + `insel${o.insel}.webp?v=n0.134`; bild.alt = ''; bild.draggable = false;
+          bild.src = BILDER + `insel${o.insel}.webp?v=n0.135`; bild.alt = ''; bild.draggable = false;
           b.append(bild, el('span', '', o.name), el('small', '', hier ? 'Du bist hier' : frage ? (rang ? 'Aufbrechen?' : 'Dorthin reisen?') : zu ? `Erst Rang ${RAENGE[rang - 1].name} brechen` : ''));
           if (heim && H.frei(o.insel)) { const m = el('i', 'tb-raenge'); m.setAttribute('aria-label', `${H.rang(o.insel)} von ${HOECHSTER} Rängen gebrochen`); for (let n = 1; n <= HOECHSTER; n++) m.append(el('q', n <= H.rang(o.insel) ? 'da' : '')); b.append(m); }
           g.append(b);

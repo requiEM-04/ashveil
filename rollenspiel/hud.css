@@ -150,7 +150,7 @@ body.kino #tasten { visibility: hidden; }
 #meldung { position: fixed; left: 50%; top: 15%; transform: translateX(-50%); padding: 22px 110px 24px; text-align: center; pointer-events: none; z-index: 3; opacity: 0;
   background: radial-gradient(closest-side, rgba(6, 7, 7, .46), rgba(6, 7, 7, .3) 45%, rgba(6, 7, 7, .1) 75%, transparent); }
 #meldung b { display: block; font: 400 46px/1 var(--display); letter-spacing: .05em; color: #f4e9d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 2px 22px rgba(0, 0, 0, .85); white-space: nowrap; }
-#meldung span { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; font: italic 400 18px/1.2 var(--serif); color: #ead2a0; white-space: nowrap; text-shadow: 0 1px 6px #000; }
+#meldung span { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; font: italic 400 18px/1.2 var(--serif); color: #f3e2bd; white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 7px rgba(0, 0, 0, .9), 0 0 18px rgba(0, 0, 0, .7); }
 #meldung span:empty { display: none; }
 #meldung span::before, #meldung span::after { content: ""; width: 4rem; height: 1px; background: linear-gradient(90deg, transparent, rgba(201, 169, 106, .85)); }
 #meldung span::after { transform: scaleX(-1); }
