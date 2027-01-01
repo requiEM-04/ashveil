@@ -14,7 +14,7 @@ import { koerperGlut } from './kampf/koerperglut.js?v=n0.136';
 import { elementBild, elementKlon } from './element56.js?v=n0.136';
 import { figurDurchsicht } from './durchsicht.js?v=n0.136';
 import { Griff, GRIFFLAGE, GEWEHR, handGroesse } from './griffe.js?v=n0.136';
-import { GewehrHand } from './gewehrhand.js?v=n0.136';
+import { GewehrHand, HueftHand } from './gewehrhand.js?v=n0.136';
 import { Nachsetzen } from './nachsetzen.js?v=n0.136';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
@@ -611,7 +611,7 @@ export class Held {
   }
   // Hände der Klasse (griffe.js): Größe und Finger um die Waffe. Auch mitten im Spiel beim Wechsel der Klasse
   haende(klasse) {
-    handGroesse(this.innen, klasse); this.griff = new Griff(this.innen, klasse); this.linkeHand = klasse === 'schuetze' ? new GewehrHand(this.innen) : null;
+    handGroesse(this.innen, klasse); this.griff = new Griff(this.innen, klasse); this.hueftHand = new HueftHand(this.innen, klasse); this.gewehrHand = klasse === 'schuetze' ? new GewehrHand(this.innen) : null;
     for (const w of Object.values(this.waffen)) for (const h of [w.halter, ...Object.values(w.neben)]) if (h) this.halterStellen(h);
   }
   // Hält die Hand gerade ihre Waffe?
@@ -1009,7 +1009,7 @@ export class Held {
       if (sp && this.sprung) sp[h]?.setEffectiveWeight(this.luftAnteil * rest * sw);
     }
     if (this._roh) for (const r of this._roh) { r.k.quaternion.copy(r.q); r.k.position.copy(r.p); }
-    this.griff?.vor(); this.linkeHand?.vor(); this.mixer.update(dt);
+    this.griff?.vor(); this.gewehrHand?.vor(); this.hueftHand?.vor(); this.mixer.update(dt);
     this._roh ||= [...new Set([...Object.values(this._kn), ...this.ueber.k.map(k => k.o)])].filter(Boolean).map(k => ({ k, q: new T.Quaternion(), p: new T.Vector3() }));
     for (const r of this._roh) { r.q.copy(r.k.quaternion); r.p.copy(r.k.position); }
     this.buchArmBild(dt, restO);
@@ -1019,7 +1019,7 @@ export class Held {
     if (dw > 0) this.oberBasis.quaternion.normalize().premultiply(_q.setFromAxisAngle(OBEN_ACHSE, ds.winkel * (ds.wirk - gw.stand * boden * restO * dw * (1 - (this.watW || 0)))));
     this.mitdrehen(dt);
     this.uebergaenge(dt); if (!this.weitWeg) this.gewehrGleiten();
-    if (this.griff && !this.weitWeg) { this.griff.nach(dt, this.haeltWaffe()); this.linkeHand?.bild(dt, this.haeltWaffe()); }
+    if (this.griff && !this.weitWeg) { this.griff.nach(dt, this.haeltWaffe()); this.hueftHand?.bild(dt, this.haeltWaffe(), !!this.einmal && !this.einmal.fertig, this.gewehrHand?.g > 0.01); this.gewehrHand?.bild(dt, this.haeltWaffe()); }
     this.oberkoerper(dt);
     if (amBoden && !klettert && !rutscht && restU > 0.3) this.ik.strecken(1 + ((this.schrittWeite || 1) - 1) * (1 - this.luftAnteil) * klemm((restU - 0.3) / 0.6, 0, 1), this.gehWinkel * kw + this.mitGier);
     if (grund) this.ik.anwenden(dt, grund.welt, grund.ohne, grund.fuss, amBoden && !klettert && restU > 0.5);

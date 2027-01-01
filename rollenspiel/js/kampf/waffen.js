@@ -41,12 +41,12 @@ export const WAFFEN = [
     gang: { stand: 'Idle', gehen: 'Walk', laufen: 'Run' }, haltung: { name: 'Pistole_Bereit', schleife: true },
     ziel: 'Pistole_Zielen', schuss: 'Pistole_Schuss', schussEnde: 0.5, nachladen: 'Pistole_Nachladen', ladeTempo: 1.25,
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er nach · Kopf = doppelter Schaden' },
-  // Beim Stopfen hält die linke Hand die Muskete am Lauf (Bild 15 bis 81): dafür hängt sie kurz an Griff_L
+  // Beim Laden trägt die linke Hand die Muskete (bis Bild 81): dafür hängt sie so lange an Griff_L
   { name: 'muskete', titel: 'Muskete', modell: 'muskete56', rahmen: 'Griff_Gewehr', art: 'fern', schaden: 55, kopf: 1.75, rueck: 0.06, flug: 170,   // Balance 11.12.: Körper 55, Kopf 96 (vorher 49/90)
     // Laufen mit der Muskete (16.12.): eigene Gang-Clips halten sie in beiden Händen, die Bereit-Haltung gilt nur im Stand
     gang: { stand: 'Idle', gehen: 'Walk_Muskete', laufen: 'Run_Muskete', rennen: 'Sprint_Muskete' }, haltung: { name: 'Gewehr_Bereit', schleife: true, lauf: 0, luft: 0.9 },
     ziel: 'Muskete_Zielen', schuss: 'Muskete_Schuss', schussEnde: 0.67, nachladen: 'Muskete_Nachladen', ladeTempo: 1.3,
-    handwechsel: { von: 15 / 30, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
+    handwechsel: { von: 0, bis: 82 / 30, rahmen: 'L', lage: [0, -0.018, -0.62] },
     hinweis: 'Rechte Maus: zielen · Linke Maus: Schuss, dann lädt er lange nach · Kopf fast doppelter Schaden' },
   // Zauber v2 aus Motion Capture (Blender): Bereit als Schleife, Feuerkugel, Feuerball (Start, Halten, Wurf), Glutring, Ulti
   { name: 'buch', titel: 'Zauberbuch', modell: 'zauberbuch_v2', rahmen: 'L', art: 'zauber',
@@ -245,7 +245,7 @@ export class Waffen {
       const huelle = new T.Group(), halter = this.held.halterBauen(GUERTEL.rahmen);
       try {
         const innen = (await loader.loadAsync(MODELLE + GUERTEL.modell + '.glb')).scene;
-        innen.position.fromArray(GUERTEL.lage); innen.rotation.set(...GUERTEL.dreh); innen.scale.setScalar(GUERTEL.groesse);
+        innen.position.fromArray(GUERTEL.lage); innen.rotation.set(...GUERTEL.dreh); innen.scale.setScalar(GUERTEL.groesse); innen.name = 'guertelbuch';   // HueftHand (gewehrhand.js) führt die linke Hand daran vorbei
         innen.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         huelle.add(innen);
       } catch (e) { console.warn('Buch am Gürtel fehlt', e); }
