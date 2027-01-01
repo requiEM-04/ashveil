@@ -3,8 +3,8 @@
 // die Ruhe, ein Zug), Gruss (Geste bei der Klassenwahl). Alle beginnen und enden in Bild 0 der Ruhe, darum schneidet nichts hart.
 // Übergänge (uebergang.js) und Knöchel (fuss_ik.js) sind dieselben wie im Spiel; sie rechnen mit den Knochen beider three-Fassungen.
 import * as THREE from '../../vendor/drei.js?v=2.13.1';
-import { Uebergang } from '../js/uebergang.js?v=n0.135';
-import { FussIK } from '../js/fuss_ik.js?v=n0.135';
+import { Uebergang } from '../js/uebergang.js?v=n0.136';
+import { FussIK } from '../js/fuss_ik.js?v=n0.136';
 
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, G = Math.PI / 180;
 const TEILE = ['Ruhe', 'Halten', 'Tat', 'Gruss'], NAME = { krieger: 'Krieger', schurke: 'Schurke', schuetze: 'Schuetze', magier: 'Magier' };

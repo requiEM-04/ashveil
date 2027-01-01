@@ -5,10 +5,10 @@
 //   Ende    Sie stirbt nicht. Die Raben hüllen sie ein, danach sitzt sie im Schnee und redet (feldzug/fjord.js).
 // Die Insel gibt dazu: G.pfaehle [[x, z, r]] und G.raben (raben.js: stossen(p, t), huellen(p)).
 import * as T from 'drei';
-import * as toene from './toene_datei.js?v=n0.135';
-import { HARPUNIER, WERTE } from './harpunier.js?v=n0.135';
-import { ueberziehen, einfaerben, WACHROCK } from './ueberzug.js?v=n0.135';
-import { gesichtGeben } from '../gesicht56.js?v=n0.135';
+import * as toene from './toene_datei.js?v=n0.136';
+import { HARPUNIER, WERTE } from './harpunier.js?v=n0.136';
+import { ueberziehen, einfaerben, WACHROCK } from './ueberzug.js?v=n0.136';
+import { gesichtGeben } from '../gesicht56.js?v=n0.136';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), r2 = x => Math.round(x * 100) / 100, klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const W = {

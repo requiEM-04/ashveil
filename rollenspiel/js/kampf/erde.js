@@ -5,10 +5,10 @@
 // dreck.py; Steinhand und Grabsteine: grab.py). Stein zeigt sich über Licht und Schatten auf Bruchflächen, nie über Umrisse oder leuchtende Kanten.
 // Feste Pools, Shader beim Start gebaut. Farben über ERDE.* (je Element tauschbar), Zeit über schritt(dt) (Welt-Zeit).
 import * as T from 'drei';
-import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.135';
-import { zuf, zw } from './teilchen.js?v=n0.135';
-import { JETZT, elementFarbe } from './elementfarben.js?v=n0.135';
-import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten, amBoden, plaetze, platzMachen, auslauf, verbraucht, ENG } from './bilderbuch.js?v=n0.135';
+import { UMGEBUNG, szeneTiefe } from './feuer.js?v=n0.136';
+import { zuf, zw } from './teilchen.js?v=n0.136';
+import { JETZT, elementFarbe } from './elementfarben.js?v=n0.136';
+import { blatt, bildFolge, vormult, szenePunkt, szeneNormale, tafel, kameraHoch, clip, rohdaten, amBoden, plaetze, platzMachen, auslauf, verbraucht, ENG } from './bilderbuch.js?v=n0.136';
 const { Fn, If, Loop, uniform, float, int, vec2, vec3, vec4, uv, texture, attribute, varying, select, normalize, cross, dot, pow, max, mix, smoothstep, clamp, length, abs, floor, fract,
   positionGeometry, normalGeometry, normalLocal, positionLocal, positionView, cameraPosition, transformNormalToView } = T.TSL;
 

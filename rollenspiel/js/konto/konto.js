@@ -3,10 +3,10 @@
 // ohne Sitzung. Als Gast liegt alles nur im Browser. Geschrieben wird nur über die Datenbank-Funktionen aus
 // werkzeuge/migrationen/002_ashveil_konto.sql und 003_ashveil_feldzug.sql (Row Level Security, der Browser kennt nur den öffentlichen Schlüssel).
 // Parameter: ?gast = ohne Anmeldung spielen (nur dieser Tab, für Prüfungen), ?konto=lokal = ohne Server, ?profil=x = getrennte Speicher.
-import '../fassung.js?v=n0.135';
+import '../fassung.js?v=n0.136';
 import { CONFIG } from '../../../js/config.js';
 import { textPruefen } from '../../../js/filter.js';
-import { supabaseLaden } from './supabase_laden.js?v=n0.135';
+import { supabaseLaden } from './supabase_laden.js?v=n0.136';
 
 const P = new URLSearchParams(location.search);
 const VOR = 'ashveil.' + (P.get('profil') ? P.get('profil') + '.' : '');
@@ -92,8 +92,8 @@ export async function anmelden(name, passwort, neu = false) {
 }
 // Abmelden: offene Werte noch schicken, dann Sitzung, Konto-Abbild und den Helden dieses Kontos aus dem Browser nehmen
 export async function abmelden() {
-  try { const z = await import('./zaehler.js?v=n0.135'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
-  try { await (await import('./feldzug_konto.js?v=n0.135')).senden(); } catch (e) { /* der Stand bleibt unter diesem Konto im Browser */ }
+  try { const z = await import('./zaehler.js?v=n0.136'); await z.senden({ warten: true }); z.leeren(); } catch (e) { /* weiter */ }
+  try { await (await import('./feldzug_konto.js?v=n0.136')).senden(); } catch (e) { /* der Stand bleibt unter diesem Konto im Browser */ }
   const sb = await client();
   try { await sb?.auth.signOut({ scope: 'local' }); } catch (e) { /* egal */ }
   ich = null; token = null;
@@ -149,7 +149,7 @@ export async function heldWechseln(h) {
   const alt = heldImBrowser(); if (ich || sitzungGemerkt()) return alt;
   const neu = { klasse: h.klasse, waffe: h.waffe, element: h.element, stufe: alt?.stufe || 1, xp: alt?.xp || 0 };
   schreib(SPEICHER.held, neu);
-  try { (await import('../feldzug/stand.js?v=n0.135')).mitnehmen(); } catch (e) { console.warn('Feldzug des Gastes nicht umgeschrieben', e); }
+  try { (await import('../feldzug/stand.js?v=n0.136')).mitnehmen(); } catch (e) { console.warn('Feldzug des Gastes nicht umgeschrieben', e); }
   return neu;
 }
 // Nach dem Anmelden und bei jedem Start (angemeldet): Konto laden, Held abgleichen, Gast-Werte übernehmen.
@@ -163,6 +163,6 @@ export async function abgleichen() {
   else if (lokal) held = heldMischen(await heldFestlegen(lokal), lokal);  // Gast-Held (oder offener) wird der Held des Kontos, Stufe bleibt
   if (held) schreib(SPEICHER.held, held); else schreib(SPEICHER.held, null);
   // Gast-Werte dieses Browsers und Offenes gehen als Paket ins Konto (zaehler.js zählt sie als Zuwachs)
-  import('./zaehler.js?v=n0.135').then(z => z.senden()).catch(() => {});
+  import('./zaehler.js?v=n0.136').then(z => z.senden()).catch(() => {});
   return held;
 }

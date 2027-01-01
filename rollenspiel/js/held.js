@@ -4,18 +4,18 @@
 // Gang: Stand, Gehen, Laufen, Sprint (Umschalt) und Rückwärtsgehen beim Zielen, alle Schritte im Gleichtakt.
 // Sprung: kurzer Absprung-Clip, Fallschleife, Landung (weich oder hart). Keine Seitenneigung in Kurven.
 import * as T from 'drei';
-import { W } from './werte.js?v=n0.135';
-import { FussIK } from './fuss_ik.js?v=n0.135';
-import { freieStrecke } from './physik.js?v=n0.135';
-import { Uebergang } from './uebergang.js?v=n0.135';
-import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.135';
-import { kontaktFuer, waffenLage } from './kontakt56.js?v=n0.135';
-import { koerperGlut } from './kampf/koerperglut.js?v=n0.135';
-import { elementBild, elementKlon } from './element56.js?v=n0.135';
-import { figurDurchsicht } from './durchsicht.js?v=n0.135';
-import { Griff, GRIFFLAGE, GEWEHR, handGroesse } from './griffe.js?v=n0.135';
-import { GewehrHand } from './gewehrhand.js?v=n0.135';
-import { Nachsetzen } from './nachsetzen.js?v=n0.135';
+import { W } from './werte.js?v=n0.136';
+import { FussIK } from './fuss_ik.js?v=n0.136';
+import { freieStrecke } from './physik.js?v=n0.136';
+import { Uebergang } from './uebergang.js?v=n0.136';
+import { tuchKnochen, tuecherFinden } from './tuch.js?v=n0.136';
+import { kontaktFuer, waffenLage } from './kontakt56.js?v=n0.136';
+import { koerperGlut } from './kampf/koerperglut.js?v=n0.136';
+import { elementBild, elementKlon } from './element56.js?v=n0.136';
+import { figurDurchsicht } from './durchsicht.js?v=n0.136';
+import { Griff, GRIFFLAGE, GEWEHR, handGroesse } from './griffe.js?v=n0.136';
+import { GewehrHand } from './gewehrhand.js?v=n0.136';
+import { Nachsetzen } from './nachsetzen.js?v=n0.136';
 
 const MODELLE = new URL('../../modelle/', import.meta.url).href;
 // Kleidung: Standard ist der Satz mit Wams (Farb- und Normalkarten aus Blender). Zum Vergleich ?kleidung=v2hemd (Hemd statt Wams)

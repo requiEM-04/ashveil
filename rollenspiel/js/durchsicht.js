@@ -4,7 +4,7 @@
 // und höher als seine Füße (der Boden, auf dem er steht, bleibt). Weich zum Rand hin, gerastert statt durchsichtig: kein Sortieren,
 // keine neuen Schatten. Der Sonnenschatten der Teile bleibt unverändert.
 import * as T from 'drei';
-import { gesichtBinden } from './gespraechslicht.js?v=n0.135';
+import { gesichtBinden } from './gespraechslicht.js?v=n0.136';
 
 const { uniform, vec2, vec4, float, smoothstep, fract, dot, length, max, screenCoordinate, positionView, positionWorld, cameraProjectionMatrix, cameraViewMatrix, bool } = T.TSL;
 

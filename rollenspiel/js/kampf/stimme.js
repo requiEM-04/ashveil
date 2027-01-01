@@ -4,12 +4,12 @@
 //   art: 'haengt' | 'holt' | 'hieb' | 'flug' | 'steigt' | 'sturz' | 'ruft' | 'kniet'          zeigen(an), schattenAn (0 … 1)
 // Körper: kriecher.js, Fäden: kette.js. Der Schatten ist ein zweiter Körper mit derselben Haltung von vorhin, flach aufs Eis gelegt.
 import * as T from 'drei';
-import { Kriecher } from './kriecher.js?v=n0.135';
-import { Ketten } from './kette.js?v=n0.135';
-import { einfaerben } from './ueberzug.js?v=n0.135';
-import { figurAnziehen } from '../figuren56.js?v=n0.135';
-import { gesichtGeben } from '../gesicht56.js?v=n0.135';
-import { rauschen } from './brunnen.js?v=n0.135';
+import { Kriecher } from './kriecher.js?v=n0.136';
+import { Ketten } from './kette.js?v=n0.136';
+import { einfaerben } from './ueberzug.js?v=n0.136';
+import { figurAnziehen } from '../figuren56.js?v=n0.136';
+import { gesichtGeben } from '../gesicht56.js?v=n0.136';
+import { rauschen } from './brunnen.js?v=n0.136';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), OBEN = V(0, 1, 0);
 export const S = { spaeter: 1.15, groesse: 1.02 };

@@ -1,7 +1,7 @@
 // Linke Hand am Gewehr: Die Clips legen sie genau unter den Schaft. Sobald zwei Clips gemischt werden (Anlaufen, Zielen, Bremsen), gehen beide Arme eigene
 // Wege, und die Hand rutschte neben das Gewehr oder hinein. Hier wird sie auf den Lauf zurückgezogen: nur quer zum Lauf und nur, wenn sie schon fast anliegt.
 import * as T from 'drei';
-import { GEWEHR } from './griffe.js?v=n0.135';
+import { GEWEHR } from './griffe.js?v=n0.136';
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), weich = (x) => x * x * (3 - 2 * x);
 const VOLL = 0.05, FREI = 0.11, STELLE = [0.17, 0.21, 0.46, 0.52];   // Abstand (m), bis zu dem die Hand ganz anliegt bzw. ab dem sie frei ist; Bereich am Gewehr (m)
 const V = () => new T.Vector3(), Q = () => new T.Quaternion();

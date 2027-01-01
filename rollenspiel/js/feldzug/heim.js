@@ -7,17 +7,17 @@
 // Jede Nacht ruft eine der Inseln unter einem Vorzeichen (k.nacht, nacht.js), dafür gibt es einmal je Nacht mehr.
 // Bietet an: k.dienste.heim = { bekannt(), frei(insel), rang(insel), darf(insel, rang), splitter(), zahlen(n), geben(n), stand(), ruf(), naechte() }
 import * as T from 'drei';
-import { bereich, sichern } from './stand.js?v=n0.135';
-import { RAENGE, HOECHSTER, HEIMINSELN, FREI, ERBE, RUF, faktoren } from './heim_daten.js?v=n0.135';
-import { heimStand as S, heimFrei as frei, nachtNummer, rufHeute } from './ruf.js?v=n0.135';
-import { vorzeichen } from './nacht.js?v=n0.135';
-import { REGIONEN, regionVon } from '../regionen.js?v=n0.135';
-import { titel } from './sachen.js?v=n0.135';
-import { gefallen } from './helfer.js?v=n0.135';
-import { ortsname } from './ort.js?v=n0.135';
-import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.135';
-import { DURCHGANG } from '../durchgang.js?v=n0.135';
-import * as toene from '../kampf/toene_datei.js?v=n0.135';
+import { bereich, sichern } from './stand.js?v=n0.136';
+import { RAENGE, HOECHSTER, HEIMINSELN, FREI, ERBE, RUF, faktoren } from './heim_daten.js?v=n0.136';
+import { heimStand as S, heimFrei as frei, nachtNummer, rufHeute } from './ruf.js?v=n0.136';
+import { vorzeichen } from './nacht.js?v=n0.136';
+import { REGIONEN, regionVon } from '../regionen.js?v=n0.136';
+import { titel } from './sachen.js?v=n0.136';
+import { gefallen } from './helfer.js?v=n0.136';
+import { ortsname } from './ort.js?v=n0.136';
+import { HEIMTEXTE as TX } from './texte/heim.js?v=n0.136';
+import { DURCHGANG } from '../durchgang.js?v=n0.136';
+import * as toene from '../kampf/toene_datei.js?v=n0.136';
 
 const BLUT = new T.Color('#e0141c');
 const GLUT = { r: 2.3, nach: 1.25, schaden: 10 };                     // Gefallene platzen: Halbmesser (m), nach so vielen s
